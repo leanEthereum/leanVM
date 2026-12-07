@@ -29,8 +29,7 @@ the permutation), `Whir` (`whir.rs`, and `lib.rs`'s stacked opening), `Layout` (
 `Bytecode` (`bytecode.rs`), `Bus` (`bus.rs`) and `Walk` (`lib.rs`'s `walk`); `Tests`, `TestsPcs`
 and `TestsWalk` check them on the Rust's test vectors.
 
-The mirrored Rust is `crates/verifier` at commit `1135c5255`; `scripts/model-drift.sh` fails when
-a mirrored file changes. The build fails if the axiom footprint of the main equalities grows
+The build fails if the axiom footprint of the main equalities grows
 beyond Lean's three.
 -/
 

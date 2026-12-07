@@ -1,26 +1,28 @@
 /-
   Rv64mc.Proof.Bytecode.IsValidEncoding
 
-  `is_valid_encoding_of_a_leanisa_program` keeps its contract (`Spec.Bytecode.IsValidEncoding.spec`), over any
-  program holding its template, from the bounds check's panic (which does not return). The compiled checks are the
-  Rust's in other terms: `n.is_power_of_two()` as `n - 1 < n ^ (n - 1)` (`pow2_iff`), the length's shape by two
-  unsigned comparisons (`shape_iff`), and the opcode's one-hot test as a bit of `0x10016` then `8` and `32`
-  (`machineOk`, equal to `Model.instructionOkRust` by `instr_eq`). `rv_auto` runs the entry to the loop's head
-  (instruction 170); the loop over the instructions is `loop`, its invariant `Inv` the slots' pointers and every
-  instruction before `j` valid. The zero tests of slots `7..15` are unrolled, so a path that passes them stops at
-  instruction 434 (the target of the `KECCAK` arm's backward jump), from which it is stepped again to the back edge.
+  `is_valid_encoding_of_a_leanisa_program`'s checks in the terms the compiled code tests them, for the validation
+  loop of `Bytecode::new` (`Proof/BytecodeNew/Front/`) and the layout's power-of-two test: `n.is_power_of_two()` as
+  `n - 1 < n ^ (n - 1)` (`pow2_iff`), the length's shape by two unsigned comparisons (`shape_iff`, `valid_eq`), the
+  opcode's one-hot test as a bit of `0x10016` then `8` and `32` (`machineOk`, equal to `Model.instructionOkRust` by
+  `instr_eq`), and the loop's exit test and step (`exit_iff`, `step_off`).
+
+  ## Main definitions
+
+  * `machineOk`
+
+  ## Main results
+
+  * `pow2_iff`, `shape_iff`, `valid_eq`, `instr_eq`, `exit_iff`, `step_off`
 -/
 
-import Rv64mc.Spec.Bytecode.IsValidEncoding
-import Rv64mc.Spec.Runtime.Panic
 import Rv64mc.Core.ReprLemmas
-import Rv64mc.Gen.Tmpl.Verifier.Bytecode.IsValidEncodingOfALeanisaProgram
 import Rv64mc.Tactic.Sym
+import Rv64mc.Model.Bytecode
 
 namespace Rv64mc.Proof.Bytecode.IsValidEncoding
 
-open RiscvZkvm.Rv64 Lprog Lprog.RiscV Rv64mc.Spec.Bytecode.IsValidEncoding
-open Rv64mc.Gen.Verifier.Bytecode.IsValidEncodingOfALeanisaProgram (Link tmpl)
+open RiscvZkvm.Rv64 Lprog Lprog.RiscV
 
 /-! ## Powers of two -/
 
@@ -201,54 +203,7 @@ theorem instr_eq (ws : List Word) (n pc : Nat) :
     simp only [n 1#64 (by decide), n 2#64 (by decide), n 4#64 (by decide), n 8#64 (by decide), n 16#64 (by decide),
       n 32#64 (by decide), h, ite_false, Bool.and_false]
 
-/-! ## The verdicts -/
-
-theorem ret_false {ws : List Word} {N j : Nat} (hLN : ws.length = 16 * N) (hj : j < N)
-    (h : Model.instructionOkRust ws N j = false) :
-    (0#64 = if Model.validEncodingRust ws = true then 1#64 else 0#64) := by
-  have hN : ws.length / 16 = N := by omega
-  have : Model.validEncodingRust ws = false := by
-    rw [valid_eq, hN, Bool.and_eq_false_iff]
-    exact Or.inr (List.all_eq_false.mpr ⟨j, List.mem_range.mpr hj, by rw [h]; decide⟩)
-  rw [this]; rfl
-
-theorem ret_false_of {ws : List Word} (h : ¬ ((ws.length / 16).isPowerOfTwo ∧ ws.length % 16 = 0 ∧
-    ws.length < 17179869200)) : (0#64 = if Model.validEncodingRust ws = true then 1#64 else 0#64) := by
-  have : Model.validEncodingRust ws = false := by
-    rw [valid_eq, Bool.and_eq_false_iff]; exact Or.inl (decide_eq_false h)
-  rw [this]; rfl
-
-theorem ret_true {ws : List Word} {N : Nat} (hLN : ws.length = 16 * N) (hp : N.isPowerOfTwo)
-    (hb : ws.length < 17179869200) (h : ∀ pc, pc < N → Model.instructionOkRust ws N pc = true) :
-    (1#64 = if Model.validEncodingRust ws = true then 1#64 else 0#64) := by
-  have hN : ws.length / 16 = N := by omega
-  have : Model.validEncodingRust ws = true := by
-    rw [valid_eq, hN, Bool.and_eq_true, decide_eq_true_eq, List.all_eq_true]
-    exact ⟨⟨hp, by omega, hb⟩, fun pc hpc => h pc (List.mem_range.mp hpc)⟩
-  rw [this]; rfl
-
 /-! ## The words -/
-
-/-- Slot `s`'s first word: `x + 8 s N`. -/
-def slotBase (x : Word) (N s : Nat) : Word := x + BitVec.ofNat 64 (8 * (s * N))
-
-/-- Slot `s` of instruction `j`, read through a frame that keeps the heap. -/
-theorem load_slot {env : Env} {top : Word} {m M : MachineState} {x : Word} {ws : List Word} {N j : Nat} (s : Nat)
-    (hf : env.Frame top Tactic.F m M) (hnx : (env.next m).toNat ≤ env.heapEnd.toNat) (hw : WordsAt m x ws)
-    (hl : env.Live m x (8 * ws.length)) (hLN : ws.length = 16 * N) (hs : s < 16) (hj : j < N) :
-    M.getMem (slotBase x N s + BitVec.ofNat 64 (8 * j)) = Model.slotRust ws N j s := by
-  have hk : s * N + j < ws.length := by
-    rw [hLN]; have := Nat.mul_le_mul_right N (show s + 1 ≤ 16 by omega); rw [Nat.succ_mul] at this; omega
-  have h := ((hw.keep (Env.Frame.keeps_live hf hnx hl fun _ _ h => h)).2 (s * N + j) hk)
-  rw [Model.slotRust, List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hk, Option.getD_some, ← h,
-    slotBase, BitVec.add_assoc, ← BitVec.ofNat_add, Nat.mul_add]
-
-theorem load_slot0 {env : Env} {top : Word} {m M : MachineState} {x : Word} {ws : List Word} {N j : Nat}
-    (hf : env.Frame top Tactic.F m M) (hnx : (env.next m).toNat ≤ env.heapEnd.toNat) (hw : WordsAt m x ws)
-    (hl : env.Live m x (8 * ws.length)) (hLN : ws.length = 16 * N) (hj : j < N) :
-    M.getMem (x + BitVec.ofNat 64 (8 * j)) = Model.slotRust ws N j 0 := by
-  have := load_slot 0 hf hnx hw hl hLN (by omega) hj
-  simpa [slotBase] using this
 
 /-- The loop's exit test. -/
 theorem exit_iff {N j : Nat} (hN : 8 * N < 2 ^ 64) (hj : j < N) :
@@ -259,169 +214,5 @@ theorem exit_iff {N j : Nat} (hN : 8 * N < 2 ^ 64) (hj : j < N) :
 
 theorem step_off (j : Nat) : BitVec.ofNat 64 (8 * j) + 8#64 = BitVec.ofNat 64 (8 * (j + 1)) := by
   rw [Nat.mul_succ, BitVec.ofNat_add]
-
-
-/-! ## The loop -/
-
-/-- The prologue's stores, with each pointer in its slot's form. -/
-def stores (m : MachineState) (ret top : Word) (regs : Reg → Word) (L N : Nat) : MachineState :=
-  (((((((((((((((((((m.setMem (top + 0xfffffffffffffff8#64) ret).setMem (top + 0xfffffffffffffff0#64)
-    (regs .x8)).setMem (top + 0xffffffffffffffe8#64) (regs .x9)).setMem (top + 0xffffffffffffffe0#64)
-    (regs .x18)).setMem (top + 0xffffffffffffffd8#64) (regs .x19)).setMem (top + 0xffffffffffffffd0#64)
-    (regs .x20)).setMem (top + 0xffffffffffffffc8#64) (regs .x21)).setMem (top + 0xffffffffffffffc0#64)
-    (regs .x22)).setMem (top + 0xffffffffffffffb8#64) (regs .x23)).setMem (top + 0xffffffffffffffb0#64)
-    (regs .x24)).setMem (top + 0xffffffffffffffa8#64) (regs .x25)).setMem (top + 0xffffffffffffffa0#64)
-    (regs .x26)).setMem (top + 0xffffffffffffff98#64) (regs .x27)).setMem (top + 0xffffffffffffff68#64)
-    (BitVec.ofNat 64 L)).setMem (top + 0xffffffffffffff60#64) (BitVec.ofNat 64 L)).setMem
-    (top + 0xffffffffffffff90#64) (slotBase (regs .x10) N 7)).setMem (top + 0xffffffffffffff88#64)
-    (slotBase (regs .x10) N 8)).setMem (top + 0xffffffffffffff80#64) (slotBase (regs .x10) N 9)).setMem
-    (top + 0xffffffffffffff78#64) (slotBase (regs .x10) N 10)).setMem (top + 0xffffffffffffff70#64)
-    (slotBase (regs .x10) N 11)
-
-/-- The loop's invariant at its head after `j` instructions, every one valid. -/
-def Inv (env : Env) (ws : List Word) (N : Nat) (ret top : Word) (regs : Reg → Word) (m : MachineState) (j : Nat)
-    (R : Reg → Word) (M : MachineState) : Prop :=
-  R .x2 = top + 0xffffffffffffff60#64 ∧ R .x10 = regs .x10 ∧
-    R .x20 = slotBase (regs .x10) N 1 ∧ R .x21 = slotBase (regs .x10) N 2 ∧ R .x22 = slotBase (regs .x10) N 3 ∧
-    R .x1 = slotBase (regs .x10) N 12 ∧ R .x12 = slotBase (regs .x10) N 13 ∧
-    R .x15 = slotBase (regs .x10) N 14 ∧ R .x27 = slotBase (regs .x10) N 15 ∧
-    R .x25 = 65558#64 ∧ R .x29 = BitVec.ofNat 64 (8 * N) ∧ R .x30 = BitVec.ofNat 64 (8 * j) ∧
-    env.Frame top Tactic.F m M ∧
-    (∀ a, top + 0xffffffffffffff60#64 ≤ a → M.getMem a = (stores m ret top regs ws.length N).getMem a) ∧
-    ∀ pc, pc < j → Model.instructionOkRust ws N pc = true
-
-set_option hygiene false in
-/-- The slots' loads as the model's slots, in every hypothesis. -/
-local macro "slots_at_star" : tactic => `(tactic| (
-  simp only [l0, ls 1 (by decide), ls 2 (by decide), ls 3 (by decide), ls 7 (by decide), ls 8 (by decide),
-    ls 9 (by decide), ls 10 (by decide), ls 11 (by decide), ls 12 (by decide), ls 13 (by decide),
-    ls 14 (by decide), ls 15 (by decide)] at *
-  clear l0 ls))
-
-set_option hygiene false in
-/-- A path that returns `false`: the instruction it tested is not valid, by the branches it took. -/
-local macro "close_bad" : tactic => `(tactic| (
-  refine ret_false hLN hjN ?_
-  clear hk hinv_13 hinv_14 hp hL hfail
-  slots_at_star
-  rw [instr_eq]
-  simp_all [machineOk]))
-
-set_option hygiene false in
-/-- On a path that reaches the back edge, the instruction it tested is valid, by the branches it took. -/
-local macro "have_ok" : tactic => `(tactic| (
-  have hok : Model.instructionOkRust ws N j = true := by
-    clear hk hinv_13 hinv_14 hp hL hfail
-    slots_at_star
-    rw [instr_eq]
-    simp_all [machineOk]
-  have hall : ∀ pc, pc < j + 1 → Model.instructionOkRust ws N pc = true := fun pc hpc => by
-    rcases Nat.lt_succ_iff_lt_or_eq.mp hpc with h | h
-    · exact hinv_15 pc h
-    · rw [h]; exact hok))
-
-set_option hygiene false in
-/-- One pass of the body, from the head to the back edge or a return. -/
-local macro "body" : tactic => `(tactic| (
-  intro j R M hj hinv
-  unfold Inv stores at hinv
-  have hjN : j < N := by omega
-  have l0 := load_slot0 hinv.2.2.2.2.2.2.2.2.2.2.2.2.1 hnx hw hl hLN hjN
-  have ls := fun s hs => load_slot (j := j) s hinv.2.2.2.2.2.2.2.2.2.2.2.2.1 hnx hw hl hLN hs hjN
-  rv_intro hinv
-  rv_sym hp with [hL] using [hfail]
-  all_goals try close_bad
-  all_goals rv_sym hp with [hL] using [hfail]
-  all_goals have_ok))
-
-set_option maxHeartbeats 1000000 in
-/-- **The loop**, from its head with `k + 1` instructions to go. -/
-theorem loop (env : Env) (p : Lprog (Op Reg) Reg) (i : Nat) (L : Link) (ws : List Word) (N : Nat)
-    (hp : p[i]? = some (tmpl L)) (hL : L.WF p) (hfail : Spec.Runtime.NoReturn env p L.panicBoundsCheck.idx 0)
-    {G : State rvIsa → Prop} {n : Nat} {Q : State rvIsa → Prop} {ret top : Word} {rest : List Frame}
-    {regs : Reg → Word} {m : MachineState}
-    (hk : ∀ r' m', Holds.post env (Post ws) (fun _ _ _ => False) ret top regs m r' m' →
-      rvIsa.SafeN p sp1Ctx G n Q ⟨rest, r', m'⟩) (hsp16 : top.toNat % 16 = 0)
-    (hstk : env.stackLimit.toNat + need ≤ top.toNat) (hst : env.Static m)
-    (hnx : (env.next m).toNat ≤ env.heapEnd.toNat) (hw : WordsAt m (regs .x10) ws)
-    (hl : env.Live m (regs .x10) (8 * ws.length)) (hLN : ws.length = 16 * N) (hpow : N.isPowerOfTwo)
-    (hb : ws.length < 17179869200) :
-    ∀ k j R M, j + k + 1 = N → Inv env ws N ret top regs m j R M →
-      rvIsa.SafeN p sp1Ctx G n Q ⟨⟨i, 170, ret, top⟩ :: rest, R, M⟩ := by
-  have h8N : 8 * N < 2 ^ 64 := by have := hw.1; omega
-  intro k
-  induction k with
-  | zero =>
-    body
-    all_goals first
-      | exact absurd ((exit_iff h8N hjN).2 (by omega)) hc
-      | exact ret_true hLN hpow hb fun pc hpc => hall pc (by omega)
-  | succ k ih =>
-    body
-    all_goals first
-      | exact absurd ((exit_iff h8N hjN).1 hc) (by omega)
-      | (apply ih (j + 1) _ _ (by omega)
-         rv_close
-         all_goals first | exact step_off j | exact hinv_14)
-
-/-- The bounds the entry compares against the length, on a length of `16 n` words, `n ≥ 1`. -/
-theorem two_lt {L N : Nat} (hL : L = 16 * N) (h0 : 0 < N) (h : L < 2 ^ 61) :
-    BitVec.ofNat 64 N <<< 1 < BitVec.ofNat 64 L := by
-  rw [BitVec.lt_def]; simp only [BitVec.toNat_shiftLeft, BitVec.toNat_ofNat, Nat.shiftLeft_eq]; omega
-
-theorem three_lt {L N : Nat} (hL : L = 16 * N) (h0 : 0 < N) (h : L < 2 ^ 61) :
-    BitVec.ofNat 64 N <<< 1 + BitVec.ofNat 64 N < BitVec.ofNat 64 L := by
-  have a1 : (BitVec.ofNat 64 N <<< 1).toNat = 2 * N := by
-    rw [BitVec.toNat_shiftLeft, BitVec.toNat_ofNat, Nat.shiftLeft_eq]; omega
-  have a2 : (BitVec.ofNat 64 N <<< 1 + BitVec.ofNat 64 N).toNat = 3 * N := by
-    rw [BitVec.toNat_add, a1, BitVec.toNat_ofNat]; omega
-  rw [BitVec.lt_def, a2, BitVec.toNat_ofNat]; omega
-
-/-- A pointer the entry computes is its slot's. -/
-local macro "addr_tac" : tactic => `(tactic| (
-  unfold slotBase; apply BitVec.eq_of_toNat_eq
-  simp only [BitVec.toNat_add, BitVec.toNat_sub, BitVec.toNat_shiftLeft, BitVec.toNat_mul, BitVec.toNat_ofNat,
-    Nat.shiftLeft_eq]
-  omega))
-
-/-- **`is_valid_encoding_of_a_leanisa_program` keeps its contract.** -/
-theorem ok (env : Env) (p : Lprog (Op Reg) Reg) (i : Nat) (L : Link) (hp : p[i]? = some (tmpl L)) (hL : L.WF p)
-    (hfail : Spec.Runtime.NoReturn env p L.panicBoundsCheck.idx 0) : spec env p i := by
-  intro ws
-  rv_auto hp with [hL] using [hfail]
-  all_goals have hL64 : ws.length < 2 ^ 61 := by have := hpre_7.1; omega
-  all_goals simp only [shr4 (show ws.length < 2 ^ 64 by omega)] at *
-  · exact ret_false_of fun h => absurd ((pow2_iff (by omega)).2 h.1) (BitVec.not_lt.2 hc)
-  · exact ret_false_of fun h => (shape_iff (by omega)).2 ⟨h.2.1, h.2.2⟩ hc
-  all_goals have hpow := (pow2_iff (by omega)).1 hc_1
-  all_goals obtain ⟨h16, hb⟩ := (shape_iff (by omega)).1 hc_2
-  all_goals have hLN : ws.length = 16 * (ws.length / 16) := by omega
-  all_goals have hN0 : 0 < ws.length / 16 := by obtain ⟨k, hk⟩ := hpow; have := Nat.one_le_two_pow (n := k); omega
-  all_goals have h2 := two_lt hLN hN0 hL64
-  all_goals have h3 := three_lt hLN hN0 hL64
-  rotate_left
-  · exact absurd h3 (BitVec.not_lt.2 hc)
-  · exact absurd h2 (BitVec.not_lt.2 hc_3)
-  · exact absurd h2 (BitVec.not_lt.2 hc_3)
-  refine loop env p i L ws (ws.length / 16) hp hL hfail hk (by assumption) hpre_3 hpre_4 hpre_5 hpre_7 hpre_8 hLN hpow hb
-    (ws.length / 16 - 1) 0 _ _ (by omega) ?_
-  have e7 : regs .x10 - BitVec.ofNat 64 (ws.length / 16) <<< 3 + BitVec.ofNat 64 (ws.length / 16) <<< 6 =
-      slotBase (regs .x10) (ws.length / 16) 7 := by addr_tac
-  have e8 : regs .x10 + BitVec.ofNat 64 (ws.length / 16) <<< 6 = slotBase (regs .x10) (ws.length / 16) 8 := by
-    addr_tac
-  have e9 : regs .x10 + BitVec.ofNat 64 (ws.length / 16) <<< 3 + BitVec.ofNat 64 (ws.length / 16) <<< 6 =
-      slotBase (regs .x10) (ws.length / 16) 9 := by addr_tac
-  have e10 : regs .x10 + BitVec.ofNat 64 (ws.length / 16) <<< 4 + BitVec.ofNat 64 (ws.length / 16) <<< 6 =
-      slotBase (regs .x10) (ws.length / 16) 10 := by addr_tac
-  have e11 : regs .x10 + BitVec.ofNat 64 (ws.length / 16) * 88#64 = slotBase (regs .x10) (ws.length / 16) 11 := by
-    addr_tac
-  rv_close
-  all_goals first
-    | addr_tac
-    | (apply BitVec.eq_of_toNat_eq
-       simp only [BitVec.toNat_shiftLeft, BitVec.toNat_ofNat, Nat.shiftLeft_eq]
-       omega)
-    | (intro pc hpc; omega)
-    | (intro a _; rw [e7, e8, e9, e10, e11]; rfl)
 
 end Rv64mc.Proof.Bytecode.IsValidEncoding

@@ -1,46 +1,119 @@
 /-
   Rv64mc.Final.Start
 
-  The safety of `_start` (`guest/src/main.rs`'s `global_asm!`) at Lprog, over its generated template
-  (`Rv64mc/Gen/Tmpl/Start.lean`, the lift of `auipc gp; addi gp; li sp, 3; slli sp, sp, 30; addi sp, sp, -16;
-  auipc ra; jalr ra (main); li t0, 0; ecall; j .` with its addresses fields of `Gen.Start.Link`), from `main`'s
-  contract: it sets `gp` and `sp`, calls `main`, and halts with `main`'s result in `a0`, so an accepting halt is one
-  where `main` returned `0`, which `MainSpec` makes the verdict. The `j .` after the `ecall` is never reached: SP1's
-  `HALT` stops the machine.
+  `_start` of the image is total from a total contract of `main` over `EnvH` (`HoldsTH`), and the loaded image halts.
+
+  `Start.totalPostH`: over `_start`'s template (`Gen.Start.tmpl`), from `HoldsTH` of `main` on the input `words` with
+  postcondition `Post` and stopping set `Stop`, every run from `_start`'s entry ends inside the program with `a0` in
+  `V`, where `V` holds of `a0` wherever `main` returns (`hPV`) or may stop (`hSV`). `MainPreH` reads only `a0` and
+  memory, which `_start`'s sets of `gp`, `sp` and `ra` keep; `main`'s windows are the ones at `sp = 0xbffffff0`.
+
+  `halts_of_mainH`: from `Start.totalPostH`, `halts_of_lift` (`Final/Transfer.lean`) gives a halting run of the
+  statement's machine on the loaded image (`Loaded image words`). The image's facts (its functions, `_start` at the
+  entry, `main` its callee) come from the kernel's checks (`Gen.wordsIn`, `Gen.entry_check`) and the link step's
+  (`Gen.Start.tmpl_eq`, `Gen.Start.wf`); what is left is about `env`: the static data in place gives `env.Static`, the
+  image's code gives `WindowsH`, and the stack fits.
+
+  ## Main results
+
+  * `Start.totalPostH`, `halts_of_mainH`
 -/
 
-import Rv64mc.Final.MainSpec
-import Rv64mc.Gen.Tmpl.Start
-import Rv64mc.Core.Sp1
+import Rv64mc.Final.Transfer
+import Rv64mc.Final.ImageChecks
+import Rv64mc.Final.Image
+import Rv64mc.Proof.Main.DecodeStmt
 
-namespace Rv64mc.Start
+namespace Rv64mc.Final
 
-open RiscvZkvm.Rv64 Lprog Lprog.RiscV Lprog.RiscV.Machine
+open RiscvZkvm.Rv64 MachineChecked.RiscV MachineChecked.RiscV.Lift Lprog Lprog.RiscV Tools.ToLean
+open Rv64mc.Proof.Main (MainPreH)
 
-/-- **`_start` is safe for the verdict**, at Lprog, from `main`'s contract: from its entry, with the input in
-    memory and its length in `a0`, `NEXT` at the heap's start and the static data in place. -/
-theorem ok (env : Env) (p : Lprog (Op Reg) Reg) (i : Nat) (L : Gen.Start.Link) (hp : p[i]? = some (Gen.Start.tmpl L))
-    (hL : Gen.Start.Link.WF p L)
-    {need : Nat} (hstack : env.stackLimit.toNat + need ≤ stackTop.toNat) (hheap : heapStart.toNat ≤ env.heapEnd.toNat)
-    (hmain : MainSpec env p L.main.idx need) {words : List Word} {regs : Reg → Word} {m : MachineState}
-    (hst : env.Static m) (hpre : MainPre env words regs m) {G : State rvIsa → Prop} {k : Nat} {ret top : Word} :
-    rvIsa.SafeN p sp1Ctx G k (fun _ => Verdict words) ⟨[⟨i, 0, ret, top⟩], regs, m⟩ := by
-  obtain ⟨h10, hcap, hin, hnx⟩ := hpre
-  lsym hp with [Lprog.Isa.addrAt, hL.main, hL.s0, Holds.post, AbiRegs]
-    using [(hmain words).contract]
-  -- `main`'s precondition, at `sp = stackTop`
-  · refine ⟨⟨by simp [updReg_apply], by simp [updReg_apply]⟩, ?_, hst, by rw [hnx]; exact hheap,
-      ⟨by simpa [updReg_apply] using h10, hcap, hin, hnx⟩, by simp only [lsym_simp]; decide⟩
-    simp only [lsym_simp]
+namespace Start
+
+/-- **`_start` is total**, at Lprog, from a total contract of `main` over `EnvH` on the input `words` with
+    postcondition `Post` and stopping set `Stop`: the run ends inside the program with `a0` in `V`, where `V` holds of
+    `a0` wherever `main` returns (`hPV`) or may stop (`hSV`). -/
+theorem totalPostH (env : EnvH) (p : Lprog (Op Reg) Reg) (i : Nat) (L : Gen.Start.Link)
+    (hp : p[i]? = some (Gen.Start.tmpl L)) (hL : Gen.Start.Link.WF p L) {need : Nat}
+    (hstack : env.stackLimit.toNat + need ≤ 0xbffffff0) {words : List Word}
+    {Post Stop : (Reg → Word) → MachineState → (Reg → Word) → MachineState → Prop}
+    {W : (Reg → Word) → MachineState → Word → Prop} {V : Word → Prop}
+    (hPV : ∀ regs m r' m', Post regs m r' m' → V (r' .x10))
+    (hSV : ∀ regs m r' m', Stop regs m r' m' → V (r' .x10))
+    (hmain : HoldsTH env p L.main.idx need (MainPreH words) Post W Stop)
+    {regs : Reg → Word} {m : MachineState} (hst : env.Static m) (hpre : MainPreH words regs m)
+    (hwin : WindowsH env 0xbffffff0#64 m) {ret top : Word} :
+    rvIsa.Total p stmtCtx (WinOk p) (fun s => s.stack ≠ [] ∧ V (s.regs .x10))
+      ⟨[⟨i, 0, ret, top⟩], regs, m⟩ := by
+  obtain ⟨h10, hcap, hin⟩ := hpre
+  refine Total.label hp rfl (WinOk.of_ne hp rfl nofun) ?_
+  refine Total.set hp rfl (WinOk.of_set hp rfl) ?_
+  refine Total.label hp rfl (WinOk.of_ne hp rfl nofun) ?_
+  refine Total.set hp rfl (WinOk.of_set hp rfl) ?_
+  refine Total.label hp rfl (WinOk.of_ne hp rfl nofun) ?_
+  refine Total.set hp rfl (WinOk.of_set hp rfl) ?_
+  refine Total.label hp rfl (WinOk.of_ne hp rfl nofun) ?_
+  refine Total.set hp rfl (WinOk.of_set hp rfl) ?_
+  refine Total.label hp rfl (WinOk.of_ne hp rfl nofun) ?_
+  refine Total.set hp rfl (WinOk.of_set hp rfl) ?_
+  refine Total.label hp rfl (WinOk.of_ne hp rfl nofun) ?_
+  refine Total.set hp rfl (WinOk.of_set hp rfl) ?_
+  refine Total.label hp rfl (WinOk.of_ne hp rfl nofun) ?_
+  refine HoldsTH.call hmain hp rfl (callee_site hL.main hL.s0 (by simp [updReg_apply, Expr.eval]))
+    ?_ hst ⟨by simpa [updReg_apply] using h10, hcap, hin⟩ ?_ ?_
+    (fun _ _ _ _ hs _ => ⟨nofun, hSV _ _ _ _ hs⟩) ?_
+  · simp only [lsym_simp]
     exact hstack
-  -- the halt: accepting only where `main` returned `0`, and no state after it
-  · refine SafeN.ext hp rfl (fun ha => ?_) sp1Ctx_ext_ne_wrong fun r'' m'' es he => ?_
-    · simp only [sp1Ctx, getReg_ofParts, updReg_apply] at ha
-      exact hret.2.2.2 (by simpa using ha.2)
-    · obtain ⟨u, hag, hc, hu⟩ := he
-      have h5 : u.getReg .x5 = 0 := by
-        rw [← hag.regs .x5]; simp [getReg_ofParts, updReg_apply]
-      rw [sp1Ecall_halt hc h5] at hu
-      cases hu
+  · simp only [lsym_simp]
+    decide
+  · simp only [lsym_simp]
+    exact hwin
+  · intro r' m' _ _ _ _ hret
+    refine Total.label hp rfl (WinOk.of_ne hp rfl nofun) ?_
+    refine Total.set hp rfl (WinOk.of_set hp rfl) ?_
+    refine Total.label hp rfl (WinOk.of_ne hp rfl nofun) ?_
+    refine Total.ext_done hp rfl (by simp [stmtCtx, updReg_apply, Expr.eval, BinOp.eval])
+      (WinOk.of_ne hp rfl nofun) ⟨nofun, ?_⟩
+    simpa [updReg_apply] using hPV _ _ _ _ hret
 
-end Rv64mc.Start
+end Start
+
+/-- **The image's run on `words` ends with `a0` in `V`**, if `main` keeps a total contract over `env` on
+    `words` whose postcondition and stopping set fix `V` of `a0`, where the image's static data gives `env.Static`,
+    its code gives the windows at `_start`'s stack top, and `main`'s stack fits below it. -/
+theorem halts_of_mainH {env : EnvH} {need : Nat} {words : List Word}
+    {Post Stop : (Reg → Word) → MachineState → (Reg → Word) → MachineState → Prop}
+    {W : (Reg → Word) → MachineState → Word → Prop} {V : Word → Prop}
+    (hstatic : ∀ m : MachineState, (∀ p ∈ image.data, m.getMem p.1 = p.2) → env.Static m)
+    (hwin : ∀ m : MachineState, m.code = image.codeAt → WindowsH env 0xbffffff0#64 m)
+    (hstack : env.stackLimit.toNat + need ≤ 0xbffffff0)
+    (hPV : ∀ regs m r' m', Post regs m r' m' → V (r' .x10))
+    (hSV : ∀ regs m r' m', Stop regs m r' m' → V (r' .x10))
+    (hmain : HoldsTH env (liftProg Gen.fns) Gen.Idx.Main need (MainPreH words) Post W Stop)
+    {s : MachineState} (hl : Loaded image words s) :
+    ∃ n v, Halts s n v ∧ V v := by
+  have ⟨hpc, hc, hdata, hin, h10, hcap⟩ := hl
+  have hfns : Gen.fns = fnsOf Gen.words := rfl
+  have hstart := Gen.Start.tmpl_eq
+  have := hstart
+  simp only [liftProg, List.getElem?_map, Option.map_eq_some_iff] at this
+  obtain ⟨fn, hg, -⟩ := this
+  have hbase : fn.base = Gen.Start.link.base := by
+    rw [getElem?_liftProg hg] at hstart
+    exact congrArg Lfundef.addr (Option.some.inj hstart)
+  have hentry : Gen.Start.link.base = image.entry := by simpa using Gen.entry_check
+  exact halts_of_lift (hfns ▸ progOk_of_wordsIn Gen.wordsIn) hg (by rw [hpc, hbase, hentry])
+    (codeAt_of_loaded (hfns ▸ fnsIn_of_wordsIn Gen.wordsIn) hl) (fun _ h => h)
+    (Start.totalPostH env (liftProg Gen.fns) Gen.Idx.Start Gen.Start.link hstart Gen.Start.wf hstack hPV hSV
+      hmain (hstatic s hdata) ⟨h10, hcap, hin⟩ (hwin s hc))
+
+end Rv64mc.Final
+
+/-- info: 'Rv64mc.Final.Start.totalPostH' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Rv64mc.Final.Start.totalPostH
+
+/-- info: 'Rv64mc.Final.halts_of_mainH' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Rv64mc.Final.halts_of_mainH

@@ -282,4 +282,3 @@ theorem callee_direct {idx : Nat} {entry : Word} (ha : (p[idx]?).map (·.addr) =
   simp [Isa.callee, this]
 
 end Rv64mc.Tactic
-

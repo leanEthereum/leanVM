@@ -15,9 +15,9 @@
   stack top are `ra` and `sp` at entry. `Out` (by default nothing) names the words outside the call's own stack and
   allocations that it writes: an `sret` slot in the caller's frame, a buffer it fills.
 
-  A call to a function with a contract is `Holds.call`, or `lsym … using [h.contract]` (with `Holds.pre`, `Entry`
-  in its `with` lemmas, so that it can close the precondition, and `Holds.post`, `AbiRegs` so that the callee's
-  registers are known after the call). `Core/Example.lean` proves a leaf and a caller of it.
+  A call to a function with a contract is `lsym … using [h.contract]` (with `Holds.pre`, `Entry` in its `with`
+  lemmas, so that it can close the precondition, and `Holds.post`, `AbiRegs` so that the callee's registers are
+  known after the call).
 
   ## Main definitions
 
@@ -25,9 +25,8 @@
 
   ## Main results
 
-  * `Holds.call`: a call through a contract
   * `Env.Frame.getMem_above`, `Env.Frame.getMem_below_next`: what a caller keeps across a call
-  * `Env.Frame.refl`, `Env.Frame.setMem_stack`, `Env.static_setMem_stack`: the frame of a function's own stack
+  * `Env.Frame.refl`, `Env.Frame.setMem_stack`: the frame of a function's own stack
 -/
 
 import Rv64mc.Core.Abi
@@ -71,39 +70,6 @@ def Holds (env : Env) (p : Lprog (Op Reg) Reg) (i : Nat) (need : Nat)
     (Out : (Reg → Word) → MachineState → Word → Prop := fun _ _ _ => False) : Prop :=
   rvIsa.Contract p sp1Ctx i (Holds.pre env need Pre) (Holds.post env Post Out)
 
-namespace Holds
-
-variable {env : Env} {p : Lprog (Op Reg) Reg} {f : Nat} {need : Nat}
-  {Pre : (Reg → Word) → MachineState → Prop}
-  {Post : (Reg → Word) → MachineState → (Reg → Word) → MachineState → Prop}
-  {Out : (Reg → Word) → MachineState → Word → Prop}
-
-/-- The contract as machine-checked's, for `lsym … using [h.contract]`. -/
-theorem contract (h : Holds env p f need Pre Post Out) :
-    rvIsa.Contract p sp1Ctx f (Holds.pre env need Pre) (Holds.post env Post Out) := h
-
-/-- **A call through a contract**: the target reaches the callee, the stack has `need` bytes, the invariants and
-    `Pre` hold with `ra` the return address, and every state the callee returns in is safe after the call. -/
-theorem call (h : Holds env p f need Pre Post Out) {fn pc : Nat} {fd : Lfundef (Op Reg) Reg} {ret rv top : Word}
-    {tgt : Target Reg} {rest : List Frame} {regs : Reg → Word} {m : MachineState} {G : State rvIsa → Prop} {n : Nat}
-    {Q : State rvIsa → Prop} (hf : p[fn]? = some fd) (hi : fd.body[pc]? = some (.Lcall ret tgt))
-    (hc : rvIsa.callee p regs tgt = some f) (hstack : env.stackLimit.toNat + need ≤ (regs .x2).toNat)
-    (hst : env.Static m) (hnext : (env.next m).toNat ≤ env.heapEnd.toNat) (hpre : Pre (updReg regs .x1 ret) m)
-    (halign : (regs .x2).toNat % 16 = 0)
-    (hk : ∀ r' m', AbiRegs (regs .x2) (updReg regs .x1 ret) r' →
-      env.Frame (regs .x2) (Out (updReg regs .x1 ret) m) m m' → env.Static m' →
-      Post (updReg regs .x1 ret) m r' m' → rvIsa.SafeN p sp1Ctx G n Q ⟨⟨fn, pc + 1, rv, top⟩ :: rest, r', m'⟩) :
-    rvIsa.SafeN p sp1Ctx G n Q ⟨⟨fn, pc, rv, top⟩ :: rest, regs, m⟩ :=
-  SafeN.call_contract hf hi h hc ⟨⟨by simp [updReg_apply], by simp [updReg_apply]⟩, hstack, hst, hnext, hpre, halign⟩
-    fun r' m' ⟨ha, hfr, hs, hp⟩ => hk r' m' ha hfr hs hp
-
-/-- **More stack than a contract needs is enough.** -/
-theorem mono_need (h : Holds env p f need Pre Post Out) {need' : Nat} (hn : need ≤ need') :
-    Holds env p f need' Pre Post Out :=
-  fun G n Q ret top rest regs m ⟨he, hs, hrest⟩ hk => h G n Q ret top rest regs m ⟨he, by omega, hrest⟩ hk
-
-end Holds
-
 /-! ## A function's own stack -/
 
 namespace Env
@@ -125,12 +91,6 @@ theorem Frame.setMem_stack {top a v : Word} {out : Word → Prop} {m : MachineSt
   refine ⟨by rw [hn]; omega, by rw [hn]; exact h, fun b hb => ?_⟩
   have hba : b ≠ a := fun he => hb (Or.inl ⟨by rw [he]; exact hlo, by rw [he]; exact hhi⟩)
   simp [MachineState.getMem, MachineState.setMem, hba]
-
-/-- A store into the stack keeps `NEXT`. -/
-theorem next_setMem_stack {a v : Word} {m : MachineState} (hlo : env.stackLimit.toNat ≤ a.toNat) :
-    env.next (m.setMem a v) = env.next m := by
-  have hne : env.nextAddr ≠ a := fun he => by have := env.layout; rw [he] at this; omega
-  simp [next, MachineState.getMem, MachineState.setMem, hne]
 
 /-- **The memory at or above a call's stack top is kept**, but for its `out`. -/
 theorem Frame.getMem_above {top a : Word} {out : Word → Prop} {m m' : MachineState} (h : env.Frame top out m m')
@@ -156,13 +116,6 @@ theorem Frame.getMem_below_next {top a : Word} {out : Word → Prop} {m m' : Mac
   · omega
   · rw [hw] at ha; omega
   · exact hout hw
-
-/-- A store into the stack keeps the static data. -/
-theorem static_setMem_stack {a v : Word} {m : MachineState} (hs : env.Static m)
-    (hlo : env.stackLimit.toNat ≤ a.toNat) : env.Static (m.setMem a v) := by
-  refine env.static_frame m _ (fun b _ hb => ?_) hs
-  have hba : b ≠ a := fun he => by have := env.layout; rw [he] at hb; omega
-  simp [MachineState.getMem, MachineState.setMem, hba]
 
 end Env
 

@@ -12,7 +12,8 @@ block's words, `Bytecode::new` (`newRust`) and `Bytecode::evaluate` (`evaluateRu
 (`none`) exactly where the Rust returns `Err`; where the Rust panics it may return anything.
 
 The statement has no counterpart of the encoding check (it verifies a proof for any words), but
-every program's bytecode passes it (`validEncodingRust_bytecodeWords`); the IV is `fiatShamirIv`
+it accepts exactly the programs' bytecodes (`validEncodingRust_bytecodeWords`,
+`bytecodeWords_of_validEncodingRust`); the IV is `fiatShamirIv`
 (`fiatShamirIvRust_eq`). What the walk needs of a prepared bytecode is `BytecodeOk`, which
 `Bytecode::new` gives (`newRust_ok`): the counting sort permutes its items
 (`countingSortRust_perm`), so a block's members hold exactly its nonzero words at their positions,
@@ -919,8 +920,125 @@ theorem newRust_bytecodeWords (program : LeanIsaProgram) :
     ∃ bc, newRust ((bytecodeWords program).map BF64.toBitVec) = some bc :=
   ⟨_, by rw [newRust, ite_eq_left (validEncodingRust_bytecodeWords program)]⟩
 
+/-- The instruction whose sixteen slots are `w 0, …, w 15`, where `instructionOkRust` accepts them. -/
+private def decodeSlotsRust (w : ℕ → BitVec 64) : LeanIsaInstruction :=
+  let k := fun s ↦ BF64.ofBitVec (w s)
+  match (List.range 6).find? (fun op ↦ w 3 == 1#64 <<< op) with
+  | some 0 => .xor (k 4) (k 5) (k 6)
+  | some 1 => .mulNative (k 4) (k 5) (k 6)
+  | some 2 => .setConstant (k 4) (E.ofLimbs (k 5) (k 6))
+  | some 3 => .deref (k 4) (k 5) (k 6) (if w 7 = 1 then .pc else if w 8 = 1 then .fp else .cell)
+  | some 4 => .jump (k 4) (k 5) (k 6)
+  | _ => .keccak (fun i ↦ k (4 + i)) (k 8) (k 9) (k 10) (k 11) (w 12 = 1) (w 13 = 1)
+      (if w 15 = 1 then .all else if w 14 = 1 then .two else .one)
+
+private theorem le_one_cases {x : BitVec 64} (h : x ≤ 1) : x = 0 ∨ x = 1 := by
+  rw [BitVec.le_def] at h
+  rcases (by simp at h; omega : x.toNat = 0 ∨ x.toNat = 1) with h | h
+  · exact .inl (BitVec.eq_of_toNat_eq (by simpa using h))
+  · exact .inr (BitVec.eq_of_toNat_eq (by simpa using h))
+
+/-- **An accepted instruction is one's slots.** -/
+private theorem slots_decodeSlotsRust (words : List (BitVec 64)) (n pc : ℕ)
+    (h : instructionOkRust words n pc = true) (s : ℕ) (hs : s < 16) :
+    ((instructionSlots (decodeSlotsRust (slotRust words n pc))).toList.getD s 0).toBitVec =
+      slotRust words n pc s := by
+  unfold instructionOkRust at h
+  generalize slotRust words n pc = w at h ⊢
+  simp only [Bool.and_eq_true, List.all_eq_true, List.mem_range, beq_iff_eq] at h
+  obtain ⟨h0, h⟩ := h
+  have h00 := h0 0 (by omega)
+  have h01 := h0 1 (by omega)
+  have h02 := h0 2 (by omega)
+  cases hf : (List.range 6).find? (fun op ↦ w 3 == 1#64 <<< op) with
+  | none => rw [hf] at h; cases h
+  | some op =>
+    have h3 : w 3 = 1#64 <<< op := by simpa using List.find?_some hf
+    have hop : op < 6 := List.mem_range.mp (List.mem_of_find?_eq_some hf)
+    rw [hf] at h
+    unfold decodeSlotsRust
+    rw [hf]
+    interval_cases op <;> simp [List.range'_succ] at h <;> interval_cases s <;>
+      simp [instructionSlots, busEntry, busCode_toBitVec, List.getD_eq_getElem?_getD, h00, h01, h02, h3, h,
+        limb_ofLimbs]
+    all_goals
+      first
+      | (rcases h with ⟨(⟨h7, h8⟩ | ⟨h7, h8⟩) | ⟨h7, h8⟩, -⟩ <;> simp [h7, h8, derefFlags])
+      | (obtain ⟨⟨h12, h13⟩, h14⟩ := h
+         rcases le_one_cases h12 with h12 | h12 <;> rcases le_one_cases h13 with h13 | h13 <;>
+           rcases h14 with (⟨h14, h15⟩ | ⟨h14, h15⟩) | ⟨h14, h15⟩ <;>
+           simp [h12, h13, h14, h15, layoutFlagWord, keccakOutputFlags])
+
+private theorem testBit_of_range {n i : ℕ} (h1 : 2 ^ i ≤ n) (h2 : n < 2 ^ (i + 1)) :
+    n.testBit i = true := by
+  have : n / 2 ^ i = 1 := by
+    rw [pow_succ] at h2
+    exact le_antisymm (Nat.lt_succ_iff.mp ((Nat.div_lt_iff_lt_mul (by positivity)).mpr (by omega)))
+      ((Nat.le_div_iff_mul_le (by positivity)).mpr (by omega))
+  rw [Nat.testBit_eq_decide_div_mod_eq, this]; rfl
+
+private theorem pow_log2_of_and_sub_one {N : ℕ} (h0 : N ≠ 0) (h : N &&& (N - 1) = 0) : 2 ^ N.log2 = N := by
+  have hle := Nat.log2_self_le h0
+  have hlt := Nat.lt_log2_self (n := N)
+  by_contra hne
+  have h1 := testBit_of_range hle hlt
+  have h2 := testBit_of_range (n := N - 1) (i := N.log2) (by omega) (by omega)
+  have := congrArg (·.testBit N.log2) h
+  simp [Nat.testBit_and, h1] at this
+  rw [h2] at this
+  cases this
+
+/-- **`is_valid_encoding_of_a_leanisa_program` accepts exactly the programs' bytecodes**: words it
+accepts are a program's (`validEncodingRust_bytecodeWords` is the converse). -/
+theorem bytecodeWords_of_validEncodingRust {words : List (BitVec 64)}
+    (h : validEncodingRust words = true) :
+    ∃ program : LeanIsaProgram, words = (bytecodeWords program).map BF64.toBitVec := by
+  unfold validEncodingRust at h
+  simp only [Bool.and_eq_true, bne_iff_ne, ne_eq, beq_iff_eq, decide_eq_true_eq, List.all_eq_true,
+    List.mem_range] at h
+  obtain ⟨⟨⟨⟨hn0, hpow⟩, hlen⟩, h30⟩, hall⟩ := h
+  generalize words.length >>> 4 = N at *
+  obtain ⟨L, rfl⟩ : ∃ L, N = 2 ^ L := ⟨N.log2, (pow_log2_of_and_sub_one hn0 hpow).symm⟩
+  have hL : L ≤ 30 := (Nat.pow_le_pow_iff_right (by norm_num)).mp h30
+  refine ⟨⟨L, hL, fun pc ↦ decodeSlotsRust (slotRust words (2 ^ L) pc)⟩, ?_⟩
+  have hlen' : words.length = 16 * 2 ^ L := by rw [hlen, Nat.shiftLeft_eq]; ring
+  apply List.ext_getElem
+  · simp [bytecodeWords, hlen']; ring
+  · intro j h1 h2
+    have hN : 0 < 2 ^ L := by positivity
+    obtain ⟨s, pc, hs, hpc, rfl⟩ : ∃ s pc, s < 16 ∧ pc < 2 ^ L ∧ j = s * 2 ^ L + pc :=
+      ⟨j / 2 ^ L, j % 2 ^ L, by rw [Nat.div_lt_iff_lt_mul hN]; omega, Nat.mod_lt _ hN,
+        (Nat.div_add_mod' j _).symm⟩
+    have hd := slots_decodeSlotsRust words (2 ^ L) pc (hall pc hpc) s hs
+    have e : ∀ (l : List (BitVec 64)) (d : BitVec 64) (h : s * 2 ^ L + pc < l.length),
+        l[s * 2 ^ L + pc] = l.getD (s * 2 ^ L + pc) d := fun l d h ↦ by
+      rw [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem h]; rfl
+    rw [e words 0 h1, e _ (BF64.toBitVec 0) h2,
+      getD_map_toBitVec, bytecodeWords, getD_flatMap_finRange 0 _ _ hpc, dite_eq_left hs]
+    change slotRust words (2 ^ L) pc s = _
+    rw [← hd]
+    simp [List.getD_eq_getElem?_getD, hs]
+
+/-- **`Bytecode::new` succeeds exactly on the programs' bytecodes.** -/
+theorem bytecodeWords_of_newRust {words : List (BitVec 64)} {bc : BytecodeRust}
+    (h : newRust words = some bc) :
+    ∃ program : LeanIsaProgram, words = (bytecodeWords program).map BF64.toBitVec := by
+  unfold newRust at h
+  split_ifs at h with hv
+  exact bytecodeWords_of_validEncodingRust hv
+
 end ValidEncoding
 
 end
 
 end Rv64mc.Model
+
+/--
+info: 'Rv64mc.Model.bytecodeWords_of_validEncodingRust' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms Rv64mc.Model.bytecodeWords_of_validEncodingRust
+
+/-- info: 'Rv64mc.Model.bytecodeWords_of_newRust' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Rv64mc.Model.bytecodeWords_of_newRust

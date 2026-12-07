@@ -5,12 +5,22 @@ import Statement.LeanVmVerifier
 /-!
 # What is proved about the RV64IM image of the verifier
 
-The trusted statement. `Sound image`: a run of the loaded image that halts with `a0 = 0` read an input that decodes
-(`decodeInput`, the format `guest/src/main.rs` documents) to a bytecode, a public input and a proof that the
-statement's verifier `verifyWith` over Keccak-f[1600] accepts. `AllDecode image`: every code word decodes to an
-instruction the machine runs, so that no word the decoder cannot read, and no `EBREAK` or `CSRS`, makes `Sound`
-hold by stopping the machine. The end theorem is `rv64_sound` (`Final/End.lean`), `AllDecode image ∧ Sound image`
-for the concrete image; until `main`'s proof lands, `main`'s contract (`MainSpec`) is its one hypothesis.
+The trusted statement. Three verdicts of an image, each on every input of fewer than `maxInputWords` words
+(`2^24`, 128 MiB):
+* `SafeVerdict image`: the loaded image runs, every step taken by `step`, to the halting `ECALL` with `a0` one of the
+  guest's verdicts, and exit code `0` only when the input decodes (`decodeInput`, the format `guest/src/main.rs`
+  documents) to a bytecode, a public input and a proof that the statement's verifier `verifyWith` over
+  Keccak-f[1600] accepts.
+* `BoolVerdict image`: `SafeVerdict`, and exit code `2` (abort) only on an input that does not decode.
+* `CompleteVerdict image`: on an input that decodes to a program's bytecode (`bytecodeWords`) and a proof the
+  verifier accepts, the loaded image halts with exit code `0`.
+`AllDecode image`: every code word decodes to an instruction the machine runs, so that no word the decoder cannot
+read, and no `EBREAK` or `CSRS`, ends a run. `HaltsSafely image` is `SafeVerdict`'s first half (every run ends at a
+verdict) and `Sound image` its second for every loadable input (a run that halts with `a0 = 0` read an input the
+verifier accepts).
+
+The three verdicts, `AllDecode` and `HaltsSafely` are proved of `image` (`Rv64mc/Gen/Image.lean`) with no
+hypothesis, and `Sound` for inputs of fewer than `maxInputWords` words: `headline` (`Final/Headline.lean`).
 
 ## The loader (`Loaded`)
 
@@ -32,7 +42,8 @@ other memory word and register is arbitrary (`_start` sets `sp` and `gp` itself)
   stop it too.
 A machine that continues where this one stops (one that runs system calls, allows misaligned or out-of-window
 accesses, or loads from code) can accept runs this statement says nothing about. `TrapFree` names the theorem that
-would close this: every loaded run stops only at the halting `ECALL`. It is not proved.
+would close this: every loaded run stops only at the halting `ECALL`. It is not proved; `SafeVerdict` implies it for
+the inputs it covers (`SafeVerdict.stops_at_halt`, `Final/Headline.lean`).
 
 ## Weaker than #738, or than intent
 
@@ -42,15 +53,21 @@ would close this: every loaded run stops only at the halting `ECALL`. It is not 
 * Word operations: #738's machine executes all RV64IM 32-bit operations; here those outside `Instr` stop it, and
   `AllDecode` must hold of the image instead.
 * The verdict is `a0 = 0` (#738: `1`).
-* Soundness only, and partial: no completeness (#738 names `Complete` but never defines it), no termination; a run
-  that stops elsewhere or never halts is not constrained.
-* The image is the build of `scripts/nostd-verifier.sh`'s `no_std` copy of `crates/verifier`, with the inline
-  attributes it inserts (`boundaries.txt`), and `guest/`; the end theorem is about the ELF whose sha256 is
-  `image.sha256`, read by `Rv64mc/ImageOfElf.lean`.
+* Inputs: every verdict is stated for inputs of fewer than `maxInputWords` words only. The loader accepts up to
+  `inputCapacity = 2^25` words, and an input from `maxInputWords` words on is covered by no verdict: a host must
+  reject it. `SafeVerdict` allows any of the three verdicts: a proof the verifier accepts may be answered `1` or `2`
+  (the guest aborts with `2` when memory runs out), so it is not completeness; `BoolVerdict` excludes `2` on an
+  input that decodes. `CompleteVerdict` is completeness for programs' bytecodes (exactly those the Lean mirror of the
+  guest's `Bytecode::new` accepts), which the bound caps at `2^19` instructions. No verdict bounds the number of
+  steps.
+* The image is the build of `guest/`, `crates/verifier` itself behind an entry that reads the input and halts with
+  the verdict (`guest/ADAPTATIONS.md`). The end theorems are about the ELF `out/gen.elf`, read by
+  `Rv64mc/ImageOfElf.lean` when `Rv64mc/Gen/Image.lean` is built. No Lean fact ties that file to `image.sha256`:
+  `scripts/regen.sh --check` rebuilds the guest and compares both.
 * Trusted besides this file: riscv-zkvm's `decode` (tied to Sail by no theorem, `docs/validation.md`), `execInstrBr`
   (tied to Sail for one step, under side conditions, by `step_execute_sail_sim`, for every instruction but `SUBW`,
-  `SRLW`, `SLLIW`, `SRLIW`, `MV`, `LI`, `NOP` and `CSRS`; the image uses `SRLW` and `SRLIW`), `memOkSp1`, and the
-  ELF reader.
+  `SRLW`, `SLLIW`, `SRLIW`, `MV`, `LI`, `NOP` and `CSRS`; of these the image uses only `SRLIW`, and `decode` never
+  produces `MV`, `LI` or `NOP`), `memOkSp1`, and the ELF reader.
 -/
 
 namespace Rv64mc
@@ -203,16 +220,62 @@ def verify (bytecode : List K) (publicInput : Digest) (proof : Proof) : Bool :=
   Id.run (verifyWith (m := Id) keccakF1600 bytecode publicInput proof)
 
 /-- **Accepting is sound**: a run of the loaded image that halts with `a0 = 0` read an input that decodes to a
-    proof the verifier accepts. -/
+    proof the verifier accepts. Proved for inputs of fewer than `maxInputWords` words only (`SafeVerdict.sound_below`,
+    `Final/Headline.lean`): a larger input that the loader accepts is covered by no theorem. -/
 def Sound (img : Image) : Prop :=
   ∀ words s n, Loaded img words s → Halts s n 0 →
     ∃ bytecode publicInput proof, decodeInput words = some (bytecode, publicInput, proof) ∧
       verify bytecode publicInput proof = true
 
-/-- **The open obligation that would make `Sound` hold of machines that continue where `step` stops**: every run of
-    the loaded image stops only at the halting `ECALL` (`t0 = 0`). Not proved. -/
+/-- **The open obligation that would make the verdicts hold of machines that continue where `step` stops**: every
+    run of the loaded image stops only at the halting `ECALL` (`t0 = 0`). Not proved. -/
 def TrapFree (img : Image) : Prop :=
   ∀ words s n t, Loaded img words s → steps n s = some t → step t = none →
     t.code t.pc = some .ECALL ∧ t.getReg .x5 = 0
+
+/-- The inputs the verdicts cover: fewer than `2^24` words (128 MiB). -/
+def maxInputWords : Nat := 2 ^ 24
+
+/-- **Every run ends at a verdict**: on every input of fewer than `maxInputWords` words, the loaded image takes `n`
+    steps of `step` (so none of them traps, accesses memory outside SP1's checks or the windows, meets a missing or
+    undecodable word, or is an `ECALL` other than the last) and is then at the halting `ECALL` (`t0 = 0`), with `a0`
+    the guest's acceptance `0`, rejection `1` or abort `2`. Since `step` is a function and stops at every `ECALL`,
+    that run is the only one (`Halts.unique`, `Final/Headline.lean`). Says nothing of which verdict. -/
+def HaltsSafely (img : Image) : Prop :=
+  ∀ words s, words.length < maxInputWords → Loaded img words s →
+    ∃ n v, Halts s n v ∧ (v = 0 ∨ v = 1 ∨ v = 2)
+
+/-- **Every run ends at a verdict, and accepts only a proof the verifier accepts**: on every input of fewer than
+    `maxInputWords` words, the loaded image takes `n` steps of `step` (so none of them traps, accesses memory outside
+    SP1's checks or the windows, meets a missing or undecodable word, or is an `ECALL` other than the last) and is
+    then at the halting `ECALL` (`t0 = 0`), with `a0` the guest's acceptance `0`, rejection `1` or abort `2`; on `0`
+    the input decodes to a proof the Lean verifier accepts. Since `step` is a function and stops at every `ECALL`,
+    that run is the only one (`Halts.unique`, `Final/Headline.lean`). Exit codes `1` and `2` are both "not
+    accepted". -/
+def SafeVerdict (img : Image) : Prop :=
+  ∀ words s, words.length < maxInputWords → Loaded img words s →
+    ∃ n v, Halts s n v ∧ (v = 0 ∨ v = 1 ∨ v = 2) ∧
+      (v = 0 → ∃ bytecode publicInput proof, decodeInput words = some (bytecode, publicInput, proof) ∧
+        verify bytecode publicInput proof = true)
+
+/-- **Boolean verdicts on well-formed inputs**: `SafeVerdict`, and the abort code `2` only on an input that does not
+    decode, so that on every well-formed input the exit code is `0` or `1` (`BoolVerdict.bool`, `Final/Headline.lean`).
+    It does not say that `0` is answered exactly when the verifier accepts (completeness). -/
+def BoolVerdict (img : Image) : Prop :=
+  ∀ words s, words.length < maxInputWords → Loaded img words s →
+    ∃ n v, Halts s n v ∧ (v = 0 ∨ v = 1 ∨ (v = 2 ∧ decodeInput words = none)) ∧
+      (v = 0 → ∃ bytecode publicInput proof, decodeInput words = some (bytecode, publicInput, proof) ∧
+        verify bytecode publicInput proof = true)
+
+/-- **Completeness on programs' bytecodes**: on every input of fewer than `maxInputWords` words that decodes to a
+    program's bytecode (`bytecodeWords`, the encoding of any `LeanIsaProgram`), a public input and a proof the verifier
+    accepts, the loaded image halts with exit code `0`. A program of `2^logSize` instructions has `16 · 2^logSize` words
+    of bytecode, so the bound admits programs of at most `2^19` instructions (`2^19` itself only when the rest of the
+    input, the counts, the digest and the proof, has fewer than `2^23` words). Says nothing of other bytecodes, which
+    the guest rejects (`Bytecode::new`) whatever the proof. -/
+def CompleteVerdict (img : Image) : Prop :=
+  ∀ words s, words.length < maxInputWords → Loaded img words s →
+    ∀ program publicInput proof, decodeInput words = some (LeanVM.bytecodeWords program, publicInput, proof) →
+      verify (LeanVM.bytecodeWords program) publicInput proof = true → ∃ n, Halts s n 0
 
 end Rv64mc

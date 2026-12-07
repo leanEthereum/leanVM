@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
 """Checks that the guest's relocations (linked with `--emit-relocs`) pair every address computation exactly:
-`python3 -I check-relocs.py ELF`. Uses riscv64-unknown-elf-readelf and -objdump.
+`python3 -I check-relocs.py ELF`. Uses riscv64-unknown-elf-readelf and -objdump where they are on the `PATH`, else
+the guest toolchain's LLVM tools (`llvm-readobj --elf-output-style=GNU`, `llvm-objdump`; the `llvm-tools` component
+`guest/rust-toolchain.toml` lists).
 
 - Every `auipc` in `.text` carries exactly one relocation: `R_RISCV_CALL_PLT` (a call, the `jalr` after it) or
   `R_RISCV_PCREL_HI20` (an address, completed by the `R_RISCV_PCREL_LO12_I/S` users that name its label), except a
@@ -13,7 +15,9 @@
 """
 
 import collections
+import os
 import re
+import shutil
 import struct
 import subprocess
 import sys
@@ -25,13 +29,31 @@ def run(*args):
     return subprocess.run(args, capture_output=True, text=True, check=True).stdout
 
 
+def llvm_tool(name):
+    """`name` from the LLVM tools of the toolchain `guest/rust-toolchain.toml` pins."""
+    guest = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "guest")
+    rustc = lambda *a: subprocess.run(("rustc",) + a, capture_output=True, text=True, check=True, cwd=guest).stdout
+    host = re.search(r"^host: (\S+)$", rustc("-vV"), re.M).group(1)
+    path = os.path.join(rustc("--print", "sysroot").strip(), "lib", "rustlib", host, "bin", name)
+    if not os.path.exists(path):
+        sys.exit(f"check-relocs.py: no riscv64-unknown-elf binutils on the PATH and no {path}: rustup component add "
+                 "llvm-tools")
+    return path
+
+
+READELF = (("riscv64-unknown-elf-readelf",) if shutil.which("riscv64-unknown-elf-readelf")
+           else (llvm_tool("llvm-readobj"), "--elf-output-style=GNU"))
+OBJDUMP = (("riscv64-unknown-elf-objdump",) if shutil.which("riscv64-unknown-elf-objdump")
+           else (llvm_tool("llvm-objdump"),))
+
+
 def sext(v, bits):
     return v - (1 << bits) if v >> (bits - 1) & 1 else v
 
 
 relocs = collections.defaultdict(list)  # section -> [(offset, type, symvalue, addend)]
 section = None
-for line in run("riscv64-unknown-elf-readelf", "-r", "-W", elf).splitlines():
+for line in run(*READELF, "-r", "-W", elf).splitlines():
     m = re.match(r"Relocation section '\.rela(\S+)'", line)
     if m:
         section = m.group(1)
@@ -42,8 +64,8 @@ for line in run("riscv64-unknown-elf-readelf", "-r", "-W", elf).splitlines():
         relocs[section].append((int(m.group(1), 16), m.group(2), int(m.group(3), 16), addend, m.group(4)))
 
 words = {}  # text address -> instruction word
-for line in run("riscv64-unknown-elf-objdump", "-d", "-j", ".text", elf).splitlines():
-    m = re.match(r"^\s+([0-9a-f]+):\s+([0-9a-f]{8})\s", line)
+for line in run(*OBJDUMP, "-d", "-j", ".text", elf).splitlines():
+    m = re.match(r"^\s*([0-9a-f]+):\s+([0-9a-f]{8})\s", line)
     if m:
         words[int(m.group(1), 16)] = int(m.group(2), 16)
 
@@ -60,7 +82,7 @@ auipcs = {a: w for a, w in words.items() if w & 0x7F == 0x17}
 rd = lambda w: w >> 7 & 31
 rs1 = lambda w: w >> 15 & 31
 funcs = []  # (start, end) of each sized function symbol
-for line in run("riscv64-unknown-elf-readelf", "-s", "-W", elf).splitlines():
+for line in run(*READELF, "-s", "-W", elf).splitlines():
     f = line.split()
     if len(f) >= 8 and f[3] == "FUNC" and int(f[2], 0) > 0:
         funcs.append((int(f[1], 16), int(f[1], 16) + int(f[2], 0)))
@@ -110,7 +132,7 @@ for a in hi_target:
 
 data = open(elf, "rb").read()
 sections = {}
-for line in run("riscv64-unknown-elf-readelf", "-S", "-W", elf).splitlines():
+for line in run(*READELF, "-S", "-W", elf).splitlines():
     m = re.match(r"^\s*\[\s*\d+\]\s+(\S+)\s+\S+\s+([0-9a-f]+)\s+([0-9a-f]+)\s+([0-9a-f]+)", line)
     if m:
         sections[m.group(1)] = (int(m.group(2), 16), int(m.group(3), 16))

@@ -1,13 +1,14 @@
 #!/usr/bin/env python3
-"""The layouts of the types `layouts.txt` names, as Lean constants (`Rv64mc/Gen/Layouts.lean`).
+"""The layouts of the types a spec (`layouts.txt`) names, as Lean constants (`Layouts.lean`).
 
-  type-layouts.py probe SPEC SRC MAIN WHICH   add to the verifier's no_std copy SRC (WHICH = lib) or to the guest's
+  type-layouts.py probe SPEC SRC MAIN WHICH   add to the verifier's copy SRC (WHICH = lib) or to the guest's
                                               MAIN (WHICH = main) one `#[rustc_dump_layout(debug)]` alias per `dump`
                                               line of SPEC, in a child module of the line's module
-  type-layouts.py gen SPEC SRC MAIN PTS DUMP OUT [--check]
+  type-layouts.py gen SPEC SRC MAIN PTS DUMP OUT [--module M] [--ns N] [--check]
                                               read `-Zprint-type-sizes`'s output PTS and the dumps' DUMP (rustc's
-                                              stderr) and write OUT; with --check, write nothing and exit 1 if OUT
-                                              would change
+                                              stderr) and write OUT, the Lean module M (default Rv64mc.Gen.Layouts)
+                                              in namespace N (default Rv64mc.Gen.Layouts); with --check, write nothing
+                                              and exit 1 if OUT would change
 
 Field and variant names come from the source's declarations (rustc numbers them in declaration order), except for
 `pts` types, whose fields `-Zprint-type-sizes` names in memory order. The generator fails on a type it cannot find,
@@ -249,34 +250,40 @@ def tag_bytes(tag):
 # ---- `-Zprint-type-sizes` output ----
 
 def pts(path):
-    """Each printed type's size, alignment and fields (name, offset) in memory order; a type printed twice must
-    agree."""
+    """Each printed type's size, alignment and fields (name, offset) in memory order, by its printed name and, on a
+    line prefixed `[CRATE] ` (the crate that printed it), also by `[CRATE] NAME`; None for a key printed more than
+    once with different layouts (rustc prints a crate's own types without the crate's name)."""
     seen = {}
-    cur = None
+    cur, off = {}, {}  # per crate: Cargo interleaves concurrent rustc processes' output line by line
     for line in open(path):
+        crate = re.match(r"\[(\w+)\] ", line)
+        key = crate.group(1) if crate else None
+        if crate:
+            line = line[crate.end():]
         m = re.match(r"print-type-size type: `(.*)`: (\d+) bytes, alignment: (\d+) bytes$", line.rstrip())
         if m:
-            cur = (int(m.group(2)), int(m.group(3)), [])
-            seen.setdefault(m.group(1), []).append(cur)
-            off = 0
+            cur[key] = (int(m.group(2)), int(m.group(3)), [])
+            seen.setdefault(m.group(1), []).append(cur[key])
+            if crate:
+                seen.setdefault(f"[{key}] {m.group(1)}", []).append(cur[key])
+            off[key] = 0
             continue
         # a struct's own lines; a variant's fields are indented further
-        if cur is None or not line.startswith("print-type-size     ") or line.startswith("print-type-size      "):
+        if key not in cur or not line.startswith("print-type-size     ") or line.startswith("print-type-size      "):
             continue
         body = line[len("print-type-size     "):].strip()
         fm = re.match(r"field `\.(\w+)`: (\d+) bytes", body)
         pm = re.match(r"(?:end )?padding: (\d+) bytes", body)
         if fm:
-            cur[2].append((fm.group(1), off))
-            off += int(fm.group(2))
+            cur[key][2].append((fm.group(1), off[key]))
+            off[key] += int(fm.group(2))
         elif pm:
-            off += int(pm.group(1))
-    out = {}
-    for ty, ps in seen.items():
-        if any(q != ps[0] for q in ps):
-            die(f"`{ty}` printed more than once, with different layouts")
-        out[ty] = ps[0]
-    return out
+            off[key] += int(pm.group(1))
+    return {ty: None if any(q != ps[0] for q in ps) else ps[0] for ty, ps in seen.items()}
+
+
+def ambiguous(ty):
+    die(f"`{ty}` printed more than once, with different layouts")
 
 
 # ---- Lean ----
@@ -285,7 +292,7 @@ def lean_name(n):
     return f"«{n}»" if n in KEYWORDS else n
 
 
-def gen(spec_path, src, main, pts_path, dump_path, out_path, check):
+def gen(spec_path, src, main, pts_path, dump_path, out_path, check, lean_module, ns):
     entries = spec(spec_path)
     printed = pts(pts_path)
     dumped = dumps(dump_path)
@@ -296,6 +303,8 @@ def gen(spec_path, src, main, pts_path, dump_path, out_path, check):
             _, name, ty = e
             if ty not in printed:
                 die(f"`-Zprint-type-sizes` printed no `{ty}`")
+            if printed[ty] is None:
+                ambiguous(ty)
             size, align, fields = printed[ty]
             consts[name] = dict(fields)
             lines = [f"abbrev byteSize : Nat := {size}", f"abbrev byteAlign : Nat := {align}"]
@@ -305,8 +314,11 @@ def gen(spec_path, src, main, pts_path, dump_path, out_path, check):
         elif e[0] == "family":
             _, name, prefix = e
             n = 0
-            for ty, (size, align, fields) in printed.items():
+            for ty, p in printed.items():
                 if ty.startswith(prefix):
+                    if p is None:
+                        ambiguous(ty)
+                    fields = p[2]
                     n += 1
                     if dict(fields) != consts[name]:
                         die(f"`{ty}` has fields {fields}, not {name}'s {consts[name]}")
@@ -385,14 +397,16 @@ def gen(spec_path, src, main, pts_path, dump_path, out_path, check):
                     lines.append(f"namespace {lean_name(vname)}\n" + "\n".join(vlines) + f"\nend {lean_name(vname)}")
             blocks.append((name, doc, lines))
     out = ["/-",
-           "  Rv64mc.Gen.Layouts",
+           f"  {lean_module}",
            "",
-           "  Written by `scripts/type-layouts.sh` from `layouts.txt`; do not edit. The layouts rustc gives the guest's",
-           "  types, in bytes: each type's size and alignment, each field's offset, and for an enum its tag's offset and",
+           f"  Written by `scripts/type-layouts.sh` from `{os.path.basename(spec_path)}`; do not edit. The layouts"
+           " rustc gives the guest's",
+           "  types, in bytes: each type's size and alignment, each field's offset, and for an enum its tag's offset"
+           " and",
            "  size and each variant's tag and field offsets. Proofs name these, never a literal offset.",
            "-/",
            "",
-           "namespace Rv64mc.Layouts",
+           f"namespace {ns}",
            ""]
     for name, doc, lines in blocks:
         if doc:
@@ -401,7 +415,7 @@ def gen(spec_path, src, main, pts_path, dump_path, out_path, check):
         out += lines
         out.append(f"end {name}")
         out.append("")
-    out.append("end Rv64mc.Layouts")
+    out.append(f"end {ns}")
     text = "\n".join(out) + "\n"
     old = open(out_path).read() if os.path.exists(out_path) else None
     if check:
@@ -421,7 +435,16 @@ if __name__ == "__main__":
     a = sys.argv[1:]
     if len(a) == 5 and a[0] == "probe":
         probe(*a[1:])
-    elif len(a) in (7, 8) and a[0] == "gen":
-        gen(*a[1:7], check=len(a) == 8 and a[7] == "--check")
+    elif len(a) >= 7 and a[0] == "gen":
+        opts = {"--module": "Rv64mc.Gen.Layouts", "--ns": "Rv64mc.Gen.Layouts"}
+        check, rest = False, a[7:]
+        while rest:
+            if rest[0] == "--check":
+                check, rest = True, rest[1:]
+            elif rest[0] in opts and len(rest) >= 2:
+                opts[rest[0]], rest = rest[1], rest[2:]
+            else:
+                die(__doc__)
+        gen(*a[1:7], check=check, lean_module=opts["--module"], ns=opts["--ns"])
     else:
         die(__doc__)

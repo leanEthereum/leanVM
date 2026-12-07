@@ -1,63 +1,64 @@
 /-
   Rv64mc.Proof.Multilinear.ScalerNew
 
-  `Scaler::new` keeps its contract (`Spec.Multilinear.Scaler.newSpec`), over any program holding its template, from
-  `Scaled::new`'s: below `256` uses it stores `Plain(r)` at `sret` (the frame of the stores by `Proof.Layout.Out`),
-  otherwise it tail-calls `Scaled::new` on the same slot.
+  **`<verifier::multilinear::Scaler>::new` meets `ScalerNewC`** over any program holding its template, on the image's
+  allocator, from `allocate_first_fit`'s, `memset`'s and `halt`'s contracts. The parts: `entry` (the plain path),
+  `entryT` (the allocation), then per limb `outer48` and per table `unrolled`, `loop227`, `tail240` (`limb`, by
+  recursion on the tables left), and `fin265`.
+
+  ## Main results
+
+  * `limb`, `total`
 -/
 
-import Rv64mc.Spec.Multilinear.Scaler
-import Rv64mc.Spec.Field.Scaled
-import Rv64mc.Proof.Layout.Out
-import Rv64mc.Gen.Tmpl.Verifier.Multilinear.Scaler.New
-import Rv64mc.Tactic.Sym
+import Rv64mc.Proof.Multilinear.ScalerNew.Entry
+import Rv64mc.Proof.Multilinear.ScalerNew.EntryT
+import Rv64mc.Proof.Multilinear.ScalerNew.Outer
+import Rv64mc.Proof.Multilinear.ScalerNew.Unrolled
+import Rv64mc.Proof.Multilinear.ScalerNew.Inner
+import Rv64mc.Proof.Multilinear.ScalerNew.Tail
+import Rv64mc.Proof.Multilinear.ScalerNew.Fin
 
 namespace Rv64mc.Proof.Multilinear.ScalerNew
 
-open RiscvZkvm.Rv64 Lprog Lprog.RiscV LeanVM.Parameters Rv64mc.Spec.Multilinear.Scaler Rv64mc.Proof.Layout
+open RiscvZkvm.Rv64 Lprog Lprog.RiscV Rv64mc.Heap Rv64mc.Heap.Llff Rv64mc.Proof.Heap Rv64mc.Proof.Shared
+open Rv64mc.Model (Limbs)
+open Rv64mc.Proof.Alloc.AllocateFirstFit (AffSpecT)
+open Rv64mc.Proof.BytecodeNew (MemsetH)
 open Rv64mc.Gen.Verifier.Multilinear.Scaler.New (Link tmpl)
 
-theorem ne8 (a : Word) : a + 8#64 ≠ a := Tactic.add_ne (by decide)
-theorem ne16 (a : Word) : a + 16#64 ≠ a := Tactic.add_ne (by decide)
-theorem ne8_16 (a : Word) : a + 8#64 ≠ a + 16#64 := Tactic.add_ne_add (by decide)
+variable {env : EnvH} {p : Lprog (Op Reg) Reg} {i : Nat} {L : Link} {needM : Nat} {top : Word}
+  {m0 : MachineState} {live : List Hole} {Q : State rvIsa → Prop} {ret : Word} {rest : List Frame}
 
-theorem uses_le {u : Word} (h : u ≤ 255#64) : ¬ 256 ≤ u.toNat := by
-  rw [BitVec.le_def] at h; simp at h; omega
+/-- **A limb's tables**, from table `j` (label 57) on: each table's first 32 entries, the inner loop, the tail. -/
+theorem limb (F : Fx env p i L needM top m0) {regs : Reg → Word} {τ P : Nat} {r : Limbs} {t : Nat}
+    (h2r : regs .x2 = top)
+    (h48 : ∀ R M, I48 env top live τ regs m0 P r (t + 1) R M →
+      rvIsa.Total p stmtCtx (WinOk p) Q ⟨⟨i, 96, ret, top⟩ :: rest, R, M⟩)
+    (h265 : ∀ R M, I265 env top live τ regs m0 P r R M →
+      rvIsa.Total p stmtCtx (WinOk p) Q ⟨⟨i, 530, ret, top⟩ :: rest, R, M⟩) :
+    ∀ k j, j + k = 10 → ∀ R M, I57 env top live τ regs m0 P r t j R M →
+      rvIsa.Total p stmtCtx (WinOk p) Q ⟨⟨i, 114, ret, top⟩ :: rest, R, M⟩
+  | 0, _, _ => unrolled F h2r fun R' M' h => loop227 F h2r
+      (tail240 F (fun _ _ h => absurd h.2.1 (by omega)) h48 h265) 31 0 R' M' rfl h
+  | k + 1, j, hk => unrolled F h2r fun R' M' h => loop227 F h2r
+      (tail240 F (limb F h2r h48 h265 k (j + 1) (by omega)) h48 h265) 31 0 R' M' rfl h
 
-theorem uses_gt {u : Word} (h : 255#64 < u) : 256 ≤ u.toNat := by
-  rw [BitVec.lt_def] at h; simp at h; omega
-
-/-- **`Scaler::new` keeps its contract.** -/
-theorem ok (env : Env) (p : Lprog (Op Reg) Reg) (i : Nat) (L : Link) (hp : p[i]? = some (tmpl L)) (hL : L.WF p)
-    {need needS : Nat} (hnS : needS ≤ need) (hsn : Spec.Field.Scaled.newSpec env p L.new.idx needS) :
-    newSpec env p i need := by
-  intro r
-  rv_auto hp with [hL] using [hsn]
-  all_goals
-    have hlim : env.stackLimit.toNat ≤ top.toNat := by omega
-    rw [hpre_2] at hpre_6
-    have hown : env.Owned m top (regs .x10) byteSize := ⟨hpre_6, hpre_7⟩
-    have s0 := owned_slot0 hown hpre_5 hlim (by decide)
-    have s8 := owned_slot (k := 8) hown hpre_5 hlim (by decide)
-    have s16 := owned_slot (k := 16) hown hpre_5 hlim (by decide)
-  · exact frame_setMem_out (frame_setMem_out (frame_setMem_out (Env.Frame.refl hpre_5) s0.1 s0.2.1) s8.1 s8.2.1)
-      s16.1 s16.2.1
-  · exact Env.static_setMem (Env.static_setMem (Env.static_setMem hpre_4 s0.2.2) s8.2.2) s16.2.2
-  · simp only [Model.Scaler.new, uses_le hc, ↓reduceIte]
-    refine ⟨?_, ?_, ?_⟩
-    · rw [MachineState.getMem_setMem_ne (ne16 _).symm, MachineState.getMem_setMem_ne (ne8 _).symm,
-        MachineState.getMem_setMem_eq]
-    · rw [MachineState.getMem_setMem_ne (ne8_16 _), MachineState.getMem_setMem_eq]
-    · rw [MachineState.getMem_setMem_eq]
-  · omega
-  · exact hpre_6
-  · exact hpre_7
-  · exact hret1_14
-  · simp only [Model.Scaler.new, uses_gt hc, ↓reduceIte]
-    obtain ⟨ptr, cap, hv, hf⟩ := hret1_16
-    refine ⟨ptr, cap, hv, ?_⟩
-    have := hf.live; have := hv.len_le
-    rw [show Model.scaledNewE r = Model.scaledNew ((Model.limbs r).1, (Model.limbs r).2) from rfl]
-    unfold Env.Live at *; simp only [Layouts.E.byteSize] at *; omega
+/-- **`Scaler::new` meets `ScalerNewC`**, with its 208 bytes of frame above `memset`'s need. -/
+theorem total (hp : p[i]? = some (tmpl L)) (hL : L.WF p) (hA : L.d_ALLOCATOR.hi + L.d_ALLOCATOR.lo = 0xa0002008#64)
+    (hae : env.alloc = AllocEnv.image) (hF : AffSpecT env p L.allocateFirstFit.idx)
+    (hM : MemsetH env p L.memset.idx needM) (hH : HaltH env p L.halt.idx) :
+    ScalerNewC env p i (208 + needM) := by
+  intro re live own τ Q ret top rest regs m hpre hstop hk
+  obtain ⟨⟨⟨hra, hsp⟩, hstk, hst, ⟨hP, hHP⟩, hal⟩, hW⟩ := hpre
+  obtain rfl := hP.1
+  obtain ⟨g, hAg, -, hτ⟩ := hHP
+  have F : Fx env p i L needM top m := ⟨hp, hL, hA, hae, hF, hM, hH, by omega, hal, hW⟩
+  refine entry F hra hsp hP hAg hst hk fun R M hu h2 h19 h18 h10 hM' => ?_
+  subst hM'
+  refine entryT F hsp hP hAg hτ hst hstop (fun P R M hI => ?_) hu R h2 h19 h18 h10
+  have hfin := fin265 F hra hsp hP hu hk (P := P)
+  have H1 := outer48 F hsp (t := 1) (limb F hsp (t := 1) (fun _ _ h => absurd h.1 (by omega)) hfin 10 0 rfl)
+  exact outer48 F hsp (t := 0) (limb F hsp (t := 0) H1 hfin 10 0 rfl) R M hI
 
 end Rv64mc.Proof.Multilinear.ScalerNew

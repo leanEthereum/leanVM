@@ -2,6 +2,7 @@
 
 use crate::field::{E, GEN, ONE, Scaled, ZERO};
 use crate::{VerifierError, require};
+use alloc::{vec, vec::Vec};
 
 /// `eq(i, point)` for every index `i`, LSB-first, at one product per entry: `v * (1 + r) = v + v * r`.
 pub fn eq_kernel(point: &[E]) -> Vec<E> {
@@ -159,7 +160,7 @@ mod tests {
     fn stack_offsets_place_largest_first_ties_by_index() {
         for sizes in [vec![], vec![0], vec![3, 5, 3, 0, 5, 1, 7, 1], vec![2, 2, 2]] {
             let mut order: Vec<usize> = (0..sizes.len()).collect();
-            order.sort_by_key(|&index| (std::cmp::Reverse(sizes[index]), index));
+            order.sort_by_key(|&index| (core::cmp::Reverse(sizes[index]), index));
             let mut expected = vec![0; sizes.len()];
             let mut total = 0;
             for index in order {

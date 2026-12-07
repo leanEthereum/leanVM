@@ -1,6 +1,6 @@
 # The statement's machine as the meet of riscv-zkvm's two
 
-`Rv64mc/EndStatement.lean` defines the machine the end statement names, and `Rv64mc/StepMeet.lean` proves that every step of it is a step of SP1's `stepSp1` (`step_stepSp1`) and of riscv-zkvm's generic `step` (`step_step`), both without `sorry`. An accepting run of ours is then an accepting run of the machine machine-checked's `SafeN` is about (`detStep stepSp1`), and also of braid's `Rv64.step`, which is the generic `step`.
+`Rv64mc/EndStatement.lean` defines the machine the end statement names, and `Rv64mc/StepMeet.lean` proves that every step of it is a step of SP1's `stepSp1` (`step_stepSp1`) and of riscv-zkvm's generic `step` (`step_step`), both without `sorry`. An accepting run of ours is then an accepting run of the machine machine-checked's `SafeN` is about (`detStep stepSp1`), and of riscv-zkvm's generic machine.
 
 ```lean
 def inWindow (a : Word) (w : Nat) : Bool :=
@@ -29,4 +29,4 @@ How the arms meet:
 - Generic (`step`): `LD`/`SD` need `isValidDwordAccess` (in a zone and 8-aligned), `LW`/`LWU`/`SW` 4-aligned, `LH`/`LHU`/`SH` 2-aligned, bytes none, and the zones are `[0x20, 0x78000000]`, `[0x40000000, 0x40002000]`, `[0xa0000000, 0xc0000000]`, checked on the start address only. Our windows lie inside the first and third zones and the alignments are the same (`alignedFor`), so ours implies the generic check. The generic machine does not check `noCodeAt` on stores; ours does, which only makes ours trap more.
 - `ECALL` is no step of ours, so a run stops at it; the end statement's `Halts` asks that state to be the halting one (`t0 = 0`, `a0 = 0`), which is machine-checked's `Accepted`. `stepSp1` at that state goes to `sp1Ecall`, whose host branch is the generic `step`, which returns `none` for `t0 = 0`: both machines stop there as well.
 
-What this leaves out, as the design says: a deployment that executes where ours traps (a misaligned or out-of-window access, a store into code) is not covered. Both proofs are a case split and `omega`, under 20 s to check.
+What this leaves out, as `EndStatement.lean`'s docstring says: a deployment that executes where ours traps (a misaligned or out-of-window access, a store into code) is not covered. Both proofs are a case split and `omega`.

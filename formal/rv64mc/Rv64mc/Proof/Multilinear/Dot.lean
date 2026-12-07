@@ -1,140 +1,226 @@
 /-
   Rv64mc.Proof.Multilinear.Dot
 
-  `dot` keeps its contract (`Spec.Multilinear.Dot.spec`), over any program holding its template, from the contracts
-  of `E::mul` and of `assert_failed` (which does not return). `rv_auto` runs the entry to the loop's head
-  (instruction 30, the target of the back edge) and closes the length check's failure; the loop is `loop`, by
-  induction on the elements left, its invariant `Inv` the fold of `Model.dotRust` over the first `j` pairs.
+  **`verifier::multilinear::dot` meets `DotC`** over any program holding its template, from `clmul`'s `ClmulC` and
+  `assert_failed`'s `AbortsH`; and at the image (`total_image`).
+
+  Unequal lengths reach `assert_failed` (the stop, where `Model.dotRust` is `none`); empty slices return zero. The
+  loop walks both slices forward (`Total.loop` on the pairs left), its invariant `Inv` the sum over the first `j`
+  pairs (`dotPre`), the frame and the saved words; each pass's product by `eMul_eq_halves`, `field_norm`, `ac_rfl`.
+
+  ## Main definitions
+
+  * `dotPre`, `Inv`
+
+  ## Main results
+
+  * `dotPre_succ`, `dotRust_eq`, `limbs_add_mul`, `fwd_ptr`, `fwd_exit`, `end_ptr`
+  * `body`, `total`, `total_image`
 -/
 
-import Rv64mc.Spec.Multilinear.Dot
-import Rv64mc.Spec.Runtime.Panic
-import Rv64mc.Core.ReprLemmas
-import Rv64mc.Proof.Multilinear.SliceLoop
-import Rv64mc.Gen.Tmpl.Verifier.Multilinear.Dot
-import Rv64mc.Tactic.Sym
+import Rv64mc.Proof.Shared.Lemmas.Slice
+import Rv64mc.Proof.Field.Clmul
+import Rv64mc.Proof.Shared.Lemmas.Exec
+import Rv64mc.Proof.Shared.Lemmas.FieldBlocks
+import Rv64mc.Gen.Link.Verifier.Multilinear
+import Rv64mc.TacticH.SymTH
+import Rv64mc.Proof.Runtime.Panics
 
 namespace Rv64mc.Proof.Multilinear.Dot
 
-open RiscvZkvm.Rv64 Lprog Lprog.RiscV LeanVM.Parameters Rv64mc.Spec.Multilinear.Dot Rv64mc.Proof.Multilinear
+open RiscvZkvm.Rv64 Lprog Lprog.RiscV LeanVM.Parameters Rv64mc.Spec.Field Rv64mc.Proof.Shared
+open Rv64mc.Proof.Shared.Contracts (ClmulC DotC DotStop ESliceH)
 open Rv64mc.Gen.Verifier.Multilinear.Dot (Link tmpl)
 
-/-- The sum over the first `j` pairs: `result` after `j` passes of the loop. -/
-def acc (xs ys : List E) (j : Nat) : E := ((xs.zip ys).take j).foldl (fun r xy => r + xy.1 * xy.2) 0
+/-- `dot`'s accumulator after the first `j` pairs. -/
+def dotPre (xs ys : List E) (j : Nat) : E := ((xs.zip ys).take j).foldl (fun r (x, y) => r + x * y) 0
 
-theorem acc_succ {xs ys : List E} {j : Nat} (hx : j < xs.length) (hy : j < ys.length) :
-    acc xs ys (j + 1) = acc xs ys j + xs[j] * ys[j] := by
-  rw [acc, List.take_add_one, List.foldl_append, List.getElem?_eq_getElem (by simp; omega)]
-  simp [acc, List.getElem_zip]
+theorem dotPre_succ {xs ys : List E} {j : Nat} (hj : j < xs.length) (hl : xs.length = ys.length) :
+    dotPre xs ys (j + 1) = dotPre xs ys j + xs[j] * ys[j] := by
+  have hz : j < (xs.zip ys).length := by simp [hl] at hj ⊢; omega
+  rw [dotPre, List.take_succ_eq_append_getElem hz, List.foldl_append, List.getElem_zip]
+  rfl
 
-theorem dotRust_acc {xs ys : List E} (h : xs.length = ys.length) :
-    Model.dotRust xs ys = some (acc xs ys xs.length) := by
-  rw [Model.dotRust, ite_eq_left_of_eq_true _ _ (eq_true h), acc,
-    List.take_of_length_le (by simp only [List.length_zip]; omega)]
+theorem dotRust_eq {xs ys : List E} (hl : xs.length = ys.length) :
+    Model.dotRust xs ys = some (dotPre xs ys xs.length) := by
+  simp only [Model.dotRust, hl, ↓reduceIte, dotPre,
+    List.take_of_length_le (by simp [hl] : (xs.zip ys).length ≤ ys.length)]
 
-/-- One pass of the body on limbs: the product's limbs added to the sum's, in the order the code XORs them. -/
-theorem step_limbs (a x y : E) :
-    Model.limbs (a + x * y) = ((Model.eMul (Model.limbs x) (Model.limbs y)).1 ^^^ (Model.limbs a).1,
-      (Model.eMul (Model.limbs x) (Model.limbs y)).2 ^^^ (Model.limbs a).2) := by
-  rw [Model.eMul_eq, ← Model.eAdd_eq, Model.eAdd, BitVec.xor_comm (Model.limbs a).1,
-    BitVec.xor_comm (Model.limbs a).2]
+theorem limbs_add_mul (r x y : E) : Model.limbs (r + x * y) =
+    ((Model.limbs r).1 ^^^ (Model.eMul (Model.limbs x) (Model.limbs y)).1,
+      (Model.limbs r).2 ^^^ (Model.eMul (Model.limbs x) (Model.limbs y)).2) := by
+  rw [Model.eMul_eq, ← Model.eAdd_eq, Model.eAdd]
 
-/-- The loop's invariant at its head after `j` elements. -/
-def Inv (env : Env) (xs ys : List E) (ret top : Word) (regs : Reg → Word) (m : MachineState) (j : Nat)
+/-- The pointer `16 j + 8` past a slice's start. -/
+theorem fwd_ptr (q : Word) (j : Nat) :
+    q + BitVec.ofNat 64 (16 * j) + 24#64 = q + BitVec.ofNat 64 (16 * (j + 1)) + 8#64 := by
+  rw [show 16 * (j + 1) = 16 * j + 16 by omega, BitVec.ofNat_add, BitVec.add_assoc, BitVec.add_assoc,
+    BitVec.add_assoc (BitVec.ofNat 64 (16 * j))]
+  rfl
+
+/-- The loop's exit test: the pointer one past pair `j` is the end exactly after the last pair. -/
+theorem fwd_exit {q : Word} {j n : Nat} (hn : 16 * n + 8 < 2 ^ 64) (hj : j < n) :
+    q + BitVec.ofNat 64 (16 * j) + 24#64 = q + BitVec.ofNat 64 (16 * n) + 8#64 ↔ j + 1 = n := by
+  rw [fwd_ptr, BitVec.add_assoc, BitVec.add_assoc, BitVec.add_right_inj, BitVec.add_left_inj, ← BitVec.toNat_inj,
+    BitVec.toNat_ofNat, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega), Nat.mod_eq_of_lt (by omega)]
+  omega
+
+/-- The loop's head (label 50) with `k + 1` pairs left. -/
+def Inv (env : EnvH) (xs ys : List E) (ret top : Word) (regs : Reg → Word) (m : MachineState) (k : Nat)
     (R : Reg → Word) (M : MachineState) : Prop :=
-  R .x2 = top + 0xffffffffffffffc0#64 ∧
-    R .x18 = regs .x12 + BitVec.ofNat 64 (16 * j) + 8#64 ∧ R .x19 = regs .x10 + BitVec.ofNat 64 (16 * j) + 8#64 ∧
-    R .x20 = regs .x12 + 8#64 + BitVec.ofNat 64 (List.map Model.limbs xs).length <<< 4 ∧
-    R .x9 = (Model.limbs (acc xs ys j)).1 ∧ R .x8 = (Model.limbs (acc xs ys j)).2 ∧
-    R .x21 = regs .x21 ∧ R .x22 = regs .x22 ∧ R .x23 = regs .x23 ∧
-    R .x24 = regs .x24 ∧ R .x25 = regs .x25 ∧ R .x26 = regs .x26 ∧ R .x27 = regs .x27 ∧
-    env.Frame top Tactic.F m M ∧
-    ∀ a, top + 0xffffffffffffffc0#64 ≤ a → M.getMem a =
-      ((((((m.setMem (top + 0xfffffffffffffff8#64) ret).setMem (top + 0xfffffffffffffff0#64) (regs .x8)).setMem
-        (top + 0xffffffffffffffe8#64) (regs .x9)).setMem (top + 0xffffffffffffffe0#64) (regs .x18)).setMem
-        (top + 0xffffffffffffffd8#64) (regs .x19)).setMem (top + 0xffffffffffffffd0#64) (regs .x20)).getMem a
+  ∃ j, j + k + 1 = xs.length ∧ xs.length = ys.length ∧ R .x2 = top + 0xffffffffffffff80#64 ∧
+    R .x27 = regs .x10 + BitVec.ofNat 64 (16 * j) + 8#64 ∧ R .x26 = regs .x12 + BitVec.ofNat 64 (16 * j) + 8#64 ∧
+    R .x8 = (Model.limbs (dotPre xs ys j)).1 ∧ R .x9 = (Model.limbs (dotPre xs ys j)).2 ∧
+    FrameW (fun a => StackW env top (fun _ => False) a) m M ∧ env.Static M ∧ M.code = m.code ∧
+    ∀ a, top + 0xffffffffffffff80#64 ≤ a → M.getMem a =
+      ((((((((((((((((m.setMem (top + 0xfffffffffffffff8#64) ret).setMem (top + 0xfffffffffffffff0#64)
+        (regs .x8)).setMem (top + 0xffffffffffffffe8#64) (regs .x9)).setMem (top + 0xffffffffffffffe0#64)
+        (regs .x18)).setMem (top + 0xffffffffffffffd8#64) (regs .x19)).setMem (top + 0xffffffffffffffd0#64)
+        (regs .x20)).setMem (top + 0xffffffffffffffc8#64) (regs .x21)).setMem (top + 0xffffffffffffffc0#64)
+        (regs .x22)).setMem (top + 0xffffffffffffffb8#64) (regs .x23)).setMem (top + 0xffffffffffffffb0#64)
+        (regs .x24)).setMem (top + 0xffffffffffffffa8#64) (regs .x25)).setMem (top + 0xffffffffffffffa0#64)
+        (regs .x26)).setMem (top + 0xffffffffffffff98#64) (regs .x27)).setMem (top + 0xffffffffffffff88#64)
+        (BitVec.ofNat 64 xs.length)).setMem (top + 0xffffffffffffff90#64)
+        (BitVec.ofNat 64 ys.length)).setMem (top + 0xffffffffffffff80#64)
+        (regs .x12 + BitVec.ofNat 64 (16 * xs.length) + 8#64)).getMem a
 
-/-- What one pass computes, from the elements the loop loads through the frame. -/
-theorem body_val {env : Env} {top : Word} {m M : MachineState} {xs ys : List E} {regs : Reg → Word} {j : Nat}
-    (hf : env.Frame top Tactic.F m M) (hnx : (env.next m).toNat ≤ env.heapEnd.toNat)
-    (hx : EListAt m (regs .x10) (xs.map Model.limbs)) (hy : EListAt m (regs .x12) (ys.map Model.limbs))
-    (hlx : env.Live m (regs .x10) (Layouts.E.byteSize * xs.length))
-    (hly : env.Live m (regs .x12) (Layouts.E.byteSize * ys.length)) (hjx : j < xs.length) (hjy : j < ys.length) :
-    ((Model.eMul (M.getMem (regs .x10 + BitVec.ofNat 64 (16 * j)), M.getMem (regs .x10 + BitVec.ofNat 64 (16 * j) + 8#64))
-        (M.getMem (regs .x12 + BitVec.ofNat 64 (16 * j)), M.getMem (regs .x12 + BitVec.ofNat 64 (16 * j) + 8#64))).1 ^^^
-        (Model.limbs (acc xs ys j)).1,
-      (Model.eMul (M.getMem (regs .x10 + BitVec.ofNat 64 (16 * j)), M.getMem (regs .x10 + BitVec.ofNat 64 (16 * j) + 8#64))
-        (M.getMem (regs .x12 + BitVec.ofNat 64 (16 * j)), M.getMem (regs .x12 + BitVec.ofNat 64 (16 * j) + 8#64))).2 ^^^
-        (Model.limbs (acc xs ys j)).2) =
-      Model.limbs (acc xs ys (j + 1)) := by
-  have ex := EListAt.load (j := j) hf hnx hx (by simpa using hlx) (by simpa using hjx)
-  have ey := EListAt.load (j := j) hf hnx hy (by simpa using hly) (by simpa using hjy)
-  simp only [List.getElem_map] at ex ey
-  rw [ex.1, ex.2, ey.1, ey.2, acc_succ hjx hjy, step_limbs]
+set_option rv_sym.heap true in
+/-- **The loop**, from its head with `Inv`. -/
+theorem body {env : EnvH} {p : Lprog (Op Reg) Reg} {i need needC : Nat} {L : Link} (hp : p[i]? = some (tmpl L))
+    (hL : L.WF p) (hC : ClmulC env p L.clmul.idx needC) (hn : 128 + needC ≤ need) {xs ys : List E}
+    {Q : State rvIsa → Prop} {ret top : Word} {rest : List Frame} {regs : Reg → Word} {m : MachineState}
+    (hx : ESliceH env top (regs .x10) (regs .x11) xs m) (hy : ESliceH env top (regs .x12) (regs .x13) ys m)
+    (hstk : env.stackLimit.toNat + need ≤ top.toNat) (hal : top.toNat % 16 = 0) (hw : WindowsH env top m)
+    (hk : ∀ r' m', HoldsTH.post env (Rv64mc.Proof.Shared.Contracts.DotPost xs ys)
+      (fun regs _ a => StackW env (regs .x2) (fun _ => False) a) ret top regs m r' m' →
+      rvIsa.Total p stmtCtx (WinOk p) Q ⟨rest, r', m'⟩) (h2 : regs .x2 = top) :
+    ∀ k R M, Inv env xs ys ret top regs m k R M →
+      rvIsa.Total p stmtCtx (WinOk p) Q ⟨⟨i, 50, ret, top⟩ :: rest, R, M⟩ := by
+  have hC' := keepAbove hC
+  refine Total.loop (I := rvIsa) (Inv env xs ys ret top regs m) fun k R M hI ih => ?_
+  obtain ⟨j, hI⟩ := hI
+  obtain ⟨hjk, hl, -, -, -, -, -, hF, -, hcode, hkeep⟩ := id hI
+  have hj : j < xs.length := by omega
+  have hj' : j < ys.length := by omega
+  have hbx := hx.bound
+  have hby := hy.bound
+  obtain ⟨ex0, ex8⟩ := hx.load hF hj
+  obtain ⟨ey0, ey8⟩ := hy.load hF hj'
+  have wx0 : inWindow (regs .x10 + BitVec.ofNat 64 (16 * j)) 8 = true := by simpa using hx.win hj 0 (by omega)
+  have wx8 := hx.win hj 8 le_rfl
+  have ax0 : (regs .x10 + BitVec.ofNat 64 (16 * j)).toNat % 8 = 0 := by simpa using hx.al hj 0 (by omega)
+  have ax8 := hx.al hj 8 (by omega)
+  have wy0 : inWindow (regs .x12 + BitVec.ofNat 64 (16 * j)) 8 = true := by simpa using hy.win hj' 0 (by omega)
+  have wy8 := hy.win hj' 8 le_rfl
+  have ay0 : (regs .x12 + BitVec.ofNat 64 (16 * j)).toNat % 8 = 0 := by simpa using hy.al hj' 0 (by omega)
+  have ay8 := hy.al hj' 8 (by omega)
+  rv_introT hI
+  rv_symTH hp with [hL] using [hC']
+  all_goals try with_reducible assumption
+  · -- the back edge
+    have hj1 : j + 1 ≠ xs.length := fun h => hc ((fwd_exit (by omega) hj).2 (by rw [← hl] at hby; omega))
+    refine ih (k - 1) _ _ (by omega) ⟨j + 1, by omega, hl, rfl, fwd_ptr _ _, fwd_ptr _ _, ?_, ?_, ?_, hret3_15, ?_, ?_⟩
+    · rw [dotPre_succ hj hl, limbs_add_mul, ex0, ex8, ey0, ey8, eMul_eq_halves]
+      field_norm
+      ac_rfl
+    · rw [dotPre_succ hj hl, limbs_add_mul, ex0, ex8, ey0, ey8, eMul_eq_halves]
+      field_norm
+      ac_rfl
+    · have f1 : FrameW _ _ _ := hret1_14
+      have f2 : FrameW _ _ _ := hret2_14
+      have f3 : FrameW _ _ _ := hret3_14
+      rv_frameTH
+      all_goals exact stackW_sub 128 rfl (by omega)
+    · rw [hret3_19, hret2_19, hret1_19, hcode]
+    · intro a ha
+      rw [hret3_18 a ha, hret2_18 a ha, hret1_18 a ha, hkeep a ha]
+  · have f1 : FrameW _ _ _ := hret1_14
+    have f2 : FrameW _ _ _ := hret2_14
+    have f3 : FrameW _ _ _ := hret3_14
+    show FrameW _ _ _
+    rv_frameTH
+    · rw [h2]; exact fun _ h => h
+    all_goals rw [h2]; exact stackW_sub 128 rfl (by omega)
+  · have hj1 : j + 1 = xs.length := (fwd_exit (by rw [← hl] at hby; omega) hj).1 hc
+    refine ⟨_, dotRust_eq hl, ?_, ?_⟩
+    · rw [← hj1, dotPre_succ hj hl, limbs_add_mul, ex0, ex8, ey0, ey8, eMul_eq_halves]
+      field_norm
+      ac_rfl
+    · rw [← hj1, dotPre_succ hj hl, limbs_add_mul, ex0, ex8, ey0, ey8, eMul_eq_halves]
+      field_norm
+      ac_rfl
 
-/-- **The loop**, from its head with `k + 1` elements to go. -/
-theorem loop (env : Env) (p : Lprog (Op Reg) Reg) (i : Nat) (L : Link) (xs ys : List E)
-    (hp : p[i]? = some (tmpl L)) (hL : L.WF p) {need needM : Nat} (hnM : 64 + needM ≤ need)
-    (hmul : Spec.Field.EMul.spec env p L.mul.idx needM)
-    {G : State rvIsa → Prop} {n : Nat} {Q : State rvIsa → Prop} {ret top : Word} {rest : List Frame}
-    {regs : Reg → Word} {m : MachineState}
-    (hk : ∀ r' m', Holds.post env (Post xs ys) (fun _ _ _ => False) ret top regs m r' m' →
-      rvIsa.SafeN p sp1Ctx G n Q ⟨rest, r', m'⟩) (hal : top.toNat % 16 = 0)
-    (hstk : env.stackLimit.toNat + need ≤ top.toNat) (hst : env.Static m)
-    (hnx : (env.next m).toNat ≤ env.heapEnd.toNat)
-    (hx : EListAt m (regs .x10) (xs.map Model.limbs)) (hy : EListAt m (regs .x12) (ys.map Model.limbs))
-    (hlx : env.Live m (regs .x10) (Layouts.E.byteSize * xs.length))
-    (hly : env.Live m (regs .x12) (Layouts.E.byteSize * ys.length)) (hlen : xs.length = ys.length) :
-    ∀ k j R M, j + k + 1 = xs.length → Inv env xs ys ret top regs m j R M →
-      rvIsa.SafeN p sp1Ctx G n Q ⟨⟨i, 30, ret, top⟩ :: rest, R, M⟩ := by
-  have hq : (regs .x12).toNat + 16 * (List.map Model.limbs xs).length + 8 < 2 ^ 64 := by
-    simpa [hlen] using live_bound hly hnx
-  intro k
-  induction k with
-  | zero =>
-    intro j R M hj hinv
-    rv_intro hinv
-    rv_sym hp with [hL] using [hmul]
-    · exact absurd ((end_iff hq (by simp; omega)).2 (by simp; omega)) hc
-    intro v hv
-    rw [dotRust_acc hlen, Option.some.injEq] at hv
-    subst hv
-    rw [show xs.length = j + 1 by omega, ← body_val hinv_14 hnx hx hy hlx hly (by omega) (by omega)]
-    exact ⟨rfl, rfl⟩
-  | succ k ih =>
-    intro j R M hj hinv
-    rv_intro hinv
-    rv_sym hp with [hL] using [hmul]
-    · apply ih (j + 1) _ _ (by omega)
-      rv_close
-      · exact step_ptr _ _
-      · exact step_ptr _ _
-      · rw [← body_val hinv_14 hnx hx hy hlx hly (by omega) (by omega)]
-      · rw [← body_val hinv_14 hnx hx hy hlx hly (by omega) (by omega)]
-    exact absurd ((end_iff hq (by simp; omega)).1 hc) (by simp; omega)
+/-- The end pointer as the entry computes it. -/
+theorem end_ptr (q : Word) (n : Nat) :
+    q + 8#64 + BitVec.ofNat 64 n <<< 4 = q + BitVec.ofNat 64 (16 * n) + 8#64 := by
+  have h1 : BitVec.ofNat 64 n <<< 4 = BitVec.ofNat 64 (16 * n) := by
+    apply BitVec.eq_of_toNat_eq
+    simp [BitVec.toNat_shiftLeft, Nat.shiftLeft_eq]
+    omega
+  rw [h1, BitVec.add_assoc, BitVec.add_comm 8#64, ← BitVec.add_assoc]
 
-/-- **`dot` keeps its contract.** -/
-theorem ok (env : Env) (p : Lprog (Op Reg) Reg) (i : Nat) (L : Link) (hp : p[i]? = some (tmpl L)) (hL : L.WF p)
-    {need needM needF : Nat} (hnM : 64 + needM ≤ need) (hnF : 64 + needF ≤ need)
-    (hmul : Spec.Field.EMul.spec env p L.mul.idx needM)
-    (hfail : Spec.Runtime.NoReturn env p L.assertFailedUsizeUsize.idx needF) : spec env p i need := by
+set_option rv_sym.heap true in
+/-- **`dot` meets `DotC`**, with its 128 bytes of frame above its callees' needs. -/
+theorem total {env : EnvH} {p : Lprog (Op Reg) Reg} {i need needC needA : Nat} {L : Link}
+    (hp : p[i]? = some (tmpl L)) (hL : L.WF p) (hC : ClmulC env p L.clmul.idx needC)
+    (hA : AbortsH env p L.assertFailedUsizeUsize.idx needA) (hn : 128 + needC ≤ need) (hnA : 128 + needA ≤ need) :
+    DotC env p i need := by
   intro xs ys
-  rv_auto hp with [hL] using [hmul, hfail]
-  all_goals have hlx := live_bound hpre_10 hpre_5
-  all_goals have hly := live_bound hpre_11 hpre_5
-  all_goals simp only [Layouts.E.byteSize] at hlx hly
-  all_goals have hlen : xs.length = ys.length := by simpa using len_eq (by simp; omega) (by simp; omega) hc_1
-  · intro v hv
-    rw [dotRust_acc hlen, Option.some.injEq] at hv
-    subst hv
-    have h0 : xs.length = 0 := by simpa using (len_zero (by simp; omega)).1 hc
-    simp [acc, h0, Model.limbs_zero, Model.eZero]
-  have h0 : xs.length ≠ 0 := fun h => hc ((len_zero (by simp; omega)).2 (by simpa using h))
-  refine loop env p i L xs ys hp hL hnM hmul hk (by assumption) hpre_3 hpre_4 hpre_5 hpre_7 hpre_9 hpre_10 hpre_11 hlen
-    (xs.length - 1) 0 _ _ (by omega) ?_
-  rv_close
-  all_goals first
-    | exact start_ptr _
-    | (rw [show acc xs ys 0 = 0 from rfl, Model.limbs_zero]; rfl)
+  have hC' := keepAbove hC
+  rv_autoTH hp with [hL] using [hC', hA]
+  all_goals have hbx := hpre_6
+  all_goals have hby := hpre_10
+  all_goals simp only [List.length_map, Gen.Layouts.E.byteSize] at hbx hby
+  · have hl : xs.length ≠ ys.length := fun h => hc (by rw [h])
+    simp [Model.dotRust, hl]
+  · show FrameW _ _ _
+    rv_frameTH
+  · have hl : xs.length = ys.length := by
+      have := congrArg BitVec.toNat hc_1
+      simp only [BitVec.toNat_ofNat] at this
+      rwa [Nat.mod_eq_of_lt (by omega), Nat.mod_eq_of_lt (by omega)] at this
+    have h0 : xs = [] := List.length_eq_zero_iff.1 (by
+      have := congrArg BitVec.toNat hc
+      rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)] at this
+      exact this)
+    subst h0
+    have h0 : ys = [] := List.length_eq_zero_iff.1 hl.symm
+    subst h0
+    exact ⟨0, by simp [Model.dotRust], by simp [Model.limbs_zero, Model.eZero],
+      by simp [Model.limbs_zero, Model.eZero]⟩
+  have hl : xs.length = ys.length := by
+    have := congrArg BitVec.toNat hc_1
+    simp only [BitVec.toNat_ofNat] at this
+    rwa [Nat.mod_eq_of_lt (by omega), Nat.mod_eq_of_lt (by omega)] at this
+  have h0 : xs.length ≠ 0 := fun h => hc (by rw [h])
+  rw [hpre_2] at hpre_8 hpre_12
+  have hend := end_ptr (regs .x12) xs.length
+  refine body (top := top) hp hL hC hn ⟨hpre_5, ⟨hpre_6, hpre_7⟩, hpre_8⟩
+    ⟨hpre_9, ⟨hpre_10, hpre_11⟩, hpre_12⟩ hpre_3 hpre_13 hpre_14 hk hpre_2 (xs.length - 1) _ _ ?_
+  refine ⟨0, by omega, hl, rfl, by simp [Tactic.rf], by simp [Tactic.rf], ?_, ?_, ?_, ?_, ?_,
+    fun a _ => by rw [hend]⟩
+  · simp [Tactic.rf, dotPre, Model.limbs_zero, Model.eZero]
+  · simp [Tactic.rf, dotPre, Model.limbs_zero, Model.eZero]
+  · rv_frameTH
+  · rv_staticTH
+  · simp only [MachineState.code_setMem]
+
+open MachineChecked.RiscV.Lift in
+/-- **`dot` of the image meets `DotC`**, for every `need` at least its own (`Gen.Needs`' 288), given
+`clmul`'s class mask in `env.data` and `assert_failed`'s `AbortsH` (its panic stub's). -/
+theorem total_image (env : EnvH) (hd : (0xa0000348#64, 0x8888888888888888#64) ∈ env.data)
+    {need : Nat} (hn : 288 ≤ need) :
+    DotC env (liftProg Gen.fns) Gen.Idx.Verifier.Multilinear.Dot need :=
+  total Gen.Verifier.Multilinear.Dot.tmpl_eq Gen.Verifier.Multilinear.Dot.wf
+    (Field.Clmul.total_image env hd le_rfl) (Runtime.Panics.assertFailedUsizeUsize_image env 0) hn
+    (by omega)
 
 end Rv64mc.Proof.Multilinear.Dot
+
+/-- info: 'Rv64mc.Proof.Multilinear.Dot.total_image' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Rv64mc.Proof.Multilinear.Dot.total_image
+
+/-- info: 'Rv64mc.Proof.Multilinear.Dot.total' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Rv64mc.Proof.Multilinear.Dot.total
