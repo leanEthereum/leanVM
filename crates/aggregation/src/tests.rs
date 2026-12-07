@@ -272,9 +272,11 @@ fn aggregate_mixed_leaf() {
     );
 }
 
-/// A leanSPHINCS signature's digest and openings are bound in-circuit: a node whose
+/// A leanSPHINCS signature's digest, openings and root are bound in-circuit: a node whose
 /// hints put the digest's unused bytes off by one, order a FORS node and its sibling
-/// the other way, or give a layer another counter fails the guest's run.
+/// the other way, give a layer another counter, or corrupt the root's sibling fails
+/// the guest's run. `lean_sphincs_hints` refuses every signature `lean_sphincs::verify`
+/// rejects, so only a forged hint fails the guest's root check.
 #[test]
 fn forged_lean_sphincs_hints_are_rejected() {
     let signers = get_lean_sphincs_signers::<StableProver>(1);
@@ -286,6 +288,17 @@ fn forged_lean_sphincs_hints_are_rejected() {
     for forgery in forgeries {
         assert_forgery_rejected(forgery, &[], vec![], signers.clone(), &[]);
     }
+    use lean_sphincs::internals::{H, digest_fields, h_msg, pk_root, pk_seed, sig_randomizer};
+    let (pk, msg, sig) = &signers[0];
+    let (idx, _) = digest_fields(&h_msg(sig_randomizer(sig), pk_seed(pk), pk_root(pk), msg));
+    // The top pair holds the key's node at its index's top bit and the sibling at the other.
+    let top_sibling = usize::from((idx >> (H - 1)) & 1 == 0);
+    let bad_root: Forgery = Box::new(move |hints| hints.entry_mut("siblings", H - 1)[top_sibling] += F128::ONE);
+    let refused = refusal(
+        aggregate_forged(bad_root, &[], vec![], signers, &[]),
+        "a forged top sibling",
+    );
+    assert_refused_at(&refused, "verify_sig_lean_sphincs", "assert root[0] == pk_root");
 }
 
 /// A leanXMSS signature's leaf index and codeword are bound in-circuit: a node whose
@@ -1860,8 +1873,9 @@ fn a_forged_deferred_value_is_rejected() {
     assert!(!AggregateProof::from_bytes(&forged.to_bytes()).unwrap().verify(&claims));
 }
 
-/// A raw signature the hint builder cannot walk is a typed error, not a panic: a leanXMSS randomizer whose digest is
-/// not a codeword, and a leanSPHINCS counter that does not encode.
+/// A raw signature the host refuses before proving is a typed error, not a panic: a leanXMSS randomizer whose digest
+/// is not a codeword, a leanSPHINCS counter that does not encode, and a leanSPHINCS top-layer path that misses the
+/// key's root.
 #[test]
 fn malformed_raw_signatures_are_errors() {
     let message = message();
@@ -1880,15 +1894,21 @@ fn malformed_raw_signatures_are_errors() {
     let xmss = vec![(pk, message, LeanXmssSignature::from_bytes(&bytes))];
 
     let (public_key, signed, signature) = get_lean_sphincs_signers::<StableProver>(1).pop().expect("one signer");
-    // The bottom layer's counter follows the randomizer and the FORS openings.
-    let mut bytes = signature.to_bytes();
-    bytes[lean_sphincs::internals::N
-        + lean_sphincs::internals::FORS_TREES * lean_sphincs::internals::FORS_OPENING_SIZE] ^= 1;
-    let signature = LeanSphincsSignature::from_bytes(&bytes);
-    assert!(!lean_sphincs::verify(&public_key, &signed, &signature));
-    let sphincs = vec![(public_key, signed, signature)];
+    let flipped = |at: usize| {
+        let mut bytes = signature.to_bytes();
+        bytes[at] ^= 1;
+        let forged = LeanSphincsSignature::from_bytes(&bytes);
+        assert!(!lean_sphincs::verify(&public_key, &signed, &forged));
+        vec![(public_key, signed, forged)]
+    };
+    // Each layer is its counter, chain values, then path: the bottom counter follows the randomizer and the FORS
+    // openings, and the signature ends with the top layer's path.
+    let counter = flipped(
+        lean_sphincs::internals::N + lean_sphincs::internals::FORS_TREES * lean_sphincs::internals::FORS_OPENING_SIZE,
+    );
+    let top_path = flipped(lean_sphincs::SIG_SIZE - 1);
 
-    for (xmss, sphincs) in [(xmss, vec![]), (vec![], sphincs)] {
+    for (xmss, sphincs) in [(xmss, vec![]), (vec![], counter), (vec![], top_path)] {
         assert_eq!(
             aggregate(&[], xmss, sphincs, None, OutputClaims::All).err(),
             Some(AggregateError::InvalidSignature)

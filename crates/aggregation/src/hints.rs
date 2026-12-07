@@ -166,16 +166,13 @@ pub(super) fn lean_sphincs_hints(
     message: &lean_sphincs::Message,
 ) -> Result<SubHints, AggregateError> {
     let pk_seed = lean_sphincs::internals::pk_seed(pk);
+    let pk_root = lean_sphincs::internals::pk_root(pk);
     let mut hints: SubHints = vec![(
         "sp_rand",
         vec![pack_16_bytes(lean_sphincs::internals::sig_randomizer(sig))],
     )];
-    let digest = lean_sphincs::internals::h_msg(
-        lean_sphincs::internals::sig_randomizer(sig),
-        pk_seed,
-        lean_sphincs::internals::pk_root(pk),
-        message,
-    );
+    let digest =
+        lean_sphincs::internals::h_msg(lean_sphincs::internals::sig_randomizer(sig), pk_seed, pk_root, message);
     let (idx, leaves) = lean_sphincs::internals::digest_fields(&digest);
     hints.push((
         "sp_unused",
@@ -210,6 +207,11 @@ pub(super) fn lean_sphincs_hints(
                 hints.push(("siblings", ordered(pair)));
             },
         );
+    }
+    // The guest checks the root too: checking it here, with the hashes already done,
+    // refuses an invalid signature before proving.
+    if signed != *pk_root {
+        return Err(AggregateError::InvalidSignature);
     }
     Ok(hints)
 }
