@@ -1,6 +1,6 @@
 # lean_sig_asm
 
-Proofs of rustc's machine code, on x86-64 and AArch64, for the five functions that the leanXMSS and leanSPHINCS verifiers share: `memcpy`, `memset`, `keccak_f`, `Hasher::update` and `Hasher::finalize`. The assembly is rustc's, pinned by `rustc/SHA256SUMS` and read into Lean by `../elf`'s assembly ingestion (`RustcIngest.Core`).
+Proofs of rustc's machine code, on x86-64 and AArch64, for the five functions that the leanXMSS and leanSPHINCS verifiers share: `memcpy`, `memset`, `keccak_f`, `Hasher::update` and `Hasher::finalize`, and for leanXMSS's verifier `xmss_verify`. The assembly is rustc's, pinned by `rustc/SHA256SUMS` and read into Lean by `../elf`'s assembly ingestion (`RustcIngest.Core`).
 
 ## What is proved
 
@@ -19,7 +19,11 @@ Each function meets its contract (`Spec entry Pre Post`) wherever its code is pl
 - `Common.rc_data` (`Rodata.lean`): the table at `roundConstantsLabel` in the data of the shared functions' program (`Common.rodata`, ingested from rustc's assembly) is Keccak's round constants (`rcBytes`), checked by the kernel. `RcAt.of_table` derives `RcAt` from that table (`rcTable`) at its label, so a loader that places rustc's data meets it.
 - `Common.<Fn>.code_noZmmsDf` (x86-64): no shared function writes the vector registers or the direction flag, which the contracts do not mention; `Eventually.lift_stripZmmsDf` (`Elf.X64.Frame`) turns this into their preservation.
 
-The root modules `NativeRustcX64.lean` and `NativeRustcArm.lean` pin the axioms of `callees`, `Common.rc_data` and `RcAt.of_table` to Lean's standard ones.
+The root modules `NativeRustcX64.lean` and `NativeRustcArm.lean` pin the axioms of `callees`, `Common.rc_data`, `RcAt.of_table` and the leanXMSS end theorems to Lean's standard ones.
+
+## leanXMSS's verifier
+
+`xmss_verify` (`rustc/xmss.rs`, all of `lean_xmss` inlined) on the 32-byte key, the 32-byte message and the 1556-byte signature returns `LeanXmss.verifyWithKeccak` of the bytes (`XmssVerifier.verify_correct`), and does so with every byte outside its stack, its inputs, the round constants and (on x86-64) the two GOT slots unmapped (`XmssVerifier.verify_confined`), in `NativeRustcX64/Xmss.lean` and `NativeRustcArm/Xmss.lean`. The proof is by regions of the function (`XmssVerify/{Parse,Digest,Codeword,Chains,Leaf,Fold}`), composed in `XmssVerify/End.lean`, against the byte model `NativeRustc.Xmss` (`verify_decode_bytes`) and the decoders `Native.Xmss` (`verifyWithKeccak_mk`). The AArch64 theorems assume a return address in X30 other than the entry (below).
 
 ## What a caller establishes
 
@@ -47,4 +51,5 @@ formal/lean_sig_asm/rustc/ingest/wrappers.sh --check
 formal/lean_sig_asm/rustc/ingest/faithful.sh     # the ingested code assembles to rustc's object code
 (cd formal/elf && lake build)
 (cd formal/lean_sig_asm && lake build)
+formal/lean_sig_asm/run/xmss-check.sh           # not in check-all.sh: leanXMSS's known answers, linked ELFs, kernel-checked witnesses
 ```
