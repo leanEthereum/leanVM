@@ -37,7 +37,7 @@ namespace LeanVM.Extraction.AS
 ## The first forward answers, indexed
 
 `fwdIndex qs`: a sorted map from each forward query's input to the answer of the first forward
-query at it, so `fwdF (fwdIndex qs) = Rpm.firstForward qs` (`fwdF_fwdIndex`).
+query at it, so `fwdF (fwdIndex qs) = RpmVcv.firstForward qs` (`fwdF_fwdIndex`).
 -/
 
 section
@@ -64,18 +64,18 @@ def fwdF (M : SortedMap (List UInt64) KeccakState) (x : KeccakState) : Option Ke
 
 theorem foldl_fwdStep (qs : List (PermutationQuery KeccakState × KeccakState))
     (m : SortedMap (List UInt64) KeccakState) (x : KeccakState) :
-    (qs.foldl fwdStep m).get? x.toList = (m.get? x.toList).or (Rpm.firstForward qs x) := by
+    (qs.foldl fwdStep m).get? x.toList = (m.get? x.toList).or (RpmVcv.firstForward qs x) := by
   induction qs generalizing m with
-  | nil => simp [Rpm.firstForward]
+  | nil => simp [RpmVcv.firstForward]
   | cons q qs ih =>
     rw [List.foldl_cons, ih]
     obtain ⟨q, y⟩ := q
     cases q with
     | inverse z =>
-      simp only [fwdStep, Rpm.firstForward, List.find?_cons]
+      simp only [fwdStep, RpmVcv.firstForward, List.find?_cons]
       simp
     | forward z =>
-      simp only [fwdStep, insertIfNew, Rpm.firstForward, List.find?_cons]
+      simp only [fwdStep, insertIfNew, RpmVcv.firstForward, List.find?_cons]
       by_cases hm : m.contains z.toList = true
       · simp only [hm, ↓reduceIte]
         by_cases hx : z = x
@@ -93,7 +93,7 @@ theorem foldl_fwdStep (qs : List (PermutationQuery KeccakState × KeccakState))
 
 /-- **The index answers as the transcript's first forward queries.** -/
 theorem fwdF_fwdIndex (qs : List (PermutationQuery KeccakState × KeccakState)) :
-    fwdF (fwdIndex qs) = Rpm.firstForward qs := by
+    fwdF (fwdIndex qs) = RpmVcv.firstForward qs := by
   funext x
   rw [fwdF, fwdIndex, foldl_fwdStep, SortedMap.get?_empty, Option.none_or]
 
@@ -201,12 +201,13 @@ def ReplayInv (L : List (PermutationQuery KeccakState × KeccakState)) (σ : Tra
     Prop :=
   (∀ x y, (.forward x, y) ∈ L → (forwardLookup σ.edges x).isSome) ∧
     ∀ p ∈ σ.spongePaths, p.2.length = rate * (p.2.length / rate) ∧
-      absorbBlocksF (Rpm.firstForward L) (p.2.length / rate) (Vector.replicate 25 0) p.2 = some p.1
+      absorbBlocksF (RpmVcv.firstForward L) (p.2.length / rate) (Vector.replicate 25 0) p.2 =
+        some p.1
 
 theorem firstForward_append_of_some {L : List (PermutationQuery KeccakState × KeccakState)}
-    {x y : KeccakState} (h : Rpm.firstForward L x = some y) (L' : List _) :
-    Rpm.firstForward (L ++ L') x = some y := by
-  unfold Rpm.firstForward at h ⊢
+    {x y : KeccakState} (h : RpmVcv.firstForward L x = some y) (L' : List _) :
+    RpmVcv.firstForward (L ++ L') x = some y := by
+  unfold RpmVcv.firstForward at h ⊢
   obtain ⟨e, he, rfl⟩ := Option.map_eq_some_iff.mp h
   rw [List.find?_append, he]
   rfl
@@ -215,7 +216,7 @@ theorem replayInv_step {L : List (PermutationQuery KeccakState × KeccakState)}
     {σ : TranscriptReplay} (h : ReplayInv L σ) (e : PermutationQuery KeccakState × KeccakState) :
     ReplayInv (L ++ [e]) (σ.step e) := by
   obtain ⟨hE, hP⟩ := h
-  have hmono : ∀ p ∈ σ.spongePaths, absorbBlocksF (Rpm.firstForward (L ++ [e]))
+  have hmono : ∀ p ∈ σ.spongePaths, absorbBlocksF (RpmVcv.firstForward (L ++ [e]))
       (p.2.length / rate) (Vector.replicate 25 0) p.2 = some p.1 := fun p hp ↦
     absorbBlocksF_mono (fun x y hx ↦ firstForward_append_of_some hx _) _ _ _ (hP p hp).2
   obtain ⟨q, a⟩ := e
@@ -257,13 +258,13 @@ theorem replayInv_step {L : List (PermutationQuery KeccakState × KeccakState)}
             rw [hlen, List.length_append, hblk]
             simp only [rate] at hl ⊢
             omega
-          · show absorbBlocksF (Rpm.firstForward (L ++ [(.forward x, a)]))
+          · show absorbBlocksF (RpmVcv.firstForward (L ++ [(.forward x, a)]))
               ((bs ++ Fast.blockBytes s x).length / rate) (Vector.replicate 25 0)
               (bs ++ Fast.blockBytes s x) = some a
             rw [hlen, absorbBlocksF_append _ _ _ _ _ hl, hmono _ hmem, Option.bind_some,
               absorbBlockWith, absorb_blockBytes hcap]
-            have hnf : Rpm.firstForward L x = none := by
-              unfold Rpm.firstForward
+            have hnf : RpmVcv.firstForward L x = none := by
+              unfold RpmVcv.firstForward
               rw [Option.map_eq_none_iff, List.find?_eq_none]
               intro e he
               simp only [decide_eq_true_eq]
@@ -274,7 +275,7 @@ theorem replayInv_step {L : List (PermutationQuery KeccakState × KeccakState)}
               have := hE x y he
               rw [hnone] at this
               exact absurd this (by simp)
-            unfold Rpm.firstForward at hnf ⊢
+            unfold RpmVcv.firstForward at hnf ⊢
             rw [List.find?_append, Option.map_eq_none_iff.mp hnf]
             simp
         · exact ⟨(hP p hp).1, hmono p hp⟩
@@ -312,7 +313,7 @@ theorem absorbWith_eq_blocks (F : KeccakState → Option KeccakState) :
     have hp : keccakPadded data = padBlock data := by
       simp [keccakPadded, rate, show data.length / 136 = 0 by omega]
     have hpl : (padBlock data).length = rate := by
-      rw [Rpm.length_padBlock _ hl]; rfl
+      rw [RpmVcv.length_padBlock _ hl]; rfl
     rw [hp, absorbWith, absorbBlocksF, List.take_of_length_le hpl.le]
     rcases absorbBlockWith F s (padBlock data) <;> rfl
   | q + 1, s, data, h => by
@@ -335,7 +336,7 @@ theorem absorbWith_eq_blocks (F : KeccakState → Option KeccakState) :
 answers gives the same digest.** -/
 theorem keccak256_of_lookupEvaluation {T : List (PermutationQuery KeccakState × KeccakState)}
     {m : Bytes} {dg : Digest256} (h : lookupEvaluation (keccakEvaluationsOfTranscript T) m = some dg) :
-    KeccakHash.keccak256With (Rpm.firstForward T) m = some dg := by
+    KeccakHash.keccak256With (RpmVcv.firstForward T) m = some dg := by
   unfold lookupEvaluation at h
   obtain ⟨e, he, rfl⟩ := Option.map_eq_some_iff.mp h
   have hm : e.1 = m := by simpa using List.find?_some he
@@ -346,9 +347,9 @@ theorem keccak256_of_lookupEvaluation {T : List (PermutationQuery KeccakState ×
   subst hpe
   simp only at hm
   subst hm
-  have hpad := (Rpm.unpad_eq_some_iff _ _).mp hm'
+  have hpad := (RpmVcv.unpad_eq_some_iff _ _).mp hm'
   obtain ⟨-, hs⟩ := (replay_inv T).2 p hp
-  rw [← hpad, Rpm.length_padded] at hs
+  rw [← hpad, RpmVcv.length_padded] at hs
   rw [show 136 * (m'.length / 136 + 1) / rate = m'.length / rate + 1 by
     simp only [rate]; omega] at hs
   unfold KeccakHash.keccak256With

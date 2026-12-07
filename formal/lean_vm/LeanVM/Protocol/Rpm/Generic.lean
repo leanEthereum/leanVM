@@ -21,7 +21,9 @@ import VCVio.EvalDist.Monad.Basic
 
 `runAdversaryThen A V` (`Protocol/WithHash.lean`, its outputs), here `detRun A V` for a deterministic adversary
 (`Game.lean`, where `rpmRun_le_det` bounds an adversary with coins by one): an adversary `A`
-against the lazily sampled permutation (its queries recorded, as in `knowledgeSoundnessExperiment`), then a computation `V` on its output over the calls of `Statement.lean`, with
+against the lazily sampled permutation (its queries recorded, as in
+`knowledgeSoundnessExperimentVcv`), then a computation `V` on its output over the calls of
+`Statement.lean`, with
 Keccak-256 the sponge over the same permutation and Keccak-f[1600] the permutation. If `V` follows
 the duplex discipline (`DuplexVm`) and makes at most `QV` permutation calls, then for every event
 `E` there is an adversary `A'` against the two independent random oracles, of as many queries as
@@ -32,7 +34,7 @@ extractor: the experiment is the real world of a transfer game (`detRun_evalDist
 indifferentiability simulator (`romGameG_le`), and coins do not help (`exists_det`).
 -/
 
-namespace LeanVM.Rpm
+namespace LeanVM.RpmVcv
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile
 open LeanVM.Protocol.Verifier LeanVM.Protocol.KeccakHash
@@ -194,6 +196,6 @@ theorem romStep_eq (A : OracleComp KeccakCalls α) (V : α → OracleComp Keccak
   refine bind_congr fun p ↦ ?_
   simp only [romStep, Functor.map_map]
 
-end LeanVM.Rpm
+end LeanVM.RpmVcv
 
 end

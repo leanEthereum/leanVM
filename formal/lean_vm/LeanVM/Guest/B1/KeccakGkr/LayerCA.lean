@@ -18,6 +18,7 @@ import LeanVM.Guest.StmtsAppend
 import LeanVM.Guest.B1.KeccakGkr.FsComplete
 import LeanVM.Guest.Value.Bits
 import Mathlib.Logic.Equiv.PartialEquiv
+import Mathlib.Tactic.IntervalCases
 
 /-!
 # The product and `s`, completely

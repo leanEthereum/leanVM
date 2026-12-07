@@ -17,6 +17,9 @@ import all LeanVM.Guest.Data.Functions
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.main
 public import LeanVM.Guest.Data.NameStrings
+import Mathlib.Tactic.Conv
+import Mathlib.Order.Basic
+import Mathlib.Data.Nat.Basic
 
 /-!
 # The certificates' facts, unchecked

@@ -12,7 +12,7 @@ STATEMENT_DATA = os.path.join(LEAN_VM, '..', 'Statement', 'Data')
 def _halt():
     """The halting pc, the program's last: `2^logSize - 1` (`LeanVM/Guest/Data/Functions.lean`)."""
     t = open(os.path.join(LEAN_VM, 'LeanVM', 'Guest', 'Data', 'Functions.lean'), encoding='utf-8').read()
-    return 2 ** int(re.search(r'def logSize : ℕ := (\d+)', t).group(1)) - 1
+    return 2 ** int(re.search(r'def logSize : Nat := (\d+)', t).group(1)) - 1
 
 
 HALT = _halt()

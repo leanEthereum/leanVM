@@ -2,10 +2,7 @@ module
 
 public import Statement.Field
 public import Statement.Verifier.Transcript
-public import Statement.RandomPermutation
-public import CompPoly.Fields.Binary.AdditiveNTT.NovelPolynomialBasis
-public import Mathlib.Algebra.Algebra.ZMod
-public import Mathlib.LinearAlgebra.Lagrange
+public import Statement.Probability
 
 /-!
 # LeanDA
@@ -34,33 +31,20 @@ and the membership challenge over `π`; no random oracle, no argument), and the 
 
 @[expose] public section
 
-open Polynomial OracleComp ENNReal Common
-
 /-! ## LeanDA's fields -/
 
 namespace LeanDa
 
 export LeanVM.Parameters (K E K.ofBits K.ofLane K.lane)
-open LeanVM.Parameters (E.toBytes)
+open LeanVM.Parameters (E.toBytes ofK)
 open LeanVM.Semantics (KeccakState)
 open LeanVM.Protocol (Digest256)
 open LeanVM.Protocol.KeccakHash (keccak256With digestBytes)
 open LeanVM.Protocol.Compile (Sponge absorbNonce squeeze seedInput climb)
 
-/-- An enumeration of `K` through its bits, for proofs only: compiled, it would list `2^64`
-elements when a program starts. -/
-noncomputable instance : Fintype K := Fintype.ofEquiv (Fin (2 ^ 64)) BF64.equivFin.symm
-
-instance : Algebra (ZMod 2) K := ZMod.algebra K 2
-
-/-- The embedding `K ↪ E` as the `y^0` limb. -/
-abbrev ι : K →+* E := algebraMap K E
-
-/-- The point of index `b` of an additive domain: `Σ_c b_c e_c` with `e_c = x^c`. -/
-def point (b : ℕ) : K := K.ofBits b
-
-/-- `e_c = x^c` for `c < 16`, the start of the basis of Annex D. -/
-def basis (c : Fin 16) : K := K.ofBits (2 ^ (c : ℕ))
+/-- The point of index `b` of an additive domain: `Σ_c b_c e_c` with `e_c = x^c`, the basis of
+Annex D (`doc/leanvm/body/d-novel-basis.tex`). -/
+def point (b : Nat) : K := K.ofBits b
 
 /-!
 ## LeanDA
@@ -70,11 +54,11 @@ matrix of `r` rows.
 
 * **The code**. A row's payload is `2^13` symbols of `E`, the evaluations on the domain points
   `0 … 2^13 - 1` (in `K`) of the polynomial of `E[X]` of degree below `2^13` they determine. Its
-  codeword is that polynomial's evaluations on all `2^14` points (`encodeRow`): the inverse
-  additive NTT interpolates, the forward one evaluates, so the payload is the codeword's first
-  half. The points and the novel basis lie in `K`, so both transforms act on the symbols' two
-  limbs apart. The transforms compute these maps (Annex D, Proposition prop:ntt); they are not
-  defined here.
+  codeword is that polynomial's evaluations on all `2^14` points, by Lagrange's formula
+  (`encodeRow`): the inverse additive NTT interpolates, the forward one evaluates, so the payload
+  is the codeword's first half. The points and the novel basis lie in `K`, so both transforms act
+  on the symbols' two limbs apart. The transforms compute these maps (Annex D, Proposition
+  prop:ntt); they are not defined here.
 * **Cells**. A codeword is `128` cells of `128` symbols; cell `j` of row `i` is at position
   `128 i + j`, the positions of the erasure code commitment.
 * **The commitment**. The rows are padded to `maxRows` with zero codewords. A cell's digest is
@@ -89,9 +73,10 @@ matrix of `r` rows.
   it and then hashes in the row count.
 * **Membership** (the guest program's `da_vector`). The root's challenge `z ∈ E`
   (`membershipChallengeWith`) gives the dual codeword `L(x) = ∏_j (1 + z^(2^j) Ŵ_j(x))`
-  on the domain (Annex D, eq. dual-product, at the challenges `z^(2^j)`), with `Ŵ_j` the
-  normalized subspace polynomial of the span of `e_0 … e_(j-1)`. A matrix passes when every row
-  is orthogonal to `L` (the guest program's `da_verify`).
+  on the domain (Annex D, eq. dual-product, at the challenges `z^(2^j)`), with
+  `Ŵ_j = W_j / W_j(e_j)` the normalized subspace polynomial of the span of `e_0 … e_(j-1)`,
+  `W_j(x) = ∏_u (x + u)` over that span. A matrix passes when every row is orthogonal to `L` (the
+  guest program's `da_verify`).
 
 The row count `r` is a parameter: the deployed algorithms take `1 ≤ r ≤ maxRows`; position binding
 holds for every `r`, completeness for `r ≤ maxRows`, the membership test's soundness for
@@ -104,19 +89,19 @@ the hash Keccak-256; in the end statements `π` is the random permutation. A dig
 /-! ### Shapes -/
 
 /-- Payload symbols per row, as a logarithm. -/
-abbrev logK : ℕ := 13
+abbrev logK : Nat := 13
 
 /-- Codeword symbols per row, as a logarithm: rate one half. -/
-abbrev logM : ℕ := 14
+abbrev logM : Nat := 14
 
-abbrev cellSymbols : ℕ := 128
+abbrev cellSymbols : Nat := 128
 
-abbrev cellsPerRow : ℕ := 128
+abbrev cellsPerRow : Nat := 128
 
 /-- The log of the most rows a commitment holds. -/
-def logMaxRows : ℕ := 5
+def logMaxRows : Nat := 5
 
-def maxRows : ℕ := 2 ^ logMaxRows
+def maxRows : Nat := 2 ^ logMaxRows
 
 local macro "cell_omega" : tactic =>
   `(tactic| (dsimp only [cellSymbols, cellsPerRow, logM] at *; omega))
@@ -133,31 +118,36 @@ abbrev Cell := Fin cellSymbols → E
 
 /-! ### The code -/
 
-/-- The polynomial of `E[X]` of degree below `2^13` taking the payload's values on the points
-`0 … 2^13 - 1`. -/
-noncomputable def interpolate (p : Payload) : E[X] :=
-  Lagrange.interpolate Finset.univ (fun a : Fin (2 ^ logK) ↦ ι (point a)) p
+/-- The Lagrange basis polynomial `ℓ_a` of the payload points `x_a' = point a'`, `a' < 2^13`, at
+`x`: `ℓ_a(x) = ∏_(a' ≠ a) (x + x_a') / (x_a + x_a')` (`x - y = x + y` in characteristic two). It
+is one at `x_a` and zero at the other payload points. -/
+def lagrangeBasis (a : Fin (2 ^ logK)) (x : K) : K :=
+  (List.ofFn fun a' : Fin (2 ^ logK) ↦
+    if a' = a then 1 else (x + point a') * (point a + point a')⁻¹).prod
 
-/-- **The systematic encoding of a payload**: its polynomial's values on all `2^14` points. -/
-noncomputable def encodeRow (p : Payload) : Row := fun b ↦ (interpolate p).eval (ι (point b))
+/-- **The systematic encoding of a payload** (`doc/leanvm/body/10-ethereum.tex` §sec:da-commit):
+the values on all `2^14` points of the polynomial of `E[X]` of degree below `2^13` that takes the
+payload's values on the points `0 … 2^13 - 1`, by Lagrange's formula: `Σ_a ℓ_a(x_b) · p(a)` at
+point `b`, the weights `ℓ_a(x_b)` in `K` embedded in `E` (`ofK`). -/
+def encodeRow (p : Payload) : Row := fun b ↦
+  (List.ofFn fun a : Fin (2 ^ logK) ↦ ofK (lagrangeBasis a (point b)) * p a).sum
 
 def rowCell (row : Row) (j : Fin cellsPerRow) : Cell :=
   fun s ↦ row ⟨cellSymbols * j + s, by cell_omega⟩
 
-def cellPosition {r : ℕ} (i : Fin r) (j : Fin cellsPerRow) : Fin (r * cellsPerRow) :=
+def cellPosition {r : Nat} (i : Fin r) (j : Fin cellsPerRow) : Fin (r * cellsPerRow) :=
   ⟨cellsPerRow * i + j, by cell_omega⟩
 
-def positionRow {r : ℕ} (p : Fin (r * cellsPerRow)) : Fin r :=
+def positionRow {r : Nat} (p : Fin (r * cellsPerRow)) : Fin r :=
   ⟨p / cellsPerRow, by cell_omega⟩
 
-def positionCell {r : ℕ} (p : Fin (r * cellsPerRow)) : Fin cellsPerRow :=
+def positionCell {r : Nat} (p : Fin (r * cellsPerRow)) : Fin cellsPerRow :=
   ⟨p % cellsPerRow, by cell_omega⟩
 
-noncomputable def encodeMatrix {r : ℕ} (message : Fin r → Payload) :
-    Fin (r * cellsPerRow) → Cell :=
+def encodeMatrix {r : Nat} (message : Fin r → Payload) : Fin (r * cellsPerRow) → Cell :=
   fun p ↦ rowCell (encodeRow (message (positionRow p))) (positionCell p)
 
-def matrixRow {r : ℕ} (cells : Fin (r * cellsPerRow) → Cell) (i : Fin r) : Row :=
+def matrixRow {r : Nat} (cells : Fin (r * cellsPerRow) → Cell) (i : Fin r) : Row :=
   fun b ↦ cells (cellPosition i ⟨b / cellSymbols, by cell_omega⟩)
     ⟨b % cellSymbols, by cell_omega⟩
 
@@ -178,13 +168,14 @@ def cellBytes (cell : Cell) : List UInt8 := (List.ofFn cell).flatMap E.toBytes
 
 /-- The row count as the commitment hashes it: a 32-byte little-endian word, as the digest of those
 bytes. -/
-def countDigest (r : ℕ) : Digest256 := Vector.ofFn fun i : Fin 4 ↦ UInt64.ofNat (r / 2 ^ (64 * (i : ℕ)))
+def countDigest (r : Nat) : Digest256 :=
+  Vector.ofFn fun i : Fin 4 ↦ UInt64.ofNat (r / 2 ^ (64 * (i : Nat)))
 
 /-- Cell `j` of row `i` of the matrix padded to `maxRows` rows: zero below the `r` rows. -/
-def paddedCell {r : ℕ} (cells : Fin (r * cellsPerRow) → Cell) (i j : ℕ) : Cell :=
-  if h : i < r ∧ j < cellsPerRow then cells (cellPosition ⟨i, h.1⟩ ⟨j, h.2⟩) else 0
+def paddedCell {r : Nat} (cells : Fin (r * cellsPerRow) → Cell) (i j : Nat) : Cell :=
+  if h : i < r ∧ j < cellsPerRow then cells (cellPosition ⟨i, h.1⟩ ⟨j, h.2⟩) else fun _ ↦ 0
 
-def sibling (index : ℕ) : ℕ := if index % 2 = 0 then index + 1 else index - 1
+def sibling (index : Nat) : Nat := if index % 2 = 0 then index + 1 else index - 1
 
 /-- The opening of a cell: its path in its blob's tree, then its blob root's in the tree over the
 blob roots. -/
@@ -200,18 +191,18 @@ section Monadic
 
 variable {m : Type → Type} [Monad m] (π : KeccakState → m KeccakState)
 
-def merkleLevelUpWith (nodeAt : ℕ → m Digest256) (i : ℕ) : m Digest256 := do
+def merkleLevelUpWith (nodeAt : Nat → m Digest256) (i : Nat) : m Digest256 := do
   let a ← nodeAt (2 * i)
   let b ← nodeAt (2 * i + 1)
   keccak256With π (digestBytes a ++ digestBytes b)
 
 /-- The root of the Merkle tree over the leaves `nodeAt 0 … nodeAt (2^d - 1)`. -/
-def merkleRootWith : ℕ → (ℕ → m Digest256) → m Digest256
+def merkleRootWith : Nat → (Nat → m Digest256) → m Digest256
   | 0, nodeAt => nodeAt 0
   | d + 1, nodeAt => merkleRootWith d (merkleLevelUpWith π nodeAt)
 
 /-- The authentication path of leaf `index`, siblings from the bottom. -/
-def merklePathWith : ℕ → (ℕ → m Digest256) → ℕ → m (List Digest256)
+def merklePathWith : Nat → (Nat → m Digest256) → Nat → m (List Digest256)
   | 0, _, _ => pure []
   | d + 1, nodeAt, index => do
     let s ← nodeAt (sibling index)
@@ -219,19 +210,19 @@ def merklePathWith : ℕ → (ℕ → m Digest256) → ℕ → m (List Digest256
     pure (s :: rest)
 
 /-- The leaves of padded row `i`'s tree: its `128` cell digests, `e_{i,j} = H(W_{i,j})`. -/
-def cellLeavesWith {r : ℕ} (cells : Fin (r * cellsPerRow) → Cell) (i j : ℕ) : m Digest256 :=
+def cellLeavesWith {r : Nat} (cells : Fin (r * cellsPerRow) → Cell) (i j : Nat) : m Digest256 :=
   keccak256With π (cellBytes (paddedCell cells i j))
 
 /-- **The blob root of padded row `i`**: the Merkle root of its cell digests (for a padding row,
 those of the zero codeword). -/
-def blobRootWith {r : ℕ} (cells : Fin (r * cellsPerRow) → Cell) (i : ℕ) : m Digest256 :=
+def blobRootWith {r : Nat} (cells : Fin (r * cellsPerRow) → Cell) (i : Nat) : m Digest256 :=
   merkleRootWith π 7 (cellLeavesWith π cells i)
 
-def commitCellsWith {r : ℕ} (cells : Fin (r * cellsPerRow) → Cell) : m Digest256 := do
+def commitCellsWith {r : Nat} (cells : Fin (r * cellsPerRow) → Cell) : m Digest256 := do
   let tree ← merkleRootWith π logMaxRows (blobRootWith π cells)
   keccak256With π (digestBytes tree ++ digestBytes (countDigest r))
 
-def openCellWith {r : ℕ} (cells : Fin (r * cellsPerRow) → Cell) (p : Fin (r * cellsPerRow)) :
+def openCellWith {r : Nat} (cells : Fin (r * cellsPerRow) → Cell) (p : Fin (r * cellsPerRow)) :
     m CellOpening := do
   let low ← merklePathWith π 7 (cellLeavesWith π cells (positionRow p)) (positionCell p)
   let high ← merklePathWith π logMaxRows (blobRootWith π cells) (positionRow p)
@@ -242,8 +233,8 @@ word, climbs (`climb`, the verifier's Merkle climb) from the cell's digest, at i
 (the position: `j` in its blob's tree, then `i` in the tree over the blob roots), to the
 commitment. For `r ≤ maxRows` rows the last step is at index `0`, the hash of the tree's root with
 the row count. The deployed verifier also refuses `r > maxRows` rows. -/
-def verifyCellWith (r : ℕ) (commitment : Digest256) (position : Fin (r * cellsPerRow)) (cell : Cell)
-    (opening : CellOpening) : m Bool := do
+def verifyCellWith (r : Nat) (commitment : Digest256) (position : Fin (r * cellsPerRow))
+    (cell : Cell) (opening : CellOpening) : m Bool := do
   let d ← keccak256With π (cellBytes cell)
   let root ← climb π d position (opening.path ++ [countDigest r])
   pure (decide (opening.path.length = 7 + logMaxRows) && decide (root = commitment))
@@ -258,12 +249,12 @@ and the ground challenge it draws. -/
 
 /-- The membership challenge's grind, `grindingBits (2^13 - 1)`: the grind for the membership
 test's error `(2^13 - 1) / 2^128`. -/
-def membershipGrindingBits : ℕ := 10
+def membershipGrindingBits : Nat := 10
 
 def powValid (pow : UInt64) : Bool := pow.toNat % 2 ^ membershipGrindingBits = 0
 
 /-- The nonces the search tries: the values of a 64-bit word, each in limb `0` (`eOfNat`). -/
-def nonceCount : ℕ := 2 ^ 64
+def nonceCount : Nat := 2 ^ 64
 
 section Search
 
@@ -273,7 +264,7 @@ variable (sponge : Sponge)
 seeded sponge and permute (`absorbNonce`); a valid proof of work stops the search with the ground
 challenge (`squeeze`). Past the last nonce there is no challenge (`none`), where the deployed
 verifier's search never ends. -/
-def grindWith : ℕ → ℕ → m (Option E)
+def grindWith : Nat → Nat → m (Option E)
   | _, 0 => pure none
   | nonce, fuel + 1 => do
     let (pow, ground) ← absorbNonce π sponge (LeanVM.Protocol.Verifier.eOfNat nonce)
@@ -291,86 +282,91 @@ def membershipChallengeWith (root : Digest256) : m (Option E) := do
 
 end Monadic
 
-def commitCells (π : KeccakState → KeccakState) {r : ℕ} (cells : Fin (r * cellsPerRow) → Cell) :
+def commitCells (π : KeccakState → KeccakState) {r : Nat} (cells : Fin (r * cellsPerRow) → Cell) :
     Digest256 :=
   Id.run (commitCellsWith (fun x ↦ pure (π x)) cells)
 
-def openCell (π : KeccakState → KeccakState) {r : ℕ} (cells : Fin (r * cellsPerRow) → Cell)
+def openCell (π : KeccakState → KeccakState) {r : Nat} (cells : Fin (r * cellsPerRow) → Cell)
     (p : Fin (r * cellsPerRow)) : CellOpening :=
   Id.run (openCellWith (fun x ↦ pure (π x)) cells p)
 
 /-! ### Membership (the guest program's `da_vector`) -/
 
-/-- The normalized subspace polynomial `Ŵ_j`, vanishing on the span of `e_0 … e_(j-1)` and one
-at `e_j` (CompPoly's `normalizedW`). -/
-noncomputable def normalizedSubspacePolynomial (j : Fin 13) : K[X] :=
-  AdditiveNTT.normalizedW (ZMod 2) basis (Fin.castLE (by omega) j)
+/-- The subspace polynomial `W_i` at `x`: `W_i(x) = ∏_(u ∈ S_i) (x + u)`, `S_i` the span of
+`e_0 … e_(i-1)`, whose elements are the points `0 … 2^i - 1` (Annex D §sec:ntt-subspaces). -/
+def subspacePolynomial (i : Fin 13) (x : K) : K :=
+  (List.ofFn fun v : Fin (2 ^ (i : Nat)) ↦ x + point v).prod
 
-/-- **The dual codeword of the challenge `z`** (the guest program's
-`da_vector`): `L(x) = ∏_j (1 + z^(2^j) Ŵ_j(x))` on the domain. -/
-noncomputable def dualCodewordAt (z : E) (b : Fin (2 ^ logM)) : E :=
-  ∏ j : Fin 13, (1 + z ^ 2 ^ (j : ℕ) * ι ((normalizedSubspacePolynomial j).eval (point b)))
+/-- The normalized subspace polynomial `Ŵ_j = W_j / W_j(e_j)` at `x`, `e_j = point (2^j)`
+(Annex D §sec:ntt-subspaces): it vanishes on the span of `e_0 … e_(j-1)` and is one at `e_j`. -/
+def normalizedSubspacePolynomial (j : Fin 13) (x : K) : K :=
+  subspacePolynomial j x * (subspacePolynomial j (point (2 ^ (j : Nat))))⁻¹
+
+/-- **The dual codeword of the challenge `z`** (the guest program's `da_vector`):
+`L(x) = ∏_j (1 + z^(2^j) Ŵ_j(x))` on the domain (Annex D, eq. dual-product). -/
+def dualCodewordAt (z : E) (b : Fin (2 ^ logM)) : E :=
+  (List.ofFn fun j : Fin 13 ↦
+    1 + z ^ 2 ^ (j : Nat) * ofK (normalizedSubspacePolynomial j (point b))).prod
 
 /-- The inner product of the dual codeword with a row: `Σ_x L(x) row(x)` (the guest program's
 `da_verify`). -/
-noncomputable def innerProduct (L : Fin (2 ^ logM) → E) (row : Row) : E := ∑ b, L b * row b
+def innerProduct (L : Fin (2 ^ logM) → E) (row : Row) : E := (List.ofFn fun b ↦ L b * row b).sum
 
-noncomputable def membershipCheck {r : ℕ} (z : E) (cells : Fin (r * cellsPerRow) → Cell) :
-    Bool :=
+def membershipCheck {r : Nat} (z : E) (cells : Fin (r * cellsPerRow) → Cell) : Bool :=
   decide (∀ i : Fin r, innerProduct (dualCodewordAt z) (matrixRow cells i) = 0)
 
 /-- **The membership check of a root's challenge**: the check on the challenge, or, for a root
 with no valid nonce (where the deployed verifier never returns), the check on every challenge,
 which only codewords pass. -/
-noncomputable def membershipCheckOpt {r : ℕ} (z : Option E) (cells : Fin (r * cellsPerRow) → Cell) :
-    Bool :=
+noncomputable def membershipCheckOpt {r : Nat} (z : Option E)
+    (cells : Fin (r * cellsPerRow) → Cell) : Bool :=
   match z with
   | some z => membershipCheck z cells
   | none => @decide (∀ z : E, membershipCheck z cells = true) (Classical.propDecidable _)
 
 /-! ## The relation: a matrix commits to a root and passes the root's membership test -/
 
-def IsCodewordMatrix {r : ℕ} (cells : Fin (r * cellsPerRow) → Cell) : Prop :=
+def IsCodewordMatrix {r : Nat} (cells : Fin (r * cellsPerRow) → Cell) : Prop :=
   ∃ message : Fin r → Payload, cells = encodeMatrix message
 
 /-- **LeanDA's relation**, over a permutation `π` in any monad: the cells commit to the root and
 pass the membership test on the root's challenge (`membershipChallengeWith`), the hash
-Keccak-256 over `π`. In the games `π` is the model's (`queryPermutation`). -/
-noncomputable def relationWith {m : Type → Type} [Monad m] (π : KeccakState → m KeccakState) {r : ℕ}
-    (root : Digest256) (cells : Fin (r * cellsPerRow) → Cell) : m Bool := do
+Keccak-256 over `π`. In the games `π` is the model's (`Rpm.queryPermutation`). -/
+noncomputable def relationWith {m : Type → Type} [Monad m] (π : KeccakState → m KeccakState)
+    {r : Nat} (root : Digest256) (cells : Fin (r * cellsPerRow) → Cell) : m Bool := do
   let z ← membershipChallengeWith π root
   let d ← commitCellsWith π cells
   pure (decide (d = root) && membershipCheckOpt z cells)
 
 /-! ## The games in the random-permutation model
 
-The adversary queries coins, `π` and `π⁻¹` (`RandomPermutationOracles`), and LeanDA's verifier
-hashes with Keccak-256 over `π` (`keccak256With queryPermutation`). A game is run against the
-lazily sampled permutation (`runWithRandomPermutation`). No argument system appears: these are the
-guarantees of LeanDA's commitment and of its membership test. An argument that proves the relation
-with knowledge, over the same `π`, composes them into Wagner's code binding, which is not stated
-here; leanVM's, whose relation uses the deployed Keccak-f[1600], does not. -/
+The adversary is a computation of the model (`Rpm.Comp`): it flips coins and calls `π` and
+`π⁻¹`, and LeanDA's verifier hashes with Keccak-256 over `π` (`keccak256With Rpm.queryPermutation`).
+A game is run against the lazily sampled random permutation (`Rpm.run`), and the probability of
+its event is in `Rat` (`Rpm.Pr`). No argument system appears: these are the guarantees of LeanDA's
+commitment and of its membership test. An argument that proves the relation with knowledge, over
+the same `π`, composes them into Wagner's code binding, which is not stated here; leanVM's, whose
+relation uses the deployed Keccak-f[1600], does not. -/
+
+attribute [local instance] LeanVM.decEqFinFunction
 
 /-- A position-binding adversary: a commitment, a position, two cells and their openings. -/
-abbrev PositionBindingAdversary (r : ℕ) :=
-  OracleComp RandomPermutationOracles
-    (Digest256 × Fin (r * cellsPerRow) × Cell × CellOpening × Cell × CellOpening)
+abbrev PositionBindingAdversary (r : Nat) :=
+  Rpm.Comp (Digest256 × Fin (r * cellsPerRow) × Cell × CellOpening × Cell × CellOpening)
 
-def positionBindingGame (r : ℕ) (adversary : PositionBindingAdversary r) :
-    OracleComp RandomPermutationOracles Bool := do
+def positionBindingGame (r : Nat) (adversary : PositionBindingAdversary r) : Rpm.Comp Bool := do
   let (commitment, position, cell, opening, cell', opening') ← adversary
-  let b ← verifyCellWith queryPermutation r commitment position cell opening
-  let b' ← verifyCellWith queryPermutation r commitment position cell' opening'
+  let b ← verifyCellWith Rpm.queryPermutation r commitment position cell opening
+  let b' ← verifyCellWith Rpm.queryPermutation r commitment position cell' opening'
   pure (decide (cell ≠ cell') && b && b')
 
 /-- A membership adversary: a root and a matrix. -/
-abbrev MembershipAdversary (r : ℕ) :=
-  OracleComp RandomPermutationOracles (Digest256 × (Fin (r * cellsPerRow) → Cell))
+abbrev MembershipAdversary (r : Nat) := Rpm.Comp (Digest256 × (Fin (r * cellsPerRow) → Cell))
 
-noncomputable def membershipGame (r : ℕ) (adversary : MembershipAdversary r) :
-    OracleComp RandomPermutationOracles (Bool × (Fin (r * cellsPerRow) → Cell)) := do
+noncomputable def membershipGame (r : Nat) (adversary : MembershipAdversary r) :
+    Rpm.Comp (Bool × (Fin (r * cellsPerRow) → Cell)) := do
   let (root, cells) ← adversary
-  let accepted ← relationWith queryPermutation root cells
+  let accepted ← relationWith Rpm.queryPermutation root cells
   pure (accepted, cells)
 
 /-! ### The end statements -/
@@ -382,7 +378,7 @@ opens and verifies, and the matrix of encoded payloads satisfies the relation at
 for each `π`, it holds for every outcome of the binding statements' random permutation. Proved by
 `LeanDa.leanDa_complete`. -/
 abbrev LeanDaComplete : Prop :=
-  ∀ (r : ℕ) (π : KeccakState → KeccakState), r ≤ maxRows →
+  ∀ (r : Nat) (π : KeccakState → KeccakState), r ≤ maxRows →
     (∀ (cells : Fin (r * cellsPerRow) → Cell) (position : Fin (r * cellsPerRow)),
       Id.run (verifyCellWith (fun x ↦ pure (π x)) r (commitCells π cells) position (cells position)
         (openCell π cells position)) = true) ∧
@@ -392,28 +388,27 @@ abbrev LeanDaComplete : Prop :=
 
 /-- **LeanDA is position binding in the random-permutation model.** For every adversary whose game,
 the two verifications included, makes at most `Q` calls of `π` and `π⁻¹` on every path
-(`permutationCallCost`; a hash of `n` bytes, Keccak-256 over `π`, makes `⌊n / 136⌋ + 1`), the
-probability of opening a position to two different cells is at most `(Q + 1)² · 2^-256`, for every
-`Q` (past `2^128` the bound exceeds one). Proved by `LeanDa.leanDa_positionBinding_rpm`. -/
+(`Rpm.permutationCallCost`; a hash of `n` bytes, Keccak-256 over `π`, makes `⌊n / 136⌋ + 1`), the
+probability, against the lazily sampled random permutation, of opening a position to two different
+cells is at most `(Q + 1)² / 2^256`, for every `Q` (past `2^128` the bound exceeds one). Proved by
+`LeanDa.leanDa_positionBinding_rpm`. -/
 abbrev LeanDaPositionBinding : Prop :=
-  ∀ (r : ℕ) (adversary : PositionBindingAdversary r) (Q : ℕ),
-    QueryCostAtMost (positionBindingGame r adversary) permutationCallCost Q →
-      Pr{let b ← runWithRandomPermutation (positionBindingGame r adversary)}[b = true] ≤
-        ((Q : ℝ≥0∞) + 1) ^ 2 * (2 : ℝ≥0∞)⁻¹ ^ 256
+  ∀ (r : Nat) (adversary : PositionBindingAdversary r) (Q : Nat),
+    (positionBindingGame r adversary).QueryCostAtMost Rpm.permutationCallCost Q →
+      Rpm.Pr (Rpm.run (positionBindingGame r adversary)) (· = true) ≤ ((Q : Rat) + 1) ^ 2 / 2 ^ 256
 
 /-- **LeanDA's membership test is sound in the random-permutation model** (Wagner's committed
 soundness, with LeanDA's grind): for at most `maxRows` rows and every adversary that itself makes
 at most `Q` calls of `π` and `π⁻¹` on every path (the relation's check, the game's, is not
-charged), its matrix satisfies the relation at its root and yet is not a matrix of codewords with
-probability at most `(Q + 2^10) · 2^-125 + (Q + 2^19)² · 2^-247`.
-Proved by `LeanDa.leanDa_membershipSound_rpm`. -/
+charged), the probability, against the lazily sampled random permutation, that its matrix
+satisfies the relation at its root and yet is not a matrix of codewords is at most
+`(Q + 2^10) / 2^125 + (Q + 2^19)² / 2^247`. Proved by `LeanDa.leanDa_membershipSound_rpm`. -/
 abbrev LeanDaMembershipSound : Prop :=
-  ∀ (r : ℕ), r ≤ maxRows → ∀ (adversary : MembershipAdversary r) (Q : ℕ),
-    QueryCostAtMost adversary permutationCallCost Q →
-      Pr{let out ← runWithRandomPermutation (membershipGame r adversary)}[
-          out.1 = true ∧ ¬ IsCodewordMatrix out.2] ≤
-        ((Q : ℝ≥0∞) + 2 ^ 10) * (2 : ℝ≥0∞)⁻¹ ^ 125 +
-          ((Q : ℝ≥0∞) + 2 ^ 19) ^ 2 * (2 : ℝ≥0∞)⁻¹ ^ 247
+  ∀ (r : Nat), r ≤ maxRows → ∀ (adversary : MembershipAdversary r) (Q : Nat),
+    adversary.QueryCostAtMost Rpm.permutationCallCost Q →
+      Rpm.Pr (Rpm.run (membershipGame r adversary))
+          (fun out ↦ out.1 = true ∧ ¬ IsCodewordMatrix out.2) ≤
+        ((Q : Rat) + 2 ^ 10) / 2 ^ 125 + ((Q : Rat) + 2 ^ 19) ^ 2 / 2 ^ 247
 
 end LeanDa
 

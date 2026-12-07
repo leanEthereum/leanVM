@@ -12,6 +12,9 @@ public import LeanVM.Guest.B1.Bits.GrindT
 public import LeanVM.Guest.B1.Bits.MeaningP
 public import Statement.Verifier.Multilinear
 import LeanVM.Guest.Value.Bits
+import Mathlib.Tactic.NormNum
+import Mathlib.Tactic.Positivity
+import Mathlib.Tactic.Ring
 
 /-!
 # `grind_check`

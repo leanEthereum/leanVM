@@ -12,6 +12,8 @@ public import LeanVM.Guest.B1.Placement.InterfaceP
 import LeanVM.Facts.Layout
 import Mathlib.Data.List.GetD
 import Mathlib.Logic.Equiv.PartialEquiv
+import Mathlib.Tactic.Ring
+import Mathlib.Algebra.Ring.Divisibility.Basic
 
 /-!
 # The layout

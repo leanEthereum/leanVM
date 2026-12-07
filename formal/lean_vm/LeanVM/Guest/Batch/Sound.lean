@@ -9,6 +9,7 @@ module
 
 public import LeanVM.Guest.Batch.Run
 import LeanVM.Protocol.Whir.Complete.Tables
+import Mathlib.Tactic.LinearCombination
 
 /-!
 # The batching is sound, challenge by challenge

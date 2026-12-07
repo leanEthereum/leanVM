@@ -24,6 +24,7 @@ import LeanVM.Guest.B1.Tables.Vt.Shared
 import LeanVM.Guest.Value.FieldBits
 import Mathlib.Data.List.GetD
 import Mathlib.Logic.Equiv.PartialEquiv
+import Mathlib.Tactic.NormNum
 
 /-!
 # The block selectors, complete

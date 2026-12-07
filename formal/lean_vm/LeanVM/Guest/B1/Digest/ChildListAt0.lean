@@ -23,6 +23,7 @@ import LeanVM.Guest.Value.Bits
 import Mathlib.Data.List.GetD
 import LeanVM.Guest.B1.Da.AtBase
 import LeanVM.Guest.Budget.Bounded
+import Mathlib.Tactic.Ring
 
 /-!
 # The walk by hinted indices, the parts

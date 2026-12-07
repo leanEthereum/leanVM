@@ -16,6 +16,7 @@ import LeanVM.Guest.Data.ValNames.check_opening_terminal
 public import LeanVM.Guest.Data.NameStrings
 import Clean.Circuit.Explicit
 import Mathlib.Data.List.GetD
+import Mathlib.Tactic.IntervalCases
 
 /-!
 # `check_opening_terminal`'s facts and families

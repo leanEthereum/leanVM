@@ -10,7 +10,9 @@ public import LeanVM.Guest.Bridge.Defs
 public import LeanVM.Guest.Bridge.ListTrie
 public import LeanVM.Guest.Check
 public import LeanVM.Guest.StmtsAppend
+public import LeanVM.Guest.B2C.KernelList
 import LeanVM.Guest.TrieFacts
+import Mathlib.Util.CompileInductive
 
 /-!
 # The alignment's context and the pass's parts
@@ -22,6 +24,10 @@ The pairing's pass (`CoreMode.pairOk`) carries a cursor with its statements, a *
 `AlignCtx` is what the bridge reads of a function's cells (`AlignSpec.lean`, the alignment's interface, by positions): its jumps' cells (`stat`: the frame's fixed cells, `sites`: the call sites by callee frame cell, `arms`: the table jumps by target cell, the chained `match`es' among them, `pows`: the powers of `g` the constants name, `jt`: the jump table, `ents`: the callees by entry) and the cell map its flow hints compile under (`AlignCtx.locAt`, the certificate's cells but for the hint-only ones). `fwdJ`: a forward jump in the frame. The pass's state (`St`), its pending arrivals by offset (`mergeP`, `spanP`), its registered table jumps (`tabReg`, `tabHit`) and its windows' names (`KSt`) are the pairing's. `alignPre`: the advice's pcs increase from the entry, the cells fit.
 
 The kernel evaluates by substitution, sharing nothing between a term's copies, so the context is written for it: its tables are tries (`Check.getF`) built once and handed on evaluated (`AlignCtx.seq`), the certificate's cells packed `2^20`-ary, 64 to a chunk (`packGo`), the chunks a trie built by halves (`buildT`); arrivals pending are kept by offset, merged in one pass (`mergeP`), so an offset takes its own from the front (`spanP`).
+
+The checks of several families read a function's context, and each would build its tables again: a
+pack's function also has its context with its tables written out by the generator (`alignLit`,
+`Bridge/Align/`), equal to it by one `kernel_rfl` (`alignLit_eq`), which the checks read instead.
 -/
 
 namespace LeanVM.Guest.Bridge

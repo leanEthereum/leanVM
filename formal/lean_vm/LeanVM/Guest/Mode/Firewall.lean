@@ -14,13 +14,14 @@ each generated frame walk, whose imports (its pack's data among them) are its ow
 open Lean Elab Command in
 #eval show CommandElabM Unit from do
   let env ← getEnv
+  let fieldBridge := [`Common.KBits, `Common.FieldLaws, `Common.FieldBridgeK, `Common.FieldModulus]
   let forbidden := [`LeanVM.Prover, `LeanVM.Guest.B1, `LeanVM.Protocol,
     `LeanVM.Facts.Verifier, `LeanVM.Guest.Logic, `LeanVM.Guest.Bytecode, `LeanXmss, `Sphincs, `LeanDa,
     `Common, `Statement.LeanVm, `Statement.LeanVmGuest, `Statement.LeanXmss, `Statement.LeanSphincs,
     `Statement.LeanDa, `Statement.CostMachine, `Statement.Theorems,
     `Statement.Corollaries]
   let reached := env.header.moduleNames.filter fun m ↦
-    forbidden.any (·.isPrefixOf m) ||
+    (forbidden.any (·.isPrefixOf m) && !fieldBridge.contains m) ||
       ((`LeanVM.Guest.Mode).isPrefixOf m && m != `LeanVM.Guest.Mode.Abs && m != `LeanVM.Guest.Mode.Bucket) ||
       ((`Statement.Prover).isPrefixOf m && m != `Statement.Prover.Execute)
   unless reached.isEmpty do

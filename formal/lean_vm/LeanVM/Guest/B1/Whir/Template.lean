@@ -23,6 +23,7 @@ import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.«level_positions__L_loop0»
 import LeanVM.Guest.StmtsAppend
 public import LeanVM.Guest.Data.NameStrings
+public import Mathlib.Data.Nat.Bits
 
 /-!
 # The template of `open_stacked`

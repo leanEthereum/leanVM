@@ -16,6 +16,8 @@ public import LeanVM.Guest.B1.Tables.Vt.EvalsT
 import LeanVM.Guest.B1.Gkr.Root
 import LeanVM.Guest.Value.Bits
 import Mathlib.Logic.Equiv.PartialEquiv
+import Mathlib.Tactic.IntervalCases
+import Mathlib.Tactic.Ring
 
 /-!
 # The table evaluations

@@ -8,8 +8,11 @@ from a built project. The launcher clears the project search path while Lean loa
 The checker takes the allowed declarations from the toolchain's `Init`. It then reads the
 project's compiled modules and follows the dependencies of each named declaration.
 
-The result is a footprint check on compiled objects. The build and kernel replay have their
-own checks.
+The result is a footprint check on compiled objects: it reads each declaration's stored value
+and does not type-check it, so it is no kernel replay, and nothing in the gate replays the
+compiled modules. The kernel checks each declaration once, when the build adds it (`addDecl`),
+unless an option such as `debug.skipKernelTC` is set; `escape-scan.py` and `lakefile-scan.py`
+forbid the ways to set one that they can see.
 -/
 
 open Lean

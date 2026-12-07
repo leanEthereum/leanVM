@@ -5,6 +5,7 @@ import ArkLib.OracleReduction.OracleInterface
 public import LeanVM.Protocol.Spine.Seams
 public import LeanVM.Protocol.ToArkLib.Typed.Commit
 public import LeanVM.Protocol.ToArkLib.Typed.Schedule
+public import LeanVM.Protocol.FieldOracle
 
 /-!
 # Typed slots and errors

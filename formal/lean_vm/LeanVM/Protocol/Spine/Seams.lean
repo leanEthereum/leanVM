@@ -2,6 +2,7 @@ module
 
 public import LeanVM.Protocol.Spine.Instance
 import LeanVM.ToMathlib.Finset
+import Mathlib.Tactic.LinearCombination
 
 /-!
 # Claims, seams and the Keccak predicate

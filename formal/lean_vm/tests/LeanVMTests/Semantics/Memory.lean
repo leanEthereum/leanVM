@@ -2,9 +2,11 @@ module
 
 public import LeanVM.Semantics.Lemmas
 meta import Statement.LeanIsa
-meta import FastFields.QuadExt
-meta import FastFields.FieldWords
+import Mathlib.Data.Fin.VecNotation
+meta import Mathlib.Data.Fin.VecNotation
+import Common.FieldLaws
 public import LeanVM.Parameters.Isa
+import Mathlib.Tactic.FinCases
 
 /-!
 # Tests: the semantics

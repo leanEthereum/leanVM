@@ -13,6 +13,8 @@ import LeanVM.Guest.Data.ValNames.gkr_layer__L
 public import LeanVM.Guest.B1.Gkr.GlT
 public import LeanVM.Guest.B1.Gkr.EvalC
 import Mathlib.Logic.Equiv.PartialEquiv
+import Mathlib.Tactic.Ring
+import Mathlib.Tactic.IntervalCases
 
 /-!
 # A radix-four layer's prefix, completely

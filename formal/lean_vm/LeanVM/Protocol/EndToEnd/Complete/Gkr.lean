@@ -13,6 +13,8 @@ import LeanVM.Protocol.Whir.Complete.Tables
 import LeanVM.ToMathlib.Finset
 import LeanVM.ToMathlib.List
 public import LeanVM.Protocol.EndToEnd.Claims
+import Mathlib.Algebra.CharP.Two
+import Mathlib.Tactic.LinearCombination
 
 /-!
 # Completeness of the batched GKR

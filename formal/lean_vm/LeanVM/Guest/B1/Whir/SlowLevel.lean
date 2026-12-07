@@ -12,6 +12,7 @@ public import LeanVM.Guest.B1.Whir.ResQuery
 public import LeanVM.Guest.B1.Whir.Flat
 public import LeanVM.Guest.B1.Whir.SlowSpec
 public import LeanVM.Guest.B1.Whir.LrSound
+import Mathlib.Tactic.Ring
 
 /-!
 ## B1 for `residual_query_slow`: a query's unfactored weight on a level with a zero challenge.

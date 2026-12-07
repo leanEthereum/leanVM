@@ -11,6 +11,7 @@ public import Statement.Data.AdviceHints
 import all Statement.Data.AdviceHints
 import LeanVM.Guest.Mode.HintsCtx
 import LeanVM.Guest.B2C.KernelList
+import Mathlib.Data.Nat.Notation
 public import Statement.LeanVmGuest
 
 /-!
@@ -44,12 +45,13 @@ end
 
 public section
 
-/-- Both checks of every hint of the advice, in one kernel walk (`B2C.allR`). -/
+/-- Both checks of every hint of the advice, in one kernel walk (`ListK.allK`). -/
 private theorem adviceHints_both :
     Data.adviceHints.all (fun p ↦ p.2.all fun h ↦ advHintOk h && posHintOk h) = true := by
-  have h : B2C.allR (fun p ↦ B2C.allR (fun h ↦ advHintOk h && posHintOk h) p.2) Data.adviceHints = true := by
+  have h : ListK.allK Data.adviceHints
+      (fun p ↦ ListK.allK p.2 (fun h ↦ advHintOk h && posHintOk h)) = true := by
     decide +kernel
-  simpa only [B2C.allR_eq] using h
+  simpa only [ListK.allK_eq] using h
 
 theorem adviceHints_ok : Data.adviceHints.all (fun p ↦ p.2.all advHintOk) = true := by
   have h := adviceHints_both

@@ -3,6 +3,10 @@ module
 public import LeanVM.Ram.Compile
 public import LeanVM.Ram.Steps
 import LeanVM.Ram.Repr
+import Mathlib.Order.Defs.PartialOrder
+import Mathlib.Order.Basic
+import Mathlib.Data.Nat.Basic
+public import Mathlib.Algebra.NeZero
 
 /-!
 # Running compiled code
@@ -164,9 +168,9 @@ syntax "step_simp" " [" Lean.Parser.Tactic.simpLemma,* "]" : tactic
 
 macro_rules
   | `(tactic| step_simp [$ls,*]) => `(tactic| simp (disch := first | decide | reg_omega) only
-      [Instruction.step, State.assign, Function.update_self, Function.update_of_ne, Op.eval,
-        Nat.add_le_add_iff_left, ne_eq, one_ne_zero, not_false_eq_true, not_true_eq_false,
-        ite_true, ite_false, Nat.add_zero, $ls,*])
+      [Instruction.step, State.assign, LeanVM.CostMachine.update_eq_update, Function.update_self,
+        Function.update_of_ne, Op.eval, Nat.add_le_add_iff_left, ne_eq, one_ne_zero,
+        not_false_eq_true, not_true_eq_false, ite_true, ite_false, Nat.add_zero, $ls,*])
 
 /-- `step_simp`, then `omega` on what is left. -/
 syntax "step_close" " [" Lean.Parser.Tactic.simpLemma,* "]" : tactic

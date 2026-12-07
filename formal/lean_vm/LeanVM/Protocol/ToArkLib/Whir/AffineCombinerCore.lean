@@ -10,7 +10,6 @@ module
 
 public import Mathlib.FieldTheory.RatFunc.Basic
 import Mathlib.FieldTheory.Finiteness
-import Mathlib.LinearAlgebra.FiniteDimensional.Lemmas
 public import LeanVM.Protocol.ToArkLib.Whir.JohnsonCount
 
 /-!

@@ -16,15 +16,15 @@ string, raw string and character literals read as code, by `escape-scan.py`'s `s
    except the proof modules named so that `NOT_STATEMENTS` lists. Fails on an import of a module
    whose name holds `«»`, anywhere in the closure: a quoted name can spell a module that the fence
    allows by its prefix but whose file the closure walk does not find.
-   - `FORMAL_DIR/Statement/` may import only `Mathlib`, `VCVio`, `CompPoly`, `FastFields`,
-     `Statement`, and `all Statement.Data.*` (never `Kraken`, `Elf`, or proof projects).
+   - `FORMAL_DIR/Statement/` may import only `Std.Data.HashMap`, `Statement.*`, and
+     `all Statement.Data.*` (never a library, `Kraken`, `Elf`, or proof projects).
    - `SphincsAsm/Statement/` (and `XmssAsm/Statement/`) may import only `Mathlib`, `VCVio`,
-     `CompPoly`, `FastFields`, `Statement`, `Kraken`, `*.Statement.*`, pure ELF host/layout
+     `CompPoly`, `Statement`, `Kraken`, `*.Statement.*`, pure ELF host/layout
      definitions in `Elf` (never `Sym`), pure wire decoders (`Native.Bytes`, `Native.Codec`,
      `Native.Keccak.*`, `Native.{Sphincs,Xmss}.Layout`), and pure ingested assembly/label data
      (`NativeRustc{X64,Arm}.Rodata.Names`, `NativeRustc{X64,Arm}.{Code,Wrapper.Code}.*`).
    - Any other per-project `<Root>/Statement/` may import only `Mathlib`, `VCVio`, `CompPoly`,
-     `FastFields`, `Statement`, and `*.Statement.*`.
+     `Statement`, and `*.Statement.*`.
 
 3. CODEOWNERS coverage (when `--codeowners PATH` is passed): checks that every local file in the
    transitive import closure of all discovered statement files, every adjacent root
@@ -106,7 +106,7 @@ CODE_INGEST_MODS = {
     "RustcIngest.Arm",
 }
 
-BASE_STATEMENT_ROOTS = {"Mathlib", "VCVio", "CompPoly", "FastFields", "Statement", "Init"}
+BASE_STATEMENT_ROOTS = {"Mathlib", "VCVio", "CompPoly", "Statement", "Init"}
 
 
 def projects(formal: str) -> list[str]:
@@ -234,7 +234,7 @@ def allowed_in_statement(project: str, root: str, module: str, is_all: bool, fro
     if project == "Statement":
         if is_all:
             return module.startswith("Statement.Data.")
-        return mod_root in BASE_STATEMENT_ROOTS
+        return module == "Std.Data.HashMap" or module.startswith("Statement.")
     if is_all:
         return False
     if mod_root in BASE_STATEMENT_ROOTS:

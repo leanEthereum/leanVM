@@ -14,6 +14,7 @@ public import LeanVM.Protocol.EndToEnd.Complete.Facts
 import LeanVM.Protocol.EndToEnd.Front.LayoutStack
 import LeanVM.Protocol.EndToEnd.Front.LayoutArith
 import LeanVM.Protocol.Whir.Complete.Tables
+import Common.Log2Ceil
 
 /-!
 # One side of the leaf decomposition

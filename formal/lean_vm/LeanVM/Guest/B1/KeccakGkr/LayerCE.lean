@@ -12,6 +12,7 @@ public import LeanVM.Guest.B1.KeccakGkr.LayerCBlock
 public import LeanVM.Guest.B1.KeccakGkr.LayerT
 import LeanVM.Guest.B1.KeccakGkr.FsComplete
 import Mathlib.Data.List.GetD
+import Mathlib.Tactic.IntervalCases
 
 /-!
 # `t`, the lane weights and the claim's weights, completely

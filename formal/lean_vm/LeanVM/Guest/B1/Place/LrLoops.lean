@@ -15,6 +15,7 @@ public import LeanVM.Guest.B1.Whir.CFinRs
 import LeanVM.Guest.B1.Whir.CFinR
 import LeanVM.Guest.B1.Whir.CLoop
 import Mathlib.Logic.Equiv.PartialEquiv
+import Mathlib.Tactic.Ring
 
 /-!
 # The residual loops, honestly

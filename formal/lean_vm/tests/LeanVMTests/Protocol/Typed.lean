@@ -1,6 +1,6 @@
 import LeanVM.Protocol.ToArkLib.Typed.Batch
 import LeanVM.Protocol.ToArkLib.Oracles
-import LeanVM.Protocol.Field
+import LeanVM.Protocol.FieldOracle
 import Mathlib.Data.ZMod.Defs
 import LeanVM.Protocol.ToClean.ComponentPolynomial
 import LeanVM.Arithmetization.Statement
@@ -30,14 +30,13 @@ import LeanVM.Protocol.ToArkLib.Typed.Append
 import LeanVM.Protocol.ToVCVio.Rom.Potential
 import LeanVM.Protocol.ToVCVio.Rom.LoggedOracle
 import Statement.Corollaries
+import LeanVM.Corollaries
 import LeanVM.Protocol.EndToEnd.Complete.Fixed
 import LeanVM.Parameters.CleanField
 import LeanVM.Parameters.Whir
 import LeanXmss.Scheme
 import Statement.LeanSphincs
 import LeanDa.Scheme
-import FastFields.QuadExt
-import FastFields.FieldWords
 import LeanVM.Facts.Verifier
 import LeanVM.Guest.Batch.Def
 import LeanVM.Facts.DaWith
@@ -67,7 +66,7 @@ The parts, in order:
 * The typed one-round components
 * Random-oracle potential tests
 * The guest's prover's completeness on a fixed choice
-* Clean's field interface, and what a plain file can decide
+* Clean's field interface, and kernel reduction of `E`
 * WHIR parameter tests
 * The deferring verifier and the node's statement: inhabitants, known answers and mutations
 -/
@@ -216,29 +215,30 @@ def components : List (Component K) := (leanIsaEnsemble prog0 2).tables
 -- The widths are the Rust's committed column counts, and the blocks' row widths.
 example : components.map Component.width = [13, 13, 7, 14, 14, 92, 4, 15] := by decide +kernel
 
--- The facts that read the eight components' messages, in one kernel evaluation, which builds each
--- component's messages once:
+-- The six opcode components' facts are `LeanIsa.opcodeOk`'s (count columns, degrees, messages'
+-- widths, read counts); their constraints' widths are checked below. The memory and bytecode
+-- blocks' (the ensemble's last two components) are decided here, in one kernel evaluation:
 example :
-    -- the count columns are `count_columns()`, in its order; the memory block's finalize count is
-    -- its column `3` (after the word's two limbs and the address), the bytecode block's its
-    -- column `1`;
-    components.map (fun c ↦ (c.toM3 channelSep channelDir counted).count.map (·.val)) =
-        [[9, 10, 11, 12], [9, 10, 11, 12], [5, 6], [10, 11, 12, 13], [8, 9, 10, 11],
-          (List.range 27).map (65 + ·), [3], [1]] ∧
+    -- the count columns are `count_columns()`: the memory block's finalize count is its column `3`
+    -- (after the word's two limbs and the address), the bytecode block's its column `1`;
+    (components.drop 6).map
+        (fun c ↦ (c.toM3 channelSep channelDir counted).count.map (·.val)) = [[3], [1]] ∧
     -- every message coordinate has syntactic degree at most two;
-    (components.all fun c ↦ c.rowOperations.interactions.all fun i ↦
+    ((components.drop 6).all fun c ↦ c.rowOperations.interactions.all fun i ↦
       i.msg.toList.all fun e ↦ e.degreeBound ≤ 2) ∧
-    -- every read count of the eight components is a column: no count column is lost;
-    (components.all fun c ↦ decide (CountsAreVariables c counted)) ∧
-    -- every expression of the eight components is within its width.
-    (components.all fun c ↦ (c.rowOperations.constraints.all fun e ↦
-      decide (e.WithinWidth c.width)) && c.rowOperations.interactions.all fun i ↦
-        i.msg.toList.all fun e ↦ decide (e.WithinWidth c.width)) := by
+    -- every read count is a column: no count column is lost;
+    ((components.drop 6).all fun c ↦ decide (CountsAreVariables c counted)) ∧
+    -- every expression is within its width.
+    ((components.drop 6).all fun c ↦
+      (c.rowOperations.constraints.all fun e ↦ decide (e.WithinWidth c.width)) &&
+        c.rowOperations.interactions.all fun i ↦
+          i.msg.toList.all fun e ↦ decide (e.WithinWidth c.width)) := by
   decide +kernel
 
--- Only `JUMP` has constraints: two, of degree two. No component has a lookup.
-example : components.map (fun c ↦ c.rowOperations.constraints.map Expression.degreeBound) =
-    [[], [], [], [], [2, 2], [], [], []] := by
+-- Only `JUMP` has constraints: two, of degree two, within its width. No component has a lookup.
+example : components.map (fun c ↦ c.rowOperations.constraints.map fun e ↦
+      (e.degreeBound, decide (e.WithinWidth c.width))) =
+    [[], [], [], [], [(2, true), (2, true)], [], [], []] := by
   decide +kernel
 example : components.map (fun c ↦ c.rowOperations.lookups.length) = [0, 0, 0, 0, 0, 0, 0, 0] := by
   decide +kernel
@@ -656,26 +656,27 @@ section
 
 open LeanVM.Semantics LeanVM
 
-example {A : RandomPermutationAdversary} {Q : ℕ}
+example {A : RandomPermutationAdversaryVcv} {Q : ℕ}
     (hA : Common.QueryCostAtMost A Common.permutationCallCost Q) :
-    Pr{let z ← knowledgeSoundnessExperiment A}[z.accepted = true ∧
+    Pr{let z ← knowledgeSoundnessExperimentVcv A}[z.accepted = true ∧
       ¬ ∃ t, transcriptExtractor z.program z.input z.transcript z.proof = some t ∧
         ValidExecution z.program z.input t] ≤
       (Q + 2 ^ 14 : ENNReal) * (2 : ENNReal)⁻¹ ^ 125 +
         5 * (Q + 2 ^ 14 : ENNReal) ^ 2 * (2 : ENNReal)⁻¹ ^ 256 :=
-  knowledgeSoundness_holds A Q hA
+  knowledgeSoundness_holds_vcv A Q hA
 
 /-- The numbers: `13708 · 2^30` permutation calls of the verifier, the transfer's `q² / 2^508`. -/
 example (q : ℕ) : rpmError q = (q ^ 2 : ENNReal) / 2 ^ 508 := rfl
 
 example : verifierPermCalls = 13708 * 2 ^ 30 := rfl
 
-example : KnowledgeSoundness transcriptExtractor := knowledgeSoundness_holds
+example : KnowledgeSoundnessVcv transcriptExtractor := knowledgeSoundness_holds_vcv
 
 /--
-info: 'LeanVM.knowledgeSoundness_holds' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: 'LeanVM.knowledgeSoundness_holds_vcv' depends on axioms:
+[propext, Classical.choice, Quot.sound]
 -/
-#guard_msgs in #print axioms knowledgeSoundness_holds
+#guard_msgs (whitespace := lax) in #print axioms knowledgeSoundness_holds_vcv
 
 /--
 info: 'LeanVM.Prover.prove_eq_honestComp' depends on axioms: [propext, Classical.choice, Quot.sound]
@@ -689,7 +690,7 @@ end
 
 Statement locks of `LeanVM/Protocol/LeanVMSound.lean`: the verifier for any hash and permutation,
 the deployed verifier, and the numbers of the two-oracle random-oracle model (a step of the proof
-of `LeanVM.KnowledgeSoundness`, locked in `LeanVMTests.Protocol.Typed`), with the axioms each
+of `LeanVM.KnowledgeSoundnessVcv`, locked in `LeanVMTests.Protocol.Typed`), with the axioms each
 depends on.
 -/
 
@@ -910,8 +911,8 @@ def e0 : E := 0
 def e1 : E := 1
 
 /-- A challenge off `K`: slot `i`'s weight is `x^(3i + 7)`-ish plus `y` times another word. -/
-def α : Fin 16 → E := fun i ↦ ofK (K.ofBits (3 * i.val + 7)) + Ext.gen * ofK (K.ofBits (i.val + 1))
-def β : E := Ext.gen * Ext.gen + ofK (K.ofBits 5)
+def α : Fin 16 → E := fun i ↦ ofK (K.ofBits (3 * i.val + 7)) + y * ofK (K.ofBits (i.val + 1))
+def β : E := y * y + ofK (K.ofBits 5)
 
 /-- The indicator of slot `k`. -/
 def ind (k : Fin 16) : Fin 16 → E := fun i ↦ if i = k then 1 else 0
@@ -1263,7 +1264,7 @@ end LeanVMTests.Protocol.Rom
 /-!
 ## The guest's prover's completeness on a fixed choice
 
-`GuestProverComplete` at the adversary that outputs a choice without a query, at `Q = 0`: on a
+`GuestProverCompleteVcv` at the adversary that outputs a choice without a query, at `Q = 0`: on a
 choice in scope, the guest's prover makes no proof, or the verifier rejects it, with probability at
 most `2^-256`.
 -/
@@ -1278,31 +1279,32 @@ open scoped ENNReal
 
 /-- **On a fixed choice in scope, the guest's proof is rejected with probability at most
 `2^-256`.** -/
-theorem fixed (h : GuestProverComplete) {c : GuestChoice} (hc : c.Valid) :
-    Pr{let accepted ← runWithRandomPermutation (proveAndVerify guestProgram
+theorem fixed (h : GuestProverCompleteVcv) {c : GuestChoice} (hc : c.Valid) :
+    Pr{let accepted ← runWithRandomPermutation (proveAndVerify queryPermutation guestProgram
         (PublicInput.ofDigest (statementDigest (deployedIv guestProgram) c.statement))
         (guestProve queryPermutation guestProgram c.statement c.witness c.ρ (2 ^ 35)))}[
         accepted = false] ≤ (2 : ℝ≥0∞)⁻¹ ^ 256 := by
-  have hexp : guestCompletenessExperiment (pure c) = (fun v ↦ (c, v)) <$> runWithRandomPermutation
-      (proveAndVerify guestProgram
-        (PublicInput.ofDigest (statementDigest (deployedIv guestProgram) c.statement))
-        (guestProve queryPermutation guestProgram c.statement c.witness c.ρ (2 ^ 35))) := by
-    unfold guestCompletenessExperiment runWithRandomPermutation
+  have hexp : guestCompletenessExperimentVcv (pure c) =
+      (fun v ↦ (c, v)) <$> runWithRandomPermutation
+        (proveAndVerify queryPermutation guestProgram
+          (PublicInput.ofDigest (statementDigest (deployedIv guestProgram) c.statement))
+          (guestProve queryPermutation guestProgram c.statement c.witness c.ρ (2 ^ 35))) := by
+    unfold guestCompletenessExperimentVcv runWithRandomPermutation
     rw [pure_bind, bind_pure_comp, simulateQ_map, StateT.run'_eq, StateT.run'_eq, StateT.run_map,
       Functor.map_map, Functor.map_map]
   have h0 := h (pure c) 0 trivial
   rw [hexp, prEvent_map] at h0
-  refine le_trans (le_of_eq ?_) (h0.trans Rpm.completenessBound_zero_le)
+  refine le_trans (le_of_eq ?_) (h0.trans RpmVcv.completenessBound_zero_le)
   simp only [hc, true_and]
 
 end LeanVMTests.Guest.ProverComplete
 
 /-!
-## Clean's field interface, and what a plain file can decide
+## Clean's field interface, and kernel reduction of `E`
 
 A classic test for kernel evaluation. Guards on `instFiniteFieldK`; the check that instance
-search for `Field K` still finds CompPoly's structure now that Clean's `FiniteField.toField` is
-in scope; and kernel checks of `E` arithmetic that only a plain file can run.
+search for `Field K` still finds `Common.FieldLaws`' structure with Clean's
+`FiniteField.toField` is in scope; and kernel checks of `E` arithmetic.
 -/
 
 namespace LeanVMTests.Parameters
@@ -1317,16 +1319,15 @@ open LeanVM.Parameters
 /-- The size Clean sees is `2^64`. -/
 example : FiniteField.size K = 2 ^ 64 := rfl
 
-/-- With Clean's `FiniteField.toField` in scope, instance search still finds CompPoly's field. -/
-example : (inferInstance : Field K) = BF64.instField := rfl
+/-- With Clean's `FiniteField.toField` in scope, instance search still finds the bridge's field. -/
+example : (inferInstance : Field K) = instFieldK := rfl
 
 /-- `fromNat` inverts `val`, through the interface's own lemma. -/
 example (x : K) : FiniteField.fromNat (FiniteField.val x) = x := FiniteField.fromNat_val x
 
-/-! ### Kernel reduction in a plain file -/
+/-! ### Kernel reduction of `E` -/
 
-/-- `y^2 = x·y + 1` computes in the kernel to the word with limbs `(1, g)`; in a `module` the
-same `decide` is stuck on CompPoly's `Ext.ofFn`. -/
+/-- `y^2 = x·y + 1` computes in the kernel to the word with limbs `(1, g)`. -/
 example : y ^ 2 = E.ofLimbs 1 g := by decide +kernel
 
 /-- The predicate decides on words built through `ofK` and `y`. -/

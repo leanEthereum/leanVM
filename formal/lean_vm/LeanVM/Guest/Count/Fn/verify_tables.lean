@@ -15,6 +15,7 @@ public import LeanVM.Guest.B1.Tables.VtWords
 public import LeanVM.Guest.B1.Selectors.SharedWeight
 public import LeanVM.Guest.Data.NameStrings
 public import LeanVM.Guest.B1.Selectors.InterfaceP
+import Mathlib.Tactic.IntervalCases
 
 namespace LeanVM.Guest.Count
 

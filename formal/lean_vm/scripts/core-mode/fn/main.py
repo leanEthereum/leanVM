@@ -192,7 +192,6 @@ theorem deployedBudget_instrs (Bvf : ℕ → ℕ → ℕ) (op : Opcode) :
 # it alone may change, by hand
 OWN = [
     'LeanVM/Guest/B1/Main/**',
-    'LeanVM/Guest/Budget/Main.lean',
     'LeanVM/Guest/Budget/MainCount.lean',
     'LeanVM/Guest/Budget/MainExact.lean',
     'LeanVM/Guest/Budget/Instrs.lean',
@@ -203,7 +202,6 @@ OWN = [
     'LeanVM/Guest/Budget/ClosedPE.lean',
     'LeanVM/Guest/Budget/Final.lean',
     'LeanVM/Guest/Budget/FinalP.lean',
-    'LeanVM/Guest/Budget/FinalPE.lean',
     'LeanVM/Guest/Budget/DeployedBudget.lean',
     'LeanVM/Guest/Budget/L5Count.lean',
     'LeanVM/Guest/Budget/MvCount.lean',

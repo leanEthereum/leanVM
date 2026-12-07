@@ -1,6 +1,7 @@
 module
 
 public import Statement.LeanIsa
+import Mathlib.Data.Nat.Notation
 
 /-!
 # Instructions in offset form
@@ -51,7 +52,7 @@ def OffsetInstruction.toLeanIsaInstruction : OffsetInstruction → LeanIsaInstru
   | .deref o1 o2 o3 mode => .deref (addressOfIndex o1) (addressOfIndex o2) (addressOfIndex o3) mode
   | .jump oc od of => .jump (addressOfIndex oc) (addressOfIndex od) (addressOfIndex of)
   | .keccak m0 m1 m2 m3 tail b8 cap out inOdd outOdd outCells =>
-      .keccak ![addressOfIndex m0, addressOfIndex m1, addressOfIndex m2, addressOfIndex m3]
+      .keccak (quad (addressOfIndex m0) (addressOfIndex m1) (addressOfIndex m2) (addressOfIndex m3))
           (addressOfIndex tail) (addressOfIndex b8) (addressOfIndex cap) (addressOfIndex out)
         inOdd outOdd outCells
 

@@ -15,6 +15,8 @@ import LeanVM.Guest.Data.ValNames.verify_tables
 import LeanVM.Guest.B1.Placement.Common
 import Mathlib.Data.List.GetD
 import Mathlib.Logic.Equiv.PartialEquiv
+import Mathlib.Tactic.NormNum
+import Mathlib.Tactic.Ring
 
 /-!
 # A side's block offsets

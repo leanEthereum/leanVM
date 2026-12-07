@@ -10,6 +10,7 @@ module
 
 public import LeanVM.Guest.Bridge.ProgAlSlice
 public import LeanVM.Guest.Emit.EmitK
+import Mathlib.Data.Nat.Basic
 
 namespace LeanVM.Guest.Emit
 

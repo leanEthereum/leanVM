@@ -20,6 +20,7 @@ import LeanVM.Guest.B1.KeccakGkr.VkBody
 import LeanVM.Protocol.Verifier.EqKernel
 import Mathlib.Data.List.GetD
 import Mathlib.Logic.Equiv.PartialEquiv
+import Mathlib.Tactic.IntervalCases
 
 /-!
 # `verify_keccak`, complete and placed

@@ -17,6 +17,8 @@ import LeanVM.Guest.B1.Opening.WalkPath
 import LeanVM.Guest.B1.Bits.QueryWindowsHonest
 import LeanVM.Guest.B1.Opening.FoldAlg
 import LeanVM.Guest.Value.Bits
+import Mathlib.Tactic.NormNum
+import Mathlib.Tactic.IntervalCases
 
 /-!
 # An opened position, at the honest data

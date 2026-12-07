@@ -9,6 +9,8 @@ module
 
 public import LeanVM.Guest.B1.Sig.Shapes
 import LeanVM.Guest.B1.Sig.WotsSound
+import Mathlib.Tactic.Ring
+import Mathlib.Tactic.IntervalCases
 
 /-!
 # The leaf index's windows

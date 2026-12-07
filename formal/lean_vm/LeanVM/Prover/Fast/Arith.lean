@@ -1,19 +1,18 @@
 module
 
 public import Statement.Field
-import FastFields.QuadExt
+import Common.FieldLaws
 import Mathlib.Tactic.Ring
+import Mathlib.Algebra.CharP.Two
+import Mathlib.Tactic.LinearCombination
 
 /-!
 # Products in `E` on machine words
 
-`E`'s product compiles generically (`FastFields.QuadExt`: `Ext.mulQuad`, each coefficient
-product a call of `BF64.mul`), and a `K` word that is no small number is a big natural number at
-run time, so every product of `K` words converts its factors to machine words and its result back,
-each conversion of a big number a few allocations. Here the product of two elements of `E`
-converts its four limbs once, computes three coefficient products (Karatsuba) and the reduction by
-`y^2 = x·y + 1` on machine words, and converts the two limbs of the result back (`mulEW`,
-`mulE_eq_mulEW`); a power is computed on words throughout, by squaring (`powEW`, `powE_eq_powEW`).
+`E`'s product is four products of `K` words (`Statement.Field`). Here the product of two elements of
+`E` computes three coefficient products (Karatsuba), each by `K`'s product, which compiles four bits
+at a time (`Statement/Fast/Field.lean`), and the reduction by `y^2 = x·y + 1` (`mulEW`,
+`mulE_eq_mulEW`); a power is computed by squaring on these products (`powEW`, `powE_eq_powEW`).
 
 `mulE` and `powE` are `E`'s product and power, monomorphic: the copies of the prover
 (`LeanVM.Prover.Fast.Copy`) call them where the statement's prover multiplies in `E`, and they
@@ -24,7 +23,7 @@ compile as the word-level computations.
 
 namespace LeanVM.Prover.Fast
 
-open LeanVM.Parameters CompPoly.Extension
+open LeanVM.Parameters
 
 /-- The product in `E`. -/
 def mulE (x y : E) : E := x * y
@@ -35,23 +34,17 @@ def powE (x : E) (n : ℕ) : E := x ^ n
 /-! ## Words -/
 
 /-- A `K` word as a machine word. -/
-@[inline] def wOf (a : K) : UInt64 := UInt64.ofBitVec a.toBitVec
+@[inline] def wOf (a : K) : UInt64 := a.lane
 
 /-- A machine word as a `K` word. -/
-@[inline] def kOf (u : UInt64) : K := BF64.ofBitVec u.toBitVec
+@[inline] def kOf (u : UInt64) : K := K.ofLane u
 
-theorem kOf_xor (a b : UInt64) : kOf (a ^^^ b) = kOf a + kOf b := by
-  apply BF64.ext
-  simp [kOf, UInt64.toBitVec_xor]
-  rfl
+theorem kOf_xor (a b : UInt64) : kOf (a ^^^ b) = kOf a + kOf b := rfl
 
-/-- The product of two words of `K`, reduced (`BF64.mulWords`). -/
-@[inline] def mulW (a b : UInt64) : UInt64 := BF64.mulNibbles a b
+/-- The product of two words of `K`, reduced: `K`'s product. -/
+@[inline] def mulW (a b : UInt64) : UInt64 := (kOf a * kOf b).lane
 
-theorem kOf_mulW (a b : UInt64) : kOf (mulW a b) = kOf a * kOf b := by
-  have h := congrFun (congrFun BF64.mul_eq_mulWords (kOf a)) (kOf b)
-  rw [BF64.mul_def, h]
-  rfl
+theorem kOf_mulW (a b : UInt64) : kOf (mulW a b) = kOf a * kOf b := rfl
 
 /-! ## Pairs of words -/
 
@@ -66,10 +59,7 @@ structure W2 where
 /-- The two words of an element of `E`. -/
 @[inline] def W2.ofE (x : E) : W2 := ⟨wOf (x.limb 0), wOf (x.limb 1)⟩
 
-theorem W2.toE_ofE (x : E) : (W2.ofE x).toE = x := by
-  apply Ext.ext
-  intro i
-  fin_cases i <;> rfl
+theorem W2.toE_ofE (x : E) : (W2.ofE x).toE = x := rfl
 
 /-- `x` as a machine word. -/
 def gW : UInt64 := 2
@@ -81,32 +71,15 @@ theorem kOf_gW : kOf gW = g := rfl
   let c2 := mulW a.w1 b.w1
   ⟨mulW a.w0 b.w0 ^^^ c2, mulW a.w0 b.w1 ^^^ mulW a.w1 b.w0 ^^^ mulW gW c2⟩
 
-/-- The reduced monomial of `E`: `y^2 = 1 + x·y`. -/
-theorem monomialMod_two_coeff :
-    Ext.coeffNat (Ext.monomialMod 2 : E) 0 = 1 ∧ Ext.coeffNat (Ext.monomialMod 2 : E) 1 = g := by
-  decide +kernel
-
 /-- **The schoolbook product on words is `E`'s product.** -/
 theorem W2.toE_mul4 (a b : W2) : (W2.mul4 a b).toE = a.toE * b.toE := by
-  obtain ⟨t0, t1⟩ := monomialMod_two_coeff
-  rw [show a.toE * b.toE = Ext.mul a.toE b.toE from rfl, Ext.mul_eq_mulQuad (h := rfl)]
-  apply Ext.ext
-  rintro ⟨m, hm⟩
-  have hm2 : m < 2 := hm
-  interval_cases m
-  · show kOf (mulW a.w0 b.w0 ^^^ mulW a.w1 b.w1) =
-      kOf a.w0 * kOf b.w0 + kOf a.w1 * kOf b.w1 * Ext.coeffNat (Ext.monomialMod 2 : E) 0
-    rw [t0]; simp only [kOf_xor, kOf_mulW]; ring
-  · show kOf (mulW a.w0 b.w1 ^^^ mulW a.w1 b.w0 ^^^ mulW gW (mulW a.w1 b.w1)) =
-      kOf a.w0 * kOf b.w1 + kOf a.w1 * kOf b.w0 +
-        kOf a.w1 * kOf b.w1 * Ext.coeffNat (Ext.monomialMod 2 : E) 1
-    rw [t1]; simp only [kOf_xor, kOf_mulW, kOf_gW]; ring
+  rw [E.mul_def]
+  simp only [W2.mul4, W2.toE, E.c0_ofLimbs, E.c1_ofLimbs, kOf_xor, kOf_mulW, kOf_gW]
+  congr 1
+  ring
 
 /-- In characteristic two a sum of equals vanishes. -/
-theorem K.add_self (z : K) : z + z = 0 := by
-  apply BF64.ext
-  show z.toBitVec ^^^ z.toBitVec = 0#64
-  simp
+theorem K.add_self (z : K) : z + z = 0 := CharTwo.add_self_eq_zero z
 
 /-- The product on words by Karatsuba: three coefficient products, `p_m = (a_0 + a_1)(b_0 + b_1)`,
 then the reduction. -/
@@ -178,9 +151,8 @@ theorem W2.toE_powAcc (a acc : W2) (n : ℕ) :
 def W2.one : W2 := ⟨1, 0⟩
 
 theorem W2.toE_one : W2.one.toE = 1 := by
-  apply Ext.ext
-  intro i
-  fin_cases i <;> rfl
+  rw [E.one_def]
+  rfl
 
 /-- A power in `E` on words. -/
 def powEW (x : E) (n : ℕ) : E := (W2.powAcc (W2.ofE x) W2.one n).toE

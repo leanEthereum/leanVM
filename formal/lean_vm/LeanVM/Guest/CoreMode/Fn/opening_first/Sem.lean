@@ -14,6 +14,7 @@ public import LeanVM.Guest.B1.Opening.QueriesMain
 import LeanVM.Guest.CoreMode.Fn.opening_queries.SemWalk
 import LeanVM.Guest.CoreMode.HeapCRun
 import LeanVM.Guest.B1.Opening.WalkPath
+import Mathlib.Tactic.IntervalCases
 
 /-!
 # `opening_first`: the first fold and the first run

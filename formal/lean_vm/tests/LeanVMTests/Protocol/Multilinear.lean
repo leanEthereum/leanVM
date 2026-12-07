@@ -5,9 +5,9 @@ public import LeanVM.Parameters.Field
 meta import LeanVM.Protocol.ToCompPoly.BitProductTable
 meta import LeanVM.Parameters.Field
 meta import CompPoly.Multilinear.Basic
-public import LeanVM.Protocol.Field
+public import LeanVM.Protocol.FieldOracle
 public import LeanVM.Protocol.ToCompPoly.Multilinear
-meta import LeanVM.Protocol.Field
+meta import LeanVM.Protocol.FieldOracle
 public import LeanVM.Protocol.ToCompPoly.Fingerprint
 import Mathlib.Algebra.Field.ZMod
 import Mathlib.Tactic.NormNum

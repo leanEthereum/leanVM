@@ -1,6 +1,8 @@
 module
 
 public import LeanVM.Ram.Price.Kit
+import Mathlib.Order.Defs.PartialOrder
+import Mathlib.Data.Nat.Basic
 
 /-!
 # Price models of the extractor's assembly: the kit

@@ -10,6 +10,9 @@ module
 import LeanVM.Guest.B1.Sig.Codeword
 public import LeanVM.Guest.B1.Sig.Shapes
 import LeanVM.Guest.B1.Sig.WotsSound
+import Mathlib.Tactic.Ring
+public import Mathlib.Algebra.BigOperators.Group.Finset.Defs
+import Mathlib.Tactic.Positivity
 
 /-!
 # The codeword's groups of four

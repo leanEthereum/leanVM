@@ -7,6 +7,7 @@
 module
 
 public import LeanVM.Protocol.Compile.SpecRules.Bind
+import Mathlib.Algebra.Order.BigOperators.Group.Finset
 
 /-!
 # Continuations that never return

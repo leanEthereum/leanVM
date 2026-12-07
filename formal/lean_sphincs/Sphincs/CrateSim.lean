@@ -2,6 +2,7 @@ module
 
 public import Sphincs.Model
 public import FORS.Scheme.RandomOracle
+import Common.MonadMorphism
 
 @[expose] public section
 
@@ -17,7 +18,7 @@ queries answered by Keccak-256 over `π` (`schemeHashOverPermutation`), they are
 (`toDomain`), and a FORS node's index in its tree, as every tree built level by level computes it
 (`simulateQ_merkleLevelsFrom`: the levels' lengths halve). Mapped back to the statement's types
 (`ofModelPublicKeyBytes`, `ofModelSignature`) they are `Sphincs.Model.simulateQ_crateKeygen` and
-`Sphincs.Model.simulateQ_crateSign`, which `Sphincs/Bridge.lean` reads.
+`Sphincs.Model.simulateQ_crateSign`, which `Sphincs/Security.lean` reads.
 -/
 
 open OracleComp OracleSpec
@@ -42,13 +43,10 @@ theorem sim_ite {α : Type} (c : Prop) [Decidable c] (a b : OracleComp FORS.Hash
       if c then simulateQ σ a else simulateQ σ b := by
   split <;> rfl
 
-theorem simulateQ_mapM {α β : Type} (f : α → OracleComp FORS.HashSpec β) :
-    ∀ l : List α, simulateQ σ (List.mapM (m := OracleComp FORS.HashSpec) f l) =
-      l.mapM fun a ↦ simulateQ σ (f a)
-  | [] => by rw [List.mapM_nil, List.mapM_nil, sim_pure]
-  | a :: l => by
-    rw [List.mapM_cons, List.mapM_cons, sim_bind]
-    simp only [sim_bind, sim_pure, simulateQ_mapM f l]
+theorem simulateQ_mapM {α β : Type} (f : α → OracleComp FORS.HashSpec β) (l : List α) :
+    simulateQ σ (List.mapM (m := OracleComp FORS.HashSpec) f l) =
+      l.mapM fun a ↦ simulateQ σ (f a) :=
+  mapM_natural (fun x ↦ simulateQ σ x) (fun _ ↦ sim_pure ..) (fun _ _ ↦ sim_bind ..) f l
 
 /-- `mapM` of functions that agree on the list. -/
 theorem mapM_congr_mem {m : Type → Type} [Monad m] [LawfulMonad m] {α β : Type} {f g : α → m β} :

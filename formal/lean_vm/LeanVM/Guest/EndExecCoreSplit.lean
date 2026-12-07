@@ -9,6 +9,7 @@ module
 
 public import LeanVM.Guest.CoreMode.CoreRes
 import LeanVM.Guest.CoreMode.HeapCRun
+import Mathlib.Tactic.NormNum
 
 /-!
 # Split `g`-powers

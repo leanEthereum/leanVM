@@ -1,6 +1,8 @@
 module
 
 public import Statement.Prover.Execute
+import Mathlib.Data.Nat.Notation
+import Mathlib.Util.CompileInductive
 
 /-!
 # A function's hints by offset
@@ -134,7 +136,7 @@ theorem pcsIncr_lt : ∀ {a : ℕ × List Hint} {l : List (ℕ × List Hint)}, p
     simp only [pcsIncr, Bool.and_eq_true, decide_eq_true_eq] at h
     rcases List.mem_cons.mp hp with rfl | hp
     · exact h.1
-    · exact lt_trans h.1 (pcsIncr_lt h.2 p hp)
+    · exact Nat.lt_trans h.1 (pcsIncr_lt h.2 p hp)
 
 theorem hintsAt_append {x : ℕ} (l₁ l₂ : List (ℕ × List Hint)) (h : ∀ p ∈ l₁, p.1 ≠ x) :
     hintsAt (l₁ ++ l₂) x = hintsAt l₂ x := by

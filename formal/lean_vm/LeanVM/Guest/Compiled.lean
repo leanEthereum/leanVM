@@ -10,6 +10,7 @@ module
 
 public import Statement.LeanIsa
 public import LeanVM.Guest.Offset
+public import Mathlib.Data.Nat.Notation
 
 namespace LeanVM.Guest
 
@@ -43,7 +44,7 @@ theorem elemR_eq {α : Type} : ∀ (l : List α) (n : ℕ) (fallback : α), elem
 
 theorem elemR_getD {α : Type} : ∀ (l : List α) (n : ℕ) (fallback : α), elemR l n fallback = l.getD n fallback
   | [], _, _ => by simp [elemR]
-  | _ :: _, 0, _ => by simp [elemR]
+  | _ :: _, 0, _ => by rw [List.getD_cons_zero]; rfl
   | x :: l, n + 1, d => by
     rw [List.getD_cons_succ, ← elemR_getD l n d]
     rfl

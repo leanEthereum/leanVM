@@ -10,6 +10,8 @@ module
 public import LeanVM.Guest.CoreMode.HeapSound
 import LeanVM.Guest.Bridge.Track
 public import LeanVM.Guest.CoreLemmas
+import Mathlib.Tactic.Ring
+import Common.FieldLaws
 
 /-!
 # The heap guarantees at a return

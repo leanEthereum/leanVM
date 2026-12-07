@@ -25,7 +25,7 @@ is bytes `136 … 199`, the message `keccakUnpad`'s). The two bookkeepings corre
 (`transcriptPaths_eq`).
 -/
 
-namespace LeanVM.Rpm
+namespace LeanVM.RpmVcv
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
 open LeanVM.Protocol.Compile
@@ -335,6 +335,6 @@ theorem hashesOf_transcriptPaths (T : PermutationTranscript) :
   rw [transcriptPaths_eq, lookupEvaluation, hashesOfB, List.find?_map, Option.map_map]
   rfl
 
-end LeanVM.Rpm
+end LeanVM.RpmVcv
 
 end

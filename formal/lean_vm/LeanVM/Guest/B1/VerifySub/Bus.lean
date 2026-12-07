@@ -17,6 +17,7 @@ import LeanVM.Guest.B1.Fs.MessageComplete
 import LeanVM.Guest.B1.KeccakGkr.Lib
 import LeanVM.Guest.B1.VerifySub.Mid
 import LeanVM.Protocol.Compile.Prog
+import Mathlib.Tactic.IntervalCases
 
 /-!
 # The bus challenges

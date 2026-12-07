@@ -14,6 +14,8 @@ public import LeanVM.Guest.B1.Gkr.GlT
 public import LeanVM.Guest.B1.Gkr.Rounds
 import Mathlib.Logic.Equiv.PartialEquiv
 import Mathlib.Tactic.Continuity
+import Mathlib.Tactic.Ring
+import Mathlib.Tactic.NormNum
 
 /-!
 # A layer's head and middle, soundly

@@ -105,15 +105,21 @@ noncomputable def witPairJcK (fast : Bool) (X : AlignCtx) (n : ℕ) (extra : Lis
   bif fast then locOkK locs && (buildT 32 (packGoK locs 0 0)).seq fun t ↦ witPairJcAt X n extra (locT t) C body
   else witPairJcAt X n extra (locs.getD · 0) C body
 
+/-- `fnChkJcK`'s checks with one left as the argument `w`: the walk over the witness and computed
+hints and the jump cells' conditions. -/
+noncomputable def fnChkJcW (c : ℕ) (X : AlignCtx) (n : ℕ) (cf : Core.Fn) (P : B2C.Plumb)
+    (code : List OffsetInstruction) (d : ℕ × ℕ × List (ℕ × List Prover.Exec.Hint)) (cs : List ℕ)
+    (extra : List (ℕ × ℕ)) (C : Check.Cert) (main : Bool) (w : Bool) : Bool :=
+  allocShapeK cf.body && ((Nat.ble 1 c && Nat.blt c nFns) &&
+    (allocRestK X n (Data.loopsJ (c - 1)).1 P cf.body code d && (curBodyK X P cf.body code d &&
+    (frChkT X n cs (calRowsOf cs) cf.params cf.body d && (jcRestK P n C extra cf code main && w)))))
+
 /-- **A function's checks and its jump cells' check, the kernel forms in one conjunction**, the body walked once for
 the witness and computed hints and the jump cells' conditions (`fnChkJc_of_K`). -/
 noncomputable def fnChkJcK (fast : Bool) (c : ℕ) (X : AlignCtx) (n : ℕ) (cf : Core.Fn) (P : B2C.Plumb)
     (code : List OffsetInstruction) (d : ℕ × ℕ × List (ℕ × List Prover.Exec.Hint)) (cs : List ℕ)
     (extra : List (ℕ × ℕ)) (locs : List ℕ) (C : Check.Cert) (main : Bool) : Bool :=
-  allocShapeK cf.body && ((Nat.ble 1 c && Nat.blt c nFns) &&
-    (allocRestK X n (Data.loopsJ (c - 1)).1 P cf.body code d && (curBodyK X P cf.body code d &&
-    (frChkT X n cs (calRowsOf cs) cf.params cf.body d && (jcRestK P n C extra cf code main &&
-    witPairJcK fast X n extra locs C cf.body)))))
+  fnChkJcW c X n cf P code d cs extra C main (witPairJcK fast X n extra locs C cf.body)
 
 end
 
@@ -184,7 +190,7 @@ theorem fnChkJc_of_K {fast : Bool} {c : ℕ} {X : AlignCtx} {n : ℕ} {cf : Core
     {extra : List (ℕ × ℕ)} {locs : List ℕ} {C : Check.Cert} {main : Bool}
     (hc : (getF idxCores c).getD default = cf) (h : fnChkJcK fast c X n cf P code d cs extra locs C main = true) :
     FnChk X n cf P code d cs extra locs ∧ jcDataD P n C extra cf code main = true := by
-  simp only [fnChkJcK, Bool.and_eq_true] at h
+  simp only [fnChkJcK, fnChkJcW, Bool.and_eq_true] at h
   obtain ⟨hs, hi, hr, hb, hf, hj, hw⟩ := h
   obtain ⟨hw1, hw2⟩ := witPairJcK_split hw
   refine ⟨fnChk_of_K (fast := fast) hc ?_, jcDataD_of_K (jcDataK_of_rest hj hw2)⟩

@@ -3,6 +3,8 @@ module
 import LeanVM.Ram.Steps
 public import LeanVM.Ram.Price
 public import LeanVM.Ram.Defs
+import Mathlib.Order.Defs.LinearOrder
+import Mathlib.Data.Nat.Basic
 
 /-!
 # The compiler to the RAM

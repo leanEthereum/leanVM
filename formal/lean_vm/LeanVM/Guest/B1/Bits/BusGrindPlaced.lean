@@ -15,6 +15,7 @@ import LeanVM.Guest.Exact.Free
 import LeanVM.Guest.Memory.GuestWf
 import LeanVM.Guest.B1.Bits.GrindData
 import LeanVM.Guest.Value.Bits
+import Mathlib.Tactic.Positivity
 
 /-!
 # `bus_grind_check`, placed

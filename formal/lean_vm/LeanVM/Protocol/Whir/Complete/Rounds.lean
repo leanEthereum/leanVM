@@ -7,6 +7,9 @@ import LeanVM.ToMathlib.Array
 import LeanVM.ToMathlib.Finset
 import LeanVM.Prover.Mle
 import CompPoly.Univariate.Raw.Core
+import Mathlib.Tactic.LinearCombination
+import Mathlib.Algebra.CharP.Two
+import Mathlib.Data.Nat.Factorization.Basic
 
 /-!
 # An honest fold round

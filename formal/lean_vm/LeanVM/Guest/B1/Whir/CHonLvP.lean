@@ -15,6 +15,8 @@ public import LeanVM.Guest.B1.Whir.CInvLast
 public import LeanVM.Guest.Data.NameStrings
 import LeanVM.ToMathlib.List
 import LeanVM.Guest.B1.Whir.LevelRun
+import Mathlib.Tactic.LinearCombination
+import Mathlib.Algebra.CharP.Two
 
 /-!
 # The guest's sponges are the Spec's

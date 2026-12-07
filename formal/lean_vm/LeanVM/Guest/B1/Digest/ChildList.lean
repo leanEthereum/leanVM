@@ -25,6 +25,7 @@ import LeanVM.Guest.B1.Digest.Range
 import LeanVM.Guest.Value.Bits
 import LeanVM.Parameters.Generator
 import Mathlib.Logic.Equiv.PartialEquiv
+import Mathlib.Tactic.Ring
 
 /-!
 # `child_claim_list_any`

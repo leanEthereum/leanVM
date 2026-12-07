@@ -15,6 +15,8 @@ public import LeanVM.Guest.B1.Opening.NovelEval
 import LeanVM.Protocol.Whir.SubspaceAt
 public import LeanVM.Guest.B1.Whir.Point
 import Mathlib.Data.List.GetD
+import Mathlib.Tactic.LinearCombination
+import Mathlib.RingTheory.SimpleRing.Basic
 
 /-!
 ## The Spec's glued weights at the terminal point against the guest's residual sums, scales and  out-of-domain weights.

@@ -1,6 +1,7 @@
 module
 
 public import NativeRustc.Bytes
+public import Mathlib.Tactic.Linarith
 
 /-!
 # Digests as bytes

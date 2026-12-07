@@ -10,6 +10,7 @@
 module
 
 public import LeanVM.Guest.Code
+import Mathlib.Tactic.SplitIfs
 
 /-!
 # The symbolic executor

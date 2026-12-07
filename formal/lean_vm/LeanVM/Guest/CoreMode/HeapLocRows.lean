@@ -10,6 +10,7 @@ module
 public import LeanVM.Guest.CoreMode.HeapLocStep
 import LeanVM.Guest.CoreMode.HeapLocSpec
 public import LeanVM.Guest.CoreMode.HeapLocItem
+import Mathlib.Tactic.NormNum
 
 /-!
 # The rows hold on their scopes

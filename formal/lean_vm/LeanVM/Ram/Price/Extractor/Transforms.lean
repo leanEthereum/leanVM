@@ -1,6 +1,8 @@
 module
 
 public import LeanVM.Ram.Price.Kit
+import Mathlib.Tactic.Ring
+import Mathlib.Order.Basic
 
 /-!
 # Price models: the transforms

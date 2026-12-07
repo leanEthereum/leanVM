@@ -17,6 +17,7 @@ import LeanVM.Guest.Value.FieldBits
 import Clean.Circuit.Explicit
 public import LeanVM.Guest.B1.Exact.RsEqRun
 import LeanVM.Guest.CoreMode.HeapCRun
+import Mathlib.Tactic.IntervalCases
 
 namespace LeanVM.Guest.EndExec
 

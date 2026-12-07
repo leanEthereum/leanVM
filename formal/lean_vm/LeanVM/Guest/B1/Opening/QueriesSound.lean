@@ -11,6 +11,7 @@ public import LeanVM.Guest.B1.Opening.Witness
 import LeanVM.Guest.B1.Opening.LeafPops
 public import LeanVM.Guest.B1.Opening.WalkPath
 import LeanVM.Guest.Value.Tower
+import Mathlib.Tactic.NormNum
 
 /-!
 # One opened position, assembled

@@ -14,6 +14,7 @@ public import LeanVM.Protocol.OpenDecode
 public import LeanVM.Guest.B1.Merkle.Meaning
 import Mathlib.Data.List.GetD
 import Mathlib.Logic.Equiv.PartialEquiv
+import Mathlib.Tactic.Ring
 
 /-!
 # A level's opened positions

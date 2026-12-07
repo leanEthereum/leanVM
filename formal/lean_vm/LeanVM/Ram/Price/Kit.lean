@@ -1,6 +1,9 @@
 module
 
 public import LeanVM.Ram.Rules.Words
+import Mathlib.Order.Defs.PartialOrder
+import Mathlib.Tactic.NormNum
+import Mathlib.Order.Basic
 
 /-!
 # Compiled prices: the kit

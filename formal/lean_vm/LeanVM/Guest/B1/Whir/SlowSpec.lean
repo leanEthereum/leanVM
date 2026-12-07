@@ -10,6 +10,7 @@ module
 public import LeanVM.Guest.B1.Whir.ResQuery
 public import LeanVM.Guest.B1.Whir.IsZeroDef
 public import LeanVM.Guest.Data.NameStrings
+import Mathlib.Algebra.CharP.Two
 
 /-!
 # The slow residual, as `open_stacked` reads it

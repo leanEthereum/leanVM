@@ -182,7 +182,7 @@ theorem imageOf_witnessOf (h : s.logMem ≤ maxLogMem) :
   have hi : (i : ℕ) < 2 ^ s.logMem := hsz ▸ (i.isLt.trans_le (by
     rw [hsz, Nat.log_pow (by norm_num), Nat.min_eq_left h]))
   simp [imageRows, hi]
-  rfl
+  exact ⟨rfl, rfl⟩
 
 /-- The two public lines fix the first two cells of the two limb columns. -/
 theorem publicLines_cells {input : PublicInput}

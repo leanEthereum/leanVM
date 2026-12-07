@@ -9,6 +9,7 @@ module
 import LeanVM.Guest.B1.Whir.Loops
 import LeanVM.Guest.StmtsAppend
 public import LeanVM.Guest.B1.Whir.Flat
+import Mathlib.Algebra.CharP.Two
 
 /-!
 # Loops, honestly

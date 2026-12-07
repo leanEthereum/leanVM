@@ -11,10 +11,8 @@ module
 public import LeanVM.Protocol.ToArkLib.Whir.AffineCombinerParams
 import Mathlib.Tactic.FieldSimp
 import Mathlib.Tactic.NormNum.Ineq
-import Mathlib.Algebra.Order.Ring.Rat
 import Mathlib.Tactic.Linarith.Frontend
 import Mathlib.Tactic.Ring.RingNF
-import Mathlib.Algebra.BigOperators.Group.Finset.Basic
 import Mathlib.Tactic.Positivity
 
 /-!

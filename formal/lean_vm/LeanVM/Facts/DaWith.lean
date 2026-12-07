@@ -9,7 +9,6 @@
 module
 
 import Statement.Fast.Keccak
-import FastFields.FieldWords
 public import Statement.LeanDa
 
 namespace LeanVM.Da

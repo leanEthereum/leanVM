@@ -12,6 +12,7 @@ public import LeanVM.Guest.B1.Main.MainAt
 import LeanVM.Guest.Budget.BoundedR
 import LeanVM.Guest.LitRef
 public import LeanVM.Guest.Pops
+import Mathlib.Tactic.NormNum
 
 /-!
 # `main`, placed, its callees' predicates of the memory

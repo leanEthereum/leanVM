@@ -19,6 +19,7 @@ import LeanVM.Guest.Memory.GuestWf
 import LeanVM.Guest.Value.Bits
 import Mathlib.Logic.Equiv.PartialEquiv
 import Mathlib.Tactic.Continuity
+import Mathlib.Tactic.Ring
 
 /-!
 # `level_positions`, placed

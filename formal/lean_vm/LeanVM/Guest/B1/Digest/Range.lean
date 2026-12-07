@@ -13,6 +13,7 @@ public import LeanVM.Guest.B1.Digest.Interface
 import LeanVM.Guest.Vc
 import LeanVM.Guest.Value.Bits
 import Mathlib.Logic.Equiv.PartialEquiv
+import Mathlib.Tactic.Ring
 
 /-!
 # Range checks; `list_split`

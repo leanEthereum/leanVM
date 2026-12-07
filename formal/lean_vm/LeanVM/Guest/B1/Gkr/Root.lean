@@ -17,6 +17,8 @@ import LeanVM.Guest.B1.Gkr.Spec
 import LeanVM.Guest.Value.FieldBits
 import Mathlib.Logic.Equiv.PartialEquiv
 public import LeanVM.Guest.CoreData
+import Mathlib.Tactic.Ring
+import Mathlib.Tactic.IntervalCases
 
 /-!
 # The root-most layer
@@ -131,14 +133,15 @@ noncomputable def rtTwoAts : List (ℕ × Atom) :=
 
 /-- Each atom of `rtTwoAts` is `rtTwo`'s at its position. -/
 private theorem rtTwoAts_ok :
-    B2C.allR (fun p ↦ stmtsEqb [.atom p.2] ((B2C.dropR rtTwo p.1).take 1)) rtTwoAts = true := by
+    ListK.allK rtTwoAts (fun p ↦ stmtsEqb [.atom p.2] ((B2C.dropR rtTwo p.1).take 1)) = true := by
   decide +kernel
 
 /-- An atom of `rtTwoAts` is `rtTwo`'s at its position. -/
 theorem rtTwoAts_at {n : ℕ} {a : Atom} (h : atOf rtTwoAts n = some a) :
     stmtsEqb [.atom a] ((rtTwo.drop n).take 1) = true := by
   rw [← B2C.dropR_eq]
-  exact List.all_eq_true.mp ((B2C.allR_eq _ _).symm.trans rtTwoAts_ok) _ (mem_of_atOf h)
+  have hall := ListK.allK_eq ▸ rtTwoAts_ok
+  exact List.all_eq_true.mp hall _ (mem_of_atOf h)
 
 /-- The single atoms the proofs read off `rtFour`, by their position in it. -/
 noncomputable def rtFourAts : List (ℕ × Atom) :=
@@ -173,14 +176,15 @@ noncomputable def rtFourAts : List (ℕ × Atom) :=
 
 /-- Each atom of `rtFourAts` is `rtFour`'s at its position. -/
 private theorem rtFourAts_ok :
-    B2C.allR (fun p ↦ stmtsEqb [.atom p.2] ((B2C.dropR rtFour p.1).take 1)) rtFourAts = true := by
+    ListK.allK rtFourAts (fun p ↦ stmtsEqb [.atom p.2] ((B2C.dropR rtFour p.1).take 1)) = true := by
   decide +kernel
 
 /-- An atom of `rtFourAts` is `rtFour`'s at its position. -/
 theorem rtFourAts_at {n : ℕ} {a : Atom} (h : atOf rtFourAts n = some a) :
     stmtsEqb [.atom a] ((rtFour.drop n).take 1) = true := by
   rw [← B2C.dropR_eq]
-  exact List.all_eq_true.mp ((B2C.allR_eq _ _).symm.trans rtFourAts_ok) _ (mem_of_atOf h)
+  have hall := ListK.allK_eq ▸ rtFourAts_ok
+  exact List.all_eq_true.mp hall _ (mem_of_atOf h)
 
 /-- Absorbing at a full queue: one permutation, then the scalars waiting. -/
 theorem tb_absorbAll_full' (s : Fs) (hs : s.pend.length = 4) (xs : List E) (h1 : 0 < xs.length)

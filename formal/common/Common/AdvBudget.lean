@@ -1,6 +1,7 @@
 module
 
 public import Common.WithHash
+public import Common.SchemeNaturality
 public import Common.PiOnly
 public import Common.Linear
 public import Common.StaticSwap
@@ -17,7 +18,7 @@ In parts:
 @[expose] public section
 
 /-!
-## The statement's SUF-CMA game and leanXMSS are the hash-query forms, the hash over `π`
+## The SUF-CMA game in VCVio and leanXMSS are the hash-query forms, the hash over `π`
 
 The statement's signature schemes hash with Keccak-256 over the permutation they are given
 (`HashSig.OverPermutation.keccakHash`); the proofs' forms query a hash (`Common.WithHash`). With the
@@ -25,7 +26,7 @@ model's permutation `π`, the statement's algorithms are the hash-query ones wit
 answered by Keccak-256 over `π` (`SufCma.schemeHashOverPermutation`):
 
 * `SufCma.SchemeWithHash.overPermutation`: a hash-query scheme with its queries so answered, a
-  scheme of the statement's game, whose game is the hash-query one
+  scheme of VCVio's game (`Common.SufCma`), whose game is the hash-query one
   (`SufCma.forgeryGame_overPermutation`);
 * `LeanXmss.RandomPermutationModel.overPermutation_generateKeys`, `overPermutation_sign`,
   `overPermutation_verify`: `schemeWithHashFromSeed` (`schemeWithHash` with the seed as the key) so
@@ -48,7 +49,7 @@ def SchemeWithHash.overPermutation (S : SchemeWithHash Seed PK SK Req Resp F) :
   verify pk f := simulateQ schemeHashOverPermutation (S.verify pk f)
   winningCondition := S.win
 
-/-- The statement's game of a hash-query scheme over `π` is its hash-query game. -/
+/-- VCVio's game of a hash-query scheme over `π` is its hash-query game. -/
 theorem forgeryGame_overPermutation (S : SchemeWithHash Seed PK SK Req Resp F)
     (main : PK → OracleComp (RandomPermutationOracles + (Req →ₒ Resp)) F) :
     forgeryGame S.overPermutation main = forgeryGameWithHash S main := rfl
@@ -70,41 +71,32 @@ variable {ι ι' : Type} {spec : OracleSpec ι} {spec' : OracleSpec ι'}
 
 open Verification HashSig.OverPermutation
 
-theorem simulateQ_sequenceFin {α : Type} :
-    ∀ {n : ℕ} (c : Fin n → OracleComp spec α),
-      simulateQ impl (sequenceFin c) = sequenceFin fun i ↦ simulateQ impl (c i)
-  | 0, _ => by simp [sequenceFin]
-  | n + 1, c => by
-    simp only [sequenceFin, simulateQ_bind, simulateQ_pure]
-    congr 1; funext head; rw [simulateQ_sequenceFin]
+theorem simulateQ_sequenceFin {α : Type} {n : ℕ} (c : Fin n → OracleComp spec α) :
+    simulateQ impl (sequenceFin c) = sequenceFin fun i ↦ simulateQ impl (c i) :=
+  sequenceFin_natural (fun x ↦ simulateQ impl x) (fun _ ↦ simulateQ_pure ..)
+    (fun _ _ ↦ simulateQ_bind ..) c
 
-theorem simulateQ_walkChain {top : ℕ} (step : Fin top → Digest → OracleComp spec Digest) :
-    ∀ (start steps : ℕ) (value : Digest),
-      simulateQ impl (walkChain step start steps value) =
-        walkChain (fun t v ↦ simulateQ impl (step t v)) start steps value
-  | _, 0, _ => by simp [walkChain]
-  | start, steps + 1, value => by
-    simp only [walkChain, simulateQ_bind, simulateQ_walkChain]
-    congr 1; funext previous; split <;> simp
+theorem simulateQ_walkChain {top : ℕ} (step : Fin top → Digest → OracleComp spec Digest)
+    (start steps : ℕ) (value : Digest) :
+    simulateQ impl (walkChain step start steps value) =
+      walkChain (fun t v ↦ simulateQ impl (step t v)) start steps value :=
+  walkChain_natural (fun x ↦ simulateQ impl x) (fun _ ↦ simulateQ_pure ..)
+    (fun _ _ ↦ simulateQ_bind ..) step start steps value
 
 theorem simulateQ_foldPath (node : ℕ → ℕ → HashInput → OracleComp spec Digest) (idx : ℕ)
-    (path : ℕ → Digest) :
-    ∀ (levels : ℕ) (value : Digest),
-      simulateQ impl (foldPath node idx path levels value) =
-        foldPath (fun l i x ↦ simulateQ impl (node l i x)) idx path levels value
-  | 0, _ => by simp [foldPath]
-  | l + 1, value => by
-    simp only [foldPath, simulateQ_bind, simulateQ_foldPath]
+    (path : ℕ → Digest) (levels : ℕ) (value : Digest) :
+    simulateQ impl (foldPath node idx path levels value) =
+      foldPath (fun l i x ↦ simulateQ impl (node l i x)) idx path levels value :=
+  foldPath_natural (fun x ↦ simulateQ impl x) (fun _ ↦ simulateQ_pure ..)
+    (fun _ _ ↦ simulateQ_bind ..) node idx path levels value
 
 theorem simulateQ_buildTree (leaf : ℕ → OracleComp spec Digest)
-    (node : ℕ → ℕ → HashInput → OracleComp spec Digest) :
-    ∀ (level index : ℕ),
-      simulateQ impl (buildTree leaf node level index) =
-        buildTree (fun i ↦ simulateQ impl (leaf i)) (fun l i x ↦ simulateQ impl (node l i x))
-          level index
-  | 0, _ => by simp [buildTree]
-  | l + 1, index => by
-    simp only [buildTree, simulateQ_bind, simulateQ_buildTree]
+    (node : ℕ → ℕ → HashInput → OracleComp spec Digest) (level index : ℕ) :
+    simulateQ impl (buildTree leaf node level index) =
+      buildTree (fun i ↦ simulateQ impl (leaf i)) (fun l i x ↦ simulateQ impl (node l i x))
+        level index :=
+  buildTree_natural (fun x ↦ simulateQ impl x) (fun _ _ ↦ simulateQ_bind ..) leaf node level
+    index
 
 end Combinators
 
@@ -320,11 +312,11 @@ end
 /-!
 ## SUF-CMA security at the adversary's own count
 
-The statement's `StronglyUnforgeable` charges an adversary for its own calls of `π` and `π⁻¹`
-only: key generation, the signer's answers and the forgery's verification are the game's. This
-file moves a random-oracle bound of the same shape (`RomBoundAdv`: at most `q` hash calls of the
-adversary itself and at most `maxRequests` signing requests, success at most
-`(q + slack) / 2^bits`) to the statement's model:
+`StronglyUnforgeable` (the statement's, in VCVio) charges an adversary for its own calls of `π`
+and `π⁻¹` only: key generation, the signer's answers and the forgery's verification are the game's.
+This file moves a random-oracle bound of the same shape (`RomBoundAdv`: at most `q` hash calls of
+the adversary itself and at most `maxRequests` signing requests, success at most
+`(q + slack) / 2^bits`) to the random-permutation model:
 
 * the kept-key and static-swap forms of a scheme win as often as the scheme against
   every adversary (`KeptKey.prob_romExperiment_eq`, `StaticSwap.success_eq`), so the bound passes
@@ -339,7 +331,7 @@ adversary itself and at most `maxRequests` signing requests, success at most
 -/
 
 open OracleComp OracleSpec MeasureTheory
-open LeanVM.Rpm
+open LeanVM.RpmVcv
 open scoped ENNReal
 
 namespace Common

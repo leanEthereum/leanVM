@@ -16,6 +16,7 @@ import LeanVM.Guest.B1.Tables.Vt.Shared
 import LeanVM.Guest.B1.Selectors.BlockSelector
 import LeanVM.Guest.Value.FieldBits
 public import LeanVM.Guest.B1.Tables.Vt.Pads
+import Mathlib.Tactic.NormNum
 
 /-!
 # The framework blocks' selectors

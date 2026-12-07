@@ -8,6 +8,7 @@ module
 
 public import LeanVM.Protocol.OpenDecode
 import LeanVM.Protocol.KeccakHash
+import Mathlib.Tactic.Ring
 
 /-!
 # Lengths of the pruned bytes

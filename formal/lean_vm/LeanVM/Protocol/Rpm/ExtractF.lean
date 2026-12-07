@@ -17,7 +17,7 @@ answers from its cache. The extractor reads the transcript; these parts show it 
 * the transcript's first forward answers are the cached `F` answers (`cacheF_fwdF0`).
 -/
 
-namespace LeanVM.Rpm
+namespace LeanVM.RpmVcv
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile
 open LeanVM.Protocol.Verifier LeanVM.Protocol.KeccakHash
@@ -691,4 +691,4 @@ theorem cacheF_fwdF0 (A : DetAdversary)
 
 end
 
-end LeanVM.Rpm
+end LeanVM.RpmVcv

@@ -18,6 +18,9 @@ import LeanVM.Guest.B1.Tables.Basic
 import LeanVM.Guest.Value.FieldBits
 import Mathlib.Data.List.GetD
 import Mathlib.Logic.Equiv.PartialEquiv
+import Mathlib.Tactic.Ring
+import Mathlib.Algebra.BigOperators.Group.Finset.Piecewise
+import Mathlib.Tactic.Linarith
 
 /-!
 # The selector tables' entries

@@ -19,6 +19,8 @@ public import LeanVM.Guest.Memory.LoopPre
 public import LeanVM.Guest.B1.Selectors.SharedTables
 public import LeanVM.Guest.B1.Main.KidsT
 import LeanVM.Guest.Value.FieldBits
+import Mathlib.Tactic.IntervalCases
+import Mathlib.Tactic.Ring
 
 /-!
 # `shared_selector_tables` within its weight

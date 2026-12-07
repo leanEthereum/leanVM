@@ -12,6 +12,7 @@ public import LeanVM.Protocol.Whir.NovelBasis
 public import LeanVM.Protocol.ToArkLib.InnerProduct
 import LeanVM.Protocol.ToCompPoly.Multilinear
 import LeanVM.Parameters.Field
+import Mathlib.Algebra.CharP.Two
 
 /-!
 # Column weights

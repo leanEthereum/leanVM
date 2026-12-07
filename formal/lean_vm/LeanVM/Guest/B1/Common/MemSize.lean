@@ -9,6 +9,7 @@ module
 public import LeanVM.Guest.ExpTables
 import LeanVM.Guest.B1.Common.Basic
 import LeanVM.Parameters.Generator
+import Mathlib.Tactic.NormNum
 
 /-!
 # The memory's size

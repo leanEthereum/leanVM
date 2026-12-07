@@ -10,6 +10,7 @@ module
 import LeanVM.Guest.B1.Fs.TailRoundP
 import LeanVM.Guest.B1.Sumcheck.Run
 public import LeanVM.Guest.B1.Common.Sponge
+import Mathlib.Tactic.Ring
 
 /-!
 # The closing rounds

@@ -13,6 +13,7 @@ public import LeanVM.Guest.B1.KeccakGkr.LayerT
 import LeanVM.Guest.B1.KeccakGkr.LayerSecB
 import Mathlib.Data.List.GetD
 import Mathlib.Logic.Equiv.PartialEquiv
+import Mathlib.Tactic.IntervalCases
 
 /-!
 # The pack rounds' setup and the last record, completely

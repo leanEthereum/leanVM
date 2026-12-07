@@ -14,6 +14,7 @@ public import LeanVM.Guest.Data.NameStrings
 public import LeanVM.Guest.B1.Bits.Grind
 public import LeanVM.Guest.B1.KeccakGkr.Interface
 import LeanVM.Guest.B1.Common.Find
+import Mathlib.Tactic.IntervalCases
 
 namespace LeanVM.Guest.B1.VerifySub
 

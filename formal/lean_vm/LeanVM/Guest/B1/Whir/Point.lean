@@ -8,6 +8,7 @@ module
 
 public import LeanVM.Guest.B1.Whir.Flat
 import LeanVM.Guest.B1.Common.Basic
+import Mathlib.Tactic.Ring
 
 /-!
 # The point

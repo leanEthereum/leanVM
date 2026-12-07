@@ -3,17 +3,17 @@
 
   `main_loop2`'s separately counted arms, bounded for every valuation: `costW` within the sum
   over its counted `match`es of their largest arm (`costMaxW`), `xmssArmC` per opcode, the
-  hypothesis `hC` of `cnt_le_weight_arm` (`xmssArmC_spec`).
+  hypothesis `hC` of `cnt_le_weight_arm` (`xmssArmC_spec`), and the weights `ωArm` it bounds.
 -/
 
 module
 
-public import LeanVM.Guest.B2C.CntWeight
 public import LeanVM.Guest.Data.NameStrings
 public import LeanVM.Guest.ListK
 meta import LeanVM.Guest.KernelCopy
 public import LeanVM.Guest.B2C.Defs
-public import LeanVM.Guest.B2C.Cells
+import Mathlib.Algebra.Order.Monoid.Unbundled.MinMax
+import Mathlib.Algebra.Order.Group.Nat
 
 /-!
 # `main_loop2`'s arms, bounded
@@ -23,7 +23,7 @@ counted arm it passes. Whatever the path, it is at most `costMaxW acs op ss`: an
 side, a `match` its table's largest arm and its larger arm's own (`costMaxArms`). On
 `main_loop2`'s body (`Data.armFn`) this is `xmssArmC op`, the values `guest-cert` computes
 (`Data.armMax`; by `decide +kernel`, every opcode in one walk), so `cnt_le_weight_arm` holds at
-`C := xmssArmC`.
+`C := xmssArmC`. `ωArm C` is the weights: the most a path runs, and `main_loop2`'s arms within `C`.
 -/
 
 namespace LeanVM.Guest.B2C
@@ -272,6 +272,10 @@ theorem costMaxA_at (acs : List (ℕ × List (List ℕ))) (op : Opcode) (ss : Li
 /-- **`main_loop2`'s separately counted arms, per opcode** (leanXMSS's check, inline in it): the sum
 of its counted `match`es' largest arms, as `guest-cert` computes them (`Data.armMax`). -/
 def xmssArmC (op : Opcode) : ℕ := Data.armMax.getD (opIdx op) 0
+
+/-- The weights: the most a path runs, and for `main_loop2` its arms' counts `C`. -/
+noncomputable def ωArm (C : Opcode → ℕ) (op : Opcode) (f : FnId) : ℕ :=
+  pathMax f op + if f = fn_idx% «main_loop2» then C op else 0
 
 -- `costMaxA` for the kernel: matchers unfolded, `List.find?` and `listElementOrDefault` by the recursors
 kernel_copy costMaxA within LeanVM.Guest.B2C replace LeanVM.Guest.elemR_csimp ListK.findK_eq

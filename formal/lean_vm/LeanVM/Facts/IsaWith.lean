@@ -10,8 +10,7 @@
 module
 
 public import Statement.LeanIsa
-import FastFields.QuadExt
-import FastFields.FieldWords
+import Mathlib.Data.Nat.Notation
 
 namespace LeanVM.Semantics
 

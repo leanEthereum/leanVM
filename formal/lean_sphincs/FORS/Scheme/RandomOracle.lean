@@ -39,7 +39,6 @@ public import Mathlib.Data.Nat.Factorial.Basic
 public import Mathlib.Data.Set.Card.Arithmetic
 public import Mathlib.Order.Interval.Finset.Fin
 public import Mathlib.Probability.Distributions.Poisson.Basic
-public import Mathlib.RingTheory.Polynomial.Pochhammer
 public import Mathlib.Tactic.DeriveFintype
 public import Mathlib.Tactic.IrreducibleDef
 public import Mathlib.Topology.Algebra.InfiniteSum.NatInt

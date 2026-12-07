@@ -66,7 +66,7 @@ def logTable : Std.HashMap ℕ ℕ := Id.run do
   let mut m : Std.HashMap ℕ ℕ := {}
   let mut x : K := 1
   for e in List.range (2 ^ 20) do
-    let k := x.toBitVec.toNat
+    let k := x.lane.toNat
     unless m.contains k do m := m.insert k e
     x := x * g
   return m
@@ -2637,7 +2637,7 @@ def gtabText : String := Id.run do
     let mut row : Array String := #[]
     let mut y : K := 1
     for _ in List.range 16 do
-      row := row.push (toString y.toBitVec.toNat)
+      row := row.push (toString y.lane.toNat)
       y := y * x
     rows := rows.push ("[" ++ ", ".intercalate row.toList ++ "]")
     x := y
@@ -2648,7 +2648,7 @@ def gtabPackedText (s : K) : String := Id.run do
   let mut words : Array String := #[]
   let mut y : K := 1
   for _ in List.range 1024 do
-    let h := String.ofList (Nat.toDigits 16 y.toBitVec.toNat)
+    let h := String.ofList (Nat.toDigits 16 y.lane.toNat)
     words := words.push ("".pushn '0' (16 - h.length) ++ h)
     y := y * s
   return "0x" ++ String.join words.reverse.toList

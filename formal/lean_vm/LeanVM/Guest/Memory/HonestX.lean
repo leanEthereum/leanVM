@@ -10,6 +10,7 @@
 module
 
 public import LeanVM.Guest.Memory
+import Common.FieldLaws
 
 /-!
 # The honest memory, extended

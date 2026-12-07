@@ -17,6 +17,7 @@ import LeanVM.Guest.B1.Placement.Common
 import LeanVM.Guest.B1.Tables.Basic
 import Mathlib.Data.List.GetD
 import Mathlib.Logic.Equiv.PartialEquiv
+import Mathlib.Tactic.NormNum
 
 /-!
 # `block_selector_tab`

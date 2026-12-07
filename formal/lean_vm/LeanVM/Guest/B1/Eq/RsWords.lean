@@ -12,6 +12,7 @@ public import LeanVM.Guest.Data.NameStrings
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.rs_eq_run
 import LeanVM.Guest.StmtsAppend
+import Mathlib.Tactic.IntervalCases
 
 /-!
 # `rs_eq_run`'s body

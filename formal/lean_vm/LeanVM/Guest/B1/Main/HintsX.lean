@@ -24,6 +24,8 @@ import LeanVM.Guest.B1.Main.Interface
 import LeanVM.Guest.B1.Common.Find
 import LeanVM.Guest.Value.Bits
 import LeanVM.Guest.Value.FieldBits
+import Mathlib.Tactic.Ring
+import Mathlib.Tactic.Linarith
 
 /-!
 # `main`'s heap hints

@@ -9,12 +9,16 @@
 module
 
 public import LeanVM.Parameters.MulN
+import LeanVM.Parameters.MulNPoly
 public import LeanVM.Protocol.Keccak.Linear
 import LeanVM.ToMathlib.Finset
 import LeanVM.Parameters.Field
 import CompPoly.Data.MvPolynomial.Notation
 import Mathlib.Data.List.GetD
 import Mathlib.Logic.Equiv.PartialEquiv
+import Mathlib.Data.Nat.Bitwise
+public import Mathlib.Algebra.Polynomial.Degree.Defs
+public import Mathlib.Algebra.Polynomial.Eval.Defs
 
 /-!
 # The embedding

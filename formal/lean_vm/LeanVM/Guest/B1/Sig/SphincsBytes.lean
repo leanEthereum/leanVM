@@ -14,6 +14,7 @@ import LeanVM.Guest.Data.ValNames.verify_sig_lean_sphincs
 public import LeanVM.Guest.B1.Sig.KeccakMsg
 import LeanVM.Guest.B1.Sig.WotsSound
 import LeanVM.Parameters.Generator
+import Mathlib.Tactic.Linarith
 
 /-!
 # `sp_from_bytes`, sound

@@ -9,11 +9,16 @@ module
 
 public import LeanVM.Protocol.Keccak.Bits
 import LeanVM.Parameters.Field
+public import Common.FieldLaws
 import Mathlib.Algebra.CharP.Two
 import Mathlib.Data.List.GetD
 import Mathlib.Algebra.BigOperators.Group.Finset.Basic
 public import Mathlib.Tactic.Ring
 import LeanVM.ToMathlib.Finset
+public import Mathlib.Algebra.BigOperators.Group.Finset.Defs
+import Mathlib.Tactic.Linarith
+import Mathlib.Algebra.BigOperators.Ring.Finset
+import Mathlib.Algebra.BigOperators.Group.Finset.Sigma
 
 /-!
 # The linear map over `E` and its transpose

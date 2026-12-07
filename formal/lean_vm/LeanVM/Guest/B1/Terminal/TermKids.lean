@@ -25,6 +25,7 @@ import LeanVM.Guest.B1.Fwd.PureIn
 import LeanVM.Guest.Memory.GuestWf
 import LeanVM.Guest.B1.Terminal.EqMath
 import Mathlib.Data.List.GetD
+import Mathlib.Tactic.NormNum
 
 /-!
 ## `check_opening_terminal_loop0`, completely: over the public input's honest chain, the loop runs  from `g^k` to its end `g^m`, loading only the chain and the point.

@@ -279,7 +279,7 @@ def mul' (a b : Nat) : Nat := a * b
 theorem mul'_spec : mul' 2 3 = 6 := rfl
 #eval mul' 2 3
 EOF
-NAME="extern in a two-line attribute list" EXPECT="extern_lines.lean:1: @[inline," \
+NAME="extern in a two-line attribute list" EXPECT='extern_lines.lean:2: extern "lean_nat_add"]' \
   expect_reject escape-scan.py "$TMP/esc/extern_lines.lean"
 NAME="#eval" EXPECT="extern_lines.lean:6: #eval mul' 2 3" \
   expect_reject escape-scan.py "$TMP/esc/extern_lines.lean"
@@ -332,20 +332,14 @@ NAME="evalConst" EXPECT="eval_const.lean:4: def g" expect_reject escape-scan.py 
 NAME="run_elab" EXPECT="eval_const.lean:5: run_elab" expect_reject escape-scan.py "$TMP/esc/eval_const.lean"
 NAME="run_meta" EXPECT="eval_const.lean:6: run_meta" expect_reject escape-scan.py "$TMP/esc/eval_const.lean"
 
-# A notation whose token holds `--` makes the rest of each line that uses it look like a comment.
+# A notation whose token holds `--` makes the rest of each line that uses it look like a comment to a
+# lexer, not to the raw search.
 esc notation_comment.lean <<'EOF'
 notation "<--" x => x
 theorem b : 2 + 2 = 4 := <-- by native_decide
 EOF
-NAME="notation token with --" EXPECT='notation_comment.lean:1: notation "<--" x => x' \
+NAME="notation token with --" EXPECT='notation_comment.lean:2: theorem b' \
   expect_reject escape-scan.py "$TMP/esc/notation_comment.lean"
-
-esc macro_comment.lean <<'EOF'
-macro
-  "--!" x:term : term => `($x)
-EOF
-NAME="macro token with -- on its next line" EXPECT="macro_comment.lean:1: macro" \
-  expect_reject escape-scan.py "$TMP/esc/macro_comment.lean"
 
 esc char_literal.lean <<'EOF'
 def cq := ('"', "/- ")

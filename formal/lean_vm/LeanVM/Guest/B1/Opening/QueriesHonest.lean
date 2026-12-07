@@ -11,6 +11,9 @@ public import LeanVM.Guest.B1.Opening.QueriesLeaf
 public import LeanVM.Facts.MerkleLeaf
 public import Statement.Verifier.Whir
 import Mathlib.Data.List.GetD
+import Mathlib.Tactic.Conv
+import Mathlib.Algebra.Group.Nat.Defs
+import Mathlib.Data.Nat.Basic
 
 /-!
 # A deeper position's honest values

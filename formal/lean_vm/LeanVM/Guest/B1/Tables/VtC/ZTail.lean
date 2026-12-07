@@ -15,6 +15,8 @@ public import LeanVM.Guest.B1.Tables.VtC.Hon
 import LeanVM.Guest.B1.Tables.Vt.Pi
 import LeanVM.Guest.Value.Tower
 import Mathlib.Logic.Equiv.PartialEquiv
+import Mathlib.Tactic.NormNum
+import Mathlib.Tactic.Ring
 
 /-!
 # The public input's binding, completely

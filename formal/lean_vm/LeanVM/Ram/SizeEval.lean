@@ -1,6 +1,10 @@
 module
 
 public import LeanVM.Ram.Size
+import Mathlib.Util.CompileInductive
+import Mathlib.Tactic.Positivity
+import Mathlib.Order.Defs.PartialOrder
+import Mathlib.Tactic.Ring
 
 /-!
 # A program's size, length and layout in one walk

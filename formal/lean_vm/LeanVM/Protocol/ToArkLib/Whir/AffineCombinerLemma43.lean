@@ -1,6 +1,5 @@
 module
 
-public import Mathlib.Algebra.MvPolynomial.Equiv
 public import Mathlib.Algebra.MvPolynomial.PDeriv
 import Mathlib.Algebra.MvPolynomial.NoZeroDivisors
 import ArkLib.Data.Polynomial.FrobeniusContraction
@@ -14,7 +13,6 @@ public import LeanVM.Protocol.ToArkLib.Whir.AffineCombinerCore
 public import Mathlib.FieldTheory.IsAlgClosed.AlgebraicClosure
 import Mathlib.LinearAlgebra.Dimension.Free
 public import LeanVM.Protocol.ToArkLib.Whir.AffineCombinerParams
-public import Mathlib.Algebra.MvPolynomial.Basic
 import ArkLib.ToMathlib.RingTheory.Nullstellensatz.AgreementIncidence
 import Mathlib.RingTheory.Polynomial.UniqueFactorization
 import Mathlib.Tactic.Polynomial.Basic

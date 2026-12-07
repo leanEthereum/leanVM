@@ -30,6 +30,8 @@ import LeanVM.Guest.Value.Bits
 import LeanVM.Guest.Value.FieldBits
 import Mathlib.Data.List.GetD
 import Mathlib.Logic.Equiv.PartialEquiv
+import Mathlib.Tactic.IntervalCases
+import Mathlib.Tactic.Ring
 
 /-!
 # `verify_bus_gkr`'s body, completely
@@ -175,7 +177,6 @@ namespace LeanVM.Guest.B1.Tables
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.B1
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 open LeanVM.Guest.B1.Fwd
-open LeanVM.Guest.B2C (allR allR_eq)
 
 @[expose] public section
 
@@ -222,7 +223,7 @@ def rootS (cap0 : List E) (x0 x1 : E) : Fs := ⟨cap0, [(x0, dsObserve), (x1, ds
 def rootSt (x0 x1 : E) : GkrState := ⟨[x0, x0, x1], []⟩
 
 /-- No atom of `vbgAts` is an `assertNe`. -/
-private theorem vbgAts_noNe : allR (fun p ↦ noNeB (.atom p.2)) vbgAts = true := by
+private theorem vbgAts_noNe : ListK.allK vbgAts (fun p ↦ noNeB (.atom p.2)) = true := by
   decide +kernel
 
 section Body
@@ -259,7 +260,7 @@ theorem vb_goodS (hG : ∀ s ∈ vbgEvL, GoodS rd vbgS w σ s) (n : ℕ) (s : St
 /-- An atom of `vbgAts` satisfies its equation. -/
 theorem vb_goodAt (hG : ∀ s ∈ vbgEvL, GoodS rd vbgS w σ s) (n : ℕ) {a : Atom}
     (h : atOf vbgAts n = some a) : Good rd vbgS w σ a := by
-  have hne := List.all_eq_true.mp ((allR_eq _ _).symm.trans vbgAts_noNe) _ (mem_of_atOf h)
+  have hne := List.all_eq_true.mp (ListK.allK_eq ▸ vbgAts_noNe) _ (mem_of_atOf h)
   exact vb_good hG n a (vbgAts_at h) (fixNe_of_noNe hne)
 
 /-- **`verify_bus_gkr`'s body, completely**, on its honest valuation, at `1 ≤ depth ≤ 32`: the
