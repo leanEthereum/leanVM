@@ -227,7 +227,7 @@ fn protocol_version_pins_the_guest() {
         .collect();
     assert_eq!(
         (PROTOCOL_VERSION, iv.as_str()),
-        (9, "07d40bd5ab43b915424b1925c7f2d1b1849f1dfb816ef1e80a7250dacae28870"),
+        (10, "4cee58f6346fe7d8d5dd8dc42df2814f8680a839171c131c56693f67b4569f7c"),
         "the guest changed: bump PROTOCOL_VERSION"
     );
 }
@@ -341,31 +341,36 @@ fn bytes_past_a_hinted_value_are_dropped() {
 }
 
 /// A claim's tail cells hold their value's last two bytes and zeros, as the statement's claim lists do: a node whose
-/// `claims` or `dup_claims` hints put junk past a pubkey value's 18 bytes, in either scheme, fails the guest's run at
-/// that value's check, the first value's before any hash of the signature reads it.
+/// `claims` or `dup_claims` hints put junk past a pubkey value's 18 bytes, in either scheme, fails the guest's run where
+/// that claim is hinted, whether a raw signature covers the claim or a child does, whose list would absorb the junk.
 #[test]
 fn bytes_past_a_claims_value_are_refused() {
     let junk = F128::new(0xA5A5_A5A5_A5A5_0000, u64::MAX);
     let lean_xmss = get_signers::<StableProver>(2);
     let lean_sphincs = get_lean_sphincs_signers::<StableProver>(2);
-    // Each scheme's second claim declared, its first in a duplicate slot.
+    let child = prove(&[], &lean_xmss[..1], &lean_sphincs[..1]);
+    // Each scheme's second claim declared: its first goes in a duplicate slot.
     let declare = AggregateClaims {
         lean_xmss: vec![(lean_xmss[1].0, lean_xmss[1].1)],
         lean_sphincs: vec![(lean_sphincs[1].0, lean_sphincs[1].1)],
         ..AggregateClaims::default()
     };
-    // The check that refuses junk in a root's tail cell, per entry (leanXMSS first). The first value's is `claim_tail`.
-    let roots = [
-        "path[2 * LX_HEIGHT + 1] = signer[GEN ** 3]",
-        "root[1] = signer[GEN ** 3]",
+    // The children, the raw signatures, what the node publishes, and the stream whose entries 0 (leanXMSS) and 1
+    // (leanSPHINCS) take the junk: raw-signature covered, then child covered, declared then duplicate.
+    let (x, s, only) = (&lean_xmss[..], &lean_sphincs[..], OutputClaims::Only(&declare));
+    let cases = [
+        (vec![], x, s, only, "claims"),
+        (vec![], x, s, only, "dup_claims"),
+        (vec![child.clone()], &[][..], &[][..], OutputClaims::All, "claims"),
+        (vec![child], &x[1..], &s[1..], only, "dup_claims"),
     ];
-    for stream in ["claims", "dup_claims"] {
-        for (entry, root) in roots.into_iter().enumerate() {
-            for (cell, check) in [(1, "signer[GEN] = tail"), (3, root)] {
+    for (children, raw, sphincs, output, stream) in cases {
+        for entry in 0..2 {
+            for cell in [1, 3] {
                 let forgery: Forgery = Box::new(move |hints: &mut Hints| hints.entry_mut(stream, entry)[cell] += junk);
                 FORGE.with(|forge| *forge.borrow_mut() = Some(forgery));
-                let (raw, sphincs) = (lean_xmss.clone(), lean_sphincs.clone());
-                let node = aggregate(&[], raw, sphincs, None, OutputClaims::Only(&declare));
+                let node = aggregate(&children, raw.to_vec(), sphincs.to_vec(), None, output);
+                let check = "claim[GEN ** (2 * v + 1)] = sp_from_bytes(byte_bits, marks, VALUE_BYTES - 16)";
                 assert_refused_at(&refusal(node, stream), "", check);
             }
         }

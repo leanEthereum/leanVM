@@ -4099,18 +4099,6 @@ def zero_from(t, k: Const):
 
 
 @inline
-def claim_tail(byte_bits, signer):
-    # A claim's first value's tail cell, which its scheme's addresses read: rebuilt from
-    # the value's last bytes (`sp_from_bytes`) and stored where the claim's already is,
-    # so that cell holds them and zeros.
-    marks = StackBuf(VALUE_BYTES - 16)
-    hint_witness(marks, "claim_tail")
-    tail = sp_from_bytes(byte_bits, marks, VALUE_BYTES - 16)
-    signer[GEN] = tail
-    return tail
-
-
-@inline
 def pad_last(cap):
     # The five cells after a block's eight: the padding's last byte, then the capacity.
     cap[0] = PAD_LAST
@@ -4235,11 +4223,11 @@ def lx_levels(p_lo, p_tail, his, high, powers, sides, path, cap, w: Const, k: Co
 
 
 @inline
-def verify_lean_xmss(signer, byte_bits):
+def verify_lean_xmss(signer):
     # `signer` is one CLAIM_CELLS-cell entry of the leanXMSS coverage table: the pubkey's
     # public parameter P and merkle root, then the message that pubkey signed.
     p_lo = signer[1]
-    p_tail = claim_tail(byte_bits, signer)
+    p_tail = signer[GEN]
 
     # The leaf index rides the signature, so every address is derived here from it. It is
     # advice: his[w] is `leaf_index >> z0`, z0 window w's first level, a field's value,
@@ -4673,7 +4661,7 @@ def verify_sig_lean_sphincs(signer, byte_bits):
     # pubkey's PK.seed and PK.root, then the message THAT signer signed, the two bound
     # together by the scheme's claim-list digest, as for leanXMSS.
     seed_lo = signer[1]
-    seed_tail = claim_tail(byte_bits, signer)
+    seed_tail = signer[GEN]
 
     # ---- H_msg, which picks the index and every FORS leaf ----
     # H(R | PK.seed | PK.root | M | BE_32(i)) for i = 0, 1: R hinted, the claim's values
@@ -4808,6 +4796,19 @@ def statement_digest(iv_0, iv_1, xd_0, xd_1, sd_0, sd_1, da_0, da_1, defer):
 
 
 @inline
+def claim_tails(claim, byte_bits):
+    # A claim's tail cells, 1 and 3, as every claim list holds them: each its value's last
+    # bytes (`sp_from_bytes`), then zeros, stored over the cell hinted with the claim. Every
+    # slot of both tables takes this where it is hinted, so no other byte of a tail cell
+    # reaches an address or a digest.
+    for v in unroll(0, 2):
+        marks = StackBuf(VALUE_BYTES - 16)
+        hint_witness(marks, "claim_tail")
+        claim[GEN ** (2 * v + 1)] = sp_from_bytes(byte_bits, marks, VALUE_BYTES - 16)
+    return
+
+
+@inline
 def zero_state(chain):
     for k in unroll(0, KECCAK_STATE):
         chain[GEN ** k] = 0
@@ -4832,7 +4833,7 @@ def list_split(n_g):
     return bigs, groups, rest
 
 
-def claim_list_digest(entries_ptr, n_g):
+def claim_list_digest(entries_ptr, n_g, byte_bits):
     # The hash of one scheme's declared claims: CLAIM_CELLS cells a claim, the claimed pubkey
     # then the message it signed. An empty list hashes the empty string, and the
     # padding binds the length.
@@ -4841,7 +4842,7 @@ def claim_list_digest(entries_ptr, n_g):
         keccak([0, 0], [0, 0], digest, len=0)
     else:
         bigs, groups, rest = list_split(n_g)
-        d0, d1 = claim_list_chain(entries_ptr, n_g, bigs, groups, rest)
+        d0, d1 = claim_list_chain(entries_ptr, n_g, bigs, groups, rest, byte_bits)
         digest[0] = d0
         digest[1] = d1
     # n_g a g-power below the memory size: the bound of the claims' cells written above. claim_list_chain checks it
@@ -4850,7 +4851,7 @@ def claim_list_digest(entries_ptr, n_g):
     return digest[0], digest[1]
 
 
-def claim_list_chain(entries_ptr, n_g, bigs, groups, rest):
+def claim_list_chain(entries_ptr, n_g, bigs, groups, rest, byte_bits):
     # A non-empty list's hash, in a function of its own so that its buffer precedes its first call.
     chain = HeapBuf((bigs * groups * GEN) ** KECCAK_STATE)
     zero_state(chain)
@@ -4860,6 +4861,7 @@ def claim_list_chain(entries_ptr, n_g, bigs, groups, rest):
         blk = entries_ptr * xq ** (CLAIM_CELLS * CLAIM_BIG)
         for j in unroll(0, CLAIM_BIG):
             hint_witness(blk[CLAIM_CELLS * j:CLAIM_CELLS * j + CLAIM_CELLS], "claims")
+            claim_tails(blk * GEN ** (CLAIM_CELLS * j), byte_bits)
         keccak_cells(blk[0:CLAIM_CELLS * CLAIM_BIG], nxt[0:KECCAK_STATE], state=st[0:KECCAK_STATE], final=0)
     mid = chain * bigs ** KECCAK_STATE
     mid_entries = entries_ptr * bigs ** (CLAIM_CELLS * CLAIM_BIG)
@@ -4869,9 +4871,10 @@ def claim_list_chain(entries_ptr, n_g, bigs, groups, rest):
         blk = mid_entries * xq ** (CLAIM_CELLS * CLAIM_GROUP)
         for j in unroll(0, CLAIM_GROUP):
             hint_witness(blk[CLAIM_CELLS * j:CLAIM_CELLS * j + CLAIM_CELLS], "claims")
+            claim_tails(blk * GEN ** (CLAIM_CELLS * j), byte_bits)
         keccak_cells(blk[0:CLAIM_CELLS * CLAIM_GROUP], nxt[0:KECCAK_STATE], state=st[0:KECCAK_STATE], final=0)
     last = mid * groups ** KECCAK_STATE
-    d0, d1 = claim_list_tail(last, mid_entries * groups ** (CLAIM_CELLS * CLAIM_GROUP), rest)
+    d0, d1 = claim_list_tail(last, mid_entries * groups ** (CLAIM_CELLS * CLAIM_GROUP), rest, byte_bits)
     # list_split's split checked again here, where the claims' cells are written: bigs, groups and
     # rest g-powers below the memory size, and its identity, so those cells tile [0, n).
     assert_gpow(bigs)
@@ -4883,19 +4886,20 @@ def claim_list_chain(entries_ptr, n_g, bigs, groups, rest):
     return d0, d1
 
 
-def claim_list_tail(state, blk, rest):
+def claim_list_tail(state, blk, rest, byte_bits):
     # The last block's hash: the dispatch on the rest, at the top of a body.
-    d0, d1 = match(log(rest), range(0, CLAIM_GROUP), lambda k: claim_list_last(state, blk, k))
+    d0, d1 = match(log(rest), range(0, CLAIM_GROUP), lambda k: claim_list_last(state, blk, byte_bits, k))
     return d0, d1
 
 
-def claim_list_last(state, blk, k: Const):
+def claim_list_last(state, blk, byte_bits, k: Const):
     digest = StackBuf(2)
     if const(k == 0):
         keccak_cells([0], digest, state=state[0:KECCAK_STATE], len=0)
     else:
         for j in unroll(0, k):
             hint_witness(blk[CLAIM_CELLS * j:CLAIM_CELLS * j + CLAIM_CELLS], "claims")
+            claim_tails(blk * GEN ** (CLAIM_CELLS * j), byte_bits)
         keccak_cells(blk[0:CLAIM_CELLS * k], digest, state=state[0:KECCAK_STATE])
     return digest[0], digest[1]
 
@@ -5292,18 +5296,25 @@ def main():
     # indices below run over one space: leanXMSS, then leanSPHINCS.
     #
     # Each list's digest is a plain hash of its claims, CLAIM_CELLS cells a claim, its padding
-    # binding its length; the statement carries the two digests side by side.
+    # binding its length; the statement carries the two digests side by side. Every slot's
+    # tail cells are pinned where it is hinted (`claim_tails`).
     lx_table = HeapBuf(lx_table_size)
     lean_sphincs_table = HeapBuf(lean_sphincs_table_size)
-    xd_0, xd_1 = claim_list_digest(lx_table, n_lx_g)
-    sd_0, sd_1 = claim_list_digest(lean_sphincs_table, n_lean_sphincs_g)
+    # byte_bits[g^v] = v, read at a hinted byte's exponent (sp_from_bytes, da_verify).
+    byte_bits = HeapBuf(SP_BYTE_VALUES)
+    for v in unroll(0, SP_BYTE_VALUES):
+        byte_bits[GEN ** v] = v
+    xd_0, xd_1 = claim_list_digest(lx_table, n_lx_g, byte_bits)
+    sd_0, sd_1 = claim_list_digest(lean_sphincs_table, n_lean_sphincs_g, byte_bits)
     # The duplicate slots ride the same tables but outside the hashed prefixes.
     for xd in mul_range(1, n_xdup_g):
         dup = lx_table * ((n_lx_g * xd) ** CLAIM_CELLS)
         hint_witness(dup[0:CLAIM_CELLS], "dup_claims")
+        claim_tails(dup, byte_bits)
     for xd in mul_range(1, n_sdup_g):
         dup = lean_sphincs_table * ((n_lean_sphincs_g * xd) ** CLAIM_CELLS)
         hint_witness(dup[0:CLAIM_CELLS], "dup_claims")
+        claim_tails(dup, byte_bits)
 
     # ---- coverage ----
     # Every one of the n_total slots is written exactly once: write-once memory
@@ -5314,10 +5325,6 @@ def main():
     # child. Each writer is confined to its own region.
     cover = HeapBuf(n_total_g)
     sp_cover = cover * lx_slots_g  # the leanSPHINCS region
-    # byte_bits[g^v] = v, read at a hinted byte's exponent (sp_from_bytes, da_verify).
-    byte_bits = HeapBuf(SP_BYTE_VALUES)
-    for v in unroll(0, SP_BYTE_VALUES):
-        byte_bits[GEN ** v] = v
     for xi in mul_range(1, n_raw_x_g):
         idx = hint_witness("raw_index")
         # The runtime bound is small by `assert_gpow(n_total_g)` above (its log below
@@ -5326,7 +5333,7 @@ def main():
         # leanXMSS region, so a raw leanXMSS signature covers no leanSPHINCS claim.
         assert log(idx) < log(lx_slots_g)
         cover[idx] = xi
-        verify_lean_xmss(lx_table * (idx ** CLAIM_CELLS), byte_bits)
+        verify_lean_xmss(lx_table * (idx ** CLAIM_CELLS))
     for xj in mul_range(1, n_raw_s_g):
         off_hint = hint_witness("sp_raw_index")
         assert log(off_hint) < log(lean_sphincs_slots_g)
