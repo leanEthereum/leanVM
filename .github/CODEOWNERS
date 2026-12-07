@@ -20,10 +20,13 @@
 /formal/lean_sig_asm/Native/Bytes.lean @kevaundray @tcoratger @TomWambsgans @codygunton @dhsorens
 /formal/lean_sig_asm/Native/Codec.lean @kevaundray @tcoratger @TomWambsgans @codygunton @dhsorens
 /formal/lean_sig_asm/Native/Keccak/ @kevaundray @tcoratger @TomWambsgans @codygunton @dhsorens
+/formal/lean_sig_asm/Native/Xmss/ @kevaundray @tcoratger @TomWambsgans @codygunton @dhsorens
 /formal/lean_sig_asm/NativeRustcArm/Code/ @kevaundray @tcoratger @TomWambsgans @codygunton @dhsorens
 /formal/lean_sig_asm/NativeRustcArm/Rodata/Names.lean @kevaundray @tcoratger @TomWambsgans @codygunton @dhsorens
+/formal/lean_sig_asm/NativeRustcArm/Xmss.lean @kevaundray @tcoratger @TomWambsgans @codygunton @dhsorens
 /formal/lean_sig_asm/NativeRustcX64/Code/ @kevaundray @tcoratger @TomWambsgans @codygunton @dhsorens
 /formal/lean_sig_asm/NativeRustcX64/Rodata/Names.lean @kevaundray @tcoratger @TomWambsgans @codygunton @dhsorens
+/formal/lean_sig_asm/NativeRustcX64/Xmss.lean @kevaundray @tcoratger @TomWambsgans @codygunton @dhsorens
 /formal/lean_sig_asm/rustc/ @kevaundray @tcoratger @TomWambsgans @codygunton @dhsorens
 
 # Build configuration of the assembly-route proofs: the dependencies they are checked against

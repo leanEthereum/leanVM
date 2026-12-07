@@ -67,6 +67,8 @@ jobs:
         run: |
           (cd formal/elf && lake build)
           (cd formal/lean_sig_asm && lake build)
+      - name: Check leanXMSS's byte model and statement on its known answers
+        run: (cd formal/lean_sig_asm && lake build check-xmss-bytes-kat && .lake/build/bin/check-xmss-bytes-kat ../../crates)
       # Again with the packages that the build fetched (Kraken's checkout among them).
       - name: Forbid kernel-skipping options in the fetched lakefiles
         run: python3 -I formal/tools/lakefile-scan.py formal

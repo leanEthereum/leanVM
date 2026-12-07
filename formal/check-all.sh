@@ -320,13 +320,18 @@ lean_sig_asm() {
   cache_get lean_sig_asm
   if wants elf; then build elf '(Elf|RustcIngest)'; fi
   build lean_sig_asm '(Native)'
+  step "lean_sig_asm: leanXMSS's byte model and statement on its known answers (check-xmss-bytes-kat)"
+  (cd lean_sig_asm && lake build check-xmss-bytes-kat && capped .lake/build/bin/check-xmss-bytes-kat ../../crates) ||
+    fail "lean_sig_asm: leanXMSS's known answers"
   step "lakefiles: again, with the packages the build fetched"
   python3 -I tools/lakefile-scan.py . || fail "a lakefile sets an option that skips the kernel"
   step "lean_sig_asm: the ingestion wrappers and the assembly's faithfulness"
   lean_sig_asm/rustc/ingest/wrappers.sh --check || fail "lean_sig_asm: a generated wrapper is stale (wrappers.sh)"
   lean_sig_asm/rustc/ingest/faithful.sh || fail "lean_sig_asm: an ingested program is not rustc's (faithful.sh)"
-  axioms lean_sig_asm NativeRustcX64 NativeRustcX64.callees NativeRustcX64.Common.rc_data NativeRustcX64.RcAt.of_table
-  axioms lean_sig_asm NativeRustcArm NativeRustcArm.callees NativeRustcArm.Common.rc_data NativeRustcArm.RcAt.of_table
+  axioms lean_sig_asm NativeRustcX64 NativeRustcX64.callees NativeRustcX64.Common.rc_data NativeRustcX64.RcAt.of_table \
+    NativeRustcX64.XmssVerifier.verify_correct NativeRustcX64.XmssVerifier.verify_confined
+  axioms lean_sig_asm NativeRustcArm NativeRustcArm.callees NativeRustcArm.Common.rc_data NativeRustcArm.RcAt.of_table \
+    NativeRustcArm.XmssVerifier.verify_correct NativeRustcArm.XmssVerifier.verify_confined
   if wants elf; then replay elf lean_sig_asm; else replay lean_sig_asm; fi
 }
 

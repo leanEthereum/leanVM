@@ -8,14 +8,13 @@ Verifies the linked ELF against the proved assembly of the scheme (reusing `chec
 extracts exact virtual addresses, per-instruction byte sizes, `.rodata` addresses, and (on x86-64)
 GOT slot addresses, and emits a standalone Lean module that:
   1. Constructs a concrete Kraken `Host` instance from the real linked ELF's address-sorted
-     sections separated by `.word` gap fillers (8 for leanSPHINCS, 9 for leanXMSS,
+     sections separated by `.word` gap fillers (8 for leanSPHINCS, 7 for leanXMSS,
      optionally shifted by a live ASLR `--load-bias` or `--snapshot` JSON).
-  2. Discharges `addr_determines_offset` and every `Placed` hypothesis
-     (6 for leanSPHINCS, 8 for leanXMSS).
+  2. Discharges `addr_determines_offset` and the six `Placed` hypotheses.
   3. Instantiates `SphincsVerifier.verify_correct` and `SphincsVerifier.verify_confined`
      (`XmssVerifier.` with `--scheme xmss`) on the real linked ELF.
   4. Exhibits concrete `MachineData` non-vacuity witnesses (from `--snapshot`, `--kat-hex`,
-     `--kat-yaml`, or default synthetic state) and optional adversarial `--edge-layouts` witnesses
+     or default synthetic state) and optional adversarial `--edge-layouts` witnesses
      (aliased buffers, exact `2^64` boundaries, zero-gap adjacency, and unaligned x86-64 stack).
 """
 
@@ -70,6 +69,23 @@ def extract_x64_instr_sizes(elf_path, vaddr, rsize, objdump):
     if sum(sizes) != rsize:
         raise SystemExit(f"x86-64 disassembly size mismatch at {vaddr:#x}: sum={sum(sizes)} != rsize={rsize}")
     return sizes
+
+
+def count_instr_directives(asm_lines, name):
+    """The `.instr` directives the ingest makes of function `name`: its instructions and its
+    in-body `.p2align`s (Kraken `.align`), from its label to its `.Lfunc_end` label."""
+    try:
+        start = asm_lines.index(f"{name}:")
+    except ValueError:
+        raise SystemExit(f"no label {name}: in the reference assembly")
+    count = 0
+    for line in asm_lines[start + 1 :]:
+        s = line.split("#", 1)[0].strip()
+        if s.startswith(".Lfunc_end"):
+            return count
+        if s and not s.endswith(":") and (not s.startswith(".") or s.startswith(".p2align")):
+            count += 1
+    raise SystemExit(f"{name}: no .Lfunc_end label in the reference assembly")
 
 
 def inspect_elf(cle, arch, asm_path, elf_path, clang, objdump, scheme="sphincs"):
@@ -178,8 +194,15 @@ def inspect_elf(cle, arch, asm_path, elf_path, clang, objdump, scheme="sphincs")
 
         fn_sizes = {}
         if arch == "x86_64":
+            asm_lines = pathlib.Path(asm_path).read_text().splitlines()
             for name, (vaddr, rsize) in funcs.items():
-                fn_sizes[name] = extract_x64_instr_sizes(elf_path, vaddr, rsize, objdump)
+                sizes = extract_x64_instr_sizes(elf_path, vaddr, rsize, objdump)
+                count = count_instr_directives(asm_lines, name)
+                if len(sizes) != count:
+                    raise SystemExit(
+                        f"{name}: {len(sizes)} instruction sizes in the ELF, {count} instruction directives in {asm_path}"
+                    )
+                fn_sizes[name] = sizes
 
         return funcs, rodata, got_slots, fn_sizes
 
@@ -422,7 +445,6 @@ SCHEMES = {
         stack="sphincsStackSize",
         layer_heights=True,
         verify="_root_.Sphincs.verifyWithKeccak",
-        decode="Native.SphincsVerifier",
         disjoint={"x86_64": "SphincsVerifier.Disjoint", "aarch64": "SphincsVerifier.Disjoint"},
         arm_open="open NativeRustcArm NativeRustcArm.SphincsVerifier",
     ),
@@ -431,14 +453,10 @@ SCHEMES = {
         ns="XmssVerifier",
         entry=("xmss_verify", "Xmss.XmssVerify.code", "xmss"),
         entry_label="Xmss.XmssVerify.entryLabel",
-        callees=[
-            ("_RNvMs_NtCs7Pyp4CbMBld_9lean_xmss6schemeNtB4_14LayerSignature4read", "Xmss.LayerRead.code", "layerRead"),
-            ("_RNvNtCs7Pyp4CbMBld_9lean_xmss4wots9wots_leaf", "Xmss.WotsLeaf.code", "wotsLeaf"),
-        ],
+        callees=[],
         stack="xmssStackSize",
         layer_heights=False,
         verify="_root_.LeanXmss.verifyWithKeccak",
-        decode="Native.XmssVerifier",
         disjoint={"x86_64": "XmssVerifier.Disjoint", "aarch64": "XmssVerifier.Disjoint"},
         arm_open="open NativeRustcArm NativeRustcArm.XmssVerifier",
     ),
@@ -687,13 +705,12 @@ theorem {p}_correct :
       (fun finalState ↦
         finalState.pc = {p}_ret ∧
         rspOf finalState.data = rspOf {p}_state + 8#64 ∧
-        reg finalState.data .rax = (if {S['verify']}
-          ({S['decode']}.decodePk {pk_vec_expr}.toList)
-          ({S['decode']}.decodeMsg {msg_vec_expr}.toList)
-          ({S['decode']}.decodeSig {sig_vec_expr}.toList) then 1 else 0) ∧
+        reg finalState.data .rax = (if {S['verify']} ⟨{pk_vec_expr}⟩ ⟨{msg_vec_expr}⟩ ⟨{sig_vec_expr}⟩ then 1 else 0) ∧
         SameOutside {p}_state.dmem finalState.data.dmem
           (InRange (stackBottomAddr {p}_state {stk}) {stk}) ∧
-        CalleeSavedAndMemKept {p}_state finalState.data)
+        CalleeSavedAndMemKept {p}_state finalState.data ∧
+        finalState.data.zmms = {p}_state.zmms ∧
+        finalState.data.df = {p}_state.df)
       ⟨{p}_state, label NativeRustcX64.{S['entry_label']}⟩ := by
   obtain ⟨{', '.join(hs)}⟩ := {p}_premises
   exact real_elf_verify_correct {pk_vec_expr} {msg_vec_expr} {sig_vec_expr}
@@ -711,13 +728,12 @@ theorem {p}_confined :
       (fun finalState ↦
         finalState.pc = {p}_ret ∧
         rspOf finalState.data = rspOf confinedState + 8#64 ∧
-        reg finalState.data .rax = (if {S['verify']}
-          ({S['decode']}.decodePk {pk_vec_expr}.toList)
-          ({S['decode']}.decodeMsg {msg_vec_expr}.toList)
-          ({S['decode']}.decodeSig {sig_vec_expr}.toList) then 1 else 0) ∧
+        reg finalState.data .rax = (if {S['verify']} ⟨{pk_vec_expr}⟩ ⟨{msg_vec_expr}⟩ ⟨{sig_vec_expr}⟩ then 1 else 0) ∧
         SameOutside confinedState.dmem finalState.data.dmem
           (InRange (stackBottomAddr confinedState {stk}) {stk}) ∧
-        CalleeSavedAndMemKept confinedState finalState.data)
+        CalleeSavedAndMemKept confinedState finalState.data ∧
+        finalState.data.zmms = confinedState.zmms ∧
+        finalState.data.df = confinedState.df)
       ⟨confinedState, label NativeRustcX64.{S['entry_label']}⟩ := by
   obtain ⟨{', '.join(hs)}⟩ := {p}_premises
   exact real_elf_verify_confined {pk_vec_expr} {msg_vec_expr} {sig_vec_expr}
@@ -784,8 +800,8 @@ def emit_arm64_case(
       by rw [real_lhAddr]; unfold {dis} Apart stackBottomAddr stackBelow; rw [hsp]; omega⟩
 """ if lh else ""
     lh_region = ",\n      (layerHeightsAddr, layerHeightsSize)" if lh else ""
-    hs = [f"h{i}" for i in range(1, 7 if lh else 6)]
-    holes = ", ".join(["?_"] * (len(hs) - 1))
+    hs = [f"h{i}" for i in range(1, 8 if lh else 7)]
+    holes = ", ".join(["?_"] * (len(hs) - 2))
     return f"""
 private def {p}_pk : UInt64 := {pk_addr:#x}
 private def {p}_msg : UInt64 := {msg_addr:#x}
@@ -798,6 +814,7 @@ private def {p}_state : MachineData :=
      dmem := {p}_dmem }}
 
 private theorem {p}_premises :
+    retOf {p}_state ≠ label NativeRustcArm.{S['entry_label']} ∧
     StackOk {p}_state {stk} ∧
     ReadOnlyBuf {p}_state.dmem roundConstsAddr roundConstsBytes {p}_state {stk} ∧
 {lh_prem}    ReadOnlyBuf {p}_state.dmem {p}_state.regs.X0.toBitVec {pk_vec_expr}.toList {p}_state {stk} ∧
@@ -832,7 +849,13 @@ private theorem {p}_premises :
     rw [hsp, hdmem]
     have hb := hstackLowB i (by simpa using hi)
     rw [hb]; rfl
-  refine ⟨hStackOk, {holes}⟩
+  have hRet : retOf {p}_state ≠ label NativeRustcArm.{S['entry_label']} := by
+    intro h
+    have h' := congrArg Int64.toBitVec h
+    rw [real_entryAddr] at h'
+    revert h'
+    decide
+  refine ⟨hRet, hStackOk, {holes}⟩
   · refine ⟨by rw [hdmem, real_rcAddr]; exact hrcB, by rw [real_rcAddr]; unfold NoWrap; omega,
       by rw [real_rcAddr]; unfold {dis} Apart stackBottomAddr stackBelow; rw [hsp]; omega⟩
 {lh_goal}  · refine ⟨by rw [hdmem, hx0, hpkVecEq]; exact hpkB, by rw [hx0, hpkVecEq]; unfold NoWrap; omega,
@@ -846,10 +869,7 @@ theorem {p}_correct :
     Eventually (step1 NativeRustcArm.Host.exe)
       (fun finalState ↦
         finalState.pc = returnAddrOf {p}_state ∧
-        finalState.data.regs.X0 = (if {S['verify']}
-          ({S['decode']}.decodePk {pk_vec_expr}.toList)
-          ({S['decode']}.decodeMsg {msg_vec_expr}.toList)
-          ({S['decode']}.decodeSig {sig_vec_expr}.toList) then 1 else 0) ∧
+        finalState.data.regs.X0 = (if {S['verify']} ⟨{pk_vec_expr}⟩ ⟨{msg_vec_expr}⟩ ⟨{sig_vec_expr}⟩ then 1 else 0) ∧
         SameOutside {p}_state.dmem finalState.data.dmem
           (InRange (stackBottomAddr {p}_state {stk}) {stk}) ∧
         CalleeSavedAndMemKept {p}_state finalState.data)
@@ -869,10 +889,7 @@ theorem {p}_confined :
     Eventually (step1 NativeRustcArm.Host.exe)
       (fun finalState ↦
         finalState.pc = returnAddrOf confinedState ∧
-        finalState.data.regs.X0 = (if {S['verify']}
-          ({S['decode']}.decodePk {pk_vec_expr}.toList)
-          ({S['decode']}.decodeMsg {msg_vec_expr}.toList)
-          ({S['decode']}.decodeSig {sig_vec_expr}.toList) then 1 else 0) ∧
+        finalState.data.regs.X0 = (if {S['verify']} ⟨{pk_vec_expr}⟩ ⟨{msg_vec_expr}⟩ ⟨{sig_vec_expr}⟩ then 1 else 0) ∧
         SameOutside confinedState.dmem finalState.data.dmem
           (InRange (stackBottomAddr confinedState {stk}) {stk}) ∧
         CalleeSavedAndMemKept confinedState finalState.data)
@@ -1178,13 +1195,12 @@ theorem real_rcAddr : roundConstsAddr = ({rc_vaddr:#x} : BitVec 64) := by
       (fun finalState ↦
         finalState.pc = retAddr ∧
         rspOf finalState.data = rspOf initState + 8#64 ∧
-        reg finalState.data .rax = (if {S['verify']}
-          ({S['decode']}.decodePk pkBytes.toList)
-          ({S['decode']}.decodeMsg msgBytes.toList)
-          ({S['decode']}.decodeSig sigBytes.toList) then 1 else 0) ∧
+        reg finalState.data .rax = (if {S['verify']} ⟨pkBytes⟩ ⟨msgBytes⟩ ⟨sigBytes⟩ then 1 else 0) ∧
         SameOutside initState.dmem finalState.data.dmem
           (InRange (stackBottomAddr initState {stk}) {stk}) ∧
-        CalleeSavedAndMemKept initState finalState.data)
+        CalleeSavedAndMemKept initState finalState.data ∧
+        finalState.data.zmms = initState.zmms ∧
+        finalState.data.df = initState.df)
       ⟨initState, label NativeRustcX64.{S['entry_label']}⟩ :=
   @{S['ns']}.verify_correct realHost
 {placed}
@@ -1212,13 +1228,12 @@ theorem real_elf_verify_confined
       (fun finalState ↦
         finalState.pc = retAddr ∧
         rspOf finalState.data = rspOf confinedState + 8#64 ∧
-        reg finalState.data .rax = (if {S['verify']}
-          ({S['decode']}.decodePk pkBytes.toList)
-          ({S['decode']}.decodeMsg msgBytes.toList)
-          ({S['decode']}.decodeSig sigBytes.toList) then 1 else 0) ∧
+        reg finalState.data .rax = (if {S['verify']} ⟨pkBytes⟩ ⟨msgBytes⟩ ⟨sigBytes⟩ then 1 else 0) ∧
         SameOutside confinedState.dmem finalState.data.dmem
           (InRange (stackBottomAddr confinedState {stk}) {stk}) ∧
-        CalleeSavedAndMemKept confinedState finalState.data)
+        CalleeSavedAndMemKept confinedState finalState.data ∧
+        finalState.data.zmms = confinedState.zmms ∧
+        finalState.data.df = confinedState.df)
       ⟨confinedState, label NativeRustcX64.{S['entry_label']}⟩ :=
   @{S['ns']}.verify_confined realHost
 {placed}
@@ -1255,6 +1270,7 @@ def emit_arm64_lean(
     lh = S["layer_heights"]
     rc_vaddr = rodata["rc"]
     lh_vaddr = rodata["lh"] if lh else None
+    entry_vaddr = funcs[S["entry"][0]][0]
     raw_secs = []
     for sym, lean_code, _ in fns:
         vaddr, rsize = funcs[sym]
@@ -1472,9 +1488,21 @@ theorem real_rcAddr : roundConstsAddr = ({rc_vaddr:#x} : BitVec 64) := by
   rw [haddr]
   decide
 
-{lh_addr_thm}theorem real_elf_verify_correct
+{lh_addr_thm}theorem real_entryAddr :
+    (label NativeRustcArm.{S['entry_label']}).toBitVec = ({entry_vaddr:#x} : BitVec 64) := by
+  have hlab := placed_{S['entry'][2]}.label (j := 0) (l := {S['entry_label']}) {S['entry_label'].rsplit('.', 1)[0]}.entry_at
+  have haddr := flatSecsOk_addrOf realLayout (ConstExpr.int64 0) realSecs rfl realSecs_ok (m := {idx_of[S['entry'][0]]}) (by decide)
+  change (Labels.label {S['entry_label']}).toBitVec = _
+  rw [hlab, Nat.add_zero]
+  change ((Kraken.Layout.apply realLayout (flattenProg (ConstExpr.int64 0) realSecs)).addrOf (flatOffsetOf realSecs {idx_of[S['entry'][0]]})).toBitVec = _
+  rw [haddr]
+  decide
+
+theorem real_elf_verify_correct
     (pkBytes : Vector UInt8 pkSize) (msgBytes : Vector UInt8 msgSize) (sigBytes : Vector UInt8 sigSize)
-    (initState : MachineData) (hStackOk : StackOk initState {stk})
+    (initState : MachineData)
+    (hRet : retOf initState ≠ label NativeRustcArm.{S['entry_label']})
+    (hStackOk : StackOk initState {stk})
     (hRoundConsts : ReadOnlyBuf initState.dmem roundConstsAddr roundConstsBytes initState {stk})
 {lh_hyp}    (hPkBuf : ReadOnlyBuf initState.dmem initState.regs.X0.toBitVec pkBytes.toList initState {stk})
     (hMsgBuf : ReadOnlyBuf initState.dmem initState.regs.X1.toBitVec msgBytes.toList initState {stk})
@@ -1482,22 +1510,21 @@ theorem real_rcAddr : roundConstsAddr = ({rc_vaddr:#x} : BitVec 64) := by
     Eventually (step1 NativeRustcArm.Host.exe)
       (fun finalState ↦
         finalState.pc = returnAddrOf initState ∧
-        finalState.data.regs.X0 = (if {S['verify']}
-          ({S['decode']}.decodePk pkBytes.toList)
-          ({S['decode']}.decodeMsg msgBytes.toList)
-          ({S['decode']}.decodeSig sigBytes.toList) then 1 else 0) ∧
+        finalState.data.regs.X0 = (if {S['verify']} ⟨pkBytes⟩ ⟨msgBytes⟩ ⟨sigBytes⟩ then 1 else 0) ∧
         SameOutside initState.dmem finalState.data.dmem
           (InRange (stackBottomAddr initState {stk}) {stk}) ∧
         CalleeSavedAndMemKept initState finalState.data)
       ⟨initState, label NativeRustcArm.{S['entry_label']}⟩ :=
   @{S['ns']}.verify_correct realHost
 {placed}
-    pkBytes msgBytes sigBytes initState hStackOk
+    pkBytes msgBytes sigBytes initState hRet hStackOk
     hRoundConsts{lh_arg} hPkBuf hMsgBuf hSigBuf
 
 theorem real_elf_verify_confined
     (pkBytes : Vector UInt8 pkSize) (msgBytes : Vector UInt8 msgSize) (sigBytes : Vector UInt8 sigSize)
-    (initState : MachineData) (hStackOk : StackOk initState {stk})
+    (initState : MachineData)
+    (hRet : retOf initState ≠ label NativeRustcArm.{S['entry_label']})
+    (hStackOk : StackOk initState {stk})
     (hRoundConsts : ReadOnlyBuf initState.dmem roundConstsAddr roundConstsBytes initState {stk})
 {lh_hyp}    (hPkBuf : ReadOnlyBuf initState.dmem initState.regs.X0.toBitVec pkBytes.toList initState {stk})
     (hMsgBuf : ReadOnlyBuf initState.dmem initState.regs.X1.toBitVec msgBytes.toList initState {stk})
@@ -1512,17 +1539,14 @@ theorem real_elf_verify_confined
     Eventually (step1 NativeRustcArm.Host.exe)
       (fun finalState ↦
         finalState.pc = returnAddrOf confinedState ∧
-        finalState.data.regs.X0 = (if {S['verify']}
-          ({S['decode']}.decodePk pkBytes.toList)
-          ({S['decode']}.decodeMsg msgBytes.toList)
-          ({S['decode']}.decodeSig sigBytes.toList) then 1 else 0) ∧
+        finalState.data.regs.X0 = (if {S['verify']} ⟨pkBytes⟩ ⟨msgBytes⟩ ⟨sigBytes⟩ then 1 else 0) ∧
         SameOutside confinedState.dmem finalState.data.dmem
           (InRange (stackBottomAddr confinedState {stk}) {stk}) ∧
         CalleeSavedAndMemKept confinedState finalState.data)
       ⟨confinedState, label NativeRustcArm.{S['entry_label']}⟩ :=
   @{S['ns']}.verify_confined realHost
 {placed}
-    pkBytes msgBytes sigBytes initState hStackOk
+    pkBytes msgBytes sigBytes initState hRet hStackOk
     hRoundConsts{lh_arg} hPkBuf hMsgBuf hSigBuf
 
 {COMMON_STORE_HELPERS}
@@ -1545,42 +1569,24 @@ def load_kat_hex(path):
     return pk, msg, sig
 
 
-def load_kat_yaml(path):
-    """(pk, msg, sig) of one EthLib verify vector (`data.yaml`) the reference verifier accepts."""
-    text = pathlib.Path(path).read_text()
-    if not re.search(r"^output:\s*true\s*$", text, re.M):
-        raise SystemExit(f"{path}: not a valid vector (`output` is not `true`)")
-
-    def field(name):
-        m = re.search(rf"^\s+{name}:\s*['\"]?(?:0x)?([0-9a-fA-F]*)['\"]?\s*$", text, re.M)
-        if not m:
-            raise SystemExit(f"{path}: no hex field `{name}`")
-        return bytes.fromhex(m.group(1))
-
-    return field("public_key"), field("message"), field("signature")
-
-
 def main():
     parser = argparse.ArgumentParser(description="Emit a concrete Lean Host witness for a linked ELF binary")
     parser.add_argument("--arch", required=True, choices=("x86_64", "aarch64"))
     parser.add_argument("--scheme", default="sphincs", choices=sorted(SCHEMES), help="Verifier to witness")
     parser.add_argument("--elf", required=True, help="Path to linked Linux ELF binary")
     parser.add_argument("--out", help="Output Lean witness path")
-    parser.add_argument("--asm", help="Path to signatures-{arch}.s")
+    parser.add_argument("--asm", help="Reference assembly (default formal/lean_sig_asm/rustc/asm/signatures-{arch}.s)")
     parser.add_argument("--clang", default=os.environ.get("CLANG", "clang"))
     parser.add_argument("--objdump", default=os.environ.get("OBJDUMP", "llvm-objdump"))
     parser.add_argument("--load-bias", default="0", help="Hex or decimal ASLR load bias to add to ELF vaddrs")
     parser.add_argument("--snapshot", help="Live snapshot JSON from capture_live_snapshot.py")
     parser.add_argument("--kat-hex", help="known_answer.hex file supplying real valid (pk, msg, sig) bytes")
-    parser.add_argument("--kat-yaml", help="EthLib verify vector (data.yaml) supplying real valid (pk, msg, sig) bytes")
     parser.add_argument("--edge-layouts", action="store_true", help="Also emit adversarial edge-layout witnesses")
     parser.add_argument("--emit-layout-json", help="Export verified section layout JSON for concrete Kraken runners")
     args = parser.parse_args()
 
     if not args.out and not args.emit_layout_json:
         raise SystemExit("pass at least one of --out or --emit-layout-json")
-    if args.kat_hex and args.kat_yaml:
-        raise SystemExit("pass at most one of --kat-hex and --kat-yaml")
     S = dict(SCHEMES[args.scheme])
     S.update(lean_sizes(S, args.arch))
 
@@ -1607,8 +1613,6 @@ def main():
 
     if args.kat_hex:
         pk_bytes, msg_bytes, sig_bytes = load_kat_hex(args.kat_hex)
-    if args.kat_yaml:
-        pk_bytes, msg_bytes, sig_bytes = load_kat_yaml(args.kat_yaml)
 
     if args.snapshot:
         snap = json.loads(pathlib.Path(args.snapshot).read_text())

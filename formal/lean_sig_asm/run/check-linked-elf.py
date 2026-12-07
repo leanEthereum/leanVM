@@ -5,7 +5,7 @@ Usage:
   check-linked-elf.py --arch {x86_64,aarch64} [--scheme {sphincs,xmss}] [--asm PATH] ELF_FILE...
 
 The steps below are written for `--scheme sphincs` (the default). With `--scheme xmss` the entry
-is `xmss_verify`, and the callees are the same five and `LayerSignature::read` and `wots_leaf`.
+is `xmss_verify`, and the callees are the same five (leanXMSS has no `LAYER_HEIGHTS` table).
 
 For each linked ELF (shared library, PIE, or static executable), this script:
   1. Assembles the reference assembly (`formal/lean_sig_asm/rustc/asm/signatures-{arch}.s`)
@@ -113,7 +113,7 @@ PANIC_SUFFIXES = (
 # Per scheme: the entry symbol, and how many non-panic functions are reachable from it.
 SCHEMES = {
     "sphincs": dict(entry="sphincs_verify", expected_count=6),
-    "xmss": dict(entry="xmss_verify", expected_count=8),
+    "xmss": dict(entry="xmss_verify", expected_count=6),
 }
 
 
