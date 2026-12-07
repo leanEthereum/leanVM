@@ -7,10 +7,11 @@
 
 module
 
-public import LeanVM.Guest.B1.Gkr.GlCIn
-public import LeanVM.Guest.B1.Gkr.GlCInLs
+import LeanVM.Guest.B1.Gkr.GlCIn
+import LeanVM.Guest.B1.Gkr.GlCInLs
 public import LeanVM.Guest.B1.Gkr.VbgComplete
 public import LeanVM.Guest.Data.NameStrings
+public import LeanVM.Guest.Memory.Regions
 
 /-!
 # `gkr_layers__L{o}` in `verify_bus_gkr`, loading from its buffers
@@ -96,13 +97,13 @@ theorem vbg_layers_relIn {depth : ℕ} (hd : depth ≤ 32) {cap0 xs : List E}
     have hpb : gkPos sh k + j / 4 + 1 ≤ gkRecCount depth := gkPos_fits depth (by omega) j hj
     refine ⟨gen ^ (7 * gkPos sh k), ofK (addressOfIndex ec) * gen ^ (gkSl cap0 xs sh k).2.2, ?_,
       by rw [hLk]; exact hpos, by rw [hLk]; exact hcur, ?_, ?_, ?_⟩
-    · rw [hLk, tb_ofK_gpow_mul]
+    · rw [hLk, ofK_addr_mul_gen_pow]
       exact ptrIn_ofK fun i hi ↦ by rw [Nat.add_assoc]; exact hRL _ (by omega)
-    · rw [hLk, tb_ofK_gpow_mul]
+    · rw [hLk, ofK_addr_mul_gen_pow]
       exact ptrIn_ofK fun i hi ↦ by rw [Nat.add_assoc]; exact hRr _ (by omega)
-    · rw [tb_ofK_gpow_mul]
+    · rw [ofK_addr_mul_gen_pow]
       exact ptrIn_ofK fun i hi ↦ by rw [Nat.add_assoc]; exact hRR _ (by omega)
-    · rw [hLk, tb_ofK_gpow_mul]
+    · rw [hLk, ofK_addr_mul_gen_pow]
       exact ptrIn_ofK fun i hi ↦ by rw [Nat.add_assoc]; exact hRx _ (by omega)
   refine gls_relIn (by omega) (by omega) (fun j hj hgl ↦ ?_) h
   obtain ⟨m, p, hp, rfl⟩ : ∃ m p, p < 4 ∧ j = 4 * m + p :=

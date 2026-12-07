@@ -1,8 +1,9 @@
 module
 
-public import LeanVM.Ram.Rules.CoreArrays
-public import LeanVM.Ram.Rules.CoreCall
-public import LeanVM.Ram.Rules.CoreData
+import LeanVM.Ram.Rules.CoreArrays
+import LeanVM.Ram.Rules.CoreCall
+import LeanVM.Ram.Rules.CoreData
+public import LeanVM.Ram.Runs
 
 /-!
 # Two functions compiled by hand, for `ram_given`
@@ -40,9 +41,10 @@ theorem encodeValue_memoryVector {κ : ℕ} (L : MemoryImage κ) :
 def memoryVectorBody : Term := .position 1
 
 /-- Layer `i` of a leanSPHINCS signature. -/
-def layerAt (σ : Sphincs.Signature) (i : Sphincs.Layer) : Sphincs.LayerSignature i := σ.layers i
+def layerAt (σ : Sphincs.SignatureFields) (i : Sphincs.Layer) : Sphincs.LayerSignature i :=
+  σ.layers i
 
-theorem layers_eq_layerAt (σ : Sphincs.Signature) (i : Sphincs.Layer) :
+theorem layers_eq_layerAt (σ : Sphincs.SignatureFields) (i : Sphincs.Layer) :
     σ.layers i = layerAt σ i := rfl
 
 /-- `layerAt`'s code: entry `i` of the signature's layers, its field `2`. -/
@@ -70,7 +72,7 @@ theorem memoryVector_ramRuns (hP : Includes P [(j, memoryVectorBody)]) {κ : ℕ
   exact (RunsBody.intro (hP.get (List.mem_singleton_self _)) (Runs.var rfl)).of_eq (by simp)
 
 /-- **`layerAt`'s run**: the signature's field `2`, its entry `i`. -/
-theorem layerAt_ramRuns (hP : Includes P [(j, layerAtBody)]) (σ : Sphincs.Signature)
+theorem layerAt_ramRuns (hP : Includes P [(j, layerAtBody)]) (σ : Sphincs.SignatureFields)
     (i : Sphincs.Layer) :
     RunsBody P j [encodeValue σ, encodeValue i] (encodeValue (layerAt σ i))
       (Price.field + Price.arrGet + Price.body) := by

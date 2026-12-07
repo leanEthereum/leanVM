@@ -8,7 +8,7 @@
 module
 
 public import LeanVM.Guest.Bridge.WitDefs
-public import LeanVM.Guest.Bridge.Pair
+import LeanVM.Guest.Bridge.Pair
 
 /-!
 # The witness check on a path

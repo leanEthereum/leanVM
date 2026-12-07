@@ -1,6 +1,11 @@
 module
 
-public import LeanVM.Ram.Extractor.CompiledWords
+public import LeanVM.Ram.Extractor.CompiledDecode
+public import LeanVM.Protocol.Whir.Fast.LocatorWht
+public import LeanVM.Protocol.Whir.Fast.Derivative
+public import LeanVM.Protocol.Whir.Fast.Additive
+import LeanVM.Ram.Compiler
+import LeanVM.Ram.Extractor.CompiledWords
 
 /-!
 # The fast extractor compiled: the transforms
@@ -18,6 +23,10 @@ open LeanVM.Protocol.EndToEnd.Sound LeanVM.Protocol.Whir.Fast
 open LeanVM.Extraction LeanVM.Extraction.Fast LeanVM.Extraction.AS LeanVM.Extraction.AS.Direct
 
 @[expose] public section
+
+-- The recursions compiled on demand here, by the parameter they decrease: the compiler would
+-- otherwise try the earlier parameters' measures first, compiling the body and its callees for each.
+ram_measure BF64.powTwoPow := fun _ k ↦ k
 
 ram_compile hatTableC := LeanVM.Prover.hatTable
 

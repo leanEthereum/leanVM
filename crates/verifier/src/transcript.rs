@@ -1,18 +1,17 @@
-//! Proof transport and Fiat-Shamir.
+// CREDIT: the pruning idea is scaraven's (https://github.com/scaraven).
 
-use crate::field::{E, K, ZERO};
+//! Proof transport and Fiat-Shamir.
+//!
+//! A proof is bytes read by two cursors until they meet: 16 bytes a scalar, 8 a word. The front cursor reads every
+//! absorbed value, in transcript order. The back cursor reads the Merkle openings from the end, a token at a time: a
+//! row, its words little-endian, or a 32-byte sibling, each the last bytes left. An opening is the rows at the distinct
+//! positions, ascending, then each sibling no path gives, bottom level first, left to right.
+
+use crate::field::{E, K};
 use crate::hash::{Digest, STATE_LANES, keccak_f};
-use crate::merkle::MerklePath;
+use crate::merkle::{MerklePath, hash_leaf, hash_pair};
 use crate::multilinear::{log2_strict, poly_eval};
 use crate::{VerifierError, require};
-
-/// The scalar stream, and the Merkle openings: one phase per commitment opened, each query's path in the order the
-/// verifier samples them.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Proof {
-    pub stream: Vec<E>,
-    pub merkle_openings: Vec<Vec<MerklePath>>,
-}
 
 const DS_OBSERVE: u64 = 1;
 pub(crate) const DS_POW_NONCE: u64 = 4;
@@ -42,7 +41,7 @@ impl Sponge {
                 keccak_f(&mut state);
                 state
             },
-            pending: [(ZERO, 0); RATE_SCALARS],
+            pending: [(E::ZERO, 0); RATE_SCALARS],
             n_pending: 0,
             ground: None,
         }
@@ -103,21 +102,28 @@ pub const fn grinding_bits(numerator: u128) -> u32 {
     log.saturating_sub(128 - SECURITY_BITS)
 }
 
+/// What a walk read of the proof: its scalars, and each Merkle opening as one whole path per query, in the order
+/// the verifier sampled them.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Read {
+    pub scalars: Vec<E>,
+    pub openings: Vec<Vec<MerklePath>>,
+}
+
 pub struct Transcript<'a> {
-    proof: &'a Proof,
+    /// The bytes between the cursors.
+    proof: &'a [u8],
     sponge: Sponge,
-    stream_offset: usize,  // in E field elements
-    opening_offset: usize, // in phases
-    checked: bool,         // false for a replay, which walks the proof and checks none of it
+    read: Read,
+    checked: bool, // false for a replay, which walks the proof and checks none of it
 }
 
 impl<'a> Transcript<'a> {
-    pub fn new(proof: &'a Proof, fiat_shamir_iv: Digest, public_input: Digest, checked: bool) -> Self {
+    pub fn new(proof: &'a [u8], fiat_shamir_iv: Digest, public_input: Digest, checked: bool) -> Self {
         Self {
             proof,
             sponge: Sponge::new(fiat_shamir_iv, public_input),
-            stream_offset: 0,
-            opening_offset: 0,
+            read: Read::default(),
             checked,
         }
     }
@@ -132,22 +138,36 @@ impl<'a> Transcript<'a> {
         self.sponge.sample()
     }
 
-    /// How many scalars of the stream have been read.
-    pub fn stream_offset(&self) -> usize {
-        self.stream_offset
+    /// How many scalars have been read.
+    pub fn scalars_read(&self) -> usize {
+        self.read.scalars.len()
     }
 
     pub fn samples(&mut self, count: usize) -> Vec<E> {
         (0..count).map(|_| self.sample()).collect()
     }
 
+    fn bytes<const N: usize>(&mut self) -> Result<[u8; N], VerifierError> {
+        let (bytes, rest) = self.proof.split_first_chunk().ok_or(VerifierError::ProofExhausted)?;
+        self.proof = rest;
+        Ok(*bytes)
+    }
+
+    fn word(&mut self) -> Result<K, VerifierError> {
+        Ok(K(u64::from_le_bytes(self.bytes()?)))
+    }
+
+    /// The last `n` bytes left, for the back cursor.
+    fn back(&mut self, n: usize) -> Result<&'a [u8], VerifierError> {
+        let at = self.proof.len().checked_sub(n).ok_or(VerifierError::ProofExhausted)?;
+        let (rest, token) = self.proof.split_at(at);
+        self.proof = rest;
+        Ok(token)
+    }
+
     fn next(&mut self) -> Result<E, VerifierError> {
-        require(
-            self.stream_offset < self.proof.stream.len(),
-            VerifierError::StreamExhausted,
-        )?;
-        let value = self.proof.stream[self.stream_offset];
-        self.stream_offset += 1;
+        let value = E::new(self.word()?.0, self.word()?.0);
+        self.read.scalars.push(value);
         Ok(value)
     }
 
@@ -176,39 +196,68 @@ impl<'a> Transcript<'a> {
         Ok(())
     }
 
-    /// The leaf images at `queries`, authenticated against `root`.
-    ///
-    /// The paths' positions and sizes must be the protocol's, which is reading the proof, as the stream's length is,
-    /// so a replay refuses paths that differ too.
+    /// The leaves at `queries` in a tree of `block_length` leaves, authenticated against `root`: each leaf is
+    /// `leaf_words - row_words` zeros, then the row the proof carries. A replay hashes too, to record the paths. Every
+    /// query is below `block_length`, as sampling makes it: a larger one would open the leaf at its residue.
     pub fn merkle(
         &mut self,
         root: Digest,
         block_length: u64,
         queries: &[u64],
+        row_words: usize,
         leaf_words: usize,
-    ) -> Result<Vec<&'a [K]>, VerifierError> {
+    ) -> Result<Vec<Vec<K>>, VerifierError> {
         let height = log2_strict(block_length)?;
-        let paths = self
-            .proof
-            .merkle_openings
-            .get(self.opening_offset)
-            .ok_or(VerifierError::MerkleOpeningMissing)?;
-        self.opening_offset += 1;
+        let mut positions = queries.to_vec();
+        positions.sort_unstable();
+        positions.dedup();
+        let mut leaves = Vec::with_capacity(positions.len());
+        for position in positions {
+            let mut leaf = vec![K::ZERO; leaf_words - row_words];
+            let (row, _) = self.back(8 * row_words)?.as_chunks();
+            leaf.extend(row.iter().map(|&word| K(u64::from_le_bytes(word))));
+            leaves.push((position, leaf));
+        }
+        // Level by level, ascending, every node the paths climb through beside its sibling, read where no path gives it.
+        let mut nodes: Vec<(u64, Digest)> = leaves.iter().map(|(q, leaf)| (*q, hash_leaf(leaf))).collect();
+        let mut levels = Vec::with_capacity(height);
+        for _ in 0..height {
+            let mut level = Vec::with_capacity(2 * nodes.len());
+            let mut rest = nodes.iter().copied().peekable();
+            while let Some((index, node)) = rest.next() {
+                let sibling = match rest.next_if(|&(next, _)| next == index ^ 1) {
+                    Some((_, sibling)) => sibling,
+                    None => Digest(self.back(32)?.try_into().unwrap()),
+                };
+                let pair = [(index, node), (index ^ 1, sibling)];
+                level.extend(if index % 2 == 0 { pair } else { [pair[1], pair[0]] });
+            }
+            nodes = level
+                .chunks(2)
+                .map(|pair| (pair[0].0 >> 1, hash_pair(&pair[0].1.0, &pair[1].1.0)))
+                .collect();
+            levels.push(level);
+        }
         require(
-            paths
-                .iter()
-                .all(|path| path.leaf.len() == leaf_words && path.siblings.len() == height),
-            VerifierError::MerkleOpeningShape,
-        )?;
-        require(
-            paths.iter().map(|path| path.leaf_index).eq(queries.iter().copied()),
-            VerifierError::MerkleOpeningPosition,
-        )?;
-        require(
-            !self.checked || paths.iter().all(|path| path.root() == root),
+            !self.checked || nodes.iter().all(|&(_, node)| node == root),
             VerifierError::MerkleRootMismatch,
         )?;
-        Ok(paths.iter().map(|path| &path.leaf[..]).collect())
+        fn find<T>(nodes: &[(u64, T)], index: u64) -> &T {
+            &nodes[nodes.binary_search_by_key(&index, |node| node.0).unwrap()].1
+        }
+        let path = |&query: &u64| MerklePath {
+            leaf_index: query,
+            leaf: find(&leaves, query).clone(),
+            siblings: levels
+                .iter()
+                .enumerate()
+                .map(|(level, nodes)| find(nodes, query >> level ^ 1).0)
+                .collect(),
+        };
+        let paths: Vec<MerklePath> = queries.iter().map(path).collect();
+        let rows = paths.iter().map(|path| path.leaf.clone()).collect();
+        self.read.openings.push(paths);
+        Ok(rows)
     }
 
     /// returns q(X) := c0 + c1X + c2X^2 + ..., after the round's grind: the round's error is the degree of the whole
@@ -224,28 +273,22 @@ impl<'a> Transcript<'a> {
             None => {
                 let constant = self.next_scalar()?;
                 let tail = self.next_scalars(count - 2)?;
-                [vec![constant, claim + E::sum(tail.iter().copied())], tail].concat()
+                [vec![constant, claim + tail.iter().sum()], tail].concat()
             }
             // `(1 + r) q(0) + r q(1) == claim`. The transcript contains c1, c2, c3 ... (r := eq_factor)
             Some(eq_factor) => {
                 let tail = self.next_scalars(count - 1)?;
-                [vec![claim + eq_factor * E::sum(tail.iter().copied())], tail].concat()
+                [vec![claim + eq_factor * tail.iter().sum::<E>()], tail].concat()
             }
         };
         self.grind_check(grinding_bits((count - 1 + usize::from(eq_factor.is_some())) as u128))?;
         Ok(poly)
     }
 
-    /// Nothing of the proof is left unread.
-    pub fn finish(self) -> Result<(), VerifierError> {
-        require(
-            self.stream_offset == self.proof.stream.len(),
-            VerifierError::StreamNotConsumed,
-        )?;
-        require(
-            self.opening_offset == self.proof.merkle_openings.len(),
-            VerifierError::MerkleNotConsumed,
-        )
+    /// The cursors meet, nothing of the proof left unread: what the walk read.
+    pub fn finish(self) -> Result<Read, VerifierError> {
+        require(self.proof.is_empty(), VerifierError::ProofNotConsumed)?;
+        Ok(self.read)
     }
 }
 
@@ -263,4 +306,83 @@ pub fn sumcheck(
         claim = poly_eval(&message, challenge);
     }
     Ok((point, claim))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::collections::BTreeSet;
+
+    /// Every query set of trees of up to 8 leaves: the opening reads back, and a changed, short or long one fails.
+    #[test]
+    fn merkle_reads_the_opening_the_doc_gives() {
+        let (row_words, leaf_words) = (2, 3);
+        let leaf = |q: u64| vec![K(0), K(q + 1), K(7 * q + 3)];
+        for height in 0..=3 {
+            let n = 1u64 << height;
+            let mut levels = vec![(0..n).map(|q| hash_leaf(&leaf(q))).collect::<Vec<_>>()];
+            for level in 0..height {
+                let up = levels[level]
+                    .chunks(2)
+                    .map(|pair| hash_pair(&pair[0].0, &pair[1].0))
+                    .collect();
+                levels.push(up);
+            }
+            for mask in 1u64..1 << n {
+                let set: Vec<u64> = (0..n).filter(|q| mask >> q & 1 == 1).collect();
+                let queries: Vec<u64> = set.iter().rev().chain(&set[..1]).copied().collect();
+                // The tokens in the order they are read, then the proof that carries them last first.
+                let mut tokens: Vec<Vec<u8>> = set
+                    .iter()
+                    .map(|&q| leaf(q)[1..].iter().flat_map(|word| word.to_bytes()).collect())
+                    .collect();
+                let mut known: BTreeSet<u64> = set.iter().copied().collect();
+                for level in &levels[..height] {
+                    let missing: BTreeSet<u64> = known.iter().map(|i| i ^ 1).filter(|i| !known.contains(i)).collect();
+                    tokens.extend(missing.iter().map(|&i| level[i as usize].0.to_vec()));
+                    known = known.iter().map(|i| i >> 1).collect();
+                }
+                let proof: Vec<u8> = tokens.into_iter().rev().flatten().collect();
+                let open = |proof: &[u8], checked: bool| {
+                    let mut transcript = Transcript::new(proof, Digest([0; 32]), Digest([0; 32]), checked);
+                    let rows = transcript.merkle(levels[height][0], n, &queries, row_words, leaf_words)?;
+                    Ok::<_, VerifierError>((rows, transcript.finish()?))
+                };
+                let (rows, read) = open(&proof, true).expect("an honest opening");
+                for ((&q, row), path) in queries.iter().zip(&rows).zip(&read.openings[0]) {
+                    let siblings: Vec<_> = (0..height)
+                        .map(|level| levels[level][(q >> level ^ 1) as usize].0)
+                        .collect();
+                    assert_eq!((row, path.leaf_index, &path.siblings), (&leaf(q), q, &siblings));
+                }
+                for at in 0..proof.len() {
+                    let mut bad = proof.clone();
+                    bad[at] ^= 1;
+                    assert_eq!(open(&bad, true).err(), Some(VerifierError::MerkleRootMismatch));
+                    assert!(open(&bad, false).is_ok());
+                }
+                assert_eq!(open(&proof[1..], true).err(), Some(VerifierError::ProofExhausted));
+                assert_eq!(
+                    open(&[&[0], &proof[..]].concat(), true).err(),
+                    Some(VerifierError::ProofNotConsumed)
+                );
+            }
+        }
+    }
+
+    /// A leaf with a nonzero word where the opening puts a zero does not open.
+    #[test]
+    fn merkle_rejects_a_leaf_with_a_nonzero_left_out_word() {
+        let leaf = |q: u64, head: u64| vec![K(head), K(q + 1), K(7 * q + 3)];
+        let leaves: Vec<Digest> = (0..2).map(|q| hash_leaf(&leaf(q, u64::from(q == 1)))).collect();
+        let root = hash_pair(&leaves[0].0, &leaves[1].0);
+        let open = |q: u64| {
+            let mut proof = leaves[(q ^ 1) as usize].0.to_vec();
+            proof.extend(leaf(q, 0)[1..].iter().flat_map(|word| word.to_bytes()));
+            let mut transcript = Transcript::new(&proof, Digest([0; 32]), Digest([0; 32]), true);
+            transcript.merkle(root, 2, &[q], 2, 3).map(drop)
+        };
+        assert_eq!(open(0), Ok(()));
+        assert_eq!(open(1), Err(VerifierError::MerkleRootMismatch));
+    }
 }

@@ -2,16 +2,27 @@ const native = require('./index.js')
 
 const { Aggregate, SphincsSecretKey, VrfKey, XmssSecretKey } = native
 
-XmssSecretKey.generate = native.generateXmssSecretKey
-XmssSecretKey.fromSeed = native.xmssSecretKeyFromSeed
-XmssSecretKey.fromBytes = native.xmssSecretKeyFromBytes
+// JavaScript drops extra arguments, so a range given to these three would build the whole tree: refuse it.
+XmssSecretKey.generate = async function generate(...range) {
+  if (range.length > 0) throw new TypeError('generate takes no argument: a range is fromSeedPruned(seed, first, last)')
+  return native.generateXmssSecretKey()
+}
+XmssSecretKey.fromSeed = async function fromSeed(seed, ...range) {
+  if (range.length > 0) throw new TypeError('fromSeed takes the seed only: a range is fromSeedPruned(seed, first, last)')
+  return native.xmssSecretKeyFromSeed(seed)
+}
+XmssSecretKey.fromSeedPruned = native.xmssSecretKeyFromSeedPruned
+XmssSecretKey.fromBytes = async function fromBytes(data, ...range) {
+  if (range.length > 0) throw new TypeError('fromBytes takes the bytes only: a range is fromSeedPruned(seed, first, last)')
+  return native.xmssSecretKeyFromBytes(data)
+}
 XmssSecretKey.fromCacheBytes = native.xmssSecretKeyFromCacheBytes
 
 SphincsSecretKey.generate = native.generateSphincsSecretKey
 SphincsSecretKey.fromSeed = native.sphincsSecretKeyFromSeed
 SphincsSecretKey.fromBytes = native.sphincsSecretKeyFromBytes
 
-// JavaScript drops extra arguments, so a range given here would build the whole tree: refuse it.
+// As for XmssSecretKey.fromSeed.
 VrfKey.fromSeed = async function fromSeed(seed, ...range) {
   if (range.length > 0) throw new TypeError('fromSeed takes the seed only: a range is fromSeedPruned(seed, start, end)')
   return native.vrfKeyFromSeed(seed)
@@ -34,6 +45,7 @@ async function aggregate(input) {
 module.exports = {
   PROTOCOL_VERSION: native.PROTOCOL_VERSION,
   setup,
+  setLowMemory: native.setLowMemory,
   XmssSecretKey,
   xmssVerify: native.xmssVerify,
   SphincsSecretKey,

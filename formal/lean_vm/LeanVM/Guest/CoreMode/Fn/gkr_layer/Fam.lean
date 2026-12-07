@@ -6,19 +6,19 @@
 
 module
 
-public import LeanVM.Guest.CoreMode.CoreRes
 public meta import LeanVM.Guest.CoreRef
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«gkr_layer__L»
-import LeanVM.Guest.Data.ValNames.«gkr_layer__L0_L0»
-import LeanVM.Guest.Data.ValNames.«gkr_layer__L0_L1»
-import LeanVM.Guest.Data.ValNames.«gkr_layer__L1_L0»
-import LeanVM.Guest.Data.ValNames.«gkr_layer__L1_L1»
-import LeanVM.Guest.Data.ValNames.«gkr_layer__L2_L0»
-import LeanVM.Guest.Data.ValNames.«gkr_layer__L2_L1»
-import LeanVM.Guest.Data.ValNames.«gkr_layer__L3_L0»
-import LeanVM.Guest.Data.ValNames.«gkr_layer__L3_L1»
+import LeanVM.Guest.Data.ValNames.gkr_layer__L
+import LeanVM.Guest.Data.ValNames.gkr_layer__L0_L0
+import LeanVM.Guest.Data.ValNames.gkr_layer__L0_L1
+import LeanVM.Guest.Data.ValNames.gkr_layer__L1_L0
+import LeanVM.Guest.Data.ValNames.gkr_layer__L1_L1
+import LeanVM.Guest.Data.ValNames.gkr_layer__L2_L0
+import LeanVM.Guest.Data.ValNames.gkr_layer__L2_L1
+import LeanVM.Guest.Data.ValNames.gkr_layer__L3_L0
+import LeanVM.Guest.Data.ValNames.gkr_layer__L3_L1
 public import LeanVM.Guest.Data.NameStrings
+public import LeanVM.Guest.CoreMode.Defs
 
 namespace LeanVM.Guest.CoreMode
 

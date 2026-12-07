@@ -8,7 +8,7 @@
 
 module
 
-public import LeanVM.Guest.Word
+public import Statement.LeanIsa
 
 /-!
 # The core IR
@@ -174,7 +174,6 @@ inductive Atom where
   | touch (t p : V)
   deriving DecidableEq, Inhabited
 
-
 /-- A statement. -/
 inductive Stmt where
   | atom (a : Atom)
@@ -214,22 +213,32 @@ A long generated body (`lake exe guest-core`) is its chunks joined by `flatR`: t
 per element, where `c₀ ++ c₁ ++ …`, nested to the left, costs a step of `List.append`'s `brecOn` per element and per
 chunk after it. -/
 
-/-- `a ++ b` by the recursor. -/
-noncomputable def appR {α : Type} (a b : List α) : List α := List.rec (motive := fun _ => List α) b (fun x _ r => x :: r) a
+universe u
 
-theorem appR_eq {α : Type} (a b : List α) : appR a b = a ++ b := by
+/-- `a ++ b` by the recursor. -/
+noncomputable def appR {α : Type u} (a b : List α) : List α := List.rec (motive := fun _ => List α) b (fun x _ r => x :: r) a
+
+theorem appR_eq {α : Type u} (a b : List α) : appR a b = a ++ b := by
   induction a with
   | nil => rfl
   | cons x a ih => exact congrArg (x :: ·) ih
 
+/-- Compiled code joins by `List.append`. -/
+@[csimp] theorem appR_eq_append : @appR.{u} = @List.append.{u} := by
+  funext α a b; exact appR_eq a b
+
 /-- The chunks `cs` joined, by the recursor. -/
-noncomputable def flatR {α : Type} (cs : List (List α)) : List α :=
+noncomputable def flatR {α : Type u} (cs : List (List α)) : List α :=
   List.rec (motive := fun _ => List α) [] (fun c _ r => appR c r) cs
 
-theorem flatR_eq {α : Type} (cs : List (List α)) : flatR cs = cs.flatten := by
+theorem flatR_eq {α : Type u} (cs : List (List α)) : flatR cs = cs.flatten := by
   induction cs with
   | nil => rfl
   | cons c cs ih => show appR c (flatR cs) = _; rw [appR_eq, ih, List.flatten_cons]
+
+/-- Compiled code joins by `List.flatten`. -/
+@[csimp] theorem flatR_eq_flatten : @flatR.{u} = @List.flatten.{u} := by
+  funext α cs; exact flatR_eq cs
 
 /-- The step of `dropR` at the list `x :: xs`, `r` the drop of `xs`: the list at `0`, else `r` at the count less one.
 The count is cased by `Nat.rec`, which hands the successor case the literal below it, so it stays a literal (a
@@ -248,21 +257,6 @@ theorem dropR_eq {α : Type} (l : List α) (n : ℕ) : dropR l n = l.drop n := b
   | cons x l ih => cases n with
     | zero => rfl
     | succ n => show dropR l n = _; rw [ih]; rfl
-
-/-- The step of `takeR` at the list `x :: _`, `r` the take of the rest, the count cased as in `dropStep`. -/
-noncomputable def takeStep {α : Type} (x : α) (r : ℕ → List α) (n : ℕ) : List α :=
-  Nat.rec (motive := fun _ => List α) [] (fun m _ => x :: r m) n
-
-/-- `l.take n` by the recursor. -/
-noncomputable def takeR {α : Type} (l : List α) (n : ℕ) : List α :=
-  List.rec (motive := fun _ => ℕ → List α) (fun _ => []) (fun x _ r n => takeStep x r n) l n
-
-theorem takeR_eq {α : Type} (l : List α) (n : ℕ) : takeR l n = l.take n := by
-  induction l generalizing n with
-  | nil => cases n <;> rfl
-  | cons x l ih => cases n with
-    | zero => rfl
-    | succ n => show x :: takeR l n = _; rw [ih]; rfl
 
 /-! A list's last two elements (`last2`) and the list without them (`dropLast2`), each in one pass of the recursor:
 a loop helper's tail and body. -/

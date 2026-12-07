@@ -9,14 +9,17 @@ module
 
 public import LeanVM.Guest.B1.Gkr.Holds
 public import LeanVM.Guest.B1.Gkr.Root
-public import LeanVM.Guest.B1.Gkr.EvalC
-public import LeanVM.Guest.B1.Gkr.LayerTail
 public import LeanVM.Guest.Data.NameStrings
 public import LeanVM.Guest.Word
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«verify_bus_gkr»
+import LeanVM.Guest.Data.ValNames.verify_bus_gkr
 import LeanVM.Guest.KernelLit
 import LeanVM.Guest.StmtsAppend
+public import LeanVM.Guest.B1.Gkr.GlCLayers
+public import LeanVM.Guest.B1.Fwd.Eval
+public import Mathlib.Tactic.Continuity
+import LeanVM.Guest.Value.Bits
+import Mathlib.Logic.Equiv.PartialEquiv
 
 namespace LeanVM.Guest.B1.Tables
 

@@ -8,7 +8,8 @@
 //! - **point claims** ([`StackClaim`]): multilinear evaluations of aligned slices of the stack, the weight
 //!   `eq(low_point, .)` on `[offset, offset + 2^|low_point|)`, which may reach past the committed lanes;
 //! - **ring-switched claims** ([`RingSwitchOpen`]): the bit slices of the slice `q_keccak` at a suffix point, each
-//!   reduced by [`crate::ring_switch`] to the claim `<q_keccak, Phi(eq(point, .))>`.
+//!   reduced by [`crate::ring_switch`] to the claim `<q_keccak, Phi(eq(point, .))>`, `q_keccak` also possibly reaching
+//!   past the committed lanes.
 //!
 //! After one grind, the prover samples the ring switch's map and then one batching challenge `lambda`, of which the
 //! ring claims take the first powers and the point claims the next: the weight is `W = sum_k lambda^k W_k` (the
@@ -105,7 +106,7 @@ pub fn open(
     let point_claims = [point_claims, &[ood]].concat();
     let qkeccak = 1usize << ring.qkeccak_vars();
     assert!(ring.offset.is_multiple_of(qkeccak), "q_keccak is aligned");
-    assert!(ring.offset + qkeccak <= stack.len(), "q_keccak lies inside the stack");
+    assert!(ring.offset + qkeccak <= 1 << log_n, "q_keccak lies inside the stack");
     assert!(
         ring.points.iter().all(|point| point.len() == ring.qkeccak_vars()),
         "every ring claim is on q_keccak"
@@ -141,16 +142,16 @@ pub fn open(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::ring_switch::RingFold;
     use crate::whir::{Dense, FoldChallenges, FoldRounds};
-    use primitives::test_rng::Rng;
+    use primitives::multilinear::eq_table_serial;
+    use rand::{Rng, SeedableRng, rngs::StdRng};
 
     /// The OOD value sent is the zero-padded stack's MLE at the sampled point, written out one eq weight at a time.
     #[test]
     fn ood_value_is_the_padded_stack_evaluation() {
-        let mut rng = Rng::new(0x919);
+        let mut rng = StdRng::seed_from_u64(0x919);
         let (log_n, lane_vars) = (16, 10);
-        let stack: Vec<F64> = (0..13 << lane_vars).map(|_| F64(rng.next_u64())).collect();
+        let stack: Vec<F64> = (0..13 << lane_vars).map(|_| rng.random()).collect();
         let mut ps = ProverState::new([1; 4], [2; 4]);
         let StackClaim { offset, low_point } = commit(&mut ps, &stack, log_n, 1).ood;
         assert_eq!((offset, low_point.len()), (0, log_n));
@@ -164,8 +165,12 @@ mod tests {
                 eq.mul_base(word)
             })
             .sum();
-        let sent = *ps.into_proof().stream.last().expect("the value is sent last");
-        assert_eq!(sent, verifier::E::new(naive.c0, naive.c1));
+        let proof = ps.into_proof();
+        assert_eq!(
+            proof[proof.len() - 16..],
+            verifier::E::new(naive.c0, naive.c1).to_bytes(),
+            "the value is sent last"
+        );
     }
 
     /// The level-0 rounds on the factored weight send the tables of the dense rounds on the transposed stack and dense
@@ -175,7 +180,7 @@ mod tests {
     #[test]
     fn projected_lane_rounds_match_the_dense_rounds() {
         const LANE_ROUNDS: usize = 6;
-        let mut rng = Rng::new(0xBA515);
+        let mut rng = StdRng::seed_from_u64(0xBA515);
         for (lane_vars, lanes_count, qkeccak_vars) in [
             (6usize, 1usize, 6usize),
             (6, 3, 7),
@@ -188,7 +193,7 @@ mod tests {
             (16, 3, 17),
         ] {
             let lane_block = 1usize << lane_vars;
-            let mut stack: Vec<F64> = (0..lanes_count * lane_block).map(|_| F64(rng.next_u64())).collect();
+            let mut stack: Vec<F64> = (0..lanes_count * lane_block).map(|_| rng.random()).collect();
             // Runs of equal blocks, which share their projections.
             for b in (1..stack.len() >> LOW_VARS).filter(|b| b % 4 != 0) {
                 stack.copy_within((b - 1) << LOW_VARS..b << LOW_VARS, b << LOW_VARS);
@@ -200,14 +205,14 @@ mod tests {
                 }
                 let rings: Vec<RingWeight> = (0..2)
                     .map(|_| RingWeight {
-                        phi: std::array::from_fn(|_| rng.ext()),
-                        point: rng.ext_vec(qkeccak_vars),
+                        phi: rng.random(),
+                        point: (0..qkeccak_vars).map(|_| rng.random()).collect(),
                     })
                     .collect();
                 let last_lane = (lanes_count - 1) * lane_block;
-                let shared = rng.ext_vec(lane_vars);
+                let shared: Vec<F128> = (0..lane_vars).map(|_| rng.random()).collect();
                 // Two claims on one low point at separated offsets: a pattern active on some blocks only.
-                let separated = rng.ext_vec(10);
+                let separated: Vec<F128> = (0..10).map(|_| rng.random()).collect();
                 let mut shapes = vec![
                     (1024, 10, Some(separated.clone())),
                     (6144, 10, Some(separated)),
@@ -233,15 +238,18 @@ mod tests {
                     .into_iter()
                     .map(|(offset, vars, point)| StackClaim {
                         offset,
-                        low_point: point.unwrap_or_else(|| rng.ext_vec(vars)),
+                        low_point: point.unwrap_or_else(|| (0..vars).map(|_| rng.random()).collect()),
                     })
                     .collect();
-                let lambdas = rng.ext_vec(claims.len());
+                let lambdas: Vec<F128> = (0..claims.len()).map(|_| rng.random()).collect();
 
                 // Oracle: the dense weight written out naively, one eq entry at a time.
                 let mut dense = vec![F128::ZERO; lane_block << LANE_ROUNDS];
                 for ring in &rings {
-                    RingFold::new(ring.phi, &ring.point).add_chunk(0, &mut dense[offset..offset + qkeccak_len]);
+                    let eq = eq_table_serial(&ring.point);
+                    for (d, &e) in dense[offset..offset + qkeccak_len].iter_mut().zip(&eq) {
+                        *d += ring.apply(e);
+                    }
                 }
                 for (claim, &lambda) in claims.iter().zip(&lambdas) {
                     let StackClaim { offset, low_point } = claim;
@@ -273,8 +281,8 @@ mod tests {
                 };
                 for round in 0..LANE_ROUNDS {
                     let ch = FoldChallenges {
-                        alpha: rng.ext(),
-                        beta: rng.ext(),
+                        alpha: rng.random(),
+                        beta: rng.random(),
                     };
                     assert_eq!(lanes.table(), reference.table(), "{context}, round {round}");
                     reference.fold(&ch);

@@ -2,7 +2,7 @@ module
 
 public import Statement.Theorems
 public import Statement.Corollaries
-public import LeanVM.Guest.Batch.Node
+import LeanVM.Guest.Batch.Node
 import LeanVM.Protocol.EndToEnd.Complete.Fixed
 
 public section
@@ -23,16 +23,15 @@ def GuestChoice.toChoice (c : GuestChoice) : CompletenessChoice :=
     c.execution, c.ρ⟩
 
 /-- **A guest choice in scope is a completeness choice in scope, its prover the honest one**: the
-executor's run is a valid execution within the cap (`GuestExecutionComplete`, no child's openings
-colliding), which `guestProve` proves with the honest prover. -/
+executor's run is a valid execution within the cap (`GuestExecutionComplete`), which `guestProve`
+proves with the honest prover. -/
 theorem GuestChoice.toChoice_valid (hE : GuestExecutionComplete) {c : GuestChoice} (hc : c.Valid) :
     c.toChoice.Valid ∧
       guestProve Common.queryPermutation guestProgram c.statement c.witness c.ρ (2 ^ 35) =
         Prover.prove Common.queryPermutation c.toChoice.program c.toChoice.input
           c.toChoice.execution c.toChoice.ρ (2 ^ 35) := by
-  obtain ⟨hrel, hlim, hρ1, hρ4, hnc⟩ := hc
-  obtain ⟨t, he, hv, hsz⟩ := (hE c.statement c.witness hrel hlim).resolve_right
-    fun ⟨child, hchild, hcol⟩ ↦ hnc child hchild hcol
+  obtain ⟨hrel, hlim, hρ1, hρ4⟩ := hc
+  obtain ⟨t, he, hv, hsz⟩ := hE c.statement c.witness hrel hlim
   have hx : c.execution = t := by
     rw [GuestChoice.execution, he]
     rfl
@@ -57,15 +56,14 @@ theorem LeanVM.corollaries_of_theorems {extractorProgram decoderProgram : LeanVM
   aggregateSound := by
     intro A Q hA
     refine le_trans (prEvent_mono _ _ _ ?_) (h.leanVmKnowledgeSoundness A Q hA)
-    rintro ⟨prog, input, π, b, T⟩ ⟨s, hb, hprog, hpub, hs, hno⟩
+    rintro ⟨prog, input, π, b, T⟩ ⟨s, hb, hprog, hpub, -, hno⟩
     dsimp only at hprog
     subst hprog
     refine ⟨hb, ?_⟩
     rintro ⟨t, hx, hv⟩
     obtain ⟨d, hdec, hd, hrel⟩ := h.guestKnowledgeSoundness input t hv
     refine hno ⟨t, d, hx, hdec, ?_⟩
-    rcases h.statementDigestBinds _ _ _ _
-        (hrel.hasBytecodeShape.trans hs.hasBytecodeShape.symm) (hd.trans hpub) with ⟨h1, h2⟩ | hc
+    rcases h.statementDigestBinds _ _ _ _ (hd.trans hpub) with ⟨h1, h2⟩ | hc
     · exact Or.inl ⟨h1, h2, h1 ▸ h2 ▸ hrel⟩
     · exact Or.inr hc
   guestProverComplete _ _ hB :=

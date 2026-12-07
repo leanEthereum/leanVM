@@ -1,16 +1,18 @@
-//! Fiat-Shamir proof transport, prover side. `add_scalar` transmits and binds together, which is the only way anything enters the state: a transmitted value needs no separate absorb, a value derived from transmitted ones needs none either, and the statement rides the seed the state starts from. So there is no absorb-only method at all. Merkle hints are authenticated by their trees and are not absorbed separately. The reading side is the `verifier` crate's transcript.
+//! Fiat-Shamir proof transport, prover side. `add_scalar` transmits and binds together, which is the only way anything enters the state: a transmitted value needs no separate absorb, a value derived from transmitted ones needs none either, and the statement rides the seed the state starts from. So there is no absorb-only method at all. A Merkle opening is authenticated by its tree and is not absorbed. The reading side is the `verifier` crate's transcript.
 
 use std::marker::PhantomData;
 
-use crate::merkle::{Hash, MerklePath, hash_to_scalars};
-use crate::{FiatShamirState, Proof, Scalar, Search, grinding_bits};
+use crate::merkle::{Hash, hash_to_scalars};
+use crate::{FiatShamirState, Scalar, Search, grinding_bits};
 
-/// Writes scalars into the stream and opening phases to the side, the stream in the verifier's field. A long grind
-/// searches on `S`.
+/// Writes the proof's bytes, a scalar as the verifier's field element's two words and a Merkle opening as
+/// [`crate::merkle::open`] gives it. The verifier reads the scalars from the front and the openings from the back, so
+/// the openings follow the scalars, the last one first. A long grind searches on `S`.
 pub struct ProverState<F, S> {
     fs: FiatShamirState<F>,
-    stream: Vec<verifier::E>,
-    merkle: Vec<Vec<MerklePath>>,
+    proof: Vec<u8>,
+    /// The openings so far, in protocol order.
+    openings: Vec<Vec<u8>>,
     search: PhantomData<S>,
 }
 
@@ -28,17 +30,19 @@ impl<F: Scalar, S: Search> ProverState<F, S> {
     fn from_fs(fs: FiatShamirState<F>) -> Self {
         Self {
             fs,
-            stream: Vec::new(),
-            merkle: Vec::new(),
+            proof: Vec::new(),
+            openings: Vec::new(),
             search: PhantomData,
         }
     }
 
-    pub fn into_proof(self) -> Proof {
-        Proof {
-            stream: self.stream,
-            merkle_openings: self.merkle,
-        }
+    pub fn into_proof(mut self) -> Vec<u8> {
+        self.proof.extend(self.openings.iter().rev().flatten());
+        self.proof
+    }
+
+    fn send(&mut self, [c0, c1]: [u64; 2]) {
+        self.proof.extend(verifier::E::new(c0, c1).to_bytes());
     }
 
     pub fn sample(&mut self) -> F {
@@ -49,10 +53,9 @@ impl<F: Scalar, S: Search> ProverState<F, S> {
         self.fs.sample_vec(n)
     }
 
-    /// Hand the next opening phase's Merkle data to the verifier. Not absorbed:
-    /// its binding is the Merkle structure itself.
-    pub fn hint_merkle(&mut self, paths: Vec<MerklePath>) {
-        self.merkle.push(paths);
+    /// Send a Merkle opening ([`crate::merkle::open`]). Not absorbed: its binding is the tree itself.
+    pub fn add_merkle_opening(&mut self, opening: Vec<u8>) {
+        self.openings.push(opening);
     }
 
     /// Transmit a scalar into the proof AND bind it into the state (the two are
@@ -60,8 +63,7 @@ impl<F: Scalar, S: Search> ProverState<F, S> {
     #[inline]
     pub fn add_scalar(&mut self, x: F) {
         self.fs.observe(x);
-        let [c0, c1] = x.to_limbs();
-        self.stream.push(verifier::E::new(c0, c1));
+        self.send(x.to_limbs());
     }
 
     pub fn add_scalars(&mut self, xs: &[F]) {
@@ -103,11 +105,11 @@ impl<F: Scalar, S: Search> ProverState<F, S> {
 
     /// Proof-of-work grind of `bits` before the next challenge, which divides that verifier message's
     /// round-by-round error by `2^bits` (the prover must redo the work to re-roll it). Binds the nonce and
-    /// transmits it on the stream as raw transport (already bound, so NOT re-absorbed). A grind of zero bits
+    /// transmits it as raw transport (already bound, so NOT re-absorbed). A grind of zero bits
     /// is nothing: no nonce, no permutation.
     pub fn grind(&mut self, bits: u32) {
         if let Some(nonce) = self.fs.grind::<S>(bits) {
-            self.stream.push(verifier::E::new(nonce, 0));
+            self.send([nonce, 0]);
         }
     }
 
@@ -121,7 +123,7 @@ impl<F: Scalar, S: Search> ProverState<F, S> {
             let challenge = fs.sample();
             if usable(challenge) {
                 self.fs = fs;
-                self.stream.push(verifier::E::new(nonce, 0));
+                self.send([nonce, 0]);
                 return challenge;
             }
             from = nonce + 1;

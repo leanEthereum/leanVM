@@ -7,7 +7,7 @@
 module
 
 public import LeanVM.Guest.B1.Da.VerifyDefs
-public import LeanVM.Guest.B1.Common.Find
+import LeanVM.Guest.B1.Common.Find
 import LeanVM.Guest.B1.Digest.Lists
 public import LeanVM.Guest.Data.NameStrings
 
@@ -17,22 +17,16 @@ open LeanVM.Guest.Core LeanVM.Guest.B1.Digest
 
 @[expose] public section
 
-set_option maxRecDepth 100000 in
 theorem dv_ok : dvOk = true := by decide +kernel
 
-set_option maxRecDepth 100000 in
 theorem ws_ok : wsOk = true := by decide +kernel
 
-set_option maxRecDepth 100000 in
 theorem b_ok : bOk (coreProgram.getD idx% «da_verify_loop0» default) = true := by decide +kernel
 
-set_option maxRecDepth 100000 in
 theorem padL_ok : padLOk (coreProgram.getD idx% «da_pad_loop0» default) = true := by decide +kernel
 
-set_option maxRecDepth 100000 in
 theorem dpad_ok : dpadOk fn% «da_pad» = true := by decide +kernel
 
-set_option maxRecDepth 100000 in
 theorem dv_loops_idx :
     coreProgram.find? fn_idx% «da_verify_loop0» = some (coreProgram.getD idx% «da_verify_loop0» default) ∧
       coreProgram.find? fn_idx% «da_pad_loop0» = some (coreProgram.getD idx% «da_pad_loop0» default) :=

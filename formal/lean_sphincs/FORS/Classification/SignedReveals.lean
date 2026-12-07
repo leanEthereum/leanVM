@@ -134,14 +134,14 @@ theorem interaction_revealed (parameter : PublicParameter) (data : PublicData)
           (liftM (liftM (CostSpec.query (.inl (.inl draw))) : OracleComp CostSpec _) :
             WriterT (QueryLog SigningSpec) (OracleComp CostSpec) _).run)) at hfirst
         rw [WriterT.run_liftM] at hfirst
-        obtain ⟨query, hquery, rfl⟩ := costRun_withReveals_map f table _ _ first hfirst
+        obtain ⟨query, _, rfl⟩ := costRun_withReveals_map f table _ _ first hfirst
         intro entry h
         simp at h
       · change first ∈ support (costRun f table (withReveals
           (liftM (liftM (CostSpec.query (.inl (.inr (.inl bytes)))) : OracleComp CostSpec _) :
             WriterT (QueryLog SigningSpec) (OracleComp CostSpec) _).run)) at hfirst
         rw [WriterT.run_liftM] at hfirst
-        obtain ⟨query, hquery, rfl⟩ := costRun_withReveals_map f table _ _ first hfirst
+        obtain ⟨query, _, rfl⟩ := costRun_withReveals_map f table _ _ first hfirst
         intro entry h
         simp at h
       · change first ∈ support (costRun f table (withReveals

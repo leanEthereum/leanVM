@@ -44,6 +44,14 @@ KINDS = {
     'expCarry': ('Data', 'List (FnId × ℕ × ℕ × ℕ)', None,
                  'the parameters whose exponent bounds every call site carries: callee, parameter, lower and upper '
                  'bound (`CoreMode.carryExpB`)'),
+    'sems': ('Data', 'List (FnId × SemC)', None,
+             'the semantic contracts, by function: what no static signature states (`CoreMode.SemC`, `FnReg.semOf`)'),
+    'semFns': ('Data', 'List (FnId × (CRun → Bool) × (CRun → Bool))', 'EndExec.SemFnOk',
+               'the functions whose semantic contracts\' obligations are proved by hand, those with a contract and '
+               'their callers, each with the runs it may have exempt from the static checks at entry and at return '
+               '(`CoreMode.semB`)'),
+    'vgLoops': ('Data', 'List (FnId × List ℕ)', None,
+                'the functions whose ghost words are values of their own bodies: function, values (`CoreMode.vgK`)'),
     'fams': ('Fam', 'List (FnId × (Core.Fn → CRes → Bool))', 'EndExec.OwnOk',
              'the functions\' own residual families, ghost-free (`CoreMode.resFamG`)'),
     'gwFams': ('Fam', 'List (FnId × (Core.Fn → List (CCell × ℕ) → CRes → Bool))', 'EndExec.GwFamOk',

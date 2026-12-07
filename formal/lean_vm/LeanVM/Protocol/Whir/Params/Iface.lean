@@ -10,7 +10,7 @@ module
 public import LeanVM.Protocol.Whir.Params.Deployed
 public import LeanVM.Protocol.EndToEnd.Sound.Assemble
 import LeanVM.Protocol.EndToEnd.Sound.Runs
-public import LeanVM.Protocol.Whir.Sound.Descent
+import LeanVM.Protocol.Whir.Sound.Descent
 
 /-!
 # The opening's interface
@@ -47,9 +47,9 @@ theorem shape_word {μ R : ℕ} {cs : List (ℕ × ℕ × Word)} (h : ShapeOK₀
   rfl
 
 /-- The stack's root, as `commitStack` reads it, has level 0's shape. -/
-theorem shape_commitStack {μ R : ℕ} (h : Whir.Admissible μ R) {e : Ev}
+theorem shape_commitStack {μ R lanes : ℕ} (h : Whir.Admissible μ R) {e : Ev}
     (hw : ∀ ht w W, e = Ev.commit ht w W → WellShaped w W)
-    (ha : (commitStack μ R).after [e] = some (.ret ())) : ShapeOK₀ μ R (commits [e]) := by
+    (ha : (commitStack μ R lanes).after [e] = some (.ret ())) : ShapeOK₀ μ R (commits [e]) := by
   obtain ⟨level, rest, W, hc, he⟩ := Sound.commitStack_after_ret ha
   obtain ⟨level', rest', F⟩ := level0Facts (shapeOK_of_admissible h)
   have heq := F.hc
@@ -57,12 +57,11 @@ theorem shape_commitStack {μ R : ℕ} (h : Whir.Admissible μ R) {e : Ev}
   obtain ⟨rfl, rfl⟩ := heq
   have hfold := F.hℓ
   have hrate : level.logInvRate = R := by rw [F.hA.head.2, F.hR₀]
-  obtain rfl : e = Ev.commit (levelShape μ level (2 ^ level.fold)).1
-      (levelShape μ level (2 ^ level.fold)).2 W := by simpa using he
+  obtain rfl : e = Ev.commit (levelHeight μ level) (2 ^ level.fold) W := by simpa using he
   refine ⟨rfl, W, ?_, ?_⟩
-  · simp only [commits, List.getElem?_cons_zero, levelShape, hfold, hrate]
+  · simp only [commits, List.getElem?_cons_zero, levelHeight, hfold, hrate]
   · have := hw _ _ _ rfl
-    rwa [levelShape, hfold] at this
+    rwa [hfold] at this
 
 /-- **The deployed opening's interface.** -/
 noncomputable def openingIface : EndToEnd.Sound.OpeningIface where

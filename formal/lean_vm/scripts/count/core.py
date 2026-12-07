@@ -144,19 +144,24 @@ def _load(D):
             m = re.match(r'noncomputable def (\w+) : List Core.Stmt := (.*)$', s)
             if m: name = m.group(1); raw[cur][name] = [m.group(2)]; continue
             if name: raw[cur][name].append(s)
-    fns = {}
-    for i, d in raw.items():
-        defs = {k: P(tokenize(' '.join(v))).expr() for k, v in d.items()}
+    def one(i):
+        defs = {k: P(tokenize(' '.join(v))).expr() for k, v in raw[i].items()}
         h = ' '.join(hdr[i])
         nm = NAMES[int(re.search(r'id := (\d+)', h).group(1))]
         ps = [int(x) for x in re.findall(r'\.n (\d+)', re.search(r'params := (.*?) +body :=', h).group(1))]
-        fns[i] = dict(name=nm, params=ps, body=block(defs['body'], defs))
+        return dict(name=nm, params=ps, body=block(defs['body'], defs))
+    # each function on its own, in worker processes (`core-mode/pmap.py`)
+    sys.path.append(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'core-mode'))
+    from pmap import pmap
+    fns = dict(zip(raw, pmap(one, list(raw))))
     assert sorted(fns) == list(range(len(fns))), 'core indices not contiguous'
     return fns
 
 
 def load(D, cache=None):
-    """The core functions by index; `cache` a directory to keep a parse keyed by the data's hash."""
+    """The core functions by index; `cache` a directory to keep a parse keyed by the data's hash (default:
+    `COUNT_CORE_CACHE`)."""
+    cache = cache or os.environ.get('COUNT_CORE_CACHE')
     if cache is None:
         return _load(D)
     h = hashlib.sha256()
@@ -214,8 +219,8 @@ def load_cpl_arms(D):
     import ast
     # each counted `match`'s arms are a definition of its own, a list of `::`s
     defs = {m.group(1): '[' + m.group(2).replace(' ::', ',').rsplit(',', 1)[0] + ']'
-            for m in re.finditer(r'def (cplArms\d+_\d+) : List \(List ℕ\) :=\s*\((.*?)\)\n\n', s, re.S)}
-    body = s.split('def cplArms : List (List (ℕ × List (List ℕ))) :=', 1)[1]
+            for m in re.finditer(r'def (cplArms\d+_\d+) : List \(List ℕ\) :=\s*data% \((.*?)\)\n\n', s, re.S)}
+    body = s.split('def cplArms : List (List (ℕ × List (List ℕ))) :=', 1)[1].replace('data% ', '', 1)
     body = re.sub(r'cplArms\d+_\d+', lambda m: defs[m.group(0)], body)
     body = body.strip()
     # The literal is a Lean list of lists of pairs: valid Python once `(`..`)` stay tuples.

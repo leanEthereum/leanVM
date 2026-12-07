@@ -24,14 +24,31 @@
 # executables as soon as `early` has them (`exes`); then the build of the rest; then the checks that read it.
 # Two Lake builds never run at once in a workspace: the regeneration's builds end before `early` starts,
 # which ends before the next build starts.
+#
+# CHECK_ALL_LOG_DIR keeps each run's logs and timed step markers in a fresh subdirectory.
 set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")"
-log=$(mktemp -d)
+if [ -n "${CHECK_ALL_LOG_DIR:-}" ]; then
+  mkdir -p "$CHECK_ALL_LOG_DIR"
+  log=$(mktemp -d "$CHECK_ALL_LOG_DIR/run.XXXXXXXX")
+  profile_epoch_s=$(date +%s)
+  printf '# start_epoch_s\t%s\nelapsed_s\tevent\ttitle\tstatus\n' "$((profile_epoch_s - SECONDS))" > "$log/events.tsv"
+else
+  log=$(mktemp -d)
+fi
 # On exit, every process this script started, the builds' and generators' included.
 descendants() { local c; for c in $(pgrep -P "$1"); do echo "$c"; descendants "$c"; done; }
-trap 'kill $(descendants $$) 2> /dev/null || true; rm -rf "$log"' EXIT
+trap 'kill $(descendants $$) 2> /dev/null || true; [ -n "${CHECK_ALL_LOG_DIR:-}" ] || rm -rf "$log"' EXIT
 
-step() { printf '\n==> [%dm%02ds] %s\n' $((SECONDS / 60)) $((SECONDS % 60)) "$*"; }
+event() {
+  if [ -n "${CHECK_ALL_LOG_DIR:-}" ]; then
+    printf '%s\t%s\t%s\t%s\n' "$SECONDS" "$1" "$2" "${3:-}" >> "$log/events.tsv"
+  fi
+}
+step() {
+  event marker "$*"
+  printf '\n==> [%dm%02ds] %s\n' $((SECONDS / 60)) $((SECONDS % 60)) "$*"
+}
 fail() { echo "error: $*" >&2; exit 1; }
 capped() { ([ "$(uname)" = Darwin ] || ulimit -v "${LEAN_VMEM_KB:-40000000}" || exit; exec "$@"); }
 cores=$(nproc 2>/dev/null || sysctl -n hw.ncpu)
@@ -43,8 +60,13 @@ par=$((cores / 4 > 4 ? cores / 4 : 4))  # the differential tests' Lean processes
 bg_titles=() bg_pids=()
 bg() {
   local title=$1; shift
-  ("$@") > "$log/bg${#bg_pids[@]}.out" 2>&1 &
-  renice -n 10 -p $! > /dev/null 2>&1 || true
+  (
+    # the subshell renices itself before CMD starts, so CMD inherits it (`sh`'s parent: no `BASHPID` in bash 3.2)
+    renice -n 10 -p "$(exec sh -c 'echo $PPID')" > /dev/null 2>&1 || true
+    event start "$title"
+    trap 'event finish "$title" "$?"' EXIT
+    "$@"
+  ) > "$log/bg${#bg_pids[@]}.out" 2>&1 &
   bg_pids+=($!) bg_titles+=("$title")
 }
 wait_bg() {
@@ -245,8 +267,8 @@ lean_da() {
 }
 
 # Every lean_vm executable, in one build; those the checks run without the build's other outputs (`exes`).
-EXES=(node-vectors guest-core guest-cert guest-memory scheme-vectors guest-diff leanvm-verify wire-diff leanvm-prove leanvm-execute guest-run test-runs)
-RUNS=(node-vectors scheme-vectors guest-diff leanvm-verify wire-diff leanvm-prove leanvm-execute guest-run)
+EXES=(node-vectors guest-core guest-cert guest-memory scheme-vectors guest-diff leanvm-verify leanvm-prove leanvm-execute guest-run test-runs)
+RUNS=(node-vectors scheme-vectors guest-diff leanvm-verify leanvm-prove leanvm-execute guest-run)
 
 # The projects' targets (`fast_fields`' through the statement's) and lean_vm's executables in one build from
 # lean_vm, whose workspace holds the other six, so that their modules build beside lean_vm's instead of one
@@ -321,8 +343,7 @@ lean_vm_runs() {
 }
 # A private import stops a rebuild, as `tools/deps.py` assumes (`notes/per-function-cone.md`).
 
-# Against this repository's Rust: the Lean and Rust verifiers, and the Lean and Rust wire encodings, agree on the
-# fixtures and their mutations.
+# Against this repository's Rust: the Lean and Rust verifiers agree on the fixtures and their mutations.
 leanvm() {
   vectors
   regen
@@ -339,14 +360,10 @@ vectors() {
   bg "leanvm: the WHIR tables and the fold rounds' certificate are the search's (verifier's whir_table)" \
     cargo test --release -p verifier --test whir_table
   bg "leanvm: the honest hints are the Rust's, the guest runs on them, the statement's executor runs it as the Rust does, and the guest prover's proof is accepted (guest-diff, leanvm-execute, guest-run)" guest_diff
-  # verification only; key generation and signing are run by hand (`scheme-vectors --xmss-sign`,
-  # lean_sphincs' `lake exe signature-kat`)
-  bg "leanvm: EthLib's vectors on the statement's verifiers, compiled (scheme-vectors)" \
+  # leanSPHINCS's key generation and signing are run by hand (lean_sphincs' `lake exe signature-kat`)
+  bg "leanvm: EthLib's vectors, the known answers and leanXMSS's rejected signatures on the statement's schemes, compiled (scheme-vectors)" \
     after exes in_lean_vm .lake/build/bin/scheme-vectors
   bg "leanvm: Rust-vs-Lean differential" fuzz_verifier
-  # Every fixture's wire proof (`proof.wire`, `Proof::to_bytes`) and the Rust test's vector, and their
-  # mutations: the same verdicts and decoded proofs, and the round trip through `Proof.toBytes`.
-  bg "leanvm: the proof's wire encoding, Lean against Rust (wire-diff)" wire_diff
   bg "leanvm: the statement's honest prover's proofs, Lean-made, against both verifiers (prover-diff)" prover_diff
 }
 guest_diff() {
@@ -367,12 +384,6 @@ fuzz_verifier() {
   await fixtures
   await exes
   (cd lean_vm && python3 -I scripts/fuzz-verifier.py tests/fixtures/verifier --jobs "$par")
-}
-wire_diff() {
-  cargo build --release --manifest-path lean_vm/scripts/wire-diff/Cargo.toml
-  await fixtures
-  await exes
-  (cd lean_vm && python3 -I scripts/wire-diff.py tests/fixtures/verifier --jobs "$par")
 }
 prover_diff() {
   local pd

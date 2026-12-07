@@ -9,8 +9,14 @@ module
 
 public import LeanVM.Guest.CoreMode.Fn.child_claim_list_mono.ResM
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«child_claim_list_mono_last__L»
-import LeanVM.Guest.StmtsAppend
+import LeanVM.Guest.Data.ValNames.child_claim_list_mono_last__L
+public import LeanVM.Guest.StmtsAppend
+public import LeanVM.Guest.B1.Digest.MonoDefs
+public import LeanVM.Guest.B1.Digest.Interface
+public import LeanVM.Guest.Memory.Fresh
+import LeanVM.Guest.CoreMode.Fn.child_claim_list_mono.MonoReplay
+import LeanVM.Guest.B1.Digest.Range
+import Clean.Circuit.Explicit
 
 /-!
 # The gap walk's reads

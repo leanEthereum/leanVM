@@ -9,20 +9,25 @@ module
 
 public import LeanVM.Guest.B1.Whir.Interface
 public import LeanVM.Guest.B1.Main.FramesP
+public import LeanVM.Protocol.OpenDecode
+public import LeanVM.Guest.B1.Whir.Split
 
 /-!
 # `open_stacked`, its witness named
 
 The witness convention (G6, 2026-10-23, `B1/Main/Frames.lean`): a witness is a function of the
 function's own valuation `σ` and the frame map `V`, reading words only. `open_stacked`'s witness
-`osW rd m r σ V` at the size `m` and the rate `r` is the stream words at the cursor `σ 9` and the openings, one phase
+`osW rd m r σ V` at the size `m` and the rate `r` is the stream words at the cursor `σ 10` and the openings, one phase
 per level, read off the frames of its `level_queries` dispatches' `opening_queries` calls and the
 caps' cells; it is defined with the template of the body (`Whir/Witness.lean`).
 
-`OpenOutW`: what a call establishes, at given words and openings. `open_stacked_sound_w_SpecP P osW`: in the
+`OpenOutW`: what a call establishes, at given words and openings, the openings of each level
+agreeing where they meet (`PhaseAgrees`: the guest ties each opened position's path to the one
+before it and covers every sampled query). `open_stacked_sound_w_SpecP P osW`: in the
 program `P` (`InterfaceAt.lean`: at `coreProgram`), under a call
 relation `C ≤ Rel` unfolding at `V`, a valuation `σ` holding the size's body on the arguments
-`rateSel r :: fs ++ [target, root0, root1, cur, tabs]`, the window tables at `tabs`, gives
+`rateSel r :: fs ++ [target, root0, root1, g^placed, cur, tabs, sq]`, the window and split tables
+at `tabs`, the exponent table at `sq`, gives
 `OpenOutW` at `osW rd (μ - minOpenLog) r σ V`.
 -/
 
@@ -36,12 +41,13 @@ open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.P
 /-! ## What a call establishes, at given words and openings -/
 
 /-- **What a call establishes, at the words `xs` and the openings `os`.** -/
-def OpenOutW (rd : Reader) (μ r : ℕ) (root : Digest256) (fs : List E) (target cur : E)
+def OpenOutW (rd : Reader) (μ r lanes : ℕ) (root : Digest256) (fs : List E) (target cur : E)
     (rets : List E) (xs : List E) (os : List (List Opening)) : Prop :=
-  ∃ (w : WhirEnd) (s' : Fs) (roots' : List (Digest256 × ℕ × ℕ)),
+  ∃ (w : WhirEnd) (s' : Fs) (roots' : List (Digest256 × ℕ × ℕ × ℕ)),
     ReadsAt rd cur xs ∧
-    RunsWith (whirOpen μ r target) ⟨fs, []⟩ xs os [(root, stackShape μ r)] w s' roots' ∧
+    RunsWith (whirOpen μ r target) ⟨fs, []⟩ xs os [(root, stackRow μ r lanes)] w s' roots' ∧
     w.point.length = μ ∧
+    (∀ phase ∈ os, PhaseAgrees keccak256 phase) ∧
     ∃ pt pt1 : E, rets = [w.target, pt, pt1, w.inner, w.residual] ∧
       ReadsAt rd pt (w.point ++ List.replicate (pointCap - μ) 0) ∧
       ReadsAt rd pt1 (w.point.map (1 + ·) ++ List.replicate (pointCap - μ) 1)
@@ -50,23 +56,26 @@ def OpenOutW (rd : Reader) (μ r : ℕ) (root : Digest256) (fs : List E) (target
 
 /-- **`open_stacked` is sound with its witness `osW`**, in the program `P`: under a call relation `C ≤ Rel` unfolding
 at the frame map `V`, a valuation `σ` holding the body of the size of `μ` on the rate's selector,
-the capacity cells `fs`, the claim `target`, the root's two cells, the cursor and the window tables
-`tabs`, returning `rets`, on a memory image of `2^κ` words, `11 ≤ κ ≤ 32`, (the query windows' range
-checks), gives `OpenOutW` at the words and openings `osW L.read (μ - minOpenLog) r σ V`. -/
+the capacity cells `fs`, the claim `target`, the root's two cells, `g^placed` for the `placed ≤ 2^μ` words stacked,
+the cursor, the window and split tables `tabs` and the exponent table at `sq`, returning `rets`, on a memory image of `2^κ` words,
+`11 ≤ κ ≤ 32`, (the query windows' range checks), gives `OpenOutW` at the words and openings
+`osW L.read (μ - minOpenLog) r σ V`, the stack's root committed with the lanes the placed words fill
+(`committedLanes placed μ`, which the body pins). -/
 def open_stacked_sound_w_SpecP (P : Program)
     (osW : Reader → ℕ → ℕ → Val → FrameMap → List E × List (List Opening)) :
     Prop :=
   ∀ {κ : ℕ}, κ ≤ 32 → winTabBits ≤ κ → ∀ (L : MemoryImage κ) (C : CallRel) (V : FrameMap),
     UnfoldsVP P L.read C V →
     CallRel.Le C (P.Rel L.read) →
-    ∀ (μ r : ℕ), minOpenLog ≤ μ → μ ≤ 30 → 1 ≤ r → r ≤ 4 →
-      ∀ (root : Digest256) (fs : List E) (target root0 root1 cur tabs : E) (rets : List E) (fn : Fn)
-        (σ : Val), fs.length = 5 → (root0, root1) = digestHalves root →
-        WinTabs L.read tabs → P.find? (openName μ) = some fn →
-        fn.params.map σ = rateSel r :: fs ++ [target, root0, root1, cur, tabs] →
+    ∀ (μ r placed : ℕ), minOpenLog ≤ μ → μ ≤ 30 → 1 ≤ r → r ≤ 4 → placed ≤ 2 ^ μ →
+      ∀ (root : Digest256) (fs : List E) (target root0 root1 cur tabs sq : E) (rets : List E)
+        (fn : Fn) (σ : Val), fs.length = 5 → (root0, root1) = digestHalves root →
+        WinTabs L.read tabs → SplitTabs L.read tabs → ExpTables L.read sq →
+        P.find? (openName μ) = some fn →
+        fn.params.map σ = rateSel r :: fs ++ [target, root0, root1, gen ^ placed, cur, tabs, sq] →
         Stmt.HoldsList C L.read σ fn.body False (fun rs ↦ rs = rets) →
-        OpenOutW L.read μ r root fs target cur rets (osW L.read (μ - minOpenLog) r σ V).1
-          (osW L.read (μ - minOpenLog) r σ V).2
+        OpenOutW L.read μ r (committedLanes placed μ) root fs target cur rets
+          (osW L.read (μ - minOpenLog) r σ V).1 (osW L.read (μ - minOpenLog) r σ V).2
 
 end
 end LeanVM.Guest.B1.Whir

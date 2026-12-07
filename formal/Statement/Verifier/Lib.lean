@@ -8,9 +8,9 @@ public import Statement.Verifier.RingSwitch
 /-!
 # The leanVM verifier
 
-`leanVmVerifierProgram` is the verifier in the verifier language, one `VerifierProgram` function per
-numbered step of `verifyExecution`. The seed and the check that the proof is consumed are the
-compiled verifier's (`verifyWith`, `runProof`).
+`verifyExecution` is the verifier in the verifier language, one `VerifierProgram` function per
+numbered step. The seed and the check that the proof is consumed are the compiled verifier's
+(`verifyWith`, `runProof`).
 -/
 
 @[expose] public section
@@ -84,7 +84,7 @@ def ringSwitchClaim (layout : Layout) (target : E) (weight : List E → E) : Sta
   (fun x ↦ qkeccakPlacement.eqAbove x * weight (x.take qkeccakPlacement.variableCount), target)
 
 /-- The verifier's steps, without the check that the proof is consumed (`runProof`), the fixed
-polynomial's claimed value checked by `bytecodeValue`. The stacked opening's claims are the
+polynomial's claimed value checked last by `bytecodeValue`. The stacked opening's claims are the
 ring-switched one, every column claim with a placement, then the stack commitment's out-of-domain
 claim. -/
 def verifyExecution (bytecodeValue : List K → List E → E → VerifierProgram Unit)
@@ -92,10 +92,10 @@ def verifyExecution (bytecodeValue : List K → List E → E → VerifierProgram
   -- 1] memory log-size, table row counts, and the WHIR rate
   let (layout, logInverseRate) ← readAnnouncedSizes bytecode
   -- 2] the stack's commitment, and its out-of-domain sample
-  commitStack layout.stackLog logInverseRate
+  commitStack layout.stackLog logInverseRate layout.stackLanes
   let ood ← readOod layout.stackLog
   -- 3] the bus
-  let bus ← verifyBusBalance bytecodeValue layout
+  let bus ← verifyBusBalance layout
   -- 4] the table sumcheck, and the tables' column claims
   let evaluations ← tablePhase layout bus
   let claims := bus.claims ++ tableColumnClaims evaluations
@@ -109,6 +109,8 @@ def verifyExecution (bytecodeValue : List K → List E → E → VerifierProgram
   let (ringTarget, ringWeight) ← ringSwitch keccakPoint keccakSlices
   verifyStackedOpening layout.stackLog logInverseRate
     (ringSwitchClaim layout ringTarget ringWeight :: claims.filterMap (·.onStack layout) ++ [ood])
+  -- 8] the bus's bytecode claim
+  bytecodeValue layout.bytecode bus.bytecodePoint bus.bytecodeValue
 
 /-! ### The fixed polynomial's value -/
 
@@ -134,17 +136,6 @@ def claimedBytecodeValue (claim : BytecodeClaim) (_ : List K) (point : List E) (
     VerifierProgram Unit :=
   VerifierProgram.require (point = claim.bytecodePoint ∧ value = claim.bytecodeValue)
 
-/-! ### The programs -/
-
-def leanVmVerifierProgram (bytecode : List K) (publicInput : Digest256) : VerifierProgram Bool := do
-  verifyExecution computedBytecodeValue bytecode publicInput
-  return true
-
-def deferringVerifierProgram (claim : BytecodeClaim) (bytecode : List K) (publicInput : Digest256) :
-    VerifierProgram Bool := do
-  verifyExecution (claimedBytecodeValue claim) bytecode publicInput
-  return true
-
 /-! ### The seed and the compiled verifier -/
 
 def versionTag : Bytes := "leanvm-v1".toUTF8.toList
@@ -169,7 +160,7 @@ def spongeSeedWith (bytecode : List K) (publicInput : Digest256) : m KeccakState
 
 def verifyWith (bytecode : List K) (publicInput : Digest256) (proof : Proof) : m Bool := do
   let seed ← spongeSeedWith π bytecode publicInput
-  runProof π (leanVmVerifierProgram bytecode publicInput) seed proof
+  runProof π (verifyExecution computedBytecodeValue bytecode publicInput) seed proof
 
 /-- **The deferring verifier** over the permutation `π`, as an aggregate runs it on a child's proof
 (`verify_sub`): the IV is given rather than hashed from the bytecode, and the fixed polynomial's
@@ -177,7 +168,7 @@ point and value are held to `claim` instead of evaluated. Only the bytecode's le
 def verifyDeferredWith (bytecode : List K) (iv publicInput : Digest256) (claim : BytecodeClaim)
     (proof : Proof) : m Bool := do
   let seed ← π (seedInput iv publicInput)
-  runProof π (deferringVerifierProgram claim bytecode publicInput) seed proof
+  runProof π (verifyExecution (claimedBytecodeValue claim) bytecode publicInput) seed proof
 
 end Hash
 
@@ -213,8 +204,8 @@ namespace LeanVM.Protocol.Verifier
 
 open LeanVM.Parameters LeanVM.Protocol.Compile
 
-def announcedLayoutAndRate (bytecode : List K) (stream : List E) : Option (Layout × ℕ) :=
-  (runPure (readAnnouncedSizes bytecode) ⟨⟨default, [], none⟩, stream, [], []⟩).map (·.1)
+def announcedLayoutAndRate (bytecode : List K) (proof : Proof) : Option (Layout × ℕ) :=
+  (runPure (readAnnouncedSizes bytecode) ⟨⟨default, [], none⟩, proof, [], {}⟩).map (·.1)
 
 end LeanVM.Protocol.Verifier
 

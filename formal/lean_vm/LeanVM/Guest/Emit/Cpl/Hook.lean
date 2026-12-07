@@ -7,7 +7,7 @@
 
 module
 
-public import LeanVM.Guest.Emit.Cpl.Plumbs
+public import LeanVM.Guest.Emit.Cpl.Seg
 
 /-!
 # The companion along the walk

@@ -8,7 +8,10 @@
 module
 
 public import LeanVM.Guest.Emit.Spec
-public import LeanVM.Guest.Checked.PowTree
+import LeanVM.Guest.Checked.PowTree
+import LeanVM.Guest.Bytecode
+public import LeanVM.Guest.B2C.ShareOk
+public import LeanVM.Guest.B2C.CplOk
 
 /-!
 # The emitter's glue
@@ -38,6 +41,18 @@ theorem EntriesOk.cons {f : FnId} {e : ℕ} {es : List (FnId × ℕ)} (i : ℕ) 
   rcases List.mem_cons.mp hp with rfl | hp
   · exact ⟨i, h1, h2, hn, he⟩
   · exact h p hp
+
+/-- `1 ≤ i` and `i < nFns`, in one test. -/
+theorem idx_ok {i : ℕ} (h : (Nat.blt 0 i && Nat.blt i nFns) = true) : 1 ≤ i ∧ i < nFns := by
+  simp only [Bool.and_eq_true, Nat.blt_eq] at h
+  exact h
+
+/-- `EntriesOk.cons` from callee `i`'s links to the program (`coreOf i = c`, `fnOf i = d`): the generated glue
+passes the links and `rfl`s, no tactic. -/
+theorem EntriesOk.link {f : FnId} {e : ℕ} {es : List (FnId × ℕ)} {c : Core.Fn} {d : CompiledFunction} (i : ℕ)
+    (hb : (Nat.blt 0 i && Nat.blt i nFns) = true) (hc : coreOf i = c) (hd : fnOf i = d) (hn : c.id = f)
+    (he : d.entryPc = e) (h : EntriesOk es) : EntriesOk ((f, e) :: es) :=
+  EntriesOk.cons i (idx_ok hb).1 (idx_ok hb).2 (hc ▸ hn) (hd ▸ he) h
 
 /-- The program's halting pc, `main`'s context's. -/
 theorem final_halt : (Registers.final guestProgram).pc = addressOfIndex (2 ^ 19 - 1) := by
@@ -80,5 +95,29 @@ theorem emitAt_of {j : ℕ} {X : Ctx} {A : Choices} {ss : List Sig} (hX : CtxOf 
   subst hs
   exact ⟨hX, h.1.1.1.1, h.1.1.1.2, hl, hf, h.1.1.2, h.1.2, h.2.1, h.2.2, hc, hg, hcut⟩
 
+
+/-- `ctxOf_of` from function `j`'s links to the program (`fnOf j = d`, `certOf j = C`). -/
+theorem ctxOf_link {j : ℕ} {X : Ctx} {d : CompiledFunction} {C : Cert} (hd : fnOf j = d) (hC : certOf j = C)
+    (hE : X.entry = d.entryPc) (hM : X.main = (j == 1)) (hP : X.pows = Data.powTree) (hes : EntriesOk X.entries)
+    (hH : X.main = false ∨ (Registers.final guestProgram).pc = addressOfIndex X.halt)
+    (hpre : X.pre = C.pre) (hsem : X.sem = C.sem) (hmem : X.mem = C.mem) (hcuts : X.cuts = C.cuts.filter cutKnows)
+    (hpost : X.post = C.post) : CtxOf j X := by
+  subst hd hC
+  exact ctxOf_of hE hM hP hes hH hpre hsem hmem (cuts_filter hcuts) hpost
+
+/-- The callees' signatures, one link each. -/
+theorem sigs_cons {i : ℕ} {is : List ℕ} {s : Sig} {ss : List Sig} (h : glob.sig i = s) (t : is.map glob.sig = ss) :
+    (i :: is).map glob.sig = s :: ss := by
+  rw [List.map_cons, h, t]
+
+/-- `emitAt_of` from function `j`'s links to the program (`coreOf j = c`, `fnOf j = d`, `certOf j = C`). -/
+theorem emitAt_link {j : ℕ} {X : Ctx} {A : Choices} {ss : List Sig} {c : Core.Fn} {d : CompiledFunction} {C : Cert}
+    (hc : coreOf j = c) (hd : fnOf j = d) (hC : certOf j = C) (hX : CtxOf j X)
+    (h : (emitOk X c A d.code && tablesOk X glob.jt c A && staticFast c C && retOk c C &&
+      (arityOk c ss && entryOk c C A)) = true)
+    (hs : C.callees.map glob.sig = ss) (hl : A.locs = C.locs) (hf : C.facts.fpOne = (j == 1))
+    (hcl : calleesOk X ss = true) (hg : C.callees.all good = true) (hcut : cutsOk X c A = true) : EmitAt j X A := by
+  subst hc hd hC
+  exact emitAt_of hX h hs hl hf hcl hg hcut
 end
 end LeanVM.Guest.Emit

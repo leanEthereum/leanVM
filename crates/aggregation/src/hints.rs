@@ -9,8 +9,8 @@ use primitives::field::F128;
 
 // Both schemes' one-time keys go through the guest's one WOTS+C walk: the same chain
 // length and digits dispatched a group at a time. leanSPHINCS groups DIGIT_GROUP
-// digits, the last chain alone; leanXMSS LX_DIGIT_GROUP, then the rest. A chain step's
-// address leaves out the chain index in leanXMSS, where it follows the value.
+// digits, the last chain alone; leanXMSS LX_DIGIT_GROUP. A chain step's address
+// leaves out the chain index in leanXMSS, where it follows the value.
 pub(super) const DIGIT_GROUP: usize = 3;
 /// The guest's `LX_DIGIT_GROUP`.
 pub(super) const LX_DIGIT_GROUP: usize = 4;
@@ -20,10 +20,10 @@ const _: () = assert!(
     lean_sphincs::internals::W * lean_sphincs::internals::V == 128 && lean_sphincs::internals::V % DIGIT_GROUP == 1
 );
 const _: () = assert!(
-    lean_xmss::internals::W == lean_sphincs::internals::W && !lean_xmss::internals::V.is_multiple_of(LX_DIGIT_GROUP)
+    lean_xmss::internals::W == lean_sphincs::internals::W && lean_xmss::internals::V.is_multiple_of(LX_DIGIT_GROUP)
 );
-// A leaf index is the two layers' indices, which the guest dispatches on a window at a time.
-const _: () = assert!(lean_xmss::LOG_LIFETIME == 32 && lean_xmss::internals::LAYER_HEIGHT.is_multiple_of(LX_WINDOW));
+// The guest dispatches on a leaf index a window at a time.
+const _: () = assert!(lean_xmss::LOG_LIFETIME == 32 && lean_xmss::LOG_LIFETIME.is_multiple_of(LX_WINDOW));
 // The guest reads the leanSPHINCS digest as this shape lays it out: the FORS leaves
 // fill the first call's first 30 bytes, each byte in at most two of them, the tree
 // index's three bytes follow, the last in the second call, then the bottom leaf.
@@ -60,6 +60,8 @@ pub(super) type Forgery = Box<dyn FnOnce(&mut Hints)>;
 thread_local! {
     /// The forgery the next node this thread aggregates gets.
     pub(super) static FORGE: std::cell::RefCell<Option<Forgery>> = const { std::cell::RefCell::new(None) };
+    /// Why the prover refused the last node this thread aggregated.
+    pub(super) static REFUSAL: std::cell::RefCell<Option<String>> = const { std::cell::RefCell::new(None) };
 }
 
 /// The `hint_witness` streams of a run: each a name and its entries, in the order the guest pops them.
@@ -80,11 +82,17 @@ impl Hints {
         }
     }
 
+    /// Stream `name`'s entries, for a test to forge.
+    #[cfg(test)]
+    pub(super) fn stream_mut(&mut self, name: &str) -> &mut Vec<Vec<F128>> {
+        let (_, entries) = self.0.iter_mut().find(|(n, _)| n == name).expect("a hinted stream");
+        entries
+    }
+
     /// Entry `i` of stream `name`, for a test to forge.
     #[cfg(test)]
     pub(super) fn entry_mut(&mut self, name: &str, i: usize) -> &mut Vec<F128> {
-        let (_, entries) = self.0.iter_mut().find(|(n, _)| n == name).expect("a hinted stream");
-        &mut entries[i]
+        &mut self.stream_mut(name)[i]
     }
 
     /// The streams as [`isa::Prover::prove`] takes them.
@@ -97,10 +105,10 @@ impl Hints {
     }
 }
 
-/// The digits of a WOTS+C codeword as the guest dispatches on them: `group` at a
+/// The digits of a WOTS+C codeword as the guest dispatches on them: `size` at a
 /// time, then the rest, each group's index little endian in base `CHAIN_LEN`, in the
 /// exponent.
-fn digit_hints(codeword: &[u8], size: usize) -> impl Iterator<Item = Vec<F128>> + '_ {
+pub(super) fn digit_hints(codeword: &[u8], size: usize) -> impl Iterator<Item = Vec<F128>> + '_ {
     codeword.chunks(size).map(|group| {
         let index = group.iter().rev().fold(0, |index, &digit| {
             index * lean_xmss::internals::CHAIN_LEN + digit as usize
@@ -110,16 +118,15 @@ fn digit_hints(codeword: &[u8], size: usize) -> impl Iterator<Item = Vec<F128>> 
 }
 
 /// One leanXMSS signature's witness: its leaf index shifted by each multiple of
-/// `LX_WINDOW` and those windows in the exponent, then per layer, bottom first, the
-/// sibling of every node on the path, the randomizer, the codeword's digits and the
-/// chain values they start from.
+/// `LX_WINDOW` and those windows in the exponent, then the sibling of every node on
+/// the path, the randomizer, the codeword's digits and the chain values they start
+/// from.
 pub(super) fn lean_xmss_hints(
     pk: &LeanXmssPublicKey,
     sig: &LeanXmssSignature,
     message: &lean_xmss::Message,
 ) -> Result<SubHints, AggregateError> {
-    use lean_xmss::internals::{codeword, layer_index, layer_root, message_digest, sig_bottom, sig_top};
-    let pp = lean_xmss::internals::pk_public_param(pk);
+    use lean_xmss::internals::{codeword, message_digest, pk_public_param, sig_chain_values, sig_path, sig_randomizer};
     let index = u64::from(sig.leaf_index());
     let windows = (0..lean_xmss::LOG_LIFETIME).step_by(LX_WINDOW).map(|s| index >> s);
     let mut hints: SubHints = vec![
@@ -129,22 +136,16 @@ pub(super) fn lean_xmss_hints(
             windows.map(|x| count((x % (1 << LX_WINDOW)) as usize)).collect(),
         ),
     ];
-    let (bottom, top) = (sig_bottom(sig), sig_top(sig));
-    let e = |layer| layer_index(sig.leaf_index(), layer);
-    let (bottom_codeword, root) =
-        layer_root(pp, 0, e(0), message, bottom, |_| {}).ok_or(AggregateError::InvalidSignature)?;
-    // The top layer's root is the key's, which the guest checks against the claim: only its codeword is needed.
-    let top_codeword =
-        codeword(&message_digest(pp, 1, e(1), top.randomizer(), &root)).ok_or(AggregateError::InvalidSignature)?;
-    for (layer_sig, codeword) in [(bottom, bottom_codeword), (top, top_codeword)] {
-        for sibling in layer_sig.path() {
-            hints.push(("lx_path", vec![pack_16_bytes(sibling)]));
-        }
-        hints.push(("randomizer", vec![pack_16_bytes(layer_sig.randomizer())]));
-        hints.push(("lx_digits", digit_hints(&codeword, LX_DIGIT_GROUP).flatten().collect()));
-        for value in layer_sig.chain_values() {
-            hints.push(("chain_starts", vec![pack_16_bytes(value)]));
-        }
+    // The root is the key's, which the guest checks against the claim: only the codeword is needed.
+    let digest = message_digest(pk_public_param(pk), sig.leaf_index(), sig_randomizer(sig), message);
+    let codeword = codeword(&digest).ok_or(AggregateError::InvalidSignature)?;
+    for sibling in sig_path(sig) {
+        hints.push(("lx_path", vec![pack_16_bytes(sibling)]));
+    }
+    hints.push(("randomizer", vec![pack_16_bytes(sig_randomizer(sig))]));
+    hints.push(("lx_digits", digit_hints(&codeword, LX_DIGIT_GROUP).flatten().collect()));
+    for value in sig_chain_values(sig) {
+        hints.push(("chain_starts", vec![pack_16_bytes(value)]));
     }
     Ok(hints)
 }

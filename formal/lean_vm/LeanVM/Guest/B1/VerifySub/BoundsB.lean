@@ -10,10 +10,13 @@ module
 
 public import LeanVM.Guest.B1.VerifySub.WordsB
 public import LeanVM.Guest.B1.Place.OsSpec
+public import LeanVM.Guest.B1.Place.OsWithin
+public import LeanVM.Guest.B1.Place.LqWords
 public import LeanVM.Guest.B1.Terminal.KidsDepBP
 public import LeanVM.Guest.B1.Placement.CertifyAt
 public import LeanVM.Guest.B1.Bits.BusGrind
 public import LeanVM.Guest.Data.NameStrings
+public import LeanVM.Guest.Budget.Weighs
 
 /-!
 # `verify_sub`'s bounds
@@ -32,7 +35,7 @@ log `μ`. `vsBoundAt W Bvk μ r = fs fn_idx% «verify_sub» + vsOwnBufs + (vsBsA
 the own buffers (`vsOwnBufs`) and the callees. `vsNames μ r d`, `vsTs`: the
 callees' ids (the squeeze's arm at the stack log `μ`, the bus grind's at the depth `d`,
 `open_stacked`'s candidate) and trees, within their bounds, `verify_tables`' and the terminal's
-within their weights (`vsPs`).
+within their weights, `open_stacked`'s callees within their bounds (`vsPs`).
 -/
 
 namespace LeanVM.Guest.B1.VerifySub
@@ -49,10 +52,12 @@ open LeanVM.Node LeanVM.Guest.Memory
 def busGrindMax (fs : FnId → ℕ) : ℕ :=
   lmax ((List.range 14).map fun j ↦ fs (busGrindName j))
 
-/-- **`verify_sub`'s callees' words facts with `open_stacked`'s**: its arms' callees' (`Bnd`). -/
+/-- **`verify_sub`'s callees' words facts with `open_stacked`'s**: its arms' callees' (`Bnd`),
+`level_queries`' at any count of distinct positions. -/
 structure VsWordsOs (fs : FnId → ℕ) extends VsWords fs where
   Bnd : FnId → ℕ
   hleaf : OsLeafBounds fs Bnd
+  hlq : OsLqBounds fs Bnd
   /-- Every frame below `2^32`, so `open_stacked`'s helpers' fresh instances fit (`helperBounds`). -/
   hfs : ∀ f, fs f < 2 ^ 32
   /-- A skipped call's tail frame within its frame. -/
@@ -95,17 +100,18 @@ def vsNames (μ _r d : ℕ) : List FnId :=
     fn_idx% «check_opening_terminal»]
 
 /-- **`verify_sub`'s callees' predicates**: `verify_tables`' tree within `vtWB`, the terminal's
-within `termWB`, at each opcode's weights. -/
-noncomputable def vsPs {fs : FnId → ℕ} (W : VsWordsOs fs) : List (Tree → Prop) :=
+within `termWB`, at each opcode's weights; `open_stacked`'s arm of the stack log `μ` a node whose
+callees are within their bounds (`OsWithin`). -/
+noncomputable def vsPs {fs : FnId → ℕ} (W : VsWordsOs fs) (μ : ℕ) : List (Tree → Prop) :=
   List.replicate 9 (fun _ ↦ True) ++
     [fun t ↦ ∀ op, Budget.WeighsLe coreProgram (W.ωv op) (vtWB W.toVsWords op) t] ++
-    List.replicate 3 (fun _ ↦ True) ++
+    List.replicate 2 (fun _ ↦ True) ++ [OsWithin fs W.Bnd (μ - Whir.minOpenLog)] ++
     [fun t ↦ ∀ op, Budget.WeighsLe coreProgram (W.ωv op) (termWB W.toVsWords op) t]
 
 /-- **`verify_sub`'s callees' trees**: callee `j` a call of its name within its bound satisfying
 its predicate; `vsTsAny`, a flat node of them at some bus grind arm. -/
 noncomputable def vsTs (fs : FnId → ℕ) (W : VsWordsOs fs) (Bvk μ r d : ℕ) : List (Tree → Prop) :=
-  namedP fs (vsNames μ r d) (vsBsAt W Bvk μ r) (vsPs W)
+  namedP fs (vsNames μ r d) (vsBsAt W Bvk μ r) (vsPs W μ)
 
 /-- **`verify_sub`'s trees at the stack log `μ` and the rate `r`**: a flat node whose callees are
 `vsTs` at some bus grind arm `d < 14` (the child's bus depth less `20`). -/

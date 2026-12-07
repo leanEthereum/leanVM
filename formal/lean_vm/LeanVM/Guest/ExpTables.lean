@@ -19,8 +19,9 @@ import LeanVM.Guest.Data.Consts
 Defined here, apart from B1's proofs, so that the check context, and with it the kernel-checked
 certificates of the compiled functions (`B2C`), do not import them.
 
-`exponent_tables()` (`lean_ethereum.py`) fills one read-only `HeapBuf(WIN_TAB_AT + WIN_TAB_LEN)`,
-`236 + 2048` words, indexed by g-powers, in five sections:
+`exponent_tables()` (`lean_ethereum.py`) fills one read-only
+`HeapBuf(WIN_TAB_AT + SPLIT_TAB + 2 * SPLIT_TAB_LEN)`, `236 + 2048 + 768` words, indexed by
+g-powers, in six sections:
 
 | offsets | words | readers |
 | --- | --- | --- |
@@ -29,6 +30,7 @@ certificates of the compiled functions (`B2C`), do not import them.
 | `178 + k`, `k < 34` | `g^(k·247)`, the rank keys | `verify_tables`, `certify_placement` |
 | `212 + gi`, `gi < 24` | `E(s)`, block group `gi`'s side `s` | `verify_tables` |
 | `236 + n`, `n < 2^11` | `E(n)`, a bit window's pattern | `grind_check`, `query_window` (`WinTabs`, at `q·g^236`) |
+| `236 + 2048 + 64 b + n`, then `384` on, `b < 6`, `n < 64` | a path window's shift past its bit `b`, where the bit is `0`, then where it is `1` | `walk_link` (`SplitTabs`, at `q·g^236`) |
 -/
 
 namespace LeanVM.Guest.B1
@@ -87,6 +89,35 @@ def WinTabs (rd : Reader) (tabs : E) : Prop :=
 /-- The window section of the exponent table at `q`. -/
 def ExpWinTab (rd : Reader) (q : E) : Prop :=
   ∀ n < 2 ^ winTabBits, LoadHolds rd q (winTabAt + n) (eOfNat n)
+
+/-- `SPLIT_TAB`: where the split tables start, read through `tabs`. -/
+abbrev splitTab : ℕ := guest_const% SPLIT_TAB
+
+/-- `SPLIT_TAB_LEN = QW · 2^QW`: a split table's length. -/
+abbrev splitTabLen : ℕ := guest_const% SPLIT_TAB_LEN
+
+/-- The first split table's word at bit `b` of the window `n`: `g^(n >> (b + 1))` where the bit
+is `0`, else `0`. -/
+def splitLo (b n : ℕ) : E := if n / 2 ^ b % 2 = 0 then gen ^ (n / 2 ^ (b + 1)) else 0
+
+/-- The second split table's word at bit `b` of the window `n`: `g^(n >> (b + 1))` where the bit
+is `1`, else `g^64`, no window's shift. -/
+def splitHi (b n : ℕ) : E := if n / 2 ^ b % 2 = 0 then gen ^ 64 else gen ^ (n / 2 ^ (b + 1))
+
+/-- **The split tables at `tabs`** (`exponent_tables`' last section, read through
+`tabs = g_squares * GEN ** WIN_TAB_AT`): for a bit `b < 6` of a path window `n < 64`, the words
+at `tabs·g^(splitTab + 64 b + n)` and `splitTabLen` past it are `splitLo b n` and `splitHi b n`.
+`walk_link` reads the first at the previous path's window and the second at this path's, into
+one value: the two windows agree above bit `b`, which is `0` there and `1` here
+(`B1/Bits/Tables.lean`'s `splitTab_tie`). -/
+def SplitTabs (rd : Reader) (tabs : E) : Prop :=
+  ∀ b < 6, ∀ n < 64, LoadHolds rd tabs (splitTab + 64 * b + n) (splitLo b n) ∧
+    LoadHolds rd tabs (splitTab + splitTabLen + 64 * b + n) (splitHi b n)
+
+/-- The split section of the exponent table at `q`. -/
+def ExpSplitTab (rd : Reader) (q : E) : Prop :=
+  ∀ b < 6, ∀ n < 64, LoadHolds rd q (winTabAt + splitTab + 64 * b + n) (splitLo b n) ∧
+    LoadHolds rd q (winTabAt + splitTab + splitTabLen + 64 * b + n) (splitHi b n)
 
 end
 end LeanVM.Guest.B1

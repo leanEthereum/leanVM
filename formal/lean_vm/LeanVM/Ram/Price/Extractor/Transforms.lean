@@ -1,7 +1,6 @@
 module
 
 public import LeanVM.Ram.Price.Kit
-public import LeanVM.Protocol.Whir.Fast.Derivative
 
 /-!
 # Price models: the transforms

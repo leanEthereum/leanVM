@@ -9,7 +9,6 @@ module
 
 public import VCVio.OracleComp.QueryTracking.RandomOracle.Basic
 public import VCVio.OracleComp.QueryTracking.QueryBound.Basic
-public import VCVio.OracleComp.Constructions.SampleableType.Measure
 public import VCVio.EvalDist.ProbabilityNotation
 import ToCslib.Probability.UniformOn
 
@@ -67,7 +66,7 @@ preserves lookups and recordings produce the same outcome distribution up to `f`
 to VCVio's `randomOracle`.
 
 For VCVio's `randomOracle` the module specialises the bounds to caches (`FreshStepBound`,
-`IsBudgetedPotential`, `prEvent_run_randomOracle_le_of_freshStepBound`) and states the
+`prEvent_run_randomOracle_le_of_freshStepBound`) and states the
 adversary-then-verifier experiment `romExperiment`: an adversary and then a verifier on the
 adversary's output run against one shared oracle from the empty cache, and
 `prEvent_romExperiment_le` bounds the probability that the verifier accepts while a bad
@@ -380,11 +379,6 @@ uniform answer at `t` is at most `Φ c + δ`. -/
 abbrev FreshStepBound (Φ : spec.QueryCache → ℝ≥0∞) (δ : ℝ≥0∞) : Prop :=
   LazyFreshStepBound (fun (c : spec.QueryCache) t ↦ c t) (fun c t u ↦ c.cacheQuery t u) Φ δ
 
-/-- A budgeted potential on random-oracle caches (`IsLazyBudgetedPotential` for
-`randomOracle`). -/
-abbrev IsBudgetedPotential (Φ : ℕ → spec.QueryCache → ℝ≥0∞) : Prop :=
-  IsLazyBudgetedPotential (fun (c : spec.QueryCache) t ↦ c t) (fun c t u ↦ c.cacheQuery t u) Φ
-
 /-- **The potential bound for `randomOracle`.** If `Φ` rises by at most `δ` per fresh query, a
 computation with at most `Q` queries, run against the lazy random oracle from `c₀`, has
 expected payoff at most `Φ c₀ + Q · δ` for every payoff bounded on reachable outcomes by `Φ` of
@@ -407,16 +401,6 @@ theorem lintegral_potential_run_randomOracle_le {α : Type}
     ∫⁻ z, Φ z.2 ∂𝒟[(simulateQ spec.randomOracle oa).run c₀] ≤ Φ c₀ + Q * δ :=
   lintegral_run_randomOracle_le_of_freshStepBound hΦ oa Q hQ c₀ (fun z ↦ Φ z.2)
     fun _ _ ↦ le_rfl
-
-/-- **Markov at one for `randomOracle`, budgeted form.** An event on reachable outcomes that
-forces `1 ≤ Φ 0` of the final cache has probability at most `Φ Q c₀`. -/
-theorem prEvent_run_randomOracle_le_of_budgeted {α : Type}
-    {Φ : ℕ → spec.QueryCache → ℝ≥0∞} (hΦ : IsBudgetedPotential Φ)
-    (oa : OracleComp spec α) (Q : ℕ) (hQ : IsTotalQueryBound oa Q)
-    (c₀ : spec.QueryCache) (ev : α → spec.QueryCache → Prop)
-    (hev : ∀ z ∈ support ((simulateQ spec.randomOracle oa).run c₀), ev z.1 z.2 → 1 ≤ Φ 0 z.2) :
-    Pr{let z ← (simulateQ spec.randomOracle oa).run c₀}[ev z.1 z.2] ≤ Φ Q c₀ :=
-  prEvent_run_le_of_budgeted randomOracle_isLazySampler hΦ oa Q hQ c₀ ev hev
 
 /-- **Markov at one for `randomOracle`.** If `Φ` rises by at most `δ` per fresh query, an event
 on reachable outcomes that forces `1 ≤ Φ` of the final cache has probability at most

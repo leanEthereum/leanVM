@@ -6,14 +6,12 @@
 
 module
 
-public import LeanVM.Guest.B1.VerifySub.H.WhirLen
-public import LeanVM.Guest.B1.VerifySub.H.TermC
-public import LeanVM.Guest.B1.VerifySub.H.Vt
-public import LeanVM.Guest.B1.Terminal.KidsDepBP
-public import LeanVM.Guest.B1.Tables.VtWordsC
-public import LeanVM.Guest.B1.Terminal.KidsDepB
-public import LeanVM.Guest.B1.KeccakGkr.VkCW
 public import LeanVM.Guest.Data.NameStrings
+public import LeanVM.Guest.B1.VerifySub.H.Kids
+public import LeanVM.Guest.B1.VerifySub.BoundsB
+import LeanVM.Guest.B1.VerifySub.H.KidsB
+import LeanVM.Guest.B1.VerifySub.H.TermCtx
+import LeanVM.Guest.B1.VerifySub.H.Runs
 
 /-!
 # `verify_sub`'s callees within their bounds

@@ -9,15 +9,19 @@ module
 public import LeanVM.Guest.B1.Digest.ValidPops
 public import LeanVM.Guest.B1.Digest.ClaimListAt
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«claim_list_digest»
-import LeanVM.Guest.Data.ValNames.«claim_list_chain»
-import LeanVM.Guest.Data.ValNames.«claim_list_chain_loop0»
-import LeanVM.Guest.Data.ValNames.«claim_list_chain_loop1»
-import LeanVM.Guest.Data.ValNames.«claim_list_last__L»
-import LeanVM.Guest.Data.ValNames.«claim_list_tail»
-import LeanVM.Guest.Data.ValNames.«list_split»
+import LeanVM.Guest.Data.ValNames.claim_list_digest
+import LeanVM.Guest.Data.ValNames.claim_list_chain
+import LeanVM.Guest.Data.ValNames.claim_list_chain_loop0
+import LeanVM.Guest.Data.ValNames.claim_list_chain_loop1
+import LeanVM.Guest.Data.ValNames.claim_list_last__L
+import LeanVM.Guest.Data.ValNames.claim_list_tail
+import LeanVM.Guest.Data.ValNames.list_split
 import LeanVM.Guest.StmtsAppend
 public import LeanVM.Guest.Data.NameStrings
+import LeanVM.Guest.B1.Common.MutePops
+import LeanVM.Guest.B1.Digest.Range
+import LeanVM.Guest.Value.Bits
+import LeanVM.Guest.Value.FieldBits
 
 /-!
 # `claim_list_digest`'s pops

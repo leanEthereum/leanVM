@@ -9,8 +9,9 @@ module
 
 public import LeanVM.Guest.Exact.Every
 public import LeanVM.Guest.Exact.Atoms
-public import LeanVM.Guest.Memory.CalleeIdx
-public import LeanVM.Guest.B1.Common.Find
+import LeanVM.Guest.Memory.CalleeIdx
+import LeanVM.Guest.B1.Common.Find
+public import LeanVM.Guest.Memory.Family
 
 /-!
 # Exact for free

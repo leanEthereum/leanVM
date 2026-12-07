@@ -7,9 +7,9 @@
 
 module
 
-public import LeanVM.Guest.Memory.StaticCut
-public import LeanVM.Guest.Memory.Family
 public import LeanVM.Guest.Data.NameStrings
+public import LeanVM.Guest.Memory.StaticRun
+public import LeanVM.Guest.Memory.Alloc
 
 /-!
 # The loops' checks

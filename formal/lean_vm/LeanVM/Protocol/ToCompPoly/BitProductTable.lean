@@ -7,7 +7,6 @@
 
 module
 
-import LeanVM.Protocol.ToCompPoly.Multilinear
 public import CompPoly.Multilinear.Basic
 
 /-!

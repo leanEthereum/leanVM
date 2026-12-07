@@ -73,9 +73,6 @@ theorem poisW_conv (a b : ℝ≥0) (s : ℕ) :
   refine Finset.sum_congr rfl fun i hi => ?_
   have his : i ≤ s := Nat.lt_succ_iff.mp (Finset.mem_range.mp hi)
   rw [Nat.cast_choose ℝ his]
-  have h1 : (0 : ℝ) < (i.factorial : ℝ) := by positivity
-  have h2 : (0 : ℝ) < ((s - i).factorial : ℝ) := by positivity
-  have h3 : (0 : ℝ) < (s.factorial : ℝ) := by positivity
   rw [neg_add, Real.exp_add]
   field_simp
 
@@ -222,7 +219,7 @@ theorem le_poisList_of_le {G H : (ι → ℕ) → ℝ≥0∞} (a : ℝ≥0) (ls 
     (h : ∀ k, G k ≤ H k) : ∀ k, G k ≤ poisList a ls H k := by
   induction ls generalizing H with
   | nil => exact h
-  | cons l ls ih =>
+  | cons l _ ih =>
       have hmono : Monotone (pois a l H) := fun k k' hk =>
         tsum_le_tsum fun _ => by gcongr; exact hH (add_le_add_left hk _)
       exact ih hmono fun k => le_trans (h k) (le_pois a l hH k)
@@ -302,6 +299,14 @@ theorem CountGood.poisIID {G : (ι → ℕ) → ℝ≥0∞} (hG : CountGood G) (
 
 /-! ### The chord: a Bernoulli coin is below a Poisson coordinate of the same mean -/
 
+/-- The step of the increment inductions (`good_incr`, `good_cross_point`): two inequalities
+added, both sides carrying `c + d`. -/
+private theorem add_le_add_cross {a b c d e f : ℝ≥0∞} (h₁ : c + a ≤ e + d) (h₂ : d + b ≤ c + f) :
+    a + b + (c + d) ≤ e + f + (c + d) :=
+  calc a + b + (c + d) = (c + a) + (d + b) := by ring
+    _ ≤ (e + d) + (c + f) := add_le_add h₁ h₂
+    _ = e + f + (c + d) := by ring
+
 theorem good_incr {G : (ι → ℕ) → ℝ≥0∞} (hG : CountGood G) (k : ι → ℕ) (l : ι) :
     ∀ n, G (k + Pi.single l n) + G (k + Pi.single l 1) ≤ G (k + Pi.single l (n + 1)) + G k
   | 0 => by simp [add_comm]
@@ -309,15 +314,9 @@ theorem good_incr {G : (ι → ℕ) → ℝ≥0∞} (hG : CountGood G) (k : ι �
       have ih := good_incr hG k l n
       have hc := hG.convex (k + Pi.single l n) l
       simp only [add_assoc, ← Pi.single_add] at hc
-      have hfin : G (k + Pi.single l n) + G (k + Pi.single l (n + 1)) ≠ ⊤ :=
+      have hfin : G (k + Pi.single l (n + 1)) + G (k + Pi.single l n) ≠ ⊤ :=
         ENNReal.add_ne_top.2 ⟨hG.ne_top _, hG.ne_top _⟩
-      refine (ENNReal.add_le_add_iff_right hfin).1 ?_
-      calc G (k + Pi.single l (n + 1)) + G (k + Pi.single l 1) + (G (k + Pi.single l n) + G (k + Pi.single l (n + 1)))
-          = (G (k + Pi.single l (n + 1)) + G (k + Pi.single l (n + 1))) +
-            (G (k + Pi.single l n) + G (k + Pi.single l 1)) := by ring
-        _ ≤ (G (k + Pi.single l (n + 1 + 1)) + G (k + Pi.single l n)) +
-            (G (k + Pi.single l (n + 1)) + G k) := add_le_add hc ih
-        _ = _ := by ring
+      exact (ENNReal.add_le_add_iff_right hfin).1 (add_le_add_cross hc ih)
 
 theorem good_chord_point {G : (ι → ℕ) → ℝ≥0∞} (hG : CountGood G) (k : ι → ℕ) (l : ι) :
     ∀ n : ℕ, G k + (n : ℝ≥0∞) * G (k + Pi.single l 1) ≤ G (k + Pi.single l n) + (n : ℝ≥0∞) * G k
@@ -357,14 +356,7 @@ theorem good_cross_point {G : (ι → ℕ) → ℝ≥0∞} (hG : CountGood G) (k
       rw [e1, e2, e3] at hs
       have hfin : G (k + Pi.single l 1 + Pi.single j n) + G (k + Pi.single j n) ≠ ⊤ :=
         ENNReal.add_ne_top.2 ⟨hG.ne_top _, hG.ne_top _⟩
-      refine (ENNReal.add_le_add_iff_right hfin).1 ?_
-      calc G (k + Pi.single j (n + 1)) + G (k + Pi.single l 1) +
-            (G (k + Pi.single l 1 + Pi.single j n) + G (k + Pi.single j n))
-          = (G (k + Pi.single l 1 + Pi.single j n) + G (k + Pi.single j (n + 1))) +
-            (G (k + Pi.single j n) + G (k + Pi.single l 1)) := by ring
-        _ ≤ (G (k + Pi.single l 1 + Pi.single j (n + 1)) + G (k + Pi.single j n)) +
-            (G (k + Pi.single l 1 + Pi.single j n) + G k) := add_le_add hs ih
-        _ = _ := by ring
+      exact (ENNReal.add_le_add_iff_right hfin).1 (add_le_add_cross hs ih)
 
 theorem good_cross {G : (ι → ℕ) → ℝ≥0∞} (hG : CountGood G) (a : ℝ≥0) {l j : ι} (hlj : l ≠ j) (k : ι → ℕ) :
     pois a j G k + G (k + Pi.single l 1) ≤ pois a j G (k + Pi.single l 1) + G k := by
@@ -590,7 +582,6 @@ theorem fresh_le_poisIID (U : Finset V) (hU : UniformIndex idx U) {F : (ι → �
 theorem one_sub_add_mul_one_sub {lam w : ℝ≥0∞} (hlam : lam ≤ 1) (hw : w ≤ 1) :
     (1 - lam) + lam * (1 - w) = 1 - lam * w := by
   have hl : lam ≠ ⊤ := ne_top_of_le_ne_top ENNReal.one_ne_top hlam
-  have hw' : w ≠ ⊤ := ne_top_of_le_ne_top ENNReal.one_ne_top hw
   have hlw : lam * w ≤ 1 := mul_le_one' hlam hw
   rw [← ENNReal.toReal_eq_toReal_iff' (by finiteness) (by finiteness), ENNReal.toReal_add (by finiteness) (by finiteness),
     ENNReal.toReal_sub_of_le hlam ENNReal.one_ne_top, ENNReal.toReal_mul, ENNReal.toReal_sub_of_le hw ENNReal.one_ne_top,

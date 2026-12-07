@@ -7,15 +7,24 @@
 
 module
 
-public import LeanVM.Guest.CoreMode.Fn.child_claim_list_mono.ResMR
-public import LeanVM.Guest.EndExecCoreLink
+import LeanVM.Guest.CoreMode.Fn.child_claim_list_mono.ResMR
 import LeanVM.Guest.ValRef
 public import LeanVM.Guest.GuestConst
 import LeanVM.Guest.Data.Consts
-import LeanVM.Guest.Data.ValNames.«child_claim_list_mono_last__L»
+import LeanVM.Guest.Data.ValNames.child_claim_list_mono_last__L
 import LeanVM.Guest.Data.ValNames.child_claim_list_mono_loop0
 import LeanVM.Guest.Data.ValNames.child_claim_list_mono_loop1
 public import LeanVM.Guest.Data.NameStrings
+public import LeanVM.Guest.CoreMode.Fn.child_claim_list_mono.ResM
+import LeanVM.Guest.CoreMode.Fam.ResA
+import LeanVM.Guest.EndExecW
+import LeanVM.Guest.CoreMode.CoreLink
+import LeanVM.Guest.CoreMode.HeapCRun
+import LeanVM.Guest.B1.Digest.MonoLasts
+import LeanVM.Guest.B1.Digest.ClaimList
+import LeanVM.Guest.B1.Digest.Range
+import Clean.Circuit.Explicit
+import Mathlib.RingTheory.SimpleRing.Principal
 
 /-!
 # The ghost family, sound
@@ -73,7 +82,7 @@ theorem ml_inst {r : Ref} (hr : r.Ok) (hO : MonoOk) {I : Inst}
       refMem r.img (a + 5) = σ (V.n (valf% «child_claim_list_mono_last» "limit_g")) ∧
       ∀ x, mlSub fn x = true → x.Holds (setG σ [refMem r.img (a + 2)]) := by
   obtain ⟨k, rfl, hk1, hk17, hkn⟩ := mlK_spec hk
-  have hfn : f = mlNames.getD k 0 := by rw [hkn, find_name' hf]
+  have hfn : f = mlNames.getD k 0 := by rw [hkn, Program.id_of_find? hf]
   have hmem : f ∈ mlNames := by
     rw [hfn, List.getD_eq_getElem?_getD, List.getElem?_eq_getElem (by simpa [mlNames] using hk17)]
     exact List.getElem_mem _
@@ -228,7 +237,7 @@ theorem cm_inst {r : Ref} (hr : r.Ok) (hO : MonoOk) {I : Inst}
       ((f = fn_idx% «child_claim_list_mono_loop0» ∧ m = guest_const% CLAIM_BIG) ∨
         (f = fn_idx% «child_claim_list_mono_loop1» ∧ m = guest_const% CLAIM_GROUP)) := by
     have hm := cmK_spec hk
-    rw [find_name' hf] at hm
+    rw [Program.id_of_find? hf] at hm
     simp only [CoreMode.Own.child_claim_list_mono.cmLoops, List.mem_cons, List.not_mem_nil, or_false,
       Prod.mk.injEq] at hm
     rcases hm with ⟨h0, rfl⟩ | ⟨h1, rfl⟩

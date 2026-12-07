@@ -6,9 +6,10 @@
 
 module
 
-public import LeanVM.Guest.Memory.GuestMem
+import LeanVM.Guest.Memory.GuestMem
 public import LeanVM.Guest.Memory.SizeTotal
 public import LeanVM.Guest.Data.NameStrings
+public import LeanVM.Guest.CoreData
 
 /-!
 # No function of the guest calls `main`

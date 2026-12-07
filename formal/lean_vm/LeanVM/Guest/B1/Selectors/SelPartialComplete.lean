@@ -10,7 +10,10 @@ module
 
 public import LeanVM.Guest.B1.Selectors.SelPartial
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«sel_partial_nibble__L»
+import LeanVM.Guest.Data.ValNames.sel_partial_nibble__L
+import LeanVM.Guest.B1.Tables.Basic
+import Mathlib.Data.List.GetD
+import Mathlib.Logic.Equiv.PartialEquiv
 
 /-!
 # `sel_partial_nibble` is complete
@@ -26,7 +29,7 @@ the tables in memory (`eqLevels_getD`, `gTable_getD`).
 namespace LeanVM.Guest.B1.Tables
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
-open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
+open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Verifier
 open Finset
 
 @[expose] public section
@@ -91,8 +94,10 @@ theorem spVal_zero {w : ℕ} (P zs zs1 gl : List E) {k : ℕ}
   have := Nat.one_le_two_pow (n := w)
   have h5 : ¬ k < 5 := by rcases hk with h | h <;> simp only [spC, spP] at h <;> omega
   unfold spVal
-  simp only [h5, ↓reduceIte]
-  split_ifs <;> first | rfl | omega
+  rw [ite_neg' h5]
+  rcases hk with h | h
+  · rw [ite_neg' (by omega), ite_pos' h]
+  · rw [ite_pos' h]
 
 theorem spVal_last {w : ℕ} (P zs zs1 gl : List E) : spVal w P zs zs1 gl (spR w) = 0 :=
   spVal_zero P zs zs1 gl (Or.inr (by simp only [spR]; omega))

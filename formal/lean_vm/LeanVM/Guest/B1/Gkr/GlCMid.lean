@@ -8,11 +8,15 @@
 module
 
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«gkr_layer__L»
-import LeanVM.Guest.Data.ValNames.«gkr_layer__L0_L0»
+import LeanVM.Guest.Data.ValNames.gkr_layer__L
+import LeanVM.Guest.Data.ValNames.gkr_layer__L0_L0
 public import LeanVM.Guest.B1.Gkr.GlT
 public import LeanVM.Guest.B1.Sumcheck.Gkr
 public import LeanVM.Guest.B1.Gkr.EvalC
+import LeanVM.Guest.B1.Tables.Basic
+import LeanVM.Guest.Value.Bits
+import Mathlib.Data.List.GetD
+import Mathlib.Logic.Equiv.PartialEquiv
 
 /-!
 # A radix-four layer's middle, completely

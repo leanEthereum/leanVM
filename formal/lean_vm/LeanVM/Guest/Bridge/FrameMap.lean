@@ -7,8 +7,11 @@
 module
 
 public import LeanVM.Guest.Bridge.RefTrace
-public import LeanVM.Guest.B2C.B2Final
+import LeanVM.Guest.B2C.B2Final
 public import LeanVM.Guest.Data.NameStrings
+public import LeanVM.Guest.Memory.HonestX
+public import LeanVM.Guest.B2C.CplSpec
+import LeanVM.Guest.B2C.FrameAll
 
 /-!
 # The frame-to-instance map

@@ -6,15 +6,24 @@
 
 module
 
-public import LeanVM.Guest.EndExecCoreRes
-public import LeanVM.Guest.EndExecCoreSt
+import LeanVM.Guest.EndExecCoreRes
+import LeanVM.Guest.EndExecCoreSt
 public import LeanVM.Guest.CoreMode.Fn.keccak_layer.ResStP
 public import LeanVM.Guest.CoreMode.Fn.keccak_layer.ResStB
-public import LeanVM.Guest.CoreMode.Fn.keccak_layer.ResStL
+import LeanVM.Guest.CoreMode.Fn.keccak_layer.ResStL
 public import LeanVM.Guest.CoreMode.Fn.keccak_layer.Data
 public import LeanVM.Guest.CoreMode.Fn.keccak_layer.Fam
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«keccak_layer__L»
+import LeanVM.Guest.Data.ValNames.keccak_layer__L
+public import LeanVM.Guest.EndExecCoreFn
+import LeanVM.Guest.CoreMode.Fam.MonoChain
+import LeanVM.Guest.CoreMode.Fam.ResF
+import LeanVM.Guest.EndExecW
+import LeanVM.Guest.CoreMode.Fam.RefAll
+import LeanVM.Guest.CoreMode.HeapCRun
+import LeanVM.Guest.B1.KeccakGkr.LayerCLift1
+import Clean.Circuit.Basic
+import Std.Tactic.BVDecide.Normalize.Prop
 
 namespace LeanVM.Guest.EndExec
 
@@ -39,7 +48,7 @@ theorem layCur_inst {r : Ref} (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts cor
     · exact ⟨0, by decide, h0, (Option.some.inj hv).symm⟩
     · exact ⟨1, by decide, h1, (Option.some.inj hv).symm⟩
   obtain ⟨first, hfi, hname, rfl⟩ := hn
-  have hf' : f = B1.VerifySub.layerName first := by rw [← find_name' hf, hname]
+  have hf' : f = B1.VerifySub.layerName first := by rw [← Program.id_of_find? hf, hname]
   subst hf'
   obtain ⟨fL, hfL, hbL, -⟩ := LeanVM.Guest.B1.VerifySub.layer_fn hfi
   obtain rfl : fn = fL := Option.some.inj (hf.symm.trans hfL)

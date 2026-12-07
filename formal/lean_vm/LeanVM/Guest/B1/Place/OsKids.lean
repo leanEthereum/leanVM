@@ -10,7 +10,7 @@ module
 
 public import LeanVM.Guest.Memory.Uniform
 /-!
-# Callees in sequence (TRIAGE #36)
+# Callees in sequence
 
 * `os_kids_block`: calls each complete on the words `Lk` are `KidsFromIn` from any `b`, by one
   layout, claiming nothing.
@@ -23,7 +23,7 @@ public import LeanVM.Guest.Memory.Uniform
 
 namespace LeanVM.Guest.B1
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Memory
 open LeanVM.Guest.B1.Main (Layout MemL RegionL)
 
 @[expose] public section

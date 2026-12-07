@@ -7,8 +7,11 @@
 module
 
 public import LeanVM.Protocol.Extraction.AS.TopC
+public import LeanVM.Protocol.EndToEnd.Sound.SkelPairs
+public import LeanVM.Protocol.Extraction.Fast.AfterRoot
 public import LeanVM.Protocol.Extraction.Fast.RunVec
 public import LeanVM.Protocol.EndToEnd.Complete.Flushes
+import LeanVM.Protocol.EndToEnd.Complete.Public
 
 /-!
 # The extractor on the lite layout
@@ -16,9 +19,9 @@ public import LeanVM.Protocol.EndToEnd.Complete.Flushes
 The opcode tables carry their constraints as functions, which the cost machine does not hold, so
 the full layout is not built: the body's skeleton depends on the layout only through its sizes,
 the tables' log-heights and the push side's depth, computed from the tables' widths and push
-counts as constants (`tableWidthsL`, `pushCountsL`). `extractL` is `extractP` on the lite layout
-(`Fast.LayoutLite`), its candidate run the indexed runner (`Fast.candidateRunner`); it is
-`extractP` (`extractL_eq`).
+counts as constants (`tableWidthsL`, `pushCountsL`), on the lite layout (`Fast.LayoutLite`): the
+sizes' and the body's decoders (`decSizesL`, `decBodyL`), the body's skeleton (`skBodyL`) and the
+roots' words (`wordsGo`).
 -/
 
 namespace LeanVM.Extraction.AS
@@ -80,14 +83,14 @@ theorem logRows_pushBlocks : ∀ (ts : List Table) (hs ns : List ℕ), hs.length
 
 /-- The body's skeleton on the lite layout. -/
 def skBodyL (lay : LayoutLite) (ρ : ℕ) : List Op :=
-  skCommitStack lay.stackLog ρ ++ skOod lay.stackLog ++
+  skCommitStack lay.stackLog ρ lay.stackLanes ++ skOod lay.stackLog ++
     (skBus (pushDepthL lay.logMemory lay.logBytecode lay.tableLogHeights) ++
       skTablePhaseL lay.tableLogHeights ++ [.sample] ++ skKeccak (kLen lay.tableLogHeights)) ++
     skRing ++ ([.sample] ++ skWhir lay.stackLog ρ)
 
 /-- The body's skeleton before the opening's trace, on the lite layout. -/
 def skBodyHeadL (lay : LayoutLite) (ρ : ℕ) : List Op :=
-  skCommitStack lay.stackLog ρ ++ skOod lay.stackLog ++
+  skCommitStack lay.stackLog ρ lay.stackLanes ++ skOod lay.stackLog ++
     (skBus (pushDepthL lay.logMemory lay.logBytecode lay.tableLogHeights) ++
       skTablePhaseL lay.tableLogHeights ++ [.sample] ++ skKeccak (kLen lay.tableLogHeights)) ++
     skRing ++ [.sample]
@@ -112,25 +115,29 @@ theorem skFront_built {bytecode : List K} {lm : ℕ} {rows : List ℕ} {layout :
         simp only [List.length_zipWith, tableLogFloors]
         omega), pushCountsL_eq]
 
-/-- The announced sizes' checks, on the lite layout. -/
-def sizesOfL (bytecode : List K) (announced : List E) : Option (LayoutLite × ℕ) :=
+/-- `sizesOfL`, from the bytecode's length. -/
+def sizesOfN (length : ℕ) (announced : List E) : Option (LayoutLite × ℕ) :=
   if (announced.all fun value ↦ value.limb 1 = 0) then
     let logMemory := kToNat ((announced.headD 0).limb 0)
     let tableRows := ((announced.drop 1).take tables.length).map fun value ↦ kToNat (value.limb 0)
     let logInverseRate := kToNat ((announced.getLastD 0).limb 0)
     if 1 ≤ logInverseRate ∧ logInverseRate ≤ 4 then
-      (buildLayoutLite bytecode logMemory tableRows).bind fun layout ↦
+      (layoutOfLength length logMemory tableRows).bind fun layout ↦
         if Whir.minLogStack ≤ layout.stackLog ∧ layout.stackLog ≤ Whir.maxLogStack then
           some (layout, logInverseRate)
         else none
     else none
   else none
 
+/-- The announced sizes' checks, on the lite layout. -/
+def sizesOfL (bytecode : List K) (announced : List E) : Option (LayoutLite × ℕ) :=
+  sizesOfN bytecode.length announced
+
 theorem sizesOfL_eq (bytecode : List K) (announced : List E) :
     sizesOfL bytecode announced = (sizesOf bytecode announced).map fun a ↦ (layoutLite a.1, a.2) := by
-  unfold sizesOfL sizesOf
+  unfold sizesOfL sizesOfN sizesOf
   dsimp only
-  rw [buildLayoutLite_eq]
+  rw [← buildLayoutLite, buildLayoutLite_eq]
   split_ifs
   · rcases buildLayout bytecode _ _ with _ | layout
     · rfl
@@ -189,14 +196,14 @@ def laneRows (n i : ℕ) (lv : Array (List K)) (h w : ℕ) : AV :=
   Array.ofFn fun v : Fin n ↦ laneRow i lv h w v
 
 /-- The longest lookup of the roots' leaves: a node's `64` bytes, a leaf's `8w`. -/
-def capOf : List (Digest256 × ℕ × ℕ) → ℕ
+def capOf : List (Digest256 × ℕ × ℕ × ℕ) → ℕ
   | [] => 64
   | x :: xs =>
     let c := capOf xs
-    max (8 * x.2.2) c
+    max (8 * x.2.2.1) c
 
-theorem le_capOf : ∀ (roots : List (Digest256 × ℕ × ℕ)) (x : Digest256 × ℕ × ℕ), x ∈ roots →
-    max 64 (8 * x.2.2) ≤ capOf roots
+theorem le_capOf : ∀ (roots : List (Digest256 × ℕ × ℕ × ℕ)) (x : Digest256 × ℕ × ℕ × ℕ), x ∈ roots →
+    max 64 (8 * x.2.2.1) ≤ capOf roots
   | [], _, h => absurd h List.not_mem_nil
   | y :: ys, x, h => by
     have h64 : 64 ≤ capOf ys := by
@@ -208,101 +215,40 @@ theorem le_capOf : ∀ (roots : List (Digest256 × ℕ × ℕ)) (x : Digest256 �
     · have := le_capOf ys x h; simp only [capOf]; omega
 
 /-- A root's leaves, read through the roots' shared index `I`. -/
-def leavesAt (I : SortedMap (List UInt64 × ℕ) Hits) (x : Digest256 × ℕ × ℕ) : Array (List K) :=
-  Fast.leavesIn I x.2.2 x.2.1 x.1
+def leavesAt (I : SortedMap (List UInt64 × ℕ) Hits) (x : Digest256 × ℕ × ℕ × ℕ) : Array (List K) :=
+  Fast.leavesIn I x.2.2.1 x.2.1 x.1
 
 /-- Root `i`'s word, column by column. -/
-def wordArrOf (μ R : ℕ) (I : SortedMap (List UInt64 × ℕ) Hits) (i : ℕ) (x : Digest256 × ℕ × ℕ) : AV :=
-  laneRows (2 ^ ((lvC μ R i).1 + (lvC μ R i).2.1)) i (leavesAt I x) x.2.1 x.2.2
+def wordArrOf (μ R : ℕ) (I : SortedMap (List UInt64 × ℕ) Hits) (i : ℕ) (x : Digest256 × ℕ × ℕ × ℕ) : AV :=
+  laneRows (2 ^ ((lvC μ R i).1 + (lvC μ R i).2.1)) i (leavesAt I x) x.2.1 x.2.2.1
 
 /-- Every root's word from root `i` on. -/
 def wordsGo (μ R : ℕ) (I : SortedMap (List UInt64 × ℕ) Hits) :
-    ℕ → List (Digest256 × ℕ × ℕ) → List AV
+    ℕ → List (Digest256 × ℕ × ℕ × ℕ) → List AV
   | _, [] => []
   | i, x :: xs => wordArrOf μ R I i x :: wordsGo μ R I (i + 1) xs
 
 theorem wordsGo_eq (μ R : ℕ) (I : SortedMap (List UInt64 × ℕ) Hits) :
-    ∀ (roots : List (Digest256 × ℕ × ℕ)) (i : ℕ),
+    ∀ (roots : List (Digest256 × ℕ × ℕ × ℕ)) (i : ℕ),
       wordsGo μ R I i roots = roots.mapIdx fun j x ↦ wordArrOf μ R I (j + i) x
   | [], _ => rfl
   | x :: xs, i => by
     rw [wordsGo, List.mapIdx_cons, wordsGo_eq μ R I xs (i + 1), Nat.zero_add]
-    congr 1
-    refine List.mapIdx_eq_mapIdx_iff.mpr fun j _ ↦ ?_
+    refine congrArg (_ :: ·) (List.mapIdx_eq_mapIdx_iff.mpr fun j _ ↦ ?_)
     rw [Nat.add_right_comm, Nat.add_assoc]
 
 /-- **One index for every root**: at the roots' longest lookup, the words are the per-root ones. -/
 theorem wordsGo_zero (μ R : ℕ) (qs : List (PermutationQuery KeccakState × KeccakState))
-    (roots : List (Digest256 × ℕ × ℕ)) :
+    (roots : List (Digest256 × ℕ × ℕ × ℕ)) :
     wordsGo μ R (transcriptIndex qs (capOf roots)) 0 roots = wordsC μ R qs roots := by
   rw [wordsGo_eq]
   unfold wordsC
   refine List.mapIdx_eq_mapIdx_iff.mpr fun i hi ↦ ?_
   have hl : leavesAt (transcriptIndex qs (capOf roots)) roots[i] =
-      Fast.leavesOf qs roots[i].2.2 roots[i].2.1 roots[i].1 :=
+      Fast.leavesOf qs roots[i].2.2.1 roots[i].2.1 roots[i].1 :=
     leavesIn_transcriptIndex qs _ _ (le_capOf roots _ (List.getElem_mem hi)) _
   unfold wordArrOf laneRows laneRow
   rw [hl, Nat.add_zero]
-
-/-- **The extractor's finish on the lite layout**, its candidate run the indexed runner. -/
-def finishL (prog : LeanIsaProgram) (input : PublicInput)
-    (qs : List (PermutationQuery KeccakState × KeccakState))
-    (r : (Bool × ((LayoutLite × ℕ) × WhirTrace)) × VerifierProgramState) :
-    Option (Execution prog) :=
-  if laneBits ≤ r.1.2.1.1.stackLog ∧ 2 ^ (r.1.2.1.1.stackLog - laneBits) ≤
-      2 ^ ((lvC r.1.2.1.1.stackLog r.1.2.1.2 0).1 + (lvC r.1.2.1.1.stackLog r.1.2.1.2 0).2.1) then
-    (descendTraceC r.1.2.1.1.stackLog r.1.2.1.2
-      (wordsGo r.1.2.1.1.stackLog r.1.2.1.2 (transcriptIndex qs (capOf r.2.roots)) 0 r.2.roots)
-      r.1.2.2 0).bind fun T ↦
-    if T.1 = laneBits then
-      candidateRunner prog input r.1.2.1.1 (stackA r.1.2.1.1.stackLog T.2)
-    else none
-  else none
-
-theorem finishL_eq (prog : LeanIsaProgram) (input : PublicInput)
-    (qs : List (PermutationQuery KeccakState × KeccakState)) (L : Layout) (ρ : ℕ) (tr : WhirTrace)
-    (s : VerifierProgramState) :
-    finishL prog input qs ((true, ((layoutLite L, ρ), tr)), s) =
-      finishC prog input qs ((true, ((L, ρ), tr)), s) := by
-  unfold finishL finishC
-  dsimp only
-  rw [candidateRunner_eq, candidateExecutionFast_eq, wordsGo_zero]
-  rfl
-
-/-- **The agreement-set extractor on the lite layout.** -/
-def extractL (prog : LeanIsaProgram) (input : PublicInput)
-    (qs : List (PermutationQuery KeccakState × KeccakState)) (π : Proof) :
-    Option (Execution prog) :=
-  let M := fwdIndex qs
-  let F := fwdF M
-  (seedWithHash (KeccakHash.keccak256With F) F (bytecodeWords prog)
-    (publicInputDigest input)).bind fun seed ↦
-  (skelReplayP F skSizes (startState π seed)).bind fun r₁ ↦
-  (decSizesL (bytecodeWords prog) r₁.1).bind fun a ↦
-  (skelReplayP F (skBodyL a.1 a.2) r₁.2).bind fun r₂ ↦
-  (decBodyL a.1 a.2 r₂.1).bind fun tr ↦
-  finishL prog input qs ((true, (a, tr)), r₂.2)
-
-theorem extractL_eq (prog : LeanIsaProgram) (input : PublicInput)
-    (qs : List (PermutationQuery KeccakState × KeccakState)) (π : Proof) :
-    extractL prog input qs π = extractP prog input qs π := by
-  unfold extractL extractP
-  dsimp only
-  refine congrArg _ (funext fun seed ↦ congrArg _ (funext fun r₁ ↦ ?_))
-  rw [decSizesL_eq]
-  rcases ha : decSizesP (bytecodeWords prog) r₁.1 with _ | a
-  · rfl
-  · obtain ⟨lm, rows, hb⟩ := built_of_sizesOf (Option.bind_eq_some_iff.mp ha).choose_spec.2
-    simp only [Option.map_some, Option.bind_some]
-    rw [← skBody_built hb]
-    refine congrArg _ (funext fun r₂ ↦ ?_)
-    rw [← decBodyP_built hb]
-    refine congrArg _ (funext fun tr ↦ ?_)
-    exact finishL_eq _ _ _ _ _ _ _
-
-/-- **The agreement-set extractor on the lite layout**, on the adversary's transcript. -/
-def transcriptExtractorL : StraightLineExtractor :=
-  fun prog input T π ↦ extractL prog input (permutationQueries T) π
 
 end
 end LeanVM.Extraction.AS

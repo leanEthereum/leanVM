@@ -1,6 +1,11 @@
 module
 
-public import LeanVM.Guest.Mode.SoundOp
+import LeanVM.Guest.Mode.SoundOp
+public import LeanVM.Guest.Mode.Sem
+public import LeanVM.Prover.ExecuteHint
+import LeanVM.Guest.Mode.SoundStep
+import LeanVM.Prover.ExecuteOp
+import LeanVM.Parameters.Field
 /-!
 # One hint of the walk is sound
 

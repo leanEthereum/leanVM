@@ -11,8 +11,11 @@ module
 public import LeanVM.Guest.EndExecX
 public import LeanVM.Guest.Mode.ResFam
 public import LeanVM.Guest.B2C.CplSpec
-public import LeanVM.Guest.Bridge.FrameMap
+import LeanVM.Guest.Bridge.FrameMap
 public import LeanVM.Guest.Data.NameStrings
+import LeanVM.Guest.EndExecEntry
+import LeanVM.Guest.ExecDecodable
+import LeanVM.Guest.Bytecode
 
 /-!
 # The residuals at the honest frames

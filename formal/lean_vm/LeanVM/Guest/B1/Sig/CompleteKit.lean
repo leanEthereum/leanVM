@@ -7,9 +7,10 @@
 
 module
 
-public import LeanVM.Guest.B1.Sig.WotsCongr
-public import LeanVM.Guest.B1.Sig.MerkleComplete
 public import LeanVM.Guest.B2C.KernelList
+public import LeanVM.Guest.B1.Sig.KMsgComplete
+import LeanVM.Guest.B1.Sig.WotsComplete
+import Mathlib.Logic.Equiv.PartialEquiv
 
 /-!
 # A kit for completeness

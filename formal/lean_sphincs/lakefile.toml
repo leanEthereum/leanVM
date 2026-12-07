@@ -11,6 +11,12 @@ relaxedAutoImplicit = false
 weak.linter.unusedSectionVars = false
 # `[Params]` has no free variables, which `linter.concreteInstances` would reject.
 weak.linter.concreteInstances = false
+# Batteries' `unreachableTactic` and `unnecessarySeqFocus` linters, which run interpreted, replaced by
+# the core's compiled copies of them.
+weak.linter.unreachableTactic = false
+weak.linter.unnecessarySeqFocus = false
+linter.extra.unreachableTactic = true
+linter.extra.unnecessarySeqFocus = true
 
 # The statement: definitions and end statements only (`Statement/`).
 [[require]]
@@ -38,12 +44,12 @@ rev = "v4.36.0"
 [[require]]
 name = "VCVio"
 git = "https://github.com/Verified-zkEVM/VCVio.git"
-rev = "f1e63c780de398fb62206dd5890f27e1ad64e0e6"
+rev = "de1c84d6a948a3f7f6b379d94dd4358904188b34"
 
 [[require]]
 name = "PolyFun"
 git = "https://github.com/Verified-zkEVM/PolyFun"
-rev = "528b3b1fda285487e55704409bd1b058dc18fcad"
+rev = "7f64d8b21a0e52d5f84b1a9477e9e65e44edf429"
 
 # The bridge from upstream's model to the statement, and the end theorem.
 [[lean_lib]]
@@ -54,8 +60,11 @@ name = "FORS"
 # `FORS.lean` imports every module; `FORS/Axioms.lean` checks their axioms.
 roots = ["FORS", "FORS.Axioms"]
 
-# The crates' known answers (EthLib vectors, leanSPHINCS's KAT) against the statement's key
-# generation, signer and verifier, compiled (cli/SignatureKat.lean); not a default target.
+# The crates' known answers on the statement's schemes, compiled (cli/SignatureKat.lean):
+# leanSPHINCS's EthLib `key_gen`, `sign` and `verify` cases and its known answer on its key
+# generation, signer and verifier, and leanXMSS's known answer on its verifier, public parameter and
+# one-time signer. Not a default target, and no gate runs it: the gate's `scheme-vectors`
+# (`lean_vm`) checks both schemes' verifiers and leanXMSS's signer's side.
 [[lean_exe]]
 name = "signature-kat"
 root = "SignatureKat"

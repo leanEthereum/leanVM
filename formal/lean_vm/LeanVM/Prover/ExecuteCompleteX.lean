@@ -2,6 +2,7 @@ module
 
 public import LeanVM.Prover.ExecuteComplete
 public import Statement.LeanVm
+import LeanVM.Prover.ExecuteSound
 
 /-!
 # The executor's execution commits no more than the reference

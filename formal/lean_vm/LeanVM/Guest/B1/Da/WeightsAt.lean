@@ -7,17 +7,26 @@
 
 module
 
-public import LeanVM.Guest.B1.Da.FlatGO
-public import LeanVM.Guest.B1.Da.ExpAt
-public import LeanVM.Guest.B1.Da.VecAt
-public import LeanVM.Guest.B1.Da.OffAt
+import LeanVM.Guest.B1.Da.ExpAt
+import LeanVM.Guest.B1.Da.VecAt
+import LeanVM.Guest.B1.Da.OffAt
 public import LeanVM.Guest.B1.Da.DvHonest
 public import LeanVM.Guest.B1.Da.VectorMath
-public import LeanVM.Guest.B1.Da.VerifyChk
+import LeanVM.Guest.B1.Da.VerifyChk
 public import LeanVM.Guest.Data.NameStrings
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«da_weights»
+import LeanVM.Guest.Data.ValNames.da_weights
 import LeanVM.Guest.StmtsAppend
+public import LeanVM.Guest.B1.KeccakGkr.FlatGB
+import LeanVM.Guest.B1.Da.FlatOut
+public import LeanVM.Guest.B1.Da.VecCChk
+public import LeanVM.Guest.B1.Da.HonestDefs
+public import LeanVM.Guest.Memory.LiftPure
+public import LeanVM.Guest.B1.Da.VerifyDefs
+public import LeanVM.Guest.B1.Da.Expand
+import LeanVM.Guest.B1.Da.FacAt
+import LeanVM.Guest.Value.Bits
+import Mathlib.Data.List.GetD
 
 /-!
 # The weights, completely
@@ -31,6 +40,97 @@ import LeanVM.Guest.StmtsAppend
 * `ws_completeAtB`: `da_weights` is complete, placed, within its frame, its buffer and its
   expansions' frames.
 -/
+
+/-!
+# Placed callees, returned buffers
+
+`da_weights` holds pointers into its callees' frames (`completeAt_flatGB`: its own buffers'
+words depend on the callees' frame pointers), and returns its buffer and theirs to `da_verify`.
+
+* `completeAt_flatGOutB`: `completeAt_flatGB` returning words of the frame pointers and, as its
+  layout, its own buffers and its callees' returned buffers (`Res (rets fp fps) (bufL … ++
+  takenOuts …)`), the callees' layout a permutation of those and the rest (`kidsFromIn_of_kidsGB`).
+-/
+
+namespace LeanVM.Guest.B1
+
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
+open LeanVM.Guest.B1.Main (Layout MemL RegionL)
+
+@[expose] public section
+
+variable {fs : FnId → ℕ} {cert : FnId → V → ℕ}
+
+theorem takenOuts_eq_outsL : ∀ (ks : List Kid) (outs : List (List E × Layout)),
+    takenOuts ks outs = outsL ks outs
+  | _ :: ks, _ :: os => by simp only [takenOuts, outsL, takenOuts_eq_outsL ks os]
+  | [], _ => by simp [takenOuts, outsL]
+  | _ :: _, [] => by simp [takenOuts, outsL]
+
+/-- **`completeAt_flatGB` returning its buffers**: its words `rets fp fps` and, as its layout, its
+own buffers and its callees' returned buffers. -/
+theorem completeAt_flatGOutB {f : FnId} {fn : Fn} (hf : coreProgram.find? f = some fn)
+    (hl : coreProgram.loop f = false) (κ : ℕ) (Lin : Layout) (args : List E)
+    (rets : ℕ → List ℕ → List E) (Res : List E → Layout → Prop)
+    {pre : List Stmt} {vs : List V} (hb : fn.body = pre ⧺ [.ret vs])
+    (hst : pre.all Stmt.flat = true) (haddrs : pre.filterMap Main.Stmt.addrS = [])
+    (hnl : pre.all noLoadIte = true)
+    (sizes : List ℕ) (own : ℕ → List ℕ → List (List E))
+    (hown : ∀ fp fps, List.Forall₂ (fun c s => c.length ≤ s) (own fp fps) sizes)
+    (kids : ℕ → List KidG) (Bs : List ℕ) (NB : ℕ) (hkc : ∀ fp, KidsGB fs cert κ (kids fp) Bs)
+    (hkB : ∀ fp, kidsGBound fs (kids fp) Bs ≤ NB)
+    (hout : ∀ fp (fps : List ℕ) (outs : List (List E × Layout)), fps.length = (kids fp).length →
+      OutsOk (atAllG [] (kids fp) fps) outs →
+      Res (rets fp fps) (bufL (fp + fs f) sizes (own fp fps) ++ takenOuts (atAllG [] (kids fp) fps) outs))
+    (hσ : ∀ fp (fps : List ℕ) (outs : List (List E × Layout)), fps.length = (kids fp).length →
+      (∀ p ∈ fps, fp + fs f + sizes.sum ≤ p) → OutsOk (atAllG [] (kids fp) fps) outs →
+      ∀ rd, LowDef κ rd → MemL rd (bufL (fp + fs f) sizes (own fp fps)) → MemL rd Lin →
+      MemL rd (takenOuts (atAllG [] (kids fp) fps) outs) →
+      MemL rd (Kid.lins (atAllG [] (kids fp) fps)) ∧
+      RegionsOk (fun i => RegionL Lin i ∨ RegionL (bufL (fp + fs f) sizes (own fp fps)) i)
+        (fun _ => False) (atAllG [] (kids fp) fps) outs ∧
+      ∃ σ : Val, fn.params.map σ = args ∧ (∀ s ∈ pre, DispOk σ s) ∧
+        Stmt.HoldsList (fun _ _ _ => True) rd σ fn.body False (fun r => r = rets fp fps) ∧
+        (pre.filterMap Main.Stmt.allocSz).map (fun x => x.2.elim id fun s => logG (σ s)) = sizes ∧
+        ((pre.filterMap Main.Stmt.allocSz).map Prod.fst).map σ =
+          (bases (fp + fs f) sizes).map (fun b => ofK (addressOfIndex b)) ∧
+        CallsMatch σ ((pre.filterMap (Stmt.callSF σ)).map (Main.mkCall σ))
+          (atAllG [] (kids fp) fps) outs ∧
+        ∀ q ∈ pre.filterMap Stmt.loadS, ∃ i, (σ q.1).limb 0 * addressOfIndex q.2 =
+            addressOfIndex i ∧
+          (RegionL Lin i ∨ RegionL (bufL (fp + fs f) sizes (own fp fps)) i ∨
+            outRegion (atAllG [] (kids fp) fps) outs i)) :
+    CompleteAtB fs cert κ f Lin args Res (fs f + sizes.sum + NB) := by
+  intro fp
+  obtain ⟨N, L, outs, fps, hNB, hlen, hge, ho, hW, hD, hI, ⟨Lw, hP⟩, hK⟩ := kidsFromIn_of_kidsGB
+    (fs := fs) (cert := cert) κ [] (kids fp) Bs (hkc fp) (fp + fs f + sizes.sum)
+  set B := bufL (fp + fs f) sizes (own fp fps) with hBdef
+  set T := takenOuts (atAllG [] (kids fp) fps) outs with hTdef
+  have hdj := disj_append (bufL_disj _ _ _ (hown fp fps)) hD (bufL_within _ _ _ (hown fp fps)) hW
+    le_rfl
+  have hPf : (B ++ L).Perm (B ++ T ++ Lw) := by
+    rw [List.append_assoc]; exact hP.append_left _
+  refine ⟨fs f + sizes.sum + N, Lw, rets fp fps, B ++ T, hout fp fps outs hlen ho, ?_,
+    disjL_perm hPf hdj, by have := hkB fp; omega, fun rd hlow hL => ?_⟩
+  · refine within_perm hPf ?_
+    rw [within_append]
+    exact ⟨(bufL_within _ _ _ (hown fp fps)).mono (by omega) (by omega),
+      hW.mono (by omega) (by omega)⟩
+  obtain ⟨hLm, hLin⟩ := Main.memL_append.mp hL
+  obtain ⟨hB, hLk⟩ := Main.memL_append.mp (memL_perm hPf.symm hLm)
+  have hto : MemL rd T := fun q hq => hLk q (takenOuts_sub hI q hq)
+  obtain ⟨hlins, hreg, σ, hp, hdo, hh, hsz, hbuf, hcm, hld⟩ :=
+    hσ fp fps outs hlen hge ho rd hlow hB hLin hto
+  exact relAtIn_flat hf hl hb hst haddrs (hown fp fps) hp hdo hh hsz hbuf
+    (hK rd σ _ _ _ hcm hlow hLk hlins hreg)
+    (fun q hq => (hld q (by rwa [flatMap_loadsEv σ pre hnl] at hq)).imp fun _ h =>
+      ⟨h.1, h.2.imp_right (Or.imp_right Or.inr)⟩)
+    (fun i ⟨q, hq, h1, h2⟩ => (List.mem_append.mp hq).elim (fun hq => Or.inl ⟨q, hq, h1, h2⟩) fun hq => by
+      rw [hTdef, takenOuts_eq_outsL] at hq
+      exact Or.inr (Or.inr (outRegion_of_outsL ⟨q, hq, h1, h2⟩)))
+
+end
+end LeanVM.Guest.B1
 
 namespace LeanVM.Guest.B1.Da
 
@@ -480,7 +580,6 @@ theorem ws_completeAtB (hrf : Lift.RunsFit fs cert) (z : E) (bz bt bc bo : ℕ) 
       · exact ⟨fp + fs fn_idx% «da_weights» + h, by rw [s4]; exact limb0_gen_pow_mul _ _,
           Or.inr (Or.inl (regionL_of_mem (L := bufL (fp + fs fn_idx% «da_weights») [128] [wsCells cert fps])
             (xs := wsCells cert fps) (by simp [bufL, bases]) (by simp [wsCells]; omega)))⟩
-
 
 end
 end LeanVM.Guest.B1.Da

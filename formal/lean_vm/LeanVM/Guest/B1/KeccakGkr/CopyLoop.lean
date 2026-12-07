@@ -8,13 +8,17 @@
 
 module
 
-public import LeanVM.Guest.B1.KeccakGkr.PackChain
 public import LeanVM.Guest.Data.NameStrings
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«verify_keccak_loop0»
-import LeanVM.Guest.Data.ValNames.«verify_keccak_loop1»
-import LeanVM.Guest.Data.ValNames.«verify_keccak_loop2»
+import LeanVM.Guest.Data.ValNames.verify_keccak_loop0
+import LeanVM.Guest.Data.ValNames.verify_keccak_loop1
+import LeanVM.Guest.Data.ValNames.verify_keccak_loop2
 import LeanVM.Guest.KernelLit
+public import LeanVM.Guest.B1.Common.Basic
+public import LeanVM.Guest.CoreData
+import LeanVM.Guest.B1.KeccakGkr.Lib
+import LeanVM.Guest.B1.Common.Find
+import Mathlib.Logic.Equiv.PartialEquiv
 
 namespace LeanVM.Guest.B1.VerifySub
 

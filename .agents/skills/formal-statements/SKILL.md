@@ -15,7 +15,7 @@ The rules are `formal/CONTRIBUTING.md`, "Keep the trusted base small", "Change t
 
 `Statement/` is the source of truth. Write it first, from `doc/leanvm`, the papers and your own reasoning, never by translating the Rust. Then make the Rust and the guest comply, in the same pull request (`formal/AGENTS.md`, "Changing the spec"). The differential tests are evidence that they do, not proof.
 
-Keep the Lean easy to compare with the Rust: for the verifier, the ISA, the executor, hash inputs, the wire encoding and protocol parameters, use the same structure, names and order of operations, so a disagreement shows. [`references/lean-and-rust.md`](references/lean-and-rust.md) lists the pitfalls.
+Keep the Lean easy to compare with the Rust: for the verifier, the ISA, the executor, hash inputs, the proof's bytes and protocol parameters, use the same structure, names and order of operations, so a disagreement shows. [`references/lean-and-rust.md`](references/lean-and-rust.md) lists the pitfalls.
 
 If the Lean and the Rust disagree, the Rust has a bug, or the statement must change by "Change the statement". Report it: never edit either side silently to make them agree.
 

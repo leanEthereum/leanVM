@@ -15,6 +15,8 @@ import LeanVM.Protocol.EndToEnd.Front.BusPadding
 public import LeanVM.Protocol.EndToEnd.Complete.BusTables
 import LeanVM.ToMathlib.Finset
 import LeanVM.ToMathlib.List
+import LeanVM.Protocol.EndToEnd.Complete.Flushes
+import LeanVM.Protocol.EndToEnd.Front.LayoutArith
 
 /-!
 # The bus phase
@@ -40,15 +42,16 @@ nonzero when every count cell is. The GKR is fork A's honest prover (`hGkr`,
 `follows_verifyGkrGrandProducts`); after it the prover sends the memory limbs' and the two
 finalize counts' extensions at the point (`memVals`, `mfVal`, `bfVal`), then proves the program's
 share of the bytecode leaf (`hShare`, `Complete.BusShare`), whose value the deployed verifier
-checks itself.
+checks itself after the stacked opening (`Complete.Assemble`).
 
-**The result** (`honestBus`, `busGood_honestBus`): its four framework claims are true, its forms
-are the fold `accumulateSide` makes of the blocks, and each side's total, the tree value plus the
-framework, the unused leaves and the padding rows' public term, is the stacking identity's table
-part plus that term (`honestBus_totals`), which is the true total of the forms over every row,
-padding rows included (`fold_trueTotal`): on a padding row, which holds the public padding row,
-the honest leaf `1` and the public term `pad_n · (φ(p) + 1)` add up, in characteristic two, to the
-row's own fingerprint `φ(p)` (`sum_block_true`, with `paddingWeight_eq_sum`).
+**The result** (`honestBus`, `busGood_honestBus`): its four framework claims are true, its bytecode
+value is the bytecode's at its point, its forms are the fold `accumulateSide` makes of the blocks,
+and each side's total, the tree value plus the framework, the unused leaves and the padding rows'
+public term, is the stacking identity's table part plus that term (`honestBus_totals`), which is
+the true total of the forms over every row, padding rows included (`fold_trueTotal`): on a padding
+row, which holds the public padding row, the honest leaf `1` and the public term
+`pad_n · (φ(p) + 1)` add up, in characteristic two, to the row's own fingerprint `φ(p)`
+(`sum_block_true`, with `paddingWeight_eq_sum`).
 
 `follows_verifyBusBalance`: the honest prover `hBus` follows `verifyBusBalance` at the verifier's
 layout, ending in `BusGood`, for a push tree of depth below `64`. No `require` of the bus phase
@@ -415,10 +418,11 @@ def treeVals (alphas : List E) (β : E) (p : List E) : List E :=
     multilinearEval (countLeaves prog s q) p]
 
 /-- The honest bus result at the slot weights `alphas`, `β`, the GKR point `p` and the bytecode's
-point `bp`. -/
+point `bp`, where the bytecode's value is its extension at `bp`. -/
 def honestBus (alphas : List E) (β : E) (p bp : List E) : BusResult :=
   busOut (verifierLayout prog s) alphas β p (treeVals prog s q alphas β p) (memVals prog s q p)
     (mfVal prog s q p) (bfVal prog s q p) (bcShare prog alphas (p.take prog.logSize)) bp
+    (multilinearEval ((bytecodeWords prog).map ofK) bp)
 
 theorem honestBus_point (alphas : List E) (β : E) (p bp : List E) :
     (honestBus prog s q alphas β p bp).point = p := rfl
@@ -553,7 +557,7 @@ theorem countBlocks_deg2 (sels : List E) :
   simp only [List.mem_singleton] at hc
   subst hc
   intro term hterm
-  simp [Form.col] at hterm
+  simp only [Form.col, List.mem_cons, List.not_mem_nil, or_false] at hterm
   rw [hterm]; simp
 
 /-- **The honest bus result is true.** -/
@@ -578,7 +582,8 @@ theorem busGood_honestBus (hP : (inst prog s).PaddingHonest q) (alphas : List E)
     (owner_lt_six s (pullBlocks_owned s) _)
   obtain ⟨a3, b3, c3, -⟩ := accFold_spec 2 (by norm_num) [1] 0 l3 F2 a2 b2
     (owner_lt_six s (countBlocks_owned s) _)
-  refine ⟨trueClaims_honestBus prog s q alphas β p bp hp, rfl, fun t ↦ ?_, ?_, ?_, ?_, ?_, ?_⟩
+  refine ⟨trueClaims_honestBus prog s q alphas β p bp hp, rfl, fun t ↦ ?_, ?_, ?_, ?_, ?_, ?_,
+    rfl⟩
   · rw [honestBus_point, hp]; exact tau_le_busDepth prog s t
   · rw [hF]; exact a3
   · rw [hF]; exact b3
@@ -628,13 +633,13 @@ attribute [local irreducible] Follows in
 /-- **Perfect completeness of the bus phase.** For a stack satisfying the leanISA instance's
 relation, whose push tree has depth below `64`, the honest prover follows the verifier program's
 bus phase at the verifier's layout: every `require` holds (the depth, the shared root, the nonzero
-count root, the bytecode share's last round and its value), and the result is true (`BusGood`):
-true framework claims, and totals that are the true totals of the forms. -/
+count root, the bytecode share's last round), and the result is true (`BusGood`): true framework
+claims, totals that are the true totals of the forms, and the bytecode's value at its point. -/
 theorem follows_verifyBusBalance {prog : LeanIsaProgram} {s : Sizes} {input : PublicInput}
     {q : Column (leanIsaμ prog s)} (hD : busDepth prog s < 64)
     (hq : M3Honest (inst prog s) input q) (cs : Commits) :
     Follows (fun cs' a b ↦ cs' = cs ∧ a = b ∧ BusGood prog s q b) (hBus prog s q)
-      (verifyBusBalance computedBytecodeValue (verifierLayout prog s)) cs := by
+      (verifyBusBalance (verifierLayout prog s)) cs := by
   obtain ⟨⟨-, hbal, hcnt, -, -⟩, hP⟩ := hq
   rw [verifyBusBalance_eq, busLayout_depth_verifier, hBus]
   simp only [VerifierProgram.require, hD, ↓reduceIte, VerifierProgram.ret_bind,
@@ -668,13 +673,11 @@ theorem follows_verifyBusBalance {prog : LeanIsaProgram} {s : Sizes} {input : Pu
   obtain ⟨rfl, rfl, hsh, hval⟩ := h
   obtain ⟨share, bp, value⟩ := sh
   simp only at hsh hval ⊢
-  subst hsh
-  change Follows _ _ ((VerifierProgram.require
-    (multilinearEval ((bytecodeWords prog).map ofK) bp = value)).bind _) cs₇
-  simp only [← hval, VerifierProgram.require, ↓reduceIte, VerifierProgram.ret_bind]
+  subst hsh hval
   have heq : honestBus prog s q a c g.2.1 bp = busOut (verifierLayout prog s) a c g.2.1 g.2.2
       (memVals prog s q g.2.1) (mfVal prog s q g.2.1) (bfVal prog s q g.2.1)
-      (bcShare prog a (g.2.1.take prog.logSize)) bp := by
+      (bcShare prog a (g.2.1.take prog.logSize)) bp
+      (multilinearEval ((bytecodeWords prog).map ofK) bp) := by
     rw [honestBus, htv]
     rfl
   exact Follows.ret_ret ⟨rfl, heq, heq ▸ busGood_honestBus prog s q hP a hlen' c g.2.1 bp hpl⟩

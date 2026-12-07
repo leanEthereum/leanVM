@@ -7,10 +7,15 @@
 
 module
 
-public import LeanVM.Guest.B1.KeccakGkr.VkHead
+import LeanVM.Guest.B1.KeccakGkr.VkHead
 public import LeanVM.Guest.B1.KeccakGkr.VkCSpec
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«verify_keccak»
+import LeanVM.Guest.Data.ValNames.verify_keccak
+public import LeanVM.Guest.B1.KeccakGkr.LayerCBlock
+public import LeanVM.Guest.Value.Bits
+import LeanVM.Guest.B1.KeccakGkr.FsComplete
+import Mathlib.Data.List.GetD
+import Mathlib.Logic.Equiv.PartialEquiv
 
 /-!
 # The head, completely
@@ -57,7 +62,6 @@ theorem mod8_bits {y : ℕ} (hy : y < 32) :
     bitsVal (fun j ↦ y.testBit j) 3 = y % 8 := by
   interval_cases y <;> rfl
 
-set_option maxRecDepth 20000 in
 /-- **`y` in the exponent, completely**: `step_g = g^(y/8)` (value 34), `rem_g = g^(y%8)` (48). -/
 theorem vkBits_complete {τ : ℕ} (hτ1 : 9 ≤ τ) (hτ2 : τ ≤ 28)
     (hg : ∀ s ∈ vkBitsT, pinB s = false → GoodS rd S w σ s) (h6 : σ (.n (val% «verify_keccak» "tau_g")) = gen ^ τ)
@@ -163,7 +167,6 @@ theorem sq_kernelL : ∀ i < 5,
     resid (atomsL (sqZeroT (if i = 0 then 82 else 83 + 13 * i) (88 + 13 * i))) = [] := by
   decide +kernel
 
-set_option maxRecDepth 20000 in
 /-- **`verify_keccak`'s head, completely.** -/
 theorem vkHead_complete (hσ : ∀ v, σ v = σ (.n v.idx))
     (hg : ∀ s ∈ vkHeadT, pinB s = false → GoodS rd S w σ s)

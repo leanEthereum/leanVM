@@ -6,9 +6,11 @@
 
 module
 
-public import LeanVM.Guest.EndExecCoreRes
-public import LeanVM.Guest.CoreMode.Fn.verify_keccak.EndExecCoreVk
+import LeanVM.Guest.CoreMode.Fn.verify_keccak.EndExecCoreVk
 public import LeanVM.Guest.CoreMode.Fn.verify_keccak.Fam
+public import LeanVM.Guest.EndExecCoreFn
+import Clean.Circuit.Basic
+import Std.Tactic.BVDecide.Normalize.Prop
 
 namespace LeanVM.Guest.CoreMode.Own.verify_keccak
 

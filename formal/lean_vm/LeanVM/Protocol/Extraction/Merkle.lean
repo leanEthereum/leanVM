@@ -1,9 +1,8 @@
 module
 
 public import LeanVM.Protocol.Extraction.Defs
-public import Mathlib.Data.List.Basic
+import Mathlib.Data.List.Basic
 public import Mathlib.Tactic.IntervalCases
-import LeanVM.Protocol.WithHash
 
 /-!
 # The computed committed word is the statement's (proofs)

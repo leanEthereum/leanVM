@@ -8,6 +8,7 @@ module
 
 public import LeanVM.Guest.B1.Place.Lp
 public import LeanVM.Guest.B1.Main.RelAtInE
+public import LeanVM.Guest.B1.Place.HelperAt
 
 /-!
 # `level_positions`' exact statement
@@ -43,15 +44,15 @@ theorem CompleteAtPOE.toPO {fs : FnId → ℕ} {cert : FnId → V → ℕ} {k : 
 the memory.** -/
 def LpAtOE (fs : FnId → ℕ) (cert : FnId → V → ℕ) (κ : ℕ) (name loop : FnId) (S d cd : ℕ)
     (Bd : Option ℕ) : Prop :=
-  ∀ (w0 : E) (cap : List E) (ep ew : ℕ) (tabs : E) (Lin : ℕ → Layout), cap.length = 5 →
-    (∀ fp, ∀ k < S * (128 / d), RegionL (Lin fp) (ep + k) ∧ RegionL (Lin fp) (ew + k)) →
-    (∀ fp, ∀ t < 128, ∃ i, tabs.limb 0 * addressOfIndex t = addressOfIndex i ∧
+  ∀ (w0 : E) (cap : List E) (eq : ℕ) (tabs : E) (Lin : ℕ → Layout), cap.length = 5 →
+    (∀ fp, ∀ k < S * (128 / d), RegionL (Lin fp) (eq + k) ∧ RegionL (Lin fp) (eq + (qWins + k))) →
+    (∀ fp, ∀ t < 256, ∃ i, tabs.limb 0 * addressOfIndex t = addressOfIndex i ∧
       RegionL (Lin fp) i) →
     (∀ fp rd, LowDef κ rd → MemL rd (Lin fp) →
-      LpMem cert S d cd (lpDecPos fs name loop S d cd fp) w0 cap (ofK (addressOfIndex ep))
-        (ofK (addressOfIndex ew)) tabs rd) →
+      LpMem cert S d cd (lpDecPos fs name loop S d cd fp) w0 cap (ofK (addressOfIndex eq)) tabs
+        rd) →
     CompleteAtPOE fs cert κ name Lin
-      (w0 :: cap ++ [ofK (addressOfIndex ep), ofK (addressOfIndex ew), tabs, gen ^ S])
+      (w0 :: cap ++ [ofK (addressOfIndex eq), tabs, gen ^ S])
       ((⟨cap, []⟩ : Fs).squeezeN (S - 1)).2.cap (lpRuns fs cert name loop S d cd w0 cap) Bd
 
 end

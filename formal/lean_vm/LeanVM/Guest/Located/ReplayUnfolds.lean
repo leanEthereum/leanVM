@@ -7,7 +7,13 @@
 module
 
 public import LeanVM.Guest.Located.Replay
-public import LeanVM.Guest.SoundFacts
+import LeanVM.Guest.SoundFacts
+public import LeanVM.Guest.B1.Main.Frames
+public import LeanVM.Guest.EndLoc
+import LeanVM.Protocol.Extraction.Run
+import LeanVM.Guest.SoundBase
+import Clean.Circuit.Expression
+import Std.Tactic.BVDecide.Normalize.BitVec
 
 /-!
 # The replayed frame map unfolds the located relation

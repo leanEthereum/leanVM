@@ -8,9 +8,17 @@ public import FORS.LazyRun.PreparedEncodings
 public import FORS.SmallBudget.Closing
 public import FORS.ScanSigner.Scan
 
--- FORS/SmallBudget/Contact/SigningH.lean
-section
+/-!
+# Closing h
 
+In parts:
+
+* Signing h
+* Sample bound
+* Closing h
+-/
+
+/-! ## Signing h -/
 @[expose] public section
 
 /-! **The honest signing call pays the contact potential and keeps its invariants.** The honest
@@ -91,7 +99,7 @@ others' cached digest entries do not move). -/
 theorem signInvH (hMp : model.parse = HiddenGraph.parse K.p (candidateActive K.p))
     (hMi : model.incoming = Address.inputCoordinate)
     (hparse : ∀ p call, model.parse (pblk K.p data p call) = none) : SignInvH K data Qtot model := by
-  intro budget s P Ms L d R hB m hm o1 ho1 r hres
+  intro budget s P Ms L d R hB m _ o1 ho1 r hres
   rw [signCostSourceH_eq] at ho1
   obtain ⟨htr, -⟩ := interp_toHonest_quiet K.tg K.initial model _ budget s o1 ho1
   have hbud : budget - traceCost o1.1.2.2.1 = budget := by rw [htr]; simp [traceCost]
@@ -113,11 +121,7 @@ end SignInvH
 end FORS.Security.ForsPotential
 end
 
-end
-
--- FORS/SmallBudget/SampleBound.lean
-section
-
+/-! ## Sample bound -/
 @[expose] public section
 
 /-! **One sample of the small-budget route, the signer honest.** The game whose signer reads
@@ -295,7 +299,7 @@ theorem small_pointwise_of (hprepared : prepared ∈ support (preparation parame
           (sampleData parameterOutput fixed highs remaining).root T out.2 outcome out.1.2.1) ∨
       finalValue (truncateHash parameterOutput) (sampleData parameterOutput fixed highs remaining steps)
         (targetingA parameterOutput fixed highs remaining prepared.1) prepared.2 [] out = 1 := by
-  set K := ctxA parameterOutput fixed highs remaining prepared known ρ with hK
+  set K := ctxA parameterOutput fixed highs remaining prepared known ρ
   have hpay : Hit K.tg prepared.2 T out.2 → payoffA parameterOutput fixed highs remaining prepared known ρ T out.2 = 1 := by
     intro hh
     unfold payoffA Ctx.payoff
@@ -362,25 +366,25 @@ theorem sample_boundF (adversary : Adversary) (hnr : adversary.NoRepeat) (q : �
           (((q - keygenCost : ℕ) : ℝ≥0∞) * ν) *
             ((q - keygenCost : ℕ) * failMass (failSet prepared.1) + signatureLimit * failMass (failSet prepared.1))) +
         2 * lam (H0.LmaxOf (q - keygenCost)) 0 (q - keygenCost) := by
-  set param := truncateHash parameterOutput with hparam
-  set data := sampleData parameterOutput fixed highs remaining steps with hdata
+  set param := truncateHash parameterOutput
+  set data := sampleData parameterOutput fixed highs remaining steps
   set model := sampleModel parameterOutput highs with hmodel
-  set tgA := targetingA parameterOutput fixed highs remaining prepared.1 with htgA
-  set start : State := DebtState.start prepared.2 known with hstart
+  set tgA := targetingA parameterOutput fixed highs remaining prepared.1
+  set start : State := DebtState.start prepared.2 known
   set run := interp tgA prepared.2 model (costGameXH param data (internalize adversary)) q start with hrun
-  set b0 : ℝ≥0∞ := ENNReal.ofReal (ρ / 2 ^ 128) with hb0
-  set pay := payoffA parameterOutput fixed highs remaining prepared known ρ with hpay'
-  set q' := q - keygenCost with hq'
+  set b0 : ℝ≥0∞ := ENNReal.ofReal (ρ / 2 ^ 128)
+  set pay := payoffA parameterOutput fixed highs remaining prepared known ρ
+  set q' := q - keygenCost
   set φ := failMass (failSet prepared.1) with hφ
   set c0 : ℝ≥0∞ := ENNReal.ofReal ((ρ - 1 - ((q' : ℕ) : ℝ) / 2 ^ 128) / 2 ^ 128) with hc0
-  set IsF := IsFleafIn param with hIsF
-  set κE : ℝ≥0∞ := ENNReal.ofReal κ with hκE
-  set payB : ℝ≥0∞ := ν * ENNReal.ofReal (1 - κ) with hpayB
-  set K := ctxA parameterOutput fixed highs remaining prepared known ρ with hK
-  set wbar := H0.wbarOf q' with hwbar
-  set c := (2 ^ b * on.En : ℚ) with hc
-  set Fset := failSet prepared.1 with hFset
-  set Lmax := H0.LmaxOf q' with hLmax
+  set IsF := IsFleafIn param
+  set κE : ℝ≥0∞ := ENNReal.ofReal κ
+  set payB : ℝ≥0∞ := ν * ENNReal.ofReal (1 - κ)
+  set K := ctxA parameterOutput fixed highs remaining prepared known ρ
+  set wbar := H0.wbarOf q'
+  set c := (2 ^ b * on.En : ℚ)
+  set Fset := failSet prepared.1
+  set Lmax := H0.LmaxOf q'
   have hfair : FairS wbar (q' + 2 ^ 32) Lmax := H0.fair_of q' (H0.fair_of_rate H b N qtop t hrt hHH hbb q' hqtop)
   have hQ : q' ≤ q' + 2 ^ 32 := Nat.le_add_right _ _
   have hmsg : ∀ x, IsMsgInput x → tgA.kind x = .none := fun x h =>
@@ -413,7 +417,7 @@ theorem sample_boundF (adversary : Adversary) (hnr : adversary.NoRepeat) (q : �
     honestWithFrom_advProgH param data prepared.2 _ (honestWithFrom_small_signCostSourceH parameterOutput highs
       prepared tgA param data (signerReadsGood_steps parameterOutput fixed highs remaining prepared tgA hprepared steps))
   -- the run after the keygen tick, or an aborted run
-  have hrunK : ∀ hK : keygenCost ≤ q, run = (fun out => ((out.1.1, out.1.2.1, Sum.inr keygenCost :: out.1.2.2.1,
+  have hrunK : ∀ _ : keygenCost ≤ q, run = (fun out => ((out.1.1, out.1.2.1, Sum.inr keygenCost :: out.1.2.2.1,
       out.1.2.2.2), out.2)) <$> interp tgA prepared.2 model
         (advProgH param data ((internalize adversary).main ⟨data.root, param⟩) []) q' start := fun hK => by
     rw [hrun]
@@ -531,7 +535,7 @@ theorem sample_boundF (adversary : Adversary) (hnr : adversary.NoRepeat) (q : �
     · refine mul_le_mul_right ?_ _
       rw [prEvent_map]
       set E4 : (Coordinate → Digest) → Prop := fun T => ∃ outcome, out.1.1 = some outcome ∧
-        SigningTranscript.Valid outcome.2.1 ∧ A4ev K data.root T out.2 outcome out.1.2.1 with hE4
+        SigningTranscript.Valid outcome.2.1 ∧ A4ev K data.root T out.2 outcome out.1.2.1
       have hE4le : Pr{let x ← completion out.2.known}[E4 x] ≤ finalA4 K data.root out.1.1 out.1.2.1 out.2 := by
         cases hres : out.1.1 with
         | none =>
@@ -587,7 +591,7 @@ theorem sample_boundF (adversary : Adversary) (hnr : adversary.NoRepeat) (q : �
     ring
   rw [hsplit]
   set Ev := ∑' out, Pr{let x ← run}[x = out] * endValue pay out.2 with hEv
-  set Efin := ∑' out, Pr{let x ← run}[x = out] * finalValue param data tgA prepared.2 [] out with hEfin
+  set Efin := ∑' out, Pr{let x ← run}[x = out] * finalValue param data tgA prepared.2 [] out
   set Ed := ∑' out, Pr{let x ← run}[x = out] * (digestCount tgA out.1.2.2.1 : ℝ≥0∞) with hEd
   set Ef := ∑' out, Pr{let x ← run}[x = out] * (fleafCount IsF out.1.2.2.1 : ℝ≥0∞) with hEf
   have hA3' : Ev + b0 * Ed + c0 * Ef ≤ ENNReal.ofReal (ρ * (q' : ℕ) / 2 ^ 128) := by
@@ -596,9 +600,9 @@ theorem sample_boundF (adversary : Adversary) (hnr : adversary.NoRepeat) (q : �
     refine tsum_congr fun out => ?_
     ring
   have hpc : ν * ((signatureLimit : ℝ≥0∞) * revRate) + payB ≤ c0 := arm_paysF ρ _ κ hκ1 hκ
-  set cov : ℝ≥0∞ := ((q' : ℕ) : ℝ≥0∞) * (ENNReal.ofReal (o.B : ℝ) + φ) + signatureLimit * φ with hcov
-  set coin : ℝ≥0∞ := ν * (((Nat.choose q' 2 : ℕ) : ℝ≥0∞) * rateS) with hcoin
-  set lm : ℝ≥0∞ := lam Lmax 0 q' with hlm
+  set cov : ℝ≥0∞ := ((q' : ℕ) : ℝ≥0∞) * (ENNReal.ofReal (o.B : ℝ) + φ) + signatureLimit * φ
+  set coin : ℝ≥0∞ := ν * (((Nat.choose q' 2 : ℕ) : ℝ≥0∞) * rateS)
+  set lm : ℝ≥0∞ := lam Lmax 0 q'
   set nearM : ℝ≥0∞ := (((q' : ℕ) : ℝ≥0∞) * ν) * ((q' : ℕ) * ENNReal.ofReal ((c / 2 : ℚ) : ℝ)) with hnearM
   set nearF : ℝ≥0∞ := (((q' : ℕ) : ℝ≥0∞) * ν) * ((q' : ℕ) * φ + signatureLimit * φ) with hnearF
   have hκ1' : κE ≤ 1 := ENNReal.ofReal_le_one.2 hκ1
@@ -625,11 +629,7 @@ end SampleFH
 end FORS.Security.ForsPotential
 end
 
-end
-
--- FORS/SmallBudget/ClosingH.lean
-section
-
+/-! ## Closing h -/
 @[expose] public section
 
 /-! **Small budgets with the honest signer, at the adversary's own hash-call count.** The sample
@@ -772,6 +772,4 @@ theorem det_smallF (adversary : Adversary) (q V : ℕ)
 end CloseH
 
 end FORS.Security.ForsPotential
-end
-
 end

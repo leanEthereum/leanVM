@@ -1,7 +1,11 @@
 module
 
 public import LeanVM.Guest.CoreMode.FramePass
-public import LeanVM.Guest.Mode.Step
+import LeanVM.Guest.Mode.Step
+public import LeanVM.Guest.CoreMode.FrameOp
+public import LeanVM.Guest.Mode.SoundHint
+import LeanVM.Guest.Mode.SoundStep
+import LeanVM.Parameters.Field
 
 /-!
 # The frame walk is sound
@@ -673,7 +677,8 @@ theorem isNonzero_rd {fp : ℕ} {A : FSt} (hv : FVal img fp A) {c : ℕ} (h : Ex
   rw [hr] at this
   rw [Option.some.inj this]; exact hne
 
-/-- A `DEREF` of mode `cell` at an offset of `S` has written its heap cell. -/
+/-- After a `DEREF` of mode `cell` at an offset of `S`, its heap cell is written: by the store, or a written cell of
+the frame itself it loaded from (`ownW`). -/
 def StoreW (Fn : FFun) (code : List OffsetInstruction) (i : ℕ) (s : St) : Prop :=
   ∀ a o c, code[i]? = some (.deref a o c .cell) → has Fn.S i = true →
     ∃ p x, s.mem.get (s.fp + a) = some p ∧ Names (p * ofK (g ^ o)) x ∧ s.mem.written x = true
@@ -758,8 +763,21 @@ theorem frame_step {prog : LeanIsaProgram} (hκ : κ ≤ 28) {C : Ctx} {Inv : St
       obtain ⟨-, hc, -⟩ := stepF_deref h3
       obtain ⟨p, x, hp, -, hx, -, -, hcell⟩ := Mode.deref_vals hg1 e'
       obtain ⟨-, hst⟩ := hcell rfl
-      obtain ⟨v, hv⟩ := Mem.get_of_written (hA2.2.w c' (hc hS))
-      exact ⟨p, x, by rw [hfp']; exact hle3.get _ _ hp, hx, written_of_get (hst v hv)⟩
+      refine ⟨p, x, by rw [hfp']; exact hle3.get _ _ hp, hx, ?_⟩
+      rcases hc hS with hc | hown
+      · obtain ⟨v, hv⟩ := Mem.get_of_written (hA2.2.w c' hc)
+        exact written_of_get (hst v hv)
+      · -- the heap cell is the frame's own cell `e + o`, written
+        obtain ⟨e0, he0, hl0, hw0⟩ := ownW_spec hown
+        have ha : a < 2 ^ 28 := by have := hsmall i hi; rw [hci] at this; exact this.1
+        have hr := hA2.1.st.1 a _ he0
+        have hpl : p.limb 0 = g ^ (s1.fp + e0) := by
+          rw [rd_get hκ hm.fine ha hr hp]
+          simp [Exec.Sym.val, addressOfIndex, pow_add]
+        have hn := names_gpow hpl hx (by
+          have := hm.fine.fp; unfold pcLim at hl0; unfold maxCells at this; omega)
+        rw [hn, Nat.add_assoc]
+        exact written_mono hle3 (hA2.2.w _ hw0)
     have hv' : FVal img s'.fp (execF Fn.F (Fn.entry + i) A3 code[i]) := by
       rw [hfp']; exact execF_val (by omega) hpows (stepF_val hA2.1 hh h3) hh
     exact hfall s1 s' e1 hm hmo e'' (by rw [hpc', hm.pc]) (by rw [hfp', hm.fp]) hf' hle'

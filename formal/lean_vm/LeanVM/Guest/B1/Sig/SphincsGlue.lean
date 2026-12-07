@@ -10,9 +10,11 @@ module
 
 public import LeanVM.Guest.B1.Sig.SphincsT
 public import LeanVM.Guest.B1.Sig.SphincsSoundDigest
-public import LeanVM.Guest.B1.Sig.SphincsHash
+import LeanVM.Guest.B1.Sig.SphincsHash
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«verify_sig_lean_sphincs»
+import LeanVM.Guest.Data.ValNames.verify_sig_lean_sphincs
+public import LeanVM.Guest.B1.Sig.SphincsAdrs
+import LeanVM.Guest.B1.Sig.WotsSound
 
 /-!
 # The layers' addresses

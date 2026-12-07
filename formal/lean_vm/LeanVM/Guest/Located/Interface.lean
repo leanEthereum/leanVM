@@ -11,6 +11,7 @@ module
 public import LeanVM.Guest.Located.Basic
 public import LeanVM.Guest.B1.Main.Interface
 public import LeanVM.Guest.B1.Main.Frames
+public import LeanVM.Guest.B1.Digest.Interface
 
 /-!
 # The located interface

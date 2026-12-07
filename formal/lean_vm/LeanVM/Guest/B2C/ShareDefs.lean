@@ -7,12 +7,9 @@
 
 module
 
-public import LeanVM.Guest.CheckView
 public import LeanVM.Guest.B2C.Types
-public import LeanVM.Guest.Memory.Fresh
 public import LeanVM.Guest.Renumber
-public import LeanVM.Guest.B2C.Tail
-public import LeanVM.Guest.B2C.KernelList
+public import LeanVM.Guest.Check
 
 /-!
 # The sharing check's definitions

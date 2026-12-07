@@ -6,11 +6,14 @@
 
 module
 
-public import LeanVM.Guest.B1.Main.Loops
 public import LeanVM.Guest.GuestConst
 -- Private: `guest_const%` inserts literals, so importers need not see the guest's source.
 import LeanVM.Guest.Data.Consts
 import LeanVM.Guest.B1.Common.Vc
+public import LeanVM.Guest.B1.Da.Interface
+import LeanVM.Guest.B1.Digest.Range
+import LeanVM.Guest.Vc
+import LeanVM.Guest.Value.Bits
 
 /-!
 # `da_padding`
@@ -24,7 +27,7 @@ namespace LeanVM.Guest.B1.Da
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Value.Keccak
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
-open LeanVM.Guest.B1.Digest LeanVM.Guest.B1.Main
+open LeanVM.Guest.B1.Digest
 
 @[expose] public section
 

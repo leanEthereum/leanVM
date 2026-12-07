@@ -36,8 +36,9 @@ open LeanVM.Guest.Exec (natSeq PowTree)
 /-- A kind's check of `defItem`, from its fields `T x p r1 c r2 r3 X`. -/
 abbrev DCase := Tabs → ℕ → ℕ → ℕ → ℕ → ℕ → ℕ → ℕ → Bool
 
-/-- **`defItem`'s check of kind `k`**, a base (kind 13, the most frequent after loads) first: each case a closed
-term, so that the dispatch substitutes the kind alone and the case taken then its fields. -/
+/-- **`defItem`'s check of kind `k`**, the kinds tested in the order of their frequency in the guest's items
+(loads, runs, bases first): each case a closed term, so that the dispatch substitutes the kind alone and the
+case taken then its fields. -/
 def defSel (k : ℕ) : DCase :=
   Bool.rec (motive := fun _ => DCase) (
   Bool.rec (motive := fun _ => DCase) (
@@ -63,31 +64,31 @@ def defSel (k : ℕ) : DCase :=
   Bool.rec (motive := fun _ => DCase) (
   Bool.rec (motive := fun _ => DCase)
     (fun T x p r1 c r2 r3 X => Nat.beq k 17 && dSrc T x p r1 c r2 r3 X)
-    (fun T x p r1 c r2 r3 X => !Nat.ble 6 (fld x 297 16) || dDead T x p r1 c r2 r3 X) (Nat.beq k 18))
-    (fun T x p r1 c r2 r3 X => !Nat.beq (fld x 297 16) 1 || dEmpty T x p r1 c r2 r3 X) (Nat.beq k 27))
-    (fun T x p r1 c r2 r3 X => kif (Nat.beq (fld x 301 16) 3) (dApp T x p r1 c r2 r3 X) (dPrep T x p r1 c r2 r3 X))
-    (Nat.beq k 31))
-    dPfr (Nat.beq k 30))
-    dQd (Nat.beq k 29))
+    dJoin (Nat.beq k 16))
     (fun T x p r1 c r2 r3 X => kif (Nat.beq (fld x 301 16) 1) (dEqd T x p r1 c r2 r3 X) (dPfd T x p r1 c r2 r3 X))
     (Nat.beq k 28))
-    dQcov (Nat.beq k 26))
-    dPf (Nat.beq k 12))
-    dJoin (Nat.beq k 16))
+    dPfr (Nat.beq k 30))
     dSum (Nat.beq k 25))
     dAdd (Nat.beq k 24))
-    dFac (Nat.beq k 23))
-    dRdef (Nat.beq k 21))
-    dRet (Nat.beq k 20 || Nat.beq k 22))
-    dRun (Nat.beq k 19))
-    dHint (Nat.beq k 15))
     dDiv (Nat.beq k 14))
-    dFact (Nat.beq k 11))
-    dConst (Nat.beq k 10))
+    dRet (Nat.beq k 20 || Nat.beq k 22))
+    dQcov (Nat.beq k 26))
+    dHint (Nat.beq k 15))
     dCopy (Nat.beq k 9))
+    (fun T x p r1 c r2 r3 X => kif (Nat.beq (fld x 301 16) 3) (dApp T x p r1 c r2 r3 X) (dPrep T x p r1 c r2 r3 X))
+    (Nat.beq k 31))
+    dQd (Nat.beq k 29))
+    (fun T x p r1 c r2 r3 X => !Nat.ble 6 (fld x 297 16) || dDead T x p r1 c r2 r3 X) (Nat.beq k 18))
+    (fun T x p r1 c r2 r3 X => !Nat.beq (fld x 297 16) 1 || dEmpty T x p r1 c r2 r3 X) (Nat.beq k 27))
+    dConst (Nat.beq k 10))
+    dPf (Nat.beq k 12))
+    dRdef (Nat.beq k 21))
+    dFact (Nat.beq k 11))
+    dFac (Nat.beq k 23))
     dMul (Nat.beq k 8))
-    dLoad (Nat.beq k 7))
-    dBase (Nat.beq k 13)
+    dBase (Nat.beq k 13))
+    dRun (Nat.beq k 19))
+    dLoad (Nat.beq k 7)
 
 /-- **`defItem`**, its fields `r2`, `r3`, `X` read where a kind reads them. -/
 def defItemK (T : Tabs) (x k p r1 c : ℕ) : Bool :=
@@ -150,9 +151,14 @@ theorem rec_dcase (e t : DCase) (b : Bool) (T : Tabs) (x p r1 c r2 r3 X : ℕ) :
 theorem defItemK_eq : defItemK = defItem := by
   funext T x k p r1 c
   simp only [defItemK, defItem, Exec.natSeq_eq, defSel, rec_dcase]
-  cases h : Nat.beq k 13
-  · rfl
-  · rw [Nat.eq_of_beq_eq_true h]; rfl
+  -- the kinds are distinct, so both chains take the same case: by cases on the kind below `32`, the rest alike
+  match k with
+  | 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 | 14 | 15 | 16 | 17 | 18 | 19 | 20 | 21 | 22 | 23
+  | 24 | 25 | 26 | 27 | 28 | 29 | 30 | 31 => rfl
+  | k + 32 =>
+    have ne : ∀ n, k + 32 ≠ n → Nat.beq (k + 32) n = false := fun n hn =>
+      Bool.eq_false_iff.mpr fun h => hn (Nat.eq_of_beq_eq_true h)
+    simp (disch := omega) only [ne, Bool.or_self, Bool.false_and]
 
 theorem itemK_eq : itemK = item := by
   funext T x; simp only [itemK, item, defItemK_eq, witItemK_eq]
@@ -174,7 +180,7 @@ def exNoneB (ex : Ex) : Bool :=
 /-- `witAt`'s cases past a read's witness: a cell among cells (kind 18), past the word at a pointer run's cell (30),
 of a run extended by the points before it (31), of a run witnessed next (3). -/
 def witAtRest (g : G) (fs : List Fr) (x : ℕ) (nx : Ex) : Option Ex :=
-  kif (Nat.beq (Nat.mod x 32) 18) ((permJ g (pathG g fs) x).map fun l => cellsEx l nx)
+  kif (Nat.beq (Nat.mod x 32) 18) ((permJ g (pathY g fs x) x).map fun l => cellsEx l nx)
     (kif (Nat.beq (Nat.mod x 32) 30)
       (kif (Nat.beq (fld x 301 16) 1) (some nx)
         (some (.mem (lane g.T.W (3 * fld x 109 1048576)) (fld x 89 1048576) nx)))
@@ -191,8 +197,6 @@ def witAtRest (g : G) (fs : List Fr) (x : ℕ) (nx : Ex) : Option Ex :=
 def witAtK (g : G) (fs : List Fr) (x cw : ℕ) (nx : Ex) : Option Ex :=
   kif (witOne g fs x cw) (some nx)
     (kif (Nat.beq (fld x 25 18446744073709551616) cw) (witAtRest g fs x nx) none)
-
-theorem witAtK_eq : witAtK = witAt := rfl
 
 /-- `witROne`'s kind 18 cases (`lv` 1 to 5). -/
 def witRDer (g : G) (q : ℕ) (fs : List Fr) (cn : Cn) (cu : Cur) (x c0 S lo hi : ℕ) (nx : Ex) (k lv : ℕ) : Out :=
@@ -226,7 +230,21 @@ def witROneK (g : G) (q : ℕ) (fs : List Fr) (cn : Cn) (cu : Cur) (x c0 S lo hi
   (kif (ptsIs x c0 S lo hi) ((ptsEx c0 S lo hi nx).map fun e => (cn, cu, e))
     (witRDer g q fs cn cu x c0 S lo hi nx k lv)))
 
-theorem witROneK_eq : witROneK = witROne := rfl
+/-- **A witness of the run `(c0, S, lo, hi)`** (`witROne`): a run in scope (kind 6, most witnesses of a run) tested
+first in a small body, else `witROneK`. -/
+def witRK (g : G) (q : ℕ) (fs : List Fr) (cn : Cn) (cu : Cur) (x c0 S lo hi : ℕ) (nx : Ex) : Out :=
+  kif (Nat.beq (Nat.mod x 32) 6 && Nat.beq (fld x 25 18446744073709551616) c0 &&
+      Nat.beq (fld x 129 1048576) S && Nat.beq (fld x 169 18446744073709551616) lo &&
+      Nat.beq (fld x 233 18446744073709551616) hi) (some (cn, cu, nx)) (witROneK g q fs cn cu x c0 S lo hi nx)
+
+theorem witRK_eq : witRK = witROne := by
+  funext g q fs cn cu x c0 S lo hi nx
+  unfold witRK
+  cases h : (Nat.beq (Nat.mod x 32) 6 && Nat.beq (fld x 25 18446744073709551616) c0 &&
+      Nat.beq (fld x 129 1048576) S && Nat.beq (fld x 169 18446744073709551616) lo &&
+      Nat.beq (fld x 233 18446744073709551616) hi)
+  · rfl
+  · simp only [witROne, Exec.natSeq_eq, h]
 
 /-- A witness expected (`oneEx`'s `wit`). -/
 def exWit (g : G) (fs : List Fr) (cn : Cn) (cu : Cur) (x cw : ℕ) : Out :=
@@ -234,7 +252,7 @@ def exWit (g : G) (fs : List Fr) (cn : Cn) (cu : Cur) (x cw : ℕ) : Out :=
 
 /-- The next of `n` runs expected (`oneEx`'s `runs`). -/
 def exRuns (g : G) (q : ℕ) (fs : List Fr) (cn : Cn) (cu : Cur) (x c0 S lo hi d n : ℕ) (nx : Ex) : Out :=
-  Option.rec (motive := fun _ => Out) none (fun nx' => witROneK g q fs cn cu x c0 S lo hi nx')
+  Option.rec (motive := fun _ => Out) none (fun nx' => witRK g q fs cn cu x c0 S lo hi nx')
     (runsNext c0 S lo hi d n nx)
 
 /-- The next of `n` cells expected (`oneEx`'s `pts`). -/
@@ -280,7 +298,7 @@ def oneExK (g : G) (q : ℕ) (si : SI) (c : Local.Ctx) (pp fs : List Fr) (cn : C
     (oneNone g q si c pp fs cn cu x)
     (fun cw => exWit g fs cn cu x cw)
     (fun r lv arms => srcOne cn cu x r lv arms)
-    (fun c0 S lo hi nx _ => witROneK g q fs cn cu x c0 S lo hi nx)
+    (fun c0 S lo hi nx _ => witRK g q fs cn cu x c0 S lo hi nx)
     (fun c0 S lo hi => rdefOne q c cn cu x c0 S lo hi)
     (fun l acc fin nx _ => exFac cn cu x l acc fin nx)
     (fun c0 S lo hi kk => exWitQ cn cu x c0 S lo hi kk)
@@ -308,7 +326,11 @@ theorem oneExK_eq (g : G) (q : ℕ) (si : SI) (c : Local.Ctx) (pp fs : List Fr) 
       | some nx' => witROne g q fs cn cu x c0 S lo hi nx'
       | none => none)
     unfold exRuns
+    rw [witRK_eq]
     cases runsNext c0 S lo hi d n nx <;> rfl
+  | witR c0 S lo hi nx =>
+    show witRK g q fs cn cu x c0 S lo hi nx = witROne g q fs cn cu x c0 S lo hi nx
+    rw [witRK_eq]
   | _ => rfl
 
 /-- The kinds a guard applies to (`guardOk`: 3, 5, 6, 11, 18, 26, 31): bit `k` of `2214856808`. -/
@@ -639,16 +661,70 @@ theorem stepK_eq : stepK = step := by
   cases s <;> simp only [stepK, step, stepStmtK_eq, stepAtomK_eq]
   rfl
 
+/-- A statement other than an atom in `foldK`: `Local.foldS`, then the rest `r` from the triple it returns. -/
+def foldKOther (g : G) (s : Stmt) (r : Local.Ctx → ℕ → WS → List ℕ → Option (Local.FoldR WS))
+    (c : Local.Ctx) (p : ℕ) (st : WS) (es : List ℕ) : Option (Local.FoldR WS) :=
+  Local.bindO (Local.foldS (stepK g) s c p st es) fun t =>
+    Prod.rec (motive := fun _ => Option (Local.FoldR WS)) (fun p' t' =>
+      Prod.rec (motive := fun _ => Option (Local.FoldR WS)) (fun st' es' => r c p' st' es') t') t
+
+/-- A statement of a block in `foldK`, then the rest `r`: an atom's step called at once. -/
+def foldKStep (g : G) (s : Stmt) (r : Local.Ctx → ℕ → WS → List ℕ → Option (Local.FoldR WS)) (c : Local.Ctx)
+    (p : ℕ) (st : WS) (es : List ℕ) : Option (Local.FoldR WS) :=
+  Stmt.rec (motive_1 := fun _ => Option (Local.FoldR WS)) (motive_2 := fun _ => Unit) (motive_3 := fun _ => Unit)
+    (fun a => Local.bindO (stepAtomK g st p a c) fun st' => Local.seqN (Nat.succ p) fun p' => r c p' st' es)
+    (fun x z n _ _ => foldKOther g (.ite x z n) r c p st es)
+    (fun x arms _ => foldKOther g (.match_ x arms) r c p st es)
+    (fun f args rets => foldKOther g (.call f args rets) r c p st es)
+    (fun cv f args => foldKOther g (.callIf cv f args) r c p st es)
+    (fun x fs args rets => foldKOther g (.dispatch x fs args rets) r c p st es)
+    (fun vs => foldKOther g (.ret vs) r c p st es) () (fun _ _ _ _ => ()) () (fun _ _ _ _ => ()) s
+
+/-- **The walk of a block** (`Local.foldL (stepK g)`, `foldK_eq`): an atom's step called at once and the rest handed
+its position and state, where `foldL` dispatches on the statement twice and builds and projects a triple. -/
+def foldK (g : G) (ss : List Stmt) : Local.Ctx → ℕ → WS → List ℕ → Option (Local.FoldR WS) :=
+  List.rec (motive := fun _ => Local.Ctx → ℕ → WS → List ℕ → Option (Local.FoldR WS))
+    (fun _ p st es => some (p, st, es)) (fun s _ r => foldKStep g s r) ss
+
+theorem foldKOther_eq (g : G) (s : Stmt) (ss : List Stmt) (c : Local.Ctx) (p : ℕ) (st : WS) (es : List ℕ) :
+    foldKOther g s (Local.foldL (stepK g) ss) c p st es = Local.foldL (stepK g) (s :: ss) c p st es := by
+  rw [Local.foldL_cons]
+  unfold foldKOther Local.consF
+  cases Local.foldS (stepK g) s c p st es with
+  | none => rfl
+  | some t => obtain ⟨p', st', es'⟩ := t; rfl
+
+theorem foldK_eq (g : G) : ∀ (ss : List Stmt) (c : Local.Ctx) (p : ℕ) (st : WS) (es : List ℕ),
+    foldK g ss c p st es = Local.foldL (stepK g) ss c p st es
+  | [], _, _, _, _ => rfl
+  | s :: ss, c, p, st, es => by
+    have ih := foldK_eq g ss
+    have hr : foldK g ss = Local.foldL (stepK g) ss := by funext c p st es; exact ih c p st es
+    show foldKStep g s (foldK g ss) c p st es = _
+    rw [hr]
+    cases s with
+    | atom a =>
+      rw [Local.foldL_cons]
+      show Local.bindO (stepAtomK g st p a c) (fun st' => Local.seqN (Nat.succ p) fun p' =>
+          Local.foldL (stepK g) ss c p' st' es) =
+        Local.bindO (Local.leafF (stepK g) (.atom a) c p st es) fun r => Local.foldL (stepK g) ss c r.1 r.2.1 r.2.2
+      unfold Local.leafF
+      show _ = Local.bindO (Local.bindO (stepAtomK g st p a c) _) _
+      cases stepAtomK g st p a c with
+      | none => rfl
+      | some st' => simp only [Local.bindO_some, Local.seqN_eq]
+    | _ => exact foldKOther_eq g _ ss c p st es
+
 /-- **A piece** (`pieceOk`). -/
 def pieceOkK (g : G) (exit : ℕ) (ss : List Stmt) (p : ℕ) (st : WS) (es : List ℕ) (p' : ℕ) (st' : WS) : Bool :=
-  match Local.foldL (stepK g) ss (root exit) p st es with
+  match foldK g ss (root exit) p st es with
   | some (q, s, e) => Nat.beq q p' && e.isEmpty && frsEq s.fr st'.fr && eqL s.I st'.I &&
       Nat.beq s.nW st'.nW && Nat.beq s.nR st'.nR && Nat.beq s.nF st'.nF && Nat.beq s.nE st'.nE && Nat.beq s.nA st'.nA &&
       Nat.beq s.nPF st'.nPF && Nat.beq s.nQ st'.nQ && Nat.beq s.nEQ st'.nEQ
   | none => false
 
 theorem pieceOkK_eq : pieceOkK = pieceOk := by
-  funext g exit ss p st es p' st'; simp only [pieceOkK, pieceOk, stepK_eq]; rfl
+  funext g exit ss p st es p' st'; simp only [pieceOkK, pieceOk, foldK_eq, stepK_eq]; rfl
 
 theorem pieceOk_of_K {g : G} {exit : ℕ} {ss : List Stmt} {p : ℕ} {st : WS} {es : List ℕ} {p' : ℕ} {st' : WS}
     (h : pieceOkK g exit ss p st es p' st' = true) : pieceOk g exit ss p st es p' st' = true := by
@@ -656,7 +732,7 @@ theorem pieceOk_of_K {g : G} {exit : ℕ} {ss : List Stmt} {p : ℕ} {st : WS} {
 
 /-- **The walk from position `p`** (`walkFrom`). -/
 def walkFromK (g : G) (ss : List Stmt) (exit p : ℕ) (st : WS) (es : List ℕ) : Option (ℕ × WS) :=
-  match Local.foldL (stepK g) ss (root exit) p st es with
+  match foldK g ss (root exit) p st es with
   | some (p', st', []) => (stepWithK g exit 0 (root exit) noItem Cur.e (fun _ _ => true) (fun _ => []) st').map (p', ·)
   | _ => none
 
@@ -668,11 +744,41 @@ def walkOkK (g : G) (ss : List Stmt) (exit p : ℕ) (st : WS) (es : List ℕ) : 
 
 theorem walkOkK_eq : walkOkK = walkOk := by
   funext g ss exit p st es
-  simp only [walkOkK, walkOk, walkFromK, walkFrom, stepK_eq, stepWithK_eq]; rfl
+  simp only [walkOkK, walkOk, walkFromK, walkFrom, foldK_eq, stepK_eq, stepWithK_eq]; rfl
 
 theorem walkOk_of_K {g : G} {ss : List Stmt} {exit p : ℕ} {st : WS} {es : List ℕ}
     (h : walkOkK g ss exit p st es = true) : walkOk g ss exit p st es = true := by
   rwa [walkOkK_eq] at h
+
+/-! ## A piece's statements by the recursors
+
+A piece's statements are `(L.drop a).take n` or `L.drop a ++ R` (at an arm `F` of them), which the kernel reduces
+through the structural recursion of `List.drop`, `List.take` and `List.append` at each statement the walk reads. A
+check reads the same lists by the recursors (`Core.dropR`, `takeR`, `Core.appR`). -/
+
+/-- `l.take n` by the recursors (`takeR_eq`). -/
+def takeR {α : Type} (l : List α) (n : ℕ) : List α :=
+  List.rec (motive := fun _ => ℕ → List α) (fun _ => [])
+    (fun a _ r n => Nat.rec (motive := fun _ => List α) [] (fun m _ => a :: r m) n) l n
+
+theorem takeR_eq {α : Type} : ∀ (l : List α) (n : ℕ), takeR l n = l.take n
+  | [], n => by cases n <;> rfl
+  | _ :: _, 0 => rfl
+  | a :: l, n + 1 => congrArg (a :: ·) (takeR_eq l n)
+
+theorem pieceOk_take {g : G} {exit : ℕ} (F : List Stmt → List Stmt) {l : List Stmt} {a n p : ℕ} {st : WS}
+    {es : List ℕ} {p' : ℕ} {st' : WS} (h : pieceOk g exit (F (takeR (Core.dropR l a) n)) p st es p' st' = true) :
+    pieceOk g exit (F ((l.drop a).take n)) p st es p' st' = true := by
+  rwa [takeR_eq, Core.dropR_eq] at h
+
+theorem walkOk_drop {g : G} (F : List Stmt → List Stmt) {l : List Stmt} {a exit p : ℕ} {st : WS} {es : List ℕ}
+    (h : walkOk g (F (Core.dropR l a)) exit p st es = true) : walkOk g (F (l.drop a)) exit p st es = true := by
+  rwa [Core.dropR_eq] at h
+
+theorem walkOk_app {g : G} (F : List Stmt → List Stmt) {l r : List Stmt} {a exit p : ℕ} {st : WS} {es : List ℕ}
+    (h : walkOk g (F (Core.appR (Core.dropR l a) r)) exit p st es = true) :
+    walkOk g (F (l.drop a ++ r)) exit p st es = true := by
+  rwa [Core.appR_eq, Core.dropR_eq] at h
 
 /-! ## The certificate's tries as literals
 

@@ -346,13 +346,13 @@ noncomputable def bind : Spec (p.bind f) Pre Q εmax Lp T where
       exact ⟨.grind hr hq, S.grind hr hq hD⟩
     | _ => simp [VerifierProgram.bind] at hb
   commit := by
-    intro h₀ l ht w k word hl ha hw hD
+    intro h₀ l ht w _ k word hl ha hw hD
     refine bindD_keep _ hl hD (fun q hr hq hnr hb hD ↦ ?_)
       (fun a _ _ hr he hD ↦ (F a).commit word hr (he.trans ha) hw hD)
     rw [ha] at hb
     cases q with
     | ret a => exact absurd rfl (hnr a)
-    | commit ht' w' k' =>
+    | commit ht' w' r' k' =>
       simp only [VerifierProgram.bind, Option.some.injEq, VerifierProgram.commit.injEq] at hb
       obtain ⟨rfl, rfl, -⟩ := hb
       exact ⟨.commit word hr hq hw, S.commit word hr hq hw hD⟩

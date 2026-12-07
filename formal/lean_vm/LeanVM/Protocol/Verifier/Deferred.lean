@@ -10,14 +10,7 @@ module
 
 public import LeanVM.Facts.Verifier
 public import LeanVM.Protocol.Verifier.Claims
-import LeanVM.Protocol.Compile.Prog
-import LeanVM.Protocol.WithHash
 import LeanVM.Protocol.WithHashBridge
-public import CompPoly.Univariate.Basic
-public import VCVio.OracleComp.Constructions.SampleableType.Measure
-public import VCVio.OracleComp.QueryTracking.LoggingOracle.Core
-public import VCVio.OracleComp.QueryTracking.RandomOracle.Simulation
-public import VCVio.OracleComp.QueryTracking.WriterCost
 
 /-!
 # The deferring verifier, its claims true
@@ -32,8 +25,8 @@ does, or fails), and an accepted run of it is an accepted run of the deployed ve
 (`verify_of_verifyDeferred`).
 
 The refinement is proved through the verifier's text: `verifyExecution` reads the fixed
-polynomials only through `ev` (`verifyBusBalance`), and every other
-program it runs is the same on both sides.
+polynomials only through `ev`, its last step, and every other program it runs is the same on both
+sides.
 -/
 
 namespace LeanVM.Protocol.Compile
@@ -60,7 +53,8 @@ inductive Le : VerifierProgram α → VerifierProgram α → Prop where
   /-- A proof of work. -/
   | grind (bits : ℕ) {k k' : VerifierProgram α} : Le k k' → Le (grind bits k) (grind bits k')
   /-- A commitment. -/
-  | commit (height width : ℕ) {k k' : VerifierProgram α} : Le k k' → Le (commit height width k) (commit height width k')
+  | commit (height width row : ℕ) {k k' : VerifierProgram α} : Le k k' →
+      Le (commit height width row k) (commit height width row k')
   /-- An opening. -/
   | query (i : ℕ) (positions : List ℕ) {k k' : List (List K) → VerifierProgram α} :
       (∀ rows, Le (k rows) (k' rows)) → Le (query i positions k) (query i positions k')
@@ -76,8 +70,8 @@ inductive Returns : VerifierProgram α → α → Prop where
   /-- After a proof of work. -/
   | grind (bits : ℕ) {k : VerifierProgram α} {a : α} : Returns k a → Returns (grind bits k) a
   /-- After a commitment. -/
-  | commit (height width : ℕ) {k : VerifierProgram α} {a : α} : Returns k a → Returns (commit height
-      width k) a
+  | commit (height width row : ℕ) {k : VerifierProgram α} {a : α} : Returns k a →
+      Returns (commit height width row k) a
   /-- After an opening. -/
   | query (i : ℕ) (positions : List ℕ) {k : List (List K) → VerifierProgram α} {a : α} (rows : List
       (List K)) :
@@ -89,7 +83,7 @@ theorem Le.refl : ∀ p : VerifierProgram α, Le p p
   | .read k => .read fun x ↦ Le.refl (k x)
   | .sample k => .sample fun x ↦ Le.refl (k x)
   | .grind b k => .grind b (Le.refl k)
-  | .commit h w k => .commit h w (Le.refl k)
+  | .commit h w r k => .commit h w r (Le.refl k)
   | .query i ps k => .query i ps fun r ↦ Le.refl (k r)
 
 /-- Sequencing refines, the continuation at every value the first program may return. -/
@@ -101,7 +95,7 @@ theorem Le.bind_of {p p' : VerifierProgram α} {f g : α → VerifierProgram β}
   | read _ ih => exact .read fun x ↦ ih x fun a h ↦ hf a (.read x h)
   | sample _ ih => exact .sample fun x ↦ ih x fun a h ↦ hf a (.sample x h)
   | grind b _ ih => exact .grind b (ih fun a h ↦ hf a (.grind b h))
-  | commit h w _ ih => exact .commit h w (ih fun a h' ↦ hf a (.commit h w h'))
+  | commit h w r _ ih => exact .commit h w r (ih fun a h' ↦ hf a (.commit h w r h'))
   | query i ps _ ih => exact .query i ps fun r ↦ ih r fun a h ↦ hf a (.query i ps r h)
 
 theorem Le.bind {p p' : VerifierProgram α} {f g : α → VerifierProgram β} (hp : Le p p') (hf : ∀ a,
@@ -124,9 +118,9 @@ theorem returns_bind {p : VerifierProgram α} {f : α → VerifierProgram β} {b
   | grind b k ih =>
     cases h with
     | grind _ h => obtain ⟨a, ha, hb⟩ := ih h; exact ⟨a, .grind _ ha, hb⟩
-  | commit hh w k ih =>
+  | commit hh w r k ih =>
     cases h with
-    | commit _ _ h => obtain ⟨a, ha, hb⟩ := ih h; exact ⟨a, .commit _ _ ha, hb⟩
+    | commit _ _ _ h => obtain ⟨a, ha, hb⟩ := ih h; exact ⟨a, .commit _ _ _ ha, hb⟩
   | query i ps k ih =>
     cases h with
     | query _ _ r h => obtain ⟨a, ha, hb⟩ := ih r h; exact ⟨a, .query _ _ r ha, hb⟩
@@ -148,43 +142,25 @@ theorem run_of_le {α : Type} {p q : VerifierProgram α} (hpq : VerifierProgram.
   | ret a => intro s r h; exact h
   | read _ ih =>
     intro s r h
-    simp only [runWithHash] at h ⊢
-    rcases hs : s.stream with _ | ⟨x, xs⟩ <;> rcases hg : s.sponge.ground with _ | g <;>
-      simp only [hs, hg] at h ⊢
-    · simp [pure] at h
-    · simp [pure] at h
-    · exact ih x h
-    · simp [pure] at h
+    obtain ⟨x, rest, ht, hg, h⟩ := (runWithHash_read_eq_some_iff H F _ s r).mp h
+    exact (runWithHash_read_eq_some_iff H F _ s r).mpr ⟨x, rest, ht, hg, ih x h⟩
   | sample _ ih => intro s r h; simp only [runWithHash] at h ⊢; exact ih _ h
   | grind bits _ ih =>
     intro s r h
-    simp only [runWithHash] at h ⊢
-    rcases hs : s.stream with _ | ⟨n, xs⟩ <;> rcases hg : s.sponge.ground with _ | g <;>
-      simp only [hs, hg] at h ⊢
-    · simp [pure] at h
-    · simp [pure] at h
-    · revert h
-      generalize absorbNonce F s.sponge n = pr
-      obtain ⟨pow, sp⟩ := pr
-      intro h
-      change (if _ then _ else _) = _ at h
-      change (if _ then _ else _) = _
-      split at h
-      · next hpow => simp only [hpow, ↓reduceIte]; exact ih h
-      · simp [pure] at h
-    · simp [pure] at h
-  | commit height width _ ih =>
+    obtain ⟨n, rest, ht, hg, hp, h⟩ := (runWithHash_grind_eq_some_iff H F bits _ s r).mp h
+    exact (runWithHash_grind_eq_some_iff H F bits _ s r).mpr ⟨n, rest, ht, hg, hp, ih h⟩
+  | commit height width row _ ih =>
     intro s r h
-    simp only [runWithHash] at h ⊢
-    rcases hs : s.stream with _ | ⟨x0, _ | ⟨x1, xs⟩⟩ <;>
-      rcases hg : s.sponge.ground with _ | g <;> simp only [hs, hg] at h ⊢
-    all_goals first | exact ih h | simp [pure] at h
+    obtain ⟨x0, x1, rest0, rest, h0, h1, hg, h⟩ :=
+      (runWithHash_commit_eq_some_iff H F height width row _ s r).mp h
+    exact (runWithHash_commit_eq_some_iff H F height width row _ s r).mpr
+      ⟨x0, x1, rest0, rest, h0, h1, hg, ih h⟩
   | query i ps _ ih =>
     intro s r h
-    obtain ⟨root, height, width, phase, rest, rows, hr, ho, hp, h⟩ :=
+    obtain ⟨root, height, width, row, openings, rest, hr, ho, h⟩ :=
       (runWithHash_query_eq_some_iff H F i ps _ s r).mp h
     exact (runWithHash_query_eq_some_iff H F i ps _ s r).mpr
-      ⟨root, height, width, phase, rest, rows, hr, ho, hp, ih rows h⟩
+      ⟨root, height, width, row, openings, rest, hr, ho, ih _ h⟩
 
 /-- A refining program's accepted proof is the refined program's. -/
 theorem runProof_of_le {P Q : VerifierProgram Bool} (hPQ : VerifierProgram.Le P Q) {seed :
@@ -192,7 +168,7 @@ theorem runProof_of_le {P Q : VerifierProgram Bool} (hPQ : VerifierProgram.Le P 
     (h : runProofWithHash H F P seed π = true) : runProofWithHash H F Q seed π = true := by
   unfold runProofWithHash at h ⊢
   revert h
-  match hr : runWithHash H F P ⟨⟨seed, [], none⟩, π.stream, π.openings, []⟩ with
+  match hr : runWithHash H F P ⟨⟨seed, [], none⟩, π, [], {}⟩ with
   | some (true, s) => rw [run_of_le H F hPQ hr]; exact id
   | some (false, _) => intro h; simp at h
   | none => intro h; simp at h
@@ -254,18 +230,6 @@ theorem readSizes_bytecode {bytecode : List K} {x : Layout × ℕ}
       · simp only [Option.some.injEq] at hb; rw [← hb]
       · simp at hb
 
-theorem verifyBusBalance_le {ev ev' : List K → List E → E → VerifierProgram Unit}
-    {layout : Layout} (hev : Evaluations.Le layout.bytecode ev ev') :
-    VerifierProgram.Le (verifyBusBalance ev layout) (verifyBusBalance ev' layout) := by
-  unfold verifyBusBalance
-  refine .bind (.refl _) fun _ ↦ .bind (.refl _) fun _ ↦ .bind (.refl _) fun _ ↦
-    .bind (.refl _) fun _ ↦ .bind (.refl _) fun x ↦ ?_
-  obtain ⟨_, _, _⟩ := x
-  refine .bind (.refl _) fun _ ↦ .bind (.refl _) fun _ ↦ .bind (.refl _) fun _ ↦
-    .bind (.refl _) fun _ ↦ .bind (.refl _) fun y ↦ ?_
-  obtain ⟨_, _, _⟩ := y
-  exact .bind (hev _ _) fun _ ↦ .refl _
-
 /-- **The verifier's run refines with its evaluations.** -/
 theorem verifyExecution_le {ev ev' : List K → List E → E → VerifierProgram Unit} {bytecode : List K}
     (hev : Evaluations.Le bytecode ev ev') (publicInput : Digest256) :
@@ -274,8 +238,12 @@ theorem verifyExecution_le {ev ev' : List K → List E → E → VerifierProgram
   refine (VerifierProgram.Le.refl _).bind_of fun x hx ↦ ?_
   obtain ⟨layout, r⟩ := x
   have hb : layout.bytecode = bytecode := readSizes_bytecode hx
-  exact .bind (.refl _) fun _ ↦ .bind (.refl _) fun _ ↦
-    .bind (verifyBusBalance_le (hb ▸ hev)) fun _ ↦ .refl _
+  refine .bind (.refl _) fun _ ↦ .bind (.refl _) fun _ ↦ .bind (.refl _) fun _ ↦
+    .bind (.refl _) fun _ ↦ .bind (.refl _) fun _ ↦ .bind (.refl _) fun x ↦ ?_
+  obtain ⟨_, _, _⟩ := x
+  refine .bind (.refl _) fun y ↦ ?_
+  obtain ⟨_, _⟩ := y
+  exact .bind (.refl _) fun _ ↦ hb ▸ hev _ _
 
 /-- **The deferring verifier, its claims true, is the deployed verifier**: a proof the deferring
 verifier accepts under the deployed IV, with a true claim of the bytecode,

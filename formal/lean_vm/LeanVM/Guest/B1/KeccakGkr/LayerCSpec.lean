@@ -8,10 +8,9 @@
 module
 
 public import LeanVM.Guest.B1.KeccakGkr.LayerT
-public import LeanVM.Guest.B1.KeccakGkr.LayerCBlock
 public import LeanVM.Guest.B1.Bits.GrindFwd
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«keccak_layer__L»
+import LeanVM.Guest.Data.ValNames.keccak_layer__L
 
 /-!
 # The honest valuation of a layer

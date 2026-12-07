@@ -9,8 +9,11 @@
 module
 
 public import LeanVM.Guest.B1.KeccakGkr.InterfaceP
-public import LeanVM.Protocol.Keccak.LayerSum
 import LeanVM.ToMathlib.Finset
+public import LeanVM.Protocol.Keccak.Multilinear
+import LeanVM.Guest.Value.Tower
+import LeanVM.Protocol.Keccak.Bits
+import VCVio.EvalDist.ProbabilityNotation
 
 /-!
 # The weights' algebra

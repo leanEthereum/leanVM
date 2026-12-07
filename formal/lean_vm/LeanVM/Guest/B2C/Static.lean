@@ -6,9 +6,10 @@
 
 module
 
-public import LeanVM.Guest.B2C.ShareOk
-public import LeanVM.Guest.CheckSound
-public import LeanVM.Guest.TrieFacts
+import LeanVM.Guest.TrieFacts
+public import LeanVM.Guest.B2C.ShareFacts
+public import LeanVM.Guest.B2C.Defs
+import LeanVM.Guest.B2C.Cells
 
 /-!
 # The certificate's lists
@@ -70,10 +71,6 @@ end Lists
 /-! ## Atoms -/
 
 section Atoms
-
-theorem lAtoms_append : ∀ (a b : List Stmt), lAtoms (a ++ b) = lAtoms a ++ lAtoms b
-  | [], b => by simp [lAtoms]
-  | s :: a, b => by simp only [List.cons_append, lAtoms, lAtoms_append a b, List.append_assoc]
 
 mutual
 /-- An atom's values are its statement's. -/

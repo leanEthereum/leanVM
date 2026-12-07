@@ -7,7 +7,6 @@
 
 module
 
-public import LeanVM.Guest.EndExecW
 public import LeanVM.Guest.CoreMode.Fam.ResS
 public import LeanVM.Guest.CoreMode.CoreRes
 
@@ -29,6 +28,8 @@ fact of `J`'s function holding at `J` on the reference memory.
   (`CoreMode.cmK`): at every honest instance, ghost words at which its reads hold, and its caller's cells linked;
 * `NzOk c`: a listed parameter is nonzero at every honest instance (`NzVal`, `CoreMode.coreNzs`);
 * `OwnOk c`: a ghost-free family's residuals hold at every honest instance of its function (`CoreMode.ownFam`);
+* `SemFnOk c`: the semantic contracts' obligations of a function (`CoreMode.SemF`) hold at every honest instance of it,
+  its exempt runs among those its entry allows;
 * `GwFamOk c`: a family over the function's own parameter words as ghosts holds at a valuation agreeing below `GB` with
   an honest instance's, its ghosts those words (`CoreMode.gwFam`).
 -/
@@ -40,11 +41,6 @@ open LeanVM.Protocol.Verifier (gen)
 open LeanVM.Prover.Exec
 
 @[expose] public section
-
-theorem find_name' {f : FnId} {fn : Fn} (h : coreProgram.find? f = some fn) : fn.id = f := by
-  unfold Program.find? at h
-  have := List.find?_some h
-  simpa using this
 
 /-- An exponent fact: the word `x` (offset `none`), or the word read at `x·g^k`, is `g^e`, `e < b`. -/
 def ExpH (rd : Reader) : Option ℕ → ℕ → E → Prop
@@ -127,6 +123,22 @@ def NzOk (c : FnId × V) : Prop := NzVal c.1 c.2
 def OwnOk (c : FnId × (Fn → CoreMode.CRes → Bool)) : Prop :=
   ∀ {r : Ref}, r.Ok → ∀ I ∈ honestInsts coreProgram B2C.fs B2C.H r.hdr r.T, ∀ σ bufs kids,
     I.t = .node c.1 σ bufs kids → ∀ fn, coreProgram.find? c.1 = some fn → ∀ x, c.2 fn x = true → x.Holds σ
+
+/-- **A function's semantic contracts' obligations hold** (`CoreMode.SemF`) at every honest instance of it, for core
+data of it with the registry's contracts (`FnReg.semOf`) whose runs exempt from the static checks are among those the
+entry allows (at entry `c.2.1`, at return `c.2.2`), the frame run cells guaranteed at return (`faNeed`) where its
+contract may name them but in a loop: at a valuation agreeing below `GB` with the instance's, its ghost
+words, as many as the registry lists, the body values it lists (`CoreMode.vgK`), in a frame holding what the route
+reads of it. -/
+def SemFnOk (c : FnId × (CoreMode.CRun → Bool) × (CoreMode.CRun → Bool)) : Prop :=
+  ∀ {r : Ref}, r.Ok → ∀ I ∈ honestInsts coreProgram B2C.fs B2C.H r.hdr r.T, ∀ σ bufs kids,
+    I.t = .node c.1 σ bufs kids → ∀ Cf : CoreMode.CFun, coreProgram.find? c.1 = some Cf.fn →
+      Cf.sm = CoreMode.FnReg.semOf → (∀ q ∈ Cf.xpre, c.2.1 q = true) → (∀ q ∈ Cf.xpost, c.2.2 q = true) →
+        (Cf.fn.loop || !CoreMode.faTail Cf || CoreMode.faNeed Cf) = true →
+        ∀ σ' : Val, (∀ v : V, v.idx < CoreMode.GB → σ' v = σ v) →
+        (∀ vs, CoreMode.vgK Cf.fn = some vs → Cf.H.sig.ghosts = vs.length ∧
+          ∀ j v, vs[j]? = some v → σ' (.n (CoreMode.GB + j)) = σ (.n v)) →
+        CoreMode.HonB r.img Cf I.fp σ' → CoreMode.SemF Cf r.img.read σ'
 
 /-- **A function's own family over its own parameter words as ghosts holds** at a valuation agreeing below `GB` with
 an honest instance's, its ghost slots those words (`GwR`). -/

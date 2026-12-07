@@ -11,13 +11,14 @@ module
 
 public import LeanVM.Guest.B1.Common.MutePops
 public import LeanVM.Guest.B1.Da.DvAt
-public import LeanVM.Guest.B1.Da.CellPops
+import LeanVM.Guest.B1.Da.CellPops
 public import LeanVM.Guest.B1.Da.Witness
 public import LeanVM.Guest.Hints
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«da_verify»
+import LeanVM.Guest.Data.ValNames.da_verify
 import LeanVM.ToMathlib.List
 public import LeanVM.Guest.Data.NameStrings
+import LeanVM.Guest.B1.Da.BlobChk
 
 /-!
 # LeanDA's pops

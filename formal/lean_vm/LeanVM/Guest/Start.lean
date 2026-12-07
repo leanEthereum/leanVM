@@ -7,15 +7,10 @@
 
 module
 
-public import Statement.LeanVm
-public import LeanVM.Facts.Verifier
-public import Statement.Fast.Keccak
-public import FastFields.QuadExt
-public import FastFields.FieldWords
-public import LeanVM.Protocol.EndToEnd.Front.PubPhase
-public import LeanVM.Guest.JumpTable
-public import Statement.LeanVmGuest
+import Statement.LeanVmGuest
 public import LeanVM.Facts.Guest
+import LeanVM.Guest.Bytecode
+import Clean.Circuit.Basic
 
 /-!
 # The run's start

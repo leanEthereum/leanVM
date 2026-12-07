@@ -10,7 +10,6 @@ module
 public import LeanVM.Guest.B1.Lmax
 public import LeanVM.Guest.B1.Gkr.VbgBound
 public import LeanVM.Guest.B1.Gkr.GlCLayers
-public import LeanVM.Guest.Budget.Static
 public import LeanVM.Guest.Memory.LoopPre
 public import LeanVM.Guest.Data.NameStrings
 
@@ -19,14 +18,14 @@ public import LeanVM.Guest.Data.NameStrings
 
 Its callers name only this interface: `VbgWords fs`, its callees' words facts at the frame sizes `fs` (the
 radix-four layers' trees, `KL`; its loop's per iteration, `K8`); `vbgMax fs W`, its bound over the depths below
-`32`. `VbgWordsC` proves its completeness within it.
+`32`. `VerifySub/H/KidsB.lean` proves its completeness within it.
 -/
 
 namespace LeanVM.Guest.B1.Tables
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.B1
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
-open LeanVM.Node LeanVM.Guest.Memory
+open LeanVM.Guest.Memory
 
 @[expose] public section
 

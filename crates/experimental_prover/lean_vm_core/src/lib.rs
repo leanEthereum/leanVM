@@ -8,9 +8,8 @@
 //! committed directly by a dense multilinear PCS. Challenges and transcript
 //! scalars live in `E = GF(2^128)`.
 //!
-//! - [`transcript`]: the shared Fiat-Shamir transcript (re-exported from `fiat_shamir`).
+//! - [`transcript`]: the shared Fiat-Shamir transcript (re-exported from `primitives::transcript`).
 //! - [`pcs`]: `K`-committed witness, `E`-opened, via the stacked WHIR (§sec:stacking, §annex:pcs).
-//! - [`witness`]: `K`-valued columns stacked into one committed witness.
 //! - [`gkr`]: the grand product via GKR (§sec:gkr), balancing the bus.
 //! - [`leaf`]: the shared bus: grand-product balance, decomposed to per-column claims (§sec:gp through §sec:leafstack, §sec:omc).
 //! - [`constraints`]: one table sumcheck over all six tables'
@@ -28,13 +27,13 @@ pub mod pcs;
 mod prover;
 pub mod tables;
 pub mod transcript;
-pub mod witness;
+mod witness;
 
+pub use prover::ExperimentalProver;
 /// Target soundness in bits: every verifier message's round-by-round error, after its grind, is at
 /// most `2^-SECURITY_BITS`. Challenges are sampled in F128, so a message whose error is `N/|E|`
-/// grinds `fiat_shamir::grinding_bits(N)` bits.
-pub use fiat_shamir::SECURITY_BITS;
-pub use prover::ExperimentalProver;
+/// grinds `verifier::grinding_bits(N)` bits.
+pub use verifier::SECURITY_BITS;
 
 /// Whether `scripts/tier-rustc` compiled this copy with a CPU tier's target features (`crates/experimental_tiers`).
 #[doc(hidden)]

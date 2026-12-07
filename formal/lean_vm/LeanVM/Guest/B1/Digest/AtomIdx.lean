@@ -9,7 +9,8 @@ module
 
 public import LeanVM.Guest.B1.Digest.Steps
 public import LeanVM.Guest.B2C.KernelList
-public import LeanVM.Guest.TrieFacts
+import LeanVM.Guest.TrieFacts
+public import LeanVM.Guest.Check
 
 /-!
 # Searches by key

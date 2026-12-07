@@ -6,10 +6,11 @@
 
 module
 
-public import LeanVM.Guest.EndExecAFrSize
-public import LeanVM.Guest.EndExecADyn
+import LeanVM.Guest.EndExecAFrSize
+import LeanVM.Guest.EndExecADyn
 public import LeanVM.Guest.EndExecAKeep
 public import LeanVM.Guest.EndExecAReady
+import LeanVM.Guest.EndExecAFrame
 
 /-!
 # The allocation track's facts, all proved

@@ -1,9 +1,11 @@
 module
 
-public import LeanVM.Ram.Decoder.CompiledEntry
-public import LeanVM.Ram.Price.Extractor.LinkKit
+import LeanVM.Ram.Price.Extractor.LinkKit
 public import LeanVM.Ram.Price.Decoder.CellTabs
-public meta import Lean.Elab.Tactic
+public import LeanVM.Ram.Decoder.CompiledRead
+public import LeanVM.Ram.Decoder.CompiledFlat
+public import LeanVM.Ram.Price.Kit
+public import LeanVM.Ram.Extractor.CompiledUpTo
 
 /-!
 # The decoder compiled: the links' kit
@@ -12,11 +14,12 @@ The tactics and the small bounds every link of the decoder's prices uses:
 
 * `dl_ops` bounds each scalar primitive of the goal by `word` or `wide`, `dl_omega` closes a price
   bound; `gen_apps f` generalizes the applications of `f`, `bound_with [l, …]` instantiates
-  bounds at the goal's subterms;
+  bounds at the goal's subterms (the elaborators in `Price/Tactic.lean`);
 * the primitives on numbers of a few limbs, `g^c` off the two tables or by squaring (`cellPow_le`,
   with the extractor's kit's `powSq_le`);
 * a site's cell `176` (`siteAt_le`), its packed cells being small (`CellTabs.lean`);
-* a cell's number (`cellNat_le`), a digest of two cells (`digestOfCells_le`).
+* a cell's number (`cellNat_le`), a digest of two cells (`digestOfCells_le`) or of two halves
+  (`digestFromHalves_le`).
 -/
 
 namespace LeanVM.Ram.Price.Dec
@@ -56,129 +59,10 @@ end
 
 /-! ## The tactics -/
 
-open Lean in
-/-- The subterms of `e` with no bound variable whose head is the constant `c`. -/
-meta partial def appsOf (c : Name) (e : Expr) (acc : Array Expr) : Array Expr :=
-  let acc := if e.getAppFn.isConstOf c && !e.hasLooseBVars && !acc.contains e
-    then acc.push e else acc
-  match e with
-  | .app f a => appsOf c a (appsOf c f acc)
-  | .lam _ t b _ | .forallE _ t b _ => appsOf c b (appsOf c t acc)
-  | .letE _ t v b _ => appsOf c b (appsOf c v (appsOf c t acc))
-  | .mdata _ b | .proj _ _ b => appsOf c b acc
-  | _ => acc
-
-open Lean Meta Elab Tactic in
-/-- `dl_ops`: for every scalar primitive `op o a b` of the goal, `op o a b ≤ word` (its operands
-below `2^64`, a shift's result too) or `op o a b ≤ wide` (operands below `2^127`, not a product
-nor a shift; `1 <<< k`, `k < 127`; `=` and `-` below `2^128`), then `op o a b` generalized; a
-primitive with neither is left. Each operand's least bound among `2^64`, `2^127`, `2^128` is found
-once, by `omega`, and selects the lemma. -/
-elab "dl_ops" : tactic => withMainContext do
-  let ops := (appsOf ``LeanVM.Ram.Price.op (← instantiateMVars (← getMainTarget)) #[]).filter
-    (·.getAppNumArgs == 3)
-  let mut bits : Std.HashMap Expr ℕ := {}
-  let mut facts : Array FVarId := #[]
-  for e in ops do
-    for x in [e.getArg! 1, e.getArg! 2] do
-      if bits.contains x then continue
-      let xs ← Term.exprToSyntax x
-      let mut k := 0
-      for b in [64, 127, 128] do
-        let ok ← (do
-            Term.withoutErrToSorry <| evalTactic (← `(tactic|
-              have : $xs < 2 ^ $(Syntax.mkNumLit (toString b)) := by omega))
-            pure true) <|> pure false
-        if ok then
-          k := b
-          facts := facts.push (← withMainContext do pure (← getLCtx).lastDecl.get!.fvarId)
-          break
-      bits := bits.insert x k
-  let side ← `(tactic| first | omega | decide)
-  for e in ops do
-    let o := e.getArg! 0
-    let a := e.getArg! 1
-    let ba := bits.getD a 0
-    let bb := bits.getD (e.getArg! 2) 0
-    let fits (n : ℕ) := ba != 0 && bb != 0 && ba ≤ n && bb ≤ n
-    let shl := o.isConstOf ``PrimitiveOperation.shiftLeft
-    let prod := o.isConstOf ``PrimitiveOperation.multiply ||
-      o.isConstOf ``PrimitiveOperation.carrylessMultiply
-    let eqsub := o.isConstOf ``PrimitiveOperation.equal ||
-      o.isConstOf ``PrimitiveOperation.truncatedSubtract
-    let one := a.nat? == some 1
-    let mut tries : Array (TSyntax ``Lean.Parser.Tactic.tacticSeq × Name) := #[]
-    if !shl && fits 64 then tries := tries.push (← `(tacticSeq|
-      (apply LeanVM.Ram.Price.Ext.op_le_word <;> $side)), ``LeanVM.Ram.Price.word)
-    if shl && one then tries := tries.push (← `(tacticSeq|
-      (apply LeanVM.Ram.Price.Ext.op_shl_one_le_word; omega)), ``LeanVM.Ram.Price.word)
-    if shl && fits 64 then tries := tries.push (← `(tacticSeq|
-      (apply LeanVM.Ram.Price.Ext.op_shl_le_word <;> omega)),
-      ``LeanVM.Ram.Price.word)
-    if !shl && !prod && fits 127 then tries := tries.push (← `(tacticSeq|
-      (apply LeanVM.Ram.Glue.op_le_wide <;> $side)), ``LeanVM.Ram.Glue.wide)
-    if shl && one then tries := tries.push (← `(tacticSeq|
-      (apply LeanVM.Ram.Price.Dec.op_shl_one_le_wide; omega)), ``LeanVM.Ram.Glue.wide)
-    if eqsub && fits 128 then tries := tries.push (← `(tacticSeq|
-      (apply LeanVM.Ram.Price.Dec.op_eqsub_le_wide <;> $side)), ``LeanVM.Ram.Glue.wide)
-    for (t, c) in tries do
-      let ty ← Term.exprToSyntax (← mkAppM ``LE.le #[e, mkConst c])
-      let ok ← (do
-          Term.withoutErrToSorry <| evalTactic (← `(tactic| have : $ty := by $t))
-          pure true) <|> pure false
-      if ok then
-        evalTactic (← `(tactic| generalize $(← Term.exprToSyntax e) = _x at *))
-        break
-  for fv in facts do
-    try liftMetaTactic fun g ↦ return [← g.clear fv] catch _ => pure ()
-
 /-- **`omega` on a price bound**: any `if` split, the constructs' prices as numerals. -/
 macro "dl_omega" : tactic =>
   `(tactic| ((try split_ifs) <;> first | omega | (link_norm; omega) |
     (simp only [LeanVM.Ram.Glue.wide] at *; link_norm; omega) | link_norm))
-
-open Lean Meta Elab Tactic in
-/-- `gen_apps f`: every application of `f` in the goal with no bound variable generalized,
-the largest first, so that a goal holding a value many times (a frame read inside the next) stays
-small. -/
-elab "gen_apps " c:ident : tactic => withMainContext do
-  let n ← realizeGlobalConstNoOverloadWithInfo c
-  let es := appsOf n (← instantiateMVars (← getMainTarget)) #[]
-  for e in es.qsort (fun a b ↦ a.approxDepth.toNat > b.approxDepth.toNat) do
-    let ex ← Term.exprToSyntax e
-    try evalTactic (← `(tactic| with_reducible generalize $ex = _f at *)) catch _ => pure ()
-
-open Lean Meta Elab Tactic in
-/-- `bound_with [l, …]`: for every bound `l : ∀ xs, hyps → f xs ≤ r xs` and every subterm `f as`
-of the goal matching it up to reducible unfolding (a compiled price is never unfolded), the
-hypothesis `f as ≤ r as` when `omega` or `assumption` proves `l`'s hypotheses. -/
-elab "bound_with " "[" ls:term,* "]" : tactic => withMainContext do
-  let tgt ← instantiateMVars (← getMainTarget)
-  for l in ls.getElems do
-    let lty ← inferType (← elabTerm l none)
-    let head ← forallTelescopeReducing lty fun _ concl ↦ do
-      let some (_, lhs, _) := concl.le? | throwError "bound_with: {l} is not a bound"
-      pure lhs.getAppFn.constName!
-    for e in appsOf head tgt #[] do
-      let rhs? ← withoutModifyingState do
-        let (_, _, concl) ← forallMetaTelescopeReducing lty
-        let some (_, lhs, rhs) := concl.le? | return none
-        if ← withReducible (isDefEq lhs e) then
-          let rhs ← instantiateMVars rhs
-          return if rhs.hasExprMVar then none else some rhs
-        return none
-      let some rhs := rhs? | continue
-      let ty ← mkAppM ``LE.le #[e, rhs]
-      let pf ← mkFreshExprMVar ty
-      let ok ← try
-          let gs ← Tactic.run pf.mvarId! (withoutRecover <| evalTactic (← `(tactic|
-            with_reducible apply $l <;> first | omega | assumption)))
-          pure gs.isEmpty
-        catch _ => pure false
-      if ok then
-        let g ← getMainGoal
-        let (_, g) ← (← g.assert `this ty (← instantiateMVars pf)).intro1P
-        replaceMainGoal [g]
 
 @[expose] public section
 
@@ -309,6 +193,13 @@ theorem cellNat_le (x : E) : Auto.LeanVM.Guest.B1.Sig.cellNat.c0.price x ≤ 127
 theorem digestOfCells_le (a b : E) :
     Auto.LeanVM.Guest.B1.Main.digestOfCells.c0.price a b ≤ 379 := by
   rw [Auto.LeanVM.Guest.B1.Main.digestOfCells.c0.price_eq]
+  link_norm
+  omega
+
+/-- A digest of its two halves (`digestFromHalves`). -/
+theorem digestFromHalves_le (p : E × E) :
+    Auto.LeanVM.Protocol.KeccakHash.digestFromHalves.c0.price p ≤ 500 := by
+  rw [Auto.LeanVM.Protocol.KeccakHash.digestFromHalves.c0.price_eq]
   link_norm
   omega
 

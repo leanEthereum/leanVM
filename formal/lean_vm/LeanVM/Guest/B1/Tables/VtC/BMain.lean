@@ -8,10 +8,12 @@ module
 
 public import LeanVM.Guest.B1.Tables.VtC.BAll
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«verify_tables»
-public import LeanVM.Guest.B1.Selectors.IndexMleComplete
-public import LeanVM.Guest.B1.Tables.VtC.BTwin
-public import LeanVM.Guest.B1.Tables.VtC.BGlueGen
+import LeanVM.Guest.Data.ValNames.verify_tables
+import LeanVM.Guest.B1.Tables.Vt.AsmTotals
+import LeanVM.Guest.B1.Tables.VtC.BGlueGen
+import LeanVM.Guest.B1.Selectors.Glue
+public import LeanVM.Guest.B1.Tables.Vt.SpecBus
+import LeanVM.Guest.B1.Tables.Vt.SpecTotals
 
 /-!
 # The bus sides, complete
@@ -22,6 +24,139 @@ the share's last capacity and cursor are the honest ones (`vtBcR3`), the selecto
 `blockSel`, and the three bus totals are `vtAcc0/1/2`'s at the honest words and GKR leaves (as
 `vt_asm_totals`).
 -/
+
+/-!
+# `index_mle` is complete
+
+For words `zs` at `zeta`, the valuation `imVal` gives every value of `index_mle__L{n}`'s body
+what the body computes: block `t`'s one, word, factor, product, sum and running product
+(`imAccV`), and the final copy the last running product. Every statement holds of it, and the
+returned word is `indexMle zs` (`index_mle_complete_holds`).
+-/
+
+namespace LeanVM.Guest.B1.Tables
+
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
+open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
+
+@[expose] public section
+
+/-- Block `t`'s factor word. -/
+def imFac (t : ℕ) : E := word (imFactor t) 0
+
+/-- The running product after block `t`. -/
+def imAccV (zs : List E) : ℕ → E
+  | 0 => 1 + zs.getD 0 0 * imFac 0
+  | t + 1 => imAccV zs t * (1 + zs.getD (t + 1) 0 * imFac (t + 1))
+
+/-- Value `r < 6` of block `t ≥ 1`. -/
+def imBlkV (zs : List E) (t r : ℕ) : E :=
+  if r = 0 then 1 else if r = 1 then zs.getD t 0 else if r = 2 then imFac t
+  else if r = 3 then zs.getD t 0 * imFac t else if r = 4 then 1 + zs.getD t 0 * imFac t
+  else imAccV zs t
+
+/-- Value `k` of `index_mle__L{n}` at `zeta`, `zs`. -/
+def imVal (n : ℕ) (zeta : E) (zs : List E) (k : ℕ) : E :=
+  if k = 0 then zeta
+  else if n = 0 then 1
+  else if k = 6 * n then imAccV zs (n - 1)
+  else if k < 6 then imBlkV zs 0 (k - 1)
+  else imBlkV zs (k / 6) (k % 6)
+
+theorem imVal_blk {n : ℕ} (zeta : E) (zs : List E) {t r : ℕ} (ht1 : 1 ≤ t) (htn : t < n)
+    (hr : r < 6) : imVal n zeta zs (6 * t + r) = imBlkV zs t r := by
+  have h1 : (6 * t + r) / 6 = t := by omega
+  have h2 : (6 * t + r) % 6 = r := by omega
+  simp only [imVal, show 6 * t + r ≠ 0 by omega, show n ≠ 0 by omega,
+    show 6 * t + r ≠ 6 * n by omega, show ¬ 6 * t + r < 6 by omega, ↓reduceIte, h1, h2]
+
+theorem imVal_blk0 {n : ℕ} (zeta : E) (zs : List E) (hn : n ≠ 0) {k : ℕ} (hk1 : 1 ≤ k)
+    (hk : k < 6) : imVal n zeta zs k = imBlkV zs 0 (k - 1) := by
+  simp only [imVal, show k ≠ 0 by omega, hn, show k ≠ 6 * n by omega, hk, ↓reduceIte]
+
+theorem imAccV_eq (zs : List E) : ∀ t < 34, imAccV zs t =
+    ((List.range (t + 1)).map fun s ↦ imFactorOf (zs.getD s 0) s).prod
+  | 0, _ => by simp [imAccV, imFactorOf, imFac, imFactor_eq (show 0 < 34 by norm_num)]
+  | t + 1, ht => by
+    rw [imAccV, imAccV_eq zs t (by omega), tb_prod_map_range_succ _ (t + 1), imFactorOf, imFac,
+      imFactor_eq ht]
+
+theorem imBlkV_0 (zs : List E) (t : ℕ) : imBlkV zs t 0 = 1 := by simp [imBlkV]
+theorem imBlkV_1 (zs : List E) (t : ℕ) : imBlkV zs t 1 = zs.getD t 0 := by simp [imBlkV]
+theorem imBlkV_2 (zs : List E) (t : ℕ) : imBlkV zs t 2 = imFac t := by simp [imBlkV]
+theorem imBlkV_3 (zs : List E) (t : ℕ) : imBlkV zs t 3 = zs.getD t 0 * imFac t := by
+  simp [imBlkV]
+theorem imBlkV_4 (zs : List E) (t : ℕ) : imBlkV zs t 4 = 1 + zs.getD t 0 * imFac t := by
+  simp [imBlkV]
+theorem imBlkV_5 (zs : List E) (t : ℕ) : imBlkV zs t 5 = imAccV zs t := by simp [imBlkV]
+
+/-- The running product's value: after block `t`, at `6t + 5` (`5` for block `0`). -/
+theorem imVal_acc {n : ℕ} (zeta : E) (zs : List E) (hn : n ≠ 0) {t : ℕ} (ht : t < n) :
+    imVal n zeta zs (6 * t + 5) = imAccV zs t := by
+  rcases Nat.eq_zero_or_pos t with rfl | ht0
+  · rw [imVal_blk0 zeta zs hn (by norm_num) (by norm_num)]
+    simp [imBlkV, imAccV]
+  · rw [imVal_blk zeta zs ht0 ht (by norm_num), imBlkV_5]
+
+/-- **`index_mle` is complete** at its 34 specializations. -/
+theorem index_mle_complete_holds : index_mle_complete_Spec := by
+  intro n hn rd args rets h
+  match args, rets, h with
+  | [zeta], [v], ⟨zs, hzl, hzr, hv⟩ =>
+    obtain ⟨fn, hf, hp, hb⟩ := imFound imCheck_all hn
+    have hz0 : imVal n zeta zs 0 = zeta := by simp [imVal]
+    refine (tb_rel_pre hf hb (imPre_noRet n) [zeta] [v]).mpr ⟨fun x ↦ imVal n zeta zs x.idx,
+      by rw [hp]; simp only [List.map_cons, List.map_nil]; exact congrArg (· :: []) hz0, ?_, ?_⟩
+    · by_cases h0 : n = 0
+      · subst h0
+        simp only [imPre, ↓reduceIte, Stmt.HoldsList, Stmt.Holds, Atom.Holds, and_true]
+        simp [imVal, word_one]
+      · simp only [imPre, h0, ↓reduceIte]
+        rw [holdsList_append, holdsList_flatten _ (fun b hb ↦ by
+          obtain ⟨t, -, rfl⟩ := List.mem_map.mp hb; exact imBlk_noRet t)]
+        refine ⟨fun b hb ↦ ?_, ?_⟩
+        · obtain ⟨t, ht, rfl⟩ := List.mem_map.mp hb
+          have ht := List.mem_range.mp ht
+          have hzt : LoadHolds rd zeta t (zs.getD t 0) := by
+            have := hzr t (by omega)
+            rwa [← List.getD_eq_getElem _ 0] at this
+          rcases Nat.eq_zero_or_pos t with rfl | ht0
+          · have e := fun k (hk1 : 1 ≤ k) (hk : k < 6) ↦ imVal_blk0 zeta zs h0 hk1 hk
+            simp only [imBlk, ↓reduceIte, Stmt.HoldsList, Stmt.Holds, Atom.Holds, and_true]
+            rw [e 1 le_rfl (by norm_num), e 2 (by norm_num) (by norm_num),
+              e 3 (by norm_num) (by norm_num), e 4 (by norm_num) (by norm_num),
+              e 5 (by norm_num) (by norm_num), hz0]
+            simp only [Nat.reduceSub, imBlkV_0, imBlkV_1, imBlkV_2, imBlkV_3, imBlkV_4, imFac,
+              word_one]
+            exact ⟨trivial, hzt, trivial, trivial, trivial⟩
+          · have e := fun r (hr : r < 6) ↦ imVal_blk (n := n) zeta zs (t := t) (r := r) ht0 ht hr
+            have ep : imVal n zeta zs (6 * t - 1) = imAccV zs (t - 1) := by
+              rw [show 6 * t - 1 = 6 * (t - 1) + 5 by omega, imVal_acc zeta zs h0 (by omega)]
+            simp only [imBlk, show t ≠ 0 by omega, ↓reduceIte, Stmt.HoldsList, Stmt.Holds,
+              Atom.Holds, and_true]
+            rw [ep, hz0, show imVal n zeta zs (6 * t) = imBlkV zs t 0 from e 0 (by norm_num),
+              e 1 (by norm_num), e 2 (by norm_num), e 3 (by norm_num), e 4 (by norm_num),
+              e 5 (by norm_num)]
+            rw [imBlkV_0, imBlkV_1, imBlkV_2, imBlkV_3, imBlkV_4, imBlkV_5, imFac, word_one]
+            refine ⟨rfl, hzt, rfl, rfl, rfl, ?_⟩
+            obtain ⟨t', rfl⟩ : ∃ t', t = t' + 1 := ⟨t - 1, by omega⟩
+            simp [imAccV, imFac]
+        · simp only [Stmt.HoldsList, Stmt.Holds, Atom.Holds, and_true]
+          rw [show 6 * n - 1 = 6 * (n - 1) + 5 by omega, imVal_acc zeta zs h0 (by omega)]
+          simp [imVal, h0]
+    · show [imVal n zeta zs (imRet n)] = [v]
+      rw [hv, indexMle_eq_prod, hzl]
+      by_cases h0 : n = 0
+      · subst h0; simp [imVal, imRet]
+      · simp only [imRet, h0, ↓reduceIte, imVal, show 6 * n ≠ 0 by omega]
+        rw [imAccV_eq zs (n - 1) (by omega), show n - 1 + 1 = n by omega]
+  | [], _, h => simp [IndexMleOut] at h
+  | _ :: _ :: _, _, h => simp [IndexMleOut] at h
+  | [_], [], h => simp [IndexMleOut] at h
+  | [_], _ :: _ :: _, h => simp [IndexMleOut] at h
+
+end
+end LeanVM.Guest.B1.Tables
 
 namespace LeanVM.Guest.B1.Tables
 
@@ -69,36 +204,6 @@ theorem vtB_cover {P : Stmt → Prop} : ∀ (cuts : List ℕ) (a : ℕ),
     refine vtB_cover cuts (a + c) fun i hi ↦ ?_
     have := h (i + 1) (by simp; omega)
     simpa [List.take_succ_cons, Nat.add_assoc] using this
-
-/-- The framework blocks' copies the totals read (the soundness's `vt_fw_copies`, on `VtP`). -/
-theorem vtP_fw_copies {rd : Reader} {σ : Val} (h : VtP rd σ) :
-    σ (.n (val% «verify_tables» "coord_vals[4]")) = σ (.n (val% «verify_tables» "coord_val@1")) ∧ σ (.n (val% «verify_tables» "coord_vals[6]")) = σ (.n (val% «verify_tables» "x@1")) ∧ σ (.n (val% «verify_tables» "coord_vals[7]")) = σ (.n (val% «verify_tables» "x@2")) ∧
-      σ (.n (val% «verify_tables» "coord_vals[9]")) = σ (.n (val% «verify_tables» "coord_val@2")) ∧ σ (.n (val% «verify_tables» "public_eqs[0]")) = σ (.n (val% «verify_tables» "eq_hi@3")) ∧ σ (.n (val% «verify_tables» "block_eq_hi[54]")) = σ (.n (val% «verify_tables» "block_eq_hi[0]")) ∧
-      σ (.n (val% «verify_tables» "block_eq_hi[55]")) = σ (.n (val% «verify_tables» "block_eq_hi[1]")) ∧ σ (.n (val% «verify_tables» "block_eq_hi[56]")) = σ (.n (val% «verify_tables» "block_eq_hi[2]")) ∧ σ (.n (val% «verify_tables» "public_eqs[1]")) = σ (.n (val% «verify_tables» "block_eq_hi[2]")) ∧
-      σ (.n (val% «verify_tables» "coord_vals[303]")) = σ (.n (val% «verify_tables» "x@3")) ∧ σ (.n (val% «verify_tables» "coord_vals[304]")) = σ (.n (val% «verify_tables» "coord_val@3")) ∧ σ (.n (val% «verify_tables» "coord_vals[305]")) = σ (.n (val% «verify_tables» "coord_val@4")) ∧
-      σ (.n (val% «verify_tables» "coord_vals[308]")) = σ (.n (val% «verify_tables» "x@4")) := by
-  have a1 := h.atomAt 840 (.copy (.n (val% «verify_tables» "coord_vals[4]")) (.n (val% «verify_tables» "coord_val@1"))) (by decide +kernel)
-  have a2 := h.atomAt 847 (.copy (.n (val% «verify_tables» "coord_vals[6]")) (.n (val% «verify_tables» "x@1"))) (by decide +kernel)
-  have a3 := h.atomAt 852 (.copy (.n (val% «verify_tables» "coord_vals[7]")) (.n (val% «verify_tables» "x@2"))) (by decide +kernel)
-  have a4 := h.atomAt 870 (.copy (.n (val% «verify_tables» "coord_vals[9]")) (.n (val% «verify_tables» "coord_val@2"))) (by decide +kernel)
-  have a5 := h.atomAt 1193 (.copy (.n (val% «verify_tables» "public_eqs[0]")) (.n (val% «verify_tables» "eq_hi@3"))) (by decide +kernel)
-  have a6 := h.atomAt 1194 (.copy (.n (val% «verify_tables» "block_eq_hi[54]")) (.n (val% «verify_tables» "block_eq_hi[0]"))) (by decide +kernel)
-  have a7 := h.atomAt 1199 (.copy (.n (val% «verify_tables» "block_eq_hi[55]")) (.n (val% «verify_tables» "block_eq_hi[1]"))) (by decide +kernel)
-  have a8 := h.atomAt 1214 (.copy (.n (val% «verify_tables» "block_eq_hi[56]")) (.n (val% «verify_tables» "block_eq_hi[2]"))) (by decide +kernel)
-  have a9 := h.atomAt 1338 (.copy (.n (val% «verify_tables» "public_eqs[1]")) (.n (val% «verify_tables» "block_eq_hi[2]"))) (by decide +kernel)
-  have a10 := h.atomAt 1206 (.copy (.n (val% «verify_tables» "coord_vals[303]")) (.n (val% «verify_tables» "x@3"))) (by decide +kernel)
-  have a11 := h.atomAt 1208 (.copy (.n (val% «verify_tables» "coord_vals[304]")) (.n (val% «verify_tables» "coord_val@3"))) (by decide +kernel)
-  have a12 := h.atomAt 1210 (.copy (.n (val% «verify_tables» "coord_vals[305]")) (.n (val% «verify_tables» "coord_val@4"))) (by decide +kernel)
-  have a13 := h.atomAt 1221 (.copy (.n (val% «verify_tables» "coord_vals[308]")) (.n (val% «verify_tables» "x@4"))) (by decide +kernel)
-  simp only [Atom.Holds] at a1 a2 a3 a4 a5 a6 a7 a8 a9 a10 a11 a12 a13
-  exact ⟨a1, a2, a3, a4, a5, a6, a7, a8, a9, a10, a11, a12, a13⟩
-
-/-- `beta + 1` (the soundness's `vt_beta1`, on `VtP`). -/
-theorem vtP_beta1 {rd : Reader} {σ : Val} (h : VtP rd σ) : σ (.n (val% «verify_tables» "beta_1")) = σ (.n (val% «verify_tables» "beta")) + 1 := by
-  have a1 := h.atomAt 1716 (.const (.n (val% «verify_tables» "beta_1~0")) (word 1 0)) (by decide +kernel)
-  have a2 := h.atomAt 1717 (.add (.n (val% «verify_tables» "beta_1")) (.n (val% «verify_tables» "beta")) (.n (val% «verify_tables» "beta_1~0"))) (by decide +kernel)
-  simp only [Atom.Holds] at a1 a2
-  rw [a2, a1, word_one]
 
 section
 variable {rd : Reader} {wo : ℕ → E} {args : List E}
@@ -280,7 +385,7 @@ theorem vtB_complete {D : VtBIn} (H : VtBHyp rd wo args D) :
     (vt_readAt hl 2284 (d := .n (val% «verify_tables» "s53.u2.s5#0")) (by decide +kernel) (by decide +kernel)
       (hleavesσ 2 (by norm_num))).1
   obtain ⟨d810, d815, d819, d838, d1293, d1294, d1299, d1313, d1436, d1305, d1307, d1309,
-    d1319⟩ := vtP_fw_copies hP
+    d1319⟩ := vt_fw_copies hP
   have hpw' : ∀ t < 6, paddingWeight (D.point.take (vtHt D.rows t)) (vtRw D.rows t) =
       σv (.n (vtPadV t)) := fun t ht ↦ (hpw t ht).symm
   have e0 := vt_total0 hbc D.weights (σv (.n (val% «verify_tables» "beta"))) D.point [σv (.n (val% «verify_tables» "x@1")), σv (.n (val% «verify_tables» "x@2"))]
@@ -294,8 +399,8 @@ theorem vtB_complete {D : VtBIn} (H : VtBHyp rd wo args D) :
     [σv (.n (val% «verify_tables» "x@1")), σv (.n (val% «verify_tables» "x@2"))] (σv (.n (val% «verify_tables» "x@3"))) (σv (.n (val% «verify_tables» "x@4"))) (σv (.n (val% «verify_tables» "x@5")))
     (σv (.n (val% «verify_tables» "s53.u0.s5#0"))) (σv (.n (val% «verify_tables» "s53.u1.s5#0"))) (σv (.n (val% «verify_tables» "s53.u2.s5#0"))) (fun c ↦ σv (.n c)) (fun t ↦ σv (.n (vtPadV t))) W
     (fun i hi ↦ hSC i hi) hpw' hr
-  have hpad := vtP_push_pad hP hw
-  rw [vtP_beta1 hP] at hpad
+  have hpad := vt_push_pad hP hw
+  rw [vt_beta1 hP] at hpad
   have hfp : ∀ (L : Layout), L.logMemory = D.lm → L.logBytecode = 19 →
       vtFpPush L D.weights D.point [σv (.n (val% «verify_tables» "x@1")), σv (.n (val% «verify_tables» "x@2"))] (σv (.n (val% «verify_tables» "x@5"))) =
         [W 0 + W 1 + W 2, W 0 * gen + W 1 * σv (.n (val% «verify_tables» "coord_val@1")) + W 2 + W 3 * σv (.n (val% «verify_tables» "x@1")) +
@@ -315,21 +420,21 @@ theorem vtB_complete {D : VtBIn} (H : VtBHyp rd wo args D) :
     (vt_layout_logBytecode D.bc D.lm D.rows hbc)
   have T0 : σv (.n (val% «verify_tables» "bus_table_total[0]")) = (vtAcc0 (layoutOf D.bc D.lm D.rows) D.weights (σv (.n (val% «verify_tables» "beta"))) D.point
       [σv (.n (val% «verify_tables» "x@1")), σv (.n (val% «verify_tables» "x@2"))] (σv (.n (val% «verify_tables» "x@5"))) (σv (.n (val% «verify_tables» "s53.u0.s5#0")))).2 := by
-    rw [e0, fP, vtP_push_total hP, vtP_push_fw hP hw, hpad, vtP_push_sel hP, hsum, d810, d815,
+    rw [e0, fP, vt_push_total hP, vt_push_fw hP hw, hpad, vt_push_sel hP, hsum, d810, d815,
       d819, d838, d1293, d1843, c0, c1, c2]
     simp only [List.getD_cons_zero, List.getD_cons_succ]
     ring
   have T1 : σv (.n (val% «verify_tables» "bus_table_total[1]")) = (vtAcc1 (layoutOf D.bc D.lm D.rows) D.weights (σv (.n (val% «verify_tables» "beta"))) D.point
       [σv (.n (val% «verify_tables» "x@1")), σv (.n (val% «verify_tables» "x@2"))] (σv (.n (val% «verify_tables» "x@3"))) (σv (.n (val% «verify_tables» "x@4"))) (σv (.n (val% «verify_tables» "x@5")))
       (σv (.n (val% «verify_tables» "s53.u0.s5#0"))) (σv (.n (val% «verify_tables» "s53.u1.s5#0")))).2 := by
-    rw [e1, fQ, vtP_pull_total hP, vtP_pull_fw hP hw, hpad, vtP_pull_sel hP, d1294, d1299, d1313,
+    rw [e1, fQ, vt_pull_total hP, vt_pull_fw hP hw, hpad, vt_pull_sel hP, d1294, d1299, d1313,
       d1436, d1305, d1307, d1309, d1319, i1', i2', m0, m1, d1843, c0, c1, c2]
     simp only [List.getD_cons_zero, List.getD_cons_succ]
     ring
   have T2 : σv (.n (val% «verify_tables» "bus_table_total[2]")) = (vtAcc2 (layoutOf D.bc D.lm D.rows) D.weights (σv (.n (val% «verify_tables» "beta"))) D.point
       [σv (.n (val% «verify_tables» "x@1")), σv (.n (val% «verify_tables» "x@2"))] (σv (.n (val% «verify_tables» "x@3"))) (σv (.n (val% «verify_tables» "x@4"))) (σv (.n (val% «verify_tables» "x@5")))
       (σv (.n (val% «verify_tables» "s53.u0.s5#0"))) (σv (.n (val% «verify_tables» "s53.u1.s5#0"))) (σv (.n (val% «verify_tables» "s53.u2.s5#0")))).2 := by
-    rw [e2, vtP_count_total hP, vtP_count_pad hP W, vtP_count_sel hP, hsumC]
+    rw [e2, vt_count_total hP, vt_count_pad hP W, vt_count_sel hP, hsumC]
     ring
   simp only [x0, x1, x2, x3, e1840, t0, t1, t2, p 14 (by norm_num)] at T0 T1 T2
   have h1897 : σv (.n (val% «verify_tables» "cursor@4")) = σv (.n (val% «verify_tables» "cursor@1")) * gen ^ 13 := by rw [e1897, p 5 (by norm_num)]

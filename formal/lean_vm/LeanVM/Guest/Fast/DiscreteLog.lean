@@ -10,6 +10,8 @@ module
 public import LeanVM.Protocol.Extraction.Fast.DiscreteLog
 public import LeanVM.Guest.Located.ReplayFast
 public import LeanVM.Guest.B1.VerifySub.Proof
+import LeanVM.Guest.Value.Bits
+import LeanVM.Parameters.Generator
 
 /-!
 # The decoder's logarithms, computable
@@ -20,9 +22,10 @@ Plugged into the readers written over a logarithm:
 
 * `preTest_eq_discreteLog`: `preTest = preTestWith discreteLog`;
 * `gLog_eq_discreteLog`: `B1.Main.gLog = gLogWith discreteLog`;
-* `cursorLen` scans `n ≤ 2^32` for `q = p · gen^n`; `cursorLenWith dl` divides `q` by `p` on `p`'s first
-  nonzero limb (`limbQuot`), takes `dl` of the quotient and checks `n ≤ 2^32` and `q = p · g^n`
-  limb by limb; `cursorLenWith_eq`: given any `DiscreteLogSpec dl`, it is `cursorLen`.
+* `cursorLen` scans `n ≤ 2^32` for `q = p · gen^n`; `cursorLenWith dl` (`LogReaders.lean`)
+  divides `q` by `p` on `p`'s first nonzero limb (`limbQuot`), takes `dl` of the quotient and
+  checks `n ≤ 2^32` and `q = p · g^n` limb by limb; `cursorLenWith_eq`: given any
+  `DiscreteLogSpec dl`, it is `cursorLen`.
 
 `preTest`, `gLog` and `cursorLen` are not compiled code (noncomputable, or a
 `2^32`-step scan), so these are plain equations, not `@[csimp]` lemmas.
@@ -52,18 +55,6 @@ theorem gLog_eq_discreteLog : B1.Main.gLog = gLogWith discreteLog :=
   (gLogWith_eq discreteLog_discreteLogSpec).symm
 
 /-! ## `cursorLen` -/
-
-/-- `q / p` on the first nonzero limb of `p` (`0` when `p = 0`): `g^n` when `q = p · gen^n`. -/
-def limbQuot (p q : E) : K :=
-  if p.limb 0 ≠ 0 then q.limb 0 * (p.limb 0)⁻¹
-  else q.limb 1 * (p.limb 1)⁻¹
-
-/-- **`cursorLen` by a logarithm `dl`**: the logarithm `n` of `a = q / p` (`limbQuot`), kept when
-`n ≤ 2^32` and `q = p · a` limb by limb; `0` otherwise. -/
-def cursorLenWith (dl : K → Option ℕ) (p q : E) : ℕ :=
-  let a := limbQuot p q
-  ((dl a).filter fun n ↦
-    n ≤ 2 ^ 32 ∧ q = E.ofLimbs (p.limb 0 * a) (p.limb 1 * a)).getD 0
 
 theorem mul_gen_pow_eq (p : E) (n : ℕ) :
     p * gen ^ n = E.ofLimbs (p.limb 0 * Parameters.g ^ n) (p.limb 1 * Parameters.g ^ n) := by

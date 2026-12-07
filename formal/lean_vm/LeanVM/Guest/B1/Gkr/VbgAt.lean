@@ -6,15 +6,20 @@
 
 module
 
-public import LeanVM.Guest.B1.Gkr.VbgLoads
-public import LeanVM.Guest.B1.Gkr.GlCInVbg
-public import LeanVM.Guest.B1.Gkr.GlCInZeta
-public import LeanVM.Guest.B1.Tables.FlatLiftT
+import LeanVM.Guest.B1.Gkr.GlCInVbg
 public import LeanVM.Guest.Data.NameStrings
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«verify_bus_gkr»
+import LeanVM.Guest.Data.ValNames.verify_bus_gkr
 public import LeanVM.Guest.B1.Gkr.VbgMem
 public import LeanVM.Guest.B1.Gkr.VbgBound
+public import LeanVM.Guest.B1.Tables.Kids.Loop9
+public import LeanVM.Guest.B1.Gkr.Loop8
+import LeanVM.Guest.Data.ValNames.verify_bus_gkr_loop0
+import LeanVM.Guest.StmtsAppend
+import LeanVM.Guest.B1.Gkr.VbgC
+import LeanVM.Guest.Value.FieldBits
+import Mathlib.Data.List.GetD
+import Mathlib.Logic.Equiv.PartialEquiv
 
 /-!
 # `verify_bus_gkr`, placed
@@ -29,10 +34,188 @@ holding the cursor's words, the point and the buffers, its loads land inside the
 capacity, cursor and the values' buffer. The radix-four layers' dispatch loads from `R`
 (`vbg_layers_relIn`), and the point's copy `verify_bus_gkr_loop0` (`vbz_relIn`).
 
-`verify_bus_gkr_completeAtTB` (`Gkr/VbgB`): `flat_completeAtOutTB` for `vbgFlat`, the buffers at the
+`verify_bus_gkr_completeAtTB` (`VerifySub/H/KidsB`): `flat_completeAtOutTB` for `vbgFlat`, the buffers at the
 bump allocator's positions from `fp + fs fn_idx% «verify_bus_gkr»`, returned (`VbgOut`: the values' buffer
 is among them).
 -/
+
+/-!
+# Pointers and loads
+
+On the honest valuation (`Fwd.ev` of `vbgEvL` with the allocations answered by `vbgW`):
+`vbg_ptrs` gives the allocations' pointers, `layers`' size `g^(10·(depth + 2))`, the three
+tables and `gkr_sizes` shifted by `depth`. `vbg_loadOk`: every load of `vbgEvL` (a kernel check lists them by
+pointer and offset) lands inside the cursor's words, the root-most slot, the point rows, a table,
+the last slot, the values' buffer or `gkr_sizes`.
+-/
+
+namespace LeanVM.Guest.B1.Tables
+
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.B1
+open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
+open LeanVM.Guest.B1.Fwd
+
+@[expose] public section
+
+/-- The pointer and offset classes of `vbgEvL`'s loads. -/
+def vbgLoadOk : Stmt → Bool
+  | .atom (.load _ (.n p) off) =>
+      (p == (val% «verify_bus_gkr» "cursor@1") && decide (off < 14)) || ((p == (val% «verify_bus_gkr» "nxt") && decide (off < 10)) ||
+        ((p == (val% «verify_bus_gkr» "gkr_pts") && decide (off < 42)) ||
+        (((p == (val% «verify_bus_gkr» "depth_odd") || p == (val% «verify_bus_gkr» "four_bounds") || p == (val% «verify_bus_gkr» "four_rem")) && decide (off < 33)) ||
+        (((p == (val% «verify_bus_gkr» "odd_g~0") || p == (val% «verify_bus_gkr» "n_four~0") || p == (val% «verify_bus_gkr» "rem_g~0")) && off == 0) ||
+        ((p == (val% «verify_bus_gkr» "last") && decide (off < 10)) || ((p == (val% «verify_bus_gkr» "leaves") && decide (off < 3)) ||
+        ((p == (val% «verify_bus_gkr» "gkr_sizes") && decide (off < 66)) || ((p == (val% «verify_bus_gkr» "rounds~0") && off == 0) ||
+        (p == (val% «verify_bus_gkr» "gkr_pts~0") && off == 33)))))))))
+  | .atom (.load ..) => false
+  | _ => true
+
+theorem vbg_loadOk : vbgEvL.all vbgLoadOk = true := by decide +kernel
+
+section
+variable {rd : Reader} {W : ℕ → E} {args : List E} {σ : Val}
+
+/-- **The pointers** of the honest valuation. -/
+theorem vbg_ptrs (hσ : σ = B1.Val.ofArgs (ev rd W args vbgEvL))
+    (hG : ∀ s ∈ vbgEvL, GoodS rd vbgS W σ s) {depth : ℕ} {cap0 : List E} {cur zeta tabs stream : E}
+    (hcl : cap0.length = 5) (hargs : args = cap0 ++ [cur, gen ^ depth, zeta, tabs, stream])
+    {layers sizes rounds rows odd bnd rem vals : E}
+    (hW : W = vbgW layers sizes rounds rows odd bnd rem vals) :
+    σ (.n (val% «verify_bus_gkr» "cursor@1")) = cur ∧ σ (.n (val% «verify_bus_gkr» "g_bus_mu")) = gen ^ depth ∧ σ (.n (val% «verify_bus_gkr» "layers~5")) = gen ^ (10 * (depth + 2)) ∧
+      σ (.n (val% «verify_bus_gkr» "layers")) = layers ∧ σ (.n (val% «verify_bus_gkr» "rounds")) = rounds ∧ σ (.n (val% «verify_bus_gkr» "gkr_pts")) = rows ∧ σ (.n (val% «verify_bus_gkr» "depth_odd")) = odd ∧
+      σ (.n (val% «verify_bus_gkr» "four_bounds")) = bnd ∧ σ (.n (val% «verify_bus_gkr» "four_rem")) = rem ∧ σ (.n (val% «verify_bus_gkr» "odd_g~0")) = odd * gen ^ depth ∧
+      σ (.n (val% «verify_bus_gkr» "n_four~0")) = bnd * gen ^ depth ∧ σ (.n (val% «verify_bus_gkr» "rem_g~0")) = rem * gen ^ depth ∧ σ (.n (val% «verify_bus_gkr» "leaves")) = vals ∧
+      σ (.n (val% «verify_bus_gkr» "gkr_sizes")) = sizes ∧ σ (.n (val% «verify_bus_gkr» "rounds~0")) = sizes * gen ^ depth ∧
+      σ (.n (val% «verify_bus_gkr» "gkr_pts~0")) = sizes * gen ^ depth := by
+  obtain ⟨c', hc'⟩ := Option.isSome_iff_exists.mp vb_chk
+  have hl : args.length = 10 := by rw [hargs]; simp [hcl]
+  have par : ∀ i < (val% «verify_bus_gkr» "layers~0"), σ (.n i) = args.getD i 0 := fun i hi ↦ by
+    rw [hσ]; exact ev_params rd W (by rw [hl]; exact hc') (by rw [hl]; exact hi)
+  have e5 : σ (.n (val% «verify_bus_gkr» "cursor@1")) = cur := by rw [par 5 (by decide), hargs]; simp [hcl]
+  have e6 : σ (.n (val% «verify_bus_gkr» "g_bus_mu")) = gen ^ depth := by rw [par 6 (by decide), hargs]; simp [hcl]
+  have g : ∀ n (a : Atom), atOf vbgAts n = some a → Good rd vbgS W σ a :=
+    fun n _ h ↦ vb_goodAt hG n h
+  have mul : ∀ n d x y : ℕ, atOf vbgAts n = some (.mul (.n d) (.n x) (.n y)) → x < d → y < d →
+      σ (.n d) = σ (.n x) * σ (.n y) :=
+    fun n d x y h hx hy ↦ good_mul (g n _ h) hx hy
+  have c10 : σ (.n (val% «verify_bus_gkr» "layers~0")) = gen ^ 2 := by
+    rw [← tb_word_four]; exact g 0 (.const (.n (val% «verify_bus_gkr» "layers~0")) (word 4 0)) rfl
+  have m11 := mul 1 11 6 10 rfl (by decide) (by decide)
+  have m12 := mul 2 12 11 11 rfl (by decide) (by decide)
+  have m13 := mul 3 13 12 12 rfl (by decide) (by decide)
+  have m14 := mul 4 14 13 11 rfl (by decide) (by decide)
+  have m15 := mul 5 15 14 14 rfl (by decide) (by decide)
+  have al : ∀ n (a : Atom) (d : ℕ), atOf vbgAts n = some a →
+      Good rd vbgS W σ a = (σ (.n d) = W d) → σ (.n d) = W d :=
+    fun n a d h e ↦ e ▸ g n a h
+  have e16 : σ (.n (val% «verify_bus_gkr» "layers")) = layers := by
+    rw [al 6 (.hint (.allocDyn (.n (val% «verify_bus_gkr» "layers")) (.n (val% «verify_bus_gkr» "layers~5")))) (val% «verify_bus_gkr» "layers") rfl rfl, hW]; simp [vbgW]
+  have e17 : σ (.n (val% «verify_bus_gkr» "gkr_sizes")) = sizes := by
+    rw [al 7 (.hint (.alloc (.n (val% «verify_bus_gkr» "gkr_sizes")) 66)) (val% «verify_bus_gkr» "gkr_sizes") rfl rfl, hW]; simp [vbgW]
+  have e90 : σ (.n (val% «verify_bus_gkr» "rounds")) = rounds := by
+    rw [al 144 (.hint (.allocDyn (.n (val% «verify_bus_gkr» "rounds")) (.n (val% «verify_bus_gkr» "rounds~1")))) (val% «verify_bus_gkr» "rounds") rfl rfl, hW]; simp [vbgW]
+  have e93 : σ (.n (val% «verify_bus_gkr» "gkr_pts")) = rows := by
+    rw [al 147 (.hint (.allocDyn (.n (val% «verify_bus_gkr» "gkr_pts")) (.n (val% «verify_bus_gkr» "gkr_pts~1")))) (val% «verify_bus_gkr» "gkr_pts") rfl rfl, hW]; simp [vbgW]
+  have e134 : σ (.n (val% «verify_bus_gkr» "depth_odd")) = odd := by
+    rw [al 176 (.hint (.alloc (.n (val% «verify_bus_gkr» "depth_odd")) 33)) (val% «verify_bus_gkr» "depth_odd") rfl rfl, hW]; simp [vbgW]
+  have e136 : σ (.n (val% «verify_bus_gkr» "four_bounds")) = bnd := by
+    rw [al 179 (.hint (.alloc (.n (val% «verify_bus_gkr» "four_bounds")) 33)) (val% «verify_bus_gkr» "four_bounds") rfl rfl, hW]; simp [vbgW]
+  have e137 : σ (.n (val% «verify_bus_gkr» "four_rem")) = rem := by
+    rw [al 180 (.hint (.alloc (.n (val% «verify_bus_gkr» "four_rem")) 33)) (val% «verify_bus_gkr» "four_rem") rfl rfl, hW]; simp [vbgW]
+  have e494 : σ (.n (val% «verify_bus_gkr» "leaves")) = vals := by
+    rw [al 418 (.hint (.alloc (.n (val% «verify_bus_gkr» "leaves")) 3)) (val% «verify_bus_gkr» "leaves") rfl rfl, hW]; simp [vbgW]
+  have m236 := mul 377 (val% «verify_bus_gkr» "odd_g~0") (val% «verify_bus_gkr» "depth_odd") 6 rfl (by decide) (by decide)
+  have m466 := mul 389 (val% «verify_bus_gkr» "n_four~0") (val% «verify_bus_gkr» "four_bounds") 6 rfl (by decide) (by decide)
+  have m468 := mul 391 (val% «verify_bus_gkr» "rem_g~0") (val% «verify_bus_gkr» "four_rem") 6 rfl (by decide) (by decide)
+  have m88 := mul 142 (val% «verify_bus_gkr» "rounds~0") (val% «verify_bus_gkr» "gkr_sizes") 6 rfl (by decide) (by decide)
+  have m91 := mul 145 (val% «verify_bus_gkr» "gkr_pts~0") (val% «verify_bus_gkr» "gkr_sizes") 6 rfl (by decide) (by decide)
+  refine ⟨e5, e6, ?_, e16, e90, e93, e134, e136, e137, by rw [m236, e134, e6], by rw [m466, e136, e6],
+    by rw [m468, e137, e6], e494, e17, by rw [m88, e17, e6], by rw [m91, e17, e6]⟩
+  rw [m15, m14, m13, m12, m11, e6, c10, ← pow_add, ← pow_add, ← pow_add, ← pow_add, ← pow_add]
+  ring_nf
+
+end
+
+end
+end LeanVM.Guest.B1.Tables
+
+/-!
+# `verify_bus_gkr_loop0`, loading from a region
+
+Iteration `k < K` of `verify_bus_gkr_loop0` (`x = g^k`, the end `g^K`) reads `row·x` and writes
+`zeta·x`. `vbz_relIn`: by induction on the derivation's depth, every iteration loads from `R` when
+the runs `zeta` and `row` (`K` words each) lie in `R`.
+-/
+
+namespace LeanVM.Guest.B1.Tables
+
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
+open LeanVM.Protocol.Verifier (gen)
+
+@[expose] public section
+
+/-- `verify_bus_gkr_loop0`'s statements before its `ret`. -/
+def vbzPre : List Stmt := l8Body.dropLast
+
+theorem vbzBody_pre_eq : l8Body = vbzPre ⧺ [.ret []] := by simp [vbzPre, l8Body]
+
+theorem vbz_flat : vbzPre.all Stmt.flat = true := by decide +kernel
+
+theorem vbz_noDisp : vbzPre.all noDispB = true := by decide +kernel
+
+theorem vbz_loads : vbzPre.all (loadsViaB [(4, 1), (6, 1)]) = true := by decide +kernel
+
+theorem vbz_calls : vbzPre.filterMap Main.Stmt.callS =
+    [(some (.n (val% «verify_bus_gkr_loop0» "s2#2")), fn_idx% «verify_bus_gkr_loop0», [.n (val% «verify_bus_gkr_loop0» "s2#4"), .n (val% «verify_bus_gkr_loop0» "bound"), .n (val% «verify_bus_gkr_loop0» "zeta"), .n (val% «verify_bus_gkr_loop0» "final_point_row")],
+        [])] := by decide +kernel
+
+/-- **`verify_bus_gkr_loop0` loads from `R`**, every iteration `k < K`. -/
+theorem vbz_relIn {rd : Reader} {R : ℕ → Prop} {K : ℕ} {zeta row : E}
+    (hz : PtrIn R zeta K) (hr : PtrIn R row K) :
+    ∀ d k, k < K → coreProgram.relN rd d fn_idx% «verify_bus_gkr_loop0» [gen ^ k, gen ^ K, zeta,
+        row] [] →
+      coreProgram.RelIn rd R fn_idx% «verify_bus_gkr_loop0» [gen ^ k, gen ^ K, zeta, row] [] := by
+  intro d
+  induction d with
+  | zero => intro k _ h; exact h.elim
+  | succ d ih =>
+    intro k hk h
+    obtain ⟨fn, hf, hsem⟩ := h
+    obtain ⟨fn', hf', hp, hb⟩ := l8Found
+    rw [hf] at hf'
+    obtain rfl := Option.some.inj hf'
+    refine relIn_of_flat hf (by rw [hb, vbzBody_pre_eq]) vbz_flat hsem fun σ hpar hh ↦ ?_
+    rw [hp] at hpar
+    simp only [List.map_cons, List.map_nil, List.cons.injEq, and_true] at hpar
+    obtain ⟨p0, p1, p2, p3⟩ := hpar
+    rw [hb] at hh
+    simp only [l8Body, Stmt.HoldsList, Stmt.Holds, Atom.Holds, List.map_cons, List.map_nil] at hh
+    obtain ⟨m4, -, m6, -, c7, m8, a9, c10, m11, ⟨-, hc, -⟩⟩ := hh
+    rw [word_gen] at c7 c10
+    refine ⟨fun s hs ↦ dispOk_of_noDisp (List.all_eq_true.mp vbz_noDisp s hs),
+      loads_via vbz_loads fun pb hpb ↦ ?_, fun c hcm ht ↦ ?_⟩
+    · simp only [List.mem_cons, List.not_mem_nil, or_false] at hpb
+      rcases hpb with rfl | rfl
+      · rw [m4, p3, p0]; exact ptrIn_mul (ptrIn_mono hr (by omega))
+      · rw [m6, p2, p0]; exact ptrIn_mul (ptrIn_mono hz (by omega))
+    · rw [filterMap_callSF vbz_noDisp, vbz_calls] at hcm
+      simp only [List.map_cons, List.map_nil, List.mem_singleton] at hcm
+      subst hcm
+      simp only [Main.mkCall, decide_eq_true_eq] at ht ⊢
+      have e11 : σ (.n (val% «verify_bus_gkr_loop0» "s2#4")) = gen ^ (k + 1) := by rw [m11, c10, p0, pow_succ]
+      have e9 : σ (.n (val% «verify_bus_gkr_loop0» "s2#2")) = gen ^ (k + 1) + gen ^ K := by rw [a9, m8, c7, p0, p1, pow_succ]
+      have hk1 : k + 1 < K := by
+        rcases Nat.lt_or_ge (k + 1) K with h' | h'
+        · exact h'
+        · exfalso
+          apply ht
+          rw [e9, show k + 1 = K by omega, e_add_eq_zero_iff]
+      have hrel := hc ht
+      simp only [List.map_cons, List.map_nil, e11, p1, p2, p3] at hrel ⊢
+      exact ih (k + 1) hk1 hrel
+
+end
+end LeanVM.Guest.B1.Tables
 
 namespace LeanVM.Guest.B1.Tables
 
@@ -223,22 +406,21 @@ theorem vbg_run {depth κ : ℕ} (hd2 : 2 ≤ depth) (hd : depth ≤ 32) (hκ : 
     exact h
   obtain ⟨e5, e6, e15, e16, e17, e18, e64, e66, e67, e166, e399, e401, e427, eS17, e88, e91⟩ :=
     vbg_ptrs hσ hG hcl hargs hW
-  have g : ∀ n (a : Atom), stmtsEqb [.atom a] ((vbgBody.drop n).take 1) = true →
-      fixNe (.atom a) = .atom a → Good rd vbgS W σ a :=
-    fun n a h hf ↦ vb_good hG n a h hf
-  have mul : ∀ n d x y : ℕ, stmtsEqb [.atom (.mul (.n d) (.n x) (.n y))] ((vbgBody.drop n).take 1)
-      = true → x < d → y < d → σ (.n d) = σ (.n x) * σ (.n y) :=
-    fun n d x y h hx hy ↦ good_mul (g n _ h rfl) hx hy
+  have g : ∀ n (a : Atom), atOf vbgAts n = some a → Good rd vbgS W σ a :=
+    fun n _ h ↦ vb_goodAt hG n h
+  have mul : ∀ n d x y : ℕ, atOf vbgAts n = some (.mul (.n d) (.n x) (.n y)) → x < d → y < d →
+      σ (.n d) = σ (.n x) * σ (.n y) :=
+    fun n d x y h hx hy ↦ good_mul (g n _ h) hx hy
   have e7 : σ (.n (val% «verify_bus_gkr» "zeta")) = ofK (addressOfIndex ez) := by
     rw [hσ, ev_params rd W (by rw [hl]; exact hc') (by rw [hl]; omega), hargs]; simp [hcl]
   have e8 : σ (.n (val% «verify_bus_gkr» "tabs")) = tabs := by
     rw [hσ, ev_params rd W (by rw [hl]; exact hc') (by rw [hl]; omega), hargs]; simp [hcl]
   have e9 : σ (.n (val% «verify_bus_gkr» "stream")) = stream := by
     rw [hσ, ev_params rd W (by rw [hl]; exact hc') (by rw [hl]; omega), hargs]; simp [hcl]
-  have one : ∀ n d : ℕ, stmtsEqb [.atom (.const (.n d) (word 1 0))] ((vbgBody.drop n).take 1) =
-      true → σ (.n d) = 1 := fun n d h ↦ by rw [← word_one]; exact g n _ h rfl
-  have c424 := one 414 (val% «verify_bus_gkr» "s36#0") (by decide +kernel)
-  have c426 := one 416 (val% «verify_bus_gkr» "s36#2") (by decide +kernel)
+  have one : ∀ n d : ℕ, atOf vbgAts n = some (.const (.n d) (word 1 0)) → σ (.n d) = 1 :=
+    fun n d h ↦ by rw [← word_one]; exact g n _ h
+  have c424 := one 414 (val% «verify_bus_gkr» "s36#0") rfl
+  have c426 := one 416 (val% «verify_bus_gkr» "s36#2") rfl
   -- the tables at `depth`: `depth_odd`, `four_bounds`, `four_rem`
   have tab : ∀ {e : ℕ} {f : ℕ → ℕ}, ReadsAt rd (ofK (addressOfIndex e))
       ((List.range 33).map fun k ↦ gen ^ f k) →
@@ -247,16 +429,16 @@ theorem vbg_run {depth κ : ℕ} (hd2 : 2 ≤ depth) (hd : depth ≤ 32) (hκ : 
     rw [loadHolds_mul_gen_pow, Nat.add_zero]
     have := h depth (by simp; omega)
     simpa using this
-  have r167 := good_read (g 378 (.load (.n (val% «verify_bus_gkr» "odd_g")) (.n (val% «verify_bus_gkr» "odd_g~0")) 0) (by decide +kernel) rfl) (vbg_free (by decide))
+  have r167 := good_read (g 378 (.load (.n (val% «verify_bus_gkr» "odd_g")) (.n (val% «verify_bus_gkr» "odd_g~0")) 0) rfl) (vbg_free (by decide))
     (by rw [e166]; exact tab hO)
-  have r400 := good_read (g 390 (.load (.n (val% «verify_bus_gkr» "n_four")) (.n (val% «verify_bus_gkr» "n_four~0")) 0) (by decide +kernel) rfl) (vbg_free (by decide))
+  have r400 := good_read (g 390 (.load (.n (val% «verify_bus_gkr» "n_four")) (.n (val% «verify_bus_gkr» "n_four~0")) 0) rfl) (vbg_free (by decide))
     (by rw [e399]; exact tab hB)
-  have r402 := good_read (g 392 (.load (.n (val% «verify_bus_gkr» "rem_g")) (.n (val% «verify_bus_gkr» "rem_g~0")) 0) (by decide +kernel) rfl) (vbg_free (by decide))
+  have r402 := good_read (g 392 (.load (.n (val% «verify_bus_gkr» "rem_g")) (.n (val% «verify_bus_gkr» "rem_g~0")) 0) rfl) (vbg_free (by decide))
     (by rw [e401]; exact tab hM)
   have c168 : σ (.n (val% «verify_bus_gkr» "start_g~0")) = gen ^ 2 := by
-    rw [← tb_word_four]; exact g 379 (.const (.n (val% «verify_bus_gkr» "start_g~0")) (word 4 0)) (by decide +kernel) rfl
+    rw [← tb_word_four]; exact g 379 (.const (.n (val% «verify_bus_gkr» "start_g~0")) (word 4 0)) rfl
   have e169 : σ (.n (val% «verify_bus_gkr» "start_g")) = gen ^ (2 - depth % 2) := by
-    have h := g 380 (.mul (.n (val% «verify_bus_gkr» "start_g~0")) (.n (val% «verify_bus_gkr» "start_g")) (.n (val% «verify_bus_gkr» "odd_g"))) (by decide +kernel) rfl
+    have h := g 380 (.mul (.n (val% «verify_bus_gkr» "start_g~0")) (.n (val% «verify_bus_gkr» "start_g")) (.n (val% «verify_bus_gkr» "odd_g"))) rfl
     have hn : ¬ ((V.n (val% «verify_bus_gkr» "start_g")).idx < (V.n (val% «verify_bus_gkr» "start_g~0")).idx ∧ (V.n (val% «verify_bus_gkr» "odd_g")).idx < (V.n (val% «verify_bus_gkr» "start_g~0")).idx) := by
       show ¬ ((val% «verify_bus_gkr» "start_g") < (val% «verify_bus_gkr» "start_g~0") ∧ (val% «verify_bus_gkr» "odd_g") < (val% «verify_bus_gkr» "start_g~0")); omega
     simp only [Good, hn, ↓reduceIte] at h
@@ -266,27 +448,27 @@ theorem vbg_run {depth κ : ℕ} (hd2 : 2 ≤ depth) (hd : depth ≤ 32) (hκ : 
         rw [← pow_add, Nat.sub_add_cancel hs],
       mul_assoc, mul_inv_cancel₀ (gen_pow_ne_zero _), mul_one]
   -- the root-most slot, the last slot and the last row
-  have m170 := mul 381 (val% «verify_bus_gkr» "nxt~0") (val% «verify_bus_gkr» "start_g") (val% «verify_bus_gkr» "start_g") (by decide +kernel) (by decide) (by decide)
-  have m171 := mul 382 (val% «verify_bus_gkr» "nxt~1") (val% «verify_bus_gkr» "nxt~0") (val% «verify_bus_gkr» "nxt~0") (by decide +kernel) (by decide) (by decide)
-  have m172 := mul 383 (val% «verify_bus_gkr» "nxt~2") (val% «verify_bus_gkr» "nxt~1") (val% «verify_bus_gkr» "start_g") (by decide +kernel) (by decide) (by decide)
-  have m173 := mul 384 (val% «verify_bus_gkr» "nxt~3") (val% «verify_bus_gkr» "nxt~2") (val% «verify_bus_gkr» "nxt~2") (by decide +kernel) (by decide) (by decide)
-  have m174 := mul 385 (val% «verify_bus_gkr» "nxt") (val% «verify_bus_gkr» "layers") (val% «verify_bus_gkr» "nxt~3") (by decide +kernel) (by decide) (by decide)
+  have m170 := mul 381 (val% «verify_bus_gkr» "nxt~0") (val% «verify_bus_gkr» "start_g") (val% «verify_bus_gkr» "start_g") rfl (by decide) (by decide)
+  have m171 := mul 382 (val% «verify_bus_gkr» "nxt~1") (val% «verify_bus_gkr» "nxt~0") (val% «verify_bus_gkr» "nxt~0") rfl (by decide) (by decide)
+  have m172 := mul 383 (val% «verify_bus_gkr» "nxt~2") (val% «verify_bus_gkr» "nxt~1") (val% «verify_bus_gkr» "start_g") rfl (by decide) (by decide)
+  have m173 := mul 384 (val% «verify_bus_gkr» "nxt~3") (val% «verify_bus_gkr» "nxt~2") (val% «verify_bus_gkr» "nxt~2") rfl (by decide) (by decide)
+  have m174 := mul 385 (val% «verify_bus_gkr» "nxt") (val% «verify_bus_gkr» "layers") (val% «verify_bus_gkr» "nxt~3") rfl (by decide) (by decide)
   have e174 : σ (.n (val% «verify_bus_gkr» "nxt")) = ofK (addressOfIndex eL) * gen ^ (10 * (2 - depth % 2)) := by
     rw [m174, m173, m172, m171, m170, e169, e16, ← pow_add, ← pow_add, ← pow_add, ← pow_add]
     ring_nf
-  have m403 := mul 393 (val% «verify_bus_gkr» "n_pairs~0") (val% «verify_bus_gkr» "n_four") (val% «verify_bus_gkr» "n_four") (by decide +kernel) (by decide) (by decide)
-  have m404 := mul 394 (val% «verify_bus_gkr» "n_pairs~1") (val% «verify_bus_gkr» "n_pairs~0") (val% «verify_bus_gkr» "n_pairs~0") (by decide +kernel) (by decide) (by decide)
-  have m405 := mul 395 (val% «verify_bus_gkr» "n_pairs") (val% «verify_bus_gkr» "n_pairs~1") (val% «verify_bus_gkr» "rem_g") (by decide +kernel) (by decide) (by decide)
+  have m403 := mul 393 (val% «verify_bus_gkr» "n_pairs~0") (val% «verify_bus_gkr» "n_four") (val% «verify_bus_gkr» "n_four") rfl (by decide) (by decide)
+  have m404 := mul 394 (val% «verify_bus_gkr» "n_pairs~1") (val% «verify_bus_gkr» "n_pairs~0") (val% «verify_bus_gkr» "n_pairs~0") rfl (by decide) (by decide)
+  have m405 := mul 395 (val% «verify_bus_gkr» "n_pairs") (val% «verify_bus_gkr» "n_pairs~1") (val% «verify_bus_gkr» "rem_g") rfl (by decide) (by decide)
   have e405 : σ (.n (val% «verify_bus_gkr» "n_pairs")) = gen ^ ((depth - 1) / 2) := by
     rw [m405, m404, m403, r400.1, r402.1, ← pow_add, ← pow_add, ← pow_add]
     exact congrArg (gen ^ ·) (by omega)
-  have m407 := mul 397 (val% «verify_bus_gkr» "last~0") (val% «verify_bus_gkr» "n_pairs") (val% «verify_bus_gkr» "n_pairs") (by decide +kernel) (by decide) (by decide)
-  have m408 := mul 398 (val% «verify_bus_gkr» "last~1") (val% «verify_bus_gkr» "last~0") (val% «verify_bus_gkr» "start_g") (by decide +kernel) (by decide) (by decide)
-  have m409 := mul 399 (val% «verify_bus_gkr» "last~2") (val% «verify_bus_gkr» "last~1") (val% «verify_bus_gkr» "last~1") (by decide +kernel) (by decide) (by decide)
-  have m410 := mul 400 (val% «verify_bus_gkr» "last~3") (val% «verify_bus_gkr» "last~2") (val% «verify_bus_gkr» "last~2") (by decide +kernel) (by decide) (by decide)
-  have m411 := mul 401 (val% «verify_bus_gkr» "last~4") (val% «verify_bus_gkr» "last~3") (val% «verify_bus_gkr» "last~1") (by decide +kernel) (by decide) (by decide)
-  have m412 := mul 402 (val% «verify_bus_gkr» "last~5") (val% «verify_bus_gkr» "last~4") (val% «verify_bus_gkr» "last~4") (by decide +kernel) (by decide) (by decide)
-  have m413 := mul 403 (val% «verify_bus_gkr» "last") (val% «verify_bus_gkr» "layers") (val% «verify_bus_gkr» "last~5") (by decide +kernel) (by decide) (by decide)
+  have m407 := mul 397 (val% «verify_bus_gkr» "last~0") (val% «verify_bus_gkr» "n_pairs") (val% «verify_bus_gkr» "n_pairs") rfl (by decide) (by decide)
+  have m408 := mul 398 (val% «verify_bus_gkr» "last~1") (val% «verify_bus_gkr» "last~0") (val% «verify_bus_gkr» "start_g") rfl (by decide) (by decide)
+  have m409 := mul 399 (val% «verify_bus_gkr» "last~2") (val% «verify_bus_gkr» "last~1") (val% «verify_bus_gkr» "last~1") rfl (by decide) (by decide)
+  have m410 := mul 400 (val% «verify_bus_gkr» "last~3") (val% «verify_bus_gkr» "last~2") (val% «verify_bus_gkr» "last~2") rfl (by decide) (by decide)
+  have m411 := mul 401 (val% «verify_bus_gkr» "last~4") (val% «verify_bus_gkr» "last~3") (val% «verify_bus_gkr» "last~1") rfl (by decide) (by decide)
+  have m412 := mul 402 (val% «verify_bus_gkr» "last~5") (val% «verify_bus_gkr» "last~4") (val% «verify_bus_gkr» "last~4") rfl (by decide) (by decide)
+  have m413 := mul 403 (val% «verify_bus_gkr» "last") (val% «verify_bus_gkr» "layers") (val% «verify_bus_gkr» "last~5") rfl (by decide) (by decide)
   have e408 : σ (.n (val% «verify_bus_gkr» "last~1")) = gen ^ depth := by
     rw [m408, m407, e405, e169, ← pow_add, ← pow_add]
     exact congrArg (gen ^ ·) (by omega)
@@ -294,20 +476,20 @@ theorem vbg_run {depth κ : ℕ} (hd2 : 2 ≤ depth) (hd : depth ≤ 32) (hκ : 
     rw [m413, m412, m411, m410, m409, e408, e16, ← pow_add, ← pow_add, ← pow_add, ← pow_add]
     ring_nf
   have c415 : σ (.n (val% «verify_bus_gkr» "final_point_row~0")) = gen := by
-    rw [← word_gen]; exact g 405 (.const (.n (val% «verify_bus_gkr» "final_point_row~0")) (word 2 0)) (by decide +kernel) rfl
-  have m416 := mul 406 (val% «verify_bus_gkr» "final_point_row~1") (val% «verify_bus_gkr» "n_pairs") (val% «verify_bus_gkr» "final_point_row~0") (by decide +kernel) (by decide) (by decide)
-  have m417 := mul 407 (val% «verify_bus_gkr» "final_point_row~2") (val% «verify_bus_gkr» "final_point_row~1") (val% «verify_bus_gkr» "final_point_row~1") (by decide +kernel) (by decide) (by decide)
-  have m418 := mul 408 (val% «verify_bus_gkr» "final_point_row~3") (val% «verify_bus_gkr» "final_point_row~2") (val% «verify_bus_gkr» "final_point_row~2") (by decide +kernel) (by decide) (by decide)
-  have m419 := mul 409 (val% «verify_bus_gkr» "final_point_row~4") (val% «verify_bus_gkr» "final_point_row~3") (val% «verify_bus_gkr» "final_point_row~1") (by decide +kernel) (by decide) (by decide)
-  have m420 := mul 410 (val% «verify_bus_gkr» "final_point_row~5") (val% «verify_bus_gkr» "final_point_row~4") (val% «verify_bus_gkr» "final_point_row~4") (by decide +kernel) (by decide) (by decide)
-  have m421 := mul 411 (val% «verify_bus_gkr» "final_point_row~6") (val% «verify_bus_gkr» "final_point_row~5") (val% «verify_bus_gkr» "final_point_row~5") (by decide +kernel) (by decide) (by decide)
-  have m422 := mul 412 (val% «verify_bus_gkr» "final_point_row~7") (val% «verify_bus_gkr» "final_point_row~6") (val% «verify_bus_gkr» "final_point_row~6") (by decide +kernel) (by decide) (by decide)
-  have m423 := mul 413 (val% «verify_bus_gkr» "final_point_row") (val% «verify_bus_gkr» "gkr_pts") (val% «verify_bus_gkr» "final_point_row~7") (by decide +kernel) (by decide) (by decide)
+    rw [← word_gen]; exact g 405 (.const (.n (val% «verify_bus_gkr» "final_point_row~0")) (word 2 0)) rfl
+  have m416 := mul 406 (val% «verify_bus_gkr» "final_point_row~1") (val% «verify_bus_gkr» "n_pairs") (val% «verify_bus_gkr» "final_point_row~0") rfl (by decide) (by decide)
+  have m417 := mul 407 (val% «verify_bus_gkr» "final_point_row~2") (val% «verify_bus_gkr» "final_point_row~1") (val% «verify_bus_gkr» "final_point_row~1") rfl (by decide) (by decide)
+  have m418 := mul 408 (val% «verify_bus_gkr» "final_point_row~3") (val% «verify_bus_gkr» "final_point_row~2") (val% «verify_bus_gkr» "final_point_row~2") rfl (by decide) (by decide)
+  have m419 := mul 409 (val% «verify_bus_gkr» "final_point_row~4") (val% «verify_bus_gkr» "final_point_row~3") (val% «verify_bus_gkr» "final_point_row~1") rfl (by decide) (by decide)
+  have m420 := mul 410 (val% «verify_bus_gkr» "final_point_row~5") (val% «verify_bus_gkr» "final_point_row~4") (val% «verify_bus_gkr» "final_point_row~4") rfl (by decide) (by decide)
+  have m421 := mul 411 (val% «verify_bus_gkr» "final_point_row~6") (val% «verify_bus_gkr» "final_point_row~5") (val% «verify_bus_gkr» "final_point_row~5") rfl (by decide) (by decide)
+  have m422 := mul 412 (val% «verify_bus_gkr» "final_point_row~7") (val% «verify_bus_gkr» "final_point_row~6") (val% «verify_bus_gkr» "final_point_row~6") rfl (by decide) (by decide)
+  have m423 := mul 413 (val% «verify_bus_gkr» "final_point_row") (val% «verify_bus_gkr» "gkr_pts") (val% «verify_bus_gkr» "final_point_row~7") rfl (by decide) (by decide)
   have e423 : σ (.n (val% «verify_bus_gkr» "final_point_row")) = ofK (addressOfIndex eP) * gen ^ (40 * ((depth - 1) / 2 + 1)) := by
     rw [m423, m422, m421, m420, m419, m418, m417, m416, c415, e405, e18, ← pow_succ]
     ring
   have a425 : σ (.n (val% «verify_bus_gkr» "s36#1")) = σ (.n (val% «verify_bus_gkr» "s36#0")) + σ (.n (val% «verify_bus_gkr» "g_bus_mu")) :=
-    g 415 (.add (.n (val% «verify_bus_gkr» "s36#1")) (.n (val% «verify_bus_gkr» "s36#0")) (.n (val% «verify_bus_gkr» "g_bus_mu"))) (by decide +kernel) rfl
+    g 415 (.add (.n (val% «verify_bus_gkr» "s36#1")) (.n (val% «verify_bus_gkr» "s36#0")) (.n (val% «verify_bus_gkr» "g_bus_mu"))) rfl
   -- `gkr_sizes` at `depth`: the round records' and the point rows' sizes
   have hs0 : LoadHolds rd (ofK (addressOfIndex eS) * gen ^ depth) 0 (gen ^ (7 * gkRecCount depth)) := by
     rw [loadHolds_mul_gen_pow, Nat.add_zero, ← vbgSizesW_lo (by omega),
@@ -318,9 +500,9 @@ theorem vbg_run {depth κ : ℕ} (hd2 : 2 ≤ depth) (hd : depth ≤ 32) (hκ : 
     rw [loadHolds_mul_gen_pow, ← vbgSizesW_hi (by omega), Nat.add_comm depth 33,
       List.getD_eq_getElem _ _ (by simp [vbgSizesW]; omega)]
     exact hS (33 + depth) (by simp [vbgSizesW]; omega)
-  have r89 := good_read (g 143 (.load (.n (val% «verify_bus_gkr» "rounds~1")) (.n (val% «verify_bus_gkr» "rounds~0")) 0) (by decide +kernel) rfl)
+  have r89 := good_read (g 143 (.load (.n (val% «verify_bus_gkr» "rounds~1")) (.n (val% «verify_bus_gkr» "rounds~0")) 0) rfl)
     (vbg_free (by decide)) (by rw [e88]; exact hs0)
-  have r92 := good_read (g 146 (.load (.n (val% «verify_bus_gkr» "gkr_pts~1")) (.n (val% «verify_bus_gkr» "gkr_pts~0")) 33) (by decide +kernel) rfl)
+  have r92 := good_read (g 146 (.load (.n (val% «verify_bus_gkr» "gkr_pts~1")) (.n (val% «verify_bus_gkr» "gkr_pts~0")) 33) rfl)
     (vbg_free (by decide)) (by rw [e91]; exact hs33)
   refine ⟨fun s hs ↦ ?_, fun d p off hm ↦ ?_, ?_, ?_, hrt, r167.1, r400.1, r402.1, e169, c426,
     e6, e16, e17, e18, e8, e9, by rw [a425, c424, e6]⟩
@@ -353,7 +535,7 @@ theorem vbg_run {depth κ : ℕ} (hd2 : 2 ≤ depth) (hd : depth ≤ 32) (hκ : 
       obtain ⟨n, h⟩ := hv.2 hne
       simp only [List.map_cons, List.map_nil, c426, e6, e7, e423] at h ⊢
       rw [show (1 : E) = gen ^ 0 from (pow_zero _).symm] at h ⊢
-      rw [tb_ofK_gpow_mul] at h ⊢
+      rw [ofK_addr_mul_gen_pow] at h ⊢
       exact vbz_relIn (ptrIn_ofK hReg.z) (ptrIn_ofK fun i hi ↦ by
         rw [Nat.add_assoc]; exact hReg.r _ (by omega)) n 0 (by omega) h
   · -- the loads

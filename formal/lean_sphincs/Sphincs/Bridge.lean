@@ -1,7 +1,9 @@
 module
 
 public import Sphincs.ModelRpm
-public import Sphincs.Transport
+public import Sphincs.CrateSim
+public import Common.Transport
+public import Sphincs.Codec
 
 @[expose] public section
 
@@ -10,15 +12,16 @@ public import Sphincs.Transport
 
 The statement's leanSPHINCS in the random-permutation model
 (`Sphincs.RandomPermutationModel.sufCmaScheme`) is the crate's copy in the model's hash monad
-(`Sphincs.Model.crateScheme`: `FORS.Crate.keygen`, `FORS.Crate.sign`, FORS's verifier), each
-hash query answered by Keccak-256 over `π`, through the maps of the keys, the signatures and the
-forgeries: key generation (`simulateQ_crateKeygen`), the signer (`simulateQ_crateSign`), both in
-`Sphincs/CrateSim.lean`, and the verifier (`simulateQ_verify`) correspond, and so do the winning
-conditions (`win_eq`), the statement's with the model's limit on the signing requests
+(`Sphincs.Model.crateScheme`: `FORS.Crate.keygen`, `FORS.Crate.sign`, FORS's verifier), each hash
+query answered by Keccak-256 over `π`, through the maps of the keys and the signatures to bytes
+(`ofModelPublicKeyBytes`, `ofModelSignatureBytes`) and of the forgeries: key generation
+(`simulateQ_crateKeygen`), the signer (`simulateQ_crateSign_bytes`) and the verifier
+(`simulateQ_verify`) correspond, and so do the winning conditions (`win_eq`), the statement's with
+the model's limit on the signing requests
 (`limitedScheme`). So that scheme's game is the crate's copy's against the adversary read through
-the maps (`Sphincs.Transport.forgeryGame_eq`), and, against an adversary within the limit, the
-statement's (`Sphincs.Transport.forgeryGame_winningCondition_congr`), which `Sphincs/AdvRpm.lean`
-uses.
+the maps (`Common.SufCma.Transport.forgeryGame_eq`), and, against an adversary within the limit, the
+statement's (`Common.SufCma.Transport.forgeryGame_winningCondition_congr`), which
+`Sphincs/AdvRpm.lean` uses.
 -/
 
 open OracleComp OracleSpec ENNReal Common Common.SufCma
@@ -27,21 +30,43 @@ namespace Sphincs.Model
 
 attribute [local instance] params
 
-/-- A statement forgery as the model's. -/
-def toModelForgery (forgery : Forgery) : FORS.Forgery :=
-  ⟨forgery.message, toModelSignature forgery.signature⟩
+/-- A model signature as the statement's: its fields' bytes. -/
+def ofModelSignatureBytes : FORS.Signature → Signature :=
+  SignatureFields.toSignature ∘ ofModelSignature
 
-theorem map_eq_some_iff (answer : Option FORS.Signature) (signature : Signature) :
-    Option.map ofModelSignature answer = some signature ↔
-      answer = some (toModelSignature signature) := by
-  rcases answer with _ | answer
-  · simp
-  · simp only [Option.map_some, Option.some.injEq]
-    constructor
-    · rintro rfl
-      exact (signatureEquiv.left_inv answer).symm
-    · rintro rfl
-      exact signatureEquiv.right_inv signature
+/-- The statement's signature as the model's: through its fields. -/
+def toModelSignatureBytes (signature : Signature) : FORS.Signature :=
+  toModelSignature signature.fields
+
+/-- A model signature's bytes read back as the model's give it back. -/
+theorem toModelSignatureBytes_ofModelSignatureBytes (signature : FORS.Signature) :
+    toModelSignatureBytes (ofModelSignatureBytes signature) = signature := by
+  rw [toModelSignatureBytes, ofModelSignatureBytes, Function.comp_apply,
+    SignatureFields.toSignature_fields]
+  exact signatureEquiv.left_inv signature
+
+/-- A signature read as the model's and written back as bytes gives it back. -/
+theorem ofModelSignatureBytes_toModelSignatureBytes (signature : Signature) :
+    ofModelSignatureBytes (toModelSignatureBytes signature) = signature := by
+  rw [toModelSignatureBytes, ofModelSignatureBytes, Function.comp_apply,
+    show ofModelSignature (toModelSignature signature.fields) = signature.fields from
+      signatureEquiv.right_inv _]
+  exact Signature.fields_toSignature signature
+
+/-- **The crate's signer**, its queries answered by Keccak-256 over `π`, is the statement's,
+through the map of signatures to bytes. -/
+theorem simulateQ_crateSign_bytes (seed : FORS.MasterSeed) (message : FORS.Message) :
+    Option.map ofModelSignatureBytes <$> simulateQ schemeHashOverPermutation
+      (FORS.Crate.sign seed message : OracleComp FORS.HashSpec _) =
+    RandomPermutationModel.sufCmaScheme.sign ⟨seed⟩ message := by
+  change _ = Option.map SignatureFields.toSignature <$>
+    KeyGenerationAndSigning.signFields queryPermutation ⟨seed⟩ message
+  rw [← simulateQ_crateSign, Functor.map_map]
+  simp only [Option.map_map, ofModelSignatureBytes]
+
+/-- A statement forgery as the model's: its signature's fields. -/
+def toModelForgery (forgery : Forgery) : FORS.Forgery :=
+  ⟨forgery.message, toModelSignatureBytes forgery.signature⟩
 
 /-- The statement's scheme with the model's winning condition: a forgery the signer did not return,
 in a log of at most `signatureLimit` requests (`FORS.SigningTranscript.Valid`). Against an adversary
@@ -56,22 +81,13 @@ noncomputable def limitedScheme :=
 /-- **The same winning condition**, the log read through the signatures' map. -/
 theorem win_eq (log : QueryLog (FORS.Message →ₒ Option FORS.Signature)) (forgery : Forgery) :
     limitedScheme.winningCondition
-        (Transport.mapLog (Option.map ofModelSignature) log) forgery =
+        (Transport.mapLog (Option.map ofModelSignatureBytes) log) forgery =
       crateScheme.win log (toModelForgery forgery) := by
   simp only [limitedScheme, crateScheme, modelScheme, FORS.SigningTranscript.Valid,
-    FORS.SigningTranscript.Contains, SignerReturnedForgery, toModelForgery]
-  have hlength : List.length (Transport.mapLog (Option.map ofModelSignature) log) =
-      List.length log :=
-    Transport.mapLog_length _ _
-  congr 1
-  apply propext
-  refine and_congr ⟨fun h ↦ hlength.symm.le.trans h, fun h ↦ hlength.le.trans h⟩ (not_congr ?_)
-  constructor
-  · rintro ⟨entry, hentry, hmessage, hanswer⟩
-    obtain ⟨original, horiginal, rfl⟩ := Transport.mem_mapLog.mp hentry
-    exact ⟨original, horiginal, hmessage, (map_eq_some_iff _ _).mp hanswer⟩
-  · rintro ⟨entry, hentry, hmessage, hanswer⟩
-    exact ⟨⟨entry.1, Option.map ofModelSignature entry.2⟩,
-      Transport.mem_mapLog.mpr ⟨entry, hentry, rfl⟩, hmessage, (map_eq_some_iff _ _).mpr hanswer⟩
+    FORS.SigningTranscript.Contains, toModelForgery]
+  have hlength := Transport.mapLog_length (Option.map ofModelSignatureBytes) log
+  exact decide_eq_decide.mpr (and_congr ⟨hlength.symm.le.trans, hlength.le.trans⟩
+    (not_congr (Transport.signerReturnedForgery_mapLog toModelSignatureBytes_ofModelSignatureBytes
+      ofModelSignatureBytes_toModelSignatureBytes id log _ _)))
 
 end Sphincs.Model

@@ -9,7 +9,8 @@ module
 
 public import LeanVM.Guest.B1.Sig.SpWotsLayout
 public import LeanVM.Guest.B1.Sig.Codeword
-public import LeanVM.Guest.B1.Sig.Merkle
+public import LeanVM.Guest.B1.Sig.XmssScheme
+import LeanVM.Guest.Value.Bits
 
 /-!
 # `sp_wots`'s codeword

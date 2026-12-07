@@ -7,7 +7,7 @@
 module
 
 public import LeanVM.Guest.CoreMode.Fam.Down
-public import LeanVM.Guest.CoreMode.Fam.LoopTree
+import LeanVM.Guest.CoreMode.Fam.LoopTree
 
 /-!
 # Trees, their words and their bodies

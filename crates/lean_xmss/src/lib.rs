@@ -1,13 +1,18 @@
-//! leanXMSS over Keccak-256: two layers of XMSS of height 16 over WOTS+C keys, as
-//! specified in the [leanXMSS specification]. Each leaf of the top tree signs the
-//! root of one bottom tree, whose `2^16` leaves sign messages, so a key signs at
-//! `2^32` leaf indices. A public key is 32 bytes, a signature 2404, and a
-//! verification 186 permutations.
+//! leanXMSS over Keccak-256: one XMSS tree of height 32 over WOTS+C keys, as
+//! specified in the [leanXMSS specification], so a key signs at `2^32` leaf indices.
+//! A public key is 32 bytes, a signature 1556, and a verification 100 permutations.
+//!
+//! [`key_gen`] builds the specification's key, hashing every one of its `2^32`
+//! one-time keys. [`LeanXmssExpandedSecretKey::pruned`] builds a key over a range of
+//! leaf indices only, for testnets and custom setups: its public key is not the
+//! specification's. A key's public parameter `P` is a hash of its seed and its range: keys
+//! of one seed over different ranges share the seed and, unless their `P` collide, no input
+//! of `Th`.
 //!
 //! `Th(P, A, M) = H(P | A | M)` truncated to 16 bytes, `H` the leanVM hash, with
 //! a 16-byte address `A` (the `hash` module).
 //!
-//! The default `std` feature provides the cached signing API. Verification works without std.
+//! The default `std` feature provides the signing API. Verification works without std.
 //!
 //! [leanXMSS specification]: https://github.com/leanEthereum/leanVM/releases/download/doc-latest/leanXMSS.pdf
 
@@ -26,7 +31,7 @@ use tree::*;
 use wots::*;
 
 #[cfg(feature = "std")]
-pub use scheme::{DEFAULT_BOTTOM_TREE_CACHE_SIZE, LeanXmssExpandedSecretKey, key_gen, sign};
+pub use scheme::{LeanXmssExpandedSecretKey, key_gen, sign};
 pub use scheme::{LeanXmssPublicKey, LeanXmssSignature, verify};
 
 /// How many bytes in a [`SecretKey`].
@@ -44,36 +49,31 @@ pub const MESSAGE_LEN: usize = 32;
 /// The message to be signed
 pub type Message = [u8; MESSAGE_LEN];
 
-/// Our double layer XMSS contains 2^32 WOTS. LeafIndex is the type to index each WOTS.
+/// The XMSS tree contains 2^32 WOTS. LeafIndex is the type to index each WOTS.
 pub type LeafIndex = u32;
 
-/// The last digits, which the signer grinds to zero, so they have no chain.
-pub(crate) const ZERO_DIGITS: usize = 6;
-/// Chain steps one verification walks per layer.
+/// Chain steps one verification walks.
 pub(crate) const CHAIN_HASHES: usize = V * (CHAIN_LEN - 1) - TARGET_SUM;
-/// Randomizers tried per layer signature.
+/// Randomizers tried per signature.
 pub(crate) const MAX_RANDOMIZER_TRIALS: u64 = 1 << 32;
 
-/// log2 of maximum number of signatures you can sign.
-pub const LOG_LIFETIME: usize = 2 * LAYER_HEIGHT;
+/// log2 of the number of leaf indices: the tree's height.
+pub const LOG_LIFETIME: usize = 32;
 
 /// how many bytes in a [`LeanXmssPublicKey`].
 pub const PUB_KEY_SIZE: usize = N + PUBLIC_PARAM_LEN;
 pub(crate) const LEAF_INDEX_SIZE: usize = size_of::<LeafIndex>();
-/// One layer's signature: the randomizer, the chain values and the path.
-pub(crate) const LAYER_SIG_SIZE: usize = RANDOMIZER_LEN + V * N + LAYER_HEIGHT * N;
-/// The leaf index, then the bottom layer's signature, then the top one's.
-pub const SIG_SIZE: usize = LEAF_INDEX_SIZE + 2 * LAYER_SIG_SIZE;
+/// The leaf index, the randomizer, the chain values, then the path.
+pub const SIG_SIZE: usize = LEAF_INDEX_SIZE + RANDOMIZER_LEN + V * N + LOG_LIFETIME * N;
 
-/// The scheme's parameters, building blocks and cache layout, for the aggregation guest and the tests.
+/// The scheme's parameters and building blocks, for the aggregation guest and the tests.
 /// Not the API: that is the crate root.
 pub mod internals {
     pub use crate::hash::*;
-    pub use crate::scheme::{CACHED_BOTTOM_SIZE, CACHED_TREE_SIZE, LayerSignature, layer_root};
     pub use crate::wots::*;
-    use crate::{LeanXmssPublicKey, LeanXmssSignature};
+    use crate::{LOG_LIFETIME, LeanXmssPublicKey, LeanXmssSignature, Randomizer};
 
-    /// The randomizer a layer's message digest is computed under.
+    /// The randomizer the message digest is computed under.
     pub const RANDOMIZER_LEN: usize = 16;
 
     // WOTS+C
@@ -81,41 +81,40 @@ pub mod internals {
     pub const W: usize = 2;
     /// `2^w`: one more than the steps of a hash chain.
     pub const CHAIN_LEN: usize = 1 << W;
-    /// The digest's digits: 128 bits of base `2^w`.
-    pub const DIGITS: usize = 8 * N / W;
-    /// `v`: the chains of a one-time key.
-    pub const V: usize = DIGITS - crate::ZERO_DIGITS;
+    /// `v`: the chains of a one-time key, one per digit of the digest, 128 bits of base `2^w`.
+    pub const V: usize = 8 * N / W;
     /// `T`: the sum of every codeword's `v` digits. Above the mean, so verification
     /// walks fewer chain steps.
-    pub const TARGET_SUM: usize = 106;
-
-    /// Height of each layer's tree.
-    pub const LAYER_HEIGHT: usize = 16;
+    pub const TARGET_SUM: usize = 133;
 
     /// The public key's public parameter.
     pub fn pk_public_param(pk: &LeanXmssPublicKey) -> &PublicParam {
         &pk.public_param
     }
 
-    /// The bottom layer's signature.
-    pub fn sig_bottom(sig: &LeanXmssSignature) -> &LayerSignature {
-        &sig.bottom
+    /// The signature's randomizer.
+    pub fn sig_randomizer(sig: &LeanXmssSignature) -> &Randomizer {
+        &sig.randomizer
     }
 
-    /// The top layer's signature.
-    pub fn sig_top(sig: &LeanXmssSignature) -> &LayerSignature {
-        &sig.top
+    /// The signature's chain values.
+    pub fn sig_chain_values(sig: &LeanXmssSignature) -> &[Digest; V] {
+        &sig.chain_values
+    }
+
+    /// The sibling of each node on the signature's path, from the leaf up.
+    pub fn sig_path(sig: &LeanXmssSignature) -> &[Digest; LOG_LIFETIME] {
+        &sig.path
     }
 }
 
-/// Permutations of one verification: per layer the message digest, the chains,
-/// the one-time leaf and the path.
-pub(crate) const VERIFY_PERMUTATIONS: usize = blocks(RANDOMIZER_LEN + MESSAGE_LEN)
-    + blocks(RANDOMIZER_LEN + N)
-    + 2 * (CHAIN_HASHES * blocks(2 * N) + blocks(V * N) + LAYER_HEIGHT * blocks(2 * N));
+/// Permutations of one verification: the message digest, the chains, the one-time
+/// leaf and the path.
+pub(crate) const VERIFY_PERMUTATIONS: usize =
+    blocks(MESSAGE_LEN + RANDOMIZER_LEN) + CHAIN_HASHES * blocks(2 * N) + blocks(V * N) + LOG_LIFETIME * blocks(2 * N);
 
-const _: () = assert!(V == 58 && TARGET_SUM < V * (CHAIN_LEN - 1));
-const _: () = assert!(PUB_KEY_SIZE == 32 && LAYER_SIG_SIZE == 1200 && SIG_SIZE == 2404);
-const _: () = assert!(VERIFY_PERMUTATIONS == 186);
-// A leaf index is the two layers' indices side by side.
+const _: () = assert!(V == 64 && TARGET_SUM < V * (CHAIN_LEN - 1));
+const _: () = assert!(PUB_KEY_SIZE == 32 && SIG_SIZE == 1556);
+const _: () = assert!(VERIFY_PERMUTATIONS == 100);
+// A leaf index is a leaf of the tree.
 const _: () = assert!(LOG_LIFETIME == 8 * LEAF_INDEX_SIZE);

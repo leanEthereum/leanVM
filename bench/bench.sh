@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# Runs leanXMSS aggregation and 16-to-1 recursion at 4 and 8 threads and at the default pool ("full"), and prints a table of
+# Runs leanXMSS aggregation and 16-to-1 recursion at 4 and 8 threads, and prints a table of
 # proving time and peak RSS per benchmark and thread count.
-# Usage: [BENCH_THREADS="4 8 full"] bench/bench.sh stable|experimental [log file]   (default: .build/bench-<timestamp>.log)
+# Usage: [BENCH_THREADS="4 8"] bench/bench.sh stable|experimental [log file]   (default: .build/bench-<timestamp>.log)
 set -uo pipefail
 
 PROVER=${1:-}
@@ -27,24 +27,22 @@ measure() {
 
 run() {
   local label=$1 threads=$2; shift 2
-  local count=$threads
-  [ "$threads" = full ] && count=0
-  echo "=== leanvm-bench --prover $PROVER $* --threads $count --cooldown 5 ===" | tee -a "$LOG"
-  "${CARGO_TARGET_DIR:-target}/release/leanvm-bench" --prover "$PROVER" "$@" --threads "$count" --cooldown 5 2>&1 | tee "$OUT" | tee -a "$LOG"
+  echo "=== leanvm-bench --prover $PROVER $* --threads $threads --cooldown 5 ===" | tee -a "$LOG"
+  "${CARGO_TARGET_DIR:-target}/release/leanvm-bench" --prover "$PROVER" "$@" --threads "$threads" --cooldown 5 2>&1 | tee "$OUT" | tee -a "$LOG"
   printf '%s\t%s\t%s\n' "$label" "$threads" "$(measure)" >>"$RESULTS"
   echo | tee -a "$LOG"
 }
 
-read -ra THREADS <<<"${BENCH_THREADS:-4 8 full}"
+read -ra THREADS <<<"${BENCH_THREADS:-4 8}"
 
 cargo build --release -p leanvm-bench || exit 1
 
 for t in "${THREADS[@]}"; do
-  run "aggregate, 1400 leanXMSS, rate 2" "$t" aggregate --xmss 1400 --log-inv-rate 2 --repeat 3
+  run "aggregate, 1300 leanXMSS, rate 2" "$t" aggregate --xmss 1300 --log-inv-rate 2 --repeat 3
 done
 for t in "${THREADS[@]}"; do
-  run "recursion 16 to 1, 1400 leanXMSS/leaf, leaf rate 2, rate 1" "$t" \
-    recursion --n 16 --xmss-per-leaf 1400 --leaf-log-inv-rate 2 --log-inv-rate 1 --repeat 3
+  run "recursion 16 to 1, 1300 leanXMSS/leaf, leaf rate 2, rate 1" "$t" \
+    recursion --n 16 --xmss-per-leaf 1300 --leaf-log-inv-rate 2 --log-inv-rate 1 --repeat 3
 done
 
 # One row per benchmark, a time and a RAM column per thread count.

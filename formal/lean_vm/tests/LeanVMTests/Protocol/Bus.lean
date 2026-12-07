@@ -5,9 +5,19 @@ import CompPoly.Multivariate.Eval
 import CompPoly.Multivariate.MvPolyEquiv.Eval
 import CompPoly.Multivariate.Operations
 import Mathlib.Algebra.MvPolynomial.CommRing
+import LeanVM.Protocol.BusSecurity
 
 /-!
-# Bus phase tests
+# Tests: the bus phase
+
+The parts, in order:
+
+* Bus phase tests
+* Bus phase knowledge-soundness tests
+-/
+
+/-!
+## Bus phase tests
 
 On an instance built for the bus (`busToy`): one table of height 2 with a value column `a` and a
 count column `c`, one constraint (`a` is Boolean), one push flush `(0, a, c, 0, …)`, its slot 0 the
@@ -48,7 +58,7 @@ namespace LeanVMTests.Protocol.Bus
 open LeanVM.Parameters LeanVM.Protocol LeanVM.Protocol.Bus CompPoly CPoly
   CMlPolynomialEval OracleComp OracleSpec
 
-/-! ## The instance -/
+/-! ### The instance -/
 
 /-- One table of height two and width two. -/
 abbrev shape : Shape := ⟨1, fun _ ↦ 1, fun _ ↦ 2⟩
@@ -125,7 +135,7 @@ abbrev busToy : M3Instance where
   derived := fun _ ↦ none
   keccak := none
 
-/-! ## Sizes and side conditions -/
+/-! ### Sizes and side conditions -/
 
 #guard busToy.μBus = 2
 #guard busToy.busClaims = 1
@@ -156,7 +166,7 @@ theorem conditions : Conditions busToy where
       simp [LeanVMTests.Protocol.Bus.flush]
     · simp at hf
 
-/-! ## The tie order -/
+/-! ### The tie order -/
 
 /-- The kind of a block, for the guards. -/
 def kind {I : M3Instance} : Source I → String
@@ -170,7 +180,7 @@ def kind {I : M3Instance} : Source I → String
 #guard (sorted busToy 1).map kind = ["boundary", "boundary"]
 #guard (sorted busToy 2).map kind = ["count"]
 
-/-! ## The honest stack -/
+/-! ### The honest stack -/
 
 /-- `a = [1, 1]`, `c = [x, x + 1]`. -/
 def honest : Column 2 := ⟨#v[1, 1, K.ofBits 2, K.ofBits 3]⟩
@@ -199,14 +209,14 @@ def oracles (q : Column 2) : ∀ i, TheOracle busToy i := fun _ ↦ q
 -- The honest roots pass the check.
 #guard decide ((rootsHonest busToy ((((), (α, β)), oracles honest), ())).2 ≠ 0)
 
-/-! ## The leaves at a point -/
+/-! ### The leaves at a point -/
 
 #guard ∀ k : Fin 3, evalMle (sideLeaves busToy k α β honest) ζ =
   (∑ b, (blocks busToy k).selectorWeight (conditions.fits k) b ζ *
     (src busToy k b).leafEval α β honest ((blocks busToy k).lowPoint (conditions.fits k) b ζ)) +
   (1 + ∑ b, (blocks busToy k).selectorWeight (conditions.fits k) b ζ)
 
-/-! ## The last step -/
+/-! ### The last step -/
 
 /-- The leaf claims, true at `ζ`. -/
 def v (k : Fin 3) : E := evalMle (sideLeaves busToy k α β honest) ζ
@@ -233,7 +243,7 @@ def out : BusOut busToy := busOut conditions last (honestValues conditions hones
 -- none (its blocks are boundary blocks), the count side's one.
 #guard ∀ j, (out.forms 0 j).length = 17 ∧ (out.forms 1 j).length = 0 ∧ (out.forms 2 j).length = 1
 
-/-! ## The zero-count mutation: the check `R_c ≠ 0` is load-bearing -/
+/-! ### The zero-count mutation: the check `R_c ≠ 0` is load-bearing -/
 
 /-- A count cell `0`. -/
 def zeroCount : Column 2 := ⟨#v[1, 1, K.ofBits 2, 0]⟩
@@ -281,13 +291,13 @@ theorem roots_unchecked_no_security {I : M3Instance} (h : Conditions I) (s : I.S
       Multiset.coe_eq_coe.mpr hb]
   · rfl
 
-/-! ## The pad -/
+/-! ### The pad -/
 
 -- The count side padded with `0` has product `0`: the honest roots would fail the check.
 #guard (∏ x : Fin (2 ^ busToy.μBus),
   ((blocks busToy 2).stackAt (tables busToy 2 α β honest) busToy.μBus 0)[x]) = e0
 
-/-! ## Completeness -/
+/-! ### Completeness -/
 
 /-- **Perfect completeness of the bus phase on the typed framework**, from a stack whose padding
 rows are honest: its parts' halves compose. -/
@@ -331,3 +341,196 @@ example : Typed.Complete (busPhase Toy.toy toyConditions) (Seam.commitHonest Toy
   busComplete Toy.toy toyConditions
 
 end LeanVMTests.Protocol.Bus
+
+/-!
+## Bus phase knowledge-soundness tests
+
+* **The challenges' bound rests on the products.** A stack whose only failing clause is the
+  balance (`a = [1, 0]`: the push tuple `(0, x + 1)` is pulled as `(1, x + 1)`) has different
+  products at the tests' challenge: the state after the challenges is false there, and true only
+  at a collision.
+
+* **Padding rows under the linear fingerprint** (Proposition `prop:pad`). On a table with a
+  padding row, the verifier replaces the row's leaf `φ(x)` by `φ(x) + 1 − φ(p)`, which is
+  `1 − π_α(t − t(p))` under the linear fingerprint: `1` on an honest row, a nonconstant polynomial
+  in `α` otherwise, with no separator needed. `noSep` has none: one table of two rows, one
+  executed, pushing `(X₀, …, X₀)` and pulling `(X₁, …, X₁)`. On `collide` (executed row `(0, 1)`,
+  padding row `(1, 1)` against the public `(0, 0)`) the bus is unbalanced and only the balance
+  fails; both sides' padding difference is the all-ones tuple, and the products differ at the
+  tests' challenge. `withSep`, the same instance with a constant slot 0, meets the side
+  conditions, its challenges sound at `2^{μ_bus}/|E|`.
+
+The refutation of the check `R_c ≠ 0` is in the bus tests (`roots_unchecked_no_security`).
+-/
+
+namespace LeanVMTests.Protocol.BusSecurity
+
+open LeanVM.Parameters LeanVM.Protocol LeanVM.Protocol.Bus LeanVMTests.Protocol.Bus
+  CompPoly CPoly CMlPolynomialEval
+open scoped NNReal
+
+/-! ### The challenges' bound rests on the products -/
+
+/-- `a = [1, 0]`: Boolean, counts nonzero, but unbalanced. -/
+def unbalanced : Column 2 := ⟨#v[1, 0, K.ofBits 2, K.ofBits 3]⟩
+
+#guard busToy.ConstraintsVanish unbalanced ∧ busToy.CountsNonzero unbalanced
+#guard ¬ busToy.Balanced unbalanced
+#guard ¬ M3Holds busToy () unbalanced
+
+/-- Its push and pull leaf stacks at the tests' challenge. -/
+def pushUnbalanced : CMlPolynomialEval E busToy.μBus := pushLeaves busToy α β unbalanced
+def pullUnbalanced : CMlPolynomialEval E busToy.μBus := pullLeaves busToy α β unbalanced
+
+#guard (∏ x : Fin (2 ^ busToy.μBus), pushUnbalanced[x]) ≠
+  ∏ x : Fin (2 ^ busToy.μBus), pullUnbalanced[x]
+
+/-! ### Padding rows under the linear fingerprint (Proposition `prop:pad`) -/
+
+/-- The all-ones tuple. -/
+def onesTuple : Vector K 16 := Vector.replicate 16 1
+
+/-- A variable has total degree at most two. -/
+theorem X_totalDegree (i : Fin 2) : (CMvPolynomial.X i : CMvPolynomial 2 K).totalDegree ≤ 2 := by
+  rw [totalDegree_equiv (S := K)]
+  simp [CMvPolynomial.fromCMvPolynomial_X]
+
+/-- The pad tests' instance on a list of flushes: the bus tests' table of two columns and two
+rows, row 0 executed and row 1 padding, the public padding row `(0, 0)`; no constraint, count
+column or boundary block. -/
+abbrev padInst (fl : List (Side × Vector (CMvPolynomial 2 K) 16))
+    (hfl : ∀ f ∈ fl, ∀ k, (f.2.get k).totalDegree ≤ 2) : M3Instance where
+  toShape := shape
+  Stmt := Unit
+  constraints := fun _ ↦ []
+  flushes := fun _ ↦ fl
+  d := 2
+  constraints_degree := fun _ _ h ↦ absurd h List.not_mem_nil
+  flushes_degree := fun _ f h k ↦ hfl f h k
+  counts := fun _ ↦ []
+  rows := fun _ ↦ 1
+  rows_le := fun _ ↦ Nat.one_le_two_pow
+  padRow := fun _ _ ↦ 0
+  boundary := []
+  μ := 2
+  layout := layout
+  nLines := 0
+  publicLines := fun _ ↦ #v[]
+  derived := fun _ ↦ none
+  keccak := none
+
+/-- Every slot `X₀`, pushed: no slot is constant. -/
+def pushAll : Side × Vector (CMvPolynomial 2 K) 16 :=
+  (.push, Vector.replicate 16 (CMvPolynomial.X 0))
+
+/-- Every slot `X₁`, pulled. -/
+def pullAll : Side × Vector (CMvPolynomial 2 K) 16 :=
+  (.pull, Vector.replicate 16 (CMvPolynomial.X 1))
+
+/-- `(0, X₀, …, X₀)`, pushed: slot 0 a constant separator. -/
+def pushSep : Side × Vector (CMvPolynomial 2 K) 16 :=
+  (.push, Vector.ofFn fun k ↦ if k.val = 0 then 0 else CMvPolynomial.X 0)
+
+/-- `(0, X₁, …, X₁)`, pulled. -/
+def pullSep : Side × Vector (CMvPolynomial 2 K) 16 :=
+  (.pull, Vector.ofFn fun k ↦ if k.val = 0 then 0 else CMvPolynomial.X 1)
+
+/-- The instance with no separator. -/
+abbrev noSep : M3Instance := padInst [pushAll, pullAll] fun f hf k ↦ by
+  rcases List.mem_pair.mp hf with rfl | rfl <;> simpa [pushAll, pullAll] using X_totalDegree _
+
+/-- The same instance with a constant slot 0. -/
+abbrev withSep : M3Instance := padInst [pushSep, pullSep] fun f hf k ↦ by
+  rcases List.mem_pair.mp hf with rfl | rfl <;>
+    (simp only [pushSep, pullSep, Vector.get_ofFn]; split
+     · rw [totalDegree_equiv (S := K)]; simp
+     · exact X_totalDegree _)
+
+/-- Executed row `(0, 1)`, padding row `(1, 1)`: column 0 is `[0, 1]`, column 1 `[1, 1]`. -/
+def collide : Column 2 := ⟨#v[0, 1, 1, 1]⟩
+
+/-- Executed row `(1, 1)`, padding row `(0, 0)`, the public one. -/
+def honestPad : Column 2 := ⟨#v[1, 0, 1, 0]⟩
+
+-- On `noSep`, `collide` fails the balance alone: the executed row pushes `(0, …)` and pulls
+-- `(1, …)`.
+#guard noSep.ConstraintsVanish collide ∧ noSep.CountsNonzero collide ∧
+  noSep.PublicLinesHold () collide ∧ noSep.aux collide
+#guard ¬ noSep.Balanced collide
+#guard ¬ M3Holds noSep () collide
+-- Its padding row is dishonest: both sides' padding difference with the public row is the all-ones
+-- tuple, a padding leaf `1 − π_α(1, …, 1)`.
+#guard ¬ noSep.PaddingHonest collide
+#guard (sidePadTuples noSep collide .push).map (·.toList) = [onesTuple.toList]
+#guard (sidePadTuples noSep collide .pull).map (·.toList) = [onesTuple.toList]
+#guard (blocks noSep 1).total ≤ 2 ^ noSep.μBus
+
+/-- `collide`'s leaf stacks on `noSep` at the tests' challenge. -/
+def pushNoSep : CMlPolynomialEval E noSep.μBus := pushLeaves noSep α β collide
+def pullNoSep : CMlPolynomialEval E noSep.μBus := pullLeaves noSep α β collide
+def countNoSep : CMlPolynomialEval E noSep.μBus := Bus.sideLeaves noSep 2 α β collide
+
+-- The products differ at the tests' challenge, the bus unbalanced, with no separator. No count
+-- column, so the count product is the pad's `1` at every challenge.
+#guard (∏ x : Fin (2 ^ noSep.μBus), pushNoSep[x]) ≠ ∏ x : Fin (2 ^ noSep.μBus), pullNoSep[x]
+#guard (∏ x : Fin (2 ^ noSep.μBus), countNoSep[x]) = e1
+
+-- An honest padding row is harmless without the separator too: its padding leaves are `1`.
+#guard M3Holds noSep () honestPad ∧ noSep.PaddingHonest honestPad
+#guard (∏ x : Fin (2 ^ noSep.μBus), (pushLeaves noSep α β honestPad)[x]) =
+  ∏ x : Fin (2 ^ noSep.μBus), (pullLeaves noSep α β honestPad)[x]
+
+/-- `noSep` fails the separator condition: slot 0 of its push flush is `X₀`. -/
+theorem noSep_separator_fails : ¬ ∀ j (f : Fin (noSep.flushes j).length)
+    (r r' : Fin (noSep.width j) → K),
+      ((flushPolys j f)[0]).eval r = ((flushPolys j f)[0]).eval r' := fun h ↦ by
+  have h0 := h 0 ⟨0, by decide⟩ (fun _ ↦ 0) (fun _ ↦ 1)
+  change (pushAll.2[0]).eval (fun _ ↦ (0 : K)) = (pushAll.2[0]).eval (fun _ ↦ 1) at h0
+  simp [pushAll, CMvPolynomial.eval_X] at h0
+
+/-- Two push leaves: `μ_bus = 1`, on both instances. -/
+theorem padInst_μBus_eq (fl : List (Side × Vector (CMvPolynomial 2 K) 16))
+    (hfl : ∀ f ∈ fl, ∀ k, (f.2.get k).totalDegree ≤ 2)
+    (h : (padInst fl hfl).pushLeaves = 2 ^ 1) : (padInst fl hfl).μBus = 1 := by
+  change Nat.clog 2 (padInst fl hfl).pushLeaves = 1
+  rw [h, Nat.clog_pow _ _ one_lt_two]
+
+theorem noSep_μBus_eq : noSep.μBus = 1 := padInst_μBus_eq _ _ (by decide)
+theorem withSep_μBus_eq : withSep.μBus = 1 := padInst_μBus_eq _ _ (by decide)
+
+/-- `noSep` meets every other side condition, so it fails them at the separator alone. -/
+example : 1 ≤ noSep.d ∧ (∀ j, noSep.constraints j ≠ [] → noSep.τ j ≤ noSep.μBus) ∧
+    leafCount noSep 1 ≤ 2 ^ noSep.μBus ∧ leafCount noSep 2 ≤ 2 ^ noSep.μBus := by
+  rw [noSep_μBus_eq]
+  exact ⟨by decide, fun _ h ↦ absurd rfl h, by decide, by decide⟩
+
+theorem noSep_not_conditions : ¬ Conditions noSep := fun h ↦ noSep_separator_fails h.separator
+
+/-- `withSep` meets the side conditions, the separator among them. -/
+theorem withSep_conditions : Conditions withSep where
+  one_le_d := by decide
+  constrained := fun _ h ↦ absurd rfl h
+  pull_fits := by rw [withSep_μBus_eq]; decide
+  count_fits := by rw [withSep_μBus_eq]; decide
+  separator := separator_of_zero fun _ f ↦ by
+    obtain ⟨_ | _ | _, hf⟩ := f
+    · show (pushSep.2)[0] = 0
+      simp [pushSep]
+    · show (pullSep.2)[0] = 0
+      simp [pullSep]
+    · simp at hf
+
+/-- So its challenges are sound at the slot's error, `2^{μ_bus}/|E|`. -/
+example : Typed.Security (challengeStep withSep) (Seam.commit withSep) (afterChallenge withSep)
+    (Typed.drawErrors _ (overE (2 ^ withSep.μBus))) :=
+  challengeSecurity withSep_conditions
+
+-- On `withSep` the same stack is unbalanced and its padding differences are `(0, 1, …, 1)`: the
+-- products differ at the tests' challenge.
+#guard ¬ withSep.Balanced collide
+#guard (sidePadTuples withSep collide .push).map (·.toList) = [0 :: List.replicate 15 1]
+#guard (sidePadTuples withSep collide .pull).map (·.toList) = [0 :: List.replicate 15 1]
+#guard (∏ x : Fin (2 ^ withSep.μBus), (pushLeaves withSep α β collide)[x]) ≠
+  ∏ x : Fin (2 ^ withSep.μBus), (pullLeaves withSep α β collide)[x]
+
+end LeanVMTests.Protocol.BusSecurity

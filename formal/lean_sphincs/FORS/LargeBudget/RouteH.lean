@@ -158,8 +158,8 @@ theorem rest_boundW (hcompat : Compatible tg model) (htrunc : UniformTruncation 
       (1 - budget 0 total) + (total * (hValueO parameter data wbar (baselineW total)
         (DebtState.start initial known) [] [] 0 signatureLimit total + failMass Fail) + signatureLimit * failMass Fail) +
         lam Lmax 0 total := by
-  set start := DebtState.start initial known (D := HashInput) (R := HashOutput) (ι := Coordinate) with hstart
-  set b0 := baselineW total with hb0def
+  set start := DebtState.start initial known (D := HashInput) (R := HashOutput) (ι := Coordinate)
+  set b0 := baselineW total
   have htotal1 : (total : ℝ) + 1 < spaceReal := by linarith [(Nat.cast_nonneg total : (0 : ℝ) ≤ total)]
   have htotal2 : (total : ℝ) ≤ spaceReal := by linarith [(Nat.cast_nonneg total : (0 : ℝ) ≤ total)]
   -- the weighted FORS potential
@@ -232,11 +232,11 @@ theorem sample_le_of_rest (hb : 0 < keptHeight topLayer) (adversary : Adversary)
         (erase (trace (richProgramH (internalize adversary) q (truncateHash parameterOutput)
           (sampleData parameterOutput fixed highs remaining steps))))
         (knownOf (truncateHash parameterOutput) fixed) prepared.2)}[(HiddenReveal.StopOr RichWin) x] ≤ X := by
-  set param := truncateHash parameterOutput with hparam
-  set data := sampleData parameterOutput fixed highs remaining steps with hdata
-  set known := knownOf param fixed with hknown
-  set model := sampleModel parameterOutput highs with hmodel
-  set start : State := DebtState.start prepared.2 known with hstart
+  set param := truncateHash parameterOutput
+  set data := sampleData parameterOutput fixed highs remaining steps
+  set known := knownOf param fixed
+  set model := sampleModel parameterOutput highs
+  set start : State := DebtState.start prepared.2 known
   refine le_trans (stopped_le_interp hb adversary q hq parameterOutput fixed highs remaining steps prepared hprepared tg) ?_
   -- a correct guess or a bad cache is a decided hit
   refine le_trans (prEvent_mono_of_support _ _ (fun r => Hit tg prepared.2 r.1 r.2.2 ∨ CoverOf param data r.2)
@@ -306,9 +306,9 @@ theorem sample_boundW (hb : 0 < keptHeight topLayer) (adversary : Adversary) (hn
         (sampleData parameterOutput fixed highs remaining steps) wbar (baselineW (q - keygenCost))
         (DebtState.start prepared.2 (knownOf (truncateHash parameterOutput) fixed)) [] [] 0 signatureLimit
         (q - keygenCost) + failMass Fail) + signatureLimit * failMass Fail) + lam Lmax 0 (q - keygenCost) := by
-  set param := truncateHash parameterOutput with hparam
-  set data := sampleData parameterOutput fixed highs remaining steps with hdata
-  set model := sampleModel parameterOutput highs with hmodel
+  set param := truncateHash parameterOutput
+  set data := sampleData parameterOutput fixed highs remaining steps
+  set model := sampleModel parameterOutput highs
   have hparse : ∀ p call, model.parse (pblk param data p call) = none := fun p call =>
     hcompat.digestParse _ (hmsg _ (msgInput_digestInput param data.root p.1 p.2 call)).2
   exact sample_le_of_rest hb adversary q hq parameterOutput fixed highs remaining steps prepared hprepared tg hhit _
@@ -431,7 +431,7 @@ theorem forgeAdvantage_le_largeWH (hb : 0 < keptHeight topLayer) (adversary : Ad
       ((q - keygenCost + keygenCost : ℕ) : ℝ≥0∞) / 2 ^ 127) :
     forgeAdvantage adversary ≤ q / 2 ^ 127 := by
   have hK : keygenCost ≤ q := by unfold keygenCost; omega
-  set q' := q - keygenCost with hq'
+  set q' := q - keygenCost
   have hsum : q' + keygenCost = q := by omega
   have hq'le : 2 * q' ≤ 2 ^ 128 := by omega
   have htotal : 2 * ((q' : ℕ) : ℝ) + 2 ≤ spaceReal := by

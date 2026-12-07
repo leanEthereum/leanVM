@@ -9,10 +9,14 @@
 module
 
 public import LeanVM.Guest.B1.Digest.MonoCRec
-public import LeanVM.Guest.B1.Digest.MonoCW
-public import LeanVM.Guest.B1.Digest.ChildMono
-public import LeanVM.Guest.B1.Digest.ChildListComplete
+import LeanVM.Guest.B1.Digest.MonoCW
 public import LeanVM.Guest.Data.NameStrings
+public import LeanVM.Guest.Memory.Uniform
+import LeanVM.Guest.B1.Digest.ClaimListCLast
+import LeanVM.Guest.B1.Da.AtBase
+import LeanVM.Guest.B1.Digest.PairComplete
+import Mathlib.Data.List.GetD
+import LeanVM.Guest.Budget.Bounded
 
 /-!
 # A frame of the gap walk, completely

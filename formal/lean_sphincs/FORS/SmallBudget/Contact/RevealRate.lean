@@ -6,9 +6,27 @@ public import FORS.Scheme.RandomOracle
 public import FORS.CoverPotential.GenericWitness
 public import FORS.LazyRun.ExposedUniform
 
--- FORS/Base/Split.lean
-section
+/-!
+# Reveal rate
 
+In parts:
+
+* Split
+* Split cert
+* Mark average
+* Index factor
+* Per index
+* Class law
+* H term
+* H term certificate
+* H term option
+* Int tables
+* Near moment
+* Near witness
+* Reveal rate
+-/
+
+/-! ## Split -/
 @[expose] public section
 
 /-! The split majorant of the excess of a price `Σ_l y_l` over a threshold (for FORS, `y_l` is the
@@ -104,7 +122,7 @@ theorem split_J (y : ι → ℝ) (big : ι → Prop) [DecidablePred big] (c c1 c
   -- one term of the sum bounds `M - c`
   obtain ⟨j, hj, hM⟩ : ∃ j ∈ Finset.range (m + 1), M - c ≤ Real.exp (-θ j * c) / (Real.exp 1 * θ j) *
       splitTerm y big c1 (if j < m then c2 else c1) (θ j) j := by
-    set J := Finset.univ.filter big with hJ
+    set J := Finset.univ.filter big
     have hJbig : ∀ l ∈ J, big l := fun l hl => (Finset.mem_filter.1 hl).2
     rcases lt_or_ge J.card m with hlt | hge
     · refine ⟨J.card, Finset.mem_range.2 (by omega), ?_⟩
@@ -274,11 +292,7 @@ theorem poisIID_subsetProd (a : ℝ≥0) (j : ℕ) (f g : ℕ → ℝ≥0∞) :
 end FORS.Base.H0
 end
 
-end
-
--- FORS/Base/SplitCert.lean
-section
-
+/-! ## Split cert -/
 @[expose] public section
 
 /-! Rational bounds for the kernel-checkable certificates of the split bound of the one-coin H-term
@@ -352,11 +366,7 @@ theorem exp_le_expUp (u : ℚ) (s P : ℕ) (hu : 0 ≤ u) (hus : u < 2 ^ s) : Re
   have hv1 : v < 1 := by
     rw [hv, div_lt_one (by positivity)]
     exact_mod_cast hus
-  have hexpv : Real.exp v ≤ 1 / (1 - v) := by
-    have h := Real.one_sub_le_exp_neg v
-    rw [le_div_iff₀ (by linarith)]
-    calc Real.exp v * (1 - v) ≤ Real.exp v * Real.exp (-v) := by gcongr
-      _ = 1 := by rw [← Real.exp_add]; simp
+  have hexpv : Real.exp v ≤ 1 / (1 - v) := Real.exp_bound_div_one_sub_of_interval hv0 hv1
   have hround : (1 / (1 - v) : ℝ) ≤ ((rup (1 / (1 - u / 2 ^ s)) P : ℚ) : ℝ) := by
     have := le_rup (1 / (1 - u / 2 ^ s)) P
     have h' : ((1 / (1 - u / 2 ^ s) : ℚ) : ℝ) ≤ ((rup (1 / (1 - u / 2 ^ s)) P : ℚ) : ℝ) := by exact_mod_cast this
@@ -463,11 +473,7 @@ theorem ofReal_pow_le_sqUp (P b : ℕ) (x : ℚ) :
 end FORS.Base.H0
 end
 
-end
-
--- FORS/CoverBound/MarkAverage.lean
-section
-
+/-! ## Mark average -/
 @[expose] public section
 
 /-! **Averaging out the marks.** The one-coin H-term over views `ι × M` (an index and a mark) is at
@@ -672,11 +678,7 @@ theorem hTermO_le_of_dominated (w lam : ℝ≥0∞) (N q : ℕ) {f : Multiset (�
 end FORS.Security.H0Avg
 end
 
-end
-
--- FORS/CoverBound/IndexFactor.lean
-section
-
+/-! ## Index factor -/
 @[expose] public section
 
 /-! **Mark averages of per-index functions.** A function of the views at one index depends on the
@@ -843,11 +845,7 @@ end Coords
 end FORS.Security.H0Avg
 end
 
-end
-
--- FORS/CoverBound/PerIndex.lean
-section
-
+/-! ## Per index -/
 @[expose] public section
 
 /-! **From the FORS price to per-index moments.** The cover price of a multiset of disclosed views
@@ -1063,10 +1061,11 @@ noncomputable def gS (c1 : ℝ) (Ms : Multiset (FTree → FLeaf)) : ℝ≥0∞ :
 noncomputable def hS (c1 θ : ℝ) (Ms : Multiset (FTree → FLeaf)) : ℝ≥0∞ :=
   ENNReal.ofReal (Real.exp (θ * min (κE.toReal * (yM Ms).toReal) c1))
 
-/-- **The pointwise split** of the excess of the FORS price over a threshold. -/
-theorem excess_le_split (b0 : ℝ≥0∞) (c c1 θ : ℝ) (hc : ENNReal.ofReal c ≤ b0) (hθ : 0 < θ) (d : Multiset View) :
-    ForsPotential.excess b0 d ≤ ∑ l : Fin (2 ^ subtreeHeight), gS c1 (marksAt l d) +
-      ENNReal.ofReal (Real.exp (-θ * c) / (Real.exp 1 * θ)) * ∏ l : Fin (2 ^ subtreeHeight), hS c1 θ (marksAt l d) := by
+/-- The excess of the FORS price over `b0 ≥ c` is at most the real excess of its per-index sum
+over `c`. -/
+theorem excess_le_ofReal_sub (b0 : ℝ≥0∞) (c : ℝ) (hc : ENNReal.ofReal c ≤ b0) (d : Multiset View) :
+    ForsPotential.excess b0 d ≤
+      ENNReal.ofReal (∑ l : Fin (2 ^ subtreeHeight), κE.toReal * (yM (marksAt l d)).toReal - c) := by
   unfold ForsPotential.excess
   rw [price_decomp]
   set y : Fin (2 ^ subtreeHeight) → ℝ := fun l => κE.toReal * (yM (marksAt l d)).toReal with hy
@@ -1084,7 +1083,22 @@ theorem excess_le_split (b0 : ℝ≥0∞) (c c1 θ : ℝ) (hc : ENNReal.ofReal c
         · rw [ENNReal.ofReal_of_nonpos h0, tsub_zero]
           exact ENNReal.ofReal_le_ofReal (by linarith)
         · rw [← ENNReal.ofReal_sub _ h0]
-    _ ≤ ENNReal.ofReal (∑ l, max (y l - c1) 0 +
+
+/-- `gS` is the per-index excess over `c1`. -/
+theorem ofReal_max_sub_eq_gS (c1 : ℝ) (Ms : Multiset (FTree → FLeaf)) :
+    ENNReal.ofReal (max (κE.toReal * (yM Ms).toReal - c1) 0) = gS c1 Ms := by
+  unfold gS
+  rcases le_total (κE.toReal * (yM Ms).toReal - c1) 0 with h | h
+  · rw [max_eq_right h, ENNReal.ofReal_zero, ENNReal.ofReal_of_nonpos h]
+  · rw [max_eq_left h]
+
+/-- **The pointwise split** of the excess of the FORS price over a threshold. -/
+theorem excess_le_split (b0 : ℝ≥0∞) (c c1 θ : ℝ) (hc : ENNReal.ofReal c ≤ b0) (hθ : 0 < θ) (d : Multiset View) :
+    ForsPotential.excess b0 d ≤ ∑ l : Fin (2 ^ subtreeHeight), gS c1 (marksAt l d) +
+      ENNReal.ofReal (Real.exp (-θ * c) / (Real.exp 1 * θ)) * ∏ l : Fin (2 ^ subtreeHeight), hS c1 θ (marksAt l d) := by
+  set y : Fin (2 ^ subtreeHeight) → ℝ := fun l => κE.toReal * (yM (marksAt l d)).toReal
+  refine (excess_le_ofReal_sub b0 c hc d).trans ?_
+  calc ENNReal.ofReal (∑ l, y l - c) ≤ ENNReal.ofReal (∑ l, max (y l - c1) 0 +
           Real.exp (-θ * c) / (Real.exp 1 * θ) * ∏ l, Real.exp (θ * min (y l) c1)) :=
         ENNReal.ofReal_le_ofReal (FORS.Base.H0.split_real _ c c1 θ hθ)
     _ = _ := by
@@ -1092,11 +1106,7 @@ theorem excess_le_split (b0 : ℝ≥0∞) (c c1 θ : ℝ) (hc : ENNReal.ofReal c
           ENNReal.ofReal_sum_of_nonneg (fun l _ => le_max_right _ _),
           ENNReal.ofReal_mul (by positivity), ENNReal.ofReal_prod_of_nonneg (fun l _ => by positivity)]
         congr 1
-        refine Finset.sum_congr rfl fun l _ => ?_
-        unfold gS
-        rcases le_total (y l - c1) 0 with h | h
-        · rw [max_eq_right h, ENNReal.ofReal_zero, ENNReal.ofReal_of_nonpos h]
-        · rw [max_eq_left h]
+        exact Finset.sum_congr rfl fun l _ => ofReal_max_sub_eq_gS c1 _
 
 /-! ### Bounds of the per-index parts by the moments -/
 
@@ -1133,7 +1143,6 @@ theorem hS_le_quad (c1 θ : ℝ) (hc1 : 0 < c1) (hθ : 0 < θ) (Ms : Multiset (F
     have := Real.add_one_le_exp (θ * c1)
     exact div_nonneg (by linarith) (by positivity)
   have hy0 : 0 ≤ (yM Ms).toReal := ENNReal.toReal_nonneg
-  have hk0 : 0 ≤ κE.toReal := ENNReal.toReal_nonneg
   conv_rhs => rw [← ENNReal.ofReal_toReal (yM_ne_top Ms), ← ENNReal.ofReal_pow hy0,
     ← ENNReal.ofReal_mul (by positivity), ← ENNReal.ofReal_mul (by positivity), ← ENNReal.ofReal_one,
     ← ENNReal.ofReal_add (by norm_num) (by positivity), ← ENNReal.ofReal_add (by positivity) (by positivity)]
@@ -1145,11 +1154,7 @@ theorem hS_le_quad (c1 θ : ℝ) (hc1 : 0 < c1) (hθ : 0 < θ) (Ms : Multiset (F
 end FORS.Security.H0
 end
 
-end
-
--- FORS/CoverBound/ClassLaw.lean
-section
-
+/-! ## Class law -/
 @[expose] public section
 
 /-! **The class law of the cover probability at `n` views.** At an index with `n` views, each FORS
@@ -1390,7 +1395,6 @@ theorem lawW01_le (n : ℕ) (hn : 1 ≤ n) : lawW0 forsHeight n + lawW1 forsHeig
 
 theorem avgN_clsI2 (n : ℕ) (hn : 1 ≤ n) : avgN (clsI2 n) n 0 = (lawW2 forsHeight n : ℝ≥0∞) * leafInv ^ n := by
   have h := avgN_clsI_sum n hn
-  have hle := lawW01_le n hn
   rw [lawW2, Nat.sub_sub, ENNReal.natCast_sub, ENNReal.sub_mul (fun _ _ => pow_ne_top leafInv_ne_top),
     pow_mul_leafInv, Nat.cast_add, add_mul]
   refine ENNReal.eq_sub_of_add_eq (ENNReal.add_ne_top.2 ⟨ENNReal.mul_ne_top (ENNReal.natCast_ne_top _)
@@ -1497,9 +1501,9 @@ theorem classLaw_pointwise (n T : ℕ) (F : ℝ → ℝ) (hFm : Monotone F)
   classical
   have hD : ∀ κ, distinctD (Ms.map fun m => m κ) ≤ n := fun κ => by
     have := distinctD_le_card (Ms.map fun m => m κ); rwa [Multiset.card_map, hMs] at this
-  set t := Finset.univ.filter fun κ => distinctD (Ms.map fun m => m κ) ≠ n with htdef
+  set t := Finset.univ.filter fun κ => distinctD (Ms.map fun m => m κ) ≠ n
   set t2 := Finset.univ.filter fun κ =>
-    distinctD (Ms.map fun m => m κ) ≠ n ∧ distinctD (Ms.map fun m => m κ) ≠ n - 1 with ht2def
+    distinctD (Ms.map fun m => m κ) ≠ n ∧ distinctD (Ms.map fun m => m κ) ≠ n - 1
   have ht2 : t2 ⊆ t := fun κ h => by
     simp only [t, t2, Finset.mem_filter, Finset.mem_univ, true_and] at h ⊢; exact h.1
   have hprod : ∏ κ, clsPsi n t t2 κ (Ms.map fun m => m κ) = 1 := by
@@ -1692,11 +1696,7 @@ theorem avgN_classLaw (k a n T : ℕ) (hk : forsTrees = k) (ha : forsHeight = a)
 end FORS.Security.H0
 end
 
-end
-
--- FORS/CoverBound/HTerm.lean
-section
-
+/-! ## H term -/
 @[expose] public section
 
 /-! **The FORS H-term.** With per-index majorants `ḡ ≥ E[g(y) | n]` and `h̄ ≥ E[h(y) | n]` that
@@ -1772,8 +1772,8 @@ theorem sep_countGood {g h : ℕ → ℝ≥0∞} (hg : SepGood g) (hh : SepGood 
         have hl' := Finset.mem_erase.1 hl
         have hl'' := Finset.mem_erase.1 hl'.2
         rw [he l hl''.1 hl'.1]
-      rw [hR (fun l => k l + if l = i then 1 else 0) (fun l hi hj => by simp [hi]),
-        hR (fun l => k l + if l = j then 1 else 0) (fun l hi hj => by simp [hj]),
+      rw [hR (fun l => k l + if l = i then 1 else 0) (fun l hi _ => by simp [hi]),
+        hR (fun l => k l + if l = j then 1 else 0) (fun l _ hj => by simp [hj]),
         hR (fun l => k l + (if l = i then 1 else 0) + if l = j then 1 else 0) (fun l hi hj => by simp [hi, hj])]
       simp only [ite_true, ite_eq_right hij, ite_eq_right (Ne.symm hij), add_zero]
       set R := ∏ l ∈ (Finset.univ.erase i).erase j, h (k l)
@@ -1875,7 +1875,7 @@ theorem hTermO_fors_le (w lam : ℝ≥0∞) (hw : w ≤ 1) (hlam : lam ≤ 1) (N
     hTermO (Finset.univ : Finset View) w lam N q (ForsPotential.excess b0) ≤
       (Fintype.card (Fin (2 ^ subtreeHeight)) : ℝ≥0∞) * poisMean μ gbar +
         ENNReal.ofReal (Real.exp (-θ * c) / (Real.exp 1 * θ)) * poisMean μ hbar ^ Fintype.card (Fin (2 ^ subtreeHeight)) := by
-  set A := ENNReal.ofReal (Real.exp (-θ * c) / (Real.exp 1 * θ)) with hAdef
+  set A := ENNReal.ofReal (Real.exp (-θ * c) / (Real.exp 1 * θ))
   have hdom : Dominated (ForsPotential.excess b0) (fun e : Multiset (Fin (2 ^ subtreeHeight)) =>
       ∑ l, gbar (e.count l) + A * ∏ l, hbar (e.count l)) :=
     dominated_of_split (gS c1) (hS c1 θ) A (fun d => excess_le_split b0 c c1 θ hc hθ d) gbar hbar hg hh
@@ -1981,8 +1981,8 @@ theorem prod_countGood (g : ι → ℕ → ℝ≥0∞) (hg : ∀ l, SepGood (g l
       have hl' := Finset.mem_erase.1 hl
       have hl'' := Finset.mem_erase.1 hl'.2
       rw [he l hl''.1 hl'.1]
-    rw [hR (fun l => k l + if l = i then 1 else 0) (fun l hi hj => by simp [hi]),
-      hR (fun l => k l + if l = j then 1 else 0) (fun l hi hj => by simp [hj]),
+    rw [hR (fun l => k l + if l = i then 1 else 0) (fun l hi _ => by simp [hi]),
+      hR (fun l => k l + if l = j then 1 else 0) (fun l _ hj => by simp [hj]),
       hR (fun l => k l + (if l = i then 1 else 0) + if l = j then 1 else 0) (fun l hi hj => by simp [hi, hj])]
     simp only [ite_true, ite_eq_right hij, ite_eq_right (Ne.symm hij), add_zero]
     set R := ∏ l ∈ (Finset.univ.erase i).erase j, g l (k l)
@@ -2100,28 +2100,13 @@ theorem excess_le_splitJ (b0 : ℝ≥0∞) (c c1 c2 : ℝ) (hc : ENNReal.ofReal 
       ∑ j ∈ Finset.range (m + 1), ENNReal.ofReal (prefR (θ j) c) *
         ∑ T ∈ Finset.powersetCard j Finset.univ, ∏ l : Fin (2 ^ subtreeHeight),
           if l ∈ T then aS c1 (θ j) nb (marksAt l d) else hS (if j < m then c2 else c1) (θ j) (marksAt l d) := by
-  unfold ForsPotential.excess
-  rw [price_decomp]
   set y : Fin (2 ^ subtreeHeight) → ℝ := fun l => κE.toReal * (yM (marksAt l d)).toReal with hy
-  have hsum : ∑ l : Fin (2 ^ subtreeHeight), (landing * (Fintype.card (Fin (2 ^ subtreeHeight)) : ℝ≥0∞)⁻¹) *
-      yM (marksAt l d) = ENNReal.ofReal (∑ l, y l) := by
-    rw [ENNReal.ofReal_sum_of_nonneg (fun l _ => by positivity)]
-    refine Finset.sum_congr rfl fun l _ => ?_
-    rw [hy, ENNReal.ofReal_mul ENNReal.toReal_nonneg, ENNReal.ofReal_toReal κE_ne_top,
-      ENNReal.ofReal_toReal (yM_ne_top _)]
-    rfl
-  rw [hsum]
+  refine (excess_le_ofReal_sub b0 c hc d).trans ?_
   have hsplit := FORS.Base.H0.split_J y (fun l => nb < (marksAt l d).card) c c1 c2 hc2
     (fun l hl => hsmall _ (not_lt.1 hl)) m θ hθ
   have hpref : ∀ j ∈ Finset.range (m + 1), 0 ≤ prefR (θ j) c := fun j hj =>
     div_nonneg (Real.exp_pos _).le (mul_pos (Real.exp_pos 1) (hθ j (by have := Finset.mem_range.1 hj; omega))).le
-  calc ENNReal.ofReal (∑ l, y l) - b0 ≤ ENNReal.ofReal (∑ l, y l) - ENNReal.ofReal c := tsub_le_tsub_left hc _
-    _ ≤ ENNReal.ofReal (∑ l, y l - c) := by
-        rcases le_total c 0 with h0 | h0
-        · rw [ENNReal.ofReal_of_nonpos h0, tsub_zero]
-          exact ENNReal.ofReal_le_ofReal (by linarith)
-        · rw [← ENNReal.ofReal_sub _ h0]
-    _ ≤ ENNReal.ofReal (∑ l, max (y l - c1) 0 + ∑ j ∈ Finset.range (m + 1), prefR (θ j) c *
+  calc ENNReal.ofReal (∑ l, y l - c) ≤ ENNReal.ofReal (∑ l, max (y l - c1) 0 + ∑ j ∈ Finset.range (m + 1), prefR (θ j) c *
           FORS.Base.H0.splitTerm y (fun l => nb < (marksAt l d).card) c1 (if j < m then c2 else c1) (θ j) j) :=
         ENNReal.ofReal_le_ofReal hsplit
     _ = _ := by
@@ -2130,11 +2115,7 @@ theorem excess_le_splitJ (b0 : ℝ≥0∞) (c c1 c2 : ℝ) (hc : ENNReal.ofReal 
           ENNReal.ofReal_sum_of_nonneg (fun l _ => le_max_right _ _),
           ENNReal.ofReal_sum_of_nonneg (fun j hj => mul_nonneg (hpref j hj) (FORS.Base.H0.splitTerm_nonneg _ _ _ _ _ _))]
         congr 1
-        · refine Finset.sum_congr rfl fun l _ => ?_
-          unfold gS
-          rcases le_total (y l - c1) 0 with h | h
-          · rw [max_eq_right h, ENNReal.ofReal_zero, ENNReal.ofReal_of_nonpos h]
-          · rw [max_eq_left h]
+        · exact Finset.sum_congr rfl fun l _ => ofReal_max_sub_eq_gS c1 _
         · refine Finset.sum_congr rfl fun j hj => ?_
           unfold FORS.Base.H0.splitTerm
           rw [ENNReal.ofReal_mul (hpref j hj), ENNReal.ofReal_sum_of_nonneg (fun T _ =>
@@ -2165,7 +2146,7 @@ theorem hTermO_fors_leJ (w lam : ℝ≥0∞) (hw : w ≤ 1) (hlam : lam ≤ 1) (
           (((Fintype.card (Fin (2 ^ subtreeHeight))).choose j : ℝ≥0∞) * poisMean μ (abar j) ^ j *
             poisMean μ (hbar j) ^ (Fintype.card (Fin (2 ^ subtreeHeight)) - j)) := by
   set S := Finset.range (m + 1)
-  set A : ℕ → ℝ≥0∞ := fun j => ENNReal.ofReal (prefR (θ j) c) with hAdef
+  set A : ℕ → ℝ≥0∞ := fun j => ENNReal.ofReal (prefR (θ j) c)
   have hdom : Dominated (ForsPotential.excess b0) (fun e : Multiset (Fin (2 ^ subtreeHeight)) =>
       ∑ l, gbar (e.count l) + ∑ j ∈ S, A j * ∑ T ∈ Finset.powersetCard j Finset.univ,
         ∏ l, if l ∈ T then abar j (e.count l) else hbar j (e.count l)) :=
@@ -2187,11 +2168,7 @@ theorem hTermO_fors_leJ (w lam : ℝ≥0∞) (hw : w ≤ 1) (hlam : lam ≤ 1) (
 end FORS.Security.H0
 end
 
-end
-
--- FORS/CoverBound/HTermCertificate.lean
-section
-
+/-! ## H term certificate -/
 @[expose] public section
 
 /-! **Kernel-checkable certificates for the FORS H-term.** A Poisson table (rate bound
@@ -2250,13 +2227,11 @@ theorem PoisT.pmf {t : PoisT} (ht : checkPT t = true) :
   | 0, _ => by
       obtain ⟨-, h3, -⟩ := checkPT_parts ht
       have hE := expLow_le t.mu t.J t.P t.mu_nonneg
-      have hE1' : (1 : ℝ) ≤ (expLow t.mu t.J t.P : ℝ) := by exact_mod_cast one_le_expLow t.mu t.J t.P t.mu_nonneg
       have h3' : (2 : ℝ) ^ t.P ≤ (t.pm.getD 0 0 : ℝ) * (expLow t.mu t.J t.P : ℝ) := by exact_mod_cast h3
       unfold pR PoisT.pb
       push_cast
       simp only [pow_zero, mul_one, Nat.factorial_zero, Nat.cast_one, div_one]
       rw [Real.exp_neg, le_div_iff₀ (by positivity)]
-      have hexp := Real.exp_pos (t.mu : ℝ)
       calc (Real.exp (t.mu : ℝ))⁻¹ * 2 ^ t.P ≤ (Real.exp (t.mu : ℝ))⁻¹ * ((t.pm.getD 0 0 : ℝ) * (expLow t.mu t.J t.P : ℝ)) := by
             gcongr
         _ ≤ (Real.exp (t.mu : ℝ))⁻¹ * ((t.pm.getD 0 0 : ℝ) * Real.exp (t.mu : ℝ)) := by gcongr
@@ -2462,7 +2437,7 @@ theorem poisMean_leaf_le {t : PoisT} (ht : checkPT t = true) {tab : List ℚ} {J
   obtain ⟨hpm2, -, -, hr1⟩ := checkPT_parts ht
   obtain ⟨hl, -, hmono, -, hJ⟩ := checkLeaf_parts hleaf
   have hJ0 : 0 ≤ J := le_trans (by have := hmono (tab.length - 2) (by omega); rw [show tab.length - 2 + 1 = tab.length - 1 by omega] at this; linarith) hJ
-  set μ : ℝ≥0 := ⟨(t.mu : ℝ), by exact_mod_cast t.mu_nonneg⟩ with hμ
+  set μ : ℝ≥0 := ⟨(t.mu : ℝ), by exact_mod_cast t.mu_nonneg⟩
   have hpm : t.pm.length = t.n1 + 2 := by unfold PoisT.n1; omega
   unfold poisMean
   have hsplit := Summable.sum_add_tsum_nat_add' (f := fun i => poisW μ i * ENNReal.ofReal (leafQ tab J i : ℝ))
@@ -2522,7 +2497,6 @@ theorem poisMean_leaf_le {t : PoisT} (ht : checkPT t = true) {tab : List ℚ} {J
             mul_le_mul_of_nonneg_right hp hv
         _ = _ := by ring
     have hsum := tsum_geom_lin (t.r : ℝ) (T : ℝ) (J : ℝ) hr0 hr1'
-    have hJ0' : (0 : ℝ) ≤ (J : ℝ) := by exact_mod_cast hJ0
     calc ∑' j, poisW μ (j + (t.n1 + 1)) * ENNReal.ofReal (leafQ tab J (j + (t.n1 + 1)) : ℝ)
         ≤ ∑' j : ℕ, ENNReal.ofReal ((t.pb (t.n1 + 1) : ℝ) * ((t.r : ℝ) ^ j * ((T : ℝ) + (J : ℝ) * ((j : ℝ) + 1)))) :=
           tsum_le_tsum hpt
@@ -2546,17 +2520,11 @@ theorem poisMean_leaf_le {t : PoisT} (ht : checkPT t = true) {tab : List ℚ} {J
             unfold leafQ at this
             rw [ite_eq_left (by omega)] at this
             exact_mod_cast this
-          have hJ0' : (0 : ℝ) ≤ (J : ℝ) := by exact_mod_cast hJ0
-          have h1r : 0 < 1 - (t.r : ℝ) := by linarith
           exact mul_nonneg (by exact_mod_cast t.pb_nonneg _) (by positivity)
 end FORS.Security.H0
 end
 
-end
-
--- FORS/CoverBound/HTermOption.lean
-section
-
+/-! ## H term option -/
 @[expose] public section
 
 /-! **One option of the FORS H-term certificate.** An option fixes the cap `c1`, the Chernoff
@@ -2742,6 +2710,50 @@ theorem opt_exp_le {H b k a : ℕ} {t : PoisT} {o : OptF} (ho : checkOptF H b k 
   push_cast at h
   linarith
 
+/-- **The Chernoff factor by the moment tables**: for `A2` at least the quadratic coefficient
+`(e^{θ c} - 1 - θ c) / c^2`, the mean factor is at most `1 + θ κ P1 + A2 κ^2 P2`. -/
+theorem avgN_hS_le_tab {H b : ℕ} (hH : totalHeight = H) (hb : subtreeHeight = b) (c θ A2 : ℚ)
+    (hc : 0 < c) (hθ : 0 < θ)
+    (hA2 : (Real.exp ((θ : ℝ) * c) - 1 - (θ : ℝ) * c) / (c : ℝ) ^ 2 ≤ (A2 : ℝ)) (n : ℕ) (hn : n ≤ 150) :
+    avgN (hS (c : ℝ) (θ : ℝ)) n 0 ≤
+      1 + ENNReal.ofReal ((θ * κQ H * (P1tab forsHeight).getD n 0 ^ forsTrees +
+        A2 * κQ H ^ 2 * (P2tab forsHeight).getD n 0 ^ forsTrees : ℚ) : ℝ) := by
+  have hc' : (0 : ℝ) < (c : ℝ) := by exact_mod_cast hc
+  have hθ' : (0 : ℝ) < (θ : ℝ) := by exact_mod_cast hθ
+  have hκ := κE_toReal H b hH hb
+  have hκ0 : (0 : ℝ) ≤ (κQ H : ℝ) := by unfold κQ; positivity
+  have hP1 := Ψ1R_le_tab n hn
+  have hP2 := Ψ2R_le_tab n hn
+  have hΨ1 : 0 ≤ Ψ1R n := avgNR_nonneg coverAvg_nonneg n 0
+  have hΨ2 : 0 ≤ Ψ2R n := avgNR_nonneg (fun X => sq_nonneg _) n 0
+  set A2r : ℝ := (Real.exp ((θ : ℝ) * c) - 1 - (θ : ℝ) * c) / (c : ℝ) ^ 2
+  have hA2r0 : 0 ≤ A2r := by
+    have := Real.add_one_le_exp ((θ : ℝ) * c)
+    exact div_nonneg (by linarith) (by positivity)
+  have hA20 : (0 : ℝ) ≤ (A2 : ℝ) := le_trans hA2r0 hA2
+  calc avgN (hS (c : ℝ) (θ : ℝ)) n 0 ≤ avgN (fun Ms => 1 + ENNReal.ofReal ((θ : ℝ) * κE.toReal) * yM Ms +
+        ENNReal.ofReal (A2r * κE.toReal ^ 2) * yM Ms ^ 2) n 0 :=
+        avgN_mono (fun Ms => hS_le_quad _ _ hc' hθ' Ms) n 0
+    _ = 1 + ENNReal.ofReal ((θ : ℝ) * κE.toReal) * ENNReal.ofReal (Ψ1R n) ^ forsTrees +
+        ENNReal.ofReal (A2r * κE.toReal ^ 2) * ENNReal.ofReal (Ψ2R n) ^ forsTrees := by
+        rw [avgN_add, avgN_add, avgN_const, avgN_const_mul, avgN_const_mul, avgN_yM, avgN_yM_sq]
+    _ ≤ _ := by
+        rw [add_assoc]
+        refine add_le_add le_rfl ?_
+        rw [← ENNReal.ofReal_pow hΨ1, ← ENNReal.ofReal_pow hΨ2, ← ENNReal.ofReal_mul (by positivity),
+          ← ENNReal.ofReal_mul (by positivity), ← ENNReal.ofReal_add (by positivity) (by positivity)]
+        apply ENNReal.ofReal_le_ofReal
+        rw [hκ]
+        push_cast
+        have h1 := pow_le_pow_left₀ hΨ1 hP1 forsTrees
+        have h2 := pow_le_pow_left₀ hΨ2 hP2 forsTrees
+        apply add_le_add
+        · rw [mul_assoc, mul_assoc]
+          exact mul_le_mul_of_nonneg_left (mul_le_mul_of_nonneg_left h1 hκ0) hθ'.le
+        · calc A2r * (κQ H : ℝ) ^ 2 * Ψ2R n ^ forsTrees ≤ (A2 : ℝ) * (κQ H : ℝ) ^ 2 * Ψ2R n ^ forsTrees := by
+                gcongr
+            _ ≤ _ := by gcongr
+
 /-- **The Chernoff factor is dominated by `1 + h̄`.** -/
 theorem avgN_hS_le {H b k a : ℕ} (hH : totalHeight = H) (hb : subtreeHeight = b)
     (hk : forsTrees = k) (ha : forsHeight = a) {t : PoisT} {o : OptF}
@@ -2749,13 +2761,9 @@ theorem avgN_hS_le {H b k a : ℕ} (hH : totalHeight = H) (hb : subtreeHeight = 
     avgN (hS (o.c1 : ℝ) (o.θ : ℝ)) n 0 ≤ 1 + ENNReal.ofReal (leafQ o.ht o.Jh n : ℝ) := by
   subst hk
   subst ha
-  obtain ⟨hc1, hθ, -, hs, heC, hA2, h150, -, hhl, -, hlh, -, hhb, -, hhend, -⟩ := checkOptF_parts ho
-  have hc1' : (0 : ℝ) < (o.c1 : ℝ) := by exact_mod_cast hc1
+  obtain ⟨hc1, hθ, -, _, _, hA2, h150, -, hhl, -, hlh, -, hhb, -, hhend, -⟩ := checkOptF_parts ho
   have hθ' : (0 : ℝ) < (o.θ : ℝ) := by exact_mod_cast hθ
-  have hκ := κE_toReal H b hH hb
   have hexp := opt_exp_le ho
-  have hκ0 : (0 : ℝ) ≤ (κQ H : ℝ) := by unfold κQ; positivity
-  -- the cap
   have hcap : avgN (hS (o.c1 : ℝ) (o.θ : ℝ)) n 0 ≤ 1 + ENNReal.ofReal ((o.eC - 1 : ℚ) : ℝ) := by
     calc avgN (hS (o.c1 : ℝ) (o.θ : ℝ)) n 0 ≤ avgN (fun _ => ENNReal.ofReal (Real.exp ((o.θ : ℝ) * o.c1))) n 0 :=
           avgN_mono (fun Ms => hS_le_cap _ _ hθ' Ms) n 0
@@ -2768,46 +2776,12 @@ theorem avgN_hS_le {H b k a : ℕ} (hH : totalHeight = H) (hb : subtreeHeight = 
           rw [ENNReal.ofReal_add zero_le_one this, ENNReal.ofReal_one]
   by_cases hn : n < t.n1 + 1
   · rw [leafQ_of_lt (by omega)]
-    have hP1 := Ψ1R_le_tab n (by omega)
-    have hP2 := Ψ2R_le_tab n (by omega)
-    have hΨ1 : 0 ≤ Ψ1R n := avgNR_nonneg coverAvg_nonneg n 0
-    have hΨ2 : 0 ≤ Ψ2R n := avgNR_nonneg (fun X => sq_nonneg _) n 0
-    set A2r : ℝ := (Real.exp ((o.θ : ℝ) * o.c1) - 1 - (o.θ : ℝ) * o.c1) / (o.c1 : ℝ) ^ 2 with hA2r
-    have hA2r0 : 0 ≤ A2r := by
-      have := Real.add_one_le_exp ((o.θ : ℝ) * o.c1)
-      exact div_nonneg (by linarith) (by positivity)
-    have hA2le : A2r ≤ (o.A2 : ℝ) := by
+    have hA2le : (Real.exp ((o.θ : ℝ) * o.c1) - 1 - (o.θ : ℝ) * o.c1) / (o.c1 : ℝ) ^ 2 ≤ (o.A2 : ℝ) := by
       have h' : (((o.eC - 1 - o.θ * o.c1) / o.c1 ^ 2 : ℚ) : ℝ) ≤ (o.A2 : ℝ) := by exact_mod_cast hA2
       push_cast at h'
       refine le_trans ?_ h'
-      rw [hA2r]
       exact div_le_div_of_nonneg_right (by linarith) (by positivity)
-    have hquad : avgN (hS (o.c1 : ℝ) (o.θ : ℝ)) n 0 ≤
-        1 + ENNReal.ofReal ((o.θ * κQ H * (P1tab forsHeight).getD n 0 ^ forsTrees + o.A2 * κQ H ^ 2 * (P2tab forsHeight).getD n 0 ^ forsTrees : ℚ) : ℝ) := by
-      calc avgN (hS (o.c1 : ℝ) (o.θ : ℝ)) n 0 ≤ avgN (fun Ms => 1 + ENNReal.ofReal ((o.θ : ℝ) * κE.toReal) * yM Ms +
-            ENNReal.ofReal (A2r * κE.toReal ^ 2) * yM Ms ^ 2) n 0 :=
-            avgN_mono (fun Ms => hS_le_quad _ _ hc1' hθ' Ms) n 0
-        _ = 1 + ENNReal.ofReal ((o.θ : ℝ) * κE.toReal) * ENNReal.ofReal (Ψ1R n) ^ forsTrees +
-            ENNReal.ofReal (A2r * κE.toReal ^ 2) * ENNReal.ofReal (Ψ2R n) ^ forsTrees := by
-            rw [avgN_add, avgN_add, avgN_const, avgN_const_mul, avgN_const_mul, avgN_yM, avgN_yM_sq]
-        _ ≤ _ := by
-            rw [add_assoc]
-            refine add_le_add le_rfl ?_
-            rw [← ENNReal.ofReal_pow hΨ1, ← ENNReal.ofReal_pow hΨ2, ← ENNReal.ofReal_mul (by positivity),
-              ← ENNReal.ofReal_mul (by positivity), ← ENNReal.ofReal_add (by positivity) (by positivity)]
-            apply ENNReal.ofReal_le_ofReal
-            rw [hκ]
-            push_cast
-            have h1 := pow_le_pow_left₀ hΨ1 hP1 forsTrees
-            have h2 := pow_le_pow_left₀ hΨ2 hP2 forsTrees
-            have hP20 : (0 : ℝ) ≤ Ψ2R n ^ forsTrees := by positivity
-            apply add_le_add
-            · rw [mul_assoc, mul_assoc]
-              exact mul_le_mul_of_nonneg_left (mul_le_mul_of_nonneg_left h1 hκ0) hθ'.le
-            · calc A2r * (κQ H : ℝ) ^ 2 * Ψ2R n ^ forsTrees ≤ (o.A2 : ℝ) * (κQ H : ℝ) ^ 2 * Ψ2R n ^ forsTrees := by gcongr
-                _ ≤ _ := by
-                    have hA20 : (0 : ℝ) ≤ (o.A2 : ℝ) := le_trans hA2r0 hA2le
-                    gcongr
+    have hquad := avgN_hS_le_tab hH hb o.c1 o.θ o.A2 hc1 hθ hA2le n (by omega)
     have hmin : avgN (hS (o.c1 : ℝ) (o.θ : ℝ)) n 0 ≤ 1 + ENNReal.ofReal ((hBound H forsTrees forsHeight o n : ℚ) : ℝ) := by
       unfold hBound
       rcases min_choice (o.eC - 1) (o.θ * κQ H * (P1tab forsHeight).getD n 0 ^ forsTrees + o.A2 * κQ H ^ 2 * (P2tab forsHeight).getD n 0 ^ forsTrees) with h | h <;>
@@ -2823,7 +2797,6 @@ theorem avgN_hS_le {H b k a : ℕ} (hH : totalHeight = H) (hb : subtreeHeight = 
 /-- The Chernoff prefactor at a threshold. -/
 theorem pref_le (θ cthr : ℚ) (J P : ℕ) (hθ : 0 < θ) (hc : 0 ≤ cthr) :
     Real.exp (-(θ : ℝ) * cthr) / (Real.exp 1 * θ) ≤ ((1 / (expLow (θ * cthr) J P * eLowQ * θ) : ℚ) : ℝ) := by
-  have hθ' : (0 : ℝ) < (θ : ℝ) := by exact_mod_cast hθ
   have hE := expLow_le (θ * cthr) J P (by positivity)
   have hE1 : (1 : ℝ) ≤ (expLow (θ * cthr) J P : ℝ) := by exact_mod_cast one_le_expLow (θ * cthr) J P (by positivity)
   have he := eLowQ_le
@@ -2834,6 +2807,30 @@ theorem pref_le (θ cthr : ℚ) (J P : ℕ) (hθ : 0 < θ) (hc : 0 ≤ cthr) :
   calc (expLow (θ * cthr) J P : ℝ) * eLowQ * θ ≤ Real.exp ((θ : ℝ) * cthr) * Real.exp 1 * θ := by gcongr
     _ = _ := by ring
 
+/-- **The rate's scalars**: over the `2^b` starts, the weights `α = 2^-b` and `γ = λ w / 2^b` total
+`1` and `λ w`, and a rate `N / 2^b + q λ w / 2^b` at most `μ` is `N α + q γ ≤ μ`. -/
+theorem rate_scalars {b : ℕ} (hb : subtreeHeight = b) {w lam : ℝ≥0∞} (hw : w ≤ 1) (hlam : lam ≤ 1)
+    {N q : ℕ} (μ : ℝ≥0) (hrate : (N : ℝ) / 2 ^ b + (q : ℝ) * (lam * w).toReal / 2 ^ b ≤ (μ : ℝ)) :
+    ∃ α γ : ℝ≥0, (Fintype.card (Fin (2 ^ subtreeHeight)) : ℝ≥0∞) * α = 1 ∧
+      (Fintype.card (Fin (2 ^ subtreeHeight)) : ℝ≥0∞) * γ = lam * w ∧
+      (N : ℝ≥0) * α + (q : ℝ≥0) * γ ≤ μ := by
+  have hlw : lam * w ≠ ⊤ := ne_top_of_le_ne_top ENNReal.one_ne_top (mul_le_one' hlam hw)
+  have hcard : Fintype.card (Fin (2 ^ subtreeHeight)) = 2 ^ b := by rw [Fintype.card_fin, hb]
+  have h2b0 : ((2 : ℝ≥0) ^ b) ≠ 0 := pow_ne_zero _ two_ne_zero
+  have hL : (Fintype.card (Fin (2 ^ subtreeHeight)) : ℝ≥0∞) = (2 : ℝ≥0∞) ^ b := by rw [hcard]; push_cast; rfl
+  refine ⟨((2 : ℝ≥0) ^ b)⁻¹, (lam * w).toNNReal / (2 : ℝ≥0) ^ b, ?_, ?_, ?_⟩
+  · rw [hL, ENNReal.coe_inv h2b0]
+    push_cast
+    exact ENNReal.mul_inv_cancel (pow_ne_zero _ two_ne_zero) (ENNReal.pow_ne_top ENNReal.ofNat_ne_top)
+  · rw [hL, ENNReal.coe_div h2b0, ENNReal.coe_toNNReal hlw]
+    push_cast
+    exact ENNReal.mul_div_cancel (pow_ne_zero _ two_ne_zero) (ENNReal.pow_ne_top ENNReal.ofNat_ne_top)
+  · rw [← NNReal.coe_le_coe]
+    push_cast
+    calc (N : ℝ) * ((2 : ℝ) ^ b)⁻¹ + (q : ℝ) * ((lam * w).toReal / 2 ^ b)
+        = (N : ℝ) / 2 ^ b + (q : ℝ) * (lam * w).toReal / 2 ^ b := by ring
+      _ ≤ _ := hrate
+
 /-- **One option bounds the FORS H-term**: `H ≤ B` whenever the rate `N / 2^b + q λ w / 2^b` is
 below the table rate and the base `b0` is at least the threshold `cthr`. -/
 theorem hTermO_le_optF {H b k a : ℕ} (hH : totalHeight = H) (hb : subtreeHeight = b)
@@ -2842,31 +2839,12 @@ theorem hTermO_le_optF {H b k a : ℕ} (hH : totalHeight = H) (hb : subtreeHeigh
     (hrate : (N : ℝ) / 2 ^ b + (q : ℝ) * (lam * w).toReal / 2 ^ b ≤ (t.mu : ℝ))
     (b0 : ℝ≥0∞) (hb0 : ENNReal.ofReal (o.cthr : ℝ) ≤ b0) :
     hTermO (Finset.univ : Finset View) w lam N q (ForsPotential.excess b0) ≤ ENNReal.ofReal (o.B : ℝ) := by
-  obtain ⟨hc1, hθ, hcthr, -, -, -, -, hgl, hhl, hlg, hlh, -, -, -, -, hEg, hEe, hB, hEg0, hEe0⟩ := checkOptF_parts ho
+  obtain ⟨_, hθ, hcthr, -, -, -, -, hgl, hhl, hlg, hlh, -, -, -, -, hEg, hEe, hB, hEg0, hEe0⟩ := checkOptF_parts ho
   have hθ' : (0 : ℝ) < (o.θ : ℝ) := by exact_mod_cast hθ
-  have hlw : lam * w ≠ ⊤ := ne_top_of_le_ne_top ENNReal.one_ne_top (mul_le_one' hlam hw)
   have hcard : Fintype.card (Fin (2 ^ subtreeHeight)) = 2 ^ b := by rw [Fintype.card_fin, hb]
-  set α : ℝ≥0 := ((2 : ℝ≥0) ^ b)⁻¹ with hαdef
-  set γ : ℝ≥0 := (lam * w).toNNReal / (2 : ℝ≥0) ^ b with hγdef
-  set μ : ℝ≥0 := ⟨(t.mu : ℝ), by exact_mod_cast t.mu_nonneg⟩ with hμdef
-  have h2b0 : ((2 : ℝ≥0) ^ b) ≠ 0 := pow_ne_zero _ two_ne_zero
   have hL : (Fintype.card (Fin (2 ^ subtreeHeight)) : ℝ≥0∞) = (2 : ℝ≥0∞) ^ b := by rw [hcard]; push_cast; rfl
-  have hα : (Fintype.card (Fin (2 ^ subtreeHeight)) : ℝ≥0∞) * α = 1 := by
-    rw [hL, hαdef, ENNReal.coe_inv h2b0]
-    push_cast
-    exact ENNReal.mul_inv_cancel (pow_ne_zero _ two_ne_zero) (ENNReal.pow_ne_top ENNReal.ofNat_ne_top)
-  have hγ : (Fintype.card (Fin (2 ^ subtreeHeight)) : ℝ≥0∞) * γ = lam * w := by
-    rw [hL, hγdef, ENNReal.coe_div h2b0, ENNReal.coe_toNNReal hlw]
-    push_cast
-    exact ENNReal.mul_div_cancel (pow_ne_zero _ two_ne_zero) (ENNReal.pow_ne_top ENNReal.ofNat_ne_top)
-  have hμ : (N : ℝ≥0) * α + (q : ℝ≥0) * γ ≤ μ := by
-    rw [← NNReal.coe_le_coe]
-    push_cast
-    rw [hμdef, hγdef, hαdef]
-    push_cast
-    calc (N : ℝ) * ((2 : ℝ) ^ b)⁻¹ + (q : ℝ) * ((lam * w).toReal / 2 ^ b)
-        = (N : ℝ) / 2 ^ b + (q : ℝ) * (lam * w).toReal / 2 ^ b := by ring
-      _ ≤ _ := hrate
+  set μ : ℝ≥0 := ⟨(t.mu : ℝ), by exact_mod_cast t.mu_nonneg⟩ with hμdef
+  obtain ⟨α, γ, hα, hγ, hμ⟩ := rate_scalars hb hw hlam μ hrate
   have hmain := hTermO_fors_le w lam hw hlam N q b0 (o.cthr : ℝ) (o.c1 : ℝ) (o.θ : ℝ) hb0 hθ'
     (fun n => ENNReal.ofReal (leafQ o.gt o.Jg n : ℝ)) (fun n => 1 + ENNReal.ofReal (leafQ o.ht o.Jh n : ℝ))
     (leaf_sepGood hlg) (SepGood.one_add (leaf_sepGood hlh)) (avgN_gS_le hH hb hk ha ho) (avgN_hS_le hH hb hk ha ho) α γ hα hγ μ hμ
@@ -2917,11 +2895,7 @@ theorem hTermO_le_optF {H b k a : ℕ} (hH : totalHeight = H) (hb : subtreeHeigh
 end FORS.Security.H0
 end
 
-end
-
--- FORS/CoverBound/IntTables.lean
-section
-
+/-! ## Int tables -/
 @[expose] public section
 
 /-! **Integer tables.** The leaf tables of the certificates are computed in integers: numerators over a
@@ -3246,11 +3220,7 @@ theorem le_ceilDiv (a d : ℕ) (hd : 0 < d) : a ≤ (a + (d - 1)) / d * d := by
 end FORS.Security.H0
 end
 
-end
-
--- FORS/CoverBound/NearMoment.lean
-section
-
+/-! ## Near moment -/
 @[expose] public section
 
 /-! **The near moment.** A target is *near covered* at the free tree `κ` when every other tree is
@@ -3336,11 +3306,7 @@ theorem yN_le (Ms : Multiset (FTree → FLeaf)) : yN Ms ≤ forsTrees := by
 end FORS.Security.H0
 end
 
-end
-
--- FORS/SmallBudget/Contact/NearWitness.lean
-section
-
+/-! ## Near witness -/
 @[expose] public section
 
 /-! **The near witness.** A target is near covered at tree `κ` when the leaf it selects in every
@@ -3481,11 +3447,7 @@ theorem priceNear_decomp (d : Multiset View) :
 end FORS.Security.H0
 end
 
-end
-
--- FORS/SmallBudget/Contact/RevealRate.lean
-section
-
+/-! ## Reveal rate -/
 @[expose] public section
 
 /-! **One signing call opens a given FORS leaf rarely.** A fresh landed digest selects leaf `leaf` of
@@ -3501,7 +3463,7 @@ variable [Params]
 
 open FORS.Base
 open Concrete HiddenGraph HiddenCost HiddenDebt GraphView Domination ForsPrice ForsSigner HiddenBridge
-open FORS.LoopWalk
+open Common.LoopWalk FORS.LoopWalk
 open FORS.Base.Domination
 
 attribute [local instance] Classical.propDecidable
@@ -3714,7 +3676,7 @@ theorem reveal_le_all (hparse : ∀ p call, model.parse (pblk parameter data p c
     ∑' o1, Pr{let x ← interp tg initial model (signCostSource parameter data m) budget s}[x = o1] *
         (if ∃ q, Coordinate.fors index κ leaf q ∈ o1.1.2.1 then 1 else 0) ≤
       revRate + hitMass parameter data s m := by
-  set cinv := (Fintype.card Randomness : ℝ≥0∞)⁻¹ with hc
+  set cinv := (Fintype.card Randomness : ℝ≥0∞)⁻¹
   have hcard : cinv * (Fintype.card Randomness : ℝ≥0∞) = 1 :=
     ENNReal.inv_mul_cancel (by exact_mod_cast Fintype.card_ne_zero) (ENNReal.natCast_ne_top _)
   unfold signCostSource
@@ -3738,6 +3700,4 @@ theorem reveal_le_all (hparse : ∀ p call, model.parse (pblk parameter data p c
 end Reveal
 
 end FORS.Security.ForsPotential
-end
-
 end

@@ -1,6 +1,8 @@
 module
 
-public import LeanVM.Guest.Mode.SoundStep
+public import LeanVM.Guest.Mode.Abs
+import LeanVM.Parameters.Generator
+import LeanVM.Parameters.Field
 
 /-!
 # Words an instruction's immediates name
@@ -22,7 +24,8 @@ theorem PowTree.find_ok' {t : Exec.PowTree} (ht : t.Ok) {k e : ℕ} (h : t.find 
   | leaf => exact absurd h (by simp [Exec.PowTree.find])
   | node k' e' l r ihl ihr =>
     have hf : (Exec.PowTree.node k' e' l r).find k =
-        (bif k == k' then some e' else bif Nat.blt k k' then l.find k else r.find k) := rfl
+        (bif k == k' then some e' else bif Nat.blt k k' then l.find k else r.find k) :=
+      Exec.PowTree.find_node ..
     rw [hf] at h
     simp only [Bool.cond_eq_ite, beq_iff_eq] at h
     split_ifs at h with h1 h2

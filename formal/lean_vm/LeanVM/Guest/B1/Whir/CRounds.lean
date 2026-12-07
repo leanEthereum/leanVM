@@ -9,6 +9,7 @@ module
 
 public import LeanVM.Guest.B1.Whir.CVal
 public import LeanVM.Guest.B1.Whir.Folds
+import Mathlib.Logic.Equiv.PartialEquiv
 
 /-!
 # The fold rounds, honestly

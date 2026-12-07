@@ -7,7 +7,8 @@
 
 module
 
-public import VCVio.OracleComp.Constructions.SampleableType.Measure
+import VCVio.OracleComp.Constructions.SampleableType.Measure
+public import VCVio.OracleComp.Constructions.SampleableType.Basic
 
 /-!
 # The subsingleton bound for uniform samples

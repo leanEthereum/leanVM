@@ -10,6 +10,7 @@ module
 
 public import LeanVM.Protocol.Compile.SpecRules.Leaves
 public import LeanVM.Protocol.EndToEnd.Front.PubEscape
+import VCVio.OracleComp.Constructions.SampleableType.Measure
 
 /-!
 # Doom over candidates

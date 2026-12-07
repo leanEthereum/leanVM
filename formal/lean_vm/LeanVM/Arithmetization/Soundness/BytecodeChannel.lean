@@ -8,7 +8,8 @@
 module
 
 public import LeanVM.Arithmetization.Soundness.Bus
-public import LeanVM.Arithmetization.Soundness.Lookup
+import LeanVM.Arithmetization.Soundness.Lookup
+import LeanVM.GetElemDecide
 
 @[expose] public section
 

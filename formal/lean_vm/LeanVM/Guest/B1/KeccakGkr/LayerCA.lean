@@ -11,10 +11,13 @@ public import LeanVM.Guest.B1.KeccakGkr.LayerSecA
 public import LeanVM.Guest.B1.KeccakGkr.LayerCBlock
 public import LeanVM.Guest.B1.Bits.GrindFwd
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«keccak_layer__L»
-import LeanVM.Guest.Data.ValNames.«keccak_layer__L0»
-import LeanVM.Guest.Data.ValNames.«keccak_layer__L1»
+import LeanVM.Guest.Data.ValNames.keccak_layer__L
+import LeanVM.Guest.Data.ValNames.keccak_layer__L0
+import LeanVM.Guest.Data.ValNames.keccak_layer__L1
 import LeanVM.Guest.StmtsAppend
+import LeanVM.Guest.B1.KeccakGkr.FsComplete
+import LeanVM.Guest.Value.Bits
+import Mathlib.Logic.Equiv.PartialEquiv
 
 /-!
 # The product and `s`, completely

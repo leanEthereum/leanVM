@@ -1,6 +1,8 @@
 module
 
-public import LeanVM.Ram.Price.Decoder.LinkRead
+public import LeanVM.Ram.Price.Decoder.LinkKit
+public import LeanVM.Ram.Decoder.CompiledEntry
+import LeanVM.Ram.Price.Extractor.LinkKit
 
 /-!
 # Compiled prices: the coverage table's searches

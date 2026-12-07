@@ -1,6 +1,11 @@
 module
 
-public import LeanVM.Ram.Extractor.CompiledDescent
+public import LeanVM.Ram.Extractor.CompiledTransforms
+public import LeanVM.Ram.Extractor.CompiledTranscript
+import LeanVM.Ram.Extractor.Rewrites
+import LeanVM.Ram.Compiler
+import LeanVM.Ram.Extractor.CompiledWords
+import LeanVM.Ram.Extractor.CompiledDescent
 
 /-!
 # The fast extractor compiled: the candidate run

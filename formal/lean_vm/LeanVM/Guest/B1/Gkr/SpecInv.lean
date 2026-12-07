@@ -7,8 +7,10 @@
 
 module
 
-public import LeanVM.Guest.B1.Gkr.Spec
+import LeanVM.Guest.B1.Gkr.Spec
 public import LeanVM.Guest.B1.Tables.RunF
+public import LeanVM.Guest.B1.Sumcheck.MeaningP
+import LeanVM.Guest.B1.Common.Run
 
 /-!
 # The GKR walk, read back
@@ -57,7 +59,7 @@ theorem runT_pure_some {α : Type} {a b : α} {st st' : TSt}
   simp only [runT, Option.some.injEq, Prod.mk.injEq] at h
   exact ⟨h.1.symm, h.2.symm⟩
 
-theorem runT_readE_some {s : Fs} {zs : List E} {os : List (List Opening)} {R : List (Digest256 × ℕ × ℕ)}
+theorem runT_readE_some {s : Fs} {zs : List E} {os : List (List Opening)} {R : List (Digest256 × ℕ × ℕ × ℕ)}
     {x : E} {st' : TSt} (h : runT VerifierProgram.readScalar ⟨s, none, zs, os, R⟩ = some (x, st')) :
     ∃ zs', zs = x :: zs' ∧ st' = ⟨s.absorb x dsObserve, none, zs', os, R⟩ := by
   cases zs with
@@ -67,14 +69,14 @@ theorem runT_readE_some {s : Fs} {zs : List E} {os : List (List Opening)} {R : L
     obtain ⟨rfl, rfl⟩ := h
     exact ⟨zs', rfl, rfl⟩
 
-theorem runT_sampleE (s : Fs) (zs : List E) (os : List (List Opening)) (R : List (Digest256 × ℕ × ℕ)) :
+theorem runT_sampleE (s : Fs) (zs : List E) (os : List (List Opening)) (R : List (Digest256 × ℕ × ℕ × ℕ)) :
     runT VerifierProgram.sampleChallenge ⟨s, none, zs, os, R⟩ =
       some (s.squeeze.1, ⟨s.squeeze.2, none, zs, os, R⟩) :=
   rfl
 
 /-- `n` reads take the next `n` words, absorbed. -/
 theorem runT_readN_some : ∀ (n : ℕ) (s : Fs) (zs : List E) (os : List (List Opening))
-    (R : List (Digest256 × ℕ × ℕ)) (xs : List E) (st' : TSt),
+    (R : List (Digest256 × ℕ × ℕ × ℕ)) (xs : List E) (st' : TSt),
     runT (VerifierProgram.readScalars n) ⟨s, none, zs, os, R⟩ = some (xs, st') →
       ∃ rest, xs.length = n ∧ zs = xs ++ rest ∧ st' = ⟨s.absorbAll xs dsObserve, none, rest, os, R⟩
   | 0, s, zs, os, R, xs, st', h => by
@@ -91,7 +93,7 @@ theorem runT_readN_some : ∀ (n : ℕ) (s : Fs) (zs : List E) (os : List (List 
 
 /-- `n` samples squeeze `n` challenges. -/
 theorem runT_sampleN : ∀ (n : ℕ) (s : Fs) (zs : List E) (os : List (List Opening))
-    (R : List (Digest256 × ℕ × ℕ)),
+    (R : List (Digest256 × ℕ × ℕ × ℕ)),
     runT (VerifierProgram.sampleChallenges n) ⟨s, none, zs, os, R⟩ = some ((s.squeezeN n).1,
       ⟨(s.squeezeN n).2, none, zs, os, R⟩)
   | 0, s, zs, os, R => rfl
@@ -113,7 +115,7 @@ theorem runT_require_some {c : Prop} [Decidable c] {st st' : TSt} {u : Unit}
 /-- **The equality-mode sumcheck of five coefficients, read back**: its rounds' four words each,
 and `gkrRun` of them. -/
 theorem runT_sumcheck5_some : ∀ (es : List E) (claim : E) (s : Fs) (zs : List E)
-    (os : List (List Opening)) (R : List (Digest256 × ℕ × ℕ)) (r : List E × E) (st' : TSt),
+    (os : List (List Opening)) (R : List (Digest256 × ℕ × ℕ × ℕ)) (r : List E × E) (st' : TSt),
     runT (sumcheck claim 5 (es.map some)) ⟨s, none, zs, os, R⟩ = some (r, st') →
       ∃ (cs : List (List E)) (rest : List E), cs.length = es.length ∧ (∀ c ∈ cs, c.length = 4) ∧
         zs = cs.flatten ++ rest ∧

@@ -9,13 +9,13 @@ module
 
 public import LeanVM.Guest.B1.Ring.Loop14Complete
 public import LeanVM.Guest.B1.Tables.FlatAt
-public import LeanVM.Guest.B1.Fwd.PureIn
-public import LeanVM.Guest.Memory.LiftPure
+import LeanVM.Guest.B1.Fwd.PureIn
 public import LeanVM.Guest.Data.NameStrings
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«ring_switch_target»
+import LeanVM.Guest.Data.ValNames.ring_switch_target
 import LeanVM.Guest.StmtsAppend
-import LeanVM.Guest.KernelRfl
+import LeanVM.KernelRfl
+import Mathlib.Logic.Equiv.PartialEquiv
 
 /-!
 # `ring_switch_target`, placed
@@ -31,7 +31,7 @@ evaluation (`rstσ`); its value at the `ret` is `ringTarget` by the soundness th
 
 namespace LeanVM.Guest.B1.VerifySub
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.B1
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.B1
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 open LeanVM.Guest.Memory LeanVM.Guest.B1.Fwd
 open LeanVM.Guest.B1.Main (Layout MemL RegionL)
@@ -290,8 +290,8 @@ theorem rst_sigma {rd : Reader} {bs bm b : ℕ} {s chs : List E} (hs : s.length 
       rw [← rst_body'] at h
       exact h⟩
   obtain ⟨s', ch', hs', hc', hsl', hmc', hr⟩ := ring_switch_target_holds rd _ _ hrel
-  have e1' : s' = s := rt_readsAt_unique (by rw [hs', hs]; rfl) hsl' hsl
-  have e2' : ch' = chs := rt_readsAt_unique (by rw [hc', hc]; rfl) hmc' hmc
+  have e1' : s' = s := readsAt_unique hsl' hsl (by rw [hs', hs]; rfl)
+  have e2' : ch' = chs := readsAt_unique hmc' hmc (by rw [hc', hc]; rfl)
   subst e1' e2'
   simpa using hr
 

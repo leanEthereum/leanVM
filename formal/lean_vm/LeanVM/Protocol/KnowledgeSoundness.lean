@@ -7,23 +7,23 @@
 
 module
 
-public import LeanVM.Protocol.Extraction.AS.Lite
-import LeanVM.Protocol.LeanVMRpmASC
+public import LeanVM.Protocol.Extraction.AS.TopL
+import LeanVM.Protocol.LeanVMRpmAS
 
 /-!
 # The knowledge extractor and its knowledge soundness
 
-`transcriptExtractor`: the agreement-set extractor on the lite layout
-(`Extraction.AS.transcriptExtractorL`, `Extraction/AS/Lite.lean`) on the adversary's transcript:
-it replays the verifier's transcript operations over the transcript's first forward answers,
-inverts every committed root's Merkle tree through the transcript's Keccak-256 evaluations, and
-descends from the final polynomial to level 0's stack, each fold round decoding the previous
-round's word with at most one error on the columns where the current tuple agrees with it; it
-runs the one stack it finds. **`knowledgeSoundness_holds`**: it satisfies `KnowledgeSoundness`,
-with the end statement's bound: whatever it returns, the agreement-set extractor over Newton's
-decoder returns (`extractL_eq`, `extractP_eq`, `extractC_eq`, `extractA_eq`, `extractM_of_ASF`,
-`extractASF_of_extractASC`, `transcriptExtractorASC_eq`), which is knowledge sound
-(`knowledgeSoundnessAS_holds`).
+`transcriptExtractor`: the agreement-set extractor on the transcript's indices
+(`Extraction.AS.extractML`, `Extraction/AS/TopL.lean`) on the adversary's transcript: it replays
+the verifier's transcript operations over the transcript's forward answers the simulator took from
+`F` (`Rpm.fwdF0`) up to the first permutation they do not answer and reads the rest of the proof without the sponge, inverts every
+committed root's Merkle tree through the transcript's Keccak-256 evaluations, and descends from
+the final polynomial to level 0's stack, each fold round past the stuck point lifted, each one
+before it decoding the previous round's word with at most one error on the columns where the
+current tuple agrees with it; it runs the one stack it finds. **`knowledgeSoundness_holds`**: it
+satisfies `KnowledgeSoundness`, with the end statement's bound: whatever the agreement-set
+extractor over Newton's decoder returns, it returns (`extractML_of_AS`), and that one is knowledge
+sound (`knowledgeSoundnessAS_holds`).
 -/
 
 namespace LeanVM
@@ -31,8 +31,9 @@ namespace LeanVM
 @[expose] public section
 
 /-- **The knowledge extractor**, in the random-permutation model: the agreement-set extractor on
-the adversary's transcript (`Extraction.AS.transcriptExtractorL`). -/
-def transcriptExtractor : StraightLineExtractor := Extraction.AS.transcriptExtractorL
+the adversary's transcript (`Extraction.AS.extractML`). -/
+def transcriptExtractor : StraightLineExtractor :=
+  fun prog input T π ↦ Extraction.AS.extractML prog input (permutationQueries T) π
 
 /-- An extractor that returns whatever a knowledge-sound extractor returns is knowledge sound. -/
 theorem KnowledgeSoundness.of_imp {E₁ E₂ : StraightLineExtractor}
@@ -43,15 +44,8 @@ theorem KnowledgeSoundness.of_imp {E₁ E₂ : StraightLineExtractor}
 
 /-- **Knowledge soundness holds** (in the random-permutation model), for `transcriptExtractor`. -/
 theorem knowledgeSoundness_holds : KnowledgeSoundness transcriptExtractor :=
-  KnowledgeSoundness.of_imp (fun prog input T π t h ↦ by
-    have h1 : transcriptExtractorASC Protocol.Whir.Sound.newtonValsDecoder prog input T π = some t := by
-      rw [transcriptExtractorASC_eq]; exact h
-    have h2 := Protocol.EndToEnd.Sound.extractASF_of_extractASC Protocol.Whir.Sound.newtonValsDecoder h1
-    have h3 := Extraction.AS.extractM_of_ASF Protocol.Whir.Sound.newtonValsDecoder (T := T) h2
-    show Extraction.AS.extractL prog input (permutationQueries T) π = some t
-    rw [Extraction.AS.extractL_eq, Extraction.AS.extractP_eq, Extraction.AS.extractC_eq,
-      Extraction.AS.extractA_eq]
-    exact h3) (knowledgeSoundnessAS_holds Protocol.Whir.Sound.newtonNearDecoder)
+  KnowledgeSoundness.of_imp (fun _ _ _ _ _ h ↦ Extraction.AS.extractML_of_AS h)
+    (knowledgeSoundnessAS_holds Protocol.Whir.Sound.newtonNearDecoder)
 
 end
 

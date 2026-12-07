@@ -8,6 +8,14 @@ module
 
 public import LeanVM.Guest.EndExecY
 public import LeanVM.Guest.Data.NameStrings
+public import LeanVM.Guest.EndExecX
+import LeanVM.Guest.EndExecXOp
+import LeanVM.Guest.Mode.HintsCtx
+import LeanVM.Guest.Mode.InvStep
+import LeanVM.Guest.Bridge.TrackHonest
+import LeanVM.Prover.ExecuteSound
+import LeanVM.Guest.Bytecode
+import LeanVM.Semantics.Lemmas
 
 /-!
 # The witness streams' track along the run

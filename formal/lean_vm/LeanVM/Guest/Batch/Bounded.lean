@@ -7,9 +7,7 @@
 
 module
 
-public import Statement.LeanVmGuest
 public import LeanVM.Guest.Batch.Def
-public import LeanVM.Facts.BytecodeShape
 
 /-!
 # The batching on a stream
@@ -88,11 +86,11 @@ def SomeChildClaimFalseAt (bytecode : List K) (childCountBound : ℕ) (children 
     ¬ ∀ child ∈ children,
       child.freshClaim.Holds bytecode ∧ child.carriedClaim.Holds bytecode
 
-/-- The stream begins with children `SomeChildClaimFalseAt` holds of. -/
+/-- The proof begins with the cells of children `SomeChildClaimFalseAt` holds of. -/
 def StreamChildClaimFalse (bytecode : List K) (childCountBound : ℕ) (proof : Proof) : Prop :=
   ∃ children : List ChildClaims, children.length < childCountBound ∧
     (∀ child ∈ children, ChildHasBytecodeShape bytecode child) ∧
-    cellsBeforeChallenge children <+: proof.stream ∧
+    (cellsBeforeChallenge children).flatMap E.toBytes <+: proof ∧
     ¬ ∀ child ∈ children,
       child.freshClaim.Holds bytecode ∧ child.carriedClaim.Holds bytecode
 

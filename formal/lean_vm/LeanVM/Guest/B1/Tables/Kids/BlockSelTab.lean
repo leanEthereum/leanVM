@@ -9,7 +9,9 @@ module
 public import LeanVM.Guest.B1.Tables.Kids.Walk
 public import LeanVM.Guest.B1.Selectors.BlockSelectorTab
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«block_selector_tab__L»
+import LeanVM.Guest.Data.ValNames.block_selector_tab__L
+import LeanVM.Guest.B1.Tables.Basic
+import Mathlib.Logic.Equiv.PartialEquiv
 
 /-!
 # `block_selector_tab`, loading from a region
@@ -120,8 +122,8 @@ theorem block_selector_tab_relIn {n : ℕ} (hn : n < 34) {rd : Reader} {R : ℕ 
   · exfalso
     obtain ⟨t, ht, -⟩ := List.mem_map.mp hc
     obtain ⟨s, hs, hst⟩ := List.mem_filterMap.mp ht
-    have := hnc s hs
-    cases s <;> simp_all [noCallSB, Stmt.callSF, Main.Stmt.callS]
+    rw [callSF_eq_none_of_noCall (hnc s hs)] at hst
+    exact nomatch hst
 
 end
 end LeanVM.Guest.B1.Tables

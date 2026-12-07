@@ -9,7 +9,7 @@
 module
 
 public import LeanVM.Guest.ExecCore
-public import LeanVM.Guest.CoreLemmas
+public import LeanVM.Guest.Core
 
 /-!
 # The checker
@@ -68,16 +68,34 @@ noncomputable def getF (t : Trie α) : ℕ → Option α :=
     (fun v _ _ gl gr n ↦ Nat.rec (motive := fun _ ↦ Option α) v
       (fun m _ ↦ Bool.rec (gr (Nat.div m 2)) (gl (Nat.div m 2)) (Nat.beq (Nat.mod m 2) 0)) n) t
 
-/-- `Trie.set`, for the kernel. -/
+/-- `Trie.set`, for the kernel: the trie cased and the new child forced (`Trie.seq` unfolded) by `Trie.rec`
+itself. The trie is evaluated by a nested call: hand it on evaluated (`Trie.seq`), not as a fold's
+unevaluated accumulator. -/
 noncomputable def setF (a : α) (d : ℕ) : Trie α → ℕ → Trie α :=
   Nat.rec (motive := fun _ ↦ Trie α → ℕ → Trie α) (fun t _ ↦ t)
-    (fun _ s t n ↦ Trie.casesOn (motive := fun _ ↦ Trie α) t
+    (fun _ s t n ↦ Trie.rec (motive := fun _ ↦ Trie α)
       (Nat.rec (motive := fun _ ↦ Trie α) (.node (some a) .nil .nil)
-        (fun m _ ↦ Bool.rec ((s .nil (Nat.div m 2)).seq fun r ↦ .node none .nil r)
-          ((s .nil (Nat.div m 2)).seq fun l ↦ .node none l .nil) (Nat.beq (Nat.mod m 2) 0)) n)
-      (fun v l r ↦ Nat.rec (motive := fun _ ↦ Trie α) (.node (some a) l r)
-        (fun m _ ↦ Bool.rec ((s r (Nat.div m 2)).seq fun r ↦ .node v l r)
-          ((s l (Nat.div m 2)).seq fun l ↦ .node v l r) (Nat.beq (Nat.mod m 2) 0)) n)) d
+        (fun m _ ↦ Bool.rec
+          (Trie.rec (motive := fun _ ↦ Trie α) (.node none .nil .nil)
+            (fun v' l' r' _ _ ↦ .node none .nil (.node v' l' r')) (s .nil (Nat.div m 2)))
+          (Trie.rec (motive := fun _ ↦ Trie α) (.node none .nil .nil)
+            (fun v' l' r' _ _ ↦ .node none (.node v' l' r') .nil) (s .nil (Nat.div m 2)))
+          (Nat.beq (Nat.mod m 2) 0)) n)
+      (fun v l r _ _ ↦ Nat.rec (motive := fun _ ↦ Trie α) (.node (some a) l r)
+        (fun m _ ↦ Bool.rec
+          (Trie.rec (motive := fun _ ↦ Trie α) (.node v l .nil)
+            (fun v' l' r' _ _ ↦ .node v l (.node v' l' r')) (s r (Nat.div m 2)))
+          (Trie.rec (motive := fun _ ↦ Trie α) (.node v .nil r)
+            (fun v' l' r' _ _ ↦ .node v (.node v' l' r') r) (s l (Nat.div m 2)))
+          (Nat.beq (Nat.mod m 2) 0)) n) t) d
+
+/-- A list's entries stored into the trie `t`, each evaluated, a later entry winning over an earlier
+one of its key. -/
+noncomputable def trieGo (l : List (ℕ × α)) : Trie α → Trie α :=
+  List.rec (motive := fun _ ↦ Trie α → Trie α) (fun t ↦ t) (fun p _ k t ↦ (setF p.2 Exec.indexDepth t p.1).seq k) l
+
+theorem trieGo_cons (p : ℕ × α) (l : List (ℕ × α)) (t : Trie α) :
+    trieGo (p :: l) t = trieGo l (setF p.2 Exec.indexDepth t p.1) := Trie.seq_eq _ _
 
 /-- The child a key `m + 1` goes to: the left one at `m` even, the right one otherwise, at
 `m / 2`. -/
@@ -360,8 +378,7 @@ end Atoms
 /-! ## Located atoms
 
 The walk tests an atom at every item it passes, so it looks the atom's cells up once: `locate`
-maps a core atom to its cells, evaluated by `LAtom.seq`, and `atomOkL` is `atomOk` on them
-(`atomOkL_locate`). -/
+maps a core atom to its cells, evaluated by `LAtom.seq`, and `atomOkL` is `atomOk` on them. -/
 
 /-- A core atom over the cells of its values. -/
 inductive LAtom where
@@ -466,11 +483,6 @@ theorem runCells_cellsOf (loc : Trie ℕ) : ∀ (base : ℕ) (vs : List Core.V),
     rw [← runCells_cellsOf loc (base + 1) vs]
     rfl
 
-theorem atomOkL_locate (F : Exec.Facts) (B : Book) (ψ : Trie Sym) (loc : Trie ℕ) (a : Core.Atom) :
-    atomOkL F B ψ (locate loc a) = atomOk F B ψ loc a := by
-  cases a <;> simp only [locate, atomOkL, atomOk]
-  simp only [addrOkC, addrOk, runCells_cellsOf]
-
 /-! ## Functions, the walk's context and state -/
 
 /-- What a caller knows of a function: its index, entry, arity, the self frame pointer cells of
@@ -550,43 +562,16 @@ structure Glob where
 /-- No function: the signature a context gives an index it does not name. -/
 def Sig.none : Sig := ⟨0, 0, 0, 0, [], [], [], [], []⟩
 
-/-- `cs.contains j` by the recursor and `Nat.beq` (`memNat_eq`), which the kernel reduces without the
-instances of `BEq`. -/
+/-- `cs.contains j` by the recursor and `Nat.beq`, which the kernel reduces without the instances of
+`BEq`. -/
 def memNat (cs : List ℕ) (j : ℕ) : Bool := List.rec (motive := fun _ ↦ Bool) false (fun c _ r ↦ Nat.beq c j || r) cs
-
-theorem memNat_eq (cs : List ℕ) (j : ℕ) : memNat cs j = cs.contains j := by
-  induction cs with
-  | nil => rfl
-  | cons c cs ih =>
-    show (Nat.beq c j || memNat cs j) = _
-    rw [ih, List.contains_cons]
-    congr 1
-    exact Bool.eq_iff_iff.mpr (by simp only [Nat.beq_eq, beq_iff_eq]; exact eq_comm)
 
 /-- The context `G` as a function with callees `cs` sees it: their signatures, and no other
 function. A window's check reads the context only so (`Cert.fxAt`), so two contexts agreeing on
-the callees give it alike (`Glob.restrict_congr`): a check stated over a function's own view of
+the callees give it alike: a check stated over a function's own view of
 its callees is the check over the whole program's. -/
 def Glob.restrict (G : Glob) (cs : List ℕ) : Glob :=
   ⟨fun j ↦ bif memNat cs j then G.sig j else Sig.none, fun j ↦ memNat cs j && G.good j, G.jt, G.sem⟩
-
-theorem Glob.restrict_congr {G G' : Glob} {cs : List ℕ}
-    (h : ∀ j ∈ cs, G.sig j = G'.sig j ∧ G.good j = G'.good j) (hjt : G.jt = G'.jt)
-    (hsem : G.sem = G'.sem) : G.restrict cs = G'.restrict cs := by
-  unfold Glob.restrict
-  simp only [memNat_eq]
-  rw [hjt, hsem]
-  congr 1
-  · funext j
-    cases hj : cs.contains j
-    · rfl
-    · simp only [Bool.cond_true]
-      exact (h j (List.contains_iff_mem.mp hj)).1
-  · funext j
-    cases hj : cs.contains j
-    · rfl
-    · simp only [Bool.true_and]
-      exact (h j (List.contains_iff_mem.mp hj)).2
 
 /-- The tag of the relation `a ≠ b` on two words, which the checker discharges itself at a call
 guarded by `a + b` (`neAt`). -/
@@ -1239,6 +1224,7 @@ noncomputable def chkL (X : Fx) : List Core.Stmt → CS → List Core.Atom → R
           else .fail
       | none => .fail
   | .ret vs :: _, st, P => bif retOk X vs st P then .done else .fail
+termination_by ss => sizeOf ss
 
 /-- The other arms of a `match`, each from its offset, ending as arm `0` does, `r`: at its join,
 or in the next chained `match`'s table jump. -/
@@ -1249,6 +1235,7 @@ noncomputable def chkArms (X : Fx) (r : Res) :
       | some st => chkL X a st [] == r
       | none => false) && chkArms X r as ts B bnd
   | _, _, _, _ => false
+termination_by as => sizeOf as
 
 /-- **A chained `match`**, entered from the previous one's arms by a table jump through slot
 `log fp[x]` into the arms `succ`: the `match` on the value in `fp[x]`, one arm per target, each
@@ -1278,6 +1265,7 @@ noncomputable def chainL (X : Fx) (x : ℕ) (succ : List ℕ) (B : Book) (ψ : T
           else .fail
       | _, _ => .fail
   | _, _ => .fail
+termination_by ss => sizeOf ss
 end
 
 /-! ## A function, by windows
@@ -1360,8 +1348,11 @@ noncomputable def winEnd (C : Cert) (i : ℕ) (idx : Trie Exec.Seg) (r : Res) : 
       | none => true)
   else r == .done
 
-/-- The frame cell of each core value: the windows' cells in order. -/
-def Cert.locs (C : Cert) : List ℕ := C.cells.flatten
+/-- The frame cell of each core value: the windows' cells in order, joined by the recursors (`Core.flatR`, a
+step a cell for the kernel, where `List.flatten` goes through its structural encoding). -/
+def Cert.locs (C : Cert) : List ℕ := Core.flatR C.cells
+
+theorem Cert.locs_eq (C : Cert) : C.locs = C.cells.flatten := Core.flatR_eq C.cells
 
 /-- Store the cells of `ps` into `t`. -/
 noncomputable def insTrie : List (ℕ × ℕ × ℕ) → Trie ℕ → Trie ℕ

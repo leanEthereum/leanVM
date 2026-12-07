@@ -9,10 +9,11 @@ module
 
 public import LeanVM.Protocol.Whir.Fast.NovelPoly
 public import LeanVM.Protocol.Whir.Fast.Wht
-import Mathlib.LinearAlgebra.Lagrange
 import Mathlib.Data.LawfulXor.Basic
 import LeanVM.ToMathlib.Array
 import LeanVM.ToMathlib.Nat
+public import LeanVM.Parameters.Field
+import Mathlib.Data.List.GetD
 
 /-!
 # The locator's values by the Walsh-Hadamard transform

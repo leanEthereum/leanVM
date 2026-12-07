@@ -7,8 +7,8 @@
 
 module
 
-public import ArkLib.Data.Finset.PairwiseIntersection
-public import Mathlib.Tactic
+import ArkLib.Data.Finset.PairwiseIntersection
+public import Mathlib.Data.Fintype.Card
 
 /-!
 # The Johnson count

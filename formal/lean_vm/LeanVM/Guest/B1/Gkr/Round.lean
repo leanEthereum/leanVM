@@ -8,10 +8,10 @@
 
 module
 
-public import LeanVM.Guest.B1.Gkr.Spec
 public import LeanVM.Guest.B1.Fs.Templates
 import LeanVM.Guest.B1.Tables.Basic
-import LeanVM.Guest.StmtsAppend
+public import LeanVM.Guest.StmtsAppend
+import Mathlib.Logic.Equiv.PartialEquiv
 
 /-!
 # One GKR round (`gkr_round`)
@@ -142,18 +142,6 @@ theorem holds_gkRoundN {B q : ℕ} {cur pt npt : V} {noff : ℕ} {claimV : V} {c
     rw [e39, e38, e37, e36, e35, e34, e33, e32, e31, e30, e29, e28, e27]
     simp only [polyEval, List.foldr, sumE, List.foldl, xs]
     ring
-
-/-- **One round** storing its challenge in its own row (`holds_gkRoundN`). -/
-theorem holds_gkRound {B q : ℕ} {cur pt claimV : V} {cap : List V}
-    (h : Stmt.HoldsList C rd σ (gkRoundT B q cur pt claimV cap) True kret) :
-    ∃ xs : List E, xs.length = 4 ∧ (∀ i < 4, LoadHolds rd (σ cur) (4 * q + i) (xs.getD i 0)) ∧
-      σ (.n (B + 12)) = ((⟨cap.map σ, []⟩ : Fs).absorbAll xs dsObserve).squeeze.1 ∧
-      ((List.range 5).map fun k ↦ σ (.n (B + 20 + k))) =
-        ((⟨cap.map σ, []⟩ : Fs).absorbAll xs dsObserve).squeeze.2.cap ∧
-      LoadHolds rd (σ pt) (42 + q) (σ (.n (B + 12))) ∧
-      ∃ e, LoadHolds rd (σ pt) q e ∧
-        σ (.n (B + 38)) = polyEval ((σ claimV + e * sumE xs) :: xs) (σ (.n (B + 12))) :=
-  holds_gkRoundN h
 
 end Sem
 

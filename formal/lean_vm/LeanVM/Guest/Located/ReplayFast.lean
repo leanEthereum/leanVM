@@ -9,9 +9,16 @@
 module
 
 public import LeanVM.Guest.Located.Replay
-public import LeanVM.Guest.B1.Main.Facts
+import LeanVM.Guest.B1.Main.Facts
 public import LeanVM.Protocol.Extraction.Fast.Lookup
 public import LeanVM.Protocol.Extraction.Fast.Address
+public import LeanVM.Guest.Fast.LogReaders
+public import LeanVM.Guest.B1.Main.Interface
+import LeanVM.Semantics.Lemmas
+import LeanVM.Parameters.Generator
+import Clean.Circuit.Basic
+import Std.Tactic.BVDecide.Normalize.Prop
+import Std.Tactic.BVDecide.Normalize.BitVec
 
 /-!
 # The replayed frame map, indexed
@@ -35,8 +42,8 @@ B1's `gLog` searches the `2^34` powers. Here:
 * **A discrete logarithm.** `DiscreteLogSpec dl`: `dl x = some n` exactly when `x = g^n`,
   `n < 2^64 − 1` (the order of `g`). Given one, `∃ e < n, g^e = x` is `dl x < n`
   (`exists_lt_gpow_iff`), so `preTestWith dl` (`preTestWith_eq`) and `gLogWith dl`
-  (`gLogWith_eq`) are `preTest` and `B1.Main.gLog`. The proved `discreteLog` plugs in by these
-  equations (`Guest/Fast/DiscreteLog.lean`).
+  (`Fast/LogReaders.lean`, `gLogWith_eq`) are `preTest` and `B1.Main.gLog`. The proved
+  `discreteLog` plugs in by these equations (`Guest/Fast/DiscreteLog.lean`).
 -/
 
 namespace LeanVM.Guest.Located
@@ -190,12 +197,6 @@ theorem memTestWith_eq (hdl : DiscreteLogSpec dl) : memTestWith dl = memTest := 
 theorem preTestWith_eq (hdl : DiscreteLogSpec dl) : preTestWith dl = preTest := by
   funext rd j fp
   rw [preTestWith, preTest, bndTestWith_eq hdl, memTestWith_eq hdl]
-
-/-- B1's exponent of a power of `g` below `2^34` (`B1.Main.gLog`), by the logarithm. -/
-def gLogWith (dl : K → Option ℕ) (x : E) : ℕ :=
-  match dl (x.limb 0) with
-  | some n => if n < 2 ^ 34 then n else 0
-  | none => 0
 
 /-- **By the logarithm, the exponent is `B1.Main.gLog`.** -/
 theorem gLogWith_eq (hdl : DiscreteLogSpec dl) : gLogWith dl = B1.Main.gLog := by

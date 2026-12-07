@@ -10,7 +10,10 @@ module
 
 public import LeanVM.Guest.B1.Whir.Flat
 public import LeanVM.Guest.B1.Opening.Residual
-public import LeanVM.Guest.B1.Opening.NovelSum
+import LeanVM.Guest.B1.Opening.NovelSum
+public import LeanVM.Guest.B1.Opening.FoldAlg
+import LeanVM.Guest.B1.Common.Basic
+import Mathlib.Data.List.GetD
 
 /-!
 # `residual_query` inline
@@ -34,7 +37,7 @@ at `hp·g^(ho + ·)`):
 namespace LeanVM.Guest.B1.Whir
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest LeanVM.Guest.B1
-open LeanVM.Guest.Value LeanVM.Protocol.Verifier
+open LeanVM.Protocol.Verifier
 
 @[expose] public section
 
@@ -111,7 +114,6 @@ theorem osResChain_sound {bd ro vo ncols : ℕ} {x : E} {D : ℕ → E}
         (by rw [Nat.add_sub_cancel]; exact hc)
         (by rw [hpe, min_eq_right (by omega), min_eq_right (by omega)]) hl hw hR
     · simp only [eq_false hlast, ↓reduceIte] at hok ⊢
-      rw [List.append_assoc] at hok
       obtain ⟨hc, hR⟩ := hstep _ hok
       rw [allOk_append] at hR
       obtain ⟨hB, hR⟩ := hR
@@ -296,7 +298,7 @@ theorem osResQuery_val {pos bd ro hp ho vo ncols nhs hbits k : ℕ} (hn : 1 ≤ 
           novelSum hsv (residualChain (osVals vo ncols) (σ (.n pos))) nhs hbits := by
   simp only [osResQuery] at hok ⊢
   simp only [allOk_append, allOk_cons, allOk_nil, and_true] at hok
-  obtain ⟨⟨⟨⟨c0, l1, a2⟩, hc⟩, hne⟩, hm⟩ := hok
+  obtain ⟨⟨c0, l1, a2⟩, hc, hne, hm⟩ := hok
   simp only [StmtOk, Atom.Holds] at c0 l1 a2 hm
   have hd0 : σ (.n (k + 1)) = D 0 := loadHolds_unique l1 (by simpa using hD 0 hn)
   obtain ⟨hch, hpr, hwl, hws⟩ := osResChain_sound (C := C) (x := σ (.n pos)) (vo := vo) hD ncols 1 pos

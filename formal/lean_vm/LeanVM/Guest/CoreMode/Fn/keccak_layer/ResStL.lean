@@ -6,15 +6,28 @@
 
 module
 
-public import LeanVM.Guest.CoreMode.Fn.verify_keccak.ResSt
-public import LeanVM.Guest.B1.KeccakGkr.LayerHolds
-public import LeanVM.Guest.B1.KeccakGkr.VkChain
+import LeanVM.Guest.CoreMode.Fn.verify_keccak.ResSt
+import LeanVM.Guest.B1.KeccakGkr.LayerHolds
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«keccak_layer__L»
-import LeanVM.Guest.Data.ValNames.«verify_keccak»
+import LeanVM.Guest.Data.ValNames.keccak_layer__L
+import LeanVM.Guest.Data.ValNames.verify_keccak
 import LeanVM.Guest.StmtsAppend
-public import LeanVM.Guest.B1.KeccakGkr.LayerCLift1
+import LeanVM.Guest.B1.KeccakGkr.LayerCLift1
 public import LeanVM.Guest.Data.NameStrings
+public import LeanVM.Guest.CoreMode.Fam.Down
+public import LeanVM.Guest.CoreMode.Fam.RefDefs
+public import LeanVM.Guest.B1.KeccakGkr.VkT
+import LeanVM.Guest.CoreMode.Gen.TermCallers
+import LeanVM.Guest.CoreMode.Fam.MonoChain
+import LeanVM.Guest.EndExecW
+import LeanVM.Guest.CoreMode.Fam.RefAll
+import LeanVM.Guest.B1.KeccakGkr.VkHolds
+import LeanVM.Guest.B1.KeccakGkr.VkBody
+import LeanVM.Guest.B1.KeccakGkr.LayerProof
+import LeanVM.Guest.B1.KeccakGkr.LayerSecB
+import LeanVM.Guest.B1.KeccakGkr.VkHead
+import LeanVM.Guest.B1.KeccakGkr.PackChain
+import Clean.Circuit.Explicit
 
 /-!
 # `keccak_layer`'s cursor
@@ -183,8 +196,7 @@ theorem layer_cur {first : ℕ} (hf : first < 2) {C : CallRel} (hC : CallRel.Le 
     (h : Stmt.HoldsList C rd σ body False kret) :
     σ (.n (layOff first + 807)) = σ (.n (valf% «keccak_layer» "cursor@1")) * gen ^ (48 + 2 * y) ∧
       ∃ ws, kret (ws ++ [σ (.n (valf% «keccak_layer» "cursor@1")) * gen ^ (84 + 2 * y)]) := by
-  subst hbd
-  rw [layerT_split, holdsList_append, holdsList_noRet _ (layA_noRet hf)] at h
+  rw [hbd, layerT_split, holdsList_append, holdsList_noRet _ (layA_noRet hf)] at h
   replace h := h.2
   rw [holdsList_append] at h
   obtain ⟨-, hrec0, -, hloopC, e727, -, hremC, h⟩ := packSetupT_holds h
@@ -308,8 +320,7 @@ theorem vk_curs {C : CallRel} (hC : CallRel.Le C (coreProgram.Rel rd)) {σ : Val
     {body : List Stmt} (hbd : body = vkT) (hb : Stmt.HoldsList C rd σ body False kret) :
     σ (.n (val% «verify_keccak» "step_g@2")) = gen ^ ((τ - 3) / krStep) ∧ σ (.n (val% «verify_keccak» "rem_g@3")) = gen ^ ((τ - 3) % krStep) ∧
       ∀ s < 12, σ (.n (vkCurV s)) = σ (.n (val% «verify_keccak» "cursor@1")) * gen ^ (1 + s * (84 + 2 * (τ - 3))) := by
-  subst hbd
-  rw [vkT, holdsList_append, holdsList_append, holdsList_append, holdsList_append, holdsList_append] at hb
+  rw [hbd, vkT, holdsList_append, holdsList_append, holdsList_append, holdsList_append, holdsList_append] at hb
   obtain ⟨-, -, h33, h47, -, -, -, -, -, -, -, -, hb⟩ := vkHeadT_holds hτ1 hτ2 htg hb
   rw [holdsList_noRet _ vkFirstT_noRet] at hb
   replace hb := hb.2
@@ -406,7 +417,7 @@ theorem layQ_step (hr : r.Ok) :
     interval_cases first <;> decide
   have hcal := List.all_eq_true.mp (Res.calls_sites (Res.termCallers_all fnI (List.mem_of_find?_eq_some hfI))
     hw c hc) _ hmem
-  have hnI := Da.fn_name_of_find hfI
+  have hnI := Program.id_of_find? hfI
   rw [hcf, hfL] at hcal
   simp only [bne_self_eq_false, Bool.false_or, Bool.or_eq_true, Bool.and_eq_true, beq_iff_eq] at hcal
   have hvk : fI = fn_idx% «verify_keccak» := by

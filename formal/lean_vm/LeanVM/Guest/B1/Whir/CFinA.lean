@@ -7,12 +7,8 @@
 
 module
 
-public import LeanVM.Guest.B1.Whir.CFinPt
-public import LeanVM.Guest.B1.Whir.CFinB
-public import LeanVM.Guest.B1.Whir.CFinRs
-public import LeanVM.Guest.B1.Whir.CFinO
 public import LeanVM.Guest.B1.Whir.FinishSound
-public import LeanVM.Guest.B1.Whir.RateCfg
+import Mathlib.Data.List.GetD
 
 /-!
 # The finish, honestly
@@ -66,10 +62,13 @@ def finZ (c : OsCfg) (G T : List E) (recs : List OsRec) (i : ℕ) : E :=
 def finSlow (c : OsCfg) (G T : List E) (recs : List OsRec) (i : ℕ) : E :=
   resSlow c (finLv c i) (finPos recs i) (finX G T recs i) (recs.getD i default).lam (finZ c G T recs i)
 
+/-- Non-final level `i`'s queries' rows' folds. -/
+def finFold (recs : List OsRec) (i : ℕ) : ℕ → E := fun k ↦ (recs.getD i default).folds.getD k 0
+
 /-- Non-final level `i`'s chains. -/
 def finRes (c : OsCfg) (G T : List E) (recs : List OsRec) (li : ℕ → E) (i : ℕ) : E × E :=
   resAll (finLv c i) (finD c G T recs i) (hsvOf (finLv c i) (recs.getD i default))
-    (finPos recs i) (li i)
+    (finPos recs i) (finFold recs i) (li i)
 
 /-- `point`: the rotated point, zero-padded. -/
 def finPtC (c : OsCfg) (G T : List E) : List E :=
@@ -132,9 +131,9 @@ structure FinStatic (c : OsCfg) (G T : List E) (recs : List OsRec) : Prop where
 from. -/
 structure FinMem (C : CallRel) (rd : Reader) (σ : Val) (c : OsCfg) (tch : ℕ) (G T : List E)
     (recs : List OsRec) (li : ℕ → E) (cl Y PT PT1 BD LS LA ICH : E) : Prop where
-  stored : ∀ i < c.yrLevel, RecStored rd σ i (finLv c i) (recs.getD i default)
-  mus : ∀ i < c.yrLevel, LoadHolds rd (σ (.n osMus)) i (li i)
-  fch : ∀ j (h : j < G.length), LoadHolds rd (σ (.n osFch)) j G[j]
+  stored : ∀ i < c.yrLevel, RecStored rd σ c i (finLv c i) (recs.getD i default)
+  mus : ∀ i < c.yrLevel, LoadHolds rd (σ (.n (osMus c))) i (li i)
+  fch : ∀ j (h : j < G.length), LoadHolds rd (σ (.n (osFch c))) j G[j]
   tchs : ReadsAt rd (σ (.n tch)) T
   pt : ReadsAt rd PT (finPtC c G T)
   pt1 : ReadsAt rd PT1 (finPt1C c G T)
@@ -142,13 +141,13 @@ structure FinMem (C : CallRel) (rd : Reader) (σ : Val) (c : OsCfg) (tch : ℕ) 
   ls : ReadsAt rd LS (finLsC c G T recs)
   la : ReadsAt rd LA (finLaC c G T recs)
   ich : ReadsAt rd ICH (finIchC c G T recs li cl)
-  ffm : C (foldFinalMsgName c.yrLog) [σ (.n osFmsg), σ (.n tch)] [Y]
+  ffm : C (foldFinalMsgName c.yrLog) [σ (.n (osFmsg c)), σ (.n tch)] [Y]
   res : ∀ i < c.yrLevel, C (osResidualName (finLv c i))
-    [σ (.n osQpos) * gen ^ (finLv c i).posOff, BD * gen ^ (i * ligColsCap),
-      σ (.n osHs) * gen ^ (i * hsStride), li i, gen ^ ((finLv c i).queries / resBatch),
+    [σ (.n (osQpos c)) * gen ^ (finLv c i).posOff, BD * gen ^ (i * ligColsCap),
+      σ (.n (osHs c)) * gen ^ (i * hsStride), li i, gen ^ ((finLv c i).queries / resBatch),
       gen ^ ((finLv c i).queries % resBatch)] [(finRes c G T recs li i).1, (finRes c G T recs li i).2]
   slow : ∀ i < c.yrLevel, C (osSlowName c (finLv c i))
-    [σ (.n osQpos) * gen ^ (finLv c i).posOff, σ (.n osFch) * gen ^ (finLv c i).resFoldOff,
+    [σ (.n (osQpos c)) * gen ^ (finLv c i).posOff, σ (.n (osFch c)) * gen ^ (finLv c i).resFoldOff,
       σ (.n tch), (recs.getD i default).lam, finZ c G T recs i, gen ^ ((finLv c i).queries / resBatch),
       gen ^ ((finLv c i).queries % resBatch)] [finSlow c G T recs i]
 
@@ -214,11 +213,11 @@ theorem finPt1C_length (c : OsCfg) {G T : List E} {recs : List OsRec} (hS : FinS
 
 /-- Non-final level `i`'s coordinate `t` is the word at its source. -/
 theorem finX_src {c : OsCfg} {tch : ℕ} {σ : Val} {rd : Reader} {G T : List E} {recs : List OsRec}
-    (hS : FinStatic c G T recs) (hfch : ∀ j (h : j < G.length), LoadHolds rd (σ (.n osFch)) j G[j])
+    (hS : FinStatic c G T recs) (hfch : ∀ j (h : j < G.length), LoadHolds rd (σ (.n (osFch c))) j G[j])
     (htch : ReadsAt rd (σ (.n tch)) T) {i : ℕ} (hi : i < c.yrLevel)
     (hrF : (recs.getD i default).F = (finLv c i).foldsOff + (finLv c i).folds) :
     ∀ t < (finLv c i).prefixLen + c.yrLog,
-      LoadHolds rd (σ (.n (coordSrc tch (finLv c i) t).1)) (coordSrc tch (finLv c i) t).2
+      LoadHolds rd (σ (.n (coordSrc c tch (finLv c i) t).1)) (coordSrc c tch (finLv c i) t).2
         (finX G T recs i t) := by
   intro t ht
   have hL := hS.lv i hi

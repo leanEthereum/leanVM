@@ -6,8 +6,11 @@
 
 module
 
-public import LeanVM.Guest.B1.Sig.CodewordComplete
-public import LeanVM.Guest.B1.Sig.KMsgComplete
+import LeanVM.Guest.B1.Sig.KMsgComplete
+public import LeanVM.Guest.B1.Sig.XmssScheme
+public import LeanVM.Guest.B1.Sig.SeqComplete
+import LeanVM.Guest.B1.Sig.Merkle
+import LeanVM.Guest.B1.Sig.WotsComplete
 
 /-!
 # A path level's hash, complete

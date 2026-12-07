@@ -7,13 +7,19 @@
 
 module
 
-public import LeanVM.Guest.B1.KeccakGkr.LayerCG
 public import LeanVM.Guest.B1.Tables.FlatAt
-public import LeanVM.Guest.Memory.UniformF
-public import LeanVM.Guest.Exact.Free
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«keccak_layer__L»
+import LeanVM.Guest.Data.ValNames.keccak_layer__L
 import LeanVM.Guest.StmtsAppend
+public import LeanVM.Guest.B1.KeccakGkr.LayerCF
+public import LeanVM.Guest.B1.KeccakGkr.LayerCB
+public import LeanVM.Guest.B1.KeccakGkr.LayerCA
+public import LeanVM.Guest.B1.KeccakGkr.StoreFacts
+public import LeanVM.Guest.Exact.Atoms
+import LeanVM.Guest.B1.KeccakGkr.LayerCG1
+import LeanVM.Guest.B1.KeccakGkr.LayerHolds
+import LeanVM.Guest.B1.KeccakGkr.LayerBody265
+import LeanVM.Guest.B1.KeccakGkr.LayerBody264
 
 /-!
 # A layer's placement facts
@@ -81,11 +87,11 @@ def dispB : Stmt → Bool
 
 /-- The pointers the body loads through, each with a bound on the offsets. -/
 def layerGroups (first : ℕ) : List (V × ℕ) :=
-  [(.n (valf% «keccak_layer» "cursor@1"), 48), (.n (valf% «keccak_layer» "claim"), 22), (.n (valf% «keccak_layer» "out"), 22), (.n (layOff first + 783), 77),
+  [(V.n (valf% «keccak_layer» "cursor@1"), 48), (.n (valf% «keccak_layer» "claim"), 22), (.n (valf% «keccak_layer» "out"), 22), (.n (layOff first + 783), 77),
     (.n (layOff first + 801), 67), (.n (layOff first + 807), 36),
     (.n (layOff first + 1240), 25), (.n (layOff first + 809), 11), (.n (tW first + 25), 25),
     (.n (topV (tW first) + 3), 7)] ++
-    if first = 1 then [] else [(.n (layOff first + 1241), 11)]
+    if first = 1 then [] else [(V.n (layOff first + 1241), 11)]
 
 /-- The pointers of the inlined `grind_check`'s table reads (`gcInline_ptrs_of_good`). -/
 def grindPtrs (first : ℕ) : List V :=

@@ -7,7 +7,7 @@
 
 module
 
-public import LeanVM.Prover.ExecuteHint
+import LeanVM.Prover.ExecuteHint
 public import LeanVM.Guest.Executor
 
 /-!

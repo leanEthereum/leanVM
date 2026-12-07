@@ -7,11 +7,18 @@
 
 module
 
-public import LeanVM.Guest.EndExecAFrame
-public import LeanVM.Guest.CoreMode.Fam.ResT
-public import LeanVM.Guest.CoreMode.Fam.Down
+import LeanVM.Guest.EndExecAFrame
+import LeanVM.Guest.CoreMode.Fam.ResT
+import LeanVM.Guest.CoreMode.Fam.Down
 public import LeanVM.Guest.Bridge.AllocFrDefs
-public import LeanVM.Guest.Bridge.AllocChk.All
+import LeanVM.Guest.Bridge.AllocChk.All
+public import LeanVM.Guest.EndExecAReady
+public import LeanVM.Guest.Memory.LoopPath
+import LeanVM.Guest.EndExecCAlign
+import LeanVM.Guest.Bridge.Pair
+import LeanVM.Guest.Bridge.FrameMap
+import LeanVM.Guest.B2C.FnIdx
+import Clean.Air.Verifier
 
 /-!
 # The callee frames' sizes
@@ -341,7 +348,7 @@ theorem chainB (hfs : ∀ f, 1 ≤ fs f) : ∀ (n : ℕ) {f : FnId} {σ : Val} {
     obtain ⟨p0, prest, c, i', es1, hps, -, hes, hi, hc⟩ := Res.loop_path hs hw hh
     subst hes
     rw [Res.loop_calls] at hk
-    have hname : fn.id = f := fn_name_of_find hf
+    have hname : fn.id = f := Program.id_of_find? hf
     have htk : fs f + Tree.totalKids fs kids + bufs.sum = (Memory.Tree.node f σ bufs kids).total fs :=
       (total_node f σ bufs kids).symm
     have h1 := hfs f

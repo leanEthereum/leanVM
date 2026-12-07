@@ -9,7 +9,8 @@ module
 
 public import LeanVM.Guest.B1.KeccakGkr.LayerT
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«keccak_layer__L»
+import LeanVM.Guest.Data.ValNames.keccak_layer__L
+import Mathlib.Logic.Equiv.PartialEquiv
 
 /-!
 # The pack rounds' records

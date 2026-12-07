@@ -80,7 +80,7 @@ noncomputable def sLayerOf (σ : Val) (V : FrameMap) (l : Sphincs.Layer) :
 
 /-- **The leanSPHINCS signature `verify_sig_lean_sphincs` checks**, read off its valuation `σ` and
 the frame map `V`. -/
-noncomputable def sphincsSigOf (σ : Val) (V : FrameMap) : Sphincs.Signature where
+noncomputable def sphincsSigOf (σ : Val) (V : FrameMap) : Sphincs.SignatureFields where
   randomizer := cellVal (σ sRand)
   forsOpening c := sForsOpeningOf σ c.val
   layers l := sLayerOf σ V l

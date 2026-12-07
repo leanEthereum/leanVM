@@ -173,7 +173,7 @@ abbrev startPop (x : E) : Pop := ("chain_starts", [x])
 
 theorem walkT_pops {W : WotsT} (hW : StepQuiet W) (σ : Val) (i : Nat) (slot : Nat → Nat) (stride d b : Nat) :
     FallPops rd σ (walkT W i slot stride d b) [startPop (σ (walkStartV slot d b))] := by
-  unfold walkT walkStartV
+  rw [walkT_def]; unfold walkStartV
   split
   · simpa [hintW, Atom.pops, Hint.pops, Dest.words] using FallPops.atom (rd := rd) (σ := σ)
       (.hint (.witness "chain_starts" (.stack [.n (slot 2)])))
@@ -181,15 +181,16 @@ theorem walkT_pops {W : WotsT} (hW : StepQuiet W) (σ : Val) (i : Nat) (slot : N
       (fallPops_quiet (rd := rd) σ (quiet_flatMap _ (fun j => hW _ _ _ _ _) _)).cons_atom
         (a := .hint (.witness "chain_starts" (.stack [.n b])))
 
-theorem walksT_pops {W : WotsT} (hW : StepQuiet W) (σ : Val) (slots : Nat → Nat → Nat) (first k stride : Nat) :
+theorem walksT_pops {W : WotsT} (hW : StepQuiet W) (σ : Val) (slots : Nat → Nat → Nat) (first k : Nat)
+    (stride : Nat → Nat) :
     ∀ m r b, FallPops rd σ (walksT W slots first k stride m r b).1 ((List.range m).map fun j =>
       startPop (σ (walkStartV (slots (r + j)) (k / 4 ^ (r + j) % 4) (walkBase stride k r j b))))
   | 0, _, _ => FallPops.nil
   | m + 1, r, b => by
-      simp only [walksT]
+      simp only [walksT_succ]
       rw [List.range_succ_eq_map, List.map_cons, List.map_map, ← List.singleton_append]
-      refine (walkT_pops hW σ _ _ stride _ b).append ?_
-      convert walksT_pops hW σ slots first k stride m (r + 1) (b + walkSize stride (k / 4 ^ r % 4)) using 2
+      refine (walkT_pops hW σ _ _ (stride r) _ b).append ?_
+      convert walksT_pops hW σ slots first k stride m (r + 1) (b + walkSize (stride r) (k / 4 ^ r % 4)) using 2
       funext j
       simp only [Function.comp_apply, walkBase, show r + (j + 1) = r + 1 + j by omega]
 
@@ -197,8 +198,8 @@ theorem walksT_pops {W : WotsT} (hW : StepQuiet W) (σ : Val) (slots : Nat → N
 theorem armT_pops {W : WotsT} (hW : StepQuiet W) (σ : Val) (slots : Nat → Nat → Nat) (first n : Nat)
     (fold : Bool) (prodIn encIn prodOut encOut : V) (k b : Nat) :
     FallPops rd σ (armT W slots first n fold prodIn encIn prodOut encOut k b).1
-      ((List.range n).map fun t => startPop (σ (armStart W slots fold k b t))) := by
-  have hw := walksT_pops (rd := rd) hW σ slots first k (if k = 0 then W.size + 1 else W.size) n 0 b
+      ((List.range n).map fun t => startPop (σ (armStart W slots first fold k b t))) := by
+  have hw := walksT_pops (rd := rd) hW σ slots first k (armStride W first k) n 0 b
   simp only [Nat.zero_add] at hw
   rw [← List.append_nil ((List.range n).map _)]
   unfold armT armStart

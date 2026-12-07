@@ -6,13 +6,13 @@
 
 module
 
-public import LeanVM.Guest.CoreMode.CoreRes
 public meta import LeanVM.Guest.CoreRef
 public import LeanVM.Guest.GuestConst
 import LeanVM.Guest.Data.Consts
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«da_pad»
+import LeanVM.Guest.Data.ValNames.da_pad
 public import LeanVM.Guest.Data.NameStrings
+public import LeanVM.Guest.CoreMode.HeapCSig
 
 namespace LeanVM.Guest.CoreMode
 

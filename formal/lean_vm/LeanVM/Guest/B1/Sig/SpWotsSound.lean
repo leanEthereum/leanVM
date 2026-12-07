@@ -11,11 +11,11 @@ module
 
 public import LeanVM.Guest.Pack.sp_wots.Core
 public import LeanVM.Guest.B1.Sig.SpWotsGroups
-public import LeanVM.Guest.B1.Sig.XmssCore
 import LeanVM.Guest.Fast.SpWots
 import LeanVM.Guest.B1.Sig.SpWotsLinksAll
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«sp_wots»
+import LeanVM.Guest.Data.ValNames.sp_wots
+import LeanVM.Guest.Fast.SpWotsTablesCheck
 
 /-!
 # `sp_wots`, sound
@@ -61,7 +61,7 @@ theorem sp_wots_sound_cells {rets : List E}
   have mem : ∀ p < 22, ∀ k < 4 ^ spN p, ∀ r < spN p,
       (spSel.getD p 0 + offAt (spTabOf p) r k, spStartN (3 * p + r) k) ∈ spPositions :=
     fun p hp k hk r hr => by
-      simp only [spPositions, List.mem_flatMap, List.mem_cons, List.mem_map, List.mem_range]
+      simp only [spPositions, offAtR_eq, List.mem_flatMap, List.mem_cons, List.mem_map, List.mem_range]
       exact ⟨p, hp, .inr ⟨k, hk, r, hr, rfl⟩⟩
   have hsel : ∀ p < 22, σ (.n (spSel.getD p 0)) = ρ (.group p) := fun p hp =>
     (hpos (spSel.getD p 0, .group p)

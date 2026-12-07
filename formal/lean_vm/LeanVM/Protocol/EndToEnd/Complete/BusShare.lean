@@ -9,8 +9,11 @@
 module
 
 public import LeanVM.Protocol.EndToEnd.Complete.BusFramework
-public import LeanVM.Protocol.Keccak.Multilinear
+import LeanVM.Protocol.Keccak.Multilinear
 import LeanVM.ToMathlib.Finset
+public import LeanVM.Protocol.EndToEnd.Complete.Sumcheck
+public import LeanVM.Protocol.Whir.Complete.Tables
+import LeanVM.Protocol.Verifier.EqKernel
 
 /-!
 # The bytecode's share

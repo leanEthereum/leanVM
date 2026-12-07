@@ -1,4 +1,7 @@
 import LeanVMTests.Guest.CoreDataCheck
+import LeanVMTests.Guest.DiscreteLog
+import LeanVMTests.Guest.Hints
+import LeanVMTests.Guest.OpcodeCounts
 import LeanVMTests.Protocol.EndToEnd.Front.Layout
 import LeanVMTests.Prover.Whir
 
@@ -6,7 +9,8 @@ import LeanVMTests.Prover.Whir
 # `test-runs`: the tests' runs, compiled
 
 `lake exe test-runs` evaluates the checks too slow for the interpreter (`LeanVMTests/Runs.lean`):
-toy protocol and prover runs, the guest's core data against its expansion.
+toy protocol and prover runs, the discrete logarithm, the honest hint generator, the guest's opcode
+counts, the guest's core data against its expansion.
 Their inputs and expected values stay in their test modules; this lists them. They run on a few
 threads, each printed with its time; `test-runs NAME…` runs those whose name contains a `NAME`.
 Run it under `lake env` (as `lake exe` does): the core data is read from its `.olean`. The exit
@@ -15,8 +19,11 @@ code is `0` when every run passes.
 
 open Lean LeanVMTests
 
-/-- Every module's runs, by module. -/
+/-- Every list of runs, by its namespace under `LeanVMTests`. -/
 def modules : List (String × Runs) := [
+  ("Guest.DiscreteLog", Guest.DiscreteLog.runs),
+  ("Guest.Hints", Guest.Hints.runs),
+  ("Guest.OpcodeCounts", Guest.OpcodeCounts.runs),
   ("Protocol.EndToEnd.Front.Layout", Protocol.EndToEnd.Front.Layout.runs),
   ("Prover.Keccak", Prover.Keccak.runs),
   ("Prover.Whir", Prover.Whir.runs)]

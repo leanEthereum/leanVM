@@ -2,7 +2,7 @@ module
 
 public import LeanVM.Ram.End.Budget
 public import LeanVM.Guest.DecodeBounds
-public import LeanVM.Ram.Side
+import LeanVM.Ram.Side
 
 /-!
 # The guest decoder's end theorem on the RAM

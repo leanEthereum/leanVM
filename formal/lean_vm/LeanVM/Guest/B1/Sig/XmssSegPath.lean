@@ -11,6 +11,10 @@ module
 
 public import LeanVM.Guest.B1.Sig.XmssSegT
 public import LeanVM.Guest.B1.Sig.Merkle
+import LeanVM.Guest.ValRef
+import LeanVM.Guest.Data.ValNames.main_loop2
+public import LeanVM.Guest.B1.Sig.Codeword
+import LeanVM.Guest.B1.Sig.WotsSound
 
 /-!
 # A window of the path, sound
@@ -20,7 +24,8 @@ public import LeanVM.Guest.B1.Sig.Merkle
 * `lxLevelsT_sound`: the eight levels are `mFold` over the level addresses (`lxAtF`), bits
   (`lxBitF`) and siblings (`lxSibF`), the levels `lxStride` apart, the last writing `out`;
 * `lxArmBase`: where arm `k` of a window starts; `lxArmsT_getElem`;
-* `lxWindowT_sound`: the window's dispatch takes an arm `k < 256`: its pin (`LxPin`) and its fold.
+* `lxWindowT_sound`: the window's dispatch takes an arm `k < 256`: its pin (`LxPin`) and its fold;
+* `sKw`, `LxWinOK`, `lxWindowsT_sound`: windows back to back, each by the arm its selector names.
 -/
 
 namespace LeanVM.Guest.B1.Sig
@@ -186,7 +191,7 @@ theorem lxArmT_pin {w k : Nat} {cur : V} {outO : Option Nat} {b : Nat}
   unfold LxPin
   by_cases hw : w + 1 = 4
   · simp only [hw, ↓reduceIte] at h ⊢
-    have e : σ (.n (67 + w)) = word k 0 := h.right.atom (a := .const (.n (67 + w)) _) (by simp [cst])
+    have e : σ (.n ((val% «main_loop2» "his[0]") + w)) = word k 0 := h.right.atom (a := .const (.n ((val% «main_loop2» "his[0]") + w)) _) (by simp [cst])
     rw [sHis, e, word_eq_eOfNat]
   · by_cases hk : k = 0
     · subst hk
@@ -290,6 +295,46 @@ theorem lxWindowT_sound (hpad : PadOK σ sLxPad) {w : Nat} {cur : V} {b : Nat} {
     simp only [↓reduceIte, Option.getD_none, lxArmB, lxOut0, lxStride]
     split <;> omega
   · simp [h0]
+
+/-! ## Windows back to back -/
+
+/-- The arm window `w`'s dispatch takes: its selector's exponent. -/
+noncomputable def sKw (σ : Val) (w : Nat) : Nat := logG (σ (sWin w)) 256
+
+theorem sKw_lt (σ : Val) (w : Nat) : sKw σ w < 256 := logG_lt _ (by norm_num)
+
+/-- What window `w` establishes, from the base and the node `at_` and with its `out` at `out`: the
+pin of its arm `sKw σ w`, and `out` the fold of the arm's eight levels over the node. -/
+def LxWinOK (σ : Val) (w : Nat) (at_ : Nat × V) (out : V) : Prop :=
+  LxPin σ w (sKw σ w) ∧ σ out = mFold (σ sLxPP) (lxAtF σ w (sKw σ w)) (lxBitF (sKw σ w))
+    (lxSibF σ w (lxArmB w 0 (sKw σ w) (at_.1 + 5))) 8 0 (σ at_.2)
+
+theorem lxWindowsT_snd : ∀ (m w : Nat) (cur : V) (b : Nat),
+    (lxWindowsT m w cur b).2 = lxWinIn m w cur b
+  | 0, _, _, _ => rfl
+  | m + 1, w, cur, b => by
+      simp only [lxWindowsT, lxWinIn]
+      exact lxWindowsT_snd m (w + 1) _ _
+
+/-- **Windows `w ..< w + m` of the path, sound**: each takes the arm its selector names, pins its
+shift and folds its eight levels over the node before. -/
+theorem lxWindowsT_sound (hpad : PadOK σ sLxPad) {rest : List Stmt} {next : Prop} :
+    ∀ (m w : Nat) (cur : V) (b : Nat),
+      Stmt.HoldsList C rd σ ((lxWindowsT m w cur b).1 ++ rest) next kret →
+      Stmt.HoldsList C rd σ rest next kret ∧
+        ∀ j < m, LxWinOK σ (w + j) (lxWinIn j w cur b) (lxWinIn (j + 1) w cur b).2
+  | 0, _, _, _, h => ⟨h, fun j hj => absurd hj (by omega)⟩
+  | m + 1, w, cur, b, h => by
+      simp only [lxWindowsT, List.append_assoc] at h
+      obtain ⟨h1, k, hk, hx, hpin, hout⟩ := lxWindowT_sound hpad h
+      have ek : sKw σ w = k := logG_eq hk (by norm_num) hx
+      subst ek
+      obtain ⟨h2, hw⟩ := lxWindowsT_sound hpad m (w + 1) _ _ h1
+      refine ⟨h2, fun j hj => ?_⟩
+      rcases j with _ | j
+      · exact ⟨hpin, hout⟩
+      · have := hw j (by omega)
+        rwa [show w + 1 + j = w + (j + 1) by omega] at this
 
 end
 end LeanVM.Guest.B1.Sig

@@ -6,11 +6,11 @@
 
 module
 
-public import LeanVM.Guest.CoreMode.CoreRes
 public meta import LeanVM.Guest.CoreRef
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«verify_sub»
+import LeanVM.Guest.Data.ValNames.verify_sub
 public import LeanVM.Guest.Data.NameStrings
+public import LeanVM.Guest.CoreMode.HeapCSig
 
 namespace LeanVM.Guest.CoreMode
 
@@ -35,7 +35,7 @@ def vsLes : List (ℕ × ℕ × ℕ) :=
   [(val% «verify_sub» "kb[7]", val% «verify_sub» "g_zc_n", 0), (val% «verify_sub» "tau_keccak_g", val% «verify_sub» "g_zc_n", 0),
     (val% «verify_sub» "gmv", val% «verify_sub» "size_sel", 20)]
 
-/-- `verify_sub`'s cursors in its stream `[stream]·[0, 8192)`, each with room for `207` words. -/
+/-- `verify_sub`'s cursors in its stream `[stream]·[0, 8192)`, each with room for `208` words. -/
 def vsCurs : List ℕ := [val% «verify_sub» "cursor@2", val% «verify_sub» "cursor@3", val% «verify_sub» "cursor@4"]
 
 /-- **An index as `verify_sub`'s value times `g^c`**: the value (a product of `vsMuls` naming it) and `c`. -/
@@ -63,13 +63,13 @@ def vsLt (a b : CIdx) : Bool :=
   | _, _ => false
 
 /-- **`verify_sub`'s exponent family**: an order its bounds decide
-(`vsLt`), a read `c < 207` words past a cursor inside its stream, either under branch conditions (`EndExec.vsExp_inst`). -/
+(`vsLt`), a read `c < 208` words past a cursor inside its stream, either under branch conditions (`EndExec.vsExp_inst`). -/
 def vsExp (fn : Fn) : CRes → Bool
   | .lt a b => fn.id == fn_idx% «verify_sub» && vsLt a b
   | .sub c q => fn.id == fn_idx% «verify_sub» && decide (q = ⟨⟨[(val% «verify_sub» "stream", 1)], 0⟩, 1, .num 0, .num 8192⟩) &&
       (match c.bases with
         | [(x, 1)] => vsCurs.contains x
-        | _ => false) && decide (c.off < 207)
+        | _ => false) && decide (c.off < 208)
   | .under _ r => vsExp fn r
   | _ => false
 

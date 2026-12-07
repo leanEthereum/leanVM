@@ -26,7 +26,7 @@ const
   LeanPqPublicKeyLen* = 32
   LeanPqSeedLen* = 32
   XmssSecretKeyLen* = 32
-  XmssSignatureLen* = 2404
+  XmssSignatureLen* = 1556
   SphincsSecretKeyLen* = 32
   SphincsSignatureLen* = 7740
   VrfRootLen* = 32
@@ -88,7 +88,7 @@ type
 
 # The native records are these objects' bytes, so slices of them pass to the bridge as they are.
 static:
-  doAssert sizeof(XmssSignedMessage) == 2468
+  doAssert sizeof(XmssSignedMessage) == 1620
   doAssert sizeof(SphincsSignedMessage) == 7804
   doAssert sizeof(LeanPqClaim) == 64
 
@@ -203,7 +203,9 @@ func nativeHandle(aggregate: LeanPqAggregate): Result[ptr LpqAggregate, string] 
 ##############################################################
 
 proc generate*(T: type XmssSecretKey): Result[XmssSecretKey, string] =
-  ## A fresh key from the operating system's randomness.
+  ## A fresh key from the operating system's randomness. Hashes all `2^32` one-time keys, about
+  ## `233 * 2^32` Keccak permutations: keep its cache (`cacheToBytes`) to load it with
+  ## `fromCacheBytes`.
   var handle: ptr LpqXmssSecretKey
   ? check(lpqXmssSecretKeyGenerate(addr handle))
   if handle.isNil:
@@ -211,7 +213,8 @@ proc generate*(T: type XmssSecretKey): Result[XmssSecretKey, string] =
   ok(XmssSecretKey(handle: handle))
 
 proc fromBytes*(T: type XmssSecretKey, bytes: openArray[byte]): Result[XmssSecretKey, string] =
-  ## Restores a key from `toBytes`: its 32-byte seed.
+  ## The specification's key from its 32-byte seed, which is all `toBytes` returns. As slow as
+  ## `generate`. A pruned key is restored by `fromSeedPruned` with its range, or from its cache.
   var handle: ptr LpqXmssSecretKey
   ? check(lpqXmssSecretKeyFromBytes(bytesPtr(bytes), csize_t(bytes.len), addr handle))
   if handle.isNil:
@@ -219,14 +222,26 @@ proc fromBytes*(T: type XmssSecretKey, bytes: openArray[byte]): Result[XmssSecre
   ok(XmssSecretKey(handle: handle))
 
 proc fromSeed*(T: type XmssSecretKey, seed: LeanPqSeed): Result[XmssSecretKey, string] =
-  ## The seed is the key's entire secret material: never derive another key from it.
+  ## The seed is the key's entire secret material: never derive another key from it. As slow as
+  ## `generate`.
   XmssSecretKey.fromBytes(seed)
+
+proc fromSeedPruned*(
+    T: type XmssSecretKey, seed: LeanPqSeed, first, last: uint32
+): Result[XmssSecretKey, string] =
+  ## A key over the leaf indices `first .. last` only, for testnets and custom setups: its public
+  ## key is not the specification's, so keep the range with the seed. Fails if `first > last`.
+  var handle: ptr LpqXmssSecretKey
+  ? check(lpqXmssSecretKeyFromSeedPruned(addr seed[0], csize_t(seed.len), first, last, addr handle))
+  if handle.isNil:
+    return err("native leanXMSS secret key is null")
+  ok(XmssSecretKey(handle: handle))
 
 proc fromCacheBytes*(
     T: type XmssSecretKey, seed: LeanPqSeed, publicKey: XmssPublicKey, cache: openArray[byte]
 ): Result[XmssSecretKey, string] =
-  ## Loads a key from its seed, its public key and the bytes of `cacheToBytes`, building no
-  ## tree. The cache is checked against the public key.
+  ## Loads a key, pruned or not, from its seed, its public key and the bytes of `cacheToBytes`,
+  ## building no tree. The cache is checked against the public key.
   var handle: ptr LpqXmssSecretKey
   ? check(lpqXmssSecretKeyFromCacheBytes(
     bytesPtr(seed), csize_t(seed.len),
@@ -244,7 +259,8 @@ proc toBytes*(key: XmssSecretKey): Result[array[XmssSecretKeyLen, byte], string]
   takeArray[XmssSecretKeyLen](buffer, "leanXMSS secret key")
 
 proc cacheToBytes*(key: XmssSecretKey): Result[seq[byte], string] =
-  ## The trees the key holds, without any secret.
+  ## The key's cache, without any secret: its range, then the lowest level of its tree it stores
+  ## (64 MiB for the specification's key).
   let handle = ? key.nativeHandle()
   var buffer: LpqBuffer
   ? check(lpqXmssSecretKeyCacheToBytes(handle, addr buffer))
@@ -256,22 +272,17 @@ proc publicKey*(key: XmssSecretKey): Result[XmssPublicKey, string] =
   ? check(lpqXmssSecretKeyPublicKey(handle, addr buffer))
   takeArray[LeanPqPublicKeyLen](buffer, "leanXMSS public key")
 
-proc prepare*(key: XmssSecretKey, leafIndex: uint32): Result[void, string] =
-  ## Builds the bottom tree `leafIndex` falls in ahead of signing there.
+proc leafIndices*(key: XmssSecretKey): Result[Slice[uint32], string] =
+  ## The leaf indices the key signs at, both ends included: every one unless pruned.
   let handle = ? key.nativeHandle()
-  check(lpqXmssSecretKeyPrepare(handle, leafIndex))
-
-proc setBottomTreeCacheSize*(key: XmssSecretKey, size: int): Result[void, string] =
-  ## Sets how many recently used bottom trees the key caches, 8 by default.
-  if size < 0:
-    return err("size must not be negative")
-  let handle = ? key.nativeHandle()
-  check(lpqXmssSecretKeySetBottomTreeCacheSize(handle, csize_t(size)))
+  var first, last: uint32
+  ? check(lpqXmssSecretKeyLeafIndices(handle, addr first, addr last))
+  ok(first .. last)
 
 proc sign*(
     key: XmssSecretKey, message: LeanPqMessage, leafIndex: uint32
 ): Result[XmssSignature, string] =
-  ## Never sign two different messages at the same `leafIndex`.
+  ## Never sign two different messages at the same `leafIndex`. Fails outside the key's range.
   let handle = ? key.nativeHandle()
   var buffer: LpqBuffer
   ? check(lpqXmssSecretKeySign(
@@ -431,6 +442,10 @@ proc vrfVerify*(root: VrfRoot, slot: uint64, proof: VrfProof): bool =
 proc leanPqProtocolVersion*(): uint32 =
   ## Proofs and signatures are compatible only between builds with the same protocol version.
   lpqProtocolVersion()
+
+proc leanPqSetLowMemory*(on: bool) =
+  ## When `on`, lower peak memory, slower proving. Off by default.
+  lpqSetLowMemory(int32(on))
 
 proc leanPqSetup*(threads: int): Result[void, string] =
   ## Starts the prover on `threads` threads (0: one per physical core). Fails if the prover already runs

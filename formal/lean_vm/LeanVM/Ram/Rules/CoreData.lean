@@ -1,6 +1,9 @@
 module
 
-public import LeanVM.Ram.Rules.Kit
+import LeanVM.Ram.Rules.Kit
+public import LeanVM.Ram.Runs
+import LeanVM.Ram.Code.Data
+import LeanVM.Ram.Repr
 
 /-!
 # Core rules: leaves, lists, constructors, fields, closures, `let`, `case`

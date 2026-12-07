@@ -1,18 +1,13 @@
 /-
   LeanVM.Guest.Exact.FreeSpWots
 
-  `sp_wots` is exact for free: its body, checked by pieces, has no computed hint and no call.
+  `sp_wots` is exact for free: its body has no computed hint and no call, by one kernel walk.
 -/
 
 module
 
 public import LeanVM.Guest.Exact.Free
 public import LeanVM.Guest.CoreRef
-public import LeanVM.Guest.CoreIds
-import LeanVM.Guest.Exact.SpWots.C0a
-import LeanVM.Guest.Exact.SpWots.C0b
-import LeanVM.Guest.Exact.SpWots.C0c
-import LeanVM.Guest.Exact.SpWots.C1
 public import LeanVM.Guest.Data.NameStrings
 
 namespace LeanVM.Guest.Memory
@@ -21,19 +16,15 @@ open LeanVM.Guest.Core
 
 public section
 
+/-- `sp_wots`' body has no computed hint and no call, by the kernel. -/
+theorem sp_wots_atomsCallees :
+    Stmt.atomsCalleesR (fun a => !isComputed a) (fun _ => false) (fn% «sp_wots»).body = true := by
+  decide +kernel
+
 theorem sp_wots_exactFree : ExactFreeG fn_idx% «sp_wots» := by
-  have hb : (fn% «sp_wots»).body = Fn.«sp_wots».core.c0.take 51 ++ ((Fn.«sp_wots».core.c0.drop 51).take 40 ++
-      Fn.«sp_wots».core.c0.drop 91) ++ Fn.«sp_wots».core.c1 := by
-    rw [show Fn.«sp_wots».core.c0.drop 91 = (Fn.«sp_wots».core.c0.drop 51).drop 40 by rw [List.drop_drop],
-      List.take_append_drop, List.take_append_drop]
-    show Fn.«sp_wots».core.body = _
-    rw [core_eq% «sp_wots» body, Core.flatR_eq]
-    simp only [List.flatten_cons, List.flatten_nil, List.append_nil]
-  refine exactFreeG_of_atoms (j := idx% «sp_wots») rfl rfl ?_ (fun g hg => ?_) (by decide +kernel)
-  · rw [hb, Stmt.atomsAll_append, Stmt.atomsAll_append, Stmt.atomsAll_append, sp_wots_c0a.1, sp_wots_c0b.1,
-      sp_wots_c0c.1, sp_wots_c1.1]; rfl
-  · rw [hb, Stmt.blockCallees_append, Stmt.blockCallees_append, Stmt.blockCallees_append, sp_wots_c0a.2,
-      sp_wots_c0b.2, sp_wots_c0c.2, sp_wots_c1.2] at hg; simp at hg
+  have hb := Stmt.atomsCalleesR_spec _ sp_wots_atomsCallees
+  refine exactFreeG_of_atoms (j := idx% «sp_wots») rfl rfl hb.1 (fun g hg => ?_) (by decide +kernel)
+  simpa using List.all_eq_true.mp hb.2 g hg
 
 end
 end LeanVM.Guest.Memory

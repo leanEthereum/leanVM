@@ -8,6 +8,10 @@
 module
 
 public import LeanVM.Guest.CoreMode.CoreSlot
+import LeanVM.Guest.CoreMode.HeapCRun
+import LeanVM.Guest.Mode.SoundOp
+import LeanVM.Semantics.Lemmas
+import LeanVM.Parameters.Field
 
 /-!
 # Exponent bounds and pointer runs

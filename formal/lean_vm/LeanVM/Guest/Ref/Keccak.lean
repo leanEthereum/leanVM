@@ -57,7 +57,7 @@ def spongeIn (st : Nat → Nat → Tm X) (P : List (Tm X)) (b : Nat) : List (Tm 
   Bool.rec
     ((List.range 13).map fun c =>
       if c < 9 then addCell (st b c) (P.getD (17 * b / 2 + c) (.const 0)) else st b c)
-    ((P ++ List.replicate 9 (Tm.const 0)).take 9 ++ List.replicate 4 (Tm.const 0))
+    (appR ((appR P (List.replicate 9 (Tm.const 0))).take 9) (List.replicate 4 (Tm.const 0)))
     (Nat.beq b 0)
 
 theorem spongeIn_eq (st : Nat → Nat → Tm X) (P : List (Tm X)) (b : Nat) :
@@ -67,9 +67,9 @@ theorem spongeIn_eq (st : Nat → Nat → Tm X) (P : List (Tm X)) (b : Nat) :
   cases b with
   | succ b => simp [spongeIn]; rfl
   | zero =>
-    refine List.ext_getElem (by simp [spongeIn]) fun i h1 h2 => ?_
+    refine List.ext_getElem (by simp [spongeIn, appR_eq]) fun i h1 h2 => ?_
     simp only [List.length_map, List.length_range] at h2
-    simp only [spongeIn, Nat.beq_refl, List.getElem_map, List.getElem_range, ite_true,
+    simp only [spongeIn, appR_eq, Nat.beq_refl, List.getElem_map, List.getElem_range, ite_true,
       List.getD_eq_getElem?_getD]
     by_cases h9 : i < 9
     · simp only [h9, ite_true]
@@ -86,7 +86,7 @@ The padding is a function of `m` alone, so the kernel evaluates it once per leng
 def sponge (st : Nat → Nat → Tm X) (msg : List (Tm X)) (m : Nat) (out : List (Tm X)) :
     List (Cmd X) :=
   unroll 0 (blocks m) fun b =>
-    [.keccak (spongeIn st (msg ++ (padTail m).map Tm.const) b)
+    [.keccak (spongeIn st (appR msg ((padTail m).map Tm.const)) b)
       (if b + 1 = blocks m then out else (List.range 13).map (st (b + 1)))
       (inLayout b) (outLayout (blocks m) b)]
 
@@ -193,7 +193,7 @@ theorem satList_sponge {rd : Reader} {ρ : X → E} (st : Nat → Nat → Tm X) 
           [(digestHalves (keccak256 (cellsBytes (msg.map (Tm.eval ρ))))).1,
             (digestHalves (keccak256 (cellsBytes (msg.map (Tm.eval ρ))))).2].take out.length := by
   subst hm
-  simp only [sponge, Cmd.satList_unroll, Cmd.satList_cons, Cmd.satList_nil, and_true, Cmd.Sat,
+  simp only [sponge, appR_eq, Cmd.satList_unroll, Cmd.satList_cons, Cmd.satList_nil, and_true, Cmd.Sat,
     KeccakWords, List.length_map, length_spongeIn, true_and, zero_le, forall_const]
   have hd := spongeSt_digest (msg.map (Tm.eval ρ))
   rw [List.length_map] at hd

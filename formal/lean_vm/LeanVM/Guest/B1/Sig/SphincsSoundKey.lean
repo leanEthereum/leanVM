@@ -9,8 +9,9 @@
 module
 
 public import LeanVM.Guest.B1.Sig.SphincsSoundFors
-public import LeanVM.Guest.B1.Sig.SphincsSoundAddrs
 public import LeanVM.Guest.B1.Sig.SphincsSig
+public import LeanVM.Guest.B1.Sig.SphincsSoundDigest
+import LeanVM.Guest.B1.Sig.SphincsHash
 
 /-!
 # The FORS key, sound

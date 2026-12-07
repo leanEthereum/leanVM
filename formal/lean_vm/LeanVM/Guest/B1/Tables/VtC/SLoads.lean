@@ -8,9 +8,11 @@
 module
 
 public import LeanVM.Guest.B1.Tables.VtC.SAll
-public import LeanVM.Guest.B1.Tables.VtC.InBuf
+import LeanVM.Guest.B1.Tables.VtC.InBuf
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«verify_tables»
+import LeanVM.Guest.Data.ValNames.verify_tables
+import Mathlib.Data.List.GetD
+import Mathlib.Logic.Equiv.PartialEquiv
 
 /-!
 # The loads of statements `0 ..< block_index_mle`

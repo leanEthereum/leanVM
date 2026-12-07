@@ -7,7 +7,9 @@
 
 module
 
-public import LeanVM.Guest.CoreMode.HeapLocRows
+import LeanVM.Guest.CoreMode.HeapLocRows
+public import LeanVM.Guest.CoreMode.HeapLocItem
+public import LeanVM.Guest.CoreMode.HeapLocFrame
 
 /-!
 # Signature cells at a site
@@ -113,7 +115,7 @@ theorem sigCellX_cases {sl : ℕ → Option (ℕ × ℕ)} {cc : CCell} {lv v off
       exact .inl ⟨beq_t h2, blt_t ho, f :: l, List.cons_ne_nil _ _, hf, rfl⟩
     · cases h
   · obtain ⟨hs, h⟩ := kif_some h
-    exact .inr ⟨beq_f h2, hs, h.symm⟩
+    exact .inr ⟨beq_f h2, sigCellK_eq ▸ hs, h.symm⟩
 
 /-- A signature cell's item names a cell (`lv` 0, 1) or a product (`lv = 2`). -/
 theorem sigCellX_lv {sl : ℕ → Option (ℕ × ℕ)} {cc : CCell} {lv v off c : ℕ} {nx e : Ex}

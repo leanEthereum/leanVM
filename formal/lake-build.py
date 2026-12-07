@@ -45,6 +45,9 @@ in Lake's traces and the build directory is separate, so a dev `.olean` never sa
 Outside CI, the run turns on Lake's local artifact cache (`LAKE_ARTIFACT_CACHE`, `LAKE_RESTORE_ARTIFACTS`, unless set):
 every module's build products are stored by their trace's hash, in the toolchain's directory or `LAKE_CACHE_DIR`, so
 other clones of the repository and a return to an earlier branch reuse them instead of rebuilding.
+
+With `LAKE_BUILD_PROFILE_DIR`, write a TSV per Lake invocation containing only its successful module builds.
+An instruction count of zero in this table means it was not measured.
 """
 
 from __future__ import annotations
@@ -230,9 +233,10 @@ def read_table(path: Path) -> dict[str, list[float]]:
     return table
 
 
-def write_table(path: Path, table: dict[str, list[float]]) -> None:
-    rows = (f"{m}\t{w:.1f}\t{c:.1f}\t{r:.0f}\t{a:.0f}\t{i:.1f}\n" for m, (w, c, r, a, i) in sorted(table.items()))
-    path.write_text(HEADER + "".join(rows), encoding="utf-8")
+def write_table(path: Path, table: dict[str, list[float]], *, notes: str = "", instruction_digits: int = 1) -> None:
+    rows = (f"{m}\t{w:.1f}\t{c:.1f}\t{r:.0f}\t{a:.0f}\t{i:.{instruction_digits}f}\n"
+            for m, (w, c, r, a, i) in sorted(table.items()))
+    path.write_text(notes + HEADER + "".join(rows), encoding="utf-8")
 
 
 def seed_rows(pkg: Path, table: dict[str, list[float]]) -> dict[str, list[float]]:
@@ -419,6 +423,7 @@ class Scheduler:
                  keep_going: bool = False) -> None:
         self.slots, self.budget, self.table, self.tail = slots, budget, table, tail
         self.keep_going = keep_going
+        self.measured: dict[str, list[float]] = {}
         self.cv = threading.Condition()
         self.waiting: dict[int, tuple[float, int]] = {}  # ticket -> (priority, need)
         self.running: dict[int, Run] = {}
@@ -493,8 +498,10 @@ class Scheduler:
                 self.done += 1
                 self.setup_bytes += int(reply[7])
                 # an uncounted run (macOS, a kernel that refuses) keeps the last count
-                known = instructions / 1e9 or self.table.get(run.name, [0.0] * 5)[4]
-                self.table[run.name] = [wall, cpu, maxrss / 1024, max(run.peak, run.anon) / MB, known]
+                row = [wall, cpu, maxrss / 1024, max(run.peak, run.anon) / MB, instructions / 1e9]
+                self.measured[run.name] = row
+                known = row[4] or self.table.get(run.name, [0.0] * 5)[4]
+                self.table[run.name] = [*row[:4], known]
             elif again:
                 self.killed.append(run.name)  # its wrapper runs it again
             else:
@@ -774,6 +781,7 @@ def main() -> None:
                                                          encoding="utf-8")
             env["LAKE_BUILD_KERNEL"] = str(work / "kernel" / "modules.txt")
         log(f"{pkg.name}: {opts.jobs} at once within {budget / GB:.1f} GB, {len(table)} modules' records")
+        started_ns = time.time_ns()
         start, ticks = time.monotonic(), cpu_ticks()
         code = subprocess.run([*lake, "build", "-q", *opts.targets], cwd=pkg, env=env, check=False).returncode
         elapsed, (busy1, all1) = time.monotonic() - start, cpu_ticks()
@@ -783,6 +791,12 @@ def main() -> None:
         shutil.rmtree(work, ignore_errors=True)
     local.parent.mkdir(exist_ok=True)
     write_table(local, scheduler.table)
+    if profile := os.environ.get("LAKE_BUILD_PROFILE_DIR"):
+        folder = Path(profile)
+        folder.mkdir(parents=True, exist_ok=True)
+        targets = "\t".join(opts.targets)
+        write_table(folder / f"{started_ns}-{pkg.name}-{os.getpid()}.tsv", scheduler.measured,
+                    notes=f"# targets\t{targets}\n# profiled build exit code\t{code}\n", instruction_digits=9)
     if opts.seed:
         write_table(seed, seed_rows(pkg, scheduler.table))
     peak = cgroup_file("memory.peak")

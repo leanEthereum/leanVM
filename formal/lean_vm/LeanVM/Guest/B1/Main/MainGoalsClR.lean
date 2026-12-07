@@ -7,11 +7,12 @@
 module
 
 public import LeanVM.Guest.B1.Digest.ClaimListPops
-public import LeanVM.Guest.B1.Main.MainGoalsHKid
-public import LeanVM.Guest.Budget.FinalP
+import LeanVM.Guest.B1.Main.MainGoalsHKid
 public import LeanVM.Guest.B1.Main.MainHonestBudgetBR
-public import LeanVM.Guest.Budget.Final
+import LeanVM.Guest.Budget.Final
 public import LeanVM.Guest.Data.NameStrings
+import LeanVM.Guest.B1.Main.MainPushes
+import LeanVM.Guest.Budget.BoundedR
 
 /-!
 # `main`'s claim lists, with their pops
@@ -27,7 +28,7 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value Lea
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Verifier LeanVM.Node
 open LeanVM.Guest.B1 (CompleteAtDTBR CompleteAtDTB Returns)
 open LeanVM.Guest.B1.Digest (claimPop cl_valid_pops claimBig bigFramesCap)
-open LeanVM.Guest.Hints (claimCells)
+open LeanVM.Guest.Hints (xmssCells sphincsCells)
 
 @[expose] public section
 
@@ -73,7 +74,7 @@ variable {fs : FnId → ℕ} {cert : FnId → V → ℕ} {fp : ℕ} {iv : Digest
 `q.px`, the list's honest pushes. -/
 theorem mainGoalClXR (hL : GuestLimits s w) {SB SK : FnId → ℕ} {Bv : ℕ → ℕ} {Pvs : ℕ → Tree → Prop}
     {q : MainPops} (hS : MainStatics fs SB SK)
-    (hq : ∀ rd, q.px rd = Hints.listPushes "claims" (s.claims.xmss.map fun c ↦ claimCells c.1.root c.1.parameter c.2)) :
+    (hq : ∀ rd, q.px rd = Hints.listPushes "claims" (s.claims.xmss.map Hints.xmssCells)) :
     CompleteAtDTBR fs cert 23 fn_idx% «claim_list_digest» (hLmain fs fp iv s w)
       [(hm fs fp iv s w).a77, gen ^ (hm fs fp iv s w).nlx]
       (Returns (digestCells (hm fs fp iv s w).xd)) (mainPredsHP fs SB SK Bv Pvs s w q).Px
@@ -82,20 +83,20 @@ theorem mainGoalClXR (hL : GuestLimits s w) {SB SK : FnId → ℕ} {Bv : ℕ →
   refine CompleteAtDTB.withPops (mainGoalClXTB fs cert fp iv s w hL hS.ls hS.l15 hS.l16 hS.cl).with_total
     fun rd _ hM t rets hv hT => ?_
   have e : (hOwn iv s w).getD 0 [] =
-      s.claims.xmss.flatMap (fun c => claimCells c.1.root c.1.parameter c.2) ++
-        (xPlan s w).duplicates.flatMap (fun c => claimCells c.1.root c.1.parameter c.2) := by
+      s.claims.xmss.flatMap xmssCells ++
+        (xPlan s w).duplicates.flatMap xmssCells := by
     rw [← List.flatMap_append]; rfl
   have hr := mf_reads fs fp iv s w hM (i := 0) (by omega)
   rw [e] at hr
   rw [hq]
-  exact cl_pops_honest (fun c _ => mf_claimCells_length _ _ _) hn (readsAt_append'.mp hr).1 hv hT.1
+  exact cl_pops_honest (fun c _ => claimCells_length _ _ _) hn (readsAt_append'.mp hr).1 hv hT.1
 
 /-- **`MainGoalsRR.cls`**: `claim_list_digest` on the leanSPHINCS list within its bound, by a tree of honest shape
 popping `q.ps`, the list's honest pushes. -/
 theorem mainGoalClSR (hL : GuestLimits s w) {SB SK : FnId → ℕ} {Bv : ℕ → ℕ} {Pvs : ℕ → Tree → Prop}
     {q : MainPops} (hS : MainStatics fs SB SK)
     (hq : ∀ rd, q.ps rd = Hints.listPushes "claims"
-      (s.claims.sphincs.map fun c ↦ claimCells c.1.publicSeed c.1.root c.2)) :
+      (s.claims.sphincs.map Hints.sphincsCells)) :
     CompleteAtDTBR fs cert 23 fn_idx% «claim_list_digest» (hLmain fs fp iv s w)
       [(hm fs fp iv s w).a80, gen ^ (hm fs fp iv s w).nls]
       (Returns (digestCells (hm fs fp iv s w).sd)) (mainPredsHP fs SB SK Bv Pvs s w q).Ps
@@ -104,27 +105,27 @@ theorem mainGoalClSR (hL : GuestLimits s w) {SB SK : FnId → ℕ} {Bv : ℕ →
   refine CompleteAtDTB.withPops (mainGoalClSTB fs cert fp iv s w hL hS.ls hS.l15 hS.l16 hS.cl).with_total
     fun rd _ hM t rets hv hT => ?_
   have e : (hOwn iv s w).getD 1 [] =
-      s.claims.sphincs.flatMap (fun c => claimCells c.1.publicSeed c.1.root c.2) ++
-        (sPlan s w).duplicates.flatMap (fun c => claimCells c.1.publicSeed c.1.root c.2) := by
+      s.claims.sphincs.flatMap sphincsCells ++
+        (sPlan s w).duplicates.flatMap sphincsCells := by
     rw [← List.flatMap_append]; rfl
   have hr := mf_reads fs fp iv s w hM (i := 1) (by omega)
   rw [e] at hr
   rw [hq]
-  exact cl_pops_honest (fun c _ => mf_claimCells_length _ _ _) hn (readsAt_append'.mp hr).1 hv hT.1
+  exact cl_pops_honest (fun c _ => claimCells_length _ _ _) hn (readsAt_append'.mp hr).1 hv hT.1
 
 /-- `MainSegs.cx` for `q.px` the leanXMSS list's pushes. -/
 theorem mainSegs_cx {q : MainPops}
-    (hq : ∀ rd, q.px rd = Hints.listPushes "claims" (s.claims.xmss.map fun c ↦ claimCells c.1.root c.1.parameter c.2))
+    (hq : ∀ rd, q.px rd = Hints.listPushes "claims" (s.claims.xmss.map Hints.xmssCells))
     (rd : Reader) :
-    SameStreams (q.px rd) (Hints.listPushes "claims" (s.claims.xmss.map fun c ↦ claimCells c.1.root c.1.parameter c.2)) :=
+    SameStreams (q.px rd) (Hints.listPushes "claims" (s.claims.xmss.map Hints.xmssCells)) :=
   SameStreams.of_eq (hq rd)
 
 /-- `MainSegs.cs` for `q.ps` the leanSPHINCS list's pushes. -/
 theorem mainSegs_cs {q : MainPops}
     (hq : ∀ rd, q.ps rd = Hints.listPushes "claims"
-      (s.claims.sphincs.map fun c ↦ claimCells c.1.publicSeed c.1.root c.2)) (rd : Reader) :
+      (s.claims.sphincs.map Hints.sphincsCells)) (rd : Reader) :
     SameStreams (q.ps rd) (Hints.listPushes "claims"
-      (s.claims.sphincs.map fun c ↦ claimCells c.1.publicSeed c.1.root c.2)) :=
+      (s.claims.sphincs.map Hints.sphincsCells)) :=
   SameStreams.of_eq (hq rd)
 
 end

@@ -6,19 +6,22 @@
 
 module
 
-public import LeanVM.Guest.B1.Da.Help
+import LeanVM.Guest.B1.Da.Help
 public import LeanVM.Guest.Data.NameStrings
-public import LeanVM.Guest.B1.Digest.Loops
+import LeanVM.Guest.B1.Digest.Loops
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«da_column_offsets»
-import LeanVM.Guest.Data.ValNames.«da_column_offsets_loop0»
-import LeanVM.Guest.Data.ValNames.«da_column_offsets_loop1»
-import LeanVM.Guest.Data.ValNames.«da_column_offsets_loop2»
-import LeanVM.Guest.Data.ValNames.«da_column_offsets_loop3»
-import LeanVM.Guest.Data.ValNames.«da_column_offsets_loop4»
-import LeanVM.Guest.Data.ValNames.«da_column_offsets_loop5»
-import LeanVM.Guest.Data.ValNames.«da_column_offsets_loop6»
-import LeanVM.Guest.StmtsAppend
+import LeanVM.Guest.Data.ValNames.da_column_offsets
+import LeanVM.Guest.Data.ValNames.da_column_offsets_loop0
+import LeanVM.Guest.Data.ValNames.da_column_offsets_loop1
+import LeanVM.Guest.Data.ValNames.da_column_offsets_loop2
+import LeanVM.Guest.Data.ValNames.da_column_offsets_loop3
+import LeanVM.Guest.Data.ValNames.da_column_offsets_loop4
+import LeanVM.Guest.Data.ValNames.da_column_offsets_loop5
+import LeanVM.Guest.Data.ValNames.da_column_offsets_loop6
+public import LeanVM.Guest.StmtsAppend
+public import LeanVM.Guest.B1.Da.Factors
+public import LeanVM.Guest.B1.Digest.LoopsDefs
+import LeanVM.Guest.Value.Bits
 
 /-!
 # `da_column_offsets`
@@ -37,7 +40,7 @@ namespace LeanVM.Guest.B1.Da
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
 open LeanVM.Protocol.Verifier (eOfNat gen)
-open LeanVM.Guest.B1.Digest LeanVM.Guest.B1.Main
+open LeanVM.Guest.B1.Digest
 
 @[expose] public section
 
@@ -112,12 +115,12 @@ def offOk (fn : Fn) : Bool :=
 
 /-- Bit `b`'s loop block: `offsets·x^7`, then `dst[j] = src[j] + steps[j]` at `7·2^b` further. -/
 def offLoopA (b : ℕ) : List Atom :=
-  [.mul (.n (val% «da_column_offsets_loop0» «da_column_offsets_loop1» «da_column_offsets_loop2» «da_column_offsets_loop3» «da_column_offsets_loop4» «da_column_offsets_loop5» «da_column_offsets_loop6» "src~0")) (.n (val% «da_column_offsets_loop0» «da_column_offsets_loop1» «da_column_offsets_loop2» «da_column_offsets_loop3» «da_column_offsets_loop4» «da_column_offsets_loop5» «da_column_offsets_loop6» "xh")) (.n (val% «da_column_offsets_loop0» «da_column_offsets_loop1» «da_column_offsets_loop2» «da_column_offsets_loop3» «da_column_offsets_loop4» «da_column_offsets_loop5» «da_column_offsets_loop6» "xh")), .mul (.n (val% «da_column_offsets_loop0» «da_column_offsets_loop1» «da_column_offsets_loop2» «da_column_offsets_loop3» «da_column_offsets_loop4» «da_column_offsets_loop5» «da_column_offsets_loop6» "src~1")) (.n (val% «da_column_offsets_loop0» «da_column_offsets_loop1» «da_column_offsets_loop2» «da_column_offsets_loop3» «da_column_offsets_loop4» «da_column_offsets_loop5» «da_column_offsets_loop6» "src~0")) (.n (val% «da_column_offsets_loop0» «da_column_offsets_loop1» «da_column_offsets_loop2» «da_column_offsets_loop3» «da_column_offsets_loop4» «da_column_offsets_loop5» «da_column_offsets_loop6» "xh")), .mul (.n (val% «da_column_offsets_loop0» «da_column_offsets_loop1» «da_column_offsets_loop2» «da_column_offsets_loop3» «da_column_offsets_loop4» «da_column_offsets_loop5» «da_column_offsets_loop6» "src~2")) (.n (val% «da_column_offsets_loop0» «da_column_offsets_loop1» «da_column_offsets_loop2» «da_column_offsets_loop3» «da_column_offsets_loop4» «da_column_offsets_loop5» «da_column_offsets_loop6» "src~1")) (.n (val% «da_column_offsets_loop0» «da_column_offsets_loop1» «da_column_offsets_loop2» «da_column_offsets_loop3» «da_column_offsets_loop4» «da_column_offsets_loop5» «da_column_offsets_loop6» "src~1")),
+  [Atom.mul (.n (val% «da_column_offsets_loop0» «da_column_offsets_loop1» «da_column_offsets_loop2» «da_column_offsets_loop3» «da_column_offsets_loop4» «da_column_offsets_loop5» «da_column_offsets_loop6» "src~0")) (.n (val% «da_column_offsets_loop0» «da_column_offsets_loop1» «da_column_offsets_loop2» «da_column_offsets_loop3» «da_column_offsets_loop4» «da_column_offsets_loop5» «da_column_offsets_loop6» "xh")) (.n (val% «da_column_offsets_loop0» «da_column_offsets_loop1» «da_column_offsets_loop2» «da_column_offsets_loop3» «da_column_offsets_loop4» «da_column_offsets_loop5» «da_column_offsets_loop6» "xh")), .mul (.n (val% «da_column_offsets_loop0» «da_column_offsets_loop1» «da_column_offsets_loop2» «da_column_offsets_loop3» «da_column_offsets_loop4» «da_column_offsets_loop5» «da_column_offsets_loop6» "src~1")) (.n (val% «da_column_offsets_loop0» «da_column_offsets_loop1» «da_column_offsets_loop2» «da_column_offsets_loop3» «da_column_offsets_loop4» «da_column_offsets_loop5» «da_column_offsets_loop6» "src~0")) (.n (val% «da_column_offsets_loop0» «da_column_offsets_loop1» «da_column_offsets_loop2» «da_column_offsets_loop3» «da_column_offsets_loop4» «da_column_offsets_loop5» «da_column_offsets_loop6» "xh")), .mul (.n (val% «da_column_offsets_loop0» «da_column_offsets_loop1» «da_column_offsets_loop2» «da_column_offsets_loop3» «da_column_offsets_loop4» «da_column_offsets_loop5» «da_column_offsets_loop6» "src~2")) (.n (val% «da_column_offsets_loop0» «da_column_offsets_loop1» «da_column_offsets_loop2» «da_column_offsets_loop3» «da_column_offsets_loop4» «da_column_offsets_loop5» «da_column_offsets_loop6» "src~1")) (.n (val% «da_column_offsets_loop0» «da_column_offsets_loop1» «da_column_offsets_loop2» «da_column_offsets_loop3» «da_column_offsets_loop4» «da_column_offsets_loop5» «da_column_offsets_loop6» "src~1")),
     .mul (.n (val% «da_column_offsets_loop0» «da_column_offsets_loop1» «da_column_offsets_loop2» «da_column_offsets_loop3» «da_column_offsets_loop4» «da_column_offsets_loop5» «da_column_offsets_loop6» "src~3")) (.n (val% «da_column_offsets_loop0» «da_column_offsets_loop1» «da_column_offsets_loop2» «da_column_offsets_loop3» «da_column_offsets_loop4» «da_column_offsets_loop5» «da_column_offsets_loop6» "src~2")) (.n (val% «da_column_offsets_loop0» «da_column_offsets_loop1» «da_column_offsets_loop2» «da_column_offsets_loop3» «da_column_offsets_loop4» «da_column_offsets_loop5» «da_column_offsets_loop6» "xh")), .mul (.n (val% «da_column_offsets_loop0» «da_column_offsets_loop1» «da_column_offsets_loop2» «da_column_offsets_loop3» «da_column_offsets_loop4» «da_column_offsets_loop5» «da_column_offsets_loop6» "src")) (.n (val% «da_column_offsets_loop0» «da_column_offsets_loop1» «da_column_offsets_loop2» «da_column_offsets_loop3» «da_column_offsets_loop4» «da_column_offsets_loop5» «da_column_offsets_loop6» "offsets")) (.n (val% «da_column_offsets_loop0» «da_column_offsets_loop1» «da_column_offsets_loop2» «da_column_offsets_loop3» «da_column_offsets_loop4» «da_column_offsets_loop5» «da_column_offsets_loop6» "src~3"))] ++
-  (List.range 7).flatMap (fun j ↦ [.load (.n (9 + 3 * j)) (.n (val% «da_column_offsets_loop0» «da_column_offsets_loop1» «da_column_offsets_loop2» «da_column_offsets_loop3» «da_column_offsets_loop4» «da_column_offsets_loop5» «da_column_offsets_loop6» "src")) j, .load (.n (10 + 3 * j)) (.n (val% «da_column_offsets_loop0» «da_column_offsets_loop1» «da_column_offsets_loop2» «da_column_offsets_loop3» «da_column_offsets_loop4» «da_column_offsets_loop5» «da_column_offsets_loop6» "steps")) j,
+  (List.range 7).flatMap (fun j ↦ [Atom.load (.n (9 + 3 * j)) (.n (val% «da_column_offsets_loop0» «da_column_offsets_loop1» «da_column_offsets_loop2» «da_column_offsets_loop3» «da_column_offsets_loop4» «da_column_offsets_loop5» «da_column_offsets_loop6» "src")) j, .load (.n (10 + 3 * j)) (.n (val% «da_column_offsets_loop0» «da_column_offsets_loop1» «da_column_offsets_loop2» «da_column_offsets_loop3» «da_column_offsets_loop4» «da_column_offsets_loop5» «da_column_offsets_loop6» "steps")) j,
     .add (.n (11 + 3 * j)) (.n (9 + 3 * j)) (.n (10 + 3 * j)),
     .load (.n (11 + 3 * j)) (.n (val% «da_column_offsets_loop0» «da_column_offsets_loop1» «da_column_offsets_loop2» «da_column_offsets_loop3» «da_column_offsets_loop4» «da_column_offsets_loop5» «da_column_offsets_loop6» "src")) (7 * 2 ^ b + j)]) ++
-  [.const (.n (val% «da_column_offsets_loop0» «da_column_offsets_loop1» «da_column_offsets_loop2» «da_column_offsets_loop3» «da_column_offsets_loop4» «da_column_offsets_loop5» «da_column_offsets_loop6» "s4#0")) (word 2 0), .mul (.n (val% «da_column_offsets_loop0» «da_column_offsets_loop1» «da_column_offsets_loop2» «da_column_offsets_loop3» «da_column_offsets_loop4» «da_column_offsets_loop5» «da_column_offsets_loop6» "s4#1")) (.n (val% «da_column_offsets_loop0» «da_column_offsets_loop1» «da_column_offsets_loop2» «da_column_offsets_loop3» «da_column_offsets_loop4» «da_column_offsets_loop5» «da_column_offsets_loop6» "xh")) (.n (val% «da_column_offsets_loop0» «da_column_offsets_loop1» «da_column_offsets_loop2» «da_column_offsets_loop3» «da_column_offsets_loop4» «da_column_offsets_loop5» «da_column_offsets_loop6» "s4#0")), .add (.n (val% «da_column_offsets_loop0» «da_column_offsets_loop1» «da_column_offsets_loop2» «da_column_offsets_loop3» «da_column_offsets_loop4» «da_column_offsets_loop5» «da_column_offsets_loop6» "s4#2")) (.n (val% «da_column_offsets_loop0» «da_column_offsets_loop1» «da_column_offsets_loop2» «da_column_offsets_loop3» «da_column_offsets_loop4» «da_column_offsets_loop5» «da_column_offsets_loop6» "s4#1")) (.n (val% «da_column_offsets_loop0» «da_column_offsets_loop1» «da_column_offsets_loop2» «da_column_offsets_loop3» «da_column_offsets_loop4» «da_column_offsets_loop5» «da_column_offsets_loop6» "bound")),
+  [Atom.const (.n (val% «da_column_offsets_loop0» «da_column_offsets_loop1» «da_column_offsets_loop2» «da_column_offsets_loop3» «da_column_offsets_loop4» «da_column_offsets_loop5» «da_column_offsets_loop6» "s4#0")) (word 2 0), .mul (.n (val% «da_column_offsets_loop0» «da_column_offsets_loop1» «da_column_offsets_loop2» «da_column_offsets_loop3» «da_column_offsets_loop4» «da_column_offsets_loop5» «da_column_offsets_loop6» "s4#1")) (.n (val% «da_column_offsets_loop0» «da_column_offsets_loop1» «da_column_offsets_loop2» «da_column_offsets_loop3» «da_column_offsets_loop4» «da_column_offsets_loop5» «da_column_offsets_loop6» "xh")) (.n (val% «da_column_offsets_loop0» «da_column_offsets_loop1» «da_column_offsets_loop2» «da_column_offsets_loop3» «da_column_offsets_loop4» «da_column_offsets_loop5» «da_column_offsets_loop6» "s4#0")), .add (.n (val% «da_column_offsets_loop0» «da_column_offsets_loop1» «da_column_offsets_loop2» «da_column_offsets_loop3» «da_column_offsets_loop4» «da_column_offsets_loop5» «da_column_offsets_loop6» "s4#2")) (.n (val% «da_column_offsets_loop0» «da_column_offsets_loop1» «da_column_offsets_loop2» «da_column_offsets_loop3» «da_column_offsets_loop4» «da_column_offsets_loop5» «da_column_offsets_loop6» "s4#1")) (.n (val% «da_column_offsets_loop0» «da_column_offsets_loop1» «da_column_offsets_loop2» «da_column_offsets_loop3» «da_column_offsets_loop4» «da_column_offsets_loop5» «da_column_offsets_loop6» "bound")),
     .const (.n (val% «da_column_offsets_loop0» «da_column_offsets_loop1» «da_column_offsets_loop2» «da_column_offsets_loop3» «da_column_offsets_loop4» «da_column_offsets_loop5» «da_column_offsets_loop6» "s4#3")) (word 2 0), .mul (.n (val% «da_column_offsets_loop0» «da_column_offsets_loop1» «da_column_offsets_loop2» «da_column_offsets_loop3» «da_column_offsets_loop4» «da_column_offsets_loop5» «da_column_offsets_loop6» "s4#4")) (.n (val% «da_column_offsets_loop0» «da_column_offsets_loop1» «da_column_offsets_loop2» «da_column_offsets_loop3» «da_column_offsets_loop4» «da_column_offsets_loop5» «da_column_offsets_loop6» "xh")) (.n (val% «da_column_offsets_loop0» «da_column_offsets_loop1» «da_column_offsets_loop2» «da_column_offsets_loop3» «da_column_offsets_loop4» «da_column_offsets_loop5» «da_column_offsets_loop6» "s4#3"))]
 
 /-- **Bit `b`'s loop, checked.** -/
@@ -150,7 +153,7 @@ theorem off_loop_step {b : ℕ} (hok : offLoopOk (coreProgram.getD (idx% «da_co
   rw [atomsEqb_sound hat0] at hat
   have hpar : (coreProgram.getD (idx% «da_column_offsets_loop0» + b) default).params = [V.n (val% «da_column_offsets_loop0» «da_column_offsets_loop1» «da_column_offsets_loop2» «da_column_offsets_loop3» «da_column_offsets_loop4» «da_column_offsets_loop5» «da_column_offsets_loop6» "xh"),
       V.n (val% «da_column_offsets_loop0» «da_column_offsets_loop1» «da_column_offsets_loop2» «da_column_offsets_loop3» «da_column_offsets_loop4» «da_column_offsets_loop5» «da_column_offsets_loop6» "bound"), V.n (val% «da_column_offsets_loop0» «da_column_offsets_loop1» «da_column_offsets_loop2» «da_column_offsets_loop3» «da_column_offsets_loop4» «da_column_offsets_loop5» «da_column_offsets_loop6» "offsets"), V.n (val% «da_column_offsets_loop0» «da_column_offsets_loop1» «da_column_offsets_loop2» «da_column_offsets_loop3» «da_column_offsets_loop4» «da_column_offsets_loop5» «da_column_offsets_loop6» "steps")] := by
-    rw [loop_params hshape hlen]; rfl
+    rw [loopShape_params hshape hlen]; rfl
   rw [hpar, hN] at hps
   simp only [List.tail_cons, List.map_cons, List.map_nil, List.cons.injEq, and_true] at hps
   obtain ⟨-, h2, h3⟩ := hps

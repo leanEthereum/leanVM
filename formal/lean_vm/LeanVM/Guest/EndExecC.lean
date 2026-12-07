@@ -8,12 +8,17 @@ module
 
 public import LeanVM.Guest.EndExecX
 public import LeanVM.Guest.EndExecCUsed
-public import LeanVM.Guest.Bridge.Pair
-public import LeanVM.Guest.Bridge.PairEvery
-public import LeanVM.Guest.Bridge.FrameMap
-public import LeanVM.Guest.Bridge.PairCells
+import LeanVM.Guest.Bridge.Pair
+import LeanVM.Guest.Bridge.PairEvery
+import LeanVM.Guest.Bridge.FrameMap
+import LeanVM.Guest.Bridge.PairCells
 public import LeanVM.Guest.EndExecYAdv
 public import LeanVM.Guest.Data.NameStrings
+import LeanVM.Guest.Bridge.Cells
+import LeanVM.Guest.Mode.HintsCtx
+import LeanVM.Guest.Memory.GuestFresh
+import LeanVM.Semantics.Lemmas
+import Clean.Circuit.Explicit
 
 /-!
 # The computed hints on the reference

@@ -1,10 +1,12 @@
 module
 
-public import LeanVM.Guest.Mode.InvRule
-public import LeanVM.Guest.Mode.HintsCtx
-public import LeanVM.Guest.Bytecode
-public import LeanVM.Guest.CoreMode.CoreSound
+import LeanVM.Guest.Bytecode
+import LeanVM.Guest.CoreMode.CoreSound
 public import LeanVM.Guest.CoreMode.Contracts
+public import LeanVM.Guest.CoreMode.Spec
+import LeanVM.Guest.Mode.HintsData
+import LeanVM.Prover.ExecuteSound
+import LeanVM.Semantics.Lemmas
 
 /-!
 # A guest function's certificate, tied to the executor
@@ -158,16 +160,17 @@ def FnSpecC (K : Cert) (Cf : CoreMode.CFun) : Prop :=
         CoreMode.CtOk img Ct K Cf → FrameSpec C (refMem img) Y Ct K (CoreMode.CoreAt img Cf K.code)
 
 /-- **A guest function's frame interface**, at the heap contracts' table `tab`: the core route's, with core data
-among `T` at its entry agreeing with the table (`ctB`). -/
-def FnSpec (tab : List CoreMode.HcEnt) (T : List CoreMode.CFun) (K : Cert) : Prop :=
-  ∃ Cf ∈ T, Cf.frame.entry = K.F.entry ∧ FnSpecC K Cf ∧ CoreMode.ctB tab K Cf = true
+among `T` at its entry agreeing with the table (`ctB`) and tied to the program's core data (`CtLink`, in the
+environment `E0`). -/
+def FnSpec (tab : List CoreMode.HcEnt) (E0 : Env) (T : List CoreMode.CFun) (K : Cert) : Prop :=
+  ∃ Cf ∈ T, Cf.frame.entry = K.F.entry ∧ FnSpecC K Cf ∧ CoreMode.ctB tab K Cf = true ∧ CoreMode.CtLink E0 T K Cf
 
 /-- **A guest function's frame predicate** at the reference image `img`, the core data `T`, the table `tab`: the
 core route's (`CoreAt`, at core data among `T` at its entry meeting its interface and agreeing with the table). -/
-def guestQ (tab : List CoreMode.HcEnt) (T : List CoreMode.CFun) {κ : ℕ} (img : MemoryImage κ)
+def guestQ (tab : List CoreMode.HcEnt) (E0 : Env) (T : List CoreMode.CFun) {κ : ℕ} (img : MemoryImage κ)
     (K : Cert) : ℕ → St → Prop :=
   fun i s ↦ ∃ Cf ∈ T, Cf.frame.entry = K.F.entry ∧ FnSpecC K Cf ∧ CoreMode.ctB tab K Cf = true ∧
-    CoreMode.CoreAt img Cf K.code i s
+    CoreMode.CtLink E0 T K Cf ∧ CoreMode.CoreAt img Cf K.code i s
 
 theorem Resume.imp {Ct : Cts} {Q Q' : ℕ → St → Prop} (h : ∀ i s, Q i s → Q' i s) {fpC ro t : ℕ} {G : Sig}
     {fpE : ℕ} {m0 : Mem} (hr : Resume Ct Q fpC ro t G fpE m0) : Resume Ct Q' fpC ro t G fpE m0 :=
@@ -185,24 +188,35 @@ theorem Out.imp {Ct : Cts} {K : Cert} {Q Q' : ℕ → St → Prop} (h : ∀ i s,
       obtain ⟨G, ro, a1, a2, a3, a4, a5, a6, a7⟩ := h1 hT
       exact ⟨G, ro, a1, a2, a3, a4, a5, a6, a7.imp h⟩
 
-/-- **A guest function's frame predicate meets its interface**, at the table's contracts, on a reference image
-within `2^28` words, at states on its run where the frames of a core function have honest valuations. -/
-theorem frameSpec_guest {tab : List CoreMode.HcEnt} {T : List CoreMode.CFun} {K : Cert} (h : FnSpec tab T K)
+/-- **A guest function's frame predicate meets its interface**, at the program's contracts (`ctOfS`), on a reference
+image within `2^28` words, at states on its run where the frames of a core function have honest valuations. -/
+theorem frameSpec_guest {tab : List CoreMode.HcEnt} {E0 : Env} {T : List CoreMode.CFun} {K : Cert}
+    (h : FnSpec tab E0 T K)
     {adv : Advice} {C : Ctx} (hC : Ctx.of guestProgram adv = .ok C) (ha : adv.hints = Data.adviceHints)
     (hK : CodeOk C K) {κ : ℕ} (img : MemoryImage κ) (Y : St → Prop) (hκ : κ ≤ 28)
     (hY : ∀ s, Y s → ∃ n, OnRef guestProgram img n s)
     (hH : ∀ Cf ∈ T, Cf.frame.entry = K.F.entry → CoreMode.CoreHon img Y K Cf) (hU : CoreMode.UsedNext C img Y) :
-    FrameSpec C (refMem img) Y (CoreMode.ctOf img tab) K (guestQ tab T img K) := by
+    FrameSpec C (refMem img) Y (CoreMode.ctOfS img tab E0 T) K (guestQ tab E0 T img K) := by
   have hS : ∀ Cf ∈ T, Cf.frame.entry = K.F.entry → FnSpecC K Cf → CoreMode.ctB tab K Cf = true →
-      FrameSpec C (refMem img) Y (CoreMode.ctOf img tab) K (CoreMode.CoreAt img Cf K.code) :=
-    fun Cf hCf he hs hb ↦ hs adv C hC ha hK img Y _ hκ hY (hH Cf hCf he) hU (CoreMode.ctOk_of_ctB hb)
-  obtain ⟨Cf0, hCf0, he0, hs0, hb0⟩ := h
-  refine ⟨fun hle hfp ⟨Cf, hCf, he, hs, hb, hq⟩ ↦ ⟨Cf, hCf, he, hs, hb, (hS Cf hCf he hs hb).mono hle hfp hq⟩,
-    fun hA hf ↦ ⟨Cf0, hCf0, he0, hs0, hb0, (hS Cf0 hCf0 he0 hs0 hb0).entry hA hf⟩, ?_⟩
-  intro s i hi hpc ⟨Cf, hCf, he, hs, hb, hq⟩ hf hy h1 h2 h3 h4 h5 h6 h7 h8 h9 h10 h11 Inv k
-  exact (hS Cf hCf he hs hb).step hi hpc hq hf hy h1 h2 h3 h4 h5 h6 h7 h8 h9 h10 h11
+      CoreMode.CtLink E0 T K Cf →
+      FrameSpec C (refMem img) Y (CoreMode.ctOfS img tab E0 T) K (CoreMode.CoreAt img Cf K.code) :=
+    fun Cf hCf he hs hb hl ↦ hs adv C hC ha hK img Y _ hκ hY (hH Cf hCf he) hU (CoreMode.ctOk_of hb hl)
+  obtain ⟨Cf0, hCf0, he0, hs0, hb0, hl0⟩ := h
+  refine ⟨fun hle hfp ⟨Cf, hCf, he, hs, hb, hl, hq⟩ ↦ ⟨Cf, hCf, he, hs, hb, hl, (hS Cf hCf he hs hb hl).mono hle hfp hq⟩,
+    fun hA hf ↦ ⟨Cf0, hCf0, he0, hs0, hb0, hl0, (hS Cf0 hCf0 he0 hs0 hb0 hl0).entry hA hf⟩, ?_⟩
+  intro s i hi hpc ⟨Cf, hCf, he, hs, hb, hl, hq⟩ hf hy h1 h2 h3 h4 h5 h6 h7 h8 h9 h10 h11 Inv k
+  exact (hS Cf hCf he hs hb hl).step hi hpc hq hf hy h1 h2 h3 h4 h5 h6 h7 h8 h9 h10 h11
     fun s1 s' e1 hm hmo e hf' hle hout ↦ k s1 s' e1 hm hmo e hf' hle
-      (hout.imp fun j s hq' ↦ ⟨Cf, hCf, he, hs, hb, hq'⟩)
+      (hout.imp fun j s hq' ↦ ⟨Cf, hCf, he, hs, hb, hl, hq'⟩)
+
+/-- **The program's contract at an entry with no heap contract and no semantic contract** is the mode signature's. -/
+theorem ctOfS_none {tab : List CoreMode.HcEnt} {E0 : Env} {T : List CoreMode.CFun} {K : Cert}
+    (h : FnSpec tab E0 T K) (hc : CoreMode.hcNone tab K.F.entry = true)
+    (hs : ∀ Cf ∈ T, Cf.frame.entry = K.F.entry → Cf.sm Cf.fn.id = none) {κ : ℕ} (img : MemoryImage κ) :
+    CoreMode.ctOfS img tab E0 T K.F.entry = none := by
+  obtain ⟨Cf, hCf, he, -, -, hl⟩ := h
+  simp only [CoreMode.ctOfS, hl.own, hs Cf hCf he, CoreMode.ctOf_none (CoreMode.hcFind_none hc)]
+  rfl
 
 /-- An instruction's operands below `2^28` are small. -/
 theorem smallOps_of {code : List OffsetInstruction} (h : code.all offSmall = true) :

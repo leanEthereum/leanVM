@@ -8,6 +8,7 @@ use super::super::{DerefMode, ExecError, Op, Program, to_scalar};
 use super::{LOOPS, LOW};
 use isa::RHint;
 use primitives::field::{F128, g_pow};
+use rand::{Rng, SeedableRng, rngs::StdRng};
 
 /// The first iteration's frame, above `LOW` so that the segments own their frames.
 const FRAME0: usize = 70_000;
@@ -218,17 +219,6 @@ fn prefix_touching_own_cells_is_serial() {
     }
 }
 
-struct Rng(u64);
-
-impl Rng {
-    fn below(&mut self, n: u64) -> usize {
-        self.0 ^= self.0 << 13;
-        self.0 ^= self.0 >> 7;
-        self.0 ^= self.0 << 17;
-        (self.0 % n) as usize
-    }
-}
-
 /// A run with segments gives the serial execution or error, whatever links and stores join the segments' own cells,
 /// the low cells every iteration shares, a cell written before the loop and the next segment's frame. The pointers go
 /// to the iteration's own low cells, shared ones, its frame, `310` and the next frame; with `heap`, a quarter of the
@@ -238,28 +228,28 @@ impl Rng {
 #[test]
 fn random_links_and_stores_merge_as_serial() {
     let (mut merged, mut fell_back, mut failing) = (0, 0, 0);
-    let mut rng = Rng(0x9e37_79b9_7f4a_7c15);
+    let mut rng = StdRng::seed_from_u64(0x9e37_79b9_7f4a_7c15);
     for case in 0..1000 {
         let heap = case % 2 == 0;
         let frame0 = [FRAME0, LOWER[0], LOWER[1]][case % 3];
         let iterations: Vec<_> = (0..ITERATIONS)
             .map(|i| {
                 let fp = frame0 + i * STRIDE;
-                let pick = |rng: &mut Rng, slot: usize| match rng.below(10) {
+                let pick = |rng: &mut StdRng, slot: usize| match rng.random_range(0..10) {
                     0..=2 => 2000 + 16 * i + slot,
-                    3..=5 => 300 + rng.below(4),
-                    6..=7 => fp + 24 + rng.below(6),
+                    3..=5 => 300 + rng.random_range(0..4),
+                    6..=7 => fp + 24 + rng.random_range(0..6),
                     8 => 310,
                     // Away from the loop's ends, whose frames nothing predicts.
-                    _ if i >= 2 && i + 2 < ITERATIONS => fp + STRIDE + 40 + rng.below(2),
+                    _ if i >= 2 && i + 2 < ITERATIONS => fp + STRIDE + 40 + rng.random_range(0..2),
                     _ => 2000 + 16 * i + slot,
                 };
                 let ptrs = std::array::from_fn(|k| pick(&mut rng, k));
-                let wptrs = std::array::from_fn(|k| match heap && rng.below(4) == 0 {
-                    true => main(frame0) + i * HEAP + rng.below(HEAP as u64 / 2),
+                let wptrs = std::array::from_fn(|k| match heap && rng.random_range(0..4) == 0 {
+                    true => main(frame0) + i * HEAP + rng.random_range(0..HEAP / 2),
                     false => pick(&mut rng, 8 + k),
                 });
-                let values = std::array::from_fn(|_| if rng.below(400) == 0 { 9 } else { 7 });
+                let values = std::array::from_fn(|_| if rng.random_range(0..400) == 0 { 9 } else { 7 });
                 Iteration { ptrs, wptrs, values }
             })
             .collect();

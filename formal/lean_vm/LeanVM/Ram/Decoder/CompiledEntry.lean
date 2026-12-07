@@ -1,13 +1,21 @@
 module
 
+public import LeanVM.Ram.Decoder.CompiledWalk
+import LeanVM.Guest.ValRef
+import LeanVM.Guest.Data.ValNames.main
 public import LeanVM.Ram.Decoder.CompiledSigs
+public import LeanVM.Ram.Decoder.CompiledReplay
+public import LeanVM.Ram.Decoder.CompiledLog
+import LeanVM.Guest.Fast.DiscreteLog
+import LeanVM.Ram.Compiler
 
 /-!
 # The fast decoder compiled: the witness, the decoder, the entry
 
-The witness (`decWitR`: the children, the raw signatures, the direct DA check), the decoder from
-a dictionary leaving it (`decodeSitesD`: `decodeSites` with the replay's dictionary returned,
-`decodeSitesD_snd`), and the entry (`decoderFlatD`): the flat input read (`readDecoderInput`), the
+The witness (`decWitR`: the children of their walks, the raw signatures, the direct DA check), the
+decoder from a dictionary leaving it (`decodeSitesD`: `decodeSites` with the replay's dictionary
+returned and the children's walks from the bytecode's length, `kidOutsK`; `decodeSitesD_snd`), and
+the entry (`decoderFlatD`): the flat input read (`readDecoderInput`), the
 decoder run from the dictionary it is given with the fallback logarithm in its tables built once
 (`discreteLogWith discreteLogTables`, which is `discreteLog`), its decoding flattened
 (`flatDecoding`). The program's function `0` calls the entry with the empty dictionary's token;
@@ -22,6 +30,11 @@ open LeanVM.Extraction.Fast LeanVM.Ram.Lang.Flat
 
 @[expose] public section
 
+-- The recursions compiled on demand here, by the parameter they decrease: the compiler would
+-- otherwise try the earlier parameters' measures first, compiling the body and its callees for each.
+ram_measure LeanVM.Guest.Fast.squaresFrom := fun _ n ↦ n
+ram_measure LeanVM.Guest.Fast.powsFrom := fun _ n ↦ n
+
 ram_compile decKidRC := @decKidR
 
 ram_compile kidsRC := @kidsR
@@ -35,16 +48,20 @@ ram_compile daOptRC := @daOptR
 ram_compile decWitRC := @decWitR
 
 /-- **The fast decoder from the dictionary `d`** (`decodeSites`), the dictionary it leaves; the
-sites' cells built once. -/
+sites' cells built once, the children's walks from the bytecode's length. -/
 def decodeSitesD (d : Dict) (dl₀ : K → Option ℕ) (prog : LeanIsaProgram) {κ : ℕ}
     (L : MemoryImage κ) (S : ℕ) : Dict × Node.Decoding :=
   let d := replayR dl₀ prog L Fast.genPows S (tablesR d κ prog) Registers.initial
   let T := cellTabs
-  (d, ⟨decIvR T d L, decStmtR T d L dl₀, decWitR T Fast.whirTabs d L dl₀⟩)
+  let outs := kidOutsK T Fast.whirTabs (16 * 2 ^ prog.logSize) d L dl₀
+    (gLogR d dl₀ (mw T d L (val% «main» "meta[6]"))) 0
+  (d, ⟨decIvR T d L, decStmtR T d L dl₀, decWitR T d L dl₀ outs⟩)
 
 theorem decodeSitesD_snd (d : Dict) (dl₀ : K → Option ℕ) (prog : LeanIsaProgram) {κ : ℕ}
-    (L : MemoryImage κ) (S : ℕ) : (decodeSitesD d dl₀ prog L S).2 = decodeSites d dl₀ prog L S :=
-  rfl
+    (L : MemoryImage κ) (S : ℕ) : (decodeSitesD d dl₀ prog L S).2 = decodeSites d dl₀ prog L S := by
+  unfold decodeSitesD decodeSites
+  dsimp only
+  rw [← length_bytecodeWords, kidOutsK_eq]
 
 ram_compile decodeSitesDC := @decodeSitesD
 

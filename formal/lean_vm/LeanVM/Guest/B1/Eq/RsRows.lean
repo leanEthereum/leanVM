@@ -7,14 +7,15 @@
 module
 
 public import LeanVM.Guest.B1.Eq.Meaning
-public import LeanVM.Guest.B1.Common.Find
+import LeanVM.Guest.B1.Common.Find
 import LeanVM.Guest.B1.Common.Family
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«rs_eq_rows__L»
-import LeanVM.Guest.Data.ValNames.«rs_eq_rows__L0»
-meta import LeanVM.Guest.KernelRfl
-import LeanVM.Guest.StmtsAppend
+import LeanVM.Guest.Data.ValNames.rs_eq_rows__L
+import LeanVM.Guest.Data.ValNames.rs_eq_rows__L0
+meta import LeanVM.KernelRfl
+public import LeanVM.Guest.StmtsAppend
 public import LeanVM.Guest.Data.NameStrings
+import Mathlib.Data.List.GetD
 
 /-!
 # `rs_eq_rows` (lean_ethereum.py)
@@ -32,8 +33,8 @@ list of honest values `rrVals`.
 
 namespace LeanVM.Guest.B1
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
-open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core
+open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Verifier
 
 @[expose] public section
 
@@ -464,7 +465,7 @@ private theorem rs_eq_rows_found :
     coreRunB (idxs% «rs_eq_rows__L» 1 9) (fun i ↦ rsEqRowsNames.getD (i + 1) 0)
       (shapeB [.n (valf% «rs_eq_rows» "row"), .n (valf% «rs_eq_rows» "zs"),
         .n (valf% «rs_eq_rows» "ps")] fun i ↦ rrBody (i + 1)) = true :=
-  coreRunB_iff.mpr fun i (_ : i < 8) ↦ by interval_cases i <;> decide +kernel
+  coreRunB_iff.mpr (by decide +kernel)
 
 /-- **`rs_eq_rows__L{n}`'s core IR is its meaning**, `n ≤ 8`. -/
 theorem rs_eq_rows_holds : rs_eq_rows_Spec := by

@@ -2,7 +2,7 @@
 //!
 //! Kept close enough to the Lean transcription (`formal/Statement/Verifier/`, a file per file of this crate, its constants in `formal/Statement/LeanVmVerifier.lean`) to read side by side: the same functions, in the same order, with the same constants.
 //!
-//! What the transcription has no counterpart for sits in modules of its own: the prepared [`Bytecode`], the proof's byte encoding ([`Proof::to_bytes`]) and what the statement of an aggregate adds, [`da`].
+//! What the transcription has no counterpart for sits in modules of its own: the prepared [`Bytecode`] and what the statement of an aggregate adds, [`da`].
 //!
 //! One walk of the protocol serves two entry points. [`verify_execution`] checks the proof. [`replay_unchecked`] reads the same [`Summary`] out of it and checks nothing: every check it leaves out is behind `Transcript::checked`.
 
@@ -20,7 +20,6 @@ mod multilinear;
 mod ring_switch;
 mod transcript;
 mod whir;
-mod wire;
 
 pub use bytecode::Bytecode;
 pub use field::{E, K};
@@ -29,13 +28,12 @@ pub use layout::{
     min_execution_stacked_log,
 };
 pub use merkle::MerklePath;
-pub use transcript::{Proof, RATE_SCALARS, SECURITY_BITS, grinding_bits};
+pub use transcript::{RATE_SCALARS, Read, SECURITY_BITS, grinding_bits};
 pub use whir::{
     BATCH_GRINDING_BITS, FOLD_GRINDING_BITS, INITIAL_FOLDING_FACTOR, MAX_LOG_INV_RATE, MIN_LOG_INV_RATE,
     OOD_GRINDING_BITS, QUERY_GRINDING_BITS, RESIDUAL_MAX_LOG, RS_DOMAIN_INITIAL_REDUCTION_FACTOR,
     RS_DOMAIN_SUBSEQUENT_REDUCTION_FACTOR, SUBSEQUENT_FOLDING_FACTOR, whir_queries,
 };
-pub use wire::{MAX_HEIGHT, MAX_LEAF_WORDS, MAX_PHASES, MAX_QUERIES};
 
 // What the provers and the aggregation's guest constants and witness read of the protocol.
 pub use bus::{N_TREES as N_BUS_TREES, bus_grinding_bits};
@@ -44,7 +42,7 @@ pub use multilinear::stack_offsets;
 pub use whir::{Subspace, WhirConfig, derive_config, subspace_roots};
 
 use bus::{ColumnClaim, N_TREES, table_sumcheck, verify_bus_balance};
-use field::{ZERO, powers};
+use field::powers;
 use hash::{ROUNDS, STATE_LANES};
 use keccak::{KeccakShape, verify_keccak};
 use layout::{GLOBAL_COLUMN_BASES, KECCAK_OUT, MEMORY_0, MEMORY_1, N_TABLES, OP_KECCAK, QKECCAK, build_layout};
@@ -59,14 +57,10 @@ use whir::verify_whir;
 pub enum VerifierError {
     MultilinearSize,
     NotPowerOfTwo,
-    StreamExhausted,
+    ProofExhausted,
     GrindingNonce,
-    MerkleOpeningMissing,
-    MerkleOpeningShape,
-    MerkleOpeningPosition,
     MerkleRootMismatch,
-    StreamNotConsumed,
-    MerkleNotConsumed,
+    ProofNotConsumed,
     /// The GKR layer whose children do not match its sumcheck.
     GkrLayer(usize),
     BusCountZero,
@@ -96,14 +90,10 @@ impl std::fmt::Display for VerifierError {
         let message = match self {
             Self::MultilinearSize => "multilinear table has the wrong size",
             Self::NotPowerOfTwo => "expected a power of two",
-            Self::StreamExhausted => "proof stream exhausted",
+            Self::ProofExhausted => "proof too short",
             Self::GrindingNonce => "invalid grinding nonce",
-            Self::MerkleOpeningMissing => "Merkle opening missing",
-            Self::MerkleOpeningShape => "Merkle opening has the wrong shape",
-            Self::MerkleOpeningPosition => "Merkle opening at the wrong position",
             Self::MerkleRootMismatch => "Merkle root mismatch",
-            Self::StreamNotConsumed => "proof stream not fully consumed",
-            Self::MerkleNotConsumed => "Merkle openings not fully consumed",
+            Self::ProofNotConsumed => "proof longer than the protocol reads",
             Self::GkrLayer(layer) => return write!(f, "GKR layer {layer}: children do not match the sumcheck"),
             Self::BusCountZero => "a bus count is zero",
             Self::BytecodeShare => "bytecode sumcheck terminal mismatch",
@@ -152,6 +142,7 @@ fn verify_stacked_opening(
     transcript: &mut Transcript,
     root: Digest,
     stack_log: usize,
+    lanes: usize,
     log_inv_rate: usize,
     claims: &[StackClaim],
 ) -> Result<(), VerifierError> {
@@ -163,7 +154,15 @@ fn verify_stacked_opening(
         dot(&scales, &weights)
     };
     let target = dot(&scales, &values);
-    verify_whir(transcript, stack_log, log_inv_rate, target, root, &evaluate_basis)
+    verify_whir(
+        transcript,
+        stack_log,
+        lanes,
+        log_inv_rate,
+        target,
+        root,
+        &evaluate_basis,
+    )
 }
 
 /// An OOD sample, read right after its commitment: a grind of `bits`, a point `z` of the committed variables, then the
@@ -184,24 +183,26 @@ pub struct Summary {
     pub log_inv_rate: usize,
     /// Where the bus's bytecode sumcheck leaves the stacked bytecode, `(zeta_low, r)`. Its value there is the claim an aggregate defers.
     pub bytecode_point: Vec<E>,
-    /// The stream positions the Keccak reduction reads.
+    /// The positions of the scalars the Keccak reduction reads, in [`Read::scalars`].
     pub keccak_scalars: Range<usize>,
+    /// What the walk read of the proof.
+    pub read: Read,
 }
 
 /// Verify that `proof` shows an execution of `bytecode` (the stacked bytecode multilinear) on the 256-bit `public_input`.
-pub fn verify_execution(bytecode: &Bytecode, public_input: &[u8; 32], proof: &Proof) -> Result<Summary, VerifierError> {
+pub fn verify_execution(bytecode: &Bytecode, public_input: &[u8; 32], proof: &[u8]) -> Result<Summary, VerifierError> {
     walk(bytecode, public_input, proof, true)
 }
 
 /// NOT a verification: the [`Summary`] of `proof`, read out without checking it. An invalid proof is accepted.
 ///
-/// For a prover that reads its guest's witness out of a proof the guest then verifies in full. It walks the same transcript as [`verify_execution`] and leaves out every check: the sumcheck, GKR, constraint, Keccak and WHIR terminal identities, the bus count's nonzero check, the proof of work, the bytecode evaluation and the Merkle roots. It still fails on a proof it cannot walk: announced sizes out of range, a stream or openings of the wrong length or shape, a Merkle path at a position the protocol did not open.
-pub fn replay_unchecked(bytecode: &Bytecode, public_input: &[u8; 32], proof: &Proof) -> Result<Summary, VerifierError> {
+/// For a prover that reads its guest's witness out of a proof the guest then verifies in full. It walks the same transcript as [`verify_execution`] and leaves out every check: the sumcheck, GKR, constraint, Keccak and WHIR terminal identities, the bus count's nonzero check, the proof of work, the bytecode evaluation and the Merkle roots. It still fails on a proof it cannot walk: announced sizes out of range, or a proof that ends early or has bytes left over.
+pub fn replay_unchecked(bytecode: &Bytecode, public_input: &[u8; 32], proof: &[u8]) -> Result<Summary, VerifierError> {
     walk(bytecode, public_input, proof, false)
 }
 
 /// Exposed for the Keccak reduction's benchmark and tests: a batch of `2^log_steps` permutations proved alone, a state
-/// committed every `depth` rounds, the committed states the whole stack.
+/// committed every `depth` rounds, the committed states the stack's first words and zero past their last lane.
 ///
 /// The proof is the commitment root and its OOD sample, the output lanes claimed at a challenge point, the reduction, then the ring
 /// switch and its opening, as in an execution proof. Its public input is the shape, the words `log_steps`, `depth`,
@@ -211,7 +212,7 @@ pub fn verify_keccak_batch(
     log_steps: usize,
     depth: usize,
     log_inv_rate: usize,
-    proof: &Proof,
+    proof: &[u8],
 ) -> Result<(), VerifierError> {
     require(
         log_steps >= layout::KECCAK_MIN_STEPS_LOG && depth > 0 && ROUNDS.is_multiple_of(depth),
@@ -250,12 +251,14 @@ pub fn verify_keccak_batch(
         claims.push((Box::new(move |x| eq_eval(&point, x)), word));
     }
     claims.push(ood);
-    verify_stacked_opening(&mut transcript, root, stack_log, log_inv_rate, &claims)?;
-    transcript.finish()?;
-    Ok(())
+    // The commitment encodes the lanes the states fill, as an execution proof's does.
+    let states = (STATE_LANES * shape.segments()) as u64;
+    let lanes = layout::committed_lanes(states << log_steps, stack_log);
+    verify_stacked_opening(&mut transcript, root, stack_log, lanes, log_inv_rate, &claims)?;
+    transcript.finish().map(drop)
 }
 
-fn walk(bytecode: &Bytecode, public_input: &[u8; 32], proof: &Proof, checked: bool) -> Result<Summary, VerifierError> {
+fn walk(bytecode: &Bytecode, public_input: &[u8; 32], proof: &[u8], checked: bool) -> Result<Summary, VerifierError> {
     let public_input = Digest(*public_input);
     let mut transcript = Transcript::new(proof, bytecode.fiat_shamir_iv, public_input, checked);
 
@@ -320,7 +323,7 @@ fn walk(bytecode: &Bytecode, public_input: &[u8; 32], proof: &Proof, checked: bo
     // evaluates itself, so the prover sends nothing. A line: numerator one, no grind.
     let public_challenge = transcript.sample();
     let (first, second) = public_input.halves();
-    let mut public_point = vec![ZERO; layout.placements[MEMORY_0].expect("memory is committed").variables];
+    let mut public_point = vec![E::ZERO; layout.placements[MEMORY_0].expect("memory is committed").variables];
     public_point[0] = public_challenge;
     let public_pairs = [(first.c0, second.c0), (first.c1, second.c1)];
     for (column, (low, high)) in [MEMORY_0, MEMORY_1].into_iter().zip(public_pairs) {
@@ -334,14 +337,14 @@ fn walk(bytecode: &Bytecode, public_input: &[u8; 32], proof: &Proof, checked: bo
     // 6] KECCAK validity, by GKR over the rounds. The table's claims on its output lanes are the reduction's claim on
     // the permutation's output: they leave the batch, their columns having no placement.
     let (point, values) = &evaluations[OP_KECCAK];
-    let keccak_start = transcript.stream_offset();
+    let keccak_start = transcript.scalars_read();
     let openings = verify_keccak(
         &mut transcript,
         layout.keccak,
         point,
         &values[KECCAK_OUT..KECCAK_OUT + STATE_LANES],
     )?;
-    let keccak_scalars = keccak_start..transcript.stream_offset();
+    let keccak_scalars = keccak_start..transcript.scalars_read();
     if let Some((point, value)) = openings.outputs {
         claims.push(ColumnClaim {
             column: QKECCAK,
@@ -367,16 +370,26 @@ fn walk(bytecode: &Bytecode, public_input: &[u8; 32], proof: &Proof, checked: bo
         &mut transcript,
         root,
         layout.stack_log,
+        layout.stack_lanes,
         log_inverse_rate as usize,
         &stack_claims,
     )?;
-    transcript.finish()?;
+
+    // 8] The bus's bytecode claim, last: a pass over the bytecode.
+    if transcript.checked() {
+        require(
+            layout.bytecode.evaluate(&bus.bytecode_point)? == bus.bytecode_value,
+            VerifierError::BytecodeValue,
+        )?;
+    }
+    let read = transcript.finish()?;
     Ok(Summary {
         log_memory: layout.log_memory,
         table_rows,
         log_inv_rate: log_inverse_rate as usize,
         bytecode_point: bus.bytecode_point,
         keccak_scalars,
+        read,
     })
 }
 
@@ -386,9 +399,8 @@ mod tests {
 
     #[test]
     fn verify_keccak_batch_rejects_overflowing_log_steps() {
-        let proof = Proof::from_bytes(&[0u8; 8]).expect("empty proof decodes");
         assert_eq!(
-            verify_keccak_batch(&[0; 32], usize::MAX, 12, MIN_LOG_INV_RATE, &proof),
+            verify_keccak_batch(&[0; 32], usize::MAX, 12, MIN_LOG_INV_RATE, &[]),
             Err(VerifierError::CommittedSize)
         );
     }

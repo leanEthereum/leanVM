@@ -2,16 +2,20 @@
   LeanVM.Guest.B1.Whir.CCaps
 
   A level's honest Merkle cap: the cells and flags one query step's openings give, when
-  they agree wherever they meet (`Limits.OpeningsAgree`).
+  they agree (`Limits.OpeningsAgree`).
 -/
 
 module
 
-public import LeanVM.Guest.B1.Merkle.Climb
+import LeanVM.Guest.B1.Merkle.Climb
 public import LeanVM.Guest.B1.Opening.Interface
 public import LeanVM.Guest.AcceptableChild
-public import LeanVM.Protocol.WithHashBridge
+import LeanVM.Protocol.WithHashBridge
 public import LeanVM.Facts.MerkleLeaf
+public import LeanVM.Guest.B1.Merkle.Meaning
+public import LeanVM.Protocol.KeccakHash
+import LeanVM.Guest.Value.Tower
+import Mathlib.Data.List.GetD
 
 /-!
 # The honest cap
@@ -21,14 +25,15 @@ wherever they meet, give every node of the tree they touch one digest (`nodeD`).
 depth `cd`:
 
 * `capCell k`: node `k / 2`'s cell `k % 2` (its digest's two halves) on a node an opening touches, `0` elsewhere;
-* `capFl k`: `1` on the nodes above the cap's leaves on some opening's climb, `0` elsewhere.
+* `capFl k`: `1` on the cap's nodes below the root on some opening's climb, `0` elsewhere.
 
-These are the hint generator's arrays (`Hints.levelHints`' `merkle_caps`, `merkle_cap_active`).
+These are the hint generator's arrays (`Hints.levelHints`' `merkle_caps`, `merkle_cap_active`), and
+they depend on the openings as a set only (`capCell_congr`, `capFl_congr`).
 
 `cap_meaning`: on a memory holding them, `verify_merkle_cap`'s meaning holds, returning the root's
-cells. `cap_writes`: every opening's cap leaf holds its climb's digest there, its parent flagged.
+cells. `cap_writes`: every opening's cap leaf holds its climb's digest there, and is flagged.
 
-At a phase accepted at the positions `ps`: `capCellH`, `capFlH`, `capH_meaning`, `capH_query`.
+At a phase accepted at the positions `ps`: `capCellH`, `capFlH`.
 -/
 
 namespace LeanVM.Guest.B1.Whir
@@ -39,10 +44,10 @@ open LeanVM.Guest.Value.Keccak
 
 @[expose] public section
 
-/-! ## Openings that pass `openOne` -/
+/-! ## Openings that pass `openOneWithHash` -/
 
-/-- **An opening that passes `openOne`** has its shape and climbs from its leaf's digest to the
-root. -/
+/-- **An opening that passes `openOneWithHash`** has its shape and climbs from its leaf's digest to
+the root. -/
 theorem openOne_facts {root : Digest256} {height width q : ℕ} {o : Opening}
     (h : Id.run (Compile.openOneWithHash (m := Id) keccak256 root height width q o) = true) :
     o.leaf.length = width ∧ o.path.length = height ∧ climbD (merkleLeafDigest o.leaf) q o.path = root := by
@@ -121,10 +126,10 @@ noncomputable def capCell (k : ℕ) : E :=
   else 0
 
 open Classical in
-/-- The honest cap's flag of node `k` (cap depth `cd`): `1` above the cap's leaves on an opening's
-climb. -/
+/-- The honest cap's flag of node `k` (cap depth `cd`): `1` on a node of the cap below the root on
+an opening's climb. -/
 noncomputable def capFl (cd k : ℕ) : E :=
-  if ∃ a ∈ batch, ∃ l, depth - cd + 1 ≤ l ∧ l ≤ depth ∧ k = heapNode depth a.1 l then 1 else 0
+  if ∃ a ∈ batch, ∃ l, depth - cd ≤ l ∧ l < depth ∧ k = heapNode depth a.1 l then 1 else 0
 
 variable {depth batch}
 
@@ -132,7 +137,32 @@ theorem nodeD_eq (hag : Guest.Limits.OpeningsAgree depth batch) {a : ℕ × Open
     {v : ℕ} {d : Digest256} (h : Guest.Limits.OpeningGivesNode depth a v d) : nodeD depth batch v = d := by
   have hex : ∃ d, ∃ a ∈ batch, Guest.Limits.OpeningGivesNode depth a v d := ⟨d, a, ha, h⟩
   obtain ⟨a', ha', h'⟩ := Classical.epsilon_spec hex
-  exact hag a' ha' a ha v _ _ h' h
+  exact hag.nodes a' ha' a ha v _ _ h' h
+
+/-- The honest cap's cells depend on the openings as a set. -/
+theorem capCell_congr {batch' : List (ℕ × Opening)} (h : ∀ a, a ∈ batch ↔ a ∈ batch') :
+    capCell depth batch = capCell depth batch' := by
+  have hm : ∀ P : ℕ × Opening → Prop, (∃ a ∈ batch, P a) = ∃ a ∈ batch', P a := fun P ↦
+    propext ⟨fun ⟨a, ha, hp⟩ ↦ ⟨a, (h a).mp ha, hp⟩, fun ⟨a, ha, hp⟩ ↦ ⟨a, (h a).mpr ha, hp⟩⟩
+  have hT : Touched depth batch = Touched depth batch' := funext fun v ↦ hm _
+  have hN : nodeD depth batch = nodeD depth batch' := funext fun v ↦ by
+    unfold nodeD
+    simp only [hm]
+  funext k
+  unfold capCell
+  rw [hT, hN]
+
+/-- The honest cap's flags depend on the openings as a set. -/
+theorem capFl_congr {batch' : List (ℕ × Opening)} (h : ∀ a, a ∈ batch ↔ a ∈ batch') (cd : ℕ) :
+    capFl depth batch cd = capFl depth batch' cd := by
+  funext k
+  have e : (∃ a ∈ batch, ∃ l, depth - cd ≤ l ∧ l < depth ∧ k = heapNode depth a.1 l) =
+      ∃ a ∈ batch', ∃ l, depth - cd ≤ l ∧ l < depth ∧ k = heapNode depth a.1 l :=
+    propext ⟨fun ⟨a, ha, hp⟩ ↦ ⟨a, (h a).mp ha, hp⟩, fun ⟨a, ha, hp⟩ ↦ ⟨a, (h a).mpr ha, hp⟩⟩
+  unfold capFl
+  by_cases h1 : ∃ a ∈ batch, ∃ l, depth - cd ≤ l ∧ l < depth ∧ k = heapNode depth a.1 l
+  · rw [ite_eq_left_of_eq_true _ _ (eq_true h1), ite_eq_left_of_eq_true _ _ (eq_true (e ▸ h1))]
+  · rw [ite_eq_right_of_eq_false _ _ (eq_false h1), ite_eq_right_of_eq_false _ _ (eq_false (e ▸ h1))]
 
 theorem capCell_even {k : ℕ} (hk : Touched depth batch k) :
     capCell depth batch (2 * k) = (digestHalves (nodeD depth batch k)).1 := by
@@ -199,12 +229,12 @@ theorem climb_hashes (hag : Guest.Limits.OpeningsAgree depth batch) {a : ℕ × 
     exact hashesPair_of _ _
 
 theorem capFl_cases (cd k : ℕ) :
-    (capFl depth batch cd k = 1 ∧ ∃ a ∈ batch, ∃ l, depth - cd + 1 ≤ l ∧ l ≤ depth ∧
+    (capFl depth batch cd k = 1 ∧ ∃ a ∈ batch, ∃ l, depth - cd ≤ l ∧ l < depth ∧
         k = heapNode depth a.1 l) ∨
-      (capFl depth batch cd k = 0 ∧ ¬ ∃ a ∈ batch, ∃ l, depth - cd + 1 ≤ l ∧ l ≤ depth ∧
+      (capFl depth batch cd k = 0 ∧ ¬ ∃ a ∈ batch, ∃ l, depth - cd ≤ l ∧ l < depth ∧
         k = heapNode depth a.1 l) := by
   unfold capFl
-  by_cases h : ∃ a ∈ batch, ∃ l, depth - cd + 1 ≤ l ∧ l ≤ depth ∧ k = heapNode depth a.1 l
+  by_cases h : ∃ a ∈ batch, ∃ l, depth - cd ≤ l ∧ l < depth ∧ k = heapNode depth a.1 l
   · left; exact ⟨by simp only [h, ↓reduceIte], h⟩
   · right; exact ⟨by simp only [h, ↓reduceIte], h⟩
 
@@ -233,12 +263,13 @@ theorem cap_meaning {cd : ℕ} (hcd : 2 ≤ cd) (hcdd : cd ≤ depth) {root : Di
     (hq : BatchOpens depth root batch) (hag : Guest.Limits.OpeningsAgree depth batch) (hne : batch ≠ [])
     {rd : Reader} {cap flags : E}
     (hcap : ∀ k, 2 ≤ k → k < 2 ^ (cd + 2) → LoadHolds rd cap k (capCell depth batch k))
-    (hfl : ∀ k, 2 ≤ k → k < 2 ^ cd → LoadHolds rd flags k (capFl depth batch cd k)) :
+    (hfl : ∀ k, 2 ≤ k → k < 2 ^ (cd + 1) → LoadHolds rd flags k (capFl depth batch cd k)) :
     MeaningVerifyMerkleCap cd rd [cap, flags] [(digestHalves root).1, (digestHalves root).2] := by
   obtain ⟨a0, ha0⟩ := List.exists_mem_of_ne_nil batch hne
   have hroot := nodeD_root hq hag ha0
-  refine ⟨capCell depth batch, capFl depth batch cd, hcap, fun k h1 h2 ↦ ⟨hfl k h1 h2, ?_⟩,
-    fun k hk1 hk2 hor ↦ ?_, fun k hk1 hk2 hf0 ↦ ?_, ?_⟩
+  have hpow : 2 ^ (cd + 1) = 2 * 2 ^ cd := by rw [pow_succ]; ring
+  refine ⟨capCell depth batch, capFl depth batch cd, hcap,
+    fun k h1 h2 ↦ ⟨hfl k h1 (by omega), ?_⟩, fun k hk1 hk2 hor ↦ ?_, fun k hk1 hk2 hf0 ↦ ?_, ?_⟩
   · rcases capFl_cases (depth := depth) (batch := batch) cd k with ⟨e, -⟩ | ⟨e, -⟩ <;> rw [e]
     · exact isInK_one
     · exact isInK_zero
@@ -248,32 +279,31 @@ theorem cap_meaning {cd : ℕ} (hcd : 2 ≤ cd) (hcdd : cd ≤ depth) {root : Di
         rw [show depth - 1 + 1 = depth by omega, heapNode_top (hq a0 ha0).1]
       · rcases capFl_cases (depth := depth) (batch := batch) cd k with ⟨-, a, ha, l', h1, h2, e⟩ |
           ⟨e, -⟩
-        · exact ⟨a, ha, l' - 1, by omega, by rw [show l' - 1 + 1 = l' by omega]; exact e⟩
+        · have hge : 2 ^ (depth - l') ≤ k := by rw [e]; exact Nat.le_add_right _ _
+          have hl' : depth - l' < cd :=
+            (Nat.pow_lt_pow_iff_right (by omega)).mp (Nat.lt_of_le_of_lt hge hk2)
+          exact ⟨a, ha, l' - 1, by omega, by rw [show l' - 1 + 1 = l' by omega]; exact e⟩
         · exact absurd e hf
     exact climb_hashes hag ha (hq a ha).2.1 hl
-  · have zero : ∀ c, k = c / 2 → 2 ≤ c → capFl depth batch cd c = 0 := by
-      intro c hc hc2
+  · have zero : ∀ c, k = c / 2 → capFl depth batch cd c = 0 := by
+      intro c hc
       rcases capFl_cases (depth := depth) (batch := batch) cd c with ⟨-, a, ha, l', h1, h2, e⟩ |
         ⟨e, -⟩
       · exfalso
-        rcases Nat.lt_or_ge l' depth with hlt | hge
-        · have hp : heapNode depth a.1 (l' + 1) = k := by rw [heapNode_parent hlt, ← e, hc]
-          rcases capFl_cases (depth := depth) (batch := batch) cd k with ⟨e', -⟩ | ⟨-, hn⟩
+        have hp : heapNode depth a.1 (l' + 1) = k := by rw [heapNode_parent h2, ← e, hc]
+        rcases Nat.lt_or_ge (l' + 1) depth with hlt | hge
+        · rcases capFl_cases (depth := depth) (batch := batch) cd k with ⟨e', -⟩ | ⟨-, hn⟩
           · rw [e'] at hf0; exact one_ne_zero hf0
-          · exact hn ⟨a, ha, l' + 1, by omega, by omega, hp.symm⟩
-        · have : heapNode depth a.1 l' = 1 := by
-            rw [show l' = depth by omega]; exact heapNode_top (hq a ha).1
+          · exact hn ⟨a, ha, l' + 1, by omega, hlt, hp.symm⟩
+        · have : heapNode depth a.1 (l' + 1) = 1 := by
+            rw [show l' + 1 = depth by omega]; exact heapNode_top (hq a ha).1
           omega
       · exact e
-    have hD : 2 * k + 1 < 2 ^ cd := by
-      have : 2 ^ cd = 2 * 2 ^ (cd - 1) := by
-        rw [← pow_succ']; congr 1; omega
-      omega
     refine ⟨?_, ?_⟩
-    · have := hfl (2 * k) (by omega) hk2
-      rwa [zero (2 * k) (by omega) (by omega)] at this
-    · have := hfl (2 * k + 1) (by omega) hD
-      rwa [zero (2 * k + 1) (by omega) (by omega)] at this
+    · have := hfl (2 * k) (by omega) (by omega)
+      rwa [zero (2 * k) (by omega)] at this
+    · have := hfl (2 * k + 1) (by omega) (by omega)
+      rwa [zero (2 * k + 1) (by omega)] at this
   · have t1 : Touched depth batch 1 := ⟨a0, ha0, _, by
       have := nodeIs_climb (a := a0) (l := depth) le_rfl
       rwa [heapNode_top (hq a0 ha0).1] at this⟩
@@ -281,25 +311,23 @@ theorem cap_meaning {cd : ℕ} (hcd : 2 ≤ cd) (hcdd : cd ≤ depth) {root : Di
       hroot]
 
 /-- **The queries' cap writes agree with the honest cap**: an opening's cap leaf holds its climb's
-digest, its parent is flagged. -/
-theorem cap_writes {cd : ℕ} (hcd : 2 ≤ cd) (hcdd : cd ≤ depth) {a : ℕ × Opening} (ha : a ∈ batch)
+digest, and is flagged. -/
+theorem cap_writes {cd : ℕ} (hcd : 1 ≤ cd) (hcdd : cd ≤ depth) {a : ℕ × Opening} (ha : a ∈ batch)
     (hag : Guest.Limits.OpeningsAgree depth batch) :
     capCell depth batch (2 * (2 ^ cd + a.1 / 2 ^ (depth - cd))) =
         (digestHalves (climbD (merkleLeafDigest a.2.leaf) a.1 (a.2.path.take (depth - cd)))).1 ∧
       capCell depth batch (2 * (2 ^ cd + a.1 / 2 ^ (depth - cd)) + 1) =
         (digestHalves (climbD (merkleLeafDigest a.2.leaf) a.1 (a.2.path.take (depth - cd)))).2 ∧
-      capFl depth batch cd (2 ^ (cd - 1) + a.1 / 2 ^ (depth - cd + 1)) = 1 := by
+      capFl depth batch cd (2 ^ cd + a.1 / 2 ^ (depth - cd)) = 1 := by
   have hv : 2 ^ cd + a.1 / 2 ^ (depth - cd) = heapNode depth a.1 (depth - cd) := by
     unfold heapNode Guest.Limits.merkleHeapIndex; rw [show depth - (depth - cd) = cd by omega]
   have hnd := nodeD_eq hag ha (nodeIs_climb (a := a) (l := depth - cd) (by omega))
   have t : Touched depth batch (heapNode depth a.1 (depth - cd)) := ⟨a, ha, _, nodeIs_climb (by omega)⟩
   refine ⟨by rw [hv, capCell_even t, hnd], by rw [hv, capCell_odd t, hnd], ?_⟩
-  have hw : 2 ^ (cd - 1) + a.1 / 2 ^ (depth - cd + 1) = heapNode depth a.1 (depth - cd + 1) := by
-    unfold heapNode Guest.Limits.merkleHeapIndex; rw [show depth - (depth - cd + 1) = cd - 1 by omega]
   rcases capFl_cases (depth := depth) (batch := batch) cd
-      (2 ^ (cd - 1) + a.1 / 2 ^ (depth - cd + 1)) with ⟨e, -⟩ | ⟨-, hn⟩
+      (2 ^ cd + a.1 / 2 ^ (depth - cd)) with ⟨e, -⟩ | ⟨-, hn⟩
   · exact e
-  · exact absurd ⟨a, ha, depth - cd + 1, le_rfl, by omega, hw⟩ hn
+  · exact absurd ⟨a, ha, depth - cd, le_rfl, by omega, hv⟩ hn
 
 /-! ## At an accepted phase -/
 
@@ -311,7 +339,7 @@ noncomputable def capCellH (height : ℕ) (ps : List ℕ) (phase : List Opening)
 noncomputable def capFlH (height cd : ℕ) (ps : List ℕ) (phase : List Opening) : ℕ → E :=
   capFl height (ps.zip phase) cd
 
-/-- What an accepted phase gives: one opening per position, each passing `openOne`. -/
+/-- What an accepted phase gives: one opening per position, each passing `openOneWithHash`. -/
 theorem batchOpens_of {root : Digest256} {height width : ℕ} {ps : List ℕ} {phase : List Opening}
     (hlen : phase.length = ps.length)
     (hok : ∀ k (hk : k < ps.length) (ho : k < phase.length),
@@ -325,44 +353,6 @@ theorem batchOpens_of {root : Digest256} {height width : ℕ} {ps : List ℕ} {p
   rw [List.getElem_zip]
   obtain ⟨-, h2, h3⟩ := openOne_facts (hok k hk' hk'')
   exact ⟨hps _ (List.getElem_mem hk'), h2, h3⟩
-
-/-- **`verify_merkle_cap`'s meaning on the honest cap** of an accepted phase. -/
-theorem capH_meaning {root : Digest256} {height width cd : ℕ} {ps : List ℕ} {phase : List Opening}
-    (hlen : phase.length = ps.length)
-    (hok : ∀ k (hk : k < ps.length) (ho : k < phase.length),
-      Id.run (Compile.openOneWithHash (m := Id) keccak256 root height width ps[k] phase[k]) = true)
-    (hps : ∀ q ∈ ps, q < 2 ^ height) (hag : Guest.Limits.OpeningsAgree height (ps.zip phase))
-    (hcd : 2 ≤ cd) (hcdd : cd ≤ height) (hne : 0 < ps.length) {rd : Reader} {cp fp : E}
-    (hc : ∀ k, 2 ≤ k → k < 2 ^ (cd + 2) → LoadHolds rd cp k (capCellH height ps phase k))
-    (hf : ∀ k, 2 ≤ k → k < 2 ^ cd → LoadHolds rd fp k (capFlH height cd ps phase k)) :
-    MeaningVerifyMerkleCap cd rd [cp, fp] [(digestHalves root).1, (digestHalves root).2] :=
-  cap_meaning hcd hcdd (batchOpens_of hlen hok hps) hag
-    (List.ne_nil_of_length_pos (by simp; omega)) hc hf
-
-/-- **A query's cap leaf and flag in the honest cap.** -/
-theorem capH_query {root : Digest256} {height width cd : ℕ} {ps : List ℕ} {phase : List Opening}
-    (hlen : phase.length = ps.length)
-    (hok : ∀ k (hk : k < ps.length) (ho : k < phase.length),
-      Id.run (Compile.openOneWithHash (m := Id) keccak256 root height width ps[k] phase[k]) = true)
-    (hps : ∀ q ∈ ps, q < 2 ^ height) (hag : Guest.Limits.OpeningsAgree height (ps.zip phase))
-    (hcd : 2 ≤ cd) (hcdd : cd ≤ height) (k : ℕ) (hk : k < ps.length) :
-    capCellH height ps phase (2 * (2 ^ cd + ps[k] / 2 ^ (height - cd))) =
-        (digestHalves (climbD (merkleLeafDigest (phase[k]'(by omega)).leaf) ps[k]
-          ((phase[k]'(by omega)).path.take (height - cd)))).1 ∧
-      capCellH height ps phase (2 * (2 ^ cd + ps[k] / 2 ^ (height - cd)) + 1) =
-        (digestHalves (climbD (merkleLeafDigest (phase[k]'(by omega)).leaf) ps[k]
-          ((phase[k]'(by omega)).path.take (height - cd)))).2 ∧
-      capFlH height cd ps phase (2 ^ (cd - 1) + ps[k] / 2 ^ (height - cd + 1)) = 1 ∧
-      ps[k] < 2 ^ height ∧ ((phase[k]'(by omega)).path.take (height - cd)).length = height - cd ∧
-      (phase[k]'(by omega)).leaf.length = width := by
-  have hk' : k < (ps.zip phase).length := by simp; omega
-  have hmem : (ps[k], phase[k]'(by omega)) ∈ ps.zip phase := by
-    have := List.getElem_mem hk'
-    rwa [List.getElem_zip] at this
-  have hlt := hps _ (List.getElem_mem hk)
-  obtain ⟨hw, hpl, -⟩ := openOne_facts (hok k hk (by omega))
-  obtain ⟨e1, e2, e3⟩ := cap_writes (depth := height) hcd hcdd hmem hag
-  exact ⟨e1, e2, e3, hlt, by rw [List.length_take, hpl]; omega, hw⟩
 
 end
 end LeanVM.Guest.B1.Whir

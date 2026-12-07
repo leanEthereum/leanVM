@@ -329,10 +329,21 @@ inductive PowTree where
   | leaf
   | node (k e : ℕ) (l r : PowTree)
 
-/-- The exponent the tree gives the bits `k`. -/
+/-- The exponent the tree gives the bits `k`, on the kernel's own tests, branching by `Bool.rec`
+(`PowTree.find_node`). -/
 noncomputable def PowTree.find (t : PowTree) (k : ℕ) : Option ℕ :=
   PowTree.rec (motive := fun _ ↦ Option ℕ) none
-    (fun k' e _ _ fl fr ↦ bif k == k' then some e else bif Nat.blt k k' then fl else fr) t
+    (fun k' e _ _ fl fr ↦ Bool.rec (motive := fun _ ↦ Option ℕ)
+      (Bool.rec (motive := fun _ ↦ Option ℕ) fr fl (Nat.blt k k')) (some e) (Nat.beq k k')) t
+
+/-- `PowTree.find` at a node: the node's exponent at its key, else the search in the subtree on
+`k`'s side. -/
+theorem PowTree.find_node (k' e : ℕ) (l r : PowTree) (k : ℕ) :
+    (PowTree.node k' e l r).find k = bif k == k' then some e else bif Nat.blt k k' then l.find k else r.find k := by
+  show Bool.rec (motive := fun _ ↦ Option ℕ) (Bool.rec (motive := fun _ ↦ Option ℕ) (r.find k) (l.find k)
+    (Nat.blt k k')) (some e) (Nat.beq k k') = _
+  rw [show Nat.beq k k' = (k == k') from Bool.eq_iff_iff.mpr (by simp)]
+  cases k == k' <;> cases Nat.blt k k' <;> rfl
 
 /-- `PowTree.find` by structural recursion, for compiled code. -/
 def PowTree.findC : PowTree → ℕ → Option ℕ
@@ -343,7 +354,7 @@ def PowTree.findC : PowTree → ℕ → Option ℕ
   funext t k
   induction t with
   | leaf => rfl
-  | node k' e l r ihl ihr => simp only [PowTree.find, PowTree.findC] at ihl ihr ⊢; rw [ihl, ihr]
+  | node k' e l r ihl ihr => rw [PowTree.find_node, ihl, ihr, PowTree.findC]
 
 /-- Every pair of the tree is a power of `g` (decided by the kernel). -/
 def PowTree.Ok : PowTree → Prop
@@ -788,22 +799,6 @@ def linkedWith (idx : Trie Seg) (segs : List Seg) : Bool :=
     match idx.get t with
     | some s' => s'.start == t && s'.env.sub Sym.beq x.env
     | none => false
-
-/-- `linkedWith`, a successor that starts no segment starting one of `ext`, the next windows'. -/
-def linkedExtWith (idx : Trie Seg) (ext : List (ℕ × Trie Sym)) (segs : List Seg) :
-    Bool :=
-  segs.all fun s ↦ s.exits.all fun x ↦ x.succ.all fun t ↦
-    match idx.get t with
-    | some s' => s'.start == t && s'.env.sub Sym.beq x.env
-    | none => match ext.find? (·.1 == t) with
-      | some e => e.2.sub Sym.beq x.env
-      | none => false
-
-/-- A window is linked, into itself or the windows starting at `ext` with their environments. -/
-def Result.linkedExt (ext : List (ℕ × List (ℕ × Sym))) (R : Result) : Bool :=
-  match R with
-  | ⟨segs, _⟩ => listSeq segs fun segs ↦ (index segs).seq fun idx ↦
-      linkedExtWith idx (ext.map fun e ↦ (e.1, envOf e.2)) segs
 
 /-- The segments are linked: every successor of an exit starts a segment whose entry environment
 the exit's environment holds. -/

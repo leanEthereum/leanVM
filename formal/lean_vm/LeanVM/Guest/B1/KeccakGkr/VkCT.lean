@@ -6,9 +6,15 @@
 
 module
 
-public import LeanVM.Guest.B1.KeccakGkr.VkCS
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«verify_keccak»
+import LeanVM.Guest.Data.ValNames.verify_keccak
+public import LeanVM.Guest.B1.KeccakGkr.VkCL
+import LeanVM.Guest.B1.KeccakGkr.VkCQ
+import LeanVM.Guest.B1.KeccakGkr.VkCM
+import LeanVM.Guest.B1.KeccakGkr.VkCA
+import VCVio.EvalDist.ProbabilityNotation
+import Mathlib.Data.List.GetD
+import Mathlib.Logic.Equiv.PartialEquiv
 
 /-!
 # The body, whole
@@ -76,7 +82,6 @@ theorem steps_holds (h : D.Ok) (hm : D.Mem rd B curE chiE olE zvE slE tbE ls) {�
     (S 4 (by norm_num) (S 5 (by norm_num) (S 6 (by norm_num) (S 7 (by norm_num)
     (S 8 (by norm_num) (S 9 (by norm_num) (S 10 (by norm_num) (S 11 (by norm_num) hn)))))))))))
 
-set_option maxRecDepth 20000 in
 /-- **The body, on the layout.** -/
 theorem body_holds (h : D.Ok) (hm : D.Mem rd B curE chiE olE zvE slE tbE ls) {σ : Val}
     (hσd : σ = D.val rd B curE chiE olE zvE slE tbE stE) :
@@ -145,7 +150,6 @@ theorem stepE_succ : ∀ s < 11, stepE s = stepB (s + 1) := by decide
 
 theorem stepT0_lt : ∀ s < 12, 6 ≤ stepT0 s (stepB s) := by decide +kernel
 
-set_option maxRecDepth 20000 in
 /-- **Layer `s`'s call**: its name, arguments and returns, as the callee is placed. -/
 theorem layer_call (h : D.Ok) (hm : D.Mem rd B curE chiE olE zvE slE tbE ls) {σ : Val}
     (hσd : σ = D.val rd B curE chiE olE zvE slE tbE stE) {s : ℕ} (hs : s < 12) (fs : FnId → ℕ)

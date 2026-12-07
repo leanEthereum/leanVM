@@ -8,8 +8,8 @@
 module
 
 public import LeanVM.Guest.Emit.CallSim
-public import LeanVM.Guest.Emit.CtlSim
-public import LeanVM.Guest.Emit.FaDefer
+import LeanVM.Guest.Emit.CtlSim
+import LeanVM.Guest.Emit.FaDefer
 
 /-!
 # The body's claim

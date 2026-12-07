@@ -9,7 +9,9 @@
 module
 
 public import LeanVM.Protocol.Verifier.Claims
+public import LeanVM.Protocol.Verifier.BusEv
 import LeanVM.Protocol.Compile.SpecRules.Basic
+public import LeanVM.Protocol.Compile.Prog
 
 /-!
 # The returns of the leanVM verifier
@@ -106,9 +108,9 @@ theorem RetOK.readN : ∀ n : ℕ, RetOK (fun xs : List E ↦ xs.length = n)
 
 /-! ## The front phases of the leanVM verifier -/
 
-/-- The bus phase returns four framework claims, whatever checks the fixed polynomial's value. -/
-theorem retOK_verifyBusBalance (ev : List K → List E → E → VerifierProgram Unit) (layout : Layout) :
-    RetOK (fun bus : BusResult ↦ bus.claims.length ≤ 4) (verifyBusBalance ev layout) := by
+/-- The bus phase returns four framework claims. -/
+theorem retOK_verifyBusBalance (layout : Layout) :
+    RetOK (fun bus : BusResult ↦ bus.claims.length ≤ 4) (verifyBusBalance layout) := by
   unfold verifyBusBalance
   refine RetOK.bind_true fun _ ↦ RetOK.bind_true fun _ ↦ RetOK.bind_true fun _ ↦
     RetOK.bind_true fun _ ↦ RetOK.bind_true fun r ↦ ?_
@@ -116,9 +118,14 @@ theorem retOK_verifyBusBalance (ev : List K → List E → E → VerifierProgram
   refine RetOK.bind_true fun _ ↦ (RetOK.readN 2).bind fun memory hm ↦ RetOK.bind_true fun _ ↦
     RetOK.bind_true fun _ ↦ RetOK.bind_true fun r ↦ ?_
   obtain ⟨share, bytecodePoint, value⟩ := r
-  refine RetOK.bind_true fun _ ↦ RetOK.ret ?_
+  refine RetOK.ret ?_
   simp only [List.length_append, List.length_zipWith, List.length_cons, List.length_nil, hm]
   omega
+
+/-- The bus phase with its bytecode check returns four framework claims, whatever the check. -/
+theorem retOK_verifyBusBalanceEv (ev : List K → List E → E → VerifierProgram Unit) (layout : Layout) :
+    RetOK (fun bus : BusResult ↦ bus.claims.length ≤ 4) (verifyBusBalanceEv ev layout) :=
+  (retOK_verifyBusBalance layout).bind fun _ hb ↦ RetOK.bind_true fun _ ↦ RetOK.ret hb
 
 /-- The tables' row evaluations: one claim per column of each row's table, added to the claims
 so far. -/
@@ -178,8 +185,8 @@ theorem retOK_tablePhase (layout : Layout) (bus : BusResult) :
 /-- The bus phase and the table sumcheck return at most `4 + 153 = 157` claims. -/
 theorem retOK_busTable (ev : List K → List E → E → VerifierProgram Unit) (layout : Layout) :
     RetOK (fun claims : List ColumnClaim ↦ claims.length ≤ 157)
-      ((verifyBusBalance ev layout).bind (tablePhaseClaims layout)) :=
-  (retOK_verifyBusBalance ev layout).bind fun bus hb ↦
+      ((verifyBusBalanceEv ev layout).bind (tablePhaseClaims layout)) :=
+  (retOK_verifyBusBalanceEv ev layout).bind fun bus hb ↦
     (retOK_tablePhase layout bus).mono fun _ h ↦ by omega
 
 /-- The public-input phase returns two claims. -/

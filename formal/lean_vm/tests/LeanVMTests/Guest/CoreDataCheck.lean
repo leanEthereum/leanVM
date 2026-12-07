@@ -2,7 +2,7 @@ import LeanVM.Guest.Data.Source
 import LeanVM.Guest.Expand
 import LeanVM.Guest.Code
 import LeanVM.Guest.Renumber
-import LeanVM.Guest.Data.Functions
+import LeanVM.Cli.Functions
 
 /-!
 # The core IR's data, checked
@@ -10,7 +10,7 @@ import LeanVM.Guest.Data.Functions
 `coreProgram`'s definitions (`Guest/Data/Core.lean`, `Guest/Pack`, noncomputable) read back from
 their elaborated terms, and compared with `(Expand.expandProgram Data.guest).map (·.map
 Fn.renumber)`, both evaluated without the kernel: the data cannot drift from the source. And the
-expansion against the compiled functions (`Data.functions`), `KECCAK` by `KECCAK`. Both are
+expansion against the compiled functions (`LeanVM.Cli.guestFunctions`), `KECCAK` by `KECCAK`. Both are
 `check`, compiled (`lake exe test-runs`, on the environment of `LeanVM.Guest.CoreData`'s `.olean`,
 loaded when it runs). This module does not import the data, so the executable does not compile
 it; `Guest/CoreData.lean` checks access to it.
@@ -222,9 +222,8 @@ def check (env : Environment) : Except String Unit := do
   let Q ← Expand.resolve N
   unless P.length == n && P == Q.map Fn.renumber do
     throw "coreProgram is not the renumbered expansion"
-  unless N.head?.map (·.name) == some "main" && N.getLast?.map (·.name) == some "residual_query_slow__L20_L4_L300" &&
-      N.map (·.name) == Data.functions.tail.map (·.name) &&
-      (Q.zip Data.functions.tail).all fun (f, c) => keccakAgree f c do
+  unless N.head?.map (·.name) == some "main" && N.map (·.name) == LeanVM.Cli.guestFunctions.tail.map (·.name) &&
+      (Q.zip LeanVM.Cli.guestFunctions.tail).all fun (f, c) => keccakAgree f c do
     throw "the expansion is not the compiled functions"
 
 end LeanVMTests.Guest.CoreData

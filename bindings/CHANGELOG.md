@@ -1,5 +1,77 @@
 # Changelog
 
+## [0.22.0](https://github.com/leanEthereum/leanVM/compare/bindings-v0.21.0...bindings-v0.22.0) (2026-12-06)
+
+
+### ⚠ BREAKING CHANGES
+
+* **protocol:** check the deferred bytecode value after the stark proof
+
+### Features
+
+* **protocol:** check the deferred bytecode value after the stark proof ([deb6d32](https://github.com/leanEthereum/leanVM/commit/deb6d326566e426888c6207ff6fcb6d854450845))
+* **protocol:** proofs as bytes, with pruned Merkle openings ([#1024](https://github.com/leanEthereum/leanVM/issues/1024)) ([efe5a08](https://github.com/leanEthereum/leanVM/commit/efe5a080c1738b5f2aff34677fea49957074f5aa))
+
+
+### Bug Fixes
+
+* **node:** reject a panic in the synchronous verify functions instead of aborting ([#1031](https://github.com/leanEthereum/leanVM/issues/1031)) ([10499f8](https://github.com/leanEthereum/leanVM/commit/10499f8e376815587f118e23043668677c89b717))
+* **python:** bump pyo3 to 0.29.3 ([#1032](https://github.com/leanEthereum/leanVM/issues/1032)) ([5fecef9](https://github.com/leanEthereum/leanVM/commit/5fecef96ecb036ef32ee002b8785e08f7f5e56b5))
+* **verifier:** check the bytecode value at the end (similar to previous commit, the goal is to harden the verifier (making it less DOS-able)) ([c1894df](https://github.com/leanEthereum/leanVM/commit/c1894dfcbb69dbb3ae4ef2b8aba85e43a6a31120))
+
+## [0.21.0](https://github.com/leanEthereum/leanVM/compare/bindings-v0.20.0...bindings-v0.21.0) (2026-12-05)
+
+
+### Features
+
+* **protocol:** leanXMSS is one tree of height 32 ([#1019](https://github.com/leanEthereum/leanVM/issues/1019)) ([2af6d8f](https://github.com/leanEthereum/leanVM/commit/2af6d8f490ec198bed25d87948c89bd896b87832))
+
+## [0.20.0](https://github.com/leanEthereum/leanVM/compare/bindings-v0.19.2...bindings-v0.20.0) (2026-12-04)
+
+
+### ⚠ BREAKING CHANGES
+
+* **lean_vrf:** a VRF key is the specification's whole tree by default; a pruned one is explicit
+
+### Features
+
+* **lean_vrf:** a VRF key is the specification's whole tree by default; a pruned one is explicit ([2d6d872](https://github.com/leanEthereum/leanVM/commit/2d6d8724e62a96708d6749cd66e4adc6ae887000))
+* **protocol:** make the Lean build faster ([#894](https://github.com/leanEthereum/leanVM/issues/894)) ([93d7c52](https://github.com/leanEthereum/leanVM/commit/93d7c52fc2c35974592f32b6b8a331df8cc6dcf9))
+* set_low_memory(bool) ([58e2919](https://github.com/leanEthereum/leanVM/commit/58e2919feb0bdcd2acfc9919c8c4fdd6fe3250d3))
+
+
+### Bug Fixes
+
+* **aggregation:** a DA root whose digest is zero takes the node's own slot, as formal/'s daPick ([c9f841e](https://github.com/leanEthereum/leanVM/commit/c9f841e1c3737a681cf4d2e09ec9621cd309f330))
+* **aggregation:** refuse an OutputClaims::Only request whose lists are not strictly sorted ([#913](https://github.com/leanEthereum/leanVM/issues/913)) ([cb7f754](https://github.com/leanEthereum/leanVM/commit/cb7f754373cebb38760540ec449557c55540875d))
+* **bindings:** ship license notices in package distributions ([#940](https://github.com/leanEthereum/leanVM/issues/940)) ([25cca51](https://github.com/leanEthereum/leanVM/commit/25cca513a3fd637c8d843e5c0d43c814e6179079))
+* **experimental:** opening a streaming region is unsafe ([8039b4e](https://github.com/leanEthereum/leanVM/commit/8039b4edfc8e4b2465dbe8196493ac1837241320))
+* **experimental:** size the pool from its initializing thread affinity ([#923](https://github.com/leanEthereum/leanVM/issues/923)) ([5a42100](https://github.com/leanEthereum/leanVM/commit/5a42100191b31fc050fdf6548e56742ff8886431))
+* **keccak_gkr:** a round at a zero claim coordinate sums its value at one ([#977](https://github.com/leanEthereum/leanVM/issues/977)) ([5983e44](https://github.com/leanEthereum/leanVM/commit/5983e44feabdfaf61ee8935f534a6ca5791a344b))
+* **lean_vm_core:** a hint's start bit does not wrap past 2^32 ([#926](https://github.com/leanEthereum/leanVM/issues/926)) ([6e64720](https://github.com/leanEthereum/leanVM/commit/6e64720409df52073794fb4780d7dc266b1fa900))
+* **lean_vm_core:** prove a DEREF whose o2 exceeds the cells its run used ([#976](https://github.com/leanEthereum/leanVM/issues/976)) ([116dd1e](https://github.com/leanEthereum/leanVM/commit/116dd1eb00dc1cfd78b231c877d1bf120de1deea))
+* **node:** reject native worker panics instead of aborting ([#937](https://github.com/leanEthereum/leanVM/issues/937)) ([549c4e5](https://github.com/leanEthereum/leanVM/commit/549c4e54caac980e4881973b392a6fa3962c4b7f))
+* **parallel:** abort when a pool worker cannot be spawned ([c8e6f75](https://github.com/leanEthereum/leanVM/commit/c8e6f7554787a498917113a179fdff6bc5f9a4e8))
+* **pcs:** a twiddle table transforms exactly its own domain ([a3c75cd](https://github.com/leanEthereum/leanVM/commit/a3c75cdeb009e21bf42b96ead43ec56ed9f357a4))
+* **zkdsl_compiler:** cap match arms and keccak_cells comprehensions ([30bc8f1](https://github.com/leanEthereum/leanVM/commit/30bc8f191a3374150c7bb4bc697d5c876f3c0908))
+* **zkdsl_compiler:** cap unroll copies ([fa6a75e](https://github.com/leanEthereum/leanVM/commit/fa6a75e6deba09daa1728c23604fb1ed63bc052c))
+* **zkdsl_compiler:** no overflow counting a constant loop's frames ([1fa345a](https://github.com/leanEthereum/leanVM/commit/1fa345a96d388d247e2ca0f110479b9ac328b4bc))
+* **zkdsl_compiler:** no overflow measuring a keccak message ([565c720](https://github.com/leanEthereum/leanVM/commit/565c72051cc4c1893231a8045ebff3f2955c411d))
+* **zkdsl_compiler:** preserve full-width named Const arguments ([#924](https://github.com/leanEthereum/leanVM/issues/924)) ([8f8dd99](https://github.com/leanEthereum/leanVM/commit/8f8dd9980144bcec3bf931fbe229bf8aae591f08))
+* **zkdsl_compiler:** refuse an integer digit start past u32, not read it as a field value ([#931](https://github.com/leanEthereum/leanVM/issues/931)) ([104d2ee](https://github.com/leanEthereum/leanVM/commit/104d2eea44567887303a8645a50ebb15682f1658))
+* **zkdsl_compiler:** reject a binding called GEN ([#934](https://github.com/leanEthereum/leanVM/issues/934)) ([b1b9b94](https://github.com/leanEthereum/leanVM/commit/b1b9b9470a29c8e8c8ce0d8f10abd686592c25f9))
+* **zkdsl_compiler:** reject a function named like a top-level constant ([#935](https://github.com/leanEthereum/leanVM/issues/935)) ([dae5598](https://github.com/leanEthereum/leanVM/commit/dae559893c51f130439d984e8d500639b93dabdb))
+* **zkdsl_compiler:** reject a return value in main ([#936](https://github.com/leanEthereum/leanVM/issues/936)) ([8779eca](https://github.com/leanEthereum/leanVM/commit/8779ecaf852acd959892ce6f4e7f5dd7a1746a52))
+* **zkdsl_compiler:** reject control characters and non-ASCII names, which Python reads otherwise ([#915](https://github.com/leanEthereum/leanVM/issues/915)) ([55effda](https://github.com/leanEthereum/leanVM/commit/55effda54fdeb9b786af854c3d7c79a1c34fda34))
+* **zkdsl_compiler:** reject string syntax that Python reads otherwise ([#933](https://github.com/leanEthereum/leanVM/issues/933)) ([e92bc93](https://github.com/leanEthereum/leanVM/commit/e92bc9308e08a8aeca361c4b10c29153d168264f))
+
+
+### Performance Improvements
+
+* **formal:** 13% fewer Lean build instructions, peak module memory 37.9 GB to 7.6 GB ([#993](https://github.com/leanEthereum/leanVM/issues/993)) ([d322871](https://github.com/leanEthereum/leanVM/commit/d3228718029c792de015f75f469624ba2ac8f080))
+* **formal:** faster Lean build: every guest function on the verified emitter, kernel-cost fixes ([#957](https://github.com/leanEthereum/leanVM/issues/957)) ([bf12670](https://github.com/leanEthereum/leanVM/commit/bf12670566d87b623d5d66f362558a754e01a342))
+* **pcs:** keep the L0 codeword up to 4 GiB ([#986](https://github.com/leanEthereum/leanVM/issues/986)) ([3af32c7](https://github.com/leanEthereum/leanVM/commit/3af32c76ee3ac16e91212876dc48ff6d2e9bd28c))
+
 ## [0.19.2](https://github.com/leanEthereum/leanVM/compare/bindings-v0.19.1...bindings-v0.19.2) (2026-11-28)
 
 

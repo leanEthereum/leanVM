@@ -7,4 +7,4 @@ import LeanVM.Guest.Glob
 
 open LeanVM.Guest
 
-#eval IO.println s!"entries: {(List.range nFns).map fun j ↦ (fnOf j).entryPc}"
+#eval IO.println s!"entries: {(Data.headers.take nFns).map (·.entryPc)}"

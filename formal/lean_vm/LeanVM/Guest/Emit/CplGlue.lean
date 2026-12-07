@@ -8,7 +8,9 @@
 module
 
 public import LeanVM.Guest.Emit.Cpl.Final
-public import LeanVM.Guest.B2C.FnIdx
+import LeanVM.Guest.B2C.FnIdx
+public import LeanVM.Guest.Emit.CplK
+public import LeanVM.Guest.B2C.CplSpec
 
 /-!
 # The callees' self cells
@@ -41,6 +43,15 @@ theorem SelfsOk.cons {f : FnId} {cs : List ℕ} {rest : List (FnId × List ℕ)}
     rw [idxOf_coreOf h1 h2]
     simpa using List.all_eq_true.mp hc o ho
   · exact h p hp
+
+/-- `SelfsOk.cons` from callee `i`'s links to the program (`coreOf i = c`, `certOf i = C`). -/
+theorem SelfsOk.link {f : FnId} {cs : List ℕ} {rest : List (FnId × List ℕ)} {c : Core.Fn} {C : Check.Cert}
+    (i : ℕ) (hb : (Nat.blt 0 i && Nat.blt i nFns) = true) (hc : coreOf i = c) (hC : certOf i = C) (hn : c.id = f)
+    (hcs : (cs.all fun o ↦ (C.facts.env.map (·.1)).contains o) = true) (h : SelfsOk rest) :
+    SelfsOk ((f, cs) :: rest) := by
+  subst hc hC
+  simp only [Bool.and_eq_true, Nat.blt_eq] at hb
+  exact SelfsOk.cons i hb.1 hb.2 hn hcs h
 
 /-- **`cplOk_of_emitOkK2C`'s hypothesis on the selfs.** -/
 theorem selfs_of {selfs : List (FnId × List ℕ)} (h : SelfsOk selfs) :

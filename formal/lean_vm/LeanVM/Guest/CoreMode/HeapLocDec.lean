@@ -8,7 +8,10 @@
 module
 
 public import LeanVM.Guest.CoreMode.HeapLoc
-public import LeanVM.Guest.CoreMode.HeapFactWit
+public import LeanVM.Guest.CoreMode.HeapFact
+import LeanVM.Parameters.Generator
+import LeanVM.Parameters.Field
+import Mathlib.Logic.Equiv.PartialEquiv
 
 /-!
 # The lean heap check's cells, decoded
@@ -156,9 +159,6 @@ theorem mergeGo_le {a b c S : ℕ} : ∀ (n ic ia ib : ℕ), mergeGo T a b c S n
     · simp only [Bool.and_eq_true] at h
       have := mergeGo_le n _ _ _ h.2; omega
 
-theorem entB_pow (w : ℕ → E) (x : ℕ) : prodW w [entB x] = w (x / 2048) ^ (x % 2048) := by
-  simp [prodW, entB]
-
 /-- **The merge walk's equation**: the entries of `C` from `ic` are those of `A` times those of `B` to the `S`. -/
 theorem mergeGo_sound (w : ℕ → E) {a b c S : ℕ} : ∀ (n ic ia ib : ℕ), mergeGo T a b c S n ic ia ib = true →
     ic + n = c % 256 → prodW w (tl T c ic) = prodW w (tl T a ia) * prodW w (tl T b ib) ^ S
@@ -207,6 +207,36 @@ theorem mergeOk_sound (w : ℕ → E) {m : ℕ} (h : mergeOk T m = true) :
   have := mergeGo_sound w _ 0 0 0 h (by omega)
   rwa [tl_zero, tl_zero, tl_zero] at this
 
+theorem prodW_cat (w : ℕ → E) : ∀ (l l' : List (ℕ × ℕ)), prodW w (l ++ l') = prodW w l * prodW w l'
+  | [], l' => by simp [prodW]
+  | (b, e) :: l, l' => by simp only [List.cons_append, prodW, prodW_cat w l l', mul_assoc]
+
+/-- **A product row extending `A` by one base** (`appRow`) gives the bases' equation. -/
+theorem appRow_sound (w : ℕ → E) {C A B S : ℕ} (h : appRow T C A B S = true) :
+    prodW w (basesL T (lane T.B C)) = prodW w (basesL T (lane T.B A)) * prodW w (basesL T (lane T.B B)) ^ S := by
+  simp only [appRow, appEnd, natSeq_eq, kif_eq, Bool.cond_false_right, Bool.and_eq_true, nmod, ndiv, nadd, nmul] at h
+  obtain ⟨⟨hs, hn⟩, ⟨⟨hb, hd⟩, he⟩⟩ := h
+  have hs := beq_t hs; have hn := beq_t hn; have hb := beq_t hb; have hd := beq_t hd; have he := beq_t he
+  have hc : basesL T (lane T.B C) = basesL T (lane T.B A) ++ [entB (lane T.BE (lane T.B C / 256 + lane T.B A % 256))] := by
+    rw [basesL, hn, List.range_succ, List.map_append, basesL, hs]
+    rfl
+  have hB : basesL T (lane T.B B) = [entB (lane T.BE (lane T.B B / 256))] := by
+    rw [basesL, hb]
+    rfl
+  rw [hc, hB, prodW_cat, entB, entB, hd, he]
+  simp only [prodW, mul_one]
+  rw [mul_comm S, pow_mul]
+
+/-- **A product row** (`rowOk`): its bases' equation, by `appRow` or by its merge walk. -/
+theorem rowOk_sound (w : ℕ → E) {m : ℕ} (h : rowOk T m = true) :
+    prodW w (basesL T (lane T.B (lane T.M (4 * m)))) =
+      prodW w (basesL T (lane T.B (lane T.M (4 * m + 1)))) *
+        prodW w (basesL T (lane T.B (lane T.M (4 * m + 2)))) ^ lane T.M (4 * m + 3) := by
+  simp only [rowOk, prodRow, Bool.or_eq_true] at h
+  rcases h with h | h
+  · exact appRow_sound w h
+  · exact mergeOk_sound w (by rw [mergeOk_row]; exact h)
+
 theorem isM_spec {m c a b S : ℕ} (h : isM T m c a b S = true) :
     m < T.nM ∧ lane T.M (4 * m) = c / 4294967296 ∧ lane T.M (4 * m + 1) = a / 4294967296 ∧
       lane T.M (4 * m + 2) = b / 4294967296 ∧ lane T.M (4 * m + 3) = S := by
@@ -221,7 +251,7 @@ theorem valW_isM (hp : prodsOk T = true) {m c a b S : ℕ} (h : isM T m c a b S 
     (ho : c % 4294967296 = a % 4294967296 + S * (b % 4294967296)) (w : ℕ → E) :
     (dec T c).valW w = (dec T a).valW w * (dec T b).valW w ^ S := by
   obtain ⟨hm, h1, h2, h3, h4⟩ := isM_spec h
-  have := mergeOk_sound w (prodsOk_mergeOk hp hm)
+  have := rowOk_sound w (prodsOk_rowOk hp hm)
   rw [h1, h2, h3, h4] at this
   have e : ofK (addressOfIndex (a % 4294967296 + S * (b % 4294967296))) =
       ofK (addressOfIndex (a % 4294967296)) * ofK (addressOfIndex (b % 4294967296)) ^ S := by
@@ -236,7 +266,7 @@ theorem valW_isM_back (hp : prodsOk T = true) {m c a b S d : ℕ} (h : isM T m c
     (ho : c % 4294967296 + d = a % 4294967296 + S * (b % 4294967296)) (w : ℕ → E) :
     (dec T c).valW w * ofK (addressOfIndex d) = (dec T a).valW w * (dec T b).valW w ^ S := by
   obtain ⟨hm, h1, h2, h3, h4⟩ := isM_spec h
-  have := mergeOk_sound w (prodsOk_mergeOk hp hm)
+  have := rowOk_sound w (prodsOk_rowOk hp hm)
   rw [h1, h2, h3, h4] at this
   have e : ofK (addressOfIndex (c % 4294967296)) * ofK (addressOfIndex d) =
       ofK (addressOfIndex (a % 4294967296)) * ofK (addressOfIndex (b % 4294967296)) ^ S := by
@@ -254,7 +284,7 @@ theorem valW_isM_off (hp : prodsOk T = true) {m c a b S X : ℕ} (h : isM T m c 
     (ho : c % 4294967296 = a % 4294967296 + S * (b % 4294967296 + X)) (w : ℕ → E) :
     (dec T c).valW w = (dec T a).valW w * ((dec T b).valW w * ofK (addressOfIndex X)) ^ S := by
   obtain ⟨hm, h1, h2, h3, h4⟩ := isM_spec h
-  have := mergeOk_sound w (prodsOk_mergeOk hp hm)
+  have := rowOk_sound w (prodsOk_rowOk hp hm)
   rw [h1, h2, h3, h4] at this
   have e : ofK (addressOfIndex (a % 4294967296 + S * (b % 4294967296 + X))) =
       ofK (addressOfIndex (a % 4294967296)) * (ofK (addressOfIndex (b % 4294967296)) * ofK (addressOfIndex X)) ^ S := by

@@ -7,12 +7,14 @@
 
 module
 
-public import LeanVM.Guest.SoundFacts
+import LeanVM.Guest.SoundFacts
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Emit.All
 import LeanVM.Guest.Emit.SoundGlue
-import LeanVM.Guest.Data.ValNames.«verify_sub»
+import LeanVM.Guest.Data.ValNames.verify_sub
 public import LeanVM.Guest.Data.NameStrings
+public import LeanVM.Guest.Checked.Static
+public import LeanVM.Guest.SoundBase
 
 /-!
 # B2 soundness
@@ -169,16 +171,15 @@ theorem known_vs (hvd : VsDimsKnown) (hvs : VsKnown) {κ : ℕ} {L : MemoryImage
 
 /-! ## The walks' obligations -/
 
-/-- **The walks' obligations** (B1's: whir's `opening_queries*` and their loops, `level_queries`,
-ostack's `open_stacked`): the cut obligations (`CutsKnown`) of every function the certificates hand
-something on at its cuts (`Checked.oblFns`) but `main` and `verify_sub`. Checker K hands on there the
-window bounds of the windowed Merkle walk (`knownIf`: a query's dispatch selector `L[w·g^i]` below
-`g^(2^width)`, from the walk along `opening_queries`' loop of the windows `decode_query_windows`'
-range checks in `open_stacked` give, read twice through the window pointers for a level-0
-specialization's odd first query) and the tuples at the calls (`sems`: the walk along the loop,
-keyed by the path depth); B1 proves them on the core IR, as `VsKnown` for `verify_sub`, read off the
-certificates' cells (`WalkKnown.lean`'s `loop0_cutsKnown`, `loop1_cutsKnown`, `main_cutsKnown`;
-`walkKnown_proved`). -/
+/-- **The walks' obligations** (`opening_queries*`, their loops and `opening_first`,
+`level_queries`, `open_stacked`): the cut obligations (`CutsKnown`) of every function the
+certificates hand something on at its cuts (`Checked.oblFns`) but `main` and `verify_sub`. Checker
+K hands on there the window bounds of the Merkle walks (`knownIf`: a path's dispatch selector
+`L[w·g^i]` below `g^64`, `w` the window pointer of a query's record, the query a range-checked
+slot names) and the tuples at the calls (`sems`: the records' windows, `QWins`, keyed by the path
+depth, which `open_stacked` gets from `level_positions`' decodes); they are proved from decided
+checks of the certificates against the core IR (`WalkKnown.lean`'s `qw_cutsKnown`, `WalkOs.lean`'s
+`os_cutsKnown`; `walkKnown_proved`). -/
 def WalkKnown : Prop :=
   ∀ j ∈ Checked.oblFns, j ≠ 1 → j ≠ fn_idx% «verify_sub» → CutsKnown j
 

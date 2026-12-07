@@ -6,10 +6,7 @@
 
 module
 
-public import LeanVM.Guest.B1.Whir.CFinRs
-public import LeanVM.Guest.B1.Whir.CLoop
-public import LeanVM.Guest.CoreData
-public import LeanVM.Guest.B1.Whir.DataSpec
+public import LeanVM.Guest.B1.Whir.CFinEval
 
 /-!
 # The residual loops' pieces, honestly

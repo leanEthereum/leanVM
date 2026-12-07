@@ -326,7 +326,7 @@ impl AdditiveNttF64 {
 mod tests {
     use super::*;
     use primitives::field::F128;
-    use primitives::test_rng::Rng;
+    use rand::{Rng, SeedableRng, rngs::StdRng};
 
     /// Reference: one butterfly at a time over `num_ntts` interleaved lanes, layers from `start`.
     fn forward_scalar(ntt: &AdditiveNttF64, data: &mut [F64], num_ntts: usize, start: usize) {
@@ -363,8 +363,8 @@ mod tests {
         codeword
     }
 
-    fn random(rng: &mut Rng, n: usize) -> Vec<F64> {
-        (0..n).map(|_| F64(rng.next_u64())).collect()
+    fn random(rng: &mut impl Rng, n: usize) -> Vec<F64> {
+        (0..n).map(|_| rng.random()).collect()
     }
 
     /// The twiddles are the subset sums of the normalized subspace polynomials, written out from their definition.
@@ -390,7 +390,7 @@ mod tests {
     /// The transform and the encodes equal the scalar reference on replicated messages, and the inverse undoes it.
     #[test]
     fn encodes_match_the_scalar_transform() {
-        let mut rng = Rng::new(0xC0FFEE);
+        let mut rng = StdRng::seed_from_u64(0xC0FFEE);
         for (log_d, lanes, rate) in [
             (1usize, 1usize, 0usize),
             (3, 1, 1),
@@ -430,7 +430,7 @@ mod tests {
     /// Lane `t` of the lane-major encode is the single-lane codeword of message block `n_lanes - 1 - t`.
     #[test]
     fn lane_major_encode_matches_per_lane_reference() {
-        let mut rng = Rng::new(0x1A2E);
+        let mut rng = StdRng::seed_from_u64(0x1A2E);
         for (log_rows, rate, n_lanes) in [(2usize, 1usize, 3usize), (3, 1, 1), (5, 2, 7), (9, 1, 5), (12, 2, 37)] {
             let ntt = AdditiveNttF64::standard(log_rows + rate);
             let rows = 1usize << log_rows;
@@ -454,10 +454,10 @@ mod tests {
     /// An `E`-valued encode, as twice the `K` lanes, equals the transform with true `E` by `K` products.
     #[test]
     fn extension_encode_matches_the_extension_transform() {
-        let mut rng = Rng::new(0xE128);
+        let mut rng = StdRng::seed_from_u64(0xE128);
         for (log_d, lanes, rate) in [(3usize, 1usize, 1usize), (8, 4, 2), (12, 16, 1), (4, 2, 4)] {
             let ntt = AdditiveNttF64::standard(log_d);
-            let msg = rng.ext_vec((lanes << log_d) >> rate);
+            let msg: Vec<F128> = (0..(lanes << log_d) >> rate).map(|_| rng.random()).collect();
             let mut want: Vec<F128> = msg.iter().copied().cycle().take(msg.len() << rate).collect();
             for layer in rate..log_d {
                 let half = 1usize << (log_d - layer - 1);

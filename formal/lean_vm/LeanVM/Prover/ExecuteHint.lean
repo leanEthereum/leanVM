@@ -1,6 +1,7 @@
 module
 
 public import LeanVM.Prover.ExecuteDlog
+public import LeanVM.Prover.ExecuteMem
 
 /-!
 # The executor's hints are harmless

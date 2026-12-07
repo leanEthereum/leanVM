@@ -6,9 +6,10 @@
 
 module
 
-public import LeanVM.Guest.B2C.B2Final
-public import LeanVM.Guest.EndExecW
+import LeanVM.Guest.B2C.B2Final
+import LeanVM.Guest.EndExecW
 public import LeanVM.Guest.Data.NameStrings
+public import LeanVM.Guest.CoreMode.Fam.RefDefs
 
 /-!
 # A callee's returns

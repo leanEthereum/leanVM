@@ -9,7 +9,7 @@ module
 
 public import LeanVM.Guest.CoreMode.HeapC
 public import LeanVM.Guest.CoreMode.HeapCStmt
-public import LeanVM.Guest.Memory.StaticSound
+import LeanVM.Guest.Memory.StaticSound
 
 /-!
 # Frame run cells at return, continuations in each branch

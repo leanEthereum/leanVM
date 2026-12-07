@@ -8,6 +8,7 @@
 module
 
 public import LeanVM.Arithmetization.Completeness.Bus
+import LeanVM.Parameters.Field
 
 @[expose] public section
 

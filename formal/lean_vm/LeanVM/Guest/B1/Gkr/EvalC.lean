@@ -9,8 +9,8 @@
 module
 
 public import LeanVM.Guest.B1.Fwd.FlatIte
-public import LeanVM.Guest.B1.Fwd.NotStored
-public import LeanVM.Guest.B1.Gkr.Fs
+public import LeanVM.Guest.B1.Fs.Templates
+import Mathlib.Data.List.GetD
 
 /-!
 # Evaluated statements

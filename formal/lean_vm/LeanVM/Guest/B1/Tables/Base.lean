@@ -9,10 +9,7 @@
 module
 
 public import LeanVM.Guest.B1.Common.Basic
-public import LeanVM.Guest.CoreLemmas
-public import LeanVM.Guest.Value.Keccak
-public import LeanVM.Guest.Value.Bits
-public import LeanVM.Protocol.WithHash
+public import LeanVM.Guest.B1.Common.Typed
 
 /-!
 # B1 of the bus and the tables: vocabulary
@@ -35,10 +32,10 @@ open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.P
 
 @[expose] public section
 
-/-- `Compile.run` with the deployed hash and permutation. -/
-abbrev tbRun {α : Type} (p : VerifierProgram α) (s : VerifierProgramState) : Option (α ×
-    VerifierProgramState) :=
-  Compile.runWithHash (m := Id) keccak256 keccakF1600 p s
+/-- The typed run with the deployed hash and permutation. -/
+abbrev tbRun {α : Type} (p : VerifierProgram α) (s : TypedState) : Option (α ×
+    TypedState) :=
+  runTyped (m := Id) keccak256 keccakF1600 p s
 
 /-- The check `ev` of the fixed polynomial of `words` accepts `value` at `point`, consuming
 nothing (`computedBytecodeValue` where the value is the polynomial's, `claimedBytecodeValue` where

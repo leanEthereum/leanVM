@@ -1,7 +1,7 @@
 module
 
 public import Statement.Field
-public import FastFields.QuadExt
+import FastFields.QuadExt
 import Mathlib.Tactic.Ring
 
 /-!
@@ -45,10 +45,8 @@ theorem kOf_xor (a b : UInt64) : kOf (a ^^^ b) = kOf a + kOf b := by
   simp [kOf, UInt64.toBitVec_xor]
   rfl
 
-/-- The product of two words of `K`, reduced: the loop over the bits of the smaller one
-(`BF64.mulWords`). -/
-@[inline] def mulW (a b : UInt64) : UInt64 :=
-  if a ≤ b then BF64.mulShift a 0 b 0 0 else BF64.mulShift b 0 a 0 0
+/-- The product of two words of `K`, reduced (`BF64.mulWords`). -/
+@[inline] def mulW (a b : UInt64) : UInt64 := BF64.mulNibbles a b
 
 theorem kOf_mulW (a b : UInt64) : kOf (mulW a b) = kOf a * kOf b := by
   have h := congrFun (congrFun BF64.mul_eq_mulWords (kOf a)) (kOf b)

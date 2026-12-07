@@ -1,14 +1,14 @@
 module
 
-public import LeanVM.Ram.Rules.CoreData
-public import LeanVM.Ram.Rules.CoreScalar
+import LeanVM.Ram.Rules.CoreData
+import LeanVM.Ram.Rules.CoreScalar
+public import LeanVM.Ram.Runs
 
 /-!
 # Rules: natural numbers
 
 The compiler's rules on `ℕ` (`natAdd` to `natShiftLeft`, `caseNat`): a primitive of two numbers
-costs `Price.op o a b`, the operation's `CostMachine.Op.price` with both fetches and the put;
-`Price.op_add_lt` gives an addition's on one-limb operands.
+costs `Price.op o a b`, the operation's `CostMachine.Op.price` with both fetches and the put.
 -/
 
 namespace LeanVM.Ram
@@ -175,11 +175,6 @@ end Rule
 namespace Price
 
 variable {a b : ℕ}
-
-theorem op_add_lt (ha : a < 2 ^ 64) (hb : b < 2 ^ 64) (hab : a + b < 2 ^ 64) :
-    op .add a b = 2 * fetch + 1 + put := by
-  simp only [op, opBody, Op.price, Op.eval, limbs_eq_one ha, limbs_eq_one hb, limbs_eq_one hab,
-    Nat.max_self]
 
 end Price
 

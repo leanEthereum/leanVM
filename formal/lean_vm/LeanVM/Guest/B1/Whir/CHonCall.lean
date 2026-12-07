@@ -6,11 +6,10 @@
 
 module
 
-public import LeanVM.Guest.B1.Whir.CHonBuf
 public import LeanVM.Guest.B1.Place.OsProtoSpec
 public import LeanVM.Guest.B1.Place.OsMean
 public import LeanVM.Guest.B1.Whir.CTail
-public import LeanVM.Guest.B1.Whir.CRoundsA
+import Mathlib.Data.List.GetD
 
 /-!
 # The named callees, honestly
@@ -51,11 +50,13 @@ def FixedAt (c : OsCfg) (b : ℕ) (own : List (List E)) (cur tabs : E) (xs : Lis
 theorem fixedAt_cur {o m : ℕ} (h : o + m ≤ xs.length) : FixedAt c b own cur tabs xs (cur * gen ^ o) m :=
   ⟨(xs.drop o).take m, by simp only [List.length_take, List.length_drop]; omega, fun _ hr _ _ ↦ readsAt_shift hr o m h⟩
 
-theorem fixedAt_buf {j o m : ℕ} (hj : j < (osSizesL c).length) (hne : j ≠ osIxQbpA)
+theorem fixedAt_buf {j o m : ℕ} (hj : j < (osSizesL c).length) (hne : j ≠ osIxQposA)
     (h : o + m ≤ (own.getD j []).length) : FixedAt c b own cur tabs xs (osPtrA c b j * gen ^ o) m :=
-  ⟨((own.getD j []).drop o).take m, by simp only [List.length_take, List.length_drop]; omega, fun _ _ _ hm ↦ readsAt_shift (hm j hj hne) o m h⟩
+  ⟨((own.getD j []).drop o).take m, by simp only [List.length_take, List.length_drop]; omega, fun _ _ _ hm ↦ readsAt_shift (fun k hk ↦ by
+      have := hm j hj k hk fun hc ↦ hne hc.1
+      rwa [osOwnA, List.getD_eq_getElem _ _ hk] at this) o m h⟩
 
-theorem fixedAt_buf0 {j m : ℕ} (hj : j < (osSizesL c).length) (hne : j ≠ osIxQbpA)
+theorem fixedAt_buf0 {j m : ℕ} (hj : j < (osSizesL c).length) (hne : j ≠ osIxQposA)
     (h : m ≤ (own.getD j []).length) : FixedAt c b own cur tabs xs (osPtrA c b j) m := by
   have := fixedAt_buf (own := own) (cur := cur) (tabs := tabs) (xs := xs) (b := b) (o := 0) (m := m) hj hne (by omega)
   simpa using this

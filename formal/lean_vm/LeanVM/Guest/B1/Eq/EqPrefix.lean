@@ -7,15 +7,18 @@
 module
 
 public import LeanVM.Guest.B1.Eq.Meaning
-public import LeanVM.Guest.B1.Common.Find
+import LeanVM.Guest.B1.Common.Find
 import LeanVM.Guest.B1.Common.Family
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«eq_prefix_chain»
-import LeanVM.Guest.Data.ValNames.«eq_prefix_run__L»
+import LeanVM.Guest.Data.ValNames.eq_prefix_chain
+import LeanVM.Guest.Data.ValNames.eq_prefix_run__L
 import LeanVM.Guest.B1.Common.Vc
-meta import LeanVM.Guest.KernelRfl
-import LeanVM.Guest.StmtsAppend
+meta import LeanVM.KernelRfl
+public import LeanVM.Guest.StmtsAppend
 public import LeanVM.Guest.Data.NameStrings
+import LeanVM.Guest.Vc
+import LeanVM.Guest.Value.Bits
+import Mathlib.Data.List.GetD
 
 /-!
 # `eq_prefix_run`, `eq_prefix_chain`

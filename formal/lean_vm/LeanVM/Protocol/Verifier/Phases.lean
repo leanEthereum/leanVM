@@ -9,9 +9,6 @@ module
 
 import LeanVM.Protocol.Compile.Prog
 public import Statement.Verifier.Lib
-public import ArkLib.OracleReduction.OracleInterface
-public import CompPoly.Multilinear.Basic
-public import VCVio.OracleComp.Constructions.SampleableType
 
 /-!
 # The phases, in normal form
@@ -118,22 +115,22 @@ theorem sizesOf_spec {bytecode : List K} {announced : List E} {x : Layout × ℕ
 /-- The shape of the stack's root, from the ladder's first level. -/
 def commitShapeOf (logN logInvRate : ℕ) : Option (ℕ × ℕ) :=
   match Whir.ladder logN logInvRate with
-  | some (level :: _) => some (levelShape logN level (2 ^ level.fold))
+  | some (level :: _) => some ((levelHeight logN level, 2 ^ level.fold))
   | _ => none
 
 theorem commitShapeOf_spec {logN logInvRate : ℕ} {shape : ℕ × ℕ}
     (h : commitShapeOf logN logInvRate = some shape) :
     ∃ level rest, Whir.ladder logN logInvRate = some (level :: rest) ∧
-      shape = levelShape logN level (2 ^ level.fold) := by
+      shape = (levelHeight logN level, 2 ^ level.fold) := by
   unfold commitShapeOf at h
   split at h
   · next level rest hl => exact ⟨level, rest, hl, (Option.some.inj h).symm⟩
   · cases h
 
 /-- **`commitStack`, normal form**: the root's shape (`commitShapeOf`), then the root. -/
-theorem commitStack_eq (logN logInvRate : ℕ) :
-    commitStack logN logInvRate = liftOption (commitShapeOf logN logInvRate) >>= fun shape ↦
-      VerifierProgram.readCommitment shape.1 shape.2 := by
+theorem commitStack_eq (logN logInvRate lanes : ℕ) :
+    commitStack logN logInvRate lanes = liftOption (commitShapeOf logN logInvRate) >>= fun shape ↦
+      VerifierProgram.readCommitment shape.1 shape.2 lanes := by
   unfold commitStack commitShapeOf
   simp only [VerifierProgram.bind_eq]
   cases Whir.ladder logN logInvRate with

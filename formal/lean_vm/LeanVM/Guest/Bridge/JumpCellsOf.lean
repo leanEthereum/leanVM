@@ -7,8 +7,23 @@
 module
 
 public import LeanVM.Guest.Bridge.JumpCells
-public import LeanVM.Guest.Bridge.ProgAl
+import LeanVM.Guest.Bridge.ProgAl
 public import LeanVM.Guest.Data.NameStrings
+public import LeanVM.Guest.Memory.HonestX
+import LeanVM.Guest.Bridge.FrameMap
+import LeanVM.Guest.Bridge.JumpCellsPack
+import LeanVM.Guest.Bridge.JumpCellsSound
+import LeanVM.Guest.Mode.SoundOp
+import LeanVM.Guest.B2C.CellsHold
+import LeanVM.Guest.B2C.FrameAll
+import LeanVM.Guest.B2C.B2
+import LeanVM.Guest.Memory.Discharge
+import LeanVM.Guest.SoundFacts
+import LeanVM.Guest.B2C.Table
+import LeanVM.Guest.Checked.PowTree
+import Clean.Circuit.Basic
+import Std.Tactic.BVDecide.Normalize.Prop
+import Std.Tactic.BVDecide.Normalize.Bool
 
 /-!
 # The jump cells along the reference run

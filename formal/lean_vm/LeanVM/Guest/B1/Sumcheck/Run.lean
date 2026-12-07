@@ -6,8 +6,8 @@
 
 module
 
-public import LeanVM.Guest.B1.Sumcheck.MeaningP
-public import LeanVM.Guest.B1.Common.Run
+import LeanVM.Guest.B1.Common.Run
+public import LeanVM.Guest.B1.Common.Sponge
 
 /-!
 # The sumcheck rounds as Spec runs

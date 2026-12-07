@@ -77,6 +77,22 @@ impl PyXmssSecretKey {
     }
 
     #[classmethod]
+    fn from_seed_pruned(
+        _cls: &Bound<'_, PyType>,
+        py: Python<'_>,
+        seed: &[u8],
+        first: xmss::LeafIndex,
+        last: xmss::LeafIndex,
+    ) -> PyResult<Self> {
+        let seed = fixed(seed, "seed")?;
+        Ok(Self {
+            inner: py
+                .detach(move || xmss::SecretKey::pruned(seed, first..=last))
+                .map_err(api_error)?,
+        })
+    }
+
+    #[classmethod]
     fn from_bytes(_cls: &Bound<'_, PyType>, py: Python<'_>, data: &[u8]) -> PyResult<Self> {
         Ok(Self {
             inner: py
@@ -115,12 +131,10 @@ impl PyXmssSecretKey {
         PyBytes::new(py, &self.inner.public_key().to_bytes())
     }
 
-    fn prepare(&self, py: Python<'_>, leaf_index: xmss::LeafIndex) {
-        py.detach(|| self.inner.prepare(leaf_index));
-    }
-
-    fn set_bottom_tree_cache_size(&self, size: usize) {
-        self.inner.set_bottom_tree_cache_size(size);
+    /// The first and the last leaf index the key signs at: every one unless pruned.
+    #[getter]
+    fn leaf_indices(&self) -> (xmss::LeafIndex, xmss::LeafIndex) {
+        self.inner.leaf_indices().into_inner()
     }
 
     fn sign<'py>(
@@ -130,7 +144,9 @@ impl PyXmssSecretKey {
         leaf_index: xmss::LeafIndex,
     ) -> PyResult<Bound<'py, PyBytes>> {
         let message = self::message(message)?;
-        let signature = py.detach(|| self.inner.sign(&message, leaf_index));
+        let signature = py
+            .detach(|| self.inner.sign(&message, leaf_index))
+            .map_err(api_error)?;
         Ok(PyBytes::new(py, &signature.to_bytes()))
     }
 }
@@ -311,6 +327,12 @@ impl PyAggregate {
     }
 }
 
+/// When `on`, lower peak memory, slower proving. Off by default.
+#[pyfunction]
+fn set_low_memory(on: bool) {
+    lean_pq::set_low_memory(on);
+}
+
 #[pyfunction]
 #[pyo3(signature = (threads = None), text_signature = "(threads=0)")]
 fn setup(py: Python<'_>, threads: Option<&Bound<'_, PyInt>>) -> PyResult<()> {
@@ -447,6 +469,7 @@ fn py_lean_pq(py: Python<'_>, module: &Bound<'_, PyModule>) -> PyResult<()> {
     module.add_class::<PyVrfKey>()?;
     module.add_class::<PyAggregate>()?;
     module.add_function(wrap_pyfunction!(setup, module)?)?;
+    module.add_function(wrap_pyfunction!(set_low_memory, module)?)?;
     module.add_function(wrap_pyfunction!(xmss_verify, module)?)?;
     module.add_function(wrap_pyfunction!(sphincs_verify, module)?)?;
     module.add_function(wrap_pyfunction!(vrf_verify, module)?)?;

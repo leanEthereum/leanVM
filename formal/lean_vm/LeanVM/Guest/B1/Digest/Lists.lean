@@ -8,13 +8,14 @@ module
 
 public import LeanVM.Guest.B1.Digest.Chain
 import LeanVM.Guest.CoreIds
+public import LeanVM.Guest.CoreData
 
 /-!
 # Chains over loaded cells
 
 A straight-line body (`splitBody`: atoms, then a `ret`) that loads its message cells through a
 pointer (`loadsOk`), hashes them by a padded chain (`ChainSpec.check`) and returns copies of the
-digest's cells (`retOk`) returns the digest of the cells read (`straight_digest`). `find_of_idx`:
+digest's cells (`retOk`): the checks of such a body. `find_of_idx`:
 function `j` (from `0`) found at its index `j + 1`; `find_run`: a run of them.
 -/
 
@@ -60,16 +61,6 @@ noncomputable def keccakBlocks (atoms : List Atom) : List (List V × List V) :=
       | .keccak i o _ _ => (i, o) :: r
       | _ => r) atoms
 
-theorem keccakBlocks_eq (atoms : List Atom) : keccakBlocks atoms = atoms.filterMap fun a =>
-    match a with
-    | .keccak i o _ _ => some (i, o)
-    | _ => none := by
-  induction atoms with
-  | nil => rfl
-  | cons a l ih =>
-    change (match a with | .keccak i o _ _ => (i, o) :: keccakBlocks l | _ => keccakBlocks l) = _
-    rw [ih]; cases a <;> rfl
-
 /-! ## Loads -/
 
 /-- `x` is loaded through `p` at offset `o`. -/
@@ -111,20 +102,6 @@ theorem loads_sound {rd : Reader} {σ : Val} {atoms : List Atom} {p : V} {msg : 
 /-- The returned values are copies of the chain's digest cells. -/
 noncomputable def retOk (atoms : List Atom) (s : ChainSpec) (r0 r1 : V) : Bool :=
   atoms.any (isCopyAt r0 (s.outV (s.nb - 1) 0)) && atoms.any (isCopyAt r1 (s.outV (s.nb - 1) 1))
-
-/-- **A straight-line padded chain from the zero state returns the digest of its cells.** -/
-theorem straight_digest {rd : Reader} {σ : Val} {atoms : List Atom} {s : ChainSpec} {r0 r1 : V}
-    (hc : s.check atoms = true) (hfin : s.final = true) (hinit : s.init = none)
-    (hr : retOk atoms s r0 r1 = true) (hat : ∀ a ∈ atoms, a.Holds rd σ) :
-    [σ r0, σ r1] = digestCells (keccak256 (cellsBytes ((s.vals σ).take (s.len / 16)))) := by
-  have h0 : ∀ c : Fin 13, s.initCell σ c =
-      cellsOfState (absorbChunks 0 zeroState []) false c := fun c => by
-    rw [ChainSpec.initCell, hinit]
-    exact (cellsOfState_zero false c).symm
-  have hd := chain_final hc hfin hat (pre := []) (n := 0) rfl h0
-  rw [List.nil_append] at hd
-  simp only [retOk, Bool.and_eq_true] at hr
-  rw [copy_sound hr.1 hat, copy_sound hr.2 hat, digestCells, ← hd]
 
 theorem find_of_idx {j : ℕ} (hj : j < coreProgram.length := by rw [coreProgram_length]; decide) :
     coreProgram.find? (j + 1) = some (coreProgram.getD j default) := by

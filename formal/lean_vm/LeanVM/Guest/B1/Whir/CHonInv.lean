@@ -7,8 +7,57 @@
 
 module
 
-public import LeanVM.Guest.B1.Whir.CHonSetup
-public import LeanVM.Guest.B1.Whir.CHonLvP
+import LeanVM.Guest.B1.Whir.CHonRun
+public import LeanVM.Guest.B1.Whir.CHonBuf
+public import LeanVM.Guest.B1.Whir.CCaps
+import LeanVM.Guest.B1.Whir.CHonLvP
+public import LeanVM.Guest.B1.Whir.Facts
+
+/-!
+## The honest data of an accepting run of the stacked opening and what the run gives of it.
+-/
+
+/-!
+# The honest data of a run
+
+`hdOf μ r lanes Ls`: the honest data at the arm of `μ` and the rate `r` (`osCfgR`) of the levels `Ls`, each level's cap
+cells and flags its phase's (`capCellH`, `capFlH`) at its root's height. `HonRun h …`: `h` is the
+honest data of an accepting run (`whirOpen_honest`, `LvsRun.data`, `lvsAt_run`), its levels'
+openings agreeing, the configuration's checked facts (`CandOk`).
+-/
+
+namespace LeanVM.Guest.B1.Whir
+
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest LeanVM.Guest.B1
+open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
+
+@[expose] public section
+
+/-- Level `l`'s root's height. -/
+def heightAt (Ls : List LvAt) (l : ℕ) : ℕ := ((Ls.getD l default).R.getD l default).2.1
+
+/-- **The honest data** of the levels `Ls` at the arm of `μ`, rate `r`, the commitment carrying
+`lanes` lanes. -/
+noncomputable def hdOf (μ r lanes : ℕ) (Ls : List LvAt) : OsHD :=
+  ⟨osCfgR (μ - minOpenLog) (r - 1), μ, Ls,
+    fun l ↦ capCellH (heightAt Ls l) ((Ls.getD l default).qs μ) (Ls.getD l default).phase,
+    fun l ↦ capFlH (heightAt Ls l) ((osCfgR (μ - minOpenLog) (r - 1)).levels.getD l default).capDepth
+      ((Ls.getD l default).qs μ) (Ls.getD l default).phase, lanes0 - lanes⟩
+
+/-- **The run's facts** about its honest data. -/
+structure HonRun (μ r lanes : ℕ) (target : E) (S : KeccakState) (root : Digest256) (xs : List E)
+    (os : List (List Opening)) (w : WhirEnd) (cfg : List Whir.Level) (Ls : List LvAt) : Prop where
+  m11 : μ - minOpenLog < 11
+  r4 : r - 1 < 4
+  hcfg : Whir.ladder μ r = some cfg
+  cand : CandOk (μ - minOpenLog) (r - 1) μ r cfg
+  run : LvsAtRun μ ((cfg.head?.map (·.fold)).getD 0) 0 cfg ⟨target, [], []⟩ (capOf S)
+    [(root, stackRow μ r lanes)] xs os w Ls
+  agree : ∀ i < Ls.length, ∀ root height width row, (Ls.getD i default).R[i]? = some (root, height, width, row) →
+    Guest.Limits.OpeningsAgree height (((Ls.getD i default).qs μ).zip (Ls.getD i default).phase)
+
+end
+end LeanVM.Guest.B1.Whir
 
 /-!
 # The run's invariants
@@ -40,13 +89,13 @@ theorem osRec_F {L L' : LvAt} {logN index : ℕ} (hN : LvAt.NextStep logN index 
 
 namespace HonRun
 
-variable {μ r : ℕ} {target : E} {S : KeccakState} {root : Digest256} {xs : List E}
+variable {μ r lanes : ℕ} {target : E} {S : KeccakState} {root : Digest256} {xs : List E}
   {os : List (List Opening)} {w : WhirEnd} {cfg : List Whir.Level} {Ls : List LvAt}
-  (hR : HonRun μ r target S root xs os w cfg Ls)
+  (hR : HonRun μ r lanes target S root xs os w cfg Ls)
 include hR
 
 theorem cnt : (osCfgR (μ - minOpenLog) (r - 1)).levels.length = cfg.length :=
-  (levelsB_at 0 _ cfg hR.cand.2.2.2.2.2.2.2.2.2.2.2.2.2).1
+  (levelsB_at 0 _ cfg hR.cand.2.2.2.2.2.2.2.2.2.2.2.2.2.1).1
 
 theorem len : Ls.length = (osCfgR (μ - minOpenLog) (r - 1)).levels.length := by
   rw [hR.run.len, hR.cnt]
@@ -60,12 +109,18 @@ theorem level {l : ℕ} (hl : l < (osCfgR (μ - minOpenLog) (r - 1)).levels.leng
     cfg[l]? = some (Ls.getD l default).level :=
   hR.run.level l (by rw [hR.len]; exact hl)
 
+/-- Level `l`'s index. -/
+theorem ix {l : ℕ} (hl : l < (osCfgR (μ - minOpenLog) (r - 1)).levels.length) :
+    (Ls.getD l default).ix = l := by
+  have := hR.run.ix l (by rw [hR.len]; exact hl)
+  omega
+
 /-- The checked facts at a non-final level. -/
 theorem mid {l : ℕ} (hl : l < (osCfgR (μ - minOpenLog) (r - 1)).yrLevel) :
     MidOk (osCfgR (μ - minOpenLog) (r - 1)) μ l (((osCfgR (μ - minOpenLog) (r - 1)).levels.getD l default)) (Ls.getD l default).level
       (Ls.getD (l + 1) default).level (((osCfgR (μ - minOpenLog) (r - 1)).levels.getD (l + 1) default)) := by
   have hy := hR.yr
-  have := (levelsB_at 0 _ cfg hR.cand.2.2.2.2.2.2.2.2.2.2.2.2.2).2.1 l (by omega) _ _
+  have := (levelsB_at 0 _ cfg hR.cand.2.2.2.2.2.2.2.2.2.2.2.2.2.1).2.1 l (by omega) _ _
     (hR.level (by omega)) (hR.level (by omega))
   simpa using this
 
@@ -75,7 +130,7 @@ theorem fin : FinOkF (osCfgR (μ - minOpenLog) (r - 1)) μ (osCfgR (μ - minOpen
     (Ls.getD (osCfgR (μ - minOpenLog) (r - 1)).yrLevel default).level := by
   have hy := hR.yr
   have e : (osCfgR (μ - minOpenLog) (r - 1)).levels.length - 1 = (osCfgR (μ - minOpenLog) (r - 1)).yrLevel := by omega
-  have := (levelsB_at 0 _ cfg hR.cand.2.2.2.2.2.2.2.2.2.2.2.2.2).2.2 _ (by rw [e]; exact hR.level (by omega))
+  have := (levelsB_at 0 _ cfg hR.cand.2.2.2.2.2.2.2.2.2.2.2.2.2.1).2.2 _ (by rw [e]; exact hR.level (by omega))
   rw [e, Nat.zero_add] at this
   exact this
 
@@ -97,7 +152,7 @@ theorem last : LvAt.FinStep μ ((cfg.head?.map (·.fold)).getD 0) (osCfgR (μ - 
 
 /-- The first level's start. -/
 theorem start : (Ls.getD 0 default).s = ⟨target, [], []⟩ ∧ (Ls.getD 0 default).cap = capOf S ∧
-    (Ls.getD 0 default).R = [(root, stackShape μ r)] ∧ (Ls.getD 0 default).xs = xs := by
+    (Ls.getD 0 default).R = [(root, stackRow μ r lanes)] ∧ (Ls.getD 0 default).xs = xs := by
   have := hR.run.start (by rw [hR.len]; have := hR.n2; omega)
   exact ⟨this.1, this.2.1, this.2.2.1, this.2.2.2.1⟩
 
@@ -115,8 +170,9 @@ theorem stepS {l : ℕ} (hl : l < (osCfgR (μ - minOpenLog) (r - 1)).yrLevel) :
   obtain ⟨e1, e2⟩ := NextW.glued_glued W μ l (Ls.getD l default).level (Ls.getD l default).s1
     (Ls.getD l default).F (Ls.getD l default).rounds
   have hrw : (Ls.getD l default).rw = rw := by unfold LvAt.rw; rw [hd]
-  have hrec : (Ls.getD l default).osRec μ = W.osRec μ (Ls.getD l default).level (Ls.getD l default).s1
-      (Ls.getD l default).F := by unfold LvAt.osRec; rw [hd]
+  have hrec : (Ls.getD l default).osRec μ = W.osRec μ l (Ls.getD l default).level (Ls.getD l default).s1
+      (Ls.getD l default).F (Ls.getD l default).rounds := by
+    unfold LvAt.osRec; rw [hd, hR.ix (by have := hR.yr; omega)]
   rw [← hrw] at hs
   rw [hs, hrec]
   exact ⟨e2, e1.trans (congrArg (· ++ _) (roundsSpec_glued _ _ _ _))⟩

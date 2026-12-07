@@ -11,12 +11,12 @@ module
 public import LeanVM.Guest.B1.Main.MainHonestBudgetB
 public import LeanVM.Guest.B1.Main.WordsDefs
 public import LeanVM.Guest.Complete
-public import LeanVM.Guest.AcceptableChild
 public import LeanVM.Guest.Data.NameStrings
 public import LeanVM.Guest.GuestConst
 -- Private: `guest_const%` inserts literals, so importers need not see the guest's source.
 import LeanVM.Guest.Data.Consts
 import LeanVM.Guest.LitRef
+import Clean.Circuit.Explicit
 
 /-!
 # `main`'s words, linear in the work
@@ -347,6 +347,10 @@ theorem mSizes_sum (iv : Digest256) (s : NodeStatement) (w : NodeWitness) :
     List.sum_nil, List.length_append]
   ring
 
+/-- A callee's term, taken or not, within its bound `a + x` when its frame is within `x`. -/
+private theorem ite_le_add (c : Bool) {a x y : ℕ} (h : y ≤ x) : (if c = true then a + x else y) ≤ a + x := by
+  split <;> omega
+
 /-- **`main`'s callees' words**: each callee's bound and frame, the children's loop's frame
 alone when there is no child. -/
 theorem kidsBoundL_mKids (htk : ∀ f, fs (tailKey f) ≤ fs f) (m : MainIn) (L : Layout) (b : MainBs) :
@@ -365,12 +369,17 @@ theorem kidsBoundL_mKids (htk : ∀ f, fs (tailKey f) ≤ fs f) (m : MainIn) (L 
   have t2 := htk fn_idx% «main_loop2»
   have t3 := htk fn_idx% «main_loop3»
   have t4 := htk fn_idx% «main_loop4»
+  -- each loop's term, taken or not, within its bound
+  have i0 := ite_le_add (c := decide ¬m.nxd = 0) (a := m.nxd * iterK fs SK fn_idx% «main_loop0») t0
+  have i1 := ite_le_add (c := decide ¬m.nsd = 0) (a := m.nsd * iterK fs SK fn_idx% «main_loop1») t1
+  have i2 := ite_le_add (c := decide ¬m.nrx = 0) (a := m.nrx * iterK fs SK fn_idx% «main_loop2») t2
+  have i3 := ite_le_add (c := decide ¬m.nrs = 0) (a := m.nrs * iterK fs SK fn_idx% «main_loop3») t3
   unfold mKids mBs
   by_cases hnd : m.nd = 1 <;> by_cases hnc : m.nc = 0 <;>
     simp only [hnd, hnc, ↓reduceIte, List.append_nil, List.cons_append, List.nil_append,
       kidsBoundL, List.headD_cons, List.tail_cons, ne_eq, not_true_eq_false, not_false_eq_true,
       decide_false, decide_true, Bool.false_eq_true] <;>
-    split_ifs <;> omega
+    omega
 
 /-- **`main`'s words on the honest run within the budget**, child `c`'s `verify_sub` within
 `childBv Bvf w c`. -/

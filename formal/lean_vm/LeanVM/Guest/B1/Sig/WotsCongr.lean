@@ -7,7 +7,7 @@
 
 module
 
-public import LeanVM.Guest.B1.Sig.CodewordComplete
+public import LeanVM.Guest.B1.Sig.WotsSound
 
 /-!
 # The codeword's walks, by the steps they use
@@ -33,7 +33,7 @@ variable {W W' : WotsT} {I : Nat}
 
 theorem walkT_weq (h : WEq W W' I) {i : Nat} (hi : i < I) (slot : Nat → Nat) (stride d b : Nat) :
     walkT W i slot stride d b = walkT W' i slot stride d b := by
-  unfold walkT
+  rw [walkT_def, walkT_def]
   split
   · rfl
   · congr 1
@@ -41,29 +41,39 @@ theorem walkT_weq (h : WEq W W' I) {i : Nat} (hi : i < I) (slot : Nat → Nat) (
       rw [List.mem_range] at hj
       rw [h.step i hi (d + j) (by omega)]
 
-theorem walksT_weq (h : WEq W W' I) (slots : Nat → Nat → Nat) (first k stride : Nat) :
+theorem walksT_weq (h : WEq W W' I) (slots : Nat → Nat → Nat) (first k : Nat) (stride : Nat → Nat) :
     ∀ m r b, first + r + m ≤ I →
       walksT W slots first k stride m r b = walksT W' slots first k stride m r b
   | 0, _, _, _ => rfl
   | m + 1, r, b, hm => by
-      simp only [walksT]
+      simp only [walksT_succ]
       rw [walkT_weq h (i := first + r) (by omega), walksT_weq h slots first k stride m (r + 1) _ (by omega)]
 
+theorem chainOff_weq (h : WEq W W' I) : chainOff W = chainOff W' := by
+  funext first r
+  induction r with
+  | zero => rfl
+  | succ r ih => simp only [chainOff, chainStride, h.size, ih]
+
+theorem armStride_weq (h : WEq W W' I) : armStride W = armStride W' := by
+  funext first k r
+  simp only [armStride, h.size]
+
 theorem slotsT_weq (h : WEq W W' I) : slotsT W = slotsT W' := by
-  funext fold b r s
-  simp only [slotsT, chainStride, h.size]
+  funext first fold b r s
+  simp only [slotsT, chainOff_weq h, h.size]
 
 theorem prodT_weq (h : WEq W W' I) : prodT W = prodT W' := by
-  funext fold n b
-  simp only [prodT, chainStride, h.size]
+  funext first fold n b
+  simp only [prodT, chainOff_weq h]
 
 theorem encT_weq (h : WEq W W' I) : encT W = encT W' := by
-  funext fold n b
-  simp only [encT, chainStride, h.size]
+  funext first fold n b
+  simp only [encT, chainOff_weq h]
 
 theorem armStart_weq (h : WEq W W' I) : armStart W = armStart W' := by
-  funext slots fold k b r
-  simp only [armStart, h.size]
+  funext slots first fold k b r
+  simp only [armStart, armStride_weq h]
 
 end
 end LeanVM.Guest.B1.Sig

@@ -5,19 +5,31 @@ public import LeanVM.Protocol.ToVCVio.Rom.LoggedOracle
 import LeanVM.Protocol.KeccakHash
 public import LeanVM.Protocol.RunWithHash
 
--- LeanVM/Protocol/Compile/Rom/Log.lean
-section
+/-!
+# Logs, failure and word extraction
+
+In order:
+
+* logs and failure: when an answer was guessed before it was drawn (`BadH`, `BadF`, `Fail`), its
+  count, the order of a log without failure, and the seedings;
+* word extraction from the random oracle (`extract`), well shaped and stable under prefixes of the
+  log.
+-/
+
+namespace LeanVM.Protocol.Compile.Rom
+
+@[expose] public section
 
 /-!
-# Logs and failure
+## Logs and failure
 
 A log is the ordered list of the fresh queries to the two random oracles, the hash
 `H : Bytes → Digest256` and the permutation `F : KState → KState`, with their answers
 (`LeanVM.Protocol.Rom.loggedRO`). The random-oracle theorem reads the compiled verifier's
 computation back out of a log; that reading is sound only if no answer was guessed before it was
-drawn. This module defines that condition.
+drawn. Here is that condition.
 
-## Failure
+### Failure
 
 A fresh hash answer `u` at the input `x`, appended to the log `ℓ`, *fails* (`BadH`) if
 
@@ -38,19 +50,19 @@ continues), or zero (the capacity of the seed's input).
 
 `Fail ℓ` holds if some entry of `ℓ` fails with respect to the entries before it.
 
-## The count
+### The count
 
 At most `(5 + |σ.offs|) · (|ℓ| + 1)` hash answers fail (`sum_badH_le`), and each of at most
 `2|ℓ| + 2` capacities excludes a `2^-576 ≤ 2^-256` fraction of the permutation's answers
 (`sum_badF_div_le`).
 
-## Order
+### Order
 
 In a log without failure, an entry whose output a later input refers to comes before it
 (`lt_of_chunk`, `lt_of_cap`, `lt_of_rootOf`, `lt_of_laneDigest`), hash outputs are distinct
 (`hOut_ne`), and so are the capacities of permutation outputs (`fCap_ne`), none of them zero.
 
-## The seeding
+### The seeding
 
 leanVM's seed is `F(seedInput(H(tag ‖ bytecode), pi))`. A seeding (`Seed`) is
 a list of hash steps, each input a function of the answers before it, then one permutation step
@@ -61,17 +73,15 @@ by a later step, at a byte offset among `σ.offs`, or by the permutation input's
 input names its statement for answers without collisions (`Seeds.inj`).
 -/
 
-namespace LeanVM.Protocol.Compile.Rom
+section
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.KeccakHash LeanVM.Protocol.Rom
 open scoped ENNReal
 
-@[expose] public section
-
 /- The enumerations of `Digest256` and `KState` must never be unfolded by unification. -/
 attribute [local irreducible] instFintypeDigest instFintypeKState
 
-/-! ## Logs -/
+/-! ### Logs -/
 
 /-- An entry of the log: a hash query or a permutation query, with its answer. -/
 abbrev Entry : Type := LogEntry Bytes Digest256 KeccakState KeccakState
@@ -264,7 +274,7 @@ theorem mem_fOuts_of_getElem {ℓ : Log} {i : ℕ} (hi : i < ℓ.length) {s u : 
     (h : ℓ[i] = .inr (s, u)) : u ∈ fOuts ℓ :=
   List.mem_map.mpr ⟨(s, u), mem_rightOf.mpr (h ▸ List.getElem_mem hi), rfl⟩
 
-/-! ## The seeding -/
+/-! ### The seeding -/
 
 /-- A seeding: hash steps, each input a function of the answers before it, then a permutation
 step whose input is a function of all the hash answers. The seed is the permutation's answer. -/
@@ -352,7 +362,7 @@ structure Seeds (X : Type) where
   inj : ∀ H : Bytes → Option Digest256, AnswersInj H → ∀ x x' ds ds', Answered H (seed x) ds →
     Answered H (seed x') ds' → (seed x).fin ds = (seed x').fin ds' → x = x'
 
-/-! ## Failure -/
+/-! ### Failure -/
 
 /-- The root two adjacent waiting scalars of tag `1`, in slots `i` and `i + 1` of a permutation
 input, encode. -/
@@ -421,7 +431,7 @@ theorem not_fail_take {X : Type} {σ : Seeds X} {ℓ : Log} (h : ¬ Fail σ ℓ)
   refine h ⟨i, by omega, ?_⟩
   rwa [List.take_take, min_eq_left (by omega), List.getElem_take] at hb
 
-/-! ## The count of failing answers -/
+/-! ### The count of failing answers -/
 
 section Count
 
@@ -569,7 +579,7 @@ theorem sum_badF_div_le (ℓ : Log) (s : KeccakState) :
 
 end Count
 
-/-! ## Order facts without failure -/
+/-! ### Order facts without failure -/
 
 section Order
 
@@ -694,22 +704,16 @@ theorem lt_of_rootOf (h : ¬ Fail σ ℓ) {i j : ℕ} (hi : i < ℓ.length) (hj 
 end Order
 
 end
-end LeanVM.Protocol.Compile.Rom
-
-end
-
--- LeanVM/Protocol/Compile/Rom/Extract.lean
-section
 
 /-!
-# Word extraction from the random oracle
+## Word extraction from the random oracle
 
-The compiled verifier authenticates a row by climbing a Merkle path to a root
-(`LeanVM.Protocol.Compile.run`, `openOne`). The random-oracle theorem replaces each commitment
-of the interactive reading by the word the oracle's answers determine under the root
-(`extract`): at position `p`, an opening that climbs to the root at `p` through answered
-queries, if there is one, gives the row; otherwise the row is zero. Extracted words are well
-shaped (`wellShaped_extract`).
+The compiled verifier authenticates rows by a pruned opening, each row of which climbs a Merkle
+path to the root (`LeanVM.Protocol.Compile.openWithHash_some`, `openOneWithHash`). The
+random-oracle theorem replaces each commitment of the interactive reading by the word the oracle's
+answers determine under the root (`extract`): at position `p`, an opening that climbs to the root
+at `p` through answered queries, if there is one, gives the row; otherwise the row is zero.
+Extracted words are well shaped (`wellShaped_extract`).
 
 The hash is a partial function `H : Bytes → Option Digest256` (the answers recorded so far); the
 climb runs in `Option`, a missing answer failing it.
@@ -724,13 +728,11 @@ climb runs in `Option`, a missing answer failing it.
   aligned chunk of its parent's input, so its entry comes before the parent's (`climb_take`).
 -/
 
-namespace LeanVM.Protocol.Compile.Rom
+section
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.KeccakHash LeanVM.Protocol.Rom
 
-@[expose] public section
-
-/-! ## Climbs through partial answers -/
+/-! ### Climbs through partial answers -/
 
 /-- One level of a climb: the parent's input at the position's low bit. -/
 def nodeInput (node s : Digest256) (q : ℕ) : Bytes :=
@@ -804,7 +806,7 @@ theorem openOne_eq_some_true_iff (H : Bytes → Option Digest256) (r : Digest256
   · simp only [hs, ↓reduceIte, pure, Option.some.injEq, Bool.false_eq_true, false_iff]
     tauto
 
-/-! ## Extraction -/
+/-! ### Extraction -/
 
 open Classical in
 /-- The leaf of an opening with the property `A`, if any, and the zero row of width `w`
@@ -860,7 +862,7 @@ theorem extract_eq_of_openOne {H : Bytes → Option Digest256} (hH : AnswersInj 
   · rename_i hex
     exact absurd ⟨o, hm⟩ hex
 
-/-! ## Stability of extraction -/
+/-! ### Stability of extraction -/
 
 /-- More answers keep every climb. -/
 theorem climb_mono {H H' : Bytes → Option Digest256} (hH : ∀ x v, H x = some v → H' x = some v) :
@@ -951,6 +953,7 @@ theorem extract_take_eq {X : Type} {σ : Seeds X} {ℓ : Log} (hf : ¬ Fail σ �
   rw [heq p]
 
 end
-end LeanVM.Protocol.Compile.Rom
 
 end
+
+end LeanVM.Protocol.Compile.Rom

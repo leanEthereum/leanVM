@@ -10,12 +10,16 @@
 
 module
 
-public import LeanVM.Guest.B1.Sig.SphincsSoundHt
-public import LeanVM.Guest.B1.Sig.SphincsSoundKey
-public import LeanVM.Guest.B1.Sig.SphincsSoundAddrs
-public import LeanVM.Guest.B1.Sig.SphincsData
+import LeanVM.Guest.B1.Sig.SphincsSoundHt
+import LeanVM.Guest.B1.Sig.SphincsSoundKey
+import LeanVM.Guest.B1.Sig.SphincsSoundAddrs
+import LeanVM.Guest.B1.Sig.SphincsData
 import LeanVM.Guest.StmtsAppend
 public import LeanVM.Guest.Data.NameStrings
+public import LeanVM.Guest.B1.Sig.SphincsSig
+public import LeanVM.Guest.CoreFind
+public import LeanVM.Guest.Pack.sp_wots.Core
+import LeanVM.Guest.Value.FieldBits
 
 /-!
 # `verify_sig_lean_sphincs`, sound
@@ -85,11 +89,14 @@ theorem verify_sig_lean_sphincs_sound_holdsP (P : Program) [Finds P fn_idx% «sp
   have hroot : σ sLayerT.2.2 = σ sRoot :=
     e_add_eq_zero_iff.mp (hD'.right.atom (a := .assertEq sLayerT.2.2 sRoot) (by simp))
   refine ⟨σ sPP, σ sRoot, c, d, hclaim, ?_⟩
+  simp only [sphincsClaimOf]
   rw [verifyWithKeccak_iff_stages]
-  have hdig : sDigestOf (sphincsClaimOf (σ sPP) (σ sRoot) c d).1 (sphincsClaimOf (σ sPP) (σ sRoot) c d).2
+  have hdig :
+      sDigestOf ⟨cellVal (σ sPP), cellVal (σ sRoot)⟩ (HashSig.Message.ofValue (cellPairVal c d))
       (sphincsSigOf σ Vm) = digestOf T := hmd
-  have hfors : sForsKeyOf (sphincsClaimOf (σ sPP) (σ sRoot) c d).1
-      (sphincsClaimOf (σ sPP) (σ sRoot) c d).2 (sphincsSigOf σ Vm) = cellVal (σ sForsPk) := by
+  have hfors :
+      sForsKeyOf ⟨cellVal (σ sPP), cellVal (σ sRoot)⟩ (HashSig.Message.ofValue (cellPairVal c d))
+      (sphincsSigOf σ Vm) = cellVal (σ sForsPk) := by
     unfold sForsKeyOf
     rw [hdig, hfk]
     rfl

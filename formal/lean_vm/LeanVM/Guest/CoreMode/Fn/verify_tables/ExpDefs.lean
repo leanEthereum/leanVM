@@ -7,10 +7,10 @@
 
 module
 
-public import LeanVM.Guest.CoreMode.CoreRes
 public meta import LeanVM.Guest.CoreRef
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«verify_tables»
+import LeanVM.Guest.Data.ValNames.verify_tables
+public import LeanVM.Guest.CoreMode.Fam.FamDefs
 
 namespace LeanVM.Guest.CoreMode
 

@@ -25,24 +25,27 @@ namespace Security
 
 /-- A probabilistic adaptive adversary with private randomness and access to hashing and signing. -/
 structure Adversary where
-  main : PublicKey → OracleComp (OracleWorld + SigningOracleSpec) Forgery
+  main : PublicKeyFields → OracleComp (OracleWorld + SigningOracleSpecFields) ForgeryFields
 
 /-- Record each signing request and its answer. -/
 def signingOracle (sk : LeanXmss.SchemeSeedKey) :
-    QueryImpl SigningOracleSpec (WriterT (QueryLog SigningOracleSpec) (OracleComp OracleWorld)) :=
+    QueryImpl SigningOracleSpecFields
+      (WriterT (QueryLog SigningOracleSpecFields) (OracleComp OracleWorld)) :=
   QueryImpl.withLogging fun request =>
     liftM (KeyGenerationAndSigning.signWithHash sk request.leafIndex request.message : OracleComp
         HashSpec _)
 
-/-- Sample the master seed, then run all parties with one shared hash oracle. -/
+/-- Sample the secret key, then run all parties with one shared hash oracle. -/
 noncomputable def gameCore (adversary : Adversary) : OracleComp OracleWorld Bool := do
-  let seed ← liftM sampleMasterSeed
-  let (pk, sk) ← liftM (KeyGenerationAndSigning.keygenFromSeedWithHash seed)
-  let ((forgery, log) : Forgery × QueryLog SigningOracleSpec) ←
-    (simulateQ (QueryImpl.ofLift OracleWorld (WriterT (QueryLog SigningOracleSpec) (OracleComp OracleWorld)) +
+  let secretKey ← liftM sampleSecretKey
+  let (pk, sk) ← liftM (KeyGenerationAndSigning.keygenWithHash secretKey)
+  let ((forgery, log) : ForgeryFields × QueryLog SigningOracleSpecFields) ←
+    (simulateQ (QueryImpl.ofLift OracleWorld
+        (WriterT (QueryLog SigningOracleSpecFields) (OracleComp OracleWorld)) +
       signingOracle sk) (adversary.main pk)).run
   let verified ← liftM (Verification.verifyWithHash pk forgery.message forgery.signature : OracleComp HashSpec Bool)
-  return decide (SigningTranscript.NoLeafIndexReused log ∧ ¬SigningTranscript.Contains log forgery)
+  return decide
+      (SigningTranscript.NoLeafIndexReusedFields log ∧ ¬SigningTranscript.Contains log forgery)
       && verified
 
 /-- Forward private sampling for free; answer hash queries consistently and count every call,

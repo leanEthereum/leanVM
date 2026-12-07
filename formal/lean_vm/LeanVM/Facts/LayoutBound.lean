@@ -36,7 +36,7 @@ variable {bytecode : List K} {logMemory : ℕ} {tableRows : List ℕ}
 private theorem stack_covers {L : LayoutLite}
     (h : buildLayoutLite bytecode logMemory tableRows = some L) :
     stepCapLite L + 2 * 2 ^ L.logMemory ≤ 2 ^ L.stackLog := by
-  unfold buildLayoutLite at h
+  unfold buildLayoutLite layoutOfLength at h
   split at h
   · cases h
   · split_ifs at h with hc
@@ -256,7 +256,7 @@ structure LayoutFacts (L : LayoutLite) : Prop where
 theorem buildLayoutLite_facts {L : LayoutLite}
     (h : buildLayoutLite bytecode logMemory tableRows = some L) :
     LayoutFacts L ∧ log2Strict bytecode.length = some (L.logBytecode + busBits) := by
-  unfold buildLayoutLite at h
+  unfold buildLayoutLite layoutOfLength at h
   split at h
   · simp at h
   · rename_i val hval
@@ -295,7 +295,7 @@ public theorem built_of_decSizesL {bc : List K} {h : List LeanVM.Protocol.EndToE
       lay.stackLog ≤ LeanVM.Parameters.Whir.maxLogStack := by
   unfold LeanVM.Extraction.AS.decSizesL at ha
   obtain ⟨ann, -, ha⟩ := Option.bind_eq_some_iff.mp ha
-  unfold LeanVM.Extraction.AS.sizesOfL at ha
+  unfold LeanVM.Extraction.AS.sizesOfL LeanVM.Extraction.AS.sizesOfN at ha
   dsimp only at ha
   split_ifs at ha
   obtain ⟨lay', hb, ha⟩ := Option.bind_eq_some_iff.mp ha

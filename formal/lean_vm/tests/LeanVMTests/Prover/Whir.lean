@@ -3,11 +3,17 @@ import LeanVMTests.Runs
 import Statement.Prover.Whir
 import LeanVM.Protocol.Whir.Complete.Encoding
 
--- tests/LeanVMTests/Prover/Keccak.lean
-section
+/-!
+# Tests: the executable Keccak and WHIR provers
+
+The parts, in order:
+
+* The executable Keccak prover against the verifier
+* Whir
+-/
 
 /-!
-# Tests: the executable Keccak prover against the verifier
+## The executable Keccak prover against the verifier
 
 A toy `q_keccak` of `2^4` steps (`P = 0`, two packs): pseudo-random inputs (slots `0 .. 24`), the
 middle state twelve rounds further (slots `25 .. 49`), zeros above; the output lanes' claims at a
@@ -65,10 +71,7 @@ test_runs runs := [
 
 end LeanVMTests.Prover.Keccak
 
-end
-
--- tests/LeanVMTests/Prover/Whir.lean
-section
+/-! ## Whir -/
 
 namespace LeanVMTests.Prover.Whir
 
@@ -105,5 +108,3 @@ test_runs runs := [
       (foldPairsA (z.headD 0) tab8).toList == foldPairs (z.headD 0) tab8.toList)]
 
 end LeanVMTests.Prover.Whir
-
-end

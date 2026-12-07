@@ -7,8 +7,10 @@
 
 module
 
-public import LeanVM.Guest.CoreMode.CoreSound
 public import LeanVM.Guest.CoreMode.LoopSig
+import LeanVM.Guest.CoreMode.CoreFacts
+import LeanVM.Guest.TrieFacts
+import LeanVM.Semantics.Lemmas
 
 /-!
 # A loop helper's frame facts

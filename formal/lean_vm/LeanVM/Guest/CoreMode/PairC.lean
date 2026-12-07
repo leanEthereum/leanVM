@@ -8,9 +8,9 @@
 module
 
 public import LeanVM.Guest.CoreMode.PairSpec
-public import LeanVM.Guest.CoreMode.HeapC
-public import LeanVM.Guest.Bridge.JumpCellsSound
-public import LeanVM.Guest.Bridge.AlignJump
+public import LeanVM.Guest.CoreMode.HeapCSig
+import LeanVM.Guest.CoreMode.PairHeap
+import LeanVM.Guest.Bridge.Track
 
 /-!
 # The pairing over `WrittenC`
@@ -39,12 +39,6 @@ theorem writtenC_append {a b : List Ev} {x : K} (h : WrittenC sigOf H rd σ ws0 
   · rcases List.mem_append.mp he with he | he
     · exact Or.inl (Or.inr ⟨e, he, hw⟩)
     · exact Or.inr ⟨e, he, hw⟩
-
-theorem writtenC_left {a b : List Ev} {x : K} (h : WrittenC sigOf H rd σ ws0 a x) :
-    WrittenC sigOf H rd σ ws0 (a ++ b) x := by
-  rcases h with h | ⟨e, he, hw⟩
-  · exact Or.inl h
-  · exact Or.inr ⟨e, List.mem_append_left _ he, hw⟩
 
 /-- **Atoms that are no stores add nothing to `WrittenC`** on a path whose needs are written before
 them, but those among `fs`. -/
@@ -147,7 +141,7 @@ theorem pair_fallC {X : AlignCtx} {O S : Exec.Trie Unit} {body : List Stmt}
       List.Forall₂ (Pairs X) (as.filter flowAtom) (((d.2.2.lookup (X.entry + i)).getD []).filter isaFlowHint) ∧
       ∀ {σ : Val} {pre es : List Ev} {vs : List V}, walk σ pos = .ret es vs →
         ReadsAt sigOf H rd σ ws0 pre es →
-        ∃ evs es', es = evs ++ es' ∧ walk σ pos' = .ret es' vs ∧ (∀ e ∈ evs, EvM sigOf rd σ e) ∧
+        ∃ evs es', es = evs ++ es' ∧ walk σ pos' = .ret es' vs ∧ (∀ e ∈ evs, Quiet e) ∧
           ∀ x, WrittenC sigOf H rd σ ws0 (pre ++ evs) x →
           WrittenC sigOf H rd σ ws0 pre x ∨ (∃ a ∈ as, flowAtom a = true ∧ Ev.atom a ∈ evs ∧ Writes σ a x) ∨
           ∃ (o1 o2 o3 : ℕ) (dv pv : V) (off : ℕ), code[i]? = some (.deref o1 o2 o3 .cell) ∧ hasP S i = true ∧
@@ -177,7 +171,7 @@ theorem pair_fallC {X : AlignCtx} {O S : Exec.Trie Unit} {body : List Stmt}
         · simp only [HCert.readWit] at hr
           simp [stopS, flowAtom, isLoad, isRead, hr]
         · exact stopS_of_stopL (hcs a ha))
-      refine ⟨(as ++ bs ++ .load dv pv off :: cs).map Ev.atom, es', rfl, hes', evM_atoms _, fun x hx ↦ ?_⟩
+      refine ⟨(as ++ bs ++ .load dv pv off :: cs).map Ev.atom, es', rfl, hes', quiet_atoms _, fun x hx ↦ ?_⟩
       rcases hW x hx with h | h
       · exact Or.inl h
       · exact Or.inr (Or.inl (hflow (fun a ha ↦ by simp [ha]) h))
@@ -189,7 +183,7 @@ theorem pair_fallC {X : AlignCtx} {O S : Exec.Trie Unit} {body : List Stmt}
           · exact hb a ha
           · exact absurd ha hn.2
           · exact stopS_of_stopL (hcs a ha))
-      refine ⟨(as ++ bs ++ .load dv pv off :: cs).map Ev.atom, es', rfl, hes', evM_atoms _, fun x hx ↦ ?_⟩
+      refine ⟨(as ++ bs ++ .load dv pv off :: cs).map Ev.atom, es', rfl, hes', quiet_atoms _, fun x hx ↦ ?_⟩
       rcases hW x hx with h | ⟨a, ha, hwa⟩
       · exact Or.inl h
       · rcases List.mem_append.mp ha with ha | ha
@@ -200,7 +194,7 @@ theorem pair_fallC {X : AlignCtx} {O S : Exec.Trie Unit} {body : List Stmt}
   · refine ⟨p, hat', as, hpairs, fun {σ pre es vs} hp hrw ↦ ?_⟩
     rw [hpos] at hp
     obtain ⟨es', hes', rfl, hW⟩ := atoms_writtenC (fs := as.filter flowAtom) hp hrw hfs
-    refine ⟨as.map Ev.atom, es', rfl, hes', evM_atoms _, fun x hx ↦ ?_⟩
+    refine ⟨as.map Ev.atom, es', rfl, hes', quiet_atoms _, fun x hx ↦ ?_⟩
     rcases hW x hx with h | h
     · exact Or.inl h
     · exact Or.inr (Or.inl (hflow (fun a ha ↦ by simp [ha]) h))
@@ -218,7 +212,7 @@ theorem pair_retC {X : AlignCtx} {O S : Exec.Trie Unit} {body : List Stmt}
     (h0 : X.pcAt 0 = none) (hsf : X.selfAt 1 = false)
     {pre es : List Ev} {vs : List V} (hp : walk σ pos = .ret es vs) (hrw : ReadsAt sigOf H rd σ ws0 pre es) :
     ∃ as : List Atom, List.Forall₂ (Pairs X) (as.filter flowAtom) (((d.2.2.lookup (X.entry + i)).getD []).filter isaFlowHint) ∧
-      (∀ e ∈ es, EvM sigOf rd σ e) ∧ ∀ x, WrittenC sigOf H rd σ ws0 (pre ++ es) x → WrittenC sigOf H rd σ ws0 pre x ∨
+      (∀ e ∈ es, Quiet e) ∧ ∀ x, WrittenC sigOf H rd σ ws0 (pre ++ es) x → WrittenC sigOf H rd σ ws0 pre x ∨
         ∃ a ∈ as, flowAtom a = true ∧ Ev.atom a ∈ es ∧ Writes σ a x := by
   obtain ⟨as, bs, s, rest, hpos, hq, hbs, hpairs, -, hh⟩ := hok.head hat hci hz hf
   obtain ⟨vs', rfl⟩ : ∃ vs', s = .ret vs' := by
@@ -242,7 +236,7 @@ theorem pair_retC {X : AlignCtx} {O S : Exec.Trie Unit} {body : List Stmt}
   obtain ⟨rfl, -⟩ := hes'
   obtain ⟨-, -, -, hW⟩ := atoms_writtenC (fs := as.filter flowAtom) (ss := .ret vs' :: rest) (pre := pre)
     (es := (as ++ bs).map Ev.atom ++ []) (vs := vs) hp hrw (stop_of_flow hq hbs)
-  refine ⟨evM_app (evM_atoms _) evM_nil, fun x hx ↦ ?_⟩
+  refine ⟨quiet_app (quiet_atoms _) quiet_nil, fun x hx ↦ ?_⟩
   rcases hW x (by simpa using hx) with h | ⟨a, ha, hwa⟩
   · exact Or.inl h
   · rw [List.mem_filter] at ha

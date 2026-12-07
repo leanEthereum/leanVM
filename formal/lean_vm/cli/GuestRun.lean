@@ -12,8 +12,8 @@ import LeanVM.Cli.Execute
 `lake exe guest-run [--rust DIR] [--prove | --prove-case NAME...] <case>...` reads cases written by the exporter's test
 `guest_diff` (`scripts/guest-export`, format `leanvm-guest-diff 5`: a real aggregation's IV,
 statement and witness) and, from the statement and the witness alone, runs the statement's
-witness generation and prover (`Statement/LeanVmGuestProver.lean`) on the guest program, as
-`guestArray` (equal to `guestProgram`, its instructions read from an array):
+witness generation and prover (`Statement/LeanVmGuestProver.lean`) on the guest program,
+`guestProgram`:
 
 * checks that the case's IV is the deployed one (`deployedIv guestProgram`), the IV the end
   theorem's prover runs at;
@@ -94,10 +94,10 @@ def main (args : List String) : IO UInt32 := do
   let some (rust, proveNames, cases) := parse args none [] [] | do IO.eprintln usage; return 2
   if cases.isEmpty then IO.eprintln usage; return 2
   let proveAll := args.contains "--prove"
-  let bytecode := LeanVM.bytecodeWords guestArray
-  -- `deployedIv guestArray` unfolded, its bytecode words the ones above
+  let bytecode := LeanVM.bytecodeWords guestProgram
+  -- `deployedIv guestProgram` unfolded, its bytecode words the ones above
   let iv : Digest256 := fiatShamirIv bytecode
-  let ops := LeanVM.Cli.opsOf guestArray
+  let ops := LeanVM.Cli.opsOf guestProgram
   let mut ok := true
   let mut named : List String := []
   for path in cases do
@@ -109,7 +109,7 @@ def main (args : List String) : IO UInt32 := do
       ok := false
       continue
     let digest := statementDigest c.iv c.statement
-    let (r, time) ← timed fun _ => guestExecutionWith bytecode iv ops guestArray c.statement c.witness
+    let (r, time) ← timed fun _ => guestExecutionWith bytecode iv ops guestProgram c.statement c.witness
     match r with
     | .error (pc, _) =>
       IO.println s!"{c.name}: FAIL: the guest stops at pc {pc} ({time} s)"
@@ -122,11 +122,11 @@ def main (args : List String) : IO UInt32 := do
         | some d => IO.println s!"  as the Rust interpreter's: DIFFERS: {d}"; ok := false
       if prove then
         let (π, time) ← timed fun _ =>
-          LeanVM.Prover.prove (m := Id) keccakF1600 guestArray (PublicInput.ofDigest digest) t 2 (2 ^ 64)
+          LeanVM.Prover.prove (m := Id) keccakF1600 guestProgram (PublicInput.ofDigest digest) t 2 (2 ^ 64)
         match π with
         | none => IO.println s!"  proved: FAIL, no proof ({time} s)"; ok := false
         | some π =>
-          IO.println s!"  proved: {π.stream.length} scalars ({time} s)"
+          IO.println s!"  proved: {π.length} bytes ({time} s)"
           let (v, time) ← timed fun _ => Verifier.verify bytecode digest π
           IO.println s!"  verified: {if v then "accepted" else "REJECTED"} ({time} s)"
           ok := ok && v

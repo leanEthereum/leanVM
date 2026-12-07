@@ -1,27 +1,41 @@
-import Common.Sponge
-import Common.Indiff.Main
-import Common.Transfer
-import Common.Keccak
-import Common.Signature
-import Common.Lanes
-import Common.PiOnly
-import Common.Duplex.Calls
-import Common.Linear
-import Common.StaticSwap
-import Common.AdvBudget
-import Common.CostCombinators
-import Common.SequenceFin
-import Common.XmssCost
-import Common.SphincsCost
-import Common.ByteArray
+module
+
+public import Common.Sponge
+public import Common.Indiff.Main
+public import Common.Transfer
+public import Common.Keccak
+public import Common.Signature
+public import Common.Lanes
+public import Common.PiOnly
+public import Common.Duplex.Calls
+public import Common.Linear
+public import Common.StaticSwap
+public import Common.AdvBudget
+public import Common.CostCombinators
+public import Common.SequenceFin
+public import Common.FreshTable
+public import Common.XmssCost
+public import Common.SphincsCost
+public import Common.ByteArray
+public import Common.LoopWalk
+public import Common.Codec
+public import Common.MessageValue
+public import Common.Message
+public import Common.UniformBytes
+public import Common.KnownAnswers
+public import Common.Transport
+public import Common.Codeword
 
 /-! The random-permutation model and the indifferentiability of the sponge (Keccak-256) from a
 random oracle, with one oracle (`H`) or two (`H` and direct permutation calls `F`), the transfer of
-SUF-CMA signature games, the statement's model (`π` and `π⁻¹` alone) as the model with a Keccak-256
-oracle whose calls are expanded into permutation calls (`Common.PiOnly`), and the duplex lemma:
-challenges derived by a duplex over the random function `F` are a random oracle of the roots, up to
-capacity collisions (`Common.SeedDuplex.duplex_le`). The build fails if the axiom footprint of the
-main theorems ever grows beyond Lean's three standard axioms. -/
+SUF-CMA signature games, also through maps of the keys and signatures (`Common.Transport`), the
+statement's model (`π` and `π⁻¹` alone) as the model with a Keccak-256 oracle whose calls are
+expanded into permutation calls (`Common.PiOnly`), the duplex lemma: challenges derived by a duplex
+over the random function `F` are a random oracle of the roots, up to capacity collisions
+(`Common.SeedDuplex.duplex_le`), the laws of the statement's byte codecs (`Common.Codec`), the
+number of target-sum codewords (`Common.Codeword`) and the lazy random oracle's fresh tables
+(`Common.FreshTable`). The build fails if the axiom footprint of the main theorems ever grows beyond
+Lean's three standard axioms. -/
 
 /-- info: 'Common.indifferentiability' depends on axioms:
 [propext, Classical.choice, Quot.sound] -/

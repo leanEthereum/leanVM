@@ -9,7 +9,7 @@
 module
 
 public import LeanVM.Protocol.Compile.Rom.Extract
-public import LeanVM.Protocol.RunWithHash
+public import LeanVM.Protocol.OpenWithHash
 
 /-!
 # The extracted history of a run
@@ -25,8 +25,8 @@ work, the commitments with their extracted words, and the rows the openings retu
 
 * `xrun_of_run`: an accepting run in `Option` has an extracted history.
 * `xrun_prefix`: the history extends the history the run starts from.
-* `answer_of_openPhase`: when the answers are injective (no collision), the rows an accepted
-  phase of openings returns are the rows the extracted word holds (`answer`), so the extracted history of
+* `answer_of_openWithHash`: when the answers are injective (no collision), the leaves an accepted
+  opening rebuilds are the rows the extracted word holds (`answer`), so the extracted history of
   an accepted run is an interactive run of the program (`LeanVM.Protocol.Compile.Rom.Final`).
 
 The verifier of the random-oracle theorem seeds its sponge by the seeding `σ` and runs `P`
@@ -56,37 +56,47 @@ section XRun
 variable (H : Bytes → Option Digest256) (F : KeccakState → Option KeccakState)
 
 /-- The compiled run under the answers `H` and `F`, with its extracted history: every commitment
-holds the word extracted for its root, every opening the rows it returned. `none` on rejection or
-on a missing answer. -/
+holds the word extracted for its root, every opening the rows it returned. `none` on rejection or on a missing answer. -/
 noncomputable def xrun {α : Type} : VerifierProgram α → VerifierProgramState → List Ev → Option (α ×
     VerifierProgramState × List Ev)
   | .ret a, s, h => some (a, s, h)
   | .fail, _, _ => none
-  | .read k, s, h => match s.stream, s.sponge.ground with
-    | x :: xs, none => (absorb (m := Option) F s.sponge x dsObserve).bind fun sp ↦
-      xrun (k x) { s with sponge := sp, stream := xs } (h ++ [Ev.read x])
+  | .read k, s, h => match takeScalar s.proof, s.sponge.ground with
+    | some (x, rest), none => (absorb (m := Option) F s.sponge x dsObserve).bind fun sp ↦
+      xrun (k x) { s with sponge := sp, proof := rest,
+                          read := { s.read with scalars := s.read.scalars ++ [x] } }
+        (h ++ [Ev.read x])
     | _, _ => none
   | .sample k, s, h => (squeeze (m := Option) F s.sponge).bind fun r ↦
       xrun (k r.1) { s with sponge := r.2 } (h ++ [Ev.sample r.1])
-  | .grind bits k, s, h => match s.stream, s.sponge.ground with
-    | n :: xs, none => (absorbNonce (m := Option) F s.sponge n).bind fun r ↦
+  | .grind bits k, s, h => match takeScalar s.proof, s.sponge.ground with
+    | some (n, rest), none => (absorbNonce (m := Option) F s.sponge n).bind fun r ↦
       if powOk bits r.1 then
-        xrun k { s with sponge := r.2, stream := xs } (h ++ [Ev.grind bits])
+        xrun k { s with sponge := r.2, proof := rest,
+                        read := { s.read with scalars := s.read.scalars ++ [n] } }
+          (h ++ [Ev.grind bits])
       else none
     | _, _ => none
-  | .commit height width k, s, h => match s.stream, s.sponge.ground with
-    | x0 :: x1 :: xs, none => (absorb (m := Option) F s.sponge x0 dsObserve).bind fun sp0 ↦
-      (absorb (m := Option) F sp0 x1 dsObserve).bind fun sp1 ↦
-      let root := digestFromHalves (x0, x1)
-      xrun k { s with sponge := sp1, stream := xs, roots := s.roots ++ [(root, height, width)] }
-        (h ++ [Ev.commit height width (extract H root height width)])
+  | .commit height width row k, s, h => match takeScalar s.proof, s.sponge.ground with
+    | some (x0, rest0), none => match takeScalar rest0 with
+      | some (x1, rest) => (absorb (m := Option) F s.sponge x0 dsObserve).bind fun sp0 ↦
+        (absorb (m := Option) F sp0 x1 dsObserve).bind fun sp1 ↦
+        xrun k { s with sponge := sp1, proof := rest,
+                        roots := s.roots ++ [(digestFromHalves (x0, x1), height, width, row)],
+                        read := { s.read with scalars := s.read.scalars ++ [x0, x1] } }
+          (h ++ [Ev.commit height width (extract H (digestFromHalves (x0, x1)) height width)])
+      | none => none
     | _, _ => none
-  | .query i ps k, s, h => match s.roots[i]?, s.openings with
-    | some (root, height, width), phase :: rest =>
-      match openPhaseWithHash H root height width ps phase with
-      | some (some rows) => xrun (k rows) { s with openings := rest } (h ++ [Ev.query rows])
+  | .query i ps k, s, h => match s.roots[i]? with
+    | some (root, height, width, row) =>
+      match openWithHash (m := Option) H root height width row ps s.proof with
+      | some (some (openings, rest)) =>
+        xrun (k (openings.map (·.leaf)))
+          { s with proof := rest,
+                   read := { s.read with openings := s.read.openings ++ [openings] } }
+          (h ++ [Ev.query (openings.map (·.leaf))])
       | _ => none
-    | _, _ => none
+    | none => none
 
 /-- An accepting run in `Option` has an extracted history, ending at the same state. -/
 theorem xrun_of_run {α : Type} :
@@ -101,7 +111,7 @@ theorem xrun_of_run {α : Type} :
   | .read k, s, h, _, _, hr => by
     simp only [runWithHash] at hr
     split at hr
-    · rename_i x xs hs hg
+    · rename_i x rest hs hg
       simp only [bind, Option.bind_eq_some_iff] at hr
       obtain ⟨sp, hsp, hr⟩ := hr
       obtain ⟨hist, hh⟩ := xrun_of_run (k x) _ (h ++ [Ev.read x]) hr
@@ -116,7 +126,7 @@ theorem xrun_of_run {α : Type} :
   | .grind bits k, s, h, _, _, hr => by
     simp only [runWithHash] at hr
     split at hr
-    · rename_i n xs hs hg
+    · rename_i n rest hs hg
       simp only [bind, Option.bind_eq_some_iff] at hr
       obtain ⟨r, hr0, hr⟩ := hr
       split at hr
@@ -125,26 +135,30 @@ theorem xrun_of_run {α : Type} :
         exact ⟨hist, by simp only [xrun, hs, hg, hr0, Option.bind_some, hp, ↓reduceIte, hh]⟩
       · simp [pure] at hr
     · simp [pure] at hr
-  | .commit height width k, s, h, _, _, hr => by
+  | .commit height width row k, s, h, _, _, hr => by
     simp only [runWithHash] at hr
     split at hr
-    · rename_i x0 x1 xs hs hg
-      simp only [bind, Option.bind_eq_some_iff] at hr
-      obtain ⟨sp0, h0, sp1, h1, hr⟩ := hr
-      obtain ⟨hist, hh⟩ := xrun_of_run k _
-        (h ++ [Ev.commit height width (extract H (digestFromHalves (x0, x1)) height width)]) hr
-      exact ⟨hist, by simp only [xrun, hs, hg, h0, h1, Option.bind_some, hh]⟩
+    · rename_i x0 rest0 hs hg
+      split at hr
+      · rename_i x1 rest hs1
+        simp only [bind, Option.bind_eq_some_iff] at hr
+        obtain ⟨sp0, h0, sp1, h1, hr⟩ := hr
+        obtain ⟨hist, hh⟩ := xrun_of_run k _
+          (h ++ [Ev.commit height width (extract H (digestFromHalves (x0, x1)) height width)]) hr
+        exact ⟨hist, by simp only [xrun, hs, hg, hs1, h0, h1, Option.bind_some, hh]⟩
+      · simp [pure] at hr
     · simp [pure] at hr
   | .query i ps k, s, h, _, _, hr => by
     simp only [runWithHash] at hr
     split at hr
-    · next root height width phase rest hroot hopen =>
+    · next root height width row hroot =>
       simp only [bind, Option.bind_eq_some_iff] at hr
       obtain ⟨o, ho, hr⟩ := hr
-      rcases o with _ | rows
+      rcases o with _ | ⟨openings, rest⟩
       · simp [pure] at hr
-      · obtain ⟨hist, hh⟩ := xrun_of_run (k rows) _ (h ++ [Ev.query rows]) hr
-        exact ⟨hist, by simp only [xrun, hroot, hopen, ho, hh]⟩
+      · obtain ⟨hist, hh⟩ := xrun_of_run (k (openings.map (·.leaf))) _
+          (h ++ [Ev.query (openings.map (·.leaf))]) hr
+        exact ⟨hist, by simp only [xrun, hroot, ho, hh]⟩
     · simp [pure] at hr
 
 /-- The extracted history extends the history the run starts from. -/
@@ -176,12 +190,14 @@ theorem xrun_prefix {α : Type} :
       · exact (List.prefix_append _ _).trans (xrun_prefix _ _ _ hr)
       · simp at hr
     · simp at hr
-  | .commit height width k, s, h, _, _, _, hr => by
+  | .commit height width row k, s, h, _, _, _, hr => by
     simp only [xrun] at hr
     split at hr
-    · simp only [Option.bind_eq_some_iff] at hr
-      obtain ⟨_, _, _, _, hr⟩ := hr
-      exact (List.prefix_append _ _).trans (xrun_prefix _ _ _ hr)
+    · split at hr
+      · simp only [Option.bind_eq_some_iff] at hr
+        obtain ⟨_, _, _, _, hr⟩ := hr
+        exact (List.prefix_append _ _).trans (xrun_prefix _ _ _ hr)
+      · simp at hr
     · simp at hr
   | .query i ps k, s, h, _, _, _, hr => by
     simp only [xrun] at hr
@@ -195,93 +211,95 @@ end XRun
 
 /-! ## Openings read the extracted rows -/
 
-/-- With injective answers, the rows of an accepted run of openings are the rows the extracted
-word holds at the positions. -/
-theorem rows_of_openAll {H : Bytes → Option Digest256} (hH : AnswersInj H) (root : Digest256)
-    (ht w : ℕ) :
-    ∀ (ps : List ℕ) (os : List Opening) {rows : List (List K)} {rest : List Opening},
-      openAllWithHash (m := Option) H root ht w ps os = some (some (rows, rest)) →
-        rows = ps.map fun q ↦ extract H root ht w (q % 2 ^ ht)
-  | [], os, rows, rest, h => by
-    simp only [openAllWithHash, pure, Option.some.injEq, Prod.mk.injEq] at h
-    rw [← h.1]; rfl
-  | _ :: _, [], _, _, h => by simp [openAllWithHash, pure] at h
-  | q :: qs, o :: os, rows, rest, h => by
-    simp only [openAllWithHash, bind, Option.bind_eq_some_iff] at h
-    obtain ⟨b, hb, h⟩ := h
-    cases b
-    · simp [pure] at h
-    · simp only [↓reduceIte, Option.bind_eq_some_iff, pure, Option.some.injEq] at h
-      obtain ⟨r, hr, hrows⟩ := h
-      rcases r with _ | ⟨rows', rest'⟩
-      · simp at hrows
-      · simp only [Option.map_some, Option.some.injEq, Prod.mk.injEq] at hrows
-        rw [← hrows.1, List.map_cons, extract_eq_of_openOne hH hb,
-          rows_of_openAll hH root ht w qs os hr]
+/-- With injective answers, the leaves an accepted opening rebuilds, its rows fitting them, are
+the rows the extracted word holds at the positions. -/
+theorem rows_of_openWithHash {H : Bytes → Option Digest256} (hH : AnswersInj H) {root : Digest256}
+    {ht w row : ℕ} (hrow : row ≤ w) {ps : List ℕ} {bytes : Bytes} {openings : List Opening}
+    {rest : Bytes}
+    (h : openWithHash (m := Option) H root ht w row ps bytes = some (some (openings, rest))) :
+    openings.map (·.leaf) = ps.map fun q ↦ extract H root ht w (q % 2 ^ ht) := by
+  obtain ⟨⟨leafAt, pathAt, rfl⟩, -, hopen⟩ := openWithHash_some H h
+  rw [List.map_map]
+  refine List.map_congr_left fun q hq ↦ ?_
+  have ho := (hopen ⟨q, leafAt q, pathAt q⟩ (List.mem_map_of_mem hq)).2
+  rw [Nat.sub_add_cancel hrow] at ho
+  exact (extract_eq_of_openOne hH ho).symm
 
-/-- With injective answers, the rows of an accepted phase are the rows the extracted word holds
-at the positions. -/
-theorem rows_of_openPhase {H : Bytes → Option Digest256} (hH : AnswersInj H) (root : Digest256)
-    (ht w : ℕ) (ps : List ℕ) (phase : List Opening) {rows : List (List K)}
-    (h : openPhaseWithHash (m := Option) H root ht w ps phase = some (some rows)) :
-    rows = ps.map fun q ↦ extract H root ht w (q % 2 ^ ht) := by
-  unfold openPhaseWithHash at h
-  split at h
-  · simp only [bind, Option.bind_eq_some_iff] at h
-    obtain ⟨o, ho, h⟩ := h
-    rcases o with _ | ⟨rows', rest⟩
-    · simp [pure] at h
-    · simp only [pure, Option.some.injEq] at h
-      rw [← h]
-      exact rows_of_openAll hH root ht w ps phase ho
-  · simp [pure] at h
+/-- An accepted opening leaves no more bytes than it was given. -/
+theorem length_le_of_openWithHash {H : Bytes → Option Digest256} {root : Digest256}
+    {ht w row : ℕ} {ps : List ℕ} {bytes : Bytes} {openings : List Opening} {rest : Bytes}
+    (h : openWithHash (m := Option) H root ht w row ps bytes = some (some (openings, rest))) :
+    rest.length ≤ bytes.length := by
+  obtain ⟨-, ⟨post, rfl⟩, -⟩ := openWithHash_some H h
+  simp
 
-/-- The roots a run holds, as the commitments of its extracted history. -/
-def RootsInv (H : Bytes → Option Digest256) (s : VerifierProgramState) (h : List Ev) : Prop :=
-  commits h = s.roots.map fun r ↦ (r.2.1, r.2.2, extract H r.1 r.2.1 r.2.2)
+/-- A scalar read leaves fewer bytes. -/
+theorem length_lt_of_takeScalar {bytes rest : Bytes} {x : E}
+    (h : takeScalar bytes = some (x, rest)) : rest.length < bytes.length := by
+  obtain ⟨pre, hpre, rfl⟩ := takeScalar_eq_some h
+  simp [hpre]
 
-/-- **Openings answer from the extracted words.** With injective answers, an accepted phase
-of openings of the `i`-th root returns the rows the `i`-th commitment of the extracted history
-holds. -/
-theorem answer_of_openPhase {H : Bytes → Option Digest256} (hH : AnswersInj H)
-    {s : VerifierProgramState} {h : List Ev} (hR : RootsInv H s h) {i : ℕ} {root : Digest256}
-    {ht w : ℕ} (hi : s.roots[i]? = some (root, ht, w)) {ps : List ℕ} {rows : List (List K)}
-    {phase : List Opening}
-    (ho : openPhaseWithHash (m := Option) H root ht w ps phase = some (some rows)) :
-    answer h i ps = some rows := by
-  rw [answer, hR, List.getElem?_map, hi, rows_of_openPhase hH root ht w ps phase ho]
+/-- The roots a run holds, each with its height, leaf width and row width, as the commitments of
+its extracted history, each one's rows fitting its leaves. -/
+structure RootsInv (H : Bytes → Option Digest256) (roots : List (Digest256 × ℕ × ℕ × ℕ))
+    (h : List Ev) : Prop where
+  /-- The history's commitments are the roots' extracted words. -/
+  commits_eq : commits h = roots.map fun r ↦ (r.2.1, r.2.2.1, extract H r.1 r.2.1 r.2.2.1)
+  /-- Every root's rows fit its leaves. -/
+  fit : ∀ r ∈ roots, r.2.2.2 ≤ r.2.2.1
+
+/-- **Openings answer from the extracted words.** With injective answers, an accepted opening of
+the `i`-th root returns the rows the `i`-th commitment of the extracted history holds. -/
+theorem answer_of_openWithHash {H : Bytes → Option Digest256} (hH : AnswersInj H)
+    {roots : List (Digest256 × ℕ × ℕ × ℕ)} {h : List Ev} (hR : RootsInv H roots h) {i : ℕ}
+    {root : Digest256} {ht w row : ℕ} (hi : roots[i]? = some (root, ht, w, row)) {ps : List ℕ}
+    {bytes : Bytes} {openings : List Opening} {rest : Bytes}
+    (ho : openWithHash (m := Option) H root ht w row ps bytes = some (some (openings, rest))) :
+    answer h i ps = some (openings.map (·.leaf)) := by
+  rw [answer, hR.commits_eq, List.getElem?_map, hi,
+    rows_of_openWithHash hH (hR.fit _ (List.mem_of_getElem? hi)) ho]
   rfl
 
-theorem rootsInv_append_query {H : Bytes → Option Digest256} {s : VerifierProgramState} {h : List Ev}
-    (hR : RootsInv H s h) (rows : List (List K)) (rest : List (List Opening)) :
-    RootsInv H { s with openings := rest } (h ++ [Ev.query rows]) := by
-  simp only [RootsInv, commits_append, commits, List.append_nil]
-  exact hR
+section RootsInv
 
-theorem rootsInv_append_sample {H : Bytes → Option Digest256} {s : VerifierProgramState} {h : List Ev}
-    (hR : RootsInv H s h) (c : E) (sp : Sponge) :
-    RootsInv H { s with sponge := sp } (h ++ [Ev.sample c]) := by
-  simp only [RootsInv, commits_append, commits, List.append_nil]
-  exact hR
+variable {H : Bytes → Option Digest256} {roots : List (Digest256 × ℕ × ℕ × ℕ)} {h : List Ev}
 
-theorem rootsInv_append_read {H : Bytes → Option Digest256} {s : VerifierProgramState} {h : List Ev}
-    (hR : RootsInv H s h) (x : E) (sp : Sponge) (xs : List E) :
-    RootsInv H { s with sponge := sp, stream := xs } (h ++ [Ev.read x]) := by
-  simp only [RootsInv, commits_append, commits, List.append_nil]
-  exact hR
+/-- An event that commits nothing keeps the roots' reading. -/
+private theorem rootsInv_append (hR : RootsInv H roots h) {e : Ev} (he : commits [e] = []) :
+    RootsInv H roots (h ++ [e]) :=
+  ⟨by rw [commits_append, he, List.append_nil]; exact hR.commits_eq, hR.fit⟩
 
-theorem rootsInv_append_grind {H : Bytes → Option Digest256} {s : VerifierProgramState} {h : List Ev}
-    (hR : RootsInv H s h) (b : ℕ) (sp : Sponge) (xs : List E) :
-    RootsInv H { s with sponge := sp, stream := xs } (h ++ [Ev.grind b]) := by
-  simp only [RootsInv, commits_append, commits, List.append_nil]
-  exact hR
+theorem rootsInv_append_read (hR : RootsInv H roots h) (x : E) :
+    RootsInv H roots (h ++ [Ev.read x]) := rootsInv_append hR rfl
 
-theorem rootsInv_append_commit {H : Bytes → Option Digest256} {s : VerifierProgramState} {h : List Ev}
-    (hR : RootsInv H s h) (root : Digest256) (ht w : ℕ) (sp : Sponge) (xs : List E) :
-    RootsInv H { s with sponge := sp, stream := xs, roots := s.roots ++ [(root, ht, w)] }
-      (h ++ [Ev.commit ht w (extract H root ht w)]) := by
-  simp only [RootsInv, commits_append, commits, List.map_append, List.map_cons, List.map_nil]
-  rw [hR]
+theorem rootsInv_append_sample (hR : RootsInv H roots h) (c : E) :
+    RootsInv H roots (h ++ [Ev.sample c]) := rootsInv_append hR rfl
+
+theorem rootsInv_append_grind (hR : RootsInv H roots h) (bits : ℕ) :
+    RootsInv H roots (h ++ [Ev.grind bits]) := rootsInv_append hR rfl
+
+theorem rootsInv_append_query (hR : RootsInv H roots h) (rows : List (List K)) :
+    RootsInv H roots (h ++ [Ev.query rows]) := rootsInv_append hR rfl
+
+/-- A commitment whose rows fit its leaves keeps the roots' reading, its word the one extracted
+for its root. -/
+theorem rootsInv_append_commit (hR : RootsInv H roots h) (root : Digest256) (ht : ℕ) {w row : ℕ}
+    (hrow : row ≤ w) :
+    RootsInv H (roots ++ [(root, ht, w, row)]) (h ++ [Ev.commit ht w (extract H root ht w)]) := by
+  refine ⟨?_, fun r hr ↦ ?_⟩
+  · rw [commits_append, List.map_append, hR.commits_eq]
+    rfl
+  · rw [List.mem_append, List.mem_singleton] at hr
+    rcases hr with hr | rfl
+    · exact hR.fit r hr
+    · exact hrow
+
+end RootsInv
+
+/-- A program reached along a program whose rows fit: its rows fit. -/
+theorem RowsFit.of_after {α : Type} {P p : VerifierProgram α} (hP : RowsFit P) {h : List Ev}
+    (ha : P.after h = some p) : RowsFit p := fun h' ht w r k ha' ↦
+  hP (h ++ h') ht w r k (by rw [VerifierProgram.after_append, ha, Option.bind_some, ha'])
 
 /-! ## The extracted history of the seeded verifier -/
 
@@ -290,7 +308,7 @@ theorem rootsInv_append_commit {H : Bytes → Option Digest256} {s : VerifierPro
 noncomputable def extractedFrom (H : Bytes → Option Digest256) (F : KeccakState → Option KeccakState)
     (σ : Seed) (p : VerifierProgram Bool) (h₀ : List Ev) (π : Proof) : List Ev :=
   match σ.run H F with
-  | some seed => match xrun H F p ⟨⟨seed, [], none⟩, π.stream, π.openings, []⟩ h₀ with
+  | some seed => match xrun H F p ⟨⟨seed, [], none⟩, π, [], {}⟩ h₀ with
     | some (_, _, hist) => hist
     | none => []
   | none => []
@@ -304,7 +322,7 @@ noncomputable def extractedHistory (H : Bytes → Option Digest256) (F : KeccakS
 theorem xrun_of_verify_from {H : Bytes → Option Digest256} {F : KeccakState → Option KeccakState} {σ : Seed}
     {p : VerifierProgram Bool} {π : Proof} (h₀ : List Ev) (hv : verify H F σ p π = some true) :
     ∃ seed s, σ.run H F = some seed ∧
-      xrun H F p ⟨⟨seed, [], none⟩, π.stream, π.openings, []⟩ h₀ =
+      xrun H F p ⟨⟨seed, [], none⟩, π, [], {}⟩ h₀ =
         some (true, s, extractedFrom H F σ p h₀ π) := by
   simp only [verify, bind, Option.bind_eq_some_iff] at hv
   obtain ⟨seed, hseed, hv⟩ := hv
@@ -321,7 +339,7 @@ theorem xrun_of_verify_from {H : Bytes → Option Digest256} {F : KeccakState �
 theorem xrun_of_verify {H : Bytes → Option Digest256} {F : KeccakState → Option KeccakState} {σ : Seed}
     {P : VerifierProgram Bool} {π : Proof} (hv : verify H F σ P π = some true) :
     ∃ seed s, σ.run H F = some seed ∧
-      xrun H F P ⟨⟨seed, [], none⟩, π.stream, π.openings, []⟩ [] =
+      xrun H F P ⟨⟨seed, [], none⟩, π, [], {}⟩ [] =
         some (true, s, extractedHistory H F σ P π) :=
   xrun_of_verify_from [] hv
 

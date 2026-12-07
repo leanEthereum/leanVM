@@ -10,6 +10,7 @@ module
 
 public import LeanVM.Guest.Memory.Regions
 public import LeanVM.Guest.Memory.Fresh
+public import LeanVM.Parameters.Field
 
 /-!
 # Re-choosing temporaries

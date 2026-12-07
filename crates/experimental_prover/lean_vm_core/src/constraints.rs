@@ -8,7 +8,7 @@
 //! the target pins the total, which is all the bus needs. The identities vanish on a
 //! valid row, but a table also attaches its bus forms, whose sums are the
 //! values the bus is owed, so the target is those rather than zero. It is
-//! derived from the bus's leaf claims, never read off the stream.
+//! derived from the bus's leaf claims, never read from the proof.
 //!
 //! Tables of different heights are combined by back-loaded batching: table `t`'s
 //! summand is lifted onto the common `n`-cube by `∏_{i ≥ τ_t} X_i`, which leaves

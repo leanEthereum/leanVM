@@ -7,7 +7,7 @@
 
 module
 
-public import Mathlib.Basic.ENNReal.Inv
+public import Mathlib.Basic.ENNReal.Basic
 
 /-!
 # The errors the proofs establish

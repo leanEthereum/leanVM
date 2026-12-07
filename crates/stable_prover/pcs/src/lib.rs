@@ -3,12 +3,11 @@
 //! stacked WHIR opening. A stack of `K = GF(2^64)` words, each packing 64 witness bits, is committed and opened over
 //! `E = GF(2^128)`.
 
-pub mod merkle;
+mod merkle;
 pub mod ntt;
 mod ring_switch;
 mod stack_open;
-pub mod sumcheck;
-pub mod whir;
+mod whir;
 mod whir_induce;
 mod whir_lanes;
 mod xmul;

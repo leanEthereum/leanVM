@@ -6,10 +6,14 @@
 
 module
 
-public import LeanVM.Guest.B1.Digest.MonoAt
 public import LeanVM.Guest.B1.Digest.LoopAtP
 public import LeanVM.Guest.B1.Digest.ValidPops
 import LeanVM.Guest.StmtsAppend
+public import LeanVM.Guest.B1.Digest.MonoCLasts
+public import LeanVM.Guest.B1.Da.AtBase
+public import LeanVM.Guest.B1.Main.RelAtInP
+import LeanVM.Guest.B1.Digest.ChildListComplete
+import LeanVM.Guest.Memory.GuestWf
 
 /-!
 # The gap walk's helpers, with their pops

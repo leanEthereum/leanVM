@@ -7,7 +7,9 @@
 module
 
 public import LeanVM.Guest.CoreMode.Nzs
-public import LeanVM.Guest.CoreMode.Gen.FnSound
+import LeanVM.Guest.CoreMode.Gen.FnSound
+public import LeanVM.Guest.CoreMode.CertAssemble
+public import LeanVM.Guest.CoreMode.Assemble
 
 namespace LeanVM.Guest.CoreMode
 

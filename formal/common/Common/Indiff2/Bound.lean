@@ -4,13 +4,22 @@ public import Common.Transfer
 public import Common.SimDefs
 public import Common.Indiff.Main
 
--- Common/Indiff2/Defs.lean
-section
+/-!
+# Bound
+
+In parts:
+
+* The two-oracle model: a hash `H` and a random function `F`
+* The two-oracle model: from the one-oracle ideal world to the simulator with `F`
+* The two-oracle model: the shadow world
+* The two-oracle model: disagreement needs a capacity collision
+* The two-oracle model: the disagreement bound
+-/
 
 @[expose] public section
 
 /-!
-# The two-oracle model: a hash `H` and a random function `F`
+## The two-oracle model: a hash `H` and a random function `F`
 
 Besides the sponge, a protocol may call the permutation directly: leanVM's Fiat-Shamir duplex
 (`crates/verifier/src/transcript.rs`) does. Its random-oracle-model proofs use two independent
@@ -80,15 +89,10 @@ end Setting
 end Common
 end
 
-end
-
--- Common/Indiff2/Bridge.lean
-section
-
 @[expose] public section
 
 /-!
-# The two-oracle model: from the one-oracle ideal world to the simulator with `F`
+## The two-oracle model: from the one-oracle ideal world to the simulator with `F`
 
 The real world of the two-oracle model is the real world of the one-oracle model for the game
 whose direct calls are permutation queries (`realGame2`). Its one-oracle ideal world answers the
@@ -213,7 +217,7 @@ theorem simulator2_fwd_evalDistEq (x : SpState Dg E C) (σ : SimState Dg E C)
   · have hfresh : c (.inr x) = none := by
       by_contra h
       exact (fwdLookup_eq_none_iff.mp hy) (hF x h)
-    rcases hch : chainOf σ.chains x with _ | ⟨s, β⟩
+    rcases chainOf σ.chains x with _ | ⟨s, β⟩
     · simp only [simulateQ_bind, StateT.run_bind, fQuery_run, roStep_of_none hfresh,
         simulateQ_romImpl_liftM_run, simulateQ_pure, StateT.run_pure]
       simp [roPart_cacheQuery_inr, Functor.map_map]
@@ -459,7 +463,7 @@ theorem ideal1F_step_evalDistEq (t : (dSpec2 Msg Dg (SpState Dg E C)).Domain)
         simulator2_fwd_evalDistEq P x σ c hF
     | inverse y =>
       simp only [ideal1FImpl, idealImpl, simulator2, simulator, StateT.run_mk, projF]
-      rcases hx : inverseLookup σ.edges y with _ | x
+      rcases inverseLookup σ.edges y with _ | x
       · rw [simulateQ_bind, StateT.run_bind, simulateQ_romImpl_liftM_run, simulateQ_bind,
           StateT.run_bind, simulateQ_romImpl_liftM_run]
         simp [Functor.map_map, projF]
@@ -488,15 +492,10 @@ end Setting
 end Common
 end
 
-end
-
--- Common/Indiff2/Shadow.lean
-section
-
 @[expose] public section
 
 /-!
-# The two-oracle model: the shadow world
+## The two-oracle model: the shadow world
 
 The world with `F` (`ideal1FImpl`) answers a direct call `F x` with the simulator. The shadow
 world (`shadowImpl`) answers it with `F x` itself, recording the edge in the simulator's
@@ -742,15 +741,10 @@ end Setting
 end Common
 end
 
-end
-
--- Common/Indiff2/Bad.lean
-section
-
 @[expose] public section
 
 /-!
-# The two-oracle model: disagreement needs a capacity collision
+## The two-oracle model: disagreement needs a capacity collision
 
 In the shadow world, the worlds disagree only at a direct call breaking the duplex discipline
 (the violation flag) or after a **capacity collision** among the initial state and the fresh
@@ -1049,7 +1043,7 @@ theorem sInv_step {NF : (Dg × E) → Prop} [DecidablePred NF]
   · rw [shadow_hash_run] at hw
     simp only [support_map, Set.mem_image] at hw
     obtain ⟨w', hw', rfl⟩ := hw
-    obtain ⟨hle, -, hother⟩ := roStep_support _ _ hw'
+    obtain ⟨_, -, hother⟩ := roStep_support _ _ hw'
     have hinr : ∀ x', w'.2 (.inr x') = c (.inr x') := fun x' ↦ hother _ (by simp)
     refine ⟨⟨fun x' hx' ↦ hs.st.fdom x' (by rwa [← hinr x']),
       fun x' y hxy ↦ hs.st.cv x' y (by rwa [← hinr x']), hs.st.chains, fun p hp ↦ ?_⟩,
@@ -1072,7 +1066,7 @@ theorem sInv_step {NF : (Dg × E) → Prop} [DecidablePred NF]
           simp only [mem_support_bind_iff, support_uniformSample, Set.mem_univ, true_and,
             support_pure, Set.mem_singleton_iff] at hw
           obtain ⟨w', hw', ec, rfl⟩ := hw
-          obtain ⟨hle, -, hother⟩ := roStep_support _ _ hw'
+          obtain ⟨_, -, hother⟩ := roStep_support _ _ hw'
           have hrf : rootedFinal P σ x = true := by simp [rootedFinal, hch, hm]
           have hmS : (P.unpad (β ++ [blockTo r x])).isSome = true := by simp [hm]
           simp only [bookUpd, hy, hrf, true_or, and_self, ite_true]
@@ -1081,13 +1075,12 @@ theorem sInv_step {NF : (Dg × E) → Prop} [DecidablePred NF]
           rcases hs.flag hf with h1 | h1
           · exact Or.inl (b0_mono (List.sublist_cons_self _ _) (List.Sublist.refl _) h1)
           · exact Or.inr h1
-        · next hm =>
+        · next _ =>
           simp only [fStep, support_map, Set.mem_image] at hw
           obtain ⟨w', hw', rfl⟩ := hw
           have hc : c (.inr x) = none := by
             by_contra hc
             exact fwdLookup_eq_none_iff.mp hy (hs.st.fdom x hc)
-          have hrf : rootedFinal P σ x = false := by simp [rootedFinal, hch, hm]
           simp only [bookUpd, hy, hc, or_true, and_self, ite_true]
           obtain ⟨-, hst⟩ := hs.st.fStep x hw' (fun _ ↦ List.mem_cons_self)
             (List.subset_cons_self _ _) (fun _ h ↦ h)
@@ -1095,7 +1088,7 @@ theorem sInv_step {NF : (Dg × E) → Prop} [DecidablePred NF]
           rcases hs.flag hf with h1 | h1
           · exact Or.inl (b0_mono (List.sublist_cons_self _ _) (List.Sublist.refl _) h1)
           · exact Or.inr h1
-      · next hch =>
+      · next _ =>
         simp only [fStep, support_map, Set.mem_image] at hw
         obtain ⟨w', hw', rfl⟩ := hw
         have hc : c (.inr x) = none := by
@@ -1163,15 +1156,10 @@ end Setting
 end Common
 end
 
-end
-
--- Common/Indiff2/Bound.lean
-section
-
 @[expose] public section
 
 /-!
-# The two-oracle model: the disagreement bound
+## The two-oracle model: the disagreement bound
 
 Under the duplex discipline the violation flag stays down (`viol_false`); each fresh draw has a
 uniform capacity, which collides with the at most `q` earlier capacities with probability at most
@@ -1411,6 +1399,4 @@ theorem prEvent_disagree_le (NF : (Dg × E) → Prop) [DecidablePred NF]
 end Setting
 
 end Common
-end
-
 end

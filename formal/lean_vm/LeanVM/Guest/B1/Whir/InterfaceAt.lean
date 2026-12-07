@@ -7,7 +7,6 @@
 module
 
 public import LeanVM.Guest.B1.Whir.InterfaceW
-public import LeanVM.Guest.B1.Main.Frames
 public import LeanVM.Guest.CoreData
 
 namespace LeanVM.Guest.B1.Whir

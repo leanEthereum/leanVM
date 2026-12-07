@@ -8,12 +8,20 @@
 module
 
 public import LeanVM.Guest.B1.Terminal.TermWeight
-public import LeanVM.Guest.B1.Exact.ColumnSelector
-public import LeanVM.Guest.B1.Exact.RsEqRun
-public import LeanVM.Guest.B1.VerifySub.CompleteBTE
+import LeanVM.Guest.B1.Exact.ColumnSelector
+import LeanVM.Guest.B1.Exact.RsEqRun
+import LeanVM.Guest.B1.VerifySub.CompleteBTE
 import LeanVM.Guest.LitRef
-public import LeanVM.Guest.B1.VerifySub.H.TermC
+import LeanVM.Guest.B1.VerifySub.H.TermC
 public import LeanVM.Guest.Data.NameStrings
+public import LeanVM.Guest.B1.VerifySub.H.Kids
+public import LeanVM.Guest.Exact.Ok
+public import LeanVM.Guest.B1.VerifySub.BoundsB
+import LeanVM.Guest.B1.VerifySub.H.TermCtx
+import LeanVM.Guest.Budget.BoundedE
+import LeanVM.Guest.B1.Terminal.TermSigma
+import LeanVM.Guest.B1.Terminal.HoldsOf
+import LeanVM.Guest.B1.Placement.Kappas
 
 /-!
 # The terminal, every node exact
@@ -232,7 +240,8 @@ theorem check_opening_terminal_completeAtBWE (κ : ℕ) (hκ : 6 ≤ κ) (B : Te
   have hncl : chis.length = nc := gen_pow_inj_le (by omega) (by omega) (hgzc.symm.trans hgz)
   subst hncl
   have hchis : ∀ rd, LowDef κ rd → MemL rd Lin → ReadsAt rd (ofK (addressOfIndex B.chi)) chis :=
-    fun rd _ hm => readsAt_transfer hm0 hm hchR fun k hk => hreg _ (by simp only [TermRegion]; omega)
+    fun rd _ hm => readsAt_transfer hm0 hm hchR fun k hk =>
+      hreg _ (Or.inr (Or.inl ⟨Nat.le_add_right _ _, Nat.add_lt_add_left hk _⟩))
   set kappas := columnKappas layout.logMemory Tables.guestLogBytecode layout.tableLogHeights
     with hkdef
   set KC := Tables.committedKappas kappas with hKCdef
@@ -317,12 +326,12 @@ theorem check_opening_terminal_completeAtBWE (κ : ℕ) (hκ : 6 ≤ κ) (B : Te
     · intro q hq
       simp only [List.mem_cons, List.not_mem_nil, or_false] at hq
       subst hq
-      rw [ofK_gpow_mul_gen] at hgt
+      rw [ofK_addr_mul_gen_pow] at hgt
       exact reads_of_gTabs hgt
     simp only [List.mem_cons, List.not_mem_nil, or_false] at hq
     rcases hq with rfl | rfl | rfl
     · show ReadsAt rd (ofK (addressOfIndex (B.zv + 39))) ringPoint
-      rw [← ofK_gpow_mul_gen]; exact hrp
+      rw [← ofK_addr_mul_gen_pow]; exact hrp
     · exact readsAt_take hpt1 _
     · exact hct
   · obtain ⟨σ, hσ⟩ := term_sigma B Lin (fp + fs fn_idx% «check_opening_terminal») outs rd (hpre rd hl hLin)
@@ -331,8 +340,6 @@ theorem check_opening_terminal_completeAtBWE (κ : ℕ) (hκ : 6 ≤ κ) (B : Te
   · rw [termBs_sum]
     simp only [List.sum_cons, List.sum_nil]
     omega
-
-
 
 namespace ChildSegs
 

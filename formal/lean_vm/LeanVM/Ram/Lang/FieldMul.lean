@@ -10,7 +10,7 @@ The cost machine (`Statement.CostMachine`, v2) has no field product: a `K` eleme
 number of its lane, and its product is compiled code on the machine's natural-number primitives.
 This module gives that code and proves it:
 
-* `carryless_eq`: the machine's carry-less product (`carrylessMultiply`, the verifier's
+* `carryless_eq`: the machine's carry-less product (`carrylessMultiply`, the cost machine's
   `carryless`) on two words is CompPoly's `carryLessMul (w := 128)` (the product `BF64.mul`
   reduces);
 * `mulKNat a b`: the product of the elements of lanes `a`, `b`, a straight line of primitives,
@@ -41,14 +41,14 @@ bit-spreading square needs many more operations): a square is `mulKNat a a`.
 
 namespace LeanVM.Ram.Lang
 
-open LeanVM.Parameters LeanVM.Protocol.Verifier BF64 BinaryField
+open LeanVM.Parameters LeanVM.Protocol.Verifier LeanVM.CostMachine BF64 BinaryField
 
 @[expose] public section
 
 /-! ## The carry-less product -/
 
-/-- The sum of `b·x^i` over the bits `i < n` of `a`: CompPoly's `carryLessMul`, and the
-verifier's `carryless` with its factors swapped. -/
+/-- The sum of `b·x^i` over the bits `i < n` of `a`: CompPoly's `carryLessMul`, and the cost
+machine's `carryless` with its factors swapped. -/
 def carrylessFold (a b n : ℕ) : ℕ :=
   (List.range n).foldl (fun acc i ↦ if a.testBit i then acc ^^^ (b <<< i) else acc) 0
 

@@ -290,6 +290,7 @@ fn constants(ph: &mut Placeholders) {
         // The stacked opening and the statement.
         ("N_COLUMN_LOGS", &(verifier::MAX_STACKED_LOG + 1)),
         ("PCS_MIN_MU", &verifier::MIN_STACKED_LOG),
+        ("LANES_0", &(1usize << verifier::INITIAL_FOLDING_FACTOR)),
         ("LIG_N_RATES", &(MAX_LOG_INV_RATE - MIN_LOG_INV_RATE + 1)),
         ("LOG2_BYTECODE_COLS", &BUS_BITS),
         ("STMT_HEADER", &STATEMENT_HEADER),
@@ -303,7 +304,7 @@ fn constants(ph: &mut Placeholders) {
         ("DIGIT_GROUP", &DIGIT_GROUP),
         ("LX_V", &lx::V),
         ("LX_TARGET_SUM", &lx::TARGET_SUM),
-        ("LX_HEIGHT", &lx::LAYER_HEIGHT),
+        ("LX_HEIGHT", &lean_xmss::LOG_LIFETIME),
         ("LX_WINDOW", &LX_WINDOW),
         ("LX_DIGIT_GROUP", &LX_DIGIT_GROUP),
         ("CLAIM_GROUP", &CLAIM_GROUP),
@@ -660,6 +661,11 @@ impl OpeningShape {
     fn positions_before(&self, lv: usize) -> usize {
         (0..lv).map(|l| self.squeezes(l) * self.positions(l)).sum()
     }
+
+    /// Every level's query positions.
+    fn positions_total(&self) -> usize {
+        self.positions_before(self.levels())
+    }
 }
 
 /// The stacked opening's candidate tables, one per committed size and rate: every size the native verifier accepts of
@@ -667,6 +673,13 @@ impl OpeningShape {
 fn opening_placeholders(ph: &mut Placeholders, kbc: usize) {
     let (minm, maxm) = (verifier::min_execution_stacked_log(kbc), verifier::MAX_STACKED_LOG);
     let n_log_sizes = maxm - minm + 1;
+    // Every execution stacks above the PCS floor, so its placed words fill more than half the stack, and more than half
+    // the level-0 lanes: the zero lanes a level-0 leaf leads with are fewer than half.
+    assert!(
+        minm > verifier::MIN_STACKED_LOG,
+        "the guest's executions stack above the PCS floor"
+    );
+    ph.set("ZERO_LANES_CAP", (1usize << verifier::INITIAL_FOLDING_FACTOR) / 2);
     // The guest's rate selector is `g^rate / g`.
     const _: () = assert!(MIN_LOG_INV_RATE == 1);
     let cands: Vec<OpeningShape> = (MIN_LOG_INV_RATE..=MAX_LOG_INV_RATE)
@@ -681,6 +694,13 @@ fn opening_placeholders(ph: &mut Placeholders, kbc: usize) {
         cands.iter().all(|c| c.yr_log_len() <= c.folds[0]),
         "residual longer than the lane fold: the guest's point rotation has no room"
     );
+    // The guest's level-0 rows are `LANES_0` words.
+    assert!(
+        cands.iter().all(|c| c.folds[0] == verifier::INITIAL_FOLDING_FACTOR),
+        "level 0 does not fold by INITIAL_FOLDING_FACTOR"
+    );
+    // The guest's paired level-0 queries skip the final level's check.
+    assert!(cands.iter().all(|c| c.levels() > 1), "level 0 is the final level");
     // A high part's index bits; the guest's HIGH_BITS_CAP is 3.
     assert!(cands.iter().all(|c| c.folds.iter().all(|&k| k <= 8)));
     let per_candidate: [(&str, Scalar); 6] = [
@@ -689,7 +709,7 @@ fn opening_placeholders(ph: &mut Placeholders, kbc: usize) {
         ("LIG_YR_LOG_LEN", OpeningShape::yr_log_len),
         ("LIG_YR_LEN", |c| 1 << c.yr_log_len()),
         ("LIG_TOTAL_FOLDS", |c| c.folds.iter().sum()),
-        ("LIG_POS_TOTAL", |c| c.positions_before(c.levels())),
+        ("LIG_POS_TOTAL", OpeningShape::positions_total),
     ];
     let per_level: [(&str, Level); 12] = [
         ("LIG_QUERIES", |c, lv| c.queries[lv]),
@@ -747,23 +767,31 @@ fn opening_placeholders(ph: &mut Placeholders, kbc: usize) {
     // A per-level value's most over every candidate.
     let most = |f: Level| cands.iter().flat_map(|c| c.per_level(f)).max().unwrap();
     // `decode_query_windows`: a squeezed word's positions, each its path bits QW at a time, then the cap
-    // child bit and the cap index, read back through `win_tabs`' 128 bit patterns.
+    // leaf's index. `walk_path` takes one to four whole windows.
     let windows = most(|c, lv| {
         let (depth, cap) = (c.tree_depths[lv], c.cap_depth(lv));
         assert!((2..=8).contains(&cap), "a cap of {cap} levels");
-        c.positions(lv) * ((depth - cap).div_ceil(QUERY_WINDOW_BITS) + 2)
+        let path = depth - cap;
+        assert!(
+            path % QUERY_WINDOW_BITS == 0 && (1..=4).contains(&(path / QUERY_WINDOW_BITS)),
+            "a walked path of {path} levels"
+        );
+        c.positions(lv) * (path / QUERY_WINDOW_BITS + 1)
     });
     assert!(
         windows <= QUERY_WINDOWS_CAP,
         "a squeezed word's windows past QUERY_WINDOWS_CAP"
     );
+    // A query's cells are this far apart, past every candidate's positions.
+    ph.set(
+        "LIG_POS_CAP",
+        cands.iter().map(OpeningShape::positions_total).max().unwrap(),
+    );
     let max_cols = most(|c, lv| c.log_message_columns[lv]);
     ph.set("LIG_LOG_MSG_COLS_CAP", max_cols);
     ph.set("YR_LOG_CAP", most(|c, _| c.yr_log_len()));
-    // A row is its hinted words, one a lane: K at level 0, packed two to a cell, E deeper.
-    ph.set("LIG_ROW_CAP", most(OpeningShape::row_words));
-    ph.set("LIG_PACKED_ROW_CAP", most(|c, _| c.row_words(0) / 2));
-    ph.set("LIG_PATH_CAP", most(|c, lv| 2 * (c.tree_depths[lv] - c.cap_depth(lv))));
+    // A deeper level's row, an E word a lane; level 0's is LANES_0.
+    ph.set("LIG_ROW_CAP", most(|c, lv| if lv == 0 { 0 } else { c.row_words(lv) }));
     ph.set("LIG_MAX_LEVELS", maxlev);
     ph.set("LIG_MIN_LOG_SIZE", minm);
     ph.set("LIG_N_LOG_SIZES", n_log_sizes);
@@ -880,23 +908,6 @@ fn signature_placeholders(ph: &mut Placeholders) {
     ] {
         ph.set(name, address(lx::tweak(tag, 0, 0)));
     }
-    ph.set("LX_TOP", address(lx::tweak(0, lx::TOP, 0)));
-    ph.list(
-        "LX_GROUP_SIZES",
-        (0..lx::V.div_ceil(LX_DIGIT_GROUP)).map(|p| LX_DIGIT_GROUP.min(lx::V - LX_DIGIT_GROUP * p)),
-    );
-    // A chain index: zero and the powers of two are cells the guest has, the others a
-    // slot of the tags it carries.
-    let (mut slots, mut logs, mut n_tags) = (Vec::new(), Vec::new(), 0usize);
-    for i in 0..lx::V {
-        let carried = i != 0 && !i.is_power_of_two();
-        n_tags += usize::from(carried);
-        slots.push(if carried { n_tags } else { 0 });
-        logs.push(i.checked_ilog2().unwrap_or(0));
-    }
-    ph.set("LX_TAG_SLOT", slots);
-    ph.set("LX_TAG_LOG", logs);
-    ph.set("LX_N_TAGS", n_tags);
 
     // The leanSPHINCS instance: each address type as A1, the address's second cell,
     // holds it, and the cell bit each address field's low bytes start at.

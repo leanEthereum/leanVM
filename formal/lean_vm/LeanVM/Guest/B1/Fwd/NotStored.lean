@@ -11,13 +11,13 @@ public import LeanVM.Guest.Renumber
 /-!
 # A read that is not a store
 
-A kernel check `a ∉ SL` (a function's stores, `vtSL`, `vsSL`) through the derived
-`DecidableEq Atom` compares `a` with every store structurally, about half a millisecond each, and
-recomputes `SL` when it is computed: `∀ r < 54, ∀ a ∈ reads r, a ∉ vtSL` took minutes. `notStoredB
-ptrs SL` decides a read `.load (.n d) (.n p) off` by numbers: no store goes through `p` (`ptrs`, a
-list of the stores' pointers checked once, `SL.all (ptrInB ptrs)`), or none is the read, by its
-three numbers (`notStoredB_iff`). A function's store list gets a `Decidable (a ∉ SL)` instance of
-high priority from it, so that every `decide` of `a ∉ SL` uses it unchanged (`VtC/NotStored.lean`,
+A kernel check `a ∉ SL` (a function's stores, `vtSL`, `vsSL`) through the derived `DecidableEq Atom`
+compares `a` with every store structurally, and recomputes `SL` when it is computed, so that a check
+over every read of a function (`∀ r < 54, ∀ a ∈ reads r, a ∉ vtSL`) is slow. `notStoredB ptrs SL`
+decides a read `.load (.n d) (.n p) off` by numbers: no store goes through `p` (`ptrs`, a list of
+the stores' pointers checked once, `SL.all (ptrInB ptrs)`), or none is the read, by its three
+numbers (`notStoredB_iff`). A function's store list gets a `Decidable (a ∉ SL)` instance of high
+priority from it, so that every `decide` of `a ∉ SL` uses it unchanged (`VtC/Hon.lean`,
 `VerifySub/C/Hon.lean`).
 -/
 

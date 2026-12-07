@@ -17,11 +17,27 @@ public import Common.Rerun
 import all Init.Data.Array.Basic
 public import Common.Linear
 
--- LeanDa/Membership.lean
+/-!
+# Sim world
+
+In parts:
+
+* The membership test
+* LeanDA in Benedikt Wagner's framework: the definitions of the proofs
+* LeanDA's position binding with a Keccak-256 oracle, a proof device
+* The Merkle commitment to the cells
+* LeanDA's code and its membership test
+* LeanDA's hashing and challenges over a permutation oracle
+* LeanDA's challenges as a duplex
+* The verifier's oracle programs through simulations and relabelings
+* Hashing in the two-oracle random-oracle model
+* The simulated world: the root's challenges and the adversary's calls
+-/
+
 section
 
 /-!
-# The membership test
+## The membership test
 
 Proposition prop:rs-membership of `doc/leanvm/body/d-novel-basis.tex` for the crate's code, with
 one challenge (`verifier/src/da.rs`). The dual codeword of challenges
@@ -228,13 +244,10 @@ end LeanDa
 
 end
 
--- LeanDa/Defs.lean
-section
-
 @[expose] public section
 
 /-!
-# LeanDA in Benedikt Wagner's framework: the definitions of the proofs
+## LeanDA in Benedikt Wagner's framework: the definitions of the proofs
 
 LeanDA's erasure code (`leanDaErasureCode`), the draws of the membership challenge and their
 selection by the nonce search (`selectChal`), the scheme's verification (`verifyRpm`), the
@@ -820,15 +833,10 @@ end LeanDa
 end
 end
 
-end
-
--- LeanDa/HashOracle.lean
-section
-
 @[expose] public section
 
 /-!
-# LeanDA's position binding with a Keccak-256 oracle, a proof device
+## LeanDA's position binding with a Keccak-256 oracle, a proof device
 
 The statement's model has coins, `π` and `π⁻¹` and nothing else (`Common.RandomPermutationOracles`),
 and LeanDA's verifier hashes with Keccak-256 over `π` (`Common.keccak256OverPermutation`). The
@@ -911,15 +919,10 @@ abbrev PositionBindingRpmH : Prop :=
 end LeanDa
 end
 
-end
-
--- LeanDa/Merkle.lean
-section
-
 @[expose] public section
 
 /-!
-# The Merkle commitment to the cells
+## The Merkle commitment to the cells
 
 For every hash function `H`. An honest opening verifies (`verifyCell_openCell`). Two openings of
 one commitment at one position to two different cells give an `H` collision, which
@@ -1122,15 +1125,10 @@ theorem openingsCollision_spec {r : ℕ} {com : Common.DigestBytes} {p : Fin (r 
 end LeanDa
 end
 
-end
-
--- LeanDa/Code.lean
-section
-
 @[expose] public section
 
 /-!
-# LeanDA's code and its membership test
+## LeanDA's code and its membership test
 
 The erasure code (`leanDaErasureCode`): `r` payloads, each encoded by the systematic Reed-Solomon
 encoder and cut into `128` cells; a matrix is in the code exactly when every row is a codeword
@@ -1317,8 +1315,6 @@ theorem card_valid_le :
           have hb' := hv b (Finset.mem_coe.mp hb)
           have hab' : a.lane.toNat / 2 ^ 10 = b.lane.toNat / 2 ^ 10 := hab
           have e : a.lane.toNat = b.lane.toNat := by
-            have h1 := Nat.div_add_mod a.lane.toNat (2 ^ 10)
-            have h2 := Nat.div_add_mod b.lane.toNat (2 ^ 10)
             omega
           exact lane_injective (UInt64.toNat_inj.mp e)
     _ = 2 ^ 54 := Finset.card_range _
@@ -1385,15 +1381,10 @@ theorem prob_valid_accept_eq (A : Finset E) :
 end LeanDa
 end
 
-end
-
--- LeanDa/RpmScheme.lean
-section
-
 @[expose] public section
 
 /-!
-# LeanDA's hashing and challenges over a permutation oracle
+## LeanDA's hashing and challenges over a permutation oracle
 
 The random-permutation model (`Common`) instantiates LeanDA's hash `H` with Keccak-256, the
 sponge over a permutation `π` of the 200-byte Keccak-f[1600] state, and the challenges' duplex
@@ -1615,15 +1606,10 @@ theorem duplexP_membershipChallengeR (root : Common.DigestBytes) (hist : List KS
 end LeanDa
 end
 
-end
-
--- LeanDa/RpmDuplex.lean
-section
-
 @[expose] public section
 
 /-!
-# LeanDA's challenges as a duplex
+## LeanDA's challenges as a duplex
 
 The challenge's sponge (`membershipChallengeMWithHash`, and the draws of all its nonces,
 `membershipChallengeVecM`) over the direct calls `F` of the two-oracle model is a duplex challenge
@@ -1757,15 +1743,10 @@ theorem membershipChallengeVecM_eq_chalP (root : Common.DigestBytes) :
 end LeanDa
 end
 
-end
-
--- LeanDa/RpmGames.lean
-section
-
 @[expose] public section
 
 /-!
-# The verifier's oracle programs through simulations and relabelings
+## The verifier's oracle programs through simulations and relabelings
 
 The verifier's oracle programs are written for any monad, so they commute with a monad morphism
 such as a simulation (`grindM_map`, `membershipChallengeM_map`, `walkM_map`, `verifyCellM_map`,
@@ -1959,15 +1940,10 @@ end Games
 end LeanDa
 end
 
-end
-
--- LeanDa/RomHash.lean
-section
-
 @[expose] public section
 
 /-!
-# Hashing in the two-oracle random-oracle model
+## Hashing in the two-oracle random-oracle model
 
 With Keccak-f[1600] idealized as a uniformly random permutation `π` (`Common`), LeanDA's hash `H` is
 Keccak-256, the sponge over `π`, and its membership challenges are the deployed duplex over `π`.
@@ -2252,7 +2228,7 @@ theorem prob_hCollision_le {α : Type} (X : OracleComp Rom2 α) (Q : ℕ)
       · exact Or.inl hba
       · exact Or.inr (by simpa [hDom, hba] using hb)
   · -- one step adds at most one input of `H`, and only an `H` call adds one
-    intro t c hc z hz
+    intro t c _ z hz
     rcases romImpl2_step t c hz with h | ⟨x, u, h⟩ | ⟨a, u, rfl, -, h⟩
     · rw [h]; omega
     · rw [h]; simp [hDom]
@@ -2322,15 +2298,10 @@ theorem prob_hCollision_le {α : Type} (X : OracleComp Rom2 α) (Q : ℕ)
 end LeanDa
 end
 
-end
-
--- LeanDa/SimWorld.lean
-section
-
 @[expose] public section
 
 /-!
-# The simulated world: the root's challenges and the adversary's calls
+## The simulated world: the root's challenges and the adversary's calls
 
 Helpers of the straight-line argument's simulated world (`LeanDa.StraightBound`): `H` among coins
 (`hH`), the root's challenges computed once by the duplex (`chalR`), the calls of `F` and of `H`
@@ -2458,6 +2429,4 @@ end Calls
 noncomputable abbrev prT (x : ProbComp Bool) : ℝ≥0∞ := Pr{let b ← x}[b = true]
 
 end LeanDa
-end
-
 end

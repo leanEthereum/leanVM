@@ -8,6 +8,9 @@ module
 
 public import LeanVM.Guest.CoreMode.HeapC
 public import LeanVM.Guest.CoreMode.HeapSound
+import LeanVM.Parameters.Generator
+import LeanVM.Parameters.Field
+import Mathlib.Logic.Equiv.PartialEquiv
 
 /-!
 # Words, exponents, runs and monomials

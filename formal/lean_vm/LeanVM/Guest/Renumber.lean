@@ -9,6 +9,7 @@ module
 
 public import LeanVM.Guest.Core
 public import Std.Data.HashMap
+public import LeanVM.Guest.Word
 
 /-!
 # Renumbering a function's values

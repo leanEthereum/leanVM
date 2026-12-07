@@ -7,8 +7,14 @@
 
 module
 
-public import LeanVM.Guest.CoreMode.Fam.ResA
-public import LeanVM.Guest.EndExecW
+import LeanVM.Guest.EndExecW
+public import LeanVM.Guest.CoreMode.Fam.RefDefs
+public import LeanVM.Guest.CoreMode.Fam.LoopDefs
+import LeanVM.Guest.CoreMode.Fam.ResT
+import LeanVM.Guest.CoreMode.Fam.RefAll
+import LeanVM.Guest.B2C.FrameAll
+import Clean.Circuit.Basic
+import Std.Tactic.BVDecide.Normalize.BitVec
 
 namespace LeanVM.Guest.EndExec
 
@@ -21,12 +27,12 @@ public section
 
 variable {r : Ref}
 
-/-- **A loop's counter lies below its bound** at an honest instance: `g^j`, `j < n`, the bound `g^n`. -/
+/-- **A loop's counter lies below its bound** at an honest instance: `g^j`, `j < n`, the bound `g^n`, `n < 2^32`. -/
 theorem loop_ctr_lt (hr : r.Ok) {J : Inst} (hJ : J ∈ honestInsts coreProgram B2C.fs B2C.H r.hdr r.T)
     {f : FnId} {σ : Val} {bufs : List ℕ} {kids : List Tree} (hJt : J.t = .node f σ bufs kids)
     {fn : Fn} (hf : coreProgram.find? f = some fn) (hl : fn.loop = true) (he : Res.endOfFn fn = some none)
-    {rest : List V} (hps : fn.params = .n 0 :: .n 1 :: rest) {n : ℕ} (h1 : σ (.n 1) = gen ^ n) (hn : n < 34) :
-    ∃ j < n, σ (.n 0) = gen ^ j := by
+    {rest : List V} (hps : fn.params = .n 0 :: .n 1 :: rest) {n : ℕ} (h1 : σ (.n 1) = gen ^ n)
+    (hn : n < 2 ^ 32) : ∃ j < n, σ (.n 0) = gen ^ j := by
   obtain ⟨rd, hH, -⟩ := hr.honest
   have hκ := logMemorySize_le_28 (e := r.exec) hr.size
   have hfs : ∀ g, 1 ≤ B2C.fs g := Res.fs_pos
@@ -65,7 +71,7 @@ theorem loop_tail {rd : Reader} {fI : FnId} {fnI : Fn} (hfI : coreProgram.find? 
   obtain ⟨-, e0, -, hsh, -⟩ := progOk_guest.loop _ _ hfI hl
   obtain ⟨p0, prest, c0, i0, es1, hps, hw1, hes, hi0, -⟩ := Res.loop_path hsh hw hh
   subst hes
-  have hnm : fnI.id = fI := Memory.fn_name_of_find hfI
+  have hnm : fnI.id = fI := Program.id_of_find? hfI
   rw [Res.loop_calls, hnm] at hci ⊢
   have hi : i = (calls es1).length := by
     by_contra hne

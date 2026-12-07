@@ -4,9 +4,16 @@ public import FORS.SmallBudget.Linear.Step
 public import FORS.CoverPotential.GenericWitness
 public import FORS.LazyRun.ExposedUniform
 
--- FORS/SmallBudget/Linear/Run.lean
-section
+/-!
+# Fors steps
 
+In parts:
+
+* Run
+* Fors steps
+-/
+
+/-! ## Run -/
 @[expose] public section
 
 /-! The linear potential on the interpreted comparison: every step of the cost-level lazy
@@ -572,11 +579,7 @@ end Ctx
 end FORS.Security.PotentialA
 end
 
-end
-
--- FORS/SmallBudget/Linear/ForsSteps.lean
-section
-
+/-! ## Fors steps -/
 @[expose] public section
 
 /-! The linear potential of the small-budget route pays, besides the digest baseline, a fixed
@@ -639,7 +642,7 @@ include hY in
 theorem arithFF (s : St) {f : FIn} {g : ℝ≥0∞} (hg : g ≤ 1) (hrec : g = 0 ∨ Recd s f) :
     g + (if Recd s f then Y + K.kf s else 1) + ENNReal.ofReal (K.ρ - 1 - xr) ≤ K.rate s := by
   have hbase : 1 + Y + ENNReal.ofReal (K.ρ - 1 - xr) ≤ ENNReal.ofReal K.ρ := arith_fleaf hN hxr hY
-  set d := ENNReal.ofReal (K.ρ - 1 - xr) with hd
+  set d := ENNReal.ofReal (K.ρ - 1 - xr)
   by_cases hr : Recd s f
   · rw [ite_eq_left hr]
     calc g + (Y + K.kf s) + d ≤ (1 + Y + d) + K.kf s := by
@@ -946,6 +949,4 @@ def SmallHonest (x : HashInput) : Prop :=
 end Sample
 
 end FORS.Security.PotentialA
-end
-
 end

@@ -6,11 +6,9 @@
 
 module
 
-public import LeanVM.Semantics.Lemmas
-import LeanVM.Protocol.KeccakAbsorb
+import LeanVM.Semantics.Lemmas
 public import Statement.Field
-import FastFields.QuadExt
-import FastFields.FieldWords
+import LeanVM.Parameters.Field
 
 /-!
 # Lemmas about the digest encoding

@@ -8,8 +8,12 @@ module
 
 public import LeanVM.Guest.B1.Main.AggL25CChk
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«aggregate_claims_loop0»
+import LeanVM.Guest.Data.ValNames.aggregate_claims_loop0
 import LeanVM.ToMathlib.List
+public import LeanVM.Guest.B1.Main.AggCLib
+public import LeanVM.Guest.B1.Digest.LoopComplete
+import LeanVM.Guest.B1.Da.AtBase
+import LeanVM.Guest.B1.Da.LevelsComplete
 
 /-!
 # A child's absorption, completely

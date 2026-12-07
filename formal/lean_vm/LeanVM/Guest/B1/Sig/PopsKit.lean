@@ -8,7 +8,7 @@ module
 
 public import LeanVM.Guest.Pops
 public import LeanVM.Guest.B1.Sig.Frame
-import LeanVM.Guest.StmtsAppend
+public import LeanVM.Guest.StmtsAppend
 
 /-!
 # Pops, generically
@@ -244,10 +244,11 @@ theorem evPops_rename (es : List Ev) : evPops rd σ (es.map (Ev.rename r)) = evP
       cases e <;> simp [Ev.rename, Ev.pops, Atom.pops_rename]
 
 theorem calls_rename_nil {es : List Ev} (h : calls es = []) : calls (es.map (Ev.rename r)) = [] := by
-  induction es with
-  | nil => rfl
-  | cons e es ih =>
-      cases e <;> simp_all [calls, Ev.call?, Ev.rename]
+  have key : ∀ e : Ev, e.call? = none → (e.rename r).call? = none := by
+    intro e; cases e <;> simp [Ev.call?, Ev.rename]
+  simp only [calls, List.filterMap_eq_nil_iff, List.mem_map] at h ⊢
+  rintro _ ⟨e, he, rfl⟩
+  exact key e (h e he)
 
 /-- **A renamed block pops what the block pops under the renamed valuation.** -/
 theorem FallPops.rename {ss : List Stmt} {ps : List Pop} (h : FallPops rd (σ ∘ r) ss ps) :

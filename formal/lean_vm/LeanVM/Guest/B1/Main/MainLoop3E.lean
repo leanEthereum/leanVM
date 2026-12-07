@@ -10,6 +10,8 @@ module
 public import LeanVM.Guest.B1.Main.MainPopsSR
 public import LeanVM.Guest.B1.Main.MainHonestE
 public import LeanVM.Guest.Data.NameStrings
+import LeanVM.Guest.B1.Main.SphincsAtP
+import Clean.Circuit.Explicit
 
 /-!
 # `main_loop3`, every node exact

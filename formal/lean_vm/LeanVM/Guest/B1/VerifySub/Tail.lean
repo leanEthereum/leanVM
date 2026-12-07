@@ -7,13 +7,14 @@
 
 module
 
-public import LeanVM.Guest.B1.VerifySub.Front
+import LeanVM.Guest.B1.VerifySub.Front
 public import LeanVM.Guest.B1.VerifySub.Proof
-public import LeanVM.Guest.B1.Tables.Basic
+import LeanVM.Guest.B1.Tables.Basic
 public import LeanVM.Guest.B1.Whir.Split
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«verify_sub»
+import LeanVM.Guest.Data.ValNames.verify_sub
 public import LeanVM.Guest.Data.NameStrings
+public import LeanVM.Guest.B1.VerifySub.Template
 
 /-!
 # The calls and the tail of `verify_sub`

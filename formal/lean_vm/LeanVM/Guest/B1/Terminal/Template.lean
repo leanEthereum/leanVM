@@ -7,12 +7,13 @@
 
 module
 
-public import LeanVM.Guest.B1.Terminal.InterfaceP
 public import LeanVM.Guest.Data.Consts
 public import LeanVM.Guest.Data.NameStrings
+public import LeanVM.Guest.Bridge.AlignDefs
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«check_opening_terminal»
+import LeanVM.Guest.Data.ValNames.check_opening_terminal
 import LeanVM.Guest.StmtsAppend
+public import LeanVM.Guest.B1.Tables.InterfaceP
 
 /-!
 # `check_opening_terminal`, as a template
@@ -41,21 +42,24 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value Lea
 
 @[expose] public section
 
+-- The claims' arrays are read by `Bridge.getR` (`getD`, by `Bridge.getR_eq`): the kernel's walk to
+-- entry `j + 1` continues its cached walk to entry `j`.
+
 /-- The kind of claim `j`'s low point (`CLAIM_POINT_BUF`): `0` the bus point, `1` the table point,
 `2` the public input's, `3` a `q_keccak` lane, `4` a `KECCAK` output lane. -/
-def termKind (j : ℕ) : ℕ := (Data.arr_CLAIM_POINT_BUF.getD j (0, 0)).1
+def termKind (j : ℕ) : ℕ := (Bridge.getR Data.arr_CLAIM_POINT_BUF j (0, 0)).1
 
 /-- Claim `j`'s committed column (`CLAIM_COMMITTED_COL`). -/
-def termCol (j : ℕ) : ℕ := (Data.arr_CLAIM_COMMITTED_COL.getD j (0, 0)).1
+def termCol (j : ℕ) : ℕ := (Bridge.getR Data.arr_CLAIM_COMMITTED_COL j (0, 0)).1
 
 /-- Claim `j`'s low length's `kappa_base` source (`CLAIM_KAPPA_SRC`). -/
-def claimKappaSrc (j : ℕ) : ℕ := (Data.arr_CLAIM_KAPPA_SRC.getD j (0, 0)).1
+def claimKappaSrc (j : ℕ) : ℕ := (Bridge.getR Data.arr_CLAIM_KAPPA_SRC j (0, 0)).1
 
 /-- Claim `j`'s low length's adjustment (`CLAIM_KAPPA_ADJ`). -/
-def claimKappaAdj (j : ℕ) : ℕ := (Data.arr_CLAIM_KAPPA_ADJ.getD j (0, 0)).1
+def claimKappaAdj (j : ℕ) : ℕ := (Bridge.getR Data.arr_CLAIM_KAPPA_ADJ j (0, 0)).1
 
 /-- Bit `k` of claim `j`'s `q_keccak` slot (`CLAIM_QKECCAK_SLOT_BITS[6·j + k]`). -/
-def slotBit (j k : ℕ) : Bool := (Data.arr_CLAIM_QKECCAK_SLOT_BITS.getD (6 * j + k) (0, 0)).1 == 1
+def slotBit (j k : ℕ) : Bool := (Bridge.getR Data.arr_CLAIM_QKECCAK_SLOT_BITS (6 * j + k) (0, 0)).1 == 1
 
 /-- The `q_keccak` slot of claim `j` of kind `3`. -/
 def termSlot (j : ℕ) : ℕ := ((List.range 6).map fun k ↦ if slotBit j k then 2 ^ k else 0).sum

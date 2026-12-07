@@ -8,6 +8,9 @@
 module
 
 public import LeanVM.Protocol.ToArkLib.Whir.JohnsonCount
+public import Mathlib.Data.Rat.Defs
+public import Mathlib.Data.Nat.Choose.Basic
+public import Mathlib.Algebra.BigOperators.Group.Finset.Defs
 
 /-!
 # Interpolation parameters

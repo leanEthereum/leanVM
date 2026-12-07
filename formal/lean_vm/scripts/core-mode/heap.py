@@ -14,7 +14,7 @@ mirrored here step for step, and its certificate (`HCert`) is inferred:
 usage (from formal/lean_vm): python3 -I scripts/core-mode/heap.py [--fn NAME] [--fails] [--emit DIR]
   [--check] (with --emit: compare with the tree, write nothing)
 """
-import sys, os, collections
+import functools, sys, os, collections
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 sys.path.append(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'))
 import coreir
@@ -321,9 +321,10 @@ GUEST = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__))
 HEADER = genfiles.header('core-mode/heap.py --emit')
 
 
+@functools.cache
 def pack_of():
     """Each function's pack and the module of it that defines its `core` (`Pack/<pack>/Core*.lean`: a split body's
-    parts come first, in no order), `(pack, module)`."""
+    parts come first, in no order), `(pack, module)`; once per process, a caller leaving it as it is."""
     import re
     out = {}
     for k, bs in coreir.BD.core_blocks().items():
@@ -380,7 +381,7 @@ def emit(out_dir, res, check=False):
     for (pack, coremod), ks in sorted(packs.items()):
         ok = HEADER(f'LeanVM.Guest.CoreMode.GenOk.«{pack}»',
                     f'The heap certificates of `{ks[0]}` and {len(ks) - 1} more, and the kernel\'s checks of them.')
-        ok += (f'public import LeanVM.Guest.CoreMode.Defs\npublic import LeanVM.Guest.CoreMode.HeapPost\n'
+        ok += (f'public import LeanVM.Guest.CoreMode.Defs\npublic import LeanVM.Guest.CoreMode.HeapK\n'
                f'public import LeanVM.Guest.DataLit\n'
                f'public import {genfiles.pack_module("CoreMode.Pows", pack)}\npublic import LeanVM.Guest.Pack.«{pack}».{coremod}\n'
                '\nsection\n\nset_option maxRecDepth 100000\n')
@@ -399,9 +400,10 @@ def emit(out_dir, res, check=False):
             if k in R and R[k]['post']:
                 # its pass run once, to its `ret`, for its guarantees and its heap check (`heapOk_of_postOk`)
                 oks += (f'theorem Fn.«{k}».post_ok : CoreMode.postOk Fn.«{k}».pows hcert hpost core.body = true := '
-                        'by decide +kernel\n' + st + 'CoreMode.heapOk_of_postOk (by decide +kernel) rfl post_ok\n')
+                        'CoreMode.postOk_of_K (by decide +kernel)\n' + st +
+                        'CoreMode.heapOk_of_postOk (by decide +kernel) rfl post_ok\n')
             else:
-                oks += st + 'by decide +kernel\n'
+                oks += st + 'CoreMode.heapOk_of_K (by decide +kernel)\n'
         ok += (data + '\nend\n\nset_option Elab.async false\n\n'
                'namespace LeanVM.Guest\n\npublic section\n\n' + oks + '\nend\n\nend LeanVM.Guest\n')
         files[os.path.join(out_dir, pack + '.lean')] = ok

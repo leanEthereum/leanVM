@@ -8,17 +8,20 @@
 module
 
 public import LeanVM.Guest.B1.Da.ExpCChk
-public import LeanVM.Guest.B1.Da.ExpandChk
+import LeanVM.Guest.B1.Da.ExpandChk
 public import LeanVM.Guest.B1.Da.HonestDefs
-public import LeanVM.Guest.B1.Da.VecFn
-public import LeanVM.Guest.B1.Da.Interface
+import LeanVM.Guest.B1.Da.VecFn
+import LeanVM.Guest.B1.Da.Interface
 public import LeanVM.Guest.Budget.Bounded
 public import LeanVM.Guest.Memory.LiftPure
 public import LeanVM.Guest.Memory.UniformF
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«da_expand__L»
+import LeanVM.Guest.Data.ValNames.da_expand__L
 import LeanVM.Guest.StmtsAppend
 public import LeanVM.Guest.Data.NameStrings
+import LeanVM.Guest.B1.Da.AtBase
+import LeanVM.Guest.Value.Bits
+import Mathlib.Data.List.GetD
 
 /-!
 # `da_expand`, placed
@@ -124,7 +127,6 @@ theorem tl_b (x a b : E) (m : ℕ) : (x :: (List.replicate m 0 ++ [a, b])).getD 
 
 variable (fs : FnId → ℕ) (cert : FnId → V → ℕ)
 
-set_option maxRecDepth 4000 in
 /-- **`da_expand` is complete, placed, within its frame**, its tree in its frame run, returned at
 its leaves, the factors `F`, powers `Z` and shifts `S` read at `g^cf`, `g^cz`, `g^cs`. -/
 theorem exp_completeAtFB {f : FnId} {fn : Fn} (hf : coreProgram.find? f = some fn)

@@ -7,8 +7,21 @@
 module
 
 public import LeanVM.Guest.CoreMode.CoreFacts
-public import LeanVM.Guest.CoreMode.PairJumpC
-public import LeanVM.Guest.CoreMode.PairCallIf
+import LeanVM.Guest.CoreMode.PairJumpC
+import LeanVM.Guest.CoreMode.PairCallIf
+public import LeanVM.Guest.CoreMode.HintW
+public import LeanVM.Guest.CoreMode.Spec
+import LeanVM.Guest.CoreMode.HeapCRun
+import LeanVM.Guest.CoreMode.PairC
+import LeanVM.Guest.Bridge.JumpCellsSound
+import LeanVM.Guest.CoreMode.PairJump
+import LeanVM.Guest.CoreMode.PairHeap
+import LeanVM.Guest.Mode.HintsCtx
+import LeanVM.Guest.Mode.SoundOp
+import LeanVM.Guest.Mode.SoundStep
+import LeanVM.Guest.Bridge.Track
+import LeanVM.Prover.ExecuteSound
+import LeanVM.Parameters.Field
 
 /-!
 # Jumps and calls
@@ -196,10 +209,6 @@ theorem monoC_bases_lt {G : Mode.Sig} {n : ℕ} {ent : Bool} {m : Mode.Mono} {c 
   simp only [Bool.and_eq_true, decide_eq_true_eq] at h
   exact h.1.1.2
 /-! ## The shape -/
-
-theorem bodyC_ctrl {body : List Stmt} (h : bodyCore body = true) : ∀ s ∈ stmtsOf body, ctrlOk s = true := by
-  simp only [bodyCore, stmtsAll_eq, Bool.and_eq_true, List.all_eq_true] at h
-  exact h.1
 
 theorem matchLens_mem {body : List Stmt} {x : V} {arms : List (List Stmt)} (h : Stmt.match_ x arms ∈ stmtsOf body) :
     (x.idx, arms.length) ∈ matchLens body := by
@@ -483,7 +492,7 @@ theorem core_jfall {img : MemoryImage κ} (hκ : κ ≤ 28) {Cf : CFun} {code : 
     (hwp : walk σ pos = .ret es vs) {rd : Reader} (hrw : ReadsAt Cf.sigOf Cf.H rd σ (Cf.fn.params.map σ) pre es)
     (hW : ∀ y, WrittenC Cf.sigOf Cf.H rd σ (Cf.fn.params.map σ) pre y → WrK s.mem y) :
     ∃ pos', pa (i + 1) = some pos' ∧ ∃ evs es', es = evs ++ es' ∧
-      walk σ pos' = .ret es' vs ∧ (∀ e ∈ evs, EvM Cf.sigOf rd σ e) ∧
+      walk σ pos' = .ret es' vs ∧ (∀ e ∈ evs, Quiet e) ∧
       ∀ y, WrittenC Cf.sigOf Cf.H rd σ (Cf.fn.params.map σ) (pre ++ evs) y → WrK s1.mem y := by
   obtain ⟨as, p, hpos, hq, hpairs, hj⟩ := hpair.jump hat hins
   rw [hpos] at hwp
@@ -495,7 +504,7 @@ theorem core_jfall {img : MemoryImage κ} (hκ : κ ≤ 28) {Cf : CFun} {code : 
     exact hw0 (rd_get hκ hm.fine hoc (by rw [hm.fp]; exact hw) hc0).symm
   rcases hj with ⟨-, hat'⟩ | ⟨-, -, hnz', -⟩ | ⟨-, -, bs, s, rest, hbs, hp, hin, hh⟩
   · have hev := jump_events hκ e1 hs hm hq (bs := []) (by simp) hpairs hptr (rest := es1) (by simpa using hrw) hW
-    exact ⟨p, hat', as.map Ev.atom, es1, rfl, hes1, evM_atoms _, fun y hy ↦ hev y (by simpa using hy)⟩
+    exact ⟨p, hat', as.map Ev.atom, es1, rfl, hes1, quiet_atoms _, fun y hy ↦ hev y (by simpa using hy)⟩
   · exact absurd hnz' hnz
   rw [hp] at hes1
   obtain ⟨es2, hes2, rfl⟩ := walk_atoms_ret hes1
@@ -515,7 +524,7 @@ theorem core_jfall {img : MemoryImage κ} (hκ : κ ≤ 28) {Cf : CFun} {code : 
     rw [hloc] at hcond
     have hσc : σ c = 0 := (rd_get hκ hm.fine hoc (by rw [hm.fp]; exact hcond) hc0).symm
     refine ⟨p', hat', (as ++ bs).map Ev.atom ++ [Ev.inK c, Ev.skip f args] ++ cs.map Ev.atom, es4,
-      by simp [hσc], hes4, evM_app (evM_app (evM_atoms _) (evM_inK_cons (evM_skip_cons evM_nil))) (evM_atoms _),
+      by simp [hσc], hes4, quiet_app (quiet_app (quiet_atoms _) (quiet_inK_cons (quiet_skip_cons quiet_nil))) (quiet_atoms _),
       fun y hy ↦ ?_⟩
     have h2 : WrittenC Cf.sigOf Cf.H rd σ (Cf.fn.params.map σ)
         (pre ++ (as ++ bs).map Ev.atom ++ [Ev.inK c] ++ [Ev.skip f args]) y := by
@@ -535,7 +544,7 @@ theorem core_jfall {img : MemoryImage κ} (hκ : κ ≤ 28) {Cf : CFun} {code : 
     simp only [hσc, ↓reduceIte] at hes3
     obtain ⟨evs, es4, rfl, hes4, hevN, hWn⟩ := writtenC_skips hsk hes3
     refine ⟨p', hat', (as ++ bs).map Ev.atom ++ Ev.inK c :: evs, es4, by simp, hes4,
-      evM_app (evM_atoms _) (evM_inK_cons hevN), fun y hy ↦ ?_⟩
+      quiet_app (quiet_atoms _) (quiet_inK_cons hevN), fun y hy ↦ ?_⟩
     have h2 := hWn (pre ++ (as ++ bs).map Ev.atom ++ [Ev.inK c]) y (by simpa [List.append_assoc] using hy)
     exact hev y (writtenC_noAtom (fun a h ↦ by cases h) (fun f a r h ↦ by cases h) h2)
 
@@ -559,11 +568,11 @@ theorem core_jtaken {img : MemoryImage κ} (hκ : κ ≤ 28) {Cf : CFun} {code :
     (hwp : walk σ pos = .ret es vs) {rd : Reader} (hrw : ReadsAt Cf.sigOf Cf.H rd σ (Cf.fn.params.map σ) pre es)
     (hW : ∀ y, WrittenC Cf.sigOf Cf.H rd σ (Cf.fn.params.map σ) pre y → WrK s.mem y) :
     ((if Cf.X.main then Cf.X.selfAt of = true ∧ Cf.X.pcAt od = some Cf.X.halt else od = 0 ∧ of = 1) ∧
-      (∀ e ∈ es, EvM Cf.sigOf rd σ e) ∧
+      (∀ e ∈ es, Quiet e) ∧
       ∀ y, WrittenC Cf.sigOf Cf.H rd σ (Cf.fn.params.map σ) (pre ++ es) y → WrK s1.mem y) ∨
     (Cf.X.selfAt of = true ∧ ∃ o pos', s'.pc = Cf.X.entry + o ∧ i < o ∧
       pa o = some pos' ∧ ∃ evs es', es = evs ++ es' ∧
-        walk σ pos' = .ret es' vs ∧ (∀ e ∈ evs, EvM Cf.sigOf rd σ e) ∧
+        walk σ pos' = .ret es' vs ∧ (∀ e ∈ evs, Quiet e) ∧
         ∀ y, WrittenC Cf.sigOf Cf.H rd σ (Cf.fn.params.map σ) (pre ++ evs) y → WrK s1.mem y) := by
   obtain ⟨as, p, hpos, hq, hpairs, hj⟩ := hpair.jump hat hins
   rw [hpos] at hwp
@@ -582,7 +591,7 @@ theorem core_jtaken {img : MemoryImage κ} (hκ : κ ≤ 28) {Cf : CFun} {code :
     have ho' := hpair.lt hat'
     have hto : Cf.X.entry + (t - Cf.X.entry) = t := by omega
     exact Or.inr ⟨hself, t - Cf.X.entry, p, by rw [hpcw t ht (by have := hlen _ ho'; omega), hto], by omega,
-      hat', as.map Ev.atom, es1, rfl, hes1, evM_atoms _, fun y hy ↦ hev y (by simpa using hy)⟩
+      hat', as.map Ev.atom, es1, rfl, hes1, quiet_atoms _, fun y hy ↦ hev y (by simpa using hy)⟩
   rw [hp] at hes1
   obtain ⟨es2, hes2, rfl⟩ := walk_atoms_ret hes1
   have hev := jump_events hκ e1 hs hm hq hbs hpairs hptr (rest := es2) (by simpa [List.append_assoc] using hrw) hW
@@ -612,7 +621,7 @@ theorem core_jtaken {img : MemoryImage κ} (hκ : κ ≤ 28) {Cf : CFun} {code :
     have ho' := hpair.lt hat'
     refine Or.inr ⟨hself, t - Cf.X.entry, p', by rw [hpcw t ht (by have := hlen _ ho'; omega)]; omega,
       by omega, hat', (as ++ bs).map Ev.atom ++ Ev.inK c :: evs, es4, by simp, hes4,
-      evM_app (evM_atoms _) (evM_inK_cons hevN), fun y hy ↦ ?_⟩
+      quiet_app (quiet_atoms _) (quiet_inK_cons hevN), fun y hy ↦ ?_⟩
     have h2' := hWn (pre ++ (as ++ bs).map Ev.atom ++ [Ev.inK c]) y (by simpa [List.append_assoc] using hy)
     exact hev y (writtenC_noAtom (fun a h ↦ by cases h) (fun f a r h ↦ by cases h) h2')
   | match_ x arms =>
@@ -628,13 +637,13 @@ theorem core_jtaken {img : MemoryImage κ} (hκ : κ ≤ 28) {Cf : CFun} {code :
       have hgt : (g : K) ^ s'.pc = g ^ t := by simpa using congrArg (fun e : E ↦ e.limb 0) h
       exact gpow_lt_inj (by omega) (by omega) hgt
     refine Or.inr ⟨hself, t - Cf.X.entry, p', by omega, by omega, hat', (as ++ bs).map Ev.atom ++ evs, es4,
-      by simp, hes4, evM_app (evM_atoms _) hevN, fun y hy ↦ ?_⟩
+      by simp, hes4, quiet_app (quiet_atoms _) hevN, fun y hy ↦ ?_⟩
     exact hev y (hWn _ y (by simpa [List.append_assoc] using hy))
   | ret vs' =>
     obtain ⟨-, h01⟩ := hh
     rw [walk_ret_cons, Out.ret.injEq] at hes2
     obtain ⟨rfl, -⟩ := hes2
-    exact Or.inl ⟨h01, by simpa using evM_atoms (sigOf := Cf.sigOf) (rd := rd) (σ := σ) (as ++ bs),
+    exact Or.inl ⟨h01, by simpa using quiet_atoms (as ++ bs),
       fun y hy ↦ hev y (by simpa using hy)⟩
 
 theorem slotsIn_at {E : Mode.Env} {b n : ℕ} (h : slotsIn E b n = true) {j : ℕ} (hj : j < n) :
@@ -702,7 +711,9 @@ its selector, whose arm the path takes is a slot of the table; the selector's wo
 theorem core_jtd {img : MemoryImage κ} (hκ : κ ≤ 28) {K : Mode.Cert} {Cf : CFun}
     {pa : ℕ → Option (List Stmt)} (hpair : PairSpec Cf.X Cf.H Cf.frame.O Cf.frame.S Cf.fn.body K.code Cf.d pa)
     (hjtd : jtdOk Cf K.E K.code = true)
-    (hcalls : (∀ x fs a r, Stmt.dispatch x fs a r ∉ stmtsOf Cf.fn.body) ∨ K.code.all (jumpCallOk Cf) = true)
+    (hdsp : ∀ (j oc od of : ℕ) (s : B2C.Site), K.code[j]? = some (OffsetInstruction.jump oc od of) → Cf.X.zeroAt oc = false →
+      Cf.X.nzAt oc = true →
+      od ≠ 0 → getF Cf.X.sites of = some s → s.tgt = od → getF Cf.X.arms od = none)
     {s s1 : St} {i o1 o2 o3 : ℕ} (hins : K.code[i]? = some (.deref o1 o2 o3 .cell)) (hj : jtd Cf.X o1 o2 o3 = true)
     (ho1 : o1 < 2 ^ 28) (henv : Mode.EnvOk s K.E) (hm : Moves (refMem img) s s1)
     {σ : Val} (hσ : HonF img Cf s.fp σ) {pos : List Stmt} {pre es : List Ev} {vs : List V}
@@ -756,10 +767,8 @@ theorem core_jtd {img : MemoryImage κ} (hκ : κ ≤ 28) {K : Mode.Cert} {Cf : 
   · obtain ⟨x, arms, rfl⟩ : ∃ x arms, st = .match_ x arms := by
       rcases hother with h | ⟨x, fs, args, rets, rfl⟩
       · exact h
-      obtain ⟨-, -, s0, o, hsite, htg', -⟩ := hh
-      have hcalls := hcalls.resolve_left fun hn ↦ hn _ _ _ _ hmem
-      have hcj := List.all_eq_true.mp hcalls _ (List.mem_of_getElem? hci)
-      have := (jumpCallOk_dsp hcj (siteAt_spec hsite).1 htg').2.2.1
+      obtain ⟨hnz, hd0, s0, o, hsite, htg', -⟩ := hh
+      have := hdsp _ _ _ _ _ hci hz hnz hd0 (siteAt_spec hsite).1 htg'
       rw [ha] at this; cases this
     obtain ⟨-, -, a', ha', hax, -⟩ := hh
     obtain rfl : a = a' := Option.some.inj (ha.symm.trans ha')
@@ -1325,6 +1334,41 @@ theorem resBnd_spec {n c N : ℕ} {x : CRes} (h : resBnd n c N x = true) :
     exact ⟨m, rfl, h1, h2⟩
   · cases h
 
+/-- **A frame run's cell the walk's state has is written**, at the address its pointer names (`HonB.fa`). -/
+theorem faCell_wrk {img : MemoryImage κ} {Cf : CFun} {s s1 : St} {A : FSt} (hH : FHolds img s A)
+    (hle : s.mem ≤ s1.mem) (hfine : Fine (refMem img) s1) {σ : Val} {p r : V}
+    (hp : σ p = ofK (addressOfIndex (s.fp + Cf.X.locAt r.idx))) {k : ℕ}
+    (hkk : A.hasW (Cf.X.locAt r.idx + k) = true) : WrK s1.mem (cellAt σ p k) := by
+  have hwr : s1.mem.written (s.fp + (Cf.X.locAt r.idx + k)) = true := written_mono hle (hH.2.w _ hkk)
+  refine ⟨s.fp + (Cf.X.locAt r.idx + k), ?_, written_lt hfine hwr, hwr⟩
+  simp only [cellAt, hp, limb_ofK, addressOfIndex, pow_add]
+  simp [mul_assoc]
+
+/-- **A frame run's cell at a loop's tail call is written** (`faTail`): the walk's state at the tail call's `JUMP`
+(`atF_ret`) has every cell of the body's frame runs (`faTailOk`), and a run's pointer is the address of its first
+cell (`HonB.fa`). -/
+theorem fas_wrk {img : MemoryImage κ} {Cf : CFun} {code : List OffsetInstruction} (hft : faTailOk Cf code = true)
+    (har : armsOk Cf.frame = true) (hacc : FrameAcc Cf.frame code) {i : ℕ} (hi : i < code.length)
+    (hi2 : i = code.length - 2) {s s1 : St} (hat : AtF img Cf.frame code i s) (hle : s.mem ≤ s1.mem)
+    (hfine : Fine (refMem img) s1) {σ : Val} (hσ : HonB img Cf s.fp σ) {es : List Ev} {vs : List V}
+    (hw : walk σ Cf.fn.body = .ret es vs) {S : SemC} (hS : Cf.sm Cf.fn.id = some S) {pre : List Ev}
+    (hpre : ∀ e ∈ pre, e ∈ es) {y : K} (h : FaS σ pre y) : WrK s1.mem y := by
+  obtain ⟨p, run, k, hfa, hk, rfl⟩ := h
+  cases run with
+  | nil => simp at hk
+  | cons r rs =>
+  have hmem := Bridge.walk_atomS Cf.fn.body (by rw [hw]; exact hpre _ hfa)
+  have hT : faTail Cf = true := by
+    rw [faTail, hS, Option.isSome_some, Bool.true_and, Bool.not_eq_true']
+    by_contra hn
+    rw [Bool.not_eq_false, noFA, stmtsAll_eq] at hn
+    exact absurd (List.all_eq_true.mp hn _ hmem) (by simp)
+  obtain ⟨A, hA, hH⟩ := atF_ret har hacc hi hat
+  rw [faTailOk, hT, Bool.not_true, Bool.false_or, ← hi2, hA] at hft
+  have hkk : A.hasW (Cf.X.locAt r.idx + k) = true :=
+    List.all_eq_true.mp hft _ (mem_runCells hmem (List.mem_map.mpr ⟨k, List.mem_range.mpr (by simpa using hk), rfl⟩))
+  exact faCell_wrk hH hle hfine (hσ.fa (by rw [hT, Bool.or_true]) es vs hw p r rs (hpre _ hfa)) hkk
+
 /-- **A frame run's cell at a return is written** (`faNeed`): the walk's state at the return (`atF_ret`) has the
 frame run's pointer cell holding `fp·g^e` and the cell `e + k` written (`faRetOk`), and the pointer's word is the
 frame run's cell 0 (`HonB.fa`). -/
@@ -1343,11 +1387,7 @@ theorem faw_wrk {M : Mode.Cert} {Cf : CFun} (hok : CoreOk M Cf) {img : MemoryIma
   have hcell : ∀ (p r : V) (rs : List V) (k : ℕ), Ev.atom (.frameAddr p (r :: rs)) ∈ es →
       A.hasW (Cf.X.locAt r.idx + k) = true → WrK s1.mem (cellAt σ p k) := by
     intro p r rs k hfa hkk
-    have hp := hσ.fa hn es vs hw p r rs hfa
-    have hwr : s1.mem.written (s.fp + (Cf.X.locAt r.idx + k)) = true := written_mono hle (hH.2.w _ hkk)
-    refine ⟨s.fp + (Cf.X.locAt r.idx + k), ?_, written_lt hfine hwr, hwr⟩
-    simp only [cellAt, hp, limb_ofK, addressOfIndex, pow_add]
-    simp [mul_assoc]
+    exact faCell_wrk hH hle hfine (hσ.fa (by rw [hn, Bool.true_or]) es vs hw p r rs hfa) hkk
   rcases h with ⟨p, run, k, v, hfa, hrk, ⟨a, ha, hva⟩, rfl⟩ | ⟨kp, k, run, hm, hfa, hne, hle', rfl⟩
   · cases run with
     | nil => simp at hrk
@@ -1862,12 +1902,12 @@ theorem call_split {img : MemoryImage κ} (hκ : κ ≤ 28) {Cf : CFun} {s s1 s'
     (hrw : ReadsAt Cf.sigOf Cf.H rd σ (Cf.fn.params.map σ) pre es)
     (hk : ∃ (evs : List Ev) (cs : List Atom) (es' : List Ev), es = evs ++ Ev.call f args rets :: (cs.map Ev.atom ++ es') ∧
       walk σ pos' = .ret es' vs ∧ (∀ a ∈ cs, stopL a = false) ∧ (∀ a ∈ as, Ev.atom a ∈ evs) ∧
-      (∀ e ∈ evs, EvM Cf.sigOf rd σ e) ∧ ∀ x, WrittenC Cf.sigOf Cf.H rd σ (Cf.fn.params.map σ) (pre ++ evs) x →
+      (∀ e ∈ evs, Quiet e) ∧ ∀ x, WrittenC Cf.sigOf Cf.H rd σ (Cf.fn.params.map σ) (pre ++ evs) x →
         WrittenC Cf.sigOf Cf.H rd σ (Cf.fn.params.map σ) pre x ∨
         ∃ a ∈ as, flowAtom a = true ∧ Ev.atom a ∈ evs ∧ Writes σ a x) :
     ∃ (evs : List Ev) (cs : List Atom) (es' : List Ev), es = evs ++ Ev.call f args rets :: (cs.map Ev.atom ++ es') ∧
       walk σ pos' = .ret es' vs ∧ (∀ a ∈ cs, stopL a = false) ∧ (∀ a ∈ as, Ev.atom a ∈ evs) ∧
-      (∀ e ∈ evs, EvM Cf.sigOf rd σ e) ∧ (∀ x, WrittenC Cf.sigOf Cf.H rd σ (Cf.fn.params.map σ) (pre ++ evs) x →
+      (∀ e ∈ evs, Quiet e) ∧ (∀ x, WrittenC Cf.sigOf Cf.H rd σ (Cf.fn.params.map σ) (pre ++ evs) x →
         WrittenC Cf.sigOf Cf.H rd σ (Cf.fn.params.map σ) pre x ∨
         ∃ a ∈ as, flowAtom a = true ∧ Ev.atom a ∈ evs ∧ Writes σ a x) ∧
       ReqOk Cf.sigOf Cf.H rd σ (WrittenC Cf.sigOf Cf.H rd σ (Cf.fn.params.map σ) (pre ++ evs))
@@ -1876,7 +1916,7 @@ theorem call_split {img : MemoryImage κ} (hκ : κ ≤ 28) {Cf : CFun} {s s1 s'
         (∀ b < args.length + rets.length, Rd img s'.fp (2 + b) = some (slotW ((args ++ rets).map σ) b)) ∧
         Rd img s'.fp 0 = some (ofK (g ^ st.r)) ∧ Rd img s'.fp 1 = some (ofK (g ^ s.fp)) := by
   obtain ⟨evs, cs, es', rfl, hwp', hcs, hasin, hevM, hW'⟩ := hk
-  have hreq := hrw evs (.call f args rets) (cs.map Ev.atom ++ es') rfl hevM
+  have hreq := hrw evs (.call f args rets) (cs.map Ev.atom ++ es') rfl (evM_of_quiet hevM)
   obtain ⟨kfp, hq, hk0, hk1, hargs, hrets⟩ := hσ.kid _ _ hb ((calls (pre ++ evs)).length)
     ⟨f, args, rets, true⟩ of st (by rw [← List.append_assoc]; exact calls_mid) rfl hsite
   have hfpE : (g : Parameters.K) ^ s'.fp = g ^ kfp :=

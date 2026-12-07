@@ -8,15 +8,9 @@
 module
 
 public import LeanVM.Protocol.Compile.Rom.History
-import LeanVM.Protocol.Compile.Rom.Potential
-public import LeanVM.Protocol.ToVCVio.Rom.LoggedOracle
-import Statement.LeanVm
-import LeanVM.Facts.Verifier
-import Statement.Fast.Keccak
-import FastFields.QuadExt
-import FastFields.FieldWords
-public import LeanVM.Protocol.WithHash
 public import LeanVM.Protocol.Compile.Rom.Potential
+public import LeanVM.Protocol.ToVCVio.Rom.LoggedOracle
+public import LeanVM.Protocol.WithHash
 
 /-!
 # The verifier against the random oracles
@@ -27,7 +21,7 @@ random oracle `KState →ₒ KState` (`HashSpec`); the verifier is the generic `
 
 * `simulateQ_verify`: interpreting the queries of `verifierComp` by any implementation is
   running `verify` with that implementation as the hash and the permutation; the verifier
-  commutes with simulation because each of its parts does (`simulateQ_climb`, …,
+  commutes with simulation because each of its parts does (`simulateQ_open`, …,
   `simulateQ_run`).
 * `simulateQ_look_of_mem_support`: every outcome of a computation run against the logged random
   oracles (`loggedRO`) is the computation's value when each query is answered by the final log,
@@ -69,44 +63,15 @@ theorem simulateQ_queryH (x : Bytes) : simulateQ impl (callKeccak256 x) = implH 
 theorem simulateQ_queryF (s : KeccakState) : simulateQ impl (callKeccakF1600 s) = implF impl s := by
   simp [callKeccakF1600, implF]
 
-theorem simulateQ_climb :
-    ∀ (node : Digest256) (q : ℕ) (path : List Digest256),
-      simulateQ impl (climbWithHash callKeccak256 node q path) = climbWithHash (implH impl) node q path
-  | _, _, [] => by simp [climbWithHash]
-  | node, q, s :: ss => by
-    simp only [climbWithHash]
-    split <;>
-    · simp only [simulateQ_bind, simulateQ_queryH]
-      congr 1; funext p; exact simulateQ_climb p _ ss
-
-theorem simulateQ_openOne (root : Digest256) (ht w q : ℕ) (o : Opening) :
-    simulateQ impl (openOneWithHash callKeccak256 root ht w q o) = openOneWithHash (implH impl) root ht w q o := by
-  simp only [openOneWithHash]
-  split
-  · simp only [simulateQ_bind, simulateQ_queryH, simulateQ_climb, simulateQ_pure]
-  · simp
-
-theorem simulateQ_openAll (root : Digest256) (ht w : ℕ) :
-    ∀ (ps : List ℕ) (os : List Opening),
-      simulateQ impl (openAllWithHash callKeccak256 root ht w ps os) = openAllWithHash (implH impl) root ht w ps os
-  | [], _ => by simp [openAllWithHash]
-  | _ :: _, [] => by simp [openAllWithHash]
-  | q :: qs, o :: os => by
-    simp only [openAllWithHash, simulateQ_bind, simulateQ_openOne]
-    congr 1; funext b
-    split
-    · simp only [simulateQ_bind, simulateQ_openAll root ht w qs os, simulateQ_pure]
-    · simp
-
-theorem simulateQ_openPhase (root : Digest256) (ht w : ℕ) (ps : List ℕ) (phase : List Opening) :
-    simulateQ impl (openPhaseWithHash callKeccak256 root ht w ps phase) =
-      openPhaseWithHash (implH impl) root ht w ps phase := by
-  simp only [openPhaseWithHash]
-  split
-  · simp only [simulateQ_bind, simulateQ_openAll]
-    congr 1; funext o
-    split <;> simp
-  · simp
+/-- Simulation commutes with an opening: it is a monad morphism. -/
+theorem simulateQ_open (root : Digest256) (ht w row : ℕ) (ps : List ℕ) (bytes : Bytes) :
+    simulateQ impl (openWithHash callKeccak256 root ht w row ps bytes) =
+      openWithHash (implH impl) root ht w row ps bytes := by
+  rw [openWithHash_natural (fun {_} ↦ simulateQ impl) (fun _ ↦ simulateQ_pure _ _)
+    (fun _ _ ↦ simulateQ_bind _ _ _)]
+  congr 1
+  funext x
+  exact simulateQ_queryH impl x
 
 theorem simulateQ_duplex (sp : Sponge) :
     simulateQ impl (duplex callKeccakF1600 sp) = duplex (implF impl) sp := by
@@ -153,17 +118,19 @@ theorem simulateQ_run :
       · exact simulateQ_run _ _
       · simp
     · simp
-  | .commit ht w k, s => by
+  | .commit ht w row k, s => by
     simp only [runWithHash]
     split
-    · simp only [simulateQ_bind, simulateQ_absorb]
-      congr 1; funext sp0; congr 1; funext sp1
-      exact simulateQ_run _ _
+    · split
+      · simp only [simulateQ_bind, simulateQ_absorb]
+        congr 1; funext sp0; congr 1; funext sp1
+        exact simulateQ_run _ _
+      · simp
     · simp
   | .query i ps k, s => by
     simp only [runWithHash]
     split
-    · simp only [simulateQ_bind, simulateQ_openPhase]
+    · simp only [simulateQ_bind, simulateQ_open]
       congr 1; funext o
       split
       · exact simulateQ_run _ _
@@ -225,7 +192,8 @@ theorem simulateQ_look_of_mem_support {β : Type} (oa : OracleComp KeccakCalls �
   induction oa using OracleComp.inductionOn with
   | pure x =>
     intro ℓ z hz
-    simp at hz
+    simp only [simulateQ_pure, StateT.run_pure, MonadAttach.support_pure,
+        Set.mem_singleton_iff] at hz
     subst hz
     exact ⟨List.prefix_refl _, fun _ _ ↦ rfl⟩
   | query_bind t mx ih =>

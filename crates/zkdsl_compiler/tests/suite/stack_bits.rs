@@ -3,6 +3,7 @@
 //! pointer (at a runtime index, or from a callee).
 
 use crate::common::compile;
+use isa::{DerefMode, Op};
 use lean_vm_core::cpu::{execute, prove, verify};
 use primitives::field::{F64, F128};
 use zkdsl_compiler::parse;
@@ -135,4 +136,50 @@ def main():
     return
 ";
     compile(&parse(src).expect("parse"));
+}
+
+/// An `addr()` pointer with a cell of its own, here because it is stored, is read through that cell as a heap pointer
+/// is: the read `DEREF`s the stored pointer at the index, not `fp` at the run's frame offset.
+#[test]
+fn a_stored_frame_pointer_is_read_through_its_cell() {
+    let src = "\
+def main():
+    w = StackBuf(1)
+    hint_witness(w, \"v\")
+    out = probe(w[0])
+    p = 1
+    p[1] = out
+    p[GEN] = 1
+    return
+
+def probe(v):
+    run = StackBuf(2)
+    run[0] = v
+    run[1] = v * v
+    ptr = addr(run)
+    keep = HeapBuf(1)
+    keep[1] = ptr
+    return ptr[GEN]
+";
+    let program = compile(&parse(src).expect("parse"));
+    // The store `keep[1] = ptr` right after the `MUL` that materializes `ptr`, then the read through that cell.
+    let ptr = (program.prog.windows(2))
+        .find_map(|pair| match pair {
+            [
+                Op::Mul { c, .. },
+                Op::Deref {
+                    o2: 0,
+                    o3,
+                    mode: DerefMode::Cell,
+                    ..
+                },
+            ] if c == o3 => Some(*c),
+            _ => None,
+        })
+        .expect("the stored pointer");
+    let read = |op: &Op| matches!(op, Op::Deref { o1, o2: 1, .. } if *o1 == ptr);
+    assert!(
+        program.prog.iter().any(read),
+        "the read goes through the stored pointer"
+    );
 }

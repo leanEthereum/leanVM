@@ -7,10 +7,14 @@
 
 module
 
-public import LeanVM.Guest.B1.KeccakGkr.PlainComplete41
+import LeanVM.Guest.B1.KeccakGkr.PlainComplete41
 public import LeanVM.Guest.B1.KeccakGkr.RecIn
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«keccak_plain_rounds__L»
+import LeanVM.Guest.Data.ValNames.keccak_plain_rounds__L
+public import LeanVM.Guest.Memory.LiftPure
+public import LeanVM.Guest.B1.KeccakGkr.InterfaceP
+import LeanVM.Guest.B1.KeccakGkr.PlainComplete60
+import LeanVM.Guest.B1.KeccakGkr.Plain
 
 /-!
 # `keccak_plain_rounds`' loads
@@ -33,12 +37,10 @@ def plainLoad (n : ℕ) : Atom → Bool
   | .load _ p off => (decide (p = .n (valf% «keccak_plain_rounds» "cursor")) && decide (off < 2 * n)) || (decide (p = .n (valf% «keccak_plain_rounds» "point")) && decide (off < n))
   | _ => true
 
-set_option maxRecDepth 100000 in
 theorem plain60_leafOk : Stmt.leafOkList (plainLoad 6) (fn% «keccak_plain_rounds__L6_L0»).body =
     true := by
   decide +kernel
 
-set_option maxRecDepth 100000 in
 theorem plain41_leafOk : Stmt.leafOkList (plainLoad 4) (fn% «keccak_plain_rounds__L4_L1»).body =
     true := by
   decide +kernel

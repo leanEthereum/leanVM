@@ -7,9 +7,11 @@
 
 module
 
-public import LeanVM.Guest.B1.Whir.CAtoms
 public import LeanVM.Guest.B1.Whir.RateCfg
-public import LeanVM.Guest.B1.Whir.CLvCommit
+import LeanVM.Guest.B1.Whir.CLvCommit
+public import LeanVM.Guest.B1.Whir.CLvMsg
+import Mathlib.Data.List.GetD
+import Mathlib.Logic.Equiv.PartialEquiv
 
 /-!
 # The rate's dispatches, honestly
@@ -20,10 +22,10 @@ public import LeanVM.Guest.B1.Whir.CLvCommit
   returns listed from `r`, holds at those returns when `C (f lv)` does.
 * `osRates_complete`: `level_rate`'s block, its values listed by `rateF` at the rate's row: the
   hoisted `0x80`, the row's `g^posOff`, `g^squeezes`, `g^(n / resBatch)`, `g^(n % resBatch)` (the
-  state's new `rts` entry, `osRateVals`), the level's positions and window pointers (`lp`, `lw`).
+  state's new `rts` entry, `osRateVals`), the level's queries' cells (`lp`).
 * `sqCapD`: the capacity after squeezes; `osSqCell`: the cell of the level's `g^squeezes`.
 * `osPosCall s`, `osPosCall_map`: the dispatch into `level_positions`' arguments (the first word, the
-  sponge, `lp`, `lw`, the table, `g^squeezes`) and returns; `osPositions_complete`: the dispatch at
+  sponge, `lp`, the table, `g^squeezes`) and returns; `osPositions_complete`: the dispatch at
   its returns `capR`, the sponge's capacity `capR`.
 -/
 
@@ -34,7 +36,7 @@ open LeanVM.Guest.Value LeanVM.Protocol LeanVM.Protocol.Compile LeanVM.Protocol.
 
 @[expose] public section
 
-variable {M : Reader → Prop} {H : CallRel → Reader → Prop}
+variable {M : Reader → Prop} {H : CallRel → Reader → Prop} {c : OsCfg}
 
 /-- **A dispatch at the selector `g^i`** holds when its `i`-th arm's relation does. -/
 theorem stmtOk_dispatch_of {C : CallRel} {rd : Reader} {σ : Val} {x : V} {fs : List FnId}
@@ -74,36 +76,34 @@ theorem rateDisp_blk {σ : Val} {c : OsCfg} {lvl : ℕ} {lv : OsLv} {r n : ℕ} 
 
 /-! ## `level_rate`'s values -/
 
-/-- The values `osRates` writes from `k - 1` (`k` its first arm's), at the rate `ri`'s row `lv`; `q`, `b`
-the level's positions and window pointers. -/
-def rateF (k ri : ℕ) (lv : OsLv) (q b : E) : ℕ → E := fun i ↦
+/-- The values `osRates` writes from `k - 1` (`k` its first arm's), at the rate `ri`'s row `lv`; `q`
+the level's queries' cells. -/
+def rateF (k ri : ℕ) (lv : OsLv) (q : E) : ℕ → E := fun i ↦
   if i < k then word (2 ^ 63) 0
   else if i < k + 8 then
     (if (i - k) % 2 = 1 ∨ ri = 0 then gw ((osRateVals lv).getD ((i - k) / 2) 0) else 0)
   else if i < k + 8 + 4 * (ligNRates - 1) then
     (if ri ≠ 0 ∧ (i - k - 8) / 4 = ri - 1 then gw ((osRateVals lv).getD ((i - k - 8) % 4) 0) else 0)
-  else if i = k + 8 + 4 * (ligNRates - 1) then q else b
+  else q
 
-/-- **`level_rate`, honestly**: the rate's row's values as words, the level's positions and window
-pointers `query_positions·g^posOff`, `query_win_ptrs·g^posOff`. -/
-theorem osRates_complete {c : OsCfg} {lvl : ℕ} {lv : OsLv} {st : OsSt} (σ : Val) (hsf : st.Sf)
-    (hok : ∀ C rd, HM M H C rd → st.Ok σ) (hrate : ∀ C rd, HM M H C rd → LvRate σ c lvl lv) :
+/-- **`level_rate`, honestly**: the rate's row's values as words, the level's queries' cells
+`queries·g^posOff`. -/
+theorem osRates_complete {c : OsCfg} {lvl : ℕ} {lv : OsLv} {st : OsSt} (σ : Val) (hsf : st.Sf c)
+    (hok : ∀ C rd, HM M H C rd → st.Ok c σ) (hrate : ∀ C rd, HM M H C rd → LvRate σ c lvl lv) :
     BlkA M H σ st.k (osRates c lvl st).2.k (osRates c lvl st).1 (fun σ' ↦
-      OsStep σ σ' st (osRates c lvl st).2 ∧
+      OsStep c σ σ' st (osRates c lvl st).2 ∧
       (∀ j < 4, σ' (.n (st.k + 1 + 2 * j + 1)) = gw ((osRateVals lv).getD j 0)) ∧
-      σ' (.n (osRates c lvl st).2.lp) = σ (.n osQpos) * gw lv.posOff ∧
-      σ' (.n (osRates c lvl st).2.lw) = σ (.n osQbp) * gw lv.posOff) := by
+      σ' (.n (osRates c lvl st).2.lp) = σ (.n (osQpos c)) * gw lv.posOff) := by
   refine BlkA.of_ne fun ⟨C0, rd0, hH0⟩ ↦ ?_
   obtain ⟨ri, hri, hx, hlen, hlv⟩ := hrate C0 rd0 hH0
   have hn4 : ligNRates = 4 := rfl
   have k33 := hsf.k
   set k := st.k + 1 with hk
   set m := k + 8 + 4 * (ligNRates - 1) with hm
-  set q := σ (.n osQpos) * gw lv.posOff
-  set b := σ (.n osQbp) * gw lv.posOff
+  set q := σ (.n (osQpos c)) * gw lv.posOff
   have hvl : (osRateVals lv).length = 4 := rfl
-  refine BlkA.ofHM (rateF k ri lv q b) (fun C rd hH σ' ha hr ↦ ?_) (osRates_noWin _ _ _)
-  have ek : (osRates c lvl st).2.k = m + 2 := rfl
+  refine BlkA.ofHM (rateF k ri lv q) (fun C rd hH σ' ha hr ↦ ?_) (osRates_noWin _ _ _)
+  have ek : (osRates c lvl st).2.k = m + 1 := rfl
   rw [ek] at hr
   have hodd : ∀ j < 4, σ' (.n (k + 2 * j + 1)) = gw ((osRateVals lv).getD j 0) := fun j hj ↦ by
     rw [hr _ (by omega) (by omega)]
@@ -135,26 +135,22 @@ theorem osRates_complete {c : OsCfg} {lvl : ℕ} {lv : OsLv} {st : OsSt} (σ : V
     refine ⟨n, by omega, ?_⟩
     rw [List.getD_eq_getElem _ _ hn]
     simpa [haddrD] using hal
-  have hst : σ' (.n osQpos) = σ (.n osQpos) := ha _ (by show 36 < st.k; omega)
-  have hsb : σ' (.n osQbp) = σ (.n osQbp) := ha _ (by show 37 < st.k; omega)
+  have hst : σ' (.n (osQpos c)) = σ (.n (osQpos c)) := ha _ (by show osB c + 38 < st.k; omega)
   have h0 := hodd 0 (by omega)
   simp only [Nat.mul_zero, Nat.add_zero] at h0
   have hq : σ' (.n m) = q := by
     rw [hr _ (by omega) (by omega)]; simp only [rateF]
-    rw [ite_eq_right (by omega), ite_eq_right (by omega), ite_eq_right (by omega), ite_eq_left rfl]
-  have hb : σ' (.n (m + 1)) = b := by
-    rw [hr _ (by omega) (by omega)]; simp only [rateF]
-    rw [ite_eq_right (by omega), ite_eq_right (by omega), ite_eq_right (by omega), ite_eq_right (by omega)]
+    rw [ite_eq_right (by omega), ite_eq_right (by omega), ite_eq_right (by omega)]
   have hok' := hok C rd hH
-  refine ⟨?_, ⟨⟨⟨hsf.fs, ⟨fun f hf ↦ by have := hsf.below.fs f hf; show f < m + 2; omega,
-    by have := hsf.below.cb; show st.cb < m + 2; omega,
-    by have := hsf.below.claim; show st.claim < m + 2; omega, ?_⟩, hsf.co,
-    fun p hp ↦ by have := hsf.padB p hp; show p + 4 < m + 2; omega, by show 43 ≤ m + 2; omega⟩,
-    matsOk_agree hok'.mats hsf.below.mats fun i hi ↦ ha i hi, ?_⟩, by show st.k ≤ m + 2; omega, ha⟩,
-    hodd, ?_, ?_⟩
+  refine ⟨?_, ⟨⟨⟨hsf.fs, ⟨fun f hf ↦ by have := hsf.below.fs f hf; show f < m + 1; omega,
+    by have := hsf.below.cb; show st.cb < m + 1; omega,
+    by have := hsf.below.claim; show st.claim < m + 1; omega, ?_⟩, hsf.co,
+    fun p hp ↦ by have := hsf.padB p hp; show p + 4 < m + 1; omega, by show osB c + 44 ≤ m + 1; omega⟩,
+    matsOk_agree hok'.mats hsf.below.mats fun i hi ↦ ha i hi, ?_⟩, by show st.k ≤ m + 1; omega, ha⟩,
+    hodd, ?_⟩
   · rw [osRates_eq]
     simp only [allOk_cons, allOk_nil, and_true, StmtOk, holds_mul, osMul, holds_const, osCst]
-    refine ⟨?_, ⟨ri, by simpa [hlen] using hri, by rw [ha 0 (by omega)]; exact hx, ?_⟩, ?_, ?_⟩
+    refine ⟨?_, ⟨ri, by simpa [hlen] using hri, by rw [ha 0 (by omega)]; exact hx, ?_⟩, ?_⟩
     · rw [hr _ (by omega) (by omega)]; simp only [rateF]; rw [ite_eq_left (by omega)]
     · have harm : ((c.lvAt lvl).zipIdx.map fun (lv, r) ↦ osRateArm k r lv)[ri]'(by simpa [hlen] using hri) =
           osRateArm k ri lv := by
@@ -166,21 +162,18 @@ theorem osRates_complete {c : OsCfg} {lvl : ℕ} {lv : OsLv} {st : OsSt} (σ : V
       obtain ⟨i, hi, rfl | rfl⟩ := hmem a ha'
       · rw [holds_const]; exact haddr i hi
       · rw [holds_copy, hodd i hi, haddr i hi]
-    · show σ' (.n m) = σ' (.n osQpos) * σ' (.n (k + 1))
+    · show σ' (.n m) = σ' (.n (osQpos c)) * σ' (.n (k + 1))
       rw [hq, hst, h0]; rfl
-    · show σ' (.n (m + 1)) = σ' (.n osQbp) * σ' (.n (k + 1))
-      rw [hb, hsb, h0]; rfl
   · intro mm hmm; obtain ⟨a1, a2, a3⟩ := hsf.below.mats mm hmm
-    exact ⟨by have : mm.out < st.k := a1; show mm.out < m + 2; omega,
-      by have : mm.src < st.k := a2; show mm.src < m + 2; omega,
-      by have : mm.base < st.k := a3; show mm.base < m + 2; omega⟩
+    exact ⟨by have : mm.out < st.k := a1; show mm.out < m + 1; omega,
+      by have : mm.src < st.k := a2; show mm.src < m + 1; omega,
+      by have : mm.base < st.k := a3; show mm.base < m + 1; omega⟩
   · intro p hp
     have hb' := hsf.padB p hp
     obtain ⟨z1, z2, z3, z4⟩ := hok'.pad p hp
     rw [ha _ (by omega), ha _ (by omega), ha _ (by omega), ha _ (by omega)]
     exact ⟨z1, z2, z3, z4⟩
   · exact hq
-  · exact hb
 
 /-- The capacity after `n` squeezes from `cap`. -/
 def sqCapD (cap : List E) (n : ℕ) : List E := ((⟨cap, []⟩ : Fs).squeezeN n).2.cap
@@ -193,38 +186,37 @@ def osSqCell (s : OsSt) : ℕ := (s.rts.getLast?.getD []).getD 1 0
 
 /-- The arguments and returns of `osPositions c lvl s`'s dispatch into `level_positions`. -/
 def osPosCall (s : OsSt) : List V × List V :=
-  ((s.word0 :: s.fs ++ [s.lp, s.lw, osTabs, osSqCell s]).map V.n, osRun s.k 5)
+  ((s.word0 :: s.fs ++ [s.lp, osTabs, osSqCell s]).map V.n, osRun s.k 5)
 
 theorem osPosCall_map (σ : Val) (s : OsSt) : (osPosCall s).1.map σ =
-    σ (.n s.word0) :: s.fsv σ ++ [σ (.n s.lp), σ (.n s.lw), σ (.n osTabs), σ (.n (osSqCell s))] := by
+    σ (.n s.word0) :: s.fsv σ ++ [σ (.n s.lp), σ (.n osTabs), σ (.n (osSqCell s))] := by
   simp [osPosCall, OsSt.fsv]
 
 /-- **The positions, honestly**: the dispatch into `level_positions` at its returns `capR`, the
 sponge's capacity `capR`. -/
-theorem osPositions_complete {c : OsCfg} {lvl : ℕ} {lv : OsLv} {st : OsSt} (σ : Val) (hsf : st.Sf)
-    (hok : ∀ C rd, HM M H C rd → st.Ok σ) (hw0 : st.word0 < st.k) (hlp : st.lp < st.k) (hlw : st.lw < st.k)
+theorem osPositions_complete {c : OsCfg} {lvl : ℕ} {lv : OsLv} {st : OsSt} (σ : Val) (hsf : st.Sf c)
+    (hok : ∀ C rd, HM M H C rd → st.Ok c σ) (hw0 : st.word0 < st.k) (hlp : st.lp < st.k)
     (hsq : osSqCell st < st.k) (capR : List E) (hcl : capR.length = 5)
     (hrate : ∀ C rd, HM M H C rd → LvRate σ c lvl lv)
     (hC : ∀ C rd, HM M H C rd → C (osPositionsName lv) ((osPosCall st).1.map σ) capR) :
     BlkA M H σ st.k (osPositions c lvl st).2.k (osPositions c lvl st).1 (fun σ' ↦
-      OsStep σ σ' st (osPositions c lvl st).2 ∧
+      OsStep c σ σ' st (osPositions c lvl st).2 ∧
       (osPositions c lvl st).2.F σ' = ⟨capR, []⟩ ∧
       (osPositions c lvl st).2.cur σ' = st.cur σ ∧
       (osPosCall st).1.map σ' = (osPosCall st).1.map σ ∧
       (osPosCall st).2.map σ' = capR) := by
   set k := st.k with hk
-  have k33 : 43 ≤ k := hsf.k
+  have k33 : osB c + 44 ≤ k := hsf.k
   have hfb : ∀ f ∈ st.fs, f < k := hsf.below.fs
-  set args := st.word0 :: st.fs ++ [st.lp, st.lw, osTabs, osSqCell st] with hargsD
+  set args := st.word0 :: st.fs ++ [st.lp, osTabs, osSqCell st] with hargsD
   have hargs : ∀ i ∈ args, i < k := fun i hi ↦ by
     simp only [hargsD, List.cons_append, List.mem_cons, List.mem_append, List.not_mem_nil,
       or_false] at hi
-    rcases hi with rfl | hi | rfl | rfl | rfl | rfl
+    rcases hi with rfl | hi | rfl | rfl | rfl
     · exact hw0
     · exact hfb i hi
     · exact hlp
-    · exact hlw
-    · show 10 < k; omega
+    · show 11 < k; omega
     · exact hsq
   have eA : (osPosCall st).1.map σ = args.map fun i ↦ σ (.n i) := by
     simp only [osPosCall, List.map_map]; rfl

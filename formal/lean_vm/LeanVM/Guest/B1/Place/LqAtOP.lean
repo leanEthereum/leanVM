@@ -7,14 +7,15 @@
 module
 
 public import LeanVM.Guest.B1.Place.Lq
-public import LeanVM.Guest.B1.Opening.QueriesPlacedDP
+public import LeanVM.Guest.B1.Place.LrpAt
 public import LeanVM.Guest.Budget.Bounded
 
 /-!
 # `level_queries` with its pops, stated
 
-* `lqCapE`: the cap's and the flags' entries, the honest words;
-* `LqAtOP`: `level_queries` at an entry of `lqTable`, placed at an optional words bound (`CompleteAtOP`), popping `lqCapE` then `oqPops` of its queries;
+* `lqCapE`: the cap's, the flags' and the distinct positions' count's entries, the honest words;
+* `lqPopsE`: `level_queries`' entries: `lqCapE`, the opened positions' (`oqPops`), the repeats' (`lrpPops`);
+* `LqAtOP`: `level_queries` at an entry of `lqTable`, placed at an optional words bound (`CompleteAtOP`), popping `lqPopsE`, level 0's rows leading with the `z` zeros `zeros` names;
 * `CompleteAtOP.toDTBR`: within a bound, by a tree popping the entries.
 -/
 
@@ -28,27 +29,40 @@ open LeanVM.Protocol.Verifier hiding Layout
 
 @[expose] public section
 
-/-- **The cap's and the flags' entries**: the honest words. -/
-def lqCapE (capW flW : List E) : List Pop := [("merkle_caps", capW), ("merkle_cap_active", flW)]
+/-- **The cap's, the flags' and the count's entries**: the honest words, and `D` distinct
+positions as `opening_queries` loops over them (`g^(D / 2)`, `g^(D % 2)` at level 0). -/
+noncomputable def lqCapE (capW flW : List E) (base D : ℕ) : List Pop :=
+  [("merkle_caps", capW), ("merkle_cap_active", flW),
+    ("merkle_distinct",
+      if base = 1 then [gen ^ lqIters base D, gen ^ lqOdd base D] else [gen ^ lqIters base D])]
+
+/-- **`level_queries`' entries** at `q` queries, `D` of them opening a position. -/
+noncomputable def lqPopsE (s : Oq) (q z : ℕ) (capW flW : List E) (D : ℕ) (slot tie qs : ℕ → ℕ)
+    (rows : ℕ → List K) (sibs : ℕ → List Digest256) (other opener : ℕ → ℕ) : List Pop :=
+  lqCapE capW flW s.base D ++
+    oqPops s z slot tie (oqQW qs rows sibs) (lqOdd s.base D) (lqIters s.base D) ++
+    lrpPops (q - D) other opener
 
 /-- **`level_queries` at an entry of `lqTable`, placed at an optional words bound, with its pops.** -/
 def LqAtOP (fs : FnId → ℕ) (cert : FnId → V → ℕ) (κ : ℕ) (name : FnId)
     (q base folds leaf d cd mu nhs hbits fin : ℕ) (Bd : Option ℕ) : Prop :=
-  let s := lqOqS base folds leaf d cd mu nhs hbits fin
-  ∀ (Lin : Layout) (lam lamInv : E) (ecoefs ehs epos eqp : ℕ) (rounds : List FoldRound)
-    (hsv : List E) (eb qs : ℕ → ℕ) (rows : ℕ → List K) (sibs : ℕ → List Digest256)
-    (capW flW : List E) (r0 r1 : E),
-    rounds.length = s.folds → (s.final = 1 → hsv.length = s.nHs) →
-    OqStatic s cd rounds hsv qs rows sibs q →
-    LqCaps s cd q capW flW r0 r1 qs rows sibs →
-    LqReg (RegionL Lin) s cd q ecoefs ehs epos eqp eb →
-    (∀ rd, LowDef κ rd → MemL rd Lin → LqMem rd s cd q ecoefs ehs epos eqp rounds hsv eb qs) →
+  let s := lqOqS base folds leaf d cd
+  ∀ (Lin : Layout) (lam : E) (ecoefs ehs equeries etabs : ℕ) (rounds : List FoldRound)
+    (hsv : List E) (eb pq : ℕ → ℕ) (mk fd : ℕ → E) (D : ℕ) (slot tie qs : ℕ → ℕ)
+    (rows : ℕ → List K) (sibs : ℕ → List Digest256) (other opener : ℕ → ℕ)
+    (capW flW : List E) (r0 r1 : E) (z : ℕ) (zeros : E),
+    rounds.length = s.folds →
+    (s.base = 1 → z < l0Zeros ∧ zeros = gen ^ z ∧ ∀ j < D, (rows j).take z = List.replicate z 0) →
+    LqStatic s cd q mu nhs hbits fin rounds hsv pq mk fd D slot tie qs rows sibs other opener →
+    LqCaps s cd D capW flW r0 r1 qs rows sibs →
+    LqReg (RegionL Lin) s cd q nhs fin ecoefs ehs equeries etabs eb →
+    (∀ rd, LowDef κ rd → MemL rd Lin →
+      LqMem rd s cd q fin ecoefs ehs equeries etabs rounds hsv eb pq mk fd) →
     CompleteAtOP fs cert κ name Lin
-      [lam, lamInv, ofK (addressOfIndex ecoefs), ofK (addressOfIndex ehs),
-        ofK (addressOfIndex epos), ofK (addressOfIndex eqp)]
-      (Returns [r0, r1, lqSum s (Whir.lqOdd q base) (lqIters q base) lamInv rounds qs rows,
-        lam ^ q]) Bd
-      (fun _ => lqCapE capW flW ++ oqPops s (oqW qs rows sibs) q)
+      [lam, ofK (addressOfIndex ecoefs), ofK (addressOfIndex ehs), ofK (addressOfIndex equeries),
+        zeros, ofK (addressOfIndex etabs)]
+      (Returns [r0, r1, lam ^ q]) Bd
+      (fun _ => lqPopsE s q z capW flW D slot tie qs rows sibs other opener)
 
 /-- **Within a bound, by a tree popping the entries.** -/
 theorem CompleteAtOP.toDTBR {fs : FnId → ℕ} {cert : FnId → V → ℕ} {κ : ℕ} {f : FnId} {Lin : Layout}

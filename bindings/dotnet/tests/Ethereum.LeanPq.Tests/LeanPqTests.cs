@@ -11,13 +11,22 @@ public class LeanPqTests
     {
         byte[] message = Bytes(0x42);
         byte[] other = Bytes(0x43);
-        using XmssSecretKey xmss = XmssSecretKey.FromSeed(Bytes(1));
+        using XmssSecretKey xmss = XmssSecretKey.FromSeedPruned(Bytes(1), 4, 9);
         using SphincsSecretKey sphincs = SphincsSecretKey.FromSeed(Bytes(2));
 
-        byte[] xmssSignature = xmss.Sign(message, 3);
+        byte[] xmssSignature = xmss.Sign(message, 7);
         Assert.That(xmssSignature, Has.Length.EqualTo(LeanPq.XmssSignatureLength));
         Assert.That(LeanPq.XmssVerify(xmss.GetPublicKey(), message, xmssSignature), Is.True);
         Assert.That(LeanPq.XmssVerify(xmss.GetPublicKey(), other, xmssSignature), Is.False);
+        Assert.That(xmss.GetLeafIndices(), Is.EqualTo((4u, 9u)));
+        // The checked error, by its message: a caught panic is a LeanPqException too.
+        foreach (uint outside in new uint[] { 3, 10 })
+        {
+            Assert.That(Assert.Throws<LeanPqException>(() => xmss.Sign(message, outside))!.Message,
+                Is.EqualTo($"leanXMSS leaf index {outside} is outside the key's range"));
+        }
+        Assert.That(Assert.Throws<LeanPqException>(() => XmssSecretKey.FromSeedPruned(Bytes(1), 9, 4))!.Message,
+            Is.EqualTo("leanXMSS leaf-index range from 9 to 4 is empty"));
 
         byte[] sphincsSignature = sphincs.Sign(message);
         Assert.That(sphincsSignature, Has.Length.EqualTo(LeanPq.SphincsSignatureLength));
@@ -26,11 +35,29 @@ public class LeanPqTests
     }
 
     [Test]
+    public void XmssSignsAtTheLastLeafIndex()
+    {
+        byte[] message = Bytes(0x42);
+        using XmssSecretKey xmss = XmssSecretKey.FromSeedPruned(Bytes(1), uint.MaxValue - 1, uint.MaxValue);
+        Assert.That(xmss.GetLeafIndices(), Is.EqualTo((uint.MaxValue - 1, uint.MaxValue)));
+        Assert.That(LeanPq.XmssVerify(xmss.GetPublicKey(), message, xmss.Sign(message, uint.MaxValue)), Is.True);
+    }
+
+    [Test]
+    public void XmssRejectsASecretKeyOfAnotherLength()
+    {
+        // Refused before any hashing: 32 bytes would build the whole tree.
+        Assert.That(Assert.Throws<LeanPqException>(() => XmssSecretKey.FromBytes(new byte[31]))!.Message,
+            Is.EqualTo("leanXMSS secret key must be 32 bytes, got 31"));
+        Assert.Throws<ArgumentException>(() => XmssSecretKey.FromSeed(new byte[33]));
+    }
+
+    [Test]
     public void SecretKeysRoundTripThroughBytes()
     {
         byte[] message = Bytes(7);
-        using (XmssSecretKey xmss = XmssSecretKey.FromSeed(Bytes(3)))
-        using (XmssSecretKey restored = XmssSecretKey.FromBytes(xmss.ToBytes()))
+        using (XmssSecretKey xmss = XmssSecretKey.FromSeedPruned(Bytes(3), 0, 15))
+        using (XmssSecretKey restored = XmssSecretKey.FromSeedPruned(xmss.ToBytes(), 0, 15))
         {
             Assert.That(restored.GetPublicKey(), Is.EqualTo(xmss.GetPublicKey()));
             Assert.That(LeanPq.XmssVerify(xmss.GetPublicKey(), message, restored.Sign(message, 9)), Is.True);
@@ -48,14 +75,13 @@ public class LeanPqTests
     public void XmssKeyLoadsFromItsTreeCache()
     {
         byte[] message = Bytes(7);
-        using XmssSecretKey xmss = XmssSecretKey.FromSeed(Bytes(7));
-        xmss.SetBottomTreeCacheSize(2);
-        xmss.Prepare(3);
+        using XmssSecretKey xmss = XmssSecretKey.FromSeedPruned(Bytes(7), 0, 15);
         byte[] cache = xmss.CacheToBytes();
         byte[] publicKey = xmss.GetPublicKey();
         using (XmssSecretKey loaded = XmssSecretKey.FromCacheBytes(Bytes(7), publicKey, cache))
         {
             Assert.That(loaded.GetPublicKey(), Is.EqualTo(publicKey));
+            Assert.That(loaded.GetLeafIndices(), Is.EqualTo((0u, 15u)));
             Assert.That(loaded.CacheToBytes(), Is.EqualTo(cache));
             byte[] signature = loaded.Sign(message, 3);
             Assert.That(signature, Is.EqualTo(xmss.Sign(message, 3)));
@@ -63,9 +89,9 @@ public class LeanPqTests
         }
 
         byte[] tampered = (byte[])cache.Clone();
-        tampered[0] ^= 1;
+        tampered[^1] ^= 1;
         byte[] otherKey;
-        using (XmssSecretKey other = XmssSecretKey.FromSeed(Bytes(8)))
+        using (XmssSecretKey other = XmssSecretKey.FromSeedPruned(Bytes(8), 0, 15))
         {
             otherKey = other.GetPublicKey();
         }
@@ -122,7 +148,7 @@ public class LeanPqTests
     [Test]
     public void DisposedKeysRefuseCalls()
     {
-        XmssSecretKey xmss = XmssSecretKey.FromSeed(Bytes(1));
+        XmssSecretKey xmss = XmssSecretKey.FromSeedPruned(Bytes(1), 0, 15);
         xmss.Dispose();
         xmss.Dispose();
         Assert.Throws<ObjectDisposedException>(() => xmss.GetPublicKey());
@@ -157,7 +183,7 @@ public class LeanPqTests
     {
         byte[] first = Bytes(0x11);
         byte[] second = Bytes(0x22);
-        using XmssSecretKey xmss = XmssSecretKey.FromSeed(Bytes(5));
+        using XmssSecretKey xmss = XmssSecretKey.FromSeedPruned(Bytes(5), 0, 15);
         using SphincsSecretKey sphincs = SphincsSecretKey.FromSeed(Bytes(6));
         byte[] xmssKey = xmss.GetPublicKey();
         byte[] sphincsKey = sphincs.GetPublicKey();
@@ -228,6 +254,7 @@ public class LeanPqTests
     {
         // 0 also passes after an earlier test's aggregation started the prover, with 0 threads.
         LeanPq.Setup(0);
+        LeanPq.SetLowMemory(false);
         Assert.Throws<LeanPqException>(() => LeanPq.Setup(1));
         Assert.Throws<ArgumentOutOfRangeException>(() => LeanPq.Setup(-1));
     }

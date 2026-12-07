@@ -9,7 +9,9 @@
 module
 
 public import LeanVM.Guest.B1.Main.KidsT
-public import LeanVM.Guest.Memory.LiftPure
+import LeanVM.Guest.Memory.LiftPure
+import LeanVM.Guest.Memory.GuestFresh
+import LeanVM.Guest.Memory.Retemp
 
 /-!
 # Bounded placed completeness
@@ -18,8 +20,9 @@ public import LeanVM.Guest.Memory.LiftPure
 so each callee's size `n` must be bounded in its existential, before the memory: `CompleteAtDTB …
 T B` is `CompleteAtDT … T` with `n ≤ B` (mumbai's `CompleteAtB`, with a tree predicate); `CompleteAtDTBR` takes a predicate of the memory, for what a tree reads through it (its pops).
 
-* `kidsFromInT_of_kidsDTB`: callees with bounds `Bs` give a total `N` at most `kidsBoundL`: each
-  entered call's bound, each other call's tail.
+* `kidsFromInT_of_kidsDTBR`: callees with bounds `Bs` (`KidsDTBR`, their tree predicates `Ts rd`
+  functions of the memory) give a total `N` at most `kidsBoundL`: each entered call's bound, each
+  other call's tail. `kidsFromInT_of_kidsDTB` is its case of predicates fixed before the memory.
 * `completeAtDTB_of_relIn`: a pure function loading the caller's words, every valid tree of it at
   `args` of at most `B` words (`TotalLe`, from the static certificates), is complete within `B`.
 -/
@@ -168,14 +171,21 @@ def kidsBoundL (fs : FnId → ℕ) : List Kid → List ℕ → ℕ
   | k :: ks, Bs => (if k.taken then Bs.headD 0 else fs (tailKey k.f)) + kidsBoundL fs ks Bs.tail
   | [], _ => 0
 
-/-- **The callees at their running offsets, within their bounds**, the total at most `kidsBoundL`. -/
-theorem kidsFromInT_of_kidsDTB (κ : ℕ) : ∀ (ks : List Kid) (Ts : List (Tree → Prop)) (Bs : List ℕ),
-    KidsDTB fs cert κ ks Ts Bs → ∀ b : ℕ,
+/-- **The entered callees within their bounds `Bs`, by trees satisfying `Ts rd` on each memory `rd`.** -/
+def KidsDTBR (fs : FnId → ℕ) (cert : FnId → V → ℕ) (κ : ℕ) :
+    List Kid → (Reader → List (Tree → Prop)) → List ℕ → Prop
+  | k :: ks, Ts, Bs => (k.taken = true → CompleteAtDTBR fs cert κ k.f k.Lin k.args k.Out
+      (fun rd => (Ts rd).headD fun _ => True) (Bs.headD 0)) ∧ KidsDTBR fs cert κ ks (fun rd => (Ts rd).tail) Bs.tail
+  | [], _, _ => True
+
+/-- **The callees at their running offsets, within their bounds, by trees of their predicates of the memory.** -/
+theorem kidsFromInT_of_kidsDTBR (κ : ℕ) : ∀ (ks : List Kid) (Ts : Reader → List (Tree → Prop)) (Bs : List ℕ),
+    KidsDTBR fs cert κ ks Ts Bs → ∀ b : ℕ,
     ∃ (N : ℕ) (L : Layout) (outs : List (List E × Layout)), N ≤ kidsBoundL fs ks Bs ∧
       OutsOk ks outs ∧ Within L b N ∧ DisjL L ∧ OutsIn ks outs L ∧
       ∀ (rd : Reader) (σ : Val) (cs : List Call) (R Dacc : ℕ → Prop), CallsMatch σ cs ks outs →
         LowDef κ rd → MemL rd L → MemL rd (Kid.lins ks) → RegionsOk R Dacc ks outs →
-        KidsFromInT coreProgram fs cert rd σ R Dacc cs Ts b N (fun i => Dacc i ∨ outRegion ks outs i)
+        KidsFromInT coreProgram fs cert rd σ R Dacc cs (Ts rd) b N (fun i => Dacc i ∨ outRegion ks outs i)
   | [], _, _, _, b => ⟨0, [], [], le_rfl, trivial, fun _ h => by simp at h, disj_nil, trivial,
       fun rd σ cs R Dacc hc _ _ _ _ => by
       match cs, hc with
@@ -184,7 +194,7 @@ theorem kidsFromInT_of_kidsDTB (κ : ℕ) : ∀ (ks : List Kid) (Ts : List (Tree
     by_cases ht : k.taken = true
     · obtain ⟨n, Lown, rets, Lout, hnB, hout, hw, hd, hrel⟩ := hok.1 ht b
       obtain ⟨N, L, outs, hNB, ho, hW, hD, hI, hK⟩ :=
-        kidsFromInT_of_kidsDTB κ ks Ts.tail Bs.tail hok.2 (b + n)
+        kidsFromInT_of_kidsDTBR κ ks (fun rd => (Ts rd).tail) Bs.tail hok.2 (b + n)
       refine ⟨n + N, Lout ++ Lown ++ L, (rets, Lout) :: outs, ?_, ⟨fun _ => hout, ho⟩, ?_,
         disj_append hd hD hw hW le_rfl,
         ⟨fun _ q hq => by simp [hq], hI.mono fun q hq => by simp [hq]⟩, ?_⟩
@@ -213,7 +223,7 @@ theorem kidsFromInT_of_kidsDTB (κ : ℕ) : ∀ (ks : List Kid) (Ts : List (Tree
               · exact Or.inr hi
             · simpa [hct] using hR2
     · obtain ⟨N, L, outs, hNB, ho, hW, hD, hI, hK⟩ :=
-        kidsFromInT_of_kidsDTB κ ks Ts.tail Bs.tail hok.2 (b + fs (tailKey k.f))
+        kidsFromInT_of_kidsDTBR κ ks (fun rd => (Ts rd).tail) Bs.tail hok.2 (b + fs (tailKey k.f))
       refine ⟨fs (tailKey k.f) + N, L, ([], []) :: outs, ?_, ⟨fun h => absurd h ht, ho⟩,
         hW.mono (by omega) (by omega), hD, ⟨fun h => absurd h ht, hI⟩, ?_⟩
       · simp only [kidsBoundL, ht, Bool.false_eq_true, ↓reduceIte]
@@ -236,6 +246,22 @@ theorem kidsFromInT_of_kidsDTB (κ : ℕ) : ∀ (ks : List Kid) (Ts : List (Tree
           · have := hRg.2
             simp only [hct, ht, Bool.false_eq_true, false_and, or_false] at this ⊢
             exact this
+
+/-- `KidsDTB` is `KidsDTBR` with predicates fixed before the memory. -/
+theorem kidsDTBR_of_kidsDTB {κ : ℕ} : ∀ {ks : List Kid} {Ts : List (Tree → Prop)} {Bs : List ℕ},
+    KidsDTB fs cert κ ks Ts Bs → KidsDTBR fs cert κ ks (fun _ => Ts) Bs
+  | _ :: _, _, _, h => ⟨h.1, kidsDTBR_of_kidsDTB h.2⟩
+  | [], _, _, _ => trivial
+
+/-- **The callees at their running offsets, within their bounds**, the total at most `kidsBoundL`. -/
+theorem kidsFromInT_of_kidsDTB (κ : ℕ) (ks : List Kid) (Ts : List (Tree → Prop)) (Bs : List ℕ)
+    (hok : KidsDTB fs cert κ ks Ts Bs) (b : ℕ) :
+    ∃ (N : ℕ) (L : Layout) (outs : List (List E × Layout)), N ≤ kidsBoundL fs ks Bs ∧
+      OutsOk ks outs ∧ Within L b N ∧ DisjL L ∧ OutsIn ks outs L ∧
+      ∀ (rd : Reader) (σ : Val) (cs : List Call) (R Dacc : ℕ → Prop), CallsMatch σ cs ks outs →
+        LowDef κ rd → MemL rd L → MemL rd (Kid.lins ks) → RegionsOk R Dacc ks outs →
+        KidsFromInT coreProgram fs cert rd σ R Dacc cs Ts b N (fun i => Dacc i ∨ outRegion ks outs i) :=
+  kidsFromInT_of_kidsDTBR κ ks (fun _ => Ts) Bs (kidsDTBR_of_kidsDTB hok) b
 
 /-! ## Pure functions and leaves -/
 

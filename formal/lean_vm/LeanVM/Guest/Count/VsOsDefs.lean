@@ -2,7 +2,7 @@
   LeanVM.Guest.Count.VsOsDefs
 
   `open_stacked`'s words at an arm by the lookups by index (`osCF`), which the kernel
-  evaluates one module per arm (`Count/VsOs*`), with its callees' words bounds (`wSBos`) and their
+  evaluates one module per arm (`Count/OsCnt*`), with its callees' words bounds (`wSBos`) and their
   checks (`leafOkB`). Few imports, so that each module stays small.
 -/
 
@@ -10,17 +10,19 @@ module
 
 public import LeanVM.Guest.Count.Fast
 public import LeanVM.Guest.Count.VsOsTab
-public import LeanVM.Guest.B1.Place.OsSpec
+public import LeanVM.Guest.B1.Place.OsBos
+public import LeanVM.Guest.B1.Whir.HelperTables
 
 /-!
 # `open_stacked`'s callees' words bounds
 
 `wSBos f`: `wSB f`, but for the callees whose words certificates read their arguments' exponents
-(`level_positions`, `level_residual`), `osRtTab`'s entry of `f`'s core index (`Count/VsOsTab.lean`,
-generated). `osAsgs m f`: the exponents arm `m` passes `f` at the arguments its certificate reads,
+(`level_positions`, `level_residual`) and for `level_queries`, which has none, `osRtTab`'s entry of `f`'s
+core index (`Count/VsOsTab.lean`, generated). `osAsgs m f`: the exponents arm `m` passes `f` at the arguments its certificate reads,
 one assignment per rate and level whose row names `f` (`B1.osArgsOk`). `statAtB pre b asg B`: a
 certificate's preconditions hold and its bound is at most `B` at the assignment `asg`. `leafOkB m f`:
-`f`'s certificate within `wSBos f` at every assignment, which `Count/VsOsLeaf.lean` proves sound.
+`f` a `level_queries` specialization (`lqSpecB`, bounded in `Count/VsOsLq.lean`) or `f`'s certificate within
+`wSBos f` at every assignment, which `Count/VsOsLeaf.lean` proves sound.
 -/
 
 namespace LeanVM.Guest.Count
@@ -58,7 +60,7 @@ rate and level whose row names `f`; any other callee, none. -/
 def osAsgs (m : ℕ) (f : FnId) : List (List (ℕ × ℕ)) :=
   if f ∈ B1.osPosNames m then
     (List.range ligNRates).flatMap fun r ↦ (List.range (osNLevels m)).filterMap fun l ↦
-      if f = osPositionsName (osLvR m r l) then some [(9, (osLvR m r l).squeezes)] else none
+      if f = osPositionsName (osLvR m r l) then some [(8, (osLvR m r l).squeezes)] else none
   else if f ∈ B1.osResNames m then
     (List.range ligNRates).flatMap fun r ↦ (List.range (osCfg m).yrLevel).filterMap fun l ↦
       if f = osResidualName (osLvR m 0 l) then
@@ -71,19 +73,25 @@ def osAsgs (m : ℕ) (f : FnId) : List (List (ℕ × ℕ)) :=
       else none
   else [[]]
 
-/-- Callee `f` of arm `m`: core function `wIdx f` is `f`, its certificate within `wSBos f` at every assignment. -/
+/-- `f` is a `level_queries` specialization (`B1.OsLeafBounds` exempts them). -/
+def lqSpecB (f : FnId) : Bool := lqTable.any (·.1 == f)
+
+/-- Callee `f` of arm `m`: a `level_queries` specialization, or core function `wIdx f` is `f`, its certificate
+within `wSBos f` at every assignment. -/
 noncomputable def leafOkB (m : ℕ) (f : FnId) : Bool :=
-  wNameB (wIdx f) f && match wcertJ (wIdx f) with
+  lqSpecB f || (wNameB (wIdx f) f && match wcertJ (wIdx f) with
     | .stat pre b _ => (osAsgs m f).all fun a ↦ statAtB pre b a (wSBos f)
-    | _ => false
+    | _ => false)
+
+/-- `osCF m` with its calls' words `k`: its frame, the largest buffers over the rates, and `k`. -/
+noncomputable def osCFWith (m k : ℕ) : ℕ :=
+  fsFast (B1.openStackedName m) +
+    ((List.range ligNRates).map fun ri ↦ (B1.osSizesL (osCfgR m ri)).sum).foldl max 0 + k
 
 /-- `open_stacked`'s words at the arm `m`, the largest over the rates, by the lookups by index: its frame, the
 largest buffers over the rates, and its calls, which are the same at every rate (`Whir.osBody_rate`), so that the
 kernel walks the body once. -/
-noncomputable def osCF (m : ℕ) : ℕ :=
-  fsFast (B1.openStackedName m) +
-    ((List.range ligNRates).map fun ri ↦ (B1.osSizesL (osCfgR m ri)).sum).foldl max 0 +
-    B1.osKidsB fsFast wSBos (osCfg m)
+noncomputable def osCF (m : ℕ) : ℕ := osCFWith m (B1.osKidsB fsFast wSBos (osCfg m))
 
 end
 end LeanVM.Guest.Count

@@ -7,19 +7,23 @@
 
 module
 
-public import LeanVM.Guest.B1.Common.Find
+import LeanVM.Guest.B1.Common.Find
 public import LeanVM.Guest.B1.Whir.HelperTables
-public import LeanVM.Guest.Exact.Kids
-public import LeanVM.Guest.B1.Bits.MeaningP
+import LeanVM.Guest.Exact.Kids
 public import LeanVM.Guest.B1.Place.ArmRoots
 public import LeanVM.Guest.Data.NameStrings
+public import LeanVM.Guest.Exact.Free
+public import LeanVM.Guest.B1.Main.KidsT
+import LeanVM.Guest.Memory.CalleeIdx
 
 /-!
 # The arms' exactness check
 
-* `armExactS g`: `g` is `is_zero` or an entry of `lpTable`: the callees whose exactness the arm's composition carries;
-* `isWinHint`: a `windowsExp` hint, as the inlined grind checks (`gcInlineT`) write, pinned by no next atom: their
-  exactness comes from the honest valuation (`Whir.WinEx`, from `gcInline_exact_of_vals`), not from the check;
+* `armExactS g`: `g` is `is_zero`, `assert_small_g_power` or an entry of `lpTable`: the callees whose exactness the
+  arm's composition carries;
+* `isWinHint`: a `windowsExp` hint, as the inlined grind checks (`gcInlineT`) write, or a `digitsExp` hint, the head's
+  lane count, pinned by no next atom: their exactness comes from the honest valuation (`Whir.WinEx`), not from the
+  check;
 * `armExactOk name j`: function `j` is an arm of id `name`, its computed hints but the window hints are pinned by the
   next atom, and its callees have indices, decided by the kernel per arm (`ArmOkA`, `ArmOkB`);
 * `exLoc`: `exactJ`'s own step (`exactJ_succ`); `ExRootsOk`: every root (`armRoots`) is `armExactS` by id or
@@ -35,19 +39,20 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Memory Le
 
 @[expose] public section
 
-/-- `is_zero` or an entry of `lpTable`. -/
+/-- `is_zero`, `assert_small_g_power` or an entry of `lpTable`. -/
 def armExactS (g : FnId) : Bool :=
-  g == fn_idx% «is_zero» || lpTable.any (·.1 == g)
+  g == fn_idx% «is_zero» || g == fn_idx% «assert_small_g_power» || lpTable.any (·.1 == g)
 
-/-- A `windowsExp` hint. -/
+/-- A `windowsExp` or a `digitsExp` hint. -/
 def isWinHint : Atom → Bool
   | .hint (.windowsExp ..) => true
+  | .hint (.digitsExp ..) => true
   | _ => false
 
-/-- A computed hint but a window hint. -/
+/-- A computed hint but a window or digit hint. -/
 def isComputedNW (a : Atom) : Bool := isComputed a && !isWinHint a
 
-/-- **Function `j`, of id `name`, is an arm, has its computed hints but the window hints pinned by the next atom,
+/-- **Function `j`, of id `name`, is an arm, has its computed hints but the window and digit hints pinned by the next atom,
 and its callees have indices** (each `armExactS` or exact for free, `armExact_find`, by the roots' check). -/
 noncomputable def armExactOk (name : FnId) (j : ℕ) : Bool :=
   match coreProgram[j]? with

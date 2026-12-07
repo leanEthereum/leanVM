@@ -18,6 +18,8 @@ import frame_data as FD  # noqa: E402
 import frame_run as RUN  # noqa: E402
 from pmap import pmap  # noqa: E402
 import compiled as MG  # noqa: E402
+import coreir  # noqa: E402
+CORE = coreir.load()['core']
 
 OUT = os.path.join(FD.ROOT, 'CoreMode', 'Pack')
 OUT_GLUE = os.path.join(FD.ROOT, 'CoreMode', 'GlueA')
@@ -220,6 +222,8 @@ def fnData(D, n, cuts):
             if t != '.nil': cl.append('%s %s' % (kw, t))
         if fnz: cl.append('fnz %s' % dat(MG.trie(fnz, lambda l: MG.lst(l, MG.res))))
         if n == 'main': cl.append('main')
+        # a function with frame runs: its walk checked by the core route, with its states' frame run cells
+        if coreir.frame_runs(CORE[f['ns']][1]): cl.append('whole')
         assert ln == f['count']
         return ('frame_fn%% %s %d [%s]%s\n' % (q(n), ln, ', '.join(callees), ''.join(' ' + c for c in cl))), defs, packs
     defs += envDefs(D, n, nzr)
@@ -255,13 +259,14 @@ def envDefs(D, n, nzr):
 
 
 def imports(pack, packs, gens, glue, pows=True):
-    out = ['public import LeanVM.Guest.CoreMode.FrameKEq', 'public import LeanVM.Guest.CoreMode.FrameLit',
+    out = ['public import LeanVM.Guest.CoreMode.FrameKEq', 'public import LeanVM.Guest.CoreMode.FrameFast',
+           'public import LeanVM.Guest.CoreMode.FrameLit',
            'public import LeanVM.Guest.DataLit',
            *(['public import LeanVM.Guest.CoreMode.GlueP.«%s»' % pack] if pows else ['public import LeanVM.Guest.Checked.PowTree']),
            'public import LeanVM.Guest.CoreMode.Env',
            *['public import %s' % m for m in sorted({genfiles.pack_module('CoreMode.GlueA', q) for q in set(glue) or {pack}})],
            'public import LeanVM.Guest.Pack.«%s».Bundle' % pack]
-    out += ['public import %s' % pair_mod(g, n) for g, n in sorted(set(gens))]
+    out += ['public import %s' % m for m in sorted({pair_mod(g, n) for g, n in gens})]
     out += ['public import %s' % m for m in sorted({genfiles.pack_module('CoreMode.Sig', p) for p in packs | {pack}})]
     # the walks read the advice's values, which `Statement/Data` does not expose
     out += ['import all Statement.Data.AdviceHints']
@@ -412,8 +417,8 @@ def main(argv):
                     header(wm, 'Windows of `%s`\'s frame walk.' % n) +
                     'public import LeanVM.Guest.CoreMode.Pack.«%s».FrameD%d\nimport all Statement.Data.AdviceHints\n\nset_option Elab.async false\n' % (p, k) +
                     ''.join(ns(ns_, 'set_option maxRecDepth 100000 in\n/-- `%s`: its frame walk accepts offsets %d to %d. -/\ntheorem frameWin%d : CoreMode.frameWinS '
-                               'frameFun code.chunks %s %s %d %d = true :=\n  CoreMode.FK.frameWinS_of_K (Sl := frameSl) rfl '
-                               '(by decide +kernel)\n' % (
+                               'frameFun code.chunks %s %s %d %d = true :=\n  CoreMode.FK.frameWinS_of_K (Sl := frameSl) rfl\n'
+                               '    (by rw [← CoreMode.FK.frameWinK.kc_eq]; decide +kernel)\n' % (
                                    n, bounds[m], bounds[m + 1], m, chunk_cut(clens, bounds[m]), chunk_cut(clens, bounds[m + 1]),
                                    bounds[m], bounds[m + 1])) for m in range(w, min(nw, w + WPM))))
             pairs = list(zip(bounds[:-1], bounds[1:]))
@@ -433,7 +438,7 @@ def main(argv):
                    '`offs_list%%`). -/\ntheorem frameOracle : CoreMode.oracleChk frameFun = true :=\n'
                    '  CoreMode.FK.oracleChk_of_offsT rfl (by decide +kernel)\n\n'
                    '/-- `%s`: its hints by pc increase. -/\ntheorem frameHints : Mode.pcsIncr frameFun.hints = true :=\n'
-                   '  CoreMode.FK.pcsIncr_of_K (by decide +kernel)\n\n/-- `%s`: its code\'s length. -/\n'
+                   '  Mode.pcsIncr_of_K (by decide +kernel)\n\n/-- `%s`: its code\'s length. -/\n'
                    'theorem frameLen : code.chunks.flatten.length = %d :=\n  CoreMode.FK.len_of_K (by decide +kernel)\n\n'
                    '/-- `%s`: its frame walk accepts its code, its windows chained. -/\n'
                    'theorem frameAcc : CoreMode.FrameAcc frameFun code.chunks.flatten := by\n'

@@ -25,6 +25,11 @@ fn ambiguous_programs_are_rejected_when_parsed() {
                 .into(),
             "lambda parameter",
         ),
+        // Expanded one arm per integer until memory ran out.
+        (
+            "def main():\n    r = match(log(GEN), range(0, 65537), lambda j: j)\n    return\n".into(),
+            "at most 65536 arms",
+        ),
         // Substitution ran past these rebindings, so `return k` returned 3.
         (
             format!("def f(k: Const):\n    if const(k == 3):\n        k = 9\n    return k{main}"),
@@ -71,6 +76,16 @@ fn ill_formed_calls_are_rejected_when_lowered() {
         (
             "@inline\ndef f(s: StackBuf(2)):\n    return s[0]\n\ndef main():\n    t = StackBuf(3)\n    t[0] = 1\n    r = f(t)\n    return\n",
             "is a StackBuf(2), got a StackBuf(3)",
+        ),
+        // Built every copy before lowering any, with no bound on the count.
+        (
+            "def main():\n    x = 1\n    for i in unroll(0, 1048577):\n        x = x + 1\n    return\n",
+            "at most 1048576 copies",
+        ),
+        // Collected one word per integer, and the failed allocation aborted the process.
+        (
+            "def main():\n    out = StackBuf(13)\n    keccak_cells([0 for k in unroll(0, 1048577)], out)\n    return\n",
+            "at most 1048576 words",
         ),
         (
             "def main():\n    b = StackBuf(41)\n    hint_decompose_bits_exponent(b, GEN, 41)\n    return\n",

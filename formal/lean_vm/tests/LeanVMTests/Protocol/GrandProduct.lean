@@ -3,9 +3,19 @@ import LeanVM.Protocol.ToArkLib.Oracles
 import LeanVM.Protocol.Field
 import LeanVM.Protocol.Spine.Slots
 import LeanVMTests.Protocol.Toy
+import LeanVM.Protocol.ToArkLib.GrandProductSecurity
 
 /-!
-# Grand-product tests
+# Tests: the grand product
+
+The parts, in order:
+
+* Grand-product tests
+* Grand-product knowledge-soundness tests
+-/
+
+/-!
+## Grand-product tests
 
 Over `E`, with no public data and no oracle, on trees of four, eight and sixteen leaves.
 
@@ -61,7 +71,7 @@ def sixteen : Unit → (∀ i, NoOracle i) → Fin 3 → CMlPolynomialEval E 4 :
 def noRiders {μ : ℕ} : Unit → (∀ i, NoOracle i) → List (Σ τ : Fin (μ + 1), CMlPolynomialEval E τ) :=
   fun _ _ ↦ []
 
-/-! ## The slot -/
+/-! ### The slot -/
 
 -- The errors of `gkr 3 4` from a unit `u` along every path: `(nside - 1)·u` on each of the two
 -- combiners, `4·u` on each of the two sumcheck rounds of radix four, `u` on each of the four
@@ -91,7 +101,7 @@ def busShape : Typed.Def (TheOracle toy) toy.Stmt Unit
     (Typed.sendChecked (TheOracle toy) (Vector E toy.busClaims) (fun _ ↦ Vector.replicate _ 0)
       (fun _ _ ↦ true) fun s v ↦ (s, v))
 
-/-! ## The relations, decided by evaluation -/
+/-! ### The relations, decided by evaluation -/
 
 -- The quantifier over the riders is decided along the list: instance search would otherwise
 -- enumerate every table over `E`, through the noncomputable `Fintype K`.
@@ -112,7 +122,7 @@ instance {nside μ : ℕ} (l : Unit → (∀ i, NoOracle i) → Fin nside → CM
     (inferInstanceAs (Decidable (∀ s, evalMle (l p.1.1.1 p.1.2 s) p.1.1.2.1 = p.1.1.2.2 s)))
     (List.decidableBAll _ _)
 
-/-! ## An honest run of `gkr 1 2`, by hand -/
+/-! ### An honest run of `gkr 1 2`, by hand -/
 
 /-- The root of the four-leaf tree. -/
 def root : Fin 1 → E := fun _ ↦ a * b * c
@@ -140,7 +150,7 @@ def t1 : LayerStmt Unit E 1 (0 + 2) :=
 #guard t1.2.1.toList = [c, a]
 #guard ((t1, noO), ()) ∈ relOut 1 2 four noRiders
 
-/-! ## An honest run of `gkr 3 4`, by hand -/
+/-! ### An honest run of `gkr 3 4`, by hand -/
 
 /-- The roots of the three sixteen-leaf trees. -/
 def roots16 : Fin 3 → E := fun s ↦ ∏ i : Fin 16, (sixteen () noO s)[i]
@@ -230,7 +240,7 @@ def next : LayerStmt Unit E 3 (2 + 2) :=
 -- The output relation holds: each tree's new value is its leaves' extension at the new point.
 #guard ((next, noO), ()) ∈ relOut 3 4 sixteen noRiders
 
-/-! ## An honest run of `gkr 3 3`, by hand -/
+/-! ### An honest run of `gkr 3 3`, by hand -/
 
 /-- Three trees of eight leaves. -/
 def eight : Unit → (∀ i, NoOracle i) → Fin 3 → CMlPolynomialEval E 3 :=
@@ -276,7 +286,7 @@ def fin3 : LayerStmt Unit E 3 (1 + 2) :=
 #guard fin3.2.1.toList = [c, b, a]
 #guard ((fin3, noO), ()) ∈ relOut 3 3 eight noRiders
 
-/-! ## What is rejected -/
+/-! ### What is rejected -/
 
 /-- The trees with one leaf changed. -/
 def tampered : Unit → (∀ i, NoOracle i) → Fin 3 → CMlPolynomialEval E 4 :=
@@ -295,7 +305,7 @@ def q0' : SumcheckRound.Message E 4 := roundPoly 3 4 tampered 2 2 lctx 0 #v[]
 -- The descendants' products are checked against the claim: a wrong claim is rejected.
 #guard ¬ combineCheck 3 2 2 (s2.1, (s2.2.1, s2.2.2 + 1)) ch
 
-/-! ## Riders -/
+/-! ### Riders -/
 
 /-- A rider on one variable whose table is `(1, 0)`: its extension `1 - x` vanishes at `1`
 only. -/
@@ -329,7 +339,7 @@ def constRider : Unit → (∀ i, NoOracle i) → List (Σ τ : Fin 3, CMlPolyno
 #guard ((t1, noO), ()) ∉ relOut 1 2 four constRider
 #guard ((atRoot, noO), ()) ∉ relOut 1 2 four constRider
 
-/-! ## Completeness -/
+/-! ### Completeness -/
 
 /-- **Perfect completeness of the grand-product argument on the typed framework**: its parts'
 halves compose. -/
@@ -354,3 +364,113 @@ example : Typed.Complete (gkr 1 2 four) (relIn 1 2 four zeroRider)
   gkrComplete 1 2 four zeroRider
 
 end LeanVMTests.Protocol.GrandProduct
+
+/-!
+## Grand-product knowledge-soundness tests
+
+Over `E`, on the trees of the grand-product tests.
+
+* **The riders are tracked.** At the last layer of `gkr 1 2`, the rider `1 - x` is zero on the
+  coordinates fixed so far exactly when the first combination challenge is its root.
+* **The round check is load-bearing.** Without it, the challenge of the second step's first
+  round is not knowledge sound below error one, whatever the extractor:
+  from a statement whose running claim is the family's plus one, the honest polynomial lands in
+  the next relation at every challenge.
+* **The descendants' check is load-bearing.** Without it, no security exists for the
+  descendants' message, at any error and whatever the extractor: from a statement whose final claim is the
+  family's plus one, the honest descendants are accepted into the relation after the message.
+* **Partial points.** The coordinates the state function tracks: the sumcheck challenges fill
+  `ρ, …, ρ + j − 1`, the combination challenges `0, …, i − 1`, and together the whole new point.
+
+The refutations take their statement at a variable layer statement and point: a statement
+built from the hand run's values puts the trees' evaluation over `E` into a definitional
+comparison, which does not finish. They are stated at the completeness
+half's relations, `family` and `childRel`: with no riders these are the security half's,
+`familyT` at `constTrack` definitionally and `childRelT … 0` by agreement on no challenge being
+equality, so the verifier refuted is the one the security halves are proved for.
+-/
+
+namespace LeanVMTests.Protocol.GrandProductSecurity
+
+open LeanVM.Parameters LeanVM.Protocol LeanVM.Protocol.Gkr LeanVM.Protocol.SumcheckRound
+  LeanVMTests.Protocol.GrandProduct CompPoly CMlPolynomialEval
+open scoped NNReal
+
+/-! ### The riders are tracked -/
+
+instance {n : ℕ} (t : CMlPolynomialEval E n) (σ : Partial E) : Decidable (RestrictedZero t σ) :=
+  inferInstanceAs (Decidable (∀ b : Fin (2 ^ n), evalMle t (σ.point b) = 0))
+
+instance (rd : Unit → (∀ i, NoOracle i) → List (Σ τ : Fin 3, CMlPolynomialEval E τ))
+    (σ : Partial E) : Decidable (RidersZeroOn 2 rd () noO σ) :=
+  List.decidableBAll _ _
+
+-- At the last layer of `gkr 1 2` there is no sumcheck round, and the combination challenges fix
+-- the coordinates from `0` up. Before any, the rider is not zero; after the first, it is zero
+-- on the coordinates fixed exactly when the challenge is `1`, the root of `1 - x`.
+#guard ¬ RidersZeroOn 2 rider () noO (interpPartial 2 (#v[] : Vector E 0) (#v[] : Vector E 0))
+#guard RidersZeroOn 2 rider () noO (interpPartial 2 (#v[] : Vector E 0) (#v[one] : Vector E 1))
+#guard ¬ RidersZeroOn 2 rider () noO (interpPartial 2 (#v[] : Vector E 0) (#v[a] : Vector E 1))
+
+/-! ### The round check is load-bearing -/
+
+/-- The second step's family, on the tests' three sixteen-leaf trees. -/
+def Φ : SumcheckRound.Family E (LayerX Unit E 3 2) NoOracle Unit 4 :=
+  family 3 4 sixteen noRiders 2 2
+
+/-- The map of the first round's challenge: the polynomial's value at it is the next claim. -/
+def nextClaim (p : MidStmt (LayerX Unit E 3 2) E 0 4) (c : E) :
+    SumcheckRound.Stmt (LayerX Unit E 3 2) E 1 :=
+  SumcheckRound.next 0 p.1 (SumcheckRound.evaluate 4 p.2 c) c
+
+/-- A verifier that draws the first round's challenge without checking the polynomial has no
+knowledge error below one, whatever the extractor: from a running claim off by one, the honest
+polynomial is accepted at every challenge. -/
+theorem unchecked_round_one_le {e : ℝ≥0}
+    (S : Typed.Security (Typed.sampleChallenge NoOracle E (fun _ ↦ true) nextClaim)
+      (relMid Φ 0) (rel Φ 1) (Typed.drawErrors E e)) : 1 ≤ e := by
+  obtain ⟨x⟩ : Nonempty (LayerX Unit E 3 2) := ⟨(((), (#v[0, 0], fun _ ↦ 0)), 0)⟩
+  exact Typed.sampleChallenge_one_le S
+    ((x, (#v[], Φ.claim ((x, noO), ()) 0 #v[] + 1)), Φ.poly ((x, noO), ()) 0 #v[]) noO
+    (fun _ h ↦ one_ne_zero (add_eq_left.mp h.1.2)) rfl fun c ↦
+      ⟨(), fun r hr ↦ absurd hr List.not_mem_nil,
+        (family_honest 3 4 sixteen noRiders 2 2).next ((x, noO), ()) 0 #v[] c (by decide)⟩
+
+/-! ### The descendants' check is load-bearing -/
+
+/-- A verifier that reads the descendants without checking them has no security from the
+sumcheck's final relation to the relation after the message, at any error and whatever the
+extractor: from a final claim off by one, the honest descendants are accepted. -/
+theorem unchecked_children_no_security
+    {hp : (SumcheckRound.Stmt (LayerX Unit E 3 2) E 2 × ∀ i, NoOracle i) × Unit →
+      (Fin 3 → Vector E 4)}
+    {err : Typed.Errors (Typed.sayTree (Fin 3 → Vector E 4)) (Typed.sayRoles _)}
+    (S : Typed.Security (Typed.sendChecked NoOracle (Fin 3 → Vector E 4) hp (fun _ _ ↦ true)
+      (childNext 3 2 2)) (rel Φ 2) (childRel 3 4 sixteen noRiders 2 2 0) err) : False := by
+  obtain ⟨x⟩ : Nonempty (LayerX Unit E 3 2) := ⟨(((), (#v[0, 0], fun _ ↦ 0)), 0)⟩
+  obtain ⟨cv⟩ : Nonempty (Vector E 2) := ⟨#v[0, 0]⟩
+  exact Typed.sendChecked_no_security S (x, (cv, Φ.claim ((x, noO), ()) 2 cv + 1)) noO
+    (fun w hmem ↦ by
+      cases w
+      exact one_ne_zero (add_eq_left.mp hmem.2))
+    (children 3 4 sixteen 2 2 x.1.1 noO cv) rfl () ⟨fun r hr ↦ absurd hr List.not_mem_nil, rfl⟩
+
+/-! ### Partial points -/
+
+/-- Two sumcheck challenges of a radix-four layer. -/
+def χ : Vector E 2 := #v[a, b]
+
+/-- Two combination challenges. -/
+def u : Vector E 2 := #v[c, one]
+
+-- The sumcheck challenges fill coordinates `2` and `3`; nothing else is fixed.
+#guard (List.range 6).map (roundsPartial 2 χ) = [none, none, some a, some b, none, none]
+-- One combination challenge fills coordinate `0` as well.
+#guard (List.range 6).map (interpPartial 2 χ (#v[c] : Vector E 1)) =
+  [some c, none, some a, some b, none, none]
+-- Both fill the whole new point `(u, χ)`.
+#guard (List.range 6).map (interpPartial 2 χ u) = [some c, some one, some a, some b, none, none]
+-- The descendants' coordinates, by the combination challenges alone.
+#guard (List.range 3).map (combPartial u) = [some c, some one, none]
+
+end LeanVMTests.Protocol.GrandProductSecurity

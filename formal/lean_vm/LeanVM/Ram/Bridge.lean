@@ -1,9 +1,10 @@
 module
 
-public import LeanVM.Ram.Code.Basic
-public import LeanVM.Ram.Code.Arrays
-public import LeanVM.Ram.Code.Data
-public import LeanVM.Ram.Code.Call
+import LeanVM.Ram.Code.Basic
+public import LeanVM.Ram.Repr
+public import LeanVM.Ram.Compile
+public import LeanVM.Ram.Steps
+public import LeanVM.Ram.Lang.Encoding
 
 /-!
 # The prelude and the epilogue

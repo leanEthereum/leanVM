@@ -1693,7 +1693,7 @@ def noret(s):
 
 def atomDst(a):
     """The values an atom defines in its frame (`atomDst`)."""
-    if a[0] in ('const', 'add', 'mul', 'copy'):
+    if a[0] in ('const', 'add', 'mul', 'copy', 'load'):
         return [a[1]]
     if a[0] == 'hint':
         h = a[1]

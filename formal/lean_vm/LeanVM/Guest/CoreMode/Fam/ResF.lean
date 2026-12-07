@@ -7,13 +7,12 @@
 
 module
 
-public import LeanVM.Guest.CoreMode.Fam.ResS
 public import LeanVM.Guest.CoreMode.Fam.FamDefs
-public import LeanVM.Guest.B1.Placement.Common
-public import LeanVM.Guest.EndExecYPtr
-public import LeanVM.Guest.CoreMode.Fam.ResA
-public import LeanVM.Guest.EndExecW
-public import LeanVM.Guest.B1.Tables.Basic
+import LeanVM.Guest.B1.Placement.Common
+import LeanVM.Guest.Checked.PowTree
+import Clean.Circuit.Basic
+import LeanVM.Guest.CoreMode.Fam.RefDefs
+import LeanVM.Guest.B2C.CplSpec
 
 /-!
 # The families' shared checks, sound

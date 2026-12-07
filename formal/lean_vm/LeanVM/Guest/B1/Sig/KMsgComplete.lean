@@ -8,6 +8,7 @@
 module
 
 public import LeanVM.Guest.B1.Sig.SeqComplete
+import LeanVM.Guest.B1.Sig.CompleteBasic
 
 /-!
 # The Keccak message, complete

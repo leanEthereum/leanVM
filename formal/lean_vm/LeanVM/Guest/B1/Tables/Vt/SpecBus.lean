@@ -7,8 +7,69 @@
 
 module
 
-public import LeanVM.Guest.B1.Tables.Vt.SpecRun
 public import LeanVM.Guest.B1.Tables.InterfaceP
+public import LeanVM.Protocol.EndToEnd.Complete.Table
+import LeanVM.Guest.B1.Common.Run
+
+/-!
+# Runs of the table loop
+
+* `vt_runsTo_const`: a program that leaves every state as it is and returns `a` runs to `a`,
+  reading nothing (the check of the bytecode's value, `BytecodeAt`);
+* `vt_runsTo_tableTerms`: `tableTerms` over tables with their evaluations reads the evaluations
+  in turn and returns `termsPure`'s terminal value and claims.
+-/
+
+namespace LeanVM.Guest.B1.Tables
+
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.B1
+open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
+open LeanVM.Protocol.EndToEnd.Complete (termsPure)
+
+@[expose] public section
+
+/-- A program that keeps every state and returns `a`. -/
+theorem vt_runsTo_const {α : Type} {p : VerifierProgram α} {a : α} (h : ∀ st, runId p st = some
+    (a, st))
+    (s : Fs) : RunsTo p s [] a s :=
+  fun sp hs rest os roots ↦ ⟨sp, hs, by rw [List.nil_append]; exact h _⟩
+
+theorem vt_absorbAll_append (s : Fs) (a b : List E) (t : ℕ) :
+    s.absorbAll (a ++ b) t = (s.absorbAll a t).absorbAll b t := by
+  simp [Fs.absorbAll, List.foldl_append]
+
+/-- **The table loop as a run.** -/
+theorem vt_runsTo_tableTerms (cp fp point : List E) :
+    ∀ (pairs : List ((Table × ℕ × List Form × E) × List E)) (cursor : ℕ) (final : E)
+      (claims : List ColumnClaim) (s : Fs), (∀ p ∈ pairs, p.2.length = p.1.1.width) →
+      RunsTo (tableTermsClaims cp fp point (pairs.map (·.1)) cursor final claims) s
+        (pairs.flatMap (·.2)) (termsPure cp fp point pairs cursor final claims)
+        (s.absorbAll (pairs.flatMap (·.2)) dsObserve)
+  | [], cursor, final, claims, s, _ => by
+    simp only [List.map_nil, tableTermsClaims, List.flatMap_nil, termsPure]
+    exact runsTo_ret _ _
+  | ((table, height, forms, weight), ev) :: rest, cursor, final, claims, s, h => by
+    have hev : ev.length = table.width := h ((table, height, forms, weight), ev) (by simp)
+    have ih := vt_runsTo_tableTerms cp fp point rest (cursor + table.nConstraints)
+      (final + weight * (dot ((cp.drop cursor).take table.nConstraints) (table.constraints ev) +
+        dot fp (forms.map (·.evaluate (ev.getD · 0)))))
+      (claims ++ ev.zipIdx.map fun (value, column) ↦
+        ⟨globalColumnBases.getD table.opcode 0 + column, point.take height, value⟩)
+      (s.absorbAll ev dsObserve) fun p hp ↦ h p (by simp [hp])
+    have hr := runsTo_readN s ev
+    rw [hev] at hr
+    have hb := hr.bind (f := fun evaluations ↦ tableTermsClaims cp fp point (rest.map (·.1))
+      (cursor + table.nConstraints)
+      (final + weight * (dot ((cp.drop cursor).take table.nConstraints)
+        (table.constraints evaluations) + dot fp (forms.map (·.evaluate (evaluations.getD · 0)))))
+      (claims ++ evaluations.zipIdx.map fun (value, column) ↦
+        ⟨globalColumnBases.getD table.opcode 0 + column, point.take height, value⟩)) ih
+    simp only [List.map_cons, tableTermsClaims, List.flatMap_cons, termsPure]
+    rw [vt_absorbAll_append]
+    exact hb
+
+end
+end LeanVM.Guest.B1.Tables
 
 /-!
 # `busRest` as a run
@@ -62,10 +123,11 @@ def vtAcc2 (layout : Layout) (weights : List E) (beta : E) (point memory : List 
   accumulateSide (vtAcc1 layout weights beta point memory mf bf share tv0 tv1).1 2 layout.count
     (busLayout [] layout.count) [] [1] 0 point tv2
 
-/-- **The bus result**, the bytecode's share `share` and the slot sumcheck's point `slots`. -/
+/-- **The bus result**, the bytecode's share `share`, the slot sumcheck's point `slots` and the
+bytecode's value `bv` there. -/
 def vtBus (layout : Layout) (weights : List E) (beta : E) (point treeValues memory : List E)
-    (mf bf share : E) (slots : List E) : BusResult :=
-  ⟨vtBusClaims layout point memory mf bf, point.take layout.logBytecode ++ slots, point,
+    (mf bf share : E) (slots : List E) (bv : E) : BusResult :=
+  ⟨vtBusClaims layout point memory mf bf, point.take layout.logBytecode ++ slots, bv, point,
     (vtAcc2 layout weights beta point memory mf bf share (treeValues.getD 0 0)
       (treeValues.getD 1 0) (treeValues.getD 2 0)).1,
     [(vtAcc0 layout weights beta point memory share (treeValues.getD 0 0)).2,
@@ -84,7 +146,7 @@ theorem vt_busRest_run (ev : List K → List E → E → VerifierProgram Unit) (
       (share, point.take layout.logBytecode ++ slots, bv) s')
     (hbv : BytecodeAt ev layout.bytecode (point.take layout.logBytecode ++ slots) bv) :
     RunsTo (busRest ev layout weights beta point treeValues) s (memory ++ [mf, bf] ++ bcWords)
-      (vtBus layout weights beta point treeValues memory mf bf share slots) s' := by
+      (vtBus layout weights beta point treeValues memory mf bf share slots bv) s' := by
   have h1 := runsTo_readN s memory
   rw [hm] at h1
   have h2 := runsTo_readE (s.absorbAll memory dsObserve) mf
@@ -95,7 +157,7 @@ theorem vt_busRest_run (ev : List K → List E → E → VerifierProgram Unit) (
   rw [hs] at hsh
   have h5 := vt_runsTo_const (p := ev layout.bytecode (point.take layout.logBytecode ++ slots) bv)
     hbv s'
-  have h6 := runsTo_ret (vtBus layout weights beta point treeValues memory mf bf share slots) s'
+  have h6 := runsTo_ret (vtBus layout weights beta point treeValues memory mf bf share slots bv) s'
   have hx : memory ++ [mf, bf] ++ bcWords =
       memory ++ ([mf] ++ ([bf] ++ (bcWords ++ ([] ++ [])))) := by simp
   rw [hx]

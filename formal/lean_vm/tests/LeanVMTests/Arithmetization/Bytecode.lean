@@ -2,6 +2,7 @@ module
 
 public import LeanVM.Arithmetization.Bytecode
 meta import LeanVM.Arithmetization.Bytecode
+public import LeanVM.Parameters.Isa
 
 /-!
 # Tests: the bytecode encoding

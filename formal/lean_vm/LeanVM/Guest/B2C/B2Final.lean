@@ -9,12 +9,17 @@ module
 
 public import LeanVM.Guest.B2C.CplSpec
 public import LeanVM.Guest.B2C.B2
-public import LeanVM.Guest.B2C.CplAll
-public import LeanVM.Guest.B2C.FrameAll
-public import LeanVM.Guest.B2C.KFacts
-public import LeanVM.Guest.B2C.Chained
-public import LeanVM.Guest.B2C.Chain
+import LeanVM.Guest.B2C.CplAll
+import LeanVM.Guest.B2C.FrameAll
+import LeanVM.Guest.B2C.KFacts
+import LeanVM.Guest.B2C.Chained
+import LeanVM.Guest.B2C.Chain
 public import LeanVM.Guest.Data.NameStrings
+public import LeanVM.Guest.EndComplete
+import LeanVM.Guest.B2C.KRetemp
+import LeanVM.Guest.Memory.GuestFresh
+import LeanVM.Guest.SoundFacts
+import LeanVM.Guest.B2C.Table
 
 /-!
 # B2's completeness at the deployed instance
@@ -71,7 +76,7 @@ theorem completeParts_b2c {b : Budget} (hm : MainComplete fs cert cnt b) :
   count := b2cCount
 
 /-- **The guest's completeness within a budget `b`, from `main`'s completeness within it** at the
-deployed frame sizes and certificate cells: `NodeRelation` within the limits, the caps agreeing
+deployed frame sizes and certificate cells: `NodeRelation` within the limits, the children's openings agreeing
 and the node within `b` give a valid execution of the guest on
 the statement's digest of committed size at most `2^30`. -/
 theorem guest_complete_b2c {b : Budget} (hm : MainComplete fs cert cnt b) : GuestCompleteWithin b :=

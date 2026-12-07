@@ -15,8 +15,7 @@
 //! - [`map_fields`]: every 16-bit field through one GF(2)-linear map to 32 bits ([`Linear16`]).
 //! - [`transpose_words`], [`transpose_bits`], [`transpose_bytes`]: 8 by 8 words, 8 by 64 bits, 16 by 64 bytes.
 //!
-//! One element at a time: [`mul_wide`], the carry-less product every field product is built from, and the backend's
-//! `E` product, which `F128 * F128` calls.
+//! One element at a time: [`mul_wide`], the carry-less product every field product is built from.
 //!
 //! Each operation has one portable body (`portable.rs`, plain scalar code), which defines it: it is the backend of a
 //! target without a vector carry-less multiplier, and the tests hold every vector arm to it, bit for bit. The vector
@@ -44,7 +43,6 @@ cfg_select! {
         use portable as backend;
     }
 }
-pub(crate) use backend::mul;
 pub use backend::{
     Acc8, ByteMap, F64x8, F128x8, Wide8, clmul8_low, map_bytes, map_fields, transpose_bits, transpose_bytes,
     transpose_words,
@@ -196,19 +194,19 @@ impl MulAssign for F128x8 {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::test_rng::Rng;
+    use rand::{Rng, SeedableRng, rngs::StdRng};
 
     /// Random elements with the reduction's corner cases mixed in.
-    fn ext8(rng: &mut Rng) -> [F128; 8] {
-        let mut e: [F128; 8] = core::array::from_fn(|_| rng.ext());
+    fn ext8(rng: &mut impl Rng) -> [F128; 8] {
+        let mut e: [F128; 8] = rng.random();
         e[2] = F128::new(u64::MAX, u64::MAX);
         e[5] = F128::ZERO;
         e[6] = F128::new(1 << 63, 1 << 63);
         e
     }
 
-    fn base8(rng: &mut Rng) -> [F64; 8] {
-        let mut k: [F64; 8] = core::array::from_fn(|_| F64(rng.next_u64()));
+    fn base8(rng: &mut impl Rng) -> [F64; 8] {
+        let mut k: [F64; 8] = rng.random();
         k[1] = F64(u64::MAX);
         k[4] = F64(0xF000_0000_0000_0000);
         k
@@ -221,18 +219,17 @@ mod tests {
     /// Every field operation against the portable body: the scalar operation, lane by lane.
     #[test]
     fn field_lanes_match_the_scalar_field() {
-        let mut rng = Rng::new(0x1A4E5);
+        let mut rng = StdRng::seed_from_u64(0x1A4E5);
         for _ in 0..500 {
             let (a, b, c) = (ext8(&mut rng), ext8(&mut rng), ext8(&mut rng));
             let (k, l) = (base8(&mut rng), base8(&mut rng));
             let (va, vb, vc) = (F128x8::from_array(&a), F128x8::from_array(&b), F128x8::from_array(&c));
             let (vk, vl) = (F64x8::from_array(&k), F64x8::from_array(&l));
-            let (r, t) = (rng.ext(), F64(rng.next_u64()));
+            let (r, t): (F128, F64) = rng.random();
 
             // One element.
             for i in 0..8 {
                 assert_eq!(mul_wide(k[i].0, l[i].0), portable::mul_wide(k[i].0, l[i].0));
-                assert_eq!(mul(a[i], b[i]), portable::mul(a[i], b[i]));
             }
 
             // Moves.
@@ -281,25 +278,24 @@ mod tests {
     /// The byte operations of the backend and the portable bodies against their definitions, bit by bit.
     #[test]
     fn byte_operations_match_their_definitions() {
-        let mut rng = Rng::new(0xB17E5);
-        let word = |rng: &mut Rng| -> [u64; 8] { core::array::from_fn(|_| rng.next_u64()) };
+        let mut rng = StdRng::seed_from_u64(0xB17E5);
         let bytes = |x: &[u64; 8]| -> [u8; 64] { core::array::from_fn(|n| (x[n / 8] >> (8 * (n % 8))) as u8) };
         for _ in 0..200 {
-            let images: [u8; 8] = core::array::from_fn(|_| rng.next_u64() as u8);
-            let x = word(&mut rng);
+            let images: [u8; 8] = rng.random();
+            let x: [u64; 8] = rng.random();
             let image = |b: u8| (0..8).filter(|c| b >> c & 1 == 1).fold(0, |a, c| a ^ images[c]);
             let want = bytes(&x).map(image);
             assert_eq!(bytes(&map_bytes(&ByteMap::new(images), x)), want);
             assert_eq!(bytes(&portable::map_bytes(&portable::ByteMap::new(images), x)), want);
 
-            let images: [u32; 16] = core::array::from_fn(|_| rng.next_u64() as u32);
+            let images: [u32; 16] = rng.random();
             let image = |v: u64| (0..16).filter(|t| v >> t & 1 == 1).fold(0, |a, t| a ^ images[t]);
             let m = Linear16::new(images);
             let want: [[u64; 8]; 4] = core::array::from_fn(|f| x.map(|w| u64::from(image(w >> (16 * f) & 0xffff))));
             assert_eq!(map_fields(&m, x), want);
             assert_eq!(portable::map_fields(&m, x), want);
 
-            let rows: [[u64; 8]; 8] = core::array::from_fn(|_| word(&mut rng));
+            let rows: [[u64; 8]; 8] = rng.random();
             let want: [[u64; 8]; 8] = core::array::from_fn(|c| core::array::from_fn(|r| rows[r][c]));
             assert_eq!(transpose_words(&rows), want);
             assert_eq!(portable::transpose_words(&rows), want);
@@ -310,7 +306,7 @@ mod tests {
                 }
             }
 
-            let rows: [[u64; 8]; 16] = core::array::from_fn(|_| word(&mut rng));
+            let rows: [[u64; 8]; 16] = rng.random();
             for t in [transpose_bytes(&rows), portable::transpose_bytes(&rows)] {
                 for (n, b) in (0..64).flat_map(|n| (0..16).map(move |b| (n, b))) {
                     assert_eq!((t[n] >> (8 * b)) as u8, bytes(&rows[b])[n], "byte {b} of {n}");

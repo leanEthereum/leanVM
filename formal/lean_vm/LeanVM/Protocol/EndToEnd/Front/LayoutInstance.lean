@@ -11,11 +11,7 @@ module
 public import LeanVM.Protocol.Verifier.Claims
 import LeanVM.Protocol.EndToEnd.Front.LayoutStack
 import LeanVM.Protocol.LeanIsa.Read
-import LeanVM.Protocol.Verifier
-import LeanVM.Facts.Verifier
-import Statement.Fast.Keccak
-import FastFields.QuadExt
-import FastFields.FieldWords
+import LeanVM.Facts.Layout
 public import LeanVM.Protocol.LeanIsa
 public import LeanVM.Protocol.EndToEnd.Claims
 import LeanVM.Protocol.EndToEnd.Front.LayoutArith
@@ -226,9 +222,9 @@ abbrev refKappas (prog : LeanIsaProgram) (s : Sizes) : List ℕ :=
 value when its checks pass. -/
 def verifierLayout (prog : LeanIsaProgram) (s : Sizes) : Verifier.Layout :=
   let (push, pull, count) := busBlocks (tableLogs s) (tableRows s)
-  let (placements, stackLog) := placementsOf (refKappas prog s)
+  let (placements, stackLog, stackLanes) := placementsOf (refKappas prog s)
   ⟨s.logMem, prog.logSize, bytecodeWords prog, push, pull, count, placements, stackLog,
-    tableLogs s⟩
+    stackLanes, tableLogs s⟩
 
 /-- Every table's announced row count is within the cap, as a list. -/
 private theorem all_tableRows (s : Sizes) :
@@ -372,8 +368,15 @@ theorem blockCols_eq :
       committedColumns.map refCol := by
   decide +kernel
 
+/-- The columns are distinct: their keys `256·j + i` increase along the list (a linear pass of
+the kernel, where `Nodup` compares every pair of columns). -/
+theorem nodup_columns : columns.Nodup :=
+  List.Nodup.of_map (fun c : Col ↦ c.1.val * 256 + c.2.val) <|
+    (List.isChain_iff_pairwise.1 (by decide +kernel)).imp Nat.ne_of_lt
+
 /-- The committed columns are distinct. -/
-theorem nodup_committedColumns : committedColumns.Nodup := by decide +kernel
+theorem nodup_committedColumns : committedColumns.Nodup :=
+  nodup_columns.sublist List.filter_sublist
 
 /-- The verifier's block index of a committed column is its index among the committed
 columns. -/
@@ -504,7 +507,13 @@ theorem placementsOf_pyKappas (prog : LeanIsaProgram) (s : Sizes) :
           else some { variableCount := kappa, index := refOffset prog s column },
       max Whir.minLogStack (stackOffsets (((List.range (refKappas prog s).length).filter
         fun c ↦ (keccakSlot c).isNone ∧ c ∉ keccakOutputColumns).map
-          ((refKappas prog s).getD · 0))).2) := rfl
+          ((refKappas prog s).getD · 0))).2,
+      committedLanes ((((List.range (refKappas prog s).length).filter
+        fun c ↦ (keccakSlot c).isNone ∧ c ∉ keccakOutputColumns).map
+          fun c ↦ 2 ^ (refKappas prog s).getD c 0).sum)
+        (max Whir.minLogStack (stackOffsets (((List.range (refKappas prog s).length).filter
+          fun c ↦ (keccakSlot c).isNone ∧ c ∉ keccakOutputColumns).map
+            ((refKappas prog s).getD · 0))).2)) := rfl
 
 /-- The verifier's offset of a committed column is its block's. -/
 theorem refOffset_pyCol (prog : LeanIsaProgram) (s : Sizes) (c : Col) (h : ¬ IsVirtual c) :
@@ -516,11 +525,49 @@ theorem refOffset_pyCol (prog : LeanIsaProgram) (s : Sizes) (c : Col) (h : ¬ Is
 /-- **The stacked size is the instance's `μ`.** -/
 theorem stackLog_verifierLayout (prog : LeanIsaProgram) (s : Sizes) :
     (verifierLayout prog s).stackLog = leanIsaμ prog s := by
-  show (placementsOf (refKappas prog s)).2 = _
+  show (placementsOf (refKappas prog s)).2.1 = _
   rw [placementsOf_pyKappas]
   simp only [length_pyKappas, blockCols_eq, blockSizes_eq]
   rw [stackOffsets_snd, max_comm]
   rfl
+
+/-- **The committed lanes are the instance's**: the lanes its blocks' cells reach. -/
+theorem stackLanes_verifierLayout (prog : LeanIsaProgram) (s : Sizes) :
+    (verifierLayout prog s).stackLanes =
+      committedLanes (blocks prog s).total (leanIsaμ prog s) := by
+  have hl : (verifierLayout prog s).stackLanes =
+      committedLanes ((((List.range (refKappas prog s).length).filter
+        fun c ↦ (keccakSlot c).isNone ∧ c ∉ keccakOutputColumns).map
+          fun c ↦ 2 ^ (refKappas prog s).getD c 0).sum) (verifierLayout prog s).stackLog := by
+    show (placementsOf (refKappas prog s)).2.2 =
+      committedLanes _ (placementsOf (refKappas prog s)).2.1
+    rw [placementsOf_pyKappas]
+  have hsum : (((List.range (refKappas prog s).length).filter
+      fun c ↦ (keccakSlot c).isNone ∧ c ∉ keccakOutputColumns).map
+        fun c ↦ 2 ^ (refKappas prog s).getD c 0).sum = (blocks prog s).total := by
+    rw [length_pyKappas, blockCols_eq, List.map_map, Blocks.total, offsetNat_eq prog s _ le_rfl,
+      List.take_of_length_le (by simp [blocks]), stackOrder,
+      ((List.mergeSort_perm _ _).map _).sum_eq]
+    exact congrArg List.sum (List.map_congr_left fun c _ ↦ by
+      simp only [Function.comp_apply, getD_pyKappas])
+  rw [hl, stackLog_verifierLayout, hsum]
+
+/-- The committed lanes fit a level-`0` leaf. -/
+theorem stackLanes_le (prog : LeanIsaProgram) (s : Sizes) :
+    (verifierLayout prog s).stackLanes ≤ 2 ^ Whir.initialFold := by
+  show (placementsOf (refKappas prog s)).2.2 ≤ _
+  exact placementsOf_lanes_le _
+
+/-- **The committed lanes hold the instance's blocks**: the cells from them on are past the
+blocks. -/
+theorem total_le_stackLanes_mul (prog : LeanIsaProgram) (s : Sizes) :
+    (blocks prog s).total ≤
+      (verifierLayout prog s).stackLanes * 2 ^ (leanIsaμ prog s - Whir.initialFold) := by
+  rw [stackLanes_verifierLayout, committedLanes]
+  have h := Nat.lt_div_mul_add (a := (blocks prog s).total +
+    2 ^ (leanIsaμ prog s - Whir.initialFold) - 1) (Nat.two_pow_pos (leanIsaμ prog s -
+      Whir.initialFold))
+  omega
 
 /-- The verifier's placement of a global column. -/
 theorem placements_getD (prog : LeanIsaProgram) (s : Sizes) (c : Col) :

@@ -6,7 +6,11 @@
 
 module
 
-public import LeanVM.Guest.Emit.Cpl.Leaf
+import LeanVM.Guest.Emit.Cpl.Leaf
+public import LeanVM.Guest.Emit.Cpl.Step
+import LeanVM.Guest.Emit.Cpl.Call
+import LeanVM.Guest.Emit.Cpl.Atom
+import LeanVM.Parameters.Field
 
 /-!
 # Branches
@@ -66,7 +70,6 @@ theorem endW_pc {x : St × CplK.CS} (e : x.1 = lNil x.2.base) (hW : Weak x.1 fin
 
 theorem Weak.ofAdv {a b : St} (h : Adv a b) (hb : Weak b fin) : Weak a fin := h.weak.trans hb
 
-
 theorem pre_evs {o : Out} (h : o ≠ .stuck) (l : List Ev) : (o.pre l).evs = l ++ o.evs := by
   cases o <;> first | rfl | exact absurd rfl h
 
@@ -74,12 +77,6 @@ theorem pre_fall {o : Out} {l e : List Ev} (h : o.pre l = .fall e) : ∃ e', o =
   cases o with
   | fall e' => exact ⟨e', rfl, (Out.fall.inj h).symm⟩
   | ret _ _ => cases h
-  | stuck => cases h
-
-theorem pre_ret {o : Out} {l e : List Ev} {v : List V} (h : o.pre l = .ret e v) : ∃ e', o = .ret e' v ∧ e = l ++ e' := by
-  cases o with
-  | fall _ => cases h
-  | ret e' v' => obtain ⟨h1, h2⟩ := Out.ret.inj h; exact ⟨e', by rw [h2], h1.symm⟩
   | stuck => cases h
 
 theorem weak_join2 {sc0 : Scope} {a b : St} (h : Weak (join2 sc0 a b) fin) : Weak b fin :=

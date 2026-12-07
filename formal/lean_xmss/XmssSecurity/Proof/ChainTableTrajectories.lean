@@ -5,9 +5,30 @@ public import XmssSecurity.Proof.ConsistentQueryBound
 public import XmssSecurity.Proof.ForgeryCases
 public import Init.Data.Vector.OfFn
 
--- XmssSecurity/Proof/TreeQueryBound.lean
-section
+/-!
+# Chain table trajectories
 
+In parts:
+
+* Tree query bound
+* Authentication path nodes lie inside the tree
+* Runs inside key generation's honest computation
+* Key generation queries each Merkle address at most once
+* The cache key generation leaves
+* Leaf queries cached by key generation and verification
+* A verified forgery's leaf input is cached
+* Merkle queries cached by key generation
+* The tree's queries in a successful verification
+* Key generation's cache, by chain key
+* Bad events on a winning outcome
+* Chain coordinates, hidden and returned
+* Presampling the chains of key generation
+* Programming fresh chain steps
+* Coupling key generation over two chain tables
+* Chain value tables as lists of trajectories
+-/
+
+/-! ## Tree query bound -/
 @[expose] public section
 
 open OracleComp OracleSpec
@@ -60,7 +81,6 @@ theorem treeCovers_children_sum (levels : Nat) (node : MerkleNode) (leafIndex : 
       childNode_val_of_subtreeValid_succ levels node true hvalid,
       Bool.false_eq_true, ↓reduceIte] at hleft hright
     rw [pow_succ] at hparent
-    have hpow : 0 < 2 ^ levels := pow_pos (by omega) _
     ring_nf at hleft hright hparent
     omega
 
@@ -120,22 +140,15 @@ theorem Concrete.treeNode_queryBound_leafAddress
       simpa only [hlevel, ↓reduceDIte, Nat.add_zero,
         treeCovers_children_sum levels node targetLeafIndex hvalid] using hall
 
-/-! ### Key generation's honest computation by part
+/-! ### Queries outside the tree's domains
 
-The bottom trees query only bottom chain, leaf and Merkle domains, the top grinding and the top tree
-only top domains, so a predicate that rejects the top domains is bounded by the bottom trees alone. -/
+The tree queries only chain, leaf and Merkle domains, so key generation's honest computation makes
+no query a predicate rejecting those domains accepts. -/
 
-/-- A predicate rejecting every input of the top layer's domains. -/
-def RejectsTop (parameter : PublicParameter) (p : HashInput → Prop) : Prop :=
-  ∀ domain payload, domain.isTop = true → ¬ p (tweakableHashInput parameter domain payload)
-
-/-- A predicate rejecting every input of the bottom chain, leaf and Merkle domains. -/
-def RejectsBottomTree (parameter : PublicParameter) (p : HashInput → Prop) : Prop :=
-  ∀ domain payload, domain.isTop = false → (∀ leafIndex, domain ≠ .encoding leafIndex) →
+/-- A predicate rejecting every input of the chain, leaf and Merkle domains. -/
+def RejectsTree (parameter : PublicParameter) (p : HashInput → Prop) : Prop :=
+  ∀ domain payload, (∀ leafIndex, domain ≠ .encoding leafIndex) →
     ¬ p (tweakableHashInput parameter domain payload)
-
--- The top tree is fully concrete at `treeHeight`; keep elaboration from unfolding it.
-attribute [local irreducible] Concrete.topTreeNode
 
 theorem Concrete.tweakableHash_queryBound_zero_of_not
     (parameter : PublicParameter) (domain : HashDomain) (payload : HashInput)
@@ -148,59 +161,8 @@ section HonestKeygenParts
 
 variable (parameter : PublicParameter) (p : HashInput → Prop) [DecidablePred p]
 
-theorem Concrete.topChainWalk_queryBound_zero_of_rejectsTop (htop : RejectsTop parameter p)
-    (key : TopIndex) (chain : ChainIndex) (position steps : Nat) (value : Digest) :
-    (Concrete.topChainWalk parameter key chain position steps value :
-      OracleComp HashSpec Digest).IsQueryBoundP p 0 := by
-  induction steps with
-  | zero => simp [Concrete.topChainWalk]
-  | succ steps ih =>
-      rw [Concrete.topChainWalk]
-      refine OracleComp.isQueryBoundP_bind (m := 0) ih ?_
-      intro previous _
-      split
-      · exact Concrete.tweakableHash_queryBound_zero_of_not parameter _ _ p (htop _ _ rfl)
-      · simp
-
-theorem Concrete.topTreeNode_queryBound_zero_of_rejectsTop (htop : RejectsTop parameter p)
-    (topSecret : TopIndex → ChainIndex → Digest) (levels : Nat) (node : TopNode) :
-    (Concrete.topTreeNode parameter topSecret levels node :
-      OracleComp HashSpec Digest).IsQueryBoundP p 0 := by
-  induction levels generalizing node with
-  | zero =>
-      rw [Concrete.topTreeNode, Concrete.topLeafAt]
-      refine OracleComp.isQueryBoundP_bind (m := 0)
-        (Concrete.sequenceFin_queryBound_zero _ p fun chain =>
-          Concrete.topChainWalk_queryBound_zero_of_rejectsTop parameter p htop _ _ _ _ _) ?_
-      intro endpoints _
-      exact Concrete.tweakableHash_queryBound_zero_of_not parameter _ _ p (htop _ _ rfl)
-  | succ levels ih =>
-      rw [Concrete.topTreeNode]
-      refine OracleComp.isQueryBoundP_bind (m := 0) (ih _) ?_
-      intro left _
-      refine OracleComp.isQueryBoundP_bind (m := 0) (ih _) ?_
-      intro right _
-      split
-      · exact Concrete.tweakableHash_queryBound_zero_of_not parameter _ _ p (htop _ _ rfl)
-      · simp
-
-theorem Concrete.topSignFrom_queryBound_zero_of_rejectsTop (htop : RejectsTop parameter p)
-    (key : TopIndex) (root : Digest) (base : Randomness) (attempts trial : Nat) :
-    (Concrete.topSignFrom parameter key root base attempts trial :
-      OracleComp HashSpec (Option (Randomness × Encoding))).IsQueryBoundP p 0 := by
-  induction attempts generalizing trial with
-  | zero => simp [Concrete.topSignFrom]
-  | succ attempts ih =>
-      rw [Concrete.topSignFrom]
-      refine OracleComp.isQueryBoundP_bind (m := 0)
-        (Concrete.tweakableHash_queryBound_zero_of_not parameter _ _ p (htop _ _ rfl)) ?_
-      intro digest _
-      split
-      · simp
-      · exact ih _
-
-theorem Concrete.chainWalk_queryBound_zero_of_rejectsBottomTree
-    (hbottom : RejectsBottomTree parameter p)
+theorem Concrete.chainWalk_queryBound_zero_of_rejectsTree
+    (htree : RejectsTree parameter p)
     (leafIndex : LeafIndex) (chain : ChainIndex) (position steps : Nat) (value : Digest) :
     (Concrete.chainWalk parameter leafIndex chain position steps value :
       OracleComp HashSpec Digest).IsQueryBoundP p 0 := by
@@ -212,11 +174,11 @@ theorem Concrete.chainWalk_queryBound_zero_of_rejectsBottomTree
       intro previous _
       split
       · exact Concrete.tweakableHash_queryBound_zero_of_not parameter _ _ p
-          (hbottom _ _ rfl (by simp))
+          (htree _ _ (by simp))
       · simp
 
-theorem Concrete.treeNode_queryBound_zero_of_rejectsBottomTree
-    (hbottom : RejectsBottomTree parameter p)
+theorem Concrete.treeNode_queryBound_zero_of_rejectsTree
+    (htree : RejectsTree parameter p)
     (secret : LeafIndex → ChainIndex → Digest) (levels : Nat) (node : MerkleNode) :
     (Concrete.treeNode parameter secret levels node :
       OracleComp HashSpec Digest).IsQueryBoundP p 0 := by
@@ -225,10 +187,10 @@ theorem Concrete.treeNode_queryBound_zero_of_rejectsBottomTree
       rw [Concrete.treeNode_zero_eq, Concrete.leafAt]
       refine OracleComp.isQueryBoundP_bind (m := 0)
         (Concrete.sequenceFin_queryBound_zero _ p fun chain =>
-          Concrete.chainWalk_queryBound_zero_of_rejectsBottomTree parameter p hbottom _ _ _ _ _) ?_
+          Concrete.chainWalk_queryBound_zero_of_rejectsTree parameter p htree _ _ _ _ _) ?_
       intro endpoints _
       exact Concrete.tweakableHash_queryBound_zero_of_not parameter _ _ p
-        (hbottom _ _ rfl (by simp))
+        (htree _ _ (by simp))
   | succ levels ih =>
       rw [Concrete.treeNode_succ_eq]
       refine OracleComp.isQueryBoundP_bind (m := 0) (ih _) ?_
@@ -237,109 +199,46 @@ theorem Concrete.treeNode_queryBound_zero_of_rejectsBottomTree
       intro right _
       split
       · exact Concrete.tweakableHash_queryBound_zero_of_not parameter _ _ p
-          (hbottom _ _ rfl (by simp))
+          (htree _ _ (by simp))
       · simp
 
-variable (secret : LeafIndex → ChainIndex → Digest) (topSecret : TopIndex → ChainIndex → Digest)
-  (topBase : TopIndex → Digest → OracleComp HashSpec Randomness)
-
-/-- Key generation's honest computation is bounded by its bottom trees, for a predicate rejecting
-the top domains and met by no top base query. -/
-theorem Concrete.honestKeygen_queryBound_of_bottomTrees (bound : TopIndex → Nat) (n : Nat)
-    (htop : RejectsTop parameter p) (hbase : ∀ key root, (topBase key root).IsQueryBoundP p 0)
-    (htrees : ∀ key, (Concrete.treeNode parameter secret treeHeight (Concrete.bottomRootNode key) :
-      OracleComp HashSpec Digest).IsQueryBoundP p (bound key))
-    (hsequence : ∀ computation : TopIndex → OracleComp HashSpec (Option (Randomness × Encoding)),
-      (∀ key, (computation key).IsQueryBoundP p (bound key)) →
-        (Concrete.sequenceFin computation).IsQueryBoundP p n) :
-    (Concrete.honestKeygen parameter secret topSecret topBase :
-      OracleComp HashSpec _).IsQueryBoundP p n := by
-  unfold Concrete.honestKeygen
-  refine OracleComp.IsQueryBoundP.mono (n := n + (0 + 0))
-    (OracleComp.isQueryBoundP_bind (hsequence _ fun key => ?_) fun _ _ =>
-      OracleComp.isQueryBoundP_bind
-        (Concrete.topTreeNode_queryBound_zero_of_rejectsTop parameter p htop topSecret _ _)
-        fun _ _ => OracleComp.isQueryBoundP_pure p _ _) (by omega)
-  exact OracleComp.IsQueryBoundP.mono (n := bound key + (0 + 0))
-    (OracleComp.isQueryBoundP_bind (htrees key) fun root _ =>
-      OracleComp.isQueryBoundP_bind (hbase key root) fun base _ =>
-        Concrete.topSignFrom_queryBound_zero_of_rejectsTop parameter p htop key root base _ 0)
-    (by omega)
-
-/-- Key generation's honest computation makes no query rejected by both layers' trees and grinding. -/
-theorem Concrete.honestKeygen_queryBound_zero
-    (htop : RejectsTop parameter p) (hbottom : RejectsBottomTree parameter p)
-    (hbase : ∀ key root, (topBase key root).IsQueryBoundP p 0) :
-    (Concrete.honestKeygen parameter secret topSecret topBase :
-      OracleComp HashSpec _).IsQueryBoundP p 0 :=
-  Concrete.honestKeygen_queryBound_of_bottomTrees parameter p secret topSecret topBase (fun _ => 0) 0
-    htop hbase
-    (fun _ => Concrete.treeNode_queryBound_zero_of_rejectsBottomTree parameter p hbottom secret _ _)
-    fun computation h => Concrete.sequenceFin_queryBound_zero computation p h
-
-/-- Key generation's honest computation queries an address of one bottom tree at most once. -/
-theorem Concrete.honestKeygen_queryBound_one (target : TopIndex)
-    (htop : RejectsTop parameter p) (hbase : ∀ key root, (topBase key root).IsQueryBoundP p 0)
-    (htarget : (Concrete.treeNode parameter secret treeHeight (Concrete.bottomRootNode target) :
-      OracleComp HashSpec Digest).IsQueryBoundP p 1)
-    (hother : ∀ key, key ≠ target →
-      (Concrete.treeNode parameter secret treeHeight (Concrete.bottomRootNode key) :
-        OracleComp HashSpec Digest).IsQueryBoundP p 0) :
-    (Concrete.honestKeygen parameter secret topSecret topBase :
-      OracleComp HashSpec _).IsQueryBoundP p 1 :=
-  Concrete.honestKeygen_queryBound_of_bottomTrees parameter p secret topSecret topBase
-    (fun key => if key = target then 1 else 0) 1 htop hbase
-    (fun key => by split <;> rename_i h <;> [exact h ▸ htarget; exact hother key h])
-    fun computation h => Concrete.sequenceFin_queryBound_one computation p target
-      (by simpa using h target) fun key hne => by simpa [hne] using h key
+/-- Key generation's honest computation makes no query rejected by the tree's domains. -/
+theorem Concrete.honestKeygen_queryBound_zero (htree : RejectsTree parameter p)
+    (secret : LeafIndex → ChainIndex → Digest) :
+    (Concrete.honestKeygen parameter secret : OracleComp HashSpec _).IsQueryBoundP p 0 :=
+  Concrete.treeNode_queryBound_zero_of_rejectsTree parameter p htree secret _ _
 
 end HonestKeygenParts
 
-theorem rejectsTop_atHashAddress (parameter : PublicParameter) (target : HashDomain)
-    (htarget : target.isTop = false) : RejectsTop parameter (AtHashAddress parameter target) := by
-  intro domain payload hdomain hat
-  rw [atHashAddress_tweakableHashInput_iff] at hat
-  subst hat
-  simp [htarget] at hdomain
-
-theorem treeCovers_bottomRootNode_iff (key : TopIndex) (leafIndex : LeafIndex) :
-    TreeCovers treeHeight (Concrete.bottomRootNode key) leafIndex ↔ key = topKeyOf leafIndex := by
+theorem treeCovers_rootNode (leafIndex : LeafIndex) :
+    TreeCovers treeHeight Concrete.rootNode leafIndex := by
   have hleaf := leafIndex.isLt
-  simp only [TreeCovers, Concrete.bottomRootNode, topKeyOf, Fin.ext_iff, treeHeight, lifetime] at hleaf ⊢
+  simp only [TreeCovers, Concrete.rootNode, treeHeight, lifetime] at hleaf ⊢
   omega
 
-theorem treeSubtreeValid_bottomRootNode (key : TopIndex) :
-    TreeSubtreeValid treeHeight (Concrete.bottomRootNode key) := by
-  have hkey := key.isLt
-  simp only [TreeSubtreeValid, Concrete.bottomRootNode, topLifetime, treeHeight, lifetime] at hkey ⊢
+theorem treeSubtreeValid_rootNode : TreeSubtreeValid treeHeight Concrete.rootNode := by
+  simp only [TreeSubtreeValid, Concrete.rootNode, treeHeight, lifetime]
   omega
 
-/-- The honest computation of key generation queries each bottom leaf address at most once. -/
+/-- The honest computation of key generation queries each leaf address at most once. -/
 theorem Concrete.rootTree_queryBound_leafAddress
     (parameter : PublicParameter) (secret : LeafIndex → ChainIndex → Digest)
-    (topSecret : TopIndex → ChainIndex → Digest) (topBase : TopIndex → Randomness)
     (targetLeafIndex : LeafIndex) :
-    (Concrete.honestKeygen parameter secret topSecret (fun key _ => pure (topBase key)) :
+    (Concrete.honestKeygen parameter secret :
       OracleComp HashSpec _).IsQueryBoundP
         (AtHashAddress parameter (.leaf targetLeafIndex)) 1 := by
-  refine Concrete.honestKeygen_queryBound_one parameter _ secret topSecret _ (topKeyOf targetLeafIndex)
-    (rejectsTop_atHashAddress parameter _ rfl) (fun _ _ => by simp) ?_ ?_
-  · simpa [(treeCovers_bottomRootNode_iff _ _).2 rfl] using
-      Concrete.treeNode_queryBound_leafAddress parameter secret targetLeafIndex treeHeight
-        (Concrete.bottomRootNode (topKeyOf targetLeafIndex)) le_rfl (treeSubtreeValid_bottomRootNode _)
-  · intro key hne
-    simpa [treeCovers_bottomRootNode_iff, hne] using
-      Concrete.treeNode_queryBound_leafAddress parameter secret targetLeafIndex treeHeight
-        (Concrete.bottomRootNode key) le_rfl (treeSubtreeValid_bottomRootNode _)
+  unfold Concrete.honestKeygen
+  simpa [treeCovers_rootNode] using
+    Concrete.treeNode_queryBound_leafAddress parameter secret targetLeafIndex treeHeight
+      Concrete.rootNode le_rfl treeSubtreeValid_rootNode
 
-/-- A supported execution of key generation's honest computation from an empty cache contains at most one input at each bottom leaf address. -/
+/-- A supported execution of key generation's honest computation from an empty cache contains at most one input at each leaf address. -/
 theorem Concrete.CacheReplay.rootTree_cache_unique_leafAddress
     (parameter : PublicParameter) (secret : LeafIndex → ChainIndex → Digest)
-    (topSecret : TopIndex → ChainIndex → Digest) (topBase : TopIndex → Randomness)
-    (result : Digest × (TopIndex → Option (Randomness × Encoding))) (cache : QueryCache HashSpec)
+    (result : Digest) (cache : QueryCache HashSpec)
     (hmem : (result, cache) ∈ support
       ((simulateQ randomOracle
-        (Concrete.honestKeygen parameter secret topSecret (fun key _ => pure (topBase key)) :
+        (Concrete.honestKeygen parameter secret :
           OracleComp HashSpec _)).run ∅))
     (targetLeafIndex : LeafIndex) (left right : HashInput)
     (leftOutput rightOutput : HashOutput)
@@ -349,10 +248,10 @@ theorem Concrete.CacheReplay.rootTree_cache_unique_leafAddress
     (hright : cache right = some rightOutput) :
     left = right :=
   Concrete.CacheReplay.cache_unique_of_query_bound_one
-    (Concrete.honestKeygen parameter secret topSecret (fun key _ => pure (topBase key)) :
+    (Concrete.honestKeygen parameter secret :
       OracleComp HashSpec _)
     (AtHashAddress parameter (.leaf targetLeafIndex)) ∅ cache result
-    (Concrete.rootTree_queryBound_leafAddress parameter secret topSecret topBase targetLeafIndex)
+    (Concrete.rootTree_queryBound_leafAddress parameter secret targetLeafIndex)
     (by simp) hmem left right leftOutput rightOutput hleftP hrightP hleft hright
 
 theorem Concrete.treeNode_queryBound_chainAddress
@@ -413,33 +312,25 @@ theorem Concrete.treeNode_queryBound_chainAddress
       simpa only [hlevel, ↓reduceDIte, Nat.add_zero,
         treeCovers_children_sum levels node targetLeafIndex hvalid] using hall
 
-/-- The honest computation of key generation queries each bottom chain-step address at most once. -/
+/-- The honest computation of key generation queries each chain-step address at most once. -/
 theorem Concrete.rootTree_queryBound_chainAddress
     (parameter : PublicParameter) (secret : LeafIndex → ChainIndex → Digest)
-    (topSecret : TopIndex → ChainIndex → Digest) (topBase : TopIndex → Randomness)
     (targetLeafIndex : LeafIndex) (targetChain : ChainIndex) (targetStep : ChainStep) :
-    (Concrete.honestKeygen parameter secret topSecret (fun key _ => pure (topBase key)) :
+    (Concrete.honestKeygen parameter secret :
       OracleComp HashSpec _).IsQueryBoundP
         (AtHashAddress parameter (.chain targetLeafIndex targetChain targetStep)) 1 := by
-  refine Concrete.honestKeygen_queryBound_one parameter _ secret topSecret _ (topKeyOf targetLeafIndex)
-    (rejectsTop_atHashAddress parameter _ rfl) (fun _ _ => by simp) ?_ ?_
-  · simpa [(treeCovers_bottomRootNode_iff _ _).2 rfl] using
-      Concrete.treeNode_queryBound_chainAddress parameter secret targetLeafIndex targetChain
-        targetStep treeHeight (Concrete.bottomRootNode (topKeyOf targetLeafIndex)) le_rfl
-        (treeSubtreeValid_bottomRootNode _)
-  · intro key hne
-    simpa [treeCovers_bottomRootNode_iff, hne] using
-      Concrete.treeNode_queryBound_chainAddress parameter secret targetLeafIndex targetChain
-        targetStep treeHeight (Concrete.bottomRootNode key) le_rfl (treeSubtreeValid_bottomRootNode _)
+  unfold Concrete.honestKeygen
+  simpa [treeCovers_rootNode] using
+    Concrete.treeNode_queryBound_chainAddress parameter secret targetLeafIndex targetChain
+      targetStep treeHeight Concrete.rootNode le_rfl treeSubtreeValid_rootNode
 
-/-- A supported execution of key generation's honest computation from an empty cache contains at most one input at each bottom chain-step address. -/
+/-- A supported execution of key generation's honest computation from an empty cache contains at most one input at each chain-step address. -/
 theorem Concrete.CacheReplay.rootTree_cache_unique_chainAddress
     (parameter : PublicParameter) (secret : LeafIndex → ChainIndex → Digest)
-    (topSecret : TopIndex → ChainIndex → Digest) (topBase : TopIndex → Randomness)
-    (result : Digest × (TopIndex → Option (Randomness × Encoding))) (cache : QueryCache HashSpec)
+    (result : Digest) (cache : QueryCache HashSpec)
     (hmem : (result, cache) ∈ support
       ((simulateQ randomOracle
-        (Concrete.honestKeygen parameter secret topSecret (fun key _ => pure (topBase key)) :
+        (Concrete.honestKeygen parameter secret :
           OracleComp HashSpec _)).run ∅))
     (targetLeafIndex : LeafIndex) (targetChain : ChainIndex) (targetStep : ChainStep)
     (left right : HashInput) (leftOutput rightOutput : HashOutput)
@@ -449,24 +340,19 @@ theorem Concrete.CacheReplay.rootTree_cache_unique_chainAddress
     (hright : cache right = some rightOutput) :
     left = right :=
   Concrete.CacheReplay.cache_unique_of_query_bound_one
-    (Concrete.honestKeygen parameter secret topSecret (fun key _ => pure (topBase key)) :
+    (Concrete.honestKeygen parameter secret :
       OracleComp HashSpec _)
     (AtHashAddress parameter (.chain targetLeafIndex targetChain targetStep)) ∅ cache result
-    (Concrete.rootTree_queryBound_chainAddress parameter secret topSecret topBase targetLeafIndex
+    (Concrete.rootTree_queryBound_chainAddress parameter secret targetLeafIndex
       targetChain targetStep)
     (by simp) hmem left right leftOutput rightOutput hleftP hrightP hleft hright
 end XmssSecurity
 end
 
-end
-
--- XmssSecurity/Proof/AuthenticationPathNodes.lean
-section
-
 @[expose] public section
 
 /-!
-# Authentication path nodes lie inside the tree
+## Authentication path nodes lie inside the tree
 
 The ancestor of a leaf index `levels` levels up (`Concrete.CacheReplay.pathNode`) is a valid subtree
 at that height, its leaves all below `lifetime` (`treeSubtreeValid_pathNode`), and so is every node
@@ -480,10 +366,10 @@ theorem treeSubtreeValid_pathNode
     TreeSubtreeValid levels
       (Concrete.CacheReplay.pathNode leafIndex levels) := by
   have hfactor :
-      2 ^ (2 * treeHeight - levels) * 2 ^ levels = lifetime := by
+      2 ^ (treeHeight - levels) * 2 ^ levels = lifetime := by
     rw [← pow_add, Nat.sub_add_cancel (by omega)]
     rfl
-  have hquotient : leafIndex.val / 2 ^ levels < 2 ^ (2 * treeHeight - levels) := by
+  have hquotient : leafIndex.val / 2 ^ levels < 2 ^ (treeHeight - levels) := by
     rw [Nat.div_lt_iff_lt_mul (pow_pos (by omega) _)]
     rw [hfactor]
     exact leafIndex.isLt
@@ -521,18 +407,13 @@ theorem authenticationPathNode_subtreeValid
 end XmssSecurity
 end
 
-end
-
--- XmssSecurity/Proof/HonestKeygenRun.lean
-section
-
 @[expose] public section
 
 /-!
-# Runs inside key generation's honest computation
+## Runs inside key generation's honest computation
 
-A lazy random-oracle run of `Concrete.honestKeygen` contains a run of every bottom tree and of the top
-tree, each ending in a cache below the final one; a tree's run contains a run of each of its subtrees,
+A lazy random-oracle run of `Concrete.honestKeygen` is a run of the tree, ending in the final
+cache; a tree's run contains a run of each of its subtrees,
 and a chain walk's run a run of each of its prefixes. Every replay of such a run is stable in the final
 cache and all larger ones.
 -/
@@ -540,9 +421,6 @@ cache and all larger ones.
 open OracleComp OracleSpec
 
 namespace XmssSecurity.Concrete.CacheReplay
-
--- The top tree is fully concrete at `treeHeight`; keep elaboration from unfolding it.
-attribute [local irreducible] Concrete.topTreeNode
 
 /-- A run of a computation that ends below `cache`. -/
 def RunsBelow {α : Type} (computation : OracleComp HashSpec α) (cache : QueryCache HashSpec) : Prop :=
@@ -613,37 +491,17 @@ theorem runsBelow_sequenceFin {α : Type} {n : Nat}
 section HonestKeygen
 
 variable (parameter : PublicParameter) (secret : LeafIndex → ChainIndex → Digest)
-  (topSecret : TopIndex → ChainIndex → Digest)
-  (topBase : TopIndex → Digest → OracleComp HashSpec Randomness)
   (initialCache cache : QueryCache HashSpec)
-  (result : Digest × (TopIndex → Option (Randomness × Encoding)))
+  (result : Digest)
 
-/-- Every bottom tree runs inside key generation's honest computation. -/
-theorem honestKeygen_runsBelow_bottomTree
+/-- The tree runs as key generation's honest computation. -/
+theorem honestKeygen_runsBelow_rootTree
     (hmem : (result, cache) ∈ support ((simulateQ randomOracle
-      (Concrete.honestKeygen parameter secret topSecret topBase : OracleComp HashSpec _)).run
-        initialCache))
-    (key : TopIndex) :
-    RunsBelow (Concrete.treeNode parameter secret treeHeight (Concrete.bottomRootNode key) :
-      OracleComp HashSpec Digest) cache := by
-  unfold Concrete.honestKeygen at hmem
-  obtain ⟨topSigned, signedCache, hsigned, _, hsignedLe⟩ := runsBelow_bind_left hmem
-  obtain ⟨beforeCache, afterCache, value, hkey, hafterLe⟩ :=
-    runsBelow_sequenceFin _ key initialCache signedCache topSigned hsigned
-  obtain ⟨root, rootCache, htree, _, hrootLe⟩ := runsBelow_bind_left hkey
-  exact ⟨beforeCache, rootCache, root, htree, hrootLe.trans (hafterLe.trans hsignedLe)⟩
-
-/-- The top tree runs inside key generation's honest computation. -/
-theorem honestKeygen_runsBelow_topTree
-    (hmem : (result, cache) ∈ support ((simulateQ randomOracle
-      (Concrete.honestKeygen parameter secret topSecret topBase : OracleComp HashSpec _)).run
+      (Concrete.honestKeygen parameter secret : OracleComp HashSpec _)).run
         initialCache)) :
-    RunsBelow (Concrete.topTreeNode parameter topSecret treeHeight Concrete.rootNode :
-      OracleComp HashSpec Digest) cache := by
-  unfold Concrete.honestKeygen at hmem
-  obtain ⟨topSigned, signedCache, _, hrest, _⟩ := runsBelow_bind_left hmem
-  obtain ⟨root, rootCache, htree, _, hrootLe⟩ := runsBelow_bind_left hrest
-  exact ⟨signedCache, rootCache, root, htree, hrootLe⟩
+    RunsBelow (Concrete.treeNode parameter secret treeHeight Concrete.rootNode :
+      OracleComp HashSpec Digest) cache :=
+  ⟨initialCache, cache, result, hmem, le_rfl⟩
 
 end HonestKeygen
 
@@ -668,7 +526,6 @@ theorem RunsBelow.treeNode_subtree (parameter : PublicParameter)
       · subst levels
         obtain rfl : node = root := Fin.ext (by simpa using hnode)
         exact hrun
-      have hlevel : height < treeHeight := by omega
       obtain ⟨beforeCache, afterCache, digest, hmem, hafter⟩ := hrun
       rw [Concrete.treeNode_succ_eq] at hmem
       obtain ⟨left, leftCache, hleft, hrest, hleftLe⟩ := runsBelow_bind_left hmem
@@ -686,61 +543,6 @@ theorem RunsBelow.treeNode_subtree (parameter : PublicParameter)
       · exact ih (Concrete.childNode root true) (by omega)
           (childNode_subtreeValid height root true hvalid) (by omega)
           (by rw [hchild true]; simp only [↓reduceIte]; omega)
-          ⟨leftCache, rightCache, right, hright, hrightLe.trans hafter⟩
-
-theorem topChildNode_val (height : Nat) (root : TopNode) (right : Bool)
-    (hvalid : (root.val + 1) * 2 ^ (height + 1) ≤ topLifetime) :
-    (Concrete.topChildNode root right).val = 2 * root.val + if right then 1 else 0 := by
-  rw [Concrete.topChildNode, Concrete.topNodeOfNat]
-  apply Nat.mod_eq_of_lt
-  rw [pow_succ] at hvalid
-  have hpow : 0 < 2 ^ height := pow_pos (by omega) _
-  split <;> nlinarith
-
-/-- A subtree of the top tree runs inside the tree's run. -/
-theorem RunsBelow.topTreeNode_subtree (parameter : PublicParameter)
-    (topSecret : TopIndex → ChainIndex → Digest) (levels : Nat) (node : TopNode)
-    (cache : QueryCache HashSpec) :
-    ∀ (height : Nat) (root : TopNode), (root.val + 1) * 2 ^ height ≤ topLifetime →
-      levels ≤ height → node.val / 2 ^ (height - levels) = root.val →
-      RunsBelow (Concrete.topTreeNode parameter topSecret height root : OracleComp HashSpec Digest)
-        cache →
-      RunsBelow (Concrete.topTreeNode parameter topSecret levels node : OracleComp HashSpec Digest)
-        cache := by
-  intro height
-  induction height with
-  | zero =>
-      intro root _ hle hnode hrun
-      obtain rfl : levels = 0 := by omega
-      obtain rfl : node = root := Fin.ext (by simpa using hnode)
-      exact hrun
-  | succ height ih =>
-      intro root hvalid hle hnode hrun
-      by_cases hsame : levels = height + 1
-      · subst levels
-        obtain rfl : node = root := Fin.ext (by simpa using hnode)
-        exact hrun
-      obtain ⟨beforeCache, afterCache, digest, hmem, hafter⟩ := hrun
-      rw [Concrete.topTreeNode] at hmem
-      obtain ⟨left, leftCache, hleft, hrest, hleftLe⟩ := runsBelow_bind_left hmem
-      obtain ⟨right, rightCache, hright, _, hrightLe⟩ := runsBelow_bind_left hrest
-      have hhalf : node.val / 2 ^ (height - levels) / 2 = root.val := by
-        rw [Nat.div_div_eq_div_mul, ← pow_succ, ← hnode]
-        congr 2
-        omega
-      have hchildValid (right : Bool) :
-          ((Concrete.topChildNode root right).val + 1) * 2 ^ height ≤ topLifetime := by
-        rw [topChildNode_val height root right hvalid]
-        rw [pow_succ] at hvalid
-        have hpow : 0 < 2 ^ height := pow_pos (by omega) _
-        split <;> nlinarith
-      by_cases hparity : node.val / 2 ^ (height - levels) % 2 = 0
-      · exact ih (Concrete.topChildNode root false) (hchildValid false) (by omega)
-          (by rw [topChildNode_val height root false hvalid]; simp only [Bool.false_eq_true,
-            ↓reduceIte]; omega)
-          ⟨beforeCache, leftCache, left, hleft, hleftLe.trans hafter⟩
-      · exact ih (Concrete.topChildNode root true) (hchildValid true) (by omega)
-          (by rw [topChildNode_val height root true hvalid]; simp only [↓reduceIte]; omega)
           ⟨leftCache, rightCache, right, hright, hrightLe.trans hafter⟩
 
 /-- A prefix of a chain walk runs inside the walk's run. -/
@@ -767,51 +569,34 @@ theorem RunsBelow.keyChainWalk_prefix {parameter : PublicParameter} {key : Chain
 section HonestKeygen
 
 variable {parameter : PublicParameter} {secret : LeafIndex → ChainIndex → Digest}
-  {topSecret : TopIndex → ChainIndex → Digest}
-  {topBase : TopIndex → Digest → OracleComp HashSpec Randomness}
   {initialCache cache : QueryCache HashSpec}
-  {result : Digest × (TopIndex → Option (Randomness × Encoding))}
+  {result : Digest}
 
-/-- Every bottom subtree below the roots runs inside key generation's honest computation. -/
+/-- Every subtree runs inside key generation's honest computation. -/
 theorem honestKeygen_runsBelow_treeNode
     (hmem : (result, cache) ∈ support ((simulateQ randomOracle
-      (Concrete.honestKeygen parameter secret topSecret topBase : OracleComp HashSpec _)).run
+      (Concrete.honestKeygen parameter secret : OracleComp HashSpec _)).run
         initialCache))
     (levels : Nat) (node : MerkleNode) (hlevels : levels ≤ treeHeight)
     (hvalid : TreeSubtreeValid levels node) :
     RunsBelow (Concrete.treeNode parameter secret levels node : OracleComp HashSpec Digest) cache := by
-  have hkey : node.val / 2 ^ (treeHeight - levels) < topLifetime := by
+  have hroot : node.val / 2 ^ (treeHeight - levels) = Concrete.rootNode.val := by
     unfold TreeSubtreeValid at hvalid
-    rw [Nat.div_lt_iff_lt_mul (pow_pos (by omega) _)]
-    have hsplit : lifetime = topLifetime * 2 ^ (treeHeight - levels) * 2 ^ levels := by
-      rw [mul_assoc, ← pow_add, Nat.sub_add_cancel hlevels]
-      simp [lifetime, topLifetime, treeHeight]
-    have hbound := hvalid.trans_eq hsplit
+    change _ = 0
+    rw [Nat.div_eq_zero_iff_lt (pow_pos (by omega) _)]
+    have hsplit : lifetime = 2 ^ (treeHeight - levels) * 2 ^ levels := by
+      rw [← pow_add, Nat.sub_add_cancel hlevels]
+      rfl
     have hpow : 0 < 2 ^ levels := pow_pos (by omega) _
     nlinarith
   exact RunsBelow.treeNode_subtree parameter secret levels node cache treeHeight
-    (Concrete.bottomRootNode ⟨_, hkey⟩) le_rfl (treeSubtreeValid_bottomRootNode _) hlevels rfl
-    (honestKeygen_runsBelow_bottomTree parameter secret topSecret topBase initialCache cache result
-      hmem _)
+    Concrete.rootNode le_rfl treeSubtreeValid_rootNode hlevels hroot
+    (honestKeygen_runsBelow_rootTree parameter secret initialCache cache result hmem)
 
-/-- Every top subtree runs inside key generation's honest computation. -/
-theorem honestKeygen_runsBelow_topTreeNode
-    (hmem : (result, cache) ∈ support ((simulateQ randomOracle
-      (Concrete.honestKeygen parameter secret topSecret topBase : OracleComp HashSpec _)).run
-        initialCache))
-    (levels : Nat) (node : TopNode) (hlevels : levels ≤ treeHeight)
-    (hnode : node.val < 2 ^ (treeHeight - levels)) :
-    RunsBelow (Concrete.topTreeNode parameter topSecret levels node : OracleComp HashSpec Digest)
-      cache :=
-  RunsBelow.topTreeNode_subtree parameter topSecret levels node cache treeHeight Concrete.rootNode
-    (by simp [Concrete.rootNode, topLifetime]) hlevels
-    (by simp [Concrete.rootNode, Nat.div_eq_of_lt hnode])
-    (honestKeygen_runsBelow_topTree parameter secret topSecret topBase initialCache cache result hmem)
-
-/-- Every bottom chain walk from its start runs inside key generation's honest computation. -/
+/-- Every chain walk from its start runs inside key generation's honest computation. -/
 theorem honestKeygen_runsBelow_chainWalk
     (hmem : (result, cache) ∈ support ((simulateQ randomOracle
-      (Concrete.honestKeygen parameter secret topSecret topBase : OracleComp HashSpec _)).run
+      (Concrete.honestKeygen parameter secret : OracleComp HashSpec _)).run
         initialCache))
     (leafIndex : LeafIndex) (chain : ChainIndex) (steps : Nat) (hsteps : steps ≤ chainLength - 1) :
     RunsBelow (Concrete.chainWalk parameter leafIndex chain 0 steps (secret leafIndex chain) :
@@ -824,28 +609,9 @@ theorem honestKeygen_runsBelow_chainWalk
   rw [Concrete.treeNode_zero_eq, Concrete.leafAt] at hleaf
   obtain ⟨endpoints, endpointsCache, hendpoints, _, hendpointsLe⟩ := runsBelow_bind_left hleaf
   unfold Concrete.oneTimePublicKey at hendpoints
-  rw [← Concrete.keyChainWalk_inl]
+  rw [← Concrete.keyChainWalk_eq_chainWalk]
   refine RunsBelow.keyChainWalk_prefix steps hsteps ?_
-  rw [Concrete.keyChainWalk_inl]
-  exact (runsBelow_sequenceFin _ chain beforeCache endpointsCache endpoints hendpoints).mono
-    (hendpointsLe.trans hafter)
-
-/-- Every top chain walk from its start runs inside key generation's honest computation. -/
-theorem honestKeygen_runsBelow_topChainWalk
-    (hmem : (result, cache) ∈ support ((simulateQ randomOracle
-      (Concrete.honestKeygen parameter secret topSecret topBase : OracleComp HashSpec _)).run
-        initialCache))
-    (key : TopIndex) (chain : ChainIndex) (steps : Nat) (hsteps : steps ≤ chainLength - 1) :
-    RunsBelow (Concrete.topChainWalk parameter key chain 0 steps (topSecret key chain) :
-      OracleComp HashSpec Digest) cache := by
-  obtain ⟨beforeCache, afterCache, leaf, hleaf, hafter⟩ :=
-    honestKeygen_runsBelow_topTreeNode hmem 0 key (by omega) (by rw [Nat.sub_zero]; exact key.isLt)
-  rw [Concrete.topTreeNode, Concrete.topLeafAt] at hleaf
-  obtain ⟨endpoints, endpointsCache, hendpoints, _, hendpointsLe⟩ := runsBelow_bind_left hleaf
-  unfold Concrete.topOneTimePublicKey at hendpoints
-  rw [← Concrete.keyChainWalk_inr]
-  refine RunsBelow.keyChainWalk_prefix steps hsteps ?_
-  rw [Concrete.keyChainWalk_inr]
+  rw [Concrete.keyChainWalk_eq_chainWalk]
   exact (runsBelow_sequenceFin _ chain beforeCache endpointsCache endpoints hendpoints).mono
     (hendpointsLe.trans hafter)
 
@@ -854,21 +620,16 @@ end HonestKeygen
 end XmssSecurity.Concrete.CacheReplay
 end
 
-end
-
--- XmssSecurity/Proof/MerkleQueryBound.lean
-section
-
 @[expose] public section
 
 /-!
-# Key generation queries each bottom Merkle address at most once
+## Key generation queries each Merkle address at most once
 
-A bottom tree queries a Merkle address once if the address lies inside it (`MerkleAddressInSubtree`)
-and never otherwise (`Concrete.treeNode_queryBound_merkleAddress`). The bottom trees are disjoint
-and the top layer queries no bottom address, so honest key generation queries each bottom Merkle
-address at most once (`Concrete.rootTree_queryBound_merkleAddress`), and its final cache holds at
-most one input at each (`Concrete.CacheReplay.rootTree_cache_unique_merkleAddress`).
+A tree queries a Merkle address once if the address lies inside it (`MerkleAddressInSubtree`)
+and never otherwise (`Concrete.treeNode_queryBound_merkleAddress`). So honest key generation
+queries each Merkle address at most once (`Concrete.rootTree_queryBound_merkleAddress`), and its
+final cache holds at most one input at each
+(`Concrete.CacheReplay.rootTree_cache_unique_merkleAddress`).
 -/
 
 namespace XmssSecurity
@@ -902,13 +663,6 @@ theorem treeCovers_zero_iff (left right : MerkleNode) :
   · rintro rfl
     unfold TreeCovers
     simp
-
-theorem treeCovers_unique {levels : Nat} {left right leafIndex : MerkleNode}
-    (hleft : TreeCovers levels left leafIndex) (hright : TreeCovers levels right leafIndex) :
-    left = right := by
-  unfold TreeCovers at hleft hright
-  apply Fin.ext
-  rw [← Nat.div_eq_of_lt_le hleft.1 hleft.2, ← Nat.div_eq_of_lt_le hright.1 hright.2]
 
 theorem merkleAddressInSubtree_step_sum
     (targetLevel : MerkleLevel) (targetNode : MerkleNode)
@@ -1017,38 +771,21 @@ theorem Concrete.treeNode_queryBound_merkleAddress
 
 theorem Concrete.rootTree_queryBound_merkleAddress
     (parameter : PublicParameter) (secret : LeafIndex → ChainIndex → Digest)
-    (topSecret : TopIndex → ChainIndex → Digest) (topBase : TopIndex → Randomness)
     (targetLevel : MerkleLevel) (targetNode : MerkleNode) :
-    (Concrete.honestKeygen parameter secret topSecret (fun key _ => pure (topBase key)) :
+    (Concrete.honestKeygen parameter secret :
       OracleComp HashSpec _).IsQueryBoundP
         (AtHashAddress parameter (.merkle targetLevel targetNode)) 1 := by
-  have hbound (key : TopIndex) := Concrete.treeNode_queryBound_merkleAddress parameter secret
-    targetLevel targetNode treeHeight (Concrete.bottomRootNode key) le_rfl
-    (treeSubtreeValid_bottomRootNode key)
-  have htop := rejectsTop_atHashAddress parameter (.merkle targetLevel targetNode) rfl
-  by_cases hex : ∃ key, MerkleAddressInSubtree targetLevel targetNode treeHeight
-      (Concrete.bottomRootNode key)
-  · obtain ⟨target, htarget⟩ := hex
-    refine Concrete.honestKeygen_queryBound_one parameter _ secret topSecret _ target htop
-      (fun _ _ => by simp) (by simpa [htarget] using hbound target) fun key hne => ?_
-    have hnot : ¬ MerkleAddressInSubtree targetLevel targetNode treeHeight
-        (Concrete.bottomRootNode key) := fun hkey => hne (by
-      have := treeCovers_unique hkey.2 htarget.2
-      exact Fin.ext (by simpa [Concrete.bottomRootNode] using this))
-    simpa [hnot] using hbound key
-  · simp only [not_exists] at hex
-    exact (Concrete.honestKeygen_queryBound_of_bottomTrees parameter _ secret topSecret _
-      (fun _ => 0) 0 htop (fun _ _ => by simp) (fun key => by simpa [hex key] using hbound key)
-      fun computation h => Concrete.sequenceFin_queryBound_zero computation _ h).mono (by omega)
-
+  unfold Concrete.honestKeygen
+  refine (Concrete.treeNode_queryBound_merkleAddress parameter secret
+    targetLevel targetNode treeHeight Concrete.rootNode le_rfl treeSubtreeValid_rootNode).mono ?_
+  split <;> omega
 
 theorem Concrete.CacheReplay.rootTree_cache_unique_merkleAddress
     (parameter : PublicParameter) (secret : LeafIndex → ChainIndex → Digest)
-    (topSecret : TopIndex → ChainIndex → Digest) (topBase : TopIndex → Randomness)
-    (root : Digest × (TopIndex → Option (Randomness × Encoding))) (cache : QueryCache HashSpec)
+    (root : Digest) (cache : QueryCache HashSpec)
     (hmem : (root, cache) ∈ support
       ((simulateQ randomOracle
-        (Concrete.honestKeygen parameter secret topSecret (fun key _ => pure (topBase key)) :
+        (Concrete.honestKeygen parameter secret :
           OracleComp HashSpec _)).run ∅))
     (targetLevel : MerkleLevel) (targetNode : MerkleNode)
     (left right : HashInput) (leftOutput rightOutput : HashOutput)
@@ -1058,30 +795,25 @@ theorem Concrete.CacheReplay.rootTree_cache_unique_merkleAddress
     (hright : cache right = some rightOutput) :
     left = right :=
   Concrete.CacheReplay.cache_unique_of_query_bound_one
-    (Concrete.honestKeygen parameter secret topSecret (fun key _ => pure (topBase key)) :
+    (Concrete.honestKeygen parameter secret :
       OracleComp HashSpec _)
     (AtHashAddress parameter (.merkle targetLevel targetNode)) ∅ cache root
-    (Concrete.rootTree_queryBound_merkleAddress parameter secret topSecret topBase targetLevel targetNode)
+    (Concrete.rootTree_queryBound_merkleAddress parameter secret targetLevel targetNode)
     (by simp) hmem left right leftOutput rightOutput hleftP hrightP hleft hright
 
 end XmssSecurity
 end
 
-end
-
--- XmssSecurity/Proof/KeygenCache.lean
-section
-
 @[expose] public section
 
 /-!
-# The cache key generation leaves
+## The cache key generation leaves
 
 The cache of the lazy key generation `Concrete.keygen` is one that `Concrete.honestKeygen` leaves
 from an empty cache (`Concrete.keygen_support_rootTree`). Hence it holds at most one input per
 leaf, chain and Merkle address (`Concrete.keygen_cache_unique_leafAddress`,
 `Concrete.keygen_cache_unique_chainAddress`, `Concrete.keygen_cache_unique_merkleAddress`) and no
-bottom encoding input (`Concrete.keygen_cache_none_encodingInput`).
+encoding input (`Concrete.keygen_cache_none_encodingInput`).
 -/
 
 open OracleComp OracleSpec
@@ -1093,23 +825,18 @@ theorem Concrete.keygen_support_rootTree
     (hmem : keyResult ∈ support
       ((simulateQ romImpl Concrete.keygen).run ∅)) :
     ∃ (parameter : PublicParameter) (secret : LeafIndex → ChainIndex → Digest)
-      (topSecret : TopIndex → ChainIndex → Digest) (topBase : TopIndex → Randomness)
-      (result : Digest × (TopIndex → Option (Randomness × Encoding))),
-      keyResult.1 = (⟨result.1, parameter⟩,
-        SecretKey.withoutPrecomputation parameter secret topSecret result.2) ∧
+      (result : Digest),
+      keyResult.1 = (⟨result, parameter⟩,
+        SecretKey.withoutPrecomputation parameter secret) ∧
       (result, keyResult.2) ∈ support
         ((simulateQ randomOracle
-          (Concrete.honestKeygen parameter secret topSecret (fun key _ => pure (topBase key)) :
+          (Concrete.honestKeygen parameter secret :
             OracleComp HashSpec _)).run ∅) := by
   unfold Concrete.keygen at hmem
   rw [simulateQ_bind, StateT.run_bind, mem_support_bind_iff] at hmem
   obtain ⟨⟨parameter, parameterCache⟩, hparameter, hmem⟩ := hmem
   rw [simulateQ_bind, StateT.run_bind, mem_support_bind_iff] at hmem
   obtain ⟨⟨secret, secretCache⟩, hsecret, hmem⟩ := hmem
-  rw [simulateQ_bind, StateT.run_bind, mem_support_bind_iff] at hmem
-  obtain ⟨⟨topSecret, topSecretCache⟩, htopSecret, hmem⟩ := hmem
-  rw [simulateQ_bind, StateT.run_bind, mem_support_bind_iff] at hmem
-  obtain ⟨⟨topBase, topBaseCache⟩, htopBase, hmem⟩ := hmem
   rw [simulateQ_bind, StateT.run_bind, mem_support_bind_iff] at hmem
   obtain ⟨⟨result, resultCache⟩, hresult, hout⟩ := hmem
   simp only [simulateQ_pure, StateT.run_pure, support_pure,
@@ -1119,34 +846,19 @@ theorem Concrete.keygen_support_rootTree
     xmssRom_lift_probComp_cache_eq Concrete.samplePublicParameter ∅ (parameter, parameterCache) hparameter
   have h2 : secretCache = parameterCache :=
     xmssRom_lift_probComp_cache_eq Concrete.sampleSecret parameterCache (secret, secretCache) hsecret
-  have h3 : topSecretCache = secretCache :=
-    xmssRom_lift_probComp_cache_eq Concrete.sampleTopSecret secretCache (topSecret, topSecretCache) htopSecret
-  have h4 : topBaseCache = topSecretCache :=
-    xmssRom_lift_probComp_cache_eq Concrete.sampleTopBase topSecretCache (topBase, topBaseCache) htopBase
-  let honest : OracleComp HashSpec (Digest × (TopIndex → Option (Randomness × Encoding))) :=
-    Concrete.honestKeygen parameter secret topSecret (fun key _ => pure (topBase key))
-  have hroute :
-      simulateQ romImpl (liftM honest) =
-        simulateQ (randomOracle : QueryImpl HashSpec (StateT (QueryCache HashSpec) ProbComp)) honest := by
-    simp only [romImpl]
-    exact QueryImpl.simulateQ_add_liftM_right (unifFwdImpl HashSpec)
-      (randomOracle : QueryImpl HashSpec (StateT (QueryCache HashSpec) ProbComp)) honest
-  rw [hroute, h4, h3, h2, h1] at hresult
-  exact ⟨parameter, secret, topSecret, topBase, result, rfl, hresult⟩
+  rw [simulate_lift_hash, h2, h1] at hresult
+  exact ⟨parameter, secret, result, rfl, hresult⟩
 
-/-- Key generation's honest computation queries no bottom encoding input. -/
+/-- Key generation's honest computation queries no encoding input. -/
 theorem Concrete.honestKeygen_queryBound_zero_encodingAddress
     (parameter : PublicParameter) (secret : LeafIndex → ChainIndex → Digest)
-    (topSecret : TopIndex → ChainIndex → Digest) (topBase : TopIndex → Randomness)
     (targetLeafIndex : LeafIndex) :
-    (Concrete.honestKeygen parameter secret topSecret (fun key _ => pure (topBase key)) :
+    (Concrete.honestKeygen parameter secret :
       OracleComp HashSpec _).IsQueryBoundP
         (AtHashAddress parameter (.encoding targetLeafIndex)) 0 :=
-  Concrete.honestKeygen_queryBound_zero parameter _ secret topSecret _
-    (rejectsTop_atHashAddress parameter _ rfl)
-    (fun domain payload _ hne hat => hne targetLeafIndex
-      ((atHashAddress_tweakableHashInput_iff parameter _ domain payload).1 hat))
-    fun _ _ => by simp
+  Concrete.honestKeygen_queryBound_zero parameter _
+    (fun domain payload hne hat => hne targetLeafIndex
+      ((atHashAddress_tweakableHashInput_iff parameter _ domain payload).1 hat)) secret
 
 theorem Concrete.keygen_cache_unique_leafAddress
     (keyResult : (PublicKey × SecretKey) × QueryCache HashSpec)
@@ -1159,10 +871,10 @@ theorem Concrete.keygen_cache_unique_leafAddress
     (hleft : keyResult.2 left = some leftOutput)
     (hright : keyResult.2 right = some rightOutput) :
     left = right := by
-  obtain ⟨parameter, secret, topSecret, topBase, root, hkey, hroot⟩ :=
+  obtain ⟨parameter, secret, root, hkey, hroot⟩ :=
     Concrete.keygen_support_rootTree keyResult hmem
   rw [hkey] at hleftP hrightP
-  exact Concrete.CacheReplay.rootTree_cache_unique_leafAddress parameter secret topSecret topBase root
+  exact Concrete.CacheReplay.rootTree_cache_unique_leafAddress parameter secret root
     keyResult.2 hroot targetLeafIndex left right leftOutput rightOutput
     hleftP hrightP hleft hright
 
@@ -1179,10 +891,10 @@ theorem Concrete.keygen_cache_unique_chainAddress
     (hleft : keyResult.2 left = some leftOutput)
     (hright : keyResult.2 right = some rightOutput) :
     left = right := by
-  obtain ⟨parameter, secret, topSecret, topBase, root, hkey, hroot⟩ :=
+  obtain ⟨parameter, secret, root, hkey, hroot⟩ :=
     Concrete.keygen_support_rootTree keyResult hmem
   rw [hkey] at hleftP hrightP
-  exact Concrete.CacheReplay.rootTree_cache_unique_chainAddress parameter secret topSecret topBase root
+  exact Concrete.CacheReplay.rootTree_cache_unique_chainAddress parameter secret root
     keyResult.2 hroot targetLeafIndex targetChain targetStep left right leftOutput rightOutput
     hleftP hrightP hleft hright
 
@@ -1199,10 +911,10 @@ theorem Concrete.keygen_cache_unique_merkleAddress
     (hleft : keyResult.2 left = some leftOutput)
     (hright : keyResult.2 right = some rightOutput) :
     left = right := by
-  obtain ⟨parameter, secret, topSecret, topBase, root, hkey, hroot⟩ :=
+  obtain ⟨parameter, secret, root, hkey, hroot⟩ :=
     Concrete.keygen_support_rootTree keyResult hmem
   rw [hkey] at hleftP hrightP
-  exact Concrete.CacheReplay.rootTree_cache_unique_merkleAddress parameter secret topSecret topBase root
+  exact Concrete.CacheReplay.rootTree_cache_unique_merkleAddress parameter secret root
     keyResult.2 hroot targetLevel targetNode left right leftOutput rightOutput
     hleftP hrightP hleft hright
 
@@ -1215,15 +927,15 @@ theorem Concrete.keygen_cache_none_encodingInput
     keyResult.2
       (Concrete.CacheView.encodingInput keyResult.1.2.parameter targetLeafIndex targetInput) =
         none := by
-  obtain ⟨parameter, secret, topSecret, topBase, root, hkey, hroot⟩ :=
+  obtain ⟨parameter, secret, root, hkey, hroot⟩ :=
     Concrete.keygen_support_rootTree keyResult hmem
   rw [hkey]
   apply Concrete.CacheReplay.cache_none_of_zero_query_bound
-    (Concrete.honestKeygen parameter secret topSecret (fun key _ => pure (topBase key)) :
+    (Concrete.honestKeygen parameter secret :
       OracleComp HashSpec _)
     (Concrete.CacheView.encodingInput parameter targetLeafIndex targetInput)
     ∅ keyResult.2 root
-  · exact (Concrete.honestKeygen_queryBound_zero_encodingAddress parameter secret topSecret topBase
+  · exact (Concrete.honestKeygen_queryBound_zero_encodingAddress parameter secret
       targetLeafIndex).of_imp (by
         intro input hinput
         subst input
@@ -1236,17 +948,12 @@ theorem Concrete.keygen_cache_none_encodingInput
 end XmssSecurity
 end
 
-end
-
--- XmssSecurity/Proof/QueryPresence.lean
-section
-
 @[expose] public section
 
 /-!
-# Leaf queries cached by key generation and verification
+## Leaf queries cached by key generation and verification
 
-A lazy random-oracle run of a leaf, a bottom tree or the root tree caches the leaf input of every
+A lazy random-oracle run of a leaf, a subtree or the root tree caches the leaf input of every
 leaf it covers, and its replayed WOTS public keys stay the same in every larger cache. So key
 generation caches the honest leaf input at every leaf index (`Concrete.keygen_cache_has_leafInput`)
 and no other leaf input there (`Concrete.keygen_cache_leafInput_eq_none_of_ne`). After a successful
@@ -1362,21 +1069,19 @@ theorem treeNode_leaf_query_cached_in_largerCache
           hrightValid hrightCover leftCache rightCache right hright (hrightLe.trans hle)
 
 theorem rootTree_leaf_query_cached
-    (parameter : PublicParameter) (secret : LeafIndex → ChainIndex → Digest)
-    (topSecret : TopIndex → ChainIndex → Digest) (topBase : TopIndex → Randomness) (leafIndex : LeafIndex)
-    (root : Digest × (TopIndex → Option (Randomness × Encoding))) (cache : QueryCache HashSpec)
+    (parameter : PublicParameter) (secret : LeafIndex → ChainIndex → Digest) (leafIndex : LeafIndex)
+    (root : Digest) (cache : QueryCache HashSpec)
     (hmem : (root, cache) ∈ support
       ((simulateQ randomOracle
-        (Concrete.honestKeygen parameter secret topSecret (fun key _ => pure (topBase key)) :
+        (Concrete.honestKeygen parameter secret :
           OracleComp HashSpec _)).run ∅)) :
     ∃ output,
       cache (Concrete.CacheView.leafInput parameter leafIndex
         (oneTimePublicKey cache parameter secret leafIndex)) = some output := by
   obtain ⟨beforeCache, afterCache, digest, htree, hafter⟩ :=
-    honestKeygen_runsBelow_bottomTree parameter secret topSecret _ ∅ cache root hmem
-      (topKeyOf leafIndex)
+    honestKeygen_runsBelow_rootTree parameter secret ∅ cache root hmem
   exact treeNode_leaf_query_cached_in_largerCache parameter secret leafIndex treeHeight _ le_rfl
-    (treeSubtreeValid_bottomRootNode _) ((treeCovers_bottomRootNode_iff _ _).2 rfl) beforeCache
+    treeSubtreeValid_rootNode (treeCovers_rootNode _) beforeCache
     afterCache cache digest htree hafter
 
 end XmssSecurity.Concrete.CacheReplay
@@ -1481,22 +1186,20 @@ theorem treeNode_oneTimePublicKey_eq_in_largerCache
 
 /-- Every WOTS public key replay is stable after a complete root-tree computation. -/
 theorem rootTree_oneTimePublicKey_eq_in_largerCache
-    (parameter : PublicParameter) (secret : LeafIndex → ChainIndex → Digest)
-    (topSecret : TopIndex → ChainIndex → Digest) (topBase : TopIndex → Randomness) (leafIndex : LeafIndex)
-    (root : Digest × (TopIndex → Option (Randomness × Encoding))) (cache largerCache : QueryCache HashSpec)
+    (parameter : PublicParameter) (secret : LeafIndex → ChainIndex → Digest) (leafIndex : LeafIndex)
+    (root : Digest) (cache largerCache : QueryCache HashSpec)
     (hmem : (root, cache) ∈ support
       ((simulateQ randomOracle
-        (Concrete.honestKeygen parameter secret topSecret (fun key _ => pure (topBase key)) :
+        (Concrete.honestKeygen parameter secret :
           OracleComp HashSpec _)).run ∅))
     (hle : cache ≤ largerCache) :
     oneTimePublicKey cache parameter secret leafIndex =
       oneTimePublicKey largerCache parameter secret leafIndex := by
   obtain ⟨beforeCache, afterCache, digest, htree, hafter⟩ :=
-    honestKeygen_runsBelow_bottomTree parameter secret topSecret _ ∅ cache root hmem
-      (topKeyOf leafIndex)
+    honestKeygen_runsBelow_rootTree parameter secret ∅ cache root hmem
   have hstable (largerCache : QueryCache HashSpec) (hle : afterCache ≤ largerCache) :=
     treeNode_oneTimePublicKey_eq_in_largerCache parameter secret leafIndex treeHeight _ le_rfl
-      (treeSubtreeValid_bottomRootNode _) ((treeCovers_bottomRootNode_iff _ _).2 rfl) beforeCache
+      treeSubtreeValid_rootNode (treeCovers_rootNode _) beforeCache
       afterCache largerCache digest htree hle
   exact (hstable cache hafter).symm.trans (hstable largerCache (hafter.trans hle))
 
@@ -1515,11 +1218,11 @@ theorem Concrete.keygen_oneTimePublicKey_eq_of_cache_le
         keyResult.1.2.chainStart leafIndex =
       Concrete.CacheReplay.oneTimePublicKey largerCache keyResult.1.2.parameter
         keyResult.1.2.chainStart leafIndex := by
-  obtain ⟨parameter, secret, topSecret, topBase, root, hkey, hroot⟩ :=
+  obtain ⟨parameter, secret, root, hkey, hroot⟩ :=
     Concrete.keygen_support_rootTree keyResult hmem
   rw [hkey]
   exact Concrete.CacheReplay.rootTree_oneTimePublicKey_eq_in_largerCache
-    parameter secret topSecret topBase leafIndex root keyResult.2 largerCache hroot hle
+    parameter secret leafIndex root keyResult.2 largerCache hroot hle
 
 end XmssSecurity
 
@@ -1535,10 +1238,10 @@ theorem Concrete.keygen_cache_has_leafInput
       keyResult.2 (Concrete.CacheView.leafInput keyResult.1.2.parameter leafIndex
         (Concrete.CacheReplay.oneTimePublicKey keyResult.2 keyResult.1.2.parameter
           keyResult.1.2.chainStart leafIndex)) = some output := by
-  obtain ⟨parameter, secret, topSecret, topBase, root, hkey, hroot⟩ :=
+  obtain ⟨parameter, secret, root, hkey, hroot⟩ :=
     Concrete.keygen_support_rootTree keyResult hmem
   rw [hkey]
-  exact Concrete.CacheReplay.rootTree_leaf_query_cached parameter secret topSecret topBase leafIndex root
+  exact Concrete.CacheReplay.rootTree_leaf_query_cached parameter secret leafIndex root
     keyResult.2 hroot
 
 /-- A distinct leaf payload at the same leaf index is absent immediately after key generation. -/
@@ -1644,15 +1347,10 @@ theorem verify_true_leaf_query_cached_in_largerCache
 end XmssSecurity.Concrete.CacheReplay
 end
 
-end
-
--- XmssSecurity/Proof/CappedDetailedQueryPresence.lean
-section
-
 @[expose] public section
 
 /-!
-# A verified forgery's leaf input is cached
+## A verified forgery's leaf input is cached
 
 In every execution of `detailedGameWithCache` whose forgery verifies, the forgery's digest decodes
 to an encoding and the final cache holds the leaf input of the endpoints recovered from the forged
@@ -1685,40 +1383,12 @@ theorem capped_detailed_execution_verified_leaf_cached
             encoding execution.1.forgery.signature.chainValue)) = some output := by
   have hparameter :=
     (capped_detailed_execution_key_components_consistent adversary execution hmem).1
-  unfold detailedGameWithCache detailedGameCore at hmem
-  rw [simulateQ_bind, StateT.run_bind, mem_support_bind_iff] at hmem
-  obtain ⟨⟨⟨publicKey, secretKey⟩, keyCache⟩, _hkeygen, hrest⟩ := hmem
-  unfold detailedGameAfterKeygen at hrest
-  simp only at hrest
-  rw [simulateQ_bind, StateT.run_bind, mem_support_bind_iff] at hrest
-  obtain ⟨⟨⟨forgery, signingLog⟩, adversaryCache⟩, _hadversary, hverifyRest⟩ := hrest
-  rw [simulateQ_bind, StateT.run_bind, mem_support_bind_iff] at hverifyRest
-  obtain ⟨⟨verified, finalCache⟩, hverify, hfinal⟩ := hverifyRest
-  simp only [simulateQ_pure, StateT.run_pure, support_pure,
-    Set.mem_singleton_iff] at hfinal
-  cases hfinal
-  simp only at hparameter hverified ⊢
-  subst verified
-  have hroute :
-      simulateQ romImpl
-          (Concrete.scheme.verify publicKey forgery.leafIndex forgery.message forgery.signature) =
-        simulateQ (randomOracle : QueryImpl HashSpec (StateT (QueryCache HashSpec) ProbComp))
-          (Concrete.verify publicKey forgery.leafIndex forgery.message forgery.signature :
-            OracleComp HashSpec Bool) := by
-    simp only [Concrete.scheme, romImpl]
-    change simulateQ (unifFwdImpl HashSpec +
-      (randomOracle : QueryImpl HashSpec (StateT (QueryCache HashSpec) ProbComp)))
-      (liftM (Concrete.verify publicKey forgery.leafIndex forgery.message forgery.signature :
-        OracleComp HashSpec Bool)) = _
-    exact QueryImpl.simulateQ_add_liftM_right (unifFwdImpl HashSpec)
-      (randomOracle : QueryImpl HashSpec (StateT (QueryCache HashSpec) ProbComp))
-      (Concrete.verify publicKey forgery.leafIndex forgery.message forgery.signature :
-        OracleComp HashSpec Bool)
-  rw [hroute] at hverify
+  obtain ⟨adversaryCache, hverify⟩ := capped_detailed_execution_verify_mem adversary execution hmem
+  rw [hverified] at hverify
   rw [← hparameter]
-  exact Concrete.CacheReplay.verify_true_leaf_query_cached_in_largerCache publicKey
-    forgery.leafIndex forgery.message forgery.signature adversaryCache finalCache finalCache
-    hverify le_rfl
+  exact Concrete.CacheReplay.verify_true_leaf_query_cached_in_largerCache execution.1.publicKey
+    execution.1.forgery.leafIndex execution.1.forgery.message execution.1.forgery.signature
+    adversaryCache execution.2 execution.2 hverify le_rfl
 
 theorem capped_detailed_execution_verified_leaf_cached_as
     (adversary : Adversary)
@@ -1749,19 +1419,14 @@ theorem capped_detailed_execution_verified_leaf_cached_as
 end XmssSecurity
 end
 
-end
-
--- XmssSecurity/Proof/MerkleQueryPresence.lean
-section
-
 @[expose] public section
 
 /-!
-# Merkle queries cached by key generation
+## Merkle queries cached by key generation
 
-A lazy random-oracle run of a bottom tree caches the Merkle input of every node inside it, so key
-generation caches, at every Merkle address of the bottom forest (level `ℓ`, node below
-`2^(2h - ℓ - 1)`), the input made of the two replayed children
+A lazy random-oracle run of a tree caches the Merkle input of every node inside it, so key
+generation caches, at every Merkle address of the tree (level `ℓ`, node below
+`2^(h - ℓ - 1)`), the input made of the two replayed children
 (`Concrete.keygen_cache_has_merkleInput`). That input is the only one cached at the address
 (`Concrete.keygen_cache_merkleInput_eq_none_of_ne_in_largerCache`), and the replayed children are
 the same in every larger cache (`Concrete.keygen_merkleChildren_eq_of_cache_le`).
@@ -1840,7 +1505,7 @@ theorem treeNode_merkle_query_cached_in_largerCache
         refine ⟨output, ?_⟩
         rw [hleftEval, hrightEval]
         exact hcached
-      · have htargetLt : targetLevel.val < levels := by
+      · have _ : targetLevel.val < levels := by
           unfold MerkleAddressInSubtree at hcontains
           omega
         have hleftLe : leftCache ≤ resultCache :=
@@ -1886,13 +1551,12 @@ theorem treeNode_merkle_query_cached_in_largerCache
 
 theorem rootTree_merkle_query_cached
     (parameter : PublicParameter) (secret : LeafIndex → ChainIndex → Digest)
-    (topSecret : TopIndex → ChainIndex → Digest) (topBase : TopIndex → Randomness)
     (targetLevel : MerkleLevel) (targetNode : MerkleNode)
-    (hnode : targetNode.val < 2 ^ (2 * treeHeight - (targetLevel.val + 1)))
-    (root : Digest × (TopIndex → Option (Randomness × Encoding))) (cache largerCache : QueryCache HashSpec)
+    (hnode : targetNode.val < 2 ^ (treeHeight - (targetLevel.val + 1)))
+    (root : Digest) (cache largerCache : QueryCache HashSpec)
     (hmem : (root, cache) ∈ support
       ((simulateQ randomOracle
-        (Concrete.honestKeygen parameter secret topSecret (fun key _ => pure (topBase key)) :
+        (Concrete.honestKeygen parameter secret :
           OracleComp HashSpec _)).run ∅))
     (hle : cache ≤ largerCache) :
     ∃ output, cache
@@ -1902,23 +1566,14 @@ theorem rootTree_merkle_query_cached
         (treeNode largerCache parameter secret targetLevel.val
           (Concrete.childNode targetNode true))) = some output := by
   have hlevel := targetLevel.isLt
-  have hpow : 0 < 2 ^ (treeHeight - (targetLevel.val + 1)) := pow_pos (by omega) _
-  have hkey : targetNode.val / 2 ^ (treeHeight - (targetLevel.val + 1)) < topLifetime := by
-    rw [Nat.div_lt_iff_lt_mul hpow, topLifetime, ← pow_add]
-    convert hnode using 2
-    simp only [treeHeight] at hlevel ⊢
-    omega
-  let key : TopIndex := ⟨_, hkey⟩
   obtain ⟨beforeCache, afterCache, digest, htree, hafter⟩ :=
-    honestKeygen_runsBelow_bottomTree parameter secret topSecret _ ∅ cache root hmem key
+    honestKeygen_runsBelow_rootTree parameter secret ∅ cache root hmem
   apply treeNode_merkle_query_cached_in_largerCache parameter secret targetLevel targetNode
-    treeHeight (Concrete.bottomRootNode key) le_rfl (treeSubtreeValid_bottomRootNode key) ?_
+    treeHeight Concrete.rootNode le_rfl treeSubtreeValid_rootNode ?_
     beforeCache afterCache largerCache digest htree (hafter.trans hle) |>.imp fun _ h => hafter h
   refine ⟨hlevel, ?_, ?_⟩
-  · exact Nat.div_mul_le_self _ _
-  · simp only [Concrete.bottomRootNode, key]
-    rw [add_mul, one_mul]
-    exact Nat.lt_div_mul_add hpow
+  · simp [Concrete.rootNode]
+  · simpa [Concrete.rootNode] using hnode
 
 end XmssSecurity.Concrete.CacheReplay
 
@@ -1930,17 +1585,17 @@ theorem Concrete.keygen_cache_has_merkleInput_in_largerCache
       ((simulateQ romImpl Concrete.keygen).run ∅))
     (largerCache : QueryCache HashSpec) (hle : keyResult.2 ≤ largerCache)
     (level : MerkleLevel) (node : MerkleNode)
-    (hnode : node.val < 2 ^ (2 * treeHeight - (level.val + 1))) :
+    (hnode : node.val < 2 ^ (treeHeight - (level.val + 1))) :
     ∃ output, keyResult.2
       (Concrete.CacheView.merkleInput keyResult.1.2.parameter level node
         (Concrete.CacheReplay.treeNode largerCache keyResult.1.2.parameter
           keyResult.1.2.chainStart level.val (Concrete.childNode node false))
         (Concrete.CacheReplay.treeNode largerCache keyResult.1.2.parameter
           keyResult.1.2.chainStart level.val (Concrete.childNode node true))) = some output := by
-  obtain ⟨parameter, secret, topSecret, topBase, root, hkey, hroot⟩ :=
+  obtain ⟨parameter, secret, root, hkey, hroot⟩ :=
     Concrete.keygen_support_rootTree keyResult hmem
   rw [hkey]
-  exact Concrete.CacheReplay.rootTree_merkle_query_cached parameter secret topSecret topBase level node hnode
+  exact Concrete.CacheReplay.rootTree_merkle_query_cached parameter secret level node hnode
     root keyResult.2 largerCache hroot hle
 
 theorem Concrete.keygen_cache_has_merkleInput
@@ -1948,7 +1603,7 @@ theorem Concrete.keygen_cache_has_merkleInput
     (hmem : keyResult ∈ support
       ((simulateQ romImpl Concrete.keygen).run ∅))
     (level : MerkleLevel) (node : MerkleNode)
-    (hnode : node.val < 2 ^ (2 * treeHeight - (level.val + 1))) :
+    (hnode : node.val < 2 ^ (treeHeight - (level.val + 1))) :
     ∃ output, keyResult.2
       (Concrete.CacheView.merkleInput keyResult.1.2.parameter level node
         (Concrete.CacheReplay.treeNode keyResult.2 keyResult.1.2.parameter
@@ -1964,7 +1619,7 @@ theorem Concrete.keygen_cache_merkleInput_eq_none_of_ne_in_largerCache
       ((simulateQ romImpl Concrete.keygen).run ∅))
     (largerCache : QueryCache HashSpec) (hle : keyResult.2 ≤ largerCache)
     (level : MerkleLevel) (node : MerkleNode)
-    (hnode : node.val < 2 ^ (2 * treeHeight - (level.val + 1)))
+    (hnode : node.val < 2 ^ (treeHeight - (level.val + 1)))
     (left right : Digest)
     (hne : (left, right) ≠
       (Concrete.CacheReplay.treeNode largerCache keyResult.1.2.parameter
@@ -2001,7 +1656,7 @@ theorem Concrete.keygen_merkleChildren_eq_of_cache_le
       ((simulateQ romImpl Concrete.keygen).run ∅))
     (largerCache : QueryCache HashSpec) (hle : keyResult.2 ≤ largerCache)
     (level : MerkleLevel) (node : MerkleNode)
-    (hnode : node.val < 2 ^ (2 * treeHeight - (level.val + 1))) :
+    (hnode : node.val < 2 ^ (treeHeight - (level.val + 1))) :
     (Concrete.CacheReplay.treeNode keyResult.2 keyResult.1.2.parameter
         keyResult.1.2.chainStart level.val (Concrete.childNode node false),
       Concrete.CacheReplay.treeNode keyResult.2 keyResult.1.2.parameter
@@ -2034,19 +1689,14 @@ theorem Concrete.keygen_merkleChildren_eq_of_cache_le
 end XmssSecurity
 end
 
-end
-
--- XmssSecurity/Proof/MerkleVerificationQueryPresence.lean
-section
-
 @[expose] public section
 
 /-!
-# The bottom tree's queries in a successful verification
+## The tree's queries in a successful verification
 
 A successful verification splits into runs after its message digest, its recovered endpoints and its
 leaf (`VerifiedDigestRun`, `VerifiedEndpointsRun`, `VerifiedLeafRun`), and then its authentication
-path's run up to the bottom root (`VerifiedAuthenticationRootRun`). That path caches, at every
+path's run up to the root (`VerifiedAuthenticationRootRun`). That path caches, at every
 level, the Merkle input of the node the forged path ascends to from the recovered leaf, as a larger
 cache replays it (`verify_true_merkle_query_cached_as_in_largerCache`).
 -/
@@ -2077,7 +1727,7 @@ def authenticationRootComputation (parameter : PublicParameter) (leafIndex : Lea
 def verificationAfterLeafRoot (publicKey : PublicKey) (leafIndex : LeafIndex)
     (signature : Signature) (leaf : Digest) : OracleComp HashSpec Bool := do
   let root ← authenticationRootComputation publicKey.parameter leafIndex signature treeHeight leaf
-  Concrete.verifyTop publicKey (topKeyOf leafIndex) root signature.top
+  return decide (root = publicKey.root)
 
 theorem verificationAfterLeafRoot_eq (publicKey : PublicKey) (leafIndex : LeafIndex)
     (signature : Signature) (leaf : Digest) :
@@ -2232,7 +1882,7 @@ theorem authenticationRootRun_of_verifyAfterLeaf
   rw [simulateQ_bind, StateT.run_bind, mem_support_bind_iff] at hmem'
   obtain ⟨⟨root, rootCache⟩, hroot, hresult⟩ := hmem'
   exact ⟨rootCache, root, hroot,
-    randomOracle_cache_le (Concrete.verifyTop publicKey (topKeyOf leafIndex) root signature.top :
+    randomOracle_cache_le (pure (decide (root = publicKey.root)) :
       OracleComp HashSpec Bool) rootCache (true, resultCache) hresult⟩
 
 inductive VerifiedAuthenticationRootRun
@@ -2408,509 +2058,18 @@ theorem verify_true_merkle_query_cached_as_in_largerCache
 end XmssSecurity.Concrete.CacheReplay
 end
 
-end
-
--- XmssSecurity/Proof/TopKeygenQueryBound.lean
-section
-
 @[expose] public section
 
 /-!
-# Key generation queries each top chain, leaf and Merkle address at most once
+## Key generation's cache, by chain key
 
-Only the top tree queries those addresses: the bottom trees query bottom domains, and the top grinding
-only top message digests. The top tree queries each such address at most once.
+The facts of `TreeQueryBound`, `KeygenCache` and `QueryPresence` about a leaf index, read at the
+chain key lane 1's tables name it by.
 -/
 
 open OracleComp OracleSpec
 
 namespace XmssSecurity
-
--- The top tree is fully concrete at `treeHeight`; keep elaboration from unfolding it.
-attribute [local irreducible] Concrete.topTreeNode
-
-def TopCovers (levels : Nat) (node : TopNode) (key : TopIndex) : Prop :=
-  node.val * 2 ^ levels ≤ key.val ∧ key.val < (node.val + 1) * 2 ^ levels
-
-instance (levels : Nat) (node : TopNode) (key : TopIndex) :
-    Decidable (TopCovers levels node key) := by
-  unfold TopCovers
-  infer_instance
-
-def TopSubtreeValid (levels : Nat) (node : TopNode) : Prop :=
-  (node.val + 1) * 2 ^ levels ≤ topLifetime
-
-theorem topChildNode_subtreeValid (levels : Nat) (node : TopNode)
-    (right : Bool) (hvalid : TopSubtreeValid (levels + 1) node) :
-    TopSubtreeValid levels (Concrete.topChildNode node right) := by
-  unfold TopSubtreeValid
-  rw [Concrete.CacheReplay.topChildNode_val levels node right hvalid]
-  unfold TopSubtreeValid at hvalid
-  rw [pow_succ] at hvalid
-  have hpow : 0 < 2 ^ levels := pow_pos (by omega) _
-  split <;> nlinarith
-
-theorem topCovers_children_sum (levels : Nat) (node : TopNode) (key : TopIndex)
-    (hvalid : TopSubtreeValid (levels + 1) node) :
-    (if TopCovers levels (Concrete.topChildNode node false) key then 1 else 0) +
-        (if TopCovers levels (Concrete.topChildNode node true) key then 1 else 0) =
-      if TopCovers (levels + 1) node key then 1 else 0 := by
-  by_cases hleft : TopCovers levels (Concrete.topChildNode node false) key
-  <;> by_cases hright : TopCovers levels (Concrete.topChildNode node true) key
-  <;> by_cases hparent : TopCovers (levels + 1) node key
-  <;> simp only [hleft, hright, hparent, ↓reduceIte]
-  all_goals
-    unfold TopCovers at hleft hright hparent
-    simp only [Concrete.CacheReplay.topChildNode_val levels node false hvalid,
-      Concrete.CacheReplay.topChildNode_val levels node true hvalid,
-      Bool.false_eq_true, ↓reduceIte] at hleft hright
-    rw [pow_succ] at hparent
-    have hpow : 0 < 2 ^ levels := pow_pos (by omega) _
-    ring_nf at hleft hright hparent
-    omega
-
-theorem topCovers_zero_iff (node : TopNode) (key : TopIndex) :
-    TopCovers 0 node key ↔ node = key := by
-  constructor
-  · intro h
-    apply Fin.ext
-    unfold TopCovers at h
-    simp only [pow_zero, mul_one] at h
-    omega
-  · rintro rfl
-    unfold TopCovers
-    simp
-
-theorem topSubtreeValid_mono {small large : Nat} {node : TopNode}
-    (hle : small ≤ large) (hvalid : TopSubtreeValid large node) :
-    TopSubtreeValid small node := by
-  unfold TopSubtreeValid at hvalid ⊢
-  have hpow : 2 ^ small ≤ 2 ^ large := Nat.pow_le_pow_right (by omega) hle
-  nlinarith
-
-/-! ### Top chains and leaves -/
-
-theorem Concrete.topChainWalk_queryBound_zero_of_avoids
-    (parameter : PublicParameter) (key : TopIndex) (chain : ChainIndex)
-    (position steps : Nat) (value : Digest) (targetDomain : HashDomain)
-    (havoid : ∀ offset, offset < steps →
-      ∀ hvalid : position + offset < chainLength - 1,
-        HashDomain.topChain key chain ⟨position + offset, hvalid⟩ ≠ targetDomain) :
-    (Concrete.topChainWalk parameter key chain position steps value :
-      OracleComp HashSpec Digest).IsQueryBoundP
-        (AtHashAddress parameter targetDomain) 0 := by
-  induction steps with
-  | zero => simp [Concrete.topChainWalk]
-  | succ steps ih =>
-      rw [Concrete.topChainWalk]
-      refine OracleComp.isQueryBoundP_bind (m := 0)
-        (ih fun offset hoffset => havoid offset (by omega)) ?_
-      intro previous _
-      split
-      · exact Concrete.tweakableHash_queryBound_atOtherAddress parameter targetDomain
-          (.topChain key chain ⟨position + steps, by assumption⟩)
-          (Concrete.digestBytes previous) (havoid steps (by omega) _)
-      · simp
-
-theorem Concrete.topChainWalk_queryBound_atAddress
-    (parameter : PublicParameter) (key : TopIndex) (chain : ChainIndex)
-    (position steps : Nat) (value : Digest) (targetDomain : HashDomain) :
-    (Concrete.topChainWalk parameter key chain position steps value :
-      OracleComp HashSpec Digest).IsQueryBoundP
-        (AtHashAddress parameter targetDomain) 1 := by
-  induction steps with
-  | zero => simp [Concrete.topChainWalk]
-  | succ steps ih =>
-      rw [Concrete.topChainWalk]
-      split
-      · rename_i hposition
-        let calledDomain : HashDomain :=
-          .topChain key chain ⟨position + steps, hposition⟩
-        by_cases heq : calledDomain = targetDomain
-        · subst targetDomain
-          have hprefix :
-              (Concrete.topChainWalk parameter key chain position steps value :
-                OracleComp HashSpec Digest).IsQueryBoundP
-                  (AtHashAddress parameter calledDomain) 0 := by
-            apply Concrete.topChainWalk_queryBound_zero_of_avoids
-            intro offset hoffset hvalid hsame
-            simp only [calledDomain, HashDomain.topChain.injEq, Fin.mk.injEq] at hsame
-            omega
-          refine OracleComp.isQueryBoundP_bind (m := 1) hprefix ?_
-          intro previous _
-          exact Concrete.tweakableHash_queryBound_atAddress parameter calledDomain
-            (Concrete.digestBytes previous)
-        · refine OracleComp.isQueryBoundP_bind (m := 0) ih ?_
-          intro previous _
-          exact Concrete.tweakableHash_queryBound_atOtherAddress parameter targetDomain
-            calledDomain (Concrete.digestBytes previous) heq
-      · refine OracleComp.isQueryBoundP_bind (m := 0) ih ?_
-        intro previous _
-        simp
-
-/-- A top leaf queries the top chain addresses of its own key only, each at most once. -/
-theorem Concrete.topLeafAt_queryBound_chainAddress
-    (parameter : PublicParameter) (topSecret : TopIndex → ChainIndex → Digest)
-    (key targetKey : TopIndex) (targetChain : ChainIndex) (targetStep : ChainStep) :
-    (Concrete.topLeafAt parameter topSecret key : OracleComp HashSpec Digest).IsQueryBoundP
-      (AtHashAddress parameter (.topChain targetKey targetChain targetStep))
-      (if key = targetKey then 1 else 0) := by
-  have hleaf (endpoints : ChainIndex → Digest) :
-      (Concrete.topLeafHash parameter key endpoints : OracleComp HashSpec Digest).IsQueryBoundP
-        (AtHashAddress parameter (.topChain targetKey targetChain targetStep)) 0 :=
-    Concrete.tweakableHash_queryBound_atOtherAddress parameter
-      (.topChain targetKey targetChain targetStep) (.topLeaf key)
-      (Concrete.leafPayload endpoints) (by simp)
-  rw [Concrete.topLeafAt]
-  by_cases hkey : key = targetKey
-  · subst targetKey
-    rw [ite_eq_left rfl]
-    refine OracleComp.isQueryBoundP_bind (m := 0) ?_ fun endpoints _ => hleaf endpoints
-    rw [Concrete.topOneTimePublicKey]
-    apply Concrete.sequenceFin_queryBound_one _ _ targetChain
-    · exact Concrete.topChainWalk_queryBound_atAddress parameter key targetChain 0
-        (chainLength - 1) (topSecret key targetChain) _
-    · intro chain hchain
-      apply Concrete.topChainWalk_queryBound_zero_of_avoids
-      intro offset _ hvalid heq
-      simp only [HashDomain.topChain.injEq] at heq
-      exact hchain heq.2.1
-  · rw [ite_eq_right hkey]
-    refine OracleComp.isQueryBoundP_bind (m := 0) ?_ fun endpoints _ => hleaf endpoints
-    rw [Concrete.topOneTimePublicKey]
-    refine Concrete.sequenceFin_queryBound_zero _ _ fun chain => ?_
-    apply Concrete.topChainWalk_queryBound_zero_of_avoids
-    intro offset _ hvalid heq
-    simp only [HashDomain.topChain.injEq] at heq
-    exact hkey heq.1
-
-/-- A top leaf queries its own leaf address once and no other top leaf address. -/
-theorem Concrete.topLeafAt_queryBound_leafAddress
-    (parameter : PublicParameter) (topSecret : TopIndex → ChainIndex → Digest)
-    (key targetKey : TopIndex) :
-    (Concrete.topLeafAt parameter topSecret key : OracleComp HashSpec Digest).IsQueryBoundP
-      (AtHashAddress parameter (.topLeaf targetKey)) (if key = targetKey then 1 else 0) := by
-  have hchains : (Concrete.topOneTimePublicKey parameter topSecret key :
-      OracleComp HashSpec (ChainIndex → Digest)).IsQueryBoundP
-        (AtHashAddress parameter (.topLeaf targetKey)) 0 := by
-    rw [Concrete.topOneTimePublicKey]
-    refine Concrete.sequenceFin_queryBound_zero _ _ fun chain => ?_
-    apply Concrete.topChainWalk_queryBound_zero_of_avoids
-    intro offset _ hvalid heq
-    cases heq
-  rw [Concrete.topLeafAt]
-  by_cases hkey : key = targetKey
-  · subst targetKey
-    rw [ite_eq_left rfl]
-    exact OracleComp.isQueryBoundP_bind (n := 0) (m := 1) hchains fun endpoints _ =>
-      Concrete.tweakableHash_queryBound_atAddress parameter (.topLeaf key)
-        (Concrete.leafPayload endpoints)
-  · rw [ite_eq_right hkey]
-    exact OracleComp.isQueryBoundP_bind (n := 0) (m := 0) hchains fun endpoints _ =>
-      Concrete.tweakableHash_queryBound_atOtherAddress parameter (.topLeaf targetKey)
-        (.topLeaf key) (Concrete.leafPayload endpoints) (by simpa using hkey)
-
-theorem Concrete.topLeafAt_queryBound_zero_merkleAddress
-    (parameter : PublicParameter) (topSecret : TopIndex → ChainIndex → Digest)
-    (key : TopIndex) (targetLevel : MerkleLevel) (targetNode : TopNode) :
-    (Concrete.topLeafAt parameter topSecret key : OracleComp HashSpec Digest).IsQueryBoundP
-      (AtHashAddress parameter (.topMerkle targetLevel targetNode)) 0 := by
-  rw [Concrete.topLeafAt]
-  refine OracleComp.isQueryBoundP_bind (m := 0) ?_ ?_
-  · rw [Concrete.topOneTimePublicKey]
-    refine Concrete.sequenceFin_queryBound_zero _ _ fun chain => ?_
-    apply Concrete.topChainWalk_queryBound_zero_of_avoids
-    intro offset _ hvalid heq
-    cases heq
-  · intro endpoints _
-    exact Concrete.tweakableHash_queryBound_atOtherAddress parameter _ (.topLeaf key)
-      (Concrete.leafPayload endpoints) (by simp)
-
-/-! ### The top tree -/
-
-/-- The top tree queries a top chain or leaf address of the keys it covers, at most once. -/
-theorem Concrete.topTreeNode_queryBound_keyAddress
-    (parameter : PublicParameter) (topSecret : TopIndex → ChainIndex → Digest)
-    (targetKey : TopIndex) (target : HashDomain)
-    (hleaf : ∀ key, (Concrete.topLeafAt parameter topSecret key :
-      OracleComp HashSpec Digest).IsQueryBoundP (AtHashAddress parameter target)
-        (if key = targetKey then 1 else 0))
-    (hmerkle : ∀ level node, HashDomain.topMerkle level node ≠ target)
-    (levels : Nat) (node : TopNode) (hlevels : levels ≤ treeHeight)
-    (hvalid : TopSubtreeValid levels node) :
-    (Concrete.topTreeNode parameter topSecret levels node :
-      OracleComp HashSpec Digest).IsQueryBoundP (AtHashAddress parameter target)
-        (if TopCovers levels node targetKey then 1 else 0) := by
-  induction levels generalizing node with
-  | zero =>
-      rw [Concrete.topTreeNode]
-      simpa only [topCovers_zero_iff] using hleaf node
-  | succ levels ih =>
-      have hlevel : levels < treeHeight := Nat.lt_of_succ_le hlevels
-      have hleft := ih (Concrete.topChildNode node false) (Nat.le_of_succ_le hlevels)
-        (topChildNode_subtreeValid levels node false hvalid)
-      have hright := ih (Concrete.topChildNode node true) (Nat.le_of_succ_le hlevels)
-        (topChildNode_subtreeValid levels node true hvalid)
-      rw [Concrete.topTreeNode, ← topCovers_children_sum levels node targetKey hvalid]
-      refine OracleComp.isQueryBoundP_bind hleft fun left _ => ?_
-      refine (OracleComp.isQueryBoundP_bind (m := 0) hright fun right _ => ?_).mono (by omega)
-      simp only [hlevel, ↓reduceDIte]
-      exact Concrete.tweakableHash_queryBound_atOtherAddress parameter target
-        (.topMerkle ⟨levels, hlevel⟩ node) (Concrete.nodePayload left right) (hmerkle _ _)
-
-def TopMerkleInSubtree (targetLevel : MerkleLevel) (targetNode : TopNode)
-    (levels : Nat) (node : TopNode) : Prop :=
-  targetLevel.val < levels ∧ TopCovers (levels - (targetLevel.val + 1)) node targetNode
-
-instance (targetLevel : MerkleLevel) (targetNode : TopNode) (levels : Nat) (node : TopNode) :
-    Decidable (TopMerkleInSubtree targetLevel targetNode levels node) := by
-  unfold TopMerkleInSubtree
-  infer_instance
-
-theorem topMerkleInSubtree_step_sum
-    (targetLevel : MerkleLevel) (targetNode : TopNode)
-    (levels : Nat) (node : TopNode) (hlevel : levels < treeHeight)
-    (hvalid : TopSubtreeValid (levels + 1) node) :
-    (if TopMerkleInSubtree targetLevel targetNode levels
-          (Concrete.topChildNode node false) then 1 else 0) +
-        ((if TopMerkleInSubtree targetLevel targetNode levels
-          (Concrete.topChildNode node true) then 1 else 0) +
-          if HashDomain.topMerkle ⟨levels, hlevel⟩ node =
-            .topMerkle targetLevel targetNode then 1 else 0) =
-      if TopMerkleInSubtree targetLevel targetNode (levels + 1) node then 1 else 0 := by
-  by_cases hlt : targetLevel.val < levels
-  · have hparentLt : targetLevel.val < levels + 1 := by omega
-    have hexponent : levels + 1 - (targetLevel.val + 1) =
-        (levels - (targetLevel.val + 1)) + 1 := by omega
-    have hsmall : (levels - (targetLevel.val + 1)) + 1 ≤ levels + 1 := by omega
-    have hpartition := topCovers_children_sum
-      (levels - (targetLevel.val + 1)) node targetNode
-      (topSubtreeValid_mono hsmall hvalid)
-    have hdomain : HashDomain.topMerkle ⟨levels, hlevel⟩ node ≠
-        .topMerkle targetLevel targetNode := by
-      intro heq
-      have hlevelEq := congrArg Fin.val (HashDomain.topMerkle.inj heq).1
-      simp only at hlevelEq
-      omega
-    unfold TopMerkleInSubtree
-    simp only [hlt, hparentLt, true_and, hdomain, ite_false, add_zero]
-    rw [hexponent]
-    exact hpartition
-  · by_cases heq : targetLevel.val = levels
-    · have hlevelEq : targetLevel = ⟨levels, hlevel⟩ := by
-        apply Fin.ext
-        exact heq
-      subst targetLevel
-      simp only [TopMerkleInSubtree, lt_self_iff_false, false_and, ite_false,
-        Nat.lt_succ_self, true_and, Nat.sub_self, topCovers_zero_iff,
-        HashDomain.topMerkle.injEq]
-      simp
-    · have habove : levels < targetLevel.val := by omega
-      have hnotParent : ¬targetLevel.val < levels + 1 := by omega
-      have hdomain : HashDomain.topMerkle ⟨levels, hlevel⟩ node ≠
-          .topMerkle targetLevel targetNode := by
-        intro hsame
-        have hlevelEq := congrArg Fin.val (HashDomain.topMerkle.inj hsame).1
-        simp only at hlevelEq
-        omega
-      simp [TopMerkleInSubtree, hlt, hnotParent, hdomain]
-
-theorem Concrete.topTreeNode_queryBound_merkleAddress
-    (parameter : PublicParameter) (topSecret : TopIndex → ChainIndex → Digest)
-    (targetLevel : MerkleLevel) (targetNode : TopNode)
-    (levels : Nat) (node : TopNode)
-    (hlevels : levels ≤ treeHeight) (hvalid : TopSubtreeValid levels node) :
-    (Concrete.topTreeNode parameter topSecret levels node :
-      OracleComp HashSpec Digest).IsQueryBoundP
-        (AtHashAddress parameter (.topMerkle targetLevel targetNode))
-        (if TopMerkleInSubtree targetLevel targetNode levels node then 1 else 0) := by
-  induction levels generalizing node with
-  | zero =>
-      rw [Concrete.topTreeNode]
-      simpa [TopMerkleInSubtree] using
-        Concrete.topLeafAt_queryBound_zero_merkleAddress parameter topSecret node
-          targetLevel targetNode
-  | succ levels ih =>
-      have hlevel : levels < treeHeight := Nat.lt_of_succ_le hlevels
-      have hleft := ih (Concrete.topChildNode node false) (Nat.le_of_succ_le hlevels)
-        (topChildNode_subtreeValid levels node false hvalid)
-      have hright := ih (Concrete.topChildNode node true) (Nat.le_of_succ_le hlevels)
-        (topChildNode_subtreeValid levels node true hvalid)
-      rw [Concrete.topTreeNode,
-        ← topMerkleInSubtree_step_sum targetLevel targetNode levels node hlevel hvalid]
-      refine OracleComp.isQueryBoundP_bind hleft fun left _ => ?_
-      refine OracleComp.isQueryBoundP_bind hright fun right _ => ?_
-      simp only [hlevel, ↓reduceDIte]
-      by_cases heq : HashDomain.topMerkle ⟨levels, hlevel⟩ node =
-          .topMerkle targetLevel targetNode
-      · simp only [heq, ite_eq_left]
-        obtain ⟨hlevelEq, hnodeEq⟩ := HashDomain.topMerkle.inj heq
-        subst targetLevel
-        subst targetNode
-        exact Concrete.tweakableHash_queryBound_atAddress parameter
-          (.topMerkle ⟨levels, hlevel⟩ node) (Concrete.nodePayload left right)
-      · simp only [heq, ite_false]
-        exact Concrete.tweakableHash_queryBound_atOtherAddress parameter
-          (.topMerkle targetLevel targetNode) (.topMerkle ⟨levels, hlevel⟩ node)
-          (Concrete.nodePayload left right) heq
-
-/-- The top tree queries no top message digest address. -/
-theorem Concrete.topTreeNode_queryBound_zero_topEncoding
-    (parameter : PublicParameter) (topSecret : TopIndex → ChainIndex → Digest)
-    (key : TopIndex) (levels : Nat) (node : TopNode) :
-    (Concrete.topTreeNode parameter topSecret levels node :
-      OracleComp HashSpec Digest).IsQueryBoundP (AtHashAddress parameter (.topEncoding key)) 0 := by
-  induction levels generalizing node with
-  | zero =>
-      rw [Concrete.topTreeNode, Concrete.topLeafAt]
-      refine OracleComp.isQueryBoundP_bind (m := 0) ?_ fun endpoints _ =>
-        Concrete.tweakableHash_queryBound_atOtherAddress parameter _ (.topLeaf node)
-          (Concrete.leafPayload endpoints) (by simp)
-      rw [Concrete.topOneTimePublicKey]
-      refine Concrete.sequenceFin_queryBound_zero _ _ fun chain => ?_
-      apply Concrete.topChainWalk_queryBound_zero_of_avoids
-      intro offset _ hvalid heq
-      cases heq
-  | succ levels ih =>
-      rw [Concrete.topTreeNode]
-      refine OracleComp.isQueryBoundP_bind (m := 0) (ih _) fun left _ => ?_
-      refine OracleComp.isQueryBoundP_bind (m := 0) (ih _) fun right _ => ?_
-      split
-      · exact Concrete.tweakableHash_queryBound_atOtherAddress parameter _ _ _ (by simp)
-      · simp
-
-/-! ### Key generation -/
-
-theorem Concrete.topSignFrom_queryBound_zero_of_not_encoding
-    (parameter : PublicParameter) (target : HashDomain)
-    (htarget : ∀ key, HashDomain.topEncoding key ≠ target)
-    (key : TopIndex) (root : Digest) (base : Randomness) (attempts trial : Nat) :
-    (Concrete.topSignFrom parameter key root base attempts trial :
-      OracleComp HashSpec (Option (Randomness × Encoding))).IsQueryBoundP
-        (AtHashAddress parameter target) 0 := by
-  induction attempts generalizing trial with
-  | zero => simp [Concrete.topSignFrom]
-  | succ attempts ih =>
-      rw [Concrete.topSignFrom]
-      refine OracleComp.isQueryBoundP_bind (m := 0)
-        (Concrete.tweakableHash_queryBound_atOtherAddress parameter target _ _ (htarget key)) ?_
-      intro digest _
-      split
-      · simp
-      · exact ih _
-
-/-- Key generation's honest computation queries a top chain, leaf or Merkle address only in its
-top tree. -/
-theorem Concrete.honestKeygen_queryBound_of_topTree
-    (parameter : PublicParameter) (secret : LeafIndex → ChainIndex → Digest)
-    (topSecret : TopIndex → ChainIndex → Digest) (topBase : TopIndex → Randomness)
-    (target : HashDomain) (htop : target.isTop = true)
-    (htarget : ∀ key, HashDomain.topEncoding key ≠ target) (n : Nat)
-    (htree : (Concrete.topTreeNode parameter topSecret treeHeight Concrete.rootNode :
-      OracleComp HashSpec Digest).IsQueryBoundP (AtHashAddress parameter target) n) :
-    (Concrete.honestKeygen parameter secret topSecret (fun key _ => pure (topBase key)) :
-      OracleComp HashSpec _).IsQueryBoundP (AtHashAddress parameter target) n := by
-  have hbottom : RejectsBottomTree parameter (AtHashAddress parameter target) := by
-    intro domain payload hdomain _ hat
-    rw [atHashAddress_tweakableHashInput_iff] at hat
-    subst hat
-    simp [hdomain] at htop
-  unfold Concrete.honestKeygen
-  refine OracleComp.IsQueryBoundP.mono (n := 0 + (n + 0))
-    (OracleComp.isQueryBoundP_bind
-      (Concrete.sequenceFin_queryBound_zero _ _ fun key => ?_) fun _ _ =>
-      OracleComp.isQueryBoundP_bind htree fun _ _ => OracleComp.isQueryBoundP_pure _ _ _)
-    (by omega)
-  exact OracleComp.isQueryBoundP_bind (m := 0)
-    (Concrete.treeNode_queryBound_zero_of_rejectsBottomTree parameter _ hbottom secret _ _)
-    fun root _ => OracleComp.isQueryBoundP_bind (m := 0) (by simp) fun base _ =>
-      Concrete.topSignFrom_queryBound_zero_of_not_encoding parameter target htarget key root base
-        _ 0
-
-theorem topSubtreeValid_rootNode : TopSubtreeValid treeHeight Concrete.rootNode := by
-  simp [TopSubtreeValid, Concrete.rootNode, topLifetime]
-
-theorem Concrete.honestKeygen_queryBound_topChainAddress
-    (parameter : PublicParameter) (secret : LeafIndex → ChainIndex → Digest)
-    (topSecret : TopIndex → ChainIndex → Digest) (topBase : TopIndex → Randomness)
-    (key : TopIndex) (chain : ChainIndex) (step : ChainStep) :
-    (Concrete.honestKeygen parameter secret topSecret (fun key _ => pure (topBase key)) :
-      OracleComp HashSpec _).IsQueryBoundP (AtHashAddress parameter (.topChain key chain step)) 1 :=
-  Concrete.honestKeygen_queryBound_of_topTree parameter secret topSecret topBase _ rfl
-    (by simp) 1 ((Concrete.topTreeNode_queryBound_keyAddress parameter topSecret key _
-      (fun leafKey => Concrete.topLeafAt_queryBound_chainAddress parameter topSecret leafKey key
-        chain step) (by simp) treeHeight Concrete.rootNode le_rfl topSubtreeValid_rootNode).mono
-      (by split <;> omega))
-
-theorem Concrete.honestKeygen_queryBound_topLeafAddress
-    (parameter : PublicParameter) (secret : LeafIndex → ChainIndex → Digest)
-    (topSecret : TopIndex → ChainIndex → Digest) (topBase : TopIndex → Randomness)
-    (key : TopIndex) :
-    (Concrete.honestKeygen parameter secret topSecret (fun key _ => pure (topBase key)) :
-      OracleComp HashSpec _).IsQueryBoundP (AtHashAddress parameter (.topLeaf key)) 1 :=
-  Concrete.honestKeygen_queryBound_of_topTree parameter secret topSecret topBase _ rfl
-    (by simp) 1 ((Concrete.topTreeNode_queryBound_keyAddress parameter topSecret key _
-      (fun leafKey => Concrete.topLeafAt_queryBound_leafAddress parameter topSecret leafKey key)
-      (by simp) treeHeight Concrete.rootNode le_rfl topSubtreeValid_rootNode).mono
-      (by split <;> omega))
-
-theorem Concrete.honestKeygen_queryBound_topMerkleAddress
-    (parameter : PublicParameter) (secret : LeafIndex → ChainIndex → Digest)
-    (topSecret : TopIndex → ChainIndex → Digest) (topBase : TopIndex → Randomness)
-    (level : MerkleLevel) (node : TopNode) :
-    (Concrete.honestKeygen parameter secret topSecret (fun key _ => pure (topBase key)) :
-      OracleComp HashSpec _).IsQueryBoundP (AtHashAddress parameter (.topMerkle level node)) 1 :=
-  Concrete.honestKeygen_queryBound_of_topTree parameter secret topSecret topBase _ rfl
-    (by simp) 1 ((Concrete.topTreeNode_queryBound_merkleAddress parameter topSecret level node
-      treeHeight Concrete.rootNode le_rfl topSubtreeValid_rootNode).mono (by split <;> omega))
-
-end XmssSecurity
-end
-
-end
-
--- XmssSecurity/Proof/TopKeygenFacts.lean
-section
-
-@[expose] public section
-
-/-!
-# Key generation's top layer
-
-Top counterparts of the bottom facts of `TreeQueryBound` and `KeygenCache`: key generation queries
-each top chain-step address at most once.
--/
-
-open OracleComp OracleSpec
-
-namespace XmssSecurity
-
-attribute [local irreducible] Concrete.topTreeNode
-
-/-- A supported execution of key generation's honest computation from an empty cache contains at
-most one input at each top chain-step address. -/
-theorem Concrete.CacheReplay.honestKeygen_cache_unique_topChainAddress
-    (parameter : PublicParameter) (secret : LeafIndex → ChainIndex → Digest)
-    (topSecret : TopIndex → ChainIndex → Digest) (topBase : TopIndex → Randomness)
-    (result : Digest × (TopIndex → Option (Randomness × Encoding))) (cache : QueryCache HashSpec)
-    (hmem : (result, cache) ∈ support
-      ((simulateQ randomOracle
-        (Concrete.honestKeygen parameter secret topSecret (fun key _ => pure (topBase key)) :
-          OracleComp HashSpec _)).run ∅))
-    (targetKey : TopIndex) (targetChain : ChainIndex) (targetStep : ChainStep)
-    (left right : HashInput) (leftOutput rightOutput : HashOutput)
-    (hleftP : AtHashAddress parameter (.topChain targetKey targetChain targetStep) left)
-    (hrightP : AtHashAddress parameter (.topChain targetKey targetChain targetStep) right)
-    (hleft : cache left = some leftOutput)
-    (hright : cache right = some rightOutput) :
-    left = right :=
-  Concrete.CacheReplay.cache_unique_of_query_bound_one
-    (Concrete.honestKeygen parameter secret topSecret (fun key _ => pure (topBase key)) :
-      OracleComp HashSpec _)
-    (AtHashAddress parameter (.topChain targetKey targetChain targetStep)) ∅ cache result
-    (Concrete.honestKeygen_queryBound_topChainAddress parameter secret topSecret topBase targetKey
-      targetChain targetStep)
-    (by simp) hmem left right leftOutput rightOutput hleftP hrightP hleft hright
 
 theorem Concrete.keygen_cache_unique_keyChainAddress
     (keyResult : (PublicKey × SecretKey) × QueryCache HashSpec)
@@ -2922,43 +2081,11 @@ theorem Concrete.keygen_cache_unique_keyChainAddress
     (hrightP : AtHashAddress keyResult.1.2.parameter (key.chainDomain chain step) right)
     (hleft : keyResult.2 left = some leftOutput)
     (hright : keyResult.2 right = some rightOutput) :
-    left = right := by
-  cases key with
-  | inl leafIndex =>
-      exact Concrete.keygen_cache_unique_chainAddress keyResult hmem leafIndex chain step
-        left right leftOutput rightOutput hleftP hrightP hleft hright
-  | inr key =>
-      obtain ⟨parameter, secret, topSecret, topBase, root, hkey, hroot⟩ :=
-        Concrete.keygen_support_rootTree keyResult hmem
-      rw [hkey] at hleftP hrightP
-      exact Concrete.CacheReplay.honestKeygen_cache_unique_topChainAddress parameter secret
-        topSecret topBase root keyResult.2 hroot key chain step left right leftOutput rightOutput
-        hleftP hrightP hleft hright
-
-/-- A supported execution of key generation's honest computation from an empty cache contains at
-most one input at each top leaf address. -/
-theorem Concrete.CacheReplay.honestKeygen_cache_unique_topLeafAddress
-    (parameter : PublicParameter) (secret : LeafIndex → ChainIndex → Digest)
-    (topSecret : TopIndex → ChainIndex → Digest) (topBase : TopIndex → Randomness)
-    (result : Digest × (TopIndex → Option (Randomness × Encoding))) (cache : QueryCache HashSpec)
-    (hmem : (result, cache) ∈ support
-      ((simulateQ randomOracle
-        (Concrete.honestKeygen parameter secret topSecret (fun key _ => pure (topBase key)) :
-          OracleComp HashSpec _)).run ∅))
-    (targetKey : TopIndex) (left right : HashInput) (leftOutput rightOutput : HashOutput)
-    (hleftP : AtHashAddress parameter (.topLeaf targetKey) left)
-    (hrightP : AtHashAddress parameter (.topLeaf targetKey) right)
-    (hleft : cache left = some leftOutput)
-    (hright : cache right = some rightOutput) :
     left = right :=
-  Concrete.CacheReplay.cache_unique_of_query_bound_one
-    (Concrete.honestKeygen parameter secret topSecret (fun key _ => pure (topBase key)) :
-      OracleComp HashSpec _)
-    (AtHashAddress parameter (.topLeaf targetKey)) ∅ cache result
-    (Concrete.honestKeygen_queryBound_topLeafAddress parameter secret topSecret topBase targetKey)
-    (by simp) hmem left right leftOutput rightOutput hleftP hrightP hleft hright
+  Concrete.keygen_cache_unique_chainAddress keyResult hmem key chain step
+    left right leftOutput rightOutput hleftP hrightP hleft hright
 
-/-- Key generation's cache holds the honest leaf of every one-time key of both layers. -/
+/-- Key generation's cache holds the honest leaf of every one-time key. -/
 theorem Concrete.keygen_cache_has_keyLeafInput
     (keyResult : (PublicKey × SecretKey) × QueryCache HashSpec)
     (hmem : keyResult ∈ support
@@ -2967,34 +2094,8 @@ theorem Concrete.keygen_cache_has_keyLeafInput
     ∃ output,
       keyResult.2 (Concrete.CacheView.keyLeafInput keyResult.1.2.parameter key
         (Concrete.CacheReplay.keyOneTimePublicKey keyResult.2 keyResult.1.2.parameter
-          keyResult.1.2.keyChainStart key)) = some output := by
-  cases key with
-  | inl leafIndex => exact Concrete.keygen_cache_has_leafInput keyResult hmem leafIndex
-  | inr key =>
-      obtain ⟨parameter, secret, topSecret, topBase, root, hkey, hroot⟩ :=
-        Concrete.keygen_support_rootTree keyResult hmem
-      rw [hkey]
-      obtain ⟨beforeCache, afterCache, value, hrun, hafter⟩ :=
-        Concrete.CacheReplay.honestKeygen_runsBelow_topTreeNode hroot 0 key (by omega)
-          (by rw [Nat.sub_zero]; exact key.isLt)
-      rw [Concrete.topTreeNode, Concrete.topLeafAt] at hrun
-      obtain ⟨endpoints, middleCache, hendpoints, hleaf, hmiddleLe⟩ :=
-        Concrete.CacheReplay.runsBelow_bind_left hrun
-      obtain ⟨output, hcached, _⟩ := Concrete.CacheReplay.tweakableHash_query_cached parameter
-        (.topLeaf key) (Concrete.leafPayload endpoints) middleCache afterCache value hleaf
-      have hreplay := Concrete.CacheReplay.eval_answerFn_largerCache_eq_of_mem_support
-        (Concrete.topOneTimePublicKey parameter topSecret key :
-          OracleComp HashSpec (ChainIndex → Digest))
-        beforeCache middleCache keyResult.2 endpoints hendpoints (hmiddleLe.trans hafter)
-      have hendpointsEq : endpoints = Concrete.CacheReplay.topOneTimePublicKey keyResult.2
-          parameter topSecret key := by
-        rw [← hreplay]
-        funext chain
-        simp [Concrete.topOneTimePublicKey, Concrete.CacheReplay.topOneTimePublicKey]
-      refine ⟨output, ?_⟩
-      have h := hafter hcached
-      rw [hendpointsEq] at h
-      exact h
+          keyResult.1.2.keyChainStart key)) = some output :=
+  Concrete.keygen_cache_has_leafInput keyResult hmem key
 
 theorem Concrete.keygen_cache_unique_keyLeafAddress
     (keyResult : (PublicKey × SecretKey) × QueryCache HashSpec)
@@ -3005,18 +2106,9 @@ theorem Concrete.keygen_cache_unique_keyLeafAddress
     (hrightP : AtHashAddress keyResult.1.2.parameter key.leafDomain right)
     (hleft : keyResult.2 left = some leftOutput)
     (hright : keyResult.2 right = some rightOutput) :
-    left = right := by
-  cases key with
-  | inl leafIndex =>
-      exact Concrete.keygen_cache_unique_leafAddress keyResult hmem leafIndex
-        left right leftOutput rightOutput hleftP hrightP hleft hright
-  | inr key =>
-      obtain ⟨parameter, secret, topSecret, topBase, root, hkey, hroot⟩ :=
-        Concrete.keygen_support_rootTree keyResult hmem
-      rw [hkey] at hleftP hrightP
-      exact Concrete.CacheReplay.honestKeygen_cache_unique_topLeafAddress parameter secret
-        topSecret topBase root keyResult.2 hroot key left right leftOutput rightOutput
-        hleftP hrightP hleft hright
+    left = right :=
+  Concrete.keygen_cache_unique_leafAddress keyResult hmem key
+    left right leftOutput rightOutput hleftP hrightP hleft hright
 
 /-- A distinct leaf payload at a one-time key's leaf address is absent after key generation. -/
 theorem Concrete.keygen_cache_keyLeafInput_eq_none_of_ne
@@ -3027,41 +2119,16 @@ theorem Concrete.keygen_cache_keyLeafInput_eq_none_of_ne
     (hne : endpoints ≠ Concrete.CacheReplay.keyOneTimePublicKey keyResult.2
       keyResult.1.2.parameter keyResult.1.2.keyChainStart key) :
     keyResult.2 (Concrete.CacheView.keyLeafInput keyResult.1.2.parameter key endpoints) =
-      none := by
-  cases key with
-  | inl leafIndex =>
-      exact Concrete.keygen_cache_leafInput_eq_none_of_ne keyResult hmem leafIndex endpoints hne
-  | inr key =>
-      obtain ⟨honestOutput, hhonest⟩ := Concrete.keygen_cache_has_keyLeafInput keyResult hmem
-        (.inr key)
-      cases hforged : keyResult.2
-          (Concrete.CacheView.keyLeafInput keyResult.1.2.parameter (.inr key) endpoints) with
-      | none => rfl
-      | some forgedOutput =>
-          exfalso
-          apply hne
-          obtain ⟨parameter, secret, topSecret, topBase, root, hkey, hroot⟩ :=
-            Concrete.keygen_support_rootTree keyResult hmem
-          have hparameter : keyResult.1.2.parameter = parameter := by rw [hkey]; rfl
-          have heq := Concrete.CacheReplay.honestKeygen_cache_unique_topLeafAddress parameter
-            secret topSecret topBase root keyResult.2 hroot key _ _ forgedOutput honestOutput
-            (by rw [← hparameter]; exact (atHashAddress_tweakableHashInput_iff _ _ _ _).2 rfl)
-            (by rw [← hparameter]; exact (atHashAddress_tweakableHashInput_iff _ _ _ _).2 rfl)
-            hforged hhonest
-          exact ((Concrete.CacheView.keyLeafInput_eq_iff _ _ _ _ _).mp heq).2
+      none :=
+  Concrete.keygen_cache_leafInput_eq_none_of_ne keyResult hmem key endpoints hne
 
 end XmssSecurity
 end
 
-end
-
--- XmssSecurity/Proof/WinningEventReduction.lean
-section
-
 @[expose] public section
 
 /-!
-# Bad events on a winning outcome
+## Bad events on a winning outcome
 
 `WinningOutcomeBadEventOccurs` is a classified bad event on an outcome that wins the game. It keeps
 what winning gives: a valid signing transcript, hence at most `lifetime` signatures and one per leaf
@@ -3129,23 +2196,18 @@ theorem WinningOutcomeBadEventOccurs.forgery_decode
       hforgedDecode, hreturned, hleafIndex, hbad⟩ := hsame
     rw [hleafIndex] at hforgedDecode
     exact ⟨forgedEncoding, hforgedDecode⟩
-  · obtain ⟨forgedEncoding, hvalid, hfreshLeafIndex, hforgedDecode, hbad⟩ := hfresh
+  · obtain ⟨forgedEncoding, hvalid, _, hforgedDecode, _⟩ := hfresh
     exact ⟨forgedEncoding, hforgedDecode⟩
 
 end XmssSecurity
 end
 
-end
-
--- XmssSecurity/Proof/ChainHiddenTable.lean
-section
-
 @[expose] public section
 
 /-!
-# Chain coordinates, hidden and returned
+## Chain coordinates, hidden and returned
 
-A chain coordinate (`ChainValueIndex`) is a chain key of either layer and a digit;
+A chain coordinate (`ChainValueIndex`) is a chain key and a digit;
 `keygenChainValueTable` reads the honest chain values from key generation's cache, and
 `returnedChainValueIndices` holds the coordinates the returned signatures send at a chain, with
 every later coordinate on it. A winning chain event's forged coordinate precedes every returned one
@@ -3213,21 +2275,17 @@ theorem WinningOutcomeBadEventOccurs.chain_coordinate_lt_returned
   · obtain ⟨_eventForgedEncoding, _hvalid, hunsigned, _hdecode, _hchain⟩ := hfresh
     exact (hunsigned ⟨request, signature, hreturned, hleafIndex⟩).elim
 
-/-- The coordinates a returned signature sends at a chain of either layer: the bottom one at its
-leaf index and the top one of its bottom tree. -/
+/-- The coordinates a returned signature sends at a chain: at its leaf index, its codeword's digit
+and every later one. -/
 def ReturnedChainValueIndex
     (cache : QueryCache HashSpec) (secretKey : SecretKey)
     (log : QueryLog SigningSpec) (chain : ChainIndex) (index : ChainValueIndex) : Prop :=
-  (∃ request signature encoding,
+  ∃ request signature encoding,
     SigningTranscript.Returned log request signature ∧
       TargetSum.decodeDigest
         (Concrete.CacheView.encodingHash cache secretKey.parameter request.leafIndex
           (request.message, signature.randomness)) = some encoding ∧
-      index.1 = .inl request.leafIndex ∧ encoding chain ≤ index.2) ∨
-  (∃ request signature randomness topEncoding,
-    SigningTranscript.Returned log request signature ∧
-      secretKey.topSigned (topKeyOf request.leafIndex) = some (randomness, topEncoding) ∧
-      index.1 = .inr (topKeyOf request.leafIndex) ∧ topEncoding chain ≤ index.2)
+      index.1 = request.leafIndex ∧ encoding chain ≤ index.2
 
 /-- Coordinates sent by the signer, together with every later coordinate that can be derived by walking the chain forward. -/
 noncomputable def returnedChainValueIndices
@@ -3255,16 +2313,13 @@ theorem WinningOutcomeBadEventOccurs.forged_chain_coordinate_not_mem_returned
         outcome.forgery.leafIndex
         (outcome.forgery.message, outcome.forgery.signature.randomness)) =
       some forgedEncoding) :
-    (.inl outcome.forgery.leafIndex, forgedEncoding chain) ∉
+    (outcome.forgery.leafIndex, forgedEncoding chain) ∉
       returnedChainValueIndices cache outcome.secretKey outcome.signingLog chain := by
   intro hmem
   rw [mem_returnedChainValueIndices_iff] at hmem
-  rcases hmem with ⟨request, signature, signedEncoding, hreturned, hsignedDecode,
-    hleafIndex, hdigit⟩ | ⟨_, _, _, _, _, _, hkey, _⟩
-  swap
-  · cases hkey
-  have hleafIndex : request.leafIndex = outcome.forgery.leafIndex :=
-    (Sum.inl_injective hleafIndex).symm
+  obtain ⟨request, signature, signedEncoding, hreturned, hsignedDecode,
+    hleafIndex, hdigit⟩ := hmem
+  have hleafIndex : request.leafIndex = outcome.forgery.leafIndex := hleafIndex.symm
   have hbackward := hevent.chain_coordinate_lt_returned forgedEncoding
     hforgedDecode request signature signedEncoding hreturned hsignedDecode hleafIndex
   exact (not_lt_of_ge hdigit) hbackward
@@ -3272,17 +2327,12 @@ theorem WinningOutcomeBadEventOccurs.forged_chain_coordinate_not_mem_returned
 end XmssSecurity
 end
 
-end
-
--- XmssSecurity/Proof/ChainOraclePresampling.lean
-section
-
 @[expose] public section
 
 /-!
-# Presampling the chains of key generation
+## Presampling the chains of key generation
 
-Key generation walks every chain of both layers from its start (`CoversKeyChains`), so a run of it
+Key generation walks every chain from its start (`CoversKeyChains`), so a run of it
 equals in distribution the run that first computes one chain's trajectory and then runs key
 generation from the warmed cache (`evalDist_run_eq_chainTrajectory_then`), and likewise for the
 same chain of each key in a list (`evalDist_run_eq_fixedSeedTrajectories_then`). Key generation's
@@ -3294,8 +2344,6 @@ open OracleComp OracleSpec ENNReal
 
 namespace XmssSecurity.Concrete.CacheReplay
 
-attribute [local irreducible] Concrete.topTreeNode
-
 @[simp]
 theorem eval_keyChainWalk (cache : QueryCache HashSpec)
     (parameter : PublicParameter) (key : ChainKey) (chain : ChainIndex)
@@ -3304,13 +2352,8 @@ theorem eval_keyChainWalk (cache : QueryCache HashSpec)
       (Concrete.keyChainWalk parameter key chain position steps value :
         OracleComp HashSpec Digest) =
       Wots.walk (CacheView.keyChainStep cache parameter key chain) position steps value := by
-  cases key with
-  | inl leafIndex =>
-      rw [Concrete.keyChainWalk_inl, eval_chainWalk]
-      rfl
-  | inr key =>
-      rw [Concrete.keyChainWalk_inr, eval_topChainWalk]
-      rfl
+  rw [Concrete.keyChainWalk_eq_chainWalk, eval_chainWalk]
+  rfl
 
 theorem keyChainWalk_query_cached_in_largerCache
     (parameter : PublicParameter) (key : ChainKey) (chain : ChainIndex)
@@ -3415,15 +2458,13 @@ namespace XmssSecurity
 
 open Concrete.CacheReplay
 
-/-- Key generation's honest computation from one start function for both layers' chains and fixed
-top bases. -/
+/-- Key generation's honest computation from a start function over chain keys. -/
 abbrev Concrete.honestKeygenFrom (parameter : PublicParameter)
-    (start : ChainKey → ChainIndex → Digest) (topBase : TopIndex → Randomness) :
-    OracleComp HashSpec (Digest × (TopIndex → Option (Randomness × Encoding))) :=
-  Concrete.honestKeygen parameter (fun leafIndex => start (.inl leafIndex))
-    (fun key => start (.inr key)) (fun key _ => pure (topBase key))
+    (start : ChainKey → ChainIndex → Digest) :
+    OracleComp HashSpec Digest :=
+  Concrete.honestKeygen parameter start
 
-/-- Every run of a computation walks every chain of both layers from its start. -/
+/-- Every run of a computation walks every chain from its start. -/
 def CoversKeyChains {α : Type} (parameter : PublicParameter)
     (start : ChainKey → ChainIndex → Digest) (computation : OracleComp HashSpec α) : Prop :=
   ∀ initialCache result, result ∈ support ((simulateQ randomOracle computation).run initialCache) →
@@ -3432,16 +2473,11 @@ def CoversKeyChains {α : Type} (parameter : PublicParameter)
         OracleComp HashSpec Digest) result.2
 
 theorem honestKeygenFrom_coversKeyChains (parameter : PublicParameter)
-    (start : ChainKey → ChainIndex → Digest) (topBase : TopIndex → Randomness) :
-    CoversKeyChains parameter start (Concrete.honestKeygenFrom parameter start topBase) := by
+    (start : ChainKey → ChainIndex → Digest) :
+    CoversKeyChains parameter start (Concrete.honestKeygenFrom parameter start) := by
   intro initialCache result hresult key chain steps hsteps
-  cases key with
-  | inl leafIndex =>
-      rw [Concrete.keyChainWalk_inl]
-      exact honestKeygen_runsBelow_chainWalk hresult leafIndex chain steps hsteps
-  | inr key =>
-      rw [Concrete.keyChainWalk_inr]
-      exact honestKeygen_runsBelow_topChainWalk hresult key chain steps hsteps
+  rw [Concrete.keyChainWalk_eq_chainWalk]
+  exact honestKeygen_runsBelow_chainWalk hresult key chain steps hsteps
 
 theorem CoversKeyChains.input_cached {α : Type} {parameter : PublicParameter}
     {start : ChainKey → ChainIndex → Digest} {computation : OracleComp HashSpec α}
@@ -3456,7 +2492,7 @@ theorem CoversKeyChains.input_cached {α : Type} {parameter : PublicParameter}
   (hcovers initialCache result hresult key chain (step.val + 1) (by omega)).keyChainInput_cached
     step (by omega)
 
-/-- A key generation result: its cache holds every chain step of both layers. -/
+/-- A key generation result: its cache holds every chain step. -/
 theorem Concrete.keygen_cache_has_chainInput
     (keyResult : (PublicKey × SecretKey) × QueryCache HashSpec)
     (hmem : keyResult ∈ support
@@ -3467,14 +2503,10 @@ theorem Concrete.keygen_cache_has_chainInput
         (Wots.walk
           (Concrete.CacheView.keyChainStep keyResult.2 keyResult.1.2.parameter key chain)
           0 step.val (keyResult.1.2.keyChainStart key chain))) = some output := by
-  obtain ⟨parameter, secret, topSecret, topBase, root, hkey, hroot⟩ :=
+  obtain ⟨parameter, secret, root, hkey, hroot⟩ :=
     Concrete.keygen_support_rootTree keyResult hmem
   rw [hkey]
-  have hcovers := honestKeygenFrom_coversKeyChains parameter (Sum.elim secret topSecret) topBase
-  -- Rewritten first: matching `hroot` against `hcovers` directly, the kernel unfolds `support`.
-  have heq : Concrete.honestKeygenFrom parameter (Sum.elim secret topSecret) topBase =
-      Concrete.honestKeygen parameter secret topSecret (fun key _ => pure (topBase key)) := rfl
-  rw [heq] at hcovers
+  have hcovers := honestKeygenFrom_coversKeyChains parameter secret
   exact hcovers.input_cached ∅ (root, keyResult.2) hroot key chain step
 
 theorem Concrete.keygen_cache_chainInput_eq_none_of_ne
@@ -3943,15 +2975,10 @@ theorem Concrete.simulateQ_encodingHash_run (parameter : PublicParameter) (leafI
 end XmssSecurity
 end
 
-end
-
--- XmssSecurity/Proof/CausalKeygenCoupling.lean
-section
-
 @[expose] public section
 
 /-!
-# Programming fresh chain steps
+## Programming fresh chain steps
 
 Where the cache holds no query at a chain's addresses, walking the chain under the random oracle
 (`Concrete.chainTrajectory`) equals in distribution sampling each step's output and programming it
@@ -4210,7 +3237,7 @@ theorem evalDist_fixedSeedChainTrajectories_eq_programmed
                 subst candidate
                 exact haddress
               · apply Concrete.chainTrajectory_queryBound_zero_of_avoids
-                intro offset hoffset hoffsetValid heq
+                intro offset _ hoffsetValid heq
                 exact hnotMem ((ChainKey.chainDomain_injective heq).1 ▸ hlater)
             · exact habsent later (by simp [hlater]) step input haddress
             · exact hfirstActual
@@ -4221,18 +3248,13 @@ theorem evalDist_fixedSeedChainTrajectories_eq_programmed
 end XmssSecurity
 end
 
-end
-
--- XmssSecurity/Proof/CausalTreeCoupling.lean
-section
-
 @[expose] public section
 
 /-!
-# Coupling key generation over two chain tables
+## Coupling key generation over two chain tables
 
-Once every chain of both layers is cached, key generation's remaining queries are leaves, Merkle
-nodes and top digests. Two runs from caches holding different chain tables couple with equal outputs:
+Once every chain is cached, key generation's remaining queries are leaves and Merkle
+nodes. Two runs from caches holding different chain tables couple with equal outputs:
 a leaf query is fresh on both sides or answered alike, and every other query has the same input.
 -/
 
@@ -4243,9 +3265,7 @@ namespace XmssSecurity
 
 open Concrete.CacheReplay
 
-attribute [local irreducible] Concrete.topTreeNode
-
-/-- Every chain prefix of both layers ran below the cache. -/
+/-- Every chain prefix ran below the cache. -/
 def ChainsWarm (parameter : PublicParameter) (start : ChainKey → ChainIndex → Digest)
     (cache : QueryCache HashSpec) : Prop :=
   ∀ key chain steps, steps ≤ chainLength - 1 →
@@ -4302,27 +3322,14 @@ theorem ChainsWarm.oneTimePublicKey_run_eq {parameter : PublicParameter}
     {start : ChainKey → ChainIndex → Digest} {warm cache : QueryCache HashSpec}
     (hwarm : ChainsWarm parameter start warm) (hle : warm ≤ cache) (leafIndex : LeafIndex) :
     (simulateQ randomOracle
-      (Concrete.oneTimePublicKey parameter (fun leafIndex => start (.inl leafIndex)) leafIndex :
+      (Concrete.oneTimePublicKey parameter (fun leafIndex => start leafIndex) leafIndex :
         OracleComp HashSpec (ChainIndex → Digest))).run cache =
-      pure (keyOneTimePublicKey warm parameter start (.inl leafIndex), cache) := by
+      pure (keyOneTimePublicKey warm parameter start leafIndex, cache) := by
   unfold Concrete.oneTimePublicKey
   apply sequenceFin_run_eq_pure
   intro chain
-  rw [← Concrete.keyChainWalk_inl]
-  exact hwarm.keyChainWalk_run_eq hle (.inl leafIndex) chain (chainLength - 1) le_rfl
-
-theorem ChainsWarm.topOneTimePublicKey_run_eq {parameter : PublicParameter}
-    {start : ChainKey → ChainIndex → Digest} {warm cache : QueryCache HashSpec}
-    (hwarm : ChainsWarm parameter start warm) (hle : warm ≤ cache) (key : TopIndex) :
-    (simulateQ randomOracle
-      (Concrete.topOneTimePublicKey parameter (fun key => start (.inr key)) key :
-        OracleComp HashSpec (ChainIndex → Digest))).run cache =
-      pure (keyOneTimePublicKey warm parameter start (.inr key), cache) := by
-  unfold Concrete.topOneTimePublicKey
-  apply sequenceFin_run_eq_pure
-  intro chain
-  rw [← Concrete.keyChainWalk_inr]
-  exact hwarm.keyChainWalk_run_eq hle (.inr key) chain (chainLength - 1) le_rfl
+  rw [← Concrete.keyChainWalk_eq_chainWalk]
+  exact hwarm.keyChainWalk_run_eq hle leafIndex chain (chainLength - 1) le_rfl
 
 structure GlobalTreeCacheCorrespondence
     (parameter : PublicParameter)
@@ -4545,10 +3552,10 @@ theorem relTriple_treeNode_run :
       KeygenRunRelation parameter leftStart rightStart leftWarm rightWarm leftCache rightCache →
       RelTriple
         ((simulateQ randomOracle
-          (Concrete.treeNode parameter (fun leafIndex => leftStart (.inl leafIndex)) levels node :
+          (Concrete.treeNode parameter (fun leafIndex => leftStart leafIndex) levels node :
             OracleComp HashSpec Digest)).run leftCache)
         ((simulateQ randomOracle
-          (Concrete.treeNode parameter (fun leafIndex => rightStart (.inl leafIndex)) levels node :
+          (Concrete.treeNode parameter (fun leafIndex => rightStart leafIndex) levels node :
             OracleComp HashSpec Digest)).run rightCache)
         (KeygenRunResult parameter leftStart rightStart leftWarm rightWarm) := by
   intro levels
@@ -4559,7 +3566,7 @@ theorem relTriple_treeNode_run :
         Concrete.leafAt, simulateQ_bind, StateT.run_bind, simulateQ_bind, StateT.run_bind,
         hleftWarm.oneTimePublicKey_run_eq hrel.1 node,
         hrightWarm.oneTimePublicKey_run_eq hrel.2.1 node, pure_bind, pure_bind]
-      exact relTriple_keyLeafHash hrel (.inl node)
+      exact relTriple_keyLeafHash hrel node
   | succ levels ih =>
       intro node leftCache rightCache hrel
       rw [Concrete.treeNode_succ_eq, Concrete.treeNode_succ_eq, simulateQ_bind,
@@ -4576,153 +3583,31 @@ theorem relTriple_treeNode_run :
       · exact relTriple_tweakableHash_retained hotherRel (.merkle _ node) trivial _
       · exact relTriple_pure_pure ⟨rfl, hotherRel⟩
 
-theorem relTriple_topTreeNode_run :
-    ∀ (levels : Nat) (node : TopNode) (leftCache rightCache : QueryCache HashSpec),
-      KeygenRunRelation parameter leftStart rightStart leftWarm rightWarm leftCache rightCache →
-      RelTriple
-        ((simulateQ randomOracle
-          (Concrete.topTreeNode parameter (fun key => leftStart (.inr key)) levels node :
-            OracleComp HashSpec Digest)).run leftCache)
-        ((simulateQ randomOracle
-          (Concrete.topTreeNode parameter (fun key => rightStart (.inr key)) levels node :
-            OracleComp HashSpec Digest)).run rightCache)
-        (KeygenRunResult parameter leftStart rightStart leftWarm rightWarm) := by
-  intro levels
-  induction levels with
-  | zero =>
-      intro node leftCache rightCache hrel
-      rw [Concrete.topTreeNode, Concrete.topTreeNode, Concrete.topLeafAt,
-        Concrete.topLeafAt, simulateQ_bind, StateT.run_bind, simulateQ_bind, StateT.run_bind,
-        hleftWarm.topOneTimePublicKey_run_eq hrel.1 node,
-        hrightWarm.topOneTimePublicKey_run_eq hrel.2.1 node, pure_bind, pure_bind]
-      exact relTriple_keyLeafHash hrel (.inr node)
-  | succ levels ih =>
-      intro node leftCache rightCache hrel
-      rw [Concrete.topTreeNode, Concrete.topTreeNode, simulateQ_bind,
-        StateT.run_bind, simulateQ_bind, StateT.run_bind]
-      apply relTriple_bind (ih _ leftCache rightCache hrel)
-      intro leftChild rightChild hchild
-      obtain ⟨hchildEq, hchildRel⟩ := hchild
-      rw [simulateQ_bind, StateT.run_bind, simulateQ_bind, StateT.run_bind, hchildEq]
-      apply relTriple_bind (ih _ leftChild.2 rightChild.2 hchildRel)
-      intro leftOther rightOther hother
-      obtain ⟨hotherEq, hotherRel⟩ := hother
-      rw [hotherEq]
-      split
-      · exact relTriple_tweakableHash_retained hotherRel (.topMerkle _ node) trivial _
-      · exact relTriple_pure_pure ⟨rfl, hotherRel⟩
-
-omit hleftWarm hrightWarm in
-theorem relTriple_topSignFrom_run (key : TopIndex) (root : Digest) (base : Randomness) :
-    ∀ (attempts trial : Nat) (leftCache rightCache : QueryCache HashSpec),
-      KeygenRunRelation parameter leftStart rightStart leftWarm rightWarm leftCache rightCache →
-      RelTriple
-        ((simulateQ randomOracle (Concrete.topSignFrom parameter key root base attempts trial :
-          OracleComp HashSpec (Option (Randomness × Encoding)))).run leftCache)
-        ((simulateQ randomOracle (Concrete.topSignFrom parameter key root base attempts trial :
-          OracleComp HashSpec (Option (Randomness × Encoding)))).run rightCache)
-        (KeygenRunResult parameter leftStart rightStart leftWarm rightWarm) := by
-  intro attempts
-  induction attempts with
-  | zero =>
-      intro trial leftCache rightCache hrel
-      exact relTriple_pure_pure ⟨rfl, hrel⟩
-  | succ attempts ih =>
-      intro trial leftCache rightCache hrel
-      rw [Concrete.topSignFrom, simulateQ_bind, StateT.run_bind]
-      apply relTriple_bind (relTriple_tweakableHash_retained hrel (.topEncoding key) trivial _)
-      rintro ⟨leftValue, leftDigestCache⟩ ⟨rightValue, rightDigestCache⟩ ⟨hdigestEq, hdigestRel⟩
-      dsimp only at hdigestEq hdigestRel ⊢
-      subst hdigestEq
-      cases TargetSum.decodeDigest leftValue with
-      | some encoding =>
-          simp only [simulateQ_pure, StateT.run_pure]
-          exact relTriple_pure_pure ⟨rfl, hdigestRel⟩
-      | none => exact ih _ _ _ hdigestRel
-
-omit hleftWarm hrightWarm in
-theorem relTriple_sequenceFin_run {β : Type} :
-    ∀ {n : Nat} (leftComputation rightComputation : Fin n → OracleComp HashSpec β),
-      (∀ index leftCache rightCache,
-        KeygenRunRelation parameter leftStart rightStart leftWarm rightWarm leftCache rightCache →
-        RelTriple ((simulateQ randomOracle (leftComputation index)).run leftCache)
-          ((simulateQ randomOracle (rightComputation index)).run rightCache)
-          (KeygenRunResult parameter leftStart rightStart leftWarm rightWarm)) →
-      ∀ leftCache rightCache,
-        KeygenRunRelation parameter leftStart rightStart leftWarm rightWarm leftCache rightCache →
-        RelTriple
-          ((simulateQ randomOracle (Concrete.sequenceFin leftComputation)).run leftCache)
-          ((simulateQ randomOracle (Concrete.sequenceFin rightComputation)).run rightCache)
-          (KeygenRunResult parameter leftStart rightStart leftWarm rightWarm) := by
-  intro n
-  induction n with
-  | zero =>
-      intro leftComputation rightComputation _ leftCache rightCache hrel
-      exact relTriple_pure_pure ⟨rfl, hrel⟩
-  | succ n ih =>
-      intro leftComputation rightComputation hcomponent leftCache rightCache hrel
-      rw [Concrete.sequenceFin, Concrete.sequenceFin, simulateQ_bind, StateT.run_bind,
-        simulateQ_bind, StateT.run_bind]
-      apply relTriple_bind (hcomponent 0 leftCache rightCache hrel)
-      intro leftHead rightHead hhead
-      obtain ⟨hheadEq, hheadRel⟩ := hhead
-      rw [simulateQ_bind, StateT.run_bind, simulateQ_bind, StateT.run_bind]
-      apply relTriple_bind (ih (fun index => leftComputation index.succ)
-        (fun index => rightComputation index.succ)
-        (fun index => hcomponent index.succ) _ _ hheadRel)
-      intro leftTail rightTail htail
-      obtain ⟨htailEq, htailRel⟩ := htail
-      rw [hheadEq, htailEq]
-      exact relTriple_pure_pure ⟨rfl, htailRel⟩
-
 /-- Key generation from two warm chain caches couples with equal outputs. -/
-theorem relTriple_honestKeygenFrom_run (topBase : TopIndex → Randomness)
+theorem relTriple_honestKeygenFrom_run
     (leftCache rightCache : QueryCache HashSpec)
     (hrel : KeygenRunRelation parameter leftStart rightStart leftWarm rightWarm
       leftCache rightCache) :
     RelTriple
-      ((simulateQ randomOracle (Concrete.honestKeygenFrom parameter leftStart topBase)).run
+      ((simulateQ randomOracle (Concrete.honestKeygenFrom parameter leftStart)).run
         leftCache)
-      ((simulateQ randomOracle (Concrete.honestKeygenFrom parameter rightStart topBase)).run
+      ((simulateQ randomOracle (Concrete.honestKeygenFrom parameter rightStart)).run
         rightCache)
       (KeygenRunResult parameter leftStart rightStart leftWarm rightWarm) := by
-  unfold Concrete.honestKeygenFrom Concrete.honestKeygen
-  rw [simulateQ_bind, StateT.run_bind, simulateQ_bind, StateT.run_bind]
-  apply relTriple_bind (relTriple_sequenceFin_run _ _ (fun key cL cR hcomponent => by
-    rw [simulateQ_bind, StateT.run_bind, simulateQ_bind, StateT.run_bind]
-    apply relTriple_bind (relTriple_treeNode_run hleftWarm hrightWarm treeHeight
-      (Concrete.bottomRootNode key) cL cR hcomponent)
-    intro leftRoot rightRoot hroot
-    obtain ⟨hrootEq, hrootRel⟩ := hroot
-    rw [hrootEq]
-    exact relTriple_topSignFrom_run key rightRoot.1 (topBase key) _ 0 _ _ hrootRel)
-    leftCache rightCache hrel)
-  intro leftSigned rightSigned hsigned
-  obtain ⟨hsignedEq, hsignedRel⟩ := hsigned
-  rw [simulateQ_bind, StateT.run_bind, simulateQ_bind, StateT.run_bind]
-  apply relTriple_bind (relTriple_topTreeNode_run hleftWarm hrightWarm treeHeight
-    Concrete.rootNode _ _ hsignedRel)
-  intro leftRoot rightRoot hroot
-  obtain ⟨hrootEq, hrootRel⟩ := hroot
-  rw [hsignedEq, hrootEq]
-  exact relTriple_pure_pure ⟨rfl, hrootRel⟩
+  exact relTriple_treeNode_run hleftWarm hrightWarm treeHeight Concrete.rootNode
+    leftCache rightCache hrel
 
 end Coupling
 
 end XmssSecurity
 end
 
-end
-
--- XmssSecurity/Proof/ChainTableTrajectories.lean
-section
-
 @[expose] public section
 
 /-!
-# Chain value tables as lists of trajectories
+## Chain value tables as lists of trajectories
 
-`allChainKeys` lists the chain keys of both layers in a fixed order, and a `FullChainTrajectory`
+`allChainKeys` lists the chain keys in a fixed order, and a `FullChainTrajectory`
 holds the `chainLength` values of one chain. `listOfChainValueTable` turns a table of chain values
 into one trajectory per key and `chainValueTableOfList` reads a table back from such a list, which
 `listOfChainValueTable` recovers when it has one trajectory per key
@@ -4735,7 +3620,7 @@ namespace XmssSecurity
 
 abbrev FullChainTrajectory := Vector Digest (chainLength - 1 + 1)
 
-/-- Every one-time key of both layers, in a fixed order. -/
+/-- Every one-time key, in a fixed order. -/
 noncomputable def allChainKeys : List ChainKey :=
   Finset.univ.toList
 
@@ -4819,6 +3704,4 @@ theorem listOfChainValueTable_chainValueTableOfList
       exact (htableLength (allChainKeys_length.trans hlength.symm)).elim
 
 end XmssSecurity
-end
-
 end

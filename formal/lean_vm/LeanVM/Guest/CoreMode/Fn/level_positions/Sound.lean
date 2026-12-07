@@ -7,10 +7,13 @@
 
 module
 
-public import LeanVM.Guest.CoreMode.Fam.ResExpC
+import LeanVM.Guest.CoreMode.Fam.ResExpC
 public import LeanVM.Guest.CoreMode.Fn.level_positions.Data
 public import LeanVM.Guest.CoreMode.Fn.level_positions.Fam
-import LeanVM.Guest.Data.Source
+public import LeanVM.Guest.EndExecCoreFn
+import LeanVM.Guest.CoreMode.HeapCRun
+import Clean.Circuit.Basic
+import Std.Tactic.BVDecide.Normalize.Prop
 
 namespace LeanVM.Guest.CoreMode.Own.level_positions
 

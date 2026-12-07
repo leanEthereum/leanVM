@@ -7,9 +7,9 @@
 
 module
 
-public import LeanVM.Guest.B1.Da.VerifyDefs
 public import LeanVM.Guest.B1.Main.IterK
 public import LeanVM.Guest.Data.NameStrings
+public import LeanVM.Guest.B1.Da.Interface
 
 /-!
 # `da_verify`'s words bound

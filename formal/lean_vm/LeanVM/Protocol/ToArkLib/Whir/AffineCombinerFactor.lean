@@ -10,13 +10,15 @@ module
 
 public import LeanVM.Protocol.ToArkLib.Whir.AffineCombinerChart
 public import LeanVM.Protocol.ToArkLib.Whir.AffineCombinerCore
-public import ArkLib.ToMathlib.RingTheory.Nullstellensatz.AgreementIncidence
-public import ArkLib.ToMathlib.RingTheory.Nullstellensatz.PrincipalOpen
-public import Mathlib.FieldTheory.IsAlgClosed.AlgebraicClosure
-public import Mathlib.Algebra.Polynomial.Taylor
-public import Mathlib.Algebra.Polynomial.Expand
-public import Mathlib.RingTheory.MvPolynomial.Tower
-import LeanVM.Protocol.ToArkLib.Whir.AffineCombinerChart
+import Mathlib.Algebra.Polynomial.Taylor
+import Mathlib.Algebra.Polynomial.Expand
+import LeanVM.Guest.VcTactic
+import LeanVM.Protocol.Whir.Sound.Weights
+import Mathlib.Tactic.Polynomial.Basic
+import Mathlib.Tactic.Basify
+import Mathlib.Tactic.Monotonicity.Lemmas
+import Mathlib.Tactic.ENatToNat
+import Mathlib.Tactic.ReduceModChar
 
 /-!
 # One factor of the interpolant
@@ -144,7 +146,7 @@ theorem totalDegree_chartCut_le {R : MvPolynomial (Fin 3) L} {h : ℕ}
     have hsplit : (2 * (e * j) - 1) + 2 * e * (d - j) = M := by
       have h2 : 1 ≤ e * j := Nat.mul_pos he hj1
       simp only [M]
-      zify [hjd, (by omega : 1 ≤ 2 * (e * j)), (by nlinarith : 1 ≤ 2 * e * d)]
+      zify [hjd, (by omega : 1 ≤ 2 * (e * j)), (by omega : 1 ≤ 2 * e * d)]
       ring
     calc _ ≤ 1 + (2 * (e * j) - 1) * (h - 1) + 2 * e * (d - j) * (h - 1) :=
           add_le_add (hN _ hej) (hspow _)
@@ -388,7 +390,7 @@ theorem hatP_eq {p κ : ℕ} [hp : Fact p.Prime] [CharP k p] (he : e = p ^ κ)
     have hpow : (sz ^ 2) ^ (e * j) = sz * sz ^ (2 * e * j - 1) := by
       rw [← pow_mul, ← pow_succ']
       congr 1
-      have : 1 ≤ 2 * e * j := by nlinarith
+      have : 1 ≤ 2 * e * j := by linarith
       rw [Nat.mul_assoc]; omega
     rw [hpow]
     field_simp

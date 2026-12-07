@@ -10,11 +10,17 @@ public sealed unsafe class XmssSecretKey : IDisposable
 
     private XmssSecretKey(XmssKeyHandle handle) => _handle = handle;
 
-    /// <summary>Generates a key from fresh randomness.</summary>
+    /// <summary>
+    /// Generates a key from fresh randomness. Hashes all 2^32 one-time keys, about 233 * 2^32 Keccak
+    /// permutations: keep its cache (<see cref="CacheToBytes"/>) to load it with <see cref="FromCacheBytes"/>.
+    /// </summary>
     public static XmssSecretKey Generate() =>
         new(Native.Created(Native.XmssGenerate(out XmssKeyHandle handle), handle));
 
-    /// <summary>Derives a key from a 32-byte seed; the seed is the key's entire secret material.</summary>
+    /// <summary>
+    /// Derives a key from a 32-byte seed; the seed is the key's entire secret material. As slow as
+    /// <see cref="Generate"/>.
+    /// </summary>
     /// <exception cref="ArgumentException">The seed is not 32 bytes.</exception>
     public static XmssSecretKey FromSeed(ReadOnlySpan<byte> seed)
     {
@@ -22,7 +28,27 @@ public sealed unsafe class XmssSecretKey : IDisposable
         return FromBytes(seed);
     }
 
-    /// <summary>Restores a key from <see cref="ToBytes"/>.</summary>
+    /// <summary>
+    /// Derives a key over the leaf indices <paramref name="first"/> to <paramref name="last"/> only,
+    /// both included, for testnets and custom setups: its public key is not the specification's, so
+    /// keep the range with the seed.
+    /// </summary>
+    /// <exception cref="ArgumentException">The seed is not 32 bytes.</exception>
+    /// <exception cref="LeanPqException">The range is empty.</exception>
+    public static XmssSecretKey FromSeedPruned(ReadOnlySpan<byte> seed, uint first, uint last)
+    {
+        Native.RequireLength(seed, LeanPq.SeedLength, nameof(seed));
+        fixed (byte* data = seed)
+        {
+            return new(Native.Created(Native.XmssFromSeedPruned(data, (nuint)seed.Length, first, last, out XmssKeyHandle handle), handle));
+        }
+    }
+
+    /// <summary>
+    /// Builds the specification's key from its 32-byte seed, which is all <see cref="ToBytes"/> holds: a
+    /// pruned key is restored by <see cref="FromSeedPruned"/> with its range, or from its cache. As slow
+    /// as <see cref="Generate"/>.
+    /// </summary>
     /// <exception cref="LeanPqException">The bytes are not a key.</exception>
     public static XmssSecretKey FromBytes(ReadOnlySpan<byte> bytes)
     {
@@ -33,7 +59,7 @@ public sealed unsafe class XmssSecretKey : IDisposable
     }
 
     /// <summary>
-    /// Loads a key from its 32-byte seed, its 32-byte public key and the bytes of
+    /// Loads a key, pruned or not, from its 32-byte seed, its 32-byte public key and the bytes of
     /// <see cref="CacheToBytes"/>, building no tree. The cache is checked against the public key.
     /// </summary>
     /// <exception cref="ArgumentException">The seed or public key is not 32 bytes.</exception>
@@ -58,25 +84,25 @@ public sealed unsafe class XmssSecretKey : IDisposable
     /// <summary>Returns the 32-byte secret seed.</summary>
     public byte[] ToBytes() => Native.Take(Native.XmssToBytes(_handle, out Native.Buffer buffer), buffer);
 
-    /// <summary>Returns the trees the key holds, without any secret.</summary>
+    /// <summary>
+    /// Returns the key's cache, without any secret: its range, then the lowest level of its tree it
+    /// stores (64 MiB for the specification's key).
+    /// </summary>
     public byte[] CacheToBytes() => Native.Take(Native.XmssCacheToBytes(_handle, out Native.Buffer buffer), buffer);
 
     /// <summary>Returns the 32-byte public key.</summary>
     public byte[] GetPublicKey() => Native.Take(Native.XmssPublicKey(_handle, out Native.Buffer buffer), buffer);
 
-    /// <summary>Precomputes the signing state for <paramref name="leafIndex"/> so a later <see cref="Sign"/> is fast.</summary>
-    public void Prepare(uint leafIndex) => Native.Check(Native.XmssPrepare(_handle, leafIndex));
-
-    /// <summary>Sets how many recently used bottom trees the key caches, 8 by default.</summary>
-    /// <exception cref="ArgumentOutOfRangeException"><paramref name="size"/> is negative.</exception>
-    public void SetBottomTreeCacheSize(int size)
+    /// <summary>Returns the first and the last leaf index the key signs at: every one unless pruned.</summary>
+    public (uint First, uint Last) GetLeafIndices()
     {
-        ArgumentOutOfRangeException.ThrowIfNegative(size);
-        Native.Check(Native.XmssSetBottomTreeCacheSize(_handle, (nuint)size));
+        Native.Check(Native.XmssLeafIndices(_handle, out uint first, out uint last));
+        return (first, last);
     }
 
-    /// <summary>Signs a 32-byte message at a leaf index, returning a 2404-byte signature.</summary>
+    /// <summary>Signs a 32-byte message at a leaf index, returning a 1556-byte signature.</summary>
     /// <exception cref="ArgumentException">The message is not 32 bytes.</exception>
+    /// <exception cref="LeanPqException">The leaf index is outside the key's range.</exception>
     public byte[] Sign(ReadOnlySpan<byte> message, uint leafIndex)
     {
         Native.RequireLength(message, LeanPq.MessageLength, nameof(message));

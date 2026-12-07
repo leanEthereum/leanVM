@@ -4,13 +4,42 @@ public import XmssSecurity.Proof.ConsistentQueryBound
 public import Mathlib.Data.Set.Card.Arithmetic
 import all Init.Data.Sum.Basic
 
--- XmssSecurity/Proof/Execution.lean
-section
+/-!
+# Forgery cases
+
+In parts:
+
+* The security game with its final cache
+* The security game with its full outcome
+* The model's scheme
+* The scheme without precomputation
+* One attempt of the bounded signer
+* The adversary's own budget
+* The whole game's hash calls from the adversary's own
+* The precomputed key read from the key generation cache
+* An oracle of hidden values, probed and revealed
+* Replaying the reveals of an action trace
+* A monitor hit persists
+* The reveal-probe monitor, step by step
+* Statement lemmas
+* Truncated outputs and adaptive fresh-target collisions
+* Hash inputs determine their domain and payload
+* Chain inputs retargeted to key generation's chain values
+* The leaf index of an encoding input
+* Fresh-target collisions in expectation
+* Hash addresses
+* One-time keys as chain keys
+* Vocabulary for coupling key-generation caches
+* Valid digests exist
+* The encoding monitor for the capped signer
+* What a WOTS forgery exposes
+* The forgery cases, over arbitrary hash functions
+-/
 
 @[expose] public section
 
 /-!
-# The security game with its final cache
+## The security game with its final cache
 
 Under `romImpl` a lifted probabilistic computation leaves the cache unchanged
 (`xmssRom_lift_probComp_cache_eq`) and every computation's final cache extends its initial one
@@ -37,6 +66,16 @@ theorem xmssRom_lift_probComp_cache_eq {α : Type} (computation : ProbComp α)
   obtain ⟨output, _houtput, heq⟩ := hmem
   exact (congrArg Prod.snd heq).symm
 
+/-- A uniform draw leaves the random oracle's cache unchanged. -/
+theorem unifFwdImpl_cache_eq (n : unifSpec.Domain) (cache : QueryCache HashSpec)
+    (result : unifSpec.Range n × QueryCache HashSpec)
+    (hmem : result ∈ support ((unifFwdImpl HashSpec n).run cache)) : result.2 = cache := by
+  rw [show (unifFwdImpl HashSpec n).run cache =
+      (fun sample => (sample, cache)) <$> (liftM (unifSpec.query n) : ProbComp _) from rfl,
+    support_map] at hmem
+  obtain ⟨sample, _, rfl⟩ := hmem
+  rfl
+
 theorem romImpl_query_cache_le
     (input : OracleWorld.Domain) (initialCache : QueryCache HashSpec)
     (result : OracleWorld.Range input × QueryCache HashSpec)
@@ -44,22 +83,7 @@ theorem romImpl_query_cache_le
     initialCache ≤ result.2 := by
   cases input with
   | inl uniformInput =>
-      obtain ⟨output, finalCache⟩ := result
-      change unifSpec.Range uniformInput at output
-      have hrun :
-          (unifFwdImpl HashSpec uniformInput).run initialCache =
-            (fun sample => (sample, initialCache)) <$>
-              (liftM (unifSpec.query uniformInput) : ProbComp _) := by
-        simpa [simulateQ_query] using
-          (unifFwdImpl.simulateQ_run
-            (hashSpec := HashSpec)
-            (liftM (unifSpec.query uniformInput) : ProbComp _) initialCache)
-      simp only [romImpl, QueryImpl.add_apply] at hmem
-      have hmem' : (output, finalCache) ∈ support
-          ((unifFwdImpl HashSpec uniformInput).run initialCache) := hmem
-      rw [hrun, support_map] at hmem'
-      obtain ⟨sample, _hsample, heq⟩ := hmem'
-      exact le_of_eq (congrArg Prod.snd heq)
+      exact le_of_eq (unifFwdImpl_cache_eq uniformInput initialCache result hmem).symm
   | inr hashInput =>
       exact QueryImpl.withCaching_cache_le uniformSampleImpl hashInput initialCache
         result hmem
@@ -90,15 +114,10 @@ theorem forgeAdvantage_eq_gameWithCache (scheme : Scheme SecretKey) (adversary :
 end XmssSecurity
 end
 
-end
-
--- XmssSecurity/Proof/DetailedExecution.lean
-section
-
 @[expose] public section
 
 /-!
-# The security game with its full outcome
+## The security game with its full outcome
 
 `detailedGameCore` runs the security game keeping the keys, the forgery, the signing log and the
 verification bit (`GameOutcome`), and `GameOutcome.won` maps it to the game's result
@@ -171,18 +190,13 @@ theorem forgeAdvantage_eq_detailedGameWithCache
 end XmssSecurity
 end
 
-end
-
--- XmssSecurity/Proof/IdealStatement.lean
-section
-
 @[expose] public section
 
 /-!
-# The model's scheme
+## The model's scheme
 
 `Concrete.scheme` is the scheme the model's game runs: `Concrete.precomputedKeygen` samples the
-parameter, the secrets and the top randomizer bases, computes the root through the oracle and
+parameter and the secrets, computes the root through the oracle and
 stores the logged cache in the secret key; `Concrete.precomputedCappedSign` draws a uniform base and
 tries at most `signingAttemptLimit` randomizers `base + trial`, stopping at the first that encodes;
 verification is `Concrete.verify`.
@@ -221,8 +235,7 @@ noncomputable def precomputedCappedSign (secretKey : SecretKey)
     (leafIndex : LeafIndex) (message : Message) :
     OracleComp OracleWorld (Option Signature) := do
   let base ← liftM signingRandomness
-  let result ← precomputedSignBoundedAttempts secretKey leafIndex message base signingAttemptLimit 0
-  return if topSignedAt secretKey leafIndex then result else none
+  precomputedSignBoundedAttempts secretKey leafIndex message base signingAttemptLimit 0
 
 attribute [irreducible] signingRandomness precomputedCappedSign
 
@@ -240,34 +253,17 @@ noncomputable def samplePublicParameter : ProbComp PublicParameter :=
 noncomputable def sampleSecret : ProbComp (LeafIndex → ChainIndex → Digest) :=
   $ᵗ (LeafIndex → ChainIndex → Digest)
 
-noncomputable local instance : SampleableType (TopIndex → ChainIndex → Digest) :=
-  SampleableType.ofFintype (TopIndex → ChainIndex → Digest)
-
-noncomputable local instance : SampleableType (TopIndex → Randomness) :=
-  SampleableType.ofFintype (TopIndex → Randomness)
-
-noncomputable def sampleTopSecret : ProbComp (TopIndex → ChainIndex → Digest) :=
-  $ᵗ (TopIndex → ChainIndex → Digest)
-
-/-- The top randomizer bases `R0_top(b)`, uniform once the seed is eliminated. -/
-noncomputable def sampleTopBase : ProbComp (TopIndex → Randomness) :=
-  $ᵗ (TopIndex → Randomness)
-
 /-- `Gen`: sample the parameter and the secrets, compute the root through the oracle, and store every chain value and node as the replay of that computation. -/
 noncomputable def precomputedKeygen :
     OracleComp OracleWorld (PublicKey × SecretKey) := do
   let parameter ← liftM samplePublicParameter
   let secret ← liftM sampleSecret
-  let topSecret ← liftM sampleTopSecret
-  let topBase ← liftM sampleTopBase
   let result ← liftM
-    (honestKeygen parameter secret topSecret (fun key _ => pure (topBase key)) :
-      OracleComp HashSpec _).withQueryLog
+    (honestKeygen parameter secret : OracleComp HashSpec _).withQueryLog
   let cache := hashCacheOfLog result.2
-  return (⟨result.1.1, parameter⟩, precomputedSecretKey parameter secret topSecret result.1.2 cache)
+  return (⟨result.1, parameter⟩, precomputedSecretKey parameter secret cache)
 
-attribute [irreducible] samplePublicParameter sampleSecret sampleTopSecret sampleTopBase
-  precomputedKeygen
+attribute [irreducible] samplePublicParameter sampleSecret precomputedKeygen
 
 end Concrete
 
@@ -281,19 +277,14 @@ noncomputable def Concrete.scheme : Scheme SecretKey where
 end XmssSecurity
 end
 
-end
-
--- XmssSecurity/Proof/LazyScheme.lean
-section
-
 @[expose] public section
 
 /-!
-# The scheme without precomputation
+## The scheme without precomputation
 
-`Concrete.keygen` keeps only the parameter, the chain starts and the top signatures
-(`SecretKey.withoutPrecomputation`), and `Concrete.cappedSign` recomputes the chain values, the
-authentication path and the top signature through the oracle at each signing. Erasing the stored
+`Concrete.keygen` keeps only the parameter and the chain starts
+(`SecretKey.withoutPrecomputation`), and `Concrete.cappedSign` recomputes the chain values and the
+authentication path through the oracle at each signing. Erasing the stored
 values of the precomputed key generation gives the lazy one (`erasePrecomputedKeygen_eq_keygen`).
 -/
 
@@ -301,26 +292,20 @@ open OracleComp OracleSpec
 
 namespace XmssSecurity
 
-/-- A key with its secrets and top signatures but no stored chain values or nodes. -/
+/-- A key with its secrets but no stored chain values or nodes. -/
 def SecretKey.withoutPrecomputation
-    (parameter : PublicParameter) (chainStart : LeafIndex → ChainIndex → Digest)
-    (topChainStart : TopIndex → ChainIndex → Digest)
-    (topSigned : TopIndex → Option (Randomness × Encoding)) : SecretKey :=
-  ⟨parameter, chainStart, fun _ _ _ => 0, fun _ _ => 0, topChainStart, fun _ _ _ => 0, fun _ _ => 0,
-    topSigned⟩
+    (parameter : PublicParameter) (chainStart : LeafIndex → ChainIndex → Digest) : SecretKey :=
+  ⟨parameter, chainStart, fun _ _ _ => 0, fun _ _ => 0⟩
 
 namespace Concrete
 
 noncomputable def keygen : OracleComp OracleWorld (PublicKey × SecretKey) := do
   let parameter ← liftM samplePublicParameter
   let secret ← liftM sampleSecret
-  let topSecret ← liftM sampleTopSecret
-  let topBase ← liftM sampleTopBase
   let result ← liftM
-    (honestKeygen parameter secret topSecret (fun key _ => pure (topBase key)) :
-      OracleComp HashSpec _)
-  return (⟨result.1, parameter⟩,
-    SecretKey.withoutPrecomputation parameter secret topSecret result.2)
+    (honestKeygen parameter secret : OracleComp HashSpec _)
+  return (⟨result, parameter⟩,
+    SecretKey.withoutPrecomputation parameter secret)
 
 attribute [irreducible] keygen
 
@@ -337,26 +322,12 @@ def authenticationPath {m : Type → Type} [Monad m] [HasQuery HashSpec m]
     treeNode secretKey.parameter secretKey.chainStart level.val
       (authenticationPathNode leafIndex level)
 
-/-- The top layer's signature of bottom tree `b`, its values and path through the oracle. -/
-def topSignature {m : Type → Type} [Monad m] [HasQuery HashSpec m]
-    (secretKey : SecretKey) (key : TopIndex) : m LayerSignature :=
-  match secretKey.topSigned key with
-  | some (randomness, encoding) => do
-      let chainValue ← sequenceFin fun chain =>
-        topChainWalk secretKey.parameter key chain 0 (encoding chain).val
-          (secretKey.topChainStart key chain)
-      let authPath ← sequenceFin fun level : Fin treeHeight =>
-        topTreeNode secretKey.parameter secretKey.topChainStart level.val (topPathNode key level)
-      return ⟨randomness, chainValue, authPath⟩
-  | none => pure ⟨0, fun _ => 0, fun _ => 0⟩
-
 def signWithEncoding {m : Type → Type} [Monad m] [HasQuery HashSpec m]
     (secretKey : SecretKey) (leafIndex : LeafIndex) (randomness : Randomness)
     (encoding : Encoding) : m Signature := do
   let chainValue ← signedChainValues secretKey leafIndex encoding
   let authPath ← authenticationPath secretKey leafIndex
-  let top ← topSignature secretKey (topKeyOf leafIndex)
-  return ⟨randomness, chainValue, authPath, top⟩
+  return ⟨randomness, chainValue, authPath⟩
 
 noncomputable def signAttempt {m : Type → Type} [Monad m] [HasQuery HashSpec m]
     (secretKey : SecretKey) (leafIndex : LeafIndex) (message : Message)
@@ -379,21 +350,18 @@ noncomputable def signBoundedAttempts (secretKey : SecretKey) (leafIndex : LeafI
 noncomputable def cappedSign (secretKey : SecretKey)
     (leafIndex : LeafIndex) (message : Message) : OracleComp OracleWorld (Option Signature) := do
   let base ← liftM signingRandomness
-  let result ← signBoundedAttempts secretKey leafIndex message base signingAttemptLimit 0
-  return if topSignedAt secretKey leafIndex then result else none
+  signBoundedAttempts secretKey leafIndex message base signingAttemptLimit 0
 
 theorem cappedSign_eq (secretKey : SecretKey)
     (leafIndex : LeafIndex) (message : Message) :
     cappedSign secretKey leafIndex message = (do
       let base ← liftM signingRandomness
-      let result ← signBoundedAttempts secretKey leafIndex message base signingAttemptLimit 0
-      return if topSignedAt secretKey leafIndex then result else none) := rfl
+      signBoundedAttempts secretKey leafIndex message base signingAttemptLimit 0) := rfl
 
 attribute [irreducible] cappedSign
 
 def erasePrecomputation (secretKey : SecretKey) : SecretKey :=
-  SecretKey.withoutPrecomputation secretKey.parameter secretKey.chainStart secretKey.topChainStart
-    secretKey.topSigned
+  SecretKey.withoutPrecomputation secretKey.parameter secretKey.chainStart
 
 def erasePrecomputedKeyResult (result : PublicKey × SecretKey) :
     PublicKey × SecretKey :=
@@ -404,14 +372,12 @@ theorem erasePrecomputedKeygen_eq_keygen :
   unfold precomputedKeygen keygen
   simp only [erasePrecomputedKeyResult, erasePrecomputation,
     precomputedSecretKey, map_bind, map_pure]
-  refine bind_congr fun parameter => bind_congr fun secret => bind_congr fun topSecret =>
-    bind_congr fun topBase => ?_
+  refine bind_congr fun parameter => bind_congr fun secret => ?_
   rw [bind_pure_comp, bind_pure_comp, ← liftM_map, ← liftM_map]
   apply congrArg (fun computation : OracleComp HashSpec (PublicKey × SecretKey) =>
     (liftM computation : OracleComp OracleWorld (PublicKey × SecretKey)))
   have hlog := loggingOracle.fst_map_run_simulateQ
-    (honestKeygen parameter secret topSecret (fun key _ => pure (topBase key)) :
-      OracleComp HashSpec (Digest × (TopIndex → Option (Randomness × Encoding))))
+    (honestKeygen parameter secret : OracleComp HashSpec Digest)
   conv_rhs => rw [← hlog, Functor.map_map]
   rfl
 
@@ -420,15 +386,10 @@ end Concrete
 end XmssSecurity
 end
 
-end
-
--- XmssSecurity/Proof/BoundedSignProbability.lean
-section
-
 @[expose] public section
 
 /-!
-# One attempt of the bounded signer
+## One attempt of the bounded signer
 
 Under the lazy random oracle, `attempts + 1` signing attempts run one `Concrete.signAttempt`, then
 `Concrete.signBoundedAttemptsContinuation`, which keeps a signature found and otherwise runs the
@@ -462,21 +423,7 @@ theorem Concrete.signBoundedAttempts_run_succ_eq
           Concrete.signBoundedAttemptsContinuation attempts (trial + 1) secretKey leafIndex
             message base) := by
   rw [Concrete.signBoundedAttempts, simulateQ_bind, StateT.run_bind]
-  have hroute :
-      simulateQ romImpl
-          (liftM (Concrete.signAttempt secretKey leafIndex message (base + BitVec.ofNat randomnessBits trial) :
-            OracleComp HashSpec (Option Signature))) =
-        simulateQ randomOracle
-          (Concrete.signAttempt secretKey leafIndex message (base + BitVec.ofNat randomnessBits trial) :
-            OracleComp HashSpec (Option Signature)) := by
-    change simulateQ (unifFwdImpl HashSpec + randomOracle)
-        (liftM (Concrete.signAttempt secretKey leafIndex message (base + BitVec.ofNat randomnessBits trial) :
-          OracleComp HashSpec (Option Signature))) = _
-    exact QueryImpl.simulateQ_add_liftM_right (unifFwdImpl HashSpec)
-      (randomOracle : QueryImpl HashSpec (StateT (QueryCache HashSpec) ProbComp))
-      (Concrete.signAttempt secretKey leafIndex message (base + BitVec.ofNat randomnessBits trial) :
-        OracleComp HashSpec (Option Signature))
-  rw [hroute]
+  rw [simulate_lift_hash]
   apply bind_congr
   intro result
   rcases result with ⟨result, resultCache⟩
@@ -485,15 +432,10 @@ theorem Concrete.signBoundedAttempts_run_succ_eq
 end XmssSecurity
 end
 
-end
-
--- XmssSecurity/Proof/OwnBudget.lean
-section
-
 @[expose] public section
 
 /-!
-# The adversary's own budget
+## The adversary's own budget
 
 The pieces for bounding the forgery probability by the adversary's own hash calls rather than by
 the whole game's: a static bound on a computation's hash queries (`IsQueryBoundP`) bounds its calls
@@ -584,18 +526,6 @@ theorem total_chainWalk (parameter : PublicParameter) (leafIndex : LeafIndex) (c
       · exact total_tweakableHash _ _ _
       · exact total_pure _ _
 
-theorem total_topChainWalk (parameter : PublicParameter) (key : TopIndex) (chain : ChainIndex) :
-    ∀ (position steps : Nat) (value : Digest),
-      IsTotalQueryBound (Concrete.topChainWalk parameter key chain position steps value : HC Digest) steps
-  | _, 0, _ => total_pure _ _
-  | position, steps + 1, value => by
-      rw [Concrete.topChainWalk]
-      refine isTotalQueryBound_bind (total_topChainWalk parameter key chain position steps value)
-        fun previous => ?_
-      split
-      · exact total_tweakableHash _ _ _
-      · exact total_pure _ _
-
 theorem total_sequenceFin {α : Type} (b : Nat) :
     ∀ {n : Nat} (computation : Fin n → HC α), (∀ index, IsTotalQueryBound (computation index) b) →
       IsTotalQueryBound (Concrete.sequenceFin computation) (n * b)
@@ -624,28 +554,6 @@ theorem total_authenticationRoot (parameter : PublicParameter) (leafIndex : Leaf
         · exact total_tweakableHash _ _ _
       · exact (total_pure _ 0).mono (Nat.zero_le _)
 
-theorem total_topAuthenticationRoot (parameter : PublicParameter) (key : TopIndex)
-    (path : Fin treeHeight → Digest) :
-    ∀ (levels : Nat) (leaf : Digest),
-      IsTotalQueryBound (Concrete.topAuthenticationRoot parameter key path levels leaf : HC Digest) levels
-  | 0, _ => total_pure _ _
-  | levels + 1, leaf => by
-      rw [Concrete.topAuthenticationRoot]
-      refine isTotalQueryBound_bind (total_topAuthenticationRoot parameter key path levels leaf)
-        fun current => ?_
-      split
-      · split
-        · exact total_tweakableHash _ _ _
-        · exact total_tweakableHash _ _ _
-      · exact (total_pure _ 0).mono (Nat.zero_le _)
-
-theorem total_topAuthenticationRoot_tree (parameter : PublicParameter) (key : TopIndex)
-    (path : Fin treeHeight → Digest) (leaf : Digest) :
-    IsTotalQueryBound (Concrete.topAuthenticationRoot parameter key path treeHeight leaf : HC Digest)
-      treeHeight := by
-  have h := total_topAuthenticationRoot parameter key path
-  exact h _ _
-
 theorem total_authenticationRoot_tree (parameter : PublicParameter) (leafIndex : LeafIndex)
     (signature : Signature) (leaf : Digest) :
     IsTotalQueryBound (Concrete.authenticationRoot parameter leafIndex signature treeHeight leaf : HC Digest)
@@ -653,11 +561,8 @@ theorem total_authenticationRoot_tree (parameter : PublicParameter) (leafIndex :
   have h := total_authenticationRoot parameter leafIndex signature
   exact h _ _
 
-/-- One layer's hash calls: the digest, the chains' remaining steps, the leaf and the path. -/
-def layerVerifyHashCalls : Nat := 1 + (numChains * (chainLength - 1) + (1 + treeHeight))
-
-/-- The verifier's hash calls: two layers. -/
-def verifyHashCalls : Nat := layerVerifyHashCalls + layerVerifyHashCalls
+/-- The verifier's hash calls: the digest, the chains' remaining steps, the leaf and the path. -/
+def verifyHashCalls : Nat := 1 + (numChains * (chainLength - 1) + (1 + treeHeight))
 
 theorem total_bind_le {α β : Type} {first : HC α} {next : α → HC β} {a b n : Nat}
     (h1 : IsTotalQueryBound first a) (h2 : ∀ value, IsTotalQueryBound (next value) b) (h : a + b ≤ n) :
@@ -670,35 +575,21 @@ theorem total_bind_pure {α β : Type} {first : HC α} {a : Nat} (f : α → β)
 
 /- The tree's height and the chain count, unfolded to literals, unroll the verifier under `whnf`. -/
 attribute [local irreducible] treeHeight numChains in
-theorem total_verifyTop (publicKey : PublicKey) (key : TopIndex) (root : Digest) (part : LayerSignature) :
-    IsTotalQueryBound (Concrete.verifyTop publicKey key root part : HC Bool) layerVerifyHashCalls := by
-  unfold Concrete.verifyTop
-  refine total_bind_le (by unfold Concrete.topEncodingHash; exact total_tweakableHash _ _ _)
-    (b := numChains * (chainLength - 1) + (1 + treeHeight)) (fun digest => ?_) (by simp [layerVerifyHashCalls])
-  split
-  · refine total_bind_le (total_sequenceFin (chainLength - 1) _ fun chain =>
-      (total_topChainWalk _ _ _ _ _ _).mono (Nat.sub_le _ _)) (b := 1 + treeHeight) (fun _ => ?_) (Nat.le_refl _)
-    refine total_bind_le (by unfold Concrete.topLeafHash; exact total_tweakableHash _ _ _)
-      (b := treeHeight) (fun _ => ?_) (Nat.le_refl _)
-    exact total_bind_pure _ (total_topAuthenticationRoot_tree _ _ _ _)
-  · exact total_pure _ _
-
-attribute [local irreducible] treeHeight numChains in
 theorem total_verify (publicKey : PublicKey) (leafIndex : LeafIndex) (message : Message)
     (signature : Signature) :
     IsTotalQueryBound (Concrete.verify publicKey leafIndex message signature : HC Bool) verifyHashCalls := by
   unfold Concrete.verify
   refine total_bind_le (by unfold Concrete.encodingHash; exact total_tweakableHash _ _ _)
-    (b := numChains * (chainLength - 1) + (1 + (treeHeight + layerVerifyHashCalls))) (fun digest => ?_)
-    (by simp [verifyHashCalls, layerVerifyHashCalls]; omega)
+    (b := numChains * (chainLength - 1) + (1 + treeHeight)) (fun digest => ?_)
+    (by simp [verifyHashCalls])
   split
   · refine total_bind_le (total_sequenceFin (chainLength - 1) _ fun chain =>
-      (total_chainWalk _ _ _ _ _ _).mono (Nat.sub_le _ _)) (b := 1 + (treeHeight + layerVerifyHashCalls))
+      (total_chainWalk _ _ _ _ _ _).mono (Nat.sub_le _ _)) (b := 1 + treeHeight)
         (fun _ => ?_) (Nat.le_refl _)
     refine total_bind_le (by unfold Concrete.leafHash; exact total_tweakableHash _ _ _)
-      (b := treeHeight + layerVerifyHashCalls) (fun _ => ?_) (Nat.le_refl _)
+      (b := treeHeight) (fun _ => ?_) (Nat.le_refl _)
     unfold Concrete.verifyAfterLeaf
-    exact total_bind_le (total_authenticationRoot_tree _ _ _ _) (fun _ => total_verifyTop _ _ _ _) (Nat.le_refl _)
+    exact total_bind_pure _ (total_authenticationRoot_tree _ _ _ _)
   · exact total_pure _ _
 
 /-- A hash-only computation's queries, lifted into the game's world, are all hash queries. -/
@@ -720,15 +611,10 @@ end VerifyBound
 end XmssSecurity
 end
 
-end
-
--- XmssSecurity/Proof/OwnTotal.lean
-section
-
 @[expose] public section
 
 /-!
-# The whole game's hash calls from the adversary's own
+## The whole game's hash calls from the adversary's own
 
 A static bound on the adversary's own hash calls and on its signing requests bounds the hash calls of
 its run against a signing oracle, each request charged the signer's worst case (`OwnSecondLane.lean` applies
@@ -832,15 +718,10 @@ theorem isAdvHashAction_iff (t : (OracleWorld + SigningSpec).Domain) :
 end XmssSecurity
 end
 
-end
-
--- XmssSecurity/Proof/PrecomputedKeygenCache.lean
-section
-
 @[expose] public section
 
 /-!
-# The precomputed key read from the key generation cache
+## The precomputed key read from the key generation cache
 
 The values `Concrete.precomputedKeygen` stores in the secret key are read from its final cache
 (`Concrete.precomputedKeygen_support_secretKey_uses_finalCache`, through
@@ -934,8 +815,7 @@ namespace Concrete
 
 def materializePrecomputation (cache : QueryCache HashSpec)
     (secretKey : SecretKey) : SecretKey :=
-  precomputedSecretKey secretKey.parameter secretKey.chainStart secretKey.topChainStart
-    secretKey.topSigned cache
+  precomputedSecretKey secretKey.parameter secretKey.chainStart cache
 
 def materializeCachedKeyResult
     (result : (PublicKey × SecretKey) × QueryCache HashSpec) :
@@ -953,10 +833,6 @@ theorem precomputedKeygen_support_secretKey_uses_finalCache
   rw [simulateQ_bind, StateT.run_bind, mem_support_bind_iff] at hmem
   obtain ⟨⟨secret, secretCache⟩, hsecret, hmem⟩ := hmem
   rw [simulateQ_bind, StateT.run_bind, mem_support_bind_iff] at hmem
-  obtain ⟨⟨topSecret, topSecretCache⟩, htopSecret, hmem⟩ := hmem
-  rw [simulateQ_bind, StateT.run_bind, mem_support_bind_iff] at hmem
-  obtain ⟨⟨topBase, topBaseCache⟩, htopBase, hmem⟩ := hmem
-  rw [simulateQ_bind, StateT.run_bind, mem_support_bind_iff] at hmem
   obtain ⟨⟨treeResult, rootCache⟩, hroot, hout⟩ := hmem
   simp only [simulateQ_pure, StateT.run_pure, support_pure,
     Set.mem_singleton_iff] at hout
@@ -965,19 +841,9 @@ theorem precomputedKeygen_support_secretKey_uses_finalCache
     xmssRom_lift_probComp_cache_eq samplePublicParameter ∅ (parameter, parameterCache) hparameter
   have h2 : secretCache = parameterCache :=
     xmssRom_lift_probComp_cache_eq sampleSecret parameterCache (secret, secretCache) hsecret
-  have h3 : topSecretCache = secretCache :=
-    xmssRom_lift_probComp_cache_eq sampleTopSecret secretCache (topSecret, topSecretCache) htopSecret
-  have h4 : topBaseCache = topSecretCache :=
-    xmssRom_lift_probComp_cache_eq sampleTopBase topSecretCache (topBase, topBaseCache) htopBase
-  have hcache0 : topBaseCache = ∅ := h4.trans (h3.trans (h2.trans h1))
-  let honest : OracleComp HashSpec (Digest × (TopIndex → Option (Randomness × Encoding))) :=
-    honestKeygen parameter secret topSecret (fun key _ => pure (topBase key))
-  have hroute :
-      simulateQ romImpl (liftM honest.withQueryLog) = simulateQ randomOracle honest.withQueryLog := by
-    simp only [romImpl]
-    exact QueryImpl.simulateQ_add_liftM_right (unifFwdImpl HashSpec)
-      (randomOracle : QueryImpl HashSpec (StateT (QueryCache HashSpec) ProbComp)) honest.withQueryLog
-  rw [hroute, hcache0] at hroot
+  have hcache0 : secretCache = ∅ := h2.trans h1
+  let honest : OracleComp HashSpec Digest := honestKeygen parameter secret
+  rw [simulate_lift_hash, hcache0] at hroot
   have hcache := hashCacheOfLog_eq_finalCache_of_empty honest (treeResult, rootCache) hroot
   simp only [materializePrecomputation, precomputedSecretKey]
   rw [hcache]
@@ -1007,15 +873,10 @@ end Concrete
 end XmssSecurity
 end
 
-end
-
--- XmssSecurity/Proof/RevealProbeOracleSimulation.lean
-section
-
 @[expose] public section
 
 /-!
-# An oracle of hidden values, probed and revealed
+## An oracle of hidden values, probed and revealed
 
 `RevealProbeOracleSimulation.World` is an oracle over hidden digests indexed by `Index`: a probe
 guesses a target at an index, a reveal returns the hidden value, and uniform queries forward
@@ -1118,7 +979,7 @@ theorem liftProbComp_isProbeQueryBoundP {α : Type _}
     (liftProbComp (Index := Index) computation).IsQueryBoundP
       IsProbeQuery probes := by
   induction computation using OracleComp.inductionOn with
-  | pure result => trivial
+  | pure _ => trivial
   | query_bind n next ih =>
       rw [liftProbComp, simulateQ_query_bind]
       change (uniformQuery n >>= fun output =>
@@ -1463,15 +1324,10 @@ theorem simulate_eagerTrace_liftProbComp {α : Type _}
 end XmssSecurity.RevealProbeOracleSimulation
 end
 
-end
-
--- XmssSecurity/Proof/RevealTraceReplay.lean
-section
-
 @[expose] public section
 
 /-!
-# Replaying the reveals of an action trace
+## Replaying the reveals of an action trace
 
 `ReplaysCausalReveals initial trace final` says that the reveals of `trace`, applied from `initial`,
 set each revealed index to its value and change no other (`CausalRevealTransition`), probes change
@@ -1523,15 +1379,10 @@ theorem ReplaysCausalReveals.append
 end XmssSecurity
 end
 
-end
-
--- XmssSecurity/Proof/RunObservedAppend.lean
-section
-
 @[expose] public section
 
 /-!
-# A monitor hit persists
+## A monitor hit persists
 
 `runObserved` hits on every trace once the state's final table check hits
 (`runObserved_eq_true_of_initial_tableHit`), so a hit on a trace persists on every extension of it
@@ -1628,15 +1479,10 @@ theorem runObserved_append_eq_true_of_prefix
 end XmssSecurity.RevealProbeOracleSimulation
 end
 
-end
-
--- XmssSecurity/Proof/ObservedTraceMonitor.lean
-section
-
 @[expose] public section
 
 /-!
-# The reveal-probe monitor, step by step
+## The reveal-probe monitor, step by step
 
 `advanceObserved` runs the reveal-probe monitor over a trace and returns its final state, or `none`
 on a hit: it fails exactly when `runObserved` hits
@@ -1857,7 +1703,7 @@ theorem advanceObserved_preserves_replayed_reveals
       split at hadvance
       · contradiction
       · exact Option.some.inj hadvance |>.symm ▸ hinitial
-  | probe initial final index target trace hrest ih =>
+  | probe initial final index target trace _ ih =>
       simp only [advanceObserved] at hadvance
       simp only [TraceAgrees] at hagrees
       cases hrevealed : monitor.revealed index with
@@ -1870,7 +1716,7 @@ theorem advanceObserved_preserves_replayed_reveals
             (hmonitor.addPending index target)
           · simpa [AdaptiveRevealMonitor.State.addPending] using hinitial
           · exact hagrees
-  | reveal initial final index value trace changed hchange hrest ih =>
+  | reveal initial final index value trace changed hchange _ ih =>
       simp only [advanceObserved] at hadvance
       simp only [TraceAgrees] at hagrees
       cases hrevealed : monitor.revealed index with
@@ -1908,11 +1754,7 @@ end RevealProbeOracleSimulation
 end XmssSecurity
 end
 
-end
-
--- XmssSecurity/Proof/StatementLemmas.lean
-section
-
+/-! ## Statement lemmas -/
 @[expose] public section
 
 /-!
@@ -2002,65 +1844,6 @@ def nodeHash (cache : QueryCache HashSpec) (parameter : PublicParameter)
   else
     0
 
-/-! The top layer's cache view. -/
-
-def topEncodingInput (parameter : PublicParameter) (key : TopIndex)
-    (input : Digest × Randomness) : HashInput :=
-  XmssSecurity.tweakableHashInput parameter (.topEncoding key)
-    (Concrete.topEncodingPayload input.1 input.2)
-
-def topChainInput (parameter : PublicParameter) (key : TopIndex) (chain : ChainIndex)
-    (position : ChainStep) (value : Digest) : HashInput :=
-  XmssSecurity.tweakableHashInput parameter (.topChain key chain position)
-    (Concrete.digestBytes value)
-
-def topLeafInput (parameter : PublicParameter) (key : TopIndex)
-    (endpoints : ChainIndex → Digest) : HashInput :=
-  XmssSecurity.tweakableHashInput parameter (.topLeaf key) (Concrete.leafPayload endpoints)
-
-def topMerkleInput (parameter : PublicParameter) (level : MerkleLevel)
-    (node : TopNode) (left right : Digest) : HashInput :=
-  XmssSecurity.tweakableHashInput parameter (.topMerkle level node)
-    (Concrete.nodePayload left right)
-
-def topEncodingHash (cache : QueryCache HashSpec) (parameter : PublicParameter)
-    (key : TopIndex) (input : Digest × Randomness) : Digest :=
-  digestAt cache (topEncodingInput parameter key input)
-
-def topChainStep (cache : QueryCache HashSpec) (parameter : PublicParameter)
-    (key : TopIndex) (chain : ChainIndex) (position : Nat) (value : Digest) : Digest :=
-  if hposition : position < chainLength - 1 then
-    digestAt cache (topChainInput parameter key chain ⟨position, hposition⟩ value)
-  else
-    0
-
-def topLeafHash (cache : QueryCache HashSpec) (parameter : PublicParameter)
-    (key : TopIndex) (endpoints : ChainIndex → Digest) : Digest :=
-  digestAt cache (topLeafInput parameter key endpoints)
-
-def topMerkleHash (cache : QueryCache HashSpec) (parameter : PublicParameter)
-    (level : MerkleLevel) (node : TopNode) (left right : Digest) : Digest :=
-  digestAt cache (topMerkleInput parameter level node left right)
-
-def topAuthenticationNodePayload (key : TopIndex) (level : Nat) (current sibling : Digest) :
-    HashInput :=
-  if key.val.testBit level then
-    Concrete.nodePayload sibling current
-  else
-    Concrete.nodePayload current sibling
-
-def topNodeInput (parameter : PublicParameter) (key : TopIndex) (level : MerkleLevel)
-    (current sibling : Digest) : HashInput :=
-  XmssSecurity.tweakableHashInput parameter (.topMerkle level (Concrete.topNodeIndex key level.val))
-    (topAuthenticationNodePayload key level.val current sibling)
-
-def topNodeHash (cache : QueryCache HashSpec) (parameter : PublicParameter)
-    (key : TopIndex) (level : Nat) (left right : Digest) : Digest :=
-  if hlevel : level < treeHeight then
-    digestAt cache (topNodeInput parameter key ⟨level, hlevel⟩ left right)
-  else
-    0
-
 end CacheView
 
 namespace CacheReplay
@@ -2087,28 +1870,6 @@ def treeNode (cache : QueryCache HashSpec) (parameter : PublicParameter)
         0
 
 attribute [irreducible] treeNode
-
-def topOneTimePublicKey (cache : QueryCache HashSpec) (parameter : PublicParameter)
-    (topSecret : TopIndex → ChainIndex → Digest) (key : TopIndex) : ChainIndex → Digest :=
-  fun chain => Wots.walk (CacheView.topChainStep cache parameter key chain) 0
-    (chainLength - 1) (topSecret key chain)
-
-def topLeafAt (cache : QueryCache HashSpec) (parameter : PublicParameter)
-    (topSecret : TopIndex → ChainIndex → Digest) (key : TopIndex) : Digest :=
-  CacheView.topLeafHash cache parameter key (topOneTimePublicKey cache parameter topSecret key)
-
-def topTreeNode (cache : QueryCache HashSpec) (parameter : PublicParameter)
-    (topSecret : TopIndex → ChainIndex → Digest) : Nat → TopNode → Digest
-  | 0, node => topLeafAt cache parameter topSecret node
-  | levels + 1, node =>
-      if hlevel : levels < treeHeight then
-        CacheView.topMerkleHash cache parameter ⟨levels, hlevel⟩ node
-          (topTreeNode cache parameter topSecret levels (Concrete.topChildNode node false))
-          (topTreeNode cache parameter topSecret levels (Concrete.topChildNode node true))
-      else
-        0
-
-attribute [irreducible] topTreeNode
 
 end CacheReplay
 
@@ -2161,22 +1922,6 @@ theorem treeNode_succ_eq (cache : QueryCache HashSpec) (parameter : PublicParame
         0 := by
   with_unfolding_all rfl
 
-theorem topTreeNode_zero_eq (cache : QueryCache HashSpec) (parameter : PublicParameter)
-    (topSecret : TopIndex → ChainIndex → Digest) (node : TopNode) :
-    topTreeNode cache parameter topSecret 0 node = topLeafAt cache parameter topSecret node := by
-  with_unfolding_all rfl
-
-theorem topTreeNode_succ_eq (cache : QueryCache HashSpec) (parameter : PublicParameter)
-    (topSecret : TopIndex → ChainIndex → Digest) (levels : Nat) (node : TopNode) :
-    topTreeNode cache parameter topSecret (levels + 1) node =
-      if hlevel : levels < treeHeight then
-        CacheView.topMerkleHash cache parameter ⟨levels, hlevel⟩ node
-          (topTreeNode cache parameter topSecret levels (Concrete.topChildNode node false))
-          (topTreeNode cache parameter topSecret levels (Concrete.topChildNode node true))
-      else
-        0 := by
-  with_unfolding_all rfl
-
 end CacheReplay
 
 end Concrete
@@ -2184,15 +1929,10 @@ end Concrete
 end XmssSecurity
 end
 
-end
-
--- XmssSecurity/Proof/AdaptiveFreshTarget.lean
-section
-
 @[expose] public section
 
 /-!
-# Truncated outputs and adaptive fresh-target collisions
+## Truncated outputs and adaptive fresh-target collisions
 
 A uniform hash output truncates to any fixed digest with probability `(2 ^ digestBits)⁻¹`
 (`uniform_truncate_probability`). `AdaptiveFreshDigestCollisionWith` is the event that an input
@@ -2242,15 +1982,10 @@ def AdaptiveFreshDigestCollisionWith (initialCache finalCache : QueryCache HashS
 end XmssSecurity.Rom
 end
 
-end
-
--- XmssSecurity/Proof/HashInputLemmas.lean
-section
-
 @[expose] public section
 
 /-!
-# Hash inputs determine their domain and payload
+## Hash inputs determine their domain and payload
 
 The byte layout of a tweakable hash input is injective: equal inputs under one parameter have the
 same domain (`domain_eq_of_tweakableHashInput_eq`, through the address fields `hashDomainFields` and
@@ -2268,10 +2003,6 @@ def hashDomainTag : HashDomain → Nat
   | .leaf .. => 2
   | .merkle .. => 3
   | .encoding .. => 12
-  | .topChain .. => 1
-  | .topLeaf .. => 2
-  | .topMerkle .. => 3
-  | .topEncoding .. => 12
 
 /-- The step, `hi` and `lo` fields of a domain, as naturals. -/
 def hashDomainNats : HashDomain → Nat × Nat × Nat
@@ -2279,19 +2010,11 @@ def hashDomainNats : HashDomain → Nat × Nat × Nat
   | .leaf leafIndex => (0, 0, leafIndex)
   | .merkle level node => (0, level.val + 1, node)
   | .encoding leafIndex => (0, 0, leafIndex)
-  | .topChain key _ step => (step, topFlag, key)
-  | .topLeaf key => (0, topFlag, key)
-  | .topMerkle level node => (0, topFlag + level.val + 1, node)
-  | .topEncoding key => (0, topFlag, key)
 
 @[simp]
 theorem length_bytesLE (byteCount : Nat) (value : BitVec (8 * byteCount)) :
     (bytesLE byteCount value).length = byteCount := by
   simp [bytesLE]
-
-@[simp]
-theorem length_bytesLE_digest (value : Digest) : (bytesLE 16 value).length = 16 :=
-  length_bytesLE 16 value
 
 @[simp]
 theorem length_bytesLE_publicParameter (value : PublicParameter) :
@@ -2325,7 +2048,7 @@ theorem bitVec_append_inj {n m : Nat} {a a' : BitVec n} {b b' : BitVec m}
     (h : a ++ b = a' ++ b') : a = a' ∧ b = b' := by
   constructor
   · apply BitVec.eq_of_getLsbD_eq
-    intro i hi
+    intro i _
     have := congrArg (fun v : BitVec (n + m) => v.getLsbD (m + i)) h
     simpa [BitVec.getLsbD_append] using this
   · apply BitVec.eq_of_getLsbD_eq
@@ -2381,27 +2104,6 @@ private theorem hashDomainNats_lt (domain : HashDomain) :
       have := level.isLt; have := node.isLt
       simp only [lifetime, treeHeight] at *; simp [hashDomainNats]; omega
   | encoding leafIndex => have := leafIndex.isLt; simp only [lifetime, treeHeight] at *; simp [hashDomainNats]; omega
-  | topChain key _ step =>
-      have := key.isLt; have := step.isLt
-      simp only [topLifetime, treeHeight, chainLength, winternitzBits] at *
-      simp [hashDomainNats, topFlag]; omega
-  | topLeaf key => have := key.isLt; simp only [topLifetime, treeHeight] at *; simp [hashDomainNats, topFlag]; omega
-  | topMerkle level node =>
-      have := level.isLt; have := node.isLt
-      simp only [topLifetime, treeHeight] at *; simp [hashDomainNats, topFlag]; omega
-  | topEncoding key => have := key.isLt; simp only [topLifetime, treeHeight] at *; simp [hashDomainNats, topFlag]; omega
-
-/-- The top layer's domains. -/
-def HashDomain.isTop : HashDomain → Bool
-  | .topChain .. | .topLeaf .. | .topMerkle .. | .topEncoding .. => true
-  | _ => false
-
-private theorem hashDomainNats_hi_lt_iff (domain : HashDomain) :
-    (hashDomainNats domain).2.1 < topFlag ↔ domain.isTop = false := by
-  cases domain with
-  | merkle level _ => have := level.isLt; simp only [treeHeight] at this; simp [hashDomainNats, HashDomain.isTop, topFlag]; omega
-  | topMerkle level _ => simp [hashDomainNats, HashDomain.isTop, topFlag]; omega
-  | _ => simp [hashDomainNats, HashDomain.isTop, topFlag]
 
 /-- The address fixes a domain up to its chain index: domains with equal address fields have suffixes
 of equal length, and are equal once their suffixes are. -/
@@ -2426,9 +2128,8 @@ theorem domain_eq_of_hashDomainFields_eq {left right : HashDomain}
     have hl := left.isLt; have hr := right.isLt
     norm_num [numChains] at this hl hr
     exact Fin.ext (by omega)
-  have hlayer := (hashDomainNats_hi_lt_iff left).symm.trans (hhi ▸ hashDomainNats_hi_lt_iff right)
-  cases left <;> cases right <;> simp only [HashDomain.isTop] at hlayer <;> (try simp at hlayer) <;>
-    simp only [hashDomainTag, hashDomainNats, topFlag] at htag hstep hhi hlo hll hrl hlh hrh <;>
+  cases left <;> cases right <;>
+    simp only [hashDomainTag, hashDomainNats] at htag hstep hhi hlo hll hrl hlh hrh <;>
     (try omega) <;>
     refine ⟨by simp [domainSuffix], fun hsuffix => ?_⟩ <;>
     simp only [domainSuffix] at hsuffix
@@ -2466,7 +2167,7 @@ theorem digestBytes_injective : Function.Injective digestBytes :=
   bytesLE_injective 16
 
 theorem messageBytes_injective : Function.Injective messageBytes :=
-  bytesLE_injective 32
+  HashSig.Message.toList_bytes_injective
 
 theorem randomnessBytes_injective : Function.Injective randomnessBytes :=
   bytesLE_injective 16
@@ -2500,7 +2201,7 @@ theorem encodingPayload_injective :
       messageBytes leftMessage ++ randomnessBytes leftRandomness =
         messageBytes rightMessage ++ randomnessBytes rightRandomness := heq
   obtain ⟨hmessage, hrandomness⟩ := List.append_inj hpairs
-    ((length_bytesLE 32 leftMessage).trans (length_bytesLE 32 rightMessage).symm)
+    (Vector.length_toList.trans Vector.length_toList.symm)
   exact Prod.ext (messageBytes_injective hmessage) (randomnessBytes_injective hrandomness)
 
 theorem leafPayload_injective : Function.Injective leafPayload := by
@@ -2600,15 +2301,10 @@ end Concrete
 end XmssSecurity
 end
 
-end
-
--- XmssSecurity/Proof/ChainTargetInput.lean
-section
-
 @[expose] public section
 
 /-!
-# Chain inputs retargeted to key generation's chain values
+## Chain inputs retargeted to key generation's chain values
 
 `keygenChainTargetInput` maps a chain hash input at a leaf index, chain and step to the input at the
 same position whose value is the honest one, walked from the chain's start through the cache
@@ -2660,15 +2356,10 @@ attribute [irreducible] keygenChainTargetInput
 end XmssSecurity
 end
 
-end
-
--- XmssSecurity/Proof/EncodingTargetMap.lean
-section
-
 @[expose] public section
 
 /-!
-# The leaf index of an encoding input
+## The leaf index of an encoding input
 
 `encodingInputLeafIndex?` returns the leaf index of an encoding input and `none` on every other
 input. It reads back the leaf index of `Concrete.CacheView.encodingInput`
@@ -2680,6 +2371,7 @@ open OracleSpec
 
 namespace XmssSecurity
 
+open Classical in
 /-- Recover the leaf index tag from a well-formed serialized encoding input. Inputs outside the encoding domain return `none`. -/
 noncomputable def encodingInputLeafIndex? (parameter : PublicParameter)
     (candidate : HashInput) : Option LeafIndex :=
@@ -2719,15 +2411,10 @@ theorem exists_encodingInput_of_encodingInputLeafIndex?_eq_some
 end XmssSecurity
 end
 
-end
-
--- XmssSecurity/Proof/ExpectedAdaptiveFreshTarget.lean
-section
-
 @[expose] public section
 
 /-!
-# Fresh-target collisions in expectation
+## Fresh-target collisions in expectation
 
 In the lazy random oracle, the probability that a fresh query at a relevant input lands on a target
 digest fixed by its input is at most the expected number of relevant queries over `2^digestBits`
@@ -3134,15 +2821,10 @@ theorem mixed_adaptiveFreshDigestCollision_after_prefix_le_expectedMovedContinua
 end XmssSecurity.Rom
 end
 
-end
-
--- XmssSecurity/Proof/HashAddress.lean
-section
-
 @[expose] public section
 
 /-!
-# Hash addresses
+## Hash addresses
 
 `AtHashAddress parameter domain` holds of the inputs whose 32-byte prefix is the parameter and the
 domain's tweak and which end with the domain's suffix. An input lies at one address at most
@@ -3216,76 +2898,53 @@ theorem Concrete.tweakableHash_queryBound_atOtherAddress
 end XmssSecurity
 end
 
-end
-
--- XmssSecurity/Proof/ChainKey.lean
-section
-
 @[expose] public section
 
 /-!
-# One-time keys of either layer
+## One-time keys as chain keys
 
-Lane 1 presamples the hidden chain values of both layers in one table. A `ChainKey` is a bottom leaf
-index or a top key; its chain steps differ only in their address.
+Lane 1 presamples the hidden chain values in one table, indexed by a `ChainKey`, the leaf index of
+a one-time key. The chain walks, steps and inputs of a chain key are those of its leaf index.
 -/
 
 open OracleComp OracleSpec
 
 namespace XmssSecurity
 
-/-- A one-time key of either layer: a bottom leaf index or a top key. -/
-abbrev ChainKey := LeafIndex ⊕ TopIndex
+/-- A one-time key, by its leaf index. -/
+abbrev ChainKey := LeafIndex
 
-instance : LawfulBEq ChainKey where
-  eq_of_beq {a b} h := by
-    cases a <;> cases b <;> simp_all [BEq.beq, Sum.instBEq.beq]
-  rfl {a} := by cases a <;> simp [BEq.beq, Sum.instBEq.beq]
-
-/-- The address of a chain step of a key of either layer. -/
-def ChainKey.chainDomain : ChainKey → ChainIndex → ChainStep → HashDomain
-  | .inl leafIndex, chain, step => .chain leafIndex chain step
-  | .inr key, chain, step => .topChain key chain step
+/-- The address of a chain step of a key. -/
+def ChainKey.chainDomain (key : ChainKey) (chain : ChainIndex) (step : ChainStep) : HashDomain :=
+  .chain key chain step
 
 /-- The address of a key's leaf. -/
-def ChainKey.leafDomain : ChainKey → HashDomain
-  | .inl leafIndex => .leaf leafIndex
-  | .inr key => .topLeaf key
-
-@[simp] theorem ChainKey.chainDomain_inl (leafIndex : LeafIndex) (chain : ChainIndex)
-    (step : ChainStep) : ChainKey.chainDomain (.inl leafIndex) chain step =
-      .chain leafIndex chain step := rfl
-
-@[simp] theorem ChainKey.chainDomain_inr (key : TopIndex) (chain : ChainIndex)
-    (step : ChainStep) : ChainKey.chainDomain (.inr key) chain step =
-      .topChain key chain step := rfl
+def ChainKey.leafDomain (key : ChainKey) : HashDomain :=
+  .leaf key
 
 theorem ChainKey.chainDomain_injective {leftKey rightKey : ChainKey}
     {leftChain rightChain : ChainIndex} {leftStep rightStep : ChainStep}
     (heq : leftKey.chainDomain leftChain leftStep = rightKey.chainDomain rightChain rightStep) :
     leftKey = rightKey ∧ leftChain = rightChain ∧ leftStep = rightStep := by
-  cases leftKey <;> cases rightKey <;> simp_all [ChainKey.chainDomain]
+  simp_all [ChainKey.chainDomain]
 
-/-- The chain starts of a key of either layer. -/
+/-- The chain starts of a key. -/
 def SecretKey.keyChainStart (secretKey : SecretKey) : ChainKey → ChainIndex → Digest :=
-  Sum.elim secretKey.chainStart secretKey.topChainStart
+  secretKey.chainStart
 
-@[simp] theorem SecretKey.keyChainStart_inl (secretKey : SecretKey) (leafIndex : LeafIndex) :
-    secretKey.keyChainStart (.inl leafIndex) = secretKey.chainStart leafIndex := rfl
-
-@[simp] theorem SecretKey.keyChainStart_inr (secretKey : SecretKey) (key : TopIndex) :
-    secretKey.keyChainStart (.inr key) = secretKey.topChainStart key := rfl
+@[simp] theorem SecretKey.keyChainStart_eq (secretKey : SecretKey) (leafIndex : LeafIndex) :
+    secretKey.keyChainStart leafIndex = secretKey.chainStart leafIndex := rfl
 
 namespace Concrete
 
 variable {m : Type → Type} [Monad m] [HasQuery HashSpec m]
 
-/-- One chain step of a key of either layer. -/
+/-- One chain step of a key. -/
 def keyChainHash (parameter : PublicParameter) (key : ChainKey) (chain : ChainIndex)
     (step : ChainStep) (value : Digest) : m Digest :=
   tweakableHash parameter (key.chainDomain chain step) (bytesLE 16 value)
 
-/-- A chain walk of a key of either layer, as `chainWalk`. -/
+/-- A chain walk of a key, as `chainWalk`. -/
 def keyChainWalk (parameter : PublicParameter) (key : ChainKey) (chain : ChainIndex) :
     Nat → Nat → Digest → m Digest
   | _, 0, value => pure value
@@ -3296,25 +2955,17 @@ def keyChainWalk (parameter : PublicParameter) (key : ChainKey) (chain : ChainIn
       else
         pure 0
 
-theorem keyChainWalk_inl (parameter : PublicParameter) (leafIndex : LeafIndex)
+theorem keyChainWalk_eq_chainWalk (parameter : PublicParameter) (leafIndex : LeafIndex)
     (chain : ChainIndex) (position steps : Nat) (value : Digest) :
-    keyChainWalk (m := m) parameter (.inl leafIndex) chain position steps value =
+    keyChainWalk (m := m) parameter leafIndex chain position steps value =
       chainWalk parameter leafIndex chain position steps value := by
   induction steps with
   | zero => rfl
   | succ steps ih => simp only [keyChainWalk, chainWalk, ih]; rfl
 
-theorem keyChainWalk_inr (parameter : PublicParameter) (key : TopIndex)
-    (chain : ChainIndex) (position steps : Nat) (value : Digest) :
-    keyChainWalk (m := m) parameter (.inr key) chain position steps value =
-      topChainWalk parameter key chain position steps value := by
-  induction steps with
-  | zero => rfl
-  | succ steps ih => simp only [keyChainWalk, topChainWalk, ih]; rfl
-
 namespace CacheView
 
-/-- The input of a chain step of a key of either layer. -/
+/-- The input of a chain step of a key. -/
 def keyChainInput (parameter : PublicParameter) (key : ChainKey) (chain : ChainIndex)
     (position : ChainStep) (value : Digest) : HashInput :=
   XmssSecurity.tweakableHashInput parameter (key.chainDomain chain position)
@@ -3343,7 +2994,7 @@ theorem keyChainInput_atHashAddress (parameter : PublicParameter) (key : ChainKe
       (keyChainInput parameter key chain step value) :=
   (atHashAddress_tweakableHashInput_iff parameter _ _ _).mpr rfl
 
-/-- A chain step of a key of either layer, read from a cache. -/
+/-- A chain step of a key, read from a cache. -/
 def keyChainStep (cache : QueryCache HashSpec) (parameter : PublicParameter) (key : ChainKey)
     (chain : ChainIndex) (position : Nat) (value : Digest) : Digest :=
   if hposition : position < chainLength - 1 then
@@ -3351,13 +3002,9 @@ def keyChainStep (cache : QueryCache HashSpec) (parameter : PublicParameter) (ke
   else
     0
 
-@[simp] theorem keyChainStep_inl (cache : QueryCache HashSpec) (parameter : PublicParameter)
-    (leafIndex : LeafIndex) :
-    keyChainStep cache parameter (.inl leafIndex) = chainStep cache parameter leafIndex := rfl
-
-@[simp] theorem keyChainStep_inr (cache : QueryCache HashSpec) (parameter : PublicParameter)
-    (key : TopIndex) :
-    keyChainStep cache parameter (.inr key) = topChainStep cache parameter key := rfl
+@[simp] theorem keyChainStep_eq_chainStep (cache : QueryCache HashSpec)
+    (parameter : PublicParameter) (leafIndex : LeafIndex) :
+    keyChainStep cache parameter leafIndex = chainStep cache parameter leafIndex := rfl
 
 theorem keyChainStep_eq (cache : QueryCache HashSpec) (parameter : PublicParameter)
     (key : ChainKey) (chain : ChainIndex) (position : Nat) (value : Digest)
@@ -3366,7 +3013,7 @@ theorem keyChainStep_eq (cache : QueryCache HashSpec) (parameter : PublicParamet
       digestAt cache (keyChainInput parameter key chain ⟨position, hposition⟩ value) := by
   simp [keyChainStep, hposition]
 
-/-- The leaf input of a key of either layer. -/
+/-- The leaf input of a key. -/
 def keyLeafInput (parameter : PublicParameter) (key : ChainKey)
     (endpoints : ChainIndex → Digest) : HashInput :=
   XmssSecurity.tweakableHashInput parameter key.leafDomain (Concrete.leafPayload endpoints)
@@ -3379,7 +3026,7 @@ theorem keyLeafInput_eq_iff (parameter : PublicParameter) (leftKey rightKey : Ch
   · intro heq
     have hdomain := domain_eq_of_tweakableHashInput_eq parameter heq
     have hkey : leftKey = rightKey := by
-      cases leftKey <;> cases rightKey <;> simp_all [ChainKey.leafDomain]
+      simp_all [ChainKey.leafDomain]
     subst hkey
     exact ⟨rfl, Concrete.leafPayload_injective
       (payload_eq_of_tweakableHashInput_eq parameter _ heq)⟩
@@ -3390,7 +3037,7 @@ end CacheView
 
 namespace CacheReplay
 
-/-- The public chain ends of a key of either layer, replayed from a cache. -/
+/-- The public chain ends of a key, replayed from a cache. -/
 def keyOneTimePublicKey (cache : QueryCache HashSpec) (parameter : PublicParameter)
     (start : ChainKey → ChainIndex → Digest) (key : ChainKey) : ChainIndex → Digest :=
   fun chain => Wots.walk (CacheView.keyChainStep cache parameter key chain) 0
@@ -3403,19 +3050,14 @@ end Concrete
 end XmssSecurity
 end
 
-end
-
--- XmssSecurity/Proof/TreeCacheVocabulary.lean
-section
-
 @[expose] public section
 
 /-!
-# Vocabulary for coupling key-generation caches
+## Vocabulary for coupling key-generation caches
 
 Definitions the coupling of two key generations over different chain tables reads.
 `MerkleHashInput` marks the inputs whose key-generation entries agree when the tree values do
-(Merkle nodes of both layers and the top message digests, `HashDomain.Retained`), and no such input
+(the Merkle nodes, `HashDomain.Retained`), and no such input
 is a leaf input (`merkleHashInput_ne_keyLeafInput`). `LeafCacheOutputsCorrespond`,
 `LeafReplayOutputsCorrespond` and `ReplayEndpointsMatch` relate two caches' leaf entries, and
 `keygenKeyLeafTargetInput` maps a leaf input to the honest leaf input at its address.
@@ -3430,11 +3072,9 @@ def hashCacheLookup (cache : QueryCache HashSpec) (input : HashInput) :
   cache input
 
 /-- The domains whose key-generation entries agree between two key generations with the same tree
-values: Merkle nodes of both layers and the top message digests. -/
+values: the Merkle nodes. -/
 def HashDomain.Retained : HashDomain → Prop
   | .merkle .. => True
-  | .topMerkle .. => True
-  | .topEncoding .. => True
   | _ => False
 
 def MerkleHashInput
@@ -3445,12 +3085,6 @@ theorem merkleHashInput_merkleInput (parameter : PublicParameter) (level : Merkl
     (node : MerkleNode) (left right : Digest) :
     MerkleHashInput parameter (Concrete.CacheView.merkleInput parameter level node left right) :=
   ⟨.merkle level node, trivial, (atHashAddress_tweakableHashInput_iff parameter _ _ _).2 rfl⟩
-
-theorem merkleHashInput_topMerkleInput (parameter : PublicParameter) (level : MerkleLevel)
-    (node : TopNode) (left right : Digest) :
-    MerkleHashInput parameter
-      (Concrete.CacheView.topMerkleInput parameter level node left right) :=
-  ⟨.topMerkle level node, trivial, (atHashAddress_tweakableHashInput_iff parameter _ _ _).2 rfl⟩
 
 theorem not_merkleHashInput_of_atHashAddress (parameter : PublicParameter) (domain : HashDomain)
     (input : HashInput) (haddress : AtHashAddress parameter domain input)
@@ -3496,7 +3130,7 @@ theorem merkleHashInput_ne_keyLeafInput
   have hdomain := atHashAddress_unique parameter _ _ _ haddress
     ((atHashAddress_tweakableHashInput_iff parameter key.leafDomain key.leafDomain _).2 rfl)
   subst domain
-  cases key <;> exact hretained
+  exact hretained
 
 theorem LeafCacheOutputsCorrespond.cacheQuery_distinct
     (parameter : PublicParameter)
@@ -3544,7 +3178,7 @@ theorem LeafCacheOutputsCorrespond.cacheQuery_pair
           key (rightEndpoints candidate) (rightEndpoints key)).mp heq).1)]
     exact hrel candidate
 
-/-- Map a leaf input of either layer to the honest leaf input key generation fixed at its address. -/
+/-- Map a leaf input to the honest leaf input key generation fixed at its address. -/
 noncomputable def keygenKeyLeafTargetInput (secretKey : SecretKey)
     (cache : QueryCache HashSpec) (input : HashInput) : HashInput :=
   if h : ∃ key endpoints,
@@ -3578,19 +3212,14 @@ def chainEndpointDigit : Digit :=
 end XmssSecurity
 end
 
-end
-
--- XmssSecurity/Proof/ValidDigests.lean
-section
-
 @[expose] public section
 
 /-!
-# Valid digests exist
+## Valid digests exist
 
 `TargetSum.ValidDigest` holds the digests that decode to an encoding (`TargetSum.decodeDigest`), the
 only ones the capped signer installs, and `TargetSum.validDigests` collects them. They are not empty
-(`TargetSum.validDigests_card_pos`): `TargetSum.digestView` is onto and
+(`TargetSum.validDigests_card_pos`): `TargetSum.digestEncoding` is onto and
 `TargetSum.exampleValidEncoding` meets the target sum. `CappedEncodingMonitor` charges each pending
 digest one over their number.
 -/
@@ -3611,8 +3240,8 @@ noncomputable def validDigests : Finset Digest :=
   Finset.univ.filter ValidDigest
 
 def exampleValidEncoding : Encoding := fun chain =>
-  if chain.val < 35 then ⟨3, by decide⟩
-  else if chain.val = 35 then ⟨1, by decide⟩
+  if chain.val < 44 then ⟨3, by decide⟩
+  else if chain.val = 44 then ⟨1, by decide⟩
   else ⟨0, by decide⟩
 
 theorem exampleValidEncoding_valid : Valid exampleValidEncoding := by
@@ -3621,17 +3250,17 @@ theorem exampleValidEncoding_valid : Valid exampleValidEncoding := by
   norm_num [exampleValidEncoding, targetSum, numChains, chainLength,
     Finset.sum_range_succ]
 
-theorem card_digest_eq_card_encodingView :
-    Fintype.card Digest = Fintype.card EncodingView := by
-  simp [EncodingView]
-  norm_num [zeroBits, digestBits, chainLength, winternitzBits, numChains]
+theorem card_digest_eq_card_encoding :
+    Fintype.card Digest = Fintype.card Encoding := by
+  simp [Encoding]
+  norm_num [digestBits, chainLength, winternitzBits, numChains]
 
-theorem digestView_surjective : Function.Surjective digestView :=
-  ((Fintype.bijective_iff_injective_and_card digestView).2
-    ⟨digestView_injective, card_digest_eq_card_encodingView⟩).2
+theorem digestEncoding_surjective : Function.Surjective digestEncoding :=
+  ((Fintype.bijective_iff_injective_and_card digestEncoding).2
+    ⟨digestEncoding_injective, card_digest_eq_card_encoding⟩).2
 
 theorem validDigests_nonempty : validDigests.Nonempty := by
-  obtain ⟨digest, hdigest⟩ := digestView_surjective (exampleValidEncoding, 0)
+  obtain ⟨digest, hdigest⟩ := digestEncoding_surjective exampleValidEncoding
   refine ⟨digest, Finset.mem_filter.mpr ⟨Finset.mem_univ _, ?_⟩⟩
   refine ⟨exampleValidEncoding, decodeDigest_eq_some_iff.mpr ?_⟩
   exact ⟨hdigest, exampleValidEncoding_valid⟩
@@ -3644,15 +3273,10 @@ end TargetSum
 end XmssSecurity
 end
 
-end
-
--- XmssSecurity/Proof/CappedEncodingMonitor.lean
-section
-
 @[expose] public section
 
 /-!
-# The encoding monitor for the capped signer
+## The encoding monitor for the capped signer
 
 The capped signer installs only digests that decode (`TargetSum.ValidDigest`), so this monitor
 (`CappedEncodingMonitor.runObserved`) is the encoding monitor of `EncodingMonitor` restricted to
@@ -4348,11 +3972,11 @@ theorem validActions_sublist_of_sublist
     (validActions left).Sublist (validActions right) := by
   induction hsub with
   | slnil => simp [validActions]
-  | cons action hsub ih =>
+  | cons action _ ih =>
       by_cases hvalid : ActionValid action
       · simpa [validActions, hvalid] using ih.cons action
       · simpa [validActions, hvalid] using ih
-  | cons_cons action hsub ih =>
+  | cons_cons action _ ih =>
       by_cases hvalid : ActionValid action
       · simpa [validActions, hvalid] using ih.cons_cons action
       · simpa [validActions, hvalid] using ih
@@ -4511,15 +4135,10 @@ theorem runObserved_empty_eq_true_mono_sublist
 end XmssSecurity.CappedEncodingMonitor
 end
 
-end
-
--- XmssSecurity/Proof/WotsExtraction.lean
-section
-
 @[expose] public section
 
 /-!
-# What a WOTS forgery exposes
+## What a WOTS forgery exposes
 
 Pure facts about target-sum WOTS chains over an arbitrary step function. Equal chain endpoints
 come from equal starts or a collision at one step (`eq_or_hasStepCollision`). Two distinct valid
@@ -4704,7 +4323,7 @@ def HasSuffixCollisionWitness {α : Type} (step : ChainIndex → Nat → α → 
     (signedValue forgedValue : ChainIndex → α) : Prop :=
   ∃ position, IsSuffixCollisionAt step signedEncoding forgedEncoding signedValue forgedValue position
 
-/-- The WOTS extraction alternatives are indexed by 58 chains and exactly 68 valid suffix positions. -/
+/-- The WOTS extraction alternatives: a backward step at a chain, or a suffix collision at a chain and an offset. -/
 theorem classify_distinct_valid_encodings {α : Type}
     (step : ChainIndex → Nat → α → α)
     (signedEncoding forgedEncoding : Encoding)
@@ -4800,17 +4419,12 @@ theorem eq_or_hasLeafCollision {α β : Type} (leafHash : (ChainIndex → α) �
 end XmssSecurity.Wots
 end
 
-end
-
--- XmssSecurity/Proof/ForgeryCases.lean
-section
-
 @[expose] public section
 
 /-!
-# The bottom layer's forgery cases, over arbitrary hash functions
+## The forgery cases, over arbitrary hash functions
 
-A forgery whose bottom path reaches the same root as an honest one, with the hash functions given as
+A forgery whose path reaches the same root as an honest one, with the hash functions given as
 plain functions. At a signed leaf index, a strong forgery gives an encoding collision, a backward
 chain witness, a suffix collision, a leaf collision or a Merkle path collision
 (`classify_sameLeafIndex_forgery`); at a leaf index never signed, a fresh chain value, a suffix
@@ -4914,7 +4528,7 @@ theorem classify_sameLeafIndex_forgery {EncodingInput : Type}
     · exact Or.inr <| Or.inr <| Or.inr <| Or.inl hleafCollision
   · exact Or.inr <| Or.inr <| Or.inr <| Or.inr hmerkle
 
-/-- Every same-leaf-index strong forgery selects one of the 175 explicitly indexed bad events. -/
+/-- Every same-leaf-index strong forgery selects one of the explicitly indexed bad events. -/
 theorem sameLeafIndex_forgery_has_badEvent {EncodingInput : Type}
     (encodingHash : EncodingInput → Digest)
     (step : ChainIndex → Nat → Digest → Digest)
@@ -5013,7 +4627,7 @@ theorem classify_freshLeafIndex_forgery
     · exact Or.inr <| Or.inr <| Or.inl hleafCollision
   · exact Or.inr <| Or.inr <| Or.inr hmerkle
 
-/-- Every fresh-leaf-index forgery selects one of the same 175 indexed bad-event slots. -/
+/-- Every fresh-leaf-index forgery selects one of the same indexed bad-event slots. -/
 theorem freshLeafIndex_forgery_has_badEvent
     (step : ChainIndex → Nat → Digest → Digest)
     (leafHash : (ChainIndex → Digest) → Digest)
@@ -5040,6 +4654,4 @@ theorem freshLeafIndex_forgery_has_badEvent
     exact ⟨.merkle level, hlevel⟩
 
 end XmssSecurity
-end
-
 end

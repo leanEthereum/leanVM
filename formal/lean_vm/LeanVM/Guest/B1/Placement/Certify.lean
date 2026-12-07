@@ -9,12 +9,17 @@
 module
 
 public import LeanVM.Guest.B1.Placement.Interface
-public import LeanVM.Guest.B1.Placement.Common
+import LeanVM.Guest.B1.Placement.Common
 public import LeanVM.Guest.CoreData
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«certify_placement»
-import LeanVM.Guest.StmtsAppend
+import LeanVM.Guest.Data.ValNames.certify_placement
+public import LeanVM.Guest.StmtsAppend
 public import LeanVM.Guest.Data.NameStrings
+import LeanVM.Guest.B1.Placement.Kappas
+import LeanVM.Guest.B1.Tables.Basic
+import LeanVM.Guest.Value.Bits
+import Mathlib.Data.List.GetD
+import Mathlib.Logic.Equiv.PartialEquiv
 
 /-!
 # `certify_placement`
@@ -214,24 +219,19 @@ def cpPre : List Stmt :=
     [.atom (.hint (.alloc (.n (val% «certify_placement» "col_off_g")) 94))] ⧺ ((List.range 9).map cpCols).flatten ⧺
     [.atom (.copy (.n (val% «certify_placement» "s13#0")) (.n (val% «certify_placement» "g_total@9"))), .atom (.copy (.n (val% «certify_placement» "s13#0[1]")) (.n (val% «certify_placement» "col_off_g")))]
 
+/-- The parameters `cpCheck` and `cpFound` name. -/
+abbrev cpParams : List V := [.n (val% «certify_placement» "kappa_base"), .n (val% «certify_placement» "g_squares")]
+
 /-- The function found by index is the template. -/
 noncomputable def cpCheck : Bool :=
-  match coreProgram.find? fn_idx% «certify_placement» with
-  | some fn => decide (fn.params = [.n (val% «certify_placement» "kappa_base"), .n (val% «certify_placement» "g_squares")]) &&
-      stmtsEqb fn.body (cpPre ⧺ [.ret [.n (val% «certify_placement» "s13#0"), .n (val% «certify_placement» "s13#0[1]")]])
-  | none => false
+  fnIs coreProgram (fn_idx% «certify_placement») cpParams
+    (cpPre ⧺ [.ret [.n (val% «certify_placement» "s13#0"), .n (val% «certify_placement» "s13#0[1]")]])
 
 theorem cpCheck_eq : cpCheck = true := by decide +kernel
 
 theorem cpFound : ∃ fn : Fn, coreProgram.find? fn_idx% «certify_placement» = some fn ∧
-    fn.params = [.n (val% «certify_placement» "kappa_base"), .n (val% «certify_placement» "g_squares")] ∧ fn.body = cpPre ⧺ [.ret [.n (val% «certify_placement» "s13#0"), .n (val% «certify_placement» "s13#0[1]")]] := by
-  have h := cpCheck_eq
-  unfold cpCheck at h
-  split at h
-  · rename_i fn hf
-    simp only [Bool.and_eq_true, decide_eq_true_eq] at h
-    exact ⟨fn, hf, h.1, stmtsEqb_sound h.2⟩
-  · exact absurd h (by simp)
+    fn.params = cpParams ∧ fn.body = cpPre ⧺ [.ret [.n (val% «certify_placement» "s13#0"), .n (val% «certify_placement» "s13#0[1]")]] := by
+  exact fnIs_sound cpCheck_eq
 
 /-! ## The tables' facts -/
 

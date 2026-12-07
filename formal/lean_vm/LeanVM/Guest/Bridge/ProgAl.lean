@@ -7,21 +7,21 @@
 module
 
 public import LeanVM.Guest.Bridge.ProgAl.All
-public import LeanVM.Guest.Bridge.ProgAlKeys
-public import LeanVM.Guest.B2C.FrameAll
-public import LeanVM.Guest.B2C.FnIdx
-public import LeanVM.Guest.B2C.Cells
-public import LeanVM.Guest.CheckSplit
-public import LeanVM.Guest.Exec
+import LeanVM.Guest.Bridge.ProgAlKeys
+import LeanVM.Guest.B2C.FrameAll
+import LeanVM.Guest.B2C.FnIdx
+import LeanVM.Guest.B2C.Cells
+import LeanVM.Guest.Exec
 public import LeanVM.Guest.JumpTable
 import all LeanVM.Guest.Data.Functions
 import all Statement.Data.AdviceHints
 public import LeanVM.Guest.Data.NameStrings
+import LeanVM.Guest.Bytecode
 
 /-!
 # The deployed guest's alignment
 
-`progAl`: every function of `coreProgram`, of compiled index `j` (`fn_of_idx`), passes its check (`ProgAl.fnAlOk_all`) on its body, its code is fetched at its entry (`guest_fetches`), its halting pc is the last slot. A callee a check names by entry (`AlignCtx.entOk`) is in its table of callees (`trieOf_mem`), a compiled function `c` (`calleesOk`) named `(coreOf c).id`, so `alignA` reads it at index `c` (`idxOf_coreOf`) with that entry. `alignA_main`: `main` is entered at `mainEntry`.
+`progAl`: every function of `coreProgram`, of compiled index `j` (`fn_of_idx`), passes its check (`ProgAl.fnAlOk_all`) on its body, its code is fetched at its entry (`guest_fetches`), its halting pc is the last slot. A callee a check names by entry (`AlignCtx.entOk`) is in its table of callees (`getF_trieOf`), a compiled function `c` (`calleesOk`) named `(coreOf c).id`, so `alignA` reads it at index `c` (`idxOf_coreOf`) with that entry. `alignA_main`: `main` is entered at `mainEntry`.
 -/
 
 namespace LeanVM.Guest.Bridge
@@ -37,16 +37,11 @@ public section
 theorem alignA_ent {f g : FnId} {t : ℕ} (h : (alignA f).X.entOk t g = true) : (alignA g).X.entry = t := by
   generalize hj : (B2C.idxOf f).getD 0 = j at h
   simp only [alignA, hj, fnAl, ctxOf, AlignCtx.ofData, AlignCtx.entOk] at h
-  have hb : ∀ p ∈ (entsOf j).map (fun e ↦ (e.2, e.1)), p.1 + 1 < 2 ^ Exec.indexDepth := by
-    intro p hp
-    simp only [entsOf, List.map_map, List.mem_map, Function.comp_apply] at hp
-    obtain ⟨c, hc, rfl⟩ := hp
-    exact entry_key (calleesOf_mem hc).2
   split at h
   · rename_i g' hg
     have hgg : g' = g := Nat.eq_of_beq_eq_true h
     subst hgg
-    have hm := trieOf_mem hb hg
+    have hm := getF_trieOf hg
     simp only [entsOf, List.map_map, List.mem_map, Function.comp_apply, Prod.mk.injEq] at hm
     obtain ⟨c, hc, rfl, rfl⟩ := hm
     obtain ⟨h1, h2⟩ := calleesOf_mem hc

@@ -9,17 +9,18 @@ module
 
 public import LeanVM.Guest.B1.Gkr.GlCLayers
 public import LeanVM.Guest.B1.Tables.FlatAt
-public import LeanVM.Guest.B1.Tables.FlatAtT
 public import LeanVM.Guest.Budget.Chain
 public import LeanVM.Guest.Memory.LoopPre
 public import LeanVM.Guest.Data.NameStrings
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«gkr_last_layers__L»
-import LeanVM.Guest.Data.ValNames.«gkr_layers__L»
-import LeanVM.Guest.Data.ValNames.«gkr_layers__L_loop0»
-import LeanVM.Guest.Data.ValNames.«gkr_layer__L»
+import LeanVM.Guest.Data.ValNames.gkr_last_layers__L
+import LeanVM.Guest.Data.ValNames.gkr_layers__L
+import LeanVM.Guest.Data.ValNames.gkr_layers__L_loop0
+import LeanVM.Guest.Data.ValNames.gkr_layer__L
 import LeanVM.ToMathlib.List
 import LeanVM.Guest.StmtsAppend
+import LeanVM.Guest.Value.Bits
+import Mathlib.Logic.Equiv.PartialEquiv
 
 /-!
 # The radix-four layers' words
@@ -229,7 +230,7 @@ theorem gl_totalLeOn {Kg : ℕ → ℕ → ℕ}
   | node f σ bufs ks =>
   simp only [Tree.name] at hn
   subst hn
-  obtain ⟨fn, hf, hps, hbody⟩ := glIs_sound (glIs_layers p hp o ho)
+  obtain ⟨fn, hf, hps, hbody⟩ := fnIs_sound (gl_fnIs_layers p hp o ho)
   have hc := gl_chk p hp o ho
   simp only [glChk, Bool.and_eq_true] at hc
   obtain ⟨hsplit, hfl, hal, hcs, has⟩ := gwChk_sound hc.1
@@ -268,7 +269,7 @@ theorem gl_totalLeOn {Kg : ℕ → ℕ → ℕ}
 
 /-- The layer calls `p < r` of `glcChain o hd x0 c0 r`. -/
 def glcCalls (o : ℕ) (hd : List V) (x0 c0 r : ℕ) : List (Option V × FnId × List V × List V) :=
-  (List.range r).map fun p ↦ (none, glName p o, hd ++ [.n (glcXj x0 c0 p), .n 5, .n 6, .n 7, .n 8], [])
+  (List.range r).map fun p ↦ (none, glName p o, hd ++ [V.n (glcXj x0 c0 p), .n 5, .n 6, .n 7, .n 8], [])
 
 /-- `gkr_last_layers__L{r}_L{o}`'s checks. -/
 noncomputable def glLastChk (r o : ℕ) : Bool :=
@@ -280,7 +281,7 @@ noncomputable def glLastChk (r o : ℕ) : Bool :=
 noncomputable def glslChk (o : ℕ) : Bool :=
   gwChk (glcLsLBody o) []
     (glcCalls o [.n (valf% «gkr_layers» «_loop0» "layers"), .n (valf% «gkr_layers» «_loop0» "rounds"), .n (valf% «gkr_layers» «_loop0» "gkr_pts"), .n (valf% «gkr_layers» «_loop0» "x_m")] 10 11 4 ++
-      [(some (.n (valf% «gkr_layers» «_loop0» "s6#2")), glcLsLN o, [.n (valf% «gkr_layers» «_loop0» "s6#4"), .n (valf% «gkr_layers» «_loop0» "bound"), .n (valf% «gkr_layers» «_loop0» "layers"), .n (valf% «gkr_layers» «_loop0» "rounds"), .n (valf% «gkr_layers» «_loop0» "gkr_pts"), .n (valf% «gkr_layers» «_loop0» "start_g"), .n (valf% «gkr_layers» «_loop0» "g_bus_mu"), .n (valf% «gkr_layers» «_loop0» "tabs"), .n (valf% «gkr_layers» «_loop0» "stream")], [])])
+      [(some (V.n (valf% «gkr_layers» «_loop0» "s6#2")), glcLsLN o, [.n (valf% «gkr_layers» «_loop0» "s6#4"), .n (valf% «gkr_layers» «_loop0» "bound"), .n (valf% «gkr_layers» «_loop0» "layers"), .n (valf% «gkr_layers» «_loop0» "rounds"), .n (valf% «gkr_layers» «_loop0» "gkr_pts"), .n (valf% «gkr_layers» «_loop0» "start_g"), .n (valf% «gkr_layers» «_loop0» "g_bus_mu"), .n (valf% «gkr_layers» «_loop0» "tabs"), .n (valf% «gkr_layers» «_loop0» "stream")], [])])
     [.const (.n (valf% «gkr_layers» «_loop0» "s6#0")) (word 2 0), .mul (.n (valf% «gkr_layers» «_loop0» "s6#1")) (.n (valf% «gkr_layers» «_loop0» "x_m")) (.n (valf% «gkr_layers» «_loop0» "s6#0")), .add (.n (valf% «gkr_layers» «_loop0» "s6#2")) (.n (valf% «gkr_layers» «_loop0» "s6#1")) (.n (valf% «gkr_layers» «_loop0» "bound")),
       .const (.n (valf% «gkr_layers» «_loop0» "s6#3")) (word 2 0), .mul (.n (valf% «gkr_layers» «_loop0» "s6#4")) (.n (valf% «gkr_layers» «_loop0» "x_m")) (.n (valf% «gkr_layers» «_loop0» "s6#3"))] &&
     (glcLsLBody o).dropLast.all gwNoDisp

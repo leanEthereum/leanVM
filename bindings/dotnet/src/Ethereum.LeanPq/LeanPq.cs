@@ -13,7 +13,7 @@ public static unsafe class LeanPq
     public const int SeedLength = 32;
 
     /// <summary>The length of a leanXMSS signature, in bytes.</summary>
-    public const int XmssSignatureLength = 2404;
+    public const int XmssSignatureLength = 1556;
 
     /// <summary>The length of a leanSPHINCS signature, in bytes.</summary>
     public const int SphincsSignatureLength = 7740;
@@ -41,10 +41,13 @@ public static unsafe class LeanPq
         Native.Check(Native.Setup((nuint)threads));
     }
 
+    /// <summary>When <paramref name="on"/>, lower peak memory, slower proving. Off by default.</summary>
+    public static void SetLowMemory(bool on) => Native.SetLowMemory(on ? 1 : 0);
+
     /// <summary>Proofs and signatures are compatible only between builds with the same protocol version.</summary>
     public static uint ProtocolVersion => Native.ProtocolVersion();
 
-    /// <summary>Returns whether the 2404-byte leanXMSS signature is valid for the public key and message.</summary>
+    /// <summary>Returns whether the 1556-byte leanXMSS signature is valid for the public key and message.</summary>
     /// <exception cref="ArgumentException">The public key or message is not 32 bytes.</exception>
     public static bool XmssVerify(ReadOnlySpan<byte> publicKey, ReadOnlySpan<byte> message, ReadOnlySpan<byte> signature)
     {
@@ -97,7 +100,7 @@ public static unsafe class LeanPq
     /// verified first; at most 16 children are accepted, and the input must not be empty.
     /// </summary>
     /// <param name="children">Aggregates to fold in; they stay owned by the caller.</param>
-    /// <param name="xmss">leanXMSS signatures, each 2404 bytes.</param>
+    /// <param name="xmss">leanXMSS signatures, each 1556 bytes.</param>
     /// <param name="sphincs">leanSPHINCS signatures, each 7740 bytes.</param>
     /// <exception cref="ArgumentException">A signature has the wrong length.</exception>
     /// <exception cref="LeanPqException">A signature does not verify, or proving failed.</exception>

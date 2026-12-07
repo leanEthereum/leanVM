@@ -8,10 +8,18 @@
 module
 
 public import LeanVM.Guest.B1.VerifySub.C.ValsB
-public import LeanVM.Guest.B1.Bits.GrindPlaced
 import LeanVM.Guest.B1.Common.KeyTrie
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«verify_sub»
+import LeanVM.Guest.Data.ValNames.verify_sub
+public import Clean.Utils.Field
+import LeanVM.Guest.B1.VerifySub.C.Side
+import LeanVM.Guest.B1.Bits.GrindRc
+import LeanVM.Guest.B1.VerifySub.Mid
+import Clean.Circuit.Basic
+import Mathlib.RingTheory.SimpleRing.Principal
+import Mathlib.Data.List.GetD
+import Std.Tactic.BVDecide.Normalize.Prop
+import Std.Tactic.BVDecide.Normalize.Bool
 
 /-!
 # The body, honestly
@@ -193,14 +201,26 @@ theorem vs_rdAt_of_load {rd : Reader} {p : E} {k : ℕ} {v : E} (h : LoadHolds r
     rdAt rd p k = v := by
   unfold rdAt; rw [h.2]; rfl
 
-theorem vsSPw_notS : ∀ k < 11, Atom.load (.n (vsWv11 k)) (.n (val% «verify_sub» "stream")) k ∉ vsSL := by decide +kernel
-
-theorem vsSPdims_notS : ∀ t < 6, Atom.load (.n ((val% «verify_sub» "kb[2]") + t)) (.n (val% «verify_sub» "dims_g")) (1 + t) ∉ vsSL := by
+/-- **The loads into fresh values that are no stores**, in one kernel evaluation of the stores (`vsSL`):
+the stream's words, the dimensions, the pushes, the three single loads, `zeta`'s and `bc_point`'s. -/
+theorem vs_notS :
+    (∀ k < 11, Atom.load (.n (vsWv11 k)) (.n (val% «verify_sub» "stream")) k ∉ vsSL) ∧
+    (∀ t < 6, Atom.load (.n ((val% «verify_sub» "kb[2]") + t)) (.n (val% «verify_sub» "dims_g")) (1 + t) ∉ vsSL) ∧
+    (∀ b < 54, Atom.load (.n (vsPushD b)) (.n (vsPushP b)) (Tables.blockKappaAdj b) ∉ vsSL) ∧
+    Atom.load (.n (val% «verify_sub» "tau_keccak_g")) (.n (val% «verify_sub» "dims_g")) 6 ∉ vsSL ∧
+    Atom.load (.n (val% «verify_sub» "s63.i0:fs_grind_squeeze.s0.e.s0.e.s0#0")) (.n (val% «verify_sub» "cursor@4")) 0 ∉ vsSL ∧
+    Atom.load (.n (val% «verify_sub» "target@136~1")) (.n (val% «verify_sub» "ood_value")) 0 ∉ vsSL ∧
+    (∀ k < 19, Atom.load (.n ((val% «verify_sub» "s79.u0.s0#0") + k)) (.n (val% «verify_sub» "zeta")) k ∉ vsSL) ∧
+    (∀ k < 4, Atom.load (.n ((val% «verify_sub» "s80.u0.s0#0") + k)) (.n (val% «verify_sub» "bc_point")) k ∉ vsSL) := by
   decide +kernel
+
+theorem vsSPw_notS : ∀ k < 11, Atom.load (.n (vsWv11 k)) (.n (val% «verify_sub» "stream")) k ∉ vsSL := vs_notS.1
+
+theorem vsSPdims_notS : ∀ t < 6, Atom.load (.n ((val% «verify_sub» "kb[2]") + t)) (.n (val% «verify_sub» "dims_g")) (1 + t) ∉ vsSL := vs_notS.2.1
 
 theorem vsSPpush_notS : ∀ b < 54,
-    Atom.load (.n (vsPushD b)) (.n (vsPushP b)) (Tables.blockKappaAdj b) ∉ vsSL := by
-  decide +kernel
+    Atom.load (.n (vsPushD b)) (.n (vsPushP b)) (Tables.blockKappaAdj b) ∉ vsSL :=
+  vs_notS.2.2.1
 
 theorem vs_ld_new {rd : Reader} {S : List Atom} {w : ℕ → E} {σ : Val} {d p : V} {off : ℕ} {v : E}
     (hg : GoodS rd S w σ (.atom (.load d p off))) (hS : Atom.load d p off ∉ S)
@@ -229,7 +249,7 @@ theorem vs_rc_holds {κ : ℕ} {rd : Reader} {S : List Atom} {w : ℕ → E} {σ
     rw [ite_pos' hk] at hg
     rw [hg.2.2, hkv, hx, ← pow_sub₀ _ gen_ne_zero hac]
   refine holds_of_good hg ?_
-  simp only [Side]
+  simp only [Fwd.Side]
   rw [ite_pos' hk, hx, hy]
   exact ⟨gen_pow_isInK a, vs_gen_defined hlow (by omega), gen_pow_isInK _,
     vs_gen_defined hlow (by omega), pow_ne_zero _ gen_ne_zero⟩
@@ -238,7 +258,7 @@ theorem vs_quot_holds {rd : Reader} {S : List Atom} {w : ℕ → E} {σ : Val} {
     (hd : ¬ (x.idx < d.idx ∧ y.idx < d.idx)) (hy : σ y ≠ 0) (hg : Good rd S w σ (.mul d x y)) :
     (Atom.mul d x y).Holds rd σ := by
   refine holds_of_good hg ?_
-  simp only [Side]
+  simp only [Fwd.Side]
   rw [ite_neg' hd]
   exact hy
 
@@ -339,7 +359,7 @@ theorem vsSPdims_holds (D : VsSecData rd w args) :
   rcases ha with rfl | rfl | ⟨t, ht, rfl⟩
   · refine vs_ld_store (vs_w D.hl (by decide)) ?_
     rw [e71]; exact vs_rdg D.hdims (k := 0) (by simp)
-  · refine vs_ld_new hg (by decide +kernel) (v := (w 72 :: D.hsW).getD 6 0) ?_
+  · refine vs_ld_new hg vs_notS.2.2.2.1 (v := (w 72 :: D.hsW).getD 6 0) ?_
     rw [e71]; exact vs_rdg D.hdims (k := 6) (by simp [D.hsWl])
   · refine vs_ld_new hg (vsSPdims_notS t ht) (v := (w 72 :: D.hsW).getD (1 + t) 0) ?_
     rw [e71]; exact vs_rdg D.hdims (k := 1 + t) (by simp [D.hsWl]; omega)
@@ -388,7 +408,7 @@ theorem vsSPmaps_holds (D : VsSecData rd w args) :
   intro a ha hs
   simp only [vsSPmaps, List.mem_cons, List.mem_map, List.mem_range] at ha
   rcases ha with rfl | ⟨i, hi, rfl⟩
-  · exact vs_ld_new (vs_goodS D.hl hs) (by decide +kernel)
+  · exact vs_ld_new (vs_goodS D.hl hs) vs_notS.2.2.2.2.1
       (by rw [vs_w D.hl (by decide)]; exact D.hnonce)
   · refine vs_ld_store (hch i hi) ?_
     rw [vs_w D.hl (by decide)]
@@ -425,7 +445,7 @@ theorem vsSPlam_holds (D : VsSecData rd w args) :
   simp only [vsSPlam, List.mem_cons, List.mem_map, List.mem_range] at ha
   rcases ha with rfl | ⟨i, hi, rfl⟩
   · obtain ⟨v, hv⟩ := D.hood
-    exact vs_ld_new (vs_goodS D.hl hs) (by decide +kernel) (v := v)
+    exact vs_ld_new (vs_goodS D.hl hs) vs_notS.2.2.2.2.2.1 (v := v)
       (by rw [vs_w D.hl (by decide)]; exact hv)
   · have hk : vsKept i < 159 := by simp only [vsKept]; split <;> omega
     have hex : ∃ v, LoadHolds rd (ς (.n (vsClaimAt (vsKept i)).1)) (vsClaimAt (vsKept i)).2 v := by
@@ -439,9 +459,9 @@ theorem vsSPlam_holds (D : VsSecData rd w args) :
     obtain ⟨v, hv⟩ := hex
     exact vs_ld_new (vs_goodS D.hl hs) (vsLamT_notS i hi) hv
 
-theorem vsSPz_notS : ∀ k < 19, Atom.load (.n ((val% «verify_sub» "s79.u0.s0#0") + k)) (.n (val% «verify_sub» "zeta")) k ∉ vsSL := by decide +kernel
+theorem vsSPz_notS : ∀ k < 19, Atom.load (.n ((val% «verify_sub» "s79.u0.s0#0") + k)) (.n (val% «verify_sub» "zeta")) k ∉ vsSL := vs_notS.2.2.2.2.2.2.1
 
-theorem vsSPal_notS : ∀ k < 4, Atom.load (.n ((val% «verify_sub» "s80.u0.s0#0") + k)) (.n (val% «verify_sub» "bc_point")) k ∉ vsSL := by decide +kernel
+theorem vsSPal_notS : ∀ k < 4, Atom.load (.n ((val% «verify_sub» "s80.u0.s0#0") + k)) (.n (val% «verify_sub» "bc_point")) k ∉ vsSL := vs_notS.2.2.2.2.2.2.2
 
 theorem vsSPz_holds (D : VsSecData rd w args) :
     ∀ a ∈ vsSPz, Stmt.atom a ∈ vsCPre → a.Holds rd ς := by

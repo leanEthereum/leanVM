@@ -8,8 +8,8 @@
 module
 
 public import LeanVM.Protocol.Spine.Instance
-public import Statement.Verifier.Lib
-import LeanVM.Protocol.Verifier
+public import LeanVM.Parameters.MulN
+public import Statement.Verifier.Layout
 
 /-!
 # The verifier tables, symbolically
@@ -76,16 +76,17 @@ theorem termsEval_termsMul (a b : Terms R) :
 
 end TermsEval
 
-/-- `x * y` in `K`, without the product when a factor is `1`: what the kernel's decisions
-evaluate, `K`'s product being a carry-less loop of `64` steps. -/
-def mulK (x y : K) : K := if x = 1 then y else if y = 1 then x else x * y
+/-- `x * y` in `K`, without the product when a factor is `1`, and otherwise on words (`mulN`): what
+the kernel's decisions evaluate, by native operations on `ℕ`. -/
+def mulK (x y : K) : K :=
+  if x = 1 then y else if y = 1 then x else K.ofBits (mulN x.toBitVec.toNat y.toBitVec.toNat)
 
 theorem mulK_eq (x y : K) : mulK x y = x * y := by
   unfold mulK
   split_ifs with hx hy
   · rw [hx, one_mul]
   · rw [hy, mul_one]
-  · rfl
+  · rw [K.mul_eq_ofBits_mulN]
 
 /-- `termsMul` over `K`, its coefficients multiplied by `mulK`. -/
 def termsMulK (a b : Terms K) : Terms K :=

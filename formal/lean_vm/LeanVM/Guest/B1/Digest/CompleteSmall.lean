@@ -7,10 +7,15 @@
 
 module
 
-public import LeanVM.Guest.B1.Digest.Range
-public import LeanVM.Guest.B1.Sig.CwComplete
+import LeanVM.Guest.B1.Digest.Range
+import LeanVM.Guest.B1.Sig.CwComplete
 import LeanVM.Guest.B1.Common.Vc
 public import LeanVM.Guest.Data.NameStrings
+public import LeanVM.Guest.B1.Sig.InterfaceP
+public import LeanVM.Guest.B1.Digest.Interface
+import LeanVM.Guest.Vc
+import LeanVM.Guest.Value.Bits
+import LeanVM.Guest.Value.FieldBits
 
 /-!
 # Small functions, completely

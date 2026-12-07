@@ -1,17 +1,17 @@
 /-
   LeanVM.Guest.B1.Sig.XmssWindows
 
-  leanXMSS's leaf index, a window at a time (`lx_window`, `lx_top_window`, `lean_ethereum.py:
-  3613-3653`): the windows pin the hinted shifts, and the path's addresses and bits are the index's.
-  The chain indices a chain step hashes (`walk`, `lean_ethereum.py`).
+  leanXMSS's leaf index, a window at a time (`lx_window`, `lx_top_window`, `lean_ethereum.py`): the
+  windows pin the hinted shifts, and the path's addresses and bits are the index's.
 -/
 
 module
 
-public import LeanVM.Guest.B1.Sig.Codeword
+public import LeanVM.Guest.B1.Sig.Shapes
+import LeanVM.Guest.B1.Sig.WotsSound
 
 /-!
-# The leaf index's windows, and the chain indices
+# The leaf index's windows
 
 `verify_lean_xmss` (`lean_ethereum.py`, inline in `main`'s `main_loop2`) hints the leaf
 index's shifts `his[v] = L >>> 8v` (`lx_index`) and its four 8-bit windows in the exponent
@@ -25,11 +25,7 @@ writes `his[w + 1] · g^8 + k` (the top window `k`) where the hinted `his[w]` is
 * `lx_at`: the address of level `r` of window `w`, `his[w + 1] · g^(7 - r)` plus the constant
   `lxNodeConst w r + k >>> (r + 1)` (`his[w + 1]` alone at `r = 7`, the constant alone in the top
   window), is the node's address over the index (`lxNodeAddr`), the root's at index `0`;
-* `lx_bit`: arm `k`'s bit `r` is the index's bit `8w + r`;
-* `lxTagCarried`, `lxTagSlot`, `lxTagLog` (`LX_TAG_SLOT`, `LX_TAG_LOG`,
-  `crates/aggregation/src/placeholders.rs`): chain `i`'s index cell is the zero cell (`i = 0`),
-  `powers[log₂ i]` (a power of two) or carried tag `lxTagSlot i - 1` (`LX_N_TAGS = 51` of them);
-  `lx_tag`: each holds `i`.
+* `lx_bit`: arm `k`'s bit `r` is the index's bit `8w + r`.
 -/
 
 namespace LeanVM.Guest.B1.Sig
@@ -108,13 +104,12 @@ theorem lx_his_honest {L : Nat} (hL : L < 2 ^ 32) :
 
 /-! ## The path's addresses and bits -/
 
-/-- The constant of level `r` of window `w`'s parent address (`lx_levels`): the node type, the
-level in its layer plus one above bit `32`, the layer's bit `55`. -/
-def lxNodeConst (w r : Nat) : Nat :=
-  tw 3 + ((8 * w + r) % 16 + 1) * hiMul + (8 * w + r) / 16 * lxTop
+/-- The constant of level `r` of window `w`'s parent address (`lx_levels`): the node type and the
+level plus one above bit `32`. -/
+def lxNodeConst (w r : Nat) : Nat := tw 3 + (8 * w + r + 1) * hiMul
 
 /-- The address of level `r` of window `w`'s parent over the index `L`: the constant plus
-`L >>> (8w + r + 1)`, the top layer's root at index `0`. -/
+`L >>> (8w + r + 1)`, the root at index `0`. -/
 def lxNodeAddr (L w r : Nat) : E :=
   word (lxNodeConst w r) 0 + if 8 * w + r + 1 = 32 then 0 else eOfNat (L >>> (8 * w + r + 1))
 
@@ -125,9 +120,8 @@ def lxAt (hi pw : E) (w r k : Nat) : E :=
   else if r + 1 = 8 then hi + word (lxNodeConst w r + k / 2 ^ (r + 1)) 0
   else hi * pw + word (lxNodeConst w r + k / 2 ^ (r + 1)) 0
 
-theorem lxNodeConst_eq (w r : Nat) :
-    lxNodeConst w r = 2 ^ 32 * (3 * 2 ^ 24 + ((8 * w + r) % 16 + 1) + 2 ^ 23 * ((8 * w + r) / 16)) := by
-  simp only [lxNodeConst, tw, hiMul, lxTop]
+theorem lxNodeConst_eq (w r : Nat) : lxNodeConst w r = 2 ^ 32 * (3 * 2 ^ 24 + (8 * w + r + 1)) := by
+  simp only [lxNodeConst, tw, hiMul]
   ring
 
 /-- A constant above bit `32` plus a value below it. -/
@@ -137,11 +131,9 @@ theorem word_split {q x : Nat} (hx : x < 2 ^ 32) :
 
 theorem lxNodeConst_lt {w r : Nat} (hw : w < 4) (hr : r < 8) : lxNodeConst w r + 2 ^ 32 < 2 ^ 64 := by
   rw [lxNodeConst_eq]
-  have : (8 * w + r) % 16 < 16 := Nat.mod_lt _ (by norm_num)
-  have : (8 * w + r) / 16 ≤ 1 := by omega
-  have h1 : 2 ^ 32 * (3 * 2 ^ 24 + ((8 * w + r) % 16 + 1) + 2 ^ 23 * ((8 * w + r) / 16)) ≤
-      2 ^ 32 * (3 * 2 ^ 24 + 16 + 2 ^ 23) := Nat.mul_le_mul_left _ (by omega)
-  have h2 : 2 ^ 32 * (3 * 2 ^ 24 + 16 + 2 ^ 23) + 2 ^ 32 < 2 ^ 64 := by norm_num
+  have h1 : 2 ^ 32 * (3 * 2 ^ 24 + (8 * w + r + 1)) ≤ 2 ^ 32 * (3 * 2 ^ 24 + 32) :=
+    Nat.mul_le_mul_left _ (by omega)
+  have h2 : 2 ^ 32 * (3 * 2 ^ 24 + 32) + 2 ^ 32 < 2 ^ 64 := by norm_num
   omega
 
 /-- The shifts of an index, in a window. -/
@@ -213,50 +205,6 @@ theorem lx_bit (L w r : Nat) (hr : r < 8) :
     pow_add, ← Nat.div_div_eq_div_mul]
   generalize L / 2 ^ (8 * w) = M
   interval_cases r <;> norm_num <;> omega
-
-/-! ## The chain indices -/
-
-/-- Whether chain `i`'s index is carried as a tag: neither `0` nor a power of two
-(`crates/aggregation/src/placeholders.rs`). -/
-def lxTagCarried (i : Nat) : Bool := i != 0 && (i &&& (i - 1)) != 0
-
-/-- Chain `i`'s tag slot, one past its carried tag (`LX_TAG_SLOT`), `0` if not carried. -/
-def lxTagSlot (i : Nat) : Nat :=
-  if lxTagCarried i then ((List.range (i + 1)).filter lxTagCarried).length else 0
-
-/-- `⌊log₂ i⌋` (`LX_TAG_LOG`), the power a power of two's index is. -/
-def lxTagLog (i : Nat) : Nat := Nat.log2 i
-
-/-- The carried tags' slots are below `LX_N_TAGS` and distinct. -/
-theorem lxTagSlot_spec : ∀ i < 58, lxTagCarried i = true → 1 ≤ lxTagSlot i ∧ lxTagSlot i ≤ 51 := by
-  decide
-
-/-- An index neither `0` nor carried is a power of two below `2^6`. -/
-theorem lxTagLog_spec : ∀ i < 58, i ≠ 0 → lxTagCarried i = false → 2 ^ lxTagLog i = i ∧ lxTagLog i < 6 := by
-  decide
-
-/-- The cell `walk` hashes as chain `i`'s index: the zero cell `z`, `powers[log₂ i]` or the carried
-tag `tags[slot - 1]`. -/
-def lxTagOf (z : E) (powers tags : Nat → E) (i : Nat) : E :=
-  if i = 0 then z else if lxTagCarried i then tags (lxTagSlot i - 1) else powers (lxTagLog i)
-
-/-- **The carried tags hold their indices** (`main`'s `lx_tags`, `lean_ethereum.py`). -/
-def LxTagsHold (tags : Nat → E) : Prop :=
-  ∀ i < 58, lxTagCarried i = true → tags (lxTagSlot i - 1) = eOfNat i
-
-/-- **Each chain's index cell holds the index.** -/
-theorem lx_tag {z : E} (hz : z = 0) {powers : Nat → E} (hpw : ∀ s < 6, powers s = gen ^ s)
-    {tags : Nat → E} (ht : LxTagsHold tags) : ∀ i < 58, lxTagOf z powers tags i = eOfNat i := by
-  intro i hi
-  unfold lxTagOf
-  split
-  · rename_i h0; rw [hz, h0, eOfNat_zero]
-  · rename_i h0
-    split
-    · rename_i hc; exact ht i hi hc
-    · rename_i hc
-      obtain ⟨e, hlt⟩ := lxTagLog_spec i hi h0 (by simpa using hc)
-      rw [hpw _ hlt, gen_pow_eq_eOfNat (by omega), e]
 
 end
 end LeanVM.Guest.B1.Sig

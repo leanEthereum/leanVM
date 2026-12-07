@@ -75,12 +75,10 @@ structure GuestChoice where
   ρ : ℕ
 
 /-- **A guest choice in scope**: a node `GuestExecutionComplete` covers (`NodeRelation` under the
-deployed IV, `DeployedLimits`), a valid rate, and no Keccak-256 collision in a child's openings
-(`OpeningsCollide`). -/
+deployed IV, `DeployedLimits`) and a valid rate. -/
 def GuestChoice.Valid (c : GuestChoice) : Prop :=
   NodeRelation (bytecodeWords guestProgram) (deployedIv guestProgram) c.statement c.witness ∧
-    DeployedLimits c.statement c.witness ∧ 1 ≤ c.ρ ∧ c.ρ ≤ 4 ∧
-    ∀ child ∈ c.witness.children, ¬ OpeningsCollide child.proof
+    DeployedLimits c.statement c.witness ∧ 1 ≤ c.ρ ∧ c.ρ ≤ 4
 
 /-- **The guest completeness experiment in the random-permutation model**: the adversary's choice,
 then the guest's prover (`LeanVM.Guest.guestProve`, `LeanVmGuestProver.lean`: the advice from the
@@ -128,9 +126,9 @@ structure Corollaries
     (LeanVM.extractorComputedBy leanVmKnowledgeExtractor)
   /-- The guest's prover (`LeanVM.Guest.guestProve`), run on a node's statement and witness and a
   rate that an adversary of at most `Q` queries chooses, makes a proof the verifier rejects, or
-  none, on a choice in scope (a node `guestExecutionComplete` covers, no Keccak-256 collision in a
-  child's openings), with probability at most `completenessBound Q` in the random-permutation
-  model: from `guestExecutionComplete` and `leanVmCompleteness` (`GuestProverComplete`). -/
+  none, on a choice in scope (a node `guestExecutionComplete` covers), with probability at most
+  `completenessBound Q` in the random-permutation model: from `guestExecutionComplete` and
+  `leanVmCompleteness` (`GuestProverComplete`). -/
   guestProverComplete : LeanVM.Guest.Completeness.GuestProverComplete
 
 end Statement

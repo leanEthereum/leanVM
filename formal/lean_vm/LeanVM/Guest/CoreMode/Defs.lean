@@ -36,7 +36,31 @@ value number. -/
 structure CCell where
   bases : List (ℕ × ℕ)
   off : ℕ
-  deriving DecidableEq, Repr, Inhabited
+  deriving Repr, Inhabited
+
+/-- Equality of lists of bases, by the recursors on raw numbers: what the kernel decides `CCell`'s equality by. -/
+def basesEqK : List (ℕ × ℕ) → List (ℕ × ℕ) → Bool :=
+  List.rec (motive := fun _ ↦ List (ℕ × ℕ) → Bool) (fun l ↦ List.casesOn (motive := fun _ ↦ Bool) l true fun _ _ ↦ false)
+    fun p _ ih l ↦ List.casesOn (motive := fun _ ↦ Bool) l false fun q l ↦ Nat.beq p.1 q.1 && (Nat.beq p.2 q.2 && ih l)
+
+/-- `basesEqK` decides equality of lists of bases. -/
+theorem basesEqK_iff : ∀ {a b : List (ℕ × ℕ)}, basesEqK a b = true ↔ a = b
+  | [], [] => ⟨fun _ ↦ rfl, fun _ ↦ rfl⟩
+  | [], _ :: _ => by simp [basesEqK]
+  | _ :: _, [] => by simp [basesEqK]
+  | p :: a, q :: b => by
+    rw [show basesEqK (p :: a) (q :: b) = (Nat.beq p.1 q.1 && (Nat.beq p.2 q.2 && basesEqK a b)) from rfl]
+    simp [basesEqK_iff, Prod.ext_iff, and_assoc]
+
+/-- Equality of cells, for the kernel (`basesEqK`). -/
+def CCell.eqK (a b : CCell) : Bool := Nat.beq a.off b.off && basesEqK a.bases b.bases
+
+/-- `CCell.eqK` decides equality of cells. -/
+theorem CCell.eqK_iff {a b : CCell} : a.eqK b = true ↔ a = b := by
+  cases a; cases b
+  simp [CCell.eqK, basesEqK_iff, and_comm]
+
+instance : DecidableEq CCell := fun _ _ ↦ decidable_of_iff _ CCell.eqK_iff
 
 /-- The product of the bases' powers. -/
 def prodB (σ : Val) : List (ℕ × ℕ) → E
@@ -60,7 +84,20 @@ inductive CIdx where
   | num (n : ℕ)
   | val (v : ℕ)
   | mono (c : CCell)
-  deriving DecidableEq, Repr, Inhabited
+  deriving Repr, Inhabited
+
+/-- Equality of indices, one dispatch on each side, for the kernel. -/
+def CIdx.eqK (a b : CIdx) : Bool :=
+  CIdx.casesOn (motive := fun _ ↦ Bool) a
+    (fun n ↦ CIdx.casesOn (motive := fun _ ↦ Bool) b (Nat.beq n) (fun _ ↦ false) fun _ ↦ false)
+    (fun n ↦ CIdx.casesOn (motive := fun _ ↦ Bool) b (fun _ ↦ false) (Nat.beq n) fun _ ↦ false)
+    fun c ↦ CIdx.casesOn (motive := fun _ ↦ Bool) b (fun _ ↦ false) (fun _ ↦ false) c.eqK
+
+/-- `CIdx.eqK` decides equality of indices. -/
+theorem CIdx.eqK_iff {a b : CIdx} : a.eqK b = true ↔ a = b := by
+  cases a <;> cases b <;> simp [CIdx.eqK, CCell.eqK_iff]
+
+instance : DecidableEq CIdx := fun _ _ ↦ decidable_of_iff _ CIdx.eqK_iff
 
 /-- A run of cells `base · g^(stride · j)`, `lo ≤ j < hi` (loops). -/
 structure CRun where
@@ -68,7 +105,17 @@ structure CRun where
   stride : ℕ
   lo : CIdx
   hi : CIdx
-  deriving DecidableEq, Repr, Inhabited
+  deriving Repr, Inhabited
+
+/-- Equality of runs, for the kernel. -/
+def CRun.eqK (a b : CRun) : Bool := a.base.eqK b.base && Nat.beq a.stride b.stride && a.lo.eqK b.lo && a.hi.eqK b.hi
+
+/-- `CRun.eqK` decides equality of runs. -/
+theorem CRun.eqK_iff {a b : CRun} : a.eqK b = true ↔ a = b := by
+  cases a; cases b
+  simp [CRun.eqK, CCell.eqK_iff, CIdx.eqK_iff, and_assoc]
+
+instance : DecidableEq CRun := fun _ _ ↦ decidable_of_iff _ CRun.eqK_iff
 
 /-! ## The values a cell, an index or a run names -/
 
@@ -233,6 +280,31 @@ structure HSig where
   postRN : List CRun := []
   deriving DecidableEq, Repr, Inhabited
 
+/-- `(l.lookup f).getD {}`, by the recursor on `Nat.beq` (`sigLookup_eq`). -/
+def sigLookup (l : List (FnId × HSig)) (f : FnId) : HSig :=
+  List.rec (motive := fun _ ↦ HSig) {} (fun p _ r ↦ Bool.rec r p.2 (Nat.beq p.1 f)) l
+
+theorem sigLookup_eq (l : List (FnId × HSig)) (f : FnId) : sigLookup l f = (l.lookup f).getD {} := by
+  induction l with
+  | nil => rfl
+  | cons p l ih =>
+    obtain ⟨k, b⟩ := p
+    change Bool.rec (motive := fun _ ↦ HSig) (sigLookup l f) b (Nat.beq k f) = _
+    rw [ih]
+    by_cases hk : k = f
+    · subst hk
+      simp [List.lookup, Nat.beq_refl]
+    · have h1 : Nat.beq k f = false := by
+        cases h : Nat.beq k f
+        · rfl
+        · exact absurd (Nat.eq_of_beq_eq_true h) hk
+      have h2 : (f == k) = false := beq_false_of_ne (Ne.symm hk)
+      simp [List.lookup, h1, h2]
+
+/-- **The heap signatures a heap check reads**: `s` at the function's own index `id`, its callees' in `l`. -/
+def sigOfL (id : FnId) (s : HSig) (l : List (FnId × HSig)) (f : FnId) : HSig :=
+  Bool.rec (sigLookup l f) s (Nat.beq f id)
+
 /-- The empty convention. -/
 def HSig.empty : HSig := {}
 
@@ -300,8 +372,7 @@ def findRead (p off : ℕ) : List (ℕ × ℕ × Wit) → Option Wit
   | (p', off', w) :: l => bif Nat.beq p p' && Nat.beq off off' then some w else findRead p off l
 
 /-- The reads by word, as a trie. -/
-noncomputable def HCert.readT (H : HCert) : Exec.Trie (List (ℕ × ℕ × Wit)) :=
-  H.reads.foldl (fun t r ↦ (Check.setF r.2 Exec.indexDepth t r.1).seq id) .nil
+noncomputable def HCert.readT (H : HCert) : Exec.Trie (List (ℕ × ℕ × Wit)) := Check.trieGo H.reads .nil
 
 /-- **The witness of a read**, `none` for a `load` that is a store. -/
 noncomputable def readWitT (T : Exec.Trie (List (ℕ × ℕ × Wit))) (d p : V) (off : ℕ) : Option Wit :=

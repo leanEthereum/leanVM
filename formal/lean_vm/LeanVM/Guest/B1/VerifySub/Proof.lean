@@ -1,26 +1,30 @@
 /-
   LeanVM.Guest.B1.VerifySub.Proof
 
-  The child proof `verify_sub` checks, read off its valuation, the memory and the frame map.
+  What `verify_sub` read of the child proof, off its valuation, the memory and the frame map, and
+  the proof's bytes.
 -/
 
 module
 
-public import LeanVM.Guest.B1.VerifySub.Interface
 public import LeanVM.Guest.B1.Whir.Witness
 public import LeanVM.Guest.B1.Main.FramesP
+public import LeanVM.Guest.DecodeR.Bytes
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«verify_sub»
+import LeanVM.Guest.Data.ValNames.verify_sub
+import LeanVM.Guest.Value.Bits
+import LeanVM.Parameters.Generator
 
 /-!
 # The child proof, decoded
 
-`vsPiOf rd σ V` reads the child proof off `verify_sub`'s valuation `σ`, the memory `rd` and the
-frame map `V`, choosing nothing and computing no hash: the stream is the memory's words at
+`vsPiOf rd σ V` reads what `verify_sub` read of the child proof (`Read`: its scalars and its
+openings) off `verify_sub`'s valuation `σ`, the memory `rd` and the
+frame map `V`, choosing nothing and computing no hash: the scalars are the memory's words at
 `stream` (`σ 25`) up to the cursor handed to `open_stacked` (`σ 1989`, found by comparing
 `g`-powers, `cursorLen`), then `open_stacked`'s words, and the openings are `open_stacked`'s
 (`open_stacked_osW` at its frame, the specialization read off the dispatch's selector `σ 278`, the
-rate off its selector `σ 66`).
+rate off its selector `σ 66`). `vsBytesOf` is the proof's bytes, `DecodeR.decoderBytes` of them.
 
 `wordsAt_eq`, `cursorLen_eq`, `gIdx_eq`: the decoding gives what a run read.
 -/
@@ -53,15 +57,16 @@ def rateOf (x : E) : ℕ := gIdx 4 x + 1
 /-- `open_stacked`'s argument words in `verify_sub`. -/
 def vsOsArgs (σ : Val) : List E :=
   [σ (.n (val% «verify_sub» "rate_sel")), σ (.n (val% «verify_sub» "nxt[8]@36")), σ (.n (val% «verify_sub» "nxt[9]@36")), σ (.n (val% «verify_sub» "nxt[10]@36")), σ (.n (val% «verify_sub» "nxt[11]@36")), σ (.n (val% «verify_sub» "nxt[12]@36")), σ (.n (val% «verify_sub» "target@136")),
-    σ (.n (val% «verify_sub» "x@9")), σ (.n (val% «verify_sub» "x@10")), σ (.n (val% «verify_sub» "sumcheck_target~2")), σ (.n (val% «verify_sub» "sumcheck_target~4"))]
+    σ (.n (val% «verify_sub» "x@9")), σ (.n (val% «verify_sub» "x@10")), σ (.n (val% «verify_sub» "g_total")), σ (.n (val% «verify_sub» "sumcheck_target~2")), σ (.n (val% «verify_sub» "sumcheck_target~4")),
+    σ (.n (val% «verify_sub» "g_squares"))]
 
 /-- `open_stacked`'s return words in `verify_sub`. -/
 def vsOsRets (σ : Val) : List E := [σ (.n (val% «verify_sub» "sumcheck_target")), σ (.n (val% «verify_sub» "point")), σ (.n (val% «verify_sub» "point1")), σ (.n (val% «verify_sub» "inner_total")), σ (.n (val% «verify_sub» "yr_at_tail"))]
 
-/-- The child proof, given `open_stacked`'s witness function `osW` (size's index, rate,
-arguments, returns ↦ stream words, openings). -/
+/-- What was read of the child proof, given `open_stacked`'s witness function `osW` (size's index,
+rate, arguments, returns ↦ stream words, openings). -/
 def piOfW (osW : ℕ → ℕ → List E → List E → List E × List (List Opening)) (rd : Reader) (σ : Val) :
-    Proof :=
+    Read :=
   let w := osW (dispatchIdx (σ (.n (val% «verify_sub» "size_sel")))) (rateOf (σ (.n (val% «verify_sub» "rate_sel")))) (vsOsArgs σ) (vsOsRets σ)
   ⟨wordsAt rd (σ (.n (val% «verify_sub» "stream"))) (cursorLen (σ (.n (val% «verify_sub» "stream"))) (σ (.n (val% «verify_sub» "sumcheck_target~2")))) ++ w.1, w.2⟩
 
@@ -69,9 +74,13 @@ def piOfW (osW : ℕ → ℕ → List E → List E → List E × List (List Open
 def vsOsW (rd : Reader) (V : FrameMap) : ℕ → ℕ → List E → List E → List E × List (List Opening) :=
   fun m r args rets ↦ B1.Whir.open_stacked_osW rd m r (V (B1.Whir.openNames.getD m 0) args rets) V
 
-/-- **The child proof `verify_sub` checks**, read off its valuation, the memory and the frame
+/-- **What `verify_sub` read of the child proof**, off its valuation, the memory and the frame
 map. -/
-def vsPiOf (rd : Reader) (σ : Val) (V : FrameMap) : Proof := piOfW (vsOsW rd V) rd σ
+def vsPiOf (rd : Reader) (σ : Val) (V : FrameMap) : Read := piOfW (vsOsW rd V) rd σ
+
+/-- **The child proof `verify_sub` checks**: the bytes of what it read. -/
+def vsBytesOf (bytecode : List K) (rd : Reader) (σ : Val) (V : FrameMap) : Proof :=
+  DecodeR.decoderBytes bytecode (vsPiOf rd σ V).scalars (vsPiOf rd σ V).openings
 
 /-! ## The decoding gives what a run read -/
 

@@ -69,12 +69,6 @@ theorem pair_flow {prog : LeanIsaProgram} {P : Core.Program} {A : FnId → FnAl}
 
 /-! ## The data check on a path -/
 
-theorem blockAll_cons (p : Atom → Bool) (s : Stmt) (ss : List Stmt) :
-    blockAll p (s :: ss) = (blockAll p [s] && blockAll p ss) := by
-  show (_ && _) = ((_ && true) && _)
-  rw [Bool.and_true]
-  rfl
-
 mutual
 theorem stmtAll_sound (p : Atom → Bool) : ∀ (s : Stmt), blockAll p [s] = true → ∀ a ∈ sAtoms s, p a = true
   | .atom a, h, b, hb => by

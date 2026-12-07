@@ -6,10 +6,11 @@
 
 module
 
-public import LeanVM.Guest.B1.Terminal.HoldsOf
-public import LeanVM.Guest.B1.Ring.Weight
-public import LeanVM.Guest.B1.Eq.EqPrefix
-public import LeanVM.Guest.B1.Eq.RsEqRun
+import LeanVM.Guest.B1.Terminal.HoldsOf
+import LeanVM.Guest.B1.Ring.Weight
+import LeanVM.Guest.B1.Eq.EqPrefix
+public import LeanVM.Guest.B1.Terminal.Interface
+public import LeanVM.Guest.B1.Selectors.Interface
 
 /-!
 # `check_opening_terminal`, with its callees

@@ -7,7 +7,9 @@
 
 module
 
-public import LeanVM.Guest.B1.Sig.CompleteBasic
+import LeanVM.Guest.B1.Sig.CompleteBasic
+public import LeanVM.Guest.B1.Sig.Frame
+public import LeanVM.Guest.B1.Sig.KeccakMsg
 
 /-!
 # Sequential blocks

@@ -1,6 +1,5 @@
 module
 
-public import LeanVM.Protocol.EndToEnd.Complete.BusLayout
 import LeanVM.Protocol.EndToEnd.Front.LayoutStack
 public import LeanVM.Protocol.EndToEnd.Sound.Assemble
 public import LeanVM.Protocol.EndToEnd.Front.TableFidLeanIsa
@@ -13,12 +12,27 @@ public import LeanVM.Protocol.EndToEnd.Front.LayoutSizes
 import LeanVM.Protocol.Whir.Complete.Opening
 public import LeanVM.Protocol.Verifier.Cost
 public import LeanVM.Protocol.WithHash
-
--- LeanVM/Protocol/EndToEnd/Sound/BusDepth.lean
-section
+import LeanVM.Protocol.EndToEnd.Complete.Flushes
 
 /-!
-# The bus depth and the table sumcheck's sizes of the leanISA instance
+# Knowledge soundness of the leanVM verifier in the random-oracle model
+
+The doom certificate of the verifier program, its bound and the extractor, for the leanISA
+instance. In order:
+
+* the size facts the bus and table phases' specification asks of the leanISA instance, which
+  hold at every size;
+* the front phases composed on one candidate (`frontIface`), with their errors (`frontErrors`);
+* the theorem: the certificate, its bound and the step from an accepted proof without a witness to
+  doom.
+-/
+
+namespace LeanVM.Protocol.EndToEnd.Sound
+
+@[expose] public section
+
+/-!
+## The bus depth and the table sumcheck's sizes of the leanISA instance
 
 The bus and table phases' specification (`Front.busTableSpec`) is stated over an abstract
 instance and a verifier layout, and asks size facts of them. For the leanISA instance
@@ -32,14 +46,12 @@ instance and a verifier layout, and asks size facts of them. For the leanISA ins
 No hypothesis on the sizes is needed: the facts hold of the instance as built.
 -/
 
-namespace LeanVM.Protocol.EndToEnd.Sound
+section
 
 open LeanVM.Semantics LeanVM.Protocol.Verifier LeanVM.Protocol.LeanIsa
 open LeanVM.Protocol.EndToEnd.Front LeanVM.Protocol.EndToEnd.Complete
 
-@[expose] public section
-
-/-! ## The push side's leaves -/
+/-! ### The push side's leaves -/
 
 /-- Each opcode table pushes as often in the verifier's tables as in the instance. -/
 theorem length_pySide_push (t : Fin 6) :
@@ -70,7 +82,7 @@ theorem pushLeaves_leanIsa (prog : LeanIsaProgram) (s : Sizes) :
     simp only [h0, h1, h2, List.filter_nil, List.length_nil, zero_mul, zero_add]
     rfl
 
-/-! ## The constraint count -/
+/-! ### The constraint count -/
 
 /-- The instance's constraint counts: `JUMP` (table `7`) has two, the others none. -/
 theorem length_constraints : ∀ j : Fin 9,
@@ -92,15 +104,9 @@ theorem B_leanIsa (prog : LeanIsaProgram) (s : Sizes) :
   simp
 
 end
-end LeanVM.Protocol.EndToEnd.Sound
-
-end
-
--- LeanVM/Protocol/EndToEnd/Sound/Front.lean
-section
 
 /-!
-# The front phases
+## The front phases
 
 `frontIface prog input : FrontIface computedBytecodeValue prog input (publicInputDigest input)`
 composes W3's phase specifications on a constant candidate set `S` of at most one stack (`L₀ = 1`):
@@ -118,16 +124,14 @@ the bus and table phases' follower lead alone. Every other group's error, at `L�
 `2^μ_bus/|E|`, is ground by `μ_bus − 3` bits, and is the lead when it grinds none.
 -/
 
-namespace LeanVM.Protocol.EndToEnd.Sound
+section
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile
 open LeanVM.Protocol.Verifier LeanVM.Protocol.LeanIsa LeanVM.Protocol.EndToEnd.Front
 open LeanVM.Protocol.EndToEnd.Complete (publicInputDigest)
 open scoped ENNReal NNReal
 
-@[expose] public section
-
-/-! ## The errors at `L₀ = 1` -/
+/-! ### The errors at `L₀ = 1` -/
 
 /-- `c/|E|` in `ℝ≥0∞`, from `ℝ≥0` over `Nat.card`. -/
 theorem coe_div_natCard_E (c : ℕ) :
@@ -174,7 +178,7 @@ theorem pubLead_eq : pubLead = ((7 : ℕ) : ℝ≥0∞) / Fintype.card E := by
     ENNReal.div_add_div_same]
   norm_num
 
-/-! ## The bus's depth -/
+/-! ### The bus's depth -/
 
 /-- **The bus's depth at admissible sizes is at most `41`**: the push side's leaves are the three
 framework seeds and every opcode table's push flushes, each at most `2^30` rows. -/
@@ -199,7 +203,7 @@ theorem μBus_le_of_admissible {prog : LeanIsaProgram} {s : Sizes} (hs : s.Admis
     omega
   exact Nat.clog_le_of_le_pow hp
 
-/-! ## The front phases -/
+/-! ### The front phases -/
 
 section Front
 
@@ -346,15 +350,9 @@ noncomputable def frontIface (prog : LeanIsaProgram) (input : PublicInput) :
   frontSpec _ _ hs _ _ hS hS1 _ hT := frontSpecAt input hs hS hS1 hT
 
 end
-end LeanVM.Protocol.EndToEnd.Sound
-
-end
-
--- LeanVM/Protocol/EndToEnd/Sound/Theorem.lean
-section
 
 /-!
-# Knowledge soundness of the leanVM verifier in the random-oracle model
+## Knowledge soundness of the leanVM verifier in the random-oracle model
 
 For one statement, `P = leanVmVerifierProgram (bytecodeWords prog) (publicInputDigest input)` the
 verifier program and `σ = leanVmSeed …` its Fiat-Shamir seed: the doom certificate and its bound,
@@ -378,7 +376,7 @@ interface `O : OpeningIface` (`Sound.Assemble`); the front phases' is built (`fr
   (`OpeningIface.shape_commitStack`), on the run's well-shaped commitment.
 -/
 
-namespace LeanVM.Protocol.EndToEnd.Sound
+section
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization LeanVM.Protocol
 open LeanVM.Protocol.Compile LeanVM.Protocol.Compile.Rom LeanVM.Protocol.Verifier
@@ -387,14 +385,12 @@ open LeanVM.Protocol.KeccakHash LeanVM.Protocol.Rom
 open OracleComp OracleSpec
 open scoped ENNReal
 
-@[expose] public section
-
 /- The enumeration of `Digest256` must never be unfolded by unification. -/
 attribute [local irreducible] instFintypeDigest
 
 variable (O : OpeningIface) (prog : LeanIsaProgram) (input : PublicInput)
 
-/-! ## The certificate of a statement -/
+/-! ### The certificate of a statement -/
 
 /-- **A statement's good runs**: `GoodRun` of its verifier program. -/
 abbrev stmtG : List Ev → Prop :=
@@ -420,7 +416,7 @@ def DoomedRun {P : VerifierProgram Bool} {G : List Ev → Prop} (C : CertG P G) 
   ∃ h₀, h₀ <+: extractedHistory (fun x ↦ c (.inl x)) (fun s ↦ c (.inr s)) σ P π ∧
     Boundary h₀ ∧ C.D h₀
 
-/-! ## The announced sizes -/
+/-! ### The announced sizes -/
 
 /-- What the announced value is on a run: the verifier's layout at admissible sizes, and an
 admissible WHIR shape. -/
@@ -442,7 +438,7 @@ theorem commits_map_read (xs : List E) : commits (xs.map Ev.read) = [] := by
   | nil => rfl
   | cons x xs ih => simpa [commits] using ih
 
-/-! ## The doom after the stack's root -/
+/-! ### The doom after the stack's root -/
 
 /-- The commitment's OOD sample starts with its grind: it does not return without an event. -/
 theorem readOod_bind_ne_ret {β : Type} (μ : ℕ) (f : StackClaim → VerifierProgram β) (b : β) :
@@ -455,7 +451,8 @@ theorem readOod_bind_ne_ret {β : Type} (μ : ℕ) (f : StackClaim → VerifierP
 root's postcondition. -/
 theorem realSpec_D {s : Sizes} {ρ : ℕ} (hs : s.Admissible prog)
     (hadm : Whir.Admissible (μs prog s) ρ) {h₀ : List Ev} {e : Ev}
-    (hce : (commitStack (μs prog s) ρ).after [e] = some (.ret ()))
+    (hce : (commitStack (μs prog s) ρ (verifierLayout prog s).stackLanes).after [e] =
+      some (.ret ()))
     (hpost : RootDoom O prog s ρ (commits (h₀ ++ [e]))) :
     (realSpec O (frontIface prog input) moves_computedBytecodeValue hs hadm).D h₀ [e] := by
   refine (Spec.bindD_some (VerifierProgram.retSplit_self hce)).2
@@ -470,7 +467,8 @@ theorem leanVmSpec_D_commit {l₁ : List Ev} {s : Sizes} {ρ : ℕ}
     (hl₁ : (readAnnouncedSizes (bytecodeWords prog)).after l₁ =
       some (.ret (verifierLayout prog s, ρ)))
     (hg : Good prog (verifierLayout prog s, ρ) s) {e : Ev}
-    (hce : (commitStack (μs prog s) ρ).after [e] = some (.ret ()))
+    (hce : (commitStack (μs prog s) ρ (verifierLayout prog s).stackLanes).after [e] =
+      some (.ret ()))
     (hpost : RootDoom O prog s ρ (commits (l₁ ++ [e]))) :
     (leanVmSpec O (frontIface prog input) (bytecodeWords prog)).D [] (l₁ ++ [e]) := by
   -- After the root, the ghost body is at its OOD sample, which does not return at once.
@@ -502,8 +500,8 @@ theorem leanVmSpec_D_commit {l₁ : List Ev} {s : Sizes} {ρ : ℕ}
   rw [VerifierProgram.bind_ret] at hq₂
   have hs₂ := retSplit_eq_none_of_after hq₂ hne₂
   rw [leanVmSpec]
-  erw [Spec.congr_D]
-  refine (Spec.bindD_none hs₀).2 ⟨?_, rfl⟩
+  erw [Spec.congr_D, Spec.bindNeverRet_D, Spec.congr_D]
+  refine Or.inl ((Spec.bindD_none hs₀).2 ⟨?_, rfl⟩)
   refine (Spec.bindD_none hs₁).2 ?_
   rw [veSpec]
   refine (Spec.bindD_after (VerifierProgram.retSplit_of_after _ l₁ [e] hl₁)
@@ -516,7 +514,7 @@ theorem leanVmSpec_D_commit {l₁ : List Ev} {s : Sizes} {ρ : ℕ}
   · rw [hs']; exact hce
   · rw [hs', List.nil_append]; exact hpost
 
-/-! ## The extractor -/
+/-! ### The extractor -/
 
 open Classical in
 /-- The sizes and rate a history announced: the value `(verifierLayout prog s, ρ)` that
@@ -582,7 +580,7 @@ def Extracted (c : KeccakCalls.QueryCache) (π : Proof) : Prop :=
   ∃ (s : Sizes) (q : Column (leanIsaμ prog s)), extractStack O prog input c π = some ⟨s, q⟩ ∧
     s.Admissible prog ∧ M3Holds (leanIsaInstance prog s) input q
 
-/-! ## Accepted without extraction is doomed -/
+/-! ### Accepted without extraction is doomed -/
 
 /-- A stack read on equal variables is a candidate exactly when it is one. -/
 theorem mem_candidates_castColumn {a b : ℕ} (e : a = b) (R : ℕ) (A : ℕ → ℕ → ℕ) (W : Word)
@@ -600,8 +598,7 @@ theorem goodRun_cand {hist : List Ev}
     ∃ s ρ W, s.Admissible prog ∧ announced prog hist = some (s, ρ) ∧ firstWord hist = some W ∧
       ∃ q ∈ Candidates (leanIsaμ prog s) ρ (O.thr₀ (leanIsaμ prog s) ρ) W,
         M3Holds (leanIsaInstance prog s) input q := by
-  rw [← leanVmProgramG_eq] at hafter
-  obtain ⟨r, m, m', rfl, hg, hret⟩ := after_bind_ret hafter
+  obtain ⟨r, m, m', rfl, hg, hret⟩ := after_bind_ret (leanVmProgramG_ret hafter)
   obtain ⟨rfl, hr1⟩ := after_ret_eq hret
   rw [List.append_nil] at hG ⊢
   -- The ghost's data: the announced value and the trace.
@@ -651,25 +648,28 @@ theorem doomedRun_of_verify {c : KeccakCalls.QueryCache} {π : Proof}
     (leanVmVerifierProgram (bytecodeWords prog) (publicInputDigest input)) π with hhist
   obtain ⟨hafter, hws⟩ := after_extractedHistory (fun x ↦ c (.inl x)) (fun s ↦ c (.inr s)) hv
   rw [← hhist] at hafter hws
-  rw [leanVmProgram_eq] at hafter
-  -- The run: the announced sizes, the root, the rest.
-  obtain ⟨u, m, m', hm, hve, -⟩ := after_bind_ret hafter
-  rw [verifyExecutionClaims_eq, VerifierProgram.bind_eq] at hve
+  -- The ghost's run: the announced sizes, the root, the rest.
+  obtain ⟨u, m, m', hm, hve, -⟩ := after_bind_ret (leanVmProgramG_ret hafter)
+  rw [leanVmProgramG] at hve
+  obtain ⟨d, m₁, m₂, rfl, hve, -⟩ := after_bind_ret hve
+  rw [verifyExecutionClaimsG] at hve
   obtain ⟨a, l₁, r, rfl, hl₁, hbody⟩ := after_bind_ret hve
+  obtain ⟨tr, r₀, r₃, rfl, hbody, -⟩ := after_bind_ret hbody
   obtain ⟨lay, ρ⟩ := a
   obtain ⟨s, hg, hreads⟩ := good_of_readSizes hl₁
   obtain ⟨hlay, hs, hadm⟩ := hg
   simp only at hlay hadm
   subst hlay
-  simp only [veBody, VerifierProgram.bind_eq] at hbody
+  simp only [veBodyG, VerifierProgram.bind_eq] at hbody
   obtain ⟨v, r₁, r₂, rfl, hce, -⟩ := after_bind_ret hbody
   obtain ⟨level, rest, W', -, rfl⟩ := commitStack_after_ret hce
-  set e := Ev.commit (levelShape (verifierLayout prog s).stackLog level (2 ^ level.fold)).1
-    (levelShape (verifierLayout prog s).stackLog level (2 ^ level.fold)).2 W' with he
-  have hce' : (commitStack (μs prog s) ρ).after [e] = some (.ret ()) := by cases v; exact hce
+  set e := Ev.commit (levelHeight (verifierLayout prog s).stackLog level)
+    (2 ^ level.fold) W' with he
+  have hce' : (commitStack (μs prog s) ρ (verifierLayout prog s).stackLanes).after [e] =
+      some (.ret ()) := by cases v; exact hce
   have hpre : l₁ ++ [e] <+: hist := by
     rw [hm]
-    exact ⟨r₂ ++ m', by simp⟩
+    exact ⟨r₂ ++ r₃ ++ m₂ ++ m', by simp⟩
   -- The root's shape and word.
   have hcomm : commits (l₁ ++ [e]) = commits [e] := by
     rw [Compile.commits_append, hreads, commits_map_read, List.nil_append]
@@ -702,6 +702,7 @@ theorem doomed_of_not_extracted {c : KeccakCalls.QueryCache} {π : Proof}
   ⟨doomedRun_of_verify O prog input hv, fun hG ↦ hne (extracted_of_goodRun O prog input hv hG)⟩
 
 end
-end LeanVM.Protocol.EndToEnd.Sound
 
 end
+
+end LeanVM.Protocol.EndToEnd.Sound

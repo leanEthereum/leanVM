@@ -6,14 +6,17 @@
 
 module
 
-public import LeanVM.Guest.Emit.Cpl.Atom
+import LeanVM.Guest.Emit.Cpl.Atom
 public import LeanVM.Guest.B2C.Defs
+public import LeanVM.Guest.Emit.Cpl.Seg
+import LeanVM.Guest.CheckSound
+import LeanVM.Parameters.Field
 
 /-!
 # Plumbing
 
 `StatOk K L fp`: the fixed cells of the completeness data hold their words in the frame at `fp`
-(`FrameHolds.stat`). Then a `SET` into a fixed cell that `plumbOk` checks (`statImm`) holds
+(`FrameHolds.stat`). Then a `SET` into a fixed cell that `plumbOk1` checks (`statImm`) holds
 (`statImm_sound`), a self frame pointer's cells hold `fp·g^e` (`statFpg_sound`), and every piece
 of plumbing `plumbsOk` accepts is a segment of the run (`seg_plumbs`): a pooled constant or power
 of `g` its `SET`, a self frame pointer its two `DEREF`s (the header's cell `0` holding a word), a
@@ -76,10 +79,6 @@ theorem statFpg_sound {q : Q} (hS : StatOk q L fp) {c e : ℕ} (h : statFpg q c 
     simp only [PC.word]; rw [Nat.eq_of_beq_eq_true hk]
   · exact absurd hk Bool.false_ne_true
 
-theorem statFpg_has {q : Q} {c e : ℕ} (h : statFpg q c e = true) : has c = true := by
-  simp only [statFpg, CplK.inF, Bool.and_eq_true, Nat.ble_eq] at h
-  simp only [has, Nat.blt_eq]; omega
-
 theorem Grows.of_src {a a' b : St} (h : Grows a b) (hp : a'.pc = a.pc) (ho : a'.out = a.out) : Grows a' b := by
   obtain ⟨l, h1, h2⟩ := h
   exact ⟨l, by rw [ho]; exact h1, by rw [hp]; exact h2⟩
@@ -94,7 +93,7 @@ theorem seg_plumb1 (hc : CodeOk X E code) {fin : St} (hfin : Sfx E fin) (hnf : N
     Seg X L fp st (plumb1 X p st) 0 := by
   cases p with
   | const c k0 k1 =>
-      simp only [plumb1, setConst] at hg ⊢
+      simp only [plumb1, setConst, fileUnless, Bool.cond_false] at hg ⊢
       have hv := statImm_sound hc.pows hS hpk
       exact seg_setAvail (seg_put hc (sfx_of (keeps_setAvail _ _ _).grows hg hfin) noJump_set fun _ ↦ by show L.read _ = _; rw [rd_add]; exact hv)
         fun _ o k h ↦ by cases h; exact hv

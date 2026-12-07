@@ -1,6 +1,6 @@
 {
-  "commit": "be190e90a",
-  "proof_kib": { "aggregation": 204, "recursion": 280 },
+  "commit": "2af6d8f49",
+  "proof_kib": { "aggregation": 205, "recursion": 279 },
   "machines": [
     {
       "name": "ASUS NUC 14 Pro",
@@ -10,8 +10,8 @@
       "memory": "32 GB DDR5-5600, 2 × 16 GB Crucial",
       "simd": "AVX2",
       "results": {
-        "aggregation": { "4": { "time": 2.377, "ram": 3.16 }, "8": { "time": 1.542, "ram": 3.23 }, "full": { "time": 1.267, "ram": 3.40 } },
-        "recursion": { "4": { "time": 2.218, "ram": 2.76 }, "8": { "time": 1.489, "ram": 2.78 }, "full": { "time": 1.273, "ram": 2.84 } }
+        "aggregation": { "4": { "time": 1.173, "ram": 2.77 }, "8": { "time": 0.787, "ram": 2.82 } },
+        "recursion": { "4": { "time": 1.915, "ram": 4.04 }, "8": { "time": 1.320, "ram": 4.06 } }
       }
     },
     {
@@ -22,8 +22,8 @@
       "memory": "48 GB LPDDR5X, unified",
       "simd": "NEON",
       "results": {
-        "aggregation": { "4": { "time": 2.031, "ram": 4.48 }, "8": { "time": 1.063, "ram": 4.58 }, "full": { "time": 0.695, "ram": 4.70 } },
-        "recursion": { "4": { "time": 1.722, "ram": 3.69 }, "8": { "time": 0.930, "ram": 3.73 }, "full": { "time": 0.648, "ram": 3.72 } }
+        "aggregation": { "4": { "time": 1.075, "ram": 2.62 }, "8": { "time": 0.575, "ram": 2.66 } },
+        "recursion": { "4": { "time": 1.642, "ram": 3.69 }, "8": { "time": 0.900, "ram": 3.73 } }
       }
     },
     {
@@ -34,8 +34,8 @@
       "memory": "64 GB DDR5-5200, 2 × 32 GB Samsung",
       "simd": "AVX-512",
       "results": {
-        "aggregation": { "4": { "time": 1.467, "ram": 3.23 }, "8": { "time": 0.955, "ram": 3.22 }, "full": { "time": 0.955, "ram": 3.23 } },
-        "recursion": { "4": { "time": 1.452, "ram": 2.75 }, "8": { "time": 1.022, "ram": 2.78 }, "full": { "time": 1.018, "ram": 2.78 } }
+        "aggregation": { "4": { "time": 0.740, "ram": 2.78 }, "8": { "time": 0.499, "ram": 2.82 } },
+        "recursion": { "4": { "time": 1.279, "ram": 4.03 }, "8": { "time": 0.920, "ram": 4.06 } }
       }
     },
     {
@@ -46,8 +46,8 @@
       "memory": "64 GB DDR5-5600, 2 × 32 GB Crucial",
       "simd": "AVX2",
       "results": {
-        "aggregation": { "4": { "time": 1.583, "ram": 3.15 }, "8": { "time": 0.921, "ram": 3.22 }, "full": { "time": 0.730, "ram": 3.33 } },
-        "recursion": { "4": { "time": 1.492, "ram": 2.75 }, "8": { "time": 0.936, "ram": 2.78 }, "full": { "time": 0.775, "ram": 2.87 } }
+        "aggregation": { "4": { "time": 0.801, "ram": 2.78 }, "8": { "time": 0.479, "ram": 2.82 } },
+        "recursion": { "4": { "time": 1.334, "ram": 4.03 }, "8": { "time": 0.843, "ram": 4.06 } }
       }
     }
   ]

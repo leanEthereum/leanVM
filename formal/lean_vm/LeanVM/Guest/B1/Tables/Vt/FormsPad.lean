@@ -10,11 +10,12 @@
 
 module
 
-public import LeanVM.Guest.B1.Tables.Vt.FormsTie5
+public import LeanVM.Guest.B1.Tables.CoordPadding
+public import LeanVM.Protocol.EndToEnd.Complete.FlushesC
 
 namespace LeanVM.Guest.B1.Tables
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Value
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 open LeanVM.Protocol.EndToEnd.Complete (canon refSideC FormC termsEval Coef)
 

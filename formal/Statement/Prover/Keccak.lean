@@ -8,7 +8,7 @@ public import Statement.Prover.KeccakLayer
 The honest prover of `verifyKeccak` and of the Keccak phase of `verifyExecution` (`keccakPhase`):
 the column's `64` slots at the steps' point (`slotWords`), the twelve layers (`KeccakLayer.lean`),
 and the openings' sumchecks, sums over the remaining cube of products of two folded tables
-(`openRound`, `openFold`).
+(`openRound`, `openFold`, by `prodRound`).
 -/
 
 @[expose] public section
@@ -17,16 +17,7 @@ namespace LeanVM.Prover.KeccakGkr
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.Verifier LeanVM.Protocol.Compile
 
-/-! ## Sums of products over the cube -/
-
-/-- The coefficients of `x ↦ Σ_u A(x, u)·B(x, u)`, both tables affine in the next coordinate. -/
-def prodCoeffs (a b : Array E) : List E :=
-  sumCoeffs 3 (a.size / 2) fun u ↦
-    let al := a.getD (2 * u) 0
-    let ad := al + a.getD (2 * u + 1) 0
-    let bl := b.getD (2 * u) 0
-    let bd := bl + b.getD (2 * u + 1) 0
-    [al * bl, al * bd + ad * bl, ad * bd]
+/-! ## Sums of products of pairs of tables -/
 
 /-- An opening's state: a scale and pairs of tables, the sum `scale · Σ_pairs Σ_u A(u)·B(u)`. -/
 structure OpenState where
@@ -36,11 +27,11 @@ structure OpenState where
 /-- An opening round's polynomial. -/
 def openRound (st : OpenState) : List E :=
   scaleCoeffs st.scale <|
-    st.pairs.foldl (fun acc p ↦ addCoeffs acc (prodCoeffs p.1 p.2)) (List.replicate 3 0)
+    st.pairs.foldl (fun acc p ↦ addCoeffs acc (prodRound p)) (List.replicate 3 0)
 
 /-- An opening round's fold. -/
 def openFold (st : OpenState) (c : E) : OpenState :=
-  ⟨st.scale, st.pairs.map fun p ↦ (foldPairsA c p.1, foldPairsA c p.2)⟩
+  ⟨st.scale, st.pairs.map (prodFold · c)⟩
 
 /-! ## The column at a point -/
 

@@ -7,6 +7,8 @@
 module
 
 public import LeanVM.Guest.Bridge.AlignSound
+public import LeanVM.Guest.Bridge.AlignRun
+public import LeanVM.Guest.Pops
 
 /-!
 # The alignment's interface

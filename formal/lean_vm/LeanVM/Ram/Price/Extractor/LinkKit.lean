@@ -2,6 +2,7 @@ module
 
 public import LeanVM.Ram.Price.Extractor.AsmKit
 public import LeanVM.Ram.Extractor.CompiledDescent
+public import LeanVM.Ram.Price.Tactic
 
 /-!
 # Compiled prices within the models: the kit
@@ -19,11 +20,11 @@ price (`ram_compile`'s `f.price`, by its recurrence `f.price_eq`) by its model
   at most `loop n c` (`map_le`, `foldl_le`, …). The transforms' models read the sharper forms
   `Sharp.*`: an element within `c + room`, the loop's end `last` or `case + body`, not `stop`;
 * **bits and powers**: `Nat.testBit` on words (`testBit_le`), `a ^ n` by squaring (`powSq_le`);
-* **the tactics**: `bound_ops` bounds every primitive of the goal; `bound_by [l, …]` instantiates
-  bounds at every call site; `kit_omega [h, …]` is `omega` with the constructs' values at
-  `A = 3` (`kit_atoms`, and a file's own `h`); `price_omega` unfolds them to numerals first;
-  `link_norm` also unfolds the models' loops, and `link_omega` generalizes the closed terms
-  `omega` would evaluate.
+* **the tactics** (the elaborators in `Price/Tactic.lean`): `bound_ops` bounds every primitive
+  of the goal; `bound_by [l, …]` instantiates bounds at every call site; `kit_omega [h, …]` is
+  `omega` with the constructs' values at `A = 3` (`kit_atoms`, and a file's own `h`);
+  `price_omega` unfolds them to numerals first; `link_norm` also unfolds the models' loops, and
+  `link_omega` generalizes the closed terms `omega` would evaluate.
 -/
 
 namespace LeanVM.Ram.Price.Ext
@@ -214,177 +215,6 @@ theorem loop_succ (n c : ℕ) : loop (n + 1) c = loop n c + (c + step) := by
 end
 
 end LeanVM.Ram.Price.Ext
-
-/-! ## Tactics -/
-
-/-- `kit_omega [h, …]`: `omega` with the constructs' values at `A = 3` (`kit_atoms`) and the
-equations `h, …` (conjunctions), each equation only where the goal or a hypothesis reads its left
-side. -/
-syntax "kit_omega" (" [" term,* "]")? : tactic
-
-open Lean Meta in
-/-- The conjuncts of `p : t`, with their statements. -/
-meta partial def LeanVM.Ram.Price.Ext.conjuncts (p t : Expr) (acc : Array (Expr × Expr)) :
-    MetaM (Array (Expr × Expr)) := do
-  if t.isAppOfArity ``And 2 then
-    conjuncts (← mkAppM ``And.right #[p]) (t.getArg! 1)
-      (← conjuncts (← mkAppM ``And.left #[p]) (t.getArg! 0) acc)
-  else return acc.push (p, t)
-
-open Lean Meta Elab Tactic in
-/-- `kit_omega`'s run on the facts `hs`. -/
-meta def LeanVM.Ram.Price.Ext.kitOmega (hs : Array Term) : TacticM Unit := withMainContext do
-  let mut facts := #[]
-  for h in #[← `(LeanVM.Ram.Price.Ext.kit_atoms)] ++ hs do
-    let e ← instantiateMVars (← Term.elabTerm h none)
-    facts ← conjuncts e (← instantiateMVars (← inferType e)) facts
-  let heads := facts.filterMap fun (_, t) ↦ t.eq?.bind fun (_, lhs, _) ↦ lhs.getAppFn.constName?
-  -- the terms an equation may name: `ring_nf` may have rewritten their numerals' instances
-  let terms ← IO.mkRef (#[] : Array Expr)
-  let mut read := #[← getMainTarget]
-  for d in ← getLCtx do
-    unless d.isImplementationDetail do read := read.push d.type
-  for r in read do
-    (← instantiateMVars r).forEach fun e ↦ do
-      if let some c := e.getAppFn.constName? then
-        if heads.contains c && !e.hasLooseBVars then terms.modify (·.push e)
-  let terms ← terms.get
-  let mut g ← getMainGoal
-  for (p, t) in facts do
-    let mut used := true
-    if let some (_, lhs, _) := t.eq? then
-      used := terms.contains lhs
-      unless used do
-        used ← terms.anyM fun e ↦ do
-          if e.getAppFn == lhs.getAppFn && e.getAppNumArgs == lhs.getAppNumArgs then
-            withTransparency .instances (isDefEq e lhs)
-          else pure false
-    if used then g := (← (← g.assert `h t p).intro1P).2
-  replaceMainGoal [g]
-  evalTactic (← `(tactic| omega))
-
-elab_rules : tactic
-  | `(tactic| kit_omega) => LeanVM.Ram.Price.Ext.kitOmega #[]
-  | `(tactic| kit_omega [$hs,*]) => LeanVM.Ram.Price.Ext.kitOmega hs.getElems
-
-public section
-
-open Lean Meta Simp in
-/-- `a * k` as `k * a` for a numeral `k` and `a` not one: `omega` reads a numeral factor in
-time linear in it on the right only. -/
-simproc LeanVM.Ram.Price.Ext.mulNumeralLeft ((_ : ℕ) * (_ : ℕ)) := fun e ↦ do
-  let_expr HMul.hMul _ _ _ _ a b := e | return .continue
-  unless b.nat?.isSome && a.nat?.isNone do return .continue
-  let e' ← mkAppM ``HMul.hMul #[b, a]
-  let pf ← mkAppM ``Nat.mul_comm #[a, b]
-  return .done { expr := e', proof? := some pf }
-
-end
-
-open Lean Meta Elab Tactic in
-/-- The scalar primitives `op o a b` of `e` with no bound variable. -/
-meta partial def LeanVM.Ram.Price.Ext.opsOf (e : Expr) (acc : Array Expr) : Array Expr :=
-  let acc := if e.isAppOfArity ``LeanVM.Ram.Price.op 3 && !e.hasLooseBVars && !acc.contains e
-    then acc.push e else acc
-  match e with
-  | .app f a => opsOf a (opsOf f acc)
-  | .lam _ t b _ | .forallE _ t b _ => opsOf b (opsOf t acc)
-  | .letE _ t v b _ => opsOf b (opsOf v (opsOf t acc))
-  | .mdata _ b | .proj _ _ b => opsOf b acc
-  | _ => acc
-
-open Lean Meta Elab Tactic in
-/-- `bound_ops`: for every scalar primitive `op o a b` of the goal whose operands (a shift: its
-result) `omega` bounds below `2^64` from the context, the hypothesis `op o a b ≤ word`, then
-`op o a b` generalized (`omega` would evaluate a closed one). -/
-elab "bound_ops" : tactic => withMainContext do
-  let ops := LeanVM.Ram.Price.Ext.opsOf (← instantiateMVars (← getMainTarget)) #[]
-  for e in ops do
-    let ty ← mkAppM ``LE.le #[e, mkConst ``LeanVM.Ram.Price.word]
-    let stx ← Term.exprToSyntax ty
-    let found ← try
-        Term.withoutErrToSorry <| evalTactic (← `(tactic| have : $stx := by
-          first
-          | (apply LeanVM.Ram.Price.Ext.op_le_word <;> first | omega | decide)
-          | (apply LeanVM.Ram.Price.Ext.op_shl_one_le_word; omega)
-          | (apply LeanVM.Ram.Price.Ext.op_shl_le_word <;> omega)
-          | (apply LeanVM.Ram.Price.Ext.op_shiftLeft_le_word <;> omega)
-          | (apply LeanVM.Ram.Price.Ext.op_lt_le_word; omega)
-          | (apply LeanVM.Ram.Price.Ext.op_lt_le_word_left; omega)))
-        pure true
-      catch _ => pure false
-    if found then
-      let ex ← Term.exprToSyntax e
-      evalTactic (← `(tactic| generalize $ex = _x at *))
-
-open Lean Meta Elab Tactic in
-/-- The subterms of `e` with no bound variable whose head is the constant `c`. -/
-meta partial def LeanVM.Ram.Price.Ext.appsOf (c : Name) (e : Expr) (acc : Array Expr) :
-    Array Expr :=
-  let acc := if e.getAppFn.isConstOf c && !e.hasLooseBVars && !acc.contains e
-    then acc.push e else acc
-  match e with
-  | .app f a => appsOf c a (appsOf c f acc)
-  | .lam _ t b _ | .forallE _ t b _ => appsOf c b (appsOf c t acc)
-  | .letE _ t v b _ => appsOf c b (appsOf c v (appsOf c t acc))
-  | .mdata _ b | .proj _ _ b => appsOf c b acc
-  | _ => acc
-
-open Lean Meta Elab Tactic in
-/-- `bound_by [l, …]`: for every bound `l : ∀ xs, hyps → f xs ≤ r xs` and every subterm `f as`
-of the goal, the hypothesis `f as ≤ r as`, `l`'s hypotheses by `omega` (or `assumption`). -/
-elab "bound_by " "[" ls:term,* "]" : tactic => withMainContext do
-  let tgt ← instantiateMVars (← getMainTarget)
-  for l in ls.getElems do
-    let lty ← inferType (← elabTerm l none)
-    let head ← forallTelescopeReducing lty fun _ concl ↦ do
-      let some (_, lhs, _) := concl.le? | throwError "bound_by: {l} is not a bound"
-      pure lhs.getAppFn.constName!
-    for e in LeanVM.Ram.Price.Ext.appsOf head tgt #[] do
-      let rhs? ← withoutModifyingState do
-        let (_, _, concl) ← forallMetaTelescopeReducing lty
-        let some (_, lhs, rhs) := concl.le? | return none
-        if ← isDefEq lhs e then
-          let rhs ← instantiateMVars rhs
-          return if rhs.hasExprMVar then none else some rhs
-        return none
-      let some rhs := rhs? | continue
-      let ty ← Term.exprToSyntax (← mkAppM ``LE.le #[e, rhs])
-      try
-        Term.withoutErrToSorry <| evalTactic (← `(tactic| have : $ty := by
-          apply $l <;> first | omega | assumption | decide))
-      catch _ => throwError "bound_by: {l} does not bound{indentExpr e}"
-
-open Lean Meta Elab Tactic in
-/-- The subterms of `e` headed by a constant other than arithmetic's, closed or a compiled
-price. -/
-meta partial def LeanVM.Ram.Price.Ext.closedAtoms (e : Expr) (acc : Array Expr) : Array Expr :=
-  let arith := [``HAdd.hAdd, ``HMul.hMul, ``HSub.hSub, ``HDiv.hDiv, ``HMod.hMod, ``HPow.hPow,
-    ``OfNat.ofNat, ``LE.le, ``LT.lt, ``Eq, ``Not, ``And, ``Or]
-  match e.getAppFn with
-  | .const c _ =>
-    if !arith.contains c && !e.hasLooseBVars && !e.hasMVar &&
-        (!e.hasFVar || c.getString! == "price") then
-      if acc.contains e then acc else acc.push e
-    else e.getAppArgs.foldl (fun acc a ↦ closedAtoms a acc) acc
-  | _ => match e with
-    | .app f a => closedAtoms a (closedAtoms f acc)
-    | .mdata _ b => closedAtoms b acc
-    | _ => acc
-
-open Lean Meta Elab Tactic in
-/-- `gen_closed`: every closed number of the goal and the hypotheses headed by a definition, and
-every compiled price, generalized, so that `omega` does not evaluate it. -/
-elab "gen_closed" : tactic => withMainContext do
-  let mut atoms : Array Expr := #[]
-  atoms := LeanVM.Ram.Price.Ext.closedAtoms (← instantiateMVars (← getMainTarget)) atoms
-  for d in ← getLCtx do
-    unless d.isImplementationDetail do
-      atoms := LeanVM.Ram.Price.Ext.closedAtoms (← instantiateMVars d.type) atoms
-  for e in atoms do
-    if ← isDefEq (← inferType e) (mkConst ``Nat) then
-      let ex ← Term.exprToSyntax e
-      try evalTactic (← `(tactic| generalize $ex = _y at *)) catch _ => pure ()
 
 namespace LeanVM.Ram.Price.Ext
 
@@ -938,35 +768,6 @@ theorem mapMLoop_le {α β : Type} (f : α → Option β) (pf : α → ℕ) {c :
         by omega] at ih ⊢
       kit_omega
 
-/-- `List.modifyHead f l`. -/
-theorem modifyHead_le {α : Type} (f : α → α) (pf : α → ℕ) {c : ℕ} (l : List α)
-    (h : ∀ x, pf x ≤ c) : List.modifyHead.c0.price f pf l ≤ c + 2 * step := by
-  rw [List.modifyHead.c0.price_eq]
-  cases l with
-  | nil => simp only []; kit_omega
-  | cons x l => have := h x; simp only []; kit_omega
-
-/-- `List.modifyTailIdx`'s walk to index `n`, then `f` on the tail. -/
-theorem modifyTailIdxGo_le {α : Type} (f : List α → List α) (pf : List α → ℕ) {c : ℕ}
-    (h : ∀ x, pf x ≤ c) : ∀ (n : ℕ) (l : List α), n < 2 ^ 64 →
-      List.modifyTailIdx.go.c0.price f pf n l ≤ loop n 0 + c + step
-  | 0, l, _ => by
-    have := op_eq0_le_word (a := 0) (by decide)
-    have := h l
-    rw [List.modifyTailIdx.go.c0.price_eq]
-    simp only [Nat.rec_zero, loop]
-    kit_omega
-  | n + 1, l, hn => by
-    have := op_eq0_le_word hn
-    have := op_le_word (o := .truncatedSubtract) hn (b := 1) (by decide)
-    rw [List.modifyTailIdx.go.c0.price_eq]
-    cases l with
-    | nil => simp only [loop_succ]; simp only [loop]; kit_omega
-    | cons x l =>
-      have ih := modifyTailIdxGo_le f pf h n l (by omega)
-      simp only [Nat.lt_add_one, ↓reduceIte, loop_succ]
-      kit_omega
-
 /-- `Nat.log2`'s recursion on numbers below `2^k`, `k ≤ 64`. -/
 theorem log2Rec_le : ∀ (k m : ℕ), k ≤ 64 → m < 2 ^ k →
     LeanVM.Ram.Lang.Rewrite.log2Rec.c0.price m ≤ 182 * k + 105
@@ -1028,14 +829,94 @@ theorem powSq_le (a : LeanVM.Parameters.K) {n k : ℕ} (hn : n < 2 ^ k) (hk : k 
       link_norm
       split <;> omega
 
+/-! ## Sums -/
+
+private theorem sum_atoms : closure 0 = 20 ∧ capture 0 = 0 := ⟨rfl, rfl⟩
+
+private theorem foldr_add_eq (l : List ℕ) : List.foldr (fun x1 x2 ↦ x1 + x2) 0 l = l.sum := by
+  induction l with
+  | nil => rfl
+  | cons x l ih => rw [List.foldr_cons, ih, List.sum_cons]
+
+/-- A sum of numbers whose total is below `2^64`. -/
+theorem sumNat_price_le : ∀ l : List ℕ, l.sum < 2 ^ 64 →
+    List.sum.c0.price l ≤ loop l.length 47 + 102
+  | [], _ => by
+    rw [List.sum.c0.price_eq, List.foldr.c0.price_eq]
+    simp only [List.length_nil, loop]
+    kit_omega [sum_atoms]
+  | x :: l, h => by
+    have ih := sumNat_price_le l (by simp at h; omega)
+    have := op_le_word (o := .add) (a := x) (b := l.sum) (by simp at h; omega)
+      (by simp at h; omega)
+    rw [List.sum.c0.price_eq] at ih ⊢
+    rw [List.foldr.c0.price_eq]
+    simp only [List.length_cons, Nat.lt_add_one, ↓reduceIte, loop_succ, foldr_add_eq]
+    rw [List.sum.c0.lam0.price_eq]
+    kit_omega [sum_atoms]
+
 /-! ## Skeletons -/
 
 /-- The shapes `(height, width)` of a skeleton's commitments, in order: the roots its replay
-appends. -/
+appends, without their rows (`skelShapes`). -/
 def commitShapes : List LeanVM.Protocol.EndToEnd.Sound.Op → List (ℕ × ℕ)
   | [] => []
-  | .commit h w :: sk => (h, w) :: commitShapes sk
+  | .commit h w _ :: sk => (h, w) :: commitShapes sk
   | _ :: sk => commitShapes sk
+
+/-- A skeleton's openings `(root, depth, count)`, in order. -/
+def queryShapes : List LeanVM.Protocol.EndToEnd.Sound.Op → List (ℕ × ℕ × ℕ)
+  | [] => []
+  | .query i d c :: sk => (i, d, c) :: queryShapes sk
+  | _ :: sk => queryShapes sk
+
+@[simp] theorem queryShapes_nil : queryShapes [] = [] := rfl
+@[simp] theorem queryShapes_read (sk : List LeanVM.Protocol.EndToEnd.Sound.Op) :
+    queryShapes (.read :: sk) = queryShapes sk := rfl
+@[simp] theorem queryShapes_sample (sk : List LeanVM.Protocol.EndToEnd.Sound.Op) :
+    queryShapes (.sample :: sk) = queryShapes sk := rfl
+@[simp] theorem queryShapes_grind (b : ℕ) (sk : List LeanVM.Protocol.EndToEnd.Sound.Op) :
+    queryShapes (.grind b :: sk) = queryShapes sk := rfl
+@[simp] theorem queryShapes_commit (h w r : ℕ) (sk : List LeanVM.Protocol.EndToEnd.Sound.Op) :
+    queryShapes (.commit h w r :: sk) = queryShapes sk := rfl
+@[simp] theorem queryShapes_query (i d c : ℕ) (sk : List LeanVM.Protocol.EndToEnd.Sound.Op) :
+    queryShapes (.query i d c :: sk) = (i, d, c) :: queryShapes sk := rfl
+
+/-- A skeleton's commitment is among its shapes. -/
+theorem mem_commitShapes_of_mem {h w r : ℕ} : ∀ {sk : List LeanVM.Protocol.EndToEnd.Sound.Op},
+    .commit h w r ∈ sk → (h, w) ∈ commitShapes sk
+  | op :: sk, hm => by
+    rcases List.mem_cons.mp hm with rfl | hm
+    · exact List.mem_cons_self
+    · have := mem_commitShapes_of_mem hm
+      cases op <;> simp [commitShapes, this]
+
+/-- A skeleton's opening is among its shapes. -/
+theorem mem_queryShapes_of_mem {i d c : ℕ} : ∀ {sk : List LeanVM.Protocol.EndToEnd.Sound.Op},
+    .query i d c ∈ sk → (i, d, c) ∈ queryShapes sk
+  | op :: sk, hm => by
+    rcases List.mem_cons.mp hm with rfl | hm
+    · exact List.mem_cons_self
+    · have := mem_queryShapes_of_mem hm
+      cases op <;> simp [this]
+
+/-- **An operation a replay's price reads**: a commitment at most `64` high with rows of at most
+`64` words, an opening of one of the first `64` roots at at most `256` positions of at most `64`
+bits. -/
+def OpSmall : LeanVM.Protocol.EndToEnd.Sound.Op → Prop
+  | .commit h _ r => h ≤ 64 ∧ r ≤ 64
+  | .query i d c => i ≤ 64 ∧ d ≤ 64 ∧ c ≤ 256
+  | _ => True
+
+/-- A root's height and width. -/
+def rootShape (x : LeanVM.Protocol.Digest256 × ℕ × ℕ × ℕ) : ℕ × ℕ := (x.2.1, x.2.2.1)
+
+theorem commitShapes_eq_skelShapes : ∀ sk : List LeanVM.Protocol.EndToEnd.Sound.Op,
+    commitShapes sk = (LeanVM.Extraction.AS.Direct.skelShapes sk).map fun s ↦ (s.1, s.2.1)
+  | [] => rfl
+  | op :: sk => by
+    cases op <;>
+      simp [commitShapes, LeanVM.Extraction.AS.Direct.skelShapes, commitShapes_eq_skelShapes sk]
 
 end
 

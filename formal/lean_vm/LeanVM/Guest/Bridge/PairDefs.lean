@@ -164,6 +164,21 @@ and body. -/
 noncomputable def pairChk (extra : List (ℕ × ℕ)) (locs : List ℕ) (n : ℕ) (body : List Stmt) : Bool :=
   pairChkAt extra (locs.getD · 0) n body
 
+
+/-- Every atom of a block passes `pa`, every branch's and conditional call's condition `pc`, every `match`'s
+selector and arm count `pm`, at any depth, by the recursor: one walk for the checks of each kind (`blockS_imp`). -/
+noncomputable def blockS (pa : Atom → Bool) (pc : V → Bool) (pm : V → ℕ → Bool) : List Stmt → Bool :=
+  Stmt.rec_1 (motive_1 := fun _ ↦ Bool) (motive_2 := fun _ ↦ Bool) (motive_3 := fun _ ↦ Bool)
+    (fun a ↦ pa a) (fun c _ _ hz hn ↦ pc c && hz && hn) (fun x arms ha ↦ pm x arms.length && ha)
+    (fun _ _ _ ↦ true) (fun c _ _ ↦ pc c) (fun _ _ _ _ ↦ true) (fun _ ↦ true)
+    true (fun _ _ hs hss ↦ hs && hss) true (fun _ _ ha has ↦ ha && has)
+
+/-- `blockS` of arms. -/
+noncomputable def armsS (pa : Atom → Bool) (pc : V → Bool) (pm : V → ℕ → Bool) : List (List Stmt) → Bool :=
+  Stmt.rec_2 (motive_1 := fun _ ↦ Bool) (motive_2 := fun _ ↦ Bool) (motive_3 := fun _ ↦ Bool)
+    (fun a ↦ pa a) (fun c _ _ hz hn ↦ pc c && hz && hn) (fun x arms ha ↦ pm x arms.length && ha)
+    (fun _ _ _ ↦ true) (fun c _ _ ↦ pc c) (fun _ _ _ _ ↦ true) (fun _ ↦ true)
+    true (fun _ _ hs hss ↦ hs && hss) true (fun _ _ ha has ↦ ha && has)
 end
 
 public section
@@ -206,6 +221,144 @@ theorem pairChkAt_eq_K (extra : List (ℕ × ℕ)) (loc : ℕ → ℕ) (n : ℕ)
 theorem pairChk_of_K {extra : List (ℕ × ℕ)} {locs : List ℕ} {n : ℕ} {body : List Stmt}
     (h : pairChkK extra (locs.getD · 0) n body = true) : pairChk extra locs n body = true := by
   rwa [pairChk, pairChkAt_eq_K]
+
+theorem blockAll_cons (p : Atom → Bool) (s : Stmt) (ss : List Stmt) :
+    blockAll p (s :: ss) = (blockAll p [s] && blockAll p ss) := by
+  show (_ && _) = ((_ && true) && _)
+  rw [Bool.and_true]
+  rfl
+
+section
+
+variable (p q : Atom → Bool)
+
+mutual
+private theorem blockAll1_and : ∀ s : Stmt,
+    blockAll (fun a ↦ p a && q a) [s] = (blockAll p [s] && blockAll q [s])
+  | .atom a => by
+    show ((p a && q a) && true) = ((p a && true) && (q a && true))
+    simp only [Bool.and_true]
+  | .ite _ z n => by
+    show ((blockAll (fun a ↦ p a && q a) z && blockAll (fun a ↦ p a && q a) n) && true) =
+      (((blockAll p z && blockAll p n) && true) && ((blockAll q z && blockAll q n) && true))
+    rw [blockAll_and z, blockAll_and n]
+    cases blockAll p z <;> cases blockAll p n <;> cases blockAll q z <;> cases blockAll q n <;> rfl
+  | .match_ _ arms => by
+    show (armsAll (fun a ↦ p a && q a) arms && true) = ((armsAll p arms && true) && (armsAll q arms && true))
+    rw [armsAll_and arms]
+    simp only [Bool.and_true]
+  | .call .. | .callIf .. | .dispatch .. | .ret _ => rfl
+
+/-- **One walk for two atom checks.** -/
+theorem blockAll_and : ∀ ss : List Stmt,
+    blockAll (fun a ↦ p a && q a) ss = (blockAll p ss && blockAll q ss)
+  | [] => rfl
+  | s :: ss => by
+    rw [blockAll_cons, blockAll_cons p, blockAll_cons q, blockAll1_and s, blockAll_and ss]
+    cases blockAll p [s] <;> cases blockAll p ss <;> cases blockAll q [s] <;> cases blockAll q ss <;> rfl
+
+theorem armsAll_and : ∀ as : List (List Stmt),
+    armsAll (fun a ↦ p a && q a) as = (armsAll p as && armsAll q as)
+  | [] => rfl
+  | b :: as => by
+    show (blockAll (fun a ↦ p a && q a) b && armsAll (fun a ↦ p a && q a) as) =
+      ((blockAll p b && armsAll p as) && (blockAll q b && armsAll q as))
+    rw [blockAll_and b, armsAll_and as]
+    cases blockAll p b <;> cases armsAll p as <;> cases blockAll q b <;> cases armsAll q as <;> rfl
+end
+
+end
+
+theorem blockS_cons (pa : Atom → Bool) (pc : V → Bool) (pm : V → ℕ → Bool) (s : Stmt) (ss : List Stmt) :
+    blockS pa pc pm (s :: ss) = (blockS pa pc pm [s] && blockS pa pc pm ss) := by
+  show (_ && _) = ((_ && true) && _)
+  rw [Bool.and_true]
+  rfl
+
+section
+
+variable {pa pa' : Atom → Bool} {pc pc' : V → Bool} {pm pm' : V → ℕ → Bool}
+
+mutual
+private theorem blockS1_imp (ha : ∀ a, pa a = true → pa' a = true) (hc : ∀ c, pc c = true → pc' c = true)
+    (hm : ∀ x k, pm x k = true → pm' x k = true) :
+    ∀ s : Stmt, blockS pa pc pm [s] = true → blockS pa' pc' pm' [s] = true
+  | .atom a, h => by
+    replace h : (pa a && true) = true := h
+    show (pa' a && true) = true
+    simp only [Bool.and_true] at h ⊢
+    exact ha a h
+  | .ite c z n, h => by
+    replace h : ((pc c && blockS pa pc pm z && blockS pa pc pm n) && true) = true := h
+    show ((pc' c && blockS pa' pc' pm' z && blockS pa' pc' pm' n) && true) = true
+    simp only [Bool.and_true, Bool.and_eq_true] at h ⊢
+    exact ⟨⟨hc c h.1.1, blockS_imp ha hc hm z h.1.2⟩, blockS_imp ha hc hm n h.2⟩
+  | .match_ x arms, h => by
+    replace h : ((pm x arms.length && armsS pa pc pm arms) && true) = true := h
+    show ((pm' x arms.length && armsS pa' pc' pm' arms) && true) = true
+    simp only [Bool.and_true, Bool.and_eq_true] at h ⊢
+    exact ⟨hm x _ h.1, armsS_imp ha hc hm arms h.2⟩
+  | .callIf c _ _, h => by
+    replace h : (pc c && true) = true := h
+    show (pc' c && true) = true
+    simp only [Bool.and_true] at h ⊢
+    exact hc c h
+  | .call .., _ | .dispatch .., _ | .ret _, _ => rfl
+
+/-- **A walk's checks imply weaker ones.** -/
+theorem blockS_imp (ha : ∀ a, pa a = true → pa' a = true) (hc : ∀ c, pc c = true → pc' c = true)
+    (hm : ∀ x k, pm x k = true → pm' x k = true) :
+    ∀ ss : List Stmt, blockS pa pc pm ss = true → blockS pa' pc' pm' ss = true
+  | [], _ => rfl
+  | s :: ss, h => by
+    rw [blockS_cons, Bool.and_eq_true] at h ⊢
+    exact ⟨blockS1_imp ha hc hm s h.1, blockS_imp ha hc hm ss h.2⟩
+
+theorem armsS_imp (ha : ∀ a, pa a = true → pa' a = true) (hc : ∀ c, pc c = true → pc' c = true)
+    (hm : ∀ x k, pm x k = true → pm' x k = true) :
+    ∀ as : List (List Stmt), armsS pa pc pm as = true → armsS pa' pc' pm' as = true
+  | [], _ => rfl
+  | b :: as, h => by
+    replace h : (blockS pa pc pm b && armsS pa pc pm as) = true := h
+    show (blockS pa' pc' pm' b && armsS pa' pc' pm' as) = true
+    simp only [Bool.and_eq_true] at h ⊢
+    exact ⟨blockS_imp ha hc hm b h.1, armsS_imp ha hc hm as h.2⟩
+end
+
+end
+
+section
+
+variable (p : Atom → Bool)
+
+mutual
+private theorem blockS1_all : ∀ s : Stmt, blockS p (fun _ ↦ true) (fun _ _ ↦ true) [s] = blockAll p [s]
+  | .atom _ => rfl
+  | .ite _ z n => by
+    show ((true && blockS p (fun _ ↦ true) (fun _ _ ↦ true) z && blockS p (fun _ ↦ true) (fun _ _ ↦ true) n) && true) =
+      ((blockAll p z && blockAll p n) && true)
+    rw [blockS_all z, blockS_all n]
+    rfl
+  | .match_ _ arms => by
+    show ((true && armsS p (fun _ ↦ true) (fun _ _ ↦ true) arms) && true) = (armsAll p arms && true)
+    rw [armsS_all arms]
+    rfl
+  | .call .. | .callIf .. | .dispatch .. | .ret _ => rfl
+
+/-- `blockS` with only its atom check is `blockAll`. -/
+theorem blockS_all : ∀ ss : List Stmt, blockS p (fun _ ↦ true) (fun _ _ ↦ true) ss = blockAll p ss
+  | [] => rfl
+  | s :: ss => by rw [blockS_cons, blockAll_cons, blockS1_all s, blockS_all ss]
+
+theorem armsS_all : ∀ as : List (List Stmt), armsS p (fun _ ↦ true) (fun _ _ ↦ true) as = armsAll p as
+  | [] => rfl
+  | b :: as => by
+    show (blockS p (fun _ ↦ true) (fun _ _ ↦ true) b && armsS p (fun _ ↦ true) (fun _ _ ↦ true) as) =
+      (blockAll p b && armsAll p as)
+    rw [blockS_all b, armsS_all as]
+end
+
+end
 
 end
 

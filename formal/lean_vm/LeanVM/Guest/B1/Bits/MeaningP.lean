@@ -12,7 +12,7 @@ public import LeanVM.Guest.ExpTables
 public import LeanVM.Guest.Data.NameStrings
 
 /-!
-# Bits, logs and the exponent: meanings (TRIAGE G #16-21)
+# Bits, logs and the exponent: meanings
 
 For each function of the guest (`guests/lean_ethereum.py`, G below) its
 meaning `Meaning…` on its argument and return words, and `…_SpecP P`, the statement that program
@@ -22,7 +22,7 @@ only; `Meaning.lean` states `…_Spec` at `coreProgram`.
 
 | function | meaning |
 | --- | --- |
-| `exponent_tables` | `ExpTables`: squares, nibble shares, rank keys, groups' sides; `ExpWinTab`: the bit windows |
+| `exponent_tables` | `ExpTables`: squares, nibble shares, rank keys, groups' sides; `ExpWinTab`: the bit windows; `ExpSplitTab`: the split tables |
 | `g_power_of_word` | 748-761 | `v = E(n)`, `n < 64`, returns `g^n` |
 | `assert_small_g_power` | 764-779 | `x = g^e`, `e < 2^36` |
 | `log2_ceil_in_the_exponent` | 782-797 | the hinted `L` within its two bounds; `max floor (log2Ceil N)` on `g^N` |
@@ -35,17 +35,18 @@ present (`ExpTables`, `WinTabs`).
 
 namespace LeanVM.Guest.B1
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
-open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core
+open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Verifier
 
 @[expose] public section
 
 /-! ## `exponent_tables` (lean_ethereum.py) -/
 
-/-- **`exponent_tables()`**: it returns a pointer holding the exponent table (`ExpTables`) and its
-bit windows (`ExpWinTab`, read as `WinTabs` at `q·g^236`, `winTabs_of_expWinTab`). -/
+/-- **`exponent_tables()`**: it returns a pointer holding the exponent table (`ExpTables`), its
+bit windows (`ExpWinTab`, read as `WinTabs` at `q·g^236`, `winTabs_of_expWinTab`) and its split
+tables (`ExpSplitTab`, read as `SplitTabs` there, `splitTabs_of_expSplitTab`). -/
 def MeaningExponentTables (rd : Reader) : List E → List E → Prop
-  | [], [q] => ExpTables rd q ∧ ExpWinTab rd q
+  | [], [q] => ExpTables rd q ∧ ExpWinTab rd q ∧ ExpSplitTab rd q
   | _, _ => False
 
 /-- `P`'s relation at `exponent_tables` is its meaning. -/
@@ -104,7 +105,7 @@ def log2_SpecP (P : Program) : Prop :=
   log2_ceil_in_the_exponent_SpecP P fn_idx% «log2_ceil_in_the_exponent__L0_L34» 0 ∧
     log2_ceil_in_the_exponent_SpecP P fn_idx% «log2_ceil_in_the_exponent__L16_L34» 16
 
-/-! ## `grind_check` (TRIAGE #21) -/
+/-! ## `grind_check` -/
 
 /-- The grinds the guest checks (`grind_check` is inlined at each). -/
 def grindBitsDeployed : List ℕ :=

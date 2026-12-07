@@ -816,14 +816,14 @@ pub struct Products {
 /// A sumcheck round's grind: its polynomial is `eq` times a product of four lines, degree five. In the bus's last
 /// layer the challenge is also a coordinate of `ζ`, which the table sumcheck's zerocheck reads, one more: six, as
 /// many bits.
-pub const ROUND_GRIND: u32 = fiat_shamir::grinding_bits(4 + 1);
-const _: () = assert!(fiat_shamir::grinding_bits(4 + 1 + 1) == ROUND_GRIND);
+pub const ROUND_GRIND: u32 = verifier::grinding_bits(4 + 1);
+const _: () = assert!(verifier::grinding_bits(4 + 1 + 1) == ROUND_GRIND);
 
 /// The grind before a layer's `y`, its `step` coordinates: the children's multilinear has degree `step` in them.
 /// The last layer's are `ζ`'s first coordinates, which the bus's zerocheck also reads, `step` more (every table
 /// sumcheck spans at least two variables, the KECCAK table's floor).
 pub fn y_grind(step: usize, last: bool) -> u32 {
-    fiat_shamir::grinding_bits((step << usize::from(last)) as u128)
+    verifier::grinding_bits((step << usize::from(last)) as u128)
 }
 
 /// Prove the bus's identity-padded grand products as one RLC-batched radix-four GKR: push, pull, then count. Push
@@ -851,7 +851,7 @@ pub(crate) fn prove_products(leaves: [Leaves; N_BUS_TREES], ps: &mut ProverState
 
     let mut layer = mu;
     while layer > 0 {
-        ps.grind(fiat_shamir::grinding_bits(N_BUS_TREES as u128 - 1));
+        ps.grind(verifier::grinding_bits(N_BUS_TREES as u128 - 1));
         let lambda = ps.sample();
         let round_count = mu - layer;
         if layer % 2 == 1 {
@@ -1061,10 +1061,12 @@ mod tests {
             balance(&mut leaves);
             let mut ps = ProverState::from_label(b"radix-four-gkr-test");
             let proved = prove_products(leaves.each_ref().map(|l| Leaves::new(l.to_vec())), &mut ps);
-            let stream = ps.into_proof().stream;
+            let proof = ps.into_proof();
             assert_eq!(
-                stream[..2],
-                [product(&leaves[0]), product(&leaves[2])].map(|x| to_scalar(&x))
+                proof[..32],
+                [product(&leaves[0]), product(&leaves[2])]
+                    .map(|x| to_scalar(&x).to_bytes())
+                    .concat()
             );
             for lane in 0..3 {
                 assert_eq!(proved.values[lane], mle_eval_e(&leaves[lane], &proved.point));
@@ -1094,14 +1096,16 @@ mod tests {
             }
             let proof = sparse_ps.into_proof();
             assert_eq!(
-                proof.stream[..2],
-                [product(&dense[0]), product(&dense[2])].map(|x| to_scalar(&x))
+                proof[..32],
+                [product(&dense[0]), product(&dense[2])]
+                    .map(|x| to_scalar(&x).to_bytes())
+                    .concat()
             );
             let mut dense_ps = ProverState::from_label(b"sparse-radix-four-gkr-test");
             let dense_proved = prove_products(dense.each_ref().map(|l| Leaves::new(l.to_vec())), &mut dense_ps);
             assert_eq!(dense_proved.point, proved.point);
             assert_eq!(dense_proved.values, proved.values);
-            assert_eq!(dense_ps.into_proof().stream, proof.stream);
+            assert_eq!(dense_ps.into_proof(), proof);
         }
     }
 }

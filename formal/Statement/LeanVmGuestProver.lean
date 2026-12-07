@@ -14,7 +14,7 @@ witness streams (`guestStreams`), the executor's advice (`guestAdvice`), the exe
 trusted (`Prover/Execute.lean`).
 
 The streams are the pushes of an honest aggregation on its normal form, read off `s` and `w`: the
-children's fresh claims (`c.freshClaim`; `childQueries` replays each child's proof with the
+children's fresh claims (`c.freshClaim`; `childRead` replays each child's proof with the
 deferring verifier), each child's carried claim (`c.statement.deferredClaim`), the batching's hints
 (`w.batchingHints`), a leaf's deferred value (`s.deferredClaim`, which the guest does not check), a
 blob matrix's membership challenge (`DaClaim.membershipChallenge`) and the DA digest's slot
@@ -61,7 +61,7 @@ def lxDigitGroup : ℕ := 4
 /-- The guest's `LX_WINDOW`: the leaf index bits a leanXMSS path dispatch covers. -/
 def lxWindow : ℕ := 8
 
-/-- The guest's `STREAM_CAP`: a child's proof stream is zero-padded to it. -/
+/-- The guest's `STREAM_CAP`: the scalars a child's proof sends are zero-padded to it. -/
 def streamCap : ℕ := 8192
 
 /-- The guest's `QW`: the bits of a query position it dispatches on at a time. -/
@@ -152,44 +152,27 @@ def coveragePlan {α : Type} [BEq α] (declared raw : List α) (children : List 
 
 /-! ## A leanXMSS signature -/
 
-/-- One layer's hints: the sibling of every node on the path (`lx_path`), the randomizer, the
-codeword's digits (`lx_digits`, `lxDigitGroup` at a time, one push) and the chain values
-(`chain_starts`); and the root the layer reaches. -/
-def xmssLayer (parameter : HashSig.PublicParameter) (lay : LeanXmss.Layer)
-    (key : LeanXmss.KeyIndex) (message : List UInt8) (part : LeanXmss.LayerSignature) :
-    List (String × Entry) × HashSig.Digest :=
-  let digest := Id.run (LeanXmss.Verification.messageDigest (m := Id) keccakF1600 parameter lay key
-    message part.randomizer)
-  let leaf := (Id.run (LeanXmss.Verification.otsLeaf (m := Id) keccakF1600 parameter lay key message
-    part.randomizer part.chainValues)).getD 0
-  let fold := fun levels ↦ Id.run (LeanXmss.Verification.treeFold (m := Id) keccakF1600
-      parameter lay
-    key part.authenticationPath levels leaf)
-  let siblings := (List.finRange LeanXmss.layerHeight).map fun l ↦
-    ("lx_path", [cell128 (part.authenticationPath l)])
+/-- A leanXMSS signature's hints: its leaf index shifted by each multiple of `lxWindow`
+(`lx_index`), those windows in the exponent (`lx_windows`), the sibling of every node on the path
+(`lx_path`), the randomizer, the codeword's digits (`lx_digits`, `lxDigitGroup` at a time, one
+push) and the chain values (`chain_starts`). -/
+def xmssHints (pk : LeanXmss.PublicKeyFields) (message : HashSig.Message)
+    (σ : LeanXmss.SignatureFields) : List (String × Entry) :=
+  let index := σ.leafIndex
+  let shifts := (List.range (LeanXmss.logLifetime / lxWindow)).map fun v ↦
+    index.val / 2 ^ (lxWindow * v)
+  let digest := Id.run (LeanXmss.Verification.messageDigest (m := Id) keccakF1600 pk.parameter index
+    message σ.randomizer)
+  let siblings := (List.finRange LeanXmss.logLifetime).map fun l ↦
+    ("lx_path", [cell128 (σ.authenticationPath l)])
   let digits := (List.finRange LeanXmss.chainCount).map fun i ↦
     (HashSig.digestDigits digest i).val
   let starts := (List.finRange LeanXmss.chainCount).map fun i ↦
-    ("chain_starts", [cell128 (part.chainValues i)])
-  (siblings ++ [("randomizer", [cell128 part.randomizer]),
-      ("lx_digits", (digitHints lxDigitGroup digits).flatten)] ++ starts,
-    fold LeanXmss.layerHeight)
-
-/-- A leanXMSS signature's hints: its leaf index shifted by each multiple of `lxWindow`
-(`lx_index`), those windows in the exponent (`lx_windows`), then each layer's, bottom first. -/
-def xmssHints (pk : HashSig.PublicKey) (message : HashSig.Message) (σ : LeanXmss.Signature) :
-    List (String × Entry) :=
-  let index := σ.leafIndex
-  let shifts := (List.range (LeanXmss.layerCount * LeanXmss.layerHeight / lxWindow)).map fun v ↦
-    index.val / 2 ^ (lxWindow * v)
-  let (bottom, root) := xmssLayer pk.parameter LeanXmss.bottomLayer
-    (LeanXmss.keyIndexOnLayer index LeanXmss.bottomLayer) (HashSig.littleEndianBytes 32 message)
-    (σ.layers LeanXmss.bottomLayer)
-  let (top, _) := xmssLayer pk.parameter LeanXmss.topLayer (LeanXmss.keyIndexOnLayer index
-      LeanXmss.topLayer)
-    (HashSig.littleEndianBytes 16 root) (σ.layers LeanXmss.topLayer)
+    ("chain_starts", [cell128 (σ.chainValues i)])
   ("lx_index", shifts.map fun x ↦ E.ofLimbs (K.ofBits x) (K.ofBits 0)) ::
-    ("lx_windows", shifts.map fun x ↦ count (x % 2 ^ lxWindow)) :: bottom ++ top
+    ("lx_windows", shifts.map fun x ↦ count (x % 2 ^ lxWindow)) :: siblings ++
+    [("randomizer", [cell128 σ.randomizer]),
+      ("lx_digits", (digitHints lxDigitGroup digits).flatten)] ++ starts
 
 /-! ## A leanSPHINCS signature -/
 
@@ -223,7 +206,7 @@ def sphincsForsNodes (publicSeed : HashSig.PublicParameter) (index : Sphincs.Ind
 (`chain_starts`) and the ordered children of every node on the key's path (`siblings`); and the
 root the layer reaches, which the layer above signs. -/
 def sphincsLayer (publicSeed : HashSig.PublicParameter) (index : Sphincs.Index)
-    (σ : Sphincs.Signature) (layer : Sphincs.Layer) (signed : HashSig.Digest) :
+    (σ : Sphincs.SignatureFields) (layer : Sphincs.Layer) (signed : HashSig.Digest) :
     List (String × Entry) × HashSig.Digest :=
   let tree := Sphincs.treeOfIndex layer index
   let leaf := Sphincs.leafOfIndex layer index
@@ -245,8 +228,8 @@ def sphincsLayer (publicSeed : HashSig.PublicParameter) (index : Sphincs.Index)
 /-- A leanSPHINCS signature's hints: the randomizer (`sp_rand`), `H_msg`'s bytes past its `34`,
 every FORS tree's secret (`sp_fors_secrets`), every tree's climb, then each layer's, bottom first,
 the bottom one-time key signing the FORS key and each above the root below. -/
-def sphincsHints (pk : Sphincs.PublicKey) (message : HashSig.Message) (σ : Sphincs.Signature) :
-    List (String × Entry) :=
+def sphincsHints (pk : Sphincs.PublicKeyFields) (message : HashSig.Message)
+    (σ : Sphincs.SignatureFields) : List (String × Entry) :=
   let publicSeed := pk.publicSeed
   let outputs := fun call ↦ Id.run (Sphincs.Verification.messageDigestCall (m := Id) keccakF1600
     σ.randomizer publicSeed pk.root message call)
@@ -277,29 +260,15 @@ def daHints (c : DaClaim) (w : Da.MatrixWitness) : List (String × Entry) :=
 
 /-! ## A child -/
 
-/-- The program returning, beside its value, every query it makes: the commitment opened and the
-positions, in order. -/
-def recordQueries {α : Type} : VerifierProgram α → VerifierProgram (α × List (ℕ × List ℕ))
-  | .ret a => .ret (a, [])
-  | .fail => .fail
-  | .read k => .read fun x ↦ recordQueries (k x)
-  | .sample k => .sample fun x ↦ recordQueries (k x)
-  | .grind b k => .grind b (recordQueries k)
-  | .commit h w k => .commit h w (recordQueries k)
-  | .query i ps k => .query i ps fun rows ↦
-      (recordQueries (k rows)).bind fun r ↦ .ret (r.1, (i, ps) :: r.2)
-
-/-- The queries the deferring verifier makes on a child's proof (`verifyDeferred` over the bytecode
-`bytecode` and the IV `iv`), each with the height of the commitment it opens; none if it
-rejects the proof or its fresh claim. -/
-def childQueries (bytecode : List K) (iv : Digest256) (c : Child) : List (ℕ × List ℕ) :=
+/-- What the deferring verifier reads of a child's proof (`verifyDeferred`'s run, over the
+bytecode `bytecode` and the IV `iv`); none if it rejects the proof or its fresh claim. -/
+def childRead (bytecode : List K) (iv : Digest256) (c : Child) : Option Read :=
+  let publicInput := statementDigest iv c.statement
   match Id.run (Compile.run (m := Id) keccakF1600
-      (recordQueries (deferringVerifierProgram c.freshClaim bytecode (statementDigest iv
-          c.statement)))
-      ⟨⟨keccakF1600 (seedInput iv (statementDigest iv c.statement)), [], none⟩,
-        c.proof.stream, c.proof.openings, []⟩) with
-  | some ((_, queries), st) => queries.map fun (i, ps) ↦ ((st.roots[i]?.map (·.2.1)).getD 0, ps)
-  | none => []
+      (verifyExecution (claimedBytecodeValue c.freshClaim) bytecode publicInput)
+      ⟨⟨keccakF1600 (seedInput iv publicInput), [], none⟩, c.proof, [], {}⟩) with
+  | some (_, s) => if s.proof.isEmpty then some s.read else none
+  | none => none
 
 /-- An opening's climb from tree index `index` (the root `1`, a leaf of a depth-`d` tree at
 `2^d` plus its position): per level, the node's index, the node and its sibling; and the root. -/
@@ -310,8 +279,6 @@ def climbSteps : ℕ → Digest256 → List Digest256 → List (ℕ × Digest256
       else keccak256 (digestBytes s ++ digestBytes node)
     let (steps, root) := climbSteps (index / 2) parent ss
     ((index, node, s) :: steps, root)
-
-def stepSibling (step : ℕ × Digest256 × Digest256) : Entry := digestCells step.2.2
 
 /-- A leaf's words as the guest's cells: level `0`'s a `K` word each, a deeper level's an `E` word
 of two `K` words each. -/
@@ -326,33 +293,63 @@ def capDepthOf (count depth : ℕ) : ℕ :=
   let near := min (max (log2Ceil count - (queryWindowBits - 1)) 2) depth
   depth - (depth - near) / queryWindowBits * queryWindowBits
 
-/-- One level's Merkle hints, from whether it is level `0`, its commitment's height, its query
-count and its phase of openings: per opening its leaf's cells (`merkle_leaf_rows`) and the siblings
-below the cap, climbing from its leaf (`merkle_children`), then the level's cap nodes
-(`merkle_caps`) and their parents' activity flags (`merkle_cap_active`). -/
-def levelHints (first : Bool) (depth count : ℕ) (phase : List Opening) : List (String × Entry) :=
-  let capDepth := capDepthOf count depth
+/-- A level's distinct positions, ascending: each one's opening, the first query sampling it,
+which opens it, and the others, which repeat it. -/
+def openedPositions (openings : List Opening) : List (Opening × ℕ × List ℕ) :=
+  ((openings.map (·.leafIndex)).eraseDups.mergeSort (· ≤ ·)).filterMap fun position ↦
+    match openings.zipIdx.filter (·.1.leafIndex = position) with
+    | (o, query) :: others => some (o, query, others.map (·.2))
+    | [] => none
+
+/-- How a path ties to the one before it in position order (`walk_link`): `0` with none before,
+`2 + t` where the two part at level `t` below the cap, the highest bit their positions differ in,
+and `1` where they part in the cap. -/
+def pathTie (pathDepth : ℕ) (before : Option ℕ) (position : ℕ) : ℕ :=
+  match before with
+  | none => 0
+  | some before =>
+    let parting := Nat.log2 (position ^^^ before)
+    if parting < pathDepth then 2 + parting else 1
+
+/-- One level's Merkle hints, from whether it is level `0`, the zero words its leaves lead with and
+its queries' openings, as the guest walks them (`level_queries`). The distinct positions' count
+(`merkle_distinct`; at level `0`, walked two at a time, the pairs and whether one is left). Per
+distinct position, ascending: the query that opens it and its path's tie (`merkle_slots`), its
+leaf's cells past the zeros (`merkle_leaf_rows`), its path's siblings below the cap
+(`merkle_children`), and each query that repeats it, with the one that opened it
+(`merkle_repeats`). Then the cap's nodes by index (`merkle_caps`), and a flag per index, `1` at
+each node below the root that a path climbs through (`merkle_cap_active`). -/
+def levelHints (first : Bool) (zeros : ℕ) (openings : List Opening) : List (String × Entry) :=
+  let depth := (openings.head?.map (·.path.length)).getD 0
+  let capDepth := capDepthOf openings.length depth
   let pathDepth := depth - capDepth
-  let climbs := phase.map fun o ↦
-    (o, climbSteps (2 ^ depth + o.leafIndex) (keccak256 (o.leaf.flatMap K.toBytes)) o.path)
-  let pushes := climbs.flatMap fun (o, steps, _) ↦
-    [("merkle_leaf_rows", leafCells first o.leaf),
-      ("merkle_children", (steps.take pathDepth).flatMap stepSibling)]
-  let capSteps := climbs.flatMap fun (_, steps, _) ↦ steps.drop pathDepth
+  let opened := openedPositions openings
+  let distinct := opened.length
+  let befores := none :: opened.map (some ·.1.leafIndex)
+  let pushes := (List.zip befores opened).flatMap fun (before, o, query, others) ↦
+    let tie := pathTie pathDepth before o.leafIndex
+    [("merkle_slots", [count query, count tie]),
+        ("merkle_leaf_rows", leafCells first (o.leaf.drop zeros))] ++
+      (o.path.take pathDepth).map ("merkle_children", digestCells ·) ++
+      others.map fun other ↦ ("merkle_repeats", [count other, count query])
+  let climbs := opened.map fun (o, _) ↦
+    climbSteps (2 ^ depth + o.leafIndex) (keccak256 (o.leaf.flatMap K.toBytes)) o.path
+  let capSteps := climbs.flatMap fun (steps, _) ↦ steps.drop pathDepth
   let nodes := capSteps.foldl (fun (a : Array Digest256) step ↦
       (a.set! step.1 step.2.1).set! (step.1 ^^^ 1) step.2.2)
     (Array.replicate (2 * 2 ^ capDepth) (Vector.replicate 4 0))
-  let nodes := climbs.foldl (fun (a : Array Digest256) (_, _, root) ↦ a.set! 1 root) nodes
-  let active := capSteps.foldl (fun (a : Array E) step ↦ a.set! (step.1 / 2) 1)
-    (Array.replicate (2 ^ capDepth) 0)
-  pushes ++ [("merkle_caps", nodes.toList.flatMap digestCells), ("merkle_cap_active", active.toList)]
+  let nodes := climbs.foldl (fun (a : Array Digest256) (_, root) ↦ a.set! 1 root) nodes
+  let active := capSteps.foldl (fun (a : Array E) step ↦ a.set! step.1 1)
+    (Array.replicate (2 * 2 ^ capDepth) 0)
+  ("merkle_distinct",
+      if first then [count (distinct / 2), count (distinct % 2)] else [count distinct]) ::
+    pushes ++
+    [("merkle_caps", nodes.toList.flatMap digestCells), ("merkle_cap_active", active.toList)]
 
-/-- Every level's Merkle hints, each level with its phase of the proof's openings, the first
-`first`. -/
-def merkleHints (first : Bool) : List (ℕ × List ℕ) → List (List Opening) → List (String × Entry)
-  | (depth, positions) :: rest, phase :: phases =>
-    levelHints first depth positions.length phase ++ merkleHints false rest phases
-  | _, _ => []
+/-- Every level's Merkle hints, the first `first`, whose leaves lead with `zeros` zero words. -/
+def merkleHints (first : Bool) (zeros : ℕ) : List (List Opening) → List (String × Entry)
+  | openings :: rest => levelHints first zeros openings ++ merkleHints false 0 rest
+  | [] => []
 
 /-- A side's blocks in the order the stacked leaf cube lays them out, by offset. -/
 def blockOrder (sizes : List ℕ) : List ℕ :=
@@ -408,20 +405,22 @@ def colGroupOrder (layout : Layout) : Entry :=
   (runHeads (((List.range columns.length).mergeSort fun i j ↦ offset i ≤ offset j).map
     (groups.getD · 0))).map count
 
-/-- A child's hints: its proof stream zero-padded to `streamCap` (`stream`); the
+/-- A child's hints: the scalars its proof sends, zero-padded to `streamCap` (`stream`); the
 tables' rounds (`zc_tau_max`) and log heights (`table_logs`); the two layout orders; and every
-query's leaf and path. Nothing for a proof whose sizes do not read. -/
+level's Merkle hints (`merkleHints`), level `0`'s leaves past their zero lanes. Nothing for a proof
+the deferring verifier rejects. -/
 def childHints (bytecode : List K) (iv : Digest256) (c : Child) : List (String × Entry) :=
-  match announcedLayoutAndRate bytecode c.proof.stream with
-  | none => []
-  | some (layout, _) =>
-    let queries := merkleHints true (childQueries bytecode iv c) c.proof.openings
+  match announcedLayoutAndRate bytecode c.proof, childRead bytecode iv c with
+  | some (layout, _), some read =>
+    let zeros := 2 ^ Whir.initialFold - layout.stackLanes
+    let queries := merkleHints true zeros read.openings
     let rounds := layout.tableLogHeights.foldl max 0
-    [("stream", c.proof.stream ++ List.replicate (streamCap - c.proof.stream.length) 0),
+    [("stream", read.scalars ++ List.replicate (streamCap - read.scalars.length) 0),
       ("zc_tau_max", [count rounds]),
       ("table_logs", layout.tableLogHeights.map count),
       ("col_group_order", colGroupOrder layout), ("block_group_order", blockGroupOrder layout)] ++
       queries
+  | _, _ => []
 
 /-! ## The node -/
 
@@ -471,8 +470,8 @@ def honestPushes (bytecode : List K) (iv : Digest256) (s : NodeStatement) (w : N
   let xr := coveragePlan s.claims.xmss (rawX.map (·.1)) (w.children.map (·.statement.claims.xmss))
   let sr := coveragePlan s.claims.sphincs (rawS.map (·.1))
     (w.children.map (·.statement.claims.sphincs))
-  let xCells := fun (c : LeanXmssClaim) ↦ cellsOfBytes (claimBytes HashSig.PublicKey.toBytes c)
-  let sCells := fun (c : LeanSphincsClaim) ↦ cellsOfBytes (claimBytes Sphincs.PublicKey.toBytes c)
+  let xCells := fun (c : LeanXmssClaim) ↦ cellsOfBytes (claimBytes LeanXmss.PublicKey.bytes c)
+  let sCells := fun (c : LeanSphincsClaim) ↦ cellsOfBytes (claimBytes Sphincs.PublicKey.bytes c)
   [("meta", [count s.claims.xmss.length, count xr.duplicates.length, count rawX.length,
       count s.claims.sphincs.length, count sr.duplicates.length, count rawS.length,
       count w.children.length, count ((w.daMatrix.map fun _ ↦ 1).getD 0)]),
@@ -480,9 +479,10 @@ def honestPushes (bytecode : List K) (iv : Digest256) (s : NodeStatement) (w : N
   listPushes "claims" (s.claims.xmss.map xCells) ++
   listPushes "claims" (s.claims.sphincs.map sCells) ++
   (xr.duplicates.map xCells ++ sr.duplicates.map sCells).map ("dup_claims", ·) ++
-  (rawX.zip xr.directSlots).flatMap (fun (c, slot) ↦ ("raw_index", [count slot]) :: xmssHints c.1.1 c.1.2 c.2) ++
+  (rawX.zip xr.directSlots).flatMap (fun (c, slot) ↦
+    ("raw_index", [count slot]) :: xmssHints c.1.1.fields c.1.2 c.2.fields) ++
   (rawS.zip sr.directSlots).flatMap (fun (c, slot) ↦
-    ("sp_raw_index", [count slot]) :: sphincsHints c.1.1 c.1.2 c.2) ++
+    ("sp_raw_index", [count slot]) :: sphincsHints c.1.1.fields c.1.2 c.2.fields) ++
   ((w.children.zip xr.childSlots).zip sr.childSlots).flatMap (fun ((c, xs), ss) ↦
     ("child_meta", [count c.statement.claims.xmss.length, count c.statement.claims.sphincs.length]) ::
       childSlotPushes xs ++ childSlotPushes ss ++

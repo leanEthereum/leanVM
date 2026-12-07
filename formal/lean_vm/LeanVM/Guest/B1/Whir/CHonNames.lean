@@ -36,8 +36,9 @@ def HonNames (c : OsCfg) : Prop :=
     osKindOf (omName (2 + (lv l).folds, 1)) = some (.msg (2 + (lv l).folds) 1) ∧
     osKindOf (spfName (lv l).logCols) = some (.spf (lv l).logCols) ∧
     osKindOf (osResidualName (lv l)) = none ∧ osKindOf (osSlowName c (lv l)) = none) ∧
-  ∀ l < c.levels.length,
-    osKindOf (osPositionsName (lv l)) = none ∧ osKindOf (osQueriesName c l (lv l)) = none
+  (∀ l < c.levels.length,
+    osKindOf (osPositionsName (lv l)) = none ∧ osKindOf (osQueriesName c l (lv l)) = none) ∧
+  osKindOf fn_idx% «assert_small_g_power» = none
 
 instance (c : OsCfg) : Decidable (HonNames c) := by
   unfold HonNames; dsimp only; infer_instance

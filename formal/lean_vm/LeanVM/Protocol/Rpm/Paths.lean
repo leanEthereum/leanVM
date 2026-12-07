@@ -8,7 +8,6 @@
 module
 
 public import Common.Lanes
-import Statement.LeanVm
 public import LeanVM.Protocol.WithHash
 public import LeanVM.Protocol.Extraction.Extractor
 

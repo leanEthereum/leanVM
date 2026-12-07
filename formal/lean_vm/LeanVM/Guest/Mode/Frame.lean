@@ -1,7 +1,8 @@
 module
 
-public import LeanVM.Prover.ExecuteSound
+import LeanVM.Prover.ExecuteSound
 public import LeanVM.Prover.ExecuteCompleteOp
+public import LeanVM.Prover.ExecuteHint
 
 /-!
 # What one executor step writes

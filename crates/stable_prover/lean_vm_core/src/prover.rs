@@ -23,7 +23,7 @@ impl isa::Prover for StableProver {
         witness: &[(String, Vec<Vec<E>>)],
         public_input: [E; 2],
         log_inv_rate: usize,
-    ) -> Result<(verifier::Proof, isa::Stats), String> {
+    ) -> Result<(Vec<u8>, isa::Stats), String> {
         let witness: Vec<(String, Vec<Vec<F128>>)> = witness
             .iter()
             .map(|(name, entries)| {

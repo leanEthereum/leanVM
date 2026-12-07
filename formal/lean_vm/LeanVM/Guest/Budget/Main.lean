@@ -10,6 +10,7 @@ module
 public import LeanVM.Guest.Budget.Kids
 public import LeanVM.Guest.B1.Main.MainAt
 public import LeanVM.Guest.Data.NameStrings
+import LeanVM.Guest.B1.Main.Interface
 
 namespace LeanVM.Guest.Budget
 

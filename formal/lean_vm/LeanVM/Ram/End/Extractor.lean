@@ -2,8 +2,7 @@ module
 
 public import LeanVM.Ram.End.Budget
 public import LeanVM.Protocol.KnowledgeSoundness
-public import LeanVM.Ram.Side
-import LeanVM.Facts.Encode
+import LeanVM.Ram.Side
 
 /-!
 # The extractor's end theorem on the RAM

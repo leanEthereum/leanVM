@@ -3,9 +3,18 @@ module
 public import FORS.ScanSigner.Scan
 public import FORS.LazyRun.HonestRead
 
--- FORS/ScanSigner/ScanReveals.lean
-section
+/-!
+# Exposed uniform
 
+In parts:
+
+* Scan reveals
+* Weighted scan
+* Payments
+* Exposed uniform
+-/
+
+/-! ## Scan reveals -/
 @[expose] public section
 
 /-! **The scan signer for weights of the reveals of every run.** The walk bound of the scan
@@ -20,7 +29,7 @@ namespace FORS.Security.GraphView
 variable [Params]
 
 open FORS.Base
-open Concrete Completeness Prefix HiddenGraph HiddenCost HiddenDebt ForsSigner FORS.LoopWalk
+open Concrete Completeness Prefix HiddenGraph HiddenCost HiddenDebt ForsSigner Common.LoopWalk FORS.LoopWalk
 
 attribute [local instance] Classical.propDecidable
 
@@ -82,7 +91,7 @@ theorem trial_boundV
           rw [ENNReal.tsum_mul_right]
           exact mul_le_of_le_one_left' (OracleComp.tsum_prEvent_le_one _)
   exact trial_boundF tg initial model parameter data message hparse hkind reference ρ gf gp
-    (fun _ R _ => V R) (fun _ => hV0) (fun _ _ _ _ _ _ => le_rfl) hfinish bound state hrel hinv hpair cont hih
+    (fun _ R _ => V R) (fun _ => hV0) (fun _ _ _ _ _ _ _ => le_rfl) hfinish bound state hrel hinv hpair cont hih
     budget
 
 /-- **The scan from a start, for any reveal weight of all runs.** The weight of the reveals of the
@@ -115,7 +124,7 @@ theorem loop_boundV
   intro attempts
   induction attempts with
   | zero =>
-      intro _ budget state ρ hrel _ _
+      intro _ budget state ρ _ _ _
       change ∑' out, Pr{let x ← interp tg initial model (pure none) budget state}[x = out] * V out.1.2.1 ≤ _
       rw [interp_pure, OracleComp.tsum_prEvent_pure_mul]
       change V [] ≤ _
@@ -140,47 +149,15 @@ theorem loop_boundV
         exact hahead (i + 1) (Nat.succ_lt_succ hi) call
       refine le_trans (trial_boundV tg initial model parameter data message hparse hkind reference ρ gf gp V hV0
         (hVfin ρ) _ state hrel hinv (hahead 0 (Nat.succ_pos attempts)) _ hnext budget) ?_
-      have h0 : state.cache (blk parameter data message ρ) = reference.cache (blk parameter data message ρ) :=
-        hahead 0 (Nat.succ_pos attempts) firstCall
-      rw [h0]
-      cases hc : reference.cache (blk parameter data message ρ) with
-      | none =>
-          have hst : stOf parameter data message reference ρ = .fresh := by simp [stOf, hc]
-          rw [walk_succ_fresh _ _ _ _ hst]
-          simp only [Option.elim]
-          set bound := walk (nextRand (data.steps message)) ForsPrice.landing (stOf parameter data message reference)
-            (poolValue parameter data message reference gp) (Domination.freshAvg Finset.univ gf) 0 attempts
-            (nextRand (data.steps message) ρ)
-          have hsplit : (∑' u, Pr{let z ← ($ᵗ (DigestCall → HashOutput) : ProbComp (DigestCall → HashOutput))}[z = u] *
-              (if Landed parameter (blockIndex (u firstCall)) then gf (viewOf u) else bound)) =
-              (∑' u, Pr{let z ← ($ᵗ (DigestCall → HashOutput) : ProbComp (DigestCall → HashOutput))}[z = u] *
-                (if Landed parameter (blockIndex (u firstCall)) then gf (viewOf u) else 0)) +
-              bound * ∑' u, Pr{let z ← ($ᵗ (DigestCall → HashOutput) : ProbComp (DigestCall → HashOutput))}[z = u] *
-                (if Landed parameter (blockIndex (u firstCall)) then 0 else 1) := by
-            rw [← ENNReal.tsum_mul_left, ← tsum_add]
-            refine tsum_congr fun u => ?_
-            split_ifs
-            · simp [-SampleableType.prEvent_uniformSample]
-            · simp [-SampleableType.prEvent_uniformSample, mul_comm]
-          rw [hsplit, unlanded_mass parameter, fresh_view_mean parameter gf, mul_comm bound]
-      | some u0 =>
-          simp only [Option.elim]
-          by_cases hl : Landed parameter (blockIndex u0)
-          · have hst : stOf parameter data message reference ρ = .hit := by simp [stOf, hc, hl]
-            rw [walk_succ_hit _ _ _ _ hst, ite_eq_left hl]
-          · have hst : stOf parameter data message reference ρ = .miss := by simp [stOf, hc, hl]
-            rw [walk_succ_miss _ _ _ _ hst, ite_eq_right hl]
+      exact trial_walk_le parameter data message reference state ρ gf gp attempts
+        (hahead 0 (Nat.succ_pos attempts) firstCall)
 
 end LoopV
 
 end FORS.Security.GraphView
 end
 
-end
-
--- FORS/LargeBudget/WeightedScan.lean
-section
-
+/-! ## Weighted scan -/
 @[expose] public section
 
 /-! The bounds of the scan signer `R = R0 + i δ`, weighted by the final survival weight. The
@@ -189,7 +166,7 @@ read of the final assembly lowers it in expectation. Each bound of `ScanSigner/S
 the integrand multiplied by the final weight and the walk value multiplied by the initial weight.
 A trial reads the index block of a pair alone, so a fresh pair is drawn whole by presampling its
 remaining digest calls: presampling keeps the weight exactly, because the blocks are untargeted
-(`interp_presample_newW`). -/
+(`interp_presample_new`). -/
 
 open OracleComp OracleSpec ENNReal
 
@@ -205,8 +182,6 @@ variable {D R A ι : Type} [Fintype ι] [SampleableType R]
 attribute [local instance] saturationDecEqCoordinate
 variable (tg : Targeting D R ι) (initial : Cache D R) (model : HiddenRows.Model D R A ι)
 
-/-! ### Presampling a family of untargeted inputs, weighted -/
-
 /-- Storing untargeted answers at a whole family keeps the weight. -/
 theorem weight_storeAllW : ∀ {n : ℕ} (x : Fin n → D) (u : Fin n → R) (state : DebtState D R ι),
     (∀ i, tg.kind (x i) = .none) → weight tg initial (storeAll x u state) = weight tg initial state
@@ -215,135 +190,6 @@ theorem weight_storeAllW : ∀ {n : ℕ} (x : Fin n → D) (u : Fin n → R) (st
       rw [storeAll_succ, weight_storeAllW (Fin.tail x) (Fin.tail u) _ fun i => hk i.succ,
         weight_store_untargetedW tg initial state (x 0) (u 0) (hk 0)]
 
-variable [Fintype R]
-
-/-- Presampling one fresh untargeted input helps a weighted value whose run part is monotone under
-fresh stores: the store itself leaves the weight alone. -/
-theorem interp_presample_freshW (x : D) (hk : tg.kind x = .none) {α : Type}
-    (computation : OracleComp (SourceCostSpec D R ι) α) (budget : ℕ) (state : DebtState D R ι)
-    (hx : state.cache x = none) (V : Run D ι α × DebtState D R ι → ℝ≥0∞)
-    (hV : ∀ out (y : D) (v : R), out.2.cache y = none → V out ≤ V (out.1, out.2.store y v)) :
-    ∑' out, Pr{let z ← interp tg initial model computation budget state}[z = out] *
-        (weight tg initial out.2 * V out) ≤
-      (Fintype.card R : ℝ≥0∞)⁻¹ * ∑ v, ∑' out, Pr{let z ← (interp tg initial model computation budget
-        (state.store x v))}[z = out] * (weight tg initial out.2 * V out) := by
-  refine le_trans (interp_presample_le tg initial model x hk computation budget state
-    (fun out => weight tg initial out.2 * V out) fun out s hs => ?_) ?_
-  · cases hc : out.2.cache x with
-    | some w =>
-        rw [presample_cached x out.2 w hc, support_pure, Set.mem_singleton_iff] at hs
-        rw [hs]
-    | none =>
-        rw [presample_fresh x out.2 hc, support_map] at hs
-        obtain ⟨v, _, rfl⟩ := hs
-        simp only
-        rw [weight_store_untargetedW tg initial out.2 x v hk]
-        exact mul_le_mul_right (hV out x v hc) _
-  · rw [presample_fresh x state hx, OracleComp.tsum_prEvent_map_mul, tsum_uniform_eq]
-
-/-- **Presampling an injective family of fresh untargeted inputs**, weighted. -/
-theorem interp_presampleAllW {α : Type} (computation : OracleComp (SourceCostSpec D R ι) α) (budget : ℕ)
-    (V : Run D ι α × DebtState D R ι → ℝ≥0∞)
-    (hV : ∀ out (y : D) (v : R), out.2.cache y = none → V out ≤ V (out.1, out.2.store y v)) :
-    ∀ {n : ℕ} (x : Fin n → D), Function.Injective x → (∀ i, tg.kind (x i) = .none) →
-      ∀ state : DebtState D R ι, (∀ i, state.cache (x i) = none) →
-        ∑' out, Pr{let z ← interp tg initial model computation budget state}[z = out] *
-            (weight tg initial out.2 * V out) ≤
-          ((Fintype.card R : ℝ≥0∞) ^ n)⁻¹ * ∑ u : Fin n → R,
-            ∑' out, Pr{let z ← interp tg initial model computation budget (storeAll x u state)}[z = out] *
-              (weight tg initial out.2 * V out)
-  | 0, x, _, _, state, _ => by
-      simp only [pow_zero, inv_one, one_mul]
-      rw [Fintype.sum_unique]
-      rfl
-  | n + 1, x, hx, hk, state, hfresh => by
-      have hxt : Function.Injective (Fin.tail x) := fun a b e => Fin.succ_injective _ (hx e)
-      refine le_trans (interp_presample_freshW tg initial model (x 0) (hk 0) computation budget state
-        (hfresh 0) V hV) ?_
-      have hrest : ∀ v, ∑' out, Pr{let z ← interp tg initial model computation budget (state.store (x 0) v)}[z = out] *
-          (weight tg initial out.2 * V out) ≤
-          ((Fintype.card R : ℝ≥0∞) ^ n)⁻¹ * ∑ w : Fin n → R, ∑' out, Pr{let z ← (interp tg initial model
-            computation budget (storeAll (Fin.tail x) w (state.store (x 0) v)))}[z = out] *
-              (weight tg initial out.2 * V out) := fun v =>
-        interp_presampleAllW computation budget V hV (Fin.tail x) hxt (fun i => hk i.succ) _ fun i => by
-          show (state.store (x 0) v).cache (x i.succ) = none
-          rw [store_cache_ne state (x 0) _ (fun e => Fin.succ_ne_zero i (hx e))]
-          exact hfresh i.succ
-      calc (Fintype.card R : ℝ≥0∞)⁻¹ * ∑ v, ∑' out, Pr{let z ← (interp tg initial model computation budget
-              (state.store (x 0) v))}[z = out] * (weight tg initial out.2 * V out)
-          ≤ (Fintype.card R : ℝ≥0∞)⁻¹ * ∑ v, (((Fintype.card R : ℝ≥0∞) ^ n)⁻¹ * ∑ w : Fin n → R,
-              ∑' out, Pr{let z ← (interp tg initial model computation budget
-                (storeAll (Fin.tail x) w (state.store (x 0) v)))}[z = out] * (weight tg initial out.2 * V out)) := by
-            gcongr with v
-            exact hrest v
-        _ = ((Fintype.card R : ℝ≥0∞) ^ (n + 1))⁻¹ * ∑ v, ∑ w : Fin n → R,
-              ∑' out, Pr{let z ← (interp tg initial model computation budget
-                (storeAll x (Fin.cons v w) state))}[z = out] * (weight tg initial out.2 * V out) := by
-            rw [← Finset.mul_sum, ← mul_assoc, pow_succ', ENNReal.mul_inv (Or.inr (by simp))
-              (Or.inl (ENNReal.natCast_ne_top _))]
-            rfl
-        _ = _ := by
-            congr 1
-            rw [← Fintype.sum_prod_type']
-            exact Fintype.sum_equiv (Fin.consEquiv fun _ => R) _ _ fun p => rfl
-
-/-- **A query of one input of a fresh family**, weighted. -/
-theorem interp_presample_newW {α : Type} {n : ℕ} (x : Fin n → D) (hx : Function.Injective x)
-    (hk : ∀ i, tg.kind (x i) = .none) (c : Fin n) (next : R → OracleComp (SourceCostSpec D R ι) α)
-    (budget : ℕ) (state : DebtState D R ι) (hfresh : ∀ i, state.cache (x i) = none)
-    (V : Run D ι α × DebtState D R ι → ℝ≥0∞)
-    (hV : ∀ out (y : D) (v : R), out.2.cache y = none → V out ≤ V (out.1, out.2.store y v)) :
-    ∑' v, Pr{let z ← ($ᵗ R : ProbComp R)}[z = v] *
-        ∑' out, Pr{let z ← interp tg initial model (next v) budget (state.store (x c) v)}[z = out] *
-          (weight tg initial out.2 * V out) ≤
-      ((Fintype.card R : ℝ≥0∞) ^ n)⁻¹ * ∑ u : Fin n → R,
-        ∑' out, Pr{let z ← interp tg initial model (next (u c)) budget (storeAll x u state)}[z = out] *
-          (weight tg initial out.2 * V out) := by
-  obtain ⟨m, rfl⟩ : ∃ m, n = m + 1 := ⟨n - 1, by have := c.isLt; omega⟩
-  set σ : Equiv.Perm (Fin (m + 1)) := Equiv.swap 0 c with hσ
-  set x' : Fin (m + 1) → D := x ∘ σ with hx'
-  have hx'inj : Function.Injective x' := hx.comp σ.injective
-  have hx'0 : x' 0 = x c := by simp [hx', hσ]
-  have hxt : Function.Injective (Fin.tail x') := fun a b e => Fin.succ_injective _ (hx'inj e)
-  have hrest : ∀ v, ∑' out, Pr{let z ← interp tg initial model (next v) budget (state.store (x c) v)}[z = out] *
-      (weight tg initial out.2 * V out) ≤
-      ((Fintype.card R : ℝ≥0∞) ^ m)⁻¹ * ∑ w : Fin m → R, ∑' out, Pr{let z ← (interp tg initial model
-        (next v) budget (storeAll x' (Fin.cons v w) state))}[z = out] * (weight tg initial out.2 * V out) := by
-    intro v
-    rw [← hx'0]
-    exact interp_presampleAllW tg initial model (next v) budget V hV (Fin.tail x') hxt (fun i => hk _) _
-      fun i => by
-        show (state.store (x' 0) v).cache (x' i.succ) = none
-        rw [store_cache_ne state (x' 0) _ (fun e => Fin.succ_ne_zero i (hx'inj e))]
-        exact hfresh _
-  rw [tsum_uniform_eq]
-  calc (Fintype.card R : ℝ≥0∞)⁻¹ * ∑ v, ∑' out, Pr{let z ← (interp tg initial model (next v) budget
-          (state.store (x c) v))}[z = out] * (weight tg initial out.2 * V out)
-      ≤ (Fintype.card R : ℝ≥0∞)⁻¹ * ∑ v, (((Fintype.card R : ℝ≥0∞) ^ m)⁻¹ * ∑ w : Fin m → R,
-          ∑' out, Pr{let z ← (interp tg initial model (next v) budget
-            (storeAll x' (Fin.cons v w) state))}[z = out] * (weight tg initial out.2 * V out)) := by
-        gcongr with v
-        exact hrest v
-    _ = ((Fintype.card R : ℝ≥0∞) ^ (m + 1))⁻¹ * ∑ u' : Fin (m + 1) → R,
-          ∑' out, Pr{let z ← interp tg initial model (next (u' 0)) budget (storeAll x' u' state)}[z = out] *
-            (weight tg initial out.2 * V out) := by
-        rw [← Finset.mul_sum, ← mul_assoc, pow_succ', ENNReal.mul_inv (Or.inr (by simp))
-          (Or.inl (ENNReal.natCast_ne_top _))]
-        congr 1
-        rw [← Fintype.sum_prod_type']
-        exact Fintype.sum_equiv (Fin.consEquiv fun _ => R) _ _ fun p => rfl
-    _ = _ := by
-        congr 1
-        refine Fintype.sum_equiv (σ.arrowCongr (Equiv.refl R)) _ _ fun u' => ?_
-        have hu : (σ.arrowCongr (Equiv.refl R)) u' ∘ σ = u' := by
-          funext i
-          simp [Equiv.arrowCongr_apply, hσ, Equiv.swap_apply_self]
-        conv_lhs => rw [← hu]
-        rw [storeAll_perm x hx _ σ state]
-        congr 3
-
-/-! ### Presampling and the weighted payments -/
-
 end FORS.Security.HiddenDebt
 
 namespace FORS.Security.GraphView
@@ -351,7 +197,7 @@ namespace FORS.Security.GraphView
 variable [Params]
 
 open FORS.Base
-open Concrete Completeness Prefix HiddenGraph HiddenCost HiddenDebt ForsSigner FORS.LoopWalk
+open Concrete Completeness Prefix HiddenGraph HiddenCost HiddenDebt ForsSigner Common.LoopWalk FORS.LoopWalk
 
 attribute [local instance] Classical.propDecidable
 
@@ -459,92 +305,19 @@ theorem trial_boundSW
           (if Landed parameter (blockIndex (u firstCall)) then gf (viewOf u) else bound))
         (fun u0 => if Landed parameter (blockIndex u0) then poolValue parameter data message reference gp ρ
           else bound) := by
-  have hfinish : ∀ (s' : DebtState HashInput HashOutput Coordinate) (u : DigestCall → HashOutput) (b : ℕ),
-      RelatedOff parameter data message reference s' ρ →
-      (∀ call, s'.cache (pblk parameter data message ρ call) = some (u call)) →
-      ∑' out, Pr{let z ← interp tg initial model (finishCostSource parameter data message ρ) b s'}[z = out] *
-          (weight tg initial out.2 * V out.1.1 out.2) ≤
-        weight tg initial s' * pairWeight parameter data message reference gf gp ρ u := by
-    intro s' u b hrel' hs'
-    refine le_trans (tsum_le_tsum fun out => ?_)
-      (finish_boundAllW tg initial model parameter data message ρ s' u hs' _ b)
-    by_cases hout : out ∈ support (interp tg initial model (finishCostSource parameter data message ρ) b s')
-    · exact mul_le_mul_right (mul_le_mul_right (hVfin s' u b hrel' hs' out hout) _) _
-    · rw [prEvent_eq_zero_of_not_mem_support _ hout, zero_mul, zero_mul]
-  rw [interp_ordinary]
-  split_ifs with h1
-  · rw [ordinaryStep, hparse ρ firstCall]
-    simp only
-    rw [OracleComp.tsum_prEvent_bind_mul]
-    simp only [OracleComp.tsum_prEvent_map_mul]
-    cases hc : state.cache (blk parameter data message ρ) with
-    | some u0 =>
-        rw [readOutside_cached _ state u0 hc, OracleComp.tsum_prEvent_pure_mul]
-        simp only [Option.elim]
-        by_cases hl : Landed parameter (blockIndex u0)
-        · rw [ite_eq_left hl, ite_eq_left hl]
-          obtain ⟨u, hu, hucall⟩ :=
-            pcache_of_isSome parameter data message state ρ ((hinv ρ).2 u0 hc hl)
-          have hu0 : u firstCall = u0 := Option.some_inj.1 ((hucall firstCall).symm.trans hc)
-          have href : reference.cache (blk parameter data message ρ) = some u0 := by
-            rw [← hpair firstCall]; exact hc
-          have hpcsame : pcache parameter data message reference ρ =
-              pcache parameter data message state ρ := by
-            unfold pcache
-            exact congrArg _ (funext fun call => (hpair call).symm)
-          have hpv : poolValue parameter data message reference gp ρ = gp ρ (viewOf u) := by
-            unfold poolValue
-            rw [hpcsame.trans hu]
-            simp only [Option.elim, hu0]
-            rw [ite_eq_left hl]
-          have hpw : pairWeight parameter data message reference gf gp ρ u = gp ρ (viewOf u) := by
-            unfold pairWeight
-            rw [ite_eq_right (by rw [href]; simp)]
-          rw [hpv, ← hpw]
-          exact hfinish state u _ (fun ρ' _ => hrel ρ') hucall
-        · rw [ite_eq_right hl, ite_eq_right hl]
-          exact hih state hrel hinv (fun _ _ => rfl) _
-    | none =>
-        have hfresh : ∀ call, state.cache (pblk parameter data message ρ call) = none := (hinv ρ).1 hc
-        have href : reference.cache (blk parameter data message ρ) = none := by
-          rw [← hpair firstCall]; exact hc
-        rw [readOutside_fresh _ state hc, OracleComp.tsum_prEvent_map_mul]
-        simp only [Option.elim]
-        refine le_trans (interp_presample_newW tg initial model (pblk parameter data message ρ)
-          (pblk_injective parameter data message ρ) (hkind ρ) firstCall
-          (fun first => if Landed parameter (blockIndex first) then finishCostSource parameter data message ρ
-            else cont) (budget - 1) state hfresh (fun out => V out.1.1 out.2)
-          (fun out y v hy => hVstore out.1.1 out.2 y v hy)) ?_
-        have hcard : (Fintype.card (DigestCall → HashOutput) : ℝ≥0∞) =
-            (Fintype.card HashOutput : ℝ≥0∞) ^ digestCalls := by
-          rw [Fintype.card_fun, Fintype.card_fin, Nat.cast_pow]
-        have hrhs : weight tg initial state *
-            (∑' u, Pr{let z ← ($ᵗ (DigestCall → HashOutput) : ProbComp (DigestCall → HashOutput))}[z = u] *
-              (if Landed parameter (blockIndex (u firstCall)) then gf (viewOf u) else bound)) =
-            ((Fintype.card HashOutput : ℝ≥0∞) ^ digestCalls)⁻¹ *
-              ∑ u : DigestCall → HashOutput, weight tg initial state *
-                (if Landed parameter (blockIndex (u firstCall)) then gf (viewOf u) else bound) := by
-          rw [tsum_uniform_eq, hcard, mul_left_comm, Finset.mul_sum]
-        rw [hrhs]
-        refine mul_le_mul_right (Finset.sum_le_sum fun u _ => ?_) _
-        rw [← weight_storeAllW tg initial (pblk parameter data message ρ) u state (hkind ρ)]
-        by_cases hl : Landed parameter (blockIndex (u firstCall))
-        · rw [ite_eq_left hl, ite_eq_left hl]
-          have hall : ∀ call, (storeAll (pblk parameter data message ρ) u state).cache
-              (pblk parameter data message ρ call) = some (u call) :=
-            fun call => storeAll_cache_self _ (pblk_injective parameter data message ρ) u state call
-          have hpw : pairWeight parameter data message reference gf gp ρ u = gf (viewOf u) := by
-            unfold pairWeight
-            rw [ite_eq_left href, ite_eq_left hl]
-          rw [← hpw]
-          exact hfinish _ u _ (relatedOff_storeAll parameter data message reference state hrel ρ u) hall
-        · rw [ite_eq_right hl, ite_eq_right hl]
-          exact hih _ (related_storeAll parameter data message reference state hrel ρ hc u hl)
-            (pairInv_storeAll parameter data message state hinv ρ u hl)
-            (fun x hx => storeAll_cache_other _ _ _ _ fun call => Ne.symm (hx call)) _
-  · rw [OracleComp.tsum_prEvent_pure_mul]
-    rw [hVabort, mul_zero]
-    exact zero_le
+  refine trial_boundScaled tg initial model parameter data message hparse hkind reference ρ gf gp
+    (fun r _ s' => weight tg initial s' * V r s') (fun s' => by rw [hVabort, mul_zero])
+    (fun r _ s' y v hk hy => by
+      rw [weight_store_untargetedW tg initial s' y v hk]
+      exact mul_le_mul_right (hVstore r s' y v hy) _)
+    (weight tg initial) (fun s' u b hrel' hs' _ => ?_) bound state
+    (fun u => weight_storeAllW tg initial (pblk parameter data message ρ) u state (hkind ρ))
+    hrel hinv hpair cont hih budget
+  refine le_trans (tsum_le_tsum fun out => ?_)
+    (finish_boundAllW tg initial model parameter data message ρ s' u hs' _ b)
+  by_cases hout : out ∈ support (interp tg initial model (finishCostSource parameter data message ρ) b s')
+  · exact mul_le_mul_right (mul_le_mul_right (hVfin s' u b hrel' hs' out hout) _) _
+  · rw [prEvent_eq_zero_of_not_mem_support _ hout, zero_mul, zero_mul]
 
 /-- **The scan from a start, weighted.** The weighted weight of the signed pair is at most the
 initial weight times the walk value over the reference cache. The state may differ from the
@@ -770,11 +543,7 @@ end LoopSW
 end FORS.Security.GraphView
 end
 
-end
-
--- FORS/SmallBudget/Linear/Payments.lean
-section
-
+/-! ## Payments -/
 @[expose] public section
 
 section
@@ -932,11 +701,7 @@ end FORS.Security.HiddenDebt
 end
 end
 
-end
-
--- FORS/LazyRun/ExposedUniform.lean
-section
-
+/-! ## Exposed uniform -/
 @[expose] public section
 
 /-! **An exposed value is uniform.** In an interpreted run started with coordinate `c` unexposed,
@@ -1063,10 +828,10 @@ theorem interp_value_le {α : Type} (computation : OracleComp (SourceCostSpec D 
       simp only [OracleComp.tsum_prEvent_map_mul]
       set E : (SourceCostSpec D R ι).Range input × DebtState D R ι → ℝ≥0∞ := fun r =>
         ∑' out, Pr{let x ← interp tg initial model (next r.1) (budget - sourceCost input) r.2}[x = out] *
-          (if out.2.known c = some t0 then (1 : ℝ≥0∞) else 0) with hE
+          (if out.2.known c = some t0 then (1 : ℝ≥0∞) else 0)
       set F : (SourceCostSpec D R ι).Range input × DebtState D R ι → ℝ≥0∞ := fun r =>
         ∑' out, Pr{let x ← interp tg initial model (next r.1) (budget - sourceCost input) r.2}[x = out] *
-          (if out.2.known c ≠ none then (1 : ℝ≥0∞) else 0) with hF
+          (if out.2.known c ≠ none then (1 : ℝ≥0∞) else 0)
       have hpt : ∀ r ∈ support (costStep model input s),
           E r ≤ (if r.2.known c = some t0 then 1 else 0) + shareν * (if r.2.known c = none then F r else 0) := by
         intro r _
@@ -1129,6 +894,4 @@ theorem interp_value_le {α : Type} (computation : OracleComp (SourceCostSpec D 
             · rw [(prEvent_eq_zero_of_not_mem_support _) hr, zero_mul, zero_mul, zero_mul, add_zero]
 
 end FORS.Security.HiddenDebt
-end
-
 end

@@ -7,7 +7,7 @@
 
 module
 
-public import LeanVM.Guest.B1.Digest.Lists
+public import LeanVM.Guest.B1.Digest.Chain
 
 /-!
 # Chains without loads

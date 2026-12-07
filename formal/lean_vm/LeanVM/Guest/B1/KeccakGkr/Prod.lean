@@ -8,9 +8,13 @@
 
 module
 
-public import LeanVM.Guest.B1.KeccakGkr.LayerW
 public import LeanVM.Protocol.Keccak.Rmfe
-import LeanVM.Guest.StmtsAppend
+public import LeanVM.Guest.StmtsAppend
+public import LeanVM.Guest.B1.Common.Atoms
+public import LeanVM.Guest.B1.Fs.Templates
+import LeanVM.Guest.B1.KeccakGkr.Lib
+import VCVio.EvalDist.ProbabilityNotation
+import Mathlib.Data.List.GetD
 
 /-!
 # The product polynomial
