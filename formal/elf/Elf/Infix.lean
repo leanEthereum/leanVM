@@ -6,8 +6,9 @@ public import Kraken.Data.List.Infix
 # Where a list sits in a concatenation
 
 `List.isInfixAt_flatten_of`: the `i`th list of `ls` sits in `ls.flatten` after the lengths of the
-lists before it; `List.IsInfixAt.trans` composes two such facts. The ingested programs
-(`NativeRustcArm.Code.*`) give each block's index in its function and in the whole program by them.
+lists before it; `List.IsInfixAt.trans` composes two such facts. The generated code modules of both
+architectures (`NativeRustcX64.Code.*`, `NativeRustcArm.Code.*`) import this module and give each
+block's index in its function and in the whole program by them.
 -/
 
 namespace List

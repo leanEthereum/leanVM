@@ -2,6 +2,7 @@ module
 
 public import Elf.ReadRegions
 public import Elf.ElfWitness
+public import Elf.Infix
 public import RustcIngest.Core
 public import RustcIngest.Command
 public import RustcIngest.Generate
@@ -13,6 +14,7 @@ Shared types for ELF verification packages over Kraken:
 - `Elf.ReadRegions`, `Elf.ElfWitness`: memory confinement regions and single-`Host` flat ELF
   layout witness bridge (sorting non-overlapping sections by virtual address with `.word` gap
   fillers).
+- `Elf.Infix`: where a list sits in a concatenation, for the generated code modules.
 - `RustcIngest.{Core,Command,Generate}`: assembly ingestion core.
 
 Architecture-specific roots live in `Elf.X64` and `Elf.Arm` because Kraken's x86-64 and AArch64

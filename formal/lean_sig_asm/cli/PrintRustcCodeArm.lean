@@ -1,11 +1,7 @@
 module
 
 import Kraken.AArch64.Print
-import NativeRustcArm.Code.Common.Memcpy
-import NativeRustcArm.Code.Common.Memset
-import NativeRustcArm.Code.Common.KeccakF
-import NativeRustcArm.Code.Common.Update
-import NativeRustcArm.Code.Common.Finalize
+import NativeRustcArm.Code.Common.Program
 
 /-!
 # `print-rustc-code-arm`
@@ -36,18 +32,15 @@ def asmFile (code rodata : Program) (dataAlign : String → Nat) : Except String
     some s!"\t.section .rodata.{l},\"a\",@progbits\n\t.p2align {dataAlign l}\n"
   return text ++ data
 
-private def commonCode : Program :=
-  List.flatten [
-    NativeRustcArm.Common.Memcpy.code,
-    NativeRustcArm.Common.Memset.code,
-    NativeRustcArm.Common.KeccakF.code,
-    NativeRustcArm.Common.Update.code,
-    NativeRustcArm.Common.Finalize.code
-  ]
-
 public def main (args : List String) : IO UInt32 := do
+  if args == ["common-entries"] then
+    for l in [NativeRustcArm.Common.Memcpy.entryLabel, NativeRustcArm.Common.Memset.entryLabel,
+        NativeRustcArm.Common.KeccakF.entryLabel, NativeRustcArm.Common.Update.entryLabel,
+        NativeRustcArm.Common.Finalize.entryLabel] do
+      IO.println l
+    return 0
   let prog? : Option (Program × Program × (String → Nat)) := match args with
-    | ["common", _] => some (commonCode, [], fun _ => 0)
+    | ["common", _] => some (NativeRustcArm.Common.code, NativeRustcArm.Common.rodata, fun _ => 0)
     | _ => none
   match prog?, args with
   | some (code, rodata, dataAlign), [_, path] =>
@@ -55,5 +48,5 @@ public def main (args : List String) : IO UInt32 := do
     | .ok s => IO.FS.writeFile path s; return 0
     | .error e => IO.eprintln e; return 1
   | _, _ =>
-    IO.eprintln "usage: print-rustc-code-arm common FILE.s"
+    IO.eprintln "usage: print-rustc-code-arm (common FILE.s | common-entries)"
     return 2
