@@ -2,12 +2,13 @@ name: Signature assembly proofs (leanSPHINCS)
 
 # The proofs of rustc's machine code for the leanSPHINCS verifier and the functions that it shares with the leanXMSS
 # verifier (`formal/elf`, `formal/lean_sig_asm`), and their checks, in one job: the pinned assembly, the scanners and
-# their tests, the build, the ingestion's faithfulness, the axiom footprint, the kernel replay, the empirical checks
-# against real callers, and the two linked-ELF checkers as the artifact `check-linked-elf-bins`. The replay adds every
-# module of `formal/elf` and `formal/lean_sig_asm`, and every Kraken module that their imports reach, again through
-# the kernel. It does not replay Mathlib, CompPoly, VCVio, PolyFun, `Statement` or `fast_fields`. `lean.yml` calls it
-# (job `lean-sig-asm-formalization`); a release workflow can call it too, so that it builds only on proofs that pass
-# and checks its links with the checkers built here.
+# their tests, the build, the ingestion's faithfulness, the axiom footprint, the kernel replay, the Lean4Lean check of
+# the four end theorems, the empirical checks against real callers, and the two linked-ELF checkers as the artifact
+# `check-linked-elf-bins`. The replay adds every module of `formal/elf` and `formal/lean_sig_asm`, and every Kraken
+# module that their imports reach, again through the kernel. It does not replay Mathlib, CompPoly, VCVio, PolyFun,
+# `Statement` or `fast_fields`; the Lean4Lean check covers those of their declarations that the end theorems reach.
+# `lean.yml` calls it (job `lean-sig-asm-formalization`); a release workflow can call it too, so that it builds only on
+# proofs that pass and checks its links with the checkers built here.
 on:
   workflow_call:
 
@@ -128,6 +129,31 @@ jobs:
         run: |
           set -o pipefail
           formal/tools/kernel-replay.sh --jobs "$(nproc)" formal/elf formal/lean_sig_asm 2>&1 | tee "$RUNNER_TEMP/kernel_replay.txt"
+      # The declaration closure of each end theorem, Lean's core library and Mathlib included, exported by
+      # `leanexport` and checked by Lean4Lean, a second kernel. The job summary records the tools' revisions and
+      # binaries and each export's SHA-256. Lean4Lean is built once per pinned revision (`LEAN4LEAN_REV`).
+      - name: Read the pinned Lean4Lean revision
+        id: lean4lean
+        if: github.event_name != 'pull_request' || env.PULL_REQUEST_KERNEL_REPLAY == 'full'
+        run: echo "rev=$(sed -n 's/^LEAN4LEAN_REV=//p' formal/tools/lean4lean-replay.sh)" >> "$GITHUB_OUTPUT"
+      - name: Restore the Lean4Lean build
+        if: github.event_name != 'pull_request' || env.PULL_REQUEST_KERNEL_REPLAY == 'full'
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/lean4lean-replay/${{ steps.lean4lean.outputs.rev }}
+          key: lean4lean-${{ runner.os }}-${{ runner.arch }}-${{ steps.lean4lean.outputs.rev }}
+      - name: Check the end theorems with Lean4Lean
+        if: github.event_name != 'pull_request' || env.PULL_REQUEST_KERNEL_REPLAY == 'full'
+        timeout-minutes: 120
+        run: |
+          status=0
+          formal/tools/lean4lean-replay.sh formal/lean_sig_asm \
+            SphincsAsm.X64.theorems_hold SphincsAsm.X64.linkedElfVerifyConfined \
+            SphincsAsm.Arm.theorems_hold SphincsAsm.Arm.linkedElfVerifyConfined \
+            > "$RUNNER_TEMP/lean4lean.txt" 2>&1 || status=$?
+          cat "$RUNNER_TEMP/lean4lean.txt"
+          { echo '### Lean4Lean replay'; echo '```'; cat "$RUNNER_TEMP/lean4lean.txt"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          exit "$status"
       - uses: actions/upload-artifact@v4
         with:
           name: check-linked-elf-bins
