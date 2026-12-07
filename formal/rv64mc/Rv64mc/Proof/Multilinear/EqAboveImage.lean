@@ -1,7 +1,7 @@
 /-
   Rv64mc.Proof.Multilinear.EqAboveImage
 
-  **`verifier::multilinear::Placement::eq_above` of the faithful image meets `EqAboveC`** (`total_image`), on the
+  **`verifier::multilinear::Placement::eq_above` of the image meets `EqAboveC`** (`total_image`), on the
   image's allocator with the clmul mask in the data, from the proved contracts at the image of `allocate_first_fit`
   (`AllocateFirstFit.total_image`), `eq_eval` (`EqEval.total_image`), `deallocate` (`Deallocate.total_image`),
   `capacity_overflow`, `slice_index_fail` and `halt`.
@@ -24,7 +24,7 @@ open RiscvZkvm.Rv64 Lprog Lprog.RiscV Rv64mc.Heap
 open Rv64mc.Proof.Shared.Contracts (EqAboveC)
 
 open MachineChecked.RiscV.Lift in
-/-- **`eq_above` of the faithful image meets `EqAboveC`**, on the image's allocator with `eq_eval`'s clmul mask in
+/-- **`eq_above` of the image meets `EqAboveC`**, on the image's allocator with `eq_eval`'s clmul mask in
 the data, for every `need` at least its own (`Gen.Needs`' 368). -/
 theorem total_image (env : EnvH) (hae : env.alloc = AllocEnv.image)
     (hd : (0xa0000348#64, 0x8888888888888888#64) ∈ env.data) {need : Nat} (hn : 368 ≤ need) :

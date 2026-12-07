@@ -1,7 +1,7 @@
 /-
   Rv64mc.Proof.Bus.TryMap.Cut
 
-  **`try_map` with closure 1: the saves, the allocation's arguments and the registers at the cut points** (wave B1b).
+  **`try_map` with closure 1: the saves, the allocation's arguments and the registers at the cut points**.
   The run is cut at labels 27 and 78 (pc 54, 156: after the loads, a nonempty or an empty `memory_low`), at label 51
   (pc 102: after the first copy) and at label 76 (pc 152: after the second). `mptr`, `mref` name `memory`'s buffer
   and header; `R1` is the register file at pc 54 and 156, `R2` the one at pc 102, `R3` the one at pc 152, over a

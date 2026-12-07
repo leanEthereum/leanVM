@@ -1,11 +1,11 @@
 /-
   Rv64mc.Proof.Multilinear.ScalerNew.Defs
 
-  **The contract of `<verifier::multilinear::Scaler>::new(r, uses)`** (`ScalerNewC`), adapted from the legacy
-  `Spec.Multilinear.Scaler.newSpec` (`Scaled::new` is inlined: `Spec.Field.Scaled`'s table). The result's slot is
-  `a0` (sret), `r`'s limbs are in `a1`, `a2`, `uses` in `a3`. Below `256` uses it writes `Plain(r)`; from `256` on
-  it allocates the `16 * 1408` bytes of `Scaled`'s tables (`allocate_first_fit`, `halt` where it fails), zeroes
-  them (`memset`), fills them (`Model.scaledNew`) and writes `Table(Vec { cap: 1408, ptr, len: 1408 })`.
+  **The contract of `<verifier::multilinear::Scaler>::new(r, uses)`** (`ScalerNewC`; `Scaled::new` is inlined:
+  `Spec.Field.Scaled`'s table). The result's slot is `a0` (sret), `r`'s limbs are in `a1`, `a2`, `uses` in `a3`. Below
+  `256` uses it writes `Plain(r)`; from `256` on it allocates the `16 * 1408` bytes of `Scaled`'s tables
+  (`allocate_first_fit`, `halt` where it fails), zeroes them (`memset`), fills them (`Model.scaledNew`) and writes
+  `Table(Vec { cap: 1408, ptr, len: 1408 })`.
 
   **Layout** (`Gen.Layouts.Scaler`): niche-encoded, 24 bytes. `Plain(r)` is the tag word `2^64 - 1` at
   `tagOffset` and `r` at `Plain.f0`; `Table(s)` is the `Scaled`'s `Vec<E>` header at `Table.f0` (its capacity,

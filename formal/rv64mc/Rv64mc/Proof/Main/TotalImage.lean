@@ -1,7 +1,7 @@
 /-
   Rv64mc.Proof.Main.TotalImage
 
-  **`main` of the faithful image meets `MainC`** (`BoolVerdict` side: this module imports the budget modules). Its
+  **`main` of the image meets `MainC`** (`BoolVerdict` side: this module imports the budget modules). Its
   function in `liftProg fns` is the template at the image's link (`tmpl_eq`, `wf`), whose `ALLOCATOR` is at
   `0xa0002008`, so `total` applies with the callees' contracts at the image: `Bytecode::new`'s
   (`Hash.Closed.newContract_image_le`, from `TAG`'s two words and `keccak_f`'s tables in the static data),
@@ -27,7 +27,7 @@ open RiscvZkvm.Rv64 Lprog Lprog.RiscV MachineChecked.RiscV.Lift
 open Rv64mc.Proof.Shared (KeccakFData)
 open Rv64mc.Proof.Walk (WalkC)
 
-/-- **`main` of the faithful image meets `MainC`**, for every stack of at least `Gen.Needs.Main` bytes, on an
+/-- **`main` of the image meets `MainC`**, for every stack of at least `Gen.Needs.Main` bytes, on an
 environment whose static data hold `TAG`'s two words, `keccak_f`'s tables and the two words `main` loads (the
 stream's and the paths' capacity bounds), from `walk`'s `WalkC` at its stack. -/
 theorem total_image (env : EnvH) (htag0 : (0xa0000fc0#64, 0x762d6d766e61656c#64) ∈ env.data)

@@ -665,8 +665,9 @@ theorem step_code {r w : K} {v rt : Word} (hv : w.toBitVec = v) (hrt : r.toBitVe
                   3689348814741910323#64) &&&
               6148914691236517205#64)) =
       (Rv64mc.Proof.Whir.SubspaceAtW.step r w).toBitVec := by
-  rw [clmulLow_code v rt, ← Rv64mc.Proof.Whir.SubspaceAtW.step_bits, show ∀ b, Model.reduce (Model.spread b) = Model.kSquare b from
-    fun _ => rfl, hv, hrt, baseMul_rev, Rv64mc.Proof.Whir.SubspaceAt.kSquare_sqV]
+  rw [clmulLow_code v rt, ← Rv64mc.Proof.Whir.SubspaceAtW.step_bits,
+    show ∀ b, Model.reduce (Model.spread b) = Model.kSquare b from fun _ => rfl, hv, hrt, baseMul_rev,
+    Rv64mc.Proof.Whir.SubspaceAt.kSquare_sqV]
   simp only [redH, Rv64mc.Proof.Whir.SubspaceAt.sqV, Rv64mc.Proof.Whir.SubspaceAt.sqH,
     Rv64mc.Proof.Whir.SubspaceAt.sqL, Model.spreadTail, Model.spreadStep]
   ac_rfl

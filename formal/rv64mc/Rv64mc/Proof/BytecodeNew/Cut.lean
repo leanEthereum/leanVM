@@ -1,12 +1,12 @@
 /-
   Rv64mc.Proof.BytecodeNew.Cut
 
-  The interface of `<verifier::bytecode::Bytecode>::new`'s machine proof on the faithful image
-  (`Rv64mc.Gen.Verifier.Bytecode.Bytecode.New`, 951 instructions at `0x8000ca30`): the cut points every package
-  proves between, the representations of the result, the callees' contracts the pilot lacked, and the whole
-  function's contract. `scratchpad/runP1/C-map.md` sections 2, 4 and 7 are the source; label `N` is the instruction
-  at `0x8000ca30 + 4N`, the executor's pc `2N`. Throughout, `sp` is the function's own stack pointer (entry `sp`
-  minus `0x130`), `res`, `base` the entry's `a0`, `a1`, `ws` the words, `bs = chunksW 16384 ws` the blocks.
+  The interface of `<verifier::bytecode::Bytecode>::new`'s machine proof on the image
+  (`Rv64mc.Gen.Verifier.Bytecode.Bytecode.New`, 951 instructions at `0x8000ca30`): the cut points every part proves
+  between, the representations of the result, the callees' contracts beyond `Defs.lean`'s, and the whole function's
+  contract. Label `N` is the instruction at `0x8000ca30 + 4N`, the executor's pc `2N`. Throughout, `sp` is the
+  function's own stack pointer (entry `sp` minus `0x130`), `res`, `base` the entry's `a0`, `a1`, `ws` the words,
+  `bs = chunksW 16384 ws` the blocks.
 
   **Write sets.** `WrN env sp E`: the stack below the callee-saved area (`sp + 0xc8`), the allocator's static, the
   heap outside the blocks `E`. The callee-saved area is written by the prologue only (`Saved`). Every cut from the
@@ -19,29 +19,27 @@
   only where the model's next allocation is `none`, so the whole function stops exactly where `newFullT` is `none`
   (`NewContractT`); under `Room`, `newFullT` succeeds (`NewFullTSpecStmt`), which gives `NewContract`.
 
-  **The cuts** (map section 4): `VInv` (the validation loop, label 87), `VErr` (236), `VOk` (255), `OutHd` (the
-  outer loop's head, 317), `BlkIn` (a block's entry, 327), `HdZ` (the idle sort passes, 398, no nonzero word), `ExZ`
-  (498, idem), `GInv` (the grouping loop, 518), `GrpOut` (577), `ZeroOut` (594), `BlkOut` (759), `OutEnd` (804).
-  `VInv`, `HdZ`, `ExZ` and `GInv` are internal to one package each and that package may refine them; `BlkIn`,
-  `GrpOut`, `ZeroOut`, `BlkOut`, `OutHd`, `OutEnd`, `VErr`, `VOk` are between packages.
+  **The cuts**: `VInv` (the validation loop, label 87), `VErr` (236), `VOk` (255), `OutHd` (the outer loop's head, 317),
+  `BlkIn` (a block's entry, 327), `HdZ` (the idle sort passes, 398, no nonzero word), `ExZ` (498, idem), `GInv` (the
+  grouping loop, 518), `GrpOut` (577), `ZeroOut` (594), `BlkOut` (759), `OutEnd` (804). `VInv`, `HdZ`, `ExZ` and `GInv`
+  are internal to one part each and that part may refine them; `BlkIn`, `GrpOut`, `ZeroOut`, `BlkOut`, `OutHd`,
+  `OutEnd`, `VErr`, `VOk` are between parts.
 
-  **The callees** this function needs besides the pilot's (map section 7): `MemcpyGH`, `memcpy` from any readable
-  source to the heap or the caller's stack (the pilot's `MemcpyH` asks both in the heap, 8-aligned, which the calls
-  at labels 267, 273 and 810 are not), and `KeccakH`, `keccak_hash(out, data, n)`. Both were fuzzed against the image
-  (`campaign/faithful/contract-fuzz/bytecode_new.py`, modes `memcpy_gen`, `keccak`).
+  **The callees** this function needs besides those of `Defs.lean`: `MemcpyGH`, `memcpy` from any readable source to the
+  heap or the caller's stack (`MemcpyH` asks both in the heap, 8-aligned, which the calls at labels 267, 273 and 810 are
+  not), and `KeccakH`, `keccak_hash(out, data, n)`.
 
   **The model side is proved** (`Rv64mc.Heap.BlockMembers.NewTSpec`): `groupOpsP_eq` (`GroupOpsPEqStmt`),
-  `newFullT_spec` (`NewFullTSpecStmt`); no package needs them as hypotheses. `newContract_of_exact` derives the
-  contract from its exact-stop form.
+  `newFullT_spec` (`NewFullTSpecStmt`); no part needs them as hypotheses. `newContract_of_exact` derives the contract
+  from its exact-stop form.
 
-  **The contract** (`NewContract`): `ContractH` owning nothing, with the exact result two-sided (`NewPost`: the
-  Model's `newRust`, `Err(BytecodeShape)` where it is `none`), the exact heap (`newFullT`), room `newP` and drift
-  `newD`. The room is `outerBound k + newBound k + 16 blockLen k + 2144`, not the brief's `outerBound k + newBound k`:
-  the sort loop's progress (`sortLoop_some`, through `newT_spec` and `blocksT_spec`) asks `16 blockLen k + 2144`
-  more than the bound (`Budget.roomBound`'s surplus). The surplus is what the proof route's `sortLoop_some` needs;
-  the fuzzer did not separate the two rooms (its Room bucket includes the surplus), so it does not show whether the
-  code needs it. The contract carries it; `Budget.room_le_heap` budgets it at every `k ≤ 19`. The room is also
-  at least the IV preimage's (`preimage k`), which `newBound` covers only for `k < 20` (`Budget.preimage_le`).
+  **The contract** (`NewContract`): `ContractH` owning nothing, with the exact result two-sided (`NewPost`: the Model's
+  `newRust`, `Err(BytecodeShape)` where it is `none`), the exact heap (`newFullT`), room `newP` and drift `newD`. The
+  room is `outerBound k + newBound k + 16 blockLen k + 2144`, more than the bound `outerBound k + newBound k`: the sort
+  loop's progress (`sortLoop_some`, through `newT_spec` and `blocksT_spec`) asks `16 blockLen k + 2144` more than the
+  bound (`Budget.roomBound`'s surplus). The surplus is what the proof's `sortLoop_some` needs; the code may need less.
+  The contract carries it; `Budget.room_le_heap` budgets it at every `k ≤ 19`. The room is also at least the IV
+  preimage's (`preimage k`), which `newBound` covers only for `k < 20` (`Budget.preimage_le`).
 
   ## Main definitions
 
@@ -87,7 +85,7 @@ def logLen (ws : List Word) : Nat := Nat.log2 (ws.length / 16)
 /-! ## Write sets and the fixed slots -/
 
 /-- **The function body's write set**: the stack below the callee-saved area, the allocator's static, the heap
-outside `E`. It contains the pilot's `Wr env sp E`. -/
+outside `E`. It contains `Head.lean`'s `Wr env sp E`. -/
 def WrN (env : EnvH) (sp : Word) (E : List Hole) (a : Word) : Prop :=
   (env.stackLimit.toNat ≤ a.toNat ∧ a.toNat < sp.toNat + 0xc8) ∨
     (env.alloc.heap ≤ a.toNat ∧ a.toNat < env.alloc.heap + env.alloc.statSize) ∨
@@ -232,7 +230,7 @@ def OutHd (env : EnvH) (sp res base bp : Word) (ws : List Word) (E : List Hole) 
       FrameW (WrN env sp E) M0 M ∧ env.Static M ∧ M.code = M0.code
 
 /-- **A block's entry** (label 327): block `i` (`L` words at `baseAt base i`), the allocator in memory at `h₀` with
-the blocks `E` in use (the function's, the outer vector and the blocks done). The pilot's `CEntry` and more. -/
+the blocks `E` in use (the function's, the outer vector and the blocks done). `Collect.lean`'s `CEntry` and more. -/
 def BlkIn (env : EnvH) (sp res base bp : Word) (ws : List Word) (i : Nat) (E : List Hole) (h₀ : LHeap)
     (R : Reg → Word) (M : MachineState) : Prop :=
   let L := (blk ws i).length
@@ -354,8 +352,8 @@ def OutEnd (env : EnvH) (sp res bp : Word) (ws : List Word) (E : List Hole) (h�
 
 /-! ## The callees
 
-`ReadOk`, `DstOk`, `MemcpyGH` and `KeccakH` are track T's frozen contracts, in `Shared/Contracts/Mem.lean` and
-`Shared/Contracts/Hash.lean`; exported here under their first names. -/
+`ReadOk`, `DstOk`, `MemcpyGH` and `KeccakH` are the shared contracts of `Shared/Contracts/Mem.lean` and
+`Shared/Contracts/Hash.lean`, exported here. -/
 
 export Rv64mc.Proof.Shared (ReadOk DstOk MemcpyGH KeccakH)
 

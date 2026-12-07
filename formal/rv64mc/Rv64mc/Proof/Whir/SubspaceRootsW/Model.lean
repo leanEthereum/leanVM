@@ -1,14 +1,12 @@
 /-
   Rv64mc.Proof.Whir.SubspaceRootsW.Model
 
-  `Model.subspaceRootsRust` as `subspace_roots`' loops compute it: the fill loop's words one more (`fill_succ`, each
-  `1 << (i & 63)` the word of `kShl i`: `kShl_bits`), one pass of the loop once the layer is rewritten (`loop_succ`),
-  the layer rewritten one word at a time (`inner_set`), the last root's word (`last_word`), and a buffer's first word
-  and its rest (`words_head`, `words_tail`).
+  One pass of `Model.subspaceRootsRust`'s loop as `subspace_roots` computes it: the layer rewritten by the last root,
+  its first word pushed on the roots (`loop_succ`).
 
   ## Main results
 
-  * `kShl_bits`, `fill_succ`, `loop_succ`, `inner_set`, `last_word`, `words_head`, `words_tail`
+  * `loop_succ`
 -/
 
 import Rv64mc.Proof.Whir.SubspaceAtW.Model

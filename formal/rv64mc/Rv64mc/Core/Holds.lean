@@ -15,9 +15,9 @@
   stack top are `ra` and `sp` at entry. `Out` (by default nothing) names the words outside the call's own stack and
   allocations that it writes: an `sret` slot in the caller's frame, a buffer it fills.
 
-  A call to a function with a contract is `Holds.call`, or `lsym … using [h.contract]` (with `Holds.pre`, `Entry`
-  in its `with` lemmas, so that it can close the precondition, and `Holds.post`, `AbiRegs` so that the callee's
-  registers are known after the call). `Core/Example.lean` proves a leaf and a caller of it.
+  A call to a function with a contract is `lsym … using [h.contract]` (with `Holds.pre`, `Entry` in its `with`
+  lemmas, so that it can close the precondition, and `Holds.post`, `AbiRegs` so that the callee's registers are
+  known after the call).
 
   ## Main definitions
 
@@ -25,9 +25,8 @@
 
   ## Main results
 
-  * `Holds.call`: a call through a contract
   * `Env.Frame.getMem_above`, `Env.Frame.getMem_below_next`: what a caller keeps across a call
-  * `Env.Frame.refl`, `Env.Frame.setMem_stack`, `Env.static_setMem_stack`: the frame of a function's own stack
+  * `Env.Frame.refl`, `Env.Frame.setMem_stack`: the frame of a function's own stack
 -/
 
 import Rv64mc.Core.Abi

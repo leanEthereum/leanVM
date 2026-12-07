@@ -1,10 +1,9 @@
 /-
   Rv64mc.Proof.RingSwitch.Frobenius8.Defs
 
-  **What the proof of `frobenius_8` reads off its run** (wave T4). The run: for `p = 0` the value returned at once;
-  otherwise the masks of `E::square` built in registers (`0xaaaa…` loaded from the static data), and the loop at
-  index 52 squares `8 p` times, counting down in `a2`, the square inlined as `E::pow` inlines it
-  (`Field.EPowBlocks`). Nothing is stored.
+  **What the proof of `frobenius_8` reads off its run**. The run: for `p = 0` the value returned at once; otherwise the
+  masks of `E::square` built in registers (`0xaaaa…` loaded from the static data), and the loop at index 52 squares
+  `8 p` times, counting down in `a2`, the square inlined as `E::pow` inlines it (`Field.EPowBlocks`). Nothing is stored.
 
   ## Main definitions
 

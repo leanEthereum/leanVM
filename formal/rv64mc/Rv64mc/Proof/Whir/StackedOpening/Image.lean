@@ -1,7 +1,7 @@
 /-
   Rv64mc.Proof.Whir.StackedOpening.Image
 
-  **`verify_stacked_opening` at the faithful image**: its function in `liftProg Gen.fns` is the template at the
+  **`verify_stacked_opening` at the image**: its function in `liftProg Gen.fns` is the template at the
   image's link (`tmpl_eq`, `wf`), so `total` applies with every part proved and every callee at the image, at the
   frame's need `n = 2432 - 0x380`. Every callee's contract comes from its own image, so the theorem rests on the
   static data, the allocator and the stack limit alone.
@@ -59,7 +59,7 @@ namespace Rv64mc.Proof.Whir.StackedOpening
 open MachineChecked.RiscV.Lift
 open Rv64mc.Proof.Shared (KeccakFData)
 
-/-- **`verify_stacked_opening` of the faithful image meets `VsoC`**, on the image's allocator, from `keccak_f`'s
+/-- **`verify_stacked_opening` of the image meets `VsoC`**, on the image's allocator, from `keccak_f`'s
 tables, both class masks, the de Bruijn multiplier and both tables, `WHIR_QUERIES` and the `Option` niche word in
 the static data and an 8-aligned stack limit, at every stack need from the generated `2432`. -/
 theorem total_image {env : EnvH} (hae : env.alloc = AllocEnv.image) (hdata : KeccakFData env)

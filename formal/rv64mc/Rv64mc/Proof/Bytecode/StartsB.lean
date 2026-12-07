@@ -1,7 +1,7 @@
 /-
   Rv64mc.Proof.Bytecode.StartsB
 
-  What a counting sort's `starts` block holds, for the no-abort contracts of `counting_sort` (track B1d): the
+  What a counting sort's `starts` block holds, for the proofs of `counting_sort` (`Proof/BytecodeNew/`): the
   counts of the items' keys (`cnt`, `below`), the block after each loop's passes (`cntG`, `preG`, `plcG`) and its
   words `0..=K` (`StartsAt`). The placing loop's bounds check
   `sorted[starts[k]]` passes because `starts[k]`, the items below `k` and the items of key `k` placed so far, is
@@ -14,7 +14,7 @@
   ## Main results
 
   * `below_succ`, `below_le`, `cnt_lt`, `place_lt`, `cntG_step`, `preG_step`, `plcG_step`, `StartsAt.store`,
-    `StartsAt.store_ne`, `StartsAt.frame`, `starts_zero`
+    `StartsAt.store_ne`, `StartsAt.keep`, `starts_zero`
 -/
 
 import Rv64mc.Core.Repr

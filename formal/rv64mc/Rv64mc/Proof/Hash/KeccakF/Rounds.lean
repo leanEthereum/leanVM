@@ -1,13 +1,17 @@
 /-
   Rv64mc.Proof.Hash.KeccakF.Rounds
 
-  The invariants of `keccak_f`'s functional total proof, over `Proof.Hash.KeccakFT`'s (`Inv`, `Head`, `Body`,
-  `Inner`, `MemInv`): the lanes the round loop's head holds (`Lanes`: fifteen in registers, ten in stack slots), the
-  round constants' copy (`RCAt`), and the state after `k` of the `24` rounds left (`stAt`).
+  `keccak_f`'s state after `k` of the `24` rounds left (`stAt`): its length (`length_stAt`), a round from `k` to
+  `k - 1` (`stAt_pred`), the input at `24` and `Model.keccakFRust` at `0` (`stAt_24`, `stAt_0`); and the round
+  constants' copy in the frame (`RCAt`).
 
   ## Main definitions
 
-  * `stAt`, `Lanes`, `RCAt`, `HeadF`, `ContF`, `CtxF`
+  * `stAt`, `RCAt`
+
+  ## Main results
+
+  * `length_foldl_round`, `length_stAt`, `stAt_pred`, `stAt_24`, `stAt_0`
 -/
 
 import Rv64mc.Proof.Hash.KeccakFT
@@ -16,7 +20,6 @@ import Rv64mc.Proof.Hash.KeccakF.Round
 namespace Rv64mc.Proof.Hash.KeccakF
 
 open RiscvZkvm.Rv64 Lprog Lprog.RiscV Rv64mc.Spec.Runtime Rv64mc.Spec.Hash.KeccakF Rv64mc.Proof.Hash.KeccakFT
-
 
 /-- The state with `k` of the `24` rounds left. -/
 def stAt (ws : List Word) (k : Nat) : List Word := (Model.keccakRCRust.take (24 - k)).foldl Model.keccakRoundRust ws

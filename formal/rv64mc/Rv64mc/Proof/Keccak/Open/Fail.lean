@@ -1,14 +1,13 @@
 /-
   Rv64mc.Proof.Keccak.Open.Fail
 
-  **`openFail` is a failure of the Model** (review of K2's statements, round 2, R2-1): `OpenC`'s exact stop turns
-  into `Model.openRust`'s `none`, and its `some` post implies `¬ openFail`. Kernel-checked in the review
-  (`wk2s/r2/R2.lean`), moved here.
+  **`openFail` is a failure of the Model**: `OpenC`'s exact stop turns into `Model.openRust`'s `none`, and its `some`
+  post implies `¬ openFail`.
 
   ## Main results
 
   * `openFail_none`
-  * `openRust_ground0`: no ground left after `open` (review of `VerifyKeccakC`, M1)
+  * `openRust_ground0`: no ground left after `open`
 -/
 
 import Rv64mc.Proof.Keccak.Open.Defs

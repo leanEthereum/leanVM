@@ -1,8 +1,8 @@
 /-
   Rv64mc.Proof.Shared.Lemmas.Store
 
-  **Stores, copies and reads around an inlined allocation** (wave B1, moved from `Bus/Claim.lean` and
-  `Bus/Shifted.lean`): what every proof that allocates a buffer, fills it and writes a result's header needs.
+  **Stores, copies and reads around an inlined allocation**: what every proof that allocates a buffer, fills it and
+  writes a result's header needs.
 
   ## Main definitions
 

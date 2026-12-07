@@ -1,9 +1,9 @@
 /-
   Rv64mc.Proof.Shared.Repr.Layout
 
-  **`layout.rs`'s values in the faithful image's memory, with the heap blocks they own** (`waves.md` section 2.2,
-  owned by track L), over `Repr/Vec.lean`'s `VecAtH`. Every offset is `Gen.Layouts`'; the values are the Model's
-  (`Rv64mc.Model.Layout`: the statement's `Form`, `Flushes`, `BusBlock`, and `TableRust`, `LayoutRust`).
+  **`layout.rs`'s values in the image's memory, with the heap blocks they own**, over `Repr/Vec.lean`'s `VecAtH`. Every
+  offset is `Gen.Layouts`'; the values are the Model's (`Rv64mc.Model.Layout`: the statement's `Form`, `Flushes`,
+  `BusBlock`, and `TableRust`, `LayoutRust`).
 
   * a term `(Vec<usize>, E)` (40 bytes): its monomial's `Vec<usize>` (owning its buffer) and its coefficient's limbs;
   * a `Form` (24 bytes): its `terms: Vec<(Vec<usize>, E)>`, owning the terms' buffer and every monomial's;
@@ -75,8 +75,8 @@ def BusBlockAtH (M : MachineState) (a : Word) (b : BusBlock) (bs : List Hole) : 
     FormsAtH M (a + BitVec.ofNat 64 Gen.Layouts.BusBlock.coordinates) b.coordinates bs
 
 /-- **An `Option<Placement>` at `a`** (`Gen.Layouts.OptionPlacement`): tag `None` for `none`; else tag `Some` and
-the placement at the payload, its `variables` below `2^64` and its `index` (the shape of track F's `PlacementAtH`,
-inline until that is in the base). -/
+the placement at the payload, its `variables` below `2^64` and its `index` (`PlacementAtH`'s shape,
+stated inline). -/
 def OptPlacementAtH (M : MachineState) (a : Word) : Option Model.PlacementRust → Prop
   | none => M.getMem (a + BitVec.ofNat 64 Gen.Layouts.OptionPlacement.tagOffset) =
       BitVec.ofNat 64 Gen.Layouts.OptionPlacement.None.tag

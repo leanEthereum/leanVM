@@ -1,7 +1,7 @@
 /-
   Rv64mc.Proof.Bus.VerifyBusBalance.SideSelR4
 
-  **Part B32 of `verify_bus_balance`, its fourth run** (wave B2), labels 2852 to 2862: from `P3`, the selectors' and
+  **Part B32 of `verify_bus_balance`, its fourth run**, labels 2852 to 2862: from `P3`, the selectors' and
   the shifted fingerprints' slices copied (`Q4` at 2859), then `known = dot(fsel, shifted)` (`DotC`) stored at
   `sp + 0x108`, `sp + 0x100`; to `P4` at 2863. `dot` stops only where side `k`'s head panics (`dot_fail`), so where
   `VerifyBusBalanceFail` holds. `Vx.b32_p4` composes the four runs from `SInv k`.

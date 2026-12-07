@@ -1,7 +1,7 @@
 /-
   Rv64mc.Proof.Whir.StackedOpening.LemmasF
 
-  **Shared lemmas of `verify_stacked_opening`'s final level, exits and entry** (queue F of wave W2): what the parts
+  **Shared lemmas of `verify_stacked_opening`'s final level, exits and entry**: what the parts
   A15 to A19, A21, A22 and A1 share beyond `Lemmas.lean`.
 
   ## Main results
@@ -54,7 +54,7 @@ theorem eslice_take_of_body {env : EnvH} {M M' : MachineState} {g : LHeap} {lv b
 
 /-! ## The drops: the caller's blocks among the blocks to free
 
-The pilot's drop parts (`Proof/StackedOpening/Chain.lean`) keep, through their `ContK` continuations, the words of
+The drop parts of `Proof/StackedOpening/Chain.lean` keep, through their `ContK` continuations, the words of
 the blocks still to free. Listing the caller's blocks `X.live` after them, with nothing left in use (`fin = []`),
 keeps the caller's blocks too (`heapSt_aug`); `heapSt_deaug` returns to the cuts' form. -/
 
@@ -96,8 +96,9 @@ theorem heapSt_deaug {env : EnvH} {M : MachineState} {rem fin : List Hole} (h : 
     (List.nodup_append.1 hnd).1, fun b hb => List.mem_append_left _ hb, append_diff_left rem fin⟩
 
 open _root_.Rv64mc.Proof.StackedOpening (Wr Keep) in
-/-- **What a drop keeps of the caller's memory**: the pilot's frame (the stack below the frame's base, the allocator's
-static, the heap) and the caller's blocks kept give every word a step at the entry's stack top does not write. -/
+/-- **What a drop keeps of the caller's memory**: `Chain.lean`'s frame (the stack below the frame's base, the
+allocator's static, the heap) and the caller's blocks kept give every word a step at the entry's stack top does not
+write. -/
 theorem keepX_of {X : Ctx} {M0 M : MachineState} (hf : FrameW (Wr X.env X.sp) M0 M) (hK : Keep X.live M M0)
     (hsp : X.sp.toNat ≤ (X.regs .x2).toNat) : FrameW (StepW X.env X.live (X.regs .x2)) M0 M := by
   intro a ha
@@ -141,7 +142,7 @@ theorem tr_keep {X : Ctx} {M M' m : MachineState} {t' : Model.TState} {g : LHeap
 
 open _root_.Rv64mc.Proof.StackedOpening (HeapSt St Wr Mid Keep blocks blkA blkB blkS blkG elems slot_eq block_in
   elems_congr shl_80 vecBlocks) in
-/-- **`M` from a drop's state**: the pilot's chain from a drop cut (memory `M0`) to label 1326, with the caller's
+/-- **`M` from a drop's state**: `Chain.lean`'s chain from a drop cut (memory `M0`) to label 1326, with the caller's
 blocks listed last among the blocks to free (`heapSt_aug`), gives `MAt`: the frame, the arguments and the transcript
 kept (`keepX_of`, `tr_keep`), the blocks `Chain.blocks` read alike from the slots and the claims' words kept. -/
 theorem m_of {X : Ctx} {need : Nat} {ret top : Word} {M0 M : MachineState} {r0 r : Reg → Word}

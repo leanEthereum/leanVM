@@ -1,2 +1,0 @@
-oracle: 144 inputs, 96 decode (12 accepted, 84 rejected), 48 do not decode, 0 without a verdict
-log run_walk_full_4101.log: 144 runs agree with the Model (halt 0 accept, 1 reject, 2 no decode), 0 differ

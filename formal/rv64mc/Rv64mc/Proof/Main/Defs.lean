@@ -1,8 +1,8 @@
 /-
   Rv64mc.Proof.Main.Defs
 
-  **`main`'s contract on the faithful image** (`guest/src/main.rs`, lifted as `Rv64mc.Gen.Main`). Statement only:
-  wave E2 proves it.
+  **`main`'s contract on the image** (`guest/src/main.rs`, lifted as `Rv64mc.Gen.Main`). Statement only:
+  `Main/Total.lean` proves it.
 
   **Shape.** `MainDecodeSpecT`'s (`Main/DecodeStmt.lean`): `HoldsTH` over `HeapW env [] []`, for the image's
   allocator and every input of fewer than `2^24` words, with `MainPreH`. The post adds the verdict to `MainPostH`'s
@@ -59,7 +59,7 @@ def MainStopC (env : EnvH) (words : List Word) (regs : Reg → Word) (m : Machin
     (m' : MachineState) : Prop :=
   MainStopH env words regs m r' m' ∨ WalkStopAt words r'
 
-/-- **The contract of `main`** on the faithful image, function `i` of `p` with `need` bytes of stack, for the image's
+/-- **The contract of `main`** on the image, function `i` of `p` with `need` bytes of stack, for the image's
 allocator and every input of fewer than `2^24` words: it returns its verdict (`MainPostC`), writing only its stack,
 the allocator's static and the heap, or halts with `a0 = 2` under `MainStopC`. -/
 def MainC (env : EnvH) (p : Lprog (Op Reg) Reg) (i need : Nat) : Prop :=

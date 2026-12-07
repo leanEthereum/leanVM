@@ -1,22 +1,16 @@
 /-
   Rv64mc.Proof.Bytecode.BytecodeNewW.Base
 
-  What `Bytecode::new`'s functional proof (`BytecodeNewW`) shares: the contract (`PreF`, `PostF`, `FnT`, `specW`,
-  `ofT`), the contract of `block_members` it uses (`BmT`: `BlockMembersW.FnT` with the result's pointer at most
-  `NEXT` when it has no capacity, `EmptyPtr`, which `BlockMembersW.PostF` does not state and `Spec.Walk.BlockAt` asks
-  of an empty block), the slice's chunks (`chunk`, `chunksW_eq`), and a block in memory as the result reads it
-  (`Spec.Walk.BlockAt`) with its buffers from `lo` on (`BlockLo`): built from `block_members`' postcondition
-  (`blockW_of`), moved to another header and kept by a memory that keeps everything from `lo` up to `NEXT`
-  (`block_move`).
+  The chunks `Bytecode::new` splits its words into, for its proof (`Proof/BytecodeNew/`): chunk `j` (`chunk`) as
+  `Model.chunksW`'s element (`chunksW_eq`, `chunksW_getElem`) and its length (`chunk_length`).
 
   ## Main definitions
 
-  * `PreF`, `PostF`, `FnT`, `specW`, `EmptyPtr`, `BmT`, `chunk`, `BlockLo`, `BlockW`
+  * `chunk`
 
   ## Main results
 
-  * `ofT`, `bmT_of`, `chunksW_eq`, `chunksW_length`, `chunksW_getElem`, `halves_keep`, `member_keep`, `block_move`,
-    `blockW_of`, `bytes_keep`, `tag_eq`
+  * `chunksW_eq`, `chunksW_getElem`, `chunk_length`
 -/
 
 import Rv64mc.Proof.Runtime.Alloc
@@ -41,7 +35,6 @@ namespace Rv64mc.Proof.Bytecode.BytecodeNewW
 open RiscvZkvm.Rv64 Lprog Lprog.RiscV Rv64mc.Spec.Runtime
 open Rv64mc.Spec.Transcript (ArrayAt LiveVecAt)
 open Rv64mc.Spec.Walk (HalvesAt)
-
 
 /-! ## The slice's chunks -/
 

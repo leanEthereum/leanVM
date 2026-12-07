@@ -1,12 +1,12 @@
 /-
   Rv64mc.Proof.Auto.Site
 
-  **Allocator call sites in a few lines** (batch A0). The allocator's exact contracts (`Alloc/Hyps.lean`) state their
-  posts as a `match` on the model's step over the callee's register file, and their write sets over the callee's
-  ghost, so that every call site redoes the same reading: the `match` split on the model's result, `GhostOk` of the
-  new allocator, freshness, the block inside the heap, the top's bound, the write set put into the caller's
-  (`ord_run`'s `rust_post`, `iv_pre`'s `ra_post2`, `drop_run`'s `dealloc_site` and `deallocPreC_of_allocAt` with a
-  register file written out by hand). This module does that reading once per callee:
+  **Allocator call sites in a few lines.** The allocator's exact contracts (`Alloc/Hyps.lean`) state their posts as a
+  `match` on the model's step over the callee's register file, and their write sets over the callee's ghost, so that
+  every call site redoes the same reading: the `match` split on the model's result, `GhostOk` of the new allocator,
+  freshness, the block inside the heap, the top's bound, the write set put into the caller's (`ord_run`'s `rust_post`,
+  `iv_pre`'s `ra_post2`, `drop_run`'s `dealloc_site` and `deallocPreC_of_allocAt` with a register file written out by
+  hand). This module does that reading once per callee:
 
   * **Site contracts** (`RustAllocSpecT.site`, `AffSpecT.site`, `DeallocSpecTC.site`, `GrowSpecT.site`): each
     callee's contract restated, by `HoldsTH.of_forall_frame`, as a `HoldsTH` whose precondition is the caller's

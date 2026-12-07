@@ -1,7 +1,7 @@
 /-
   Rv64mc.Proof.Bus.VerifyBusBalance.ProdMul
 
-  **Parts B14 to B19 of `verify_bus_balance`, the products' inlined `E` product** (wave B2), labels 1013 to 1777:
+  **Parts B14 to B19 of `verify_bus_balance`, the products' inlined `E` product**, labels 1013 to 1777:
   the running product `a` (`x5`, `x28`) times the child's value `b` under the cursor (`x12 - 8`, `x12`),
   `Model.eMul a b`, the cursor advanced by 16, the masks reloaded, then back to label 1013 or on to label 988.
 

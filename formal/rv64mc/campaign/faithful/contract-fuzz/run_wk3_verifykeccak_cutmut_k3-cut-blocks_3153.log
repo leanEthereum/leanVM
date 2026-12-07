@@ -1,6 +1,0 @@
-wk3_verifykeccak.py /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/chain4-rate1.words short:100 --mutate k3-cut-blocks
-scenario short:100: halt 1; reference ('err', 100); stage offsets {1: 0, 2: 0, 3: 0, 4: 1, 5: 97}, 14s; VerifyKeccakC {'calls': 1, 'pre_fail': 0, 'fail': 0, 'inflight': 0, 'conv': 0}; cut failures 1
-  cut vk-e948 FAILED: Heap: live set differs: extra ['20069658+16'] missing []
-  visits: vk-109 1, vk-149 1, vk-252 1, vk-294 1600, vk-336 1, vk-488 1, vk-564 1, vk-e1015 1, vk-e1023 1, vk-e670 1, vk-e957 1
-summary: 1 scenarios, 1 failures
-rc=1

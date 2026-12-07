@@ -3,8 +3,8 @@
 
   **V-Q of `verify_layer`, a projected term** (`GQ`, labels 234 to 299): the bound check on `product[c]`, the
   product of the functional with `product[c]` by three `clmul`s and the inlined reduction, added to the
-  accumulator; to the loop's head at `c + 1` or past the loop. The transcript is kept across the callees by T's
-  announced `TranscriptAtH.keep` (`TrKeepT`).
+  accumulator; to the loop's head at `c + 1` or past the loop. The transcript is kept across the callees by
+  `TranscriptAtH.keep` (`TrKeepT`).
 
   ## Main results
 
@@ -16,7 +16,7 @@ import Rv64mc.Proof.Keccak.VerifyLayer.PT1
 namespace Rv64mc.Proof.Keccak.VerifyLayer
 
 open RiscvZkvm.Rv64 Lprog Lprog.RiscV LeanVM.Parameters LeanVM.Protocol.Verifier Rv64mc.Heap Rv64mc.Heap.Llff
-open Rv64mc.Proof.Shared Rv64mc.Proof.Keccak.Pending
+open Rv64mc.Proof.Shared Rv64mc.Proof.Keccak.CalleeContracts
 
 /-- **`product[c]`'s two limbs** read from its buffer, in a window, 8-aligned, at the cursor `ptr + 16 c + 8` the
 loop keeps (and that cursor minus 8). -/

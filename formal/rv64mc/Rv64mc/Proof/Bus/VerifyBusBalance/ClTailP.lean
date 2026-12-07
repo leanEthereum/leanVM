@@ -1,7 +1,7 @@
 /-
   Rv64mc.Proof.Bus.VerifyBusBalance.ClTailP
 
-  **Part B25 of `verify_bus_balance`, its fifth run** (wave B2), labels 2246 to 2264: from `G6`, the first `push`'s
+  **Part B25 of `verify_bus_balance`, its fifth run**, labels 2246 to 2264: from `G6`, the first `push`'s
   stores (the memory claim's six words from the slot at `sp + 0x3c0` into the claims' buffer at index two, the
   length three); to `G65` at 2265.
 

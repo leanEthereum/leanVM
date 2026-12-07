@@ -1,6 +1,6 @@
-# Liveness over a generated template (`Rv64mc/GenF/Tmpl/...`), for WFcommon rule 17: at each cut label, the registers
-# live there and the frame slots loaded before their next store, which the cut must state (or the map must list as dead
-# on purpose).
+# Liveness over a generated template (`Rv64mc/Gen/Tmpl/...`), for the cut check of `notes/how-to-prove-a-function.md`:
+# at each cut label, the registers live there and the frame slots loaded before their next store, which the cut must
+# state (or a `--dead` file must list as dead on purpose).
 #
 #   python3 -I liveness.py [OPTION ...] TEMPLATE.lean [LABEL ...]   the live sets at the given labels (default: every
 #   label); the options (below: --frame, --index, --obj, --arg, --out, --calls, --arity) may come from a file, one
@@ -19,8 +19,8 @@
 #                         records of an indexed window; a cut stating only some indices must say why the rest are dead
 #       --state M,..      the states' names a structural predicate is applied to (default `M`)
 #       --base B,..       slot bases at the current `sp`, as `getMem (B 0xOFF)` or `getMem (B + C#64)` (default
-#                         `X.at_`; B's vbb cuts: `--base 'spOf R0' --reg R,r`, where `spOf R0 = R0 .x2 - 0x5d0`
-#                         is the `sp` after the prologue)
+#                         `X.at_`; `verify_bus_balance`'s cuts: `--base 'spOf R0' --reg R,r`, where
+#                         `spOf R0 = R0 .x2 - 0x5d0` is the `sp` after the prologue)
 #       --top T,..        slot bases at the entry's `sp` (`getMem (T + C#64)`, `C` mod 2^64 signed; default none)
 #       --frees NAME      instead of the live sets, the constant-size frees (calls to NAME with a constant `a3`) on the
 #                         paths from each cut to the next, and the capacity word each needs the cut to pin (`free_pins`)
@@ -86,7 +86,8 @@ def regs_of(s):
 
 def sp_off(s):
     """The constant `c` of an address expression `sp + c`, or None."""
-    m = re.fullmatch(r'\s*\(?Expr\.bin \(BinOp\.add\) \(Expr\.reg \(Reg\.x2\)\) \(Expr\.imm (0x[0-9a-f]+)#64\)\)?\s*', s)
+    m = re.fullmatch(r'\s*\(?Expr\.bin \(BinOp\.add\) \(Expr\.reg \(Reg\.x2\)\) '
+                     r'\(Expr\.imm (0x[0-9a-f]+)#64\)\)?\s*', s)
     if not m:
         return None
     v = int(m.group(1), 16)
@@ -405,7 +406,8 @@ def frame_addr(e, k, delta, env, opts):
     if a[0] == 'fp':
         return a
     if a[1] - delta[k] not in opts['index']:
-        raise SystemExit('position %d: indexed frame access from sp%+#x; declare it with --index' % (k, a[1] - delta[k]))
+        raise SystemExit('position %d: indexed frame access from sp%+#x; declare it with --index'
+                         % (k, a[1] - delta[k]))
     return ('fpx', {(o, 8) for o in range(a[1], a[1] + opts['index'][a[1] - delta[k]], 8)})
 
 
@@ -446,10 +448,10 @@ def _signed(c):
 
 def mentions(name, ds, seen, sp=SPELL):
     """The registers and slots def `name` states the content of, through the defs it names: `R .xN` for `R` among
-    `sp['reg']`; `getMem (B 0xOFF)` or `getMem (B + C#64)` (`B` among `sp['base']`, an offset from the current `sp`) or `getMem (T + C#64)`
-    (`T` among `sp['top']`, an offset from the entry's `sp`), or the words a structural predicate applied to a state
-    among `sp['state']` at such an address covers (SPAN). An address equation (`R .x11 = top + C`) is no mention.
-    Returns the registers, the `sp`-relative slots and the entry-relative slots."""
+    `sp['reg']`; `getMem (B 0xOFF)` or `getMem (B + C#64)` (`B` among `sp['base']`, an offset from the current `sp`)
+    or `getMem (T + C#64)` (`T` among `sp['top']`, an offset from the entry's `sp`), or the words a structural
+    predicate applied to a state among `sp['state']` at such an address covers (SPAN). An address equation
+    (`R .x11 = top + C`) is no mention. Returns the registers, the `sp`-relative slots and the entry-relative slots."""
     if name in seen or name not in ds:
         return set(), set(), set()
     seen.add(name)
@@ -513,7 +515,7 @@ def body_of(name, ds, seen=None):
 
 
 def free_pins(ins, lab, wanted, lean, opts, free):
-    """WFcommon rule 17's constant-size frees: from each cut, along every path to the next cut, a call to `free` whose
+    """The constant-size frees: from each cut, along every path to the next cut, a call to `free` whose
     size `a3` is a constant and whose pointer `a1` holds a `Vec`'s buffer pointer, loaded from the slot `sp + C` (in
     the walk, or by the cut's equation `R .xN = M.getMem (B C)`), needs the cut to pin that `Vec`'s capacity word
     `sp + C - 8` (`getMem (B C-8) = ...`): a representation alone leaves it existential. A constant-size free whose
@@ -652,7 +654,8 @@ def selftest():
     # --frees: a constant-size free of a buffer whose pointer the cut ties to a slot needs that `Vec`'s capacity pinned,
     # also when the size is constant on one path into the call only
     prog = [L(0), setr(2, sp(-0x40)), L(1), 'LinstrR.Lcond (Expr.reg (Reg.x10)) 4,', L(2),
-            setr(13, '(Expr.imm 0x28#64)'), L(3), 'LinstrR.Lgoto 5,', L(4), load(13, sp(0x8)), L(5), setr(11, reg(22)), L(6), call % 'deallocate', L(7),
+            setr(13, '(Expr.imm 0x28#64)'), L(3), 'LinstrR.Lgoto 5,', L(4), load(13, sp(0x8)), L(5), setr(11, reg(22)),
+            L(6), call % 'deallocate', L(7),
             setr(2, sp(0x40)), L(8), 'LinstrR.Lret']
     SPELL['base'] = ['sl sp']
     cut = 'r .x22 = M.getMem (sl sp 0x10) ∧ FormAtH M (sl sp 0x8) f bs'

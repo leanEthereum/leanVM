@@ -1,10 +1,10 @@
 /-
   Rv64mc.Proof.BytecodeNew.Group.GEnds
 
-  **The grouping loop's two ends** in `Bytecode::new`: the entry (labels 498 to 507, `gentry_ok`) from the pilot's sort
-  loop's exit (`Ex`) to the loop's head with `members` empty (`GSt` at 0), and the drop of the sorted pairs (labels 562
-  to 576, `gfree_ok`) from the last pair grouped to `Cut.GrpOut`, `HoleList::deallocate` exact, the trace completed by
-  `opsF` and recast as the block's (`gOps_full`, from `groupOpsP_eq`).
+  **The grouping loop's two ends** in `Bytecode::new`: the entry (labels 498 to 507, `gentry_ok`) from the sort loop's
+  exit (`BytecodeNew.Ex`) to the loop's head with `members` empty (`GSt` at 0), and the drop of the sorted pairs (labels
+  562 to 576, `gfree_ok`) from the last pair grouped to `Cut.GrpOut`, `HoleList::deallocate` exact, the trace completed
+  by `opsF` and recast as the block's (`gOps_full`, from `groupOpsP_eq`).
 
   ## Main results
 
@@ -137,7 +137,7 @@ theorem slots_keep20 {sp res base bp : Word} {ws : List Word} {ib : Nat} {M M' :
   · rw [← h38]; exact hk 0x38 (by norm_num) (by norm_num)
   · rw [← h58]; exact hk 0x58 (by norm_num) (by norm_num)
 
--- measured 332k (`#count_heartbeats`, `Elab.async false`): one run with `deallocate`
+-- one run with `deallocate`
 set_option maxHeartbeats 500000 in
 set_option rv_sym.heap true in
 /-- **The drop of the sorted pairs** (labels 562 to 576), after the last pair grouped: `deallocate` of the pairs

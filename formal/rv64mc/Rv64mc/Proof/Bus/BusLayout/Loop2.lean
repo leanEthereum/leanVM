@@ -1,7 +1,7 @@
 /-
   Rv64mc.Proof.Bus.BusLayout.Loop2
 
-  **`bus_layout`'s placements** (wave B2), labels 91 to 100: the loop writing `Placement { variables: sizes[t],
+  **`bus_layout`'s placements**, labels 91 to 100: the loop writing `Placement { variables: sizes[t],
   index: offsets[t] }` at `P + 16 t`, by `Total.loop` on the placements left; then, the offsets' buffer being
   nonempty, to its free.
 
@@ -15,7 +15,7 @@ import Rv64mc.Proof.Bus.BusLayout.Place
 namespace Rv64mc.Proof.Bus.BusLayout
 
 open RiscvZkvm.Rv64 Lprog Lprog.RiscV Rv64mc.Heap Rv64mc.Heap.Llff Rv64mc.Proof.Heap Rv64mc.Proof.Shared
-open Rv64mc.Proof.Bus.Pending Rv64mc.Proof.Shared.Contracts
+open Rv64mc.Proof.Bus.CalleeContracts Rv64mc.Proof.Shared.Contracts
 open LeanVM.Protocol.Verifier
 open Rv64mc.Gen.Verifier.Bus.BusLayout (Link tmpl)
 

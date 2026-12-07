@@ -1,7 +1,7 @@
 /-
   Rv64mc.Proof.Bus.VerifyBusBalance.Front
 
-  **Part B1 of `verify_bus_balance`** (wave B2), labels 0 to 64: from the entry (`Vx`), the prologue, the three
+  **Part B1 of `verify_bus_balance`**, labels 0 to 64: from the entry (`Vx`), the prologue, the three
   `bus_layout` calls (push and pull over the framework's sizes `[0, log_memory, log_bytecode]` at `sp + 0x200`, count
   over none), then the push depth's checks: to `Bits` (label 98), or `ErrOut` (label 186) where the depth is 64 or
   more. A callee's stop is the function's (`stop_room`, within `layoutsP`, `vbbP`'s first terms). `front_grd`

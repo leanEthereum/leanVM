@@ -1,7 +1,7 @@
 /-
   Rv64mc.Proof.Bus.VerifyBusBalance.BfInExit
 
-  **Part B33's exit** (wave B2, labels 3007 to 3013): from `Fe`, the block's form built, to `AsForm` at 3014, before
+  **Part B33's exit** (labels 3007 to 3013): from `Fe`, the block's form built, to `AsForm` at 3014, before
   the `set x1` of `forms[owner][side].add_scaled(&block_form, selector)`. The target's header is in its row's buffer
   (`formVecs_modify`); the block's form at `sp + 0x520` is `blockFormRust` (`partialForm_all`), its blocks apart from
   the target's; the chain charged in full (`restP_all`), the top within `asX`.

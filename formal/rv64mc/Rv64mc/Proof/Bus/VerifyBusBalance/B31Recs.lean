@@ -1,7 +1,7 @@
 /-
   Rv64mc.Proof.Bus.VerifyBusBalance.B31Recs
 
-  **Part B31 of `verify_bus_balance`, its last run and the part** (wave B2), labels 2748 to 2797: the stores of the
+  **Part B31 of `verify_bus_balance`, its last run and the part**, labels 2748 to 2797: the stores of the
   three side records (each side's blocks, layout, weights and `beta`; the count side's weights `[1]` from the static
   data at `d_c16`), the tables' pointer and `ALLOC`, to `SInv 0`; then the part from `Chkd`, its five runs composed.
 

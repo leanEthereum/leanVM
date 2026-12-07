@@ -1,24 +1,14 @@
 /-
   Rv64mc.Proof.Layout.AddScaledVals
 
-  The values `Form::add_scaled` keeps in memory (`AddScaledF`), apart from its runs. `self` holds the terms `acc`
-  (`SelfV`): `Spec.Layout.FormIn` in `[lo, NEXT)` with, for each term (`Sep`), its monomial's indices below `2^64`
-  and its monomial's words apart from `self`'s header and from the terms' buffer, which `add_scaled` writes. A term
-  moves with its five words and its monomial's words (`termIn_copy`); `self`'s value is kept by whatever keeps the
-  words below `NEXT` and its header (`selfV_keep`), moved to a new buffer (`selfV_reloc`), and its coefficient
-  added (`selfV_coef`) or a term inserted in a gap (`gapV_move`, `selfV_store`) as `Model.addTermRust` does
-  (`addTerm_eq_set`, `addTerm_eq_insert`).
-
-  ## Main definitions
-
-  * `Sep`, `SelfV`, `GapV`, `CloneV`
+  Facts for `Form::add_scaled`'s proof: the search over the monomials is the Model's over the terms
+  (`partitionPoint_map`), and `memcmp`'s sign-extended result is zero exactly on equal monomials (`memcmpVal_self`,
+  `memcmpVal_ne`, `bytes_iff`).
 
   ## Main results
 
-  * `termIn_copy`, `formIn_mono`, `selfV_keep`, `selfV_coef`, `selfV_reloc`, `gapV_of_selfV`, `gapV_move`,
-    `selfV_store`, `cloneV_of`, `cloneV_move`
-  * `memcmpVal_ne`, `bytes_iff`, `cmp_iff`: `memcmp`'s sign-extended result is zero exactly on equal monomials
-  * `partitionPoint_map`: the search over the monomials is the Model's over the terms
+  * `predAt_map`, `partitionLoop_map`, `partitionPoint_map`
+  * `memcmpVal_self`, `memcmpVal_ne`, `bytes_iff`
 -/
 
 import Rv64mc.Proof.Layout.AddScaledSearchF

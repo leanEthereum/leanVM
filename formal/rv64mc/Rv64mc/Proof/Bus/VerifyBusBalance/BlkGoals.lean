@@ -1,7 +1,7 @@
 /-
   Rv64mc.Proof.Bus.VerifyBusBalance.BlkGoals
 
-  **Part B37's first run as `total_of_parts`' goal** (wave B2): `Vx.b37a` instantiates `GoalB37a`.
+  **Part B37's first run as `total_of_parts`' goal**: `Vx.b37a` instantiates `GoalB37a`.
 
   ## Main results
 

@@ -1,19 +1,16 @@
 /-
   Rv64mc.Proof.Whir.Closure1.Cuts
 
-  **The cut predicates of `verify_stacked_opening`'s closure 1, `evaluate_basis`** (`StackWeight::evaluate` inlined;
-  the map `notes/maps/closure1.md`, section 5), at the program counters where its parts (`Parts.lean`)
-  meet: the entry C0 (label 0), the claims' loop head CL (59) at claim `k`, and the weights done CT (149). The
-  executor's pc is twice the label.
+  **The cut predicates of `verify_stacked_opening`'s closure 1, `evaluate_basis`** (`StackWeight::evaluate` inlined), at
+  the program counters where its parts (`Parts.lean`) meet: the entry C0 (label 0), the claims' loop head CL (59) at
+  claim `k`, and the weights done CT (149). The executor's pc is twice the label.
 
-  Each cut names the frame's words and the registers the next part reads (the map's section 4 lists the liveness
-  pass), the inputs kept from the entry (`Kp`: the closure's environment, the claims, `scales`, the point), the
-  weights' buffer (`Wb`: `16 n` bytes for `n` claims, its first `k` words the Model's weights), the ghost allocator
-  with the buffer's block and the top's bound `τ + allocP (16 n)` (`Hp`, `closure1P`'s first term: every callee of the
-  loop is scoped and returns at the bound it was entered at), and the Model's state: the weights of the first `k`
-  claims (`wsOf`, `basisRust`'s `mapM` on a prefix).
-
-  `fuzz_c1.py` (`contracts/closure1_cuts.py`) checks the Python twin of each at every visit.
+  Each cut names the frame's words and the registers the next part reads, the inputs kept from the entry (`Kp`: the
+  closure's environment, the claims, `scales`, the point), the weights' buffer (`Wb`: `16 n` bytes for `n` claims, its
+  first `k` words the Model's weights), the ghost allocator with the buffer's block and the top's bound
+  `τ + allocP (16 n)` (`Hp`, `closure1P`'s first term: every callee of the loop is scoped and returns at the bound it
+  was entered at), and the Model's state: the weights of the first `k` claims (`wsOf`, `basisRust`'s `mapM` on a
+  prefix).
 
   ## Main definitions
 

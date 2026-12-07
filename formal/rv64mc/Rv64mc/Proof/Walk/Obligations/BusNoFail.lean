@@ -1,8 +1,8 @@
 /-
   Rv64mc.Proof.Walk.Obligations.BusNoFail
 
-  **B's Rust-only obligations, closed** (`Bus/Obligations/Defs.lean`): on a layout `build_layout` made and a bytecode
-  `Bytecode::new` made, `verify_bus_balance` does not panic from a transcript with no ground, and the facts
+  **The bus's Rust-only obligations, closed** (`Bus/Obligations/Defs.lean`): on a layout `build_layout` made and a
+  bytecode `Bytecode::new` made, `verify_bus_balance` does not panic from a transcript with no ground, and the facts
   `table_sumcheck` and `Bytecode::evaluate` need hold. A `BoolVerdict` fact only: it imports no completeness module
   (`Rv64mc/Model/Complete`); the sumcheck's `Returns` fact and the push side's depth are `LayoutColumns.lean`'s, the
   steps that leave no ground `Ground.lean`'s.

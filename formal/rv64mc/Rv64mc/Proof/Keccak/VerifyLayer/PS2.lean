@@ -3,8 +3,7 @@
 
   **V-S of `verify_layer`, a segment's product** (`GS2`, labels 361 to 420): `iota += weight · Σ`, the product by
   three `clmul`s and the inlined reduction; to the next segment's head, or past the segments where the count is spent.
-  The transcript is kept across the callees by T's announced `TranscriptAtH.keep` (`TrKeepT`, a hypothesis until it
-  lands).
+  The transcript is kept across the callees by `TranscriptAtH.keep` (`TrKeepT`).
 
   ## Main results
 
@@ -18,7 +17,7 @@ import Rv64mc.Proof.Shared.Lemmas.Exec
 namespace Rv64mc.Proof.Keccak.VerifyLayer
 
 open RiscvZkvm.Rv64 Lprog Lprog.RiscV LeanVM.Parameters LeanVM.Protocol.Verifier Rv64mc.Heap Rv64mc.Heap.Llff
-open Rv64mc.Proof.Shared Rv64mc.Proof.Keccak.Pending
+open Rv64mc.Proof.Shared Rv64mc.Proof.Keccak.CalleeContracts
 
 /-- **`iota`, one more segment**: the segment's kernel entry times its sum of selected weights. -/
 theorem iotaAcc_succ (V : Ent) {seg : Nat} (h : seg < (Model.eqKernelRust (V.c.point.drop V.pb)).length) :

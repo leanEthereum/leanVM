@@ -1,7 +1,7 @@
 /-
   Rv64mc.Proof.Heap.Step
 
-  **The inlined allocator steps**, shared by every machine proof of the faithful image. The image inlines
+  **The inlined allocator steps**, shared by every machine proof of the image. The image inlines
   `GlobalAlloc::alloc` and `dealloc` everywhere: a call site calls `HoleList::allocate_first_fit` or
   `HoleList::deallocate` itself and updates `used` in its own code. This module takes the callee's contract post as
   it is stated (`AffPost`, `DeallocPost`) and the caller's `used` store, and gives the ghost allocator after them.

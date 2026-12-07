@@ -2,7 +2,7 @@
   Rv64mc.Proof.Transcript.NextScalar
 
   **`verifier::transcript::Transcript::next_scalar` keeps its contract** (`NextScalarC`,
-  `Shared/Contracts/Transcript.lean`) on any program holding its faithful template (74 instructions at `0x80010670`,
+  `Shared/Contracts/Transcript.lean`) on any program holding its template (74 instructions at `0x80010670`,
   a frame of 48 bytes), from `Sponge::duplex`'s (`DuplexC`) and `panic_fmt`'s (`AbortsH`): the entry's facts as
   numbers (`Fx`, from `TranscPre` and the slot's), the entry to the cut at label 31 (`entry_ok`, `Entry.lean`), the push
   and the return (`push_ok`, `Push.lean`). `absorb`'s bounds check is never reached: the queue has room at the cut.

@@ -1,15 +1,13 @@
 /-
   Rv64mc.Proof.Keccak.VerifyLayer.Fail
 
-  **`vlFail` is a failure of the Model** (review of K2's statements, round 2, R2-1): `VerifyLayerC`'s exact stop
+  **`vlFail` is a failure of the Model**: `VerifyLayerC`'s exact stop
   `a0 = 2 ∧ (¬ Room ∨ vlFail)` turns into `Model.verifyLayerRust`'s `none`, and its `some` post implies `¬ vlFail`.
-  Kernel-checked in the review (`wk2s/r2/R2.lean`), moved here.
 
   ## Main results
 
   * `vlFail_none`
   * `not_vlFail`, `verifyLayer_ground0`: no panic where the sponge holds no ground, and none left after a layer
-    (review of `VerifyKeccakC`, M1)
 -/
 
 import Rv64mc.Proof.Keccak.VerifyLayer.Defs

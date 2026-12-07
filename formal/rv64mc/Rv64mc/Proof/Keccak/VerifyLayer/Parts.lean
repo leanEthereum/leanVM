@@ -1,17 +1,17 @@
 /-
   Rv64mc.Proof.Keccak.VerifyLayer.Parts
 
-  **The parts of `verify_layer`'s proof as statements** (C1's discipline: each a `def …Goal : Prop`, proved later
-  as a theorem of that type), and **`total_of_parts`**: `VerifyLayerC` from them. The parts follow
-  `notes/maps/verify-layer.md`'s section 5 between the cuts of `Cuts.lean`; each is in the continuation
+  **The parts of `verify_layer`'s proof as statements** (each a `def …Goal : Prop`, proved as a theorem of that
+  type), and **`total_of_parts`**: `VerifyLayerC` from them. The parts lie between the cuts of `Cuts.lean`; each is
+  in the continuation
   form of the drop and `Bytecode::new` proofs: from its cut, given that every cut it reaches is total, its own label
   is total. Instruction `2 N` of the template's body is label `N`.
 
   `Ok V L need` bundles what every part may use: the template at `V.i` with its link `L`, the callees' contracts
   (`Callees`), the image's allocator, the static data the code reads (`VlDataAt`, `Data.lean`), the entry's `HoldsTH`
-  precondition and the contract's two continuations (the return, `hk`; the stop, `hstop`, T's exact stop). The stops
+  precondition and the contract's two continuations (the return, `hk`; the stop, `hstop`, the exact stop). The stops
   of the parts (the allocations' failures at labels 695 and 1230, a callee's `HeapStop`, and a transcript callee's
-  panic, which `vlFail` collects) go to `hstop`; every panic stub is unreachable under `VlPre` (the map's section 6).
+  panic, which `vlFail` collects) go to `hstop`; every panic stub is unreachable under `VlPre`.
 
   ## Main definitions
 
@@ -39,7 +39,7 @@ import Rv64mc.Gen.Link.Verifier.Keccak
 namespace Rv64mc.Proof.Keccak.VerifyLayer
 
 open RiscvZkvm.Rv64 Lprog Lprog.RiscV LeanVM.Parameters LeanVM.Protocol.Verifier Rv64mc.Heap Rv64mc.Heap.Llff
-open Rv64mc.Proof.Shared Rv64mc.Proof.Keccak.Pending
+open Rv64mc.Proof.Shared Rv64mc.Proof.Keccak.CalleeContracts
 open Rv64mc.Gen.Verifier.Keccak.VerifyLayer (Link tmpl)
 
 /-- **The callees' contracts**, each at some stack need that fits below the frame (`0x4e0` bytes) within `need`. -/

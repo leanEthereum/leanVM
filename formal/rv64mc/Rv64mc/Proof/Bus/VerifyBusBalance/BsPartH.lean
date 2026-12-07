@@ -1,7 +1,7 @@
 /-
   Rv64mc.Proof.Bus.VerifyBusBalance.BsPartH
 
-  **Part B26 of `verify_bus_balance`** (wave B2), labels 2293 to 2354 and B40's 3523 to 3537: from `Cl` (2293),
+  **Part B26 of `verify_bus_balance`**, labels 2293 to 2354 and B40's 3523 to 3537: from `Cl` (2293),
   `memory_index`, `bytecode_index`, `bytecode_share`, the bytecode sumcheck and `bytecode_value`, to `Bs` (2403), or
   to the claims' `Err` cuts `E57` (2357, the sumcheck's), `E60` (2360, the share's) and `E62` (2362, the value's,
   after the sumcheck's point is freed). `GoalB26`'s shape, given the four `None`s in the static data.

@@ -1,7 +1,7 @@
 /-
   Rv64mc.Proof.Bus.VerifyBusBalance.Layer
 
-  **Part B10 of `verify_bus_balance`** (wave B2), labels 686 to 765: a GKR layer's combiner, its point's equalities
+  **Part B10 of `verify_bus_balance`**, labels 686 to 765: a GKR layer's combiner, its point's equalities
   and its sumcheck, from `GInv` to `Sc` (label 766) or `ErrL` (label 2355).
 
   ## Main definitions

@@ -1,7 +1,7 @@
 /-
   Rv64mc.Proof.Bus.VerifyBusBalance.FailSplit
 
-  **`verify_bus_balance`'s panic split by where the code checks it** (wave B2, cut amendment): once the bytecode
+  **`verify_bus_balance`'s panic split by where the code checks it**: once the bytecode
   checks have passed and both fingerprints exist, `VerifyBusBalanceFail` is one of the early checks (`EarlyFail`:
   the point's slices at 2123 and 2128, `memory[column]` in `try_map`, `Bytecode::evaluate`) or a side's
   (`SideFailAt`); a side's is its head's (`SideHeadFail`: the selectors and `known`), a block's (`BlockFail`) or

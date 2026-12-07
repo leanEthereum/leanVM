@@ -3,10 +3,10 @@
 
   **Helpers for the executor** (`rv_symTH`) that more than one proof needs.
 
-  From wave F1's `clmul` probe, for straight-line arithmetic:
+  For straight-line arithmetic:
 
-  * `getMem_data`: a word of `env.data` read through any memory where `env.Static` holds (the executor reads constant
-    tables only through the legacy `DataRef.Words`, so over `EnvH` a table's load is left as `M.getMem a`);
+  * `getMem_data`: a word of `env.data` read through any memory where `env.Static` holds (over `EnvH` the executor
+    leaves a constant table's load as `M.getMem a`);
   * `total_upd`: a register of a mid-run state given a value proved equal to the one it holds. Stopping the
     executor at a program counter (`rv_symTH hp stop [pc]`) and naming a register's value by its Model form (a bit
     reversal as `reverse`, a product as `Model.clmulLow`) keeps the rest of the run's terms small: an O3 schedule that
@@ -18,7 +18,7 @@
     frame, which the executor leaves unfolded as `∀ a, ¬ W a → …`, is folded back for `rv_frameTH` by
     `have f : FrameW _ _ _ := h`.)
 
-  From wave T1:
+  For long bodies and slow side goals:
 
   * `hide`: facts packed as `True → P` while the executor runs, out of its `omega`, which reads every fact of the
     context in each of its side goals.

@@ -1,7 +1,7 @@
 /-
   Rv64mc.Proof.Bus.TryMap.Nz1
 
-  **`try_map` with closure 1, from label 27 (pc 54) to label 51 (pc 102)** (wave B1b): a nonempty `memory_low`; column
+  **`try_map` with closure 1, from label 27 (pc 54) to label 51 (pc 102)**: a nonempty `memory_low`; column
   0's low limb saved at `sp + 8`, the first copy (`allocate_first_fit`, `halt` on `Err`, `used` raised, `memcpy`),
   then `nz2_of`.
 -/

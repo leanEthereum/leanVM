@@ -1,7 +1,7 @@
 /-
   Rv64mc.Proof.Bus.VerifyBusBalance.Children
 
-  **Part B11 of `verify_bus_balance`, the first child** (wave B2), labels 766 to 850: the equalities' and `x`'s
+  **Part B11 of `verify_bus_balance`, the first child**, labels 766 to 850: the equalities' and `x`'s
   pointers and the claim spilled, `next_scalars(sp + 0x3c0, tr, 2^step)`, to `Ch1` (label 851) or `ErrL` (2603) on
   its `Err` (`StreamExhausted`). The exits at 786 (a capacity of `2^64 - 2`) and 831 (an error word of `2^64 - 1`)
   are dead: `next_scalars`' capacity is `collectCap (2^step) = 4`, its error word `StreamExhausted`.

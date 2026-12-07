@@ -1,11 +1,11 @@
 /-
   Rv64mc.Proof.Bus.Framework.Second
 
-  **`verify_bus_balance`'s closure 2: the second `dot`** (wave B2), labels 53 to 86: `weights[..5]`'s bound
+  **`verify_bus_balance`'s closure 2: the second `dot`**, labels 53 to 86: `weights[..5]`'s bound
   (`slice_index_fail` below five elements, where the Model's second `dot` fails), `memory`'s bounds
   (`panic_bounds_check` below two elements, which `Pre` excludes),
   `[GEN, memory_index, memory_count, memory[0], memory[1]]` stored at `sp + 0x30`,
-  `dot(&weights[..5], ..)` (F's `DotC`), to `third`.
+  `dot(&weights[..5], ..)` (`DotC`), to `third`.
 
   ## Main results
 
@@ -17,7 +17,7 @@ import Rv64mc.Proof.Bus.Framework.Third
 namespace Rv64mc.Proof.Bus.Framework
 
 open RiscvZkvm.Rv64 Lprog Lprog.RiscV Rv64mc.Heap Rv64mc.Heap.Llff Rv64mc.Proof.Heap Rv64mc.Proof.Shared
-open Rv64mc.Proof.Bus.Pending Rv64mc.Proof.Shared.Contracts
+open Rv64mc.Proof.Bus.CalleeContracts Rv64mc.Proof.Shared.Contracts
 open LeanVM.Parameters LeanVM.Protocol.Verifier
 open Rv64mc.Gen.Verifier.Bus.VerifyBusBalance.Closure2 (Link tmpl)
 

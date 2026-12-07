@@ -1,7 +1,7 @@
 /-
   Rv64mc.Proof.Bus.FromElemForms.Basic
 
-  **`from_elem::<Vec<Form>>`: the state between its parts** (wave B2). The run saves thirteen registers in its 240
+  **`from_elem::<Vec<Form>>`: the state between its parts**. The run saves thirteen registers in its 240
   bytes of frame (`mem0`); for `n ≠ 0` it allocates the rows' buffer `B` (`24 n` bytes, `allocate_first_fit` into
   `sp + 0x70`), clones the element into the first `n - 1` rows (a buffer of `k` empty forms each, none for `k = 0`)
   and moves it into the last; for `n = 0` it frees the element's blocks. `Mm` is the memory between the parts of the
@@ -26,7 +26,7 @@ import Rv64mc.Gen.Tmpl.Alloc.Vec.SpecFromElem.VecForm.AsSpecFromElem.FromElemGlo
 namespace Rv64mc.Proof.Bus.FromElemForms
 
 open RiscvZkvm.Rv64 Lprog Lprog.RiscV Rv64mc.Heap Rv64mc.Heap.Llff Rv64mc.Proof.Heap Rv64mc.Proof.Shared
-open Rv64mc.Proof.Bus.Pending
+open Rv64mc.Proof.Bus.CalleeContracts
 open LeanVM.Protocol.Verifier
 open Rv64mc.Proof.Alloc.AllocateFirstFit (AffSpecT)
 open Rv64mc.Proof.Alloc.Deallocate (DeallocSpecTC)

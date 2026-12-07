@@ -1,5 +1,5 @@
-# The types whose layouts `scripts/type-layouts.sh` writes to Rv64mc/GenF/Layouts.lean (namespace
-# Rv64mc.GenF.Layouts), for the faithful guest (guest/, crates/verifier itself).
+# The types whose layouts `scripts/type-layouts.sh` writes to Rv64mc/Gen/Layouts.lean (namespace
+# Rv64mc.Gen.Layouts), for the guest (guest/, crates/verifier itself).
 #
 #   dump NAME MODULE TYPE   the layout rustc computes for TYPE, as written in MODULE (a file of the verifier,
 #                           `main` for the guest's own), read from `#[rustc_dump_layout(debug)]`: size, alignment,

@@ -1,7 +1,7 @@
 /-
   Rv64mc.Proof.Bus.VerifyBusBalance.B31Base
 
-  **What part B31 of `verify_bus_balance` carries between its runs** (wave B2), labels 2668 to 2796: from `Chkd`,
+  **What part B31 of `verify_bus_balance` carries between its runs**, labels 2668 to 2796: from `Chkd`,
   the fingerprints of the push and pull sides (closure 2 twice, the pull side's `pc` from `pow`), the empty totals,
   `forms = vec![vec![Form::default(); 3]; tables.len()]` (`from_elem` twice) and the sides' records, to `SInv 0`.
   Each run ends after a call; its state is `Chkd`'s at the part's entry (`Gh.h`, at `mC`) and a memory agreeing with

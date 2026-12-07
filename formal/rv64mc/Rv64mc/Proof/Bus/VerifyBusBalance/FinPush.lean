@@ -1,15 +1,18 @@
 /-
   Rv64mc.Proof.Bus.VerifyBusBalance.FinPush
 
-  **Part B24 of `verify_bus_balance`, its last run** (wave B2), labels 2171 to 2196 with 2206, 2207: from `N3`,
-  `memory_final` pushed into the sponge's queue (never full after the reset, so the edge to 3590 is refuted), and
-  `bytecode_final = next_scalar()` (`NextScalarC`): to `Fin` at 2208, or its `Err` copied into the slot and to `E66`
-  at 2366.
+  **Part B24 of `verify_bus_balance`, `memory_final`'s push**, labels 2171 to 2184: from `N3`, `memory_final` pushed
+  into the sponge's queue (never full after the reset, so the edge to 3590 is refuted), to `N4` at 2185; and `Fin`
+  from its parts.
+
+  ## Main definitions
+
+  * `N4`: the cut at label 2185
 
   ## Main results
 
-  * `fin_model`, `Vx.fin_mk`, `Vx.e66n_mk`
-  * `q4a`, `q4b`: the runs
+  * `fin_model`, `Vx.fin_mk`
+  * `q4a`: the run
 -/
 
 import Rv64mc.Proof.Bus.VerifyBusBalance.FinDup

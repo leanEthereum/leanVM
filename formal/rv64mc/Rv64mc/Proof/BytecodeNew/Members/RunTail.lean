@@ -24,7 +24,7 @@ open Rv64mc.Gen.Verifier.Bytecode.Bytecode.New (Link tmpl)
 def dregs (heap : Nat) (ptr size : Word) (r : Reg) : Word :=
   if r = .x10 then BitVec.ofNat 64 heap + 8#64 else if r = .x11 then ptr else if r = .x12 then 8#64 else size
 
-/-- **`deallocate`'s corrected precondition** at a free of block `b` in use, for the arguments `dregs`. -/
+/-- **`deallocate`'s guarded precondition** at a free of block `b` in use, for the arguments `dregs`. -/
 theorem deallocPre_simple {env : EnvH} {M : MachineState} {g : LHeap} {lv : List Hole} {b : Hole} {ptr size : Word}
     (hae : env.alloc = AllocEnv.image) (hA : AllocAt env.alloc M g lv) (hb : b ∈ lv) (hptr : ptr.toNat = b.addr)
     (hs : alignSize size.toNat = b.size) :

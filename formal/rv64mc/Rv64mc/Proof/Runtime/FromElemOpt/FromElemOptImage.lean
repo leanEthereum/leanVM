@@ -1,7 +1,7 @@
 /-
   Rv64mc.Proof.Runtime.FromElemOpt.FromElemOptImage
 
-  **`<Option<E> as SpecFromElem>::from_elem` of the faithful image meets `FromElemOptEC`** (`total_image`), on the
+  **`<Option<E> as SpecFromElem>::from_elem` of the image meets `FromElemOptEC`** (`total_image`), on the
   image's allocator, from the word of static data the code loads its capacity bound `isize::MAX / 24` from;
   `allocate_first_fit`, `halt` and `capacity_overflow` are the image's.
 
@@ -20,7 +20,7 @@ namespace Rv64mc.Proof.Runtime.FromElemOpt
 
 open RiscvZkvm.Rv64 Lprog Lprog.RiscV MachineChecked.RiscV.Lift Rv64mc.Heap
 
-/-- **`vec![o; n]` of the faithful image meets `FromElemOptEC`**, on the image's allocator, with the capacity bound
+/-- **`vec![o; n]` of the image meets `FromElemOptEC`**, on the image's allocator, with the capacity bound
 in the static data, for every `need` at least its 80 bytes. -/
 theorem total_image (env : EnvH) (hae : env.alloc = AllocEnv.image)
     (hdat : (0xa0000388#64, 0x0555555555555555#64) ∈ env.data) {need : Nat}

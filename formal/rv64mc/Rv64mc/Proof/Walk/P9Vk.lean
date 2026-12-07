@@ -111,7 +111,7 @@ theorem s863_of9 (hO : Ok V L need) {v : Cut.V} {k : Cut.Bk} {lv : List Hole} {r
   have etA : Cut.tA V.R0 = V.sp + 248#64 := hO.sl_eq 248
   have hf' : FrameW (WS V lv (VkOut regs M)) M M' := fun a ha => hf a (by unfold HeapW; rw [e2]; exact ha)
   have hout : ∀ a, VkOut regs M a → O9 V.sp a := fun a ha => by
-    unfold VkOut Rv64mc.Proof.Keccak.Pending.TrOut at ha
+    unfold VkOut Rv64mc.Proof.Keccak.CalleeContracts.TrOut at ha
     rw [e10, e11, e1048, e248] at ha
     simp only [Gen.Layouts.ResultKeccakOpenings.byteSize, Gen.Layouts.Transcript.byteSize] at ha
     unfold O9; omega
@@ -119,7 +119,7 @@ theorem s863_of9 (hO : Ok V L need) {v : Cut.V} {k : Cut.Bk} {lv : List Hole} {r
       M'.getMem (Cut.sl V.R0 o) = M.getMem (Cut.sl V.R0 o) := fun o h1 h3 => by
     rw [hO.sl_eq]
     refine hf' _ (hO.mw_frame (by rw [hO.sl_toNat (by omega)]; omega) fun ho => ?_)
-    unfold VkOut Rv64mc.Proof.Keccak.Pending.TrOut at ho
+    unfold VkOut Rv64mc.Proof.Keccak.CalleeContracts.TrOut at ho
     rw [e10, e11, e1048, e248, hO.sl_toNat (by omega)] at ho
     simp only [Gen.Layouts.ResultKeccakOpenings.byteSize, Gen.Layouts.Transcript.byteSize] at ho
     omega

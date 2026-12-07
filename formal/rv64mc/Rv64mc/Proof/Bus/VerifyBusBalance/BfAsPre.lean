@@ -1,7 +1,7 @@
 /-
   Rv64mc.Proof.Bus.VerifyBusBalance.BfAsPre
 
-  **Part B34 of `verify_bus_balance`, after the call** (wave B2), labels 3016 to 3033 and 3153 to 3155: from `Ac`,
+  **Part B34 of `verify_bus_balance`, after the call**, labels 3016 to 3033 and 3153 to 3155: from `Ac`,
   `tables[owner]` (3018, a panic at 3579 past the tables), `point[..log_rows]` (3021, a panic at 3492 past the point),
   then the loop's head at 3034 or, with `log_rows = 0`, `Pw` through 3153.
 

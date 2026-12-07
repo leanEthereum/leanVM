@@ -1,7 +1,7 @@
 /-
   Rv64mc.Proof.Bus.VerifyBusBalance.SideAcc
 
-  **Part B37 of `verify_bus_balance`, its first run** (wave B2), labels 3313 to 3319: from `BOut`, the block loop's
+  **Part B37 of `verify_bus_balance`, its first run**, labels 3313 to 3319: from `BOut`, the block loop's
   partial total added to `known` at `sp + 0x108`, `sp + 0x100`, the table selectors' length loaded into `x11`; to the
   local cut `Sum` at 3320, where B32's skip edge meets it.
 

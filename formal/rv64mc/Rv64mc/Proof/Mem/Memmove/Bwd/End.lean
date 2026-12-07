@@ -5,8 +5,7 @@
   source's bytes from `jw % 8` up to the next source doubleword into the scratch doubleword from byte `o` on
   (`endB_ok`, from program counter 288: a byte, `byteB_ok` at its store 501, a halfword, `halfB_ok` at its store 515,
   and a word, `Tail.lean`'s `endBit2B_ok` and `endWordB_ok`, as the bits of `8 - o` say), then `Tail.lean`'s
-  `lastB_ok`. The legacy proof's `endB_ok` (`Proof/Runtime/MemmoveBwdT.lean`), cut at the scratch doubleword's
-  stores, which `slot_store` steps.
+  `lastB_ok`. The parts are cut at the scratch doubleword's stores, which `slot_store` steps.
 
   ## Main results
 

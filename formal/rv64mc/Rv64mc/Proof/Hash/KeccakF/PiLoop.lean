@@ -1,9 +1,9 @@
 /-
   Rv64mc.Proof.Hash.KeccakF.PiLoop
 
-  `keccak_f`'s `π` loop (labels 193 to 210): lane `j` of θ rotated by `ρ j` (the legacy `rot_reg`, the table's word
+  `keccak_f`'s `π` loop (labels 193 to 210): lane `j` of θ rotated by `ρ j` (`rot_reg`, the table's word
   by `Tables.rho_word`) and stored at the array's entry `π j` (`Tables.pi_word`), by `Total.loop` with the lanes
-  left; at the exit every entry is written (`chiIn_of`, the legacy `piR_getD`).
+  left; at the exit every entry is written (`chiIn_of`, by `piR_getD`).
 
   ## Main results
 

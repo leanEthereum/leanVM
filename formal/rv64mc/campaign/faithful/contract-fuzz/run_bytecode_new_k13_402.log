@@ -1,2 +1,0 @@
-new 2 seed 402 kmax 13 [('err', 1), ('ok room', 1)] 111s
-  k=13 cases=1 bound=18299768 max-peak-above-tau=1048592 min-slack=17251176 (94.3% of the bound) max-run=107.1s

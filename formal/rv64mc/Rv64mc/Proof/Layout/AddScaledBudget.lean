@@ -1,14 +1,14 @@
 /-
   Rv64mc.Proof.Layout.AddScaledBudget
 
-  **`AddScaledC`'s peak at its allowance** (`waves.md` section 6, the row "the `add_scaled` side loop": 2,000,000 bytes
-  each, geometric growth of each `Form`'s monomial vector, 81 and 258 monomials).
+  **`AddScaledC`'s peak at its allowance** (2,000,000 bytes each for the `add_scaled` side loop, geometric growth of
+  each `Form`'s monomial vector, 81 and 258 monomials).
 
   `addScaledP f g cap` is `growsP 40 cap (|f| + |g|) + monoCost g`. The growth chain from any capacity to `n` terms
   allocates at most `4 · 40 · n + 4 · 40` bytes: after its first step every capacity is at least 4 and doubles, so
   the chain sums to at most twice its last capacity, which is at most `max (2 n) 4` (`growsP_le`). Each clone costs
   at most `8 D + 16` bytes for a monomial at most `D` long (`monoCost_le`). Over atoms `F`, `O`, `D` the peak is at
-  most `160 (F + O) + 160 + O (8 D + 16)` (`addScaledP_le_of`); at the section's shapes it is below 2,000,000
+  most `160 (F + O) + 160 + O (8 D + 16)` (`addScaledP_le_of`); at the side loop's shapes it is below 2,000,000
   (`addScaledP_le`). The capacity needs no bound: a larger capacity only shortens the chain.
 
   ## Main definitions
@@ -26,7 +26,7 @@ namespace Rv64mc.Proof.Layout.AddScaledBudget
 
 open Rv64mc.Heap.Llff LeanVM.Protocol.Verifier Rv64mc.Proof.Shared.Contracts
 
-/-- **The allowance of one `add_scaled` call** in `verify_bus_balance`'s side loop (`waves.md` section 6). -/
+/-- **The allowance of one `add_scaled` call** in `verify_bus_balance`'s side loop. -/
 def asAllow : Nat := 2000000
 
 private theorem alignSize_mul {sz k : Nat} (h8 : 8 ∣ sz) (hsz : 4 ≤ sz) (hk : 4 ≤ k) :
@@ -100,7 +100,7 @@ theorem addScaledP_le_of {f g : Form} {cap F O D : Nat} (hF : f.terms.length ≤
   have h3 : g.terms.length * (8 * D + 16) ≤ O * (8 * D + 16) := Nat.mul_le_mul_right _ hO
   omega
 
-/-- **`AddScaledC`'s peak at the allowance** (`waves.md` section 6): in the side loop of `verify_bus_balance`,
+/-- **`AddScaledC`'s peak at the allowance**: in the side loop of `verify_bus_balance`,
 `self` holds at most 258 terms (a side's block-form terms, `LayoutOkI`), `other` at most 81 (one block's form), and
 every monomial of `other` is at most 2 long (the forms are of degree at most 2); `self`'s capacity `cap` is free,
 since the chain only shortens as it grows. -/

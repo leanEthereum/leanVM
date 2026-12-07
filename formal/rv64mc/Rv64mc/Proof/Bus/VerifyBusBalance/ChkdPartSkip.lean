@@ -1,7 +1,7 @@
 /-
   Rv64mc.Proof.Bus.VerifyBusBalance.ChkdPartSkip
 
-  **Labels 2415 and 2416 of `verify_bus_balance`** (wave B2, part B28): from `Bp`, the transcript's `checked` byte
+  **Labels 2415 and 2416 of `verify_bus_balance`** (part B28): from `Bp`, the transcript's `checked` byte
   read; unchecked, the bytecode checks are skipped to `Chkd` at 2668; checked, on to 2417.
 
   ## Main results

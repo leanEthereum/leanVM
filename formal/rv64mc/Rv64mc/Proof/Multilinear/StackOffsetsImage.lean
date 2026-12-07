@@ -1,7 +1,7 @@
 /-
   Rv64mc.Proof.Multilinear.StackOffsetsImage
 
-  **`verifier::multilinear::stack_offsets` of the faithful image meets `StackOffsetsC`** (`total_image`), on the
+  **`verifier::multilinear::stack_offsets` of the image meets `StackOffsetsC`** (`total_image`), on the
   image's allocator, from the proved contracts at the image of `allocate_first_fit` (`AllocateFirstFit.total_image`),
   `memset` (`Mem.Memset.memsetH_image`) and `halt` (`Alloc.Halt.halt_image`). `panic_bounds_check` is never reached
   (`StackOffsets.Inner`), so its contract is not needed.
@@ -22,7 +22,7 @@ open RiscvZkvm.Rv64 Lprog Lprog.RiscV Rv64mc.Heap Rv64mc.Proof.BytecodeNew
 open Rv64mc.Proof.Shared.Contracts (StackOffsetsC)
 
 open MachineChecked.RiscV.Lift in
-/-- **`stack_offsets` of the faithful image meets `StackOffsetsC`**, on the image's allocator, for every `need` at
+/-- **`stack_offsets` of the image meets `StackOffsetsC`**, on the image's allocator, for every `need` at
 least its own (`Gen.Needs`' 80). -/
 theorem total_image (env : EnvH) (hae : env.alloc = AllocEnv.image) {need : Nat} (hn : 80 ≤ need) :
     StackOffsetsC env (liftProg Gen.fns) Gen.Idx.Verifier.Multilinear.StackOffsets need := by

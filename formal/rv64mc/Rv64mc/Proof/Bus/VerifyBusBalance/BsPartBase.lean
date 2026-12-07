@@ -1,7 +1,7 @@
 /-
   Rv64mc.Proof.Bus.VerifyBusBalance.BsPartBase
 
-  **Part B26 of `verify_bus_balance`, the Model's side** (wave B2): `finRun` taken apart; the Model's `none` and the
+  **Part B26 of `verify_bus_balance`, the Model's side**: `finRun` taken apart; the Model's `none` and the
   absence of a panic where `bytecode_share`, the bytecode sumcheck or `bytecode_value` is `none` (labels 2309, 2328,
   2344); `bvRun` assembled where all three succeed.
 

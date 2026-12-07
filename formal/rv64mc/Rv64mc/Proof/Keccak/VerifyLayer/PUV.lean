@@ -6,7 +6,7 @@
 
   ## Main results
 
-  * `gV_of`: `GV`, from T's announced `TranscriptAtH.keep` (`TrKeepT`, a hypothesis until it lands)
+  * `gV_of`: `GV`, from `TranscriptAtH.keep` (`TrKeepT`)
 -/
 
 import Rv64mc.Proof.Keccak.VerifyLayer.ModelB
@@ -17,7 +17,7 @@ import Rv64mc.TacticH.SymTH
 namespace Rv64mc.Proof.Keccak.VerifyLayer
 
 open RiscvZkvm.Rv64 Lprog Lprog.RiscV LeanVM.Parameters LeanVM.Protocol.Verifier Rv64mc.Heap Rv64mc.Heap.Llff
-open Rv64mc.Proof.Shared Rv64mc.Proof.Keccak.Pending
+open Rv64mc.Proof.Shared Rv64mc.Proof.Keccak.CalleeContracts
 
 
 /-! ## One power stored -/

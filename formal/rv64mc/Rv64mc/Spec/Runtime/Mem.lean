@@ -1,18 +1,12 @@
 /-
   Rv64mc.Spec.Runtime.Mem
 
-  The contracts of the C memory functions the image calls (`memcpy`, `memmove`, `memset`, `memcmp`, each a tail
-  call of `compiler_builtins`' own), on bytes: `getByte`, riscv-zkvm's byte of its doubleword. A function that
-  writes `[dst, dst + n)` may write the doublewords that hold it (`DwordsOf`), and keeps every byte outside it
-  (`ByteFrame`).
-
-  `memcpy` and `memmove` do not keep it: both keep scratch in a stack slot below the stack pointer at entry
-  (`memcpy`'s `load_aligned_partial` assembles a partial word there when the source is not 8-byte aligned against
-  the destination; `memmove` saves `s0` there) and leave it changed (`Table/CopyScratch.lean`). So a copy keeps every
-  byte outside the destination and apart from the stack below the stack pointer (`CopyPost`, `OffStack`), which is
-  all a caller can read afterwards, and its source and destination must lie apart from that stack, the destination
-  also apart from the static data and `NEXT` (`CopyApart`): the caller's objects, at or above its stack pointer or
-  below `NEXT`.
+  The memory the C memory functions the image calls (`memcpy`, `memmove`, `memset`, `memcmp`, each a tail call of
+  `compiler_builtins`' own) touch, on bytes (`getByte`, riscv-zkvm's byte of its doubleword). A function that writes
+  `[dst, dst + n)` may write the doublewords that hold it (`DwordsOf`; for a copy, `CopyOut`). `memcpy` and `memmove`
+  keep scratch in a stack slot below the stack pointer at entry and leave it changed, so a copy keeps only the bytes
+  apart from the stack below the stack pointer (`OffStack`). `memcmp` returns `memcmpVal` of the bytes it reads
+  (`bytesFrom`).
 -/
 
 import Rv64mc.Core.Repr

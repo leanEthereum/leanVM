@@ -2,11 +2,11 @@
   Rv64mc.Proof.Multilinear.PolyEval
 
   **`verifier::multilinear::poly_eval` meets `PolyEvalC`** over any program holding its template, from `clmul`'s
-  `ClmulC`; and at the faithful image (`total_image`).
+  `ClmulC`; and at the image (`total_image`).
 
   The entry runs to the loop's head (label 48), or, on an empty slice, returns zero. The loop walks the coefficients
-  from the last down (`Total.loop` on the index `j`), its invariant `Inv` the legacy proof's Horner value over the
-  coefficients above `j` (`Proof.Multilinear.PolyEval.hor`), the frame and the saved words; each pass multiplies by
+  from the last down (`Total.loop` on the index `j`), its invariant `Inv` the Horner value over the
+  coefficients above `j` (`Proof.Shared.hor`), the frame and the saved words; each pass multiplies by
   the point through three `clmul` calls with `reduce` inlined, closed by `eMul_eq_halves`, `field_norm` and `ac_rfl`.
 
   ## Main definitions
@@ -153,7 +153,7 @@ theorem total {env : EnvH} {p : Lprog (Op Reg) Reg} {i need needC : Nat} {L : Li
   · simp only [MachineState.code_setMem]
 
 open MachineChecked.RiscV.Lift in
-/-- **`poly_eval` of the faithful image meets `PolyEvalC`**, for every `need` at least its own (`Gen.Needs`' 272),
+/-- **`poly_eval` of the image meets `PolyEvalC`**, for every `need` at least its own (`Gen.Needs`' 272),
 given `clmul`'s class mask in `env.data`. -/
 theorem total_image (env : EnvH) (hd : (0xa0000348#64, 0x8888888888888888#64) ∈ env.data) {need : Nat}
     (hn : 272 ≤ need) :

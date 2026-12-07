@@ -1,7 +1,7 @@
 /-
   Rv64mc.Proof.Bus.VerifyBusBalance.ChkdPartKer
 
-  **Labels 2417 to 2422 of `verify_bus_balance`** (wave B2, part B28): checked, from `Bp`, `eq_kernel(slot_point)`
+  **Labels 2417 to 2422 of `verify_bus_balance`** (part B28): checked, from `Bp`, `eq_kernel(slot_point)`
   (`EqKernelC`) into the callees' slot at `sp + 0x3c0`, to `K1` at 2423.
 
   ## Main definitions

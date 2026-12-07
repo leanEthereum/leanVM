@@ -1,7 +1,7 @@
 /-
   Rv64mc.Proof.Keccak.VerifyLayer.ModelB
 
-  **What the parts of `verify_layer` share** (the projected loop's Model steps from V-A's `ModelA`, merged here):
+  **What the parts of `verify_layer` share** (with the projected loop's Model steps):
   `funcAcc_succ`, `projAcc_succ`, `projAcc_47` (one more mask, one more term); `evec_read`, `mu_read` (an element
   of a `Vec<E>` kept since the entry, `mu`'s through the claim); `Ok.fr`, `Ok.slot`, `Ok.blk`, `Ok.ca_lt`,
   `hdr_kept_w` (the entry's facts a part reads); the frame's bounds from `Ok` (`Ok.frame`, `sp_toNat`), a frame
@@ -28,7 +28,7 @@ import Rv64mc.Proof.Keccak.Segments
 namespace Rv64mc.Proof.Keccak.VerifyLayer
 
 open RiscvZkvm.Rv64 Lprog Lprog.RiscV LeanVM.Parameters LeanVM.Protocol.Verifier Rv64mc.Heap Rv64mc.Heap.Llff
-open Rv64mc.Proof.Shared Rv64mc.Proof.Keccak.Pending
+open Rv64mc.Proof.Shared Rv64mc.Proof.Keccak.CalleeContracts
 
 theorem sumRust_append (a b : List E) : Model.sumRust (a ++ b) = Model.sumRust a + Model.sumRust b := by
   simp only [Model.sumRust_eq, sumE, List.foldl_append]
@@ -444,8 +444,8 @@ theorem hdr_out {V : Ent} {L : Gen.Verifier.Keccak.VerifyLayer.Link} {need : Nat
   · omega
   · have := live_block hO hH hb; simp only [Hole.stop] at h2; omega
 
-/-- **T's announced `TranscriptAtH.keep`** (`Shared/Lemmas/Transcript.lean`, not landed yet), as a hypothesis
-(WFcommon 7: no private copy): a transcript is kept under a frame `W` that misses its 360 bytes, its `Proof`'s 48
+/-- **`TranscriptAtH.keep` as a closed statement**, taken as a hypothesis (`Shared/Lemmas/Transcript.lean`'s
+`trKeepT` proves it): a transcript is kept under a frame `W` that misses its 360 bytes, its `Proof`'s 48
 bytes and the blocks the proof owns (each from its address rounded down to a doubleword). -/
 def TrKeepT : Prop :=
   ∀ (env : EnvH) (M M' : MachineState) (a : Word) (t : Model.TState) (bs : List Hole) (W : Word → Prop),

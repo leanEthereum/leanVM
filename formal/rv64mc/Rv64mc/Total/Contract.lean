@@ -18,9 +18,7 @@
   returns in with `Post`, it is total from the function's entry.
 
   Contracts compose at calls and tail calls (`Total.call_contract`, `Total.tail_contract`), a
-  caller's `Stop` taking in its callees'. Recursive functions compose by strong induction on a
-  measure in their precondition (`TContract.measure`), or, over a table of functions,
-  `Ascent.budget_induction` at any index type.
+  caller's `Stop` taking in its callees'.
 
   ## Main definitions
 
@@ -28,8 +26,7 @@
 
   ## Main results
 
-  * `TContract.run`, `TContract.mono`, `TContract.measure`
-  * `TContract.total`: what a contract says of a run from its entry
+  * `TContract.run`, `TContract.mono`
   * `Total.call_contract`, `Total.tail_contract`
 -/
 

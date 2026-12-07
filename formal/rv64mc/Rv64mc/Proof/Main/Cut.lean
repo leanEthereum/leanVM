@@ -1,18 +1,16 @@
 /-
   Rv64mc.Proof.Main.Cut
 
-  **The cut predicates of the guest's `main`** (`Rv64mc.Gen.Main`, 581 instructions; `notes/maps/main.md`,
-  section 3), in order from the entry, for the parts wave E2 proves. Label `N` is instruction `N`, at
-  `0x8002b7ec + 4N`. Throughout, `R0` and `m0` are the entry's registers and memory and `sp = R0 .x2 - 0x1a0`
-  (`spOf`). Each cut is a structure whose fields the Python twin (`contract-fuzz/contracts/main_cuts.py`, `CUTS`)
-  checks one by one, under the same names.
+  **The cut predicates of the guest's `main`** (`Rv64mc.Gen.Main`, 581 instructions), in order from the entry, for the
+  parts the `Main` proof composes. Label `N` is instruction `N`, at `0x8002b7ec + 4N`. Throughout, `R0` and `m0` are the
+  entry's registers and memory and `sp = R0 .x2 - 0x1a0` (`spOf`). Each cut is a structure, one field per fact.
 
   **What every cut carries.**
   * The frame (`Fr`): the entry's precondition and the image's allocator, `sp`, the write set since the entry
     (`FrameW` of `MainC`'s `HeapW env [] []`), the static data and the code as at entry, the callee-saved area, the
     input's words (outside the write set), and `s4 = ALLOC` (label 16).
   * The reader (`Rd`): the decoder's state `s` at word `pos` (`Tracks`: `decodeInput words` is what the rest of the
-    reads give on the words not yet read), the reader's pointer at that word and the count of the words left.
+    reads give on the unread words), the reader's pointer at that word and the count of the words left.
   * The heap (`HeapM`): the live set the blocks the cut names, in the heap and distinct, the allocator in memory, and
     the top within the fresh heap's bottom plus what was allocated so far (`decodeP`'s prefix, which `MainStopH`'s
     `HeapStop` reads).

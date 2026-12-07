@@ -1,7 +1,7 @@
 /-
   Rv64mc.Proof.Bus.BusLayout.Tables
 
-  **`bus_layout`'s tables' buffer** (wave B2), labels 111 to 136: `split_off`'s assertion (`k ≤ n`, so
+  **`bus_layout`'s tables' buffer**, labels 111 to 136: `split_off`'s assertion (`k ≤ n`, so
   `assert_failed` is unreachable), `nb = n - k`, the inlined `allocate_first_fit` of `16 nb` bytes into `T` (`halt` on
   `Err`, ruled out where there is `Room`), or with no table the dangling `T = 8`.
 
@@ -19,7 +19,7 @@ import Rv64mc.Proof.Bus.BusLayout.Free
 namespace Rv64mc.Proof.Bus.BusLayout
 
 open RiscvZkvm.Rv64 Lprog Lprog.RiscV Rv64mc.Heap Rv64mc.Heap.Llff Rv64mc.Proof.Heap Rv64mc.Proof.Shared
-open Rv64mc.Proof.Bus.Pending Rv64mc.Proof.Shared.Contracts
+open Rv64mc.Proof.Bus.CalleeContracts Rv64mc.Proof.Shared.Contracts
 open LeanVM.Protocol.Verifier
 open Rv64mc.Proof.Alloc.AllocateFirstFit (AffSpecT)
 open Rv64mc.Proof.Auto (AllocAtS AllocNew AffNew AffErr allocFacts)

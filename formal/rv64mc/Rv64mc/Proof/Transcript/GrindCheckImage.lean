@@ -1,7 +1,7 @@
 /-
   Rv64mc.Proof.Transcript.GrindCheckImage
 
-  `Transcript::grind_check`'s contract at the faithful image: its function in `liftProg Gen.fns` is the template at
+  `Transcript::grind_check`'s contract at the image: its function in `liftProg Gen.fns` is the template at
   the image's link (`tmpl_eq`, `wf`), so `GrindCheck.total` applies, with the image's `duplex` (`duplex_image`, from
   `keccak_f`'s tables in the static data and an 8-aligned stack limit) and `panic_fmt` (`panic_fmt_image`). The
   generated need is `928`: the frame's `48` above `duplex`'s `880`.
@@ -20,7 +20,7 @@ namespace Rv64mc.Proof.Transcript.GrindCheck
 open MachineChecked.RiscV.Lift
 open Rv64mc.Proof.Shared (DuplexC GrindCheckC KeccakFData)
 
-/-- **`Transcript::grind_check` of the faithful image keeps its contract**, from `duplex`'s, at every stack need
+/-- **`Transcript::grind_check` of the image keeps its contract**, from `duplex`'s, at every stack need
 from the generated `928`. -/
 theorem grindCheck_image_of {env : EnvH}
     (hdup : DuplexC env (liftProg Gen.fns) Gen.Idx.Verifier.Transcript.Sponge.Duplex 880) {need : Nat}
@@ -29,7 +29,7 @@ theorem grindCheck_image_of {env : EnvH}
   total Gen.Verifier.Transcript.Transcript.GrindCheck.tmpl_eq Gen.Verifier.Transcript.Transcript.GrindCheck.wf
     hdup (Alloc.Halt.panic_fmt_image env 0) (by omega) (by omega)
 
-/-- **`Transcript::grind_check` of the faithful image keeps its contract**, from `keccak_f`'s tables in the static
+/-- **`Transcript::grind_check` of the image keeps its contract**, from `keccak_f`'s tables in the static
 data and an 8-aligned stack limit, at every stack need from the generated `928`. -/
 theorem grindCheck_image {env : EnvH} (hdata : KeccakFData env) (hsl : env.stackLimit.toNat % 8 = 0) {need : Nat}
     (hn : 928 ≤ need) :

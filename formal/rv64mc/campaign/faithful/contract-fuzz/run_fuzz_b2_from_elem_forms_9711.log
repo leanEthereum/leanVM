@@ -1,1 +1,0 @@
-fuzz_b2 from_elem_forms n=2000 seed=9711 mutation=-: ok n=0 k=0=220 ok n=0 k=1=426 ok n=1 k=0=122 ok n=1 k=1=222 ok n=2 k=0=293 ok n=2 k=1=568 stop ok=149

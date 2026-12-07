@@ -7,7 +7,7 @@
   each callee's `Fail` and peak sits at the Model arguments `walk` passes at that call (two read registers: `vkFail`'s
   shape and `vsoFail`'s `stack_log` and rate, which match by `BitVec.toNat_ofNat` below `2^64` and `keccak_depth`).
 
-  **The stop** (`walkFail`). The disjunction, in program order, of every frozen callee contract's `Fail` at the
+  **The stop** (`walkFail`). The disjunction, in program order, of every callee contract's `Fail` at the
   Model state the run reaches that call in (`nextScalarsFail`, `readOodFail`, `VerifyBusBalanceFail`, `grindFail`,
   `dotRust`'s failure, `TableSumcheckFail`, `vkFail`, `ring_switch`'s `grindFail 13`, `ExtendClaimsFail`,
   `vsoFail`), and of `walk`'s own three Rust-only panics, each where the Model returns `none` and the Rust panics:

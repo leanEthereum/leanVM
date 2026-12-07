@@ -2,11 +2,11 @@
   Rv64mc.Final.Headline
 
   **The end theorems for the image**, in one place. `image` is `Rv64mc/Gen/Image.lean`'s, read by
-  `Rv64mc/ImageOfElf.lean` from `out/gen.elf` when that module is built (the ELF whose sha256 `image.sha256` records,
-  which `scripts/regen.sh --check` compares). `headline`: every code word of the image is an instruction the machine
-  runs (`AllDecode`), and `SafeVerdict`, `BoolVerdict` and `CompleteVerdict` (`EndStatement.lean`) hold of it, with
-  no hypothesis. Each also holds for every input bound up to `2^24` words, the bound a parameter (`safeVerdictW_image`,
-  `boolVerdictW_image`, `completeVerdictW_image`).
+  `Rv64mc/ImageOfElf.lean` from `out/gen.elf` when that module is built; `scripts/regen.sh --check` checks that ELF
+  against the sha256 `image.sha256` records, and no Lean fact ties them. `headline`: every code word of the image is an
+  instruction the machine runs (`AllDecode`), and `SafeVerdict`, `BoolVerdict` and `CompleteVerdict`
+  (`EndStatement.lean`) hold of it, with no hypothesis. Each also holds for every input bound up to `2^24` words, the
+  bound a parameter (`safeVerdictW_image`, `boolVerdictW_image`, `completeVerdictW_image`).
 
   What the verdicts give on a run of the statement's machine: `step` is a function and stops at every `ECALL`, so a
   halting run is the only run (`Halts.unique`); on an input under the bound every run that stops, stops at the halting
@@ -15,8 +15,10 @@
 
   ## Main results
 
-  * `Halts.unique`, `SafeVerdict.stops_at_halt`, `BoolVerdict.safeVerdict`, `BoolVerdict.bool`
-  * `headline`: `AllDecode image ∧ SafeVerdict image ∧ BoolVerdict image ∧ CompleteVerdict image`
+  * `Halts.unique`, `SafeVerdict.stops_at_halt`, `SafeVerdict.haltsSafely`, `SafeVerdict.sound_below`,
+    `BoolVerdict.safeVerdict`, `BoolVerdict.bool`
+  * `headline`: `AllDecode`, `SafeVerdict`, `BoolVerdict`, `CompleteVerdict` and `HaltsSafely` of `image`, and
+    `Sound image` for every input of fewer than `maxInputWords` words
 -/
 
 import Rv64mc.Final.Image
@@ -83,6 +85,21 @@ theorem BoolVerdict.safeVerdict {img : Image} (h : BoolVerdict img) : SafeVerdic
   obtain ⟨n, v, hh, hv, hacc⟩ := h words s hlen hl
   exact ⟨n, v, hh, by rcases hv with hv | hv | ⟨hv, -⟩ <;> simp [hv], hacc⟩
 
+/-- `SafeVerdict` gives `HaltsSafely`: its first half. -/
+theorem SafeVerdict.haltsSafely {img : Image} (h : SafeVerdict img) : HaltsSafely img := fun words s hw hl =>
+  let ⟨n, v, hh, hv, _⟩ := h words s hw hl
+  ⟨n, v, hh, hv⟩
+
+/-- `SafeVerdict` gives `Sound` for every input of fewer than `maxInputWords` words: the halting run is the only one
+    (`Halts.unique`), so a run that halts with `a0 = 0` is the one whose verdict `SafeVerdict` reads. -/
+theorem SafeVerdict.sound_below {img : Image} (h : SafeVerdict img) {words : List Word} {s : MachineState}
+    {n : Nat} (hw : words.length < maxInputWords) (hl : Loaded img words s) (h0 : Halts s n 0) :
+    ∃ bytecode publicInput proof, decodeInput words = some (bytecode, publicInput, proof) ∧
+      verify bytecode publicInput proof = true := by
+  obtain ⟨n', v, hh, -, hacc⟩ := h words s hw hl
+  obtain ⟨-, rfl⟩ := Halts.unique h0 hh
+  exact hacc rfl
+
 /-- On a well-formed input of fewer than `maxInputWords` words, the run ends with `a0` equal to `0` or `1`, and it
     is the only run that ends at the halting `ECALL`. -/
 theorem BoolVerdict.bool {img : Image} (h : BoolVerdict img) {words : List Word} {s : MachineState}
@@ -97,9 +114,14 @@ theorem BoolVerdict.bool {img : Image} (h : BoolVerdict img) {words : List Word}
 
 /-- **The headline**: every code word of the image decodes to an instruction the machine runs, and the image's
     verdicts are safe, boolean on well-formed inputs, and complete on programs' bytecodes, for every input of fewer
-    than `maxInputWords` words. No hypothesis. -/
-theorem headline : AllDecode image ∧ SafeVerdict image ∧ BoolVerdict image ∧ CompleteVerdict image :=
-  ⟨Gen.allDecode, Final.safeVerdict_image, Final.boolVerdict_image, Final.completeVerdict_image⟩
+    than `maxInputWords` words; every such run ends at a verdict (`HaltsSafely`), and accepting is sound (`Sound`'s
+    body, at those inputs). No hypothesis. -/
+theorem headline : AllDecode image ∧ SafeVerdict image ∧ BoolVerdict image ∧ CompleteVerdict image ∧
+    HaltsSafely image ∧ ∀ words s n, words.length < maxInputWords → Loaded image words s → Halts s n 0 →
+      ∃ bytecode publicInput proof, decodeInput words = some (bytecode, publicInput, proof) ∧
+        verify bytecode publicInput proof = true :=
+  ⟨Gen.allDecode, Final.safeVerdict_image, Final.boolVerdict_image, Final.completeVerdict_image,
+    Final.safeVerdict_image.haltsSafely, fun _ _ _ hw hl h0 => Final.safeVerdict_image.sound_below hw hl h0⟩
 
 end Rv64mc
 

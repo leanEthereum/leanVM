@@ -1,9 +1,9 @@
 /-
   Rv64mc.Proof.Transcript.SampleLemmas
 
-  `Sponge::sample` keeps its contract (`Spec.Transcript.Sample.spec`), over any program holding its template, from
-  `duplex`'s. The ground's tag is cleared on both paths (`SpongeAt.clearGround`); with a ground challenge it is
-  returned, without one the sponge is permuted and its first two lanes returned.
+  For `Sponge::sample`'s proof: the ground's tag says whether a challenge waits (`ground_tag`); with one it is
+  returned, without one the sponge is permuted and its first two lanes returned (`sample_none`, `sample_some`,
+  `with_none`); and the lanes and the challenge at the addresses the code reads them (`lanes01`, `challenge_at`).
 -/
 
 import Rv64mc.Proof.Transcript.Common

@@ -2,7 +2,7 @@
   Rv64mc.Proof.Runtime.ConcatVec.Defs
 
   **What `[Vec<E>; 2]::concat`'s parts share** (`Rv64mc.Gen.Alloc.Slice.SliceVecE.AsConcatE.Concat`, 112
-  instructions, wave T3): `ConcatVecEC`'s precondition (`VPre`) and the run's fixed facts (`Fx`); its state once the
+  instructions): `ConcatVecEC`'s precondition (`VPre`) and the run's fixed facts (`Fx`); its state once the
   buffer is allocated is `Runtime.VecStg`.
 
   ## Main definitions

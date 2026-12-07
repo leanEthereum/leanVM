@@ -1,18 +1,18 @@
 /-
   Rv64mc.Proof.Shared.Lemmas.Layout
 
-  **Bridge lemmas for `Shared/Repr/Layout.lean`'s representations**, for every track that holds a `Form`, a `Vec<Form>`
+  **Bridge lemmas for `Shared/Repr/Layout.lean`'s representations**, for every proof that holds a `Form`, a `Vec<Form>`
   or a `Layout`. A value at `a` reads its header words and the words inside the blocks it owns: it is kept by a frame
-  that misses them (`VecAtH.keep`, `FormAtH.keep`, `FormsAtH.keep`), and it moves with its header (`VecAtH.move`,
-  `formAtH_move`). Memory determines the blocks a `Form` owns (`FormAtH.unique`), and blocks a post names in its
-  duplicate-free live set are distinct (`nodup_of_live`, `nodup_of_post`); blocks in use are apart (`Layout.live_disj`).
-  An empty `Form` or `Vec<Form>` is its header's zero capacity and length (`FormAtH.nil`, `FormsAtH.nil`). A
-  `Vec<Form>`'s elements, or a stack array of `Form`s, are a slice (`FormsAtH.slice`, `FormSliceAtH.cons`,
-  `FormSliceAtH.of_arr`). A `Layout`'s fields are its projections, `keccak` as `KeccakShape::segments` reads it and a
-  `Some` placement with track F's `PlacementAtH` shape.
+  that misses them (`FormAtH.keep`, `FormsAtH.keep`, over `Repr/Vec.lean`'s `VecAtH.keep`), and it moves with its header
+  (`VecAtH.move`, `formAtH_move`). Memory determines the blocks a `Form` owns (`FormAtH.unique`), and blocks a post
+  names in its duplicate-free live set are distinct (`nodup_of_live`, `nodup_of_post`); blocks in use are apart
+  (`Layout.live_disj`). An empty `Form` or `Vec<Form>` is its header's zero capacity and length (`FormAtH.nil`,
+  `FormsAtH.nil`). A `Vec<Form>`'s elements, or a stack array of `Form`s, are a slice (`FormsAtH.slice`,
+  `FormSliceAtH.cons`, `FormSliceAtH.of_arr`). A `Layout`'s fields are its projections, `keccak` as
+  `KeccakShape::segments` reads it and a `Some` placement with `PlacementAtH`'s shape.
 
-  The array lemmas (`ArrH` to `ArrH.keepT`) keep the names they had in `Layout/CloneLemmas.lean`, namespace
-  `Rv64mc.Proof.Layout`, so that its importers are unchanged; that module now only re-exports this one.
+  The array lemmas (`ArrH` to `ArrH.keepT`) are in the namespace `Rv64mc.Proof.Layout`; `Layout/CloneLemmas.lean`
+  re-exports this module.
 
   ## Main definitions
 
@@ -20,7 +20,7 @@
 
   ## Main results
 
-  * `VecAtH.keep`, `FormAtH.keep`, `FormsAtH.keep`; `Layout.VecAtH.move`, `Layout.formAtH_move`,
+  * `FormAtH.keep`, `FormsAtH.keep`; `Layout.VecAtH.move`, `Layout.formAtH_move`,
     `Layout.formAtH_congr`
   * `BufH.unique`, `VecAtH.unique`, `FormAtH.unique`, `nodup_of_live`, `nodup_of_post`, `Layout.live_disj`
   * `FormAtH.nil`, `FormsAtH.nil`
@@ -437,7 +437,7 @@ theorem LayoutAtH.tableLogHeights (h : LayoutAtH M a l bc bs) : ∃ b,
   obtain ⟨-, -, -, -, -, -, -, -, -, -, -, bt, bp, bl, bc', bpl, bh, -, -, -, -, -, v, rfl⟩ := h
   exact ⟨bh, v, bt ++ bp ++ bl ++ bc' ++ bpl, [], by simp only [List.append_nil]⟩
 
-/-- **A `Some` placement** has track F's `PlacementAtH` shape at the payload: `variables` below `2^64` and its
+/-- **A `Some` placement** has `PlacementAtH`'s shape at the payload: `variables` below `2^64` and its
 word, `index`. -/
 theorem OptPlacementAtH.placement {q : Word} {pl : Model.PlacementRust} (h : OptPlacementAtH M q (some pl)) :
     pl.variableCount < 2 ^ 64 ∧

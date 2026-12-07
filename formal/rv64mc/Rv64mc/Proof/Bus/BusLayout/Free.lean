@@ -1,7 +1,7 @@
 /-
   Rv64mc.Proof.Bus.BusLayout.Free
 
-  **`bus_layout`'s free of the offsets** (wave B2), labels 100 to 111: the inlined `deallocate(O, 8 oc)`
+  **`bus_layout`'s free of the offsets**, labels 100 to 111: the inlined `deallocate(O, 8 oc)`
   (`DeallocSpecTC.site`), `used` lowered, the offsets' block out of the live set; the placements kept.
 
   ## Main results
@@ -15,7 +15,7 @@ import Rv64mc.Proof.Bus.BusLayout.Loop2
 namespace Rv64mc.Proof.Bus.BusLayout
 
 open RiscvZkvm.Rv64 Lprog Lprog.RiscV Rv64mc.Heap Rv64mc.Heap.Llff Rv64mc.Proof.Heap Rv64mc.Proof.Shared
-open Rv64mc.Proof.Bus.Pending Rv64mc.Proof.Shared.Contracts
+open Rv64mc.Proof.Bus.CalleeContracts Rv64mc.Proof.Shared.Contracts
 open LeanVM.Protocol.Verifier
 open Rv64mc.Proof.Alloc.Deallocate (DeallocSpecTC)
 open Rv64mc.Proof.Auto (AllocAtS allocFacts free_hi)

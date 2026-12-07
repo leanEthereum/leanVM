@@ -12,8 +12,6 @@
   products between 588 and 1203 and between 1416 and 2321 are cut further by the parts' own lemmas (`Defs.lean`'s
   parts H1 to H5 and L1 to L7), at the labels the map names.
 
-  `capture.py --cut rs-*` (`contracts/t3rs.py`) checks the Python twin of each at every visit on the fixtures.
-
   ## Main definitions
 
   * `Fr`, `Inp`, `Hp`, `Tr`, `Fresh`, `pre`, `Fx`, `Masks`, `Ch`, `Co`, `Im`

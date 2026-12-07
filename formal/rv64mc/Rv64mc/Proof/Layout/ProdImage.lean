@@ -1,7 +1,7 @@
 /-
   Rv64mc.Proof.Layout.ProdImage
 
-  `verifier::layout::prod`'s total contract at the faithful image: its function in `liftProg fns` is the template at
+  `verifier::layout::prod`'s total contract at the image: its function in `liftProg fns` is the template at
   the image's link (`tmpl_eq`, `wf`), whose `ALLOCATOR` is at `0xa0002008`, so `total` applies with
   `allocate_first_fit`'s and `halt`'s proved contracts at the image and `E::pow`'s (`Field.EPow.total_image`,
   with its two `env.data` words).
@@ -22,7 +22,7 @@ namespace Rv64mc.Proof.Layout.Prod
 
 open MachineChecked.RiscV.Lift Rv64mc.Proof.Layout.Hyp
 
-/-- **`prod` of the faithful image is total** (`ProdC`), on the image's allocator, for every `need` at least its
+/-- **`prod` of the image is total** (`ProdC`), on the image's allocator, for every `need` at least its
 generated stack need, given the two words of the static data `E::pow`'s image needs. -/
 theorem total_image (env : EnvH) (hae : env.alloc = AllocEnv.image) {need : Nat}
     (hn : Gen.Needs.Verifier.Layout.Prod ≤ need)

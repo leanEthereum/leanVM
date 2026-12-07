@@ -1,8 +1,8 @@
 /-
   Rv64mc.Proof.Whir.NovelEval.Parts
 
-  **`novel_eval`'s parts as statements** (VSO's discipline, `StackedOpening/Parts.lean`: each part a `def …Goal :
-  Prop`, proved later as a theorem of that type by its own agent). Each goal runs from one cut predicate of
+  **`novel_eval`'s parts as statements** (as `StackedOpening/Parts.lean`: each part a `def …Goal :
+  Prop`, proved elsewhere as a theorem of that type). Each goal runs from one cut predicate of
   `Cuts.lean` to the next, in continuation form: from the cut's state at its pc, given a continuation from each cut it
   may reach, the run is total. The executor's pc is twice the listing's label.
 
@@ -40,7 +40,7 @@ open Rv64mc.Proof.Alloc.Hyps (DoReserveSpecT)
 open Rv64mc.Gen.Verifier.Whir.NovelEval (Link tmpl)
 
 /-- **The program and its callees**: the function's template at `i`, its links, the image's allocator, every callee's
-contract (the map's section 7) at the one need `n`, and room for the frame (`0x1c0` bytes) and the deepest callee. -/
+contract at the one need `n`, and room for the frame (`0x1c0` bytes) and the deepest callee. -/
 structure Fx (env : EnvH) (p : Lprog (Op Reg) Reg) (i : Nat) (L : Link) (n : Nat) (top : Word) (m : MachineState) :
     Prop where
   hp : p[i]? = some (tmpl L)

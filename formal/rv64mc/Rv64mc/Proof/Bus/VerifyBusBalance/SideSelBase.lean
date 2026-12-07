@@ -1,7 +1,7 @@
 /-
   Rv64mc.Proof.Bus.VerifyBusBalance.SideSelBase
 
-  **What part B32 of `verify_bus_balance` reads** (wave B2), labels 2797 to 2869: side `k`'s layout (its two
+  **What part B32 of `verify_bus_balance` reads**, labels 2797 to 2869: side `k`'s layout (its two
   placement vectors, as `SelectorsC` asks them) and a heap `Vec<E>` as a slice.
 
   ## Main results

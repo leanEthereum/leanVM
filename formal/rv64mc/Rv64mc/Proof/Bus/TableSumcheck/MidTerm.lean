@@ -1,8 +1,8 @@
 /-
   Rv64mc.Proof.Bus.TableSumcheck.MidTerm
 
-  **`table_sumcheck` from the weights to the epilogue** (labels 1063 to 1520, `notes/maps/table_sumcheck.md`
-  ): `mid_join`'s two exits to label 1167, with no row (`min T h = 0`) or after the rows loop,
+  **`table_sumcheck` from the weights to the epilogue** (labels 1063 to 1520):
+  `mid_join`'s two exits to label 1167, with no row (`min T h = 0`) or after the rows loop,
   each run through `tm_join`, with the frame's words, the weights and the transcript carried from the memory `M5` at
   label 1063 across `rw_head` (`HJ`) and the rows loop (`RW`); after the rows, `TmK`'s exits by `tmk_rw`.
 

@@ -1,7 +1,7 @@
 /-
   Rv64mc.Proof.Whir.FoldRowImage
 
-  **`fold_row` at the faithful image**: its function in `liftProg fns` is the template at the image's link
+  **`fold_row` at the image**: its function in `liftProg fns` is the template at the image's link
   (`tmpl_eq`, `wf`), whose `ALLOCATOR` reference is at `0xa0002008` and whose class mask is at `0xa0000348`, so
   `total` applies with `clmul`'s (`Field.Clmul.total_image`), `deallocate`'s (`Alloc.Deallocate.total_image`) and
   `assert_failed`'s (`Runtime.Panics.assertFailedUsizeUsize_image`) proved contracts. Its hypotheses: the image's
@@ -23,7 +23,7 @@ namespace Rv64mc.Proof.Whir.FoldRow
 
 open MachineChecked.RiscV.Lift
 
-/-- **`fold_row` of the faithful image meets `FoldRowC`**, on the image's allocator, with the class mask
+/-- **`fold_row` of the image meets `FoldRowC`**, on the image's allocator, with the class mask
 `0x8888…` at `0xa0000348` in `env.data`, at every stack of at least its generated need. -/
 theorem total_image {env : EnvH} (hae : env.alloc = AllocEnv.image)
     (hd : (0xa0000348#64, 0x8888888888888888#64) ∈ env.data) {need : Nat}

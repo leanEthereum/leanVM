@@ -1,7 +1,7 @@
 /-
   Rv64mc.Proof.Runtime.FromElemOpt.FromElemOpt
 
-  **`<Option<E> as SpecFromElem>::from_elem` meets `FromElemOptEC`** (wave T3), over any program holding its
+  **`<Option<E> as SpecFromElem>::from_elem` meets `FromElemOptEC`**, over any program holding its
   template, on the image's allocator.
 
   The run: six saves; `n` checked against `isize::MAX / 24` (`capacity_overflow`, unreachable under `Pre`); for no

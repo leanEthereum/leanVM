@@ -1,7 +1,7 @@
 /-
   Rv64mc.Proof.Hash.KeccakF.Loop
 
-  `keccak_f`'s round loop on the faithful image, from its head (label 58) with `k` rounds left: `Total.loop` with
+  `keccak_f`'s round loop on the image, from its head (label 58) with `k` rounds left: `Total.loop` with
   the rounds left as the measure, each round θ's `d` (`Theta1.theta1_ok`), θ's first twenty lanes stored
   (`Theta2.theta2_ok`), the last five and `memset` (`Theta3.theta3_ok`),
   the `π` loop (`PiLoop.pi_entry`, `PiLoop.pi_loop`), χ and ι to the head with a round fewer or to the epilogue

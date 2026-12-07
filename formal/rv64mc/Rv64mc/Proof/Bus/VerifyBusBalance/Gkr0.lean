@@ -1,7 +1,7 @@
 /-
   Rv64mc.Proof.Bus.VerifyBusBalance.Gkr0
 
-  **Part B9 of `verify_bus_balance`** (wave B2), labels 619 to 685: from `Gkr0`, `values = vec![shared, shared,
+  **Part B9 of `verify_bus_balance`**, labels 619 to 685: from `Gkr0`, `values = vec![shared, shared,
   count]` (the inlined `allocate_first_fit` of 48 bytes, `halt` on `Err`, ruled out where there is `Room`, and
   `used` raised), the empty `point`, the loop's constants in the frame: to the GKR loop's head `GInv` (label 686).
   The depth-0 exit (645 to 2097) is dead: the layout's bus depth is positive (`VerifyBusBalancePre`). The part is

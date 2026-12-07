@@ -1,8 +1,8 @@
 /-
   Rv64mc.Proof.Whir.Closure1.Parts
 
-  **Closure 1's parts as statements** (VSO's discipline, `StackedOpening/Parts.lean`: each part a `def …Goal : Prop`,
-  proved later as a theorem of that type by its own agent). Each goal runs from one cut predicate of `Cuts.lean` to
+  **Closure 1's parts as statements** (as `StackedOpening/Parts.lean`: each part a `def …Goal : Prop`,
+  proved elsewhere as a theorem of that type). Each goal runs from one cut predicate of `Cuts.lean` to
   the next, in continuation form: from the cut's state at its pc, given a continuation from each cut it may reach,
   the run is total. The executor's pc is twice the listing's label.
 
@@ -33,7 +33,7 @@ open Rv64mc.Proof.Alloc.Deallocate (DeallocSpecTC)
 open Rv64mc.Gen.Verifier.VerifyStackedOpening.Closure1 (Link tmpl)
 
 /-- **The program and its callees**: the function's template at `i`, its links, the image's allocator, every callee's
-contract (the map's section 7) at the one need `n`, and room for the frame (`0xc0` bytes) and the deepest callee.
+contract at the one need `n`, and room for the frame (`0xc0` bytes) and the deepest callee.
 `slice_index_fail` (label 193) has none: `PlacedFits` decides its branch (label 80) away. -/
 structure Fx (env : EnvH) (p : Lprog (Op Reg) Reg) (i : Nat) (L : Link) (n : Nat) (top : Word) (m : MachineState) :
     Prop where

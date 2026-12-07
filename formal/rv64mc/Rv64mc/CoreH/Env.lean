@@ -1,12 +1,11 @@
 /-
   Rv64mc.CoreH.Env
 
-  The link-time environment of the faithful image's contracts (`heap-framework.md` 5.3): today's `Env`
-  (`Core/Env.lean`) with the bump allocator's word `NEXT` removed and the allocator `linked_list_allocator` in its
-  place (`alloc : AllocEnv`, `Heap/Frame.lean`: the static `ALLOCATOR`, its fields' offsets and the heap's ends).
-  The heap ends at `alloc.top`; the order is the heap, the static data, the stack (`layout`). The allocator's static
-  lies outside the heap, below the stack and outside the static data (`alloc_ok`), and its fields are 8-byte words
-  inside it (`AllocEnv.Fields`).
+  The link-time environment of the image's contracts (`heap-framework.md` 5.3): `Env` (`Core/Env.lean`) with the bump
+  allocator's word `NEXT` removed and the allocator `linked_list_allocator` in its place (`alloc : AllocEnv`,
+  `Heap/Frame.lean`: the static `ALLOCATOR`, its fields' offsets and the heap's ends). The heap ends at `alloc.top`; the
+  order is the heap, the static data, the stack (`layout`). The allocator's static lies outside the heap, below the
+  stack and outside the static data (`alloc_ok`), and its fields are 8-byte words inside it (`AllocEnv.Fields`).
 
   Nothing in a contract reads the allocator's state from `EnvH`: that is the ghost `(h, live)` of `AllocAt`, which a
   contract quantifies over (`CoreH/Contract.lean`).
@@ -35,7 +34,7 @@ def AllocEnv.Fields (ae : AllocEnv) : Prop :=
     [ae.firstSizeOff, ae.firstNextOff, ae.bottomOff, ae.topOff, ae.pendingOff, ae.usedOff].Nodup ∧
     ae.sizeOff % 8 = 0 ∧ ae.nextOff % 8 = 0 ∧ ae.sizeOff + 8 ≤ 16 ∧ ae.nextOff + 8 ≤ 16 ∧ ae.sizeOff ≠ ae.nextOff
 
-/-- **The link-time environment of the faithful image**: `Env` without `NEXT`, with the allocator. -/
+/-- **The link-time environment of the image**: `Env` without `NEXT`, with the allocator. -/
 structure EnvH where
   /-- The invariant every function keeps: what the static data hold. -/
   Static : MachineState → Prop

@@ -2,7 +2,7 @@
   Rv64mc.Proof.Field.KInv
 
   **`<verifier::field::K>::inv` meets `KInvC`** over any program holding its template, from `clmul`'s `ClmulC`; and
-  at the faithful image (`total_image`), from `clmul`'s class mask in `env.data` alone.
+  at the image (`total_image`), from `clmul`'s class mask in `env.data` alone.
 
   The image computes `Model.kInv` by its Itoh-Tsujii chain (`Defs.lean`'s `t2` to `t63`): it builds `spread`'s masks
   in `s2` to `s7` at the prologue, inlines every square (`KInvBlocks`), calls `clmul` for every product and reduces
@@ -99,7 +99,7 @@ theorem total {env : EnvH} {p : Lprog (Op Reg) Reg} {i need needC : Nat} {L : Li
   · rw [hret1_18 a ha, k0 a ha]
 
 open MachineChecked.RiscV.Lift in
-/-- **`K::inv` of the faithful image meets `KInvC`**, for every `need` at least its own (`Gen.Needs`' 240), given
+/-- **`K::inv` of the image meets `KInvC`**, for every `need` at least its own (`Gen.Needs`' 240), given
 `clmul`'s class mask `0x8888…` at `0xa0000348` in `env.data`. -/
 theorem total_image (env : EnvH) (hd : (0xa0000348#64, 0x8888888888888888#64) ∈ env.data) {need : Nat}
     (hn : 240 ≤ need) :

@@ -1,7 +1,7 @@
 /-
   Rv64mc.Proof.Keccak.ZipNew
 
-  **`Zip<Chunks<E>, Iter<E>>::new` of the faithful image** (`Rv64mc.Gen.Core.Iter.Adapters.Zip.ZipChunksEIterE.
+  **`Zip<Chunks<E>, Iter<E>>::new` of the image** (`Rv64mc.Gen.Core.Iter.Adapters.Zip.ZipChunksEIterE.
   AsZipImplChunksEIterE.New`, 28 instructions, no stack): `ZipImpl::new(a, b)` for two `TrustedRandomAccess`
   iterators. The result's slot (`sret`) in `a0`, the `Chunks` (slice pointer, slice length, chunk size) at `a1`, the
   `Iter` (pointer, end) in `a2`, `a3`. It writes the `Zip`: the `Chunks`' three words, the `Iter`'s two, `index = 0`
@@ -155,7 +155,7 @@ theorem total (hp : p[i]? = some (tmpl L)) (need : Nat) : ZipNewC env p i need :
          | exact .inl ⟨hc_1, .inl ⟨hc, rfl⟩⟩ | exact .inl ⟨hc_1, .inr ⟨hc, rfl⟩⟩
          | exact .inr ⟨hc_1, .inl ⟨hc, rfl⟩⟩ | exact .inr ⟨hc_1, .inr ⟨hc, rfl⟩⟩))
 
-/-- **`Zip<Chunks<E>, Iter<E>>::new` of the faithful image meets `ZipNewC`**, at every stack. -/
+/-- **`Zip<Chunks<E>, Iter<E>>::new` of the image meets `ZipNewC`**, at every stack. -/
 theorem total_image (env : EnvH) (need : Nat) :
     ZipNewC env (liftProg Gen.fns) Gen.Idx.Core.Iter.Adapters.Zip.ZipChunksEIterE.AsZipImplChunksEIterE.New need :=
   total Gen.Core.Iter.Adapters.Zip.ZipChunksEIterE.AsZipImplChunksEIterE.New.tmpl_eq need

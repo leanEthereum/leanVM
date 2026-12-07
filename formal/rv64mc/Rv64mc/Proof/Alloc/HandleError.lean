@@ -35,7 +35,7 @@ theorem total {env : EnvH} {p : Lprog (Op Reg) Reg} {i need : Nat} {L : Link} (h
   rv_autoTH hp stop [] with [hL] using [hC]
 
 open MachineChecked.RiscV.Lift in
-/-- **`handle_error` of the faithful image on `CapacityOverflow` aborts**, from `capacity_overflow`'s `AbortsH`. -/
+/-- **`handle_error` of the image on `CapacityOverflow` aborts**, from `capacity_overflow`'s `AbortsH`. -/
 theorem total_image (env : EnvH) {need : Nat}
     (hC : AbortsH env (liftProg Gen.fns) Gen.Idx.Alloc.RawVec.CapacityOverflow need) :
     HandleErrH env (liftProg Gen.fns) Gen.Idx.Alloc.RawVec.HandleError need :=

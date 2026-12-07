@@ -1,7 +1,7 @@
 /-
   Rv64mc.Proof.Layout.Flushes.BytecodeImage
 
-  `Flushes::bytecode`'s total contract at the faithful image: its function in `liftProg fns` is the template at the
+  `Flushes::bytecode`'s total contract at the image: its function in `liftProg fns` is the template at the
   image's link (`tmpl_eq`, `wf`), whose `ALLOCATOR` is at `0xa0002008` and whose capacity bound's word is at
   `0xa0000388`, so `total` applies with the proved contracts at the image of `allocate_first_fit` and `deallocate`
   (`alloc_image_c`), `E::pow` (`Field.EPow.total_image`), `spec_extend` (`SpecExtend.total_image`), `col`
@@ -22,7 +22,7 @@ namespace Rv64mc.Proof.Layout.Flushes.Bytecode
 
 open MachineChecked.RiscV.Lift Rv64mc.Proof.Shared.Contracts
 
-/-- **`bytecode` of the faithful image is total** (`BytecodeFC`), on the image's allocator, given the three words of
+/-- **`bytecode` of the image is total** (`BytecodeFC`), on the image's allocator, given the three words of
 the static data `E::pow`'s, `col`'s and `counted`'s images and its own capacity bound read, for every `need` at least
 its generated stack need. -/
 theorem total_image (env : EnvH) (hae : env.alloc = AllocEnv.image) {need : Nat}

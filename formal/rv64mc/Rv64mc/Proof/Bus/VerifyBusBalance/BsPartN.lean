@@ -1,7 +1,7 @@
 /-
   Rv64mc.Proof.Bus.VerifyBusBalance.BsPartN
 
-  **Part B26 of `verify_bus_balance`, `bytecode_share`** (wave B2), labels 2305 to 2318: from `I2`,
+  **Part B26 of `verify_bus_balance`, `bytecode_share`**, labels 2305 to 2318: from `I2`,
   `bytecode_share = next_scalar()` (`NextScalarC`): to `Sh` at 2319, or its `Err` written into the slot and to `E60`
   at 2360.
 

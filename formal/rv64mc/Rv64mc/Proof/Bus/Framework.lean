@@ -1,8 +1,8 @@
 /-
   Rv64mc.Proof.Bus.Framework
 
-  **`verify_bus_balance`'s closure 2 meets `FrameworkC`** (wave B2), over any program holding its template, on the
-  image's allocator, given F's `DotC` for its callee; and at the faithful image (`total_image`).
+  **`verify_bus_balance`'s closure 2 meets `FrameworkC`**, over any program holding its template, on the
+  image's allocator, given `DotC` for its callee; and at the image (`total_image`).
 
   The run: twelve saves; the result's 48 bytes (`allocate_first_fit` into `sp + 0x30`, `halt` on `Err`, `used` raised:
   `alloc_site`); `weights[..3]`'s bound (`slice_index_fail` below three elements, where the Model's first `dot`
@@ -23,7 +23,7 @@ import Rv64mc.Gen.Needs
 namespace Rv64mc.Proof.Bus.Framework
 
 open RiscvZkvm.Rv64 Lprog Lprog.RiscV Rv64mc.Heap Rv64mc.Heap.Llff Rv64mc.Proof.Heap Rv64mc.Proof.Shared
-open Rv64mc.Proof.Bus.Pending Rv64mc.Proof.Shared.Contracts
+open Rv64mc.Proof.Bus.CalleeContracts Rv64mc.Proof.Shared.Contracts
 open LeanVM.Parameters LeanVM.Protocol.Verifier
 open Rv64mc.Proof.Alloc.AllocateFirstFit (AffSpecT AffW AffPost)
 open Rv64mc.Gen.Verifier.Bus.VerifyBusBalance.Closure2 (Link tmpl)
@@ -198,7 +198,7 @@ theorem total (hp : p[i]? = some (tmpl L)) (hL : L.WF p) (hD : L.d_ALLOCATOR.add
   exact ⟨g, ⟨hpre, hat, hτ⟩, fun _ _ h => h, fun _ h => h, fun _ _ h => h⟩
 
 open MachineChecked.RiscV.Lift in
-/-- **Closure 2 of the faithful image meets `FrameworkC`**, on the image's allocator, for every `need` at least its
+/-- **Closure 2 of the image meets `FrameworkC`**, on the image's allocator, for every `need` at least its
 own, from `clmul`'s class mask in the static data (`dot`'s `Multilinear.Dot.total_image`). -/
 theorem total_image (env : EnvH) (hae : env.alloc = AllocEnv.image) (hcm : Keccak.ClassMaskData env) {need : Nat}
     (hn : Gen.Needs.Verifier.Bus.VerifyBusBalance.Closure2 ≤ need) :

@@ -1,10 +1,10 @@
 /-
   Rv64mc.Proof.Keccak.SumLocalImage
 
-  **`E::sum` over `verify_layer`'s closure 3 of the faithful image meets `SumLocalC`**: its function in `liftProg fns`
+  **`E::sum` over `verify_layer`'s closure 3 of the image meets `SumLocalC`**: its function in `liftProg fns`
   is the template at the image's link (`tmpl_eq`, `wf`), so `SumLocal.total` applies at every `need` from its
   `Gen.Needs` value (`448`: its 160 bytes of frame above `dot`'s 288), from environment facts only: `dot` and
-  `clmul` are proved at the image on the faithful base (`Multilinear.Dot.total_image`, `Field.Clmul.total_image`, from
+  `clmul` are proved at the image (`Multilinear.Dot.total_image`, `Field.Clmul.total_image`, from
   `clmul`'s class mask, `ClassMaskData`), and `dot`'s `assert_eq!` stub by `Runtime.Panics`.
 
   ## Main results
@@ -22,7 +22,7 @@ namespace Rv64mc.Proof.Keccak.SumLocal
 
 open MachineChecked.RiscV.Lift
 
-/-- **`E::sum` over `verify_layer`'s closure 3 of the faithful image meets `SumLocalC`**, for every `need` at least
+/-- **`E::sum` over `verify_layer`'s closure 3 of the image meets `SumLocalC`**, for every `need` at least
 `Gen.Needs`' value, from `clmul`'s class mask in the static data. -/
 theorem total_image (env : EnvH) (hcm : ClassMaskData env) {need : Nat}
     (hn : Gen.Needs.Verifier.Field.E.SumMapZipChunksEIterEVerifyLayerClosure3 ≤ need) :

@@ -1,9 +1,8 @@
 /-
   Rv64mc.Spec.Multilinear.IndexMle
 
-  The contract of `verifier::multilinear::index_mle(point: &[E]) -> E`: the slice passed as a pointer and a length
-  (`a0`, `a1`), its elements' limbs in the heap (`EListAt`, `Live`); the result's limbs in `a0`, `a1` are
-  `Model.indexMleRust`'s value.
+  The postcondition of `verifier::multilinear::index_mle(point: &[E]) -> E` (`Post`): the result's limbs in `a0`, `a1`
+  are `Model.indexMleRust`'s value.
 -/
 
 import Rv64mc.Core.Repr

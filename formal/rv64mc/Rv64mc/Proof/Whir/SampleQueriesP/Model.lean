@@ -3,11 +3,12 @@
 
   The Model's `sample_queries` (`Model.sampleQueriesRust`) unfolded the way the code runs it: the block length's
   check (`run_none`, `run_eq`), the outer loop's exit and step (`loop_stop`, `loop_step`), the inner loop's
-  (`qc_stop`, `qc_step`), and the chunk's 128-bit shift as the code computes it on two 64-bit limbs (`shr128`).
+  (`qc_stop`, `qc_step`), and the chunk's 128-bit shift as the code computes it on two 64-bit limbs (`shr128`,
+  `shifts`, `chunk_lo`, `chunk_hi`).
 
   ## Main results
 
-  * `run_none`, `run_eq`, `loop_stop`, `loop_step`, `qc_stop`, `qc_step`, `shr128`
+  * `run_none`, `run_eq`, `loop_stop`, `loop_step`, `qc_stop`, `qc_step`, `shr128`, `shifts`, `chunk_lo`, `chunk_hi`
 -/
 
 import Rv64mc.Model.Whir

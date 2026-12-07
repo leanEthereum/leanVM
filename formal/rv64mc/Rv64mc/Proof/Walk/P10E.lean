@@ -96,8 +96,9 @@ theorem seg10Q (hO : Ok V L need) (hE : KE1053 V) {v : Cut.V} {k : Cut.Bk} {bW l
   -- the drop's precondition at this call, proved once
   have hal : V.top.toNat % 16 = 0 := hO.fx.ctx.al
   have e960 : (V.sp + 960#64).toNat = V.sp.toNat + 960 := hO.sl_toNat (o := 960) (by decide)
-  have hRW1 : Pending.RingWeightAtH ((M.setMem (V.R0 .x10) 18446744073709551615#64).setMem (V.R0 .x10 + 8#64)
-      28#64) (V.sp + 960#64) (w.point.map Model.limbs) (w.coefficients.map Model.limbs) bp bc := by
+  have hRW1 : Rv64mc.Proof.Shared.RingWeightAtH
+      ((M.setMem (V.R0 .x10) 18446744073709551615#64).setMem (V.R0 .x10 + 8#64) 28#64) (V.sp + 960#64)
+      (w.point.map Model.limbs) (w.coefficients.map Model.limbs) bp bc := by
     rw [← hO.sl_eq]
     obtain ⟨h1, h3⟩ := hRW
     have bk : ∀ bs : List Hole, (∀ b ∈ bs, b ∈ k.toM ++ k.bC ++ k.bP ++ k.bK ++ (bp ++ bc)) →

@@ -1,7 +1,7 @@
 /-
   Rv64mc.Proof.Layout.Tables.CallL2
 
-  **A call of `Flushes::counted` inside `tables`** (`CountedC`, wave L2's contract in `OkP`'s `l2.counted`): the
+  **A call of `Flushes::counted` inside `tables`** (`CountedC`, the contract in `OkP`'s `l2.counted`): the
   `&mut Flushes` at a frame slot, its blocks among `Base`'s, owned by the call as its two buffers; the consumed
   `counter` at a frame slot, its blocks the call's too; the borrowed `prefix` (two `Form`s) and `suffix` at frame
   slots, their blocks among the others. The continuation gets `Base` at the bound raised by `countedP`, with the

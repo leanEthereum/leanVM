@@ -1,12 +1,12 @@
 /-
   Rv64mc.Proof.Auto.Loop
 
-  **Loop scaffolding** (batch A0). A loop proof by `Total.loop` carries, besides its functional invariant, a measure
-  (the passes left, `k`, beside the passes done, `j`, with `j + k + 1 = n` in the invariant), and the parts every
-  loop of a machine proof has: the frame since the loop's entry (`FrameW W Me M`), the static data (`env.Static M`),
-  the code map (`M.code = Me.code`). Each proof restates them in its invariant, takes them apart at the head, and puts
-  them back at the back edge and at the exit, with the measure's arithmetic (`k ≠ 0` from the branch, `k = k' + 1`).
-  The combinators here state those parts once:
+  **Loop scaffolding.** A loop proof by `Total.loop` carries, besides its functional invariant, a measure (the passes
+  left, `k`, beside the passes done, `j`, with `j + k + 1 = n` in the invariant), and the parts every loop of a machine
+  proof has: the frame since the loop's entry (`FrameW W Me M`), the static data (`env.Static M`), the code map
+  (`M.code = Me.code`). Each proof restates them in its invariant, takes them apart at the head, and puts them back at
+  the back edge and at the exit, with the measure's arithmetic (`k ≠ 0` from the branch, `k = k' + 1`). The combinators
+  here state those parts once:
 
   * `loopUp`: a loop counted up, `j` from its value at the head to `n`, with the functional invariant `Inv j` only;
     the back edge is `ih R' M' (j + 1 < n) (Inv (j + 1) R' M')`, the measure is internal. It fits bottom-tested

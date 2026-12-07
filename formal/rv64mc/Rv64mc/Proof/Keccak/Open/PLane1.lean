@@ -21,13 +21,13 @@ import Rv64mc.Proof.Keccak.Open.PLane2
 namespace Rv64mc.Proof.Keccak.Open
 
 open RiscvZkvm.Rv64 Lprog Lprog.RiscV LeanVM.Parameters LeanVM.Protocol.Verifier Rv64mc.Heap Rv64mc.Heap.Llff
-open Rv64mc.Proof.Shared Rv64mc.Proof.Keccak.Pending Rv64mc.Spec.Field
+open Rv64mc.Proof.Shared Rv64mc.Proof.Keccak.CalleeContracts Rv64mc.Spec.Field
 open Rv64mc.Proof.Keccak.VerifyLayer (TrKeepT)
 open Rv64mc.Gen.Verifier.Keccak.Open (Link tmpl)
 
 /-! ## Labels 398 to 540: the slot weight, the low limb's products -/
 
--- three executor runs (142 instructions), about 1.5 times the measured use
+-- three executor runs (142 instructions)
 set_option maxHeartbeats 500000 in
 set_option maxRecDepth 20000 in
 set_option rv_sym.heap true in

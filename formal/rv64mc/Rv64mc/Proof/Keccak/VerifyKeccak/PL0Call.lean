@@ -3,7 +3,7 @@
 
   **Part F of `verify_keccak`** (labels 488 to 540): the first claim stored, `verify_layer` at step 0, its `Ok` moved
   to the loop's head (564) or its `Err` to label 627; and the layer call's frame facts (parts F and G):
-  `verify_layer`'s result slot `sp + 0x5c0` and the transcript as T's heap-using transcript methods ask them
+  `verify_layer`'s result slot `sp + 0x5c0` and the transcript as the heap-using transcript methods ask them
   (`tslotK`), a claim moved by its eleven words (`claim_move`), and what a call writing the slot, the transcript, its
   stack and the heap keeps (`VW`, `vw_fr`, `vw_slot`, `vw_blk`).
 
@@ -27,7 +27,7 @@ import Rv64mc.Proof.Shared.Lemmas.Block
 namespace Rv64mc.Proof.Keccak.VerifyKeccak
 
 open RiscvZkvm.Rv64 Lprog Lprog.RiscV LeanVM.Parameters LeanVM.Protocol.Verifier Rv64mc.Heap Rv64mc.Heap.Llff
-open Rv64mc.Proof.Shared Rv64mc.Proof.Keccak.Pending Rv64mc.Proof.Heap Rv64mc.Proof.Auto
+open Rv64mc.Proof.Shared Rv64mc.Proof.Keccak.CalleeContracts Rv64mc.Proof.Heap Rv64mc.Proof.Auto
 open Rv64mc.Gen.Verifier.Keccak.VerifyKeccak (Link tmpl)
 
 /-- **The transcript's `TranscSlotPre`** for a transcript callee entered at `sp`, its slot at `sp + off`. -/

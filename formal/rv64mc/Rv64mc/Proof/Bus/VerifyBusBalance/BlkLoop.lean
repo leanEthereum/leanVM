@@ -1,7 +1,7 @@
 /-
   Rv64mc.Proof.Bus.VerifyBusBalance.BlkLoop
 
-  **The side and block loops of `verify_bus_balance`, composed from their parts** (wave B2): each theorem takes the
+  **The side and block loops of `verify_bus_balance`, composed from their parts**: each theorem takes the
   parts it chains as premises, in the shape a part theorem has (its entry cut, a continuation per exit, the run from
   the entry), so that the final composition instantiates them with the part theorems of B32 to B37.
 

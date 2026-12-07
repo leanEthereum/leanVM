@@ -1,9 +1,9 @@
 /-
   Rv64mc.Proof.Drop.DropGlueVecStackClaimsDefs
 
-  The contract of `drop_glue::<Vec<(StackWeight, E)>>` on the faithful image
-  (`Rv64mc.Gen.Core.Ptr.DropGlueVecTStackWeightEE`, 102 instructions, its only callee `HoleList::deallocate`), shape
-  `consume` (`WFcommon.md` section 2): it frees every block the vector owns and nothing else. `walk` calls it.
+  The contract of `drop_glue::<Vec<(StackWeight, E)>>` on the image (`Rv64mc.Gen.Core.Ptr.DropGlueVecTStackWeightEE`,
+  102 instructions, its only callee `HoleList::deallocate`), shape `consume`: it frees every block the vector owns and
+  nothing else. `walk` calls it.
 
   **The value** is `Shared/Repr/Multilinear.lean`'s `StackClaimsAtH m a cs bs`: the vector of claims `cs` at `a`,
   owning exactly `bs` (its buffer's block, then each claim's weight's blocks: an `Eq` point's buffer, or a

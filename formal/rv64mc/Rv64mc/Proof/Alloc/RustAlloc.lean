@@ -136,7 +136,7 @@ theorem total (hp : p[i]? = some (tmpl L)) (hL : L.WF p) (hD : L.d_ALLOCATOR.add
     exact ⟨hq, hAt.2⟩
 
 open MachineChecked.RiscV.Lift in
-/-- **`__rust_alloc` of the faithful image is total**, from `halt`'s contract, with at least its 48 bytes of
+/-- **`__rust_alloc` of the image is total**, from `halt`'s contract, with at least its 48 bytes of
 stack. -/
 theorem total_image (env : EnvH) {need : Nat} (hn : 48 ≤ need)
     (hH : HaltH env (liftProg Gen.fns) Gen.Idx.VerifierRv64.Halt) :

@@ -1,8 +1,8 @@
 /-
   Rv64mc.Proof.Bus.Selectors
 
-  **`from_iter` with `verify_bus_balance`'s closure 3 meets `SelectorsC`** (wave B2), over any program holding its
-  template, on the image's allocator, given F's `EqAboveC` for its callee; and at the faithful image (`total_image`).
+  **`from_iter` with `verify_bus_balance`'s closure 3 meets `SelectorsC`**, over any program holding its
+  template, on the image's allocator, given `EqAboveC` for its callee; and at the image (`total_image`).
 
   The run: eight saves; the placements' byte length `e - s` checked against `isize::MAX` (`capacity_overflow`,
   unreachable under `Pre`); for no placement the header `(0, 8, 0)` at once; else the inlined `GlobalAlloc::alloc`
@@ -21,7 +21,7 @@ import Rv64mc.Proof.Multilinear.EqAboveImage
 namespace Rv64mc.Proof.Bus.Selectors
 
 open RiscvZkvm.Rv64 Lprog Lprog.RiscV Rv64mc.Heap Rv64mc.Heap.Llff Rv64mc.Proof.Heap Rv64mc.Proof.Shared
-open Rv64mc.Proof.Bus.Pending Rv64mc.Proof.Shared.Contracts
+open Rv64mc.Proof.Bus.CalleeContracts Rv64mc.Proof.Shared.Contracts
 open LeanVM.Parameters LeanVM.Protocol.Verifier
 open Rv64mc.Proof.Alloc.AllocateFirstFit (AffSpecT AffW AffPost)
 open Rv64mc.Gen.Alloc.Vec.SpecFromIterNested.VecE.AsSpecFromIterNestedEMapH0a73a2e7.FromIter (Link tmpl)
@@ -220,8 +220,8 @@ theorem total (hp : p[i]? = some (tmpl L)) (hL : L.WF p) (hD : L.d_ALLOCATOR.add
   exact ⟨g, ⟨hpre, hat, hτ⟩, fun _ _ h => h, fun _ h => h, fun _ _ h => h⟩
 
 open MachineChecked.RiscV.Lift in
-/-- **`from_iter` with closure 3 of the faithful image meets `SelectorsC`**, on the image's allocator, for every
-`need` at least its own, given the class mask's word in `env.data` (`eq_above`'s, F3's `EqAbove.total_image`). -/
+/-- **`from_iter` with closure 3 of the image meets `SelectorsC`**, on the image's allocator, for every
+`need` at least its own, given the class mask's word in `env.data` (`eq_above`'s `EqAbove.total_image`). -/
 theorem total_image (env : EnvH) (hae : env.alloc = AllocEnv.image)
     (hd : (0xa0000348#64, 0x8888888888888888#64) ∈ env.data) {need : Nat}
     (hn : Gen.Needs.Alloc.Vec.SpecFromIterNested.VecE.AsSpecFromIterNestedEMapH0a73a2e7.FromIter ≤ need) :

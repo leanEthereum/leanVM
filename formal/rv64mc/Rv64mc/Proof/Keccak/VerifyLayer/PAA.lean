@@ -1,15 +1,15 @@
 /-
   Rv64mc.Proof.Keccak.VerifyLayer.PAA
 
-  **Part V-AA's bridges** (wave K2, phase 2, group V-d): what a callee that returns a `Vec<E>` (`EqKernelC`,
-  `SumcheckC`, `NextScalarsC`: an `EVecAtH` of its result) gives the callees that read it as a slice (`ESliceH`, the
-  K1 contracts `SumLocalC`, `LaneWeightsC`; `DotC`) and the cuts' `EBuf`.
+  **Part V-AA's bridges**: what a callee that returns a `Vec<E>` (`EqKernelC`,
+  `SumcheckC`, `NextScalarsC`: an `EVecAtH` of its result) gives the callees that read it as a slice (`ESliceH`:
+  `SumLocalC`, `LaneWeightsC`, `DotC`) and the cuts' `EBuf`.
 
-  The goal `GAA` itself is not proved here: as stated it is not provable (the wave's report, D2 and D5).
+  The goal `GAA` is proved in `PAAx.lean` (`gAA_of`).
 
   ## Main results
 
-  * `EAtH_iff_EAt`: the faithful and the legacy `E` at an address are the same words
+  * `EAtH_iff_EAt`: `EAtH` and `EAt` (`Core/Repr.lean`) at an address are the same words
   * `evec_eslice`: a `Vec<E>` whose buffer lies in the heap is a slice `(ptr, len)` of its elements
   * `evec_ebuf`: a `Vec<E>`'s buffer is the cuts' `EBuf`
 -/
@@ -22,7 +22,7 @@ namespace Rv64mc.Proof.Keccak.VerifyLayer
 open RiscvZkvm.Rv64 Lprog Lprog.RiscV LeanVM.Parameters Rv64mc.Heap Rv64mc.Heap.Llff
 open Rv64mc.Proof.Shared Rv64mc.Proof.Shared.Contracts
 
-/-- **The faithful `E` at an address is the legacy one**: the same two words. -/
+/-- **`EAtH` at an address is `EAt`**: the same two words. -/
 theorem EAtH_iff_EAt {M : MachineState} {a : Word} {e : Word × Word} : EAtH M a e ↔ EAt M a e := Iff.rfl
 
 /-- The elements of a `Vec<E>` of plain elements, read at its pointer. -/

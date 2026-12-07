@@ -1,8 +1,8 @@
 /-
   Rv64mc.Proof.Field.ClmulLow
 
-  `clmul_low` keeps its contract (`Spec.Field.ClmulLow.spec`), over any program holding its template, from the
-  content of the one constant it reads (`DataRef.Words`, the class mask `0x8888…`).
+  The four class masks of the carry-less product (`Model.classMask`), `0x1111…` to `0x8888…`, as literals
+  (`classMask_0` to `classMask_3`).
 -/
 
 import Rv64mc.Proof.Field.U128

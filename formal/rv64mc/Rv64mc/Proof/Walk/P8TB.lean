@@ -248,7 +248,8 @@ theorem c8_of8 (hO : Ok V L need) {v : Cut.V} {k : Cut.Bk} {lv : List Hole} {r :
     rw [hW2 a (fun h => ha (by rcases h with h | h; exact .inl h; exact .inr (.inl h))),
       hMh a (fun h => ha (.inr (.inr (.inr ⟨by omega, by omega, hnp a h.1 h.2⟩))))]
   have kw : ∀ o, o + 8 ≤ 0x620 →
-      (o + 8 ≤ 0xc0 ∨ (0xc8 ≤ o ∧ o + 8 ≤ 0x358) ∨ (0x378 ≤ o ∧ o + 8 ≤ 0x418) ∨ 0x478 ≤ o) → (m2.setMem (V.sp + 192#64) (M.getMem (V.sp + 840#64))).getMem (V.sp + BitVec.ofNat 64 o) =
+      (o + 8 ≤ 0xc0 ∨ (0xc8 ≤ o ∧ o + 8 ≤ 0x358) ∨ (0x378 ≤ o ∧ o + 8 ≤ 0x418) ∨ 0x478 ≤ o) →
+      (m2.setMem (V.sp + 192#64) (M.getMem (V.sp + 840#64))).getMem (V.sp + BitVec.ofNat 64 o) =
         M.getMem (V.sp + BitVec.ofNat 64 o) := fun o h1 h2 =>
     hW3 _ (hO.mw_frame (by rw [esl o (by omega)]; omega) (by unfold Z8; rw [esl o (by omega)]; omega))
   have k2 : ∀ o, o + 8 ≤ 0x620 → o ≠ 192 → (m2.setMem (V.sp + 192#64) (M.getMem (V.sp + 840#64))).getMem

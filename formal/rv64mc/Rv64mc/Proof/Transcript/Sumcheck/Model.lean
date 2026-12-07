@@ -4,7 +4,7 @@
   **The Model's side of `sumcheck`'s rounds**, over the cuts' `Acc` and `Msg`: a round's polynomial from `Msg` and
   the grind (`Msg.rp_some`, `Msg.rp_none`); the first `k + 1` rounds from the first `k` (`Acc.succ`), all of them
   (`Acc.full`); a round that fails ends the fold with `none` (`Acc.run_none`). Kept apart, for the stops and the
-  no-abort side (WFcommon rule 18): a round's panic is `sumcheck`'s (`Msg.fail`, `Acc.fail`), and a round that fails
+  no-abort side: a round's panic is `sumcheck`'s (`Msg.fail`, `Acc.fail`), and a round that fails
   without its panic leaves `sumcheck` without one (`Msg.notFail`, `Acc.notFail`).
 
   ## Main results

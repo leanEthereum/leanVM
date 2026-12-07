@@ -3,8 +3,8 @@
 
   **`keccak::open`'s two kernels and the zero row** (labels 101 to 122, the second half of `SumGoal`), and
   `sum_proof`. From `S101`: `sumcheck`'s value and the slot's capacity stored, `segments = eq_kernel(&point[pb..])`
-  (F's `EqKernelC`, to label 111, `S111`); the slot's pointer and length stored, `slots = eq_kernel(&slot)` (to
-  label 118, `S118`, which is `Mid`); `row = [ZERO; 64]` by `memset` (T's `MemsetGH`, to label 123, `LoopsAt`).
+  (`EqKernelC`, to label 111, `S111`); the slot's pointer and length stored, `slots = eq_kernel(&slot)` (to
+  label 118, `S118`, which is `Mid`); `row = [ZERO; 64]` by `memset` (`MemsetGH`, to label 123, `LoopsAt`).
 
   Each call's write set, with the frame stores before it, lies in `FW`: an allocator step at `sp` or the frame's
   words at offsets `Fm`; `FW`'s lemmas keep the frame, the transcript and the vectors across it.
@@ -28,7 +28,7 @@ import Rv64mc.Proof.Shared.Lemmas.Transcript
 namespace Rv64mc.Proof.Keccak.Open
 
 open RiscvZkvm.Rv64 Lprog Lprog.RiscV LeanVM.Parameters LeanVM.Protocol.Verifier Rv64mc.Heap Rv64mc.Heap.Llff
-open Rv64mc.Proof.Shared Rv64mc.Proof.Keccak.Pending Rv64mc.Proof.Heap Rv64mc.Proof.Auto
+open Rv64mc.Proof.Shared Rv64mc.Proof.Keccak.CalleeContracts Rv64mc.Proof.Heap Rv64mc.Proof.Auto
 open Rv64mc.Proof.Keccak.VerifyLayer (TrKeepT eqKernelRust_length)
 open Rv64mc.Gen.Verifier.Keccak.Open (Link tmpl)
 

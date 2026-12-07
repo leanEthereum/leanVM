@@ -2,7 +2,7 @@
   Rv64mc.Proof.Transcript.NextScalars
 
   **`verifier::transcript::Transcript::next_scalars` keeps its contract** (`NextScalarsC`,
-  `Shared/Contracts/Transcript.lean`) on any program holding its faithful template (195 instructions, a frame of 160
+  `Shared/Contracts/Transcript.lean`) on any program holding its template (195 instructions, a frame of 160
   bytes), from the contracts of `Sponge::duplex` (`DuplexC`), `panic_fmt` (`AbortsH`), `allocate_first_fit`
   (`AffSpecT`), `halt` (`HaltH`), `do_reserve_and_handle` (`DoReserveSpecT`) and `HoleList::deallocate`
   (`DeallocSpecTC`). The entry's facts as numbers (`cx_of`, from `TranscSlotPre`); over a fixed ghost allocator

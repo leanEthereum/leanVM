@@ -4,14 +4,14 @@
   **`verifier::layout::tables` meets `TablesC`**: `total_of_parts` (`Tables/Parts.lean`) applied to the 37 parts'
   theorems (`T1.lean` to `T32.lean`, `Step.lean`, `Ret.lean`) at `tablesCharges` and the budget `tablesBudget`
   (`Tables/Budget.lean`). The run's fixed facts `Fx` come from the entry's `HoldsTH` precondition (`fx_of_pre`), given
-  the template, its link, the image's allocator and the constant arrays the code reads. At the faithful image
-  (`total_image`), the frozen callees' contracts and L2's and L3's (`CalleesL`) are their image theorems.
+  the template, its link, the image's allocator and the constant arrays the code reads. At the image
+  (`total_image`), the callees' contracts (`Callees`, `CalleesL`) are their image theorems.
 
   ## Main results
 
   * `fx_of_pre`: `Fx` from the entry's precondition
   * `total_of`: `TablesC` over any program holding the template (`total` is `Parts.lean`'s charge sum)
-  * `total_image`: `TablesC` at the faithful image
+  * `total_image`: `TablesC` at the image
 -/
 
 import Rv64mc.Proof.Layout.Tables.Budget
@@ -98,7 +98,7 @@ theorem fx_of_pre {env : EnvH} {p : Lprog (Op Reg) Reg} {i need : Nat} {L : Link
           al := by rw [e]; exact h16, win := by rw [e]; exact hW, hsp := by rw [e]; exact hsp, pre := hpre, hheap }
 
 /-- **`tables` is total** (`TablesC`) over any program holding its template, on the image's allocator, given the
-constant arrays the code reads in the static data, its frozen callees and L2's and L3's (`Callees`, `CalleesL`). -/
+constant arrays the code reads in the static data, its callees (`Callees`, `CalleesL`). -/
 theorem total_of {env : EnvH} {p : Lprog (Op Reg) Reg} {i need : Nat} {L : Link}
     (hp : p[i]? = some (tmpl L)) (hL : L.WF p) (hae : env.alloc = AllocEnv.image)
     (hA : L.d_ALLOCATOR.hi + L.d_ALLOCATOR.lo = 0xa0002008#64)
@@ -121,7 +121,7 @@ theorem total_of {env : EnvH} {p : Lprog (Op Reg) Reg} {i need : Nat} {L : Link}
     gT18 gT19 gT20 gT21 gT22 gT23 gT24 gT25 gT26 gT27 gT28 gT29 gT30 gT31 gT32 gRet tablesBudget
 
 open MachineChecked.RiscV.Lift Gen.Verifier.Layout.Tables in
-/-- **`tables` of the faithful image is total** (`TablesC`), on the image's allocator, for every `need` at least its
+/-- **`tables` of the image is total** (`TablesC`), on the image's allocator, for every `need` at least its
 generated stack need, given its constant arrays, `keccak_f`'s tables and the masks of `clmul` and `E::pow` in the
 static data and an 8-aligned stack limit (`keccak_f`'s). -/
 theorem total_image (env : EnvH) (hae : env.alloc = AllocEnv.image) (hdata : TablesData env)

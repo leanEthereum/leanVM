@@ -111,7 +111,8 @@ def normalize(addr, body, locate):
             pending[rd] = pc + sext(w & 0xFFFFF000, 32)
             tok = ("auipc", rd)
         elif op == 0x6F:  # jal
-            imm = (((w >> 31) & 1) << 20) | (((w >> 12) & 0xFF) << 12) | (((w >> 20) & 1) << 11) | (((w >> 21) & 0x3FF) << 1)
+            imm = ((((w >> 31) & 1) << 20) | (((w >> 12) & 0xFF) << 12) | (((w >> 20) & 1) << 11)
+                   | (((w >> 21) & 0x3FF) << 1))
             tok = ("jal", rd, locate(pc + sext(imm, 21)))
         elif op == 0x63:  # branch
             imm = (((w >> 31) & 1) << 12) | (((w >> 7) & 1) << 11) | (((w >> 25) & 0x3F) << 5) | (((w >> 8) & 0xF) << 1)

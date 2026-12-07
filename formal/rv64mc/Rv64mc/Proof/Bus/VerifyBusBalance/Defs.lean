@@ -1,10 +1,10 @@
 /-
   Rv64mc.Proof.Bus.VerifyBusBalance.Defs
 
-  **The contract of `verify_bus_balance`** (wave B2, frozen for B4), `Model.verifyBusBalanceRust` (legacy
-  `Spec/Bus/VerifyBusBalance.lean`, `Spec/Bus/BusR.lean`), `(layout: &Layout, transcript: &mut Transcript)
-  -> Result<BusResult, VerifierError>`: the result's slot in `a0` (120 bytes, `Gen.Layouts.ResultBusResult`), the
-  layout in `a1` (`LayoutAtH`, borrowing the bytecode at `Layout.bytecode`), the transcript in `a2`.; the cut predicates are in `Cut.lean`.
+  **The contract of `verify_bus_balance`**, `Model.verifyBusBalanceRust`, `(layout: &Layout, transcript: &mut
+  Transcript) -> Result<BusResult, VerifierError>`: the result's slot in `a0` (120 bytes,
+  `Gen.Layouts.ResultBusResult`), the layout in `a1` (`LayoutAtH`, borrowing the bytecode at `Layout.bytecode`), the
+  transcript in `a2`; the cut predicates are in `Cut.lean`.
 
   **Its panics** (`VerifyBusBalanceFail`), each reached only where every step before it succeeds:
 
@@ -13,7 +13,7 @@
     others' (`bytecode_final`, `bytecode_share`, `bytecode_value`), the callees' (`sumcheckFail`, `nextScalarsFail`
     in each GKR layer and the bytecode sumcheck), `dot`'s and `eq_eval`'s length assertions (`dotRust`,
     `PlacementRust.eqAbove`, `frameworkRust` are `none` there), and `Bytecode::evaluate`'s (`EvaluateFail`);
-  * where the Model reads with `getD` or `take` and the Rust panics (map, finding 3), each excluded on a decodable
+  * where the Model reads with `getD` or `take` and the Rust panics, each excluded on a decodable
     input by a fact of `walk`'s layout (`Model.Complete.LayoutBuilt`, `buildLayoutRust`'s output, through
     `LayoutBuilt.bounds : LayoutBounds`) or of the Model's own shapes:
     - `point[..log_memory]`, `point[..log_bytecode]` (labels 3538, 3544): the GKR's point has `depth` coordinates
@@ -30,22 +30,22 @@
     - `Form::evaluate`'s `column[index]` (`FormFail`): every monomial index of a flush's coordinate, and every count
       column, is below its table's width, `padding`'s length (`tablesRust`);
     - `tree_values[side]` (3595): the GKR's values are three, `children.map(..)` over three trees.
-    The `#eval`s behind the `tablesRust` facts are in the wave's defence; `EvaluateFail` is excluded by
-    `Bytecode::new`'s shape (every position below its block's length, at most `2^14`), not by `walk`.
+    `EvaluateFail` is excluded by `Bytecode::new`'s shape (every position below its block's length, at most
+    `2^14`), not by `walk`.
   * `capacity_overflow` (2096, `vec![_; point.len()]` of 24-byte elements) is dead: `depth < 64` bounds the point.
 
   **`Pre`.** Nothing owned. The transcript `t` at `a2` owning `bs`, and the slot (120 bytes) at `a0`, as a heap-using
-  transcript method asks (T's `TranscSlotPre`). The layout `l` at `a1` (`LayoutAtH`, owning `bl`), its 192 bytes
+  transcript method asks (`TranscSlotPre`). The layout `l` at `a1` (`LayoutAtH`, owning `bl`), its 192 bytes
   readable and kept (`ReadAtH`, `KeptH`: the code reads it at labels 2447, 2742, 2782, after allocating), each block
   in use and 8-aligned; every framework size and every block's `log_rows` at most the push depth (closure 3's
-  `SelectorsC` asks it of the pull and count layouts' placements, map finding 3, R1-5; true of `build_layout`'s);
+  `SelectorsC` asks it of the pull and count layouts' placements; true of `build_layout`'s);
   the bytecode `bc` at the layout's `bytecode` word (`BytecodeAtH`, owning `bbs`), likewise, its `len` below
   `2^64` (`EvaluatePre` asks it; `newRust_len_lt` gives it of `Bytecode::new`'s).
   The layout, the bytecode and their blocks apart from the slot and the transcript, which the code writes first
   (`BusR`'s apartness).
 
   **`Post`.** No panic; where `verifyBusBalanceRust l bc` gives `(r, t')`, `Ok` with the `BusResult` of `r` at the
-  slot (`BusResultAtH`) owning new blocks, the claims' capacity `4` (`walk` grows that vector; review M4), the live
+  slot (`BusResultAtH`) owning new blocks, the claims' capacity `4` (`walk` grows that vector), the live
   set those blocks and the entry's, the transcript `t'` at the same address with the same proof; where it is `none`,
   `Err` (the niche word, its payload a `VerifierError` variant, `ErrWordOk`) and the live set as it was.
 
@@ -56,7 +56,7 @@
   * `VerifyBusBalancePre`, `VerifyBusBalancePost`, `VerifyBusBalanceOut`, `VerifyBusBalanceC`
 -/
 
-import Rv64mc.Proof.Bus.Pending
+import Rv64mc.Proof.Bus.CalleeContracts
 import Rv64mc.Proof.Bus.BusLayout.Defs
 import Rv64mc.Proof.Bus.FromElemForms.Defs
 import Rv64mc.Proof.Bytecode.Evaluate.Defs
@@ -67,7 +67,7 @@ import Rv64mc.Model.Bus
 
 namespace Rv64mc.Proof.Bus.VerifyBusBalance
 
-open RiscvZkvm.Rv64 Lprog Lprog.RiscV Rv64mc.Heap Rv64mc.Heap.Llff Rv64mc.Proof.Shared Rv64mc.Proof.Bus.Pending
+open RiscvZkvm.Rv64 Lprog Lprog.RiscV Rv64mc.Heap Rv64mc.Heap.Llff Rv64mc.Proof.Shared Rv64mc.Proof.Bus.CalleeContracts
 open LeanVM.Parameters LeanVM.Protocol.Verifier
 open Rv64mc.Proof.BytecodeNew (BytecodeAtH)
 open Rv64mc.Proof.Bytecode.Evaluate (EvaluateFail evaluateP)
@@ -108,8 +108,8 @@ termination_by layer
 decreasing_by split <;> omega
 
 /-- **A side's panic** (`Model.sideRust`): an `eq_eval` or `dot` length assertion (where the Model's `Option` is
-`none`), or for a block the loop reaches (`tables.zip blocks`), an index the Model reads with `getD` (map, finding
-3), or `tree_values[side]`. -/
+`none`), or for a block the loop reaches (`tables.zip blocks`), an index the Model reads with `getD`, or
+`tree_values[side]`. -/
 def sideFail (tables : List Model.TableRust) (point treeValues : List E) (forms : List (List Form)) (side : ℕ)
     (blocks : List BusBlock) (sl : Model.BusLayoutRust) (fps sw : List E) (beta : E) : Prop :=
   (∃ p ∈ sl.framework, p.eqAbove point = none) ∨ (∃ p ∈ sl.tables, p.eqAbove point = none) ∨
@@ -179,7 +179,7 @@ def BusResultAtH (M : MachineState) (a : Word) (r : Model.BusResultRust) (bs : L
 /-! ## The peak -/
 
 /-- **A block's form**, built from `constant(_)` (one 40-byte term, capacity `1`) by its coordinates' `add_scaled`s:
-the cost of their allocations (L's `addScaledP` at the capacity each call meets, which `AddScaledC`'s post pins to
+the cost of their allocations (`addScaledP` at the capacity each call meets, which `AddScaledC`'s post pins to
 `capTo`), the form, its capacity. The weights' values change neither a form's shape nor its capacities. -/
 def blockBuildP (b : BusBlock) : Nat × Form × Nat :=
   b.coordinates.foldl (fun acc c => (acc.1 + addScaledP acc.2.1 c acc.2.2, Model.addScaledRust acc.2.1 c 0,
@@ -232,7 +232,7 @@ decreasing_by split <;> omega
 /-- **The peak and drift** (an upper bound: every allocation's aligned size, the callees' peaks and the transients
 included), a function of the layout's shape and the bytecode. The forms' terms start at capacity `0`:
 `FromElemFormPost` gives the row's three forms `Form::default()`'s capacity, `0`, and `FromElemFormsPost` the clones
-`0` and the last row the row's own (capacity review R1). -/
+`0` and the last row the row's own. -/
 def vbbP (l : Model.LayoutRust) (bc : Model.BytecodeRust) : Nat :=
   let d := (Model.busLayoutRust [0, l.logMemory, l.logBytecode] l.push).depth
   let e := Gen.Layouts.E.byteSize
@@ -264,12 +264,12 @@ def VerifyBusBalancePre (env : EnvH) (l : Model.LayoutRust) (bc : Model.Bytecode
     ReadAtH live (regs .x2) (regs .x11) Gen.Layouts.Layout.byteSize ∧
     KeptH env live [] (regs .x2) (regs .x11) Gen.Layouts.Layout.byteSize ∧
     (∀ b ∈ bl, b ∈ live ∧ b.addr % 8 = 0) ∧
-    -- every placement within the push depth (`SelectorsC`'s `Pre`, which excludes `eq_above`'s panic; map, R1-5)
+    -- every placement within the push depth (`SelectorsC`'s `Pre`, which excludes `eq_above`'s panic)
     l.logMemory ≤ (Model.busLayoutRust [0, l.logMemory, l.logBytecode] l.push).depth ∧
     l.logBytecode ≤ (Model.busLayoutRust [0, l.logMemory, l.logBytecode] l.push).depth ∧
     (∀ b ∈ l.push ++ l.pull ++ l.count,
       b.logRows ≤ (Model.busLayoutRust [0, l.logMemory, l.logBytecode] l.push).depth) ∧
-    -- the push depth positive: the GKR's depth-0 path (645 to 2097) is dead (review R3-4)
+    -- the push depth positive: the GKR's depth-0 path (645 to 2097) is dead
     0 < (Model.busLayoutRust [0, l.logMemory, l.logBytecode] l.push).depth ∧
     -- the bytecode
     BytecodeAtH m (bcAddr m (regs .x11)) bc bbs ∧ bc.len < 2 ^ 64 ∧
@@ -307,7 +307,7 @@ def VerifyBusBalanceOut (regs : Reg → Word) (_m : MachineState) (a : Word) : P
   ((regs .x10).toNat ≤ a.toNat ∧ a.toNat < (regs .x10).toNat + Gen.Layouts.ResultBusResult.byteSize) ∨
     ((regs .x12).toNat ≤ a.toNat ∧ a.toNat < (regs .x12).toNat + Gen.Layouts.Transcript.byteSize)
 
-/-- **The exact-stop contract of `verify_bus_balance`** (owner B2/B4). -/
+/-- **The exact-stop contract of `verify_bus_balance`**. -/
 def VerifyBusBalanceC (env : EnvH) (p : Lprog (Op Reg) Reg) (i need : Nat) : Prop :=
   ∀ l bc t bs bl bbs, ContractXTH env p i need
     (VerifyBusBalancePre env l bc t bs bl bbs) (VerifyBusBalancePost env l bc t bs) VerifyBusBalanceOut

@@ -1,10 +1,10 @@
 /-
   Rv64mc.Proof.RingSwitch.Frobenius8.Frobenius8
 
-  **`frobenius_8` meets `Frobenius8C`** (wave T4), over any program holding its template, from the mask `0xaaaa…` in
-  `env.data`. The loop (`Total.loop` on the squarings left) squares at its head: the code stops once the four
-  spreads and the first limb's high word are in registers, names them by `EPowBlocks.sprU` (`total_upd`), and the
-  rest of the pass gives `Model.eSquare`'s limbs (`eSquare_fst`, `eSquare_snd`).
+  **`frobenius_8` meets `Frobenius8C`**, over any program holding its template, from the mask `0xaaaa…` in `env.data`.
+  The loop (`Total.loop` on the squarings left) squares at its head: the code stops once the four spreads and the first
+  limb's high word are in registers, names them by `EPowBlocks.sprU` (`total_upd`), and the rest of the pass gives
+  `Model.eSquare`'s limbs (`eSquare_fst`, `eSquare_snd`).
 
   ## Main results
 

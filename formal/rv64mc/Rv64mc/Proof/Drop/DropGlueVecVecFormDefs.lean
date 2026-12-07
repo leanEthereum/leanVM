@@ -1,7 +1,7 @@
 /-
   Rv64mc.Proof.Drop.DropGlueVecVecFormDefs
 
-  The contract of `drop_glue::<Vec<Vec<Form>>>` on the faithful image (`Rv64mc.Gen.Core.Ptr.DropGlueVecVecForm`,
+  The contract of `drop_glue::<Vec<Vec<Form>>>` on the image (`Rv64mc.Gen.Core.Ptr.DropGlueVecVecForm`,
   122 instructions, its only callee `HoleList::deallocate`), over the heap framework (`CoreH/Contract.lean`,
   `Heap/Frame.lean`).
 
@@ -17,10 +17,9 @@
   vector does not own (`HdrAt`); every `len` at most its `cap` where the drop reads the elements (`vvOk`); the blocks
   distinct and owned by the call; with `HeapPre`, the ghost allocator in memory and the owned blocks in use.
 
-  **The postcondition** (`DropPost`, review R2-5): `HeapPost` at drift `0`, whose live set is the entry's without
-  exactly the vector's blocks, none of which is still in use. With `PostRel` it says the blocks the call does not
-  own survive. There is no stop: `deallocate`'s panics are ruled out because every block freed is in use
-  (`dealloc_allocAt`).
+  **The postcondition** (`DropPost`): `HeapPost` at drift `0`, whose live set is the entry's without exactly the
+  vector's blocks, none of which is still in use. With `PostRel` it says the blocks the call does not own survive. There
+  is no stop: `deallocate`'s panics are ruled out because every block freed is in use (`dealloc_allocAt`).
 
   ## Main definitions
 

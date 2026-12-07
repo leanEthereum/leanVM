@@ -5,7 +5,7 @@
   the inlined `KeccakShape::segments()` (a cascade of comparisons on `depth`, `Segments.segments_cases`), and the
   frame stores that set up `iota`'s loop (`Io`). Cut in three: the call (labels 300 to 313, to `R314`), the
   cascade (314 to 341, to `R342`), the stores (342 to 360, to `C421` at segment 0). The transcript is kept across
-  `eq_kernel` by T's announced `TranscriptAtH.keep` (`TrKeepT`).
+  `eq_kernel` by `TranscriptAtH.keep` (`TrKeepT`).
 
   ## Main definitions
 
@@ -22,7 +22,7 @@ import Rv64mc.Proof.Keccak.Segments
 namespace Rv64mc.Proof.Keccak.VerifyLayer
 
 open RiscvZkvm.Rv64 Lprog Lprog.RiscV LeanVM.Parameters LeanVM.Protocol.Verifier Rv64mc.Heap Rv64mc.Heap.Llff
-open Rv64mc.Proof.Shared Rv64mc.Proof.Keccak.Pending Rv64mc.Proof.Heap
+open Rv64mc.Proof.Shared Rv64mc.Proof.Keccak.CalleeContracts Rv64mc.Proof.Heap
 
 /-- **Label 314, `eq_kernel`'s return**: its vector at the scratch slot `0x2b0` (block `bS`), the projected value's
 high limb spilled at `0x200` (label 306), its low limb still in `x8`. -/
@@ -669,7 +669,7 @@ theorem r3 (hTK : TrKeepT) :
     simp [iotaAcc, LimbsIn, Model.limbs_zero, Model.eZero]
 
 
-/-- **V-R** (`GR`, labels 300 to 360, 1737 to 1745), from T's announced `TranscriptAtH.keep`. -/
+/-- **V-R** (`GR`, labels 300 to 360, 1737 to 1745), from `TranscriptAtH.keep` (`TrKeepT`). -/
 theorem gR_of (hTK : TrKeepT) : GR :=
   fun V L need r M hO hC hk =>
     r1 hTK V L need r M hO hC fun ra Ma ha => r2a hTK V L need ra Ma hO ha fun rb Mb hb =>

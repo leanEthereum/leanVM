@@ -5,7 +5,7 @@
   `t`, `local`, `equalities` and the product freed in turn, each where it has a block, then the epilogue's cut
   with the `Ok` post: the result's claim in the slot owning `mu`, the point and the weights (new blocks, the live
   set a permutation of them and the entry's), the transcript at the Model's final state. The transcript is kept
-  across the frees by T's announced `TranscriptAtH.keep` (`TrKeepT`).
+  across the frees by `TranscriptAtH.keep` (`TrKeepT`).
 
   ## Main definitions
 
@@ -24,7 +24,7 @@ import Rv64mc.Proof.Shared.Lemmas.Move
 namespace Rv64mc.Proof.Keccak.VerifyLayer
 
 open RiscvZkvm.Rv64 Lprog Lprog.RiscV LeanVM.Parameters LeanVM.Protocol.Verifier Rv64mc.Heap Rv64mc.Heap.Llff
-open Rv64mc.Proof.Shared Rv64mc.Proof.Keccak.Pending Rv64mc.Proof.Heap
+open Rv64mc.Proof.Shared Rv64mc.Proof.Keccak.CalleeContracts Rv64mc.Proof.Heap
 
 /-- **The `Ok` path's blocks still to free** after `7 - k` frees: the first `k` of the product, `equalities`, `local`,
 `t`, `eq_z`, `eq_lane` and the next weights. -/

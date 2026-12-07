@@ -1,7 +1,7 @@
 /-
   Rv64mc.Proof.Bus.VerifyBusBalance.Pulls
 
-  **Part B12 of `verify_bus_balance`, the other two children** (wave B2), labels 851 to 936: the children's `Vec`
+  **Part B12 of `verify_bus_balance`, the other two children**, labels 851 to 936: the children's `Vec`
   allocated (four, `GenericShunt`'s `with_capacity`), the first child pushed, then the pull loop (870 to 905) for
   the second and third: to `Chk` (label 937), or `ErrL` (2482) on a pull's `Err`. The growth (907 to 915, the `Vec`
   full) and the exits at 883 (a capacity of `2^64 - 2`), 926 from 865 (`x19` is `0`), 923 (an error word of

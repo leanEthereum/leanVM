@@ -1,11 +1,10 @@
 /-
   Rv64mc.Proof.Field.ScaledMul.Defs
 
-  **The contract of `<verifier::field::Scaled>::mul(&self, a)`** (`ScaledMulC`), adapted from the legacy
-  `Spec.Field.Scaled.mulSpec`. `Scaled` is a `Vec<E>` of `Model.scaledNew r`'s `2 * 11` tables of `64` entries
-  (`1408` in all); the image passes it as a slice, the pointer in `a0` and the length in `a1` (`ESliceH`, over
-  `Gen.Layouts.E`), and `a`'s limbs in `a2`, `a3`. It returns `Model.scaledMul`'s limbs in `a0`, `a1`
-  (`Spec.Field.Scaled.MulPost`, reused: it is Env-free).
+  **The contract of `<verifier::field::Scaled>::mul(&self, a)`** (`ScaledMulC`). `Scaled` is a `Vec<E>` of
+  `Model.scaledNew r`'s `2 * 11` tables of `64` entries (`1408` in all); the image passes it as a slice, the pointer in
+  `a0` and the length in `a1` (`ESliceH`, over `Gen.Layouts.E`), and `a`'s limbs in `a2`, `a3`. It returns
+  `Model.scaledMul`'s limbs in `a0`, `a1` (`Spec.Field.Scaled.MulPost`, reused: it is Env-free).
 
   Every one of the 22 lookups is bounds-checked against the length (`panic_bounds_check` on a miss); the largest
   index the code can form is `1407`, so a table of at least `1408` entries is never missed. The precondition asks

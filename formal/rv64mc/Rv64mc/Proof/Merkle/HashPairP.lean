@@ -1,11 +1,8 @@
 /-
   Rv64mc.Proof.Merkle.HashPairP
 
-  `hash_pair` against its corrected contract (`HashPair.specS`), over `memcpy`'s partial contract and
-  `keccak_hash`'s corrected one (`KeccakHash.specS`): the left digest's 32 bytes loaded and packed into four
-  doublewords at `sp` (`pk`, the compiler's shift and OR order, `pk_eq`), the right one copied to `sp + 32`, then
-  `keccak_hash(a0, sp, 64)` on the 64 bytes `left ‖ right`. Every byte outside the digest and apart from the stack is
-  read through `keccak_hash`'s and `memcpy`'s keeps and the frame's stores.
+  A doubleword assembled from eight bytes by the compiler's shifts and ORs (`pk`), as `hash_pair` and
+  `MerklePath::root` pack a digest, is riscv-zkvm's little-endian packing (`pk_eq`).
 
   ## Main definitions
 
@@ -13,7 +10,7 @@
 
   ## Main results
 
-  * `pk_eq`, `left_bytes`, `ok`
+  * `pk_eq`
 -/
 
 import Rv64mc.Proof.Hash.XorBlockLanes
@@ -24,8 +21,6 @@ import Rv64mc.Spec.Transcript.Repr
 namespace Rv64mc.Proof.Merkle.HashPairP
 
 open RiscvZkvm.Rv64 Lprog Lprog.RiscV Rv64mc.Spec.Runtime
-
-variable {env : Env} {p : Lprog (Op Reg) Reg} {i : Nat}
 
 /-- A doubleword assembled from eight bytes by the compiler's shifts and ORs. -/
 def pk (b0 b1 b2 b3 b4 b5 b6 b7 : BitVec 8) : Word :=

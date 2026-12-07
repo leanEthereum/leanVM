@@ -1,7 +1,7 @@
 /-
   Rv64mc.Proof.Whir.SubspaceAtImage
 
-  **`Subspace::at` of the faithful image meets `SubspaceAtC`** (`total_image`), on the image's allocator, from
+  **`Subspace::at` of the image meets `SubspaceAtC`** (`total_image`), on the image's allocator, from
   `clmul`'s contract (`Shared.Contracts.ClmulC`, F1's) at any stack `needC`, for every stack at least `0xc0 + needC`;
   `allocate_first_fit`'s contract is the image's (`AllocateFirstFit.total_image`), `halt`'s too
   (`Alloc.Halt.halt_image`).
@@ -20,7 +20,7 @@ namespace Rv64mc.Proof.Whir.SubspaceAt
 
 open RiscvZkvm.Rv64 Lprog Lprog.RiscV MachineChecked.RiscV.Lift Rv64mc.Heap
 
-/-- **`Subspace::at` of the faithful image meets `SubspaceAtC`**, from `clmul`'s contract. -/
+/-- **`Subspace::at` of the image meets `SubspaceAtC`**, from `clmul`'s contract. -/
 theorem total_image {env : EnvH} (hae : env.alloc = AllocEnv.image) {needC : Nat}
     (hC : Shared.Contracts.ClmulC env (liftProg Gen.fns) Gen.Idx.Verifier.Field.Clmul needC) {need : Nat}
     (hneed : 0xc0 + needC ≤ need) :

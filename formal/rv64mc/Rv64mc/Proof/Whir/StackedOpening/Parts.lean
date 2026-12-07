@@ -1,8 +1,8 @@
 /-
   Rv64mc.Proof.Whir.StackedOpening.Parts
 
-  **`verify_stacked_opening`'s parts as statements** (C1's discipline, as `Keccak/Open/Parts.lean`: each part a
-  `def …Goal : Prop`, proved later as a theorem of that type by its own agent). Each goal runs from one cut predicate
+  **`verify_stacked_opening`'s parts as statements** (as `Keccak/Open/Parts.lean`: each part a
+  `def …Goal : Prop`, proved elsewhere as a theorem of that type). Each goal runs from one cut predicate
   of `Cuts.lean` to the next, in continuation form: from the cut's state at its pc, given a continuation from each
   cut it may reach, the run is total. The executor's pc is twice the listing's label.
 
@@ -61,7 +61,7 @@ open Rv64mc.Gen.Verifier.VerifyStackedOpening (Link tmpl)
 open LeanVM.Protocol.Verifier (FoldRound)
 
 /-- **The program and its callees**: the function's template at `i`, its links, the image's allocator, every callee's
-contract (the map's section 7) at the one need `n`, and room for the frame (`0x380` bytes) and the deepest callee. -/
+contract at the one need `n`, and room for the frame (`0x380` bytes) and the deepest callee. -/
 structure Fx (env : EnvH) (p : Lprog (Op Reg) Reg) (i : Nat) (L : Link) (n : Nat) (top : Word) (m : MachineState) :
     Prop where
   hp : p[i]? = some (tmpl L)
@@ -111,7 +111,7 @@ abbrev AtV (p : Lprog (Op Reg) Reg) (i : Nat) (Q : State rvIsa → Prop) (ret to
   rvIsa.Total p stmtCtx (WinOk p) Q ⟨⟨i, pc, ret, top⟩ :: rest, r, M⟩
 
 /-- **The stop continuation** `VsoC` gives, its exact stop: `a0 = 2`, without `Room` at `vsoP` or at the panic
-(`vsoFail`). Its disjunct is `BoolVerdict`-only work (WFcommon rule 18): a part discharges it at each stop
+(`vsoFail`). Its disjunct is `BoolVerdict`-only work: a part discharges it at each stop
 site by a named lemma (a callee's stop condition to `¬ Room` at `vsoP` or `vsoFail`), never inside the `Ok` path. -/
 def Stops (X : Ctx) (p : Lprog (Op Reg) Reg) (Q : State rvIsa → Prop) : Prop :=
   ∀ fr st r' m', r' .x10 = 2 ∧ (¬ Room X.env.alloc X.τ (vsoP X.logN X.rate X.cs) ∨ vsoFail X.t X.d X.cs X.regs) →
@@ -298,14 +298,14 @@ def A19Goal : Prop :=
     (∀ r M, D2At X r M → AtV p i Q ret top rest 3138 r M) →
     ∀ t' r M, C16At X cfg sc ℓ s al rs sub F tail c' w t' r M → AtV p i Q ret top rest 3858 r M
 
-/-- **A21** (1556 to 1593, the pilot's `drop_full_ok` with its new entries): from each drop to `M`. -/
+/-- **A21** (1556 to 1593, `Chain.drop_full_ok` at this proof's cuts): from each drop to `M`. -/
 def A21Goal : Prop :=
   ∀ (X : Ctx) Q ret top rest, Hyp env p i L n need X Q ret top →
     (∀ r M, MAt X r M → AtV p i Q ret top rest 2652 r M) →
     (∀ r M, D0At X r M → AtV p i Q ret top rest 3112 r M) ∧ (∀ r M, D1At X r M → AtV p i Q ret top rest 3122 r M) ∧
       (∀ r M, D2At X r M → AtV p i Q ret top rest 3138 r M) ∧ (∀ r M, D3At X r M → AtV p i Q ret top rest 3142 r M)
 
-/-- **A22** (1326 to 1448, the pilot's `drop_ok` with its new entries): from `M`, `XC` or `XS` to `X`. -/
+/-- **A22** (1326 to 1448, `Chain.drop_ok` at this proof's cuts): from `M`, `XC` or `XS` to `X`. -/
 def A22Goal : Prop :=
   ∀ (X : Ctx) Q ret top rest, Hyp env p i L n need X Q ret top →
     (∀ r M, XAt X r M → AtV p i Q ret top rest 2898 r M) →

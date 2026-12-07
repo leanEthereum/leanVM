@@ -3,7 +3,7 @@ module
 public import Rv64mc.Model.Complete.C7bLevels
 
 /-!
-# Completeness, track C: the stacked opening (step 7b)
+# Completeness, step 7b: the stacked opening
 
 `stackedOpeningComp : StackedOpeningCompGoal`: `verify_stacked_opening` returns wherever the
 statement's `verifyStackedOpening` runs, from the stack's root (`StackRoots`), on claims both ways

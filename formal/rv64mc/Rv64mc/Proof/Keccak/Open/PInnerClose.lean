@@ -22,7 +22,7 @@ import Rv64mc.TacticH.SymTH
 namespace Rv64mc.Proof.Keccak.Open
 
 open RiscvZkvm.Rv64 Lprog Lprog.RiscV LeanVM.Parameters LeanVM.Protocol.Verifier Rv64mc.Heap Rv64mc.Heap.Llff
-open Rv64mc.Proof.Shared Rv64mc.Proof.Keccak.Pending
+open Rv64mc.Proof.Shared Rv64mc.Proof.Keccak.CalleeContracts
 open Rv64mc.Proof.Keccak.VerifyLayer (TrKeepT)
 
 /-- **What one position stores into**: the frame's scratch `[sp + 0x250, sp + 0x298)` and the row's word pair

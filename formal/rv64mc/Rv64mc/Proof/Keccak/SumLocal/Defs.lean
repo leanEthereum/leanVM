@@ -16,7 +16,7 @@
   prologue's stores do not reach them). The offsets are core's `Map<Zip<Chunks, Iter>, F>` as the image lays it out
   (the loads read them; `Gen.Layouts` has no entry for core's iterators).
 
-  **The post, two-sided** (`WFcommon.md` section 3): a return implies `Model.atLocalRust ws zs ls = some v`, with
+  **The post, two-sided**: a return implies `Model.atLocalRust ws zs ls = some v`, with
   `v`'s limbs in `a0`, `a1`; the stop is `assert_eq!`'s in `dot`, exactly where the Model is `none` (a chunk of a
   length other than `|zs|`): `a0 = 2 ∧ atLocalRust = none`. It writes only its stack.
 

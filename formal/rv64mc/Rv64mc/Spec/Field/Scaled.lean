@@ -1,11 +1,9 @@
 /-
   Rv64mc.Spec.Field.Scaled
 
-  The contracts of `Scaled::new(r)` and `Scaled::mul(&self, a)` (`Scaled(Vec<E>)`, the tables of the product by a
-  fixed `r`). `new` writes at `sret` (`a0`) a `Vec<E>` header (`VecAt`) of `Model.scaledNewE r`'s tables (`r`'s limbs
-  in `a1`, `a2`), in a `Fresh` block. `mul` takes the tables as a slice (pointer `a0`, length `a1`; every lookup is
-  bounds-checked against it, a failed check does not return) and `a`'s limbs in `a2`, `a3`, and returns
-  `Model.scaledMul`'s limbs in `a0`, `a1`. `Model.scaledMulE_eq` makes the pair the product by `r`.
+  The postcondition of `Scaled::mul(&self, a)` (`MulPost`), the product by a fixed `r` through its tables: `a`'s limbs
+  in `a2`, `a3`, and `Model.scaledMul`'s limbs returned in `a0`, `a1`. `Model.scaledMulE_eq` makes the pair the
+  product by `r`.
 -/
 
 import Rv64mc.Core.Repr

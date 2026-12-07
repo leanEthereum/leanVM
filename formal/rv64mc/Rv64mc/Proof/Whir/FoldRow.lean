@@ -120,8 +120,9 @@ theorem total {env : EnvH} {p : Lprog (Op Reg) Reg} {i : Nat} {L : Link} (hp : p
           simp only [Hole.stop, Gen.Layouts.FoldRound.byteSize] at hob
           omega
     obtain ⟨⟨a0, a1⟩, ⟨b0, b1⟩⟩ := hRA.2 k hk
-    simp only [Rv64mc.Gen.Layouts.FoldRound.byteSize, Rv64mc.Gen.Layouts.FoldRound.alpha, Rv64mc.Gen.Layouts.FoldRound.beta,
-      Rv64mc.Gen.Layouts.E.c0, Rv64mc.Gen.Layouts.E.c1, Nat.add_zero, BitVec.add_zero] at a0 a1 b0 b1
+    simp only [Rv64mc.Gen.Layouts.FoldRound.byteSize, Rv64mc.Gen.Layouts.FoldRound.alpha,
+      Rv64mc.Gen.Layouts.FoldRound.beta, Rv64mc.Gen.Layouts.E.c0, Rv64mc.Gen.Layouts.E.c1, Nat.add_zero,
+      BitVec.add_zero] at a0 a1 b0 b1
     have q8 : regs .x12 + BitVec.ofNat 64 (32 * k) + 8#64 = regs .x12 + BitVec.ofNat 64 (32 * k + 8) := by
       rw [BitVec.add_assoc, ← BitVec.ofNat_add]
     have q16 : regs .x12 + BitVec.ofNat 64 (32 * k) + 16#64 = regs .x12 + BitVec.ofNat 64 (32 * k + 16) := by

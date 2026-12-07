@@ -1,7 +1,7 @@
 /-
   Rv64mc.Proof.Field.PowersImage
 
-  **`verifier::field::powers` of the faithful image meets `PowersC`** (`total_image`), on the image's allocator, from
+  **`verifier::field::powers` of the image meets `PowersC`** (`total_image`), on the image's allocator, from
   the proved contracts at the image of `allocate_first_fit` (`AllocateFirstFit.total_image`), `capacity_overflow`
   (`Alloc.Halt.capacity_overflow_image`), `clmul` (`Field.Clmul.total_image`, given its class mask in `env.data`) and
   `halt` (`Alloc.Halt.halt_image`). `grow_one` is never reached (`Powers.Loop`), so its contract is not needed.
@@ -21,7 +21,7 @@ open RiscvZkvm.Rv64 Lprog Lprog.RiscV Rv64mc.Heap
 open Rv64mc.Proof.Shared.Contracts (PowersC)
 
 open MachineChecked.RiscV.Lift in
-/-- **`powers` of the faithful image meets `PowersC`**, on the image's allocator, given `clmul`'s class mask in
+/-- **`powers` of the image meets `PowersC`**, on the image's allocator, given `clmul`'s class mask in
 `env.data`, for every `need` at least its own (`Gen.Needs`' 384). -/
 theorem total_image (env : EnvH) (hae : env.alloc = AllocEnv.image)
     (hd : (0xa0000348#64, 0x8888888888888888#64) ∈ env.data) {need : Nat} (hn : 384 ≤ need) :

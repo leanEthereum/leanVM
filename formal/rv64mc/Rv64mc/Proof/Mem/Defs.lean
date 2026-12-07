@@ -1,8 +1,8 @@
 /-
   Rv64mc.Proof.Mem.Defs
 
-  `memsetH_of_G`: the pilot's `MemsetH` from `MemsetGH`. The T1 contracts themselves are in
-  `Shared/Contracts/Mem.lean`, exported here under the names `Rv64mc.Proof.Mem.*` they were first frozen with.
+  `memsetH_of_G`: `BytecodeNew`'s `MemsetH` from `MemsetGH`. The memory contracts themselves are in
+  `Shared/Contracts/Mem.lean`, exported here under the names `Rv64mc.Proof.Mem.*`.
 
   ## Main results
 
@@ -20,7 +20,7 @@ open Rv64mc.Proof.BytecodeNew (InHeap blkW MemsetH)
 export Rv64mc.Proof.Shared (MemsetGH MemmoveGH MemcmpH)
 
 /-- **`MemsetH` follows from `MemsetGH`** at the same stack: a destination in the heap, 8-aligned, is in the heap
-by `DstOk`'s second case, and its doublewords are the pilot's write set; the bytes set are `MemsetGH`'s first
+by `DstOk`'s second case, and its doublewords are `MemsetH`'s write set; the bytes set are `MemsetGH`'s first
 conjunct. -/
 theorem memsetH_of_G {env : EnvH} {p : Lprog (Op Reg) Reg} {i need : Nat} (htop : env.alloc.top % 8 = 0)
     (h : MemsetGH env p i need) : MemsetH env p i need := by

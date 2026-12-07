@@ -1,7 +1,7 @@
 /-
   Rv64mc.Proof.Bus.Selectors.After
 
-  **`from_iter` with closure 3: after `eq_above` returns** (wave B2), labels 45 to 49: the selector's two limbs
+  **`from_iter` with closure 3: after `eq_above` returns**, labels 45 to 49: the selector's two limbs
   stored in the result's block, then the back edge to the loop's head (`Inv` one placement further) or the exit
   (`exitT`).
 
@@ -19,7 +19,7 @@ import Rv64mc.Proof.Bus.Selectors.Exit
 namespace Rv64mc.Proof.Bus.Selectors
 
 open RiscvZkvm.Rv64 Lprog Lprog.RiscV Rv64mc.Heap Rv64mc.Heap.Llff Rv64mc.Proof.Heap Rv64mc.Proof.Shared
-open Rv64mc.Proof.Bus.Pending Rv64mc.Proof.Shared.Contracts
+open Rv64mc.Proof.Bus.CalleeContracts Rv64mc.Proof.Shared.Contracts
 open LeanVM.Parameters LeanVM.Protocol.Verifier
 open Rv64mc.Gen.Alloc.Vec.SpecFromIterNested.VecE.AsSpecFromIterNestedEMapH0a73a2e7.FromIter (Link tmpl)
 

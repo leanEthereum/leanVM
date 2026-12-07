@@ -5,7 +5,7 @@
   the sum `projected + iota · Σ mu` by three `clmul`s and the inlined reduction, compared with the claim's value word
   by word (either mismatch to `KeccakProduct`, 1193); on a match the segments' buffer freed (`deallocate` and the
   inlined `used` update, `dealloc_site`) and the product's header reloaded, to `grind_check(3)`'s call (549). The
-  transcript is kept across the callees and the free by T's announced `TranscriptAtH.keep` (`TrKeepT`).
+  transcript is kept across the callees and the free by `TranscriptAtH.keep` (`TrKeepT`).
 
   ## Main results
 
@@ -20,7 +20,7 @@ import Rv64mc.Proof.Shared.Lemmas.Free
 namespace Rv64mc.Proof.Keccak.VerifyLayer
 
 open RiscvZkvm.Rv64 Lprog Lprog.RiscV LeanVM.Parameters LeanVM.Protocol.Verifier Rv64mc.Heap Rv64mc.Heap.Llff
-open Rv64mc.Proof.Shared Rv64mc.Proof.Keccak.Pending Rv64mc.Proof.Heap
+open Rv64mc.Proof.Shared Rv64mc.Proof.Keccak.CalleeContracts Rv64mc.Proof.Heap
 
 /-- **`Model.eMul` with its middle product's left operand summed the other way round**, as the check computes it. -/
 theorem eMul_mid (a b : Model.Limbs) : Model.eMul a b =

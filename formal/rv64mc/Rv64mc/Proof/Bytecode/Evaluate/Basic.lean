@@ -1,7 +1,7 @@
 /-
   Rv64mc.Proof.Bytecode.Evaluate.Basic
 
-  **`Bytecode::evaluate`: the frame between its parts** (wave B2).
+  **`Bytecode::evaluate`: the frame between its parts.**
   The frame is `0x1d0` bytes (`sp = top - 0x1d0`), the thirteen saves in its last 104. From the end of the entry
   (memory `M1`) to the exit the code writes only its frame below the saves and `clmul`'s stack, so the loops carry
   `Fr` (the memory kept outside that region since `M1`) and the frame's constants (`Masks`, `Cst`).

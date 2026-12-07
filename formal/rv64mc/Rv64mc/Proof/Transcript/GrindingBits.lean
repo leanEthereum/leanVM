@@ -1,11 +1,7 @@
 /-
   Rv64mc.Proof.Transcript.GrindingBits
 
-  `grinding_bits` keeps its contract (`Spec.Transcript.GrindingBits.spec`). The code tests `numerator <= 1`
-  (`small_iff`), forms `numerator - 1` on two words (`pred_split`), and counts the leading zeros of its high word,
-  or of its low word plus `64`, in software (`Model.smear`, `Model.popc`: their values are
-  `Model.Extra.GrindingBits`'s); the count is the bit length's complement (`bitLength_hi`), and the saturating
-  `125 - clz` is `fin_eq`. Each path's goal is restated over `Model.smear`/`Model.popc` by `change`.
+  An unsigned comparison as the code computes it: `1` when below, else `0` (`ult_eval`).
 -/
 
 import Rv64mc.Model.Extra.GrindingBits

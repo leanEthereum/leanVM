@@ -105,9 +105,12 @@ theorem probe (F : Fx env p i L top m0) {M : MachineState} {ms : List (List Nat)
       (by simp [updReg]) (by simp [updReg, h10]) fun r'' hK h19 => hk r''
         (KeepS.trans (fun x h5 h6 h7 h12 h13 h14 h15 h16 h17 h19 => by
           simp only [updReg, h5, h6, h7, h12, h13, h14, h15, h16, h17, h19, ↓reduceIte]) hK.keepS)
-        (by rw [hK .x12 (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)]; simp [updReg])
-        (by rw [hK .x13 (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)]; simp [updReg])
-        (by rw [hK .x14 (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)]; simp [updReg, e14]) ?_
+        (by rw [hK .x12 (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)
+              (by decide)]; simp [updReg])
+        (by rw [hK .x13 (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)
+              (by decide)]; simp [updReg])
+        (by rw [hK .x14 (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)
+              (by decide)]; simp [updReg, e14]) ?_
     rw [h19, cmpFrom_zero]
     by_cases hlt : ms[base + size / 2] < b <;> simp [hlt, updReg, e19, e19b, h13]
   · rw [le_ofNat (by omega) (by omega)] at hc_1
@@ -134,9 +137,12 @@ theorem probe (F : Fx env p i L top m0) {M : MachineState} {ms : List (List Nat)
       (by simp [updReg]) (by simp [updReg, h10]) fun r'' hK h19 => hk r''
         (KeepS.trans (fun x h5 h6 h7 h12 h13 h14 h15 h16 h17 h19 => by
           simp only [updReg, h5, h6, h7, h12, h13, h14, h15, h16, h17, h19, ↓reduceIte]) hK.keepS)
-        (by rw [hK .x12 (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)]; simp [updReg])
-        (by rw [hK .x13 (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)]; simp [updReg])
-        (by rw [hK .x14 (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)]; simp [updReg, e14]) ?_
+        (by rw [hK .x12 (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)
+              (by decide)]; simp [updReg])
+        (by rw [hK .x13 (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)
+              (by decide)]; simp [updReg])
+        (by rw [hK .x14 (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)
+              (by decide)]; simp [updReg, e14]) ?_
     rw [h19, cmpFrom_zero]
     by_cases hlt : ms[base + size / 2] < b <;> simp [hlt, updReg, e19, e19b, h13]
 

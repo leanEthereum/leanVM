@@ -1,7 +1,7 @@
 /-
   Rv64mc.Proof.Bus.ClaimsFrom.Defs
 
-  **The contract of `<Vec<ColumnClaim> as From<[ColumnClaim; 2]>>::from`** (wave B1), the Model's two-claim list
+  **The contract of `<Vec<ColumnClaim> as From<[ColumnClaim; 2]>>::from`**, the Model's two-claim list
   (`verifyBusBalanceRust`'s `claims` before the pushes). Its arguments: the result's `Vec` header (`a0`, 24 bytes on
   the caller's stack) and the array (`a1`, 96 bytes on the caller's stack), whose claims own their points' buffers,
   in use. It allocates the `Vec`'s buffer (96 bytes), moves the array into it with `memcpy`, and writes the header;
@@ -42,7 +42,7 @@ def ClaimsFromPost (c0 c1 : ColumnClaim) (b0 b1 : List Hole) (live _own : List H
 def ClaimsFromOut (regs : Reg → Word) (_m : MachineState) (a : Word) : Prop :=
   (regs .x10).toNat ≤ a.toNat ∧ a.toNat < (regs .x10).toNat + 24
 
-/-- **The total contract of `Vec<ColumnClaim>::from([_; 2])`** (owner B1; `Bus.ClaimsFrom.total_image`): peak and
+/-- **The total contract of `Vec<ColumnClaim>::from([_; 2])`** (`Bus.ClaimsFrom.total_image`): peak and
 drift the buffer's 96 bytes. -/
 def ClaimsFromC (env : EnvH) (p : Lprog (Op Reg) Reg) (i need : Nat) : Prop :=
   ∀ c0 c1 b0 b1, ContractTH env p i need (ClaimsFromPre c0 c1 b0 b1) (ClaimsFromPost c0 c1 b0 b1) ClaimsFromOut

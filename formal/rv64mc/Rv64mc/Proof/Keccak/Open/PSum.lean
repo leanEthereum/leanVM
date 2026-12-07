@@ -2,7 +2,7 @@
   Rv64mc.Proof.Keccak.Open.PSum
 
   **`keccak::open`'s `sumcheck` and the equalities' free** (labels 69 to 100, the first half of `SumGoal`).
-  `sumcheck` (T's `SumcheckC`) is called on the equalities `vec![None; slot_bits]` with the slot at `sp + 0x2f0`: on
+  `sumcheck` (`SumcheckC`) is called on the equalities `vec![None; slot_bits]` with the slot at `sp + 0x2f0`: on
   `Err` to label 1851 (`ErrAt`, with `SumcheckC`'s `¬ sumcheckFail`), on `Ok` to label 84 (`S84`); its stop is
   `open`'s (`¬ Room` at the peak, or `openFail`). Then the equalities are freed (the inlined `__rust_dealloc`), `used`
   lowered, and `claim.point[pack_bits..]`'s bound checked (`slice_index_fail` is excluded by `OpenPre`), to label 101
@@ -25,7 +25,7 @@ import Rv64mc.Proof.Keccak.Open.POk
 namespace Rv64mc.Proof.Keccak.Open
 
 open RiscvZkvm.Rv64 Lprog Lprog.RiscV LeanVM.Parameters LeanVM.Protocol.Verifier Rv64mc.Heap Rv64mc.Heap.Llff
-open Rv64mc.Proof.Shared Rv64mc.Proof.Keccak.Pending Rv64mc.Proof.Heap Rv64mc.Proof.Auto
+open Rv64mc.Proof.Shared Rv64mc.Proof.Keccak.CalleeContracts Rv64mc.Proof.Heap Rv64mc.Proof.Auto
 open Rv64mc.Proof.Keccak.VerifyLayer (TrKeepT hi_ge_bottom)
 open Rv64mc.Gen.Verifier.Keccak.Open (Link tmpl)
 

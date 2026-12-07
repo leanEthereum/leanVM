@@ -1,10 +1,10 @@
 /-
   Rv64mc.Proof.Mem.Closure
 
-  **Wave T1's closure at the faithful image**: the C wrappers `memcpy` and `memmove` meet `MemcpyGH` and
+  **The memory contracts' closure at the image**: the C wrappers `memcpy` and `memmove` meet `MemcpyGH` and
   `MemmoveGH` (through `compiler_builtins`' bodies), so `MemcpyH`; with them the allocator's contracts
   (`alloc_image_m`) lose their `MemcpyH` premise, `keccak_f` meets `KeccakFC` from environment facts only, and
-  `Bytecode::new`'s exact-stop contract (`newContractT_image`) needs only `KeccakH` (wave T2) besides environment
+  `Bytecode::new`'s exact-stop contract (`newContractT_image`) needs only `KeccakH` besides environment
   facts.
 
   The environment facts: the heap's end 8-aligned (`AllocEnv.image`'s), the stack limit 8-aligned (the image's
@@ -34,22 +34,22 @@ open Rv64mc.Proof.Alloc.Hyps
 open Rv64mc.Proof.Alloc.AllocateFirstFit (AffSpecT)
 open Rv64mc.Proof.Alloc.Deallocate (DeallocSpecTC)
 
-/-- **The C wrapper `memcpy` of the faithful image meets `MemcpyGH`**, at every stack need from 16. -/
+/-- **The C wrapper `memcpy` of the image meets `MemcpyGH`**, at every stack need from 16. -/
 theorem memcpy_image (env : EnvH) {need : Nat} (hn : 16 ≤ need) :
     MemcpyGH env (liftProg Gen.fns) Gen.Idx.Memcpy need :=
   Wrappers.memcpy Gen.Memcpy.tmpl_eq Gen.Memcpy.wf (Memcpy.builtins_image env hn)
 
-/-- **The C wrapper `memmove` of the faithful image meets `MemmoveGH`**, at every stack need from 16. -/
+/-- **The C wrapper `memmove` of the image meets `MemmoveGH`**, at every stack need from 16. -/
 theorem memmove_image (env : EnvH) {need : Nat} (hn : 16 ≤ need) :
     MemmoveGH env (liftProg Gen.fns) Gen.Idx.Memmove need :=
   Wrappers.memmove Gen.Memmove.tmpl_eq Gen.Memmove.wf (Memmove.builtins_image env hn)
 
-/-- **`memcpy` of the faithful image meets the pilot's `MemcpyH`**, on a heap whose end is 8-aligned. -/
+/-- **`memcpy` of the image meets `MemcpyH`**, on a heap whose end is 8-aligned. -/
 theorem memcpyH_image (env : EnvH) (htop : env.alloc.top % 8 = 0) {need : Nat} (hn : 16 ≤ need) :
     MemcpyH env (liftProg Gen.fns) Gen.Idx.Memcpy need :=
   memcpyH_of_G htop (memcpy_image env hn)
 
-/-- **Every allocator contract at the faithful image**, from environment facts only: `alloc_image_m` at
+/-- **Every allocator contract at the image**, from environment facts only: `alloc_image_m` at
 `memcpy`'s need 16. -/
 theorem alloc_image_c (env : EnvH) (htop : env.alloc.top % 8 = 0) :
     AffSpecT env (liftProg Gen.fns) Gen.Idx.LinkedListAllocator.Hole.HoleList.AllocateFirstFit ∧
@@ -72,13 +72,13 @@ theorem alloc_image_c (env : EnvH) (htop : env.alloc.top % 8 = 0) :
   obtain ⟨h1, h2, h3, h4, h5⟩ := Alloc.alloc_image_m env (memcpyH_image env htop (le_refl 16))
   exact ⟨h1, h2, h3, fun need h => h4 need (by omega) h, fun need h => h5 need (by omega) h⟩
 
-/-- **`keccak_f` of the faithful image meets `KeccakFC`**, from environment facts only, at every need from
+/-- **`keccak_f` of the image meets `KeccakFC`**, from environment facts only, at every need from
 656 (its frame 640 and `memcpy`'s 16). -/
 theorem keccakF_closed {env : EnvH} (hdata : KeccakFData env) (hsl : env.stackLimit.toNat % 8 = 0) {need : Nat}
     (hn : 656 ≤ need) : KeccakFC env (liftProg Gen.fns) Gen.Idx.Verifier.Hash.KeccakF need :=
   keccakF_image hdata hsl (memcpy_image env (le_refl 16)) (Memset.memset_image env 0) (by omega)
 
-/-- **`Bytecode::new` of the faithful image meets its exact-stop contract from `KeccakH` alone**, besides
+/-- **`Bytecode::new` of the image meets its exact-stop contract from `KeccakH` alone**, besides
 `newContractT_image`'s environment facts: `memcpy` and `memset` discharged. -/
 theorem newContractT_image_k {env : EnvH} (hae : env.alloc = AllocEnv.image)
     (htag0 : (0xa0000fc0#64, 0x762d6d766e61656c#64) ∈ env.data) (htag1 : (0xa0000fc8#64, 0x31#64) ∈ env.data)

@@ -447,7 +447,7 @@ theorem trd_fm {busForms : List (List Form)} (hW : WindowsH env top M)
       ∀ j (hj : j < busForms[k].length),
         Layout.FormEval.RdH env (top + 18446744073709551040#64)
           (m.getMem (regs .x15 + BitVec.ofNat 64 (24 * k) + 8#64) + BitVec.ofNat 64 (24 * j)) 24 ∧
-        Layout.FormEval.FormAtH M' (m.getMem (regs .x15 + BitVec.ofNat 64 (24 * k) + 8#64) +
+        Shared.FormAtH M' (m.getMem (regs .x15 + BitVec.ofNat 64 (24 * k) + 8#64) +
           BitVec.ofNat 64 (24 * j)) busForms[k][j] (bs.getD j []) ∧
         ∀ b ∈ bs.getD j [], env.alloc.bottom ≤ b.addr ∧ b.addr + b.size ≤ env.alloc.top ∧
           b.addr % 8 = 0 := by

@@ -1,7 +1,7 @@
 /-
   Rv64mc.Proof.Bus.VerifyBusBalance.B31Pull
 
-  **Part B31 of `verify_bus_balance`, its second run** (wave B2), labels 2699 to 2716: the push fingerprints moved
+  **Part B31 of `verify_bus_balance`, its second run**, labels 2699 to 2716: the push fingerprints moved
   out of closure 2's output slot, then closure 2 again for the pull side's fingerprints, its `pc` the generator's
   power `pow` left in `x9`, `x20`.
 

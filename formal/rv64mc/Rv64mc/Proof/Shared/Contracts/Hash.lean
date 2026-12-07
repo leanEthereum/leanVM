@@ -1,15 +1,15 @@
 /-
   Rv64mc.Proof.Shared.Contracts.Hash
 
-  **Track T's frozen hash contracts** (`waves.md` 2.3): `keccak_hash(out, data, n)` (`KeccakH`, first stated in
-  `BytecodeNew/Cut.lean`, which exports it under its first name) and `keccak_f(state)` (`KeccakFC`, wave T1), with
+  **The hash contracts**: `keccak_hash(out, data, n)` (`KeccakH`, which `BytecodeNew/Cut.lean` also exports under
+  its own name) and `keccak_f(state)` (`KeccakFC`), with
   the environment fact `KeccakFData` (`keccak_f`'s three constant tables in `env.data` at the image's link
   addresses), which the image theorems take as a hypothesis, never the contracts.
 
   * `KeccakH`: `out` 8-aligned on the caller's stack, `data` readable, apart; `DigestAt m' out (keccakHashRust
     data)`; writes its stack and the 32 bytes; never stops.
   * `KeccakFC`: for every state `ws` of `25` lanes at `a0`, 8-aligned, writable (`DstOk`), the lanes
-    `Model.keccakFRust ws` there on return (the legacy `Spec/Hash/KeccakF.lean`'s `Post`, Env-free, reused); writes
+    `Model.keccakFRust ws` there on return (`Spec/Hash/KeccakF.lean`'s `Post`, Env-free); writes
     its stack and the state's 200 bytes; never stops.
 
   ## Main definitions

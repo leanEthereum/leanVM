@@ -1,7 +1,7 @@
 /-
   Rv64mc.Proof.Bus.Claim.Defs
 
-  **The contract of `verify_bus_balance`'s closure 0** (wave B1), `|column, point, value| ColumnClaim { column,
+  **The contract of `verify_bus_balance`'s closure 0**, `|column, point, value| ColumnClaim { column,
   point: point.to_vec(), value }`, the Model's `⟨column, point, value⟩` (`verifyBusBalanceRust`'s claims). Its
   arguments: the result's slot (`a0`, 48 bytes on the caller's stack), the column (`a1`), the point's pointer and
   length (`a2`, `a3`) and the value's limbs (`a4`, `a5`). It allocates the point's copy (none when empty), copies it
@@ -56,7 +56,7 @@ def ClaimPost (pt : List E) (v : E) (live _own : List Hole) (_τ : Nat) (regs : 
 def ClaimOut (regs : Reg → Word) (_m : MachineState) (a : Word) : Prop :=
   (regs .x10).toNat ≤ a.toNat ∧ a.toNat < (regs .x10).toNat + 48
 
-/-- **The total contract of `verify_bus_balance::{closure#0}`** (owner B1; `Bus.Claim.total_image`). -/
+/-- **The total contract of `verify_bus_balance::{closure#0}`** (`Bus.Claim.total_image`). -/
 def ClaimC (env : EnvH) (p : Lprog (Op Reg) Reg) (i need : Nat) : Prop :=
   ∀ pt v, ContractTH env p i need (ClaimPre pt v) (ClaimPost pt v) ClaimOut claimP claimP
 

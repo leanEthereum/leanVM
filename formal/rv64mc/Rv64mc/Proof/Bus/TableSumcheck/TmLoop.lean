@@ -2,7 +2,7 @@
   Rv64mc.Proof.Bus.TableSumcheck.TmLoop
 
   **`table_sumcheck`'s terminal loop** (labels 1235 to 1369 and 1191 to 1234,
-  `notes/maps/table_sumcheck.md`, `TM k`): by induction from `TM k`, each table through `tm_pre`,
+  `TM k`): by induction from `TM k`, each table through `tm_pre`,
   `tm_vals` and `tm_fin`, to label 1408 with the terminal `tacc c z` (`z` the zip's length) and every table's `TOk`.
   The stops are the constraints', the values' allocation's, the forms' evaluation's and the values' `dot`'s.
 

@@ -1,7 +1,7 @@
 /-
   Rv64mc.Proof.Bus.FromElemForms.Post
 
-  **`from_elem::<Vec<Form>>`'s postcondition for `n ≠ 0`** (wave B2): from the memory at the last row (`C247`), the
+  **`from_elem::<Vec<Form>>`'s postcondition for `n ≠ 0`**: from the memory at the last row (`C247`), the
   element's header moved into the last row and the result's header `{n, B, n}` at `a0` (`Mf`) give the frame, the
   static data, the code and the heap post: the live set `rowsB k cs ++ B :: live` (up to order), owning `B`, the
   clones' buffers and the element's blocks.
@@ -21,7 +21,7 @@ import Rv64mc.Proof.Shared.Lemmas.Layout
 namespace Rv64mc.Proof.Bus.FromElemForms
 
 open RiscvZkvm.Rv64 Lprog Lprog.RiscV Rv64mc.Heap Rv64mc.Heap.Llff Rv64mc.Proof.Heap Rv64mc.Proof.Shared
-open Rv64mc.Proof.Bus.Pending
+open Rv64mc.Proof.Bus.CalleeContracts
 open LeanVM.Protocol.Verifier
 open Rv64mc.Proof.Auto (KeepA keepA_out keepA_live allocAt_frame)
 open Rv64mc.Gen.Alloc.Vec.SpecFromElem.VecForm.AsSpecFromElem.FromElemGlobal (Link tmpl)

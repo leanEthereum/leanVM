@@ -2,7 +2,7 @@
   Rv64mc.Proof.Whir.SubspaceAtW.Model
 
   `Model.SubspaceRust.at` as `Subspace::at`'s loop computes it: the basis after `j` steps (`bas`), the element pushed
-  at step `j` (`elt_eq`, `take_succ`), the result's length the shorter list's (`length_at`), and one step's words as
+  at step `j` (`elt_eq`), the result's length the shorter list's (`length_at`), and one step's words as
   the code forms them (`step_bits`: `base_mul(root, basis) ^ reduce(spread(basis))`).
 
   ## Main definitions
@@ -11,7 +11,7 @@
 
   ## Main results
 
-  * `bas_succ`, `length_at`, `elt_eq`, `take_succ`, `step_bits`, `push_bits`
+  * `bas_succ`, `length_at`, `elt_eq`, `toBitVec_add`, `step_bits`, `push_bits`
 -/
 
 import Rv64mc.Model.Whir

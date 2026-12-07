@@ -1,7 +1,0 @@
-fuzz_c1.py 5000 6201 --bound
-Closure1C at 80004b00, 5000 cases, seed 6201, kinds ok,n0,dotbad,eqbad,ringbad,placedbad,big, mutations -, bound on
-cut visits: c1-c0 held 5000, c1-cl held 9683, c1-ct held 2621
-bound: 12304 cut-to-cut segments checked
-bound charges (callee: how charged, count): LinkedListAllocator.Hole.HoleList.AllocateFirstFit: stand-in 4304, LinkedListAllocator.Hole.HoleList.Deallocate: stand-in 1275, Verifier.Field.Clmul: contract ClmulC 7695, Verifier.Multilinear.Dot: contract DotC 1778, Verifier.Multilinear.EqEval: contract EqEvalC 2532, Verifier.Multilinear.Placement.EqAbove: contract EqAboveC 3236, Verifier.RingSwitch.RingWeight.Evaluate: contract RingEvalC 5102
-summary: Closure1C 5000 cases, 0 failures; big halt 111, big ret 637, dotbad halt 720, eqbad halt 687, n0 halt 193, n0 ret 503, ok halt 67, ok ret 638, placedbad halt 720, ringbad halt 724
-rc=0

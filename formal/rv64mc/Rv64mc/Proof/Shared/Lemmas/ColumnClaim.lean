@@ -1,7 +1,7 @@
 /-
   Rv64mc.Proof.Shared.Lemmas.ColumnClaim
 
-  **A `ColumnClaim` moved** (wave B1): its six words at `a'` in `M'` those at `a` in `M`, and the words of the blocks
+  **A `ColumnClaim` moved**: its six words at `a'` in `M'` those at `a` in `M`, and the words of the blocks
   it owns kept, it is the same claim at `a'` (`Vec<ColumnClaim>::from`'s `memcpy`, a `Vec`'s push of a claim).
 
   ## Main results

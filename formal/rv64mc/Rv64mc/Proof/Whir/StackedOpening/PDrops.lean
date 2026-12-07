@@ -3,13 +3,13 @@
 
   **Parts A21 and A22 of `verify_stacked_opening`**: the drops before the epilogue.
 
-  A21 (labels 1556 to 1593): from each drop cut `D0` (1556), `D1` (1561), `D2` (1569), `D3` (1571) to `M` (1326),
-  by the pilot's drop parts (`Chain.dropH_ok`, `dropI_ok`, `dropJ_ok`), with two new entries: `d1_ok` (the first
-  free with its capacity and pointer in registers) and `d2_ok` (two moves). The pilot's frame covers the whole heap,
-  so the caller's blocks are listed after the blocks to free (`heapSt_aug`), and the parts' `ContK` continuations
+  A21 (labels 1556 to 1593): from each drop cut `D0` (1556), `D1` (1561), `D2` (1569), `D3` (1571) to `M` (1326), by
+  `StackedOpening/Chain.lean`'s drop parts (`dropH_ok`, `dropI_ok`, `dropJ_ok`), with two more entries: `d1_ok` (the
+  first free with its capacity and pointer in registers) and `d2_ok` (two moves). `Chain.lean`'s frame covers the whole
+  heap, so the caller's blocks are listed after the blocks to free (`heapSt_aug`), and the parts' `ContK` continuations
   keep their words; `m_of` turns the state at 1326 into `MAt`.
 
-  A22 (labels 1326 to 1448): from `M` (1326), `XC` (1427) or `XS` (1446) to `X` (1449). The pilot's `drop_ok`
+  A22 (labels 1326 to 1448): from `M` (1326), `XC` (1427) or `XS` (1446) to `X` (1449). `Chain.lean`'s `drop_ok`
   continues with `Mid` alone, which loses the caller's words, so its parts are re-run here with `ContK`
   continuations (`dropBK_ok` to `dropGK_ok`, and `dropF'K_ok` from 1427) and its claims' loop with the words of the
   blocks after it kept (`HeadK`, `loopK_ok`, `regionK_ok`), giving `drop_okK`; `xs_ok` lowers `used` at 1446, and
@@ -17,10 +17,10 @@
 
   ## Main results
 
-  * `fxD`: the pilot's region facts from `Fx`.
+  * `fxD`: `Chain.lean`'s region facts (its `Fx`) from `Fx`.
   * `d1_ok`, `d2_ok`: the entries at 1561 and 1569.
   * `a21_proof`: `A21Goal`.
-  * `drop_okK`: the pilot's `drop_ok` keeping the blocks after `Chain.blocks`.
+  * `drop_okK`: `Chain.lean`'s `drop_ok` keeping the blocks after `Chain.blocks`.
   * `a22_proof`: `A22Goal`.
 -/
 
@@ -36,7 +36,7 @@ open _root_.Rv64mc.Proof.StackedOpening (HeapSt St Wr Mid Keep ContK blocks blkS
   block_in slot_win slot_eq DeallocW Cur Head Next Free Exit Back Cont elems elemBlocks add_toNat ne_80 ofNat_80
   vecBlocks_ne vecBlocks_zero shl_80 elems_congr heap_toNat stat_ge)
 
-/-- **The pilot's region facts** at the frame's base `X.sp`, for a memory `M0` with the entry's code. -/
+/-- **`StackedOpening.Fx`'s region facts** at the frame's base `X.sp`, for a memory `M0` with the entry's code. -/
 theorem fxD {X : Ctx} {p : Lprog (Op Reg) Reg} {i : Nat} {L : Link} {n : Nat} {top : Word} {M0 : MachineState}
     (F : Fx X.env p i L n top X.m) (hx2 : X.regs .x2 = top) (hc : M0.code = X.m.code) :
     _root_.Rv64mc.Proof.StackedOpening.Fx X.env p i L n X.sp M0 := by

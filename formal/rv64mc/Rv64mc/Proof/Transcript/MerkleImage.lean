@@ -1,7 +1,7 @@
 /-
   Rv64mc.Proof.Transcript.MerkleImage
 
-  `Transcript::merkle`'s contract at the faithful image: its function in `liftProg Gen.fns` is the template at the
+  `Transcript::merkle`'s contract at the image: its function in `liftProg Gen.fns` is the template at the
   image's link (`tmpl_eq`, `wf`), so `Merkle.total` applies, with the image's `memcpy`, `memset`, `memcmp`,
   `keccak_hash` and `keccak_f` (from `keccak_f`'s tables in the static data and an 8-aligned stack limit), `halt`,
   and the allocator's contracts (`AllocateFirstFit.total_image`, `Deallocate.total_image`, `RustAlloc.total_image`).
@@ -25,7 +25,7 @@ namespace Rv64mc.Proof.Transcript.Merkle
 open MachineChecked.RiscV.Lift
 open Rv64mc.Proof.Shared (MerkleC KeccakFData)
 
-/-- **`Transcript::merkle` of the faithful image keeps its contract**, on the image's allocator, from the de Bruijn
+/-- **`Transcript::merkle` of the image keeps its contract**, on the image's allocator, from the de Bruijn
 multiplier and table and `keccak_f`'s tables in the static data and an 8-aligned stack limit, at every stack need
 from the generated `1536`. -/
 theorem total_image {env : EnvH} (hae : env.alloc = AllocEnv.image)

@@ -1,7 +1,7 @@
 /-
   Rv64mc.Proof.Bus.VerifyBusBalance.ScCall
 
-  **Part B10 of `verify_bus_balance`, the layer's `sumcheck` call** (wave B2), labels 745 to 765, and the part's
+  **Part B10 of `verify_bus_balance`, the layer's `sumcheck` call**, labels 745 to 765, and the part's
   composition from `GInv` (label 686). The call writes a step's bytes (its stack, the allocator's static, the free
   heap), the result's slot (`sp + 0x3c0`) and the transcript, and returns the point's buffer.
 

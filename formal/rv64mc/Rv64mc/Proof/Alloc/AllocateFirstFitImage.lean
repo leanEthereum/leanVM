@@ -1,7 +1,7 @@
 /-
   Rv64mc.Proof.Alloc.AllocateFirstFitImage
 
-  `allocate_first_fit`'s total contract at the faithful image: its function in `liftProg fns` is the template at the
+  `allocate_first_fit`'s total contract at the image: its function in `liftProg fns` is the template at the
   image's link (`tmpl_eq`), so `total` applies.
 
   ## Main results
@@ -16,7 +16,7 @@ namespace Rv64mc.Proof.Alloc.AllocateFirstFit
 
 open MachineChecked.RiscV.Lift
 
-/-- **`allocate_first_fit` of the faithful image is total**, in every environment. -/
+/-- **`allocate_first_fit` of the image is total**, in every environment. -/
 theorem total_image (env : EnvH) :
     AffSpecT env (liftProg Gen.fns) Gen.Idx.LinkedListAllocator.Hole.HoleList.AllocateFirstFit :=
   total Gen.LinkedListAllocator.Hole.HoleList.AllocateFirstFit.tmpl_eq

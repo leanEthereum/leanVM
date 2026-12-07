@@ -19,8 +19,7 @@ open Rv64mc.Proof.Shared.Contracts (EListAtH ESliceH)
 open Rv64mc.Proof.Keccak.Open (clZ0 clZ1 clZ2 clZ3)
 open Rv64mc.Spec.Field
 
--- the executor's runs over labels 839 to 947, the two words by `row_c0`, `row_c1`, the exits, about 1.5 times the
--- measured use
+-- the executor's runs over labels 839 to 947, the two words by `row_c0`, `row_c1`, the exits
 set_option maxHeartbeats 650000 in
 -- the stage's long symbolic run builds terms deeper than the default recursion limit
 set_option maxRecDepth 20000 in

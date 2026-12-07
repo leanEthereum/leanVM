@@ -1,7 +1,7 @@
 /-
   Rv64mc.Proof.Runtime.FromElemOpt.Tail
 
-  **The last copy, the header and the epilogue of `vec![o; n]`** (labels 67 to 83, wave T3): from the new block with
+  **The last copy, the header and the epilogue of `vec![o; n]`** (labels 67 to 83): from the new block with
   its first `n - 1` slots holding `o`, the element's three words copied into the last slot, the header
   `(n, ptr, n)` stored at `sret`, the saves restored, and `FromElemOptEC`'s post on return.
 

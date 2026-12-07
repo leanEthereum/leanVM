@@ -5,8 +5,7 @@
   source (`bwd_ok`, from program counter 8): below 16 bytes a byte at a time from the end (`Bwd/Tail.lean`'s
   `sfx_ok`); else the bytes after the destination's last 8-byte boundary from the end (`loopE_ok`, at its head 30),
   then the doublewords as the source's alignment says (`mid_ok`, at 42: `alB_ok` for an aligned source, `Bwd/Mis.lean`'s
-  `misB_ok` for a misaligned one), then the bytes before them. The legacy proof's parts
-  (`Proof/Runtime/MemmoveBwdT.lean`) at the faithful template's program counters.
+  `misB_ok` for a misaligned one), then the bytes before them.
 
   ## Main definitions
 

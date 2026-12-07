@@ -1,7 +1,7 @@
 /-
   Rv64mc.Proof.Runtime.DropGlueRingWeight.DropGlueRingWeightImage
 
-  **`drop_glue::<RingWeight>` of the faithful image meets `RingWeightDropC`** (`total_image`), on the image's
+  **`drop_glue::<RingWeight>` of the image meets `RingWeightDropC`** (`total_image`), on the image's
   allocator, with `deallocate`'s proved contract at the image.
 
   ## Main results
@@ -18,7 +18,7 @@ namespace Rv64mc.Proof.Runtime.DropGlueRingWeight
 
 open MachineChecked.RiscV.Lift Rv64mc.Heap
 
-/-- **`drop_glue::<RingWeight>` of the faithful image meets `RingWeightDropC`**, on the image's allocator, for every
+/-- **`drop_glue::<RingWeight>` of the image meets `RingWeightDropC`**, on the image's allocator, for every
 `need` at least its generated need. -/
 theorem total_image (env : EnvH) (hae : env.alloc = AllocEnv.image) {need : Nat}
     (hn : Gen.Needs.Core.Ptr.DropGlueRingWeight ≤ need) :

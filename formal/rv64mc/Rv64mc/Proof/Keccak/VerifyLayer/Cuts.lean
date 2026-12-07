@@ -4,9 +4,7 @@
   **The cut predicates of `verify_layer`**, the states between
   the parts of its proof. Each is a predicate on the registers `r` and the memory `M` at a label of the template
   (instruction `2 N` of its body for label `N`), over the call's entry `E` (`Ent`: the program, the entry's
-  registers, memory, live set, `τ`, the transcript state, the shape, the step, the claim). Their Python twins are
-  `campaign/faithful/contract-fuzz/contracts/k2_verifylayer.py`'s `CUTS`, checked by `capture.py --cut` at every
-  dynamic visit on the fixtures.
+  registers, memory, live set, `τ`, the transcript state, the shape, the step, the claim).
 
   **Every cut** (`Base`): `sp` the entry's minus the frame (`0x4e0`); the 13 callee-saved registers' slots; the memory
   changed since the entry only within the contract's write set (`HeapW` at the entry, `FrameW`); the static data;
@@ -35,7 +33,7 @@ import Rv64mc.Core.Repr
 namespace Rv64mc.Proof.Keccak.VerifyLayer
 
 open RiscvZkvm.Rv64 Lprog Lprog.RiscV LeanVM.Parameters LeanVM.Protocol.Verifier Rv64mc.Heap Rv64mc.Heap.Llff
-open Rv64mc.Proof.Shared Rv64mc.Proof.Keccak.Pending
+open Rv64mc.Proof.Shared Rv64mc.Proof.Keccak.CalleeContracts
 
 /-! ## The entry and every cut's common part -/
 
@@ -108,8 +106,8 @@ def Heap (V : Ent) (bs : List Hole) (spent : Nat) (M : MachineState) : Prop :=
 def Base (V : Ent) (bs : List Hole) (spent : Nat) (r : Reg → Word) (M : MachineState) : Prop :=
   r .x2 = V.sp ∧ Saved V M ∧ FrameW (Wr V) V.m M ∧ V.env.Static M ∧ M.code = V.m.code ∧ Heap V bs spent M
 
-/-- **The transcript at the Model's state `tk`**, owning the entry's proof blocks `V.bs` (T's explicit form, carried
-from the entry), its proof where it was (`_bs`, the call's blocks, is unused and kept so that every cut reads
+/-- **The transcript at the Model's state `tk`**, owning the entry's proof blocks `V.bs` (carried from the
+entry), its proof where it was (`_bs`, the call's blocks, is unused and kept so that every cut reads
 alike). -/
 def Tr (V : Ent) (_bs : List Hole) (tk : Model.TState) (M : MachineState) : Prop :=
   TranscriptAtH V.env M V.tr tk V.bs ∧ proofAddr M V.tr = proofAddr V.m V.tr
@@ -181,7 +179,7 @@ def Prod (V : Ent) (product : List E) (t1 : Model.TState) (pcap : Nat) (pptr : W
 
 /-- The `RMFE_PROJECT` masks the loop reads from its frame, `(offset, index)`: the prologue copies them there
 (labels 47 to 72, from the static data and one built constant); the loop reads masks 2, 10, 11, 12, 14 and 15 from
-the static data or as immediates. Read off the template, checked by `capture.py --cut vl-proj-head`. -/
+the static data or as immediates. Read off the template. -/
 def maskSlots : List (Nat × Nat) :=
   [(0x210, 13), (0x218, 9), (0x220, 8), (0x228, 7), (0x230, 6), (0x240, 5), (0x248, 4), (0x250, 3)]
 
@@ -371,7 +369,7 @@ def Mu0 (V : Ent) (s : E) (mptr : Word) (bM : List Hole) (M : MachineState) : Pr
   MuBuf V s mptr bM M ∧ M.getMem (V.sl 0x38) = mptr
 
 /-- The powers' copies the code makes into its frame by label 764 (labels 696 to 763): `(offset, b, high limb)`,
-read off the template and checked at every visit by `capture.py --cut vl-w2`. -/
+read off the template. -/
 def copies764 : List (Nat × Nat × Bool) :=
   [(0x18, 23, true), (0x20, 23, false), (0x178, 22, true), (0x180, 22, false), (0x188, 14, true), (0x190, 14, false),
     (0x198, 10, true), (0x1a0, 10, false), (0x1a8, 8, true), (0x1b0, 8, false), (0x1b8, 3, true), (0x1c0, 3, false),
@@ -446,9 +444,8 @@ def wLimb (s : E) (q : Nat × Bool) : Word :=
 
 /-- **Where `kappa`'s inputs are from label 1185 on** (the layer's check, labels 1355 to 1404, reads `E::sum(mu)`
 from them): the frame slots and the callee-saved registers V-X and V-Y leave the instance weights' limbs in,
-`(offset or register, weight, high limb)`. Read off the dynamic state, checked at every visit by `capture.py`'s
-cuts `vl-mu-done` to `vl-layer`. Labels 1216, 1217 and 1238 move `x22`, `x8` and `x20` to `0x190`, `0x208`, `0x188`
-(so `0x208`, `depth`'s slot until label 791, holds `w14`'s low limb from 1217 on). -/
+`(offset or register, weight, high limb)`, read off the code. Labels 1216, 1217 and 1238 move `x22`, `x8` and `x20` to
+`0x190`, `0x208`, `0x188` (so `0x208`, `depth`'s slot up to label 791, holds `w14`'s low limb from 1217 on). -/
 def kappaSlots1185 : List (Nat × Nat × Bool) :=
   [(0x198, 1, true), (0x1a0, 2, true), (0x1a8, 0, false), (0x1b0, 0, true), (0x1b8, 7, false), (0x1c0, 5, false),
     (0x1c8, 6, false), (0x1d0, 7, true), (0x1d8, 5, true), (0x1e0, 6, true), (0x1e8, 9, false), (0x1f0, 9, true),

@@ -16,7 +16,7 @@ import Rv64mc.Proof.Keccak.VerifyLayer.PEpi
 namespace Rv64mc.Proof.Keccak.VerifyLayer
 
 open RiscvZkvm.Rv64 Lprog Lprog.RiscV LeanVM.Parameters LeanVM.Protocol.Verifier Rv64mc.Heap Rv64mc.Heap.Llff
-open Rv64mc.Proof.Shared Rv64mc.Proof.Keccak.Pending Rv64mc.Proof.Heap
+open Rv64mc.Proof.Shared Rv64mc.Proof.Keccak.CalleeContracts Rv64mc.Proof.Heap
 
 /-- The result's slot after `Err(KeccakProduct)`'s two stores. -/
 abbrev errSlot (M : MachineState) (res : Word) : MachineState :=

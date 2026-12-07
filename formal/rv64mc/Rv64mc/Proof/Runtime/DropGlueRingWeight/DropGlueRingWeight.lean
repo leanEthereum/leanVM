@@ -1,7 +1,7 @@
 /-
   Rv64mc.Proof.Runtime.DropGlueRingWeight.DropGlueRingWeight
 
-  **`drop_glue::<RingWeight>` meets `RingWeightDropC`** (wave T4), over any program holding its template, on the
+  **`drop_glue::<RingWeight>` meets `RingWeightDropC`**, over any program holding its template, on the
   image's allocator, from `HoleList::deallocate`'s contract (`DeallocSpecTC`) as a hypothesis.
 
   The template is `drop_glue::<keccak::Claim>`'s up to its second free site (`Drop/DropGlueClaim.lean`): a prologue,

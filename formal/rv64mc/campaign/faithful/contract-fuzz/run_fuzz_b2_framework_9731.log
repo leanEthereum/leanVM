@@ -1,1 +1,0 @@
-fuzz_b2 framework n=2000 seed=9731 mutation=-: ok=847 stop ok=14 stop ok (fail)=1139

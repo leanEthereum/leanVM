@@ -1,7 +1,7 @@
 /-
   Rv64mc.Proof.Bus.VerifyBusBalance.TotalImage
 
-  **`verify_bus_balance` of the faithful image meets `VerifyBusBalanceC`** (wave B2): `total_of_parts` with the
+  **`verify_bus_balance` of the image meets `VerifyBusBalanceC`**: `total_of_parts` with the
   seven proved goals (`goalB26`, `goalB33` to `goalB37b`) and every callee discharged by its image theorem, at every
   need from the generated one, from environment facts only.
 
@@ -61,7 +61,7 @@ namespace Rv64mc.Proof.Bus.VerifyBusBalance
 
 open RiscvZkvm.Rv64 Lprog Lprog.RiscV Rv64mc.Proof.Shared MachineChecked.RiscV.Lift
 
-/-- **The callees of the faithful image at their contracts**, each at its generated need, within the frame's at
+/-- **The callees of the image at their contracts**, each at its generated need, within the frame's at
 every `need` from `verify_bus_balance`'s generated one: `keccak_f`'s tables, the class mask `0x8888…` (also
 `clmul`'s), `pow`'s mask `0xaaaa…` and an 8-aligned stack limit in the environment. -/
 theorem callees_image (env : EnvH) (hae : env.alloc = AllocEnv.image) (hdata : KeccakFData env)
@@ -115,7 +115,7 @@ theorem callees_image (env : EnvH) (hae : env.alloc = AllocEnv.image) (hdata : K
       panicFmt := Alloc.Halt.panic_fmt_image env 0
       panicBoundsCheck := Runtime.Panics.panicBoundsCheck_image env 0 }
 
-/-- **`verify_bus_balance` of the faithful image meets `VerifyBusBalanceC`**, for every `need` at least its
+/-- **`verify_bus_balance` of the image meets `VerifyBusBalanceC`**, for every `need` at least its
 generated need, on the image's allocator, from environment facts only:
 `keccak_f`'s tables, the class mask `0x8888…`, `vec![None; n]`'s bound `0x0555…`, `pow`'s mask `0xaaaa…`, the count
 side's weights `[1]`, the zero block `d_c96_2ea9ab91` and an 8-aligned stack limit. -/

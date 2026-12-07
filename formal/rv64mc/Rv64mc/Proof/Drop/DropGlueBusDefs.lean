@@ -1,14 +1,14 @@
 /-
   Rv64mc.Proof.Drop.DropGlueBusDefs
 
-  **The contracts of three drops `verify_bus_balance` and `walk` call** (wave B2), in the finished drop's shape
+  **The contracts of three drops `verify_bus_balance` and `walk` call**, in the finished drop's shape
   (`DropGlueVecVecFormDefs`' `DropSpecT`): from the value at `a0` and the ghost allocator in memory, the call returns
   with the allocator in memory and exactly the value's blocks freed (`HeapPost` at drift `0`, `DropPost`), writing its
   stack, the allocator's static and the heap outside the blocks in use it does not own, never stopping (every block it
-  frees is in use: `deallocate` cannot panic). Each value's blocks are a function of memory, in the order the drop
-  frees them (`hcap`, `hptr`, `hlen`, `seqB`, `vecB`, `oldBlocks`: a buffer of `cap` elements is the block
-  `⟨ptr, alignSize (size cap)⟩` where `cap ≠ 0`, none where `cap = 0`). Each reads its header after a first free, so
-  the header lies on the caller's stack or inside a block in use the value does not own (`HdrAtN`).
+  frees is in use: `deallocate` cannot panic). Each value's blocks are a function of memory, in the order the drop frees
+  them (`hcap`, `hptr`, `hlen`, `seqB`, `vecB`, `oldBlocks`: a buffer of `cap` elements is the block
+  `⟨ptr, alignSize (size cap)⟩` where `cap ≠ 0`, none where `cap = 0`). Each reads its header after a first free, so the
+  header lies on the caller's stack or inside a block in use the value does not own (`HdrAtN`).
 
   * **`drop_glue::<Vec<ColumnClaim>>`** (`DropVecColumnClaimC`; `verify_bus_balance` once, `walk` three times): each
     claim's point buffer (`16` bytes an `E`, the claim's `Vec` at offset `0`), then the claims' buffer (`48` bytes a
@@ -57,7 +57,7 @@ def DropVecColumnClaimPre (live own : List Hole) (regs : Reg → Word) (m : Mach
     hlen m (regs .x10).toNat ≤ hcap m (regs .x10).toNat ∧ (claimsB m (regs .x10).toNat).Nodup ∧
     ∀ b ∈ claimsB m (regs .x10).toNat, b ∈ own
 
-/-- **The total contract of `drop_glue::<Vec<ColumnClaim>>`** (owner B2), never stopping. -/
+/-- **The total contract of `drop_glue::<Vec<ColumnClaim>>`**, never stopping. -/
 def DropVecColumnClaimC (env : EnvH) (p : Lprog (Op Reg) Reg) (i need : Nat) : Prop :=
   ∀ live own τ, HoldsTH env p i need
     (fun regs m => DropVecColumnClaimPre live own regs m ∧ HeapPre env.alloc live own τ m)
@@ -78,7 +78,7 @@ def DropBusLayoutPre (live own : List Hole) (regs : Reg → Word) (m : MachineSt
   HdrAtN live (busLayoutB m (regs .x10).toNat) (regs .x2) (regs .x10).toNat Gen.Layouts.BusLayout.byteSize ∧
     (busLayoutB m (regs .x10).toNat).Nodup ∧ ∀ b ∈ busLayoutB m (regs .x10).toNat, b ∈ own
 
-/-- **The total contract of `drop_glue::<BusLayout>`** (owner B2), never stopping. -/
+/-- **The total contract of `drop_glue::<BusLayout>`**, never stopping. -/
 def DropBusLayoutC (env : EnvH) (p : Lprog (Op Reg) Reg) (i need : Nat) : Prop :=
   ∀ live own τ, HoldsTH env p i need
     (fun regs m => DropBusLayoutPre live own regs m ∧ HeapPre env.alloc live own τ m)
@@ -109,7 +109,7 @@ def DropSidesPre (live own : List Hole) (regs : Reg → Word) (m : MachineState)
     sideStart m (regs .x10).toNat ≤ sideEnd m (regs .x10).toNat ∧ sideEnd m (regs .x10).toNat ≤ 3 ∧
     (sidesB m (regs .x10).toNat).Nodup ∧ ∀ b ∈ sidesB m (regs .x10).toNat, b ∈ own
 
-/-- **The total contract of `drop_glue::<Enumerate<IntoIter<Side, 3>>>`** (owner B2), never stopping. -/
+/-- **The total contract of `drop_glue::<Enumerate<IntoIter<Side, 3>>>`**, never stopping. -/
 def DropSidesC (env : EnvH) (p : Lprog (Op Reg) Reg) (i need : Nat) : Prop :=
   ∀ live own τ, HoldsTH env p i need
     (fun regs m => DropSidesPre live own regs m ∧ HeapPre env.alloc live own τ m)

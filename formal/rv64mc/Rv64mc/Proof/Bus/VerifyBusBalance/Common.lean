@@ -1,7 +1,7 @@
 /-
   Rv64mc.Proof.Bus.VerifyBusBalance.Common
 
-  **What every part of `verify_bus_balance` shares** (wave B2): the facts fixed from the entry on (`Vx`), the part
+  **What every part of `verify_bus_balance` shares**: the facts fixed from the entry on (`Vx`), the part
   statement's shape (`Run`), and the lemmas that carry a cut's frame (`Fr`) and heap (`HeapAt`) across the code's
   stores, calls, allocations and frees.
 

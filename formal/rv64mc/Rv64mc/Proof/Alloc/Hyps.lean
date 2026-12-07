@@ -1,12 +1,13 @@
 /-
   Rv64mc.Proof.Alloc.Hyps
 
-  The allocator's contracts that pilot P0 does not prove (deliverable 2), as named `Prop`s: the pilot's theorems take
-  them as explicit hypotheses and phase F2 proves them. Each is the exact step of the model (`Heap/Llff.lean`) on the
-  ghost allocator `h` that memory names (`AllocAt.unique`), as `heap-framework.md` 5.5 asks: the run returns with the
-  model's result in memory, or stops with `ABORT` (`a0 = 2`) exactly where the model fails.
+  The allocator's contracts, as named `Prop`s: callers take them as explicit hypotheses, and `Alloc/Image.lean` proves
+  them of the image. Each is the exact step of the model (`Heap/Llff.lean`) on the ghost allocator `h` that memory names
+  (`AllocAt.unique`), as `heap-framework.md` 5.5 asks: the run returns with the model's result in memory, or stops with
+  `ABORT` (`a0 = 2`) exactly where the model fails.
 
-  * `DeallocSpecT`: `HoleList::deallocate` (166 instructions), at the `HoleList` level like `AffSpecT`. There is no
+  * `HoleList::deallocate` (166 instructions), at the `HoleList` level like `AffSpecT`: its contract is
+    `DeallocateDefs.lean`'s `DeallocSpecTC`, over this module's `DeallocPre`, `DeallocPost`, `DeallocW`. There is no
     `__rust_dealloc`: a drop site calls it directly and updates `used` itself, from the aligned size it returns
     (`dealloc_allocAt` is the model step such a site needs).
   * `RustAllocSpecT`: `__rust_alloc` (24): `allocate_first_fit`, `used` raised by the aligned size, `halt(ABORT)` on
@@ -18,15 +19,15 @@
     `finish_grow`, then the header, or `handle_error`, which here is only ever `capacity_overflow` (`finish_grow`
     halts itself where the allocator fails).
 
-  The exact contracts state the memory half of the result (`AllocMem`); the model half (`GhostOk` of the new live
-  set, the provenance clause of review R2-1, the drift) follows on the model, and the summaries below prove it.
+  The exact contracts state the memory half of the result (`AllocMem`); the model half (`GhostOk` of the new live set,
+  the provenance clause, the drift) follows on the model, and the summaries below prove it.
 
   ## Main definitions
 
   * `AllocMem`, `Copied`, `growStep`, `GrowOvf`, `oldBlocks`, `growLive`, `HdrOk`
-  * `DeallocSpecT`, `RustAllocSpecT`, `FinishGrowSpecT`, `GrowSpecT`, `GrowOneSpecT`, `DoReserveSpecT`
-  * the summaries' shapes: `RustAllocContractTH` (a `ContractTH`), `FinishGrowSummaryT`, `GrowSummaryT` (stated
-    before `ContractTH`'s `Pre` could read `own`; `Heap/Calls.lean` restates each as a `ContractTH`)
+  * `RustAllocSpecT`, `FinishGrowSpecT`, `GrowSpecT`, `GrowOneSpecT`, `DoReserveSpecT`
+  * the summaries' shapes: `RustAllocContractTH` (a `ContractTH`), `FinishGrowSummaryT`, `GrowSummaryT` (written
+    out as `HoldsTH`s; `Heap/Calls.lean` restates each as a `ContractTH`)
 
   ## Main results
 
@@ -127,12 +128,6 @@ def DeallocStop (l : HoleList) (regs : Reg → Word) (_m : MachineState) (r' : R
     Prop :=
   r' .x10 = 2 ∧ l.deallocate (regs .x11).toNat (alignSize (regs .x13).toNat) = none
 
-/-- **The total contract of `HoleList::deallocate`** as first stated, with `need` bytes of stack (its 80 and its panic
-path's). It is false (`DeallocateCex.deallocSpecT_false`): a block at `bottom + 8` makes the code and the model
-diverge. Use `DeallocateDefs.DeallocSpecTC`, which excludes that pointer. -/
-def DeallocSpecT (env : EnvH) (p : Lprog (Op Reg) Reg) (i need : Nat) : Prop :=
-  ∀ l, HoldsTH env p i need (DeallocPre env l) (DeallocPost l) (DeallocW env l) (DeallocStop l)
-
 /-- **A drop site's free, on the model** (`ghost_dealloc_raw`): freeing an owned block at its layout's size `s₀`
 never fails, and the hole list it gives, with `used` lowered by the aligned size, is the ghost allocator of the live
 set without the block, a `PostRel` at `D = 0`. -/
@@ -189,13 +184,13 @@ def RustAllocStop (h : LHeap) (regs : Reg → Word) (_m : MachineState) (r' : Re
 
 /-- **The total contract of `__rust_alloc`**, writing its stack, the allocator's static and the free heap (every
 block of `live` kept). It holds only on the image's allocator (the code loads `ALLOCATOR`'s address), hence the
-premise `env.alloc = AllocEnv.image` (review R1-6), as `MainDecodeSpecT` has. -/
+premise `env.alloc = AllocEnv.image`, as `MainDecodeSpecT` has. -/
 def RustAllocSpecT (env : EnvH) (p : Lprog (Op Reg) Reg) (i need : Nat) : Prop :=
   env.alloc = AllocEnv.image → ∀ h live, HoldsTH env p i need (RustAllocPre env h live) (RustAllocPost env h)
     (HeapW env live [] fun _ _ _ => False) (RustAllocStop h)
 
 /-- **`__rust_alloc`'s summary** (`ContractTH`): peak and drift the aligned size; the returned block is the new
-one in use, and was not in use before (R2-1). -/
+one in use, and was not in use before. -/
 def RustAllocContractTH (env : EnvH) (p : Lprog (Op Reg) Reg) (i need : Nat) : Prop :=
   ContractTH env p i need
     (fun _ _ _ regs _ => (regs .x11).toNat ∣ 8 ∧ (regs .x10).toNat + (regs .x11).toNat ≤ 2 ^ 63)
@@ -283,7 +278,7 @@ def FinishGrowStop (h : LHeap) (regs : Reg → Word) (_m : MachineState) (r' : R
     Prop :=
   r' .x10 = 2 ∧ ¬ GrowOvf (regs .x13).toNat (regs .x14).toNat (regs .x15).toNat ∧ fgStep h regs = none
 
-/-- **The total contract of `finish_grow`**, on the image's allocator (review R1-6). -/
+/-- **The total contract of `finish_grow`**, on the image's allocator. -/
 def FinishGrowSpecT (env : EnvH) (p : Lprog (Op Reg) Reg) (i need : Nat) : Prop :=
   env.alloc = AllocEnv.image → ∀ h live, HoldsTH env p i need (FinishGrowPre env h live) (FinishGrowPost env h)
     (FinishGrowW env live) (FinishGrowStop h)
@@ -331,7 +326,7 @@ def GrowStop (al sz nc : Nat) (h : LHeap) (regs : Reg → Word) (m : MachineStat
   r' .x10 = 2 ∧ (GrowOvf nc al sz ∨ growStep h (hdrCap regs m) (hdrPtr regs m) nc al sz = none)
 
 /-- **The total contract of a grow** of the header at `a0`, for alignment `al`, element size `sz regs` and new
-capacity `nc regs m`, both computed in `Nat`, on the image's allocator (review R1-6: `finish_grow` loads
+capacity `nc regs m`, both computed in `Nat`, on the image's allocator (`finish_grow` loads
 `ALLOCATOR`'s address). -/
 def GrowSpecT (env : EnvH) (al : Nat) (sz : (Reg → Word) → Nat) (nc : (Reg → Word) → MachineState → Nat)
     (p : Lprog (Op Reg) Reg) (i need : Nat) : Prop :=
@@ -341,7 +336,7 @@ def GrowSpecT (env : EnvH) (al : Nat) (sz : (Reg → Word) → Nat) (nc : (Reg �
     (fun regs m => GrowW env (sz regs) live regs m) (fun regs m => GrowStop al (sz regs) (nc regs m) h regs m)
 
 /-- **`RawVec<T>::grow_one`**, `T` of `sz` bytes at alignment `al`. The image has eight templates, each named in the
-ELF by every `T` the linker folded into it (`nm -C out/genF.elf`), with `(al, sz)` the constants the code loads:
+ELF by every `T` the linker folded into it (`nm -C out/gen.elf`), with `(al, sz)` the constants the code loads:
 `u16` (2, 2); `K`, `usize`, `u64` (8, 8); `E` (8, 16); `Vec<Form>` (8, 24); `FoldRound`, `(K, Vec<u16>)` (8, 32);
 `(Vec<usize>, E)` (8, 40); `ColumnClaim`, `(Vec<E>, Vec<E>)` (8, 48); `GluedClaim`, `(StackWeight, E)` (8, 80). All
 have `2 ≤ sz ≤ 1024`, so `MIN_NON_ZERO_CAP` is 4. The argument: `a0` the header. The code (with `grow_amortized`
@@ -363,7 +358,7 @@ def DoReserveSpecT (env : EnvH) (p : Lprog (Op Reg) Reg) (i need : Nat) : Prop :
 /-! ## A grow's summary -/
 
 /-- **A grow's model step as a call**: it keeps `GhostOk` with the new block in use (in place of the old one), is
-a `PostRel` at the new block's aligned size, and the new block was not in use (R2-1). -/
+a `PostRel` at the new block's aligned size, and the new block was not in use. -/
 theorem growStep_post {ae : AllocEnv} {h h' : LHeap} {live own : List Hole} {τ cap ptr newCap al sz q : Nat}
     (hg : GhostOk ae h live) (hτ : h.list.hi ≤ τ) (hal : al ∣ 8) (hown : ∀ b ∈ own, b ∈ live)
     (hold : ∀ b ∈ oldBlocks cap ptr sz, b ∈ own) (hs : growStep h cap ptr newCap al sz = some (q, h')) :

@@ -4,14 +4,14 @@
   **`verifier::layout::build_layout` meets `BuildLayoutC`**: `total_of_parts` (`Parts.lean`) applied to the parts'
   theorems. The run's fixed facts `Fx` come from the entry's `HoldsTH` precondition (`fx_of_pre`), given the template,
   its link, the image's allocator, the addresses of `COUNT_COLUMNS` and `TABLE_WIDTHS` and the constant arrays the code
-  reads. At the faithful image (`total_image`), the link facts are its kernel equations and the callees' contracts
+  reads. At the image (`total_image`), the link facts are its kernel equations and the callees' contracts
   are their image theorems.
 
   ## Main results
 
   * `fx_of_pre`: `Fx` from the entry's precondition
   * `total_of`: `BuildLayoutC` over any program holding the template, given the callees
-  * `total_image`: `BuildLayoutC` at the faithful image
+  * `total_image`: `BuildLayoutC` at the image
 -/
 
 import Rv64mc.Proof.Layout.BuildLayout.FE0
@@ -104,7 +104,7 @@ theorem fx_of_pre {p : Lprog (Op Reg) Reg} {i need : Nat} {L : Link} (hp : p[i]?
 
 /-- **`build_layout` is total** (`BuildLayoutC`) over any program holding its template, on the image's allocator,
 given the link's addresses of its allocator's static, `COUNT_COLUMNS` and `TABLE_WIDTHS`, the constant arrays the
-code reads in the static data and its frozen callees (`Callees`). -/
+code reads in the static data and its callees (`Callees`). -/
 theorem total_of {env : EnvH} {p : Lprog (Op Reg) Reg} {i need : Nat} {L : Link} (hp : p[i]? = some (tmpl L))
     (hL : L.WF p) (hae : env.alloc = AllocEnv.image) (hA : L.d_ALLOCATOR.hi + L.d_ALLOCATOR.lo = 0xa0002008#64)
     (hCCa : L.d_c96_da3654e1.hi + L.d_c96_da3654e1.lo = 0xa00010c0#64)
@@ -131,7 +131,7 @@ open Gen.Verifier.Layout.BuildLayout in
 theorem dt_base : link.d_c69_18e75470.addr - 3#64 = 0xa0000680#64 := by decide +kernel
 
 open MachineChecked.RiscV.Lift Gen.Verifier.Layout.BuildLayout in
-/-- **`build_layout` of the faithful image is total** (`BuildLayoutC`), on the image's allocator, for every `need` at
+/-- **`build_layout` of the image is total** (`BuildLayoutC`), on the image's allocator, for every `need` at
 least its generated stack need, given its constant arrays, `tables`' (`TablesData`), `keccak_f`'s tables, the masks
 of `clmul` and `E::pow` in the static data and an 8-aligned stack limit (`tables`' callees'). -/
 theorem total_image (env : EnvH) (hae : env.alloc = AllocEnv.image)

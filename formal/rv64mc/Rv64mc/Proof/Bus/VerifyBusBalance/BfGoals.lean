@@ -1,7 +1,7 @@
 /-
   Rv64mc.Proof.Bus.VerifyBusBalance.BfGoals
 
-  **Part B35 of `verify_bus_balance` as `TotalOfParts`' goal** (wave B2): its run with `clmul`'s contract taken from
+  **Part B35 of `verify_bus_balance` as `TotalOfParts`' goal**: its run with `clmul`'s contract taken from
   `Callees`.
 
   ## Main results

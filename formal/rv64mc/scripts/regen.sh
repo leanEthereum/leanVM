@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Builds the guest from scratch, lifts it with machine-checked's `decompile --to lean --proved` and writes its Lean with
-# gen.py, then prints which templates changed.
+# Builds the guest from scratch, checks its relocations with check-relocs.py, lifts it with machine-checked's
+# `decompile --to lean --proved` and writes its Lean with gen.py, then prints which templates changed.
 #
 #   scripts/regen.sh [--check] [--elf ELF]
 #
@@ -27,7 +27,8 @@ done
 shafile=image.sha256 canon=out/canon.elf gen=out/gen.elf
 gendir=Rv64mc/Gen
 decompile=${DECOMPILE:-$here/.lake/packages/machine-checked/.lake/build/bin/decompile}
-[ -x "$decompile" ] || { echo "no decompile at $decompile: run \`lake build decompile\` in $here or set DECOMPILE" >&2; exit 1; }
+[ -x "$decompile" ] ||
+  { echo "no decompile at $decompile: run \`lake build decompile\` in $here or set DECOMPILE" >&2; exit 1; }
 mkdir -p "$here/out"
 tmp=$(mktemp -d "$here/out/regen.XXXXXX")
 trap 'rm -rf "${tmp:?}"' EXIT

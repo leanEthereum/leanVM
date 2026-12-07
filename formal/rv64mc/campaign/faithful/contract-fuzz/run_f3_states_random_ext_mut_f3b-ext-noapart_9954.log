@@ -1,4 +1,0 @@
-f3_states.py random 500 9954 only=ext f3b-ext-noapart
-ext: 500 states, Pre held at 295
-summary: random N 500 seed 9954, mutations f3b-ext-noapart: states 500, pre held 295, returns 163, stops 132, unsound 0, pre verdict wrong 0
-rc 0

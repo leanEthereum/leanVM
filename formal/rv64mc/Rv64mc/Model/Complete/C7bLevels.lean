@@ -5,13 +5,13 @@ public import Rv64mc.Model.Complete.C7bLadder
 public import Rv64mc.Model.Complete.C7bClaims
 
 /-!
-# Completeness, track C: the WHIR levels
+# Completeness, step 7b: the WHIR levels
 
 `CompRoots.whirLevels`: `verify_whir`'s level loop returns wherever the statement's `whirLevels`
 runs, by induction on the ladder as `SimRoots.whirLevels`, from the transcripts whose roots are
 the level's (`LevelRoots`), on glued claims both ways (`GluedComp`) and a basis that returns at
 every point of the stack's variables. A non-final level reads the next root by `TM.commit`, whose
-completeness is track A's `CommitGoal`, taken as a hypothesis. The Rust-only failure points are
+completeness is `CommitGoal`, taken as a hypothesis. The Rust-only failure points are
 discharged as follows: `Subspace::new(mu)` by `mu < 64`; the Merkle opening by
 `CompRoots.merkle_bind`; the final checks and the batched queries by `finalChecksRust_eq` and
 `batchedRust_eq`, on rows of `2^fold` lanes (the leaf width the opening fixes) and the fold bound

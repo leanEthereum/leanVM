@@ -2,7 +2,7 @@
   Rv64mc.Proof.Keccak.LinearTranspose
 
   **`linear_transpose::<E>` meets `LinearTransposeC`** over any program holding its template
-  (`LinearTranspose/Defs.lean`), from its callees' contracts as hypotheses: `memset` (`MemsetGH`, track T's),
+  (`LinearTranspose/Defs.lean`), from its callees' contracts as hypotheses: `memset` (`MemsetGH`),
   `allocate_first_fit` (`AffSpecT`), `halt` (`HaltH`), `assert_failed` (`AbortsH`), and the tables' words
   (`LtDataAt`). The parts: `entry` (the prologue, the length check, `g` zeroed), `fill` (`g`), `cols_entry` and
   `cols` (the column sums), `alloc` (the result's block), `rstep` (the result, by induction), and the return here.

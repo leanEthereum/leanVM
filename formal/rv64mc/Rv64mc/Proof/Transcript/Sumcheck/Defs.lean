@@ -1,11 +1,11 @@
 /-
   Rv64mc.Proof.Transcript.Sumcheck.Defs
 
-  **The cut predicates of `sumcheck` on the faithful image** (`Gen.Idx.Verifier.Transcript.Sumcheck`, template
-  `Rv64mc/Gen/Tmpl/Verifier/Transcript/Sumcheck.lean`, 542 instructions, 6 back-edges, entry `0x80012b44`), for
-  track T: the frame every cut keeps and the predicates at the labels where the parts meet. The contract is
-  `Shared/Contracts/Sumcheck.lean`'s `SumcheckC` (`sumcheckC_iff` restates it over `Pre`, `Spec`, `Out` by name); the
-  map is `notes/maps/sumcheck.md`. Label `N` is the template's `Llabel N`, the executor's pc `2 N`, the
+  **The cut predicates of `sumcheck` on the image** (`Gen.Idx.Verifier.Transcript.Sumcheck`, template
+  `Rv64mc/Gen/Tmpl/Verifier/Transcript/Sumcheck.lean`, 542 instructions, 6 back-edges, entry `0x80012b44`):
+  the frame every cut keeps and the predicates at the labels where the parts meet. The contract is
+  `Shared/Contracts/Sumcheck.lean`'s `SumcheckC` (`sumcheckC_iff` restates it over `Pre`, `Spec`, `Out` by name).
+  Label `N` is the template's `Llabel N`, the executor's pc `2 N`, the
   image's address `0x80012b44 + 4 N`.
 
   ## Arguments and frame
@@ -54,12 +54,11 @@
   6. `err`: `Er` to `Ret`; 497 to 512; `deallocate`.
   7. `exit`: `RetS` to the return (the contract's post); 513 to 527; none.
 
-  ## Dead on purpose (WFcommon rule 17)
+  ## Dead on purpose
 
-  `campaign/faithful/contract-fuzz/liveness.py` over the template at every cut label, with `--exact-args`, an
-  `--arity` per callee, the saves `0xe8 .. 0x150` and the result slots of `allocate_first_fit`, `next_scalars` and
-  `concat` (`contract-fuzz/liveness_sumcheck.log`, `liveness_sumcheck.dead`), reports, beyond what each cut names,
-  only these:
+  `scripts/liveness.py` over the template at every cut label, with `--exact-args`, an `--arity` per callee, the saves
+  `0xe8 .. 0x150` and the result slots of `allocate_first_fit`, `next_scalars` and `concat` reports, beyond what each
+  cut names, only these:
 
   * `s9` at 72, 212, 333 and 497: stored at `sret + 16` on an `Err` exit (502), unspecified padding of the
     fieldless `VerifierError` variants the code stores here (`StreamExhausted`, `GrindingNonce`); `SumcheckC` and
@@ -278,7 +277,7 @@ def Pt (X : Ctx) (k : Nat) (pt : List E) (Q : Word) (M : MachineState) : Prop :=
     pt.length = k ∧ (∀ i (h : i < pt.length), EAtH M (Q + BitVec.ofNat 64 (16 * i)) (Model.limbs pt[i])) ∧
     InHeapB X.env (X.pb Q) ∧ X.pb Q ∉ X.live
 
-/-- **The transcript** at `t'`, owning the entry's proof blocks, its proof where it was. -/
+/-- **The transcript** at `t'`, owning the entry's proof blocks, its proof at the entry's address. -/
 def Tr (X : Ctx) (t' : Model.TState) (M : MachineState) : Prop :=
   TranscriptAtH X.env M (X.regs .x11) t' X.bs ∧ proofAddr M (X.regs .x11) = X.q
 

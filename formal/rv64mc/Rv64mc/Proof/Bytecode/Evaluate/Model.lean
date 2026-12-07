@@ -1,10 +1,10 @@
 /-
   Rv64mc.Proof.Bytecode.Evaluate.Model
 
-  **`Bytecode::evaluate`'s partial values** (wave B2): the Model's sums as the loops build them. `psum` is a member's
-  positions' sum of low weights after `i` positions, `bvJ` a block's value after `j` members, `accK` the weighted sum
-  after `k` blocks; `GoodK` says the positions of the first `k` blocks are in the low table. Each has its step in
-  limbs (`Model.limbs` of a sum is the XOR of the limbs, of `mulKE` the two `baseMul`s, of a product `eMul`).
+  **`Bytecode::evaluate`'s partial values**: the Model's sums as the loops build them. `psum` is a member's positions'
+  sum of low weights after `i` positions, `bvJ` a block's value after `j` members, `accK` the weighted sum after `k`
+  blocks; `GoodK` says the positions of the first `k` blocks are in the low table. Each has its step in limbs
+  (`Model.limbs` of a sum is the XOR of the limbs, of `mulKE` the two `baseMul`s, of a product `eMul`).
 
   ## Main definitions
 

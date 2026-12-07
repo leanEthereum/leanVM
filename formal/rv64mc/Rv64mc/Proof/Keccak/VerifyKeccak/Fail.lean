@@ -2,12 +2,12 @@
   Rv64mc.Proof.Keccak.VerifyKeccak.Fail
 
   **`vkFail` is a failure of the Model**: `VerifyKeccakC`'s exact stop `a0 = 2 ∧ (¬ Room ∨ vkFail)` turns into
-  `Model.verifyKeccakRust`'s `none`, and its `some` post implies `¬ vkFail` (`WFcommon.md` section 3, R1-2).
+  `Model.verifyKeccakRust`'s `none`, and its `some` post implies `¬ vkFail`.
 
   ## Main results
 
   * `layersFail_none`, `inputsFail_none`, `bodyFail_none`, `vkFail_none`
-  * `not_vkFail`: at `depth = 12` no state panics (review of `VerifyKeccakC`, M1): `grind_check`'s bits are
+  * `not_vkFail`: at `depth = 12` no state panics: `grind_check`'s bits are
     `grinding_bits(1 + 5) = 0`, the lanes' samples leave no ground, and from there on every transcript call keeps
     none at its absorbs (`Shared.Ground0`), so `VerifyKeccakC` stops only without `Room`
 -/

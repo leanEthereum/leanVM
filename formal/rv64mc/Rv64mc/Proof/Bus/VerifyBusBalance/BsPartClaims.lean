@@ -1,7 +1,7 @@
 /-
   Rv64mc.Proof.Bus.VerifyBusBalance.BsPartClaims
 
-  **The claims' blocks in the drop's order** (wave B2): the four claims at `sp + 0x308` that the cuts from `Cl` on
+  **The claims' blocks in the drop's order**: the four claims at `sp + 0x308` that the cuts from `Cl` on
   state (`ClaimsAt`, through `VecAtH`) own the blocks `Drop.Bus.claimsB` lists, up to order, and their header is the
   drop's precondition's (`hlen ≤ hcap`, the capacity four). The `Err` exits use it to reach `E57`, `E60` and `E62`.
 

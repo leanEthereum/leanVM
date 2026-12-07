@@ -1,7 +1,7 @@
 /-
   Rv64mc.Proof.Hash.Closed
 
-  **`Bytecode::new`'s contracts at the faithful image with no machine hypothesis**: `newContractT_image_k`
+  **`Bytecode::new`'s contracts at the image with no machine hypothesis**: `newContractT_image_k`
   (`Mem/Closure.lean`) with `keccak_hash`'s contract (`KeccakHashImage.keccakHash_image`, need `1152`), so the only
   hypotheses left are environment facts: the image's allocator (`hae`), `TAG`'s two words (`htag0`, `htag1`),
   `keccak_f`'s tables (`KeccakFData`) and an 8-aligned stack limit (`hsl`). The exact-stop form
@@ -24,14 +24,14 @@ open Rv64mc.Proof.BytecodeNew (NewContractT NewContract NewPre NewPost NewOut ne
   newContractTH_of_exact)
 open Rv64mc.Proof.Shared (KeccakFData)
 
-/-- **`Bytecode::new` of the faithful image meets its exact-stop contract** from environment facts only. -/
+/-- **`Bytecode::new` of the image meets its exact-stop contract** from environment facts only. -/
 theorem newContractT_image_c {env : EnvH} (hae : env.alloc = AllocEnv.image)
     (htag0 : (0xa0000fc0#64, 0x762d6d766e61656c#64) ∈ env.data) (htag1 : (0xa0000fc8#64, 0x31#64) ∈ env.data)
     (hdata : KeccakFData env) (hsl : env.stackLimit.toNat % 8 = 0) :
     NewContractT env (liftProg Gen.fns) Gen.Idx.Verifier.Bytecode.Bytecode.New (needNew 0 16 1152) :=
   Mem.Closure.newContractT_image_k hae htag0 htag1 (Hash.KeccakHash.keccakHash_image hdata hsl (le_refl 1152))
 
-/-- **`Bytecode::new` of the faithful image meets its contract** (no abort under `Room`) from environment facts
+/-- **`Bytecode::new` of the image meets its contract** (no abort under `Room`) from environment facts
 only. -/
 theorem newContract_image_c {env : EnvH} (hae : env.alloc = AllocEnv.image)
     (htag0 : (0xa0000fc0#64, 0x762d6d766e61656c#64) ∈ env.data) (htag1 : (0xa0000fc8#64, 0x31#64) ∈ env.data)
@@ -39,7 +39,7 @@ theorem newContract_image_c {env : EnvH} (hae : env.alloc = AllocEnv.image)
     NewContract env (liftProg Gen.fns) Gen.Idx.Verifier.Bytecode.Bytecode.New (needNew 0 16 1152) :=
   newContract_of_exact (newContractT_image_c hae htag0 htag1 hdata hsl)
 
-/-- **`Bytecode::new` of the faithful image meets its total contract** (a stop only without `Room` for `newP`)
+/-- **`Bytecode::new` of the image meets its total contract** (a stop only without `Room` for `newP`)
 from environment facts only. -/
 theorem newContractTH_image_c {env : EnvH} (hae : env.alloc = AllocEnv.image)
     (htag0 : (0xa0000fc0#64, 0x762d6d766e61656c#64) ∈ env.data) (htag1 : (0xa0000fc8#64, 0x31#64) ∈ env.data)

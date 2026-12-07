@@ -1,20 +1,20 @@
 /-
   Rv64mc.Proof.Runtime.CopyT
 
-  What the total proofs of `compiler_builtins`' `memcpy` and `memmove` share: memory as bytes (`bat`), a store or load
-  of any width as the bytes it writes or reads (`bat_storeMem`, `extractByte_loadVal`), the reassembly of a doubleword
-  from two (`extractByte_shr_or_shl`), and the copy's invariant (`Inv`): the bytes copied so far, every other byte
-  apart from the stack below `top` kept, and the memory frame, with its lemmas for a byte, a doubleword and a store
-  into the stack slot (`Inv.byte`, `Inv.word`, `Inv.slot`, `slot_copy`).
+  What the proofs of `compiler_builtins`' `memcpy` and `memmove` share: memory as bytes (`bat`), a store or load of
+  any width as the bytes it writes or reads (`bat_storeMem`, `extractByte_loadVal`, `extractByte_load`), a store as a
+  doubleword store (`storeMem_eq_setMem`), the reassembly of a doubleword from two (`extractByte_shr_or_shl`), and
+  the address arithmetic the code does with masks and shifts (`shamt`, `or_eq_add`, `toNat_and_not7`,
+  `toNat_neg_and7`).
 
   ## Main definitions
 
-  * `bat`, `Inv`
+  * `bat`
 
   ## Main results
 
-  * `bat_storeMem`, `extractByte_loadVal`, `extractByte_load`, `extractByte_shr_or_shl`, `shamt`, `or_eq_add`
-  * `Inv.start`, `Inv.byte`, `Inv.word`, `Inv.slot`, `Inv.src`, `slot_copy`, `slot_copy_from`
+  * `bat_storeMem`, `extractByte_loadVal`, `extractByte_load`, `extractByte_shr_or_shl`, `storeMem_eq_setMem`
+  * `shamt`, `or_eq_add`, `toNat_and_not7`, `toNat_neg_and7`
 -/
 
 import Rv64mc.Tactic.StepsT
@@ -26,7 +26,6 @@ import Rv64mc.Core.ReprBytes
 namespace Rv64mc.Proof.Runtime.CopyT
 
 open RiscvZkvm.Rv64 Lprog Lprog.RiscV Rv64mc.Tactic Rv64mc.Spec.Runtime
-
 
 /-- The byte at address `x`, a number. -/
 abbrev bat (M : MachineState) (x : Nat) : BitVec 8 := M.getByte (BitVec.ofNat 64 x)
@@ -196,9 +195,7 @@ theorem storeMem_eq_setMem (w : Width) (M : MachineState) {x : Word} (v : Word) 
     have : alignToDword x = x := BitVec.eq_of_toNat_eq (by rw [toNat_alignToDword]; simp [Width.bytes] at hx; omega)
     simp only [storeMem, this]
 
-variable {env : Env}
-
-/-! ## The copy's invariant -/
+/-! ## The copy's address arithmetic -/
 
 /-- The shift amounts of a reassembly by `o` bytes, as the code masks them. -/
 theorem shamt {x : Word} {o : Nat} (hx : x.toNat = 8 * o) (h1 : 0 < o) (h8 : o < 8) :

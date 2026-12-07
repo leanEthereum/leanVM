@@ -1,7 +1,7 @@
 /-
   Rv64mc.Proof.Bus.VerifyBusBalance.BsPartC
 
-  **Part B26 of `verify_bus_balance`, before the bytecode sumcheck** (wave B2), labels 2319 and 2320: from `Sh`,
+  **Part B26 of `verify_bus_balance`, before the bytecode sumcheck**, labels 2319 and 2320: from `Sh`,
   `bytecode_share` stored at `sp + 0x340`, to `Ss` at 2321; the cut `Sk` after the sumcheck and its inputs, the four
   `None`s in the static data.
 

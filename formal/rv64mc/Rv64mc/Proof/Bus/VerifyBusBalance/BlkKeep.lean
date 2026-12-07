@@ -1,7 +1,7 @@
 /-
   Rv64mc.Proof.Bus.VerifyBusBalance.BlkKeep
 
-  **What the block loop and the side loop's tail keep** (wave B2, parts B33 to B37): each piece of the loop cuts kept
+  **What the block loop and the side loop's tail keep** (parts B33 to B37): each piece of the loop cuts kept
   by a memory that agrees with the cut's off the frame words the loop writes (`Wk`: the block's scratch from `0x180`
   to `0x200`, the call slots from `0x520`, `known` at `0x100`, `0x108`, the totals' header) and on the blocks in use.
   The weights are kept through where they lie (`RecordAt.wloc`, `LoopAt.sw_loc`): the buffer `Rest` owns on sides `0`

@@ -1,9 +1,9 @@
 /-
   Rv64mc.Proof.BytecodeNew.Group.Defs
 
-  What package P-B (`group_by_word` in `Bytecode::new`, labels 327 to 576: the `Filter` collect, the eight passes,
+  What the proof of `group_by_word` (in `Bytecode::new`, labels 327 to 576: the `Filter` collect, the eight passes,
   the grouping loop and the drop of the pairs) shares between its modules: the model's lemmas on the block's trace
-  (`opsC`, `opsS`, `groupOpsP`, `opsF` of `Heap.BlockMembers.NewT`), the block's words as the pilot's `BlkAt`, and the
+  (`opsC`, `opsS`, `groupOpsP`, `opsF` of `Heap.BlockMembers.NewT`), the block's words as `BytecodeNew.BlkAt`, and the
   internal cut points.
 
   **The trace.** Each cut names the allocator's state as `run` of a prefix of the block's trace from the block's
@@ -220,11 +220,11 @@ theorem wordPairs_length (b : List Word) : (wordPairs b).length = b.countP (· !
     simp only [List.zipIdx_singleton, List.filter_cons, List.filter_nil]
     split_ifs <;> simp_all
 
-/-- The pilot's pairs of a whole block are the Model's `wordPairs`. -/
+/-- `BytecodeNew/Collect.lean`'s pairs of a whole block are the Model's `wordPairs`. -/
 theorem pairsOf_wordPairs (b : List Word) : pairsOf b b.length = wordPairs b := by
   rw [pairsOf_all]; rfl
 
-/-- The pilot's eight passes from the block's pairs are the Model's sorted pairs. -/
+/-- `BytecodeNew/Sort.lean`'s eight passes from the block's pairs are the Model's sorted pairs. -/
 theorem passes_sorted (b : List Word) : passes (pairsOf b b.length) 0 8 = sortedPairs b := by
   rw [pairsOf_wordPairs]; rfl
 
@@ -309,7 +309,7 @@ theorem blk_getElem {ws : List Word} {ib k : Nat} (hi : ib < (chunksW 16384 ws).
     (blk ws ib)[k] = ws[16384 * ib + k]'(by have := blk_pos hi; omega) := by
   simp only [blk_eq hi, List.getElem_take, List.getElem_drop]
 
-/-- The pilot's write set within the function's. -/
+/-- `BytecodeNew.Wr` within the function's. -/
 theorem wr_wrN {env : EnvH} {sp : Word} {E : List Hole} {a : Word} (hsl : env.stackLimit.toNat ≤ sp.toNat)
     (h : Wr env sp E a) : WrN env sp E a := by
   rcases h with h | h | h | h
@@ -326,7 +326,7 @@ theorem wc_wrN {env : EnvH} {sp : Word} {E : List Hole} {a : Word} (hsl : env.st
   · exact .inl ⟨by rw [toNat_add_ofNat (by omega)]; omega, by rw [toNat_add_ofNat (by omega)]; omega⟩
   · exact .inl ⟨by rw [toNat_add_ofNat (by omega)]; omega, by rw [toNat_add_ofNat (by omega)]; omega⟩
 
-/-- **Block `ib`'s words** as the pilot's `BlkAt`, from the function's words. -/
+/-- **Block `ib`'s words** as `BytecodeNew.BlkAt`, from the function's words. -/
 theorem blkAt_of_inputAt {env : EnvH} {sp : Word} {E : List Hole} {M : MachineState} {base : Word}
     {ws : List Word} {ib : Nat} (h : InputAt env sp E M base ws) (hi : ib < (chunksW 16384 ws).length)
     (hsl : env.stackLimit.toNat ≤ sp.toNat) :
@@ -378,7 +378,7 @@ def CTr (h₀ : LHeap) (n c P : Nat) (h : LHeap) : Prop :=
   c = memCap n ∧ ∃ e pk, run (opsC n) h₀.list (fun _ => none) = some (h.list, e, pk) ∧
     e kPairs = some ⟨P, alignSize (16 * c)⟩ ∧ ∀ k, k ≠ kPairs → e k = none
 
-/-- **The collect's exit to the sort** (label 398, a block with a nonzero word): the pilot's `Hd` for pass 0 on the
+/-- **The collect's exit to the sort** (label 398, a block with a nonzero word): `BytecodeNew.Hd` for pass 0 on the
 block's pairs, the trace `opsC m` (`CTr`), the slots, the words, the frame since the block's entry `M0`. -/
 def HdC (env : EnvH) (sp res base bp : Word) (ws : List Word) (ib : Nat) (E : List Hole) (h₀ : LHeap)
     (M0 : MachineState) (c : Nat) (h : LHeap) (R : Reg → Word) (M : MachineState) : Prop :=

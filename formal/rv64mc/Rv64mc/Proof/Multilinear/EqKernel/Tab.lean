@@ -416,7 +416,7 @@ theorem tab : TabGoal env p i L nN nM need := by
   all_goals try first
     | (rw [inWindow_iff, a0]; omega) | (rw [a0]; omega) | (rw [inWindow_iff, a1]; omega) | (rw [a1]; omega)
     | (rw [inWindow_iff, b0]; omega) | (rw [b0]; omega) | (rw [inWindow_iff, b1]; omega) | (rw [b1]; omega)
-  -- the side goals, before the branch (`hc` not yet in context)
+  -- the side goals, before the branch (`hc` not in context)
   all_goals try (fail_if_success have _h := hc); first
     | (rw [← he, sp_toNat htop]; omega)
     | (rw [← he]; exact hS)

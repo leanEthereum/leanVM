@@ -1,7 +1,7 @@
 /-
   Rv64mc.Proof.Layout.Defs
 
-  **Wave L1's track-internal contracts** (`waves.md` 3.6), over `Shared/Repr/Layout.lean`, each a total
+  **The layout functions' internal contracts**, over `Shared/Repr/Layout.lean`, each a total
   `ContractTH` whose value is the Model's (`Rv64mc.Model.Layout`) and whose only stop is the allocator's
   (`HeapStop`): none of the four Model functions fails, and the Rust panics only on an allocation failing.
 

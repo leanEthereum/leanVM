@@ -1,7 +1,7 @@
 /-
   Rv64mc.Proof.Bus.VerifyBusBalance.ErrDrop57
 
-  **Labels 2357 to 2359 of `verify_bus_balance`** (wave B2): from `E57` (the sumcheck's `Err`, its three words in
+  **Labels 2357 to 2359 of `verify_bus_balance`**: from `E57` (the sumcheck's `Err`, its three words in
   `x10`, `x11`, `x9`), the `Err` written into the slot; to `E60` at 2360. The slot lies outside the frame and the
   blocks in use, so the claims' blocks (`claimsB`, read from their headers) stay as they were.
 

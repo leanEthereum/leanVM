@@ -1,8 +1,7 @@
 /-
   Rv64mc.Proof.Shared.Lemmas.MultilinearArgs
 
-  **Bridges to the argument predicates of `Shared/Repr/Multilinear.lean`** (`WFcommon.md`: every `Vec`-derived
-  representation ships its bridge from `VecAtH`, empty case included).
+  **Bridges to the argument predicates of `Shared/Repr/Multilinear.lean`** from `VecAtH`, the empty case included.
 
   ## Main results
 

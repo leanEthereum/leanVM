@@ -1,7 +1,7 @@
 /-
   Rv64mc.Proof.Bus.VerifyBusBalance.TailModel
 
-  **The Model after the GKR** (wave B2, parts B24 to B30): what the contract's panic says once `memRun` has
+  **The Model after the GKR** (parts B24 to B30): what the contract's panic says once `memRun` has
   succeeded (`vbbTail`, the conjuncts of `VerifyBusBalanceFail` after the count's check), the transcript without a
   ground challenge from the GKR on (`mem_ground0`), and the contract's `none` where a step after the count's check
   fails (`rest_none`).

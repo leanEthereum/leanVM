@@ -1,11 +1,12 @@
 /-
   Rv64mc.Proof.Shared.Repr.Multilinear
 
-  **Track F's shared representations** (`waves.md` section 2.2): the multilinear module's types in the faithful
-  image's memory, over `Gen.Layouts`' offsets, and what an allocating callee asks of its pointer arguments.
+  **The multilinear module's types in the image's memory**, over `Gen.Layouts`' offsets, and what an allocating callee
+  asks of its pointer arguments.
 
   * `PlacementAtH`: a `Placement` (`variables`, `index`) as `Model.PlacementRust`.
-  * `RingWeightOwnsH`: a `RingWeight` owning its two buffers, over track T's `RingWeightAtH` (pending its commit).
+  * `RingWeightOwnsH`: a `RingWeight` owning its two buffers, over `RingWeightAtH`
+    (`Repr/RingWeight.lean`).
   * `StackWeightAtH`: a `StackWeight` as `Model.StackWeightRust`, niche-encoded: `Eq(point)` and `Ring(w)` carry the
     tag words `StackWeight.Eq.tag`, `StackWeight.Ring.tag`; `PlacedRing(pl, w)` is untagged, its `RingWeight` at
     `PlacedRing.f1` (the tag word is the point's capacity, outside the niche) and its `Placement` at `PlacedRing.f0`.
@@ -16,14 +17,14 @@
   * `SlotH`, `SlotOut`: an `sret` slot of an allocating callee (in the caller's stack or inside a block in use the
     call does not own), and the slot as the frame's `Out`.
   * `FreshBufs`: the `alloc` shape's live set on return, `live' ~ bufs ++ live.diff own`, each returned block new at
-    the call or owned by it (`WFcommon.md` section 4's provenance clause).
+    the call or owned by it.
 -/
 
 import Rv64mc.Model.Whir
 import Rv64mc.Heap.Frame
 import Rv64mc.EndStatement
 import Rv64mc.Proof.Shared.Repr.Vec
-import Rv64mc.Proof.Shared.Repr.PendingRingWeight
+import Rv64mc.Proof.Shared.Repr.RingWeight
 
 namespace Rv64mc.Proof.Shared
 
@@ -35,11 +36,11 @@ def PlacementAtH (M : MachineState) (a : Word) (pl : Model.PlacementRust) : Prop
     M.getMem (a + BitVec.ofNat 64 Gen.Layouts.Placement.variables) = BitVec.ofNat 64 pl.variableCount ∧
     M.getMem (a + BitVec.ofNat 64 Gen.Layouts.Placement.index) = pl.index
 
-/-- **A `RingWeight` at `a` is `w`, owning `bs`**: track T's `RingWeightAtH` (`Repr/PendingRingWeight.lean`) of
+/-- **A `RingWeight` at `a` is `w`, owning `bs`**: `RingWeightAtH` (`Repr/RingWeight.lean`) of
 its `point` and `coefficients`, the point's blocks first. -/
 def RingWeightOwnsH (M : MachineState) (a : Word) (w : Model.RingWeightRust) (bs : List Hole) : Prop :=
   ∃ bp bc, bs = bp ++ bc ∧
-    Pending.RingWeightAtH M a (w.point.map Model.limbs) (w.coefficients.map Model.limbs) bp bc
+    RingWeightAtH M a (w.point.map Model.limbs) (w.coefficients.map Model.limbs) bp bc
 
 /-- **A `StackWeight` at `a` is `sw`, owning `bs`** (`Gen.Layouts.StackWeight`, niche-encoded). -/
 def StackWeightAtH (M : MachineState) (a : Word) : Model.StackWeightRust → List Hole → Prop

@@ -1,13 +1,13 @@
 /-
   Rv64mc.Proof.Walk.Obligations.WalkBudget
 
-  **`walk`'s own budget entries** (E's `WalkShapes` and `WalkOwnPLe`, `Walk/Budget.lean`): the shapes of
+  **`walk`'s own budget entries** (`WalkShapes` and `WalkOwnPLe`, `Walk/Budget.lean`): the shapes of
   `extend_desugared`'s and `verify_stacked_opening`'s arguments, and `walk`'s own buffers within `ownAllow`. With the
-  owners' `VsoPLe`, `VkPLe`, `RingPLe`, `VbbPLe` and `TsPLe` they close E's `WalkBudgetObligation`. A `BoolVerdict`
+  callees' `VsoPLe`, `VkPLe`, `RingPLe`, `VbbPLe` and `TsPLe` they close `WalkBudgetObligation`. A `BoolVerdict`
   fact only: nothing imports this module.
 
-  `ownAllow`, `WalkOwnPLe`, `WalkShapes` and `StackFits` are E's (`Walk/Budget.lean`), `walk`'s stages and costs
-  E's (`Walk/Stages.lean`), the layout's facts and the `Returns` facts of `walk`'s steps `LayoutColumns.lean`'s.
+  `ownAllow`, `WalkOwnPLe`, `WalkShapes` and `StackFits` are `Walk/Budget.lean`'s, `walk`'s stages and costs
+  `Walk/Stages.lean`'s, the layout's facts and the `Returns` facts of `walk`'s steps `LayoutColumns.lean`'s.
 
   **The shapes.** Every column claim's point has its column's size (`column_kappas`), at most `stack_log`
   (`layoutOk`): the bus's four, the tables' (one per column, 153), the public input's two, at most one Keccak output.
@@ -293,7 +293,7 @@ theorem walkOwnPLe : WalkOwnPLe := by
   rw [alignSize_of (by omega) (by omega)] at hE
   omega
 
-/-! ## E's propositions -/
+/-! ## The propositions, as `Walk/Budget.lean` states them -/
 
 example : Rv64mc.Proof.Walk.WalkShapes := walkShapes
 example : Rv64mc.Proof.Walk.WalkOwnPLe := walkOwnPLe

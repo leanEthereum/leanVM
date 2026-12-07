@@ -5,7 +5,7 @@
   bits) from the copies, the fifteen weights read back from `mu`'s buffer into the kappa slots and callee-saved
   registers, the last weight stored, then `poly_eval(&product, s)`. Cut at label 1147 (`Y2295`, the executor's
   cost grows with the stores it reads through) and before the call (`Y2367`); the call's slice from `EBuf` by
-  `ebuf_eslice`. The transcript is kept by T's announced `TranscriptAtH.keep` (`TrKeepT`).
+  `ebuf_eslice`. The transcript is kept by `TranscriptAtH.keep` (`TrKeepT`).
 
   ## Main definitions
 
@@ -22,7 +22,7 @@ import Rv64mc.Proof.Keccak.VerifyLayer.PW
 namespace Rv64mc.Proof.Keccak.VerifyLayer
 
 open RiscvZkvm.Rv64 Lprog Lprog.RiscV LeanVM.Parameters LeanVM.Protocol.Verifier Rv64mc.Heap Rv64mc.Heap.Llff
-open Rv64mc.Proof.Shared Rv64mc.Proof.Keccak.Pending Rv64mc.Proof.Heap Rv64mc.Proof.Auto
+open Rv64mc.Proof.Shared Rv64mc.Proof.Keccak.CalleeContracts Rv64mc.Proof.Heap Rv64mc.Proof.Auto
 
 set_option linter.unusedSimpArgs false in
 -- one `simp` for both words of an element, or for every case of a table
@@ -650,7 +650,7 @@ theorem y1b (hTK : TrKeepT) (V : Ent) (L : Gen.Verifier.Keccak.VerifyLayer.Link)
   · exact h238
   · exact ⟨(hslF 48 (by decide)).trans s30, (hslF 40 (by decide)).trans s28⟩
 
-/-- **V-Y** (`GY`, labels 1093 to 1184), from T's announced `TranscriptAtH.keep`. -/
+/-- **V-Y** (`GY`, labels 1093 to 1184), from `TranscriptAtH.keep` (`TrKeepT`). -/
 theorem gY_of (hTK : TrKeepT) : GY := fun V L need r M hO hC hk =>
   y1a V L need r M hO hC fun r' M' h => y1b hTK V L need r' M' hO h fun r'' M'' h' =>
     y2 hTK V L need r'' M'' hO h' hk

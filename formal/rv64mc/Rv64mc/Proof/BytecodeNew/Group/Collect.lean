@@ -1,12 +1,12 @@
 /-
   Rv64mc.Proof.BytecodeNew.Group.Collect
 
-  **`group_by_word`'s `Filter` collect** in `Bytecode::new` (labels 327 to 393), with the heap exact against the
-  block's trace: the pilot's `BytecodeNew.Collect` restated so that each cut names the model's `run (opsC n)` from the
-  block's entry list (`CTr`), the registers and slots the later regions read are kept, and the run stops (`a0 = 2`)
-  only where that trace is `none`.
+  **`group_by_word`'s `Filter` collect** in `Bytecode::new` (labels 327 to 393), with the heap exact against the block's
+  trace: `BytecodeNew/Collect.lean`'s collect restated so that each cut names the model's `run (opsC n)` from the
+  block's entry list (`CTr`), the registers and slots the later regions read are kept, and the run stops (`a0 = 2`) only
+  where that trace is `none`.
 
-  * `scanX_ok` (labels 332 to 341): the search for the first nonzero word (the pilot's `Found`), or every word zero
+  * `scanX_ok` (labels 332 to 341): the search for the first nonzero word (`BytecodeNew.Found`), or every word zero
     (`AllZeroX`, label 387, `s6` and `s0` kept).
   * `firstX_ok` (labels 345 to 359): `__rust_alloc(64, 8)`, the first growth `opsC 1`.
   * `pushX_ok`, `loopX_ok` (head 360, exit 385): each word read, a nonzero one pushed, the buffer grown by
@@ -153,7 +153,7 @@ def ScanInvX (M0 : MachineState) (base : Word) (ws : List Word) (R0 : Reg → Wo
     (M : MachineState) : Prop :=
   ScanInv M0 base ws R0 k R M ∧ R .x22 = R0 .x22
 
-/-- Every word zero (label 387): the pilot's `AllZero`, `s6` kept and `s0` the allocator's `HoleList`. -/
+/-- Every word zero (label 387): `BytecodeNew.AllZero`, `s6` kept and `s0` the allocator's `HoleList`. -/
 def AllZeroX (ws : List Word) (R0 : Reg → Word) (R : Reg → Word) : Prop :=
   AllZero ws R0 R ∧ R .x22 = R0 .x22 ∧ R .x8 = R0 .x9 + 8#64
 
@@ -880,7 +880,7 @@ theorem zeroX_ok {env : EnvH} {p : Lprog (Op Reg) Reg} {i : Nat} {L : Link} {nee
 
 set_option rv_sym.heap true in
 /-- **`group_by_word`'s `Filter` collect** (labels 327 to 393), from a block's entry: the run reaches the sort loop's
-entry (label 398) with `HdC` (the pilot's `Hd` for pass 0 on the block's pairs, the trace `opsC m` exact), or, every
+entry (label 398) with `HdC` (`BytecodeNew.Hd` for pass 0 on the block's pairs, the trace `opsC m` exact), or, every
 word zero, the idle passes' entry with `HdZ` for pass 0; it stops (`a0 = 2`) only where `opsC m` is `none`. -/
 theorem collectX_ok {env : EnvH} {p : Lprog (Op Reg) Reg} {i : Nat} {L : Link}
     {needS needC needD needA needR : Nat} {sp : Word} (F : Fx env p i L needS needC needD sp)

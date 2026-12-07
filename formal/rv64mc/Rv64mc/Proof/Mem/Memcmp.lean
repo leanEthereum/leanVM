@@ -1,11 +1,10 @@
 /-
   Rv64mc.Proof.Mem.Memcmp
 
-  **`memcmp` of the faithful image meets `MemcmpH`** (`Mem/Defs.lean`): it returns `memcmpVal` of the two byte
-  strings and writes nothing. The template is the legacy one's (`Rv64mc/Proof/Runtime/MemcmpT.lean`), whose
-  invariant and Env-free lemmas (`Proof/Runtime/Memcmp.lean`) this proof reuses over `HoldsTH`: the loop is
-  `Total.loop` at its head with the bytes left as the measure (`LoopInv`), each string's bytes left in a window
-  (`Rd`, from `ReadOk`'s rounded range).
+  **`memcmp` of the image meets `MemcmpH`** (`Mem/Defs.lean`): it returns `memcmpVal` of the two byte strings and writes
+  nothing. The invariant and Env-free lemmas are `Proof/Runtime/Memcmp.lean`'s, over `HoldsTH`: the loop is `Total.loop`
+  at its head with the bytes left as the measure (`LoopInv`), each string's bytes left in a window (`Rd`, from
+  `ReadOk`'s rounded range).
 
   ## Main definitions
 
@@ -93,7 +92,7 @@ theorem total (hp : p[i]? = some (tmpl L)) (need : Nat) : MemcmpH env p i need :
       · show memcmpVal (bytesFrom m (regs .x10) (k + 1)) (bytesFrom m (regs .x11) (k + 1)) = _
         rw [hn]
 
-/-- **`memcmp` of the faithful image meets `MemcmpH`**, at every stack. -/
+/-- **`memcmp` of the image meets `MemcmpH`**, at every stack. -/
 theorem memcmp_image (env : EnvH) (need : Nat) : MemcmpH env (liftProg Gen.fns) Gen.Idx.Memcmp need :=
   total Gen.Memcmp.tmpl_eq need
 

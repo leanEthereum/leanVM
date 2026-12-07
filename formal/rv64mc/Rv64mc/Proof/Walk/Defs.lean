@@ -1,26 +1,26 @@
 /-
   Rv64mc.Proof.Walk.Defs
 
-  **`walk`'s contract on the faithful image** (`verifier::walk(bytecode, public_input, proof, checked)`, lifted as
+  **`walk`'s contract on the image** (`verifier::walk(bytecode, public_input, proof, checked)`, lifted as
   `Gen.Idx.Verifier.Walk`; `verify_execution` is inlined in `main`, which calls it with `checked = true`). Statement
-  only: wave E1 proves it.
+  only: `Walk/Total.lean` proves it.
 
-  **Shape** (lead's decision for E0): the total contract with exact stops, `ContractXTH`, at peak and drift `walkP`
-  (`Walk/Stages.lean`) and `Fail := walkFail`. A run stops (`a0 = 2`) only without `Room` for `walkP` or where
-  `walkFail` holds, and every return carries `¬ walkFail` in `WalkPost`, so a run where `walkFail` holds never
-  returns: the stop is exact both ways. `WalkC.toH` gives the no-abort form `ContractH` under `Room` and `¬ walkFail`.
-  The total form keeps the budget's sufficiency (`walkP_le`) and `walkFail`'s unreachability off the soundness path:
-  `main` calls `walk` with no room argument.
+  **Shape**: the total contract with exact stops, `ContractXTH`, at peak and drift `walkP` (`Walk/Stages.lean`) and
+  `Fail := walkFail`. A run stops (`a0 = 2`) only without `Room` for `walkP` or where `walkFail` holds, and every return
+  carries `¬ walkFail` in `WalkPost`, so a run where `walkFail` holds never returns: the stop is exact both ways.
+  `WalkC.toH` gives the no-abort form `ContractH` under `Room` and `¬ walkFail`. The total form keeps the budget's
+  sufficiency (`walkP_le`) and `walkFail`'s unreachability off the soundness path: `main` calls `walk` with no room
+  argument.
 
   **Arguments** (`a0` to `a4`): the result's slot (80 bytes), `&Bytecode`, `&[u8; 32]`, `&Proof`, `checked = 1`.
   The slot and the three headers lie in the caller's stack (`OnCallerStack`), 8-aligned, the slot apart from each
   header; the bytecode's and the proof's buffers are live heap blocks (`bbs`, `pbs`, disjoint). `bc.len < 2^64`
   (`BytecodeAtH` reads the length only modulo `2^64`; `Bus/Obligations/NewLen.lean` gives it from `Bytecode::new`).
 
-  **Post, two-sided** (`WalkPost`): `¬ walkFail`, and by cases on `Model.verifyExecutionRust bc pi pf`: `some s`
-  gives `SummaryAtH` of `s` in the slot owning `bufs`, fresh, the live set `bufs ++ live` up to order; `none` gives
-  the `Err` niche in the slot's first word and the live set as at entry (no verdict reads the variant: `main`
-  branches on the tag alone). It writes its stack, the slot, the allocator's static and the heap outside the live blocks.
+  **Post, two-sided** (`WalkPost`): `¬ walkFail`, and by cases on `Model.verifyExecutionRust bc pi pf`: `some s` gives
+  `SummaryAtH` of `s` in the slot owning `bufs`, fresh, the live set `bufs ++ live` up to order; `none` gives the `Err`
+  niche in the slot's first word and the live set as at entry (no verdict reads the variant: `main` branches on the tag
+  alone). It writes its stack, the slot, the allocator's static and the heap outside the live blocks.
 
   ## Main definitions
 

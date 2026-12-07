@@ -1,10 +1,10 @@
 /-
   Rv64mc.Proof.Shared.Contracts.Layout
 
-  **The frozen cross-track contracts of track L** (`waves.md` 2.3): `AddScaledC`, `Form::add_scaled`, which track B's
-  `verify_bus_balance` calls (owner: wave L1, `Layout.AddScaled.total_image`), `TablesC`, `tables`, which
-  `build_layout` calls (owner: wave L4, `Layout.Tables.total_image`), and `BuildLayoutC`, `build_layout`, which
-  `walk` calls (owner: wave L3, `Layout.BuildLayout.total_image`).
+  **The layout contracts other modules call**: `AddScaledC`, `Form::add_scaled`, which `verify_bus_balance` calls
+  (proved by `Layout.AddScaled.total_image`), `TablesC`, `tables`, which `build_layout` calls (proved by
+  `Layout.Tables.total_image`), and `BuildLayoutC`, `build_layout`, which `walk` calls (proved by
+  `Layout.BuildLayout.total_image`).
 
   `self.add_scaled(other, weight)` (`a0` the `&mut Form`, `a1` the `&Form`, `a2`, `a3` the weight's limbs) adds
   `weight · other` into `self` term by term, keeping `self`'s terms sorted by monomial: core's `partition_point`, then
@@ -187,9 +187,9 @@ def AddScaledPost (f g : Form) (live own : List Hole) (_τ : Nat) (regs : Reg �
     memNat m' (regs .x10).toNat = capTo (memNat m (regs .x10).toNat)
       (Model.addScaledRust f g (Model.ofLimbsW (regs .x12, regs .x13))).terms.length
 
-/-- **The frozen contract of `Form::add_scaled`** (track L, wave L1), function `i` of `p` with `need` bytes of
+/-- **The contract of `Form::add_scaled`**, function `i` of `p` with `need` bytes of
 stack: for every `f`, `g`, the total contract with `AddScaledPre`, `AddScaledPost`, `self`'s header (`a0`, 24
-bytes) as `Out`, and peak and drift `addScaledP f g cap`, `cap` `self`'s capacity at entry. Owner's theorem:
+bytes) as `Out`, and peak and drift `addScaledP f g cap`, `cap` `self`'s capacity at entry. Proved by
 `Layout.AddScaled.total_image : AddScaledC env (liftProg Gen.fns) Gen.Idx.Verifier.Layout.Form.AddScaled need`
 for `need ≥ Gen.Needs.Verifier.Layout.Form.AddScaled`. -/
 def AddScaledC (env : EnvH) (p : Lprog (Op Reg) Reg) (i need : Nat) : Prop :=
@@ -200,7 +200,7 @@ def AddScaledC (env : EnvH) (p : Lprog (Op Reg) Reg) (i need : Nat) : Prop :=
 
 /-! ## `tables` -/
 
-/-- **`tables`' precondition** (the map's section 0): owning nothing, the result's slot `a0` where `HdrH` says. -/
+/-- **`tables`' precondition**: owning nothing, the result's slot `a0` where `HdrH` says. -/
 def TablesPre (live own : List Hole) (_τ : Nat) (regs : Reg → Word) (_m : MachineState) : Prop :=
   own = [] ∧ HdrH live own (regs .x2) (regs .x10).toNat Gen.Layouts.Vec.byteSize
 
@@ -218,10 +218,10 @@ callees' growths on constant arguments). The proof bounds the call's allocations
 credited, the callees' peaks included) by it. -/
 def tablesP : Nat := 2 ^ 18
 
-/-- **The frozen contract of `verifier::layout::tables`** (track L, wave L4; `build_layout`'s callee), function `i`
+/-- **The contract of `verifier::layout::tables`** (`build_layout`'s callee), function `i`
 of `p` with `need` bytes of stack: the total contract with `TablesPre`, `TablesPost`, the slot (`a0`, a `Vec`'s 24
 bytes) as `Out`, peak and drift `tablesP`. It stops only on the allocator (`HeapStop`): the Rust has no other panic
-reachable (the bounds checks are on constant arrays the code loops over). Owner's theorem:
+reachable (the bounds checks are on constant arrays the code loops over). Proved by
 `Layout.Tables.total_image : TablesC env (liftProg Gen.fns) Gen.Idx.Verifier.Layout.Tables need` for
 `need ≥ Gen.Needs.Verifier.Layout.Tables`. -/
 def TablesC (env : EnvH) (p : Lprog (Op Reg) Reg) (i need : Nat) : Prop :=
@@ -232,14 +232,13 @@ def TablesC (env : EnvH) (p : Lprog (Op Reg) Reg) (i need : Nat) : Prop :=
 /-! ## `build_layout` -/
 
 /-- **`Err`'s tag in `Result<Layout, VerifierError>`**: `Gen.Layouts` prints no layout of that type. Read off the
-code (legacy `Spec/Layout/BuildLayout.lean`'s `errNiche`), it is niche-encoded in the first word, `Layout.tables`'
+code, it is niche-encoded in the first word, `Layout.tables`'
 capacity: `Err` is the word `2^64 - 1` there, its payload (the `VerifierError`'s discriminant) the next word, `Ok`
 the `Layout` itself at the slot. -/
 def buildLayoutErrTag : Word := 0xffffffffffffffff#64
 
-/-- **`build_layout`'s peak and drift**: `2 ^ 22 = 4,194,304` bytes, above `waves.md` section 6's allowance for it
-(`cP45`, 4,000,000 bytes), whose row now cites this constant: `walk`'s budget (E0) sums this constant, not the
-allowance. It is a constant because `BuildLayoutPre` fixes the rows' count at six, and with it every allocation's
+/-- **`build_layout`'s peak and drift**: `2 ^ 22 = 4,194,304` bytes, the constant `walk`'s budget sums. It is a
+constant because `BuildLayoutPre` fixes the rows' count at six, and with it every allocation's
 size: the heights (six words), `tables()`'s value (`Model.tablesRust`, a constant), the bus blocks and their
 coordinates' clones (one per flush and count column of `tablesRust`), the 158 column sizes, the stack's offsets
 and the placements; the arguments' values change only the words stored. The proof bounds the call's allocations
@@ -279,14 +278,14 @@ def BuildLayoutPost (rows : List (BitVec 64)) (live _own : List Hole) (_τ : Nat
     (Model.buildLayoutRust (bytecodeLenAt m (regs .x11)) (regs .x12) rows = none ∧
       m'.getMem (regs .x10) = buildLayoutErrTag ∧ ErrWordOk m' (regs .x10 + 8#64) ∧ live'.Perm live)
 
-/-- **The frozen contract of `verifier::layout::build_layout`** (track L, wave L3; `walk`'s callee), function `i` of
+/-- **The contract of `verifier::layout::build_layout`** (`walk`'s callee), function `i` of
 `p` with `need` bytes of stack: for every list of rows, the total contract with `BuildLayoutPre`,
 `BuildLayoutPost`, the slot (`a0`, 192 bytes) as `Out`, peak and drift `buildLayoutP`. It stops only on the
 allocator (`HeapStop`): `buildLayoutRust`'s `none` is the Rust's `Err`, never a panic, and `BuildLayoutPre`
 excludes every panic with the callee's post: of the seven `panic_bounds_check` sites, two index the heights (by
 `OP_KECCAK` and by a table's opcode) and need `rows.length = 6`, two index by a table's opcode (that one and the
 count columns' array of six) and need `tablesRust`'s opcodes below 6, which `TablesC`'s exact post gives, and the
-other four are dead by loop invariants or constants, as is `capacity_overflow`. Owner's theorem:
+other four are dead by loop invariants or constants, as is `capacity_overflow`. Proved by
 `Layout.BuildLayout.total_image : BuildLayoutC env (liftProg Gen.fns) Gen.Idx.Verifier.Layout.BuildLayout need`
 for `need ≥ Gen.Needs.Verifier.Layout.BuildLayout`. -/
 def BuildLayoutC (env : EnvH) (p : Lprog (Op Reg) Reg) (i need : Nat) : Prop :=

@@ -203,7 +203,7 @@ theorem wOf_toNat {cp : Word} {N j : Nat} (hcp : cp.toNat + 24 * N ≤ 0x7800000
 
 set_option rv_sym.heap true in
 /-- **A concatenated `Form`'s terms' buffer** (pc 696 to pc 638): read at its header `w21` (inside the
-concatenation's buffer, not yet freed), freed where its capacity is not zero. -/
+concatenation's buffer, still live), freed where its capacity is not zero. -/
 theorem formBufC (F : Fx env p i L needP needS needC needK needD top m0 R0 live own τ f operands ebs obs)
     {cp : Word} {N a j : Nat} {w21 : Word} {L2 fin : List Hole} {r : Reg → Word} {M : MachineState}
     (hwa : w21.toNat = a) (ha8 : a % 8 = 0) (hbuf : (⟨cp.toNat, alignSize (24 * N)⟩ : Hole) ∈ L2) (ha1 : cp.toNat ≤ a)

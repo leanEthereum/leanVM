@@ -1,12 +1,12 @@
 /-
   Rv64mc.Proof.Main.ClosedImage
 
-  **`main` of the faithful image meets `MainC` from environment facts only**: `Main.total_image` with its `WalkC`
+  **`main` of the image meets `MainC` from environment facts only**: `Main.total_image` with its `WalkC`
   hypothesis discharged by `Walk.total_image`, at `walk`'s generated stack need. `MainC` assumes the image's
   allocator (`env.alloc = AllocEnv.image`), which `Walk.total_image` takes as `hae`. The `Option` niche bound
   `0x0555…` that `main` loads is `TablesData`'s last word, so it is not a separate hypothesis.
 
-  Every fact is satisfiable together with `WindowsH`: `Final.mainC_envF` proves them all of the faithful image's
+  Every fact is satisfiable together with `WindowsH`: `Final.mainC_envF` proves them all of the image's
   environment.
 
   ## Main results
@@ -23,7 +23,7 @@ open RiscvZkvm.Rv64 Lprog Lprog.RiscV MachineChecked.RiscV.Lift Rv64mc.Proof.Sha
 open Gen.Verifier.Layout.BuildLayout (d_c8_14ca7de5_words d_c96_da3654e1_words
   d_c48_a47cc263_words d_c32_26fb1651_words d_c32_20f51232_words d_c32_f1efd351_words d_c216_55964384_words)
 
-/-- **`main` of the faithful image meets `MainC`**, for every stack of at least `Gen.Needs.Main` bytes, from
+/-- **`main` of the image meets `MainC`**, for every stack of at least `Gen.Needs.Main` bytes, from
 environment facts only: `total_image`'s (`TAG`'s two words, `keccak_f`'s tables, an 8-aligned stack limit, the
 paths' capacity bound `0x0249…`) and `Walk.total_image`'s (see there). -/
 theorem closed_image (env : EnvH) (htag0 : (0xa0000fc0#64, 0x762d6d766e61656c#64) ∈ env.data)

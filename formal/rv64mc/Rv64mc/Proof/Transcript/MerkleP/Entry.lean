@@ -1,14 +1,12 @@
 /-
   Rv64mc.Proof.Transcript.MerkleP.Entry
 
-  What the entry of `Transcript::merkle` establishes before the shape's check: the block length a power of two
-  `2^h` (`pow2_of`), the height the de Bruijn table gives for it `h` (`debruijn`), the opening the transcript's
-  offset names with its paths (`pctx_of`), the prologue's stores apart from every object the parts read
-  (`pro_get`), and the Model's run when every check passed (`run_some`).
+  The power-of-two test at the entry of `Transcript::merkle`: a nonzero word that passes it is `2^h` (`pow2_of`), and
+  one that fails it has no `log2_strict` (`log2_none`).
 
   ## Main results
 
-  * `pow2_of`, `log2_none`, `debruijn_table`, `debruijn`, `pctx_of`, `pro_get`, `run_some`
+  * `pow2_of`, `log2_none`
 -/
 
 import Rv64mc.Proof.Transcript.MerkleP.Roots
@@ -16,8 +14,6 @@ import Rv64mc.Proof.Transcript.MerkleP.Roots
 namespace Rv64mc.Proof.Transcript.MerkleP
 
 open RiscvZkvm.Rv64 Lprog Lprog.RiscV LeanVM.Protocol.Compile Rv64mc.Spec.Transcript Rv64mc.Spec.Runtime
-
-variable {env : Env}
 
 /-- A nonzero word with `x & (x - 1) = 0`, as the code tests it, is `2^h`. -/
 theorem pow2_of {x : Word} (h0 : x ≠ 0#64) (h1 : x &&& x + 18446744073709551615#64 = 0#64) :

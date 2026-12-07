@@ -1,11 +1,11 @@
 /-
   Rv64mc.Proof.Bus.TableSumcheck.Obligations.TsPLe
 
-  **`table_sumcheck`'s peak at its allowance** (track E's `TsPLe`, owed by B): `tableSumcheckP ≤ 14,000,000` at the
-  forms `verify_bus_balance` returns for a layout `build_layout` made. It feeds E's `walkP_le`, a `BoolVerdict` and
+  **`table_sumcheck`'s peak at its allowance** (`TsPLe`): `tableSumcheckP ≤ 14,000,000` at the
+  forms `verify_bus_balance` returns for a layout `build_layout` made. It feeds `walkP_le`, a `BoolVerdict` and
   `CompleteVerdict` fact; no `Ok` or safety module imports it.
 
-  `tsAllow`, `TsPLe` and `BuiltFor` are E's (`Walk/Budget.lean`, `Walk/Stages.lean`).
+  `tsAllow`, `TsPLe` and `BuiltFor` are in `Walk/Budget.lean` and `Walk/Stages.lean`.
 
   **The bound.** A built layout has the six tables of `tables()`, each at most 128 columns wide, and six heights, each
   at most `30` (`builtFor_heights_le`); `verify_bus_balance` returns a row of three forms per table
@@ -149,7 +149,7 @@ theorem tableSumcheckP_le {hs : List Nat} {fs : List (List Form)} (hh : ∀ x �
   simp only [Gen.Layouts.E.byteSize, Gen.Layouts.OptionE.byteSize, Gen.Layouts.VecEVecE.byteSize, ht]
   omega
 
-/-- **`table_sumcheck`'s peak fits `14,000,000`** (E's `TsPLe`): `tableSumcheckP_le` at a built layout's tables and
+/-- **`table_sumcheck`'s peak fits `14,000,000`** (`TsPLe`): `tableSumcheckP_le` at a built layout's tables and
 heights and the forms `vbb_forms` gives. -/
 theorem tsPLe : TsPLe := by
   intro n l bc t t' bus hb hrun

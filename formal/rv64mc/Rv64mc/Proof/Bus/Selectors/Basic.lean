@@ -1,7 +1,7 @@
 /-
   Rv64mc.Proof.Bus.Selectors.Basic
 
-  **`from_iter` with closure 3: the saves, the allocation's arguments, the loop's head** (wave B2). The run saves
+  **`from_iter` with closure 3: the saves, the allocation's arguments, the loop's head**. The run saves
   eight registers in its 96 bytes of frame, allocates `16 n` bytes for `n` placements (`allocate_first_fit` into
   `sp + 8`), then (label 40) calls `eq_above` once a placement and stores its two limbs. `Inv` is the loop's head;
   `Fx` the facts fixed from the allocation on.
@@ -25,7 +25,7 @@ import Rv64mc.TacticH.SymTH
 namespace Rv64mc.Proof.Bus.Selectors
 
 open RiscvZkvm.Rv64 Lprog Lprog.RiscV Rv64mc.Heap Rv64mc.Heap.Llff Rv64mc.Proof.Heap Rv64mc.Proof.Shared
-open Rv64mc.Proof.Bus.Pending Rv64mc.Proof.Shared.Contracts
+open Rv64mc.Proof.Bus.CalleeContracts Rv64mc.Proof.Shared.Contracts
 open LeanVM.Parameters LeanVM.Protocol.Verifier
 open Rv64mc.Gen.Alloc.Vec.SpecFromIterNested.VecE.AsSpecFromIterNestedEMapH0a73a2e7.FromIter (Link tmpl)
 

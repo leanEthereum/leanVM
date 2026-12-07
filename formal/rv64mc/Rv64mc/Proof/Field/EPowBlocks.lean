@@ -1,7 +1,7 @@
 /-
   Rv64mc.Proof.Field.EPowBlocks
 
-  **`E::square` as `E::pow` inlines it**: `Model.eSquare` in the words the faithful image's `pow` computes. The
+  **`E::square` as `E::pow` inlines it**: `Model.eSquare` in the words the image's `pow` computes. The
   compiler spreads each 32-bit half of a limb with its last mask (`0x5555…`) left out (`sprU`), masks the two limbs'
   spreads once after their sum, and, knowing which bits of a spread are clear, drops the high word's `>>> 63` term,
   replaces a `^^^` of disjoint terms by `|||`, and masks a shifted spread by `0xaaaa…` (a constant it loads). The

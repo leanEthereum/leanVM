@@ -1,22 +1,22 @@
 /-
   Rv64mc.Proof.Walk.Budget
 
-  **`walk`'s peak fits `verifyBound`** (`walkP_le`), from one allowance per entry of `walkCosts` (`waves.md`
-  section 6) and the lemma that bounds that entry at it. A `BoolVerdict` and `CompleteVerdict` fact only: `WalkC`'s
-  stop holds `¬ Room` for `walkP` itself, so the soundness path never reads this module.
+  **`walk`'s peak fits `verifyBound`** (`walkP_le`), from one allowance per entry of `walkCosts` and the lemma that
+  bounds that entry at it. A `BoolVerdict` and `CompleteVerdict` fact only: `WalkC`'s stop holds `¬ Room` for `walkP`
+  itself, so the soundness path never reads this module.
 
-  **The allowances.** `walk`'s own buffers `2^19`; `next_scalars(8)`, `next_scalars(2)`, `read_ood` and `powers`
-  `2^12` each; `build_layout` its frozen constant `buildLayoutP`; `verify_bus_balance` 14,000,000; the 27 MB that
-  section 6 gives `table_sumcheck`, the claims, `verify_keccak` and `ring_switch` together split as `table_sumcheck`
-  14,000,000, `verify_keccak` 12,000,000, `ring_switch` `2^20` (the claims are `walk`'s own); `extend_desugared`
-  `extendAllow`; `verify_stacked_opening` `2^24`. Their sum fits `verifyBound` (`allow_sum`).
+  **The allowances.** `walk`'s own buffers `2^19`; `next_scalars(8)`, `next_scalars(2)`, `read_ood` and `powers` `2^12`
+  each; `build_layout` its constant `buildLayoutP`; `verify_bus_balance` 14,000,000; 27 MB for `table_sumcheck`, the
+  claims, `verify_keccak` and `ring_switch` together, split as `table_sumcheck` 14,000,000, `verify_keccak` 12,000,000,
+  `ring_switch` `2^20` (the claims are `walk`'s own); `extend_desugared` `extendAllow`; `verify_stacked_opening` `2^24`.
+  Their sum fits `verifyBound` (`allow_sum`).
 
-  **The entries' bounds.** Proved here: the four small ones (`collectP`, `readOodP` at `stack_log ≤ 30`, `powersP`
-  at the six tables' constraints) and `extend_desugared`'s (`extendP_le`, F3) at the shapes `WalkShapes` gives. The
-  rest are owed, each a proposition below, by the track named in its docstring: `VbbPLe` and `TsPLe` (B), `VkPLe`
-  (K), `RingPLe` (K and T), `VsoPLe` (W); and `walk`'s own, owed by E: `WalkOwnPLe` and `WalkShapes`. Each owner
-  proposition is quantified over the shapes `walk` checks before its call (a layout `build_layout` made, `BuiltFor`;
-  the run's stages for `ring_switch`); `stA_built` gives the layout's.
+  **The entries' bounds.** Proved here: the four small ones (`collectP`, `readOodP` at `stack_log ≤ 30`, `powersP` at
+  the six tables' constraints) and `extend_desugared`'s (`extendP_le`) at the shapes `WalkShapes` gives. The rest are
+  hypotheses, each a proposition below that the callee's proof discharges (its docstring names the theorem): `VbbPLe`,
+  `TsPLe`, `VkPLe`, `RingPLe`, `VsoPLe`; and `walk`'s own, `WalkOwnPLe` and `WalkShapes`. Each such proposition is
+  quantified over the shapes `walk` checks before its call (a layout `build_layout` made, `BuiltFor`; the run's stages
+  for `ring_switch`); `stA_built` gives the layout's.
 
   ## Main definitions
 
@@ -27,7 +27,7 @@
   ## Main results
 
   * `allow_sum`, `stA_built`, `walkCosts_drift`, `walkP_le_sum`
-  * `walkP_le`: `walkP ≤ verifyBound` from the owed propositions
+  * `walkP_le`: `walkP ≤ verifyBound` from the propositions taken as hypotheses
 -/
 
 import Rv64mc.Proof.Walk.Stages
@@ -95,47 +95,47 @@ theorem stA_built {bc : Model.BytecodeRust} {pi : List (BitVec 8)} {pf : Proof} 
   obtain ⟨⟨rfl, -⟩, -⟩ := h
   exact ⟨⟨_, _, by simp [hlen], hb'⟩, hs⟩
 
-/-! ## The owed bounds -/
+/-! ## The bounds taken as hypotheses -/
 
-/-- **`verify_bus_balance`'s peak at its allowance** (owed by B): for a bytecode `Bytecode::new` made from fewer than
-`2^24` words (so `k ≤ 19`) and a layout `build_layout` made for it. -/
+/-- **`verify_bus_balance`'s peak at its allowance** (proved as `vbbPLe`): for a bytecode `Bytecode::new` made from
+fewer than `2^24` words (so `k ≤ 19`) and a layout `build_layout` made for it. -/
 def VbbPLe : Prop :=
   ∀ (words : List (BitVec 64)) (bc : Model.BytecodeRust) (l : Model.LayoutRust),
     words.length < 2 ^ 24 → Model.newRust words = some bc → BuiltFor bc.len l → vbbP l bc ≤ vbbAllow
 
-/-- **`table_sumcheck`'s peak at its allowance** (owed by B): at the forms `verify_bus_balance` returns for a layout
-`build_layout` made. -/
+/-- **`table_sumcheck`'s peak at its allowance** (proved as `tsPLe`): at the forms `verify_bus_balance` returns for a
+layout `build_layout` made. -/
 def TsPLe : Prop :=
   ∀ (n : Nat) (l : Model.LayoutRust) (bc : Model.BytecodeRust) (t t' : Model.TState) (bus : Model.BusResultRust),
     BuiltFor n l → (Model.verifyBusBalanceRust l bc).run t = some (bus, t') →
       tableSumcheckP l.tables l.tableLogHeights bus.forms ≤ tsAllow
 
-/-- **`verify_keccak`'s peak at its allowance** (owed by K: `vkP_le`): at a layout's Keccak shape. -/
+/-- **`verify_keccak`'s peak at its allowance** (proved as `vkPLe`): at a layout's Keccak shape. -/
 def VkPLe : Prop := ∀ (n : Nat) (l : Model.LayoutRust), BuiltFor n l → vkP l.keccak.logSteps ≤ vkAllow
 
-/-- **`ring_switch`'s peak at its allowance** (owed by K, the openings' input length, and T): at the inputs step 6
-returns for a layout `build_layout` made. -/
+/-- **`ring_switch`'s peak at its allowance** (proved as `ringPLe`): at the inputs step 6 returns for a layout
+`build_layout` made. -/
 def RingPLe : Prop :=
   ∀ (n : Nat) (l : Model.LayoutRust) (evs : List (List E × List E)) (t t' : Model.TState)
     (ko : Model.KeccakOpenings × Nat × Nat),
     BuiltFor n l → (Model.keccakPhaseRust l evs).run t = some (ko, t') →
       ringSwitchP ko.1.inputs.2.length ≤ ringAllow
 
-/-- **`verify_stacked_opening`'s peak at its allowance** (owed by W): at `16 ≤ stack_log ≤ 30`, a rate from 1 to 4,
-at most 163 claims of `StackFits`' shapes. -/
+/-- **`verify_stacked_opening`'s peak at its allowance** (proved as `vsoPLe`): at `16 ≤ stack_log ≤ 30`, a rate from 1
+to 4, at most 163 claims of `StackFits`' shapes. -/
 def VsoPLe : Prop :=
   ∀ (logN rate : Nat) (cs : List (Model.StackWeightRust × E)),
     16 ≤ logN → logN ≤ 30 → 1 ≤ rate → rate ≤ 4 →
     cs.length ≤ 163 → StackFits logN cs → vsoP logN rate cs ≤ vsoAllow
 
-/-- **`walk`'s own buffers at their allowance** (owed by E). -/
+/-- **`walk`'s own buffers at their allowance** (proved as `walkOwnPLe`). -/
 def WalkOwnPLe : Prop :=
   ∀ (words : List (BitVec 64)) (bc : Model.BytecodeRust) (pi : List (BitVec 8)) (pf : Proof),
     words.length < 2 ^ 24 → Model.newRust words = some bc → walkOwnP bc pi pf ≤ ownAllow
 
-/-- **The shapes of `extend_desugared`'s and `verify_stacked_opening`'s arguments** (owed by E): at most 160 column
-claims, each on a placement no longer than `stack_log`, `16 ≤ stack_log ≤ 30`, a rate from 1 to 4, at most 163 stack
-claims of `StackFits`' shapes. -/
+/-- **The shapes of `extend_desugared`'s and `verify_stacked_opening`'s arguments** (proved as `walkShapes`): at most
+160 column claims, each on a placement no longer than `stack_log`, `16 ≤ stack_log ≤ 30`, a rate from 1 to 4, at most
+163 stack claims of `StackFits`' shapes. -/
 def WalkShapes : Prop :=
   ∀ (words : List (BitVec 64)) (bc : Model.BytecodeRust) (pi : List (BitVec 8)) (pf : Proof)
     (l : Model.LayoutRust) (rate : Nat) (claims : List ColumnClaim) (cs : List (Model.StackWeightRust × E)),
@@ -213,7 +213,7 @@ theorem walkP_le_sum (bc : Model.BytecodeRust) (pi : List (BitVec 8)) (pf : Proo
   seqP_le_sum _ (walkCosts_drift bc pi pf)
 
 /-- **`walk`'s peak fits `verifyBound`**, on a bytecode `Bytecode::new` made from fewer than `2^24` words, from the
-owed bounds. -/
+bounds taken as hypotheses. -/
 theorem walkP_le (hvbb : VbbPLe) (hts : TsPLe) (hvk : VkPLe) (hring : RingPLe) (hvso : VsoPLe) (hown : WalkOwnPLe)
     (hsh : WalkShapes) {words : List (BitVec 64)} {bc : Model.BytecodeRust} (pi : List (BitVec 8)) (pf : Proof)
     (hw : words.length < 2 ^ 24) (hbc : Model.newRust words = some bc) : walkP bc pi pf ≤ verifyBound := by

@@ -1,22 +1,11 @@
 /-
   Rv64mc.Proof.Multilinear.OwnSliceT
 
-  A slice of `E`s a caller may pass to the multilinear leaves (`eq_eval`, `poly_eval`, `index_mle`,
-  `padding_weight`, `ring_psi`): none, or owned by the caller (`Env.Owned`: allocated before, below `NEXT`, or in a
-  caller's frame, at or above the callee's stack pointer), in a window and 8-byte aligned (`OwnSlice`). The leaves'
-  first total contracts keep their partial `Pre`'s `Env.Live`, which says nothing usable of an empty vector's
-  dangling pointer or of a slice in a caller's frame; `OwnSlice` admits both, and follows from what those contracts
-  ask (`OwnSlice.of_live`), from a vector's buffer (`OwnSlice.of_bufT`) and from a slice in the caller's frame
-  (`OwnSlice.of_frame`). `OwnSlice.take` and `OwnSlice.of_frame` have no user yet: they are for later callers.
-
-  ## Main definitions
-
-  * `OwnSlice`
+  The last elements of a slice of `E`s in memory, from the `k`th (`EListAt.drop`).
 
   ## Main results
 
-  * `OwnSlice.of_live`, `OwnSlice.of_bufT`, `OwnSlice.of_frame`, `OwnSlice.frame`, `OwnSlice.drop`,
-    `OwnSlice.take`, `OwnSlice.load`, `OwnSlice.keep`, `OwnSlice.end_lt`, `mono_pre`, `EListAt.drop`
+  * `EListAt.drop`
 -/
 
 import Rv64mc.Spec.Field.EMul
@@ -30,8 +19,6 @@ import Rv64mc.Proof.Runtime.Alloc
 namespace Rv64mc.Proof.Multilinear.OwnSliceT
 
 open RiscvZkvm.Rv64 Lprog Lprog.RiscV LeanVM.Parameters
-
-
 
 /-- The last elements of a slice, from the `k`th. -/
 theorem EListAt.drop {m : MachineState} {a : Word} {es : List (Word × Word)} (h : EListAt m a es) (k : Nat) :

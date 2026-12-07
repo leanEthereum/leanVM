@@ -1,30 +1,29 @@
 /-
   Rv64mc.Proof.Shared.Contracts.Field
 
-  **The frozen contracts of track F's field kernels** (`waves.md` 2.3), over `HoldsTH`. Those of wave F1 and `KInvC`
-  reach no allocator, so each is the plain shape of `MemsetH` (`WFcommon.md` section 2): it writes only its own
-  stack and never stops. `ESumChainC` frees (the drop shape, no stop) and `PowersC` allocates (`ContractTH`, stopping
-  only without `Room`).
+  **The contracts of the field kernels**, over `HoldsTH`. `ClmulC`, `EMulC`, `EPowC` and `KInvC` reach no
+  allocator, so each is the plain shape of `MemsetH`: it writes only its own stack and never stops. `ESumChainC` frees
+  (the drop shape, no stop) and `PowersC` allocates (`ContractTH`, stopping only without `Room`).
 
-  * `ClmulC`: `verifier::field::clmul(a, b) -> u128`, `Model.clmul` (`Spec.Field.Clmul.Post`, reused);
-  * `EMulC`: `<E as Mul>::mul`, `Model.eMul` on the limbs (`Spec.Field.EMul.Post`, reused);
-  * `EPowC`: `E::pow(self, exponent)`, `Model.ePow` of `self`'s limbs. Unlike the legacy image's `GEN.pow`
-    (`Spec.Field.EPow`), the faithful image's `pow` takes `self` (`a0`, `a1`) and the exponent (`a2`).
+  * `ClmulC`: `verifier::field::clmul(a, b) -> u128`, `Model.clmul` (`Spec.Field.Clmul.Post`);
+  * `EMulC`: `<E as Mul>::mul`, `Model.eMul` on the limbs (`Spec.Field.EMul.Post`);
+  * `EPowC`: `E::pow(self, exponent)`, `Model.ePow` of `self`'s limbs; `pow` takes `self` (`a0`, `a1`) and the
+    exponent (`a2`).
 
-  * `KInvC` (wave F2): `K::inv`, `Model.kInv` (`Spec.Field.KInv.Post`, reused): the inverse in `K`, zero to zero;
-  * `ESumChainC` (wave F2): `E::sum` over `Chain<IntoIter<E>, IntoIter<E>>`, passed by reference (`a0`): the sum of
+  * `KInvC`: `K::inv`, `Model.kInv` (`Spec.Field.KInv.Post`): the inverse in `K`, zero to zero;
+  * `ESumChainC`: `E::sum` over `Chain<IntoIter<E>, IntoIter<E>>`, passed by reference (`a0`): the sum of
     both halves' remaining elements (`Model.eSum`), and both halves' buffers freed (the `DropSpecT` shape:
     `HoldsTH` with `HeapW`, no stop, `HeapPost` at drift `0`, the live set the entry's without exactly the freed
     blocks). A half is `None` (its buffer word `0`) or an `IntoIter` (`IntoIterEAtH`); `ESumChainC.toContractTH`
     restates it as a `ContractTH`.
 
-  * `PowersC` (wave F3): `powers(base, count) -> Vec<E>`, `Model.powersM` of `base`'s limbs: `ContractTH` in the
-    `alloc` shape (`WFcommon.md` sections 2 to 4), the result's header at the `sret` slot `a0` (`SlotH`), owning the
+  * `PowersC`: `powers(base, count) -> Vec<E>`, `Model.powersM` of `base`'s limbs: `ContractTH` in the
+    `alloc` shape, the result's header at the `sret` slot `a0` (`SlotH`), owning the
     one buffer it returns (`FreshBufs`), peak and drift `alignSize (16 count)` (none for `count = 0`); it stops only
     without `Room` (at the image's allocator, whose heap ends below `2^63`, `capacity_overflow`, where `16 count`
     exceeds `isize::MAX`, has no `Room` either).
 
-  The owner's theorems: `Field.Clmul.total_image`, `Field.EMul.total_image`, `Field.EPow.total_image`,
+  Proved at the image by `Field.Clmul.total_image`, `Field.EMul.total_image`, `Field.EPow.total_image`,
   `Field.KInv.total_image`, `Field.ESumChain.total_image`, `Field.Powers.total_image`, each at the image's function
   for every `need` at least its `Gen.Needs` value.
 
@@ -76,8 +75,7 @@ open Rv64mc.Heap Rv64mc.Heap.Llff Rv64mc.Proof.Shared in
 /-- **An `IntoIter<E>` at `a` with `es` left, owning `bs`**: its 32 bytes `buf`, `ptr`, `cap`, `end` (the offsets
 `E::sum<Chain>` reads), the buffer of `16 cap` bytes at `buf` (`BufH`, its block `bs`), the elements left from `ptr`
 to `end = ptr + 16 |es|` inside the buffer. Only where an element is left are `buf` nonzero and `ptr` 8-aligned
-(`WFcommon` section 3: an empty buffer's pointer dangles); `OptIntoIterEAtH.of_eVecAtH`
-(`Shared/Lemmas/IntoIter.lean`) builds it from a `Vec<E>`. -/
+(an empty buffer's pointer dangles). -/
 def IntoIterEAtH (M : MachineState) (a : Word) (es : List (Word × Word)) (bs : List Hole) : Prop :=
   ∃ (buf cap : Nat) (ptr : Word), M.getMem a = BitVec.ofNat 64 buf ∧ M.getMem (a + 8#64) = ptr ∧
     M.getMem (a + 16#64) = BitVec.ofNat 64 cap ∧ M.getMem (a + 24#64) = ptr + BitVec.ofNat 64 (16 * es.length) ∧
@@ -143,7 +141,7 @@ def PowersPost (live own : List Hole) (_τ : Nat) (regs : Reg → Word) (_m : Ma
 open Rv64mc.Proof.Shared in
 /-- **`powers(base, count)`**, total: `Model.powersM`, `ContractTH` in the `alloc` shape at peak and drift
 `powersP count`; it writes its stack, the slot, the allocator's static and the heap outside the blocks in use, and
-stops only without `Room`. The owner's theorem: `Field.Powers.total_image`. -/
+stops only without `Room`. Proved at the image by `Field.Powers.total_image`. -/
 def PowersC (env : EnvH) (p : Lprog (Op Reg) Reg) (i need : Nat) : Prop :=
   ContractTH env p i need PowersPre PowersPost (SlotOut Gen.Layouts.Vec.byteSize)
     (fun regs _ => powersP (regs .x13).toNat) (fun regs _ => powersP (regs .x13).toNat)

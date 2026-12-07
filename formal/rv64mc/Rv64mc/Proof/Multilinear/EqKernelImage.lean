@@ -1,7 +1,7 @@
 /-
   Rv64mc.Proof.Multilinear.EqKernelImage
 
-  **`verifier::multilinear::eq_kernel` of the faithful image meets `EqKernelC`** (`total_image`), on the image's
+  **`verifier::multilinear::eq_kernel` of the image meets `EqKernelC`** (`total_image`), on the image's
   allocator with the class mask in the data, from the proved contracts at the image of `capacity_overflow`,
   `allocate_first_fit` (`AllocateFirstFit.total_image`), `memset` (`Mem.Memset.memsetH_image`), `Scaler::new`
   (`ScalerNew.total_image`), `Scaled::mul` (`ScaledMul.total_image`), `deallocate` (`Deallocate.total_image`),
@@ -28,7 +28,7 @@ open RiscvZkvm.Rv64 Lprog Lprog.RiscV Rv64mc.Heap
 open Rv64mc.Proof.Shared.Contracts (EqKernelC)
 
 open MachineChecked.RiscV.Lift in
-/-- **`eq_kernel` of the faithful image meets `EqKernelC`**, on the image's allocator with the class mask in the
+/-- **`eq_kernel` of the image meets `EqKernelC`**, on the image's allocator with the class mask in the
 data, for every `need` at least its own (`Gen.Needs`' 752). -/
 theorem total_image (env : EnvH) (hae : env.alloc = AllocEnv.image)
     (hd : (0xa0000348#64, 0x8888888888888888#64) ∈ env.data) {need : Nat} (hn : 752 ≤ need) :

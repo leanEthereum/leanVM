@@ -1,7 +1,7 @@
 /-
   Rv64mc.Proof.Bus.VerifyBusBalance.BsPartF
 
-  **Part B26 of `verify_bus_balance`, `bytecode_value`** (wave B2), labels 2341 to 2350: from `Sv`,
+  **Part B26 of `verify_bus_balance`, `bytecode_value`**, labels 2341 to 2350: from `Sv`,
   `bytecode_value = next_scalar()` (`NextScalarC`): to `Bs` at 2403, or on its `Err` to `Bn` at 2351, the slot's
   address in `x11`.
 

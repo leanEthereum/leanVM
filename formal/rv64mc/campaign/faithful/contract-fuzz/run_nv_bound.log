@@ -1,6 +1,0 @@
-fuzz_nv.py 1500 11 --bound
-NovelEvalC at 8001dae0, 1500 cases, seed 11, kinds ok,short,w0,c0,pow,frag,place, mutations -, bound on
-cut visits: nv-n0 held 1500, nv-n1 held 3624, nv-n2 held 16222, nv-n3 held 16222, nv-n4 held 2889, nv-n5 held 1356, nv-n6 held 11985, nv-n7 held 1080
-bound: 53378 cut-to-cut segments checked
-summary: NovelEvalC 1500 cases, 0 failures; c0 halt 7, c0 ret 187, frag halt 32, frag ret 188, ok halt 21, ok ret 197, place halt 25, place ret 193, pow halt 26, pow ret 215, short halt 189, w0 halt 120, w0 ret 100
-rc=0

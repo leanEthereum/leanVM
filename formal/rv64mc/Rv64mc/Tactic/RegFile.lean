@@ -22,7 +22,8 @@ namespace Rv64mc.Tactic
 open RiscvZkvm.Rv64 Lprog
 
 /-- The register file whose register `xk` holds `ak`. -/
-def rf (a0 a1 a2 a3 a4 a5 a6 a7 a8 a9 a10 a11 a12 a13 a14 a15 a16 a17 a18 a19 a20 a21 a22 a23 a24 a25 a26 a27 a28 a29 a30 a31 : Word) : Reg → Word
+def rf (a0 a1 a2 a3 a4 a5 a6 a7 a8 a9 a10 a11 a12 a13 a14 a15 a16 a17 a18 a19 a20 a21 a22 a23 a24 a25 a26 a27 a28
+    a29 a30 a31 : Word) : Reg → Word
   | .x0 => a0
   | .x1 => a1
   | .x2 => a2
@@ -57,7 +58,9 @@ def rf (a0 a1 a2 a3 a4 a5 a6 a7 a8 a9 a10 a11 a12 a13 a14 a15 a16 a17 a18 a19 a2
   | .x31 => a31
 
 theorem rf_eta (R : Reg → Word) :
-    R = rf (R .x0) (R .x1) (R .x2) (R .x3) (R .x4) (R .x5) (R .x6) (R .x7) (R .x8) (R .x9) (R .x10) (R .x11) (R .x12) (R .x13) (R .x14) (R .x15) (R .x16) (R .x17) (R .x18) (R .x19) (R .x20) (R .x21) (R .x22) (R .x23) (R .x24) (R .x25) (R .x26) (R .x27) (R .x28) (R .x29) (R .x30) (R .x31) := by
+    R = rf (R .x0) (R .x1) (R .x2) (R .x3) (R .x4) (R .x5) (R .x6) (R .x7) (R .x8) (R .x9) (R .x10) (R .x11)
+      (R .x12) (R .x13) (R .x14) (R .x15) (R .x16) (R .x17) (R .x18) (R .x19) (R .x20) (R .x21) (R .x22) (R .x23)
+      (R .x24) (R .x25) (R .x26) (R .x27) (R .x28) (R .x29) (R .x30) (R .x31) := by
   funext r; cases r <;> rfl
 
 open Lean Elab Command in

@@ -1,7 +1,7 @@
 /-
   Rv64mc.Proof.Bus.VerifyBusBalance.BfAsGoal
 
-  **Part B34 of `verify_bus_balance` as `TotalOfParts`' goal** (wave B2), labels 3014 to 3155: the call to
+  **Part B34 of `verify_bus_balance` as `TotalOfParts`' goal**, labels 3014 to 3155: the call to
   `add_scaled` (`Vx.as_call`), the checks and the skip (`Vx.as_pre`), the loop over the point's first `log_rows`
   scalars (`Vx.as_loop`, by induction on the scalars left), from `AsForm` to `Pw`, the callees' contracts taken from
   `Callees`.

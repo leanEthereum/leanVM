@@ -1,8 +1,8 @@
 /-
   Rv64mc.Proof.Bus.TableSumcheck.NsPost
 
-  **`table_sumcheck`'s `Err` after a row's `next_scalars`, at the return** (label 1520 to the caller,
-  `notes/maps/table_sumcheck.md`): the Model's run is `none` and no panic holds (`tsc_rows_none`,
+  **`table_sumcheck`'s `Err` after a row's `next_scalars`, at the return** (label 1520 to the caller):
+  the Model's run is `none` and no panic holds (`tsc_rows_none`,
   `tsc_rows_nf`), so `epi` returns with `TableSumcheckPost`'s `Err` arm when the blocks in use are the caller's
   (`ns_mem`: what `ns_tail` leaves in use is).
 

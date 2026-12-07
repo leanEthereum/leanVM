@@ -213,7 +213,7 @@ theorem ihead_ok {env : EnvH} {p : Lprog (Op Reg) Reg} {i : Nat} {L : Link} {nee
     rintro a (⟨h1, -⟩ | ⟨h1, h2⟩)
     · omega
     · rw [hq] at h1 h2; omega
-  -- the frame of the head: the pilot's `Wr`
+  -- the frame of the head: `BytecodeNew.Wr`
   have hFM : FrameW (Wr env sp E) M m3 := by
     refine FrameW.trans (FrameW.setMem (FrameW.trans (FrameW.refl _ _) hret1_14 fun a hw => ?_)
       (Or.inr (Or.inr (Or.inl ⟨by rw [eH], by rw [eH]; omega⟩)))) hret3_14 fun a hw => ?_
@@ -263,7 +263,7 @@ theorem ihead_ok {env : EnvH} {p : Lprog (Op Reg) Reg} {i : Nat} {L : Link} {nee
 
 /-! ## A pass's tail -/
 
--- measured 241k (`#count_heartbeats`, `Elab.async false`): one executor run with `deallocate` and both exits
+-- one executor run with `deallocate` and both exits
 set_option maxHeartbeats 360000 in
 set_option rv_sym.heap true in
 /-- **An idle pass's tail** (labels 440 to 497, 394 to 397): the placement skipped, `starts` freed (`deallocate`,

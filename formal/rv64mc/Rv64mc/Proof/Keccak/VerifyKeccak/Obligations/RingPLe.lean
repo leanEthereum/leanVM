@@ -1,11 +1,11 @@
 /-
   Rv64mc.Proof.Keccak.VerifyKeccak.Obligations.RingPLe
 
-  **`ring_switch`'s peak at its allowance** (track E's `RingPLe`, owed by K and T): `ringSwitchP ≤ 2^20` at the
-  inputs step 6 returns. It feeds E's `walkP_le`, a `BoolVerdict` and `CompleteVerdict` fact; no `Ok` or safety
+  **`ring_switch`'s peak at its allowance** (`RingPLe`): `ringSwitchP ≤ 2^20` at the
+  inputs step 6 returns. It feeds `walkP_le`, a `BoolVerdict` and `CompleteVerdict` fact; no `Ok` or safety
   module imports it.
 
-  `ringAllow`, `RingPLe` and `BuiltFor` are E's (`Walk/Budget.lean`, `Walk/Stages.lean`). It sits beside `VkPLe`,
+  `ringAllow`, `RingPLe` and `BuiltFor` are `Walk/Budget.lean`'s and `Walk/Stages.lean`'s. It sits beside `VkPLe`,
   since the fact it rests on, the 64 slices, is `verify_keccak`'s.
 
   **The bound.** `ring_switch`'s `s` is the openings' `inputs.2`, the slices `verify_keccak` reads by
@@ -69,7 +69,7 @@ theorem ringSwitchP_le (n : Nat) : ringSwitchP n ≤ 1504 + 16 * n := by
   rw [hE] at h1 h2 h3 h4
   unfold ringSwitchP; rw [hE]; omega
 
-/-- **`ring_switch`'s peak fits `2^20`** (E's `RingPLe`): `ringSwitchP_le` at the 64 slices. -/
+/-- **`ring_switch`'s peak fits `2^20`** (`RingPLe`): `ringSwitchP_le` at the 64 slices. -/
 theorem ringPLe : RingPLe := by
   intro _ l evs t t' ko _ h
   have hs := keccakPhase_slices l evs t ko t' h

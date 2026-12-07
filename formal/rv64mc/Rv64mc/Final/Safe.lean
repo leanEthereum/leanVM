@@ -1,13 +1,13 @@
 /-
   Rv64mc.Final.Safe
 
-  **`SafeVerdict` of the faithful image, for every input bound up to `2^24` words.** `SafeVerdictW W img` is
+  **`SafeVerdict` of the image, for every input bound up to `2^24` words.** `SafeVerdictW W img` is
   `EndStatement.lean`'s `SafeVerdict img` with its bound `maxInputWords` a parameter `W` (`safeVerdict_iff`: the two
-  agree at `W = maxInputWords`). On an input of fewer than `W ≤ 2^24` words, the loaded image halts
-  (`halts_of_mainC`) with `a0` a return of `main` (`0` or `1`) or a stop (`2`, `mainStopC_two`), and `0` only where
-  `MainAcc`, which `Proof.Walk.verdict_of_accept` (`Model.mainVerdictRust_sound`) turns into the statement's verifier
-  accepting the decoded input. `safeVerdict_image` is the trusted statement at its own `maxInputWords`, through
-  `maxInputWords_le` (`Run.lean`), which holds for every `maxInputWords` up to `2^24`.
+  agree at `W = maxInputWords`). On an input of fewer than `W ≤ 2^24` words, the loaded image halts (`halts_of_mainC`)
+  with `a0` a return of `main` (`0` or `1`) or a stop (`2`, `mainStopC_two`), and `0` only where `MainAcc`, which
+  `Proof.Walk.verdict_of_accept` (`Model.mainVerdictRust_sound`) turns into the statement's verifier accepting the
+  decoded input. `safeVerdict_image` is the trusted statement at its own `maxInputWords`, through `maxInputWords_le`
+  (`Run.lean`), which holds for every `maxInputWords` up to `2^24`.
 
   A `SafeVerdict` module: it imports no `BoolVerdict` or `CompleteVerdict` module of `Final`, and no `walk`
   `BoolVerdict` obligation module (`Walk/Obligations/Bool`, `NoFail`, `WalkBudget`, the `PLe` bounds). `main`'s
@@ -42,7 +42,7 @@ def SafeVerdictW (W : Nat) (img : Image) : Prop :=
 /-- `SafeVerdict` is `SafeVerdictW` at `maxInputWords`. -/
 theorem safeVerdict_iff (img : Image) : SafeVerdict img ↔ SafeVerdictW maxInputWords img := Iff.rfl
 
-/-- **`SafeVerdict` of the faithful image for inputs of fewer than `W ≤ 2^24` words.** -/
+/-- **`SafeVerdict` of the image for inputs of fewer than `W ≤ 2^24` words.** -/
 theorem safeVerdictW_image {W : Nat} (hW : W ≤ 2 ^ 24) : SafeVerdictW W image := by
   intro words s hlen hl
   obtain ⟨n, v, hh, hv, h0⟩ := halts_of_mainC (by omega) hl
@@ -55,7 +55,7 @@ theorem safeVerdictW_image {W : Nat} (hW : W ≤ 2 ^ 24) : SafeVerdictW W image 
   obtain ⟨bc, pi, pf, hd, hacc⟩ := h0 hv0
   exact Proof.Walk.verdict_of_accept hd hacc
 
-/-- **The headline for the faithful image**: `SafeVerdict image` at the trusted statement's `maxInputWords`,
+/-- **The headline for the image**: `SafeVerdict image` at the trusted statement's `maxInputWords`,
 with no hypothesis. -/
 theorem safeVerdict_image : SafeVerdict image :=
   (safeVerdict_iff _).2 (safeVerdictW_image maxInputWords_le)

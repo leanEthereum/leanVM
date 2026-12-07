@@ -1,21 +1,16 @@
 /-
   Rv64mc.Proof.Hash.KeccakHashP.Defs
 
-  The invariants of `keccak_hash`'s partial proof against `Spec.Hash.KeccakHash.specS`. Every part keeps `MemInvK`:
-  the frame (writing at most the digest's slot), the static data, the saved registers' slots, and every byte apart
-  from the stack below the stack pointer at entry as at entry (`keep`). The callees keep `NEXT` (their second
-  contracts, `Spec/Runtime/KeepsNext.lean`), so a call writes no byte apart from the caller's stack but its `Out`
-  (`keep_call`), which is in the frame. The state's lanes after `j` full blocks are `St bs j`, the fold
-  `Model.keccakHashRust` makes.
+  `keccak_hash`'s state after `j` full blocks (`St bs j`), the fold `Model.keccakHashRust` makes (`step`, `St_succ`,
+  `length_St`), and `Model.keccakHashRust` from it (`keccakHashRust_eq`).
 
   ## Main definitions
 
-  * `MemInvK`, `St`, `FxK`, `ContK`, `CtxK`
+  * `step`, `St`
 
   ## Main results
 
-  * `keep_call`, `keep_setMem`, `MemInvK.prologue`, `MemInvK.call`, `MemInvK.stack`, `MemInvK.byte`
-  * `St_succ`, `length_St`, `data_bytes`
+  * `St_succ`, `length_keccakFRust`, `length_St`, `keccakHashRust_eq`
 -/
 
 import Rv64mc.Proof.Hash.KeccakHashT
@@ -27,9 +22,6 @@ import Lprog.Contract
 namespace Rv64mc.Proof.Hash.KeccakHashP
 
 open RiscvZkvm.Rv64 Lprog Lprog.RiscV Rv64mc.Spec.Runtime Rv64mc.Spec.Hash
-
-
-variable {env : Env}
 
 /-! ## The state -/
 

@@ -1,4 +1,0 @@
---exact-args --arity allocateFirstFit:4 --arity new:4 --arity mul:4 --arity deallocate:4 --arity panicBoundsCheck:3
---arity halt:0 --sret allocateFirstFit:24,new:24
---ret x1,x2,x8,x9,x18,x19,x20,x21,x22,x23,x24,x25,x26,x27 --saved 0x1f8:0x260 --span ScalerAtH:3
---dead liveness/multilinear_eval_e.dead

@@ -1,18 +1,16 @@
 /-
   Rv64mc.Proof.Keccak.Open.Cuts
 
-  **The cut predicates of `keccak::open`** (`maps/keccak-open.md` section 5), at the program counters where the
+  **The cut predicates of `keccak::open`**, at the program counters where the
   parts of `Open/Parts.lean` meet: the fill loop's head (label 65), `sumcheck`'s call (69), the loops' set-up (123),
   the segment loop's body (201), a lane's body (398), the inner loop's head (1188), a chunk's latch (1802), the `Ok`
   exit (1811) and the `Err` exit (1851). The executor's pc is twice the label. Each names the frame's words, the
   registers the next part reads, the ghost allocator with the blocks in use, the transcript's Model state and the row
   so far (`Model.openRow`'s prefix: whole segments, then whole lanes of the current segment, then positions of the
   current lane). The straight-line products between 398 and 1188 (the scale `S[seg] · T[idx]`, 790 instructions) and
-  between 1188 and 1802 (one position, 614) are cut further by the parts' own lemmas (the map's O-E1 to O-E6 and O-F1
-  to O-F5, at labels 540, 683, 808, 932, 1061 and 1320, 1458, 1581, 1703); their intermediate values (partial
-  masked-product sums) are named there, where the executor's goals show them.
-
-  `capture.py --cut open-*` (`contracts/k2_open.py`) checks the Python twin of each at every call on the fixtures.
+  between 1188 and 1802 (one position, 614) are cut further by the parts' own lemmas (parts O-E1 to O-E6 and O-F1
+  to O-F5 of `Open/Parts.lean`, at labels 540, 683, 808, 932, 1061 and 1320, 1458, 1581, 1703); their intermediate
+  values (partial masked-product sums) are named there, where the executor's goals show them.
 
   ## Main definitions
 
@@ -25,7 +23,7 @@ import Rv64mc.Proof.Keccak.Open.Defs
 namespace Rv64mc.Proof.Keccak.Open
 
 open RiscvZkvm.Rv64 Lprog Lprog.RiscV LeanVM.Parameters LeanVM.Protocol.Verifier Rv64mc.Heap Rv64mc.Heap.Llff
-open Rv64mc.Proof.Shared Rv64mc.Proof.Keccak.Pending
+open Rv64mc.Proof.Shared Rv64mc.Proof.Keccak.CalleeContracts
 
 /-- **One call of `open`**: the entry's registers and memory, its stack top, and the contract's ghosts (the
 transcript's state, the claim and its blocks, the value, the blocks in use, the top bound). -/
@@ -169,7 +167,7 @@ def Masks (X : Ctx) (r : Reg → Word) (M : MachineState) : Prop :=
 
 /-! ## Before `sumcheck` -/
 
-/-- **The transcript before `sumcheck`**: at the entry's state, owning the entry's proof blocks `X.bs` (T's explicit
+/-- **The transcript before `sumcheck`**: at the entry's state, owning the entry's proof blocks `X.bs` (in explicit
 form), its proof where it was. -/
 def Tr0 (X : Ctx) (M : MachineState) : Prop :=
   TranscriptAtH X.env M (X.regs .x11) X.t X.bs ∧

@@ -1,11 +1,11 @@
 /-
   Rv64mc.Proof.Keccak.VerifyKeccak.Obligations.VkPLe
 
-  **`verify_keccak`'s peak at its allowance** (track E's `VkPLe`, owed by K): `vkP l.keccak.logSteps ≤ 12,000,000`
-  at a layout `build_layout` made. It feeds E's `walkP_le`, a `BoolVerdict` and `CompleteVerdict` fact; no `Ok` or
+  **`verify_keccak`'s peak at its allowance** (`VkPLe`): `vkP l.keccak.logSteps ≤ 12,000,000`
+  at a layout `build_layout` made. It feeds `walkP_le`, a `BoolVerdict` and `CompleteVerdict` fact; no `Ok` or
   safety module imports it.
 
-  `vkAllow`, `VkPLe` and `BuiltFor` are E's (`Walk/Budget.lean`, `Walk/Stages.lean`).
+  `vkAllow`, `VkPLe` and `BuiltFor` are `Walk/Budget.lean`'s and `Walk/Stages.lean`'s.
 
   **The bound.** `build_layout` sets `keccak` to `keccak_shape` of the table heights, each at most `30` (every row
   count at most `2^30`), so `log_steps ≤ 30` (`builtFor_logSteps_le`). Each term of `vkP` is bounded by an expression
@@ -29,7 +29,7 @@ import Rv64mc.Proof.Walk.Budget
 namespace Rv64mc.Proof.Keccak.VerifyKeccak.Obligations
 
 open Rv64mc.Heap.Llff LeanVM.Parameters Rv64mc.Proof.Shared Rv64mc.Proof.Shared.Contracts
-  Rv64mc.Proof.Keccak.Pending Rv64mc.Proof.Keccak.VerifyKeccak
+  Rv64mc.Proof.Keccak.CalleeContracts Rv64mc.Proof.Keccak.VerifyKeccak
 open Rv64mc.Proof.Keccak.VerifyLayer (vlP)
 open Rv64mc.Proof.Keccak.NextWeights (nwP)
 open Rv64mc.Proof.Keccak.LinearTranspose (ltP)
@@ -155,7 +155,7 @@ theorem vkP_le {logSteps : Nat} : vkP logSteps ≤ 778000 + 528 * logSteps := by
   norm_num at h4 h6 h7
   unfold vkP; omega
 
-/-- **`verify_keccak`'s peak fits `12,000,000`** (E's `VkPLe`): `vkP_le` at `log_steps ≤ 30`. -/
+/-- **`verify_keccak`'s peak fits `12,000,000`** (`VkPLe`): `vkP_le` at `log_steps ≤ 30`. -/
 theorem vkPLe : VkPLe := by
   intro n l h
   have := builtFor_logSteps_le h

@@ -1,8 +1,8 @@
 /-
   Rv64mc.Proof.Field.U128
 
-  A `u128` and its two words (`Spec.Field.lo128`, `hi128`): the words of a concatenation, of a XOR and of a shift by
-  one, as the code computes them a word at a time.
+  A `u128` and its two words (`Spec.Field.lo128`, `hi128`): the words of the concatenation `Model.clmul` builds
+  (`lo128_join`, `hi128_join`).
 -/
 
 import Rv64mc.Spec.Field.Basic

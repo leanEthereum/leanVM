@@ -1,7 +1,7 @@
 /-
   Rv64mc.Proof.Drop.DropGlueVecBusBlockDefs
 
-  The contract of `drop_glue::<Vec<BusBlock>>` on the faithful image (`Rv64mc.Gen.Core.Ptr.DropGlueVecBusBlock`,
+  The contract of `drop_glue::<Vec<BusBlock>>` on the image (`Rv64mc.Gen.Core.Ptr.DropGlueVecBusBlock`,
   122 instructions, its only callee `HoleList::deallocate`), in `DropSpecT`'s shape (`DropGlueVecVecFormDefs.lean`).
 
   A `BusBlock` is 48 bytes with its `coordinates: Vec<Form>` at offset 0 (`Gen.Layouts.BusBlock`), so the drop is

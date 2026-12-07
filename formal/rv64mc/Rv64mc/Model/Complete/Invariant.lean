@@ -3,10 +3,9 @@ module
 public import Rv64mc.Model.Complete
 
 /-!
-# Completeness: what the tracks share
+# Completeness: what the steps share
 
-The facts one completeness track produces and another consumes, frozen before the tracks start
-(`campaign/plan-completeness.md`, batch C1). The tracks' goals are stated in
+The facts one completeness module produces and another consumes. The goals are stated in
 `Model.Complete.Goals`; this file holds the predicates they are stated in and the shared lemmas.
 
 * `ClaimSized l c`: a column claim's point has its placement's variables.
@@ -17,7 +16,7 @@ The facts one completeness track produces and another consumes, frozen before th
 * `CompRoots pre m P`: `Comp` from the transcripts whose ghost roots satisfy `pre` (as `SimRoots`).
 
 Proved here: `stackOffsets_size_le` (each size is at most the stack's log), its uses
-`placements_le_stackLog`, `logBytecode_le_pushDepth`, `logMemory_le_pushDepth`; what the tracks
+`placements_le_stackLog`, `logBytecode_le_pushDepth`, `logMemory_le_pushDepth`; what the steps
 read off a built layout (`LayoutBuilt.shape`); step 2's out-of-domain read against the statement's
 `readOod` (`Comp.readOodStack`); a sumcheck's point length from any transcript (`Returns.sumcheck`);
 and the `CompRoots` combinators. The out-of-domain point's length is `SimR.readOod`'s post.
@@ -259,7 +258,7 @@ theorem placementsOf_qkeccak (kappas : List ℕ) (hl : 4 < kappas.length) :
     Nat.zero_add, h4, ite_eq_right ho]
   exact ⟨_, rfl⟩
 
-/-- What the tracks read off a built layout. -/
+/-- What the completeness modules read off a built layout. -/
 theorem LayoutBuilt.shape {l : LayoutRust} (h : LayoutBuilt l) :
     l.tables = tablesRust ∧ l.keccak = keccakShapeOf l.tableLogHeights ∧
       9 ≤ l.tableLogHeights.getD 5 0 ∧

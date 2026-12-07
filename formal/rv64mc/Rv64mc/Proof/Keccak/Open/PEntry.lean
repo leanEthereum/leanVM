@@ -29,7 +29,7 @@ import Mathlib.Tactic.IntervalCases
 namespace Rv64mc.Proof.Keccak.Open
 
 open RiscvZkvm.Rv64 Lprog Lprog.RiscV LeanVM.Parameters LeanVM.Protocol.Verifier Rv64mc.Heap Rv64mc.Heap.Llff
-open Rv64mc.Proof.Shared Rv64mc.Proof.Keccak.Pending Rv64mc.Proof.Heap Rv64mc.Proof.Auto
+open Rv64mc.Proof.Shared Rv64mc.Proof.Keccak.CalleeContracts Rv64mc.Proof.Heap Rv64mc.Proof.Auto
 open Rv64mc.Proof.Keccak.VerifyLayer (TrKeepT)
 open Rv64mc.Gen.Verifier.Keccak.Open (Link tmpl)
 

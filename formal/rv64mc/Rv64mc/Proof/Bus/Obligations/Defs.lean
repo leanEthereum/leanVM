@@ -1,8 +1,8 @@
 /-
   Rv64mc.Proof.Bus.Obligations.Defs
 
-  **The Model facts that make wave B2's Rust-only `Fail`s unreachable on a decodable input** (review of wave B2's
-  statements, R1-4), stated as propositions for track E (`walk`) to prove and discharge at the real calls. Each
+  **The Model facts that make the bus contracts' Rust-only `Fail`s unreachable on a decodable input**, stated as
+  propositions for `walk` to prove and discharge at the real calls. Each
   contract below stops where its `Fail` holds; `BoolVerdict` allows the exit code `2` only on input that does not
   decode, so `walk` must show that none of these `Fail`s holds at its calls.
 
@@ -14,19 +14,19 @@
   * `FormsIndexObligation`: every monomial index of `verify_bus_balance`'s forms of table `k` is below that table's
     width, for a layout `build_layout` made (`FormFail` in `termsFail`'s second disjunct, `TableSumcheckC`, and in
     `VerifyBusBalance.sideFail` through the forms).
-  * `LayoutBlocksObligation`: the base fact of a layout `build_layout` made (review round 2, R2-1): every block's
+  * `LayoutBlocksObligation`: the base fact of a layout `build_layout` made: every block's
     owner below `6`, every coordinate's monomial indices below the owner's table width, every table's padding as
     long as its width; it excludes `sideFail`'s `FormFail` (a block's form against its owner's padding row).
 
   * `VbbNoFailObligation`: `verify_bus_balance`'s `Fail` (`VerifyBusBalanceFail`) does not hold at `walk`'s call: a
     layout `build_layout` made, a bytecode `Bytecode::new` made, a transcript keeping `TState.Inv` with no ground
-    challenge waiting (review of the vbb statements, M5). It covers the Rust-only panics of the map's finding 3:
+    challenge waiting. It covers the Rust-only panics:
     `side_weights[slot]` (at most `16` coordinates on a push or pull block, exactly one on a count block),
     `forms[owner]` and `tables[owner]` (`|tables| = 6`), `point[..log_rows]`, `tree_values[side]`.
   * `VbbPreObligation`: for such a layout, `VerifyBusBalancePre`'s depth conjuncts (both logs and every block's
     `log_rows` at most the push depth, for pull and count blocks because every table pushes); the push depth
     positive (the framework's three rows stack to at least `4`), which makes the GKR's depth-0 path (labels 645 to
-    2097, joining at 2103 past `GkrOut`) dead (review round 2, R2-2). Six tables is a lemma
+    2097, joining at 2103 past `GkrOut`) dead. Six tables is a lemma
     (`tablesRust_length`, `buildLayoutRust_tables`), not an obligation.
 
   ## Main definitions

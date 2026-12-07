@@ -1,3 +1,0 @@
-new 3 seed 315 kmax 14 [('block with m=0', 9), ('ok room', 3)] 626s
-  largest block returned: m=16384 nonzero words, d=16384 groups
-  k=14 cases=3 bound=36334312 max-peak-above-tau=3466632 min-slack=32867680 (90.5% of the bound) max-run=210.4s

@@ -1,7 +1,7 @@
 /-
   Rv64mc.Proof.Bus.VerifyBusBalance.SidePush
 
-  **Part B37's push of side `k`'s total** (wave B2), labels 3350 to 3364: the total's two limbs stored at the end of
+  **Part B37's push of side `k`'s total**, labels 3350 to 3364: the total's two limbs stored at the end of
   the totals' buffer (capacity four, its length below it), the length raised at `sp + 0x3a0`. The two paths into 3350
   (the totals already grown, or grown at 3391 on side `0`) share it.
 

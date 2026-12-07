@@ -59,7 +59,7 @@ def Wf (env : EnvH) (top : Word) (lv : List Hole) (y : Word) : Prop :=
     (env.alloc.bottom ≤ y.toNat ∧ y.toNat < env.alloc.top ∧ ∀ b ∈ lv, ¬ b.Mem y.toNat)
 
 /-- **The run's fixed facts**: the template, the image's allocator, the callees' contracts, the stack, the entry's
-registers `R0` and memory `m0`, and the corrected precondition unpacked: the vector `fs` at `self` owning its buffer
+registers `R0` and memory `m0`, and the precondition unpacked: the vector `fs` at `self` owning its buffer
 `own` and the elements' blocks `ebsL`, the source slice `src` from `begin`, owning `sbs`. -/
 structure Fx (env : EnvH) (p : Lprog (Op Reg) Reg) (i : Nat) (L : Link) (needM needR : Nat) (top : Word)
     (m0 : MachineState) (R0 : Reg → Word) (live own : List Hole) (τ : Nat) (fs src : List Form)

@@ -1,3 +1,0 @@
-fuzz_whir.py novel 1000 4102
-NovelEvalC at 8001dae0, 1000 cases, seed 4102, mutations -
-summary: NovelEvalC 1000 cases, 0 failures; halt 2 (no Room) 385, ret 615

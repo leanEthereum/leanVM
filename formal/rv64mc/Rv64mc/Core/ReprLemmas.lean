@@ -1,13 +1,10 @@
 /-
   Rv64mc.Core.ReprLemmas
 
-  Reading values through what a proof knows of memory, in the forms `rv_sym` computes addresses in:
-
-  * an `E` slice in the heap through a frame without `out` (`EListAt.load`): element `j`'s limbs at `p + 16 j` and
-    `p + 16 j + 8`;
-  * a constant table of the static data (`DataRef.Words`): the words at a template's data reference, in every memory
-    where `env.Static` holds, so a proof that reads a table takes its content as a hypothesis, as it takes a callee's
-    contract, and depends on the content alone. The link step proves it from `env.data` (`DataRef.Words.of_data`).
+  The constant tables of the static data. `DataRef.Words`: the words at a template's data reference, in every memory
+  where `env.Static` holds, read at the address `rv_sym` computes (`DataRef.Words.get`, `DataRef.Words.get0`), so a
+  proof that reads a table takes its content as a hypothesis, as it takes a callee's contract, and depends on the
+  content alone. `DataRef.InData`: a template's tables in `env.data`, what the link step proves.
 -/
 
 import Rv64mc.Core.Repr
@@ -38,12 +35,5 @@ theorem DataRef.Words.get0 {env : Env} {d : DataRef} {ws : List Word} {m : Machi
     address the term `L.<p>.hi + L.<p>.lo` of its target's field). -/
 def DataRef.InData (env : Env) (ts : List (DataRef × List Word)) : Prop :=
   ∀ t ∈ ts, ∀ k (hk : k < t.2.length), (t.1.hi + t.1.lo + BitVec.ofNat 64 (8 * k), t.2[k]) ∈ env.data
-
-section Saved3
-
-variable {env : Env} {m : MachineState} {top ra s0 s1 : Word} (hlim : env.stackLimit.toNat + 24 ≤ top.toNat)
-include hlim
-
-end Saved3
 
 end Rv64mc

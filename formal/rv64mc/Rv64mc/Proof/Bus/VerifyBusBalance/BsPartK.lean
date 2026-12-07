@@ -1,7 +1,7 @@
 /-
   Rv64mc.Proof.Bus.VerifyBusBalance.BsPartK
 
-  **Part B26 of `verify_bus_balance`, what its runs keep** (wave B2): `Cl`'s facts that only memory states
+  **Part B26 of `verify_bus_balance`, what its runs keep**: `Cl`'s facts that only memory states
   (`Clk`), carried to a memory agreeing on the frame's words off `ClW` and on `clOwn`'s blocks; `E57` and `E60` from
   them.
 
@@ -14,7 +14,7 @@
   ## Main results
 
   * `Vx.clk_move`: `Clk` at an agreeing memory
-  * `Vx.e57_of`, `Vx.e60_of'`: the `Err` cuts from `Clk`
+  * `e57_of`, `e60_mk`: the `Err` cuts from `Clk`
 -/
 
 import Rv64mc.Proof.Bus.VerifyBusBalance.BsPartBase

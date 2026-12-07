@@ -1,7 +1,7 @@
 /-
   Rv64mc.Proof.Bus.VerifyBusBalance.SOutOk
 
-  **The start of part B38 of `verify_bus_balance`** (wave B2), labels 3395 to 3400: from `SOut`, the sides'
+  **The start of part B38 of `verify_bus_balance`**, labels 3395 to 3400: from `SOut`, the sides'
   iterator dropped (empty: `start = end = 3`), to the cut `So1` at 3401, where the `BusResult` is assembled.
 
   ## Main definitions

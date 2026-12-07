@@ -1,7 +1,7 @@
 /-
   Rv64mc.Proof.Bus.VerifyBusBalance.SideRed
 
-  **Part B36's tail** (wave B2), labels 2886 to 2929: the product's reduction added to the partial total, the block
+  **Part B36's tail**, labels 2886 to 2929: the product's reduction added to the partial total, the block
   counter raised, the side and the count reloaded; to `BInv (j + 1)` at 2930, or to `BOut` at 3313 after the side's
   last block.
 

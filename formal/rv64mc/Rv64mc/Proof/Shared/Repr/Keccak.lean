@@ -1,8 +1,7 @@
 /-
   Rv64mc.Proof.Shared.Repr.Keccak
 
-  **Track K's types in the faithful image's memory, with the heap blocks they own** (`waves.md` section 2.2, owned by
-  track K), over `Shared/Repr/Vec.lean`.
+  **The Keccak module's types in the image's memory, with the heap blocks they own**, over `Shared/Repr/Vec.lean`.
 
   * `keccak::Claim` (88 bytes, `Gen.Layouts.KeccakClaim`): `value` an `E`, and three `Vec<E>`s, `mu`, `point`,
     `weights`, against the statement's `KeccakClaim` (the Model's), each element as its limbs (`Model.limbs`). It owns
@@ -15,7 +14,7 @@
   * `keccak::KeccakOpenings` (88 bytes, `Gen.Layouts.KeccakOpenings`), against the Model's `KeccakOpenings`: the
     inputs' point and slices, two `Vec<E>`s at `+ 0` and `+ 24`; the committed outputs at `+ 48`, an
     `Option<(Vec<E>, E)>`: the point's `Vec<E>` and the word at `+ 72`, or `None`, the niche `usize::MAX` in the
-    `Vec`'s capacity word. It owns the inputs' point's blocks, then the slices', then the outputs' point's (wave K3).
+    `Vec`'s capacity word. It owns the inputs' point's blocks, then the slices', then the outputs' point's.
 
   ## Main definitions
 

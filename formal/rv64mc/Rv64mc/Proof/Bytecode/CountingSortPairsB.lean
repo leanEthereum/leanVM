@@ -1,29 +1,15 @@
 /-
   Rv64mc.Proof.Bytecode.CountingSortPairsB
 
-  `counting_sort::<(u64, u16), group_by_word::{closure#2}>(items, 256, key)` never aborts (`total`): its total
-  contract `CountingSortPairsT.SpecT` with no stopping set and every sorted element one of the items (`PostB`,
-  `ElemsFrom`: its word and its `u16` at `+ 8`, what `group_by_word` needs of its positions), under `PreB`:
-  `CountingSortPairsT.PreT`, the result's slot at or above the stack pointer (a caller's frame, so apart from the
-  items), and `Fits` of `csBudget`, the `starts` block's `2056` bytes and the sorted copy's `16 n`, each with `7`
-  bytes of rounding.
-
-  The one abort `Fits` does not rule out is the placing loop's bounds check on `sorted[starts[k]]`. It passes
-  because the parts track what the `starts` block holds (`StartsB.StartsAt`) against the items' keys (`keyOf`, read
-  from the entry's memory, which the run keeps: `item_keep`): after the counting loop the counts (`cntG`), after the
-  prefix sums the keys below (`preG`), in the placing loop those and the keys `k` placed so far (`plcG`), which is
-  below the item count while an item of key `k` is still to be placed (`StartsB.place_lt`). `memset`'s byte contract
-  gives the zeroed block; `NEXT` stays at the block's end until the copy's `alloc` (`CommonB`). The copy starts as the
-  items (`memcpy`'s bytes, `dword_of_bytes`) and each placing step writes an item over one element (`elems_step`).
-
-  ## Main definitions
-
-  * `csBudget`, `PreB`, `itemW`, `itemH`, `ElemsFrom`, `PostB`, `SpecB`, `keyOf`, `CommonB`, `LInv1B`, `LInv2B`,
-    `LInv3B`
+  Address and memory facts for the proofs of `counting_sort` and `group_by_word` (`Proof/BytecodeNew/`): word `K`
+  and `K + 1` of the `starts` block at their offsets (`addrK`, `addrK1`), an aligned address's doubleword
+  (`align_self`, `byteOffset_zero`), doublewords and halfwords read from agreeing bytes (`dword_of_bytes`,
+  `half_of_dword`), and the halfword the placing loop stores (`extract_replace0`, `half_ext`).
 
   ## Main results
 
-  * `item_keep`, `elems_step`, `exitB`, `loop1`, `loop2`, `loop3`, `tail`, `total`, `preB_lower`
+  * `addrK`, `addrK1`, `align_self`, `byteOffset_zero`, `half_of_dword`, `dword_of_bytes`, `extract_replace0`,
+    `half_ext`
 -/
 
 import Rv64mc.Proof.Bytecode.StartsB
@@ -35,15 +21,6 @@ import Lprog.Contract
 namespace Rv64mc.Proof.Bytecode.CountingSortPairsB
 
 open RiscvZkvm.Rv64 Lprog Lprog.RiscV Rv64mc.Spec.Runtime
-
-
-
-
-
-
-
-
-
 
 open Rv64mc.Proof.Bytecode.StartsB
 

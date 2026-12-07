@@ -1,7 +1,7 @@
 /-
   Rv64mc.Proof.Whir.StackedOpening.Obligations.NotVsoFail
 
-  **`verify_stacked_opening` does not panic at `walk`'s call** (track E's obligation `not_vsoFail`, owed by W):
+  **`verify_stacked_opening` does not panic at `walk`'s call** (`not_vsoFail`):
   `vsoFail` is false at the transcript, root, stack claims and registers `walkFail` passes, given the earlier steps
   of `walk` that returned. A `BoolVerdict` fact only: no `Ok` or safety module imports it.
 
@@ -26,7 +26,7 @@
   rates 1 to 4. `not_levelsFail` walks the levels on that ladder, where the basis returns on `stack_log` points;
   `stackOk_walk` shows `walk`'s stack claims evaluate at every point of `stack_log` coordinates.
 
-  `walk`'s stages (`claimsOf`, `stackClaimsOf`, `vsoRegs`) are E's (`Walk/Stages.lean`); the layout's facts
+  `walk`'s stages (`claimsOf`, `stackClaimsOf`, `vsoRegs`) are `Walk/Stages.lean`'s; the layout's facts
   (`layoutOk`) and the `Returns` facts of `walk`'s steps are `Walk/Obligations/LayoutColumns.lean`'s, and the steps
   that leave no ground `Walk/Obligations/Ground.lean`'s. All three are neutral, and this module imports no
   completeness module (`Rv64mc/Model/Complete`).

@@ -1,7 +1,7 @@
 /-
   Rv64mc.Proof.Walk.Helpers.Fold
 
-  **`Iter<Table>::fold` with `walk`'s closure 2 of the faithful image** (`Rv64mc.Gen.Core.Slice.Iter.IterTable.
+  **`Iter<Table>::fold` with `walk`'s closure 2 of the image** (`Rv64mc.Gen.Core.Slice.Iter.IterTable.
   AsIterator.FoldUsizeMapFoldRefTableH135d2bfa`, 32 instructions, no stack) meets `FoldTablesC`
   (`Helpers/Defs.lean`). The prologue computes the table count as the byte length's high product by `⌈2^66 / 5⌉`
   shifted right by `6` (`count`); the loop (label 14) runs by `Total.loop` with the tables left as the measure
@@ -174,7 +174,7 @@ theorem total (hp : p[i]? = some (tmpl L)) (hL : L.WF p)
        · rw [BitVec.add_assoc, BitVec.ofNat_add_ofNat]
          congr 2)
 
-/-- **`Iter<Table>::fold` with closure 2 of the faithful image meets `FoldTablesC`**, at every stack, given
+/-- **`Iter<Table>::fold` with closure 2 of the image meets `FoldTablesC`**, at every stack, given
 `N_CONSTRAINTS`' six words at `0xa0000a08` in the static data (the first part of `Bus.TableSumcheck.Tab6`'s). -/
 theorem total_image (env : EnvH)
     (hd : ∀ k, k < 6 → (0xa0000a08#64 + BitVec.ofNat 64 (8 * k),

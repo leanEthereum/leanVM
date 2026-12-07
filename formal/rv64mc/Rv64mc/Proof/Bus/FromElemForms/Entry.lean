@@ -1,7 +1,7 @@
 /-
   Rv64mc.Proof.Bus.FromElemForms.Entry
 
-  **`from_elem::<Vec<Form>>`'s entry** (wave B2), labels 0 to 67, 166, 242 or 247: thirteen saves; for `n = 0` to the
+  **`from_elem::<Vec<Form>>`'s entry**, labels 0 to 67, 166, 242 or 247: thirteen saves; for `n = 0` to the
   drop (`C166`); else the inlined `allocate_first_fit` of `24 n` bytes into `sp + 0x70` (`AffSpecT.site`, `halt` on
   `Err`, ruled out where there is `Room`), `used` raised; for `n = 1` to the last row (`C247`); else the element's
   length `k`: for `k = 0` to the empty rows' loop (`C242 0`), else to the outer loop's head (`C67 0`).
@@ -16,7 +16,7 @@ import Rv64mc.Proof.Bus.FromElemForms.Cuts
 namespace Rv64mc.Proof.Bus.FromElemForms
 
 open RiscvZkvm.Rv64 Lprog Lprog.RiscV Rv64mc.Heap Rv64mc.Heap.Llff Rv64mc.Proof.Heap Rv64mc.Proof.Shared
-open Rv64mc.Proof.Bus.Pending
+open Rv64mc.Proof.Bus.CalleeContracts
 open LeanVM.Protocol.Verifier
 open Rv64mc.Proof.Alloc.AllocateFirstFit (AffSpecT)
 open Rv64mc.Proof.Auto (AllocAtS AllocNew AffNew AffErr allocFacts keepA_out)

@@ -1,20 +1,16 @@
 /-
   Rv64mc.Proof.Multilinear.EqKernelW.Vals
 
-  The values of `eq_kernel`'s functional proof (`Proof/Multilinear/EqKernelW`): the buffer after the first `k` passes
-  (`outAt`) and after `j` steps of a pass (`passAt`), as `Model.eqKernelRust` folds them; a list of `E`s at `q`
-  read (`elist_get`) and written one element at a time (`elist_set`); one step of the inner loop's memory
-  (`elist_step`); the scaler `Scaler::new` left at the stack pointer (`ScV`), kept by memories that agree on its
-  header and its tables (`ScV.keep`), and the window of its tables `Scaler::mul`'s total contract asks (`ScV.tabWin`).
+  `Model.eqKernelRust` pass by pass: the buffer after the first `k` passes (`outAt`, from `init`) and after `j` steps
+  of a pass (`passAt`), the whole kernel after every pass (`outAt_length`), and their lengths.
 
   ## Main definitions
 
-  * `init`, `outAt`, `passAt`, `ScV`
+  * `init`, `outAt`, `passAt`
 
   ## Main results
 
-  * `outAt_zero`, `outAt_succ`, `outAt_length`, `passAt_succ`, `length_outAt`, `length_passAt`
-  * `elist_get`, `elist_set`, `elist_step`, `ScV.keep`, `ScV.tabWin`
+  * `outAt_length`, `passAt_succ`, `length_step`, `length_passAt`, `length_outAt`
 -/
 
 import Rv64mc.Spec.Field.Scaled
@@ -35,9 +31,6 @@ import Rv64mc.Proof.Runtime.DropSliceT
 namespace Rv64mc.Proof.Multilinear.EqKernelW
 
 open RiscvZkvm.Rv64 Lprog Lprog.RiscV LeanVM.Parameters
-
-
-
 
 /-! ## The model's buffer -/
 
@@ -76,9 +69,5 @@ theorem length_outAt (pt : List E) (k : Nat) : (outAt pt k).length = 2 ^ (pt.len
   induction l with
   | nil => intro out; rfl
   | cons a l ih => intro out; rw [List.foldl_cons, ih]; exact length_passAt _ _ _ _
-
-/-! ## Lists of `E`s in memory -/
-
-variable {m : MachineState}
 
 end Rv64mc.Proof.Multilinear.EqKernelW

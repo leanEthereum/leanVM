@@ -1,7 +1,7 @@
 /-
   Rv64mc.Proof.Bus.VerifyBusBalance.ChkdPartModel
 
-  **The Model of part B28 of `verify_bus_balance`** (wave B2), labels 2415 to 2668: the bytecode checks after
+  **The Model of part B28 of `verify_bus_balance`**, labels 2415 to 2668: the bytecode checks after
   `bvRun`. Unchecked, or checked and passing, `chkdRun` returns `bvRun`'s values; checked and failing without a
   panic (the share's product, `Bytecode::evaluate`'s `Err`, the value's comparison), the contract's run is `none`
   and it does not panic; a panic of the checks (`dot`'s, `Bytecode::evaluate`'s) is the contract's.

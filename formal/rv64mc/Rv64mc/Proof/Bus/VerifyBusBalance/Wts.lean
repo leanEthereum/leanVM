@@ -1,7 +1,7 @@
 /-
   Rv64mc.Proof.Bus.VerifyBusBalance.Wts
 
-  **Part B8 of `verify_bus_balance`** (wave B2), labels 534 to 618: `shared` and `count`, two inlined
+  **Part B8 of `verify_bus_balance`**, labels 534 to 618: `shared` and `count`, two inlined
   `next_scalar`s, from `Wts` to `Gkr0`. Each reads the stream's next scalar (an exhausted stream is the `Err` exit
   2078, `ErrG`), stores the cursor past it, tests the ground challenge's tag, and pushes the scalar onto the absorb
   queue. After `beta`'s `sample` no challenge waits and the queue is empty (`wts_ground`: the sample before it left

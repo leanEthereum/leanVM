@@ -1,7 +1,7 @@
 /-
   Rv64mc.Proof.Multilinear.IndexMleBlocks
 
-  **Block lemmas for `index_mle`**: the faithful image keeps only the first limb of `index_mle`'s running power `g`
+  **Block lemmas for `index_mle`**: the image keeps only the first limb of `index_mle`'s running power `g`
   of `GEN`, whose second limb is zero (`GEN`'s is, and `E::square` keeps it so: `eSquare_snd_zero`). So its product
   `c * (1 + g)` takes two carry-less products (`clmul_zero_right` drops the third), and its square of `g` is
   `Model.eSquare` of `(g0, 0)` with the second operand's spreads gone.

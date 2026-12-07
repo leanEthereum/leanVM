@@ -15,7 +15,7 @@
   * `DstNums.of`: the numbers from `DstOk`
   * `DstNums.byte_ok`, `DstNums.dword_ok`: a byte or an aligned doubleword store into the destination keeps the frame
     over `DstW` and the static data
-  * `DstNums.post_of`: the legacy `Fill` to the end is `memset`'s postcondition
+  * `DstNums.post_of`: `Fill` (`Proof/Runtime/MemsetBytesT.lean`) to the end is `memset`'s postcondition
 -/
 
 import Rv64mc.Proof.Shared.Contracts.Mem

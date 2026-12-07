@@ -5,10 +5,11 @@
                     [--check]
   python3 -I gen.py --diff OLD_HASHES [NEW_HASHES]
 
-ELF is the guest, linked with `--emit-relocs`; MCDIR is the namespace directory `decompile --to lean --proved ELF OUT NS`
-wrote (`OUT/NS`, holding `Words.lean` and `F<i>.lean`). PATH is the ELF as `Words.lean`'s `check_elf_words` reads it,
-from the Lake package's directory (default `out/gen.elf`). NS (default `Rv64mc.Gen`) is the namespace and module
-prefix of everything written, and INS (default `Rv64mc`) the namespace of the image `Image.lean` defines. Under DIR
+ELF is the guest, linked with `--emit-relocs`; MCDIR is the namespace directory
+`decompile --to lean --proved ELF OUT NS` wrote (`OUT/NS`, holding `Words.lean` and `F<i>.lean`). PATH is the ELF as
+`Words.lean`'s `check_elf_words` reads it, from the Lake package's directory (default `out/gen.elf`). NS (default
+`Rv64mc.Gen`) is the namespace and module prefix of everything written, and INS (default `Rv64mc`) the namespace of
+the image `Image.lean` defines. Under DIR
 (default `Rv64mc/<the last component of NS>`, beside it its umbrella `<the last component of NS>.lean`):
 
 - `Tmpl/<M>.lean`, per function, keyed by its demangled name without crate disambiguators: a structure `Link` of every
@@ -320,7 +321,7 @@ class Image:
         self.lo12_users = collections.defaultdict(list)
         for off, t, s, a in elf.relocs[".text"]:
             if t in (R_ALIGN, R_RELAX):
-                fail(f"relaxation relocation at {off:#x}: link with --no-relax")
+                fail(f"relaxation relocation at {off:#x}: the guest must link without relaxation")
             if t in (R_CALL_PLT, R_HI20):
                 if off in self.text_relocs:
                     fail(f"two relocations at {off:#x}")
@@ -580,9 +581,11 @@ def tmpl_module(img, i, tchunks, callees, sites, data, depth):
             ws, w32s, m, tail_zero = dw
             tables.append((d, w32s is None))
             past = "" if m % 8 == 0 else (
-                ", the last one partial, its bytes past the object the image's" + (" (zero)" if tail_zero else " (not zero)"))
+                ", the last one partial, its bytes past the object the image's"
+                + (" (zero)" if tail_zero else " (not zero)"))
             if w32s is None:
-                lines.append(f"/-- The doublewords at `{d}`, to the end of its object ({m} bytes){past}, each address it")
+                lines.append(f"/-- The doublewords at `{d}`, to the end of its object ({m} bytes){past}, "
+                             "each address it")
                 lines.append("    holds the address of its target's field. -/")
                 lines.append(f"def {d}_words (L : Link) : List Word := [{', '.join(ws)}]")
                 lines.append("")
@@ -595,7 +598,8 @@ def tmpl_module(img, i, tchunks, callees, sites, data, depth):
             lines.append("")
     if any(sym for _, sym in tables):
         ts = ", ".join(f"(L.{d}, {d}_words" + (" L)" if sym else ")") for d, sym in tables)
-        lines.append("/-- The template's tables, each data reference with its words: what `DataRef.InData` asks of `env.data`. -/")
+        lines.append("/-- The template's tables, each data reference with its words: "
+                     "what `DataRef.InData` asks of `env.data`. -/")
         lines.append(f"def tables (L : Link) : List (DataRef × List Word) := [{ts}]")
         lines.append("")
     for j, c in enumerate(tchunks):
@@ -665,7 +669,8 @@ def link_section(img, i, tchunks, callees, sites, data, mcname):
     ]
     wf = []
     for j, f in callees:
-        lines.append(f"kernel_eq wf_{f.strip('«»')} : ((liftProg fns)[link.{f}.idx]?).map (·.addr) = some link.{f}.entry")
+        lines.append(f"kernel_eq wf_{f.strip('«»')} : "
+                     f"((liftProg fns)[link.{f}.idx]?).map (·.addr) = some link.{f}.entry")
         wf.append(f"wf_{f.strip('«»')}")
     for s, _, j in sites:
         lines.append(f"kernel_eq wf_{s} : (link.{s}.hi + link.{s}.lo) &&& 0xfffffffffffffffe#64 = link.{cf[j]}.entry")
@@ -706,7 +711,8 @@ def link_module(name, img, members, sections):
         "/-",
         f"  {NS}.Link.{name}",
         "",
-        "  Written by `scripts/gen.py`; do not edit. For each function below, in its namespace: function `Idx.<M>` of the",
+        "  Written by `scripts/gen.py`; do not edit. For each function below, in its namespace: "
+        "function `Idx.<M>` of the",
         f"  image is the template at `link`.{fns}",
         "-/",
         "",
@@ -778,13 +784,15 @@ def index_module(img, sizes):
 def image_module(elf_sha, lean_elf, ins):
     """The end statement's `Rv64mc.image` (`<ins>.image`), read from the ELF by `Rv64mc.ImageOfElf` when the module is
     built; the ELF's sha256 is in the text, so that the module is rebuilt when the ELF changes."""
-    return (f"/-\n  {NS}.Image\n\n  Written by `scripts/gen.py`; do not edit. The end statement's image: `imageOfElf` of "
+    return (f"/-\n  {NS}.Image\n\n  Written by `scripts/gen.py`; do not edit. "
+            "The end statement's image: `imageOfElf` of "
             f"the ELF with sha256\n  {elf_sha}.\n-/\n\nimport Rv64mc.ImageOfElf\n\nnamespace {ins}\n\n"
             f"elf_image image {json.dumps(lean_elf)}\n\nend {ins}\n")
 
 
 def umbrella(name, mods, doc):
-    return f"/-\n  {name}\n\n  Written by `scripts/gen.py`; do not edit. {doc}\n-/\n\n" + "".join(f"import {m}\n" for m in mods)
+    return (f"/-\n  {name}\n\n  Written by `scripts/gen.py`; do not edit. {doc}\n-/\n\n"
+            + "".join(f"import {m}\n" for m in mods))
 
 
 CALL_TO = re.compile(r"LinstrR\.L(call|tail) .*\[L\.(\S+)\.idx\]")
@@ -804,9 +812,11 @@ def frame_of(img, i, n):
     targets = set()
     for k, w in enumerate(words):
         if w & 0x7F == 0x63:
-            targets.add(k + sext((w >> 31) << 12 | (w >> 7 & 1) << 11 | (w >> 25 & 0x3F) << 5 | (w >> 8 & 0xF) << 1, 13) // 4)
+            targets.add(k + sext((w >> 31) << 12 | (w >> 7 & 1) << 11 | (w >> 25 & 0x3F) << 5
+                                 | (w >> 8 & 0xF) << 1, 13) // 4)
         elif w & 0x7F == 0x6F:
-            targets.add(k + sext((w >> 31) << 20 | (w >> 12 & 0xFF) << 12 | (w >> 20 & 1) << 11 | (w >> 21 & 0x3FF) << 1, 21) // 4)
+            targets.add(k + sext((w >> 31) << 20 | (w >> 12 & 0xFF) << 12 | (w >> 20 & 1) << 11
+                                 | (w >> 21 & 0x3FF) << 1, 21) // 4)
     const, frame = {}, 0
     for k, w in enumerate(words):
         if k in targets:
@@ -982,7 +992,8 @@ def generate(args):
     files["Tmpl.lean"] = umbrella(f"{NS}.Tmpl", tm, "Every function's template.")
     files["Link.lean"] = umbrella(f"{NS}.Link", [f"{NS}.Index"] + lm, "The link step: every function's link.")
     files["hashes.tsv"] = "".join(h + "\n" for h in sorted(hashes))
-    files["index.tsv"] = "module\tindex\taddress\tinstructions\tsymbol\tkey\tlink\n" + "".join(r + "\n" for r in index_rows)
+    files["index.tsv"] = ("module\tindex\taddress\tinstructions\tsymbol\tkey\tlink\n"
+                          + "".join(r + "\n" for r in index_rows))
     files[f"../{NS.rsplit('.', 1)[-1]}.lean"] = umbrella(NS, [f"{NS}.Tmpl", f"{NS}.Link"],
                                                          "The templates and the link step.")
     return files
@@ -1046,7 +1057,8 @@ def main():
     ap.add_argument("--image-ns", default="Rv64mc")
     ap.add_argument("--lean-elf", default="out/gen.elf")
     ap.add_argument("--out")
-    ap.add_argument("--batches", default=os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "link-batches.txt"))
+    ap.add_argument("--batches",
+                    default=os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "link-batches.txt"))
     ap.add_argument("--check", action="store_true")
     ap.add_argument("--diff", nargs="+", metavar="HASHES")
     args = ap.parse_args()

@@ -1,14 +1,13 @@
 /-
   Rv64mc.Proof.Mem.Memmove.Defs
 
-  What the parts of the proof that `compiler_builtins`' `memmove` of the faithful image meets `MemmoveGH`
-  (`Shared/Contracts/Mem.lean`) share beyond the copy's invariants of `Shared/Lemmas/Copy.lean`. The template is the
-  legacy one's with its blocks laid out in another order, so the invariants are the legacy proof's
-  (`Proof/Runtime/MoveT.lean`) over `EnvH`: the entry's facts for each direction (`FxF` forward, `FxB` backward:
+  What the parts of the proof that `compiler_builtins`' `memmove` of the image meets `MemmoveGH`
+  (`Shared/Contracts/Mem.lean`) share beyond the copy's invariants of `Shared/Lemmas/Copy.lean`. The invariants are
+  `Proof/Runtime/MoveT.lean`'s over `EnvH`: the entry's facts for each direction (`FxF` forward, `FxB` backward:
   `CopyFx` and which source bytes the copy still reads, where `memcpy`'s `Fx` has the two ranges apart), the bytes
   copied so far forward (`FInv`, the first `j`, `CopyInv`) and backward (`BInv`, those from `j` on), each with `s0`
   saved at `top - 8`, the scratch doubleword at `top - 16`, and the return (`ret_ok`). The Env-free lemmas on bytes,
-  loads and stores are the legacy ones (`CopyT`, `MoveT`), imported.
+  loads and stores are `CopyT`'s and `MoveT`'s, imported.
 
   ## Main definitions
 

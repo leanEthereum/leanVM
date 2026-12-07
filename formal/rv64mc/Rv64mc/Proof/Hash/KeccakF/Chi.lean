@@ -2,7 +2,7 @@
   Rv64mc.Proof.Hash.KeccakF.Chi
 
   `keccak_f`'s χ and ι (labels 211 to 374): the round's lanes from the array and the round's constant, stored into
-  the state and into the head's registers and slots; to the head with a round fewer (`Head` at `k - 1`, the legacy
+  the state and into the head's registers and slots; to the head with a round fewer (`Head` at `k - 1`, by
   `stAt_pred` and `round_getD`, matched by `Algebra.chiA`, `chiB`, `chi0`) or, after the last round, to the
   epilogue with the permutation in the state (`ExitIn`).
 

@@ -1,14 +1,14 @@
 /-
   Rv64mc.Proof.Mem.Memset
 
-  **`memset` of the faithful image meets `MemsetGH`** (`Mem/Defs.lean`), and so `MemsetH`. The template is
-  `compiler_builtins`' `memset` inlined into the C symbol (38 instructions): below 16 bytes a byte loop (label 33);
-  from 16 on, the bytes up to the destination's first 8-byte boundary (label 8), its doublewords (label 23), each
-  `c`'s low byte eight times (`pat`, built by a `mulhu`), then the bytes after them (label 33 again). The legacy
-  proof of the same loops over another splat (`Proof/Runtime/MemsetBytesT.lean`) gives the byte bookkeeping `Fill`,
-  reused: each loop's invariant (`TailInv`, `DwInv`, `HeadInv`) carries the bytes written so far, the frame over
-  the write set (`DstW`), the static data and the code (`Base`); each is `Total.loop` with the bytes left as the
-  measure, stepped by `rv_symTH`, the destination's numbers from `DstOk` (`DstNums`).
+  **`memset` of the image meets `MemsetGH`** (`Mem/Defs.lean`), and so `MemsetH`. The template is `compiler_builtins`'
+  `memset` inlined into the C symbol (38 instructions): below 16 bytes a byte loop (label 33); from 16 on, the bytes up
+  to the destination's first 8-byte boundary (label 8), its doublewords (label 23), each `c`'s low byte eight times
+  (`pat`, built by a `mulhu`), then the bytes after them (label 33 again). `Proof/Runtime/MemsetBytesT.lean`, the same
+  loops over another splat, gives the byte bookkeeping `Fill`: each loop's invariant (`TailInv`, `DwInv`, `HeadInv`)
+  carries the bytes written so far, the frame over the write set (`DstW`), the static data and the code (`Base`); each
+  is `Total.loop` with the bytes left as the measure, stepped by `rv_symTH`, the destination's numbers from `DstOk`
+  (`DstNums`).
 
   ## Main definitions
 
@@ -299,11 +299,11 @@ theorem total (hp : p[i]? = some (tmpl L)) (need : Nat) : MemsetGH env p i need 
       · change (0#64 - regs .x10 &&& 7#64).toNat ≤ 7; rw [h13]; omega
       · exact Fill.refl
 
-/-- **`memset` of the faithful image meets `MemsetGH`**, at every stack. -/
+/-- **`memset` of the image meets `MemsetGH`**, at every stack. -/
 theorem memset_image (env : EnvH) (need : Nat) : MemsetGH env (liftProg Gen.fns) Gen.Idx.Memset need :=
   total Gen.Memset.tmpl_eq need
 
-/-- **`memset` of the faithful image meets the pilot's `MemsetH`**, on a heap whose end is 8-aligned. -/
+/-- **`memset` of the image meets `MemsetH`**, on a heap whose end is 8-aligned. -/
 theorem memsetH_image (env : EnvH) (htop : env.alloc.top % 8 = 0) (need : Nat) :
     BytecodeNew.MemsetH env (liftProg Gen.fns) Gen.Idx.Memset need :=
   memsetH_of_G htop (memset_image env need)

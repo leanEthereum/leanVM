@@ -1,10 +1,10 @@
 /-
   Rv64mc.Proof.Walk.Obligations.SafeShapes
 
-  **The layout facts `walk` owes its callees' preconditions on the soundness path**: track E's
-  `PlacementsFitObligation` and `TsShapeObligation` (`Walk/Obligations/Safe.lean`) and track B's
-  `VbbPreObligation` (`Bus/Obligations/Defs.lean`), each proved from `layoutOk` and `busDepth_le`
-  (`LayoutColumns.lean`). The module imports no completeness module and no `BoolVerdict` obligation module.
+  **The layout facts `walk` owes its callees' preconditions on the soundness path**: `PlacementsFitObligation` and
+  `TsShapeObligation` (`Walk/Obligations/Safe.lean`) and `VbbPreObligation` (`Bus/Obligations/Defs.lean`), each proved
+  from `layoutOk` and `busDepth_le` (`LayoutColumns.lean`). The module imports no completeness module and no
+  `BoolVerdict` obligation module.
 
   ## Main results
 
@@ -50,13 +50,13 @@ theorem tsShape : TsShapeObligation := by
   simp only [Gen.Layouts.OptionE.byteSize]
   omega
 
-/-- **`verify_bus_balance`'s depth conjuncts** (track B's `VbbPreObligation`). -/
+/-- **`verify_bus_balance`'s depth conjuncts** (`VbbPreObligation`). -/
 theorem vbbPre : Bus.Obligations.VbbPreObligation := by
   intro len lm rows l hrows hb
   obtain ⟨h1, h2, h3, h4, -⟩ := busDepth_le hb hrows
   exact ⟨h1, h2, h3, h4⟩
 
-/-! ## E's propositions -/
+/-! ## `walk`'s propositions -/
 
 example : Rv64mc.Proof.Walk.Obligations.PlacementsFitObligation := placementsFit
 example : Rv64mc.Proof.Walk.Obligations.TsShapeObligation := tsShape

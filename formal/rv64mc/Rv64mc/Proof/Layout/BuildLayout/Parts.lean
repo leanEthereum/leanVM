@@ -1,12 +1,12 @@
 /-
   Rv64mc.Proof.Layout.BuildLayout.Parts
 
-  **The parts of `build_layout`'s proof as statements** (C1's discipline: each a `def G… : Prop`, proved later as a
-  theorem of that type), between the cuts of `Cut.lean`, and **`TotalOfPartsGoal`**: `BuildLayoutC` from them. Each
+  **The parts of `build_layout`'s proof as statements** (each a `def G… : Prop`, proved as a theorem of that
+  type), between the cuts of `Cut.lean`, and **`TotalOfPartsGoal`**: `BuildLayoutC` from them. Each
   goal is in the continuation form of `Tables/Parts.lean`: from its cut, given that every cut it reaches is total, its
   own label is total. Label `N` of the template is instruction `2 N` of its body (`At V (2 N)`).
 
-  **The `D` discipline** (`wl3-defence.md` section 2). Every cut takes `D`, the bound on the new blocks' ends and on
+  **The `D` discipline.** Every cut takes `D`, the bound on the new blocks' ends and on
   the allocator's top above `τ`. A part that allocates, from its cut at `D`, reaches its next cut at `D + c`, its
   charge `c` a closed `Nat` of the indices the cut pins: its inlined allocations' `alignSize`s, its `reserve`s at the
   capacities the cuts pin (`vcap`, `capAfter`, `pcap`) and its callees' peaks (`tablesP`, `stackOffsetsP`); frees are
@@ -125,9 +125,9 @@ structure Fx (V : Ent) (L : Link) (need : Nat) : Prop where
   r0sp : V.R0 .x2 = V.top
   pre : BuildLayoutPre V.rows V.live [] V.τ V.R0 V.m0
 
-/-- **The frozen callees' contracts**, each at a stack need that fits below the frame (`0x240` bytes) within
+/-- **The callees' contracts**, each at a stack need that fits below the frame (`0x240` bytes) within
 `need`: the allocator (`allocate_first_fit`, `__rust_alloc`, `deallocate`, `do_reserve_and_handle`), `memcpy`,
-`memset`, L4's `tables`, `stack_offsets` and `halt`. The drops of the `Err` tail, `capacity_overflow` and
+`memset`, `tables`, `stack_offsets` and `halt`. The drops of the `Err` tail, `capacity_overflow` and
 `panic_bounds_check` are reached from no state of the cuts. -/
 structure Callees (env : EnvH) (p : Lprog (Op Reg) Reg) (L : Link) (need : Nat) : Prop where
   aff : AffSpecT env p L.allocateFirstFit.idx
@@ -140,7 +140,7 @@ structure Callees (env : EnvH) (p : Lprog (Op Reg) Reg) (L : Link) (need : Nat) 
   stackOffsets : ∃ n, StackOffsetsC env p L.stackOffsets.idx n ∧ 0x240 + n ≤ need
   halt : HaltH env p L.halt.idx
 
-/-- **What every part may use**: the run's fixed facts, the frozen callees, the entry's `HoldsTH` precondition and
+/-- **What every part may use**: the run's fixed facts, the callees, the entry's `HoldsTH` precondition and
 the return continuation. -/
 structure Ok (V : Ent) (L : Link) (need : Nat) : Prop where
   fx : Fx V L need

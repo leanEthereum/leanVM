@@ -1,16 +1,15 @@
 /-
   Rv64mc.Proof.Shared.Contracts.Sumcheck
 
-  **`sumcheck`'s contract** (`waves.md` 2.3, `SumcheckC`, owned by track T, wave T4).
+  **`sumcheck`'s contract** (`SumcheckC`).
 
   `verifier::transcript::sumcheck(transcript, claim: E, count: usize, equalities: &[Option<E>])
   -> Result<(Vec<E>, E), VerifierError>` takes the result's slot (`sret`) in `a0`, the transcript in `a1`, the claim's
-  limbs in `a2`, `a3`, the count in `a4` and the equalities' pointer and length in `a5`, `a6` (legacy
-  `Spec/Transcript/Sumcheck.lean`'s order, the faithful image's code). It is `Model.TM.sumcheck`: a round per
-  equality, each `sumcheck_round_poly` (inlined: `next_scalar` inlined too, `next_scalars`, a head `vec!`, the
-  `concat`, `grind_check`), the challenge (`sample` inlined), `point.push` and `poly_eval`. It is `alloc`: the point's
-  buffer (`Vec::with_capacity`, none for no round) is new and live on return; each round's tail, head and
-  concatenation are freed within the round, and on an `Err` the point's buffer too.
+  limbs in `a2`, `a3`, the count in `a4` and the equalities' pointer and length in `a5`, `a6`. It is
+  `Model.TM.sumcheck`: a round per equality, each `sumcheck_round_poly` (inlined: `next_scalar` inlined too,
+  `next_scalars`, a head `vec!`, the `concat`, `grind_check`), the challenge (`sample` inlined), `point.push` and
+  `poly_eval`. It is `alloc`: the point's buffer (`Vec::with_capacity`, none for no round) is new and live on return;
+  each round's tail, head and concatenation are freed within the round, and on an `Err` the point's buffer too.
 
   **Its panics.** `Sponge::absorb` asserts that no ground challenge waits; `next_scalar`, `next_scalars` and
   `grind_check` reach it, in some round (`sumcheckFail`, built on `nextScalarFail`, `nextScalarsFail` and
@@ -56,16 +55,15 @@ def sumcheckP (count rounds : Nat) : Nat :=
   else allocP (Gen.Layouts.E.byteSize * rounds) + collectP (count - 1) + alignSize (2 * Gen.Layouts.E.byteSize) +
     allocP (Gen.Layouts.E.byteSize * count)
 
-/-- **`sumcheck`** (`Model.TM.sumcheck`; legacy `Spec/Transcript/Sumcheck.lean`, `SumcheckS.lean`'s equalities in the
-static data), owning nothing: for every transcript `t` owning `bs`, claim `claim` and equalities `eqs`, where
-`Model.TM.sumcheck claim count eqs` gives `((point, c), t')`, `Ok` with a `Vec<E>` of `point` whose buffer (none for
-no round) is new and in use and whose capacity is its length, the final claim `c`, and the transcript `t'`; where
-it is `none` without a panic, an
-`Err` whose payload names a `VerifierError` variant (`ErrWordOk`) and the live set as it was. It stops only without `Room` for `sumcheckP` or at `absorb`'s panic
+/-- **`sumcheck`** (`Model.TM.sumcheck`), owning nothing: for every transcript `t` owning `bs`, claim `claim` and
+equalities `eqs`, where `Model.TM.sumcheck claim count eqs` gives `((point, c), t')`, `Ok` with a `Vec<E>` of `point`
+whose buffer (none for no round) is new and in use and whose capacity is its length, the final claim `c`, and the
+transcript `t'`; where it is `none` without a panic, an `Err` whose payload names a `VerifierError` variant
+(`ErrWordOk`) and the live set unchanged. It stops only without `Room` for `sumcheckP` or at `absorb`'s panic
 (`sumcheckFail`). Drift the point's buffer. It writes its stack, the slot, the transcript and the heap outside the
 blocks in use.
 
-`Pre`, each conjunct's reason (the capture's call sites: `verify_stacked_opening`, `table_sumcheck`,
+`Pre`, each conjunct's reason (the call sites: `verify_stacked_opening`, `table_sumcheck`,
 `verify_bus_balance` (two), `verify_layer` (two), `verify_keccak` and `keccak::open` pass the slot and the transcript
 on their stack, the equalities in a heap block, in the static data, or none; `count` 3, 4 or 5):
 * `own = []`: it frees no block it is given.

@@ -3,7 +3,7 @@
 
   **`verifier::layout::col` is total** (`ColC`, `Layout/Defs.lean`) over any program holding its template
   (`Rv64mc.Gen.Verifier.Layout.Col`, 68 instructions), from `allocate_first_fit`'s contract (`AffSpecT`), `E::pow`'s
-  (`EPowC`, track F's frozen statement, transcribed in `Layout/Callees.lean`) and `halt`'s.
+  (`EPowC`, re-exported by `Layout/Callees.lean`) and `halt`'s.
 
   `col(index, exponent)` allocates the monomial `vec![index]` (8 bytes, `alloc_site`), stores `index`, calls
   `E::pow(GEN, exponent)`, allocates the one-term buffer (40 bytes), stores the term and the `Form`'s header at the

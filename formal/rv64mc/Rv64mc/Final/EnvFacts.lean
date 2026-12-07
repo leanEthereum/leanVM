@@ -1,12 +1,11 @@
 /-
   Rv64mc.Final.EnvFacts
 
-  **The static-data facts `Main.closed_image` takes, at the faithful image's environment `envF`**, each proved by the
-  kernel's evaluation of a check on the image (`kernel_eq`), as `Final/EnvFacts.lean` does for the legacy image. The
-  words `ws` from `a` are in `envF.data` (`DataWords`) when `wordsCheck a ws` holds: walking the image's data from the
-  index of `a`, each word has the next address and the next value of `ws`, below the allocator's static
-  (`dataWords_of_check`). The starting index only makes the check cheap: the lemma needs no fact about where the
-  image's words lie.
+  **The static-data facts `Main.closed_image` takes, at the image's environment `envF`**, each proved by the kernel's
+  evaluation of a check on the image (`kernel_eq`). The words `ws` from `a` are in `envF.data` (`DataWords`) when
+  `wordsCheck a ws` holds: walking the image's data from the index of `a`, each word has the next address and the next
+  value of `ws`, below the allocator's static (`dataWords_of_check`). The starting index only makes the check cheap:
+  the lemma needs no fact about where the image's words lie.
 
   ## Main definitions
 
@@ -272,9 +271,9 @@ end EnvFacts
 /-! ## `main`'s contract at `envF` -/
 
 open EnvFacts in
-/-- **`main` of the faithful image meets `MainC` at `envF`**, with the stack from `stackTopF` down to `stackLimitF`:
-`Main.closed_image` with every one of its environment hypotheses proved of `envF` by a check on the image. Since
-`envF` also meets `WindowsH` (`envF_windows`) and `Loaded` gives its static data (`envF_static`), this theorem having no
+/-- **`main` of the image meets `MainC` at `envF`**, with the stack from `stackTopF` down to `stackLimitF`:
+`Main.closed_image` with every one of its environment hypotheses proved of `envF` by a check on the image. Since `envF`
+also meets `WindowsH` (`envF_windows`) and `Loaded` gives its static data (`envF_static`), this theorem having no
 hypothesis is the witness that `closed_image`'s environment facts are satisfiable together. -/
 theorem mainC_envF : Main.MainC envF (liftProg Gen.fns) Gen.Idx.Main needF :=
   Main.closed_image envF htag0 htag1 hdata envF_sl hd2 hd8 hda hT dDB dDT dCC dW dC0 dC3 dC4 dC5 hd16 hd96 hdN hlt

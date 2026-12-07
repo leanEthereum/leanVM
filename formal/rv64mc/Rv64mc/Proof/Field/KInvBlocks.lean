@@ -1,7 +1,7 @@
 /-
   Rv64mc.Proof.Field.KInvBlocks
 
-  **`K::square` as `K::inv` inlines it**: `Model.kSquare` in the words the faithful image's `inv` computes. Each
+  **`K::square` as `K::inv` inlines it**: `Model.kSquare` in the words the image's `inv` computes. Each
   32-bit half of the operand is spread by 16 first, then by `spread`'s last four steps (`Model.spreadTail`); the
   reduction drops the high word's `>>> 63` term (a spread's top bit is clear) and joins its two spill terms by `|||`
   (their bits are disjoint). The code has two forms of the first step: before the loops it keeps the low half by the

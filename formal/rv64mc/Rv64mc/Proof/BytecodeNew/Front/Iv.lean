@@ -186,7 +186,7 @@ def IvMid2 (env : EnvH) (L : Link) (sp res base : Word) (ws : List Word) (E : Li
   M'.getMem (sp + 40#64) = BitVec.ofNat 64 ws.length ∧ DigestAt M' (sp + 96#64) (fiatShamirIvRust ws) ∧
   env.Static M' ∧ M'.code = M.code
 
--- measured 306k (`#count_heartbeats`, `Elab.async false`): one executor run, four calls, the preimage's bytes
+-- one executor run, four calls, the preimage's bytes
 set_option maxHeartbeats 500000 in
 set_option rv_sym.heap true in
 /-- **The IV** (labels 255 to 286): `__rust_alloc(9 + 8 len, 1)`, `TAG` (from the static data, below the stack and
@@ -402,7 +402,7 @@ theorem iv_pre {env : EnvH} {p : Lprog (Op Reg) Reg} {i : Nat} {L : Link} (hp : 
   · rv_staticTH
   · rw [hret4_17, hret3_18, hret2_18, hret1_17, MachineState.code_setMem]
 
--- measured 177k (`#count_heartbeats`, `Elab.async false`): one executor run, one call, the free's frames
+-- one executor run, one call, the free's frames
 set_option maxHeartbeats 300000 in
 set_option rv_sym.heap true in
 /-- **The preimage freed** (labels 287 to 305): `deallocate` (`used -=`), `nb`, the outer vector's size: from

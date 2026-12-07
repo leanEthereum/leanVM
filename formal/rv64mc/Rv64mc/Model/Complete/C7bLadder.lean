@@ -3,7 +3,7 @@ module
 public import Rv64mc.Model.Complete.Goals
 
 /-!
-# Completeness, track C: each level's fold against its message size
+# Completeness, step 7b: each level's fold against its message size
 
 `ladder_fold_le`: at every level of every ladder in the parameter window, the level's fold is at
 most `2^mu`, `mu` the variables left after its folds. The final level needs it for

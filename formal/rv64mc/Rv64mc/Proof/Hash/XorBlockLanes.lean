@@ -2,12 +2,12 @@
   Rv64mc.Proof.Hash.XorBlockLanes
 
   What `xor_block`'s proof needs of `Model.xorBlockRust` and of the compiled byte assembly: lane `k` of the result
-  (`getElem_xorBlockRust`), and a doubleword the code assembles from eight byte loads, by shifts and ORs in any
-  grouping, as `Model.fromLeBytes` of the eight bytes (`fromLeBytes_eight`, then `asm` to normalize the grouping).
+  (`getElem_xorBlockRust`) and its length (`length_xorBlockRust`), and a doubleword the code assembles from eight
+  byte loads by shifts and ORs, as `Model.fromLeBytes` of the eight bytes (`fromLeBytes_eight`, `asm8`).
 
   ## Main results
 
-  * `getElem_xorBlockRust`, `length_xorBlockRust`, `fromLeBytes_eight`
+  * `getElem_xorBlockRust`, `length_xorBlockRust`, `fromLeBytes_eight`, `asm8`
 -/
 
 import Rv64mc.Model.Hash

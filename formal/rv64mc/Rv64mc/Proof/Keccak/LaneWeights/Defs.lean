@@ -4,13 +4,13 @@
   **The contract of `try_from_fn` with `verify_layer`'s closure 4**
   (`Gen.Core.Array.TryFromFnNeverShortCircuHc949fc7d`, 228 instructions):
   `core::array::from_fn(|lane| eq_lane[lane] + beta * (shifted(4) + beta * shifted(3)))`, the 25 lane weights of
-  `Model.nextWeightsRust` (the legacy `Spec.Keccak.LaneWeights.laneWeights`, reused). The array's slot (`sret`, 400
+  `Model.nextWeightsRust` (`Spec.Keccak.LaneWeights.laneWeights`). The array's slot (`sret`, 400
   bytes) in `a0`, `eq_lane` as a slice `(a1, a2)`, `beta`'s limbs in `a3`, `a4`.
 
   The Rust panics (`panic_bounds_check`) where a lane or a shifted lane is past the slice, that is where it has fewer
   than 25 elements. `Pre` excludes that (`25 ≤ eqLane.length`): `verify_layer`'s `eq_lane` is `eq_kernel` of 5
   coordinates, 32 elements. So the contract has no stop. The slot is 8-aligned and writable by the callee (`DstOk`:
-  the caller's stack or the heap); the slice is `ESliceH` (track F's, `Shared/Contracts/Multilinear.lean`). The slice
+  the caller's stack or the heap); the slice is `ESliceH` (`Shared/Contracts/Multilinear.lean`). The slice
   may overlap the slot: every element is read before the slot is written (the weights are built in the callee's frame
   and copied by `memcpy` last).
 

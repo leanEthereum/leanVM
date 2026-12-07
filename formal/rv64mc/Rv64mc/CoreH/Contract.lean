@@ -7,11 +7,11 @@
     `HeapPre` (the ghost allocator in memory, `own` in use, the top at most `τ`) and `Room` for the peak `P`, the call
     returns with `HeapPost` at drift `D` (some ghost allocator in memory whose live set is a `PostRel` of `live`, and
     `Post` of it) and writes only `HeapW`: its stack, `Out`, the allocator's static and the heap outside the blocks it
-    must keep (`Prot live own`). `Pre` reads `live`, `own` and `τ` (review R1-2): a contract that consumes a block its
-    arguments name says there that the block is owned.
+    must keep (`Prot live own`). `Pre` reads `live`, `own` and `τ`: a contract that consumes a block its arguments name
+    says there that the block is owned.
   * **`ContractTH`, total**: the same without `Room`, allowed to stop with `HeapStop` (`ABORT` only without room).
-    Sort-loop regions (`Bytecode::new`) get only `ContractH` (review F1, R2-4): `main` enters `Bytecode::new` on the
-    fresh heap, where `Room` holds.
+    Sort-loop regions (`Bytecode::new`) get only `ContractH`: `main` enters `Bytecode::new` on the fresh heap, where
+    `Room` holds.
   * **`ScopedH`, `ScopedTH`, a callee that frees what it allocates**: `ContractH`/`ContractTH` owning nothing, at
     drift `0`, the live set returned the entry's (`live' = live`), stopping only with `HeapStop` at its peak. Its call
     (`ScopedTH.call`) hands the caller back its own ghost: the same live set, the top still at most `τ`.
@@ -24,8 +24,8 @@
   fire with room for the peak, nor the exact stop where moreover the Model does not fail.
 
   `Post live own τ regs m r' m' live'` is the function's relation to its result; a contract that returns or regrows a
-  buffer says there that the buffer is fresh or recycled (`b ∉ live ∨ b ∈ own`, review F1, R2-1), so that a caller can
-  hand it to a later call (`HeapPost.trans`'s side condition).
+  buffer says there that the buffer is fresh or recycled (`b ∉ live ∨ b ∈ own`), so that a caller can hand it to a later
+  call (`HeapPost.trans`'s side condition).
 
   **Calls** (`ContractTH.call`, `ContractH.call`, `ScopedTH.call`, `ScopedH.call`): from the caller's ghost allocator
   in memory (`AllocAt`), the owned blocks in use, the top at most `τ` and the callee's `Pre`, the continuation receives

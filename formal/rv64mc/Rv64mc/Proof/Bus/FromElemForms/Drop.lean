@@ -1,7 +1,7 @@
 /-
   Rv64mc.Proof.Bus.FromElemForms.Drop
 
-  **`from_elem::<Vec<Form>>` for `n = 0`, the element's drop** (wave B2), labels 166 to 256: each form's terms'
+  **`from_elem::<Vec<Form>>` for `n = 0`, the element's drop**, labels 166 to 256: each form's terms'
   buffer freed where its capacity is not zero (the forms have no term, so the monomials' loop is dead), then the
   element's buffer, each through `deallocate` and the inlined `used -= size` (`Shared/Lemmas/Free.lean`'s
   `free_site`), on the heap's state `HS` with the element's blocks still to free.
@@ -20,7 +20,7 @@ import Rv64mc.Proof.Bus.FromElemForms.Cuts
 namespace Rv64mc.Proof.Bus.FromElemForms
 
 open RiscvZkvm.Rv64 Lprog Lprog.RiscV Rv64mc.Heap Rv64mc.Heap.Llff Rv64mc.Proof.Heap Rv64mc.Proof.Shared
-open Rv64mc.Proof.Bus.Pending
+open Rv64mc.Proof.Bus.CalleeContracts
 open LeanVM.Protocol.Verifier
 open Rv64mc.Proof.Alloc.Hyps Rv64mc.Proof.Alloc.Deallocate
 open Rv64mc.Gen.Alloc.Vec.SpecFromElem.VecForm.AsSpecFromElem.FromElemGlobal (Link tmpl)

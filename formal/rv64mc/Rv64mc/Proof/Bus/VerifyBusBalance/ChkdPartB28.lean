@@ -1,7 +1,7 @@
 /-
   Rv64mc.Proof.Bus.VerifyBusBalance.ChkdPartB28
 
-  **Part B28 of `verify_bus_balance`, labels 2415 to 2667** (wave B2): from `Bp`, the bytecode checks. Unchecked or
+  **Part B28 of `verify_bus_balance`, labels 2415 to 2667**: from `Bp`, the bytecode checks. Unchecked or
   passing, to `Chkd` at 2668. Failing without a panic: the share's product to 2516 (`K2`, the kernel live), the value
   to 3504 and `Bytecode::evaluate`'s `Err` to 2457 (`KX`, the kernel freed).
 

@@ -1,9 +1,9 @@
 /-
   Rv64mc.Heap.Frame
 
-  The heap framework's contract shape: what replaces today's bump-pointer frame (`Env.Frame`, `Fits`, `BudgetStop`,
-  the word `NEXT`) once the guest allocates with `linked_list_allocator`. `notes/heap-framework.md`
-  section 5 is the argument; this module states the definitions and proves how they compose, on the model.
+  The heap framework's contract shape for a guest that allocates with `linked_list_allocator`: the counterpart of the
+  bump-pointer frame of `Core/Env.lean` (`Env.Frame`, the word `NEXT`). `notes/heap-framework.md` section 5 is the
+  argument; this module states the definitions and proves how they compose, on the model.
 
   **Ghost state.** A contract quantifies, outside `HoldsT`, over the ghost allocator `h : LHeap` and the blocks in
   use `live`. `GhostOk` is the model half (the heap's ends, `Canon`, `used` the sum of the sizes); `AllocAt` adds
@@ -18,14 +18,14 @@
   calls (transients cancel), `PostRel.hi_le` bounds the top, and `ghost_alloc`, `ghost_dealloc` are the one-step
   instances of the model.
 
-  **The memory frame** (`FrameH`): a call keeps every word outside its write set, which is its own stack below the
-  entry stack pointer, `out`, the allocator's static, and the heap `[bottom, top)` minus the protected blocks (in use
-  at entry and not owned, `Prot`). Outside the heap it is today's `Env.Frame` (the caller's stack, the static data,
-  the input region are kept, `FrameH.keeps`). `FrameH.trans` composes frames.
+  **The memory frame** (`FrameH`): a call keeps every word outside its write set, which is its own stack below the entry
+  stack pointer, `out`, the allocator's static, and the heap `[bottom, top)` minus the protected blocks (in use at entry
+  and not owned, `Prot`). Outside the heap it is `Env.Frame` (the caller's stack, the static data, the input region are
+  kept, `FrameH.keeps`). `FrameH.trans` composes frames.
 
-  **Room and abort.** `Room ae τ P`: the heap holds the call's peak `P` above `τ` with a header to spare, today's
-  `Fits`. A no-abort contract has `Room` in its precondition; the total contract instead allows `HeapStop`, an
-  `ABORT` (`a0 = 2`) only without room.
+  **Room and abort.** `Room ae τ P`: the heap holds the call's peak `P` above `τ` with a header to spare. A no-abort
+  contract has `Room` in its precondition; the total contract instead allows `HeapStop`, an `ABORT` (`a0 = 2`) only
+  without room.
 
   **Exact transitions.** `countingSortT` is `counting_sort`'s exact step on the model; `countingSortT_sortLoop`
   identifies eight of them and the caller's drops with `sortLoop`.
@@ -278,7 +278,7 @@ theorem FrameH.keeps {stackLimit : Word} {ae : AllocEnv} {live own : List Hole} 
 
 /-! ## Room and abort -/
 
-/-- **Room**: the heap holds the call's peak `P` above `τ`, with a header to spare (today's `Fits`). -/
+/-- **Room**: the heap holds the call's peak `P` above `τ`, with a header to spare. -/
 def Room (ae : AllocEnv) (τ P : Nat) : Prop := τ + P + minSize ≤ ae.top
 
 /-- **The abort**: `a0 = 2`, only where there is no `Room` for the call's peak above `τ`. -/

@@ -1,1 +1,0 @@
-memcmp 5000 seed 704  [('ok equal zero', 1588), ('ok prefix diff', 1532), ('ok prefix zero', 71), ('ok random diff', 1595), ('ok random zero', 74)] 2s

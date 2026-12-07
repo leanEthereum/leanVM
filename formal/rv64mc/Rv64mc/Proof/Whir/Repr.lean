@@ -1,9 +1,7 @@
 /-
   Rv64mc.Proof.Whir.Repr
 
-  **Track W's representations and argument predicates** (`waves.md` 2.2, `Whir.lean`'s W half), over the shared
-  `VecAtH` (`Shared/Repr/Vec.lean`). They live in track W's area until the lead moves them to
-  `Shared/Repr/Whir.lean` (where track T owns `RingWeightAtH`), so that no shared module is edited by a wave.
+  **The WHIR proofs' representations and argument predicates**, over the shared `VecAtH` (`Shared/Repr/Vec.lean`).
 
   * `abuf n`: what one allocation of `n` bytes charges, `alignSize n`, and nothing for `n = 0` (`RawVec` does not
     allocate an empty buffer).

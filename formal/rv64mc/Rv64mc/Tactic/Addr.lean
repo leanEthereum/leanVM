@@ -109,7 +109,8 @@ theorem add_le_lit {t c : BitVec 64} {L H k : Nat} (hL : L ≤ t.toNat) (hH : t.
   have e := toNat_add_off (t := t) (c := c) (by omega) (by omega)
   rw [BitVec.le_def, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]; omega
 
-example : offLe (0x10000#64).toNat (0x7fffffffffffffff#64).toNat 0xffffffffffffffb0#64 0xfffffffffffffff8#64 = true := by
+example :
+    offLe (0x10000#64).toNat (0x7fffffffffffffff#64).toNat 0xffffffffffffffb0#64 0xfffffffffffffff8#64 = true := by
   rfl
 example (t : BitVec 64) (hl : 0x10000#64 ≤ t) (hh : t ≤ 0x7fffffffffffffff#64) :
     t + 0xffffffffffffffb0#64 ≤ t + 0xfffffffffffffff8#64 := add_le_add hl hh rfl

@@ -1,6 +1,0 @@
---exact-args --frame --calls
---arity allocateFirstFit:4 --arity eqEval:4 --arity evaluate:3 --arity eqAbove:3 --arity clmul:2 --arity dot:4 --arity deallocate:4 --arity sliceIndexFail:3 --arity halt:0
---out allocateFirstFit:0:24
---noret sliceIndexFail
---ret x1,x2,x8,x9,x18,x19,x20,x21,x22,x23,x24,x25,x26,x27,x10,x11 --saved 0x58:0xc0
---dead liveness/closure1.dead

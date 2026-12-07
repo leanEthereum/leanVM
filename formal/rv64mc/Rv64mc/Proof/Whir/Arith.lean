@@ -1,9 +1,8 @@
 /-
   Rv64mc.Proof.Whir.Arith
 
-  The arithmetic of the WHIR family's loops over `E` slices, as `rv_sym` states their pointers: element `j` at
-  `q + 16 j`, its second limb at `q + 16 j + 8`, the end at `q + len <<< 4`. Each fact is stated with only what it
-  needs, so that no program state is carried into `omega`.
+  The arithmetic of the WHIR family's loops over `E` slices: a length below `2^64` is zero as a word exactly when it
+  is zero (`len_zero`).
 -/
 
 import Rv64mc.Core.Repr

@@ -2,20 +2,19 @@
   Rv64mc.TacticH.SymTH
 
   **The executor over `HoldsTH`.** `rv_symT` (`Tactic/SymT.lean`) is generic in the contract, but its side-goal closer
-  knows today's `Env.Frame`, `Env.Static` and `Windows` by name, and its `omega` reads only the context's facts that
-  share a word with the goal: `WindowsH`'s and `EnvH`'s facts are about `env.alloc.heap`, `env.alloc.bottom`, … (no
-  word), so they never reach it. This module adds, without changing the executor (which every proof imports):
+  knows `Env.Frame`, `Env.Static` and `Windows` by name, and its `omega` reads only the context's facts that share a
+  word with the goal: `WindowsH`'s and `EnvH`'s facts are about `env.alloc.heap`, `env.alloc.bottom`, … (no word), so
+  they never reach it. This module adds, without changing the executor (which every proof imports):
 
   * **`arithH`**: `omega` over the context as `rv_symT` runs it (`arithProve`), with the environment's facts put into
     the goal itself (`¬ F ∨ G`): every `WindowsH`'s `WinFacts` (the windows, the stack limit, the allocator's static
     and its fields' offsets, the heap, the static data), every `env.alloc = AllocEnv.image`'s `ImgFacts` and every
     `Offs` of the context;
-  * **walkers that do not unfold**: `env.Static X` through the stores of `X` down to a hypothesis
-    (`EnvH.static_setMem`, `static_setByte`, …), `FrameW W m X` through the stores and the callees' frames of the
-    context (`FrameW.setMem`, `FrameW.trans`), `WindowsH env t M` from the entry's (`WindowsH.after` with the code
-    map `codeWalk` finds, `WindowsH.callee` with the stack top by `arithH`), `noCodeAt M x n` from a `WindowsH`
-    (`WindowsH.noCodeAt_of_code`); each matches the memory syntactically, never by `isDefEq` on a store chain (the
-    pilot's `rv_staticH`'s `assumption` and `rv_windowsH`'s `simp [*]` timed out there);
+  * **walkers that do not unfold**: `env.Static X` through the stores of `X` down to a hypothesis (`EnvH.static_setMem`,
+    `static_setByte`, …), `FrameW W m X` through the stores and the callees' frames of the context (`FrameW.setMem`,
+    `FrameW.trans`), `WindowsH env t M` from the entry's (`WindowsH.after` with the code map `codeWalk` finds,
+    `WindowsH.callee` with the stack top by `arithH`), `noCodeAt M x n` from a `WindowsH` (`WindowsH.noCodeAt_of_code`);
+    each matches the memory syntactically, never by `isDefEq` on a store chain;
   * `HoldsTH.pre`, `HoldsTH.post`, `HoldsH.pre`, `HoldsH.post` unfolded and split, each conjunct closed as above.
 
   **Tactics.** `rv_symTH hp …` and `rv_autoTH hp …` (`rv_symT`'s and `rv_autoT`'s arguments) run the executor, then

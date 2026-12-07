@@ -1,7 +1,7 @@
 /-
   Rv64mc.Proof.Bus.VerifyBusBalance.Eqs
 
-  **Part B10 of `verify_bus_balance`, the equalities** (wave B2), labels 728 to 744: `pt.map some` written into the
+  **Part B10 of `verify_bus_balance`, the equalities**, labels 728 to 744: `pt.map some` written into the
   equalities' buffer, from `Eq0` to `Eqs` (label 745).
 
   ## Main definitions

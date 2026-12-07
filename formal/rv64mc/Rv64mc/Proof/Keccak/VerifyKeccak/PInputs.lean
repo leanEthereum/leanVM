@@ -3,7 +3,7 @@
 
   **Part I of `verify_keccak`** (labels 823 to 901), composed from its head (`PInputsHead`: the pack's `sumcheck`,
   `segments()`) and middle (`PInputsOpen`: the inputs' `open`, the row, `next_scalars(64)`, the `checked` byte), with
-  `multilinear_eval(&claim.mu, &low)` from the frozen cut `C892` (892): its `Ok` to 1174 and its `Err` (to 902) ruled
+  `multilinear_eval(&claim.mu, &low)` from the cut `C892` (892): its `Ok` to 1174 and its `Err` (to 902) ruled
   out by the layers' shape.
 
   ## Main results
@@ -18,7 +18,7 @@ import Rv64mc.Proof.Keccak.VerifyKeccak.PInputsOpen
 namespace Rv64mc.Proof.Keccak.VerifyKeccak
 
 open RiscvZkvm.Rv64 Lprog Lprog.RiscV LeanVM.Parameters LeanVM.Protocol.Verifier Rv64mc.Heap Rv64mc.Heap.Llff
-open Rv64mc.Proof.Shared Rv64mc.Proof.Keccak.Pending Rv64mc.Proof.Heap Rv64mc.Proof.Auto
+open Rv64mc.Proof.Shared Rv64mc.Proof.Keccak.CalleeContracts Rv64mc.Proof.Heap Rv64mc.Proof.Auto
 open Rv64mc.Gen.Verifier.Keccak.VerifyKeccak (Link tmpl)
 
 variable {env : EnvH} {p : Lprog (Op Reg) Reg} {i : Nat} {L : Link} {n : Needs} {need : Nat}

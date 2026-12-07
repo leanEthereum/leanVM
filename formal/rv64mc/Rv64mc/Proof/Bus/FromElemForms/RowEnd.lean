@@ -1,7 +1,7 @@
 /-
   Rv64mc.Proof.Bus.FromElemForms.RowEnd
 
-  **`from_elem::<Vec<Form>>`'s row end and outer loop** (wave B2): labels 57 to 67 or 247, row `r`'s header
+  **`from_elem::<Vec<Form>>`'s row end and outer loop**: labels 57 to 67 or 247, row `r`'s header
   `{k, C, k}` written at `B + 24 r`; then the outer loop (labels 67 to 67 or 247) by `Total.loop` on the rows left.
 
   ## Main results
@@ -16,7 +16,7 @@ import Rv64mc.Proof.Bus.FromElemForms.Inner
 namespace Rv64mc.Proof.Bus.FromElemForms
 
 open RiscvZkvm.Rv64 Lprog Lprog.RiscV Rv64mc.Heap Rv64mc.Heap.Llff Rv64mc.Proof.Heap Rv64mc.Proof.Shared
-open Rv64mc.Proof.Bus.Pending
+open Rv64mc.Proof.Bus.CalleeContracts
 open LeanVM.Protocol.Verifier
 open Rv64mc.Gen.Alloc.Vec.SpecFromElem.VecForm.AsSpecFromElem.FromElemGlobal (Link tmpl)
 

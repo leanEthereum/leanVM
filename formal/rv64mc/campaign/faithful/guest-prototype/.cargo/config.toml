@@ -1,5 +1,0 @@
-[build]
-target = "riscv64im-unknown-none-elf"
-
-[unstable]
-build-std = ["core", "alloc"]

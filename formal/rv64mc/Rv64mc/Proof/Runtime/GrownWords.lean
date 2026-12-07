@@ -1,15 +1,12 @@
 /-
   Rv64mc.Proof.Runtime.GrownWords
 
-  A grown buffer keeps its doublewords, not only its bytes. `Spec.Runtime.Grown` (the postcondition of `reserve`,
-  `grow_one` and `grow_amortized` when they reallocate, carried by `ReserveT.ReserveSpecT` and `ReserveSpec`) states
-  that the new buffer's bytes are the old buffer's; the elements a caller reads are doublewords. At aligned
-  addresses eight bytes are one doubleword (`getMem_eq_of_getByte`), so every doubleword of the old buffer is the
-  one at the same offset of the new buffer (`Grown.word`).
+  At aligned addresses eight bytes are one doubleword (`getMem_eq_of_getByte`), so a grown buffer whose bytes are
+  the old buffer's keeps its doublewords.
 
   ## Main results
 
-  * `getMem_eq_of_getByte`, `Grown.word`
+  * `getMem_eq_of_getByte`
 -/
 
 import Rv64mc.Core.ReprBytes

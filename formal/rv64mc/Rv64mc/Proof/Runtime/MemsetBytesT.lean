@@ -1,21 +1,18 @@
 /-
   Rv64mc.Proof.Runtime.MemsetBytesT
 
-  `compiler_builtins`' `memset(dst, c, n)` is total with the bytes it writes, and the C wrapper `memset` with it:
-  from `MemsetPreT`, it returns `dst` with `[dst, dst + n)` holding `c`'s low byte and every other byte kept
-  (`MemsetSpec`'s `SetPost`), writing at most the doublewords of `[dst, dst + n)`. The proof is `MemsetT.total`'s,
-  each loop's invariant extended by `Fill`: the bytes from `dst` up to the loop's cursor hold `c`, and the bytes
-  outside `[dst, dst + n)` are the entry's; the doubleword loop's also says its stored doubleword is `c`'s byte
-  eight times (`splat`). `MemsetSpecT.safe` gives `MemsetT`'s `MemsetSafeT` back.
+  The bytes `memset(dst, c, n)` writes, for its proof (`Proof/Mem/Memset.lean`): a byte store and an aligned
+  doubleword store as bytes (`bat_setByte`, `bat_setMem`), and the fill invariant (`Fill`: the bytes from `dst` up to
+  the loop's cursor hold `c`, and the bytes outside `[dst, dst + n)` are the entry's), moved by a byte or a doubleword
+  store (`Fill.byte`, `Fill.dword`) and at the end the bytes set with every other byte kept (`Fill.setPost`).
 
   ## Main definitions
 
-  * `Fill`, `splat`, `MemsetSpecT`
+  * `Fill`
 
   ## Main results
 
-  * `total`, `memset_total`: `compiler_builtins`' `memset`, the C wrapper
-  * `MemsetSpecT.safe`: the bytes dropped, `MemsetSafeT`
+  * `bat_setByte`, `bat_setMem`, `Fill.refl`, `Fill.byte`, `Fill.dword`, `Fill.setPost`
 -/
 
 import Rv64mc.Proof.Runtime.CopyT
@@ -28,8 +25,6 @@ namespace Rv64mc.Proof.Runtime.MemsetBytesT
 open RiscvZkvm.Rv64 Lprog Lprog.RiscV Rv64mc.Spec.Runtime Rv64mc.Proof.Runtime
 
 open Rv64mc.Proof.Runtime.CopyT (bat bat_storeMem toNat_and_not7 toNat_neg_and7)
-
-variable {env : Env}
 
 /-! ## Bytes written -/
 
@@ -76,7 +71,7 @@ theorem Fill.dword {m m' : MachineState} {d n cur : Nat} {c : BitVec 8} (h : Fil
   · rw [bat_setMem (by omega) hb, ite_eq_right (by omega)]
     exact h.2 b hb h1
 
-/-- `Fill` up to the end is `SetPost`'s bytes. -/
+/-- `Fill` up to the end: the bytes set, every other byte kept. -/
 theorem Fill.setPost {m m' : MachineState} {dst : Word} {n : Nat} {c : BitVec 8}
     (h : Fill m m' dst.toNat n c (dst.toNat + n)) (hn : dst.toNat + n < 2 ^ 64) :
     (∀ k, k < n → m'.getByte (dst + BitVec.ofNat 64 k) = c) ∧ ByteFrame m m' dst n := by
@@ -88,11 +83,5 @@ theorem Fill.setPost {m m' : MachineState} {dst : Word} {n : Nat} {c : BitVec 8}
     exact h.1 _ (by omega) (by omega)
   · have := h.2 b.toNat b.isLt (by unfold InRange at hb; omega)
     simpa [bat] using this
-
-/-! ## The function -/
-
-/-- A register file written only at `x12` to `x16` agrees with its start elsewhere. -/
-local macro "agree" : tactic => `(tactic| (intro x h12 h13 h14 h15 h16) <;>
-  simp only [Lprog.updReg_apply, h12, h13, h14, h15, h16, ↓reduceIte])
 
 end Rv64mc.Proof.Runtime.MemsetBytesT

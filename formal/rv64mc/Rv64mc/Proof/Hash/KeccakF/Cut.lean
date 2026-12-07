@@ -1,13 +1,13 @@
 /-
   Rv64mc.Proof.Hash.KeccakF.Cut
 
-  The cut points of `keccak_f`'s proof on the faithful image (`Rv64mc.Gen.Verifier.Hash.KeccakF`, 390 instructions
+  The cut points of `keccak_f`'s proof on the image (`Rv64mc.Gen.Verifier.Hash.KeccakF`, 390 instructions
   at `0x8001d4c8`, a frame of `0x280` bytes). Label `N` is the instruction at `0x8001d4c8 + 4N`, the executor's
   program counter `2N`. `top` is the entry's stack pointer, `sp = top - 0x280` the function's, `a` the state's
   pointer (the entry's `a0`, kept in `s0`).
 
   **The frame.** The prologue saves `ra`, `s0` to `s11` at `top - 8` to `top - 0x68` (`Kept`'s `Saved`). `memcpy`
-  copies the round constants to `sp + 0x90` (`RCAt`, the legacy proof's, at the same `top - 0x1f0`); the round
+  copies the round constants to `sp + 0x90` (`RCAt`, at `top - 0x1f0`); the round
   loop keeps its counter in `a5` at its head and in `sp + 0x50` within a round, this round's constant in
   `sp + 0x70`, the `ρ` table's address in `sp + 8`, the `π` table's in `s3` and the array `b` at `sp + 0x150` in
   `s5` (`Fix`).
@@ -15,7 +15,7 @@
   **The cuts**: the round loop's head (label 58, `Head`: twenty lanes in registers and five in frame slots,
   `Lanes`); after θ and `memset` (label 193, `ThetaOut`: θ's lanes in the state); the `π` loop's head (label 196,
   `PiInv`); χ's entry (label 211, `ChiIn`: the array `ρ` and `π` made); the epilogue (label 375, `ExitIn`: the
-  permutation's lanes in the state). With `k` rounds left the lanes are the legacy `stAt ws k`.
+  permutation's lanes in the state). With `k` rounds left the lanes are `stAt ws k`.
 
   ## Main definitions
 
@@ -443,7 +443,7 @@ theorem cnt_last {k : Nat} (h0 : 0 < k) (h24 : k ≤ 24) (h : BitVec.ofNat 64 (2
 /-! ## The tables' ranges -/
 
 /-- **A word of `env.data` lies in the static data's range**: one outside it could be changed keeping `Static`,
-against `static_data` (the legacy `KeccakFT.data_static` over `EnvH`). -/
+against `static_data` (`KeccakFT.data_static` over `EnvH`). -/
 theorem data_static {env : EnvH} {m : MachineState} (hs : env.Static m) {q : Word × Word} (hq : q ∈ env.data) :
     env.staticLo.toNat ≤ q.1.toNat ∧ q.1.toNat < env.staticHi.toNat := by
   by_contra h

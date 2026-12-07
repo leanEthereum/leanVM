@@ -7,13 +7,11 @@
   at 122, `next_scalar`'s `Err` at 127 and 139, all through the epilogue 21 to 31) and the stops have no cut: each
   part runs to `ReadOodC`'s return or stop.
 
-  Each cut names the frame's words and the registers the next part reads (the map's section 4 lists the liveness
-  pass), the ghost allocator with the samples' buffer (the function's one block, fresh) and the top's bound
-  `τ + readOodP vars`, the transcript at the cut's Model state `t'`, the samples so far `zs`, and the rest of the
-  Model's run from `t'` (`Rest`: `Model.readOodRust`'s run from the entry's state equals `restK`'s from `t'`) and of
-  its panic (`PRest`: `readOodFail` at the entry iff `restFail` from `t'`).
-
-  `fuzz_ro.py` (`contracts/readood_cuts.py`) checks the Python twin of each at every visit.
+  Each cut names the frame's words and the registers the next part reads, the ghost allocator with the samples' buffer
+  (the function's one block, fresh) and the top's bound `τ + readOodP vars`, the transcript at the cut's Model state
+  `t'`, the samples so far `zs`, and the rest of the Model's run from `t'` (`Rest`: `Model.readOodRust`'s run from the
+  entry's state equals `restK`'s from `t'`) and of its panic (`PRest`: `readOodFail` at the entry iff `restFail` from
+  `t'`).
 
   ## Main definitions
 
@@ -86,7 +84,7 @@ def restFail (n : Nat) (t' : Model.TState) : Prop :=
 /-- **The rest of the run from `t'` is `k`**: the function's Model run from the entry's state is `k`'s from `t'`. -/
 def Rest (X : Ctx) (k : Model.TM (List E × E)) (t' : Model.TState) : Prop := X.run = k.run t'
 
-/-- **The panic from `t'` is `P`** (`BoolVerdict`'s side, WFcommon rule 18, kept apart from the `Ok` path): the call
+/-- **The panic from `t'` is `P`** (`BoolVerdict`'s side, kept apart from the `Ok` path): the call
 panics (`readOodFail`) exactly where `P` holds of `t'`. -/
 def PRest (X : Ctx) (P : Model.TState → Prop) (t' : Model.TState) : Prop := readOodFail X.vars X.t ↔ P t'
 
@@ -125,7 +123,7 @@ def Hp (X : Ctx) (M : MachineState) (own : List Hole) (δ : Nat) : Prop :=
   ∃ h lv, AllocAt X.env.alloc M h lv ∧ lv.Perm (own ++ X.live) ∧ (∀ b ∈ own, b ∉ X.live) ∧
     h.list.hi ≤ X.τ + δ
 
-/-- **The transcript at `t'`**, owning the entry's proof blocks, its proof where it was. -/
+/-- **The transcript at `t'`**, owning the entry's proof blocks, its proof at the entry's address. -/
 def Tr (X : Ctx) (M : MachineState) (t' : Model.TState) : Prop :=
   TranscriptAtH X.env M (X.regs .x11) t' X.bs ∧ proofAddr M (X.regs .x11) = proofAddr X.m (X.regs .x11)
 

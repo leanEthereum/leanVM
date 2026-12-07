@@ -1,18 +1,13 @@
 /-
   Rv64mc.Proof.Transcript.MerkleP.Defs
 
-  What the parts of `Transcript::merkle`'s partial proof (`Proof.Transcript.MerkleP`) share: the Model's run of
-  `merkle` unfolded by its cases (`run_none_log`, `run_none_off`, `run_eq`), the memory every part keeps from the
-  entry (`BaseP`: a frame writing only the opening offset, the static data, the saved registers' slots), and the
-  error's path (`err_ok`, instruction 132), which writes `Err`'s niche into the slot where the Model fails.
-
-  ## Main definitions
-
-  * `paths`, `BaseP`, `EInv`
+  For `Transcript::merkle`'s proof: the Model's run of `merkle` when the opening offset is out of range
+  (`run_none_off`), and `List.all` from one failing element or from every element passing (`all_false`,
+  `all_true`).
 
   ## Main results
 
-  * `run_none_log`, `run_none_off`, `run_eq`, `err_ok`
+  * `run_none_off`, `all_false`, `all_true`
 -/
 
 import Rv64mc.Tactic.Sym
@@ -29,9 +24,6 @@ namespace Rv64mc.Proof.Transcript.MerkleP
 
 open RiscvZkvm.Rv64 Lprog Lprog.RiscV LeanVM.Protocol.Compile Rv64mc.Spec.Transcript Rv64mc.Spec.Runtime
 
-
-variable {env : Env} {p : Lprog (Op Reg) Reg} {i : Nat}
-
 /-! ## The Model's run -/
 
 theorem run_none_off {root : List (BitVec 8)} {bl : Word} {qs : List Word} {lw : Nat} {t : Model.TState}
@@ -39,7 +31,7 @@ theorem run_none_off {root : List (BitVec 8)} {bl : Word} {qs : List Word} {lw :
   simp only [StateT.run, Model.TM.merkle, List.getElem?_eq_none h]
   split <;> rfl
 
-/-! ## What every part keeps -/
+/-! ## `List.all` -/
 
 /-- A list whose element `j` fails `f` fails `all f`. -/
 theorem all_false {α : Type} {l : List α} {f : α → Bool} {j : Nat} (hj : j < l.length) (h : f l[j] = false) :

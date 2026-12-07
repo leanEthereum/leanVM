@@ -1,10 +1,10 @@
 /-
   Rv64mc.Proof.Shared.Lemmas.TranscriptFail
 
-  **T's transcript panics are failures of the Model** (review of K2's statements, round 2, R2-1): each `Fail` of a
-  frozen transcript contract (`nextScalarFail`, `nextScalarsFail`, `grindFail`, `roundPolyFail`, `sumcheckFail`)
+  **The transcript panics are failures of the Model**: each `Fail` of a
+  transcript contract (`nextScalarFail`, `nextScalarsFail`, `grindFail`, `roundPolyFail`, `sumcheckFail`)
   implies that the Model's run is `none`, so that a caller can turn a callee's exact stop into its own Model failure
-  and a `some` post implies `¬ Fail`. Kernel-checked in the review (`wk2s/r2/R2.lean`), moved here.
+  and a `some` post implies `¬ Fail`.
 
   ## Main results
 
@@ -14,7 +14,7 @@
   * `Ground0`, and the transcript panics' absence where the sponge holds no ground (`not_nextScalarFail`,
     `not_nextScalarsFail`, `not_grindFail`, `not_roundPolyFail`, `not_sumcheckFail`), with the steps that leave no
     ground (`nextScalar_ground0`, `sample_ground0`, `sumcheckRound_ground0`, ...): `absorb` succeeds only without a
-    ground, `sample` takes it, and only `grind_check` sets one (review of `VerifyKeccakC`, M1)
+    ground, `sample` takes it, and only `grind_check` sets one
 -/
 
 import Rv64mc.Proof.Shared.Contracts.Sumcheck

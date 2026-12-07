@@ -1,24 +1,22 @@
 /-
   Rv64mc.Proof.Whir.StackedOpening.Cuts
 
-  **The cut predicates of `verify_stacked_opening`** (the map `notes/maps/verify_stacked_opening.md`,
-  section 5), at the program counters where its parts (`Parts.lean`, A1 to A22) meet: the entry C0 (label 0), a
-  level's head C2 (147), a fold round's head C3 (304) and its three inner cuts C3a, C3b, C3c (368, 525, 546), the
-  rounds' exit C4 (181), a non-final level after `Subspace::new` C5 (620), after its reads C6 (734), the batched loop's
-  head C7 (799) and its middle C7a (885), its exit C8 (919), the two glued pushes C9, C10 (976, 1072), the next level's
-  set-up C10a (1194), the final level after `Subspace::new` C11 (1466), after its reads C12 (1719), the checks' head
-  C13 (1736), their exit C14 (1804), after `sumcheck` and closure 1 C15 (1899), the terminal weight C16 (1929); and the
-  exits: the drops `D0` to `D3` (1556, 1561, 1569, 1571), `M` (1326), `XC` (1427), `XS` (1446) and `X` (1449). The
-  map has no C1: A1 runs from C0 to C2. The executor's pc is twice the label.
+  **The cut predicates of `verify_stacked_opening`**, at the program counters where its parts (`Parts.lean`, A1 to A22)
+  meet: the entry C0 (label 0), a level's head C2 (147), a fold round's head C3 (304) and its three inner cuts C3a, C3b,
+  C3c (368, 525, 546), the rounds' exit C4 (181), a non-final level after `Subspace::new` C5 (620), after its reads C6
+  (734), the batched loop's head C7 (799) and its middle C7a (885), its exit C8 (919), the two glued pushes C9, C10
+  (976, 1072), the next level's set-up C10a (1194), the final level after `Subspace::new` C11 (1466), after its reads
+  C12 (1719), the checks' head C13 (1736), their exit C14 (1804), after `sumcheck` and closure 1 C15 (1899), the
+  terminal weight C16 (1929); and the exits: the drops `D0` to `D3` (1556, 1561, 1569, 1571), `M` (1326), `XC` (1427),
+  `XS` (1446) and `X` (1449). The numbering has no C1: A1 runs from C0 to C2. The executor's pc is twice the label.
 
   Each cut names the frame's words and the registers the next part reads, the ghost allocator with the blocks in use
   (the function's own blocks `own`, fresh, and the caller's `X.live`) and the top's bound `τ + δ`, the transcript at
   the cut's Model state `t'`, and the rest of the Model's run from `t'` (`Rest`: the function's Model run from the
   entry's state equals the rest's from `t'`, the rests copied from `Model.whirLevelsRust` in `Tails.lean`). `δ` is the
-  partial sum of `vsoP`'s terms along the path to the cut (`prefixP` and the level's terms, W1's peak convention), but
-  for `alphas`' and `glued`'s growth, which `Lv` adds as spent so far (`grownP` of the cut's own lengths).
-
-  `capture.py --cut w2-*` (`contracts/whir2_cuts.py`) checks the Python twin of each at every visit on the fixtures.
+  partial sum of `vsoP`'s terms along the path to the cut (`prefixP` and the level's terms, `Whir/Contracts.lean`'s peak
+  convention), but for `alphas`' and `glued`'s growth, which `Lv` adds as spent so far (`grownP` of the cut's own
+  lengths).
 
   ## Main definitions
 
@@ -94,9 +92,9 @@ def pairsOf (cfg : Model.WhirConfigRust) : List (Nat × Nat) := cfg.folds.zip cf
 /-- **The rest of the run from `t'` is `k`**: the function's Model run from the entry's state is `k`'s from `t'`. -/
 def Rest (X : Ctx) (k : Model.TM Unit) (t' : Model.TState) : Prop := X.run = k.run t'
 
-/-- **The panic from `t'` is `P`** (`BoolVerdict`'s side, WFcommon rule 18: a part keeps it apart from the `Ok`
-path): the call panics (`vsoFail`) exactly where the rest does from `t'`, `P` the panic of the cut's `Rest`
-(`Tails.lean`'s fragment of the same name with `Fail`). -/
+/-- **The panic from `t'` is `P`** (`BoolVerdict`'s side: a part keeps it apart from the `Ok` path): the call
+panics (`vsoFail`) exactly where the rest does from `t'`, `P` the panic of the cut's `Rest` (`Tails.lean`'s fragment
+of the same name with `Fail`). -/
 def PRest (X : Ctx) (P : Model.TState → Prop) (t' : Model.TState) : Prop := vsoFail X.t X.d X.cs X.regs ↔ P t'
 
 /-- **The level `ℓ`'s rest**: `Model.whirLevelsRust` from `ℓ` with the locals `s`. -/
@@ -224,7 +222,7 @@ def CfAt (X : Ctx) (M : MachineState) (cfg : Model.WhirConfigRust) (bR bF : List
     M.getMem (X.at_ 0x258) = BitVec.ofNat 64 cfg.queries.length ∧
     M.getMem (X.at_ 0x90) = BitVec.ofNat 64 (cfg.queries.length + 1)
 
-/-- **The slots a level's set-up writes** (labels 171 to 177; at level 0's head not yet): `0x7ff..f8` in `0x78`,
+/-- **The slots a level's set-up writes** (labels 171 to 177; not at level 0's head): `0x7ff..f8` in `0x78`,
 `|queries|` in `0x80`, `ℓ + 1` in `0xc0` (`0xc0` holds `ℓ` at the head of `ℓ ≥ 1`, written by the level before). -/
 def Cf1 (X : Ctx) (M : MachineState) (cfg : Model.WhirConfigRust) (c0 : Nat) : Prop :=
   M.getMem (X.at_ 0x78) = 0x7ffffffffffffff8#64 ∧ M.getMem (X.at_ 0x80) = BitVec.ofNat 64 cfg.queries.length ∧
@@ -264,11 +262,11 @@ def Hp (X : Ctx) (M : MachineState) (own : List Hole) (δ : Nat) : Prop :=
   ∃ h lv, AllocAt X.env.alloc M h lv ∧ lv.Perm (own ++ X.live) ∧ (∀ b ∈ own, b ∉ X.live) ∧
     h.list.hi ≤ X.τ + δ
 
-/-- **The transcript at `t'`**, owning the entry's proof blocks, its proof where it was. -/
+/-- **The transcript at `t'`**, owning the entry's proof blocks, its proof at the entry's address. -/
 def Tr (X : Ctx) (M : MachineState) (t' : Model.TState) : Prop :=
   TranscriptAtH X.env M (X.regs .x10) t' X.bs ∧ proofAddr M (X.regs .x10) = proofAddr X.m (X.regs .x10)
 
-/-- **What every cut from C2 on keeps** (the map's `VFr`): the frame, the arguments, `values`, `scales`, the config,
+/-- **What every cut from C2 on keeps**: the frame, the arguments, `values`, `scales`, the config,
 the claims' header and buffers outside the write set (`FrameW`), and `x23`, `x24`, `x25` (the allocator's static,
 `-1`, the transcript) where `regs` says so. -/
 def VFr (X : Ctx) (cfg : Model.WhirConfigRust) (sc : List E) (r : Reg → Word) (M : MachineState)
@@ -931,12 +929,12 @@ transcript at its final state. -/
 def ResOk (X : Ctx) (w : Word) (M : MachineState) : Prop :=
   w = BitVec.ofNat 64 Gen.Layouts.ResultUnit.Ok.tag → ∃ t', X.run = some ((), t') ∧ Tr X M t'
 
-/-- **The result word's `Err` side, the Model** (WFcommon rule 18: only `CompleteVerdict` needs it): another word
+/-- **The result word's `Err` side, the Model** (only `CompleteVerdict` needs it): another word
 only where the Model is `none`. -/
 def ResErr (X : Ctx) (w : Word) : Prop :=
   w ≠ BitVec.ofNat 64 Gen.Layouts.ResultUnit.Ok.tag → X.run = none
 
-/-- **The result word's `Err` side, the panic** (WFcommon rule 18: only `BoolVerdict` needs it): another word only
+/-- **The result word's `Err` side, the panic** (only `BoolVerdict` needs it): another word only
 where the run does not panic. -/
 def ResNoFail (X : Ctx) (w : Word) : Prop :=
   w ≠ BitVec.ofNat 64 Gen.Layouts.ResultUnit.Ok.tag → ¬ vsoFail X.t X.d X.cs X.regs
@@ -946,7 +944,7 @@ side never uses the `Err` side's Model facts, nor `CompleteVerdict`'s the panic'
 transcript where the Model is `some`, another word where it is `none` and the run does not panic. -/
 def Res (X : Ctx) (w : Word) (M : MachineState) : Prop := ResOk X w M ∧ ResErr X w ∧ ResNoFail X w
 
-/-- **What the drops keep** (the pilot's `Mid` with the frame's memory as its `M0`): the saved registers, the
+/-- **What the drops keep** (`Chain.lean`'s `Mid` with the frame's memory as its `M0`): the saved registers, the
 frame outside the write set, the blocks `rem` still to free, `x8`, `x9`, `x22` as given, `glued`'s pointer in `0x280`
 and its length at most its capacity (`Chain.drop_ok`'s hypotheses), the result `w` (`Res`). No bound on the top:
 from the drops on the code only frees, so no stop follows, and `VsoC`'s post (`live' = live`) needs none. -/
@@ -992,7 +990,7 @@ def XCAt (X : Ctx) (r : Reg → Word) (M : MachineState) : Prop :=
   ∃ v8 v22, Dr X (blkS M X.sp 0x1f0 0x1f8 4 ++ blkG M X.sp) v8 (r .x9) v22 (r .x9) r M ∧
     Model.deriveConfigRust X.logN X.rate = none
 
-/-- **`XS`** (label 1446, more than 512 claims): `values` freed but `used` not yet lowered (`AllocPend` by `16 n`,
+/-- **`XS`** (label 1446, more than 512 claims): `values` freed but `used` not lowered (`AllocPend` by `16 n`,
 in `x11`), the result `29` in `x9`. -/
 def XSAt (X : Ctx) (r : Reg → Word) (M : MachineState) : Prop :=
   Fr X r M ∧ ArgsE X M ∧ r .x9 = 29#64 ∧ Res X (r .x9) M ∧ 512 < X.n ∧

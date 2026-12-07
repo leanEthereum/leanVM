@@ -1,7 +1,7 @@
 /-
   Rv64mc.Proof.Bus.VerifyBusBalance.BfInBk
 
-  **Part B33's local states** (wave B2, labels 2978 to 3013): side `k`'s block `j` (`b`) after its form's allocation
+  **Part B33's local states** (labels 2978 to 3013): side `k`'s block `j` (`b`) after its form's allocation
   and its first `n` coordinates' `add_scaled`s. The block's form at `sp + 0x520` is `partialForm b sw sb n` at
   capacity `partialCap b n`, owning `bfb`; the rest is the block loop's (`Core`), the top within the rest of the
   chain (`restP b n`), the target's `add_scaled` and the side's later blocks (`asFormP`).

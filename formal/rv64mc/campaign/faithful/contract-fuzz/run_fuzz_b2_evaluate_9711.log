@@ -1,1 +1,0 @@
-fuzz_b2 evaluate n=2000 seed=9711 mutation=-: ok err=420 ok ok=1297 stop ok=200 stop ok (fail)=83

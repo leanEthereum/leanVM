@@ -1,8 +1,8 @@
 /-
   Rv64mc.Proof.Hash.KeccakF.Algebra
 
-  The faithful image's `keccak_f` computes θ's column parities in its own order of XORs (`c_code`): each is the
-  legacy proof's `cR` (`Proof/Hash/KeccakF/Round.lean`, Env-free, reused).
+  The image's `keccak_f` computes θ's column parities in its own order of XORs (`c_code`): each is
+  `Round.lean`'s `cR`.
 
   ## Main results
 

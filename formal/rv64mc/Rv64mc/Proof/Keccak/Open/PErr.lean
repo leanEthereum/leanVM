@@ -4,13 +4,12 @@
   **`keccak::open`'s `Err` exit** (labels 1851 to 1864, then the epilogue): `sumcheck`'s error written to the result
   slot, the equalities freed (inlined `__rust_dealloc`: `deallocate` and `used -=`), the return.
 
-  `ErrGoal` as frozen is not provable: `ErrAt` keeps `sumcheck`'s `none` but not its `¬ sumcheckFail` (which
-  `SumcheckC`'s `none` post gives), and `OpenPost`'s `none` branch asks `¬ openFail`. `err_of` proves `ErrGoal` from
-  that missing conjunct, stated as a hypothesis on `ErrAt`; with `ErrAt` corrected it is the goal.
+  `OpenPost`'s `none` branch asks `¬ openFail`: `err_of` proves `ErrGoal` from that conjunct at `ErrAt`, and
+  `err_proof` reads it from `ErrAt`, which carries it (`SumcheckC`'s `none` post).
 
   ## Main results
 
-  * `err_of`
+  * `err_of`, `err_proof`
 -/
 
 import Rv64mc.Proof.Keccak.Open.Keep
@@ -21,7 +20,7 @@ import Rv64mc.Proof.Auto.Site
 namespace Rv64mc.Proof.Keccak.Open
 
 open RiscvZkvm.Rv64 Lprog Lprog.RiscV LeanVM.Parameters LeanVM.Protocol.Verifier Rv64mc.Heap Rv64mc.Heap.Llff
-open Rv64mc.Proof.Shared Rv64mc.Proof.Keccak.Pending Rv64mc.Proof.Heap
+open Rv64mc.Proof.Shared Rv64mc.Proof.Keccak.CalleeContracts Rv64mc.Proof.Heap
 open Rv64mc.Gen.Verifier.Keccak.Open (Link tmpl)
 
 variable {env : EnvH} {p : Lprog (Op Reg) Reg} {i : Nat} {L : Link} {nS nE nC need : Nat}

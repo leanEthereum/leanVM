@@ -1,15 +1,14 @@
 /-
   Rv64mc.Proof.Shared.Contracts.Mem
 
-  **Track T's frozen contracts of the C memory functions of the faithful image** (`waves.md` 2.3, wave T1): the
+  **The contracts of the image's C memory functions**: the
   argument predicates `ReadOk` (readable by a callee) and `DstOk` (writable: the heap or the caller's stack), and
   `memcpy`'s, `memset`'s, `memmove`'s and `memcmp`'s contracts. None reaches the allocator: each is a plain `HoldsTH`
   that never stops, writing its stack and its destination's doublewords, its write set in `StackW`'s form. At
   `n = 0` with an unaligned destination the write set `[dst / 8 * 8, dst)` is not empty though nothing is written: a
-  harmless over-approximation (review wt1 R1-4).
+  harmless over-approximation.
 
-  `ReadOk`, `DstOk` and `MemcpyGH` were first stated in `BytecodeNew/Cut.lean`, which exports them under their
-  first names.
+  `BytecodeNew/Cut.lean` also exports `ReadOk`, `DstOk` and `MemcpyGH` under its own names.
 
   ## Main definitions
 

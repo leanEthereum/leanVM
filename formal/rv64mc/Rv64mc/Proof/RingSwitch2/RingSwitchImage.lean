@@ -1,7 +1,7 @@
 /-
   Rv64mc.Proof.RingSwitch2.RingSwitchImage
 
-  `verifier::ring_switch::ring_switch`'s contract at the faithful image: its function in `liftProg Gen.fns` is the
+  `verifier::ring_switch::ring_switch`'s contract at the image: its function in `liftProg Gen.fns` is the
   template at the image's link (`tmpl_eq`, `wf`, the Link's addresses by `rfl`), so `RingSwitch2.total` applies,
   with every callee at the image: `grind_check` and `duplex` (from `keccak_f`'s tables in the static data and an
   8-aligned stack limit), `memcpy`, `halt`, `frobenius_8`, `poly_eval`, `clmul` (from the two class masks in the
@@ -26,7 +26,7 @@ namespace Rv64mc.Proof.RingSwitch2
 open MachineChecked.RiscV.Lift
 open Rv64mc.Proof.Shared (RingSwitchC KeccakFData)
 
-/-- **`ring_switch` of the faithful image keeps `RingSwitchC`**, on the image's allocator, from `keccak_f`'s tables
+/-- **`ring_switch` of the image keeps `RingSwitchC`**, on the image's allocator, from `keccak_f`'s tables
 and the two class masks in the static data and an 8-aligned stack limit, at every stack need from the generated
 `1584`. -/
 theorem total_image {env : EnvH} (hae : env.alloc = AllocEnv.image) (hdata : KeccakFData env)

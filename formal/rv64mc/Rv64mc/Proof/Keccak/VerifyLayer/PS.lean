@@ -16,7 +16,7 @@ import Rv64mc.Proof.BytecodeNew.Members.RunCount
 namespace Rv64mc.Proof.Keccak.VerifyLayer
 
 open RiscvZkvm.Rv64 Lprog Lprog.RiscV LeanVM.Parameters LeanVM.Protocol.Verifier Rv64mc.Heap Rv64mc.Heap.Llff
-open Rv64mc.Proof.Shared Rv64mc.Proof.Keccak.Pending
+open Rv64mc.Proof.Shared Rv64mc.Proof.Keccak.CalleeContracts
 open Rv64mc.Proof.BytecodeNew.Members (ofNat_le ofNat_lt)
 
 theorem gS0 : GS0 := by

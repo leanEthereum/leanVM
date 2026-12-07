@@ -1,9 +1,8 @@
 /-
   Rv64mc.Proof.Hash.DigestWords
 
-  `Digest::words` keeps its contract (`Spec.Hash.DigestWords.spec`), over any program holding its template, from
-  `memcpy`'s: a tail call copying the 32 bytes into the aligned slot, whose doublewords are then the bytes packed
-  little-endian (`getMem_of_bytes`), `Model.fromLeBytes`'s.
+  `u64::from_le_bytes` (`Model.fromLeBytes`) is riscv-zkvm's little-endian packing (`fromLeBytes_eq_packBytes`), so
+  the doublewords `Digest::words` copies into an aligned slot are its bytes packed.
 -/
 
 import Rv64mc.Spec.Runtime.Mem

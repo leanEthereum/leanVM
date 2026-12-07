@@ -1,11 +1,9 @@
 /-
   Rv64mc.Bridge
 
-  From the statement's machine to machine-checked's. A run of `step` that halts with `a0 = 0` is a run of SP1's
-  `stepSp1` that ends `Accepted` (`steps_stepsSp1`, `accepted_of_halts`), so a state from which every accepting
-  `stepSp1` run gives `P` (`SafeN`) gives `P` (`SafeN.of_accepted`). `sound_of_safe`: an image is `Sound` once every
-  loaded state is safe for the verdict. `Loaded` puts machine-checked's lifted functions in the code
-  (`codeAt_of_loaded`), when they are the image's (`FnsIn`, which the link step decides).
+  What an accepting run shows of its input (`Verdict`: the words decode to a proof the verifier accepts), and
+  machine-checked's lifted functions in a loaded image's code (`codeAt_of_loaded`), when they are the image's
+  (`FnsIn`, which `Final/ImageChecks.lean` decides).
 
   ## Main definitions
 
@@ -13,7 +11,7 @@
 
   ## Main results
 
-  * `sound_of_safe`, `codeAt_of_loaded`
+  * `codeAt_of_loaded`
 -/
 
 import Rv64mc.StepMeet

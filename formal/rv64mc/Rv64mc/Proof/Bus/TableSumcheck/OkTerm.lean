@@ -1,8 +1,8 @@
 /-
   Rv64mc.Proof.Bus.TableSumcheck.OkTerm
 
-  **`table_sumcheck` from `sumcheck`'s `Ok` to the epilogue** (labels 93 to 1520,
-  `notes/maps/table_sumcheck.md`): `ok_mid`'s continuation at label 1063 run through `mid_term` with a
+  **`table_sumcheck` from `sumcheck`'s `Ok` to the epilogue** (labels 93 to 1520):
+  `ok_mid`'s continuation at label 1063 run through `mid_term` with a
   table and `zero_mid` without, the transcript after `sumcheck` and the challenges' count read from its post, the
   proof's address `hq0` kept to the call.
 

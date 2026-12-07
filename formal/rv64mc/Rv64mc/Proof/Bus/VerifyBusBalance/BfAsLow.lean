@@ -1,7 +1,7 @@
 /-
   Rv64mc.Proof.Bus.VerifyBusBalance.BfAsLow
 
-  **Part B34 of `verify_bus_balance`, its loop's state** (wave B2): `padding_weight`'s low part over the point's
+  **Part B34 of `verify_bus_balance`, its loop's state**: `padding_weight`'s low part over the point's
   first `i` scalars (labels 3034 to 3147 compute it, one scalar an iteration), the block's facts that hold from
   label 3022 to `Pw`, and the loop's head at 3034.
 

@@ -1,7 +1,7 @@
 /-
   Rv64mc.Proof.Bus.VerifyBusBalance.ClTailQ
 
-  **Part B25 of `verify_bus_balance`, its seventh run** (wave B2), labels 2274 to 2292: from `Tm4`, the second
+  **Part B25 of `verify_bus_balance`, its seventh run**, labels 2274 to 2292: from `Tm4`, the second
   `push` without growth (length three, capacity four, so the edge to 2477 is dead), the bytecode claim's six words
   from the slot at `sp + 0x3c0` into the claims' buffer at index three, the length four; to `Tm5` at 2293.
 

@@ -1,23 +1,23 @@
 /-
   Rv64mc.Proof.Layout.FormEval.Defs
 
-  **The contract of `Form::evaluate(&self, column)`** (wave B1), the Model's `formEvaluateRust f column`: the sum of
+  **The contract of `Form::evaluate(&self, column)`**, the Model's `formEvaluateRust f column`: the sum of
   the terms' values, each its coefficient times its monomial's columns, the `E` product inlined (three carry-less
   products and the reduction per factor). Its arguments: `self` (`a0`, the `Form`'s `Vec` header), the column's
   pointer and length (`a1`, `a2`); the value's limbs in `a0`, `a1`. It reaches no allocator, so it is a plain
   `HoldsTH` writing its stack only; each `column[index]` is bounds-checked, so it panics exactly where a monomial's
-  index is past the column (`FormFail`, where the Model's `getD` falls back): the stop of `WFcommon.md` 3 (R1-4).
+  index is past the column (`FormFail`, where the Model's `getD` falls back): the contract's exact stop.
 
-  **Pending representation (flagged for reconciliation).** `FormAtH` is track L's (`waves.md` 2.2,
-  `Shared/Repr/Layout.lean`), not yet in this base; it is stated here over `VecAtH` and `Gen.Layouts`, a `Form` its
-  terms' `Vec<(Vec<usize>, E)>` (`Gen.Layouts.VecUsizeE`), and the lead replaces it by L's at the merge.
+  **Representation.** A `Form` is `Shared/Repr/Layout.lean`'s `FormAtH`: its terms' `Vec<(Vec<usize>, E)>`
+  (`Gen.Layouts.VecUsizeE`).
 
   ## Main definitions
 
-  * `TermAtH`, `FormAtH` (pending, L's), `RdH`, `FormFail`, `FormEvalPre`, `FormEvalPost`, `FormEvalC`
+  * `RdH`, `FormFail`, `FormEvalPre`, `FormEvalPost`, `FormEvalC`
 -/
 
 import Rv64mc.Proof.Shared.Repr.Bus
+import Rv64mc.Proof.Shared.Repr.Layout
 import Rv64mc.CoreH.Contract
 import Rv64mc.Model.Layout
 
@@ -25,15 +25,6 @@ namespace Rv64mc.Proof.Layout.FormEval
 
 open RiscvZkvm.Rv64 Lprog Lprog.RiscV Rv64mc.Heap Rv64mc.Heap.Llff Rv64mc.Proof.Shared
 open LeanVM.Parameters LeanVM.Protocol.Verifier Rv64mc.Model
-
-/-- **A term `(monomial, coefficient)` at `a`**: the monomial a `Vec<usize>` owning `bs`, the coefficient's limbs. -/
-def TermAtH (M : MachineState) (a : Word) (t : List ℕ × E) (bs : List Hole) : Prop :=
-  UsizeVecAtH M (a + BitVec.ofNat 64 Gen.Layouts.VecUsizeE.f0) t.1 bs ∧
-    EAtH M (a + BitVec.ofNat 64 Gen.Layouts.VecUsizeE.f1) (Model.limbs t.2)
-
-/-- **A `Form` at `a` owning `bs`** (pending: track L's): its terms' `Vec`. -/
-def FormAtH (M : MachineState) (a : Word) (f : Form) (bs : List Hole) : Prop :=
-  VecAtH Gen.Layouts.VecUsizeE.byteSize TermAtH M (a + BitVec.ofNat 64 Gen.Layouts.Form.terms) f.terms bs
 
 /-- **`n` bytes from `a` readable by a callee at `sp`**: 8-aligned, on the caller's stack or inside the heap. -/
 def RdH (env : EnvH) (sp a : Word) (n : Nat) : Prop :=
@@ -58,7 +49,7 @@ def FormEvalPost (f : Form) (cols : List E) (_regs : Reg → Word) (_m : Machine
   ¬ FormFail f cols ∧ r' .x10 = (Model.limbs (formEvaluateRust f cols)).1 ∧
     r' .x11 = (Model.limbs (formEvaluateRust f cols)).2
 
-/-- **The contract of `Form::evaluate`** (owner B1; `Layout.FormEval.total_image`): it writes its stack only and
+/-- **The contract of `Form::evaluate`** (proved by `Layout.FormEval.total_image`): it writes its stack only and
 stops (`a0 = 2`) exactly where the Model fails. -/
 def FormEvalC (env : EnvH) (p : Lprog (Op Reg) Reg) (i need : Nat) : Prop :=
   ∀ f cols bs, HoldsTH env p i need (FormEvalPre env f cols bs) (FormEvalPost f cols)

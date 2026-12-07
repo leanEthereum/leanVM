@@ -1,7 +1,7 @@
 /-
   Rv64mc.Proof.Bus.VerifyBusBalance.BfShareM
 
-  **The forms' monomials through the block loop of `verify_bus_balance`** (wave B2, parts B33 and B34): which
+  **The forms' monomials through the block loop of `verify_bus_balance`** (parts B33 and B34): which
   monomials a form holds, and so its terms' count and the cost `add_scaled` charges for it, depend on no coefficient
   and no weight (`partition_point` compares monomials only). So the forms the code builds (`blocksTo`, from the
   side's starting forms) and the forms the budget prices (`blockStep`, from `fcAt` with weight `0`) hold the same

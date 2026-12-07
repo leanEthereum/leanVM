@@ -1,10 +1,10 @@
 /-
   Rv64mc.Proof.Bus.TableSumcheck.TmCut
 
-  **`table_sumcheck`'s terminal loop, its cut** (`TM k`): the loop's fixed data `Tf` (the zip `X` of tables, rows, bus forms and weights, the frame's
-  pointers), the terminal's fold `tacc` and the top `ttau`, the loop's own writes `YT` (its stack, the heap outside
-  the blocks in use, the allocator's static, the spills and the result scratch), the reads `TRd` that hold at every
-  memory agreeing with the loop's entry outside `YT`, and the cut `TM` at label 1235.
+  **`table_sumcheck`'s terminal loop, its cut** (`TM k`): the loop's fixed data `Tf` (the zip `X` of tables, rows, bus
+  forms and weights, the frame's pointers), the terminal's fold `tacc` and the top `ttau`, the loop's own writes `YT`
+  (its stack, the heap outside the blocks in use, the allocator's static, the spills and the result scratch), the reads
+  `TRd` that hold at every memory agreeing with the loop's entry outside `YT`, and the cut `TM` at label 1235.
 
   ## Main definitions
 
@@ -149,7 +149,7 @@ structure TRd (env : EnvH) (top : Word) (c : Tf) (M : MachineState) : Prop where
     (c.fP k).toNat + 24 * c.X[k].1.2.length < 2 ^ 64 ∧
     ∀ j (hj : j < c.X[k].1.2.length),
       Layout.FormEval.RdH env (top + 18446744073709551040#64) (c.fP k + BitVec.ofNat 64 (24 * j)) 24 ∧
-      Layout.FormEval.FormAtH M (c.fP k + BitVec.ofNat 64 (24 * j)) c.X[k].1.2[j] (c.bss k j) ∧
+      Shared.FormAtH M (c.fP k + BitVec.ofNat 64 (24 * j)) c.X[k].1.2[j] (c.bss k j) ∧
       ∀ b ∈ c.bss k j, env.alloc.bottom ≤ b.addr ∧ b.addr + b.size ≤ env.alloc.top ∧ b.addr % 8 = 0
 
 /-- **The terminal loop's fixed facts**: the frame's alignment and room, the caller's blocks in use, `Out` off the

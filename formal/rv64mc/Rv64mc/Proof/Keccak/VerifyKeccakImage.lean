@@ -1,11 +1,11 @@
 /-
   Rv64mc.Proof.Keccak.VerifyKeccakImage
 
-  **`verify_keccak` of the faithful image meets `VerifyKeccakC`** (`total_image`), for every `need` at least its own
-  `Gen.Needs` value, on the image's allocator. Its callees are discharged by their image theorems where they exist:
-  K2's `verify_layer` and `open` (with T's `trKeepT` and `trSpongeT`), T's `grind_check`, `Sponge::duplex` and
-  `next_scalars` (from `KeccakFData` and the stack limit's alignment), T's `sumcheck`, `memcpy`, `[&[E]]::concat`,
-  F's `clmul`, `dot`, `E::mul`, `eq_kernel` and `multilinear_eval::<E>` (from `ClassMaskData`), `KeccakShape::segments`,
+  **`verify_keccak` of the image meets `VerifyKeccakC`** (`total_image`), for every `need` at least its own
+  `Gen.Needs` value, on the image's allocator. Its callees are discharged by their image theorems:
+  `verify_layer` and `open` (with `trKeepT` and `trSpongeT`), `grind_check`, `Sponge::duplex` and
+  `next_scalars` (from `KeccakFData` and the stack limit's alignment), `sumcheck`, `memcpy`, `[&[E]]::concat`,
+  `clmul`, `dot`, `E::mul`, `eq_kernel` and `multilinear_eval::<E>` (from `ClassMaskData`), `KeccakShape::segments`,
   `drop_glue::<keccak::Claim>`, the allocator's `allocate_first_fit`, `deallocate` and `halt`, and the panics. The
   link's allocator reference is the image's allocator static by evaluation, and the pack `sumcheck`'s four `None`s end
   below the allocator's static, so below the stack limit.
@@ -34,7 +34,7 @@ import Rv64mc.Proof.Multilinear.EqKernelImage
 
 namespace Rv64mc.Proof.Keccak.VerifyKeccak
 
-open RiscvZkvm.Rv64 Lprog Lprog.RiscV MachineChecked.RiscV.Lift Rv64mc.Proof.Shared Rv64mc.Proof.Keccak.Pending
+open RiscvZkvm.Rv64 Lprog Lprog.RiscV MachineChecked.RiscV.Lift Rv64mc.Proof.Shared Rv64mc.Proof.Keccak.CalleeContracts
 
 /-- The callees' generated stack needs. -/
 def imageNeeds : Needs :=
@@ -48,7 +48,7 @@ def imageNeeds : Needs :=
 
 theorem imageNeeds_le : ∀ k ∈ imageNeeds.all, k ≤ 32064 := by decide
 
-/-- **`verify_keccak` of the faithful image meets `VerifyKeccakC`**, from environment facts only. -/
+/-- **`verify_keccak` of the image meets `VerifyKeccakC`**, from environment facts only. -/
 theorem total_image (env : EnvH) (hae : env.alloc = AllocEnv.image) (hcm : ClassMaskData env)
     (hlt : LinearTranspose.LtData env) (hkf : KeccakFData env) (hsl : env.stackLimit.toNat % 8 = 0)
     (hVD : VerifyLayer.VlData env)

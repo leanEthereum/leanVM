@@ -1,7 +1,7 @@
 /-
   Rv64mc.Proof.Layout.Flushes.MemoryImage
 
-  `Flushes::memory`'s total contract at the faithful image: its function in `liftProg fns` is the template at the
+  `Flushes::memory`'s total contract at the image: its function in `liftProg fns` is the template at the
   image's link (`tmpl_eq`, `wf`), whose `ALLOCATOR` is at `0xa0002008`, so `total` applies with the proved contracts
   at the image of `allocate_first_fit` and `deallocate` (`alloc_image_c`), `col` (`Col.total_image`), `counted`
   (`Counted.total_image`) and `halt`.
@@ -19,7 +19,7 @@ namespace Rv64mc.Proof.Layout.Flushes.Memory
 
 open MachineChecked.RiscV.Lift Rv64mc.Proof.Shared.Contracts
 
-/-- **`memory` of the faithful image is total** (`MemoryC`), on the image's allocator, given the three words of the
+/-- **`memory` of the image is total** (`MemoryC`), on the image's allocator, given the three words of the
 static data `col`'s and `counted`'s images need, for every `need` at least its generated stack need. -/
 theorem total_image (env : EnvH) (hae : env.alloc = AllocEnv.image) {need : Nat}
     (hn : Gen.Needs.Verifier.Layout.Flushes.Memory ≤ need)

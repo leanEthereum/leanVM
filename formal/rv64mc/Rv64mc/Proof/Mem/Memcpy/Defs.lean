@@ -6,7 +6,7 @@
   and `MemcpyGH`'s apartness, which lets the copy read any source byte, `Fx.read`), the registers the body keeps
   (`Regs`: the return address and the saved registers; `memmove`'s keep `s0` too, so they differ), and the copies
   into the scratch doubleword at `top - 8` (`memmove`'s is at `top - 16`). The byte-level facts about stores and
-  loads are the legacy `Proof/Runtime/CopyT.lean`'s, imported.
+  loads are `Proof/Runtime/CopyT.lean`'s, imported.
 
   ## Main definitions
 

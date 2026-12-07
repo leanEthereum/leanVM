@@ -1,1 +1,0 @@
-fuzz_l1b as-nogrow n=2000 seed=1302 mutation=-: ok no grow=2000

@@ -199,9 +199,9 @@ theorem frQ_ok (F : PFx env p i L n sp M0) {rm : List Hole} {v18 v24 v26 v27 : W
   · exact hk1 _ _ ⟨⟨rfl, rfl, hf', static_used hret1_15, hcd⟩, rfl, rfl, rfl, hM⟩ ⟨rfl, rfl, rfl, rfl, hc⟩ hK
 
 open _root_.Rv64mc.Proof.StackedOpening (elems slot_eq block_in elems_congr shl_80) in
-/-- **A drop cut's `Dr` from the pilot's chain** (`m_of` with blocks `pre` before `Chain.blocks`): from a state of
-memory `M0` with the frame, the result and the glued drop's hypotheses, the chain to a later state with the caller's
-blocks listed last among the blocks to free; `pre` read alike in both memories (`hpre`). -/
+/-- **A drop cut's `Dr` from `StackedOpening/Chain.lean`'s chain** (`m_of` with blocks `pre` before `Chain.blocks`):
+from a state of memory `M0` with the frame, the result and the glued drop's hypotheses, the chain to a later state with
+the caller's blocks listed last among the blocks to free; `pre` read alike in both memories (`hpre`). -/
 theorem dr_of {X : Ctx} {need : Nat} {ret top : Word} {M0 M : MachineState} {r0 r : Reg → Word}
     {v8 w v22 vA v9 : Word} {pre pre0 : List Hole} (hE : Entry X need ret top)
     (hlo : X.env.stackLimit.toNat + 0x380 ≤ (X.regs .x2).toNat)

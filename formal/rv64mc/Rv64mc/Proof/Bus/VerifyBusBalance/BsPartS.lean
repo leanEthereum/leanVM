@@ -1,7 +1,7 @@
 /-
   Rv64mc.Proof.Bus.VerifyBusBalance.BsPartS
 
-  **Part B26 of `verify_bus_balance`, its first run** (wave B2), labels 2293 to 2318: from `Cl`, `memory_index` and
+  **Part B26 of `verify_bus_balance`, its first run**, labels 2293 to 2318: from `Cl`, `memory_index` and
   `bytecode_index` (`IndexMleC`, stored at `sp + 0x320` and `sp + 0x330`), then `bytecode_share = next_scalar()`
   (`NextScalarC`): to `Sh` at 2319, or its `Err` written into the slot and to `E60` at 2360.
 

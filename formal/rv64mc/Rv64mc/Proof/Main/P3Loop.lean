@@ -1,11 +1,11 @@
 /-
   Rv64mc.Proof.Main.P3Loop
 
-  **The openings' loops by strong induction.** The heads `K173`, `K202`, `K228` and `K286` reach each other in a
-  cycle (a phase's paths, a path's leaf and siblings, the next path, the next phase). Every edge of the cycle either
-  reads a word of the input or moves to a head of lower rank (`173` rank 0, `202` rank 1, `228` and `286` rank 2):
-  `μ = 4 (words left) + rank` decreases on each edge (the leaf's copy at 228, which takes no decoder step, is its own loop
-  inside its part). `K173b` to `K286b` are the heads restricted to `μ ≤ N` (`MuLe`, the reader's pointer naming its
+  **The openings' loops by strong induction.** The heads `K173`, `K202`, `K228` and `K286` reach each other in a cycle
+  (a phase's paths, a path's leaf and siblings, the next path, the next phase). Every edge of the cycle either reads a
+  word of the input or moves to a head of lower rank (`173` rank 0, `202` rank 1, `228` and `286` rank 2):
+  `μ = 4 (words left) + rank` decreases on each edge (the leaf's copy at 228, which takes no decoder step, is its own
+  loop inside its part). `K173b` to `K286b` are the heads restricted to `μ ≤ N` (`MuLe`, the reader's pointer naming its
   word); given each head at `N` from every head below `N`, every head holds (`heads_of_steps`).
 
   ## Main definitions

@@ -1,7 +1,7 @@
 /-
   Rv64mc.Proof.Bus.VerifyBusBalance.ChkdPartBc
 
-  **The bytecode in a memory that keeps it** (wave B2, part B28): `BytecodeAtH` reads only its 64-byte header and its
+  **The bytecode in a memory that keeps it** (part B28): `BytecodeAtH` reads only its 64-byte header and its
   blocks, so it holds in any memory agreeing with the old one on them; `Bytecode::evaluate` at label 2452 reads the
   bytecode the entry gave.
 

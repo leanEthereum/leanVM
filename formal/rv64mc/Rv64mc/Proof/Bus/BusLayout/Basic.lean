@@ -1,7 +1,7 @@
 /-
   Rv64mc.Proof.Bus.BusLayout.Basic
 
-  **`bus_layout`: the state between its parts** (wave B2). The run saves twelve registers in its 128 bytes of frame
+  **`bus_layout`: the state between its parts**. The run saves twelve registers in its 128 bytes of frame
   (`Framework.mem0`), allocates the sizes' buffer `S` (`8 n` bytes for `n = k + nb` sizes, `k` the framework's, `nb`
   the blocks'), copies the framework's sizes and each block's `log_rows` into it, calls `stack_offsets`, allocates the
   placements' buffer `P` (`16 n` bytes) and fills it, frees the offsets, allocates the tables' buffer `T` (`16 nb`
@@ -15,7 +15,7 @@
   ## Main results
 
   * `sizes_length`, `sizes_get_fl`, `sizes_get_bl`, `Mm.keep`, `kept_notW`, `apart_of_kept`, `stop_le`,
-    `alloc_stop`, `hi_le_of_postRel`
+    `hi_le_of_postRel`
 -/
 
 import Rv64mc.Proof.Bus.BusLayout.Defs
@@ -36,7 +36,7 @@ import Rv64mc.Proof.Shared.Lemmas.Layout
 namespace Rv64mc.Proof.Bus.BusLayout
 
 open RiscvZkvm.Rv64 Lprog Lprog.RiscV Rv64mc.Heap Rv64mc.Heap.Llff Rv64mc.Proof.Heap Rv64mc.Proof.Shared
-open Rv64mc.Proof.Bus.Pending Rv64mc.Proof.Shared.Contracts
+open Rv64mc.Proof.Bus.CalleeContracts Rv64mc.Proof.Shared.Contracts
 open LeanVM.Protocol.Verifier
 open Rv64mc.Proof.Alloc.AllocateFirstFit (AffSpecT)
 open Rv64mc.Proof.Alloc.Deallocate (DeallocSpecTC)

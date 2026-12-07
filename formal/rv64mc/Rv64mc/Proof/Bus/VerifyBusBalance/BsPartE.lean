@@ -1,7 +1,7 @@
 /-
   Rv64mc.Proof.Bus.VerifyBusBalance.BsPartE
 
-  **Part B26 of `verify_bus_balance`, the sumcheck's result kept** (wave B2), labels 2334 to 2340: from `Sk`, the
+  **Part B26 of `verify_bus_balance`, the sumcheck's result kept**, labels 2334 to 2340: from `Sk`, the
   point's header stored at `sp + 0xb0`, the push blocks' pointer at `sp + 0x18`, the slot's address at `sp + 0x10`,
   the claim loaded into `x19`, `x18`: to `Sv` at 2341.
 

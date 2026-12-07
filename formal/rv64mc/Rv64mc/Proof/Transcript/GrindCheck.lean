@@ -2,7 +2,7 @@
   Rv64mc.Proof.Transcript.GrindCheck
 
   **`verifier::transcript::Transcript::grind_check` keeps its contract** (`GrindCheckC`,
-  `Shared/Contracts/Transcript.lean`) on any program holding its faithful template (88 instructions at `0x80010510`,
+  `Shared/Contracts/Transcript.lean`) on any program holding its template (88 instructions at `0x80010510`,
   a frame of 48 bytes), from `Sponge::duplex`'s (`DuplexC`) and `panic_fmt`'s (`AbortsH`): the entry's facts as
   numbers (`Fx`, from `TranscPre`), the entry to the cut at label 31 (`entry_ok`, `Entry.lean`),
   `absorb_nonce` (`push_ok`, `Push.lean`), the challenge kept and the mask tested (`tail_ok`, `Tail.lean`).

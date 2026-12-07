@@ -1,7 +1,7 @@
 /-
   Rv64mc.Proof.Transcript.SampleImage
 
-  `Transcript::sample`'s contract at the faithful image: its function in `liftProg Gen.fns` is the template at the
+  `Transcript::sample`'s contract at the image: its function in `liftProg Gen.fns` is the template at the
   image's link, so `Sample.total` applies with `duplex_image`. The generated need is `896`: the frame's `16` above
   `duplex`'s `880`.
 
@@ -18,7 +18,7 @@ namespace Rv64mc.Proof.Transcript.Sample
 open MachineChecked.RiscV.Lift
 open Rv64mc.Proof.Shared (SampleC KeccakFData)
 
-/-- **`Transcript::sample` of the faithful image keeps its contract**, at every stack need from the generated
+/-- **`Transcript::sample` of the image keeps its contract**, at every stack need from the generated
 `896`. -/
 theorem sample_image {env : EnvH} (hdata : KeccakFData env) (hsl : env.stackLimit.toNat % 8 = 0) {need : Nat}
     (hn : 896 ≤ need) : SampleC env (liftProg Gen.fns) Gen.Idx.Verifier.Transcript.Transcript.Sample need :=

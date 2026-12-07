@@ -2,7 +2,7 @@
   Rv64mc.Proof.Shared.Lemmas.StackWords
 
   **Reading a frame's words through the stores of a straight-line stretch**, and moving a `Vec` header: helpers every
-  allocating function with a stack-resident `Vec` header uses (track F's `powers`, `Scaler::new`'s pattern).
+  allocating function with a stack-resident `Vec` header uses (`powers`, `Scaler::new`'s pattern).
 
   ## Main results
 

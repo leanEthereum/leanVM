@@ -1,8 +1,8 @@
 /-
   Rv64mc.Proof.Bus.TableSumcheck.RowsNone
 
-  **`table_sumcheck` with no table** (labels 1089 to 1091 after 1370 to 1377, `notes/maps/table_sumcheck.md`
-  ): the rows' count `0` stored at the frame's `0x178`, to the zip (label 1167).
+  **`table_sumcheck` with no table** (labels 1089 to 1091 after 1370 to 1377):
+  the rows' count `0` stored at the frame's `0x178`, to the zip (label 1167).
 
   ## Main results
 

@@ -1,8 +1,8 @@
 /-
   Rv64mc.Proof.Bus.ClaimsFrom
 
-  **`<Vec<ColumnClaim> as From<[ColumnClaim; 2]>>::from` meets `ClaimsFromC`** (wave B1), over any program holding
-  its template, on the image's allocator; and at the faithful image (`total_image`), from `memcpy`'s frozen
+  **`<Vec<ColumnClaim> as From<[ColumnClaim; 2]>>::from` meets `ClaimsFromC`**, over any program holding
+  its template, on the image's allocator; and at the image (`total_image`), from `memcpy`'s
   `MemcpyGH`.
 
   The run: five saves, the inlined `GlobalAlloc::alloc` of 96 bytes (`allocate_first_fit` into `sp`, `halt` on
@@ -332,8 +332,8 @@ theorem total (hp : p[i]? = some (tmpl L)) (hL : L.WF p) (hD : L.d_ALLOCATOR.add
   exact ⟨g, ⟨hpre, hat, hτ⟩, fun _ _ h => h, fun _ h => h, fun _ _ h => h⟩
 
 open MachineChecked.RiscV.Lift in
-/-- **`Vec<ColumnClaim>::from([_; 2])` of the faithful image meets `ClaimsFromC`**, from `memcpy`'s frozen
-`MemcpyGH` (track T), for every `need` at least its 80 bytes. -/
+/-- **`Vec<ColumnClaim>::from([_; 2])` of the image meets `ClaimsFromC`**, from `memcpy`'s
+`MemcpyGH`, for every `need` at least its 80 bytes. -/
 theorem total_image (env : EnvH) (hae : env.alloc = AllocEnv.image) {need : Nat}
     (hn : Gen.Needs.Alloc.Vec.VecColumnClaim.AsFromArrColumnClaimN2.From ≤ need)
  :

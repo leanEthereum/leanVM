@@ -1,7 +1,7 @@
 /-
   Rv64mc.Proof.Bus.VerifyBusBalance.BfAsIter
 
-  **Part B34 of `verify_bus_balance`, one iteration of its loop** (wave B2), labels 3034 to 3152 and 3155: scalar `i`
+  **Part B34 of `verify_bus_balance`, one iteration of its loop**, labels 3034 to 3152 and 3155: scalar `i`
   of the point folded into `padding_weight`'s low part, `(1 + bit(rows, i)) p_i + (1 + bit(rows, i) + p_i) low` (five
   `clmul` calls, the two products' reductions), then the loop's head at `i + 1` or, past `log_rows`, `Pw`.
 

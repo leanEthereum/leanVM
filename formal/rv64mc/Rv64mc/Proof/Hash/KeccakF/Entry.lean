@@ -2,7 +2,7 @@
   Rv64mc.Proof.Hash.KeccakF.Entry
 
   `keccak_f`'s entry (labels 0 to 57): the prologue's saves (`saves`), `memcpy` of the round constants from the
-  static data to `sp + 0x90` (`entry_call`, to `Copied`: the copy is the legacy `RCAt`, `copied_of`), then the
+  static data to `sp + 0x90` (`entry_call`, to `Copied`: the copy is `RCAt`, `copied_of`), then the
   state's lanes loaded into the round loop's registers and slots and the tables' addresses set (`entry_load`, to
   `Head` with `24` rounds left).
 

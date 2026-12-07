@@ -8,8 +8,7 @@
   placement's two words at `sp + 80` for `stack_point`. Registers: `s0` the vector, `s1 = sp + 8`, `s3` the claims'
   end, `s4` the layout, `s5 = 2^63`; `s6` the next claim (label 17) or `a3` (label 33).
 
-  The cut map, with the registers and slots `liveness.py` reports live there
-  (`campaign/faithful/contract-fuzz/run_liveness_extend_claims.log`):
+  The cut map, with the registers and slots `scripts/liveness.py` reports live there:
 
   * label 17 (`I17`): `sp`, `s0`, `s1`, `s3` to `s6` (`St`, `s6` the claim), `s7` to `s11` (`Sv`); dead on purpose:
     `a3` to `a7` (written before their next read: `a3`, `a4` at labels 25 to 27, `a5` to `a7` counted live by the
@@ -27,8 +26,8 @@
     read: dead on purpose.
   * the saved slots `sp + 96` to `sp + 152` are `St`'s `pro` at every label.
 
-  The log is the pass's plain mode: this file writes registers `R .xN` and slots through `pro`, so the map above is
-  checked by hand.
+  The map is from `liveness.py`'s plain mode: this file writes registers `R .xN` and slots through `pro`, so the
+  map above is checked by hand.
 
   ## Main definitions
 

@@ -17,7 +17,7 @@ import Rv64mc.Proof.Keccak.VerifyLayer.ModelE
 namespace Rv64mc.Proof.Keccak.VerifyLayer
 
 open RiscvZkvm.Rv64 Lprog Lprog.RiscV LeanVM.Parameters LeanVM.Protocol.Verifier Rv64mc.Heap Rv64mc.Heap.Llff
-open Rv64mc.Proof.Shared Rv64mc.Proof.Keccak.Pending Rv64mc.Proof.Heap
+open Rv64mc.Proof.Shared Rv64mc.Proof.Keccak.CalleeContracts Rv64mc.Proof.Heap
 
 /-- **A drop site on an error path keeps `Base`** with the freed block off `bs`: from the allocator `g` in memory at
 `M` with `bs` and the entry's blocks in use, the site's `deallocate` result (`hd`) and the allocator and frame after

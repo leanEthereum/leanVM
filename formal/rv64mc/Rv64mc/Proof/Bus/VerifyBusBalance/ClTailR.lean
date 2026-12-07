@@ -1,7 +1,7 @@
 /-
   Rv64mc.Proof.Bus.VerifyBusBalance.ClTailR
 
-  **Part B25 of `verify_bus_balance`, composed** (wave B2): `Cl` at label 2293 from `Tm5`, the ghost of `Fin`
+  **Part B25 of `verify_bus_balance`, composed**: `Cl` at label 2293 from `Tm5`, the ghost of `Fin`
   discharged (the frame words below `sp + 0x308` that `Fin` names, outside the spills, and `Fin`'s blocks are
   `Fin`'s); and `b25`, labels 2208 to 2292 from `Fin` to `Cl`.
 

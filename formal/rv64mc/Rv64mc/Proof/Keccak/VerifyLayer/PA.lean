@@ -6,7 +6,7 @@
   copied from the static data; to the projected loop at `c = 0` (74), to `grind_check(3)` unchecked (549), or
   `next_scalars`' `Err` forwarded into the result's slot and the epilogue (1572). Cut in three: the prologue (labels
   0 to 19, to `P20`), the call (20 to 23, to `A24ok` or `A24err`), and the two continuations. The transcript is kept
-  by T's announced `TranscriptAtH.keep` (`TrKeepT`).
+  by `TranscriptAtH.keep` (`TrKeepT`).
 
   ## Main definitions
 
@@ -25,7 +25,7 @@ import Rv64mc.Proof.BytecodeNew.Front.Pro
 namespace Rv64mc.Proof.Keccak.VerifyLayer
 
 open RiscvZkvm.Rv64 Lprog Lprog.RiscV LeanVM.Parameters LeanVM.Protocol.Verifier Rv64mc.Heap Rv64mc.Heap.Llff
-open Rv64mc.Proof.Shared Rv64mc.Proof.Keccak.Pending Rv64mc.Proof.Heap
+open Rv64mc.Proof.Shared Rv64mc.Proof.Keccak.CalleeContracts Rv64mc.Proof.Heap
 
 /-- **The prologue's registers and slots**: the claim in `x19`, `step` in `x21`, the transcript in `x9`, the result
 in `x8`, `depth` at `0x208`, `log_steps` at `0x200`. -/
@@ -515,7 +515,7 @@ theorem a2ok2 (hTK : TrKeepT) : ∀ V L need r M, Ok V L need → A47 V r M →
   · rw [← hM']; simp only [Ent.sl]
     simp (disch := decide) only [MachineState.getMem_setMem_eq]
 
-/-- **V-A** (`GA`, labels 0 to 73, 333 to 336), from T's announced `TranscriptAtH.keep`. -/
+/-- **V-A** (`GA`, labels 0 to 73, 333 to 336), from `TranscriptAtH.keep` (`TrKeepT`). -/
 theorem gA_of (hTK : TrKeepT) : GA := fun V L need hO k74 k549 k1572 =>
   a0 hTK V L need hO fun r M h => a1 V L need r M hO h fun r' M' h' =>
     h'.elim (fun ho => a2ok1 hTK V L need r' M' hO ho (fun r2 M2 h2 => a2ok2 hTK V L need r2 M2 hO h2 k74) k549)

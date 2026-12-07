@@ -1,7 +1,7 @@
 /-
   Rv64mc.Proof.Shared.Contracts.Runtime
 
-  **Track T's frozen contracts of the `Vec` runtime** (`waves.md` 2.3, wave T3's functions, frozen in T2): two
+  **The contracts of the `Vec` runtime**: two
   `concat`s and `vec![o; n]` for `Option<E>`. Each allocates its result's buffer, one block of
   `alignSize (size * n)` bytes (none for `n = 0`: the code skips the allocation), and returns it, so each is a
   `ContractTH` (`alloc`) owning nothing: the live set grows by that block alone (`live' ~ bufs ++ live`), which is
@@ -11,11 +11,11 @@
   allocation (`sret`, the inputs' headers and elements) is `OffFree`: a free hole may be handed out.
 
   * `ConcatVecEC`: `[a, b].concat()` on two `Vec<E>`s (the image's code is specialized to two): `sret` in `a0`,
-    the two headers at `a1` and `a1 + 24`; the result `xs ++ ys`. Legacy `Spec/Runtime/ConcatVec.lean`.
+    the two headers at `a1` and `a1 + 24`; the result `xs ++ ys`.
   * `ConcatSliceEC`: `[&[E]]::concat`: `sret` in `a0`, the slices (`&[E]`, 16 bytes each) from `a1`, their count
-    in `a2`; the result the slices' elements in order. Legacy `Spec/Runtime/ConcatSlice.lean`.
+    in `a2`; the result the slices' elements in order.
   * `FromElemOptEC`: `vec![o; n]`: `sret` in `a0`, the element's address in `a1`, `n` in `a2`; the result `n`
-    copies of `o`. Legacy `Spec/Runtime/FromElemOpt.lean`.
+    copies of `o`.
 
   ## Main definitions
 
@@ -69,9 +69,9 @@ def ConcatVecEC (env : EnvH) (p : Lprog (Op Reg) Reg) (i need : Nat) : Prop :=
     (fun regs _ a => (regs .x10).toNat ≤ a.toNat ∧ a.toNat < (regs .x10).toNat + vecB)
     (fun regs m => allocP (concatBytes regs m)) (fun regs m => allocP (concatBytes regs m))
 
-/-- **The `&[E]` at `a` is `xs`**: F's `ESliceH` (`Contracts/Multilinear.lean`) of the pointer and length words the
+/-- **The `&[E]` at `a` is `xs`**: `ESliceH` (`Contracts/Multilinear.lean`) of the pointer and length words the
 slice holds (`Gen.Layouts.SliceE`): the length, the elements' limbs, and, when nonempty, the pointer 8-aligned, in a
-window and off the callee's stack. One slice predicate for the campaign. -/
+window and off the callee's stack. One slice predicate for every proof. -/
 def SliceEAt (env : EnvH) (sp : Word) (M : MachineState) (a : Word) (xs : List E) : Prop :=
   Contracts.ESliceH env sp (M.getMem (a + BitVec.ofNat 64 Gen.Layouts.SliceE.ptr))
     (M.getMem (a + BitVec.ofNat 64 sliceLen)) xs M

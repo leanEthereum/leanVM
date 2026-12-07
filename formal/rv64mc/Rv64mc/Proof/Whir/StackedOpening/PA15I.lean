@@ -3,11 +3,12 @@ import Rv64mc.Proof.Whir.StackedOpening.PA15L
 /-
   Rv64mc.Proof.Whir.StackedOpening.PA15I
 
-  **A15's interface** (labels 1466 to 1487, 1686 to 1718): the states where A15's segments meet, after each of the
-  final level's reads (`N1473`, `N1686` on `Ok`, `N1473e`, `N1484e`, `N1699e`, `N1714e` on `Err`; after the
-  queries and `merkle` on `Ok` the parts run on through their own states), the Model's rest after each read (`afterGr`, `afterQ` and their panics), the budget (`a15_budget`), and the
-  drops' state (`B15`: the level's frame, `rounds`, the subspace and `folded`) with its free (`b15_free`) and its
-  exits to `D1` and `D2` (`d1_of15`, `d2_of15`). Declarations live in the namespace `A15`.
+  **A15's interface** (labels 1466 to 1487, 1686 to 1718): the states where A15's segments meet, after each of the final
+  level's reads (`N1473`, `N1686` on `Ok`, `N1473e`, `N1484e`, `N1699e`, `N1714e` on `Err`; after the queries and
+  `merkle` on `Ok` the parts run on through their own states), the Model's rest after each read (`afterGr`, `afterQ` and
+  their panics), the budget (`a15_budget`), and the drops' state (`B15`: the level's frame, `rounds`, the subspace and
+  `folded`) with its free (`b15_free`) and its exits to `D1` and `D2` (`d1_of15`, `d2_of15`). Declarations live in the
+  namespace `A15`.
 
   ## Main definitions
 

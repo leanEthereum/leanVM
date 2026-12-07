@@ -1,7 +1,7 @@
 /-
   Rv64mc.Proof.Bus.FromElemForms.Inner
 
-  **`from_elem::<Vec<Form>>`'s inner loop** (wave B2), labels 101 to 57: row `r`'s buffer `C` filled with `k` empty
+  **`from_elem::<Vec<Form>>`'s inner loop**, labels 101 to 57: row `r`'s buffer `C` filled with `k` empty
   forms, the element's form `t` read for its length (`0`: no term), by `Total.loop` on the forms left.
 
   ## Main results
@@ -16,7 +16,7 @@ import Rv64mc.Proof.Bus.BusLayout.Loop1
 namespace Rv64mc.Proof.Bus.FromElemForms
 
 open RiscvZkvm.Rv64 Lprog Lprog.RiscV Rv64mc.Heap Rv64mc.Heap.Llff Rv64mc.Proof.Heap Rv64mc.Proof.Shared
-open Rv64mc.Proof.Bus.Pending
+open Rv64mc.Proof.Bus.CalleeContracts
 open LeanVM.Protocol.Verifier
 open Rv64mc.Gen.Alloc.Vec.SpecFromElem.VecForm.AsSpecFromElem.FromElemGlobal (Link tmpl)
 

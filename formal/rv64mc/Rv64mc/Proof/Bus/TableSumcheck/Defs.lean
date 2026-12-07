@@ -1,16 +1,16 @@
 /-
   Rv64mc.Proof.Bus.TableSumcheck.Defs
 
-  **The contract of `table_sumcheck`** (wave B2, frozen for B3), `tableSumcheckRust` (legacy
-  `Spec/Bus/TableSumcheck.lean`), `-> Result<Vec<(Vec<E>, Vec<E>)>, VerifierError>`. Its arguments, fifteen words: the
+  **The contract of `table_sumcheck`**, `tableSumcheckRust`,
+  `-> Result<Vec<(Vec<E>, Vec<E>)>, VerifierError>`. Its arguments, fifteen words: the
   result's slot (`a0`, 24 bytes, `Gen.Layouts.ResultTableEvaluations`), the slices `tables` (`a1`, `a2`),
   `table_log_heights` (`a3`, `a4`), `bus_forms` (`a5`, `a6`), `constraint_powers` (`a7`, `t3`), `form_powers`
   (`t4`, `t5`) and `equality_point`'s pointer (`t6`); on the stack at entry, `equality_point`'s length (word 0),
   `target`'s limbs (words 1, 2) and the transcript's address (word 3). It allocates `vec![None; n]` (`n` the largest
-  height), runs `sumcheck` (T's `SumcheckC`), reverses the challenges into a new buffer, builds the tables'
+  height), runs `sumcheck` (`SumcheckC`), reverses the challenges into a new buffer, builds the tables'
   weights (`16` bytes a table), then the rows (`Vec::with_capacity(tables.len())`; per table a copy of the point's
-  prefix and `next_scalars(width)`, T's `NextScalarsC`); where `checked`, the terminal over `Table::constraints`,
-  `Form::evaluate` (B1's `ConstraintsC`, `FormEvalC`) and `dot` (F's `DotC`). An `Err` of a callee, or a terminal
+  prefix and `next_scalars(width)`, `NextScalarsC`); where `checked`, the terminal over `Table::constraints`,
+  `Form::evaluate` (`ConstraintsC`, `FormEvalC`) and `dot` (`DotC`). An `Err` of a callee, or a terminal
   differing from the claim, frees everything and returns `Err`.
 
   **Its panics** (`TableSumcheckFail`): `sumcheck`'s (`sumcheckFail`), a row's `next_scalars`' (`nextScalarsFail`),
@@ -25,13 +25,13 @@
   `vec![None; n]`'s `capacity_overflow`.
 
   **`Pre`.** Nothing owned. The transcript `t` at word 3, owning `bs`, and the slot (24 bytes, written on every
-  exit), as a heap-using transcript method asks (T's `TranscSlotPre`, as `SumcheckC` and `NextScalarsC` ask it of
+  exit), as a heap-using transcript method asks (`TranscSlotPre`, as `SumcheckC` and `NextScalarsC` ask it of
   the same transcript): the transcript and its `Proof` off the free heap, the slot writable, 8-aligned, off the free
   heap and apart from both and from the proof's blocks. Every input slice kept by the call (`KeptH`: each lies
   inside a `Layout` buffer or a caller's vector, blocks in use): the tables' opcode words, the heights
-  (`UsizeSliceH`), the bus forms (`FormsAtH`, L's, each block in use and 8-aligned), the three `E` slices
+  (`UsizeSliceH`), the bus forms (`FormsAtH`, each block in use and 8-aligned), the three `E` slices
   (`ESliceH`). The tables and the bus forms also readable where they are placed (`ReadAtH`: on the caller's stack or
-  inside one block in use; review R1-1, `KeptH` alone places no byte in a window), and the four stack words below
+  inside one block in use; `KeptH` alone places no byte in a window), and the four stack words below
   the stack's top. Each input slice, each bus form's blocks, and the four stack words apart from the transcript
   (`Apart`, as `BusR`'s): `sumcheck` and `next_scalars` write it, and the code reads the inputs again after them.
 
@@ -46,14 +46,14 @@
   * `tableSumcheckP`, `TableSumcheckPre`, `TableSumcheckPost`, `TableSumcheckOut`, `TableSumcheckC`
 -/
 
-import Rv64mc.Proof.Bus.Pending
+import Rv64mc.Proof.Bus.CalleeContracts
 import Rv64mc.Proof.Shared.Repr.Bus
 import Rv64mc.Proof.Shared.Repr.Result
 import Rv64mc.Model.Bus
 
 namespace Rv64mc.Proof.Bus.TableSumcheck
 
-open RiscvZkvm.Rv64 Lprog Lprog.RiscV Rv64mc.Heap Rv64mc.Heap.Llff Rv64mc.Proof.Shared Rv64mc.Proof.Bus.Pending
+open RiscvZkvm.Rv64 Lprog Lprog.RiscV Rv64mc.Heap Rv64mc.Heap.Llff Rv64mc.Proof.Shared Rv64mc.Proof.Bus.CalleeContracts
 open Rv64mc.Proof.Shared.Contracts (ESliceH)
 open Rv64mc.Spec.Transcript (Apart)
 open LeanVM.Parameters LeanVM.Protocol.Verifier
@@ -193,7 +193,7 @@ def TableSumcheckPost (env : EnvH) (tables : List Model.TableRust) (heights : Li
           BitVec.ofNat 64 (Gen.Layouts.VecEVecE.byteSize * k) + BitVec.ofNat 64 Gen.Layouts.VecEVecE.f0 +
           BitVec.ofNat 64 Gen.Layouts.Vec.cap) =
             BitVec.ofNat 64 rows[k].1.length) ∧
-        -- the evaluations' capacity, `NextScalarsC`'s (`4cffacd71e`)
+        -- the evaluations' capacity, `NextScalarsC`'s
         (∀ k (h : k < rows.length), m'.getMem (m'.getMem (regs .x10 + BitVec.ofNat 64 Gen.Layouts.Vec.ptr) +
           BitVec.ofNat 64 (Gen.Layouts.VecEVecE.byteSize * k) + BitVec.ofNat 64 Gen.Layouts.VecEVecE.f1 +
           BitVec.ofNat 64 Gen.Layouts.Vec.cap) = BitVec.ofNat 64 (collectCap rows[k].2.length)) ∧
@@ -209,7 +209,7 @@ def TableSumcheckOut (regs : Reg → Word) (m : MachineState) (a : Word) : Prop 
   ((regs .x10).toNat ≤ a.toNat ∧ a.toNat < (regs .x10).toNat + Gen.Layouts.ResultTableEvaluations.byteSize) ∨
     ((trAddr regs m).toNat ≤ a.toNat ∧ a.toNat < (trAddr regs m).toNat + Gen.Layouts.Transcript.byteSize)
 
-/-- **The exact-stop contract of `table_sumcheck`** (owner B2/B3). -/
+/-- **The exact-stop contract of `table_sumcheck`**. -/
 def TableSumcheckC (env : EnvH) (p : Lprog (Op Reg) Reg) (i need : Nat) : Prop :=
   ∀ tables heights busForms cps fps eqp target t bs, ContractXTH env p i need
     (TableSumcheckPre env tables heights busForms cps fps eqp target t bs)

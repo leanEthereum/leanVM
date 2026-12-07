@@ -20,8 +20,8 @@
   `s + 16` bytes at `b` brings an allocation of `s` down to
   `b` (`alloc_le_region`); three cases on the current copy's address then place `starts` and the next copy.
 
-  The worst case measured from adversarial entry states is `τ + 2056 + 2S`; this module proves the weaker
-  `τ + 2072 + 3S`, which needs no knowledge of which hole `starts` spoils. The `2S` form is open.
+  This module proves `τ + 2072 + 3S`, which needs no knowledge of which hole `starts` spoils; the tighter
+  `τ + 2056 + 2S` is open.
 
   ## Main definitions
 

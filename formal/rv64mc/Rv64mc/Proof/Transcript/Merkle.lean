@@ -2,7 +2,7 @@
   Rv64mc.Proof.Transcript.Merkle
 
   **`verifier::transcript::Transcript::merkle` keeps its contract** (`MerkleC`, `Shared/Contracts/Merkle.lean`) on
-  any program holding its faithful template (376 instructions, a frame of `0x180` bytes), from the contracts of
+  any program holding its template (376 instructions, a frame of `0x180` bytes), from the contracts of
   `allocate_first_fit` (`AffSpecT`), `memcpy`, `keccak_hash`, `HoleList::deallocate` (`DeallocSpecTC`), `halt`,
   `memset`, `keccak_f`, `memcmp` and `__rust_alloc` (`RustAllocSpecT`). One call (`run`): the entry to `PathAt 0`,
   `Coll` or `Ret` (`entry_ok`); the path loop by strong induction on the paths left, each the leaf (`leaf_ok`), the

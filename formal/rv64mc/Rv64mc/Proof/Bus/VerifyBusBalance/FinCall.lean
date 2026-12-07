@@ -1,7 +1,7 @@
 /-
   Rv64mc.Proof.Bus.VerifyBusBalance.FinCall
 
-  **Part B24 of `verify_bus_balance`, its first run** (wave B2), labels 2121 to 2138 with the `Err` tail 2197 to
+  **Part B24 of `verify_bus_balance`, its first run**, labels 2121 to 2138 with the `Err` tail 2197 to
   2201: from `Mem`, the point's length checked against `log_memory` and `log_bytecode` (never short: the point has
   `busDepth l` coordinates, at least both, so the edges to 3538 and 3544 are refuted), the tree values' pointer and
   length spilled, and `memory = next_scalars(2)`: its `Ok` to `N1` at 2139, its `Err` (the stream exhausted) written

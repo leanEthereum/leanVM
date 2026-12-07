@@ -1,7 +1,7 @@
 /-
   Rv64mc.Proof.Hash.KeccakHash.Defs
 
-  The cut points of `keccak_hash(out, data, n)`'s proof on the faithful image
+  The cut points of `keccak_hash(out, data, n)`'s proof on the image
   (`Rv64mc.Gen.Verifier.Hash.KeccakHash`, 665 instructions at `0x8001ca64`, a frame of `0x1f0` bytes, `xor_block`
   inlined). Label `N` is the instruction at `0x8001ca64 + 4N`, the executor's program counter `2N`. `top` is the
   entry's stack pointer, `sp = top - 0x1f0` the function's; `out`, `data`, `n` the entry's `a0`, `a1`, `a2`, the

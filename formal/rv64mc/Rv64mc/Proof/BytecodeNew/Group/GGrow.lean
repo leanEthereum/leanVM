@@ -71,7 +71,7 @@ theorem growLive_perm {a x : Hole} {mb : Option Hole} {rest : List Hole} {cap pt
     have h1 : (a :: o :: rest).Perm (o :: (a :: o :: rest).erase o) := List.perm_cons_erase (by simp)
     exact List.Perm.cons_inv (h1.symm.trans (List.Perm.swap o a rest))
 
--- measured 791k (`#count_heartbeats`, `Elab.async false`): one executor run through a `grow_one` call, two paths
+-- one executor run through a `grow_one` call, two paths
 set_option maxHeartbeats 1200000 in
 set_option rv_sym.heap true in
 /-- **`members.push`'s growth** (labels 552 to 557): where `members` is full, `grow_one` to `newCap` (the trace's
@@ -388,7 +388,7 @@ theorem growLive16_perm {a x o : Hole} {mb : List Hole} {pbs₀ E : List Hole} {
   exact (List.Perm.swap a x _).trans (List.Perm.cons a (by simpa [List.append_assoc] using
     (@List.perm_middle _ x (mb ++ pbs₀) E).symm))
 
--- measured 499k (`#count_heartbeats`, `Elab.async false`): one executor run through a `grow_one` call
+-- one executor run through a `grow_one` call
 set_option maxHeartbeats 750000 in
 set_option rv_sym.heap true in
 /-- **A full position vector's growth** (labels 558 to 561): `grow_one` on the last group's `Vec<u16>` header inside

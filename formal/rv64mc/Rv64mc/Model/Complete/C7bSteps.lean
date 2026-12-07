@@ -3,7 +3,7 @@ module
 public import Rv64mc.Model.Complete.Goals
 
 /-!
-# Completeness, track C: a WHIR level's steps
+# Completeness, step 7b: a WHIR level's steps
 
 The steps of `whirLevelsRust` that `Model.Whir` proves only one way (`SimR`, `SimRoots`), proved
 the other way (`Comp`, `CompRoots`): the fold rounds, a Merkle opening (`TM.merkle` returns

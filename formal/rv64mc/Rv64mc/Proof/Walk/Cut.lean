@@ -1,12 +1,10 @@
 /-
   Rv64mc.Proof.Walk.Cut
 
-  **The cut predicates of `verifier::walk`** (`Rv64mc.Gen.Verifier.Walk`, 1,345 instructions;
-  `notes/maps/walk.md`, section 5), in order from the entry, for the parts wave E1 proves. Label `N` is
-  instruction `N`, at `0x800077e4 + 4N`. Throughout, `R0` and `m0` are the entry's registers and memory, `live0` its
-  live set and `τ0` its top; `sp = R0 .x2 - 0x620` (`spOf`) is the function's stack pointer, the transcript lives at
-  `sp + 0xf8` (`tA`). Each cut is a structure whose fields are the conjuncts the Python twin
-  (`campaign/faithful/contract-fuzz/contracts/walk_cuts.py`, `CUTS`) checks one by one, under the same names.
+  **The cut predicates of `verifier::walk`** (`Rv64mc.Gen.Verifier.Walk`, 1,345 instructions), in order from the entry,
+  for the parts `Walk/Parts.lean` states. Label `N` is instruction `N`, at `0x800077e4 + 4N`. Throughout, `R0` and `m0`
+  are the entry's registers and memory, `live0` its live set and `τ0` its top; `sp = R0 .x2 - 0x620` (`spOf`) is the
+  function's stack pointer, the transcript lives at `sp + 0xf8` (`tA`). Each cut is a structure, one field per conjunct.
 
   **What every cut carries.**
   * The frame (`Fr`): the entry's precondition, `sp`, the write set since the entry (`FrameW` of `WalkC`'s
@@ -15,7 +13,7 @@
   * The Model's run so far (`model`): the result of each step passed, as run equalities from `walkT0` in program
     order, each the `some` a callee's post or a check on the path gives (so a part reads it off its own calls).
   * The transcript (`transcript`): `TranscriptAtH` at `tA` of the Model's state, the proof's blocks `pbs`.
-  * The live values the rest reads, in registers and frame slots (section 2 of the map), with each buffer's
+  * The live values the rest reads, in registers and frame slots, with each buffer's
     capacity, pointer and length words, and the blocks they own.
   * The heap (`HeapAt`): the live set the entry's and the blocks the cut names, up to order, the allocator in memory,
     and (`budget`, which only `BoolVerdict` needs) `τ + walkOwnP ≤ τ0 + spentTo j + own`: the top within the drifts

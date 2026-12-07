@@ -1,7 +1,7 @@
 /-
   Rv64mc.Proof.Bus.VerifyBusBalance.ChkdPartFree
 
-  **Labels 2436 to 2446 of `verify_bus_balance`** (wave B2, part B28): from `K2` where the product is the claim, the
+  **Labels 2436 to 2446 of `verify_bus_balance`** (part B28): from `K2` where the product is the claim, the
   kernel freed (one inlined `deallocate`, skipped at capacity `0`), to `K3` at 2447.
 
   ## Main definitions

@@ -1,7 +1,7 @@
 /-
   Rv64mc.Proof.Bus.FromElemForms.Outer
 
-  **`from_elem::<Vec<Form>>`'s outer loop's head** (wave B2), labels 67 to 101: row `r`'s buffer, `24 k` bytes by the
+  **`from_elem::<Vec<Form>>`'s outer loop's head**, labels 67 to 101: row `r`'s buffer, `24 k` bytes by the
   inlined `allocate_first_fit` into `sp + 0x70` (`halt` on `Err`, ruled out where there is `Room`), `used` raised,
   then to the inner loop's head with no form written (`C101 r C 0`).
 
@@ -16,7 +16,7 @@ import Rv64mc.Proof.Layout.FormLemmas
 namespace Rv64mc.Proof.Bus.FromElemForms
 
 open RiscvZkvm.Rv64 Lprog Lprog.RiscV Rv64mc.Heap Rv64mc.Heap.Llff Rv64mc.Proof.Heap Rv64mc.Proof.Shared
-open Rv64mc.Proof.Bus.Pending
+open Rv64mc.Proof.Bus.CalleeContracts
 open LeanVM.Protocol.Verifier
 open Rv64mc.Proof.Alloc.AllocateFirstFit (AffSpecT)
 open Rv64mc.Proof.Auto (AllocAtS AllocNew AffNew AffErr allocFacts)

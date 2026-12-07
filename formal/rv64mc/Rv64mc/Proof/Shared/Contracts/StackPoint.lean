@@ -1,8 +1,8 @@
 /-
   Rv64mc.Proof.Shared.Contracts.StackPoint
 
-  **Track F's contract of `Placement::stack_point(&self, point, stack_log) -> Vec<E>`** (wave F3, draft until the
-  review of F3's statements), in the total `alloc` shape (`ContractTH`, `WFcommon.md` sections 2 to 4), over the
+  **The contract of `Placement::stack_point(&self, point, stack_log) -> Vec<E>`**, in the total `alloc` shape
+  (`ContractTH`), over the
   representations of `Shared/Repr/Multilinear.lean` and the slice predicate `ESliceH`.
 
   The code (`Gen.Verifier.Multilinear.Placement.StackPoint`, 95 instructions): `d = stack_log - variables`
@@ -64,7 +64,8 @@ def StackPointPost (env : EnvH) (pl : Model.PlacementRust) (pt : List E) (stackL
 /-- **`Placement::stack_point(&self, point, stack_log)`**, total, for every placement, point and `stack_log`:
 `Model.PlacementRust.stackPoint`, `ContractTH` in the `alloc` shape at peak and drift
 `stackPointP point.len() (stack_log - variables)`; it writes its stack, the slot, the allocator's static and the heap
-outside the blocks in use, and stops only without `Room`. The owner's theorem: `Multilinear.StackPoint.total_image`. -/
+outside the blocks in use, and stops only without `Room`. Proved at the image by
+`Multilinear.StackPoint.total_image`. -/
 def StackPointC (env : EnvH) (p : Lprog (Op Reg) Reg) (i need : Nat) : Prop :=
   ∀ pl pt stackLog, ContractTH env p i need (StackPointPre env pl pt stackLog) (StackPointPost env pl pt stackLog)
     (SlotOut Gen.Layouts.Vec.byteSize) (fun _ _ => stackPointP pt.length (stackLog - pl.variableCount))

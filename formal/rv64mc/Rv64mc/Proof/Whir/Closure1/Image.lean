@@ -1,7 +1,7 @@
 /-
   Rv64mc.Proof.Whir.Closure1.Image
 
-  **Closure 1 at the faithful image**: its function in `liftProg Gen.fns` is the template at the image's link
+  **Closure 1 at the image**: its function in `liftProg Gen.fns` is the template at the image's link
   (`tmpl_eq`, `wf`), so `total` applies with every part proved (`b1_proof`, `b2_proof`, `b3_proof`) and every callee
   at the image, at the deepest callee's need `n = 464` (`RingWeight::evaluate`'s).
 
@@ -30,7 +30,7 @@ namespace Rv64mc.Proof.Whir.Closure1
 
 open MachineChecked.RiscV.Lift
 
-/-- **Closure 1 of the faithful image meets `Closure1C`**, on the image's allocator, with the class masks `0x8888…`
+/-- **Closure 1 of the image meets `Closure1C`**, on the image's allocator, with the class masks `0x8888…`
 at `0xa0000348` and `0xaaaa…` at `0xa00003e0` in `env.data`, at every stack need from the generated `656`. -/
 theorem total_image {env : EnvH} {need : Nat} (hae : env.alloc = AllocEnv.image)
     (hd : (0xa0000348#64, 0x8888888888888888#64) ∈ env.data)

@@ -1,7 +1,7 @@
 /-
   Rv64mc.Core.HoldsT
 
-  The total contract every function of the image is to be proved to satisfy: `Holds`
+  The total contract every function of the image is proved to satisfy: `Holds`
   (`Core/Holds.lean`) with machine-checked's partial `Isa.Contract` replaced by the total
   `Isa.TContract` (`Total/Contract.lean`), at the statement's machine rather than SP1's.
 
@@ -20,16 +20,13 @@
     failure, a panic). Its precondition adds `Windows`, where the windows lie relative to the
     stack, the heap, `NEXT`, the static data and the code, and that `NEXT` and the static data
     words are 8-byte aligned, which a total proof needs to discharge `WinOk` and SP1's checks
-    (`Windows.stack`, `stackObj`, `heap`, `heapObj`, `nextAddr`, `data`, `dataSub`, `noCodeAt`);
-    its postcondition adds that the code map is kept, so that a caller has `Windows` again after
-    the call (`Windows.after`). A partial `Holds` needs neither: there, an access outside the
+    (`Windows.noCodeAt`); its postcondition adds that the code map is kept, so that a caller has
+    `Windows` again after the call (`Windows.after`). A partial `Holds` needs neither: there, an access outside the
     windows is a stop, which is safe. `Windows` covers what a function owns; a pointer it is
     passed needs its window and alignment facts in the function's `Pre`.
 
-  A call through it is `HoldsT.call`. `WinOk` holds at every state that is not at an operation
-  (`WinOk.of_ne`), at a register write (`WinOk.of_set`), and at a load or store whose address is
-  in a window (`WinOk.of_opn`). `Final/HoldsTWitness.lean` proves a function that stores to and
-  loads from its frame total, so `HoldsT` is satisfiable by one that touches memory.
+  `WinOk` holds at every state that is not at an operation (`WinOk.of_ne`), at a register write
+  (`WinOk.of_set`), and at a load or store whose address is in a window (`WinOk.of_opn`).
 
   ## Main definitions
 
@@ -37,10 +34,8 @@
 
   ## Main results
 
-  * `HoldsT.call`, `HoldsT.mono_need`, `HoldsT.mono_stop`
-  * `WinOk.of_ne`, `WinOk.of_opn`, `WinOk.of_set`, `WinOk.nil`
-  * `inWindow_iff`, `Windows.stack`, `stackObj`, `heap`, `heapObj`, `nextAddr`, `data`, `dataSub`, `noCodeAt`,
-    `callee`, `after`
+  * `WinOk.of_ne`, `WinOk.of_opn`, `WinOk.of_set`
+  * `inWindow_iff`, `Windows.noCodeAt`, `Windows.callee`, `Windows.after`
 -/
 
 import Rv64mc.Core.Holds
@@ -105,7 +100,7 @@ theorem inWindow_iff {a : Word} {w : Nat} : inWindow a w = true ↔
   simp only [inWindow, Bool.or_eq_true, Bool.and_eq_true, decide_eq_true_eq]
 
 /-- **Where the windows lie**, as a total contract assumes at entry with stack top `top`. Its facts about `env` are
-    constant: the concrete image discharges them by kernel checks (`Final/EndT.lean`). -/
+    constant: the concrete image discharges them by kernel checks. -/
 structure Windows (env : Env) (top : Word) (m : MachineState) : Prop where
   /-- The stack top at most the stack window's end. -/
   top_le : top.toNat ≤ 0xc0000000

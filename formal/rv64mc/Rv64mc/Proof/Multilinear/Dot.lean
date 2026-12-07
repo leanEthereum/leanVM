@@ -2,7 +2,7 @@
   Rv64mc.Proof.Multilinear.Dot
 
   **`verifier::multilinear::dot` meets `DotC`** over any program holding its template, from `clmul`'s `ClmulC` and
-  `assert_failed`'s `AbortsH`; and at the faithful image (`total_image`).
+  `assert_failed`'s `AbortsH`; and at the image (`total_image`).
 
   Unequal lengths reach `assert_failed` (the stop, where `Model.dotRust` is `none`); empty slices return zero. The
   loop walks both slices forward (`Total.loop` on the pairs left), its invariant `Inv` the sum over the first `j`
@@ -206,8 +206,8 @@ theorem total {env : EnvH} {p : Lprog (Op Reg) Reg} {i need needC needA : Nat} {
   · simp only [MachineState.code_setMem]
 
 open MachineChecked.RiscV.Lift in
-/-- **`dot` of the faithful image meets `DotC`**, for every `need` at least its own (`Gen.Needs`' 288), given
-`clmul`'s class mask in `env.data` and `assert_failed`'s `AbortsH` (track T's panic stub). -/
+/-- **`dot` of the image meets `DotC`**, for every `need` at least its own (`Gen.Needs`' 288), given
+`clmul`'s class mask in `env.data` and `assert_failed`'s `AbortsH` (its panic stub's). -/
 theorem total_image (env : EnvH) (hd : (0xa0000348#64, 0x8888888888888888#64) ∈ env.data)
     {need : Nat} (hn : 288 ≤ need) :
     DotC env (liftProg Gen.fns) Gen.Idx.Verifier.Multilinear.Dot need :=

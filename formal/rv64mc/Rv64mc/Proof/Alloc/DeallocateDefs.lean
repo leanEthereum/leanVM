@@ -1,12 +1,12 @@
 /-
   Rv64mc.Proof.Alloc.DeallocateDefs
 
-  The contract of `linked_list_allocator`'s `HoleList::deallocate` on the faithful image, corrected:
-  `Hyps.DeallocSpecT` with one more conjunct in the precondition, the freed block at `bottom` or at least a header
-  above it (`DeallocPreC`). Without it the contract is false (`DeallocateCex.deallocSpecT_false`): a block at
-  `bottom + 8` in front of the first hole makes `try_insert_back` merge it down to `bottom` but leave its cursor at the
-  block, so the code merges from a node the model does not have. Under `Canon` no block starts at `bottom + 8`
-  (`Canon.addr_ne`), so the drop sites' precondition still follows from `AllocAt` (`deallocPreC_of_allocAt`).
+  The contract of `linked_list_allocator`'s `HoleList::deallocate` on the image (`DeallocSpecTC`): `Hyps.lean`'s
+  `DeallocPre` with one more conjunct, the freed block at `bottom` or at least a header above it (`DeallocPreC`).
+  Without it the contract would be false: a block at `bottom + 8` in front of the first hole makes `try_insert_back`
+  merge it down to `bottom` but leave its cursor at the block, so the code merges from a node the model does not have.
+  Under `Canon` no block starts at `bottom + 8` (`Canon.addr_ne`), so the drop sites' precondition still follows from
+  `AllocAt` (`deallocPreC_of_allocAt`).
 
   ## Main definitions
 
@@ -14,7 +14,7 @@
 
   ## Main results
 
-  * `deallocPreC_of_allocAt`: the corrected precondition at a drop site's free of an owned block
+  * `deallocPreC_of_allocAt`: the guarded precondition at a drop site's free of an owned block
 -/
 
 import Rv64mc.Proof.Alloc.Hyps
@@ -23,16 +23,16 @@ namespace Rv64mc.Proof.Alloc.Deallocate
 
 open RiscvZkvm.Rv64 Lprog Lprog.RiscV Rv64mc.Heap Rv64mc.Heap.Llff Rv64mc.Proof.Alloc.Hyps
 
-/-- **`deallocate`'s corrected precondition**: `DeallocPre`, and the freed block at `bottom` or at least a header
+/-- **`deallocate`'s guarded precondition**: `DeallocPre`, and the freed block at `bottom` or at least a header
 above it, where `check_merge_bottom` keeps the node's address. -/
 def DeallocPreC (env : EnvH) (l : HoleList) (regs : Reg → Word) (m : MachineState) : Prop :=
   DeallocPre env l regs m ∧ ((regs .x11).toNat = l.bottom ∨ l.bottom + 16 ≤ (regs .x11).toNat)
 
-/-- **The corrected total contract of `HoleList::deallocate`**: `DeallocSpecT` from `DeallocPreC`. -/
+/-- **The total contract of `HoleList::deallocate`**, from `DeallocPreC`. -/
 def DeallocSpecTC (env : EnvH) (p : Lprog (Op Reg) Reg) (i need : Nat) : Prop :=
   ∀ l, HoldsTH env p i need (DeallocPreC env l) (DeallocPost l) (DeallocW env l) (DeallocStop l)
 
-/-- **The corrected precondition at a drop site's free** of a block in use: no block in use starts 8 bytes above
+/-- **The guarded precondition at a drop site's free** of a block in use: no block in use starts 8 bytes above
 `bottom`. -/
 theorem deallocPreC_of_allocAt {env : EnvH} {m : MachineState} {h : LHeap} {live : List Hole} {b : Hole}
     {regs : Reg → Word} (hae : env.alloc = AllocEnv.image) (hat : AllocAt env.alloc m h live) (hb : b ∈ live)

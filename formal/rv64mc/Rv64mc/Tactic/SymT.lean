@@ -284,7 +284,8 @@ partial def closeSideT (g : MVarId) (split : Bool := false) : MetaM (List MVarId
         if let some p ← winProof l.appFn!.appArg! n then
           g.assign p
           return []
-  if let .forallE _ _ (.forallE _ _ (.forallE _ _ (.forallE _ _ (.forallE _ _ (.forallE _ acc _ _) _) _) _) _) _ := ty then
+  if let .forallE _ _ (.forallE _ _ (.forallE _ _ (.forallE _ _ (.forallE _ _ (.forallE _ acc _ _) _) _) _) _) _ :=
+      ty then
     if acc.isAppOf ``Lprog.Isa.accept then return ← closeStop g
   closeSideSafe g split
 

@@ -5,18 +5,17 @@
   so that a caller can state "the transcript at `a` is the mirror's state `t`" before a call and read the mirror's
   next state after it.
 
-  * `SpongeAt m a r`: the sponge at `a` is `r` (`Layouts.Sponge`): its `25` lanes, the `n_pending` waiting scalars
+  * `SpongeAt m a r`: the sponge at `a` is `r` (`Gen.Layouts.Sponge`): its `25` lanes, the `n_pending` waiting scalars
     (each an `(E, u64)` slot: the `E`'s limbs, then the tag), the count, and the ground challenge (`Option<E>`).
     Slots past `n_pending` are not read, so they are left free.
   * `ProofAt env m q pf`: the `Proof` at `q` is `pf`, its stream a `Vec<E>` of `pf.stream`'s limbs and its openings
     a `Vec<Vec<MerklePath>>` of `MerklePathRust.ofOpening`'s, every object they point to allocated before (`Live`),
     so that every call keeps it (`ProofAt.keep`). The `Proof` itself may be anywhere (`main` keeps it in its frame):
     a caller says why a call keeps its `48` bytes.
-  * `TranscriptAt env m a t`: the transcript at `a` is `t` (`Layouts.Transcript`): its sponge, the proof it points
+  * `TranscriptAt env m a t`: the transcript at `a` is `t` (`Gen.Layouts.Transcript`): its sponge, the proof it points
     to, the two offsets and the `checked` byte. The ghost roots of `TState` are in no memory.
 
-  Each has its `keep` lemma, and `TranscriptAt.frameF` keeps a transcript in a caller's frame across a call that
-  writes nothing beyond its stack and its allocations.
+  Each has its `keep` lemma, through a call that keeps the heap below `NEXT` (`HeapKept`).
 -/
 
 import Rv64mc.Core.Repr
@@ -40,7 +39,8 @@ abbrev pendingTag : Nat := Gen.Layouts.E.byteSize
 /-- **The `Option<E>` at `a` is `o`**: its tag, and for `Some` the `E`'s limbs. -/
 def OptionEAt (m : MachineState) (a : Word) : Option E → Prop
   | none => m.getMem (a + BitVec.ofNat 64 Gen.Layouts.OptionE.tagOffset) = BitVec.ofNat 64 Gen.Layouts.OptionE.None.tag
-  | some e => m.getMem (a + BitVec.ofNat 64 Gen.Layouts.OptionE.tagOffset) = BitVec.ofNat 64 Gen.Layouts.OptionE.Some.tag ∧
+  | some e =>
+    m.getMem (a + BitVec.ofNat 64 Gen.Layouts.OptionE.tagOffset) = BitVec.ofNat 64 Gen.Layouts.OptionE.Some.tag ∧
       EAt m (a + BitVec.ofNat 64 Gen.Layouts.OptionE.Some.f0) (Model.limbs e)
 
 /-- **The waiting scalars `ps` from `a`**, slot `k` at `a + 24 k`. -/
@@ -48,7 +48,7 @@ def PendingAt (m : MachineState) (a : Word) (ps : List (E × BitVec 64)) : Prop 
   ∀ k (h : k < ps.length), EAt m (a + BitVec.ofNat 64 (pendingSlot * k)) (Model.limbs ps[k].1) ∧
     m.getMem (a + BitVec.ofNat 64 (pendingSlot * k + pendingTag)) = ps[k].2
 
-/-- **The sponge at `a` is `r`**, at a doubleword boundary (`Layouts.Sponge.byteAlign`). A structure, so that
+/-- **The sponge at `a` is `r`**, at a doubleword boundary (`Gen.Layouts.Sponge.byteAlign`). A structure, so that
     `rv_auto` keeps it whole. -/
 structure SpongeAt (m : MachineState) (a : Word) (r : Model.SpongeRust) : Prop where
   aligned : a.toNat % Gen.Layouts.Sponge.byteAlign = 0
@@ -121,7 +121,8 @@ structure TranscriptAt (env : Env) (m : MachineState) (a : Word) (t : Model.TSta
     (`none`) whose error's tag is not `Result<(), VerifierError>`'s `Ok` niche, so that a caller passing the error
     on returns an `Err`. -/
 def ResultEAt (m : MachineState) (a : Word) : Option E → Prop
-  | some v => m.getMem (a + BitVec.ofNat 64 Gen.Layouts.ResultE.tagOffset) = BitVec.ofNat 64 Gen.Layouts.ResultE.Ok.tag ∧
+  | some v =>
+    m.getMem (a + BitVec.ofNat 64 Gen.Layouts.ResultE.tagOffset) = BitVec.ofNat 64 Gen.Layouts.ResultE.Ok.tag ∧
       EAt m (a + BitVec.ofNat 64 Gen.Layouts.ResultE.Ok.f0) (Model.limbs v)
   | none => m.getMem (a + BitVec.ofNat 64 Gen.Layouts.ResultE.tagOffset) = BitVec.ofNat 64 Gen.Layouts.ResultE.Err.tag ∧
       m.getMem (a + BitVec.ofNat 64 Gen.Layouts.ResultE.Err.f0) ≠ BitVec.ofNat 64 Gen.Layouts.ResultUnit.Ok.tag
@@ -199,7 +200,9 @@ theorem PathAt.keep (h : HeapKept env m m') {a : Word} {o : Opening} (hp : PathA
   obtain ⟨h1, h2, h3⟩ := hp
   refine ⟨h1.keep h (live_sub hl (by decide)) fun ptr hl' hw => keepWords h hw hl', h2.keep h
     (live_sub hl (by decide)) fun ptr hl' hw k hk => keepDigest h (hw k hk) (ArrayAt.live_elem hl' hk), ?_⟩
-  rw [h.2 _ (by have := live_sub (k := Gen.Layouts.MerklePath.leaf_index) (j := 8) hl (by decide); unfold Env.Live at this; omega)]
+  rw [h.2 _ (by
+    have := live_sub (k := Gen.Layouts.MerklePath.leaf_index) (j := 8) hl (by decide)
+    unfold Env.Live at this; omega)]
   exact h3
 
 theorem PhaseAt.keep (h : HeapKept env m m') {a : Word} {phase : List Opening} (hp : PhaseAt env m a phase)
@@ -234,7 +237,8 @@ theorem SpongeAt.keep {a : Word} {r : Model.SpongeRust} (hs : SpongeAt m a r)
     rw [BitVec.add_assoc]; congr 1; apply BitVec.eq_of_toNat_eq; simp
   obtain ⟨hal, hi, hst, hp, hn, hg⟩ := hs
   simp only [PendingAt, EAt, pendingSlot, pendingTag, Gen.Layouts.Sponge.state, Gen.Layouts.Sponge.pending,
-    Gen.Layouts.Sponge.n_pending, Gen.Layouts.Sponge.ground, Gen.Layouts.E.c0, Gen.Layouts.E.c1, Gen.Layouts.E.byteSize] at hst hp hn hg
+    Gen.Layouts.Sponge.n_pending, Gen.Layouts.Sponge.ground, Gen.Layouts.E.c0, Gen.Layouts.E.c1,
+    Gen.Layouts.E.byteSize] at hst hp hn hg
   refine ⟨hal, hi, ⟨hst.1, fun k hk' => ?_⟩, fun k hk' => ?_, ?_, ?_⟩
   · have := hi.1; simp only [Gen.Layouts.Sponge.state]; rw [add, get _ (by omega), ← add]; exact hst.2 k hk'
   · have hk4 : k < 4 := by have := hi.2.2; simp at hk'; omega
@@ -255,8 +259,8 @@ theorem SpongeAt.keep {a : Word} {r : Model.SpongeRust} (hs : SpongeAt m a r)
     | some e =>
       rw [hr] at hg
       simp only [Gen.Layouts.Sponge.ground]
-      simp only [OptionEAt, EAt, Gen.Layouts.OptionE.tagOffset, Gen.Layouts.OptionE.Some.f0, Gen.Layouts.OptionE.Some.tag,
-        Gen.Layouts.E.c0, Gen.Layouts.E.c1, BitVec.add_zero] at hg ⊢
+      simp only [OptionEAt, EAt, Gen.Layouts.OptionE.tagOffset, Gen.Layouts.OptionE.Some.f0,
+        Gen.Layouts.OptionE.Some.tag, Gen.Layouts.E.c0, Gen.Layouts.E.c1, BitVec.add_zero] at hg ⊢
       refine ⟨by rw [show a = a + BitVec.ofNat 64 0 by simp, get _ (by decide)]; simpa using hg.1,
         by rw [get _ (by decide)]; exact hg.2.1, by rw [add, get _ (by decide), ← add]; exact hg.2.2⟩
 

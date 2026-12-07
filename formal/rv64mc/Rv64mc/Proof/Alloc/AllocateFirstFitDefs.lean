@@ -1,7 +1,7 @@
 /-
   Rv64mc.Proof.Alloc.AllocateFirstFitDefs
 
-  The contract of `linked_list_allocator`'s `HoleList::allocate_first_fit` on the faithful image
+  The contract of `linked_list_allocator`'s `HoleList::allocate_first_fit` on the image
   (`Rv64mc.Gen.LinkedListAllocator.Hole.HoleList.AllocateFirstFit`, 79 instructions, a leaf), against the model's
   `firstFit` (`Heap/Llff.lean`) and the headers in memory (`HolesAt`, with `Hole`'s `size` at 0 and `next` at 8, the
   offsets the code uses).

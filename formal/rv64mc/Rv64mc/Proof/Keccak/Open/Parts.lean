@@ -1,13 +1,13 @@
 /-
   Rv64mc.Proof.Keccak.Open.Parts
 
-  **`keccak::open`'s parts as statements, and their composition** (C1's discipline: each part a `def …Goal : Prop`,
-  proved later as a theorem of that type by its own agent; `total_of_parts` proves `OpenC` from them). Each goal runs
+  **`keccak::open`'s parts as statements, and their composition** (each part a `def …Goal : Prop`,
+  proved elsewhere as a theorem of that type; `total_of_parts` proves `OpenC` from them). Each goal runs
   from one cut predicate of `Open/Cuts.lean` to the next, in the continuation form of the drops' and
   `Bytecode::new`'s proofs: from the cut's state at its pc, given a continuation from each state it may reach, the
   run is total.
 
-  | goal | labels | map's parts | calls |
+  | goal | labels | parts | calls |
   | --- | --- | --- | --- |
   | `EntryGoal` | 0 to 65 | O-A | `allocate_first_fit`, `halt` |
   | `FillGoal` | 65 to 65 or 69 | O-fill | |
@@ -20,8 +20,8 @@
   | `OkGoal` | 1811 to the return | O-G | `memcpy`, `deallocate` twice |
   | `ErrGoal` | 1851 to the return | O12 | `deallocate` |
 
-  `LaneGoal` and `InnerGoal` cover 790 and 614 straight-line instructions: their proofs cut them further at the
-  map's labels (540, 683, 808, 932, 1061; 1320, 1458, 1581, 1703), naming the intermediate masked-product sums there.
+  `LaneGoal` and `InnerGoal` cover 790 and 614 straight-line instructions: their proofs cut them further at
+  labels (540, 683, 808, 932, 1061; 1320, 1458, 1581, 1703), naming the intermediate masked-product sums there.
 
   ## Main definitions
 
@@ -46,7 +46,7 @@ import Rv64mc.Proof.Keccak.LinearTranspose.Defs
 namespace Rv64mc.Proof.Keccak.Open
 
 open RiscvZkvm.Rv64 Lprog Lprog.RiscV LeanVM.Parameters LeanVM.Protocol.Verifier Rv64mc.Heap Rv64mc.Heap.Llff
-open Rv64mc.Proof.Shared Rv64mc.Proof.Keccak.Pending Rv64mc.Proof.Alloc.Hyps
+open Rv64mc.Proof.Shared Rv64mc.Proof.Keccak.CalleeContracts Rv64mc.Proof.Alloc.Hyps
 open Rv64mc.Proof.Alloc.AllocateFirstFit (AffSpecT)
 open Rv64mc.Proof.Alloc.Deallocate (DeallocSpecTC)
 open Rv64mc.Gen.Verifier.Keccak.Open (Link tmpl)
@@ -83,7 +83,7 @@ abbrev AtO (p : Lprog (Op Reg) Reg) (i : Nat) (Q : State rvIsa → Prop) (ret to
     (pc : Nat) (r : Reg → Word) (M : MachineState) : Prop :=
   rvIsa.Total p stmtCtx (WinOk p) Q ⟨⟨i, pc, ret, top⟩ :: rest, r, M⟩
 
-/-- **The stop continuation** `OpenC` gives, T's exact stop: `a0 = 2`, without `Room` at `openP` or at
+/-- **The stop continuation** `OpenC` gives, the exact stop: `a0 = 2`, without `Room` at `openP` or at
 `sumcheck`'s panic (`openFail`). -/
 def Stops (X : Ctx) (p : Lprog (Op Reg) Reg) (Q : State rvIsa → Prop) : Prop :=
   ∀ fr st r' m', r' .x10 = 2 ∧ (¬ Room X.env.alloc X.τ (openP X.regs X.m) ∨ openFail X.t X.v X.regs) →

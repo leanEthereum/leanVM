@@ -14,7 +14,7 @@
   ## Main results
 
   * `max_take`, `big_one`, `max_one`, `stF_top`, `stF_succ`, `stF_len`, `stIn_succ`, `stIn_all`, `stIn_len`,
-    `rust_eq`, `shl_eq`, `satSub_eq`, `log_zero`, `log_pos`, `wordsAt_set`, `wordsAt_apart`, `wordsAt_zero`
+    `rust_eq`, `shl_eq`, `satSub_eq`, `log_zero`, `log_pos`, `wordsAt_set`, `wordsAt_zero`
 -/
 
 import Rv64mc.Model.Multilinear

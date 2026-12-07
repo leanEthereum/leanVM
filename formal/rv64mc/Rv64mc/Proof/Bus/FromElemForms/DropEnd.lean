@@ -1,7 +1,7 @@
 /-
   Rv64mc.Proof.Bus.FromElemForms.DropEnd
 
-  **`from_elem::<Vec<Form>>` for `n = 0`, the end** (wave B2), labels 217 to the return: the element's buffer freed
+  **`from_elem::<Vec<Form>>` for `n = 0`, the end**, labels 217 to the return: the element's buffer freed
   where its capacity is not zero, then the empty result `{0, 8, 0}` at `a0`, the restores, and the contract's
   postcondition by `hs_post` (nothing returned, every block of the element freed).
 
@@ -15,7 +15,7 @@ import Rv64mc.Proof.Bus.FromElemForms.Drop
 namespace Rv64mc.Proof.Bus.FromElemForms
 
 open RiscvZkvm.Rv64 Lprog Lprog.RiscV Rv64mc.Heap Rv64mc.Heap.Llff Rv64mc.Proof.Heap Rv64mc.Proof.Shared
-open Rv64mc.Proof.Bus.Pending
+open Rv64mc.Proof.Bus.CalleeContracts
 open LeanVM.Protocol.Verifier
 open Rv64mc.Proof.Alloc.Hyps Rv64mc.Proof.Alloc.Deallocate
 open Rv64mc.Proof.Auto (keepA_out allocAt_frame allocFacts)

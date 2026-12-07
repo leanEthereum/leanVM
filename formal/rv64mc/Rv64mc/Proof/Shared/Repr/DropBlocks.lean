@@ -10,8 +10,8 @@
   `Vec<Vec<Form>>` at 24 and 48; a `Layout`'s tables are at 0, its bus sides at 24, 48, 72, its placements (24-byte
   elements) at 96 and table log heights (8-byte) at 120.
 
-  Moved from the drops' definitions so that `Shared/` imports no track module; the names keep the drops' namespace,
-  `Rv64mc.Proof.Drop.VecVecForm`.
+  The names are in the drops' namespace, `Rv64mc.Proof.Drop.VecVecForm`; they are here so that `Shared/` imports no
+  track module.
 
   ## Main definitions
 

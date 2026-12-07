@@ -2,7 +2,7 @@
   Rv64mc.Proof.Whir.Closure1.P2k
 
   **Closure 1's loop body, the shared part** (`evaluate_basis`, B2, labels 47 to 147): what every variant of claim
-  `k`'s weight (`Eq`, `Ring`, `PlacedRing`) uses on the faithful image. A callee's frame keeps CL's memory facts (the
+  `k`'s weight (`Eq`, `Ring`, `PlacedRing`) uses on the image. A callee's frame keeps CL's memory facts (the
   claims, the scales, the point, the loop's slots, the weights' buffer); the tag word's decode (labels 59 to 67) sends
   CL to the variant's arm; the tail (labels 53 to 58, 143 to 147) stores the weight at `wp + 16 k` and goes to CL at
   `k + 1` or to CT. A variant's run goes from CL at its arm's label to `S53`, the state at label 53 with the weight's

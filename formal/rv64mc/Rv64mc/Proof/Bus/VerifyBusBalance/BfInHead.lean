@@ -1,7 +1,7 @@
 /-
   Rv64mc.Proof.Bus.VerifyBusBalance.BfInHead
 
-  **Part B33's head** (wave B2, labels 2930 to 2977): from `BInv j` to `Bk 0` at 2978. The block's owner and side
+  **Part B33's head** (labels 2930 to 2977): from `BInv j` to `Bk 0` at 2978. The block's owner and side
   bounded against the forms (the panics at 3574 and 3569), the partial total and the block's selector stored, the
   block's form allocated (the stop site at 2960, its halt at 3562) and set to `constant(beta)` at `sp + 0x520`.
 

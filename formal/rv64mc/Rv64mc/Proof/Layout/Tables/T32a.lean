@@ -54,7 +54,7 @@ def LBm (V : Ent) (D : Nat) (M : MachineState) (g : LHeap) (lv : List Hole) : Pr
       ((V.R0 .x10).toNat ≤ a.toNat ∧ a.toNat < (V.R0 .x10).toNat + Gen.Layouts.Vec.byteSize)) V.m0 M ∧
     V.env.Static M ∧ M.code = V.m0.code
 
-/-- **The result written** (label 2806): `LBm`, `sp` and the saves not yet restored. -/
+/-- **The result written** (label 2806): `LBm`, `sp` and the saves, unrestored. -/
 def LB (V : Ent) (D : Nat) (r : Reg → Word) (M : MachineState) (g : LHeap) (lv : List Hole) : Prop :=
   r .x2 = V.sp ∧ LBm V D M g lv
 

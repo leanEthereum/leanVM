@@ -1,7 +1,7 @@
 /-
   Rv64mc.Proof.Keccak.Open.PSeg
 
-  **`keccak::open`'s segment body** (`SegGoal`, labels 201 to 398, the map's O-C checks, O-D1, O-D2): the two bounds
+  **`keccak::open`'s segment body** (`SegGoal`, labels 201 to 398, parts O-C's checks, O-D1, O-D2): the two bounds
   checks (closed by `OpenPre`'s bounds), the segment weight `S[seg]` read and its 24 pieces stored at `0xa8 .. 0x160`
   (each limb's and their sum's four class masks, then their bit reversals'), `seg + 1` and the slot base, the first
   lane's cursors. Two executor runs: to label 271 (the checks, the low limb's pieces, `segA`), then to the lane
@@ -21,7 +21,7 @@ import Rv64mc.TacticH.SymTH
 namespace Rv64mc.Proof.Keccak.Open
 
 open RiscvZkvm.Rv64 Lprog Lprog.RiscV LeanVM.Parameters LeanVM.Protocol.Verifier Rv64mc.Heap Rv64mc.Heap.Llff
-open Rv64mc.Proof.Shared Rv64mc.Proof.Keccak.Pending
+open Rv64mc.Proof.Shared Rv64mc.Proof.Keccak.CalleeContracts
 open Rv64mc.Gen.Verifier.Keccak.Open (Link tmpl)
 open Rv64mc.Proof.Keccak.VerifyLayer (TrKeepT)
 

@@ -1,12 +1,11 @@
 /-
   Rv64mc.Final.Env
 
-  **The faithful image's environment** (`envF : EnvH`): the static data are the image's words below the allocator's
-  static (`.rodata`, `[0xa0000000, 0xa0002008)`), the allocator is `AllocEnv.image` (its static `ALLOCATOR` in
-  `.bss`, `[0xa0002008, 0xa0002038)`, which `ImageOfElf` reads as six zero words but the allocator writes, so they
-  are not static data), and the stack runs from `_start`'s `sp` (`stackTopF`) down to the word after the allocator's
-  static (`stackLimitF`). Every fact about the image is the kernel's evaluation of a check on `image`
-  (`kernel_eq`), as `Final/End.lean` and `Final/EndT.lean` do for the legacy image.
+  **The image's environment** (`envF : EnvH`): the static data are the image's words below the allocator's static
+  (`.rodata`, `[0xa0000000, 0xa0002008)`), the allocator is `AllocEnv.image` (its static `ALLOCATOR` in `.bss`,
+  `[0xa0002008, 0xa0002038)`, which `ImageOfElf` reads as six zero words but the allocator writes, so they are not
+  static data), and the stack runs from `_start`'s `sp` (`stackTopF`) down to the word after the allocator's static
+  (`stackLimitF`). Every fact about the image is the kernel's evaluation of a check on `image` (`kernel_eq`).
 
   ## Main definitions
 
@@ -54,7 +53,7 @@ theorem staticF_frame (m m' : MachineState)
     (hs : StaticF m) : StaticF m' := fun p hp => by
   rw [h p.1 (dataF_range hp).1 (dataF_range hp).2, hs p hp]
 
-/-- **The faithful image's environment.** -/
+/-- **The image's environment.** -/
 noncomputable def envF : EnvH where
   Static := StaticF
   staticLo := 0xa0000000
@@ -87,8 +86,7 @@ kernel_eq code_between_check : (decide (0x78000000 ≤ image.codeBase.toNat) &&
 
 kernel_eq data_ok_check : (dataF.all fun p => inWindow p.1 8 && decide (p.1.toNat % 8 = 0)) = true
 
-/-- A code word lies in the image's code range. From `Rv64mc/Final/EndT.lean`'s `Image.codeAt_range`, copied so
-that this module does not import the legacy end theorems. -/
+/-- A code word lies in the image's code range. -/
 theorem codeAt_range {img : Image} {a : Word} (h : img.codeAt a ≠ none) :
     img.codeBase.toNat ≤ a.toNat ∧ a.toNat < img.codeBase.toNat + 4 * img.code.length := by
   unfold Image.codeAt at h

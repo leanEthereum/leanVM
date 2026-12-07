@@ -1,16 +1,15 @@
 /-
   Rv64mc.Final.Complete
 
-  **`CompleteVerdict` of the faithful image, for every input bound up to `2^24` words.** `CompleteVerdictW W img` is
+  **`CompleteVerdict` of the image, for every input bound up to `2^24` words.** `CompleteVerdictW W img` is
   `EndStatement.lean`'s `CompleteVerdict img` with its bound a parameter `W` (`completeVerdict_iff`). On an input of
   fewer than `2^24` words that decodes to a program's bytecode and a proof `verify` accepts, the Rust verifier's Lean
-  mirror accepts too (`modelCompleteF`: track D's `Model.assembly` over the completeness tracks' goals), so `main`'s
+  mirror accepts too (`modelCompleteF`: `Model.assembly` over the completeness goals of `Model.TrackGoals`), so `main`'s
   verdict `MainAcc` holds; `main` does not stop on a decodable input (`mainStopC_decodable`, from `BoolVerdict`'s
   obligations), so it returns, and its return is `0` exactly where `MainAcc` (`MainPostC`).
 
-  `trackGoalsF` restates legacy `Final/CompleteImage.lean`'s `Model.trackGoals` (the same fifteen fields): that module
-  belongs to the legacy image's end chain, which this one replaces, while the goals themselves are the Model's and
-  image-independent.
+  `trackGoalsF` proves `Model.TrackGoals`, the fifteen completeness goals of the Model's phases, from the Model's
+  completeness modules; the goals are about the Model and do not depend on the image.
 
   A `CompleteVerdict` module: it imports `BoolObligations.lean` (for `walkBudget`), not `Safe.lean` or `Bool.lean`,
   and the Model's completeness modules.
@@ -55,7 +54,7 @@ def CompleteVerdictW (W : Nat) (img : Image) : Prop :=
 /-- `CompleteVerdict` is `CompleteVerdictW` at `maxInputWords`. -/
 theorem completeVerdict_iff (img : Image) : CompleteVerdict img ↔ CompleteVerdictW maxInputWords img := Iff.rfl
 
-/-- Every completeness track's goal, proved. -/
+/-- Every completeness goal `Model.assembly` consumes, proved. -/
 theorem trackGoalsF : Model.TrackGoals where
   commit := Model.commit_goal
   busComp := Model.busComp_goal
@@ -81,7 +80,7 @@ theorem modelCompleteF (program : LeanIsaProgram) (publicInput : Digest) (proof 
     Model.mainVerdictRust ((bytecodeWords program).map BF64.toBitVec) (Model.digestBits publicInput) proof = true :=
   Model.assembly trackGoalsF program publicInput proof hl hv
 
-/-- **`CompleteVerdict` of the faithful image for inputs of fewer than `W ≤ 2^24` words.** -/
+/-- **`CompleteVerdict` of the image for inputs of fewer than `W ≤ 2^24` words.** -/
 theorem completeVerdictW_image {W : Nat} (hW : W ≤ 2 ^ 24) :
     CompleteVerdictW W image := by
   intro words s hlen hl program publicInput proof hd hv
@@ -94,7 +93,7 @@ theorem completeVerdictW_image {W : Nat} (hW : W ≤ 2 ^ 24) :
       (mainStopC_decodable NoFail.walkNoFail walkBudget (envF_alloc ▸ AllocEnv.image_guest) hd hlen'))
   exact ⟨n, hv0 ▸ hh⟩
 
-/-- **Completeness for the faithful image**: `CompleteVerdict image` at the trusted statement's
+/-- **Completeness for the image**: `CompleteVerdict image` at the trusted statement's
 `maxInputWords`, with no hypothesis. -/
 theorem completeVerdict_image : CompleteVerdict image :=
   (completeVerdict_iff _).2 (completeVerdictW_image maxInputWords_le)

@@ -1,9 +1,8 @@
 /-
   Rv64mc.Proof.BytecodeNew.Front.Defs
 
-  What package P-A of `Bytecode::new`'s machine proof (the front and the whole function: the prologue, the
-  validation, `Err`, the IV, the outer vector and loop, `blocks.push`, `Ok`, the epilogue; `scratchpad/runP1/C-map.md`
-  regions R0 to R7, R17 to R20) needs besides the interface `Cut.lean`.
+  What the proof of `Bytecode::new`'s front and of the whole function (the prologue, the validation, `Err`, the IV,
+  the outer vector and loop, `blocks.push`, `Ok`, the epilogue) needs besides the interface `Cut.lean`.
 
   **The validation's state** (`VI`): `Cut.VInv` (the registers and slots of the loop at label 87) with the instruction
   still to check (`j < n`: the code exits from the back edge, not from the head), the frame since the prologue

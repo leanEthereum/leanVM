@@ -1,7 +1,7 @@
 /-
   Rv64mc.Proof.Bus.VerifyBusBalance.SideEt
 
-  **Part B36's state** (wave B2), labels 3255 to 2929: after `Form::evaluate`, the block's form's blocks are freed
+  **Part B36's state**, labels 3255 to 2929: after `Form::evaluate`, the block's form's blocks are freed
   one by one; the state between is `Bf.Core` over the blocks `X` still to free, with `EvCall`'s Model facts and the
   form's value not failing. `Vx.core_free` keeps `Core` across one free; `binv_of_core` and `bout_of_core` close
   the part at `BInv (j + 1)` and `BOut` once nothing is left to free.

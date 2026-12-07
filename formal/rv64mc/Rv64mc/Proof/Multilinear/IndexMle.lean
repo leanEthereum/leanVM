@@ -2,7 +2,7 @@
   Rv64mc.Proof.Multilinear.IndexMle
 
   **`verifier::multilinear::index_mle` meets `IndexMleC`** over any program holding its template, from `clmul`'s
-  `ClmulC`; and at the faithful image (`total_image`).
+  `ClmulC`; and at the image (`total_image`).
 
   Empty points return one. The loop walks the point forward (`Total.loop` on the coordinates left), its invariant
   `Inv` the Model's state `(acc, g)` after the first `j` coordinates (`st`), of which the code keeps `acc`'s limbs and
@@ -256,7 +256,7 @@ theorem total {env : EnvH} {p : Lprog (Op Reg) Reg} {i need needC : Nat} {L : Li
   · simp only [MachineState.code_setMem]
 
 open MachineChecked.RiscV.Lift in
-/-- **`index_mle` of the faithful image meets `IndexMleC`**, for every `need` at least its own (`Gen.Needs`' 304),
+/-- **`index_mle` of the image meets `IndexMleC`**, for every `need` at least its own (`Gen.Needs`' 304),
 given `clmul`'s class mask in `env.data`. -/
 theorem total_image (env : EnvH) (hd : (0xa0000348#64, 0x8888888888888888#64) ∈ env.data) {need : Nat}
     (hn : 304 ≤ need) :

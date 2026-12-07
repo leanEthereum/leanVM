@@ -1,8 +1,8 @@
 /-
   Rv64mc.Proof.Bus.Selectors.Step
 
-  **`from_iter` with closure 3: the call of `eq_above`** (wave B2), labels 40 to 44: `point`'s pointer and length
-  read through `&point`, then `Placement::eq_above(&pls[j], point)` (F's `EqAboveC`, scoped), to `Mid` at label 45.
+  **`from_iter` with closure 3: the call of `eq_above`**, labels 40 to 44: `point`'s pointer and length
+  read through `&point`, then `Placement::eq_above(&pls[j], point)` (`EqAboveC`, scoped), to `Mid` at label 45.
   The placement and `point`'s slice are kept by the call (`KeptH`, at a lower stack top and over more blocks in use);
   the result's block, in use, keeps the selectors written so far; the callee's stop is the caller's, at a peak no
   lower (`stop_call`).
@@ -17,7 +17,7 @@ import Rv64mc.Proof.Bus.Selectors.After
 namespace Rv64mc.Proof.Bus.Selectors
 
 open RiscvZkvm.Rv64 Lprog Lprog.RiscV Rv64mc.Heap Rv64mc.Heap.Llff Rv64mc.Proof.Heap Rv64mc.Proof.Shared
-open Rv64mc.Proof.Bus.Pending Rv64mc.Proof.Shared.Contracts
+open Rv64mc.Proof.Bus.CalleeContracts Rv64mc.Proof.Shared.Contracts
 open LeanVM.Parameters LeanVM.Protocol.Verifier
 open Rv64mc.Gen.Alloc.Vec.SpecFromIterNested.VecE.AsSpecFromIterNestedEMapH0a73a2e7.FromIter (Link tmpl)
 

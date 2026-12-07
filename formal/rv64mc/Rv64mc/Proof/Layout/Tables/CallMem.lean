@@ -1,7 +1,7 @@
 /-
   Rv64mc.Proof.Layout.Tables.CallMem
 
-  **Calls of `Flushes::memory_cols` and `Flushes::memory` inside `tables`** (`MemoryColsC`, `MemoryC`, wave L2's
+  **Calls of `Flushes::memory_cols` and `Flushes::memory` inside `tables`** (`MemoryColsC`, `MemoryC`, the
   contracts in `OkP`'s `l2.memoryCols` and `l2.memory`): the `&mut Flushes` at a frame slot, its blocks among
   `Base`'s, owned by the call as its two buffers; the moved `address` at a frame slot, its blocks the call's too;
   `memory_cols`' columns a constant slice of the image's static data, `memory`'s borrowed `values` (two `Form`s) at

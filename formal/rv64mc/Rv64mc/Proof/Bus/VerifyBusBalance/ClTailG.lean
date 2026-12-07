@@ -1,7 +1,7 @@
 /-
   Rv64mc.Proof.Bus.VerifyBusBalance.ClTailG
 
-  **Part B25 of `verify_bus_balance`, its fourth run** (wave B2), labels 2242 to 2245 and 2472 to 2476: from `Tm3`,
+  **Part B25 of `verify_bus_balance`, its fourth run**, labels 2242 to 2245 and 2472 to 2476: from `Tm3`,
   the first `push`'s test (length two against capacity two, so always taken) and `grow_one` (`GrowOneSpecT 8 48`)
   of the claims' `Vec` to capacity four; to `G6` at 2246. The grow stops only without room for its new buffer,
   `alignSize (4 * 48)`, the seventh part of `spentTo`.

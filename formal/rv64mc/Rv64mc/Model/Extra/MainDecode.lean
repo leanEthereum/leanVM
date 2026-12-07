@@ -8,8 +8,8 @@
   `readInput` has still to read in state `s`, and `run_cont` says that one `step` is one stage of it: an abort is
   where `cont` fails too.
 
-  `Tracks words s rest` is the invariant a proof of `main` carries: `decodeInput words` is `cont s` on the words
-  `rest` not yet read, nothing left over. It holds at the entry (`Tracks.start`), is kept by every step
+  `Tracks words s rest` is the invariant a proof of `main` carries: `decodeInput words` is `cont s` on the unread
+  words `rest`, nothing left over. It holds at the entry (`Tracks.start`), is kept by every step
   (`Tracks.next`), at an abort gives `decodeInput words = none` (`Tracks.abort`), and at the leftover check gives
   `decodeInput words` exactly (`Tracks.done_nil`, `Tracks.done_cons`). On a decodable input, what has been read
   is `decodeInput`'s (`Tracks.agrees`: at the `REJECT` after `Bytecode::new` the bytecode, at `verify_execution` the
@@ -555,7 +555,7 @@ theorem cont_agrees : ∀ (f : Nat) (s : St) (r : List Word) (v : Decoded) (r' :
 
 /-! ## The invariant -/
 
-/-- **`main`'s decoder invariant**: in state `s`, with the words `rest` not yet read, `decodeInput words` is what
+/-- **`main`'s decoder invariant**: in state `s`, with the unread words `rest`, `decodeInput words` is what
     `cont s` gives on `rest`, nothing left over. -/
 def Tracks (words : List Word) (s : St) (rest : List Word) : Prop :=
   decodeInput words = finish ((cont s).run rest)

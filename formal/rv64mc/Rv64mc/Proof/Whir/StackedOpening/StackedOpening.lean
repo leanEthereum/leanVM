@@ -1,7 +1,7 @@
 /-
   Rv64mc.Proof.Whir.StackedOpening.StackedOpening
 
-  **`verify_stacked_opening` keeps its contract** (`VsoC`, `Contract.lean`) on any program holding its faithful
+  **`verify_stacked_opening` keeps its contract** (`VsoC`, `Contract.lean`) on any program holding its
   template, from the parts' goals (`Parts.lean`), the template's Link facts and its callees' contracts. `run`
   composes the parts from the entry: A1, then the levels by induction on the levels left (`levels`): a level's rounds
   by induction on the rounds left (`rounds`, A3 to A6), A7, then a non-final level's reads, its batched queries by

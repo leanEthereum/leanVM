@@ -1,7 +1,7 @@
 /-
   Rv64mc.Proof.Layout.Flushes.Defs
 
-  **Wave L2's track-internal contracts** (`maps/tables.md` sections 5 and 12): the seven functions `tables()`
+  **The contracts of the `Flushes` builders**: the seven functions `tables()`
   calls that build its `Flushes`, each a total `ContractTH` whose value is the Model's (`Rv64mc.Model.Layout`) and
   whose only stop is the allocator's (`HeapStop`): none of the Model functions fails, and the Rust panics only on an
   allocation failing, on `grow_one`'s capacity overflow (a buffer in the heap is far too small for it) or on
@@ -40,8 +40,8 @@
 
   **The budget.** Each contract's `P` is part of its statement, so `TablesC`'s proof charges these peaks at its call
   sites and needs them to sum within `tablesP`: that obligation is `Tables/Budget.lean`'s `TablesBudget`, over the
-  charges `Tables/Parts.lean`'s `tablesCharges` instantiates from the peaks here. `WFcommon` rule 18 keeps apart the
-  budget against the heap at `walk` (`Room` for `tablesP`), not a contract's own `P`.
+  charges `Tables/Parts.lean`'s `tablesCharges` instantiates from the peaks here. The budget against the heap is
+  `walk`'s (`Room` for `tablesP`), not a contract's own `P`.
 
   ## Main results
 
@@ -218,7 +218,7 @@ def StateDerivedPost (f : Flushes) (npc nfp : Form) (ebs nbs fbs : List Hole) (l
     (regs : Reg → Word) (_m : MachineState) (_r' : Reg → Word) (m' : MachineState) (live' : List Hole) : Prop :=
   FlushesPost (Model.FlushesRust.stateDerived f 0 1 npc nfp) (ebs ++ nbs ++ fbs) live own regs m' live'
 
-/-- **`Flushes::state_derived`** (track L, wave L2): for every `f`, `npc`, `nfp` and kept blocks, the total contract
+/-- **`Flushes::state_derived`**: for every `f`, `npc`, `nfp` and kept blocks, the total contract
 with `StateDerivedPre`, `StateDerivedPost`, the header as `Out`, peak and drift `stateDerivedP` at `f`'s lengths. -/
 def StateDerivedC (env : EnvH) (p : Lprog (Op Reg) Reg) (i need : Nat) : Prop :=
   ∀ (f : Flushes) (npc nfp : Form) (ebs nbs fbs : List Hole),
@@ -249,7 +249,7 @@ def CountedPost (f : Flushes) (pre : List Form) (counter : Form) (suffix : List 
     (m' : MachineState) (live' : List Hole) : Prop :=
   FlushesPost (Model.FlushesRust.counted f pre counter (regs .x13).toNat suffix) ebs live own regs m' live'
 
-/-- **`Flushes::counted`** (track L, wave L2): for every `f`, `prefix`, `counter`, `suffix` and blocks, the total
+/-- **`Flushes::counted`**: for every `f`, `prefix`, `counter`, `suffix` and blocks, the total
 contract with `CountedPre`, `CountedPost`, the header as `Out`, peak and drift `countedP`. -/
 def CountedC (env : EnvH) (p : Lprog (Op Reg) Reg) (i need : Nat) : Prop :=
   ∀ (f : Flushes) (pre : List Form) (counter : Form) (suffix : List Form) (ebs pbs cbs sbs : List Hole),
@@ -275,7 +275,7 @@ def BytecodePost (f : Flushes) (operands : List Form) (ebs _obs : List Hole) (li
   FlushesPost (Model.FlushesRust.bytecode f 0 (regs .x11).toNat (regs .x12).toNat operands) ebs live own regs m'
     live'
 
-/-- **`Flushes::bytecode`** (track L, wave L2): for every `f`, `operands` and blocks, the total contract with
+/-- **`Flushes::bytecode`**: for every `f`, `operands` and blocks, the total contract with
 `BytecodePre`, `BytecodePost`, the header as `Out`, peak and drift `bytecodeP`. -/
 def BytecodeFC (env : EnvH) (p : Lprog (Op Reg) Reg) (i need : Nat) : Prop :=
   ∀ (f : Flushes) (operands : List Form) (ebs obs : List Hole),
@@ -302,7 +302,7 @@ def MemoryPost (f : Flushes) (address : Form) (values : List Form) (ebs _abs _vb
     Prop :=
   FlushesPost (Model.FlushesRust.memory f address (regs .x12).toNat values) ebs live own regs m' live'
 
-/-- **`Flushes::memory`** (track L, wave L2): for every `f`, `address`, `values` and blocks, the total contract with
+/-- **`Flushes::memory`**: for every `f`, `address`, `values` and blocks, the total contract with
 `MemoryPre`, `MemoryPost`, the header as `Out`, peak and drift `memoryP`. -/
 def MemoryC (env : EnvH) (p : Lprog (Op Reg) Reg) (i need : Nat) : Prop :=
   ∀ (f : Flushes) (address : Form) (values : List Form) (ebs abs vbs : List Hole),
@@ -330,7 +330,7 @@ def MemoryColsPost (f : Flushes) (address : Form) (cols : List Word) (ebs _abs :
   FlushesPost (Model.FlushesRust.memoryCols f address (regs .x12).toNat (cols.map BitVec.toNat)) ebs live own regs m'
     live'
 
-/-- **`Flushes::memory_cols`** (track L, wave L2): for every `f`, `address`, `cols` and blocks, the total contract
+/-- **`Flushes::memory_cols`**: for every `f`, `address`, `cols` and blocks, the total contract
 with `MemoryColsPre`, `MemoryColsPost`, the header as `Out`, peak and drift `memoryColsP`. -/
 def MemoryColsC (env : EnvH) (p : Lprog (Op Reg) Reg) (i need : Nat) : Prop :=
   ∀ (f : Flushes) (address : Form) (cols : List Word) (ebs abs : List Hole),
@@ -377,7 +377,7 @@ def Closure3Post (lanes flag : Nat) (missing e o : Option Nat) (live _own : List
     (_m : MachineState) (_r' : Reg → Word) (m' : MachineState) (live' : List Hole) : Prop :=
   FreshForm (Model.layoutLimbRust (e.map (lanes + ·)) (o.map (lanes + ·)) flag missing) live regs m' live'
 
-/-- **`flushes_keccak::{closure#3}`** (track L, wave L2): for every `lanes`, `flag`, `missing`, `e`, `o`, the total
+/-- **`flushes_keccak::{closure#3}`**: for every `lanes`, `flag`, `missing`, `e`, `o`, the total
 contract with `Closure3Pre`, `Closure3Post`, the slot as `Out`, peak and drift `closure3P` at the limb's lanes. -/
 def Closure3C (env : EnvH) (p : Lprog (Op Reg) Reg) (i need : Nat) : Prop :=
   ∀ (lanes flag : Nat) (missing e o : Option Nat),
@@ -398,7 +398,7 @@ def FlushesArithPost (live _own : List Hole) (_τ : Nat) (regs : Reg → Word) (
   ∃ bufs, FlushesAtH m' (regs .x10) (Model.flushesArithRust (regs .x11).toNat (decide (regs .x12 ≠ 0#64))) bufs ∧
     live'.Perm (bufs ++ live) ∧ ∀ b ∈ bufs, b ∉ live
 
-/-- **`verifier::layout::flushes_arith`** (track L, wave L3): the total contract with `FlushesArithPre`,
+/-- **`verifier::layout::flushes_arith`**: the total contract with `FlushesArithPre`,
 `FlushesArithPost`, the slot (48 bytes) as `Out`, peak and drift `flushesArithP`. -/
 def FlushesArithC (env : EnvH) (p : Lprog (Op Reg) Reg) (i need : Nat) : Prop :=
   ContractTH env p i need FlushesArithPre FlushesArithPost FlushesOut

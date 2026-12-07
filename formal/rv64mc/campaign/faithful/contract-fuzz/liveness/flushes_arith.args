@@ -1,9 +1,0 @@
---frame --calls
---out col:0:24 --out prod:0:24 --out allocateFirstFit:0:24
---arg stateDerived:0:48 --arg stateDerived:1:24 --arg stateDerived:2:24
---arg bytecode:0:48 --arg bytecode:3:24
---arg memoryCols:0:48 --arg memoryCols:1:24
---arg memory:0:48 --arg memory:1:24 --arg memory:3:48
---arg addScaled:0:24 --arg addScaled:1:24
---exact-args --ret x1,x2,x8,x9,x18,x19,x20,x21,x22,x23,x24,x25,x26,x27
---arity col:3 --arity prod:4 --arity allocateFirstFit:4 --arity stateDerived:3 --arity bytecode:4 --arity memoryCols:5 --arity memory:4 --arity addScaled:4 --arity deallocate:4 --arity pow:3

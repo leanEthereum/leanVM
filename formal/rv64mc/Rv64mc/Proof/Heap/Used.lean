@@ -3,9 +3,8 @@
 
   **The allocator's `used` is at most the heap's size**: the blocks in use are pairwise disjoint inside the heap
   (`Canon`), so their sizes sum to at most `top - bottom` (`GhostOk.used_le`). Below the image's heap end this gives
-  the bound the inlined `used += size` stores need (`GhostOk.used_lt`). One copy, shared by every machine proof
-  (pilot P0 had two: `BytecodeNew/Used.lean`'s over `Finset`, `RingSwitch/AllocStep.lean`'s over lists; this is the
-  second, which needs no `Finset`).
+  the bound the inlined `used += size` stores need (`GhostOk.used_lt`). One copy, shared by every machine proof, over
+  lists (no `Finset`).
 
   ## Main results
 

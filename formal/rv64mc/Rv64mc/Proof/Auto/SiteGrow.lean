@@ -1,10 +1,10 @@
 /-
   Rv64mc.Proof.Auto.SiteGrow
 
-  **A grow's call site, at the caller's header and with the caller's stop** (wave L1b, beside `Auto/Site.lean`'s
-  `GrowSpecT.site`, which stays as it is). `GrowSpecT.site` states its pre, post and new capacity over
-  `hdrCap`/`hdrPtr`/`oldBlocks` of the call's register file and stops with the raw `GrowStop`, so every caller
-  rewrites them to its own header and re-derives `¬ Room` from the model's `none`. Here:
+  **A grow's call site, at the caller's header and with the caller's stop**, beside `Auto/Site.lean`'s `GrowSpecT.site`.
+  `GrowSpecT.site` states its pre, post and new capacity over `hdrCap`/`hdrPtr`/`oldBlocks` of the call's register file
+  and stops with the raw `GrowStop`, so every caller rewrites them to its own header and re-derives `¬ Room` from the
+  model's `none`. Here:
 
   * `growStop_heapStop`: `GrowSpecT.summary`'s reading of a grow's stop, for a site: an overflow or the model's `none`
     leaves no `Room` for the new buffer.

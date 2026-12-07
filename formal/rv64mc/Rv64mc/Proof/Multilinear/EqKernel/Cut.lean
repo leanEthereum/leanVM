@@ -1,11 +1,10 @@
 /-
   Rv64mc.Proof.Multilinear.EqKernel.Cut
 
-  **The cut predicates of `eq_kernel(point)`** (`Gen.Verifier.Multilinear.EqKernel`, 1,012 instructions,
-  `notes/maps/eq_kernel.md`), at the program counters where the parts of `EqKernel/Parts.lean` meet: the
-  pass head (label 116, `HdAt k`), the table loop's head (150, `TlAt k j`), the plain pass's spread (180, `PlAt k`),
-  the plain loop's head (357, `InAt k j`), the pass latch (110, `LtAt k`) and the epilogue (982, `RetAt`). A label
-  `k` is at template pc `2 k`.
+  **The cut predicates of `eq_kernel(point)`** (`Gen.Verifier.Multilinear.EqKernel`, 1,012 instructions), at the program
+  counters where the parts of `EqKernel/Parts.lean` meet: the pass head (label 116, `HdAt k`), the table loop's head
+  (150, `TlAt k j`), the plain pass's spread (180, `PlAt k`), the plain loop's head (357, `InAt k j`), the pass latch
+  (110, `LtAt k`) and the epilogue (982, `RetAt`). A label `k` is at template pc `2 k`.
 
   The frame is `0x220` bytes below the entry's `sp` (`Ctx.sp`): thirteen saves at `sp + 0x1b8 .. 0x218`, the
   prologue's words at `sp + 0x0 .. 0x38` and `0x170 .. 0x198` (`Fix`: three 32-bit masks, the buffer's pointer plus
@@ -17,9 +16,6 @@
 
   The Model's states: `outAt pt k`, the buffer after `k` passes (`eqKernelPass` over `point.zipIdx`'s first `k`), and
   `stepAt pt k j`, pass `k` after `j` steps (`eqKernelStep`).
-
-  `capture_f4ek.py --cut ek-*` (`contracts/f4ek.py`) checks the Python twin of each at every call on the fixtures,
-  `wf4_eq_kernel.py` on constructed states with adversarial placements.
 
   ## Main definitions
 

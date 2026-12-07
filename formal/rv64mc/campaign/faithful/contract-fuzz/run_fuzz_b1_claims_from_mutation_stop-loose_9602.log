@@ -1,8 +1,0 @@
-FAIL claims_from stop halt2 no room False
-FAIL claims_from stop halt2 no room False
-FAIL claims_from stop halt2 no room False
-FAIL claims_from stop halt2 no room False
-FAIL claims_from stop halt2 no room False
-FAIL claims_from stop halt2 no room False
-FAIL claims_from stop halt2 no room False
-fuzz_b1 claims_from n=200 seed=9602 mutation=stop-loose: FAIL=7 ok=92

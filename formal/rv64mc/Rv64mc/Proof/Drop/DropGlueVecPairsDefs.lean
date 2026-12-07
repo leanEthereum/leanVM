@@ -1,9 +1,9 @@
 /-
   Rv64mc.Proof.Drop.DropGlueVecPairsDefs
 
-  The contract of `drop_glue::<Vec<(Vec<E>, Vec<E>)>>` on the faithful image
-  (`Rv64mc.Gen.Core.Ptr.DropGlueVecTVecEVecEE`, 68 instructions, its only callee `HoleList::deallocate`), shape
-  `consume` (`WFcommon.md` section 2): it frees every block the vector owns and nothing else. `walk` calls it.
+  The contract of `drop_glue::<Vec<(Vec<E>, Vec<E>)>>` on the image (`Rv64mc.Gen.Core.Ptr.DropGlueVecTVecEVecEE`, 68
+  instructions, its only callee `HoleList::deallocate`), shape `consume`: it frees every block the vector owns and
+  nothing else. `walk` calls it.
 
   **The value** is `Shared/Repr/Keccak.lean`'s `EVecPairsAtH m a ps bs`: the vector of pairs `ps` at `a`, owning
   exactly `bs` (its buffer's block, then each pair's two buffers' blocks). The drop frees each pair's first buffer,

@@ -4,8 +4,7 @@
   **A `KeccakShape` in memory**: its two `usize` fields at `Gen.Layouts.KeccakShape`'s offsets, read as the Model's
   `KeccakShape`.
 
-  Moved from `Keccak/Segments.lean`, so that `Shared/` imports no track module; the name keeps its namespace,
-  `Rv64mc.Proof.Keccak.Segments`.
+  The name is in namespace `Rv64mc.Proof.Keccak.Segments`; it is here so that `Shared/` imports no track module.
 
   ## Main definitions
 

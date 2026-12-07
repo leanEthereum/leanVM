@@ -2,7 +2,7 @@
   Rv64mc.Proof.Multilinear.EqEval
 
   **`verifier::multilinear::eq_eval` meets `EqEvalC`** over any program holding its template, from `clmul`'s
-  `ClmulC` and `assert_failed`'s `AbortsH`; and at the faithful image (`total_image`).
+  `ClmulC` and `assert_failed`'s `AbortsH`; and at the image (`total_image`).
 
   `dot`'s shape (`Multilinear/Dot.lean`, whose pointer lemmas it reuses): unequal lengths reach `assert_failed`, empty
   slices return one, the loop walks both slices forward with the product over the first `j` pairs (`eqPre`), the end
@@ -198,9 +198,9 @@ theorem total {env : EnvH} {p : Lprog (Op Reg) Reg} {i need needC needA : Nat} {
   · simp only [MachineState.code_setMem]
 
 open MachineChecked.RiscV.Lift in
-/-- **`eq_eval` of the faithful image meets `EqEvalC`**, for every `need` at least its own (`Gen.Needs`' 272),
-given `clmul`'s class mask in `env.data`, with `assert_failed`'s `AbortsH` at the image (track T's
-`Runtime.Panics.assertFailedUsizeUsize_image`). -/
+/-- **`eq_eval` of the image meets `EqEvalC`**, for every `need` at least its own (`Gen.Needs`' 272),
+given `clmul`'s class mask in `env.data`, with `assert_failed`'s `AbortsH` at the image
+(`Runtime.Panics.assertFailedUsizeUsize_image`). -/
 theorem total_image (env : EnvH) (hd : (0xa0000348#64, 0x8888888888888888#64) ∈ env.data)
     {need : Nat} (hn : 272 ≤ need) :
     EqEvalC env (liftProg Gen.fns) Gen.Idx.Verifier.Multilinear.EqEval need :=

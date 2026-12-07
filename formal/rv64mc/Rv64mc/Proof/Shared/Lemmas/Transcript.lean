@@ -1,7 +1,7 @@
 /-
   Rv64mc.Proof.Shared.Lemmas.Transcript
 
-  **The transcript and proof representations' lemmas** (review wt2-contracts R1-6): a memory agreeing with the old
+  **The transcript and proof representations' lemmas**: a memory agreeing with another
   one on a range of numbers (`Agree`), or a frame missing the bytes read (`FrameW`), keeps a `Vec`, a Merkle path, a
   phase, a `Proof` and a transcript; a transcript method's sponge and stream offset update the transcript; a caller's
   `TranscPre` and `TranscSlotPre` carry over to its next transcript call; blocks in use lie in the heap; a sub-slice and
@@ -16,7 +16,7 @@
 
   * `VecAtH.agree`, `PVecAtH.agree`, `EVecAtH.agree`, `PathAtH.agree`, `PhaseAtH.agree`, `ProofAtH.agree`,
     `TranscriptAtH.update`: kept or updated where the memory agrees
-  * `VecAtH.keep`, `ProofAtH.keep`, `TranscriptAtH.keep`: kept under a frame missing the bytes read
+  * `ProofAtH.keep`, `TranscriptAtH.keep`: kept under a frame missing the bytes read
   * `TranscriptAtH.of_sponge`: the update every transcript method makes, under a frame
   * `trKeepT`, `trSpongeT`: `TranscriptAtH.keep` and `TranscriptAtH.of_sponge` as closed statements
   * `DstOk.of_sp_le`, `ReadOk.of_sp_le`, `TranscPre.callee`: at a callee's lower stack pointer
@@ -242,7 +242,7 @@ theorem TranscriptAtH.keep {env : EnvH} {M M' : MachineState} {a : Word} {t : Mo
       simp only [Gen.Layouts.Transcript.stream_offset] <;> omega
   exact h.of_sponge (by rw [h0]; exact hs') hso hf (fun x h1 => ha x (by omega)) hq hbs h.stream_le
 
-/-- `TranscriptAtH.keep` as a closed statement (track K's `TrKeepT`). -/
+/-- `TranscriptAtH.keep` as a closed statement (`TrKeepT`, which the Keccak proofs take). -/
 theorem trKeepT : ∀ (env : EnvH) (M M' : MachineState) (a : Word) (t : Model.TState) (bs : List Hole)
     (W : Word → Prop),
     TranscriptAtH env M a t bs → FrameW W M M' →
@@ -253,7 +253,7 @@ theorem trKeepT : ∀ (env : EnvH) (M M' : MachineState) (a : Word) (t : Model.T
     TranscriptAtH env M' a t bs :=
   fun _ _ _ _ _ _ _ h hf ha hq hbs => h.keep hf ha hq hbs
 
-/-- `TranscriptAtH.of_sponge` as a closed statement (track K's `TrSpongeT`). -/
+/-- `TranscriptAtH.of_sponge` as a closed statement (`TrSpongeT`, which the Keccak proofs take). -/
 theorem trSpongeT : ∀ (env : EnvH) (M M' : MachineState) (a : Word) (t : Model.TState) (bs : List Hole)
     (s : Model.SpongeRust) (o : Nat) (W : Word → Prop),
     TranscriptAtH env M a t bs → SpongeAt M' (a + BitVec.ofNat 64 Gen.Layouts.Transcript.sponge) s →

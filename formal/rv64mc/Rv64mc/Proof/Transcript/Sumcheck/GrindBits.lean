@@ -4,7 +4,7 @@
   **`grinding_bits` inlined in `sumcheck`** (labels 333 to 410): for a numerator `n` of at least `2`, the high word
   of `n - 1` is `0`, so the code smears `n - 1`'s highest bit (`Model.smear`), counts the ones of its complement with
   the frame's four 32-bit masks widened to 64 bits (`popcM`, `Model.popc` at those masks), adds `64`, and ends with
-  the saturating `125 - c` (legacy `Proof/Transcript/GrindingBits.lean`'s `fin_eq`) and a sign extension from 32 bits
+  the saturating `125 - c` (`Proof/Transcript/GrindingBits.lean`'s `fin_eq`) and a sign extension from 32 bits
   that keeps it: `Model.grindingBitsRust` of `n` (`grindExpr_eq`).
 
   ## Main definitions

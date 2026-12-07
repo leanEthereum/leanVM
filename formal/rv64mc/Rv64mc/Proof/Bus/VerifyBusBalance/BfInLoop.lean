@@ -1,7 +1,7 @@
 /-
   Rv64mc.Proof.Bus.VerifyBusBalance.BfInLoop
 
-  **Part B33's coordinate loop** (wave B2, labels 2978 to 3006): from `Bk 0` to `Fe`, the block's form
+  **Part B33's coordinate loop** (labels 2978 to 3006): from `Bk 0` to `Fe`, the block's form
   `constant(beta)` grown by `add_scaled(coordinate, side_weights[n])` for each coordinate `n`.
 
   Each step charges `add_scaled`'s peak at the form's capacity, the chain's next charge (`restP_succ`): its stop at

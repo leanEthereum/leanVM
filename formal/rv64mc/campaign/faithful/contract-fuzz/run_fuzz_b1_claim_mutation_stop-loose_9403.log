@@ -1,3 +1,0 @@
-FAIL claim stop halt2 no room False
-FAIL claim stop halt2 no room False
-fuzz_b1 claim n=200 seed=9403 mutation=stop-loose: FAIL=2 ok n=0=41 ok n=1=25 ok n=2=108

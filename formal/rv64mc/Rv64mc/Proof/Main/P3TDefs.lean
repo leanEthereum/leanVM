@@ -1,8 +1,8 @@
 /-
   Rv64mc.Proof.Main.P3TDefs
 
-  **The boundaries inside a path** (not frozen cuts): label 236 (`X236`), a path's leaf read and copied into its
-  buffer, before its siblings' count; label 354 (`X354`), a path's siblings read too, before the path is stored into
+  **The boundaries inside a path** (not cuts of `Main/Cut.lean`): label 236 (`X236`), a path's leaf read and copied into
+  its buffer, before its siblings' count; label 354 (`X354`), a path's siblings read too, before the path is stored into
   the paths' buffer. A path's `MerklePath` from its header words, its leaf's buffer and its siblings' (`pathAt_of`).
 
   ## Main definitions

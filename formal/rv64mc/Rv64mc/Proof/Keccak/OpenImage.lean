@@ -1,14 +1,14 @@
 /-
   Rv64mc.Proof.Keccak.OpenImage
 
-  **`keccak::open` of the faithful image meets `OpenC`** (`total_image`), for every `need` at least its own
+  **`keccak::open` of the image meets `OpenC`** (`total_image`), for every `need` at least its own
   `Gen.Needs` value, on the image's allocator. Its callees are discharged by their image theorems where they exist:
-  the allocator's `allocate_first_fit`, `deallocate` and `halt`, T's `memset` and `memcpy`, and the panics; the class
+  the allocator's `allocate_first_fit`, `deallocate` and `halt`, `memset` and `memcpy`, and the panics; the class
   mask the loops load is `ClassMaskData`'s word.
 
-  It still takes: T's announced `TranscriptAtH.keep` (`TrKeepT`); the contracts with no image theorem yet, each at its
-  callee's `Gen.Needs` value: T's `SumcheckC` and F's `EqKernelC` (K's verbatim copy in `Pending.lean`); and
-  environment facts: the image's allocator and `ClassMaskData`.
+  It takes as hypotheses: `TranscriptAtH.keep` as a closed statement (`TrKeepT`); `SumcheckC` and `EqKernelC`
+  (re-exported by `CalleeContracts.lean`), each at its callee's `Gen.Needs` value; and environment facts: the image's
+  allocator and `ClassMaskData`.
 
   ## Main results
 
@@ -27,11 +27,11 @@ import Rv64mc.Gen.Needs
 
 namespace Rv64mc.Proof.Keccak.Open
 
-open RiscvZkvm.Rv64 Lprog Lprog.RiscV MachineChecked.RiscV.Lift Rv64mc.Proof.Shared Rv64mc.Proof.Keccak.Pending
+open RiscvZkvm.Rv64 Lprog Lprog.RiscV MachineChecked.RiscV.Lift Rv64mc.Proof.Shared Rv64mc.Proof.Keccak.CalleeContracts
 open Rv64mc.Proof.Keccak.VerifyLayer (TrKeepT)
 
-/-- **`keccak::open` of the faithful image meets `OpenC`**, from T's announced `TranscriptAtH.keep`, the contracts
-with no image theorem yet and environment facts. -/
+/-- **`keccak::open` of the image meets `OpenC`**, from `TrKeepT`, `SumcheckC`, `EqKernelC` and environment
+facts. -/
 theorem total_image (hTK : TrKeepT) (env : EnvH) (hae : env.alloc = AllocEnv.image) (hcm : ClassMaskData env)
     (hSC : SumcheckC env (liftProg Gen.fns) Gen.Idx.Verifier.Transcript.Sumcheck
       Gen.Needs.Verifier.Transcript.Sumcheck)

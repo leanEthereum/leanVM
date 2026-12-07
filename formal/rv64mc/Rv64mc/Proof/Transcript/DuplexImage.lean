@@ -1,7 +1,7 @@
 /-
   Rv64mc.Proof.Transcript.DuplexImage
 
-  `Sponge::duplex`'s contract at the faithful image: its function in `liftProg Gen.fns` is the template at the
+  `Sponge::duplex`'s contract at the image: its function in `liftProg Gen.fns` is the template at the
   image's link (`tmpl_eq`, `wf`), so `Duplex.total` applies, with the image's `memcpy`, `memset`, `keccak_f` and
   `slice_index_fail`, whose contracts hold from environment facts only: `keccak_f`'s tables in the static data
   (`KeccakFData`) and an 8-aligned stack limit. The generated need is `880`: the frame's `224` above `keccak_f`'s
@@ -22,7 +22,7 @@ namespace Rv64mc.Proof.Transcript.Duplex
 open MachineChecked.RiscV.Lift
 open Rv64mc.Proof.Shared (DuplexC KeccakFData)
 
-/-- **`Sponge::duplex` of the faithful image keeps its contract**, at every stack need from the generated `880`. -/
+/-- **`Sponge::duplex` of the image keeps its contract**, at every stack need from the generated `880`. -/
 theorem duplex_image {env : EnvH} (hdata : KeccakFData env) (hsl : env.stackLimit.toNat % 8 = 0) {need : Nat}
     (hn : 880 ≤ need) : DuplexC env (liftProg Gen.fns) Gen.Idx.Verifier.Transcript.Sponge.Duplex need :=
   total Gen.Verifier.Transcript.Sponge.Duplex.tmpl_eq Gen.Verifier.Transcript.Sponge.Duplex.wf

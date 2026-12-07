@@ -6,23 +6,23 @@
   `MainStopC` reduces to `MainDecodeSpecT`'s (`MainC.toDecodeSpec`), which `MainDecodeSpecT.stopB` takes to
   `BoolVerdict`'s abort clause. Off the soundness path: `SafeVerdict` reads neither.
 
-  **No panic** (`WalkNoFailObligation`, owed by E). By `walkFail`'s disjuncts, in program order:
+  **No panic** (`WalkNoFailObligation`). By `walkFail`'s disjuncts, in program order:
   * the transcript calls' `Fail`s (`nextScalarsFail`, `readOodFail`, `grindFail`, `ring_switch`'s `grindFail 13`):
     excluded where the sponge holds no ground (`Shared/Lemmas/TranscriptFail.lean`: `not_nextScalarsFail`,
     `not_grindFail`), which every stage before a grind leaves;
   * `VerifyBusBalanceFail`: `VbbNoFailObligation`, with `EvaluateNewObligation`, `FormsIndexObligation`,
-    `LayoutBlocksObligation`, `JumpWidthObligation` and `NextScalarsLengthObligation` (B's statements,
+    `LayoutBlocksObligation`, `JumpWidthObligation` and `NextScalarsLengthObligation` (statements in
     `Bus/Obligations/Defs.lean`; the last two are proved below);
   * `tablePhaseFail`: the grind's as above, `dot`'s at `powers`' length (`xp.drop nC` is three long against the bus's
     three totals), `TableSumcheckFail`'s with `FormsIndexObligation`;
   * `walk`'s own Rust-only panics: `Memory0VarsObligation` (`publicFail`) and `EvalsShapeObligation` (`keccakFail`'s
     first two disjuncts);
-  * `vkFail`: excluded at depth `12` (K's `not_vkFail'`, `keccak_depth`);
+  * `vkFail`: excluded at depth `12` (`not_vkFail'`, `keccak_depth`);
   * `ExtendClaimsFail`: `ExtendColumnsObligation`;
-  * `vsoFail`: a Model lemma owed by W, `¬ vsoFail` at the transcript, root and stack claims `walk` passes (its
-    `levelsFail` has panics beyond the transcript's; no such lemma exists yet).
+  * `vsoFail`: `¬ vsoFail` at the transcript, root and stack claims `walk` passes (`not_vsoFail'`; its `levelsFail`
+    has panics beyond the transcript's).
 
-  **The budget** (`WalkBudgetObligation`): `Walk/Budget.lean`'s owed bounds, which give `walkP_le`.
+  **The budget** (`WalkBudgetObligation`): `Walk/Budget.lean`'s bounds, which give `walkP_le`.
 
   ## Main definitions
 
@@ -31,7 +31,7 @@
 
   ## Main results
 
-  * `nextScalarsLength`, `jumpWidth`: two of B's obligations, closed
+  * `nextScalarsLength`, `jumpWidth`: two of the bus obligations, closed
   * `bytecode_lt`: the bytecode of a decodable input below `2^24` words has fewer than `2^24` words
   * `not_walkStopAt`, `MainC.toDecodeSpec`
 -/
@@ -83,7 +83,7 @@ theorem jumpWidth : Bus.Obligations.JumpWidthObligation := by
 
 /-! ## The budget -/
 
-/-- **Every owed bound of `walkP`** (`Walk/Budget.lean`). -/
+/-- **Every bound of `walkP` taken as a hypothesis** (`Walk/Budget.lean`). -/
 def WalkBudgetObligation : Prop :=
   VbbPLe ∧ TsPLe ∧ VkPLe ∧ RingPLe ∧ VsoPLe ∧ WalkOwnPLe ∧ WalkShapes
 

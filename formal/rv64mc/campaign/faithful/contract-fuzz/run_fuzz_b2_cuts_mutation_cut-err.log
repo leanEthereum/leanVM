@@ -1,8 +1,0 @@
-fuzz_b2_cuts.py fibonacci-rate4.words: 1 patches, mutations cut-err
-patch ground-empty: halt 260736, 3124524 steps, 5s; Model [('err', 'bus grind: grind nonce missing')]
-  exits and panics reached: 186 Err exit (layouts left) x1
-  contract VerifyBusBalanceC: calls 1, conv 0, fail 0, inflight 0, pre_fail 0, vacuous False
-  cut vbb-err-out: FAILED 1
-  cut vbb-err-out FAILED: ErrOut: tag
-cuts held: p186 1, vbb-err-out 0
-summary: 1 patches, 1 failures

@@ -27,7 +27,7 @@ import Rv64mc.TacticH.SymTH
 namespace Rv64mc.Proof.Keccak.Open
 
 open RiscvZkvm.Rv64 Lprog Lprog.RiscV LeanVM.Parameters LeanVM.Protocol.Verifier Rv64mc.Heap Rv64mc.Heap.Llff
-open Rv64mc.Proof.Shared Rv64mc.Proof.Keccak.Pending Rv64mc.Spec.Field
+open Rv64mc.Proof.Shared Rv64mc.Proof.Keccak.CalleeContracts Rv64mc.Spec.Field
 open Rv64mc.Proof.Keccak.VerifyLayer (TrKeepT)
 open Rv64mc.Gen.Verifier.Keccak.Open (Link tmpl)
 
@@ -182,7 +182,7 @@ macro "inner_rowne" : tactic => `(tactic| (
 
 /-! ## From label 1702: the middle product's tail, the reduction, the row, the exits -/
 
--- four executor runs (100 instructions) and the two exits' closers, about 1.5 times the measured use
+-- four executor runs (100 instructions) and the two exits' closers
 set_option maxHeartbeats 800000 in
 set_option maxRecDepth 20000 in
 set_option rv_sym.heap true in
@@ -282,7 +282,7 @@ theorem inner_s3 (hTK : TrKeepT) {env : EnvH} {p : Lprog (Op Reg) Reg} {i : Nat}
 
 /-! ## From label 1513: the high word's product, the middle product's operands -/
 
--- four executor runs (189 instructions), about 1.5 times the measured use
+-- four executor runs (189 instructions)
 set_option maxHeartbeats 220000 in
 set_option maxRecDepth 20000 in
 set_option rv_sym.heap true in
@@ -354,7 +354,7 @@ theorem inner_s2 (hTK : TrKeepT) {env : EnvH} {p : Lprog (Op Reg) Reg} {i : Nat}
 
 /-! ## From label 1360: the low product's reversed one, the high word's reversal and reversed product -/
 
--- four executor runs (153 instructions), about 1.5 times the measured use
+-- four executor runs (153 instructions)
 set_option maxHeartbeats 210000 in
 set_option maxRecDepth 20000 in
 set_option rv_sym.heap true in
@@ -420,7 +420,7 @@ theorem inner_s1 (hTK : TrKeepT) {env : EnvH} {p : Lprog (Op Reg) Reg} {i : Nat}
 
 /-! ## Labels 1188 to 1360: the weight's limbs, the low word's product -/
 
--- three executor runs (172 instructions), about 1.5 times the measured use
+-- three executor runs (172 instructions)
 set_option maxHeartbeats 500000 in
 set_option maxRecDepth 20000 in
 set_option rv_sym.heap true in

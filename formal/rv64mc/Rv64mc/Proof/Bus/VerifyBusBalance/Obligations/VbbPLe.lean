@@ -1,11 +1,11 @@
 /-
   Rv64mc.Proof.Bus.VerifyBusBalance.Obligations.VbbPLe
 
-  **`verify_bus_balance`'s peak at its allowance** (track E's `VbbPLe`, owed by B): `vbbP l bc ≤ 14,000,000` for a
-  bytecode `Bytecode::new` made from fewer than `2^24` words and a layout `build_layout` made for it. It feeds E's
+  **`verify_bus_balance`'s peak at its allowance** (`VbbPLe`): `vbbP l bc ≤ 14,000,000` for a
+  bytecode `Bytecode::new` made from fewer than `2^24` words and a layout `build_layout` made for it. It feeds
   `walkP_le`, a `BoolVerdict` and `CompleteVerdict` fact; no `Ok` or safety module imports it.
 
-  `vbbAllow`, `VbbPLe` and `BuiltFor` are E's (`Walk/Budget.lean`, `Walk/Stages.lean`).
+  `vbbAllow`, `VbbPLe` and `BuiltFor` are in `Walk/Budget.lean` and `Walk/Stages.lean`.
 
   **The bound.** Every allocation is charged `allocP x ≤ x + 24` or `alignSize x ≤ x + 24`.
 
@@ -14,7 +14,7 @@
   * The bytecode: `Bytecode::new` keeps the word count, below `2^24`, so a point that passes the size check has at
     most `23` coordinates; `evaluate`'s two kernels have at most `14` and `9` (`evaluateP_le`).
   * The sides' block loops dominate. A block's form is built by one `add_scaled` per coordinate (`buildFold_le`), and
-    `add_scaled`'s peak is L's `addScaledP_le_of`: `160 (F + O) + 160 + O (8 D + 16)` for `F` and `O` terms and
+    `add_scaled`'s peak is `addScaledP_le_of`: `160 (F + O) + 160 + O (8 D + 16)` for `F` and `O` terms and
     monomials at most `D` long. Each push or pull block has at most `16` coordinates of at most `16` terms in all,
     monomials at most `2` long, so its form has at most `17` terms; each count block one coordinate of one term. A
     side's slot `forms[owner][side]` holds at most `17` terms per earlier block of the same owner (`blocksP_le`'s
@@ -447,7 +447,7 @@ theorem vbbP_le {words : List (BitVec 64)} {bc : Model.BytecodeRust} {n : Nat} {
   rw [hl1, hl2, hl3] at *
   omega
 
-/-- **`verify_bus_balance`'s peak fits `14,000,000`** (E's `VbbPLe`): `vbbP_le`. -/
+/-- **`verify_bus_balance`'s peak fits `14,000,000`** (`VbbPLe`): `vbbP_le`. -/
 theorem vbbPLe : VbbPLe := by
   intro words bc l hw hbc hl
   have := vbbP_le hw hbc hl

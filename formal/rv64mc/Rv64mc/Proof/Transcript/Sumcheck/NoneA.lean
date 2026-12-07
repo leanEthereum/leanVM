@@ -5,7 +5,7 @@
   (exhausted: `StreamExhausted` in `s7`, to `Er`), the scalar read and the cursor stored, `absorb`'s panic where a
   ground challenge waits (`sumcheck`'s, `none_fail`), `duplex` where four scalars wait, the push (`absorb`'s bounds
   check at 240 is dead: `SpongeAt` keeps the count below four), to the cut `N251` (label 251). The exhausted stream's
-  Model `none` (`none_exh`) and its no-abort side (`none_notFail`) are lemmas of their own (WFcommon rule 18).
+  Model `none` (`none_exh`) and its no-abort side (`none_notFail`) are lemmas of their own.
 
   ## Main definitions
 

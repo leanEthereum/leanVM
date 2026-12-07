@@ -3,7 +3,7 @@
 
   `keccak_hash`'s last permutation and return: `keccak_f` of the padded state (`perm_ok`, labels 583 to 585, to
   `Fin`), the first four lanes stored byte by byte little-endian into the digest's slot, which is
-  `Model.keccakHashRust` of the data (`digest_ok`, labels 586 to 649, to `Done`, by the legacy
+  `Model.keccakHashRust` of the data (`digest_ok`, labels 586 to 649, to `Done`, by
   `KeccakHashP.keccakHashRust_eq`), the saved registers restored and the return with the contract's postcondition
   (`ret_ok`, labels 650 to 664).
 

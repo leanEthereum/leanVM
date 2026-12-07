@@ -1,7 +1,7 @@
 /-
   Rv64mc.Proof.Bus.BusLayout.Loop1
 
-  **`bus_layout`'s blocks' sizes** (wave B2), labels 42 to 55: with no block straight to `stack_offsets`; else the
+  **`bus_layout`'s blocks' sizes**, labels 42 to 55: with no block straight to `stack_offsets`; else the
   loop (labels 49 to 53) copying each block's `log_rows` (`BlocksLogRowsAt`, kept by the call: `KeptH`) after the
   framework's sizes in `S`, by `Total.loop` on the blocks left.
 
@@ -16,7 +16,7 @@ import Rv64mc.Proof.Bus.BusLayout.Copy
 namespace Rv64mc.Proof.Bus.BusLayout
 
 open RiscvZkvm.Rv64 Lprog Lprog.RiscV Rv64mc.Heap Rv64mc.Heap.Llff Rv64mc.Proof.Heap Rv64mc.Proof.Shared
-open Rv64mc.Proof.Bus.Pending Rv64mc.Proof.Shared.Contracts
+open Rv64mc.Proof.Bus.CalleeContracts Rv64mc.Proof.Shared.Contracts
 open LeanVM.Protocol.Verifier
 open Rv64mc.Gen.Verifier.Bus.BusLayout (Link tmpl)
 

@@ -1,7 +1,7 @@
 /-
   Rv64mc.Proof.Runtime.CloneE.CloneEImage
 
-  **`<Vec<E> as Clone>::clone` of the faithful image meets `CloneEC`** (`total_image`), on the image's allocator;
+  **`<Vec<E> as Clone>::clone` of the image meets `CloneEC`** (`total_image`), on the image's allocator;
   `allocate_first_fit`, `memcpy` and `halt` are the image's.
 
   ## Main results
@@ -20,7 +20,7 @@ namespace Rv64mc.Proof.Runtime.CloneE
 
 open RiscvZkvm.Rv64 Lprog Lprog.RiscV MachineChecked.RiscV.Lift Rv64mc.Heap
 
-/-- **`<Vec<E> as Clone>::clone` of the faithful image meets `CloneEC`**, on the image's allocator, for every `need`
+/-- **`<Vec<E> as Clone>::clone` of the image meets `CloneEC`**, on the image's allocator, for every `need`
 at least its generated stack need. -/
 theorem total_image (env : EnvH) (hae : env.alloc = AllocEnv.image) {need : Nat}
     (hn : Gen.Needs.Alloc.Vec.VecE.AsClone.Clone ≤ need) :

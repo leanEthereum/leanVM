@@ -43,7 +43,7 @@ open Rv64mc.Gen.Verifier.Walk (Link tmpl)
 
 /-- **`walk` is total** (`WalkC`) over any program holding its template, on the image's allocator, given the link's
 two addresses of the allocator's static (`ALLOCATOR`, `ALLOCATOR_1`), a stack need at least the generated one and its
-frozen callees (`Callees`). -/
+callees (`Callees`). -/
 theorem total {env : EnvH} {p : Lprog (Op Reg) Reg} {i need : Nat} {L : Link} (hp : p[i]? = some (tmpl L))
     (hL : L.WF p) (hae : env.alloc = AllocEnv.image) (hA : L.d_ALLOCATOR.hi + L.d_ALLOCATOR.lo = 0xa0002008#64)
     (hA1 : L.d_ALLOCATOR_1.hi + L.d_ALLOCATOR_1.lo = 0xa0002008#64) (hn : Gen.Needs.Verifier.Walk ≤ need)

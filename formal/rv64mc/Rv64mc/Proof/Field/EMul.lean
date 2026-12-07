@@ -2,7 +2,7 @@
   Rv64mc.Proof.Field.EMul
 
   **`<E as Mul>::mul` meets `EMulC`** over any program holding its template, from `clmul`'s `ClmulC`; and at the
-  faithful image (`total_image`).
+  image (`total_image`).
 
   The three products go through `ClmulC` (with `keepAbove`, so that the saved registers read back through the
   calls); `reduce` is inlined, without the high words' top-bit terms the compiler knows are zero. Each limb closes by
@@ -45,7 +45,7 @@ theorem total {env : EnvH} {p : Lprog (Op Reg) Reg} {i need needC : Nat} {L : Li
     ac_rfl
 
 open MachineChecked.RiscV.Lift in
-/-- **`E::mul` of the faithful image meets `EMulC`**, for every `need` at least its own (`Gen.Needs`' 240), given
+/-- **`E::mul` of the image meets `EMulC`**, for every `need` at least its own (`Gen.Needs`' 240), given
 `clmul`'s class mask in `env.data`. -/
 theorem total_image (env : EnvH) (hd : (0xa0000348#64, 0x8888888888888888#64) ∈ env.data) {need : Nat}
     (hn : 240 ≤ need) :

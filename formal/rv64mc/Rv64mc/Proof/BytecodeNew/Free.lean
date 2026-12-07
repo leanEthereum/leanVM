@@ -3,7 +3,7 @@
 
   **A pass's frees** in `Bytecode::new`'s sort loop: `counting_sort` drops `starts` (labels 478 to 486, `free_ok`),
   then the caller's assignment `pairs = ...` drops the old copy `x` (labels 488 to 497, `free2_ok`), each by
-  `HoleList::deallocate` (`Alloc.Deallocate.DeallocSpecTC`, the corrected contract) and the inlined `used -= size`,
+  `HoleList::deallocate` (`Alloc.Deallocate.DeallocSpecTC`, the guarded contract) and the inlined `used -= size`,
   back to the loop's head (label 394). The heap's posts are exact: the model's `deallocate` of `starts` (the third
   step of `Heap.countingSortT`), then
   `deallocate x.addr x.size` (`Heap.countingSortT_sortLoop`), the blocks in use going from `N :: starts :: x :: E` to

@@ -1,1 +1,0 @@
-mode pairs cases 3000 seed 912 mut 0 [('frees 0', 504), ('frees 1', 645), ('frees 2', 209), ('frees 3', 557), ('frees 4', 186), ('frees 5', 899), ('hdr heap', 1448), ('hdr stack', 1552), ('ok', 3000)]

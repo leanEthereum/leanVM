@@ -1,7 +1,7 @@
 /-
   Rv64mc.Proof.Bus.VerifyBusBalance.ErrMem
 
-  **Part B27 of `verify_bus_balance`, its head** (wave B2), labels 2366 to 2378: from `E66` (an `Err` in the slot,
+  **Part B27 of `verify_bus_balance`, its head**, labels 2366 to 2378: from `E66` (an `Err` in the slot,
   `memory` at `sp + 0x2f0` to free), `memory` freed (skipped at capacity `0`), to `E78`; and from `E78` the tree
   values' pointer reloaded (2378) into B23's `Vx.z1`, `Vx.z2`, to `ErrG2` at 2083.
 

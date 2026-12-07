@@ -1,7 +1,7 @@
 /-
   Rv64mc.Proof.Bus.TryMap.Defs
 
-  **The contract of `[usize; 2]::try_map` with `verify_bus_balance`'s closure 1** (wave B1),
+  **The contract of `[usize; 2]::try_map` with `verify_bus_balance`'s closure 1**,
   `[c0, c1].map(|column| claim(column, memory_low, memory[column]))`: the Model's `[0, 1].map fun column ↦
   ⟨column, memoryLow, memory.getD column 0⟩`, for any two columns. Its arguments: the result array (`a0`, 96 bytes
   on the caller's stack), the columns (`a1`, `a2`), and the closure's captures (`a3`, on the caller's stack):
@@ -68,7 +68,7 @@ def TryMapPost (low mem : List E) (_bm : List Hole) (live _own : List Hole) (_τ
 def TryMapOut (regs : Reg → Word) (_m : MachineState) (a : Word) : Prop :=
   (regs .x10).toNat ≤ a.toNat ∧ a.toNat < (regs .x10).toNat + 96
 
-/-- **The exact-stop contract of `try_map` with closure 1** (owner B1; `Bus.TryMap.total_image`). -/
+/-- **The exact-stop contract of `try_map` with closure 1** (`Bus.TryMap.total_image`). -/
 def TryMapC (env : EnvH) (p : Lprog (Op Reg) Reg) (i need : Nat) : Prop :=
   ∀ low mem bm, ContractXTH env p i need (TryMapPre low mem bm) (TryMapPost low mem bm) TryMapOut tryMapP tryMapP
     (TryMapFail mem)

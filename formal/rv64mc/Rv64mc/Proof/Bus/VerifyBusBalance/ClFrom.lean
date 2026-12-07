@@ -1,7 +1,7 @@
 /-
   Rv64mc.Proof.Bus.VerifyBusBalance.ClFrom
 
-  **Part B25 of `verify_bus_balance`, its second run** (wave B2), labels 2229 to 2232: from `Tm1`, the two claims
+  **Part B25 of `verify_bus_balance`, its second run**, labels 2229 to 2232: from `Tm1`, the two claims
   at `sp + 0x3c0` moved into a new `Vec` at `sp + 0x308` by `Vec::from([_; 2])` (its buffer the seventh part of
   `spentTo`); to `Tm2` at 2233. `from` stops only without room.
 

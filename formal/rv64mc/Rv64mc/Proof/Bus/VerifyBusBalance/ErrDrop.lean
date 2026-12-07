@@ -1,7 +1,7 @@
 /-
   Rv64mc.Proof.Bus.VerifyBusBalance.ErrDrop
 
-  **Labels 2360 to 2365 of `verify_bus_balance`** (wave B2): from `E60` (an `Err` in the slot, the claims' `Vec` at
+  **Labels 2360 to 2365 of `verify_bus_balance`**: from `E60` (an `Err` in the slot, the claims' `Vec` at
   `sp + 0x308` still owned), the claims dropped (`drop_glue::<Vec<ColumnClaim>>`, its contract
   `DropVecColumnClaimC` taken as a hypothesis), the allocator's `ALLOC + 8` reloaded into `x10` and the tree values'
   capacity into `x18`, to `E66` at 2366.

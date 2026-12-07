@@ -1,9 +1,0 @@
-capture.py --contracts keccak --mutate conv-need /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/hint-rate4-flip.words
-mode contracts, contracts keccak, mutations conv-need, cuts -, windows on, seed 0, 1 runs
-mutation conv-need: every contract's stack need is raised by 0x10000000: the convention check
-run hint-rate4-flip: 16152 words, 2707807 steps, 2s, halt 1; allocations 4132, frees 4132
-KeccakH: 1 calls (0 in flight at the stop), Pre fails at 0, convention fails at 1, post/frame/heap/stop failures 1
-  call sites (caller (hooked function), return address, where the pointers are, Pre held): calls
-    Verifier.Bytecode.Bytecode.New (Verifier.Hash.KeccakHash) 8000ce8c | out caller stack; data heap block | Pre held: 1
-  [hint-rate4-flip] convention at Verifier.Bytecode.Bytecode.New ra 8000ce8c: sp bffffd20, need 268436608; args bffffd80 20000000 1009 20001009; stack Start > Main > Verifier.Bytecode.Bytecode.New
-summary: contracts keccak, 1 runs, 1 calls checked, 1 failures (Pre 0, other 1), 0 shadow/ABI errors, 0 cut failures, Model route 0 checked 0 failures, 2s (KeccakH 1 calls, Pre fails 0, other failures 1)

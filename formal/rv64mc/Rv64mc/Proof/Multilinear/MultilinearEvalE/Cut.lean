@@ -21,9 +21,6 @@
   coordinates), of length `2^(n - k)`, and `stepAt mle pt k i`, pass `k` after `i` steps (`mleStep`). The memory
   holds `curAt` as the copy's first `2^(n - k)` elements; the rest is stale and stated nowhere.
 
-  `capture_f5mle.py --cut mle-*` (`contracts/f5mle.py`) checks the Python twin of each at every call on the fixtures,
-  `wf5_mle.py` on constructed states with adversarial placements.
-
   ## Main definitions
 
   * `Ctx`, `Fx`, `pw`, `curAt`, `stepAt`, `Fr`, `In`, `Sz`, `Fix`, `Ob`, `Hp`, `Pass`, `Pieces`

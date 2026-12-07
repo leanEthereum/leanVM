@@ -1,23 +1,13 @@
 /-
   Rv64mc.Proof.Bytecode.GroupByWordB
 
-  `group_by_word(block)` never aborts (`total`), under `PreB`: its total precondition, the block at most `2^14`
-  words and `Fits` of `gbBudget`, linear in the block's length `N`. The postcondition (`PostB`) is the total one and
-  what `block_members` and `Bytecode::evaluate` read of the groups: every group's positions' count at most `N`, every
-  position below `N` (`BytecodeOkB.PositionsOk`).
-
-  The parts up to the grouping loop are `GroupByWordPartsB`'s. The grouping loop's parts restate `GroupByWordT`'s
-  with the groups taken fresh since the loop's entry `M0` (`Grp env M0`, so apart from the pairs, which lie below
-  `M0`'s `NEXT` and which the loop keeps, `env.Frame` from `M0`), each pair's position below `N` (the pairs'
-  `PosOk` at `M0`), the groups' positions (`GroupByWordGrpB.GrpD`) and the heap's potential (`NextD`).
-
-  ## Main definitions
-
-  * `LoopBase`, `LInvCB`, `InvSameB`, `InvNewB`, `InvRetB`, `PostB`, `SpecB`
+  Halfwords in doublewords, for the proof of `group_by_word` (`Proof/BytecodeNew/Group/`): a halfword at an even
+  address as its two bytes (`half_bytes`, `half_bytes_w`), a halfword stored and read back (`half_store2`,
+  `extract_replace_same`), and the store through the `u16`'s zero extension (`trunc_zext`).
 
   ## Main results
 
-  * `afterSorts`, `same302`, `new324`, `loopC`, `retPart`, `total`, `preB_lower`
+  * `half_bytes_w`, `half_bytes`, `extract_replace_same`, `half_store2`, `trunc_zext`
 -/
 
 import Rv64mc.Proof.Bytecode.GroupByWordGrpB
@@ -38,15 +28,6 @@ import Rv64mc.Model.Bytecode
 namespace Rv64mc.Proof.Bytecode.GroupByWordB
 
 open RiscvZkvm.Rv64 Lprog Lprog.RiscV Rv64mc.Spec.Runtime
-
-
-
-
-
-
-
-
-
 
 theorem half_bytes_w (w : Word) (p : Nat) :
     extractHalfword w p = extractByte w (2 * p + 1) ++ extractByte w (2 * p) := by
@@ -94,21 +75,5 @@ theorem half_store2 {M : MachineState} {a : Word} {h : BitVec 16} :
 theorem trunc_zext (h : BitVec 16) : BitVec.truncate 16 (BitVec.zeroExtend 64 h) = h := by
   simp only [BitVec.truncate_eq_setWidth]
   apply BitVec.eq_of_getLsbD_eq; intro i hi; simp [hi]
-
--- Both paths with the groups' positions and potential carried exceed the default budget.
-set_option maxHeartbeats 400000 in
-
-set_option hygiene false in
-/-- After the groups' `grow_one` in `new324`: the new buffer's facts and the group's stores' windows. -/
-local macro "grow_setupB" : tactic => `(tactic| (
-  have hn1 := hret1_14.2.1
-  have hnC : (R .x18).toNat = C.toNat := by
-    first | exact congrArg BitVec.toNat hc | exact congrArg BitVec.toNat hc_1
-  have hC1 : C.toNat + 1 ≤ (MachineState.getMem m1 (top + 18446744073709551504#64)).toNat := by
-    rw [← hC0]; exact hret1_16
-  obtain ⟨hX1, hX2, hX8⟩ := hret1_21.resolve_left (by omega)
-  unfold Env.Live at hX2
-  have hw := elem_win (X := MachineState.getMem m1 (top + 18446744073709551512#64)) (n := R .x18)
-    (c := (MachineState.getMem m1 (top + 18446744073709551504#64)).toNat) hX1 (by omega) hW1 hX8 (by omega)))
 
 end Rv64mc.Proof.Bytecode.GroupByWordB

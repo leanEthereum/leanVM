@@ -1,7 +1,7 @@
 /-
   Rv64mc.Proof.Bus.BusLayout.Cuts
 
-  **`bus_layout`'s cut predicates** (wave B2), one per program counter a part starts or stops at: the registers live
+  **`bus_layout`'s cut predicates**, one per program counter a part starts or stops at: the registers live
   there, the memory (`Mm`), the buffers' blocks and the words written so far. `n = k + nb` sizes, `k` the framework's.
 
   * `C37`, `C42`: before and after the framework's `memcpy` (labels 37, 42).
@@ -18,7 +18,7 @@ import Rv64mc.Proof.Bus.BusLayout.Basic
 namespace Rv64mc.Proof.Bus.BusLayout
 
 open RiscvZkvm.Rv64 Lprog Lprog.RiscV Rv64mc.Heap Rv64mc.Heap.Llff Rv64mc.Proof.Heap Rv64mc.Proof.Shared
-open Rv64mc.Proof.Bus.Pending Rv64mc.Proof.Shared.Contracts
+open Rv64mc.Proof.Bus.CalleeContracts Rv64mc.Proof.Shared.Contracts
 open LeanVM.Protocol.Verifier
 open Rv64mc.Gen.Verifier.Bus.BusLayout (Link tmpl)
 

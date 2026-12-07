@@ -1,7 +1,7 @@
 /-
   Rv64mc.Proof.Layout.Flushes.StateDerivedImage
 
-  `Flushes::state_derived`'s total contract at the faithful image: its function in `liftProg fns` is the template at
+  `Flushes::state_derived`'s total contract at the image: its function in `liftProg fns` is the template at
   the image's link (`tmpl_eq`, `wf`), whose `ALLOCATOR` is at `0xa0002008`, so `total` applies with the proved
   contracts at the image of `allocate_first_fit` and `grow_one` (`alloc_image_c`, on the image's heap, whose end is
   8-aligned), `col` (`Col.total_image`, given the two words of the static data `E::pow`'s image needs) and `halt`.
@@ -22,7 +22,7 @@ namespace Rv64mc.Proof.Layout.StateDerived
 
 open MachineChecked.RiscV.Lift Rv64mc.Proof.Shared.Contracts
 
-/-- **`state_derived` of the faithful image is total** (`StateDerivedC`), on the image's allocator, given the two
+/-- **`state_derived` of the image is total** (`StateDerivedC`), on the image's allocator, given the two
 words of the static data `col`'s image needs, for every `need` at least its generated stack need. -/
 theorem total_image (env : EnvH) (hae : env.alloc = AllocEnv.image) {need : Nat}
     (hn : Gen.Needs.Verifier.Layout.Flushes.StateDerived ≤ need)

@@ -1,7 +1,7 @@
 /-
   Rv64mc.Proof.Runtime.CloneE.Defs
 
-  **What the proof of `<Vec<E> as Clone>::clone` reads off its run** (wave T4), stated over the run's memories as
+  **What the proof of `<Vec<E> as Clone>::clone` reads off its run**, stated over the run's memories as
   numbers so that each is proved in a small context. The run: six saves (`mem0`), the inlined allocation of `16 n`
   bytes into the slot at `top - 72` (`used` raised: `memU`), the header's capacity and pointer stored at `sret`
   (`mem2`), `memcpy` of the source to the new block, the length stored at `sret + 16`.

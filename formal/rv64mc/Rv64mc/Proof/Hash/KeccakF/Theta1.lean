@@ -2,7 +2,7 @@
   Rv64mc.Proof.Hash.KeccakF.Theta1
 
   `keccak_f`'s θ, first part (labels 58 to 121): from the round loop's head (`Head`) the columns' parities and θ's
-  `d` computed (`DOut`), each `d` matched with the legacy `dR` by `Algebra.c0_code` to `c4_code`.
+  `d` computed (`DOut`), each `d` matched with `dR` by `Algebra.c0_code` to `c4_code`.
 
   ## Main results
 

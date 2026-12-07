@@ -1,7 +1,7 @@
 /-
   Rv64mc.Proof.Mem.Wrappers
 
-  **The C symbols `memcpy` and `memmove` of the faithful image** are each a tail call (`auipc t1; jr t1`) of
+  **The C symbols `memcpy` and `memmove` of the image** are each a tail call (`auipc t1; jr t1`) of
   `compiler_builtins`' function of the same name, so each meets its callee's contract (`MemcpyGH`, `MemmoveGH`) at
   the same stack: neither contract reads `t1`, the one register the call writes.
 

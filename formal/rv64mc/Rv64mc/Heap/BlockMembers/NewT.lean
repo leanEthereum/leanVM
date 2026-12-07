@@ -2,7 +2,7 @@
   Rv64mc.Heap.BlockMembers.NewT
 
   `Bytecode::new`'s whole allocation trace on `linked_list_allocator`'s model, cut where the machine proof of
-  `Rv64mc.Gen.Verifier.Bytecode.Bytecode.New` cuts it (`scratchpad/runP1/C-map.md` sections 4 and 5).
+  `Rv64mc.Gen.Verifier.Bytecode.Bytecode.New` cuts it.
 
   **The function's trace** (`newFullT`): on a valid bytecode (`validEncodingRust`; an invalid one allocates nothing),
   the IV preimage (`TAG` and the words' bytes: `__rust_alloc(9 + 8 len, 1)`), freed after `keccak_hash`, then the
@@ -21,8 +21,8 @@
   compose exactly over `++` (a free lowers the final top). The cut lemmas (`run_append`, `blocksTE_append`,
   `idleLoop_add`) are therefore about the hole list and the keys only; the peak is `newFullTSpec`'s business.
 
-  **Statements left to prove** (package P-M), as `Prop`s the machine packages may take as hypotheses meanwhile:
-  `GroupOpsPEqStmt`, `RunExactStmt` (`run_spec`'s invariant with the live set exact), `NewFullTSpecStmt`.
+  **Statements**, as `Prop`s proved in `Rv64mc.Heap.BlockMembers.NewTSpec`: `GroupOpsPEqStmt`, `RunExactStmt`
+  (`run_spec`'s invariant with the live set exact), `NewFullTSpecStmt`.
 
   ## Main definitions
 
@@ -207,19 +207,19 @@ def GroupOpsPEqStmt : Prop :=
 
 /-! ## A block's trace by region -/
 
-/-- The `Filter` collect of `m` pairs (region R8). -/
+/-- The `Filter` collect of `m` pairs. -/
 def opsC (m : Nat) : List Op := pushOps kPairs 16 8 0 0 m
-/-- The eight passes over `m` pairs (R9). -/
+/-- The eight passes over `m` pairs. -/
 def opsS (m : Nat) : List Op := [.sort kPairs (16 * m)]
-/-- The drop of the pairs (R11). -/
+/-- The drop of the pairs. -/
 def opsF : List Op := [.free kPairs]
-/-- The first `order`, `d` indices (R12). -/
+/-- The first `order`, `d` indices. -/
 def opsO (d : Nat) : List Op := allocV kOrder (8 * d) 8
-/-- The second `counting_sort`, block length `L`: `starts`, `sorted`, `starts` dropped (R13, R14). -/
+/-- The second `counting_sort`, block length `L`: `starts`, `sorted`, `starts` dropped. -/
 def opsK (L d : Nat) : List Op := .alloc kStarts (8 * (L + 2)) 8 :: (allocV kSorted (8 * d) 8 ++ [.free kStarts])
-/-- The result, `d` members (R15). -/
+/-- The result, `d` members. -/
 def opsR (d : Nat) : List Op := allocV kResult (32 * d) 8
-/-- The drops of `sorted`, the first `order` and `members` (R15, R16). -/
+/-- The drops of `sorted`, the first `order` and `members`. -/
 def opsD : List Op := [.free kSorted, .free kOrder, .free kMembers]
 
 /-- **`block_members`' trace by region.** -/
@@ -303,7 +303,7 @@ theorem newFullT_valid {words : List (BitVec 64)} (h : validEncodingRust words =
     simp only [Option.bind_some]
     cases blocksTE (chunksW 16384 words) l₁ <;> rfl
 
-/-! ## Statements for package P-M -/
+/-! ## Statements proved in `NewTSpec` -/
 
 /-- **Every `.alloc` finds its key empty**, the keys' occupancy `occ` tracked as `run` changes it (an allocation
 under a key in use would leave its old block in use under no key). -/
@@ -326,7 +326,7 @@ def RunExactStmt : Prop :=
     ∃ l' live' env' m, run ops l env = some (l', env', m) ∧ m ≤ U + cost ops ∧
       Inv live₀ T (U + cost ops) l' live' env' ∧ ∀ b ∈ live', b ∈ live₀ ∨ ∃ k, env' k = some b
 
-/-- **`Bytecode::new`'s trace succeeds within its bound, and its live set is exact** (map section 5, item 4): for a
+/-- **`Bytecode::new`'s trace succeeds within its bound, and its live set is exact**: for a
 valid bytecode of `16 * 2^k` words, from a canonical list (`bottom ≤ top`) whose top is at most `τ`, with room for
 `τ + outerBound k + newBound k + 16 blockLen k + 2144` and for the IV preimage (`preimage k`, below the former for
 `k < 20`: `Budget.preimage_le`), each with a header: the trace succeeds, its peak is at most `τ + D` or the

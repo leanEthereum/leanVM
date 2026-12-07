@@ -1,7 +1,7 @@
 /-
   Rv64mc.Proof.Bus.VerifyBusBalance.ChkdPartRes
 
-  **Labels 2453 to 2456 and 2663 to 2667 of `verify_bus_balance`** (wave B2, parts B28 and B30): from `K4`,
+  **Labels 2453 to 2456 and 2663 to 2667 of `verify_bus_balance`** (parts B28 and B30): from `K4`,
   `evaluate`'s result read; its value `bytecode_value` passes the checks, to `Chkd` at 2668; another value (to 3504)
   or `evaluate`'s `Err` (to 2457) fails them without a panic (`KX`).
 

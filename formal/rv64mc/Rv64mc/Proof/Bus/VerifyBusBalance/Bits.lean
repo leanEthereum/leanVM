@@ -1,7 +1,7 @@
 /-
   Rv64mc.Proof.Bus.VerifyBusBalance.Bits
 
-  **Part B3 of `verify_bus_balance`** (wave B2), labels 98 to 185: from `Bits` (the push depth `d`, `0 < d < 64`,
+  **Part B3 of `verify_bus_balance`**, labels 98 to 185: from `Bits` (the push depth `d`, `0 < d < 64`,
   checked), `bus_grinding_bits(d)` computed (`d - 3`, saturating: the bit length of `2^d - 1` as a `u128`, through
   its two words' leading zeros), and `grind_check`: `Ok` to `Grd` (label 71), `Err` to `ErrOut` (label 186), its
   panic to the stop.
@@ -13,7 +13,7 @@
   ## Main results
 
   * `run_none`, `grd_some`, `grd_err`: `grdRun` and the contract's Model
-  * `bits_eq`: the code's bit count is `Model.busGrindingBitsRust d`
+  * `bits_val`: labels 98 to 180, the bit count; `grind_call`: labels 181 to 185
   * `bits_grind`
 -/
 

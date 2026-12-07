@@ -1,9 +1,9 @@
 /-
   Rv64mc.Proof.Multilinear.ExtendClaimsBudget
 
-  **`ExtendClaimsC`'s peak at its allowance** (`waves.md` section 6, the row `extend_desugared`: 2,000,000 bytes).
+  **`ExtendClaimsC`'s peak at its allowance** (2,000,000 bytes for `extend_desugared`).
 
-  `extendP l claims cap len` is `growsP 80 cap (len + pushed) + Σ claimCost`. The growth chain is bounded by L's
+  `extendP l claims cap len` is `growsP 80 cap (len + pushed) + Σ claimCost`. The growth chain is bounded by
   `AddScaledBudget.growsP_le` (`4 · 80 · n + 4 · 80` for `n` elements, whatever the capacity). A claim on a placement
   costs `stack_point`'s two allocations, `16 d` and `16 (n + d)` bytes with `d = stack_log - variables` and `n` the
   point's length, each at most 24 bytes over (`allocP_le`); a claim on no placement costs nothing. At the shapes
@@ -26,7 +26,7 @@ namespace Rv64mc.Proof.Multilinear.ExtendClaimsBudget
 
 open Rv64mc.Heap.Llff LeanVM.Protocol.Verifier Rv64mc.Proof.Shared Rv64mc.Proof.Shared.Contracts
 
-/-- **The allowance of `walk`'s one `extend_desugared` call** (`waves.md` section 6). -/
+/-- **The allowance of `walk`'s one `extend_desugared` call**. -/
 def extendAllow : Nat := 2000000
 
 theorem allocP_le (x : Nat) : allocP x ≤ x + 24 := by

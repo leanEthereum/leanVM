@@ -2,8 +2,8 @@
   Rv64mc.CoreH.HoldsT
 
   `HoldsT` (`Core/HoldsT.lean`) over `EnvH` (`heap-framework.md` 5.3): `HoldsH`'s pre- and postcondition with the
-  statement's machine, `WinOk` at every state and a stopping set, as `HoldsT` is `Holds`'s. Every combinator is
-  re-proved over the write-set parameter `W`, not reused from `HoldsT` (review F1, R2-3).
+  statement's machine, `WinOk` at every state and a stopping set, as `HoldsT` is `Holds`'s. Every combinator is proved
+  over the write-set parameter `W`, not reused from `HoldsT`.
 
   **`WindowsH`** is `Windows` with its three `NEXT` fields replaced:
 

@@ -1,11 +1,11 @@
 /-
   Rv64mc.Proof.Whir.StackedOpening.Obligations.VsoPLe
 
-  **`verify_stacked_opening`'s peak at its allowance** (track E's `VsoPLe`, owed by W): `vsoP logN rate cs ≤ 2^24`
-  at `16 ≤ logN ≤ 30`, a rate from 1 to 4 and at most 163 claims of `StackFits`' shapes. It feeds E's `walkP_le`,
+  **`verify_stacked_opening`'s peak at its allowance** (`VsoPLe`): `vsoP logN rate cs ≤ 2^24`
+  at `16 ≤ logN ≤ 30`, a rate from 1 to 4 and at most 163 claims of `StackFits`' shapes. It feeds `walkP_le`,
   a `BoolVerdict` and `CompleteVerdict` fact; no `Ok` or safety module imports it.
 
-  `vsoAllow`, `VsoPLe` and `StackFits` are E's (`Walk/Budget.lean`).
+  `vsoAllow`, `VsoPLe` and `StackFits` are `Walk/Budget.lean`'s.
 
   **The bound.** Each term of `vsoP` is bounded by a monotone expression in the level's fold `f`, its variables
   left `μ`, its query count `q` and the claims' count, every allocation charged `allocP x ≤ x + 24`. The ladder's
@@ -319,7 +319,7 @@ theorem levelsP_le {logN : Nat} {cfg : Model.WhirConfigRust} {cs : List (Model.S
 
 /-! ## The peak -/
 
-/-- **`verify_stacked_opening`'s peak fits `2^24`** (E's `VsoPLe`): the head (`values`, `scales`, `derive_config`,
+/-- **`verify_stacked_opening`'s peak fits `2^24`** (`VsoPLe`): the head (`values`, `scales`, `derive_config`,
 `alphas`, `glued`) at most `24 + 16 k + 24 + 16 k + 256 + 1984 + 2240` for `k` claims, then the levels. -/
 theorem vsoPLe : VsoPLe := by
   intro logN rate cs h1 h2 h3 h4 hk hcs

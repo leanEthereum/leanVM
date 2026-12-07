@@ -4,8 +4,8 @@
   **V-AA of `verify_layer`** (`GAA`, labels 1267 to 1350): the first `sumcheck`'s `Err` forwarded (to 1487); the
   second `sumcheck` (`[None; 11]` from the static data), its `Err` forwarded (to 1497); `next_scalars(3)`, its `Err`
   forwarded (to 1508); the two `eq_kernel`s of the local point's halves; on an unchecked transcript straight to
-  `sample` (1589); else `Zip::new` and closure 3's `E::sum`, to its return (1351). The transcript is kept by T's
-  announced `TranscriptAtH.keep` (`TrKeepT`).
+  `sample` (1589); else `Zip::new` and closure 3's `E::sum`, to its return (1351). The transcript is kept by
+  `TranscriptAtH.keep` (`TrKeepT`).
 
   The part is cut after each heap callee: `A1282` (the second `sumcheck`'s return), `A1298` (`next_scalars(3)`'s),
   `A1312` and `A1317` (the two kernels' returns).
@@ -31,7 +31,7 @@ import Rv64mc.Model.Complete.Invariant
 namespace Rv64mc.Proof.Keccak.VerifyLayer
 
 open RiscvZkvm.Rv64 Lprog Lprog.RiscV LeanVM.Parameters LeanVM.Protocol.Verifier Rv64mc.Heap Rv64mc.Heap.Llff
-open Rv64mc.Proof.Shared Rv64mc.Proof.Keccak.Pending Rv64mc.Proof.Heap
+open Rv64mc.Proof.Shared Rv64mc.Proof.Keccak.CalleeContracts Rv64mc.Proof.Heap
 
 /-! ## The Model's side: the three `Err`s and the two panics -/
 
@@ -1945,7 +1945,7 @@ theorem aa3_all (hTK : TrKeepT) : ∀ V L need r M, Ok V L need → A1298 V r M 
 
 set_option linter.unusedVariables false in
 -- `hNB` is used through `aa1`
-/-- **V-AA** (`GAA`, labels 1267 to 1350), from T's announced `TranscriptAtH.keep`, where the second `sumcheck`'s
+/-- **V-AA** (`GAA`, labels 1267 to 1350), from `TranscriptAtH.keep` (`TrKeepT`), where the second `sumcheck`'s
 eleven `None`s (264 bytes of the static data) end below the stack limit (the environment fact `GAA` lacks: see
 `nones`). -/
 theorem gAA_nb (hTK : TrKeepT) : ∀ V L need r M, Ok V L need →
@@ -1967,7 +1967,7 @@ theorem gAA_nb (hTK : TrKeepT) : ∀ V L need r M, Ok V L need →
     exact aa5a hTK V L need r3 M3 hO h3 k1589 fun r4 M4 h4 =>
       aa5b1 hTK V L need r4 M4 hO h4 fun r5 M5 h5 => aa5b2 hTK V L need r5 M5 hO h5 k1351
 
-/-- **V-AA** (`GAA`), from T's announced `TranscriptAtH.keep`, the static slice's bound from `Ok.hNB`. -/
+/-- **V-AA** (`GAA`), from `TranscriptAtH.keep` (`TrKeepT`), the static slice's bound from `Ok.hNB`. -/
 theorem gAA_of (hTK : TrKeepT) : GAA :=
   fun V L need r M hO => gAA_nb hTK V L need r M hO hO.hNB
 

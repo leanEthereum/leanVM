@@ -1,24 +1,23 @@
 /-
   Rv64mc.Proof.BytecodeNew.Total
 
-  **`Bytecode::new`'s contract closed end to end.** `newContractT_total`: any function with `Bytecode::new`'s
-  template meets the exact-stop `NewContractT` from its callees' contracts and `TAG`'s two words in `env.data` (one
-  block's statement by `Blk.blockStmt`, the rest by `Front.newContractT_of_block`); `newContract_total` is its
-  no-abort form. `newContractT_image`: function `Idx.Verifier.Bytecode.Bytecode.New` of the faithful image meets it at
-  the stack `needNew`, from the image's allocator, `TAG` in `env.data`, and the contracts of three callees outside the
-  allocator only (`memcpy` as `MemcpyGH`, `memset`, `keccak_hash`); the pilot's `MemcpyH`, which the allocator's and
-  the blocks' proofs take, follows from `MemcpyGH` (`memcpyH_of_G`), the allocator's contracts come from
-  `Alloc.alloc_image_m`, `halt`'s from `Alloc.Halt.halt_image`, the link's facts from `Gen`, and `TAG`'s place
-  (above the heap, below the stack) from the image's allocator's `AllocEnv.Ok`. `newContract_image` is the no-abort
-  form (`NewContract`), `newContractTH_image` the total form (`ContractTH`, stopping only without `Room` for `newP`).
+  **`Bytecode::new`'s contract closed end to end.** `newContractT_total`: any function with `Bytecode::new`'s template
+  meets the exact-stop `NewContractT` from its callees' contracts and `TAG`'s two words in `env.data` (one block's
+  statement by `Blk.blockStmt`, the rest by `Front.newContractT_of_block`); `newContract_total` is its no-abort form.
+  `newContractT_image`: function `Idx.Verifier.Bytecode.Bytecode.New` of the image meets it at the stack `needNew`, from
+  the image's allocator, `TAG` in `env.data`, and the contracts of three callees outside the allocator only (`memcpy` as
+  `MemcpyGH`, `memset`, `keccak_hash`); `MemcpyH`, which the allocator's and the blocks' proofs take, follows from
+  `MemcpyGH` (`memcpyH_of_G`), the allocator's contracts come from `Alloc.alloc_image_m`, `halt`'s from
+  `Alloc.Halt.halt_image`, the link's facts from `Gen`, and `TAG`'s place (above the heap, below the stack) from the
+  image's allocator's `AllocEnv.Ok`. `newContract_image` is the no-abort form (`NewContract`), `newContractTH_image` the
+  total form (`ContractTH`, stopping only without `Room` for `newP`).
 
   `envT` is an environment with the image's allocator whose static data are the image's words that the remaining
-  callees' code and `Bytecode::new` read: `TAG`'s two (`out/genF.elf` at `0xa0000fc0`: `"leanvm-v1"`) and
-  `keccak_f`'s three tables (the round constants at `0xa00013d8`, the lane permutation at `0xa0000818`, the rotation
-  offsets at `0xa00008e0`), each as the image holds it. It shows that the hypotheses of `newContract_image` that are
-  not callee contracts hold together with those static data, and that its `Static` holds of a memory (`envT_ok`,
-  `envT_static`). It does not show that the callee contracts (`MemcpyGH`, `MemsetH`, `KeccakH`) hold in it: they stay
-  hypotheses.
+  callees' code and `Bytecode::new` read: `TAG`'s two (`out/gen.elf` at `0xa0000fc0`: `"leanvm-v1"`) and `keccak_f`'s
+  three tables (the round constants at `0xa00013d8`, the lane permutation at `0xa0000818`, the rotation offsets at
+  `0xa00008e0`), each as the image holds it. It shows that the hypotheses of `newContract_image` that are not callee
+  contracts hold together with those static data, and that its `Static` holds of a memory (`envT_ok`, `envT_static`). It
+  does not show that the callee contracts (`MemcpyGH`, `MemsetH`, `KeccakH`) hold in it: they stay hypotheses.
 
   ## Main definitions
 
@@ -119,7 +118,7 @@ theorem memcpyH_of_G {env : EnvH} {p : Lprog (Op Reg) Reg} {i need : Nat} (htop 
 def needNew (needS needG needK : Nat) : Nat :=
   0x130 + max (max 224 (144 + needG)) (max needS (max needG needK))
 
-/-- **`Bytecode::new` of the faithful image meets its exact-stop contract** (`NewContractT`: the result `newRust`'s,
+/-- **`Bytecode::new` of the image meets its exact-stop contract** (`NewContractT`: the result `newRust`'s,
 the heap the trace `newFullT`'s, a stop only where `newFullT` fails), on the image's allocator with `TAG`'s two words
 (`"leanvm-v1"`) in the static data, from the contracts of `memcpy` (`MemcpyGH`), `memset` and `keccak_hash`. -/
 theorem newContractT_image {env : EnvH} (hae : env.alloc = AllocEnv.image)
@@ -142,7 +141,7 @@ theorem newContractT_image {env : EnvH} (hae : env.alloc = AllocEnv.image)
   unfold Blk.needBlk needNew
   omega
 
-/-- **`Bytecode::new` of the faithful image meets its contract** (`NewContract`: no abort under `Room`, the result
+/-- **`Bytecode::new` of the image meets its contract** (`NewContract`: no abort under `Room`, the result
 `newRust`'s, the heap the trace `newFullT`'s), on the image's allocator with `TAG`'s two words (`"leanvm-v1"`) in
 the static data, from the contracts of `memcpy` (`MemcpyGH`), `memset` and `keccak_hash`. -/
 theorem newContract_image {env : EnvH} (hae : env.alloc = AllocEnv.image)
@@ -154,7 +153,7 @@ theorem newContract_image {env : EnvH} (hae : env.alloc = AllocEnv.image)
     NewContract env (liftProg Gen.fns) Gen.Idx.Verifier.Bytecode.Bytecode.New (needNew needS needG needK) :=
   newContract_of_exact (newContractT_image hae htag0 htag1 hcpyG hset hkec)
 
-/-- **`Bytecode::new` of the faithful image meets its total contract** (`ContractTH`: a stop, `a0 = 2`, only without
+/-- **`Bytecode::new` of the image meets its total contract** (`ContractTH`: a stop, `a0 = 2`, only without
 `Room` for `newP`; on return the result `newRust`'s and the heap the trace `newFullT`'s, new blocks bounded by the
 heap's end), from the same hypotheses as `newContract_image`. -/
 theorem newContractTH_image {env : EnvH} (hae : env.alloc = AllocEnv.image)

@@ -1,22 +1,19 @@
 /-
   Rv64mc.Proof.Runtime.MoveT
 
-  What the total proof of `compiler_builtins`' `memmove` (`MemmoveT.MemmoveSpecT`) shares between its forward and
-  backward copies. `memmove` saves `s0` at `sp + 8` and keeps its scratch doubleword at `sp + 0` (`memcpy` at
-  `sp + 8`), so the registers its body keeps leave `s0` out (`Regs`) and its invariants carry the saved word: `FInv`,
-  `CopyT.Inv` with the first `j` bytes copied, and `BInv`, the bytes from `j` on copied (`InvB`).
-
-  The forward copy, taken when `dst - src` (wrapping) is at least `n`, reads each source byte at or after the ones
-  copied (`FxF.src`); the backward copy, from the end, each one before them (`FxB.src`). A store into the scratch
-  doubleword keeps both invariants (`slot_copy16`).
+  What the proof of `compiler_builtins`' `memmove` shares between its forward and backward copies. `memmove` saves
+  `s0` at `sp + 8` and keeps its scratch doubleword at `sp + 0`, so the registers its body keeps leave `s0` out
+  (`Regs`, kept through scratch writes by `Regs.upd` and the tactic `regs_ok`), and a store apart from the saved
+  doubleword keeps it (`getMem_saved`). A narrow copy into the scratch doubleword keeps any invariant such stores
+  keep (`slot_copy16`).
 
   ## Main definitions
 
-  * `Regs`, `Fx`, `FxF`, `FxB`, `FInv`, `InvB`, `BInv`, `Cont`; the tactics `regs_ok`, `tlit` (scoped)
+  * `Regs`; the tactics `regs_ok`, `tlit` (scoped)
 
   ## Main results
 
-  * `FInv.byte`, `FInv.word`, `FInv.slot`, `BInv.byte`, `BInv.word`, `BInv.slot`, `slot_copy16`, `ret_ok`
+  * `Regs.upd`, `getMem_saved`, `slot_addr`, `slot_copy16`
 -/
 
 import Rv64mc.Proof.Runtime.CopyT
@@ -26,7 +23,6 @@ import Rv64mc.Spec.Runtime.Mem
 namespace Rv64mc.Proof.Runtime.MoveT
 
 open RiscvZkvm.Rv64 Lprog Lprog.RiscV Rv64mc.Spec.Runtime Rv64mc.Proof.Runtime.CopyT
-
 
 /-- The registers the body keeps: the return address, the stack pointer 16 below `top`, the saved registers but `s0`
     and `dst`. -/
@@ -65,8 +61,6 @@ scoped macro "tlit" : tactic => `(tactic| ((try tnorm) <;> (try simp only [BitVe
   Nat.reduceMod, show ((UnOp.sext .b4).eval 6#64 : Word) = 6#64 by decide,
   show ((UnOp.sext .b4).eval 2#64 : Word) = 2#64 by decide, show ((UnOp.sext .b4).eval 3#64 : Word) = 3#64 by decide])
   <;> omega))
-
-variable {env : Env}
 
 theorem toNat_top8 {top : Word} (h : 8 ≤ top.toNat) : (top + 0xfffffffffffffff8#64).toNat = top.toNat - 8 := by
   rw [BitVec.toNat_add]; simp only [BitVec.toNat_ofNat]; omega
@@ -117,9 +111,6 @@ theorem slot_copy16 {P : MachineState → Prop} {top X v : Word} {lo i B : Nat} 
   · rw [ite_eq_right (by omega)]; exact hS t ht0 (by omega)
 
 /-! ## The return -/
-
-variable {p : Lprog (Op Reg) Reg} {i : Nat} {Q : State rvIsa → Prop} {ret top : Word}
-  {rest : List Frame} {regs : Reg → Word} {m : MachineState}
 
 theorem ofNat_add_toNat (a : Word) (k : Nat) : BitVec.ofNat 64 (a.toNat + k) = a + BitVec.ofNat 64 k := by
   apply BitVec.eq_of_toNat_eq; simp [BitVec.toNat_add]

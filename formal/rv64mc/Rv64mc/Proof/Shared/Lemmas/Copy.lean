@@ -5,7 +5,7 @@
   needs from its entry to its return, over `EnvH`: the entry's facts as numbers (`CopyFx`), what the copy keeps
   (`CopyKept`: the frame over `DstW`, the static data, the code), the bytes copied so far from the start (`CopyInv`),
   and the contracts' postcondition, write set and continuation (`CopyPost`, `CopyWr`, `CopyCont`). The byte-level
-  facts on stores and loads are the legacy `Proof/Runtime/CopyT.lean`'s, imported.
+  facts on stores and loads are `Proof/Runtime/CopyT.lean`'s, imported.
 
   ## Main definitions
 

@@ -1,13 +1,11 @@
 /-
   Rv64mc.Proof.Transcript.Merkle.Defs
 
-  **The cut predicates of `Transcript::merkle` on the faithful image**
-  (`Gen.Idx.Verifier.Transcript.Transcript.Merkle`, template
-  `Rv64mc/Gen/Tmpl/Verifier/Transcript/Transcript/Merkle.lean`, 376 instructions, entry `0x80010aa4`), for track T:
-  the frame every cut keeps and the predicates at the labels where the parts meet. The contract is
-  `Shared/Contracts/Merkle.lean`'s `MerkleC` (`merkleC_iff` restates it over `Pre`, `Spec`, `Out` by name); the map
-  is `notes/maps/merkle.md`. Label `N` is the template's `Llabel N`, the executor's pc `2 N`, the
-  image's address `0x80010aa4 + 4 N`.
+  **The cut predicates of `Transcript::merkle` on the image** (`Gen.Idx.Verifier.Transcript.Transcript.Merkle`, template
+  `Rv64mc/Gen/Tmpl/Verifier/Transcript/Transcript/Merkle.lean`, 376 instructions, entry `0x80010aa4`): the frame every
+  cut keeps and the predicates at the labels where the parts meet. The contract is `Shared/Contracts/Merkle.lean`'s
+  `MerkleC` (`merkleC_iff` restates it over `Pre`, `Spec`, `Out` by name). Label `N` is the template's `Llabel N`, the
+  executor's pc `2 N`, the image's address `0x80010aa4 + 4 N`.
 
   ## Arguments and frame
 
@@ -43,12 +41,12 @@
   5. `collect`: `Coll` to `Ret`; 348 to 369, 370 to 373; `__rust_alloc`.
   6. `exit`: `Ret` to the return (the contract's post); 325 to 339; none.
 
-  ## Dead on purpose (WFcommon rule 17)
+  ## Dead on purpose
 
-  `campaign/faithful/contract-fuzz/liveness.py` over the template at every cut label, with `--exact-args`, each
-  callee's arity, the saves `0x118 .. 0x178` (`Fr`), the result slots of `allocate_first_fit` (24 bytes at `0x50`)
-  and `keccak_hash` (32 bytes at `0x30`) and `--ret` without `a0`, `a1` (`merkle` returns through the slot)
-  (`contract-fuzz/liveness_merkle.log`), reports, beyond what each cut names, only these:
+  `scripts/liveness.py` over the template at every cut label, with `--exact-args`, each callee's arity, the saves
+  `0x118 .. 0x178` (`Fr`), the result slots of `allocate_first_fit` (24 bytes at `0x50`) and `keccak_hash` (32 bytes at
+  `0x30`) and `--ret` without `a0`, `a1` (`merkle` returns through the slot) reports, beyond what each cut names, only
+  these:
 
   * `0x58`, `0x60`, `0x68` at 98, 83 and 306: loaded at 297 to 299 on the empty leaf's path, after `memset(sp +
     0x58, 0, 0x70)` (290) and `keccak_f(sp + 0x50)` (295) wrote them (the tool does not know a callee's stores
@@ -63,13 +61,13 @@
   `Proof`, by `Tr`'s `TranscriptAtH` at `M` (owning the entry's `bs`, `proofAddr` kept); the static words, by `Fr`'s
   `Static`. The queries are read only in part 1 (55 to 68), before any cut; `Ph` keeps what they decide.
 
-  ## `Err` side apart (WFcommon rule 18)
+  ## `Err` side apart
 
-  An `Err` exit's part proves `RetS` (whose `Post` now asks `MerkleC`'s `ErrWordOk`, from `ErrAt.errWordOk` and the
+  An `Err` exit's part proves `RetS` (whose `Post` asks `MerkleC`'s `ErrWordOk`, from `ErrAt.errWordOk` and the
   literal's bound by `decide`) and `ErrAt X c M` (the niche and its own literal code `c`, facts of the run) in its
   main theorem, and `ErrSlot` in a lemma of its own, by `errSlot_of_errAt` from `errCode X = c` (a Model lemma of
   the branch); an `Ok` exit's part proves `ErrSlot` by `errSlot_of_some` from the Model's `some`. `exit` reads only
-  `RetS`, so a later scope cut deletes those lemmas and `ErrSlot`, not a part proof.
+  `RetS`, so dropping `ErrSlot` deletes those lemmas, not a part proof.
 
   ## Main definitions
 
@@ -270,8 +268,8 @@ would let the result's buffer end above `τ + merkleD`, past `MerkleC`'s drift).
 def Hp (X : Ctx) (M : MachineState) : Prop :=
   ∃ h, AllocAt X.env.alloc M h X.live ∧ h.list.hi ≤ X.τ
 
-/-- **The transcript** at `t1` (the opening offset advanced), owning the entry's proof blocks, its proof where it
-was. -/
+/-- **The transcript** at `t1` (the opening offset advanced), owning the entry's proof blocks, its proof at the
+entry's address. -/
 def Tr (X : Ctx) (M : MachineState) : Prop :=
   TranscriptAtH X.env M (X.regs .x11) X.t1 X.bs ∧ proofAddr M (X.regs .x11) = X.q
 

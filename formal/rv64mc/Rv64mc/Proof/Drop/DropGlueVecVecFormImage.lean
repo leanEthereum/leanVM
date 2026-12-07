@@ -1,7 +1,7 @@
 /-
   Rv64mc.Proof.Drop.DropGlueVecVecFormImage
 
-  `drop_glue::<Vec<Vec<Form>>>`'s total contract at the faithful image: its function in `liftProg fns` is the
+  `drop_glue::<Vec<Vec<Form>>>`'s total contract at the image: its function in `liftProg fns` is the
   template at the image's link (`tmpl_eq`, `wf`), whose `ALLOCATOR` is at `0xa0002008`, so `total` applies with
   `HoleList::deallocate`'s proved contract at the image (`Deallocate.total_image`, its 80 bytes of stack).
 
@@ -18,7 +18,7 @@ namespace Rv64mc.Proof.Drop.VecVecForm
 
 open MachineChecked.RiscV.Lift Rv64mc.Proof.Alloc.Hyps Rv64mc.Proof.Alloc.Deallocate
 
-/-- **`drop_glue::<Vec<Vec<Form>>>` of the faithful image is total**, on the image's allocator, with
+/-- **`drop_glue::<Vec<Vec<Form>>>` of the image is total**, on the image's allocator, with
 `deallocate`'s proved contract at the image. -/
 theorem total_image (env : EnvH) (hae : env.alloc = AllocEnv.image) :
     DropSpecT env (liftProg Gen.fns) Gen.Idx.Core.Ptr.DropGlueVecVecForm (128 + 80) :=

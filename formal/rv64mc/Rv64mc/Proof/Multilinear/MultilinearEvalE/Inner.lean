@@ -30,7 +30,7 @@ open Rv64mc.Spec.Field
 variable {env : EnvH} {p : Lprog (Op Reg) Reg} {i : Nat} {L : Gen.Verifier.Multilinear.MultilinearEvalE.Link}
   {nN nM need : Nat}
 
--- the executor's runs over labels 333 to 485 and the stage's names, about 1.5 times the measured use
+-- the executor's runs over labels 333 to 485 and the stage's names
 set_option maxHeartbeats 780000 in
 -- the stage's long symbolic run builds terms deeper than the default recursion limit
 set_option maxRecDepth 20000 in

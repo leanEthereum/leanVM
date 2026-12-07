@@ -1,7 +1,7 @@
 /-
   Rv64mc.Proof.Bus.VerifyBusBalance.FinNext
 
-  **Part B24 of `verify_bus_balance`, its last run** (wave B2), labels 2185 to 2196 with 2206, 2207:
+  **Part B24 of `verify_bus_balance`, its last run**, labels 2185 to 2196 with 2206, 2207:
   from `N4`, `bytecode_final = next_scalar()` (`NextScalarC`): to `Fin` at 2208, or its `Err` copied into the slot
   and to `E66` at 2366.
 

@@ -1,7 +1,7 @@
 /-
   Rv64mc.Proof.Bus.VerifyBusBalance.SideSelR1
 
-  **Part B32 of `verify_bus_balance`, its first run** (wave B2), labels 2797 to 2829: from `SInv k`, side `k`'s record
+  **Part B32 of `verify_bus_balance`, its first run**, labels 2797 to 2829: from `SInv k`, side `k`'s record
   read into the frame and registers (`Q0` at 2826, one path a side, its addresses literal), then the framework's
   selectors (`SelectorsC`) into `sp + 0x4d8`; to `P1` at 2830.
 

@@ -4,8 +4,8 @@
   **V-S of `verify_layer`, a segment's head** (`GS1`, labels 421 to 445): past the segments where the cursor reaches
   the kernel's end, otherwise the segment's round constant (bounds-checked) and weight loaded, `iota`'s prefix and the
   count spilled, to the bit loop's head. The round constant's index `(seg + 1) · depth - step - 1` is below 24
-  (`seg_depth_le`), so the bounds check never fails; the transcript is kept across the stores by T's announced
-  `TranscriptAtH.keep` (`TrKeepT`, a hypothesis until it lands).
+  (`seg_depth_le`), so the bounds check never fails; the transcript is kept across the stores by
+  `TranscriptAtH.keep` (`TrKeepT`).
 
   ## Main results
 
@@ -18,7 +18,7 @@ import Rv64mc.TacticH.SymTH
 namespace Rv64mc.Proof.Keccak.VerifyLayer
 
 open RiscvZkvm.Rv64 Lprog Lprog.RiscV LeanVM.Parameters LeanVM.Protocol.Verifier Rv64mc.Heap Rv64mc.Heap.Llff
-open Rv64mc.Proof.Shared Rv64mc.Proof.Keccak.Pending
+open Rv64mc.Proof.Shared Rv64mc.Proof.Keccak.CalleeContracts
 
 /-- **The round constant's index**, as the code computes it: `(seg + 1) · depth + !step`. -/
 theorem rc_idx {seg d step : Nat} (hs : step < d) (hb : (seg + 1) * d ≤ 24) :

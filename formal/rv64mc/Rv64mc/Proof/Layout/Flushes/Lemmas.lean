@@ -1,8 +1,8 @@
 /-
   Rv64mc.Proof.Layout.Flushes.Lemmas
 
-  **The bridges between `tables`' cuts and the seven `Flushes` contracts** (`Flushes/Defs.lean`; review
-  `review-wl2-flushes.md`, finding 6), for the fifteen parts that call one.
+  **The bridges between `tables`' cuts and the seven `Flushes` contracts** (`Flushes/Defs.lean`), for the
+  fifteen parts that call one.
 
   * Into a call: a `Flushes` at a cut (`FlushesAtH`, its blocks `bs` distinct and in use, the call owning none of
     them but its two buffers, the header apart from them) is the contracts' `FlushesArgH`, its blocks its buffers

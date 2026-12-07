@@ -46,7 +46,7 @@ theorem nc_four {w : Word} {cap sz : Nat} (hw : w.toNat = cap) (hs : sz * cap �
   simp only [show (4#64 : Word).toNat = 4 from rfl] at hc ⊢
   omega
 
--- measured between 300k and 400k (bisected); the executor over two capacity branches, 45 goals
+-- the executor over two capacity branches
 set_option maxHeartbeats 600000 in
 set_option rv_sym.heap true in
 /-- **`grow_one` is total** for `T` of size `sz` at alignment `al` (`0 < sz`; `al ∣ 8` is in `GrowArgs`), with its
@@ -154,49 +154,49 @@ variable (env : EnvH) {need needF needH : Nat} (hnF : 48 + needF ≤ need) (hnH 
   (hH : HandleErrH env (liftProg Gen.fns) Gen.Idx.Alloc.RawVec.HandleError needH)
 include hnF hnH hF hH
 
-/-- **`RawVecU16`'s `grow_one` of the faithful image is total.** -/
+/-- **`RawVecU16`'s `grow_one` of the image is total.** -/
 theorem total_image_u16 :
     GrowOneSpecT env 2 2 (liftProg Gen.fns) Gen.Idx.Alloc.RawVec.RawVecU16.GrowOne need :=
   total (al := 2#64) (sz := 2#64) (by rw [RawVecU16.GrowOne.tmpl_eq, tmpl_u16])
     (wf_u16 RawVecU16.GrowOne.wf) (by decide) hnF hnH hF hH
 
-/-- **`RawVecK`'s `grow_one` of the faithful image is total.** -/
+/-- **`RawVecK`'s `grow_one` of the image is total.** -/
 theorem total_image_k :
     GrowOneSpecT env 8 8 (liftProg Gen.fns) Gen.Idx.Alloc.RawVec.RawVecK.GrowOne need :=
   total (al := 8#64) (sz := 8#64) (by rw [RawVecK.GrowOne.tmpl_eq, tmpl_k])
     (wf_k RawVecK.GrowOne.wf) (by decide) hnF hnH hF hH
 
-/-- **`RawVecE`'s `grow_one` of the faithful image is total.** -/
+/-- **`RawVecE`'s `grow_one` of the image is total.** -/
 theorem total_image_e :
     GrowOneSpecT env 8 16 (liftProg Gen.fns) Gen.Idx.Alloc.RawVec.RawVecE.GrowOne need :=
   total (al := 8#64) (sz := 16#64) (by rw [RawVecE.GrowOne.tmpl_eq, tmpl_e])
     (wf_e RawVecE.GrowOne.wf) (by decide) hnF hnH hF hH
 
-/-- **`RawVecVecForm`'s `grow_one` of the faithful image is total.** -/
+/-- **`RawVecVecForm`'s `grow_one` of the image is total.** -/
 theorem total_image_vecForm :
     GrowOneSpecT env 8 24 (liftProg Gen.fns) Gen.Idx.Alloc.RawVec.RawVecVecForm.GrowOne need :=
   total (al := 8#64) (sz := 24#64) (by rw [RawVecVecForm.GrowOne.tmpl_eq, tmpl_vecForm])
     (wf_vecForm RawVecVecForm.GrowOne.wf) (by decide) hnF hnH hF hH
 
-/-- **`RawVecFoldRound`'s `grow_one` of the faithful image is total.** -/
+/-- **`RawVecFoldRound`'s `grow_one` of the image is total.** -/
 theorem total_image_foldRound :
     GrowOneSpecT env 8 32 (liftProg Gen.fns) Gen.Idx.Alloc.RawVec.RawVecFoldRound.GrowOne need :=
   total (al := 8#64) (sz := 32#64) (by rw [RawVecFoldRound.GrowOne.tmpl_eq, tmpl_foldRound])
     (wf_foldRound RawVecFoldRound.GrowOne.wf) (by decide) hnF hnH hF hH
 
-/-- **`RawVecTVecUsizeEE`'s `grow_one` of the faithful image is total.** -/
+/-- **`RawVecTVecUsizeEE`'s `grow_one` of the image is total.** -/
 theorem total_image_tVecUsizeEE :
     GrowOneSpecT env 8 40 (liftProg Gen.fns) Gen.Idx.Alloc.RawVec.RawVecTVecUsizeEE.GrowOne need :=
   total (al := 8#64) (sz := 40#64) (by rw [RawVecTVecUsizeEE.GrowOne.tmpl_eq, tmpl_tVecUsizeEE])
     (wf_tVecUsizeEE RawVecTVecUsizeEE.GrowOne.wf) (by decide) hnF hnH hF hH
 
-/-- **`RawVecColumnClaim`'s `grow_one` of the faithful image is total.** -/
+/-- **`RawVecColumnClaim`'s `grow_one` of the image is total.** -/
 theorem total_image_columnClaim :
     GrowOneSpecT env 8 48 (liftProg Gen.fns) Gen.Idx.Alloc.RawVec.RawVecColumnClaim.GrowOne need :=
   total (al := 8#64) (sz := 48#64) (by rw [RawVecColumnClaim.GrowOne.tmpl_eq, tmpl_columnClaim])
     (wf_columnClaim RawVecColumnClaim.GrowOne.wf) (by decide) hnF hnH hF hH
 
-/-- **`RawVecGluedClaim`'s `grow_one` of the faithful image is total.** -/
+/-- **`RawVecGluedClaim`'s `grow_one` of the image is total.** -/
 theorem total_image_gluedClaim :
     GrowOneSpecT env 8 80 (liftProg Gen.fns) Gen.Idx.Alloc.RawVec.RawVecGluedClaim.GrowOne need :=
   total (al := 8#64) (sz := 80#64) (by rw [RawVecGluedClaim.GrowOne.tmpl_eq, tmpl_gluedClaim])

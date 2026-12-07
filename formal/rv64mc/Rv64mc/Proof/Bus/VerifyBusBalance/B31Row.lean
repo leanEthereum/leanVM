@@ -1,7 +1,7 @@
 /-
   Rv64mc.Proof.Bus.VerifyBusBalance.B31Row
 
-  **Part B31 of `verify_bus_balance`, its third run** (wave B2), labels 2717 to 2741: both fingerprints into the
+  **Part B31 of `verify_bus_balance`, its third run**, labels 2717 to 2741: both fingerprints into the
   side records, the empty totals, and `from_elem<Form>` for one table's row of three empty forms.
 
   ## Main results

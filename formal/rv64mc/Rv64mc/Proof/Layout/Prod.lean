@@ -3,7 +3,7 @@
 
   **`verifier::layout::prod` is total** (`ProdC`, `Layout/Defs.lean`) over any program holding its template
   (`Rv64mc.Gen.Verifier.Layout.Prod`, 78 instructions), from `allocate_first_fit`'s contract (`AffSpecT`), `E::pow`'s
-  (`EPowC`, track F's frozen statement, transcribed in `Layout/Callees.lean`) and `halt`'s.
+  (`EPowC`, re-exported by `Layout/Callees.lean`) and `halt`'s.
 
   `prod(a, b, exponent)` allocates the monomial (16 bytes), stores `min a b` and `max a b` (two branches, four paths
   through the executor, one infeasible), calls `E::pow(GEN, exponent)`, allocates the one-term buffer (40 bytes),

@@ -1,7 +1,7 @@
 /-
   Rv64mc.Proof.Bus.VerifyBusBalance.GkrLoop
 
-  **The GKR loop of `verify_bus_balance`** (wave B2): parts B10 to B22 composed into one theorem by strong induction
+  **The GKR loop of `verify_bus_balance`**: parts B10 to B22 composed into one theorem by strong induction
   on the layer, then B23 and B9 around it.
 
   ## Main results

@@ -1,12 +1,12 @@
 /-
   Rv64mc.Proof.Bus.VerifyBusBalance.TotalOfParts
 
-  **`verify_bus_balance` meets `VerifyBusBalanceC` from its parts** (wave B2), over any program holding its
-  template, on the image's allocator: every committed part theorem instantiated, and the parts proved apart or open
+  **`verify_bus_balance` meets `VerifyBusBalanceC` from its parts**, over any program holding its
+  template, on the image's allocator: every part theorem instantiated, and the parts proved in their own modules
   taken as named goals (`GoalB26`, `GoalB33` to `GoalB36`, `GoalB37a`, `GoalB37b`), each in the shape its part theorem
   has: from its entry cut, given a continuation per exit, the run from its label.
 
-  The run, part by part (map section 5):
+  The run, part by part:
 
   * B1 to B3 `front_grd` to `Grd` or `ErrOut`; B4 `errOut` from `ErrOut` to the return.
   * B2 `grd_alloc` to `Smp 0` or `Smp 1`; B5 to B7 to `Wts`; B8 `wts_gkr0` to `Gkr0` or `ErrG`.
@@ -90,7 +90,7 @@ open Rv64mc.Proof.Bus.VerifyBusBalance.Blk (Sum side_loop side_step blk_loop blk
 /-- **A callee's contract at a need within the frame's**: `C n` for some `n` with `0x5d0 + n ≤ need`. -/
 def At (C : Nat → Prop) (need : Nat) : Prop := ∃ n, C n ∧ 0x5d0 + n ≤ need
 
-/-- **The callees of `verify_bus_balance`**, each at its frozen contract (map section 7), those with a stack need
+/-- **The callees of `verify_bus_balance`**, each at its contract, those with a stack need
 within the frame's. -/
 structure Callees (env : EnvH) (p : Lprog (Op Reg) Reg) (L : Link) (need : Nat) : Prop where
   busLayout : At (BusLayoutC env p L.busLayout.idx) need

@@ -1,8 +1,8 @@
 /-
   Rv64mc.Proof.Bus.FromElemForm
 
-  **`<Form as SpecFromElem>::from_elem` meets `FromElemFormC`** (wave B2), over any program holding its template, on
-  the image's allocator; and at the faithful image (`total_image`).
+  **`<Form as SpecFromElem>::from_elem` meets `FromElemFormC`**, over any program holding its template, on
+  the image's allocator; and at the image (`total_image`).
 
   The run: thirteen saves, the inlined `allocate_first_fit` of 72 bytes into `sp + 0x30` (`AffSpecT.site`, `halt` on
   `Err`, ruled out where there is `Room`), `used` raised, then the element's length, `0` by `FormAtH` (the branch for
@@ -257,7 +257,7 @@ theorem total (hae : env.alloc = AllocEnv.image) (hp : p[i]? = some (tmpl L)) (h
     exact hl0
 
 open MachineChecked.RiscV.Lift in
-/-- **`from_elem::<Form>` of the faithful image meets `FromElemFormC`**, for every `need` at least its generated
+/-- **`from_elem::<Form>` of the image meets `FromElemFormC`**, for every `need` at least its generated
 need. -/
 theorem total_image (env : EnvH) (hae : env.alloc = AllocEnv.image) {need : Nat}
     (hn : Gen.Needs.Alloc.Vec.SpecFromElem.Form.AsSpecFromElem.FromElemGlobal ≤ need) :

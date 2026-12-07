@@ -1,12 +1,12 @@
 /-
   Rv64mc.Proof.Whir.Callees
 
-  **Wave W2's callee contracts of `verify_stacked_opening`** (`waves.md` 3.3) that no other track consumes, frozen
-  with VSO's contract and cuts (`StackedOpening/Contract.lean`, `Cuts.lean`); `read_ood`'s, which `walk` consumes
-  too, is in `Shared/Contracts/Whir.lean`. Each is a `ScopedXTH` (`scoped`: it owns nothing, returns with the live
-  set it was given) whose stop is exactly the Model's `none` (a panic) or no `Room`. Peaks follow W1's convention:
-  the sum of every allocation of the call, each `alignSize`-charged (`allocP`), so a peak is a function of the
-  arguments alone.
+  **The callee contracts of `verify_stacked_opening`** that only it consumes (its own contract and cuts are
+  `StackedOpening/Contract.lean`, `Cuts.lean`); `read_ood`'s, which `walk` consumes too, is in
+  `Shared/Contracts/Whir.lean`. Each is a `ScopedXTH` (`scoped`: it owns nothing, returns with the live set it was
+  given) whose stop is exactly the Model's `none` (a panic) or no `Room`. Peaks follow `Contracts.lean`'s convention:
+  the sum of every allocation of the call, each `alignSize`-charged (`allocP`), so a peak is a function of the arguments
+  alone.
 
   * `NovelEvalC`: `novel_eval(coefficients, what)` (`novel_basis` inlined): the coefficients' slice at `(a0, a1)`,
     `what`'s at `(a2, a3)`; `Model.novelEvalRust`'s limbs in `a0`, `a1`. It stops at `novel_basis`'s `assert!`, where
@@ -113,8 +113,8 @@ def gluedFail (g : Model.GluedWeightRust) (x : List E) : Prop :=
 every `Subspace::at`'s values. -/
 def rootsLen (mu : Nat) : Nat := ((Model.subspaceRootsRust mu).map List.length).getD 0
 
-/-- **`Subspace::new(mu)` and `q` of its `at`s**: `subspace_roots`' peak (W1's `rootsP`), the inverses' buffer, one
-`at` buffer per query. -/
+/-- **`Subspace::new(mu)` and `q` of its `at`s**: `subspace_roots`' peak (`Contracts.lean`'s `rootsP`), the
+inverses' buffer, one `at` buffer per query. -/
 def subspaceP (mu q : Nat) : Nat :=
   (48 * mu + 128) + allocP (Gen.Layouts.K.byteSize * rootsLen mu) +
     q * allocP (Gen.Layouts.K.byteSize * rootsLen mu)
@@ -127,7 +127,7 @@ def gluedP (g : Model.GluedWeightRust) (x : List E) : Nat :=
   | .ood _ => 0
   | .queries ml qs qw => if ml = x.length then subspaceP ml (min qs.length qw.length) else 0
 
-/-- **`GluedWeight::evaluate`'s arguments**: the `sret` slot (F's `SlotH`) of a `Result<E, _>`; the weight `g` at
+/-- **`GluedWeight::evaluate`'s arguments**: the `sret` slot (`SlotH`) of a `Result<E, _>`; the weight `g` at
 `a1`, 8-aligned, readable and kept, owning blocks in use in the heap; `x` at `(a2, a3)` readable and kept; the slot
 apart from the weight and from a nonempty `x`. -/
 def GluedEvalPre (env : EnvH) (g : Model.GluedWeightRust) (x : List E) (live : List Hole) (_τ : Nat)
@@ -159,7 +159,7 @@ def GluedEvalC (env : EnvH) (p : Lprog (Op Reg) Reg) (i need : Nat) : Prop :=
 /-! ## `verify_stacked_opening`'s closure 1, `evaluate_basis` -/
 
 /-- **The `n` claims `cs` from `ptr`** (`&[(StackWeight, E)]`), owning `bs`: claim `k`'s weight at `ptr + 80 k`
-owning the `k`-th group of `bs` (`StackWeightAtH`, F's), its value at `+ 64`; the end below `2^64`. -/
+owning the `k`-th group of `bs` (`StackWeightAtH`), its value at `+ 64`; the end below `2^64`. -/
 def StackClaimsSliceH (M : MachineState) (ptr : Word) (cs : List (Model.StackWeightRust × E)) (bs : List Hole) :
     Prop :=
   ptr.toNat + Gen.Layouts.StackClaim.byteSize * cs.length < 2 ^ 64 ∧
@@ -185,7 +185,7 @@ def basisRust (cs : List (Model.StackWeightRust × E)) (scales : List E) (point 
 def ringEvalP (w : Model.RingWeightRust) : Nat := allocP (Gen.Layouts.E.byteSize * w.point.length)
 
 /-- **One weight's peak** at a point of `n` coordinates: `eq_eval` none; a ring weight's evaluation; a placed one's
-`eq_above` (F's `eqAboveP`) and evaluation. -/
+`eq_above` (`eqAboveP`) and evaluation. -/
 def stackWeightP (n : Nat) : Model.StackWeightRust → Nat
   | .eq _ => 0
   | .ring w => ringEvalP w

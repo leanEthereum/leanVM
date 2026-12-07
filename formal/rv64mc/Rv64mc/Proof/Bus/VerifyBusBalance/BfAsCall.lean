@@ -1,7 +1,7 @@
 /-
   Rv64mc.Proof.Bus.VerifyBusBalance.BfAsCall
 
-  **Part B34 of `verify_bus_balance`, the call** (wave B2), label 3015: `forms[owner][side].add_scaled(&block_form,
+  **Part B34 of `verify_bus_balance`, the call**, label 3015: `forms[owner][side].add_scaled(&block_form,
   selector)` from `AsForm`, to `Ac` at 3016. Its stop is the contract's: the call's peak is `asFormP`'s first term
   (`asP_eq`, the code's form holding the budget's monomials), within the cut's top. On return the forms are
   `blocksTo`'s past the block (`forms_succ`) at `capsTo`'s capacities (`caps_succ`), the target's blocks swapped for

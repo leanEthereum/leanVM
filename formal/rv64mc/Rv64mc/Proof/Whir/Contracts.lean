@@ -1,7 +1,7 @@
 /-
   Rv64mc.Proof.Whir.Contracts
 
-  **Wave W1's contracts** (`waves.md` 3.3), each the Model's value, two-sided (`WFcommon.md` section 3), with a
+  **The WHIR callees' contracts**, each the Model's value, two-sided, with a
   summary heap post (`FreshH`: the live set on return is the entry's plus the returned blocks, each new). Every
   allocation is charged `alignSize` (`abuf`); the drift `D` bounds where a returned block may end above `τ`, so it is
   the sum of every allocation of the call (a later block may sit above a freed one), and equals the peak `P`.
@@ -18,7 +18,7 @@
     the Model's `sampleQueriesRust` on the transcript state `t`, of which it reads and writes only the sponge (at the
     transcript's `sponge` field, `Spec.Transcript.SpongeAt`): `Ok` with fresh positions and the sponge of the Model's
     next state, or `Err`'s tag and the live set as at entry. `block_length ≠ 0` is a precondition: the compiled
-    power-of-two test (`x & (x - 1) == 0`) passes `0`, which the Model rejects (as the legacy `sampleQueriesSpecN`);
+    power-of-two test (`x & (x - 1) == 0`) passes `0`, which the Model rejects;
     both of `verify_whir`'s sites pass `1 << (mu + rate)`.
   * `FoldRowC`: `fold_row(values: Vec<E>, x, rounds)`: the `Vec` header at `a0` (the caller's copy, in its frame),
     `x` in `a1`, the rounds in `a2`, `a3`; it consumes the `Vec` (its blocks are `own`), returns

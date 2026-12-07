@@ -1,13 +1,11 @@
 /-
   Rv64mc.Proof.Hash.KeccakF.Rot
 
-  What the `π` loop reads of `keccak_f`'s constant tables, as `Model.keccakPiRust` and `Model.keccakRhoRust`: the `π`
-  table's doublewords times eight (`pi_word`), injective (`pi_inj`); the `ρ` table's sign-extended 32-bit words
-  (`rho_word`); and the loop's rotation by a register (`rot_reg`).
+  The `π` loop's rotation of `keccak_f` by a register, by `n` and `-n` masked to six bits (`rot_reg`).
 
   ## Main results
 
-  * `pi_word`, `pi_inj`, `pi_lt`, `rho_word`, `rot_reg`
+  * `rot_reg`
 -/
 
 import Rv64mc.Proof.Hash.KeccakF.Round

@@ -1,7 +1,7 @@
 /-
   Rv64mc.Proof.Bus.VerifyBusBalance.B31Forms
 
-  **Part B31 of `verify_bus_balance`, its fourth run** (wave B2), labels 2742 to 2747: `from_elem<Vec<Form>>`
+  **Part B31 of `verify_bus_balance`, its fourth run**, labels 2742 to 2747: `from_elem<Vec<Form>>`
   consuming the row into `forms = vec![row; tables.len()]`.
 
   ## Main results

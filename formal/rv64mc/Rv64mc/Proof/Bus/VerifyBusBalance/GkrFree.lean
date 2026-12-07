@@ -1,7 +1,7 @@
 /-
   Rv64mc.Proof.Bus.VerifyBusBalance.GkrFree
 
-  **Part B22 of `verify_bus_balance`, the tail's last frees** (wave B2), labels 2020 to 2070: the children's loop,
+  **Part B22 of `verify_bus_balance`, the tail's last frees**, labels 2020 to 2070: the children's loop,
   the children's `Vec` and the equalities freed, then the next layer's head (`GInv` at 686) or the loop's end
   (`GkrOut` at 2071).
 

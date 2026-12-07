@@ -1,7 +1,7 @@
 /-
   Rv64mc.Proof.Bus.TableSumcheck.Basic
 
-  **`table_sumcheck`: the frame between its parts** (wave B2). The frame
+  **`table_sumcheck`: the frame between its parts**. The frame
   is `0x240` bytes (`sp = top - 0x240`), the thirteen saves in its last 104, as `Bytecode::evaluate`'s, whose `At`,
   `Fr` and `Rd` this module reuses. The weights' loop keeps the masks of its inlined products in the frame.
 

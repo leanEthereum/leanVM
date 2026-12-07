@@ -1,8 +1,8 @@
 /-
   Rv64mc.Spec.Field.KInv
 
-  The contract of `K::inv`: the inverse in `K` of `a0` (zero to zero), as `Model.kInv` computes it by Itoh-Tsujii,
-  in `a0`. `Model.kInv_eq` makes it the inverse in `K`.
+  The postcondition of `K::inv` (`Post`): the inverse in `K` of `a0` (zero to zero), as `Model.kInv` computes it by
+  Itoh-Tsujii, in `a0`. `Model.kInv_eq` makes it the inverse in `K`.
 -/
 
 import Rv64mc.Spec.Field.Clmul

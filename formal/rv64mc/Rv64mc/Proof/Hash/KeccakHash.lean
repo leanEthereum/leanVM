@@ -2,7 +2,7 @@
   Rv64mc.Proof.Hash.KeccakHash
 
   **`verifier::hash::keccak_hash(out, data, n)` keeps its contract** (`KeccakH`, `Shared/Contracts/Hash.lean`) on
-  any program holding its faithful template at a link `L`, from the contracts of `keccak_f` (`KeccakFC`), `memcpy`
+  any program holding its template at a link `L`, from the contracts of `keccak_f` (`KeccakFC`), `memcpy`
   (`MemcpyGH`) and `memset` (`MemsetGH`), with the frame `FRAME = 0x1f0` above the most any of them needs. The entry
   (`Entry.entry_ok`), the absorb loop over the full blocks (`Permute.loop_ok`: `xor_block` inlined, four parts per
   block, then `keccak_f`), the last block (`Tail.tail_ok`, `Pad.pad_ok`), its permutation, the digest and the return

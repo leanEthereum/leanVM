@@ -1,8 +1,8 @@
 /-
   Rv64mc.Proof.Bus.Framework.First
 
-  **`verify_bus_balance`'s closure 2: the first `dot`** (wave B2), labels 40 to 52: `[1, pc, gpow(0)]` stored at
-  `sp`, `dot(&weights[..3], ..)` (F's `DotC`), to `second`.
+  **`verify_bus_balance`'s closure 2: the first `dot`**, labels 40 to 52: `[1, pc, gpow(0)]` stored at
+  `sp`, `dot(&weights[..3], ..)` (`DotC`), to `second`.
 
   ## Main results
 
@@ -14,7 +14,7 @@ import Rv64mc.Proof.Bus.Framework.Second
 namespace Rv64mc.Proof.Bus.Framework
 
 open RiscvZkvm.Rv64 Lprog Lprog.RiscV Rv64mc.Heap Rv64mc.Heap.Llff Rv64mc.Proof.Heap Rv64mc.Proof.Shared
-open Rv64mc.Proof.Bus.Pending Rv64mc.Proof.Shared.Contracts
+open Rv64mc.Proof.Bus.CalleeContracts Rv64mc.Proof.Shared.Contracts
 open LeanVM.Parameters LeanVM.Protocol.Verifier
 open Rv64mc.Gen.Verifier.Bus.VerifyBusBalance.Closure2 (Link tmpl)
 

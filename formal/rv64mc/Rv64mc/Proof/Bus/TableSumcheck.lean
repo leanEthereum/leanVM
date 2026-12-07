@@ -1,10 +1,10 @@
 /-
   Rv64mc.Proof.Bus.TableSumcheck
 
-  **`verifier::bus::table_sumcheck` meets `TableSumcheckC`** (wave B2), over any program holding its template, on
-  the image's allocator; and at the faithful image (`total_image`).
+  **`verifier::bus::table_sumcheck` meets `TableSumcheckC`**, over any program holding its template, on
+  the image's allocator; and at the image (`total_image`).
 
-  The run, cut as `notes/maps/table_sumcheck.md`: from the entry to `sumcheck`'s call, with its `Err`
+  The run, cut in two: from the entry to `sumcheck`'s call, with its `Err`
   exit to the return (`run_head`); from its `Ok` to the return (`ok_term`: the point, the weights, the rows, the
   terminal and the frees, or `zero_mid` with no table). Every stop is the contract's: `vec![None; n]` and `sumcheck`'s
   within `tableSumcheckP`'s first two summands, the later ones by `ok_term` from `Room τ P` and `TableSumcheckFail`.
@@ -174,7 +174,7 @@ theorem tab6_of {env : EnvH} {a : Word} {ws : List Word} {xs : List Nat} (hd : D
   ⟨hx k hk ▸ hd k (hl ▸ hk), hw k hk⟩
 
 open MachineChecked.RiscV.Lift in
-/-- **`table_sumcheck` of the faithful image meets `TableSumcheckC`**, for every `need` at least its generated need,
+/-- **`table_sumcheck` of the image meets `TableSumcheckC`**, for every `need` at least its generated need,
 on the image's allocator, from `keccak_f`'s tables, `clmul`'s class mask, the bound `0x0555…`, `TABLE_WIDTHS` and
 `N_CONSTRAINTS` in the static data and an 8-aligned stack limit. -/
 theorem total_image (env : EnvH) (hae : env.alloc = AllocEnv.image) (hdata : KeccakFData env)

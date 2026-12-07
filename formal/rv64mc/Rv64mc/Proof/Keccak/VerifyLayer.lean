@@ -2,8 +2,8 @@
   Rv64mc.Proof.Keccak.VerifyLayer
 
   **`verify_layer` meets `VerifyLayerC`** over any program holding its template (`total_of`), from its callees'
-  contracts (`Callees`), the image's allocator, the link's allocator references and static data, and the two lemmas
-  track T announces on its transcript: `TranscriptAtH.keep` (`TrKeepT`) and `TranscriptAtH.of_sponge` (`TrSpongeT`).
+  contracts (`Callees`), the image's allocator, the link's allocator references and static data, and two transcript
+  lemmas as closed statements: `TranscriptAtH.keep` (`TrKeepT`) and `TranscriptAtH.of_sponge` (`TrSpongeT`).
   It is `total_of_parts` (`VerifyLayer/Parts.lean`) with every part's goal, proved in `VerifyLayer/P*.lean`.
 
   ## Main results
@@ -37,8 +37,8 @@ namespace Rv64mc.Proof.Keccak.VerifyLayer
 open RiscvZkvm.Rv64 Lprog Lprog.RiscV Rv64mc.Heap
 open Rv64mc.Gen.Verifier.Keccak.VerifyLayer (Link tmpl)
 
-/-- **`verify_layer` is total** over any program holding its template, from its callees' contracts and T's
-announced `TranscriptAtH.keep` and `TranscriptAtH.of_sponge`. -/
+/-- **`verify_layer` is total** over any program holding its template, from its callees' contracts and
+`TranscriptAtH.keep` and `TranscriptAtH.of_sponge`. -/
 theorem total_of (hTK : TrKeepT) (hTS : TrSpongeT) {env : EnvH} {p : Lprog (Op Reg) Reg} {i need : Nat} {L : Link}
     (hp : p[i]? = some (tmpl L)) (hL : L.WF p) (hC : Callees env p L need) (hae : env.alloc = AllocEnv.image)
     (hDA : L.d_ALLOCATOR.addr = 0xa0002008#64) (hDA1 : L.d_ALLOCATOR_1.addr = 0xa0002008#64)

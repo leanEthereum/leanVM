@@ -3,10 +3,10 @@ module
 public import Rv64mc.Model.Complete.Goals
 
 /-!
-# Completeness, track C: the stacked and glued claims both ways
+# Completeness, step 7b: the stacked and glued claims both ways
 
 The constructors of `StackClaimComp` and `GluedComp` (`Model.Complete.Invariant`), the goals of
-`Model.Complete.Goals` that track C proves first: an equality claim of a sized column, the stack's
+`Model.Complete.Goals` that step 7b proves first: an equality claim of a sized column, the stack's
 out-of-domain claim and the ring-switched claim on the stack; a level's out-of-domain and query
 claims glued. Each is the statement's claim (the `_some` lemmas) and returns at every point of the
 right length (the `_eq` lemmas).

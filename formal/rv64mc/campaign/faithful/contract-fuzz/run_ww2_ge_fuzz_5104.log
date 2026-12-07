@@ -1,4 +1,0 @@
-fuzz_ge.py 600 5104
-GluedEvalC at 800113e4, 600 cases, seed 5104, kinds ood,oodbad,q,qmis,q0,ml0, mutations -, bound off
-cut visits: ge-g0 held 600, ge-g2 held 1010, ge-g3 held 281, ge-g8 held 239, ge-g4 held 239, ge-g5 held 359, ge-i1 held 359, ge-i2 held 359, ge-i3 held 359, ge-i4 held 359, ge-i5 held 359, ge-i6 held 359, ge-i7 held 359, ge-i8 held 359, ge-i9 held 359, ge-g7 held 239, ge-ge held 281, ge-gx held 478
-summary: GluedEvalC 600 cases, 0 failures; ml0 halt 10, ml0 ret Ok 91, ood ret Ok 103, oodbad halt 92, q halt 12, q ret Ok 100, q0 halt 8, q0 ret Ok 90, qmis ret Err 94

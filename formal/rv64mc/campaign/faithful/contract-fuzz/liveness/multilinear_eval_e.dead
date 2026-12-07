@@ -1,1 +1,0 @@
-161,333 0x1e8 the table's pointer, read at 948 only when the Scaler's tag at 0x50 is positive; PlAt and InAt pin 0x50 to the Plain tag 2^64 - 1

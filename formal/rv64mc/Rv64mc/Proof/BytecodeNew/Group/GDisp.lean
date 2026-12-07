@@ -23,7 +23,7 @@ open Rv64mc.Spec.Walk (HalvesAt)
 open Rv64mc.Proof.Bytecode.CountingSortPairsW (PairAt)
 open Rv64mc.Gen.Verifier.Bytecode.Bytecode.New (Link tmpl)
 
--- measured 389k (`#count_heartbeats`, `Elab.async false`): one executor run, four exits
+-- one executor run, four exits
 set_option maxHeartbeats 600000 in
 set_option rv_sym.heap true in
 /-- **The dispatch** (labels 518 to 527): a new group, a position pushed, or the last group's vector grown first. -/

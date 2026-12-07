@@ -1,7 +1,7 @@
 /-
   Rv64mc.Proof.Bus.VerifyBusBalance.BfPad
 
-  **Part B35 of `verify_bus_balance`** (wave B2), labels 3156 to 3252: from `Pw`, `padding_weight`'s last factor
+  **Part B35 of `verify_bus_balance`**, labels 3156 to 3252: from `Pw`, `padding_weight`'s last factor
   `1 + bit(rows, log_rows)` times its low part (two `clmul` calls and the reduction), that times the block's selector
   (three `clmul` calls, Karatsuba, the reduction), the owner's table read; to `EvCall` at 3253.
 

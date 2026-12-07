@@ -1,7 +1,7 @@
 /-
   Rv64mc.Proof.Bus.VerifyBusBalance.SideFree
 
-  **Part B37's frees and exit** (wave B2), labels 3365 to 3386 and 2794 to 2796: the shifted fingerprints' buffer
+  **Part B37's frees and exit**, labels 3365 to 3386 and 2794 to 2796: the shifted fingerprints' buffer
   and record `k`'s freed (each skipped at capacity `0`), the side counter raised; to `SInv (k + 1)` at 2797, or to
   `SOut` at 3395 after the third side.
 

@@ -1,8 +1,8 @@
 /-
   Rv64mc.Proof.Bus.FromElemForms
 
-  **`<Vec<Form> as SpecFromElem>::from_elem` meets `FromElemFormsC`** (wave B2), over any program holding its
-  template, on the image's allocator; and at the faithful image (`total_image`).
+  **`<Vec<Form> as SpecFromElem>::from_elem` meets `FromElemFormsC`**, over any program holding its
+  template, on the image's allocator; and at the image (`total_image`).
 
   The run, cut at the labels of `FromElemForms/Cuts.lean`: the entry (`entry`); for `n = 0` the element's drop
   (`drop`: each form's terms' buffer, then the element's, through `deallocate`) and the empty result; otherwise the
@@ -52,7 +52,7 @@ theorem total (hae : env.alloc = AllocEnv.image) (hp : p[i]? = some (tmpl L)) (h
     (fun B R M hk0 h => fill F (fun R M h' => tail F h' hk0.symm) 0 R M h) (fun B R M h => tail F h rfl)
 
 open MachineChecked.RiscV.Lift in
-/-- **`from_elem::<Vec<Form>>` of the faithful image meets `FromElemFormsC`**, for every `need` at least its
+/-- **`from_elem::<Vec<Form>>` of the image meets `FromElemFormsC`**, for every `need` at least its
 generated need. -/
 theorem total_image (env : EnvH) (hae : env.alloc = AllocEnv.image) {need : Nat}
     (hn : Gen.Needs.Alloc.Vec.SpecFromElem.VecForm.AsSpecFromElem.FromElemGlobal ≤ need) :

@@ -2,7 +2,7 @@
   Rv64mc.Proof.Layout.FlushesArith.Cut
 
   **The cut predicates of `verifier::layout::flushes_arith`** (`Rv64mc.Gen.Verifier.Layout.FlushesArith`, 883
-  instructions; `notes/maps/flushes_arith.md`), in order from the entry, for the parts of `Parts.lean`.
+  instructions), in order from the entry, for the parts of `Parts.lean`.
   Each cut names, at its label, the frame's `sp` and saves, `sret` in `s1`, the callee-saved registers the rest of the
   function reads, the frame slots it reads, the ghost heap (the entry's live set and the blocks of the values built so
   far, each value's representation at its place, `Shared/Repr/Layout.lean`) and the Model's value built so far, a

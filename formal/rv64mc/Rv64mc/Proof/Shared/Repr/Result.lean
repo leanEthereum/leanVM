@@ -1,7 +1,7 @@
 /-
   Rv64mc.Proof.Shared.Repr.Result
 
-  **`Result<E, VerifierError>` in the faithful image's memory** (`Gen.Layouts.ResultE`: tagged, 24 bytes), for a
+  **`Result<E, VerifierError>` in the image's memory** (`Gen.Layouts.ResultE`: tagged, 24 bytes), for a
   Model function returning `Option E`: `some v` is the `Ok` tag with `v`'s limbs, `none` the `Err` tag.
 
   The policy for an `Err`'s payload (the `VerifierError` at `Err.f0`): a Model in `Option` does not say which error

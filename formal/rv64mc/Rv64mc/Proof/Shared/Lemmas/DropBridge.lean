@@ -15,7 +15,7 @@
   Every address is a `Nat` `c` naming the header's word `a` (`BitVec.ofNat 64 c = a`), so no lemma needs a bound
   against wrapping.
 
-  Moved from `Layout/DropBridge.lean`; the names keep its namespace, `Rv64mc.Proof.Layout.DropBridge`.
+  The names are in namespace `Rv64mc.Proof.Layout.DropBridge`.
 
   ## Main results
 

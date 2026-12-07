@@ -1,9 +1,8 @@
 /-
   Rv64mc.Spec.Hash.KeccakF
 
-  The contract of `verifier::hash::keccak_f(state: &mut [u64; 25])`: the state's `25` lanes at `a0`, in memory its
-  caller may write (`Owned`); it leaves there `Model.keccakFRust`'s permutation of them. It writes the state
-  (`Out`).
+  What `verifier::hash::keccak_f(state: &mut [u64; 25])` does to the state's `25` lanes at `a0`: it leaves there
+  `Model.keccakFRust`'s permutation of them (`Post`), and writes the state besides its stack (`Out`).
 -/
 
 import Rv64mc.Core.Repr

@@ -1,7 +1,7 @@
 /-
   Rv64mc.Proof.Layout.AddScaledImage
 
-  `Form::add_scaled`'s total contract at the faithful image: its function in `liftProg fns` is the template at the
+  `Form::add_scaled`'s total contract at the image: its function in `liftProg fns` is the template at the
   image's link (`tmpl_eq`, `wf`), whose `ALLOCATOR` is at `0xa0002008`, so `total` applies with the proved contracts
   at the image of `allocate_first_fit` and `grow_one` (`alloc_image_c`, on the image's heap, whose end is 8-aligned),
   `memcpy`, `clmul` (given its class mask in the static data), `memmove`, `memcmp` and `halt`.
@@ -24,7 +24,7 @@ namespace Rv64mc.Proof.Layout.AddScaled
 
 open MachineChecked.RiscV.Lift Rv64mc.Proof.Shared.Contracts
 
-/-- **`add_scaled` of the faithful image is total** (`AddScaledC`), on the image's allocator, given `clmul`'s class
+/-- **`add_scaled` of the image is total** (`AddScaledC`), on the image's allocator, given `clmul`'s class
 mask in the static data, for every `need` at least its generated stack need. -/
 theorem total_image (env : EnvH) (hae : env.alloc = AllocEnv.image)
     (hd : (0xa0000348#64, 0x8888888888888888#64) ∈ env.data) {need : Nat}

@@ -1,9 +1,9 @@
 /-
   Rv64mc.Proof.Bus.TryMap
 
-  **`[usize; 2]::try_map` with `verify_bus_balance`'s closure 1 meets `TryMapC`** (wave B1b), over any program holding
-  its template, on the image's allocator; and at the faithful image (`total_image`), from `memcpy`'s frozen
-  `MemcpyGH` and track T's panic stub.
+  **`[usize; 2]::try_map` with `verify_bus_balance`'s closure 1 meets `TryMapC`**, over any program holding
+  its template, on the image's allocator; and at the image (`total_image`), from `memcpy`'s
+  `MemcpyGH` and the panic stub.
 
   The run is cut in four (`TryMap/Cut.lean`): `run` here (the saves, `memory`'s header, column 0's bounds check and
   its value, `memory_low`'s length), then `nz1` (label 27 to 51: the first copy), `nz2` (label 51 to 76: the second
@@ -107,8 +107,8 @@ theorem total (hp : p[i]? = some (tmpl L)) (hL : L.WF p) (hD : L.d_ALLOCATOR.add
   exact ⟨g, ⟨hpre, hat, hτ⟩, fun _ _ h => h, fun _ h => h, fun _ _ h => h⟩
 
 open MachineChecked.RiscV.Lift in
-/-- **`[usize; 2]::try_map` with closure 1 of the faithful image meets `TryMapC`**, from `memcpy`'s frozen
-`MemcpyGH` and track T's panic stub `panic_bounds_check`, for every `need` at least its own. -/
+/-- **`[usize; 2]::try_map` with closure 1 of the image meets `TryMapC`**, from `memcpy`'s
+`MemcpyGH` and the panic stub `panic_bounds_check`, for every `need` at least its own. -/
 theorem total_image (env : EnvH) (hae : env.alloc = AllocEnv.image) {need : Nat}
     (hn : Gen.Needs.Core.Array.ArrUsizeN2.TryMapNeverShortCircuitCH2be087e3 ≤ need)
  :

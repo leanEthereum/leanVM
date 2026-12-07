@@ -1,7 +1,7 @@
 /-
   Rv64mc.Proof.Bus.Framework.Basic
 
-  **`verify_bus_balance`'s closure 2: the saves, the Model's three `dot`s, the state between the calls** (wave B2).
+  **`verify_bus_balance`'s closure 2: the saves, the Model's three `dot`s, the state between the calls**.
   The run saves twelve registers in its 272 bytes of frame, allocates the result's 48 bytes (`allocate_first_fit`
   into `sp + 0x30`), then calls `dot` three times on `weights[..3]`, `weights[..5]`, `weights[..3]` and an array on
   its stack, and stores the three values. `St` is the memory between the calls; `Fx` the facts fixed from the
@@ -25,7 +25,7 @@ import Rv64mc.Model.Extra.Layout
 namespace Rv64mc.Proof.Bus.Framework
 
 open RiscvZkvm.Rv64 Lprog Lprog.RiscV Rv64mc.Heap Rv64mc.Heap.Llff Rv64mc.Proof.Heap Rv64mc.Proof.Shared
-open Rv64mc.Proof.Bus.Pending Rv64mc.Proof.Shared.Contracts
+open Rv64mc.Proof.Bus.CalleeContracts Rv64mc.Proof.Shared.Contracts
 open LeanVM.Parameters LeanVM.Protocol.Verifier
 open Rv64mc.Gen.Verifier.Bus.VerifyBusBalance.Closure2 (Link tmpl)
 

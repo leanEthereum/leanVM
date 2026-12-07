@@ -5,12 +5,11 @@
   sent to the product's free or the epilogue (labels 555 to 558); on `Ok` the inlined `Transcript::sample`: the
   three slots stored, the ground challenge's tag read and cleared, then either the ground challenge taken (its two
   words) or `Sponge::duplex` called and the state's first two lanes taken (`Rv64mc.Proof.Transcript.Sample`'s
-  `ground_tag`, `sample_some`, `sample_none`, `with_none`, `challenge_at`, as T's `Sample.total` uses them); then
+  `ground_tag`, `sample_some`, `sample_none`, `with_none`, `challenge_at`, as `Sample.total` uses them); then
   `powers = [ONE; 24]` in the frame (labels 573 to 626), to the powers' head at `b = 1`.
 
-  The transcript is kept by T's announced `TranscriptAtH.keep` (`TrKeepT`) and carried to the sample's state by its
-  announced `TranscriptAtH.of_sponge` (`TrSpongeT`, stated here in `TrKeepT`'s form), both hypotheses until they
-  land.
+  The transcript is kept by `TranscriptAtH.keep` (`TrKeepT`) and carried to the sample's state by
+  `TranscriptAtH.of_sponge` (`TrSpongeT`, stated here in `TrKeepT`'s form), both taken as hypotheses.
 
   ## Main definitions
 
@@ -29,12 +28,12 @@ import Rv64mc.Proof.Transcript.SampleLemmas
 namespace Rv64mc.Proof.Keccak.VerifyLayer
 
 open RiscvZkvm.Rv64 Lprog Lprog.RiscV LeanVM.Parameters LeanVM.Protocol.Verifier Rv64mc.Heap Rv64mc.Heap.Llff
-open Rv64mc.Proof.Shared Rv64mc.Proof.Keccak.Pending Rv64mc.Proof.Heap
+open Rv64mc.Proof.Shared Rv64mc.Proof.Keccak.CalleeContracts Rv64mc.Proof.Heap
 open Rv64mc.Spec.Transcript (SpongeAt)
 open Rv64mc.Proof.Transcript.Sample (ground_tag sample_none sample_some with_none challenge_at)
 
-/-- **T's announced `TranscriptAtH.of_sponge`** (`Shared/Lemmas/Transcript.lean`, not landed yet), as a hypothesis
-(WFcommon 7: no private copy), in the form `TrKeepT` has: the transcript with its sponge `s` and stream offset `o`
+/-- **`TranscriptAtH.of_sponge` as a closed statement**, taken as a hypothesis (`Shared/Lemmas/Transcript.lean`'s
+`trSpongeT` proves it), in the form `TrKeepT` has: the transcript with its sponge `s` and stream offset `o`
 read from `M'`, where `M'` keeps the transcript's words from its proof reference on (the proof reference, the two
 offsets, `checked`), the `Proof`'s 48 bytes and the proof's blocks. -/
 def TrSpongeT : Prop :=
@@ -135,7 +134,7 @@ theorem ebuf_low {V : Ent} {L : Gen.Verifier.Keccak.VerifyLayer.Link} {need : Na
   · simp only [Gen.Layouts.E.c1, Gen.Layouts.E.byteSize, BitVec.toNat_add, BitVec.toNat_ofNat]
     omega
 
-/-- **The transcript at a call's entry**, for a callee entered at `sp`: T's `TranscPre` from the entry's. -/
+/-- **The transcript at a call's entry**, for a callee entered at `sp`: `TranscPre` from the entry's. -/
 theorem tpre_of {V : Ent} {L : Gen.Verifier.Keccak.VerifyLayer.Link} {need : Nat} (hO : Ok V L need)
     {bs : List Hole} {tk : Model.TState} {M : MachineState} (hT : Tr V bs tk M) :
     TranscPre V.env V.sp V.tr tk V.bs M := by
@@ -509,8 +508,8 @@ theorem ones_elist {V : Ent} {L : Gen.Verifier.Keccak.VerifyLayer.Link} {need : 
     fun k hk => ?_⟩
   simp only [powersAcc_one, List.length_map, List.length_replicate] at hk
   have hv := (ones_facts hO M 24 le_rfl).2.2 k hk
-  simp only [powersAcc_one, List.getElem_map, List.getElem_replicate, limbs_one, EAt, Gen.Layouts.E.c0, Gen.Layouts.E.c1,
-    Gen.Layouts.E.byteSize, BitVec.add_zero]
+  simp only [powersAcc_one, List.getElem_map, List.getElem_replicate, limbs_one, EAt, Gen.Layouts.E.c0,
+    Gen.Layouts.E.c1, Gen.Layouts.E.byteSize, BitVec.add_zero]
   have e0 : V.sl 0x2b0 + BitVec.ofNat 64 (16 * k) = V.sl (0x2b0 + 16 * k) := by
     simp only [Ent.sl]; rw [BitVec.add_assoc, BitVec.ofNat_add_ofNat]
   have e8 : V.sl (0x2b0 + 16 * k) + 8#64 = V.sl (0x2b0 + 16 * k + 8) := by
@@ -587,7 +586,7 @@ theorem u2 (hTK : TrKeepT) (V : Ent) (L : Gen.Verifier.Keccak.VerifyLayer.Link) 
   rv_symTH hp stop [1254] with [hL]
   exact hk _ _ (c627_one hTK hO hB hTr hPr hPC hSm s48 s50 s238 s60 rfl hs rfl rfl rfl)
 
-/-- **V-U** (`GU`, labels 549 to 626), from T's announced `TranscriptAtH.keep` and `TranscriptAtH.of_sponge`. -/
+/-- **V-U** (`GU`, labels 549 to 626), from `TranscriptAtH.keep` and `TranscriptAtH.of_sponge`. -/
 theorem gU_of (hTK : TrKeepT) (hTS : TrSpongeT) : GU := by
   intro V L need r M hO hC hk1 hk2 hk3
   exact u1 hTS V L need r M hO hC (fun r' M' h => u2 hTK V L need r' M' hO h hk1) hk2 hk3

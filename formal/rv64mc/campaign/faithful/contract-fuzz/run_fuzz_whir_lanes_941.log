@@ -1,3 +1,0 @@
-fuzz_whir.py lanes 3000 941
-LanesOfC at 80004990, 3000 cases, seed 941, mutations -
-summary: LanesOfC 3000 cases, 0 failures; halt 2 (no Room) 279, ret 2721

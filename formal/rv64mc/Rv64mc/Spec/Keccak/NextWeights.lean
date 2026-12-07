@@ -1,12 +1,8 @@
 /-
   Rv64mc.Spec.Keccak.NextWeights
 
-  The contract of `<Vec<E> as SpecFromIterNested>::from_iter` as the image has it: `verify_layer`'s
-  `(s..e).map(|i| lane_weights[i / 64] * eq_z[i % 64])`. The result's slot (`sret`) in `a0`; the iterator at `a1`:
-  the array's pointer (`25` elements), the `Vec<E>`'s address, `s`, `e`. Where it returns, the slot holds a new
-  vector of the products (`NewVecE`); it panics where an index reaches `25 * 64` or `i % 64` is past the vector, so
-  the contract asks nothing of them. At the image (`s = 0`, `e = 1600`, the array `LaneWeights.laneWeights`) the
-  products are `Model.nextWeightsRust` (`products_eq`).
+  `verify_layer`'s `(s..e).map(|i| lane_weights[i / 64] * eq_z[i % 64])` (`products`). At the image (`s = 0`,
+  `e = 1600`, the array `LaneWeights.laneWeights`) the products are `Model.nextWeightsRust` (`products_eq`).
 -/
 
 import Rv64mc.Spec.Keccak.LaneWeights

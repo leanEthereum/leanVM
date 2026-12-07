@@ -1,7 +1,7 @@
 /-
   Rv64mc.Proof.Bus.VerifyBusBalance.Products
 
-  **Part B13 of `verify_bus_balance`, the products' setup** (wave B2), labels 937 to 1012: the transcript's
+  **Part B13 of `verify_bus_balance`, the products' setup**, labels 937 to 1012: the transcript's
   `checked` byte tested (unchecked to the replay at 1809), the products' buffer allocated (three, `__rust_alloc`'s
   stop without room), the carry-less product's masks built, to `Prod 0 0` (label 1013). The exits at 2095 (a byte
   length past `isize::MAX`), 1788 (no children) and 986 (an empty child) are dead.

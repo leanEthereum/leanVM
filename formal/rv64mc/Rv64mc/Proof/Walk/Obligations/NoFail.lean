@@ -1,7 +1,7 @@
 /-
   Rv64mc.Proof.Walk.Obligations.NoFail
 
-  **`walk` does not panic on a bytecode `Bytecode::new` made** (E's `WalkNoFailObligation`), with its pieces
+  **`walk` does not panic on a bytecode `Bytecode::new` made** (`WalkNoFailObligation`), with its pieces
   `Memory0VarsObligation`, `EvalsShapeObligation` and `ExtendColumnsObligation`. A `BoolVerdict` fact only: no `Ok`
   or safety module imports it, and it imports no completeness module (`Rv64mc/Model/Complete`).
 
@@ -17,10 +17,10 @@
   * `publicFail`: `MEMORY_0`'s placement has `log_memory ≥ 1` variables (`memory0Vars`);
   * `keccakFail`: six rows, the `KECCAK` row `92` values long (`evalsShape`), then `not_vkFail` at depth `12`;
   * `ExtendClaimsFail`: every claim's column is below the `158` placements (`extendColumns`);
-  * `vsoFail`: W's `not_vsoFail'`.
+  * `vsoFail`: `not_vsoFail'`.
 
-  `walkFail` and `walk`'s stages are E's (`Walk/Stages.lean`), the four obligations E's
-  (`Walk/Obligations/Bool.lean`), the layout's facts and the `Returns` facts of `walk`'s steps
+  `walkFail` and `walk`'s stages are `Walk/Stages.lean`'s, the four obligations
+  `Walk/Obligations/Bool.lean`'s, the layout's facts and the `Returns` facts of `walk`'s steps
   `LayoutColumns.lean`'s, the steps that leave no ground `Ground.lean`'s.
 
   ## Main results
@@ -293,7 +293,7 @@ theorem walkNoFail : WalkNoFailObligation := by
   · exact not_extend_of hrows hbl hbus hevs hpcs ko.1 h
   · exact not_vsoFail' bc pi ha hroot hood hbus hevs hpcs hko hrs hq h
 
-/-! ## E's propositions -/
+/-! ## The obligations, as `Walk/Obligations/Bool.lean` states them -/
 
 example : Rv64mc.Proof.Walk.Obligations.Memory0VarsObligation := memory0Vars
 example : Rv64mc.Proof.Walk.Obligations.EvalsShapeObligation := evalsShape

@@ -1,7 +1,7 @@
 /-
   Rv64mc.Proof.Bus.BusLayout.Entry
 
-  **`bus_layout`'s entry** (wave B2), labels 0 to 49 or 55: twelve saves; for no size the dangling `S = 8`; else the
+  **`bus_layout`'s entry**, labels 0 to 49 or 55: twelve saves; for no size the dangling `S = 8`; else the
   inlined `allocate_first_fit` of `8 n` bytes into `sp` (`AffSpecT.site`, `halt` on `Err`, ruled out where there is
   `Room`), `used` raised; the framework's sizes copied into `S` (`memcpy`, none when `k = 0`); to the first loop's
   head (`C49 0`) or, with no block, to `stack_offsets` (`C55`).
@@ -16,7 +16,7 @@ import Rv64mc.Proof.Bus.BusLayout.Cuts
 namespace Rv64mc.Proof.Bus.BusLayout
 
 open RiscvZkvm.Rv64 Lprog Lprog.RiscV Rv64mc.Heap Rv64mc.Heap.Llff Rv64mc.Proof.Heap Rv64mc.Proof.Shared
-open Rv64mc.Proof.Bus.Pending Rv64mc.Proof.Shared.Contracts
+open Rv64mc.Proof.Bus.CalleeContracts Rv64mc.Proof.Shared.Contracts
 open LeanVM.Protocol.Verifier
 open Rv64mc.Proof.Alloc.AllocateFirstFit (AffSpecT)
 open Rv64mc.Proof.Auto (AllocAtS AllocNew AffNew AffErr allocFacts keepA_out)

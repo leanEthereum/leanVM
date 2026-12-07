@@ -1,7 +1,7 @@
 /-
   Rv64mc.Proof.Bus.VerifyBusBalance.ErrChTail
 
-  **Labels 3511 to 3537 of `verify_bus_balance`** (wave B2, part B28): the bytecode checks' shared `Err` tail, the
+  **Labels 3511 to 3537 of `verify_bus_balance`** (part B28): the bytecode checks' shared `Err` tail, the
   `Err` in the slot. `bytecode_point` freed (skipped at capacity `0`), then the slot point, to `E62` at 2362.
 
   ## Main results

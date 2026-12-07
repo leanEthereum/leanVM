@@ -1,7 +1,7 @@
 /-
   Rv64mc.Proof.Bus.VerifyBusBalance.BlkGoals3
 
-  **Part B36 as `total_of_parts`' goal** (wave B2): `Vx.b36_eval`, `Vx.b36_drop` and `Vx.b36_red` composed
+  **Part B36 as `total_of_parts`' goal**: `Vx.b36_eval`, `Vx.b36_drop` and `Vx.b36_red` composed
   instantiate `GoalB36`.
 
   ## Main results

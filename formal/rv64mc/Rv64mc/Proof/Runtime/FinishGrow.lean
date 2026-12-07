@@ -1,10 +1,13 @@
 /-
   Rv64mc.Proof.Runtime.FinishGrow
 
-  `RawVecInner::finish_grow` meets `FinishGrowSpec`, from `alloc`'s and `memcpy`'s contracts: it checks that
-  `new_cap * size` fits an `isize` rounded to the alignment (else `Err(CapacityOverflow)`, payload `0`), allocates
-  the new block, copies the old one into it when there is one (`memcpy`), and writes `Ok(block)` (or, were the
-  allocator to return null, `Err(AllocError)` with the alignment as payload).
+  The arithmetic of `RawVecInner::finish_grow`'s overflow check: `mulhu` as the product's high word
+  (`mulhu_toNat`, `mul_toNat_of_mulhu`), two unsigned comparisons both false (`ult_or_zero`), and the new block's
+  size `new_cap * size`, exact and below `2^63` when the check passes (`bytes_ok`).
+
+  ## Main results
+
+  * `ult_or_zero`, `mulhu_toNat`, `mul_toNat_of_mulhu`, `bytes_ok`
 -/
 
 import Rv64mc.Spec.Runtime.Mem

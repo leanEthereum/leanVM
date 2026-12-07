@@ -1,7 +1,7 @@
 /-
   Rv64mc.Proof.Bus.VerifyBusBalance.ErrKids
 
-  **A GKR layer's `Err` with children** (wave B2, part B30): from `ErrL 2482` (a later child's `next_scalars`
+  **A GKR layer's `Err` with children** (part B30): from `ErrL 2482` (a later child's `next_scalars`
   failed), the children's buffers freed in a loop (one inlined `deallocate` each, skipped at capacity `0`), the
   error word stored at `sp + 0x148`, the children's `Vec` freed, to `ErrL 2603` and on to `ErrG`.
 

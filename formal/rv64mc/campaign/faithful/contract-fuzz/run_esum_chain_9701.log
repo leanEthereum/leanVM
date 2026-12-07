@@ -1,2 +1,0 @@
-python3 -I field_f2.py . ../../../out/genF.elf esum_chain 5000 9701
-esum_chain 5000  [('ok none/none', 574), ('ok none/some', 1107), ('ok some/none', 1132), ('ok some/some', 2187)]

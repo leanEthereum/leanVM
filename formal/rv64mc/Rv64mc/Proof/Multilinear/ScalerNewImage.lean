@@ -1,9 +1,9 @@
 /-
   Rv64mc.Proof.Multilinear.ScalerNewImage
 
-  **`<verifier::multilinear::Scaler>::new` of the faithful image meets `ScalerNewC`** (`total_image`), on the image's
+  **`<verifier::multilinear::Scaler>::new` of the image meets `ScalerNewC`** (`total_image`), on the image's
   allocator, from the proved contracts at the image of `allocate_first_fit` (`AllocateFirstFit.total_image`),
-  `memset` (`Mem.Memset.memsetH_image`, track T) and `halt` (`Alloc.Halt.halt_image`).
+  `memset` (`Mem.Memset.memsetH_image`) and `halt` (`Alloc.Halt.halt_image`).
 
   ## Main results
 
@@ -20,7 +20,7 @@ namespace Rv64mc.Proof.Multilinear.ScalerNew
 open RiscvZkvm.Rv64 Lprog Lprog.RiscV Rv64mc.Heap Rv64mc.Proof.BytecodeNew
 
 open MachineChecked.RiscV.Lift in
-/-- **`Scaler::new` of the faithful image meets `ScalerNewC`**, on the image's allocator, for every `need` at least its
+/-- **`Scaler::new` of the image meets `ScalerNewC`**, on the image's allocator, for every `need` at least its
 own (`Gen.Needs`' 208). -/
 theorem total_image (env : EnvH) (hae : env.alloc = AllocEnv.image) {need : Nat} (hn : 208 ≤ need) :
     ScalerNewC env (liftProg Gen.fns) Gen.Idx.Verifier.Multilinear.Scaler.New need := by

@@ -1,10 +1,10 @@
 /-
   Rv64mc.Proof.Whir.RingWeight.Cuts
 
-  **The cut predicates of `RingWeight::evaluate`** (section
-  5), at the program counters where its parts (`Parts.lean`) meet: the entry C0 (label 0), the inner loop's head I0
-  (120) and six interior cuts of one inner iteration I1 to I6 (251, 382, 498, 645, 794, 895), the free X (1007), the
-  empty point's loop head EL (1023) and the return R (1030). The executor's pc is twice the label.
+  **The cut predicates of `RingWeight::evaluate`**, at the program counters where its parts (`Parts.lean`) meet: the
+  entry C0 (label 0), the inner loop's head I0 (120) and six interior cuts of one inner iteration I1 to I6 (251, 382,
+  498, 645, 794, 895), the free X (1007), the empty point's loop head EL (1023) and the return R (1030). The executor's
+  pc is twice the label.
 
   Each cut names the frame's words and the registers the next part reads, the ghost allocator with the function's
   block (the copy `buf` of the point, fresh) and the caller's live set, the top at most `τ + ringEvalP w`, and the
@@ -13,8 +13,6 @@
   the inlined carry-less products by the product it is part of: a class sum before its mask (`zc`), part of one
   (`zq`, the products of the given classes of the first operand), an operand's class (`&&& classMask j`), a reversal
   or a stage of the reversal network (`bswap`, `swapBits`), as `Model.clmulLow` and `Model.clmul` compute them.
-
-  `fuzz_rw.py` (`contracts/ringweight_cuts.py`) checks the Python twin of each at every visit.
 
   ## Main definitions
 
@@ -147,10 +145,10 @@ def Bf (X : Ctx) (M : MachineState) (bB : List Hole) : Prop :=
     M.getMem (X.at_ 0x18) = BitVec.ofNat 64 (Gen.Layouts.E.byteSize * X.n) ∧
     M.getMem (X.at_ 0x20) = BitVec.ofNat 64 X.env.alloc.heap ∧ Hp X M bB (ringEvalP X.w)
 
-/-- **What every inner cut keeps** (labels 92 to 116, the coefficient `k`'s head; section 2 of the map): the lengths
+/-- **What every inner cut keeps** (labels 92 to 116, the coefficient `k`'s head): the lengths
 agree, `0 < n`, `k < |co|`, `i < n`; `Bf`; `buf` holding `frobAt k i`; the cursors' starts `buf + 8`, `x + 8` in
 `0x28`, `0x30`, the ends `co + 16 |co|`, `x + 8 + 16 n` in `0x38`, `0x60`; the total after `k` passes in `0x48`,
-`0x40`; the coefficient cursor `co + 16 k` in `0x50`; the masks of the map's section 2. -/
+`0x40`; the coefficient cursor `co + 16 k` in `0x50`; the masks. -/
 def Ks (X : Ctx) (k i : Nat) (M : MachineState) : Prop :=
   X.x.length = X.n ∧ 0 < X.n ∧ k < X.nc ∧ i < X.n ∧
     (∃ bB, Bf X M bB) ∧ EListAtH M (M.getMem (X.at_ 0x8)) ((X.frobAt k i).map Model.limbs) ∧

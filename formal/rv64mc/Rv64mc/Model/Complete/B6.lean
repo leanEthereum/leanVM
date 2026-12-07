@@ -15,7 +15,7 @@ sumcheck's evaluations (`EvalShaped`), and what it returns is sized for the stac
 * `keccakPhaseComp : KeccakPhaseCompGoal`, `keccakReturns : KeccakReturnsGoal`, from the `KECCAK`
   row of the shaped evaluations (`EvalShaped.keccak`).
 
-No mirror on this path consumes an `Option` helper with `getD` (`scope-completeness.md`, risk 4):
+No mirror on this path consumes an `Option` helper with `getD`:
 `atLocalRust`, `linearTransposeRust`, `dotRust` and `multilinearEvalRust` are all bound by
 `TM.ofOption`.
 -/

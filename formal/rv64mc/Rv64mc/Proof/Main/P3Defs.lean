@@ -1,11 +1,11 @@
 /-
   Rv64mc.Proof.Main.P3Defs
 
-  **What the openings' loop steps share.** The boundary at label 384 (`X384`, not a frozen cut): a phase's paths all
-  built (by the empty phase at 376 to 383, or by the last path's end at 374 to 375), before its header is stored into
-  the outer buffer. The budget obligations of the paths' and the path's allocations (`PathsFits` at 187, `LeafFits`
-  at 217, `SibsFits` at 254), proved apart in `P3Budget`. A buffer's filled prefix kept where its words and its
-  elements' blocks agree (`BufPre.agree`), grown by one element (`BufPre.snoc`), and a `Vec` from its header and its
+  **What the openings' loop steps share.** The boundary at label 384 (`X384`, not one of `Main/Cut.lean`'s cuts): a
+  phase's paths all built (by the empty phase at 376 to 383, or by the last path's end at 374 to 375), before its header
+  is stored into the outer buffer. The budget obligations of the paths' and the path's allocations (`PathsFits` at 187,
+  `LeafFits` at 217, `SibsFits` at 254), proved apart in `P3Budget`. A buffer's filled prefix kept where its words and
+  its elements' blocks agree (`BufPre.agree`), grown by one element (`BufPre.snoc`), and a `Vec` from its header and its
   full buffer (`vecAtH_of_bufPre`).
 
   ## Main definitions

@@ -1,10 +1,8 @@
 /-
   Rv64mc.Proof.Transcript.GrindMask
 
-  `Transcript::grind_check` keeps its contract (`Spec.Transcript.GrindCheck.spec`), from the contracts of `next`
-  and `Sponge::absorb_nonce`. No bits: `Ok` at once. Otherwise the nonce is read (an `Err` passes its error on),
-  absorbed and permuted, and in checked mode the proof of work is masked by `powMask` (the code's branchless
-  `bits < 64` choice, `mask_eq`).
+  The mask `Transcript::grind_check` applies to the proof of work in checked mode: the code's branchless `bits < 64`
+  choice is all ones below `bits`, or everywhere from `64` bits on (`mask_eq`).
 -/
 
 import Rv64mc.Proof.Transcript.Common

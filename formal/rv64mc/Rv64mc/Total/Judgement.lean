@@ -9,16 +9,16 @@
   reaches an accepting state satisfying `Q` (`done`), and until it does, every state it visits
   satisfies the obligation `G`, has a successor, and neither traps nor goes `wrong` (`next`).
   Being inductive, it has no budget: a proof of it is a well-founded tree of steps, so a run
-  that never accepts with `Q` is excluded (`Total.diverge`), and so is a run that stops early
-  (`Total.run`). Unlike `SafeN`'s guard `G`, which a run may assume, `G` here is an obligation
-  the proof discharges at every state the run passes before it ends.
+  that never accepts with `Q` is excluded, and so is a run that stops early. Unlike `SafeN`'s
+  guard `G`, which a run may assume, `G` here is an obligation the proof discharges at every
+  state the run passes before it ends.
 
   At Lprog (`Isa.Total`) the step is `Isa.step` with its events forgotten and the accepting
   states are `Isa.accept`: a returned program, or an `Lext` the context accepts. The rules are
   `SafeN`'s (`Lprog/Sem.lean`), in the same continuation form, with an existence obligation
-  where `SafeN` has none: an operation must give a result (`opn`), an external call must give
-  one and neither trap nor go `wrong` (`ext`), and there is no rule for a fault. An accepting
-  external call or a returned program ends the run (`ext_done`, `returned`).
+  where `SafeN` has none: an operation must give a result (`opn`), and there is no rule for a
+  fault. An accepting external call ends the run (`ext_done`); a returned program has no step
+  (`of_nil`).
 
   ## Main definitions
 
@@ -26,11 +26,9 @@
 
   ## Main results
 
-  * `Ascent.Total.run`, `Ascent.Total.diverge`, `Ascent.Total.reaches`: what the judgement says
-    of the runs
-  * `Ascent.Total.mono`, `Ascent.Total.guard`, `Ascent.Total.of_not_end`
-  * `Total.label`, `opn`, `set`, `goto`, `cond`, `call`, `tail`, `ret`, `ext`, `ext_done`,
-    `returned`: one rule per instruction
+  * `Total.of_one`, `label`, `opn`, `set`, `goto`, `cond`, `call`, `tail`, `ret`, `ext_done`:
+    one rule per instruction
+  * `Total.of_nil`: a returned program
   * `Total.loop`: a loop, by strong induction on a natural-number measure at its head
 -/
 
@@ -168,7 +166,7 @@ theorem ext_done {k : Nat} (hf : p[fn]? = some fd) (hi : fd.body[pc]? = some (.L
     I.Total p c G Q ⟨⟨fn, pc, rv, top⟩ :: rest, regs, m⟩ :=
   .done hg (.inr ⟨k, SafeN.fetch_eq (fr := ⟨fn, pc, rv, top⟩) hf hi, hacc⟩) hq
 
-/-- A returned program has no step: the judgement holds there only by `returned`. -/
+/-- A returned program has no step: the judgement holds there only where `Q` does. -/
 theorem of_nil (h : I.Total p c G Q ⟨[], regs, m⟩) : Q ⟨[], regs, m⟩ := by
   cases h with
   | done _ _ hq => exact hq

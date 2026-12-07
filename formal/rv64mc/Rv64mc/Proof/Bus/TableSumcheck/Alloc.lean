@@ -17,7 +17,7 @@ import Rv64mc.Proof.Bus.TableSumcheck.WCut
 namespace Rv64mc.Proof.Bus.TableSumcheck
 
 open RiscvZkvm.Rv64 Lprog Lprog.RiscV Rv64mc.Heap Rv64mc.Heap.Llff Rv64mc.Proof.Heap Rv64mc.Proof.Shared
-open Rv64mc.Proof.Bus.Pending
+open Rv64mc.Proof.Bus.CalleeContracts
 open Rv64mc.Proof.Bytecode.Evaluate (At)
 open Rv64mc.Proof.Alloc.AllocateFirstFit (AffSpecT)
 open Rv64mc.Proof.Auto (AllocAtS AllocNew AffNew AffErr allocFacts)

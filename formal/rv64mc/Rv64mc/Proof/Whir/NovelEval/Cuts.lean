@@ -1,21 +1,19 @@
 /-
   Rv64mc.Proof.Whir.NovelEval.Cuts
 
-  **The cut predicates of `novel_eval`** (`novel_basis` inlined; the map `notes/maps/novel_eval.md`,
-  section 5), at the program counters where its parts (`Parts.lean`) meet: the entry N0 (label 0), a pass's head N1
-  (91), the products' loop head N2 (176) and its straight-line middle N3 (253), the products done N4 (388), the basis
-  done N5 (431), the sum's loop head N6 (444) and the sum done N7 (482). The executor's pc is twice the label.
+  **The cut predicates of `novel_eval`** (`novel_basis` inlined), at the program counters where its parts (`Parts.lean`)
+  meet: the entry N0 (label 0), a pass's head N1 (91), the products' loop head N2 (176) and its straight-line middle N3
+  (253), the products done N4 (388), the basis done N5 (431), the sum's loop head N6 (444) and the sum done N7 (482).
+  The executor's pc is twice the label.
 
-  Each cut names the frame's words and the registers the next part reads (the map's section 4 lists the liveness
-  pass), the ghost allocator with the function's own blocks (the basis `bB`, a pass's products `bD`) and the top's bound
-  `τ + δ`, and the Model's values so far: the basis after `k` passes (`basK`, `Model.novelBasisLoop`'s steps), its
-  capacity (`capK`, `extend`'s `do_reserve_and_handle`), the products of pass `k`, the sum after `i` terms (`dotK`).
-  `δ` is the partial sum of `novelP`'s terms (`spentP`): `vec![K(1)]`, then per pass the products' buffer and the
-  reserve's new buffer; `novelP_split` and `novelP_done` relate it to `novelP`. N3 names every live word of the
-  products' body as a term over the basis element `b` and the pass's value `v` in the vocabulary of `clmul_low` (`cls`,
-  `tm`, `zp`, the same as `GluedEval/Cuts.lean`'s).
-
-  `fuzz_nv.py` and `capture_nv.py` (`contracts/novel_eval_cuts.py`) check the Python twin of each at every visit.
+  Each cut names the frame's words and the registers the next part reads, the ghost allocator with the function's own
+  blocks (the basis `bB`, a pass's products `bD`) and the top's bound `τ + δ`, and the Model's values so far: the
+  basis after `k` passes (`basK`, `Model.novelBasisLoop`'s steps), its capacity (`capK`, `extend`'s
+  `do_reserve_and_handle`), the products of pass `k`, the sum after `i` terms (`dotK`). `δ` is the partial sum of
+  `novelP`'s terms (`spentP`): `vec![K(1)]`, then per pass the products' buffer and the reserve's new buffer;
+  `novelP_split` and `novelP_done` relate it to `novelP`. N3 names every live word of the products' body as a term over
+  the basis element `b` and the pass's value `v` in the vocabulary of `clmul_low` (`cls`, `tm`, `zp`, the same as
+  `GluedEval/Cuts.lean`'s).
 
   ## Main definitions
 

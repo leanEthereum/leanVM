@@ -1,7 +1,7 @@
 /-
   Rv64mc.Proof.Bus.VerifyBusBalance.FinDup
 
-  **Part B24 of `verify_bus_balance`, its third run** (wave B2), labels 2156 to 2170: from `N2`, the inlined
+  **Part B24 of `verify_bus_balance`, its third run**, labels 2156 to 2170: from `N2`, the inlined
   `next_scalar`'s `duplex` where four scalars wait (`DuplexC`), to `N3` at 2171.
 
   ## Main definitions

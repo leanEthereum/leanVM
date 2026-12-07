@@ -1,7 +1,7 @@
 /-
   Rv64mc.Proof.Layout.ConcatImage
 
-  `<[&[Form]] as Concat<Form>>::concat`'s total contract at the faithful image: its function in `liftProg fns` is the
+  `<[&[Form]] as Concat<Form>>::concat`'s total contract at the image: its function in `liftProg fns` is the
   template at the image's link (`tmpl_eq`, `wf`), whose `ALLOCATOR` is at `0xa0002008`, so `total` applies with
   `allocate_first_fit`'s and `halt`'s proved contracts at the image, the bound's constant `isize::MAX / 24` at
   `0xa0000388` among the static data (`hd`), and `spec_extend`'s contract at the image (`SpecExtend.total_image`).
@@ -22,7 +22,7 @@ namespace Rv64mc.Proof.Layout.Concat
 
 open MachineChecked.RiscV.Lift
 
-/-- **`concat` of the faithful image is total** (`ConcatFormC`), on the image's allocator, for every `need` at least
+/-- **`concat` of the image is total** (`ConcatFormC`), on the image's allocator, for every `need` at least
 its generated stack need, given the bound's constant in the static data. -/
 theorem total_image (env : EnvH) (hae : env.alloc = AllocEnv.image) {need : Nat}
     (hn : Gen.Needs.Alloc.Slice.SliceRefSliceForm.AsConcatForm.Concat ≤ need)

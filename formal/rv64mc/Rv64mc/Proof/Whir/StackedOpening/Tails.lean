@@ -4,8 +4,7 @@
   **The rests of `verify_stacked_opening`'s Model run** that its cuts name (`Cuts.lean`): each a fragment of
   `Model.whirLevelsRust`'s body copied verbatim, from the point a cut is at, its earlier `let`s and binds turned into
   arguments. `levelBody_eq`, `level_eq_rounds` and the other `rfl` lemmas check that the fragments put back together
-  are the Model's definition (the map's section 9, item 1: "the per-level unfolding of `whirLevelsRust` into the
-  parts' fragments").
+  are the Model's definition.
 
   ## Main definitions
 

@@ -2,7 +2,7 @@
   Rv64mc.Proof.Runtime.ConcatSlice.Defs
 
   **What `[&[E]]::concat`'s parts share** (`Rv64mc.Gen.Alloc.Slice.SliceRefSliceE.AsConcatE.Concat`, 97
-  instructions, wave T3): `ConcatSliceEC`'s precondition (`CPre`), the run's fixed facts (`Fx`), and its state at the
+  instructions): `ConcatSliceEC`'s precondition (`CPre`), the run's fixed facts (`Fx`), and its state at the
   copy loop's head (`Stg`): `Runtime.VecStg` at capacity the total with the first `k` slices' limbs copied, and the
   frame's length slot `top - 72` holding their count.
 
@@ -13,7 +13,7 @@
   ## Main results
 
   * `preLen_succ`, `preLen_le`: the slices' lengths as the loops add them
-  * `Fx.arr_kept`, `Fx.arr_win`, `Fx.len_at`, `Fx.ptr_at`, `Fx.slice_kept`: what the run keeps of the entry
+  * `Fx.arr_kept`, `Fx.arr_win`, `Fx.len_at`, `Fx.slice_kept`: what the run keeps of the entry
 -/
 
 import Rv64mc.Proof.Runtime.VecStage

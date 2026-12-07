@@ -1,7 +1,7 @@
 /-
   Rv64mc.Proof.Alloc.ImageM
 
-  **The allocator's contracts at the faithful image from `memcpy`'s alone**: `alloc_image` with its `HaltH` and
+  **The allocator's contracts at the image from `memcpy`'s alone**: `alloc_image` with its `HaltH` and
   `AbortsH` hypotheses discharged at the image (`Alloc/Halt.lean`), so the only machine hypothesis left is `MemcpyH`.
   `capacity_overflow` aborts at every stack, so the grows' bound on its need drops out (taken at `0`).
 
@@ -20,7 +20,7 @@ open Rv64mc.Proof.Alloc.AllocateFirstFit (AffSpecT)
 open Rv64mc.Proof.Alloc.Deallocate (DeallocSpecTC)
 open Rv64mc.Proof.BytecodeNew (MemcpyH)
 
-/-- **Every allocator contract holds at the faithful image**, from `memcpy`'s contract alone: `alloc_image`'s
+/-- **Every allocator contract holds at the image**, from `memcpy`'s contract alone: `alloc_image`'s
 conclusion, with `halt` and `capacity_overflow` proved to abort at the image. -/
 theorem alloc_image_m (env : EnvH) {needM : Nat}
     (hM : MemcpyH env (liftProg Gen.fns) Gen.Idx.Memcpy needM) :

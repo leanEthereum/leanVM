@@ -1,7 +1,7 @@
 /-
   Rv64mc.Proof.Alloc.DeallocateImage
 
-  `HoleList::deallocate`'s corrected total contract at the faithful image: its function in `liftProg fns` is the
+  `HoleList::deallocate`'s guarded total contract at the image: its function in `liftProg fns` is the
   template at the image's link (`tmpl_eq`), so `total` applies, with its 80 bytes of frame.
 
   ## Main results
@@ -16,7 +16,7 @@ namespace Rv64mc.Proof.Alloc.Deallocate
 
 open MachineChecked.RiscV.Lift
 
-/-- **`HoleList::deallocate` of the faithful image is total** (`DeallocSpecTC`), in every environment, with at least
+/-- **`HoleList::deallocate` of the image is total** (`DeallocSpecTC`), in every environment, with at least
 its 80 bytes of stack. -/
 theorem total_image (env : EnvH) {need : Nat} (hn : 80 ≤ need) :
     DeallocSpecTC env (liftProg Gen.fns) Gen.Idx.LinkedListAllocator.Hole.HoleList.Deallocate need :=

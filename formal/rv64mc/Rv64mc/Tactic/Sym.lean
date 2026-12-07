@@ -1365,7 +1365,8 @@ partial def frameWalk (env top out m0 X : Expr) : MetaM (Option Expr) := do
   let base := [(`env, env), (`top, top), (`out, out), (`m, m0)]
   if X == m0 then
     let nx ← mkAppM ``Rv64mc.Env.next #[env, m0]
-    let hnxT ← mkAppM ``LE.le #[← mkAppM ``BitVec.toNat #[nx], ← mkAppM ``BitVec.toNat #[← mkAppM ``Rv64mc.Env.heapEnd #[env]]]
+    let hnxT ← mkAppM ``LE.le #[← mkAppM ``BitVec.toNat #[nx],
+      ← mkAppM ``BitVec.toNat #[← mkAppM ``Rv64mc.Env.heapEnd #[env]]]
     let some hnx ← hypOf hnxT | return none
     return some (← appN ``Rv64mc.Env.Frame.refl (base ++ [(`h, hnx)]))
   if X.isAppOfArity ``MachineState.setMem 3 then
@@ -1479,7 +1480,8 @@ def entryMem (env : Expr) : MetaM (Option (Expr × Expr)) := do
   return none
 
 /-- A callee's room `S + need' ≤ (top + c).toNat` for a `need'` that is a parameter: from the stack bound
-    `S + need ≤ top.toNat` and a hypothesis `k + need' ≤ need` with `-c ≤ k` (`room_hyp`), or `need' ≤ need` and `c = 0`. -/
+    `S + need ≤ top.toNat` and a hypothesis `k + need' ≤ need` with `-c ≤ k` (`room_hyp`), or `need' ≤ need` and
+    `c = 0`. -/
 def roomParam (a b : Expr) : MetaM (Option Expr) := do
   let some (h, S, top, need) ← rawStack | return none
   unless a.appFn!.appArg! == S do return none
@@ -1493,8 +1495,9 @@ def roomParam (a b : Expr) : MetaM (Option Expr) := do
         if cx == 0 then
           return some (← mkAppM ``Rv64mc.Tactic.room_hyp0 #[h, ← mkAppM ``Nat.le_trans
             #[← mkAppM ``Nat.le_add_left #[need', mkNatLit k], hn]])
-        return some (← appN ``Rv64mc.Tactic.room_hyp [(`S, S), (`need, need), (`need', need'), (`k, (← inferType hn).appFn!.appArg!.appFn!.appArg!),
-          (`t, top), (`c, mkLit cx), (`h, h), (`hn, hn), (`hc, ← mkEqRefl (mkConst ``Bool.true))])
+        return some (← appN ``Rv64mc.Tactic.room_hyp [(`S, S), (`need, need), (`need', need'),
+          (`k, (← inferType hn).appFn!.appArg!.appFn!.appArg!), (`t, top),
+          (`c, mkLit cx), (`h, h), (`hn, hn), (`hc, ← mkEqRefl (mkConst ``Bool.true))])
     | none => pure ()
   -- `need' ≤ need`, the callee's stack top the function's
   if cx == 0 && (← heapOn) then
@@ -1621,7 +1624,8 @@ def dataLoad (M x w s : Expr) : MetaM (Option (Expr × Expr)) := do
   let some hs ← holdsGoal (← mkAppM ``Rv64mc.Env.Static #[env, M]) | return none
   let ws ← inferType hw
   unless ws.isApp do return none
-  let hv ← mkDecideProof (← mkEq (← mkAppM ``GetElem?.getElem? #[ws.appArg!, mkNatLit k]) (← mkAppM ``Option.some #[elems[k]!]))
+  let hv ← mkDecideProof (← mkEq (← mkAppM ``GetElem?.getElem? #[ws.appArg!, mkNatLit k])
+    (← mkAppM ``Option.some #[elems[k]!]))
   let hc ← mkDecideProof (← mkEq (mkNatLit cx) (mkNatLit (8 * k + o)))
   let ho ← mkDecideProof (← mkAppM ``LT.lt #[mkNatLit o, mkNatLit 8])
   let hW ← mkDecideProof (mkNot (← mkEq w (mkConst ``Lprog.Width.b8)))
@@ -1641,7 +1645,8 @@ def dataLoad (M x w s : Expr) : MetaM (Option (Expr × Expr)) := do
   let rhs := (mkApp f (← mkAppM ``Rv64mc.dwLoad #[w, elems[k]!, mkNatLit o])).headBeta
   let q ← mkDecideProof (← mkEq rhs (mkLit val))
   let p ← mkEqTrans pf q
-  let ite ← mkAppM ``ite #[← mkEq s (mkConst ``Bool.true), mkApp2 (mkConst ``UnOp.eval) (mkApp (mkConst ``UnOp.sext) w) lv, lv]
+  let ite ← mkAppM ``ite #[← mkEq s (mkConst ``Bool.true),
+    mkApp2 (mkConst ``UnOp.eval) (mkApp (mkConst ``UnOp.sext) w) lv, lv]
   return some (mkLit val, ← mkExpectedTypeHint p (← mkEq ite (mkLit val)))
 
 /-! ## Side goals -/
@@ -1893,7 +1898,8 @@ def alignGoal (ty : Expr) : MetaM (Option Expr) := do
   let some ht ← hypOf (← mkEq (← mkAppM ``HMod.hMod #[← mkAppM ``BitVec.toNat #[top], mkNatLit 16]) (mkNatLit 0))
     | return none
   let c := n.appArg!.appArg!
-  let hc ← mkDecideProof (← mkEq (← mkAppM ``HAdd.hAdd #[← mkAppM ``BitVec.toNat #[c], mkNatLit k]) (← mkAppM ``HPow.hPow #[mkNatLit 2, mkNatLit 64]))
+  let hc ← mkDecideProof (← mkEq (← mkAppM ``HAdd.hAdd #[← mkAppM ``BitVec.toNat #[c], mkNatLit k])
+    (← mkAppM ``HPow.hPow #[mkNatLit 2, mkNatLit 64]))
   let h16 ← mkDecideProof (← mkEq (← mkAppM ``HMod.hMod #[mkNatLit k, mkNatLit 16]) (mkNatLit 0))
   return some (← mkAppM ``Rv64mc.Tactic.align_off #[ht, hc, h16])
 
@@ -2346,10 +2352,11 @@ partial def run (cfg : Cfg) (g0 : MVarId) : MetaM (List MVarId) := do
             let ext (t : Expr) : Expr := mkApp3 (mkConst ``BitVec.zeroExtend) (mkRawNatLit 8) (mkRawNatLit 64) t
             let lv := ext bv
             let lvM := mkApp3 (mkConst ``Rv64mc.Tactic.loadVal) w a.M x
-            let p1 ← mkExpectedTypeHint (← mkCongrArg (← lam (mkApp (mkConst ``BitVec) (mkRawNatLit 8)) (pure ∘ ext)) pb)
-              (← mkEq lvM lv)
+            let p1 ← mkExpectedTypeHint
+              (← mkCongrArg (← lam (mkApp (mkConst ``BitVec) (mkRawNatLit 8)) (pure ∘ ext)) pb) (← mkEq lvM lv)
             let f ← lam word fun t => do
-              mkAppM ``ite #[← mkEq s (mkConst ``Bool.true), mkApp2 (mkConst ``UnOp.eval) (mkApp (mkConst ``UnOp.sext) w) t, t]
+              mkAppM ``ite #[← mkEq s (mkConst ``Bool.true),
+                mkApp2 (mkConst ``UnOp.eval) (mkApp (mkConst ``UnOp.sext) w) t, t]
             let val := if s.isConstOf ``Bool.true then mkApp2 (mkConst ``UnOp.eval) (mkApp (mkConst ``UnOp.sext) w) lv
               else lv
             let ite ← mkAppM ``ite #[← mkEq s (mkConst ``Bool.true), mkApp2 (mkConst ``UnOp.eval)
@@ -2552,7 +2559,8 @@ def mkCfg (hp : Expr) (stops : List Nat) (facts specs : Array Expr) : MetaM Cfg 
   for i in body.reverse do
     suffixes := suffixes.push (mkApp3 (mkConst ``List.cons [0]) α i suffixes.back!)
   suffixes := suffixes.reverse
-  let hbody ← mkExpectedTypeHint (← mkEqRefl (suffixes[0]!)) (← mkEq (← mkAppM ``Lprog.Lfundef.body #[fd]) (suffixes[0]!))
+  let hbody ← mkExpectedTypeHint (← mkEqRefl (suffixes[0]!))
+    (← mkEq (← mkAppM ``Lprog.Lfundef.body #[fd]) (suffixes[0]!))
   let facts ← facts.foldlM (init := #[]) fun acc h => return acc ++ (← expandFact h)
   let facts ← facts.mapM fun (pf, ty) => do
     let ty' ← if ← heapOn then litForms ty else pure ty
@@ -2616,11 +2624,11 @@ def openContract (g : MVarId) : MetaM MVarId := do
     let g ← g.tryClear (fvs[8]!)
     absorbFacts g (hs.map mkFVar)
 
-/-- **`rv_auto hp stop [pcs] through [heads] with [facts] using [contracts]`**: a goal `rvIsa.Contract p c fn Pre Post` for the
-    template `hp : p[fn]? = some fd`, stepped from the entry: the precondition split into hypotheses, every call
-    through its contract, and what the postcondition says of the stack pointer, the saved registers and the memory
-    above the frame closed. What is left is the postcondition's functional part, any callee precondition that is
-    not closed by reduction or a hypothesis, and the goals at `stop`s and loop heads. -/
+/-- **`rv_auto hp stop [pcs] through [heads] with [facts] using [contracts]`**: a goal `rvIsa.Contract p c fn Pre Post`
+    for the template `hp : p[fn]? = some fd`, stepped from the entry: the precondition split into hypotheses, every call
+    through its contract, and what the postcondition says of the stack pointer, the saved registers and the memory above
+    the frame closed. What is left is the postcondition's functional part, any callee precondition that is not closed by
+    reduction or a hypothesis, and the goals at `stop`s and loop heads. -/
 syntax (name := rvAuto) "rv_auto " term rvSymArgs : tactic
 
 @[tactic rvAuto] def evalRvAuto : Tactic := fun stx => do

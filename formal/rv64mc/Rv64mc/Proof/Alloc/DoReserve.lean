@@ -87,7 +87,7 @@ theorem dr_b4 {w s : Word} {cap sz n : Nat} (hw : w.toNat = cap) (hs : sz * cap 
   simp only [show (4#64 : Word).toNat = 4 from rfl] at h2 ⊢
   omega
 
--- measured between 600k and 800k (bisected); the executor over four capacity branches, 94 goals
+-- the executor over four capacity branches
 set_option maxHeartbeats 1200000 in
 set_option rv_sym.heap true in
 /-- **`do_reserve_and_handle` is total**, with its 48 bytes of frame above `finish_grow`'s and `handle_error`'s. -/
@@ -281,7 +281,7 @@ theorem total {env : EnvH} {p : Lprog (Op Reg) Reg} {i need needF needH : Nat} {
       hn.1 rfl rfl hret8_14 hret8_16 hc hn.1).1
 
 open MachineChecked.RiscV.Lift Gen.Alloc.RawVec.RawVecInnerAny.Reserve in
-/-- **`do_reserve_and_handle` of the faithful image is total**, from `finish_grow`'s and `handle_error`'s
+/-- **`do_reserve_and_handle` of the image is total**, from `finish_grow`'s and `handle_error`'s
 contracts. -/
 theorem total_image (env : EnvH) {need needF needH : Nat} (hnF : 48 + needF ≤ need) (hnH : 48 + needH ≤ need)
     (hF : FinishGrowSpecT env (liftProg Gen.fns) Gen.Idx.Alloc.RawVec.RawVecInner.FinishGrow needF)

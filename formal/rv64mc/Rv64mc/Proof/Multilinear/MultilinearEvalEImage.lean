@@ -1,7 +1,7 @@
 /-
   Rv64mc.Proof.Multilinear.MultilinearEvalEImage
 
-  **`verifier::multilinear::multilinear_eval::<E>` of the faithful image meets `MultilinearEvalEC`**
+  **`verifier::multilinear::multilinear_eval::<E>` of the image meets `MultilinearEvalEC`**
   (`total_image`), on the image's allocator with the class mask in the data, from the proved contracts at the image
   of `allocate_first_fit` (`AllocateFirstFit.total_image`), `Scaler::new` (`ScalerNew.total_image`), `Scaled::mul`
   (`ScaledMul.total_image`), `deallocate` (`Deallocate.total_image`), `panic_bounds_check` and `halt`.
@@ -26,7 +26,7 @@ open RiscvZkvm.Rv64 Lprog Lprog.RiscV Rv64mc.Heap
 open Rv64mc.Proof.Shared.Contracts (MultilinearEvalEC)
 
 open MachineChecked.RiscV.Lift in
-/-- **`multilinear_eval::<E>` of the faithful image meets `MultilinearEvalEC`**, on the image's allocator with the
+/-- **`multilinear_eval::<E>` of the image meets `MultilinearEvalEC`**, on the image's allocator with the
 class mask in the data, for every `need` at least its own (`Gen.Needs`' 816). -/
 theorem total_image (env : EnvH) (hae : env.alloc = AllocEnv.image)
     (hd : (0xa0000348#64, 0x8888888888888888#64) ∈ env.data) {need : Nat} (hn : 816 ≤ need) :

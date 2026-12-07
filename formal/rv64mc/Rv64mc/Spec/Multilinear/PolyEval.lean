@@ -1,9 +1,8 @@
 /-
   Rv64mc.Spec.Multilinear.PolyEval
 
-  The contract of `verifier::multilinear::poly_eval(coefficients: &[E], point: E) -> E`: the slice passed as a
-  pointer and a length (`a0`, `a1`), its elements' limbs in the heap (`EListAt`, `Live`), the point's limbs in `a2`,
-  `a3`; the result's limbs in `a0`, `a1` are `Model.polyEvalRust`'s value.
+  The postcondition of `verifier::multilinear::poly_eval(coefficients: &[E], point: E) -> E` (`Post`): the result's
+  limbs in `a0`, `a1` are `Model.polyEvalRust`'s value.
 -/
 
 import Rv64mc.Core.Repr

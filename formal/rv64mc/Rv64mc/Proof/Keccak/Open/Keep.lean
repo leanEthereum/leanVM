@@ -7,7 +7,7 @@
   (`Mid.keep`), and `Loop` by a change inside the loops' scratch `FrR` (`Loop.keep`). The frame (`Fr`) is kept by a
   change in the call's write set off the frame (`Fr.keep_gen`, `Fr.keep_heap`): a step's write set (`stepW_fr`), what
   `deallocate` writes (`deallocW_out`), a store into a block new since the entry (`HeapNew`, `heapNew_of`). The
-  transcript is kept through T's announced `TranscriptAtH.keep`, as the hypothesis `TrKeepT`
+  transcript is kept through `TranscriptAtH.keep`, as the hypothesis `TrKeepT`
   (`VerifyLayer/ModelB.lean`), the claim from the frame (`claim_fr`).
 
   ## Main definitions
@@ -32,7 +32,7 @@ import Rv64mc.Proof.Heap.Step
 namespace Rv64mc.Proof.Keccak.Open
 
 open RiscvZkvm.Rv64 Lprog Lprog.RiscV LeanVM.Parameters LeanVM.Protocol.Verifier Rv64mc.Heap Rv64mc.Heap.Llff
-open Rv64mc.Proof.Shared Rv64mc.Proof.Keccak.Pending
+open Rv64mc.Proof.Shared Rv64mc.Proof.Keccak.CalleeContracts
 open Rv64mc.Proof.Keccak.VerifyLayer (TrKeepT)
 open Rv64mc.Proof.Heap (hole_free StepW)
 

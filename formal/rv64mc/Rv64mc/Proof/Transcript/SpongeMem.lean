@@ -2,7 +2,8 @@
   Rv64mc.Proof.Transcript.SpongeMem
 
   What `Sponge::duplex`'s and `Sponge::new`'s proofs share: a slot of the stack as a number (`slot_toNat`), the
-  ground challenge read back from words that agree (`OptionEAt.congr`).
+  ground challenge read back from words that agree (`OptionEAt.congr`), `Sponge::new`'s input lanes (`newLanes_getD`,
+  `newLanes_length`), and a digest read through stores that keep its doublewords (`digest_keep`).
 -/
 
 import Rv64mc.Proof.Transcript.Common

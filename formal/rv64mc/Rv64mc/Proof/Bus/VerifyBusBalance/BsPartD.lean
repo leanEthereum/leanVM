@@ -1,7 +1,7 @@
 /-
   Rv64mc.Proof.Bus.VerifyBusBalance.BsPartD
 
-  **Part B26 of `verify_bus_balance`, the bytecode sumcheck's call** (wave B2), labels 2321 to 2333: from `Ss`,
+  **Part B26 of `verify_bus_balance`, the bytecode sumcheck's call**, labels 2321 to 2333: from `Ss`,
   `sumcheck(sp + 0x3c0, tr, share, 3, [None; 4])` (`SumcheckC`, the four `None`s in the static data): to `Sk` at
   2334, or to `E57` at 2357 on its `Err`.
 

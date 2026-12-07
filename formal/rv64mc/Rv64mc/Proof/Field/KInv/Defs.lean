@@ -1,7 +1,7 @@
 /-
   Rv64mc.Proof.Field.KInv.Defs
 
-  **The cut predicate of `K::inv`'s proof** and the Itoh-Tsujii chain's values. The faithful image's `K::inv` builds
+  **The cut predicate of `K::inv`'s proof** and the Itoh-Tsujii chain's values. The image's `K::inv` builds
   `spread`'s masks in callee-saved registers at its prologue, inlines every square (`KInvBlocks`) and calls `clmul`
   for every product, reducing it inline. The proof is cut at seven program counters (`KInv.lean`'s map); at each, the
   state is `Cut` with the values of `s0`, `s1`, `a0`, `a1`, `a2` as parameters, and each part's theorem quantifies

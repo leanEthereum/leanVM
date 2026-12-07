@@ -1,10 +1,9 @@
 /-
   Rv64mc.Proof.Shared.Lemmas.FieldModel
 
-  **Pure Model lemmas of the field and multilinear proofs, on the faithful side** (review of F1, R1-7): copies of the
-  legacy `Proof.Field.U128`, `Reverse`, `ClmulLow`, `EPow` and `Proof.Multilinear.PolyEval` lemmas the faithful
-  proofs use, so that no legacy template (`Gen.Tmpl`) or executor (`Tactic.Sym`) enters the faithful cone. The legacy
-  files are unchanged; this is the faithful copy.
+  **Pure Model lemmas of the field and multilinear proofs**: `u128` halves, `u64::reverse_bits`, `clmul`'s class
+  masks, `E::pow`'s loop and `poly_eval`'s Horner form, over the Model alone: no template (`Gen.Tmpl`) or executor
+  (`Tactic.Sym`) is imported.
 
   ## Main definitions
 

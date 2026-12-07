@@ -1,7 +1,7 @@
 /-
   Rv64mc.Proof.Bus.VerifyBusBalance.Back
 
-  **Part B20 of `verify_bus_balance`, `y`** (wave B2), labels 1778 to 1842: from `Prods` (or the unchecked replay at
+  **Part B20 of `verify_bus_balance`, `y`**, labels 1778 to 1842: from `Prods` (or the unchecked replay at
   1809), `poly_eval` of the products against the claim (its mismatch to `ErrL` at 2461), the products' buffer freed,
   `y`'s buffer allocated (`__rust_alloc`'s stop without room) and its `step` samples (the cached challenge, or
   `duplex` and the squeeze), to `Ys` (label 1843). The exit at 1809 from 1799 (no products) is dead.

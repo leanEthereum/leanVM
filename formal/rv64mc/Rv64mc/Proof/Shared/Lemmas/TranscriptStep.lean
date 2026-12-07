@@ -13,11 +13,10 @@
   `0x158`, the `checked` byte at `0x160` (the last three are `TranscriptAtH`'s fields `streamOffset`, `openingOffset`,
   `checked`).
 
-  `base`, `base_lt`, `run_some`, `run_none`, `sponge0`, `ground_word`, `elem`, `stream_none` were
-  `Transcript/NextScalar/Defs.lean`'s, lifted here unchanged (that module re-exports them). The legacy
-  `Proof/Transcript/Common`'s `pushMem`, `SpongeAt.push`, `SpongeAt.clearGround`, `Proof/Transcript/Sample`'s
-  `sample_none`, `sample_some`, `with_none`, `challenge_at` and the Model's `samples_snoc` (`Model/Extra/Samples`: a
-  `samples` loop is one `sample` step at a time) are reused.
+  `Transcript/NextScalar/Defs.lean` re-exports `base`, `base_lt`, `run_some`, `run_none`, `sponge0`, `ground_word`,
+  `elem`, `stream_none`. The proofs use `Proof/Transcript/Common`'s `pushMem`, `SpongeAt.push`, `SpongeAt.clearGround`,
+  `Proof/Transcript/SampleLemmas`' `sample_none`, `sample_some`, `with_none`, `challenge_at` and the Model's
+  `samples_snoc` (`Model/Extra/Samples`: a `samples` loop is one `sample` step at a time).
 
   ## Main definitions
 
@@ -244,8 +243,8 @@ theorem TranscriptAtH.slot (h : TranscriptAtH env M a t bs) {k : Nat} (hk : k < 
   have hk4 : k < t.sponge.pending.length := by have := hi.2.1; have := hi.2.2; omega
   obtain ⟨⟨h0, h1⟩, h2⟩ := hS.pending k (by simp; omega)
   simp only [List.getElem_take, Spec.Transcript.pendingSlot, Spec.Transcript.pendingTag, Gen.Layouts.Sponge.pending,
-    Gen.Layouts.Sponge.n_pending, Gen.Layouts.E.c0, Gen.Layouts.E.c1, Gen.Layouts.E.byteSize, Proof.Transcript.add_ofNat_lit]
-    at h0 h1 h2
+    Gen.Layouts.Sponge.n_pending, Gen.Layouts.E.c0, Gen.Layouts.E.c1, Gen.Layouts.E.byteSize,
+    Proof.Transcript.add_ofNat_lit] at h0 h1 h2
   refine ⟨t.sponge.pending[k], by simp [hk4], ?_, ?_, ?_⟩
   · rw [← h0, show 224 + 24 * k = 24 * k + 224 by omega]
   · rw [← h1, show 224 + 24 * k + 8 = 24 * k + 232 by omega]

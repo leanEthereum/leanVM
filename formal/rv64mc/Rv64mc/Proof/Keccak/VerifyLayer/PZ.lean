@@ -3,10 +3,10 @@
 
   **V-Z of `verify_layer`**: `equalities = point.map(Some).collect()`, its allocation (`GZ`, labels 1185 to 1248) and
   fill loop (`GZ0`, labels 1249 to 1256), and the first `sumcheck` (`GZ1`, labels 1257 to 1266). The transcript is
-  kept by T's announced `TranscriptAtH.keep` (`TrKeepT`).
+  kept by `TranscriptAtH.keep` (`TrKeepT`).
 
   The second half gives the pieces every heap callee of a cut needs (the first ones in `verify_layer` called
-  through a `ContractXTH`, by `rv_symTH`'s `using`): T's `TranscSlotPre` for a slot in the frame (`tslot_pre`), the
+  through a `ContractXTH`, by `rv_symTH`'s `using`): `TranscSlotPre` for a slot in the frame (`tslot_pre`), the
   callee's write set as a frame (`CallW`, `callW_facts`), and the cut's `Base` after its return with the callee's new
   blocks and drift (`heap_call`, `base_call`).
 
@@ -30,7 +30,7 @@ import Rv64mc.Proof.Shared.Lemmas.Transcript
 namespace Rv64mc.Proof.Keccak.VerifyLayer
 
 open RiscvZkvm.Rv64 Lprog Lprog.RiscV LeanVM.Parameters LeanVM.Protocol.Verifier Rv64mc.Heap Rv64mc.Heap.Llff
-open Rv64mc.Proof.Shared Rv64mc.Proof.Keccak.Pending Rv64mc.Proof.Heap Rv64mc.Proof.Auto
+open Rv64mc.Proof.Shared Rv64mc.Proof.Keccak.CalleeContracts Rv64mc.Proof.Heap Rv64mc.Proof.Auto
 
 
 /-- **Stores into one owned block** keep the frame's slots, the static data and the saved registers, and are
@@ -158,7 +158,7 @@ theorem z0_mk (hTK : TrKeepT) {V : Ent} {L : Gen.Verifier.Keccak.VerifyLayer.Lin
   exact hOpt'
 
 set_option rv_sym.heap true in
-/-- **V-Z0** (`GZ0`, labels 1249 to 1256), from T's announced `TranscriptAtH.keep`. -/
+/-- **V-Z0** (`GZ0`, labels 1249 to 1256), from `TranscriptAtH.keep` (`TrKeepT`). -/
 theorem gZ0_of (hTK : TrKeepT) : GZ0 := by
   intro V L need k r M hO hC hk1 hk2
   obtain ⟨product, t1, pcap, pptr, bP, s, t2, mptr, bM, eptr, bE, hk, hB, hTr, hMid, hbE, h15, hOpt, h22, h10, h8,
@@ -364,7 +364,7 @@ theorem vlFail_sc1 {shape : Model.KeccakShape} {step : Nat} {c : KeccakClaim} {t
     (hf : sumcheckFail 3 (c.point.map some) ([], Model.polyEvalRust product s) t2) : vlFail shape step c t :=
   Or.inr ⟨product, t1, hns, t1, hpc, Or.inr ⟨tg, hg, s, t2, hs, Or.inl hf⟩⟩
 
-/-- **A transcript callee's slot in the frame**: T's `TranscSlotPre` for the transcript at a cut, its slot at
+/-- **A transcript callee's slot in the frame**: `TranscSlotPre` for the transcript at a cut, its slot at
 `sp + off`, for any live set holding the entry's. -/
 theorem tslot_pre {V : Ent} {L : Gen.Verifier.Keccak.VerifyLayer.Link} {need : Nat} (hO : Ok V L need)
     {bs : List Hole} {tk : Model.TState} {M : MachineState} (hT : Tr V bs tk M) {live : List Hole}
@@ -455,8 +455,8 @@ theorem eqs_facts {V : Ent} {L : Gen.Verifier.Keccak.VerifyLayer.Link} {need : N
     simp only [List.getElem_map, Option.map_some, OptEAtH, EAtH, Spec.Transcript.OptionEAt, EAt,
       Gen.Layouts.OptionE.tagOffset, Gen.Layouts.OptionE.Some.tag, Gen.Layouts.OptionE.Some.f0,
       Gen.Layouts.E.c0, Gen.Layouts.E.c1, Rv64mc.Gen.Layouts.OptionE.tagOffset, Rv64mc.Gen.Layouts.OptionE.Some.tag,
-      Rv64mc.Gen.Layouts.OptionE.Some.f0, Rv64mc.Gen.Layouts.E.c0, Rv64mc.Gen.Layouts.E.c1, Gen.Layouts.OptionE.byteSize,
-      BitVec.add_zero, BitVec.add_assoc, BitVec.ofNat_add_ofNat] at e ⊢
+      Rv64mc.Gen.Layouts.OptionE.Some.f0, Rv64mc.Gen.Layouts.E.c0, Rv64mc.Gen.Layouts.E.c1,
+      Gen.Layouts.OptionE.byteSize, BitVec.add_zero, BitVec.add_assoc, BitVec.ofNat_add_ofNat] at e ⊢
     obtain ⟨e0, e1, e2⟩ := e
     refine ⟨(hk' _ ?_).trans e0, (hk' _ ?_).trans e1, (hk' _ ?_).trans e2⟩ <;>
       rw [toNat_add_ofNat (by omega)] <;> omega
@@ -664,7 +664,7 @@ theorem z1_post {V : Ent} {L : Gen.Verifier.Keccak.VerifyLayer.Link} {need : Nat
 set_option maxHeartbeats 400000 in
 -- one executor run: 10 instructions and `sumcheck`, its pre's 19 side goals closed from the frame's facts
 set_option rv_sym.heap true in
-/-- **V-Z, the call** (`GZ1`, labels 1257 to 1266), from T's announced `TranscriptAtH.keep`. -/
+/-- **V-Z, the call** (`GZ1`, labels 1257 to 1266), from `TranscriptAtH.keep` (`TrKeepT`). -/
 theorem gZ1_of (hTK : TrKeepT) : GZ1 := by
   intro V L need r M hO hC hk
   obtain ⟨product, t1, pcap, pptr, bP, s, t2, mptr, bM, eptr, bE, hB, hTr, hMid, hbE, h15, hOpt, hv, h24, s238,
@@ -1061,7 +1061,7 @@ theorem point_len_lt {V : Ent} {L : Gen.Verifier.Keccak.VerifyLayer.Link} {need 
 set_option maxHeartbeats 290000 in
 -- one executor run: 64 instructions, `allocate_first_fit`, `capacity_overflow` and `halt` on six paths
 set_option rv_sym.heap true in
-/-- **V-Z** (`GZ`, labels 1185 to 1248), from T's announced `TranscriptAtH.keep`. -/
+/-- **V-Z** (`GZ`, labels 1185 to 1248), from `TranscriptAtH.keep` (`TrKeepT`). -/
 theorem gZ_of (hTK : TrKeepT) : GZ := by
   intro V L need r M hO hC hk1 hk2
   obtain ⟨product, t1, pcap, pptr, bP, s, t2, mptr, bM, hB, hTr, hPr, hPC, hSm, hMu, hEL, hv, hKS, hKR, s40, s48,

@@ -1,9 +1,8 @@
 /-
   Rv64mc.Proof.Shared.Repr.Transcript
 
-  **`Transcript` and the `Proof` it reads, in the faithful image's memory, with the heap blocks the proof owns**
-  (`waves.md` section 2.2, owned by track T). The sponge is the legacy `Spec/Transcript/Repr.lean`'s `SpongeAt`
-  (Env-free, the faithful layout of `Sponge` equal to the legacy one), reused as is.
+  **`Transcript` and the `Proof` it reads, in the image's memory, with the heap blocks the proof owns**. The sponge
+  is `Spec/Transcript/Repr.lean`'s `SpongeAt` (Env-free).
 
   * `PathAtH M a o bs`: the `MerklePath` at `a` is `MerklePathRust.ofOpening o`: its leaf a `Vec<K>`, its siblings a
     `Vec<Digest>` (32 bytes each), its position; it owns `bs`, the leaf's buffer then the siblings'.

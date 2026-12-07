@@ -1,7 +1,7 @@
 /-
   Rv64mc.Proof.Bus.VerifyBusBalance.ProdLoop
 
-  **Parts B14 to B19 of `verify_bus_balance`, the products' loop** (wave B2), labels 1013 to 1777 and the loop's
+  **Parts B14 to B19 of `verify_bus_balance`, the products' loop**, labels 1013 to 1777 and the loop's
   step at labels 988 to 1012: from `Prod j k` to `Prods` (label 1778). One round (`prod_step`) is the inlined `E`
   product (`prod_mul`) of the running product and `ch[j][k]`, to `Prod j (k + 1)` or, at the child's end, to label 988
   (`PNext`); `prod_next` stores the product `j` and moves to `Prod (j + 1) 0` or, after the third, to `Prods`. The loop

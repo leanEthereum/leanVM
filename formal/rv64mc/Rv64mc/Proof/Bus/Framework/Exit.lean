@@ -1,7 +1,7 @@
 /-
   Rv64mc.Proof.Bus.Framework.Exit
 
-  **`verify_bus_balance`'s closure 2: after the third `dot`** (wave B2), labels 108 to 135: `bytecode_share` read,
+  **`verify_bus_balance`'s closure 2: after the third `dot`**, labels 108 to 135: `bytecode_share` read,
   the three values stored in the result's block (the third plus `bytecode_share`), the header, the saves restored,
   and `FrameworkPost` on return.
 
@@ -15,7 +15,7 @@ import Rv64mc.Proof.Bus.Framework.Basic
 namespace Rv64mc.Proof.Bus.Framework
 
 open RiscvZkvm.Rv64 Lprog Lprog.RiscV Rv64mc.Heap Rv64mc.Heap.Llff Rv64mc.Proof.Heap Rv64mc.Proof.Shared
-open Rv64mc.Proof.Bus.Pending Rv64mc.Proof.Shared.Contracts
+open Rv64mc.Proof.Bus.CalleeContracts Rv64mc.Proof.Shared.Contracts
 open LeanVM.Parameters LeanVM.Protocol.Verifier
 open Rv64mc.Gen.Verifier.Bus.VerifyBusBalance.Closure2 (Link tmpl)
 

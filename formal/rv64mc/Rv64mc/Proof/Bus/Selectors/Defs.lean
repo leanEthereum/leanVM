@@ -1,19 +1,19 @@
 /-
   Rv64mc.Proof.Bus.Selectors.Defs
 
-  **The contract of `from_iter` with `verify_bus_balance`'s closure 3** (wave B2),
+  **The contract of `from_iter` with `verify_bus_balance`'s closure 3**,
   `side_layout.framework.iter().map(|p| p.eq_above(&point)).collect::<Vec<E>>()` (and the same over `tables`): the
   Model's `placements.mapM (·.eqAbove point)` (`sideRust`'s selectors). Its arguments: the result's `Vec` header (`a0`,
   24 bytes) and the iterator (`a1`): the placements' start and end, then `&point` (the address of a `Vec<E>` header).
   It allocates the result's buffer (`16` bytes per placement, none when empty; `capacity_overflow` is unreachable
-  under `Pre`), then calls `Placement::eq_above` (F's `EqAboveC`, scoped) on each placement and `point`'s slice, in a
+  under `Pre`), then calls `Placement::eq_above` (`EqAboveC`, scoped) on each placement and `point`'s slice, in a
   loop that runs its body before its exit test only behind a nonempty guard. `eq_above` panics where a placement has
   more variables than `point` has coordinates, where the Model returns `some 1`: `Pre` excludes it, so the Model never
   fails and the call halts only without `Room`.
 
   **`Pre`.** Nothing owned. The slot and the iterator 8-aligned on the caller's stack, apart (`verify_bus_balance`
   passes `sp + 0x4d8` or `sp + 0x4f0`, and `sp + 0x520`). The placements `pls` from the start, `16 |pls|` bytes to the
-  end, each `PlacementAtH` (F's), 8-aligned and kept by the call when nonempty (inside a `BusLayout`'s buffer, a block
+  end, each `PlacementAtH`, 8-aligned and kept by the call when nonempty (inside a `BusLayout`'s buffer, a block
   in use). `&point` 8-aligned and readable on the caller's stack or in a block in use (`ReadAtH`); `point`'s pointer
   and length a slice `pt` (`ESliceH`) kept by the call (`KeptH`), as `EqAboveC` asks. No placement has more
   variables than `pt` has coordinates.
@@ -24,13 +24,13 @@
     `SelectorsC`
 -/
 
-import Rv64mc.Proof.Bus.Pending
+import Rv64mc.Proof.Bus.CalleeContracts
 import Rv64mc.Proof.Shared.Repr.Bus
 import Rv64mc.Model.Bus
 
 namespace Rv64mc.Proof.Bus.Selectors
 
-open RiscvZkvm.Rv64 Lprog Lprog.RiscV Rv64mc.Heap Rv64mc.Heap.Llff Rv64mc.Proof.Shared Rv64mc.Proof.Bus.Pending
+open RiscvZkvm.Rv64 Lprog Lprog.RiscV Rv64mc.Heap Rv64mc.Heap.Llff Rv64mc.Proof.Shared Rv64mc.Proof.Bus.CalleeContracts
 open Rv64mc.Proof.Shared.Contracts (ESliceH)
 open LeanVM.Parameters LeanVM.Protocol.Verifier
 
@@ -83,7 +83,7 @@ def SelectorsPost (pls : List Model.PlacementRust) (pt : List E) (live _own : Li
 def SelectorsOut (regs : Reg → Word) (_m : MachineState) (a : Word) : Prop :=
   (regs .x10).toNat ≤ a.toNat ∧ a.toNat < (regs .x10).toNat + 24
 
-/-- **The total contract of `from_iter` with closure 3** (owner B2). -/
+/-- **The total contract of `from_iter` with closure 3**. -/
 def SelectorsC (env : EnvH) (p : Lprog (Op Reg) Reg) (i need : Nat) : Prop :=
   ∀ pls pt, ContractTH env p i need (SelectorsPre env pls pt) (SelectorsPost pls pt) SelectorsOut
     (selectorsP pt.length) selectorsD

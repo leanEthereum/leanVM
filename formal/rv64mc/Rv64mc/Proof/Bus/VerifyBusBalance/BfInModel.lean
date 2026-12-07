@@ -1,7 +1,7 @@
 /-
   Rv64mc.Proof.Bus.VerifyBusBalance.BfInModel
 
-  **The Model's facts part B33 of `verify_bus_balance` uses** (wave B2, labels 2930 to 3013): a block's form built
+  **The Model's facts part B33 of `verify_bus_balance` uses** (labels 2930 to 3013): a block's form built
   coordinate by coordinate against `blockBuildP`'s chain, and the block's panics as the contract's.
 
   `blockBuildP` charges the form's 40-byte allocation, then each coordinate's `add_scaled` at the capacity the chain

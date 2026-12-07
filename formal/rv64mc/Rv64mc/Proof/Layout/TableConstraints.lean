@@ -1,9 +1,8 @@
 /-
   Rv64mc.Proof.Layout.TableConstraints
 
-  **`Table::constraints` meets `ConstraintsC`** (wave B1b), over any program holding its template, on the image's
-  allocator, from `clmul`'s frozen `ClmulC` (track F, pending copy) and `panic_bounds_check`'s `AbortsH` (track T);
-  and at the faithful image (`total_image`).
+  **`Table::constraints` meets `ConstraintsC`**, over any program holding its template, on the image's
+  allocator, from `clmul`'s `ClmulC` and `panic_bounds_check`'s `AbortsH`; and at the image (`total_image`).
 
   The run: thirteen saves; for any opcode but `JUMP` the empty `Vec` `(0, 8, 0)`; for `JUMP` the two index checks
   (each panicking exactly where the columns stop at 13 or before), the loads of columns 5, 12 and 13 (column 13's low
@@ -737,8 +736,8 @@ theorem total (hp : p[i]? = some (tmpl L)) (hL : L.WF p) (hD : L.d_ALLOCATOR.add
   exact ⟨g, ⟨hpre, hat, hτ⟩, fun _ _ h => h, fun _ h => h, fun _ _ h => h⟩
 
 open MachineChecked.RiscV.Lift in
-/-- **`Table::constraints` of the faithful image meets `ConstraintsC`**, from `clmul`'s `ClmulC` (track F) and
-`panic_bounds_check`'s `AbortsH` (track T), for every `need` at least its 304 bytes. -/
+/-- **`Table::constraints` of the image meets `ConstraintsC`**, from `clmul`'s `ClmulC` and
+`panic_bounds_check`'s `AbortsH`, for every `need` at least its 304 bytes. -/
 theorem total_image (env : EnvH) (hae : env.alloc = AllocEnv.image) {need : Nat}
     (hn : Gen.Needs.Verifier.Layout.Table.Constraints ≤ need)
     (hd : (0xa0000348#64, 0x8888888888888888#64) ∈ env.data) :
@@ -749,7 +748,8 @@ theorem total_image (env : EnvH) (hae : env.alloc = AllocEnv.image) {need : Nat}
     (by unfold Gen.Needs.Verifier.Layout.Table.Constraints at hn
         unfold Gen.Needs.Core.Panicking.PanicBoundsCheck; omega)
     hae (Alloc.AllocateFirstFit.total_image env)
-    (Field.Clmul.total_image env hd (by unfold Gen.Needs.Verifier.Field.Clmul; omega)) (Runtime.Panics.panicBoundsCheck_image env _)
+    (Field.Clmul.total_image env hd (by unfold Gen.Needs.Verifier.Field.Clmul; omega))
+    (Runtime.Panics.panicBoundsCheck_image env _)
     (Alloc.Halt.halt_image env)
 
 end Rv64mc.Proof.Layout.TableConstraints

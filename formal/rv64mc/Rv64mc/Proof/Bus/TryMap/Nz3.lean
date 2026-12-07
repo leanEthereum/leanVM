@@ -1,7 +1,7 @@
 /-
   Rv64mc.Proof.Bus.TryMap.Nz3
 
-  **`try_map` with closure 1, from label 76 (pc 152) to the return** (wave B1b): the two claims' twelve stores and the
+  **`try_map` with closure 1, from label 76 (pc 152) to the return**: the two claims' twelve stores and the
   return, from the state after the second copy: both copies' blocks in use and their elements, the saves, column 0's
   low limb in the slot `sp + 8`, the frame from entry and the composed `PostRel`.
 -/

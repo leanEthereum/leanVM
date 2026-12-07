@@ -1,8 +1,9 @@
 /-
   Rv64mc.Spec.Field.EMul
 
-  The contract of `<E as Mul>::mul`: `self` (limbs in `a0`, `a1`) times `rhs` (`a2`, `a3`), as `Model.eMul` computes
-  it on limbs, in `a0`, `a1`. `Model.eMul_eq` makes it the product in `E`: `eMul (limbs x) (limbs z) = limbs (x * z)`.
+  The postcondition of `<E as Mul>::mul` (`Post`): `self` (limbs in `a0`, `a1`) times the second operand (`a2`, `a3`),
+  as `Model.eMul` computes it on limbs, in `a0`, `a1`. `Model.eMul_eq` makes it the product in `E`:
+  `eMul (limbs x) (limbs z) = limbs (x * z)`.
 -/
 
 import Rv64mc.Spec.Field.Clmul

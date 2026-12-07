@@ -1,7 +1,7 @@
 /-
   Rv64mc.Proof.Alloc.Halt
 
-  **The aborting callees of the allocator at the faithful image**: `verifier_rv64::halt` (`li a0, 2; li t0, 0;
+  **The aborting callees of the allocator at the image**: `verifier_rv64::halt` (`li a0, 2; li t0, 0;
   ecall`) ends the run with `a0 = 2` (`HaltH`, at no stack); `core::panicking::panic_fmt` calls it and
   `alloc::raw_vec::capacity_overflow` calls `panic_fmt`, so both abort the same way (`AbortsH`, at any stack).
   These discharge the two hypotheses of `alloc_image` besides `MemcpyH`.
@@ -37,7 +37,7 @@ theorem halt {env : EnvH} {p : Lprog (Op Reg) Reg} {i : Nat} {L : Gen.VerifierRv
     (hstop _ _ _ _ ?_ (.inr ⟨0, SafeN.fetch_eq hp rfl, h5⟩))
   simp [updReg_apply, Expr.eval, BinOp.eval]
 
-/-- **`halt` of the faithful image ends the run with `a0 = 2`.** -/
+/-- **`halt` of the image ends the run with `a0 = 2`.** -/
 theorem halt_image (env : EnvH) : HaltH env (liftProg Gen.fns) Gen.Idx.VerifierRv64.Halt :=
   halt Gen.VerifierRv64.Halt.tmpl_eq
 
@@ -48,7 +48,7 @@ theorem panic_fmt {env : EnvH} {p : Lprog (Op Reg) Reg} {i need : Nat} {L : Gen.
     AbortsH env p i need := by
   rv_autoTH hp stop [] with [hL] using [hH]
 
-/-- **`panic_fmt` of the faithful image aborts**, at any stack. -/
+/-- **`panic_fmt` of the image aborts**, at any stack. -/
 theorem panic_fmt_image (env : EnvH) (need : Nat) :
     AbortsH env (liftProg Gen.fns) Gen.Idx.Core.Panicking.PanicFmt need :=
   panic_fmt Gen.Core.Panicking.PanicFmt.tmpl_eq Gen.Core.Panicking.PanicFmt.wf (halt_image env)
@@ -60,7 +60,7 @@ theorem capacity_overflow {env : EnvH} {p : Lprog (Op Reg) Reg} {i need : Nat}
     (hL : L.WF p) (hP : AbortsH env p L.panicFmt.idx need) : AbortsH env p i need := by
   rv_autoTH hp stop [] with [hL] using [hP]
 
-/-- **`capacity_overflow` of the faithful image aborts**, at any stack. -/
+/-- **`capacity_overflow` of the image aborts**, at any stack. -/
 theorem capacity_overflow_image (env : EnvH) (need : Nat) :
     AbortsH env (liftProg Gen.fns) Gen.Idx.Alloc.RawVec.CapacityOverflow need :=
   capacity_overflow Gen.Alloc.RawVec.CapacityOverflow.tmpl_eq Gen.Alloc.RawVec.CapacityOverflow.wf

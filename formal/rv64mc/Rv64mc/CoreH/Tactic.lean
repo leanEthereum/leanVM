@@ -1,10 +1,10 @@
 /-
   Rv64mc.CoreH.Tactic
 
-  What `rv_symT` (`Tactic/SymT.lean`) leaves of a `HoldsTH` proof and closes for `HoldsT` by itself: the frame,
-  `Static` and `WindowsH`. `rv_symT` is generic in the contract (it steps `Total` goals, and calls through any
-  definition that unfolds to `Isa.TContract`), but its side-goal closer knows today's `Env.Frame`, `Env.Static` and
-  `Windows` by name. Rather than edit the executor (which every proof imports), this module adds, in a new file:
+  What `rv_symT` (`Tactic/SymT.lean`) leaves of a `HoldsTH` proof and closes for `HoldsT` by itself: the frame, `Static`
+  and `WindowsH`. `rv_symT` is generic in the contract (it steps `Total` goals, and calls through any definition that
+  unfolds to `Isa.TContract`), but its side-goal closer knows `Env.Frame`, `Env.Static` and `Windows` by name. Rather
+  than edit the executor (which every proof imports), this module adds:
 
   * `rv_frameW`: a goal `FrameW W m X`, with `X` the memory the function made from `m` by stores and calls, reduced to
     one goal `W a` per store (`FrameW.setMem`, `FrameW.setByte`) and one write-set inclusion per callee frame in the

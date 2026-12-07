@@ -1,8 +1,8 @@
 /-
   Rv64mc.Proof.Bus.Claim
 
-  **`verify_bus_balance::{closure#0}` meets `ClaimC`** (wave B1), over any program holding its template, on the
-  image's allocator; and at the faithful image (`total_image`), from `memcpy`'s frozen `MemcpyGH` and `halt`.
+  **`verify_bus_balance::{closure#0}` meets `ClaimC`**, over any program holding its template, on the
+  image's allocator; and at the image (`total_image`), from `memcpy`'s `MemcpyGH` and `halt`.
 
   The run: ten saves, then for an empty point the claim's stores at once (the dangling pointer `8`); else the
   inlined `GlobalAlloc::alloc` (`allocate_first_fit` into `sp + 8`, `halt` on `Err`, `used` raised: `alloc_site`),
@@ -113,7 +113,8 @@ theorem run (hp : p[i]? = some (tmpl L)) (hL : L.WF p) (hD : L.d_ALLOCATOR.addr 
         rw [hpre_14] at this; simp only [Hole.stop] at this; omega
   -- the empty point: the frame, then the post
   · intro a ha
-    change (claimStores (mem0 m top ret regs) (regs .x10) (regs .x13) 8#64 (regs .x11) (regs .x14) (regs .x15)).getMem a = _
+    change (claimStores (mem0 m top ret regs) (regs .x10) (regs .x13) 8#64 (regs .x11) (regs .x14)
+      (regs .x15)).getMem a = _
     rw [claimStores_keep (by omega) fun h => ha (HeapW.out h)]
     exact mem0_frame (env := env) (by omega) a fun h => ha (HeapW.stack h.1 (by rw [hpre_2]; exact h.2))
   · have h0 : (regs .x13).toNat = 0 := by rw [hc]; rfl
@@ -229,8 +230,8 @@ theorem run (hp : p[i]? = some (tmpl L)) (hL : L.WF p) (hD : L.d_ALLOCATOR.addr 
     exact (claimStores_keep (by omega) fun h => ha (HeapW.out h)).trans ((hret3_14 a h3).trans
       ((hst a h2).trans (mem0_frame (env := env) (by omega) a hns)))
   -- the post
-  · change ∃ h' live', AllocAt env.alloc (claimStores m3 (regs .x10) (regs .x13) (m1.getMem (top + 18446744073709551512#64))
-      (regs .x11) (regs .x14) (regs .x15)) h' live' ∧ _
+  · change ∃ h' live', AllocAt env.alloc (claimStores m3 (regs .x10) (regs .x13)
+      (m1.getMem (top + 18446744073709551512#64)) (regs .x11) (regs .x14) (regs .x15)) h' live' ∧ _
     have hA3 : AllocAt env.alloc m3 g' (⟨q, alignSize (16 * (regs .x13).toNat)⟩ :: live) :=
       allocAt_keep' hAt hret3_14 fun a hw => by
         rcases hW3 a hw with h | h
@@ -288,8 +289,8 @@ theorem total (hp : p[i]? = some (tmpl L)) (hL : L.WF p) (hD : L.d_ALLOCATOR.add
   exact ⟨g, ⟨hpre, hat, hτ⟩, fun _ _ h => h, fun _ h => h, fun _ _ h => h⟩
 
 open MachineChecked.RiscV.Lift in
-/-- **`verify_bus_balance::{closure#0}` of the faithful image meets `ClaimC`**, from `memcpy`'s frozen `MemcpyGH`
-(track T), for every `need` at least its 128 bytes. -/
+/-- **`verify_bus_balance::{closure#0}` of the image meets `ClaimC`**, from `memcpy`'s `MemcpyGH`,
+for every `need` at least its 128 bytes. -/
 theorem total_image (env : EnvH) (hae : env.alloc = AllocEnv.image) {need : Nat}
     (hn : Gen.Needs.Verifier.Bus.VerifyBusBalance.Closure0 ≤ need)
  :

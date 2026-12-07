@@ -1,7 +1,7 @@
 /-
   Rv64mc.Proof.Bus.VerifyBusBalance.ProdKeep
 
-  **What the products' loop keeps** (wave B2, parts B14 to B19): `Prod`'s fields but the running product, the cursor,
+  **What the products' loop keeps** (parts B14 to B19): `Prod`'s fields but the running product, the cursor,
   the products written so far and the masks' registers (`PCore`), kept across the loop's writes (`PW`: the product's
   spills, the cursor's three words, the products' buffer), and `Prod` rebuilt from `PCore`.
 

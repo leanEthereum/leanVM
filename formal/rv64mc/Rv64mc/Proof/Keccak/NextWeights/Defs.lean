@@ -1,11 +1,11 @@
 /-
   Rv64mc.Proof.Keccak.NextWeights.Defs
 
-  **The contract of `verify_layer`'s `from_iter`** on the faithful image
+  **The contract of `verify_layer`'s `from_iter`** on the image
   (`Rv64mc.Gen.Alloc.Vec.SpecFromIterNested.VecE.AsSpecFromIterNestedEMapH4a41f075.FromIter`, 181 instructions):
   `<Vec<E> as SpecFromIterNested<E, Map<Range<usize>, verify_layer::{closure#5}>>>::from_iter`, the Rust
-  `(0..BITS).map(|j| lane_weights[j / 64] * eq_z[j % 64]).collect()`, adapted from the legacy
-  `Spec/Keccak/NextWeights.lean` (its Env-free `products` and `products_eq` reused).
+  `(0..BITS).map(|j| lane_weights[j / 64] * eq_z[j % 64]).collect()`, over
+  `Spec/Keccak/NextWeights.lean`'s Env-free `products` and `products_eq`.
 
   **The arguments.** The result's slot (`sret`, a `Vec<E>`) in `a0`, on the caller's stack. The iterator at `a1`
   (32 bytes): the closure's two captures, `&lane_weights` (an array of 25 `E`) and `&eq_z` (a `Vec<E>`'s header), then

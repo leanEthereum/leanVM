@@ -1,9 +1,10 @@
 /-
   Rv64mc.Proof.Transcript.Common
 
-  What the transcript's proofs share: the frame of stores into a caller's frame (an `sret` slot, the transcript's
-  fields), what they keep of a transcript, and the transcript's own fields updated one at a time
-  (`TranscriptAt.setStream`), each in the address forms `rv_sym` computes.
+  What the transcript's proofs share: address arithmetic in the forms `rv_sym` computes (stores into a caller's
+  frame, reads through stores at other offsets of a base), a transcript through a memory that keeps its words
+  (`TranscriptAt.through`), and the sponge's fields updated one at a time (`SpongeAt.push`, `SpongeAt.setGround`,
+  `SpongeAt.clearGround`).
 -/
 
 import Rv64mc.Spec.Transcript.Repr
@@ -38,7 +39,8 @@ theorem getMem_setMem_off {M : MachineState} {t c d v : Word} (h : c ≠ d) :
     (M.setMem (t + d) v).getMem (t + c) = M.getMem (t + c) :=
   MachineState.getMem_setMem_ne fun he => h ((BitVec.add_right_inj t).1 he)
 
-theorem add_ofNat_lit {a : Word} {k c : Nat} : a + BitVec.ofNat 64 k + BitVec.ofNat 64 c = a + BitVec.ofNat 64 (k + c) := by
+theorem add_ofNat_lit {a : Word} {k c : Nat} :
+    a + BitVec.ofNat 64 k + BitVec.ofNat 64 c = a + BitVec.ofNat 64 (k + c) := by
   rw [BitVec.add_assoc, BitVec.ofNat_add]
 
 /-- `t - k` written as the code writes it, `t + (2^64 - k)`. -/
@@ -129,7 +131,8 @@ theorem _root_.Rv64mc.Spec.Transcript.SpongeAt.push {B : MachineState} {a : Word
     (h2 : k ≠ 24 * r.nPending + 240) (h3 : k ≠ 320) =>
     pushMem_get (B := B) (c0 := (Model.limbs e).1) (c1 := (Model.limbs e).2) (tag := tag) ha hn hk h0 h1 h2 h3
   simp only [PendingAt, EAt, pendingSlot, pendingTag, Gen.Layouts.Sponge.state, Gen.Layouts.Sponge.pending,
-    Gen.Layouts.Sponge.n_pending, Gen.Layouts.Sponge.ground, Gen.Layouts.E.c0, Gen.Layouts.E.c1, Gen.Layouts.E.byteSize] at hst hp hg
+    Gen.Layouts.Sponge.n_pending, Gen.Layouts.Sponge.ground, Gen.Layouts.E.c0, Gen.Layouts.E.c1,
+    Gen.Layouts.E.byteSize] at hst hp hg
   refine ⟨hal, ⟨hi.1, by simp [hi.2.1], by simp; omega⟩, ⟨hst.1, fun k hk' => ?_⟩, fun k hk' => ?_, ?_, ?_⟩
   · have := hi.1; simp only [Model.push_state] at hk' ⊢
     simp only [Gen.Layouts.Sponge.state]; rw [add, get (by omega) (by omega) (by omega) (by omega) (by omega), ← add]
@@ -152,14 +155,17 @@ theorem _root_.Rv64mc.Spec.Transcript.SpongeAt.push {B : MachineState} {a : Word
       have hne := fun {i j : Nat} (hi : i < 328) (hj : j < 328) (hij : i ≠ j) => add_ne_add (n := 328) ha hi hj hij
       simp only [pushMem, add, add_zero]
       refine ⟨⟨?_, ?_⟩, ?_⟩
-      · rw [show (320#64 : Word) = BitVec.ofNat 64 320 from rfl, MachineState.getMem_setMem_ne (hne (by omega) (by omega) (by omega)),
+      · rw [show (320#64 : Word) = BitVec.ofNat 64 320 from rfl,
           MachineState.getMem_setMem_ne (hne (by omega) (by omega) (by omega)),
-          MachineState.getMem_setMem_ne (hne (by omega) (by omega) (by omega)), show 224 + 24 * r.nPending = 24 * r.nPending + 224 by omega,
-          MachineState.getMem_setMem_eq]
-      · rw [show (320#64 : Word) = BitVec.ofNat 64 320 from rfl, MachineState.getMem_setMem_ne (hne (by omega) (by omega) (by omega)),
+          MachineState.getMem_setMem_ne (hne (by omega) (by omega) (by omega)),
+          MachineState.getMem_setMem_ne (hne (by omega) (by omega) (by omega)),
+          show 224 + 24 * r.nPending = 24 * r.nPending + 224 by omega, MachineState.getMem_setMem_eq]
+      · rw [show (320#64 : Word) = BitVec.ofNat 64 320 from rfl,
+          MachineState.getMem_setMem_ne (hne (by omega) (by omega) (by omega)),
           MachineState.getMem_setMem_ne (hne (by omega) (by omega) (by omega)),
           show 224 + 24 * r.nPending + 8 = 24 * r.nPending + 232 by omega, MachineState.getMem_setMem_eq]
-      · rw [show (320#64 : Word) = BitVec.ofNat 64 320 from rfl, MachineState.getMem_setMem_ne (hne (by omega) (by omega) (by omega)),
+      · rw [show (320#64 : Word) = BitVec.ofNat 64 320 from rfl,
+          MachineState.getMem_setMem_ne (hne (by omega) (by omega) (by omega)),
           show 224 + (24 * r.nPending + 16) = 24 * r.nPending + 240 by omega, MachineState.getMem_setMem_eq]
   · simp only [pushMem, Gen.Layouts.Sponge.n_pending, Model.push_nPending, ofNat_succ]
     exact MachineState.getMem_setMem_eq
@@ -171,8 +177,8 @@ theorem _root_.Rv64mc.Spec.Transcript.SpongeAt.push {B : MachineState} {a : Word
       rw [add, get (by omega) (by omega) (by omega) (by omega) (by omega), ← add]; exact hg
     | some e' =>
       rw [hr] at hg
-      simp only [OptionEAt, EAt, Gen.Layouts.OptionE.tagOffset, Gen.Layouts.OptionE.Some.f0, Gen.Layouts.OptionE.Some.tag,
-        Gen.Layouts.E.c0, Gen.Layouts.E.c1] at hg ⊢
+      simp only [OptionEAt, EAt, Gen.Layouts.OptionE.tagOffset, Gen.Layouts.OptionE.Some.f0,
+        Gen.Layouts.OptionE.Some.tag, Gen.Layouts.E.c0, Gen.Layouts.E.c1] at hg ⊢
       refine ⟨?_, ?_, ?_⟩
       · rw [add, get (by omega) (by omega) (by omega) (by omega) (by omega), ← add]; exact hg.1
       · rw [add, add, get (by omega) (by omega) (by omega) (by omega) (by omega), ← add, ← add]; exact hg.2.1

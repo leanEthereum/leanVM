@@ -2,11 +2,11 @@
   Rv64mc.Proof.Keccak.VerifyLayer.PW
 
   **V-W1 and V-W2 of `verify_layer`** (`GW1`, labels 684 to 763; `GW2`, 764 to 856). V-W1: `mu`'s buffer by the
-  inlined allocation (`allocate_first_fit` into `sp + 0x458`, `halt` on `Err`, `used` raised: A0's `AffSpecT.site`,
+  inlined allocation (`allocate_first_fit` into `sp + 0x458`, `halt` on `Err`, `used` raised: `AffSpecT.site`,
   `AffNew`, `AffErr`), `s` and the allocator spilled, the powers copied into the frame (`copies764`) and the first
   instance weight (the powers at `RMFE_EMBED[0]`'s bits) in `(x11, x10)`. V-W2: that weight stored into `mu`'s block,
   the remaining powers copied (`copies857`), the masks built (`Consts`), to the embedding loop at `i = 1`. The
-  transcript is kept by T's announced `TranscriptAtH.keep` (`TrKeepT`).
+  transcript is kept by `TranscriptAtH.keep` (`TrKeepT`).
 
   ## Main definitions
 
@@ -27,7 +27,7 @@ import Rv64mc.Proof.BytecodeNew.Cut
 namespace Rv64mc.Proof.Keccak.VerifyLayer
 
 open RiscvZkvm.Rv64 Lprog Lprog.RiscV LeanVM.Parameters LeanVM.Protocol.Verifier Rv64mc.Heap Rv64mc.Heap.Llff
-open Rv64mc.Proof.Shared Rv64mc.Proof.Keccak.Pending Rv64mc.Proof.Heap Rv64mc.Proof.Auto
+open Rv64mc.Proof.Shared Rv64mc.Proof.Keccak.CalleeContracts Rv64mc.Proof.Heap Rv64mc.Proof.Auto
 
 /-- Two frame addresses `sp + a`, `sp + b` differ where the offsets do. -/
 theorem add_ne_add {x a b : Word} (h : a ≠ b) : x + a ≠ x + b := fun e => h ((BitVec.add_right_inj x).1 e)
@@ -406,7 +406,7 @@ theorem w1 (hTK : TrKeepT) (V : Ent) (L : Gen.Verifier.Keccak.VerifyLayer.Link) 
     simp only [show (256#64 : Word).toNat = 256 from rfl] at this
     omega
 
-/-- **V-W1** (`GW1`, labels 684 to 763), from T's announced `TranscriptAtH.keep`. -/
+/-- **V-W1** (`GW1`, labels 684 to 763), from `TranscriptAtH.keep` (`TrKeepT`). -/
 theorem gW1_of (hTK : TrKeepT) : GW1 := fun V L need r M hO hC hk => w1 hTK V L need r M hO hC hk
 
 /-- **Two blocks in use at a cut sharing a word are equal** (`Canon`'s disjointness). -/
@@ -693,7 +693,7 @@ theorem w2 (hTK : TrKeepT) (V : Ent) (L : Gen.Verifier.Keccak.VerifyLayer.Link) 
   · w2_rd; exact s50
   · w2_rd; exact s58
 
-/-- **V-W2** (`GW2`, labels 764 to 856), from T's announced `TranscriptAtH.keep`. -/
+/-- **V-W2** (`GW2`, labels 764 to 856), from `TranscriptAtH.keep` (`TrKeepT`). -/
 theorem gW2_of (hTK : TrKeepT) : GW2 := fun V L need r M hO hC hk => w2 hTK V L need r M hO hC hk
 
 end Rv64mc.Proof.Keccak.VerifyLayer

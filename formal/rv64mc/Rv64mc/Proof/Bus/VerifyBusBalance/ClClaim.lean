@@ -1,7 +1,7 @@
 /-
   Rv64mc.Proof.Bus.VerifyBusBalance.ClClaim
 
-  **Part B25 of `verify_bus_balance`, its third run** (wave B2), labels 2233 to 2241: from `Tm2`, `memory_final`'s
+  **Part B25 of `verify_bus_balance`, its third run**, labels 2233 to 2241: from `Tm2`, `memory_final`'s
   high limb spilled to `sp + 0x1e8` and `claim(2, memory_low, memory_final)` (closure 0, `ClaimC`) into
   `sp + 0x3c0`; to `Tm3` at 2242. Closure 0 stops only without room for the point's copy, within the ninth part of
   `spentTo`.

@@ -1,13 +1,13 @@
 /-
   Rv64mc.Proof.Keccak.VerifyKeccak.Defs
 
-  **The contract of `verify_keccak`** on the faithful image (`Gen.Idx.Verifier.Keccak.VerifyKeccak`, 1,245
-  instructions; `notes/maps/verify-keccak.md`), wave K3.
+  **The contract of `verify_keccak`** on the image (`Gen.Idx.Verifier.Keccak.VerifyKeccak`, 1,245
+  instructions).
 
   `verify_keccak(transcript, shape, instance, output) -> Result<KeccakOpenings, VerifierError>`: the result's slot
   (`sret`, 88 bytes, `Gen.Layouts.ResultKeccakOpenings`) in `a0`, the transcript in `a1`, `shape.log_steps`,
   `shape.depth` in `a2`, `a3`, `instance` (`&[E]`) in `a4`, `a5`, `output` (`&[E; 25]`: rustc passes the pointer
-  alone, the length being the type's) in `a6`. The post is the Model's, two-sided (`WFcommon.md` section 3) on
+  alone, the length being the type's) in `a6`. The post is the Model's, two-sided, on
   `(Model.verifyKeccakRust ⟨log_steps, depth⟩ instance output).run t`: where it is `some (o, t')` the slot holds
   `Ok`'s openings `o` (`KeccakOpeningsAtH`), whose three buffers are new and in use (the live set a permutation of
   them and the entry's: the inputs' point by the last `concat`, the slices by `next_scalars(64)`, the outputs'
@@ -16,8 +16,8 @@
   (`ContractXTH`, owning nothing): every other block the call or its callees allocate is freed on every path.
 
   **`depth = 12`** (`Pre`): the image's one caller, `walk`, loads `a3` from its frame (`sp + 0x5a8`, the `depth` field
-  of `layout.keccak`, which `build_layout` writes as `KECCAK_DEPTH = 12`); track E discharges it from L's
-  `LayoutAtH`'s `keccak` field and `buildLayoutRust_depth`. At `depth = 12` every bound K2's callees ask holds:
+  of `layout.keccak`, which `build_layout` writes as `KECCAK_DEPTH = 12`); `walk`'s proof discharges it from
+  `LayoutAtH`'s `keccak` field and `buildLayoutRust_depth`. At `depth = 12` every bound the layer callees ask holds:
   `verify_layer`'s `step < depth ≤ 24` (its `0 < depth` too: at `depth = 0` the code's round-constant index wraps
   where the Model's `getD` does not), `open`'s `depth ≤ 24`, two segments (one segment bit, six slot bits), so the
   outputs' opening is always made. A general `0 < depth ≤ 24` would add the code's seven-way case split on `depth`
@@ -30,10 +30,10 @@
   `lanes[j / 64]`, `lanes[..25]`, `dot`'s `assert_eq!`, the inlined `absorb`'s position, `claim.point[..pack_bits]`)
   holds at `depth = 12` on the Model's values; `multilinear_eval`'s and `dot`'s length checks hold on them too.
 
-  **Where it is read and written.** The transcript and the slot as K2's callees ask them (`TranscSlotPre`, both on
-  the caller's stack: `verify_layer`'s and `open`'s `Pre`s put the transcript there, C3). `instance` and `output`
-  are read across allocations (`concat`, `eq_kernel`, `dot` after allocations of the call), so they are `OffFree`,
-  and apart from the transcript and the slot the call writes.
+  **Where it is read and written.** The transcript and the slot as `verify_layer` and `open` ask them
+  (`TranscSlotPre`, both on the caller's stack: `verify_layer`'s and `open`'s `Pre`s put the transcript there).
+  `instance` and `output` are read across allocations (`concat`, `eq_kernel`, `dot` after allocations of the call), so
+  they are `OffFree`, and apart from the transcript and the slot the call writes.
 
   ## Main definitions
 
@@ -47,7 +47,7 @@ import Rv64mc.Proof.Keccak.Open.Defs
 namespace Rv64mc.Proof.Keccak.VerifyKeccak
 
 open RiscvZkvm.Rv64 Lprog Lprog.RiscV LeanVM.Parameters LeanVM.Protocol.Verifier Rv64mc.Heap Rv64mc.Heap.Llff
-open Rv64mc.Proof.Shared Rv64mc.Proof.Keccak.Pending
+open Rv64mc.Proof.Shared Rv64mc.Proof.Keccak.CalleeContracts
 open Rv64mc.Proof.Keccak.VerifyLayer (vlFail vlP)
 
 /-- The shape `verify_keccak` is called with: `log_steps` in `a2`, `depth` in `a3`. -/
@@ -55,8 +55,8 @@ def shapeOf (regs : Reg → Word) : Model.KeccakShape := ⟨(regs .x12).toNat, (
 
 /-- **`verify_keccak`'s precondition**, for the transcript state `t` (its proof owning `bs`), `instance` and
 `output`, owning nothing:
-* the result's slot: 8-aligned, on the caller's stack; the transcript `t` at `a1` and the slot as T's heap-using
-  transcript methods ask them (`TranscSlotPre`); the transcript's 360 bytes on the caller's stack (C3);
+* the result's slot: 8-aligned, on the caller's stack; the transcript `t` at `a1` and the slot as the heap-using
+  transcript methods ask them (`TranscSlotPre`); the transcript's 360 bytes on the caller's stack;
 * `depth = 12` (`a3`);
 * `instance` the slice at `(a4, a5)` (`ESliceH`), off the free heap, and apart from the transcript and the slot
   where nonempty;
@@ -150,8 +150,8 @@ def vkFail (shape : Model.KeccakShape) (inst output : List E) (t : Model.TState)
 /-! ## The contract -/
 
 /-- **`verify_keccak`'s result, two-sided**: where the Model has `some (o, t')`, `Ok`'s openings `o` in the slot
-(its first word not the niche), their blocks new, in use (the live set a permutation of them and the entry's, T's
-form) and 8-aligned, the transcript at `t'` owning the same `bs`, its proof reference unchanged (so that `walk`
+(its first word not the niche), their blocks new, in use (the live set a permutation of them and the entry's) and
+8-aligned, the transcript at `t'` owning the same `bs`, its proof reference unchanged (so that `walk`
 chains its next transcript call); where it has `none` without a panic, `Err`'s niche in the slot's first word, the
 live set as it was, and no panic (`¬ vkFail`). -/
 def VkPost (env : EnvH) (t : Model.TState) (bs : List Hole) (inst output : List E) (live _own : List Hole) (_τ : Nat)
@@ -165,7 +165,8 @@ def VkPost (env : EnvH) (t : Model.TState) (bs : List Hole) (inst output : List 
   | none => m'.getMem (regs .x10) = BitVec.ofNat 64 Gen.Layouts.ResultKeccakOpenings.Err.tag ∧ live'.Perm live ∧
       ¬ vkFail (shapeOf regs) inst output t
 
-/-- What it writes besides its stack and the heap: the slot, and the transcript (`TrOut`, as T's callees write it). -/
+/-- What it writes besides its stack and the heap: the slot, and the transcript (`TrOut`, as the transcript callees
+write it). -/
 def VkOut (regs : Reg → Word) (_m : MachineState) (w : Word) : Prop :=
   (regs .x10).toNat ≤ w.toNat ∧ w.toNat < (regs .x10).toNat + Gen.Layouts.ResultKeccakOpenings.byteSize ∨
     TrOut (regs .x11) w
@@ -175,7 +176,7 @@ def VkOut (regs : Reg → Word) (_m : MachineState) (w : Word) : Prop :=
 def vkOpenP : Nat := alignSize (24 * 6) + scP 3 6 + ekP 1 + ekP 6
 
 /-- **The peak and the drift**, for `log_steps`: every allocation of the call and of its callees, `alignSize`-charged
-(W1's convention, as `vlP`: a returned block may end above a freed one, so the drift is the sum, and so is the
+(as `vlP`: a returned block may end above a freed one, so the drift is the sum, and so is the
 peak). In program order: the segment's sample (one `E`), the first point (`concat`, `log_steps - 3` `E`s), the
 lanes' samples (five), their kernel, the 1,600 weights, the segment's kernel, `mu` (`eq_kernel` of four), the twelve
 layers (`vlP` at a point of `log_steps - 3`), the outputs' `open`, the outputs' point (`concat`, `log_steps + 6`),
@@ -193,7 +194,7 @@ def vkPR (regs : Reg → Word) (_m : MachineState) : Nat :=
   if regs .x12 = regs .x15 ∧ 4 ≤ (regs .x12).toNat then vkP (regs .x12).toNat else 0
 
 /-- **The contract of `verify_keccak`**, for every transcript state (with its proof's blocks), `instance` and
-`output`, in T's exact-stop shape: `ContractXTH` owning nothing, peak and drift `vkPR`, stopping (`a0 = 2`) only
+`output`, in the exact-stop shape: `ContractXTH` owning nothing, peak and drift `vkPR`, stopping (`a0 = 2`) only
 without `Room` or at a transcript call's panic (`vkFail`). -/
 def VerifyKeccakC (env : EnvH) (p : Lprog (Op Reg) Reg) (i need : Nat) : Prop :=
   ∀ t bs inst output, ContractXTH env p i need (VkPre env t bs inst output) (VkPost env t bs inst output) VkOut

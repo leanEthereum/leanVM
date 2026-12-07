@@ -1,7 +1,7 @@
 /-
   Rv64mc.Proof.Bus.BusLayout.Ret
 
-  **`bus_layout`'s epilogue** (wave B2), labels 161 to the return: the saves restored, and `BusLayoutPost` on return
+  **`bus_layout`'s epilogue**, labels 161 to the return: the saves restored, and `BusLayoutPost` on return
   (the framework's `Vec` owning `P`, the tables' owning `T`, the depth).
 
   ## Main results
@@ -14,7 +14,7 @@ import Rv64mc.Proof.Bus.BusLayout.Exit
 namespace Rv64mc.Proof.Bus.BusLayout
 
 open RiscvZkvm.Rv64 Lprog Lprog.RiscV Rv64mc.Heap Rv64mc.Heap.Llff Rv64mc.Proof.Heap Rv64mc.Proof.Shared
-open Rv64mc.Proof.Bus.Pending Rv64mc.Proof.Shared.Contracts
+open Rv64mc.Proof.Bus.CalleeContracts Rv64mc.Proof.Shared.Contracts
 open LeanVM.Protocol.Verifier
 open Rv64mc.Proof.Auto (allocFacts)
 open Rv64mc.Gen.Verifier.Bus.BusLayout (Link tmpl)

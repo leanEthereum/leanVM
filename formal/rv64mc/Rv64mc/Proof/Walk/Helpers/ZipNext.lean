@@ -1,7 +1,7 @@
 /-
   Rv64mc.Proof.Walk.Helpers.ZipNext
 
-  **`Zip<IntoIter<usize, 2>, IntoIter<(u64, u64), 2>>::next` of the faithful image** (`Rv64mc.Gen.Core.Iter.
+  **`Zip<IntoIter<usize, 2>, IntoIter<(u64, u64), 2>>::next` of the image** (`Rv64mc.Gen.Core.Iter.
   Adapters.Zip.ZipIntoIterUsizeN2IntoIterTU64U64EN2.AsZipImplIntoIterUsizeN2Hde75014b.Next`, 27 instructions, no
   call, no stack) meets `ZipNextC` (`Helpers/Defs.lean`). Each range's start is `0` or `1` where it is below its end
   (`start_cases`), so every load and store is at a fixed offset of the `Zip` or the slot.
@@ -77,7 +77,7 @@ theorem total (hp : p[i]? = some (tmpl L)) (need : Nat) : ZipNextC env p i need 
        repeat' constructor
        all_goals simp (disch := ne_tac) only [MachineState.getMem_setMem_eq, MachineState.getMem_setMem_ne])
 
-/-- **`Zip::next` of the faithful image meets `ZipNextC`**, at every stack. -/
+/-- **`Zip::next` of the image meets `ZipNextC`**, at every stack. -/
 theorem total_image (env : EnvH) (need : Nat) :
     ZipNextC env (liftProg Gen.fns)
       Gen.Idx.Core.Iter.Adapters.Zip.ZipIntoIterUsizeN2IntoIterTU64U64EN2.AsZipImplIntoIterUsizeN2Hde75014b.Next

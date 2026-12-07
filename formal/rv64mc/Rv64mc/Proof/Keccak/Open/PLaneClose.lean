@@ -21,7 +21,7 @@ import Rv64mc.Proof.Keccak.Open.ModelA
 namespace Rv64mc.Proof.Keccak.Open
 
 open RiscvZkvm.Rv64 Lprog Lprog.RiscV LeanVM.Parameters LeanVM.Protocol.Verifier Rv64mc.Heap Rv64mc.Heap.Llff
-open Rv64mc.Proof.Shared Rv64mc.Proof.Keccak.Pending
+open Rv64mc.Proof.Shared Rv64mc.Proof.Keccak.CalleeContracts
 open Rv64mc.Proof.Keccak.VerifyLayer (TrKeepT)
 
 /-- **What a lane's scale stores into**: `[sp + 0x168, sp + 0x298)` without the mask slot `0x180`. -/

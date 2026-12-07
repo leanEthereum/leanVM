@@ -3,7 +3,7 @@
 
   **`<E>::sum::<Chain<IntoIter<E>, IntoIter<E>>>` meets `ESumChainC`** (`Shared/Contracts/Field.lean`) over any
   program holding its template, on the image's allocator, from `HoleList::deallocate`'s contract (`DeallocSpecTC`);
-  and at the faithful image (`total_image`, with `Deallocate.total_image`).
+  and at the image (`total_image`, with `Deallocate.total_image`).
 
   The proof composes the parts: the entry and half `a` (`ESumChainHalfA.lean`: `entry`, `loop1`, `free1`), then
   half `b` and the epilogue (`ESumChainParts.lean`: `mid`, `loop2`, `free2`, `epi`). The sum of both halves is
@@ -41,7 +41,7 @@ theorem total {env : EnvH} {p : Lprog (Op Reg) Reg} {i needD : Nat} {L : Link} (
         (by rw [e]; exact h8') hHS') hX hB h18 h8 hHS
 
 open MachineChecked.RiscV.Lift in
-/-- **`E::sum<Chain>` of the faithful image meets `ESumChainC`**, on the image's allocator, for every `need` at least
+/-- **`E::sum<Chain>` of the image meets `ESumChainC`**, on the image's allocator, for every `need` at least
 its own (`Gen.Needs`' 144), with `deallocate`'s proved contract at the image. -/
 theorem total_image (env : EnvH) (hae : env.alloc = AllocEnv.image) {need : Nat} (hn : 144 ≤ need) :
     ESumChainC env (liftProg Gen.fns) Gen.Idx.Verifier.Field.E.SumChainIntoIterEIntoIterE need := by

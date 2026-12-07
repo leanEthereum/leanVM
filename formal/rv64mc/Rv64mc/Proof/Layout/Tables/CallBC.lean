@@ -1,7 +1,7 @@
 /-
   Rv64mc.Proof.Layout.Tables.CallBC
 
-  **A call of `Flushes::bytecode` inside `tables`** (`BytecodeFC`, wave L2's contract in `OkP`'s `l2.bytecode`): the
+  **A call of `Flushes::bytecode` inside `tables`** (`BytecodeFC`, the contract in `OkP`'s `l2.bytecode`): the
   `&mut Flushes` at a frame slot, its blocks among `Base`'s, owned by the call as its two buffers; the moved operands
   (a `Vec<Form>` whose header is at a frame slot), their blocks the call's too. The continuation gets `Base` at the
   bound raised by `bytecodeP`, with the `Flushes`' blocks and the operands' replaced by the new `Flushes`' blocks, the

@@ -1,7 +1,7 @@
 /-
   Rv64mc.Proof.Bus.VerifyBusBalance.Stubs
 
-  **The abort stubs of `verify_bus_balance`** (wave B2): parts B41, B42 and the two stubs that open B40, labels
+  **The abort stubs of `verify_bus_balance`**: parts B41, B42 and the two stubs that open B40, labels
   3492 to 3503 and 3538 to 3600. Each stub sets a panic's arguments and calls `slice_index_fail`, `panic_fmt`,
   `panic_bounds_check` or `halt`, none of which returns; the stop goes to `Vx.hstop`, so each stub takes the reason
   the stop is allowed: `VerifyBusBalanceFail` for a panic, no `Room` for `halt` (3562). The part that jumps to a stub

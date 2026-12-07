@@ -1,7 +1,7 @@
 /-
   Rv64mc.Proof.Transcript.SumcheckImage
 
-  `Transcript::sumcheck`'s contract at the faithful image: its function in `liftProg Gen.fns` is the template at the
+  `Transcript::sumcheck`'s contract at the image: its function in `liftProg Gen.fns` is the template at the
   image's link (`tmpl_eq`, `wf`), so `Sumcheck.total` applies, with every callee at the image: the allocator's
   (`AllocateFirstFit.total_image`, `Deallocate.total_image`), `halt` and `panic_fmt`, `grind_check`, `duplex` and
   `next_scalars` (from `keccak_f`'s tables in the static data and an 8-aligned stack limit), `poly_eval` and `clmul`
@@ -27,7 +27,7 @@ namespace Rv64mc.Proof.Transcript.Sumcheck
 open MachineChecked.RiscV.Lift
 open Rv64mc.Proof.Shared (SumcheckC KeccakFData)
 
-/-- **`Transcript::sumcheck` of the faithful image keeps its contract**, on the image's allocator, from `keccak_f`'s
+/-- **`Transcript::sumcheck` of the image keeps its contract**, on the image's allocator, from `keccak_f`'s
 tables and `clmul`'s class mask in the static data and an 8-aligned stack limit, at every stack need from the
 generated `1376`. -/
 theorem total_image {env : EnvH} (hae : env.alloc = AllocEnv.image) (hdata : KeccakFData env)

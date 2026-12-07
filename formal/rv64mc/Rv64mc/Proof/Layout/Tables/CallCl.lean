@@ -2,7 +2,7 @@
   Rv64mc.Proof.Layout.Tables.CallCl
 
   **Calls of `flushes_keccak`'s closure 3 and of `flushes_arith` inside `tables`** (`Closure3C` and
-  `FlushesArithC`, waves L2's and L3's contracts in `OkP`'s `l2`): each owns nothing and returns a fresh value into a
+  `FlushesArithC`, contracts in `OkP`'s `l2`): each owns nothing and returns a fresh value into a
   frame slot, the closure a `Form` (24 bytes), `flushes_arith` a `Flushes` (48 bytes). As in `fresh_call`, the
   continuation gets `Base` at the bound raised by the callee's peak with the value's blocks added, the value at its
   slot, the callee-saved registers and `KpO`; the callee's `HeapStop` is the part's `Stops`.

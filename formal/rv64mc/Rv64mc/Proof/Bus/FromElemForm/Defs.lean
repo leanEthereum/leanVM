@@ -1,7 +1,7 @@
 /-
   Rv64mc.Proof.Bus.FromElemForm.Defs
 
-  **The contract of `<Form as SpecFromElem>::from_elem`** (wave B2), `vec![Form::default(); 3]` in
+  **The contract of `<Form as SpecFromElem>::from_elem`**, `vec![Form::default(); 3]` in
   `verify_bus_balance` (`N_TREES` is constant-folded): the Model's `List.replicate 3 {}`. Its arguments: the result's
   `Vec<Form>` header (`a0`, 24 bytes) and the element (`a1`, a `Form`, moved into the last copy). It allocates the
   buffer of three `Form`s (72 bytes) first, then reads the element's length; for an element with no term each clone is
@@ -10,7 +10,7 @@
 
   **`Pre`.** Nothing owned. The header's slot and the element 8-aligned on the caller's stack, apart: the element is
   read after the allocation, the header written last (`verify_bus_balance` passes `sp + 0x508` and `sp + 0x520`). The
-  element a `Form` with no term owning `be`, in use (`FormAtH`, L's; a clone of a term would allocate, which the
+  element a `Form` with no term owning `be`, in use (`FormAtH`; a clone of a term would allocate, which the
   caller never asks: it passes `Form::default()`).
 
   **`Post`.** The `Vec<Form>` of three empty forms at `a0`, owning its new buffer `b` (`b ∉ live`) then the element's
@@ -21,11 +21,11 @@
   * `fromElemFormP`, `FromElemFormPre`, `FromElemFormPost`, `FromElemFormOut`, `FromElemFormC`
 -/
 
-import Rv64mc.Proof.Bus.Pending
+import Rv64mc.Proof.Bus.CalleeContracts
 
 namespace Rv64mc.Proof.Bus.FromElemForm
 
-open RiscvZkvm.Rv64 Lprog Lprog.RiscV Rv64mc.Heap Rv64mc.Heap.Llff Rv64mc.Proof.Shared Rv64mc.Proof.Bus.Pending
+open RiscvZkvm.Rv64 Lprog Lprog.RiscV Rv64mc.Heap Rv64mc.Heap.Llff Rv64mc.Proof.Shared Rv64mc.Proof.Bus.CalleeContracts
 open LeanVM.Protocol.Verifier
 
 /-- **The peak and drift**: the buffer of three `Form`s. -/
@@ -57,7 +57,7 @@ def FromElemFormPost (be : List Hole) (live _own : List Hole) (_τ : Nat) (regs 
 def FromElemFormOut (regs : Reg → Word) (_m : MachineState) (a : Word) : Prop :=
   (regs .x10).toNat ≤ a.toNat ∧ a.toNat < (regs .x10).toNat + 24
 
-/-- **The total contract of `from_elem::<Form>`** (owner B2). -/
+/-- **The total contract of `from_elem::<Form>`**. -/
 def FromElemFormC (env : EnvH) (p : Lprog (Op Reg) Reg) (i need : Nat) : Prop :=
   ∀ be, ContractTH env p i need (FromElemFormPre be) (FromElemFormPost be) FromElemFormOut fromElemFormP
     fromElemFormP

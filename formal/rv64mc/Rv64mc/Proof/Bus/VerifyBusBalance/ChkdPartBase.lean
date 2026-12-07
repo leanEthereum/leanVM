@@ -1,7 +1,7 @@
 /-
   Rv64mc.Proof.Bus.VerifyBusBalance.ChkdPartBase
 
-  **What part B28 of `verify_bus_balance` carries between its runs** (wave B2), labels 2415 to 2668: from `Bp`, the
+  **What part B28 of `verify_bus_balance` carries between its runs**, labels 2415 to 2668: from `Bp`, the
   bytecode checks write only the callees' slot at `sp + 0x3c0` (24 bytes) of the frame, so each state of the part is
   `Bp`'s at the part's entry (`Kb.h`, at `mC`) and a memory agreeing with it off that slot (`KW`) on the blocks `ag`.
 

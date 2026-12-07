@@ -1,8 +1,8 @@
 /-
   Rv64mc.Proof.Bus.TableSumcheck.RowJoin
 
-  **`table_sumcheck` from the rows' head into the rows loop** (labels 1063 to 1161, `notes/maps/table_sumcheck.md`
-  , `RW k`): the loop's fixed data `rf0` and facts `RwH` built from the entry's `Pre` and the
+  **`table_sumcheck` from the rows' head into the rows loop** (labels 1063 to 1161,
+  `RW k`): the loop's fixed data `rf0` and facts `RwH` built from the entry's `Pre` and the
   memory at the loop's entry (`rwh_mk`), the cut `RW 0`, and `rw_head` joined to `rw_loop` (`rows_join`).
 
   ## Main definitions

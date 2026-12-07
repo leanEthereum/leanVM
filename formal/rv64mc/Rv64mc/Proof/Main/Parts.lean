@@ -1,10 +1,10 @@
 /-
   Rv64mc.Proof.Main.Parts
 
-  **The parts layer of `main`'s proof** (`Rv64mc.Gen.Main`, `maps/main.md`): the entry `Ent`, the state `At`, the
-  continuations `From`, `Stops`, `Rets`, the run's fixed facts `Fx`, the frozen callees `Callees`, what every part
-  may use `Ok`, and the heads `K…`: every state at a cut of `Main/Cut.lean` is total from its label. Label `N` of the
-  template is instruction `2 N` of its body.
+  **The parts layer of `main`'s proof** (`Rv64mc.Gen.Main`): the entry `Ent`, the state `At`, the continuations `From`,
+  `Stops`, `Rets`, the run's fixed facts `Fx`, the callees `Callees`, what every part may use `Ok`, and the heads `K…`:
+  every state at a cut of `Main/Cut.lean` is total from its label. Label `N` of the template is instruction `2 N` of its
+  body.
 
   **The frame.** `MainC`'s precondition asks nothing of the allocator (`main` runs `Heap::init` itself), so `main`'s
   entry has no `HeapPre` and `Layout.Frame.Ctx` (whose `hheap` is a `HeapPre` at entry) does not apply. `Fx` keeps
@@ -12,9 +12,9 @@
   `top`, its alignment and the windows at entry; with the link, `ALLOCATOR`'s address, the two static words `main`
   loads (the stream's and the paths' capacity bounds), the stack need and the precondition.
 
-  **The boundary at 400.** No frozen cut sits at label 400, where the openings' loop ends (or is skipped, with no
-  phase) and the leftover test runs. `X400` is the phases' cut `M3P` with every phase read (`acc.length = nph`): the
-  boundary between the openings' part (P3) and the call's part (P4), not a frozen statement.
+  **The boundary at 400.** No cut of `Main/Cut.lean` sits at label 400, where the openings' loop ends (or is skipped,
+  with no phase) and the leftover test runs. `X400` is the phases' cut `M3P` with every phase read (`acc.length = nph`):
+  the boundary between the openings' part (P3) and the call's part (P4), not one of `Main/Cut.lean`'s cuts.
 
   **Obligations.** `NewFits` and `WalkFits` are the budget facts the calls at 37 and 413 need (room for
   `Bytecode::new` on the fresh heap and its drift within `newShare`; `walk`'s allowance within `decodeP`). They are
@@ -107,7 +107,7 @@ structure Fx (V : Ent) (L : Link) (need : Nat) : Prop where
   pre : MainPreH V.words V.R0 V.m0
   len : V.words.length < maxDecodeWords
 
-/-- **The frozen callees' contracts** (`maps/main.md` section 4), each at a stack need that fits below the frame
+/-- **The callees' contracts**, each at a stack need that fits below the frame
 (`0x1a0` bytes) within `need`: `Bytecode::new` (`newContract_image`), `allocate_first_fit`, `deallocate`, `walk`
 (`WalkC`), `capacity_overflow` and `halt`. -/
 structure Callees (env : EnvH) (p : Lprog (Op Reg) Reg) (L : Link) (need : Nat) : Prop where
@@ -118,7 +118,7 @@ structure Callees (env : EnvH) (p : Lprog (Op Reg) Reg) (L : Link) (need : Nat) 
   capOvf : AbortsH env p L.capacityOverflow.idx 0
   halt : HaltH env p L.halt.idx
 
-/-- **What every part may use**: the run's fixed facts, the frozen callees, the entry's `HoldsTH` precondition, the
+/-- **What every part may use**: the run's fixed facts, the callees, the entry's `HoldsTH` precondition, the
 stop and the return continuation. -/
 structure Ok (V : Ent) (L : Link) (need : Nat) : Prop where
   fx : Fx V L need

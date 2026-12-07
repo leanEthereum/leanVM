@@ -1,7 +1,7 @@
 /-
   Rv64mc.Proof.Layout.TableConstraints.Defs
 
-  **The contract of `Table::constraints(&self, columns)`** (wave B1), the Model's `TableRust.constraints t columns`
+  **The contract of `Table::constraints(&self, columns)`**, the Model's `TableRust.constraints t columns`
   (`JUMP`'s two, `[flag + condition * inverse, condition * (flag + 1)]`, and none elsewhere). Its arguments: the
   result's `Vec<E>` header (`a0`, 24 bytes on the caller's stack), `self` (`a1`, its opcode word at
   `Gen.Layouts.Table.opcode`), the columns' pointer and length (`a2`, `a3`). For `JUMP` it reads three columns by
@@ -53,7 +53,7 @@ def ConstraintsPost (t : TableRust) (cols : List E) (live _own : List Hole) (_τ
 def ConstraintsOut (regs : Reg → Word) (_m : MachineState) (a : Word) : Prop :=
   (regs .x10).toNat ≤ a.toNat ∧ a.toNat < (regs .x10).toNat + 24
 
-/-- **The exact-stop contract of `Table::constraints`** (owner B1; `Layout.TableConstraints.total_image`). -/
+/-- **The exact-stop contract of `Table::constraints`** (proved by `Layout.TableConstraints.total_image`). -/
 def ConstraintsC (env : EnvH) (p : Lprog (Op Reg) Reg) (i need : Nat) : Prop :=
   ∀ t cols, ContractXTH env p i need (ConstraintsPre t cols) (ConstraintsPost t cols) ConstraintsOut
     (constraintsP t) (constraintsP t) (ConstraintsFail t cols)

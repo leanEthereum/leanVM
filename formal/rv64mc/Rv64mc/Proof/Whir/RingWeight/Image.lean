@@ -1,7 +1,7 @@
 /-
   Rv64mc.Proof.Whir.RingWeight.Image
 
-  **`RingWeight::evaluate` at the faithful image**: its function in `liftProg fns` is the template at the image's
+  **`RingWeight::evaluate` at the image**: its function in `liftProg fns` is the template at the image's
   link (`tmpl_eq`, `wf`), whose `ALLOCATOR` reference is at `0xa0002008`, so `total` applies with the parts' proofs
   and the proved contracts of `allocate_first_fit` (`Mem.Closure.alloc_image_c`), `memcpy`
   (`Mem.Closure.memcpy_image`), `deallocate` (`Alloc.Deallocate.total_image`), `assert_failed`
@@ -37,7 +37,7 @@ namespace Rv64mc.Proof.Whir.RingWeight
 
 open MachineChecked.RiscV.Lift
 
-/-- **`RingWeight::evaluate` of the faithful image meets `RingEvalC`**, on the image's allocator, with the class
+/-- **`RingWeight::evaluate` of the image meets `RingEvalC`**, on the image's allocator, with the class
 masks `0x8888…` at `0xa0000348` and `0xaaaa…` at `0xa00003e0` in `env.data`, at every stack of at least its
 generated need. -/
 theorem total_image {env : EnvH} (hae : env.alloc = AllocEnv.image)

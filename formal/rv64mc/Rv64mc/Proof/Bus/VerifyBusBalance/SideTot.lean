@@ -1,7 +1,7 @@
 /-
   Rv64mc.Proof.Bus.VerifyBusBalance.SideTot
 
-  **Part B37's second run, its first step** (wave B2), labels 3320 to 3339: from `Sum`, the `Chain` of the two
+  **Part B37's second run, its first step**, labels 3320 to 3339: from `Sum`, the `Chain` of the two
   selectors' `IntoIter`s written at `sp + 0x520` (3329 to 3336) and `E::sum` over it (`ESumChainC`, 3339), which frees
   both selector buffers; to `Tl` at 3340 with the selectors' sum in `x10`, `x11` and the blocks still to free the
   shifted fingerprints' and record `k`'s.

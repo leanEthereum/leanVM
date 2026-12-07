@@ -1,7 +1,7 @@
 /-
   Rv64mc.Proof.Bus.VerifyBusBalance.SideSelR5
 
-  **Part B32's exits** (wave B2), labels 2863 to 2879: from `P4` to the block loop's head `BInv` at block `0`, or
+  **Part B32's exits**, labels 2863 to 2879: from `P4` to the block loop's head `BInv` at block `0`, or
   to `Sum` (label 3320) when side `k` has no block.
 
   ## Main results

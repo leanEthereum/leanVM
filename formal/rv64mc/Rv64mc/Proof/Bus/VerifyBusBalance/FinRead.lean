@@ -1,7 +1,7 @@
 /-
   Rv64mc.Proof.Bus.VerifyBusBalance.FinRead
 
-  **Part B24 of `verify_bus_balance`, its second run** (wave B2), labels 2139 to 2155 with the `Err` tail 2202 to
+  **Part B24 of `verify_bus_balance`, its second run**, labels 2139 to 2155 with the `Err` tail 2202 to
   2207: from `N1`, `memory`'s header copied to `sp + 0x2f0`, `memory_final` read from the stream (the inlined
   `next_scalar`), the cursor stored past it; to `N2` at 2156, or, the stream exhausted, `StreamExhausted` into the slot
   and to `E66` at 2366. The ground tag's test (edge to 3549) is refuted: no ground challenge waits after the GKR.

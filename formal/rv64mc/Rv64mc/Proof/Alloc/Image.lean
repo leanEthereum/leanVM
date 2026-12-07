@@ -1,8 +1,8 @@
 /-
   Rv64mc.Proof.Alloc.Image
 
-  **The allocator's contracts at the faithful image** (batch P1, track B): every allocator contract the pilot and
-  `Bytecode::new` take as a hypothesis holds of the image, from three contracts of code outside the allocator only.
+  **The allocator's contracts at the image**: every allocator contract the callers take as a hypothesis holds of the
+  image, from three contracts of code outside the allocator only.
 
   * proved with no hypothesis: `allocate_first_fit` (`AffSpecT`), `HoleList::deallocate` (`DeallocSpecTC`);
   * from `halt`'s contract: `__rust_alloc` (`RustAllocSpecT`);
@@ -11,8 +11,7 @@
     (`GrowOneSpecT`) and `do_reserve_and_handle` (`DoReserveSpecT`).
 
   The remaining hypotheses are exactly `MemcpyH` (at `memcpy`), `HaltH` (at `halt`) and `AbortsH` (at
-  `capacity_overflow`), each fuzzed against the image's machine code (`campaign/faithful/contract-fuzz/`). Each
-  contract holds at every stack need above its frame and its callees'.
+  `capacity_overflow`). Each contract holds at every stack need above its frame and its callees'.
 
   ## Main results
 
@@ -31,7 +30,7 @@ open Rv64mc.Proof.Alloc.AllocateFirstFit (AffSpecT)
 open Rv64mc.Proof.Alloc.Deallocate (DeallocSpecTC)
 open Rv64mc.Proof.BytecodeNew (MemcpyH)
 
-/-- **Every allocator contract holds at the faithful image**, on the image's allocator, from `memcpy`'s, `halt`'s and
+/-- **Every allocator contract holds at the image**, on the image's allocator, from `memcpy`'s, `halt`'s and
 `capacity_overflow`'s contracts: `allocate_first_fit`, `deallocate` (80 bytes of stack), `__rust_alloc` (48),
 `finish_grow` (96 above `memcpy`'s and `deallocate`'s), each `grow_one` and `do_reserve_and_handle` (48 above
 `finish_grow`'s and `capacity_overflow`'s). -/

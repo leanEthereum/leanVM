@@ -1,9 +1,8 @@
 /-
   Rv64mc.Proof.Multilinear.MultilinearEvalK.Defs
 
-  **The contract of `verifier::multilinear::multilinear_eval::<K>` as the faithful image compiles it**
-  (`MultilinearEvalKC`), adapted from the legacy `Spec.Multilinear.MultilinearEvalKV` (not the slice form
-  `Spec.Multilinear.MultilinearEvalK`, which the image does not have). Its one call site, `walk`'s public-input claim
+  **The contract of `verifier::multilinear::multilinear_eval::<K>` as the image compiles it**
+  (`MultilinearEvalKC`). Its one call site, `walk`'s public-input claim
   (`multilinear_eval(&[K(low), K(high)], &[public_challenge])`), is specialized into it at O3: it takes the table's two
   `K`s by value (`a1`, `a2`) and the point's one `E` by its limbs (`a3`, `a4`), and writes the
   `Result<E, VerifierError>` (`Gen.Layouts.ResultE`) at `sret` (`a0`). The length check is folded away and nothing is

@@ -11,7 +11,8 @@
 //! bytecode: n, then n table words
 //! public input: 4 words (the 32 bytes, little-endian)
 //! stream: n, then n scalars of 2 words each
-//! openings: n phases; each phase: n paths; each path: leaf index, leaf length l, l words, height h, h digests of 4 words
+//! openings: n phases; each phase: n paths; each path: leaf index, leaf length l, l words,
+//!   height h, h digests of 4 words
 //! ```
 #![no_std]
 #![no_main]

@@ -1,11 +1,11 @@
 /-
   Rv64mc.Proof.Keccak.LinearTranspose.Common
 
-  What the parts of `linear_transpose::<E>`'s proof share. The frame (entry `sp` = `top`) is the legacy image's:
+  What the parts of `linear_transpose::<E>`'s proof share. The frame (entry `sp` = `top`):
   `g` (1600 `E`s at `top - 30792`, `gO`), the column sums (320 `E`s at `top - 5192`, `cO`), `allocate_first_fit`'s
   result at `top - 72` (`rsO`), six saved registers at `top - 8` down to `top - 48` (`offs6`), `sp = top - 30816`
-  (`spO`). The legacy proof's Env-free lemmas (`Proof/Keccak/LinearTranspose.lean`: `gF`, `colsF`, `outE`, the
-  divisions by `mulhu`) are imported, not copied.
+  (`spO`). The Env-free lemmas (`Proof/Keccak/LinearTransposeArith.lean`: `gF`, `colsF`, `outE`, the divisions by
+  `mulhu`) are imported.
 
   **Before the allocation** every part keeps `KS`: the saved slots, a frame writing only the stack below `top`, the
   static data and the code map.

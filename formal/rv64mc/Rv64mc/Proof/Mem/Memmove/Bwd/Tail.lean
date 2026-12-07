@@ -5,9 +5,8 @@
   time from their end (`loopS_ok` at the loop's head 350, `sfx_ok` at 344, `after_ok` at 338), the doublewords of a
   source as aligned as the destination (`alB_ok` at 204, `loopG_ok` at the loop's head 212), and a misaligned
   source's last doubleword reassembled from the scratch doubleword and `x28` (`lastB_ok` at 324), the scratch
-  doubleword's word copied by `endWordB_ok` (316) after `endBit2B_ok` (312). The legacy proof's parts
-  (`Proof/Runtime/MemmoveBwdT.lean`) at the faithful template's program counters, the scratch doubleword's load and
-  store stepped by `slot_load` and `slot_store`.
+  doubleword's word copied by `endWordB_ok` (316) after `endBit2B_ok` (312). The scratch
+  doubleword's load and store are stepped by `slot_load` and `slot_store`.
 
   ## Main definitions
 

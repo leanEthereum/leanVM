@@ -2,7 +2,7 @@
   Rv64mc.Proof.Transcript.NextScalars.Defs
 
   **What the proof of `Transcript::next_scalars` cuts at** (template
-  `Gen/Tmpl/Verifier/Transcript/Transcript/NextScalars`, 195 instructions, a frame of 160 bytes, wave T3).
+  `Gen/Tmpl/Verifier/Transcript/Transcript/NextScalars`, 195 instructions, a frame of 160 bytes).
   `NextScalarsC`'s postcondition and write set by name (`Spec`, `Out`); the entry's facts as numbers (`Cx`); the
   thirteen saves (`Saves`); the frame every point keeps (`Frame`: every word outside the entry's write set, the slot
   and the transcript); the buffer of the first `j` scalars (`Buf`). The cuts, at template labels:

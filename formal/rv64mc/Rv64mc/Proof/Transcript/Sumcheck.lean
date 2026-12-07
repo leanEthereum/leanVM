@@ -2,7 +2,7 @@
   Rv64mc.Proof.Transcript.Sumcheck
 
   **`verifier::transcript::Transcript::sumcheck` keeps its contract** (`SumcheckC`, `Shared/Contracts/Sumcheck.lean`)
-  on any program holding its faithful template (542 instructions, a frame of `0x150` bytes), from the contracts of
+  on any program holding its template (542 instructions, a frame of `0x150` bytes), from the contracts of
   `allocate_first_fit` (`AffSpecT`), `halt` (`HaltH`), `HoleList::deallocate` (`DeallocSpecTC`), `grind_check`
   (`GrindCheckC`), `Sponge::duplex` (`DuplexC`), `poly_eval` (`PolyEvalC`), `panic_fmt` (`AbortsH`), `next_scalars`
   (`NextScalarsC`), `clmul` (`ClmulC`) and `concat` (`ConcatVecEC`): `total_of` over the rounds' parts

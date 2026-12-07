@@ -1,7 +1,7 @@
 /-
   Rv64mc.Proof.Bus.VerifyBusBalance.ClTailBase
 
-  **The claims' two pushes of `verify_bus_balance`, their facts** (wave B2, part B25 from label 2242): the claims'
+  **The claims' two pushes of `verify_bus_balance`, their facts** (part B25 from label 2242): the claims'
   `Vec` grown to a new buffer by `grow_one` (its elements copied byte for byte), an element pushed at its end, and the
   heap across the grow.
 

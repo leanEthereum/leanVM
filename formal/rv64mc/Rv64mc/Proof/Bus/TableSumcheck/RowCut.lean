@@ -1,9 +1,9 @@
 /-
   Rv64mc.Proof.Bus.TableSumcheck.RowCut
 
-  **`table_sumcheck`'s rows loop, its cut** (`RW k`): the loop's fixed data `Rf`, the loop's own writes `Yw` (its stack below the saves' slots it
-  owns, the result scratch at the frame's `0x198`, the header's length, the rows' buffer past the rows written, the
-  heap outside the blocks in use), the rows written (`RowsOk`) and the cut `RW` at label 1101.
+  **`table_sumcheck`'s rows loop, its cut** (`RW k`): the loop's fixed data `Rf`, the loop's own writes `Yw` (its stack
+  below the saves' slots it owns, the result scratch at the frame's `0x198`, the header's length, the rows' buffer past
+  the rows written, the heap outside the blocks in use), the rows written (`RowsOk`) and the cut `RW` at label 1101.
 
   ## Main definitions
 

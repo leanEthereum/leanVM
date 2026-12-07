@@ -1,8 +1,8 @@
 /-
   Rv64mc.Proof.Layout.FormEval
 
-  **`Form::evaluate` meets `FormEvalC`** (wave B1b), over any program holding its template, from the class mask
-  `0x8888…` in the static data and `panic_bounds_check`'s `AbortsH` (track T); and at the faithful image
+  **`Form::evaluate` meets `FormEvalC`**, over any program holding its template, from the class mask
+  `0x8888…` in the static data and `panic_bounds_check`'s `AbortsH`; and at the image
   (`total_image`).
 
   The run: the prologue (`Entry.pro`: thirteen saves, the arguments and the terms' header spilled, the empty form to
@@ -52,7 +52,7 @@ theorem total {env : EnvH} {p : Lprog (Op Reg) Reg} {i need : Nat} {L : Link} (h
     hX
 
 open MachineChecked.RiscV.Lift in
-/-- **`Form::evaluate` of the faithful image meets `FormEvalC`**, for every `need` at least its 336 bytes, from the
+/-- **`Form::evaluate` of the image meets `FormEvalC`**, for every `need` at least its 336 bytes, from the
 class mask at its static address. -/
 theorem total_image (env : EnvH) {need : Nat} (hn : Gen.Needs.Verifier.Layout.Form.Evaluate ≤ need)
     (hd : (0xa0000348#64, 0x8888888888888888#64) ∈ env.data) :

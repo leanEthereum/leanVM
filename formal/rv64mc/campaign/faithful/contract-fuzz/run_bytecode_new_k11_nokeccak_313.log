@@ -1,3 +1,0 @@
-new 6 seed 313 kmax 11 [('block with m=0', 4), ('err', 2), ('ok room', 4)] 119s
-  largest block returned: m=7339 nonzero words, d=1776 groups
-  k=11 cases=4 bound=6033648 max-peak-above-tau=302488 min-slack=5731160 (95.0% of the bound) max-run=32.6s

@@ -5,18 +5,17 @@
   to reach a return at all, whatever the verdict). Each is a fact of a layout `build_layout` made (`BuiltFor`) or of
   the stage before the call; none mentions `walkP`, `Room` or a callee's `Fail`.
 
-  * `VbbPreObligation` (`Bus/Obligations/Defs.lean`, B's statement, E proves it): `VerifyBusBalancePre`'s depth
-    conjuncts.
-  * `PlacementsFitObligation`: every placement has at most `stack_log` variables, for `ExtendClaimsPre`'s last
-    conjunct and `VsoPre`'s `PlacedFits` (the ring claim's placement is `QKECCAK`'s). The legacy `LayoutOkB.vars`
-    proves the same of the legacy layout.
+  * `VbbPreObligation` (stated in `Bus/Obligations/Defs.lean`, proved in `SafeShapes.lean`): `VerifyBusBalancePre`'s
+    depth conjuncts.
+  * `PlacementsFitObligation`: every placement has at most `stack_log` variables, for `ExtendClaimsPre`'s last conjunct
+    and `VsoPre`'s `PlacedFits` (the ring claim's placement is `QKECCAK`'s).
   * `TsShapeObligation`: `TableSumcheckPre`'s layout bounds (`heights.length ≤ tables.length`, the highest table at
     most the bus point's length, and `OptionE`'s buffer at most `isize::MAX`), at the bus result `walk` passes.
   * `keccak_depth`: `VkPre`'s `a3 = 12`, proved (`buildLayoutRust_depth`).
 
-  `VkPre`'s `output.length = 25` is the slice `walk` takes (`stateLanesRust`), `TableSumcheckPre`'s constraint count
-  is `powers`' length (`PowersC`'s post): both are local to E1's proof, not obligations. `NewPre` at `main`'s
-  `Bytecode::new` call is a fact of `main`'s frame and input window (`maps/main.md`), not a Model fact.
+  `VkPre`'s `output.length = 25` is the slice `walk` takes (`stateLanesRust`), `TableSumcheckPre`'s constraint count is
+  `powers`' length (`PowersC`'s post): both are local to `walk`'s proof, not obligations. `NewPre` at `main`'s
+  `Bytecode::new` call is a fact of `main`'s frame and input window, not a Model fact.
 
   ## Main definitions
 

@@ -1,7 +1,7 @@
 /-
   Rv64mc.Proof.Shared.Repr.Bus
 
-  **The bus's values in the faithful image's memory** (`waves.md` section 2.2, owned by track B). A `ColumnClaim`
+  **The bus's values in the image's memory**. A `ColumnClaim`
   (`verifier::bus::ColumnClaim`, `Gen.Layouts.ColumnClaim`) is its point's `Vec<E>` (owning its buffer's block, or
   nothing when empty), its column as a `usize`, and its value's two limbs; it is related to the Model's
   `ColumnClaim` (`Statement/LeanVmVerifier.lean`) through `Model.limbs`. A `Vec<ColumnClaim>` owns its buffer's block,

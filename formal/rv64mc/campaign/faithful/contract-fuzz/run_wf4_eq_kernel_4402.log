@@ -1,5 +1,0 @@
-N 2400 seed 4402   [('big: stop without Room', 150), ('excluded (slot neither in the caller stack nor in a block in use (-)) slot_hole', 176), ('excluded (slot overlaps the point) overlap', 173), ('excluded (slot overlaps the point) overlap_heap', 140), ('huge: stop without Room', 143), ('noroom: ret n0', 14), ('noroom: ret n1', 1), ('noroom: ret n3', 1), ('noroom: ret n6', 1), ('noroom: ret n8', 2), ('noroom: stop without Room', 112), ('notab: stop without Room', 130), ('ok: ret n0', 149), ('ok: ret n1', 205), ('ok: ret n2', 104), ('ok: ret n3', 102), ('ok: ret n4', 118), ('ok: ret n5', 96), ('ok: ret n6', 113), ('ok: ret n7', 106), ('ok: ret n8', 99), ('table: ret n10', 93), ('table: ret n9', 172)] 481s
-cut visits: ek-hd 7557, ek-in 153109, ek-lt 7427, ek-pl 7069, ek-ret 1376, ek-tl 115456
-shapes with visits: 274
-rc=0
-rc=0

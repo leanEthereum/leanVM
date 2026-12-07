@@ -1,7 +1,7 @@
 /-
   Rv64mc.Proof.Bus.TryMap.Nz2
 
-  **`try_map` with closure 1, from label 51 (pc 102) to the return** (wave B1b): the second column's bounds check
+  **`try_map` with closure 1, from label 51 (pc 102) to the return**: the second column's bounds check
   (its panic is `TryMapFail`), its value, the second copy (`allocate_first_fit` on the allocator after the first, `halt`
   on `Err`, `memcpy`), the two claims' twelve stores and the return.
 -/

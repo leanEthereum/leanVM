@@ -40,7 +40,7 @@ theorem ev_step (hp : p[i]? = some (tmpl L)) (hL : L.WF p) {nE : Nat} (hE : Form
     (hroom : env.stackLimit.toNat + 0x240 + nE ≤ top.toNat) (h16 : top.toNat % 16 = 0) {M : MachineState}
     (hW : WindowsH env top M) (hst : env.Static M) {f : Form} {cols : List E} {bs : List Hole} {r : Reg → Word}
     (h2 : r .x2 = top + 18446744073709551040#64)
-    (hrd : RdH env (top + 18446744073709551040#64) (r .x21) 24) (hfm : Layout.FormEval.FormAtH M (r .x21) f bs)
+    (hrd : RdH env (top + 18446744073709551040#64) (r .x21) 24) (hfm : Shared.FormAtH M (r .x21) f bs)
     (hbs : ∀ b ∈ bs, env.alloc.bottom ≤ b.addr ∧ b.addr + b.size ≤ env.alloc.top ∧ b.addr % 8 = 0)
     (hcl : cols.length = (M.getMem (r .x8 + 40#64)).toNat)
     (hcr : cols = [] ∨ RdH env (top + 18446744073709551040#64) (M.getMem (r .x8 + 32#64)) (16 * cols.length))
@@ -71,7 +71,7 @@ theorem ev_step (hp : p[i]? = some (tmpl L)) (hL : L.WF p) {nE : Nat} (hE : Form
     | with_reducible exact hr1
     | with_reducible exact hw0
     | with_reducible exact hw1
-    | (have h := hfm; unfold Layout.FormEval.FormAtH VecAtH at h; simpa [Gen.Layouts.Form.terms] using h)
+    | (have h := hfm; unfold Shared.FormAtH VecAtH at h; simpa [Gen.Layouts.Form.terms] using h)
     | (with_reducible refine hW.noCodeAt_of_code ?_ hw0 ?_
        · rw [hret1_20]
        · decide)
@@ -136,7 +136,7 @@ theorem ev_loop (hp : p[i]? = some (tmpl L)) (hL : L.WF p) {nE : Nat} (hE : Form
       (cols = [] ∨ RdH env (top + 18446744073709551040#64) (M.getMem (R + 32#64)) (16 * cols.length)) ∧
       (∀ k (h : k < cols.length), EAtH M (M.getMem (R + 32#64) + BitVec.ofNat 64 (16 * k)) (Model.limbs cols[k])) ∧
       ∀ k (hk : k < fs.length), RdH env (top + 18446744073709551040#64) (F + BitVec.ofNat 64 (24 * k)) 24 ∧
-        Layout.FormEval.FormAtH M (F + BitVec.ofNat 64 (24 * k)) fs[k] (bss k) ∧
+        Shared.FormAtH M (F + BitVec.ofNat 64 (24 * k)) fs[k] (bss k) ∧
         ∀ b ∈ bss k, env.alloc.bottom ≤ b.addr ∧ b.addr + b.size ≤ env.alloc.top ∧ b.addr % 8 = 0)
     (hIc : ∀ M M1, I M → FrameW (StackW env (top + 18446744073709551040#64) fun _ => False) M M1 →
       env.Static M1 → M1.code = M.code → I M1)

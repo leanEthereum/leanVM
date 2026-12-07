@@ -1,7 +1,7 @@
 /-
   Rv64mc.Proof.Drop.DropGlueBusImage
 
-  The three drops of `DropGlueBusDefs.lean` at the faithful image: each function in `liftProg fns` is its template at
+  The three drops of `DropGlueBusDefs.lean` at the image: each function in `liftProg fns` is its template at
   the image's link (`tmpl_eq`, `wf`), whose `ALLOCATOR` is at `0xa0002008`, so its `total` applies with
   `HoleList::deallocate`'s proved contract at the image (`Deallocate.total_image`), for every stack of at least the
   generated need.
@@ -22,7 +22,7 @@ namespace Rv64mc.Proof.Drop.Bus
 
 open MachineChecked.RiscV.Lift Rv64mc.Proof.Alloc.Hyps
 
-/-- **`drop_glue::<BusLayout>` of the faithful image never stops and frees the layout's two buffers.** -/
+/-- **`drop_glue::<BusLayout>` of the image never stops and frees the layout's two buffers.** -/
 theorem busLayout_image (env : EnvH) (hae : env.alloc = AllocEnv.image) {need : Nat}
     (hn : Gen.Needs.Core.Ptr.DropGlueBusLayout ≤ need) :
     DropBusLayoutC env (liftProg Gen.fns) Gen.Idx.Core.Ptr.DropGlueBusLayout need := fun live own τ =>
@@ -30,7 +30,7 @@ theorem busLayout_image (env : EnvH) (hae : env.alloc = AllocEnv.image) {need : 
     (Gen.Core.Ptr.DropGlueBusLayout.wf.d_ALLOCATOR.trans rfl)
     (Rv64mc.Proof.Alloc.Deallocate.total_image env le_rfl) live own τ).mono_need hn
 
-/-- **`drop_glue::<Vec<ColumnClaim>>` of the faithful image never stops and frees the claims' point buffers, then
+/-- **`drop_glue::<Vec<ColumnClaim>>` of the image never stops and frees the claims' point buffers, then
 the claims' buffer.** -/
 theorem columnClaims_image (env : EnvH) (hae : env.alloc = AllocEnv.image) {need : Nat}
     (hn : Gen.Needs.Core.Ptr.DropGlueVecColumnClaim ≤ need) :
@@ -39,7 +39,7 @@ theorem columnClaims_image (env : EnvH) (hae : env.alloc = AllocEnv.image) {need
     (Gen.Core.Ptr.DropGlueVecColumnClaim.wf.d_ALLOCATOR.trans rfl)
     (Rv64mc.Proof.Alloc.Deallocate.total_image env le_rfl) live own τ).mono_need hn
 
-/-- **`drop_glue::<Enumerate<IntoIter<Side, 3>>>` of the faithful image never stops and frees the remaining
+/-- **`drop_glue::<Enumerate<IntoIter<Side, 3>>>` of the image never stops and frees the remaining
 tuples' buffers.** -/
 theorem sides_image (env : EnvH) (hae : env.alloc = AllocEnv.image) {need : Nat}
     (hn : Gen.Needs.Core.Ptr.DropGlueEnumerateIntoIteHf1b15719 ≤ need) :

@@ -1,23 +1,12 @@
 /-
   Rv64mc.Proof.Layout.ColumnKappasVals
 
-  The values `column_kappas` computes, and what each step of it keeps of them. `kapsOf` is `Model.columnKappasRust`
-  over the tables' opcodes (`columnKappasRust_eq`): the five leading kappas, then each table's height repeated its
-  width. The result's vector, at `ColumnKappasT`'s header `top - 152`, holds the kappas so far (`Res`); a table's
-  scratch vector `vec![h; w]` holds `w` copies of its height (`Rep`). They are kept by a call that writes nothing
-  below `NEXT` but a header (`res_frame`, `rep_frame`), by `reserve` of the result (`res_grown`), extended by
-  `memcpy` of the scratch words and the length's store (`res_copy`), and read back at `sret` (`res_sret`). The
-  words of `TABLE_WIDTHS` are `Model.tableWidthsRust`'s (`width_val`); a word whose bytes are zero is zero
-  (`getMem_zero`).
-
-  ## Main definitions
-
-  * `kapsOf`, `Res`, `Rep`
+  A doubleword whose eight bytes are zero is zero, at an aligned address (`getMem_zero`), for `column_kappas`'s
+  proof.
 
   ## Main results
 
-  * `columnKappasRust_eq`, `kapsOf_take_succ`, `res_keep`, `res_frame`, `res_store`, `rep_store`, `rep_frame`,
-    `res_grown`, `res_copy`, `res_init`, `res_sret`, `width_val`, `getMem_zero`, `entry_keep`
+  * `getMem_zero`
 -/
 
 import Rv64mc.Proof.Runtime.GrownWords
@@ -30,7 +19,6 @@ import Rv64mc.Model.Layout
 namespace Rv64mc.Proof.Layout.ColumnKappasVals
 
 open RiscvZkvm.Rv64 Lprog Lprog.RiscV Rv64mc.Spec.Runtime
-
 
 /-! ## Words -/
 

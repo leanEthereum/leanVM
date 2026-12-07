@@ -6,8 +6,7 @@
   56, a word `wordMB_ok` at 242, a halfword `halfMB_ok` at 252, then `bit0B_ok` at 70 or 264 and a byte
   `lastByteB_ok` at 268), the scratch doubleword loaded (`prevB_ok` at 74 or 278, the same code twice), and the loop
   reassembling each destination doubleword from two source doublewords (`loopH_ok`, at its head 90) until one is left
-  (`End.lean`'s `endB_ok`). The legacy proof's parts (`Proof/Runtime/MemmoveBwdT.lean`), cut at the scratch
-  doubleword's stores, which `slot_store` steps.
+  (`End.lean`'s `endB_ok`). The parts are cut at the scratch doubleword's stores, which `slot_store` steps.
 
   ## Main definitions
 

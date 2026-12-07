@@ -1,7 +1,7 @@
 /-
   Rv64mc.Proof.Bus.VerifyBusBalance.OkCopy
 
-  **The rest of part B38 of `verify_bus_balance`** (wave B2), labels 3401 to 3447: from `So1`, the `BusResult`
+  **The rest of part B38 of `verify_bus_balance`**, labels 3401 to 3447: from `So1`, the `BusResult`
   assembled at `sp + 0x3c0` (15 stores), copied into the result slot (`memcpy` of 120 bytes), the bytecode
   sumcheck's point freed; to `OkOut` at 3448. With `sout_so1` (labels 3395 to 3400) and B39 (`OkTail`), `SOut` to
   the return.

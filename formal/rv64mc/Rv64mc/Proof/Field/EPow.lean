@@ -2,14 +2,14 @@
   Rv64mc.Proof.Field.EPow
 
   **`E::pow(self, exponent)` meets `EPowC`** over any program holding its template, from `clmul`'s `ClmulC` and the
-  mask `0xaaaa…` in `env.data`; and at the faithful image (`total_image`).
+  mask `0xaaaa…` in `env.data`; and at the image (`total_image`).
 
-  The exponent zero returns `ONE`. Otherwise the entry multiplies by the first bit and enters the loop, whose head
-  is where the base is squared (`Inv`, `LoopInv`, as the legacy `GEN.pow`'s): the square is inlined as two spreads
-  and a reduction, named by its Model value at two executor stops (`total_upd`, `EPowBlocks`); the next bit's
-  product is three `clmul` calls and an inlined reduction (`eMul_eq_halves'`, `field_norm`). The loop's measure is
-  the bits left of the exponent (`Total.loop`). The product's spill slot changes each iteration, so the invariant
-  names the stack's words from `sp` up with that slot a parameter `w` (`keep_spill`).
+  The exponent zero returns `ONE`. Otherwise the entry multiplies by the first bit and enters the loop, whose head is
+  where the base is squared (`Inv`, `LoopInv`): the square is inlined as two spreads and a reduction, named by its Model
+  value at two executor stops (`total_upd`, `EPowBlocks`); the next bit's product is three `clmul` calls and an inlined
+  reduction (`eMul_eq_halves'`, `field_norm`). The loop's measure is the bits left of the exponent (`Total.loop`). The
+  product's spill slot changes each iteration, so the invariant names the stack's words from `sp` up with that slot a
+  parameter `w` (`keep_spill`).
 
   ## Main definitions
 
@@ -219,7 +219,7 @@ theorem total {env : EnvH} {p : Lprog (Op Reg) Reg} {i need needC : Nat} {L : Li
     · rv_closeTH
 
 open MachineChecked.RiscV.Lift in
-/-- **`E::pow` of the faithful image meets `EPowC`**, for every `need` at least its own (`Gen.Needs`' 288), given
+/-- **`E::pow` of the image meets `EPowC`**, for every `need` at least its own (`Gen.Needs`' 288), given
 `clmul`'s class mask and `pow`'s mask `0xaaaa…` in `env.data`. -/
 theorem total_image (env : EnvH) (hd : (0xa0000348#64, 0x8888888888888888#64) ∈ env.data)
     (hd' : (0xa00003e0#64, 0xaaaaaaaaaaaaaaaa#64) ∈ env.data) {need : Nat} (hn : 288 ≤ need) :

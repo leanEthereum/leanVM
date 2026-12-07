@@ -1,9 +1,8 @@
 /-
   Rv64mc.Proof.Transcript.Bytes
 
-  Doublewords from the bytes `memcpy` and `memset` state (`Spec.Runtime.Mem`'s contracts are on bytes): an aligned
-  doubleword is its eight bytes, so a copy of aligned words is a copy of the words, and a zeroed aligned word is
-  zero.
+  Doublewords from the bytes `memcpy` and `memset` write: an aligned doubleword is its eight bytes, so a copy of
+  aligned words is a copy of the words, and a zeroed aligned word is zero.
 -/
 
 import Rv64mc.Core.Repr

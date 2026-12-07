@@ -1,7 +1,7 @@
 /-
   Rv64mc.Proof.Runtime.FromElemE.Defs
 
-  **What the proof of `vec![E::ZERO; n]` reads off its run** (wave T4). The run: six saves; `n` checked against
+  **What the proof of `vec![E::ZERO; n]` reads off its run**. The run: six saves; `n` checked against
   `isize::MAX / 16` (`capacity_overflow`, unreachable under `Pre`); for no bytes the header `(0, 8, 0)`; else the
   inlined `GlobalAlloc::alloc` of `16 n` bytes (`allocate_first_fit` into `sp + 8`, `halt` on `Err`, `used` raised),
   for `n ≥ 2` `memset` of the first `n - 1` elements to zero, then the last element's two stores and the header

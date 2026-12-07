@@ -1,7 +1,7 @@
 /-
   Rv64mc.CoreH.Holds
 
-  `Holds` (`Core/Holds.lean`) over `EnvH`, the faithful image's environment (`heap-framework.md` 5.3):
+  `Holds` (`Core/Holds.lean`) over `EnvH`, the image's environment (`heap-framework.md` 5.3):
 
   * `HoldsH.pre` is `Holds.pre` without `NEXT ≤ heapEnd`: what the heap holds at entry is the contract's own
     precondition (`HeapPre`, and `Room` in a no-abort contract, `CoreH/Contract.lean`);

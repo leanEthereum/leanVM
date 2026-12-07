@@ -2,7 +2,7 @@
   Rv64mc.Proof.Transcript.Duplex
 
   **`verifier::transcript::Sponge::duplex` keeps its contract** (`DuplexC`, `Shared/Contracts/Transcript.lean`) on any
-  program holding its faithful template, from the contracts of `memcpy`, `memset`, `keccak_f` and `slice_index_fail`
+  program holding its template, from the contracts of `memcpy`, `memset`, `keccak_f` and `slice_index_fail`
   (`MemcpyGH`, `MemsetGH`, `KeccakFC`, `AbortsH`), with `224` bytes of frame above the most any of them needs. The
   entry, the copy and the fill (`Duplex.head`), the waiting scalars' lanes (`Duplex.mid`; `slice_index_fail` past four
   waiting scalars, which `SpongeAt`'s `Inv` excludes), the permutation, the copy back and the count cleared

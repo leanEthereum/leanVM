@@ -1,8 +1,8 @@
 /-
   Rv64mc.Proof.Bus.BusLayout
 
-  **`bus_layout` meets `BusLayoutC`** (wave B2), over any program holding its template, on the image's allocator,
-  given its callees' contracts; and at the faithful image (`total_image`), where F's `stack_offsets` theorem
+  **`bus_layout` meets `BusLayoutC`**, over any program holding its template, on the image's allocator,
+  given its callees' contracts; and at the image (`total_image`), where the `stack_offsets` theorem
   discharges `StackOffsetsC`.
 
   The run, part by part: `entry` (the saves, the sizes' buffer `S`), `copy` and `blocks` (the sizes), `offs`
@@ -28,7 +28,7 @@ import Rv64mc.Gen.Needs
 namespace Rv64mc.Proof.Bus.BusLayout
 
 open RiscvZkvm.Rv64 Lprog Lprog.RiscV Rv64mc.Heap Rv64mc.Heap.Llff Rv64mc.Proof.Heap Rv64mc.Proof.Shared
-open Rv64mc.Proof.Bus.Pending Rv64mc.Proof.Shared.Contracts
+open Rv64mc.Proof.Bus.CalleeContracts Rv64mc.Proof.Shared.Contracts
 open LeanVM.Protocol.Verifier
 open Rv64mc.Proof.Alloc.AllocateFirstFit (AffSpecT)
 open Rv64mc.Proof.Alloc.Deallocate (DeallocSpecTC)
@@ -64,8 +64,8 @@ theorem total (hp : p[i]? = some (tmpl L)) (hL : L.WF p)
     fun S bS R M hC => blocks F hC (h110 S bS)
 
 open MachineChecked.RiscV.Lift in
-/-- **`bus_layout` of the faithful image meets `BusLayoutC`**, on the image's allocator, for every `need` at least its
-own: `stack_offsets` by F's `Multilinear.StackOffsets.total_image`. -/
+/-- **`bus_layout` of the image meets `BusLayoutC`**, on the image's allocator, for every `need` at least its
+own: `stack_offsets` by `Multilinear.StackOffsets.total_image`. -/
 theorem total_image (env : EnvH) (hae : env.alloc = AllocEnv.image) {need : Nat}
     (hn : Gen.Needs.Verifier.Bus.BusLayout ≤ need) :
     BusLayoutC env (liftProg Gen.fns) Gen.Idx.Verifier.Bus.BusLayout need := by

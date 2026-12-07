@@ -1,17 +1,12 @@
 /-
   Rv64mc.Proof.Hash.KeccakHashP.Tail2
 
-  `keccak_hash`'s last block padded (instructions 100 to 114) in the partial proof: the buffer at `sp + 0xc8` holds
-  the tail and zeros; `0x01` is XORed into the byte after the tail and `0x80` into the last byte, giving
-  `Model.padBlockRust` of the tail, to `Tail3K`.
-
-  ## Main definitions
-
-  * `Tail2K`
+  Facts for `keccak_hash`'s last block padded: a byte store into a byte string (`BytesAt.setByte_set`), a XOR into a
+  byte as the code computes it (`truncate_xor`), and the length of `Model.padBlockRust` (`length_padBlockRust`).
 
   ## Main results
 
-  * `BytesAt.setByte_set`, `tail2_ok`
+  * `BytesAt.setByte_set`, `truncate_xor`, `length_padBlockRust`
 -/
 
 import Rv64mc.Proof.Hash.KeccakHashP.Defs
@@ -19,11 +14,6 @@ import Rv64mc.Proof.Hash.KeccakHashP.Defs
 namespace Rv64mc.Proof.Hash.KeccakHashP
 
 open RiscvZkvm.Rv64 Lprog Lprog.RiscV Rv64mc.Spec.Runtime Rv64mc.Spec.Hash
-
-
-variable {env : Env} {p : Lprog (Op Reg) Reg} {i : Nat} {needC : Nat} {G : State rvIsa → Prop}
-  {bud : Nat} {Q : State rvIsa → Prop} {bs : List (BitVec 8)} {ret top : Word} {rest : List Frame}
-  {regs : Reg → Word} {m : MachineState}
 
 /-- **A byte store into a byte string**: element `i` replaced. -/
 theorem BytesAt.setByte_set {M : MachineState} {a : Word} {B : List (BitVec 8)} (h : BytesAt M a B) {i : Nat}

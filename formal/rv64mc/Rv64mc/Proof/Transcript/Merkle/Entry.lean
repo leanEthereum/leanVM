@@ -6,8 +6,7 @@
   offset stored at label 33), the tree's height by the de Bruijn table, the shape loop (`Err` code `5`), the count
   and the position loop (`Err` code `6`), then the unchecked branch to `Coll`, the checked empty phase's header to
   the epilogue, or the frame's fixed words to `PathAt 0`. Every `Err` exit stores at the slot (labels 322 to 324)
-  and reaches the epilogue with `RetS` (`err_exit`); its `ErrSlot` is a lemma of its own (`errSlot1` .. `errSlot6`,
-  WFcommon rule 18).
+  and reaches the epilogue with `RetS` (`err_exit`); its `ErrSlot` is a lemma of its own (`errSlot1` .. `errSlot6`).
 
   ## Main definitions
 
@@ -212,7 +211,7 @@ theorem errCode6 (hl : Model.log2StrictRust (X.regs .x13) = some X.height)
     (h : X.paths.map (·.leafIndex) ≠ X.qs) : errCode X = 6 := by
   unfold errCode; simp only [hl, hph, hs]; simpa using h
 
-/-- **The `Err` exits' `ErrSlot`s** (rule 18): each exit's stores and its branch's code. -/
+/-- **The `Err` exits' `ErrSlot`s**: each exit's stores and its branch's code. -/
 theorem errSlot1 (h : Model.log2StrictRust (X.regs .x13) = none) {M : MachineState} (hE : ErrAt X 1 M) :
     ErrSlot X M := errSlot_of_errAt hE (errCode1 h)
 

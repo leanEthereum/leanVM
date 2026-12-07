@@ -5,8 +5,8 @@
   head at program counter 480, and `tail_ok`, from 472), the aligned doublewords' loop (`loopC_ok`, at 230), and the
   last doubleword of a misaligned source (`partial_ok`, at 430): the first `o` bytes of the last source doubleword
   read into the scratch doubleword as a word, a halfword and a byte as `o`'s bits say (`load_aligned_partial`,
-  `bit0_ok`, `lastByte_ok`), then reassembled with the previous one (`lastWord_ok`). The legacy proof's parts
-  (`Proof/Runtime/MemmoveFwdT.lean`) at the faithful template's program counters, over `Defs.lean`'s invariants.
+  `bit0_ok`, `lastByte_ok`), then reassembled with the previous one (`lastWord_ok`). The parts
+  are stated over `Defs.lean`'s invariants.
 
   ## Main definitions
 

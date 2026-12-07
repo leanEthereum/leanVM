@@ -1,7 +1,7 @@
 /-
   Rv64mc.Proof.Shared.Contracts.RingSwitch
 
-  **`ring_switch`'s contract** (`waves.md` 3.1 wave T5, `RingSwitchC`, owned by track T; consumed by `walk`).
+  **`ring_switch`'s contract** (`RingSwitchC`, which `walk` calls).
 
   `verifier::ring_switch::ring_switch(point: Vec<E>, s: &[E], transcript: &mut Transcript) -> Result<(E, RingWeight),
   VerifierError>` takes the result's slot (`sret`, 64 bytes, `Gen.Layouts.ResultERingWeight`) in `a0`, the point's
@@ -45,7 +45,7 @@ most that far above the entry's top. -/
 def ringSwitchD : Nat := alignSize (Gen.Layouts.E.byteSize * 16) + alignSize (Gen.Layouts.E.byteSize * 64)
 
 /-- **`ring_switch`'s precondition**, for the transcript `t` owning `bs` through its proof, the point `point` whose
-`Vec` owns `bp`, and `s`; each conjunct's reason (the capture's one call site is `walk`'s, which passes the slot,
+`Vec` owns `bp`, and `s`; each conjunct's reason (the one call site is `walk`'s, which passes the slot,
 the point's header and the transcript on its stack, the point's buffer and `s` in heap blocks):
 * `own = bp`, `bp.Nodup`, `bp` in use: the point is moved in, its buffer freed on `Err` (`deallocate` needs it in
   use) and kept on `Ok`.
@@ -110,12 +110,11 @@ def RingSwitchOut (regs : Reg → Word) (_m : MachineState) (a : Word) : Prop :=
   ((regs .x10).toNat ≤ a.toNat ∧ a.toNat < (regs .x10).toNat + Gen.Layouts.ResultERingWeight.byteSize) ∨
     ((regs .x14).toNat ≤ a.toNat ∧ a.toNat < (regs .x14).toNat + Gen.Layouts.Transcript.byteSize)
 
-/-- **The total contract of `ring_switch`** (`Model.ringSwitchRust`; legacy `Spec/Whir/RingSwitch.lean`,
-`RingSwitchR.lean` and the pilot's `RsSpec`, re-stated over `EnvH`, T's transcript and the heap), with `need` bytes
-of stack, in T's exact-stop shape: from `RingSwitchPre`, `RingSwitchPost` at drift `ringSwitchD`, writing its stack,
-`RingSwitchOut`, the allocator's static and the heap outside the blocks in use it does not own; it stops (`a0 = 2`)
-only without `Room` for `ringSwitchP |s|` or at `grind_check`'s panic (`grindFail 13`). The owner's theorem:
-`RingSwitch2.total_image : RingSwitchC env (liftProg Gen.fns) Gen.Idx.Verifier.RingSwitch.RingSwitch need` for
+/-- **The total contract of `ring_switch`** (`Model.ringSwitchRust`, over `EnvH`, the transcript and the heap), with
+`need` bytes of stack, in the transcript contracts' exact-stop shape: from `RingSwitchPre`, `RingSwitchPost` at drift
+`ringSwitchD`, writing its stack, `RingSwitchOut`, the allocator's static and the heap outside the blocks in use it does
+not own; it stops (`a0 = 2`) only without `Room` for `ringSwitchP |s|` or at `grind_check`'s panic (`grindFail 13`).
+Proved by `RingSwitch2.total_image : RingSwitchC env (liftProg Gen.fns) Gen.Idx.Verifier.RingSwitch.RingSwitch need` for
 every `need` at least `Gen.Needs.Verifier.RingSwitch.RingSwitch`. -/
 def RingSwitchC (env : EnvH) (p : Lprog (Op Reg) Reg) (i need : Nat) : Prop :=
   ∀ (t : Model.TState) (bs : List Hole) (point s : List E) (bp : List Hole), ContractXTH env p i need

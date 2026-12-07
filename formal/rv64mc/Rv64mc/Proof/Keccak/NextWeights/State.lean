@@ -4,7 +4,7 @@
   The states of `verify_layer`'s `from_iter` between its parts, and the arithmetic its addresses need.
 
   **The frame** (`Wr`): the contract's write set without the slot: the stack below the entry `top`, the allocator's
-  static, the heap outside the blocks in use at the entry. A region `StableAt` lies outside it (`stable_keep`).
+  static, the heap outside the blocks in use at the entry. A region `StableAt` lies outside it (`stable_not_wr`).
 
   **The frame's words** (`Sl`): the thirteen saved registers, the slot's address, the result's pointer and capacity, at
   `top - 176 + 0x48 …` as the prologue and the allocation leave them.
@@ -20,7 +20,7 @@
 
   ## Main results
 
-  * `stable_keep`, `lane_eq`, `col_eq`, `q_sub8`
+  * `stable_not_wr`, `lane_eq`, `col_eq`, `q_sub8`
 -/
 
 import Rv64mc.Proof.Keccak.NextWeights.Defs
@@ -202,8 +202,7 @@ theorem st2 {M : MachineState} {a x0 x1 v0 v1 : Word} (h0 : a ≠ x0) (h1 : a �
 
 theorem ne_of_toNat {a b : Word} (h : a.toNat ≠ b.toNat) : a ≠ b := fun e => h (by rw [e])
 
-/-- **The range's length as the code counts it**: `e - s` masked to `0` when `s > e` (the legacy
-`FromIterET.cnt_toNat`, restated here so as not to import the legacy proof). -/
+/-- **The range's length as the code counts it**: `e - s` masked to `0` when `s > e`. -/
 theorem cnt_toNat (s e : Word) :
     ((BinOp.ult.eval e (e - s) + 18446744073709551615#64) &&& (e - s)).toNat = e.toNat - s.toNat := by
   simp only [BinOp.eval, BitVec.ult]

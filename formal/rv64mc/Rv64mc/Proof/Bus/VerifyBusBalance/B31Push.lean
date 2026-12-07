@@ -1,7 +1,7 @@
 /-
   Rv64mc.Proof.Bus.VerifyBusBalance.B31Push
 
-  **Part B31 of `verify_bus_balance`, its first run** (wave B2), labels 2668 to 2698: from `Chkd`, the captures at
+  **Part B31 of `verify_bus_balance`, its first run**, labels 2668 to 2698: from `Chkd`, the captures at
   `sp + 0x368`, `pow` (`EPowC`) for the pull side's `pc` and closure 2 (`FrameworkC`) for the push side's
   fingerprints; to `S1` at 2699.
 

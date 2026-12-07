@@ -5,7 +5,7 @@
   below 16 bytes a byte at a time (`Fwd/Tail.lean`'s `loopD_ok`); else the bytes up to the destination's first
   8-byte boundary (`loopA_ok`, at its head 136), then the doublewords as the source's alignment says (`words_ok`, at
   148: `loopC_ok` for an aligned source, `Fwd/Mis.lean`'s `endPartial_ok` for a misaligned one), then the last
-  bytes. The legacy proof's parts (`Proof/Runtime/MemmoveFwdT.lean`) at the faithful template's program counters.
+  bytes.
 
   ## Main definitions
 

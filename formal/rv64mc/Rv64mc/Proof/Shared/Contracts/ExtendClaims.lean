@@ -1,10 +1,10 @@
 /-
   Rv64mc.Proof.Shared.Contracts.ExtendClaims
 
-  **Track F's contract of `walk`'s claim loop** (wave F3, draft until a statement review):
+  **The contract of `walk`'s claim loop**:
   `<Vec<(StackWeight, E)>>::extend_desugared` over `column_claims.iter().filter_map(|c| c.on_stack(&layout))`
   (`Gen.Alloc.Vec.VecTStackWeightEE.ExtendDesugaredFilterMapH564fde45`, 100 instructions), in the exact-stop total
-  shape `ContractXTH` (`WFcommon.md` sections 2 to 4).
+  shape `ContractXTH`.
 
   The code: the iterator `(ptr, end, &layout)` at `a1`, read at entry; for each 48-byte `ColumnClaim` from `ptr` to
   `end`, `layout.placements[column]` (`panic_bounds_check` past its length), skipped when `None`; else
@@ -13,12 +13,12 @@
   `claims.filterMap (Model.onStackRust layout)` (`walkRust`'s claim loop).
 
   **Rust-only panics.** `panic_bounds_check` where a claim's column is past `placements.len()`, where the Model's
-  `getD` skips the claim: stated as `Fail` (exactly the code's condition; the post carries its negation), with the
-  Model lemma that it is unreachable on decodable input owed by track E (`status.md`). `stack_point`'s
+  `getD` skips the claim: stated as `Fail` (exactly the code's condition; the post carries its negation), and
+  `walk`'s proof shows it unreachable on decodable input (`ExtendColumnsObligation`). `stack_point`'s
   `capacity_overflow` where a placement's `variables` exceeds `stack_log`: excluded in `Pre` (every committed
-  placement fits the stack), owed likewise.
+  placement fits the stack), which `walk`'s proof discharges likewise.
 
-  L's `LayoutAtH` (`Shared/Repr/Layout.lean`), `HdrH`, `growsP`, `capTo` (`Shared/Contracts/Layout.lean`).
+  `LayoutAtH` (`Shared/Repr/Layout.lean`), `HdrH`, `growsP`, `capTo` (`Shared/Contracts/Layout.lean`).
 
   ## Main definitions
 
@@ -113,7 +113,7 @@ def ExtendClaimsPost (cs : List (Model.StackWeightRust × E)) (claims : List Col
 blocks the claims and the layout own): the
 `ContractXTH` with `ExtendClaimsPre`, `ExtendClaimsPost`, `self`'s header (`a0`, 24 bytes) as `Out`, peak and drift
 `extendP` from `self`'s capacity and length at entry, and the stop `a0 = 2` only without `Room` or where
-`ExtendClaimsFail`. The owner's theorem: `Multilinear.ExtendClaims.total_image`. -/
+`ExtendClaimsFail`. Proved at the image by `Multilinear.ExtendClaims.total_image`. -/
 def ExtendClaimsC (env : EnvH) (p : Lprog (Op Reg) Reg) (i need : Nat) : Prop :=
   ∀ cs claims l cbs bc lbs, ContractXTH env p i need (ExtendClaimsPre env cs claims l cbs bc lbs)
     (ExtendClaimsPost cs claims l cbs bc lbs)

@@ -1,7 +1,7 @@
 /-
   Rv64mc.Heap.BlockMembers.NewTSpec
 
-  The model-side statements of `Rv64mc.Heap.BlockMembers.NewT`, proved (package P-M of batch P1).
+  The model-side statements of `Rv64mc.Heap.BlockMembers.NewT`, proved.
 
   **The exact live set.** `run_spec`'s invariant says only that the entry's blocks survive and that the keys name
 distinct blocks of the trace's own. `run_spec_exact` adds `Exact`: every block in use is the entry's or a key's,

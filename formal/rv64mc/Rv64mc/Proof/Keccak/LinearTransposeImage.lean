@@ -1,10 +1,10 @@
 /-
   Rv64mc.Proof.Keccak.LinearTransposeImage
 
-  **`linear_transpose::<E>` of the faithful image meets `LinearTransposeC`** (`total` at the image's link), on the
+  **`linear_transpose::<E>` of the image meets `LinearTransposeC`** (`total` at the image's link), on the
   image's allocator, from the proved contracts of `allocate_first_fit` (`AllocateFirstFit.total_image`) and `halt`
   (`Alloc.Halt.halt_image`), `memset` (`Mem.Memset.memset_image`) and `assert_failed`
-  (`Runtime.Panics.assertFailedUsizeUsize_image`), the last two track T's on the faithful base. Its hypotheses are
+  (`Runtime.Panics.assertFailedUsizeUsize_image`). Its hypotheses are
   environment facts only: the allocator's (`hae`) and the tables' (`LtData`). The bounds check's panic is unreachable
   under `LtData` (`64 PI[lane] < 1600`), so it needs no hypothesis.
 
@@ -25,7 +25,7 @@ namespace Rv64mc.Proof.Keccak.LinearTranspose
 open MachineChecked.RiscV.Lift
 open Rv64mc.Gen.Verifier.Keccak.LinearTransposeE (link wf tmpl_eq)
 
-/-- **`linear_transpose::<E>` of the faithful image meets its contract**, at every stack of at least its need. -/
+/-- **`linear_transpose::<E>` of the image meets its contract**, at every stack of at least its need. -/
 theorem total_image (env : EnvH) (hae : env.alloc = AllocEnv.image) (hD : LtData env) {need : Nat}
     (hn : Gen.Needs.Verifier.Keccak.LinearTransposeE ≤ need) :
     LinearTransposeC env (liftProg Gen.fns) Gen.Idx.Verifier.Keccak.LinearTransposeE need :=

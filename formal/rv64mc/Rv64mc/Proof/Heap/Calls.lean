@@ -2,9 +2,8 @@
   Rv64mc.Proof.Heap.Calls
 
   **The allocator's summaries as `ContractTH`s, and their calls.** `Alloc/Hyps.lean` states the summaries of a grow
-  (`GrowSummaryT`) and of `finish_grow` (`FinishGrowSummaryT`) as `HoldsTH`s written out by hand, because
-  `ContractTH`'s `Pre` could not read `own` when they were written. Now that it can (review R1-2), each is restated as a
-  `ContractTH` (`GrowSummaryT.contractTH`, `FinishGrowSummaryT.contractTH`; `GrowSpecT.contractTH` composes it with
+  (`GrowSummaryT`) and of `finish_grow` (`FinishGrowSummaryT`) as `HoldsTH`s written out by hand. Each is restated here
+  as a `ContractTH` (`GrowSummaryT.contractTH`, `FinishGrowSummaryT.contractTH`; `GrowSpecT.contractTH` composes it with
   `GrowSpecT.summary`), so that a caller consumes all of them through `ContractTH.call`.
 
   **Worked examples of a call** (`rustAlloc_call`, `grow_call`): `__rust_alloc` and a grow at a call site, from the

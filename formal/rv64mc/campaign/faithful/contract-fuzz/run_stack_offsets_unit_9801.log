@@ -1,4 +1,0 @@
-overlap (same address): frozen Pre holds; fixed Pre slot overlaps the sizes slice; run ret; post sizes changed
-overlap (slice inside the slot): frozen Pre holds; fixed Pre slot overlaps the sizes slice; run ret; post sizes changed
-apart: frozen Pre holds; fixed Pre holds; run ret; post holds
-summary: as expected

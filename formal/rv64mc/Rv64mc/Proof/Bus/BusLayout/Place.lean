@@ -1,7 +1,7 @@
 /-
   Rv64mc.Proof.Bus.BusLayout.Place
 
-  **`bus_layout`'s placements' buffer** (wave B2), labels 60 to 91, 100 or 111: the offsets' length read back
+  **`bus_layout`'s placements' buffer**, labels 60 to 91, 100 or 111: the offsets' length read back
   (`min(n, len)`, both `n`), `capacity_overflow` ruled out (`n < 2^59`), the inlined `allocate_first_fit` of `16 n`
   bytes into `P` (`halt` on `Err`, ruled out where there is `Room`); with no size the dangling `P = 8`, to free the
   offsets' buffer or past it.
@@ -17,7 +17,7 @@ import Rv64mc.Proof.Bus.BusLayout.Offs
 namespace Rv64mc.Proof.Bus.BusLayout
 
 open RiscvZkvm.Rv64 Lprog Lprog.RiscV Rv64mc.Heap Rv64mc.Heap.Llff Rv64mc.Proof.Heap Rv64mc.Proof.Shared
-open Rv64mc.Proof.Bus.Pending Rv64mc.Proof.Shared.Contracts
+open Rv64mc.Proof.Bus.CalleeContracts Rv64mc.Proof.Shared.Contracts
 open LeanVM.Protocol.Verifier
 open Rv64mc.Proof.Alloc.AllocateFirstFit (AffSpecT)
 open Rv64mc.Proof.Auto (AllocAtS AllocNew AffNew AffErr allocFacts)

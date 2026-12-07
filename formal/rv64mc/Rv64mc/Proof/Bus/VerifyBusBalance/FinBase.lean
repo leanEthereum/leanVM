@@ -1,9 +1,9 @@
 /-
   Rv64mc.Proof.Bus.VerifyBusBalance.FinBase
 
-  **What parts B24 and B25 of `verify_bus_balance` keep from `Mem`** (wave B2): the state at `Mem` (label 2121) as a
-  ghost (`Gh`), the frame words and blocks the parts read still those of the ghost's memory, so that each later cut
-  is rebuilt from `Mem`'s fields at the end (`Vx.gh_fin`, `Vx.gh_ez`). Every write of these parts is below the
+  **What parts B24 and B25 of `verify_bus_balance` keep from `Mem`**: the state at `Mem` (label 2121) as a ghost (`Gh`),
+  the frame words and blocks the parts read still those of the ghost's memory, so that the later cuts read `Mem`'s
+  fields from it (`Vx.gh_point`, `Vx.gh_lw`, `Vx.gh_hd`, `Vx.gh_values`). Every write of these parts is below the
   function's `sp`, at or above `sp + 0x2f0`, or off the ghost's blocks (`Off24`), which keeps `Gh` (`Vx.gh_keep`).
 
   ## Main definitions
@@ -13,7 +13,7 @@
   ## Main results
 
   * `evec_eq`: a `Vec<E>`'s blocks from its header
-  * `Vx.gh_keep`, `Vx.gh_point`, `Vx.gh_fin`, `Vx.gh_ez`
+  * `Vx.gh_keep`, `Vx.gh_point`, `Vx.gh_lw`, `Vx.gh_hd`, `Vx.gh_values`
 -/
 
 import Rv64mc.Proof.Bus.VerifyBusBalance.TailModel

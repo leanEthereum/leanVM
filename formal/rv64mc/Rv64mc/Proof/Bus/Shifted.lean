@@ -1,8 +1,8 @@
 /-
   Rv64mc.Proof.Bus.Shifted
 
-  **`from_iter` with `verify_bus_balance`'s closure 5 meets `ShiftedC`** (wave B1), over any program holding its
-  template, on the image's allocator; and at the faithful image (`total_image`), with no hypothesis but the
+  **`from_iter` with `verify_bus_balance`'s closure 5 meets `ShiftedC`**, over any program holding its
+  template, on the image's allocator; and at the image (`total_image`), with no hypothesis but the
   allocator's.
 
   The run: six saves; the slice's byte length `e - s` checked against `isize::MAX` (`capacity_overflow`, unreachable
@@ -15,7 +15,7 @@
 
   ## Main definitions
 
-  * `mem0`, `affR`, `vecHdr`: the saves, the callee's arguments at the allocation, the header's stores
+  * `mem0`, `affR`: the saves, the callee's arguments at the allocation
   * `Inv`: the loop's head
 
   ## Main results
@@ -626,7 +626,7 @@ theorem total (hp : p[i]? = some (tmpl L)) (hL : L.WF p) (hD : L.d_ALLOCATOR.add
   exact ⟨g, ⟨hpre, hat, hτ⟩, fun _ _ h => h, fun _ h => h, fun _ _ h => h⟩
 
 open MachineChecked.RiscV.Lift in
-/-- **`from_iter` with closure 5 of the faithful image meets `ShiftedC`**, on the image's allocator, for every
+/-- **`from_iter` with closure 5 of the image meets `ShiftedC`**, on the image's allocator, for every
 `need` at least its 80 bytes. -/
 theorem total_image (env : EnvH) (hae : env.alloc = AllocEnv.image) {need : Nat}
     (hn : Gen.Needs.Alloc.Vec.SpecFromIterNested.VecE.AsSpecFromIterNestedEMapHe708b3b5.FromIter ≤ need) :

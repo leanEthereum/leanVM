@@ -1,8 +1,0 @@
-# Wave 8, track B3c: main's decoder invariant
-
-Worktree `/home/devops/leanEthereum/leanVM-t4`, branch `formal/rv64mc-boolb-b3c`, base `3fe21e2f5` on `formal/rv64mc-safety`. Defence: `/tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/runW8b3c/DEFENCE.md`. Read `W8common.md` (all of it, with its rules at the end), then `campaign/scope-mainspecB.md` (`main`'s decoder against `readInput`, `EndStatement.lean:196-201`), the B3a defence `/tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/runW8b3a/DEFENCE.md`, `Final/MainSpec.lean`, `Final/MainSpecB.lean`, `Final/HeadlineW.lean`, `EndStatement.lean`, `guest/src/main.rs:125-151`, and `campaign/scope-completeness.md` (option (a): `main`'s post should also serve completeness later). Build before each commit and check its exit status.
-
-## List, in order
-
-1. A Lean-only decoder-lemma file: `main`'s reads (the count and bytecode words, the 4 digest words, the scalars, the phases with their paths) as a state machine over the input words, proved to agree with `readInput`/`decodeInput`: at each of `main`'s abort points, `readMany` also runs out (so the abort happens only when `decodeInput words = none`), and the leftover check matches `| some (value, []) =>`. Prefix lemmas for the two `REJECT` exits (after `Bytecode::new`, after `verify_execution`) stating the decoded components (as `scope-completeness.md` Section 4 asks).
-2. If time remains, the invariant stated over memory (the words read so far, the input slice's remaining length) ready for `main`'s no-abort proof.

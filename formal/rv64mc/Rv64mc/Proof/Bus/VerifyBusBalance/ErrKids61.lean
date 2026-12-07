@@ -1,7 +1,7 @@
 /-
   Rv64mc.Proof.Bus.VerifyBusBalance.ErrKids61
 
-  **A GKR layer's `Err` after its products' layer** (wave B2, part B30): from `ErrL 2461` (the products' layer
+  **A GKR layer's `Err` after its products' layer** (part B30): from `ErrL 2461` (the products' layer
   failed), the products' buffer freed (skipped at capacity `0`), the error word `0xa` stored at `sp + 0x148`, the
   children's buffers freed in a loop (one inlined `deallocate` each, skipped at capacity `0`), then as from
   `ErrL 2482`: the children's `Vec` freed, to `ErrL 2603`, to `ErrG`.

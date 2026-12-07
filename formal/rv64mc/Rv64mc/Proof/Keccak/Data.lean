@@ -1,10 +1,10 @@
 /-
   Rv64mc.Proof.Keccak.Data
 
-  **The words of the image's static data that track K's proofs read**, each stated once (review of K1, R1-4): the
+  **The words of the image's static data that the Keccak proofs read**, each stated once: the
   multiplier `0x3333333333333334` (`⌈2^64 / 5⌉`) at `0xa0000338`, by which rustc divides by 5 (`try_from_fn`'s
   lanes, `linear_transpose`'s columns), and the class mask `0x8888888888888888` at `0xa0000348` that `clmul` reads
-  (the hypothesis of track F's `Field.Clmul.total_image`, through which K discharges its `ClmulC` and `DotC`
+  (the hypothesis of `Field.Clmul.total_image`, through which the Keccak proofs discharge their `ClmulC` and `DotC`
   callees). Environment facts, which the image's static data discharge.
 
   ## Main definitions

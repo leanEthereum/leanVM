@@ -1,7 +1,7 @@
 /-
   Rv64mc.Proof.Bus.VerifyBusBalance.ClTry
 
-  **Part B25 of `verify_bus_balance`, its first run** (wave B2), labels 2208 to 2228: from `Fin`, the blocks'
+  **Part B25 of `verify_bus_balance`, its first run**, labels 2208 to 2228: from `Fin`, the blocks'
   registers and `bytecode_final` spilled, `try_map`'s captures written, and `[0, 1].try_map(closure 1)` into
   `sp + 0x3c0`; to `Tm1` at 2229. `try_map` stops only without room or where a column is past `memory`'s length,
   which `memory = next_scalars(2)` refutes.

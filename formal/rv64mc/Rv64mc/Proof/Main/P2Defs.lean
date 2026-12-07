@@ -1,11 +1,12 @@
 /-
   Rv64mc.Proof.Main.P2Defs
 
-  **The boundary between P2 and P3** (label 136, not a frozen cut): the stream read in full (the loop at 123 left, or
-  an empty stream from 97 or 119), before the leftover test of the phases' count. `X136` keeps what labels 136 on
-  read: the frame, the bytecode and the public input (`Hd`), the stream's buffer (`s6`, capacity `s9`, length `s8`,
-  `StreamAt`), the reader (`s7`, `s2` the words left) at the phases' count, and the heap at `Bytecode::new`'s share
-  plus the stream's buffer. `K136` is its head. Also the stream's buffer grown by one scalar (`bufE_push`).
+  **The boundary between P2 and P3** (label 136, not one of `Main/Cut.lean`'s cuts): the stream read in full (the loop
+  at 123 left, or an empty stream from 97 or 119), before the leftover test of the phases' count. `X136` keeps what
+  labels 136 on read: the frame, the bytecode and the public input (`Hd`), the stream's buffer (`s6`, capacity `s9`,
+  length `s8`, `StreamAt`), the reader (`s7`, `s2` the words left) at the phases' count, and the heap at
+  `Bytecode::new`'s share plus the stream's buffer. `K136` is its head. Also the stream's buffer grown by one scalar
+  (`bufE_push`).
 
   ## Main definitions
 

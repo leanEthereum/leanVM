@@ -15,7 +15,7 @@ import Rv64mc.Proof.Keccak.VerifyLayer.PEpi
 namespace Rv64mc.Proof.Keccak.VerifyLayer
 
 open RiscvZkvm.Rv64 Lprog Lprog.RiscV LeanVM.Parameters LeanVM.Protocol.Verifier Rv64mc.Heap Rv64mc.Heap.Llff
-open Rv64mc.Proof.Shared Rv64mc.Proof.Keccak.Pending Rv64mc.Proof.Heap
+open Rv64mc.Proof.Shared Rv64mc.Proof.Keccak.CalleeContracts Rv64mc.Proof.Heap
 
 /-- A buffer of `16 x` bytes: none where `x` is zero, else its one block. -/
 theorem buf16 {p x : Word} {bl : List Hole} (h : BufH p (16 * x.toNat) bl) :

@@ -1,7 +1,7 @@
 /-
   Rv64mc.Proof.Keccak.VerifyLayer.Data
 
-  **The static data `verify_layer` reads** (wave K2; the shape of `LinearTranspose.LtData` and `Keccak.DivFiveData`):
+  **The static data `verify_layer` reads** (the shape of `LinearTranspose.LtData` and `Keccak.DivFiveData`):
   the twelve `RMFE_PROJECT` masks the prologue copies to its frame or the projected loop loads (labels 47 to 78 and
   in the diamonds), `KECCAK_RC` (24 words, the `iota` loop, label 436), the `isize` bound `0x0555555555555555` that
   `equalities`' allocation compares `point.len` with (labels 1186 to 1190, before `capacity_overflow`), and the

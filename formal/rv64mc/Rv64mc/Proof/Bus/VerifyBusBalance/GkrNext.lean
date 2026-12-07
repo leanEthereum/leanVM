@@ -1,7 +1,7 @@
 /-
   Rv64mc.Proof.Bus.VerifyBusBalance.GkrNext
 
-  **Part B22 of `verify_bus_balance`, the tail's end** (wave B2), labels 2062 to 2070: the next layer's head
+  **Part B22 of `verify_bus_balance`, the tail's end**, labels 2062 to 2070: the next layer's head
   (`GInv` at 686) or the loop's end (`GkrOut` at 2071), and the part composed from `Vals`.
 
   ## Main results

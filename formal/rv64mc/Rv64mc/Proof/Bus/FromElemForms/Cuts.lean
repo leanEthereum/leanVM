@@ -1,7 +1,7 @@
 /-
   Rv64mc.Proof.Bus.FromElemForms.Cuts
 
-  **`from_elem::<Vec<Form>>`'s cut predicates** (wave B2), one per program counter a part starts or stops at: the
+  **`from_elem::<Vec<Form>>`'s cut predicates**, one per program counter a part starts or stops at: the
   registers live there, the frame's words read later, the memory (`Mm`), and the rows written so far. `n` rows of the
   element's `k` forms, the rows' buffer `B`, the clones' buffers `cs` (none for `k = 0`).
 

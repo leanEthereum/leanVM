@@ -3,7 +3,7 @@
 
   The states of `drop_glue::<Layout>` between its parts. Its frame is 64 bytes (`ra` and `s0` to `s5`); `s0` holds
   the `Layout`'s address, `s1` the tables' buffer, `s4` the allocator's static. The heap's state is `HS`
-  (`DropGlueVecVecForm/State.lean`), the blocks still to free a suffix of `layoutB`.
+  (`Shared.HS`, `Shared/Lemmas/Free.lean`), the blocks still to free a suffix of `layoutB`.
 
   * `LFx`: the fixed facts (template, links, the three callees' contracts at one stack need `needC`).
   * `LSt`: `sp`, `s4`, the frame's words as after the prologue (`M1`), the memory outside the write set as at the

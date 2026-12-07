@@ -1,12 +1,12 @@
 /-
   Rv64mc.Proof.Whir.RingWeight.Contract
 
-  **`RingWeight::evaluate`'s contract** (`ring_weight` inlined), drafted in wave W2 for closure 1 of
+  **`RingWeight::evaluate`'s contract** (`ring_weight` inlined), for closure 1 of
   `verify_stacked_opening` (`Closure1C`, `Whir/Callees.lean`), its only caller: `StackWeight::evaluate`'s `Ring(w)`
   arm calls it on the whole point, its `PlacedRing(pl, w)` arm on `&x[..variables]`. A `ScopedXTH` (`scoped`: it
   allocates `r.to_vec()` and frees it, owns nothing, returns with the live set it was given); its value is
   `Model.RingWeightRust.evaluate`'s, its stop exactly the Model's `none` (`assert_eq!` of the lengths) or no `Room`
-  for `ringEvalP` (W1's convention: the call's one allocation, `alignSize`-charged).
+  for `ringEvalP` (`Whir/Contracts.lean`'s convention: the call's one allocation, `alignSize`-charged).
 
   ## Main definitions
 

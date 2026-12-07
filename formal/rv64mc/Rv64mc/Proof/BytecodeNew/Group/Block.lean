@@ -1,15 +1,16 @@
 /-
   Rv64mc.Proof.BytecodeNew.Group.Block
 
-  **`group_by_word` in `Bytecode::new`, one block** (labels 327 to 576, package P-B of `scratchpad/runP1/C-map.md`):
+  **`group_by_word` in `Bytecode::new`, one block** (labels 327 to 576):
   from a block's entry (`Cut.BlkIn`, label 327) the run reaches `Cut.GrpOut` (label 577: the groups in `members`,
   the pairs freed) when the block has a nonzero word, or `Cut.ZeroOut` (label 594) when it has none, or stops
   (`a0 = 2`) exactly where the block's trace up to the drop of the pairs,
   `opsC cs.sum ++ opsS cs.sum ++ groupOps 0 0 cs ++ opsF` (`cs = counts b`), fails from the block's entry list.
 
-  The parts: the collect (`Group.Collect.collectX_ok`), the pilot's eight passes (`sort_ok`) or the idle passes
-  (`Group.Idle.idle_ok`, `zout_ok`), the grouping loop's entry (`gentry_ok`), its steps (`gdisp_ok`, `gnewA_ok`,
-  `gnewB_ok`, `gpush_ok`, `grow16_ok`, `grep_ok`) composed by `gloop_ok`, and the drop of the pairs (`gfree_ok`).
+  The parts: the collect (`Group.Collect.collectX_ok`), the eight passes (`BytecodeNew/Sort.lean`'s `sort_ok`) or the
+  idle passes (`Group.Idle.idle_ok`, `zout_ok`), the grouping loop's entry (`gentry_ok`), its steps (`gdisp_ok`,
+  `gnewA_ok`, `gnewB_ok`, `gpush_ok`, `grow16_ok`, `grep_ok`) composed by `gloop_ok`, and the drop of the pairs
+  (`gfree_ok`).
 
   ## Main results
 
@@ -76,7 +77,7 @@ theorem gloop_ok {env : EnvH} {p : Lprog (Op Reg) Reg} {i : Nat} {L : Link} {nee
     · exact gnewA_ok F hw hstop' (gnewB_ok F hgM hstkM hw hstop' (gpush_ok F hw hlp hex)) R1 M1 h1
     · exact grow16_ok F hgP hstkP hw hstop' (grep_ok F hw hlp hex) R1 M1 h1
 
-/-- The pilot's write set misses the slots below `sp + 0x80`. -/
+/-- `BytecodeNew/Head.lean`'s write set `Wr` misses the slots below `sp + 0x80`. -/
 theorem wr_low {env : EnvH} {sp : Word} {E : List Hole} {top : Word} {m : MachineState} (hw : WindowsH env top m)
     (hsl : env.stackLimit.toNat ≤ sp.toNat) {a : Word} (h : Wr env sp E a) :
     ¬ (sp.toNat ≤ a.toNat ∧ a.toNat < sp.toNat + 0x80) := by

@@ -1,24 +1,20 @@
 /-
   Rv64mc.Proof.Whir.GluedEval.Cuts
 
-  **The cut predicates of `GluedWeight::evaluate`** (`induced_weight` inlined; the map
-  `notes/maps/glued_evaluate.md`, section 5), at the program counters where its parts (`Parts.lean`) meet:
-  the entry G0 (label 0), the inverses' loop head G2 (59), the subspace built G3 (83), a query's body G4 (158), the
-  inner loop's head G5 (190) and its nine straight-line cuts I1 to I9 (318, 438, 575, 721, 840, 977, 1088, 1221,
-  1340), a query's `what` freed G7 (1437) and the next query G8 (148), the queries done GE (1450) and the result
-  stored GX (1479). The executor's pc is twice the label.
+  **The cut predicates of `GluedWeight::evaluate`** (`induced_weight` inlined), at the program counters where its parts
+  (`Parts.lean`) meet: the entry G0 (label 0), the inverses' loop head G2 (59), the subspace built G3 (83), a query's
+  body G4 (158), the inner loop's head G5 (190) and its nine straight-line cuts I1 to I9 (318, 438, 575, 721, 840, 977,
+  1088, 1221, 1340), a query's `what` freed G7 (1437) and the next query G8 (148), the queries done GE (1450) and the
+  result stored GX (1479). The executor's pc is twice the label.
 
-  Each cut names the frame's words and the registers the next part reads (the map's section 4 lists the liveness
-  pass), the ghost allocator with the function's own blocks and the top's bound `τ + δ` (`qδ`: `subspace_roots`' peak,
-  the inverses' buffer, one `Subspace::at` buffer per query begun, `gluedP`'s terms), and the Model's values so far:
-  the queries' sum `tot`, the query's product `prodJ`. Inside the inner loop's body the cuts name every live word as a
-  term over the iteration's words (`It`: the point's coordinate `c0`, `c1`, `what`'s value `w`, the product `p0`,
-  `p1`) in the vocabulary of `clmul_low` (`cls`, `tm`, `zp`, `zq`, `zm`), `reverse_bits` (`bswap`, `sw4`, `sw2`, the
-  last swap's halves `shr1`, `shl1`) and `reduce` (`hiv`, `vv`), the operands of the five carry-less products being
-  `(c0, k)`, `(c1, k)` (`k = w + 1`, `mulKE`'s two `base_mul`s) and Karatsuba's `(p0, f0)`, `(p1, f1)`, `(p0 + p1, f0
-  + f1)` (`f = 1 + mulKE c k`).
-
-  `fuzz_ge.py` (`contracts/gluedeval_cuts.py`) checks the Python twin of each at every visit.
+  Each cut names the frame's words and the registers the next part reads, the ghost allocator with the function's own
+  blocks and the top's bound `τ + δ` (`qδ`: `subspace_roots`' peak, the inverses' buffer, one `Subspace::at` buffer
+  per query begun, `gluedP`'s terms), and the Model's values so far: the queries' sum `tot`, the query's product
+  `prodJ`. Inside the inner loop's body the cuts name every live word as a term over the iteration's words (`It`: the
+  point's coordinate `c0`, `c1`, `what`'s value `w`, the product `p0`, `p1`) in the vocabulary of `clmul_low` (`cls`,
+  `tm`, `zp`, `zq`, `zm`), `reverse_bits` (`bswap`, `sw4`, `sw2`, the last swap's halves `shr1`, `shl1`) and `reduce`
+  (`hiv`, `vv`), the operands of the five carry-less products being `(c0, k)`, `(c1, k)` (`k = w + 1`, `mulKE`'s two
+  `base_mul`s) and Karatsuba's `(p0, f0)`, `(p1, f1)`, `(p0 + p1, f0 + f1)` (`f = 1 + mulKE c k`).
 
   ## Main definitions
 

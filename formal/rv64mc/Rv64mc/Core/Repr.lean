@@ -4,16 +4,16 @@
   How the guest's values sit in memory, and what a call keeps of them. Memory is riscv-zkvm's: a doubleword per
   address (`getMem`), loads and stores of a doubleword at 8-aligned addresses, and a byte at `a` is byte
   `byteOffset a` of the doubleword at `alignToDword a` (`getByte`). Every offset is a generated layout constant
-  (`Rv64mc.Layouts`, `scripts/type-layouts.sh`), never a literal.
+  (`Rv64mc.Gen.Layouts`, `scripts/type-layouts.sh`), never a literal.
 
   * Footprints: `InRange a n` is `[a, a + n)` without wrapping; `Keeps m m' a n` says `m'` has `m`'s doublewords
     there. A call's frame (`Env.Frame`) keeps what it may not write (`Env.Frame.keeps`): an object of the caller's
     heap (`Live`, below `NEXT`) or of its frame (above the callee's stack top), outside the call's `out`.
   * The bump allocator never frees, so `NEXT` is a watermark: what lives is below it (`Live`), what a call allocates
-    lies between `NEXT` before and after (`Fresh`), apart from every `Live` object (`Fresh.disjoint`).
+    lies between `NEXT` before and after (`Fresh`).
   * Values: `WordsAt` (consecutive `u64`s), `EAt` and `EListAt` (an `E` is its limbs `c0`, `c1`), `BytesAt`,
-    `DigestAt`, `VecAt` (a `Vec<T>`'s header and its elements at its pointer), `SliceArgs` (a slice passed as a
-    pointer and a length). Each has a `keep` lemma: a value is read back from any state that keeps its footprint.
+    `DigestAt`, `VecAt` (a `Vec<T>`'s header and its elements at its pointer). Each but `DigestAt` has a `keep`
+    lemma: a value is read back from any state that keeps its footprint.
   * Bytes: `getByte` through a doubleword store (`getByte_setMem_ne`, `getByte_setMem_aligned`) and a byte store
     (`getByte_setByte_eq`, `getByte_setByte_ne`), and `ByteFrame`, the bytes a call keeps.
 -/

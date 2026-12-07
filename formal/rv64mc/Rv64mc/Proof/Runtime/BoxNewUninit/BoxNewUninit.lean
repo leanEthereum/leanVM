@@ -1,7 +1,7 @@
 /-
   Rv64mc.Proof.Runtime.BoxNewUninit.BoxNewUninit
 
-  **`Box::<T>::new_uninit` meets `BoxNewUninitC`** (wave T4), over any program holding its template, on the image's
+  **`Box::<T>::new_uninit` meets `BoxNewUninitC`**, over any program holding its template, on the image's
   allocator. The run is the inlined `GlobalAlloc::alloc` of `80` bytes at alignment `8`: `allocate_first_fit` into
   `sp + 8` through its site contract (`AffSpecT.site`), `halt` on `Err`, else `used` raised and the pointer returned.
 

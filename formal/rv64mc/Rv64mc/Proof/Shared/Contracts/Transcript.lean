@@ -1,11 +1,10 @@
 /-
   Rv64mc.Proof.Shared.Contracts.Transcript
 
-  **The sponge and transcript contracts track T owns** (`waves.md` 2.3, wave T2), over `HoldsTH` (none reaches the
-  allocator), each two-sided on the Model (`WFcommon.md` section 3):
+  **The sponge and transcript contracts**, over `HoldsTH` (none reaches the allocator), each two-sided on the
+  Model:
 
-  * `DuplexC` (`Sponge::duplex`): wave W1's statement verbatim (`Whir/Pending.lean`), the sponge `r` at `a0` in the
-    heap or the caller's stack becoming `r.duplex`.
+  * `DuplexC` (`Sponge::duplex`): the sponge `r` at `a0` in the heap or the caller's stack becoming `r.duplex`.
   * `SampleC` (`Transcript::sample`, whose transcript begins with its sponge): the challenge `r.sample.1` in
     `a0`, `a1`, the sponge `r.sample.2`.
   * `NextScalarC` (`Transcript::next_scalar`, result slot in `a0`, transcript in `a1`): `Model.TM.nextScalar`.
@@ -51,7 +50,7 @@ open Rv64mc.Spec.Transcript (SpongeAt ResultEAt)
 
 export Rv64mc.Spec.Transcript (Apart)
 
-/-- **`Sponge::duplex(&mut self)`** (wave W1's statement): the sponge `r` at `a0` (8-aligned, in the heap or the
+/-- **`Sponge::duplex(&mut self)`**: the sponge `r` at `a0` (8-aligned, in the heap or the
 caller's stack) becomes `r.duplex`; it writes its stack and the sponge's bytes, and never stops. -/
 def DuplexC (env : EnvH) (p : Lprog (Op Reg) Reg) (i need : Nat) : Prop :=
   ∀ r : Model.SpongeRust, HoldsTH env p i need
@@ -184,8 +183,9 @@ transcript in `a1`, `count` in `a2`), owning nothing: for every transcript `t` o
 `Model.TM.nextScalars count` gives `(vs, t')`, `Ok` with a `Vec<E>` of `vs` whose buffer (none when `count = 0`) is
 new and in use, its capacity `collectCap count` (a caller growing it charges from there), and the transcript `t'`;
 where it is `none` without `absorb`'s panic, an `Err` (the niche in the first word, `StreamExhausted` in the second,
-the only error the code writes) and the live set as it was; it stops only without `Room` for `collectP count` or at
-the panic (`nextScalarsFail`). Peak and drift `collectP count`. It writes its stack, the slot, the transcript and the heap outside the blocks in use. -/
+the only error the code writes) and the live set unchanged; it stops only without `Room` for `collectP count` or at
+the panic (`nextScalarsFail`). Peak and drift `collectP count`. It writes its stack, the slot, the transcript and the
+heap outside the blocks in use. -/
 def NextScalarsC (env : EnvH) (p : Lprog (Op Reg) Reg) (i need : Nat) : Prop :=
   ∀ (t : Model.TState) (bs : List Hole), ContractXTH env p i need
     (fun live own _ regs m => own = [] ∧

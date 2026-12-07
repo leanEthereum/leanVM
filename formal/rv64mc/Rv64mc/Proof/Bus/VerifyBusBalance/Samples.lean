@@ -1,7 +1,7 @@
 /-
   Rv64mc.Proof.Bus.VerifyBusBalance.Samples
 
-  **Parts B5 to B7 of `verify_bus_balance`** (wave B2), labels 269 to 533: the weights' sixteen samples and
+  **Parts B5 to B7 of `verify_bus_balance`**, labels 269 to 533: the weights' sixteen samples and
   `beta`, unrolled. Each block (`Smp k` at label `269` for `k = 0`, `284 + 16 (k - 1)` for `1 ≤ k ≤ 15`) calls
   `duplex`, stores the challenge in lanes `0`, `1` as sample `k`, and clears the ground challenge's tag; it then tests
   the tag it read after `duplex` for a challenge cached for sample `k + 1`. No challenge is ever cached there:

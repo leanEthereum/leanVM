@@ -1,19 +1,18 @@
 /-
   Rv64mc.Proof.Bytecode.BlockMembersW.Model
 
-  The model facts `block_members`' functional proof (`BlockMembersW`) reads: `Model.blockMembersRust` as a fold over
-  its order a step at a time (`acc`, `takeStep`, `bm_eq`, `acc_succ`), the order (`orderOf`) a permutation of the
-  groups' indices sorted on their position counts (`orderOf_eq`, `orderOf_lt`), and every group of
+  The model facts the proof of `block_members` (`Proof/BytecodeNew/Members/`) reads: `Model.blockMembersRust` as a
+  fold over its order a step at a time (`acc`, `takeStep`, `bm_eq`, `acc_succ`), the order (`orderOf`) a permutation
+  of the groups' indices (`orderOf_perm`, `orderOf_length`, `orderOf_lt`), and every group of
   `Model.groupByWordRust` nonempty and with at most the block's length positions (`grp_pos`, `grp_le`).
 
   ## Main definitions
 
-  * `takeStep`, `acc`, `orderOf`, `lensOf`
+  * `takeStep`, `acc`, `orderOf`
 
   ## Main results
 
-  * `bm_eq`, `acc_succ`, `acc_snd_length`, `acc_fst_length`, `grp_le`, `grp_pos`, `orderOf_eq`, `orderOf_length`,
-    `orderOf_lt`, `bm_length`
+  * `bm_eq`, `acc_succ`, `grp_le`, `grp_pos`, `orderOf_perm`, `orderOf_length`, `orderOf_lt`, `bm_length`
 -/
 
 import Rv64mc.Proof.Bytecode.GroupByWordB
@@ -31,8 +30,6 @@ import Rv64mc.Proof.Runtime.DropSliceT
 import Rv64mc.Proof.Transcript.Bytes
 
 namespace Rv64mc.Proof.Bytecode.BlockMembersW
-
-
 
 /-- One placing step: the member at `index` appended to the result, emptied in place. -/
 def takeStep (a : List (BitVec 64 × List (BitVec 16)) × List (BitVec 64 × List (BitVec 16))) (index : Nat) :

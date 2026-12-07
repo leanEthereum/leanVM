@@ -1,7 +1,7 @@
 /-
   Rv64mc.Final.Bool
 
-  **`BoolVerdict` of the faithful image, for every input bound up to `2^24` words.** `BoolVerdictW W img` is
+  **`BoolVerdict` of the image, for every input bound up to `2^24` words.** `BoolVerdictW W img` is
   `EndStatement.lean`'s `BoolVerdict img` with its bound a parameter `W` (`boolVerdict_iff`). Beyond `SafeVerdict`'s
   argument (`Safe.lean`), it reads `main`'s stop: on an input of fewer than `2^24` words, `main` stops only on an input
   that does not decode (`mainStopC_bool`, `BoolObligations.lean`), so exit code `2` only there.
@@ -38,7 +38,7 @@ def BoolVerdictW (W : Nat) (img : Image) : Prop :=
 /-- `BoolVerdict` is `BoolVerdictW` at `maxInputWords`. -/
 theorem boolVerdict_iff (img : Image) : BoolVerdict img ↔ BoolVerdictW maxInputWords img := Iff.rfl
 
-/-- **`BoolVerdict` of the faithful image for inputs of fewer than `W ≤ 2^24` words.** -/
+/-- **`BoolVerdict` of the image for inputs of fewer than `W ≤ 2^24` words.** -/
 theorem boolVerdictW_image {W : Nat} (hW : W ≤ 2 ^ 24) : BoolVerdictW W image := by
   intro words s hlen hl
   have hlen' : words.length < 2 ^ 24 := by omega
@@ -53,7 +53,7 @@ theorem boolVerdictW_image {W : Nat} (hW : W ≤ 2 ^ 24) : BoolVerdictW W image 
   obtain ⟨bc, pi, pf, hd, hacc⟩ := h0 hv0
   exact Proof.Walk.verdict_of_accept hd hacc
 
-/-- **The targeted headline for the faithful image**: `BoolVerdict image` at the trusted statement's
+/-- **The targeted headline for the image**: `BoolVerdict image` at the trusted statement's
 `maxInputWords`, with no hypothesis. -/
 theorem boolVerdict_image : BoolVerdict image :=
   (boolVerdict_iff _).2 (boolVerdictW_image maxInputWords_le)

@@ -2,7 +2,7 @@
   Rv64mc.Proof.Multilinear.MultilinearEvalK
 
   **`verifier::multilinear::multilinear_eval::<K>` meets `MultilinearEvalKC`** over any program holding its template,
-  given `clmul`'s class mask in `env.data`; and at the faithful image (`total_image`).
+  given `clmul`'s class mask in `env.data`; and at the image (`total_image`).
 
   The image's one straight line computes `k0 + (k0 + k1) r` with `E::mul` of `(k0 ^^^ k1, 0)` by `r` inlined: the
   bit reversals of `r1 ^^^ r0`, `r0` and `d = k1 ^^^ k0`, four inlined `clmul_low`s (`d r0` and `d (r0 ^^^ r1)`, and
@@ -115,7 +115,7 @@ theorem total {env : EnvH} {p : Lprog (Op Reg) Reg} {i need : Nat} {L : Link} (h
         BitVec.zero_shiftLeft]
       ac_rfl
 open MachineChecked.RiscV.Lift in
-/-- **`multilinear_eval::<K>` of the faithful image meets `MultilinearEvalKC`**, for every `need` at least its own
+/-- **`multilinear_eval::<K>` of the image meets `MultilinearEvalKC`**, for every `need` at least its own
 (`Gen.Needs`' 240), given `clmul`'s class mask `0x8888…` at `0xa0000348` in `env.data`. -/
 theorem total_image (env : EnvH) (hd : (0xa0000348#64, 0x8888888888888888#64) ∈ env.data) {need : Nat}
     (hn : 240 ≤ need) :

@@ -1,7 +1,7 @@
 /-
   Rv64mc.Proof.Bus.VerifyBusBalance.SideKeep
 
-  **What the parts after the bytecode checks keep across a step** (wave B2): the cuts from `Chkd` to `OkOut` state
+  **What the parts after the bytecode checks keep across a step**: the cuts from `Chkd` to `OkOut` state
   their vectors through frame words and the blocks they own. A memory that agrees with the cut's on the frame words a
   step does not write and on every word of the blocks in use (`Agr`) keeps each such field.
 

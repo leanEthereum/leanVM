@@ -1,7 +1,7 @@
 /-
   Rv64mc.Proof.Runtime.FromElemOpt.Defs
 
-  **What the proof of `<Option<E> as SpecFromElem>::from_elem` (`vec![o; n]`) cuts at** (wave T3). `FromElemOptEC`'s
+  **What the proof of `<Option<E> as SpecFromElem>::from_elem` (`vec![o; n]`) cuts at**. `FromElemOptEC`'s
   precondition, as the run reads it (`OptPre`): the element and the result's slot as numbers, each outside the entry's
   write set (`Unwritten`: neither on the callee's stack, nor in the allocator's static, nor in a free hole), so that
   the allocation and the stores into the new block keep them. The memory facts every point after the allocation keeps

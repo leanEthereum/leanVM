@@ -1,7 +1,7 @@
 /-
   Rv64mc.Proof.BytecodeNew.Members.RunMap
 
-  The result's map loop in `Bytecode::new`'s `block_members` (labels 710 to 729, region R15):
+  The result's map loop in `Bytecode::new`'s `block_members` (labels 710 to 729):
   `order.into_iter().map(|index| (members[index].0, mem::take(&mut members[index].1))).collect()` over the sorted
   order `xs` (at `D`, `d` distinct indices below `d`): member `xs[r]`'s four words copied to the result's element `r`
   (at `Rs + 32 r`) and its `Vec<u16>` emptied in place (capacity 0, pointer 2, length 0). The members are given by
@@ -71,7 +71,7 @@ theorem take_succ_mem {xs : List Nat} {r : Nat} (hr : r < xs.length) (g : Nat) :
     g ∈ xs.take (r + 1) ↔ g ∈ xs.take r ∨ g = xs[r] := by
   rw [List.take_add_one, List.getElem?_eq_getElem hr, Option.toList_some, List.mem_append, List.mem_singleton]
 
--- measured 565k (`#count_heartbeats`, `Elab.async false`): eight reads through seven stores, each split by cases
+-- eight reads through seven stores, each split by cases
 set_option maxHeartbeats 850000 in
 /-- **One step of the map loop on memory**: member `x = xs[r]` (at `B`) copied to element `r` (at `X - 8`) and
 taken. -/

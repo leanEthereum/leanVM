@@ -1,7 +1,7 @@
 /-
   Rv64mc.Proof.Bus.BusLayout.Offs
 
-  **`bus_layout`'s `stack_offsets`** (wave B2), labels 55 to 60: `stack_offsets(&sizes)` (`StackOffsetsC`) into the
+  **`bus_layout`'s `stack_offsets`**, labels 55 to 60: `stack_offsets(&sizes)` (`StackOffsetsC`) into the
   slot at `sp`, its new buffer `O` placed after `S` in the live set; a stop only without `Room`.
 
   ## Main results
@@ -14,7 +14,7 @@ import Rv64mc.Proof.Bus.BusLayout.Loop1
 namespace Rv64mc.Proof.Bus.BusLayout
 
 open RiscvZkvm.Rv64 Lprog Lprog.RiscV Rv64mc.Heap Rv64mc.Heap.Llff Rv64mc.Proof.Heap Rv64mc.Proof.Shared
-open Rv64mc.Proof.Bus.Pending Rv64mc.Proof.Shared.Contracts
+open Rv64mc.Proof.Bus.CalleeContracts Rv64mc.Proof.Shared.Contracts
 open LeanVM.Protocol.Verifier
 open Rv64mc.Proof.Auto (allocFacts)
 open Rv64mc.Gen.Verifier.Bus.BusLayout (Link tmpl)

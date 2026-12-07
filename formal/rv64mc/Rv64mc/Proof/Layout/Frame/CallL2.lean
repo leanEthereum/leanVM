@@ -1,7 +1,7 @@
 /-
   Rv64mc.Proof.Layout.Frame.CallL2
 
-  **Calls of wave L2's `Flushes` methods, for any frame** (`Tables/CallSD.lean`, `CallBC.lean`, `CallMem.lean` over
+  **Calls of the `Flushes` methods, for any frame** (`Tables/CallSD.lean`, `CallBC.lean`, `CallMem.lean` over
   `BaseG`): `state_derived`, `bytecode`, `memory_cols` and `memory` on a `Flushes` at a scratch slot, its blocks among
   `BaseG`'s, owned by the call as its two buffers; the moved arguments' blocks the call's too, the borrowed ones among
   the others. The continuation gets `BaseG` at the bound raised by the call's peak, with the owned blocks replaced by

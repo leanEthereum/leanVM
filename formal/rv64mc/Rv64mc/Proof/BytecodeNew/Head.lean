@@ -154,7 +154,7 @@ theorem alloc_facts {l : HoleList} {live : List Hole} {q : Nat} {hs' : List Hole
   obtain ⟨-, h8, -, hb, ht⟩ := hc'.block ⟨q, 2056⟩ (by simp)
   exact ⟨ha, hc', hb, ht, Nat.mod_eq_zero_of_dvd h8⟩
 
--- measured 161k (`#count_heartbeats`, `Elab.async false`): one executor run, `starts` allocated and zeroed
+-- one executor run, `starts` allocated and zeroed
 set_option maxHeartbeats 240000 in
 set_option rv_sym.heap true in
 /-- **A pass's head** (labels 398 to 419): `starts` allocated (`allocate_first_fit`, the halt on `Err`, `used`

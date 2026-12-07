@@ -1,1 +1,0 @@
-memcpy_gen 20000 seed 601 kmax 11 [('ok heap aligned', 623), ('ok heap unaligned', 4351), ('ok input aligned', 636), ('ok input unaligned', 4382), ('ok stack aligned', 620), ('ok stack unaligned', 4350), ('ok tag aligned', 648), ('ok tag unaligned', 4390)] 9s

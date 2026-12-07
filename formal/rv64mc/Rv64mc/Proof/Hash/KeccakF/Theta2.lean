@@ -2,7 +2,7 @@
   Rv64mc.Proof.Hash.KeccakF.Theta2
 
   `keccak_f`'s θ, second part (labels 122 to 167): θ's lanes `0` to `19` stored into the state (`TMid`), each read
-  back through the stores by offset (`kf_read`) and matched with the legacy `thetaR_lane`.
+  back through the stores by offset (`kf_read`) and matched with `thetaR_lane`.
 
   ## Main results
 

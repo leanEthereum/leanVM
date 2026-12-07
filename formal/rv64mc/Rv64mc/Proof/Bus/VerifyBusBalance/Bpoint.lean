@@ -1,7 +1,7 @@
 /-
   Rv64mc.Proof.Bus.VerifyBusBalance.Bpoint
 
-  **Part B27 of `verify_bus_balance`, its tail** (wave B2), labels 2403 to 2414: from `Bs`, `bytecode_point =
+  **Part B27 of `verify_bus_balance`, its tail**, labels 2403 to 2414: from `Bs`, `bytecode_point =
   [bytecode_low, slot_point].concat()` (`ConcatSliceEC`), to `Bp` at 2415.
 
   ## Main results

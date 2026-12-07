@@ -21,9 +21,9 @@
   `max 2056 (8 (L + 2))` (`zeroPeak`), which `newBound` adds once.
 
   **What is and is not linked.** The classes below are read off `is_valid_encoding_of_a_leanisa_program` by hand
-  (`heap-framework.md` 3.2); nothing here yet links `slotDMax` to the Model's validity predicate, nor `blockBound` to
-  `block_members`' trace on the allocator model (the pilot's deliverable 3). The theorems are arithmetic: the bound's
-  maximum, and that it fits.
+  (`heap-framework.md` 3.2); this module links neither `slotDMax` to the Model's validity predicate nor `blockBound` to
+  `block_members`' trace on the allocator model (`Heap/Classes.lean` and `Heap/BlockMembers.lean` do). Its theorems
+  are arithmetic: the bound's maximum, and that it fits.
 
   **The classes** (`is_valid_encoding_of_a_leanisa_program`): slots 0 to 2 are zero; slot 3 holds `1 << op` with
   `op ≤ OP_KECCAK = 5`, so at most 6 distinct values; slots 12 to 15 hold at most `1`; slots 4 to 11 are free (only

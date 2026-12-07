@@ -1,14 +1,19 @@
 /-
   Rv64mc.Proof.Bytecode.IsValidEncoding
 
-  `is_valid_encoding_of_a_leanisa_program` keeps its contract (`Spec.Bytecode.IsValidEncoding.spec`), over any
-  program holding its template, from the bounds check's panic (which does not return). The compiled checks are the
-  Rust's in other terms: `n.is_power_of_two()` as `n - 1 < n ^ (n - 1)` (`pow2_iff`), the length's shape by two
-  unsigned comparisons (`shape_iff`), and the opcode's one-hot test as a bit of `0x10016` then `8` and `32`
-  (`machineOk`, equal to `Model.instructionOkRust` by `instr_eq`). `rv_auto` runs the entry to the loop's head
-  (instruction 170); the loop over the instructions is `loop`, its invariant `Inv` the slots' pointers and every
-  instruction before `j` valid. The zero tests of slots `7..15` are unrolled, so a path that passes them stops at
-  instruction 434 (the target of the `KECCAK` arm's backward jump), from which it is stepped again to the back edge.
+  `is_valid_encoding_of_a_leanisa_program`'s checks in the terms the compiled code tests them, for the validation
+  loop of `Bytecode::new` (`Proof/BytecodeNew/Front/`) and the layout's power-of-two test: `n.is_power_of_two()` as
+  `n - 1 < n ^ (n - 1)` (`pow2_iff`), the length's shape by two unsigned comparisons (`shape_iff`, `valid_eq`), the
+  opcode's one-hot test as a bit of `0x10016` then `8` and `32` (`machineOk`, equal to `Model.instructionOkRust` by
+  `instr_eq`), and the loop's exit test and step (`exit_iff`, `step_off`).
+
+  ## Main definitions
+
+  * `machineOk`
+
+  ## Main results
+
+  * `pow2_iff`, `shape_iff`, `valid_eq`, `instr_eq`, `exit_iff`, `step_off`
 -/
 
 import Rv64mc.Core.ReprLemmas
@@ -209,58 +214,5 @@ theorem exit_iff {N j : Nat} (hN : 8 * N < 2 ^ 64) (hj : j < N) :
 
 theorem step_off (j : Nat) : BitVec.ofNat 64 (8 * j) + 8#64 = BitVec.ofNat 64 (8 * (j + 1)) := by
   rw [Nat.mul_succ, BitVec.ofNat_add]
-
-/-! ## The loop -/
-
-set_option hygiene false in
-/-- The slots' loads as the model's slots, in every hypothesis. -/
-local macro "slots_at_star" : tactic => `(tactic| (
-  simp only [l0, ls 1 (by decide), ls 2 (by decide), ls 3 (by decide), ls 7 (by decide), ls 8 (by decide),
-    ls 9 (by decide), ls 10 (by decide), ls 11 (by decide), ls 12 (by decide), ls 13 (by decide),
-    ls 14 (by decide), ls 15 (by decide)] at *
-  clear l0 ls))
-
-set_option hygiene false in
-/-- A path that returns `false`: the instruction it tested is not valid, by the branches it took. -/
-local macro "close_bad" : tactic => `(tactic| (
-  refine ret_false hLN hjN ?_
-  clear hk hinv_13 hinv_14 hp hL hfail
-  slots_at_star
-  rw [instr_eq]
-  simp_all [machineOk]))
-
-set_option hygiene false in
-/-- On a path that reaches the back edge, the instruction it tested is valid, by the branches it took. -/
-local macro "have_ok" : tactic => `(tactic| (
-  have hok : Model.instructionOkRust ws N j = true := by
-    clear hk hinv_13 hinv_14 hp hL hfail
-    slots_at_star
-    rw [instr_eq]
-    simp_all [machineOk]
-  have hall : ∀ pc, pc < j + 1 → Model.instructionOkRust ws N pc = true := fun pc hpc => by
-    rcases Nat.lt_succ_iff_lt_or_eq.mp hpc with h | h
-    · exact hinv_15 pc h
-    · rw [h]; exact hok))
-
-set_option hygiene false in
-/-- One pass of the body, from the head to the back edge or a return. -/
-local macro "body" : tactic => `(tactic| (
-  intro j R M hj hinv
-  unfold Inv stores at hinv
-  have hjN : j < N := by omega
-  have l0 := load_slot0 hinv.2.2.2.2.2.2.2.2.2.2.2.2.1 hnx hw hl hLN hjN
-  have ls := fun s hs => load_slot (j := j) s hinv.2.2.2.2.2.2.2.2.2.2.2.2.1 hnx hw hl hLN hs hjN
-  rv_intro hinv
-  rv_sym hp with [hL] using [hfail]
-  all_goals try close_bad
-  all_goals rv_sym hp with [hL] using [hfail]
-  all_goals have_ok))
-
-/-- A pointer the entry computes is its slot's. -/
-local macro "addr_tac" : tactic => `(tactic| (
-  unfold slotBase; apply BitVec.eq_of_toNat_eq
-  simp only [BitVec.toNat_add, BitVec.toNat_sub, BitVec.toNat_shiftLeft, BitVec.toNat_mul, BitVec.toNat_ofNat,
-    Nat.shiftLeft_eq]
-  omega))
 
 end Rv64mc.Proof.Bytecode.IsValidEncoding

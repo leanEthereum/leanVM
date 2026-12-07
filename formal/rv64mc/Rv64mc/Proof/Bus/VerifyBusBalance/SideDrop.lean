@@ -1,7 +1,7 @@
 /-
   Rv64mc.Proof.Bus.VerifyBusBalance.SideDrop
 
-  **Part B36's monomials' loop** (wave B2), labels 3285 to 3298: each term's monomial freed where its capacity is
+  **Part B36's monomials' loop**, labels 3285 to 3298: each term's monomial freed where its capacity is
   not zero (the cursor `x9` the term's address plus 8, `x19` the end); to label 3299 with the terms' buffer alone left
   to free. The product's registers (`PR`) are kept. The terms' buffer and the rest of the drop are `SideBuf`'s.
 

@@ -1,7 +1,7 @@
 /-
   Rv64mc.Proof.Bus.VerifyBusBalance.BfShareV
 
-  **One form of the forms replaced, and a heap call's writes** (wave B2, parts B33 and B34). `add_scaled` into
+  **One form of the forms replaced, and a heap call's writes** (parts B33 and B34). `add_scaled` into
   `forms[owner][side]` rewrites that form's header (inside its row's buffer) and its blocks: the `Vec<Vec<Form>>`
   then holds `List.modify owner (modify side)` of the forms, its blocks those with the form's swapped for the new
   ones, and its terms' capacities the same with the new capacity (`formVecs_modify`). A call under `ContractTH`

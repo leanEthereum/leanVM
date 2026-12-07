@@ -1,7 +1,7 @@
 /-
   Rv64mc.Proof.Bus.VerifyBusBalance.BlkGoals2
 
-  **Part B37's second run as `total_of_parts`' goal** (wave B2): `Vx.b37_sum`, `Vx.b37_push`, `Vx.b37_fsh`,
+  **Part B37's second run as `total_of_parts`' goal**: `Vx.b37_sum`, `Vx.b37_push`, `Vx.b37_fsh`,
   `Vx.b37_frc` and `Vx.b37_exit` composed instantiate `GoalB37b`.
 
   ## Main results

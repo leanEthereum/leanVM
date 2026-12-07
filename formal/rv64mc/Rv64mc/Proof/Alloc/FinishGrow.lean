@@ -198,7 +198,7 @@ theorem fgc_copied {m M : MachineState} {s q n : Nat} {x a b c : Word} (hc : Cop
   rw [getByte_setMem_ne (hnq _ le_rfl), getByte_setMem_ne (hnq _ (by omega)), getByte_setMem_ne (hnq _ (by omega))]
   exact hc k hk
 
--- measured 153k (`#count_heartbeats`, `Elab.async false`): the join's stores, the frame restored, the return
+-- the join's stores, the frame restored, the return
 set_option maxHeartbeats 250000 in
 set_option rv_sym.heap true in
 /-- **The join** (label 78, pc 157): `Ok` and the new block written to the result, the frame restored, the
@@ -408,7 +408,7 @@ theorem fgc_realloc {env : EnvH} {p : Lprog (Op Reg) Reg} {i need needM needD : 
     rw [hc5]
     exact hold k hk
 
--- measured 226k (`#count_heartbeats`, `Elab.async false`): the executor to the realloc's copy and the join, two
+-- the executor to the realloc's copy and the join, two
 -- calls, the overflow path
 set_option maxHeartbeats 350000 in
 set_option rv_sym.heap true in
@@ -588,7 +588,7 @@ theorem total {env : EnvH} {p : Lprog (Op Reg) Reg} {i need needM needD : Nat} {
       · rw [ex8]; omega
 
 open MachineChecked.RiscV.Lift Gen.Alloc.RawVec.RawVecInner in
-/-- **`finish_grow` of the faithful image is total**, from `memcpy`'s and `halt`'s contracts. -/
+/-- **`finish_grow` of the image is total**, from `memcpy`'s and `halt`'s contracts. -/
 theorem total_image (env : EnvH) {need needM : Nat} (hnM : 96 + needM ≤ need) (hnD : 176 ≤ need)
     (hM : MemcpyH env (liftProg Gen.fns) Gen.Idx.Memcpy needM)
     (hH : HaltH env (liftProg Gen.fns) Gen.Idx.VerifierRv64.Halt) :

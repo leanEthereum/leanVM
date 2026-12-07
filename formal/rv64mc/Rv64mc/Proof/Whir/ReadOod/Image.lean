@@ -1,7 +1,7 @@
 /-
   Rv64mc.Proof.Whir.ReadOod.Image
 
-  **`read_ood` at the faithful image**: its function in `liftProg Gen.fns` is the template at the image's link
+  **`read_ood` at the image**: its function in `liftProg Gen.fns` is the template at the image's link
   (`tmpl_eq`, `wf`), so `total` applies with every part proved and every callee at the image, at the frame's need
   `n = 1024 - 0x60`.
 
@@ -27,7 +27,7 @@ namespace Rv64mc.Proof.Whir.ReadOod
 open MachineChecked.RiscV.Lift
 open Rv64mc.Proof.Shared (KeccakFData ReadOodC)
 
-/-- **`read_ood` of the faithful image meets `ReadOodC`**, on the image's allocator, from `keccak_f`'s tables in the
+/-- **`read_ood` of the image meets `ReadOodC`**, on the image's allocator, from `keccak_f`'s tables in the
 static data and an 8-aligned stack limit, at every stack need from the generated `1024`. -/
 theorem total_image {env : EnvH} (hae : env.alloc = AllocEnv.image) (hdata : KeccakFData env)
     (hsl : env.stackLimit.toNat % 8 = 0) {need : Nat} (hn : Gen.Needs.Verifier.ReadOod ≤ need) :

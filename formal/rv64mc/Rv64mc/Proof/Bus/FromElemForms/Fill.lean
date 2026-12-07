@@ -1,7 +1,7 @@
 /-
   Rv64mc.Proof.Bus.FromElemForms.Fill
 
-  **`from_elem::<Vec<Form>>`'s empty rows** (wave B2), `k = 0`, labels 242 to 247: `n - 1` rows `{0, 8, 0}` (an empty
+  **`from_elem::<Vec<Form>>`'s empty rows**, `k = 0`, labels 242 to 247: `n - 1` rows `{0, 8, 0}` (an empty
   `Vec<Form>`, `Vec::new()`), by `Total.loop` on the rows left.
 
   ## Main results
@@ -15,7 +15,7 @@ import Rv64mc.Proof.Bus.BusLayout.Loop1
 namespace Rv64mc.Proof.Bus.FromElemForms
 
 open RiscvZkvm.Rv64 Lprog Lprog.RiscV Rv64mc.Heap Rv64mc.Heap.Llff Rv64mc.Proof.Heap Rv64mc.Proof.Shared
-open Rv64mc.Proof.Bus.Pending
+open Rv64mc.Proof.Bus.CalleeContracts
 open LeanVM.Protocol.Verifier
 open Rv64mc.Gen.Alloc.Vec.SpecFromElem.VecForm.AsSpecFromElem.FromElemGlobal (Link tmpl)
 

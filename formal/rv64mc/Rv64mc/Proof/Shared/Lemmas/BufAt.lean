@@ -1,9 +1,8 @@
 /-
   Rv64mc.Proof.Shared.Lemmas.BufAt
 
-  **A new block and the elements pushed into it** (wave F3, moved from `Field/Powers/Cut.lean` and
-  `Multilinear/StackOffsets/Cut.lean`): the block `(P, A)` returned by an inlined allocation, the ghost allocator with
-  it in use, and `E`s stored one after the other from `P`.
+  **A new block and the elements pushed into it** (for `powers` and `stack_offsets`): the block `(P, A)` returned by an
+  inlined allocation, the ghost allocator with it in use, and `E`s stored one after the other from `P`.
 
   ## Main definitions
 

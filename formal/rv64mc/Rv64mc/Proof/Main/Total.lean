@@ -1,11 +1,11 @@
 /-
   Rv64mc.Proof.Main.Total
 
-  **`main`'s contract from its parts** (`Rv64mc.Gen.Main`, `maps/main.md`): over any program holding `main`'s
-  template, on the image's allocator, from the frozen callees' contracts (`Callees`), the two static words `main`
-  loads and the budget facts the parts take (`MainFits`), `main` meets `MainC`. The entry's `HoldsTH` precondition
-  gives `Ok` (`fx_of_pre`), and the heads chain from the verdict back to the entry: `k577`, `k414`, `k400`, the
-  openings' head `k173`, `seg136`, `loop123`, `seg72`, `seg38`, `p1`.
+  **`main`'s contract from its parts** (`Rv64mc.Gen.Main`): over any program holding `main`'s template, on the image's
+  allocator, from the callees' contracts (`Callees`), the two static words `main` loads and the budget facts the parts
+  take (`MainFits`), `main` meets `MainC`. The entry's `HoldsTH` precondition gives `Ok` (`fx_of_pre`), and the heads
+  chain from the verdict back to the entry: `k577`, `k414`, `k400`, the openings' head `k173`, `seg136`, `loop123`,
+  `seg72`, `seg38`, `p1`.
 
   ## Main results
 

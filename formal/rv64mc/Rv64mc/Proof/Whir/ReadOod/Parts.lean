@@ -1,10 +1,10 @@
 /-
   Rv64mc.Proof.Whir.ReadOod.Parts
 
-  **`read_ood`'s parts as statements** (as `StackedOpening/Parts.lean`: each part a `def …Goal : Prop`, proved later
-  as a theorem of that type). Each goal runs from one cut predicate of `Cuts.lean` to the next, in continuation form:
-  from the cut's state at its pc, given a continuation from each cut it may reach, from `ReadOodC`'s return and from
-  its stop, the run is total. The executor's pc is twice the listing's label.
+  **`read_ood`'s parts as statements** (as `StackedOpening/Parts.lean`: each part a `def …Goal : Prop`, proved
+  elsewhere as a theorem of that type). Each goal runs from one cut predicate of `Cuts.lean` to the next, in
+  continuation form: from the cut's state at its pc, given a continuation from each cut it may reach, from `ReadOodC`'s
+  return and from its stop, the run is total. The executor's pc is twice the listing's label.
 
   | goal | from (label) | to (labels) |
   | --- | --- | --- |
@@ -69,7 +69,7 @@ abbrev AtV (p : Lprog (Op Reg) Reg) (i : Nat) (Q : State rvIsa → Prop) (ret to
   rvIsa.Total p stmtCtx (WinOk p) Q ⟨⟨i, pc, ret, top⟩ :: rest, r, M⟩
 
 /-- **The stop continuation** `ReadOodC` gives, its exact stop: `a0 = 2`, without `Room` at `readOodP vars` or at
-the panic (`readOodFail`). Its disjunct is `BoolVerdict`-only work (WFcommon rule 18): a part discharges it at each
+the panic (`readOodFail`). Its disjunct is `BoolVerdict`-only work: a part discharges it at each
 stop site by a named lemma, never inside the `Ok` path. -/
 def Stops (X : Ctx) (p : Lprog (Op Reg) Reg) (Q : State rvIsa → Prop) : Prop :=
   ∀ fr st r' m', r' .x10 = 2 ∧ (¬ Room X.env.alloc X.τ (readOodP X.vars) ∨ readOodFail X.vars X.t) →

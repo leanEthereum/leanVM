@@ -1,20 +1,18 @@
 /-
   Rv64mc.Final.Start
 
-  `_start` of the faithful image is total from a total contract of `main` over `EnvH` (`HoldsTH`), and the loaded
-  faithful image halts: the counterparts of `Start.totalPost` and `halts_of_main_post` (`Final/Complete.lean`).
+  `_start` of the image is total from a total contract of `main` over `EnvH` (`HoldsTH`), and the loaded image halts.
 
-  `Start.totalPostH`: over `_start`'s template (`Gen.Start.tmpl`, the same as the legacy image's), from `HoldsTH` of
-  `main` on the input `words` with postcondition `Post` and stopping set `Stop`, every run from `_start`'s entry ends
-  inside the program with `a0` in `V`, where `V` holds of `a0` wherever `main` returns (`hPV`) or may stop (`hSV`).
-  `MainPreH` reads only `a0` and memory, which `_start`'s sets of `gp`, `sp` and `ra` keep; `main`'s windows are the
-  ones at `sp = 0xbffffff0`.
+  `Start.totalPostH`: over `_start`'s template (`Gen.Start.tmpl`), from `HoldsTH` of `main` on the input `words` with
+  postcondition `Post` and stopping set `Stop`, every run from `_start`'s entry ends inside the program with `a0` in
+  `V`, where `V` holds of `a0` wherever `main` returns (`hPV`) or may stop (`hSV`). `MainPreH` reads only `a0` and
+  memory, which `_start`'s sets of `gp`, `sp` and `ra` keep; `main`'s windows are the ones at `sp = 0xbffffff0`.
 
   `halts_of_mainH`: from `Start.totalPostH`, `halts_of_lift` (`Final/Transfer.lean`) gives a halting run of the
-  statement's machine on the loaded faithful image (`Loaded image words`). The image's facts (its functions,
-  `_start` at the entry, `main` its callee) come from the kernel's checks (`Gen.wordsIn`, `Gen.entry_check`) and
-  the link step's (`Gen.Start.tmpl_eq`, `Gen.Start.wf`); what is left is about `env`: the static data in place
-  gives `env.Static`, the image's code gives `WindowsH`, and the stack fits.
+  statement's machine on the loaded image (`Loaded image words`). The image's facts (its functions, `_start` at the
+  entry, `main` its callee) come from the kernel's checks (`Gen.wordsIn`, `Gen.entry_check`) and the link step's
+  (`Gen.Start.tmpl_eq`, `Gen.Start.wf`); what is left is about `env`: the static data in place gives `env.Static`, the
+  image's code gives `WindowsH`, and the stack fits.
 
   ## Main results
 
@@ -81,7 +79,7 @@ theorem totalPostH (env : EnvH) (p : Lprog (Op Reg) Reg) (i : Nat) (L : Gen.Star
 
 end Start
 
-/-- **The faithful image's run on `words` ends with `a0` in `V`**, if `main` keeps a total contract over `env` on
+/-- **The image's run on `words` ends with `a0` in `V`**, if `main` keeps a total contract over `env` on
     `words` whose postcondition and stopping set fix `V` of `a0`, where the image's static data gives `env.Static`,
     its code gives the windows at `_start`'s stack top, and `main`'s stack fits below it. -/
 theorem halts_of_mainH {env : EnvH} {need : Nat} {words : List Word}

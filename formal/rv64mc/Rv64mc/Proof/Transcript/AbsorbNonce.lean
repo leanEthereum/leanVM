@@ -1,9 +1,8 @@
 /-
   Rv64mc.Proof.Transcript.AbsorbNonce
 
-  `Sponge::absorb_nonce` keeps its contract (`Spec.Transcript.AbsorbNonce.spec`), from the contracts of `absorb`
-  and `duplex`: the nonce absorbed with its tag, the state permuted, its first two lanes stored as the ground
-  challenge (`SpongeAt.setGround`) and its third returned.
+  Lane `2` of a sponge's state at the address `Sponge::absorb_nonce`'s code reads it (`lane2`), the challenge it
+  returns.
 -/
 
 import Rv64mc.Proof.Transcript.Common

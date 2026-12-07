@@ -2,7 +2,7 @@
   Rv64mc.Final.Transfer
 
   From total correctness at Lprog to a halting run of the statement's machine: the total
-  counterpart of `Bridge.lean` and machine-checked's `SafeN.of_lift`, in the other direction.
+  counterpart of machine-checked's `SafeN.of_lift`.
 
   `halts_of_total`: a state of the lifted program simulated by a machine state (machine-checked's
   `Sim`), total at Lprog under `stmtCtx` for the obligation `WinOk` and a `Q` that holds only at

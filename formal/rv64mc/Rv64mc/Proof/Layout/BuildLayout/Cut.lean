@@ -2,7 +2,7 @@
   Rv64mc.Proof.Layout.BuildLayout.Cut
 
   **The cut predicates of `verifier::layout::build_layout`** (`Rv64mc.Gen.Verifier.Layout.BuildLayout`, 1,448
-  instructions; `notes/maps/build_layout.md`, section "Cut plan"), in order from the entry, for the parts
+  instructions), in order from the entry, for the parts
   of `Parts.lean`. Label `N` is instruction `2 N` of the body. Each cut names, at its label, the frame (`Frame.BaseG`
   over `lay`: `sp`, the saves, `sret`, the bytecode's address and the heights' size in their slots below `0x20`), the
   slots fixed after the guards (`Fix`), the registers and slots the rest of the function reads, the ghost heap (the
@@ -20,12 +20,12 @@
   (`OF`, 1059), the offsets done (`FR`, 1076), the placements' loop head (`PL`, 1333), the placements done (`CW`,
   1376) and the epilogue (`CR`, 166, both results). The placements' `Err` exits (1211, 1387) and the niche check's
   (1386) are not cuts: under the guards every column has its placement (`Model.stackRust_spec`), so the parts close
-  those branches by contradiction (the map's "Err exits").
+  those branches by contradiction.
 
   ## Main definitions
 
   * `lgb`, `Guards`, `hts`, `fls`, `blk`, `bb`, `kap`, `nbk`, `bks`, `ofs`, `rsvCap`, `capAfter`, `vcap`, `pcap`
-  * `BufW`, `UEl`, `OEl`, `PEl`, `Km`, `lay`, `Fix`, `Hts`, `Tl`, `Vecs0`
+  * `BufW`, `UEl`, `OEl`, `PEl`, `Km`, `lay`, `Fix`, `Hts`, `Tl`, `Vecs`
   * `CEg`, `HH`, `CH`, `OT`, `UF`, `UC`, `UT`, `LF`, `LC`, `LT`, `CC`, `CX`, `KT`, `KD`, `FP`, `FS`, `BI`, `BK`,
     `SO`, `OF`, `FR`, `PL`, `CW`, `CR`
 -/

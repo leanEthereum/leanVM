@@ -1,7 +1,7 @@
 /-
   Rv64mc.Proof.Whir.LanesOfImage
 
-  **`lanes_of` at the faithful image** (`verify_whir::<verify_stacked_opening::{closure#1}>::{closure#0}`): its
+  **`lanes_of` at the image** (`verify_whir::<verify_stacked_opening::{closure#1}>::{closure#0}`): its
   function in `liftProg fns` is the template at the image's link (`tmpl_eq`, `wf`), whose two `ALLOCATOR` references
   are at `0xa0002008`, so `total` applies with `allocate_first_fit`'s and `halt`'s proved contracts at the image.
   No hypothesis but the image's allocator.
@@ -21,7 +21,7 @@ namespace Rv64mc.Proof.Whir.LanesOf
 
 open MachineChecked.RiscV.Lift
 
-/-- **`lanes_of` of the faithful image meets `LanesOfC`**, on the image's allocator, at every stack of at least its
+/-- **`lanes_of` of the image meets `LanesOfC`**, on the image's allocator, at every stack of at least its
 generated need. -/
 theorem total_image {env : EnvH} (hae : env.alloc = AllocEnv.image) {need : Nat}
     (hneed : Gen.Needs.Verifier.Whir.VerifyWhirVerifyStackedOpeningClosure1.Closure0 ≤ need) :

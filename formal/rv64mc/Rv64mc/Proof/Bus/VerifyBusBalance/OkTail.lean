@@ -1,7 +1,7 @@
 /-
   Rv64mc.Proof.Bus.VerifyBusBalance.OkTail
 
-  **Part B39 of `verify_bus_balance`** (wave B2), labels 3448 to 3491: from `OkOut`, `memory`, the tree values and
+  **Part B39 of `verify_bus_balance`**, labels 3448 to 3491: from `OkOut`, `memory`, the tree values and
   the weights freed (one inlined `deallocate` each, skipped at capacity `0`), the three `BusLayout`s
   dropped (`drop_glue::<BusLayout>`, count, pull, push), then the epilogue at 254 (`Ret`, part B4's) with
   `VerifyBusBalancePost`'s `Ok` arm.

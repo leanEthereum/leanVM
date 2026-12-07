@@ -1,7 +1,7 @@
 /-
   Rv64mc.Proof.Layout.Flushes.Closure3Image
 
-  `flushes_keccak`'s closure 3's total contract at the faithful image: its function in `liftProg fns` is the template
+  `flushes_keccak`'s closure 3's total contract at the image: its function in `liftProg fns` is the template
   at the image's link (`tmpl_eq`, `wf`), whose two `ALLOCATOR` addresses are `0xa0002008`, so `total` applies with
   the proved contracts at the image of `col` and `prod` (`Col.total_image`, `Prod.total_image`, given the two words
   of the static data `E::pow`'s image needs), `add_scaled` (`AddScaled.total_image`), `deallocate` and
@@ -25,7 +25,7 @@ namespace Rv64mc.Proof.Layout.Closure3
 
 open MachineChecked.RiscV.Lift Rv64mc.Proof.Shared.Contracts
 
-/-- **Closure 3 of the faithful image is total** (`Closure3C`), on the image's allocator, given the two words of the
+/-- **Closure 3 of the image is total** (`Closure3C`), on the image's allocator, given the two words of the
 static data `E::pow`'s image needs, for every `need` at least its generated stack need. -/
 theorem total_image (env : EnvH) (hae : env.alloc = AllocEnv.image) {need : Nat}
     (hn : Gen.Needs.Verifier.Layout.FlushesKeccak.Closure3 ≤ need)

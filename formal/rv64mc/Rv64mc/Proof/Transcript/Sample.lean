@@ -2,9 +2,9 @@
   Rv64mc.Proof.Transcript.Sample
 
   **`verifier::transcript::Transcript::sample` keeps its contract** (`SampleC`, `Shared/Contracts/Transcript.lean`)
-  on any program holding its faithful template (19 instructions at `0x80011084`, a frame of 16 bytes), from
+  on any program holding its template (19 instructions at `0x80011084`, a frame of 16 bytes), from
   `Sponge::duplex`'s (`DuplexC`). The ground challenge's tag is cleared on both paths; with a ground challenge it is
-  returned, without one the sponge is permuted and its first two lanes returned. The legacy `Proof/Transcript/Sample`'s
+  returned, without one the sponge is permuted and its first two lanes returned. `SampleLemmas.lean`'s
   Env-free lemmas (`ground_tag`, `sample_some`, `sample_none`, `with_none`, `challenge_at`) and `SpongeAt.clearGround`
   are reused.
 

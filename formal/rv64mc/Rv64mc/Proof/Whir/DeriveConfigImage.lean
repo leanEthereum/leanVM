@@ -1,11 +1,11 @@
 /-
   Rv64mc.Proof.Whir.DeriveConfigImage
 
-  **`derive_config` of the faithful image meets `DeriveConfigC`** (`total_image`), from the image's allocator, the
-  static data it reads (`DeriveConfig.data`: `WHIR_QUERIES`' 120 words at `0xa0001928` and its 46 slices, as the
-  image holds them, in `env.data`, which `WhirConfigAtH` asks of the returned `queries`' words) and `memcpy`'s contract (`MemcpyGH`, which the allocator's grows
-  use). The allocator's contracts come from `Alloc.alloc_image_m` (`grow_one` for `RawVec<usize>` is the `(8, 8)`
-  template, `RawVecK`), `halt`'s from `Alloc.Halt.halt_image`.
+  **`derive_config` of the image meets `DeriveConfigC`** (`total_image`), from the image's allocator, the static data it
+  reads (`DeriveConfig.data`: `WHIR_QUERIES`' 120 words at `0xa0001928` and its 46 slices, as the image holds them, in
+  `env.data`, which `WhirConfigAtH` asks of the returned `queries`' words) and `memcpy`'s contract (`MemcpyGH`, which
+  the allocator's grows use). The allocator's contracts come from `Alloc.alloc_image_m` (`grow_one` for `RawVec<usize>`
+  is the `(8, 8)` template, `RawVecK`), `halt`'s from `Alloc.Halt.halt_image`.
 
   ## Main results
 
@@ -21,7 +21,7 @@ namespace Rv64mc.Proof.Whir.DeriveConfig
 open MachineChecked.RiscV.Lift
 open Rv64mc.Proof.BytecodeNew (MemcpyGH memcpyH_of_G)
 
-/-- **`derive_config` of the faithful image** at every stack of at least `208` bytes above the allocator's grows'
+/-- **`derive_config` of the image** at every stack of at least `208` bytes above the allocator's grows'
 (`max 224 (144 + needG)`, `memcpy` at `needG`); `Gen.Needs.Verifier.Whir.DeriveConfig` is `208 + 224`. -/
 theorem total_image {env : EnvH} (hae : env.alloc = AllocEnv.image) (hdata : ∀ q ∈ data, q ∈ env.data) {needG : Nat}
     (hcpyG : MemcpyGH env (liftProg Gen.fns) Gen.Idx.Memcpy needG) {need : Nat}

@@ -1,7 +1,7 @@
 /-
   Rv64mc.Proof.Bus.VerifyBusBalance.SideSel
 
-  **Part B32 of `verify_bus_balance`, what its runs carry** (wave B2), labels 2797 to 2869: from `SInv k`, side `k`'s
+  **Part B32 of `verify_bus_balance`, what its runs carry**, labels 2797 to 2869: from `SInv k`, side `k`'s
   record read, the framework's selectors (`SelectorsC`), the tables' selectors, the shifted fingerprints
   (`ShiftedC`), and `dot`. Each run ends after a call; its state is `SInv`'s at the part's entry (`Gs.h`, at `mC`)
   and a memory agreeing with it off the frame words the part writes (`Wr32`), with the new vectors.

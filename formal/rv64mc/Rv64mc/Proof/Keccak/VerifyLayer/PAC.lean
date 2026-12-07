@@ -1,11 +1,11 @@
 /-
   Rv64mc.Proof.Keccak.VerifyLayer.PAC
 
-  **V-AC of `verify_layer`** (`GAC`, labels 1589 to 1657): `beta = sample()` (T's `SampleC` on the transcript's
-  sponge, carried back to the transcript by T's announced `TranscriptAtH.of_sponge`, `TrSpongeT`), the 25 lane
+  **V-AC of `verify_layer`** (`GAC`, labels 1589 to 1657): `beta = sample()` (`SampleC` on the transcript's
+  sponge, carried back to the transcript by `TranscriptAtH.of_sponge`, `TrSpongeT`), the 25 lane
   weights (closure 4), the next weights (closure 5, `from_iter`), the new value `t[0] + beta (t[1] + beta t[2])` by
   two `E::mul`s, `linear_transpose` into the result's slot, and the result's claim; the composed run equation of
-  `Model.verifyLayerRust` that label 1658 carries. The transcript is kept by T's announced `TranscriptAtH.keep`
+  `Model.verifyLayerRust` that label 1658 carries. The transcript is kept by `TranscriptAtH.keep`
   (`TrKeepT`).
 
   The part is cut after each callee: `A1592` (`sample`'s return), `A1603` (closure 4's), `A1613` (closure 5's),
@@ -30,7 +30,7 @@ import Rv64mc.Proof.Keccak.VerifyLayer.PAAx
 namespace Rv64mc.Proof.Keccak.VerifyLayer
 
 open RiscvZkvm.Rv64 Lprog Lprog.RiscV LeanVM.Parameters LeanVM.Protocol.Verifier Rv64mc.Heap Rv64mc.Heap.Llff
-open Rv64mc.Proof.Shared Rv64mc.Proof.Keccak.Pending Rv64mc.Proof.Heap
+open Rv64mc.Proof.Shared Rv64mc.Proof.Keccak.CalleeContracts Rv64mc.Proof.Heap
 open Rv64mc.Spec.Transcript (SpongeAt)
 open Rv64mc.Spec.Keccak.LaneWeights (laneWeights)
 
@@ -464,8 +464,8 @@ theorem ac2 (hTK : TrKeepT) : ∀ V L need r M, Ok V L need → A1603 V r M →
   · left; have := sl_toNat hO (off := 616) (by decide); simp only [Gen.Layouts.Vec.byteSize]
     constructor <;> omega
   · rw [show V.sp + 1112#64 + 8#64 = V.sp + 1120#64 by rw [BitVec.add_assoc, BitVec.ofNat_add_ofNat], g1120]
-    simpa only [EVecAtH, PVecAtH, VecAtH, Gen.Layouts.Vec.cap, Gen.Layouts.Vec.ptr, Gen.Layouts.Vec.len, BitVec.add_zero]
-      using hEZ4
+    simpa only [EVecAtH, PVecAtH, VecAtH, Gen.Layouts.Vec.cap, Gen.Layouts.Vec.ptr, Gen.Layouts.Vec.len,
+      BitVec.add_zero] using hEZ4
   · intro b hb
     exact List.mem_append_left _ (List.mem_append_left _ (List.mem_append_right _ hb))
   · rw [eqKernelRust_length (xs := lp.take 6) (by rw [List.length_take, hll]; decide), List.length_take, hll]
@@ -1031,7 +1031,8 @@ theorem ac4 (hTK : TrKeepT) : ∀ V L need r M, Ok V L need → A1634 V r M →
       (Tactic.rf_get_x23 ..) (Tactic.rf_get_x24 ..) (Tactic.rf_get_x25 ..) (Tactic.rf_get_x26 ..))
     all_goals simp only [updReg_apply, reduceCtorEq, ite_false, Tactic.rf]
 
-/-- **V-AC** (`GAC`, labels 1589 to 1657), from T's announced `TranscriptAtH.keep` and `TranscriptAtH.of_sponge`. -/
+/-- **V-AC** (`GAC`, labels 1589 to 1657), from `TranscriptAtH.keep` (`TrKeepT`) and
+`TranscriptAtH.of_sponge` (`TrSpongeT`). -/
 theorem gAC_of (hTK : TrKeepT) (hTS : TrSpongeT) : GAC := fun V L need r M hO hC hk =>
   ac1a hTS V L need r M hO hC fun r1 M1 h1 => ac1b hTK V L need r1 M1 hO h1 fun r2 M2 h2 =>
     ac2 hTK V L need r2 M2 hO h2 fun r3 M3 h3 => ac3 hTK V L need r3 M3 hO h3 fun r4 M4 h4 =>

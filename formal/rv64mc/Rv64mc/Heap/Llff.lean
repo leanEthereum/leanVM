@@ -2,10 +2,10 @@
   Rv64mc.Heap.Llff
 
   An exact model of `linked_list_allocator` 0.10.6's `HoleList` and `Heap` (`src/hole.rs`, `src/lib.rs`), with one
-  exception (below), and of the guest's global allocator over it (`campaign/faithful/guest-prototype/src/heap.rs`,
-  feature `llff`). Pure: addresses and sizes are `Nat`, the hole list is a `List Hole` in list order, and where the
-  source writes a `Hole` header (`size`, `next`) into the heap the model keeps the header as a list element
-  (`HolesAt` relates the two). A failed `assert!` of the source is `none`.
+  exception (below), and of the guest's global allocator over it (`GlobalAlloc for Heap` in `guest/src/main.rs`). Pure:
+  addresses and sizes are `Nat`, the hole list is a `List Hole` in list order, and where the source writes a `Hole`
+  header (`size`, `next`) into the heap the model keeps the header as a list element (`HolesAt` relates the two). A
+  failed `assert!` of the source is `none`.
 
   Each definition names the source function it transcribes. The model leaves out what the guest never reaches:
   `HoleList::new`'s alignment of an unaligned bottom (the guest's heap is `0x20000000..0x78000000`), `extend` and
@@ -14,9 +14,9 @@
 
   **The exception**: `HoleList.deallocate` of a block at `bottom + 8` in front of the first hole. There 0.10.6's
   `try_insert_back` merges the node down to `bottom` but returns the cursor at the unmerged block, and the code merges
-  on from a node the model does not have (`Rv64mcFaithful/Proof/Alloc/DeallocateCex.lean`). No block in use starts
-  there (`Canon.addr_ne`), so the model is exact on every state a canonical heap reaches; the corrected contract of
-  `deallocate` (`DeallocateDefs.DeallocSpecTC`) excludes that pointer.
+  on from a node the model does not have. No block in use starts there (`Canon.addr_ne`), so the model is exact on every
+  state a canonical heap reaches; the guarded contract of `deallocate` (`DeallocateDefs.DeallocSpecTC`) excludes that
+  pointer.
 
   ## Main definitions
 
@@ -27,8 +27,8 @@
   * `LHeap.init`, `LHeap.alloc`, `LHeap.dealloc` (`Heap::init`, `Heap::allocate_first_fit`, `Heap::deallocate`); the
     guest's `galloc`, `gdealloc`, `grealloc` (`GlobalAlloc`'s `alloc`, `dealloc` and default `realloc`)
   * `topOf`: the end of the highest block in use, read off the holes
-  * `HolesAt`: the hole list's headers in memory (used by `Rv64mc.Heap.Frame.AllocAt`; F2 proves the image's
-    `allocate_first_fit` and `deallocate` take it to the model's result)
+  * `HolesAt`: the hole list's headers in memory (used by `Rv64mc.Heap.Frame.AllocAt`; `Proof/Alloc` proves the
+    image's `allocate_first_fit` and `deallocate` take it to the model's result)
 -/
 
 import Mathlib.Data.List.Basic

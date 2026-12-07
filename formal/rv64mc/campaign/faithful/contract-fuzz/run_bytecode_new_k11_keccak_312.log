@@ -1,3 +1,0 @@
-new 6 seed 312 kmax 11 [('abort (no Room, model none)', 2), ('err', 1), ('ok room', 3)] 112s
-  largest block returned: m=11119 nonzero words, d=2259 groups
-  k=11 cases=3 bound=6033648 max-peak-above-tau=653176 min-slack=5380472 (89.2% of the bound) max-run=40.7s

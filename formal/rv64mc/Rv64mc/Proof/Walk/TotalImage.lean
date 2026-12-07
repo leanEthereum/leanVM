@@ -1,11 +1,11 @@
 /-
   Rv64mc.Proof.Walk.TotalImage
 
-  **`verifier::walk` of the faithful image meets `WalkC`**: `total` (`Walk/Total.lean`) at the image's link
-  (`tmpl_eq`, `wf`, `ALLOCATOR` and `ALLOCATOR_1` at `0xa0002008`), every frozen callee of `Callees` discharged by its
-  image theorem at its generated stack need, which fits below `walk`'s frame (`0x620 + n ≤ 36272`).
+  **`verifier::walk` of the image meets `WalkC`**: `total` (`Walk/Total.lean`) at the image's link (`tmpl_eq`, `wf`,
+  `ALLOCATOR` and `ALLOCATOR_1` at `0xa0002008`), every callee of `Callees` discharged by its image theorem at its
+  generated stack need, which fits below `walk`'s frame (`0x620 + n ≤ 36272`).
 
-  The two helpers no other track owns, the tables' fold (`FoldTablesC`) and the public claims' `Zip::next`
+  The two helpers no other module proves, the tables' fold (`FoldTablesC`) and the public claims' `Zip::next`
   (`ZipNextC`), enter `total_image_of` as hypotheses at their generated need `0`. `total_image` discharges them by
   `Walk/Helpers/Fold.lean`'s and `Walk/Helpers/ZipNext.lean`'s image theorems; the fold's `N_CONSTRAINTS` words are
   `hdN`, the same words `table_sumcheck` reads (`foldData`).
@@ -60,7 +60,7 @@ open Rv64mc.Proof.Walk.Helpers (ZipNextC FoldTablesC)
 open Gen.Verifier.Layout.BuildLayout (d_c8_14ca7de5_words d_c96_da3654e1_words
   d_c48_a47cc263_words d_c32_26fb1651_words d_c32_20f51232_words d_c32_f1efd351_words d_c216_55964384_words)
 
-/-- **The callees of the faithful image at their contracts**, each at its generated need, within `walk`'s frame at
+/-- **The callees of the image at their contracts**, each at its generated need, within `walk`'s frame at
 every `need` from `walk`'s generated one, given the tables' fold and the public claims' `Zip::next` at the image. The
 environment facts are the callees' image theorems' (see `total_image_of`). -/
 theorem callees_image_of (env : EnvH) (hae : env.alloc = AllocEnv.image) (hdata : KeccakFData env)
@@ -137,7 +137,7 @@ theorem callees_image_of (env : EnvH) (hae : env.alloc = AllocEnv.image) (hdata 
       panicBoundsCheck := Runtime.Panics.panicBoundsCheck_image env 0
       halt := Alloc.Halt.halt_image env }
 
-/-- **`walk` of the faithful image meets `WalkC`**, for every `need` at least its generated need, from environment
+/-- **`walk` of the image meets `WalkC`**, for every `need` at least its generated need, from environment
 facts and the two helpers' image contracts. The hypotheses, by where they come from:
 
 * `hae`: the image's allocator (every allocating callee).
@@ -194,7 +194,7 @@ theorem foldData {env : EnvH}
   have h := hdN k (by simp [Gen.Verifier.Bus.TableSumcheck.d_c48_401b839e_words]; omega)
   interval_cases k <;> exact h
 
-/-- **`verifier::walk` of the faithful image meets `WalkC`** from environment facts only: `total_image_of` with the
+/-- **`verifier::walk` of the image meets `WalkC`** from environment facts only: `total_image_of` with the
 two helpers' image theorems (`Helpers.Fold.total_image` over `foldData`, `Helpers.ZipNext.total_image`). The
 hypotheses are `total_image_of`'s without `hfold` and `hnext`. -/
 theorem total_image (env : EnvH) (hae : env.alloc = AllocEnv.image) (hdata : KeccakFData env)

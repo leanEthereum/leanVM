@@ -1,12 +1,22 @@
 /-
   Rv64mc.Proof.Keccak.LinearTransposeArith
 
-  `linear_transpose::<E>` keeps its contract (`Spec.Keccak.LinearTranspose.spec`). Its frame holds `g` (1600 `E`s
-  at `top - 30792`) and the column sums (320 `E`s at `top - 5192`), and the result's header at `top - 72`. Three
-  loops: `g`'s fill (`loop1`, by lane and bit, the tables `KECCAK_PI` and `KECCAK_RHO` read at the lane), the
-  column sums (`loop2`, `columns[j % 320] += g[j]`, the index by a multiplication), and the result (`loop3`, the
-  rows `(x + 1) % 5` and `(x + 4) % 5` by a multiplication and masks). Each loop lemma ends at a continuation, the
-  next segment's.
+  Arithmetic and model values for the proof of `linear_transpose::<E>`, whose frame holds `g` (1600
+  `E`s), the column sums (320 `E`s) and the result's header, filled by three loops: `g`'s fill (by lane and bit, the
+  tables `Model.keccakPiRust` and `Model.keccakRhoRust` read at the lane), the column sums (`columns[j % 320] +=
+  g[j]`, the index by a multiplication) and the result (the rows `(x + 1) % 5` and `(x + 4) % 5` by a multiplication
+  and masks).
+
+  ## Main definitions
+
+  * `gF`, `colsF`, `outE`
+
+  ## Main results
+
+  * `mulhu_eval`, `div320`, `div5`, `cols_addr`, `xval`: the loops' index arithmetic
+  * `colsF_succ`, `outE_limbs`: the column sums and the result
+  * `rho_lt`, `pi_lt`, `sext32`: the tables
+  * `getMem_eq_zero`: a zeroed doubleword
 -/
 
 import Rv64mc.Spec.Runtime.Mem
@@ -18,7 +28,6 @@ import Rv64mc.Tactic.Sym
 namespace Rv64mc.Proof.Keccak.LinearTranspose
 
 open RiscvZkvm.Rv64 Lprog Lprog.RiscV LeanVM.Parameters
-
 
 /-! ## Arithmetic -/
 
@@ -121,7 +130,8 @@ def outE (ws : List E) (k : Nat) : E :=
 
 /-- The limbs of position `j` of the result, from `g` and the two column sums the code reads, in its order. -/
 theorem outE_limbs (ws : List E) {j : Nat} {a b : Nat}
-    (ha : a / 16 = 64 * ((j / 64 % 5 + 1) % 5) + j % 64) (hb : b / 16 = 64 * ((j / 64 % 5 + 4) % 5) + (j % 64 + 1) % 64) :
+    (ha : a / 16 = 64 * ((j / 64 % 5 + 1) % 5) + j % 64)
+    (hb : b / 16 = 64 * ((j / 64 % 5 + 4) % 5) + (j % 64 + 1) % 64) :
     ((colsF ws 1600 (a / 16)).1 ^^^ (gF ws j).1 ^^^ (colsF ws 1600 (b / 16)).1) = (Model.limbs (outE ws j)).1 ∧
       ((colsF ws 1600 (a / 16)).2 ^^^ (gF ws j).2 ^^^ (colsF ws 1600 (b / 16)).2) = (Model.limbs (outE ws j)).2 := by
   have hl : (Model.transposeG ws).length = 1600 := Model.transposeG_length_eq ws
@@ -132,50 +142,6 @@ theorem outE_limbs (ws : List E) {j : Nat} {a b : Nat}
   rw [hc, ← Model.eAdd_eq, ← Model.eAdd_eq]
   simp only [Model.eAdd]
   exact ⟨by rw [BitVec.xor_comm ((Model.limbs _).1)], by rw [BitVec.xor_comm ((Model.limbs _).2)]⟩
-
-set_option hygiene false in
-/-- One position of the result's loop after its last stop: the three column reads normalized and read, the stores
-    made the next position's, and the head or the exit. -/
-macro "lt_close3" : tactic => `(tactic| first
-  | exact absurd (by rw [succ_ofNat, show j + 1 = 1600 by omega]) hc
-  | (
-  rw [colA_eq]
-  first | rw [colB0_eq] | rw [colB_eq]
-  simp (disch := omega) only [PairsAt.get0 hinv_25, PairsAt.get1 hinv_25, (hinv_24 _ hjl).1, (hinv_24 _ hjl).2]
-  rw [(outE_limbs ws (by omega) (by omega)).1, (outE_limbs ws (by omega) (by omega)).2]
-  have hm := loop3_mem htop hjl ⟨hinv_22, hinv_23, hinv_24, hinv_25, hinv_26, hinv_27, hinv_28, hinv_29, hinv_30, hinv_31, hinv_32⟩
-  first
-  | (apply ih (j + 1) _ _ (by omega)
-     obtain ⟨m1, m2, m3, m4, m5, m6, m7, m8, m9, m10, m11⟩ := hm
-     rv_close
-     all_goals first | exact succ_ofNat _ | exact step_ptr _ _ | with_reducible assumption)
-  | (have e : j + 1 = 1600 := (ofNat_inj (by omega) (by omega)).1 ((succ_ofNat j).symm.trans hc)
-     rw [e] at hm
-     obtain ⟨m1, m2, m3, m4, m5, m6, m7, m8, m9, m10, m11⟩ := hm
-     apply hfin
-     rv_close
-     all_goals first | exact hc | with_reducible assumption)))
-
-/-! The masks and row offsets of the result's loop for each `x = j / 64 % 5`, closed words. -/
-
-set_option hygiene false in
-/-- One pass of the result's loop from its head: `x = j / 64 % 5` by cases, each to the next head or the exit. -/
-macro "lt_iter3" : tactic => `(tactic| (
-  have hjl : j < 1600 := by omega
-  rv_intro hinv
-  rv_sym hp stop [314, 332]
-  · rw [xval hjl] at hc ⊢
-    have hx : j / 64 % 5 = 0 := by rw [ofNat_inj (by omega) (by decide)] at hc; exact hc
-    rw [hx]
-    rv_sym hp stop [314, 332]
-    rv_sym hp stop [314, 332]
-    all_goals (rw [maskA0]; lt_close3)
-  · rw [xval hjl] at hc ⊢
-    have hx : j / 64 % 5 = 1 ∨ j / 64 % 5 = 2 ∨ j / 64 % 5 = 3 ∨ j / 64 % 5 = 4 := by
-      rw [ofNat_inj (by omega) (by decide)] at hc; omega
-    rcases hx with hx | hx | hx | hx <;> rw [hx] <;> rv_sym hp stop [314, 332]
-    all_goals (first | rw [maskA1, rowB1] | rw [maskA2, rowB2] | rw [maskA3, rowB3] | rw [maskA4, rowB4])
-    all_goals lt_close3))
 
 /-! ## The tables -/
 
@@ -217,70 +183,5 @@ theorem getMem_eq_zero {M : MachineState} {a : Word} (ha : a.toNat % 8 = 0) (ha'
   simp only [BitVec.getLsbD_zero]
   rw [show i = i / 8 * 8 + i % 8 by omega]
   simpa [Nat.mod_lt _ (show 8 > 0 by decide)] using this
-
-set_option hygiene false in
-/-- One bit of `g`'s fill from the inner head: the read from `w`, the two stores, and the inner head again, the
-    outer head and on to the inner one, or the column sums' head after `memset`. -/
-macro "lt_iter1" : tactic => `(tactic| (
-  have hlane : lane < 25 := by omega
-  have hkn : 64 * lane + z < 1600 := by omega
-  rv_intro hinv
-  obtain ⟨f1, f2, f3, f4, f5⟩ := loop1_mem htop hkn hst hinv_13 hinv_14 hinv_24
-  have := top.isLt
-  have hg := load_g hinv_13 hnx hx hl hlen hlane hz
-  rv_sym hp stop [154] with [hL] using [hms, hpb]
-  all_goals (try rw [idx_eq (pi_lt lane hlane)] at *)
-  all_goals (try rw [hg.1, hg.2] at *)
-  all_goals first
-    | with_reducible exact f4
-    | with_reducible exact f5
-    | (rw [colsBase_toNat (by omega)]; simp only [BitVec.toNat_ofNat]; omega)
-    | (have hz1 : z + 1 < 64 := by rw [dec_ofNat hz, ofNat_inj (by omega) (by omega)] at hc; omega
-       first
-       | (exfalso; omega)
-       | (apply ih lane (z + 1) _ _ (by omega) hz1
-          rv_close
-          all_goals
-            first
-            | with_reducible exact f1
-            | with_reducible exact f2
-            | (rw [← Nat.add_assoc]; exact f3)
-            | rw [succ_ofNat2]
-            | rw [dec_ofNat hz]
-            | rw [step_ptr2]))
-    | (have hl1 : lane + 1 < 25 := by rw [ofNat_inj (by omega) (by omega)] at hc; omega
-       have hz63 : z = 63 := by rw [dec_ofNat hz, ofNat_inj (by omega) (by omega)] at hc_2; omega
-       first
-       | (exfalso; omega)
-       | (rv_sym hp stop [78] with [hL] using [hms, hpb]
-          rw [pi_load hpi f4 hl1, rho_load hrho f4 hl1]
-          apply ih (lane + 1) 0 _ _ (by omega) (by omega)
-          rv_close
-          all_goals
-            first
-            | with_reducible exact f2
-            | rw [succ_ofNat]
-            | (rw [lane_ptr]; done)
-            | (rw [lane_ptr']; done)
-            | rfl
-            | (rw [show 64 * (lane + 1) + 0 = 64 * lane + z + 1 by omega]; exact f3)))
-    | (have hl24 : lane = 24 := by rw [ofNat_inj (by omega) (by omega)] at hc; omega
-       have hz63 : z = 63 := by rw [dec_ofNat hz, ofNat_inj (by omega) (by omega)] at hc_2; omega
-       first
-       | (exfalso; omega)
-       | (obtain ⟨g1, g2, g3, g4⟩ := memset_cols (ws := ws) htop htal f1 f2
-            (by rw [show (1600 : Nat) = 64 * lane + z + 1 by omega]; exact f3) hret2_14
-            (fun b hb => by
-              simp only [Spec.Runtime.CopyOut, Spec.Runtime.DwordsOf, Lprog.updReg_apply, Tactic.rf,
-                reduceCtorEq, ite_false] at hb
-              rw [alignToDword_self hcal, hcal] at hb
-              exact hb)
-            (fun k hk => (hret2_17 k (by simpa using hk)).trans (by decide))
-          apply hl2
-          refine ⟨⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, g1, g2⟩, ?_, ?_, ?_, ?_, ?_, ?_, ?_, g3, g4⟩
-          all_goals rv_close
-          · exact start_ofs top 18446744073709546424
-          · exact start_ofs8 top 18446744073709546424
-          · exact start_ofs8 top 18446744073709520824))))
 
 end Rv64mc.Proof.Keccak.LinearTranspose

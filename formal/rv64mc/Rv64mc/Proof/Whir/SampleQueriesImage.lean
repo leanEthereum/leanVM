@@ -1,7 +1,7 @@
 /-
   Rv64mc.Proof.Whir.SampleQueriesImage
 
-  **`sample_queries` at the faithful image**: its function in `liftProg fns` is the template at the image's link
+  **`sample_queries` at the image**: its function in `liftProg fns` is the template at the image's link
   (`tmpl_eq`, `wf`), whose `ALLOCATOR` is at `0xa0002008` and whose de Bruijn multiplier and table are at
   `0xa00003d0` and `0xa0000643`; `total` applies with `allocate_first_fit`'s, `halt`'s and `capacity_overflow`'s
   proved contracts at the image. The hypotheses: the image's allocator, the multiplier's word and the table's nine
@@ -22,7 +22,7 @@ namespace Rv64mc.Proof.Whir.SampleQueries
 
 open MachineChecked.RiscV.Lift
 
-/-- **`sample_queries` of the faithful image meets `SampleQueriesC`**, on the image's allocator with the de Bruijn
+/-- **`sample_queries` of the image meets `SampleQueriesC`**, on the image's allocator with the de Bruijn
 multiplier and table in the static data, from `Sponge::duplex`'s contract, at every stack of at least its generated
 need. -/
 theorem total_image {env : EnvH} (hae : env.alloc = AllocEnv.image)

@@ -2,7 +2,7 @@
   Rv64mc.Proof.Hash.KeccakF
 
   **`verifier::hash::keccak_f` keeps its contract** (`KeccakFC`, `KeccakF/Defs.lean`) on any program holding its
-  faithful template at a link `L` whose three tables (the round constants, the `π` lane order, the `ρ` rotations)
+  template at a link `L` whose three tables (the round constants, the `π` lane order, the `ρ` rotations)
   hold their words in the static data, from `memcpy`'s and `memset`'s contracts (`MemcpyGH`, `MemsetGH`), with
   `640` bytes of frame above the more either needs. The prologue and `memcpy` of the round constants
   (`Entry.entry_call`), the lanes loaded (`Entry.entry_load`), the `24` rounds (`Loop.loop_ok`), the epilogue
@@ -10,7 +10,7 @@
 
   `memcpy`'s precondition asks the round constants' doublewords below the stack limit, rounded up to a doubleword;
   the static data gives their last word below its end, below the stack limit. The two meet where the stack limit is
-  8-aligned (`hsl`), an environment fact the frozen statement lacks.
+  8-aligned (`hsl`), an environment fact `KeccakFC` does not state.
 
   ## Main results
 

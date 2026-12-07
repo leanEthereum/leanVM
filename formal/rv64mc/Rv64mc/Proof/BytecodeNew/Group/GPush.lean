@@ -203,7 +203,7 @@ theorem push_gmem {env : EnvH} {sp res base bp : Word} {ws : List Word} {ib : Na
         exact (hcan.hole_live hg (b := ⟨q.toNat, S⟩) (by simp)).not_mem hgm hm'
       · have := hcan.hole g hg; simp only [Hole.Mem, Hole.stop] at hgm this; rw [e144] at hgm; omega
 
--- measured 984k (`#count_heartbeats`, `Elab.async false`): one executor run, the new group's four stores
+-- one executor run, the new group's four stores
 set_option maxHeartbeats 1500000 in
 set_option rv_sym.heap true in
 /-- **The new group's push** (labels 508 to 517): from `PushSt` to the loop's head with `GSt (t + 1)`, or, after the
@@ -501,7 +501,7 @@ theorem rep_gmem {env : EnvH} {sp res base bp : Word} {ws : List Word} {ib : Nat
       · have hm' : (⟨q.toNat, S⟩ : Hole).Mem y.toNat := by simp only [Hole.Mem, Hole.stop]; omega
         exact (hcan.hole_live hg (b := ⟨q.toNat, S⟩) (by simp)).not_mem hgm hm'
 
--- measured 233k (`#count_heartbeats`, `Elab.async false`): `rep_gmem` and the groups' step; the pair is `x`, not
+-- `rep_gmem` and the groups' step; the pair is `x`, not
 -- `(sortedPairs _)[t]`, whose bound proof is costly to elaborate in each term that names it
 set_option maxHeartbeats 350000 in
 /-- **The position's push's two exits** (labels 535, 536): from the run's final registers and memory, `GSt (t + 1)`

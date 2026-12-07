@@ -1,20 +1,20 @@
 /-
   Rv64mc.Heap.Ghost
 
-  The ghost lemmas the machine proofs need beside `Frame.lean`'s (review F1, round 2: R2-1 and R2-5).
+  The ghost lemmas the machine proofs need beside `Frame.lean`'s.
 
-  **Provenance** (R2-1). `HeapPost.trans` asks, of every block the second call owns, that it be the caller's own or
-  new since the caller's entry (`b ∈ own ∨ b ∉ live`). A buffer a callee returns satisfies it only if the callee's
-  `spec` says so, so every contract that returns or regrows a buffer states that the buffer is fresh or recycled
-  (`b ∉ live ∨ b ∈ own`, in the callee's `live` and `own`). The clause is closed under composition (`PostRel.fresh`:
-  a block absent after a call and present before it was owned). `ghost_alloc_fresh` exports it for one allocation,
-  `ghost_realloc` for `realloc`.
+  **Provenance.** `HeapPost.trans` asks, of every block the second call owns, that it be the caller's own or new since
+  the caller's entry (`b ∈ own ∨ b ∉ live`). A buffer a callee returns satisfies it only if the callee's `spec` says so,
+  so every contract that returns or regrows a buffer states that the buffer is fresh or recycled (`b ∉ live ∨ b ∈ own`,
+  in the callee's `live` and `own`). The clause is closed under composition (`PostRel.fresh`: a block absent after a
+  call and present before it was owned). `ghost_alloc_fresh` exports it for one allocation, `ghost_realloc` for
+  `realloc`.
 
   **Monotonicity.** `PostRel.refl` (a call that changes nothing), `PostRel.mono` (a larger `own` or `D`), and
   `PostRel.of_subset` (a callee's `PostRel` at its own, smaller `own`, kept inside the caller's `spec`).
 
-  **The raw size** (R2-5). Rust frees a block with its layout's size, `alignSize` of which is the block's size;
-  `LHeap.dealloc` aligns it, so freeing with either is the same step (`dealloc_raw`).
+  **The raw size.** Rust frees a block with its layout's size, `alignSize` of which is the block's size; `LHeap.dealloc`
+  aligns it, so freeing with either is the same step (`dealloc_raw`).
 
   ## Main results
 

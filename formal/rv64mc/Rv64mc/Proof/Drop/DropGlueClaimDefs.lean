@@ -1,9 +1,9 @@
 /-
   Rv64mc.Proof.Drop.DropGlueClaimDefs
 
-  The contract of `drop_glue::<keccak::Claim>` on the faithful image (`Rv64mc.Gen.Core.Ptr.DropGlueClaim`, 45
-  instructions, its only callee `HoleList::deallocate`), over the heap framework, shape `consume` (`WFcommon.md`
-  section 2): it frees the three buffers a `keccak::Claim` owns and nothing else.
+  The contract of `drop_glue::<keccak::Claim>` on the image (`Rv64mc.Gen.Core.Ptr.DropGlueClaim`, 45 instructions, its
+  only callee `HoleList::deallocate`), over the heap framework, shape `consume`: it frees the three buffers a
+  `keccak::Claim` owns and nothing else.
 
   **The value** is `Shared/Repr/Keccak.lean`'s `KeccakClaimAtH m a c bs`: the claim `c` at `a`, owning exactly the
   blocks `bs` (each nonempty `Vec<E>`'s buffer, in the order of the fields `mu`, `point`, `weights`, the order the

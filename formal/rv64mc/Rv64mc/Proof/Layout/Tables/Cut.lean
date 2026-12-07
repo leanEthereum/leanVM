@@ -1,26 +1,25 @@
 /-
   Rv64mc.Proof.Layout.Tables.Cut
 
-  **The cut predicates of `verifier::layout::tables`** (`Rv64mc.Gen.Verifier.Layout.Tables`, 2,823 instructions;
-  `notes/maps/tables.md`), frozen in order from the entry, for wave L4's parts. Each cut names, at its
+  **The cut predicates of `verifier::layout::tables`** (`Rv64mc.Gen.Verifier.Layout.Tables`, 2,823 instructions),
+  in order from the entry, for the parts of `Parts.lean`. Each cut names, at its
   label, the frame's `sp` and saves, `sret`'s slot, the callee-saved registers the rest of the function reads, the
   frame slots it reads, the ghost heap (the entry's live set and the blocks of the values built so far, each value's
   representation at its place, `Shared/Repr/Layout.lean`), and the Model's value built so far, a prefix of
   `Model.tablesRust`'s computation.
 
-  Frozen here: the entry (`TablesPre`, under `Fx`), `C60` (after label 59), `C152`, `C203`, the side loop's head
+  The cuts: the entry (`TablesPre`, under `Fx`), `C60` (after label 59), `C152`, `C203`, the side loop's head
   `HS` (label 340), the cell loop's head `HC` (label 369), a cell's end `HD` (label 366), the cuts inside a cell
   (`CV` at 410, `CA0` at 955, `CC0` at 1036, `CC1` at 574 and 859, `CM0` at 681, `CM1` at 738, `CM2` at 806, `HV`
   at 1093), the loops' exit `CX` (label 1166) and `KECCAK`'s table built, `CP` (label 1292); then `CF` (1386, both
   `flushes_arith`), `CS1` (1430), `CS2` (1564, `SET` built), `CD0` (1647, 1756, 1864: `store[0]`'s sum), `CD1`
   (1937), `CD2` (2076, 2148, 2200: `DEREF`'s flushes beside `store`), `CD5` (2303, `DEREF` built), `CJ1` (2357),
-  `CJ2` (2458), `CJ3` (2538), `CJ4` (2627), `CJ5` (2686, every table built) and the return `CR` (2820). Where these
-  differ from the map's section 6, `maps/tables.md` section 9 says why. `TablesPre` is `TablesC`'s
-  (`Shared/Contracts/Layout.lean`).
+  `CJ2` (2458), `CJ3` (2538), `CJ4` (2627), `CJ5` (2686, every table built) and the return `CR` (2820). `TablesPre` is
+  `TablesC`'s (`Shared/Contracts/Layout.lean`).
 
   Every cut takes `D`, the bound on the ends of the blocks built since the entry and on the allocator's top, as an
   argument: the composition instantiates it with what the run has charged (every allocation `alignSize`d, the frees
-  not credited), which needs the peaks of `Flushes::state_derived`, `bytecode` and `counted` (track L2's contracts).
+  not credited), which needs the peaks of `Flushes::state_derived`, `bytecode` and `counted` (`Flushes/Defs.lean`).
 
   ## Main definitions
 

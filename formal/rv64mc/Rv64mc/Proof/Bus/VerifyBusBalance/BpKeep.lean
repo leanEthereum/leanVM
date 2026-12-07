@@ -1,7 +1,7 @@
 /-
   Rv64mc.Proof.Bus.VerifyBusBalance.BpKeep
 
-  **What part B27's tail needs** (wave B2): `bytecode_point = [bytecode_low, slot_point].concat()` (labels 2403 to
+  **What part B27's tail needs**: `bytecode_point = [bytecode_low, slot_point].concat()` (labels 2403 to
   2414) reads two slices of heap buffers and writes only its result slot at `sp + 0x350` and the slices' records at
   `sp + 0x3c0`; every field of `Bs` but the heap survives, and the heap grows by the result's block.
 

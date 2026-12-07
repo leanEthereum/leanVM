@@ -1,14 +1,12 @@
 /-
   Rv64mc.Proof.MainW.Bytes
 
-  The decoder's values as `main` stores them: the bytecode's words read back from its `K`s (`toBitVec_map_ofBitVec`),
-  a scalar's limbs (`limbs_scalarOf`), and a digest's bytes (`digestAt_digestOf`, and `digestAt_of_words` in the form
-  of `Input::digest`'s post, `InputDigestPostS`: byte `k` of the result is byte `k % 8` of the word `k / 8` past the
-  reader).
+  The decoder's values as `main` stores them: the bytecode's words read back from its `K`s (`toBitVec_map_ofBitVec`)
+  and a digest's bytes (`digestAt_digestOf`: byte `k` is byte `k % 8` of word `k / 8`).
 
   ## Main results
 
-  * `toBitVec_map_ofBitVec`, `limbs_scalarOf`, `digestAt_digestOf`, `digestAt_of_words`
+  * `toBitVec_map_ofBitVec`, `digestBits_digestOf`, `digestAt_digestOf`
 -/
 
 import Rv64mc.Model.Extra.MainDecode

@@ -1,7 +1,7 @@
 /-
   Rv64mc.Proof.Whir.RingWeight.RingWeight
 
-  **`RingWeight::evaluate` keeps its contract** (`RingEvalC`, `Contract.lean`) on any program holding its faithful
+  **`RingWeight::evaluate` keeps its contract** (`RingEvalC`, `Contract.lean`) on any program holding its
   template, from the parts' goals (`Parts.lean`), the template's Link facts and its callees' contracts. `run` composes
   the parts from the entry: P0, then the coefficients by induction on the coefficients left (`coefs`), each one's
   inner loop by induction on the coordinates left (`inner`, P1 to P7), then PX and PR; or, for the empty point, the

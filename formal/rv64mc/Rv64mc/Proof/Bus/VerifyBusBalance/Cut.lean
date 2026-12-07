@@ -1,13 +1,12 @@
 /-
   Rv64mc.Proof.Bus.VerifyBusBalance.Cut
 
-  **The cut predicates of `verify_bus_balance`** (wave B2): the bus grind, the weights and `beta`, the GKR's
+  **The cut predicates of `verify_bus_balance`**: the bus grind, the weights and `beta`, the GKR's
   entry, its loop head and its exit, then the parts after the GKR to the result. Label `N` is the instruction at
   `0x80019220 + 4N`. Throughout, `R0` and `m0` are the entry's registers and memory, `live0` its live set;
   `sp = R0 .x2 - 0x5d0` is the function's stack pointer, `res`, `la`, `ta` the entry's `a0`, `a1`, `a2`.
-  Each cut is a structure whose fields are the conjuncts the Python twin
-  (`campaign/faithful/contract-fuzz/contracts/bus_b2_cuts.py`, `CUTS`) checks one by one, in the same order and
-  under the same names. The Model's values at a cut are the structure's parameters, pinned by its `model` field.
+  Each cut is a structure whose fields are its conjuncts. The Model's values at a cut are the structure's
+  parameters, pinned by its `model` field.
 
   **The write set** (`VW`): the stack below the entry's `sp` (the callee-saved area included, which `Saved` pins),
   the allocator's static, the heap outside the entry's blocks, the slot and the transcript. Every cut carries `Fr`:
@@ -28,7 +27,7 @@
   `ClaimCall` (2241, 2273), `ScCall` (2328), `EvalCall` (2452), `FwCall` (2698, 2716), `FormsCall` (2747), `SelCall`
   (2829, 2840), `ShCall` (2851), `AsCoord` (3003), and the boundaries `AsForm` (3014) and `EvCall` (3253), which end
   their parts and so carry the block loop's state. The inlined transcript steps of the parts between
-  them use T's `Shared/Lemmas/TranscriptStep.lean` (`7bdf1dd6e7`, not yet on this branch; an open dependency on T3):
+  them use `Shared/Lemmas/TranscriptStep.lean`:
   the projections `TranscriptAtH.ground_cases`, `.lane`, `.slot`, `.count`, `.streamLen`; `nextScalar_cursor`,
   `nextScalar_duplex`, `nextScalar_noDuplex`, `nextScalar_push`, `nextScalar_exhausted`; `TranscriptAtH.sample_take`,
   `.take_none`, `.sample_squeeze` and `Model.samples_snoc`; `of_inside`, `setCursor`, `push`, `clearGround`,
@@ -62,7 +61,7 @@ import Rv64mc.Proof.Bus.Shifted.Defs
 
 namespace Rv64mc.Proof.Bus.VerifyBusBalance
 
-open RiscvZkvm.Rv64 Lprog Lprog.RiscV Rv64mc.Heap Rv64mc.Heap.Llff Rv64mc.Proof.Shared Rv64mc.Proof.Bus.Pending
+open RiscvZkvm.Rv64 Lprog Lprog.RiscV Rv64mc.Heap Rv64mc.Heap.Llff Rv64mc.Proof.Shared Rv64mc.Proof.Bus.CalleeContracts
 open LeanVM.Parameters LeanVM.Protocol.Verifier
 open Rv64mc.Proof.Bus.BusLayout (busLayoutP)
 open Rv64mc.Proof.Bytecode.Evaluate (evaluateP EvaluatePre EvaluateFail)
@@ -530,8 +529,8 @@ structure GkrConsts : Prop where
 /-- **`GInv`, label 686**: the loop's head at layer `L > 0` with `vs` (at `x13`, three, capacity `x10`) and
 `pt` (at `sp + 0x120`, capacity `sp + 0xc0` equal to its length, also in `x8`), at `ti`: a head of the Model's
 loop from `Gkr0`'s. The transcript in `x9`; the pull and count pointers at `sp + 0x98`, `sp + 0x90`. Its part's
-transcript steps use T's `TranscriptStep` lemmas (`nextScalar_cursor`, `nextScalar_push`,
-`TranscriptAtH.sample_take`, `.sample_squeeze`, `Model.samples_snoc`; open dependency on T3). -/
+transcript steps use the `TranscriptStep` lemmas (`nextScalar_cursor`, `nextScalar_push`,
+`TranscriptAtH.sample_take`, `.sample_squeeze`, `Model.samples_snoc`). -/
 structure GInv (bL wb : List Hole) (w : List E) (b sh ct : E) (tc : Model.TState) (L : Nat) (vs pt : List E)
     (ti : Model.TState) : Prop where
   fr : Fr env live0 R0 m0 regs m
@@ -921,7 +920,7 @@ def layerErrRest (lbl : Nat) (regs : Reg → Word) (M : MachineState) (sp : Word
 
 /-- **`ErrL`, labels 2355, 2461, 2482, 2603** (`lbl`): a GKR layer's `Err`; `ALLOC + 8` at `sp + 0x150` (every
 free's `a0`); at 2603 and 2482 the first child's buffer also in `x14` (2609 frees it); at 2482 a later child's
-`next_scalars` error word in `x19`, `StreamExhausted` (`NextScalarsC`'s `Err` post, review R3-3: the tests at 829
+`next_scalars` error word in `x19`, `StreamExhausted` (`NextScalarsC`'s `Err` post: the tests at 829
 and 921 of that word against `2^64 - 1` take the `Err` exit; 2603 also joins the `GkrLayer` exit, so its error word
 at `sp + 0x148` is either); the discriminant a `VerifierError` variant where it is a word here (`x16` at 2355, the
 sumcheck's; `sp + 0x148` at 2603); the layouts, the weights and the layer's blocks (`layerErrRest`) left; at 2482
@@ -944,7 +943,7 @@ structure ErrL (bc : Model.BytecodeRust) (lbl : Nat) (bL wb : List Hole) (w : Li
 loop over the other two), the child's evaluations `mle` at `(x11, x12)` and `y` at `(x13, x14)`, `2 ^ |y|` of them
 (each child is `next_scalars(2^step)`, `y` is `samples(step)`: so `multilinear_eval`'s length checks pass, and its
 `Err` exits 2540 and 2551 are dead). The result (`ResultE`) at `sp + 0x3c0`, on this frame, apart from each nonempty
-input, in the form of track F's coming `MultilinearEvalEPre` conjuncts, which the cut then discharges; the rest of that
+input, in the form of `MultilinearEvalEPre`'s conjuncts, which the cut then discharges; the rest of that
 `Pre` comes from `GInv`'s heap and window facts. -/
 structure MlCall (mle pt : List E) : Prop where
   fr : Fr env live0 R0 m0 regs m
@@ -1308,7 +1307,7 @@ structure LoopAt (l : Model.LayoutRust) (k n : Nat) (S : SideVals) (sw : List E)
     m.getMem (spOf R0 + 0xe0#64) = m.getMem (spOf R0 + BitVec.ofNat 64 (0x3d0 + 80 * k))
   sw_end : m.getMem (spOf R0 + 0x110#64) = m.getMem (spOf R0 + 0x120#64) + 1#64
 
-/-- The block loop's own blocks: the side loop's, side `k`'s fingerprints (record `k`'s buffer, now shifted in
+/-- The block loop's own blocks: the side loop's, side `k`'s fingerprints (record `k`'s buffer, shifted in
 place), the two selector buffers (capacities `sp + 0x4d8`, `sp + 0x4f0`), the shifted fingerprints (`sp + 0xd0`,
 capacity `sp + 0x508`). -/
 def loopOwn (bL wb bp bm bk bb : List Hole) (bfs : List (List Hole)) (bfm bt : List Hole) (k : Nat)

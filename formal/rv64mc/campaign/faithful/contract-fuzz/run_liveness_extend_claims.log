@@ -1,8 +1,0 @@
-$ python3 -I campaign/faithful/contract-fuzz/liveness.py Rv64mc/GenF/Tmpl/Alloc/Vec/VecTStackWeightEE/ExtendDesugaredFilterMapH564fde45.lean 17 33 47 58 66 86
-liveness of Rv64mc/GenF/Tmpl/Alloc/Vec/VecTStackWeightEE/ExtendDesugaredFilterMapH564fde45.lean (100 instructions, 100 labels); escaped frame slots (entry-sp offsets): [-160, -152, -80]
-label 17: regs x2/sp x8/s0 x9/s1 x13/a3 x14/a4 x15/a5 x16/a6 x17/a7 x19/s3 x20/s4 x21/s5 x22/s6 x23/s7 x24/s8 x25/s9 x26/s10 x27/s11; frame slots (sp + off, bytes) sp+96:8* sp+104:8* sp+112:8* sp+120:8* sp+128:8* sp+136:8* sp+144:8* sp+152:8*
-label 33: regs x2/sp x8/s0 x9/s1 x11/a1 x12/a2 x13/a3 x14/a4 x15/a5 x16/a6 x17/a7 x19/s3 x20/s4 x21/s5 x23/s7 x24/s8 x25/s9 x26/s10 x27/s11; frame slots (sp + off, bytes) sp+96:8* sp+104:8* sp+112:8* sp+120:8* sp+128:8* sp+136:8* sp+144:8* sp+152:8*
-label 47: regs x2/sp x8/s0 x9/s1 x10/a0 x15/a5 x16/a6 x17/a7 x18/s2 x19/s3 x20/s4 x21/s5 x22/s6 x23/s7 x24/s8 x25/s9 x26/s10 x27/s11; frame slots (sp + off, bytes) sp+96:8* sp+104:8* sp+112:8* sp+120:8* sp+128:8* sp+136:8* sp+144:8* sp+152:8*
-label 58: regs x2/sp x8/s0 x9/s1 x13/a3 x14/a4 x15/a5 x16/a6 x17/a7 x18/s2 x19/s3 x20/s4 x21/s5 x22/s6 x23/s7 x24/s8 x25/s9 x26/s10 x27/s11; frame slots (sp + off, bytes) sp+96:8* sp+104:8* sp+112:8* sp+120:8* sp+128:8* sp+136:8* sp+144:8* sp+152:8*
-label 66: regs x2/sp x8/s0 x9/s1 x13/a3 x14/a4 x15/a5 x16/a6 x17/a7 x18/s2 x19/s3 x20/s4 x21/s5 x22/s6 x23/s7 x24/s8 x25/s9 x26/s10 x27/s11; frame slots (sp + off, bytes) sp+96:8* sp+104:8* sp+112:8* sp+120:8* sp+128:8* sp+136:8* sp+144:8* sp+152:8*
-label 86: regs x2/sp x10/a0 x11/a1 x23/s7 x24/s8 x25/s9 x26/s10 x27/s11; frame slots (sp + off, bytes) sp+96:8* sp+104:8* sp+112:8* sp+120:8* sp+128:8* sp+136:8* sp+144:8* sp+152:8*

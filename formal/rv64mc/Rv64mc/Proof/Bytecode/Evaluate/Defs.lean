@@ -1,25 +1,24 @@
 /-
   Rv64mc.Proof.Bytecode.Evaluate.Defs
 
-  **The contract of `Bytecode::evaluate(&self, point) -> Result<E, VerifierError>`** (wave B2, frozen for B3), the
-  Model's `evaluateRust` (legacy `Spec/Bytecode/Evaluate.lean`). Its arguments: the result's slot (`a0`, 24 bytes,
-  `Gen.Layouts.ResultE`), the bytecode (`a1`, `BytecodeAtH`, P1's), the point's pointer and length (`a2`, `a3`). It
-  checks the size first (`point.len() < 64` and `len = 2^point.len()`, else `Err(MultilinearSize)` with nothing
-  allocated); then calls `eq_kernel` (F's `EqKernelC`) on the low `min(len, 14)` coordinates and on the rest, sums each
-  block's members against the low table (`clmul`, F's `ClmulC`, for the word products), weighs the blocks by the high
-  table, writes `Ok`, then frees both tables. Scoped: it frees what it allocates and nothing it is given.
+  **The contract of `Bytecode::evaluate(&self, point) -> Result<E, VerifierError>`**, the Model's `evaluateRust`
+  (`Model/Bytecode.lean`). Its arguments: the result's slot (`a0`, 24 bytes, `Gen.Layouts.ResultE`), the bytecode (`a1`,
+  `BytecodeAtH`), the point's pointer and length (`a2`, `a3`). It checks the size first (`point.len() < 64` and
+  `len = 2^point.len()`, else `Err(MultilinearSize)` with nothing allocated); then calls `eq_kernel` (`EqKernelC`) on
+  the low `min(len, 14)` coordinates and on the rest, sums each block's members against the low table (`clmul`,
+  `ClmulC`, for the word products), weighs the blocks by the high table, writes `Ok`, then frees both tables. Scoped: it
+  frees what it allocates and nothing it is given.
 
   **Its panic.** `low_weights[i]` is bounds-checked: a position at or past the low table's `2^min(n, 14)` entries,
   in a block the zip with the high table reaches, panics, where the Model's `getD` falls back (`EvaluateFail`; a
   bytecode `Bytecode::new` built has none, which the caller shows from its Model). The stop is `ScopedXTH`'s.
 
-  **`Pre`.** The slot 8-aligned, in a window, on the caller's stack or in a block in use (`SlotH`, F's; `Ok` is
-  stored before both tables are freed, harmless: a free writes only inside its block). The bytecode's 64-byte
-  header readable across the allocations (`ReadAtH`: `verify_bus_balance` passes `layout.bytecode`), `BytecodeAtH`
-  owning `bbs`, each block in use and 8-aligned (its words and positions are read with aligned loads), its `len`
-  below `2^64` (`BytecodeAtH` gives only the word `len mod 2^64`, which the size check compares; `Bytecode::new`'s
-  `len` is its word count, `newRust_len_lt`). The point a slice (`ESliceH`) kept by the call (`KeptH`), as
-  `EqKernelC` asks.
+  **`Pre`.** The slot 8-aligned, in a window, on the caller's stack or in a block in use (`SlotH`; `Ok` is stored before
+  both tables are freed, harmless: a free writes only inside its block). The bytecode's 64-byte header readable across
+  the allocations (`ReadAtH`: `verify_bus_balance` passes `layout.bytecode`), `BytecodeAtH` owning `bbs`, each block in
+  use and 8-aligned (its words and positions are read with aligned loads), its `len` below `2^64` (`BytecodeAtH` gives
+  only the word `len mod 2^64`, which the size check compares; `Bytecode::new`'s `len` is its word count,
+  `newRust_len_lt`). The point a slice (`ESliceH`) kept by the call (`KeptH`), as `EqKernelC` asks.
 
   **`Post`.** No panic, and the Model's `Result` at the slot (`ResultEAt`); the live set as it was (`ScopedXTH`).
 
@@ -28,7 +27,7 @@
   * `lowLog`, `evaluateP`, `EvaluatePre`, `EvaluateFail`, `EvaluatePost`, `EvaluateC`
 -/
 
-import Rv64mc.Proof.Bus.Pending
+import Rv64mc.Proof.Bus.CalleeContracts
 import Rv64mc.Proof.Shared.Repr.Bus
 import Rv64mc.Proof.Shared.Repr.Result
 import Rv64mc.Proof.BytecodeNew.Cut
@@ -36,7 +35,7 @@ import Rv64mc.Model.Bytecode
 
 namespace Rv64mc.Proof.Bytecode.Evaluate
 
-open RiscvZkvm.Rv64 Lprog Lprog.RiscV Rv64mc.Heap Rv64mc.Heap.Llff Rv64mc.Proof.Shared Rv64mc.Proof.Bus.Pending
+open RiscvZkvm.Rv64 Lprog Lprog.RiscV Rv64mc.Heap Rv64mc.Heap.Llff Rv64mc.Proof.Shared Rv64mc.Proof.Bus.CalleeContracts
 open Rv64mc.Proof.Shared.Contracts (ESliceH)
 open Rv64mc.Proof.BytecodeNew (BytecodeAtH)
 open LeanVM.Parameters
@@ -74,7 +73,7 @@ def EvaluatePost (bc : Model.BytecodeRust) (pt : List E) (_live : List Hole) (_�
   ¬ EvaluateFail bc pt ∧ Spec.Transcript.ResultEAt m' (regs .x10) (Model.evaluateRust bc pt) ∧
     (Model.evaluateRust bc pt = none → ErrWordOk m' (regs .x10 + BitVec.ofNat 64 Gen.Layouts.ResultE.Err.f0))
 
-/-- **The exact-stop scoped contract of `Bytecode::evaluate`** (owner B2/B3). -/
+/-- **The exact-stop scoped contract of `Bytecode::evaluate`**. -/
 def EvaluateC (env : EnvH) (p : Lprog (Op Reg) Reg) (i need : Nat) : Prop :=
   ∀ bc bbs pt, ScopedXTH env p i need (EvaluatePre env bc bbs pt) (EvaluatePost bc pt)
     (SlotOut Gen.Layouts.ResultE.byteSize) (fun _ _ => evaluateP bc pt.length)

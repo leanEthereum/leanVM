@@ -1,7 +1,7 @@
 /-
   Rv64mc.Proof.Bus.TryMap.Z
 
-  **`try_map` with closure 1, from label 78 (pc 156) to the return** (wave B1b): an empty `memory_low`, so no copy: the
+  **`try_map` with closure 1, from label 78 (pc 156) to the return**: an empty `memory_low`, so no copy: the
   second column's bounds check (its panic is `TryMapFail`), its value, the two claims' twelve stores (empty points at
   the dangling pointer `8`) and the return.
 -/

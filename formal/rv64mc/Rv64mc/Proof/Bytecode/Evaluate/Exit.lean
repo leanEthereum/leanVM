@@ -348,8 +348,9 @@ theorem epi {env : EnvH} {p : Lprog (Op Reg) Reg} {i : Nat} {L : Link} {Q : Stat
 theorem resOk_at {M : MachineState} {a : Word} {v : E} (h : ResOk M a v) :
     Spec.Transcript.ResultEAt M a (some v) := by
   obtain ⟨h0, h8, h16⟩ := h
-  simp only [Spec.Transcript.ResultEAt, Gen.Layouts.ResultE.tagOffset, Gen.Layouts.ResultE.Ok.tag, Gen.Layouts.ResultE.Ok.f0,
-    EAt, Gen.Layouts.E.c0, Gen.Layouts.E.c1, BitVec.add_zero, BitVec.add_assoc, BitVec.reduceAdd]
+  simp only [Spec.Transcript.ResultEAt, Gen.Layouts.ResultE.tagOffset, Gen.Layouts.ResultE.Ok.tag,
+    Gen.Layouts.ResultE.Ok.f0, EAt, Gen.Layouts.E.c0, Gen.Layouts.E.c1, BitVec.add_zero, BitVec.add_assoc,
+    BitVec.reduceAdd]
   exact ⟨h0, h8, h16⟩
 
 set_option rv_sym.heap true in

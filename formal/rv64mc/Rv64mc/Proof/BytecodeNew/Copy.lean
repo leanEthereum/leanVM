@@ -81,7 +81,7 @@ theorem arrayAt_copy {m m' : MachineState} {P N : Word} {ps : List (Word × BitV
   exact Rv64mc.Proof.Bytecode.CountingSortPairsB.half_of_dword (by rw [toNat_add_ofNat (by omega)]; omega)
     (by rw [toNat_add_ofNat (by omega)]; omega) (dw _ (by omega) (by omega))
 
--- measured 235k (`#count_heartbeats`, `Elab.async false`): one executor run, the copy loop and two allocator calls
+-- one executor run, the copy loop and two allocator calls
 set_option maxHeartbeats 360000 in
 set_option rv_sym.heap true in
 /-- **A pass's copy** (labels 440 to 459), from the prefix sums' exit to the placement loop's head. -/

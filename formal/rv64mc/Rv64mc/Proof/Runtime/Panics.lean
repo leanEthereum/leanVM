@@ -1,8 +1,8 @@
 /-
   Rv64mc.Proof.Runtime.Panics
 
-  **The faithful image's 13 panic stubs abort** (`AbortsH`: from any state, never return, stop only with `a0 = 2`),
-  wave T1's family proof. Each stores its arguments in its frame (if any) and calls the next one down a chain that
+  **The image's 13 panic stubs abort** (`AbortsH`: from any state, never return, stop only with `a0 = 2`),
+  proved as a family. Each stores its arguments in its frame (if any) and calls the next one down a chain that
   ends in `halt` (`HaltH`, `AbortsH` at no stack) or in `panic_fmt` (`AbortsH`; both proved in `Alloc/Halt.lean`):
 
   * to `panic_fmt`: `panic`, `panic_bounds_check`, `slice_index_fail`, `unwrap_failed`, `assert_failed_inner`,

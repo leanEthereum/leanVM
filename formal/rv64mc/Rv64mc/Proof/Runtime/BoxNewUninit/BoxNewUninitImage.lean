@@ -1,7 +1,7 @@
 /-
   Rv64mc.Proof.Runtime.BoxNewUninit.BoxNewUninitImage
 
-  **`Box::<T>::new_uninit` of the faithful image meets `BoxNewUninitC`** (`total_image`), on the image's allocator;
+  **`Box::<T>::new_uninit` of the image meets `BoxNewUninitC`** (`total_image`), on the image's allocator;
   `allocate_first_fit` and `halt` are the image's.
 
   ## Main results
@@ -19,7 +19,7 @@ namespace Rv64mc.Proof.Runtime.BoxNewUninit
 
 open RiscvZkvm.Rv64 Lprog Lprog.RiscV MachineChecked.RiscV.Lift Rv64mc.Heap
 
-/-- **`Box::<T>::new_uninit` of the faithful image meets `BoxNewUninitC`**, on the image's allocator, for every
+/-- **`Box::<T>::new_uninit` of the image meets `BoxNewUninitC`**, on the image's allocator, for every
 `need` at least its 48 bytes. -/
 theorem total_image (env : EnvH) (hae : env.alloc = AllocEnv.image) {need : Nat}
     (hn : Gen.Needs.Alloc.Boxed.BoxNewUninit ≤ need) :

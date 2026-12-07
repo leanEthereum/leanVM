@@ -1,9 +1,9 @@
 /-
   Rv64mc.Proof.Bus.TableSumcheck.ModelR
 
-  **`table_sumcheck`'s Model, as its loops compute it**: `maxHeight` bounds every height; the rows' `mapM` one row at a time (`rowsK`), and `rowsFail` at
-  the first failing row; `tableSumcheckRust`'s run split at the sumcheck, the rows and the checked terminal; the
-  widths and constraint counts as the static tables give them.
+  **`table_sumcheck`'s Model, as its loops compute it**: `maxHeight` bounds every height; the rows' `mapM` one row at a
+  time (`rowsK`), and `rowsFail` at the first failing row; `tableSumcheckRust`'s run split at the sumcheck, the rows and
+  the checked terminal; the widths and constraint counts as the static tables give them.
 
   ## Main definitions
 

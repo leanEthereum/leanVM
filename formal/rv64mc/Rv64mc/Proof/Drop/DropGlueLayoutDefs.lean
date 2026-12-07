@@ -1,7 +1,7 @@
 /-
   Rv64mc.Proof.Drop.DropGlueLayoutDefs
 
-  The contract of `drop_glue::<Layout>` on the faithful image (`Rv64mc.Gen.Core.Ptr.DropGlueLayout`, 96
+  The contract of `drop_glue::<Layout>` on the image (`Rv64mc.Gen.Core.Ptr.DropGlueLayout`, 96
   instructions; callees `deallocate`, `drop_glue::<Vec<Vec<Form>>>`, `drop_glue::<Vec<BusBlock>>`), in `DropSpecT`'s
   shape (`DropGlueVecVecFormDefs.lean`): every block the `Layout` owns is owned by the call and freed, drift `0`, no
   stop. The bytecode it borrows is not dropped.

@@ -1,13 +1,8 @@
 /-
   Rv64mc.Spec.Keccak.LaneWeights
 
-  The contract of `core::array::try_from_fn` as the image has it: `verify_layer`'s
-  `std::array::from_fn(|lane| eq_lane[lane] + beta * (shifted(4) + beta * shifted(3)))`, the 25 lane weights of
-  `Model.nextWeightsRust` (`laneWeights`; `nextWeightsRust_eq` splits the model's step 5 at it). The array's slot
-  (`sret`, 400 bytes) in `a0`, `eq_lane` as a slice `(a1, a2)` (pointer, length), `beta`'s limbs in `a3`, `a4`. Where
-  it returns, the slot holds the weights; it panics where a lane or a shifted lane is past the slice (none is at the
-  image, whose `eq_lane` has 32 elements), so the contract asks nothing of the length. `eq_lane` is owned (below
-  `NEXT` or in a caller's frame): the prologue and the loop write the callee's own frame before reading it.
+  `verify_layer`'s `std::array::from_fn(|lane| eq_lane[lane] + beta * (shifted(4) + beta * shifted(3)))`, the 25 lane
+  weights of `Model.nextWeightsRust` (`laneWeights`), and the model's step 5 split at it (`nextWeightsRust_eq`).
 -/
 
 import Rv64mc.Core.Repr

@@ -1,7 +1,7 @@
 /-
   Rv64mc.Proof.Bus.VerifyBusBalance.BfShareK
 
-  **The block loop's shared state across a heap call** (wave B2, parts B33 and B34): `Core`'s pieces that a call
+  **The block loop's shared state across a heap call** (parts B33 and B34): `Core`'s pieces that a call
   under `ContractTH` keeps (`add_scaled` at 3003 and 3015), from its writes as a step's over the blocks in use it
   neither owns nor writes its `Out` into (`call_frame`), and the frame words of `wr ⊆ Wb`. The pieces that the call
   changes (the forms it writes into, the live set, the allocator, the top) are the caller's.

@@ -1,10 +1,10 @@
 /-
   Rv64mc.Proof.Walk.Parts
 
-  **The parts of `walk`'s proof as statements** (C1's discipline: each a `def G… : Prop`, proved later as a theorem
-  of that type), between the frozen cuts of `Walk/Cut.lean`, and **`TotalOfPartsGoal`**: `WalkC` from them. Each goal
-  is in the continuation form of `Layout/BuildLayout/Parts.lean`: from its cut, given that every cut it reaches is
-  total, its own label is total. Label `N` of the template is instruction `2 N` of its body (`At V (2 N)`).
+  **The parts of `walk`'s proof as statements** (each a `def G… : Prop`, proved in its own module as a theorem of that
+  type), between the cuts of `Walk/Cut.lean`, and **`TotalOfPartsGoal`**: `WalkC` from them. Each goal is in the
+  continuation form of `Layout/BuildLayout/Parts.lean`: from its cut, given that every cut it reaches is total, its own
+  label is total. Label `N` of the template is instruction `2 N` of its body (`At V (2 N)`).
 
   **The stop.** `WalkC` is a `ContractXTH`: a run stops (`a0 = 2`) only without `Room` for `walkP` above the entry's
   top or where `walkFail` holds. That one stop (`Stops`) is in `Ok`, so every part discharges its stop sites into it:
@@ -155,14 +155,13 @@ structure Fx (V : Ent) (L : Link) (need : Nat) : Prop where
   r0sp : V.R0 .x2 = V.top
   pre : WalkPre V.env V.bc V.pi V.pf V.bbs V.pbs V.live [] V.τ V.R0 V.m0
 
-/-- **The frozen callees' contracts** (`maps/walk.md` section 7), each at a stack need that fits below the frame
-(`0x620` bytes) within `need`: the allocator (`allocate_first_fit`, `deallocate`, `do_reserve_and_handle`, the two
-`grow_one`s), `memcpy`, `memset`, `keccak_f` (the inlined `Transcript::new`), `next_scalars`, `build_layout`,
-`read_ood`, `verify_bus_balance`, the tables' fold (closure 2), `grind_check`, `sample`, `powers`, `dot`,
-`table_sumcheck`, `from_elem`, the public claims' `Zip::next`, `Vec<E>::clone`, `multilinear_eval::<K>`,
-`verify_keccak`, `ring_switch`, `Box::new_uninit`, `extend_desugared`, `verify_stacked_opening`, the drops of the
-`Err` ladder and the end (`Vec<ColumnClaim>`, `Vec<Vec<Form>>`, `Layout`, `RingWeight`, the evaluations, the stack
-claims), the panics and `halt`. -/
+/-- **The callees' contracts**, each at a stack need that fits below the frame (`0x620` bytes) within `need`: the
+allocator (`allocate_first_fit`, `deallocate`, `do_reserve_and_handle`, the two `grow_one`s), `memcpy`, `memset`,
+`keccak_f` (the inlined `Transcript::new`), `next_scalars`, `build_layout`, `read_ood`, `verify_bus_balance`, the
+tables' fold (closure 2), `grind_check`, `sample`, `powers`, `dot`, `table_sumcheck`, `from_elem`, the public claims'
+`Zip::next`, `Vec<E>::clone`, `multilinear_eval::<K>`, `verify_keccak`, `ring_switch`, `Box::new_uninit`,
+`extend_desugared`, `verify_stacked_opening`, the drops of the `Err` ladder and the end (`Vec<ColumnClaim>`,
+`Vec<Vec<Form>>`, `Layout`, `RingWeight`, the evaluations, the stack claims), the panics and `halt`. -/
 structure Callees (env : EnvH) (p : Lprog (Op Reg) Reg) (L : Link) (need : Nat) : Prop where
   aff : AffSpecT env p L.allocateFirstFit.idx
   dealloc : ∃ n, DeallocSpecTC env p L.deallocate.idx n ∧ 0x620 + n ≤ need
@@ -204,7 +203,7 @@ structure Callees (env : EnvH) (p : Lprog (Op Reg) Reg) (L : Link) (need : Nat) 
   panicBoundsCheck : AbortsH env p L.panicBoundsCheck.idx 0
   halt : HaltH env p L.halt.idx
 
-/-- **What every part may use**: the run's fixed facts, the frozen callees, the entry's `HoldsTH` precondition, the
+/-- **What every part may use**: the run's fixed facts, the callees, the entry's `HoldsTH` precondition, the
 exact stop and the return continuation. -/
 structure Ok (V : Ent) (L : Link) (need : Nat) : Prop where
   fx : Fx V L need

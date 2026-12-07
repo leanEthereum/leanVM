@@ -1,7 +1,7 @@
 /-
   Rv64mc.Proof.Bus.VerifyBusBalance.GkrOut
 
-  **Part B23 of `verify_bus_balance`** (wave B2), labels 2071 to 2120 with 2379 to 2402, and the `Err` tail 2078 to
+  **Part B23 of `verify_bus_balance`**, labels 2071 to 2120 with 2379 to 2402, and the `Err` tail 2078 to
   2094: the GKR's exit.
 
   From `GkrOut` (2071) the code tests the point's capacity against `2^64 - 1` (never equal: the point has

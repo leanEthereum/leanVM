@@ -1,7 +1,7 @@
 /-
   Rv64mc.Proof.Bus.Selectors.Exit
 
-  **`from_iter` with closure 3: the loop's exit** (wave B2), labels 50 to 66: every selector written, the header
+  **`from_iter` with closure 3: the loop's exit**, labels 50 to 66: every selector written, the header
   stored, the saves restored, and `SelectorsPost` on return.
 
   ## Main results
@@ -14,7 +14,7 @@ import Rv64mc.Proof.Bus.Selectors.Basic
 namespace Rv64mc.Proof.Bus.Selectors
 
 open RiscvZkvm.Rv64 Lprog Lprog.RiscV Rv64mc.Heap Rv64mc.Heap.Llff Rv64mc.Proof.Heap Rv64mc.Proof.Shared
-open Rv64mc.Proof.Bus.Pending Rv64mc.Proof.Shared.Contracts
+open Rv64mc.Proof.Bus.CalleeContracts Rv64mc.Proof.Shared.Contracts
 open LeanVM.Parameters LeanVM.Protocol.Verifier
 open Rv64mc.Gen.Alloc.Vec.SpecFromIterNested.VecE.AsSpecFromIterNestedEMapH0a73a2e7.FromIter (Link tmpl)
 

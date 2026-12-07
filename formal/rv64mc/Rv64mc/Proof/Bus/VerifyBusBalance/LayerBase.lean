@@ -1,19 +1,19 @@
 /-
   Rv64mc.Proof.Bus.VerifyBusBalance.LayerBase
 
-  **What a GKR layer's parts keep** (wave B2, parts B10 to B13): the frame words every layer cut reads and no part of
+  **What a GKR layer's parts keep** (parts B10 to B13): the frame words every layer cut reads and no part of
   the layer's front writes (`LW`), the weights, the layouts, the values and the point (`LC`), kept across the layer's
-  writes (`LC.keep`): a callee's step, the other frame words below the saves (`FWL`), the sponge (`TaR`) and the
+  writes (`Vx.lc_keep`): a callee's step, the other frame words below the saves (`FWL`), the sponge (`TaS`) and the
   bytes of the cut's other blocks (`InB`).
 
   ## Main definitions
 
-  * `lwList`, `LW`, `FWL`, `TaR`, `InB`, `LC`
+  * `lwList`, `LW`, `FWL`, `TaS`, `InB`, `LC`
 
   ## Main results
 
   * `Vx.nw_own`: a byte of one of `LC`'s blocks is no write of the layer's
-  * `Vx.lw_keep`, `LC.keep`
+  * `Vx.lc_keep`, `Vx.lk_keep`
 -/
 
 import Rv64mc.Proof.Bus.VerifyBusBalance.Gkr0

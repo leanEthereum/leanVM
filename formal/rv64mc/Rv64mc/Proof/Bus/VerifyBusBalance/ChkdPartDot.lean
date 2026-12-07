@@ -1,7 +1,7 @@
 /-
   Rv64mc.Proof.Bus.VerifyBusBalance.ChkdPartDot
 
-  **Labels 2423 to 2435 of `verify_bus_balance`** (wave B2, part B28): from `K1`, `dot(kernel, weights)` (`DotC`)
+  **Labels 2423 to 2435 of `verify_bus_balance`** (part B28): from `K1`, `dot(kernel, weights)` (`DotC`)
   and its product with `bytecode_value` (`EMulC`), compared with the claim; to `K2` at 2436 where they agree, at 2516
   where they differ.
 

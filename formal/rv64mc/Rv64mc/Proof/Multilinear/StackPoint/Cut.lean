@@ -9,8 +9,7 @@
   into the block `P` of `alignSize (16 d)` bytes (`sel`, its first `k` limbs, `EqAbove/Cut.lean`), which the empty
   case does not allocate (its pointer is the dangling `8`).
 
-  The cut map, with the registers and slots `liveness.py` reports live there
-  (`campaign/faithful/contract-fuzz/run_liveness_stack_point.log`):
+  The cut map, with the registers and slots `scripts/liveness.py` reports live there:
 
   * label 27 (the allocation, `entryT`'s hypotheses): `sp`, `s1` (the allocator), `a0`, `a2`, `a3` (`sret`, the
     point), `a4` (`16 d`), `s2` (`d`), `s3` (`variables`), `s5` (`index`), `s9` to `s11`; dead on purpose: `a5` to
@@ -27,7 +26,7 @@
   * the saved slots `sp + 32` to `sp + 104` are `St`'s `pro` at every label. `s3` and `s5`, stated by `St` at every
     label, are live only up to label 27: stated beyond it on purpose (one frame predicate for every label).
 
-  The log is the pass's plain mode: its `--cuts` mode reads a cut's registers as `r .xN` and its slots as
+  The map is from `liveness.py`'s plain mode: its `--cuts` mode reads a cut's registers as `r .xN` and its slots as
   `getMem (X.at_ 0xOFF)`, which this file writes `R .xN` and `M.getMem (top + c)`, so the map above is checked by hand.
 
   ## Main definitions

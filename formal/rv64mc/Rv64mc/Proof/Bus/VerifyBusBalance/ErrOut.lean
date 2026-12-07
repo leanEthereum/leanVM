@@ -1,7 +1,7 @@
 /-
   Rv64mc.Proof.Bus.VerifyBusBalance.ErrOut
 
-  **Part B4 of `verify_bus_balance`** (wave B2), labels 186 to the return: an `Err` before the weights (`ErrOut`)
+  **Part B4 of `verify_bus_balance`**, labels 186 to the return: an `Err` before the weights (`ErrOut`)
   written into the slot (186, 187), the three `BusLayout`s' six placement buffers freed (188 to 253, one inlined
   `deallocate` each, skipped for an empty one: `ErrFree k` after `k` of them), and the epilogue (254 to 268, which
   `OkOut`'s part B39 also jumps to: `Ret`), the return with `VerifyBusBalancePost`'s `Err` arm.

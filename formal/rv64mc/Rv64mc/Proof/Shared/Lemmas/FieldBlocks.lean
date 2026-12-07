@@ -1,7 +1,7 @@
 /-
   Rv64mc.Proof.Shared.Lemmas.FieldBlocks
 
-  **Block lemmas for the field arithmetic the faithful image inlines** (`waves.md` section 9's fallback): Model-level
+  **Block lemmas for the field arithmetic the image inlines**: Model-level
   identities over `BitVec 64` that turn the Model's 128-bit `reduce` and Karatsuba product into the 64-bit words the
   code computes, so that a value goal left by the executor closes by `simp only [field_norm …]` and `ac_rfl`.
 

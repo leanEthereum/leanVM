@@ -2,7 +2,7 @@
   Rv64mc.Proof.Hash.KeccakHash.Entry
 
   `keccak_hash`'s entry (labels 0 to 50): the prologue's saves, `memset` of the state to zero, the full blocks'
-  bytes `136 q` computed by `mulhu` by the reciprocal of `136` (the legacy `KeccakHashT.full_toNat`), the tail's
+  bytes `136 q` computed by `mulhu` by the reciprocal of `136` (`KeccakHashT.full_toNat`), the tail's
   length `n % 136` stored at `sp + 0x30`; to the absorb loop's head with no block absorbed (`Head`, `q > 0`) or,
   with no full block, to the join with the state zero in memory and in registers (`Join`).
 

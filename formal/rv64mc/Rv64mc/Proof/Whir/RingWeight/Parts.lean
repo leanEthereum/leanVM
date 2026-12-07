@@ -1,10 +1,10 @@
 /-
   Rv64mc.Proof.Whir.RingWeight.Parts
 
-  **`RingWeight::evaluate`'s parts as statements** (VSO's discipline, `Whir/StackedOpening/Parts.lean`: each part a
-  `def …Goal : Prop`, proved later as a theorem of that type). Each goal runs from one cut predicate of `Cuts.lean` to
-  the next, in continuation form: from the cut's state at its pc, given a continuation from each cut it may reach, the
-  run is total. The executor's pc is twice the listing's label.
+  **`RingWeight::evaluate`'s parts as statements** (as `Whir/StackedOpening/Parts.lean`: each part a `def …Goal : Prop`,
+  proved elsewhere as a theorem of that type). Each goal runs from one cut predicate of `Cuts.lean` to the next, in
+  continuation form: from the cut's state at its pc, given a continuation from each cut it may reach, the run is total.
+  The executor's pc is twice the listing's label.
 
   | goal | from (label) | to (labels) |
   | --- | --- | --- |
@@ -40,7 +40,7 @@ open Rv64mc.Proof.Alloc.Deallocate (DeallocSpecTC)
 open Rv64mc.Gen.Verifier.RingSwitch.RingWeight.Evaluate (Link tmpl)
 
 /-- **The program and its callees**: the function's template at `i`, its links, the image's allocator, every callee's
-contract (the map's section 7): `memcpy` and `deallocate` at the one need `n`, `allocate_first_fit` and
+contract: `memcpy` and `deallocate` at the one need `n`, `allocate_first_fit` and
 `assert_failed` at need `0` (`AffSpecT` by its definition, `AbortsH` as the image's abort theorems give it), `halt`;
 and room for the frame (`0x180` bytes) and the deepest callee. -/
 structure Fx (env : EnvH) (p : Lprog (Op Reg) Reg) (i : Nat) (L : Link) (n : Nat) (top : Word) (m : MachineState) :

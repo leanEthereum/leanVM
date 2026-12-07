@@ -1,7 +1,7 @@
 /-
   Rv64mc.Proof.Bus.VerifyBusBalance.GkrTail
 
-  **Part B22 of `verify_bus_balance`, a GKR layer's tail** (wave B2), labels 1946 to 2019: the old values freed,
+  **Part B22 of `verify_bus_balance`, a GKR layer's tail**, labels 1946 to 2019: the old values freed,
   `point = [y, x].concat()`, the old point, `y` and `x` freed, the children's loop entered (`GkrFree` and `GkrNext`
   do the rest).
 

@@ -1,7 +1,7 @@
 /-
   Rv64mc.Proof.Whir.GluedEval.Image
 
-  **`GluedWeight::evaluate` at the faithful image**: its function in `liftProg fns` is the template at the image's
+  **`GluedWeight::evaluate` at the image**: its function in `liftProg fns` is the template at the image's
   link (`tmpl_eq`, `wf`), whose `ALLOCATOR` reference is at `0xa0002008` and whose class mask is at `0xa0000348`, so
   `total` applies with its parts' proofs and its callees' proved contracts at the need below its frame:
   `subspace_roots`, `allocate_first_fit`, `K::inv`, `eq_eval`, `Subspace::at`, `deallocate` and `halt`.
@@ -44,7 +44,7 @@ namespace Rv64mc.Proof.Whir.GluedEval
 
 open MachineChecked.RiscV.Lift
 
-/-- **`GluedWeight::evaluate` of the faithful image meets `GluedEvalC`**, on the image's allocator, with the class
+/-- **`GluedWeight::evaluate` of the image meets `GluedEvalC`**, on the image's allocator, with the class
 mask `0x8888…` at `0xa0000348` in `env.data`, at every stack of at least its generated need. -/
 theorem total_image {env : EnvH} (hae : env.alloc = AllocEnv.image)
     (hd : (0xa0000348#64, 0x8888888888888888#64) ∈ env.data) {need : Nat}

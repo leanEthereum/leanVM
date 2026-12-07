@@ -4,14 +4,14 @@
   **`verifier::layout::flushes_arith` meets `FlushesArithC`**: `total_of_parts` (`Parts.lean`) applied to the parts'
   theorems (`F1.lean`, `F2.lean`, `M1.lean` to `M5.lean`, `A1.lean`, `A2.lean`, `Ret.lean`). The run's fixed facts
   `Fx` come from the entry's `HoldsTH` precondition (`fx_of_pre`), given the template, its link, the image's
-  allocator and the two constant arrays the code reads. At the faithful image (`total_image`), the callees'
+  allocator and the two constant arrays the code reads. At the image (`total_image`), the callees'
   contracts are their image theorems.
 
   ## Main results
 
   * `fx_of_pre`: `Fx` from the entry's precondition
   * `total_of`: `FlushesArithC` over any program holding the template, given the callees
-  * `total_image`: `FlushesArithC` at the faithful image
+  * `total_image`: `FlushesArithC` at the image
 -/
 
 import Rv64mc.Proof.Layout.FlushesArith.F1
@@ -63,7 +63,7 @@ theorem fx_of_pre {env : EnvH} {p : Lprog (Op Reg) Reg} {i need : Nat} {L : Link
           win := by rw [e]; exact hW, hsp := by rw [e]; exact hsp, pre := hpre, hheap }
 
 /-- **`flushes_arith` is total** (`FlushesArithC`) over any program holding its template, on the image's allocator,
-given the two constant arrays the code reads in the static data, its frozen callees and L2's (`Callees`,
+given the two constant arrays the code reads in the static data, its callees and the `Flushes` methods (`Callees`,
 `CalleesL`). -/
 theorem total_of {env : EnvH} {p : Lprog (Op Reg) Reg} {i need : Nat} {L : Link}
     (hp : p[i]? = some (tmpl L)) (hL : L.WF p) (hae : env.alloc = AllocEnv.image)
@@ -82,7 +82,7 @@ theorem total_of {env : EnvH} {p : Lprog (Op Reg) Reg} {i need : Nat} {L : Link}
 #guard_msgs in #print axioms total_of
 
 open MachineChecked.RiscV.Lift Gen.Verifier.Layout.FlushesArith in
-/-- **`flushes_arith` of the faithful image is total** (`FlushesArithC`), on the image's allocator, for every `need` at
+/-- **`flushes_arith` of the image is total** (`FlushesArithC`), on the image's allocator, for every `need` at
 least its generated stack need, given its two constant arrays, the masks of `clmul` and `E::pow` and the concat
 capacity word in the static data. -/
 theorem total_image (env : EnvH) (hae : env.alloc = AllocEnv.image)

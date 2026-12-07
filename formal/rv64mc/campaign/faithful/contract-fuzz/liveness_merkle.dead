@@ -1,1 +1,0 @@
-98,83,306 0x58,0x60,0x68 loaded at 297 to 299 on the empty leaf's path after memset(sp + 0x58, 0, 0x70) at 290 and keccak_f(sp + 0x50) at 295 wrote them (stores through a pointer, unseen by the tool); on the other paths allocate_first_fit's result (110) or the sibling level's stores (152 to 159, 270 to 277) write them first

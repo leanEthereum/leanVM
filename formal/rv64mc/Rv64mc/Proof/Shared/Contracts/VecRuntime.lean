@@ -1,39 +1,39 @@
 /-
   Rv64mc.Proof.Shared.Contracts.VecRuntime
 
-  **Track T's wave T3 contracts of the small runtime functions** (frozen in T3): `Box::new_uninit`, `Vec<E>::clone`,
+  **The contracts of the small runtime functions**: `Box::new_uninit`, `Vec<E>::clone`,
   `vec![E::ZERO; n]`, the drop of a `RingWeight`, and `frobenius_8`.
 
   * `BoxNewUninitC`: `Box::<T>::new_uninit()` (the image's one instance, `T` of `80` bytes, a constant of the code):
     the inlined `GlobalAlloc::alloc` of `80` bytes, aligned to `8`, the block's address in `a0`; it halts only
-    without `Room` for the block. Legacy `Spec/Runtime/Boxed.lean`.
+    without `Room` for the block.
   * `CloneEC`: `<Vec<E> as Clone>::clone`, as compiled: `sret` in `a0`, the source's pointer and length in `a1`,
     `a2` (the slice's `to_vec`); it allocates `16 n` bytes **also for `n = 0`** (the image's code has no zero-size
     check: the block of `alignSize 0` is then live and owned by no `Vec`, a leak the post names), writes the header
     `(n, ptr, n)` and copies the source. The std's `try_allocate_in` has the zero-size test and `to_vec` a `len > 0`
     guard on the copy; LLVM removed both because the image's one call site (`walk`, `public_point.clone()`, after
     `public_point[0]`'s bounds check) has `len ≠ 0`, so `n = 0` is the machine code's behaviour on an input the
-    program never passes, not the Rust's. Legacy `Spec/Runtime/CloneR.lean`.
+    program never passes, not the Rust's.
   * `FromElemEC`: `<E as SpecFromElem>::from_elem` specialised to `E::ZERO` (`vec![E::ZERO; n]`): `sret` in `a0`, `n`
     in `a1`; for `n ≠ 0` one block of `alignSize (16 n)` bytes, zeroed (`memset` of all but the last element, then
     the last's two stores), the header `(n, ptr, n)`; for `n = 0` the header `(0, 8, 0)` and no block. `RawVec`'s
-    `capacity_overflow` (`16 n > isize::MAX`) is excluded by the `Pre`. Legacy `Spec/Runtime/Vec.lean` (the zeroed
-    `vec!`).
+    `capacity_overflow` (`16 n > isize::MAX`) is excluded by the `Pre`.
   * `RingWeightDropC`: `drop_glue::<RingWeight>`, a `consume` drop: the point's and the coefficients' `Vec<E>`s at
     `a0` and `a0 + 24`, each buffer freed when its capacity is nonzero (`DropGlueVecPairs`' shape).
   * `Frobenius8C`: `frobenius_8(value, p)`, a leaf: `value`'s limbs in `a0`, `a1`, `p` in `a2`; `value` squared
     `8 p` times (`Model.frobenius8Rust`) in `a0`, `a1`, for `8 p < 2 ^ 64` (`ring_target` passes `p < 8`); it
-    reads `E::square`'s mask `0xaaaa…` from the static data and writes nothing. Legacy `Spec/Whir/Frobenius8.lean`.
+    reads `E::square`'s mask `0xaaaa…` from the static data and writes nothing.
 
   ## Main definitions
 
-  * `boxB`, `BoxNewUninitC`, `CloneEC`, `FromElemEC`, `RingWeightAtH`, `RingWeightDropC`, `Frobenius8C`
+  * `boxB`, `BoxNewUninitC`, `CloneEC`, `FromElemEC`, `RingWeightDropC`, `Frobenius8C`
 -/
 
 import Rv64mc.Proof.Shared.Contracts.Runtime
 import Rv64mc.Proof.Drop.DropGlueVecVecFormDefs
 import Rv64mc.Proof.Drop.DropGlueClaimDefs
 import Rv64mc.Model.RingSwitch
+import Rv64mc.Proof.Shared.Repr.RingWeight
 
 namespace Rv64mc.Proof.Shared
 
@@ -78,12 +78,6 @@ def FromElemEC (env : EnvH) (p : Lprog (Op Reg) Reg) (i need : Nat) : Prop :=
       m'.getMem (regs .x10 + BitVec.ofNat 64 Gen.Layouts.Vec.cap) = regs .x11)
     (fun regs _ a => (regs .x10).toNat ≤ a.toNat ∧ a.toNat < (regs .x10).toNat + vecB)
     (fun regs _ => allocP (eB * (regs .x11).toNat)) (fun regs _ => allocP (eB * (regs .x11).toNat))
-
-/-- **The `RingWeight` at `a`**: its point's `Vec<E>` at `a` owning `bp`, its coefficients' at `a + 24` owning
-`bc` (`Gen.Layouts.RingWeight`). -/
-def RingWeightAtH (M : MachineState) (a : Word) (pt cs : List (Word × Word)) (bp bc : List Hole) : Prop :=
-  EVecAtH M (a + BitVec.ofNat 64 Gen.Layouts.RingWeight.point) pt bp ∧
-    EVecAtH M (a + BitVec.ofNat 64 Gen.Layouts.RingWeight.coefficients) cs bc
 
 /-- **`drop_glue::<RingWeight>`** (`consume`, `P = D = 0`; its stop is `HeapStop` at peak `0`, which the code, with
 no halt, never takes): for the `RingWeight` at `a0` owning

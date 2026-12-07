@@ -1,7 +1,7 @@
 /-
   Rv64mc.Proof.Bus.FromElemForms.Defs
 
-  **The contract of `<Vec<Form> as SpecFromElem>::from_elem`** (wave B2), `vec![row; n]` in `verify_bus_balance`
+  **The contract of `<Vec<Form> as SpecFromElem>::from_elem`**, `vec![row; n]` in `verify_bus_balance`
   (`forms = vec![vec![Form::default(); N_TREES]; layout.tables.len()]`): the Model's `List.replicate n fs`. Its
   arguments: the result's `Vec<Vec<Form>>` header (`a0`, 24 bytes), the element (`a1`, a `Vec<Form>`, consumed) and
   `n` (`a2`). For `n = 0` it drops the element (each form's monomials, each form's terms, then its buffer) and writes
@@ -13,11 +13,11 @@
   **`Pre`.** It owns exactly the element's blocks `be`, distinct (they are freed for `n = 0`). The header's slot and
   the element 8-aligned on the caller's stack, apart: the element's header is read after the first allocation, the
   result's written last (`verify_bus_balance` passes `sp + 0x3a8` and `sp + 0x508`). The element a `Vec<Form>` of
-  forms with no term (`FormsAtH`, L's), as `from_elem::<Form>` returns it; a form with a term would be cloned term by
+  forms with no term (`FormsAtH`), as `from_elem::<Form>` returns it; a form with a term would be cloned term by
   term, which the caller never asks. `24 n` and `24 |fs|` at most `isize::MAX` (the code multiplies without a check).
 
   **`Post`.** The `Vec<Vec<Form>>` of `List.replicate n fs` at `a0`, owning `bs`: each block new or one of the
-  element's (`FreshBufs`, F's), none for `n = 0`, all of the element's otherwise (the element moved into the last
+  element's (`FreshBufs`), none for `n = 0`, all of the element's otherwise (the element moved into the last
   row); the live set `bs ++ live.diff be`.
 
   ## Main definitions
@@ -25,11 +25,11 @@
   * `fromElemFormsP`, `FromElemFormsPre`, `FromElemFormsPost`, `FromElemFormsOut`, `FromElemFormsC`
 -/
 
-import Rv64mc.Proof.Bus.Pending
+import Rv64mc.Proof.Bus.CalleeContracts
 
 namespace Rv64mc.Proof.Bus.FromElemForms
 
-open RiscvZkvm.Rv64 Lprog Lprog.RiscV Rv64mc.Heap Rv64mc.Heap.Llff Rv64mc.Proof.Shared Rv64mc.Proof.Bus.Pending
+open RiscvZkvm.Rv64 Lprog Lprog.RiscV Rv64mc.Heap Rv64mc.Heap.Llff Rv64mc.Proof.Shared Rv64mc.Proof.Bus.CalleeContracts
 open LeanVM.Protocol.Verifier
 
 /-- **The peak and drift** for `n` rows of `k` forms: the rows' buffer and `n - 1` clones' buffers (none for
@@ -80,7 +80,7 @@ def FromElemFormsPost (fs : List Form) (be : List Hole) (live _own : List Hole) 
 def FromElemFormsOut (regs : Reg → Word) (_m : MachineState) (a : Word) : Prop :=
   (regs .x10).toNat ≤ a.toNat ∧ a.toNat < (regs .x10).toNat + 24
 
-/-- **The total contract of `from_elem::<Vec<Form>>`** (owner B2). -/
+/-- **The total contract of `from_elem::<Vec<Form>>`**. -/
 def FromElemFormsC (env : EnvH) (p : Lprog (Op Reg) Reg) (i need : Nat) : Prop :=
   ∀ fs be, ContractTH env p i need (FromElemFormsPre fs be) (FromElemFormsPost fs be) FromElemFormsOut
     (fun regs _ => fromElemFormsP (regs .x12).toNat fs.length)

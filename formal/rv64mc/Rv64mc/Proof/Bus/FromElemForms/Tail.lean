@@ -1,7 +1,7 @@
 /-
   Rv64mc.Proof.Bus.FromElemForms.Tail
 
-  **`from_elem::<Vec<Form>>`'s last row and return** (wave B2), labels 247 to the return: the element's header moved
+  **`from_elem::<Vec<Form>>`'s last row and return**, labels 247 to the return: the element's header moved
   into the last row, the result's header `{n, B, n}` at `a0`, the restores; the contract's postcondition.
 
   ## Main results
@@ -14,7 +14,7 @@ import Rv64mc.Proof.Bus.FromElemForms.Post
 namespace Rv64mc.Proof.Bus.FromElemForms
 
 open RiscvZkvm.Rv64 Lprog Lprog.RiscV Rv64mc.Heap Rv64mc.Heap.Llff Rv64mc.Proof.Heap Rv64mc.Proof.Shared
-open Rv64mc.Proof.Bus.Pending
+open Rv64mc.Proof.Bus.CalleeContracts
 open LeanVM.Protocol.Verifier
 open Rv64mc.Gen.Alloc.Vec.SpecFromElem.VecForm.AsSpecFromElem.FromElemGlobal (Link tmpl)
 

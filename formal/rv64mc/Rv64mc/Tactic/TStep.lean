@@ -7,20 +7,16 @@
   about the address: in a window (`inWindow`), aligned for its width, and, for a store, over no
   code (`Windows.noCodeAt`). SP1's range check follows from the window (`valid_of_inWindow`).
 
-  `tstep hp` takes one step at a label, a register write or a jump, then computes the state's
-  register values (`tnorm`), so that the register file stays a chain of writes of values over the
-  entry's rather than of expressions over the previous files; `tsteps hp` as many as it can;
-  `tcond hp as h` steps a branch into its two outcomes, each with the comparison's outcome as a
-  hypothesis `h`, over `toNat` for an unsigned comparison or one with zero (`ult_eq_true`, …).
-  A load, a store, a call, a return and an `ECALL` are left to the rules here and to
-  `HoldsT.call`, `Aborts.call`, `Total.ext_done`.
+  `tnorm` computes the state's register values, so that the register file stays a chain of writes
+  of values over the entry's rather than of expressions over the previous files. A doubleword load
+  is `ld8`; a store, a call, a return and an `ECALL` are left to the `Total.*` rules.
 
   ## Main results
 
-  * `label`, `set`, `goto`, `cond`, `ret`: the rules with `WinOk` discharged
-  * `ld8`, `sd8`, `sb`: a doubleword load, a doubleword or byte store
-  * `ult_eq_true`, `beq_zero_eq_true`, …: a branch's outcome over `toNat`
-  * `tnorm`, `tomega`, `tstep`, `tsteps`, `tcond`
+  * `valid_of_inWindow`: an access in a window passes SP1's range check
+  * `label`: `Total.label` with `WinOk` discharged
+  * `ld8`: a doubleword load
+  * `tnorm`, `tomega`
 -/
 
 import Rv64mc.Core.HoldsT
@@ -43,26 +39,6 @@ theorem label {kd : LabelKind} {l : LLabel} (hf : p[fn]? = some fd) (hi : fd.bod
     rvIsa.Total p stmtCtx (WinOk p) Q ⟨⟨fn, pc, rv, top⟩ :: rest, regs, m⟩ :=
   Total.label hf hi (WinOk.of_ne hf hi nofun) h
 
-/-- `Total.set` with `WinOk` discharged. -/
-theorem set {d : Reg} {e : Expr Reg} (hf : p[fn]? = some fd) (hi : fd.body[pc]? = some (.Lopn (.set d e)))
-    (h : rvIsa.Total p stmtCtx (WinOk p) Q ⟨⟨fn, pc + 1, rv, top⟩ :: rest, updReg regs d (e.eval regs), m⟩) :
-    rvIsa.Total p stmtCtx (WinOk p) Q ⟨⟨fn, pc, rv, top⟩ :: rest, regs, m⟩ :=
-  Total.set hf hi (WinOk.of_set hf hi) h
-
-/-- `Total.goto` with `WinOk` discharged. -/
-theorem goto {l : LLabel} (hf : p[fn]? = some fd) (hi : fd.body[pc]? = some (.Lgoto l)) {j : Nat}
-    (hl : labelIdx fd.body l = some j) (h : rvIsa.Total p stmtCtx (WinOk p) Q ⟨⟨fn, j, rv, top⟩ :: rest, regs, m⟩) :
-    rvIsa.Total p stmtCtx (WinOk p) Q ⟨⟨fn, pc, rv, top⟩ :: rest, regs, m⟩ :=
-  Total.goto hf hi hl (WinOk.of_ne hf hi nofun) h
-
-/-- `Total.cond` with `WinOk` discharged. -/
-theorem cond {cnd : LOperand Reg} {l : LLabel} (hf : p[fn]? = some fd) (hi : fd.body[pc]? = some (.Lcond cnd l))
-    {b : Bool} (hc : condEval cnd regs = some b) {j : Nat} (hl : labelIdx fd.body l = some j)
-    (ht : b = true → rvIsa.Total p stmtCtx (WinOk p) Q ⟨⟨fn, j, rv, top⟩ :: rest, regs, m⟩)
-    (hn : b = false → rvIsa.Total p stmtCtx (WinOk p) Q ⟨⟨fn, pc + 1, rv, top⟩ :: rest, regs, m⟩) :
-    rvIsa.Total p stmtCtx (WinOk p) Q ⟨⟨fn, pc, rv, top⟩ :: rest, regs, m⟩ :=
-  Total.cond hf hi hc hl (WinOk.of_ne hf hi nofun) ht hn
-
 /-- A doubleword load, in a window and 8-byte aligned. -/
 theorem ld8 {d : Reg} {a : Expr Reg} (hf : p[fn]? = some fd)
     (hi : fd.body[pc]? = some (.Lopn (.load d .b8 false a))) (hw : inWindow (a.eval regs) 8 = true)
@@ -73,20 +49,6 @@ theorem ld8 {d : Reg} {a : Expr Reg} (hf : p[fn]? = some fd)
   Total.opn hf hi
     (by simp [Op.eval, rvMem, valid_of_inWindow hw, alignedFor, isAligned8, hal, Width.bytes])
     (WinOk.of_opn hf hi (by simpa [opWin, Width.bytes] using hw)) h
-
-/-! ## A branch's outcome as a fact about numbers -/
-
-variable {a b : Word}
-
-theorem ult_eq_true : a.ult b = true ↔ a.toNat < b.toNat := by simp [BitVec.ult]
-theorem ult_eq_false : a.ult b = false ↔ b.toNat ≤ a.toNat := by simp [BitVec.ult]
-theorem not_ult_eq_true : (!a.ult b) = true ↔ b.toNat ≤ a.toNat := by simp [BitVec.ult]
-theorem not_ult_eq_false : (!a.ult b) = false ↔ a.toNat < b.toNat := by simp [BitVec.ult]
-
-theorem beq_zero_eq_true : (a == BitVec.ofInt 64 0) = true ↔ a.toNat = 0 := by simp [← BitVec.toNat_inj]
-theorem beq_zero_eq_false : (a == BitVec.ofInt 64 0) = false ↔ a.toNat ≠ 0 := by simp [← BitVec.toNat_inj]
-theorem bne_zero_eq_true : (a != BitVec.ofInt 64 0) = true ↔ a.toNat ≠ 0 := by simp [← BitVec.toNat_inj]
-theorem bne_zero_eq_false : (a != BitVec.ofInt 64 0) = false ↔ a.toNat = 0 := by simp [← BitVec.toNat_inj]
 
 end Rv64mc.TotalRv
 
@@ -101,22 +63,3 @@ macro_rules
 
 /-- A side goal about numbers: `tnorm`, then `omega` on what is left. -/
 macro "tomega" : tactic => `(tactic| ((try tnorm) <;> omega))
-
-/-- One step of a `rvIsa.Total … (WinOk p)` goal at a label, a register write or a jump of the template `hp`, then
-    `tnorm`. -/
-macro "tstep " hp:term : tactic => `(tactic| (first
-  | refine Rv64mc.TotalRv.label $hp rfl ?_
-  | refine Rv64mc.TotalRv.set $hp rfl ?_
-  | refine Rv64mc.TotalRv.goto $hp rfl rfl ?_) <;> try tnorm)
-
-/-- `tstep` while it applies. -/
-macro "tsteps " hp:term : tactic => `(tactic| repeat tstep $hp)
-
-/-- A branch of the template `hp`: two goals, `h` the comparison's outcome, the jump's and the fall-through's, with
-    `tnorm` run on it and an unsigned comparison or one with zero stated over `toNat`. -/
-macro "tcond " hp:term " as " h:ident : tactic =>
-  `(tactic| (refine Rv64mc.TotalRv.cond $hp rfl rfl rfl (fun $h => ?_) (fun $h => ?_) <;>
-    (try tnorm at $h:ident) <;>
-    try simp only [Rv64mc.TotalRv.ult_eq_true, Rv64mc.TotalRv.ult_eq_false, Rv64mc.TotalRv.not_ult_eq_true,
-      Rv64mc.TotalRv.not_ult_eq_false, Rv64mc.TotalRv.beq_zero_eq_true, Rv64mc.TotalRv.beq_zero_eq_false,
-      Rv64mc.TotalRv.bne_zero_eq_true, Rv64mc.TotalRv.bne_zero_eq_false] at $h:ident))

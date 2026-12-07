@@ -1,9 +1,9 @@
 /-
   Rv64mc.Proof.Bus.Framework.Third
 
-  **`verify_bus_balance`'s closure 2: the third `dot`** (wave B2), labels 87 to 107: `weights[..5]`'s bound
+  **`verify_bus_balance`'s closure 2: the third `dot`**, labels 87 to 107: `weights[..5]`'s bound
   (passed already), `bytecode_index` read, `[SEP_BYTECODE, bytecode_index, bytecode_count]` stored at `sp + 0x80`,
-  `dot(&weights[..3], ..)` (F's `DotC`), to `exitT`.
+  `dot(&weights[..3], ..)` (`DotC`), to `exitT`.
 
   ## Main results
 
@@ -15,7 +15,7 @@ import Rv64mc.Proof.Bus.Framework.Exit
 namespace Rv64mc.Proof.Bus.Framework
 
 open RiscvZkvm.Rv64 Lprog Lprog.RiscV Rv64mc.Heap Rv64mc.Heap.Llff Rv64mc.Proof.Heap Rv64mc.Proof.Shared
-open Rv64mc.Proof.Bus.Pending Rv64mc.Proof.Shared.Contracts
+open Rv64mc.Proof.Bus.CalleeContracts Rv64mc.Proof.Shared.Contracts
 open LeanVM.Parameters LeanVM.Protocol.Verifier
 open Rv64mc.Gen.Verifier.Bus.VerifyBusBalance.Closure2 (Link tmpl)
 

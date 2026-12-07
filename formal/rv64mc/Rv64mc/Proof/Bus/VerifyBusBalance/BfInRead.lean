@@ -1,7 +1,7 @@
 /-
   Rv64mc.Proof.Bus.VerifyBusBalance.BfInRead
 
-  **What part B33 of `verify_bus_balance` reads** (wave B2, labels 2930 to 3013): side `k`'s block `j`'s words
+  **What part B33 of `verify_bus_balance` reads** (labels 2930 to 3013): side `k`'s block `j`'s words
   (`owner`, its coordinates' `Vec<Form>`) through the layout's blocks, unchanged since the entry; the forms' row of
   the owner; an element of a buffer in use; the side's weights.
 

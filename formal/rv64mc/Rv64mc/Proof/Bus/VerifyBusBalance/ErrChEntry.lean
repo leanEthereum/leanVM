@@ -1,7 +1,7 @@
 /-
   Rv64mc.Proof.Bus.VerifyBusBalance.ErrChEntry
 
-  **The bytecode checks' `Err` exits of `verify_bus_balance`** (wave B2, part B28): the value's (3504 to 3510) and
+  **The bytecode checks' `Err` exits of `verify_bus_balance`** (part B28): the value's (3504 to 3510) and
   `Bytecode::evaluate`'s (2457 to 2460, then 3506 to 3510) from `KX`, the share's product's (2516 to 2532) from `K2`,
   each storing the `Err` into the slot, the last freeing the kernel, then the shared tail to `E62` at 2362.
 

@@ -1,11 +1,10 @@
 /-
   Rv64mc.Proof.Keccak.VerifyKeccak.Parts
 
-  **`verify_keccak`'s parts as statements, and their composition** (C1's discipline: each part a `def …Goal : Prop`,
-  proved later as a theorem of that type by its own agent; `total_of_parts` proves `VerifyKeccakC` from them). Each
+  **`verify_keccak`'s parts as statements, and their composition** (each part a `def …Goal : Prop`,
+  proved elsewhere as a theorem of that type; `total_of_parts` proves `VerifyKeccakC` from them). Each
   goal runs from cut predicates of `Cut.lean` to the next, in the continuation form of `Open/Parts.lean`: from the
   cut's state at its pc (`2 N` for label `N`), given a continuation from each state it may reach, the run is total.
-  The parts are the map's.
 
   | goal | part | labels | ends |
   | --- | --- | --- | --- |
@@ -27,9 +26,9 @@
   | `DropsGoal` | L3 | 948, 957, 1015, 1023 | `Rets` |
 
   The `Err` parts L1 to L3 state their entries together: given continuations from their ends, each entry is total.
-  L1 and L2 may also reach `E1015` and `E1023` (the map's table lists them for L1 only; L2's ladders join 948 or 957).
+  L1 and L2 may also reach `E1015` and `E1023` (L2's ladders join 948 or 957).
 
-  `multilinear_eval::<E>` (label 892) is F's `Shared.Contracts.MultilinearEvalEC`.
+  `multilinear_eval::<E>` (label 892) is `Shared.Contracts.MultilinearEvalEC`.
 
   ## Main definitions
 
@@ -60,7 +59,7 @@ import Rv64mc.Gen.Tmpl.Verifier.Keccak.VerifyKeccak
 namespace Rv64mc.Proof.Keccak.VerifyKeccak
 
 open RiscvZkvm.Rv64 Lprog Lprog.RiscV LeanVM.Parameters LeanVM.Protocol.Verifier Rv64mc.Heap Rv64mc.Heap.Llff
-open Rv64mc.Proof.Shared Rv64mc.Proof.Keccak.Pending Rv64mc.Proof.Alloc.Hyps
+open Rv64mc.Proof.Shared Rv64mc.Proof.Keccak.CalleeContracts Rv64mc.Proof.Alloc.Hyps
 open Rv64mc.Proof.Alloc.AllocateFirstFit (AffSpecT)
 open Rv64mc.Proof.Alloc.Deallocate (DeallocSpecTC)
 open Rv64mc.Gen.Verifier.Keccak.VerifyKeccak (Link tmpl)
@@ -89,7 +88,7 @@ def Needs.all (n : Needs) : List Nat :=
     n.memcpy, n.nextScalars, n.mle, n.claimDrop, 80]
 
 /-- **The program and its callees**: `verify_keccak`'s template at `i`, its links, the image's allocator, the
-callees' contracts (map section 4) at the needs `n`, the aborts, the static data the code loads (`ALLOCATOR` at
+callees' contracts at the needs `n`, the aborts, the static data the code loads (`ALLOCATOR` at
 label 109, the pack `sumcheck`'s four `None`s at 825), and room below the frame (`0xa50` bytes) for every callee. -/
 structure Fx (env : EnvH) (p : Lprog (Op Reg) Reg) (i : Nat) (L : Link) (n : Needs) (top : Word)
     (m : MachineState) : Prop where
@@ -120,7 +119,7 @@ structure Fx (env : EnvH) (p : Lprog (Op Reg) Reg) (i : Nat) (L : Link) (n : Nee
   hPB : AbortsH env p L.panicBoundsCheck.idx 0
   hH : HaltH env p L.halt.idx
   hdat : DataWords env L.d_c96_2ea9ab91.addr Rv64mc.Gen.Verifier.Keccak.VerifyKeccak.d_c96_2ea9ab91_words
-  /-- The four `None`s end below the stack limit (`sumcheck`'s `ReadOk`, as K2's `Ok.hNB`). -/
+  /-- The four `None`s end below the stack limit (`sumcheck`'s `ReadOk`, as in `Ok.hNB`). -/
   hNB : L.d_c96_2ea9ab91.addr.toNat + 96 ≤ env.stackLimit.toNat
   room : ∀ k ∈ n.all, env.stackLimit.toNat + 0xa50 + k ≤ top.toNat
   al : top.toNat % 16 = 0
@@ -131,7 +130,7 @@ abbrev AtO (p : Lprog (Op Reg) Reg) (i : Nat) (Q : State rvIsa → Prop) (ret to
     (pc : Nat) (r : Reg → Word) (M : MachineState) : Prop :=
   rvIsa.Total p stmtCtx (WinOk p) Q ⟨⟨i, pc, ret, top⟩ :: rest, r, M⟩
 
-/-- **The stop continuation** `VerifyKeccakC` gives, T's exact stop: `a0 = 2`, without `Room` at `vkPR` or at a
+/-- **The stop continuation** `VerifyKeccakC` gives, the exact stop: `a0 = 2`, without `Room` at `vkPR` or at a
 transcript call's panic (`vkFail`). -/
 def Stops (X : Ctx) (p : Lprog (Op Reg) Reg) (Q : State rvIsa → Prop) : Prop :=
   ∀ fr st r' m', r' .x10 = 2 ∧ (¬ Room X.env.alloc X.τ (vkPR X.regs X.m) ∨ vkFail X.shape X.inst X.output X.t) →

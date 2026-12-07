@@ -1,7 +1,7 @@
 /-
   Rv64mc.Proof.Bus.VerifyBusBalance.SideBuf
 
-  **Part B36's frees** (wave B2), labels 3278 to 3312: the block's form dropped, each monomial's buffer and then the
+  **Part B36's frees**, labels 3278 to 3312: the block's form dropped, each monomial's buffer and then the
   terms' buffer freed (each skipped at capacity `0`); to label 2886 with nothing left of the form to free.
 
   ## Main results
@@ -132,7 +132,7 @@ theorem Vx.b36_drop (V : Vx env p i L need Q ret top rest l bc t bs bl bbs live0
     {bL wb bp bm bk bb : List Hole} {bfs : List (List Hole)} {bfm bt bfb : List Hole} {B : Bcv} {tb : Model.TState}
     {fp0 fp1 : List E} {k : Nat} {ts : List E} {S : SideVals} {fj : List (List Form)} {caps : List (List Nat)}
     {Xb : Nat} {a c : Word × Word} {pr : E} {f : Form}
-    (hF : Layout.FormEval.FormAtH m (spOf R0 + 0x520#64) f bfb)
+    (hF : Shared.FormAtH m (spOf R0 + 0x520#64) f bfb)
     (hk3 : k < 3) (htv : B.mid.tv.length ≤ 3) (hsl : B.slot.length ≤ 4) (hc1 : caps.length ≤ fj.length)
     (hc2 : ∀ i (hi : i < caps.length) (hi' : i < fj.length), caps[i].length ≤ fj[i].length)
     (hk : ∀ live' regs' M', Core env l bs live0 R0 m0 τ0 live' regs' M' bc bL wb bp bm bk bb bfs bfm bt [] B tb fp0 fp1
@@ -150,7 +150,7 @@ theorem Vx.b36_drop (V : Vx env p i L need Q ret top rest l bc t bs bl bbs live0
   obtain ⟨i1, -⟩ := imgFacts hae
   have hAW : allocW env = 0xa0002008#64 := by simp [allocW, i1]
   have hAW8 : allocW env + 8#64 = 0xa0002010#64 := by rw [hAW]; rfl
-  unfold Layout.FormEval.FormAtH VecAtH at hF
+  unfold Shared.FormAtH VecAtH at hF
   obtain ⟨cap, P, buf, ebs, hcap, hptr, hlen, hle, -, hPc, hB, hel, hT, rfl⟩ := hF
   have a0 : spOf R0 + 0x520#64 + BitVec.ofNat 64 Gen.Layouts.Form.terms + BitVec.ofNat 64 Gen.Layouts.Vec.cap =
       spOf R0 + 0x520#64 := by rw [BitVec.add_assoc, BitVec.add_assoc]; rfl

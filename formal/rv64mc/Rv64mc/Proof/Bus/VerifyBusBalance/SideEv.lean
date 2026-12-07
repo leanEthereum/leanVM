@@ -1,7 +1,7 @@
 /-
   Rv64mc.Proof.Bus.VerifyBusBalance.SideEv
 
-  **Part B36's calls** (wave B2), labels 3253 to 3277: `block_form.evaluate(padding)` (its failure the contract's
+  **Part B36's calls**, labels 3253 to 3277: `block_form.evaluate(padding)` (its failure the contract's
   panic, `ev_fail`), then the product of the selector times the padding weight with the value plus one, as three
   `clmul` calls (Karatsuba; the reduction comes at 2886 to 2926), the form's length and buffer and the partial total's
   low word loaded; to label 3278.
@@ -107,7 +107,7 @@ theorem Vx.b36_eval (V : Vx env p i L need Q ret top rest l bc t bs bl bbs live0
   all_goals try (rw [hspc]; have := V.stk; omega)
   · exact V.static h.fr.frame
   · have h' := hpre.2.1
-    unfold Layout.FormEval.FormAtH VecAtH at h'
+    unfold Shared.FormAtH VecAtH at h'
     simpa [Gen.Layouts.Form.terms] using h'
   · exact hpre.2.2.1
   · rw [← hR_1]; exact hpre.2.2.2.2.1

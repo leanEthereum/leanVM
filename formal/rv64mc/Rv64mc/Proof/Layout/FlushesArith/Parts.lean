@@ -1,8 +1,8 @@
 /-
   Rv64mc.Proof.Layout.FlushesArith.Parts
 
-  **The parts of `flushes_arith`'s proof as statements** (C1's discipline: each a `def G… : Prop`, proved later as a
-  theorem of that type), between the cuts of `Cut.lean`, and **`TotalOfPartsGoal`**: `FlushesArithC` from them. Each
+  **The parts of `flushes_arith`'s proof as statements** (each a `def G… : Prop`, proved as a theorem of that
+  type), between the cuts of `Cut.lean`, and **`TotalOfPartsGoal`**: `FlushesArithC` from them. Each
   goal is in the continuation form of `Tables/Parts.lean`: from its cut, given that the cut it reaches is total, its
   own label is total. Label `N` of the template is instruction `2 N` of its body (`At V (2 N)`).
 
@@ -15,9 +15,9 @@
   `flushesArithP opcode multiply`, the contract's peak and drift, so the composition turns each part's stop into the
   contract's `HeapStop`.
 
-  **Callees.** `Ok` bundles L1's `col`, `prod`, `add_scaled`, F1's `E::pow`, the allocator and `halt` (`Callees`), and
-  the entry; `OkP` adds L2's `state_derived`, `bytecode`, `memory_cols` and `memory` (`CalleesL`). The parts F1, F2
-  and the tail call L2's contracts; the arms call only `Callees`.
+  **Callees.** `Ok` bundles `col`, `prod`, `add_scaled`, `E::pow`, the allocator and `halt` (`Callees`), and the
+  entry; `OkP` adds the `Flushes` methods `state_derived`, `bytecode`, `memory_cols` and `memory` (`CalleesL`). The
+  parts F1, F2 and the tail call the `CalleesL` contracts; the arms call only `Callees`.
 
   ## Main definitions
 
@@ -101,8 +101,8 @@ def Rets (V : Ent) : Prop :=
       (HeapW V.env V.live [] FlushesOut) V.ret V.top V.R0 V.m0 r' m' →
     rvIsa.Total V.p stmtCtx (WinOk V.p) V.Q ⟨V.rest, r', m'⟩
 
-/-- **The frozen callees' contracts**, each at a stack need that fits below the frame (`0x1a0` bytes) within
-`need`: L1's `col`, `prod`, `add_scaled`, F1's `E::pow`, the allocator and `halt`. -/
+/-- **The callees' contracts**, each at a stack need that fits below the frame (`0x1a0` bytes) within
+`need`: `col`, `prod`, `add_scaled`, `E::pow`, the allocator and `halt`. -/
 structure Callees (env : EnvH) (p : Lprog (Op Reg) Reg) (L : Link) (need : Nat) : Prop where
   col : ∃ n, ColC env p L.col.idx n ∧ 0x1a0 + n ≤ need
   prod : ∃ n, ProdC env p L.prod.idx n ∧ 0x1a0 + n ≤ need
@@ -112,7 +112,7 @@ structure Callees (env : EnvH) (p : Lprog (Op Reg) Reg) (L : Link) (need : Nat) 
   dealloc : ∃ n, DeallocSpecTC env p L.deallocate.idx n ∧ 0x1a0 + n ≤ need
   halt : HaltH env p L.halt.idx
 
-/-- **What every part may use**: the run's fixed facts (`Fx`), the frozen callees, the entry's `HoldsTH`
+/-- **What every part may use**: the run's fixed facts (`Fx`), the callees, the entry's `HoldsTH`
 precondition (the return address, the static data) and the return continuation. -/
 structure Ok (V : Ent) (L : Link) (need : Nat) : Prop where
   fx : Fx V.env V.p V.i L need V.sp V.m0 V.R0 V.live V.τ
@@ -121,7 +121,7 @@ structure Ok (V : Ent) (L : Link) (need : Nat) : Prop where
     (fun regs m => FlushesArithPre V.live [] V.τ regs m ∧ HeapPre V.env.alloc V.live [] V.τ m) V.ret V.top V.R0 V.m0
   hk : Rets V
 
-/-- **L2's frozen contracts** `flushes_arith` calls (`Layout/Flushes/Defs.lean`), each at a stack need that fits
+/-- **The `Flushes` contracts** `flushes_arith` calls (`Layout/Flushes/Defs.lean`), each at a stack need that fits
 below the frame within `need`: `Flushes::state_derived`, `bytecode`, `memory_cols`, `memory`. -/
 structure CalleesL (env : EnvH) (p : Lprog (Op Reg) Reg) (L : Link) (need : Nat) : Prop where
   stateDerived : ∃ n, StateDerivedC env p L.stateDerived.idx n ∧ 0x1a0 + n ≤ need
@@ -129,7 +129,7 @@ structure CalleesL (env : EnvH) (p : Lprog (Op Reg) Reg) (L : Link) (need : Nat)
   memoryCols : ∃ n, MemoryColsC env p L.memoryCols.idx n ∧ 0x1a0 + n ≤ need
   memory : ∃ n, MemoryC env p L.memory.idx n ∧ 0x1a0 + n ≤ need
 
-/-- **What a part over an L2 callee may use**: `Ok` and L2's contracts. -/
+/-- **What a part over a `Flushes` callee may use**: `Ok` and the `Flushes` contracts. -/
 structure OkP (V : Ent) (L : Link) (need : Nat) : Prop extends Ok V L need where
   l2 : CalleesL V.env V.p L need
 
@@ -221,8 +221,8 @@ def GRet : Prop := ∀ V L need, Ok V L need → ∀ D, D ≤ V.P → From V (V.
 
 /-! ## The composition -/
 
-/-- **`flushes_arith` meets `FlushesArithC`** from its parts' goals, its callees (L2's included) and the run's fixed
-facts at every entry. -/
+/-- **`flushes_arith` meets `FlushesArithC`** from its parts' goals, its callees (`CalleesL` included) and the run's
+fixed facts at every entry. -/
 def TotalOfPartsGoal : Prop :=
   ∀ (env : EnvH) (p : Lprog (Op Reg) Reg) (i need : Nat) (L : Link), Callees env p L need →
     CalleesL env p L need →

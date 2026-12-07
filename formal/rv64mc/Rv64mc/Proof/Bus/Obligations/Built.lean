@@ -2,9 +2,9 @@
   Rv64mc.Proof.Bus.Obligations.Built
 
   **A layout `build_layout` made, and the allocation bounds** that `VbbPLe.lean` and `TsPLe.lean` share. They feed
-  E's `walkP_le`, a `BoolVerdict` and `CompleteVerdict` fact; no `Ok` or safety module imports them.
+  `walkP_le`, a `BoolVerdict` and `CompleteVerdict` fact; no `Ok` or safety module imports them.
 
-  `BuiltFor` is E's (`Walk/Stages.lean`).
+  `BuiltFor` is `Walk/Stages.lean`'s.
 
   **The layout.** `builtFor_eq` opens `build_layout`'s checks: `log_memory` and every row count bounded, the bytecode's
   log length at most `34`, the tables `tables()`, the heights from the rows and the floors, the blocks

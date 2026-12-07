@@ -2,7 +2,7 @@
   Rv64mc.Proof.Layout.BuildLayout.Lemmas
 
   **Closed facts the back half of `build_layout`'s parts read**: `TABLE_WIDTHS` in the image's static data (the
-  kappas' loop, `KT`'s widths from `s1`), and the kappas' bound under the guards (`wl5-defence.md`, "N3"), the premise
+  kappas' loop, `KT`'s widths from `s1`), and the kappas' bound under the guards, the premise
   of `Model.stackRust_spec`, so that every column has its placement and the placements' `Err` exits are closed by
   contradiction.
 

@@ -1,21 +1,20 @@
 /-
   Rv64mc.Proof.Shared.Contracts.Merkle
 
-  **`Transcript::merkle`'s contract** (`waves.md` 2.3, `MerkleC`, owned by track T, wave T3), and what the heap-using
+  **`Transcript::merkle`'s contract** (`MerkleC`), and what the heap-using
   transcript contracts (`MerkleC`, `SumcheckC`) ask of their arguments' places.
 
   `Transcript::merkle(&mut self, root: Digest, block_length: u64, queries: &[u64], leaf_words: usize)
   -> Result<Vec<&'a [K]>, VerifierError>` takes the result's slot (`sret`) in `a0`, the transcript in `a1`, the root
   by reference in `a2`, the block length in `a3`, the queries' pointer and length in `a4`, `a5` and the leaf's words
-  in `a6` (the faithful image's code, and legacy `Spec/Transcript/Merkle.lean`'s order). It is `Model.TM.merkle`: the
-  next phase of openings, its shape, positions and (checked) roots, then the leaves. It is `alloc` (batch I's census,
-  `status.md`): `hash_leaf` allocates and frees one buffer of `8 * leaf_words` bytes per path (only when checked),
-  then `collect` allocates the result's buffer of `16` bytes per path (none for no path), which stays live; its
-  slices borrow the proof's leaf buffers. No Model failure panics (`log2_strict` returns an `Err`, the shift by the
-  level is masked, `__rust_alloc` and the leaf's allocation halt only without room), so `Fail` is `False`. The
-  `some` post says the transcript's `proof` reference is kept (`verify_stacked_opening` calls `merkle` twice, then
-  `sumcheck`); the `Err` post says nothing of the transcript, which the Rust may leave advanced (the opening offset
-  is incremented before the checks), as every caller propagates the `Err`.
+  in `a6`. It is `Model.TM.merkle`: the next phase of openings, its shape, positions and (checked) roots, then the
+  leaves. It is `alloc`: `hash_leaf` allocates and frees one buffer of `8 * leaf_words` bytes per path (only when
+  checked), then `collect` allocates the result's buffer of `16` bytes per path (none for no path), which stays live;
+  its slices borrow the proof's leaf buffers. No Model failure panics (`log2_strict` returns an `Err`, the shift by the
+  level is masked, `__rust_alloc` and the leaf's allocation halt only without room), so `Fail` is `False`. The `some`
+  post says the transcript's `proof` reference is kept (`verify_stacked_opening` calls `merkle` twice, then `sumcheck`);
+  the `Err` post says nothing of the transcript, which the Rust may leave advanced (the opening offset is incremented
+  before the checks), as every caller propagates the `Err`.
 
   **The free heap.** A heap-using callee writes the free heap (its allocations, the allocator's headers), so every
   region it reads after an allocation, or must find intact on return, lies off the free heap (`OffFree`): outside
@@ -58,21 +57,21 @@ def merkleP (leafWords queries : Nat) : Nat :=
 /-- **`merkle`'s drift**: the result's buffer. -/
 def merkleD (queries : Nat) : Nat := allocP (Gen.Layouts.SliceE.byteSize * queries)
 
-/-- **`Transcript::merkle`** (`Model.TM.merkle`; legacy `Spec/Transcript/Merkle.lean`, `MerkleR.lean`'s root apart
-from the transcript), owning nothing: for every transcript `t` owning `bs`, root `root` and queries `qs`, where
-`Model.TM.merkle root block_length qs leaf_words` gives `(rows, t')`, `Ok` with a `Vec<&[K]>` of `rows` whose buffer
-(none for no query) is new and in use, each slice inside a proof block, and the transcript `t'`; where it is `none`,
-an `Err` whose payload names a `VerifierError` variant (`ErrWordOk`) and the live set as it was. It stops only without `Room` for `merkleP`; drift `merkleD`. It writes its
+/-- **`Transcript::merkle`** (`Model.TM.merkle`, the root apart from the transcript), owning nothing: for every
+transcript `t` owning `bs`, root `root` and queries `qs`, where `Model.TM.merkle root block_length qs leaf_words` gives
+`(rows, t')`, `Ok` with a `Vec<&[K]>` of `rows` whose buffer (none for no query) is new and in use, each slice inside a
+proof block, and the transcript `t'`; where it is `none`, an `Err` whose payload names a `VerifierError` variant
+(`ErrWordOk`) and the live set unchanged. It stops only without `Room` for `merkleP`; drift `merkleD`. It writes its
 stack, the slot, the transcript and the heap outside the blocks in use.
 
-`Pre`, each conjunct's reason (the capture's call sites: `verify_stacked_opening`'s two calls pass the slot, the
+`Pre`, each conjunct's reason (the call sites: `verify_stacked_opening`'s two calls pass the slot, the
 transcript and the root on its stack, the queries in a heap block):
 * `own = []`: it frees no block it is given.
 * `TranscSlotPre`: the transcript read and written (its opening offset) and its proof read, before and after the
   leaf buffers' allocations; the slot written last (24 bytes, `Gen.Layouts.ResultVecE`), apart from what the
   result borrows.
 * `DigestAtH`, `InputOk` of the root: its 32 bytes read by `memcmp` after each leaf buffer's allocation, after the
-  opening offset's store (legacy `MerkleR.PreR`).
+  opening offset's store.
 * `a5 = |qs|`, `WordsAt`, `InputOk` of the queries: read after the opening offset's store.
 * `a3 ≠ 0`: the code tests only `x & (x - 1) = 0` (`Model.TM.merkle`'s note): at `0` it would go on where the Model
   fails. -/

@@ -1,7 +1,7 @@
 /-
   Rv64mc.Proof.Bus.Framework.Defs
 
-  **The contract of `verify_bus_balance`'s closure 2** (wave B2), the `framework` closure
+  **The contract of `verify_bus_balance`'s closure 2**, the `framework` closure
   `|pc, memory_count, bytecode_count| vec![dot(&weights[..3], ..), dot(&weights[..5], ..), dot(&weights[..3], ..) +
   bytecode_share]`: the Model's `frameworkRust`. Its arguments: the result's `Vec<E>` header (`a0`, 24 bytes), the
   captures (`a1`: `&weights`, `&memory_index`, `&memory`, `&bytecode_index`, `&bytecode_share`, five words), and the
@@ -9,7 +9,7 @@
   the captures; it panics (`slice_index_fail`) where `weights` has fewer than three, then fewer than five elements,
   exactly where `frameworkRust`'s `dot` of `weights.take 3` or `weights.take 5` fails (`FrameworkFail`); and
   (`panic_bounds_check`) where `memory` has fewer than two, where the Model's `getD` falls back, which `Pre` excludes
-  (the caller's `memory` is `next_scalars(2)`'s). The `dot`s are F's `DotC`, their lengths equal. The stop is
+  (the caller's `memory` is `next_scalars(2)`'s). The `dot`s are `DotC`, their lengths equal. The stop is
   `ContractXTH`'s.
 
   **`Pre`.** Nothing owned. The slot 8-aligned on the caller's stack (written last). The captures 8-aligned on the
@@ -22,13 +22,13 @@
   * `cap`, `frameworkP`, `FrameworkPre`, `FrameworkFail`, `FrameworkPost`, `FrameworkOut`, `FrameworkC`
 -/
 
-import Rv64mc.Proof.Bus.Pending
+import Rv64mc.Proof.Bus.CalleeContracts
 import Rv64mc.Proof.Shared.Repr.Bus
 import Rv64mc.Model.Bus
 
 namespace Rv64mc.Proof.Bus.Framework
 
-open RiscvZkvm.Rv64 Lprog Lprog.RiscV Rv64mc.Heap Rv64mc.Heap.Llff Rv64mc.Proof.Shared Rv64mc.Proof.Bus.Pending
+open RiscvZkvm.Rv64 Lprog Lprog.RiscV Rv64mc.Heap Rv64mc.Heap.Llff Rv64mc.Proof.Shared Rv64mc.Proof.Bus.CalleeContracts
 open LeanVM.Parameters LeanVM.Protocol.Verifier
 
 /-- The capture word `k` at `a1`. -/
@@ -80,7 +80,7 @@ def FrameworkPost (ws mem : List E) (mi bi bs pc mc bcnt : E) (live _own : List 
 def FrameworkOut (regs : Reg → Word) (_m : MachineState) (a : Word) : Prop :=
   (regs .x10).toNat ≤ a.toNat ∧ a.toNat < (regs .x10).toNat + 24
 
-/-- **The exact-stop contract of `verify_bus_balance::{closure#2}`** (owner B2). -/
+/-- **The exact-stop contract of `verify_bus_balance::{closure#2}`**. -/
 def FrameworkC (env : EnvH) (p : Lprog (Op Reg) Reg) (i need : Nat) : Prop :=
   ∀ ws mem bw bm mi bi bs pc mc bcnt, ContractXTH env p i need (FrameworkPre ws mem bw bm mi bi bs pc mc bcnt)
     (FrameworkPost ws mem mi bi bs pc mc bcnt) FrameworkOut frameworkP frameworkP

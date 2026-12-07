@@ -1,11 +1,10 @@
 /-
   Rv64mc.Proof.Hash.KeccakF.Tables
 
-  What `keccak_f`'s code reads of the faithful image's constant tables (`Rv64mc.Gen.Verifier.Hash.KeccakF`'s words,
-  the same values as the legacy image's): the round constants are `Model.keccakRCRust` (`rc_words`), the `π` table's
+  What `keccak_f`'s code reads of the image's constant tables (`Rv64mc.Gen.Verifier.Hash.KeccakF`'s words):
+  the round constants are `Model.keccakRCRust` (`rc_words`), the `π` table's
   doublewords times eight are `8 Model.keccakPiRust` (`pi_word`), the `ρ` table's sign-extended 32-bit words are
-  `Model.keccakRhoRust` (`rho_word`). The legacy `Proof/Hash/KeccakF/Tables.lean` states the same of the legacy
-  image's words.
+  `Model.keccakRhoRust` (`rho_word`).
 
   ## Main results
 

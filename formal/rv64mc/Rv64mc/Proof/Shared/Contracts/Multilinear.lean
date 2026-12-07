@@ -1,39 +1,39 @@
 /-
   Rv64mc.Proof.Shared.Contracts.Multilinear
 
-  **The frozen contracts of track F's multilinear kernels** (`waves.md` 2.3) that reach no allocator, over
-  `HoldsTH` in `MemsetH`'s plain shape (`WFcommon.md` section 2): each writes only its own stack.
+  **The contracts of the multilinear kernels** that reach no allocator, over `HoldsTH` in `MemsetH`'s plain shape:
+  each writes only its own stack.
 
   A slice `&[E]` is passed as a pointer and a length (`ESliceH`): the length the list's, the elements' limbs from
-  the pointer (`EListAtH`, over `Gen.Layouts.E` and T's `EAtH`), and, unless the slice is empty, the pointer
+  the pointer (`EListAtH`, over `Gen.Layouts.E` and `EAtH`), and, unless the slice is empty, the pointer
   8-aligned and the bytes in a window and outside the callee's own stack (`BytecodeNew.Cut`'s `ReadOk` for an aligned
   pointer). It may lie in the heap, in the caller's stack or in the static data; an empty slice asks nothing of its
   pointer. `ESliceH.of_eVecAtH` (`Shared/Lemmas/Slice.lean`) gives it from a `Vec<E>` (`EVecAtH`) in the heap.
 
   * `PolyEvalC`: `poly_eval(coefficients, point)`, `Model.polyEvalRust` (`Spec.Multilinear.PolyEval.Post`);
   * `DotC`, `EqEvalC`: `dot(left, right)`, `eq_eval(left, right)`, `Model.dotRust`, `Model.eqEvalRust`
-    (`DotPost`, `EqEvalPost`, two-sided: a return implies the Model's `some`, with its value, unlike the legacy
-    one-sided `Spec.Multilinear.Dot.Post`), and the exact stop of `assert_eq!` (`a0 = 2 ∧` the Model is `none`);
+    (`DotPost`, `EqEvalPost`, two-sided: a return implies the Model's `some`, with its value), and the exact stop of
+    `assert_eq!` (`a0 = 2 ∧` the Model is `none`);
   * `IndexMleC`: `index_mle(point)`, `Model.indexMleRust` (`Spec.Multilinear.IndexMle.Post`).
 
-  The owner's theorems: `Multilinear.PolyEval.total_image`, `Dot.total_image`, `EqEval.total_image`,
+  Proved at the image by `Multilinear.PolyEval.total_image`, `Dot.total_image`, `EqEval.total_image`,
   `IndexMle.total_image`, each at the image's function for every `need` at least its `Gen.Needs` value.
 
-  **Waves F3 and F4: the kernels that reach the allocator** (`WFcommon.md` sections 2 to 4), in the total forms
+  **The kernels that reach the allocator**, in the total forms
   `ContractTH` (`alloc`: own nothing, return the result's buffer, `FreshBufs`) and `ScopedTH` (free what they
   allocate). Each stops (`HeapStop`) only without `Room` for its peak `P`: a `Pre` excludes every panic the Model does
   not have. Pointer arguments read after an allocation are `KeptH`; an `sret` slot is `SlotH` (the caller's stack or a
   block in use the call does not own) and the frame's `Out`. Peaks and drifts charge `alignSize`. A
   `capacity_overflow` (a buffer's size past `isize::MAX`, as in `eq_above` and `eq_kernel` at 59 coordinates or more)
-  is a stop without `Room` only at the image's allocator, whose heap ends below `2^63`: every owner's `total_image`
+  is a stop without `Room` only at the image's allocator, whose heap ends below `2^63`: every `total_image`
   assumes `env.alloc = AllocEnv.image`.
 
-  * `StackOffsetsC` (F3): `stack_offsets(sizes)`, `Model.stackOffsetsRust`, `alloc`;
-  * `EqAboveC` (F3): `Placement::eq_above(&self, point)`, `Model.PlacementRust.eqAbove`, `scoped`;
-  * `EqKernelC` (F4): `eq_kernel(point)`, `Model.eqKernelRust`, `alloc`;
-  * `MultilinearEvalEC` (F4): `multilinear_eval::<E>(mle, point)`, `Model.multilinearEvalRust`, `scoped`.
+  * `StackOffsetsC`: `stack_offsets(sizes)`, `Model.stackOffsetsRust`, `alloc`;
+  * `EqAboveC`: `Placement::eq_above(&self, point)`, `Model.PlacementRust.eqAbove`, `scoped`;
+  * `EqKernelC`: `eq_kernel(point)`, `Model.eqKernelRust`, `alloc`;
+  * `MultilinearEvalEC`: `multilinear_eval::<E>(mle, point)`, `Model.multilinearEvalRust`, `scoped`.
 
-  Their owners' theorems: `Multilinear.StackOffsets.total_image`, `Multilinear.EqAbove.total_image`,
+  Proved at the image by `Multilinear.StackOffsets.total_image`, `Multilinear.EqAbove.total_image`,
   `Multilinear.EqKernel.total_image`, `Multilinear.MultilinearEvalE.total_image`, each
   `<Name>C env (liftProg Gen.fns) Gen.Idx.<fn> need` for every `need` at least its `Gen.Needs` value.
 
@@ -66,8 +66,7 @@ def EListAtH (m : MachineState) (ptr : Word) (es : List (Word × Word)) : Prop :
 
 /-- **A slice `&[E]` at `(ptr, len)`** for a callee whose stack pointer is `sp`: `len` the length of `xs`, `xs`'s
 limbs from `ptr` (`EListAtH`), and a nonempty slice's pointer 8-aligned and its bytes in a window and outside the
-callee's stack. An empty slice asks nothing of its pointer (review of F1, R1-1: an empty `Vec` with capacity `0`
-gives none). -/
+callee's stack. An empty slice asks nothing of its pointer (an empty `Vec` with capacity `0` gives none). -/
 def ESliceH (env : EnvH) (sp ptr len : Word) (xs : List E) (m : MachineState) : Prop :=
   len = BitVec.ofNat 64 xs.length ∧ EListAtH m ptr (xs.map Model.limbs) ∧
     (xs = [] ∨ (ptr.toNat % 8 = 0 ∧ inWindow ptr (Gen.Layouts.E.byteSize * xs.length) = true ∧
@@ -125,7 +124,7 @@ def IndexMleC (env : EnvH) (p : Lprog (Op Reg) Reg) (i need : Nat) : Prop :=
   ∀ xs, HoldsTH env p i need (fun regs m => ESliceH env (regs .x2) (regs .x10) (regs .x11) xs m)
     (IndexMle.Post xs) (fun regs _ a => StackW env (regs .x2) (fun _ => False) a)
 
-/-! ## Waves F3 and F4: the kernels that reach the allocator -/
+/-! ## The kernels that reach the allocator -/
 
 open Rv64mc.Heap Rv64mc.Heap.Llff Rv64mc.Proof.Multilinear.MultilinearEvalK
 
@@ -158,7 +157,7 @@ def StackOffsetsPost (env : EnvH) (ns : List Nat) (live own : List Hole) (_τ : 
 
 /-- **`stack_offsets(sizes)`**, total, for every list of sizes: `Model.stackOffsetsRust`, `ContractTH` in the `alloc`
 shape at peak and drift `stackOffsetsP`; it writes its stack, the slot, the allocator's static and the heap outside
-the blocks in use, and stops only without `Room`. The owner's theorem: `Multilinear.StackOffsets.total_image`. -/
+the blocks in use, and stops only without `Room`. Proved at the image by `Multilinear.StackOffsets.total_image`. -/
 def StackOffsetsC (env : EnvH) (p : Lprog (Op Reg) Reg) (i need : Nat) : Prop :=
   ∀ ns, ContractTH env p i need (StackOffsetsPre env ns) (StackOffsetsPost env ns)
     (SlotOut (Gen.Layouts.Vec.byteSize + usizeBytes)) (fun _ _ => stackOffsetsP ns.length)
@@ -190,8 +189,8 @@ def EqAbovePost (env : EnvH) (pl : Model.PlacementRust) (pt : List E) (_live : L
 
 /-- **`Placement::eq_above(&self, point)`**, total, for every placement and point: `Model.PlacementRust.eqAbove`,
 `ScopedTH` at peak `eqAboveP (point.len() - variables)` (the selector point, freed before it returns); it writes its
-stack, the allocator's static and the heap outside the blocks in use, and stops only without `Room`. The owner's
-theorem: `Multilinear.EqAbove.total_image`. -/
+stack, the allocator's static and the heap outside the blocks in use, and stops only without `Room`. Proved at the image
+by `Multilinear.EqAbove.total_image`. -/
 def EqAboveC (env : EnvH) (p : Lprog (Op Reg) Reg) (i need : Nat) : Prop :=
   ∀ pl pt, ScopedTH env p i need (EqAbovePre env pl pt) (EqAbovePost env pl pt) (fun _ _ _ => False)
     (fun _ _ => eqAboveP (pt.length - pl.variableCount))
@@ -225,7 +224,7 @@ def EqKernelPost (env : EnvH) (pt : List E) (live own : List Hole) (_τ : Nat) (
 
 /-- **`eq_kernel(point)`**, total, for every point: `Model.eqKernelRust`, `ContractTH` in the `alloc` shape at peak
 `eqKernelP` and drift `eqKernelD` of the point's length; it writes its stack, the slot, the allocator's static and
-the heap outside the blocks in use, and stops only without `Room`. The owner's theorem:
+the heap outside the blocks in use, and stops only without `Room`. Proved at the image by
 `Multilinear.EqKernel.total_image`. -/
 def EqKernelC (env : EnvH) (p : Lprog (Op Reg) Reg) (i need : Nat) : Prop :=
   ∀ pt, ContractTH env p i need (EqKernelPre env pt) (EqKernelPost env pt) (SlotOut Gen.Layouts.Vec.byteSize)
@@ -266,7 +265,7 @@ def MultilinearEvalEPost (env : EnvH) (mle pt : List E) (_live : List Hole) (_τ
 
 /-- **`multilinear_eval::<E>(mle, point)`**, total, for every table and point: `Model.multilinearEvalRust`,
 `ScopedTH` at peak `multilinearEvalEP`; it writes its stack, the slot, the allocator's static and the heap outside
-the blocks in use, and stops only without `Room`. The owner's theorem: `Multilinear.MultilinearEvalE.total_image`. -/
+the blocks in use, and stops only without `Room`. Proved at the image by `Multilinear.MultilinearEvalE.total_image`. -/
 def MultilinearEvalEC (env : EnvH) (p : Lprog (Op Reg) Reg) (i need : Nat) : Prop :=
   ∀ mle pt, ScopedTH env p i need (MultilinearEvalEPre env mle pt)
     (MultilinearEvalEPost env mle pt)

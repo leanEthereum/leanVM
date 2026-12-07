@@ -6,8 +6,8 @@
   program counter 160: a byte, a halfword and a word as the bits of `8 - o` say, `byteStore_ok`, `halfStore_ok`,
   `endBit2_ok`, `endWord_ok`), the scratch doubleword is loaded (`prev_ok` at 184, `prevW_ok` at 396, the same code
   twice), and the loop reassembles each destination doubleword from two source doublewords (`loopB_ok`, at its head
-  410) until one is left (`Tail.lean`'s `partial_ok`). The legacy proof's parts (`Proof/Runtime/MemmoveFwdT.lean`),
-  with the scratch doubleword's stores stepped by `slot_store`.
+  410) until one is left (`Tail.lean`'s `partial_ok`). The scratch doubleword's stores are
+  stepped by `slot_store`.
 
   ## Main definitions
 

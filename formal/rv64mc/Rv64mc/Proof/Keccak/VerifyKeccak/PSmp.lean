@@ -15,17 +15,18 @@
 
   * `smq_mv`: the invariant carried by a step of the samples; `dx_mv`: one `duplex` and its sample stored
   * `c252_of`: the invariant with five samples gives `C252`
-  * `samples_snoc`, `sample_dx`: the Model's samples, one more at the end
+  * `sample_dx`: a sample from a sponge with no ground value
   * `s187`, `s202`, `s218`, `s234`, `s247`: the five sites
 -/
 
 import Rv64mc.Proof.Keccak.VerifyKeccak.PSeg
 import Rv64mc.Proof.BytecodeNew.Members.Defs
+import Rv64mc.Model.Extra.Samples
 
 namespace Rv64mc.Proof.Keccak.VerifyKeccak
 
 open RiscvZkvm.Rv64 Lprog Lprog.RiscV LeanVM.Parameters LeanVM.Protocol.Verifier Rv64mc.Heap Rv64mc.Heap.Llff
-open Rv64mc.Proof.Shared Rv64mc.Proof.Keccak.Pending Rv64mc.Proof.Heap Rv64mc.Proof.Auto
+open Rv64mc.Proof.Shared Rv64mc.Proof.Keccak.CalleeContracts Rv64mc.Proof.Heap Rv64mc.Proof.Auto
 open Rv64mc.Gen.Verifier.Keccak.VerifyKeccak (Link tmpl)
 open Rv64mc.Spec.Transcript (SpongeAt)
 open Rv64mc.Proof.Transcript.Sample (ground_tag sample_none sample_some with_none challenge_at)
@@ -195,30 +196,6 @@ theorem duplex_ground (r : Model.SpongeRust) : r.duplex.ground = r.ground := by
 theorem sample_dx {r : Model.SpongeRust} (hg : r.ground = none) :
     r.sample = (Model.challengeRust r.duplex.state, r.duplex) := sample_none hg
 
-/-! ## The Model's samples, one at the end -/
-
-/-- **One more sample, at the end**. -/
-theorem samples_snoc : ∀ (j : Nat) {t tj : Model.TState} {xs : List E},
-    (Model.TM.samples j).run t = some (xs, tj) →
-    (Model.TM.samples (j + 1)).run t = some (xs ++ [tj.sponge.sample.1], { tj with sponge := tj.sponge.sample.2 })
-  | 0, t, tj, xs, h => by
-    simp only [Model.TM.samples, StateT.run, Pure.pure, StateT.pure, Option.some.injEq, Prod.mk.injEq] at h
-    obtain ⟨rfl, rfl⟩ := h
-    rfl
-  | j + 1, t, tj, xs, h => by
-    have e : ∀ k, (Model.TM.samples (k + 1)).run t = ((Model.TM.samples k).run
-        { t with sponge := t.sponge.sample.2 }).map fun p => (t.sponge.sample.1 :: p.1, p.2) := fun k => by
-      simp only [Model.TM.samples, StateT.run, bind, StateT.bind, Model.TM.sample, Pure.pure, StateT.pure]
-      rw [Option.bind_some]
-      generalize Model.TM.samples k _ = o
-      cases o <;> rfl
-    rw [e] at h
-    obtain ⟨⟨ys, tk⟩, hy, he⟩ := Option.map_eq_some_iff.1 h
-    simp only [Prod.mk.injEq] at he
-    obtain ⟨rfl, rfl⟩ := he
-    rw [e, samples_snoc j hy]
-    rfl
-
 /-- The write set of `duplex` on the transcript's sponge, from this frame. -/
 def DW (X : Ctx) (a : Word) : Prop :=
   (X.env.stackLimit.toNat ≤ a.toNat ∧ a.toNat < X.sp.toNat) ∨
@@ -271,7 +248,7 @@ theorem dx_mv {X : Ctx} (G : Geo X) (hae : X.env.alloc = AllocEnv.image) {V : Va
   have hch := challenge_at hs1
   refine ⟨⟨?_, smq_mv G hae hS hk (by simp only [MachineState.code_setMem]; exact hc1) hs3 (by simp; omega)
     (fun k hk => ?_) h2 h8 h9 h18 h19 h20 h21 h22 h23 h24 h25 h26⟩, (duplex_ground _).trans hg⟩
-  · have := samples_snoc _ hrun
+  · have := Model.samples_snoc _ hrun
     rw [hsm] at this
     simpa using this
   · simp only [List.length_singleton] at hk
@@ -535,7 +512,7 @@ theorem c252_of {X : Ctx} (G : Geo X) (hae : X.env.alloc = AllocEnv.image) {V : 
     (h23 : r' .x23 = r .x23) (h24 : r' .x24 = r .x24) (h25 : r' .x25 = r .x25) (h26 : r' .x26 = r .x26) :
     C252 X { V with lp := xs ++ [tj.sponge.sample.1] } { tj with sponge := tj.sponge.sample.2 } r' m1 := by
   obtain ⟨hrun, hS⟩ := hS
-  have hrun5 := samples_snoc _ hrun
+  have hrun5 := Model.samples_snoc _ hrun
   rw [hl] at hrun5
   have hm := smq_mv (es := []) (r' := Function.update r' .x8 (r .x8)) G hae hS
     (hk1.mono fun a h => by rcases h with h | h; exacts [.inl h, .inr (.inl h)]) hc1 hs1 (by simp; omega)

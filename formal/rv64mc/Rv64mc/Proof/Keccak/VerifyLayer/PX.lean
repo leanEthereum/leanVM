@@ -6,7 +6,7 @@
   the complement of power `b`'s column (`Consts`, or one derived by an `addi`): `mask_eq` turns each term into the
   power or `0` by bit `i` of `c_b`, and `wi_eq` gives the Model's weight in the same terms (`weight_limbs`,
   `eSum_filter_fst`, `bit_iff`; the powers 0 and 23 drop out for `1 ≤ i < 15`). The weight's two words stored, to the
-  next iteration or to label 1093 (`x_mk`). The transcript is kept by T's announced `TranscriptAtH.keep` (`TrKeepT`).
+  next iteration or to label 1093 (`x_mk`). The transcript is kept by `TranscriptAtH.keep` (`TrKeepT`).
 
   ## Main definitions
 
@@ -22,7 +22,7 @@ import Rv64mc.Proof.Keccak.VerifyLayer.PY
 namespace Rv64mc.Proof.Keccak.VerifyLayer
 
 open RiscvZkvm.Rv64 Lprog Lprog.RiscV LeanVM.Parameters LeanVM.Protocol.Verifier Rv64mc.Heap Rv64mc.Heap.Llff
-open Rv64mc.Proof.Shared Rv64mc.Proof.Keccak.Pending Rv64mc.Proof.Heap Rv64mc.Proof.Auto
+open Rv64mc.Proof.Shared Rv64mc.Proof.Keccak.CalleeContracts Rv64mc.Proof.Heap Rv64mc.Proof.Auto
 
 theorem two_pow_and_eq_zero (k c : Nat) : (2 ^ k &&& c = 0) ↔ c.testBit k = false := by
   constructor
@@ -294,7 +294,7 @@ macro "wx_tac" : tactic => `(tactic| (
 set_option maxHeartbeats 710000 in
 -- one executor run: 236 instructions on two paths, then two weight limbs of 22 masked powers each
 set_option rv_sym.heap true in
-/-- **V-X** (`GX`, labels 857 to 1092), from T's announced `TranscriptAtH.keep`. -/
+/-- **V-X** (`GX`, labels 857 to 1092), from `TranscriptAtH.keep` (`TrKeepT`). -/
 theorem gX_of (hTK : TrKeepT) : GX := by
   intro V L need i r M hO hC hk1 hk2
   obtain ⟨product, t1, pcap, pptr, bP, s, t2, mptr, bM, hi1, hi15, hB, hTr, hPr, hPC, hSm, hMu, h1, h20, hEL, hcp,

@@ -1,1 +1,0 @@
-mode claim cases 3000 seed 911 mut 0 [('frees 0', 9), ('frees 1', 207), ('frees 2', 1027), ('frees 3', 1757), ('hdr heap', 1490), ('hdr stack', 1510), ('ok', 3000)]

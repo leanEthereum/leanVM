@@ -1,12 +1,11 @@
 /-
   Rv64mc.Proof.Shared.Contracts.LayoutData
 
-  **`tables`' environment fact** (beside `Hash.lean`'s `KeccakFData`): `TablesData`, the constant arrays `tables`
-  reads (`O_M` and the `memory_cols` column slices), `flushes_arith`'s two constant arrays and the concatenation's
-  capacity bound (`0x0555555555555555`, read by `concat`, `counted` and `bytecode`) in `env.data` at the image's
-  link addresses, which
-  `Layout.Tables.total_image` takes as a hypothesis, never the contract. E3's `envF` discharges it by the kernel
-  check against `image.data`, as for `KeccakFData`.
+  **`tables`' environment fact** (beside `Hash.lean`'s `KeccakFData`): `TablesData`, the constant arrays `tables` reads
+  (`O_M` and the `memory_cols` column slices), `flushes_arith`'s two constant arrays and the concatenation's capacity
+  bound (`0x0555555555555555`, read by `concat`, `counted` and `bytecode`) in `env.data` at the image's link addresses,
+  which `Layout.Tables.total_image` takes as a hypothesis, never the contract. `Final/Env.lean`'s `envF` discharges it
+  by the kernel check against `image.data`, as for `KeccakFData`.
 
   ## Main definitions
 

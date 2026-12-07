@@ -1,7 +1,7 @@
 /-
   Rv64mc.Proof.Transcript.Duplex.Defs
 
-  The cut points of `Sponge::duplex`'s proof on the faithful image (`Rv64mc.Gen.Verifier.Transcript.Sponge.Duplex`,
+  The cut points of `Sponge::duplex`'s proof on the image (`Rv64mc.Gen.Verifier.Transcript.Sponge.Duplex`,
   70 instructions at `0x80008f50`, a frame of `0xe0` bytes). Label `N` is the instruction at `0x80008f50 + 4N`, the
   executor's program counter `2N`. `top` is the entry's stack pointer, `sp = top - 0xe0` the function's, `a` the
   sponge's pointer (the entry's `a0`, kept in `s0`, and `a + 24`, its state, in `s1`).

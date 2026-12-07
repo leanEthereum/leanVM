@@ -1,16 +1,16 @@
 /-
   Rv64mc.Proof.Keccak.LinearTranspose.Defs
 
-  **The contract of `verifier::keccak::linear_transpose::<E>(w: &[E]) -> Vec<E>`** at the faithful image
-  (`Rv64mc.Gen.Verifier.Keccak.LinearTransposeE`, 203 instructions, a frame of `30816` bytes), owned by track K
-  (wave K1), over the heap framework (`CoreH/Contract.lean`).
+  **The contract of `verifier::keccak::linear_transpose::<E>(w: &[E]) -> Vec<E>`** at the image
+  (`Rv64mc.Gen.Verifier.Keccak.LinearTransposeE`, 203 instructions, a frame of `30816` bytes), over the heap framework
+  (`CoreH/Contract.lean`).
 
   **Arguments.** The result's slot (`sret`) in `a0`: 8-aligned, its `24` bytes on the caller's stack
-  (`Shared.VecSlotOk`). The slice `w` at `(a1, a2)` (`Shared.Contracts.ESliceH`, track F's slice: the elements' limbs
+  (`Shared.VecSlotOk`). The slice `w` at `(a1, a2)` (`Shared.Contracts.ESliceH`: the elements' limbs
   and, unless it is empty, the pointer 8-aligned and the bytes in a window and outside the callee's stack). The call
   consumes nothing (`own = []`).
 
-  **Result, two-sided** (`WFcommon.md` 3): a return implies `Model.linearTransposeRust w = some v`, the slot then
+  **Result, two-sided**: a return implies `Model.linearTransposeRust w = some v`, the slot then
   holding a `Vec<E>` of `v` (`EVecAtH`) whose buffer is one fresh block (`bufs`, not in the entry's live set), the
   live set on return `bufs ++ live`. **Exact stop** (`ContractXTH`): `a0 = 2` only without `Room` for the peak or
   where the Model fails (`w.len() != BITS`, `assert_eq!`). Peak and drift: `alignSize (16 * 1600)`, the result's
@@ -18,7 +18,7 @@
 
   **Tables.** The code reads `KECCAK_PI`, `KECCAK_RHO` and the multiplier of its division by `5` from the image's
   static data. That they hold the image's words is an environment fact (`LtData`), taken by the image theorem only.
-  `DataWords` is track T's (`Shared/Contracts/Hash.lean`).
+  `DataWords` is `Shared/Contracts/Hash.lean`'s.
 
   ## Main definitions
 
@@ -84,7 +84,7 @@ def LtDataAt (env : EnvH) (L : Gen.Verifier.Keccak.LinearTransposeE.Link) : Prop
     DataWords env L.d_c8_e5d50e4a.addr T.d_c8_e5d50e4a_words
 
 /-- **`linear_transpose`'s tables in the image's static data**, at the image's link: `KECCAK_PI`, `KECCAK_RHO`, and
-the divide-by-5 multiplier (`DivFiveData`, stated once for track K). An environment fact. -/
+the divide-by-5 multiplier (`DivFiveData`, stated once for the Keccak proofs). An environment fact. -/
 def LtData (env : EnvH) : Prop :=
   DataWords env T.link.d_c200_f4afdee4.addr T.d_c200_f4afdee4_words ∧
     DataWords env T.link.d_c100_179d68cc.addr T.d_c100_179d68cc_words ∧ DivFiveData env

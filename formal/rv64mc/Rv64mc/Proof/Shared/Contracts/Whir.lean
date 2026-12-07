@@ -1,8 +1,8 @@
 /-
   Rv64mc.Proof.Shared.Contracts.Whir
 
-  **Track W's contracts that another track consumes** (`waves.md` 3.3, wave W2): `read_ood`, which both `walk`
-  (track E) and `verify_stacked_opening` (track W) call.
+  **The WHIR contracts called outside the WHIR proofs**: `read_ood`, which both `walk` and `verify_stacked_opening`
+  call.
 
   * `ReadOodC` (`read_ood(transcript, vars, bits)`, `sret` slot in `a0`, transcript in `a1`, `vars` in `a2`; the
     compiled body fixes `bits = 15`, both call sites' constant): a `ContractXTH` (`alloc`). Where

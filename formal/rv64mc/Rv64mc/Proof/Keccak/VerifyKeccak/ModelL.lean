@@ -1,7 +1,7 @@
 /-
   Rv64mc.Proof.Keccak.VerifyKeccak.ModelL
 
-  **The Model's lengths that `verify_keccak`'s parts share** (review of the cuts, m3), Env-free but for the cuts'
+  **The Model's lengths that `verify_keccak`'s parts share**, Env-free but for the cuts'
   `Ctx` and `Vals`: the shape at `depth = 12` (one segment bit, six slot bits), the segment's and the lanes'
   challenges (one and five), `lanes` (32), the claims' shape `Sized` (true of the first claim, kept by every layer),
   an `open`'s slot and row (6 and 64), the pack's point `low` (4), the slices (64), and `multilinear_eval`'s value

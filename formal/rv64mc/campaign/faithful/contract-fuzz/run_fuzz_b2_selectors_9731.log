@@ -1,1 +1,0 @@
-fuzz_b2 selectors n=2000 seed=9731 mutation=-: ok n=0=790 ok n=1=1137 stop ok=73

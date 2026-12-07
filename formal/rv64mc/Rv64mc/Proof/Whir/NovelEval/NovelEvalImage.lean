@@ -1,7 +1,7 @@
 /-
   Rv64mc.Proof.Whir.NovelEval.NovelEvalImage
 
-  **`novel_eval` of the faithful image meets `NovelEvalC`** (`total_image`), on the image's allocator, from the word
+  **`novel_eval` of the image meets `NovelEvalC`** (`total_image`), on the image's allocator, from the word
   of static data the code loads its class mask from; `allocate_first_fit`, `deallocate`, `do_reserve_and_handle`,
   `memcpy`, `clmul`, `panic_fmt` and `halt` are the image's.
 
@@ -29,7 +29,7 @@ namespace Rv64mc.Proof.Whir.NovelEval
 
 open RiscvZkvm.Rv64 Lprog Lprog.RiscV MachineChecked.RiscV.Lift Rv64mc.Heap
 
-/-- **`novel_eval` of the faithful image meets `NovelEvalC`**, at every stack of at least its frame's `0x1c0` bytes
+/-- **`novel_eval` of the image meets `NovelEvalC`**, at every stack of at least its frame's `0x1c0` bytes
 above `do_reserve_and_handle`'s 224 (the deepest callee's), so at `Gen.Needs.Verifier.Whir.NovelEval`. -/
 theorem total_image {env : EnvH} (hae : env.alloc = AllocEnv.image)
     (hdat : (0xa0000348#64, 0x8888888888888888#64) ∈ env.data) {need : Nat} (hn : 0x1c0 + 224 ≤ need) :

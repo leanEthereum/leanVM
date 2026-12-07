@@ -1,12 +1,12 @@
 /-
   Rv64mc.Proof.Shared.Repr.Vec
 
-  **`Vec<T>` in the faithful image's memory, with the heap blocks it owns** (`waves.md` section 2.2, owned by track
-  T). A `Vec` header is `(cap, ptr, len)` at `Gen.Layouts.Vec`'s offsets; its buffer holds `cap` elements of `sz`
-  bytes from `ptr`, the first `len` the represented list. It owns its buffer's block (`alignSize (sz * cap)` bytes at
-  `ptr`, what `RawVec` asks the allocator for) when `cap ≠ 0`, and nothing when `cap = 0` (the pointer dangles); an
-  element may own blocks of its own (`Vec<Vec<E>>`), listed after the buffer's. The blocks owned are a list, so that
-  a caller can name them in a live set (`live' ~ bufs ++ live.diff own`), hand them to a callee or free them.
+  **`Vec<T>` in the image's memory, with the heap blocks it owns**. A `Vec` header is `(cap, ptr, len)` at
+  `Gen.Layouts.Vec`'s offsets; its buffer holds `cap` elements of `sz` bytes from `ptr`, the first `len` the represented
+  list. It owns its buffer's block (`alignSize (sz * cap)` bytes at `ptr`, what `RawVec` asks the allocator for) when
+  `cap ≠ 0`, and nothing when `cap = 0` (the pointer dangles); an element may own blocks of its own (`Vec<Vec<E>>`),
+  listed after the buffer's. The blocks owned are a list, so that a caller can name them in a live set (`live' ~ bufs ++
+  live.diff own`), hand them to a callee or free them.
 
   Elements are given by a predicate on the element's address (`ElemAt`). The plain element types (`E`, `K`, `u64`,
   `usize`, `Option<E>`) own nothing (`PVecAtH`); their predicates read `Gen.Layouts`' offsets, never a literal.

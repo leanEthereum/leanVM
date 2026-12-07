@@ -1,7 +1,7 @@
 /-
   Rv64mc.Proof.Bus.VerifyBusBalance.ErrChBase
 
-  **The bytecode checks' `Err` tails** (wave B2, parts B28 and B30): their state `EK` from part B28's `Kb`, across a
+  **The bytecode checks' `Err` tails** (parts B28 and B30): their state `EK` from part B28's `Kb`, across a
   store into the slot and a free, and into `E62` at label 2362 once only the claims' blocks and the four buffers it
   drops are left.
 

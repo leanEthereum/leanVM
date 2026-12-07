@@ -1,7 +1,7 @@
 /-
   Rv64mc.Proof.Bus.Shifted.Defs
 
-  **The contract of `from_iter` with `verify_bus_balance`'s closure 5** (wave B1),
+  **The contract of `from_iter` with `verify_bus_balance`'s closure 5**,
   `framework_fingerprints.iter().map(|&f| side_beta + f).collect::<Vec<E>>()`: the Model's
   `fs.map (beta + ·)` (`sideRust`'s shifted fingerprints). Its arguments: the result's `Vec` header (`a0`, 24 bytes
   on the caller's stack) and the iterator (`a1`, on the caller's stack): the slice's start and end, then `&beta`.
@@ -54,7 +54,7 @@ def ShiftedPost (fs : List E) (beta : E) (live _own : List Hole) (_τ : Nat) (re
 def ShiftedOut (regs : Reg → Word) (_m : MachineState) (a : Word) : Prop :=
   (regs .x10).toNat ≤ a.toNat ∧ a.toNat < (regs .x10).toNat + 24
 
-/-- **The total contract of `from_iter` with closure 5** (owner B1; `Bus.Shifted.total_image`). -/
+/-- **The total contract of `from_iter` with closure 5** (`Bus.Shifted.total_image`). -/
 def ShiftedC (env : EnvH) (p : Lprog (Op Reg) Reg) (i need : Nat) : Prop :=
   ∀ fs beta, ContractTH env p i need (ShiftedPre fs beta) (ShiftedPost fs beta) ShiftedOut shiftedP shiftedP
 

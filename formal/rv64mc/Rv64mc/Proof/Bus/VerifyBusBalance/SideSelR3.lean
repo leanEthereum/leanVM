@@ -1,7 +1,7 @@
 /-
   Rv64mc.Proof.Bus.VerifyBusBalance.SideSelR3
 
-  **Part B32 of `verify_bus_balance`, its third run** (wave B2), labels 2841 to 2851: from `P2`, record `k`'s
+  **Part B32 of `verify_bus_balance`, its third run**, labels 2841 to 2851: from `P2`, record `k`'s
   fingerprints' iterator stored (`Q2` at 2848), then the fingerprints shifted by `beta` (`ShiftedC`) into
   `sp + 0x508`; to `P3` at 2852. The shifted fingerprints' buffer is `sideP`'s third term (`side_budget`).
 

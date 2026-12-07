@@ -2,9 +2,8 @@
   Rv64mc.Proof.Whir.FoldRowW.Model
 
   `Model.foldRowRust` in the steps `fold_row`'s compiled loops take: the list after `j` rounds (`cur`), the list after
-  `n` pairs of a round folded in place (`part`), a round as `n = len / 2` pairs then the prefix (`round_eq`), one pair
-  in limbs as the code computes it (`step_store`, through `EBufW.store`), the affine combiner's limbs in the code's
-  order (`limbs_aff`), and the value read back from a one-element list (`post_val`).
+  `n` pairs of a round folded in place (`part`), a round as `n = len / 2` pairs then the prefix (`round_eq`), and the
+  affine combiner's limbs in the code's order (`limbs_aff`).
 
   ## Main definitions
 
@@ -12,7 +11,7 @@
 
   ## Main results
 
-  * `cur_succ`, `part_succ`, `part_length`, `round_eq`, `round_length`, `limbs_aff`, `step_store`, `post_val`
+  * `cur_succ`, `cur_all`, `part_succ`, `part_length`, `round_eq`, `round_length`, `limbs_aff`
 -/
 
 import Rv64mc.Model.Whir

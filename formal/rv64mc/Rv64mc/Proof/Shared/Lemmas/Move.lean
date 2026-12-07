@@ -1,15 +1,16 @@
 /-
   Rv64mc.Proof.Shared.Lemmas.Move
 
-  **From a byte copy to the words it copies, and `Vec`s moved** (`le_alignSize` is `Repr/Vec.lean`'s) (wave B1, for every caller of `memcpy`'s
-  `MemcpyGH` that reads the copy back as doublewords, and every proof that carries a `Vec` across a call).
+  **From a byte copy to the words it copies, and `Vec`s moved** (`le_alignSize` is `Repr/Vec.lean`'s), for every
+  caller of `memcpy`'s `MemcpyGH` that reads the copy back as doublewords, and every proof that carries a `Vec` across
+  a call.
 
   ## Main results
 
   * `getMem_copy`: after `memcpy(d, s, n)` with both ends 8-aligned, the doubleword at `d + 8 k` is the one at
     `s + 8 k`, for `8 k + 8 ≤ n`
   * `PVecAtH.move`: a `Vec` of plain elements whose header words are moved and whose buffer's words are kept
-  * `EVecAtH.move`, `ColumnClaimAtH.move`: the same for a `Vec<E>` and a `ColumnClaim`
+  * `EVecAtH.move`: the same for a `Vec<E>` (a `ColumnClaim`'s is `ColumnClaim.lean`'s `ColumnClaimAtH.move`)
 -/
 
 import Rv64mc.Proof.Shared.Repr.Vec

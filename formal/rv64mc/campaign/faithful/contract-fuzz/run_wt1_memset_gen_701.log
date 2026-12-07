@@ -1,1 +1,0 @@
-memset_gen 5000 seed 701  [('ok heap aligned', 356), ('ok heap unaligned', 2586), ('ok stack aligned', 251), ('ok stack unaligned', 1807)] 1s

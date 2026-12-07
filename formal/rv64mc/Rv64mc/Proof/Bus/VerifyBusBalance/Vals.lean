@@ -1,7 +1,7 @@
 /-
   Rv64mc.Proof.Bus.VerifyBusBalance.Vals
 
-  **Part B21 of `verify_bus_balance`, the values** (wave B2), labels 1843 to 1945.
+  **Part B21 of `verify_bus_balance`, the values**, labels 1843 to 1945.
 -/
 
 import Rv64mc.Proof.Bus.VerifyBusBalance.Back

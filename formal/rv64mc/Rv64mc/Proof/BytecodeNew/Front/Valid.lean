@@ -4,12 +4,12 @@
   **The validation loop** of `Bytecode::new` (labels 87 to 235: `is_valid_encoding_of_a_leanisa_program`'s
   `(0..n).all(instruction)`, inlined): from the head (label 87, `VI` after `j` instructions) one instruction checked
   (`body_ok`): its slots read through the frame (`slot_eq`), slots 0 to 2 zero, the opcode slot one-hot, its operands'
-  shape, as the legacy `IsValidEncoding.machineOk` tests them (`instr_eq`); a failing test reaches `Err` (label 236,
-  `VErr`, the Model's `validEncodingRust` false by `valid_false`), a passing one the counters' step (label 220,
-  `VNext`). Every bounds check (an index `s n + j` against `len = 16 n`, a count down to zero) is refuted: the
-  panic stubs (labels 825 to 950) are never reached. `next_ok` steps the counters (labels 220 to 234): to the head
-  with `j + 1`, or after the last instruction to the IV (label 255, `VOk`, `validEncodingRust` true by `valid_true`).
-  `loop_ok` is the induction over the instructions left.
+  shape, as `IsValidEncoding.machineOk` tests them (`instr_eq`); a failing test reaches `Err` (label 236, `VErr`, the
+  Model's `validEncodingRust` false by `valid_false`), a passing one the counters' step (label 220, `VNext`). Every
+  bounds check (an index `s n + j` against `len = 16 n`, a count down to zero) is refuted: the panic stubs (labels 825
+  to 950) are never reached. `next_ok` steps the counters (labels 220 to 234): to the head with `j + 1`, or after the
+  last instruction to the IV (label 255, `VOk`, `validEncodingRust` true by `valid_true`). `loop_ok` is the induction
+  over the instructions left.
 
   ## Main definitions
 
@@ -77,7 +77,7 @@ def VNext (env : EnvH) (sp res base : Word) (ws : List Word) (n : Nat) (M0 : Mac
     (R : Reg → Word) (M : MachineState) : Prop :=
   VI env sp res base ws n M0 j R M ∧ instructionOkRust ws n j = true
 
--- measured 1069k (`#count_heartbeats`, `Elab.async false`): one executor run over one instruction's checks
+-- one executor run over one instruction's checks
 set_option maxHeartbeats 1600000 in
 set_option rv_sym.heap true in
 /-- **One instruction checked** (labels 87 to 219, 235): to `Err` (label 236) where it fails, else to the counters'

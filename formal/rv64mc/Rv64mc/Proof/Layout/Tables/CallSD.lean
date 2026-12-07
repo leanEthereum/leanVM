@@ -1,7 +1,7 @@
 /-
   Rv64mc.Proof.Layout.Tables.CallSD
 
-  **A call of `Flushes::state_derived` inside `tables`** (`StateDerivedC`, wave L2's contract in `OkP`'s
+  **A call of `Flushes::state_derived` inside `tables`** (`StateDerivedC`, the contract in `OkP`'s
   `l2.stateDerived`): the `&mut Flushes` at a frame slot, its blocks among `Base`'s, owned by the call as its two
   buffers; the moved `npc` and `nfp` at frame slots, their blocks among `Base`'s, kept by the call (they move into the
   pushed element). The continuation gets `Base` at the bound raised by `stateDerivedP`, with the `Flushes`' blocks and

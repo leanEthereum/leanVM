@@ -1,9 +1,9 @@
 /-
   Rv64mc.Final.BoolObligations
 
-  **What `BoolVerdict` and `CompleteVerdict` need of `walk` at the faithful image, closed.** `walk` does not panic on
-  a bytecode `Bytecode::new` made (`NoFail.walkNoFail`) and needs at most `verifyBound` (`walkBudget`, the owners'
-  bounds `vbbPLe`, `tsPLe`, `vkPLe`, `ringPLe`, `vsoPLe` and E's `walkOwnPLe`, `walkShapes`), so on an input of fewer
+  **What `BoolVerdict` and `CompleteVerdict` need of `walk` at the image, closed.** `walk` does not panic on a bytecode
+  `Bytecode::new` made (`NoFail.walkNoFail`) and needs at most `verifyBound` (`walkBudget`, the callees' bounds
+  `vbbPLe`, `tsPLe`, `vkPLe`, `ringPLe`, `vsoPLe` and `walk`'s own `walkOwnPLe`, `walkShapes`), so on an input of fewer
   than `2^24` words `walk`'s stop (`WalkStopAt`) cannot fire, and `main`'s own stop (`MainStopH`) is an abort on an
   input that does not decode (`mainStopC_bool`).
 
@@ -30,7 +30,7 @@ namespace Rv64mc.Final
 
 open RiscvZkvm.Rv64 Rv64mc.Proof.Main Rv64mc.Proof.Walk.Obligations
 
-/-- **`walk`'s budget obligation**: every owed bound of `walkP`, from its owners' proofs. -/
+/-- **`walk`'s budget obligation**: every bound of `walkP`, from its callees' proofs. -/
 theorem walkBudget : WalkBudgetObligation :=
   ⟨Rv64mc.Proof.Bus.VerifyBusBalance.Obligations.vbbPLe, Rv64mc.Proof.Bus.TableSumcheck.Obligations.tsPLe,
     Rv64mc.Proof.Keccak.VerifyKeccak.Obligations.vkPLe, Rv64mc.Proof.Keccak.VerifyKeccak.Obligations.ringPLe,

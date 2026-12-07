@@ -4,14 +4,14 @@
   The facts about `Holds`'s memory frame (`Env.Frame`, `Core/Env.lean`) that `rv_sym` uses, in the forms it states
   them: a function's own stack slots (`t + c` below its stack top `t`, which `Holds.pre` puts `need` bytes above
   `env.stackLimit`), the room a callee's stack needs, a frame that writes nothing beyond the stack and the heap
-  (`out` empty, `F`) built store by store and call by call, and what such a frame keeps. The side conditions on
+  (`out` empty, `F`), and what such a frame keeps. The side conditions on
   offsets are Booleans the kernel evaluates (`slotOk`, `roomOk`).
 
   ## Main results
 
   * `slot_ge`, `slot_lt`, `slot_le`, `room`, `room0`: stack slots and a callee's room
-  * `frame_refl`, `frame_store`, `frame_call`, `frame_weaken`: a function's frame, store by store and call by call
-  * `static_of_frame`, `frame_above`: what a frame without `out` keeps
+  * `stack_lit`, `room_hyp`: the stack bound and a callee's room from a `need` that is a parameter
+  * `frame_next`, `static_of_frame`, `frame_above`: what a frame without `out` keeps
 -/
 
 import Rv64mc.Core.Holds

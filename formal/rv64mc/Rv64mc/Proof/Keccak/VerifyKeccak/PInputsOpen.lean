@@ -4,7 +4,7 @@
   **Part I of `verify_keccak`, its middle** (labels 845 to 891): the inputs' `open(.., &claim, 0, 2, value)` (855,
   its `Err` to 1042), the row copied to `0x1c0` (`memcpy`, 865), `next_scalars(64)` (875, its `Err` to 1051), the
   transcript's `checked` byte (884: unchecked to 1094), and on a checked transcript `multilinear_eval`'s arguments,
-  to the frozen cut `C892`.
+  to the cut `C892`.
 
   ## Main definitions
 
@@ -20,7 +20,7 @@ import Rv64mc.Proof.Keccak.VerifyKeccak.PInputsHead
 namespace Rv64mc.Proof.Keccak.VerifyKeccak
 
 open RiscvZkvm.Rv64 Lprog Lprog.RiscV LeanVM.Parameters LeanVM.Protocol.Verifier Rv64mc.Heap Rv64mc.Heap.Llff
-open Rv64mc.Proof.Shared Rv64mc.Proof.Keccak.Pending Rv64mc.Proof.Heap Rv64mc.Proof.Auto
+open Rv64mc.Proof.Shared Rv64mc.Proof.Keccak.CalleeContracts Rv64mc.Proof.Heap Rv64mc.Proof.Auto
 open Rv64mc.Gen.Verifier.Keccak.VerifyKeccak (Link tmpl)
 
 variable {env : EnvH} {p : Lprog (Op Reg) Reg} {i : Nat} {L : Link} {n : Needs} {need : Nat}

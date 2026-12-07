@@ -1,7 +1,7 @@
 /-
   Rv64mc.Proof.Runtime.FromElemOpt.Loops
 
-  **The two fill loops of `vec![o; n]`** (wave T3), each writing the first `n - 1` slots of the new block, one a pass,
+  **The two fill loops of `vec![o; n]`**, each writing the first `n - 1` slots of the new block, one a pass,
   counted up (`Auto.loopUp`), then the tail (`tailT`); the element's tag, read at label 40 (`fillT`), chooses one:
 
   * `Some e` (labels 48 to 52): the tag `1` and the two limbs of `e`, from registers loaded before the loop;

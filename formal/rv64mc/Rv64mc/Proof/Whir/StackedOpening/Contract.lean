@@ -1,8 +1,7 @@
 /-
   Rv64mc.Proof.Whir.StackedOpening.Contract
 
-  **`verify_stacked_opening`'s contract** (wave W2's freeze, `waves.md` 3.3; the map
-  `notes/maps/verify_stacked_opening.md`): `verify_stacked_opening(transcript, root, stack_log,
+  **`verify_stacked_opening`'s contract**: `verify_stacked_opening(transcript, root, stack_log,
   log_inv_rate, claims) -> Result<(), VerifierError>`, `a0` the transcript, `a1` the caller's 32-byte copy of `root`
   (passed by reference, owned by the callee and overwritten: `current_root = next_root`), `a2 = stack_log`,
   `a3 = log_inv_rate`, `a4`, `a5` the claims' slice `&[(StackWeight, E)]`.
@@ -12,7 +11,7 @@
   word and no panic where it is `none`); its stop is no `Room` for `vsoP` or the panic `vsoFail`, the callees' panic
   predicates composed along the Model's run (an `Err` is a Model `none` without a panic).
 
-  The peak `vsoP` follows W1's convention (`Whir/Contracts.lean`): every allocation of the call and its callees'
+  The peak `vsoP` follows `Whir/Contracts.lean`'s convention: every allocation of the call and its callees'
   peaks, summed along the one path the arguments fix (`Model.deriveConfigRust`'s ladder), so a callee's `HeapStop` at
   `τ + spent` gives the function's at `τ` (`HeapStop.mono`). `PlacedFits` is a precondition: where a placed ring
   weight has more variables than the stack, the Rust panics at `&x[..variables]` and the Model does not.
@@ -84,7 +83,7 @@ def vsoRun (t : Model.TState) (d : List (BitVec 8)) (cs : List (Model.StackWeigh
 panic alone: the callees' own panic predicates (their contracts' stops) along the Model's run, at the first step that
 does not return (`Tails.lean`'s `levelsFail` and its fragments). -/
 
-/-- **Its panic** (WFcommon section 3; `BoolVerdict`'s obligation, rule 18): along `Model.verifyStackedOpeningRust`,
+/-- **Its panic** (`BoolVerdict`'s obligation): along `Model.verifyStackedOpeningRust`,
 `dot`'s (`DotStop`) for the target, or the levels' (`levelsFail`) with closure 1 (`basisRust`) as the basis. -/
 def vsoFail (t : Model.TState) (d : List (BitVec 8)) (cs : List (Model.StackWeightRust × E)) (regs : Reg → Word) :
     Prop :=
@@ -157,7 +156,7 @@ def levelsP (logN : Nat) (cfg : Model.WhirConfigRust) (cs : List (Model.StackWei
     if level = cfg.folds.length - 1 then finalP cs level f mu q (a + f) prev
     else nonFinalP level f mu q + levelsP logN cfg cs rest (level + 1) (a + f) (prev ++ [(mu, q)])
 
-/-- **`verify_stacked_opening`'s peak**: `values`, `scales` (`powers`), `derive_config` (W1's `configP`), then from
+/-- **`verify_stacked_opening`'s peak**: `values`, `scales` (`powers`), `derive_config` (`configP`), then from
 the ladder `alphas`' growth to every fold's alpha, `glued`'s to two claims per non-final level, and the levels. -/
 def vsoP (logN rate : Nat) (cs : List (Model.StackWeightRust × E)) : Nat :=
   allocP (Gen.Layouts.E.byteSize * cs.length) + powersP cs.length + 256 +

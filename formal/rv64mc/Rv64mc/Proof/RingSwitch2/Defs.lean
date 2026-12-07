@@ -1,12 +1,12 @@
 /-
   Rv64mc.Proof.RingSwitch2.Defs
 
-  **The map of `verifier::ring_switch::ring_switch` on the faithful image** (`Gen.Idx.Verifier.RingSwitch.RingSwitch`,
-  template `Rv64mc/Gen/Tmpl/Verifier/RingSwitch/RingSwitch.lean`, 2,481 instructions, 8 back-edges, 33 call sites,
-  8 of them the allocator's), for wave T5, and the Model's partial values its cut predicates (`Cuts.lean`) name. The
-  contract is `Shared/Contracts/RingSwitch.lean`'s `RingSwitchC`. Label `N` is the template's `Llabel N`, the
-  executor's pc `2 N`, the image's address `0x80014fe0 + 4 N`. The pilot (`Proof/RingSwitch/`) is for the same
-  template; its labels agree, its statements are too weak (`waves.md` section 9, item 6) and are not reused.
+  **The map of `verifier::ring_switch::ring_switch` on the image** (`Gen.Idx.Verifier.RingSwitch.RingSwitch`, template
+  `Rv64mc/Gen/Tmpl/Verifier/RingSwitch/RingSwitch.lean`, 2,481 instructions, 8 back-edges, 33 call sites, 8 of them the
+  allocator's), and the Model's partial values its cut predicates (`Cuts.lean`) name. The contract is
+  `Shared/Contracts/RingSwitch.lean`'s `RingSwitchC`. Label `N` is the template's `Llabel N`, the executor's pc `2 N`,
+  the image's address `0x80014fe0 + 4 N`. `Proof/RingSwitch/` is about the same template, with the same labels; its
+  statements are weaker and are not used here.
 
   ## Arguments and frame
 
@@ -88,15 +88,14 @@
     times (`f[p] * frob` by Karatsuba, `Shared/Lemmas/FieldBlocks`).
   * O: `TgtDone` to the post's `some`; 2420 to 2478; `deallocate` twice.
 
-  Twenty-seven parts; the field-kernel parts (`waves.md` section 9) are G, H1 to H5, J and L1 to L7 (fourteen).
-  The chunks inside H and L (the products' partial sums at min-liveness labels) are the parts' own lemmas, as wave
-  K2's `open` cut its products: their values are the code's partial masked sums, not Model values, and the frozen
-  predicates on both sides of each kernel fix what it must establish.
+  Twenty-seven parts; the field-kernel parts are G, H1 to H5, J and L1 to L7 (fourteen). The chunks inside H and L
+  (the products' partial sums at min-liveness labels) are the parts' own lemmas, as `Keccak/Open` cuts its products:
+  their values are the code's partial masked sums, not Model values, and the cut predicates on both sides of each
+  kernel fix what it must establish.
 
-  ## Dead on purpose (WFcommon rule 17)
+  ## Dead on purpose
 
-  `campaign/faithful/contract-fuzz/liveness.py` over the template at every cut label
-  (`contract-fuzz/liveness_ringswitch.log`) reports, beyond what each cut pins, only these, each dead:
+  `scripts/liveness.py` over the template at every cut label reports, beyond what each cut pins, only these, each dead:
 
   * `a1` to `a7` before a call beyond the callee's arguments (the tool takes every call to read `a0` to `a7`): at 23
     `a4` to `a7`; at the sample labels `a1` to `a7`; at 412 `a4` to `a7`; at 1343
@@ -229,7 +228,7 @@ def tgtStep (images f : List E) (acc : E × E) (p : Nat) : E × E :=
 def tgtAcc (images f : List E) (q : Nat) : E × E :=
   (((List.range 8).reverse).take q).foldl (tgtStep images f) (0, gen)
 
-/-- **The 24 pieces of a factor `x`** for the inlined carry-less products (wave K2's `Open.pieces`): each limb's and
+/-- **The 24 pieces of a factor `x`** for the inlined carry-less products (as `Keccak.Open.pieces`): each limb's and
 their sum's four masked classes, then their bit reversals', in the frame's order from the highest slot down. -/
 def pieces (x : E) : List Word :=
   [(Model.limbs x).1, (Model.limbs x).2, (Model.limbs x).1 ^^^ (Model.limbs x).2].flatMap fun w ↦

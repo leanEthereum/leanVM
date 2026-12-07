@@ -5,14 +5,15 @@
   (between `NEXT` at entry and `NEXT` now) and into its contract's `out` (a caller's `sret` slot or buffer), and
   calls whose callee has an `out` of its own. Each frame here has any `out`, where `Tactic/Frame.lean`'s have none.
   The side conditions are linear facts over the words' numbers, which `rv_sym` proves by `omega` from the context
-  (`Sym.arith`), each address `b + c` given to it as `(b.toNat + c) % 2^64`, or as `t.toNat - k` for a slot `t - k`
+  (`Sym.arithProve`), each address `b + c` given to it as `(b.toNat + c) % 2^64`, or as `t.toNat - k` for a slot `t - k`
   of the stack (`slot_eq`).
 
   ## Main results
 
   * `frame_slot`, `frame_fresh`, `frame_out`, `frame_callF`, `frame_trans`: a frame with any `out`, store by store and
     call by call
-  * `static_out`: the static data kept by a frame whose `out` misses them
+  * `static_store`: the static data kept by a store that misses them
+  * `frame_keep`, `frame_keep_out`, `frame_above_out`: what a callee's frame keeps
   * `next_setMem`, `next_ne_of_stack`: `NEXT` through a store elsewhere
 -/
 

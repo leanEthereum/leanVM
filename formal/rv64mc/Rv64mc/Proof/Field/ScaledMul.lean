@@ -1,7 +1,7 @@
 /-
   Rv64mc.Proof.Field.ScaledMul
 
-  **`<verifier::field::Scaled>::mul` meets `ScaledMulC`** over any program holding its template, and at the faithful
+  **`<verifier::field::Scaled>::mul` meets `ScaledMulC`** over any program holding its template, and at the
   image (`total_image`), with no hypothesis.
 
   The image is one straight line of 290 instructions: the 22 indices and their bounds checks, the 44 loads, the XOR
@@ -82,7 +82,7 @@ theorem total {env : EnvH} {p : Lprog (Op Reg) Reg} {i need : Nat} {L : Link} (h
       BitVec.zero_xor, Model.eZero, Nat.reduceMul, Nat.reduceSub]
     ac_rfl
 open MachineChecked.RiscV.Lift in
-/-- **`Scaled::mul` of the faithful image meets `ScaledMulC`**, for every `need` at least its own (`Gen.Needs`'
+/-- **`Scaled::mul` of the image meets `ScaledMulC`**, for every `need` at least its own (`Gen.Needs`'
 112). -/
 theorem total_image (env : EnvH) {need : Nat} (hn : 112 ≤ need) :
     ScaledMulC env (liftProg Gen.fns) Gen.Idx.Verifier.Field.Scaled.Mul need :=

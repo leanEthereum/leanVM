@@ -1,7 +1,7 @@
 /-
   Rv64mc.Proof.Keccak.Segments
 
-  **`KeccakShape::segments` of the faithful image** (`Rv64mc.Gen.Verifier.Keccak.KeccakShape.Segments`, 32
+  **`KeccakShape::segments` of the image** (`Rv64mc.Gen.Verifier.Keccak.KeccakShape.Segments`, 32
   instructions, no call, no stack): `&self` in `a0`, it reads `depth` (`Gen.Layouts.KeccakShape.depth`) and returns
   `Model.KeccakShape.segments` in `a0`. rustc folded `(1..=ROUNDS).take_while(|s| s * depth <= ROUNDS).count()`
   into comparisons of `depth` with `24`, `12`, `8`, `6`, `4`, `3`, `2`; `segments_cases` is the Model's value by
@@ -79,7 +79,7 @@ theorem total (hp : p[i]? = some (tmpl L)) (need : Nat) : SegmentsC env p i need
        simp only [BitVec.lt_def, BitVec.le_def, BitVec.toNat_eq, BitVec.toNat_ofNat] at *
        split_ifs <;> omega)
 
-/-- **`KeccakShape::segments` of the faithful image meets `SegmentsC`**, at every stack. -/
+/-- **`KeccakShape::segments` of the image meets `SegmentsC`**, at every stack. -/
 theorem total_image (env : EnvH) (need : Nat) :
     SegmentsC env (liftProg Gen.fns) Gen.Idx.Verifier.Keccak.KeccakShape.Segments need :=
   total Gen.Verifier.Keccak.KeccakShape.Segments.tmpl_eq need

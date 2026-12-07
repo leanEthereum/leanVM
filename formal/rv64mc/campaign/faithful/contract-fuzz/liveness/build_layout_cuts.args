@@ -1,9 +1,0 @@
---frame --calls
---index 0x180:0x30
---out allocateFirstFit:0:24 --out tables:0:24 --out stackOffsets:0:32
---arg doReserveAndHandleGlobal:0:16 --arg dropGlueVecBusBlock:0:24 --arg memcpy:1:0x60
---exact-args --ret x1,x2,x8,x9,x18,x19,x20,x21,x22,x23,x24,x25,x26,x27
---arity allocateFirstFit:4 --arity rustAlloc:2 --arity deallocate:4 --arity doReserveAndHandleGlobal:4
---arity memcpy:3 --arity memset:3 --arity tables:1 --arity stackOffsets:3
---arity dropGlueVecBusBlock:1 --arity dropGlueVecVecForm:1 --arity panicBoundsCheck:3 --arity capacityOverflow:0 --arity halt:1
---decided 259:fall,412:fall,294:fall,448:fall,335:fall,490:fall,337:fall,492:fall,752:fall,783:fall,1385:taken

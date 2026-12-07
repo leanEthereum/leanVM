@@ -1,7 +1,7 @@
 /-
   Rv64mc.Proof.Bus.VerifyBusBalance.SideSelR2
 
-  **Part B32 of `verify_bus_balance`, its second run** (wave B2), labels 2830 to 2840: from `P1`, the tables'
+  **Part B32 of `verify_bus_balance`, its second run**, labels 2830 to 2840: from `P1`, the tables'
   iterator stored (`Q1` at 2837), then the tables' selectors (`SelectorsC`) into `sp + 0x4f0`; to `P2` at 2841.
 
   ## Main results

@@ -1,7 +1,7 @@
 /-
   Rv64mc.Proof.Bus.BusLayout.Exit
 
-  **`bus_layout`'s result** (wave B2), labels 136 to 161: the tables' placements copied into `T` (`memcpy`), the
+  **`bus_layout`'s result**, labels 136 to 161: the tables' placements copied into `T` (`memcpy`), the
   result's seven words stored, the sizes' buffer freed (`deallocate`, none without a size). From the first store on,
   the memory's frame is the contract's (`MmO`: `Mm` whose write set has `BusLayoutOut`).
 
@@ -19,7 +19,7 @@ import Rv64mc.Proof.Bus.BusLayout.Tables
 namespace Rv64mc.Proof.Bus.BusLayout
 
 open RiscvZkvm.Rv64 Lprog Lprog.RiscV Rv64mc.Heap Rv64mc.Heap.Llff Rv64mc.Proof.Heap Rv64mc.Proof.Shared
-open Rv64mc.Proof.Bus.Pending Rv64mc.Proof.Shared.Contracts
+open Rv64mc.Proof.Bus.CalleeContracts Rv64mc.Proof.Shared.Contracts
 open LeanVM.Protocol.Verifier
 open Rv64mc.Proof.Auto (AllocAtS allocFacts free_hi)
 open Rv64mc.Gen.Verifier.Bus.BusLayout (Link tmpl)

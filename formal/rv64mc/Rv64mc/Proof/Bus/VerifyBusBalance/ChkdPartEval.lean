@@ -1,7 +1,7 @@
 /-
   Rv64mc.Proof.Bus.VerifyBusBalance.ChkdPartEval
 
-  **Labels 2447 to 2452 of `verify_bus_balance`** (wave B2, part B28): from `K3`, `Bytecode::evaluate(bytecode,
+  **Labels 2447 to 2452 of `verify_bus_balance`** (part B28): from `K3`, `Bytecode::evaluate(bytecode,
   bytecode_point)` (`EvaluateC`) into the callees' slot at `sp + 0x3c0`, to `K4` at 2453; its stop is the function's
   (a Model panic, or no room: its peak is part 13).
 

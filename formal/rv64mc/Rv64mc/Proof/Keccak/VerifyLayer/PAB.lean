@@ -5,7 +5,7 @@
   xor of the instance weights' limbs kept in the frame and in callee-saved registers (`kappaSlots`, `kappaRegs`),
   `t`'s three scalars read from their buffer, `at_local · (kappa t[0] + (kappa + t[1]) t[2])` by three `E::mul`
   calls, compared with the second `sumcheck`'s value word by word: equal to `sample`'s call (1589), else to
-  `KeccakLayer` (1444). The transcript is kept across the callees by T's announced `TranscriptAtH.keep` (`TrKeepT`).
+  `KeccakLayer` (1444). The transcript is kept across the callees by `TranscriptAtH.keep` (`TrKeepT`).
 
   ## Main results
 
@@ -18,7 +18,7 @@ import Rv64mc.Proof.Keccak.VerifyLayer.PZ
 namespace Rv64mc.Proof.Keccak.VerifyLayer
 
 open RiscvZkvm.Rv64 Lprog Lprog.RiscV LeanVM.Parameters LeanVM.Protocol.Verifier Rv64mc.Heap Rv64mc.Heap.Llff
-open Rv64mc.Proof.Shared Rv64mc.Proof.Keccak.Pending Rv64mc.Proof.Heap
+open Rv64mc.Proof.Shared Rv64mc.Proof.Keccak.CalleeContracts Rv64mc.Proof.Heap
 
 /-! ## The Model's side -/
 
@@ -310,7 +310,7 @@ theorem ab_bad (hTK : TrKeepT) {V : Ent} {L : Gen.Verifier.Keccak.VerifyLayer.Li
 set_option maxHeartbeats 640000 in
 -- one executor run: 93 instructions and three `E::mul` calls, each of its three paths' cuts rebuilt
 set_option rv_sym.heap true in
-/-- **V-AB** (`GAB`, labels 1351 to 1443), from T's announced `TranscriptAtH.keep`. -/
+/-- **V-AB** (`GAB`, labels 1351 to 1443), from `TranscriptAtH.keep` (`TrKeepT`). -/
 theorem gAB_of (hTK : TrKeepT) : GAB := by
   intro V L need r M hO hC hk1 hk2
   obtain ⟨product, t1, pcap, pptr, bP, s, t2, mptr, bM, eptr, bE, point, v1, t3, lp, v2, t4, tt, t5, cpt, bPt, bL,

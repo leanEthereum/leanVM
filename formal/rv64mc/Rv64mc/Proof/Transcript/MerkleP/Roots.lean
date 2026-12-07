@@ -1,20 +1,13 @@
 /-
   Rv64mc.Proof.Transcript.MerkleP.Roots
 
-  The checked flag and the roots' check of `Transcript::merkle`: after the positions' check the code reads the
-  transcript's `checked` byte (`mid_ok`, instruction 154) and, when set, compares each path's root with the given
-  one (`loop3`, head at instruction 162, by induction on the paths left): `MerklePath::root` into the frame's
-  digest (its contract with the leaf aligned, `Root.specAl`, the leaf's alignment from `PCtx.al`), then `memcmp`
-  against the root, whose bytes every part keeps from the entry (`root_bytes`). The comparison's sign-extended
-  word is zero exactly when the digests agree (`sext_memcmp`), so each exit is the Model's.
-
-  ## Main definitions
-
-  * `RootsTo`, `L3Inv`, `DInv`
+  For the roots' check of `Transcript::merkle`, which compares each path's root with the given one by `memcmp`: bytes
+  read from where they are (`bytesFrom_of`), and the comparison's word, sign-extended from 32 bits, zero exactly when
+  the digests agree (`memcmpVal_self`, `memcmpVal_ne`, `sext_eq_zero`, `sext_memcmp`).
 
   ## Main results
 
-  * `checked_kept`, `root_bytes`, `sext_memcmp`, `baseP_call`, `mid_ok`, `loop3`
+  * `bytesFrom_of`, `memcmpVal_self`, `memcmpVal_ne`, `sext_eq_zero`, `sext_memcmp`
 -/
 
 import Rv64mc.Proof.Merkle.RootP
@@ -23,15 +16,6 @@ import Rv64mc.Proof.Transcript.MerkleP.Defs
 namespace Rv64mc.Proof.Transcript.MerkleP
 
 open RiscvZkvm.Rv64 Lprog Lprog.RiscV LeanVM.Protocol.Compile Rv64mc.Spec.Transcript Rv64mc.Spec.Runtime
-
-
-variable {env : Env} {p : Lprog (Op Reg) Reg} {i : Nat}
-
-set_option hygiene false in
-/-- `BaseR` and the slot's register at a stop, the memory's `BaseP` given. -/
-local macro "base_regs" hm:term : term =>
-  `(⟨⟨by rv_close, by rv_close, by rv_close, by rv_close, by rv_close, by rv_close, by rv_close,
-    by rv_close⟩, $hm, by rv_close⟩)
 
 /-- `n` bytes read from where they are. -/
 theorem bytesFrom_of {M : MachineState} {a : Word} {bs : List (BitVec 8)} (h : BytesAt M a bs) :

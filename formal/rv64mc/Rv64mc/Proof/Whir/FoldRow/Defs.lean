@@ -1,13 +1,12 @@
 /-
   Rv64mc.Proof.Whir.FoldRow.Defs
 
-  What the parts of `fold_row`'s proof (`Rv64mc.Gen.Verifier.Whir.FoldRow`, 970 instructions,
-  `notes/maps/fold_row.md`) share. The frame's words from `sp` up are described as a list of slots
-  stored over some memory (`wr`, `FrameAt`): the thirteen saves (`saves`), the words the prologue leaves (`base`:
-  the header's address, `x`, the rounds' end, the buffer's pointer plus `8` and `16`, the masks of the inlined
-  carry-less product), the round's cursor and the length at `sp + 0x30`, `sp + 0x38`, and in the inner loop the
-  combiner's 24 mask planes (`affL`) and the loop's end at `sp + 0x40`. The row's values sit in the buffer at `P`
-  (`BufE`), as `FoldRowW`'s `part` of the round's input after the pairs folded so far.
+  What the parts of `fold_row`'s proof (`Rv64mc.Gen.Verifier.Whir.FoldRow`, 970 instructions) share. The frame's words
+  from `sp` up are described as a list of slots stored over some memory (`wr`, `FrameAt`): the thirteen saves (`saves`),
+  the words the prologue leaves (`base`: the header's address, `x`, the rounds' end, the buffer's pointer plus `8` and
+  `16`, the masks of the inlined carry-less product), the round's cursor and the length at `sp + 0x30`, `sp + 0x38`, and
+  in the inner loop the combiner's 24 mask planes (`affL`) and the loop's end at `sp + 0x40`. The row's values sit in
+  the buffer at `P` (`BufE`), as `FoldRowW`'s `part` of the round's input after the pairs folded so far.
 
   ## Main definitions
 

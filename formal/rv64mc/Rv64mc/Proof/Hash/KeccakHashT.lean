@@ -1,25 +1,12 @@
 /-
   Rv64mc.Proof.Hash.KeccakHashT
 
-  `verifier::hash::keccak_hash(data) -> Digest` is total (`KeccakHashSafeT`): from a digest slot at `sret` in a
-  window apart from the static data and `NEXT` and from the stack below the stack pointer, and the data's bytes
-  (`a1`, `a2`) in a window apart from that stack unless there are none, it returns, writing at most the slot's
-  doublewords (`Spec.Hash.DigestOut`). It does not state the digest, which is `Spec.Hash.KeccakHash`'s partial
-  contract, not proved; no caller's safety reads it as an address.
-
-  The full blocks' bytes are computed by `mulhu` by the reciprocal of `136` (`full_toNat`). The block loop is
-  `Total.loop` with the blocks left as the measure (`loop_ok`); after it, the last partial block is copied by
-  `memcpy` into a zeroed buffer of the frame (`tail_ok`). The parts keep `MemInv`: the frame writing at most the slot,
-  the static data, the code and the saved registers' slots.
-
-  ## Main definitions
-
-  * `HashPreT`, `KeccakHashSafeT`
+  The arithmetic of `verifier::hash::keccak_hash(data)`'s block count: the full blocks' bytes computed by `mulhu` by
+  the reciprocal of `136` (`full_toNat`, through `mulhu_eval'` and `div136`).
 
   ## Main results
 
-  * `full_toNat`
-  * `total`
+  * `mulhu_eval'`, `div136`, `full_toNat`
 -/
 
 import Rv64mc.Proof.Hash.KeccakFT
@@ -28,12 +15,6 @@ import Rv64mc.Spec.Runtime.Mem
 namespace Rv64mc.Proof.Hash.KeccakHashT
 
 open RiscvZkvm.Rv64 Lprog Lprog.RiscV Rv64mc.Spec.Runtime Rv64mc.Spec.Hash
-
-
-
-open Rv64mc.Proof.Hash.KeccakFT (KeccakFSafeT)
-
-variable {env : Env} {p : Lprog (Op Reg) Reg} {i : Nat}
 
 /-- `mulhu` as the quotient of the product. -/
 theorem mulhu_eval' (a c : Word) : BinOp.mulhu.eval a c = BitVec.ofNat 64 (a.toNat * c.toNat / 2 ^ 64) := by
@@ -73,29 +54,5 @@ theorem full_toNat (len : Word) :
     Nat.shiftRight_eq_div_pow, Nat.div_div_eq_div_mul, show (2 : Nat) ^ 4 * 2 ^ 3 = 2 ^ 7 from rfl, hq]
   have : len.toNat / 136 < 2 ^ 58 := by omega
   omega
-
-variable {needC : Nat} {Q : State rvIsa → Prop} {ret top : Word} {rest : List Frame} {regs : Reg → Word}
-  {m : MachineState}
-
-set_option hygiene false in
-/-- The fixed facts and a part's memory facts as hypotheses. -/
-local macro "fx_facts " C:term:max hM:term:max : tactic => `(tactic| (
-  have hp := ($C).hp; have hL := ($C).hL; have hcpy := ($C).hcpy; have hset := ($C).hset; have hxb := ($C).hxb
-  have hkf := ($C).hkf; have hk := ($C).hk; have F := ($C).F
-  have hW := F.win; have hroom := F.room; have h16 := F.al; have hsw := F.sw; have hsoff := F.soff
-  have hdat := F.dat; unfold OffStack at hsoff hdat; unfold InWin at hsw; rw [inWindow_iff] at hdat
-  have hsb : Gen.Layouts.Digest.byteSize = 32 := rfl
-  have hS := ($hM).2.1; have hcode := ($hM).2.2.1; have hsv := ($hM).2.2.2
-  have hfull := full_toNat (regs .x12)
-  have hsub := sub_full (regs .x12)
-  have hadd := add_full (regs .x11) (regs .x12) (by omega)
-  have hly := env.layout; have hl := hW.top_le; have hna := hW.nextAddr_ge; have hhe := hW.heapEnd_le))
-
-/-- `MemInv` through byte stores into the digest's slot. -/
-local macro "out_close " F:term:max hM:term:max : tactic => `(tactic| (
-  repeat (first
-    | with_reducible refine MemInv.out0 ?_ ($F).sw ($F).soff (by omega)
-    | with_reducible refine MemInv.outK ?_ ($F).sw ($F).soff (by omega) (by decide))
-  exact $hM))
 
 end Rv64mc.Proof.Hash.KeccakHashT

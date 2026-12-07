@@ -1,7 +1,7 @@
 /-
   Rv64mc.Proof.Runtime.FromElemE.FromElemE
 
-  **`<E as SpecFromElem>::from_elem` meets `FromElemEC`** (wave T4), over any program holding its template, on the
+  **`<E as SpecFromElem>::from_elem` meets `FromElemEC`**, over any program holding its template, on the
   image's allocator.
 
   The run (`Defs.lean`): for no bytes the header `(0, 8, 0)` at once; else the allocation, `halt` on `Err`, for

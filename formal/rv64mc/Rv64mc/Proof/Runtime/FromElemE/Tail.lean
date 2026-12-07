@@ -1,7 +1,7 @@
 /-
   Rv64mc.Proof.Runtime.FromElemE.Tail
 
-  **The last element, the header and the epilogue of `vec![E::ZERO; n]`** (labels 52 to 64, wave T4): from the new
+  **The last element, the header and the epilogue of `vec![E::ZERO; n]`** (labels 52 to 64): from the new
   block with its first `n - 1` elements `(0, 0)`, the last element's two zero stores, the header `(n, ptr, n)` at
   `sret`, the saves restored, and `FromElemEC`'s post on return.
 

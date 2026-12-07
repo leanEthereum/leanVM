@@ -1,7 +1,7 @@
 /-
   Rv64mc.Proof.Hash.KeccakFImage
 
-  `keccak_f`'s contract at the faithful image: its function in `liftProg Gen.fns` is the template at the image's
+  `keccak_f`'s contract at the image: its function in `liftProg Gen.fns` is the template at the image's
   link (`tmpl_eq`, `wf`), so `total` applies, with the tables in the static data (`KeccakFData`), an 8-aligned stack
   limit and the contracts of `memcpy` and `memset`.
 
@@ -18,7 +18,7 @@ open MachineChecked.RiscV.Lift
 open Rv64mc.Proof.Shared (MemcpyGH)
 open Rv64mc.Proof.Mem (MemsetGH)
 
-/-- **`keccak_f` of the faithful image keeps its contract**, with `640` bytes of frame above the more `memcpy` or
+/-- **`keccak_f` of the image keeps its contract**, with `640` bytes of frame above the more `memcpy` or
 `memset` needs. -/
 theorem keccakF_image {env : EnvH} (hdata : KeccakFData env) (hsl : env.stackLimit.toNat % 8 = 0)
     {needC needS need : Nat} (hcpy : MemcpyGH env (liftProg Gen.fns) Gen.Idx.Memcpy needC)

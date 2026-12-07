@@ -1,8 +1,8 @@
 /-
   Rv64mc.Spec.Field.Clmul
 
-  The contract of `verifier::field::clmul(a, b) -> u128`: the carry-less product of `a0` and `a1`, as `Model.clmul`
-  computes it, returned in `a0` (low) and `a1` (high).
+  The postcondition of `verifier::field::clmul(a, b) -> u128` (`Post`): the carry-less product of `a0` and `a1`, as
+  `Model.clmul` computes it, returned in `a0` (low) and `a1` (high).
 -/
 
 import Rv64mc.Spec.Field.Basic

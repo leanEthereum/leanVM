@@ -3,19 +3,19 @@ module
 public import Rv64mc.Model.Complete.Invariant
 
 /-!
-# Completeness: the tracks' goals
+# Completeness: the goals
 
-Each completeness track (`campaign/plan-completeness.md`) proves the goals stated here, each a
-`def …Goal : Prop`, as `theorem … : …Goal`; track D, the assembly, takes them as hypotheses
-(`TrackGoals`) and proves `AssemblyGoal`. Nothing here is proved.
+The completeness modules prove the goals stated here, each a `def …Goal : Prop`, as
+`theorem … : …Goal`; the assembly (`Model.Complete.D8`) takes them as hypotheses (`TrackGoals`)
+and proves `AssemblyGoal`. Nothing here is proved.
 
-* Track A (steps 2 to 5): `CommitGoal`, `BusCompGoal`, `BusReturnsGoal`, `TablePhaseCompGoal`,
+* Steps 2 to 5 (`A2` to `A5`): `CommitGoal`, `BusCompGoal`, `BusReturnsGoal`, `TablePhaseCompGoal`,
   `TableReturnsGoal`, `TableClaimsSizedGoal`, `PublicInputCompGoal`, `PublicReturnsGoal`.
-* Track B (steps 6, 7a): `KeccakPhaseCompGoal`, `KeccakReturnsGoal`, `RingSwitchCompGoal`.
-* Track C (step 7b): `StackClaimCompEqGoal`, `StackClaimCompOodGoal`, `StackClaimCompRingGoal`,
-  `GluedCompOodGoal`, `GluedCompQueriesGoal`, `StackedOpeningCompGoal`.
-* Track D (step 8): `AssemblyGoal`, `ModelComplete` (`Final/Complete.lean`, the same statement) from
-  `TrackGoals`.
+* Steps 6, 7a (`B6`, `B7a`): `KeccakPhaseCompGoal`, `KeccakReturnsGoal`, `RingSwitchCompGoal`.
+* Step 7b (the `C7b` modules): `StackClaimCompEqGoal`, `StackClaimCompOodGoal`,
+  `StackClaimCompRingGoal`, `GluedCompOodGoal`, `GluedCompQueriesGoal`, `StackedOpeningCompGoal`.
+* Step 8 (`D8`): `AssemblyGoal`, `Final.modelCompleteF` (`Final/Complete.lean`, the same statement)
+  from `TrackGoals`.
 
 A `Returns` goal is what `Comp.bind` passes downstream of a step beyond its `SimR` relation
 (`SimR.and_returns`); a `Comp` goal is the step's completeness.
@@ -28,7 +28,7 @@ open LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.C
 
 @[expose] public section
 
-/-! ## Track A: the layout to the public input -/
+/-! ## Steps 2 to 5: the layout to the public input -/
 
 /-- Step 2: a root's read returns wherever the statement reads one. -/
 def CommitGoal : Prop :=
@@ -74,7 +74,7 @@ def PublicReturnsGoal : Prop :=
   ∀ (l : LayoutRust) (publicInput : List (BitVec 8)), LayoutBuilt l →
     Returns (publicInputRust l publicInput) fun cs ↦ ∀ c ∈ cs, ClaimSized l c
 
-/-! ## Track B: Keccak and the ring switch -/
+/-! ## Steps 6 and 7a: Keccak and the ring switch -/
 
 /-- Step 6: the Keccak phase returns wherever the statement's does, on the tables' evaluations. -/
 def KeccakPhaseCompGoal : Prop :=
@@ -92,7 +92,7 @@ def KeccakReturnsGoal : Prop :=
 def RingSwitchCompGoal : Prop :=
   ∀ point s : List E, Comp (ringSwitchRust point s) (ringSwitch point s)
 
-/-! ## Track C: the stacked opening -/
+/-! ## Step 7b: the stacked opening -/
 
 /-- A sized column claim's equality weight on the stack, both ways. -/
 def StackClaimCompEqGoal : Prop :=
@@ -128,7 +128,7 @@ def GluedCompQueriesGoal : Prop :=
 
 /-- Step 7b: the stacked opening returns wherever the statement's does, from the stack's root, on
 claims both ways, at every stack and rate the walk opens. A level's root is read by `TM.commit`:
-it takes track A's `CommitGoal`. -/
+it takes `CommitGoal`. -/
 def StackedOpeningCompGoal : Prop :=
   CommitGoal → ∀ (stackLog logInvRate : ℕ) (d : Digest) (claims : List (StackWeightRust × E))
     (claims' : List StackClaim), 16 ≤ stackLog → stackLog ≤ 30 → 1 ≤ logInvRate → logInvRate ≤ 4 →
@@ -137,9 +137,9 @@ def StackedOpeningCompGoal : Prop :=
       (verifyStackedOpeningRust (digestBits d) stackLog logInvRate claims)
       (verifyStackedOpening stackLog logInvRate claims')
 
-/-! ## Track D: the assembly -/
+/-! ## Step 8: the assembly -/
 
-/-- Every goal track D consumes. -/
+/-- Every goal the assembly consumes. -/
 structure TrackGoals : Prop where
   commit : CommitGoal
   busComp : BusCompGoal
@@ -157,7 +157,7 @@ structure TrackGoals : Prop where
   stackRing : StackClaimCompRingGoal
   stackedOpening : StackedOpeningCompGoal
 
-/-- **Track D's target**: from the tracks' goals, `ModelComplete` (`Final/Complete.lean`), its
+/-- **The assembly's target**: from the goals, `Final.modelCompleteF`'s statement (`Final/Complete.lean`), its
 `verify` unfolded to `verifyWith` over Keccak-f[1600] (`EndStatement.lean`'s definition), so that
 this file needs no machine-side import. -/
 def AssemblyGoal : Prop :=

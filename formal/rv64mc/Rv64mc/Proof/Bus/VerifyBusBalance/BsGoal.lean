@@ -1,7 +1,7 @@
 /-
   Rv64mc.Proof.Bus.VerifyBusBalance.BsGoal
 
-  **Part B26 as `total_of_parts`' goal** (wave B2): `b26c` instantiates `GoalB26`, its two static-data facts
+  **Part B26 as `total_of_parts`' goal**: `b26c` instantiates `GoalB26`, its two static-data facts
   (`d_c96_2ea9ab91`'s words and its end below the stack limit) taken from `EnvData`.
 
   ## Main results

@@ -1,7 +1,7 @@
 /-
   Rv64mc.Proof.Bus.VerifyBusBalance.SideGrow
 
-  **Part B37's totals push** (wave B2), labels 3340 to 3364 and 3387 to 3394: `tree_values[side]` read (the bound
+  **Part B37's totals push**, labels 3340 to 3364 and 3387 to 3394: `tree_values[side]` read (the bound
   check at 3341 never fails, `side < 3`), the totals grown on side `0` (capacity `0` to four, `RawVec::grow_one` at
   3391), side `k`'s total pushed; to 3365.
 

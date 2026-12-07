@@ -1,7 +1,7 @@
 /-
   Rv64mc.Proof.Layout.SpecExtendImage
 
-  `<Vec<Form> as SpecExtend<&Form, slice::Iter<Form>>>::spec_extend`'s total contract at the faithful image: its
+  `<Vec<Form> as SpecExtend<&Form, slice::Iter<Form>>>::spec_extend`'s total contract at the image: its
   function in `liftProg fns` is the template at the image's link (`tmpl_eq`, `wf`), whose `ALLOCATOR` is at
   `0xa0002008`, so `total` applies with the proved contracts at the image of `allocate_first_fit` and
   `do_reserve_and_handle` (`alloc_image_c`, on the image's heap, whose end is 8-aligned), `memcpy` and `halt`.
@@ -21,7 +21,7 @@ namespace Rv64mc.Proof.Layout.SpecExtend
 
 open MachineChecked.RiscV.Lift
 
-/-- **`spec_extend` of the faithful image is total** (`SpecExtendFormC`), on the image's allocator, for every `need`
+/-- **`spec_extend` of the image is total** (`SpecExtendFormC`), on the image's allocator, for every `need`
 at least its generated stack need. -/
 theorem total_image (env : EnvH) (hae : env.alloc = AllocEnv.image) {need : Nat}
     (hn : Gen.Needs.Alloc.Vec.SpecExtend.VecForm.AsSpecExtendRefFormIterForm.SpecExtend ≤ need) :

@@ -1,23 +1,11 @@
 /-
   Rv64mc.Final.Image
 
-  The faithful image's checks (`guest/`, `image`, read by `ImageOfElf` from `out/genF.elf` when
-  `Rv64mc/Gen/Image.lean` is built), the kernel evaluating each on the image as `Final/End.lean` does for today's.
-  No Lean fact ties `out/genF.elf` to `imageF.sha256`: its hash is a comment of `Gen/Image.lean`, and
-  `scripts/regen.sh --check` is what checks the ELF against it. The checks: every code word is
-  an instruction the machine runs (`allDecode`), `Loaded` is satisfiable for every input that fits
-  (`loaded_nonempty`), machine-checked's functions are the image's (`wordsIn`), and `_start` sits at the entry.
-  No end theorem is about this image yet; its end theorems will take these in place of `Final/End.lean`'s.
-
-  The switch, once they are proved, is one commit: `regen.sh` writes this image under the legacy names (namespace
-  `Rv64mc.Gen`, image `Rv64mc.image`, `out/gen.elf`, `image.sha256`), the faithful proofs' `Gen` becomes `Gen`,
-  `guest-legacy/`, its scripts and the proofs about its image go, and this module joins `Rv64mc`. `EndStatement.lean`
-  names no ELF: its statements take an image, and the end theorems' `Rv64mc.image` is `Gen/Image.lean`'s, so the
-  statement changes only in its text (the image bullet) and in what the faithful theorems need of it
-  (`maxInputWords`).
-
-  A library of its own (`lake build Rv64mcFaithful`), outside the default target until the switch, so that a checkout
-  without `Rv64mc/Gen/` still builds `Rv64mc`.
+  The kernel's checks on `image`, the image `ImageOfElf` reads from `out/gen.elf` when `Rv64mc/Gen/Image.lean` is
+  built. No Lean fact ties `out/gen.elf` to `image.sha256`: its hash is a comment of `Gen/Image.lean`, and
+  `scripts/regen.sh --check` compares the ELF with it. The checks: every code word is an instruction the machine runs
+  (`allDecode`), `Loaded` is satisfiable for every input that fits (`loaded_nonempty`), machine-checked's functions
+  are the image's (`wordsIn`), and `_start` sits at the entry. The end theorems take these as facts about the image.
 -/
 
 import Rv64mc.Final.ImageChecks
@@ -36,14 +24,14 @@ kernel_eq words_in_check : wordsInCheck image words = true
 
 kernel_eq entry_check : (Start.link.base == image.entry) = true
 
-/-- Every code word of the faithful image is an instruction the machine runs. -/
+/-- Every code word of the image is an instruction the machine runs. -/
 theorem allDecode : AllDecode image := allDecode_of_all all_decode_check
 
-/-- Every input that fits can be loaded beside the faithful image. -/
+/-- Every input that fits can be loaded beside the image. -/
 theorem loaded_nonempty (ws : List Word) (h : ws.length ≤ inputCapacity) : ∃ s, Loaded image ws s :=
   loaded_exists (Image.wf_of_check wf_check) ws h
 
-/-- machine-checked's functions are the faithful image's. -/
+/-- machine-checked's functions are the image's. -/
 theorem wordsIn : WordsIn image words := wordsIn_of_check words_in_check
 
 end Rv64mc.Gen

@@ -1,7 +1,7 @@
 /-
   Rv64mc.Proof.Shared.Repr.Walk
 
-  **`walk`'s result in memory** (`waves.md` section 2.2, owned by track E): `Result<Summary, VerifierError>`
+  **`walk`'s result in memory**: `Result<Summary, VerifierError>`
   (`Gen.Layouts.ResultSummary`, 80 bytes), niche-encoded in `table_rows`' capacity, so `Err` is the one first word
   `2^64 - 1`. `main`, the one caller, reads that word and frees the summary's two buffers on `Ok`.
 

@@ -1,7 +1,7 @@
 /-
   Rv64mc.Proof.Runtime.FromElemE.FromElemEImage
 
-  **`vec![E::ZERO; n]` of the faithful image meets `FromElemEC`** (`total_image`), on the image's allocator;
+  **`vec![E::ZERO; n]` of the image meets `FromElemEC`** (`total_image`), on the image's allocator;
   `allocate_first_fit`, `capacity_overflow`, `memset` and `halt` are the image's.
 
   ## Main results
@@ -20,7 +20,7 @@ namespace Rv64mc.Proof.Runtime.FromElemE
 
 open RiscvZkvm.Rv64 Lprog Lprog.RiscV MachineChecked.RiscV.Lift Rv64mc.Heap
 
-/-- **`vec![E::ZERO; n]` of the faithful image meets `FromElemEC`**, on the image's allocator, for every `need` at
+/-- **`vec![E::ZERO; n]` of the image meets `FromElemEC`**, on the image's allocator, for every `need` at
 least its generated stack need. -/
 theorem total_image (env : EnvH) (hae : env.alloc = AllocEnv.image) {need : Nat}
     (hn : Gen.Needs.Alloc.Vec.SpecFromElem.E.AsSpecFromElem.FromElemGlobal ≤ need) :

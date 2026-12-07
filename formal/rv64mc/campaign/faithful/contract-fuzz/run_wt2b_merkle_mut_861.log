@@ -1,3 +1,0 @@
-FAIL merkle stops with Room ok P 16 tau 0x77ffffd0
-FAIL merkle stops with Room ok P 16 tau 0x77ffffe0
-merkle 500 seed 861 mut merkle-P-temp [('FAIL', 2), ('err', 231), ('err no room', 21), ('ok', 236), ('ok no room', 2), ('stop no room', 8)] 40s

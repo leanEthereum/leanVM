@@ -1,10 +1,10 @@
 /-
   Rv64mc.Proof.Main.DecodeStmt
 
-  The statement of `main`'s decoding contract on the faithful image (`guest/src/main.rs`, lifted as
-  `Rv64mc.Gen.Main`), which fixes the stop shape of phase P: a total contract whose stop is the disjunction of the
-  heap framework's `HeapStop` and an input stop. The contract is stated, not proved; its link to `BoolVerdict` is
-  proved.
+  The statement of `main`'s decoding contract on the image (`guest/src/main.rs`, lifted as `Rv64mc.Gen.Main`), which
+  fixes `main`'s stop shape: a total contract whose stop is the disjunction of the heap framework's `HeapStop` and an
+  input stop. The contract is stated here and follows from `MainC` (`MainC.toDecodeSpec`, `Walk/Obligations/Bool.lean`);
+  its link to `BoolVerdict` is proved here.
 
   **What `main` allocates.** Nothing is freed while `main` decodes, and every `collect` it makes is over a
   `Range<u64>` or a slice map, both `TrustedLen`, so each `Vec` is one exact allocation made when its count is read,
@@ -41,14 +41,13 @@
   static at its linked address and the heap's ends are constants of the code. The write set is `HeapW env [] []` with
   no `Out`: `main`'s stack, the static and the whole heap (no block is in use at entry).
 
-  **Into `BoolVerdict`.** `BoolVerdict`'s verdict clause is `v = 0 ∨ v = 1 ∨ (v = 2 ∧ decodeInput words = none)`,
-  which the legacy proof reaches from `MainSpecB`'s stop `a0 = 2 ∧ decodeInput words = none` (`MainStopB`,
-  `Final/MainSpecB.lean`) by `rv64_halts_with`. On a decodable input of fewer than `2^24` words, `room_decodeP` gives
-  the room (`Budget.room_le_heap` at the bytecode's `k ≤ 19`, decodability bounding the counts by the input's length,
-  `decodeAllocs_le`), so `HeapStop` is excluded (`not_heapStop`), and `InputStop` is excluded by definition
-  (`not_inputStop`). `MainDecodeSpecT.stopB` puts the two together: `MainDecodeSpecT` gives `main`'s contract with
-  `MainStopB`'s stop, over `HoldsTH`. It covers every input of fewer than `2^24` words,
-  the trusted statement's bound (`maxInputWords`).
+  **Into `BoolVerdict`.** `BoolVerdict`'s verdict clause is `v = 0 ∨ v = 1 ∨ (v = 2 ∧ decodeInput words = none)`, and a
+  stop `a0 = 2 ∧ decodeInput words = none` meets its third case. On a decodable input of fewer than `2^24` words,
+  `room_decodeP` gives the room (`Budget.room_le_heap` at the bytecode's `k ≤ 19`, decodability bounding the counts by
+  the input's length, `decodeAllocs_le`), so `HeapStop` is excluded (`not_heapStop`), and `InputStop` is excluded by
+  definition (`not_inputStop`). `MainDecodeSpecT.stopB` puts the two together: `MainDecodeSpecT` gives `main`'s contract
+  with that stop, over `HoldsTH`. It covers every input of fewer than `2^24` words, the trusted statement's bound
+  (`maxInputWords`).
 
   ## Main definitions
 
@@ -61,7 +60,7 @@
   * `decodeAllocs_le`: on a decodable input, decoding costs at most `24` bytes a word after the bytecode
   * `room_new`: room for `Bytecode::new` on any valid bytecode below `2^24` words
   * `room_decodeP`, `not_heapStop`, `not_inputStop`: on a decodable input below `2^24` words neither stop fires
-  * `MainDecodeSpecT.stopB`: `main`'s contract with `MainSpecB`'s stop
+  * `mainStopH_stopB`, `MainDecodeSpecT.stopB`: `main`'s contract with the stop `a0 = 2 ∧ decodeInput words = none`
 -/
 
 import Rv64mc.CoreH.Contract
@@ -141,13 +140,14 @@ def MainPreH (words : List Word) (regs : Reg → Word) (m : MachineState) : Prop
   regs .x10 = BitVec.ofNat 64 words.length ∧ words.length ≤ inputCapacity ∧
     ∀ i (h : i < words.length), m.getMem (inputBase + BitVec.ofNat 64 (8 * i)) = words[i]
 
-/-- `main`'s postcondition: it returns `0` (accept) or `1` (reject), as `MainPostT`. -/
+/-- `main`'s postcondition: it returns `0` (accept) or `1` (reject). -/
 def MainPostH (_regs : Reg → Word) (_m : MachineState) (r' : Reg → Word) (_m' : MachineState) : Prop :=
   r' .x10 = 0 ∨ r' .x10 = 1
 
-/-- **`main`'s decoding contract on the faithful image**, for the image's allocator and every input of fewer than
+/-- **`main`'s decoding contract on the image**, for the image's allocator and every input of fewer than
 `2^24` words: function `i` of `p` with `need` bytes of stack returns `0` or `1`, writing only its stack, the
-allocator's static and the heap, or halts with `a0 = 2` under `MainStopH`. Stated, not proved (phase P). -/
+allocator's static and the heap, or halts with `a0 = 2` under `MainStopH`. `MainC.toDecodeSpec` proves it from
+`MainC`. -/
 def MainDecodeSpecT (env : EnvH) (p : Lprog (Op Reg) Reg) (i need : Nat) : Prop :=
   env.alloc = AllocEnv.image → ∀ words : List Word, words.length < maxDecodeWords →
     HoldsTH env p i need (MainPreH words) MainPostH (HeapW env [] [] fun _ _ _ => False) (Stop := MainStopH env words)
@@ -344,7 +344,7 @@ theorem room_decodeP {ae : AllocEnv} (hg : AllocEnv.Guest ae) {words : List Word
   · unfold minSize; omega
 
 /-- **There is room for `Bytecode::new`** on the fresh heap whenever `main` calls it on a valid bytecode length below
-`2^24` words, whether or not the rest of the input decodes (`ContractH`'s `Room`, review F1 R2-4). -/
+`2^24` words, whether or not the rest of the input decodes (`ContractH`'s `Room`). -/
 theorem room_new {ae : AllocEnv} (hg : AllocEnv.Guest ae) {nb : Nat} (hnb : nb = 16 * 2 ^ newK nb)
     (hlen : nb < maxDecodeWords) : Room ae ae.bottom (newShare (newK nb)) := by
   obtain ⟨hb, ht⟩ := hg
@@ -362,7 +362,7 @@ theorem not_heapStop {ae : AllocEnv} (hg : AllocEnv.Guest ae) {words : List Word
     {r' : Reg → Word} {m' : MachineState} : ¬ HeapStop ae ae.bottom (decodeP words) regs m r' m' :=
   fun ⟨_, hr⟩ => hr (room_decodeP hg hd hlen)
 
-/-- **`main`'s stop on an input below `2^24` words is `MainSpecB`'s**: `a0 = 2` and the input does not decode. -/
+/-- **`main`'s stop on an input below `2^24` words**: `a0 = 2` and the input does not decode. -/
 theorem mainStopH_stopB {env : EnvH} (hg : AllocEnv.Guest env.alloc) {words : List Word}
     (hlen : words.length < maxDecodeWords) {regs : Reg → Word} {m : MachineState} {r' : Reg → Word}
     {m' : MachineState} (h : MainStopH env words regs m r' m') : r' .x10 = 2 ∧ decodeInput words = none := by
@@ -373,7 +373,7 @@ theorem mainStopH_stopB {env : EnvH} (hg : AllocEnv.Guest env.alloc) {words : Li
     | some v => exact absurd (room_decodeP hg e hlen) hr
   · exact ⟨h2, (exhausted_or_leftOver_iff words).1 hs⟩
 
-/-- **`MainDecodeSpecT` gives `main`'s contract with `MainSpecB`'s stop** (`MainStopB`: `a0 = 2` and
+/-- **`MainDecodeSpecT` gives `main`'s contract with the decoding stop** (`a0 = 2` and
 `decodeInput words = none`), the shape `BoolVerdict`'s abort clause is proved from. -/
 theorem MainDecodeSpecT.stopB {env : EnvH} {p : Lprog (Op Reg) Reg} {i need : Nat} (h : MainDecodeSpecT env p i need)
     (he : env.alloc = AllocEnv.image) (words : List Word) (hlen : words.length < maxDecodeWords) :

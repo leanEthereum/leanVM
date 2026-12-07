@@ -5,13 +5,12 @@
   `Rv64mc.Gen.Verifier.VerifyStackedOpening`, the drops of its locals before the epilogue) assumes of its callee
   `HoleList::deallocate`, and the ghost blocks it frees.
 
-  **`deallocate`'s contract** (`DeallocSpecT`), derived from the proved one, `DeallocSpecTC`, on the image's
-  allocator (`deallocSpecT_of_specTC`, review R1-5): from the allocator in memory (`AllocAt`) with the block `b` in
-  use, `a0` the `HoleList` (the allocator's static plus 8), `a1` the block's address, `a2` the alignment 8 and `a3`
-  a size whose `alignSize` is `b`'s, it returns the block's size in `a1` and leaves the allocator in memory without
-  `b`, but for the word `used`, which is larger by the block's size (`AllocPend`): the caller's inlined
-  `GlobalAlloc::dealloc` subtracts it. It writes its stack, the allocator's static and the heap outside the blocks in
-  use but `b` (`HeapW`), and never stops.
+  **`deallocate`'s contract** (`DeallocSpecT`), derived from the proved one, `DeallocSpecTC`, on the image's allocator
+  (`deallocSpecT_of_specTC`): from the allocator in memory (`AllocAt`) with the block `b` in use, `a0` the `HoleList`
+  (the allocator's static plus 8), `a1` the block's address, `a2` the alignment 8 and `a3` a size whose `alignSize` is
+  `b`'s, it returns the block's size in `a1` and leaves the allocator in memory without `b`, but for the word `used`,
+  which is larger by the block's size (`AllocPend`): the caller's inlined `GlobalAlloc::dealloc` subtracts it. It writes
+  its stack, the allocator's static and the heap outside the blocks in use but `b` (`HeapW`), and never stops.
 
   **`AllocPend ae m h live s`** is `AllocAt` of `m` with its `used` word put back to `h.used`, the word being
   `h.used + s`. `AllocPend.sub` is the caller's store of `used - s`.
@@ -70,11 +69,11 @@ theorem size_le_sum {b : Hole} : ∀ {l : List Hole}, b ∈ l → b.size ≤ (l.
     · omega
     · have := size_le_sum h; omega
 
-/-- **The region's `DeallocSpecT` from `deallocate`'s proved contract** (`DeallocSpecTC`) on the image's allocator
-(review R1-5): `AllocAt` with the freed block in use gives `DeallocPreC` (`deallocPreC_of_allocAt`); the inlined
-step (`dealloc_site`, with `used` put back) gives `AllocPend`; every heap word the contract writes is in a hole of
-the model's result or in the freed block (`deallocate_free`), apart from the other blocks in use; the stop is ruled
-out at a free of a block in use (`deallocStop_false`). -/
+/-- **The region's `DeallocSpecT` from `deallocate`'s proved contract** (`DeallocSpecTC`) on the image's allocator:
+`AllocAt` with the freed block in use gives `DeallocPreC` (`deallocPreC_of_allocAt`); the inlined step (`dealloc_site`,
+with `used` put back) gives `AllocPend`; every heap word the contract writes is in a hole of the model's result or in
+the freed block (`deallocate_free`), apart from the other blocks in use; the stop is ruled out at a free of a block in
+use (`deallocStop_false`). -/
 theorem deallocSpecT_of_specTC {env : EnvH} {p : Lprog (Op Reg) Reg} {i need : Nat}
     (hae : env.alloc = AllocEnv.image) (hD : Alloc.Deallocate.DeallocSpecTC env p i need) :
     DeallocSpecT env p i need := by

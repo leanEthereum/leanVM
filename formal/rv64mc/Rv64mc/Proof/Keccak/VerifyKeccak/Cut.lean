@@ -4,9 +4,7 @@
   **The cut predicates of `verify_keccak`**, the states
   where the parts of its proof meet. Each is a predicate on the registers `r` and the memory `M` at a label of the
   template (instruction `2 N` of its body for label `N`, `pc = 0x800223f4 + 4 N`), over one call (`Ctx`: the entry's
-  registers, memory, stack top and the contract's ghosts `t bs inst output live τ`). Their Python twins are
-  `campaign/faithful/contract-fuzz/contracts/k3_cuts.py`'s `CUTS` (`vk-*`), checked by `capture.py --cut` and
-  `wk3_verifykeccak.py` at every visit.
+  registers, memory, stack top and the contract's ghosts `t bs inst output live τ`).
 
   **Every cut** carries the frame (`Fr`: the entry's `VkPre` and `sp = top`, `sp` the entry's minus `0xa50`, the
   thirteen saved registers at `sp + 0xa48` down to `sp + 0x9e8`, the memory changed only within the contract's write
@@ -43,7 +41,7 @@ import Rv64mc.Proof.Shared.Lemmas.Free
 namespace Rv64mc.Proof.Keccak.VerifyKeccak
 
 open RiscvZkvm.Rv64 Lprog Lprog.RiscV LeanVM.Parameters LeanVM.Protocol.Verifier Rv64mc.Heap Rv64mc.Heap.Llff
-open Rv64mc.Proof.Shared Rv64mc.Proof.Keccak.Pending
+open Rv64mc.Proof.Shared Rv64mc.Proof.Keccak.CalleeContracts
 open Rv64mc.Proof.Keccak.VerifyLayer (vlP LimbsIn)
 
 /-! ## One call -/
@@ -454,7 +452,7 @@ def C336 (X : Ctx) (V : Vals) (t3 : Model.TState) (r : Reg → Word) (M : Machin
 /-! ## Part E: the first claim (label 488) -/
 
 /-- **Label 488, the first claim's parts**: `mu` at `0xd0` (`bMu`), the point at `0xa0`, the weights at `0x70`,
-the value in `x8`, `x9`; `committed`'s limbs at `0x80` and in `x20`; the segment's samples now only a block. -/
+the value in `x8`, `x9`; `committed`'s limbs at `0x80` and in `x20`; the segment's samples only a block. -/
 def C488 (X : Ctx) (V : Vals) (t4 : Model.TState) (r : Reg → Word) (M : MachineState) : Prop :=
   ∃ bS bP bL bW bMu, Fr X r M ∧ Heap X (bMu ++ bW ++ bL ++ bP ++ bS) (vkS488 X.ls) M ∧ Run4 X V t4 ∧
     Tr X t4 M ∧ Cont X (kBody X.shape X.inst (V.first X) V.c) (vkBodyFail X.shape (V.first X) V.c) t4 ∧
@@ -550,7 +548,7 @@ def ContF (X : Ctx) (V : Vals) (t10 : Model.TState) : Prop :=
 
 /-- **Label 892, `multilinear_eval(&claim.mu, &low)`** on a checked transcript: the arguments (the slot
 `sp + 0x5c0`, `mu`, `low`), the call's address register (`hi`: part I gives the site's `L.s40.hi`, set at 891),
-the value's high limb at `0x8`, and the slot apart from both (F's `MultilinearEvalEPre`: the slot is in
+the value's high limb at `0x8`, and the slot apart from both (`MultilinearEvalEPre`: the slot is in
 this frame, `mu` and `low` heap blocks). -/
 def C892 (X : Ctx) (V : Vals) (t10 : Model.TState) (hi : Word) (r : Reg → Word) (M : MachineState) : Prop :=
   (∃ bs, In X V bs (vkS892 X.ls) t10 r M) ∧ t10.checked ∧ ContF X V t10 ∧ r .x1 = hi ∧
@@ -600,7 +598,7 @@ def CurB (X : Ctx) (M : MachineState) (bC : List Hole) : Prop := ∃ c, KeccakCl
 def Drops (X : Ctx) (M : MachineState) (bC bF bL bS : List Hole) : Prop :=
   CurB X M bC ∧ FirstB X M bF ∧ LanesB X M bL ∧ SegB X M bS
 
-/-- **Label 627, the first layer's `Err`** (in `x10` the niche, `x9`, `x25`, not yet stored): left to free the
+/-- **Label 627, the first layer's `Err`** (in `x10` the niche, `x9`, `x25`, unstored): left to free the
 first claim, `lanes`, the segment's samples. -/
 def E627 (X : Ctx) (r : Reg → Word) (M : MachineState) : Prop :=
   ∃ bS bL bF, EBase X r M ∧ Heap X (bF ++ bL ++ bS) (vkP X.ls) M ∧ FirstB X M bF ∧ LanesB X M bL ∧

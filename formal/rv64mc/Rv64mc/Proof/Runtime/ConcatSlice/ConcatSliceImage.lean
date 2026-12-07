@@ -1,7 +1,7 @@
 /-
   Rv64mc.Proof.Runtime.ConcatSlice.ConcatSliceImage
 
-  **`<[&[E]] as Concat<E>>::concat` of the faithful image meets `ConcatSliceEC`** (`total_image`), on the image's
+  **`<[&[E]] as Concat<E>>::concat` of the image meets `ConcatSliceEC`** (`total_image`), on the image's
   allocator; `allocate_first_fit`, `memcpy` and `halt` are the image's.
 
   ## Main results
@@ -20,7 +20,7 @@ namespace Rv64mc.Proof.Runtime.ConcatSlice
 
 open RiscvZkvm.Rv64 Lprog Lprog.RiscV MachineChecked.RiscV.Lift Rv64mc.Heap
 
-/-- **`[&[E]]::concat` of the faithful image meets `ConcatSliceEC`**, on the image's allocator, for every `need` at
+/-- **`[&[E]]::concat` of the image meets `ConcatSliceEC`**, on the image's allocator, for every `need` at
 least its generated stack need. -/
 theorem total_image (env : EnvH) (hae : env.alloc = AllocEnv.image) {need : Nat}
     (hn : Gen.Needs.Alloc.Slice.SliceRefSliceE.AsConcatE.Concat ≤ need) :

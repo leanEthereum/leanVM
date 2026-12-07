@@ -1,11 +1,11 @@
 /-
   Rv64mc.Proof.RingSwitch2.RingSwitch
 
-  **`verifier::ring_switch::ring_switch` keeps its contract** (`RingSwitchC`, `Shared/Contracts/RingSwitch.lean`) on
-  any program holding its faithful template, from its callees' contracts and the template's Link facts
-  (`LinkOk`). `run` composes the parts (`Defs.lean`'s map) from the entry: A, then B (`Err`) or C to F, the
-  coefficients' rows (G, the products H and I, the squarings J) by induction on what is left, K, the images (L, M)
-  and the target's loop (N), each by induction on what is left, and O.
+  **`verifier::ring_switch::ring_switch` keeps its contract** (`RingSwitchC`, `Shared/Contracts/RingSwitch.lean`) on any
+  program holding its template, from its callees' contracts and the template's Link facts (`LinkOk`). `run` composes the
+  parts (`Defs.lean`'s list) from the entry: A, then B (`Err`) or C to F, the coefficients' rows (G, the products H and
+  I, the squarings J) by induction on what is left, K, the images (L, M) and the target's loop (N), each by induction on
+  what is left, and O.
 
   ## Main results
 

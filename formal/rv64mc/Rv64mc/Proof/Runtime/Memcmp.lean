@@ -1,9 +1,9 @@
 /-
   Rv64mc.Proof.Runtime.Memcmp
 
-  `memcmp` meets `MemcmpSpec`: a loop over the bytes (`lbu` from each side, `bne` to the difference), counting
-  `a2` down. The loop is a lemma by induction on the bytes left, its invariant that the comparison of what is left
-  is the whole comparison (`memcmpVal`'s first equal bytes drop).
+  Facts for `memcmp`'s loop over the bytes: the bytes from an address one at a time (`bytesFrom_succ`), the counter
+  `a2` counted down (`pred_ofNat`, `pred_ne`), and `memcmpVal`'s first bytes, dropped when equal (`memcmpVal_eq`)
+  and its result when not (`memcmpVal_ne`).
 -/
 
 import Rv64mc.Spec.Runtime.Mem

@@ -1,7 +1,7 @@
 /-
   Rv64mc.Proof.Bus.VerifyBusBalance.LayerModel
 
-  **The Model of a GKR layer's front** (wave B2, parts B10 to B13): the layer's two grinds are zero bits, so a layer
+  **The Model of a GKR layer's front** (parts B10 to B13): the layer's two grinds are zero bits, so a layer
   never panics (`not_stepFail`, `not_loopFail`: every other panic needs a ground challenge, which the combiner's
   `sample` clears); the loop's heads keep `|pt| + L = depth` (`heads_inv`), and a layer's `none` at a head is the
   contract's `none` without a panic (`vbb_errL`). The steps of `scRun` and `chRun` from the transcript's.
@@ -10,7 +10,7 @@
 
   * `gb_two`, `gb_step`, `grind_zero`: the zero-bit grinds
   * `not_stepFail`, `not_loopFail`, `heads_inv`, `vbb_gkr_fail`, `vbb_gkr_none`, `vbb_errL`
-  * `sc_run`, `step_none_sc`, `ch_run1`, `step_none_ch`, `heads_layer`
+  * `sc_run`, `step_none_sc`, `ch_run`, `step_none_ch`, `heads_layer`
 -/
 
 import Rv64mc.Proof.Bus.VerifyBusBalance.Wts

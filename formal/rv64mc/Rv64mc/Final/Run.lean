@@ -1,12 +1,11 @@
 /-
   Rv64mc.Final.Run
 
-  **The loaded faithful image halts at a verdict `main`'s contract allows.** `main`'s contract at the image's
-  environment (`mainC_envF`) and `_start`'s totality (`halts_of_mainH`) give, on every input of fewer than `2^24`
-  words loaded beside `image`, a run of the statement's `step` to the halting `ECALL` whose `a0` is a return of
-  `main` (`0` or `1`, and `0` exactly where `MainAcc`) or one of its stops (`MainStopC`). Neutral: each verdict
-  (`Safe.lean`, `Bool.lean`, `Complete.lean`) chooses what it reads of the stop. Every stop has `a0 = 2`
-  (`mainStopC_two`).
+  **The loaded image halts at a verdict `main`'s contract allows.** `main`'s contract at the image's environment
+  (`mainC_envF`) and `_start`'s totality (`halts_of_mainH`) give, on every input of fewer than `2^24` words loaded
+  beside `image`, a run of the statement's `step` to the halting `ECALL` whose `a0` is a return of `main` (`0` or `1`,
+  and `0` exactly where `MainAcc`) or one of its stops (`MainStopC`). Neutral: each verdict (`Safe.lean`, `Bool.lean`,
+  `Complete.lean`) chooses what it reads of the stop. Every stop has `a0 = 2` (`mainStopC_two`).
 
   ## Main results
 
@@ -22,7 +21,7 @@ namespace Rv64mc.Final
 
 open RiscvZkvm.Rv64 Lprog Lprog.RiscV MachineChecked.RiscV.Lift Rv64mc.Proof.Main
 
-/-- The trusted statement's bound is within the faithful theorems' `2^24`. -/
+/-- The trusted statement's bound is within the end theorems' `2^24`. -/
 theorem maxInputWords_le : maxInputWords ≤ 2 ^ 24 := by
   unfold maxInputWords; decide
 
@@ -34,7 +33,7 @@ theorem mainStopC_two {env : EnvH} {words : List Word} {regs : Reg → Word} {m 
   · exact h.1
   · exact h.1
 
-/-- **The loaded faithful image halts with `a0` in `V`** on an input of fewer than `2^24` words, where `V` holds of
+/-- **The loaded image halts with `a0` in `V`** on an input of fewer than `2^24` words, where `V` holds of
 `main`'s returns (`0` or `1`, `0` exactly where `MainAcc`) and of `a0` at each of its stops. -/
 theorem halts_of_mainC {words : List Word} {s : MachineState} (hlen : words.length < 2 ^ 24)
     (hl : Loaded image words s) {V : Word → Prop}

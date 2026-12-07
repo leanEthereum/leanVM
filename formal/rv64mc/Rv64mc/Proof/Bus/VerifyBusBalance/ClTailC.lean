@@ -1,7 +1,7 @@
 /-
   Rv64mc.Proof.Bus.VerifyBusBalance.ClTailC
 
-  **Part B25 of `verify_bus_balance`, its sixth run** (wave B2), labels 2265 to 2273: from `G65`,
+  **Part B25 of `verify_bus_balance`, its sixth run**, labels 2265 to 2273: from `G65`,
   `claim(3, bytecode_low, bytecode_final)` (closure 0, `ClaimC`) into `sp + 0x3c0`; to `Tm4` at 2274. Closure 0 stops
   only without room for the point's copy, within the tenth part of `spentTo`.
 

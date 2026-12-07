@@ -1,3 +1,0 @@
-fuzz_whir.py foldrow 3000 973
-FoldRowC at 8001f138, 3000 cases, seed 973, mutations -
-summary: FoldRowC 3000 cases, 0 failures; halt 2 (Model fails) 773, ret 2227

@@ -1,7 +1,7 @@
 /-
   Rv64mc.Proof.Bus.VerifyBusBalance.BsPartG
 
-  **Part B26 of `verify_bus_balance`, `bytecode_value`'s `Err`** (wave B2), labels 2351 to 2354 and 3523 to 3537:
+  **Part B26 of `verify_bus_balance`, `bytecode_value`'s `Err`**, labels 2351 to 2354 and 3523 to 3537:
   from `Bn`, the `Err` written into the slot (`Bf` at 3523), then the bytecode sumcheck's point freed (its capacity
   four, so 3527 is not taken): to `E62` at 2362.
 

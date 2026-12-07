@@ -14,7 +14,7 @@
   * `stepT_set`, `stepT_ld`, `stepT_loadw`, `stepT_sd`, `stepT_storew`, `stepT_skip`: the operations
   * `stepT_cmp`, `stepT_label`, `stepT_goto`, `stepT_call`, `stepT_tail`, `stepT_ret`: the other instructions
   * `regsT_eq`: a register file as an equal one
-  * `alignedFor_of_mod`, `code_storeMem`, `noCodeAt_of_windows`: the side goals' lemmas
+  * `alignedFor_of_mod`, `noCodeAt_of_windows`: the side goals' lemmas
 -/
 
 import Rv64mc.Tactic.Steps

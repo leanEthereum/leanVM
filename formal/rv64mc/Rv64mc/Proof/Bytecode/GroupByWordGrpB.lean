@@ -1,25 +1,12 @@
 /-
   Rv64mc.Proof.Bytecode.GroupByWordGrpB
 
-  What `group_by_word`'s grouping loop keeps of its groups beyond `GroupByWordT.Grp`, for the proof with no abort
-  (`GroupByWordB`): every group's positions' count at most the pairs consumed and its positions below the block's
-  length `N`; the positions' buffers of all groups but the last below the last one's (so a position's store into the
-  last group keeps every other group's positions); the last group's capacity at most `2 len + 8` (`GrpD`); and the
-  heap's potential (`NextD`): `NEXT` and `62` times the last group's length at most the loop's entry's `NEXT` and
-  `391 C + 62 cons + 257 n + 31 cap` (`C` the groups' capacity, at most `2 n + 8`), which pays each grow (whose heap
-  use is linear in the old capacity, the capacity doubling) and each new group's `alloc(2)`.
-
-  A halfword store keeps every other halfword (`half_keep2`, through `extract_replace_ne` within one doubleword).
-  `GrpD` is kept by a memory that keeps the groups' words and positions (`grpD_of`), and changes at the last group
-  (`grpD_last`) or by a new group (`grpD_snoc`).
-
-  ## Main definitions
-
-  * `capG`, `ptrG`, `lenG`, `GrpD`, `lastL`, `lastC`, `NextD`
+  A halfword store keeps every other halfword (`half_keep2`, through `extract_replace_ne` within one doubleword),
+  for the proof of `group_by_word`'s grouping loop (`Proof/BytecodeNew/Group/`).
 
   ## Main results
 
-  * `extract_replace_ne`, `half_keep2`, `grpD_zero`, `grpD_of`, `grpD_last`, `grpD_snoc`
+  * `extract_replace_ne`, `half_keep2`
 -/
 
 import Rv64mc.Proof.Runtime.Alloc

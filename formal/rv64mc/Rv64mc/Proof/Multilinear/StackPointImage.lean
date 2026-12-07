@@ -1,7 +1,7 @@
 /-
   Rv64mc.Proof.Multilinear.StackPointImage
 
-  **`verifier::multilinear::Placement::stack_point` of the faithful image meets `StackPointC`** (`total_image`), on
+  **`verifier::multilinear::Placement::stack_point` of the image meets `StackPointC`** (`total_image`), on
   the image's allocator, from the proved contracts at the image of `allocate_first_fit`
   (`AllocateFirstFit.total_image`), `deallocate` (`Deallocate.total_image`), `capacity_overflow` and `halt`, and from
   `concat`'s contract `ConcatSliceEC` as a hypothesis for every `need` at least `concat`'s (`Gen.Needs`' 320);
@@ -26,7 +26,7 @@ open RiscvZkvm.Rv64 Lprog Lprog.RiscV Rv64mc.Heap Rv64mc.Proof.Shared
 open Rv64mc.Proof.Shared.Contracts (StackPointC)
 
 open MachineChecked.RiscV.Lift in
-/-- **`stack_point` of the faithful image meets `StackPointC`**, on the image's allocator, given `concat`'s
+/-- **`stack_point` of the image meets `StackPointC`**, on the image's allocator, given `concat`'s
 `ConcatSliceEC` for every `need` at least its own, for every `need` at least `stack_point`'s (`Gen.Needs`' 432). -/
 theorem total_image (env : EnvH) (hae : env.alloc = AllocEnv.image)
     (hC : ∀ n, 320 ≤ n →
@@ -42,7 +42,7 @@ theorem total_image (env : EnvH) (hae : env.alloc = AllocEnv.image)
   rwa [show 112 + (need - 112) = need by omega] at h
 
 open MachineChecked.RiscV.Lift in
-/-- **`stack_point` of the faithful image meets `StackPointC`** with only the allocator's environment fact open:
+/-- **`stack_point` of the image meets `StackPointC`** with only the allocator's environment fact open:
 `total_image` with `concat`'s contract discharged by `ConcatSlice.total_image`. -/
 theorem closed_image (env : EnvH) (hae : env.alloc = AllocEnv.image) {need : Nat} (hn : 432 ≤ need) :
     StackPointC env (liftProg Gen.fns) Gen.Idx.Verifier.Multilinear.Placement.StackPoint need :=

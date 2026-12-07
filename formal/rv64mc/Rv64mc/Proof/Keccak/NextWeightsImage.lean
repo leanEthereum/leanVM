@@ -1,9 +1,9 @@
 /-
   Rv64mc.Proof.Keccak.NextWeightsImage
 
-  **`from_iter` with `verify_layer`'s closure 5 of the faithful image meets `NextWeightsC`**, for every `need` at
+  **`from_iter` with `verify_layer`'s closure 5 of the image meets `NextWeightsC`**, for every `need` at
   least its own `Gen.Needs` value, on the image's allocator, from environment facts only: `clmul` is proved at the
-  image on the faithful base (`Field.Clmul.total_image`, from its class mask, `ClassMaskData`); `allocate_first_fit`
+  image (`Field.Clmul.total_image`, from its class mask, `ClassMaskData`); `allocate_first_fit`
   and `halt` are proved at the image (`Alloc/AllocateFirstFitImage`, `Alloc/Halt`).
 
   ## Main results
@@ -22,7 +22,7 @@ namespace Rv64mc.Proof.Keccak.NextWeights
 
 open RiscvZkvm.Rv64 Lprog Lprog.RiscV MachineChecked.RiscV.Lift
 
-/-- **`from_iter` with `verify_layer`'s closure 5 of the faithful image meets `NextWeightsC`.** -/
+/-- **`from_iter` with `verify_layer`'s closure 5 of the image meets `NextWeightsC`.** -/
 theorem total_image (env : EnvH) (hae : env.alloc = AllocEnv.image)
     (hcm : ClassMaskData env) {need : Nat}
     (hn : Gen.Needs.Alloc.Vec.SpecFromIterNested.VecE.AsSpecFromIterNestedEMapH4a41f075.FromIter ≤ need) :

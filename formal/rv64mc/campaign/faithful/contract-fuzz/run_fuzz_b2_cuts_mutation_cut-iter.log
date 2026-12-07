@@ -1,8 +1,0 @@
-fuzz_b2_cuts.py fibonacci-rate4.words: 1 patches, mutations cut-iter
-patch none: halt 304432, 11654062 steps, 48s; Model [None]
-  exits and panics reached: -
-  contract VerifyBusBalanceC: calls 1, conv 0, fail 0, inflight 0, pre_fail 0, vacuous False
-  cut vbb-sout: FAILED 1
-  cut vbb-sout FAILED: SOut: iter_end
-cuts held: vbb-as-coord 593, vbb-as-form 147, vbb-binv 147, vbb-bout 3, vbb-bp 1, vbb-bs 1, vbb-ch1 7, vbb-chk 7, vbb-chkd 1, vbb-cl 1, vbb-claim-call-a 1, vbb-claim-call-b 1, vbb-ev-call 147, vbb-eval-call 1, vbb-fin 1, vbb-forms-call 1, vbb-fw-call-a 1, vbb-fw-call-b 1, vbb-ginv 7, vbb-gkr-out 1, vbb-gkr0 1, vbb-grd 1, vbb-mem 1, vbb-ml-call-a 7, vbb-ml-call-b 14, vbb-ok-out 1, vbb-prod 84, vbb-prods 7, vbb-pw 147, vbb-sc 7, vbb-sc-call 1, vbb-sel-call-a 3, vbb-sel-call-b 3, vbb-sh-call 3, vbb-sinv 3, vbb-smp-1 1, vbb-smp-b 1, vbb-smp-c 1, vbb-sout 0, vbb-trymap-call 1, vbb-vals 7, vbb-wts 1, vbb-ys 7
-summary: 1 patches, 1 failures

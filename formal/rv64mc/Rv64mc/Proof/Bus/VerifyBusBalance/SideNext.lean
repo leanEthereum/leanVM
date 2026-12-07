@@ -1,7 +1,7 @@
 /-
   Rv64mc.Proof.Bus.VerifyBusBalance.SideNext
 
-  **Part B37's Model step and its local state** (wave B2): side `k` done in the Model (`sidesTo (k + 1)`, its total
+  **Part B37's Model step and its local state**: side `k` done in the Model (`sidesTo (k + 1)`, its total
   `tot`) and not failing (`sides_ok` through `k`), from `Sum`'s Model facts; the state `Tl` of labels 3340 to 3394,
   after `E::sum`, with what part B37 keeps of `Sum`, the totals so far and the blocks left to free.
 

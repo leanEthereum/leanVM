@@ -1,7 +1,7 @@
 /-
   Rv64mc.Proof.Bus.VerifyBusBalance.ErrTail
 
-  **A GKR layer's `Err` from label 2355** (wave B2, parts B27 and B30): the sumcheck's `Err` (`ErrL 2355`) loads
+  **A GKR layer's `Err` from label 2355** (parts B27 and B30): the sumcheck's `Err` (`ErrL 2355`) loads
   `ALLOC + 8` and joins the layer's shared tail at 2622, which keeps the error word in `x9` and frees the equalities
   (24-byte `Option<E>`s), the point and the values (one inlined `deallocate` each, skipped at capacity `0`), then
   jumps to `ErrG` at 2078.

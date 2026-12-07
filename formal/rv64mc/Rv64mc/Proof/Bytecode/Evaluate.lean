@@ -1,12 +1,12 @@
 /-
   Rv64mc.Proof.Bytecode.Evaluate
 
-  **`Bytecode::evaluate` meets `EvaluateC`** (wave B3), over any program holding its template, on the image's
-  allocator; and at the faithful image (`total_image`, `eq_kernel` at the image too).
+  **`Bytecode::evaluate` meets `EvaluateC`**, over any program holding its template, on the image's allocator; and at
+  the image (`total_image`, `eq_kernel` at the image too).
 
-  The run, cut at the labels of `notes/maps/bytecode_evaluate.md`: the entry (`Entry`: the size check,
-  `Err` with nothing allocated; both `eq_kernel` calls; the frame's constants), the loops (`Loop.outer_loop`) to the
-  exit, or the exit at once for an empty zip; the exit (`Exit`: `Ok`, both frees, the epilogue).
+  The run, cut at its labels: the entry (`Entry`: the size check, `Err` with nothing allocated; both `eq_kernel` calls;
+  the frame's constants), the loops (`Loop.outer_loop`) to the exit, or the exit at once for an empty zip; the exit
+  (`Exit`: `Ok`, both frees, the epilogue).
 
   ## Main results
 
@@ -64,7 +64,7 @@ theorem total (hae : env.alloc = AllocEnv.image) (hp : p[i]? = some (tmpl L)) (h
     (fun r M hx => hX hD.size hx.2.2.2.1 r M (hx_xc hx2 hlim hx hXD)) _ 0 r M1 rfl hO
 
 open MachineChecked.RiscV.Lift in
-/-- **`Bytecode::evaluate` of the faithful image meets `EvaluateC`**, for every `need` at least its generated need,
+/-- **`Bytecode::evaluate` of the image meets `EvaluateC`**, for every `need` at least its generated need,
 given the mask `clmul` and `eq_kernel` read among the static data (`eq_kernel` at the image,
 `Multilinear.EqKernel.total_image`). -/
 theorem total_image (env : EnvH) (hae : env.alloc = AllocEnv.image)

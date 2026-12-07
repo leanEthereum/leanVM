@@ -1,10 +1,10 @@
 /-
   Rv64mc.Proof.Bus.VerifyBusBalance.BlkBase
 
-  **The local cut where a side's two paths meet** (wave B2, parts B32 and B37): label 3320, reached from `BOut`
+  **The local cut where a side's two paths meet** (parts B32 and B37): label 3320, reached from `BOut`
   (3313 to 3319, the partial total added to `known`) and from B32's skip edge 2869 (`n = 0`, no block, no `LoopAt`).
-  Whatever takes over at 3320 starts from this state; its fields mirror the twin `cut_skip` of
-  `contract-fuzz/contracts/bus_b2_cuts.py`: `BOut`'s, but the slots the block loop writes after 2869, with the table
+  Whatever takes over at 3320 starts from this state; its fields are
+  `BOut`'s, but the slots the block loop writes after 2869, with the table
   selectors' length in `x11` (from `sp + 0xc8` on the `BOut` path, from `sp + 0x500` on the skip edge) and the sum
   `known + pr` at `sp + 0x108`, `sp + 0x100`.
 

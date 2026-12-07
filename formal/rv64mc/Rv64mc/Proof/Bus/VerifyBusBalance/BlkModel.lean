@@ -1,8 +1,8 @@
 /-
   Rv64mc.Proof.Bus.VerifyBusBalance.BlkModel
 
-  **The Model's facts the side and block loops of `verify_bus_balance` use** (wave B2, parts B32 to B37): the forms'
-  shape (`|tables|` rows of three) kept by the block steps (review N3: `AsForm`'s `blk_owner` and `blk_side` name the
+  **The Model's facts the side and block loops of `verify_bus_balance` use** (parts B32 to B37): the forms'
+  shape (`|tables|` rows of three) kept by the block steps (`AsForm`'s `blk_owner` and `blk_side` name the
   side's starting forms, the code tests the current ones), the side's arguments, the selectors' lengths, the
   placements within the point, and one side of `sidesTo`, `fcAt` and `spentTo`.
 

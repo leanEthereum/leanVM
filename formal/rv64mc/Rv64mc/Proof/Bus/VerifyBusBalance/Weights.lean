@@ -1,7 +1,7 @@
 /-
   Rv64mc.Proof.Bus.VerifyBusBalance.Weights
 
-  **Part B2 of `verify_bus_balance`** (wave B2), labels 71 to 97: from `Grd`, the two logs saved, the weights'
+  **Part B2 of `verify_bus_balance`**, labels 71 to 97: from `Grd`, the two logs saved, the weights'
   buffer of sixteen `E`s allocated (the inlined `allocate_first_fit`, `halt` on `Err`, ruled out where there is
   `Room`), `used` raised, and the first sample taken from the squeeze cache when one waits: to `Smp 0` (label 269)
   or `Smp 1` (label 284).

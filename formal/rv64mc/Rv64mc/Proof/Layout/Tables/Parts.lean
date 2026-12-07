@@ -1,12 +1,12 @@
 /-
   Rv64mc.Proof.Layout.Tables.Parts
 
-  **The parts of `tables`' proof as statements** (C1's discipline: each a `def G… : Prop`, proved later as a theorem
-  of that type), between the frozen cuts of `Cut.lean`, and **`TotalOfPartsGoal`**: `TablesC` from them. Each goal
+  **The parts of `tables`' proof as statements** (each a `def G… : Prop`, proved as a theorem of that type),
+  between the cuts of `Cut.lean`, and **`TotalOfPartsGoal`**: `TablesC` from them. Each goal
   is in the continuation form of `Keccak/VerifyLayer/Parts.lean`: from its cut, given that every cut it reaches is
   total, its own label is total. Label `N` of the template is instruction `2 N` of its body (`At V (2 N)`).
 
-  **The `D` discipline** (`wl3-defence.md` section 2). Every cut takes `D`, the bound on the new blocks' ends and on
+  **The `D` discipline.** Every cut takes `D`, the bound on the new blocks' ends and on
   the allocator's top above `τ`. A part that allocates, from its cut at `D`, reaches its next cut at `D + c`, its
   charge `c` a closed `Nat`: its inlined allocations' `alignSize`s and its callees' peaks at the shapes its cut pins,
   never a capacity the cuts leave existential. Its stops (an inlined allocation's failure, to `halt` at label 2822;
@@ -14,13 +14,12 @@
   composition turns into `TablesC`'s `HeapStop` at `tablesP` once the charges sum to at most `tablesP`. A part that
   allocates nothing keeps `D` and takes no stop.
 
-  **Callees.** `Ok` bundles L1's, F1's, T1's and the allocator's frozen contracts (`Callees`) and the entry; the parts
-  over them (`maps/tables.md` section 11) take `Ok` only. The parts that call a function of track L2 (`Flushes`'
-  methods, `flushes_keccak`'s closure 3) or L3 (`flushes_arith`) take `OkP`, `Ok` with those seven frozen contracts
-  (`CalleesL`, `Layout/Flushes/Defs.lean`).
+  **Callees.** `Ok` bundles the layout, field, `memset`, `keccak_f` and allocator contracts (`Callees`) and the
+  entry; the parts over them take `Ok` only. The parts that call a `Flushes` method, `flushes_keccak`'s closure 3 or
+  `flushes_arith` take `OkP`, `Ok` with those seven contracts (`CalleesL`, `Layout/Flushes/Defs.lean`).
 
-  **Charges.** The parts over L2's and L3's callees state their charge as a parameter (`GT1 c`, `GT6 c`, ...);
-  `tablesCharges` instantiates them from the frozen peaks at the arguments each cut pins (`cT1`, `cT3`, `cT6`, ...),
+  **Charges.** The parts over `CalleesL` state their charge as a parameter (`GT1 c`, `GT6 c`, ...);
+  `tablesCharges` instantiates them from the callees' peaks at the arguments each cut pins (`cT1`, `cT3`, `cT6`, ...),
   and each such part is proved at its field of `tablesCharges`. `total tablesCharges ≤ tablesP`, the budget, is
   proved apart (`Tables/Budget.lean`).
 
@@ -29,11 +28,11 @@
   * `Ent`, `Ent.on`, `At`, `From`, `Stops`, `TablesOut`, `Rets`, `Callees`, `Ok`, `CalleesL`, `OkP`
   * `asP`, the charges `cT2`, `cT7`, `cT12`, `cT13a`, `cT13b`, `cT15`, `cT19`, `cT20`, `cT21`, `cT22`, `cT26`,
     `cT27`, `cT28`; `Charges`, `cellCharge`, `cellsLeft`, `tailC`, `total`
-  * the charges over L2's and L3's callees: `limbLane`, `dF2`, `dF3`, `jF1`, `jF3`, `cT1`, `cT3`, `cT6`, `cT8`,
+  * the charges over `CalleesL`: `limbLane`, `dF2`, `dF3`, `jF1`, `jF3`, `cT1`, `cT3`, `cT6`, `cT8`,
     `cT10`, `cT14`, `cT16`, `cT17`, `cT18`, `cT23`, `cT24`, `cT25`, `cT29`, `cT30`, `cT31`; `tablesCharges`
-  * the goals over frozen contracts: `GT2`, `GT4`, `GT5`, `GStep`, `GT7`, `GT9a`, `GT9b`, `GT11`, `GT12`, `GT13a`,
+  * the goals over `Callees`: `GT2`, `GT4`, `GT5`, `GStep`, `GT7`, `GT9a`, `GT9b`, `GT11`, `GT12`, `GT13a`,
     `GT13b`, `GT15`, `GT19`, `GT20`, `GT21`, `GT22`, `GT26`, `GT27`, `GT28`, `GT32`, `GRet`
-  * the goals over L2's and L3's: `GT1`, `GT3`, `GT6`, `GT8`, `GT10`, `GT14`, `GT16`, `GT17`, `GT18`, `GT23`,
+  * the goals over `CalleesL`: `GT1`, `GT3`, `GT6`, `GT8`, `GT10`, `GT14`, `GT16`, `GT17`, `GT18`, `GT23`,
     `GT24`, `GT25`, `GT29`, `GT30`, `GT31`
   * `TotalOfPartsGoal`
 
@@ -105,8 +104,8 @@ def Rets (V : Ent) : Prop :=
       (HeapW V.env V.live [] TablesOut) V.ret V.top V.R0 V.m0 r' m' →
     rvIsa.Total V.p stmtCtx (WinOk V.p) V.Q ⟨V.rest, r', m'⟩
 
-/-- **The frozen callees' contracts**, each at a stack need that fits below the frame (`0x600` bytes) within
-`need`: L1's `col`, `prod`, `add_scaled`, F1's `E::pow`, T1's `memset` and `keccak_f`, the allocator and `halt`. -/
+/-- **The callees' contracts**, each at a stack need that fits below the frame (`0x600` bytes) within
+`need`: `col`, `prod`, `add_scaled`, `E::pow`, `memset` and `keccak_f`, the allocator and `halt`. -/
 structure Callees (env : EnvH) (p : Lprog (Op Reg) Reg) (L : Link) (need : Nat) : Prop where
   col : ∃ n, ColC env p L.col.idx n ∧ 0x600 + n ≤ need
   prod : ∃ n, ProdC env p L.prod.idx n ∧ 0x600 + n ≤ need
@@ -119,7 +118,7 @@ structure Callees (env : EnvH) (p : Lprog (Op Reg) Reg) (L : Link) (need : Nat) 
   halt : HaltH env p L.halt.idx
 
 /-- **What every part may use**: the run's fixed facts (`Fx`: the template, its link, the allocator, the constant
-arrays, the stack, `TablesPre`, `HeapPre`), the frozen callees, the entry's `HoldsTH` precondition (the return
+arrays, the stack, `TablesPre`, `HeapPre`), the callees, the entry's `HoldsTH` precondition (the return
 address, the static data) and the return continuation. -/
 structure Ok (V : Ent) (L : Link) (need : Nat) : Prop where
   fx : Fx V.env V.p V.i L need V.sp V.m0 V.R0 V.live V.τ
@@ -128,7 +127,7 @@ structure Ok (V : Ent) (L : Link) (need : Nat) : Prop where
     (fun regs m => TablesPre V.live [] V.τ regs m ∧ HeapPre V.env.alloc V.live [] V.τ m) V.ret V.top V.R0 V.m0
   hk : Rets V
 
-/-- **L2's and L3's frozen contracts** (`Layout/Flushes/Defs.lean`), each at a stack need that fits below the frame
+/-- **The `CalleesL` contracts** (`Layout/Flushes/Defs.lean`), each at a stack need that fits below the frame
 within `need`: `Flushes::state_derived`, `bytecode`, `counted`, `memory`, `memory_cols`, `flushes_keccak`'s closure 3
 (`layout_limb`), and `flushes_arith`. No part over `Callees` alone uses them. -/
 structure CalleesL (env : EnvH) (p : Lprog (Op Reg) Reg) (L : Link) (need : Nat) : Prop where
@@ -140,11 +139,11 @@ structure CalleesL (env : EnvH) (p : Lprog (Op Reg) Reg) (L : Link) (need : Nat)
   closure3 : ∃ n, Closure3C env p L.closure3.idx n ∧ 0x600 + n ≤ need
   flushesArith : ∃ n, FlushesArithC env p L.flushesArith.idx n ∧ 0x600 + n ≤ need
 
-/-- **What a part over an L2 or L3 callee may use**: `Ok` and L2's and L3's contracts. -/
+/-- **What a part over a `CalleesL` callee may use**: `Ok` and the `CalleesL` contracts. -/
 structure OkP (V : Ent) (L : Link) (need : Nat) : Prop extends Ok V L need where
   l2 : CalleesL V.env V.p L need
 
-/-! ## The charges of the parts over frozen contracts -/
+/-! ## The charges of the parts over `Callees` -/
 
 /-- **`add_scaled`'s peak bound** when `self` has `lf` terms (its capacity at least `lf`, else unknown) and `other`
 one term of degree `deg ≥ 1`: at most one regrowth, from capacity `lf` (`growsP`'s first step), and the clone of
@@ -191,7 +190,7 @@ def cT27 : Nat := 2 * prodP + asP 1 2
 /-- T28: `col(PC, 1)` added to the two-term sum, two `prod`s, the second added to the first. -/
 def cT28 : Nat := colP + asP 2 1 + 2 * prodP + asP 1 2
 
-/-! ## The goals over frozen contracts (labels in the docstrings; `pc = 2 label`) -/
+/-! ## The goals over `Callees` (labels in the docstrings; `pc = 2 label`) -/
 
 /-- **T2** (labels 60 to 151): eight operands `col(2 + k, 0)` into the buffer. -/
 def GT2 : Prop := ∀ V L need, Ok V L need → ∀ D, Stops V (D + cT2) →
@@ -276,7 +275,7 @@ def GT32 : Prop := ∀ V L need, Ok V L need → ∀ D, From V (V.on CR D) 5640 
 /-- **The return** (label 2820): at a bound within `tablesP`, the `ret` to `Rets`. -/
 def GRet : Prop := ∀ V L need, Ok V L need → ∀ D, D ≤ tablesP → From V (V.on CR D) 5640
 
-/-! ## The goals over L2's and L3's callees, each with its charge `c` as a parameter -/
+/-! ## The goals over `CalleesL`, each with its charge `c` as a parameter -/
 
 /-- **T1** (labels 0 to 59): the prologue, `col` twice, `state_derived`, the operands' buffer (`0x120` bytes),
 `col(2, 0)`. Its charge: those allocations and `state_derived`'s peak. -/
@@ -345,7 +344,7 @@ def GT31 (c : Nat) : Prop := ∀ V L need, OkP V L need → ∀ D, Stops V (D + 
 
 /-! ## The composition -/
 
-/-- **The charges of the parts over L2's and L3's callees**, the composition's parameters; `tablesCharges` gives the
+/-- **The charges of the parts over `CalleesL`**, the composition's parameters; `tablesCharges` gives the
 values the parts are proved at. -/
 structure Charges where
   c1 : Nat
@@ -384,7 +383,7 @@ def tailC (Q : Charges) : Nat :=
 def total (Q : Charges) : Nat :=
   Q.c1 + cT2 + Q.c3 + cellsLeft Q 0 keccakCellsRust + cellsLeft Q 1 keccakCellsRust + tailC Q
 
-/-! ## The charges over L2's and L3's callees, at the frozen peaks
+/-! ## The charges over `CalleesL`, at the callees' peaks
 
 Each is what its part allocates inline (`alignSize`-charged, the inlined `col`, `prod` and `constant` as `colP`,
 `prodP` and one 40-byte terms' buffer) and its callees' peaks at the arguments its cuts pin, in program order. -/
@@ -477,11 +476,11 @@ def cT31 : Nat :=
     memoryColsP jF3.push.length jF3.pull.length (prodRust JumpCol.fp JumpCol.oF 0) JumpCol.cntF [JumpCol.vFp] +
     alignSize 0xe0
 
-/-- **The charges the parts over L2's and L3's callees are proved at.** -/
+/-- **The charges the parts over `CalleesL` are proved at.** -/
 def tablesCharges : Charges :=
   ⟨cT1, cT3, cT6, cT8, cT10, cT14, cT16, cT17, cT18, cT23, cT24, cT25, cT29, cT30, cT31⟩
 
-/-- **`tables` meets `TablesC`** from its parts' goals, its callees (L2's and L3's included), the run's fixed
+/-- **`tables` meets `TablesC`** from its parts' goals, its callees (`CalleesL` included), the run's fixed
 facts at every entry, and the charges' sum within `tablesP`. -/
 def TotalOfPartsGoal (Q : Charges) : Prop :=
   ∀ (env : EnvH) (p : Lprog (Op Reg) Reg) (i need : Nat) (L : Link), Callees env p L need →

@@ -1,12 +1,12 @@
 /-
   Rv64mc.Proof.BytecodeNew.Front.Pro
 
-  **The prologue and the validation's entry** of `Bytecode::new` (labels 0 to 86): the thirteen callee-saved
-  registers stored (`saves`, `Saved`), then `is_valid_encoding_of_a_leanisa_program`'s checks of the length:
-  `n.is_power_of_two()` (labels 14 to 17, the legacy `pow2_iff`) and `len == n << 4 && n <= 2^30` (18 to 25,
-  `shape_iff`), either failing to `Err` (label 236, `VErr`), then the sixteen slots' bases and bounds into registers
-  and frame slots, to the loop's head with nothing checked (`VI` at `j = 0`). `valid_ok` composes it with
-  `Valid.loop_ok`: from the entry to `Err` or to the IV (label 255, `VOk`).
+  **The prologue and the validation's entry** of `Bytecode::new` (labels 0 to 86): the thirteen callee-saved registers
+  stored (`saves`, `Saved`), then `is_valid_encoding_of_a_leanisa_program`'s checks of the length: `n.is_power_of_two()`
+  (labels 14 to 17, `IsValidEncoding.pow2_iff`) and `len == n << 4 && n <= 2^30` (18 to 25, `shape_iff`), either failing
+  to `Err` (label 236, `VErr`), then the sixteen slots' bases and bounds into registers and frame slots, to the loop's
+  head with nothing checked (`VI` at `j = 0`). `valid_ok` composes it with `Valid.loop_ok`: from the entry to `Err` or
+  to the IV (label 255, `VOk`).
 
   The computed values are normalized to `BitVec.ofNat` of a number (`shl`, `mulc`, `subn`, `subadd`) and compared
   with the invariant's by `omega`.

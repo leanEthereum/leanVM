@@ -2,14 +2,13 @@
   Rv64mc.Proof.Field.Clmul
 
   **`verifier::field::clmul` meets `ClmulC`** over any program holding its template, given its one constant (the
-  class mask `0x8888…`) in `env.data`; and at the faithful image (`total_image`).
+  class mask `0x8888…`) in `env.data`; and at the image (`total_image`).
 
-  At O3 `clmul_low` is inlined twice and the two bit reversals of the operands are interleaved with the first
-  product's sixteen multiplications. The proof runs the executor in four stretches (`rv_autoTH … stop`, `rv_symTH`)
-  and, between them, names three registers by their Model values (`total_upd`): the loaded mask, the operands'
-  reversals (`reverse_net`, closed by `simp only [swapBits, bswap]`) and the reversed operands' product
-  (`Model.clmulLow`, by `ac_rfl`). The results then close as the legacy proof's did: the low word by `ac_rfl` against
-  `Model.clmulLow`, the high word by `reverse_net`.
+  At O3 `clmul_low` is inlined twice and the two bit reversals of the operands are interleaved with the first product's
+  sixteen multiplications. The proof runs the executor in four stretches (`rv_autoTH … stop`, `rv_symTH`) and, between
+  them, names three registers by their Model values (`total_upd`): the loaded mask, the operands' reversals
+  (`reverse_net`, closed by `simp only [swapBits, bswap]`) and the reversed operands' product (`Model.clmulLow`, by
+  `ac_rfl`). The results then close: the low word by `ac_rfl` against `Model.clmulLow`, the high word by `reverse_net`.
 
   ## Main results
 
@@ -64,7 +63,7 @@ theorem total {env : EnvH} {p : Lprog (Op Reg) Reg} {i need : Nat} {L : Link} (h
     simp only [swapBits, bswap]
 
 open MachineChecked.RiscV.Lift in
-/-- **`clmul` of the faithful image meets `ClmulC`**, for every `need` at least its own (`Gen.Needs`' 160), given
+/-- **`clmul` of the image meets `ClmulC`**, for every `need` at least its own (`Gen.Needs`' 160), given
 the class mask `0x8888…` at `0xa0000348` in `env.data`. -/
 theorem total_image (env : EnvH) (hd : (0xa0000348#64, 0x8888888888888888#64) ∈ env.data) {need : Nat}
     (hn : 160 ≤ need) :
