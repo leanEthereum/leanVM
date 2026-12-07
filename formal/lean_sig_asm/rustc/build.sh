@@ -15,7 +15,7 @@
 # dependency's absolute path when it lies outside the workspace, as the deployed crates do here, and it would apply the
 # repository's `.cargo/config.toml` (`target-cpu=native`). Here every crate's metadata is its name, every source path is
 # relative to the repository, the sysroot and the output directory are remapped, nothing is incremental, and the
-# target CPU is the baseline. The signatures use musl targets, the harness's libc.
+# target CPU is the baseline. The signatures use musl targets.
 # `-C lto=fat` on the static library with one codegen unit makes the assembly one module holding exactly what the
 # export reaches. The no_std entry crate aborts on panic; `-C panic=abort` leaves out unwinding tables.
 # `runtime.rs` supplies the required global allocator, trapping if the allocation-free verifier ever allocates.

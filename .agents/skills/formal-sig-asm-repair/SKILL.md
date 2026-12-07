@@ -68,7 +68,7 @@ Build in order to find the first failing module:
 (cd formal/lean_sig_asm && lake build)
 ```
 
-`lake build --keep-going` reports the failed modules of one layer only: a module that imports a failed one is blocked, not built, so its errors appear once its imports build. Repair the reported modules and build again.
+To see every failure of one run, build with `cd formal && python3 -I lake-build.py lean_sig_asm --keep-going`. It reports the failed modules of one layer only: a module that imports a failed one is blocked, not built, so its errors appear once its imports build. Repair the reported modules and build again.
 
 Repair order:
 

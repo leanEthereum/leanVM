@@ -276,6 +276,9 @@ cp "$tmp/arm_test" "$tmp/arm_stripped"
 "$native/.lake/build/bin/check-linked-elf-arm" --no-wrappers "$tmp/arm_test" "$tmp/arm_stripped"
 python3 "$here/test-check-linked-elf-lean.py"
 python3 "$here/fuzz-elf-decoders.py"
+# The fuzz corpus does not depend on Python's hash seed.
+test "$(PYTHONHASHSEED=1 python3 "$here/fuzz-elf-decoders.py" --corpus-digest)" = \
+  "$(PYTHONHASHSEED=2 python3 "$here/fuzz-elf-decoders.py" --corpus-digest)"
 bash "$here/test-gates-mutation.sh"
 
 echo "=== 8. AArch64 Kraken step1 against Unicorn, and across all 23 KAT vectors ==="

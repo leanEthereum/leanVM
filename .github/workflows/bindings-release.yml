@@ -888,6 +888,8 @@ jobs:
               curl -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal --default-toolchain stable --component llvm-tools
               . "$HOME/.cargo/env"
               export RUSTC_WRAPPER=/w/scripts/tier-rustc
+              # napi names a cross linker (aarch64-linux-musl-gcc) for musl targets unless this is set.
+              export CARGO_TARGET_AARCH64_UNKNOWN_LINUX_MUSL_LINKER=gcc
               npm version "${RELEASE_TAG#bindings-v}" --no-git-tag-version
               npm ci
               npx napi build --platform --release --target "$TARGET"'

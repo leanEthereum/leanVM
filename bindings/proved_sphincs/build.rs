@@ -167,7 +167,13 @@ fn find_llvm_tool(env_name: &str, tool: &str) -> String {
     if let Some(path) = rustc_llvm_bin(tool) {
         return path.to_string_lossy().into_owned();
     }
-    tool.to_owned()
+    if Command::new(tool).arg("--version").output().is_ok() {
+        return tool.to_owned();
+    }
+    panic!(
+        "{tool} not found: add the llvm-tools component to the Rust toolchain \
+         (`rustup component add llvm-tools`), put {tool} on PATH, or set {env_name}"
+    );
 }
 
 fn find_llvm_tool_or(env_name: &str, tool: &str, fallback: &str) -> String {
