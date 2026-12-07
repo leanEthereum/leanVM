@@ -9,7 +9,7 @@ builds and checks them one after another as `.github/workflows/lean.yml` does.
 
 package leanerVM
 
-/-- Every build and check of the six projects; runs again on each `lake build`. -/
+/-- Every build and check of the eight projects; runs again on each `lake build`. -/
 @[default_target]
 target checkAll : Unit := Job.async do
   let child ← IO.Process.spawn {

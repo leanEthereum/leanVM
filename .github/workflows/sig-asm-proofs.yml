@@ -4,8 +4,7 @@ name: Signature assembly proofs
 # (`formal/elf`, `formal/lean_sig_asm`), and their checks, in one job: the pinned assembly, the scanners and their
 # tests, the build, the ingestion's faithfulness, and the kernel replay. The replay adds every module of
 # `formal/elf` and `formal/lean_sig_asm`, and every Kraken module that their imports reach, again through the
-# kernel. It does not replay Mathlib, CompPoly, VCVio, PolyFun, `Statement` or `fast_fields`. `lean.yml` calls it
-# (job `lean-sig-asm-formalization`).
+# kernel. It does not replay Mathlib or `Statement`. `lean.yml` calls it (job `lean-sig-asm-formalization`).
 on:
   workflow_call:
 
@@ -52,7 +51,6 @@ jobs:
             formal/lean_sig_asm/.lake
             !formal/lean_sig_asm/.lake/packages/mathlib/.lake
             formal/Statement/.lake/build
-            formal/fast_fields/.lake/build
           key: lake-sig-asm-${{ runner.os }}-${{ hashFiles('formal/elf/lean-toolchain', 'formal/elf/lake-manifest.json', 'formal/elf/lakefile.toml', 'formal/lean_sig_asm/lean-toolchain', 'formal/lean_sig_asm/lake-manifest.json', 'formal/lean_sig_asm/lakefile.toml') }}-${{ hashFiles('formal/elf/**/*.lean', 'formal/lean_sig_asm/**/*.lean', 'formal/lean_sig_asm/rustc/asm/**', 'formal/Statement/**/*.lean') }}
           restore-keys: lake-sig-asm-${{ runner.os }}-${{ hashFiles('formal/elf/lean-toolchain', 'formal/elf/lake-manifest.json', 'formal/elf/lakefile.toml', 'formal/lean_sig_asm/lean-toolchain', 'formal/lean_sig_asm/lake-manifest.json', 'formal/lean_sig_asm/lakefile.toml') }}-
       - uses: leanprover/lean-action@v1
@@ -95,5 +93,4 @@ jobs:
             formal/lean_sig_asm/.lake
             !formal/lean_sig_asm/.lake/packages/mathlib/.lake
             formal/Statement/.lake/build
-            formal/fast_fields/.lake/build
           key: ${{ steps.lake-cache.outputs.cache-primary-key }}

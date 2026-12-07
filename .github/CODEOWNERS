@@ -12,9 +12,8 @@
 /.github/actions/proved-assembly/ @kevaundray @tcoratger @TomWambsgans @codygunton @dhsorens
 /formal/tools/ @kevaundray @tcoratger @TomWambsgans @codygunton @dhsorens
 
-# Core protocol statements, fast_fields statement dependency, and root witness
+# Core protocol statements and root witness
 /formal/Statement/ @kevaundray @tcoratger @TomWambsgans @codygunton @dhsorens
-/formal/fast_fields/ @kevaundray @tcoratger @TomWambsgans @codygunton @dhsorens
 /formal/lean_vm/LeanVM.lean @kevaundray @tcoratger @TomWambsgans @codygunton @dhsorens
 
 # Assembly-route statements, root witnesses, and transitive pure statement dependencies

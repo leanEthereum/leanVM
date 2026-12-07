@@ -2,6 +2,9 @@ module
 
 public import Native.Keccak.Lanes
 public import Statement.HashSignatures
+public import Mathlib.Algebra.BigOperators.Fin
+public import Mathlib.Tactic.NormNum
+public import Mathlib.Tactic.Ring
 
 /-!
 # Little-endian numbers as words
