@@ -1,9 +1,5 @@
 module
 
-public import NativeRustcX64.Rodata.Names
-
-public import Elf.X64.Data
-public import NativeRustcX64.Code.Xmss
 public import NativeRustcX64.Spec.Keccak
 
 /-!
@@ -32,9 +28,5 @@ public theorem RcAt.of_table [Labels] {m : MachineData} {n : Nat} (hb : BytesAt 
   have hlen : rcTable.length = 192 := by rw [rcTable_eq]; decide +kernel
   rw [hlen] at hw ha
   exact ⟨rcTable_eq ▸ hb, hw, ha⟩
-
-/-- The round constants in the leanXMSS program's data are Keccak's. -/
-public theorem Xmss.rc_data : dataAt NativeRustcX64.roundConstantsLabel Xmss.rodata = some rcBytes := by
-  decide +kernel
 
 end NativeRustcX64

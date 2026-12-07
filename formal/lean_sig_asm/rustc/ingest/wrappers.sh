@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Regenerate the small committed module wrappers from assembly and RustcIngest.Core's import graph.
-# This branch commits the shared functions only: the wrappers under NativeRustc{Arm,X64}/Code/Common,
-# among them Common/Program. NativeRustc{Arm,X64}/Code.lean is written by hand.
+# This branch commits the shared functions and leanXMSS's: the wrappers under NativeRustc{Arm,X64}/Code/Common,
+# among them Common/Program, and Code/Xmss, Code/Xmss.lean and Code/XmssAlign.lean.
+# NativeRustc{Arm,X64}/Code.lean is written by hand.
 # Usage, from anywhere: rustc/ingest/wrappers.sh [--check]
 set -euo pipefail
 
@@ -24,9 +25,13 @@ trap 'rm -rf "$generated"' EXIT
 status=0
 for ns in NativeRustcArm NativeRustcX64; do
   if [ "${1:-}" = --check ]; then
-    diff -r "$generated/$ns/Code/Common" "$native/$ns/Code/Common" || status=1
+    for part in Common Xmss Xmss.lean XmssAlign.lean; do
+      diff -r "$generated/$ns/Code/$part" "$native/$ns/Code/$part" || status=1
+    done
   else
-    rm -rf "$native/$ns/Code/Common" && cp -R "$generated/$ns/Code/Common" "$native/$ns/Code/"
+    for part in Common Xmss Xmss.lean XmssAlign.lean; do
+      rm -rf "${native:?}/$ns/Code/$part" && cp -R "$generated/$ns/Code/$part" "$native/$ns/Code/"
+    done
   fi
 done
 if [ "$status" -eq 0 ]; then echo "ingestion wrappers up to date"; fi
