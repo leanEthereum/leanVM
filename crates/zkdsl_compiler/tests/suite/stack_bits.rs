@@ -2,9 +2,9 @@
 //! `StackBuf`, and `addr()` naming the run so it can still be indexed through a
 //! pointer (at a runtime index, or from a callee).
 
-use crate::common::compile;
+use crate::common::{compile, prove_and_verify};
 use isa::{DerefMode, Op};
-use lean_vm_core::cpu::{execute, prove, verify};
+use lean_vm_core::cpu::execute;
 use primitives::field::{F64, F128};
 use zkdsl_compiler::parse;
 
@@ -114,11 +114,9 @@ def probe(v):
     assert addr(bits) == ptr
     return total
 ";
-    let program = compile(&parse(src).expect("parse"));
     let witness = [("v".to_string(), vec![vec![F128::from(F64(V))]])];
     let want = [F128::from(F64(V)), F128::from(F64::ONE)];
-    let (proof, _) = prove(&program, &witness, want, lean_vm_core::pcs::TEST_LOG_INV_RATE).unwrap();
-    verify(&program, &want, &proof).expect("the pointer reads the frame run");
+    prove_and_verify(src, &witness, want);
 }
 
 /// A frame pointer carries the same compile-time bound a `HeapBuf` pointer gets.

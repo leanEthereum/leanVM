@@ -4,7 +4,7 @@
 //! ran after lowering, and they outlived it: the hazard belongs to the sharing,
 //! not to where it happens.
 
-use crate::common::compile;
+use crate::common::{compile, prove_and_verify};
 use lean_vm_core::cpu::{execute, prove, verify};
 use primitives::field::{F64, F128, g_pow};
 use zkdsl_compiler::parse;
@@ -30,10 +30,8 @@ def main():
     p[GEN] = flag
     return
 ";
-    let program = compile(&parse(src).expect("parse"));
     let want = [F128::from(g_pow(3)) * F128::from(F64(7)), F128::from(F64(7))];
-    let (proof, _) = prove(&program, &[], want, lean_vm_core::pcs::TEST_LOG_INV_RATE).unwrap();
-    verify(&program, &want, &proof).expect("returned duplicate constant is preserved");
+    prove_and_verify(src, &[], want);
 }
 
 /// An argument slot written with a value that already exists in the caller: the
@@ -54,11 +52,9 @@ def main():
     p[1] = s + local
     return
 ";
-    let program = compile(&parse(src).expect("parse"));
     // (k + k) + (k + k) == 0 in characteristic two.
     let want = [F128::ZERO, F128::ZERO];
-    let (proof, _) = prove(&program, &[], want, lean_vm_core::pcs::TEST_LOG_INV_RATE).unwrap();
-    verify(&program, &want, &proof).expect("duplicated call arguments are preserved");
+    prove_and_verify(src, &[], want);
 }
 
 /// A duplicate on one side of a branch must not be shared with the other side's
@@ -130,10 +126,8 @@ def main():
 
 #[test]
 fn assert_survives_a_duplicated_comparison() {
-    let program = compile(&parse(&duplicated_comparison(9)).expect("parse"));
     let want = [F128::ZERO, F128::from(g_pow(9))];
-    let (proof, _) = prove(&program, &[], want, lean_vm_core::pcs::TEST_LOG_INV_RATE).unwrap();
-    verify(&program, &want, &proof).expect("passing assert still verifies");
+    prove_and_verify(&duplicated_comparison(9), &[], want);
 }
 
 /// A hint at the end of a runtime branch is attached to a no-op anchor by the
@@ -155,11 +149,9 @@ def main():
     p[GEN] = 0
     return
 ";
-    let program = compile(&parse(src).expect("parse"));
     let witness = [("flag".to_string(), vec![vec![F128::ZERO]])];
     let want = [F128::ZERO, F128::ZERO];
-    let (proof, _) = prove(&program, &witness, want, lean_vm_core::pcs::TEST_LOG_INV_RATE).unwrap();
-    verify(&program, &want, &proof).expect("untaken branch must not consume its witness");
+    prove_and_verify(src, &witness, want);
 }
 
 /// A `keccak` state names a CONSECUTIVE RUN, so no cell of it may be folded into a
@@ -199,10 +191,8 @@ def main():
     p[GEN] = y
     return
 ";
-    let program = compile(&parse(src).expect("parse"));
     let want = [F128::from(g_pow(11)), F128::from(g_pow(22))];
-    let (proof, _) = prove(&program, &[], want, lean_vm_core::pcs::TEST_LOG_INV_RATE).unwrap();
-    verify(&program, &want, &proof).expect("each hash absorbs into its own state");
+    prove_and_verify(src, &[], want);
 }
 
 #[test]
@@ -288,10 +278,8 @@ def main():
     assert public[1] == x * GEN
     return
 ";
-    let program = compile(&parse(source).unwrap());
     let public = [F128::from(g_pow(4)), F128::ZERO];
-    let (proof, _) = prove(&program, &[], public, lean_vm_core::pcs::TEST_LOG_INV_RATE).unwrap();
-    verify(&program, &public, &proof).unwrap();
+    prove_and_verify(source, &[], public);
 }
 
 /// A heap cell nothing stores to is prover-chosen, so using a value loaded from it

@@ -114,10 +114,7 @@ def main():
     p[1] = echo(wide)
     return
 ";
-    let program = compile(&parse(source).unwrap());
-    let want = [F128::new(1, 1), F128::ZERO];
-    let (proof, _) = prove(&program, &[], want, lean_vm_core::pcs::TEST_LOG_INV_RATE).unwrap();
-    verify(&program, &want, &proof).unwrap();
+    crate::common::prove_and_verify(source, &[], [F128::new(1, 1), F128::ZERO]);
 }
 
 /// A constant may reference an earlier constant (chaining). `B = A` gives `B`

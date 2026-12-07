@@ -24,6 +24,22 @@ pub fn compile_error(src: &str) -> String {
     }
 }
 
+/// Proves `src` on `witness` with the public input `want` and verifies the proof.
+#[track_caller]
+pub fn prove_and_verify(src: &str, witness: &[(String, Vec<Vec<F128>>)], want: [F128; 2]) {
+    let program = match parse(src) {
+        Ok(ast) => compile(&ast),
+        Err(e) => panic!("should parse: {e}\n{src}"),
+    };
+    let proof = match lean_vm_core::cpu::prove(&program, witness, want, lean_vm_core::pcs::TEST_LOG_INV_RATE) {
+        Ok((proof, _)) => proof,
+        Err(e) => panic!("does not prove: {e:?}\n{src}"),
+    };
+    if let Err(e) = lean_vm_core::cpu::verify(&program, &want, &proof) {
+        panic!("does not verify: {e:?}\n{src}");
+    }
+}
+
 /// [`zkdsl_compiler::f128_literal`] of a prover word.
 pub fn f128_literal(x: F128) -> String {
     zkdsl_compiler::f128_literal(lean_vm_core::cpu::to_scalar(&x))
