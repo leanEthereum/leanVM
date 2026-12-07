@@ -8,6 +8,9 @@
 module
 
 public import LeanVM.Guest.Memory.Fresh
+import Mathlib.Tactic.Conv
+import Mathlib.Tactic.SplitIfs
+import Mathlib.Tactic.Tauto
 
 /-!
 # Positions in a core body
@@ -1349,7 +1352,7 @@ theorem atA_a_ge {t : ℕ} : ∀ {a : ℕ} {bs : List (List Stmt)} {q : ℕ} {s 
     a ≤ c.a
   | _, _ :: _, _, _, _, .here h => by
       rcases atL_ctx h with rfl | h'
-      · exact le_rfl
+      · exact Nat.le_refl _
       · omega
   | _, _ :: _, _, _, _, .next h => by have := atA_a_ge h; omega
 

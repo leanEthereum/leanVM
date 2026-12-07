@@ -112,7 +112,7 @@ def jt0Of(n):
     """The glue's first jump-table slot of `n` (`CoreMode/GlueA/*.lean`), or None."""
     if not JT0S:
         for f in glob.glob(os.path.join(OUT_GLUE, '*.lean')):
-            for k, v in re.findall(r'^abbrev Fn\.«([^»]+)»\.jt0 : ℕ := (\d+)$', open(f, encoding='utf-8').read(), re.M):
+            for k, v in re.findall(r'^abbrev Fn\.«([^»]+)»\.jt0 : Nat := (\d+)$', open(f, encoding='utf-8').read(), re.M):
                 JT0S[k] = int(v)
     return JT0S.get(n)
 
@@ -188,7 +188,7 @@ def fnData(D, n, cuts):
     for nm, tab, f in (('frameArm', tarms, str), ('frameCallee', tcalls, lambda pc: '%s.entry' % MG.fnq(byentry[pc]))):
         for k, ps in sorted(tab.items()):
             names[(nm, k)] = '%s%d' % (nm, k)
-            defs.append('noncomputable def %s%d : List ℕ := data%% %s\n' % (nm, k, lst(ps, f)))
+            defs.append('noncomputable def %s%d : List Nat := data%% %s\n' % (nm, k, lst(ps, f)))
     cutT, cutW = '.nil', 1
     if cuts:
         # the cuts at multiples of the stride, by index (`FFun.cutAt`)
@@ -197,7 +197,7 @@ def fnData(D, n, cuts):
         cn = {}
         for i in cuts:
             cn[i // cutW] = 'frameCut%d' % len(cn)
-            defs.append('/-- `%s`: its walk at offset %d. -/\nnoncomputable def %s : Option CoreMode.FSt × List (ℕ × List ℕ × '
+            defs.append('/-- `%s`: its walk at offset %d. -/\nnoncomputable def %s : Option CoreMode.FSt × List (Nat × List Nat × '
                         'CoreMode.FSt) :=\n  data%% %s\n\n' % (n, i, cn[i // cutW], cutLit(w.cutSt[i])))
         cutT = MG.trie(cn, lambda x: x)
     O, S = '%s.pairO' % MG.fnq(n), '%s.pairS' % MG.fnq(n)
@@ -339,7 +339,7 @@ def chunk_cut(clens, i):
 
 def funDef(D, n, lit, defs):
     return (''.join(defs) + 'noncomputable def frameFun : CoreMode.FFun :=\n  %s\n\n' % lit +
-            '/-- `%s`: its stores\' offsets, the pairing\'s. -/\nnoncomputable def frameSl : List ℕ := offs_list%% %s.pairS\n\n'
+            '/-- `%s`: its stores\' offsets, the pairing\'s. -/\nnoncomputable def frameSl : List Nat := offs_list%% %s.pairS\n\n'
             % (n, MG.fnq(n)))
 
 

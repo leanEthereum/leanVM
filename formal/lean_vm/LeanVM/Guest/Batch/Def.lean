@@ -10,6 +10,7 @@ module
 
 public import LeanVM.Protocol.RunWithHash
 public import Statement.LeanVmGuest
+import Mathlib.Data.Nat.Notation
 
 namespace LeanVM.Guest.Batch
 

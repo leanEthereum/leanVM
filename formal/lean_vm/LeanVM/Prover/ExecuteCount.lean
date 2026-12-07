@@ -1,5 +1,6 @@
 module
 
+import Common.FieldBridge
 public import Statement.LeanIsa
 
 /-!

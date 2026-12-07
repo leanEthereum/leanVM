@@ -2,8 +2,8 @@
   LeanVM.Protocol.LeanVMRpmAS
 
   Knowledge soundness of the leanVM verifier in the random-permutation model, for the
-  agreement-set extractor over any near-tuple decoder: the end statement `KnowledgeSoundness` of
-  `Statement/LeanVm.lean`, for that extractor.
+  agreement-set extractor over any near-tuple decoder: the end statement's VCVio form
+  `KnowledgeSoundnessVcv` (`ExperimentVcv.lean`), for that extractor.
 -/
 
 module
@@ -16,6 +16,8 @@ import LeanVM.Protocol.Rpm.RomRelabel
 import LeanVM.Protocol.Extraction.Extract
 import Common.Linear
 import LeanVM.Protocol.ExperimentBridge
+import LeanVM.Ram.Side
+public import LeanVM.Protocol.ExperimentVcv
 
 @[expose] public section
 
@@ -24,13 +26,13 @@ import LeanVM.Protocol.ExperimentBridge
 
 `transcriptExtractorAS D`: the agreement-set extractor (`Sound.extractAS`, over the near-tuple
 decoder `D`) on the Keccak-256 evaluations of the adversary's transcript and the answers of the
-forward queries the simulator answers with `F` (`Rpm.fwdF0`). `knowledgeSoundnessAS_holds`: it
-satisfies the end statement `KnowledgeSoundness`, with its bound unchanged.
+forward queries the simulator answers with `F` (`RpmVcv.fwdF0`). `knowledgeSoundnessAS_holds`: it
+satisfies the end statement's VCVio form `KnowledgeSoundnessVcv`, with its bound unchanged.
 
 The proof uses the transfer of `LeanVM.Protocol.LeanVMRpm`. The transcript's evaluations are the
-cache's hash answers (`Rpm.transcriptHashes_eq_of_mem_support`) and its `F` answers the cache's
-(`Rpm.cacheF_fwdF0`), so the transcript's extractor returns what the random-oracle extractor
-returns (`Rpm.romGame_leAS`).
+cache's hash answers (`RpmVcv.transcriptHashes_eq_of_mem_support`) and its `F` answers the cache's
+(`RpmVcv.cacheF_fwdF0`), so the transcript's extractor returns what the random-oracle extractor
+returns (`RpmVcv.romGame_leAS`).
 Then `knowledgeSoundnessRomAS` and the transfer, within the statement's bound
 (`soundnessRpmAS_le_statement`).
 -/
@@ -47,12 +49,13 @@ evaluations and its `F` answers. -/
 noncomputable def transcriptExtractorASWithHash (D : NearDecoder) (prog : LeanIsaProgram)
     (input : PublicInput) (T : PermutationTranscript) (proof : Proof) : Option (Execution prog) :=
   Protocol.EndToEnd.Sound.extractAS D prog input (lookupEvaluation (keccakEvaluationsOfTranscript T))
-    ((keccakEvaluationsOfTranscript T).map (·.1)) (Rpm.fwdF0 T) proof
+    ((keccakEvaluationsOfTranscript T).map (·.1)) (RpmVcv.fwdF0 T) proof
 
 /-- **The agreement-set extractor in the random-permutation model**, on the adversary's
 transcript, its coins left out. -/
-noncomputable def transcriptExtractorAS (D : NearDecoder) : StraightLineExtractor :=
-  fun prog input T proof ↦ transcriptExtractorASWithHash D prog input (permutationQueries T) proof
+noncomputable def transcriptExtractorAS (D : NearDecoder) : StraightLineExtractorVcv :=
+  fun prog input T proof ↦
+    transcriptExtractorASWithHash D prog input (permutationQueriesVcv T) proof
 
 /-- The adversary breaks soundness for the agreement-set extractor, in the experiment with the two
 calls. -/
@@ -60,7 +63,7 @@ def BreaksASWithHash (D : NearDecoder) (z : ExperimentOutcomeWithHash) : Prop :=
   z.accepted ∧ ¬ ∃ t, transcriptExtractorASWithHash D z.program z.input z.transcript z.proof = some t ∧
     ValidExecution z.program z.input t
 
-namespace Rpm
+namespace RpmVcv
 
 /-- Coins do not help against the agreement-set extractor in the random-oracle model. -/
 theorem knowledgeSoundnessAS_coins (D : NearDecoder)
@@ -120,7 +123,7 @@ theorem romGame_leAS (D : NearDecoder) (A : DetAdversary) :
     Extraction.ExtractProofs.keysCover_hashesOf _
   rw [Protocol.EndToEnd.Sound.extractAS_keys_congr D _ _ hc
     (Extraction.ExtractProofs.keysCover_supportKeys (Extraction.ExtractProofs.finite_of_keysCover hc)),
-    hH, show Rpm.fwdF0 p.1.2 = fun s ↦ cmap p.2 (.inr s) from funext fun s ↦ (hf s).symm]
+    hH, show RpmVcv.fwdF0 p.1.2 = fun s ↦ cmap p.2 (.inr s) from funext fun s ↦ (hf s).symm]
   exact hte
 
 /-- **Knowledge soundness in the random-permutation model, for the agreement-set extractor**, for
@@ -137,34 +140,26 @@ theorem knowledgeSoundnessRpmAS (D : NearDecoder) {A : DetAdversary} {Q : ℕ}
   exact knowledgeSoundnessAS_coins D (isWeightBound_romAdv hA)
 
 /-- The same, for an adversary with coins. -/
-theorem knowledgeSoundnessRpmAS_coins (D : NearDecoder) {B : RandomPermutationAdversary} {Q : ℕ}
+theorem knowledgeSoundnessRpmAS_coins (D : NearDecoder) {B : RandomPermutationAdversaryVcv} {Q : ℕ}
     (hB : Common.QueryCostAtMost B Common.permutationCallCost Q) :
     Pr{let z ← soundnessExperimentWithHash B}[BreaksASWithHash D z] ≤
       soundnessErrorAS Q + rpmError (Q + verifierPermCalls) := by
   obtain ⟨A, hA, hle⟩ := rpmExperiment_le_det hB (BreaksASWithHash D)
   exact hle.trans (knowledgeSoundnessRpmAS D hA)
 
-end Rpm
-
-/-- **Past `2^128` queries the bound of `KnowledgeSoundness` exceeds one**: its first term alone is
-above `2^128 · 2^-125 = 8`. -/
-theorem one_le_knowledgeSoundnessBound {Q : ℕ} (hQ : 2 ^ 128 < Q) :
-    1 ≤ knowledgeSoundnessBound Q := by
-  unfold knowledgeSoundnessBound
-  exact le_add_right (Common.one_le_mul_inv_two_pow (le_add_right (by
-    exact_mod_cast (by norm_num : 2 ^ 125 ≤ 2 ^ 128).trans hQ.le)))
+end RpmVcv
 
 /-- **Knowledge soundness holds for the agreement-set extractor** (in the random-permutation
 model), over any near-tuple decoder, with the end statement's bound: `soundnessRpmAS_le_statement`
-up to `2^128` queries, `one_le_knowledgeSoundnessBound` past them. -/
+up to `2^128` queries, `Ram.one_le_knowledgeSoundnessBoundVcv` past them. -/
 theorem knowledgeSoundnessAS_holds (D : NearDecoder) :
-    KnowledgeSoundness (transcriptExtractorAS D) := by
+    KnowledgeSoundnessVcv (transcriptExtractorAS D) := by
   intro A Q hQ
   rcases le_or_gt Q (2 ^ 128) with hcap | hcap
-  · have := (Rpm.knowledgeSoundnessRpmAS_coins D hQ).trans (soundnessRpmAS_le_statement hcap)
+  · have := (RpmVcv.knowledgeSoundnessRpmAS_coins D hQ).trans (soundnessRpmAS_le_statement hcap)
     rw [← map_soundnessExperiment, prEvent_map] at this
     exact this
-  · exact (prEvent_le_one _).trans (one_le_knowledgeSoundnessBound hcap)
+  · exact (prEvent_le_one _).trans (Ram.one_le_knowledgeSoundnessBoundVcv hcap)
 
 end LeanVM
 

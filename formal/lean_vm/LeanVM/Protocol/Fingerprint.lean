@@ -10,6 +10,7 @@
 
 module
 
+public import Common.FieldBridge
 public import Statement.Field
 public import LeanVM.Protocol.ToArkLib.GrandProductPoly
 

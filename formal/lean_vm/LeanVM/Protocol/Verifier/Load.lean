@@ -8,6 +8,7 @@ module
 
 public import LeanVM.Protocol.Verifier
 import LeanVM.Semantics.Lemmas
+import Mathlib.Tactic.NormNum.Basic
 
 /-!
 # The files' words, round trips

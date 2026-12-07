@@ -8,6 +8,7 @@
 module
 
 public import LeanVM.Protocol.RunWithHash
+import Common.MonadMorphism
 
 /-!
 # An opening read off the bytes
@@ -569,11 +570,6 @@ variable {m n : Type → Type} [Monad m] [Monad n] [LawfulMonad m] [LawfulMonad 
 
 include hpure hbind
 
-private theorem mapM_natural {α β : Type} (f : α → m β) : ∀ l : List α,
-    φ (l.mapM f) = l.mapM fun a ↦ φ (f a)
-  | [] => by simp only [List.mapM_nil, hpure]
-  | a :: l => by simp only [List.mapM_cons, hbind, hpure, mapM_natural f l]
-
 omit [LawfulMonad m] [LawfulMonad n] in
 /-- A monad morphism commutes with a climb. -/
 theorem climbWithHash_natural : ∀ (path : List Digest256) (node : Digest256) (q : ℕ),
@@ -601,7 +597,7 @@ theorem climbLevelsWithHash_natural : ∀ (height : ℕ) (nodes : List (ℕ × D
     simp only [climbLevelsWithHash]
     split
     · exact hpure _
-    · simp only [hbind, mapM_natural φ hpure hbind, hpure,
+    · simp only [hbind, HashSig.OverPermutation.mapM_natural φ hpure hbind, hpure,
         climbLevelsWithHash_natural height]
       refine bind_congr fun up ↦ bind_congr fun r ↦ ?_
       split <;> exact hpure _
@@ -613,7 +609,7 @@ theorem openWithHash_natural (root : Digest256) (height width row : ℕ) (ps : L
   simp only [openWithHash_eq]
   split
   · exact hpure _
-  · simp only [hbind, mapM_natural φ hpure hbind, hpure,
+  · simp only [hbind, HashSig.OverPermutation.mapM_natural φ hpure hbind, hpure,
       climbLevelsWithHash_natural φ hpure hbind]
     refine bind_congr fun nodes ↦ bind_congr fun r ↦ ?_
     split

@@ -11,6 +11,7 @@ public import LeanVM.Guest.CoreMode.LoopSig
 import LeanVM.Guest.CoreMode.CoreFacts
 import LeanVM.Guest.TrieFacts
 import LeanVM.Semantics.Lemmas
+import LeanVM.Parameters.Field
 
 /-!
 # A loop helper's frame facts

@@ -42,7 +42,8 @@ def laneOfBytes (b : Bytes) : UInt64 :=
 
 /-- Read `n` values of `size` bytes each with `decode`, and the bytes after them; `none` if the
 bytes run out (checked on the next `size` bytes, not on the length of all the rest). -/
-def readMany {α : Type} (size : ℕ) (decode : Bytes → α) : ℕ → Bytes → Option (List α × Bytes)
+def readMany {α : Type} (size : Nat) (decode : Bytes → α) :
+    Nat → Bytes → Option (List α × Bytes)
   | 0, b => some ([], b)
   | n + 1, b =>
     if (b.take size).length = size then
@@ -59,7 +60,7 @@ def digestOfBytes (b : Bytes) : Digest256 :=
 /-! ### The files -/
 
 /-- Read exactly the whole of a byte string as values of `size` bytes. -/
-def decodeAll {α : Type} (size : ℕ) (decode : Bytes → α) (b : Bytes) : Option (List α) :=
+def decodeAll {α : Type} (size : Nat) (decode : Bytes → α) (b : Bytes) : Option (List α) :=
   match readMany size decode (b.length / size) b with
   | some (xs, []) => some xs
   | _ => none

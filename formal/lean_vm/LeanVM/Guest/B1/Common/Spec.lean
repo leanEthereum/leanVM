@@ -141,7 +141,7 @@ theorem find_name_key {α : Type} {S : SpecTab} (hS : S.Ok) (T : List (FnId × �
       rw [he]
       by_cases h : key e.2 = ns
       · simp [h]
-      · simpa [h] using fun e ↦ h (specId_inj hS hk e)
+      · rw [beq_false_of_ne fun e' ↦ h (specId_inj hS hk e'), beq_false_of_ne h]
     rw [List.find?_cons, List.find?_cons, this, ih fun x hx ↦ hT x (List.mem_cons_of_mem _ hx)]
 
 /-- `find_name_key`, the indices compared by `decide`. -/

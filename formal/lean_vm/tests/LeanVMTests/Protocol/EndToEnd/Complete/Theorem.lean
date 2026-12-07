@@ -488,7 +488,7 @@ info: 'LeanVM.Protocol.EndToEnd.Sound.retOK_busTable' depends on axioms:
 
 /--
 info: 'LeanVM.Protocol.EndToEnd.Sound.retOK_publicInputPhase' depends on axioms:
-  [propext, Classical.choice, Quot.sound]
+  [propext, Quot.sound]
 -/
 #guard_msgs (whitespace := lax) in
 #print axioms retOK_publicInputPhase

@@ -2,6 +2,7 @@ module
 
 public import Common.Codec
 public import Statement.LeanSphincs
+import Mathlib.Data.List.OfFn
 
 /-!
 # leanSPHINCS's byte codecs

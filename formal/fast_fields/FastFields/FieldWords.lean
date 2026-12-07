@@ -6,8 +6,8 @@
   swapped in for compilation, with CompPoly's instances restated to be compiled with it.
   Candidate for CompPoly.
 
-  Speed only: `@[csimp]` lemmas, each proved, that change how the statement's definitions are
-  compiled and nothing they mean. Not part of what a reviewer of `Statement/` reads.
+  Speed only: `@[csimp]` lemmas, each proved, that change how CompPoly's fields are compiled and
+  nothing they mean. Not part of the statement.
 -/
 
 module
@@ -27,23 +27,22 @@ computes the same product on `UInt64` words:
   `BF64.reduce` on the words `(hi, lo)` of a 128-bit value (`reduceWords_eq`);
 * `mulShift a bhi blo hi lo` is the fold of `carryLessMul`, the remaining bits of the first factor
   in `a`, the shifted second factor in the words `(bhi, blo)` and the 128-bit accumulator in the
-  words `(hi, lo)`, then reduced (`mulShift_eq`): the product a bit at a time, which
-  `LeanVM.Parameters.MulN` follows in the kernel;
+  words `(hi, lo)`, then reduced (`mulShift_eq`): the product a bit at a time;
 * `clmulFrom x y` is the carry-less product four bits at a time: Horner's rule on the nibbles of
   `x`, the products of `y` by the sixteen nibbles read from a table (`mulTable`), proved on
   polynomials (`toPoly_clmulFrom`);
 * `mulWords` is the product: the other factor masked when the smaller is `0` or `1`, `mulShift`
-  when it has at most four bits and `clmulFrom` reduced otherwise, and `mul_eq_mulWords` is the `@[csimp]` lemma that compiles `BF64.mul` as
-  `mulWords`.
+  when it has at most four bits and `clmulFrom` reduced otherwise, and `mul_eq_mulWords` is the
+  `@[csimp]` lemma that compiles `BF64.mul` as `mulWords`.
 
 A `@[csimp]` lemma acts on code compiled where it is visible. CompPoly's instances, its inverse,
 and the extension field's operations specialised to them were compiled without it, so the
 instances are restated here, each by a `@[csimp]` lemma proved by `rfl`.
 
-This is a candidate for CompPoly. `Statement.Field` imports it, so the statement's own definitions
-(the verifier, the guest's specification, LeanDA) and every module of the repository compile `K`
-and `E` arithmetic on words, including the closed constants of the verifier, which are evaluated
-when a program starts. Nothing here transcribes a source.
+This is a candidate for CompPoly. `Common.FieldBridge` imports it: `mulShift` is the step by which
+it proves the statement's product of `K` is `BF64.mul` (`K.toBF_mul`), and the proofs' code that
+computes on CompPoly's `BF64` and its extension compiles their arithmetic on words. Nothing here
+transcribes a source.
 -/
 
 namespace BF64

@@ -8,6 +8,7 @@
 module
 
 public import Statement.LeanVmVerifier
+import Mathlib.Data.Nat.Notation
 
 /-!
 # The structure of the WHIR parameters

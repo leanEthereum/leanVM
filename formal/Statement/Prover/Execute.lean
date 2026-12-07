@@ -1,6 +1,7 @@
 module
 
 public import Statement.LeanIsa
+public import Std.Data.HashMap
 
 /-!
 # The executor
@@ -59,11 +60,11 @@ open LeanVM.Parameters LeanVM.Semantics
 /-! ## Limits -/
 
 /-- The cells a run addresses, the most a committed stack holds. -/
-def maxCells : ℕ := 2 ^ 28
+def maxCells : Nat := 2 ^ 28
 
 /-- The most steps a run takes: `2^30` committed words over the narrowest table's `7`
 columns. -/
-def maxSteps : ℕ := 2 ^ 30 / 7
+def maxSteps : Nat := 2 ^ 30 / 7
 
 /-! ## Discrete logarithms -/
 
@@ -71,10 +72,10 @@ def maxSteps : ℕ := 2 ^ 30 / 7
 def gInv : K := K.ofBits 0x800000000000000D
 
 /-- Exponents by the lane of their power. -/
-abbrev Idx : Type := Std.HashMap UInt64 ℕ
+abbrev Idx : Type := Std.HashMap UInt64 Nat
 
 /-- `I` with `k + step·i ↦` its power for `i < n`, from `y = g^k` (`gs = g^step`). -/
-def fill (gs : K) (step : ℕ) : ℕ → ℕ → K → Idx → Idx
+def fill (gs : K) (step : Nat) : Nat → Nat → K → Idx → Idx
   | 0, _, _, I => I
   | n + 1, k, y, I => fill gs step n (k + step) (y * gs) (I.insert y.lane k)
 
@@ -85,7 +86,7 @@ def baby : Idx := fill g 1 (2 ^ 17) 0 1 ∅
 def giant : K := gInv ^ 2 ^ 17
 
 /-- Baby-step giant-step from `y = x · g^(-2^17·a)`, for `n` giant steps. -/
-def bsgs : ℕ → ℕ → K → Option ℕ
+def bsgs : Nat → Nat → K → Option Nat
   | 0, _, _ => none
   | n + 1, a, y =>
     match baby[y.lane]? with
@@ -93,12 +94,12 @@ def bsgs : ℕ → ℕ → K → Option ℕ
     | none => bsgs n (a + 1) (y * giant)
 
 /-- A `k` with `g^k = x`, searching `k < 2^nbits` (for `nbits ≤ 17`, `k < 2^17`). -/
-def boundedDlog (x : K) (nbits : ℕ) : Option ℕ :=
+def boundedDlog (x : K) (nbits : Nat) : Option Nat :=
   bsgs (if 17 < nbits then 2 ^ (nbits - 17) else 1) 0 x
 
 /-- `y · g^j = x` with `y · g^(-i)` in the coarse index for some `i < n`: its exponent plus
 `j + i`. -/
-def resolve (coarse : Idx) : ℕ → ℕ → K → Option ℕ
+def resolve (coarse : Idx) : Nat → Nat → K → Option Nat
   | 0, _, _ => none
   | n + 1, j, y =>
     match coarse[y.lane]? with
@@ -110,14 +111,14 @@ lookups) and every multiple of `64` below `cover` (`top = g^cover`). -/
 structure Dlog where
   noted : Idx
   coarse : Idx
-  cover : ℕ
+  cover : Nat
   top : K
 
 /-- The empty table. -/
 def Dlog.empty : Dlog := ⟨∅, ∅, 0, 1⟩
 
 /-- Cover the multiples of `64` up to `n`. -/
-def Dlog.grow (D : Dlog) (n : ℕ) : Dlog :=
+def Dlog.grow (D : Dlog) (n : Nat) : Dlog :=
   if D.cover ≤ n then
     let ⟨noted, coarse, cover, top⟩ := D
     let m := (n - cover) / 64 + 1
@@ -125,17 +126,18 @@ def Dlog.grow (D : Dlog) (n : ℕ) : Dlog :=
   else D
 
 /-- Announce `k`: record it as the exponent of `g^k`. -/
-def Dlog.note (D : Dlog) (k : ℕ) : Dlog :=
+def Dlog.note (D : Dlog) (k : Nat) : Dlog :=
   let ⟨noted, coarse, cover, top⟩ := D
   ⟨noted.insert (g ^ k).lane k, coarse, cover, top⟩
 
 /-- The `k < bound` with `g^k = x`: announced, or within `64` above a covered multiple of `64`,
 or by a bounded discrete logarithm; announced once found. -/
-def Dlog.log (D : Dlog) (x : K) (bound : ℕ) : Option ℕ × Dlog :=
+def Dlog.log (D : Dlog) (x : K) (bound : Nat) : Option Nat × Dlog :=
   match D.noted[x.lane]? with
   | some k => (if k < bound then some k else none, D)
   | none =>
-    match (resolve D.coarse 64 0 x).orElse fun _ ↦ boundedDlog x (Nat.clog 2 bound) with
+    match (resolve D.coarse 64 0 x).orElse fun _ ↦
+        boundedDlog x (log2Ceil bound) with
     | some k => if k < bound then (some k, D.note k) else (none, D)
     | none => (none, D)
 
@@ -144,71 +146,72 @@ def Dlog.log (D : Dlog) (x : K) (bound : ℕ) : Option ℕ × Dlog :=
 /-- Where a hint's run of cells starts. -/
 inductive BitsDest where
   /-- Frame cells `fp + base + k`. -/
-  | stack (base : ℕ)
+  | stack (base : Nat)
   /-- Heap cells from the pointer at `fp + ptr`. -/
-  | heap (ptr : ℕ)
+  | heap (ptr : Nat)
 
 /-- A hint, its offsets relative to `fp`. -/
 inductive Hint where
   /-- Announce `fp + offset`'s address (no effect on the run). -/
-  | frameAddress (offset : ℕ)
+  | frameAddress (offset : Nat)
   /-- Reserve `n` frames of `size` cells and `tail` more, the final, untaken call's frame, of which
   that call writes only the first `tail` cells; `n` the exponent of `[fp + stop] · startInverse`,
   its base written to `fp + ptr`. -/
-  | allocFrames (ptr size stop : ℕ) (startInverse : K) (tail : ℕ)
+  | allocFrames (ptr size stop : Nat) (startInverse : K) (tail : Nat)
   /-- Reserve `size` cells, its base written to `fp + ptr`. -/
-  | alloc (ptr size : ℕ)
+  | alloc (ptr size : Nat)
   /-- Reserve the exponent of `[fp + size]` cells, its base written to `fp + ptr`. -/
-  | allocDyn (ptr size : ℕ)
+  | allocDyn (ptr size : Nat)
   /-- Reserve `sizes[k]` cells, `k` the exponent of `[fp + sel]`, its base written to
   `fp + ptr`: a dispatched call's frame, sized by the arm it selects. -/
-  | allocArm (ptr sel : ℕ) (sizes : List ℕ)
+  | allocArm (ptr sel : Nat) (sizes : List Nat)
   /-- Write the address of `fp + cell` to `fp + ptr`. -/
-  | cellAddress (ptr cell : ℕ)
+  | cellAddress (ptr cell : Nat)
   /-- Pop `stream`'s next entry, of `len` words, into `fp + base + k`. -/
-  | witnessStack (stream : String) (base len : ℕ)
+  | witnessStack (stream : String) (base len : Nat)
   /-- Pop `stream`'s next entry, of `len` words, into the heap from the pointer at `fp + ptr`,
   plus `lo`. -/
-  | witnessHeap (stream : String) (ptr lo len : ℕ)
-  /-- Write `g^max(⌈log₂ v⌉, floor)` to `fp + dst`, `v` the integer of the `nbits` bits at `bits`. -/
-  | log2Ceil (bits : BitsDest) (dst nbits floor : ℕ)
+  | witnessHeap (stream : String) (ptr lo len : Nat)
+  /-- Write `g^max(⌈log₂ v⌉, floor)` to `fp + dst`, `v` the integer of the `nbits` bits at
+  `bits`. -/
+  | log2Ceil (bits : BitsDest) (dst nbits floor : Nat)
   /-- Write the low `nbits` bits of `[fp + value]` to `bits`. -/
-  | bitDecompose (value : ℕ) (bits : BitsDest) (nbits : ℕ)
+  | bitDecompose (value : Nat) (bits : BitsDest) (nbits : Nat)
   /-- Write the `nbits` bits of the exponent of `[fp + value]` to `bits`. -/
-  | bitDecomposeExp (value : ℕ) (bits : BitsDest) (nbits : ℕ)
+  | bitDecomposeExp (value : Nat) (bits : BitsDest) (nbits : Nat)
   /-- Write `g^d` for the `ndigits` digits `d` of `digitBits` bits of the exponent of
   `[fp + value]` (below `2^nbits`) from bit `start`, or from the exponent of `[fp + startCell]`. -/
-  | digitDecomposeExp (value : ℕ) (dst : BitsDest) (nbits ndigits digitBits start : ℕ)
-      (startCell : Option ℕ)
+  | digitDecomposeExp (value : Nat) (dst : BitsDest) (nbits ndigits digitBits start : Nat)
+      (startCell : Option Nat)
   /-- Write `g^n` for `count` windows `n` of `width` bits of `[fp + value]` from bit `start`, to
   `dest` from cell `pos`. -/
-  | windowsExp (value : ℕ) (dest : BitsDest) (pos start width count : ℕ)
+  | windowsExp (value : Nat) (dest : BitsDest) (pos start width count : Nat)
   /-- Write the first `len` limbs of `[fp + value]` to `fp + base + j`. -/
-  | fieldLimbs (value base len : ℕ)
+  | fieldLimbs (value base len : Nat)
   /-- Write `[fp + value]⁻¹`, or `0`, to `fp + dst`. -/
-  | inverse (value dst : ℕ)
+  | inverse (value dst : Nat)
 
 /-- What a run needs besides the program and its public input: `main`'s frame size (where
 allocation starts), the hints by `pc`, and the witness streams by name, each its entries in the
 order the program pops them. -/
 structure Advice where
-  mainFrame : ℕ
-  hints : List (ℕ × List Hint)
+  mainFrame : Nat
+  hints : List (Nat × List Hint)
   streams : List (String × List (List E))
 
 /-! ## Faults -/
 
 /-- Why a run has no execution. -/
 inductive Fault where
-  | conflict (cell : ℕ) (had new : E)
-  | unwrittenRead (cell : ℕ)
+  | conflict (cell : Nat) (had new : E)
+  | unwrittenRead (cell : Nat)
   | wildPointer (value : E)
   | notInK (what : String) (value : E)
   | notAGPower (what : String) (value : K)
   | backSolveThroughZero
   | witness (problem : String)
   | outOfMemory
-  | haltOutsideMain (fp : ℕ)
+  | haltOutsideMain (fp : Nat)
   | stepLimit
   | badInstruction
 
@@ -218,7 +221,7 @@ inductive Fault where
 inductive Cell where
   | free
   | lit (v : E)
-  | cls (k : ℕ)
+  | cls (k : Nat)
   deriving Inhabited
 
 /-- The write-once memory: its cells, the link classes' values and members, every link made (read
@@ -227,28 +230,28 @@ by no part of the run: a record for the proofs), and one past the highest cell a
 structure Mem where
   cells : Array Cell
   vals : Array (Option E)
-  members : Array (Array ℕ)
-  links : Array (ℕ × ℕ)
-  used : ℕ
+  members : Array (Array Nat)
+  links : Array (Nat × Nat)
+  used : Nat
 
 /-- The value of cell `c`, if written. -/
-def Mem.get (m : Mem) (c : ℕ) : Option E :=
+def Mem.get (m : Mem) (c : Nat) : Option E :=
   match m.cells[c]? with
   | some (.lit v) => some v
   | some (.cls k) => (m.vals[k]?).join
   | _ => none
 
 /-- Whether cell `c` is written. -/
-def Mem.written (m : Mem) (c : ℕ) : Bool := (m.get c).isSome
+def Mem.written (m : Mem) (c : Nat) : Bool := (m.get c).isSome
 
 /-- A hint's read: an unwritten cell reads as zero. -/
-def Mem.peek (m : Mem) (c : ℕ) : E := (m.get c).getD 0
+def Mem.peek (m : Mem) (c : Nat) : E := (m.get c).getD 0
 
 /-- Cover cell `c`: count it in `used`. -/
-def Mem.ensure (m : Mem) (c : ℕ) : Mem := { m with used := max m.used (c + 1) }
+def Mem.ensure (m : Mem) (c : Nat) : Mem := { m with used := max m.used (c + 1) }
 
 /-- Set cell `c`, growing the array. -/
-def Mem.setCell (m : Mem) (c : ℕ) (x : Cell) : Mem :=
+def Mem.setCell (m : Mem) (c : Nat) (x : Cell) : Mem :=
   let ⟨cells, vals, members, links, used⟩ := m
   let cells := if c < cells.size then cells
     else cells ++ Array.replicate (max (c + 1) (2 * cells.size) - cells.size) .free
@@ -256,7 +259,7 @@ def Mem.setCell (m : Mem) (c : ℕ) (x : Cell) : Mem :=
 
 /-- Write `v` to cell `c`, once: a written cell must hold `v`; a cell in a class writes the
 class. -/
-def Mem.put (m : Mem) (c : ℕ) (v : E) : Except Fault Mem :=
+def Mem.put (m : Mem) (c : Nat) (v : E) : Except Fault Mem :=
   let m := m.ensure c
   match m.cells[c]? with
   | some (.lit w) => if w = v then pure m else throw (.conflict c w v)
@@ -269,13 +272,13 @@ def Mem.put (m : Mem) (c : ℕ) (v : E) : Except Fault Mem :=
   | _ => pure (m.setCell c (.lit v))
 
 /-- An instruction's read: a written cell's value. -/
-def Mem.read (m : Mem) (c : ℕ) : Except Fault E :=
+def Mem.read (m : Mem) (c : Nat) : Except Fault E :=
   match m.get c with
   | some v => pure v
   | none => throw (.unwrittenRead c)
 
 /-- Move class `j`'s cells into class `i`. -/
-def Mem.merge (m : Mem) (i j : ℕ) : Mem :=
+def Mem.merge (m : Mem) (i j : Nat) : Mem :=
   let ⟨cells, vals, members, links, used⟩ := m
   let js := members[j]?.getD #[]
   let cells := js.foldl (fun cs c ↦ match cs[c]? with
@@ -284,12 +287,12 @@ def Mem.merge (m : Mem) (i j : ℕ) : Mem :=
   ⟨cells, vals, (members.set! j #[]).modify i (· ++ js), links, used⟩
 
 /-- Add the unwritten cell `c` to class `i`. -/
-def Mem.join (m : Mem) (c i : ℕ) : Mem :=
+def Mem.join (m : Mem) (c i : Nat) : Mem :=
   let ⟨cells, vals, members, links, used⟩ := m.setCell c (.cls i)
   ⟨cells, vals, members.modify i (·.push c), links, used⟩
 
 /-- Link the unwritten cells `a` and `b`, the smaller class into the larger. -/
-def Mem.link (m : Mem) (a b : ℕ) : Mem :=
+def Mem.link (m : Mem) (a b : Nat) : Mem :=
   let ⟨cells, vals, members, links, used⟩ := m
   let m : Mem := ⟨cells, vals, members, links.push (a, b), max used (max a b + 1)⟩
   match m.cells[a]?, m.cells[b]? with
@@ -309,16 +312,16 @@ def Mem.link (m : Mem) (a b : ℕ) : Mem :=
 /-- An instruction, its operands as offsets: `o = g^offset`. A `KECCAK`'s thirteen input cells and
 its first output cell, from `fp`. -/
 inductive Op where
-  | xor (a b c : ℕ)
-  | mul (a b c : ℕ)
-  | set (o : ℕ) (k : E)
-  | deref (o1 o2 o3 : ℕ) (mode : DerefMode)
-  | jump (c d f : ℕ)
-  | keccak (ins : Array ℕ) (out : ℕ) (inOdd outOdd : Bool) (count : ℕ)
+  | xor (a b c : Nat)
+  | mul (a b c : Nat)
+  | set (o : Nat) (k : E)
+  | deref (o1 o2 o3 : Nat) (mode : DerefMode)
+  | jump (c d f : Nat)
+  | keccak (ins : Array Nat) (out : Nat) (inOdd outOdd : Bool) (count : Nat)
   deriving Inhabited
 
 /-- An operand's offset. -/
-def offOf (o : K) : Option ℕ := boundedDlog o 28
+def offOf (o : K) : Option Nat := boundedDlog o 28
 
 /-- An instruction's offsets. -/
 def decode : LeanIsaInstruction → Option Op
@@ -341,18 +344,18 @@ structure Ctx where
 structure St where
   mem : Mem
   dl : Dlog
-  pc : ℕ
-  fp : ℕ
-  nextFree : ℕ
-  cursor : Std.HashMap String ℕ
-  steps : ℕ
+  pc : Nat
+  fp : Nat
+  nextFree : Nat
+  cursor : Std.HashMap String Nat
+  steps : Nat
 
 /-- Cell `base + off`, if below `maxCells`. -/
-def cellAt (base off : ℕ) : Except Fault ℕ :=
+def cellAt (base off : Nat) : Except Fault Nat :=
   if base + off < maxCells then pure (base + off) else throw .outOfMemory
 
 /-- The first of the `len` cells from `base + off`, if they lie below `maxCells`. -/
-def runAt (base off len : ℕ) : Except Fault ℕ :=
+def runAt (base off len : Nat) : Except Fault Nat :=
   if base + off + len ≤ maxCells then pure (base + off) else throw .outOfMemory
 
 /-- A word in `K`, or `notInK`. -/
@@ -360,7 +363,7 @@ def inK (what : String) (v : E) : Except Fault K :=
   if v.limb 1 = 0 then pure (v.limb 0) else throw (.notInK what v)
 
 /-- A word as the integer `limb 0 + 2^64 · limb 1`. -/
-def wordNat (v : E) : ℕ := (v.limb 0).lane.toNat + 2 ^ 64 * (v.limb 1).lane.toNat
+def wordNat (v : E) : Nat := (v.limb 0).lane.toNat + 2 ^ 64 * (v.limb 1).lane.toNat
 
 /-- `0` or `1` as a word. -/
 def bitWord (b : Bool) : E := if b then 1 else 0
@@ -375,14 +378,14 @@ def Mem.empty : Mem := ⟨#[], #[], #[], #[], 0⟩
   pure { s with mem := ← f mem }
 
 /-- `Dlog.log` on the state's table, changed in place. -/
-@[inline] def St.log (s : St) (x : K) (bound : ℕ) : Option ℕ × St :=
+@[inline] def St.log (s : St) (x : K) (bound : Nat) : Option Nat × St :=
   let dl := s.dl
   let s := { s with dl := .empty }
   let (k, dl) := dl.log x bound
   (k, { s with dl })
 
 /-- `Dlog.log`, failing with `fault` where there is no logarithm. -/
-@[inline] def St.logOr (s : St) (x : K) (bound : ℕ) (fault : Fault) : Except Fault (ℕ × St) :=
+@[inline] def St.logOr (s : St) (x : K) (bound : Nat) (fault : Fault) : Except Fault (Nat × St) :=
   match s.log x bound with
   | (some k, s) => pure (k, s)
   | (none, _) => throw fault
@@ -390,22 +393,23 @@ def Mem.empty : Mem := ⟨#[], #[], #[], #[], 0⟩
 /-- The cell a `DEREF` through pointer `p` reads at offset `o`: the `a < maxCells` with
 `g^a = p · g^o`, unique since logarithms below `maxCells` are. It is `b + o` when `p = g^b` with
 `b + o < maxCells` (an allocation notes `b`), else the product's logarithm. -/
-def St.derefCell (s : St) (p : K) (o : ℕ) (fault : Fault) : Except Fault (ℕ × St) :=
+def St.derefCell (s : St) (p : K) (o : Nat) (fault : Fault) : Except Fault (Nat × St) :=
   match s.log p maxCells with
-  | (some b, s') => if b + o < maxCells then pure (b + o, s') else s'.logOr (p * g ^ o) maxCells fault
+  | (some b, s') =>
+    if b + o < maxCells then pure (b + o, s') else s'.logOr (p * g ^ o) maxCells fault
   | (none, _) => s.logOr (p * g ^ o) maxCells fault
 
 /-- Write `vs` from cell `b`. -/
-def putRun (b : ℕ) (vs : List E) (m : Mem) : Except Fault Mem :=
+def putRun (b : Nat) (vs : List E) (m : Mem) : Except Fault Mem :=
   vs.zipIdx.foldlM (fun m (v, k) ↦ m.put (b + k) v) m
 
 /-- The base of a heap run: the exponent of the pointer at cell `c`. -/
-def heapBase (s : St) (c : ℕ) (what : String) : Except Fault (ℕ × St) := do
+def heapBase (s : St) (c : Nat) (what : String) : Except Fault (Nat × St) := do
   let p ← inK what (s.mem.peek c)
   s.logOr p maxCells (.notAGPower what p)
 
 /-- Where a hint's run of `len` cells starts. -/
-def bitsBase (s : St) (d : BitsDest) (len : ℕ) (what : String) : Except Fault (ℕ × St) :=
+def bitsBase (s : St) (d : BitsDest) (len : Nat) (what : String) : Except Fault (Nat × St) :=
   match d with
   | .stack base => return (← runAt s.fp base len, s)
   | .heap ptr => do
@@ -413,25 +417,26 @@ def bitsBase (s : St) (d : BitsDest) (len : ℕ) (what : String) : Except Fault 
     return (← runAt b 0 len, s)
 
 /-- The exponent of a word below `2^nbits`, by a bounded discrete logarithm. -/
-def expOf (what : String) (v : E) (nbits : ℕ) : Except Fault ℕ := do
+def expOf (what : String) (v : E) (nbits : Nat) : Except Fault Nat := do
   let x ← inK what v
   match boundedDlog x nbits with
   | some n => pure n
   | none => throw (.notAGPower what x)
 
 /-- Reserve `size` cells, their base written to `fp + ptr` once; the last below `maxCells`. -/
-def allocate (s : St) (ptr size : ℕ) : Except Fault St := do
+def allocate (s : St) (ptr size : Nat) : Except Fault St := do
   let cell ← cellAt s.fp ptr
   let base := s.nextFree
   let next := base + size
   if maxCells < next then throw .outOfMemory
-  let s ← s.withMem fun m ↦ (if base < next then m.ensure (next - 1) else m).put cell (ofK (g ^ base))
+  let s ← s.withMem fun m ↦
+    (if base < next then m.ensure (next - 1) else m).put cell (ofK (g ^ base))
   let dl := s.dl
   let s := { s with dl := .empty }
   pure { s with nextFree := next, dl := (dl.grow next).note base }
 
 /-- Pop stream `name`'s next entry, of `len` words. -/
-def pop (C : Ctx) (s : St) (name : String) (len : ℕ) : Except Fault (List E × St) := do
+def pop (C : Ctx) (s : St) (name : String) (len : Nat) : Except Fault (List E × St) := do
   let some entries := C.streams[name]? | throw (.witness s!"no witness stream `{name}`")
   let i := s.cursor.getD name 0
   let some e := entries[i]? | throw (.witness s!"witness stream `{name}` exhausted")
@@ -494,7 +499,7 @@ def runHint (C : Ctx) (s : St) : Hint → Except Fault St
   | .windowsExp value dest pos start width count => do
     let v := wordNat (s.mem.peek (← cellAt s.fp value))
     let (b, s) ← bitsBase s dest (pos + count) "windows pointer"
-    let window (i : ℕ) : ℕ := (v >>> (start + i * width)) % 2 ^ width
+    let window (i : Nat) : Nat := (v >>> (start + i * width)) % 2 ^ width
     s.withMem (putRun (b + pos) ((List.range count).map fun i ↦ ofK (g ^ window i)))
   | .digitDecomposeExp value dst nbits ndigits digitBits start startCell => do
     let n ← expOf "hint_decompose_digits_exponent value" (s.mem.peek (← cellAt s.fp value)) nbits
@@ -502,7 +507,7 @@ def runHint (C : Ctx) (s : St) : Hint → Except Fault St
       | none => pure start
       | some c => expOf "hint_decompose_digits_exponent start" (s.mem.peek (← cellAt s.fp c)) 7
     let (b, s) ← bitsBase s dst ndigits "hint_decompose_digits_exponent pointer"
-    let digit (j : ℕ) : ℕ :=
+    let digit (j : Nat) : Nat :=
       let at' := st + digitBits * j
       if 128 ≤ at' then 0 else (n >>> at') % 2 ^ digitBits
     s.withMem (putRun b ((List.range ndigits).map fun j ↦ ofK (g ^ digit j)))
@@ -573,13 +578,14 @@ def runOp (C : Ctx) (s : St) : Op → Except Fault St
     let output := cellsOfState (keccakF1600 (stateOfCells cellOf inOdd)) outOdd
     let outs ← (List.range count).mapM fun k ↦ cellAt s.fp (out + k)
     let s ← s.withMem fun m ↦ do
-      let m ← outs.zipIdx.foldlM (fun m (c, k) ↦ m.put c (output ⟨k % 13, Nat.mod_lt _ (by decide)⟩)) m
+      let m ← outs.zipIdx.foldlM
+        (fun m (c, k) ↦ m.put c (output ⟨k % 13, Nat.mod_lt _ (by decide)⟩)) m
       return (cells ++ outs).foldl Mem.ensure m
     pure { s with pc := s.pc + 1 }
 
 /-- One step: the hints at `pc`, then its instruction. The fetch cannot fail, since `loop` steps
 only at a `pc` within the program. -/
-def step (C : Ctx) (s : St) : Except (ℕ × Fault) St := do
+def step (C : Ctx) (s : St) : Except (Nat × Fault) St := do
   let pc := s.pc
   let s ← ((C.hints[pc]?.getD []).foldlM (runHint C) s).mapError (pc, ·)
   let some op := C.ops[pc]? | throw (pc, .badInstruction)
@@ -587,7 +593,7 @@ def step (C : Ctx) (s : St) : Except (ℕ × Fault) St := do
   pure { s with steps := s.steps + 1 }
 
 /-- Run until the halting state (`pc` the last slot, `fp = 0`), at most `n` more steps. -/
-def loop (C : Ctx) : ℕ → St → Except (ℕ × Fault) St
+def loop (C : Ctx) : Nat → St → Except (Nat × Fault) St
   | n, s =>
     let ending := C.ops.size - 1
     if s.pc = ending ∧ s.fp = 0 then pure s
@@ -597,7 +603,7 @@ def loop (C : Ctx) : ℕ → St → Except (ℕ × Fault) St
       | n + 1 => do loop C n (← step C s)
 
 /-- The program tabulated: its instructions decoded, its hints by `pc`, its streams by name. -/
-def Ctx.of (prog : LeanIsaProgram) (adv : Advice) : Except (ℕ × Fault) Ctx := do
+def Ctx.of (prog : LeanIsaProgram) (adv : Advice) : Except (Nat × Fault) Ctx := do
   let ops ← (List.finRange (2 ^ prog.logSize)).mapM fun i ↦
     (decode (prog.instructions i)).elim (throw (i.val, .badInstruction)) pure
   let hints := adv.hints.foldl (fun hs (pc, h) ↦ hs.setIfInBounds pc h)
@@ -606,14 +612,14 @@ def Ctx.of (prog : LeanIsaProgram) (adv : Advice) : Except (ℕ × Fault) Ctx :=
 
 /-- The final memory image: a written cell's value, zero elsewhere, over the least power of two
 covering `used`. -/
-def Mem.image (m : Mem) : (κ : ℕ) × MemoryImage κ :=
+def Mem.image (m : Mem) : (κ : Nat) × MemoryImage κ :=
   ⟨Nat.log2 m.used.nextPowerOfTwo, fun i ↦ m.peek i.val⟩
 
 /-- **The executor**: run `prog` on `input` with `adv`; the execution, or the `pc` and fault it
 failed at. The public input's writes to the empty memory cannot fail; they are checked as any
 write is. -/
 def execute (prog : LeanIsaProgram) (input : PublicInput) (adv : Advice) :
-    Except (ℕ × Fault) (Execution prog) := do
+    Except (Nat × Fault) (Execution prog) := do
   let C ← Ctx.of prog adv
   if maxCells ≤ adv.mainFrame then throw (0, .outOfMemory)
   let mem : Mem := ⟨#[], #[], #[], #[], max adv.mainFrame 2⟩

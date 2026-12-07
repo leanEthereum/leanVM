@@ -16,6 +16,7 @@ import all LeanVM.Guest.Data.Functions
 import all Statement.Data.AdviceHints
 public import LeanVM.Guest.Mode.InvCert
 import Clean.Circuit.Basic
+import LeanVM.Facts.CommittedSize
 
 namespace LeanVM.Guest.EndExec
 
@@ -66,7 +67,7 @@ theorem committedSize_ge {prog : LeanIsaProgram} (e : Execution prog) :
   have h4 := hle .deref
   have h5 := hle .jump
   have h6 := hle .keccak
-  simp only [Execution.committedSize]
+  simp only [Execution.committedSize_eq_clog]
   generalize 2 ^ e.logMemorySize = a at *
   generalize 2 ^ prog.logSize = b at *
   generalize 2 ^ Nat.clog 2 (e.opcodeCount .xor) = c at *

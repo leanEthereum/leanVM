@@ -57,7 +57,6 @@ theorem takeWord_toBytes_append (w : K) (rest : Bytes) :
   have hl := littleEndianLane_wordBytes_append w.lane []
   rw [List.append_nil] at hl
   simp only [K.toBytes, hl]
-  rfl
 
 theorem takeScalar_toBytes_append (x : E) (rest : Bytes) :
     takeScalar (x.toBytes ++ rest) = some (x, rest) := by

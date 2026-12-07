@@ -1,6 +1,7 @@
 module
 
 public import Sphincs.ModelRpm
+public import Sphincs.Vcv
 public import Sphincs.CrateSim
 public import Common.Transport
 public import Sphincs.Codec
@@ -8,19 +9,19 @@ public import Sphincs.Codec
 @[expose] public section
 
 /-!
-# The statement's end statement from the crate's copy
+# leanSPHINCS in VCVio's game from the crate's copy
 
-The statement's leanSPHINCS in the random-permutation model
-(`Sphincs.RandomPermutationModel.sufCmaScheme`) is the crate's copy in the model's hash monad
+leanSPHINCS in VCVio's game of the random-permutation model
+(`Sphincs.RandomPermutationModel.sufCmaSchemeVcv`) is the crate's copy in the model's hash monad
 (`Sphincs.Model.crateScheme`: `FORS.Crate.keygen`, `FORS.Crate.sign`, FORS's verifier), each hash
 query answered by Keccak-256 over `π`, through the maps of the keys and the signatures to bytes
 (`ofModelPublicKeyBytes`, `ofModelSignatureBytes`) and of the forgeries: key generation
 (`simulateQ_crateKeygen`), the signer (`simulateQ_crateSign_bytes`) and the verifier
-(`simulateQ_verify`) correspond, and so do the winning conditions (`win_eq`), the statement's with
+(`simulateQ_verify`) correspond, and so do the winning conditions (`win_eq`), the scheme's with
 the model's limit on the signing requests
 (`limitedScheme`). So that scheme's game is the crate's copy's against the adversary read through
 the maps (`Common.SufCma.Transport.forgeryGame_eq`), and, against an adversary within the limit, the
-statement's (`Common.SufCma.Transport.forgeryGame_winningCondition_congr`), which
+scheme's (`Common.SufCma.Transport.forgeryGame_winningCondition_congr`), which
 `Sphincs/AdvRpm.lean` uses.
 -/
 
@@ -58,7 +59,7 @@ through the map of signatures to bytes. -/
 theorem simulateQ_crateSign_bytes (seed : FORS.MasterSeed) (message : FORS.Message) :
     Option.map ofModelSignatureBytes <$> simulateQ schemeHashOverPermutation
       (FORS.Crate.sign seed message : OracleComp FORS.HashSpec _) =
-    RandomPermutationModel.sufCmaScheme.sign ⟨seed⟩ message := by
+    RandomPermutationModel.sufCmaSchemeVcv.sign ⟨seed⟩ message := by
   change _ = Option.map SignatureFields.toSignature <$>
     KeyGenerationAndSigning.signFields queryPermutation ⟨seed⟩ message
   rw [← simulateQ_crateSign, Functor.map_map]
@@ -68,12 +69,12 @@ theorem simulateQ_crateSign_bytes (seed : FORS.MasterSeed) (message : FORS.Messa
 def toModelForgery (forgery : Forgery) : FORS.Forgery :=
   ⟨forgery.message, toModelSignatureBytes forgery.signature⟩
 
-/-- The statement's scheme with the model's winning condition: a forgery the signer did not return,
-in a log of at most `signatureLimit` requests (`FORS.SigningTranscript.Valid`). Against an adversary
-of at most `signatureLimit` requests it is the statement's game
+/-- VCVio's scheme with the model's winning condition: a forgery the signer did not return, in a
+log of at most `signatureLimit` requests (`FORS.SigningTranscript.Valid`). Against an adversary of
+at most `signatureLimit` requests it is VCVio's game
 (`Transport.forgeryGame_winningCondition_congr`). -/
 noncomputable def limitedScheme :=
-  { RandomPermutationModel.sufCmaScheme with
+  { RandomPermutationModel.sufCmaSchemeVcv with
     winningCondition := fun log forgery ↦
       decide (log.length ≤ signatureLimit ∧
         ¬SignerReturnedForgery id log forgery.message forgery.signature) }

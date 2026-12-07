@@ -10,6 +10,7 @@
 module
 
 public import LeanVM.Guest.Memory
+import Common.FieldBridge
 
 /-!
 # The honest memory, extended

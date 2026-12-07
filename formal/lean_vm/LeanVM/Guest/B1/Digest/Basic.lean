@@ -8,6 +8,7 @@
 module
 
 public import LeanVM.Guest.Core
+import Mathlib.Tactic.Tauto
 
 /-!
 # Digests: shared lemmas

@@ -123,14 +123,14 @@ def decode (v : Vector K 13) : Option LeanIsaInstruction :=
   | some .keccak =>
       match flag? v[9], flag? v[10], outCells? v[11] v[12] with
       | some inOdd, some outOdd, some outCells =>
-          some (.keccak ![v[1], v[2], v[3], v[4]] v[5] v[6] v[7] v[8] inOdd outOdd outCells)
+          some (.keccak (quad v[1] v[2] v[3] v[4]) v[5] v[6] v[7] v[8] inOdd outOdd outCells)
       | _, _, _ => none
   | none => none
 
 /-! ## Proof helpers -/
 
 /-- A four-vector is its four entries. -/
-private theorem vecCons_apply (om : Fin 4 → K) : ![om 0, om 1, om 2, om 3] = om := by
+private theorem quad_self (om : Fin 4 → K) : quad (om 0) (om 1) (om 2) (om 3) = om := by
   funext i
   fin_cases i <;> rfl
 
@@ -215,7 +215,7 @@ theorem keccakOutputFlags_bits (o : KeccakOutputCells) :
 theorem decode_entry (i : LeanIsaInstruction) : decode (busEntry i) = some i := by
   cases i with
   | keccak om otail ob8 ocap oout inOdd outOdd outCells =>
-    have h := vecCons_apply om
+    have h := quad_self om
     simp [decode, busEntry, opcode?_code, h, flag?_flagK, outCells?_flags]
   | _ => simp [decode, busEntry, opcode?_code, derefMode?_flags, ofLimbs_limb, Spare5]
 
@@ -251,7 +251,7 @@ theorem decode_eq_some_iff {v : Vector K 13} {i : LeanIsaInstruction} : decode v
         rw [flag?_eq_some_iff] at h9 h10
         rw [outCells?_eq_some_iff, Prod.mk.injEq] at h11
         refine Vector.ext fun j hj ↦ ?_
-        interval_cases j <;> simp [busEntry, hop, h9, h10, h11.1, h11.2]
+        interval_cases j <;> simp [busEntry, hop, h9, h10, h11.1, h11.2, quad]
       all_goals
         split_ifs at h with hz
         cases h

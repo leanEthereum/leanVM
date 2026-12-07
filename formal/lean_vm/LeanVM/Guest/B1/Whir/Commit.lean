@@ -207,7 +207,7 @@ theorem osCommit_sound {c : OsCfg} {lvl : ℕ} {lv : OsLv} {st : OsSt}
       σ (.n (q + 9))], [(y0, dsObserve), (nn, dsPowNonce)]⟩ : Fs)) hlast (by simp) (by
     simp [pendCells, Keccak.scalarCells, p1, p2, q1, q2, z1, z2, z3, z4, dsObserve,
       dsPowNonce, word, y0, nn]
-    exact ⟨rfl, rfl⟩)
+    rfl)
   rw [← hQ] at hout
   have o : ∀ i : Fin 13, σ (.n (j + i.val)) =
       cellsOfState (oodQ (st.F σ) (x0 :: x1 :: high) n1 lv.logCols y0 nn) false i := outCellK hout

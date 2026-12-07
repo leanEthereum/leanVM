@@ -10,6 +10,8 @@ module
 
 public import LeanVM.Guest.ExecCore
 public import LeanVM.Guest.Core
+public import Common.FieldBridge
+import Mathlib.Util.CompileInductive
 
 /-!
 # The checker

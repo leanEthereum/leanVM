@@ -8,6 +8,7 @@ module
 
 public import Clean.Utils.FiniteField
 public import Statement.Field
+public import Common.FieldBridge
 
 @[expose] public section
 
@@ -36,8 +37,8 @@ instance instFiniteFieldK : FiniteField K where
   fromNat := K.ofBits
   size := 2 ^ 64
   val_lt x := x.toBitVec.isLt
-  val_injective := fun _ _ h ↦ BF64.toBitVec_injective (BitVec.eq_of_toNat_eq h)
-  val_fromNat n hn := by simp [K.ofBits, BitVec.toNat_ofNat, Nat.mod_eq_of_lt hn]
+  val_injective := fun _ _ h ↦ K.toBitVec_injective (BitVec.eq_of_toNat_eq h)
+  val_fromNat n hn := by simp [Nat.mod_eq_of_lt hn]
   val_zero := rfl
   val_one := rfl
 

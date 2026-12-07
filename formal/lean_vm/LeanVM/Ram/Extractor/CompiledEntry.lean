@@ -64,14 +64,14 @@ encoding, nothing where it fails. -/
 theorem extractorFlatD_encode (prog : LeanIsaProgram) (input : PublicInput) (T : OracleQueryLog)
     (π : Proof) :
     (extractorFlatD Dict.empty
-        (CostMachine.encodeLeanVmKnowledgeExtractorInput prog input T π).toArray).2 =
-      match extractML prog input (permutationQueries T) π with
+        (CostMachine.encodeLeanVmKnowledgeExtractorInputVcv prog input T π).toArray).2 =
+      match extractML prog input (permutationQueriesVcv T) π with
       | some t => CostMachine.encode t
       | none => [] := by
-  have h := extractFL_eq prog input (permutationQueries T) π
+  have h := extractFL_eq prog input (permutationQueriesVcv T) π
   rw [extractorFlatD, readExtractorInput_encode, ← h]
   dsimp only
-  rcases extractFDL Dict.empty prog input (permutationQueries T) π with ⟨d, _ | t⟩
+  rcases extractFDL Dict.empty prog input (permutationQueriesVcv T) π with ⟨d, _ | t⟩
   · rfl
   · exact flatExecution_eq t
 

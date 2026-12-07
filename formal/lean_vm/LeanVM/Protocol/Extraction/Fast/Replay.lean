@@ -32,7 +32,7 @@ strips the padding once (`Common.stripPad`: the trailing zeros and the padding's
 the result and compares: about `3·|bs|`.
 
 * **`keccakUnpaddedFast_eq`**: `keccakUnpaddedFast bs = keccakUnpadded bs`, on every input, from
-  the statement's decoder (`Rpm.unpad_eq_some_iff`, `Protocol/Rpm/Paths.lean`).
+  the statement's decoder (`RpmVcv.unpad_eq_some_iff`, `Protocol/Rpm/Paths.lean`).
 -/
 
 /-- **`keccakUnpadded`, in one pass**: strip the padding, pad the result back, compare. -/
@@ -42,16 +42,16 @@ the result and compares: about `3·|bs|`.
 
 /-- Stripping the padding of `keccakPadded m` gives `m`. -/
 theorem stripPad_keccakPadded (m : Bytes) : stripPad (keccakPadded m) = m := by
-  rw [← Rpm.keccakPadBytes_eq_padded, stripPad_keccakPadBytes]
+  rw [← RpmVcv.keccakPadBytes_eq_padded, stripPad_keccakPadBytes]
 
 /-- **One pass unpads as the statement does.** -/
 theorem keccakUnpaddedFast_eq (bs : Bytes) : keccakUnpaddedFast bs = keccakUnpadded bs := by
   rw [keccakUnpaddedFast]
   split <;> rename_i h
-  · exact ((Rpm.unpad_eq_some_iff _ _).mpr h).symm
+  · exact ((RpmVcv.unpad_eq_some_iff _ _).mpr h).symm
   · -- no message pads to `bs`: if one did, stripping `bs` would give it.
     refine (Option.eq_none_iff_forall_ne_some.mpr fun m hm ↦ h ?_).symm
-    rw [← (Rpm.unpad_eq_some_iff _ _).mp hm, stripPad_keccakPadded]
+    rw [← (RpmVcv.unpad_eq_some_iff _ _).mp hm, stripPad_keccakPadded]
 
 theorem keccakUnpaddedFast_eq_fun : keccakUnpaddedFast = keccakUnpadded :=
   funext keccakUnpaddedFast_eq

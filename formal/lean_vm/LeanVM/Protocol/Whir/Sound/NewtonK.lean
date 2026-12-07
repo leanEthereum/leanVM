@@ -6,6 +6,7 @@
 
 module
 
+public import Common.FieldBridge
 public import LeanVM.Protocol.Whir.Sound.Newton
 import LeanVM.Parameters.Field
 public import Statement.Field

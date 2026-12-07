@@ -9,6 +9,7 @@ module
 
 public import LeanVM.Protocol.Keccak.Bits
 import LeanVM.Parameters.Field
+public import Common.FieldBridge
 import Mathlib.Algebra.CharP.Two
 import Mathlib.Data.List.GetD
 import Mathlib.Algebra.BigOperators.Group.Finset.Basic

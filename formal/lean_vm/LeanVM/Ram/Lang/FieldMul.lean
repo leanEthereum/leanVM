@@ -1,7 +1,7 @@
 module
 
 public import LeanVM.Ram.Lang
-public import FastFields.FieldWords
+public import Common.FieldBridge
 
 /-!
 # The product in `GF(2^64)` on the machine
@@ -300,7 +300,7 @@ theorem mulKNat_eq (a b : K) : mulKNat a.lane.toNat b.lane.toNat = (a * b).lane.
       (carryLessMul (w := 128) a.toBitVec b.toBitVec).toNat := carryless_eq a.lane b.lane
   generalize hc : carryLessMul (w := 128) a.toBitVec b.toBitVec = c at hp
   have hprod : (a * b).lane.toNat = (reduce c).toNat := by
-    rw [← hc]
+    rw [← hc, show (a * b).lane.toNat = (a * b).toBF.toBitVec.toNat from rfl, K.toBF_mul]
     rfl
   have hcLt := c.isLt
   have hhi : c.toNat >>> 64 < 2 ^ 64 := by

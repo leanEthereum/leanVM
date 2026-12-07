@@ -8,6 +8,7 @@ module
 
 import LeanVM.Parameters.Field
 public import Statement.Field
+public import Common.FieldBridge
 
 /-!
 # Products of `K` on words in `ℕ`
@@ -389,6 +390,8 @@ theorem ofBits_mulN (a b : ℕ) : K.ofBits (mulN a b) = K.ofBits a * K.ofBits b 
     rw [Nat.shiftRight_eq_div_pow]
     exact Nat.div_lt_of_lt_mul (by rw [← pow_add]; exact hr)
   have hlo : (UInt64.ofNat r).toNat = r % w64 := by rw [UInt64.toNat_ofNat', w64_eq]
+  apply K.toBF_injective
+  rw [K.toBF_mul, K.toBF_ofBits, K.toBF_ofBits, K.toBF_ofBits]
   show BF64.ofBitVec (BitVec.ofNat 64 (reduceN (clmulN a b >>> 64) (clmulN a b % w64))) =
     BF64.mul (BF64.ofBitVec (BitVec.ofNat 64 a)) (BF64.ofBitVec (BitVec.ofNat 64 b))
   rw [hr', BF64.mul]

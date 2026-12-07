@@ -42,7 +42,7 @@ queries at most `N · 2^30` (`isWeightBound_of_isTotalQueryBound`):
   13710 + 54825 · (2^29 + 2·fuel + 2)` queries, at most `completenessPermCalls fuel`.
 -/
 
-namespace LeanVM.Rpm
+namespace LeanVM.RpmVcv
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile
 open LeanVM.Protocol.Compile.Rom LeanVM.Protocol.Verifier LeanVM.Protocol.KeccakHash
@@ -737,6 +737,6 @@ theorem isWeightBound_romHonest {prog : LeanIsaProgram} {input : PublicInput} {t
   isWeightBound_proverVerifier prog input (isTotalQueryBound_romHonestComp prog input _ fuel)
     (allQ_romHonestComp prog input _ fuel (by with_reducible exact shaped_of hw))
 
-end LeanVM.Rpm
+end LeanVM.RpmVcv
 
 end

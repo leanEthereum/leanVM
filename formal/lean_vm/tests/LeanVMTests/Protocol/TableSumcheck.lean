@@ -1322,9 +1322,9 @@ def tableShape : Typed.Def (TheOracle Toy.toy) (Toy.toy.Stmt × BusOut Toy.toy) 
 
 /-! ### Completeness -/
 
-theorem y_ne_zero : y ≠ 0 := by simpa using LeanVM.Protocol.Ring.y_ne_ofK 0
+theorem y_ne_zero : y ≠ 0 := by simpa using LeanVM.Parameters.y_ne_ofK 0
 
-theorem y_ne_one : y ≠ 1 := by simpa using LeanVM.Protocol.Ring.y_ne_ofK 1
+theorem y_ne_one : y ≠ 1 := by simpa using LeanVM.Parameters.y_ne_ofK 1
 
 theorem nodes_injective : Function.Injective nodes := by
   intro i j h

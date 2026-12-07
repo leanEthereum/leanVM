@@ -62,7 +62,7 @@ theorem eq_of_blockBytes {s x x' : KeccakState} (h : blockBytes s x = blockBytes
   by_cases hi : i < 17
   · have h' := wordBytes_injective (hl i hi)
     simp only [UInt64.xor_right_inj] at h'
-    rw [Rpm.lane_eq_getElem _ _ (by omega), Rpm.lane_eq_getElem _ _ (by omega)] at h'
+    rw [RpmVcv.lane_eq_getElem _ _ (by omega), RpmVcv.lane_eq_getElem _ _ (by omega)] at h'
     simp [h', show i < 25 by omega]
   · have h' := congrArg (·[i - 17]?) hc
     simp only [List.getElem?_drop] at h'

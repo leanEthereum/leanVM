@@ -7,9 +7,8 @@
 
 module
 
-import FastFields.QuadExt
-import FastFields.FieldWords
 public import Statement.Field
+public import Common.FieldBridge
 
 /-!
 # Compile-time words
@@ -96,7 +95,7 @@ def gInv : K := gpowK (2 ^ 64 - 2)
 
 /-- The two limbs of a word as natural numbers. -/
 def limbsOf (x : E) : Nat × Nat :=
-  ((x.limb 0).toBitVec.toNat, (x.limb 1).toBitVec.toNat)
+  ((x.limb 0).lane.toNat, (x.limb 1).lane.toNat)
 
 /-- Bit `i < 128` of a word, limb `i / 64` first; `false` past it. -/
 def wordBit (x : E) (i : Nat) : Bool :=
