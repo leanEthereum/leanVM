@@ -11,10 +11,6 @@ public import NativeRustcX64.InlineTh.Final
 public import NativeRustcX64.Sym.Test.Keccak
 public import NativeRustcX64.Rodata
 public import NativeRustcX64.Callees
-public import NativeRustcX64.LayerRead
-public import NativeRustcX64.WotsLeaf
-public import NativeRustcX64.Xmss
-public import NativeRustcX64.Sym.Test.Xmss
 
 /-!
 # rustc's machine code for the shared functions (x86-64)

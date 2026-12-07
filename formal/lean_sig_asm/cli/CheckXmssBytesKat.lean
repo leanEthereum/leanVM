@@ -1,19 +1,17 @@
 module
 
-import Native.Xmss.Layout
 import NativeRustc.Xmss.Verify
 
 /-!
-# End-to-end KAT check of `decodePk`/`decodeMsg`/`decodeSig` with `LeanXmss.verifyWithKeccak`
+# End-to-end KAT check of `LeanXmss.verifyWithKeccak` on bytes
 
-Evaluates the expression of `NativeRustc{X64,Arm}.XmssVerifier.verify_correct`,
+Evaluates the expression of the end theorems' return value:
 ```
-LeanXmss.verifyWithKeccak (decodePk pk) (decodeMsg msg) (decodeSig sig)
+LeanXmss.verifyWithKeccak ⟨pk⟩ ⟨msg⟩ ⟨sig⟩
 ```
-and the byte model `NativeRustc.Xmss.xmssVerifyBytes pk msg sig`, on every fixed-size
-(`32 B pk, 32 B msg, 2404 B sig`) EthLib `lean_xmss` verification vector, against the vector's
-expected verdict. The vectors of another size are the crate's to reject before `verify` and are
-skipped here: the end theorems speak of fixed-size inputs only.
+and cross-checks it against `NativeRustc.Xmss.xmssVerifyBytes pk msg sig` on
+`crates/lean_xmss/tests/lean_xmss/known_answer.hex` (valid) and every line of
+`known_answer_rejects.hex` (each rejected).
 -/
 
 namespace CheckXmssBytesKat
@@ -35,22 +33,35 @@ partial def hexBytes (s : String) : Option (List UInt8) :=
     | [_] => none
   go s.toList
 
-def field (lines : List String) (key : String) : Option String :=
-  lines.findSome? fun line =>
-    let line := line.trimAsciiStart.toString
-    if line.startsWith (key ++ ":") then
-      some ((((line.drop (key.length + 1)).trimAscii.toString).replace "'" "").replace "\"" "")
+/-- `LeanXmss.verifyWithKeccak` of a 32-byte key, a 32-byte message and a 1556-byte signature. -/
+def statementVerify (pk msg sig : List UInt8) : Option Bool :=
+  if hpk : pk.toArray.size = 32 then
+    if hmsg : msg.toArray.size = 32 then
+      if hsig : sig.toArray.size = LeanXmss.signatureByteCount then
+        some (LeanXmss.verifyWithKeccak ⟨⟨pk.toArray, hpk⟩⟩ ⟨⟨msg.toArray, hmsg⟩⟩
+          ⟨⟨sig.toArray, hsig⟩⟩)
+      else none
     else none
+  else none
 
 def checkVector (label : String) (pk msg sig : List UInt8) (expected : Bool) : IO Bool := do
-  let gotSpec := LeanXmss.verifyWithKeccak
-    (Native.XmssVerifier.decodePk pk)
-    (Native.XmssVerifier.decodeMsg msg)
-    (Native.XmssVerifier.decodeSig sig)
+  let some gotSpec := statementVerify pk msg sig
+    | do IO.eprintln s!"{label}: not a 32-byte key, a 32-byte message and a 1556-byte signature"
+         return false
   let gotModel := NativeRustc.Xmss.xmssVerifyBytes pk msg sig
   let ok := gotSpec == expected && gotModel == expected
   IO.println s!"{label}: spec={gotSpec} model={gotModel} expected={expected} ({if ok then "ok" else "MISMATCH"})"
   return ok
+
+/-- The vectors: `known_answer.hex` and the 11 lines of `known_answer_rejects.hex`. A change to
+either file that changes the count changes this. -/
+def expectedVectors : Nat := 12
+
+/-- The reason the input lengths are not 32, 32 and 1556, if they are not. -/
+def badLengths (pk msg sig : List UInt8) : Option String :=
+  if pk.length != 32 || msg.length != 32 || sig.length != 1556 then
+    some s!"pk={pk.length}, msg={msg.length}, sig={sig.length}"
+  else none
 
 end CheckXmssBytesKat
 
@@ -59,32 +70,47 @@ public def main (args : List String) : IO UInt32 := do
   let cratesDir : System.FilePath := match args with
     | [dir] => dir
     | _ => "../../crates"
-  let verifyDir := cratesDir / "lean_xmss" / "tests" / "lean_xmss" / "ethlib" / "verify"
-  unless ← verifyDir.isDir do
-    IO.eprintln s!"missing ethlib verify dir: {verifyDir}"
-    return 2
+  let dir := cratesDir / "lean_xmss" / "tests" / "lean_xmss"
+  let knownAnswerFile := dir / "known_answer.hex"
+  let rejectsFile := dir / "known_answer_rejects.hex"
+  for file in [knownAnswerFile, rejectsFile] do
+    unless ← file.pathExists do
+      IO.eprintln s!"missing {file}"
+      return 2
   let mut checked : Nat := 0
   let mut validPassed : Nat := 0
   let mut invalidPassed : Nat := 0
-  let mut mismatches : UInt32 := 0
-  let entries := ((← verifyDir.readDir).map (·.path)).qsort (·.toString < ·.toString)
-  for entry in entries do
-    let file := entry / "data.yaml"
-    unless ← file.pathExists do continue
-    let name := entry.fileName.getD entry.toString
-    let lines := (← IO.FS.readFile file).splitOn "\n"
-    let some pk := (field lines "public_key").bind hexBytes | continue
-    let some msg := (field lines "message").bind hexBytes | continue
-    let some sig := (field lines "signature").bind hexBytes | continue
-    let some outStr := field lines "output" | continue
-    if pk.length != 32 || msg.length != 32 || sig.length != 2404 then
-      continue
-    let expected := outStr == "true"
+  let mut mismatches : Nat := 0
+  let kaLines := (← IO.FS.readFile knownAnswerFile).splitOn "\n" |>.filter (· ≠ "")
+  if kaLines.length < 2 then
+    IO.eprintln s!"expected at least 2 hex lines in {knownAnswerFile}, got {kaLines.length}"
+    return 2
+  let some pk := hexBytes kaLines[0]! | do IO.eprintln "malformed known_answer pk"; return 2
+  let some sig := hexBytes kaLines[1]! | do IO.eprintln "malformed known_answer sig"; return 2
+  let msg : List UInt8 := (List.range 32).map fun i => UInt8.ofNat (7 * i + 3)
+  if let some reason := badLengths pk msg sig then
+    IO.eprintln s!"unexpected known_answer lengths: {reason}"
+    return 2
+  checked := checked + 1
+  if ← checkVector "known_answer" pk msg sig true then
+    validPassed := validPassed + 1
+  else
+    mismatches := mismatches + 1
+  let rejectLines := (← IO.FS.readFile rejectsFile).splitOn "\n" |>.filter (· ≠ "")
+  for line in rejectLines do
+    let some (name, pk, msg, sig) := (match line.splitOn " " with
+      | [name, pk, msg, sig] => do return (name, ← hexBytes pk, ← hexBytes msg, ← hexBytes sig)
+      | _ => none)
+      | do IO.eprintln s!"malformed line in {rejectsFile}: {line.take 40}"; return 2
+    if let some reason := badLengths pk msg sig then
+      IO.eprintln s!"unexpected lengths in reject {name}: {reason}"
+      return 2
     checked := checked + 1
-    if ← checkVector name pk msg sig expected then
-      if expected then validPassed := validPassed + 1 else invalidPassed := invalidPassed + 1
+    if ← checkVector name pk msg sig false then
+      invalidPassed := invalidPassed + 1
     else
       mismatches := mismatches + 1
   IO.println s!"summary: {checked} fixed-size vectors checked ({validPassed} valid, {invalidPassed} invalid), {mismatches} mismatches"
-  if checked == 0 || validPassed == 0 || mismatches != 0 then return 1
+  if checked != expectedVectors || validPassed != 1 || invalidPassed != 11 || mismatches != 0 then
+    return 1
   return 0

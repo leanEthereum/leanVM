@@ -6,10 +6,10 @@ public import NativeRustc.Xmss.Model
 # `is_codeword`'s bit counts as rustc computes them
 
 rustc computes `is_codeword`'s two `u128::count_ones` on the digest's two 64-bit halves `lo`,
-`hi` with SWAR popcounts (`popLowLo`, `popLowHi`, `popHighLo`, `popHighHi`): masks, shifts within
-bytes, the sum of each byte's count, and the bytes summed by a multiplication by `0x0101…01`.
-This module proves them the counts (`countOnes_low`, `countOnes_notLow`) and the test of the
-digits past the 58th the test of `hi`'s top 12 bits (`shr116_eq_zero`).
+`hi` with SWAR popcounts: masks, shifts within bytes, the sum of each byte's count, and the bytes
+summed by a multiplication by `0x0101…01`. `is_codeword` is a test of the counts of each half's
+even and odd bits (`isCodeword_pop`), and this module proves rustc's popcounts those counts
+(`popLowLo_toNat`, `fromPairs_low`, `popHighLo_toNat`, `fromPairs_high`).
 
 The proofs read a 64-bit value as eight byte lanes (`lanes`): masks and shifts of lanes act on
 each lane (`testBit_lanes`), sums and differences without carries or borrows are lane-wise
@@ -276,12 +276,6 @@ def m0f : BitVec 64 := 0x0f0f0f0f0f0f0f0f#64
 def m01 : BitVec 64 := 0x0101010101010101#64
 /-- `0xaaaa…`. -/
 def maa : BitVec 64 := 0xaaaaaaaaaaaaaaaa#64
-/-- `LOW` below bit 52. -/
-def m55hi : BitVec 64 := 0x0005555555555555#64
-/-- `!LOW` below bit 52. -/
-def maahi : BitVec 64 := 0x000aaaaaaaaaaaaa#64
-/-- The top 12 bits. -/
-def mtop : BitVec 64 := 0xfff0000000000000#64
 
 /-- The end of a popcount from per-byte nibble counts `s`. -/
 def fromNibbles (s : BitVec 64) : BitVec 64 := (((s + (s >>> 4)) &&& m0f) * m01) >>> 56
@@ -293,14 +287,8 @@ def fromPairs (a : BitVec 64) : BitVec 64 :=
 /-- `(lo & LOW).count_ones()` as rustc computes it. -/
 def popLowLo (lo : BitVec 64) : BitVec 64 := fromNibbles ((lo &&& m11) + ((lo >>> 2) &&& m11))
 
-/-- `(hi & LOW).count_ones()` as rustc computes it. -/
-def popLowHi (hi : BitVec 64) : BitVec 64 := fromPairs (hi &&& m55hi)
-
 /-- `(lo & !LOW).count_ones()` as rustc computes it. -/
 def popHighLo (lo : BitVec 64) : BitVec 64 := fromPairs ((lo &&& maa) - ((lo &&& maa) >>> 1))
-
-/-- `(hi & !LOW).count_ones()` as rustc computes it. -/
-def popHighHi (hi : BitVec 64) : BitVec 64 := fromPairs ((hi &&& maahi) - ((hi &&& maahi) >>> 1))
 
 end
 
@@ -496,39 +484,18 @@ theorem low_split : low = 2 ^ 64 * 0x5555555555555555 + 0x5555555555555555 := by
 theorem notLow_split : notLow = 2 ^ 64 * 0xaaaaaaaaaaaaaaaa + 0xaaaaaaaaaaaaaaaa := by
   decide +kernel
 
-/-- The masks below bit 52 agree with the full ones on a value below `2 ^ 52`. -/
-theorem and_below52 (hi : BitVec 64) (h : hi.toNat < 2 ^ 52) {c c' : BitVec 64}
-    (hc : ∀ i < 52, c.toNat.testBit i = c'.toNat.testBit i) : hi &&& c = hi &&& c' := by
-  apply BitVec.eq_of_toNat_eq
-  rw [BitVec.toNat_and, BitVec.toNat_and]
-  apply Nat.eq_of_testBit_eq
-  intro i
-  rw [Nat.testBit_and, Nat.testBit_and]
-  by_cases hi52 : i < 52
-  · rw [hc i hi52]
-  · rw [Nat.testBit_lt_two_pow (lt_of_lt_of_le h (Nat.pow_le_pow_right (by omega) (by omega)))]
-    rfl
-
-theorem popLowHi_toNat (hi : BitVec 64) (h : hi.toNat < 2 ^ 52) :
-    (popLowHi hi).toNat = pop (hi.toNat &&& 0x5555555555555555) 64 := by
-  rw [popLowHi, and_below52 hi h (c' := 0x5555555555555555#64) (by decide +kernel), fromPairs_low]
-
 theorem popHighLo_toNat (lo : BitVec 64) :
     (popHighLo lo).toNat = pop (lo.toNat &&& 0xaaaaaaaaaaaaaaaa) 64 := fromPairs_high lo
 
-theorem popHighHi_toNat (hi : BitVec 64) (h : hi.toNat < 2 ^ 52) :
-    (popHighHi hi).toNat = pop (hi.toNat &&& 0xaaaaaaaaaaaaaaaa) 64 := by
-  rw [popHighHi, and_below52 hi h (c' := maa) (by decide +kernel), fromPairs_high]
-
-/-- **`is_codeword` of a digest whose top 12 bits are zero**, as rustc computes it. -/
-theorem isCodeword_swar (lo hi : BitVec 64) (h : hi.toNat < 2 ^ 52) :
+/-- **`is_codeword` of the digest whose halves are `lo` and `hi`**: the counts of the even and
+the odd bits of each half. -/
+theorem isCodeword_pop (lo hi : BitVec 64) :
     isCodeword (2 ^ 64 * hi.toNat + lo.toNat) =
-      ((popLowLo lo).toNat + (popLowHi hi).toNat +
-        2 * ((popHighLo lo).toNat + (popHighHi hi).toNat) == 106) := by
+      (pop (lo.toNat &&& 0x5555555555555555) 64 + pop (hi.toNat &&& 0x5555555555555555) 64 +
+        2 * (pop (lo.toNat &&& 0xaaaaaaaaaaaaaaaa) 64 + pop (hi.toNat &&& 0xaaaaaaaaaaaaaaaa) 64) == 133) := by
   have hlo := lo.isLt
   unfold isCodeword countOnes
-  rw [popLowLo_toNat, popLowHi_toNat hi h, popHighLo_toNat, popHighHi_toNat hi h, low_split,
-    notLow_split, and_split hlo (by decide), and_split hlo (by decide)]
+  rw [low_split, notLow_split, and_split hlo (by decide), and_split hlo (by decide)]
   have h1 := pop_split (w := 64) (h := hi.toNat &&& 0x5555555555555555)
     (Nat.and_lt_two_pow 0x5555555555555555 hlo) 64
   have h2 := pop_split (w := 64) (h := hi.toNat &&& 0xaaaaaaaaaaaaaaaa)
@@ -536,21 +503,6 @@ theorem isCodeword_swar (lo hi : BitVec 64) (h : hi.toNat < 2 ^ 52) :
   rw [Nat.and_comm 0x5555555555555555, Nat.and_comm 0xaaaaaaaaaaaaaaaa] at *
   simp only [pop, Nat.reduceAdd] at h1 h2
   rw [h1, h2]
-  have hz : (2 ^ 64 * hi.toNat + lo.toNat) >>> 116 = 0 := by
-    rw [Nat.shiftRight_eq_div_pow, Nat.div_eq_of_lt (by omega)]
-  simp only [hz, beq_self_eq_true, Bool.true_and, pop]
-
-/-- A digest with a top bit set is not a codeword. -/
-theorem isCodeword_top (lo hi : BitVec 64) (h : ¬ hi.toNat < 2 ^ 52) :
-    isCodeword (2 ^ 64 * hi.toNat + lo.toNat) = false := by
-  unfold isCodeword
-  have : (2 ^ 64 * hi.toNat + lo.toNat) >>> 116 ≠ 0 := by
-    rw [Nat.shiftRight_eq_div_pow]
-    have := lo.isLt
-    intro h0
-    rw [Nat.div_eq_zero_iff_lt (by positivity)] at h0
-    omega
-  rw [show ((2 ^ 64 * hi.toNat + lo.toNat) >>> 116 == 0) = false from beq_false_of_ne this,
-    Bool.false_and]
+  simp only [pop]
 
 end NativeRustc.Xmss.Swar

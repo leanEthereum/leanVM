@@ -2,6 +2,7 @@ module
 
 public import NativeRustc.Xmss.Model
 public import NativeRustc.Digest
+public import Statement.LeanXmss
 
 /-!
 # `codeword` is the statement's codeword test
@@ -58,17 +59,6 @@ theorem countOnes_digitSum (d : Nat) :
   have h1 : (2 * i + 1) % 2 = 1 := by omega
   simp [h0, h1]
 
-/-- Past `2^116`, the digits from the 59th are zero. -/
-theorem digitSum_64 {d : Nat} (hd : d < 2 ^ 116) :
-    ∑ i ∈ Finset.range 64, d / 4 ^ i % 4 = ∑ i ∈ Finset.range 58, d / 4 ^ i % 4 := by
-  have hz : ∀ k, 58 ≤ k → d / 4 ^ k % 4 = 0 := fun k hk ↦ by
-    rw [Nat.div_eq_of_lt (lt_of_lt_of_le hd (by
-      rw [show (4 : Nat) ^ k = 2 ^ (2 * k) by rw [pow_mul]; rfl]
-      exact Nat.pow_le_pow_right (by omega) (by omega)))]
-  simp only [show 64 = 58 + 1 + 1 + 1 + 1 + 1 + 1 from rfl, Finset.sum_range_succ,
-    hz 58 (by omega), hz 59 (by omega), hz 60 (by omega), hz 61 (by omega), hz 62 (by omega),
-    hz 63 (by omega), Nat.add_zero]
-
 /-- A digit of `digestDigits` as a number. -/
 theorem digestDigits_val {n : Nat} (D : Digest) (i : Fin n) :
     (digestDigits D i).val = D.toNat / 4 ^ i.val % 4 := by
@@ -79,24 +69,12 @@ theorem digestDigits_val {n : Nat} (D : Digest) (i : Fin n) :
 /-- **`is_codeword` is `Codeword.Valid`.** -/
 theorem isCodeword_iff (D : Digest) : isCodeword D.toNat = true ↔ Codeword.Valid D := by
   have hsum : HashSig.digitSum (digestDigits (n := chainCount) D) =
-      ∑ i ∈ Finset.range 58, D.toNat / 4 ^ i % 4 := by
+      ∑ i ∈ Finset.range 64, D.toNat / 4 ^ i % 4 := by
     rw [HashSig.digitSum]
     simp only [digestDigits_val]
-    exact Fin.sum_univ_eq_sum_range (fun i ↦ D.toNat / 4 ^ i % 4) 58
+    exact Fin.sum_univ_eq_sum_range (fun i ↦ D.toNat / 4 ^ i % 4) 64
   unfold Codeword.Valid
-  rw [hsum, isCodeword, Bool.and_eq_true, beq_iff_eq, beq_iff_eq, Nat.shiftRight_eq_div_pow,
-    show winternitzBits * chainCount = 116 from rfl, targetSum]
-  constructor
-  · rintro ⟨h1, h2⟩
-    have hd : D.toNat < 2 ^ 116 := by
-      rw [Nat.div_eq_zero_iff] at h1; omega
-    rw [countOnes_digitSum, digitSum_64 hd] at h2
-    exact ⟨h1, h2⟩
-  · rintro ⟨h1, h2⟩
-    have hd : D.toNat < 2 ^ 116 := by
-      rw [Nat.div_eq_zero_iff] at h1; omega
-    rw [countOnes_digitSum, digitSum_64 hd]
-    exact ⟨h1, h2⟩
+  rw [hsum, isCodeword, beq_iff_eq, countOnes_digitSum, targetSum]
 
 /-- **`codeword` of a digest's bytes is `Codeword.decode`'s test**, with the digits of
 `digits`. -/
@@ -108,7 +86,7 @@ theorem codeword_eq (D : Digest) :
   · rw [ite_eq_right (mt (isCodeword_iff D).mp h), ite_eq_right h]
 
 /-- **Digit `i` of `digits`** is the statement's. -/
-theorem getD_digits (D : Digest) {i : Nat} (hi : i < 58) :
+theorem getD_digits (D : Digest) {i : Nat} (hi : i < 64) :
     ((digits D.toNat).getD i 0).toNat = (digestDigits (n := chainCount) D ⟨i, hi⟩).val := by
   rw [digestDigits_val, digits, List.getD_eq_getElem?_getD, List.getElem?_map,
     List.getElem?_range hi]
