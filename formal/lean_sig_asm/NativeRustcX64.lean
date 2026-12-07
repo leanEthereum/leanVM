@@ -11,13 +11,16 @@ public import NativeRustcX64.InlineTh.Final
 public import NativeRustcX64.Sym.Test.Keccak
 public import NativeRustcX64.Rodata
 public import NativeRustcX64.Callees
+public import NativeRustcX64.Xmss
 
 /-!
-# rustc's machine code for the shared functions (x86-64)
+# rustc's machine code for the shared functions and leanXMSS's verifier (x86-64)
 
 The five shared functions meet their contracts wherever they are placed (`callees`), and the round
-constants in rustc's data are Keccak's (`Common.rc_data`, `RcAt.of_table`). Their axioms are pinned
-below.
+constants in rustc's data are Keccak's (`Common.rc_data`, `RcAt.of_table`). rustc's leanXMSS
+verifier `xmss_verify` returns `LeanXmss.verifyWithKeccak` of its byte inputs
+(`XmssVerifier.verify_correct`), also with every byte outside its stated regions unmapped
+(`XmssVerifier.verify_confined`). Their axioms are pinned below.
 -/
 
 /-- info: 'NativeRustcX64.callees' depends on axioms: [propext, Classical.choice, Quot.sound] -/
@@ -31,3 +34,11 @@ below.
 /-- info: 'NativeRustcX64.RcAt.of_table' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms NativeRustcX64.RcAt.of_table
+
+/-- info: 'NativeRustcX64.XmssVerifier.verify_correct' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms NativeRustcX64.XmssVerifier.verify_correct
+
+/-- info: 'NativeRustcX64.XmssVerifier.verify_confined' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms NativeRustcX64.XmssVerifier.verify_confined
