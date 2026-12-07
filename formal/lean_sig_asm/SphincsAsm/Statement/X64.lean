@@ -38,11 +38,14 @@ open NativeRustc NativeRustcX64 LeanVM.Protocol.KeccakHash SphincsAsm.Statement
 /-- Byte length of the three-entry `LAYER_HEIGHTS` table (`[8, 8, 10]` as 64-bit words). -/
 abbrev layerHeightsSize : Nat := 24
 
-/-- The 24 bytes of `LAYER_HEIGHTS` in `.rodata`. -/
-abbrev layerHeightsBytes : List UInt8 := ([8, 8, 10] : List UInt64).flatMap wordBytes
+/-- The bytes rustc's assembly holds at the `LAYER_HEIGHTS` label, in leanSPHINCS's program. -/
+abbrev layerHeightsBytes : List UInt8 :=
+  tableAt NativeRustcX64.layerHeightsLabel Sphincs.rodata
 
-/-- The 192 bytes of Keccak-f[1600] round constants in `.rodata`. -/
-abbrev roundConstsBytes : List UInt8 := LeanVM.Parameters.keccakRC.flatMap wordBytes
+/-- The bytes rustc's assembly holds at the Keccak round-constants label, in the shared functions'
+program. -/
+abbrev roundConstsBytes : List UInt8 :=
+  tableAt NativeRustcX64.roundConstantsLabel Common.rodata
 
 /-- Byte length of the 24 Keccak-f[1600] round constants (192 bytes). -/
 abbrev roundConstsSize : Nat := roundConstsBytes.length
@@ -364,8 +367,6 @@ def WrapperCheckedValidCorrect : Prop :=
 structure Theorems : Prop where
   verifyCorrect : VerifyCorrect
   verifyConfined : VerifyConfined
-  rcData : dataAt NativeRustcX64.roundConstantsLabel Common.rodata = some roundConstsBytes
-  lhData : dataAt NativeRustcX64.layerHeightsLabel Sphincs.rodata = some layerHeightsBytes
   wrapperBoolConfined : WrapperBoolConfined
   wrapperBoolCorrect : WrapperBoolCorrect
   wrapperCheckedInvalid : WrapperCheckedInvalid

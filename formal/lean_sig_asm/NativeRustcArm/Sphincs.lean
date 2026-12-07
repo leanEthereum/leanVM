@@ -1,6 +1,7 @@
 module
 
 public import NativeRustcArm.Rodata.Names
+public import NativeRustcArm.Rodata
 public import NativeRustcArm.Code.Sphincs.SphincsVerify.Names
 
 public import NativeRustcArm.SphincsVerify.Digest.Spec
@@ -55,16 +56,16 @@ abbrev sigSize : Nat := 7740
 abbrev layerHeightsSize : Nat := 24
 
 /-- Byte length of the 24 Keccak-f[1600] round constants (192 bytes). -/
-abbrev roundConstsSize : Nat := rcBytes.length
+abbrev roundConstsSize : Nat := rcTable.length
 
 /-- Total stack bytes below entry SP used by `sphincs_verify` and its callees (22,192 bytes). -/
 abbrev sphincsStackSize : Nat := sphincsStack
 
-/-- The 24 bytes of `LAYER_HEIGHTS` in `.rodata`. -/
-abbrev layerHeightsBytes : List UInt8 := lhBytes
+/-- The bytes rustc's assembly holds at the `LAYER_HEIGHTS` label. -/
+abbrev layerHeightsBytes : List UInt8 := tableAt NativeRustcArm.layerHeightsLabel Sphincs.rodata
 
-/-- The 192 bytes of Keccak round constants in `.rodata`. -/
-abbrev roundConstsBytes : List UInt8 := rcBytes
+/-- The bytes rustc's assembly holds at the round-constants label. -/
+abbrev roundConstsBytes : List UInt8 := rcTable
 
 /-- Address of the Keccak round constants table in `.rodata`. -/
 abbrev roundConstsAddr [Labels] : BitVec 64 := rcAddr
@@ -100,10 +101,14 @@ public section
 /-- The generated ELF witnesses (`run/elf_witness.py`) use this. -/
 theorem sphincsStackSize_eq : sphincsStackSize = 22192 := rfl
 theorem roundConstsSize_eq : roundConstsSize = 192 := by
-  rw [show roundConstsSize = (Native.Keccak.wordsBytes LeanVM.Parameters.keccakRC).length from rfl,
-    Native.Keccak.Proof.length_wordsBytes]
+  show rcTable.length = 192
+  rw [rcTable_eq, show rcBytes.length = (Native.Keccak.wordsBytes LeanVM.Parameters.keccakRC).length
+    from rfl, Native.Keccak.Proof.length_wordsBytes]
   rfl
-theorem layerHeightsBytes_length : layerHeightsBytes.length = layerHeightsSize := by decide
+theorem layerHeightsBytes_length : layerHeightsBytes.length = layerHeightsSize := by
+  show (tableAt _ Sphincs.rodata).length = 24
+  rw [Sphincs.lhTable_eq]
+  decide
 
 private theorem ReadOnlyBuf.restrict {d : DataMem} {addr : BitVec 64} {bytes : List UInt8}
     {initState : MachineData} {stackSpan : Nat}
@@ -178,8 +183,9 @@ theorem verify_correct
   rw [hl, NativeRustcArm.Sphincs.SphincsVerify.entryOffset, Nat.add_zero]
   have hrc : RcAt initState sphincsStack := by
     obtain ⟨hb, hw, ha⟩ := hRoundConsts
-    exact ⟨hb, by simpa [roundConstsSize_eq] using hw, by simpa [roundConstsSize_eq] using ha⟩
+    exact RcAt.of_table hb hw ha
   obtain ⟨hlhb, hlhw, hlha⟩ := hLayerHeights
+  replace hlhb : BytesAt initState.dmem layerHeightsAddr lhBytes := Sphincs.lhTable_eq ▸ hlhb
   obtain ⟨hpkb, hpkw, hpka⟩ := hPkBuf
   obtain ⟨hmsgb, hmsgw, hmsga⟩ := hMsgBuf
   obtain ⟨hsigb, hsigw, hsiga⟩ := hSigBuf

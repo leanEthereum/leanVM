@@ -75,8 +75,6 @@ theorem theorems_hold : SphincsAsm.Statement.X64.Theorems where
     exact NativeRustcX64.SphincsVerifier.verify_confined hVerify hMemcpy hMemset hKeccakF hUpdate hFinalize
       pkBytes msgBytes sigBytes initState retAddr hStackOk hRetAddr
       hRoundConsts hLayerHeights hPkBuf hMsgBuf hSigBuf hGotSlots
-  rcData := NativeRustcX64.Common.rc_data
-  lhData := NativeRustcX64.Sphincs.lh_data
   wrapperBoolConfined := fun {_ _ _ _ _ _ _ _} hBool hVerify hMemcpy hMemset hKeccakF hUpdate hFinalize
       pkBytes msgBytes sigBytes initState retAddr hStackOk hRetAddr
       hRoundConsts hLayerHeights hPkBuf hMsgBuf hSigBuf hGotSlots => by
