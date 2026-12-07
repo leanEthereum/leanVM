@@ -5,7 +5,7 @@ public import NativeRustcX64.SphincsVerify.Tree.Leaf
 /-!
 # The fold's entry (x86-64)
 
-From the one-time leaf at `11368` (`b148` .. `b151`): the path's slice checks (the panic `b190`
+From the one-time leaf at `11368` (`b148` to `b151`): the path's slice checks (the panic `b190`
 unreachable: layer `l`'s nodes `pathStart l .. pathStart l + heightOf l` are within the 26), the
 height-0 case (`b150`, unreachable), the loop's state: the path's address at `72`, the layer's
 word `l << 24` at `96`, the leaf at `8296`, R8 `0` (`entry`, to `AtNode … 0`).
@@ -34,7 +34,7 @@ variable {r} [Host]
 omit [Host] in
 theorem l_cases {l : Nat} (hl : l < 3) : l = 0 ∨ l = 1 ∨ l = 2 := by omega
 
-/-- **`b148` .. `b151`**: from the leaf to the loop head. -/
+/-- **`b148` to `b151`**: from the leaf to the loop head. -/
 theorem entry (hp : Placed code r.k) (hpre : r.Pre) {l : Nat} {e : List (List UInt8)}
     {m : MachineData} (h : LeafC r l e m) (hb : Run.RegIs m .rbp (r.off 560))
     (hV : BytesAt m.dmem (r.off 11368) (wotsLeafHash r.seed (r.key l) e)) :

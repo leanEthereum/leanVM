@@ -152,7 +152,7 @@ theorem node_s7 (hp : Placed code r.k) (hc : Callees) (hpre : r.Pre) {c z : Nat}
       e20, h25', hcur⟩⟩)
     rw [Run.RegIs, hm3.regs .X21 _ rfl]; exact e21'
 
-/-- **A node** (`b58 .. b83`): from its head, the next node's head, or after the tenth, `b84`. -/
+/-- **A node** (`b58` to `b83`): from its head, the next node's head, or after the tenth, `b84`. -/
 theorem node_spec (hp : Placed code r.k) (hc : Callees) (hpre : r.Pre) {c z : Nat}
     {m : MachineData} (h : AtNode r c z m) :
     Eventually (step1 Host.exe)

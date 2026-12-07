@@ -76,7 +76,7 @@ end
 
 variable [Host] {r : Run}
 
-/-- **`b153` .. `b160` and `memcpy`**: `PK.seed` and the address into hasher A. -/
+/-- **`b153` to `b160` and `memcpy`**: `PK.seed` and the address into hasher A. -/
 theorem nodeB (hp : Placed code r.k) (hc : Callees) (hpre : r.Pre) {l : Nat}
     {e : List (List UInt8)} {z : Nat} {m : MachineData} (h : AtN2 r l e z m) :
     Eventually (step1 Host.exe) (fun st ↦ st.pc = r.pc NativeRustcX64.Sphincs.SphincsVerify.b161Offset ∧ AtN3 r l e z st.data)

@@ -3,9 +3,9 @@ module
 public import NativeRustcArm.SphincsVerify.Digest.Call
 
 /-!
-# `h_msg`'s hasher: `b36 .. b40`
+# `h_msg`'s hasher: `b36` to `b40`
 
-`b36` clears the hasher at `19008` (`memset`, `Hasher::new`), `b37 .. b40`
+`b36` clears the hasher at `19008` (`memset`, `Hasher::new`), `b37` to `b40`
 update it with `R` (the parsed signature's randomizer, `5124`), `PK.seed` (`448`), `PK.root`
 (`464`) and the message (`r.msgPtr` in X21): at `b41` it has absorbed `hInput r`
 (`absorb_spec`).

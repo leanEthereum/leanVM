@@ -48,7 +48,7 @@ jobs:
   elf-verifier:
     name: leanSPHINCS proofs and ELF verifiers
     needs: proved-assembly
-    uses: ./.github/workflows/sphincs-asm-proofs.yml
+    uses: ./.github/workflows/sig-asm-proofs.yml
 
   elf-verifier-aarch64:
     name: ELF verifiers for AArch64 hosts

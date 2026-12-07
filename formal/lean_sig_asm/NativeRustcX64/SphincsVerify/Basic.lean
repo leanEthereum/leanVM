@@ -55,39 +55,39 @@ bytes from `base`, RSP `ptr 0 0`), region 1 the 16 bytes below it (the pushes' s
 
 ## The regions (block, directive, what the Rust code does)
 
-1. **Parse** `b0 .. b42` (0 .. 451): prologue; `memset` of the raw signature; the words' bytes
+1. **Parse** `b0` to `b42` (0 .. 451): prologue; `memset` of the raw signature; the words' bytes
    (loop `b2`, the layers `b4`, `b6`, `b8`, the counters byte-reversed by `bswap`); `from_bytes`
-   (loop `b10 .. b13`, 24 openings, three `memcpy`s each; the layers' 1024-byte copies), the
-   parsed signature assembled at `20540` (`b38 .. b42`). Exit: `AtHMsg` at `b43` (451).
-2. **Digest** `b43 .. b57` (451 .. 680): `h_msg`: hasher B (`576`) new, updated with `R`,
+   (loop `b10` to `b13`, 24 openings, three `memcpy`s each; the layers' 1024-byte copies), the
+   parsed signature assembled at `20540` (`b38` to `b42`). Exit: `AtHMsg` at `b43` (451).
+2. **Digest** `b43` to `b57` (451 .. 680): `h_msg`: hasher B (`576`) new, updated with `R`,
    `PK.seed`, `PK.root`, `M`, cloned to `4096` (`memcpy` 344), updated with `BE32(i)`, finalized
    to `11392`, twice (`h_msg` at `2048`); `digest_fields`: loop `b55` (24 turns, a FORS leaf of 10
    bits, stored at `4096 + 8 c`), the index from bytes 30 .. 33 (`b56`, at `11392`), the leaves
    copied to `11400`; `b57` the FORS loop's registers. Exit: `AtFors` at `b58` (680).
-3. **FORS** `b58 .. b96` (680 .. 1088): tree `c` (R13, loop `b58 .. b96`): its leaf `th` with calls
-   (`b58 .. b63`), then 10 nodes (loop `b65 .. b95`), each an inlined `th` (the address by the
-   inlined `update` loop `b72 .. b77` on hasher A, `keccak_f` on a full buffer, slice checks
-   panicking at `b193`, `b194`; the clone `b79`, the children by the loop `b83 .. b88` on hasher
-   B; the inlined `finalize` `b90 .. b94`). The roots go to `20156`. Exit: `AtForsKey` at `b97`
+3. **FORS** `b58` to `b96` (680 .. 1088): tree `c` (R13, loop `b58` to `b96`): its leaf `th` with calls
+   (`b58` to `b63`), then 10 nodes (loop `b65` to `b95`), each an inlined `th` (the address by the
+   inlined `update` loop `b72` to `b77` on hasher A, `keccak_f` on a full buffer, slice checks
+   panicking at `b193`, `b194`; the clone `b79`, the children by the loop `b83` to `b88` on hasher
+   B; the inlined `finalize` `b90` to `b94`). The roots go to `20156`. Exit: `AtForsKey` at `b97`
    (1088).
-4. **FORS key** `b97 .. b103` (1088 .. 1129): `th` of the roots with calls; `signed` at `144`.
+4. **FORS key** `b97` to `b103` (1088 .. 1129): `th` of the roots with calls; `signed` at `144`.
    Exit: `AtLayer 0` at `b104` (1129).
-5. **Layer** `l` (loop `b104 .. b191`):
-   - **Encode** `b104 .. b115` (1129 .. 1538): the key from the index and `LAYER_HEIGHTS` (the
+5. **Layer** `l` (loop `b104` to `b191`):
+   - **Encode** `b104` to `b115` (1129 .. 1538): the key from the index and `LAYER_HEIGHTS` (the
      rodata table `NativeRustcX64.layerHeightsLabel`), the encoder (`th` prefix with calls, cloned, the counter),
      `finalize`; the digits (loop `b113`), their sum (`b114`): a sum other than 128 returns 0
      (`b196`, `b197`); the digits at `3072` (`b115`). Exit: `AtChains l x` at `b117` (1548,
      chain 0).
-   - **Chains** `b116 .. b150` (1538 .. 1893): chain `i` (`b117`, its end stored by `b116`), its
-     steps (loop `b119 .. b149`), each an inlined `th` like a FORS node's; the ends go to
+   - **Chains** `b116` to `b150` (1538 .. 1893): chain `i` (`b117`, its end stored by `b116`), its
+     steps (loop `b119` to `b149`), each an inlined `th` like a FORS node's; the ends go to
      `28280`. Exit: `AtWotsPk l ends` at `b151` (1893).
-   - **Tree** `b151 .. b192`, `b190`, `b191` (1893 .. 2353): the one-time leaf (`th` of the ends,
+   - **Tree** `b151` to `b192`, `b190`, `b191` (1893 .. 2353): the one-time leaf (`th` of the ends,
      with calls), the path's slice check (`b158`, `b159`, panic `b200`), the height-0 case
-     (`b160`, `b190`, unreachable), the fold (loop `b162 .. b188`), each node an inlined `th`;
+     (`b160`, `b190`, unreachable), the fold (loop `b162` to `b188`), each node an inlined `th`;
      `b191` back to `b104` for the next layer, or `b192`: the comparison with `PK.root`. Exit:
      `AtLayer (l + 1)` at `b104` or `Done` (through the epilogue `b197`).
 6. **Epilogue** `b196` (`xorl %eax, %eax`), `b197` (2370): RSP back, the registers popped,
-   `retq`. **Panics** `b193 .. b195`, `b198 .. b200`: `slice_index_fail`, unreachable.
+   `retq`. **Panics** `b193` to `b195`, `b198` to `b200`: `slice_index_fail`, unreachable.
 
 Each region's statement is a `RegionSpec` below; `NativeRustcX64.SphincsVerify.Compose` composes
 them.

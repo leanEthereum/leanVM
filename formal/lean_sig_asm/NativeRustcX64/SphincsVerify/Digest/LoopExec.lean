@@ -16,6 +16,7 @@ namespace NativeRustcX64.SphincsVerifyProof.Digest
 
 open NativeRustcX64.Sym NativeRustcX64.Sphincs.SphincsVerify
 
+-- One declaration at a time, to bound the memory of this module's kernel checks, as the generated modules do (`RustcIngest.Core.sequential`).
 set_option Elab.async false
 
 sym_block run_b46 := exec b46 s46

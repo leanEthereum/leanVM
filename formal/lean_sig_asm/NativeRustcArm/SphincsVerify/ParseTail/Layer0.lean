@@ -5,10 +5,10 @@ public import NativeRustcArm.Code.Common.Memcpy.Names
 public import NativeRustcArm.SphincsVerify.ParseTail.State
 
 /-!
-# The parse's tail, layer 0 (`b7 .. b15`)
+# The parse's tail, layer 0 (`b7` to `b15`)
 
 `b7` zeroes the paths' last 288 bytes (`8352..8640`) and sets X25 = `8224`; `b8` loads layer 0's
-counter (`ctr r 0`, in X23) and the copy loop `b9` copies its chain values to `484`; `b10 .. b15`
+counter (`ctr r 0`, in X23) and the copy loop `b9` copies its chain values to `484`; `b10` to `b15`
 move them by `memcpy` to `19008`, `16960`, `15936`, `14912`, `17984` and `13888`, `b10` setting
 X26 = `484` and `b11` storing layer 0's path at `8224`.
 -/
@@ -17,6 +17,7 @@ namespace NativeRustcArm.SphincsVerifyProof.ParseTail
 
 open NativeRustc NativeRustc.Sphincs NativeRustcArm.Sym NativeRustcArm.Sphincs.SphincsVerify
 
+-- One declaration at a time, to bound the memory of this module's kernel checks, as the generated modules do (`RustcIngest.Core.sequential`).
 set_option Elab.async false
 
 @[expose] public section
@@ -98,7 +99,7 @@ theorem s11 : Seg r b11Offset (fun m ↦ Facts r m ((19008, 1024, wotsRaw r 0) :
     fun _ ⟨hpc, h'⟩ ↦ ⟨hpc, h'.drop2⟩
 
 /-- **A copy of 1024 bytes `W`** from `b` to `a` by a straight block then `memcpy`, keeping the
-other facts `L` and the registers `K` (`b12 .. b15`, `b20 .. b23`, `b28 .. b30`). -/
+other facts `L` and the registers `K` (`b12` to `b15`, `b20` to `b23`, `b28` to `b30`). -/
 theorem s_copy {ds : List Directive} {j : Nat} (hk : ds.IsInfixAt Sphincs.SphincsVerify.code j)
     {S' : SState} (hx : exec ds (fs []) = some (S', .call NativeRustcArm.Common.Memcpy.entryLabel))
     (hw : Run.frameWrites S' = true) (hsp : S'.sp = .ptr 0 0)
@@ -115,7 +116,7 @@ theorem s_copy {ds : List Directive} {j : Nat} (hk : ds.IsInfixAt Sphincs.Sphinc
     (Lnew := []) (fun _ _ ↦ trivial) (Knew := []) (fun _ _ ↦ trivial) hLc hKc (bs := W)
     List.mem_cons_self) fun _ ⟨hpc, h'⟩ ↦ ⟨hpc, h'.drop1⟩
 
-/-- **Layer 0 of the tail**, `b7 .. b15`. -/
+/-- **Layer 0 of the tail**, `b7` to `b15`. -/
 theorem layer0 : Seg r b7Offset r.AtParse7 b16Offset (fun m ↦ Facts r m (L16 r) (K16 r)) := fun m h ↦
   ((((((((s7 r hp hc hpre).trans (s8 r hp hpre)).trans (s9 r hp hpre)).trans
     (s10 r hp hc hpre)).trans (s11 r hp hc hpre)).trans

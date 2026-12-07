@@ -4,13 +4,13 @@ public import NativeRustcX64.SphincsVerify.Digest.Call
 public import NativeRustcX64.SphincsVerify.Digest.Exec
 
 /-!
-# `h_msg`: `b43 .. b54` (x86-64)
+# `h_msg`: `b43` to `b54` (x86-64)
 
-`b43` (directive 451) clears hasher B (`560`, `Hasher::new`), `b44 .. b47` update it with `R` (the
+`b43` (directive 451) clears hasher B (`560`, `Hasher::new`), `b44` to `b47` update it with `R` (the
 parsed signature's randomizer, `25196`), `PK.seed` (`112`), `PK.root` (`128`) and the message
-(`2008`): it has absorbed `hInput r` (`absorb_spec`, at `b48`, directive 473). `b48 .. b50`
+(`2008`): it has absorbed `hInput r` (`absorb_spec`, at `b48`, directive 473). `b48` to `b50`
 clone it to `4104`, update the clone with `BE32(0)` (stored at `3080`) and finalize it to `10376`
-(`hash0_spec`); `b51 .. b53` copy the digest to `2056`, clone again, update with `BE32(1)` and
+(`hash0_spec`); `b51` to `b53` copy the digest to `2056`, clone again, update with `BE32(1)` and
 finalize (`hash1_spec`); `b54` copies the second digest to `2088`: `h_msg`'s 64 bytes at `2056`
 (`hMsgBytes`), at the bit loop `b55` (directive 517, `hMsg_spec`).
 -/
@@ -144,7 +144,7 @@ theorem Keep.root {r : Run} {m : MachineData} (hK : Keep r m) :
 
 variable [Host]
 
-/-- **`h_msg`'s hasher absorbs `R | PK.seed | PK.root | M`** (`b34 .. b38`). -/
+/-- **`h_msg`'s hasher absorbs `R | PK.seed | PK.root | M`** (`b34` to `b38`). -/
 theorem absorb_spec (r : Run) (hp : Placed Sphincs.SphincsVerify.code r.k) (hc : Callees)
     (hpre : r.Pre) {m : MachineData} (hA : r.AtHMsg m) :
     Eventually (step1 Host.exe) (fun st ↦ st.pc = r.pc NativeRustcX64.Sphincs.SphincsVerify.b39Offset ∧ Absorbed r st.data)
@@ -203,7 +203,7 @@ theorem absorb_spec (r : Run) (hp : Placed Sphincs.SphincsVerify.code r.k) (hc :
   · exact regIs_of_saved hS₁₀ rfl (regIs_ptr hm₉ (y := .r14) (o := 560) rfl)
   · simpa [hInput, List.append_assoc] using hH₁₀
 
-/-- **`h_msg`'s first call** (`b39 .. b41`). -/
+/-- **`h_msg`'s first call** (`b39` to `b41`). -/
 theorem hash0_spec (r : Run) (hp : Placed Sphincs.SphincsVerify.code r.k) (hc : Callees)
     (hpre : r.Pre) {m : MachineData} (hA : Absorbed r m) :
     Eventually (step1 Host.exe) (fun st ↦ st.pc = r.pc NativeRustcX64.Sphincs.SphincsVerify.b42Offset ∧ Hashed0 r st.data)
@@ -250,7 +250,7 @@ theorem hash0_spec (r : Run) (hp : Placed Sphincs.SphincsVerify.code r.k) (hc : 
   · exact regIs_of_saved hS₆ rfl (regIs_ptr hm₅ (y := .r15) (o := 10344) rfl)
   · exact (gB.keepB hkb₅ (by decide) rfl).keepC hkc₆ (by decide) (by decide)
 
-/-- **`h_msg`'s second call** (`b42 .. b44`). -/
+/-- **`h_msg`'s second call** (`b42` to `b44`). -/
 theorem hash1_spec (r : Run) (hp : Placed Sphincs.SphincsVerify.code r.k) (hc : Callees)
     (hpre : r.Pre) {m : MachineData} (hH : Hashed0 r m) :
     Eventually (step1 Host.exe) (fun st ↦ st.pc = r.pc NativeRustcX64.Sphincs.SphincsVerify.b45Offset ∧ Hashed1 r st.data)

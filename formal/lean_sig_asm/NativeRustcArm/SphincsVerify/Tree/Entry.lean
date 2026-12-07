@@ -25,7 +25,7 @@ variable [Host] {r : Run}
 omit [Host] in
 theorem l_cases {l : Nat} (hl : l < 3) : l = 0 ∨ l = 1 ∨ l = 2 := by omega
 
-/-- **`b140` .. `b143`**: from the leaf's hash to the loop head. -/
+/-- **`b140` to `b143`**: from the leaf's hash to the loop head. -/
 theorem entry (hp : Placed code r.k) (hpre : r.Pre) {l : Nat} {e : List (List UInt8)}
     {m : MachineData} (h : AtL6 r l e m) :
     Eventually (step1 Host.exe) (fun st ↦ st.pc = r.pc NativeRustcArm.Sphincs.SphincsVerify.b144Offset ∧ AtNode r l e 0 st.data)

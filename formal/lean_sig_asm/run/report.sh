@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Print a compact Markdown summary of the `formal/lean_sig_asm` trusted surface and check status.
-# Designed for `$GITHUB_STEP_SUMMARY` in `.github/workflows/sphincs-asm-proofs.yml` and local inspection.
+# Designed for `$GITHUB_STEP_SUMMARY` in `.github/workflows/sig-asm-proofs.yml` and local inspection.
 set -euo pipefail
 
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)

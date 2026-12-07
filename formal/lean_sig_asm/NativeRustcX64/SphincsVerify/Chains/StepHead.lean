@@ -7,7 +7,7 @@ public import NativeRustc.Sphincs.Address
 # A chain's step on x86-64, its head: the address, `PK.seed`, the address absorbed
 
 `b110` builds the step's address at `9320`, copies the chain's value to `8296` and keeps the
-position in RBP, then `memset`s hasher A (`seg_b110`); `b111 .. b119` buffer `PK.seed`, count the
+position in RBP, then `memset`s hasher A (`seg_b110`); `b111` to `b119` buffer `PK.seed`, count the
 position up, spill it at `56` and copy the address into A's buffer (`seg_b111`).
 -/
 
@@ -54,7 +54,7 @@ theorem bytes_bswap {pos : Nat} (hpos : pos ≤ 2) :
 
 variable [Host] {r : Run}
 
-/-- **`b111 .. b119`**: `PK.seed` buffered in A, the position counted up, the address copied
+/-- **`b111` to `b119`**: `PK.seed` buffered in A, the position counted up, the address copied
 after `PK.seed`; then `b120`. -/
 theorem seg_b111 (hp : Placed Sphincs.SphincsVerify.code r.k) (hc : Callees) (hpre : r.Pre)
     {l : Nat} {x E : List UInt8} (hx : x.length = 64) (hE : E.length ≤ 1024) {i pos : Nat}

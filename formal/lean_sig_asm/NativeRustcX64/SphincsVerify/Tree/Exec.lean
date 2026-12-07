@@ -12,8 +12,8 @@ public meta import NativeRustcX64.SphincsVerify.Frame
 Each stretch between calls runs from a fresh state of the frame (`Run.match_frame`: region 0 the
 frame, RSP its base, region 1 the slots below it, and regions 2 and 3 the loader slots), with
 the live register-held function pointers seeded alongside each block's data registers
-(`frameS`): the one-time leaf's blocks `b142` .. `b148` (each ending in a call) and the path's
-checks `b148` .. `b151` (`wotsS`); a node's loop head `b152` (`nodeS p`: RCX the height, below 10,
+(`frameS`): the one-time leaf's blocks `b142` to `b148` (each ending in a call) and the path's
+checks `b148` to `b151` (`wotsS`); a node's loop head `b152` (`nodeS p`: RCX the height, below 10,
 `72(%rsp)` the layer's path from node `p`), then after each of its calls (`s2` .. `s9`); the exit
 `b179`, `b181`, `b182`. `after ds S` is the state `exec ds S` ends in.
 -/
@@ -87,6 +87,7 @@ def s9 : SState := frameS (kAB ++ [(.r13, .ptr 0 2024), (.rbx, .label "memset")]
 
 end
 
+-- One declaration at a time, to bound the memory of this module's kernel checks, as the generated modules do (`RustcIngest.Core.sequential`).
 set_option Elab.async false
 
 sym_block run_b142 := exec b142 leafS

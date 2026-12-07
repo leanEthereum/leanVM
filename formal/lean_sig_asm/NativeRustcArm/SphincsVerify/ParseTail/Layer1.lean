@@ -3,10 +3,10 @@ module
 public import NativeRustcArm.SphincsVerify.ParseTail.Layer0
 
 /-!
-# The parse's tail, layer 1 (`b16 .. b23`)
+# The parse's tail, layer 1 (`b16` to `b23`)
 
 `b16` loads layer 1's counter (`ctr r 1`, in X24) and the copy loop `b17` copies its chain values
-to `484`; `b18 .. b23` move them by `memcpy` to `19008`, `16960`, `15936`, `14912`, `17984` and
+to `484`; `b18` to `b23` move them by `memcpy` to `19008`, `16960`, `15936`, `14912`, `17984` and
 `12864`, `b18` setting X28 to `484`, `b19` storing layer 1's path at `8352`.
 -/
 
@@ -14,6 +14,7 @@ namespace NativeRustcArm.SphincsVerifyProof.ParseTail
 
 open NativeRustc NativeRustc.Sphincs NativeRustcArm.Sym NativeRustcArm.Sphincs.SphincsVerify
 
+-- One declaration at a time, to bound the memory of this module's kernel checks, as the generated modules do (`RustcIngest.Core.sequential`).
 set_option Elab.async false
 
 @[expose] public section
@@ -91,7 +92,7 @@ theorem s19 : Seg r b19Offset (fun m ↦ Facts r m ((19008, 1024, wotsRaw r 1) :
     (by simp only [L16]; facts_side) (by simp only [K18, K17]; facts_side) (bs := wotsRaw r 1)
     (by simp)) fun _ ⟨hpc, h'⟩ ↦ ⟨hpc, h'.drop2⟩
 
-/-- **Layer 1 of the tail**, `b16 .. b23`. -/
+/-- **Layer 1 of the tail**, `b16` to `b23`. -/
 theorem layer1 : Seg r b16Offset (fun m ↦ Facts r m (L16 r) (K16 r)) b24Offset
     (fun m ↦ Facts r m (L24 r) (K18 r)) :=
   (((((((s16 r hp hpre).trans (s17 r hp hpre)).trans (s18 r hp hc hpre)).trans

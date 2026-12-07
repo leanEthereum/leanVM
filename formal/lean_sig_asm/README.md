@@ -116,7 +116,7 @@ formal/lean_sig_asm/run/empirical-check.sh --callers native,go
 - `formal/tools/kernel-replay.sh formal/elf formal/lean_sig_asm` runs the kernel replay alone, after a build: `leanchecker` adds every module of both projects, and of their Kraken closure, again through the kernel.
 - `run/empirical-check.sh` runs the checks on concrete inputs and binaries: the known-answer vectors, live snapshots and kernel-checked witnesses, the x86-64 CPU comparisons, the AArch64 lockstep against Unicorn, the linked-ELF checkers and their tests, the gate mutation tests, and Kraken's own tests. It needs `clang`, `llvm`, `gdb`, Go, and Python's `unicorn` package; `--callers python,node` also needs the Python and Node.js bindings built.
 
-`.github/workflows/sphincs-asm-proofs.yml` runs all three, and the scanner tests, in one job.
+`.github/workflows/sig-asm-proofs.yml` runs all three, and the scanner tests, in one job.
 
 ## What the theorems do not cover
 

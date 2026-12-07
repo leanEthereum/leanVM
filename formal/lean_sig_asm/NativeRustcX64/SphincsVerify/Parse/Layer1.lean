@@ -3,12 +3,12 @@ module
 public import NativeRustcX64.SphincsVerify.Parse.Layer0
 
 /-!
-# The parse, part 4: the second layer (`b14 .. b21`, x86-64)
+# The parse, part 4: the second layer (`b14` to `b21`, x86-64)
 
 `b14` loads layer 1's counter bytes (`sigPtr + 5396`) into R12D; `b15` copies layer 1's chain
 values (`sigPtr + 5400`, 1024 bytes) to `12780`; `b16` `memcpy`s them to `560`; `b17` copies layer
 1's path (`sigPtr + 6424`, 128 bytes) to `1720` and `memcpy`s the chain values to `2024`;
-`b18 .. b21` `memcpy` them through `3048`, `11368`, `10344`, to `8296`. Result: `LS2` at `b22`.
+`b18` to `b21` `memcpy` them through `3048`, `11368`, `10344`, to `8296`. Result: `LS2` at `b22`.
 -/
 
 namespace NativeRustcX64.SphincsVerifyProof.Parse
@@ -42,7 +42,7 @@ macro "facts_dec2" : tactic => `(tactic| (
 
 variable (r : Run) [Host]
 
-/-- **`b14 .. b16`**: layer 1's counter in R12D, its chain values at `560`. -/
+/-- **`b14` to `b16`**: layer 1's counter in R12D, its chain values at `560`. -/
 theorem layer1_a (hp : Placed code r.k) (hpre : r.Pre) (hc : Callees) {m : MachineData}
     (h : LS1 r m) :
     Eventually (step1 Host.exe) (fun st ↦ st.pc = r.pc b17Offset ∧ r.Frame st.data ∧
@@ -91,7 +91,7 @@ theorem layer1_a (hp : Placed code r.k) (hpre : r.Pre) (hc : Callees) {m : Machi
         low4_saved hS rfl (h12₂.of_eq (hm₃.regs .r12 _ rfl)),
         regIs_saved hS rfl (hm₃.regs .r15 _ rfl)⟩⟩
 
-/-- **`b17 .. b21`**: layer 1's path at `1720`, its chain values at `8296`. -/
+/-- **`b17` to `b21`**: layer 1's path at `1720`, its chain values at `8296`. -/
 theorem layer1_b (hp : Placed code r.k) (hpre : r.Pre) (hc : Callees) {m : MachineData}
     (h : r.Frame m ∧ Facts r m.dmem (L1 r) ∧
       BytesAt m.dmem (r.off 560) (slice r.sigB 5400 1024) ∧

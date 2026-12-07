@@ -27,7 +27,7 @@ The other fields of `Theorems`:
 | Language bindings (Python, Node.js, Java, .NET, Go, Zig, Nim) and `lean-pq` | trusted, checked by tests | Each binding's test suite. `run/assert-proved-entry.sh` checks that one run of a binary enters a proved wrapper, on the binaries that the workflows run (below). |
 | `proved_sphincs::{verify_bytes,verify_raw}` and `lpq_sphincs_verify` | trusted | Rust code that calls the wrappers. The `# Safety` text of `verify_raw` and `bindings/native/include/lean_pq_native.h` state the caller's premises. |
 | `sphincs_verify_bool`, `sphincs_verify_checked` | proved | The wrapper fields of `Theorems`. |
-| `sphincs_verify` and its five callees | proved | `VerifyCorrect` and `VerifyConfined`. `#guard_msgs` on `#print axioms` in `SphincsAsm/{X64,Arm}.lean`, and the axiom footprint step of `.github/workflows/sphincs-asm-proofs.yml`, pin the three axioms. |
+| `sphincs_verify` and its five callees | proved | `VerifyCorrect` and `VerifyConfined`. `#guard_msgs` on `#print axioms` in `SphincsAsm/{X64,Arm}.lean`, and the axiom footprint step of `.github/workflows/sig-asm-proofs.yml`, pin the three axioms. |
 | Specification | trusted | `Sphincs.verifyWithKeccak` (`formal/Statement/LeanSphincs.lean`) and `checkedErrorCode` (`Native/Sphincs/Layout.lean`). `Native/Keccak/Kat.lean` proves Keccak-256 known answers (`decide +kernel`). `check-sphincs-bytes-kat` checks the 23 fixed-size EthLib and `known_answer.hex` vectors against the compiled Lean specification. |
 | Statement files | trusted, checked | `SphincsAsm/Statement/` and its local import closure, read by the owners in `.github/CODEOWNERS`. `formal/tools/statement-scan.py --codeowners .github/CODEOWNERS formal` checks that the closure imports no proof and that `CODEOWNERS` covers it. |
 | Symbolic executor and framing | proved | `exec_sound` in `Elf.{X64,Arm}.Sym.Sound` proves each symbolic rule sound against `step1`. `Elf.MemMono` and `Elf.{X64,Arm}.Frame` prove the framing lemmas. |
@@ -114,7 +114,7 @@ The Go, Zig and Nim rows are the test binaries and consumers that `bindings-ci.y
 
 ## Where each check runs
 
-`.github/workflows/sphincs-asm-proofs.yml` is one job that `lean.yml` calls (job `lean-sphincs-asm-formalization`, on every pull request and every push to `main`) and that `bindings-release.yml` calls (job `elf-verifier`) before any release artifact is built. It runs, in order:
+`.github/workflows/sig-asm-proofs.yml` is one job that `lean.yml` calls (job `lean-sig-asm-formalization`, on every pull request and every push to `main`) and that `bindings-release.yml` calls (job `elf-verifier`) before any release artifact is built. It runs, in order:
 
 1. `rustc/build.sh --check` (through `.github/actions/proved-assembly`);
 2. the scanner tests `formal/tools/test-statement-scan.sh` and `formal/tools/test-lakefile-scan.sh`, then `escape-scan.py`, `lakefile-scan.py` and `statement-scan.py --codeowners .github/CODEOWNERS formal`;
@@ -127,7 +127,7 @@ The Go, Zig and Nim rows are the test binaries and consumers that `bindings-ci.y
 
 `run/empirical-check.sh --callers python,node` (live snapshots of the Python and Node.js extensions) runs only by hand.
 
-`bindings-ci.yml` runs the three scanners, builds the two checkers, runs `build.sh --check`, and checks and runs the binaries of the table above. It does not build the proofs: on a pull request the proofs are the `lean.yml` job's. `bindings-release.yml` builds and checks the proofs through `sphincs-asm-proofs.yml` first, then checks every Linux artifact that holds the proved code before it publishes. Both build the two checkers a second time on an AArch64 runner (`linked-elf-checkers-aarch64.yml`), from the same sources, for their AArch64 jobs: the checkers that run there are that build's.
+`bindings-ci.yml` runs the three scanners, builds the two checkers, runs `build.sh --check`, and checks and runs the binaries of the table above. It does not build the proofs: on a pull request the proofs are the `lean.yml` job's. `bindings-release.yml` builds and checks the proofs through `sig-asm-proofs.yml` first, then checks every Linux artifact that holds the proved code before it publishes. Both build the two checkers a second time on an AArch64 runner (`linked-elf-checkers-aarch64.yml`), from the same sources, for their AArch64 jobs: the checkers that run there are that build's.
 
 `formal/check-all.sh elf lean_sig_asm` runs locally steps 1, 2 (without the scanner tests), 4 (without the executables), 5, 6 and 7.
 

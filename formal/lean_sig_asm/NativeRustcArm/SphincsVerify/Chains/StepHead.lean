@@ -6,7 +6,7 @@ public import NativeRustcArm.SphincsVerify.Chains.StepMid
 # A chain's step, its head: the address, `PK.seed`, the address absorbed
 
 `b107` builds the step's address at `13888` and copies the chain's value to `12864`, then
-`memset`s hasher A (`seg_b107`); `b108 .. b115` buffer `PK.seed` and copy the address into A's
+`memset`s hasher A (`seg_b107`); `b108` to `b115` buffer `PK.seed` and copy the address into A's
 buffer (`seg_b108`). With `StepMid`, `StepTail`: **a step** (`step`), from the step's head at
 position `pos` to the value `th` of the chain's address and the old value.
 -/
@@ -42,7 +42,7 @@ theorem bytes_zero4 : (List.range 4).map (byteOf (BitVec.ofNat 64 0)) = be32 0 :
 
 variable [NativeRustcArm.Host] {r : Run}
 
-/-- **`b108 .. b115`**: `PK.seed` buffered in A, the address copied after it; then `b116`. -/
+/-- **`b108` to `b115`**: `PK.seed` buffered in A, the address copied after it; then `b116`. -/
 theorem seg_b108 (hp : Placed Sphincs.SphincsVerify.code r.k) (hc : Callees) (hpre : r.Pre)
     {l : Nat} {x E : List UInt8} (hx : x.length = 64) (hE : E.length ≤ 1024) {pos i : Nat}
     (hpos : pos ≤ 2) {adrs v : List UInt8} (hadrs : adrs.length = 32) (hv : v.length = 16)

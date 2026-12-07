@@ -7,7 +7,7 @@ public meta import NativeRustcArm.SphincsVerify.ParseTail.Glue
 /-!
 # The parse's tail: its blocks run by the executor
 
-Each block of `b7 .. b35` from its start state (`fs known`, or `loopS D` for the copy loops), its
+Each block of `b7` to `b35` from its start state (`fs known`, or `loopS D` for the copy loops), its
 summary as a kernel-checked literal (`run_b<k>`).
 -/
 
@@ -15,6 +15,7 @@ namespace NativeRustcArm.SphincsVerifyProof.ParseTail
 
 open NativeRustcArm.Sym NativeRustcArm.Sphincs.SphincsVerify
 
+-- One declaration at a time, to bound the memory of this module's kernel checks, as the generated modules do (`RustcIngest.Core.sequential`).
 set_option Elab.async false
 
 public section

@@ -100,6 +100,7 @@ def s117 : SState :=
 
 end
 
+-- One declaration at a time, to bound the memory of this module's kernel checks, as the generated modules do (`RustcIngest.Core.sequential`).
 set_option Elab.async false
 
 sym_block run_b107 := exec b107 s116

@@ -34,7 +34,7 @@ variable [Host] (r : Run)
 
 variable {r}
 
-/-- **`b157` .. `b161` and `memcpy`**: the children into hasher B. -/
+/-- **`b157` to `b161` and `memcpy`**: the children into hasher B. -/
 theorem nodeD (hp : Placed code r.k) (hc : Callees) (hpre : r.Pre) {l : Nat}
     {e : List (List UInt8)} {z : Nat} {m : MachineData} (h : AtN4 r l e z m) :
     Eventually (step1 Host.exe) (fun st ↦ st.pc = r.pc NativeRustcArm.Sphincs.SphincsVerify.b162Offset ∧ AtN5 r l e z st.data)

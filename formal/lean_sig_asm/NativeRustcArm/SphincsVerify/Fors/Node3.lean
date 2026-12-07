@@ -3,9 +3,9 @@ module
 public import NativeRustcArm.SphincsVerify.Fors.Node2
 
 /-!
-# A FORS node, part 3: the children and the final block (`b71 .. b81`)
+# A FORS node, part 3: the children and the final block (`b71` to `b81`)
 
-From `N3`: the children by the inlined `update` loop on hasher B (`b71 .. b75`, one turn:
+From `N3`: the children by the inlined `update` loop on hasher B (`b71` to `b75`, one turn:
 `memcpy` of their 32 bytes), `N4` at `b76`; the loop's end (`b76`, `b72`) and the state copied
 back into hasher A (`b79`, `memcpy` of 200 bytes), `N5` at `b80`; the final block's 136 bytes
 zeroed at `16960` and the buffered input copied there (`b80`, `b81`, `memcpy` of 80 bytes), `N6`
@@ -75,7 +75,7 @@ theorem length_nodeIn {r : Run} {c z : Nat} (hc : c < 24) (hz : z < 10) : (r.nod
 
 variable [Host]
 
-/-- **The children** (`b71 .. b75` and `memcpy`): from `N3`, `N4` at `b76`. -/
+/-- **The children** (`b71` to `b75` and `memcpy`): from `N3`, `N4` at `b76`. -/
 theorem node_s4 (hp : Placed code r.k) (hc : Callees) (hpre : r.Pre) {c z : Nat} {m : MachineData}
     (h : N3 r c z m) :
     Eventually (step1 Host.exe) (fun st ↦ st.pc = r.pc NativeRustcArm.Sphincs.SphincsVerify.b76Offset ∧ N4 r c z st.data) ⟨m, r.pc NativeRustcArm.Sphincs.SphincsVerify.b71Offset⟩ := by

@@ -3,7 +3,7 @@ module
 public import NativeRustcX64.SphincsVerify.Parse.Prologue
 
 /-!
-# The openings' loop (`b1 .. b4`, x86-64)
+# The openings' loop (`b1` to `b4`, x86-64)
 
 Turn `c`: `b1` copies opening `c`'s secret (`16 + 176 c`) to `12940` and its path (`32 + 176 c`)
 to `560` and `memcpy`s the path to `12780` (`open_b1`); `b2` `memcpy`s the 176 bytes at `12780`

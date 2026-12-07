@@ -5,7 +5,7 @@ public meta import NativeRustcX64.Code.Sphincs.SphincsVerify
 public meta import NativeRustcX64.SphincsVerify.Parse.State
 
 /-!
-# The layers' and the assembly's blocks run by the executor (`b5 .. b33`, x86-64)
+# The layers' and the assembly's blocks run by the executor (`b5` to `b33`, x86-64)
 
 Blocks that read from `sigPtr` run in `fSig`, pure frame blocks in `fS`, and the three layer
 chain-value copy loops (`b7`, `b15`, `b23`) in `sigTurnS`.
@@ -15,6 +15,7 @@ namespace NativeRustcX64.SphincsVerifyProof.Parse
 
 open NativeRustcX64.Sym NativeRustcX64.Sphincs.SphincsVerify
 
+-- One declaration at a time, to bound the memory of this module's kernel checks, as the generated modules do (`RustcIngest.Core.sequential`).
 set_option Elab.async false
 
 sym_block run_b5 := exec b5 (fS [])

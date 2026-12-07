@@ -79,7 +79,7 @@ abbrev stackBottomAddr (m : MachineData) (stackSize : Nat) : BitVec 64 := stackB
 /-- Caller's 64-bit return PC from entry link register `X30`. -/
 abbrev returnAddrOf (m : MachineData) : Int64 := retOf m
 
-/-- AAPCS64 callee-saved registers (`X19`..`X29`) and `SP` are unchanged and mapped memory is preserved. -/
+/-- AAPCS64 callee-saved registers (`X19` to `X29`) and `SP` are unchanged and mapped memory is preserved. -/
 abbrev CalleeSavedAndMemKept (m m' : MachineData) : Prop := Saved m m'
 
 /-- Byte ranges `[a, a + n)` and `[a', a' + n')` are disjoint. -/
@@ -169,7 +169,7 @@ theorem verify_correct
         SameOutside initState.dmem finalState.data.dmem
           (InRange (stackBottomAddr initState sphincsStackSize) sphincsStackSize) ∧
         -- D. Callee-saved ABI preservation:
-        --    AAPCS64 callee-saved registers (X19..X29) and SP are unchanged, and no mapped
+        --    AAPCS64 callee-saved registers (X19 to X29) and SP are unchanged, and no mapped
         --    data-memory byte becomes unmapped.
         CalleeSavedAndMemKept initState finalState.data)
       -- Entry machine state: registers and data memory `initState`, PC at `sphincs_verify`.
@@ -264,7 +264,7 @@ theorem verify_confined
         -- C. Memory framing (no writes outside the `sphincsStackSize` bytes below entry SP).
         SameOutside confinedState.dmem finalState.data.dmem
           (InRange (stackBottomAddr confinedState sphincsStackSize) sphincsStackSize) ∧
-        -- D. Callee-saved ABI preservation (X19..X29, SP, and mapped memory kept).
+        -- D. Callee-saved ABI preservation (X19 to X29, SP, and mapped memory kept).
         CalleeSavedAndMemKept confinedState finalState.data)
       -- Entry machine state: restricted memory `confinedState`, PC at `sphincs_verify`.
       ⟨confinedState, label NativeRustcArm.Sphincs.SphincsVerify.entryLabel⟩ := by

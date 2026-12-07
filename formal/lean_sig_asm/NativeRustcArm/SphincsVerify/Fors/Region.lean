@@ -3,7 +3,7 @@ module
 public import NativeRustcArm.SphincsVerify.Fors.TreeC
 
 /-!
-# Region 3, the FORS trees (`b50 .. b84`): `ForsSpec`
+# Region 3, the FORS trees (`b50` to `b84`): `ForsSpec`
 
 `b50` sets the trees' loop up from `AtFors` (`fors_entry`); a tree (`tree_spec`): its head and
 leaf (`tree_s1`, `tree_s2`), its ten nodes (`nodes_spec`), its root stored (`tree_end`); the 24
@@ -66,7 +66,7 @@ theorem fors_entry (hp : Placed code r.k) (hpre : r.Pre) {m : MachineData} (h : 
         simp only [Sym.eval, Env.ofMachine_regs]; rw [h21']; rfl))]
     exact wordBytes_treeW r
 
-/-- **A tree** (`b51 .. b84`): from its head, the next tree's head, or after the 24th, `b85`. -/
+/-- **A tree** (`b51` to `b84`): from its head, the next tree's head, or after the 24th, `b85`. -/
 theorem tree_spec (hp : Placed code r.k) (hc : Callees) (hpre : r.Pre) {c : Nat} {m : MachineData}
     (h : AtTree r c m) :
     Eventually (step1 Host.exe)

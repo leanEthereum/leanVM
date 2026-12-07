@@ -4,12 +4,12 @@ public import NativeRustcX64.SphincsVerify.Parse.LayerGlue
 public import NativeRustcX64.SphincsVerify.Parse.LayerExec
 
 /-!
-# The parse, part 3: the first layer (`b5 .. b13`, x86-64)
+# The parse, part 3: the first layer (`b5` to `b13`, x86-64)
 
 `b5` `memset`s the paths' scratch (`1720`, 288 bytes) and zeroes R15; `b6` copies layer 0's
 big-endian counter (`sigPtr + 4240`, 4 bytes) to `24(%rsp)`; `b7` copies layer 0's chain values
 (`sigPtr + 4244`, 1024 bytes) to `12780`; `b8` `memcpy`s them to `560`; `b9` copies layer 0's path
-(`sigPtr + 5268`, 128 bytes) to `1592` and `memcpy`s the chain values to `2024`; `b10 .. b13`
+(`sigPtr + 5268`, 128 bytes) to `1592` and `memcpy`s the chain values to `2024`; `b10` to `b13`
 `memcpy` them through `3048`, `11368`, `10344`, to `9320`. Result: `LS1` at `b14`.
 -/
 
@@ -66,7 +66,7 @@ theorem low4_sig_counter {m : MachineData} (hpre : r.Pre) (hS : SameOutside r.m0
   refine Low4.load (length_slice (by rw [r.hsig]; omega)) ?_
   simpa [Env.base, regsSig, Run.frameRegs] using sig_slice r hpre hS hoff
 
-/-- **`b5 .. b8`**: paths scratch zeroed, counter 0 spilled at `24`, layer 0 chain values at `560`. -/
+/-- **`b5` to `b8`**: paths scratch zeroed, counter 0 spilled at `24`, layer 0 chain values at `560`. -/
 theorem layer0_a (hp : Placed code r.k) (hpre : r.Pre) (hc : Callees) {m : MachineData}
     (h : OS r 24 m) :
     Eventually (step1 Host.exe) (fun st ↦ st.pc = r.pc b9Offset ∧ r.Frame st.data ∧
@@ -129,7 +129,7 @@ theorem layer0_a (hp : Placed code r.k) (hpre : r.Pre) (hc : Callees) {m : Machi
         regIs_saved hS rfl (regIs_ptr0 r rfl hm₅ (y := .r13) rfl),
         regIs_saved hS rfl (hm₅.regs .r15 _ rfl)⟩⟩
 
-/-- **`b9 .. b13`**: layer 0's path at `1592`, its chain values at `9320`. -/
+/-- **`b9` to `b13`**: layer 0's path at `1592`, its chain values at `9320`. -/
 theorem layer0_b (hp : Placed code r.k) (hpre : r.Pre) (hc : Callees) {m : MachineData}
     (h : r.Frame m ∧ Facts r m.dmem (L0c r) ∧
       BytesAt m.dmem (r.off 560) (slice r.sigB 4244 1024) ∧

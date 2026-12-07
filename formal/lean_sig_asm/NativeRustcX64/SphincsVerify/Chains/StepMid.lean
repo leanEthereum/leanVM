@@ -6,8 +6,8 @@ public import NativeRustcX64.SphincsVerify.Chains.StepTail
 # A chain's step on x86-64, its middle: the clone, the value, the state's copy, the block
 
 From hasher A holding `PK.seed | ADRS` (48 bytes, its state zero) and the chain's value at
-`8296`: `b120 .. b124` clone A into hasher B (`seg_b120`), `b125 .. b130` copy the value into B's
-buffer (`seg_b125`), `b131 .. b135` copy B's zero state back into A (`seg_b131`), `b136`, `b137`
+`8296`: `b120` to `b124` clone A into hasher B (`seg_b120`), `b125` to `b130` copy the value into B's
+buffer (`seg_b125`), `b131` to `b135` copy B's zero state back into A (`seg_b131`), `b136`, `b137`
 zero the block at `2024` (`seg_b136`), `b138` copies B's 64 buffered bytes there (`seg_b138`);
 then `b139`.
 -/
@@ -178,7 +178,7 @@ theorem seg_b131 (hp : Placed Sphincs.SphincsVerify.code r.k) (hc : Callees) (hp
       (copy_slice (c := 0) hc4 (by len_tac) hB0') (kept2 (by omega) (by omega) hB')
       (RegIs.of_saved hS rfl (regIs_label (y := .r15) hm3 rfl)) cont)
 
-/-- **`b125 .. b130`**: the chain's value copied into B's buffer after its 48 bytes; then
+/-- **`b125` to `b130`**: the chain's value copied into B's buffer after its 48 bytes; then
 `b131`. -/
 theorem seg_b125 (hp : Placed Sphincs.SphincsVerify.code r.k) (hc : Callees) (hpre : r.Pre)
     {l : Nat} {x E : List UInt8} (hx : x.length = 64) (hE : E.length ≤ 1024) {i pos : Nat}

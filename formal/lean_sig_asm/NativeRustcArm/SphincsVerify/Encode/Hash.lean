@@ -11,7 +11,7 @@ public import NativeRustc.Sphincs.Digest
 public meta import NativeRustcArm.Code.Sphincs.SphincsVerify
 
 /-!
-# The encoder's digest: `b93 .. b100`
+# The encoder's digest: `b93` to `b100`
 
 From `b93` (hasher A new, the encoder's address at `16960`): hasher A absorbs
 `PK.seed` and the address (`update`, `b93`, `b94`), is cloned into hasher B (`memcpy`, `b95`),
@@ -28,6 +28,7 @@ open NativeRustcArm.Sym
 
 @[expose] public section
 
+-- One declaration at a time, to bound the memory of this module's kernel checks, as the generated modules do (`RustcIngest.Core.sequential`).
 set_option Elab.async false
 
 /-- The start of a block of the hashing: X29 the saved registers, X22 `base + 15936`. -/

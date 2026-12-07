@@ -14,7 +14,7 @@ namespace NativeRustcArm.SphincsVerifyProof.Parse
 
 open NativeRustc NativeRustc.Sphincs NativeRustcArm.Sym NativeRustcArm.Sphincs.SphincsVerify
 
-/-- **The parse's head** (`b0 .. b6`): from the entry, the machine inevitably reaches `b7` with
+/-- **The parse's head** (`b0` to `b6`): from the entry, the machine inevitably reaches `b7` with
 the key, the randomizer and the FORS openings in the frame. -/
 public theorem parseHead_spec [NativeRustcArm.Host] : ParseHeadSpec := by
   intro r hp hc hpre m hm

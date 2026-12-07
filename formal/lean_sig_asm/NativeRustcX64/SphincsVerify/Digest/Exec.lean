@@ -8,7 +8,7 @@ public meta import NativeRustcX64.SphincsVerify.Digest.State
 /-!
 # The digest's and the FORS key's blocks, run by the symbolic executor (x86-64)
 
-The blocks `b43 .. b54`, `b56`, `b57` (the digest, around its bit loop) and `b97 .. b103` (the
+The blocks `b43` to `b54`, `b56`, `b57` (the digest, around its bit loop) and `b97` to `b103` (the
 FORS key) run in the frame (`frameS`: region 0 the frame, RSP its base, region 1 the slots below
 it), from the registers each reads (`run_b<k>`).
 -/
@@ -17,6 +17,7 @@ namespace NativeRustcX64.SphincsVerifyProof.Digest
 
 open NativeRustcX64.Sym NativeRustcX64.Sphincs.SphincsVerify
 
+-- One declaration at a time, to bound the memory of this module's kernel checks, as the generated modules do (`RustcIngest.Core.sequential`).
 set_option Elab.async false
 
 sym_block run_b34 := exec b34 (frameS [])

@@ -4,7 +4,7 @@ public import NativeRustcArm.SphincsVerify.Parse.OpenBasic
 public import NativeRustcArm.SphincsVerify.Parse.OpenExec
 
 /-!
-# The parse, part 2: the openings' loop (`b3 .. b6`)
+# The parse, part 2: the openings' loop (`b3` to `b6`)
 
 Turn `c` (`open_turn`): `b3` copies opening `c`'s path (160 bytes at `r.sigPtr + 32 + 176 c`) to
 the frame's `19008`, `memcpy`s it to `484`; `b4` puts the secret (16 bytes at `r.sigPtr + 16 +

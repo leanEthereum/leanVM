@@ -3,13 +3,13 @@ module
 public import NativeRustcX64.SphincsVerify.Parse.Layer1
 
 /-!
-# The parse, part 5: the third layer (`b22 .. b28`, x86-64)
+# The parse, part 5: the third layer (`b22` to `b28`, x86-64)
 
 `b22` loads layer 2's counter bytes (`sigPtr + 6552`) into R15D; `b23` copies layer 2's chain
 values (`sigPtr + 6556`, 1024 bytes) to `12780`; `b24` `memcpy`s them to `560`; `b25` copies layer
 2's path (`sigPtr + 7580`, 160 bytes) to `1848`, byte-swaps layer 1's counter into `16(%rsp)`,
 loads and byte-swaps layer 0's counter from `24(%rsp)` into R12D, byte-swaps layer 2's counter
-in R15D, and `memcpy`s the chain values to `2024`; `b26 .. b28` `memcpy` them through `3048` and
+in R15D, and `memcpy`s the chain values to `2024`; `b26` to `b28` `memcpy` them through `3048` and
 `11368` to `10344`. Result: `LS3` at `b29`.
 -/
 
@@ -49,7 +49,7 @@ macro "facts_dec3" : tactic => `(tactic| (
 
 variable (r : Run) [Host]
 
-/-- **`b22 .. b24`**: layer 2's counter in R15D, its chain values at `560`. -/
+/-- **`b22` to `b24`**: layer 2's counter in R15D, its chain values at `560`. -/
 theorem layer2_a (hp : Placed code r.k) (hpre : r.Pre) (hc : Callees) {m : MachineData}
     (h : LS2 r m) :
     Eventually (step1 Host.exe) (fun st ↦ st.pc = r.pc b25Offset ∧ r.Frame st.data ∧
@@ -98,7 +98,7 @@ theorem layer2_a (hp : Placed code r.k) (hpre : r.Pre) (hc : Callees) {m : Machi
         low4_saved hS rfl (h15₂.of_eq (hm₃.regs .r15 _ rfl)),
         regIs_saved hS rfl (hm₃.regs .rbp _ rfl)⟩⟩
 
-/-- **`b25 .. b28`**: layer 2's path at `1848`, counters byte-swapped, chain values at `10344`. -/
+/-- **`b25` to `b28`**: layer 2's path at `1848`, counters byte-swapped, chain values at `10344`. -/
 theorem layer2_b (hp : Placed code r.k) (hpre : r.Pre) (hc : Callees) {m : MachineData}
     (h : r.Frame m ∧ Facts r m.dmem (L2 r) ∧
       BytesAt m.dmem (r.off 560) (slice r.sigB 6556 1024) ∧

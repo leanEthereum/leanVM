@@ -49,7 +49,7 @@ theorem seed_at {m : MachineData} (h : r.Inputs m) : BytesAt m.dmem (r.off 448) 
   rw [← List.take_append_drop 16 r.pkBytes] at h1
   exact bytesAt_append_left h1
 
-/-- **`b145` .. `b152` and `memcpy`**: `PK.seed` and the address into hasher A. -/
+/-- **`b145` to `b152` and `memcpy`**: `PK.seed` and the address into hasher A. -/
 theorem nodeB (hp : Placed code r.k) (hc : Callees) (hpre : r.Pre) {l : Nat}
     {e : List (List UInt8)} {z : Nat} {m : MachineData} (h : AtN2 r l e z m) :
     Eventually (step1 Host.exe) (fun st ↦ st.pc = r.pc NativeRustcArm.Sphincs.SphincsVerify.b153Offset ∧ AtN3 r l e z st.data)

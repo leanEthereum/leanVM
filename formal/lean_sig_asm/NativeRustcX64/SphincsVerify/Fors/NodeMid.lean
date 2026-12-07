@@ -6,8 +6,8 @@ public import NativeRustcX64.SphincsVerify.Fors.NodeHead
 # A FORS node, its middle: the absorbs and the clone (x86-64)
 
 From `N1` at `b57` (directive 763): `b57` puts `PK.seed` in hasher A's buffer (its `buf_len` 0 to
-16), `b60`, `b63 .. b65` copy the node's address after it (`memcpy`); `b66`, `b62` (its `buf_len`
-48), `b70` clone A into hasher B (`memcpy`); `b71`, `b74 .. b76` copy the children after B's 48
+16), `b60`, `b63` to `b65` copy the node's address after it (`memcpy`); `b66`, `b62` (its `buf_len`
+48), `b70` clone A into hasher B (`memcpy`); `b71`, `b74` to `b76` copy the children after B's 48
 bytes (`memcpy`); `b77`, `b73` (B's `buf_len` 80), `b81` copy B's zero state into A (`memcpy`):
 `N2` at `b82`, B's buffer holding `PK.seed | ADRS | children` (**`node_mid`**).
 -/
@@ -59,7 +59,7 @@ theorem node_mid (hp : Placed Sphincs.SphincsVerify.code r.k) (hc : Callees) (hp
   have hadl : (r.nodeAdrsOf c z).length = 32 := length_forsNodeAdrs _ _ _ _
   have hchl := r.length_childrenOf hc24 hz
   have hsl := Digest.length_seed r
-  -- b57, b60, b63 .. b65: `PK.seed` into A's buffer, the address's `memcpy`
+  -- b57, b60, b63 to b65: `PK.seed` into A's buffer, the address's `memcpy`
   have hwf := r.frame_wf hpre hK.1.2.2.2 (fun _ ↦ 0) (r.pc NativeRustcX64.Sphincs.SphincsVerify.b66Offset).toBitVec
   have hm := match_litS hpre hK.1 (ret := (r.pc NativeRustcX64.Sphincs.SphincsVerify.b66Offset).toBitVec)
     (k := [(.r12, .ptr 0 2024), (.r14, .label "memcpy")]) ⟨Chains.known_ptr hblock, h14, trivial⟩ (o := 4408) (v := 0)
@@ -144,7 +144,7 @@ theorem node_mid (hp : Placed Sphincs.SphincsVerify.code r.k) (hc : Callees) (hp
   have gB0 := Chains.copy_slice (c := 0) hB₁₀ (by flen) ga0
   have gBsa := Chains.copy_slice (c := 200) hB₁₀ (by rw [List.length_append, hsl, hadl]; omega) gsa
   have gB48 := Chains.copy_slice (c := 336) hB₁₀ (by flen) g48
-  -- b71, b74 .. b76: the children into B's buffer
+  -- b71, b74 to b76: the children into B's buffer
   have hwf₁₀ := r.frame_wf hpre hK₁₀.1.2.2.2 (fun _ ↦ 0) (r.pc NativeRustcX64.Sphincs.SphincsVerify.b77Offset).toBitVec
   have hm₁₀ := match_litS hpre hK₁₀.1 (ret := (r.pc NativeRustcX64.Sphincs.SphincsVerify.b77Offset).toBitVec)
     (k := [(.r14, .label "memcpy")]) ⟨h14, trivial⟩ gB48

@@ -7,7 +7,7 @@ public meta import NativeRustcArm.Code.Sphincs.SphincsVerify
 /-!
 # The digest's and the FORS key's blocks, run by the symbolic executor
 
-The blocks `b36 .. b47`, `b49` (the digest, before and after its bit loop) and `b85 .. b91` (the
+The blocks `b36` to `b47`, `b49` (the digest, before and after its bit loop) and `b85` to `b91` (the
 FORS key) run in the frame (region 0, SP its base, X29 the saved registers, `frameS`), from the
 registers each reads (`run_b<k>`). The bit loop `b48` (`.LSphincsVerify_11`) runs in its own
 regions (`s48`): region 0 the 64 bytes of `h_msg` it reads at X19 (by the bit index X8, each of
@@ -36,6 +36,7 @@ def s48 : SState :=
 
 end
 
+-- One declaration at a time, to bound the memory of this module's kernel checks, as the generated modules do (`RustcIngest.Core.sequential`).
 set_option Elab.async false
 
 sym_block run_b36 := exec b36 (frameS [])

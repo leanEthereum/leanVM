@@ -27,6 +27,7 @@ def sAfterCall : SState := init [(16, true)] (.ptr 0 0)
 
 end
 
+-- One declaration at a time, to bound the memory of this module's kernel checks, as the generated modules do (`RustcIngest.Core.sequential`).
 set_option Elab.async false
 
 sym_block bool_b0 := exec Bool.b0 sCall

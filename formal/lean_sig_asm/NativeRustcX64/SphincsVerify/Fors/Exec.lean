@@ -98,6 +98,7 @@ def s91 : SState := frameS [(.r13, .lit 80), (.r12, .ptr 0 2024), (.r15, .ptr 0 
 
 end
 
+-- One declaration at a time, to bound the memory of this module's kernel checks, as the generated modules do (`RustcIngest.Core.sequential`).
 set_option Elab.async false
 
 sym_block run_b49 := exec b49 s58

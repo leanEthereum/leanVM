@@ -49,20 +49,20 @@ of the three (`sphincsStack`). Offsets from `base`:
 
 ## The regions
 
-1. **Parse** `b0 .. b35`: prologue and stack probe loop (`b1`, 5 turns); `b2` copies `pk` to `448`
-   and `R` to `20048`, keeps `sig` in X19 and `msg` in X21; `from_bytes` openings loop `b3 .. b6`
+1. **Parse** `b0` to `b35`: prologue and stack probe loop (`b1`, 5 turns); `b2` copies `pk` to `448`
+   and `R` to `20048`, keeps `sig` in X19 and `msg` in X21; `from_bytes` openings loop `b3` to `b6`
    (24 openings, three `memcpy`s each), `memset` of the paths (`b7`), per layer a 1024-byte copy
    loop (`b9`, `b17`, `b25`) and five 1024-byte `memcpy`s, then the parsed signature assembled at
-   `484` (`b31 .. b35`). Exit: `AtHMsg` at `b36`.
-2. **Digest** `b36 .. b49`: `h_msg` (using `X21 = msgPtr` for the message); `digest_fields` loop
+   `484` (`b31` to `b35`). Exit: `AtHMsg` at `b36`.
+2. **Digest** `b36` to `b49`: `h_msg` (using `X21 = msgPtr` for the message); `digest_fields` loop
    `b48` and index `b49`. Exit: `AtFors` at `b50`.
-3. **FORS** `b50 .. b84`: 24 trees, 10 nodes each. Exit: `AtForsKey` at `b85`.
-4. **FORS key** `b85 .. b91`: `th` of the roots; `signed` at `20032`. Exit: `AtLayer 0` at `b92`.
-5. **Layer** `l` (`b92 .. b172`):
-   - **Encode** `b92 .. b103`, `b178`: Exit `AtChains l x` at `b105` or `Done false`.
-   - **Chains** `b104 .. b133`: Exit `AtWotsPk l ends` at `b134`.
-   - **Tree** `b134 .. b173`: Exit `AtLayer (l + 1)` at `b92` or `Done`.
-6. **Panics** `b174 .. b177`, `b180 .. b183`: `slice_index_fail`, unreachable.
+3. **FORS** `b50` to `b84`: 24 trees, 10 nodes each. Exit: `AtForsKey` at `b85`.
+4. **FORS key** `b85` to `b91`: `th` of the roots; `signed` at `20032`. Exit: `AtLayer 0` at `b92`.
+5. **Layer** `l` (`b92` to `b172`):
+   - **Encode** `b92` to `b103`, `b178`: Exit `AtChains l x` at `b105` or `Done false`.
+   - **Chains** `b104` to `b133`: Exit `AtWotsPk l ends` at `b134`.
+   - **Tree** `b134` to `b173`: Exit `AtLayer (l + 1)` at `b92` or `Done`.
+6. **Panics** `b174` to `b177`, `b180` to `b183`: `slice_index_fail`, unreachable.
 -/
 
 namespace NativeRustcArm.SphincsVerifyProof

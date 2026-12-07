@@ -3,7 +3,7 @@ module
 public import NativeRustcX64.SphincsVerify.Parse.Layer2
 
 /-!
-# The parse, part 6: the parsed signature assembled (`b29 .. b33`, x86-64)
+# The parse, part 6: the parsed signature assembled (`b29` to `b33`, x86-64)
 
 `b29` copies the randomizer (`sigPtr + 0`, 16 bytes) to `17420` (R13 its address) and `memcpy`s
 the openings (`4072`) to `12780`; `b30` stores layer 0's chain address (`17436`) at `184` and
@@ -78,7 +78,7 @@ theorem mem_A1 (r : Run) : (4072, 4224, opens r) ∈ L3 r := by simp [L3, L2p, L
 
 variable (r : Run) [Host]
 
-/-- **`b29 .. b33`**: the parsed signature assembled. -/
+/-- **`b29` to `b33`**: the parsed signature assembled. -/
 theorem assemble_spec (hp : Placed code r.k) (hpre : r.Pre) (hc : Callees) {m : MachineData}
     (h : LS3 r m) :
     Eventually (step1 Host.exe) (fun st ↦ st.pc = r.pc b34Offset ∧ r.Frame st.data ∧

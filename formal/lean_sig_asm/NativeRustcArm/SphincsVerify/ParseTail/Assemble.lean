@@ -3,7 +3,7 @@ module
 public import NativeRustcArm.SphincsVerify.ParseTail.Layer2
 
 /-!
-# The parse's tail: the parsed signature assembled at `484` (`b31 .. b35`)
+# The parse's tail: the parsed signature assembled at `484` (`b31` to `b35`)
 
 `b31` stores the randomizer at `5124` and copies the FORS openings to `484` (X26 `4640`, X22
 `4224`); `b32` stores the first layer's address at `408` and copies layer 0's chain values to
@@ -17,6 +17,7 @@ namespace NativeRustcArm.SphincsVerifyProof.ParseTail
 open NativeRustc NativeRustc.Sphincs NativeRustcArm.Sym NativeRustcArm.Sphincs.SphincsVerify
   LeanVM.Protocol.KeccakHash
 
+-- One declaration at a time, to bound the memory of this module's kernel checks, as the generated modules do (`RustcIngest.Core.sequential`).
 set_option Elab.async false
 
 @[expose] public section
@@ -144,7 +145,7 @@ theorem s35 : Seg r b35Offset (fun m ↦ Facts r m (L35 r) (K32 r)) b36Offset
     (by simp only [L35, L32, L31, L24, L16]; facts_side) (by simp only [K32]; facts_side)
     (bs := pathsRaw r) (by simp [pathsRaw])
 
-/-- **The parsed signature assembled**, `b31 .. b35`. -/
+/-- **The parsed signature assembled**, `b31` to `b35`. -/
 theorem assemble : Seg r b31Offset (fun m ↦ Facts r m (L31 r) (K28 r)) b36Offset
     (fun m ↦ Facts r m (L36 r) (K32 r)) :=
   ((((s31 r hp hc hpre).trans (s32 r hp hc hpre)).trans (s33 r hp hc hpre)).trans

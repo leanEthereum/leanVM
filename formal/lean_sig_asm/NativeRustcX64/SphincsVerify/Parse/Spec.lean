@@ -53,7 +53,7 @@ theorem atHMsg_of (r : Run) [Labels] {m : MachineData} (hF : r.Frame m) (hL : Fa
     h13, g (o := 8) (n := 8) (by simp [A5, A4, A3, A2, A1, L3, L2p, L2, L1, L0c, L0, base3]),
     g (o := 184) (n := 8) (by simp [A5, A4, A3, A2]), hbp⟩
 
-/-- **The parse** (`b0 .. b33`): from the entry, `AtHMsg` at `b34`. -/
+/-- **The parse** (`b0` to `b33`): from the entry, `AtHMsg` at `b34`. -/
 theorem parse_spec [Host] : ParseSpec := by
   intro r hp hc hpre m hm
   subst hm

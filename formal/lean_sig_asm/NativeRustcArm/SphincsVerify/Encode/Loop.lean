@@ -23,6 +23,7 @@ open NativeRustc NativeRustc.Sphincs NativeRustcArm.Sym
 
 @[expose] public section
 
+-- One declaration at a time, to bound the memory of this module's kernel checks, as the generated modules do (`RustcIngest.Core.sequential`).
 set_option Elab.async false
 
 /-- The digit at bit `s` of `X9 · 2⁶⁴ + X10` as the loop computes it. -/

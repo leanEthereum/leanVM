@@ -9,7 +9,7 @@ public import NativeRustcArm.SphincsVerify.Rev
 /-!
 # The parse's tail: what its blocks share
 
-The tail (`b7 .. b35`) runs each straight block from `fs known`: region 0 the frame (`21616`),
+The tail (`b7` to `b35`) runs each straight block from `fs known`: region 0 the frame (`21616`),
 region 1 the raw signature buffer (`r.sigPtr`, `7740`), SP region 0's base, X29 the saved
 registers' address (`21520`), the `known` registers. A block ending in `bl memcpy`
 (`block_memcpy`), `bl memset` (`block_memset`) or falling through (`block_fall`) is the block's

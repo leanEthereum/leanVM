@@ -3,10 +3,10 @@ module
 public import NativeRustcArm.SphincsVerify.Fors.Node1
 
 /-!
-# A FORS node, part 2: the prefix and the clone (`b59 .. b70`)
+# A FORS node, part 2: the prefix and the clone (`b59` to `b70`)
 
 From `N1`: `PK.seed` buffered in hasher A (`b59`, the buffer not full), the address by the
-inlined `update` loop (`b62 .. b66`, one turn: `memcpy` of its 32 bytes, the slice checks
+inlined `update` loop (`b62` to `b66`, one turn: `memcpy` of its 32 bytes, the slice checks
 passing), `N2` at `b67`; the loop's end (`b67`, `b63`) and the clone into hasher B (`b70`,
 `memcpy` of 344 bytes), `N3` at `b71`.
 -/
@@ -85,7 +85,7 @@ theorem wordBytes_zero : wordBytes (0 : Nat).toUInt64 = List.replicate 8 0 := rf
 
 variable [Host]
 
-/-- **The prefix** (`b59 .. b66` and `memcpy`): from `N1`, `N2` at `b67`. -/
+/-- **The prefix** (`b59` to `b66` and `memcpy`): from `N1`, `N2` at `b67`. -/
 theorem node_s2 (hp : Placed code r.k) (hc : Callees) (hpre : r.Pre) {c z : Nat} {m : MachineData}
     (h : N1 r c z m) :
     Eventually (step1 Host.exe) (fun st ↦ st.pc = r.pc NativeRustcArm.Sphincs.SphincsVerify.b67Offset ∧ N2 r c z st.data) ⟨m, r.pc NativeRustcArm.Sphincs.SphincsVerify.b59Offset⟩ := by

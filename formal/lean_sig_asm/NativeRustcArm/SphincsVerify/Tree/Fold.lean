@@ -8,7 +8,7 @@ public import NativeRustcArm.SphincsVerify.Compose
 # The fold
 
 A node (`node`: `nodeA` .. `nodeH`), the loop over the heights (`fold`, by `Sym.loop` on the
-heights left), its entry from the one-time leaf's hash (`b140` .. `b143`: the path's slice
+heights left), its entry from the one-time leaf's hash (`b140` to `b143`: the path's slice
 checks, the loop's registers; `entry`), and the region from layer `l`'s chain ends to the fold's
 end (`toFold`).
 -/

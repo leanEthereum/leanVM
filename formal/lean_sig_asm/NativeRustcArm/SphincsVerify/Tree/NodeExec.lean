@@ -6,7 +6,7 @@ public meta import NativeRustcArm.SphincsVerify.Tree.Exec
 /-!
 # The fold's node, run by the symbolic executor
 
-A node of the fold (`b144` .. `b169`) between its calls, each stretch from a fresh state of the
+A node of the fold (`b144` to `b169`) between its calls, each stretch from a fresh state of the
 frame with the kept registers (`keptRegs`): the loop head `b144` (`nodeS p`, spill `432` the
 layer's path from node `p`, X24 the height, below 10), then after each call (`postS`):
 `b145 b148 b150 b151 b152` (`PK.seed` and the address into hasher A), `b153 b149 b156` (the clone),
@@ -46,6 +46,7 @@ def s8 : SState := postS []
 
 end
 
+-- One declaration at a time, to bound the memory of this module's kernel checks, as the generated modules do (`RustcIngest.Core.sequential`).
 set_option Elab.async false
 
 sym_block run_b144_0 := exec b144 (nodeS 0)

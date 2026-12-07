@@ -3,7 +3,7 @@ module
 public import NativeRustcArm.SphincsVerify.Fors.TreeA
 
 /-!
-# A FORS tree's leaf, part 2: the leaf's `th` with calls (`b52 .. b57`)
+# A FORS tree's leaf, part 2: the leaf's `th` with calls (`b52` to `b57`)
 
 From `T1`: `update` of hasher A with `PK.seed` (`b52`) and the leaf's address (`b53`), the clone
 into hasher B (`b54`), `update` of B with the tree's secret (`b55`, the opening spilled at `432`),
@@ -78,7 +78,7 @@ theorem holds_zero {d : DataMem} {a : BitVec 64} (h : BytesAt d a (List.replicat
 
 variable [Host]
 
-/-- **The leaf's `th`** (`b52 .. b57`): from `T1`, the first node's head. -/
+/-- **The leaf's `th`** (`b52` to `b57`): from `T1`, the first node's head. -/
 theorem tree_s2 (hp : Placed code r.k) (hc : Callees) (hpre : r.Pre) {c : Nat} {m : MachineData}
     (h : T1 r c m) :
     Eventually (step1 Host.exe) (fun st ↦ st.pc = r.pc NativeRustcArm.Sphincs.SphincsVerify.b58Offset ∧ AtNode r c 0 st.data) ⟨m, r.pc NativeRustcArm.Sphincs.SphincsVerify.b52Offset⟩ := by

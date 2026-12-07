@@ -4,12 +4,12 @@ public import NativeRustcArm.SphincsVerify.Digest.Absorb
 public import NativeRustcArm.SphincsVerify.Digest.Loop
 
 /-!
-# `h_msg`'s two calls: `b41 .. b47`
+# `h_msg`'s two calls: `b41` to `b47`
 
 The hasher at `19008` (`hInput r` absorbed) is cloned to `8640` (`memcpy`), the clone updated
-with `BE32(0)` (stored at `15936`) and finalized to `17984` (`b41 .. b43`, `hash0_spec`); the
+with `BE32(0)` (stored at `15936`) and finalized to `17984` (`b41` to `b43`, `hash0_spec`); the
 digest copied to `16960`, the clone made again, updated with `BE32(1)` and finalized
-(`b44 .. b46`, `hash1_spec`); the second digest copied to `16992`, the loop's registers set
+(`b44` to `b46`, `hash1_spec`); the second digest copied to `16992`, the loop's registers set
 (`b47`, `hMsg_spec`): `h_msg`'s 64 bytes at `16960` (`hMsgBytes`), the loop's first turn.
 -/
 
@@ -96,7 +96,7 @@ theorem bytesAt_lit4 [Labels] {r : Run} {m m₁ : MachineData} {S : SState}
 
 variable [NativeRustcArm.Host]
 
-/-- **`h_msg`'s first call** (`b41 .. b43`). -/
+/-- **`h_msg`'s first call** (`b41` to `b43`). -/
 theorem hash0_spec (r : Run) (hp : Placed Sphincs.SphincsVerify.code r.k) (hc : Callees)
     (hpre : r.Pre) {m : MachineData} (hA : Absorbed r m) :
     Eventually (step1 NativeRustcArm.Host.exe) (fun st ↦ st.pc = r.pc NativeRustcArm.Sphincs.SphincsVerify.b44Offset ∧ Hashed0 r st.data)
@@ -129,7 +129,7 @@ theorem hash0_spec (r : Run) (hp : Placed Sphincs.SphincsVerify.code r.k) (hc : 
   · exact regIs_of_saved hS₆ rfl (regIs_keep hm₅ rfl g19)
   · exact (gB.keepB hkb₅ (by decide) rfl).keepC hkc₆ (by decide) (by decide)
 
-/-- **`h_msg`'s second call** (`b44 .. b46`). -/
+/-- **`h_msg`'s second call** (`b44` to `b46`). -/
 theorem hash1_spec (r : Run) (hp : Placed Sphincs.SphincsVerify.code r.k) (hc : Callees)
     (hpre : r.Pre) {m : MachineData} (hH : Hashed0 r m) :
     Eventually (step1 NativeRustcArm.Host.exe) (fun st ↦ st.pc = r.pc NativeRustcArm.Sphincs.SphincsVerify.b47Offset ∧ Hashed1 r st.data)

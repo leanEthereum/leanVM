@@ -4,7 +4,7 @@ public import NativeRustcArm.SphincsVerify.Parse.OpenBasic
 public meta import NativeRustcArm.Code.Sphincs.SphincsVerify
 
 /-!
-# The parse, part 1: the prologue and initial copies (`b0 .. b2`)
+# The parse, part 1: the prologue and initial copies (`b0` to `b2`)
 
 `b0` saves X29, X30, X28 ... X19 at `SP₀ - 96` and points X29 there; the probe loop `b1` lowers SP
 a page at a time (5 turns, region 0 the 16 bytes at the new SP); `b2` allocates the last 1040
@@ -48,6 +48,7 @@ def Probe (r : Run) (t : Nat) (m : MachineData) : Prop :=
 
 end
 
+-- One declaration at a time, to bound the memory of this module's kernel checks, as the generated modules do (`RustcIngest.Core.sequential`).
 set_option Elab.async false
 
 sym_block run_b0 := exec b0 entryS

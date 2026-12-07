@@ -4,7 +4,7 @@ public import NativeRustcX64.SphincsVerify.Fors.Leaf
 public import NativeRustcX64.SphincsVerify.Fors.TreeEnd
 
 /-!
-# Region 3 on x86-64, the FORS trees (`b49 .. b87`): `ForsSpec`
+# Region 3 on x86-64, the FORS trees (`b49` to `b87`): `ForsSpec`
 
 From `AtFors` the first tree's head (`atTree_zero`); a tree (`tree_spec`): its head and leaf
 (`tree_head`), its ten nodes (`nodes_spec`: `node_head`, `node_mid`, `node_tail`), its root

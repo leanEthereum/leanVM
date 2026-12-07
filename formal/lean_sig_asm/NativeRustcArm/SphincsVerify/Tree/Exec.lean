@@ -9,7 +9,7 @@ public meta import NativeRustcArm.Code.Sphincs.SphincsVerify
 
 Each run starts from a fresh state of the frame (region 0, SP its base, X29 the saved registers'
 address) with the registers the region keeps known: `wotsS` for the one-time leaf's `th` with
-calls (`b134` .. `b139`, each ending in a call) and the path's checks (`b140` .. `b143`, run in
+calls (`b134` to `b139`, each ending in a call) and the path's checks (`b140` to `b143`, run in
 one environment: `after ds S` is the state `exec ds S` ends in).
 -/
 
@@ -41,6 +41,7 @@ def wotsS : SState := init [(21616, true)] (.ptr 0 0) keptRegs
 
 end
 
+-- One declaration at a time, to bound the memory of this module's kernel checks, as the generated modules do (`RustcIngest.Core.sequential`).
 set_option Elab.async false
 
 sym_block run_b134 := exec b134 wotsS

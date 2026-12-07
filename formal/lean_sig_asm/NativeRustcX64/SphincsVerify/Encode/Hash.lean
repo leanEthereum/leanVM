@@ -12,7 +12,7 @@ meta import NativeRustcX64.Code.Sphincs.SphincsVerify.Part2
 meta import NativeRustcX64.SphincsVerify.Frame
 
 /-!
-# The encoder's digest: `b96 .. b103`
+# The encoder's digest: `b96` to `b103`
 
 From `b96` (hasher A new, the encoder's address at `2024`): hasher A absorbs
 `PK.seed` and the address (`update`, `b96`, `b97`), is cloned into hasher B (`memcpy`, `b98`),
@@ -29,6 +29,7 @@ open NativeRustcX64.Sym
 
 @[expose] public section
 
+-- One declaration at a time, to bound the memory of this module's kernel checks, as the generated modules do (`RustcIngest.Core.sequential`).
 set_option Elab.async false
 
 /-- The start of a block of the hashing: RSP the frame's base. -/

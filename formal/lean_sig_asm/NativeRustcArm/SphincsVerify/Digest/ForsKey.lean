@@ -124,7 +124,7 @@ theorem bytesAt_cat {r : Run} {d : DataMem} {o k o' : Nat} {xs ys : List UInt8}
 
 variable [NativeRustcArm.Host]
 
-/-- **The FORS key's hasher absorbs `PK.seed | ADRS`** (`b85 .. b87`). -/
+/-- **The FORS key's hasher absorbs `PK.seed | ADRS`** (`b85` to `b87`). -/
 theorem forsKey0_spec (r : Run) (hp : Placed Sphincs.SphincsVerify.code r.k) (hc : Callees)
     (hpre : r.Pre) {m : MachineData} (hA : r.AtForsKey m) :
     Eventually (step1 NativeRustcArm.Host.exe) (fun st ↦ st.pc = r.pc NativeRustcArm.Sphincs.SphincsVerify.b88Offset ∧ FK0 r st.data)
@@ -178,7 +178,7 @@ theorem forsKey0_spec (r : Run) (hp : Placed Sphincs.SphincsVerify.code r.k) (hc
   · exact hkc₆ 20064 _ (by omega) (by omega) (hkb₅ 20064 _ (by omega) (by rw [hRl]; rfl) gR)
   · exact hkc₆ 400 _ (by omega) (by omega) (hkb₅ 400 _ (by omega) (by rw [hw]; rfl) g400)
 
-/-- **The roots absorbed, the FORS key's digest** (`b88 .. b90`). -/
+/-- **The roots absorbed, the FORS key's digest** (`b88` to `b90`). -/
 theorem forsKey1_spec (r : Run) (hp : Placed Sphincs.SphincsVerify.code r.k) (hc : Callees)
     (hpre : r.Pre) {m : MachineData} (hA : FK0 r m) :
     Eventually (step1 NativeRustcArm.Host.exe) (fun st ↦ st.pc = r.pc NativeRustcArm.Sphincs.SphincsVerify.b91Offset ∧ FK1 r st.data)
