@@ -14,7 +14,12 @@ Each function meets its contract (`Spec entry Pre Post`) wherever its code is pl
 | `Hasher::update` | `Hasher.Update.update_spec` | `Hasher.Update.update_spec` |
 | `Hasher::finalize` | `Hasher.Finalize.finalize_spec` | `Hasher.Finalize.finalize_spec` |
 
-`update_spec` takes the contracts of `memcpy` and `keccak_f` as hypotheses, and `finalize_spec` takes those and, on x86-64, the contract of `memset`.
+`update_spec` takes the contracts of `memcpy` and `keccak_f` as hypotheses, and `finalize_spec` takes those and, on x86-64, the contract of `memset`. `callees` (`Callees.lean`) closes them: from the five `Placed` facts alone, it gives `Callees`, the five contracts each at its function's entry.
+
+- `Common.rc_data` (`Rodata.lean`): the table at `roundConstantsLabel` in the data of the shared functions' program (`Common.rodata`, ingested from rustc's assembly) is Keccak's round constants (`rcBytes`), checked by the kernel. `RcAt.of_table` derives `RcAt` from that table (`rcTable`) at its label, so a loader that places rustc's data meets it.
+- `Common.<Fn>.code_noZmmsDf` (x86-64): no shared function writes the vector registers or the direction flag, which the contracts do not mention; `Eventually.lift_stripZmmsDf` (`Elf.X64.Frame`) turns this into their preservation.
+
+The root modules `NativeRustcX64.lean` and `NativeRustcArm.lean` pin the axioms of `callees`, `Common.rc_data` and `RcAt.of_table` to Lean's standard ones.
 
 ## What a caller establishes
 

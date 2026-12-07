@@ -309,6 +309,8 @@ lean_sig_asm() {
   step "lean_sig_asm: the ingestion wrappers and the assembly's faithfulness"
   lean_sig_asm/rustc/ingest/wrappers.sh --check || fail "lean_sig_asm: a generated wrapper is stale (wrappers.sh)"
   lean_sig_asm/rustc/ingest/faithful.sh || fail "lean_sig_asm: an ingested program is not rustc's (faithful.sh)"
+  axioms lean_sig_asm NativeRustcX64 NativeRustcX64.callees NativeRustcX64.Common.rc_data NativeRustcX64.RcAt.of_table
+  axioms lean_sig_asm NativeRustcArm NativeRustcArm.callees NativeRustcArm.Common.rc_data NativeRustcArm.RcAt.of_table
   if wants elf; then replay elf lean_sig_asm; else replay lean_sig_asm; fi
 }
 

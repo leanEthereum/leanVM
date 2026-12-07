@@ -9,3 +9,25 @@ public import NativeRustcX64.Hasher.Finalize
 public import NativeRustcX64.InlineTh.Model
 public import NativeRustcX64.InlineTh.Final
 public import NativeRustcX64.Sym.Test.Keccak
+public import NativeRustcX64.Rodata
+public import NativeRustcX64.Callees
+
+/-!
+# rustc's machine code for the shared functions (x86-64)
+
+The five shared functions meet their contracts wherever they are placed (`callees`), and the round
+constants in rustc's data are Keccak's (`Common.rc_data`, `RcAt.of_table`). Their axioms are pinned
+below.
+-/
+
+/-- info: 'NativeRustcX64.callees' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms NativeRustcX64.callees
+
+/-- info: 'NativeRustcX64.Common.rc_data' depends on axioms: [propext] -/
+#guard_msgs (whitespace := lax) in
+#print axioms NativeRustcX64.Common.rc_data
+
+/-- info: 'NativeRustcX64.RcAt.of_table' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms NativeRustcX64.RcAt.of_table
