@@ -117,7 +117,7 @@ pub fn key_gen(key_seed: &SecretKey) -> (LeanXmssExpandedSecretKey, LeanXmssPubl
 /// # Panics
 ///
 /// When `leaf_index` is outside a pruned key's range. When none of the `2^32` randomizer trials
-/// gives a codeword, with probability below `exp(-2^14)` (`doc/lean_xmss`, "Signing cost"):
+/// gives a codeword, with probability below `exp(-2^15)` (`doc/lean_xmss`, "Signing cost"):
 /// impossible in practice.
 #[cfg(feature = "std")]
 pub fn sign(sk: &LeanXmssExpandedSecretKey, message: &Message, leaf_index: LeafIndex) -> LeanXmssSignature {
@@ -277,8 +277,9 @@ mod tests {
     /// A known answer of the specification's key, byte for byte: the signature verifies, and the public parameter
     /// and the one-time signature are the seed's.
     ///
-    /// The fixture's tree was built once, in parallel, from this crate's code, and its root a second time by another
-    /// driver of the same code. No test rebuilds the root, which hashes all `2^32` one-time keys.
+    /// The fixture's tree was built once, in parallel, from this crate's code, and five of its nodes at
+    /// [`CACHED_LEVEL`] a second time, one key at a time. An independent implementation of the specification accepts
+    /// its signature. No test rebuilds the root, which hashes all `2^32` one-time keys.
     #[test]
     fn known_answer_verifies() {
         let (key_seed, message, pk, signature) = known_answer();
@@ -296,8 +297,8 @@ mod tests {
     fn full_tree_over_a_made_up_level() {
         let (key_seed, message, pk, signature) = known_answer();
         let (pp, e) = (&pk.public_param, signature.leaf_index);
-        let mut level: Vec<Digest> = (0..1u128 << (LOG_LIFETIME - CACHED_LEVEL))
-            .map(u128::to_le_bytes)
+        let mut level: Vec<Digest> = (0..1u32 << (LOG_LIFETIME - CACHED_LEVEL))
+            .map(|j| core::array::from_fn(|k| j.to_le_bytes().get(k).copied().unwrap_or(0)))
             .collect();
         let leaf = wots_leaf(pp, e, &message, &signature.randomizer, &signature.chain_values).unwrap();
         let node = |level, j, children: &[Digest; 2]| node(pp, level, j as u32, children);

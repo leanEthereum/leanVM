@@ -35,10 +35,9 @@ pub enum OutputClaims<'a> {
 
 // Decoding is canonical: it rejects any other flag and trailing bytes. Order is kept, sorted or not.
 
-const _: () = assert!(lean_xmss::PUB_KEY_SIZE == 32 && lean_sphincs::PUB_KEY_SIZE == 32);
 const _: () = assert!(lean_xmss::MESSAGE_LEN == 32 && lean_sphincs::MESSAGE_LEN == 32);
 
-fn encode_claims<K>(out: &mut Vec<u8>, claims: &[(K, [u8; 32])], pk_bytes: impl Fn(&K) -> [u8; 32]) {
+fn encode_claims<K, const P: usize>(out: &mut Vec<u8>, claims: &[(K, [u8; 32])], pk_bytes: impl Fn(&K) -> [u8; P]) {
     out.extend((claims.len() as u64).to_le_bytes());
     for (pk, message) in claims {
         out.extend(pk_bytes(pk));
@@ -47,13 +46,19 @@ fn encode_claims<K>(out: &mut Vec<u8>, claims: &[(K, [u8; 32])], pk_bytes: impl 
 }
 
 /// Reads a count and that many `(pubkey, message)` pairs off the front of `bytes`. A forged count allocates nothing.
-fn decode_claims<K>(bytes: &mut &[u8], pk: impl Fn(&[u8; 32]) -> K) -> Option<Vec<(K, [u8; 32])>> {
+fn decode_claims<K, const P: usize>(bytes: &mut &[u8], pk: impl Fn(&[u8; P]) -> K) -> Option<Vec<(K, [u8; 32])>> {
     let (count, rest) = bytes.split_first_chunk::<8>()?;
     let count = usize::try_from(u64::from_le_bytes(*count)).ok()?;
-    let (pairs, rest) = rest.split_at_checked(count.checked_mul(64)?)?;
+    let (pairs, rest) = rest.split_at_checked(count.checked_mul(P + 32)?)?;
     *bytes = rest;
-    let pairs = pairs.as_chunks::<32>().0.as_chunks::<2>().0;
-    Some(pairs.iter().map(|[key, message]| (pk(key), *message)).collect())
+    let pairs = pairs
+        .chunks_exact(P + 32)
+        .map(|pair| pair.split_first_chunk::<P>().unwrap());
+    Some(
+        pairs
+            .map(|(key, message)| (pk(key), message.try_into().unwrap()))
+            .collect(),
+    )
 }
 
 impl AggregateClaims {
@@ -64,7 +69,8 @@ impl AggregateClaims {
     }
 
     /// Encode claims, which [`Self::from_bytes`] reads back: for leanXMSS, then leanSPHINCS, a little-endian `u64`
-    /// count and that many 32-byte pubkey, 32-byte message pairs; then `0`, or `1` and the 32-byte DA root.
+    /// count and that many pubkey ([`lean_xmss::PUB_KEY_SIZE`] or [`lean_sphincs::PUB_KEY_SIZE`] bytes), 32-byte
+    /// message pairs; then `0`, or `1` and the 32-byte DA root.
     pub fn to_bytes(&self) -> Vec<u8> {
         let mut out = Vec::new();
         encode_claims(&mut out, &self.lean_xmss, LeanXmssPublicKey::to_bytes);
@@ -103,18 +109,22 @@ mod tests {
     #[test]
     fn bytes_round_trip_and_decode_canonically() {
         let claims = AggregateClaims {
-            lean_xmss: vec![(LeanXmssPublicKey::from_bytes(&[1; 32]), [2; 32])],
-            lean_sphincs: vec![(LeanSphincsPublicKey::from_bytes(&[3; 32]), [4; 32])],
+            lean_xmss: vec![(LeanXmssPublicKey::from_bytes(&[1; lean_xmss::PUB_KEY_SIZE]), [2; 32])],
+            lean_sphincs: vec![(
+                LeanSphincsPublicKey::from_bytes(&[3; lean_sphincs::PUB_KEY_SIZE]),
+                [4; 32],
+            )],
             da_commitment: Some([5; 32]),
         };
         let bytes = claims.to_bytes();
-        assert_eq!(bytes.len(), 2 * (8 + 64) + 1 + 32);
+        let lists = 2 * (8 + 32) + lean_xmss::PUB_KEY_SIZE + lean_sphincs::PUB_KEY_SIZE;
+        assert_eq!(bytes.len(), lists + 1 + 32);
         let decoded = AggregateClaims::from_bytes(&bytes).unwrap();
         assert_eq!(decoded.to_bytes(), bytes);
         assert!(AggregateClaims::from_bytes(&bytes[..bytes.len() - 1]).is_none());
         assert!(AggregateClaims::from_bytes(&[bytes.as_slice(), &[0]].concat()).is_none());
         let mut flag = bytes;
-        flag[2 * (8 + 64)] = 2;
+        flag[lists] = 2;
         assert!(AggregateClaims::from_bytes(&flag).is_none());
     }
 }

@@ -42,7 +42,8 @@ fn signatures_verify_and_tampered_ones_do_not() {
 }
 
 /// A known answer, byte for byte: the key whose `SK.seed` is `S[i] = 37 i + 11`
-/// and its signature of `m[i] = 7 i + 3`.
+/// and its signature of `m[i] = 7 i + 3`, as an independent implementation of
+/// `doc/lean_sphincs/main.tex` computes them.
 #[test]
 fn known_answer() {
     let mut lines = include_str!("known_answer.hex").lines();

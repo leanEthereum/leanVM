@@ -1,14 +1,14 @@
 //! leanSPHINCS over Keccak-256: the stateless scheme specified in
 //! `doc/lean_sphincs/main.tex`, SLH-DSA (FIPS 205) with WOTS+C as its one-time
 //! signature and a hypertree of layers of different heights. A message digest
-//! picks a FORS instance, and one leaf in each of its 24 trees. The FORS
+//! picks a FORS instance, and one leaf in each of its 28 trees. The FORS
 //! signature signs the message, and a hypertree of three layers of WOTS+C keys,
 //! of heights 8, 8 and 10 from the bottom, signs the FORS public key up to the
-//! public key. A public key is 32 bytes, a signature 7740, and a verification 515
+//! public key. A public key is 36 bytes, a signature 9930, and a verification 596
 //! permutations.
 //!
 //! The hashes follow FIPS 205's SHAKE instances, Keccak-256 standing in for
-//! SHAKE256 and its output truncated to `n = 16` bytes: `F`, `H`, `T_l` and `PRF`
+//! SHAKE256 and its output truncated to `n = 18` bytes: `F`, `H`, `T_l` and `PRF`
 //! hash `PK.seed | ADRS | M` with the 32-byte address of FIPS 205 §4.2, and
 //! `PRF_msg` hashes `SK.prf | opt_rand | M'`, `M'` being pure SLH-DSA's framing of
 //! the message under a fixed context. `H_msg`, which needs more bytes than one call
@@ -45,7 +45,7 @@ pub use scheme::{key_gen, sign};
 use keccak256::permutations;
 
 /// You should never sign more than 2^[`LOG_LIFETIME`] different messages, in order to keep
-/// 127 bits of SUF security in the ROM.
+/// 143 bits of SUF security in the ROM.
 pub const LOG_LIFETIME: usize = 30;
 
 /// number of bytes in a secret key
@@ -84,7 +84,7 @@ pub mod internals {
     use crate::{LeanSphincsPublicKey, LeanSphincsSignature};
 
     /// `n`: the security parameter, the length of every hash value, `PK.seed` and node.
-    pub const N: usize = 16;
+    pub const N: usize = 18;
     pub type Digest = [u8; N];
 
     /// The serialized width of an encoding counter.
@@ -96,10 +96,10 @@ pub mod internals {
     /// `2^w`: one more than the steps of a hash chain.
     pub const CHAIN_LEN: usize = 1 << W;
     /// `v`: code length, one hash chain per chunk.
-    pub const V: usize = 64;
-    /// `T`: the sum every codeword has. Above the mean `v(2^w-1)/2 = 96`, so
+    pub const V: usize = 72;
+    /// `T`: the sum every codeword has. Above the mean `v(2^w-1)/2 = 108`, so
     /// verification walks fewer chain steps and the signer grinds a counter for it.
-    pub const TARGET_SUM: usize = 128;
+    pub const TARGET_SUM: usize = 142;
 
     // The hypertree.
     /// `d`: the layers.
@@ -111,7 +111,7 @@ pub mod internals {
 
     // The few-time signature (FORS).
     /// `k`: the trees of a FORS instance.
-    pub const FORS_TREES: usize = 24;
+    pub const FORS_TREES: usize = 28;
     /// `a`: the height of a FORS tree.
     pub const FORS_HEIGHT: usize = 10;
 
@@ -173,9 +173,9 @@ pub(crate) const VERIFY_PERMUTATIONS: usize = DIGEST_CALLS * permutations(3 * N 
     + LAYERS * (V * (CHAIN_LEN - 1) - TARGET_SUM + permutations(PREFIX_LEN + V * N))
     + H * permutations(PREFIX_LEN + 2 * N);
 
-const _: () = assert!(W * V == 8 * N);
+const _: () = assert!(W * V == 8 * N && 8 % W == 0);
 const _: () = assert!(TARGET_SUM < V * (CHAIN_LEN - 1));
-const _: () = assert!(H == 26 && DIGEST_BYTES == 34 && DIGEST_CALLS == 2);
-const _: () = assert!(PUB_KEY_SIZE == 32);
-const _: () = assert!(SIG_SIZE == 7740);
-const _: () = assert!(VERIFY_PERMUTATIONS == 515);
+const _: () = assert!(H == 26 && DIGEST_BYTES == 39 && DIGEST_CALLS == 2);
+const _: () = assert!(PUB_KEY_SIZE == 36);
+const _: () = assert!(SIG_SIZE == 9930);
+const _: () = assert!(VERIFY_PERMUTATIONS == 596);

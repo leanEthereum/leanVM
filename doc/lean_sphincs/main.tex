@@ -59,10 +59,10 @@
 LeanSPHINCS is inspired by SLH-DSA~\cite{FIPS205}: it runs on Keccak-256, with WOTS$^+$C~\cite{HK22C} one-time signatures and a three-layer hypertree. It follows FIPS~205 except where Section~\ref{sec:overview} says otherwise.
 
 \begin{itemize}
-  \item \textbf{NIST security level~1}~\cite{NISTPQC}: a target of 127 bits of classical security in the random-oracle model and about 64 bits in the quantum random-oracle model (Section~\ref{sec:security}).
-  \item \textbf{Public key: 32 bytes.}
-  \item \textbf{Signature: 7740 bytes.}
-  \item \textbf{Verification: 515 permutations} of Keccak-f.
+  \item \textbf{NIST security level~1}~\cite{NISTPQC}: a target of 143 bits of classical security in the random-oracle model and about 72 bits in the quantum random-oracle model (Section~\ref{sec:security}).
+  \item \textbf{Public key: 36 bytes.}
+  \item \textbf{Signature: 9930 bytes.}
+  \item \textbf{Verification: 596 permutations} of Keccak-f.
   \item \textbf{Lifetime: $2^{30}$ signatures per key pair.}
 \end{itemize}
 \end{abstract}
@@ -82,10 +82,10 @@ The message digest selects a FORS instance and one leaf in each of its trees; FO
 \midrule
 Hash & SHAKE256 with output of $8n$ or $8m$ bits & Keccak-256, the first $n$ bytes of its output (Section~\ref{sec:parameters})\\
 $\Hmsg$ & one SHAKE256 call of $m$ bytes, on $M'$ & $\mathsf{MGF1}$~\cite{RFC8017} on Keccak-256, on the message $M$ unframed: two calls with a 32-bit counter appended, $m$ bytes of their outputs\\
-One-time signature & WOTS$^+$: $\mathit{lg}_w=4$, $2n+3$ chains with a checksum & WOTS$^+$C: $w=2$, $v=64$ chains whose positions sum to $T$, a counter per layer searched by the signer, an encoding hash with address type $7$ (Section~\ref{sec:ots})\\
+One-time signature & WOTS$^+$: $\mathit{lg}_w=4$, $2n+3$ chains with a checksum & WOTS$^+$C: $w=2$, $v=72$ chains whose positions sum to $T$, a counter per layer searched by the signer, an encoding hash with address type $7$ (Section~\ref{sec:ots})\\
 Hypertree & $d$ layers of height $h'=h/d$ & three layers of heights $8$, $8$, $10$ from the bottom; the leaf index has $h_0$ bits (Section~\ref{sec:layer})\\
-Parameters & the approved sets & $n=16$, $h=26$, $d=3$, $k=24$, $a=10$, $m=34$\\
-Keys & $\skseed$, $\skprf$, $\pkseed$ drawn independently, $n$ bytes each; the secret key holds all four values & $\skseed$, 32 bytes, is the whole secret key; a 32-byte $\skprf$ and $\pkseed$ are its hashes (Section~\ref{sec:keys}); $\PRF$'s input is 80 bytes and $\PRFmsg$'s 93\\
+Parameters & the approved sets & $n=18$, $h=26$, $d=3$, $k=28$, $a=10$, $m=39$\\
+Keys & $\skseed$, $\skprf$, $\pkseed$ drawn independently, $n$ bytes each; the secret key holds all four values & $\skseed$, 32 bytes, is the whole secret key; a 32-byte $\skprf$ and $\pkseed$ are its hashes (Section~\ref{sec:keys}); $\PRF$'s input is 82 bytes and $\PRFmsg$'s 95\\
 Signing & hedged or deterministic; any message, any context, or a pre-hash & deterministic only, on a 32-byte message; $\PRFmsg$ frames it as pure SLH-DSA does, under the fixed context \texttt{leanSPHINCS}\\
 Signature & $R$, $\mathit{SIG}_{\mathrm{FORS}}$, $\mathit{SIG}_{\mathrm{HT}}$ & the same, each layer's counter $\BE_{32}(c_l)$ before its chain values\\
 Lifetime & $2^{64}$ signatures & $2^{30}$ signatures\\
@@ -110,7 +110,7 @@ $\Th$ is FIPS~205's $\mathsf F$, $\mathsf H$ and $\mathsf T_\ell$ alike, and the
 \[
   M'=\BE_8(0)\concat\BE_8(|\mathit{ctx}|)\concat\mathit{ctx}\concat M.
 \]
-$\Hmsg$ takes the message itself, so that it stays on 16-byte boundaries. It is $\mathsf{MGF1}$~\cite{RFC8017} on Keccak-256, two calls of 84 bytes each, with $Z=R\concat\pkseed\concat\pkroot\concat M$:
+$\Hmsg$ takes the message itself, unframed. It is $\mathsf{MGF1}$~\cite{RFC8017} on Keccak-256, two calls of 90 bytes each, with $Z=R\concat\pkseed\concat\pkroot\concat M$:
 \[
   \Hmsg(R,\pkseed,\pkroot,M)=\Truncate_m\!\left(\keccak(Z\concat\BE_{32}(0))\concat\keccak(Z\concat\BE_{32}(1))\right).
 \]
@@ -122,16 +122,16 @@ The message $M$ is 32 bytes. $\pkseed$, $\pkroot$, the randomizer $R$, chain val
 \toprule
 Symbol & Value & Meaning\\
 \midrule
-$n$ & $16$ & bytes of a hash value\\
+$n$ & $18$ & bytes of a hash value\\
 $w$ & $2$ & bits of a chain position (FIPS~205's $\mathit{lg}_w$)\\
-$v$ & $64$ & chains of a one-time key, $8n/w$\\
-$T$ & $128$ & sum of the signed chain positions\\
+$v$ & $72$ & chains of a one-time key, $8n/w$\\
+$T$ & $142$ & sum of the signed chain positions\\
 $d$ & $3$ & layers of the hypertree\\
 $h_0,h_1,h_2$ & $8,8,10$ & height of a tree of each layer, from the bottom\\
 $h$ & $26$ & $h_0+h_1+h_2$\\
-$k$ & $24$ & trees of a FORS instance\\
+$k$ & $28$ & trees of a FORS instance\\
 $a$ & $10$ & height of a FORS tree\\
-$m$ & $34$ & bytes of $\Hmsg$: $\lceil ka/8\rceil+\lceil(h-h_0)/8\rceil+\lceil h_0/8\rceil$\\
+$m$ & $39$ & bytes of $\Hmsg$: $\lceil ka/8\rceil+\lceil(h-h_0)/8\rceil+\lceil h_0/8\rceil$\\
 $\cmax$ & $2^{32}$ & encoding attempts per layer\\
 \bottomrule
 \end{tabular}
@@ -171,7 +171,7 @@ To sign an $n$-byte $M$ (a FORS public key, Section~\ref{sec:fts}, or a root of 
 Two distinct encodings of equal sum are incomparable, so hashing forward from one never yields another.
 
 \paragraph{Encoding.}
-$\Enc(K,M,c)$ hashes a 68-byte input,
+$\Enc(K,M,c)$ hashes a 72-byte input,
 \[
   D=\Th\!\left(\pkseed,\addr_{\mathrm{enc}}(K),M\concat\BE_{32}(c)\right),
 \]
@@ -240,11 +240,11 @@ $\ForsRec(\idx,s,\text{opening})$, FIPS~205's $\mathsf{fors\_pkFromSig}$, hashes
 An instance may sign several digests: short of breaking the hash, a forgery at it needs, in every tree, a selected leaf whose secret is already revealed.
 
 \paragraph{The digest.}
-The digest $\Hmsg(R,\pkseed,\pkroot,M)$ has $m=34$ bytes $g_0,\ldots,g_{33}$, which FIPS~205's Algorithm~19 splits into $\mathit{md}$, the first $\lceil ka/8\rceil=30$ bytes, then $\lceil(h-h_0)/8\rceil=3$ bytes for the tree and $\lceil h_0/8\rceil=1$ byte for the leaf, read most significant bit first:
+The digest $\Hmsg(R,\pkseed,\pkroot,M)$ has $m=39$ bytes $g_0,\ldots,g_{38}$, which FIPS~205's Algorithm~19 splits into $\mathit{md}$, the first $\lceil ka/8\rceil=35$ bytes, then $\lceil(h-h_0)/8\rceil=3$ bytes for the tree and $\lceil h_0/8\rceil=1$ byte for the leaf, read most significant bit first:
 \[
 \begin{aligned}
   (s_0,\ldots,s_{k-1})&=\basetwo(\mathit{md},a,k),\\
-  \idx&=2^{h_0}\left(\BE^{-1}(g_{30}\concat g_{31}\concat g_{32})\bmod2^{h-h_0}\right)+\left(g_{33}\bmod2^{h_0}\right).
+  \idx&=2^{h_0}\left(\BE^{-1}(g_{35}\concat g_{36}\concat g_{37})\bmod2^{h-h_0}\right)+\left(g_{38}\bmod2^{h_0}\right).
 \end{aligned}
 \]
 Every digest is valid, since every index names a bottom leaf.
@@ -284,60 +284,64 @@ $\Ver(\PK,M,\sigma)$ rejects a signature of the wrong length. Otherwise it parse
 \subsection{Serialization and cost}
 \label{sec:costs}
 
-The public key is $\pkseed\concat\pkroot$ and the secret key $\skseed$, 32 bytes each. A signature is $R$, then the FORS opening tree by tree, each tree's secret then its path from the leaf up, then the layers from the bottom up, each $\BE_{32}(c_l)$, then its $v$ chain values in chain order, then its path from the leaf up:
+The public key is $\pkseed\concat\pkroot$, 36 bytes, and the secret key $\skseed$, 32 bytes. A signature is $R$, then the FORS opening tree by tree, each tree's secret then its path from the leaf up, then the layers from the bottom up, each $\BE_{32}(c_l)$, then its $v$ chain values in chain order, then its path from the leaf up:
 \[
   \underbrace{n}_{R}
   +\underbrace{k\,(1+a)\,n}_{\text{FORS}}
   +\underbrace{d\,(4+v\,n)}_{\text{WOTS$^+$C}}
   +\underbrace{h\,n}_{\text{paths}}
-  =16+4224+3084+416=7740\text{ bytes}.
+  =18+5544+3900+468=9930\text{ bytes}.
 \]
 
-Costs count permutations of Keccak-f: an input of $r$ bytes costs $\lfloor r/136\rfloor+1$. An addressed input starts with the 48 bytes of $\pkseed\concat\addr$. Thus $\mathsf F$ (64 bytes), $\mathsf H$ and $\PRF$ (80), an encoding (68), $\PRFmsg$ (93) and each call of $\Hmsg$ (84) cost one permutation, $\mathsf T_k$ (432) four, and $\mathsf T_v$ (1072) eight. A verification walks $(2^w-1)v-T=64$ chain steps per layer, so it takes exactly
+Costs count permutations of Keccak-f: an input of $r$ bytes costs $\lfloor r/136\rfloor+1$. An addressed input starts with the 50 bytes of $\pkseed\concat\addr$. Thus $\mathsf F$ (68 bytes), $\PRF$ (82), $\mathsf H$ (86), an encoding (72), $\PRFmsg$ (95) and each call of $\Hmsg$ (90) cost one permutation, $\mathsf T_k$ (554) five, and $\mathsf T_v$ (1346) ten. A verification walks $(2^w-1)v-T=74$ chain steps per layer, so it takes exactly
 \[
   \underbrace{2}_{\Hmsg}
   +\underbrace{k\,(1+a)}_{\text{FORS trees}}
-  +\underbrace{4}_{\mathsf T_k}
+  +\underbrace{5}_{\mathsf T_k}
   +\underbrace{d}_{\text{encodings}}
-  +\underbrace{d\bigl((2^w-1)v-T+8\bigr)}_{\text{WOTS$^+$C}}
+  +\underbrace{d\bigl((2^w-1)v-T+10\bigr)}_{\text{WOTS$^+$C}}
   +\underbrace{h}_{\text{paths}}
-  =2+264+4+3+216+26=515
+  =2+308+5+3+252+26=596
 \]
 permutations.
 
-A one-time leaf takes $v$ calls of $\PRF$, $(2^w-1)v=192$ chain steps and $\mathsf T_v$: 264 permutations. Key generation takes $264\cdot2^{10}+(2^{10}-1)+2=271\,361$, the last two deriving $\skprf$ and $\pkseed$. Signing takes, in expectation,
+A one-time leaf takes $v$ calls of $\PRF$, $(2^w-1)v=216$ chain steps and $\mathsf T_v$: 298 permutations. Key generation takes $298\cdot2^{10}+(2^{10}-1)+2=306\,177$, the last two deriving $\skprf$ and $\pkseed$. Signing takes, in expectation,
 \[
   \underbrace{5}_{\skprf,\,\pkseed,\,\PRFmsg,\,\Hmsg}
-  +\underbrace{271\,359}_{\text{top tree}}
-  +\underbrace{73\,708}_{\text{FORS}}
-  +\underbrace{135\,678}_{\text{lower trees}}
+  +\underbrace{306\,175}_{\text{top tree}}
+  +\underbrace{85\,993}_{\text{FORS}}
+  +\underbrace{153\,086}_{\text{lower trees}}
   +\underbrace{d\,(v+T+1/p)}_{\text{WOTS$^+$C}}
-  \approx5.25\cdot10^5,
+  \approx5.93\cdot10^5,
 \]
-where a one-time signature takes $v$ calls of $\PRF$, $T$ chain steps and $1/p\approx14\,670.4$ expected one-permutation encoding attempts, with $p$ of Section~\ref{sec:completeness}.
+where a one-time signature takes $v$ calls of $\PRF$, $T$ chain steps and $1/p\approx15\,767.9$ expected one-permutation encoding attempts, with $p$ of Section~\ref{sec:completeness}.
 
 \section{Security}
 \label{sec:security}
 
-Model $\keccak$ as one shared random oracle. In the strong-unforgeability game, a classical probabilistic adversary gets $\PK$, queries the oracle and adaptively requests signatures on at most $q_s$ messages of its choice, then returns $(M^*,\sigma^*)$; it wins exactly when $\Ver(\PK,M^*,\sigma^*)$ accepts and no signing request for $M^*$ returned $\sigma^*$. A query budget $q$ bounds the adversary's own oracle calls, on every path of the game; key generation, the signer's hashing and the final verification are not charged to it. The target is a winning probability of at most $(q+c)/2^{127}$ for $q_s=2^{30}$, with a constant $c$ that does not depend on the adversary.
+Model $\keccak$ as one shared random oracle. In the strong-unforgeability game, a classical probabilistic adversary gets $\PK$, queries the oracle and adaptively requests signatures on at most $q_s$ messages of its choice, then returns $(M^*,\sigma^*)$; it wins exactly when $\Ver(\PK,M^*,\sigma^*)$ accepts and no signing request for $M^*$ returned $\sigma^*$. A query budget $q$ bounds the adversary's own oracle calls, on every path of the game; key generation, the signer's hashing and the final verification are not charged to it. The target is a winning probability of at most $(q+c)/2^{143}$ for $q_s=2^{30}$, with a constant $c$ that does not depend on the adversary.
 
-\paragraph{The Lean proof.}
-The Lean~4 theorem \texttt{FORS.Lifetimes.h26\_layered\_adversary} in \texttt{formal/lean\_sphincs/} proves this bound for $q_s=1\,182\,000\,000\approx2^{30.14}$, with $c=265\,072$: key generation's $264\,193$ calls and the verification's $879$. Its model fixes every hash input's bytes as this document does, checked against the implementation by reading both. The bound moves from its model signer to this document's, which computes the same values, with the adversary's count unchanged. It is a step of the proof: the end statement, \texttt{LeanSphincsStronglyUnforgeable} in \texttt{formal/Statement/LeanSphincs.lean}, is for this document's signer in the model where Keccak-f[1600] is a random permutation that the adversary queries forward and inverse, and bounds the winning probability by $(q+2^{19})\cdot2^{-127}$ for an adversary making $q$ calls of the permutation and its inverse itself (\texttt{formal/lean\_sphincs/}). The signer's grinding, up to $2^{32}$ encoding attempts per layer, costs the adversary nothing, so the bound holds for any number of signatures up to $q_s$. The game has one key.
+\paragraph{The FORS term.}
+A query of $\Hmsg$ selects an instance, uniform among the $2^h$, and a leaf in each of its $k$ trees. The $q_s$ signatures select their instances and leaves the same way and reveal one secret per tree, so a query selects only revealed leaves with probability at most
+\[
+  \sum_{\gamma\geq0}\binom{q_s}{\gamma}2^{-h\gamma}\left(1-2^{-h}\right)^{q_s-\gamma}\left(1-\left(1-2^{-a}\right)^{\gamma}\right)^{k},
+\]
+about $2^{-146.9}$ for $k=28$, $a=10$ and $q_s=1\,182\,000\,000\approx2^{30.14}$. The target is not proved for these parameters.
 
 \paragraph{Hash domains.}
-Distinct calls of one key never share an input. The unaddressed calls, $\PRFmsg$, those of $\Hmsg$ and the derivations of $\skprf$ and $\pkseed$, have inputs of 93, 84 and 44 bytes, which no addressed call has, its payload being 16, 20, 32, 384 or 1024 bytes; the two calls of $\Hmsg$, like the two derivations, differ in their last byte. An addressed input is $\pkseed$ then an address whose type word names the call (a FORS tree's height word telling its leaves from its nodes) and whose fields name its position. The secrets enter only the derivations, $\PRF$ and $\PRFmsg$, which the verifier never computes. The game has one key; across keys, calls differ in $\pkseed$, which two keys share with probability $2^{-128}$.
+Distinct calls of one key never share an input. The unaddressed calls, $\PRFmsg$, those of $\Hmsg$ and the derivations of $\skprf$ and $\pkseed$, have inputs of 95, 90 and 44 bytes, which no addressed call has, its payload being 18, 22, 32, 36, 504 or 1296 bytes; the two calls of $\Hmsg$, like the two derivations, differ in their last byte. An addressed input is $\pkseed$ then an address whose type word names the call (a FORS tree's height word telling its leaves from its nodes) and whose fields name its position. The secrets enter only the derivations, $\PRF$ and $\PRFmsg$, which the verifier never computes. The game has one key; across keys, calls differ in $\pkseed$, which two keys share with probability $2^{-144}$.
 
 \paragraph{Quantum security.}
-About 64 bits in the quantum random-oracle model is a target only; no quantum bound is proved.
+About 72 bits in the quantum random-oracle model is a target only; no quantum bound is proved.
 
 \section{Completeness}
 \label{sec:completeness}
 
-Signing fails only if a counter search is exhausted, and verification accepts every signature it returns. A uniform 128-bit $D$ gives a valid encoding with probability
+Signing fails only if a counter search is exhausted, and verification accepts every signature it returns. A uniform 144-bit $D$ gives a valid encoding with probability
 \[
-  p=\frac{[y^{128}](1+y+y^2+y^3)^{64}}{2^{128}}
-  =\frac{23195210617839120199658819909693679}{2^{128}}
-  \geq2^{-13.85},
+  p=\frac{[y^{142}](1+y+y^2+y^3)^{72}}{2^{144}}
+  =\frac{1414316979144659975933350803559794983064}{2^{144}}
+  \geq2^{-13.95},
 \]
 where $[y^r]$ denotes the coefficient of $y^r$, so all $\cmax=2^{32}$ counters of a layer fail with probability $(1-p)^{\cmax}\leq\exp(-2^{18})$.
 

@@ -83,8 +83,7 @@ fn encode(encoder: &keccak256::Hasher, c: u32) -> Option<[u8; V]> {
 /// `base_2b(D, w, v)` (FIPS 205 Algorithm 4): the digest as `v` chunks of `w` bits,
 /// most significant first; a codeword if they sum to `T`.
 fn codeword(digest: &Digest) -> Option<[u8; V]> {
-    let d = u128::from_be_bytes(*digest);
-    let x: [u8; V] = core::array::from_fn(|i| ((d >> (W * (V - 1 - i))) & (CHAIN_LEN as u128 - 1)) as u8);
+    let x: [u8; V] = core::array::from_fn(|i| (digest[W * i / 8] >> (8 - W - W * i % 8)) & (CHAIN_LEN as u8 - 1));
     (x.iter().map(|&chunk| chunk as usize).sum::<usize>() == TARGET_SUM).then_some(x)
 }
 

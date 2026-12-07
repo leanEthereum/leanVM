@@ -27,7 +27,7 @@ $(\kbc+5)\times16$ bytes & deferred bytecode point and value\\
 \end{center}
 The deferred claim lets recursion postpone an expensive polynomial evaluation until the final verification (\S\ref{sec:deferred-claims}).
 
-Each list digest is the hash of that scheme's claim list, $64$ bytes per $(\text{public key},\text{message})$ pair (\S\ref{sec:prog-hashing}); the native verifier checks that the published lists are strictly sorted (deduplicated), while the guest checks coverage alone. Every field above has a fixed width, so the preimage parses one way and the statement needs no length fields.
+Each list digest is the hash of that scheme's claim list, one $(\text{public key},\text{message})$ pair after the other, $96$ bytes, six cells, a pair (\S\ref{sec:prog-hashing}): the public key's two $18$-byte values, each as its first $16$ bytes then a cell of its last two bytes and zeros, then the $32$-byte message. A leanXMSS key's values are its public parameter then its root, a leanSPHINCS key's $\mathrm{PK.seed}$ then $\mathrm{PK.root}$. The native verifier checks that the published lists are strictly sorted (deduplicated), while the guest checks coverage alone. Every field above has a fixed width, so the preimage parses one way and the statement needs no length fields.
 
 \subsubsection{Checking coverage}
 
@@ -36,6 +36,18 @@ Every published claim needs support from a direct check or a recursively verifie
 Each occurrence of a supporting claim needs its own slot. If two children prove the same published claim, one occurrence uses its published slot and the other uses an extra slot. Every occurrence of a claim the parent omits uses an extra slot. These claims are still verified; only the published prefixes enter the parent's list digests.
 
 The prover supplies the extra claims and assigns each supporting occurrence to a slot. The guest checks that they match, confines the assignment to the correct region, and writes a distinct counter value there. Write-once memory prevents slot reuse. Requiring as many writes as slots ensures that every slot is covered, including every published claim.
+
+\subsubsection{Verifying a signature}\label{sec:sig-verify}
+
+The guest verifies a raw signature by computing every hash the native verifier computes, on the same bytes. Both schemes hash $18$-byte values, and an addressed hash input is a prefix (the public parameter or $\mathrm{PK.seed}$, then the address) of $34$ or $50$ bytes, whose last two bytes open the cell the payload starts in. So payload value $i$ lies at byte $2+18i$ of the payload's cells, a window at byte $(2+2i)\bmod16$ (\S\ref{sec:prog-hashing}). The guest builds each cell of a hash input from its own fields (the prefix, the address's fields from the signature's index, the padding) and from windows of disjoint supports:
+\begin{itemize}
+\item a value a hash computes is written by that hash at the window the next hash reads it at: a chain step's output where the next step or the one-time key's leaf reads it, a node where its parent's hash reads it;
+\item a value the signature carries (a chain value, a sibling, a FORS secret, a randomizer) is hinted as two cells and written at its window by one \texttt{KECCAK} in place mode, which pins every other byte to zero;
+\item a claim's value that a hash reads at another offset is placed the same way: the leanXMSS message, and $\mathrm{PK.seed}$, $\mathrm{PK.root}$ and the message in leanSPHINCS's $H_{\mathrm{msg}}$.
+\end{itemize}
+No byte of a hash input is the prover's, so the guest accepts a signature exactly when the native verifier does. A chain's value is placed once, where the step leaving its position reads it, or where the leaf reads it if its digit is the chain's end. The guest dispatches on a codeword's digits three at a time, each arm walking those chains and adding its digits to the digest it rebuilds. The digest is written at byte $4$ of its window, so that each of the window's cells holds whole groups: $48$ digits the first, $24$ the second.
+
+A Merkle path is walked a window of levels at a time, dispatched on the index's bits for those levels and the next one's: a node's bit says where its hash input reads it (the payload's byte $2$ as the left child, byte $20$ as the right) and so where the level below writes it, and its sibling is placed at the other side. A leanXMSS index is hinted, shifted to each window's first level, and each window pins its shift to the next one's and its own bits; the bit two windows share is written by both. A leanSPHINCS index comes from the message digest, whose bits each window checks its own against. Each costs one \texttt{KECCAK} for each hash of the native verification, and one for each value placed: $112+107=219$ for a leanXMSS signature ($72$ chain values, $32$ siblings, the randomizer and the message's two halves placed), and $596+555=1151$ for a leanSPHINCS signature ($216$ chain values, $28$ FORS secrets, $306$ siblings, the randomizer, $\mathrm{PK.seed}$, $\mathrm{PK.root}$ and the message's two halves).
 
 \subsubsection{Deferred evaluation claims}\label{sec:deferred-claims}
 

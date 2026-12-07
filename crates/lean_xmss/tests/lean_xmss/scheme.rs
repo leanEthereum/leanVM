@@ -95,10 +95,10 @@ fn pruned_keys_of_one_seed_have_their_own_parameters() {
 fn pruned_public_keys_match_the_specification() {
     let leaf_indices = [7..=7, 0..=2, 1020..=1030, u32::MAX - 2..=u32::MAX];
     let public_keys = [
-        "4865de9aa688a2f952ac8fff529cdea7611acd707e4659b6efcb6cf2e5b694f3",
-        "d062970d620b9d62d06a86fe42d174aab37639e62ea04b395ee50cb715482ffb",
-        "ebe3f836a8e87c41cbd1c12782b1d823cfae1d7d2f4df46e0b953ebce94dc4b3",
-        "326616e24bc683119524197988ecf016132d7fdb15dec7e875d617a5dc0ae018",
+        "5a4c2a1f6647ed6327a18f126b51298b9c7c35e46fefcabfb7e691213ceec7a597d7ef82",
+        "2371da786c99fd2ae8e283a57f6fd77a9ebdd8490804c5299322ecac2bde31d5b9a8d09b",
+        "a0912940e4613a7921e1564276fc001606273d28f300dbe2848c4e4750c39e656f0da747",
+        "4ed7c1a404b0f176c6653e798399a2f0a00e132d475462e6b31c41a8c5c5db6b85155bef",
     ];
     for (k, (leaf_indices, public_key)) in leaf_indices.into_iter().zip(public_keys).enumerate() {
         let hex = |bytes: [u8; PUB_KEY_SIZE]| bytes.map(|byte| format!("{byte:02x}")).concat();
@@ -175,5 +175,5 @@ fn encoding_grinding_bits() {
     let hits = (0..n).filter(|_| codeword(&rng.random()).is_some()).count();
     let bits = (n as f64 / hits as f64).log2();
     println!("Average grinding bits: {bits:.1}");
-    assert!((16.6..17.6).contains(&bits), "grinding cost moved: {bits:.2} bits");
+    assert!((16.5..17.5).contains(&bits), "grinding cost moved: {bits:.2} bits");
 }

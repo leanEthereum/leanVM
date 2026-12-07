@@ -1,14 +1,14 @@
 //! The constants baked into the guest.
 
 use super::MAX_RECURSIONS;
-use super::cells::pack_16_bytes;
+use super::cells::{VALUE_BYTES, pack_16_bytes};
 use super::child::{
     MU_CAP, QUERY_WINDOW_BITS, QUERY_WINDOWS_CAP, STREAM_CAP, block_groups, col_groups, merkle_cap_depth, whir_levels,
 };
 use super::claim_pool::{ClaimSite, claim_pool, coord_difference, coord_kind, coord_scale, push_coord_terms};
 use super::deferred::{BATCH_LAM_GRIND_BITS, RECURSION_AGG_LABEL};
-use super::hints::{DIGIT_GROUP, LX_DIGIT_GROUP, LX_WINDOW};
-use super::statement::{BIG_GROUPS, CLAIM_GROUP, STATEMENT_HEADER};
+use super::hints::{DIGIT_GROUP, LX_WINDOW, SP_WINDOW};
+use super::statement::{BIG_GROUPS, CLAIM_CELLS, CLAIM_GROUP, STATEMENT_HEADER};
 use super::{MAX_LOG_INV_RATE, MIN_LOG_INV_RATE};
 use fiat_shamir_prover::merkle::hash_to_scalars;
 use fiat_shamir_prover::{FiatShamirState, RATE_SCALARS, grinding_bits};
@@ -299,13 +299,14 @@ fn constants(ph: &mut Placeholders) {
         ("DA_MAX_ROWS", &DA_MAX_ROWS),
         ("DA_LOG_MAX_ROWS", &DA_MAX_ROWS.ilog2()),
         // Both signature schemes (WOTS+C's chain length is both's) and the coverage caps.
+        ("VALUE_BYTES", &VALUE_BYTES),
         ("W", &lx::W),
         ("DIGIT_GROUP", &DIGIT_GROUP),
         ("LX_V", &lx::V),
         ("LX_TARGET_SUM", &lx::TARGET_SUM),
         ("LX_HEIGHT", &lean_xmss::LOG_LIFETIME),
         ("LX_WINDOW", &LX_WINDOW),
-        ("LX_DIGIT_GROUP", &LX_DIGIT_GROUP),
+        ("CLAIM_CELLS", &CLAIM_CELLS),
         ("CLAIM_GROUP", &CLAIM_GROUP),
         ("BIG_GROUPS", &BIG_GROUPS),
         ("MAX_RECURSIONS", &MAX_RECURSIONS),
@@ -314,6 +315,7 @@ fn constants(ph: &mut Placeholders) {
         ("SP_FORS_TREES", &sp::FORS_TREES),
         ("SP_FORS_HEIGHT", &sp::FORS_HEIGHT),
         ("SP_DIGEST_BYTES", &sp::DIGEST_BYTES),
+        ("SP_WINDOW", &SP_WINDOW),
     ];
     for &(name, value) in constants {
         ph.set(name, value);
@@ -885,53 +887,106 @@ fn da_placeholders(ph: &mut Placeholders) {
 // A leanSPHINCS chain step's address is WOTS_HASH's, the type the guest leaves zero.
 const _: () = assert!(lean_sphincs::internals::WOTS_HASH == 0);
 
+/// Cell `k` of a hash input that starts with `prefix`, zeros after it.
+fn prefix_cell(prefix: &[u8], k: usize) -> F128 {
+    let cell: [u8; 16] = std::array::from_fn(|j| prefix.get(16 * k + j).copied().unwrap_or(0));
+    pack_16_bytes(&cell)
+}
+
+/// The cell bit `byte`, a byte of a hash input, starts at in its cell: `2^(8 (byte % 16))`.
+fn byte_bit(byte: usize) -> F128 {
+    F128::from(1u128 << (8 * (byte % 16)))
+}
+
+/// The even byte offset from which whole groups of `group` digits, `per_byte` to a byte, fill each cell of a
+/// `bytes`-byte encoding digest's window.
+fn encoding_window(bytes: usize, per_byte: usize, group: usize) -> usize {
+    let fits = |at: usize| {
+        ((16 - at) * per_byte).is_multiple_of(group) && ((bytes + at - 16) * per_byte).is_multiple_of(group)
+    };
+    (0..=14)
+        .step_by(2)
+        .find(|&at| fits(at))
+        .expect("a window whose cells hold whole digit groups")
+}
+
 /// Both signature schemes' addresses and dispatch tables.
 fn signature_placeholders(ph: &mut Placeholders) {
     use lean_sphincs::internals::{self as sp, Adrs};
     use lean_xmss::internals as lx;
-    // Both schemes' WOTS+C: the digit sums of a dispatched group.
-    let widest = LX_DIGIT_GROUP.max(DIGIT_GROUP);
+    // Both schemes' WOTS+C: the digit sums of a dispatched group, and the byte both
+    // schemes' encoding digests are written from, whole groups to each cell of the window.
     ph.list(
         "DIGIT_SUMS",
-        (0..lx::CHAIN_LEN.pow(widest as u32)).map(|k| {
-            (0..widest)
+        (0..lx::CHAIN_LEN.pow(DIGIT_GROUP as u32)).map(|k| {
+            (0..DIGIT_GROUP)
                 .map(|r| k / lx::CHAIN_LEN.pow(r as u32) % lx::CHAIN_LEN)
                 .sum::<usize>()
         }),
     );
-    // leanXMSS: its hash types as its address lane holds them. Its addresses are
-    // derived per signature from the leaf index the signature carries.
-    let address = |tw| pack_16_bytes(&lx::address(&tw));
+    const { assert!(lx::W == sp::W && 8 * VALUE_BYTES == lx::W * lx::V && lx::V == sp::V) };
+    ph.set("ENC_AT", encoding_window(VALUE_BYTES, 8 / lx::W, DIGIT_GROUP));
+
+    // leanXMSS: a hash input is P, the address, then the payload from byte 2 of a cell;
+    // the address's last two bytes are zero. Its addresses are derived per signature from
+    // the leaf index the signature carries: each field is its cell bit times its value,
+    // lo a lane's power of two, its 32 bits in the low lane.
+    let lx_prefix = |tw| [[0; lx::PUBLIC_PARAM_LEN].as_slice(), &lx::address(&tw)].concat();
+    let lx_cell = |tw| prefix_cell(&lx_prefix(tw), 1);
+    let any = lx::tweak(lx::TWEAK_NODE, (1 << 24) - 1, u32::MAX).step(7);
+    let prefix_len = lx_prefix(any).len();
+    assert!(prefix_len % 16 == 2 && prefix_cell(&lx_prefix(any), 2) == F128::ZERO);
+    let lo_mul = lx_cell(lx::tweak(0, 0, 1));
+    assert!(u128::from(lo_mul).is_power_of_two() && u128::from(lo_mul) <= 1 << 32);
+    ph.set("LX_PREFIX", prefix_len);
+    ph.set("LX_LO_MUL", lo_mul);
+    ph.set("LX_HI_MUL", lx_cell(lx::tweak(0, 1, 0)));
+    ph.set("LX_STEP_MUL", lx_cell(lx::tweak(0, 0, 0).step(1)));
     for (name, tag) in [
         ("TW_CHAIN", lx::TWEAK_CHAIN),
         ("TW_LEAF", lx::TWEAK_LEAF),
         ("TW_NODE", lx::TWEAK_NODE),
         ("TW_MSG", lx::TWEAK_MSG),
     ] {
-        ph.set(name, address(lx::tweak(tag, 0, 0)));
+        ph.set(name, lx_cell(lx::tweak(tag, 0, 0)));
     }
 
-    // The leanSPHINCS instance: each address type as A1, the address's second cell,
-    // holds it, and the cell bit each address field's low bytes start at.
-    // The guest derives the rest of every address from the digest.
-    let cell = |adrs: Adrs, half: usize| pack_16_bytes(&adrs.as_bytes()[16 * half..][..16]);
+    // The leanSPHINCS instance: a hash input is PK.seed, FIPS 205's address, then the
+    // payload from byte 2 of a cell, which opens with the address's last two bytes. The
+    // cell bit each address field's low bytes start at, the layer and the tree's high
+    // byte in c1, its two low bytes, the key pair, the chain index and the type in c2,
+    // the hash address or tree index in the payload's first cell. The guest derives the
+    // rest of every address from the digest.
+    let sp_prefix = |adrs: Adrs| [[0; sp::N].as_slice(), adrs.as_bytes()].concat();
+    let sp_cell = |adrs: Adrs, k: usize| {
+        let prefix = sp_prefix(adrs);
+        let cells: Vec<F128> = (1..4).map(|j| prefix_cell(&prefix, j)).collect();
+        assert!(
+            cells.iter().enumerate().all(|(j, &c)| j + 1 == k || c == F128::ZERO),
+            "one cell holds the field"
+        );
+        cells[k - 1]
+    };
+    assert_eq!(sp::PREFIX_LEN % 16, 2);
+    ph.set("SP_PREFIX", sp::PREFIX_LEN);
     let at = Adrs::new(0, 0);
-    for (name, adrs, half) in [
-        ("SP_LAYER_MUL", Adrs::new(1, 0), 0),
-        ("SP_TREE_MUL_0", Adrs::new(0, 1), 0),
-        ("SP_TREE_MUL_1", Adrs::new(0, 1 << 8), 0),
-        ("SP_TREE_MUL_2", Adrs::new(0, 1 << 16), 0),
-        ("SP_KEY_MUL_0", at.with_key_pair(1), 1),
-        ("SP_KEY_MUL_1", at.with_key_pair(1 << 8), 1),
-        ("SP_WORD2_MUL", at.with_chain(1), 1),
-        ("SP_WORD3_MUL_0", at.with_tree_index(1), 1),
-        ("SP_WORD3_MUL_1", at.with_tree_index(1 << 8), 1),
+    for (name, adrs, k) in [
+        ("SP_LAYER_MUL", Adrs::new(1, 0), 1),
+        ("SP_TREE_MUL_2", Adrs::new(0, 1 << 16), 1),
+        ("SP_TREE_MUL_1", Adrs::new(0, 1 << 8), 2),
+        ("SP_TREE_MUL_0", Adrs::new(0, 1), 2),
+        ("SP_KEY_MUL_1", at.with_key_pair(1 << 8), 2),
+        ("SP_KEY_MUL_0", at.with_key_pair(1), 2),
+        ("SP_WORD2_MUL", at.with_chain(1), 2),
+        ("SP_WORD3_MUL_1", at.with_tree_index(1 << 8), 3),
+        ("SP_WORD3_MUL_0", at.with_tree_index(1), 3),
     ] {
-        ph.set(name, cell(adrs, half));
+        ph.set(name, sp_cell(adrs, k));
     }
     for (layer, height) in sp::LAYER_HEIGHTS.iter().enumerate() {
         ph.set(&format!("SP_HEIGHT_{layer}"), height);
     }
+    ph.set("SP_MAX_HEIGHT", sp::LAYER_HEIGHTS.iter().max().unwrap());
     for (name, t) in [
         ("SP_WOTS_PK", sp::WOTS_PK),
         ("SP_TREE", sp::TREE),
@@ -939,6 +994,13 @@ fn signature_placeholders(ph: &mut Placeholders) {
         ("SP_FORS_ROOTS", sp::FORS_ROOTS),
         ("SP_WOTS_ENC", sp::WOTS_ENC),
     ] {
-        ph.set(name, cell(at.with_type(t), 1));
+        ph.set(name, sp_cell(at.with_type(t), 2));
     }
+    // An encoding's counter follows the value it signs, H_msg's follows R, PK.seed,
+    // PK.root and the message: each BE_32 inside one cell.
+    let counter = sp::PREFIX_LEN + VALUE_BYTES;
+    let h_msg_counter = 3 * VALUE_BYTES + lean_sphincs::MESSAGE_LEN;
+    assert!(counter % 16 + sp::COUNTER_LEN <= 16 && h_msg_counter % 16 + 4 <= 16);
+    ph.set("SP_COUNTER_MUL", byte_bit(counter));
+    ph.set("SP_COUNTER_ONE", byte_bit(h_msg_counter + 3));
 }

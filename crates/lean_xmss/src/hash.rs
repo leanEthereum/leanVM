@@ -1,14 +1,8 @@
 //! The tweakable hash `Th(P, A, M) = Truncate_n(H(P | A | M))`, `H` the leanVM hash
 //! ([`keccak256::hash`], Keccak-256), its address and the address types.
 //!
-//! The public parameter and the address are 16 bytes each, as every value hashed
-//! after them is, so a prover whose cells are 16 bytes never has to cut a value in
-//! two: a chain step and a Merkle node are one permutation. A chain step's address
-//! leaves out the chain index, which follows the value instead (`wots::chain`), so a
-//! key's chains share their step addresses.
-//!
 //! An address's `lo` is the leaf index, or a node's index `leaf_index >> level`, its
-//! level then in `hi`.
+//! level then in `hi`. A secret's and a chain step's `hi` is the chain index.
 
 use core::ops::RangeInclusive;
 
@@ -17,10 +11,10 @@ use keccak256::Hasher;
 use crate::*;
 
 /// `n`: hash value and Merkle node length, in bytes.
-pub const N: usize = 16;
+pub const N: usize = 18;
 pub type Digest = [u8; N];
 
-pub const PUBLIC_PARAM_LEN: usize = 16;
+pub const PUBLIC_PARAM_LEN: usize = N;
 pub type PublicParam = [u8; PUBLIC_PARAM_LEN];
 
 pub(crate) const ADDRESS_LEN: usize = 16;
@@ -93,13 +87,13 @@ pub(crate) fn th_digests(pp: &PublicParam, tw: &Tweak, values: &[Digest]) -> Dig
     th(pp, tw, values.as_flattened())
 }
 
-/// [`th_digests`] of many inputs at once, through the batched hash: the untruncated outputs, in order.
+/// [`th`] of many inputs at once, through the batched hash, each payload `K` values of `L` bytes: in order.
 #[cfg(feature = "std")]
-pub(crate) fn th_many<const K: usize>(
+pub(crate) fn th_many<const L: usize, const K: usize>(
     pp: &PublicParam,
-    inputs: impl ExactSizeIterator<Item = (Tweak, [Digest; K])>,
-) -> Vec<keccak256::Hash> {
-    let len = PUBLIC_PARAM_LEN + ADDRESS_LEN + K * N;
+    inputs: impl ExactSizeIterator<Item = (Tweak, [[u8; L]; K])>,
+) -> Vec<Digest> {
+    let len = PUBLIC_PARAM_LEN + ADDRESS_LEN + K * L;
     let mut data = Vec::with_capacity(inputs.len() * len);
     for (tw, payload) in inputs {
         data.extend_from_slice(pp);
@@ -108,22 +102,7 @@ pub(crate) fn th_many<const K: usize>(
     }
     let mut out = vec![[0; keccak256::OUT_LEN]; data.len() / len];
     keccak256::hash_many(&data, len, out.as_flattened_mut());
-    out
-}
-
-/// [`th_many`], truncated.
-#[cfg(feature = "std")]
-pub(crate) fn th_digests_many<const K: usize>(
-    pp: &PublicParam,
-    inputs: impl ExactSizeIterator<Item = (Tweak, [Digest; K])>,
-) -> Vec<Digest> {
-    th_many(pp, inputs).iter().map(|h| keccak256::truncate(*h)).collect()
-}
-
-/// Two secrets for one hash: the two halves of the untruncated hash of the seed.
-pub(crate) fn th_pair(pp: &PublicParam, tw: &Tweak, seed: &SchemeSeed) -> [Digest; 2] {
-    let output = hasher(pp, tw).update(seed.as_bytes()).finalize();
-    [output[..N].try_into().unwrap(), output[N..].try_into().unwrap()]
+    out.into_iter().map(keccak256::truncate).collect()
 }
 
 /// The seed the scheme derives every secret from, [`scheme_seed`] of a key's seed:

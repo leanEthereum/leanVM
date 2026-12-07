@@ -98,7 +98,8 @@ pub mod positions;
 pub use inverse::keccak_f_inv;
 
 pub use lanes::{
-    digest_halves_from, first_nonce, hash_many, hash_many_from_state, hash_many_from_state_uninit, keccak_f_many, lanes,
+    VALUE_LANES, digest_lanes_from, first_nonce, hash_many, hash_many_from_state, hash_many_from_state_uninit,
+    keccak_f_many, lanes,
 };
 
 #[cfg(all(target_arch = "x86_64", target_feature = "avx512f"))]
@@ -273,7 +274,7 @@ fn hash_from_state(data: &[u8], state: &[u64; STATE_LANES]) -> [u8; OUT_LEN] {
 /// block XORed in, not yet permuted, so `keccak_f` of it then [`digest_of`] is `hash(data)`.
 ///
 /// Inputs that differ only in a few words of their final block share it: build it once with
-/// those words zero, then [`digest_halves_from`] XORs each input's words in.
+/// those words zero, then [`digest_lanes_from`] XORs each input's words in.
 pub fn final_state(data: &[u8]) -> [u64; STATE_LANES] {
     let mut state = [0; STATE_LANES];
     let (blocks, tail) = data.as_chunks::<RATE>();
@@ -344,22 +345,36 @@ mod tests {
         }
     }
 
-    /// A value XORed into a final state's zeroed lanes gives the digest of the input holding it, batched and in the
-    /// remainder.
+    /// A value XORed into a final state's zeroed bytes gives the digest of the input holding it, batched and in the
+    /// remainder, the value aligned or not and next to the padding.
     #[test]
-    fn digest_halves_from_a_final_state_match_hashing() {
-        for (len, at) in [(80, 64), (64, 48), (160, 144)] {
+    fn digest_lanes_from_a_final_state_match_hashing() {
+        for (len, at, value_len) in [(80, 64, 16), (84, 66, 18), (64, 41, 23), (160, 144, 16)] {
             let mut input = pattern(len);
-            input[at..at + 16].fill(0);
+            input[at..at + value_len].fill(0);
             let template = final_state(&input);
-            let values: Vec<u128> = (1..2 * MAX_WIDTH as u128 + 2)
-                .map(|i| i * 0x9E37_79B9_7F4A_7C15_F39C_C060)
+            let (lane, shift) = (at % RATE / 8, at % 8);
+            let values: Vec<[u8; 8 * VALUE_LANES]> = (1..2 * MAX_WIDTH + 2)
+                .map(|i| {
+                    let mut bytes = [0; 8 * VALUE_LANES];
+                    for (k, byte) in bytes[shift..shift + value_len].iter_mut().enumerate() {
+                        *byte = (i * 37 + k * 11) as u8;
+                    }
+                    bytes
+                })
                 .collect();
-            let mut got = vec![0; values.len()];
-            digest_halves_from(&template, at % RATE / 8, &values, &mut got);
+            let lanes: Vec<[u64; VALUE_LANES]> = values
+                .iter()
+                .map(|bytes| core::array::from_fn(|j| u64::from_le_bytes(*bytes[8 * j..].first_chunk().unwrap())))
+                .collect();
+            let mut got = vec![[0; VALUE_LANES]; values.len()];
+            digest_lanes_from(&template, lane, &lanes, &mut got);
             for (value, got) in values.iter().zip(got) {
-                input[at..at + 16].copy_from_slice(&value.to_le_bytes());
-                assert_eq!(got.to_le_bytes()[..], hash(&input)[..16], "len {len}");
+                input[at..at + value_len].copy_from_slice(&value[shift..shift + value_len]);
+                let want = hash(&input);
+                let want: [u64; VALUE_LANES] =
+                    core::array::from_fn(|j| u64::from_le_bytes(*want[8 * j..].first_chunk().unwrap()));
+                assert_eq!(got, want, "len {len} at {at}");
             }
         }
     }

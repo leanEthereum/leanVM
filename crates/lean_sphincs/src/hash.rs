@@ -127,7 +127,7 @@ pub fn prf_msg(sk_prf: &[u8; 32], opt_rand: &[u8; N], m: &Message) -> Digest {
 /// `H_msg(R, PK.seed, PK.root, M)` in counter mode: the calls `H(Z | BE_32(i))`,
 /// `Z = R | PK.seed | PK.root | M`, one block each, whole, of which the first
 /// [`DIGEST_BYTES`] are `H_msg`. Unlike `PRF_msg`, it takes the 32-byte message
-/// unframed, so the message stays on 16-byte boundaries.
+/// unframed.
 pub fn h_msg(r: &Digest, pk_seed: &PkSeed, pk_root: &Digest, m: &Message) -> [u8; 32 * DIGEST_CALLS] {
     let mut z = Hasher::new();
     z.update(r).update(pk_seed).update(pk_root).update(m);

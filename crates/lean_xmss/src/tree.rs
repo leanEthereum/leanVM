@@ -58,7 +58,7 @@ fn levels(
         // As `node` computes them, one batch per level.
         let nodes = (above(first, level)..=above(last, level))
             .map(|j| (node_tweak(level, j), [child(2 * j), child(2 * j + 1)]));
-        levels.push(th_digests_many(pp, Vec::from_iter(nodes).into_iter()));
+        levels.push(th_many(pp, Vec::from_iter(nodes).into_iter()));
     }
     levels
 }
