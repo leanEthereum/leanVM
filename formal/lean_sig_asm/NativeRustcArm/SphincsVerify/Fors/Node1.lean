@@ -36,7 +36,7 @@ structure N1 (r : Run) (c z : Nat) (m : MachineData) : Prop where
   tree : TreeSt r c m
   hz : z < 10
   x19 : Run.RegIs m .X19 (BitVec.ofNat 64 c)
-  x21 : Run.RegIs m .X21 (BitVec.ofNat 64 (z + 1))
+  x21 : Run.RegIs m .X21 (BitVec.ofNat 64 z)
   x25 : Run.RegIs m .X25 (kpW r)
   a : BytesAt m.dmem (r.off 8640) (List.replicate 344 0)
   ch : BytesAt m.dmem (r.off 14912) (r.childrenOf c z)
@@ -64,31 +64,30 @@ theorem shl4 (z : Nat) :
 /-- **The node's index**, as `b58` computes it: `c << (9 - z)` plus the leaf index's bits above
 `z`, big-endian. -/
 theorem bytes_index {c z leaf : Nat} (hz : z < 10) (hl : leaf < 1024) :
-    (List.range 4).map (byteOf (UnOp.apply .rev .W32 (BinOp.apply .add .W32
+    (List.range 4).map (byteOf (UnOp.apply .rev .W32 (BinOp.apply .add .W64
       (BinOp.apply .lslv .W32 (BitVec.ofNat 64 c)
         (BinOp.apply .sub .W64 (BitVec.ofNat 64 9) (BitVec.ofNat 64 z)))
-      (UnOp.apply .trunc .W32 (BinOp.apply .lsrv .W64 (BitVec.ofNat 64 leaf)
-        (BinOp.apply .add .W64 (BitVec.ofNat 64 z) (BitVec.ofNat 64 1))))))) =
+      (UnOp.apply (.shift .LSR 1) .W64 (BinOp.apply .lsrv .W64 (BitVec.ofNat 64 leaf)
+        (BitVec.ofNat 64 z)))))) =
       be32 ((c <<< (10 - (z + 1))) + (leaf >>> (z + 1))).toUInt32 := by
   rw [bytes_rev32]
   congr 1
   apply UInt32.toNat_inj.mp
   rw [UInt32.toNat_ofNat', Nat.toUInt32_eq, UInt32.toNat_ofNat']
   simp only [BinOp.apply, UnOp.apply, low_W64, ext_W64, ext_W32, low_W32, BitVec.toNat_setWidth,
-    BitVec.toNat_add, BitVec.toNat_sub, BitVec.toNat_shiftLeft,
+    BitVec.toNat_add, BitVec.toNat_sub, BitVec.toNat_shiftLeft, shiftW,
     BitVec.toNat_ofNat, Nat.shiftLeft_eq, Nat.shiftRight_eq_div_pow]
   interval_cases z <;> simp <;> omega
 
 /-- The height's word. -/
 theorem bytes_height (z : Nat) :
     (List.range 4).map (byteOf (UnOp.apply .rev .W32
-      (BinOp.apply .add .W64 (BitVec.ofNat 64 z) (BitVec.ofNat 64 1)))) = be32 (z + 1).toUInt32 := by
+      (BinOp.apply .add .W32 (BitVec.ofNat 64 z) (BitVec.ofNat 64 1)))) = be32 (z + 1).toUInt32 := by
   rw [bytes_rev32]
   congr 1
   apply UInt32.toNat_inj.mp
   rw [UInt32.toNat_ofNat', Nat.toUInt32_eq, UInt32.toNat_ofNat']
-  simp only [BinOp.apply, low_W64, ext_W64, BitVec.toNat_add, BitVec.toNat_ofNat]
-  omega
+  simp [BinOp.apply, ext, low, BitVec.take, RegWidth.bits]
 
 theorem bytes_typeW : (List.range 4).map (byteOf (BitVec.ofNat 64 typeW)) = be32 3 := by
   decide
@@ -366,8 +365,7 @@ theorem node_s1 (hp : Placed code r.k) (hc : Callees) (hpre : r.Pre) {c z : Nat}
     hkc (by rw [hchl]; omega) (by rw [hchl]; omega) hch5,
     hkc (by rw [hadl]; omega) (by rw [hadl]; omega) had5⟩
   · rw [Run.RegIs, hS6.1 .X19 rfl, e19]; exact h19
-  · rw [Run.RegIs, hS6.1 .X21 rfl, hm5.regs .X21 _ rfl]
-    simp only [Sym.eval, BinOp.apply, low_W64, ext_W64, Env.ofMachine_regs, h21'', BitVec.ofNat_add]
+  · rw [Run.RegIs, hS6.1 .X21 rfl, reg_of hm5 rfl]; exact h21''
   · rw [Run.RegIs, hS6.1 .X25 rfl, e25]; exact h25
   · rw [h1'] at hz6; exact hz6
 

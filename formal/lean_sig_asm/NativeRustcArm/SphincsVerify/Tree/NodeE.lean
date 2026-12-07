@@ -9,8 +9,8 @@ public import NativeRustcArm.SphincsVerify.InlineTh.Model
 
 From `AtN7`: the final block XORed into hasher A's zero state and `keccak_f` (`b168`;
 `nodeG`, to `AtN8`, by `InlineTh.xorFinal`), then the node's value, A's first 16 bytes, to
-`12864` (`b169`): the fold after `z + 1` steps (`InlineTh.th_short`); back to the loop head
-while the height is below the layer's, else on (`nodeH`).
+`12864` (`b169`): the fold after `z + 1` steps (`InlineTh.th_short`), X24 `z + 1`; back to the
+loop head while the height is below the layer's, else on (`nodeH`).
 -/
 
 namespace NativeRustcArm.SphincsVerifyProof.Tree
@@ -96,7 +96,15 @@ theorem nodeH (hp : Placed code r.k) (hpre : r.Pre) {l : Nat}
   have hwf := r.frame_wf hpre hB.2.1 (fun _ ↦ 0)
   refine exec_then (hb169 hp) run_b169 hwf (match_base hpre hB) fun st hm hpc ↦ ?_
   have hB1 := Base.of_match hpre hB hm hwf rfl rfl (by decide) (by decide) (by decide) rfl rfl rfl rfl
-  have hN1 := hN.of_match hpre hm hwf rfl rfl (by decide)
+  have hx : (Sym.bin .add .W64 (.reg .X24) (.lit 1)).eval (r.env m) = BitVec.ofNat 64 (z + 1) := by
+    simp only [Sym.eval, BinOp.apply, low_W64, ext_W64, Env.ofMachine_regs]
+    rw [hN.1, BitVec.ofNat_add]
+  have h24 : Run.RegIs st.data .X24 (BitVec.ofNat 64 (z + 1)) := (hm.regs .X24 _ rfl).trans hx
+  have h432 : r.WordAt st.data 432 (r.addr (4708 + 16 * pathStart l)) :=
+    r.bytesAt_kept hpre hm hwf (by rw [length_wordBytes]; decide) hN.2.1
+      (by rw [length_wordBytes]; decide)
+  have h28 : Run.RegIs st.data .X28 (BitVec.ofNat 64 (l * 16777216)) :=
+    (hm.regs .X28 _ rfl).trans hN.2.2
   have hVal : BytesAt st.data.dmem (r.off 12864) (r.foldUpTo l e (z + 1)) := by
     rw [← node_value hl hz]
     have hlen := length_keccakF'' (xorBlock (List.replicate 200 0) (finalBlock (nodeIn r l e z)))
@@ -111,10 +119,11 @@ theorem nodeH (hp : Placed code r.k) (hpre : r.Pre) {l : Nat}
   obtain ⟨-, -, -, -, -, h48w, -⟩ := hB.2.2.1.2
   have h48 : (r.env m).load 0 48 8 = (heightOf l).toUInt64.toBitVec := load_word h48w
   have hc : ∀ b : Bool, (z + 1 ≠ heightOf l) = (b = true) →
-      SBool.eval (r.env m) (.not (.cmp .eq .W64 (.reg .X24) (.load 0 48 8))) = b := by
+      SBool.eval (r.env m)
+        (.not (.cmp .eq .W64 (.bin .add .W64 (.reg .X24) (.lit 1)) (.load 0 48 8))) = b := by
     intro b hb
-    simp only [SBool.eval, Sym.eval, CmpOp.apply, low_W64, Env.ofMachine_regs]
-    rw [h48, hN.1]
+    simp only [SBool.eval, CmpOp.apply, low_W64]
+    rw [hx, show (Sym.load 0 48 8).eval (r.env m) = (r.env m).load 0 48 8 from rfl, h48]
     have hne : (BitVec.ofNat 64 (z + 1) == (heightOf l).toUInt64.toBitVec) =
         decide (z + 1 = heightOf l) := by
       rw [Bool.eq_iff_iff, beq_iff_eq, decide_eq_true_iff]
@@ -134,7 +143,7 @@ theorem nodeH (hp : Placed code r.k) (hpre : r.Pre) {l : Nat}
     rw [← hzh]; exact hVal
   · have hpc' := pc_cond (b := true) hpc (hc true (by simp [hzh]))
     rw [Sym.ite_pos (rfl : true = true), lbl_59 hp] at hpc'
-    exact .done _ (Or.inl ⟨by omega, hpc', hB1, by omega, hN1.1, hN1.2.1, hN1.2.2, hVal⟩)
+    exact .done _ (Or.inl ⟨by omega, hpc', hB1, by omega, h24, h432, h28, hVal⟩)
 
 end
 

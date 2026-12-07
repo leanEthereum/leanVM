@@ -10,12 +10,11 @@ The statement files are in `SphincsAsm/Statement/`. They import no proof (`forma
 
 | File | Defines |
 | --- | --- |
-| `Decode.lean` | `pkSize`, `msgSize`, `sigSize`; `DecodePkInj`, `DecodeMsgInj`, `DecodeSigInj`, `DecodePkEncodePk`, `DecodeMsgEncodeMsg`, `DecodeSigEncodeSig`, collected in `DecodeTheorems` |
-| `SufCmaBytes.lean` | `byteSufCmaScheme`, `ByteLeanSphincsStronglyUnforgeable`, and `ByteSufCmaLift`: `Sphincs.LeanSphincsStronglyUnforgeable` implies the same bound over raw wire bytes |
-| `X64.lean`, `Arm.lean` | `VerifyCorrect`, `VerifyConfined`, `WrapperBoolConfined`, `WrapperBoolCorrect`, `WrapperCheckedInvalid`, `WrapperCheckedInvalidCorrect`, `WrapperCheckedValidConfined`, `WrapperCheckedValidCorrect`, `sphincsStackSize`, `wrapperStackSize`, and the record `Theorems` of all of them with `rcData`, `lhData`, `decode` and `byteSufCmaLift` |
+| `Decode.lean` | `pkSize`, `msgSize`, `sigSize` |
+| `X64.lean`, `Arm.lean` | `VerifyCorrect`, `VerifyConfined`, `WrapperBoolConfined`, `WrapperBoolCorrect`, `WrapperCheckedInvalid`, `WrapperCheckedInvalidCorrect`, `WrapperCheckedValidConfined`, `WrapperCheckedValidCorrect`, `sphincsStackSize`, `wrapperStackSize`, and the record `Theorems` of all of them with `rcData` and `lhData` |
 | `BinaryX64.lean`, `BinaryArm.lean` | `WrapperMode`, `sphincs{X64,Arm}ElfSpecFor`, `WrapperTheoremsOn`, and `LinkedElfVerifyConfined mode`: the conclusions of `VerifyConfined` and of the selected wrappers' confined theorems on the `Host` built from any layout that `verify{X64,Arm}Elf` accepts |
 
-Their local import closure includes `Elf.{X64,Arm}.{Basic,Data,Restrict,Spec.*}`, `Elf.Arm.Host`, `Elf.{X64,Arm}.BinaryBridge`, `Elf.Binary.*`, `Elf.ElfWitness`, `Native.Sphincs.Layout` (the decoders and `checkedErrorCode`), `NativeRustc{X64,Arm}.Rodata.Names` (the `.rodata` labels and `deadLabels`), and the ingested programs `NativeRustc{X64,Arm}.{Code,Wrapper.Code}.*`.
+Their local import closure includes `Elf.{X64,Arm}.{Basic,Data,Restrict,Spec.*}`, `Elf.Arm.Host`, `Elf.{X64,Arm}.BinaryBridge`, `Elf.Binary.*`, `Elf.ElfWitness`, `Native.Sphincs.Layout` (`checkedErrorCode`), `NativeRustc{X64,Arm}.Rodata.Names` (the `.rodata` labels and `deadLabels`), and the ingested programs `NativeRustc{X64,Arm}.{Code,Wrapper.Code}.*`.
 
 ## Theorems
 
@@ -67,7 +66,7 @@ A call meets the callee's precondition. Every precondition reads the arguments f
 | Part | Where | Role |
 | --- | --- | --- |
 | Statement files and their closure | above | say what is proved; read, not proved |
-| Specification | `formal/Statement/LeanSphincs.lean`, `Native/Sphincs/Layout.lean` | `Sphincs.verifyWithKeccak`, the wire decoders, `checkedErrorCode` |
+| Specification | `formal/Statement/LeanSphincs.lean`, `Native/Sphincs/Layout.lean` | `Sphincs.verifyWithKeccak`, `checkedErrorCode` |
 | Assembly ingestion | `formal/elf/RustcIngest/` (Lean meta code, about 1,100 lines: `wc -l formal/elf/RustcIngest/*.lean`) | turns `rustc/asm/*.s` into the Kraken programs during elaboration |
 | Kraken's parsers and printers | `Kraken/{X64,AArch64}/Parser*` in the pinned Kraken (about 6,000 lines without tests) | the parsers turn assembly text into `Program` values, through `implemented_by` an `unsafe` function; `rustc/ingest/faithful.sh` uses the printers |
 | Kraken's semantics | `Kraken/{X64,AArch64}/Semantics.lean` in the pinned Kraken | `step1`, the meaning of each instruction |
@@ -127,4 +126,4 @@ formal/lean_sig_asm/run/empirical-check.sh --callers native,go
 - **Linked files**: the theorems are about the programs at a layout. `check-linked-elf-{x64,arm}` checks that a linked file holds them at the layout it reports; no theorem is about the file's bytes ([`TCB.md`](TCB.md)).
 - **Operations other than `verify`**: key generation, signing and the serialization writers.
 
-The raw-byte decoders (`decodePk`, `decodeMsg`, `decodeSig` in `Native/Sphincs/Layout.lean`) are part of the statement. `Native/Sphincs/DecodeInj.lean` proves them injective on the canonical lengths (32, 32 and 7740 bytes), and `cli/CheckSphincsBytesKat.lean` checks them against the fixed-size EthLib vectors and `known_answer.hex`.
+The theorems take the key, the message and the signature as the byte types of `formal/Statement/LeanSphincs.lean` (`Sphincs.PublicKey`, `HashSig.Message`, `Sphincs.Signature`), so the statement reads their fields with its own readers. `cli/CheckSphincsBytesKat.lean` checks `Sphincs.verifyWithKeccak` on bytes against the fixed-size EthLib vectors and `known_answer.hex`.

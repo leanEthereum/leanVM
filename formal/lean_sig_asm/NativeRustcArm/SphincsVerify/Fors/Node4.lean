@@ -110,8 +110,12 @@ theorem node_s7 (hp : Placed code r.k) (hc : Callees) (hpre : r.Pre) {c z : Nat}
   have hT3 := TreeSt.of_keep hT hB3 (hk1.trans (hk2.trans hk3))
   have hcur : BytesAt st3.data.dmem (r.off 12864) (r.forsUpTo c (z + 1)) :=
     copy16 hm3 (by decide) (length_forsUpTo c (z + 1)) (by decide) (by decide) hA
-  have e21 : (st2.data.regs.getXReg .X21).toBitVec = BitVec.ofNat 64 (z + 1) := by
+  have e21 : (st2.data.regs.getXReg .X21).toBitVec = BitVec.ofNat 64 z := by
     rw [hS.1 .X21 rfl, reg_of hm1 rfl]; exact h21
+  have e21' : (Sym.bin .add .W64 (.reg .X21) (.lit 1)).eval (r.env st2.data) =
+      BitVec.ofNat 64 (z + 1) := by
+    simp only [Sym.eval, BinOp.apply, low_W64, ext_W64, Env.ofMachine_regs]
+    rw [e21, BitVec.ofNat_add]
   have h19' : Run.RegIs st3.data .X19 (BitVec.ofNat 64 c) := by
     rw [Run.RegIs, hm3.regs .X19 _ rfl]
     show (st2.data.regs.getXReg .X27).toBitVec = _
@@ -131,8 +135,12 @@ theorem node_s7 (hp : Placed code r.k) (hc : Callees) (hpre : r.Pre) {c z : Nat}
     rw [show st3.data.regs.getXReg .X20 = UInt64.ofBitVec ((r.env st2.data).load 0 424 8) from
       UInt64.toBitVec_inj.mp (hm3.regs .X20 _ rfl)]
     exact e
-  simp only [PcOk, SBool.eval, CmpOp.apply, Sym.eval, low_W64, Env.ofMachine_regs, e21] at hpc3
-  rw [ofNat_beq_ofNat (by omega) (by decide)] at hpc3
+  have hcmp : CmpOp.apply .eq .W64 ((Sym.bin .add .W64 (.reg .X21) (.lit 1)).eval (r.env st2.data))
+      ((Sym.lit 10).eval (r.env st2.data)) = decide (z + 1 = 10) := by
+    rw [e21']
+    simp only [CmpOp.apply, low_W64, Sym.eval]
+    exact ofNat_beq_ofNat (a := z + 1) (b := 10) (by omega) (by decide)
+  simp only [PcOk, SBool.eval, hcmp] at hpc3
   by_cases hz9 : z + 1 = 10
   · rw [decide_eq_true hz9] at hpc3
     simp only [Bool.not_true, Bool.false_eq_true, ↓reduceIte] at hpc3
@@ -142,7 +150,7 @@ theorem node_s7 (hp : Placed code r.k) (hc : Callees) (hpre : r.Pre) {c z : Nat}
     simp only [Bool.not_false, ↓reduceIte] at hpc3
     refine .done _ (Or.inl ⟨by omega, hpc3.trans (lbl_14 hp), ⟨hT3, by omega, h19', ?_,
       e20, h25', hcur⟩⟩)
-    rw [Run.RegIs, reg_of hm3 rfl]; exact e21
+    rw [Run.RegIs, hm3.regs .X21 _ rfl]; exact e21'
 
 /-- **A node** (`b58 .. b83`): from its head, the next node's head, or after the tenth, `b84`. -/
 theorem node_spec (hp : Placed code r.k) (hc : Callees) (hpre : r.Pre) {c z : Nat}

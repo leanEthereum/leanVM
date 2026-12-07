@@ -8,7 +8,7 @@ public import NativeRustcX64.SphincsVerify.Fors.NodeWords
 At a node's head (`AtNode`, `b56` at directive 714): tree `c`, height `z < 10`, the value after
 `z` steps at `8296`. `b56` copies the value to `9320`, loads the two children through `cmov`ed
 addresses (the copy or the path's node `z`, the carry of bit `z` of the leaf index saying which is
-left), writes them to `11368` and the node's address to `3048`, spills `z + 1` (`64`) and zeroes
+left), writes them to `11368` and the node's address to `3048`, spills `z` (`56`) and zeroes
 hasher A (`memset`): `N1` at `b57` (**`node_head`**). `b56` runs in the frame with a window
 (`Run.envW`): region 0 the frame's first 12780 bytes, region 2 the path's node.
 -/
@@ -20,12 +20,12 @@ open NativeRustcX64.Sphincs.SphincsVerify
 
 @[expose] public section
 
-/-- **At `b57`**: hasher A zero, the children at `11368`, the node's address at `3048`, `z + 1` at
-`64`, `c` at `88`. -/
+/-- **At `b57`**: hasher A zero, the children at `11368`, the node's address at `3048`, `z` at
+`56`, `c` at `88`. -/
 structure N1 [Labels] (r : Run) (c z : Nat) (m : MachineData) : Prop where
   keep : Keep r c m
   hz : z < 10
-  w64 : r.WordAt m 56 (z + 1).toUInt64
+  w64 : r.WordAt m 56 z.toUInt64
   w88 : r.WordAt m 88 c.toUInt64
   r15 : Run.RegIs m .r15 (r.off 4072)
   r12 : Run.RegIs m .r12 (r.off 2024)
@@ -80,10 +80,10 @@ theorem node_head (hp : Placed Sphincs.SphincsVerify.code r.k) (hc : Callees) (h
     {c z : Nat} {m : MachineData} (h : AtNode r c z m) {R : MachineState → Prop}
     (cont : ∀ m', N1 r c z m' → Eventually (step1 Host.exe) R ⟨m', r.pc NativeRustcX64.Sphincs.SphincsVerify.b57Offset⟩) :
     Eventually (step1 Host.exe) R ⟨m, r.pc NativeRustcX64.Sphincs.SphincsVerify.b56Offset⟩ := by
-  obtain ⟨hK, hz, hcx, h13, h12, h15, hbp, w104, hcur, hbx, h14⟩ := h
+  obtain ⟨hK, hz, h8, h13, h12, h15, hbp, w104, hcur, hbx, h14⟩ := h
   have hc24 := hK.2.1.hc
   have hleaf := r.leafOf_lt hc24
-  have hcx' : m.regs.get64 .rcx = BitVec.ofNat 64 z := hcx
+  have h8' : m.regs.get64 .r8 = BitVec.ofNat 64 z := h8
   have h13' := load_wordW (n0 := 12780) (o2 := 12780 + 176 * c + 16 * z) (vars := fun _ ↦ 0)
     (ret := (r.pc NativeRustcX64.Sphincs.SphincsVerify.b57Offset).toBitVec) w104
   have hwf := r.wfW hpre hK.1.2.2.2 (n0 := 12780) (o2 := 12780 + 176 * c + 16 * z) (by omega)
@@ -94,13 +94,13 @@ theorem node_head (hp : Placed Sphincs.SphincsVerify.code r.k) (hc : Callees) (h
     (ret := (r.pc NativeRustcX64.Sphincs.SphincsVerify.b57Offset).toBitVec) hK.2.2.2
   have hm : Match (r.envW 12780 (12780 + 176 * c + 16 * z) m (fun _ ↦ 0) (r.pc NativeRustcX64.Sphincs.SphincsVerify.b57Offset).toBitVec)
       s65 m := by
-    refine r.matchW hK.1 (known := [(.rbx, .label "memset")]) (bounds := [(.reg .rcx, 10)])
+    refine r.matchW hK.1 (known := [(.rbx, .label "memset")]) (bounds := [(.reg .r8, 10)])
       (aliases := [(pathSym, 2, 0)]) ⟨hbx, trivial⟩
-      ⟨by show (m.regs.get64 .rcx).toNat < 10; rw [hcx']; simp; omega, trivial⟩ ⟨?_, trivial⟩
-    show (Sym.load 0 104 8).eval _ + BinOp.apply .shl .W64 (m.regs.get64 .rcx)
+      ⟨by show (m.regs.get64 .r8).toNat < 10; rw [h8']; simp; omega, trivial⟩ ⟨?_, trivial⟩
+    show (Sym.load 0 104 8).eval _ + BinOp.apply .shl .W64 (m.regs.get64 .r8)
       (BitVec.ofNat 64 4) = r.off (12780 + 176 * c + 16 * z) + BitVec.ofInt 64 0
     rw [show (Sym.load 0 104 8).eval (r.envW 12780 (12780 + 176 * c + 16 * z) m (fun _ ↦ 0)
-      (r.pc NativeRustcX64.Sphincs.SphincsVerify.b57Offset).toBitVec) = _ from h72, hcx', shl4 z,
+      (r.pc NativeRustcX64.Sphincs.SphincsVerify.b57Offset).toBitVec) = _ from h72, h8', shl4 z,
       show BitVec.ofInt 64 0 = 0#64 by decide, BitVec.add_zero]
     exact Run.off_add r _ _
   refine Chains.blk r hp b56_in_code (List.cons_ne_nil _ _) run_b56 hwf (fun _ _ ↦ rfl) hm
@@ -111,17 +111,16 @@ theorem node_head (hp : Placed Sphincs.SphincsVerify.code r.k) (hc : Callees) (h
       hK.2.1.of_kept keptW (by decide +kernel), hK.2.2.of_kept keptW (by decide +kernel)⟩
   have hb0 : (r.envW 12780 (12780 + 176 * c + 16 * z) m (fun _ ↦ 0)
       (r.pc NativeRustcX64.Sphincs.SphincsVerify.b57Offset).toBitVec).regions[0]? = some (r.base, 12780) := rfl
-  -- `z + 1` at `56`
-  have w64 : r.WordAt st₁.data 56 (z + 1).toUInt64 :=
-    wordW hm₁ (o := 56) (v := .bin .add .W64 (.reg .rcx) (.lit 1)) (by decide) (by decide +kernel)
+  -- `z` at `56`
+  have w64 : r.WordAt st₁.data 56 z.toUInt64 :=
+    wordW hm₁ (o := 56) (v := .reg .r8) (by decide) (by decide +kernel)
       (by
-        show BinOp.apply .add .W64 (m.regs.get64 .rcx) (BitVec.ofNat 64 1) = _
-        rw [hcx']
-        simp [BinOp.apply]
+        show m.regs.get64 .r8 = _
+        rw [h8']
         rfl)
   -- the children
   have hC := bit_eval (env := r.envW 12780 (12780 + 176 * c + 16 * z) m (fun _ ↦ 0)
-    (r.pc NativeRustcX64.Sphincs.SphincsVerify.b57Offset).toBitVec) (l := r.leafOf c) hz h88 hcx'
+    (r.pc NativeRustcX64.Sphincs.SphincsVerify.b57Offset).toBitVec) (l := r.leafOf c) hz h88 h8'
   have hcurE : BytesAt (r.envW 12780 (12780 + 176 * c + 16 * z) m (fun _ ↦ 0)
       (r.pc NativeRustcX64.Sphincs.SphincsVerify.b57Offset).toBitVec).mem0 (r.base + BitVec.ofNat 64 8296) (r.forsUpTo c z) := hcur
   have hpathE : BytesAt (r.envW 12780 (12780 + 176 * c + 16 * z) m (fun _ ↦ 0)
@@ -185,45 +184,47 @@ theorem node_head (hp : Placed Sphincs.SphincsVerify.code r.k) (hc : Callees) (h
       at a3
     have a4 := Chains.bytesAt_write_val hm₁ hb0 (o := 3072) (n := 4)
       (v := .un .trunc .W32 (.un .bswap .W32 (.un .trunc .W32
-        (.bin .add .W64 (.reg .rcx) (.lit 1)))))
+        (.bin .add .W64 (.reg .r8) (.lit 1)))))
       (by decide) (by decide +kernel)
     rw [show Sym.eval (r.envW 12780 (12780 + 176 * c + 16 * z) m (fun _ ↦ 0) (r.pc NativeRustcX64.Sphincs.SphincsVerify.b57Offset).toBitVec)
-      (.un .trunc .W32 (.un .bswap .W32 (.un .trunc .W32 (.bin .add .W64 (.reg .rcx) (.lit 1))))) =
+      (.un .trunc .W32 (.un .bswap .W32 (.un .trunc .W32 (.bin .add .W64 (.reg .r8) (.lit 1))))) =
       UnOp.apply .trunc .W32 (UnOp.apply .bswap .W32 (UnOp.apply .trunc .W32
-        (BinOp.apply .add .W64 (m.regs.get64 .rcx) (BitVec.ofNat 64 1)))) from rfl, hcx',
+        (BinOp.apply .add .W64 (m.regs.get64 .r8) (BitVec.ofNat 64 1)))) from rfl, h8',
       bytes_height] at a4
     have a5 := Chains.bytesAt_write_val hm₁ hb0 (o := 3076) (n := 4)
       (v := .un .trunc .W32 (.un .bswap .W32 (.bin .add .W32
         (.bin .shl .W32 (.load 0 88 8)
-        (.bin .merge .W8 (.bin .merge .W8 (.bin .add .W64 (.reg .rcx) (.lit 1)) (.lit 9))
-          (.bin .sub .W8 (.bin .merge .W8 (.bin .add .W64 (.reg .rcx) (.lit 1)) (.lit 9))
-            (.un .trunc .W32 (.reg .rcx)))))
-        (.bin .shr .W64 (.load 0 72 8) (.bin .add .W64 (.reg .rcx) (.lit 1))))))
+        (.bin .merge .W8 (.bin .merge .W8 (.ptr 0 11384) (.lit 9))
+          (.bin .sub .W8 (.bin .merge .W8 (.ptr 0 11384) (.lit 9)) (.reg .r8))))
+        (.bin .shr .W64 (.bin .shr .W64 (.load 0 72 8) (.un .trunc .W32 (.reg .r8))) (.lit 1)))))
       (by decide) (by decide +kernel)
     rw [show Sym.eval (r.envW 12780 (12780 + 176 * c + 16 * z) m (fun _ ↦ 0) (r.pc NativeRustcX64.Sphincs.SphincsVerify.b57Offset).toBitVec)
       (.un .trunc .W32 (.un .bswap .W32 (.bin .add .W32
         (.bin .shl .W32 (.load 0 88 8)
-        (.bin .merge .W8 (.bin .merge .W8 (.bin .add .W64 (.reg .rcx) (.lit 1)) (.lit 9))
-          (.bin .sub .W8 (.bin .merge .W8 (.bin .add .W64 (.reg .rcx) (.lit 1)) (.lit 9))
-            (.un .trunc .W32 (.reg .rcx)))))
-        (.bin .shr .W64 (.load 0 72 8) (.bin .add .W64 (.reg .rcx) (.lit 1)))))) =
+        (.bin .merge .W8 (.bin .merge .W8 (.ptr 0 11384) (.lit 9))
+          (.bin .sub .W8 (.bin .merge .W8 (.ptr 0 11384) (.lit 9)) (.reg .r8))))
+        (.bin .shr .W64 (.bin .shr .W64 (.load 0 72 8) (.un .trunc .W32 (.reg .r8))) (.lit 1))))) =
       UnOp.apply .trunc .W32 (UnOp.apply .bswap .W32 (BinOp.apply .add .W32
-        (BinOp.apply .shl .W32 (BitVec.ofNat 64 c) (clW z))
-        (BinOp.apply .shr .W64 (BitVec.ofNat 64 (r.leafOf c))
-          (BinOp.apply .add .W64 (BitVec.ofNat 64 z) (BitVec.ofNat 64 1))))) by
+        (BinOp.apply .shl .W32 (BitVec.ofNat 64 c)
+          (clW ((Sym.ptr 0 11384).eval (r.envW 12780 (12780 + 176 * c + 16 * z) m (fun _ ↦ 0)
+            (r.pc NativeRustcX64.Sphincs.SphincsVerify.b57Offset).toBitVec)) z))
+        (BinOp.apply .shr .W64 (BinOp.apply .shr .W64 (BitVec.ofNat 64 (r.leafOf c))
+          (UnOp.apply .trunc .W32 (BitVec.ofNat 64 z))) (BitVec.ofNat 64 1)))) by
       show UnOp.apply .trunc .W32 (UnOp.apply .bswap .W32 (BinOp.apply .add .W32
         (BinOp.apply .shl .W32 ((r.envW 12780 (12780 + 176 * c + 16 * z) m (fun _ ↦ 0)
           (r.pc NativeRustcX64.Sphincs.SphincsVerify.b57Offset).toBitVec).load 0 88 8)
-          (BinOp.apply .merge .W8 (BinOp.apply .merge .W8
-            (BinOp.apply .add .W64 (m.regs.get64 .rcx) (BitVec.ofNat 64 1)) (BitVec.ofNat 64 9))
-            (BinOp.apply .sub .W8 (BinOp.apply .merge .W8
-              (BinOp.apply .add .W64 (m.regs.get64 .rcx) (BitVec.ofNat 64 1)) (BitVec.ofNat 64 9))
-              (UnOp.apply .trunc .W32 (m.regs.get64 .rcx)))))
-        (BinOp.apply .shr .W64 ((r.envW 12780 (12780 + 176 * c + 16 * z) m (fun _ ↦ 0)
-          (r.pc NativeRustcX64.Sphincs.SphincsVerify.b57Offset).toBitVec).load 0 72 8)
-          (BinOp.apply .add .W64 (m.regs.get64 .rcx) (BitVec.ofNat 64 1))))) = _
-      rw [h13', h88, hcx']
-      rfl, bytes_nodeIndex hc24 hz hleaf] at a5
+          (BinOp.apply .merge .W8 (BinOp.apply .merge .W8 ((Sym.ptr 0 11384).eval
+            (r.envW 12780 (12780 + 176 * c + 16 * z) m (fun _ ↦ 0)
+              (r.pc NativeRustcX64.Sphincs.SphincsVerify.b57Offset).toBitVec)) (BitVec.ofNat 64 9))
+            (BinOp.apply .sub .W8 (BinOp.apply .merge .W8 ((Sym.ptr 0 11384).eval
+              (r.envW 12780 (12780 + 176 * c + 16 * z) m (fun _ ↦ 0)
+                (r.pc NativeRustcX64.Sphincs.SphincsVerify.b57Offset).toBitVec)) (BitVec.ofNat 64 9))
+              (m.regs.get64 .r8))))
+        (BinOp.apply .shr .W64 (BinOp.apply .shr .W64 ((r.envW 12780 (12780 + 176 * c + 16 * z) m
+          (fun _ ↦ 0) (r.pc NativeRustcX64.Sphincs.SphincsVerify.b57Offset).toBitVec).load 0 72 8)
+          (UnOp.apply .trunc .W32 (m.regs.get64 .r8))) (BitVec.ofNat 64 1)))) = _
+      rw [h13', h88, h8']
+      rfl, bytes_nodeIndex _ hc24 hz hleaf] at a5
     exact Digest.bytesAt_cat a0 rfl rfl (Digest.bytesAt_cat a1 rfl rfl (Digest.bytesAt_cat a2 rfl
       rfl (Digest.bytesAt_cat a3 rfl rfl (Digest.bytesAt_cat a4 rfl rfl a5))))
   -- `memset` of hasher A

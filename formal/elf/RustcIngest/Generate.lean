@@ -22,7 +22,7 @@ tables and its dead labels.
 A block (`blockStarts`) whose last directive refers to a panic entry is a panic path. A data label
 that the core functions refer to only from panic paths is dead, and so is each panic entry. The two
 data labels referred to outside panic paths are the tables: the layer heights table is the one whose
-bytes are `layerHeightsBytes`, the round constants table the other one (`Sphincs.rc_data` and
+bytes are `layerHeightsBytes`, the round constants table the other one (`Common.rc_data` and
 `Sphincs.lh_data` check both contents). -/
 meta def rodataNamesSource {I C : Type} [ToExpr I] [ToExpr C] [BEq I] [BEq C]
     (arch : Arch I C) (s : Scheme I C) : Except String String := do
@@ -59,9 +59,9 @@ meta def rodataNamesSource {I C : Type} [ToExpr I] [ToExpr C] [BEq I] [BEq C]
       Written by `rustc/ingest/wrappers.sh` from committed rustc assembly. `wrappers.sh --check` fails\n\
       when this file is stale." [s!"{arch.ns}.Code.Sphincs.Names"] ++
     s!"namespace {arch.ns}\n\n" ++
-    s!"/-- The Keccak round constants, identified by `Sphincs.rc_data`. -/\n" ++
+    s!"/-- The label of the Keccak round constants in rustc's assembly. `Common.rc_data` checks that the table at it holds them. -/\n" ++
     s!"@[expose] public def roundConstantsLabel : String := {← symbol rc}\n\n" ++
-    s!"/-- The layer heights, identified by `Sphincs.lh_data`. -/\n" ++
+    s!"/-- The label of the layer heights in rustc's assembly. `Sphincs.lh_data` checks that the table at it holds them. -/\n" ++
     s!"@[expose] public def layerHeightsLabel : String := {← symbol lh}\n\n" ++
     "/-- The labels the proved code refers to outside its functions and the two tables above: the panic\n\
       entries it calls, and the data that only its panic paths (blocks ending in a call to a panic\n\

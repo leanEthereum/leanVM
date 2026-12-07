@@ -4,8 +4,7 @@ public import SphincsAsm.Statement.X64
 public import SphincsAsm.Statement.BinaryX64
 public import NativeRustcX64
 public import NativeRustcX64.Wrapper.Proof
-public import Native.Sphincs.DecodeInj
-public import Native.Sphincs.SufCmaBytes
+public import Native.Sphincs.Fields
 public import Elf.X64.Frame
 
 /-!
@@ -64,27 +63,31 @@ private theorem frame_dmemUnchanged {initDmem d₂ : Mem 64} {regs : List (BitVe
 theorem theorems_hold : SphincsAsm.Statement.X64.Theorems where
   verifyCorrect := fun {_ _} hVerify {_} hMemcpy {_} hMemset {_} hKeccakF {_} hUpdate {_} hFinalize
       pkBytes msgBytes sigBytes initState retAddr hStackOk hRetAddr
-      hRoundConsts hLayerHeights hPkBuf hMsgBuf hSigBuf hGotSlots =>
-    NativeRustcX64.SphincsVerifier.verify_correct hVerify hMemcpy hMemset hKeccakF hUpdate hFinalize
+      hRoundConsts hLayerHeights hPkBuf hMsgBuf hSigBuf hGotSlots => by
+    rw [Native.SphincsVerifier.verifyWithKeccak_mk]
+    exact NativeRustcX64.SphincsVerifier.verify_correct hVerify hMemcpy hMemset hKeccakF hUpdate hFinalize
       pkBytes msgBytes sigBytes initState retAddr hStackOk hRetAddr
       hRoundConsts hLayerHeights hPkBuf hMsgBuf hSigBuf hGotSlots
   verifyConfined := fun {_ _} hVerify {_} hMemcpy {_} hMemset {_} hKeccakF {_} hUpdate {_} hFinalize
       pkBytes msgBytes sigBytes initState retAddr hStackOk hRetAddr
-      hRoundConsts hLayerHeights hPkBuf hMsgBuf hSigBuf hGotSlots =>
-    NativeRustcX64.SphincsVerifier.verify_confined hVerify hMemcpy hMemset hKeccakF hUpdate hFinalize
+      hRoundConsts hLayerHeights hPkBuf hMsgBuf hSigBuf hGotSlots => by
+    rw [Native.SphincsVerifier.verifyWithKeccak_mk]
+    exact NativeRustcX64.SphincsVerifier.verify_confined hVerify hMemcpy hMemset hKeccakF hUpdate hFinalize
       pkBytes msgBytes sigBytes initState retAddr hStackOk hRetAddr
       hRoundConsts hLayerHeights hPkBuf hMsgBuf hSigBuf hGotSlots
-  rcData := NativeRustcX64.Sphincs.rc_data
+  rcData := NativeRustcX64.Common.rc_data
   lhData := NativeRustcX64.Sphincs.lh_data
   wrapperBoolConfined := fun {_ _ _ _ _ _ _ _} hBool hVerify hMemcpy hMemset hKeccakF hUpdate hFinalize
       pkBytes msgBytes sigBytes initState retAddr hStackOk hRetAddr
-      hRoundConsts hLayerHeights hPkBuf hMsgBuf hSigBuf hGotSlots =>
-    NativeRustcX64.Wrapper.verify_bool_confined hBool hVerify hMemcpy hMemset hKeccakF hUpdate hFinalize
+      hRoundConsts hLayerHeights hPkBuf hMsgBuf hSigBuf hGotSlots => by
+    rw [Native.SphincsVerifier.verifyWithKeccak_mk]
+    exact NativeRustcX64.Wrapper.verify_bool_confined hBool hVerify hMemcpy hMemset hKeccakF hUpdate hFinalize
       pkBytes msgBytes sigBytes initState retAddr hStackOk hRetAddr
       hRoundConsts hLayerHeights hPkBuf hMsgBuf hSigBuf hGotSlots
   wrapperBoolCorrect := fun {_ _ _ _ _ _ _ _} hBool hVerify hMemcpy hMemset hKeccakF hUpdate hFinalize
       pkBytes msgBytes sigBytes initState retAddr hStackOk hRetAddr
       hRoundConsts hLayerHeights hPkBuf hMsgBuf hSigBuf hGotSlots => by
+    rw [Native.SphincsVerifier.verifyWithKeccak_mk]
     have ⟨_, hev⟩ := NativeRustcX64.Wrapper.verify_bool_confined hBool hVerify hMemcpy hMemset hKeccakF hUpdate hFinalize
       pkBytes msgBytes sigBytes initState retAddr hStackOk hRetAddr
       hRoundConsts hLayerHeights hPkBuf hMsgBuf hSigBuf hGotSlots
@@ -102,28 +105,21 @@ theorem theorems_hold : SphincsAsm.Statement.X64.Theorems where
     exact ⟨hpc, hrsp, hrax, frame_dmemUnchanged hframe, ⟨hsavedRegs, frame_memKept hframe⟩, hzmms, hdf⟩
   wrapperCheckedValidConfined := fun {_ _ _ _ _ _ _ _} hChk hVerify hMemcpy hMemset hKeccakF hUpdate hFinalize
       pkBytes msgBytes sigBytes initState retAddr hValid hStackOk hRetAddr
-      hRoundConsts hLayerHeights hPkBuf hMsgBuf hSigBuf hGotSlots =>
-    NativeRustcX64.Wrapper.verify_checked_valid_confined hChk hVerify hMemcpy hMemset hKeccakF hUpdate hFinalize
+      hRoundConsts hLayerHeights hPkBuf hMsgBuf hSigBuf hGotSlots => by
+    rw [Native.SphincsVerifier.verifyWithKeccak_mk]
+    exact NativeRustcX64.Wrapper.verify_checked_valid_confined hChk hVerify hMemcpy hMemset hKeccakF hUpdate hFinalize
       pkBytes msgBytes sigBytes initState retAddr hValid hStackOk hRetAddr
       hRoundConsts hLayerHeights hPkBuf hMsgBuf hSigBuf hGotSlots
   wrapperCheckedValidCorrect := fun {_ _ _ _ _ _ _ _} hChk hVerify hMemcpy hMemset hKeccakF hUpdate hFinalize
       pkBytes msgBytes sigBytes initState retAddr hValid hStackOk hRetAddr
       hRoundConsts hLayerHeights hPkBuf hMsgBuf hSigBuf hGotSlots => by
+    rw [Native.SphincsVerifier.verifyWithKeccak_mk]
     have ⟨_, hev⟩ := NativeRustcX64.Wrapper.verify_checked_valid_confined hChk hVerify hMemcpy hMemset hKeccakF hUpdate hFinalize
       pkBytes msgBytes sigBytes initState retAddr hValid hStackOk hRetAddr
       hRoundConsts hLayerHeights hPkBuf hMsgBuf hSigBuf hGotSlots
     refine NativeRustcX64.Eventually.mono (NativeRustcX64.Eventually.frame_restrict hev) ?_
     intro st₂ ⟨d₁', hframe, hpc, hrsp, hrax, hsame, ⟨hsavedRegs, _⟩, hzmms, hdf⟩
     exact ⟨hpc, hrsp, hrax, frame_sameOutside hframe hsame, ⟨hsavedRegs, frame_memKept hframe⟩, hzmms, hdf⟩
-  decode := {
-    decodePkInj := fun _ _ ha hb h => Native.SphincsVerifier.decodePk_inj ha hb h
-    decodeMsgInj := fun _ _ ha hb h => Native.SphincsVerifier.decodeMsg_inj ha hb h
-    decodeSigInj := fun _ _ ha hb h => Native.SphincsVerifier.decodeSig_inj ha hb h
-    decodePkEncodePk := Native.SphincsVerifier.decodePk_encodePk
-    decodeMsgEncodeMsg := Native.SphincsVerifier.decodeMsg_encodeMsg
-    decodeSigEncodeSig := Native.SphincsVerifier.decodeSig_encodeSig
-  }
-  byteSufCmaLift := Native.SphincsVerifier.byteLeanSphincsStronglyUnforgeable
 
 /-- Memory-framing corollary: `VerifyConfined` implies `VerifyCorrect` directly via
 `Eventually.frame_restrict`, without re-running the symbolic proof. -/

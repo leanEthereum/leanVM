@@ -25,7 +25,7 @@ public import Elf.X64.Frame
 `Hasher::update`, `Hasher::finalize`) as the host's program: from `sphincs_verify`'s entry with
 the raw public key (`rdi`, 32 bytes), message (`rsi`, 32 bytes), and signature (`rdx`, 7740 bytes),
 with its ABI stack, round constants, `LAYER_HEIGHTS` and loader-provided GOT slots in place, the
-machine returns `Sphincs.verifyWithKeccak` of the decoded inputs in RAX, RSP 8 above, preserving
+machine returns `verifyFieldsWithKeccak` of the decoded inputs in RAX, RSP 8 above, preserving
 its callee-saved registers and every byte outside its stack. `verify_decode_bytes` connects the
 byte model to that Statement specification for every input. `verify_confined` removes every
 data-memory byte outside the stated regions.
@@ -145,20 +145,6 @@ private theorem ReadOnlyBuf.restrict {d : DataMem} {addr : BitVec 64} {bytes : L
     ReadOnlyBuf (restrictMemory d areas) addr bytes { initState with dmem := restrictMemory d areas } stackSpan :=
   ⟨h.1.restrict ha, h.2.1, h.2.2⟩
 
-/-- **The callees' contracts** in a `Host` containing all five callees. -/
-theorem callees [Host]
-    {kMemcpy : Nat} (hMemcpy : Placed Common.Memcpy.code kMemcpy)
-    {kMemset : Nat} (hMemset : Placed Common.Memset.code kMemset)
-    {kKeccakF : Nat} (hKeccakF : Placed Common.KeccakF.code kKeccakF)
-    {kUpdate : Nat} (hUpdate : Placed Common.Update.code kUpdate)
-    {kFinalize : Nat} (hFinalize : Placed Common.Finalize.code kFinalize) :
-    Callees :=
-  have hmemcpy := Mem.Memcpy.memcpy_spec hMemcpy
-  have hmemset := Mem.Memset.memset_spec hMemset
-  have hkf := keccakF_spec hKeccakF
-  ⟨hmemcpy, hmemset, Hasher.Update.update_spec hUpdate hmemcpy hkf,
-    Hasher.Finalize.finalize_spec hFinalize hmemcpy hmemset hkf, hkf⟩
-
 /-- **The rustc-compiled leanSPHINCS verifier is correct** (x86-64). -/
 theorem verify_correct
     -- 1. Loaded program: a Kraken `Host` containing `sphincs_verify` and its five callees.
@@ -204,7 +190,7 @@ theorem verify_correct
         rspOf finalState.data = rspOf initState + 8#64 ∧
         -- B. Functional correctness (return value in RAX):
         --    RAX is 1 iff the mathematical leanSPHINCS verifier accepts the decoded raw bytes.
-        reg finalState.data .rax = (if _root_.Sphincs.verifyWithKeccak
+        reg finalState.data .rax = (if Native.SphincsVerifier.verifyFieldsWithKeccak
           (Native.SphincsVerifier.decodePk pkBytes.toList)
           (Native.SphincsVerifier.decodeMsg msgBytes.toList)
           (Native.SphincsVerifier.decodeSig sigBytes.toList) then 1 else 0) ∧
@@ -222,11 +208,11 @@ theorem verify_correct
       -- Entry machine state: registers and data memory `initState`, PC at `sphincs_verify`.
       ⟨initState, label NativeRustcX64.Sphincs.SphincsVerify.entryLabel⟩ := by
   have hnoVerify : Sphincs.SphincsVerify.code.all noZmmsDf = true := by decide +kernel
-  have hnoMemcpy : Common.Memcpy.code.all noZmmsDf = true := by decide +kernel
-  have hnoMemset : Common.Memset.code.all noZmmsDf = true := by decide +kernel
-  have hnoKeccakF : Common.KeccakF.code.all noZmmsDf = true := by decide +kernel
-  have hnoUpdate : Common.Update.code.all noZmmsDf = true := by decide +kernel
-  have hnoFinalize : Common.Finalize.code.all noZmmsDf = true := by decide +kernel
+  have hnoMemcpy : Common.Memcpy.code.all noZmmsDf = true := Common.Memcpy.code_noZmmsDf
+  have hnoMemset : Common.Memset.code.all noZmmsDf = true := Common.Memset.code_noZmmsDf
+  have hnoKeccakF : Common.KeccakF.code.all noZmmsDf = true := Common.KeccakF.code_noZmmsDf
+  have hnoUpdate : Common.Update.code.all noZmmsDf = true := Common.Update.code_noZmmsDf
+  have hnoFinalize : Common.Finalize.code.all noZmmsDf = true := Common.Finalize.code_noZmmsDf
   have hPkLen : pkBytes.toList.length = pkSize := pkBytes.length_toList
   have hMsgLen : msgBytes.toList.length = msgSize := msgBytes.length_toList
   have hSigLen : sigBytes.toList.length = sigSize := sigBytes.length_toList
@@ -328,7 +314,7 @@ theorem verify_confined
         finalState.pc = retAddr ∧
         rspOf finalState.data = rspOf confinedState + 8#64 ∧
         -- B. Functional correctness (return value in RAX).
-        reg finalState.data .rax = (if _root_.Sphincs.verifyWithKeccak
+        reg finalState.data .rax = (if Native.SphincsVerifier.verifyFieldsWithKeccak
           (Native.SphincsVerifier.decodePk pkBytes.toList)
           (Native.SphincsVerifier.decodeMsg msgBytes.toList)
           (Native.SphincsVerifier.decodeSig sigBytes.toList) then 1 else 0) ∧

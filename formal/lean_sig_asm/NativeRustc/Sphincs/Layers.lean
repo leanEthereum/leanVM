@@ -8,7 +8,7 @@ public import NativeRustc.Sphincs.Spec
 On a signature whose bytes are the statement signature's (`randomizer`, FORS openings, each layer's
 counter, chain values and path: the hypotheses of `verify_spec`), a layer of `verify`'s loop is the
 statement's `layerRoot` (`layersFrom_cons`), the loop is the statement's three layers
-(`layersFrom_three`), and `verify` is `Sphincs.verifyWithKeccak` (`verify_spec`).
+(`layersFrom_three`), and `verify` is `verifyFieldsWithKeccak` (`verify_spec`).
 -/
 
 @[expose] public section
@@ -20,7 +20,7 @@ open _root_.Sphincs HashSig HashSig.OverPermutation LeanVM.Protocol.KeccakHash N
 
 /-- What a parsed signature holds for layer `l`: the statement's counter, chain values and path, as
 bytes. -/
-def LayerHolds (sig : _root_.Sphincs.Signature) (sigB : Signature) (l : Layer) : Prop :=
+def LayerHolds (sig : _root_.Sphincs.SignatureFields) (sigB : Signature) (l : Layer) : Prop :=
   (sigB.layers.getD l.val ⟨0, []⟩).counter.toNat = (sig.layers l).counter.toNat ∧
     (sigB.layers.getD l.val ⟨0, []⟩).wots = List.ofFn (fun i ↦ le16 ((sig.layers l).chainValues i)) ∧
     sigB.path l.val = List.ofFn (fun j ↦ le16 ((sig.layers l).authenticationPath j))
@@ -29,7 +29,7 @@ theorem layerHeight_le (l : Layer) : layerHeight l ≤ 10 := by
   unfold layerHeight; split <;> omega
 
 /-- **A layer of `verify`'s loop** is the statement's `layerRoot`, then the rest of the loop. -/
-theorem layersFrom_cons (seed : PublicParameter) (sig : _root_.Sphincs.Signature) (sigB : Signature)
+theorem layersFrom_cons (seed : PublicParameter) (sig : _root_.Sphincs.SignatureFields) (sigB : Signature)
     {idx : UInt64} {index : Index} (h : idx.toNat = index.val) (l : Layer)
     (hl : LayerHolds sig sigB l) (rest : List Nat) (d : Digest) :
     layersFrom (littleEndianBytes 16 seed) idx sigB (l.val :: rest) (le16 d) =
@@ -67,7 +67,7 @@ theorem layersFrom_cons (seed : PublicParameter) (sig : _root_.Sphincs.Signature
       rfl
 
 /-- **`verify`'s loop is the statement's three layers.** -/
-theorem layersFrom_three (seed : PublicParameter) (sig : _root_.Sphincs.Signature)
+theorem layersFrom_three (seed : PublicParameter) (sig : _root_.Sphincs.SignatureFields)
     (sigB : Signature) {idx : UInt64} {index : Index} (h : idx.toNat = index.val)
     (hL : ∀ l, LayerHolds sig sigB l) (d : Digest) :
     layersFrom (littleEndianBytes 16 seed) idx sigB [0, 1, 2] (le16 d) =
@@ -89,16 +89,16 @@ theorem layersFrom_three (seed : PublicParameter) (sig : _root_.Sphincs.Signatur
       | none => rfl
       | some r2 => rfl
 
-/-- **`verify` is `Sphincs.verifyWithKeccak`** on the bytes of the key and the message and a
+/-- **`verify` is `verifyFieldsWithKeccak`** on the bytes of the key and the message and a
 signature whose bytes are the statement signature's. -/
-theorem verify_spec (pk : _root_.Sphincs.PublicKey) (msg : Message) (sig : _root_.Sphincs.Signature)
+theorem verify_spec (pk : _root_.Sphincs.PublicKeyFields) (msg : Message) (sig : _root_.Sphincs.SignatureFields)
     (sigB : Signature) (hR : sigB.randomizer = le16 sig.randomizer)
     (hF : sigB.fors = List.ofFn fun c ↦
       ⟨le16 (sig.forsOpening c).secret, List.ofFn fun z ↦ le16 ((sig.forsOpening c).path z)⟩)
     (hL : ∀ l, LayerHolds sig sigB l) :
-    verify ⟨littleEndianBytes 16 pk.publicSeed, le16 pk.root⟩ (littleEndianBytes 32 msg) sigB =
-      verifyWithKeccak pk msg sig := by
-  rw [Native.SphincsVerifier.verifyWithKeccak_eq]
+    verify ⟨littleEndianBytes 16 pk.publicSeed, le16 pk.root⟩ msg.bytes.toList sigB =
+      Native.SphincsVerifier.verifyFieldsWithKeccak pk msg sig := by
+  rw [Native.SphincsVerifier.verifyFieldsWithKeccak_eq]
   have hi := digestFields_index pk sig.randomizer msg
   have hlv := digestFields_leaves pk sig.randomizer msg
   unfold verify messageDigest

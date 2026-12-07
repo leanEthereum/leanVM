@@ -16,7 +16,7 @@ of `NativeRustc.Keccak.Hasher` new, updated and finalized), `H_msg` (`hMsg`) and
 `treeFold`), `verify` (its loop over the layers `layersFrom`, `scheme.rs`), the signature's
 parsing (`Signature.fromBytes`) and the wrapper `sphincs_verify` on raw byte buffers
 (`sphincsVerifyBytes`). `NativeRustc.Sphincs.Verify` proves `sphincsVerifyBytes` equal to
-`Sphincs.verifyWithKeccak` of the decoded inputs.
+`verifyFieldsWithKeccak` of the decoded inputs.
 
 A digest, `PK.seed` and a node are 16 bytes, a message 32, an address 32; the integers are Rust's
 (`u32`, `u64`), a `usize` a `Nat`.

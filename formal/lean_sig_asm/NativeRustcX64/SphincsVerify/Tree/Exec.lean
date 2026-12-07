@@ -50,9 +50,9 @@ def leafS : SState := frameS [(.r12, .ptr 0 4072), (.rbx, .label "memset")]
 /-- The leaf after cloning hasher A into B. -/
 def wotsS : SState := frameS (kAB ++ [(.rbx, .label "memset")])
 
-/-- A node's loop head: RCX the height, below 10, `72(%rsp)` the layer's path from node `p`. -/
+/-- A node's loop head: R8 the height, below 10, `72(%rsp)` the layer's path from node `p`. -/
 def nodeS (p : Nat) : SState :=
-  frameS (kAB ++ [(.rcx, .reg .rcx), (.rbx, .label "memset")]) [(.bin .shl .W64 (.reg .rcx) (.lit 4), 145)]
+  frameS (kAB ++ [(.r8, .reg .r8), (.rbx, .label "memset")]) [(.bin .shl .W64 (.reg .r8) (.lit 4), 145)]
     [(.load 0 72 8, 0, ((17004 + 16 * p : Nat) : Int))]
 
 /-- What `b151` stores at `72(%rsp)`: the layer's path's address, from the layer at

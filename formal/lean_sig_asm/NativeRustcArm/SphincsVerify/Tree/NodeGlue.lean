@@ -5,7 +5,7 @@ public import NativeRustcArm.SphincsVerify.Tree.NodeA
 /-!
 # The fold's node: what its stretches share
 
-The node's registers and path-pointer spill every stretch keeps (`NRegs`: X24 the next height,
+The node's registers and path-pointer spill every stretch keeps (`NRegs`: X24 the height,
 spill `432` the layer's path, X28 the layer's word), through a block (`NRegs.of_match`) and a call
 (`NRegs.of_call`); bytes inside known bytes (`bytesAt_sub`); a word of known bytes as loaded
 (`load_sub`); the value at the end of a block's branch (`pc_cond`).
@@ -21,10 +21,10 @@ public section
 
 variable (r : Run)
 
-/-- **The node's registers and path spill**: X24 `z + 1`, spill `432` the layer's path, X28 the
+/-- **The node's registers and path spill**: X24 `z`, spill `432` the layer's path, X28 the
 layer's word. -/
 @[expose] def NRegs (l z : Nat) (m : MachineData) : Prop :=
-  Run.RegIs m .X24 (BitVec.ofNat 64 (z + 1)) ∧ r.WordAt m 432 (r.addr (4708 + 16 * pathStart l)) ∧
+  Run.RegIs m .X24 (BitVec.ofNat 64 z) ∧ r.WordAt m 432 (r.addr (4708 + 16 * pathStart l)) ∧
     Run.RegIs m .X28 (BitVec.ofNat 64 (l * 16777216))
 
 variable {r}

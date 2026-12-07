@@ -10,7 +10,7 @@ public import NativeRustc.Sphincs.Verify
 
 `verify_correct_of`: placed in a program, given its callees' contracts and its regions'
 statements, `sphincs_verify` on raw `(pk, msg, sig)` byte buffers returns to its caller
-`Sphincs.verifyWithKeccak (decodePk pk) (decodeMsg msg) (decodeSig sig)` in RAX, RSP 8 above, its
+`verifyFieldsWithKeccak (decodePk pk) (decodeMsg msg) (decodeSig sig)` in RAX, RSP 8 above, its
 registers and memory kept.
 -/
 
@@ -29,7 +29,7 @@ theorem verify_correct_of {k : Nat} (hp : Placed Sphincs.SphincsVerify.code k) (
     {m : MachineData} (hpre : (Run.mk m pk msg sig hpk hmsg hsig k).Pre) :
     Eventually (step1 Host.exe) (fun st ↦ st.pc = retOf m ∧
       rspOf st.data = rspOf m + 8#64 ∧
-      reg st.data .rax = (if _root_.Sphincs.verifyWithKeccak
+      reg st.data .rax = (if Native.SphincsVerifier.verifyFieldsWithKeccak
         (Native.SphincsVerifier.decodePk pk) (Native.SphincsVerifier.decodeMsg msg)
         (Native.SphincsVerifier.decodeSig sig) then 1 else 0) ∧
       SameOutside m.dmem st.data.dmem (InRange (stackBelow m sphincsStack) sphincsStack) ∧

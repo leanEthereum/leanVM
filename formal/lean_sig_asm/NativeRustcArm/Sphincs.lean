@@ -25,7 +25,7 @@ public import Elf.Arm.Restrict
 `Hasher::update`, `Hasher::finalize`) as the host's program: from `sphincs_verify`'s entry on raw
 byte buffers `pk` (32 bytes at X0), `msg` (32 bytes at X1) and `sig` (7740 bytes at X2), with its
 ABI stack, round constants and `LAYER_HEIGHTS` in place, the machine returns
-`Sphincs.verifyWithKeccak` of the decoded input in X0 and preserves its callee-saved registers, SP
+`verifyFieldsWithKeccak` of the decoded input in X0 and preserves its callee-saved registers, SP
 and every byte outside its stack. `verify_decode_bytes` connects the byte model to that Statement
 specification for every input. `verify_confined` removes every data-memory byte outside the stated
 regions.
@@ -112,20 +112,6 @@ private theorem ReadOnlyBuf.restrict {d : DataMem} {addr : BitVec 64} {bytes : L
     ReadOnlyBuf (restrictMemory d areas) addr bytes { initState with dmem := restrictMemory d areas } stackSpan :=
   ⟨h.1.restrict ha, h.2.1, h.2.2⟩
 
-/-- **The callees' contracts** for `sphincs_verify` under an AArch64 `Host`. -/
-theorem callees [NativeRustcArm.Host]
-    {kMemcpy kMemset kKeccakF kUpdate kFinalize : Nat}
-    (hpMemcpy : Placed Common.Memcpy.code kMemcpy)
-    (hpMemset : Placed Common.Memset.code kMemset)
-    (hpKeccakF : Placed Common.KeccakF.code kKeccakF)
-    (hpUpdate : Placed Common.Update.code kUpdate)
-    (hpFinalize : Placed Common.Finalize.code kFinalize) : Callees :=
-  have hmemcpy := Mem.Memcpy.memcpy_spec hpMemcpy
-  have hkf := keccakF_spec hpKeccakF
-  ⟨hmemcpy, Mem.Memset.memset_spec hpMemset,
-    Hasher.Update.update_spec hpUpdate hmemcpy hkf,
-    Hasher.Finalize.finalize_spec hpFinalize hmemcpy hkf, hkf⟩
-
 /-- **The rustc-compiled leanSPHINCS verifier is correct** (AArch64). -/
 theorem verify_correct
     -- 1. Loaded program: an AArch64 `Host` containing `sphincs_verify` and its
@@ -168,7 +154,7 @@ theorem verify_correct
         finalState.pc = returnAddrOf initState ∧
         -- B. Functional correctness (return value in X0):
         --    X0 is 1 iff the mathematical leanSPHINCS verifier accepts the decoded raw bytes.
-        finalState.data.regs.X0 = (if _root_.Sphincs.verifyWithKeccak
+        finalState.data.regs.X0 = (if Native.SphincsVerifier.verifyFieldsWithKeccak
           (Native.SphincsVerifier.decodePk pkBytes.toList)
           (Native.SphincsVerifier.decodeMsg msgBytes.toList)
           (Native.SphincsVerifier.decodeSig sigBytes.toList) then 1 else 0) ∧
@@ -265,7 +251,7 @@ theorem verify_confined
         -- A. Control-flow return (PC reaches entry X30).
         finalState.pc = returnAddrOf confinedState ∧
         -- B. Functional correctness (return value in X0).
-        finalState.data.regs.X0 = (if _root_.Sphincs.verifyWithKeccak
+        finalState.data.regs.X0 = (if Native.SphincsVerifier.verifyFieldsWithKeccak
           (Native.SphincsVerifier.decodePk pkBytes.toList)
           (Native.SphincsVerifier.decodeMsg msgBytes.toList)
           (Native.SphincsVerifier.decodeSig sigBytes.toList) then 1 else 0) ∧

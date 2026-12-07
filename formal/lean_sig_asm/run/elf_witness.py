@@ -793,6 +793,8 @@ def emit_x64_lean(
         vaddr, rsize = funcs[sym]
         sizes = fn_sizes[sym]
         size_defs.append(f"private def instrSizes{idx} : List Nat := {fmt_list(sizes)}")
+        size_defs.append(
+            f"private theorem instrSizes{idx}_fit : instrSizesFit {lean_code} instrSizes{idx} = true := by decide +kernel")
         raw_secs.append((
             vaddr,
             sym,

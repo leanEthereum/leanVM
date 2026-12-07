@@ -209,7 +209,7 @@ private theorem verify_confined_framed [Host]
       (fun st ↦
         st.pc = retAddr1 ∧
         rspOf st.data = rspOf m1 + 8#64 ∧
-        reg st.data .rax = (if _root_.Sphincs.verifyWithKeccak
+        reg st.data .rax = (if Native.SphincsVerifier.verifyFieldsWithKeccak
           (decodePk pkBytes.toList) (decodeMsg msgBytes.toList) (decodeSig sigBytes.toList)
           then 1 else 0) ∧
         SameOutside m1.dmem st.data.dmem (InRange (stackBottomAddr m1 sphincsStackSize) sphincsStackSize) ∧
@@ -340,7 +340,7 @@ private theorem verify_bool_confined_raw [Host]
       (fun finalState ↦
         finalState.pc = retAddr ∧
         rspOf finalState.data = rspOf confinedState + 8#64 ∧
-        reg finalState.data .rax = (if _root_.Sphincs.verifyWithKeccak
+        reg finalState.data .rax = (if Native.SphincsVerifier.verifyFieldsWithKeccak
           (decodePk pkBytes.toList) (decodeMsg msgBytes.toList) (decodeSig sigBytes.toList)
           then 1 else 0) ∧
         SameOutside confinedState.dmem finalState.data.dmem
@@ -530,10 +530,10 @@ private theorem verify_bool_confined_raw [Host]
     hm2rsp hpc2' hm2regs h02same h02kept ?_
   intro env hregs
   simp only [Sym.eval, SBool.eval, CmpOp.apply, low_W64, hregs]
-  have hrax_val : st2.data.regs.get64 .rax = (if _root_.Sphincs.verifyWithKeccak
+  have hrax_val : st2.data.regs.get64 .rax = (if Native.SphincsVerifier.verifyFieldsWithKeccak
       (decodePk pkBytes.toList) (decodeMsg msgBytes.toList) (decodeSig sigBytes.toList) then 1 else 0) := hrax2
   rw [hrax_val]
-  cases _root_.Sphincs.verifyWithKeccak (decodePk pkBytes.toList) (decodeMsg msgBytes.toList)
+  cases Native.SphincsVerifier.verifyFieldsWithKeccak (decodePk pkBytes.toList) (decodeMsg msgBytes.toList)
       (decodeSig sigBytes.toList) <;> decide +kernel
 
 /-- **x86-64 `sphincs_verify_bool` is correct, read/write confined, and preserves `zmms` and `df`**. -/
@@ -567,7 +567,7 @@ theorem verify_bool_confined [h : Host]
       (fun finalState ↦
         finalState.pc = retAddr ∧
         rspOf finalState.data = rspOf confinedState + 8#64 ∧
-        reg finalState.data .rax = (if _root_.Sphincs.verifyWithKeccak
+        reg finalState.data .rax = (if Native.SphincsVerifier.verifyFieldsWithKeccak
           (decodePk pkBytes.toList) (decodeMsg msgBytes.toList) (decodeSig sigBytes.toList)
           then 1 else 0) ∧
         SameOutside confinedState.dmem finalState.data.dmem
@@ -580,11 +580,11 @@ theorem verify_bool_confined [h : Host]
   refine ⟨fun addr hOut => restrictMemory_outside initState.dmem hOut, ?_⟩
   have hnoBool : Bool.code.all noZmmsDf = true := by decide +kernel
   have hnoVerify : Sphincs.SphincsVerify.code.all noZmmsDf = true := by decide +kernel
-  have hnoMemcpy : Common.Memcpy.code.all noZmmsDf = true := by decide +kernel
-  have hnoMemset : Common.Memset.code.all noZmmsDf = true := by decide +kernel
-  have hnoKeccakF : Common.KeccakF.code.all noZmmsDf = true := by decide +kernel
-  have hnoUpdate : Common.Update.code.all noZmmsDf = true := by decide +kernel
-  have hnoFinalize : Common.Finalize.code.all noZmmsDf = true := by decide +kernel
+  have hnoMemcpy : Common.Memcpy.code.all noZmmsDf = true := Common.Memcpy.code_noZmmsDf
+  have hnoMemset : Common.Memset.code.all noZmmsDf = true := Common.Memset.code_noZmmsDf
+  have hnoKeccakF : Common.KeccakF.code.all noZmmsDf = true := Common.KeccakF.code_noZmmsDf
+  have hnoUpdate : Common.Update.code.all noZmmsDf = true := Common.Update.code_noZmmsDf
+  have hnoFinalize : Common.Finalize.code.all noZmmsDf = true := Common.Finalize.code_noZmmsDf
   have hL : @instLabelsOfHost (stripZmmsDfHost h) = @instLabelsOfHost h := stripZmmsDfHost_labels h
   have hstrip := @verify_bool_confined_raw (stripZmmsDfHost h)
     _ _ _ _ _ _ _
@@ -949,7 +949,7 @@ private theorem verify_checked_valid_confined_raw [Host]
       (fun finalState ↦
         finalState.pc = retAddr ∧
         rspOf finalState.data = rspOf confinedState + 8#64 ∧
-        reg finalState.data .rax = (if _root_.Sphincs.verifyWithKeccak
+        reg finalState.data .rax = (if Native.SphincsVerifier.verifyFieldsWithKeccak
           (decodePk pkBytes.toList) (decodeMsg msgBytes.toList) (decodeSig sigBytes.toList)
           then 0 else 1) ∧
         SameOutside confinedState.dmem finalState.data.dmem
@@ -1160,10 +1160,10 @@ private theorem verify_checked_valid_confined_raw [Host]
     hm2rsp hpc2' hm2regs h02same h02kept ?_
   intro env hregs
   simp only [Sym.eval, SBool.eval, CmpOp.apply, low_W64, hregs]
-  have hrax_val : st2.data.regs.get64 .rax = (if _root_.Sphincs.verifyWithKeccak
+  have hrax_val : st2.data.regs.get64 .rax = (if Native.SphincsVerifier.verifyFieldsWithKeccak
       (decodePk pkBytes.toList) (decodeMsg msgBytes.toList) (decodeSig sigBytes.toList) then 1 else 0) := hrax2
   rw [hrax_val]
-  cases _root_.Sphincs.verifyWithKeccak (decodePk pkBytes.toList) (decodeMsg msgBytes.toList)
+  cases Native.SphincsVerifier.verifyFieldsWithKeccak (decodePk pkBytes.toList) (decodeMsg msgBytes.toList)
       (decodeSig sigBytes.toList) <;> decide +kernel
 
 /-- **x86-64 `sphincs_verify_checked` on valid pointer/length inputs is correct, read/write confined,
@@ -1200,7 +1200,7 @@ theorem verify_checked_valid_confined [h : Host]
       (fun finalState ↦
         finalState.pc = retAddr ∧
         rspOf finalState.data = rspOf confinedState + 8#64 ∧
-        reg finalState.data .rax = (if _root_.Sphincs.verifyWithKeccak
+        reg finalState.data .rax = (if Native.SphincsVerifier.verifyFieldsWithKeccak
           (decodePk pkBytes.toList) (decodeMsg msgBytes.toList) (decodeSig sigBytes.toList)
           then 0 else 1) ∧
         SameOutside confinedState.dmem finalState.data.dmem
@@ -1213,11 +1213,11 @@ theorem verify_checked_valid_confined [h : Host]
   refine ⟨fun addr hOut => restrictMemory_outside initState.dmem hOut, ?_⟩
   have hnoChk : Checked.code.all noZmmsDf = true := by decide +kernel
   have hnoVerify : Sphincs.SphincsVerify.code.all noZmmsDf = true := by decide +kernel
-  have hnoMemcpy : Common.Memcpy.code.all noZmmsDf = true := by decide +kernel
-  have hnoMemset : Common.Memset.code.all noZmmsDf = true := by decide +kernel
-  have hnoKeccakF : Common.KeccakF.code.all noZmmsDf = true := by decide +kernel
-  have hnoUpdate : Common.Update.code.all noZmmsDf = true := by decide +kernel
-  have hnoFinalize : Common.Finalize.code.all noZmmsDf = true := by decide +kernel
+  have hnoMemcpy : Common.Memcpy.code.all noZmmsDf = true := Common.Memcpy.code_noZmmsDf
+  have hnoMemset : Common.Memset.code.all noZmmsDf = true := Common.Memset.code_noZmmsDf
+  have hnoKeccakF : Common.KeccakF.code.all noZmmsDf = true := Common.KeccakF.code_noZmmsDf
+  have hnoUpdate : Common.Update.code.all noZmmsDf = true := Common.Update.code_noZmmsDf
+  have hnoFinalize : Common.Finalize.code.all noZmmsDf = true := Common.Finalize.code_noZmmsDf
   have hL : @instLabelsOfHost (stripZmmsDfHost h) = @instLabelsOfHost h := stripZmmsDfHost_labels h
   have hstrip := @verify_checked_valid_confined_raw (stripZmmsDfHost h)
     _ _ _ _ _ _ _

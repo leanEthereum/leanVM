@@ -8,8 +8,9 @@ public import Native.Sphincs.Layout
 
 The Rust model of `sphincs_verify` on raw byte buffers (`sphincsVerifyBytes`) parses the key and
 the signature (`PublicKey.fromBytes`, `Signature.fromBytes`) into the bytes of the statement's
-decoded values (`decodePk`, `decodeMsg`, `decodeSig`), so it is `Sphincs.verifyWithKeccak` of
-them for every 32-byte key, 32-byte message and 7740-byte signature (`verify_decode_bytes`).
+decoded values (`decodePk`, `decodeMsg`, `decodeSig`), so it is `verifyFieldsWithKeccak` of them
+for every 32-byte key, 32-byte message and 7740-byte signature (`verify_decode_bytes`), which is
+`Sphincs.verifyWithKeccak` of the bytes (`Native.SphincsVerifier.verifyWithKeccak_mk`).
 -/
 @[expose] public section
 
@@ -46,8 +47,8 @@ theorem path_flatMap {α : Type} (f : Nat → List α)
 
 theorem littleEndianBytes_ofLeNat (n : Nat) (b : List UInt8) (hb : b.length = n) :
     HashSig.littleEndianBytes n (BitVec.ofNat (8 * n) (leNat b)) = b := by
-  rw [XmssVerifier.littleEndianBytes_eq_bytes]
-  apply List.ext_getElem (by simp [XmssVerifier.bytes, hb])
+  rw [NativeRustc.littleEndianBytes_eq_leBytes]
+  apply List.ext_getElem (by simp [NativeRustc.leBytes, hb])
   intro k h1 h2
   have hk : k < b.length := h2
   have hlt : leNat b < 2 ^ (8 * n) := by
@@ -55,7 +56,7 @@ theorem littleEndianBytes_ofLeNat (n : Nat) (b : List UInt8) (hb : b.length = n)
     rw [hb, show 256 ^ n = 2 ^ (8 * n) by rw [pow_mul]; rfl] at this
     exact this
   apply UInt8.toNat_inj.mp
-  simp only [XmssVerifier.bytes, List.getElem_map, List.getElem_range, UInt8.toNat_ofNat',
+  simp only [NativeRustc.leBytes, List.getElem_map, List.getElem_range, UInt8.toNat_ofNat',
     BitVec.toNat_ofNat, Nat.mod_eq_of_lt hlt]
   exact leNat_div_mod b hk
 
@@ -75,23 +76,23 @@ theorem be32Of_toNat_eq (b : List UInt8) (hb : b.length = 4) :
 theorem le32_be32Of (b : List UInt8) (hb : b.length = 4) :
     (be32 (be32Of b)).reverse = b.reverse := by
   have hrev : (be32 (be32Of b)).reverse = u32Bytes (be32Of b) := by
-    apply List.ext_getElem (by simp [be32, u32Bytes, XmssVerifier.bytes])
+    apply List.ext_getElem (by simp [be32, u32Bytes, NativeRustc.leBytes])
     intro i h1 _
     have hi : i < 4 := by simpa [be32] using h1
     apply UInt8.toNat_inj.mp
     interval_cases i <;>
-      simp [be32, u32Bytes, XmssVerifier.bytes, UInt32.toNat_toUInt8, UInt32.toNat_shiftRight,
+      simp [be32, u32Bytes, NativeRustc.leBytes, UInt32.toNat_toUInt8, UInt32.toNat_shiftRight,
         Nat.shiftRight_eq_div_pow, UInt8.toNat_ofNat']
   rw [hrev]
   have hlt : leNat b.reverse < 2 ^ 32 := by
     have := leNat_lt b.reverse
     rw [List.length_reverse, hb] at this
     simpa using this
-  apply List.ext_getElem (by simp [u32Bytes, XmssVerifier.bytes, hb])
+  apply List.ext_getElem (by simp [u32Bytes, NativeRustc.leBytes, hb])
   intro k h1 h2
   have hk : k < b.reverse.length := h2
   apply UInt8.toNat_inj.mp
-  simp only [u32Bytes, XmssVerifier.bytes, List.getElem_map, List.getElem_range, UInt8.toNat_ofNat',
+  simp only [u32Bytes, NativeRustc.leBytes, List.getElem_map, List.getElem_range, UInt8.toNat_ofNat',
     be32Of_toNat_eq b hb, BitVec.toNat_ofNat, Nat.mod_eq_of_lt hlt]
   exact leNat_div_mod b.reverse hk
 
@@ -120,12 +121,10 @@ private theorem pk_fromBytes_raw (pk : List UInt8) (hpk : pk.length = 32) :
   rw [hs1, hs2, littleEndianBytes_ofLeNat 16 (pk.take 16) hp1, le16_ofLeNat (pk.drop 16) hp2]
 
 private theorem msg_fromBytes_raw (msg : List UInt8) (hmsg : msg.length = 32) :
-    msg = littleEndianBytes 32 (SphincsVerifier.decodeMsg msg) := by
-  rw [SphincsVerifier.decodeMsg, sliceBytes_eq, leNatBytes_eq]
-  have hs : slice msg 0 32 = msg := by
-    rw [slice, List.drop_zero, List.take_of_length_le (by omega : msg.length ≤ 32)]
-  rw [hs]
-  exact (littleEndianBytes_ofLeNat 32 msg hmsg).symm
+    msg = (SphincsVerifier.decodeMsg msg).bytes.toList := by
+  apply List.ext_getElem (by simp [hmsg])
+  intro i h1 h2
+  simp [SphincsVerifier.decodeMsg, h1]
 
 private theorem randomizer_fromBytes_raw (sig : List UInt8) (hsig : sig.length = 7740) :
     (Signature.fromBytes sig).randomizer = le16 (SphincsVerifier.decodeSig sig).randomizer := by
@@ -192,8 +191,8 @@ private theorem layerHolds_fromBytes_raw (sig : List UInt8) (hsig : sig.length =
 theorem verify_decode_bytes (pk msg sig : List UInt8)
     (hpk : pk.length = 32) (hmsg : msg.length = 32) (hsig : sig.length = 7740) :
     sphincsVerifyBytes pk msg sig =
-      verifyWithKeccak (SphincsVerifier.decodePk pk) (SphincsVerifier.decodeMsg msg)
-        (SphincsVerifier.decodeSig sig) := by
+      SphincsVerifier.verifyFieldsWithKeccak (SphincsVerifier.decodePk pk)
+        (SphincsVerifier.decodeMsg msg) (SphincsVerifier.decodeSig sig) := by
   have h := verify_spec (SphincsVerifier.decodePk pk) (SphincsVerifier.decodeMsg msg)
     (SphincsVerifier.decodeSig sig) (Signature.fromBytes sig)
     (randomizer_fromBytes_raw sig hsig) (fors_fromBytes_raw sig hsig)

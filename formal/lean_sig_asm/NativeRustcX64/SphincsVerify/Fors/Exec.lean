@@ -16,13 +16,13 @@ base, region 1 the 16 bytes below it, regions 2 and 3 the loader's `memcpy` and 
 and the registers `k` known). Register-held call targets are carried through the node invariants.
 Where the proof knows a hasher's `buf_len`, the start state holds it as a literal write (`litS`),
 so the executor folds the update loops' branches. Blocks without an intervening call run on (`after`).
-Three blocks index the frame by the tree `c` (RSI) or the height `z` (RCX):
+Three blocks index the frame by the tree `c` (RSI) or the height `z` (R8):
 - `b49` (`.LSphincsVerify_19`, a tree's head) loads tree `c`'s leaf index at `10352 + 8 c`: RSI
   bounded by 24 (`s58`);
 - `b56` (`.LSphincsVerify_20`, a node's head) loads the path's node `z` of tree `c`, at the
   opening's address (`104(%rsp)`) plus `16 z`, through `cmov`ed addresses: region 0 the frame's
   first 12780 bytes, region 1 the slots below, region 2 the path's node (the alias of that sum;
-  RCX bounded by 10, `s65`);
+  R8 bounded by 10, `s65`);
 - `b87` stores tree `c`'s root at `12396 + 16 c`: region 0 the frame's first 12396 bytes, region 2
   the root's slot (the alias of RSP plus `16 c`, less 12396; `s96`).
 -/
@@ -53,8 +53,8 @@ def frameS (k : List (Reg64 × Sym)) : SState :=
 def litS (k : List (Reg64 × Sym)) (off v : Nat) : SState :=
   { frameS k with mem := [⟨0, off, 8, .lit v⟩] }
 
-/-- The address of the path's node `z` (RCX) of the tree whose opening `104(%rsp)` holds. -/
-def pathSym : Sym := .bin .add .W64 (.load 0 104 8) (.bin .shl .W64 (.reg .rcx) (.lit 4))
+/-- The address of the path's node `z` (R8) of the tree whose opening `104(%rsp)` holds. -/
+def pathSym : Sym := .bin .add .W64 (.load 0 104 8) (.bin .shl .W64 (.reg .r8) (.lit 4))
 
 /-- The root slot alias uses the tree counter spilled at `88`. -/
 def rootSym : Sym := .bin .add .W64 (.ptr 0 0) (.bin .shl .W64 (.load 0 88 8) (.lit 4))
@@ -63,9 +63,9 @@ def rootSym : Sym := .bin .add .W64 (.ptr 0 0) (.bin .shl .W64 (.load 0 88 8) (.
 def s58 : SState :=
   Run.frameState [(.rbx, .label "memset")] [] [(.reg .rsi, 24)]
 
-/-- At `b56`: the frame's prefix, slots, path node; RCX below 10 and RBX `memset`. -/
+/-- At `b56`: the frame's prefix, slots, path node; R8 below 10 and RBX `memset`. -/
 def s65 : SState :=
-  init [12780, 16, 16] [(.rsp, .ptr 0 0), (.rbx, .label "memset")] [] [(.reg .rcx, 10)]
+  init [12780, 16, 16] [(.rsp, .ptr 0 0), (.rbx, .label "memset")] [] [(.reg .r8, 10)]
     (Run.frameAliases ++ [(pathSym, 2, 0)])
 
 /-- At `b87`: the frame's first 12396 bytes, the slots, the root's slot. -/

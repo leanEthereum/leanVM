@@ -165,7 +165,7 @@ private theorem verify_confined_framed [NativeRustcArm.Host]
     Eventually (step1 NativeRustcArm.Host.exe)
       (fun st ↦
         st.pc = returnAddrOf m1 ∧
-        st.data.regs.X0 = (if _root_.Sphincs.verifyWithKeccak
+        st.data.regs.X0 = (if Native.SphincsVerifier.verifyFieldsWithKeccak
           (decodePk pkBytes.toList) (decodeMsg msgBytes.toList) (decodeSig sigBytes.toList)
           then 1 else 0) ∧
         SameOutside m1.dmem st.data.dmem (InRange (stackBottomAddr m1 sphincsStackSize) sphincsStackSize) ∧
@@ -344,7 +344,7 @@ theorem verify_bool_confined [NativeRustcArm.Host]
     Eventually (step1 NativeRustcArm.Host.exe)
       (fun finalState ↦
         finalState.pc = returnAddrOf confinedState ∧
-        finalState.data.regs.X0 = (if _root_.Sphincs.verifyWithKeccak
+        finalState.data.regs.X0 = (if Native.SphincsVerifier.verifyFieldsWithKeccak
           (decodePk pkBytes.toList) (decodeMsg msgBytes.toList) (decodeSig sigBytes.toList)
           then 1 else 0) ∧
         SameOutside confinedState.dmem finalState.data.dmem
@@ -502,7 +502,7 @@ theorem verify_bool_confined [NativeRustcArm.Host]
     rfl (by decide +kernel) hsp0 hal0 hMap16_2 hFrame2 hm2sp hpc2' hm2regs h02same h02kept ?_
   intro env hregs
   simp only [Sym.eval, SBool.eval, CmpOp.apply, low_W64, hregs, hx02]
-  cases _root_.Sphincs.verifyWithKeccak (decodePk pkBytes.toList) (decodeMsg msgBytes.toList)
+  cases Native.SphincsVerifier.verifyFieldsWithKeccak (decodePk pkBytes.toList) (decodeMsg msgBytes.toList)
       (decodeSig sigBytes.toList) <;> decide +kernel
 
 private structure ArgsKept (m0 m : MachineData) : Prop where
@@ -764,7 +764,7 @@ theorem verify_checked_valid_confined [NativeRustcArm.Host]
     Eventually (step1 NativeRustcArm.Host.exe)
       (fun finalState ↦
         finalState.pc = returnAddrOf confinedState ∧
-        finalState.data.regs.X0 = (if _root_.Sphincs.verifyWithKeccak
+        finalState.data.regs.X0 = (if Native.SphincsVerifier.verifyFieldsWithKeccak
           (decodePk pkBytes.toList) (decodeMsg msgBytes.toList) (decodeSig sigBytes.toList)
           then 0 else 1) ∧
         SameOutside confinedState.dmem finalState.data.dmem
@@ -940,7 +940,7 @@ theorem verify_checked_valid_confined [NativeRustcArm.Host]
     rfl (by decide +kernel) hsp0 hal0 hMap16_2 hFrame2 hm2sp hpc2' hm2regs h02same h02kept ?_
   intro env hregs
   simp only [Sym.eval, SBool.eval, CmpOp.apply, low_W64, hregs, hx02]
-  cases _root_.Sphincs.verifyWithKeccak (decodePk pkBytes.toList) (decodeMsg msgBytes.toList)
+  cases Native.SphincsVerifier.verifyFieldsWithKeccak (decodePk pkBytes.toList) (decodeMsg msgBytes.toList)
       (decodeSig sigBytes.toList) <;> decide +kernel
 
 end

@@ -1,14 +1,13 @@
 module
 
-import Native.Sphincs.Layout
 import NativeRustc.Sphincs.Verify
 
 /-!
-# End-to-end KAT check of `decodePk`/`decodeMsg`/`decodeSig` with `Sphincs.verifyWithKeccak`
+# End-to-end KAT check of `Sphincs.verifyWithKeccak` on bytes
 
-Evaluates the exact expression from `NativeRustc{X64,Arm}.SphincsVerifier.verify_correct`:
+Evaluates the expression of the `SphincsAsm.Statement` theorems' return value:
 ```
-Sphincs.verifyWithKeccak (decodePk pk) (decodeMsg msg) (decodeSig sig)
+Sphincs.verifyWithKeccak ⟨pk⟩ ⟨msg⟩ ⟨sig⟩
 ```
 and cross-checks it against `NativeRustc.Sphincs.sphincsVerifyBytes pk msg sig` across every
 fixed-size (`32 B pk, 32 B msg, 7740 B sig`) EthLib `lean_sphincs` verification vector and
@@ -41,11 +40,21 @@ def field (lines : List String) (key : String) : Option String :=
       some ((((line.drop (key.length + 1)).trimAscii.toString).replace "'" "").replace "\"" "")
     else none
 
+/-- `Sphincs.verifyWithKeccak` of a 32-byte key, a 32-byte message and a 7740-byte signature. -/
+def statementVerify (pk msg sig : List UInt8) : Option Bool :=
+  if hpk : pk.toArray.size = 32 then
+    if hmsg : msg.toArray.size = 32 then
+      if hsig : sig.toArray.size = _root_.Sphincs.signatureByteCount then
+        some (_root_.Sphincs.verifyWithKeccak ⟨⟨pk.toArray, hpk⟩⟩ ⟨⟨msg.toArray, hmsg⟩⟩
+          ⟨⟨sig.toArray, hsig⟩⟩)
+      else none
+    else none
+  else none
+
 def checkVector (label : String) (pk msg sig : List UInt8) (expected : Bool) : IO Bool := do
-  let gotSpec := _root_.Sphincs.verifyWithKeccak
-    (Native.SphincsVerifier.decodePk pk)
-    (Native.SphincsVerifier.decodeMsg msg)
-    (Native.SphincsVerifier.decodeSig sig)
+  let some gotSpec := statementVerify pk msg sig
+    | do IO.eprintln s!"{label}: not a 32-byte key, a 32-byte message and a 7740-byte signature"
+         return false
   let gotModel := NativeRustc.Sphincs.sphincsVerifyBytes pk msg sig
   let ok := gotSpec == expected && gotModel == expected
   IO.println s!"{label}: spec={gotSpec} model={gotModel} expected={expected} ({if ok then "ok" else "MISMATCH"})"

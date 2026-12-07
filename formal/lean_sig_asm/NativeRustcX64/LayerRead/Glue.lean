@@ -2,7 +2,6 @@ module
 
 public import Elf.X64.Sym
 public import NativeRustc.Bytes
-import Native.Xmss.ModelSpec
 
 /-!
 # Memory facts for the layer parser and verifier proofs
@@ -197,10 +196,10 @@ theorem length_regBytes (x : BitVec 64) : (regBytes x).length = 8 := by simp [re
 
 theorem regBytes_eq_wordBytes (x : BitVec 64) :
     regBytes x = LeanVM.Protocol.KeccakHash.wordBytes (UInt64.ofBitVec x) := by
-  rw [Native.XmssVerifier.wordBytes_eq_bytes]
-  apply List.ext_getElem (by simp [regBytes, Native.XmssVerifier.bytes])
+  rw [NativeRustc.wordBytes_eq_leBytes]
+  apply List.ext_getElem (by simp [regBytes, NativeRustc.leBytes])
   intro i h1 h2
-  simp only [regBytes, Native.XmssVerifier.bytes, List.getElem_map, List.getElem_range, Sym.byteOf]
+  simp only [regBytes, NativeRustc.leBytes, List.getElem_map, List.getElem_range, Sym.byteOf]
   rw [show (256 : Nat) ^ i = 2 ^ (8 * i) by rw [Nat.pow_mul]]
   rfl
 

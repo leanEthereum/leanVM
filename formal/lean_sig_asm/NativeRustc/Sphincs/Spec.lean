@@ -296,7 +296,7 @@ theorem forsRecover_eq (seed : PublicParameter) {idx : UInt64} {index : Index}
     rfl
   rw [forsRecover, hroots, forsKey, forsAdrs, OtsKey.adrs_eq,
     th_adrs seed _ (aty := .forsRoots) rfl ht0 rfl hf0 rfl rfl, flatten_ofFn,
-    Verification.forsRecover, Id.run_bind, Native.XmssVerifier.sequenceFin_id]
+    Verification.forsRecover, Id.run_bind, Native.SphincsVerifier.sequenceFin_id]
   rfl
 
 end NativeRustc.Sphincs

@@ -113,7 +113,12 @@ theorem nodeI_loop (hp : Placed code r.k) (hpre : r.Pre) {l : Nat} {e : List (Li
   have hl := hB.1
   have hh := heightOf_le hl
   have hwf := frame_wf' hpre hB 0
-  have hld64 : (r.env m (fun _ ↦ 0) 0).load 0 56 8 = (z + 1).toUInt64.toBitVec := load_word hN.1
+  have hld64 : (Sym.bin .add .W64 (.load 0 56 8) (.lit 1)).eval (r.env m (fun _ ↦ 0) 0) =
+      (z + 1).toUInt64.toBitVec := by
+    show BinOp.apply .add .W64 ((r.env m (fun _ ↦ 0) 0).load 0 56 8) (BitVec.ofNat 64 1) = _
+    rw [load_word hN.1, toBitVec_toUInt64, toBitVec_toUInt64]
+    simp only [BinOp.apply, low_W64, ext_W64]
+    rw [BitVec.ofNat_add]
   have hld160 : (r.env m (fun _ ↦ 0) 0).load 0 168 8 = (heightOf l).toUInt64.toBitVec :=
     load_word hB.2.2.1.2.2.1
   have hm0 := match_fs hpre hB.2.1 hB.2.2.2.2 (ret := 0)
@@ -124,7 +129,8 @@ theorem nodeI_loop (hp : Placed code r.k) (hpre : r.Pre) {l : Nat} {e : List (Li
         h13.trans (eval_ptr 2024).symm, hbx, trivial⟩)
   refine exec_then (hb187 hp) run_b178 hwf (fun _ h ↦ nomatch h) hm0 fun st hm hpc ↦ ?_
   have hpc' := pc_cond (b := true) hpc (by
-    simp only [SBool.eval, Sym.eval, CmpOp.apply, low_W64, hld64, hld160, toBitVec_toUInt64]
+    simp only [SBool.eval, CmpOp.apply, low_W64, hld64]
+    simp only [Sym.eval, hld160, toBitVec_toUInt64]
     rw [Bool.not_eq_true', beq_eq_false_iff_ne]
     intro he
     have := congrArg BitVec.toNat he
@@ -133,7 +139,7 @@ theorem nodeI_loop (hp : Placed code r.k) (hpre : r.Pre) {l : Nat} {e : List (Li
     omega)
   rw [Sym.ite_pos (rfl : true = true), lbl_65 hp] at hpc'
   refine .done _ ⟨hpc', Base.of_match hpre hB hm hwf rfl (by decide) (by decide) rfl, hlt,
-    (hm.regs .rcx _ rfl).trans (hld64.trans (toBitVec_toUInt64 _)),
+    (hm.regs .r8 _ rfl).trans (hld64.trans (toBitVec_toUInt64 _)),
     (hm.regs .r12 _ rfl).trans (eval_ptr 4072), ?_, ?_,
     value_at hm hl hz hV (o := 8296) (by decide) (by decide) (by decide),
     hm.regs .rbx _ rfl⟩
@@ -158,7 +164,12 @@ theorem fold_exit (hp : Placed code r.k) (hpre : r.Pre) {l : Nat} {e : List (Lis
   have hl := hB.1
   have hh := heightOf_le hl
   have hwf := frame_wf' hpre hB 0
-  have hld64 : (r.env m (fun _ ↦ 0) 0).load 0 56 8 = (z + 1).toUInt64.toBitVec := load_word hN.1
+  have hld64 : (Sym.bin .add .W64 (.load 0 56 8) (.lit 1)).eval (r.env m (fun _ ↦ 0) 0) =
+      (z + 1).toUInt64.toBitVec := by
+    show BinOp.apply .add .W64 ((r.env m (fun _ ↦ 0) 0).load 0 56 8) (BitVec.ofNat 64 1) = _
+    rw [load_word hN.1, toBitVec_toUInt64, toBitVec_toUInt64]
+    simp only [BinOp.apply, low_W64, ext_W64]
+    rw [BitVec.ofNat_add]
   have hld160 : (r.env m (fun _ ↦ 0) 0).load 0 168 8 = (heightOf l).toUInt64.toBitVec :=
     load_word hB.2.2.1.2.2.1
   obtain ⟨hIn, -, -, h200, h208, -, h568⟩ := hB.2.2.1
@@ -173,7 +184,8 @@ theorem fold_exit (hp : Placed code r.k) (hpre : r.Pre) {l : Nat} {e : List (Lis
         h13.trans (eval_ptr 2024).symm, hbx, trivial⟩)
   refine exec_then (hb187 hp) run_b178 hwf (fun _ h ↦ nomatch h) hm0 fun st1 hm1 hpc1 ↦ ?_
   have hpc1' := pc_cond (b := false) hpc1 (by
-    simp only [SBool.eval, Sym.eval, CmpOp.apply, low_W64, hld64, hld160, heq]
+    simp only [SBool.eval, CmpOp.apply, low_W64, hld64]
+    simp only [Sym.eval, hld160, heq]
     simp)
   rw [Sym.ite_neg Bool.false_ne_true, pc_after NativeRustcX64.Sphincs.SphincsVerify.b178_next] at hpc1'
   refine exec_at (hb188 hp) (exec_after run_b178 run_b179) hwf (fun _ h ↦ nomatch h) hpc1' hm1

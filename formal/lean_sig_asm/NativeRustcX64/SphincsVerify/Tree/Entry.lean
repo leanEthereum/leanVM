@@ -8,7 +8,7 @@ public import NativeRustcX64.SphincsVerify.Tree.Leaf
 From the one-time leaf at `11368` (`b148` .. `b151`): the path's slice checks (the panic `b190`
 unreachable: layer `l`'s nodes `pathStart l .. pathStart l + heightOf l` are within the 26), the
 height-0 case (`b150`, unreachable), the loop's state: the path's address at `72`, the layer's
-word `l << 24` at `96`, the leaf at `8296`, RCX `0` (`entry`, to `AtNode … 0`).
+word `l << 24` at `96`, the leaf at `8296`, R8 `0` (`entry`, to `AtNode … 0`).
 -/
 
 namespace NativeRustcX64.SphincsVerifyProof.Tree
@@ -21,10 +21,10 @@ public section
 
 variable (r : Run)
 
-/-- **The fold's loop head**, `z` steps done: RCX `z`, R12 hasher A, the path's address at `72`,
+/-- **The fold's loop head**, `z` steps done: R8 `z`, R12 hasher A, the path's address at `72`,
 the layer's word at `96`, the value at `8296`. -/
 @[expose] def AtNode [Labels] (l : Nat) (e : List (List UInt8)) (z : Nat) (m : MachineData) : Prop :=
-  Base r l m ∧ z < heightOf l ∧ Run.RegIs m .rcx (BitVec.ofNat 64 z) ∧
+  Base r l m ∧ z < heightOf l ∧ Run.RegIs m .r8 (BitVec.ofNat 64 z) ∧
     Run.RegIs m .r12 (r.off 4072) ∧ r.WordAt m 72 (r.addr (17004 + 16 * pathStart l)) ∧
     r.WordAt m 96 (l * 16777216).toUInt64 ∧ BytesAt m.dmem (r.off 8296) (r.foldUpTo l e z) ∧
     Run.RegIs m .rbx (Labels.label "memset").toBitVec
@@ -66,7 +66,7 @@ theorem entry (hp : Placed code r.k) (hpre : r.Pre) {l : Nat} {e : List (List UI
   have hB4 := Base.of_match hpre hB hm4 hwf rfl (by decide) (by decide) rfl
   have hlen : (wotsLeafHash r.seed (r.key l) e).length = 16 := length_th _ _ _
   refine .done _ ⟨hpc4.trans (pc_after NativeRustcX64.Sphincs.SphincsVerify.b151_next), hB4, heightOf_pos hl,
-    hm4.regs .rcx _ rfl, (hm4.regs .r12 _ rfl).trans (eval_ptr 4072), ?_, ?_, ?_,
+    hm4.regs .r8 _ rfl, (hm4.regs .r12 _ rfl).trans (eval_ptr 4072), ?_, ?_, ?_,
     hm4.regs .rbx _ rfl⟩
   · refine write_eval hm4 (o := 72) (n := 8) (v := pathSym) (w := r.off (17004 + 16 * pathStart l)) (by decide)
       (by decide) ?_ (bytes_word _)

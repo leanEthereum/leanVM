@@ -33,12 +33,12 @@ structure AtTree [Labels] (r : Run) (c : Nat) (m : MachineData) : Prop where
   rbx : Run.RegIs m .rbx (Labels.label "memset").toBitVec
   r15 : Run.RegIs m .r15 (r.off 560)
 
-/-- **At a node's head** `b56` (`.LSphincsVerify_20`): tree `c`, height `z < 10` (RCX), the
+/-- **At a node's head** `b56` (`.LSphincsVerify_20`): tree `c`, height `z < 10` (R8), the
 value after `z` steps at `8296`, `c` at `88`. -/
 structure AtNode [Labels] (r : Run) (c z : Nat) (m : MachineData) : Prop where
   keep : Keep r c m
   hz : z < 10
-  rcx : Run.RegIs m .rcx (BitVec.ofNat 64 z)
+  r8 : Run.RegIs m .r8 (BitVec.ofNat 64 z)
   r12 : Run.RegIs m .r12 (r.off 2024)
   r15 : Run.RegIs m .r15 (r.off 4072)
   r13 : wordBytes (UInt64.ofBitVec (reg m .r13)) = be64 (r.key 0).tree

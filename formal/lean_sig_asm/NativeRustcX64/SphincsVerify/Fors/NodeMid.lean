@@ -24,7 +24,7 @@ buffer `PK.seed | ADRS | children`. -/
 structure N2 [Labels] (r : Run) (c z : Nat) (m : MachineData) : Prop where
   keep : Keep r c m
   hz : z < 10
-  w64 : r.WordAt m 56 (z + 1).toUInt64
+  w64 : r.WordAt m 56 z.toUInt64
   w104 : r.WordAt m 88 c.toUInt64
   r13 : Run.RegIs m .r13 (BitVec.ofNat 64 80)
   r15 : Run.RegIs m .r12 (r.off 2024)

@@ -31,7 +31,7 @@ structure N4 (r : Run) (c z : Nat) (m : MachineData) : Prop where
   hz : z < 10
   x27 : Run.RegIs m .X27 (BitVec.ofNat 64 c)
   x19 : Run.RegIs m .X19 (kpW r)
-  x21 : Run.RegIs m .X21 (BitVec.ofNat 64 (z + 1))
+  x21 : Run.RegIs m .X21 (BitVec.ofNat 64 z)
   x23 : Run.RegIs m .X23 (r.off 14912)
   x24 : Run.RegIs m .X24 (BitVec.ofNat 64 32)
   x20 : Run.RegIs m .X20 (BitVec.ofNat 64 32)
@@ -46,7 +46,7 @@ structure N5 (r : Run) (c z : Nat) (m : MachineData) : Prop where
   hz : z < 10
   x27 : Run.RegIs m .X27 (BitVec.ofNat 64 c)
   x19 : Run.RegIs m .X19 (kpW r)
-  x21 : Run.RegIs m .X21 (BitVec.ofNat 64 (z + 1))
+  x21 : Run.RegIs m .X21 (BitVec.ofNat 64 z)
   x25 : Run.RegIs m .X25 (BitVec.ofNat 64 80)
   st : BytesAt m.dmem (r.off 8640) (List.replicate 200 0)
   buf : BytesAt m.dmem (r.off 19208) (r.nodeIn c z)
@@ -58,7 +58,7 @@ structure N6 (r : Run) (c z : Nat) (m : MachineData) : Prop where
   hz : z < 10
   x27 : Run.RegIs m .X27 (BitVec.ofNat 64 c)
   x19 : Run.RegIs m .X19 (kpW r)
-  x21 : Run.RegIs m .X21 (BitVec.ofNat 64 (z + 1))
+  x21 : Run.RegIs m .X21 (BitVec.ofNat 64 z)
   x25 : Run.RegIs m .X25 (BitVec.ofNat 64 80)
   st : BytesAt m.dmem (r.off 8640) (List.replicate 200 0)
   blk : BytesAt m.dmem (r.off 16960) (r.nodeIn c z ++ List.replicate 56 0)

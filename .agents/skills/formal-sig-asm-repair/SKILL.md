@@ -33,7 +33,7 @@ Classify the diff before you touch a proof:
 - **No proved function moved** (for example, only `xmss_verify`, a panic location's line number, or an anonymous constant label moved): regenerate the wrappers, run `faithful.sh` and `lake build`, and commit the new assembly and `SHA256SUMS`.
 - **A callee moved** (`keccak_f`, `Hasher::update`, `Hasher::finalize`, `memcpy`, `memset`): repair that callee's proof and keep its `Spec` contract, so that the callers need no change.
 - **An entry moved** (`sphincs_verify`, `sphincs_verify_bool`, `sphincs_verify_checked`): re-index the moved stack slots, registers and block offsets in its proof, and check whether the stack bound (`sphincsStackSize`, `wrapperStackSize`) changed.
-- **The ABI or the specification changed**: update the `# Safety` text in `rustc/*.rs` and `bindings/proved_sphincs/src/lib.rs`, the decoders in `Native/Sphincs/Layout.lean` and `Native/Sphincs/DecodeInj.lean`, and the statement files under `SphincsAsm/Statement/`, which need a review by their owners in `.github/CODEOWNERS`.
+- **The ABI or the specification changed**: update the `# Safety` text in `rustc/*.rs` and `bindings/proved_sphincs/src/lib.rs`, `checkedErrorCode` in `Native/Sphincs/Layout.lean`, and the statement files under `SphincsAsm/Statement/`, which need a review by their owners in `.github/CODEOWNERS`.
 
 `signatures.rs` compiles `sphincs_verify` and `xmss_verify` in one fat-LTO module. Do not drop `xmss_verify` from it: that changes the instructions of the shared callees (`Hasher::update`, `Hasher::finalize`).
 

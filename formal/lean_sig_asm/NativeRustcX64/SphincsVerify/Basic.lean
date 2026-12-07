@@ -8,6 +8,7 @@ public import NativeRustcX64.Code.Common.Update.Names
 public import NativeRustcX64.Rodata.Names
 
 public import NativeRustcX64.Spec.Keccak
+public import NativeRustcX64.Callees
 public import NativeRustc.Sphincs.SigMem
 public import NativeRustcX64.Code.Sphincs.SphincsVerify
 
@@ -305,15 +306,6 @@ end Run
 
 section
 variable [Host]
-
-
-/-- **The callees' contracts.** -/
-def Callees : Prop :=
-  Spec (label NativeRustcX64.Common.Memcpy.entryLabel) MemcpyPre MemcpyPost ∧
-    Spec (label NativeRustcX64.Common.Memset.entryLabel) MemsetPre MemsetPost ∧
-    Spec (label NativeRustcX64.Common.Update.entryLabel) UpdatePre UpdatePost ∧
-    Spec (label NativeRustcX64.Common.Finalize.entryLabel) FinalizePre FinalizePost ∧
-    Spec (label NativeRustcX64.Common.KeccakF.entryLabel) KeccakFPre KeccakFPost
 
 /-- **A region**: placed at `r.k`, given the callees' contracts and the run's
 precondition, from directive `j` of the function in a state `P r` the machine inevitably reaches

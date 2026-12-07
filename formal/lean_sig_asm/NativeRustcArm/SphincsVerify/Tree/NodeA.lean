@@ -116,10 +116,10 @@ layer's path, X28 the layer's word `l << 24`), the value at `12864`. -/
     Run.RegIs m .X28 (BitVec.ofNat 64 (l * 16777216)) ∧
     BytesAt m.dmem (r.off 12864) (r.foldUpTo l e z)
 
-/-- **After the node's `memset`**: X24 `z + 1`; hasher A zero, the address at `15936`, the
+/-- **After the node's `memset`**: X24 `z`; hasher A zero, the address at `15936`, the
 children at `14912`. -/
 @[expose] def AtN2 (l : Nat) (e : List (List UInt8)) (z : Nat) (m : MachineData) : Prop :=
-  Base r l m ∧ z < heightOf l ∧ Run.RegIs m .X24 (BitVec.ofNat 64 (z + 1)) ∧
+  Base r l m ∧ z < heightOf l ∧ Run.RegIs m .X24 (BitVec.ofNat 64 z) ∧
     r.WordAt m 432 (r.addr (4708 + 16 * pathStart l)) ∧
     Run.RegIs m .X28 (BitVec.ofNat 64 (l * 16777216)) ∧
     BytesAt m.dmem (r.off 8640) (List.replicate 344 0) ∧
@@ -252,7 +252,7 @@ theorem nodeA_gen (hp : Placed code r.k) (hc : Callees) (hpre : r.Pre) {l : Nat}
     (h25 : S'.reg .X25 = some (.ptr 0 8840)) (h27 : S'.reg .X27 = some (.ptr 0 19008))
     (hx0 : S'.reg .X0 = some (.ptr 0 8640)) (hx1 : S'.reg .X1 = some (.lit 0))
     (hx2 : S'.reg .X2 = some (.lit 344))
-    (hx24 : S'.reg .X24 = some (.bin .add .W64 (.reg .X24) (.lit 1)))
+    (hx24 : S'.reg .X24 = some (.reg .X24))
     (hx28 : S'.reg .X28 = some (.reg .X28))
     (wP : ∀ i < 8, findWrite 0 (432 + i) S'.mem = some (.ptr 0 ((4708 + 16 * p : Nat) : Int), i))
     (wA0 : ∀ i < 4, findWrite 0 (15936 + i) S'.mem = some (.reg .X28, i))
@@ -260,9 +260,9 @@ theorem nodeA_gen (hp : Placed code r.k) (hc : Callees) (hpre : r.Pre) {l : Nat}
     (wA2 : ∀ i < 8, findWrite 0 (15944 + i) S'.mem = some (.load 0 440 8, i))
     (wA3 : ∀ i < 8, findWrite 0 (15952 + i) S'.mem = some (.lit 33554432, i))
     (wA4 : ∀ i < 4, findWrite 0 (15960 + i) S'.mem =
-      some (.un .rev .W32 (.bin .add .W64 (.reg .X24) (.lit 1)), i))
-    (wA5 : ∀ i < 4, findWrite 0 (15964 + i) S'.mem = some (.un .rev .W32 (.bin .lsrv .W64
-      (.load 0 40 8) (.bin .add .W64 (.reg .X24) (.lit 1))), i))
+      some (.un .rev .W32 (.bin .add .W32 (.reg .X24) (.lit 1)), i))
+    (wA5 : ∀ i < 4, findWrite 0 (15964 + i) S'.mem = some (.un .rev .W32 (.un (.ubfm 1 63) .W64
+      (.bin .lsrv .W64 (.load 0 40 8) (.reg .X24))), i))
     (wC0 : ∀ i < 8, findWrite 0 (14912 + i) S'.mem = some (.ite (bitC) (.load 0 12864 8)
       (.loadx 0 (4708 + 16 * p) idxS 8), i))
     (wC1 : ∀ i < 8, findWrite 0 (14912 + 8 + i) S'.mem = some (.ite (bitC) (.load 0 12872 8)
@@ -302,27 +302,29 @@ theorem nodeA_gen (hp : Placed code r.k) (hc : Callees) (hpre : r.Pre) {l : Nat}
     refine bytesAt_cat rfl (write_eval hm (by decide) wA2 rfl (bytes_load h440 rfl (by decide))) ?_
     rw [← List.append_assoc]
     refine bytesAt_cat rfl (write_eval hm (by decide) wA3 rfl (by simp only [Sym.eval]; decide)) ?_
-    have e4 : (Sym.un .rev .W32 (.bin .add .W64 (.reg .X24) (.lit 1))).eval (r.env m) =
+    have e4 : (Sym.un .rev .W32 (.bin .add .W32 (.reg .X24) (.lit 1))).eval (r.env m) =
         UnOp.apply .rev .W32 (BitVec.ofNat 64 (z + 1)) := by
-      simp only [Sym.eval, BinOp.apply, low_W64, ext_W64, Env.ofMachine_regs]
-      rw [h24, BitVec.ofNat_add]
-    have e5 : (Sym.un .rev .W32 (.bin .lsrv .W64 (.load 0 40 8) (.bin .add .W64 (.reg .X24)
-        (.lit 1)))).eval (r.env m) =
+      simp only [Sym.eval, Env.ofMachine_regs]
+      rw [h24]
+      apply congrArg (UnOp.apply .rev .W32)
+      apply BitVec.eq_of_toNat_eq
+      simp [BinOp.apply, ext, low, BitVec.take, RegWidth.bits]
+      omega
+    have e5 : (Sym.un .rev .W32 (.un (.ubfm 1 63) .W64 (.bin .lsrv .W64 (.load 0 40 8)
+        (.reg .X24)))).eval (r.env m) =
         UnOp.apply .rev .W32 (BitVec.ofNat 64 ((r.key l).leaf.toNat >>> (z + 1))) := by
-      simp only [Sym.eval, BinOp.apply, low_W64, ext_W64, Env.ofMachine_regs]
+      simp only [Sym.eval, Env.ofMachine_regs]
       rw [h24, load_word h40]
       apply congrArg (UnOp.apply .rev .W32)
       apply BitVec.eq_of_toNat_eq
-      simp only [BitVec.toNat_add, BitVec.toNat_ofNat]
-      show ((r.key l).leaf.toUInt64.toBitVec.ushiftRight
-        ((z % 2 ^ 64 + 1 % 2 ^ 64) % 2 ^ 64 % 64)).toNat = (r.key l).leaf.toNat >>> (z + 1) % 2 ^ 64
-      have key : ∀ (x : BitVec 64) (n : Nat), (x.ushiftRight n).toNat = x.toNat >>> n :=
-        fun x n ↦ BitVec.toNat_ushiftRight x n
-      rw [key, UInt64.toNat_toBitVec, UInt32.toNat_toUInt64]
-      have hlt : (r.key l).leaf.toNat < 2 ^ 32 := (r.key l).leaf.toNat_lt
-      rw [Nat.mod_eq_of_lt (a := z) (by omega), Nat.mod_eq_of_lt (a := 1) (by omega),
-        Nat.mod_eq_of_lt (a := z + 1) (by omega), Nat.mod_eq_of_lt (a := z + 1) (by omega)]
-      exact (Nat.mod_eq_of_lt (Nat.lt_of_le_of_lt (Nat.shiftRight_le _ _) (by omega))).symm
+      have hlt : (r.key l).leaf.toNat >>> z >>> 1 < 2 ^ 32 :=
+        Nat.lt_of_le_of_lt (Nat.shiftRight_le _ _)
+          (Nat.lt_of_le_of_lt (Nat.shiftRight_le _ _) (r.key l).leaf.toNat_lt)
+      simp [BinOp.apply, UnOp.apply, ext, low, BitVec.take, RegWidth.bits, evalUBFM,
+        Nat.shiftRight_add]
+      rw [Nat.mod_eq_of_lt (show z < 64 by omega),
+        Nat.mod_eq_of_lt (show (r.key l).leaf.toNat >>> z >>> 1 < 9223372036854775808 by omega),
+        Nat.mod_eq_of_lt (show (r.key l).leaf.toNat >>> z >>> 1 < 18446744073709551616 by omega)]
     refine bytesAt_cat rfl (write_eval hm (by decide) wA4 e4 (bytes_rev_ofNat (z + 1))) ?_
     exact write_eval hm (by decide) wA5 e5 (bytes_rev_ofNat _)
   -- the children
@@ -370,11 +372,7 @@ theorem nodeA_gen (hp : Placed code r.k) (hc : Callees) (hpre : r.Pre) {l : Nat}
         (by rw [eI, hcf]; exact sLo) (by rw [eI, hcf]; exact sHi)
         (by rw [eI, hcf]; exact cLo) (by rw [eI, hcf]; exact cHi)
   -- the registers
-  have r24 : Run.RegIs st.data .X24 (BitVec.ofNat 64 (z + 1)) := by
-    unfold Run.RegIs
-    rw [hm.regs .X24 _ hx24]
-    simp only [Sym.eval, BinOp.apply, low_W64, ext_W64, Env.ofMachine_regs]
-    rw [h24, BitVec.ofNat_add]
+  have r24 : Run.RegIs st.data .X24 (BitVec.ofNat 64 z) := (hm.regs .X24 _ hx24).trans h24
   have r28 : Run.RegIs st.data .X28 (BitVec.ofNat 64 (l * 16777216)) :=
     (hm.regs .X28 _ hx28).trans h28
   -- the call

@@ -9,8 +9,8 @@ public import NativeRustcX64.InlineTh.ByteNF
 # The fold's node: the loop head (x86-64)
 
 At the loop head `b152` with `z` steps done (`AtNode`): the node's children (`Run.children`) go
-to `11368`, its address (`Run.nodeAdrs`) to `3048`, `z + 1` to `64`, then `memset` zeroes hasher A
-(`nodeA`, to `AtN2`). The node's spills (`NW`: `z + 1`, the path's address, the layer's word)
+to `11368`, its address (`Run.nodeAdrs`) to `3048`, `z` to `56`, then `memset` zeroes hasher A
+(`nodeA`, to `AtN2`). The node's spills (`NW`: `z`, the path's address, the layer's word)
 through a block and a call (`NW.of_match`, `NW.of_call`).
 -/
 
@@ -44,9 +44,9 @@ theorem bytes_layer {l : Nat} (hl : l < 3) :
 section
 variable (r : Run)
 
-/-- **The node's spills**: `z + 1` (`64`), the path's address (`72`), the layer's word (`96`). -/
+/-- **The node's spills**: `z` (`56`), the path's address (`72`), the layer's word (`96`). -/
 @[expose] def NW (l z : Nat) (m : MachineData) : Prop :=
-  r.WordAt m 56 (z + 1).toUInt64 ∧ r.WordAt m 72 (r.addr (17004 + 16 * pathStart l)) ∧
+  r.WordAt m 56 z.toUInt64 ∧ r.WordAt m 72 (r.addr (17004 + 16 * pathStart l)) ∧
     r.WordAt m 96 (l * 16777216).toUInt64
 
 end
@@ -100,18 +100,19 @@ end
 
 /-- The bit test of `b152`. -/
 @[expose] def bitC : SBool :=
-  .cmp .eq .W32 (.bin .and .W32 (.bin .shl .W64 (.lit 1) (.reg .rcx)) (.load 0 208 8)) (.lit 0)
+  .cmp .eq .W32 (.bin .and .W32 (.bin .shl .W64 (.lit 1) (.un .trunc .W32 (.reg .r8)))
+    (.load 0 208 8)) (.lit 0)
 
 /-- The sibling's index of `b152`. -/
-@[expose] def idxS : Sym := .bin .shl .W64 (.reg .rcx) (.lit 4)
+@[expose] def idxS : Sym := .bin .shl .W64 (.reg .r8) (.lit 4)
 
 variable [Host] {r : Run}
 
 theorem eval_idx {m : MachineData} {vars : Nat → BitVec 64} {ret : BitVec 64} {z : Nat}
-    (h : Run.RegIs m .rcx (BitVec.ofNat 64 z)) (hz : z < 10) :
+    (h : Run.RegIs m .r8 (BitVec.ofNat 64 z)) (hz : z < 10) :
     (idxS.eval (r.env m vars ret)).toNat = 16 * z := by
   simp only [idxS, Sym.eval, BinOp.apply, low_W64, ext_W64, Env.ofMachine_regs]
-  rw [show m.regs.get64 .rcx = BitVec.ofNat 64 z from h]
+  rw [show m.regs.get64 .r8 = BitVec.ofNat 64 z from h]
   show (BitVec.ofNat 64 z <<< shiftCount .W64 (BitVec.ofNat 64 4)).toNat = 16 * z
   rw [show shiftCount .W64 (BitVec.ofNat 64 4) = 4 by decide, BitVec.toNat_shiftLeft,
     BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega), Nat.shiftLeft_eq, Nat.mod_eq_of_lt (by omega)]
@@ -156,12 +157,13 @@ theorem bit32 (x : UInt32) {z : Nat} (hz : z < 32) :
     two_pow_and_eq_zero]
 
 theorem eval_bitC {m : MachineData} {vars : Nat → BitVec 64} {ret : BitVec 64} {z : Nat} {l : Nat}
-    (h : Run.RegIs m .rcx (BitVec.ofNat 64 z)) (hz : z < 10)
+    (h : Run.RegIs m .r8 (BitVec.ofNat 64 z)) (hz : z < 10)
     (h216 : (r.env m vars ret).load 0 208 8 = (r.key l).leaf.toUInt64.toBitVec) :
     bitC.eval (r.env m vars ret) = decide ((r.key l).leaf.toNat >>> z &&& 1 = 0) := by
   simp only [bitC, SBool.eval, Sym.eval, CmpOp.apply, BinOp.apply, Env.ofMachine_regs, h216]
-  rw [show m.regs.get64 .rcx = BitVec.ofNat 64 z from h,
-    show shiftCount .W64 (BitVec.ofNat 64 z) = z by interval_cases z <;> decide]
+  rw [show m.regs.get64 .r8 = BitVec.ofNat 64 z from h,
+    show shiftCount .W64 (UnOp.apply .trunc .W32 (BitVec.ofNat 64 z)) = z by
+      interval_cases z <;> decide]
   exact bit32 _ (by omega)
 
 /-- **A block of the region ending in a call, and the call**: `Base` again, from the block's
@@ -184,16 +186,18 @@ theorem nodeA_adrs {l z : Nat} {m m' : MachineData}
     (hl : l < 3) (hz : z < heightOf l) (h88 : BytesAt m.dmem (r.off 88) (be64 (r.key l).tree))
     (hld96 : (r.env m vars ret).load 0 96 8 = (l * 16777216).toUInt64.toBitVec)
     (hld216 : (r.env m vars ret).load 0 208 8 = (r.key l).leaf.toUInt64.toBitVec)
-    (hz1 : (Sym.bin .add .W64 (.reg .rcx) (.lit 1)).eval (r.env m vars ret) =
+    (hz1 : (Sym.bin .add .W64 (.reg .r8) (.lit 1)).eval (r.env m vars ret) =
       BitVec.ofNat 64 (z + 1))
+    (hz0 : (Sym.un .trunc .W32 (.reg .r8)).eval (r.env m vars ret) = BitVec.ofNat 64 z)
     (wA0 : ∀ i < 4, findWrite 0 (3048 + i) S'.mem = some (.un .trunc .W32 (.load 0 96 8), i))
     (wA1 : ∀ i < 4, findWrite 0 (3052 + i) S'.mem = some (.lit 0, i))
     (wA2 : ∀ i < 8, findWrite 0 (3056 + i) S'.mem = some (.load 0 88 8, i))
     (wA3 : ∀ i < 8, findWrite 0 (3064 + i) S'.mem = some (.lit 33554432, i))
     (wA4 : ∀ i < 4, findWrite 0 (3072 + i) S'.mem =
-      some (.un .trunc .W32 (.un .bswap .W32 (.bin .add .W64 (.reg .rcx) (.lit 1))), i))
+      some (.un .trunc .W32 (.un .bswap .W32 (.un .trunc .W32 (.bin .add .W64 (.reg .r8)
+        (.lit 1)))), i))
     (wA5 : ∀ i < 4, findWrite 0 (3076 + i) S'.mem = some (.un .trunc .W32 (.un .bswap .W32
-      (.bin .shr .W64 (.load 0 208 8) (.bin .add .W64 (.reg .rcx) (.lit 1)))), i)) :
+      (.bin .shr .W32 (.bin .shr .W64 (.load 0 208 8) (.un .trunc .W32 (.reg .r8))) (.lit 1))), i)) :
     BytesAt m'.dmem (r.off 3048) (r.nodeAdrs l z) := by
   have hh := heightOf_le hl
   rw [Run.nodeAdrs, nodeAdrs_eq, show (r.key l).layer = l from rfl]
@@ -205,20 +209,26 @@ theorem nodeA_adrs {l z : Nat} {m m' : MachineData}
   refine bytesAt_cat rfl (write_eval hm (by decide) wA3 rfl (by simp only [Sym.eval]; decide)) ?_
   refine bytesAt_cat rfl (write_eval hm (by decide) wA4 rfl (by
     show (List.range 4).map (byteOf (UnOp.apply .trunc .W32 (UnOp.apply .bswap .W32
-      ((Sym.bin .add .W64 (.reg .rcx) (.lit 1)).eval _)))) = _
-    rw [hz1, bytes_trunc_bswap, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)])) ?_
+      (UnOp.apply .trunc .W32 ((Sym.bin .add .W64 (.reg .r8) (.lit 1)).eval _))))) = _
+    rw [hz1, bytes_trunc_bswap]
+    congr 2
+    simp [UnOp.apply, low, ext, Width.bits]
+    omega)) ?_
   refine write_eval hm (by decide) wA5 rfl ?_
   show (List.range 4).map (byteOf (UnOp.apply .trunc .W32 (UnOp.apply .bswap .W32
-    (BinOp.apply .shr .W64 ((r.env m _ _).load 0 208 8)
-      ((Sym.bin .add .W64 (.reg .rcx) (.lit 1)).eval _))))) = _
-  rw [hz1, hld216, bytes_trunc_bswap]
+    (BinOp.apply .shr .W32 (BinOp.apply .shr .W64 ((r.env m _ _).load 0 208 8)
+      ((Sym.un .trunc .W32 (.reg .r8)).eval _)) (BitVec.ofNat 64 1))))) = _
+  rw [hz0, hld216, bytes_trunc_bswap]
   congr 2
-  simp only [BinOp.apply, low_W64, ext_W64]
   have hz10 : z < 10 := by omega
-  rw [show shiftCount .W64 (BitVec.ofNat 64 (z + 1)) = z + 1 by interval_cases z <;> decide]
-  have key : ∀ (x : BitVec 64) (n : Nat), (x.ushiftRight n).toNat = x.toNat >>> n :=
-    fun x n ↦ BitVec.toNat_ushiftRight x n
-  rw [key, UInt64.toNat_toBitVec, UInt32.toNat_toUInt64]
+  simp only [BinOp.apply, low_W64, ext_W64]
+  rw [shiftCount_lit .W64 z (by simp [Width.bits]; omega),
+    shiftCount_lit .W32 1 (by simp [Width.bits])]
+  have hlt : (r.key l).leaf.toNat >>> z < 2 ^ 32 :=
+    Nat.lt_of_le_of_lt (Nat.shiftRight_le _ _) (r.key l).leaf.toNat_lt
+  simp [low, ext, Width.bits, BitVec.toNat_ushiftRight, Nat.shiftRight_add]
+  rw [Nat.mod_eq_of_lt (show (r.key l).leaf.toNat >>> z < 4294967296 from hlt),
+    Nat.mod_eq_of_lt (show (r.key l).leaf.toNat >>> z < 18446744073709551616 by omega)]
 
 /-- The node's children, from `b152`'s writes. -/
 theorem nodeA_children {l z p : Nat} {e : List (List UInt8)} {m m' : MachineData}
@@ -226,7 +236,7 @@ theorem nodeA_children {l z p : Nat} {e : List (List UInt8)} {m m' : MachineData
     (hl : l < 3) (hz : z < heightOf l) (hpp : pathStart l = p)
     (hsig : BytesAt m.dmem (r.off 12780) (sigMem r.sig))
     (hV : BytesAt m.dmem (r.off 8296) (r.foldUpTo l e z))
-    (hrcx : Run.RegIs m .rcx (BitVec.ofNat 64 z))
+    (hrcx : Run.RegIs m .r8 (BitVec.ofNat 64 z))
     (hld216 : (r.env m vars ret).load 0 208 8 = (r.key l).leaf.toUInt64.toBitVec)
     (wC0 : ∀ i < 8, findWrite 0 (11368 + i) S'.mem = some (.ite bitC (.load 0 8296 8)
       (.loadx 0 (17004 + 16 * p) idxS 8), i))
@@ -299,10 +309,11 @@ theorem nodeA_gen (hp : Placed code r.k) (hc : Callees) (hpre : r.Pre) {l : Nat}
     (wA2 : ∀ i < 8, findWrite 0 (3056 + i) S'.mem = some (.load 0 88 8, i))
     (wA3 : ∀ i < 8, findWrite 0 (3064 + i) S'.mem = some (.lit 33554432, i))
     (wA4 : ∀ i < 4, findWrite 0 (3072 + i) S'.mem =
-      some (.un .trunc .W32 (.un .bswap .W32 (.bin .add .W64 (.reg .rcx) (.lit 1))), i))
+      some (.un .trunc .W32 (.un .bswap .W32 (.un .trunc .W32 (.bin .add .W64 (.reg .r8)
+        (.lit 1)))), i))
     (wA5 : ∀ i < 4, findWrite 0 (3076 + i) S'.mem = some (.un .trunc .W32 (.un .bswap .W32
-      (.bin .shr .W64 (.load 0 208 8) (.bin .add .W64 (.reg .rcx) (.lit 1)))), i))
-    (w64 : ∀ i < 8, findWrite 0 (56 + i) S'.mem = some (.bin .add .W64 (.reg .rcx) (.lit 1), i))
+      (.bin .shr .W32 (.bin .shr .W64 (.load 0 208 8) (.un .trunc .W32 (.reg .r8))) (.lit 1))), i))
+    (w64 : ∀ i < 8, findWrite 0 (56 + i) S'.mem = some (.reg .r8, i))
     (hnw : Run.noWriteIn S' 72 32 = true)
     (wC0 : ∀ i < 8, findWrite 0 (11368 + i) S'.mem = some (.ite bitC (.load 0 8296 8)
       (.loadx 0 (17004 + 16 * p) idxS 8), i))
@@ -325,7 +336,7 @@ theorem nodeA_gen (hp : Placed code r.k) (hc : Callees) (hpre : r.Pre) {l : Nat}
   have hm0 : Match (r.env m (fun _ ↦ 0) (Host.addrOf (r.k + NativeRustcX64.Sphincs.SphincsVerify.b152Offset + b152.length)).toBitVec)
       (nodeS p) m := r.match_frame hpre hB.2.1
     (show AllOf _ [(Reg64.r14, Sym.label "memcpy"), (.r12, .ptr 0 4072),
-      (.rbp, .ptr 0 560), (.rcx, .reg .rcx), (.rbx, .label "memset")] from
+      (.rbp, .ptr 0 560), (.r8, .reg .r8), (.rbx, .label "memset")] from
       ⟨hB.2.2.2.2, hr12.trans (eval_ptr 4072).symm,
         hB.2.2.2.1.trans (eval_ptr 560).symm, rfl, hbx, trivial⟩) trivial
     ⟨by show (idxS.eval _).toNat < 145; rw [eval_idx hrcx (by omega)]; omega, trivial⟩
@@ -340,17 +351,24 @@ theorem nodeA_gen (hp : Placed code r.k) (hc : Callees) (hpre : r.Pre) {l : Nat}
     (ret := (Host.addrOf (r.k + NativeRustcX64.Sphincs.SphincsVerify.b152Offset + b152.length)).toBitVec) h216
   have hld96 := load_word (vars := fun _ ↦ 0)
     (ret := (Host.addrOf (r.k + NativeRustcX64.Sphincs.SphincsVerify.b152Offset + b152.length)).toBitVec) h96
-  have hrc : m.regs.get64 .rcx = BitVec.ofNat 64 z := hrcx
-  have hz1 : (Sym.bin .add .W64 (.reg .rcx) (.lit 1)).eval
+  have hrc : m.regs.get64 .r8 = BitVec.ofNat 64 z := hrcx
+  have hz0 : (Sym.un .trunc .W32 (.reg .r8)).eval
+      (r.env m (fun _ ↦ 0) (Host.addrOf (r.k + NativeRustcX64.Sphincs.SphincsVerify.b152Offset + b152.length)).toBitVec) =
+      BitVec.ofNat 64 z := by
+    simp only [Sym.eval, Env.ofMachine_regs, hrc]
+    apply BitVec.eq_of_toNat_eq
+    simp [UnOp.apply, low, ext, Width.bits]
+    omega
+  have hz1 : (Sym.bin .add .W64 (.reg .r8) (.lit 1)).eval
       (r.env m (fun _ ↦ 0) (Host.addrOf (r.k + NativeRustcX64.Sphincs.SphincsVerify.b152Offset + b152.length)).toBitVec) =
       BitVec.ofNat 64 (z + 1) := by
     simp only [Sym.eval, BinOp.apply, low_W64, ext_W64, Env.ofMachine_regs, hrc]
     rw [BitVec.ofNat_add]
-  have hA := nodeA_adrs hm hl hz h88 hld96 hld216 hz1 wA0 wA1 wA2 wA3 wA4 wA5
+  have hA := nodeA_adrs hm hl hz h88 hld96 hld216 hz1 hz0 wA0 wA1 wA2 wA3 wA4 wA5
   have hC := nodeA_children hm hl hz hpp hB.2.2.1.1.2 hV hrcx hld216 wC0 wC1 wC2 wC3
   -- the spills
-  have h64 : r.WordAt st.data 56 (z + 1).toUInt64 :=
-    write_eval hm (by decide) w64 hz1 (by rw [bytes_word]; rfl)
+  have h64 : r.WordAt st.data 56 z.toUInt64 :=
+    write_eval hm (by decide) w64 hrc (by rw [bytes_word]; rfl)
   have h72' := r.bytesAt_kept hpre hm hwf (by rw [length_wordBytes]; decide) h72
     (by rw [length_wordBytes]; simp only [Run.noWriteIn, List.all_eq_true] at hnw ⊢; exact
       fun w hw' ↦ by have := hnw w hw'; simp only [Bool.or_eq_true, Bool.and_eq_true, beq_iff_eq,

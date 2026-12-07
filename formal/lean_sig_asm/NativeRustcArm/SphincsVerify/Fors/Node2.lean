@@ -25,7 +25,7 @@ structure N2 (r : Run) (c z : Nat) (m : MachineData) : Prop where
   tree : TreeSt r c m
   hz : z < 10
   x19 : Run.RegIs m .X19 (BitVec.ofNat 64 c)
-  x21 : Run.RegIs m .X21 (BitVec.ofNat 64 (z + 1))
+  x21 : Run.RegIs m .X21 (BitVec.ofNat 64 z)
   x25 : Run.RegIs m .X25 (kpW r)
   x23 : Run.RegIs m .X23 (r.off 15936)
   x24 : Run.RegIs m .X24 (BitVec.ofNat 64 32)
@@ -42,7 +42,7 @@ structure N3 (r : Run) (c z : Nat) (m : MachineData) : Prop where
   hz : z < 10
   x27 : Run.RegIs m .X27 (BitVec.ofNat 64 c)
   x19 : Run.RegIs m .X19 (kpW r)
-  x21 : Run.RegIs m .X21 (BitVec.ofNat 64 (z + 1))
+  x21 : Run.RegIs m .X21 (BitVec.ofNat 64 z)
   st : BytesAt m.dmem (r.off 19008) (List.replicate 200 0)
   buf : BytesAt m.dmem (r.off 19208) (r.seed ++ r.nodeAdrsOf c z)
   len : BytesAt m.dmem (r.off 19344) (wordBytes (48 : Nat).toUInt64)

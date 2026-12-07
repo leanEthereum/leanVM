@@ -6,7 +6,7 @@ public import NativeRustc.Sphincs.Verify
 # The byte models' axioms
 
 The model of the Rust code is the statement's verifier on raw bytes:
-`NativeRustc.Sphincs.verify_decode_bytes` (`sphincsVerifyBytes`, `Sphincs.verifyWithKeccak`), on
+`NativeRustc.Sphincs.verify_decode_bytes` (`sphincsVerifyBytes`, `verifyFieldsWithKeccak`), on
 the `Hasher`'s (`holds_new`, `holds_update`, `finalize_eq`). The build fails if their axiom
 footprint grows beyond Lean's three standard axioms.
 -/

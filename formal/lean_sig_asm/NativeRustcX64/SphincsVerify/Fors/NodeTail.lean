@@ -162,10 +162,15 @@ theorem node_tail (hp : Placed Sphincs.SphincsVerify.code r.k) (hc : Callees) (h
   have hcur₈ := Chains.frame_copy16 hm₈ (o := 8296) (o' := 4072) (by decide) (by decide +kernel)
     (by decide +kernel) (r.length_forsUpTo c (z + 1)) hcur₇
   have hl64 := Chains.load_word (vars := fun _ ↦ 0) (ret := 0) g64
-  have hrcx : Run.RegIs st₈.data .rcx (BitVec.ofNat 64 (z + 1)) := by
+  have hx : (Sym.bin .add .W64 (.load 0 56 8) (.lit 1)).eval (r.env m₇ (fun _ ↦ 0) 0) =
+      BitVec.ofNat 64 (z + 1) := by
+    show BinOp.apply .add .W64 ((Sym.load 0 56 8).eval (r.env m₇ (fun _ ↦ 0) 0)) (BitVec.ofNat 64 1) = _
+    rw [hl64, Chains.toBitVec_toUInt64]
+    simp only [BinOp.apply, low_W64, ext_W64]
+    rw [BitVec.ofNat_add]
+  have hr8 : Run.RegIs st₈.data .r8 (BitVec.ofNat 64 (z + 1)) := by
     unfold Run.RegIs reg
-    rw [hm₈.regs .rcx _ rfl, hl64]
-    rfl
+    rw [hm₈.regs .r8 _ rfl, hx]
   have hr13 := kept₈ (by flen) (by rw [W]; decide +kernel) g104
   have hr15 : wordBytes (UInt64.ofBitVec (reg st₈.data .r13)) = be64 (r.key 0).tree := by
     unfold reg
@@ -178,18 +183,18 @@ theorem node_tail (hp : Placed Sphincs.SphincsVerify.code r.k) (hc : Callees) (h
     rw [hm₈.regs .rbp _ rfl, ← bytes_word]
     exact bytes_load4 (env := r.env m₇ (fun _ ↦ 0) 0) (k := 0) (o := 68) hK₇.2.1.w60 rfl
   have hr12 := Chains.regIs_reg hm₈ rfl g12
-  have hcnd : (SBool.not (SBool.cmp .eq .W64 (.load 0 56 8) (.lit 10))).eval
-      (r.env m₇ (fun _ ↦ 0) 0) = decide (z + 1 < 10) := by
-    show (!(CmpOp.apply .eq .W64 ((Sym.load 0 56 8).eval (r.env m₇ (fun _ ↦ 0) 0))
-      (BitVec.ofNat 64 10))) = _
-    rw [hl64, Chains.toBitVec_toUInt64]
+  have hcnd : (SBool.not (SBool.cmp .eq .W64 (.bin .add .W64 (.load 0 56 8) (.lit 1))
+      (.lit 10))).eval (r.env m₇ (fun _ ↦ 0) 0) = decide (z + 1 < 10) := by
+    show (!(CmpOp.apply .eq .W64 ((Sym.bin .add .W64 (.load 0 56 8) (.lit 1)).eval
+      (r.env m₇ (fun _ ↦ 0) 0)) (BitVec.ofNat 64 10))) = _
+    rw [hx]
     interval_cases z <;> decide
   have hpc := Chains.pc_cond hpc₈
   rw [hcnd] at hpc
   by_cases hlt : z + 1 < 10
   · simp only [hlt, decide_true, ite_true] at hpc
     rw [Chains.labelAt r hp b56_in_code rfl] at hpc
-    exact Chains.pc_at hpc (next hlt _ ⟨hK₈, hlt, hrcx,
+    exact Chains.pc_at hpc (next hlt _ ⟨hK₈, hlt, hr8,
       Chains.regIs_reg hm₈ rfl g15, hr12, hr15, hrbp, hr13, hcur₈,
       Chains.regIs_reg hm₈ rfl gbx, Chains.regIs_reg hm₈ rfl g14⟩)
   · simp only [hlt, decide_false, Bool.false_eq_true, ite_false] at hpc
