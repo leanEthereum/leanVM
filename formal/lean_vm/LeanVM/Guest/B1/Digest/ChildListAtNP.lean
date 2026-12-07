@@ -8,8 +8,20 @@ module
 
 public import LeanVM.Guest.B1.Digest.ChildListAtP
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«child_claim_list_any»
+import LeanVM.Guest.Data.ValNames.child_claim_list_any
 public import LeanVM.Guest.Data.NameStrings
+public import LeanVM.Guest.B1.Digest.ChildListAt
+import LeanVM.Guest.B1.Digest.MonoAtNP
+import LeanVM.Guest.B1.Digest.ChildListAt0
+import LeanVM.Guest.B1.Digest.ChildListComplete
+import LeanVM.Guest.B1.Digest.ChildListCLast
+import LeanVM.Guest.B1.Digest.ChildListCChk1
+import LeanVM.Guest.B1.Digest.ClaimListAt
+import LeanVM.Guest.B1.Main.NodeHonestAt
+import LeanVM.Guest.B1.Digest.ClaimListCLast
+import LeanVM.Guest.B1.Digest.PlacedLib
+import LeanVM.Guest.Memory.GuestWf
+import LeanVM.Guest.Value.Bits
 
 /-!
 # The walk by hinted indices, placed with its pops

@@ -74,24 +74,35 @@ def signatures(fresh=()):
     return out, kept
 
 
+def glue_files():
+    """Each pack's entries (`CoreMode/GlueE`), which depend on no contract."""
+    out = {}
+    D = C.code()
+    for p, names in sorted(C.packs().items()):
+        glue = [header('LeanVM.Guest.CoreMode.GlueE.«%s»' % p, 'The entry pc of each compiled function of the pack.'),
+                'namespace LeanVM.Guest\n\n@[expose] public section\n\n']
+        for n in sorted(names, key=lambda n: D['fns'][n]['ns']):
+            glue.append('abbrev Fn.«%s».entry : Nat := %d\n' % (D['fns'][n]['ns'], D['fns'][n]['entry']))
+        glue.append('\nend\n\nend LeanVM.Guest\n')
+        out[os.path.join(GLUE, '%s.lean' % p)] = ''.join(glue)
+    return genfiles.group_packs(out, GLUE, 'CoreMode.GlueE', header,
+                               'The entry pc of each compiled function of the packs.')
+
+
 def files(lits):
+    """Each pack's signatures (`CoreMode/Sig`)."""
     out = {}
     D = C.code()
     for p, names in sorted(C.packs().items()):
         sec = '\n\nnamespace LeanVM.Guest\n\n@[expose] public section\n\n'
         body = [SIG_HEAD % ('LeanVM.Guest.CoreMode.Sig.«%s»' % p),
-                'public import LeanVM.Guest.Mode.Abs\npublic import LeanVM.Guest.CoreMode.GlueE.«%s»\n' % p, sec]
-        glue = [header('LeanVM.Guest.CoreMode.GlueE.«%s»' % p, 'The entry pc of each compiled function of the pack.'),
-                'namespace LeanVM.Guest\n\n@[expose] public section\n\n']
+                'public import LeanVM.Guest.Mode.Abs\npublic import %s\n' % genfiles.pack_module('CoreMode.GlueE', p),
+                sec]
         for n in sorted(names, key=lambda n: D['fns'][n]['ns']):
             k = D['fns'][n]['ns']
             body.append('noncomputable def Fn.«%s».csig : Mode.Sig :=\n  ⟨Fn.«%s».entry, %s⟩\n' % (k, k, lits[n]))
-            glue.append('abbrev Fn.«%s».entry : Nat := %d\n' % (k, D['fns'][n]['entry']))
-        body.append('\nend\n\nend LeanVM.Guest\n'); glue.append('\nend\n\nend LeanVM.Guest\n')
+        body.append('\nend\n\nend LeanVM.Guest\n')
         out[os.path.join(OUT, '%s.lean' % p)] = C.wrap(''.join(body))
-        out[os.path.join(GLUE, '%s.lean' % p)] = ''.join(glue)
-    out = genfiles.group_packs(out, GLUE, 'CoreMode.GlueE', header,
-                               'The entry pc of each compiled function of the packs.')
     return genfiles.group_packs(out, OUT, 'CoreMode.Sig', lambda mod, _: SIG_HEAD % mod, '')
 
 
@@ -108,14 +119,16 @@ def glue_g():
 
 def main(argv):
     fresh = set(argv[argv.index('--fresh') + 1].split(',')) if '--fresh' in argv else set()
+    check = '--check' in argv
+    # the entries first: they depend on no contract, and the certificates' modules read them
+    glue = glue_files()
+    glue.update(glue_g())
+    stale = genfiles.sync(glue, glob.glob(os.path.join(GLUE, '*.lean')), check)
     lits, kept = signatures(fresh)
     want = files(lits)
-    want.update(glue_g())
-    check = '--check' in argv
-    have = glob.glob(os.path.join(OUT, '*.lean')) + glob.glob(os.path.join(GLUE, '*.lean'))
-    stale = genfiles.sync(want, have, check)
+    stale += genfiles.sync(want, glob.glob(os.path.join(OUT, '*.lean')), check)
     genfiles.fail_if_stale(stale, check)
-    print('signatures: %d functions (%d kept as written), %d modules' % (len(lits), kept, len(want) // 2))
+    print('signatures: %d functions (%d kept as written), %d modules' % (len(lits), kept, len(want)))
 
 
 if __name__ == '__main__':

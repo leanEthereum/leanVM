@@ -8,14 +8,17 @@
 
 module
 
-public import LeanVM.Guest.B1.Sumcheck.Run
 public import LeanVM.Guest.CoreFind
 import LeanVM.Guest.B1.Common.Vc
-public import LeanVM.Guest.Pack.P45.Core
+public import LeanVM.Guest.Pack.P13.Core
 public import LeanVM.Guest.Data.NameStrings
+public import LeanVM.Guest.B1.Common.Sponge
+import LeanVM.Guest.B1.Common.Run
+import LeanVM.Guest.Vc
+import Mathlib.Logic.Equiv.PartialEquiv
 
 /-!
-# `opening_tail_round` (TRIAGE G)
+# `opening_tail_round`
 
 `opening_tail_round(fs0..fs4, cursor, claim, tabs)` (`guests/lean_ethereum.py`) reads
 `c0`, `c2` at the cursor, absorbs them, and squeezes `r` after the round's grind

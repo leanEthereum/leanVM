@@ -9,6 +9,7 @@ module
 
 public import LeanVM.Guest.B1.Terminal.Template
 import LeanVM.Guest.ValRef
+import LeanVM.Guest.Bridge.AlignRun
 import LeanVM.Guest.Data.ValNames.«check_opening_terminal»
 public import Statement.LeanDa
 
@@ -126,11 +127,13 @@ theorem getD_fst_lt {l : List (ℕ × ℕ)} {n : ℕ} (hn : 0 < n) (h : (l.all f
     have := List.all_eq_true.mp h p (List.mem_of_getElem? hj)
     simpa using this
 
-theorem claimKappaSrc_lt (j : ℕ) : claimKappaSrc j < 8 :=
-  getD_fst_lt (l := Data.arr_CLAIM_KAPPA_SRC) (by decide) (by decide +kernel) j
+theorem claimKappaSrc_lt (j : ℕ) : claimKappaSrc j < 8 := by
+  rw [claimKappaSrc, Bridge.getR_eq]
+  exact getD_fst_lt (by decide) (by decide +kernel) j
 
-theorem claimKappaAdj_lt (j : ℕ) : claimKappaAdj j < 64 :=
-  getD_fst_lt (l := Data.arr_CLAIM_KAPPA_ADJ) (by decide) (by decide +kernel) j
+theorem claimKappaAdj_lt (j : ℕ) : claimKappaAdj j < 64 := by
+  rw [claimKappaAdj, Bridge.getR_eq]
+  exact getD_fst_lt (by decide) (by decide +kernel) j
 
 /-- A claim's low length's `g`-power. -/
 theorem claimKap_sound {e : ℕ → ℕ} (he : ∀ i < 8, σ (.n (kbV i)) = gen ^ e i) {j r : ℕ}

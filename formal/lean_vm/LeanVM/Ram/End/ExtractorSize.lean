@@ -1,7 +1,7 @@
 module
 
 public import LeanVM.Ram.End.ExtractorProgram
-public import LeanVM.Ram.SizeEval
+import LeanVM.Ram.SizeEval
 
 /-!
 # The extractor's program, evaluated
@@ -21,19 +21,19 @@ namespace LeanVM.Ram.End
 
 /-- **The evaluation.** -/
 theorem extractorProgram_eval :
-    ramSizeOf (densify 0 extractorBodies) = 288414 ∧
-      ramLengthOf (densify 0 extractorBodies) = 120118 ∧
+    ramSizeOf (densify 0 extractorBodies) = 298480 ∧
+      ramLengthOf (densify 0 extractorBodies) = 124279 ∧
       termsMax badLiteral (densify 0 extractorBodies) = 0 ∧
       (layoutOf ⟨densify 0 extractorBodies⟩).heapBase +
-        (layoutOf ⟨densify 0 extractorBodies⟩).maxFrame = 718 := by
+        (layoutOf ⟨densify 0 extractorBodies⟩).maxFrame = 721 := by
   have h : Eval.evalK (densify 0 extractorBodies) =
-      (288414, 120118, 0, 718) := by
+      (298480, 124279, 0, 721) := by
     decide +kernel
   rw [Eval.evalK_eq] at h
   simpa only [Prod.mk.injEq] using h
 
 theorem extractorProgram_supported_size :
-    RamSupported extractorProgram = true ∧ (compile extractorProgram).size = 288414 :=
+    RamSupported extractorProgram = true ∧ (compile extractorProgram).size = 298480 :=
   eval_ofList extractorBodies_incr extractorBodies_ne extractorProgram_eval.1
     extractorProgram_eval.2.1 (by decide) extractorProgram_eval.2.2.1
 
@@ -42,12 +42,12 @@ theorem extractorProgram_supported : RamSupported extractorProgram = true :=
   extractorProgram_supported_size.1
 
 /-- **The size of the extractor's compilation.** -/
-theorem extractorProgram_size : (compile extractorProgram).size = 288414 :=
+theorem extractorProgram_size : (compile extractorProgram).size = 298480 :=
   extractorProgram_supported_size.2
 
 /-- The heap's base and the largest frame. -/
 theorem extractorProgram_layout :
-    (layoutOf extractorProgram).heapBase + (layoutOf extractorProgram).maxFrame = 718 := by
+    (layoutOf extractorProgram).heapBase + (layoutOf extractorProgram).maxFrame = 721 := by
   rw [extractorProgram, layoutOf_ofList (IncrFrom.of_incrFromB extractorBodies_incr)
     extractorBodies_ne]
   exact extractorProgram_eval.2.2.2

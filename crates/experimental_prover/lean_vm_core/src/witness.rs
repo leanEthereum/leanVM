@@ -32,8 +32,7 @@ impl Placement {
 /// from (the claims' selector coords, the PCS level ladder), while `n_lanes` counts
 /// the `2^(mu - LOG_BATCH)`-word lane blocks that actually carry data: the PCS
 /// commits `committed_len()` words and never encodes or hashes the zero tail past
-/// them. The level-0 openings leave out the zero words every opened row starts
-/// with, the absent lanes among them.
+/// them. The level-0 openings leave out the absent lanes' zero words.
 #[derive(Clone, Copy, Debug)]
 pub struct StackShape {
     pub mu: usize,
@@ -71,10 +70,10 @@ pub fn placements_of(kappas: &[Option<usize>]) -> (Vec<Placement>, StackShape) {
     // Floor at the PCS minimum (WHIR's level ladder needs room); tiny
     // witnesses zero-pad up. Both sides derive this identically from the kappas.
     let mu = placed_log.max(crate::pcs::MIN_STACKED_LOG);
-    let placed: usize = committed.iter().map(|k| 1 << k).sum();
+    let placed: u64 = committed.iter().map(|k| 1 << k).sum();
     // The columns tile from 0, so the padding is the tail: round it up to a whole
     // lane and the lanes past that are never committed at all.
-    let n_lanes = placed.div_ceil(1 << (mu - crate::pcs::LOG_BATCH)).max(1);
+    let n_lanes = verifier::layout::committed_lanes(placed, mu);
     (placements, StackShape { mu, n_lanes })
 }
 
@@ -88,7 +87,7 @@ const FILL_CHUNK: usize = 1 << 16;
 /// [`split_stack`] hands out one window per committed column and zeroes the pad
 /// tail, which together cover the whole allocation, so it is written once each
 /// column's fill has written its own window.
-pub fn alloc_stack(shape: StackShape) -> Vec<MaybeUninit<F64>> {
+pub(crate) fn alloc_stack(shape: StackShape) -> Vec<MaybeUninit<F64>> {
     primitives::uninit_vec::<F64>(shape.committed_len())
 }
 
@@ -104,7 +103,10 @@ pub fn alloc_stack(shape: StackShape) -> Vec<MaybeUninit<F64>> {
 /// [`placements_of`] tiles the columns from offset 0, checked here, so consecutive
 /// `split_at_mut` hands out disjoint windows covering `[0, placed)` and this zeroes
 /// the rest.
-pub fn split_stack<'a>(q: &'a mut [MaybeUninit<F64>], placements: &[Placement]) -> Vec<&'a mut [MaybeUninit<F64>]> {
+pub(crate) fn split_stack<'a>(
+    q: &'a mut [MaybeUninit<F64>],
+    placements: &[Placement],
+) -> Vec<&'a mut [MaybeUninit<F64>]> {
     let mut order: Vec<usize> = (0..placements.len()).filter(|&i| !placements[i].is_virtual()).collect();
     order.sort_unstable_by_key(|&i| placements[i].offset);
 

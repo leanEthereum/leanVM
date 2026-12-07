@@ -10,9 +10,26 @@ public import FORS.SmallBudget.Linear.ForsSteps
 public import FORS.SmallBudget.Linear.HonestSignerFrom
 public import FORS.Scheme.RandomOracle
 
--- FORS/LargeBudget/Route.lean
-section
+/-!
+# Sample events
 
+In parts:
+
+* Route
+* Covers
+* Near option
+* Run facts
+* Weights
+* Payoff
+* Paid potential
+* Bound
+* Paid potential h
+* Potential
+* Potential h
+* Sample events
+-/
+
+/-! ## Route -/
 @[expose] public section
 
 /-! The large-budget route with the weighted baseline. The saturation pays each digest query the
@@ -123,11 +140,7 @@ end ChainW
 end FORS.Security.ForsPotential
 end
 
-end
-
--- FORS/LargeBudget/Covers.lean
-section
-
+/-! ## Covers -/
 @[expose] public section
 
 /-! FORS split-bound covers at the survival-weighted baseline `baselineW` (thresholds `betaWQ`): a
@@ -251,7 +264,6 @@ theorem rate_le_tableF (H b N qtop : ℕ) (t : PoisT) (ht : checkRate H b N qtop
   rw [hcast] at h2'
   rw [landing_mul_wbar q hfq, hN]
   have hq' : (q : ℝ) ≤ (qtop : ℝ) := by exact_mod_cast hq
-  have h2b : (0 : ℝ) < 2 ^ b := by positivity
   have hkey : (q : ℝ) * ((2 - 1 / (scanM : ℝ)) / (denOf q : ℝ)) ≤
       (2 * (scanM : ℝ) - 1) * qtop / ((scanM : ℝ) * (denOf qtop : ℝ)) := by
     have h1 : (2 - 1 / (scanM : ℝ)) / (denOf q : ℝ) ≤ (2 - 1 / (scanM : ℝ)) / (denOf qtop : ℝ) :=
@@ -300,7 +312,6 @@ theorem bound_of_entryF (H b k a K N qtop : ℕ) (t : PoisT) (opts : List Opt) (
   have hq127 : q ≤ 2 ^ 127 := by
     have : (2 : ℕ) ^ 128 = 2 * 2 ^ 127 := by norm_num
     omega
-  have hq2 : 2 * q ≤ 2 ^ 128 := by omega
   have hB0 : (0 : ℝ) ≤ (o.B : ℝ) := by exact_mod_cast opt_B_nonneg hoc
   have hβc : ENNReal.ofReal (o.cthr : ℝ) ≤ HiddenDebt.baselineW q :=
     le_trans (ENNReal.ofReal_le_ofReal (by exact_mod_cast hcthr)) (ForsPotential.baselineW_ge q qb hqb)
@@ -343,7 +354,7 @@ theorem bound_of_entryF (H b k a K N qtop : ℕ) (t : PoisT) (opts : List Opt) (
       apply div_nonneg <;> linarith [show (2 : ℝ) ^ 128 = 2 * 2 ^ 127 by norm_num, show (0 : ℝ) ≤ q from Nat.cast_nonneg _]
     have h1 : ((2 : ℝ) ^ 128 - 0 - q) / ((2 : ℝ) ^ 128 - 0) ≤ 1 := by
       rw [div_le_one (by norm_num)]; linarith [show (0 : ℝ) ≤ q from Nat.cast_nonneg _]
-    nlinarith
+    exact sub_nonneg.2 (pow_le_one₀ h0 h1)
   calc 1 - HiddenDebt.budget 0 q + (q : ℝ≥0∞) * ForsPotential.startExcessO (wbarOf q) (HiddenDebt.baselineW q) q +
         ((q + K + N : ℕ) : ℝ≥0∞) * (2 : ℝ≥0∞)⁻¹ ^ 200
       ≤ ENNReal.ofReal (1 - (((2 : ℝ) ^ 128 - 0 - q) / ((2 : ℝ) ^ 128 - 0)) ^ 2) +
@@ -407,11 +418,7 @@ theorem checkCovers_sound (H b k a K N : ℕ) : ∀ (covers : List CoverW) (qsta
 end FORS.Security.H0
 end
 
-end
-
--- FORS/CoverBound/NearOption.lean
-section
-
+/-! ## Near option -/
 @[expose] public section
 
 /-! **The near H-term certificate.** The per-index near value is dominated by a convex increasing
@@ -552,7 +559,7 @@ theorem hNearOf_le (H b k a N qtop : ℕ) (hH : totalHeight = H) (hb : subtreeHe
     (ho : checkOptN H k a t o = true) (q : ℕ)
     (hq : q ≤ qtop) : hNearOf q ≤ ENNReal.ofReal ((2 ^ b * o.En : ℚ) : ℝ) := by
   obtain ⟨-, hl, hleaf, -, -, hEn⟩ := checkOptN_parts ho
-  set w := wbarOf q with hwdef
+  set w := wbarOf q
   have hw1 : w ≤ 1 := wbar_le_one q (fair_of_rate H b N qtop t hr hH hb q hq)
   have hlw : landing * w ≠ ⊤ := ne_top_of_le_ne_top ENNReal.one_ne_top (mul_le_one' ForsPrice.landing_le_one hw1)
   have hcard : Fintype.card (Fin (2 ^ subtreeHeight)) = 2 ^ b := by rw [Fintype.card_fin, hb]
@@ -600,11 +607,7 @@ theorem hNearOf_le (H b k a N qtop : ℕ) (hH : totalHeight = H) (hb : subtreeHe
 end FORS.Security.H0
 end
 
-end
-
--- FORS/SmallBudget/Contact/RunFacts.lean
-section
-
+/-! ## Run facts -/
 @[expose] public section
 
 /-! Facts about interpreted runs used by the FORS contact potential: recorded guesses come from
@@ -938,7 +941,7 @@ theorem avoids_loop_fleaf (p : PublicParameter) (parameter : PublicParameter) (d
       (signCostSourceLoop parameter data message (data.step message) attempts ρ) := by
   intro attempts
   induction attempts with
-  | zero => intro ρ; exact avoids_pure _ _
+  | zero => intro _; exact avoids_pure _ _
   | succ attempts ih =>
       intro ρ
       rw [signCostSourceLoop_succ]
@@ -959,11 +962,7 @@ end Avoid
 end FORS.Security.ForsPotential
 end
 
-end
-
--- FORS/SmallBudget/Contact/Weights.lean
-section
-
+/-! ## Weights -/
 @[expose] public section
 
 /-! **Recorded contact weights with coefficients.** The sum `Σ_f [recorded] g(f) cw(f)` over FORS
@@ -1280,11 +1279,7 @@ end Ctx
 end FORS.Security.PotentialA
 end
 
-end
-
--- FORS/SmallBudget/Linear/Payoff.lean
-section
-
+/-! ## Payoff -/
 @[expose] public section
 
 /-! The refined events of a final state against the payoff of the linear potential. The
@@ -1515,7 +1510,7 @@ set_option maxRecDepth 2000 in
 /-- **WOTS events.** -/
 theorem wotsBad_of_event (h : WotsEvent (truncateHash parameterOutput) prepared.1 T s.cache) :
     (ctxA parameterOutput fixed highs remaining prepared known ρ).WotsBad s := by
-  set K := ctxA parameterOutput fixed highs remaining prepared known ρ with hK
+  set K := ctxA parameterOutput fixed highs remaining prepared known ρ
   obtain ⟨leaf, hl, hev⟩ := h
   have hfront : ∀ chain, frontierValue prepared.1 T leaf chain = K.front leaf chain := fun chain =>
     anchor_value parameterOutput fixed highs remaining prepared known ρ s hinv T hT ⟨hl, le_rfl⟩
@@ -1627,7 +1622,7 @@ theorem badA_split (hfix : tableExtending (knownOf (truncateHash parameterOutput
             (sampleData parameterOutput fixed highs remaining).root outcome reveals ∨
           ForsCover (truncateHash parameterOutput) (sampleData parameterOutput fixed highs remaining).root
             outcome reveals s.cache) := by
-  set K := ctxA parameterOutput fixed highs remaining prepared known ρ with hK
+  set K := ctxA parameterOutput fixed highs remaining prepared known ρ
   have hpay : ∀ P : Prop, (P → Hit K.tg prepared.2 T s ∨ K.WotsBad s ∨ (∃ f, K.FCT T s f ∧ ¬Ctx.Recd s f) ∨
       (∃ f g, f.Rel g ∧ K.FCT T s f ∧ K.FCT T s g)) → P →
       payoffA parameterOutput fixed highs remaining prepared known ρ T s = 1 := by
@@ -1682,11 +1677,7 @@ theorem inv_interp (K : Ctx) (M : HiddenRows.Model HashInput HashOutput Address 
 end FORS.Security.PotentialA
 end
 
-end
-
--- FORS/SmallBudget/Contact/PaidPotential.lean
-section
-
+/-! ## Paid potential -/
 @[expose] public section
 
 /-! **Paid potentials of the lazy run.** A potential of the state, the cached landed pairs, the
@@ -1857,11 +1848,7 @@ end Steps
 end FORS.Security.ForsPotential
 end
 
-end
-
--- FORS/SmallBudget/Contact/Bound.lean
-section
-
+/-! ## Bound -/
 @[expose] public section
 
 /-! **The end of the game for the contact potential, and the bound.** At the end, a recorded contact
@@ -1950,11 +1937,7 @@ theorem finalA4_store (K : Ctx) (root : Digest) (o : Option HiddenBridge.Outcome
 end FORS.Security.ForsPotential
 end
 
-end
-
--- FORS/SmallBudget/Contact/PaidPotentialH.lean
-section
-
+/-! ## Paid potential h -/
 @[expose] public section
 
 /-! **Paid potentials of the lazy run with the honest signer** (`advProgH`): the definitions and
@@ -2213,7 +2196,7 @@ theorem goodXFH_ordinary (hMp : model.parse = HiddenGraph.parse K.p (candidateAc
           rw [pairE_eq_sum]
           exact interp_presample_new K.tg K.initial model (pblk K.p data p)
             (pblk_call_injective K.p data p) hkind c next (budget - 1) s hfresh
-            (fun out => G out.1.1 (R ++ out.1.2.1) out.2) fun out y v hy => hGstore _ _ _ _ _ hy
+            (fun out => G out.1.1 (R ++ out.1.2.1) out.2) fun out _ v hy => hGstore _ _ _ _ _ hy
       _ ≤ pairE (fun u => Φ (withPair K.p data s p u) (addPair K.p P p u) (addMsg Ms p.1) L d R (budget - 1) +
             pay * expCount K model IsF (next (u c)) (budget - 1) (withPair K.p data s p u)) :=
           pairE_mono fun u => h (u c) (budget - 1) _ _ _ d R (binvFH_withPair hMp hparse hb hB hp0 u)
@@ -2283,7 +2266,7 @@ theorem goodXFH_sign (hG0 : ∀ R s, G none R s = 0) (hsign : SignPaysF K data Q
     (h : ∀ r, GoodXF K data Qtot model IsF pay Φ G (L ++ [⟨m, r⟩]) (next r)) :
     GoodXF K data Qtot model IsF pay Φ G L (signCostSourceH K.p data m >>= next) := by
   intro budget s P Ms d R hB
-  set loop := signCostSourceH K.p data m with hloop
+  set loop := signCostSourceH K.p data m
   set E1 : Run HashInput Coordinate (Option Signature) × State → ℝ≥0∞ := fun o1 =>
     o1.1.1.elim 0 (fun r => expCount K model IsF (next r) (budget - traceCost o1.1.2.2.1) o1.2) with hE1
   have hpt : ∀ o1 ∈ support (interp K.tg K.initial model loop budget s),
@@ -2399,11 +2382,7 @@ end Steps
 end FORS.Security.ForsPotential
 end
 
-end
-
--- FORS/SmallBudget/Contact/Potential.lean
-section
-
+/-! ## Potential -/
 @[expose] public section
 
 /-! **The FORS contact potential (A4).** A recorded FORS leaf query is a contact with weight
@@ -2428,7 +2407,7 @@ variable [Params]
 open FORS.Base
 open Concrete HiddenGraph HiddenCost HiddenDebt GraphView Domination ForsPrice ForsSigner HiddenBridge
 open PotentialA
-open FORS.LoopWalk
+open Common.LoopWalk FORS.LoopWalk
 
 attribute [local instance] Classical.propDecidable
 
@@ -2629,13 +2608,13 @@ creation rate `(2 − landing)/2^128`. -/
 theorem offMass_newPair (s : State) (p : Pair) (hp0 : s.cache (pblk parameter data p firstCall) = none) :
     pairE (fun u => offMass parameter data (withPair parameter data s p u) p.1) ≤
       offMass parameter data s p.1 + rateS := by
-  set cinv := (Fintype.card Randomness : ℝ≥0∞)⁻¹ with hcinv
+  set cinv := (Fintype.card Randomness : ℝ≥0∞)⁻¹
   set st := stOf parameter data p.1 s with hstdef
   have hst : st p.2 = .fresh := by
     have h : s.cache (blk parameter data p.1 p.2) = none := hp0
     simp [hstdef, stOf, h]
-  set Gh := gv (nextRand (data.steps p.1)) landing (Function.update st p.2 .hit) (fun _ => (1 : ℝ≥0∞)) 0 1 digestAttemptLimit with hGh
-  set Gm := gv (nextRand (data.steps p.1)) landing (Function.update st p.2 .miss) (fun _ => (1 : ℝ≥0∞)) 0 1 digestAttemptLimit with hGm
+  set Gh := gv (nextRand (data.steps p.1)) landing (Function.update st p.2 .hit) (fun _ => (1 : ℝ≥0∞)) 0 1 digestAttemptLimit
+  set Gm := gv (nextRand (data.steps p.1)) landing (Function.update st p.2 .miss) (fun _ => (1 : ℝ≥0∞)) 0 1 digestAttemptLimit
   have hpt : ∀ u, offMass parameter data (withPair parameter data s p u) p.1 =
       if Landed parameter (blockIndex (u firstCall)) then (fun _ : View => cinv * Gh) (viewOf u)
       else cinv * Gm := by
@@ -2808,11 +2787,7 @@ end Start
 end FORS.Security.ForsPotential
 end
 
-end
-
--- FORS/SmallBudget/Contact/PotentialH.lean
-section
-
+/-! ## Potential h -/
 @[expose] public section
 
 /-! **The contact potential's payments with the honest signer**: `psiF` pays a new pair, any
@@ -2829,7 +2804,7 @@ variable [Params]
 open FORS.Base
 open Concrete HiddenGraph HiddenCost HiddenDebt GraphView Domination ForsPrice ForsSigner HiddenBridge
 open HiddenReveal PotentialA
-open FORS.LoopWalk
+open Common.LoopWalk FORS.LoopWalk
 
 attribute [local instance] Classical.propDecidable
 
@@ -2842,7 +2817,7 @@ theorem psiF_newPair {Cmax Lmax : ℕ} (hfair : FairS wbar Cmax Lmax) (hQ : Qtot
     NewPairPaysF K data Qtot model (psiF K data wbar κ Fail Lmax) := by
   intro budget s P Ms L d R hb hB p hp0
   have hw := hfair.le_one
-  set ℓ := (livePairs L P).length with hℓ
+  set ℓ := (livePairs L P).length
   by_cases hcap : 1 ≤ lam Lmax ℓ budget
   · refine Or.inl (le_trans hcap ?_)
     unfold psiF psiCoreF
@@ -2916,8 +2891,8 @@ theorem psiF_ordinary (hMp : model.parse = HiddenGraph.parse K.p (candidateActiv
   · simp only [ite_eq_left hL, mul_zero, tsum_zero, zero_le]
   simp only [ite_eq_right hL]
   set C0 := coefU K data wbar Fail s P Ms L d y with hC0
-  set Q := potNF K data wbar Fail s P Ms L d y with hQ
-  set S := ∑ j ∈ Finset.range y, potNF K data wbar Fail s P Ms L d j with hS
+  set Q := potNF K data wbar Fail s P Ms L d y
+  set S := ∑ j ∈ Finset.range y, potNF K data wbar Fail s P Ms L d j
   set f1 : ℝ≥0∞ := if IsFleafIn K.p x then 1 else 0 with hf1
   have hpt : ∀ r ∈ support (ordinaryStep model x s.known s),
       K.wsum (gA R (coefU K data wbar Fail r.2 P Ms L d y)) r.2 + coinPotF K data r.2 Ms L y +
@@ -3131,11 +3106,7 @@ end BoundH
 end FORS.Security.ForsPotential
 end
 
-end
-
--- FORS/SmallBudget/SampleEvents.lean
-section
-
+/-! ## Sample events -/
 @[expose] public section
 
 /-! **One sample of the small-budget route.** On the stopped experiment with the above-word values
@@ -3171,7 +3142,7 @@ variable {H : Type} [HonestInputs H D]
 omit [Fintype ι] [SampleableType R] in
 theorem flaggedCount_touch_leF (state : DebtState D R ι) (input : (SourceCostSpec D R ι H).Domain) :
     flaggedCount tg (touch tg initial state input) ≤ digestCount tg (recorded input) := by
-  rcases input with (draw | (bytes | coordinate)) | (amount | honest)
+  rcases input with (_ | (bytes | _)) | (amount | _)
   · simp [touch, flaggedCount, recorded, digestCount]
   · by_cases hd : tg.digest bytes
     · simp only [touch, flaggedCount, recorded, digestCount, hd, List.filter_cons, List.filter_nil]
@@ -3197,7 +3168,7 @@ theorem flagged_le_digestF {α : Type} (comp : OracleComp (SourceCostSpec D R ι
       split_ifs at hout with hcost
       · rw [support_bind] at hout
         simp only [Set.mem_iUnion, support_map, Set.mem_image] at hout
-        obtain ⟨result, hresult, inner, hinner, rfl⟩ := hout
+        obtain ⟨result, _, inner, hinner, rfl⟩ := hout
         simp only [flaggedCount_append, digestCount_append]
         exact Nat.add_le_add (flaggedCount_touch_leF tg initial s input) (ih result.1 _ _ inner hinner)
       · rw [support_pure, Set.mem_singleton_iff] at hout
@@ -3341,6 +3312,4 @@ theorem rateS_eqF : rateS = ENNReal.ofReal ((2 - 1 / (H0.scanM : ℝ)) / 2 ^ 128
 end Helpers
 
 end FORS.Security.ForsPotential
-end
-
 end

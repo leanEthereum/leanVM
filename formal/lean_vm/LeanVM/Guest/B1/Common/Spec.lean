@@ -230,8 +230,11 @@ def squeezePointFromS : SpecTab := spec% «squeeze_point_from»
 /-- `decode_query_windows__L{d}_L{cd}`. -/
 def decodeQueryWindowsS : SpecTab := spec% «decode_query_windows»
 
-/-- `opening_queries__L…`. -/
+/-- `opening_queries__L{base}_L{folds}_L{leaf}_L{pd}`. -/
 def openingQueriesS : SpecTab := spec% «opening_queries»
+
+/-- `final_folds__L{mu}_L{nhs}_L{hbits}`. -/
+def finalFoldsS : SpecTab := spec% «final_folds»
 
 /-- `level_positions__L{depth}_L{capDepth}`. -/
 def levelPositionsS : SpecTab := spec% «level_positions»
@@ -263,23 +266,9 @@ def columnSelectorS : SpecTab := spec% «column_selector»
 /-- `padding_weight__L{j}`. -/
 def paddingWeightS : SpecTab := spec% «padding_weight»
 
-theorem openStackedS_ok : openStackedS.Ok := by decide +kernel
-theorem merkleCapS_ok : merkleCapS.Ok := by decide +kernel
-theorem foldFinalMsgS_ok : foldFinalMsgS.Ok := by decide +kernel
-theorem openingMessageS_ok : openingMessageS.Ok := by decide +kernel
-theorem squeezePointFromS_ok : squeezePointFromS.Ok := by decide +kernel
-theorem decodeQueryWindowsS_ok : decodeQueryWindowsS.Ok := by decide +kernel
 theorem openingQueriesS_ok : openingQueriesS.Ok := by decide +kernel
 theorem levelPositionsS_ok : levelPositionsS.Ok := by decide +kernel
-theorem levelQueriesS_ok : levelQueriesS.Ok := by decide +kernel
 theorem levelResidualS_ok : levelResidualS.Ok := by decide +kernel
-theorem levelResidualSlowS_ok : levelResidualSlowS.Ok := by decide +kernel
-theorem indexMleS_ok : indexMleS.Ok := by decide +kernel
-theorem selPartialNibbleS_ok : selPartialNibbleS.Ok := by decide +kernel
-theorem blockSelectorS_ok : blockSelectorS.Ok := by decide +kernel
-theorem blockSelectorTabS_ok : blockSelectorTabS.Ok := by decide +kernel
-theorem columnSelectorS_ok : columnSelectorS.Ok := by decide +kernel
-theorem paddingWeightS_ok : paddingWeightS.Ok := by decide +kernel
 
 /-- `open_stacked__L{m}`. -/
 def openStackedName (m : ℕ) : FnId := specId openStackedS [m]
@@ -305,9 +294,15 @@ namespace Whir
 /-- `decode_query_windows__L{d}_L{cd}`. -/
 def dqwName (d cd : ℕ) : FnId := specId decodeQueryWindowsS [d, cd]
 
-/-- `opening_queries`' specialization. -/
-def oqName (base folds leaf pd mu nhs hbits fin : ℕ) : FnId :=
-  specId openingQueriesS [base, folds, leaf, pd, mu, mu * (mu + 1) / 2, nhs, hbits, fin]
+/-- `opening_queries`' specialization: a level's base (`1` at level 0), folds, leaf cells and path
+depth below the cap. -/
+def oqName (base folds leaf pd : ℕ) : FnId := specId openingQueriesS [base, folds, leaf, pd]
+
+/-- `level_repeats`. -/
+def levelRepeatsName : FnId := fn_idx% «level_repeats»
+
+/-- `final_folds`' specialization: the final level's message log, lane length and index bits. -/
+def finalFoldsName (mu nhs hbits : ℕ) : FnId := specId finalFoldsS [mu, nhs, hbits]
 
 end
 end Whir

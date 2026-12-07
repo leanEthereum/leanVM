@@ -5,9 +5,25 @@ public import FORS.CoverPotential.GenericWitness
 public import FORS.ScanSigner.Scan
 public import FORS.LazyRun.ExposedUniform
 
--- FORS/CoverPotential/OneCoinH.lean
-section
+/-!
+# Step
 
+In parts:
+
+* One coin h
+* Start value
+* Weighted potential
+* Weighted potential h
+* Expose
+* Refined events
+* Potential
+* Fresh answer
+* Invariant
+* Rate
+* Step
+-/
+
+/-! ## One coin h -/
 @[expose] public section
 
 /-! The one-coin potential (`GoodO`) for programs over the honest-reading cost interface
@@ -95,136 +111,6 @@ theorem canonO_congr {o o' : Run HashInput Coordinate (Option Signature) × Stat
   rfl
 
 end Congr
-
-/-! ### Presampling the other calls of a pair, with honest reads -/
-
-section PresampleFamilyH
-
-variable {A : Type} (tg : Targeting HashInput HashOutput Coordinate)
-  (initial : HiddenOutside.Cache HashInput HashOutput) (model : HiddenRows.Model HashInput HashOutput A Coordinate)
-
-/-- `interp_presample_fresh_le` with honest reads. -/
-theorem interp_presample_fresh_leF (x : HashInput) (hk : tg.kind x = .none) {α : Type}
-    (computation : OracleComp CostSpecH α) (budget : ℕ) (state : State) (hx : state.cache x = none)
-    (F : Run HashInput Coordinate α × State → ℝ≥0∞)
-    (hF : ∀ out (v : HashOutput), out.2.cache x = none → F out ≤ F (out.1, out.2.store x v)) :
-    ∑' out, Pr{let z ← interp tg initial model computation budget state}[z = out] * F out ≤
-      (Fintype.card HashOutput : ℝ≥0∞)⁻¹ * ∑ v, ∑' out, Pr{let z ← (interp tg initial model
-        computation budget (state.store x v))}[z = out] * F out := by
-  refine le_trans (interp_presample_le tg initial model x hk computation budget state F fun out s hs => ?_) ?_
-  · cases hc : out.2.cache x with
-    | some w =>
-        rw [presample_cached x out.2 w hc, support_pure, Set.mem_singleton_iff] at hs
-        rw [hs]
-    | none =>
-        rw [presample_fresh x out.2 hc, support_map] at hs
-        obtain ⟨v, _, rfl⟩ := hs
-        exact hF out v hc
-  · rw [presample_fresh x state hx, OracleComp.tsum_prEvent_map_mul, tsum_uniform_eq]
-
-/-- `interp_presampleAll_le` with honest reads. -/
-theorem interp_presampleAll_leF {α : Type} (computation : OracleComp CostSpecH α) (budget : ℕ)
-    (F : Run HashInput Coordinate α × State → ℝ≥0∞) :
-    ∀ {n : ℕ} (x : Fin n → HashInput), Function.Injective x → (∀ i, tg.kind (x i) = .none) →
-      (∀ out (i : Fin n) (v : HashOutput), out.2.cache (x i) = none →
-        F out ≤ F (out.1, out.2.store (x i) v)) →
-      ∀ state : State, (∀ i, state.cache (x i) = none) →
-        ∑' out, Pr{let z ← interp tg initial model computation budget state}[z = out] * F out ≤
-          ((Fintype.card HashOutput : ℝ≥0∞) ^ n)⁻¹ * ∑ u : Fin n → HashOutput,
-            ∑' out, Pr{let z ← interp tg initial model computation budget (storeAll x u state)}[z = out] * F out
-  | 0, _, _, _, _, _, _ => by
-      simp only [pow_zero, inv_one, one_mul]
-      rw [Fintype.sum_unique]
-      rfl
-  | n + 1, x, hx, hk, hF, state, hfresh => by
-      have hxt : Function.Injective (Fin.tail x) := fun a b e => Fin.succ_injective _ (hx e)
-      refine le_trans (interp_presample_fresh_leF tg initial model (x 0) (hk 0) computation budget state
-        (hfresh 0) F fun out v hc => hF out 0 v hc) ?_
-      have hrest : ∀ v, ∑' out, Pr{let z ← (interp tg initial model computation budget
-            (state.store (x 0) v))}[z = out] * F out ≤
-          ((Fintype.card HashOutput : ℝ≥0∞) ^ n)⁻¹ * ∑ w : Fin n → HashOutput, ∑' out,
-            Pr{let z ← (interp tg initial model computation budget
-              (storeAll (Fin.tail x) w (state.store (x 0) v)))}[z = out] * F out := fun v =>
-        interp_presampleAll_leF computation budget F (Fin.tail x) hxt (fun i => hk i.succ)
-          (fun out i v' hc => hF out i.succ v' hc) _ fun i => by
-            show (state.store (x 0) v).cache (x i.succ) = none
-            rw [store_cache_ne state (x 0) _ (fun e => Fin.succ_ne_zero i (hx e))]
-            exact hfresh i.succ
-      calc (Fintype.card HashOutput : ℝ≥0∞)⁻¹ * ∑ v, ∑' out, Pr{let z ← (interp tg initial model
-              computation budget (state.store (x 0) v))}[z = out] * F out
-          ≤ (Fintype.card HashOutput : ℝ≥0∞)⁻¹ * ∑ v, (((Fintype.card HashOutput : ℝ≥0∞) ^ n)⁻¹ *
-              ∑ w : Fin n → HashOutput, ∑' out, Pr{let z ← (interp tg initial model computation budget
-                (storeAll (Fin.tail x) w (state.store (x 0) v)))}[z = out] * F out) := by
-            gcongr with v
-            exact hrest v
-        _ = ((Fintype.card HashOutput : ℝ≥0∞) ^ (n + 1))⁻¹ * ∑ v, ∑ w : Fin n → HashOutput,
-              ∑' out, Pr{let z ← (interp tg initial model computation budget
-                (storeAll x (Fin.cons v w) state))}[z = out] * F out := by
-            rw [← Finset.mul_sum, ← mul_assoc, pow_succ', ENNReal.mul_inv (Or.inr (by simp))
-              (Or.inl (ENNReal.natCast_ne_top _))]
-            rfl
-        _ = _ := by
-            refine congrArg (fun z : ℝ≥0∞ => ((Fintype.card HashOutput : ℝ≥0∞) ^ (n + 1))⁻¹ * z) ?_
-            rw [← Fintype.sum_prod_type']
-            exact Fintype.sum_equiv (Fin.consEquiv fun _ => HashOutput) _ _ fun _ => rfl
-
-/-- `interp_presample_new` with honest reads. -/
-theorem interp_presample_newF {α : Type} {n : ℕ} (x : Fin n → HashInput) (hx : Function.Injective x)
-    (hk : ∀ i, tg.kind (x i) = .none) (c : Fin n) (next : HashOutput → OracleComp CostSpecH α)
-    (budget : ℕ) (state : State) (hfresh : ∀ i, state.cache (x i) = none)
-    (F : Run HashInput Coordinate α × State → ℝ≥0∞)
-    (hF : ∀ out (i : Fin n) (v : HashOutput), out.2.cache (x i) = none →
-      F out ≤ F (out.1, out.2.store (x i) v)) :
-    ∑' v, Pr{let z ← ($ᵗ HashOutput : ProbComp HashOutput)}[z = v] *
-        ∑' out, Pr{let z ← interp tg initial model (next v) budget (state.store (x c) v)}[z = out] * F out ≤
-      ((Fintype.card HashOutput : ℝ≥0∞) ^ n)⁻¹ * ∑ u : Fin n → HashOutput,
-        ∑' out, Pr{let z ← interp tg initial model (next (u c)) budget (storeAll x u state)}[z = out] * F out := by
-  obtain ⟨mm, rfl⟩ : ∃ mm, n = mm + 1 := ⟨n - 1, by have := c.isLt; omega⟩
-  set σ : Equiv.Perm (Fin (mm + 1)) := Equiv.swap 0 c with hσ
-  set x' : Fin (mm + 1) → HashInput := x ∘ σ with hx'
-  have hx'inj : Function.Injective x' := hx.comp σ.injective
-  have hx'0 : x' 0 = x c := by simp [hx', hσ]
-  have hxt : Function.Injective (Fin.tail x') := fun a b e => Fin.succ_injective _ (hx'inj e)
-  have hrest : ∀ v, ∑' out, Pr{let z ← (interp tg initial model (next v) budget
-        (state.store (x c) v))}[z = out] * F out ≤
-      ((Fintype.card HashOutput : ℝ≥0∞) ^ mm)⁻¹ * ∑ w : Fin mm → HashOutput, ∑' out,
-        Pr{let z ← interp tg initial model (next v) budget (storeAll x' (Fin.cons v w) state)}[z = out] * F out := by
-    intro v
-    rw [← hx'0]
-    exact interp_presampleAll_leF tg initial model (next v) budget F (Fin.tail x') hxt
-      (fun i => hk _) (fun out i v' hc => hF out (σ i.succ) v' hc) _ fun i => by
-        show (state.store (x' 0) v).cache (x' i.succ) = none
-        rw [store_cache_ne state (x' 0) _ (fun e => Fin.succ_ne_zero i (hx'inj e))]
-        exact hfresh _
-  rw [tsum_uniform_eq]
-  calc (Fintype.card HashOutput : ℝ≥0∞)⁻¹ * ∑ v, ∑' out, Pr{let z ← (interp tg initial model (next v) budget
-          (state.store (x c) v))}[z = out] * F out
-      ≤ (Fintype.card HashOutput : ℝ≥0∞)⁻¹ * ∑ v, (((Fintype.card HashOutput : ℝ≥0∞) ^ mm)⁻¹ *
-          ∑ w : Fin mm → HashOutput, ∑' out, Pr{let z ← (interp tg initial model (next v) budget
-            (storeAll x' (Fin.cons v w) state))}[z = out] * F out) := by
-        gcongr with v
-        exact hrest v
-    _ = ((Fintype.card HashOutput : ℝ≥0∞) ^ (mm + 1))⁻¹ * ∑ v, ∑ w : Fin mm → HashOutput,
-          ∑' out, Pr{let z ← (interp tg initial model (next v) budget
-            (storeAll x' (Fin.cons v w) state))}[z = out] * F out := by
-        rw [← Finset.mul_sum, ← mul_assoc, pow_succ', ENNReal.mul_inv (Or.inr (by simp))
-          (Or.inl (ENNReal.natCast_ne_top _))]
-    _ = ((Fintype.card HashOutput : ℝ≥0∞) ^ (mm + 1))⁻¹ * ∑ u' : Fin (mm + 1) → HashOutput,
-          ∑' out, Pr{let z ← interp tg initial model (next (u' 0)) budget (storeAll x' u' state)}[z = out] * F out := by
-        refine congrArg (fun z : ℝ≥0∞ => ((Fintype.card HashOutput : ℝ≥0∞) ^ (mm + 1))⁻¹ * z) ?_
-        rw [← Fintype.sum_prod_type']
-        exact Fintype.sum_equiv (Fin.consEquiv fun _ => HashOutput) _ _ fun _ => rfl
-    _ = _ := by
-        refine congrArg (fun z : ℝ≥0∞ => ((Fintype.card HashOutput : ℝ≥0∞) ^ (mm + 1))⁻¹ * z) ?_
-        refine Fintype.sum_equiv (σ.arrowCongr (Equiv.refl HashOutput)) _ _ fun u' => ?_
-        have hu : (σ.arrowCongr (Equiv.refl HashOutput)) u' ∘ σ = u' := by
-          funext i
-          simp [Equiv.arrowCongr_apply, hσ, Equiv.swap_apply_self]
-        conv_lhs => rw [← hu]
-        rw [storeAll_perm x hx _ σ state]
-        congr 3
-
-end PresampleFamilyH
 
 /-! ### One ordinary query with honest reads -/
 
@@ -325,8 +211,8 @@ theorem new_pair_boundO {Cmax : ℕ} (hfair : FairS w Cmax Lmax) (hQ : Qtot ≤ 
         b0 * ((if Realized tg initial s then 0 else 1) +
           ∑' v, Pr{let z ← ($ᵗ HashOutput : ProbComp HashOutput)}[z = v] *
             expectedFlagged tg initial model (next v) (budget - 1) (s.store (pblk parameter data p c) v)) := by
-  set n := signatureLimit - L.length with hn
-  set ℓ := (livePairs L P).length with hℓ
+  set n := signatureLimit - L.length
+  set ℓ := (livePairs L P).length
   have hfresh : ∀ call, s.cache (pblk parameter data p call) = none := hP.first p hp0
   -- the final value only grows when a block of the pair is presampled
   have hFmono : ∀ (out : Run HashInput Coordinate HiddenBridge.Outcome × State) (i : DigestCall)
@@ -352,7 +238,7 @@ theorem new_pair_boundO {Cmax : ℕ} (hfair : FairS w Cmax Lmax) (hQ : Qtot ≤ 
       pairE (fun u => ∑' out, Pr{let z ← (interp tg initial model (next (u c)) (budget - 1)
         (withPair parameter data s p u))}[z = out] * finalValue parameter data tg initial R out) := by
     rw [pairE_eq_sum]
-    exact interp_presample_newF tg initial model (pblk parameter data p)
+    exact interp_presample_new tg initial model (pblk parameter data p)
       (pblk_call_injective parameter data p) hkind c next (budget - 1) s hfresh _ hFmono
   have hcount : pairE (fun u => expectedFlagged tg initial model (next (u c)) (budget - 1)
         (withPair parameter data s p u)) =
@@ -522,7 +408,7 @@ theorem goodOH_signH (hparse : ∀ p call, model.parse (pblk parameter data p ca
     GoodOH parameter data w b0 Fail Qtot Lmax tg initial model L (signCostSourceH parameter data m >>= next) := by
   intro budget s P Ms d R hprep hP hM hD hC
   have hsignEq := signCostSourceH_eq parameter data m
-  set ℓ := (livePairs L P).length with hℓ
+  set ℓ := (livePairs L P).length
   set cont : Run HashInput Coordinate (Option Signature) × State → ℝ≥0∞ := fun o1 =>
     o1.1.1.elim 0 fun r => expectedFlagged tg initial model (next r) (budget - traceCost o1.1.2.2.1) o1.2 with hcont
   set canonR : Run HashInput Coordinate (Option Signature) × State → ℝ≥0∞ := fun o1 =>
@@ -676,11 +562,7 @@ end InductionH
 end FORS.Security.ForsPotential
 end
 
-end
-
--- FORS/CoverPotential/StartValue.lean
-section
-
+/-! ## Start value -/
 @[expose] public section
 
 /-! The one-coin excess forecast of a new pair at the start of the run (`startExcessO`), which is
@@ -737,11 +619,7 @@ end TotalO
 end FORS.Security.ForsPotential
 end
 
-end
-
--- FORS/LargeBudget/WeightedPotential.lean
-section
-
+/-! ## Weighted potential -/
 @[expose] public section
 
 /-! The one-coin FORS potential of the scan signer weighted by the survival weight. The final value
@@ -758,7 +636,7 @@ variable [Params]
 
 open FORS.Base
 open Concrete HiddenGraph HiddenCost HiddenDebt GraphView Domination ForsPrice ForsSigner
-  FORS.Base.Domination FORS.LoopWalk
+  FORS.Base.Domination Common.LoopWalk FORS.LoopWalk
 
 attribute [local instance] Classical.propDecidable
 
@@ -793,9 +671,9 @@ theorem upper_scanW (hparse : ∀ ρ call, model.parse (GraphView.pblk parameter
         (X d + (Fintype.card Randomness : ℝ≥0∞)⁻¹ * ∑ start, walk (nextRand (data.steps m)) landing (stOf parameter data m s)
           (poolValue parameter data m s (fun ρ v => if excl (m, ρ) then 0 else X (d + {v}) - X d))
           (freshAvg Finset.univ (fun v => X (d + {v}) - X d)) 0 digestAttemptLimit start) := by
-  set gf : View → ℝ≥0∞ := fun v => X (d + {v}) - X d with hgf
-  set gp : Randomness → View → ℝ≥0∞ := fun ρ v => if excl (m, ρ) then 0 else X (d + {v}) - X d with hgp
-  set c := (Fintype.card Randomness : ℝ≥0∞)⁻¹ with hc
+  set gf : View → ℝ≥0∞ := fun v => X (d + {v}) - X d
+  set gp : Randomness → View → ℝ≥0∞ := fun ρ v => if excl (m, ρ) then 0 else X (d + {v}) - X d
+  set c := (Fintype.card Randomness : ℝ≥0∞)⁻¹
   have hscan : ∑' out, Pr{let x ← interp tg initial model (signCostSource parameter data m) budget s}[x = out] *
         (weight tg initial out.2 *
           (freshNewWeight parameter data m s gf out + outWeight parameter data m s 0 gp out)) ≤
@@ -926,9 +804,8 @@ theorem sign_expectW2 (hparse : ∀ p call, model.parse (pblk parameter data p c
     exact bot_le
   simp only [ite_eq_right hcase]
   have hcase' : ¬Realized tg initial s ∧ L.length < signatureLimit := by push Not at hcase; exact hcase
-  have hlen := hcase'.2
   rw [ite_eq_right (by rintro (h | h); exact hcase'.1 h; omega)]
-  set n := signatureLimit - (L.length + 1) with hn
+  set n := signatureLimit - (L.length + 1)
   have hn1 : signatureLimit - L.length = n + 1 := by omega
   rw [hn1]
   have hparse' : ∀ ρ call, model.parse (GraphView.pblk parameter data m ρ call) = none :=
@@ -1047,8 +924,8 @@ theorem new_pair_core (hw : w ≤ 1) (L : QueryLog SigningSpec)
         (addPair parameter P p u) (addMsg Ms p.1) L d (budget - 1)) ≤
       potO parameter data w b0 Fail tg initial Lmax s P Ms L d budget +
         b0 * (if Realized tg initial s then 0 else 1) := by
-  set n := signatureLimit - L.length with hn
-  set ℓ := (livePairs L P).length with hℓ
+  set n := signatureLimit - L.length
+  set ℓ := (livePairs L P).length
   -- the cap term keeps its mean
   have hlam : pairE (fun u => lam Lmax (livePairs L (addPair parameter P p u)).length (budget - 1)) ≤
       lam Lmax ℓ budget := by
@@ -1080,11 +957,7 @@ end GoodW
 end FORS.Security.ForsPotential
 end
 
-end
-
--- FORS/LargeBudget/WeightedPotentialH.lean
-section
-
+/-! ## Weighted potential h -/
 @[expose] public section
 
 /-! The weighted one-coin potential (`GoodW`) for programs over the honest-reading cost interface
@@ -1186,50 +1059,6 @@ theorem wflag_presample_eq (x : D) (hk : tg.kind x = .none) {α : Type}
                 ih r.1 (budget - sourceCost input) r.2]
       · simp only [mul_zero, tsum_zero]
 
-/-- Presampling one fresh untargeted input keeps the weighted payments. -/
-theorem wflag_presample_fresh_eq (x : D) (hk : tg.kind x = .none) {α : Type}
-    (computation : OracleComp (SourceCostSpec D R ι H) α) (budget : ℕ) (state : DebtState D R ι)
-    (hx : state.cache x = none) :
-    wflag tg initial model computation budget state =
-      (Fintype.card R : ℝ≥0∞)⁻¹ * ∑ v, wflag tg initial model computation budget (state.store x v) := by
-  rw [← wflag_presample_eq tg initial model x hk computation budget state, presample_fresh x state hx,
-    OracleComp.tsum_prEvent_map_mul, tsum_uniform_eq]
-
-/-- **Presampling an injective family of fresh untargeted inputs** keeps the weighted payments. -/
-theorem wflag_presampleAll_eq {α : Type} (computation : OracleComp (SourceCostSpec D R ι H) α) (budget : ℕ) :
-    ∀ {n : ℕ} (x : Fin n → D), Function.Injective x → (∀ i, tg.kind (x i) = .none) →
-      ∀ state : DebtState D R ι, (∀ i, state.cache (x i) = none) →
-        wflag tg initial model computation budget state =
-          ((Fintype.card R : ℝ≥0∞) ^ n)⁻¹ * ∑ u : Fin n → R,
-            wflag tg initial model computation budget (storeAll x u state)
-  | 0, x, _, _, state, _ => by
-      simp only [pow_zero, inv_one, one_mul]
-      rw [Fintype.sum_unique]
-      rfl
-  | n + 1, x, hx, hk, state, hfresh => by
-      have hxt : Function.Injective (Fin.tail x) := fun a b e => Fin.succ_injective _ (hx e)
-      rw [wflag_presample_fresh_eq tg initial model (x 0) (hk 0) computation budget state (hfresh 0)]
-      have hrest : ∀ v, wflag tg initial model computation budget (state.store (x 0) v) =
-          ((Fintype.card R : ℝ≥0∞) ^ n)⁻¹ * ∑ w : Fin n → R,
-            wflag tg initial model computation budget (storeAll (Fin.tail x) w (state.store (x 0) v)) := fun v =>
-        wflag_presampleAll_eq computation budget (Fin.tail x) hxt (fun i => hk i.succ) _ fun i => by
-          show (state.store (x 0) v).cache (x i.succ) = none
-          rw [store_cache_ne state (x 0) _ (fun e => Fin.succ_ne_zero i (hx e))]
-          exact hfresh i.succ
-      calc (Fintype.card R : ℝ≥0∞)⁻¹ * ∑ v, wflag tg initial model computation budget (state.store (x 0) v)
-          = (Fintype.card R : ℝ≥0∞)⁻¹ * ∑ v, (((Fintype.card R : ℝ≥0∞) ^ n)⁻¹ * ∑ w : Fin n → R,
-              wflag tg initial model computation budget (storeAll (Fin.tail x) w (state.store (x 0) v))) :=
-            congrArg (fun A => (Fintype.card R : ℝ≥0∞)⁻¹ * A) (Finset.sum_congr rfl fun v _ => hrest v)
-        _ = ((Fintype.card R : ℝ≥0∞) ^ (n + 1))⁻¹ * ∑ v, ∑ w : Fin n → R,
-              wflag tg initial model computation budget (storeAll x (Fin.cons v w) state) := by
-            rw [← Finset.mul_sum, ← mul_assoc, pow_succ', ENNReal.mul_inv (Or.inr (by simp))
-              (Or.inl (ENNReal.natCast_ne_top _))]
-            rfl
-        _ = _ := by
-            congr 1
-            rw [← Fintype.sum_prod_type']
-            exact Fintype.sum_equiv (Fin.consEquiv fun _ => R) _ _ fun p => rfl
-
 /-- **A query of one input of a fresh family**, for the weighted payments: the uniform answer at
 input `c` followed by the run pays the same as the run after storing uniform answers at the whole
 family. -/
@@ -1239,48 +1068,9 @@ theorem wflag_presample_new_eq {α : Type} {n : ℕ} (x : Fin n → D) (hx : Fun
     ∑' v, Pr{let z ← ($ᵗ R : ProbComp R)}[z = v] *
         wflag tg initial model (next v) budget (state.store (x c) v) =
       ((Fintype.card R : ℝ≥0∞) ^ n)⁻¹ * ∑ u : Fin n → R,
-        wflag tg initial model (next (u c)) budget (storeAll x u state) := by
-  obtain ⟨m, rfl⟩ : ∃ m, n = m + 1 := ⟨n - 1, by have := c.isLt; omega⟩
-  set σ : Equiv.Perm (Fin (m + 1)) := Equiv.swap 0 c with hσ
-  set x' : Fin (m + 1) → D := x ∘ σ with hx'
-  have hx'inj : Function.Injective x' := hx.comp σ.injective
-  have hx'0 : x' 0 = x c := by simp [hx', hσ]
-  have hxt : Function.Injective (Fin.tail x') := fun a b e => Fin.succ_injective _ (hx'inj e)
-  have hrest : ∀ v, wflag tg initial model (next v) budget (state.store (x c) v) =
-      ((Fintype.card R : ℝ≥0∞) ^ m)⁻¹ * ∑ w : Fin m → R,
-        wflag tg initial model (next v) budget (storeAll x' (Fin.cons v w) state) := by
-    intro v
-    rw [← hx'0]
-    exact wflag_presampleAll_eq tg initial model (next v) budget (Fin.tail x') hxt (fun i => hk _) _
-      fun i => by
-        show (state.store (x' 0) v).cache (x' i.succ) = none
-        rw [store_cache_ne state (x' 0) _ (fun e => Fin.succ_ne_zero i (hx'inj e))]
-        exact hfresh _
-  rw [tsum_uniform_eq]
-  calc (Fintype.card R : ℝ≥0∞)⁻¹ * ∑ v, wflag tg initial model (next v) budget (state.store (x c) v)
-      = (Fintype.card R : ℝ≥0∞)⁻¹ * ∑ v, (((Fintype.card R : ℝ≥0∞) ^ m)⁻¹ * ∑ w : Fin m → R,
-          wflag tg initial model (next v) budget (storeAll x' (Fin.cons v w) state)) :=
-        congrArg (fun A => (Fintype.card R : ℝ≥0∞)⁻¹ * A) (Finset.sum_congr rfl fun v _ => hrest v)
-    _ = ((Fintype.card R : ℝ≥0∞) ^ (m + 1))⁻¹ * ∑ u' : Fin (m + 1) → R,
-          wflag tg initial model (next (u' 0)) budget (storeAll x' u' state) := by
-        rw [← Finset.mul_sum, ← mul_assoc, pow_succ', ENNReal.mul_inv (Or.inr (by simp))
-          (Or.inl (ENNReal.natCast_ne_top _))]
-        congr 1
-        rw [← Fintype.sum_prod_type']
-        exact Fintype.sum_equiv (Fin.consEquiv fun _ => R) _ _ fun p => rfl
-    _ = _ := by
-        congr 1
-        refine Fintype.sum_equiv (σ.arrowCongr (Equiv.refl R)) _ _ fun u' => ?_
-        have hu : (σ.arrowCongr (Equiv.refl R)) u' ∘ σ = u' := by
-          funext i
-          simp [Equiv.arrowCongr_apply, hσ, Equiv.swap_apply_self]
-        have hc0 : ((σ.arrowCongr (Equiv.refl R)) u') c = u' 0 := by
-          conv_rhs => rw [← hu]
-          simp [hσ, Equiv.swap_apply_left]
-        have hstore : storeAll x' u' state = storeAll x ((σ.arrowCongr (Equiv.refl R)) u') state := by
-          conv_lhs => rw [hx', ← hu]
-          exact storeAll_perm x hx _ σ state
-        rw [hc0, hstore]
+        wflag tg initial model (next (u c)) budget (storeAll x u state) :=
+  presample_new_mean tg (fun v s => wflag tg initial model (next v) budget s)
+    (fun v y hky s => wflag_presample_eq tg initial model y hky (next v) budget s) x hx hk c state hfresh
 
 end FORS.Security.HiddenDebt
 
@@ -1290,7 +1080,7 @@ variable [Params]
 
 open FORS.Base
 open Concrete HiddenGraph HiddenCost HiddenDebt GraphView Domination ForsPrice ForsSigner
-  FORS.Base.Domination FORS.LoopWalk
+  FORS.Base.Domination Common.LoopWalk FORS.LoopWalk
 
 attribute [local instance] Classical.propDecidable
 
@@ -1385,7 +1175,7 @@ theorem presample_finalW_le (next : HashOutput → OracleComp CostSpecH HiddenBr
         (withPair parameter data s p u))}[z = out] *
           (weight tg initial out.2 * finalValue parameter data tg initial R out)) := by
   rw [pairE_eq_sum]
-  refine interp_presample_newF tg initial model (pblk parameter data p)
+  refine interp_presample_new tg initial model (pblk parameter data p)
     (pblk_call_injective parameter data p) hkind c next budget s hfresh _ fun out i v hc => ?_
   rw [weight_store_untargetedW tg initial out.2 _ v (hkind i)]
   refine mul_le_mul_right ?_ _
@@ -1449,7 +1239,7 @@ theorem new_pair_boundW {Cmax : ℕ} (hfair : FairS w Cmax Lmax) (hQ : Qtot ≤ 
         b0 * (weight tg initial s +
           ∑' v, Pr{let z ← ($ᵗ HashOutput : ProbComp HashOutput)}[z = v] *
             wflag tg initial model (next v) (budget - 1) (s.store (pblk parameter data p c) v)) := by
-  set ℓ := (livePairs L P).length with hℓ
+  set ℓ := (livePairs L P).length
   have hfresh : ∀ call, s.cache (pblk parameter data p call) = none := hP.first p hp0
   have hwall : ∀ u : DigestCall → HashOutput,
       weight tg initial (withPair parameter data s p u) = weight tg initial s := fun u =>
@@ -1621,7 +1411,7 @@ theorem goodWH_signH (hparse : ∀ p call, model.parse (pblk parameter data p ca
     GoodW parameter data w b0 Fail Qtot Lmax tg initial model L (signCostSourceH parameter data m >>= next) := by
   intro budget s P Ms d R hprep hP hM hD hC
   have hsignEq := signCostSourceH_eq parameter data m
-  set ℓ := (livePairs L P).length with hℓ
+  set ℓ := (livePairs L P).length
   set cont : Run HashInput Coordinate (Option Signature) × State → ℝ≥0∞ := fun o1 =>
     o1.1.1.elim 0 fun r => wflag tg initial model (next r) (budget - traceCost o1.1.2.2.1) o1.2 with hcont
   set canonR : Run HashInput Coordinate (Option Signature) × State → ℝ≥0∞ := fun o1 =>
@@ -1766,11 +1556,7 @@ end GoodW
 end FORS.Security.ForsPotential
 end
 
-end
-
--- FORS/LazyRun/Expose.lean
-section
-
+/-! ## Expose -/
 @[expose] public section
 
 /-! Exposing chain values at the start. The stopped experiment may start from any knowledge that
@@ -1892,11 +1678,7 @@ theorem mem_aboveList {parameter : PublicParameter} {results : OtsKey → Option
 end FORS.Security.HiddenBridge
 end
 
-end
-
--- FORS/Classification/RefinedEvents.lean
-section
-
+/-! ## Refined events -/
 @[expose] public section
 
 /-! Events of the refined classification for small budgets. A cached answer that hits its target
@@ -2036,11 +1818,7 @@ def badA (parameterOutput : HashOutput) (fixed : HiddenGraph.Table) (highs : Coo
 end FORS.Security.HiddenBridge
 end
 
-end
-
--- FORS/SmallBudget/Linear/Potential.lean
-section
-
+/-! ## Potential -/
 @[expose] public section
 
 /-! A linear potential on the interpreted comparison for small budgets. Guesses and first-order
@@ -2911,11 +2689,7 @@ end Ctx
 end FORS.Security.PotentialA
 end
 
-end
-
--- FORS/SmallBudget/Linear/FreshAnswer.lean
-section
-
+/-! ## Fresh answer -/
 @[expose] public section
 
 /-! One fresh answer and the linear potential, input class by input class: an input of no WOTS
@@ -2998,7 +2772,7 @@ theorem meanD_cwNew (s : St) (f : FIn) (C : ℝ≥0∞) : meanD (fun t => cwNew 
       rw [meanD_ite_eq w (fun t => w = t) (fun t => eq_comm)]
 
 theorem cw_of_not_fe {s : St} {f : FIn} (h : ¬K.FE s f) : K.cw s f = 0 := by
-  have h1 : ¬K.FC s f := fun ⟨u, w, hu, _⟩ => h ⟨u, hu⟩
+  have h1 : ¬K.FC s f := fun ⟨u, _, hu, _⟩ => h ⟨u, hu⟩
   have h2 : ¬K.Lat s f := fun hl => h hl.1
   simp only [cw, h1, h2, ite_false]
 
@@ -3019,7 +2793,7 @@ theorem step_other (y : ℕ) {s : St} {x : HashInput} (hx : s.cache x = none) (h
     · rw [ite_eq_left h1]
       split_ifs <;> simp
     · rw [ite_eq_right h1, ite_eq_right (fun h => h1 h.2)]
-  · set s' := s.store x u with hs'
+  · set s' := s.store x u
     have hsame : ∀ l, Retained K.p l → K.SameLeaf s s' l := fun l hl =>
       K.sameLeaf_store u hx hi l (hAB l hl).1 (hAB l hl).2 (fun msg ctr hlen => hE l msg ctr hl hlen)
     obtain ⟨hW, hA, hC⟩ := K.wots_of_allSame hsame
@@ -3101,7 +2875,7 @@ theorem step_fleaf (y : ℕ) {s : St} {x : HashInput} (hx : s.cache x = none) (h
             have hne : ¬(some w = some t) := fun e => hw (Option.some.inj e).symm
             simp only [h1, h2, ite_false, reduceCtorEq, hne]
     have hcw0 : K.cw s f = 0 := K.cw_of_not_fe hnotFE
-    set N := cwNew s f t with hN
+    set N := cwNew s f t
     -- the three FORS sums
     have hng : K.ng s' = K.ng s + (if Recd s f then 0 else N) := by
       unfold ng
@@ -3241,8 +3015,8 @@ theorem step_A (hρ : K.ρ ≤ 2) (y : ℕ) {s : St} {x : HashInput} (hx : s.cac
     by_cases hb : K.Bad s
     · simp [hb]
     · simp [hb]
-  · set s' := s.store x u with hs'
-    set t := truncateHash u with ht
+  · set s' := s.store x u
+    set t := truncateHash u
     have hnotB : ∀ l' i' v', ¬K.IsB l' i' v' x := fun l' i' v' hB => isA_not_isB hA hB
     have hnotE : ∀ (l' : OtsKey) msg ctr, x ≠ Wots.encodingInput K.p l'.1 l'.2.1 l'.2.2 msg ctr :=
       fun l' msg ctr => isA_ne_enc hA l' msg ctr
@@ -3322,7 +3096,7 @@ theorem step_enc (hρ : K.ρ ≤ 2) (y : ℕ) {s : St} {x : HashInput} (hx : s.c
     ∑' r, Pr{let y ← readOutside x s}[y = r] * K.pot y r.2 ≤ K.pot y s + (ν * K.kindUnit x +
       ν * (if K.Bad s then 0 else 63 * ∑ i, (if (K.ContactB s l i).Nonempty then (1 : ℝ≥0∞) else 0)) +
       ν * (((y : ℝ≥0∞) * ν) * (if K.Armed s then 0 else 4032 * ENNReal.ofReal (2 - K.ρ)))) := by
-  set PI := ∑ c : Coordinate, if K.tg.kind x = .hidden c ∧ s.known c = none then ν else 0 with hPI
+  set PI := ∑ c : Coordinate, if K.tg.kind x = .hidden c ∧ s.known c = none then ν else 0
   have h := K.mean_store y hx 0 (fun t => ((if ¬K.Bad s ∧ Fatal (K.tg.kind x) s.known t then 1 else 0) + PI) +
       (if K.Bad s then 0 else ∑ i, if (K.ContactB s l i).Nonempty ∧ t ∈ K.markSet l i then 1 else 0) +
       ((y : ℝ≥0∞) * ν) * (if ¬K.Armed s ∧ t ∈ K.markAll l then ENNReal.ofReal (2 - K.ρ) else 0))
@@ -3357,8 +3131,8 @@ theorem step_enc (hρ : K.ρ ≤ 2) (y : ℕ) {s : St} {x : HashInput} (hx : s.c
       · simp only [ha, ite_false, not_false_eq_true, true_and]
         refine (meanD_ite_le _ (K.markAll l) (fun t ht => ht) _).trans ?_
         exact mul_le_mul_of_nonneg_left (mul_le_mul_of_nonneg_right (K.markAll_card l) bot_le) bot_le
-  · set s' := s.store x u with hs'
-    set t := truncateHash u with ht
+  · set s' := s.store x u
+    set t := truncateHash u
     have hnotA : ∀ l' i', ¬K.IsA l' i' x := fun l' i' hA => isA_ne_enc hA l msg ctr hxE
     have hnotB : ∀ l' i' v, ¬K.IsB l' i' v x := fun l' i' v hB => isB_ne_enc hB l msg ctr hxE
     have hnotF : ∀ f : FIn, x ≠ f.input K.p := fun _ he =>
@@ -3455,8 +3229,8 @@ theorem step_B (hρ : K.ρ ≤ 2) (y : ℕ) {s : St} {x : HashInput} (hx : s.cac
     (fun t => if t = K.front l i then c else 0) (fun u => ?_)
   · refine h.trans (le_of_eq ?_)
     rw [meanD_ite_eq _ (fun t => t = K.front l i) (fun t => Iff.rfl)]
-  · set s' := s.store x u with hs'
-    set t := truncateHash u with ht
+  · set s' := s.store x u
+    set t := truncateHash u
     have hnotA : ∀ l' i', ¬K.IsA l' i' x := fun l' i' hA => isA_not_isB hA hB
     have hnotE : ∀ (l' : OtsKey) msg ctr, x ≠ Wots.encodingInput K.p l'.1 l'.2.1 l'.2.2 msg ctr :=
       fun l' msg ctr => isB_ne_enc hB l' msg ctr
@@ -3608,11 +3382,7 @@ end Ctx
 end FORS.Security.PotentialA
 end
 
-end
-
--- FORS/SmallBudget/Linear/Invariant.lean
-section
-
+/-! ## Invariant -/
 @[expose] public section
 
 /-! The invariant of the linear potential, the steps that do not store a fresh answer (reveals,
@@ -3863,7 +3633,7 @@ theorem mean_cw (s : St) (c : Coordinate) (hc : s.known c = none) (f : FIn) :
         have h2 : ¬K.Lat s f := fun hl => hfe hl.1
         simp only [cw, hFC, h2, ite_false]
       have h0' : ∀ v, K.cw (s.expose c v) f = 0 := fun v => by
-        have h1 : ¬K.FC (s.expose c v) f := fun ⟨u, w, hu, _⟩ => hfe ⟨u, hu⟩
+        have h1 : ¬K.FC (s.expose c v) f := fun ⟨u, _, hu, _⟩ => hfe ⟨u, hu⟩
         simp only [cw, h1, hLat' v, ite_false]
       simp only [h0, h0', mul_zero, Finset.sum_const_zero]
   · simp only [K.cw_expose_ne s c _ f hf]
@@ -3973,7 +3743,7 @@ theorem pot_expose_mean (y : ℕ) (s : St) (c : Coordinate) (hc : s.known c = no
   have hpend : ∑ v : Digest, ν * K.pend (s.expose c v) + E = K.pend s := by
     calc ∑ v : Digest, ν * K.pend (s.expose c v) + E = ∑ v : Digest, ν * (K.pend (s.expose c v) + E) := by
           rw [Finset.sum_congr rfl fun v _ => mul_add ν _ E, Finset.sum_add_distrib, hconst]
-      _ = ∑ v : Digest, ν * K.pend s := Finset.sum_congr rfl fun v _ => by rw [hP v]
+      _ = ∑ _ : Digest, ν * K.pend s := Finset.sum_congr rfl fun v _ => by rw [hP v]
       _ = _ := hconst _
   have hdone : ∑ v : Digest, ν * (K.done s + if v ∈ debts K.tg K.initial s c then 1 else 0) = K.done s + E := by
     rw [Finset.sum_congr rfl fun v _ => mul_add ν _ _, Finset.sum_add_distrib, hconst, hind]
@@ -4080,11 +3850,7 @@ end Ctx
 end FORS.Security.PotentialA
 end
 
-end
-
--- FORS/SmallBudget/Linear/Rate.lean
-section
-
+/-! ## Rate -/
 @[expose] public section
 
 /-! The rate pays every fresh answer: for each input class, the expected increase of the
@@ -4407,11 +4173,7 @@ end Ctx
 end FORS.Security.PotentialA
 end
 
-end
-
--- FORS/SmallBudget/Linear/Step.lean
-section
-
+/-! ## Step -/
 @[expose] public section
 
 /-! One step of the cost-level comparison against the linear potential: every input class of a
@@ -4617,6 +4379,4 @@ theorem guess_cached {xr : ℝ} (hN : Numeric K.ρ xr) (y' : ℕ) {s : St} (hinv
 end Ctx
 
 end FORS.Security.PotentialA
-end
-
 end

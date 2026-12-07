@@ -8,12 +8,15 @@
 module
 
 public import LeanVM.Guest.B1.VerifySub.C.Body
-public import LeanVM.Guest.B1.VerifySub.H.Outs
-public import LeanVM.Guest.B1.VerifySub.H.Own
 public import LeanVM.Guest.B1.VerifySub.H.Lin
-public import LeanVM.Guest.B1.VerifySub.H.KFacts
-public import LeanVM.Guest.B1.VerifySub.H.KidsB
-public import LeanVM.Guest.B1.VerifySub.H.Sig
+import LeanVM.Guest.B1.VerifySub.H.KFacts
+import LeanVM.Guest.B1.VerifySub.H.KidsB
+import LeanVM.Guest.B1.VerifySub.H.Sig
+public import LeanVM.Guest.B1.VerifySub.H.Kids
+import LeanVM.Guest.B1.VerifySub.H.Keccak
+import LeanVM.Guest.B1.VerifySub.H.Vt
+import LeanVM.Guest.B1.VerifySub.H.Runs
+import LeanVM.Guest.B1.VerifySub.Mid
 
 /-!
 # The honest valuation's data
@@ -25,6 +28,14 @@ at `outE`) and the callees' results `outs` (`VsOuts`) in memory, the oracle `vsW
 buffers' honest words and the callees' powers of `g`.
 -/
 
+/-!
+# The callees' results
+
+`VsOuts S bs sqE outs`: the fourteen callees' results, read from `S.kids`' `Out`s; `verify_tables`'
+at the GKR leaves `verify_bus_gkr` returned. `vs_outs`: callees whose results satisfy their `Out`s
+(`OutsOk`) have these.
+-/
+
 namespace LeanVM.Guest.B1.VerifySub
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.B1
@@ -32,6 +43,64 @@ open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.P
 open LeanVM.Node LeanVM.Guest.Memory
 
 @[expose] public section
+
+/-- **The callees' results.** -/
+structure VsOuts {bytecode : List K} {iv : Digest256} {c : Child} (S : ChildSegs bytecode iv c)
+    (bs : List ℕ) (sqE : ℕ) (outs : List (List E × Main.Layout)) : Prop where
+  len : outs.length = 14
+  o0 : (outs.getD 0 ([], [])).1 = [gen ^ S.rate]
+  o1 : (outs.getD 1 ([], [])).1 = [gen ^ S.logMem]
+  o2 : (outs.getD 2 ([], [])).1 = [gen ^ max 0 (log2Ceil S.pushT)]
+  o3 : Tables.cpOut S.logMem S.hs (outs.getD 3 ([], [])).1 (outs.getD 3 ([], [])).2
+  o4 : (outs.getD 4 ([], [])).1 = [gen ^ max 16 (log2Ceil (Tables.stackTotal S.kappas))]
+  o5 : (outs.getD 5 ([], [])).1 = S.sZ.cap
+  o6 : (outs.getD 6 ([], [])).1 = [cellsOfState S.busSt false 0, cellsOfState S.busSt false 1] ++
+    capOf S.busSt ++ [ptr (vb bs 1) * gen ^ 11 * gen ^ 2]
+  o7 : (outs.getD 7 ([], [])).1 = [0]
+  o8 : Tables.VbgOut S.s4.cap (ptr (ChildSegs.cG bs) * gen ^ S.xsG.length) S.rG.2.2
+    (outs.getD 8 ([], [])).1 (outs.getD 8 ([], [])).2
+  o9 : (outs.getD 9 ([], [])).1 = S.H.retsH (S.vtB bs sqE (S.leavesB (outs.take 9)))
+  o10 : (outs.getD 10 ([], [])).1 =
+    capOf S.s6.perm ++ [ptr (S.cK bs) * gen ^ S.xsK.length, S.kOut.value]
+  o11 : (outs.getD 11 ([], [])).1 =
+    [ringTarget S.kc.2.2 (S.rchs.take ringMapWidth) (S.rchs.drop ringMapWidth)]
+  o12 : vsOsOut S.μs S.w (outs.getD 12 ([], [])).1 (outs.getD 12 ([], [])).2
+  o13 : (outs.getD 13 ([], [])).1 = []
+  term : S.termOk (outs.take 13)
+
+theorem take_getD {α : Type} (l : List α) (d : α) {m n : ℕ} (h : m < n) :
+    (l.take n).getD m d = l.getD m d := by
+  simp [List.getD_eq_getElem?_getD, h]
+
+theorem vs_outs {bytecode : List K} {iv : Digest256} {c : Child} (S : ChildSegs bytecode iv c)
+    (bs : List ℕ) (sqE : ℕ) (outs : List (List E × Main.Layout)) (hl : outs.length = 14)
+    (ho : OutsOk (kidsAt (S.kids bs sqE) [] outs) outs) : VsOuts S bs sqE outs := by
+  have h := fun m (hm : m < 13) ↦ outsOk_at ho m (by rw [S.kids_length]; omega) (by omega)
+  have r : ∀ {a b : List E} {L : Main.Layout}, Returns a b L → b = a := fun h ↦ h.1
+  have h3 := h 3 (by norm_num) rfl
+  have h12 := h 12 (by norm_num) rfl
+  have hterm : S.termOk (outs.take 13) := by
+    refine ⟨?_, ?_⟩
+    · show Tables.cpOut S.logMem S.hs ((outs.take 13).getD 3 ([], [])).1
+        ((outs.take 13).getD 3 ([], [])).2
+      rw [take_getD _ _ (by norm_num)]; exact h3
+    · show vsOsOut S.μs S.w ((outs.take 13).getD 12 ([], [])).1
+        ((outs.take 13).getD 12 ([], [])).2
+      rw [take_getD _ _ (by norm_num)]; exact h12
+  have h13 := outsOk_at ho 13 (by rw [S.kids_length]; omega) (by omega)
+    (@decide_eq_true _ (Classical.propDecidable _) hterm)
+  refine ⟨hl, ?_, ?_, ?_, h3, ?_, ?_, ?_, ?_, h 8 (by norm_num) rfl, ?_, ?_, ?_, h12, ?_, hterm⟩
+  · exact r (h 0 (by norm_num) rfl)
+  · exact r (h 1 (by norm_num) rfl)
+  · exact r (h 2 (by norm_num) rfl)
+  · exact r (h 4 (by norm_num) rfl)
+  · exact r (h 5 (by norm_num) rfl)
+  · exact r (h 6 (by norm_num) rfl)
+  · exact r (h 7 (by norm_num) rfl)
+  · exact r (h 9 (by norm_num) rfl)
+  · exact r (h 10 (by norm_num) rfl)
+  · exact r (h 11 (by norm_num) rfl)
+  · exact r h13
 
 /-- `verify_sub`'s arguments: the statement's and the IV's digests, the exponent tables'
 pointer, the deferred claim's. -/
@@ -68,11 +137,11 @@ theorem hs_length : S.hs.length = 6 := heights_length6 S.rowsN S.hrowsL
 
 /-- The stream buffer's first words: the sizes, the root's two, the out-of-domain nonce. -/
 theorem stream_words (hbl : bytecode.length = 2 ^ 23) :
-    (vsStreamW c.proof.stream).take 8 = sizeWords S.logMem S.rowsN S.rate ∧
-      (vsStreamW c.proof.stream).getD 0 0 = eOfNat S.logMem ∧
-      (vsStreamW c.proof.stream).getD 7 0 = eOfNat S.rate ∧
-      (vsStreamW c.proof.stream).getD 8 0 = S.x0 ∧ (vsStreamW c.proof.stream).getD 9 0 = S.x1 ∧
-      (vsStreamW c.proof.stream).getD 10 0 = S.oodN := by
+    (vsStreamW (Coverage.childStream bytecode iv c)).take 8 = sizeWords S.logMem S.rowsN S.rate ∧
+      (vsStreamW (Coverage.childStream bytecode iv c)).getD 0 0 = eOfNat S.logMem ∧
+      (vsStreamW (Coverage.childStream bytecode iv c)).getD 7 0 = eOfNat S.rate ∧
+      (vsStreamW (Coverage.childStream bytecode iv c)).getD 8 0 = S.x0 ∧ (vsStreamW (Coverage.childStream bytecode iv c)).getD 9 0 = S.x1 ∧
+      (vsStreamW (Coverage.childStream bytecode iv c)).getD 10 0 = S.oodN := by
   obtain ⟨a, b, c', d, e, f, hr⟩ : ∃ a b c d e f, S.rowsN = [a, b, c, d, e, f] := by
     have := S.hrowsL
     match h : S.rowsN, this with
@@ -82,7 +151,7 @@ theorem stream_words (hbl : bytecode.length = 2 ^ 23) :
 
 /-- The stream buffer's words at offsets `1 .. 6`: the row counts. -/
 theorem stream_rows (hbl : bytecode.length = 2 ^ 23) {i : ℕ} (hi : i < 6) :
-    (vsStreamW c.proof.stream).getD (i + 1) 0 = (S.rowsN.map eOfNat).getD i 0 := by
+    (vsStreamW (Coverage.childStream bytecode iv c)).getD (i + 1) 0 = (S.rowsN.map eOfNat).getD i 0 := by
   rw [S.stream_eq hbl]
   simp only [sizeWords, List.append_assoc, List.cons_append, List.getD_cons_succ]
   rw [List.getD_append _ _ _ _ (by simp [S.hrowsL]; omega)]
@@ -93,6 +162,27 @@ theorem μs_eq (hbl : bytecode.length = 2 ^ 23) :
   show S.layout.stackLog = _
   rw [S.hlayout, stackLog_eq hbl]
   rfl
+
+/-- The placed words fill more than half the stack, and no more than it. -/
+theorem placed_bounds (hbl : bytecode.length = 2 ^ 23) :
+    2 ^ (S.μs - 1) < Tables.stackTotal S.kappas ∧ Tables.stackTotal S.kappas ≤ 2 ^ S.μs := by
+  have hμ := S.μs_eq hbl
+  have h20 : 20 ≤ S.μs := S.hmu20
+  have hlog : log2Ceil (Tables.stackTotal S.kappas) = S.μs := by
+    rcases le_total 16 (log2Ceil (Tables.stackTotal S.kappas)) with h | h
+    · rw [hμ, max_eq_right h]
+    · rw [max_eq_left h] at hμ; omega
+  refine ⟨?_, log2Ceil_le_iff.mp hlog.le⟩
+  by_contra hn
+  have := log2Ceil_le_iff.mpr (not_lt.mp hn)
+  omega
+
+/-- The stack's committed lanes: those its placed words fill. -/
+theorem stackLanes_placed (hbl : bytecode.length = 2 ^ 23) :
+    S.layout.stackLanes = committedLanes (Tables.stackTotal S.kappas) S.μs := by
+  show _ = committedLanes _ S.layout.stackLog
+  rw [S.hlayout]
+  exact stackLanes_eq hbl _ _
 
 /-- `kappa_base`'s words as powers of `g`. -/
 theorem kb_pow (hbl : bytecode.length = 2 ^ 23) {s : ℕ} (hs : s < 8) :
@@ -129,10 +219,10 @@ theorem vs_sig {bytecode : List K} (hbl : bytecode.length = 2 ^ 23) {iv : Digest
       (vsRetVars.getD j []).getD k 0 = a → w a = (outs.getD j ([], [])).1.getD k 0 :=
     fun hj hk ha ↦ vsW_r hj hk ha
   -- the stream
-  have hS : ReadsAt rd (w 25) (vsStreamW c.proof.stream) := by
+  have hS : ReadsAt rd (w 25) (vsStreamW (Coverage.childStream bytecode iv c)) := by
     rw [wa (i := 1) (a := 25) (by norm_num) rfl]; exact own 1 (by norm_num)
-  have hSl := vs_streamW_length c.proof.stream
-  have hSl' : 8192 ≤ (vsStreamW c.proof.stream).length := hSl
+  have hSl := vs_streamW_length (Coverage.childStream bytecode iv c)
+  have hSl' : 8192 ≤ (vsStreamW (Coverage.childStream bytecode iv c)).length := hSl
   -- the sizes
   have h64 : w 64 = gen ^ S.rate := by
     rw [wr (j := 0) (k := 0) (a := 64) (by norm_num) (by decide) rfl, O.o0]; rfl
@@ -214,7 +304,7 @@ theorem vs_sig {bytecode : List K} (hbl : bytecode.length = 2 ^ 23) {iv : Digest
     simp only [capOf, List.cons_append, List.nil_append, List.getD_cons_succ, List.getD_cons_zero]
     have h := S.sub_stream b (P := sizeWords S.logMem S.rowsN S.rate ++ [S.x0, S.x1] ++
       [S.oodN, S.oodV] ++ [S.busN] ++ S.xsG ++ S.xsT ++ S.xsK) (X := [S.ringN])
-      (R := S.xsW ++ streamPad c.proof.stream) (by rw [S.stream_eq hbl, streamPad]; simp)
+      (R := S.xsW ++ streamPad (Coverage.childStream bytecode iv c)) (by rw [S.stream_eq hbl, streamPad]; simp)
     have hr := subOf_memL hB h 0 (by simp)
     simp only [List.length_append, S.sizeWords_length, List.length_cons, List.length_nil] at hr
     rw [show vb bs 1 + (8 + 2 + 2 + 1 + S.xsG.length + S.xsT.length + S.xsK.length) =
@@ -244,16 +334,16 @@ theorem vs_sig {bytecode : List K} (hbl : bytecode.length = 2 ^ 23) {iv : Digest
   obtain ⟨-, -, -, -, hzl, -⟩ := S.gkr_inv hbl
   -- the inlined grinds' words
   have hl : (vsArgs iv c sqE outE).length = 6 := rfl
-  have hws : ∀ k < 11, LoadHolds rd (w 25) k ((vsStreamW c.proof.stream).getD k 0) :=
+  have hws : ∀ k < 11, LoadHolds rd (w 25) k ((vsStreamW (Coverage.childStream bytecode iv c)).getD k 0) :=
     fun k hk ↦ vs_rdg hS (by omega)
   obtain ⟨st8, -, -, st8', st9, st10⟩ := S.stream_words hbl
-  have hroot := vs_rootFs (rd := rd) (w := w) hl (ws := vsStreamW c.proof.stream) (by omega)
+  have hroot := vs_rootFs (rd := rd) (w := w) hl (ws := vsStreamW (Coverage.childStream bytecode iv c)) (by omega)
     (fun k hk ↦ hws k (by omega))
   rw [vs_seedCap (rd := rd) (w := w) hl (iv := iv) (pi := statementDigest iv c.statement)
     rfl rfl rfl rfl, st8, st8', st9, show (⟨capOf (keccakF1600 (seedInput iv (statementDigest iv
     c.statement))), []⟩ : Fs) = seedFs iv (statementDigest iv c.statement) from rfl,
     ← S.sR_eq] at hroot
-  have hOod : vsOodSt rd w (vsArgs iv c sqE outE) ((vsStreamW c.proof.stream).getD 10 0) =
+  have hOod : vsOodSt rd w (vsArgs iv c sqE outE) ((vsStreamW (Coverage.childStream bytecode iv c)).getD 10 0) =
       S.oodSt := by
     rw [vsOodSt, ← hroot, st10]; rfl
   have hMap : vsMapSt (vsKCap w) S.ringN = S.ringSt := by rw [hK, S.ringSt_eq hbl]; rfl
@@ -262,7 +352,7 @@ theorem vs_sig {bytecode : List K} (hbl : bytecode.length = 2 ^ 23) {iv : Digest
     κ := κ
     hκ := hκ
     hlow := hlow
-    ws := vsStreamW c.proof.stream
+    ws := vsStreamW (Coverage.childStream bytecode iv c)
     hwl := by omega
     hws := fun k hk ↦ vs_rdg hS (by omega)
     hrows := fun i hi ↦ by

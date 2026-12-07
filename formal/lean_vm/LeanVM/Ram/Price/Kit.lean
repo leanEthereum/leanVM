@@ -1,7 +1,6 @@
 module
 
 public import LeanVM.Ram.Rules.Words
-public import LeanVM.Ram.Dict
 
 /-!
 # Compiled prices: the kit

@@ -9,8 +9,7 @@
 module
 
 public import LeanVM.Guest.B1.Terminal.InterfaceP
-public import LeanVM.Guest.B1.Bits.Tables
-public import LeanVM.Guest.B1.VerifySub.Sizes
+import LeanVM.Guest.B1.VerifySub.Sizes
 
 namespace LeanVM.Guest.B1.VerifySub
 
@@ -44,7 +43,7 @@ theorem layoutOf_placements {bytecode : List K} (hbl : bytecode.length = 2 ^ 23)
 /-- The layout's stack log, at the guest's bytecode log size `19`. -/
 theorem layoutOf_stackLog {bytecode : List K} (hbl : bytecode.length = 2 ^ 23) (logMem : ℕ)
     (rowsN : List ℕ) : (Tables.layoutOf bytecode logMem rowsN).stackLog =
-      (placementsOf (columnKappas logMem 19 (Tables.tableHeightsOf rowsN))).2 := by
+      (placementsOf (columnKappas logMem 19 (Tables.tableHeightsOf rowsN))).2.1 := by
   unfold Tables.layoutOf
   simp only []
   rw [log2_bytecode hbl]

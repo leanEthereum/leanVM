@@ -1,7 +1,8 @@
 module
 
-public import LeanVM.Ram.Price.Extractor.LinkKit
+import LeanVM.Ram.Price.Extractor.LinkKit
 public import LeanVM.Ram.Price.Extractor.Descent
+public import LeanVM.Ram.Extractor.CompiledWords
 
 /-!
 # Compiled prices within the models: the levels

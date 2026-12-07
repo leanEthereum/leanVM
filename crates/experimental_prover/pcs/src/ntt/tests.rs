@@ -4,7 +4,7 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 
 use primitives::field::F64;
 use primitives::log2_strict_usize;
-use primitives::test_rng::Rng;
+use rand::{Rng, SeedableRng, rngs::StdRng};
 
 use super::encode::{Codeword, Keep};
 use super::source::Source;
@@ -62,11 +62,11 @@ fn forward_scalar_from_layer(ntt: &AdditiveNttF64, data: &mut [F64], num_ntts: u
 /// Check forward∘inverse = id and scalar == parallel.
 #[test]
 fn inverse_roundtrip_and_variants_agree() {
-    let mut rng = Rng::new(1);
+    let mut rng = StdRng::seed_from_u64(1);
     for log_d in [1usize, 3, 6, 10] {
         let ntt = AdditiveNttF64::standard(log_d);
         let n = 1usize << log_d;
-        let orig: Vec<F64> = (0..n).map(|_| F64(rng.next_u64())).collect();
+        let orig: Vec<F64> = (0..n).map(|_| rng.random()).collect();
 
         let mut a = orig.clone();
         forward_scalar_from_layer(&ntt, &mut a, 1, 0);
@@ -96,7 +96,7 @@ fn interleaved_parallel_matches_scalar() {
     //     (20, 9, 1)              streaming stores, rows that are not whole cache lines
     //
     // A non-zero start is the commit path, which enters at the rate layer.
-    let mut rng = Rng::new(0xC0FFEE);
+    let mut rng = StdRng::seed_from_u64(0xC0FFEE);
     for (log_d, lanes, start_layer) in [
         (7usize, 3usize, 0usize),
         (7, 17, 0),
@@ -111,7 +111,7 @@ fn interleaved_parallel_matches_scalar() {
         (20, 9, 1),
     ] {
         let ntt = AdditiveNttF64::standard(log_d);
-        let original: Vec<F64> = (0..lanes << log_d).map(|_| F64(rng.next_u64())).collect();
+        let original: Vec<F64> = (0..lanes << log_d).map(|_| rng.random()).collect();
 
         // Reference: one butterfly at a time.
         let mut want = original.clone();
@@ -144,7 +144,7 @@ fn fused_encode_matches_replicate_then_transform() {
     //     (4, 8, 4)              rate = log_d: no layer left, rows handed over at the end
     //
     // The handed-over rows must tile the codeword once, each block already final.
-    let mut rng = Rng::new(0xE0C0DE);
+    let mut rng = StdRng::seed_from_u64(0xE0C0DE);
     for (log_d, lanes, log_inv_rate) in [
         (9usize, 8usize, 1usize),
         (12, 64, 2),
@@ -157,7 +157,7 @@ fn fused_encode_matches_replicate_then_transform() {
     ] {
         let ntt = AdditiveNttF64::standard(log_d);
         let msg_len = (lanes << log_d) >> log_inv_rate;
-        let msg: Vec<F64> = (0..msg_len).map(|_| F64(rng.next_u64())).collect();
+        let msg: Vec<F64> = (0..msg_len).map(|_| rng.random()).collect();
 
         // Reference: 2^rate explicit copies, then the scalar transform from the rate layer.
         let mut want = vec![F64::ZERO; msg_len << log_inv_rate];
@@ -204,7 +204,7 @@ fn fused_encode_matches_replicate_then_transform() {
 /// counts that are not powers of two (the padding-free commit's whole point).
 #[test]
 fn lane_major_msg_encode_matches_per_lane_reference() {
-    let mut rng = Rng::new(0x1A2E);
+    let mut rng = StdRng::seed_from_u64(0x1A2E);
     for (log_rows, log_inv_rate, n_lanes) in [
         (2usize, 1usize, 3usize),
         (3, 1, 1),
@@ -216,7 +216,7 @@ fn lane_major_msg_encode_matches_per_lane_reference() {
         let log_d = log_rows + log_inv_rate;
         let ntt = AdditiveNttF64::standard(log_d);
         let rows = 1usize << log_rows;
-        let msg: Vec<F64> = (0..rows * n_lanes).map(|_| F64(rng.next_u64())).collect();
+        let msg: Vec<F64> = (0..rows * n_lanes).map(|_| rng.random()).collect();
 
         let row_words = n_lanes.next_multiple_of(8);
         // SAFETY: the transpose writes every word.
@@ -255,7 +255,7 @@ fn lane_major_msg_encode_matches_per_lane_reference() {
 /// a deep-only plan, and a domain too small for any gathered pass.
 #[test]
 fn lane_major_encode_matches_transpose_then_in_place() {
-    let mut rng = Rng::new(0x7A5E);
+    let mut rng = StdRng::seed_from_u64(0x7A5E);
     for (log_rows, log_inv_rate, n_lanes) in [
         (13usize, 2usize, 47usize),
         (14, 1, 40),
@@ -265,7 +265,7 @@ fn lane_major_encode_matches_transpose_then_in_place() {
     ] {
         let log_d = log_rows + log_inv_rate;
         let ntt = AdditiveNttF64::standard(log_d);
-        let msg: Vec<F64> = (0..n_lanes << log_rows).map(|_| F64(rng.next_u64())).collect();
+        let msg: Vec<F64> = (0..n_lanes << log_rows).map(|_| rng.random()).collect();
         let row_words = n_lanes.next_multiple_of(8);
         // SAFETY: the transpose writes every word.
         let mut want = unsafe {
@@ -285,7 +285,7 @@ fn lane_major_encode_matches_transpose_then_in_place() {
             let context =
                 format!("log_rows={log_rows}, rate={log_inv_rate}, n_lanes={n_lanes}, keep_nothing={keep_nothing}");
             assert_eq!(handed, want, "handed-over rows, {context}");
-            let mut positions: Vec<usize> = (0..40).map(|_| rng.next_u64() as usize % (1 << log_d)).collect();
+            let mut positions: Vec<usize> = (0..40).map(|_| rng.random_range(0..1 << log_d)).collect();
             positions.sort_unstable();
             if let Codeword::Whole(words, _) = &codeword {
                 assert_eq!(*words, want, "codeword, {context}");
@@ -308,7 +308,7 @@ fn lane_major_encode_matches_transpose_then_in_place() {
 /// at shape `(5, 2, 7)`.
 #[test]
 fn deferred_deep_rows_match_the_full_encode() {
-    let mut rng = Rng::new(0xDEE9);
+    let mut rng = StdRng::seed_from_u64(0xDEE9);
     let shapes = [
         (14usize, 51usize, 1usize),
         (15, 64, 2),
@@ -320,7 +320,7 @@ fn deferred_deep_rows_match_the_full_encode() {
     for (log_d, lanes, log_inv_rate) in shapes {
         let ntt = AdditiveNttF64::standard(log_d);
         let msg_len = (lanes << log_d) >> log_inv_rate;
-        let msg: Vec<F64> = (0..msg_len).map(|_| F64(rng.next_u64())).collect();
+        let msg: Vec<F64> = (0..msg_len).map(|_| rng.random()).collect();
         let mut want = vec![F64::ZERO; msg_len << log_inv_rate];
         want[..msg_len].copy_from_slice(&msg);
         ntt.encode_interleaved_in_place(&mut want, lanes, log_inv_rate);
@@ -331,7 +331,7 @@ fn deferred_deep_rows_match_the_full_encode() {
         drop(sink);
         assert_eq!(handed, want, "handed-over rows, log_d={log_d}, lanes={lanes}");
         splits += usize::from(matches!(codeword, Codeword::BeforeDeep(..)));
-        let mut positions: Vec<usize> = (0..40).map(|_| rng.next_u64() as usize % (1 << log_d)).collect();
+        let mut positions: Vec<usize> = (0..40).map(|_| rng.random_range(0..1 << log_d)).collect();
         positions.sort_unstable();
         let rows = ntt.rows(&codeword, &[], &positions);
         for (&q, row) in positions.iter().zip(rows.chunks_exact(lanes)) {

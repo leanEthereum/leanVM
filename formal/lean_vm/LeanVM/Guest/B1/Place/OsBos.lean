@@ -8,7 +8,6 @@
 module
 
 public import LeanVM.Guest.B1.Whir.Template
-public import LeanVM.Guest.Memory.Uniform
 import LeanVM.ToMathlib.List
 
 /-!
@@ -30,7 +29,7 @@ dispatch's arm, so a static bound of the body covers every rate.
 
 namespace LeanVM.Guest.B1
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core
 open LeanVM.Guest.B1.Whir
 open LeanVM.Protocol.Verifier hiding Layout
 
@@ -45,14 +44,15 @@ def osPosTotal (c : OsCfg) : ℕ := (c.levels.map fun lv ↦ lv.squeezes * (128 
 /-- **`open_stacked`'s heap buffers' sizes**, in allocation order (`Whir.osHead`, `osLevel`,
 `osTail`, `osFinish`): the head's eleven (`final_msg`, `level_roots`, `fold_challenges`,
 `round_coefs`, `level_scales`, `level_lam_invs`, `level_hs`, `ood_z`, `ood_scalars`, `pos_totals`,
-`query_positions`, `query_win_ptrs`); each non-final level's message `sent`; the final level's
+`queries`, the positions' total and the three runs of cells `qFold` past them); each non-final
+level's message `sent`; the final level's
 normalized lane `hs`; `tail_challenges`, `point`, `point1`, `basis_d`, `level_scale`, `level_after`,
 `inner_chain`. -/
 def osSizesL (c : OsCfg) : List ℕ :=
   let n := c.levels.length
   let lane := c.yrLen + (c.levels.getD c.yrLevel default).folds
   [lane, 2 * n, c.nFolds, 2 * c.nFolds, n, n, n * hsStride, n * ligColsCap, n, ligNRates,
-    osPosTotal c, osPosTotal c] ++
+    osPosTotal c + qFold] ++
   ((c.levels.take c.yrLevel).map fun lv ↦ 2 + lv.folds) ++
   [lane, yrLogCap, pointCap, pointCap, n * ligColsCap, n, n, 2 * n]
 
@@ -84,13 +84,13 @@ def osSlowNames (m : ℕ) : List FnId :=
   (List.range (osCfg m).yrLevel).map fun l ↦ osSlowName (osCfg m) (osLvR m 0 l)
 
 /-- **What arm `m` passes its callee `f`**: a `level_positions` specialization, the row of some rate `r`'s level
-`l`, gets `g^squeezes` at argument `9`; a `level_residual` one, of a level `l` before the final one, `g^(n / resBatch)`
+`l`, gets `g^squeezes` at argument `8`; a `level_residual` one, of a level `l` before the final one, `g^(n / resBatch)`
 and `g^(n % resBatch)` at `4` and `5`, `n` the queries of rate `r`'s row, and a `level_residual_slow` one at `5` and
 `6`; any other callee anything. -/
 def osArgsOk (m : ℕ) (f : FnId) (args : List E) : Prop :=
   if f ∈ osPosNames m then
     ∃ r < ligNRates, ∃ l < osNLevels m, f = osPositionsName (osLvR m r l) ∧
-      args.getD 9 0 = ofK (addressOfIndex (osLvR m r l).squeezes)
+      args.getD 8 0 = ofK (addressOfIndex (osLvR m r l).squeezes)
   else if f ∈ osResNames m then
     ∃ r < ligNRates, ∃ l < (osCfg m).yrLevel, f = osResidualName (osLvR m 0 l) ∧
       args.getD 4 0 = ofK (addressOfIndex ((osLvR m r l).queries / resBatch)) ∧

@@ -20,7 +20,7 @@ public import LeanVM.Guest.Data.NameStrings
 helper's per iteration (`0` otherwise). `kvOkB op j f` (`kvOkK op j f`) checks that core function
 `j` is `f` and its certificate a constant (a loop's per iteration, ending at its argument `1`);
 then `kvSB_weightLe` (`kvSK_loop`) bounds `f`'s weight. `ωArm_idx`: a frame's weight by its core
-index.
+index; `ωArmFast`: the weights through the lookup by index.
 -/
 
 namespace LeanVM.Guest.Count
@@ -76,6 +76,23 @@ theorem kvSB_idx {op : Opcode} {j : ℕ} {f : FnId} (h : (coreProgram[j]?).map F
 theorem kvSK_idx {op : Opcode} {j : ℕ} {f : FnId} (h : (coreProgram[j]?).map Fn.id = some f) :
     kvSK op f = kvSKJ op j := by
   unfold kvSK kvSKJ; rw [kvCert_idx h]
+
+/-- Core function `j` has the index `f`, by the recursors: `coreProgram[j]?` reaches its entry through the list's
+length and bound proof, which the kernel computes over the whole program at every index. -/
+noncomputable def idAt (j : ℕ) (f : FnId) : Bool :=
+  List.rec (motive := fun _ => Bool) false (fun fn _ _ => Nat.beq fn.id f) (dropR coreProgram j)
+
+theorem idAt_eq (j : ℕ) (f : FnId) : idAt j f = decide ((coreProgram[j]?).map Fn.id = some f) := by
+  unfold idAt
+  rw [dropR_eq]
+  cases h : coreProgram.drop j with
+  | nil =>
+    have : coreProgram[j]? = none := by rw [← List.head?_drop, h]; rfl
+    simp [this]
+  | cons fn l =>
+    have : coreProgram[j]? = some fn := by rw [← List.head?_drop, h]; rfl
+    simp only [this, Option.map_some, Option.some.injEq]
+    exact Bool.eq_iff_iff.2 (by simp)
 
 /-- Core function `j` is `f`, its certificate counting `op`'s instructions constant. -/
 noncomputable def kvOkB (op : Opcode) (j : ℕ) (f : FnId) : Bool :=
@@ -137,6 +154,23 @@ theorem ωArm_idx {C : Opcode → ℕ} {op : Opcode} {j : ℕ} {f : FnId}
     unfold B2C.ωArm B2C.pathMax
     rw [hi]
     simp [hx]
+
+/-- The xmss arm's frame weights, by the frame's core index (`main_loop2` aside). -/
+noncomputable def ωArmFast (op : Opcode) (f : FnId) : ℕ :=
+  match wNameIdx f with
+  | some j => if f = fn_idx% main_loop2 then B2C.ωArm B2C.xmssArmC op f
+      else (B2C.plumbOf (j + 1)).pmax.getD (B2C.opIdx op) 0
+  | none => B2C.ωArm B2C.xmssArmC op f
+
+theorem ωArmFast_eq : ωArmFast = B2C.ωArm B2C.xmssArmC := by
+  funext op f
+  unfold ωArmFast
+  rcases h : wNameIdx f with _ | j
+  · rfl
+  · dsimp only
+    split_ifs with hx
+    · rfl
+    · rw [ωArm_idx (wNameIdx_spec h) hx]
 
 end
 end LeanVM.Guest.Count

@@ -6,12 +6,17 @@
 
 module
 
-public import LeanVM.Guest.CoreMode.CoreSlot
+import LeanVM.Guest.CoreMode.CoreSlot
 public import LeanVM.Guest.CoreMode.CorePtr
 public import LeanVM.Guest.CoreMode.CoreLink
 public import LeanVM.Guest.CoreMode.Core
 public import LeanVM.Guest.CoreMode.WalkS
-public import LeanVM.Guest.TrieFacts
+import LeanVM.Guest.TrieFacts
+import LeanVM.Guest.CoreMode.HeapCSound
+import LeanVM.Guest.Mode.SoundOp
+import LeanVM.Guest.Bridge.Track
+import LeanVM.Semantics.Lemmas
+import LeanVM.Parameters.Field
 
 /-!
 # The heap facts and the body's values
@@ -154,18 +159,18 @@ structure SigOkP (G : Mode.Sig) (Cf : CFun) (np nr : ℕ) (jt : Mode.Rng) : Prop
   preR : Cf.H.sig.preR.all (fun q ↦ ((jt :: G.preR).any fun r ↦ (monoS G np false r.q && rngIs r q) ||
     (monoS G np false (rngM r) && rngXIs r q) || ((rngM r).bs.all (baseS Cf.gl (gpOf np Cf.H.sig.gw) np ·.1) &&
       rngLIs Cf.gl (gpOf np Cf.H.sig.gw) r q)) || runCov G np q ||
-    G.pre.any fun m ↦ m.bs.all (baseS Cf.gl (gpOf np Cf.H.sig.gw) np ·.1) && ptLIs Cf.gl (gpOf np Cf.H.sig.gw) m q) = true
+    (G.pre.any fun m ↦ m.bs.all (baseS Cf.gl (gpOf np Cf.H.sig.gw) np ·.1) && ptLIs Cf.gl (gpOf np Cf.H.sig.gw) m q) ||
+    Cf.xpre.contains q) = true
   post : G.post.all (fun m ↦ (monoR G np nr m && match monoC m with
     | some c => cellIn c Cf.posts
     | none => false) || postIn Cf.X Cf.fn.body G np (Cf.post.map (·.1)) m ||
     hpIn G np true Cf.H.sig.postP Cf.posts m || postNIn Cf.X Cf.fn.body G np Cf.H.sig m) = true
-  postR : (G.postR.all fun r ↦ (monoR G np nr r.q && ((Cf.H.sig.postR.any fun q ↦ rngIs r q) ||
+  postR : (G.postR.all fun r ↦ (monoR G np nr r.q && (((Cf.H.sig.postR ++ Cf.xpost).any fun q ↦ rngIs r q) ||
     match monoC r.q, runPts ⟨[], 0⟩ r with
     | some c, some l => l.all fun p ↦ cellIn ⟨c.bases, c.off + p.off⟩ Cf.posts
     | _, _ => false)) || postRIn Cf.X Cf.fn.body G np (Cf.post.map (·.1)) r ||
     (monoR G np nr (rngM r) && expI G Cf.H.res np (np + nr) r.lo && expI G Cf.H.res np (np + nr) r.hi &&
-      Cf.H.sig.postR.any (rngXIs r ·)) || postRB G Cf np r || postRNIn Cf.X Cf.fn.body G np Cf.H r) = true
-  ghosts : Nat.ble Cf.H.sig.ghosts (Cf.gl.length + Cf.H.sig.gw.length) = true
+      (Cf.H.sig.postR ++ Cf.xpost).any (rngXIs r ·)) || postRNIn Cf.X Cf.fn.body G np Cf.H r || postRB G Cf np r) = true
   gw : (Cf.H.sig.gw.all fun x ↦ Nat.blt x.2 Cf.H.sig.ghosts && match x.1.bases with
     | [(p, 1)] => Nat.blt p np
     | _ => false) = true
@@ -173,8 +178,8 @@ structure SigOkP (G : Mode.Sig) (Cf : CFun) (np nr : ℕ) (jt : Mode.Rng) : Prop
 theorem SigOkP.of_ok {G : Mode.Sig} {Cf : CFun} {np nr : ℕ} {jt : Mode.Rng} (h : sigOk G Cf np nr jt = true) :
     SigOkP G Cf np nr jt := by
   simp only [sigOk, Bool.and_eq_true] at h
-  obtain ⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨h1, h2⟩, h3⟩, h4⟩, h5⟩, h6⟩, h7⟩, h8⟩, h9⟩, h10⟩, h11⟩, h12⟩, h13⟩, h14⟩, h15⟩ := h
-  exact ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12, h13, h14, h15⟩
+  obtain ⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨h1, h2⟩, h3⟩, h4⟩, h5⟩, h6⟩, h7⟩, h8⟩, h9⟩, h10⟩, h11⟩, h12⟩, h13⟩, h14⟩ := h
+  exact ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12, h13, h14⟩
 
 /-! ## The shape -/
 
@@ -321,9 +326,6 @@ theorem callsB_chk {Cf : CFun} (hcb : callsB Cf = true) {f : FnId} {a r : List V
 def WrF (Cf : CFun) (rd : Reader) (σ : Val) (es : List Ev) (x : K) : Prop :=
   WrittenC Cf.sigOf Cf.H rd σ (Cf.fn.params.map σ) es x ∨ (faNeed Cf = true ∧ FAW σ Cf.H.fas es x)
 
-theorem heapOkC_params {pows : Exec.PowTree} {sigOf : FnId → HSig} {f : Fn} {H : HCert}
-    (h : HeapCSpec pows sigOf f H) : f.params = (List.range f.params.length).map V.n := h.params
-
 /-- **The heap facts of an honest path**, each call's callee's returned words given: its parameters `V.n k`;
 every event's needs written before it; the promised cells and the signature's runs written by the end, at the
 parameters' and returned words; the returned words' monomials, words and equations. -/
@@ -387,7 +389,7 @@ theorem heapK_sound {Cf : CFun} (hk : HeapK Cf) (hp : Cf.pows.Ok) (hst : bodyCor
       exact h1
   | c hok hterm hcb hpost hders =>
     have hpar' := hok.params
-    have hself : Cf.sigOf Cf.fn.id = Cf.H.sig := by simp [CFun.sigOf]
+    have hself : Cf.sigOf Cf.fn.id = Cf.H.sig := CFun.sigOf_self _
     obtain ⟨hreads, hpo, hretm, hrv, hre⟩ := hok.sound_all hp hself hw hh hM
       (fun p hp ↦ (by rw [hterm] at hp; cases hp)) hR (derOk_nil hders rd σ) hG
     have hW : SigOk (WrF Cf rd σ es) Cf.H.sig.post Cf.H.sig.postR (Cf.fn.params.map σ ++ vs.map σ) ∧
@@ -439,7 +441,7 @@ theorem heapK_reads {Cf : CFun} (hk : HeapK Cf) (hp : Cf.pows.Ok) (hst : bodyCor
     exact fun es1 e es2 he _ ↦
       (heapK_sound (.m1 hok hpo hstr0 hrm hpv hre) hp hst hw hh hR hG hM).2.1 es1 e es2 he
   | c hok hterm hcb hpost hders =>
-    exact (hok.sound hp (by simp [CFun.sigOf]) hw hh
+    exact (hok.sound hp (CFun.sigOf_self _) hw hh
       (fun p hp ↦ (by rw [hterm] at hp; cases hp)) hR (derOk_nil hders rd σ) hG).1
 
 /-- A path through a call: the function's heap check is the one with calls. -/
@@ -999,7 +1001,6 @@ theorem idxPowC_rep {img : MemoryImage κ} {Cf : CFun} (hp : Cf.pows.Ok) (htop :
     · cases h
   | num n => simp [expArg] at h
   | mono c => simp [expArg] at h
-
 
 /-- **A callee's run bound at a call has an exponent** (`idxPowG`): `idxPowC`'s, or its ghost slot's, a parameter's word
 whose entry cell has an exponent (`ExpW`). -/

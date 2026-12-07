@@ -1,5 +1,7 @@
 module
 
+public import Common.FreshTable
+public import Common.QueryCost
 public import VCVio.OracleComp.QueryTracking.LoggingOracle.Core
 public import VCVio.OracleComp.QueryTracking.RandomOracle.Simulation
 public import VCVio.OracleComp.QueryTracking.WriterCost
@@ -13,6 +15,8 @@ public import VCVio.OracleComp.QueryTracking.RandomOracle.DeferredSampling
 public import VCVio.OracleComp.QueryTracking.RandomOracle.EagerTable
 public import VCVio.OracleComp.SimSemantics.StateT.Basic
 public import VCVio.OracleComp.Constructions.SampleableType
+public import Common.LoopWalk
+public import Common.Message
 public import Mathlib.GroupTheory.Perm.Basic
 public import Mathlib.Basic.ENNReal.BigOperators
 public import Mathlib.Tactic.FieldSimp
@@ -27,13 +31,46 @@ public import Mathlib.Data.BitVec
 public import VCVio.OracleComp.QueryTracking.Unpredictability
 public import VCVio.OracleComp.QueryTracking.SubSpec
 
--- XmssSecurity/Proof/Deterministic/Replay.lean
-section
+/-!
+# Consistent query bound
+
+In parts:
+
+* Computations resolved by a cache
+* Eval dist eq
+* The expected query count as a sum
+* Presampling an entry the computation always caches
+* Simulating through a state lens
+* A uniform table from a tape of uniform draws
+* Wots
+* A random table read only at fresh requests
+* Memoizing repeated requests
+* The request log under memoization
+* Potentials along a simulated run
+* A quadratic potential for the landed count
+* The quadratic potential in `ℝ≥0∞`
+* Reaching positions under one more query
+* The leanXMSS model
+* The model's signing requests and forgeries
+* The encoding monitor and its collision pairs
+* The reveal monitor's state
+* Caches that agree on a set of inputs
+* What a query bound says about the lazy oracle's cache
+* Encoding lemmas
+* Bad event
+* The first-lane oracle
+* Uniform answers to fresh hash queries
+* One coordinate of a uniform table
+* Equal Merkle roots: same path or a node collision
+* A 256-bit oracle answer as two digest halves
+* The model's SUF-CMA game
+* A hash query bound along the lazy random oracle's runs
+-/
 
 @[expose] public section
 
 /-!
-# Computations resolved by a cache
+## Computations resolved by a cache
 
 `Resolves cache computation value` says the cache answers every query along the computation's run,
 which then returns `value`. A lazy random-oracle run only grows its cache (`cache_le_of_run`) and
@@ -111,11 +148,7 @@ theorem resolves_of_run {α : Type} (computation : OracleComp (D →ₒ R) α)
 end DeterministicSigning
 end
 
-end
-
--- XmssSecurity/Proof/EvalDistEq.lean
-section
-
+/-! ## Eval dist eq -/
 @[expose] public section
 
 /-! Elaboration aids for equality in distribution (`=ᵈ`). -/
@@ -130,11 +163,6 @@ macro_rules | `($a =ᵈ $b) => `(binrel% EvalDistEq $a $b)
 theorem EvalDistEq.of_eq {m : Type → Type v} [Monad m] [EvalDistSemantics m] {α : Type}
     {mx my : m α} (h : mx = my) : mx =ᵈ my :=
   h ▸ EvalDistEq.rfl
-
-/-- Every uniform sampler of a type is equal in distribution to every other. -/
-theorem SampleableType.uniformSample_evalDistEq_of_inst {A : Type} (i₁ i₂ : SampleableType A) :
-    (@uniformSample A i₁) =ᵈ (@uniformSample A i₂) :=
-  EvalDistEq.of_forall_prEvent_eq fun p => SampleableType.prEvent_uniformSample_inst_irrel i₁ i₂ p
 
 /-- Overwriting one cell of a uniform table with an independent uniform value leaves the table
 uniform, before any continuation. -/
@@ -177,15 +205,10 @@ theorem OracleComp.prEvent_bind_congr_le_add {ι : Type} {spec : OracleSpec ι}
         exact mul_le_of_le_one_right' prob_le_one
 end
 
-end
-
--- XmssSecurity/Proof/ExpectedQueryCount.lean
-section
-
 @[expose] public section
 
 /-!
-# The expected query count as a sum
+## The expected query count as a sum
 
 VCVio's `OracleComp.expectedSimulatedQueryCount` (an integral against the output measure) read as a
 sum over the outcomes of a `ProbComp` run, the form the proofs' other expectations
@@ -228,86 +251,10 @@ theorem expectedSimulatedQueryCount_bind_tsum (head : OracleComp spec α)
 end XmssSecurity
 end
 
-end
-
--- XmssSecurity/Proof/QueryCounting.lean
-section
-
 @[expose] public section
 
 /-!
-# Counting selected queries
-
-`counted selected` pairs a computation's result with the number of its queries that satisfy
-`selected`. Simulated, it is the cost of the implementation charging one per selected query
-(`simulate_withCost`); it leaves the result unchanged (`counted_forget`) and adds over a bind
-(`counted_bind`). `ConsistentQueryBound` counts hash queries with it.
--/
-
-namespace XmssSecurity.QueryCounting
-
-open _root_.OracleComp OracleSpec
-
-variable {Index : Type} {spec : OracleSpec Index} {Result Next : Type}
-  (selected : Index → Prop) [DecidablePred selected]
-
-noncomputable def counted (computation : OracleComp spec Result) : OracleComp spec (Result × Nat) :=
-  OracleComp.construct (fun result => pure (result, 0))
-    (fun input _ next => do
-      let answer ← liftM (spec.query input)
-      let result ← next answer
-      pure (result.1, (if selected input then 1 else 0) + result.2)) computation
-
-theorem counted_pure (result : Result) : counted selected (pure result : OracleComp spec Result) = pure (result, 0) := rfl
-
-theorem counted_query_bind (input : spec.Domain) (next : spec.Range input → OracleComp spec Result) :
-    counted selected (liftM (spec.query input) >>= next) = (do
-      let answer ← liftM (spec.query input)
-      let result ← counted selected (next answer)
-      pure (result.1, (if selected input then 1 else 0) + result.2)) := rfl
-
-theorem simulate_withCost {α : Type _} {m : Type → Type} [Monad m] [LawfulMonad m]
-    (impl : QueryImpl spec m) (computation : OracleComp spec α) :
-    simulateQ impl (counted selected computation) =
-      (simulateQ (impl.withAddCost (fun input => if selected input then 1 else (0 : Nat))) computation).run := by
-  induction computation using OracleComp.inductionOn with
-  | pure value => rfl
-  | query_bind input next ih =>
-      simp only [counted_query_bind, simulateQ_bind, simulateQ_spec_query, simulateQ_pure, ih,
-        WriterT.run_bind]
-      simp [QueryImpl.withAddCost, QueryImpl.withCost,
-        WriterT.run_bind, WriterT.run_liftM, WriterT.run_tell, map_eq_bind_pure_comp, bind_assoc]
-      rfl
-
-theorem counted_forget (computation : OracleComp spec Result) :
-    Prod.fst <$> counted selected computation = computation := by
-  induction computation using OracleComp.inductionOn with
-  | pure result => simp only [counted_pure, map_pure]
-  | query_bind input next ih =>
-      simp only [counted_query_bind, map_bind, bind_pure_comp, Functor.map_map, ih]
-
-theorem counted_bind (computation : OracleComp spec Result) (next : Result → OracleComp spec Next) :
-    counted selected (computation >>= next) = (do
-      let first ← counted selected computation
-      let second ← counted selected (next first.1)
-      pure (second.1, first.2 + second.2)) := by
-  induction computation using OracleComp.inductionOn with
-  | pure result => simp only [pure_bind, counted_pure, zero_add, Prod.mk.eta, bind_pure]
-  | query_bind input continuation ih =>
-      simp only [bind_assoc, counted_query_bind, ih, pure_bind, Nat.add_assoc]
-
-end XmssSecurity.QueryCounting
-end
-
-end
-
--- XmssSecurity/Proof/RandomOraclePresampling.lean
-section
-
-@[expose] public section
-
-/-!
-# Presampling an entry the computation always caches
+## Presampling an entry the computation always caches
 
 For a computation run against the lazy random oracle `randomOracle`, if every execution caches a
 given input, sampling that input's answer into the cache first leaves the joint distribution of the
@@ -321,21 +268,6 @@ open OracleComp OracleSpec
 namespace OracleComp
 
 variable {D R : Type} [DecidableEq D] [SampleableType R]
-
-omit [SampleableType R] in
-theorem QueryCache.cacheQuery_comm_of_ne
-    (cache : (D →ₒ R).QueryCache) {left right : D} (h : left ≠ right)
-    (leftValue rightValue : R) :
-    (cache.cacheQuery left leftValue).cacheQuery right rightValue =
-      (cache.cacheQuery right rightValue).cacheQuery left leftValue := by
-  ext input
-  by_cases hleft : input = left
-  · subst input
-    simp [QueryCache.cacheQuery_of_ne, h]
-  · by_cases hright : input = right
-    · subst input
-      simp [QueryCache.cacheQuery_of_ne, hleft]
-    · simp [QueryCache.cacheQuery_of_ne, hleft, hright]
 
 /-- Sampling one absent entry before a computation preserves the full result and final-cache distribution when every execution of the computation caches that entry. -/
 theorem evalDist_randomOracle_run_eq_presample_of_cached
@@ -446,7 +378,7 @@ theorem evalDist_randomOracle_run_eq_presample_of_cached
                 intro sampled
                 apply EvalDistEq.bind_right
                 intro answer
-                rw [QueryCache.cacheQuery_comm_of_ne cache htarget]
+                rw [QueryCache.cacheQuery_comm cache htarget]
               _ =ᵈ (do
                     let sampled ← $ᵗ R
                     (simulateQ randomOracle
@@ -484,15 +416,10 @@ theorem evalDist_randomOracle_run_eq_query_then_of_cached
 end OracleComp
 end
 
-end
-
--- XmssSecurity/Proof/StateLens.lean
-section
-
 @[expose] public section
 
 /-!
-# Simulating through a state lens
+## Simulating through a state lens
 
 A `StateLens` views one component of a state. If every query of an implementation runs a base
 query on the viewed component and overwrites only it, so does the simulation of every computation
@@ -547,15 +474,10 @@ theorem StateLens.simulateQ_run_eq {ι : Type _} {α : Type _}
 end XmssSecurity
 end
 
-end
-
--- XmssSecurity/Proof/UniformFiniteTable.lean
-section
-
 @[expose] public section
 
 /-!
-# A uniform table from a tape of uniform draws
+## A uniform table from a tape of uniform draws
 
 `finiteTableOfTape` reads a list of values as a table over a finite index type, in a fixed order
 that lists every index once. Read from independent uniform draws (`drawList`, or `uniformSnocList`,
@@ -568,28 +490,7 @@ open OracleComp OracleSpec
 
 namespace XmssSecurity
 
-def finHeadTailEquiv (α : Type) (count : Nat) :
-    (α × (Fin count → α)) ≃ (Fin (count + 1) → α) where
-  toFun pair := Fin.cases pair.1 pair.2
-  invFun values := (values 0, fun index => values index.succ)
-  left_inv pair := by
-    apply Prod.ext
-    · simp
-    · funext index
-      simp
-  right_inv values := by
-    funext index
-    cases index using Fin.cases <;> simp
-
-theorem evalDist_independent_uniform_pair
-    {α β : Type} [Fintype α] [Fintype β]
-    [SampleableType α] [SampleableType β] :
-    (do
-      let left ← $ᵗ α
-      let right ← $ᵗ β
-      pure (left, right)) =ᵈ
-    ($ᵗ (α × β)) := by
-  rw [SampleableType.uniformSample_prod_eq_bind]
+open Common (finHeadTailEquiv evalDist_independent_uniform_pair)
 
 noncomputable def uniformSnocList
     (α : Type) [SampleableType α] : Nat → ProbComp (List α)
@@ -832,11 +733,7 @@ theorem evalDist_finiteTableOfTape_uniformSnoc_eq_uniform
 end XmssSecurity
 end
 
-end
-
--- XmssSecurity/Proof/Wots.lean
-section
-
+/-! ## Wots -/
 @[expose] public section
 
 /-! The WOTS chain walk: the first-order form of the statement's monadic `chainWalk`, used by the proof's pure cache replays and extraction arguments. -/
@@ -851,15 +748,10 @@ def walk {α : Type} (step : Nat → α → α) : Nat → Nat → α → α
 end XmssSecurity.Wots
 end
 
-end
-
--- XmssSecurity/Proof/Deterministic/FreshRequests.lean
-section
-
 @[expose] public section
 
 /-!
-# A random table read only at fresh requests
+## A random table read only at fresh requests
 
 `FreshRequests used computation` says no branch of the computation repeats a request (nor makes one
 in `used`). For such a computation, answering request `r` with `sign r (table r)` from a uniform
@@ -1023,7 +915,7 @@ theorem FreshRequests.evalDist_tableRun {α : Type} {used : Set Request}
       apply EvalDistEq.bind_right
       intro result
       exact ih result.1 result.2
-  | request input hnew next htail ih =>
+  | request input _ next htail ih =>
       refine (evalDist_table_refresh input _).trans ?_
       simp only [tableRun, freshRun, simulateQ_bind, simulateQ_spec_query, StateT.run_bind]
       change (do
@@ -1053,15 +945,10 @@ theorem FreshRequests.evalDist_tableRun {α : Type} {used : Set Request}
 end DeterministicSigning
 end
 
-end
-
--- XmssSecurity/Proof/Deterministic/Memoize.lean
-section
-
 @[expose] public section
 
 /-!
-# Memoizing repeated requests
+## Memoizing repeated requests
 
 `memoize` forwards a request's first occurrence and replays its answer on every repetition, base
 queries untouched. It commutes with `map` (`memoize_map`) and with a base continuation
@@ -1180,15 +1067,10 @@ theorem memoize_baseLift_bind {α β : Type}
 end DeterministicSigning
 end
 
-end
-
--- XmssSecurity/Proof/Deterministic/MemoLog.lean
-section
-
 @[expose] public section
 
 /-!
-# The request log under memoization
+## The request log under memoization
 
 `withRequestLog` records a computation's requests and their answers, leaving its base queries
 unlogged and its output unchanged (`fst_withRequestLog`), and keeps requests fresh
@@ -1312,15 +1194,10 @@ theorem memoize_log_sublist {α : Type} (computation : OracleComp (base + (Reque
 end DeterministicSigning
 end
 
-end
-
--- XmssSecurity/Scan/Frame.lean
-section
-
 @[expose] public section
 
 /-!
-# Potentials along a simulated run
+## Potentials along a simulated run
 
 For a stateful oracle implementation, `expectedSimulatedCost` is the expected total of a
 state-dependent per-query cost along a run and `expectedFinal` the expectation of a potential `f` at
@@ -1451,7 +1328,7 @@ theorem expectedSimulatedCost_mono {left right : spec.Domain → σ → ℝ≥0�
     expectedSimulatedCost implementation left computation s ≤
       expectedSimulatedCost implementation right computation s := by
   induction computation using OracleComp.inductionOn generalizing s with
-  | pure value => simp
+  | pure _ => simp
   | query_bind input next ih =>
       simp only [expectedSimulatedCost_query_bind]
       gcongr with r
@@ -1490,7 +1367,7 @@ theorem expectedSimulatedCost_indicator (predicate : spec.Domain → Prop)
         computation s =
       expectedSimulatedQueryCount implementation predicate computation s := by
   induction computation using OracleComp.inductionOn generalizing s with
-  | pure value => simp
+  | pure _ => simp
   | query_bind input next ih =>
       simp only [expectedSimulatedCost_query_bind, expectedSimulatedQueryCount_query_bind_tsum, ih]
 
@@ -1511,387 +1388,10 @@ end Frame
 end XmssSecurity
 end
 
-end
-
--- XmssSecurity/Scan/LoopWalk.lean
-section
-
 @[expose] public section
 
 /-!
-# The value of the scan loop `R = R0 + i`
-
-A signer that derives one start `R0` per message and tries `R0, R0 + 1, ...` is, for one message and
-one state of the digest cache, a walk over positions: a position is `fresh` (digest not queried: it
-lands with probability `p`), a cached `miss` (the walk goes on) or a cached `hit` (the walk stops
-there). `walk` is the expected payoff of the walk from a start, with a payoff `item x` at a cached
-hit `x`, `fr` at a fresh position that lands and `ex` when the attempts are exhausted.
-
-Main results, for a successor `σ` that does not return to a position within the attempt limit:
-
-* `sum_reach_le`: the fresh starts reach a given position with total weight at most `(1 − p)/p`,
-  where `reach` is the probability that a start reaches it.
-* `sum_fresh_hit_le`: the fresh starts end at a cached hit with total weight at most `(1 − p)/p` per
-  hit.
-
-Nothing here mentions hashing.
--/
-
-open ENNReal
-
-namespace XmssSecurity.LoopWalk
-
-/-- The status of a position for one message: digest not queried, queried and rejected, queried and
-landing. -/
-inductive St
-  | fresh
-  | miss
-  | hit
-  deriving DecidableEq
-
-variable {α : Type} (σ : Equiv.Perm α) (p : ℝ≥0∞)
-
-/-- Expected payoff of the scan from a start with a number of attempts. -/
-noncomputable def walk (st : α → St) (item : α → ℝ≥0∞) (fr ex : ℝ≥0∞) : ℕ → α → ℝ≥0∞
-  | 0, _ => ex
-  | A + 1, r =>
-      match st r with
-      | .hit => item r
-      | .miss => walk st item fr ex A (σ r)
-      | .fresh => p * fr + (1 - p) * walk st item fr ex A (σ r)
-
-variable {σ p}
-
-theorem walk_zero (st : α → St) (item : α → ℝ≥0∞) (fr ex : ℝ≥0∞) (r : α) :
-    walk σ p st item fr ex 0 r = ex := rfl
-
-theorem walk_succ_hit {st : α → St} (item : α → ℝ≥0∞) (fr ex : ℝ≥0∞) (A : ℕ) {r : α} (h : st r = .hit) :
-    walk σ p st item fr ex (A + 1) r = item r := by
-  rw [walk, h]
-
-theorem walk_succ_miss {st : α → St} (item : α → ℝ≥0∞) (fr ex : ℝ≥0∞) (A : ℕ) {r : α} (h : st r = .miss) :
-    walk σ p st item fr ex (A + 1) r = walk σ p st item fr ex A (σ r) := by
-  rw [walk, h]
-
-theorem walk_succ_fresh {st : α → St} (item : α → ℝ≥0∞) (fr ex : ℝ≥0∞) (A : ℕ) {r : α} (h : st r = .fresh) :
-    walk σ p st item fr ex (A + 1) r = p * fr + (1 - p) * walk σ p st item fr ex A (σ r) := by
-  rw [walk, h]
-
-/-- The walk is monotone in its payoffs. -/
-theorem walk_mono (st : α → St) {item item' : α → ℝ≥0∞} {fr fr' ex ex' : ℝ≥0∞} (hi : ∀ x, item x ≤ item' x)
-    (hf : fr ≤ fr') (he : ex ≤ ex') :
-    ∀ (A : ℕ) (r : α), walk σ p st item fr ex A r ≤ walk σ p st item' fr' ex' A r
-  | 0, _ => he
-  | A + 1, r => by
-      cases h : st r with
-      | hit =>
-          rw [walk_succ_hit _ _ _ _ h, walk_succ_hit _ _ _ _ h]
-          exact hi r
-      | miss =>
-          rw [walk_succ_miss _ _ _ _ h, walk_succ_miss _ _ _ _ h]
-          exact walk_mono st hi hf he A (σ r)
-      | fresh =>
-          rw [walk_succ_fresh _ _ _ _ h, walk_succ_fresh _ _ _ _ h]
-          have := walk_mono st hi hf he A (σ r)
-          gcongr
-
-/-- Constant payoffs: the walk pays the constant. -/
-theorem walk_const (hp : p ≤ 1) (st : α → St) (c : ℝ≥0∞) :
-    ∀ (A : ℕ) (r : α), walk σ p st (fun _ => c) c c A r = c
-  | 0, _ => rfl
-  | A + 1, r => by
-      cases h : st r with
-      | hit => rw [walk_succ_hit _ _ _ _ h]
-      | miss =>
-          rw [walk_succ_miss _ _ _ _ h]
-          exact walk_const hp st c A (σ r)
-      | fresh =>
-          rw [walk_succ_fresh _ _ _ _ h, walk_const hp st c A (σ r), ← add_mul, add_tsub_cancel_of_le hp, one_mul]
-
-/-- Payoffs at most `B`: the walk pays at most `B`. -/
-theorem walk_le (hp : p ≤ 1) (st : α → St) {item : α → ℝ≥0∞} {fr ex B : ℝ≥0∞} (hi : ∀ x, item x ≤ B)
-    (hf : fr ≤ B) (he : ex ≤ B) (A : ℕ) (r : α) : walk σ p st item fr ex A r ≤ B :=
-  (walk_mono st hi hf he A r).trans (le_of_eq (walk_const hp st B A r))
-
-/-! ### Reaching a position -/
-
-variable (σ p) in
-/-- Probability that the walk from a start reaches the position `y` (at `y` itself: one). -/
-noncomputable def reach [DecidableEq α] (st : α → St) (y : α) : ℕ → α → ℝ≥0∞
-  | 0, _ => 0
-  | A + 1, r =>
-      if r = y then 1 else
-        match st r with
-        | .hit => 0
-        | .miss => reach st y A (σ r)
-        | .fresh => (1 - p) * reach st y A (σ r)
-
-section Reach
-
-variable [DecidableEq α]
-
-theorem reach_self (st : α → St) (y : α) (A : ℕ) : reach σ p st y (A + 1) y = 1 := by
-  rw [reach, ite_eq_left rfl]
-
-theorem reach_succ_hit {st : α → St} {y r : α} (A : ℕ) (hr : r ≠ y) (h : st r = .hit) :
-    reach σ p st y (A + 1) r = 0 := by
-  rw [reach, ite_eq_right hr, h]
-
-theorem reach_succ_miss {st : α → St} {y r : α} (A : ℕ) (hr : r ≠ y) (h : st r = .miss) :
-    reach σ p st y (A + 1) r = reach σ p st y A (σ r) := by
-  rw [reach, ite_eq_right hr, h]
-
-theorem reach_succ_fresh {st : α → St} {y r : α} (A : ℕ) (hr : r ≠ y) (h : st r = .fresh) :
-    reach σ p st y (A + 1) r = (1 - p) * reach σ p st y A (σ r) := by
-  rw [reach, ite_eq_right hr, h]
-
-theorem reach_le_one (st : α → St) (y : α) : ∀ (A : ℕ) (r : α), reach σ p st y A r ≤ 1
-  | 0, _ => zero_le_one
-  | A + 1, r => by
-      by_cases hr : r = y
-      · rw [hr, reach_self]
-      · cases h : st r with
-        | hit => rw [reach_succ_hit A hr h]; exact zero_le_one
-        | miss => rw [reach_succ_miss A hr h]; exact reach_le_one st y A (σ r)
-        | fresh =>
-            rw [reach_succ_fresh A hr h]
-            exact (mul_le_mul' tsub_le_self (reach_le_one st y A (σ r))).trans (by rw [one_mul])
-
-theorem reach_ne_top (st : α → St) (y : α) (A : ℕ) (r : α) : reach σ p st y A r ≠ ⊤ :=
-  ne_top_of_le_ne_top one_ne_top (reach_le_one st y A r)
-
-/-! ### The fresh starts that reach a position -/
-
-/-- Probability of passing the `i` positions before `y` (from the farthest one). -/
-noncomputable def pass (σ : Equiv.Perm α) (p : ℝ≥0∞) (st : α → St) (y : α) : ℕ → ℝ≥0∞
-  | 0 => 1
-  | i + 1 =>
-      (match st ((σ⁻¹ ^ (i + 1)) y) with
-        | .hit => 0
-        | .miss => 1
-        | .fresh => 1 - p) * pass σ p st y i
-
-/-- A start that reaches `y` is one of the positions before it. -/
-theorem reach_ne_zero (st : α → St) (y : α) :
-    ∀ (A : ℕ) (r : α), r ≠ y → reach σ p st y A r ≠ 0 → ∃ i, 0 < i ∧ i < A ∧ r = (σ⁻¹ ^ i) y
-  | 0, r, _, h => absurd rfl h
-  | A + 1, r, hr, h => by
-      have hnext : reach σ p st y A (σ r) ≠ 0 := by
-        cases h' : st r with
-        | hit => rw [reach_succ_hit A hr h'] at h; exact absurd rfl h
-        | miss => rwa [reach_succ_miss A hr h'] at h
-        | fresh =>
-            rw [reach_succ_fresh A hr h'] at h
-            exact fun h0 => h (by rw [h0, mul_zero])
-      by_cases hσ : σ r = y
-      · refine ⟨1, Nat.one_pos, ?_, ?_⟩
-        · rcases A with _ | A
-          · exact absurd rfl hnext
-          · omega
-        · rw [pow_one, ← hσ]; simp
-      · obtain ⟨i, h0, hi, hri⟩ := reach_ne_zero st y A (σ r) hσ hnext
-        refine ⟨i + 1, Nat.succ_pos i, Nat.succ_lt_succ hi, ?_⟩
-        rw [pow_succ', Equiv.Perm.mul_apply, ← hri]
-        simp
-
-/-- The `i`-th position before `y` reaches `y` with probability at most `pass i`. -/
-theorem reach_le_pass (st : α → St) (y : α) (A : ℕ) (hA : ∀ j, 0 < j → j < A → (σ ^ j) y ≠ y) :
-    ∀ (i : ℕ), 0 < i → i < A → ∀ n, reach σ p st y n ((σ⁻¹ ^ i) y) ≤ pass σ p st y i := by
-  have hne : ∀ i, 0 < i → i < A → (σ⁻¹ ^ i) y ≠ y := by
-    intro i h0 hi heq
-    apply hA i h0 hi
-    have : (σ ^ i) ((σ⁻¹ ^ i) y) = y := by
-      rw [inv_pow]
-      simp
-    rw [heq] at this
-    exact this
-  have hstep : ∀ i, σ ((σ⁻¹ ^ (i + 1)) y) = (σ⁻¹ ^ i) y := by
-    intro i
-    rw [pow_succ', Equiv.Perm.mul_apply]
-    simp
-  intro i
-  induction i with
-  | zero => intro h; exact absurd h (lt_irrefl 0)
-  | succ i ih =>
-      intro _ hi n
-      have hr := hne (i + 1) (Nat.succ_pos i) hi
-      have hprev : ∀ m, reach σ p st y m ((σ⁻¹ ^ i) y) ≤ pass σ p st y i := by
-        intro m
-        rcases Nat.eq_zero_or_pos i with h0 | h0
-        · subst h0
-          exact reach_le_one st y m _
-        · exact ih h0 (Nat.lt_of_succ_lt hi) m
-      rcases n with _ | n
-      · exact bot_le
-      · rw [pass]
-        cases h : st ((σ⁻¹ ^ (i + 1)) y) with
-        | hit => rw [reach_succ_hit n hr h]; exact bot_le
-        | miss =>
-            rw [reach_succ_miss n hr h, hstep, one_mul]
-            exact hprev n
-        | fresh =>
-            rw [reach_succ_fresh n hr h, hstep]
-            exact mul_le_mul' le_rfl (hprev n)
-
-/-- The fresh positions among the `j` positions before `y`, weighted by their passing
-probabilities. -/
-noncomputable def back (σ : Equiv.Perm α) (p : ℝ≥0∞) (st : α → St) (y : α) : ℕ → ℝ≥0∞
-  | 0 => 0
-  | j + 1 => back σ p st y j + (if st ((σ⁻¹ ^ (j + 1)) y) = .fresh then pass σ p st y (j + 1) else 0)
-
-omit [DecidableEq α] in
-/-- The invariant of the backward scan: `p · back + (1 − p) · pass ≤ 1 − p`. -/
-theorem back_le (hp : p ≤ 1) (st : α → St) (y : α) :
-    ∀ j, p * back σ p st y j + (1 - p) * pass σ p st y j ≤ 1 - p
-  | 0 => by simp [back, pass]
-  | j + 1 => by
-      have ih := back_le hp st y j
-      rw [back, pass]
-      cases h : st ((σ⁻¹ ^ (j + 1)) y) with
-      | hit =>
-          simp only [zero_mul, mul_zero, add_zero, reduceCtorEq, ite_false]
-          exact le_trans le_self_add ih
-      | miss =>
-          simp only [one_mul, reduceCtorEq, ite_false, add_zero]
-          exact ih
-      | fresh =>
-          simp only [ite_true]
-          set P := pass σ p st y j
-          set B := back σ p st y j
-          calc p * (B + (1 - p) * P) + (1 - p) * ((1 - p) * P)
-              = p * B + (p + (1 - p)) * ((1 - p) * P) := by ring
-            _ = p * B + (1 - p) * P := by rw [add_tsub_cancel_of_le hp, one_mul]
-            _ ≤ _ := ih
-
-omit [DecidableEq α] in
-theorem sum_range_back (st : α → St) (y : α) (h : α → ℝ≥0∞) (hh : ∀ x, h x = if st x = .fresh then 1 else 0) :
-    ∀ A, ∑ i ∈ Finset.range A, (if 0 < i then h ((σ⁻¹ ^ i) y) * pass σ p st y i else 0) =
-      back σ p st y (A - 1)
-  | 0 => rfl
-  | 1 => by simp [back]
-  | A + 2 => by
-      have hb : back σ p st y (A + 1) = back σ p st y A +
-          (if st ((σ⁻¹ ^ (A + 1)) y) = .fresh then pass σ p st y (A + 1) else 0) := rfl
-      rw [Finset.sum_range_succ, sum_range_back st y h hh (A + 1)]
-      simp only [Nat.add_sub_cancel, Nat.succ_pos, ite_true]
-      rw [show A + 2 - 1 = A + 1 from rfl, hb, hh]
-      split_ifs <;> simp
-
-variable [Fintype α]
-
-/-- **The fresh starts that reach a position** weigh at most `(1 − p)/p`. -/
-theorem sum_reach_le (hp : p ≤ 1) (st : α → St) (y : α) (A : ℕ) (hA : ∀ j, 0 < j → j < A → (σ ^ j) y ≠ y) :
-    p * ∑ r, (if r ≠ y ∧ st r = .fresh then reach σ p st y A r else 0) ≤ 1 - p := by
-  set h : α → ℝ≥0∞ := fun x => if st x = .fresh then 1 else 0 with hdef
-  have hpoint : ∀ r, (if r ≠ y ∧ st r = .fresh then reach σ p st y A r else 0) ≤
-      ∑ i ∈ Finset.range A, (if (σ⁻¹ ^ i) y = r then
-        (if 0 < i then h ((σ⁻¹ ^ i) y) * pass σ p st y i else 0) else 0) := by
-    intro r
-    split_ifs with hr
-    · by_cases h0 : reach σ p st y A r = 0
-      · rw [h0]; exact bot_le
-      · obtain ⟨i, hi0, hiA, hri⟩ := reach_ne_zero st y A r hr.1 h0
-        subst hri
-        refine le_trans ?_ (Finset.single_le_sum (f := fun j => if (σ⁻¹ ^ j) y = (σ⁻¹ ^ i) y then
-          (if 0 < j then h ((σ⁻¹ ^ j) y) * pass σ p st y j else 0) else 0) (fun _ _ => bot_le)
-          (Finset.mem_range.2 hiA))
-        have hh : h ((σ⁻¹ ^ i) y) = 1 := ite_eq_left hr.2
-        rw [ite_eq_left rfl, ite_eq_left hi0, hh, one_mul]
-        exact reach_le_pass st y A hA i hi0 hiA A
-    · exact bot_le
-  calc p * ∑ r, (if r ≠ y ∧ st r = .fresh then reach σ p st y A r else 0)
-      ≤ p * ∑ r, ∑ i ∈ Finset.range A, (if (σ⁻¹ ^ i) y = r then
-          (if 0 < i then h ((σ⁻¹ ^ i) y) * pass σ p st y i else 0) else 0) := by
-        gcongr with r _
-        exact hpoint r
-    _ = p * ∑ i ∈ Finset.range A, (if 0 < i then h ((σ⁻¹ ^ i) y) * pass σ p st y i else 0) := by
-        rw [Finset.sum_comm]
-        congr 1
-        refine Finset.sum_congr rfl fun i _ => ?_
-        rw [Finset.sum_ite_eq]
-        simp
-    _ = p * back σ p st y (A - 1) := by rw [sum_range_back st y h (fun _ => rfl)]
-    _ ≤ p * back σ p st y (A - 1) + (1 - p) * pass σ p st y (A - 1) := le_self_add
-    _ ≤ 1 - p := back_le hp st y _
-
-end Reach
-
-/-! ### The value of a message: all starts -/
-
-section Group
-
-variable [DecidableEq α] [Fintype α]
-
-/-! ### The mass that stays on the identity -/
-
-/-- A walk that ends at a cached hit reached one. -/
-theorem hit_le_sum_reach (st : α → St) :
-    ∀ (A : ℕ) (r : α), walk σ p st (fun _ => 1) 0 0 A r ≤
-      ∑ x, (if st x = .hit then reach σ p st x A r else 0)
-  | 0, _ => bot_le
-  | A + 1, r => by
-      cases h : st r with
-      | hit =>
-          rw [walk_succ_hit _ _ _ _ h]
-          refine le_trans (le_of_eq ?_) (Finset.single_le_sum (fun _ _ => bot_le) (Finset.mem_univ r))
-          rw [ite_eq_left h, reach_self]
-      | miss =>
-          rw [walk_succ_miss _ _ _ _ h]
-          refine le_trans (hit_le_sum_reach st A (σ r)) (Finset.sum_le_sum fun x _ => ?_)
-          split_ifs with hx
-          · rw [reach_succ_miss A (fun hrx => by rw [hrx, hx] at h; cases h) h]
-          · exact le_rfl
-      | fresh =>
-          rw [walk_succ_fresh _ _ _ _ h, mul_zero, zero_add]
-          refine le_trans (mul_le_mul' le_rfl (hit_le_sum_reach st A (σ r))) ?_
-          rw [Finset.mul_sum]
-          refine Finset.sum_le_sum fun x _ => ?_
-          split_ifs with hx
-          · rw [reach_succ_fresh A (fun hrx => by rw [hrx, hx] at h; cases h) h]
-          · rw [mul_zero]
-
-/-- The fresh starts end at a cached hit with total weight at most `(1 − p)/p` per hit. -/
-theorem sum_fresh_hit_le (hp : p ≤ 1) (st : α → St) (A : ℕ) (hA : ∀ x j, 0 < j → j < A → (σ ^ j) x ≠ x) :
-    p * ∑ r, (if st r = .fresh then walk σ p st (fun _ => 1) 0 0 A r else 0) ≤
-      (Finset.univ.filter fun x => st x = .hit).card * (1 - p) := by
-  calc p * ∑ r, (if st r = .fresh then walk σ p st (fun _ => 1) 0 0 A r else 0)
-      ≤ p * ∑ r, ∑ x, (if st x = .hit then (if r ≠ x ∧ st r = .fresh then reach σ p st x A r else 0) else 0) := by
-        gcongr with r _
-        split_ifs with hr
-        · refine le_trans (hit_le_sum_reach st A r) (Finset.sum_le_sum fun x _ => ?_)
-          split_ifs with hx hrx
-          · exact le_rfl
-          · exact absurd ⟨fun h => (by rw [h, hx] at hr; cases hr), hr⟩ hrx
-          · exact le_rfl
-        · exact bot_le
-    _ = ∑ x, (if st x = .hit then p * ∑ r, (if r ≠ x ∧ st r = .fresh then reach σ p st x A r else 0) else 0) := by
-        rw [Finset.sum_comm, Finset.mul_sum]
-        refine Finset.sum_congr rfl fun x _ => ?_
-        split_ifs
-        · rfl
-        · simp
-    _ ≤ ∑ x, (if st x = .hit then (1 - p) else 0) := by
-        refine Finset.sum_le_sum fun x _ => ?_
-        split_ifs
-        · exact sum_reach_le hp st x A (hA x)
-        · exact le_rfl
-    _ = _ := by
-        rw [Finset.sum_ite, Finset.sum_const_zero, add_zero, Finset.sum_const, nsmul_eq_mul]
-
-end Group
-
-end XmssSecurity.LoopWalk
-end
-
-end
-
--- XmssSecurity/Scan/Moment.lean
-section
-
-@[expose] public section
-
-/-!
-# A quadratic potential for the landed count
+## A quadratic potential for the landed count
 
 `X = V / p` rescales the landed count, `D = X - n` its drift from the query count. `Λ` is a
 supermartingale of an encoding step (a query that lands with probability `p`, caching one input and
@@ -1911,7 +1411,7 @@ noncomputable def Λ (p : ℝ) (Q V C n F : ℕ) : ℝ :=
   (V / p) * C + (1 - p) * (V / p) ^ 2 - momentA p Q * n + (2 - p) * (Q * n - n ^ 2)
     + momentκ * (V / p - n) ^ 2 * F
 
-theorem encoding_step {p : ℝ} {Q V C n F : ℕ} (hp : 1 / 2 ^ 21 ≤ p) (hp' : p ≤ 1 / 2 ^ 20)
+theorem encoding_step {p : ℝ} {Q V C n F : ℕ} (hp : 1 / 2 ^ 21 ≤ p) (hp' : p ≤ 1 / 2 ^ 17)
     (hQ : Q ≤ 2 ^ 127) (hC : C ≤ n) (hF : 1 ≤ F) (hnF : n + F ≤ Q) :
     p * Λ p Q (V + 1) (C + 1) (n + 1) (F - 1) + (1 - p) * Λ p Q V (C + 1) (n + 1) (F - 1)
       ≤ Λ p Q V C n F := by
@@ -1952,21 +1452,19 @@ theorem encoding_step {p : ℝ} {Q V C n F : ℕ} (hp : 1 / 2 ^ 21 ≤ p) (hp' :
   have hsq := sq_nonneg (momentκ * D - (3 - 2 * p) / 2)
   have hκ : momentκ = 1 / 2 ^ 74 := rfl
   have hamgm : (3 - 2 * p) * D - momentκ * D ^ 2 ≤ 9 * 2 ^ 72 := by
-    have h9 : (3 - 2 * p) ^ 2 ≤ 9 := by linarith [mul_nonneg hp0.le (by linarith : (0 : ℝ) ≤ 3 - p)]
-    have h1 : momentκ * ((3 - 2 * p) * D - momentκ * D ^ 2) ≤ 9 / 4 := by linarith
+    have h9 : (3 - 2 * p) ^ 2 ≤ 9 := by
+      linarith only [mul_nonneg hp0.le (by linarith only [hp1] : (0 : ℝ) ≤ 3 - p)]
+    have h1 : momentκ * ((3 - 2 * p) * D - momentκ * D ^ 2) ≤ 9 / 4 := by linarith only [hsq, h9]
     rw [hκ] at h1 ⊢
-    linarith
+    linarith only [h1]
   have hbud : momentκ * (F - 1) * (1 - p) * u ≤ 2 ^ 74 := by
     have : (F - 1) * (1 - p) * u ≤ 2 ^ 127 * 2 ^ 21 := by
-      have h1 : (F - 1) * (1 - p) ≤ 2 ^ 127 := by linarith [mul_nonneg hF1 hp0.le]
-      have h2 : 0 ≤ (F - 1) * (1 - p) := mul_nonneg hF1 (by linarith)
+      have h1 : (F - 1) * (1 - p) ≤ 2 ^ 127 := by linarith only [mul_nonneg hF1 hp0.le, hFQ]
       calc (F - 1) * (1 - p) * u ≤ 2 ^ 127 * u := mul_le_mul_of_nonneg_right h1 hu0
         _ ≤ 2 ^ 127 * 2 ^ 21 := by gcongr
     rw [hκ, mul_assoc, mul_assoc, ← mul_assoc ((F : ℝ) - 1)]
-    linarith
-  have hlin : (1 - p) * u ≤ 2 ^ 21 := by linarith
+    linarith only [this]
   have hK : momentK = 2 ^ 76 := rfl
-  have hCn' : (C : ℝ) - (2 - p) * (2 * n) ≤ -(3 - 2 * p) * n := by linarith
   have : (3 - 2 * p) * x - (3 - 2 * p) * n = (3 - 2 * p) * D := by rw [hD]; ring
   linarith
 
@@ -1989,15 +1487,10 @@ theorem final_bound {p : ℝ} {Q V C n : ℕ} (F : ℕ) (hp : p ≤ 2) (hn : n �
 end XmssSecurity.Partner
 end
 
-end
-
--- XmssSecurity/Scan/MomentLift.lean
-section
-
 @[expose] public section
 
 /-!
-# The quadratic potential in `ℝ≥0∞`
+## The quadratic potential in `ℝ≥0∞`
 
 `F3` is `Λ + A n` with the remaining budget `Q - k`, and `⊤` once the count passes the budget. It is a
 supermartingale of an encoding step up to `A`, and bounds `V (p n + (1 - p) V)` by `p² F3`.
@@ -2032,7 +1525,7 @@ theorem F3_budget {n v k : ℕ} (hk : k < Q) : F3 p Q n v (k + 1) ≤ F3 p Q n v
     linarith
   · exact le_rfl
 
-theorem F3_encoding (hp : 1 / 2 ^ 21 ≤ p) (hp' : p ≤ 1 / 2 ^ 20) (hQ : Q ≤ 2 ^ 127) {n v k : ℕ}
+theorem F3_encoding (hp : 1 / 2 ^ 21 ≤ p) (hp' : p ≤ 1 / 2 ^ 17) (hQ : Q ≤ 2 ^ 127) {n v k : ℕ}
     (hn : n ≤ k) (hk : k < Q) :
     ENNReal.ofReal p * F3 p Q (n + 1) (v + 1) (k + 1) + ENNReal.ofReal (1 - p) * F3 p Q (n + 1) v (k + 1) ≤
       F3 p Q n v k + ENNReal.ofReal (momentA p Q) := by
@@ -2071,15 +1564,10 @@ theorem ofReal_le_F3 (hp0 : 0 < p) (hp1 : p ≤ 1) (n v k : ℕ) :
 end XmssSecurity.Partner
 end
 
-end
-
--- XmssSecurity/Scan/Reach.lean
-section
-
 @[expose] public section
 
 /-!
-# Reaching positions under one more query
+## Reaching positions under one more query
 
 * `reach_update_self`: the reach to `x` ignores the status of `x`.
 * `reach_probe`: a query at a fresh position is a martingale for the reach to any position.
@@ -2091,6 +1579,8 @@ section
 open ENNReal
 
 namespace XmssSecurity.LoopWalk
+
+open Common.LoopWalk
 
 variable {α : Type} {σ : Equiv.Perm α} {p : ℝ≥0∞} [DecidableEq α]
 
@@ -2259,20 +1749,13 @@ theorem mass_hit_le (hp : p ≤ 1) (st : α → St) (A : ℕ) (hA : ∀ x j, 0 <
 end XmssSecurity.LoopWalk
 end
 
-end
-
--- XmssSecurity/Scheme.lean
-section
-
 @[expose] public section
 
 /-!
-# The leanXMSS model
+## The leanXMSS model
 
-The scheme of `LeanXmss/Scheme.lean` (`doc/lean_xmss`) with precomputed keys: two layers of XMSS of
-height 16. The bottom layer is a forest of `2^16` trees over the `2^32` bottom one-time keys, its node
-indices global; top key `b` signs the root of bottom tree `b` once, at key generation. Every hash
-input is byte for byte the one of `LeanXmss`.
+The scheme of `LeanXmss/Scheme.lean` (`doc/lean_xmss`) with precomputed keys: one Merkle tree of
+height 32 over the `2^32` one-time keys. Every hash input is byte for byte the one of `LeanXmss`.
 -/
 
 open OracleComp OracleSpec ENNReal
@@ -2283,35 +1766,29 @@ namespace XmssSecurity
 
 def digestBits : Nat := 128
 def hashOutputBits : Nat := 256
-def messageBits : Nat := 256
 def publicParameterBits : Nat := 128
 def randomnessBits : Nat := 128
 /-- Encoding attempts per signature, `A_max`. -/
 def signingAttemptLimit : Nat := 2 ^ 32
-/-- The height `h` of each layer's trees. -/
-def treeHeight : Nat := 16
-/-- Leaf indices `idx < 2^32`, the bottom one-time keys. -/
-def lifetime : Nat := 2 ^ (2 * treeHeight)
-/-- The top one-time keys, one per bottom tree. -/
-def topLifetime : Nat := 2 ^ treeHeight
-/-- Bit 23 of `hi`, set on the top layer. -/
-def topFlag : Nat := 2 ^ 23
+/-- The height `h` of the tree. -/
+def treeHeight : Nat := 32
+/-- Leaf indices `idx < 2^32`, the one-time keys. -/
+def lifetime : Nat := 2 ^ treeHeight
 def winternitzBits : Nat := 2
 def chainLength : Nat := 2 ^ winternitzBits
-def numChains : Nat := 58
-def targetSum : Nat := 106
+def numChains : Nat := 64
+def targetSum : Nat := 133
 
-abbrev MasterSeed := BitVec 256
+/-- The scheme seed `S`, the hash of the secret key. -/
+abbrev SchemeSeed := BitVec 256
 
 abbrev Digest := BitVec digestBits
 abbrev HashOutput := BitVec hashOutputBits
-abbrev Message := BitVec messageBits
+abbrev Message := HashSig.Message
 abbrev PublicParameter := BitVec publicParameterBits
 abbrev Randomness := BitVec randomnessBits
-/-- `idx < 2^32`, a bottom one-time key. -/
+/-- `idx < 2^32`, a one-time key. -/
 abbrev LeafIndex := Fin lifetime
-/-- `b < 2^16`, a top one-time key and the bottom tree it signs. -/
-abbrev TopIndex := Fin topLifetime
 abbrev ChainIndex := Fin numChains
 abbrev Digit := Fin chainLength
 /-- A chain step; the tweak carries the step, and the chain index follows the value. -/
@@ -2320,12 +1797,9 @@ abbrev ChainStep := Fin (chainLength - 1)
 abbrev MerkleHeight := Fin (treeHeight + 1)
 /-- A level of the authentication path, below the root; the tweak carries `level + 1`. -/
 abbrev MerkleLevel := Fin treeHeight
-/-- A bottom node within a level, numbered globally across the forest. Level `ℓ` only uses the values
-below `2^(2h - ℓ)`. -/
+/-- A node within a level. Level `ℓ` only uses the values below `2^(h - ℓ)`. -/
 abbrev MerkleNode := Fin lifetime
-/-- A top node within a level. Level `ℓ` only uses the values below `2^(h - ℓ)`. -/
-abbrev TopNode := Fin topLifetime
-/-- A pair of chains `(2t, 2t + 1)`, `t < 29`: one seed derivation. -/
+/-- A pair of chains `(2t, 2t + 1)`, `t < 32`: one seed derivation. -/
 abbrev ChainPair := Fin (numChains / 2)
 abbrev Encoding := ChainIndex → Digit
 abbrev HashInput := List UInt8
@@ -2344,46 +1818,26 @@ def hashHalf (n : Nat) (output : HashOutput) : Digest :=
 
 /-- The pair of chains a chain belongs to. -/
 def chainPair (chain : ChainIndex) : ChainPair :=
-  ⟨chain.val / 2, by have h : chain.val < 58 := chain.isLt; show chain.val / 2 < 29; omega⟩
-
-/-- The top key of a leaf index, `idx / 2^16`. -/
-def topKeyOf (leafIndex : LeafIndex) : TopIndex :=
-  ⟨leafIndex.val / 2 ^ treeHeight, by
-    have h := leafIndex.isLt
-    simp only [lifetime, topLifetime, treeHeight] at h ⊢
-    omega⟩
+  ⟨chain.val / 2, by have h : chain.val < 64 := chain.isLt; show chain.val / 2 < 32; omega⟩
 
 /-- `pk = (root, P)`. -/
 structure PublicKey where
   root : Digest
   parameter : PublicParameter
 
-/-- One layer's signature: the randomizer, the `v` chain values and the authentication path. -/
-structure LayerSignature where
-  randomness : Randomness
-  chainValue : ChainIndex → Digest
-  authPath : Fin treeHeight → Digest
-deriving DecidableEq
-
-/-- Cached chain starts, chain values and Merkle nodes of both layers, the top signature of every
-bottom tree (its randomizer and codeword, `none` if its grinding failed), and the public parameter. -/
+/-- Cached chain starts, chain values and tree nodes, and the public parameter. -/
 structure SecretKey where
   parameter : PublicParameter
   chainStart : LeafIndex → ChainIndex → Digest
   chainValue : LeafIndex → ChainIndex → Digit → Digest
   treeValue : MerkleHeight → MerkleNode → Digest
-  topChainStart : TopIndex → ChainIndex → Digest
-  topChainValue : TopIndex → ChainIndex → Digit → Digest
-  topTreeValue : MerkleHeight → TopNode → Digest
-  topSigned : TopIndex → Option (Randomness × Encoding)
 
-/-- The bottom layer's randomizer, chain values and path, then the top layer's signature. The leaf
-index travels with the request and the forgery. -/
+/-- The randomizer, the chain values and the path. The leaf index travels with the request and the
+forgery. -/
 structure Signature where
   randomness : Randomness
   chainValue : ChainIndex → Digest
   authPath : Fin treeHeight → Digest
-  top : LayerSignature
 deriving DecidableEq
 
 /-- Serialize a bit vector into a fixed number of bytes, least significant byte first. -/
@@ -2399,7 +1853,7 @@ structure TweakFields where
   hi : BitVec 24
   lo : BitVec 32
 
-/-- The 16 address bytes `lo || hi || (tag + 32 * step) || 0^8`: `lo` on 4 bytes, `hi` on 3 bytes,
+/-- The 16 address bytes `lo || hi || (tag + 32 * step) || 0^64`: `lo` on 4 bytes, `hi` on 3 bytes,
 each least significant byte first, then the type byte, then 8 zero bytes. -/
 def fieldBytes (fields : TweakFields) : List UInt8 :=
   bytesLE 4 fields.lo ++ bytesLE 3 fields.hi ++ bytesLE 1 (fields.step ++ fields.tag) ++ bytesLE 8 0
@@ -2408,17 +1862,13 @@ def fieldBytes (fields : TweakFields) : List UInt8 :=
 def tweakFields (tag step hi lo : Nat) : TweakFields :=
   ⟨BitVec.ofNat 5 tag, BitVec.ofNat 3 step, BitVec.ofNat 24 hi, BitVec.ofNat 32 lo⟩
 
-/-- The verification hash domains of both layers: `TWEAK_CHAIN = 1`, `TWEAK_LEAF = 2`,
-`TWEAK_NODE = 3`, `TWEAK_MSG = 12`, the top layer's `hi` carrying `topFlag`. -/
+/-- The verification hash domains: `TWEAK_CHAIN = 1`, `TWEAK_LEAF = 2`, `TWEAK_NODE = 3`,
+`TWEAK_MSG = 12`. -/
 inductive HashDomain where
   | chain (leafIndex : LeafIndex) (chain : ChainIndex) (step : ChainStep)
   | leaf (leafIndex : LeafIndex)
   | merkle (level : MerkleLevel) (node : MerkleNode)
   | encoding (leafIndex : LeafIndex)
-  | topChain (key : TopIndex) (chain : ChainIndex) (step : ChainStep)
-  | topLeaf (key : TopIndex)
-  | topMerkle (level : MerkleLevel) (node : TopNode)
-  | topEncoding (key : TopIndex)
 deriving DecidableEq
 
 /-- Serialize a typed hash domain into the fields of a tweak. -/
@@ -2427,10 +1877,6 @@ def hashDomainFields : HashDomain → TweakFields
   | .leaf leafIndex => tweakFields 2 0 0 leafIndex
   | .merkle level node => tweakFields 3 0 (level.val + 1) node
   | .encoding leafIndex => tweakFields 12 0 0 leafIndex
-  | .topChain key _ step => tweakFields 1 step topFlag key
-  | .topLeaf key => tweakFields 2 0 topFlag key
-  | .topMerkle level node => tweakFields 3 0 (topFlag + level.val + 1) node
-  | .topEncoding key => tweakFields 12 0 topFlag key
 
 /-- The exact 16 bytes supplied by the specification as a hash tweak. -/
 def tweakBytes (domain : HashDomain) : List UInt8 :=
@@ -2440,7 +1886,6 @@ def tweakBytes (domain : HashDomain) : List UInt8 :=
 index is not in the address, so a key's chains share their step addresses. -/
 def domainSuffix : HashDomain → HashInput
   | .chain _ chain _ => bytesLE 16 (BitVec.ofNat 128 chain.val)
-  | .topChain _ chain _ => bytesLE 16 (BitVec.ofNat 128 chain.val)
   | _ => []
 
 /-- The random-oracle input of every tweakable hash call: `P || A || payload`, where a chain step's
@@ -2451,7 +1896,7 @@ def tweakableHashInput (parameter : PublicParameter) (domain : HashDomain)
 
 /-! ### The target-sum code
 
-`v = 58` digits of `w = 2` bits, the low `2v = 116` bits of the digest; the code is the words of digit sum `T = 106` whose top `12` bits, the last `6` base-4 digits, are zero. -/
+`v = 64` digits of `w = 2` bits, all `2v = 128` bits of the digest; the code is the words of digit sum `T = 133`. -/
 
 namespace TargetSum
 
@@ -2464,9 +1909,6 @@ def Valid (x : Encoding) : Prop := sum x = targetSum
 instance : DecidablePred Valid :=
   fun x => inferInstanceAs (Decidable (sum x = targetSum))
 
-/-- The bits above the `v` digits: `128 - 2v = 12`, which a codeword holds at zero. -/
-def zeroBits : Nat := digestBits - winternitzBits * numChains
-
 /-- Offset of a two-bit digit. -/
 def digitOffset (i : ChainIndex) : Nat := winternitzBits * i.val
 
@@ -2474,15 +1916,13 @@ def digitOffset (i : ChainIndex) : Nat := winternitzBits * i.val
 def digestEncoding (digest : Digest) : Encoding :=
   fun i => (digest.extractLsb' (digitOffset i) winternitzBits).toFin
 
-/-- The top `128 - 2v` bits of a digest. -/
-def digestTop (digest : Digest) : BitVec zeroBits :=
-  digest.extractLsb' (winternitzBits * numChains) zeroBits
-
-/-- A digest is a codeword when its last `64 - v` base-4 digits, its top 12 bits, are zero and its
-first `v` digits sum to `T`. -/
+/-- A digest is a codeword when its `v` digits sum to `T`. -/
 def decodeDigest (digest : Digest) : Option Encoding :=
-  if digestTop digest = 0 ∧ Valid (digestEncoding digest)
-  then some (digestEncoding digest) else none
+  if Valid (digestEncoding digest) then some (digestEncoding digest) else none
+
+/- A test of `Valid` on a digest's digits is decided by their sum, which the elaborator must not
+evaluate when it reduces a decoding. -/
+attribute [irreducible] sum
 
 end TargetSum
 
@@ -2512,15 +1952,11 @@ namespace Concrete
 /-- `m || rho`: with `P || A`, 80 bytes, one block of the leanVM hash, so a trial is one Keccak-f
 permutation. -/
 def encodingPayload (message : Message) (randomness : Randomness) : HashInput :=
-  bytesLE 32 message ++ bytesLE 16 randomness
+  message.bytes.toList ++ bytesLE 16 randomness
 
 /-- `pk_0 || ... || pk_{v-1}`. -/
 def leafPayload (endpoints : ChainIndex → Digest) : HashInput :=
   (List.ofFn endpoints).flatMap (bytesLE 16)
-
-/-- `r_b || rho`: the top layer signs a 16-byte bottom root. -/
-def topEncodingPayload (root : Digest) (randomness : Randomness) : HashInput :=
-  bytesLE 16 root ++ bytesLE 16 randomness
 
 /-- The two children of a Merkle node. -/
 def nodePayload (left right : Digest) : HashInput :=
@@ -2567,23 +2003,6 @@ def leafHash (parameter : PublicParameter) (leafIndex : LeafIndex)
 def nodeHash (parameter : PublicParameter) (level : MerkleLevel) (node : MerkleNode)
     (left right : Digest) : m Digest :=
   tweakableHash parameter (.merkle level node) (nodePayload left right)
-
-/-- The top layer's message digest of a bottom root. -/
-def topEncodingHash (parameter : PublicParameter) (key : TopIndex)
-    (root : Digest) (randomness : Randomness) : m Digest :=
-  tweakableHash parameter (.topEncoding key) (topEncodingPayload root randomness)
-
-def topChainHash (parameter : PublicParameter) (key : TopIndex) (chain : ChainIndex)
-    (step : ChainStep) (value : Digest) : m Digest :=
-  tweakableHash parameter (.topChain key chain step) (bytesLE 16 value)
-
-def topLeafHash (parameter : PublicParameter) (key : TopIndex)
-    (endpoints : ChainIndex → Digest) : m Digest :=
-  tweakableHash parameter (.topLeaf key) (leafPayload endpoints)
-
-def topNodeHash (parameter : PublicParameter) (level : MerkleLevel) (node : TopNode)
-    (left right : Digest) : m Digest :=
-  tweakableHash parameter (.topMerkle level node) (nodePayload left right)
 
 /-! ### Verification -/
 
@@ -2639,55 +2058,11 @@ def authenticationRoot (parameter : PublicParameter) (leafIndex : LeafIndex)
       let current ← authenticationRoot parameter leafIndex signature levels leaf
       authenticationNodeHash parameter leafIndex levels current (signaturePath signature levels)
 
-/-- A top chain walk, as `chainWalk`. -/
-def topChainWalk (parameter : PublicParameter) (key : TopIndex) (chain : ChainIndex) :
-    Nat → Nat → Digest → m Digest
-  | _, 0, value => pure value
-  | position, steps + 1, value => do
-      let previous ← topChainWalk parameter key chain position steps value
-      if hposition : position + steps < chainLength - 1 then
-        topChainHash parameter key chain ⟨position + steps, hposition⟩ previous
-      else
-        pure 0
-
-/-- The top node on the path of key `b` one level above `level`. -/
-def topNodeIndex (key : TopIndex) (level : Nat) : TopNode :=
-  ⟨key.val / 2 ^ (level + 1), by
-    have hle := Nat.div_le_self key.val (2 ^ (level + 1))
-    exact hle.trans_lt key.isLt⟩
-
-/-- `Z_levels` of the top tree, folded up from the top leaf. -/
-def topAuthenticationRoot (parameter : PublicParameter) (key : TopIndex)
-    (path : Fin treeHeight → Digest) : Nat → Digest → m Digest
-  | 0, leaf => pure leaf
-  | levels + 1, leaf => do
-      let current ← topAuthenticationRoot parameter key path levels leaf
-      if hlevel : levels < treeHeight then
-        let sibling := path ⟨levels, hlevel⟩
-        if key.val.testBit levels then
-          topNodeHash parameter ⟨levels, hlevel⟩ (topNodeIndex key levels) sibling current
-        else
-          topNodeHash parameter ⟨levels, hlevel⟩ (topNodeIndex key levels) current sibling
-      else
-        pure 0
-
-/-- The top layer's check: its signature of bottom root `root` by key `b` reaches the public root. -/
-def verifyTop (publicKey : PublicKey) (key : TopIndex) (root : Digest) (part : LayerSignature) :
-    m Bool := do
-  let digest ← topEncodingHash publicKey.parameter key root part.randomness
-  let some encoding := TargetSum.decodeDigest digest | return false
-  let endpoints ← sequenceFin fun chain =>
-    topChainWalk publicKey.parameter key chain (encoding chain).val
-      (chainLength - 1 - (encoding chain).val) (part.chainValue chain)
-  let leaf ← topLeafHash publicKey.parameter key endpoints
-  let topRoot ← topAuthenticationRoot publicKey.parameter key part.authPath treeHeight leaf
-  return decide (topRoot = publicKey.root)
-
-/-- Fold the bottom leaf to its tree's root, then check the top layer's signature of that root. -/
+/-- Fold the leaf up to the root and compare it with the public key. -/
 def verifyAfterLeaf
     (publicKey : PublicKey) (leafIndex : LeafIndex) (signature : Signature) (leaf : Digest) : m Bool := do
   let root ← authenticationRoot publicKey.parameter leafIndex signature treeHeight leaf
-  verifyTop publicKey (topKeyOf leafIndex) root signature.top
+  return decide (root = publicKey.root)
 
 /-- `Ver(pk, idx, m, sigma)`. -/
 def verify (publicKey : PublicKey) (leafIndex : LeafIndex)
@@ -2733,77 +2108,22 @@ def treeNode (parameter : PublicParameter) (secret : LeafIndex → ChainIndex �
       else
         pure 0
 
-/-- The root of bottom tree `b`: node `b` of level `h`. -/
-def bottomRootNode (key : TopIndex) : MerkleNode :=
-  ⟨key.val, key.isLt.trans_le (Nat.pow_le_pow_right (by decide) (by simp [treeHeight]))⟩
+/-- The public root is node `0` of level `h`. -/
+def rootNode : MerkleNode :=
+  ⟨0, by simp [lifetime]⟩
 
-/-- The top chain ends of key `b`. -/
-def topOneTimePublicKey (parameter : PublicParameter) (topSecret : TopIndex → ChainIndex → Digest)
-    (key : TopIndex) : m (ChainIndex → Digest) :=
-  sequenceFin fun chain =>
-    topChainWalk parameter key chain 0 (chainLength - 1) (topSecret key chain)
-
-/-- The top leaf of key `b`. -/
-def topLeafAt (parameter : PublicParameter) (topSecret : TopIndex → ChainIndex → Digest)
-    (key : TopIndex) : m Digest := do
-  let endpoints ← topOneTimePublicKey parameter topSecret key
-  topLeafHash parameter key endpoints
-
-def topNodeOfNat (value : Nat) : TopNode :=
-  ⟨value % topLifetime, Nat.mod_lt _ (by simp [topLifetime])⟩
-
-def topChildNode (node : TopNode) (right : Bool) : TopNode :=
-  topNodeOfNat (2 * node.val + if right then 1 else 0)
-
-/-- `X_{levels,node}` of the top tree. -/
-def topTreeNode (parameter : PublicParameter) (topSecret : TopIndex → ChainIndex → Digest) :
-    Nat → TopNode → m Digest
-  | 0, node => topLeafAt parameter topSecret node
-  | levels + 1, node => do
-      let left ← topTreeNode parameter topSecret levels (topChildNode node false)
-      let right ← topTreeNode parameter topSecret levels (topChildNode node true)
-      if hlevel : levels < treeHeight then
-        topNodeHash parameter ⟨levels, hlevel⟩ node left right
-      else
-        pure 0
-
-/-- The public root is node `0` of the top tree's level `h`. -/
-def rootNode : TopNode :=
-  ⟨0, by simp [topLifetime]⟩
-
-/-- The top grinding of bottom root `root` by key `b` from the base `R0`: the least trial whose digest
-is a codeword, with that codeword. -/
-def topSignFrom (parameter : PublicParameter) (key : TopIndex) (root : Digest) (base : Randomness) :
-    Nat → Nat → m (Option (Randomness × Encoding))
-  | 0, _ => pure none
-  | attempts + 1, trial => do
-      let randomness := base + BitVec.ofNat randomnessBits trial
-      let digest ← topEncodingHash parameter key root randomness
-      match TargetSum.decodeDigest digest with
-      | some encoding => return some (randomness, encoding)
-      | none => topSignFrom parameter key root base attempts (trial + 1)
-
-/-- The honest computation of key generation: every bottom root and its top signature (from the base
-`topBase b r_b`), then the top tree's root. -/
-def honestKeygen (parameter : PublicParameter) (secret : LeafIndex → ChainIndex → Digest)
-    (topSecret : TopIndex → ChainIndex → Digest) (topBase : TopIndex → Digest → m Randomness) :
-    m (Digest × (TopIndex → Option (Randomness × Encoding))) := do
-  let topSigned ← sequenceFin fun key => do
-    let bottomRoot ← treeNode parameter secret treeHeight (bottomRootNode key)
-    let base ← topBase key bottomRoot
-    topSignFrom parameter key bottomRoot base signingAttemptLimit 0
-  let root ← topTreeNode parameter topSecret treeHeight rootNode
-  return (root, topSigned)
+/-- The honest computation of key generation: the tree's root. -/
+def honestKeygen (parameter : PublicParameter) (secret : LeafIndex → ChainIndex → Digest) :
+    m Digest :=
+  treeNode parameter secret treeHeight rootNode
 
 /-- Answer a hash query from a recorded query cache, and by 0 for an unrecorded input. -/
 def replayHash (cache : QueryCache HashSpec) : QueryImpl HashSpec Id :=
   fun input => (cache input).getD 0
 
-/-- Compute the stored chain values and nodes of both layers by replaying the key-generation query
-log. -/
+/-- Compute the stored chain values and nodes by replaying the key-generation query log. -/
 def precomputedSecretKey (parameter : PublicParameter)
-    (secret : LeafIndex → ChainIndex → Digest) (topSecret : TopIndex → ChainIndex → Digest)
-    (topSigned : TopIndex → Option (Randomness × Encoding)) (cache : QueryCache HashSpec) :
+    (secret : LeafIndex → ChainIndex → Digest) (cache : QueryCache HashSpec) :
     SecretKey where
   parameter := parameter
   chainStart := secret
@@ -2814,15 +2134,6 @@ def precomputedSecretKey (parameter : PublicParameter)
   treeValue := fun height node =>
     evalWithAnswerFn (replayHash cache)
       (treeNode parameter secret height.val node : OracleComp HashSpec Digest)
-  topChainStart := topSecret
-  topChainValue := fun key chain digit =>
-    evalWithAnswerFn (replayHash cache)
-      (topChainWalk parameter key chain 0 digit.val (topSecret key chain) :
-        OracleComp HashSpec Digest)
-  topTreeValue := fun height node =>
-    evalWithAnswerFn (replayHash cache)
-      (topTreeNode parameter topSecret height.val node : OracleComp HashSpec Digest)
-  topSigned := topSigned
 
 /-! ### Signing -/
 
@@ -2830,26 +2141,12 @@ def precomputedSecretKey (parameter : PublicParameter)
 def authenticationPathNode (leafIndex : LeafIndex) (level : MerkleLevel) : MerkleNode :=
   merkleNodeOfNat (Nat.xor (leafIndex.val / 2 ^ level.val) 1)
 
-/-- The sibling on the top path of key `b`. -/
-def topPathNode (key : TopIndex) (level : MerkleLevel) : TopNode :=
-  topNodeOfNat (Nat.xor (key.val / 2 ^ level.val) 1)
-
-/-- The top layer's signature of bottom tree `b`, read from the key (zeros if its grinding failed). -/
-def topPart (secretKey : SecretKey) (key : TopIndex) : LayerSignature :=
-  match secretKey.topSigned key with
-  | some (randomness, encoding) =>
-      { randomness := randomness
-        chainValue := fun chain => secretKey.topChainValue key chain (encoding chain)
-        authPath := fun level => secretKey.topTreeValue level.castSucc (topPathNode key level) }
-  | none => ⟨0, fun _ => 0, fun _ => 0⟩
-
 /-- The signature once the encoding is found. -/
 def precomputedSignWithEncoding (secretKey : SecretKey) (leafIndex : LeafIndex)
     (randomness : Randomness) (encoding : Encoding) : Signature :=
   { randomness := randomness
     chainValue := fun chain => secretKey.chainValue leafIndex chain (encoding chain)
-    authPath := fun level => secretKey.treeValue level.castSucc (authenticationPathNode leafIndex level)
-    top := topPart secretKey (topKeyOf leafIndex) }
+    authPath := fun level => secretKey.treeValue level.castSucc (authenticationPathNode leafIndex level) }
 
 /-- One attempt: hash once, and sign if the digest encodes. -/
 def precomputedSignAttempt (secretKey : SecretKey) (leafIndex : LeafIndex)
@@ -2858,26 +2155,21 @@ def precomputedSignAttempt (secretKey : SecretKey) (leafIndex : LeafIndex)
   let some encoding := TargetSum.decodeDigest digest | return none
   return some (precomputedSignWithEncoding secretKey leafIndex randomness encoding)
 
-/-- Signing fails at every leaf index of a bottom tree whose top grinding failed. -/
-def topSignedAt (secretKey : SecretKey) (leafIndex : LeafIndex) : Bool :=
-  (secretKey.topSigned (topKeyOf leafIndex)).isSome
-
 attribute [irreducible] verifyAfterLeaf treeNode
 
 end Concrete
 
 variable {m : Type → Type} [Monad m] [HasQuery HashSpec m]
 
-noncomputable def sampleMasterSeed : ProbComp MasterSeed :=
-  letI := SampleableType.ofFintype MasterSeed
-  $ᵗ MasterSeed
+noncomputable def sampleSchemeSeed : ProbComp SchemeSeed :=
+  letI := SampleableType.ofFintype SchemeSeed
+  $ᵗ SchemeSeed
 
 namespace Seeded
 
-/-- The scheme's seed `S` and the chain and tree values and top signatures computed during key
-generation. -/
+/-- The scheme's seed `S` and the chain and tree values computed during key generation. -/
 structure SecretKey where
-  seed : MasterSeed
+  seed : SchemeSeed
   precomputed : XmssSecurity.SecretKey
 
 /-- Try the randomizers `base + trial, base + trial + 1, ...`, stopping at the first admissible
@@ -2896,15 +2188,10 @@ end Seeded
 end XmssSecurity
 end
 
-end
-
--- XmssSecurity/Statement.lean
-section
-
 @[expose] public section
 
 /-!
-# The model's signing requests and forgeries
+## The model's signing requests and forgeries
 
 The requests, forgeries and signing transcripts of the model's SUF-CMA game (`Proof/ConsistentQueryBound.lean`) for the scheme in `Scheme.lean`.
 -/
@@ -2956,15 +2243,10 @@ end SigningTranscript
 end XmssSecurity
 end
 
-end
-
--- XmssSecurity/Proof/AdaptiveLeafIndexCollision.lean
-section
-
 @[expose] public section
 
 /-!
-# The encoding monitor and its collision pairs
+## The encoding monitor and its collision pairs
 
 `EncodingMonitor` replays a list of observed actions, each a query or a signature at a leaf index
 with its hash output. Its `State` keeps the digests (`truncateHash` of the output) queried at each
@@ -3401,14 +2683,14 @@ theorem runObserved_empty_eq_true_of_query_before_sign
     (hnoMiddleSign : leafIndex ∉ observedSignLeafIndices middle)
     (hcollision : truncateHash queriedOutput = truncateHash signedOutput)
     (hvalid : (observedSignLeafIndices
-      (before ++ [.query leafIndex queriedOutput] ++ middle ++
-        [.sign leafIndex signedOutput] ++ after)).Nodup) :
+      (before ++ [ObservedAction.query leafIndex queriedOutput] ++ middle ++
+        [ObservedAction.sign leafIndex signedOutput] ++ after)).Nodup) :
     runObserved State.empty
-      (before ++ [.query leafIndex queriedOutput] ++ middle ++
-        [.sign leafIndex signedOutput] ++ after) = true := by
+      (before ++ [ObservedAction.query leafIndex queriedOutput] ++ middle ++
+        [ObservedAction.sign leafIndex signedOutput] ++ after) = true := by
   let tail := .query leafIndex queriedOutput :: middle ++ .sign leafIndex signedOutput :: after
-  have hlist : before ++ [.query leafIndex queriedOutput] ++ middle ++
-      [.sign leafIndex signedOutput] ++ after = before ++ tail := by
+  have hlist : before ++ [ObservedAction.query leafIndex queriedOutput] ++ middle ++
+      [ObservedAction.sign leafIndex signedOutput] ++ after = before ++ tail := by
     simp [tail, List.append_assoc]
   rw [hlist]
   have hreplayValid : (replayObserved State.empty (before ++ tail)).valid = true :=
@@ -3434,14 +2716,14 @@ theorem runObserved_empty_eq_true_of_sign_before_query
     (hnoMiddleSign : leafIndex ∉ observedSignLeafIndices middle)
     (hcollision : truncateHash signedOutput = truncateHash queriedOutput)
     (hvalid : (observedSignLeafIndices
-      (before ++ [.sign leafIndex signedOutput] ++ middle ++
-        [.query leafIndex queriedOutput] ++ after)).Nodup) :
+      (before ++ [ObservedAction.sign leafIndex signedOutput] ++ middle ++
+        [ObservedAction.query leafIndex queriedOutput] ++ after)).Nodup) :
     runObserved State.empty
-      (before ++ [.sign leafIndex signedOutput] ++ middle ++
-        [.query leafIndex queriedOutput] ++ after) = true := by
+      (before ++ [ObservedAction.sign leafIndex signedOutput] ++ middle ++
+        [ObservedAction.query leafIndex queriedOutput] ++ after) = true := by
   let tail := .sign leafIndex signedOutput :: middle ++ .query leafIndex queriedOutput :: after
-  have hlist : before ++ [.sign leafIndex signedOutput] ++ middle ++
-      [.query leafIndex queriedOutput] ++ after = before ++ tail := by
+  have hlist : before ++ [ObservedAction.sign leafIndex signedOutput] ++ middle ++
+      [ObservedAction.query leafIndex queriedOutput] ++ after = before ++ tail := by
     simp [tail, List.append_assoc]
   rw [hlist]
   have hreplayValid : (replayObserved State.empty (before ++ tail)).valid = true :=
@@ -3464,7 +2746,7 @@ theorem observedSignLeafIndices_not_mem_around_sign
     (leafIndex : LeafIndex) (output : HashOutput)
     (before after : List ObservedAction)
     (hvalid : (observedSignLeafIndices
-      (before ++ [.sign leafIndex output] ++ after)).Nodup) :
+      (before ++ [ObservedAction.sign leafIndex output] ++ after)).Nodup) :
     leafIndex ∉ observedSignLeafIndices before ∧ leafIndex ∉ observedSignLeafIndices after := by
   have hnormalized :
       (observedSignLeafIndices before ++ leafIndex :: observedSignLeafIndices after).Nodup := by
@@ -3480,13 +2762,13 @@ theorem runObserved_empty_eq_true_of_query_before_sign_of_nodup
     (before middle after : List ObservedAction)
     (hcollision : truncateHash queriedOutput = truncateHash signedOutput)
     (hvalid : (observedSignLeafIndices
-      (before ++ [.query leafIndex queriedOutput] ++ middle ++
-        [.sign leafIndex signedOutput] ++ after)).Nodup) :
+      (before ++ [ObservedAction.query leafIndex queriedOutput] ++ middle ++
+        [ObservedAction.sign leafIndex signedOutput] ++ after)).Nodup) :
     runObserved State.empty
-      (before ++ [.query leafIndex queriedOutput] ++ middle ++
-        [.sign leafIndex signedOutput] ++ after) = true := by
+      (before ++ [ObservedAction.query leafIndex queriedOutput] ++ middle ++
+        [ObservedAction.sign leafIndex signedOutput] ++ after) = true := by
   have haround := observedSignLeafIndices_not_mem_around_sign leafIndex signedOutput
-    (before ++ [.query leafIndex queriedOutput] ++ middle) after (by
+    (before ++ [ObservedAction.query leafIndex queriedOutput] ++ middle) after (by
       simpa [List.append_assoc] using hvalid)
   have hnoPrefix : leafIndex ∉ observedSignLeafIndices before := by
     intro hmem
@@ -3506,13 +2788,13 @@ theorem runObserved_empty_eq_true_of_sign_before_query_of_nodup
     (before middle after : List ObservedAction)
     (hcollision : truncateHash signedOutput = truncateHash queriedOutput)
     (hvalid : (observedSignLeafIndices
-      (before ++ [.sign leafIndex signedOutput] ++ middle ++
-        [.query leafIndex queriedOutput] ++ after)).Nodup) :
+      (before ++ [ObservedAction.sign leafIndex signedOutput] ++ middle ++
+        [ObservedAction.query leafIndex queriedOutput] ++ after)).Nodup) :
     runObserved State.empty
-      (before ++ [.sign leafIndex signedOutput] ++ middle ++
-        [.query leafIndex queriedOutput] ++ after) = true := by
+      (before ++ [ObservedAction.sign leafIndex signedOutput] ++ middle ++
+        [ObservedAction.query leafIndex queriedOutput] ++ after) = true := by
   have haround := observedSignLeafIndices_not_mem_around_sign leafIndex signedOutput before
-    (middle ++ [.query leafIndex queriedOutput] ++ after) (by
+    (middle ++ [ObservedAction.query leafIndex queriedOutput] ++ after) (by
       simpa [List.append_assoc] using hvalid)
   have hnoMiddle : leafIndex ∉ observedSignLeafIndices middle := by
     intro hmem
@@ -3554,11 +2836,11 @@ theorem observedSignLeafIndices_sublist {left right : List ObservedAction}
     List.Sublist (observedSignLeafIndices left) (observedSignLeafIndices right) := by
   induction hsub with
   | slnil => exact .slnil
-  | cons action hsub ih =>
+  | cons action _ ih =>
       cases action with
       | query leafIndex output => exact ih
       | sign leafIndex output => exact ih.cons leafIndex
-  | cons_cons action hsub ih =>
+  | cons_cons action _ ih =>
       cases action with
       | query leafIndex output => exact ih
       | sign leafIndex output => exact ih.cons_cons leafIndex
@@ -3770,15 +3052,10 @@ theorem runObserved_empty_eq_true_mono_sublist
 end XmssSecurity.EncodingMonitor
 end
 
-end
-
--- XmssSecurity/Proof/AdaptiveRevealMonitor.lean
-section
-
 @[expose] public section
 
 /-!
-# The reveal monitor's state
+## The reveal monitor's state
 
 `AdaptiveRevealMonitor.State` holds the digests probed at each index (`pending`) and the value
 revealed there (`revealed`). Adding a pending digest raises `State.pendingCount` by at most one
@@ -3872,15 +3149,10 @@ theorem State.pendingCount_empty : (State.empty : State Index).pendingCount = 0 
 end XmssSecurity.AdaptiveRevealMonitor
 end
 
-end
-
--- XmssSecurity/Proof/CacheAgreement.lean
-section
-
 @[expose] public section
 
 /-!
-# Caches that agree on a set of inputs
+## Caches that agree on a set of inputs
 
 `HashCachesAgreeOn inputs left right` says two hash caches answer alike on every input in `inputs`;
 caching the same answer at one input, or at inputs outside the set, keeps it
@@ -3961,15 +3233,10 @@ theorem relTriple_with_support
 end XmssSecurity
 end
 
-end
-
--- XmssSecurity/Proof/CacheQuerySupport.lean
-section
-
 @[expose] public section
 
 /-!
-# What a query bound says about the lazy oracle's cache
+## What a query bound says about the lazy oracle's cache
 
 Two facts about a computation run against the lazy random oracle `randomOracle`:
 `cache_none_of_zero_query_bound` (an input the computation never queries and the cache does not
@@ -4094,11 +3361,7 @@ theorem cache_unique_of_query_bound_one {α : Type}
 end XmssSecurity.Concrete.CacheReplay
 end
 
-end
-
--- XmssSecurity/Proof/EncodingLemmas.lean
-section
-
+/-! ## Encoding lemmas -/
 @[expose] public section
 
 namespace XmssSecurity
@@ -4120,7 +3383,7 @@ def verificationWork (x : Encoding) : Nat :=
 abbrev SuffixPosition (x : Encoding) :=
   Σ i : ChainIndex, Fin (chainLength - 1 - (x i).val)
 
-/-- Every valid encoding makes the verifier walk exactly 68 WOTS chain edges. -/
+/-- Every valid encoding makes the verifier walk exactly `verificationChainHashes` WOTS chain edges. -/
 theorem verificationWork_eq (x : Encoding) (hx : Valid x) :
     verificationWork x = verificationChainHashes := by
   unfold Valid sum at hx
@@ -4140,92 +3403,42 @@ noncomputable def enumerateSuffixPositions (x : Encoding) (hx : Valid x) :
     SuffixPosition x ≃ Fin verificationChainHashes :=
   Fintype.equivFinOfCardEq (card_suffixPosition x hx)
 
-/-! The encoding-view decomposition of a digest: the 58 two-bit digits together with the top 12 bits.
-The statement's `decodeDigest` tests the top bits; `decodeDigest_eq_decodeView` restates it through this
-view. -/
+/-! A digest is its `v = 64` two-bit digits: `digestEncoding` is injective, and a digest decodes to
+its digits when they are a codeword (`decodeDigest_eq_some_iff`). -/
 
-/-- The top bits accompany the 58 two-bit digits. -/
-abbrev EncodingView := Encoding × BitVec zeroBits
-
-def digestView (digest : Digest) : EncodingView :=
-  (digestEncoding digest, digestTop digest)
-
-def ValidView (view : EncodingView) : Prop :=
-  view.2 = 0 ∧ Valid view.1
-
-noncomputable def decodeView (view : EncodingView) : Option Encoding := by
-  classical
-  exact if ValidView view then some view.1 else none
-
-theorem decodeDigest_eq_decodeView (digest : Digest) :
-    decodeDigest digest = decodeView (digestView digest) := by
-  classical
-  unfold decodeDigest decodeView
-  refine if_congr ?_ rfl rfl
-  simp only [ValidView, digestView]
-
-theorem digestView_injective : Function.Injective digestView := by
-  intro left right hview
-  have hencoding : digestEncoding left = digestEncoding right :=
-    congrArg Prod.fst hview
-  have htop : digestTop left = digestTop right :=
-    congrArg Prod.snd hview
+theorem digestEncoding_injective : Function.Injective digestEncoding := by
+  intro left right hencoding
   apply BitVec.eq_of_getLsbD_eq
   intro bit hbit
   have hbelow128 : bit < 128 := by simpa [digestBits] using hbit
-  by_cases hlow : bit < winternitzBits * numChains
-  · let chain : ChainIndex := ⟨bit / winternitzBits, by
-      change bit / 2 < 58
-      simp only [winternitzBits, numChains] at hlow
-      omega⟩
-    let offsetBit := bit % winternitzBits
-    have hoffsetBit : offsetBit < winternitzBits := Nat.mod_lt bit (by decide)
-    have hoffset : digitOffset chain + offsetBit = bit := by
-      unfold digitOffset
-      change 2 * (bit / 2) + bit % 2 = bit
-      omega
-    have hextract :
-        left.extractLsb' (digitOffset chain) winternitzBits =
-          right.extractLsb' (digitOffset chain) winternitzBits := by
-      apply BitVec.toFin_injective
-      exact congrFun hencoding chain
-    have hlocalBit := congrArg (fun value => value.getLsbD offsetBit) hextract
-    simpa [BitVec.getLsbD_extractLsb', hoffsetBit, hoffset] using hlocalBit
-  · have hrel : bit - winternitzBits * numChains < zeroBits := by
-      simp only [zeroBits, digestBits, winternitzBits, numChains] at hlow ⊢
-      omega
-    have hlocalBit := congrArg (fun value => value.getLsbD (bit - winternitzBits * numChains)) htop
-    have hsum : winternitzBits * numChains + (bit - winternitzBits * numChains) = bit := by omega
-    simpa [digestTop, BitVec.getLsbD_extractLsb', hrel, hsum] using hlocalBit
-
-theorem decodeView_eq_some_iff {view : EncodingView} {x : Encoding} :
-    decodeView view = some x ↔ view = (x, 0) ∧ Valid x := by
-  classical
-  rcases view with ⟨digits, padding⟩
-  simp only [decodeView]
-  by_cases hview : ValidView (digits, padding)
-  · rw [ite_eq_left hview]
-    simp only [Option.some.injEq, Prod.mk.injEq]
-    constructor
-    · intro hdigits
-      subst x
-      exact ⟨⟨rfl, hview.1⟩, hview.2⟩
-    · exact fun h => h.1.1
-  · rw [ite_eq_right hview]
-    simp only [Prod.mk.injEq]
-    constructor
-    · intro heq
-      cases heq
-    · rintro ⟨⟨hdigits, hpadding⟩, hvalid⟩
-      exfalso
-      apply hview
-      refine ⟨hpadding, ?_⟩
-      exact hdigits.symm ▸ hvalid
+  let chain : ChainIndex := ⟨bit / winternitzBits, by
+    change bit / 2 < 64
+    omega⟩
+  let offsetBit := bit % winternitzBits
+  have hoffsetBit : offsetBit < winternitzBits := Nat.mod_lt bit (by decide)
+  have hoffset : digitOffset chain + offsetBit = bit := by
+    unfold digitOffset
+    change 2 * (bit / 2) + bit % 2 = bit
+    omega
+  have hextract :
+      left.extractLsb' (digitOffset chain) winternitzBits =
+        right.extractLsb' (digitOffset chain) winternitzBits := by
+    apply BitVec.toFin_injective
+    exact congrFun hencoding chain
+  have hlocalBit := congrArg (fun value => value.getLsbD offsetBit) hextract
+  simpa [BitVec.getLsbD_extractLsb', hoffsetBit, hoffset] using hlocalBit
 
 theorem decodeDigest_eq_some_iff {digest : Digest} {x : Encoding} :
-    decodeDigest digest = some x ↔ digestView digest = (x, 0) ∧ Valid x := by
-  rw [decodeDigest_eq_decodeView]
-  exact decodeView_eq_some_iff
+    decodeDigest digest = some x ↔ digestEncoding digest = x ∧ Valid x := by
+  unfold decodeDigest
+  by_cases hvalid : Valid (digestEncoding digest)
+  · rw [ite_eq_left hvalid]
+    simp only [Option.some.injEq]
+    exact ⟨fun h => ⟨h, h ▸ hvalid⟩, fun h => h.1⟩
+  · rw [ite_eq_right hvalid]
+    simp only [reduceCtorEq, false_iff]
+    rintro ⟨hdigits, hx⟩
+    exact hvalid (hdigits ▸ hx)
 
 theorem decodeDigest_zero_eq_none : decodeDigest (0 : Digest) = none := by
   cases hdecode : decodeDigest (0 : Digest) with
@@ -4233,9 +3446,7 @@ theorem decodeDigest_zero_eq_none : decodeDigest (0 : Digest) = none := by
   | some encoding =>
       exfalso
       have hview := decodeDigest_eq_some_iff.mp hdecode
-      have hencoding : digestEncoding (0 : Digest) = encoding :=
-        congrArg Prod.fst hview.1
-      rw [← hencoding] at hview
+      rw [← hview.1] at hview
       have hsum : sum (digestEncoding (0 : Digest)) = 0 := by
         unfold sum
         apply Finset.sum_eq_zero
@@ -4245,11 +3456,11 @@ theorem decodeDigest_zero_eq_none : decodeDigest (0 : Digest) = none := by
       rw [hsum] at hview
       exact (by decide : (0 : Nat) ≠ targetSum) hview.2
 
-/-- A valid target-sum encoding and zero padding determine one exact 128-bit digest. -/
+/-- A valid target-sum encoding determines one exact 128-bit digest. -/
 theorem digest_eq_of_decodeDigest_eq_some {left right : Digest} {x : Encoding}
     (hleft : decodeDigest left = some x) (hright : decodeDigest right = some x) :
   left = right := by
-  apply digestView_injective
+  apply digestEncoding_injective
   rw [(decodeDigest_eq_some_iff.mp hleft).1, (decodeDigest_eq_some_iff.mp hright).1]
 
 /-- Two distinct encoding-hash inputs decoding to the same valid encoding form a target collision. -/
@@ -4270,6 +3481,7 @@ theorem eq_of_pointwiseLE_of_valid {x y : Encoding} (hx : Valid x) (hy : Valid y
     funext i
     exact Fin.ext (Nat.le_antisymm (hxy i) (h i (Finset.mem_univ i)))
   have hsum : sum x < sum y := by
+    unfold sum
     apply Finset.sum_lt_sum
     · intro i _
       exact hxy i
@@ -4295,11 +3507,7 @@ end TargetSum
 end XmssSecurity
 end
 
-end
-
--- XmssSecurity/Proof/BadEvent.lean
-section
-
+/-! ## Bad event -/
 @[expose] public section
 
 namespace XmssSecurity
@@ -4315,15 +3523,10 @@ inductive BadEvent where
 end XmssSecurity
 end
 
-end
-
--- XmssSecurity/Proof/FirstLaneOracleSimulation.lean
-section
-
 @[expose] public section
 
 /-!
-# The first-lane oracle
+## The first-lane oracle
 
 `World` is the oracle of the first-lane experiment: uniform samples, encoding queries and encoding
 signing attempts at a leaf index (answered by hash outputs), probes of a table entry against a
@@ -4388,15 +3591,10 @@ noncomputable instance : DecidablePred (IsHazardQuery (Index := Index)) :=
 end XmssSecurity.FirstLaneOracleSimulation
 end
 
-end
-
--- XmssSecurity/Proof/FreshHashQuery.lean
-section
-
 @[expose] public section
 
 /-!
-# Uniform answers to fresh hash queries
+## Uniform answers to fresh hash queries
 
 A fresh query to the lazy random oracle samples `uniformHashOutput` and caches it
 (`randomOracle_run_none_eq_uniformHashOutput`). `EncodingSampleKind` tags such a sample as an
@@ -4434,15 +3632,10 @@ theorem randomOracle_run_none_eq_uniformHashOutput
 end XmssSecurity
 end
 
-end
-
--- XmssSecurity/Proof/IndexedHiddenValue.lean
-section
-
 @[expose] public section
 
 /-!
-# One coordinate of a uniform table
+## One coordinate of a uniform table
 
 A coordinate of a uniform table of digests equals any fixed target with probability
 `2^-digestBits` (`uniform_table_coordinate_probability`). `RevealProbeOracleSimulation` uses it to
@@ -4508,15 +3701,10 @@ theorem uniform_table_coordinate_probability (index : Index) (target : Digest) :
 end XmssSecurity.IndexedHiddenValue
 end
 
-end
-
--- XmssSecurity/Proof/Merkle.lean
-section
-
 @[expose] public section
 
 /-!
-# Equal Merkle roots: same path or a node collision
+## Equal Merkle roots: same path or a node collision
 
 `Merkle.ascend` climbs a tree with an arbitrary node hash. Two climbs reaching the same root start
 from the same leaf along the same path or collide at one level (`samePath_or_hasNodeCollision`);
@@ -4611,15 +3799,10 @@ theorem sameXmssPath_or_hasCollision {α β : Type} (nodeHash : Nat → α → �
 end XmssSecurity.Merkle
 end
 
-end
-
--- XmssSecurity/Proof/RandomOracle.lean
-section
-
 @[expose] public section
 
 /-!
-# A 256-bit oracle answer as two digest halves
+## A 256-bit oracle answer as two digest halves
 
 A random-oracle answer is 256 bits, and the scheme keeps its low 128-bit half (`truncateHash`).
 `hashOutputEquivDigestPair` splits an answer into an independent high half and that digest: a
@@ -4801,15 +3984,10 @@ theorem card_matchingOutputs (target : Digest) :
 end XmssSecurity.Rom
 end
 
-end
-
--- XmssSecurity/Proof/RandomizedStatement.lean
-section
-
 @[expose] public section
 
 /-!
-# The model's SUF-CMA game
+## The model's SUF-CMA game
 
 `romImpl` answers hash queries by the lazy random oracle and forwards uniform sampling. A `Scheme`
 has key generation, a signer and a verifier; an `Adversary` gets the public key, the random oracle
@@ -4826,7 +4004,7 @@ namespace Concrete
 
 abbrev digestBytes (value : Digest) : HashInput := bytesLE 16 value
 
-abbrev messageBytes (message : Message) : HashInput := bytesLE 32 message
+abbrev messageBytes (message : Message) : HashInput := message.bytes.toList
 
 abbrev randomnessBytes (randomness : Randomness) : HashInput := bytesLE 16 randomness
 
@@ -4836,6 +4014,11 @@ end Concrete
 noncomputable def romImpl : QueryImpl OracleWorld (StateT (QueryCache HashSpec) ProbComp) :=
   unifFwdImpl HashSpec +
     (randomOracle : QueryImpl HashSpec (StateT (QueryCache HashSpec) ProbComp))
+
+/-- A hash computation lifted into the world runs on the random oracle alone. -/
+theorem simulate_lift_hash {α : Type} (oa : OracleComp HashSpec α) :
+    simulateQ romImpl (liftM oa : OracleComp OracleWorld α) = simulateQ randomOracle oa :=
+  QueryImpl.simulateQ_add_liftM_right _ _ oa
 
 /-- The interface of a synchronized signature scheme in the random-oracle experiment. -/
 structure Scheme (Key : Type := Seeded.SecretKey) where
@@ -4881,15 +4064,10 @@ noncomputable def countedRomImpl :=
 end XmssSecurity
 end
 
-end
-
--- XmssSecurity/Proof/ConsistentQueryBound.lean
-section
-
 @[expose] public section
 
 /-!
-# A hash query bound along the lazy random oracle's runs
+## A hash query bound along the lazy random oracle's runs
 
 `countHashQueries` counts a computation's hash queries, and `HashQueryBound computation cache q`
 says that every run of it under the lazy random oracle from `cache` makes at most `q` of them. The
@@ -4904,7 +4082,7 @@ open OracleComp OracleSpec
 
 noncomputable def countHashQueries {α : Type} (computation : OracleComp OracleWorld α) :
     OracleComp OracleWorld (α × Nat) :=
-  QueryCounting.counted (fun input : OracleWorld.Domain => input matches .inr _) computation
+  Common.QueryCount.counted (fun input : OracleWorld.Domain => input matches .inr _) computation
 
 def HashQueryBound {α : Type} (computation : OracleComp OracleWorld α)
     (cache : QueryCache HashSpec) (q : Nat) : Prop :=
@@ -4926,7 +4104,7 @@ theorem countHashQueries_bind {α β : Type} (first : OracleComp OracleWorld α)
       let a ← countHashQueries first
       let b ← countHashQueries (next a.1)
       pure (b.1, a.2 + b.2)) :=
-  QueryCounting.counted_bind (fun input : OracleWorld.Domain => input matches .inr _) first next
+  Common.QueryCount.counted_bind (fun input : OracleWorld.Domain => input matches .inr _) first next
 
 theorem probComp_support_nonempty {α : Type} (computation : ProbComp α) :
     (support computation).Nonempty := by
@@ -4988,14 +4166,14 @@ theorem hashQueryBound_of_sampling_bind {α β : Type} (first : ProbComp α)
 
 theorem simulateQ_countHashQueries {α : Type} (computation : OracleComp OracleWorld α) :
     simulateQ romImpl (countHashQueries computation) = (simulateQ countedRomImpl computation).run := by
-  rw [countHashQueries, QueryCounting.simulate_withCost]
+  rw [countHashQueries, Common.QueryCount.simulate_withCost]
   congr 2
   funext input
   cases input <;> simp [countedRomImpl, QueryImpl.withAddCost_apply]
 
 theorem countHashQueries_forget {α : Type} (computation : OracleComp OracleWorld α) :
     Prod.fst <$> countHashQueries computation = computation :=
-  QueryCounting.counted_forget _ computation
+  Common.QueryCount.counted_forget _ computation
 
 theorem HashQueryBound.mono {α : Type} {computation : OracleComp OracleWorld α}
     {cache : QueryCache HashSpec} {q r : Nat} (hbound : HashQueryBound computation cache q)
@@ -5017,6 +4195,4 @@ theorem hashQueryBound_query_bind {α : Type} (input : OracleWorld.Domain)
   exact ⟨result, hr, by cases input <;> rfl⟩
 
 end XmssSecurity
-end
-
 end

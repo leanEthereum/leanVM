@@ -8,11 +8,12 @@ module
 
 public import LeanVM.Guest.B1.Sig.SpWotsCompleteStmt
 public import LeanVM.Guest.B1.Sig.BlockPops
-public import LeanVM.Guest.B1.Sig.PopsKit
+import LeanVM.Guest.B1.Sig.PopsKit
 import LeanVM.Guest.B1.Sig.SpWotsLinksAll
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«sp_wots»
+import LeanVM.Guest.Data.ValNames.sp_wots
 import LeanVM.Guest.StmtsAppend
+import Mathlib.Data.List.GetD
 
 /-!
 # `sp_wots`'s pops
@@ -65,6 +66,41 @@ theorem fallPops_stackHints (σ : Val) : ∀ {ss : List Stmt} {hs : List (String
   | .ite .. :: _, _, h | .match_ .. :: _, _, h | .call .. :: _, _, h | .callIf .. :: _, _, h
   | .dispatch .. :: _, _, h | .ret _ :: _, _, h => by simp [stackHints] at h
 
+/-- Whether a block of atoms' witness hints write exactly `hs` into frame cells, checked in one
+walk without building the list (`hintsAre_sound`). -/
+def hintsAre : List Stmt → List (String × List V) → Bool
+  | [], hs => hs.isEmpty
+  | .atom a :: ss, hs => match atomStackHints a with
+    | some [] => hintsAre ss hs
+    | some [x] => match hs with
+      | h :: hs => x == h && hintsAre ss hs
+      | [] => false
+    | _ => false
+  | _ :: _, _ => false
+
+theorem hintsAre_sound : ∀ {ss : List Stmt} {hs : List (String × List V)},
+    hintsAre ss hs = true → stackHints ss = some hs
+  | [], hs, h => by
+    cases hs with
+    | nil => rfl
+    | cons _ _ => simp [hintsAre] at h
+  | .atom a :: ss, hs, h => by
+    simp only [hintsAre] at h
+    split at h
+    · rename_i ha
+      simp only [stackHints, ha, Option.bind_some, hintsAre_sound h, Option.map_some, List.nil_append]
+    · rename_i x ha
+      cases hs with
+      | nil => simp at h
+      | cons y hs =>
+        simp only [Bool.and_eq_true, beq_iff_eq] at h
+        obtain ⟨rfl, h⟩ := h
+        simp only [stackHints, ha, Option.bind_some, hintsAre_sound h, Option.map_some,
+          List.singleton_append]
+    · simp at h
+  | .ite .. :: _, _, h | .match_ .. :: _, _, h | .call .. :: _, _, h | .callIf .. :: _, _, h
+  | .dispatch .. :: _, _, h | .ret _ :: _, _, h => by simp [hintsAre] at h
+
 /-! ## The body's pieces -/
 
 /-- The starts arm `k` of group `p` hints, where the decoder reads them. -/
@@ -79,16 +115,16 @@ private def startsAt (p : Nat) (rows : List (List Nat)) : List (String × List V
 (not read by index: the kernel walks each arm and each row once). -/
 private def armsOk (p : Nat) : List (List Nat) → List (List Stmt) → Bool
   | _, [] => true
-  | rows, a :: as => stackHints a == some (startsAt p rows) && armsOk p (rows.map List.tail) as
+  | rows, a :: as => hintsAre a (startsAt p rows) && armsOk p (rows.map List.tail) as
 
 private theorem armsOk_get {p : Nat} : ∀ {rows : List (List Nat)} {arms : List (List Stmt)},
     armsOk p rows arms = true → ∀ k (hk : k < arms.length),
       stackHints arms[k] = some (startsAt p (rows.map (·.drop k)))
   | _, [], _, _, hk => absurd hk (by simp)
   | rows, a :: as, h, k, hk => by
-    simp only [armsOk, Bool.and_eq_true, beq_iff_eq] at h
+    simp only [armsOk, Bool.and_eq_true] at h
     cases k with
-    | zero => simpa using h.1
+    | zero => simpa using hintsAre_sound h.1
     | succ k =>
       rw [List.getElem_cons_succ, armsOk_get h.2 k (by simpa using hk), List.map_map]
       congr 3
@@ -217,7 +253,7 @@ theorem sp_wots_complete_cells_pops {pp a0 a1 : E} {d : Nat → Nat} (hd : ∀ i
   · exact (hpos _ (List.mem_flatMap.mpr ⟨q, List.mem_range.mpr hq, List.mem_cons_self ..⟩)).trans
       (hg q hq)
   · have h3 : t < 3 := by unfold spN at ht; split at ht <;> omega
-    rw [hpos _ (List.mem_flatMap.mpr ⟨q, List.mem_range.mpr hq, List.mem_cons_of_mem _
+    rw [← offAtR_eq, hpos _ (List.mem_flatMap.mpr ⟨q, List.mem_range.mpr hq, List.mem_cons_of_mem _
       (List.mem_flatMap.mpr ⟨_, List.mem_range.mpr (spK_lt d q), List.mem_map.mpr ⟨t,
         List.mem_range.mpr ht, rfl⟩⟩)⟩), ← hst _ (by unfold spN at ht; split at ht <;> omega),
       show (3 * q + t) / 3 = q by omega]

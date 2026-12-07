@@ -8,9 +8,12 @@
 
 module
 
-public import LeanVM.Guest.B1.VerifySub.H.Keccak
-public import LeanVM.Guest.B1.KeccakGkr.VkCH
+import LeanVM.Guest.B1.VerifySub.H.Keccak
+import LeanVM.Guest.B1.KeccakGkr.VkCH
 public import LeanVM.Guest.B1.KeccakGkr.VkCHon
+public import LeanVM.Guest.B1.VerifySub.H.Kids
+import LeanVM.Guest.B1.VerifySub.H.Vt
+import LeanVM.Guest.B1.VerifySub.H.Runs
 
 /-!
 # The Keccak reduction's end, the deferred claim
@@ -95,7 +98,7 @@ theorem fresh_eq (hbl : bytecode.length = 2 ^ 23) :
     have e1 : c.freshClaim.bytecodePoint = S.rG.2.1.take 19 ++ S.H.slots := h1.symm
     have e2 : c.freshClaim.bytecodeValue = S.H.bv := h2.symm
     rw [← e1, ← e2]
-  · simp [Tables.tbRun, Compile.runWithHash] at h
+  · simp [Tables.tbRun, runTyped] at h
 
 end ChildSegs
 

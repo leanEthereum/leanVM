@@ -10,7 +10,7 @@ module
 
 public import LeanVM.Guest.Value.Tower
 import LeanVM.Parameters.Generator
-public import Mathlib.Algebra.BigOperators.Group.Finset.Basic
+import Mathlib.Algebra.BigOperators.Group.Finset.Basic
 
 /-!
 # Bits, counts and logs

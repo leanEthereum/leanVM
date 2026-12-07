@@ -9,15 +9,13 @@ module
 
 public import LeanVM.Guest.CoreMode.Core
 public import LeanVM.Guest.CoreMode.Fam.FamDefs
-public import LeanVM.Guest.B1.Selectors.ColumnSelector
-public import LeanVM.Guest.CoreMode.Gen.AnyLink
-public import LeanVM.Guest.B1.Digest.MonoDefs
 public import LeanVM.Guest.CoreMode.CoreGhost
 public import LeanVM.Guest.CoreMode.LoopLink
 public import LeanVM.Guest.CoreMode.Fam.SelDefs
 public import LeanVM.Guest.CoreMode.Fam.TermDefs
 public import LeanVM.Guest.CoreMode.Gen.FnData
 import LeanVM.Guest.Data.Consts
+import LeanVM.Guest.CoreMode.HeapCRun
 
 /-!
 # Residual families on core names
@@ -73,6 +71,12 @@ namespace LeanVM.Guest.CoreMode
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core
 
 @[expose] public section
+
+/-- **The semantic contracts of the guest's functions**, by index (`FnReg.sems`). -/
+def FnReg.semOf (f : FnId) : Option SemC := FnReg.sems.lookup f
+
+/-- **The body values a function's ghost words are** (`FnReg.vgLoops`), if it is listed: ghost `j` the value `vs[j]`. -/
+def vgK (fn : Fn) : Option (List ℕ) := FnReg.vgLoops.lookup fn.id
 
 /-- **`x` the quotient of two addresses**: atoms `q = b·x` (or `x·b`) and `DEREF`s through `b` and
 `q` at offset `0`. -/
@@ -354,7 +358,7 @@ def stSub (fn : Fn) : CRes → Bool
 
 /-- **A stream-cursor loop's links**: its caller's cell `D` to its first ghost slot, the caller's frame address to its
 second (`loopGl`); it names no ghost value. -/
-def stGl (Cf : CFun) : Bool :=
+noncomputable def stGl (Cf : CFun) : Bool :=
   (stK Cf.fn).any (fun p ↦ decide (Cf.gl = loopGl Cf.fn.params.length [p.1])) && Nat.beq Cf.H.sig.ghosts 2 &&
     ngB Cf.fn
 
@@ -376,7 +380,7 @@ def cmSub (fn : Fn) : CRes → Bool
 
 /-- **A frame loop's links**: its caller's cells (`cmK`: the entries, `limit`) to its first two ghost slots, the
 caller's frame address to its third (`loopGl`); it names no ghost value. -/
-def cmGl (Cf : CFun) : Bool :=
+noncomputable def cmGl (Cf : CFun) : Bool :=
   (cmK Cf.fn).any (fun p ↦ decide (Cf.gl = loopGl Cf.fn.params.length p.2.2.2.2)) && Nat.beq Cf.H.sig.ghosts 3 &&
     ngB Cf.fn
 

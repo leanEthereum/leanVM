@@ -9,13 +9,20 @@ module
 
 public import LeanVM.Guest.CoreMode.Fam.MonoChain
 public import LeanVM.Guest.B1.Digest.ChildMono
-public import LeanVM.Guest.CoreMode.Fam.ResT
-public import LeanVM.Guest.CoreMode.Fam.RefAll
+import LeanVM.Guest.CoreMode.Fam.ResT
+import LeanVM.Guest.CoreMode.Fam.RefAll
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«child_claim_list_mono»
-import LeanVM.Guest.Data.ValNames.«child_claim_list_mono_loop0»
-import LeanVM.Guest.Data.ValNames.«child_claim_list_mono_loop1»
+import LeanVM.Guest.Data.ValNames.child_claim_list_mono
+import LeanVM.Guest.Data.ValNames.child_claim_list_mono_loop0
+import LeanVM.Guest.Data.ValNames.child_claim_list_mono_loop1
 public import LeanVM.Guest.Data.NameStrings
+public import LeanVM.Guest.CoreMode.Fam.LoopDefs
+public import LeanVM.Guest.B2C.Defs
+import LeanVM.Guest.B1.Digest.ClaimList
+import LeanVM.Guest.B1.Digest.Range
+import LeanVM.Guest.Value.FieldBits
+import Clean.Circuit.Explicit
+import Mathlib.RingTheory.SimpleRing.Principal
 
 /-!
 # `child_claim_list_mono` at its own valuation

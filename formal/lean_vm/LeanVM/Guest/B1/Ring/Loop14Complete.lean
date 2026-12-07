@@ -9,11 +9,17 @@ module
 
 public import LeanVM.Guest.B1.Ring.Target
 public import LeanVM.Guest.B1.Fwd.Canon
-public import LeanVM.Guest.Memory.Uniform
 public import LeanVM.Guest.Data.NameStrings
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«ring_switch_target_loop0»
+import LeanVM.Guest.Data.ValNames.ring_switch_target_loop0
 import LeanVM.Guest.StmtsAppend
+public import LeanVM.Guest.Memory.Straight
+import LeanVM.Guest.Memory.LowDef
+import LeanVM.Guest.Memory.GuestWf
+import LeanVM.Guest.Value.Bits
+import Mathlib.Data.List.GetD
+import Mathlib.Logic.Equiv.PartialEquiv
+public import LeanVM.Guest.Memory.Uniform
 
 /-!
 # `ring_switch_target_loop0`, completely
@@ -110,11 +116,6 @@ theorem rt_addr_mul (b c k : ℕ) : (ofK (Parameters.addressOfIndex b) * gen ^ c
     rw [gen_pow_eq_ofK, ← ofK_mul, Parameters.addressOfIndex, Parameters.addressOfIndex,
       Parameters.addressOfIndex, pow_add]
   rw [e, Main.addr_ofK]
-
-/-- Two lists read at one pointer, of one length, are one. -/
-theorem rt_readsAt_unique {rd : Reader} {p : E} {xs ys : List E} (hl : xs.length = ys.length)
-    (h1 : ReadsAt rd p xs) (h2 : ReadsAt rd p ys) : xs = ys :=
-  List.ext_getElem hl fun k hk hk' => loadHolds_unique (h1 k hk) (h2 k hk')
 
 /-! ## The body's parts -/
 

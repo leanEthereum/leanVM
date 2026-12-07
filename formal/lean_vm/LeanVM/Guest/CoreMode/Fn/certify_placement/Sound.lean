@@ -6,13 +6,20 @@
 
 module
 
-public import LeanVM.Guest.EndExecCoreRes
 public import LeanVM.Guest.CoreMode.Fn.certify_placement.ResCp
 public import LeanVM.Guest.CoreMode.Fn.certify_placement.Data
 public import LeanVM.Guest.CoreMode.Fn.certify_placement.Fam
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«certify_placement»
+import LeanVM.Guest.Data.ValNames.certify_placement
 public import LeanVM.Guest.Data.NameStrings
+public import LeanVM.Guest.EndExecCoreFn
+import LeanVM.Guest.CoreMode.Fam.MonoChain
+import LeanVM.Guest.EndExecW
+import LeanVM.Guest.CoreMode.Fam.RefAll
+import Clean.Circuit.Basic
+import Std.Tactic.BVDecide.Normalize.Prop
+public import LeanVM.Guest.EndExecCoreRes
+import LeanVM.Guest.CoreMode.HeapCRun
 
 namespace LeanVM.Guest.EndExec
 
@@ -31,7 +38,7 @@ theorem cpPerm_inst {r : Ref} (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts cor
     simp only [CoreMode.cpPerm, Bool.and_eq_true, beq_iff_eq, decide_eq_true_eq] at h
     obtain ⟨⟨⟨hn, hcb⟩, hco⟩, rfl⟩ := h
     subst hcb
-    have hf' : f = fn_idx% «certify_placement» := by rw [← find_name' hf, hn]
+    have hf' : f = fn_idx% «certify_placement» := by rw [← Program.id_of_find? hf, hn]
     subst hf'
     obtain ⟨args0, rets0, hv⟩ := inst_valid' hr hI ht
     obtain ⟨fn0, hfn, hps, hbody⟩ := B1.Tables.cpFound

@@ -8,7 +8,7 @@
 module
 
 public import LeanVM.Guest.CoreMode.HeapSound
-public import LeanVM.Guest.Bridge.Track
+import LeanVM.Guest.Bridge.Track
 public import LeanVM.Guest.CoreLemmas
 
 /-!

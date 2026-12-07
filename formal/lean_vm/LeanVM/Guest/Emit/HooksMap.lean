@@ -60,6 +60,44 @@ theorem Hooks.hom_snd {C₁ C₂ : Type} (H₁ : Hooks C₁) (H₂ : Hooks C₂)
   ⟨fun _ _ _ _ ↦ rfl, fun _ _ _ _ ↦ rfl, fun _ _ _ _ ↦ rfl, fun _ _ _ ↦ rfl, fun _ _ _ _ _ ↦ rfl,
     fun _ _ _ _ ↦ rfl, fun _ _ ↦ rfl, fun _ _ _ _ _ ↦ rfl, fun _ _ ↦ rfl, fun _ _ ↦ rfl, fun _ ↦ rfl⟩
 
+/-- **Hooks that read their companions through `π`**: each hook's result, under `π`, is the same from the
+companions' images under `π`. -/
+structure Hooks.Resp (H : Hooks C₁) (π : C₁ → C₁) : Prop where
+  stmt : ∀ t st st' c, π (H.stmt t st st' (π c)) = π (H.stmt t st st' c)
+  iteIn : ∀ cv st st2 c, π (H.iteIn cv st st2 (π c)) = π (H.iteIn cv st st2 c)
+  iteElse : ∀ sA sA' c2 cA, π (H.iteElse sA sA' (π c2) (π cA)) = π (H.iteElse sA sA' c2 cA)
+  iteEnd1 : ∀ sA c2 cA, π (H.iteEnd1 sA (π c2) (π cA)) = π (H.iteEnd1 sA c2 cA)
+  iteEnd : ∀ sA sA' c2 cA cB, π (H.iteEnd sA sA' (π c2) (π cA) (π cB)) = π (H.iteEnd sA sA' c2 cA cB)
+  matchIn : ∀ x st st2 c, π (H.matchIn x st st2 (π c)) = π (H.matchIn x st st2 c)
+  armIn : ∀ c0 r, π (H.armIn (π c0) (π r)) = π (H.armIn c0 r)
+  armOut : ∀ sA sJ c0 r a, π (H.armOut sA sJ (π c0) (π r) (π a)) = π (H.armOut sA sJ c0 r a)
+  matchOut : ∀ c r, π (H.matchOut (π c) (π r)) = π (H.matchOut c r)
+  nil : ∀ st c, π (H.nil st (π c)) = π (H.nil st c)
+  force : ∀ c, π (H.force (π c)) = π (H.force c)
+
+/-- **The hooks, then `π`.** -/
+def Hooks.post (H : Hooks C₁) (π : C₁ → C₁) : Hooks C₁ where
+  stmt t st st' c := π (H.stmt t st st' c)
+  iteIn cv st st2 c := π (H.iteIn cv st st2 c)
+  iteElse sA sA' c2 cA := π (H.iteElse sA sA' c2 cA)
+  iteEnd1 sA c2 cA := π (H.iteEnd1 sA c2 cA)
+  iteEnd sA sA' c2 cA cB := π (H.iteEnd sA sA' c2 cA cB)
+  matchIn x st st2 c := π (H.matchIn x st st2 c)
+  armIn c0 r := π (H.armIn c0 r)
+  armOut sA sJ c0 r a := π (H.armOut sA sJ c0 r a)
+  matchOut c r := π (H.matchOut c r)
+  nil st c := π (H.nil st c)
+  force c := π (H.force c)
+
+/-- **Hooks that read their companions through `π` carry the hooks followed by `π`**: their walk, under `π`, is
+a walk from the companion's image (`walkLH_map`), so companions with one image walk to one image. -/
+theorem Hooks.hom_post {H : Hooks C₁} {π : C₁ → C₁} (h : H.Resp π) : Hooks.Hom (H.post π) H π :=
+  ⟨fun t st st' c ↦ (h.stmt t st st' c).symm, fun cv st st2 c ↦ (h.iteIn cv st st2 c).symm,
+    fun sA sA' c2 cA ↦ (h.iteElse sA sA' c2 cA).symm, fun sA c2 cA ↦ (h.iteEnd1 sA c2 cA).symm,
+    fun sA sA' c2 cA cB ↦ (h.iteEnd sA sA' c2 cA cB).symm, fun x st st2 c ↦ (h.matchIn x st st2 c).symm,
+    fun c0 r ↦ (h.armIn c0 r).symm, fun sA sJ c0 r a ↦ (h.armOut sA sJ c0 r a).symm,
+    fun c r ↦ (h.matchOut c r).symm, fun st c ↦ (h.nil st c).symm, fun c ↦ (h.force c).symm⟩
+
 /-- A pair's companion projected. -/
 def mapP (π : C₂ → C₁) (p : Emit.St × C₂) : Emit.St × C₁ := (p.1, π p.2)
 

@@ -6,31 +6,22 @@
 
 module
 
-public import LeanVM.Guest.Mode.ResFam
-public import LeanVM.Guest.Value.Bits
-public import LeanVM.Guest.CoreMode.Fn.verify_sub.Front
-public import LeanVM.Guest.CoreMode.Gen.TermCallers
-public import LeanVM.Guest.CoreMode.Fam.MonoChain
-public import LeanVM.Guest.CoreMode.Fam.RefAll
-public import LeanVM.Guest.EndExecCoreFn
-public import LeanVM.Guest.CoreMode.Fam.TermDefs
-public import LeanVM.Guest.CoreMode.Fam.Kid
-public import LeanVM.Guest.CoreMode.Fam.LoopCtr
-public import LeanVM.Guest.EndExecW
-public import LeanVM.Guest.CoreMode.Fam.ResA
-public import LeanVM.Guest.B1.Digest.ClaimList
-public import LeanVM.Guest.CoreMode.Fam.ResF
-public import LeanVM.Guest.CoreMode.Fam.ResS
-public import LeanVM.Guest.B1.Exact.RsEqRun
-public import LeanVM.Guest.B1.Exact.SharedTables
-public import LeanVM.Guest.CoreMode.Fam.FamDefs
-public import LeanVM.Guest.CoreMode.Fam.ResExp
-public import LeanVM.Guest.B1.VerifySub.Lanes
-public import LeanVM.Guest.B1.KeccakGkr.VkHolds
-public import LeanVM.Guest.B1.Bits.Grind
+import LeanVM.Guest.Value.Bits
+import LeanVM.Guest.CoreMode.Fn.verify_sub.Front
+import LeanVM.Guest.CoreMode.Fam.MonoChain
+import LeanVM.Guest.CoreMode.Fam.RefAll
+import LeanVM.Guest.EndExecW
+import LeanVM.Guest.B1.VerifySub.Lanes
+import LeanVM.Guest.B1.KeccakGkr.VkHolds
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«verify_sub»
+import LeanVM.Guest.Data.ValNames.verify_sub
 public import LeanVM.Guest.Data.NameStrings
+public import LeanVM.Guest.CoreMode.Fam.RefDefs
+public import LeanVM.Guest.B1.Common.Basic
+import LeanVM.Guest.EndExecDefs
+import LeanVM.Guest.B1.VerifySub.Body
+import Clean.Circuit.Basic
+import Std.Tactic.BVDecide.Normalize.Prop
 
 /-!
 # `verify_sub`'s values
@@ -59,7 +50,7 @@ variable {A : FnId → FnAl} {r : Ref} {K : Mode.Cert} {i : ℕ} {e : Bridge.Ent
 
 /-- **`verify_sub`'s values at an honest instance**: the tables' log-heights `hs` in `dims`, the stack's log `sl`, the
 bus depth `d`, the table sumcheck's depth `n`, the cursors past the bus's GKR walk, the tables' segment and
-`verify_keccak`, `gK + 207` words at most into the stream. -/
+`verify_keccak`, `gK + 208` words at most into the stream. -/
 theorem vs_valsI (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts coreProgram B2C.fs B2C.H r.hdr r.T) {σ : Core.Val}
     {bufs : List ℕ} {kids : List Tree} (hIt : I.t = .node fn_idx% «verify_sub» σ bufs kids) :
     ∃ (hs : List ℕ) (lm sl d n gG gT gK : ℕ),
@@ -69,13 +60,13 @@ theorem vs_valsI (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts coreProgram B2C.
       20 ≤ d ∧ d < 34 ∧ σ (.n (val% «verify_sub» "g_bus_mu")) = gen ^ d ∧
       hs.getD 5 0 ≤ n ∧ n ≤ d ∧ σ (.n (val% «verify_sub» "g_zc_n")) = gen ^ n ∧
       σ (.n (val% «verify_sub» "cursor@2")) = σ (.n (val% «verify_sub» "stream")) * gen ^ gG ∧ σ (.n (val% «verify_sub» "cursor@3")) = σ (.n (val% «verify_sub» "stream")) * gen ^ gT ∧
-      σ (.n (val% «verify_sub» "cursor@4")) = σ (.n (val% «verify_sub» "stream")) * gen ^ gK ∧ gG ≤ gT ∧ gT ≤ gK ∧ gK + 207 ≤ 8192 := by
+      σ (.n (val% «verify_sub» "cursor@4")) = σ (.n (val% «verify_sub» "stream")) * gen ^ gK ∧ gG ≤ gT ∧ gT ≤ gK ∧ gK + 208 ≤ 8192 := by
   have hfj : coreProgram.find? fn_idx% «verify_sub» = some (fn% «verify_sub») := VerifySub.find_vs
   obtain ⟨args, rets, hv⟩ := inst_valid' hr hI hIt
   obtain ⟨-, hb⟩ := Res.holds_of_valid Res.fs_pos hv hfj
   rw [VerifySub.vs_body] at hb
   have hκ : r.κ ≤ 28 := logMemorySize_le_28 (e := r.exec) hr.size
-  obtain ⟨hexp, hwin⟩ := carryQ_all hr I hI _ σ bufs kids hIt _ hfj (fn_idx% «verify_sub», 4, .tab)
+  obtain ⟨hexp, hwin, -⟩ := carryQ_all hr I hI _ σ bufs kids hIt _ hfj (fn_idx% «verify_sub», 4, .tab)
     (by decide) rfl (.n (val% «verify_sub» "g_squares")) (by rw [VerifySub.vs_params]; rfl)
   obtain ⟨⟨F⟩, -⟩ := VerifySub.vs_front (by omega) r.img (fun _ _ _ h ↦ Res.KidRel.rel h)
     (bytecode := List.replicate (2 ^ 23) 0) List.length_replicate hexp hwin hb
@@ -136,7 +127,7 @@ theorem vs_valsI (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts coreProgram B2C.
     exact Value.gen_pow_inj (by have := VerifySub.mem_size_le (by omega) r.img hbpR; omega) (by have := F.hdep34; omega) this
   have hgk := Child.gkrReads_le (VerifySub.busDepth (Tables.layoutOf (bc) F.logMem F.rowsN))
     (by have := F.hdep34; omega)
-  have hroom : 13 + (2 + Child.gkrReadsBound) + (busRestReads + Child.tableReads) + Child.keccakReads 27 + 207
+  have hroom : 13 + (2 + Child.gkrReadsBound) + (busRestReads + Child.tableReads) + Child.keccakReads 27 + 208
       ≤ 8192 := by decide
   refine ⟨Tables.tableHeightsOf F.rowsN, F.logMem, _, _, chis.length, 13 + F.xsG.length,
     13 + F.xsG.length + F.xsT.length, 13 + F.xsG.length + F.xsT.length + xsK.length,

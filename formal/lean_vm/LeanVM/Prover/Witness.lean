@@ -1,8 +1,8 @@
 module
 
 public import Statement.Prover.Columns
-public import LeanVM.Arithmetization.Completeness.Theorem
-public import LeanVM.Protocol.Extraction.Run
+import LeanVM.Arithmetization.Completeness.Theorem
+import LeanVM.Protocol.Extraction.Run
 public import LeanVM.Protocol.EndToEnd.Front.LayoutStack
 public import Statement.LeanVm
 public import LeanVM.Arithmetization.Completeness.Witness
@@ -10,12 +10,29 @@ public import LeanVM.Protocol.LeanIsa.Complete
 public import LeanVM.Protocol.EndToEnd.Complete.Claims
 public import LeanVM.Protocol.EndToEnd.Front.LayoutInstance
 public import LeanVM.Protocol.EndToEnd.Complete.Small
-
--- LeanVM/Prover/WitnessRun.lean
-section
+import LeanVM.Arithmetization.Completeness.Satisfied
+import LeanVM.Parameters.Generator
 
 /-!
-# The run of a trace
+# The witness of an execution
+
+The executable prover's columns and stack (`witness?`) are the specification's at the witness of
+an execution (`traceWitness`). In order:
+
+* the run of a trace (`stepsFrom_eq`, `checkTrace_iff`);
+* the rows of a run (`rowsInv_rowsOf`);
+* the instance's columns of the stack of a witness, cell by cell;
+* the columns of an execution (`traceWitness`, `traceRows`) and every column (`cols_trace`);
+* the stack (`stackArray_eq`);
+* the witness of an execution (`isSome_witness?_iff`, `witness?_spec`).
+-/
+
+namespace LeanVM.Prover
+
+@[expose] public section
+
+/-!
+## The run of a trace
 
 `stepsFrom_eq`: the run through the indices is `run`, its steps those of the states the run
 passes through (`stepOf`). `runSteps_eq`: the run of a trace that ends in the final state gives the
@@ -24,12 +41,10 @@ steps of its first `t.steps` states, whose skeletons are the run's (`runSkels_eq
 check is a valid execution within the cap.
 -/
 
-namespace LeanVM.Prover
+section
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization LeanVM.Extraction
 open LeanVM.Protocol.Halting LeanVM.Protocol.Verifier LeanVM.Protocol.EndToEnd.Front
-
-@[expose] public section
 
 variable {prog : LeanIsaProgram} {κ : ℕ}
 
@@ -191,15 +206,8 @@ theorem checkTrace_iff (input : PublicInput) (t : Execution prog) :
 
 end
 
-end LeanVM.Prover
-
-end
-
--- LeanVM/Prover/WitnessRows.lean
-section
-
 /-!
-# The rows of a run
+## The rows of a run
 
 `rowIn_powIndex`: through the memory index, a step's raw row is `rowOf`, cell for cell (the typed
 rows of the tables flattened, `xorRow_toArray` and its siblings). `countReads_spec`: the counts
@@ -209,14 +217,12 @@ raw rows of the rows of `skelRows` of the skeletons with that opcode, and its co
 `skelMemFin` and `skelBcFin`, cell by cell.
 -/
 
-namespace LeanVM.Prover
+section
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization LeanVM.Extraction
 open LeanVM.Protocol.Halting
 
-@[expose] public section
-
-/-! ## The typed rows, flattened -/
+/-! ### The typed rows, flattened -/
 
 theorem xorRow_toArray {F : Type} (r : XorRow F) : (toElements r).toArray =
     #[r.pc, r.fp, r.oA, r.oB, r.oC, r.vA[0], r.vA[1], r.vB[0], r.vB[1], r.rA, r.rB, r.rC,
@@ -308,7 +314,7 @@ theorem bytecodeRow_toArray {F : Type} (r : BytecodeRow F) : (toElements r).toAr
   repeat rw [Vector.toList_append]
   simp [Vector.toList_toArray]
 
-/-! ## Through the index -/
+/-! ### Through the index -/
 
 variable {κ : ℕ}
 
@@ -364,7 +370,7 @@ theorem rowIn_powIndex (hκ : κ < 64) (img : MemoryImage κ) (pc fp : K) (c : �
     simp [laneK, freeLimb]
     rfl
 
-/-! ## The counters -/
+/-! ### The counters -/
 
 /-- Powers of `g` below `2^κ`, `κ < 64`, are distinct. -/
 theorem gpow_inj (hκ : κ < 64) {i j : ℕ} (hi : i < 2 ^ κ) (hj : j < 2 ^ κ) :
@@ -416,7 +422,7 @@ theorem countReads_spec (hκ : κ < 64) :
     rw [h1, hget]
     simp [readExps]
 
-/-! ## The rows of a list of skeletons, one more -/
+/-! ### The rows of a list of skeletons, one more -/
 
 /-- The rows of a list of skeletons with one more: the rows of the list, then the row of the last,
 its reads numbered from the counters the list leaves. -/
@@ -431,7 +437,7 @@ theorem mkRows_concat (img : MemoryImage κ) (S : List Skel) (sk : Skel) :
     simp only [List.cons_append, mkRows, ih, List.flatMap_cons, readBump_append, List.map_cons]
     rfl
 
-/-! ## The invariant of the pass -/
+/-! ### The invariant of the pass -/
 
 /-- What the pass has built after the steps of the skeletons `S`: each table's rows are the raw
 rows of `S`'s rows of its opcode, and the counters are `g` to the reads so far. -/
@@ -559,15 +565,8 @@ theorem rowsInv_rowsOf (hκ : κ < 64) {prog : LeanIsaProgram} (img : MemoryImag
 
 end
 
-end LeanVM.Prover
-
-end
-
--- LeanVM/Prover/WitnessSpec.lean
-section
-
 /-!
-# The instance's columns of the stack of a witness
+## The instance's columns of the stack of a witness
 
 For a witness `w` at the sizes it carries (`witnessSizes w hp`), the instance's column `c` read
 off `stackOf` is, cell by cell (`x < 2^τ`):
@@ -580,13 +579,11 @@ off `stackOf` is, cell by cell (`x < 2^τ`):
   (`column_getElem_out`), as the instance derives it from `QKECCAK`.
 -/
 
-namespace LeanVM.Prover
+section
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization
 open LeanVM.Protocol LeanVM.Protocol.LeanIsa
 open Air.Flat (EnsembleWitness)
-
-@[expose] public section
 
 /-- A missing row's cells are zero. -/
 theorem cellOf_of_le {t : Air.Flat.Table K} {x : ℕ} (h : t.table.length ≤ x) (i : ℕ) :
@@ -724,15 +721,8 @@ theorem column_toArray_table (j : Fin 6) (i : Fin (width (opIdx j)))
 
 end
 
-end LeanVM.Prover
-
-end
-
--- LeanVM/Prover/WitnessColumns.lean
-section
-
 /-!
-# The columns of an execution
+## The columns of an execution
 
 `traceWitness prog input t` is the specification's witness of an execution (`skelWitness` of its
 run's skeletons, a child's witness by `childFor_trace`), `traceSizes` the sizes it carries, and
@@ -746,18 +736,16 @@ run's skeletons, a child's witness by `childFor_trace`), `traceSizes` the sizes 
   column of the stack of the witness, the `KECCAK` output lanes the instance's derived columns.
 -/
 
-namespace LeanVM.Prover
+section
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization LeanVM.Extraction
 open LeanVM.Protocol LeanVM.Protocol.LeanIsa LeanVM.Protocol.EndToEnd.Front
 open LeanVM.Protocol.EndToEnd.Complete LeanVM.Protocol.Halting
 open Air.Flat (EnsembleWitness)
 
-@[expose] public section
-
 variable {prog : LeanIsaProgram} {input : PublicInput} {t : Execution prog}
 
-/-! ## The specification's witness and the executable pass -/
+/-! ### The specification's witness and the executable pass -/
 
 /-- What `skelWitness` needs of an execution: its memory within the address space and every
 opcode's rows within the rows' cap (Clean's tables hold at most `2^64` rows). A valid execution
@@ -841,7 +829,7 @@ theorem tabs_trace (hv : ValidExecution prog input t) (hb : TraceBounds t) (j : 
   rw [h, traceWitness_eq hb, tableAt_skelWitness]
   rfl
 
-/-! ## The sizes -/
+/-! ### The sizes -/
 
 /-- The witness's memory log-size is the trace's. -/
 theorem traceWitness_logSize (hb : TraceBounds t) :
@@ -892,7 +880,7 @@ theorem rowsList_trace (hv : ValidExecution prog input t) (hb : TraceBounds t) :
   rw [List.getElem_map, List.getElem_ofFn, rows_trace hv hb ⟨i, hi⟩, Array.getElem_toList]
   simp [Array.getD_eq_getD_getElem?, Array.getElem?_eq_getElem (h6 ▸ hi)]
 
-/-! ## Cells -/
+/-! ### Cells -/
 
 /-- A table read through the pass is the witness's table. -/
 theorem cellAt_eq {R : Array (Array K)} {T : Air.Flat.Table K} (h : R.toList = T.table) (x i : ℕ) :
@@ -956,15 +944,8 @@ theorem bcCell_trace (hb : TraceBounds t) (x : ℕ) (hx : x < 2 ^ prog.logSize) 
 
 end
 
-end LeanVM.Prover
-
-end
-
--- LeanVM/Prover/WitnessCols.lean
-section
-
 /-!
-# Every column
+## Every column
 
 `cols_trace`: on a valid execution, `colsOf` at `refCol c` is the instance's column `c` read off
 `stackOf` of the specification witness, for every column `c`: the memory's (its limbs and its
@@ -973,16 +954,14 @@ input lanes and spare columns among them, and the `KECCAK` output lanes, which t
 derives (`column_toArray_out`).
 -/
 
-namespace LeanVM.Prover
+section
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization LeanVM.Extraction
 open LeanVM.Protocol LeanVM.Protocol.LeanIsa LeanVM.Protocol.EndToEnd.Front
 open LeanVM.Protocol.EndToEnd.Complete LeanVM.Protocol.Verifier
 open Air.Flat (EnsembleWitness)
 
-@[expose] public section
-
-/-! ## The executable dispatch -/
+/-! ### The executable dispatch -/
 
 /-- Each opcode table's width. -/
 def tableWidth : ℕ → ℕ
@@ -1055,7 +1034,7 @@ theorem columnAt_four {κ : ℕ} (img : MemoryImage κ) (acc : Rows) (logs : Lis
     columnAt img acc logs mids outs 4 = qkeccakColumn (acc.tabs.getD 5 #[]) (logs.getD 5 0) mids :=
   rfl
 
-/-! ## The output lanes -/
+/-! ### The output lanes -/
 
 section Out
 
@@ -1084,7 +1063,7 @@ theorem column_toArray_out (c : Col) (h : IsOut c) :
 
 end Out
 
-/-! ## Every column of an execution -/
+/-! ### Every column of an execution -/
 
 variable {prog : LeanIsaProgram} {input : PublicInput} {t : Execution prog}
 
@@ -1256,15 +1235,8 @@ theorem cols_trace (hv : ValidExecution prog input t) (hb : TraceBounds t) (c : 
 
 end
 
-end LeanVM.Prover
-
-end
-
--- LeanVM/Prover/WitnessStack.lean
-section
-
 /-!
-# The stack
+## The stack
 
 `stackArray_eq`: the stack the prover writes (`stackArray`: each column with a placement written
 from its placement's index on, over zeros) is the stack `q` its columns are read off, given each
@@ -1274,16 +1246,14 @@ slot at its slot of `QKECCAK` (`placement_slot`, the cells `QKECCAK` holds), and
 the blocks' total lies in a committed column's block (`exists_inWindow`).
 -/
 
-namespace LeanVM.Prover
+section
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization
 open LeanVM.Protocol LeanVM.Protocol.LeanIsa LeanVM.Protocol.EndToEnd.Front
 open LeanVM.Protocol.EndToEnd.Complete LeanVM.Protocol.Verifier
 open Air.Flat (EnsembleWitness)
 
-@[expose] public section
-
-/-! ## Writes -/
+/-! ### Writes -/
 
 /-- Writing the first `n` cells of `col` from `idx` on keeps the size. -/
 theorem size_write (col : Array K) (idx : ℕ) :
@@ -1336,10 +1306,7 @@ theorem foldl_eq_of_writes {α : Type} (T : Array K) (f : Array K → α → Arr
         · exact absurd hwin h
         · exact .inr ⟨a', ha', hwin⟩
 
-/-! ## The placements -/
-
-/-- The global numbers are distinct. -/
-theorem nodup_columns : columns.Nodup := by decide +kernel
+/-! ### The placements -/
 
 /-- The global number of the column at a global number is that number. -/
 theorem refCol_getElem_columns (i : ℕ) (hi : i < columns.length) : refCol columns[i] = i :=
@@ -1520,21 +1487,14 @@ theorem stackArray_eq (q : Column (leanIsaμ prog s)) (cols : Array (Array K))
 
 end
 
-end LeanVM.Prover
-
-end
-
--- LeanVM/Prover/Witness.lean
-section
-
 /-!
-# The witness of an execution
+## The witness of an execution
 
 The specification prover runs at `traceWitness prog input t` (`skelWitness` of the run's
 skeletons) and `traceSizes prog input t` (the sizes it carries, `witnessSizes`), with the stack
 `stackOf prog s w`. The executable prover runs `witness?` (`Statement/Prover/Columns.lean`).
 
-* `checkTrace_iff` (`Witness.lean`): `checkTrace` is a valid execution whose committed size is
+* `checkTrace_iff` (above): `checkTrace` is a valid execution whose committed size is
   at most `2^30`; `isSome_witness?_iff`: `witness?` returns exactly when it holds.
 * `witness?_spec`: then `witness?` returns data meeting `WitnessSpec`: the row counts of
   `traceSizes`, the verifier's layout of them, every column at its verifier's number the instance's
@@ -1544,18 +1504,16 @@ skeletons) and `traceSizes prog input t` (the sizes it carries, `witnessSizes`),
   rate: honest (`HonestFor`), with the execution's committed size as its stack's.
 -/
 
-namespace LeanVM.Prover
+section
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization LeanVM.Extraction
 open LeanVM.Protocol LeanVM.Protocol.LeanIsa LeanVM.Protocol.EndToEnd.Front
 open LeanVM.Protocol.EndToEnd.Complete LeanVM.Protocol.Halting LeanVM.Protocol.Verifier
 open Air.Flat (EnsembleWitness)
 
-@[expose] public section
-
 variable {prog : LeanIsaProgram} {input : PublicInput} {t : Execution prog}
 
-/-! ## The specification witness is a child's -/
+/-! ### The specification witness is a child's -/
 
 /-- The run's skeletons are sound. -/
 theorem skelOk_runSkels (hv : ValidExecution prog input t) :
@@ -1643,7 +1601,7 @@ theorem childFor_trace (hv : ValidExecution prog input t)
   · rw [hmem]
     exact hκ
 
-/-! ## The executable data -/
+/-! ### The executable data -/
 
 /-- **What the executable data of an execution is**: the row counts of the specification
 witness (`traceSizes`), the verifier's layout of its sizes, every column of the instance read off
@@ -1750,6 +1708,6 @@ theorem isSome_witness?_iff (prog : LeanIsaProgram) (input : PublicInput) (t : E
 
 end
 
-end LeanVM.Prover
-
 end
+
+end LeanVM.Prover

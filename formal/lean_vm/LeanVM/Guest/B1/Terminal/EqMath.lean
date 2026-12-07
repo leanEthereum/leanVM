@@ -10,6 +10,7 @@ module
 public import LeanVM.Guest.B1.Terminal.InterfaceP
 public import LeanVM.Guest.B1.Eq.MeaningP
 import LeanVM.ToMathlib.List
+import Mathlib.Data.List.GetD
 
 /-!
 # Equality weights, factored

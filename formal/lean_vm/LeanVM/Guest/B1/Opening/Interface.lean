@@ -1,46 +1,45 @@
 /-
   LeanVM.Guest.B1.Opening.Interface
 
-  The interface of the WHIR queries (`opening_queries`, its inline `opening_query` and
-  `novel_eval`): what a call establishes against the Spec's `foldRow` and `novelEval`
-  (`MeaningOpeningQueriesW`).
+  The interface of a level's opened positions (`opening_queries`, with `opening_first`, its inline
+  `opening_query`, `open_query`, `walk_path` and `walk_link`): what a call establishes of the
+  paths it walks and of the ties between them (`MeaningOpeningQueries`).
 -/
 
 module
 
 public import LeanVM.Guest.B1.Bits.QueryWindowsT
-public import LeanVM.Guest.AcceptableChild
-public import LeanVM.Guest.B1.Opening.FoldAlg
 public import LeanVM.Guest.B1.Opening.QueriesT
+public import LeanVM.Guest.QueryRecord
 public import LeanVM.Protocol.RunWithHash
 public import LeanVM.Facts.MerkleLeaf
 
 /-!
-# The WHIR queries: the interface
+# A level's opened positions: the interface
 
-`opening_queries(cap, flags, lam_inv, coefs, hs, positions, query_win_ptrs, n_iters_g, odd_g)` with
-the compile-time `(base, folds, leaf_cells, path_depth, mu, vanish, n_hs, hs_bits, final)`
-(`guests/lean_ethereum.py`, `opening_queries` and `opening_query`) runs one
-level's queries of the stacked WHIR opening (`whirLevels`, `Statement/Verifier/Whir.lean`;
-`crates/verifier/src/whir.rs`, `verify_whir`). Query `k` at the position `q_k` (its word
-`positions[k] = eOfNat q_k` and its windows at `query_win_ptrs[k]`, both `decode_query_windows`'):
+`opening_queries(cap, flags, coefs, queries, tabs, n_iters_g, odd_g, n_last, zeros)` with the
+compile-time `(base, folds, leaf_cells, path_depth)` (`guests/lean_ethereum.py`) walks the
+distinct positions a level of the stacked WHIR opening samples, in increasing order, as the native
+verifier reads a pruned opening (`openWith`, `Statement/Verifier/Transcript.lean`). Its counts are
+hinted: `n_iters_g = g^N` iterations, two positions each at level `0` (`base = 1`) after one alone
+when `odd_g = g`, one each deeper. Opened position `k`:
 
-* hints the row: `2^folds` words, each in `K` at level `0` (`base = 1`; the leaf's `K` words), each
-  an `E` cell deeper (the leaf's `K` words two by two, `extRow`);
-* hashes it (`merkleLeafDigest`) and climbs `path_depth` levels by hinted siblings into the cap
-  (`walk_path`, inline): the node reached is written at the cap's leaf `q / 2^path_depth`, at the
-  cap pointer the caller offsets past the levels above, and its parent's flag set;
-* folds the row's lanes (`lanesOf`: level `0`'s reversed, deeper ones as they are) at its point
-  round by round (`foldRow`), the rounds' `(α, β)` at `coefs[2j], coefs[2j + 1]`;
-* at a non-final level (`final = 0`) the fold is the query's value `d_k`, and the function returns
-  `Σ_k d_k λ^(k - Q)` (`oqChain`, `λ⁻¹ = lam_inv`), which the caller scales by `λ^Q`; at the final
-  level (`final = 1`) the fold must be the final polynomial at the point: `novelSum hs` over the
-  unnormalized subspace chain `wsChain vs x` (`W_0 = x`, `W_(i+1) = W_i (W_i + vs_i)`, `vs` the
-  specialization's `VANISH_BY_COLS` row, `W_i(β_i)`), the normalizers carried by `hs`; it
-  returns `0`.
+* names a sampled query, the slot `s_k < n` (`n_last = g^(n - 1)`), marks its record `1`
+  (`queries[qMark + s_k]`), and takes the query's position `q_k` (`queries[s_k] = eOfNat q_k`)
+  and windows (`decode_query_windows`');
+* hints the row: at level `0` the leaf's `2^folds` words of `K` but the first `z`, which are zero,
+  `zeros = g^z` (`level0_row`, `level0_rows`); deeper `2^folds` cells of `E`;
+* folds the row's lanes at the position round by round (`foldRow`), the rounds' `(α, β)` at
+  `coefs[2j], coefs[2j + 1]`, into the query's fold cell (`queries[qFold + s_k]`);
+* hashes the row and climbs `path_depth` levels by hinted siblings (`walk_path`);
+* ties its path to the one before it (`walk_link`, the hinted tie class). The first path, and a
+  path at a larger cap leaf than the one before it, flag their cap leaf and land on its cells
+  (`CapPinned`). A path parting from the one before it at level `t` below the cap has the same
+  position above bit `t`, where it holds `1` and that one `0`, each one's sibling at level `t` the
+  other's node, and the same siblings above (`TiedAt`).
 
-`novelSum_eq_novelEval` relates the final check to the Spec's
-`novelEval folded (subspaceAt mu x)` when `hs` carries the normalizers.
+So the positions increase strictly, and two neighbours are the paths of one tree
+(`B1/Opening/Level.lean`, with the cap's check).
 -/
 
 namespace LeanVM.Guest.B1
@@ -59,12 +58,6 @@ def climbD (leaf : Digest256) (q : ℕ) (sibs : List Digest256) : Digest256 :=
 /-- The node a path reaches after its first `l` levels. -/
 def climbNode (leaf : Digest256) (q : ℕ) (sibs : List Digest256) (l : ℕ) : Digest256 :=
   climbD leaf q (sibs.take l)
-
-/-- Cell `k` of a path's hinted run (`walk_path`'s `path`): level `k / 2`'s sibling, two cells
-each. -/
-def pathCell (sibs : List Digest256) (k : ℕ) : E :=
-  let d := sibs.getD (k / 2) (Vector.replicate 4 0)
-  if k % 2 = 0 then (digestHalves d).1 else (digestHalves d).2
 
 /-! ## The row and its fold -/
 
@@ -85,81 +78,84 @@ def RoundsAt (rd : Reader) (coefs : E) (rounds : List FoldRound) : Prop :=
 def WordsAt (rd : Reader) (p : E) (xs : List E) : Prop :=
   ∀ c < xs.length, LoadHolds rd p c (xs.getD c 0)
 
-/-! ## One query -/
+/-! ## An opened position -/
 
-/-- A query's witness: its position, its row and its siblings below the cap. -/
+/-- An opened position's witness: its position, its row and its siblings below the cap. -/
 abbrev QW : Type := ℕ × List K × List Digest256
 
-/-- **One query opens** at the position `q`, with the siblings `sibs`, into the cap's leaves at
-`capL` and their parents' flags at `flagsL` (the cap and flags offset by the caller past the levels
-above, `cap·g^(2^(cd+1))`, `flags·g^(2^(cd-1))`): the row of `rowLen base folds` words of `K`, hashed
-(`merkleLeafDigest`, the leaf of `openOne`) and climbed `pd` levels by the siblings (`climbD`, the
-position's low bits); the node reached is written at leaf `q / 2^pd`'s cells and its parent
-flagged. -/
-def QueryOpensS (rd : Reader) (base folds pd : ℕ) (capL flagsL : E) (q : ℕ) (row : List K)
-    (sibs : List Digest256) : Prop :=
-  row.length = rowLen base folds ∧ sibs.length = pd ∧
-    LoadHolds rd capL (2 * (q / 2 ^ pd)) (digestHalves (climbD (merkleLeafDigest row) q sibs)).1 ∧
-    LoadHolds rd capL (2 * (q / 2 ^ pd) + 1) (digestHalves (climbD (merkleLeafDigest row) q sibs)).2 ∧
-    LoadHolds rd flagsL (q / 2 ^ (pd + 1)) 1
-
-/-! ## `opening_queries` -/
-
-/-- The number of queries at `n_iters_g = g^N`: `odd + 2N` at level 0, `N` deeper. -/
-def oqCount (odd base N : ℕ) : ℕ := if base = 1 then odd + 2 * N else N
-
-/-- The chain `h ← (h + d_k)·μ` over the queries' values, `μ = λ⁻¹`, after `i` iterations (two
-queries an iteration at level 0, an odd count's first alone before them). -/
-def oqChain (odd base : ℕ) (mu : E) (ds : ℕ → E) : ℕ → E
-  | 0 => if odd = 1 then ds 0 * mu else 0
-  | i + 1 =>
-    if base = 1 then ((oqChain odd base mu ds i + ds (odd + 2 * i)) * mu + ds (odd + 2 * i + 1)) * mu
-    else (oqChain odd base mu ds i + ds i) * mu
-
-/-- The positions and window pointers name positions: query `k < Q`'s word `positions[k]` is
-`eOfNat q` and its window pointer names a frame run holding `q`'s windows `g^(qwVal …)`, for some
-`q < 2^depth` (what `decode_query_windows` writes, `MeaningDecodeQueryWindows`). -/
-def QueryPosOk (rd : Reader) (positions qptrs : E) (Q depth cd : ℕ) : Prop :=
-  ∀ k < Q, ∀ x bp, LoadHolds rd positions k x → LoadHolds rd qptrs k bp →
-    ∃ q < 2 ^ depth, x = eOfNat q ∧ FrameRun rd bp (qwN depth cd) fun i ↦ gen ^ qwVal depth cd q i
-
-/-- **Query `k` of `opening_queries`** of shape `sh` at a level of cap depth `cd`, its witness
-`w = (q, row, sibs)`, the rounds at `coefs` and the final coefficients at `hs` (`n_hs`, read at the
-final level only): the query reads the rounds, its position `positions[k] = eOfNat q`,
-`q < 2^(pd + cd)`, and its windows through its window pointer; it opens the row (`QueryOpensS`),
-whose fold at `q` is, at the final level, the final polynomial at `q`. -/
-def QueryHolds (sh : OqShape) (cd : ℕ) (rd : Reader) (capL flagsL coefs hs positions qptrs : E)
-    (rounds : List FoldRound) (hsv : List E) (k : ℕ) (w : QW) : Prop :=
-  RoundsAt rd coefs rounds ∧ (sh.final = 1 → WordsAt rd hs hsv) ∧
-    LoadHolds rd positions k (eOfNat w.1) ∧ w.1 < 2 ^ (sh.pd + cd) ∧
-    (∃ bp, LoadHolds rd qptrs k bp ∧
-      ∀ i < qwN (sh.pd + cd) cd, LoadHolds rd bp i (gen ^ qwVal (sh.pd + cd) cd w.1 i)) ∧
-    QueryOpensS rd sh.base sh.folds sh.pd capL flagsL w.1 w.2.1 w.2.2 ∧
-    (sh.final = 1 → foldRow (lanesOf sh.base w.2.1) (K.ofBits w.1) rounds =
-      novelSum hsv (wsChain (sh.vs.map K.ofBits) (eOfNat w.1)) sh.nHs sh.hsBits)
-
-/-- A query's value: its row's fold at its position. -/
+/-- An opened position's value: its row's fold at its position. -/
 def qwFold (base : ℕ) (rounds : List FoldRound) (w : QW) : E :=
   foldRow (lanesOf base w.2.1) (K.ofBits w.1) rounds
 
-/-- **`opening_queries`, its queries those of `ws`**, of shape `sh` at a level of cap depth `cd`
-on `[capL, flagsL, lam_inv, coefs, hs, positions, qptrs, n_iters_g, odd_g]`: `n_iters_g = g^N`,
-`odd_g = g^odd` (`odd ≤ 1`, `0` deeper than level 0); for some rounds (`folds` of them) and final
-coefficients (`n_hs`), query `k < Q` (`oqCount`) holds (`QueryHolds`) with the witness `ws[k]`; at
-a non-final level the chain of the folds is in a heap run and returned (the caller scales it by
-`λ^Q`), at the final level `0` is returned. -/
-def MeaningOpeningQueriesW (sh : OqShape) (cd : ℕ) (rd : Reader) (ws : List QW) :
+/-- An opened path's node at level `l`: its leaf's digest climbed `l` levels. -/
+def qwNode (w : QW) (l : ℕ) : Digest256 := climbNode (merkleLeafDigest w.2.1) w.1 w.2.2 l
+
+/-- **The records name positions**: record `j < n`'s word `queries[j]` is `eOfNat q` and its
+window pointer `queries[qWins + j]` names a frame run holding `q`'s windows `g^(qwVal …)`, for
+some `q < 2^depth` (what `decode_query_windows` writes, `MeaningDecodeQueryWindows`). -/
+def QueryRecsOk (rd : Reader) (queries : E) (n depth cd : ℕ) : Prop :=
+  ∀ j < n, ∀ x bp, LoadHolds rd queries j x → LoadHolds rd queries (qWins + j) bp →
+    ∃ q < 2 ^ depth, x = eOfNat q ∧ FrameRun rd bp (qwN depth cd) fun i ↦ gen ^ qwVal depth cd q i
+
+/-- **An opened position** of shape `sh` at a level of `n` queries and cap depth `cd`, the slot
+`slot` with the witness `w = (q, row, sibs)`: the slot is a query's, whose record holds the
+position `q < 2^(pd + cd)`, the mark `1` and the row's fold at `q` by the rounds; the row and the
+siblings have the shape's lengths, and at level 0 the row leads with the `z` zeros `zeros = g^z`
+names. -/
+def PathOpens (sh : OqShape) (cd n : ℕ) (rd : Reader) (queries zeros : E)
+    (rounds : List FoldRound) (slot : ℕ) (w : QW) : Prop :=
+  slot < n ∧ w.1 < 2 ^ (sh.pd + cd) ∧ LoadHolds rd queries slot (eOfNat w.1) ∧
+    LoadHolds rd queries (qMark + slot) 1 ∧
+    LoadHolds rd queries (qFold + slot) (qwFold sh.base rounds w) ∧
+    w.2.1.length = rowLen sh.base sh.folds ∧ w.2.2.length = sh.pd ∧
+    (sh.base = 1 → ∃ z < l0Zeros, zeros = gen ^ z ∧ w.2.1.take z = List.replicate z 0)
+
+/-- **A path lands on its cap leaf**, `pd` levels up: its node there is in the leaf's cells, at
+the cap pointer the caller offsets past the levels above (`capL = cap·g^(2^(cd+1))`), and the
+leaf is flagged (`flagsL = flags·g^(2^cd)`). -/
+def CapPinned (rd : Reader) (pd : ℕ) (capL flagsL : E) (w : QW) : Prop :=
+  LoadHolds rd capL (2 * (w.1 / 2 ^ pd)) (digestHalves (qwNode w pd)).1 ∧
+    LoadHolds rd capL (2 * (w.1 / 2 ^ pd) + 1) (digestHalves (qwNode w pd)).2 ∧
+    LoadHolds rd flagsL (w.1 / 2 ^ pd) 1
+
+/-- **Two paths part at level `t`**, `w` before `w'`: one position above bit `t`, which is `0` in
+`w` and `1` in `w'`; each one's sibling at level `t` is the other's node; the same siblings
+above, below `pd`. -/
+def TiedAt (pd t : ℕ) (w w' : QW) : Prop :=
+  w.1 / 2 ^ (t + 1) = w'.1 / 2 ^ (t + 1) ∧ w.1 / 2 ^ t % 2 = 0 ∧ w'.1 / 2 ^ t % 2 = 1 ∧
+    w'.2.2.getD t default = qwNode w t ∧ w.2.2.getD t default = qwNode w' t ∧
+    ∀ l, t < l → l < pd → w'.2.2.getD l default = w.2.2.getD l default
+
+/-- **A path tied to the one before it** (`walk_link`): at a larger cap leaf, on whose cells it
+lands (tie class `1`), or parting from it at a level below the cap (`2 + t`). -/
+def PathTied (rd : Reader) (pd : ℕ) (capL flagsL : E) (w w' : QW) : Prop :=
+  (w.1 / 2 ^ pd < w'.1 / 2 ^ pd ∧ CapPinned rd pd capL flagsL w') ∨ ∃ t < pd, TiedAt pd t w w'
+
+/-! ## `opening_queries` -/
+
+/-- The opened positions at `n_iters_g = g^N`: `odd + 2N` at level 0, `N` deeper. -/
+def oqCount (odd base N : ℕ) : ℕ := if base = 1 then odd + 2 * N else N
+
+/-- **`opening_queries`, its opened positions those of `ws`**, of shape `sh` at a level of `n`
+queries and cap depth `cd`, on `[capL, flagsL, coefs, queries, tabs, n_iters_g, odd_g, n_last,
+zeros]`, the loop's `N` iterations and `odd ≤ base`: `n_iters_g = g^N`, at level 0
+`odd_g = g^odd` (deeper the function does not read it), `ws` has
+`oqCount odd base N` paths; for some rounds (`folds` of them, read at `coefs` when a path is
+opened) and slots, path `k` opens its slot's query (`PathOpens`), the first lands on its cap leaf
+(`CapPinned`) and each later one is tied to the one before it (`PathTied`). -/
+def MeaningOpeningQueries (sh : OqShape) (cd n N odd : ℕ) (rd : Reader) (ws : List QW) :
     List E → List E → Prop
-  | [capL, flagsL, lamInv, coefs, hs, positions, qptrs, nG, oddG], rets =>
-      ∃ N < ordG, nG = gen ^ N ∧ ∃ odd ≤ sh.base, oddG = gen ^ odd ∧ ws.length = oqCount odd sh.base N ∧
-        ∃ (rounds : List FoldRound) (hsv : List E), rounds.length = sh.folds ∧ hsv.length = sh.nHs ∧
-          (∀ k < oqCount odd sh.base N,
-            QueryHolds sh cd rd capL flagsL coefs hs positions qptrs rounds hsv k (ws.getD k default)) ∧
-          if sh.final = 1 then rets = [0]
-          else ∃ ch : E,
-            (∀ i ≤ N, LoadHolds rd ch i
-              (oqChain odd sh.base lamInv (fun k ↦ qwFold sh.base rounds (ws.getD k default)) i)) ∧
-            rets = [oqChain odd sh.base lamInv (fun k ↦ qwFold sh.base rounds (ws.getD k default)) N]
+  | [capL, flagsL, coefs, queries, _, nG, oddG, _, zeros], rets =>
+      rets = [] ∧ nG = gen ^ N ∧ N < ordG ∧ (sh.base = 1 → oddG = gen ^ odd) ∧ odd ≤ sh.base ∧
+        ws.length = oqCount odd sh.base N ∧
+        ∃ (rounds : List FoldRound) (slots : List ℕ), rounds.length = sh.folds ∧
+          slots.length = ws.length ∧
+          (0 < ws.length → RoundsAt rd coefs rounds ∧
+            CapPinned rd sh.pd capL flagsL (ws.getD 0 default)) ∧
+          (∀ k < ws.length,
+            PathOpens sh cd n rd queries zeros rounds (slots.getD k 0) (ws.getD k default)) ∧
+          ∀ k, k + 1 < ws.length →
+            PathTied rd sh.pd capL flagsL (ws.getD k default) (ws.getD (k + 1) default)
   | _, _ => False
 
 end

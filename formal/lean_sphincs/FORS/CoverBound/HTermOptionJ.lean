@@ -53,7 +53,6 @@ theorem sqUpN_ge (P : ℕ) : ∀ (s x : ℕ) (y : ℝ), 0 ≤ y → y ≤ (x : �
   | s + 1, x, y, hy, h => by
       rw [sqUpN_succ]
       have h2 : y ^ 2 ≤ (((x * x + (2 ^ P - 1)) / 2 ^ P : ℕ) : ℝ) / 2 ^ P := by
-        have hx : (0 : ℝ) ≤ (x : ℝ) / 2 ^ P := le_trans hy h
         calc y ^ 2 ≤ ((x : ℝ) / 2 ^ P) ^ 2 := pow_le_pow_left₀ hy h 2
           _ = ((x * x : ℕ) : ℝ) / ((2 ^ P : ℕ) : ℝ) / 2 ^ P := by push_cast; ring
           _ ≤ _ := by
@@ -76,11 +75,7 @@ theorem exp_le_expUpN (un ud s P : ℕ) (hd : 0 < ud) (hus : un < 2 ^ s * ud) :
     have : ((un : ℕ) : ℝ) < ((2 ^ s * ud : ℕ) : ℝ) := by exact_mod_cast hus
     push_cast at this
     linarith
-  have hexpv : Real.exp v ≤ 1 / (1 - v) := by
-    have h := Real.one_sub_le_exp_neg v
-    rw [le_div_iff₀ (by linarith)]
-    calc Real.exp v * (1 - v) ≤ Real.exp v * Real.exp (-v) := by gcongr
-      _ = 1 := by rw [← Real.exp_add]; simp
+  have hexpv : Real.exp v ≤ 1 / (1 - v) := Real.exp_bound_div_one_sub_of_interval hv0 hv1
   have hround : (1 / (1 - v) : ℝ) ≤
       (((2 ^ P * (2 ^ s * ud) + (2 ^ s * ud - un - 1)) / (2 ^ s * ud - un) : ℕ) : ℝ) / 2 ^ P := by
     have h1 := le_ceilDiv' (2 ^ P * (2 ^ s * ud)) (2 ^ s * ud - un) (Nat.sub_pos_of_lt hus)
@@ -88,17 +83,6 @@ theorem exp_le_expUpN (un ud s P : ℕ) (hd : 0 < ud) (hus : un < 2 ^ s * ud) :
     rw [le_div_iff₀ (by positivity)]
     refine le_trans (le_of_eq ?_) h1
     rw [hDe, hv]
-    have hud : (0 : ℝ) < ud := by exact_mod_cast hd
-    have hne : (2 : ℝ) ^ s * ud - un ≠ 0 := by rw [← hDe]; exact hD.ne'
-    have h2s : (0 : ℝ) < 2 ^ s := by positivity
-    have h1v : 1 - (un : ℝ) / ud / 2 ^ s ≠ 0 := by
-      rw [div_div]
-      intro h0
-      have : (un : ℝ) = ud * 2 ^ s := by
-        have hpos : (0 : ℝ) < ud * 2 ^ s := by positivity
-        field_simp at h0
-        linarith
-      apply hne; rw [this]; ring
     push_cast
     field_simp
   have h := sqUpN_ge P s _ (Real.exp v) (Real.exp_pos v).le (le_trans hexpv hround)
@@ -177,8 +161,6 @@ theorem expQN_mul_eq {θ : ℚ} (hθ : 0 ≤ θ) {zn zd : ℕ} (hzd : 0 < zd) (s
   have hu : 0 ≤ θ * ((zn : ℚ) / zd) := by positivity
   apply expUpN_congr s P (Rat.den_pos _) (by have := θ.den_pos; positivity)
   have hd1 : (0 : ℚ) < (θ * ((zn : ℚ) / zd)).den := by exact_mod_cast Rat.den_pos _
-  have hd2 : (0 : ℚ) < θ.den := by exact_mod_cast θ.den_pos
-  have hzd' : (0 : ℚ) < zd := by exact_mod_cast hzd
   have key : ((θ * ((zn : ℚ) / zd)).num.toNat : ℚ) / (θ * ((zn : ℚ) / zd)).den =
       (θ.num.toNat : ℚ) / θ.den * ((zn : ℚ) / zd) := by rw [← rat_eq_num_div_den hu, ← rat_eq_num_div_den hθ]
   rw [div_mul_div_comm, div_eq_div_iff hd1.ne' (by positivity)] at key
@@ -310,8 +292,6 @@ theorem A2Jn_eq {H k a : ℕ} {o : OptJ} {P j : ℕ} (hθ : 0 < o.θ j) (hcap : 
   set td := (o.θ j).den
   have e2 : o.θ j = (tn : ℚ) / td := rat_eq_num_div_den hθ.le
   have hd2 : (0 : ℚ) < td := by exact_mod_cast (o.θ j).den_pos
-  have hzd' : (0 : ℚ) < zd := by exact_mod_cast hzd
-  have hzn' : (0 : ℚ) < zn := by exact_mod_cast hzn
   have hx : ((E : ℚ) / 2 ^ P - 1 - o.θ j * ((zn : ℚ) / zd)) / ((zn : ℚ) / zd) ^ 2 =
       ((((E * td * zd : ℕ) : ℤ) - ((2 ^ P * td * zd + 2 ^ P * tn * zn : ℕ) : ℤ)) * zd : ℤ) /
         ((2 ^ P * td * zn ^ 2 : ℕ) : ℚ) := by
@@ -387,6 +367,14 @@ def EhJ (H b k a : ℕ) (t : PoisT) (o : OptJ) (j : ℕ) : ℚ :=
 def expLowJ (t : PoisT) (o : OptJ) (j : ℕ) : ℚ :=
   (expLowN (o.θ j * o.cthr).num.toNat (o.θ j * o.cthr).den t.P t.J 0 (2 ^ t.P) 0 : ℚ) / 2 ^ t.P
 
+omit [Params] in
+/-- `expLowJ` is `expLow` at `θ_j cthr`, for a nonnegative product. -/
+theorem expLow_eq_expLowJ (t : PoisT) (o : OptJ) (j : ℕ) (h : 0 ≤ o.θ j * o.cthr) :
+    expLow (o.θ j * o.cthr) t.J t.P = expLowJ t o j := by
+  refine expLow_eq (o.θ j * o.cthr).den_pos ?_
+  rw [show (((o.θ j * o.cthr).num.toNat : ℕ) : ℚ) = ((o.θ j * o.cthr).num : ℚ) by
+    exact_mod_cast Int.toNat_of_nonneg (Rat.num_nonneg.mpr h), Rat.num_div_den]
+
 /-- The `j`-th term: `C(L, j) E[ā_j]^j E[h̄_j]^L e^{-θ_j cthr} / (e θ_j)`, `L = 2^b`. -/
 def termJ (H b k a : ℕ) (t : PoisT) (o : OptJ) (j : ℕ) : ℚ :=
   (((2 ^ b).descFactorial j / j.factorial : ℕ) : ℚ) * EaJ H b k a t o j ^ j * sqUp t.P b (1 + EhJ H b k a t o j) /
@@ -455,7 +443,6 @@ theorem avgN_law_le {H b k a n T : ℕ} (hH : totalHeight = H) (hb : subtreeHeig
   simp only [mul_div_assoc] at *
   have hrep : ∀ Y : ℕ, F (κE.toReal * ((Y : ℝ) / (2 ^ a : ℝ) ^ k)) ≤ (f Y : ℝ) / Q := fun Y => by
     rw [← mul_div_assoc, κ_rep hH hb]; exact hf Y
-  have hQ' : (0 : ℝ) < Q := by exact_mod_cast hQ
   have hsum : ((lawSumN k a n T f : ℕ) : ℝ) / Q =
       ((lawStates T).map fun p => (lawWt k a n p.1 p.2 : ℝ) * ((f (lawY k n p.1 p.2) : ℝ) / Q)).sum +
         (((2 ^ a) ^ (n * k) - lawMass k a n T : ℕ) : ℝ) * ((f (lawY k n T 0) : ℝ) / Q) := by
@@ -519,9 +506,6 @@ theorem exp_le_expAtN (θ cap : ℚ) (E Y s P : ℕ) (hθ : 0 < θ) (hcap : 0 < 
     rw [← Rat.cast_intCast, ← Rat.cast_natCast, ← Rat.cast_div, Rat.num_div_den]
   have hce : (cap : ℝ) = (cap.num : ℝ) / (cap.den : ℝ) := by
     rw [← Rat.cast_intCast, ← Rat.cast_natCast, ← Rat.cast_div, Rat.num_div_den]
-  have hθd : (0 : ℝ) < θ.den := by exact_mod_cast θ.den_pos
-  have hcd : (0 : ℝ) < cap.den := by exact_mod_cast cap.den_pos
-  have h2 : (0 : ℝ) < 2 ^ E := by positivity
   set un := θ.num.toNat * min (Y * cap.den) (cap.num.toNat * 2 ^ E)
   set ud := θ.den * 2 ^ E * cap.den
   have hud : 0 < ud := by positivity
@@ -617,46 +601,8 @@ theorem avgN_hS_le_mom {H b k a : ℕ} (hH : totalHeight = H) (hb : subtreeHeigh
         2 ^ 128 : ℚ) : ℝ) := by
   subst hk
   subst ha
-  have hcap' : (0 : ℝ) < (cap : ℝ) := by exact_mod_cast hcap
-  have hθ' : (0 : ℝ) < (θ : ℝ) := by exact_mod_cast hθ
-  have hκ := κE_toReal H b hH hb
-  have hκ0 : (0 : ℝ) ≤ (κQ H : ℝ) := by unfold κQ; positivity
-  have hP1 := Ψ1R_le_tab n hn
-  have hP2 := Ψ2R_le_tab n hn
-  have hΨ1 : 0 ≤ Ψ1R n := avgNR_nonneg coverAvg_nonneg n 0
-  have hΨ2 : 0 ≤ Ψ2R n := avgNR_nonneg (fun X => sq_nonneg _) n 0
-  set A2r : ℝ := (Real.exp ((θ : ℝ) * cap) - 1 - (θ : ℝ) * cap) / (cap : ℝ) ^ 2 with hA2r
-  have hA2r0 : 0 ≤ A2r := by
-    have := Real.add_one_le_exp ((θ : ℝ) * cap)
-    exact div_nonneg (by linarith) (by positivity)
-  have hA20 : (0 : ℝ) ≤ (A2 : ℝ) := le_trans hA2r0 hA2
-  have hquad : avgN (hS (cap : ℝ) (θ : ℝ)) n 0 ≤
-      1 + ENNReal.ofReal ((θ * κQ H * (P1tab forsHeight).getD n 0 ^ forsTrees +
-        A2 * κQ H ^ 2 * (P2tab forsHeight).getD n 0 ^ forsTrees : ℚ) : ℝ) := by
-    calc avgN (hS (cap : ℝ) (θ : ℝ)) n 0 ≤ avgN (fun Ms => 1 + ENNReal.ofReal ((θ : ℝ) * κE.toReal) * yM Ms +
-          ENNReal.ofReal (A2r * κE.toReal ^ 2) * yM Ms ^ 2) n 0 :=
-          avgN_mono (fun Ms => hS_le_quad _ _ hcap' hθ' Ms) n 0
-      _ = 1 + ENNReal.ofReal ((θ : ℝ) * κE.toReal) * ENNReal.ofReal (Ψ1R n) ^ forsTrees +
-          ENNReal.ofReal (A2r * κE.toReal ^ 2) * ENNReal.ofReal (Ψ2R n) ^ forsTrees := by
-          rw [avgN_add, avgN_add, avgN_const, avgN_const_mul, avgN_const_mul, avgN_yM, avgN_yM_sq]
-      _ ≤ _ := by
-          rw [add_assoc]
-          refine add_le_add le_rfl ?_
-          rw [← ENNReal.ofReal_pow hΨ1, ← ENNReal.ofReal_pow hΨ2, ← ENNReal.ofReal_mul (by positivity),
-            ← ENNReal.ofReal_mul (by positivity), ← ENNReal.ofReal_add (by positivity) (by positivity)]
-          apply ENNReal.ofReal_le_ofReal
-          rw [hκ]
-          push_cast
-          have h1 := pow_le_pow_left₀ hΨ1 hP1 forsTrees
-          have h2 := pow_le_pow_left₀ hΨ2 hP2 forsTrees
-          have hP20 : (0 : ℝ) ≤ Ψ2R n ^ forsTrees := by positivity
-          apply add_le_add
-          · rw [mul_assoc, mul_assoc]
-            exact mul_le_mul_of_nonneg_left (mul_le_mul_of_nonneg_left h1 hκ0) hθ'.le
-          · calc A2r * (κQ H : ℝ) ^ 2 * Ψ2R n ^ forsTrees ≤ (A2 : ℝ) * (κQ H : ℝ) ^ 2 * Ψ2R n ^ forsTrees := by
-                  gcongr
-              _ ≤ _ := by gcongr
-  refine le_trans hquad (add_le_add le_rfl (ENNReal.ofReal_le_ofReal ?_))
+  refine le_trans (avgN_hS_le_tab hH hb cap θ A2 hcap hθ hA2 n hn)
+    (add_le_add le_rfl (ENNReal.ofReal_le_ofReal ?_))
   have hθe : (θ : ℚ) = θ.num / θ.den := (Rat.num_div_den θ).symm
   have hAe : (A2 : ℚ) = A2.num / A2.den := (Rat.num_div_den A2).symm
   have hq : θ * κQ H * (P1tab forsHeight).getD n 0 ^ forsTrees + A2 * κQ H ^ 2 * (P2tab forsHeight).getD n 0 ^ forsTrees ≤
@@ -827,7 +773,7 @@ theorem avgN_hS_le_entry {H b k a : ℕ} (hH : totalHeight = H) (hb : subtreeHei
     avgN (hS (capQ H k a o j : ℝ) (o.θ j : ℝ)) n 0 ≤
       1 + ENNReal.ofReal ((((hEntryJ H k a o t.P j n : ℤ) : ℚ) / 2 ^ 128 : ℚ) : ℝ) := by
   obtain ⟨-, -, -, -, -, -, hT, hnx, -⟩ := okJ_parts ho
-  obtain ⟨hc1, hθ, hcap, hcapc1, hs1, hs⟩ := okJ_facts ho j hj
+  obtain ⟨_, hθ, hcap, _, _, hs⟩ := okJ_facts ho j hj
   have hθ' : (0 : ℝ) ≤ (o.θ j : ℝ) := by exact_mod_cast hθ.le
   -- the cap
   have hcapb : avgN (hS (capQ H k a o j : ℝ) (o.θ j : ℝ)) n 0 ≤
@@ -1023,30 +969,11 @@ theorem hTermO_le_optJ {H b k a : ℕ} (hH : totalHeight = H) (hb : subtreeHeigh
     hTermO (Finset.univ : Finset View) w lam N q (ForsPotential.excess b0) ≤ ENNReal.ofReal (o.B : ℝ) := by
   simp only [checkOptJ, Bool.and_eq_true, decide_eq_true_eq] at ho
   obtain ⟨hok, hB⟩ := ho
-  obtain ⟨hc1, hlen, hθs, hcthr, hnb, hc2n, hT, hnx, h1, h150, hg0, hah0, hEg0, hEah0⟩ := okJ_parts hok
-  have hlw : lam * w ≠ ⊤ := ne_top_of_le_ne_top ENNReal.one_ne_top (mul_le_one' hlam hw)
+  obtain ⟨hc1, _, hθs, hcthr, _, hc2n, _, _, h1, _, hg0, hah0, hEg0, hEah0⟩ := okJ_parts hok
   have hcard : Fintype.card (Fin (2 ^ subtreeHeight)) = 2 ^ b := by rw [Fintype.card_fin, hb]
-  set α : ℝ≥0 := ((2 : ℝ≥0) ^ b)⁻¹ with hαdef
-  set γ : ℝ≥0 := (lam * w).toNNReal / (2 : ℝ≥0) ^ b with hγdef
-  set μ : ℝ≥0 := ⟨(t.mu : ℝ), by exact_mod_cast t.mu_nonneg⟩ with hμdef
-  have h2b0 : ((2 : ℝ≥0) ^ b) ≠ 0 := pow_ne_zero _ two_ne_zero
   have hL : (Fintype.card (Fin (2 ^ subtreeHeight)) : ℝ≥0∞) = (2 : ℝ≥0∞) ^ b := by rw [hcard]; push_cast; rfl
-  have hα : (Fintype.card (Fin (2 ^ subtreeHeight)) : ℝ≥0∞) * α = 1 := by
-    rw [hL, hαdef, ENNReal.coe_inv h2b0]
-    push_cast
-    exact ENNReal.mul_inv_cancel (pow_ne_zero _ two_ne_zero) (ENNReal.pow_ne_top ENNReal.ofNat_ne_top)
-  have hγ : (Fintype.card (Fin (2 ^ subtreeHeight)) : ℝ≥0∞) * γ = lam * w := by
-    rw [hL, hγdef, ENNReal.coe_div h2b0, ENNReal.coe_toNNReal hlw]
-    push_cast
-    exact ENNReal.mul_div_cancel (pow_ne_zero _ two_ne_zero) (ENNReal.pow_ne_top ENNReal.ofNat_ne_top)
-  have hμ : (N : ℝ≥0) * α + (q : ℝ≥0) * γ ≤ μ := by
-    rw [← NNReal.coe_le_coe]
-    push_cast
-    rw [hμdef, hγdef, hαdef]
-    push_cast
-    calc (N : ℝ) * ((2 : ℝ) ^ b)⁻¹ + (q : ℝ) * ((lam * w).toReal / 2 ^ b)
-        = (N : ℝ) / 2 ^ b + (q : ℝ) * (lam * w).toReal / 2 ^ b := by ring
-      _ ≤ _ := hrate
+  set μ : ℝ≥0 := ⟨(t.mu : ℝ), by exact_mod_cast t.mu_nonneg⟩
+  obtain ⟨α, γ, hα, hγ, hμ⟩ := rate_scalars hb hw hlam μ hrate
   -- the scalars
   have hc2 : ((c2Q H k a o.nb : ℚ) : ℝ) ≤ (o.c1 : ℝ) := by
     have := nat_div_le_of hc1 hc2n
@@ -1059,7 +986,7 @@ theorem hTermO_le_optJ {H b k a : ℕ} (hH : totalHeight = H) (hb : subtreeHeigh
     push_cast
     exact div_le_div_of_nonneg_right (by exact_mod_cast Nat.pow_le_pow_left hMs k) (by positivity)
   have hθR : ∀ j ≤ o.m, 0 < ((o.θ j : ℚ) : ℝ) := fun j hj => by exact_mod_cast (hθs j (by omega)).1
-  set S := Finset.range (o.m + 1) with hS
+  set S := Finset.range (o.m + 1)
   have hmain := hTermO_fors_leJ w lam hw hlam N q b0 (o.cthr : ℝ) (o.c1 : ℝ) ((c2Q H k a o.nb : ℚ) : ℝ) hb0 hc2
     o.nb hsmall o.m (fun j => ((o.θ j : ℚ) : ℝ)) hθR
     (fun n => ENNReal.ofReal ((leafQ (gtJ H k a t o) (JgJ H k a t o) n : ℚ) : ℝ))
@@ -1075,8 +1002,6 @@ theorem hTermO_le_optJ {H b k a : ℕ} (hH : totalHeight = H) (hb : subtreeHeigh
       exact avgN_hS_le_tabJ hH hb hk ha hok j (Finset.mem_range.1 hj) n) α γ hα hγ μ hμ
   refine le_trans hmain ?_
   -- the Poisson means
-  have hlenT : ∀ (f : ℕ → ℤ), (overP 0 (convexZ ((List.range (t.n1 + 1)).map f))).length = t.n1 + 1 := fun f => by
-    simp [length_overP, length_convexZ]
   have hp : 2 ≤ t.pm.length := by unfold PoisT.n1 at h1; omega
   have hEg : poisMean μ (fun n => ENNReal.ofReal ((leafQ (gtJ H k a t o) (JgJ H k a t o) n : ℚ) : ℝ)) ≤
       ENNReal.ofReal (EgJ H b k a t o : ℝ) := by
@@ -1111,11 +1036,7 @@ theorem hTermO_le_optJ {H b k a : ℕ} (hH : totalHeight = H) (hb : subtreeHeigh
     have hEa0 := (hEah0 j hjm).1
     have hEh0 := (hEah0 j hjm).2
     have hpref := pref_le (o.θ j) o.cthr t.J t.P hθj hcthr
-    have hLe : expLow (o.θ j * o.cthr) t.J t.P = expLowJ t o j := by
-      have h0 : 0 ≤ (o.θ j * o.cthr).num := Rat.num_nonneg.mpr (mul_nonneg hθj.le hcthr)
-      refine expLow_eq (o.θ j * o.cthr).den_pos ?_
-      rw [show (((o.θ j * o.cthr).num.toNat : ℕ) : ℚ) = ((o.θ j * o.cthr).num : ℚ) by
-        exact_mod_cast Int.toNat_of_nonneg h0, Rat.num_div_den]
+    have hLe := expLow_eq_expLowJ t o j (mul_nonneg hθj.le hcthr)
     rw [hLe] at hpref
     have hE1 : (1 : ℚ) ≤ 1 + EhJ H b k a t o j := by linarith
     have hpow : poisMean μ (fun n => 1 + ENNReal.ofReal ((leafQ (htJ H k a t o j) (JhJ H k a t o j) n : ℚ) : ℝ)) ^
@@ -1124,8 +1045,6 @@ theorem hTermO_le_optJ {H b k a : ℕ} (hH : totalHeight = H) (hb : subtreeHeigh
       rw [hcard]
       exact pow_le_pow_right₀ (by rw [← ENNReal.ofReal_one]; exact ENNReal.ofReal_le_ofReal (by exact_mod_cast hE1))
         (Nat.sub_le _ _)
-    have hsq0 : (0 : ℝ) ≤ (sqUp t.P b (1 + EhJ H b k a t o j) : ℝ) := by
-      exact_mod_cast sqUp_nonneg_of t.P b _ (by linarith)
     have hpref0 : (0 : ℝ) ≤ ((1 / (expLowJ t o j * eLowQ * o.θ j) : ℚ) : ℝ) := by
       have := one_le_expLow (o.θ j * o.cthr) t.J t.P (mul_nonneg hθj.le hcthr)
       rw [hLe] at this
@@ -1161,17 +1080,12 @@ theorem hTermO_le_optJ {H b k a : ℕ} (hH : totalHeight = H) (hb : subtreeHeigh
     have hEa0 := (hEah0 j hjm).1
     have hEh0 := (hEah0 j hjm).2
     have h0 := one_le_expLow (o.θ j * o.cthr) t.J t.P (mul_nonneg hθj.le hcthr)
-    have hLe : expLow (o.θ j * o.cthr) t.J t.P = expLowJ t o j := by
-      have h0 : 0 ≤ (o.θ j * o.cthr).num := Rat.num_nonneg.mpr (mul_nonneg hθj.le hcthr)
-      refine expLow_eq (o.θ j * o.cthr).den_pos ?_
-      rw [show (((o.θ j * o.cthr).num.toNat : ℕ) : ℚ) = ((o.θ j * o.cthr).num : ℚ) by
-        exact_mod_cast Int.toNat_of_nonneg h0, Rat.num_div_den]
+    have hLe := expLow_eq_expLowJ t o j (mul_nonneg hθj.le hcthr)
     rw [hLe] at h0
     have hsq : (0 : ℚ) ≤ sqUp t.P b (1 + EhJ H b k a t o j) := sqUp_nonneg_of t.P b _ (by linarith)
     have : (0 : ℚ) < eLowQ := by unfold eLowQ; norm_num
     have : (0 : ℚ) ≤ termJ H b k a t o j := by unfold termJ; positivity
     exact_mod_cast this
-  have hEgr : (0 : ℝ) ≤ (EgJ H b k a t o : ℝ) := by exact_mod_cast hEg0
   rw [hL, hcard]
   calc _ ≤ ENNReal.ofReal ((2 : ℝ) ^ b * (EgJ H b k a t o : ℝ)) + ∑ j ∈ S, ENNReal.ofReal (termJ H b k a t o j : ℝ) := by
         gcongr with j hj
@@ -1196,7 +1110,7 @@ theorem hTermO_le_optJ {H b k a : ℕ} (hH : totalHeight = H) (hb : subtreeHeigh
 theorem optJ_B_nonneg {H b k a : ℕ} {t : PoisT} {o : OptJ} (ho : checkOptJ H b k a t o = true) : 0 ≤ o.B := by
   simp only [checkOptJ, Bool.and_eq_true, decide_eq_true_eq] at ho
   obtain ⟨hok, hB⟩ := ho
-  obtain ⟨hc1, hlen, hθs, hcthr, -, -, -, -, -, -, -, -, hEg0, hEah0⟩ := okJ_parts hok
+  obtain ⟨_, _, hθs, hcthr, -, -, -, -, -, -, -, -, hEg0, hEah0⟩ := okJ_parts hok
   refine le_trans ?_ (le_trans (le_rup _ _) hB)
   refine add_nonneg (by positivity) ?_
   rw [list_sum_range]
@@ -1206,11 +1120,7 @@ theorem optJ_B_nonneg {H b k a : ℕ} {t : PoisT} {o : OptJ} (ho : checkOptJ H b
   have hEa0 := (hEah0 j hjm).1
   have hEh0 := (hEah0 j hjm).2
   have h0 := one_le_expLow (o.θ j * o.cthr) t.J t.P (mul_nonneg hθj.le hcthr)
-  have hLe : expLow (o.θ j * o.cthr) t.J t.P = expLowJ t o j := by
-    have h0 : 0 ≤ (o.θ j * o.cthr).num := Rat.num_nonneg.mpr (mul_nonneg hθj.le hcthr)
-    refine expLow_eq (o.θ j * o.cthr).den_pos ?_
-    rw [show (((o.θ j * o.cthr).num.toNat : ℕ) : ℚ) = ((o.θ j * o.cthr).num : ℚ) by
-      exact_mod_cast Int.toNat_of_nonneg h0, Rat.num_div_den]
+  have hLe := expLow_eq_expLowJ t o j (mul_nonneg hθj.le hcthr)
   rw [hLe] at h0
   have hsq : (0 : ℚ) ≤ sqUp t.P b (1 + EhJ H b k a t o j) := sqUp_nonneg_of t.P b _ (by linarith)
   have : (0 : ℚ) < eLowQ := by unfold eLowQ; norm_num

@@ -7,7 +7,8 @@ How a site is read (each statement's own first instruction is fixed by its kind 
 * `pre`, the plumbing the statement materializes first: the `SET`s and self frame pointer pairs (`plumb_at`) before
   its own first instruction; a statement with no instruction of its own takes none, but the last of its block, which
   takes the plumbing left before the block's end;
-* `form`: a `const`, `add` or `mul` an identical instruction dominates is `1` (shared, nothing emitted); `assertNe`
+* `form`: a `const`, `add` or `mul` an identical instruction dominates is `1` (shared, nothing emitted), one whose
+  instruction no later statement reads from the scope `4` (filed nowhere, `emit.unread`); `assertNe`
   `1` when its `SET` comes first; a call's bits from its stores; a `callIf` `4` when a conditional call;
 * `cells`, `tgts`, `tbl`, `mid`: the plumbing cells, jump targets and table slot its instructions name."""
 import ast
@@ -106,7 +107,7 @@ def sigs():
     for p in glob.glob(os.path.join(LEAN_VM, 'LeanVM', 'Guest', 'Pack', '*', 'Sig.lean')):
         parts = re.split(r'^namespace LeanVM\.Guest\.Fn\.«([^»]+)»$', open(p).read(), flags=re.M)
         for ns, seg in zip(parts[1::2], parts[2::2]):
-            m = re.search(r'def sig : Check\.Sig :=\s*⟨(.*?)⟩\s*\nend', seg, re.S)
+            m = re.search(r'def sig : Check\.Sig :=\s*(?:data% )?⟨(.*?)⟩\s*\nend', seg, re.S)
             if m:
                 f = _fields(m.group(1))
                 nm = BD.fn_name(int(f[0]))
@@ -295,9 +296,15 @@ class Gen(E.Emitter):
                 if self.avail_load(st.sc, d, p, off):
                     return 1, None
                 f = st.sc.fa.get(p)
+                plain = lambda i: self.at(i)[0] == 'deref' and self.at(i)[1][0] == p
                 if f is not None and f[1] + off <= FOLD_MAX:
-                    return 2, lambda i: self.at(i)[0] == 'deref' and self.at(i)[1][:3] == [f[0], f[1] + off, d]
-                return 0, lambda i: self.at(i)[0] == 'deref' and self.at(i)[1][0] == p
+                    folded = lambda i: self.at(i)[0] == 'deref' and self.at(i)[1][:3] == [f[0], f[1] + off, d]
+                    # the compiler folds a load through a name bound to the address, not one through a word read
+                    # back from memory that shares the address's cell: the code says which
+                    j = self.plumb_run(st.pc, lambda i: folded(i) or plain(i), st.sc.copy())[1]
+                    if folded(j) or not plain(j):
+                        return 2, folded
+                return 0, plain
             if t == 'touch':
                 p = c(a[2])
                 return 0, lambda i: self.at(i)[0] == 'deref' and self.at(i)[1][0] == p
@@ -541,5 +548,8 @@ def choices(prog, k):
     fp0 = loop_fp(X, c['code'], D['fs'][k], len(params))
     st = g.init([], fp0)
     g.emit_l(body, st)
+    # a `const`, `add` or `mul` whose filed instruction no statement reads files none (form `4`)
+    for s in E.unread(X, params, body, c['locs'], g.sites, D['fs'][k], fp0):
+        s['form'] = 4
     prog.memo['choices', k] = g.sites, fp0
     return g.sites, fp0

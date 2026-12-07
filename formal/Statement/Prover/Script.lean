@@ -79,12 +79,9 @@ def sampleN : ℕ → Script (List E)
     let xs ← sampleN n
     return x :: xs
 
-/-- Pass a proof of work. -/
-def grindS : Script Unit := grind false (ret ())
-
 /-- Pass a proof of work of `bits` bits: nothing at `0` bits, as the verifier's
 `grindProofOfWork`. -/
-def grindBits (bits : ℕ) : Script Unit := if bits = 0 then ret () else grindS
+def grindBits (bits : ℕ) : Script Unit := if bits = 0 then ret () else grind false (ret ())
 
 /-- Pass a proof of work of `bits > 0` bits, then receive its challenge, which lies outside `K`
 (`nonceUsable`: its second limb nonzero, as the Keccak GKR's `s` asks); at `0` bits, only the
@@ -105,9 +102,17 @@ def alongside {α : Type} [Inhabited α] : VerifierProgram α → Script β → 
   | .read k, send x S => send x (alongside (k x) S)
   | .sample k, sample S => sample fun c ↦ alongside (k c) (S c)
   | .grind _ k, grind o S => grind o (alongside k S)
-  | .commit _ _ k, commit w S => commit w (alongside k S)
+  | .commit _ _ _ k, commit w S => commit w (alongside k S)
   | .query _ _ k, query S => query fun rows ↦ alongside (k rows) (S rows)
   | _, _ => ret default
+
+/-- **The script of a verifier program that reads nothing**: its samples and its grinds, ending in
+its result; `default` where it reads, which such a program never does. -/
+def follow {α : Type} [Inhabited α] : VerifierProgram α → Script α
+  | .ret a => ret a
+  | .sample k => sample fun c ↦ follow (k c)
+  | .grind _ k => grind false (follow k)
+  | _ => ret default
 
 end Script
 

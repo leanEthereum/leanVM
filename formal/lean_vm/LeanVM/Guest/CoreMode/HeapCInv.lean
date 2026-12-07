@@ -7,6 +7,9 @@
 module
 
 public import LeanVM.Guest.CoreMode.HeapCRun
+import LeanVM.Guest.TrieFacts
+import LeanVM.Parameters.Generator
+import LeanVM.Parameters.Field
 
 /-!
 # The pass's invariant

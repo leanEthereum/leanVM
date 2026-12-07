@@ -240,13 +240,18 @@ theorem simulateQ_sequenceFin {α : Type} {n : ℕ} (c : Fin n → OracleComp FO
 
 /-! ## The maps of keys and signatures -/
 
-/-- A statement public key as the model's: `PK.root`, and `PK.seed` as the parameter. -/
-def toModelPublicKey (publicKey : PublicKey) : FORS.PublicKey :=
+/-- A statement public key's fields as the model's public key: `PK.root`, and `PK.seed` as the
+parameter. -/
+def toModelPublicKey (publicKey : PublicKeyFields) : FORS.PublicKey :=
   ⟨publicKey.root, publicKey.publicSeed⟩
 
-/-- A model public key as the statement's. -/
-def ofModelPublicKey (publicKey : FORS.PublicKey) : PublicKey :=
+/-- A model public key as the statement's fields. -/
+def ofModelPublicKey (publicKey : FORS.PublicKey) : PublicKeyFields :=
   ⟨publicKey.parameter, publicKey.root⟩
+
+/-- A model public key as the statement's public key: the bytes of its fields. -/
+def ofModelPublicKeyBytes (publicKey : FORS.PublicKey) : PublicKey :=
+  (ofModelPublicKey publicKey).toPublicKey
 
 /-- A FORS tree's opening, the model's from the statement's. -/
 def toModelTreeOpening (opening : ForsTreeOpening) : FORS.TreeOpening :=
@@ -260,9 +265,9 @@ theorem layerHeight_ofLayer (layer : Layer) :
     FORS.layerHeight (ofLayer layer) = layerHeight layer := by
   rw [← layerHeight_toLayer, toLayer_ofLayer]
 
-/-- A statement signature as the model's: the layers reversed, each path read through its length's
-equality. -/
-def toModelSignature (signature : Signature) : FORS.Signature where
+/-- The statement's signature fields as the model's signature: the layers reversed, each path read
+through its length's equality. -/
+def toModelSignature (signature : SignatureFields) : FORS.Signature where
   randomness := signature.randomizer
   fors forsTree := toModelTreeOpening (signature.forsOpening forsTree)
   layers lay :=
@@ -270,8 +275,8 @@ def toModelSignature (signature : Signature) : FORS.Signature where
       fun level ↦ (signature.layers (toLayer lay)).authenticationPath
         (Fin.cast (layerHeight_toLayer lay).symm level)⟩
 
-/-- A model signature as the statement's. -/
-def ofModelSignature (signature : FORS.Signature) : Signature where
+/-- A model signature as the statement's signature fields. -/
+def ofModelSignature (signature : FORS.Signature) : SignatureFields where
   randomizer := signature.randomness
   forsOpening forsTree := ofModelTreeOpening (signature.fors forsTree)
   layers layer :=
@@ -280,7 +285,7 @@ def ofModelSignature (signature : FORS.Signature) : Signature where
         (Fin.cast (layerHeight_ofLayer layer).symm level)⟩
 
 /-- **The signatures correspond.** -/
-def signatureEquiv : FORS.Signature ≃ Signature where
+def signatureEquiv : FORS.Signature ≃ SignatureFields where
   toFun := ofModelSignature
   invFun := toModelSignature
   left_inv signature := by
@@ -639,13 +644,13 @@ theorem simulateQ_messageDigestCall (root : FORS.Digest) (message : FORS.Message
   simp only [FORS.Concrete.messageDigestCall, simulateQ_oracleHash, messageDigestCall]
   rfl
 
-theorem signaturePath_eq (signature : Signature) (lay : FORS.Layer) :
+theorem signaturePath_eq (signature : SignatureFields) (lay : FORS.Layer) :
     FORS.Concrete.signaturePath (toModelSignature signature) lay =
       layerPath signature (toLayer lay) := by
   funext level
   fin_cases lay <;> rfl
 
-theorem simulateQ_verifyLayers (index : FORS.Index) (signature : Signature) :
+theorem simulateQ_verifyLayers (index : FORS.Index) (signature : SignatureFields) :
     ∀ (layersLeft : ℕ) (message : FORS.Digest),
       simulateQ σ (FORS.Concrete.verifyLayers (m := OracleComp FORS.HashSpec) parameter index
         (toModelSignature signature) layersLeft (FORS.Concrete.rootPayload message)) =
@@ -675,11 +680,12 @@ theorem simulateQ_verifyLayers (index : FORS.Index) (signature : Signature) :
 
 /-- **The verifier**: the model's, its queries answered by Keccak-256 over `π`, is the statement's,
 through the maps. -/
-theorem simulateQ_verify (publicKey : PublicKey) (message : FORS.Message) (signature : Signature) :
+theorem simulateQ_verify (publicKey : PublicKeyFields) (message : FORS.Message)
+    (signature : SignatureFields) :
     simulateQ σ (FORS.Concrete.verify (m := OracleComp FORS.HashSpec) (toModelPublicKey publicKey)
       message (toModelSignature signature)) =
-      verify queryPermutation publicKey message signature := by
-  simp only [FORS.Concrete.verify, Verification.verify, FORS.Concrete.messageDigest,
+      verifyFields queryPermutation publicKey message signature := by
+  simp only [FORS.Concrete.verify, Verification.verifyFields, FORS.Concrete.messageDigest,
     Verification.messageDigest, bind_assoc, pure_bind, sim_bind,
     simulateQ_sequenceFin, simulateQ_messageDigestCall]
   refine bind_eq_of rfl fun outputs ↦ ?_

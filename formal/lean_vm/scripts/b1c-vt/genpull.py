@@ -1,23 +1,64 @@
 import os, sys
-# usage: python3 -I genpull.py  writes Tables/Vt/PullSels.lean (the pull side's selectors are the push side's).
+# usage: python3 -I genpull.py  writes Tables/Vt/PullSels.lean (the pull side's selectors are the push side's:
+# on the window `VtP` and as `VtPullSelsH`) and Tables/VtC/APull.lean (`VtPullSelsH` on the honest valuation).
 # First run: python3 -I dump.py ../../LeanVM/Guest/Data/Core00.lean vt_ir.txt (from this directory).
 import sys; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from genforms import *
 from mk import write
 Dall=defs_window(0,WHI)
 out=[]
+pairs=[]  # per table: the pull and push selectors, the copies' positions
 for t in range(6):
     chP,_=chain(FV[str(t)][0],D); chQ,_=chain(D[FV[str(t)][1]][2][1],D)
     sp=[c[0] for c in chP]; sq=[c[0] for c in chQ]
-    L=[f'theorem vtPullSels{t} {{rd : Reader}} {{σ : Val}} (h : VtH rd σ) :']
+    L=[f'theorem vtPullSels{t} {{rd : Reader}} {{σ : Val}} (h : VtP rd σ) :']
     L.append('    ['+', '.join(f'σ (.n {v})' for v in sq)+'] =')
     L.append('      ['+', '.join(f'σ (.n {v})' for v in sp)+'] := by')
-    names=[]
+    names=[]; ps=[]
     for a,b in zip(sq,sp):
         p,op,args=Dall[a]; assert op=='copy' and args[0]==b,(t,a,b,op,args)
         L.append(f'  have a{p} := h.atomAt {p} {RAW[p][len(".atom "):]} (by decide +kernel)')
-        names.append(f'a{p}')
+        names.append(f'a{p}'); ps.append((p,a,b))
     L.append('  simp only [Atom.Holds] at '+' '.join(names))
     L.append('  rw ['+', '.join(names)+']')
-    out.append('\n'.join(wrapl(x,'      ',98) if False else x for x in L))
+    out.append('\n'.join(L))
+    pairs.append((sq,sp,ps))
+
+def wraps(head, toks, sep, tail='', width=118):
+    """`head` and the tokens joined by `sep`, then `tail`, broken before `width` columns."""
+    out, line = [], head
+    for i, t in enumerate(toks):
+        piece = t + (sep.rstrip() if i + 1 < len(toks) else tail)
+        if len(line) + len(piece) + 1 > width:
+            out.append(line.rstrip()); line = '    '
+        line += piece + (' ' if i + 1 < len(toks) else '')
+    out.append(line)
+    return '\n'.join(out)
+
+def side(head, vs, tail):
+    return wraps(head, [f'σ (.n {v})' for v in vs], ', ', tail)
+
+H=['/-- The pull blocks\' selectors are their push twins\' (`vtPullSels0 .. 5`). -/',
+   'def VtPullSelsH (σ : Val) : Prop :=']
+H.append(' ∧\n'.join(side('  ([', sq, '] =') + '\n' + side('    [', sp, '])') for sq,sp,_ in pairs))
+out.append('\n'.join(H))
 write('PullSels',"The pull side's table block selectors are the push side's, copied.",'LeanVM.Guest.B1.Tables.Vt.Base','\n\n'.join(out))
+
+# The honest valuation: each copy holds there (`vt_goodL`).
+gs=[f'g{p}' for _,_,ps in pairs for p,_,_ in ps]
+P=['section', 'variable {rd : Reader} {w : ℕ → E} {args : List E}', '',
+   '/-- **The pull side\'s selectors are the push side\'s**, honestly. -/',
+   'theorem vt_pull_good (hl : args.length = 21) : VtPullSelsH (vtσ rd w args) := by']
+for _,_,ps in pairs:
+    for p,a,b in ps:
+        P.append(f'  have g{p} := (vt_goodL (rd := rd) (w := w) hl {p} [.atom (.copy (.n {a}) (.n {b}))]')
+        P.append('    (by rw [vtPre_drop]; decide +kernel)).1')
+P.append('  generalize vtσ rd w args = σ at *')
+P.append('  simp only [GoodS, fixNe, Good] at *')
+P.append(wraps('  simp only [VtPullSelsH, ', gs + ['and_self'], ', ', ']'))
+P.append('\nend')
+hdr = HDR.replace('Tables.Vt.%(mod)s', 'Tables.VtC.%(mod)s') % dict(
+    mod='APull', doc="The pull side's selectors are the push side's on the honest valuation (`vt_goodL`).",
+    imp='LeanVM.Guest.B1.Tables.VtC.Hon\npublic import LeanVM.Guest.B1.Tables.Vt.PullSels')
+hdr = hdr.replace('open LeanVM.Protocol LeanVM.Protocol.Verifier', 'open LeanVM.Protocol LeanVM.Protocol.Verifier LeanVM.Guest.B1.Fwd')
+open(os.path.join(VT_LEAN, '..', 'VtC', 'APull.lean'), 'w').write(hdr + '\n'.join(P) + '\n' + FTR)

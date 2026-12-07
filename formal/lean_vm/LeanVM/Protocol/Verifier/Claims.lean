@@ -7,8 +7,10 @@
 
 module
 
-public import LeanVM.Protocol.Compile.Prog
+import LeanVM.Protocol.Compile.Prog
 public import LeanVM.Protocol.Verifier.Phases
+public import LeanVM.Protocol.RunWithHash
+import Mathlib.Data.List.GetD
 
 /-!
 # The claim-list form of `verify_execution`
@@ -98,9 +100,9 @@ def keccakPhaseClaims (layout : Layout) (claims : List ColumnClaim) :
 def verifyExecutionClaims (ev : List K → List E → E → VerifierProgram Unit) (bytecode : List K)
     (publicInput : Digest256) : VerifierProgram Unit := do
   let (layout, logInverseRate) ← readAnnouncedSizes bytecode
-  commitStack layout.stackLog logInverseRate
+  commitStack layout.stackLog logInverseRate layout.stackLanes
   let ood ← readOod layout.stackLog
-  let bus ← verifyBusBalance ev layout
+  let bus ← verifyBusBalance layout
   let claims ← tablePhaseClaims layout bus
   let publicClaims ← publicInputPhase layout publicInput
   let claims := claims ++ publicClaims
@@ -108,6 +110,7 @@ def verifyExecutionClaims (ev : List K → List E → E → VerifierProgram Unit
   let (ringTarget, ringWeight) ← ringSwitch keccakPoint keccakSlices
   verifyStackedOpening layout.stackLog logInverseRate
     (ringSwitchClaim layout ringTarget ringWeight :: claims.map (·.stackClaim layout) ++ [ood])
+  ev layout.bytecode bus.bytecodePoint bus.bytecodeValue
 
 /-! ## Every value a program returns -/
 
@@ -121,7 +124,7 @@ inductive AllRetI {α : Type} (P : α → Prop) : VerifierProgram α → Prop
   | read {k : E → VerifierProgram α} : (∀ x, AllRetI P (k x)) → AllRetI P (.read k)
   | sample {k : E → VerifierProgram α} : (∀ c, AllRetI P (k c)) → AllRetI P (.sample k)
   | grind {b : ℕ} {k : VerifierProgram α} : AllRetI P k → AllRetI P (.grind b k)
-  | commit {h w : ℕ} {k : VerifierProgram α} : AllRetI P k → AllRetI P (.commit h w k)
+  | commit {h w r : ℕ} {k : VerifierProgram α} : AllRetI P k → AllRetI P (.commit h w r k)
   | query {i : ℕ} {ps : List ℕ} {k : List (List K) → VerifierProgram α} :
       (∀ r, AllRetI P (k r)) → AllRetI P (.query i ps k)
 
@@ -135,7 +138,7 @@ theorem allRet_of_forall {α : Type} {P : α → Prop} (h : ∀ a, P a) : ∀ p 
   | .read k => .read fun x ↦ allRet_of_forall h (k x)
   | .sample k => .sample fun c ↦ allRet_of_forall h (k c)
   | .grind _ k => .grind (allRet_of_forall h k)
-  | .commit _ _ k => .commit (allRet_of_forall h k)
+  | .commit _ _ _ k => .commit (allRet_of_forall h k)
   | .query _ _ k => .query fun r ↦ allRet_of_forall h (k r)
 
 theorem allRet_true {α : Type} (p : VerifierProgram α) : AllRet p fun _ ↦ True :=
@@ -174,7 +177,7 @@ theorem bind_congr {α β : Type} {Q : α → Prop} {f g : α → VerifierProgra
   | read _ ih => exact congrArg VerifierProgram.read (funext ih)
   | sample _ ih => exact congrArg VerifierProgram.sample (funext ih)
   | grind _ ih => exact congrArg (VerifierProgram.grind _) ih
-  | commit _ ih => exact congrArg (VerifierProgram.commit _ _) ih
+  | commit _ ih => exact congrArg (VerifierProgram.commit _ _ _) ih
   | query _ ih => exact congrArg (VerifierProgram.query _ _) (funext ih)
 
 /-- Peel the binds of a program down to its returns, splitting the matches on what it binds. -/
@@ -285,8 +288,7 @@ theorem zipWith_columns {β : Type} (pt : List E) :
     · exact List.mem_cons_self ..
     · exact List.mem_cons_of_mem _ (zipWith_columns pt cols vals g c h)
 
-theorem allRet_verifyBusBalance (ev : List K → List E → E → VerifierProgram Unit) (layout : Layout) :
-    AllRet (verifyBusBalance ev layout) BusOk := by
+theorem allRet_verifyBusBalance (layout : Layout) : AllRet (verifyBusBalance layout) BusOk := by
   unfold verifyBusBalance
   simp only [VerifierProgram.bind_eq, VerifierProgram.pure_eq]
   allret_chain
@@ -439,10 +441,8 @@ theorem allRet_publicInputPhase (layout : Layout) (publicInput : Digest256) :
 
 theorem allRet_verifyKeccak (logSteps : ℕ) (inst output : List E) :
     AllRet (verifyKeccak logSteps inst output) fun r ↦ ∀ c ∈ r.1, c.column = qkeccak := by
-  have h1 : 1 < keccakSegments := by decide
   unfold verifyKeccak
-  simp only [h1, ↓reduceIte, VerifierProgram.bind_eq, VerifierProgram.pure_eq,
-      VerifierProgram.ret_bind]
+  simp only [VerifierProgram.bind_eq, VerifierProgram.pure_eq]
   allret_chain
   refine .ret ?_
   intro c hc
@@ -606,6 +606,16 @@ theorem tableClaims_lt {rows : List (List E × List E)} (hr : RowsOk rows) :
 
 end Claims
 
+/-- Of the six tables only `JUMP` (table `4`) has constraints. -/
+theorem tables_constraints (t : Fin 6) :
+    (tables.getD t default).constraints = if t = 4 then jumpConstraints else fun _ ↦ [] := by
+  fin_cases t <;> rfl
+
+/-- The number of each table's constraints: two for `JUMP`, none for the others. -/
+theorem tables_nConstraints (t : Fin 6) :
+    (tables.getD t default).nConstraints = if t = 4 then 2 else 0 := by
+  fin_cases t <;> rfl
+
 open Claims in
 /-- **The two forms are one program.** -/
 theorem verifyExecution_claims (ev : List K → List E → E → VerifierProgram Unit) (bytecode : List K)
@@ -616,7 +626,7 @@ theorem verifyExecution_claims (ev : List K → List E → E → VerifierProgram
   refine bind_congr (Q := fun x ↦ LayoutOk x.1) (fun x hl ↦ ?_) _ (allRet_readSizes bytecode)
   refine bind_congr (Q := fun _ ↦ True) (fun _ _ ↦ ?_) _ (allRet_true _)
   refine bind_congr (Q := fun _ ↦ True) (fun ood _ ↦ ?_) _ (allRet_true _)
-  refine bind_congr (fun bus hb ↦ ?_) _ (allRet_verifyBusBalance ev x.1)
+  refine bind_congr (fun bus hb ↦ ?_) _ (allRet_verifyBusBalance x.1)
   rw [tablePhaseClaims_eq, VerifierProgram.bind_assoc]
   refine bind_congr (fun rows hr ↦ ?_) _ (allRet_tablePhase hl hb)
   rw [VerifierProgram.ret_bind]
@@ -641,7 +651,7 @@ theorem verifyExecution_claims (ev : List K → List E → E → VerifierProgram
   have hfm := filterMap_onStack hl _ hlt
   rw [List.filter_append,
     (List.filter_eq_self (l := r.1)).mpr fun c hc ↦ by rw [hout c hc]; decide] at hfm
-  exact congrArg (fun l ↦ verifyStackedOpening x.1.stackLog x.2 (_ :: l ++ [ood])) hfm
+  rw [hfm]
 
 
 /-- The verifier program on the claim-list form. -/

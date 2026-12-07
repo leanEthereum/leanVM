@@ -5,15 +5,32 @@ const message: lpq.Message = [_]u8{0x42} ** 32;
 const other_message: lpq.Message = [_]u8{0x43} ** 32;
 
 test "leanXMSS signs and verifies" {
-    var key = try lpq.XmssSecretKey.fromSeed([_]u8{1} ** 32);
+    const seed: lpq.Seed = [_]u8{1} ** 32;
+    var key = try lpq.XmssSecretKey.fromSeedPruned(seed, 4, 9);
     defer key.deinit();
     const public_key = try key.publicKey();
-    try key.setBottomTreeCacheSize(2);
-    try key.prepare(7);
     const signature = try key.sign(message, 7);
 
     try lpq.xmssVerify(public_key, message, &signature);
     try std.testing.expectError(error.InvalidSignature, lpq.xmssVerify(public_key, other_message, &signature));
+
+    try std.testing.expectEqual(lpq.XmssLeafIndices{ .first = 4, .last = 9 }, try key.leafIndices());
+    try std.testing.expectError(error.NativeFailure, key.sign(message, 3));
+    try std.testing.expectError(error.NativeFailure, key.sign(message, 10));
+    try std.testing.expectError(error.NativeFailure, lpq.XmssSecretKey.fromSeedPruned(seed, 9, 4));
+}
+
+test "leanXMSS signs at the last leaf index" {
+    const last = std.math.maxInt(u32);
+    var key = try lpq.XmssSecretKey.fromSeedPruned([_]u8{1} ** 32, last - 1, last);
+    defer key.deinit();
+    try std.testing.expectEqual(lpq.XmssLeafIndices{ .first = last - 1, .last = last }, try key.leafIndices());
+    try lpq.xmssVerify(try key.publicKey(), message, &try key.sign(message, last));
+}
+
+test "leanXMSS rejects a secret key of another length" {
+    // Refused before any hashing: 32 bytes would build the whole tree.
+    try std.testing.expectError(error.NativeFailure, lpq.XmssSecretKey.fromBytes(&([_]u8{1} ** 31)));
 }
 
 test "leanSPHINCS signs and verifies" {
@@ -31,9 +48,8 @@ test "leanSPHINCS signs and verifies" {
 test "leanXMSS key loads from its tree cache" {
     const allocator = std.testing.allocator;
     const seed: lpq.Seed = [_]u8{6} ** 32;
-    var key = try lpq.XmssSecretKey.fromSeed(seed);
+    var key = try lpq.XmssSecretKey.fromSeedPruned(seed, 0, 15);
     defer key.deinit();
-    try key.prepare(3);
     const cache = try key.cacheToBytes(allocator);
     defer allocator.free(cache);
 
@@ -41,6 +57,7 @@ test "leanXMSS key loads from its tree cache" {
     var loaded = try lpq.XmssSecretKey.fromCacheBytes(seed, public_key, cache);
     defer loaded.deinit();
     try std.testing.expectEqual(public_key, try loaded.publicKey());
+    try std.testing.expectEqual(try key.leafIndices(), try loaded.leafIndices());
     const signature = try loaded.sign(message, 3);
     try std.testing.expectEqual(try key.sign(message, 3), signature);
     try lpq.xmssVerify(public_key, message, &signature);
@@ -48,17 +65,17 @@ test "leanXMSS key loads from its tree cache" {
     try std.testing.expectError(error.NativeFailure, lpq.XmssSecretKey.fromCacheBytes(seed, public_key, cache[1..]));
     const tampered = try allocator.dupe(u8, cache);
     defer allocator.free(tampered);
-    tampered[0] ^= 1;
+    tampered[tampered.len - 1] ^= 1;
     try std.testing.expectError(error.NativeFailure, lpq.XmssSecretKey.fromCacheBytes(seed, public_key, tampered));
-    var other = try lpq.XmssSecretKey.fromSeed([_]u8{7} ** 32);
+    var other = try lpq.XmssSecretKey.fromSeedPruned([_]u8{7} ** 32, 0, 15);
     defer other.deinit();
     try std.testing.expectError(error.NativeFailure, lpq.XmssSecretKey.fromCacheBytes(seed, try other.publicKey(), cache));
 }
 
 test "secret keys round trip through bytes" {
-    var xmss = try lpq.XmssSecretKey.generate();
+    var xmss = try lpq.XmssSecretKey.fromSeedPruned([_]u8{11} ** 32, 0, 15);
     defer xmss.deinit();
-    var xmss_restored = try lpq.XmssSecretKey.fromBytes(&try xmss.toBytes());
+    var xmss_restored = try lpq.XmssSecretKey.fromSeedPruned(try xmss.toBytes(), 0, 15);
     defer xmss_restored.deinit();
     try std.testing.expectEqual(try xmss.publicKey(), try xmss_restored.publicKey());
 
@@ -117,11 +134,11 @@ test "VRF key loads from its cache" {
 test "aggregates recursively and round trips through bytes" {
     const allocator = std.testing.allocator;
 
-    var xmss_key = try lpq.XmssSecretKey.fromSeed([_]u8{3} ** 32);
+    var xmss_key = try lpq.XmssSecretKey.fromSeedPruned([_]u8{3} ** 32, 0, 15);
     defer xmss_key.deinit();
     var sphincs_key = try lpq.SphincsSecretKey.fromSeed([_]u8{4} ** 32);
     defer sphincs_key.deinit();
-    var extra_key = try lpq.XmssSecretKey.fromSeed([_]u8{5} ** 32);
+    var extra_key = try lpq.XmssSecretKey.fromSeedPruned([_]u8{5} ** 32, 0, 15);
     defer extra_key.deinit();
     const xmss_public_key = try xmss_key.publicKey();
     const sphincs_public_key = try sphincs_key.publicKey();
@@ -221,6 +238,7 @@ test "exports the protocol version" {
 
 test "setup keeps its thread count" {
     try lpq.setup(0);
+    lpq.setLowMemory(false);
     try lpq.setup(0);
     try std.testing.expectError(error.NativeFailure, lpq.setup(1));
 }

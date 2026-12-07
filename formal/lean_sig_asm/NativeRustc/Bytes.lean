@@ -1,7 +1,7 @@
 module
 
 public import Native.Keccak.Lanes
-public import Native.Xmss.ModelSpec
+public import Native.Bytes
 
 /-!
 # Byte arrays in memory
@@ -9,9 +9,9 @@ public import Native.Xmss.ModelSpec
 The byte-level vocabulary of the models of the rustc-compiled verifiers: a write of bytes into a
 byte array (`writeAt`, what `copy_from_slice` and a store do), what `memcpy` and `memset`
 (`rustc/mem.rs`) leave in their destination (`memcpyBytes`, `memsetBytes`), the little-endian
-bytes of a `u32` (`u32Bytes`) and of words (`Native.Keccak.wordsBytes`), the little-endian number
-of a byte string (`leNat`, `u32::from_le_bytes`, `u128::from_le_bytes`) and slices (`slice`), with
-the facts the models' proofs read them by.
+bytes of a number (`leBytes`), of a `u32` (`u32Bytes`) and of words (`Native.Keccak.wordsBytes`),
+the little-endian number of a byte string (`leNat`, `u32::from_le_bytes`, `u128::from_le_bytes`)
+and slices (`slice`), with the facts the models' proofs read them by.
 -/
 
 @[expose] public section
@@ -97,18 +97,32 @@ theorem littleEndianLane_wordBytes (w : UInt64) : littleEndianLane (wordBytes w)
 
 /-! ## Little-endian numbers -/
 
+/-- The `n` little-endian bytes of `x`. -/
+def leBytes (x n : Nat) : List UInt8 := (List.range n).map fun i ↦ UInt8.ofNat (x / 256 ^ i)
+
+/-- `littleEndianBytes` as `leBytes`. -/
+theorem littleEndianBytes_eq_leBytes (n : Nat) (v : BitVec (8 * n)) :
+    HashSig.littleEndianBytes n v = leBytes v.toNat n := by
+  apply List.ext_getElem (by simp [HashSig.littleEndianBytes, leBytes])
+  intro i h1 h2
+  simp only [HashSig.littleEndianBytes, leBytes, List.getElem_ofFn, List.getElem_map, List.getElem_range]
+  apply UInt8.toNat_inj.mp
+  rw [UInt8.toNat_ofBitVec, BitVec.extractLsb'_toNat, UInt8.toNat_ofNat', Nat.shiftRight_eq_div_pow,
+    pow_mul]
+  rfl
+
 /-- The little-endian number of a byte string (`u32::from_le_bytes`, `u128::from_le_bytes`). -/
 def leNat (b : List UInt8) : Nat := b.foldr (fun x acc ↦ x.toNat + 256 * acc) 0
 
 /-- The number of the first `n` little-endian bytes of `x` is `x mod 256^n`. -/
-theorem leNat_bytes (x n : Nat) : leNat (XmssVerifier.bytes x n) = x % 256 ^ n := by
-  rw [leNat, XmssVerifier.bytes, Proof.foldr_bytes n x 0 _ fun k _ ↦ by rw [UInt8.toNat_ofNat']]
+theorem leNat_bytes (x n : Nat) : leNat (leBytes x n) = x % 256 ^ n := by
+  rw [leNat, leBytes, Proof.foldr_bytes n x 0 _ fun k _ ↦ by rw [UInt8.toNat_ofNat']]
   simp
 
 /-- The number of a value's `n` little-endian bytes is the value. -/
 theorem leNat_littleEndianBytes (n : Nat) (v : BitVec (8 * n)) :
     leNat (HashSig.littleEndianBytes n v) = v.toNat := by
-  rw [XmssVerifier.littleEndianBytes_eq_bytes, leNat_bytes, Nat.mod_eq_of_lt]
+  rw [littleEndianBytes_eq_leBytes, leNat_bytes, Nat.mod_eq_of_lt]
   rw [show 256 ^ n = 2 ^ (8 * n) by rw [pow_mul]; rfl]
   exact v.isLt
 
@@ -124,7 +138,7 @@ theorem littleEndianBytes_inj {n : Nat} {v w : BitVec (8 * n)} :
 /-! ## `u32`s -/
 
 /-- `u32::to_le_bytes`. -/
-def u32Bytes (x : UInt32) : List UInt8 := XmssVerifier.bytes x.toNat 4
+def u32Bytes (x : UInt32) : List UInt8 := leBytes x.toNat 4
 
 /-- `u32::from_le_bytes` of the first four bytes. -/
 def u32Of (b : List UInt8) : UInt32 := UInt32.ofNat (leNat (b.take 4))

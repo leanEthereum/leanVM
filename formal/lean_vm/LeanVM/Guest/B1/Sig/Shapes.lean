@@ -8,6 +8,9 @@
 module
 
 public import LeanVM.Guest.B1.Sig.Decide
+public import LeanVM.Guest.B2C.KernelList
+import LeanVM.Guest.KernelLit
+public import LeanVM.Guest.Renumber
 
 /-!
 # Statement shapes and the Keccak message
@@ -37,6 +40,17 @@ open LeanVM.Guest LeanVM.Guest.Core LeanVM.Parameters
 
 @[expose] public section
 
+/-! ## Joins by the recursor
+
+The kernel evaluates a template once per check, and `++`, `List.flatMap` and `List.map` reduce
+through their `brecOn` encodings, several steps per element where the recursor takes one: a
+template's hot joins are `appR`, `flatR` and `B2C.mapR`. Such a template states its `++` form
+(`walkT_def`, `walksT_succ`, `armM_def`), which the proofs read, and compiled code runs the
+structural functions (`@[csimp]`). -/
+
+theorem flatR_mapR {α β : Type} (f : α → List β) (l : List α) : flatR (B2C.mapR f l) = l.flatMap f := by
+  rw [flatR_eq, B2C.mapR_eq, List.flatMap_def]
+
 /-! ## Statement shapes -/
 
 def cst (b : Nat) (c : E) : Stmt := .atom (.const (.n b) c)
@@ -65,7 +79,6 @@ def booleans (base n : Nat) : List Stmt :=
 def tw (tag : Nat) : Nat := tag * 2 ^ 56
 def hiMul : Nat := 2 ^ 32
 def stepMul : Nat := 2 ^ 61
-def lxTop : Nat := 2 ^ 55
 
 /-- A 128-bit literal (`litField`). -/
 def lit (c : Nat) : E := word (c % 2 ^ 64) (c / 2 ^ 64 % 2 ^ 64)
@@ -220,11 +233,16 @@ def kMsg (pad : Nat) (cells : List KC) (len : Nat) (tailRun : Bool) (out : Optio
 `c`, the output at `o`. -/
 def k64 (pad : Nat) (m0 m1 m2 m3 : V) (c o : Nat) : List Stmt :=
   [cst c (word (2 ^ 63) 0), kecS [m0, m1, m2, m3, .n pad, .n (pad + 1), .n (pad + 2), .n (pad + 3), .n c,
-    .n (pad + 1), .n (pad + 2), .n (pad + 3), .n (pad + 4)] (runV o 1) false false]
+    .n (pad + 1), .n (pad + 2), .n (pad + 3), .n (pad + 4)] [.n o] false false]
+
+/-- `k64` is `kMsg` of its four cells, checked by the kernel alone: the elaborator's unifier
+unfolds the message far more slowly. -/
+private kernel_rfl k64_fn : k64 = fun pad m0 m1 m2 m3 c o =>
+    (kMsg pad [.cell m0, .cell m1, .cell m2, .cell m3] 64 false (some o) c).1
 
 theorem k64_eq (pad : Nat) (m0 m1 m2 m3 : V) (c o : Nat) :
     k64 pad m0 m1 m2 m3 c o = (kMsg pad [.cell m0, .cell m1, .cell m2, .cell m3] 64 false (some o) c).1 := by
-  rfl
+  rw [k64_fn]
 
 end
 end LeanVM.Guest.B1.Sig

@@ -7,10 +7,15 @@
 
 module
 
-public import LeanVM.Guest.B1.Gkr.GlLayer
+import LeanVM.Guest.B1.Gkr.GlLayer
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«gkr_layer__L»
+import LeanVM.Guest.Data.ValNames.gkr_layer__L
 import LeanVM.Guest.B1.Tables.Basic
+public import LeanVM.Guest.B1.Gkr.GlT
+import LeanVM.Guest.B1.Gkr.GlHead
+import LeanVM.Guest.B1.Gkr.GlTail
+import Mathlib.Logic.Equiv.PartialEquiv
+import Mathlib.Tactic.Continuity
 
 /-!
 # A layer's cursors

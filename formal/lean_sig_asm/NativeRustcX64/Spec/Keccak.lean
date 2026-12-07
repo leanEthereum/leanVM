@@ -4,6 +4,8 @@ public import NativeRustcX64.Rodata.Names
 
 public import Elf.X64.Spec.Mem
 public import Elf.X64.Spec.Got
+public import Elf.X64.Data
+public import NativeRustcX64.Code.Common.Program
 public import NativeRustc.Keccak.Hasher
 
 /-!
@@ -34,6 +36,9 @@ open NativeRustc
 
 /-- The round constants' bytes: the 24 constants, little-endian. -/
 def rcBytes : List UInt8 := LeanVM.Parameters.keccakRC.flatMap LeanVM.Protocol.KeccakHash.wordBytes
+
+/-- The bytes rustc's assembly holds at the round constants' label. -/
+def rcTable : List UInt8 := tableAt NativeRustcX64.roundConstantsLabel NativeRustcX64.Common.rodata
 
 /-- The stack `keccak_f` uses: 6 pushes, a 112-byte frame and the 128-byte red zone below it. -/
 def keccakFStack : Nat := 48 + 112 + 128

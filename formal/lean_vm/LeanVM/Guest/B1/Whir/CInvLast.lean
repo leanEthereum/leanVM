@@ -7,8 +7,15 @@
 
 module
 
-public import LeanVM.Guest.B1.Whir.CInvLevel
-public import LeanVM.Guest.B1.Whir.LastRun
+import LeanVM.Guest.B1.Whir.CInvLevel
+import LeanVM.Guest.B1.Whir.LastRun
+public import LeanVM.Guest.B1.Whir.CInv
+public import LeanVM.Guest.B1.Whir.TailRun
+public import LeanVM.Guest.B1.Whir.Squeezes
+public import LeanVM.Guest.B1.Whir.LevelSpec
+import LeanVM.Guest.B1.Whir.CInvRound
+import LeanVM.Guest.B1.Fs.TailRoundP
+import LeanVM.Guest.B1.Sumcheck.Run
 
 /-!
 # The final level, backwards
@@ -17,8 +24,8 @@ public import LeanVM.Guest.B1.Whir.LastRun
 
 `FinW`: what the final level reads after its folds: the lane, the query nonce, the phase, the
 closing rounds' words; `FinW.qS`, `qs`, `F3`, `tail`, `wend`. `FinOk`: `levelLast_run`'s
-hypotheses at it. `levelLast_inv`: an accepting run of `levelLast`
-read a `FinW` with `FinOk`, and returns `levelLast_run`'s.
+hypotheses at it. `levelLast_inv`: an accepting run of `levelLast` read a `FinW` with `FinOk`, and
+returns `levelLast_run`'s.
 -/
 
 namespace LeanVM.Guest.B1.Whir
@@ -39,7 +46,7 @@ theorem tailRun_cons (c0 c2 : E) (rest : List (E × E)) (cap : List E) (claim : 
 
 /-- **`n` plain closing rounds, backwards.** -/
 theorem sumcheck_inv : ∀ (n : ℕ) {claim : E} {cap xs : List E} {os : List (List Opening)}
-    {R : List (Digest256 × ℕ × ℕ)} {a : List E × E} {st1 : TSt},
+    {R : List (Digest256 × ℕ × ℕ × ℕ)} {a : List E × E} {st1 : TSt},
     (∃ sp, (⟨cap, []⟩ : Fs).Carries sp) →
     runTc (sumcheck claim 3 (List.replicate n none)) ⟨⟨cap, []⟩, none, xs, os, R⟩ = some (a, st1) →
     ∃ pairs xs', pairs.length = n ∧ xs = tailWords pairs ++ xs' ∧
@@ -129,8 +136,9 @@ def FinW.wend (W : FinW) (logN laneFolds : ℕ) (level : Whir.Level) (s : WhirSt
 
 /-- **`levelLast_run`'s hypotheses at what the final level read.** -/
 structure FinOk (logN index : ℕ) (level : Whir.Level) (s : WhirState) (rounds : List FoldRound)
-    (F : Fs) (R : List (Digest256 × ℕ × ℕ)) (W : FinW) : Prop where
-  root : ∃ root height width, R[index]? = some (root, height, width) ∧
+    (F : Fs) (R : List (Digest256 × ℕ × ℕ × ℕ)) (W : FinW) : Prop where
+  root : ∃ root height width row, R[index]? = some (root, height, width, row) ∧ row ≤ width ∧
+    (∀ o ∈ W.phase, o.leaf.take (width - row) = List.replicate (width - row) 0) ∧
     (∀ k (hk : k < (W.qs F (logN - s.alphas.length + level.logInvRate) level.queries).length)
         (ho : k < W.phase.length),
       Id.run (Compile.openOneWithHash (m := Id) keccak256 root height width
@@ -160,8 +168,9 @@ theorem zip_all_get {qs : List ℕ} {rows : List (List K)} {P : ℕ × List K �
 /-- **The final level after its folds, backwards.** -/
 theorem levelLast_inv {logN laneFolds index : ℕ} {level : Whir.Level} {s : WhirState}
     {rounds : List FoldRound} {F : Fs} {xs : List E} {os : List (List Opening)}
-    {R : List (Digest256 × ℕ × ℕ)} {a : WhirEnd} {st1 : TSt}
+    {R : List (Digest256 × ℕ × ℕ × ℕ)} {a : WhirEnd} {st1 : TSt}
     (hc : ∃ sp, F.Carries sp)
+    (hrow : ∀ root height width row, R[index]? = some (root, height, width, row) → row ≤ width)
     (hP : 1 ≤ 128 / (logN - s.alphas.length + level.logInvRate)) (hQ : 0 < level.queries)
     (h : runTc (levelLast logN laneFolds index level s rounds) ⟨F, none, xs, os, R⟩ = some (a, st1)) :
     ∃ (W : FinW) (xs' : List E) (orest : List (List Opening)),
@@ -194,9 +203,17 @@ theorem levelLast_inv {logN laneFolds index : ℕ} {level : Whir.Level} {s : Whi
       ((⟨capOf (W0.qS F), []⟩ : Fs).squeezeN (j - 1)).2.squeeze.1) level.queries =
       W0.qs F d level.queries := rfl
   rw [hqs] at h
-  obtain ⟨root, height, width, phase, orest, rows, hroot, hos, hop, h⟩ := runTc_queryB h
+  obtain ⟨root, height, width, row, phase, orest, rows, hroot, hos, hop, h⟩ := runTc_queryB h
   simp only at hos hroot
-  obtain ⟨hl, hopen, hidx, hrows⟩ := phase_of_some hop
+  obtain ⟨hl, hshape, hopen, hidx, hrows⟩ := phase_of_some hop
+  have hrw : row ≤ width := hrow _ _ _ _ hroot
+  have hz : ∀ o ∈ phase, o.leaf.take (width - row) = List.replicate (width - row) 0 :=
+    fun o ho ↦ (hshape o ho).2
+  have hopen' : ∀ k (hk : k < (W0.qs F d level.queries).length) (ho : k < phase.length),
+      Id.run (Compile.openOneWithHash (m := Id) keccak256 root height width
+        (W0.qs F d level.queries)[k] phase[k]) = true := fun k hk ho ↦ by
+    have := hopen k hk ho
+    rwa [Nat.sub_add_cancel hrw] at this
   obtain ⟨hreq0, h⟩ := runTc_require h
   obtain ⟨p, st3, h4, -⟩ := runTc_bind_some h
   have e3 := squeezeN_mk (capOf (W0.qS F)) (sqCount (128 / d) level.queries - 1)
@@ -223,11 +240,12 @@ theorem levelLast_inv {logN laneFolds index : ℕ} {level : Whir.Level} {s : Whi
     simp only [hrows, List.getElem_map, decide_eq_true_eq] at hr
     exact hr
   have hfw := levelLast_run logN laneFolds index level s rounds F R hroot fold hfl nn (by decide) hP hQ
-    hp1 (W.qs F d level.queries) rfl (W.F3 F d level.queries) rfl phase hl hopen hidx hreq pairs hpl
+    hp1 (W.qs F d level.queries) rfl (W.F3 F d level.queries) rfl phase hl hrw hz hopen' hidx hreq
+    pairs hpl
   rw [hxs, hos, show phase :: orest = [phase] ++ orest from rfl] at h0
   obtain ⟨ea, est⟩ := runTc_det h0 hfw hc
-  exact ⟨W, xs', orest, hxs, hos, ⟨⟨root, height, width, hroot, hopen⟩, hfl, hp1, hl, hidx, hreq, hpl⟩,
-    ea, est⟩
+  exact ⟨W, xs', orest, hxs, hos, ⟨⟨root, height, width, row, hroot, hrw, hz, hopen'⟩, hfl, hp1, hl,
+    hidx, hreq, hpl⟩, ea, est⟩
 
 end
 end LeanVM.Guest.B1.Whir

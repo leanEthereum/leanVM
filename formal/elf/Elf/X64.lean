@@ -1,8 +1,10 @@
 module
 
 public import Elf.ReadRegions
+public import Elf.MemMono
 public import Elf.ElfWitness
 public import Elf.X64.Basic
+public import Elf.X64.Frame
 public import Elf.X64.Data
 public import Elf.X64.Restrict
 public import Elf.X64.Got

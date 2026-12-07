@@ -6,7 +6,7 @@
 
 module
 
-public import LeanVM.Guest.Memory.LiftPure
+public import Statement.Field
 
 /-!
 # Words in a region

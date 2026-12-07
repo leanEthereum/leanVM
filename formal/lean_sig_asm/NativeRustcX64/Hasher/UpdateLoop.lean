@@ -43,7 +43,6 @@ theorem ofNat_beq_zero {x : Nat} (hx : x < 2 ^ 64) :
 
 variable [Host] {k : Nat}
 
-set_option linter.unusedSimpArgs false in
 /-- **Emptying the buffer.** -/
 theorem empty_spec (hp : Placed code k) {m0 m : MachineData} (hpre : UpdatePre m0) {c : Nat}
     {Hc : List UInt8} (hab : Absorbed m0 c Hc m) :

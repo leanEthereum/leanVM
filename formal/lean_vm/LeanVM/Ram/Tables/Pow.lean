@@ -1,7 +1,9 @@
 module
 
 public import LeanVM.Ram.Tables.Keys
-public import LeanVM.Semantics.Lemmas
+import LeanVM.Semantics.Lemmas
+public import Statement.Field
+import LeanVM.Parameters.Generator
 
 /-!
 # The table of powers of `g`

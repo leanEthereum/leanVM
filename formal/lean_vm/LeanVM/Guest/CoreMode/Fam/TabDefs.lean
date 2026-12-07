@@ -53,6 +53,16 @@ def NTab.ofList {α : Type} (l : List (ℕ × α)) : NTab α := l.foldr (fun p t
 def NTab.ofNamed {α β : Type} (φ : β → α) (L : List (FnId × β)) : NTab α :=
   NTab.ofList (L.map fun c ↦ (c.1, φ c.2))
 
+/-- `NTab.ins` by the recursor and raw tests, for the kernel (`NTab.insK_eq`). -/
+noncomputable def NTab.insK {α : Type} (k : ℕ) (a : α) (t : NTab α) : NTab α :=
+  @NTree.rec (List α) (fun _ ↦ NTab α) (.node k [a] .leaf .leaf)
+    (fun k' v l r il ir ↦ Bool.rec (Bool.rec (.node k' v l ir) (.node k' v il r) (Nat.blt k k')) (.node k' (a :: v) l r)
+      (Nat.beq k k')) t
+
+/-- `NTab.ofNamed` by the recursors, for the kernel (`NTab.ofNamedK_eq`). -/
+noncomputable def NTab.ofNamedK {α β : Type} (φ : β → α) (L : List (FnId × β)) : NTab α :=
+  List.rec (motive := fun _ ↦ NTab α) .leaf (fun c _ t ↦ NTab.insK c.1 (φ c.2) t) L
+
 /-- A function's hint by its index, `0` when it has none, the index evaluated first. -/
 noncomputable def witAt (t : NTree ℕ) (j : ℕ) : ℕ := natSeq j fun j ↦ (t.find j).getD 0
 

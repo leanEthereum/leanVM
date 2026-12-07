@@ -10,7 +10,7 @@
 module
 
 public import LeanVM.Guest.CoreMode.PairRun
-public import LeanVM.Guest.CoreMode.PairKEq
+import LeanVM.Guest.CoreMode.PairKEq
 public import LeanVM.Guest.Bridge.AlignSound
 
 /-!

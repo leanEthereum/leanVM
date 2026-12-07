@@ -77,7 +77,6 @@ theorem stack_frame {s : BitVec 64} {i : Nat} :
 
 variable [Host] {k : Nat}
 
-set_option linter.unusedSimpArgs false in
 /-- **The prologue and the copies to the frame.** -/
 theorem stage2_spec (hp : Placed code k)
     (hmemcpy : Spec (Labels.label NativeRustcArm.Common.Memcpy.entryLabel) MemcpyPre MemcpyPost) {m0 : MachineData}

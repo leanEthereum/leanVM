@@ -8,11 +8,18 @@
 
 module
 
-public import LeanVM.Guest.B1.Terminal.TermEval
-public import LeanVM.Protocol.EndToEnd.Complete.BusStack
+import LeanVM.Guest.B1.Terminal.TermEval
+import LeanVM.Protocol.EndToEnd.Complete.BusStack
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«check_opening_terminal»
+import LeanVM.Guest.Data.ValNames.check_opening_terminal
 public import LeanVM.Guest.Data.NameStrings
+public import LeanVM.Guest.B1.Terminal.TermKids
+public import LeanVM.Guest.B1.Terminal.TermFacts
+public import LeanVM.Guest.B1.Terminal.Claims
+import LeanVM.Guest.B1.Ring.Loop14Complete
+import LeanVM.Guest.B1.Terminal.HoldsOf
+import LeanVM.Guest.B1.Terminal.Weights
+import LeanVM.Guest.B1.Placement.Kappas
 
 /-!
 # The terminal's honest valuation
@@ -157,8 +164,6 @@ theorem eqChain_value {s : E} {as x : List E} {n : ℕ} (hn : n ≤ as.length)
   exact x1_getD hx (by simp only [termPointCap]; omega)
 
 attribute [local irreducible] specId in
-set_option maxHeartbeats 1000000 in
-set_option maxRecDepth 4000 in
 /-- **`check_opening_terminal`'s honest valuation**, on a memory holding the caller's words, the
 buffers and the callees' results: what `completeAt_flatDepRBPR` asks of it. -/
 theorem term_sigma (B : TermBases) (Lin : Main.Layout) {layout : Layout} {bus : BusResult}
@@ -354,7 +359,7 @@ theorem term_sigma (B : TermBases) (Lin : Main.Layout) {layout : Layout} {bus : 
   obtain ⟨hHs, hHl, e20, e21, e22, e23, e24, e25, e26, e31, e32, e34, ekb, e43⟩ :=
     head_complete (R := R) hS gH (m := m) (rm := rm) (ps := p1Of x) (kbw := kbWords layout) hlm1
       (by rw [e6, hglm]) e3 h14
-      (by rw [e14]; exact aL _ _ (by term_region)) (hBuf _ m2)
+      (by rw [e14]; exact aL _ _ (by term_region)) (hBuf (b0 + 70, _) m2)
       (fun k hk => rB _ ⟨_, m2, by omega, by rw [piW_length]; omega⟩) hkbL
       (fun i hi => by rw [e8]; exact aL _ _ (by term_region))
   have hkb : ∀ i < 8, σ (.n (kbV i)) = gen ^ kbExp layout i := fun i hi ↦ by
@@ -625,7 +630,7 @@ theorem term_sigma (B : TermBases) (Lin : Main.Layout) {layout : Layout} {bus : 
       · show [σ (.n (selStart c)), σ (.n (val% «check_opening_terminal» "sel_eq")), σ (.n ((selKap c).2.2 + 1))] =
           [gen ^ (stackOffsets KC).1.getD c 0, (stRes (outs.take (4 + c))).1.getD 0 0,
             ofK (addressOfIndex (B.gsq + 34))]
-        rw [stRes_take, ite_pos' (by omega), e36, e43, e38, e0, ofK_gpow_mul_gen]
+        rw [stRes_take, ite_pos' (by omega), e36, e43, e38, e0, ofK_addr_mul_gen_pow]
       · show [σ (.n (selV c))] = _
         rw [esel, (hOK ht).1, List.getD_cons_zero]
     · have : j = 98 ∨ j = 99 ∨ j = 100 := by omega

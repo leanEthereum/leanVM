@@ -9,9 +9,10 @@
 
 module
 
-public import LeanVM.Guest.B1.Main.MainGoalsG
-public import LeanVM.Guest.B1.Da.DvAt
-public import LeanVM.Guest.AcceptableChild
+public import LeanVM.Guest.B1.Da.DvShape
+public import LeanVM.Guest.B1.Da.Witness
+import LeanVM.Guest.Coverage
+import LeanVM.Guest.B1.Da.AtBase
 
 /-!
 # `da_verify` on an honest run, its honest shape

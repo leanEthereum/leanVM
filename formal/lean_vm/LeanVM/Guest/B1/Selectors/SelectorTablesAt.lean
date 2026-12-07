@@ -8,10 +8,12 @@
 module
 
 public import LeanVM.Guest.B1.Selectors.SelectorTablesComplete
-public import LeanVM.Guest.B1.Tables.FlatAtT
+import LeanVM.Guest.B1.Tables.FlatAtT
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«selector_tables»
+import LeanVM.Guest.Data.ValNames.selector_tables
 public import LeanVM.Guest.Data.NameStrings
+public import LeanVM.Guest.Budget.Bounded
+public import LeanVM.Guest.B1.Tables.FlatAt
 
 /-!
 # `selector_tables`, placed
@@ -44,7 +46,6 @@ theorem st_allocs : stPre.filterMap Main.Stmt.allocSz = [(.n (val% «selector_ta
 
 theorem st_not_loop : coreProgram.loop fn_idx% «selector_tables» = false := by decide +kernel
 
-set_option maxRecDepth 10000 in
 /-- **`selector_tables` is complete within its frame and buffer**: on the point's runs, at every
 frame pointer, its buffer at the bump allocator's position, returned. -/
 theorem selector_tables_completeAtB (fs : FnId → ℕ) (cert : FnId → V → ℕ) (k : ℕ)

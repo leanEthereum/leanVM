@@ -7,15 +7,22 @@
 
 module
 
-public import LeanVM.Guest.B1.Whir.LevelRun
+import LeanVM.Guest.B1.Whir.LevelRun
 public import LeanVM.Guest.B1.Whir.TailRun
+public import LeanVM.Guest.B1.Whir.Squeezes
+public import LeanVM.Guest.B1.Whir.LevelSpec
+public import LeanVM.Guest.B1.Whir.Interface
+import LeanVM.Guest.B1.Whir.SqLoop
+import LeanVM.Guest.B1.Whir.Run
+import LeanVM.Guest.B1.Common.Run
+import LeanVM.Protocol.Compile.Prog
 
 /-!
 # The final level's run (V: `whirLevels`, the `[]` arm)
 
 `levelLast_run`: from a sponge with nothing waiting, the final lane `fold` read, the query nonce
 read and its grind passing, the positions sampled from its challenge, one phase of openings at
-the positions passing `openOne` and the final check, the closing rounds' words `pairs`:
+the positions passing `openOneWithHash` and the final check, the closing rounds' words `pairs`:
 `levelLast` returns the rotated point, the glued weight, the lane's low part at the tail
 challenges and the closing claim (`tailRun`).
 -/
@@ -28,7 +35,7 @@ open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.P
 @[expose] public section
 
 theorem runsWith_require {c : Prop} [Decidable c] (hc : c) (s : Fs)
-    (roots : List (Digest256 × ℕ × ℕ)) :
+    (roots : List (Digest256 × ℕ × ℕ × ℕ)) :
     RunsWith (VerifierProgram.require c) s [] [] roots () s roots := by
   have h := runsWith_ret () s roots
   simpa [VerifierProgram.require, hc, VerifierProgram.pure_eq] using h
@@ -44,8 +51,8 @@ theorem squeezeN_mk (cap : List E) (n : ℕ) :
 
 /-- **The final level after its folds runs** (`levelLast`). -/
 theorem levelLast_run (logN laneFolds index : ℕ) (level : Whir.Level) (s : WhirState)
-    (rounds : List FoldRound) (F : Fs) (R : List (Digest256 × ℕ × ℕ)) {root : Digest256}
-    {height width : ℕ} (hi : R[index]? = some (root, height, width))
+    (rounds : List FoldRound) (F : Fs) (R : List (Digest256 × ℕ × ℕ × ℕ)) {root : Digest256}
+    {height width row : ℕ} (hi : R[index]? = some (root, height, width, row))
     (fold : List E) (hfl : fold.length = 2 ^ (logN - s.alphas.length) + level.fold) (nn : E)
     (hb1 : Whir.queryGrindingBits ≠ 0)
     (hP : 1 ≤ 128 / (logN - s.alphas.length + level.logInvRate)) (hQ : 0 < level.queries)
@@ -56,7 +63,8 @@ theorem levelLast_run (logN laneFolds index : ℕ) (level : Whir.Level) (s : Whi
         (capOf ((F.absorbAll fold dsObserve).nonceState nn))) level.queries)
     (F3 : Fs) (hF3 : F3 = ((⟨capOf ((F.absorbAll fold dsObserve).nonceState nn), []⟩ : Fs).squeezeN
         (sqCount (128 / (logN - s.alphas.length + level.logInvRate)) level.queries - 1)).2)
-    (os : List Opening) (hl : os.length = qs.length)
+    (os : List Opening) (hl : os.length = qs.length) (hrow : row ≤ width)
+    (hz : ∀ o ∈ os, o.leaf.take (width - row) = List.replicate (width - row) 0)
     (hopen : ∀ k (hk : k < qs.length) (ho : k < os.length),
       Id.run (Compile.openOneWithHash (m := Id) keccak256 root height width qs[k] os[k]) = true)
     (hidx : os.map Opening.leafIndex = qs)
@@ -82,7 +90,7 @@ theorem levelLast_run (logN laneFolds index : ℕ) (level : Whir.Level) (s : Whi
     rw [hqs, hF3]
     exact RunsFromG.toW (sampleQueries_runG (mu + level.logInvRate) level.queries hP hQ
       (capOf S) (challengeOf S)) R
-  have h4 := RunsWith.toW (runsWith_queryP F3 R hi qs os hl hopen hidx)
+  have h4 := RunsWith.toW (runsWith_queryP F3 R hi hrow qs os hl hz hopen hidx)
   have hreq' : ((List.zip qs (os.map (·.leaf))).all fun (p : ℕ × List K) ↦
       decide (foldRow ((fun row ↦ if index = 0 then row.reverse.map ofK else extRow row) p.2)
         (K.ofBits p.1) rounds = novelEval fold (subspaceAt mu (K.ofBits p.1)))) = true := by

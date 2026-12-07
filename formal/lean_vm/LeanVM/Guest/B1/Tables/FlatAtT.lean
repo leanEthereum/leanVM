@@ -11,6 +11,7 @@ public import LeanVM.Guest.B1.Tables.FlatAt
 public import LeanVM.Guest.Budget.Kids
 public import LeanVM.Guest.Budget.Bounded
 import LeanVM.Guest.StmtsAppend
+import LeanVM.Guest.Memory.GuestWf
 
 /-!
 # Flat bodies, placed, by a tree of honest shape
@@ -24,7 +25,7 @@ valuation satisfying `Q`; the tree is then `NodeHonest coreProgram f Q
 
 namespace LeanVM.Guest.B1
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Memory
 open LeanVM.Guest.B1.Main (Layout MemL RegionL)
 
 @[expose] public section

@@ -8,7 +8,9 @@
 
 module
 
-public import LeanVM.Protocol.EndToEnd.Complete.Flushes
+import LeanVM.Protocol.EndToEnd.Complete.Flushes
+public import LeanVM.Protocol.LeanIsa
+import CompPoly.Multivariate.Operations
 
 /-!
 # The verifier's tables at values in `E`

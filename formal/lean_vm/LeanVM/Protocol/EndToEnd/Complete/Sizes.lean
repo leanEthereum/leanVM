@@ -9,9 +9,8 @@
 module
 
 public import LeanVM.Protocol.EndToEnd.Front.LayoutSizes
-import LeanVM.Protocol.Whir.Complete.Opening
-public import LeanVM.Protocol.Whir.Complete.Script
-public import ArkLib.Data.CodingTheory.ReedSolomon
+public import LeanVM.Protocol.Whir.Complete.Opening
+import LeanVM.Guest.Value.Tower
 
 /-!
 # The announced sizes and the commitment
@@ -27,6 +26,9 @@ the WHIR rate, each the scalar `E::new(n, 0)`), then the stack's level-0 word.
 * `whirAdmissible`: the stack's size and the rate are in WHIR's window, so the opening's
   completeness (`Whir.Complete.follows_commitStack`, `follows_verifyStackedOpening`) applies at
   the verifier's layout.
+* `ZeroPastBlocks`, `follows_commitStack_leanIsa`: a stack that holds zeros past its blocks, as a
+  witness's does (`zeroPastBlocks_stackOf`), has its word follow `commitStack` at the layout's
+  committed lanes.
 -/
 
 namespace LeanVM.Protocol.EndToEnd.Complete
@@ -35,20 +37,11 @@ open LeanVM.Prover (Script)
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 open LeanVM.Protocol.LeanIsa LeanVM.Protocol.EndToEnd.Front LeanVM.Protocol.Whir.Complete
+open LeanVM.Guest.Value (eOfNat_limb_one kToNat_eOfNat)
 
 @[expose] public section
 
 /-! ## The announced scalars -/
-
-/-- The scalar `E::new(n, 0)` has a zero upper limb. -/
-theorem eOfNat_limb_one (n : ℕ) : (eOfNat n).limb 1 = 0 := by simp [eOfNat]
-
-/-- The low limb of `E::new(n, 0, 0)`, read back (`value.c0`), is `n` for a word-sized `n`. -/
-theorem kToNat_eOfNat {n : ℕ} (h : n < 2 ^ 64) : kToNat ((eOfNat n).limb 0) = n := by
-  simp only [eOfNat, limb_ofK, Fin.isValue, Fin.val_zero, ↓reduceIte, kToNat, K.ofBits]
-  show (BitVec.ofNat 64 n).toNat = n
-  rw [BitVec.toNat_ofNat]
-  exact Nat.mod_eq_of_lt h
 
 /-- **The honest announcement passes `readAnnouncedSizes`.** For sizes admissible for the program
 and a valid rate, the honest prover's eight scalars pass every check, and `readAnnouncedSizes`
@@ -105,6 +98,34 @@ theorem follows_readSizes (prog : LeanIsaProgram) {s : Sizes} (hs : s.Admissible
 theorem whirAdmissible (prog : LeanIsaProgram) {s : Sizes} (hs : s.Admissible prog) {ρ : ℕ}
     (hρ : validRate ρ) : Whir.Admissible (leanIsaμ prog s) ρ :=
   ⟨le_max_right _ _, hs.2.2.2, hρ.1, hρ.2⟩
+
+/-! ## The commitment -/
+
+/-- The stack holds zeros past its blocks: the cells the committed lanes leave out. -/
+def ZeroPastBlocks (prog : LeanIsaProgram) (s : Sizes) (q : Column (leanIsaμ prog s)) : Prop :=
+  ∀ x, (blocks prog s).total ≤ x → q.values.getD x 0 = 0
+
+/-- A witness's stack holds zeros past its blocks. -/
+theorem zeroPastBlocks_stackOf {prog : LeanIsaProgram} {s : Sizes} {κ : ℕ}
+    (w : Air.Flat.EnsembleWitness (Arithmetization.leanIsaEnsemble prog κ)) :
+    ZeroPastBlocks prog s (stackOf prog s w) := by
+  intro x hx
+  by_cases h : x < 2 ^ leanIsaμ prog s
+  · simp only [stackOf, Blocks.stackColumn, Vector.getD, Array.getD, Vector.size_toArray, h,
+      ↓reduceDIte]
+    exact (blocks prog s).stackAt_getElem_of_total_le _ 0 h hx
+  · simp [Vector.getD, h]
+
+/-- **The honest commitment follows `commitStack`** at the layout's committed lanes, for a stack
+that holds zeros past its blocks. -/
+theorem follows_commitStack_leanIsa (prog : LeanIsaProgram) {s : Sizes} (hs : s.Admissible prog)
+    {ρ : ℕ} (hρ : validRate ρ) {q : Column (leanIsaμ prog s)} (hz : ZeroPastBlocks prog s q)
+    (cs : Commits) :
+    Follows (fun cs' _ _ ↦ cs' = cs ++ [stackCommit (leanIsaμ prog s) ρ q])
+      (Script.commitS (stackWord (leanIsaμ prog s) ρ q))
+      (commitStack (leanIsaμ prog s) ρ (verifierLayout prog s).stackLanes) cs :=
+  follows_commitStack (whirAdmissible prog hs hρ) q (stackLanes_le prog s)
+    (fun x hx ↦ hz x ((total_le_stackLanes_mul prog s).trans hx)) cs
 
 /-! ## The commitment's out-of-domain sample -/
 

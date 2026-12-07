@@ -12,7 +12,7 @@ use verifier::keccak::{BITS, along};
 use crate::kernels::xor;
 
 /// Instances a block holds, and the words one position of a block takes.
-pub const BLOCK: usize = 512;
+pub(crate) const BLOCK: usize = 512;
 pub(crate) const BLOCK_WORDS: usize = 8;
 /// Words one block of one state takes.
 pub(crate) const BLOCK_LEN: usize = BITS * BLOCK_WORDS;
@@ -73,6 +73,13 @@ impl Shape {
     /// `log2` of the committed stack, in words.
     pub const fn stack_log(&self) -> usize {
         self.n_log + self.slot_log()
+    }
+    /// The words a batch proved alone commits: its states, rounded up to a whole lane of the stack, as
+    /// `verifier::verify_keccak_batch` reads them.
+    pub fn committed_len(&self) -> usize {
+        let states = (self.slots() * self.n()) as u64;
+        verifier::layout::committed_lanes(states, self.stack_log())
+            << (self.stack_log() - verifier::INITIAL_FOLDING_FACTOR)
     }
     /// The round whose output segment `segment` claims after `step` layers.
     pub fn round(&self, segment: usize, step: usize) -> usize {
@@ -211,13 +218,6 @@ pub fn commit_states(shape: Shape, inputs: &[[u64; STATE_LANES]], states: &mut [
 }
 
 impl Witness {
-    /// [`commit_states`] over the first `slots * n` words of `committed`, then the witness rebuilt from them.
-    pub fn generate(shape: Shape, inputs: &[[u64; STATE_LANES]], committed: &mut [F64]) -> Self {
-        let states = &mut committed[..shape.slots() * shape.n()];
-        commit_states(shape, inputs, states);
-        Self::from_committed(shape, inputs.len(), states)
-    }
-
     /// The witness of the first `instances` instances, rebuilt from their committed inputs.
     ///
     /// - `committed` is laid out as [`commit_states`] writes it.
@@ -258,12 +258,12 @@ impl Witness {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use primitives::test_rng::Rng;
+    use rand::{Rng, SeedableRng, rngs::StdRng};
 
     #[test]
     fn transpose_swaps_rows_and_columns() {
-        let mut rng = Rng::new(8);
-        let a: [u64; 64] = std::array::from_fn(|_| rng.next_u64());
+        let mut rng = StdRng::seed_from_u64(8);
+        let a: [u64; 64] = rng.random();
         let mut t = a;
         transpose64(&mut t);
         for r in 0..64 {
@@ -275,12 +275,12 @@ mod tests {
 
     #[test]
     fn committed_states_follow_the_permutation() {
-        let mut rng = Rng::new(9);
-        let inputs: Vec<[u64; STATE_LANES]> = (0..1100).map(|_| std::array::from_fn(|_| rng.next_u64())).collect();
+        let mut rng = StdRng::seed_from_u64(9);
+        let inputs: Vec<[u64; STATE_LANES]> = (0..1100).map(|_| rng.random()).collect();
         let shape = Shape::new(inputs.len(), 8);
-        let mut committed = vec![F64(0); 1 << shape.stack_log()];
-        Witness::generate(shape, &inputs, &mut committed);
         let n = shape.n();
+        let mut committed = vec![F64(0); shape.slots() * n];
+        commit_states(shape, &inputs, &mut committed);
         for x in (0..n).step_by(37) {
             let state = inputs.get(x).copied().unwrap_or([0; STATE_LANES]);
             for lane in 0..STATE_LANES {

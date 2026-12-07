@@ -7,7 +7,10 @@
 
 module
 
-public import LeanVM.Guest.Emit.Cpl.Frame
+import LeanVM.Guest.Emit.Cpl.Frame
+public import LeanVM.Guest.Emit.Cpl.Plumbs
+import LeanVM.Guest.Emit.Cpl.Atom
+import LeanVM.Parameters.Field
 
 /-!
 # Calls

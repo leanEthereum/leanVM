@@ -1,8 +1,8 @@
-//! Proof-level properties of the VM: that its channels carry everything, and that a malformed input is an error rather than a panic.
+//! Proof-level properties of the VM: that any number of steps and a tiny memory prove, and that a malformed input is an error rather than a panic.
 
 use crate::common::compile;
 use fiat_shamir_prover::merkle::hash_to_scalars;
-use lean_vm_core::cpu::{Proof, ProveError, prove, verify};
+use lean_vm_core::cpu::{ProveError, prove, verify};
 use primitives::field::F128;
 use zkdsl_compiler::parse;
 
@@ -29,24 +29,6 @@ fn chained_digest(n: usize) -> [F128; 2] {
         h = keccak256::hash_pair(&h, &h);
     }
     hash_to_scalars(&h)
-}
-
-fn hashing_proof() -> (isa::Program, [F128; 2], Proof) {
-    let program = compile(&parse(HASHING).expect("parse"));
-    let pi = chained_digest(1);
-    let (proof, _) = prove(&program, &[], pi, lean_vm_core::pcs::TEST_LOG_INV_RATE).unwrap();
-    verify(&program, &pi, &proof).expect("honest proof verifies");
-    (program, pi, proof)
-}
-
-/// Out-of-process verification: everything travels in the two channels, so a proof
-/// serializes, crosses a process boundary and verifies.
-#[test]
-fn a_proof_roundtrips_through_bytes() {
-    let (program, pi, proof) = hashing_proof();
-    let decoded = Proof::from_bytes(&proof.to_bytes()).expect("proof deserializes");
-    assert_eq!(decoded, proof);
-    verify(&program, &pi, &decoded).expect("a deserialized proof verifies");
 }
 
 /// An unsupported rate is an error, not a panic.

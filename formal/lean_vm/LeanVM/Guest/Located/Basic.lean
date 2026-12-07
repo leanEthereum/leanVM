@@ -9,7 +9,6 @@ module
 
 public import LeanVM.Guest.Glob
 public import LeanVM.Guest.CheckSound
-public import LeanVM.Guest.CoreIds
 
 /-!
 # Frames

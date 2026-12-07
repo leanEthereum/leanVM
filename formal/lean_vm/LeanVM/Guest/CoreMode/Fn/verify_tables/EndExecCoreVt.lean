@@ -10,14 +10,27 @@ module
 public import LeanVM.Guest.CoreMode.Fn.verify_tables.ResVtG
 public import LeanVM.Guest.B1.Tables.Vt.ZcCert
 public import LeanVM.Guest.B1.Tables.Vt.SelsAll
-public import LeanVM.Guest.CoreMode.CoreRes
 public import LeanVM.Guest.CoreMode.Fn.verify_tables.Fam
+import LeanVM.Guest.ValRef
+import LeanVM.Guest.B1.Common.Basic
+import LeanVM.Guest.Data.ValNames.verify_tables
+public import LeanVM.Guest.Data.NameStrings
+public import LeanVM.Guest.CoreMode.CoreGhost
+public import LeanVM.Guest.CoreMode.Fam.RefDefs
+public import LeanVM.Guest.B1.Tables.Vt.SortT
+import LeanVM.Guest.CoreMode.Fam.ResExp
+import LeanVM.Guest.CoreMode.Fam.ResF
+import LeanVM.Guest.CoreMode.Fam.ResA
+import LeanVM.Guest.EndExecW
+import LeanVM.Guest.CoreMode.HeapCRun
+import LeanVM.Guest.B1.VerifySub.NodePops
+import LeanVM.Guest.B1.Placement.Common
+import LeanVM.Guest.B1.Sig.Decide
+import Clean.Circuit.Explicit
+import Mathlib.RingTheory.SimpleRing.Principal
 public import LeanVM.Guest.EndExecCoreFn
 public import LeanVM.Guest.CoreMode.HeapCSound
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«verify_tables»
 public import LeanVM.Guest.B1.Lmax
-public import LeanVM.Guest.Data.NameStrings
 
 /-!
 # `verify_tables`' exponents
@@ -110,7 +123,7 @@ theorem vtPerm_inst (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts coreProgram B
   | .subP c cs, h =>
     simp only [CoreMode.vtPerm, Bool.and_eq_true, beq_iff_eq, List.any_eq_true] at h
     obtain ⟨hn, p, hp, hc⟩ := h
-    have hf' : f = fn_idx% «verify_tables» := by rw [← find_name' hf, hn]
+    have hf' : f = fn_idx% «verify_tables» := by rw [← Program.id_of_find? hf, hn]
     subst hf'
     obtain ⟨hPs, hCs, -, -, hPr, hCr⟩ := vt_groups_at hr hI ht
     -- each side: its ranks' values name groups in `[lo, hi)`, and every group there is some rank's
@@ -620,7 +633,31 @@ theorem topAtoms_uses : ∀ {ss : List Stmt} {a : Atom}, a ∈ Res.topAtoms ss �
       · exact hrest h
       · cases h
 
-theorem vtAtoms_top : ∀ a ∈ CoreMode.vtAtoms, a ∈ Res.topAtoms (fn% «verify_tables»).body := by decide +kernel
+/-- `xs`, in order, among `ys`, atoms compared by `atomEqb`: one pass over `ys`, by its recursor. -/
+private noncomputable def subAtomsR (ys : List Atom) : List Atom → Bool :=
+  List.rec (motive := fun _ ↦ List Atom → Bool) (fun xs ↦ xs.isEmpty)
+    (fun y _ r xs ↦ List.casesOn (motive := fun _ ↦ Bool) xs true
+      fun x xs' ↦ Bool.rec (r (x :: xs')) (r xs') (atomEqb x y)) ys
+
+private theorem mem_of_subAtomsR : ∀ (ys xs : List Atom), subAtomsR ys xs = true → ∀ a ∈ xs, a ∈ ys
+  | [], xs, h, a, ha => by
+    have h' : xs.isEmpty = true := h
+    rw [List.isEmpty_iff] at h'
+    subst h'
+    cases ha
+  | _ :: _, [], _, _, ha => by cases ha
+  | y :: ys, x :: xs, h, a, ha => by
+    have h' : Bool.rec (motive := fun _ ↦ Bool) (subAtomsR ys (x :: xs)) (subAtomsR ys xs) (atomEqb x y) = true := h
+    cases hxy : atomEqb x y
+    · rw [hxy] at h'
+      exact List.mem_cons_of_mem _ (mem_of_subAtomsR ys _ h' a ha)
+    · rw [hxy] at h'
+      rcases List.mem_cons.mp ha with rfl | ha
+      · rw [atomEqb_sound hxy]; exact List.mem_cons_self
+      · exact List.mem_cons_of_mem _ (mem_of_subAtomsR ys xs h' a ha)
+
+theorem vtAtoms_top : ∀ a ∈ CoreMode.vtAtoms, a ∈ Res.topAtoms (fn% «verify_tables»).body :=
+  mem_of_subAtomsR _ _ (by decide +kernel)
 
 /-- **`verify_tables`' exponent family at an honest instance**, at a valuation `σ'` agreeing with its own below `GB`
 whose ghost slots hold its own parameter words (`GwR`), the body naming no ghost (`ngB`). -/
@@ -631,7 +668,7 @@ theorem vtExp_inst (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts coreProgram B2
     (h : CoreMode.vtExp fn G.gw x = true) : x.Holds σ' := by
   simp only [CoreMode.vtExp, Bool.and_eq_true, beq_iff_eq, decide_eq_true_eq] at h
   obtain ⟨⟨hn, hG⟩, h⟩ := h
-  have hf' : f = fn_idx% «verify_tables» := by rw [← find_name' hf, hn]
+  have hf' : f = fn_idx% «verify_tables» := by rw [← Program.id_of_find? hf, hn]
   subst hf'
   obtain ⟨μ, lm, n, τ, hE⟩ := vt_exps hr hI ht
   obtain ⟨args, rets, fn', hf'', -, es, vs, hw, -, hh, -⟩ := inst_valid' hr hI ht
@@ -640,8 +677,7 @@ theorem vtExp_inst (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts coreProgram B2
   have hall : ∀ a ∈ Res.topAtoms (fn% «verify_tables»).body, a.Holds r.img.read σ :=
     fun a ha ↦ hh _ (topAtoms_on_path hw ha)
   -- the family's atoms hold at `σ'`: they name no ghost
-  have hng' := hng
-  simp only [CoreMode.ngB, Bool.and_eq_true, List.all_eq_true, Nat.blt_eq] at hng'
+  have hng' := CoreMode.ngB_spec hng
   have hall' : ∀ a ∈ CoreMode.vtAtoms, a.Holds r.img.read σ' := fun a ha ↦ by
     have ha' := vtAtoms_top a ha
     exact (Memory.atom_holds_congr a fun v hv ↦ hag v (hng'.1.2 v (topAtoms_uses ha' v hv))).mpr (hall a ha')

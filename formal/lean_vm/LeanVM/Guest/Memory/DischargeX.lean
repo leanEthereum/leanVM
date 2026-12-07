@@ -8,8 +8,6 @@
 module
 
 public import LeanVM.Guest.Memory.Discharge
-public import LeanVM.Guest.Memory.HonestX
-public import LeanVM.Guest.Memory.HintsIn
 
 /-!
 # Discharging `HonestX`

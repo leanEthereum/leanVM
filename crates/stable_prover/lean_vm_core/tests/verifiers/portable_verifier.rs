@@ -3,9 +3,9 @@
 //! transcription (`formal/Statement/Verifier/`) is pinned against this crate by `formal/`'s differential tests.
 
 use crate::fixture::fixture;
-use fiat_shamir::grinding_bits;
 use lean_vm_core::cpu::prove;
-use verifier::{E, VerifierError, replay_unchecked, verify_execution};
+use verifier::grinding_bits;
+use verifier::{VerifierError, replay_unchecked, verify_execution};
 
 /// The replay reads out of an honest proof what verifying it leaves.
 #[test]
@@ -80,7 +80,7 @@ fn tampers_fail_their_check() {
         k = mu.min(4);
         mu -= k;
     }
-    let stream = &fixture.proof.stream;
+    let stream = &summary.read.scalars;
     let end = stream.len();
     let tail = round * mu;
     let final_coefficients = (1 << mu) + k;
@@ -114,14 +114,36 @@ fn tampers_fail_their_check() {
         (keccak.end - input_opening - 1, VerifierError::KeccakOutputOpening),
         (keccak.end - 1, VerifierError::KeccakInputOpening),
     ];
+    // The scalars come first, 16 bytes each, the openings after them.
     for (position, error) in cases {
+        let at = 16 * position + 8;
         // A tamper that a few-bit grind after it lets through moves every later challenge and fails elsewhere: each
-        // case takes the first tamper that reaches its check.
-        let found = (1..=64).any(|delta| {
+        // case takes the first tamper that reaches its check: one of the high limb's low bits.
+        let found = (1..=64u64).any(|delta| {
             let mut proof = fixture.proof.clone();
-            proof.stream[position] += E::new(0, delta);
+            let high = u64::from_le_bytes(proof[at..at + 8].try_into().unwrap()) ^ delta;
+            proof[at..at + 8].copy_from_slice(&high.to_le_bytes());
             verify_execution(fixture.program.bytecode(), &fixture.public_input_bytes, &proof) == Err(error)
         });
         assert!(found, "no tamper of scalar {position} fails with {error}");
+    }
+}
+
+/// A flipped bit fails the proof, at pseudo-random positions over the whole of it.
+#[test]
+fn a_flipped_bit_anywhere_fails() {
+    let fixture = fixture();
+    let mut state = 0x9E37_79B9_7F4A_7C15u64;
+    for _ in 0..256 {
+        state ^= state << 13;
+        state ^= state >> 7;
+        state ^= state << 17;
+        let mut proof = fixture.proof.clone();
+        let at = (state % proof.len() as u64) as usize;
+        proof[at] ^= 1 << (state >> 61);
+        assert!(
+            verify_execution(fixture.program.bytecode(), &fixture.public_input_bytes, &proof).is_err(),
+            "byte {at}"
+        );
     }
 }

@@ -8,8 +8,10 @@
 module
 
 public import LeanVM.Guest.B1.Tables.InterfaceP
-public import LeanVM.Guest.B1.Common.Run
+import LeanVM.Guest.B1.Common.Run
 import LeanVM.Facts.Layout
+import VCVio.EvalDist.ProbabilityNotation
+import Mathlib.Logic.Equiv.PartialEquiv
 
 /-!
 # The sizes and the layout's logarithms
@@ -36,7 +38,7 @@ theorem log2_bytecode {bytecode : List K} (hbl : bytecode.length = 2 ^ 23) :
   rw [hbl, Nat.log2_two_pow]; rfl
 
 theorem sz_placementsOf_snd (kappas : List ℕ) :
-    (placementsOf kappas).2 = max 16 (log2Ceil (Tables.stackTotal kappas)) := by
+    (placementsOf kappas).2.1 = max 16 (log2Ceil (Tables.stackTotal kappas)) := by
   unfold placementsOf
   simp only []
   rw [stackOffsets_snd]
@@ -57,6 +59,22 @@ theorem stackLog_eq {bytecode : List K} (hbl : bytecode.length = 2 ^ 23) (logMem
   unfold Tables.layoutOf
   simp only []
   rw [sz_placementsOf_snd, log2_bytecode hbl]
+
+theorem sz_placementsOf_lanes (kappas : List ℕ) :
+    (placementsOf kappas).2.2 =
+      committedLanes (Tables.stackTotal kappas) (placementsOf kappas).2.1 := by
+  unfold placementsOf
+  simp only [Tables.stackTotal, Tables.committedKappas, Tables.committedCols, List.map_map]
+  rfl
+
+/-- **The stack's committed lanes**: those the committed columns' total fills. -/
+theorem stackLanes_eq {bytecode : List K} (hbl : bytecode.length = 2 ^ 23) (logMem : ℕ)
+    (rowsN : List ℕ) : (Tables.layoutOf bytecode logMem rowsN).stackLanes =
+      committedLanes (Tables.stackTotal (columnKappas logMem 19 (Tables.tableHeightsOf rowsN)))
+        (Tables.layoutOf bytecode logMem rowsN).stackLog := by
+  unfold Tables.layoutOf
+  simp only []
+  rw [sz_placementsOf_lanes, log2_bytecode hbl]
 
 /-! ## The push side's cube -/
 
@@ -132,12 +150,6 @@ theorem le_pow_of_log2Ceil {r k : ℕ} (h : log2Ceil r ≤ k) : r ≤ 2 ^ k := b
     have h2 : 2 ^ ((r - 1).log2 + 1) ≤ 2 ^ k := Nat.pow_le_pow_right (by norm_num) h
     omega
 
-theorem eOfNat_limb1 (n : ℕ) : (eOfNat n).limb 1 = 0 := by simp [eOfNat]
-
-theorem kToNat_eOfNat {n : ℕ} (h : n < 2 ^ 64) : kToNat ((eOfNat n).limb 0) = n := by
-  simp [eOfNat, kToNat_ofBits]
-  omega
-
 /-- `buildLayout` accepts the honest sizes, with the layout `layoutOf`. -/
 theorem buildLayout_eq {bytecode : List K} (hbl : bytecode.length = 2 ^ 23) {logMem : ℕ}
     {rowsN : List ℕ} (hlm1 : 1 ≤ logMem) (h30 : logMem ≤ 30) (hlen : rowsN.length = 6)
@@ -196,7 +208,7 @@ theorem readSizes_runsTo {bytecode : List K} (hbl : bytecode.length = 2 ^ 23) {l
     rw [hxs, List.getLastD_eq_getLast?, List.getLast?_append, List.getLast?_singleton]
     exact kToNat_eOfNat (by omega)
   have hall : (xs.all fun value ↦ decide (value.limb 1 = 0)) = true := by
-    simp [xs, eOfNat_limb1]
+    simp [xs, eOfNat_limb_one]
   have hmin : Whir.minLogStack ≤ (Tables.layoutOf bytecode logMem rowsN).stackLog := by
     rw [stackLog_eq hbl]; exact le_max_left _ _
   have hmax : (Tables.layoutOf bytecode logMem rowsN).stackLog ≤ Whir.maxLogStack := hst

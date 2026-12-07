@@ -7,9 +7,11 @@
 
 module
 
-public import LeanVM.Protocol.Compile.SpecRules.Basic
+import LeanVM.Protocol.Compile.SpecRules.Basic
 public import LeanVM.Protocol.EndToEnd.Front.LayoutInstance
 import LeanVM.Protocol.Verifier.Phases
+import LeanVM.Guest.Value.Tower
+public import LeanVM.Protocol.Compile.Prog
 
 /-!
 # The announced sizes
@@ -37,6 +39,7 @@ namespace LeanVM.Protocol.EndToEnd.Front
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 open LeanVM.Protocol.LeanIsa
+open LeanVM.Guest.Value (ofBits_kToNat)
 
 @[expose] public section
 
@@ -69,10 +72,6 @@ theorem after_readN_ret : ∀ (n : ℕ) {l : List Ev} {xs : List E},
       · cases l₂ with
         | nil => exact absurd rfl h2
         | cons e l₂ => cases e <;> simp [VerifierProgram.after] at h3
-
-/-- A word is the word of its integer value. -/
-theorem ofBits_kToNat (k : K) : K.ofBits (kToNat k) = k := by
-  cases k; simp [K.ofBits, kToNat, BF64.ofBitVec]
 
 /-- A scalar with a zero upper limb is `eOfNat` of its low limb's value. -/
 theorem eq_eOfNat_of_limbs {x : E} (h1 : x.limb 1 = 0) : x = eOfNat (kToNat (x.limb 0)) := by

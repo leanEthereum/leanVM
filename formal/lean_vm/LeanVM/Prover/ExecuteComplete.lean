@@ -1,8 +1,12 @@
 module
 
-public import LeanVM.Prover.ExecuteCompleteKeccak
+import LeanVM.Prover.ExecuteCompleteKeccak
 public import LeanVM.Prover.ExecuteCount
-public import LeanVM.Prover.ExecuteSound
+import LeanVM.Prover.ExecuteSound
+public import LeanVM.Prover.ExecuteCompleteOp
+public import LeanVM.Prover.ExecuteOp
+import LeanVM.Prover.ExecuteKeccak
+import LeanVM.Semantics.Lemmas
 
 /-!
 # The executor is complete

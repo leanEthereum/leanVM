@@ -9,10 +9,9 @@ module
 
 public import LeanVM.Guest.B1.Main.SoundVX
 public import LeanVM.Guest.B1.Sig.XmssSegSound
-public import LeanVM.Guest.B1.Sig.XmssSegData
 public import LeanVM.Guest.Data.NameStrings
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«main»
+import LeanVM.Guest.Data.ValNames.main
 
 /-!
 # `main`, its witness decoded from the frame map
@@ -62,6 +61,19 @@ with its proof named. -/
 theorem main_sound_V_of_sub {bytecode : List K} {piOf : Reader → Val → FrameMap → Proof}
     (hv : SubSoundW bytecode piOf) : main_sound_V bytecode piOf :=
   main_sound_VX Sig.verify_lean_xmss_sound_holds hv
+
+/-- **What every child's `verify_sub` frame gives** (`kids_of_sub`), at the leanXMSS segment's
+proof. -/
+theorem kids_of_sub_V {Q : Reader → Val → FrameMap → Prop}
+    (hq : ∀ {κ : ℕ} (L : MemoryImage κ), κ ≤ 32 → ∀ (C : CallRel) (V : FrameMap),
+      UnfoldsV L.read C V → CallRel.Le C (coreProgram.Rel L.read) → ∀ (σ : Val) (rets : List E),
+        Stmt.HoldsList C L.read σ (Fn.body fn% «verify_sub») False (fun rs ↦ rs = rets) →
+        VerifySub.VerifySubPre L.read ((fn% «verify_sub»).params.map σ) → Q L.read σ V)
+    (rd : Reader) (hm : MemOk rd) (C : CallRel) (V : FrameMap) (hV : UnfoldsV rd C V)
+    (hle : CallRel.Le C (coreProgram.Rel rd)) (σ : Val)
+    (hb : Stmt.HoldsList C rd σ (fn% «main»).body False (fun rs ↦ rs = [])) {c : ℕ}
+    (hc : c < nKids σ) : Q rd (kidFrame rd σ V c) V :=
+  kids_of_sub Sig.verify_lean_xmss_sound_holds hq rd hm C V hV hle σ hb hc
 
 end
 end LeanVM.Guest.B1.Main

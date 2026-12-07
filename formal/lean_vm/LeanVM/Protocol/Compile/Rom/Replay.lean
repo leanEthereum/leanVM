@@ -8,18 +8,20 @@
 module
 
 public import LeanVM.Protocol.Compile.Rom.History
+public import LeanVM.Protocol.Extraction.Skip
 
 /-!
 # The replay
 
 The agreement-set extractor reads the challenges of an accepted run off the adversary's
 permutation queries. It needs no hash: commitments are absorbed as their roots, and openings,
-which the sponge never absorbs, are returned as the proof's leaves unverified.
+which the sponge never absorbs, are read off the proof's bytes unverified (`skipOpening`).
 
 * `replayU F p s`: `xrun` with the permutation answered by `F`, without the history, the
-  commitments' words or the openings' authentication.
+  commitments' words or the openings' authentication; it records nothing (`Read`).
 * `replayIn F p s`: the permutation inputs the replay makes, in order.
-* `replayU_of_xrun`: where `xrun` returns, the replay returns the same value and state.
+* `replayU_of_xrun`: where `xrun` returns, the replay returns the same value and state, nothing
+  recorded.
 * `replayU_congr`: answers that agree on the replay's inputs give the same replay.
 -/
 
@@ -34,29 +36,33 @@ section Replay
 variable (F : KeccakState → Option KeccakState)
 
 /-- **The replay**: `xrun` with the permutation answered by `F`, the openings unverified, no
-history. -/
+history, nothing recorded. -/
 def replayU {α : Type} : VerifierProgram α → VerifierProgramState → Option (α × VerifierProgramState)
   | .ret a, s => some (a, s)
   | .fail, _ => none
-  | .read k, s => match s.stream, s.sponge.ground with
-    | x :: xs, none => (absorb (m := Option) F s.sponge x dsObserve).bind fun sp ↦
-      replayU (k x) { s with sponge := sp, stream := xs }
+  | .read k, s => match takeScalar s.proof, s.sponge.ground with
+    | some (x, rest), none => (absorb (m := Option) F s.sponge x dsObserve).bind fun sp ↦
+      replayU (k x) { s with sponge := sp, proof := rest }
     | _, _ => none
   | .sample k, s => (squeeze (m := Option) F s.sponge).bind fun r ↦
       replayU (k r.1) { s with sponge := r.2 }
-  | .grind bits k, s => match s.stream, s.sponge.ground with
-    | n :: xs, none => (absorbNonce (m := Option) F s.sponge n).bind fun r ↦
-      if powOk bits r.1 then replayU k { s with sponge := r.2, stream := xs } else none
+  | .grind bits k, s => match takeScalar s.proof, s.sponge.ground with
+    | some (n, rest), none => (absorbNonce (m := Option) F s.sponge n).bind fun r ↦
+      if powOk bits r.1 then replayU k { s with sponge := r.2, proof := rest } else none
     | _, _ => none
-  | .commit height width k, s => match s.stream, s.sponge.ground with
-    | x0 :: x1 :: xs, none => (absorb (m := Option) F s.sponge x0 dsObserve).bind fun sp0 ↦
-      (absorb (m := Option) F sp0 x1 dsObserve).bind fun sp1 ↦
-      let root := digestFromHalves (x0, x1)
-      replayU k { s with sponge := sp1, stream := xs, roots := s.roots ++ [(root, height, width)] }
+  | .commit height width row k, s => match takeScalar s.proof, s.sponge.ground with
+    | some (x0, rest0), none => match takeScalar rest0 with
+      | some (x1, rest) => (absorb (m := Option) F s.sponge x0 dsObserve).bind fun sp0 ↦
+        (absorb (m := Option) F sp0 x1 dsObserve).bind fun sp1 ↦
+        replayU k { s with sponge := sp1, proof := rest,
+                           roots := s.roots ++ [(digestFromHalves (x0, x1), height, width, row)] }
+      | none => none
     | _, _ => none
-  | .query i _ k, s => match s.roots[i]?, s.openings with
-    | some _, phase :: rest => replayU (k (phase.map (·.leaf))) { s with openings := rest }
-    | _, _ => none
+  | .query i ps k, s => match s.roots[i]? with
+    | some (_, height, width, row) => match skipOpening height width row ps s.proof with
+      | some (rows, rest) => replayU (k rows) { s with proof := rest }
+      | none => none
+    | none => none
 
 /-- The permutation inputs of absorbing a scalar: the waiting queue's, if it is full. -/
 def absorbIn (sp : Sponge) : List KeccakState :=
@@ -72,39 +78,43 @@ def squeezeIn (sp : Sponge) : List KeccakState :=
 def replayIn {α : Type} : VerifierProgram α → VerifierProgramState → List KeccakState
   | .ret _, _ => []
   | .fail, _ => []
-  | .read k, s => match s.stream, s.sponge.ground with
-    | x :: xs, none => absorbIn s.sponge ++
+  | .read k, s => match takeScalar s.proof, s.sponge.ground with
+    | some (x, rest), none => absorbIn s.sponge ++
       match absorb (m := Option) F s.sponge x dsObserve with
-      | some sp => replayIn (k x) { s with sponge := sp, stream := xs }
+      | some sp => replayIn (k x) { s with sponge := sp, proof := rest }
       | none => []
     | _, _ => []
   | .sample k, s => squeezeIn s.sponge ++
       match squeeze (m := Option) F s.sponge with
       | some r => replayIn (k r.1) { s with sponge := r.2 }
       | none => []
-  | .grind bits k, s => match s.stream, s.sponge.ground with
-    | n :: xs, none => absorbIn s.sponge ++
+  | .grind bits k, s => match takeScalar s.proof, s.sponge.ground with
+    | some (n, rest), none => absorbIn s.sponge ++
       match absorb (m := Option) F s.sponge n dsPowNonce with
       | some sp => [duplexInput sp] ++
         match absorbNonce (m := Option) F s.sponge n with
-        | some r => if powOk bits r.1 then replayIn k { s with sponge := r.2, stream := xs } else []
+        | some r => if powOk bits r.1 then replayIn k { s with sponge := r.2, proof := rest } else []
         | none => []
       | none => []
     | _, _ => []
-  | .commit height width k, s => match s.stream, s.sponge.ground with
-    | x0 :: x1 :: xs, none => absorbIn s.sponge ++
-      match absorb (m := Option) F s.sponge x0 dsObserve with
-      | some sp0 => absorbIn sp0 ++
-        match absorb (m := Option) F sp0 x1 dsObserve with
-        | some sp1 =>
-          let root := digestFromHalves (x0, x1)
-          replayIn k { s with sponge := sp1, stream := xs, roots := s.roots ++ [(root, height, width)] }
+  | .commit height width row k, s => match takeScalar s.proof, s.sponge.ground with
+    | some (x0, rest0), none => match takeScalar rest0 with
+      | some (x1, rest) => absorbIn s.sponge ++
+        match absorb (m := Option) F s.sponge x0 dsObserve with
+        | some sp0 => absorbIn sp0 ++
+          match absorb (m := Option) F sp0 x1 dsObserve with
+          | some sp1 =>
+            replayIn k { s with sponge := sp1, proof := rest,
+                                roots := s.roots ++ [(digestFromHalves (x0, x1), height, width, row)] }
+          | none => []
         | none => []
       | none => []
     | _, _ => []
-  | .query i _ k, s => match s.roots[i]?, s.openings with
-    | some _, phase :: rest => replayIn (k (phase.map (·.leaf))) { s with openings := rest }
-    | _, _ => []
+  | .query i ps k, s => match s.roots[i]? with
+    | some (_, height, width, row) => match skipOpening height width row ps s.proof with
+      | some (rows, rest) => replayIn (k rows) { s with proof := rest }
+      | none => []
+    | none => []
 
 /-! ## The sponge under agreeing answers -/
 
@@ -139,111 +149,81 @@ theorem absorbNonce_congr {F' : KeccakState → Option KeccakState} {sp sp' : Sp
 
 /-! ## The replay of an extracted run -/
 
-theorem openAllWithHash_rows {H : Bytes → Option Digest256} {root : Digest256} {height width : ℕ} :
-    ∀ (qs : List ℕ) (os : List Opening) {rows : List (List K)} {rest : List Opening},
-      openAllWithHash (m := Option) H root height width qs os = some (some (rows, rest)) →
-      rows = (os.take qs.length).map (·.leaf)
-  | [], os, rows, rest, h => by
-    simp only [openAllWithHash, pure, Option.some.injEq, Prod.mk.injEq] at h
-    simp [← h.1]
-  | _ :: _, [], _, _, h => by simp [openAllWithHash, pure] at h
-  | q :: qs, o :: os, rows, rest, h => by
-    rw [openAllWithHash] at h
-    rcases hb : openOneWithHash (m := Option) H root height width q o with _ | b
-    · rw [hb] at h; exact absurd h (by simp [bind])
-    · rw [hb] at h
-      change (if b then (openAllWithHash (m := Option) H root height width qs os).bind
-        (fun r ↦ some (r.map fun r ↦ (o.leaf :: r.1, r.2))) else some none) = _ at h
-      split_ifs at h
-      · rcases hr : openAllWithHash (m := Option) H root height width qs os with _ | r
-        · rw [hr] at h; simp at h
-        · rw [hr, Option.bind_some, Option.some.injEq] at h
-          rcases r with _ | ⟨rows', rest'⟩
-          · simp at h
-          · simp only [Option.map_some, Option.some.injEq, Prod.mk.injEq] at h
-            rw [← h.1, openAllWithHash_rows qs os hr]
-            simp
-      · simp at h
-
-theorem openPhaseWithHash_rows {H : Bytes → Option Digest256} {root : Digest256} {height width : ℕ}
-    {ps : List ℕ} {phase : List Opening} {rows : List (List K)}
-    (h : openPhaseWithHash (m := Option) H root height width ps phase = some (some rows)) :
-    rows = phase.map (·.leaf) := by
-  unfold openPhaseWithHash at h
-  split_ifs at h with hc
-  · rcases hr : openAllWithHash (m := Option) H root height width ps phase with _ | r
-    · rw [hr] at h; exact absurd h (by simp [bind])
-    · rw [hr] at h
-      change (match r with | some (rows, _) => some (some rows) | none => some none) = _ at h
-      rcases r with _ | ⟨rows', rest⟩
-      · simp at h
-      · simp only [Option.some.injEq] at h
-        rw [← h, openAllWithHash_rows ps phase hr]
-        have hlen : phase.length = ps.length := by rw [← hc.2, List.length_map]
-        rw [← hlen, List.take_length]
-  · simp [pure] at h
-
-/-- **Where the extracted run returns, the replay returns the same value and state.** -/
-theorem replayU_of_xrun (H : Bytes → Option Digest256) (F : KeccakState → Option KeccakState)
-    {α : Type} :
-    ∀ (p : VerifierProgram α) (s : VerifierProgramState) (h : List Ev) {a : α}
+/-- Where the extracted run returns, the replay from the same state with any record returns the
+same value and state, that record kept. -/
+private theorem replayU_of_xrun_read (H : Bytes → Option Digest256)
+    (F : KeccakState → Option KeccakState) {α : Type} :
+    ∀ (p : VerifierProgram α) (s : VerifierProgramState) (h : List Ev) (read : Read) {a : α}
       {s' : VerifierProgramState} {hist : List Ev},
-      xrun H F p s h = some (a, s', hist) → replayU F p s = some (a, s')
-  | .ret a, s, h, _, _, _, hx => by
+      xrun H F p s h = some (a, s', hist) →
+        replayU F p { s with read := read } = some (a, { s' with read := read })
+  | .ret a, s, h, read, _, _, _, hx => by
     simp only [xrun, Option.some.injEq, Prod.mk.injEq] at hx
     obtain ⟨rfl, rfl, -⟩ := hx
     rfl
-  | .fail, s, h, _, _, _, hx => by simp [xrun] at hx
-  | .read k, s, h, _, _, _, hx => by
+  | .fail, s, h, read, _, _, _, hx => by simp [xrun] at hx
+  | .read k, s, h, read, _, _, _, hx => by
     simp only [xrun] at hx
     simp only [replayU]
     split at hx
-    · rename_i x xs hs hg
+    · rename_i x rest hs hg
       simp only [hs, hg]
       obtain ⟨sp, hsp, hx⟩ := Option.bind_eq_some_iff.mp hx
       rw [hsp, Option.bind_some]
-      exact replayU_of_xrun H F (k x) _ _ hx
+      exact replayU_of_xrun_read H F (k x) _ _ read hx
     · simp at hx
-  | .sample k, s, h, _, _, _, hx => by
+  | .sample k, s, h, read, _, _, _, hx => by
     simp only [xrun] at hx
     simp only [replayU]
     obtain ⟨r, hr, hx⟩ := Option.bind_eq_some_iff.mp hx
     rw [hr, Option.bind_some]
-    exact replayU_of_xrun H F (k r.1) _ _ hx
-  | .grind bits k, s, h, _, _, _, hx => by
+    exact replayU_of_xrun_read H F (k r.1) _ _ read hx
+  | .grind bits k, s, h, read, _, _, _, hx => by
     simp only [xrun] at hx
     simp only [replayU]
     split at hx
-    · rename_i n xs hs hg
+    · rename_i n rest hs hg
       simp only [hs, hg]
       obtain ⟨r, hr, hx⟩ := Option.bind_eq_some_iff.mp hx
       rw [hr, Option.bind_some]
       split_ifs at hx ⊢ with hp
-      exact replayU_of_xrun H F k _ _ hx
+      exact replayU_of_xrun_read H F k _ _ read hx
     · simp at hx
-  | .commit height width k, s, h, _, _, _, hx => by
+  | .commit height width row k, s, h, read, _, _, _, hx => by
     simp only [xrun] at hx
     simp only [replayU]
     split at hx
-    · rename_i x0 x1 xs hs hg
+    · rename_i x0 rest0 hs hg
       simp only [hs, hg]
-      obtain ⟨sp0, hsp0, hx⟩ := Option.bind_eq_some_iff.mp hx
-      obtain ⟨sp1, hsp1, hx⟩ := Option.bind_eq_some_iff.mp hx
-      rw [hsp0, Option.bind_some, hsp1, Option.bind_some]
-      exact replayU_of_xrun H F k _ _ hx
-    · simp at hx
-  | .query i ps k, s, h, _, _, _, hx => by
-    simp only [xrun] at hx
-    simp only [replayU]
-    split at hx
-    · rename_i root height width phase rest hr ho
-      simp only [hr, ho]
       split at hx
-      · rename_i rows hrows
-        rw [← openPhaseWithHash_rows hrows]
-        exact replayU_of_xrun H F (k rows) _ _ hx
+      · rename_i x1 rest hs1
+        simp only [hs1]
+        obtain ⟨sp0, hsp0, hx⟩ := Option.bind_eq_some_iff.mp hx
+        obtain ⟨sp1, hsp1, hx⟩ := Option.bind_eq_some_iff.mp hx
+        rw [hsp0, Option.bind_some, hsp1, Option.bind_some]
+        exact replayU_of_xrun_read H F k _ _ read hx
       · simp at hx
     · simp at hx
+  | .query i ps k, s, h, read, _, _, _, hx => by
+    simp only [xrun] at hx
+    simp only [replayU]
+    split at hx
+    · rename_i root height width row hr
+      simp only [hr]
+      split at hx
+      · rename_i openings rest ho
+        rw [skipOpening_of_openWithHash H ho]
+        exact replayU_of_xrun_read H F (k _) _ _ read hx
+      · simp at hx
+    · simp at hx
+
+/-- **Where the extracted run returns, the replay returns the same value and state**, nothing
+recorded. -/
+theorem replayU_of_xrun (H : Bytes → Option Digest256) (F : KeccakState → Option KeccakState)
+    {α : Type} (p : VerifierProgram α) (s : VerifierProgramState) (h : List Ev) {a : α}
+    {s' : VerifierProgramState} {hist : List Ev} (hx : xrun H F p s h = some (a, s', hist)) :
+    replayU F p s = some (a, { s' with read := s.read }) :=
+  replayU_of_xrun_read H F p s h s.read hx
 
 /-- **Answers that agree on the replay's inputs give the same replay.** -/
 theorem replayU_congr {F F' : KeccakState → Option KeccakState} {α : Type} :
@@ -254,7 +234,7 @@ theorem replayU_congr {F F' : KeccakState → Option KeccakState} {α : Type} :
   | .read k, s, h => by
     simp only [replayU, replayIn] at h ⊢
     split
-    · rename_i x xs hs hg
+    · rename_i x rest hs hg
       simp only [hs, hg] at h
       rw [absorb_congr x dsObserve fun y hy ↦ h y (List.mem_append_left _ hy)]
       rcases hsp : absorb (m := Option) F s.sponge x dsObserve with _ | sp
@@ -274,7 +254,7 @@ theorem replayU_congr {F F' : KeccakState → Option KeccakState} {α : Type} :
   | .grind bits k, s, h => by
     simp only [replayU, replayIn] at h ⊢
     split
-    · rename_i n xs hs hg
+    · rename_i n rest hs hg
       simp only [hs, hg] at h
       rcases hsp : absorb (m := Option) F s.sponge n dsPowNonce with _ | sp
       · have : absorbNonce (m := Option) F' s.sponge n = none := by
@@ -299,31 +279,39 @@ theorem replayU_congr {F F' : KeccakState → Option KeccakState} {α : Type} :
               h y (List.mem_append_right _ (List.mem_append_right _ hy))
           · rfl
     · rfl
-  | .commit height width k, s, h => by
+  | .commit height width row k, s, h => by
     simp only [replayU, replayIn] at h ⊢
     split
-    · rename_i x0 x1 xs hs hg
+    · rename_i x0 rest0 hs hg
       simp only [hs, hg] at h
-      rw [absorb_congr x0 dsObserve fun y hy ↦ h y (List.mem_append_left _ hy)]
-      rcases hsp0 : absorb (m := Option) F s.sponge x0 dsObserve with _ | sp0
-      · rfl
-      · simp only [Option.bind_some]
-        simp only [hsp0] at h
-        rw [absorb_congr x1 dsObserve fun y hy ↦
-          h y (List.mem_append_right _ (List.mem_append_left _ hy))]
-        rcases hsp1 : absorb (m := Option) F sp0 x1 dsObserve with _ | sp1
+      split
+      · rename_i x1 rest hs1
+        simp only [hs1] at h
+        rw [absorb_congr x0 dsObserve fun y hy ↦ h y (List.mem_append_left _ hy)]
+        rcases hsp0 : absorb (m := Option) F s.sponge x0 dsObserve with _ | sp0
         · rfl
         · simp only [Option.bind_some]
-          simp only [hsp1] at h
-          exact replayU_congr k _ fun y hy ↦
-            h y (List.mem_append_right _ (List.mem_append_right _ hy))
+          simp only [hsp0] at h
+          rw [absorb_congr x1 dsObserve fun y hy ↦
+            h y (List.mem_append_right _ (List.mem_append_left _ hy))]
+          rcases hsp1 : absorb (m := Option) F sp0 x1 dsObserve with _ | sp1
+          · rfl
+          · simp only [Option.bind_some]
+            simp only [hsp1] at h
+            exact replayU_congr k _ fun y hy ↦
+              h y (List.mem_append_right _ (List.mem_append_right _ hy))
+      · rfl
     · rfl
   | .query i ps k, s, h => by
     simp only [replayU, replayIn] at h ⊢
     split
-    · rename_i r phase rest hr ho
-      simp only [hr, ho] at h
-      exact replayU_congr (k (phase.map (·.leaf))) _ h
+    · rename_i root height width row hr
+      simp only [hr] at h
+      split
+      · rename_i rows rest ho
+        simp only [ho] at h
+        exact replayU_congr (k rows) _ h
+      · rfl
     · rfl
 
 /-! ## Replays on more answers -/
@@ -352,86 +340,6 @@ theorem squeeze_answered {sp : Sponge} {r : E × Sponge} (h : squeeze (m := Opti
     rcases hF : F (duplexInput sp) with _ | v
     · simp [squeeze, hg, duplex, hF, bind] at h
     · exact ⟨v, rfl⟩
-
-/-- **A returning replay's permutation inputs are answered.** -/
-theorem replayU_answered {α : Type} :
-    ∀ (p : VerifierProgram α) (s : VerifierProgramState) {r : α × VerifierProgramState},
-      replayU F p s = some r → ∀ x ∈ replayIn F p s, ∃ v, F x = some v
-  | .ret _, _, _, _ => fun _ hx ↦ by simp [replayIn] at hx
-  | .fail, _, _, h => by simp [replayU] at h
-  | .read k, s, _, h => by
-    simp only [replayU] at h
-    simp only [replayIn]
-    split at h
-    · obtain ⟨sp, hsp, h⟩ := Option.bind_eq_some_iff.mp h
-      rw [hsp]
-      intro x hx
-      rcases List.mem_append.mp hx with hx | hx
-      · exact absorb_answered hsp x hx
-      · exact replayU_answered _ _ h x hx
-    · simp at h
-  | .sample k, s, _, h => by
-    simp only [replayU] at h
-    simp only [replayIn]
-    obtain ⟨r, hr, h⟩ := Option.bind_eq_some_iff.mp h
-    rw [hr]
-    intro x hx
-    rcases List.mem_append.mp hx with hx | hx
-    · exact squeeze_answered hr x hx
-    · exact replayU_answered _ _ h x hx
-  | .grind bits k, s, _, h => by
-    simp only [replayU] at h
-    simp only [replayIn]
-    split at h
-    · rename_i n xs _ _
-      obtain ⟨r, hr, h⟩ := Option.bind_eq_some_iff.mp h
-      split_ifs at h with hp
-      have hr' := hr
-      simp only [absorbNonce, bind, Option.bind_eq_some_iff, pure, Option.some.injEq] at hr'
-      obtain ⟨sp1, hsp1, sp2, hsp2, -⟩ := hr'
-      rw [hsp1]
-      simp only [hr, hp, ↓reduceIte]
-      intro x hx
-      rcases List.mem_append.mp hx with hx | hx
-      · exact absorb_answered hsp1 x hx
-      rcases List.mem_append.mp hx with hx | hx
-      · rw [List.mem_singleton] at hx
-        subst hx
-        simp only [duplex, bind, Option.bind_eq_some_iff] at hsp2
-        obtain ⟨v, hv, -⟩ := hsp2
-        exact ⟨v, hv⟩
-      · exact replayU_answered _ _ h x hx
-    · simp at h
-  | .commit height width k, s, _, h => by
-    simp only [replayU] at h
-    simp only [replayIn]
-    split at h
-    · obtain ⟨sp0, hsp0, h⟩ := Option.bind_eq_some_iff.mp h
-      obtain ⟨sp1, hsp1, h⟩ := Option.bind_eq_some_iff.mp h
-      rw [hsp0]
-      simp only [hsp1]
-      intro x hx
-      rcases List.mem_append.mp hx with hx | hx
-      · exact absorb_answered hsp0 x hx
-      rcases List.mem_append.mp hx with hx | hx
-      · exact absorb_answered hsp1 x hx
-      · exact replayU_answered _ _ h x hx
-    · simp at h
-  | .query i _ k, s, _, h => by
-    simp only [replayU] at h
-    simp only [replayIn]
-    split at h
-    · exact replayU_answered _ _ h
-    · simp at h
-
-/-- **A replay returns the same on answers that extend its own.** -/
-theorem replayU_mono {F' : KeccakState → Option KeccakState} {α : Type} {p : VerifierProgram α}
-    {s : VerifierProgramState} {r : α × VerifierProgramState} (h : replayU F p s = some r)
-    (hF : ∀ x v, F x = some v → F' x = some v) : replayU F' p s = some r := by
-  rw [replayU_congr p s fun x hx ↦ ?_]
-  · exact h
-  · obtain ⟨v, hv⟩ := replayU_answered p s h x hx
-    rw [hv, hF x v hv]
 
 theorem absorb_mono {F' : KeccakState → Option KeccakState} {sp sp' : Sponge} {x : E} {tag : ℕ}
     (h : absorb (m := Option) F sp x tag = some sp') (hF : ∀ y v, F y = some v → F' y = some v) :

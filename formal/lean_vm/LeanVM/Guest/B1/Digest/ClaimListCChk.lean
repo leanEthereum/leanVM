@@ -8,13 +8,14 @@
 module
 
 public import LeanVM.Guest.B1.Digest.ClaimList
-public import LeanVM.Guest.B1.Digest.LoopComplete
 public import LeanVM.Guest.B1.Fwd.Canon
 public import LeanVM.Guest.Data.NameStrings
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«claim_list_digest»
-import LeanVM.Guest.Data.ValNames.«claim_list_chain»
+import LeanVM.Guest.Data.ValNames.claim_list_digest
+import LeanVM.Guest.Data.ValNames.claim_list_chain
 import LeanVM.Guest.StmtsAppend
+public import LeanVM.Guest.B1.Digest.LoopsDefs
+import Mathlib.Logic.Equiv.PartialEquiv
 
 /-!
 # `claim_list_digest`, evaluated
@@ -58,6 +59,46 @@ theorem atomsEqbL_sound : ∀ {xs ys : List Atom}, atomsEqbL xs ys = true → xs
   | x :: xs, y :: ys, h => by
     simp only [atomsEqbL, Bool.and_eq_true] at h
     rw [atomEqb_sound h.1, atomsEqbL_sound h.2]
+
+theorem atomsEqbL_self : ∀ as : List Atom, atomsEqbL as as = true
+  | [] => rfl
+  | a :: as => by simp only [atomsEqbL, atomEqb_self, atomsEqbL_self as, Bool.and_self]
+
+/-! ## A loop helper's flat head, from its split -/
+
+theorem splitLoopF_cons (s : Stmt) {l : List Stmt} (hl : 2 ≤ l.length) :
+    splitLoopF (s :: l) = if Stmt.flat s then (splitLoopF l).map fun p => (s :: p.1, p.2) else none :=
+  match l, hl with
+  | _ :: _ :: _, _ => rfl
+
+theorem splitLoopF_atoms (c : V) (f : FnId) (args : List V) : ∀ as : List Atom,
+    splitLoopF (as.map Stmt.atom ++ [.callIf c f args, .ret []]) = some (as.map Stmt.atom, c, f, args)
+  | [] => rfl
+  | a :: as => by
+    rw [List.map_cons, List.cons_append, splitLoopF_cons _ (by simp), splitLoopF_atoms c f args as]
+    rfl
+
+theorem atomsIn_map_atom (as : List Atom) : atomsIn (as.map Stmt.atom) = as := by
+  simp [atomsIn, List.filterMap_map]
+
+/-- **A loop helper's flat head is its split's**: once its body splits into atoms and the call
+(`splitLoop`), its flat block is those atoms and its flat shape its shape, so the checks that walk
+the flat block reduce to `loopShape`, which searches the atoms' index (`loopShapeK_eq`). -/
+theorem loopHeadF_eq {fn : Fn} (f : FnId) (c : ℕ) (h : (splitLoop fn.body).isSome = true) :
+    (loopShapeF fn f && (chk c fn.body).isSome && (loopPre fn).all isAtomS &&
+      atomsEqbL (atomsIn (loopPre fn)) (loopAtoms fn)) = (loopShape fn f && (chk c fn.body).isSome) := by
+  obtain ⟨⟨as, x, g, args⟩, hs⟩ := Option.isSome_iff_exists.mp h
+  have hF : splitLoopF fn.body = some (as.map Stmt.atom, x, g, args) := by
+    rw [splitLoop_eq hs, splitLoopF_atoms]
+  have hpre : loopPre fn = as.map Stmt.atom := by rw [loopPre, hF]; rfl
+  have hA : loopAtoms fn = as := by rw [loopAtoms, hs]; rfl
+  have hshape : loopShapeF fn f = loopShape fn f := by
+    unfold loopShapeF loopShape
+    rw [hF, hs]
+    simp only [atomsIn_map_atom]
+    rcases addOf as x with _ | ⟨p, q⟩ <;> dsimp only <;> congr
+  have hall : (as.map Stmt.atom).all isAtomS = true := by simp [isAtomS]
+  rw [hshape, hpre, hA, atomsIn_map_atom, hall, atomsEqbL_self, Bool.and_true, Bool.and_true]
 
 /-- Hints defining the values `.n c`, …, `.n (m - 1)`. -/
 def fillH (c m : ℕ) : List Stmt := (List.range (m - c)).map fun i => .atom (.hint (.alloc (.n (c + i)) 0))
@@ -134,26 +175,21 @@ noncomputable def chainOk : Bool :=
     | .hint (.allocDyn d _) => decide (d = .n (val% «claim_list_chain» "chain"))
     | _ => false)
 
-set_option maxRecDepth 100000 in
 theorem clbr_ok : clBrOk = true := by decide +kernel
 
-set_option maxRecDepth 100000 in
 theorem chain_ok : chainOk = true := by
   simp only [chainOk, Digest.decide_mem_eq]
   decide +kernel
 
-set_option maxRecDepth 100000 in
 theorem grpc_ok : grpcOk (coreProgram.getD idx% «claim_list_chain_loop1» default)
     fn_idx% «claim_list_chain_loop1» 17 18 86 17 = true := by
   simp only [grpcOk, decide_not, Digest.decide_mem_eq]
   decide +kernel
 
-set_option maxRecDepth 100000 in
 theorem clc_lo : ∀ k < 9, clcOk k (coreProgram.getD (idx% «claim_list_last__L0» + k) default) =
     true := by
   decide +kernel
 
-set_option maxRecDepth 100000 in
 theorem clc_hi : ∀ k < 8, clcOk (9 + k) (coreProgram.getD (idx% «claim_list_last__L9» + k) default)
     = true := by
   decide +kernel

@@ -8,16 +8,26 @@
 module
 
 public import LeanVM.Guest.B1.Tables.VtC.AMain
-public import LeanVM.Guest.B1.Tables.Kids.Families
-public import LeanVM.Guest.B1.Tables.Kids.BlockSelTab
-public import LeanVM.Guest.B1.Tables.Kids.Shared
-public import LeanVM.Guest.B1.Tables.Kids.EqChain
-public import LeanVM.Guest.B1.Tables.Kids.Loop10
-public import LeanVM.Guest.B1.Eq.EqPrefixRevIn
+import LeanVM.Guest.B1.Tables.Kids.Families
+import LeanVM.Guest.B1.Tables.Kids.BlockSelTab
+import LeanVM.Guest.B1.Tables.Kids.Shared
+import LeanVM.Guest.B1.Tables.Kids.Loop10
 public import LeanVM.Guest.Data.NameStrings
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«verify_tables»
+import LeanVM.Guest.Data.ValNames.verify_tables
 import LeanVM.Guest.StmtsAppend
+import LeanVM.Guest.B1.Tables.Kids.Walk
+import LeanVM.Guest.B1.Eq.EqPrefix
+import LeanVM.Guest.Data.ValNames.eq_prefix_chain
+public import LeanVM.Guest.B1.Eq.EqPrefixRev
+import LeanVM.Guest.Data.ValNames.eq_prefix_chain_rev
+public import LeanVM.Guest.B1.Tables.Kids.Direct
+public import LeanVM.Guest.B1.Tables.FlatAt
+public import LeanVM.Guest.B1.Selectors.BlockSelectorTab
+import LeanVM.Guest.B1.Tables.VtC.BStack
+import LeanVM.Guest.B1.Selectors.BlockSelectorTabComplete
+import LeanVM.Guest.B1.Tables.Vt.SelsAll
+import LeanVM.Parameters.Generator
 
 /-!
 # The calls, placed
@@ -36,6 +46,158 @@ are `g^u`, `u` a nibble (`offDigits_reads`, `btk_digit`). `vt_relIn_complete`: u
 `vt_rel_complete`'s hypotheses, every statement holds by `coreProgram.RelIn` on `RegionL` of the
 caller's and the own buffers.
 -/
+
+/-!
+# `eq_prefix_chain_rev`, loading from a region
+
+`eq_prefix_run_rev_relIn`: `eq_prefix_run_rev__L{n}` (`n ≤ 32`, `[chain, out, src, b1]`) loads the
+chain's `n + 1` words and `out`'s, `src`'s and `b1`'s `n` (`dloadCheck`, the kernel).
+`eq_prefix_chain_rev_relIn`: on `count_g = g^n` it dispatches to it and loads nothing itself.
+-/
+
+namespace LeanVM.Guest.B1.Tables
+
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
+open LeanVM.Protocol.Verifier (gen)
+
+@[expose] public section
+
+theorem eprr_dload : ∀ n < 33, dloadCheck (eqPrefixRunRevNames.getD n 0) [n + 1, n, n, n] = true := by
+  decide +kernel
+
+section
+variable {rd : Reader} {R : ℕ → Prop}
+
+theorem eq_prefix_run_rev_relIn {n : ℕ} (hn : n ≤ 32) {chain out src b1 : E} {rets : List E}
+    (hc : PtrIn R chain (n + 1)) (ho : PtrIn R out n) (hs : PtrIn R src n) (hb : PtrIn R b1 n)
+    (h : coreProgram.Rel rd (eqPrefixRunRevNames.getD n 0) [chain, out, src, b1] rets) :
+    coreProgram.RelIn rd R (eqPrefixRunRevNames.getD n 0) [chain, out, src, b1] rets :=
+  relIn_of_dload (eprr_dload n (by omega)) (fun p hp ↦ by
+    simp only [List.length_cons, List.length_nil] at hp
+    interval_cases p
+    · exact fun _ ↦ hc
+    · exact fun _ ↦ ho
+    · exact fun _ ↦ hs
+    · exact fun _ ↦ hb) h
+
+end
+
+/-- `eq_prefix_chain_rev`'s statements before its `ret`. -/
+def epcrPre : List Stmt :=
+  [.atom (.const (.n (val% «eq_prefix_chain_rev» "s0#0")) (word (2 ^ 32) 0)),
+    .atom (.rangeCheck (.n (val% «eq_prefix_chain_rev» "count_g")) (.n (val% «eq_prefix_chain_rev» "s0#1")) (.n (val% «eq_prefix_chain_rev» "s0#2")) (.n (val% «eq_prefix_chain_rev» "s0#3")) (.n (val% «eq_prefix_chain_rev» "s0#0"))),
+    .dispatch (.n (val% «eq_prefix_chain_rev» "count_g")) eqPrefixRunRevNames [.n (val% «eq_prefix_chain_rev» "chain"), .n (val% «eq_prefix_chain_rev» "out"), .n (val% «eq_prefix_chain_rev» "src"), .n (val% «eq_prefix_chain_rev» "b1")] [.n (val% «eq_prefix_chain_rev» "done")]]
+
+theorem epcr_body : Fn.body fn% «eq_prefix_chain_rev» = epcrPre ⧺ [.ret []] := by
+  rw [B1.eq_prefix_chain_rev_body]; rfl
+
+theorem epcr_flat : epcrPre.all Stmt.flat = true := by decide +kernel
+
+/-- **`eq_prefix_chain_rev` loads from `R`.** -/
+theorem eq_prefix_chain_rev_relIn {rd : Reader} {R : ℕ → Prop} {chain out src b1 : E} {n : ℕ}
+    (hn : n ≤ 32) {rets : List E} (hc : PtrIn R chain (n + 1)) (ho : PtrIn R out n)
+    (hs : PtrIn R src n) (hb : PtrIn R b1 n)
+    (h : coreProgram.Rel rd fn_idx% «eq_prefix_chain_rev» [chain, out, src, b1, gen ^ n] rets) :
+    coreProgram.RelIn rd R fn_idx% «eq_prefix_chain_rev» [chain, out, src, b1, gen ^ n] rets := by
+  refine relIn_of_flatRel B1.find_eq_prefix_chain_rev epcr_body epcr_flat h fun σ hpar hh ↦ ?_
+  rw [show Fn.params fn% «eq_prefix_chain_rev» = [.n (val% «eq_prefix_chain_rev» "chain"), .n (val% «eq_prefix_chain_rev» "out"), .n (val% «eq_prefix_chain_rev» "src"), .n (val% «eq_prefix_chain_rev» "b1"), .n (val% «eq_prefix_chain_rev» "count_g")] from rfl] at hpar
+  simp only [List.map_cons, List.map_nil, List.cons.injEq, and_true] at hpar
+  obtain ⟨p0, p1, p2, p3, p4⟩ := hpar
+  rw [epcr_body] at hh
+  simp only [epcrPre, List.cons_append, List.nil_append, Stmt.HoldsList, Stmt.Holds, Atom.Holds,
+    List.map_cons, List.map_nil] at hh
+  obtain ⟨-, -, ⟨j, hj, hx, hcall⟩, -⟩ := hh
+  have hlen : eqPrefixRunRevNames.length = 33 := rfl
+  have hjn : j = n := by
+    rw [p4, gen_pow_eq_ofK] at hx
+    exact gpow_injOn (by simp only [Set.mem_Iio]; omega) (by simp only [Set.mem_Iio]; omega)
+      (ofK_injective hx).symm
+  subst hjn
+  refine ⟨fun s hs ↦ ?_, by simp [epcrPre, Stmt.loadS], fun c hc' ht ↦ ?_⟩
+  · simp only [epcrPre, List.mem_cons, List.not_mem_nil, or_false] at hs
+    rcases hs with rfl | rfl | rfl
+    · trivial
+    · trivial
+    · exact ⟨j, hj, by omega, hx⟩
+  · simp only [epcrPre, Stmt.callSF, List.filterMap_cons, List.filterMap_nil, Main.Stmt.callS,
+      List.map_cons, List.map_nil, List.mem_singleton] at hc'
+    subst hc'
+    have hlog : logG (σ (.n (val% «eq_prefix_chain_rev» "count_g"))) = j := by rw [hx]; exact logG_spec (by omega)
+    simp only [Main.mkCall, hlog, List.map_cons, List.map_nil, p0, p1, p2, p3]
+    have hname : eqPrefixRunRevNames[j] = eqPrefixRunRevNames.getD j 0 := by
+      rw [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hj, Option.getD_some]
+    rw [hname] at hcall
+    simp only [p0, p1, p2, p3] at hcall
+    exact eq_prefix_run_rev_relIn (by omega) hc ho hs hb hcall
+
+end
+end LeanVM.Guest.B1.Tables
+
+/-!
+# `eq_prefix_chain`, loading from a region
+
+`eq_prefix_chain_relIn`: on `count_g = g^n`, `n ≤ 40`, it dispatches to `eq_prefix_run__L{n}`,
+which loads from `R` when the chain's `n + 1` words and `a`'s and `b1`'s `n` lie in `R`
+(`eq_prefix_run_relIn`); it loads nothing itself.
+-/
+
+namespace LeanVM.Guest.B1.Tables
+
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
+open LeanVM.Protocol.Verifier (gen)
+
+@[expose] public section
+
+/-- `eq_prefix_chain`'s statements before its `ret`. -/
+def epcPre : List Stmt :=
+  [.atom (.const (.n (val% «eq_prefix_chain» "s0#0")) (word (2 ^ 40) 0)),
+    .atom (.rangeCheck (.n (val% «eq_prefix_chain» "count_g")) (.n (val% «eq_prefix_chain» "s0#1")) (.n (val% «eq_prefix_chain» "s0#2")) (.n (val% «eq_prefix_chain» "s0#3")) (.n (val% «eq_prefix_chain» "s0#0"))),
+    .dispatch (.n (val% «eq_prefix_chain» "count_g")) eqPrefixRunNames [.n (val% «eq_prefix_chain» "chain"), .n (val% «eq_prefix_chain» "seed"), .n (val% «eq_prefix_chain» "a"), .n (val% «eq_prefix_chain» "b1")] [.n (val% «eq_prefix_chain» "done")]]
+
+theorem epc_body : Fn.body fn% «eq_prefix_chain» = epcPre ⧺ [.ret []] := by
+  rw [B1.eq_prefix_chain_body]; rfl
+
+theorem epc_flat : epcPre.all Stmt.flat = true := by decide +kernel
+
+/-- **`eq_prefix_chain` loads from `R`.** -/
+theorem eq_prefix_chain_relIn {rd : Reader} {R : ℕ → Prop} {chain seed a b1 : E} {n : ℕ}
+    (hn : n ≤ 40) {rets : List E} (hc : PtrIn R chain (n + 1)) (ha : PtrIn R a n)
+    (hb : PtrIn R b1 n)
+    (h : coreProgram.Rel rd fn_idx% «eq_prefix_chain» [chain, seed, a, b1, gen ^ n] rets) :
+    coreProgram.RelIn rd R fn_idx% «eq_prefix_chain» [chain, seed, a, b1, gen ^ n] rets := by
+  refine relIn_of_flatRel B1.find_eq_prefix_chain epc_body epc_flat h fun σ hpar hh ↦ ?_
+  rw [show Fn.params fn% «eq_prefix_chain» = [.n (val% «eq_prefix_chain» "chain"), .n (val% «eq_prefix_chain» "seed"), .n (val% «eq_prefix_chain» "a"), .n (val% «eq_prefix_chain» "b1"), .n (val% «eq_prefix_chain» "count_g")] from rfl] at hpar
+  simp only [List.map_cons, List.map_nil, List.cons.injEq, and_true] at hpar
+  obtain ⟨p0, p1, p2, p3, p4⟩ := hpar
+  rw [epc_body] at hh
+  simp only [epcPre, List.cons_append, List.nil_append, Stmt.HoldsList, Stmt.Holds, Atom.Holds,
+    List.map_cons, List.map_nil] at hh
+  obtain ⟨-, -, ⟨j, hj, hx, hcall⟩, -⟩ := hh
+  have hlen : eqPrefixRunNames.length = 41 := rfl
+  have hjn : j = n := by
+    rw [p4, gen_pow_eq_ofK] at hx
+    exact gpow_injOn (by simp only [Set.mem_Iio]; omega) (by simp only [Set.mem_Iio]; omega)
+      (ofK_injective hx).symm
+  subst hjn
+  refine ⟨fun s hs ↦ ?_, by simp [epcPre, Stmt.loadS], fun c hc ht ↦ ?_⟩
+  · simp only [epcPre, List.mem_cons, List.not_mem_nil, or_false] at hs
+    rcases hs with rfl | rfl | rfl
+    · trivial
+    · trivial
+    · exact ⟨j, hj, by omega, hx⟩
+  · simp only [epcPre, Stmt.callSF, List.filterMap_cons, List.filterMap_nil, Main.Stmt.callS,
+      List.map_cons, List.map_nil, List.mem_singleton] at hc
+    subst hc
+    have hlog : logG (σ (.n (val% «eq_prefix_chain» "count_g"))) = j := by rw [hx]; exact logG_spec (by omega)
+    simp only [Main.mkCall, hlog, List.map_cons, List.map_nil, p0, p1, p2, p3]
+    have hname : eqPrefixRunNames[j] = eqPrefixRunNames.getD j 0 := by
+      rw [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hj, Option.getD_some]
+    rw [hname] at hcall
+    simp only [p0, p1, p2, p3] at hcall
+    exact eq_prefix_run_relIn (by omega) hc ha hb hcall
+
+end
+end LeanVM.Guest.B1.Tables
 
 namespace LeanVM.Guest.B1.Tables
 
@@ -140,7 +302,6 @@ def vtCalls : List Stmt :=
     (List.range 45).map (fun i ↦ selCall (vtCountSel.getD i default)) ⧺
     [otrCall 0, otrCall 1, otrCall 2, loopCall, epcCall]
 
-set_option maxRecDepth 100000 in
 /-- **The calls, by the kernel**: the statements that are not plain. -/
 theorem vt_calls : stmtsEqb (vtPre.filter fun s ↦ !plainStB s) vtCalls = true := by
   decide +kernel
@@ -149,7 +310,6 @@ theorem vt_call_mem {s : Stmt} (hs : s ∈ vtPre) (hp : plainStB s = false) : s 
   rw [← stmtsEqb_sound vt_calls]
   exact List.mem_filter.mpr ⟨hs, by simp [hp]⟩
 
-set_option maxRecDepth 100000 in
 /-- The shared tables' pointers: `zeta`, `zeta1` and the exponent table at `g^τ`. -/
 theorem vt_sh_muls : ∀ t < 6, stmtsEqb [.atom (.mul (.n (vtShZ t)) (.n (val% «verify_tables» "zeta")) (.n ((val% «verify_tables» "kb[2]") + t))),
     .atom (.mul (.n (vtShZ t + 1)) (.n (val% «verify_tables» "zeta1")) (.n ((val% «verify_tables» "kb[2]") + t))),
@@ -157,7 +317,6 @@ theorem vt_sh_muls : ∀ t < 6, stmtsEqb [.atom (.mul (.n (vtShZ t)) (.n (val% �
     ((vtPre.drop (vtShC t)).take 3) = true := by
   simp only [vtPre_drop]; decide +kernel
 
-set_option maxRecDepth 100000 in
 /-- A framework block's pointers. -/
 theorem vt_fw_muls : ∀ b < 3, stmtsEqb (vtFwSelT (vtFwW b) b ([val% «verify_tables» "kb[0]", val% «verify_tables» "kb[1]", val% «verify_tables» "kappa_g@2"].getD b 0)
     ([none, some (val% «verify_tables» "eq_hi@1"), some (val% «verify_tables» "selector_sum@1")].getD b none))
@@ -166,7 +325,6 @@ theorem vt_fw_muls : ∀ b < 3, stmtsEqb (vtFwSelT (vtFwW b) b ([val% «verify_t
     = true := by
   simp only [vtPre_drop]; decide +kernel
 
-set_option maxRecDepth 100000 in
 theorem vt_sel_shapes : (∀ i < 51, (vtPushSel.getD i default).2.2.2.1 < 6 ∧
       val% «verify_tables» "block_index_mle" < (vtPushSel.getD i default).2.2.1) ∧
     ∀ i < 45, (vtCountSel.getD i default).2.2.2.1 < 6 ∧

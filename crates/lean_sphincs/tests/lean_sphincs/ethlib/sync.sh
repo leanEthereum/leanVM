@@ -4,8 +4,7 @@
 #     crates/lean_sphincs/tests/lean_sphincs/ethlib/sync.sh <ethlib-commit>
 #
 # Replaces this directory's vectors with EthLib's `tests/cryptography/sphincs/` at that commit,
-# checks every case against EthLib's SHA256SUMS, and records the commit. leanXMSS and
-# leanSPHINCS are vendored from the same commit: run both crates' scripts with it.
+# checks every case against EthLib's SHA256SUMS, and records the commit.
 set -euo pipefail
 
 commit=${1:?usage: sync.sh <ethlib-commit>}

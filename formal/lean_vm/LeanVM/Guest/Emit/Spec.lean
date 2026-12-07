@@ -10,10 +10,7 @@ module
 
 public import LeanVM.Guest.Emit.Check
 public import LeanVM.Guest.Glob
-public import LeanVM.Guest.SoundBase
 public import LeanVM.Guest.Local.Base
-public import LeanVM.Guest.B2C.CplOk
-public import LeanVM.Guest.B2C.ShareOk
 public import LeanVM.Guest.CheckStatic
 
 /-!

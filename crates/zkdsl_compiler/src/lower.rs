@@ -94,6 +94,9 @@ impl Abi {
 /// that folds an exponent into `β` measures it against this.
 const FOLD_MAX: u128 = 1 << 16;
 
+/// Cap on an `unroll`'s copies, far above the guest's.
+const MAX_UNROLL_COPIES: u32 = 1 << 20;
+
 /// The two pure operations worth interning. Both are commutative, so operands
 /// are stored sorted.
 #[derive(Clone, Copy, PartialEq, Eq, Hash)]
@@ -1445,6 +1448,12 @@ impl FnLower<'_> {
                 if lo > hi {
                     self.fail(format!("unroll(a, b) needs a <= b, got ({lo}, {hi})"))
                 };
+                if hi - lo > MAX_UNROLL_COPIES {
+                    self.fail(format!(
+                        "unroll expands to at most {MAX_UNROLL_COPIES} copies, got {}",
+                        hi - lo
+                    ))
+                }
                 let stmts: Vec<Stmt> = (lo..hi)
                     .flat_map(|j| subst_stmts(body, var, &Expr::Lit(j as u128)))
                     .collect();

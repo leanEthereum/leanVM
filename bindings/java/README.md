@@ -8,7 +8,7 @@ Maven Central, `io.github.crate-crypto:lean-pq`, JDK 25. Gradle (Kotlin DSL):
 
 <!-- x-release-please-start-version -->
 ```kotlin
-implementation("io.github.crate-crypto:lean-pq:0.19.2")
+implementation("io.github.crate-crypto:lean-pq:0.22.0")
 ```
 <!-- x-release-please-end -->
 
@@ -19,7 +19,7 @@ Maven:
 <dependency>
   <groupId>io.github.crate-crypto</groupId>
   <artifactId>lean-pq</artifactId>
-  <version>0.19.2</version>
+  <version>0.22.0</version>
 </dependency>
 ```
 <!-- x-release-please-end -->
@@ -33,7 +33,8 @@ Maven:
 ```java
 import org.ethereum.leanpq.*;
 
-try (XmssSecretKey xmss = XmssSecretKey.fromSeed(seed32);
+// A testnet key: XmssSecretKey.fromSeed(seed) is the specification's.
+try (XmssSecretKey xmss = XmssSecretKey.fromSeedPruned(seed32, 0, 1023);
      SphincsSecretKey sphincs = SphincsSecretKey.fromSeed(otherSeed32)) {
     byte[] xmssSig = xmss.sign(message32, 7); // at leaf index 7
     boolean xmssValid = LeanPq.xmssVerify(xmss.publicKey(), message32, xmssSig);
@@ -43,12 +44,14 @@ try (XmssSecretKey xmss = XmssSecretKey.fromSeed(seed32);
 }
 ```
 
-- Public keys and messages are 32 bytes; signatures are 2404 (leanXMSS) or 7740 (leanSPHINCS) bytes.
+- Public keys and messages are 32 bytes; signatures are 1556 (leanXMSS) or 7740 (leanSPHINCS) bytes.
 - `XmssSecretKey`, `SphincsSecretKey`, `VrfKey` and `Aggregate` are `AutoCloseable`: use try-with-resources.
-- leanXMSS is stateful: a key has `2^32` leaf indices, and must never sign two messages at the same one. Persist a high-water leaf index next to the key and advance it before publishing a signature. `prepare(leafIndex)` builds a leaf's signing state ahead of time, and `setBottomTreeCacheSize(size)` sets how many recently used bottom trees the key keeps, 8 by default.
+- leanXMSS is stateful: a key has `2^32` leaf indices, and must never sign two messages at the same one. Persist a high-water leaf index next to the key and advance it before publishing a signature.
+- Building a leanXMSS key (`generate`, `fromSeed`, `fromBytes`) hashes all `2^32` one-time keys, which takes hours on one core: build it once and keep its cache (below). The build runs on one thread and can be neither interrupted nor resumed; building the cache in parts, on several threads and with checkpoints, is a coming addition.
+- `XmssSecretKey.fromSeedPruned(seed, first, last)` builds a key over the leaf indices `first` to `last` only, both included, for testnets and custom setups as in the example: its public key is not the specification's, so keep the range with the seed. An empty range and a leaf index outside the range throw `LeanPqException`.
 - leanSPHINCS is stateless and deterministic; a key signs at most `2^30` messages.
-- `toBytes()` is the key's 32-byte seed, which is secret; `fromBytes` restores the key.
-- `cacheToBytes()` returns the key's trees, which are not secret; `XmssSecretKey.fromCacheBytes(seed, publicKey, cache)` loads the key from them instead of rebuilding them, checking them against the public key.
+- `toBytes()` is the key's 32-byte seed, which is secret, so `fromBytes` rebuilds the specification's key. Restore a pruned leanXMSS key with `fromSeedPruned` and its range, or from its cache.
+- `cacheToBytes()` returns a leanXMSS key's cache, which is not secret: its range and the lowest level of its tree the key stores (64 MiB for the specification's key). `XmssSecretKey.fromCacheBytes(seed, publicKey, cache)` loads the key, pruned or not, from it instead of building the tree again, checking it against the public key.
 
 ## VRF
 
@@ -72,7 +75,7 @@ A key is a 32-byte seed. `VrfKey.fromSeed(seed)` builds the `pq` specification's
 import java.util.List;
 import org.ethereum.leanpq.*;
 
-try (XmssSecretKey xmss = XmssSecretKey.fromSeed(seed32);
+try (XmssSecretKey xmss = XmssSecretKey.fromSeedPruned(seed32, 0, 1023);
      SphincsSecretKey sphincs = SphincsSecretKey.fromSeed(otherSeed32);
      Aggregate leaf = LeanPq.aggregate(
          List.of(),

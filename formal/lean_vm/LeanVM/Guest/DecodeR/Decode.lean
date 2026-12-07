@@ -3,6 +3,8 @@ module
 public import LeanVM.Guest.DecodeR.Tables
 public import LeanVM.Guest.Fast.Decode
 public import LeanVM.Guest.Fast.PreTest
+import LeanVM.Protocol.Extraction.Run
+import LeanVM.Guest.Bytecode
 
 /-!
 # The fast decoder
@@ -164,7 +166,8 @@ noncomputable def decodeR (d : Dict) (dl₀ : K → Option ℕ) (prog : LeanIsaP
   let d := replayR dl₀ prog L genPows S (tablesR d κ prog) Registers.initial
   let rd := rdR d L
   let σ := End.mainValWith rd
-  ⟨B1.Main.decIv σ, B1.Main.decStmt σ rd, decWitN σ rd (framesR d L) (cursorLenWith (dlR d dl₀))⟩
+  ⟨B1.Main.decIv σ, B1.Main.decStmt σ rd,
+    decWitN (bytecodeWords prog) σ rd (framesR d L) (cursorLenWith (dlR d dl₀))⟩
 
 /-! ## The precondition is `preTestWith` -/
 
@@ -467,12 +470,21 @@ end Valid
 
 /-! ## The fast decoder is the decoder -/
 
-/-- **On a valid execution of the guest, the fast decoder is `End.decode`**, for any fallback
-logarithm and any dictionary whose two tables are empty. -/
-theorem decodeR_eq {d : Dict} (hl : Fresh d tagLanes) (he : Fresh d tagEntries)
+/-- **The replay's dictionary gives the run's frames**: on a valid execution of the guest, after
+the replay the lane table holds the powers of `g`, and the frame map off the entry map is the
+replayed one (`frameVFastN`). -/
+theorem framesR_replay {d : Dict} (hl : Fresh d tagLanes) (he : Fresh d tagEntries)
     {dl₀ : K → Option ℕ} (hdl : DiscreteLogSpec dl₀) {input : PublicInput}
     {t : Execution guestProgram} (hv : ValidExecution guestProgram input t) :
-    decodeR d dl₀ guestProgram t.memory t.stepCount = End.decode t.memory := by
+    PowsOK (replayR dl₀ guestProgram t.memory genPows t.stepCount
+        (tablesR d t.logMemorySize guestProgram) Registers.initial) tagLanes
+        (2 ^ max t.logMemorySize guestProgram.logSize) ∧
+      framesR (replayR dl₀ guestProgram t.memory genPows t.stepCount
+          (tablesR d t.logMemorySize guestProgram) Registers.initial) t.memory =
+        frameVFastN (preTest (readTable (powTable t.logMemorySize) t.memory))
+          (statesTable (powTable t.logMemorySize) (powTable guestProgram.logSize) guestProgram
+            t.memory replayFuel ⟨addressOfIndex 0, 1⟩)
+          (readTable (powTable t.logMemorySize) t.memory) := by
   have hκ30 : t.logMemorySize ≤ 30 := hv.1.2.1
   have hℓ : guestProgram.logSize = 19 := guest_logSize
   have hN : 2 ^ max t.logMemorySize guestProgram.logSize ≤ 2 ^ 64 - 1 :=
@@ -490,23 +502,36 @@ theorem decodeR_eq {d : Dict} (hl : Fresh d tagLanes) (he : Fresh d tagEntries)
   have hdF := hd ▸ (tables_replayR dl₀ _ _ _ _ _ h0 hc0).1
   have hrd := rdR_eq hdF hN hκN t.memory
   have hκ64 : t.logMemorySize < 64 := by omega
-  have hframes : framesR d' t.memory =
-      frameVFastN (preTest (readTable (powTable t.logMemorySize) t.memory))
-        (statesTable (powTable t.logMemorySize) (powTable guestProgram.logSize) guestProgram
-          t.memory replayFuel ⟨addressOfIndex 0, 1⟩)
-        (readTable (powTable t.logMemorySize) t.memory) := by
-    funext j args rets
-    have hk := keyOk_callKey ((canonIndex_lt j).trans nFns_lt) args rets
-    have hre := emGet_replayR hN h34 hdl hκN hpN hk t.stepCount h0 hc0 hv.2
-      (steps_lt_replayFuel hv.2).le
-    rw [hd, he0, Option.none_or] at hre
-    rw [readTable_powTable hκ64, statesTable_eq hκ64, show (⟨addressOfIndex 0, 1⟩ : Registers K) =
-      Registers.initial from congrArg (Registers.mk · 1) (pow_zero _)]
-    unfold framesR frameVFastN entryTable
-    rw [hrd, hre, get?_entryTable_foldl, SortedMap.get?_empty, Option.none_or]
-    generalize List.findSome? _ _ = o
-    cases o <;> rfl
-  rw [Fast.decode_eq_numbered (dlR_spec hdF hN hdl), decodeR, hd]
+  refine ⟨hdF, ?_⟩
+  funext j args rets
+  have hk := keyOk_callKey ((canonIndex_lt j).trans nFns_lt) args rets
+  have hre := emGet_replayR hN h34 hdl hκN hpN hk t.stepCount h0 hc0 hv.2
+    (steps_lt_replayFuel hv.2).le
+  rw [hd, he0, Option.none_or] at hre
+  rw [readTable_powTable hκ64, statesTable_eq hκ64, show (⟨addressOfIndex 0, 1⟩ : Registers K) =
+    Registers.initial from congrArg (Registers.mk · 1) (pow_zero _)]
+  unfold framesR frameVFastN entryTable
+  rw [hrd, hre, get?_entryTable_foldl, SortedMap.get?_empty, Option.none_or]
+  generalize List.findSome? _ _ = o
+  cases o <;> rfl
+
+/-- **On a valid execution of the guest, the fast decoder is `End.decode`**, for any fallback
+logarithm and any dictionary whose two tables are empty. -/
+theorem decodeR_eq {d : Dict} (hl : Fresh d tagLanes) (he : Fresh d tagEntries)
+    {dl₀ : K → Option ℕ} (hdl : DiscreteLogSpec dl₀) {input : PublicInput}
+    {t : Execution guestProgram} (hv : ValidExecution guestProgram input t) :
+    decodeR d dl₀ guestProgram t.memory t.stepCount = End.decode t.memory := by
+  have hκ30 : t.logMemorySize ≤ 30 := hv.1.2.1
+  have hℓ : guestProgram.logSize = 19 := guest_logSize
+  have hN : 2 ^ max t.logMemorySize guestProgram.logSize ≤ 2 ^ 64 - 1 :=
+    (Nat.pow_le_pow_right (by omega) (show max t.logMemorySize guestProgram.logSize ≤ 63 by
+      omega)).trans (by norm_num)
+  have hκN : 2 ^ t.logMemorySize ≤ 2 ^ max t.logMemorySize guestProgram.logSize :=
+    Nat.pow_le_pow_right (by omega) (le_max_left _ _)
+  obtain ⟨hdF, hframes⟩ := framesR_replay hl he hdl hv
+  have hrd := rdR_eq hdF hN hκN t.memory
+  have hκ64 : t.logMemorySize < 64 := by omega
+  rw [Fast.decode_eq_numbered (dlR_spec hdF hN hdl), decodeR]
   simp only [hframes, hrd, readTable_powTable hκ64]
 
 end

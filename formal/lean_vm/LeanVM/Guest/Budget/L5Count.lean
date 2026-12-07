@@ -11,12 +11,14 @@ module
 public import LeanVM.Guest.CoreRef
 public import LeanVM.Guest.Budget.VsCount
 public import LeanVM.Guest.Budget.Chain
-public import LeanVM.Guest.Budget.Static
-public import LeanVM.Guest.B1.Main.MainHonestBudget
+import LeanVM.Guest.Budget.Static
+public import LeanVM.Guest.B1.Main.MainHonestBudgetB
 public import LeanVM.Guest.Budget.Instrs
-public import LeanVM.Guest.Count.VsMax
-public import LeanVM.Guest.AcceptableChild
+import LeanVM.Guest.Count.VsMax
 public import LeanVM.Guest.Data.NameStrings
+public import LeanVM.Guest.B1.KeccakGkr.VkCW
+import LeanVM.Guest.B1.Main.MainWords
+import Clean.Circuit.Explicit
 
 /-!
 # The children loop's instructions

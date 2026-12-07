@@ -10,11 +10,12 @@
 module
 
 public import LeanVM.Guest.CoreMode.Fam.RefDefs
-public import LeanVM.Guest.ExecDecodable
 public import LeanVM.Guest.Mode.ResRef
 public import LeanVM.Guest.CoreMode.Route
 import all LeanVM.Guest.Data.Functions
 import all Statement.Data.AdviceHints
+public import LeanVM.Guest.Mode.InvCert
+import Clean.Circuit.Basic
 
 namespace LeanVM.Guest.EndExec
 
@@ -103,7 +104,8 @@ structure ModeCerts (Ks : List Mode.Cert) (Km : Mode.Cert) (E0 : Mode.Env) : Pro
   fn : ∀ K ∈ Ks, ∃ f ∈ Data.functions, K.code = f.code ∧ K.F.entry = f.entryPc ∧
     K.code.all offSmall = true
   spec : ∃ (tab : List CoreMode.HcEnt) (T : List CoreMode.CFun), (∀ Cf ∈ T, CoreMode.CfOk Cf) ∧
-    (∀ K ∈ Ks, FnSpec tab T K) ∧ CoreMode.hcNone tab Km.F.entry = true
+    (∀ K ∈ Ks, FnSpec tab E0 T K) ∧ CoreMode.hcNone tab Km.F.entry = true ∧
+    ∀ Cf ∈ T, Cf.frame.entry = Km.F.entry → Cf.sm Cf.fn.id = none
   ne : ∀ K ∈ Ks, 0 < K.code.length
   uniq : ∀ K ∈ Ks, ∀ K' ∈ Ks, K.F.entry = K'.F.entry → K = K'
   sigs : ∀ K ∈ Ks, ∀ t G, K.E.sigs.get t = some G →

@@ -30,6 +30,18 @@ namespace LeanVM.CostMachine
 /-- A number's 64-bit limbs, at least one. -/
 def limbs (n : ℕ) : ℕ := n.log2 / 64 + 1
 
+/-- The loop of `carryless`: `out` plus `a·x^i` for each set bit `i` of `b`, `a` shifted and `b`
+consumed a bit a step, at most `fuel` steps. -/
+def carrylessAux : (fuel a b out : ℕ) → ℕ
+  | 0, _, _, out => out
+  | fuel + 1, a, b, out =>
+    if b = 0 then out
+    else carrylessAux fuel (a <<< 1) (b >>> 1) (if b % 2 = 1 then out ^^^ a else out)
+
+/-- `carryless a b`: the product of two binary polynomials, bit `i` of a number the coefficient of
+`x^i`. -/
+def carryless (a b : ℕ) : ℕ := carrylessAux b a b 0
+
 /-- The operations on numbers: `+`, truncated `-`, `·`, `/` (by `0`: `0`), `and`, `xor`, the shifts,
 the carry-less product (as polynomials over `GF(2)`), `<` (`1` or `0`). -/
 inductive Op where
@@ -44,7 +56,7 @@ def Op.eval : Op → ℕ → ℕ → ℕ
   | .xor, a, b => a ^^^ b
   | .shiftLeft, a, b => a <<< b
   | .shiftRight, a, b => a >>> b
-  | .carrylessMultiply, a, b => Protocol.Verifier.carryless a b
+  | .carrylessMultiply, a, b => carryless a b
   | .lessThan, a, b => if a < b then 1 else 0
 
 /-- An operation's price: the most limbs of an operand or its result (for a product, quotient or
@@ -149,6 +161,7 @@ instance : Encode (List α) := ⟨fun l ↦ l.length :: l.flatMap encode⟩
 instance {n : ℕ} : Encode (Fin n → α) := ⟨fun f ↦ (List.ofFn f).flatMap encode⟩
 
 instance {n : ℕ} : Encode (Fin n) := .via (·.val)
+instance : Encode UInt8 := .via (·.toNat)
 instance : Encode UInt64 := .via (·.toNat)
 instance {w : ℕ} : Encode (BitVec w) := .via (·.toNat)
 instance : Encode Bool := .via (·.toNat)
@@ -173,8 +186,6 @@ instance : Encode LeanIsaInstruction where
 instance : Encode PublicInput := .via (·.lanes)
 /-- A program: its log-size, then its instructions (their number depends on the log-size). -/
 instance : Encode Semantics.LeanIsaProgram := ⟨fun p ↦ encode p.logSize ++ encode p.instructions⟩
-instance : Encode Opening := .via fun o ↦ (o.leafIndex, o.leaf, o.path)
-instance : Encode Proof := .via fun π ↦ (π.stream, π.openings)
 instance {program : Semantics.LeanIsaProgram} : Encode (Execution program) :=
   ⟨fun t ↦ encode t.logMemorySize ++ encode t.memory ++ encode t.stepCount⟩
 
@@ -198,7 +209,7 @@ def leanVmKnowledgeExtractorBudget (stackLog permutationQueryCount : ℕ) : ℕ 
   2 ^ 35 + stackLog * 2 ^ (stackLog + 21) + 2 ^ 18 * permutationQueryCount
 
 def announcedStackLog (program : Semantics.LeanIsaProgram) (proof : Protocol.Compile.Proof) : ℕ :=
-  ((Protocol.Verifier.announcedLayoutAndRate (bytecodeWords program) proof.stream).map
+  ((Protocol.Verifier.announcedLayoutAndRate (bytecodeWords program) proof).map
     (·.1.stackLog)).getD 0
 
 end

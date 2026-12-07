@@ -337,9 +337,6 @@ theorem Keeps.grows {st st' : Emit.St} (h : Keeps st st') : Grows st st' :=
 theorem Keeps.trans {a b c : Emit.St} (h₁ : Keeps a b) (h₂ : Keeps b c) : Keeps a c :=
   ⟨h₂.1.trans h₁.1, h₂.2.1.trans h₁.2.1, h₂.2.2.1.trans h₁.2.2.1, h₂.2.2.2.trans h₁.2.2.2⟩
 
-theorem keeps_bad1 (st : Emit.St) : Keeps st (bad1 st) := ⟨rfl, rfl, rfl, rfl⟩
-theorem keeps_wrt (c : ℕ) (st : Emit.St) : Keeps st (wrt c st) := ⟨rfl, rfl, rfl, rfl⟩
-
 theorem keeps_freshW (c : ℕ) (st : Emit.St) : Keeps st (freshW c st) := by
   unfold freshW; cases has c <;> cases bit st.may c <;> exact ⟨rfl, rfl, rfl, rfl⟩
 
@@ -389,6 +386,10 @@ theorem keeps_eff (i : EInstr) (st : Emit.St) : Keeps st (eff i st) := by
   | fail => exact ⟨rfl, rfl, rfl, rfl⟩
 
 theorem keeps_setAvail (c : ℕ) (i : EInstr) (st : Emit.St) : Keeps st (setAvail c i st) := ⟨rfl, rfl, rfl, rfl⟩
+
+/-- Filing an instruction, or not, keeps the output and the offset. -/
+theorem keeps_fileUnless (u : Bool) (c : ℕ) (i : EInstr) (st : Emit.St) : Keeps st (fileUnless u c i st) := by
+  cases u <;> exact ⟨rfl, rfl, rfl, rfl⟩
 
 theorem keeps_fileBnd (c n : ℕ) (st : Emit.St) : Keeps st (fileBnd c n st) := ⟨rfl, rfl, rfl, rfl⟩
 
@@ -448,8 +449,8 @@ theorem grows_need (b : Bool) (w : ℕ) (st : Emit.St) : Grows st (need b w st) 
   · exact grows_push _ _
   · exact Grows.refl _
 
-theorem grows_setConst (c k0 k1 : ℕ) (st : Emit.St) : Grows st (setConst c k0 k1 st) :=
-  (grows_put (.set c (.lit k0 k1)) st).trans (keeps_setAvail c (.set c (.lit k0 k1)) _).grows
+theorem grows_setConst (u : Bool) (c k0 k1 : ℕ) (st : Emit.St) : Grows st (setConst u c k0 k1 st) :=
+  (grows_put (.set c (.lit k0 k1)) st).trans (keeps_fileUnless u c (.set c (.lit k0 k1)) _).grows
 
 /-- A state with the output, offset and obligations of one `st` grows to grows to it. -/
 theorem Grows.congr {st a b : Emit.St} (h : Grows st a) (h1 : b.out = a.out) (h2 : b.pc = a.pc)
@@ -472,7 +473,7 @@ theorem grows_emitFa (X : Emit.Ctx) (src k p : ℕ) (st : Emit.St) : Grows st (e
 
 theorem grows_plumb1 (X : Emit.Ctx) (p : Plumb) (st : Emit.St) : Grows st (plumb1 X p st) := by
   cases p with
-  | const c k0 k1 => exact grows_setConst c k0 k1 st
+  | const c k0 k1 => exact grows_setConst false c k0 k1 st
   | gp c e => exact (grows_put _ _).trans (keeps_setAvail _ _ _).grows
   | selfFp q o =>
     have h := ((keeps_freshW q st).grows.trans (grows_put (.deref q 0 0 .fp) _)).trans
@@ -534,20 +535,14 @@ theorem keeps_destW (loc : Trie ℕ) (d : Core.Dest) (st : Emit.St) : Keeps st (
 theorem keeps_hintW (loc : Trie ℕ) (h : Core.Hint) (st : Emit.St) : Keeps st (hintW loc h st) := by
   cases h <;> first | exact keeps_destW _ _ _ | exact keeps_freshL _ _ | exact keeps_freshW _ _
 
-theorem keeps_cond {st a b : Emit.St} {c : Bool} (ha : Keeps st a) (hb : Keeps st b) :
-    Keeps st (bif c then a else b) := by
-  cases c
-  · exact hb
-  · exact ha
-
 theorem grows_fileFa (p fpc r0 : ℕ) (st : Emit.St) : Grows st (fileFa p fpc r0 st) := by
   unfold fileFa
   split
   · exact grows_need _ _ _
   · exact Keeps.grows ⟨rfl, rfl, rfl, rfl⟩
 
-theorem grows_putArith (d : ℕ) (i : EInstr) (st : Emit.St) : Grows st (putArith d i st) :=
-  grows_cond (grows_put i st) ((grows_put i st).trans (keeps_setAvail d i _).grows)
+theorem grows_putArith (u : Bool) (d : ℕ) (i : EInstr) (st : Emit.St) : Grows st (putArith u d i st) :=
+  grows_cond (grows_put i st) ((grows_put i st).trans (keeps_fileUnless u d i _).grows)
 
 theorem grows_emitAtom (X : Emit.Ctx) (loc : Trie ℕ) (s : Site) (a : Core.Atom) (st : Emit.St) :
     Grows st (emitAtom X loc s a st) := by
@@ -555,17 +550,17 @@ theorem grows_emitAtom (X : Emit.Ctx) (loc : Trie ℕ) (s : Site) (a : Core.Atom
   | const d x =>
     simp only [emitAtom]
     cases Nat.beq s.form 1
-    · exact grows_setConst _ _ _ _
+    · exact grows_setConst _ _ _ _ _
     · exact grows_need _ _ _
   | add d a b =>
     simp only [emitAtom]
     cases Nat.beq s.form 1
-    · exact grows_putArith _ _ _
+    · exact grows_putArith _ _ _ _
     · exact grows_need _ _ _
   | mul d a b =>
     simp only [emitAtom]
     cases Nat.beq s.form 1
-    · exact grows_putArith _ _ _
+    · exact grows_putArith _ _ _ _
     · exact grows_need _ _ _
   | copy d s' =>
     simp only [emitAtom]
@@ -735,7 +730,7 @@ theorem grows_emitS (X : Emit.Ctx) (loc : Trie ℕ) (fs np : ℕ) :
               (match st1.chain with
                 | [jn, fp, one, tJ, xc, nf] =>
                     some (jn, fp, one, tJ,
-                      need (selBase X st1.sc xc arms.length s.sel) 46 (need s.pre.isEmpty 47
+                      need (selChain X st1.sc st1.pc xc arms.length s.sel) 46 (need s.pre.isEmpty 47
                         (need (Nat.beq (cellOf loc x) xc && Nat.beq s.tbl nf) 43 { st1 with chain := [] })))
                 | _ => none)
             else

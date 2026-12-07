@@ -6,10 +6,17 @@
 
 module
 
-public import LeanVM.Guest.B1.Whir.CAtoms
+import LeanVM.Guest.B1.Whir.CAtoms
 public import LeanVM.Guest.B1.Whir.CLow
-public import LeanVM.Guest.B1.Whir.RoundComplete
-public import LeanVM.Guest.B1.Bits.GrindWin
+import LeanVM.Guest.B1.Whir.RoundComplete
+import LeanVM.Guest.B1.Bits.GrindWin
+public import LeanVM.Guest.B1.Whir.CBlk
+public import Mathlib.Tactic.Continuity
+import LeanVM.Guest.B1.Bits.GrindRc
+import LeanVM.Guest.B1.Bits.GrindData
+import LeanVM.Guest.B1.Common.Vc
+import Mathlib.Data.List.GetD
+import Mathlib.Logic.Equiv.PartialEquiv
 
 /-!
 # The fold rounds at fixed values
@@ -32,7 +39,7 @@ open LeanVM.Guest.Value LeanVM.Protocol LeanVM.Protocol.Compile LeanVM.Protocol.
 
 @[expose] public section
 
-variable {M : Reader → Prop} {H : CallRel → Reader → Prop}
+variable {M : Reader → Prop} {H : CallRel → Reader → Prop} {c : OsCfg}
 
 theorem ldT_rename (r : V → V) (s : Stmt) :
     ldT (s.rename r) = (ldT s).map (fun q ↦ (r q.1, r q.2.1, q.2.2)) := by
@@ -159,42 +166,42 @@ def RoundsH (rd : Reader) (fch coefs tabs : E) : ℕ → ℕ → List E → E �
         ((roundRets fs 0 cl (xs.take 5)).getD 6 0) (cur * gen ^ 5) (xs.drop 5)
 
 /-- What a round leaves. -/
-structure RoundOutA (σ σ' : Val) (st st' : OsSt) (xs : List E) : Prop where
+structure RoundOutA (c : OsCfg) (σ σ' : Val) (st st' : OsSt) (xs : List E) : Prop where
   F : st'.F σ' = ⟨(roundRets (st.fsv σ) 0 (σ (.n st.claim)) xs).take 5, []⟩
   claim : σ' (.n st'.claim) = (roundRets (st.fsv σ) 0 (σ (.n st.claim)) xs).getD 6 0
-  ok : st'.Ok σ'
+  ok : st'.Ok c σ'
   cur : st'.cur σ' = st.cur σ * gen ^ 5
   co : st'.co = st.co + 5
   pad : st'.pad = st.pad
   k : st.k ≤ st'.k
 
 theorem osRound_k (cp last : Bool) (i : ℕ) (st : OsSt) (hk : 5 ≤ st.k) :
-    st.k ≤ (osRound cp last i st).2.k := by
+    st.k ≤ (osRound c cp last i st).2.k := by
   unfold osRound osRoundD osRoundC; dsimp only
   cases cp <;> cases last <;> simp only [Bool.false_eq_true, ↓reduceIte] <;> omega
 
 theorem osRound_state (cp last : Bool) (i : ℕ) (st : OsSt) :
-    (osRound cp last i st).2.cb = st.cb ∧ (osRound cp last i st).2.co = st.co + 5 ∧
-      (osRound cp last i st).2.pad = st.pad ∧ (osRound cp last i st).2.mats = st.mats ∧
-      (osRound cp last i st).2.fs.length = 5 := by
+    (osRound c cp last i st).2.cb = st.cb ∧ (osRound c cp last i st).2.co = st.co + 5 ∧
+      (osRound c cp last i st).2.pad = st.pad ∧ (osRound c cp last i st).2.mats = st.mats ∧
+      (osRound c cp last i st).2.fs.length = 5 := by
   unfold osRound; dsimp only; cases last <;> simp
 
 /-- **One round, inline, as a block at fixed values.** -/
 theorem osRound_completeA (rd0 : Reader) (hl0 : LowDef 11 rd0) {cp last : Bool} {i : ℕ} {st : OsSt}
-    (σ : Val) (xs : List E) (hxl : xs.length = 5) (hsf : st.Sf) (hco : st.co + 5 < u128Bound)
-    (hpad : ∃ p, st.pad = some p) (hok : ∀ C rd, HM M H C rd → st.Ok σ)
+    (σ : Val) (xs : List E) (hxl : xs.length = 5) (hsf : st.Sf c) (hco : st.co + 5 < u128Bound)
+    (hpad : ∃ p, st.pad = some p) (hok : ∀ C rd, HM M H C rd → st.Ok c σ)
     (hg : RoundGrinds (st.fsv σ) xs)
-    (hH : ∀ C rd, HM M H C rd → RoundH rd (σ (.n osFch)) (σ (.n osCoefs)) (σ (.n osTabs)) (st.cur σ) i
+    (hH : ∀ C rd, HM M H C rd → RoundH rd (σ (.n (osFch c))) (σ (.n (osCoefs c))) (σ (.n osTabs)) (st.cur σ) i
       (st.fsv σ) xs) (hag0 : ∀ C rd, H C rd → LowAgree rd rd0) :
-    BlkA M H σ st.k (osRound cp last i st).2.k (osRound cp last i st).1
-      (fun σ' ↦ RoundOutA σ σ' st (osRound cp last i st).2 xs ∧ AgreeBelow st.k σ σ') := by
+    BlkA M H σ st.k (osRound c cp last i st).2.k (osRound c cp last i st).1
+      (fun σ' ↦ RoundOutA c σ σ' st (osRound c cp last i st).2 xs ∧ AgreeBelow st.k σ σ') := by
   refine BlkA.of_ne fun ⟨C0, rd1, hH1⟩ ↦ ?_
   obtain ⟨p, hp⟩ := hpad
-  have hpd : st.pad.getD osPadV = p := by rw [hp]; rfl
+  have hpd : st.pad.getD (osPadV c) = p := by rw [hp]; rfl
   have hpb : p + 4 < st.k := hsf.padB p hp
   have hz := (hok C0 rd1 hH1).pad p hp
   obtain ⟨z1, z2, z3, z4⟩ := hz
-  have k33 : 43 ≤ st.k := hsf.k
+  have k33 : osB c + 44 ≤ st.k := hsf.k
   obtain ⟨f0, f1, f2, f3, f4, hf⟩ := fs_five st hsf.fs
   have hfb : ∀ f ∈ st.fs, f < st.k := hsf.below.fs
   rw [hf] at hfb
@@ -402,16 +409,16 @@ theorem osRound_completeA (rd0 : Reader) (hl0 : LowDef 11 rd0) {cp last : Bool} 
     rw [hSq, hG2]
     simp [Keccak.challengeOf_cells, ← rdCell_eq]
   have A7 := BlkA.seq (M := M) (H := H) (show k ≤ C + 13 by omega) (show C + 13 ≤ C + 13 by omega) A6
-    (B := [osLd (b + 33) osFch i, osLd (b + 33) osCoefs (2 * i), osLd C osCoefs (2 * i + 1)])
+    (B := [osLd (b + 33) (osFch c) i, osLd (b + 33) (osCoefs c) (2 * i), osLd C (osCoefs c) (2 * i + 1)])
     (OutB := fun _ ↦ True) fun σ7 ha7 ho7 ↦ stores_blk fun C' rd hC' σ' ha ↦ by
       obtain ⟨⟨⟨_, hv4⟩, -⟩, hv6⟩ := ho7 C0 rd1 hH1
       obtain ⟨-, -, l1, l2, l3⟩ := hH C' rd hC'
       rw [hch] at l1 l2 l3
       have eB : σ' (.n (b + 33)) = rdCell S3 0 := by rw [ha _ (by omega)]; simpa using hv4 0 (by omega)
       have eC : σ' (.n C) = rdCell S4 0 := by rw [ha _ (by omega)]; simpa using hv6 0 (by omega)
-      have ef : σ' (.n osFch) = σ (.n osFch) := by
+      have ef : σ' (.n (osFch c)) = σ (.n (osFch c)) := by
         rw [ha _ (by simp only [osFch]; omega), ha7 _ (by simp only [osFch]; omega)]
-      have ec : σ' (.n osCoefs) = σ (.n osCoefs) := by
+      have ec : σ' (.n (osCoefs c)) = σ (.n (osCoefs c)) := by
         rw [ha _ (by simp only [osCoefs]; omega), ha7 _ (by simp only [osCoefs]; omega)]
       simp only [allOk_cons, allOk_nil, and_true, stmtOk_atom, holds_load, osLd, eB, eC, ef, ec]
       exact ⟨l1, l2, l3⟩
@@ -472,16 +479,16 @@ theorem osRound_completeA (rd0 : Reader) (hl0 : LowDef 11 rd0) {cp last : Bool} 
       · simp only [↓reduceIte]
         refine BlkA.nil fun σ' ha j hj ↦ ?_
         rw [ha _ (by omega), show C + 8 + j = C + (8 + j) by omega]; exact hv6 _ (by omega)
-  have hk' : (osRound cp last i st).2.k = if last then D + 10 else D + 15 := by
+  have hk' : (osRound c cp last i st).2.k = if last then D + 10 else D + 15 := by
     unfold osRound; cases last <;> rfl
-  have hfs' : (osRound cp last i st).2.fs = (List.range 5).map (fun j ↦ (if last then C + 8 + j else D + 10 + j)) := by
+  have hfs' : (osRound c cp last i st).2.fs = (List.range 5).map (fun j ↦ (if last then C + 8 + j else D + 10 + j)) := by
     unfold osRound; cases last <;> rfl
-  have hcl' : (osRound cp last i st).2.claim = D + 9 := by unfold osRound; cases last <;> rfl
-  have hcb' : (osRound cp last i st).2.cb = st.cb := by unfold osRound; cases last <;> rfl
-  have hco' : (osRound cp last i st).2.co = st.co + 5 := by unfold osRound; cases last <;> rfl
-  have hmats' : (osRound cp last i st).2.mats = st.mats := by unfold osRound; cases last <;> rfl
-  have hpad' : (osRound cp last i st).2.pad = st.pad := by unfold osRound; cases last <;> rfl
-  have hstm : (osRound cp last i st).1 =
+  have hcl' : (osRound c cp last i st).2.claim = D + 9 := by unfold osRound; cases last <;> rfl
+  have hcb' : (osRound c cp last i st).2.cb = st.cb := by unfold osRound; cases last <;> rfl
+  have hco' : (osRound c cp last i st).2.co = st.co + 5 := by unfold osRound; cases last <;> rfl
+  have hmats' : (osRound c cp last i st).2.mats = st.mats := by unfold osRound; cases last <;> rfl
+  have hpad' : (osRound c cp last i st).2.pad = st.pad := by unfold osRound; cases last <;> rfl
+  have hstm : (osRound c cp last i st).1 =
       (if cp then (List.range 5).map (fun i ↦ osCp (k + i) (st.fs.getD i 0)) else []) ++
         ((List.range 4).map fun t ↦ [osLd (b + 5 + 3 * t) st.cb (st.co + t),
           osCp (b + 6 + 3 * t) (b + 5 + 3 * t), osCst (b + 7 + 3 * t) (word 0 1)]).flatten ++
@@ -492,14 +499,14 @@ theorem osRound_completeA (rd0 : Reader) (hl0 : LowDef 11 rd0) {cp last : Bool} 
         gcInlineT foldGrind (b + 46) (.n (b + 33 + 1)) (.n osTabs) ++
         [osKeccak [p + 1, p + 1, p + 1, p + 1, p + 1, p + 2, p + 3, p + 4, b + 33 + 8, b + 33 + 9,
           b + 33 + 10, b + 33 + 11, b + 33 + 12] C] ++
-        [osLd (b + 33) osFch i, osLd (b + 33) osCoefs (2 * i), osLd C osCoefs (2 * i + 1)] ++
+        [osLd (b + 33) (osFch c) i, osLd (b + 33) (osCoefs c) (2 * i), osLd C (osCoefs c) (2 * i + 1)] ++
         [osMul D C (b + 11), osAdd (D + 1) (b + 5) D, osAdd (D + 2) (b + 5) st.claim,
           osMul (D + 3) (b + 33) (b + 8), osAdd (D + 4) (D + 2) (D + 3), osAdd (D + 5) (b + 11) (b + 14),
           osMul (D + 6) C (D + 5), osAdd (D + 7) (D + 4) (D + 6), osMul (D + 8) (b + 33) (D + 7),
           osAdd (D + 9) (D + 1) (D + 8)] ++
         (if last then [] else (List.range 5).map (fun j ↦ osCp (D + 10 + j) (C + 8 + j))) := by
-    show (if cp then _ else []) ++ osRoundCore b (st.pad.getD osPadV) st.cb st.co st.claim i cap ++
-      (if last then [] else _) = _
+    show (if cp then _ else []) ++ (osRoundCore c b (st.pad.getD (osPadV c)) st.cb st.co st.claim i cap ++
+      (if last then [] else _)) = _
     rw [hpd]
     unfold osRoundCore
     simp only [List.append_assoc, List.cons_append, List.nil_append]
@@ -548,13 +555,13 @@ theorem osRound_completeA (rd0 : Reader) (hl0 : LowDef 11 rd0) {cp last : Bool} 
 
 /-! ## The rounds -/
 
-theorem osRounds_k : ∀ (cp : Bool) (n i : ℕ) (st : OsSt), 5 ≤ st.k → st.k ≤ (osRounds cp i n st).2.k
+theorem osRounds_k : ∀ (cp : Bool) (n i : ℕ) (st : OsSt), 5 ≤ st.k → st.k ≤ (osRounds c cp i n st).2.k
   | _, 0, _, _, _ => le_rfl
   | cp, n + 1, i, st, h =>
     le_trans (osRound_k cp (n == 0) i st h)
       (osRounds_k false n (i + 1) _ (le_trans h (osRound_k cp (n == 0) i st h)))
 
-theorem osRounds_pad : ∀ (cp : Bool) (n i : ℕ) (st : OsSt), (osRounds cp i n st).2.pad = st.pad
+theorem osRounds_pad : ∀ (cp : Bool) (n i : ℕ) (st : OsSt), (osRounds c cp i n st).2.pad = st.pad
   | _, 0, _, _ => rfl
   | cp, n + 1, i, st => (osRounds_pad false n (i + 1) _).trans (osRound_state cp (n == 0) i st).2.2.1
 
@@ -579,18 +586,18 @@ theorem roundsH_of {rd : Reader} {fch coefs tabs : E} (ht : WinTabs rd tabs) :
 
 /-- **`n` inline rounds as a block at fixed values.** -/
 theorem osRounds_completeA (rd0 : Reader) (hl0 : LowDef 11 rd0) :
-    ∀ (cp : Bool) (n i : ℕ) (st : OsSt) (σ : Val) (xs : List E), st.Sf → st.co + 5 * n < u128Bound →
-      (∃ p, st.pad = some p) → (∀ C rd, HM M H C rd → st.Ok σ) → xs.length = 5 * n →
-      (∀ C rd, HM M H C rd → RoundsH rd (σ (.n osFch)) (σ (.n osCoefs)) (σ (.n osTabs)) n i (st.fsv σ)
+    ∀ (cp : Bool) (n i : ℕ) (st : OsSt) (σ : Val) (xs : List E), st.Sf c → st.co + 5 * n < u128Bound →
+      (∃ p, st.pad = some p) → (∀ C rd, HM M H C rd → st.Ok c σ) → xs.length = 5 * n →
+      (∀ C rd, HM M H C rd → RoundsH rd (σ (.n (osFch c))) (σ (.n (osCoefs c))) (σ (.n osTabs)) n i (st.fsv σ)
         (σ (.n st.claim)) (st.cur σ) xs) → (∀ C rd, H C rd → LowAgree rd rd0) →
-      BlkA M H σ st.k (osRounds cp i n st).2.k (osRounds cp i n st).1
-        (fun σ' ↦ RoundsOut σ σ' st (osRounds cp i n st).2
+      BlkA M H σ st.k (osRounds c cp i n st).2.k (osRounds c cp i n st).1
+        (fun σ' ↦ RoundsOut σ σ' st (osRounds c cp i n st).2
           (roundsTr n (st.fsv σ) (σ (.n st.claim)) xs) n ∧ AgreeBelow st.k σ σ') := by
   intro cp n
   induction n generalizing cp with
   | zero =>
     intro i st σ xs hsf hco _ hok _ _ _
-    rw [show osRounds cp i 0 st = ([], st) from rfl]
+    rw [show osRounds c cp i 0 st = ([], st) from rfl]
     refine BlkA.of_ne fun ⟨C0, rd1, hH1⟩ ↦ BlkA.nil fun σ' ha ↦ ⟨?_, ha⟩
     obtain ⟨-, e2, e3, e4⟩ := OsSt.agree hsf.below ha
     exact ⟨by rw [e2]; rfl, by rw [e4]; simp, e3, hsf.fs, by simp, hsf.below,
@@ -604,11 +611,11 @@ theorem osRounds_completeA (rd0 : Reader) (hl0 : LowDef 11 rd0) :
     have hk5 : 5 ≤ st.k := by omega
     have hA := osRound_completeA (M := M) (H := H) rd0 hl0 (cp := cp) (last := n == 0) (i := i) σ w hw5 hsf
       (by omega) hpad hok (hR C0 rd1 hH1).1 (fun C rd hH ↦ (hR C rd hH).2.1) hag0
-    set st1 := (osRound cp (n == 0) i st).2 with hst1
+    set st1 := (osRound c cp (n == 0) i st).2 with hst1
     have hk1 : st.k ≤ st1.k := osRound_k _ _ _ _ hk5
-    have hk2 : st1.k ≤ (osRounds false (i + 1) n st1).2.k := osRounds_k _ _ _ _ (le_trans hk5 hk1)
-    have e : osRounds cp i (n + 1) st = ((osRound cp (n == 0) i st).1 ++ (osRounds false (i + 1) n st1).1,
-        (osRounds false (i + 1) n st1).2) := rfl
+    have hk2 : st1.k ≤ (osRounds c false (i + 1) n st1).2.k := osRounds_k _ _ _ _ (le_trans hk5 hk1)
+    have e : osRounds c cp i (n + 1) st = ((osRound c cp (n == 0) i st).1 ++ (osRounds c false (i + 1) n st1).1,
+        (osRounds c false (i + 1) n st1).2) := rfl
     rw [e]
     set fsv := st.fsv σ with hfsv
     set cl := σ (.n st.claim) with hcl
@@ -623,8 +630,8 @@ theorem osRounds_completeA (rd0 : Reader) (hl0 : LowDef 11 rd0) :
     have ec : σ1 (.n st1.claim) = (roundRets fsv 0 cl w).getD 6 0 := ro.claim
     have hih := ih false (i + 1) st1 σ1 (xs.drop 5) ro.ok.sf (by rw [ro.co]; omega)
       (by rw [ro.pad]; exact hpad) (fun _ _ _ ↦ ro.ok) (by simp [hxl]; omega) (fun C rd hH ↦ by
-        rw [ef, ec, ro.cur, ha1 osFch (by simp only [osFch]; omega),
-          ha1 osCoefs (by simp only [osCoefs]; omega), ha1 osTabs (by simp only [osTabs]; omega)]
+        rw [ef, ec, ro.cur, ha1 (osFch c) (by simp only [osFch]; omega),
+          ha1 (osCoefs c) (by simp only [osCoefs]; omega), ha1 osTabs (by simp only [osTabs]; omega)]
         exact (hR C rd hH).2.2) hag0
     rw [ef, ec, ← hRt] at hih
     refine BlkA.monoH hih fun C rd hH σ' ha ⟨ho, _⟩ ↦ ⟨ho.F, ?_, ho.claim, ho.fs, ?_, ho.below, ho.mats,

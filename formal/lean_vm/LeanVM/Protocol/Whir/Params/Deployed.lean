@@ -1,23 +1,26 @@
 module
 
 public import LeanVM.Protocol.ToArkLib.Whir.AffineCombinerDeployedTable
-import LeanVM.Parameters.Whir
-public import Statement.Verifier.Lib
 import LeanVM.Protocol.Whir.Sound.Descent
 import LeanVM.Protocol.Whir.Sound.FoldRoundCwyz
 public import LeanVM.Protocol.Compile.SpecRules.Grind
 public import LeanVM.Protocol.Whir.Sound.Spec
-public import ArkLib.Data.Polynomial.FrobeniusContraction
-public import ArkLib.Data.Polynomial.ResultantDegree
-public import ArkLib.Data.Polynomial.UniversalHenselNumerator
-public import ArkLib.ToMathlib.RingTheory.Nullstellensatz.AgreementIncidence
-public import Mathlib.Algebra.MvPolynomial.NoZeroDivisors
-
--- LeanVM/Protocol/Whir/Params/Check.lean
-section
 
 /-!
-# The deployed parameters' check
+# The deployed WHIR parameters
+
+In order:
+
+* the check of a shape's levels (`shapeOK`), passed by every admissible shape (`shapeOK_all`);
+* the codes of the levels (`codesOf`) and what the round-by-round analysis takes of them.
+-/
+
+namespace LeanVM.Protocol.Whir.Params
+
+@[expose] public section
+
+/-!
+## The deployed parameters' check
 
 The levels of a shape are the fold certificate's (`AffineCombiner.foldTable`: `(κ, R, k, Aend,
 rounds)` per level, exported from the Rust's `search::levels`). `shapeOK μ R`
@@ -43,11 +46,9 @@ fold rounds' own check (`AffineCombiner.levelOK`, which it includes):
 `shapeOK_all`: every admissible shape passes, by kernel evaluation.
 -/
 
-namespace LeanVM.Protocol.Whir.Params
+section
 
 open LeanVM.Parameters LeanVM.Protocol.Whir.AffineCombiner
-
-@[expose] public section
 
 /-- The error exponent a message may keep before its grind of `g` bits: `2^-securityBits` is `2^-g`
 times `2^-afterGrind g`. -/
@@ -120,15 +121,9 @@ theorem shapeOK_all : ∀ μ < Whir.maxLogStack + 1, ∀ R < 5, Whir.Admissible 
   decide +kernel
 
 end
-end LeanVM.Protocol.Whir.Params
-
-end
-
--- LeanVM/Protocol/Whir/Params/Deployed.lean
-section
 
 /-!
-# The deployed WHIR parameters
+## The deployed WHIR parameters
 
 Level `i` of a shape's fold certificate `(κ, R, k, Aend, rounds)` is the code `mkCode`
 (`codesOf μ R i`). From `shapeOK μ R = true` (`shapeOK_all`, every admissible shape):
@@ -144,14 +139,12 @@ Level `i` of a shape's fold certificate `(κ, R, k, Aend, rounds)` is the code `
   threshold `thr0Of μ R`, with lead `eBatch J (listMax₀ μ R)`.
 -/
 
-namespace LeanVM.Protocol.Whir.Params
+section
 
 open LeanVM.Parameters LeanVM.Protocol.Compile LeanVM.Protocol.Verifier LeanVM.Protocol.Whir
   LeanVM.Protocol.Whir.Sound LeanVM.Protocol.EndToEnd
 
-@[expose] public section
-
-/-! ## The error arithmetic -/
+/-! ### The error arithmetic -/
 
 /-- `N · 2^-b ≤ 2^-k` from `N · 2^k ≤ 2^b`. -/
 theorem natMul_inv_pow_le {N b k : ℕ} (h : N * 2 ^ k ≤ 2 ^ b) :
@@ -297,7 +290,7 @@ theorem eQL_le {P P' : LevelCode} {t : ℕ}
         _ = 2 ^ (Whir.queryGrindingBits + (K + 128)) := by
           rw [← pow_add, ← pow_add]; congr 1; simp only [countBits, securityBits]; omega)
 
-/-! ## The codes -/
+/-! ### The codes -/
 
 /-- The fallback level, never read at an admissible shape. -/
 def junkLv : Lv := (0, 1, 0, 1, [])
@@ -319,7 +312,7 @@ def codesOf (μ R : ℕ) (i : ℕ) : LevelCode := mkCode ((levelsOf μ R).getD i
 /-- Level 0's list bound. -/
 def listMax₀ (μ R : ℕ) : ℕ := jlStart ((levelsOf μ R).headD junkLv)
 
-/-! ## The fold rounds -/
+/-! ### The fold rounds -/
 
 /-- The fold rounds of a certified level. -/
 noncomputable def roundBoundsMk {κ R k A : ℕ} (h64 : κ + R ≤ 64) (hR : 1 ≤ R) {rs : List (ℕ × ℕ × ℕ)}
@@ -365,7 +358,7 @@ noncomputable def roundBoundsOf : (lv : Lv) → AffineCombiner.levelOK AffineCom
         · rfl]
       exact roundBoundsJunk
 
-/-! ## The levels -/
+/-! ### The levels -/
 
 /-- What `levelChecks` checks of a level. -/
 structure LevelFacts (κprev : ℕ) (lv : Lv) (cfg : Whir.Level) : Prop where
@@ -468,30 +461,40 @@ theorem ladderOK_of_chain (codes : ℕ → LevelCode) :
       rw [show i + 1 + j = i + (j + 1) by omega]
       exact hc (j + 1) (by simp only [List.length_cons] at hj ⊢; omega)
 
-/-- Every level of a chain checks its fold rounds. -/
-theorem chain_mem : ∀ (lvs : List Lv) (cfg : List Whir.Level) (κp : ℕ),
-    chainChecks κp lvs cfg = true → ∀ lv ∈ lvs,
-      AffineCombiner.levelOK AffineCombiner.foldBudget lv = true ∧ lv.2.2.1 < lv.2.2.2.1
+/-- Every level of a passing chain passes its own checks. -/
+theorem chain_levelChecks : ∀ (lvs : List Lv) (cfg : List Whir.Level) (κp : ℕ),
+    chainChecks κp lvs cfg = true → ∀ lv ∈ lvs, ∃ κprev c, levelChecks κprev lv c = true
   | [], _, _, h => by simp [chainChecks] at h
   | [_], [], _, h => by simp [chainChecks] at h
   | [_], _ :: _ :: _, _, h => by simp [chainChecks] at h
   | _ :: _ :: _, [], _, h => by simp [chainChecks] at h
   | _ :: _ :: _, [_], _, h => by simp [chainChecks] at h
   | [lv], [c], κp, h => fun x hx ↦ by
-    have F := levelFacts_of (κprev := κp) (lv := lv) (cfg := c) h
     rw [List.mem_singleton] at hx
     subst hx
-    exact ⟨F.hlv, F.hkA⟩
+    exact ⟨κp, c, h⟩
   | lv :: lv' :: rest, c :: c' :: crest, κp, h => fun x hx ↦ by
     have h' := h
     simp only [chainChecks, Bool.and_eq_true, decide_eq_true_eq] at h'
     obtain ⟨⟨⟨⟨h1, -⟩, -⟩, -⟩, hrest⟩ := h'
     rcases List.mem_cons.mp hx with rfl | hx
-    · have F := levelFacts_of h1
-      exact ⟨F.hlv, F.hkA⟩
-    · exact chain_mem (lv' :: rest) (c' :: crest) lv.1 hrest x hx
+    · exact ⟨κp, c, h1⟩
+    · exact chain_levelChecks (lv' :: rest) (c' :: crest) lv.1 hrest x hx
 
-/-! ## The shapes -/
+/-- Every level of a chain checks its fold rounds. -/
+theorem chain_mem (lvs : List Lv) (cfg : List Whir.Level) (κp : ℕ)
+    (h : chainChecks κp lvs cfg = true) (lv : Lv) (hlv : lv ∈ lvs) :
+    AffineCombiner.levelOK AffineCombiner.foldBudget lv = true ∧ lv.2.2.1 < lv.2.2.2.1 := by
+  obtain ⟨_, _, hc⟩ := chain_levelChecks lvs cfg κp h lv hlv
+  exact ⟨(levelFacts_of hc).hlv, (levelFacts_of hc).hkA⟩
+
+/-- Every level of a passing chain folds at most `2^κ` variables. -/
+theorem chain_mem_fold (lvs : List Lv) (cfg : List Whir.Level) (κp : ℕ)
+    (h : chainChecks κp lvs cfg = true) (lv : Lv) (hlv : lv ∈ lvs) : lv.2.2.1 ≤ 2 ^ lv.1 := by
+  obtain ⟨_, _, hc⟩ := chain_levelChecks lvs cfg κp h lv hlv
+  exact (levelFacts_of hc).hk2
+
+/-! ### The shapes -/
 
 /-- What `shapeOK` checks. -/
 theorem shapeOK_facts {μ R : ℕ} (hok : shapeOK μ R = true) :
@@ -565,7 +568,22 @@ theorem level0Facts {μ R : ℕ} (hok : shapeOK μ R = true) :
   · rw [listMax₀, hl, hthr0, ← hκ, ← hR]
     simp only [jlStart, degOf, hk, List.headD_cons]
 
-/-! ## Level 0's list -/
+/-- **Every code of an admissible shape folds at most `2^κ` variables.** -/
+theorem codesOf_fold_le {μ R : ℕ} (h : Whir.Admissible μ R) (i : ℕ) :
+    (codesOf μ R i).ℓ ≤ 2 ^ (codesOf μ R i).κ := by
+  obtain ⟨cfg, lv, rest, -, hl, hch, -⟩ := shapeOK_facts (shapeOK_of_admissible h)
+  unfold codesOf
+  rcases lt_or_ge i (levelsOf μ R).length with hi | hi
+  · rw [List.getD_eq_getElem _ _ hi]
+    have := chain_mem_fold _ cfg μ (hl ▸ hch) _ (List.getElem_mem hi)
+    unfold mkCode
+    split_ifs
+    · exact this
+    · simp
+  · rw [List.getD_eq_default _ _ hi]
+    simp [mkCode, junkLv]
+
+/-! ### Level 0's list -/
 
 /-- The commitment's out-of-domain row: `C(L₀, 2)·μ ≤ 2^(countBits oodGrindingBits)`. -/
 theorem ood_row {μ R : ℕ} (h : Whir.Admissible μ R) :
@@ -602,7 +620,7 @@ theorem traceGood_cands {μ R : ℕ} (h : Whir.Admissible μ R) (Bad : Column μ
     F.hthr (deployedBounds (shapeOK_of_admissible h) 0).hA Bad tr cs hg
   rwa [F.hthr₀] at this
 
-/-! ## The stacked opening -/
+/-! ### The stacked opening -/
 
 /-- **The deployed stacked opening's specification**: from `StackedPre` at level 0's threshold,
 every group within `εmsg = 2^-125` after its grind, the batching challenge with lead
@@ -638,6 +656,7 @@ noncomputable def deployedStackedSpec {μ R : ℕ} (h : Whir.Admissible μ R)
       simp at h')
 
 end
-end LeanVM.Protocol.Whir.Params
 
 end
+
+end LeanVM.Protocol.Whir.Params

@@ -251,10 +251,13 @@ class Solver:
         return c[key]
 
     def on0(self, pool, st):
+        # the pool's entries on the site's path, once per path (the pools are fixed)
+        key = (id(pool), tuple(self.X.path))
+        onp = self.__dict__.setdefault('_onp', {})
+        if key not in onp:
+            onp[key] = [e for e in pool if C.unU(self.X.path, e[2]) is not None]
         out = []
-        for i, r, wr in pool:
-            if C.unU(self.X.path, wr) is None:
-                continue
+        for i, r, wr in onp[key]:
             r2 = nres(st.env, r)
             if r2 != r:
                 g = wr[1] if wr[0] == 'under' else ()
@@ -995,7 +998,7 @@ class Solver:
                     res = ('subR', q, Rr)
                     self.stats['prefix'] += 1
                     return [('run', r, [self.use(('prefix', q, Rr, g), ('under', g, res) if g else res)])]
-            if R[1] != S or R[2] != ((), 0) or R[0][1] > base[1] or (base[1] - R[0][1]) % S or R == Q:
+            if R[1] != S or not S or R[2] != ((), 0) or R[0][1] > base[1] or (base[1] - R[0][1]) % S or R == Q:
                 continue
             if any(C.expOf(base[0], b) < e for b, e in R[0][0]):
                 continue
@@ -1970,8 +1973,25 @@ def lwits(ax, name, ws):
     if all(isinstance(g, list) for g in segs):
         return ax.lst(name, 'CoreMode.Wit', [x for g in segs for x in g], '        ')
     # a list of the segments, not a chain of `++`: the elaborator takes a long chain of binary operators slowly
-    return '(List.flatten [' + wrap([g if isinstance(g, str) else ax.lst(f'{name}{n}_', 'CoreMode.Wit', g, '        ')
+    return '(List.flatten [' + wrap([g if isinstance(g, str) else seg(ax, f'{name}{n}_', g)
                                      for n, g in enumerate(segs)], '        ') + '])'
+
+
+# Lean's list literal elaborates a list of this many or more through `have`s
+SHORT = 32
+
+
+def long_seg(g):
+    """Whether `seg` writes the segment `g` with `::`."""
+    return len(g) >= SHORT and sum(len(x) + 4 for x in g) <= LIM
+
+
+def seg(ax, name, g):
+    """A literal segment of `lwits`' `List.flatten`: a long one written with `::`, whose term is plain constructors
+    as `data%` builds them (`Guest/DataLit.lean`) and as the elaborator does."""
+    if not long_seg(g):
+        return ax.lst(name, 'CoreMode.Wit', g, '        ')
+    return '(' + wrap([x + ' ::' for x in g] + ['[])'], '        ').replace(' ::,', ' ::')
 
 
 def lreads(ax, H, pre):

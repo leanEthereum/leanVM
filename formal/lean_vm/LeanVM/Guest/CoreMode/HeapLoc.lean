@@ -9,7 +9,7 @@ module
 
 public import LeanVM.Guest.CoreMode.HeapC
 public import LeanVM.Guest.Local.Fold
-public import LeanVM.Guest.Packed.Lanes
+public import LeanVM.Guest.CoreMode.Fam.LoopFast
 
 /-!
 # Lean items of the heap check
@@ -30,7 +30,7 @@ no base, a constant) and `off < 2^32` is its offset. Bases ids are decoded by th
 justification. A cell `< 2^32` is the constant `off`. A cell plus an offset `k` is the same `id` with `off + k`
 (checked without carry; a bound plus or minus one is checked not to carry or borrow into the id). Bases id `0`
 decodes to no base (`tabsOk`). Products are never computed: a product row of `M` states `C = A * B^S` on bases ids;
-every row is justified by a merge walk (`prodsOk`). Products are cited by a value defined as a product (kind 8) and
+every row is justified by a merge walk, or, `C` extending `A` by `B`'s one base in place, by a few reads (`prodsOk`). Products are cited by a value defined as a product (kind 8) and
 an index point of a run (kind 5). A value whose monomial has a larger exponent gets no row and is never read.
 
 ## Positions, scopes and rows
@@ -105,8 +105,8 @@ apart. `NONE = 2^20 - 1` is no row. Values packed in `c`: `pk2 a b = a + b * 2^2
   `0` (`hv` 0, 1) or `1` (`hv = 2`); `J` below its upper bound plus one: `F[r2] = (J, hi + 1)` (`hv = 0`), or the
   same bases, a lower offset, `hi`'s exponent by `F[r2]`, `J`'s by `F[r4]` unless `J = hi` (`hasExp`). A witness of
   the cell `c`: those of `Q` (and `Q + S`, `hv = 2`) next. `hv = 3`: a run extended by the point after it (below).
-* 18 `perm`: nothing. A witness of the cell `c`: residual `r2`, on the path, is `subP` of `c` among cells (`permJ`),
-  a witness of each next. `lv` 1 to 5: a run's witness, derived, split, merged or rebased (sub-kinds below).
+* 18 `perm`: nothing. A witness of the cell `c`: residual `r2`, on the path under the item's guard `Y` (`pathY`), is
+  `subP` of `c` among cells (`permJ`), a witness of each next. `lv` 1 to 5: a run's witness, derived, split, merged or rebased (sub-kinds below).
 * 27 `pts`: nothing. In place of a `cov`: the run `(c, r3, J, X)`, constant bounds, then a witness of each of its
   cells in order (`ptsEx`, `ptsNext`); in place of a `qcov`: the pointer run `(c, r3, J, X)`, constant bounds, then
   each cell's pointer fact (kind 12, `Z` offsets, `ptsPEx`, `ptsPNext`). `lv = 1`: an empty run (below).
@@ -580,18 +580,35 @@ def mergeRow (T : Tabs) (C A B S : ℕ) : Bool :=
     mergeGoC T a b c S (Nat.mod c 256) 0 0 0 (cur T.BE (Nat.div c 256)) (cur T.BE (Nat.div a 256))
       (cur T.BE (Nat.div b 256))
 
+/-- `appRow`'s last entry `ce` of `C`: `B`'s one base, to `S` times its exponent; read only where `C` extends `A` in
+place, so that another row pays two reads more than its merge walk. -/
+def appEnd (T : Tabs) (B S ce : ℕ) : Bool :=
+  natSeq (lane T.B B) fun b => natSeq (lane T.BE (Nat.div b 256)) fun be =>
+    Nat.beq (Nat.mod b 256) 1 && Nat.beq (Nat.div ce 2048) (Nat.div be 2048) &&
+      Nat.beq (Nat.mod ce 2048) (Nat.mul S (Nat.mod be 2048))
+
+/-- **A product row `(C, A, B, S)` extending `A` by `B`'s one base**: the bases of `C` start at `A`'s and have one
+more, the last `B`'s base to `S` times its exponent. A walk that builds a product a base at a time is checked in a
+few reads, where its merge walk reads every base. -/
+def appRow (T : Tabs) (C A B S : ℕ) : Bool :=
+  natSeq (lane T.B C) fun c => natSeq (lane T.B A) fun a =>
+    kif (Nat.beq (Nat.div c 256) (Nat.div a 256) && Nat.beq (Nat.mod c 256) (Nat.add (Nat.mod a 256) 1))
+      (appEnd T B S (lane T.BE (Nat.add (Nat.div c 256) (Nat.mod a 256)))) false
+
+/-- A product row by `appRow`, else by its merge walk. -/
+def prodRow (T : Tabs) (C A B S : ℕ) : Bool := appRow T C A B S || mergeRow T C A B S
+
 /-- The `n` product rows from row `m`, the cursor `u` at its first lane. -/
 def prodsGo (T : Tabs) (n : ℕ) : ℕ → ℕ → Bool :=
   Nat.rec (motive := fun _ => ℕ → ℕ → Bool) (fun _ _ => true)
-    (fun _ r m u => mergeRow T (Nat.mod u 18446744073709551616)
+    (fun _ r m u => prodRow T (Nat.mod u 18446744073709551616)
         (Nat.mod (Nat.div u 18446744073709551616) 18446744073709551616)
         (Nat.mod (Nat.div u 340282366920938463463374607431768211456) 18446744073709551616)
         (Nat.mod (Nat.div u 6277101735386680763835789423207666416102355444464034512896) 18446744073709551616) &&
       r (m + 1) (kif (Nat.beq (Nat.mod (m + 1) 32) 0) (cur T.M (4 * (m + 1)))
         (Nat.div u 115792089237316195423570985008687907853269984665640564039457584007913129639936))) n
 
-/-- **Every product row**, each by its merge walk (`prodsOk_mergeOk`): the rows of `M` and the entries of `BE` read
-in order by cursors. -/
+/-- **Every product row**, each by `prodRow` (`prodsOk_rowOk`): the rows of `M` read in order by a cursor. -/
 def prodsOk (T : Tabs) : Bool := prodsGo T T.nM 0 (cur T.M 0)
 
 /-! ### The cursors' reads -/
@@ -675,11 +692,15 @@ theorem mergeOk_row (T : Tabs) (m : ℕ) :
 
 theorem ndiv_ndiv (x a b : ℕ) : Nat.div (Nat.div x a) b = Nat.div x (a * b) := Nat.div_div_eq_div_mul x a b
 
+/-- Product row `m` by `prodRow`. -/
+def rowOk (T : Tabs) (m : ℕ) : Bool :=
+  prodRow T (lane T.M (4 * m)) (lane T.M (4 * m + 1)) (lane T.M (4 * m + 2)) (lane T.M (4 * m + 3))
+
 theorem prodsGo_spec (T : Tabs) : ∀ (n m : ℕ), Nat.mod (4 * m) 128 + 3 < 128 →
-    prodsGo T n m (cur T.M (4 * m)) = true → ∀ k, m ≤ k → k < m + n → mergeOk T k = true
+    prodsGo T n m (cur T.M (4 * m)) = true → ∀ k, m ≤ k → k < m + n → rowOk T k = true
   | 0, m, _, _, k, h1, h2 => by omega
   | n + 1, m, hm, h, k, h1, h2 => by
-    change (mergeRow T _ _ _ _ && prodsGo T n (m + 1) _) = true at h
+    change (prodRow T _ _ _ _ && prodsGo T n (m + 1) _) = true at h
     rw [Bool.and_eq_true] at h
     have hm' : (4 * m) % 128 + 3 < 128 := hm
     have c1 : cur T.M (4 * m + 1) = Nat.div (cur T.M (4 * m)) 18446744073709551616 :=
@@ -689,7 +710,7 @@ theorem prodsGo_spec (T : Tabs) : ∀ (n m : ℕ), Nat.mod (4 * m) 128 + 3 < 128
     have c3 : cur T.M (4 * m + 2 + 1) = Nat.div (cur T.M (4 * m + 2)) 18446744073709551616 :=
       cur_succ T.M (by show (4 * m + 2 + 1) % 128 ≠ 0; omega)
     rcases Nat.eq_or_lt_of_le h1 with rfl | h1
-    · rw [mergeOk_row, lane_cur, lane_cur, lane_cur, lane_cur, show 4 * m + 3 = 4 * m + 2 + 1 from rfl, c3,
+    · rw [rowOk, lane_cur, lane_cur, lane_cur, lane_cur, show 4 * m + 3 = 4 * m + 2 + 1 from rfl, c3,
         show 4 * m + 2 = 4 * m + 1 + 1 from rfl, c2, c1]
       simp only [ndiv_ndiv, Nat.reduceMul]
       exact h.1
@@ -708,8 +729,8 @@ theorem prodsGo_spec (T : Tabs) : ∀ (n m : ℕ), Nat.mod (4 * m) 128 + 3 < 128
       rw [← hn]
       exact h.2
 
-/-- **The product rows' merge walks**: `prodsOk` checks `mergeOk` of every row below `nM`. -/
-theorem prodsOk_mergeOk {T : Tabs} (h : prodsOk T = true) {m : ℕ} (hm : m < T.nM) : mergeOk T m = true :=
+/-- **The product rows**: `prodsOk` checks `rowOk` of every row below `nM`. -/
+theorem prodsOk_rowOk {T : Tabs} (h : prodsOk T = true) {m : ℕ} (hm : m < T.nM) : rowOk T m = true :=
   prodsGo_spec T T.nM 0 (by decide) h m (Nat.zero_le _) (by omega)
 
 /-- Product row `m` is `(C, A, B, S)` on the bases of the cells `c`, `a`, `b`. -/
@@ -1595,6 +1616,33 @@ def sigCell (sl : ℕ → Option (ℕ × ℕ)) (cc : CCell) (lv v off : ℕ) : B
     | none => false
   | _ => false
 
+/-- **`sigCell` by the recursors** (`sigCellK_eq`), what `sigCellX` evaluates: one dispatch per constructor, where
+`sigCell`'s `match` unfolds its matcher and a case per pattern. -/
+def sigCellK (sl : ℕ → Option (ℕ × ℕ)) (cc : CCell) (lv v off : ℕ) : Bool :=
+  CCell.rec (motive := fun _ => Bool) (fun bs o =>
+    List.rec (motive := fun _ => Bool) (Nat.beq lv 1 && Nat.beq off o)
+      (fun be t _ => List.rec (motive := fun _ => Bool)
+        (Prod.rec (motive := fun _ => Bool) (fun b e => kif (Nat.beq e 1) (kif (Nat.beq lv 0)
+          (Option.rec (motive := fun _ => Bool) false
+            (fun wo => Prod.rec (motive := fun _ => Bool) (fun w so => Nat.beq v w && Nat.beq off (Nat.add o so)) wo)
+            (sl b)) false) false) be)
+        (fun _ _ _ => false) t) bs) cc
+
+/-- The kernel's `sigCellK` is `sigCell`. -/
+theorem sigCellK_eq : sigCellK = sigCell := by
+  funext sl cc lv v off
+  obtain ⟨bs, o⟩ := cc
+  rcases bs with _ | ⟨⟨b, e⟩, _ | ⟨be, t⟩⟩
+  · rfl
+  · rcases e with _ | _ | e
+    · rfl
+    · show sigCellK sl ⟨[(b, 1)], o⟩ lv v off = sigCell sl ⟨[(b, 1)], o⟩ lv v off
+      cases h : sl b with
+      | none => simp [sigCellK, sigCell, h]; cases Nat.beq lv 0 <;> rfl
+      | some wo => obtain ⟨w, so⟩ := wo; simp [sigCellK, sigCell, h]; cases Nat.beq lv 0 <;> rfl
+    · rfl
+  · rcases e with _ | _ | e <;> rfl
+
 /-- A signature cell's factors at a site: per base, its slot's value and offset, and its exponent. -/
 def facsOf (sl : ℕ → Option (ℕ × ℕ)) (l : List (ℕ × ℕ)) : Option (List (ℕ × ℕ × ℕ)) :=
   List.rec (motive := fun _ => Option (List (ℕ × ℕ × ℕ))) (some [])
@@ -1610,7 +1658,7 @@ def sigCellX (sl : ℕ → Option (ℕ × ℕ)) (cc : CCell) (lv v off c : ℕ) 
       (match facsOf sl cc.bases with
       | some (f :: l) => some (.fac (f :: l) cc.off c nx)
       | _ => none) none)
-    (kif (sigCell sl cc lv v off) (some nx) none)
+    (kif (sigCellK sl cc lv v off) (some nx) none)
 
 /-- A signature index at a site: the constant `v` (row `NONE`), or a slot's value `v` (to the first power, shifted:
 `o` the offset). -/
@@ -1626,12 +1674,41 @@ def sigIdx (sl : ℕ → Option (ℕ × ℕ)) (i : CIdx) (r v o : ℕ) : Bool :=
       | none => false
     | _ => false
 
+/-- **`sigIdx` by the recursors** (`sigIdxK_eq`), what `sigRun` evaluates; a monomial's case is `sigCellK`'s of a slot
+to the first power. -/
+def sigIdxK (sl : ℕ → Option (ℕ × ℕ)) (i : CIdx) (r v o : ℕ) : Bool :=
+  CIdx.rec (motive := fun _ => Bool) (fun n => kif (Nat.beq r 1048575) (Nat.beq v n) false)
+    (fun b => kif (Nat.beq r 1048575) false (Option.rec (motive := fun _ => Bool) false
+      (fun wo => Prod.rec (motive := fun _ => Bool) (fun w so => Nat.beq v w && Nat.beq o so) wo) (sl b)))
+    (fun cc => kif (Nat.beq r 1048575) false (sigCellK sl cc 0 v o)) i
+
+/-- The kernel's `sigIdxK` is `sigIdx`. -/
+theorem sigIdxK_eq : sigIdxK = sigIdx := by
+  funext sl i r v o
+  cases i with
+  | num n => cases Nat.beq r 1048575 <;> rfl
+  | val b =>
+    cases h1 : Nat.beq r 1048575 <;> cases h2 : sl b <;> simp [sigIdxK, sigIdx, h1, h2]
+  | mono cc =>
+    obtain ⟨bs, off⟩ := cc
+    unfold sigIdxK sigIdx
+    rcases bs with _ | ⟨⟨b, e⟩, _ | ⟨be, t⟩⟩
+    · cases Nat.beq r 1048575 <;> rfl
+    · rcases e with _ | _ | e
+      · cases Nat.beq r 1048575 <;> rfl
+      · show sigIdxK sl (.mono ⟨[(b, 1)], off⟩) r v o = sigIdx sl (.mono ⟨[(b, 1)], off⟩) r v o
+        cases h : sl b with
+        | none => cases h1 : Nat.beq r 1048575 <;> simp [sigIdxK, sigIdx, sigCellK, h, h1]
+        | some wo => obtain ⟨w, so⟩ := wo; cases h1 : Nat.beq r 1048575 <;> simp [sigIdxK, sigIdx, sigCellK, h, h1]
+      · cases Nat.beq r 1048575 <;> rfl
+    · rcases e with _ | _ | e <;> cases Nat.beq r 1048575 <;> rfl
+
 /-- **A signature run at a site**, kind 19's fields, then `nx`: the bounds a slot or a constant, the base one slot
 (`hv` even) or a product (`hv` odd, its factors next). -/
 def sigRun (sl : ℕ → Option (ℕ × ℕ)) (q : CRun) (x : ℕ) (nx : Ex) : Option Ex :=
-  kif (sigIdx sl q.lo (fld x 109 1048576) (Nat.mod (Nat.div (fld x 305 18446744073709551616) 2097152) 2097152)
+  kif (sigIdxK sl q.lo (fld x 109 1048576) (Nat.mod (Nat.div (fld x 305 18446744073709551616) 2097152) 2097152)
         (fld x 389 4294967296) &&
-      sigIdx sl q.hi (fld x 129 1048576)
+      sigIdxK sl q.hi (fld x 129 1048576)
         (Nat.div (fld x 305 18446744073709551616) 4398046511104) (fld x 421 4294967296))
     (sigCellX sl q.base (kif (Nat.beq (Nat.mod (fld x 301 16) 2) 1) 2 0)
       (Nat.mod (fld x 305 18446744073709551616) 2097152) (fld x 149 1048576) (fld x 25 18446744073709551616) nx) none
@@ -2157,7 +2234,7 @@ run extended by the points before it (kind 31), their witnesses next, or a cell 
 def witAt (g : G) (fs : List Fr) (x cw : ℕ) (nx : Ex) : Option Ex :=
   kif (witOne g fs x cw) (some nx)
     (kif (Nat.beq (fld x 25 18446744073709551616) cw)
-      (kif (Nat.beq (Nat.mod x 32) 18) ((permJ g (pathG g fs) x).map fun l => cellsEx l nx)
+      (kif (Nat.beq (Nat.mod x 32) 18) ((permJ g (pathY g fs x) x).map fun l => cellsEx l nx)
         (kif (Nat.beq (Nat.mod x 32) 30)
           (kif (Nat.beq (fld x 301 16) 1) (some nx)
             (some (.mem (lane g.T.W (3 * fld x 109 1048576)) (fld x 89 1048576) nx)))
@@ -2622,14 +2699,14 @@ def preBody (T : Tabs) (f : Fn) (H : HCert) (n : ℕ) : Bool :=
   paramsN f.params 0 && faOk (topAtoms f.body) (dstKeys (topAtoms f.body)) H.fas && H.arms.isEmpty &&
     H.sig.term.isEmpty && entryOk T n f.params.length H
 
-/-- A loop helper but its walk: its parameters, its tail (`loopTail`; the walk finds no `ret` before it), no returned word, word at return, equation or
+/-- A loop helper but its walk: its parameters, its tail (`loopTail`, read as `Res.loopTailK`; the walk finds no `ret` before it), no returned word, word at return, equation or
 run at a word, its tables' entry checks. -/
 def preLoop (T : Tabs) (f : Fn) (H : HCert) (n : ℕ) : Bool :=
   paramsN f.params 0 && H.fas.isEmpty && H.dups.isEmpty && H.arms.isEmpty && H.sig.retM.isEmpty &&
     H.sig.postV.isEmpty && H.sig.retEq.isEmpty && H.sig.postQ.isEmpty && entryOk T n f.params.length H &&
     match lpOf f H with
     | some (_, ei) => match endOf ei with
-      | some endc => (loopTail f endc).isSome
+      | some endc => Res.loopTailK f endc
       | none => false
     | none => false
 

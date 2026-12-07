@@ -8,12 +8,18 @@
 
 module
 
-public import LeanVM.Guest.B1.Da.PadAt
-public import LeanVM.Guest.B1.Da.CellLAt
+import LeanVM.Guest.B1.Da.PadAt
+import LeanVM.Guest.B1.Da.CellLAt
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«da_verify_loop0»
+import LeanVM.Guest.Data.ValNames.da_verify_loop0
 import LeanVM.Guest.StmtsAppend
 public import LeanVM.Guest.Data.NameStrings
+public import LeanVM.Guest.B1.Da.DvHonest
+public import LeanVM.Guest.B1.Da.LoopsComplete
+public import LeanVM.Guest.Budget.Bounded
+public import LeanVM.Guest.Budget.Kids
+import LeanVM.Guest.B1.Main.NodeHonestAt
+import LeanVM.Guest.Memory.GuestWf
 
 /-!
 # The blob loop, within its bound

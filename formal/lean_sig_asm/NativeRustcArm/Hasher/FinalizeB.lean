@@ -50,7 +50,6 @@ theorem byteOf_ofNat_lt (c : Nat) (hc : c < 256) : byteOf (BitVec.ofNat 64 c) 0 
 
 variable [Host] {k : Nat}
 
-set_option linter.unusedSimpArgs false in
 /-- **`PAD_FIRST`.** -/
 theorem stage3_spec (hp : Placed code k) {m0 m1 m : MachineData} (hpre : FinalizePre m0)
     (hs2 : Stage2 m0 m1 m) :
@@ -96,7 +95,7 @@ theorem stage3_spec (hp : Placed code k) {m0 m1 m : MachineData} (hpre : Finaliz
     rw [BitVec.add_zero] at this
     rw [this, hl]
     simp only [memByte, findWrite, Nat.le_refl, Nat.zero_add, Nat.zero_lt_one, and_self, ↓reduceIte,
-      Nat.sub_zero, Sym.eval, true_and]
+      Nat.sub_zero, Sym.eval]
     rw [byteOf_eorW32, byteOf_load (by omega) (by omega), hb, Env.ofMachine_mem0,
       Nat.add_zero, BitVec.add_zero, byteOf_ofNat_lt 1 (by omega)]
     rfl

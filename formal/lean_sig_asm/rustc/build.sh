@@ -1,30 +1,29 @@
 #!/usr/bin/env bash
-# The deployed signature verifiers and the no_std leanVM verifier compiled by rustc to x86-64 and AArch64 assembly.
-# `signatures.rs` exports `xmss_verify` and `sphincs_verify`; `vm/src/lib.rs` exports `leanvm_verify`.
-# `run/check.sh` links the output, byte for byte the same in every checkout.
+# The deployed signature verifiers compiled by rustc to x86-64 and AArch64 assembly.
+# `signatures.rs` exports `xmss_verify` and `sphincs_verify`. The output is byte for byte the same in every checkout.
 #
 # Usage, from anywhere:
 #   rustc/build.sh            # writes asm/*.s, and fails if it is not the assembly SHA256SUMS pins
 #   rustc/build.sh --check    # rebuilds in two fresh trees and checks against SHA256SUMS (and asm/, if present)
 #   rustc/build.sh --pin      # writes asm/*.s and SHA256SUMS: after a change that moves the assembly, with the proofs
 #
-# Needs rustup with the toolchain of `rust-toolchain.toml` and the four targets below (`rustup target add`).
+# Needs rustup with the toolchain of `rust-toolchain.toml` and the two targets below (`rustup target add`).
 #
 # Plain rustc, not cargo: cargo derives each crate's `-C metadata` (which every symbol name hashes) from the
 # dependency's absolute path when it lies outside the workspace, as the deployed crates do here, and it would apply the
 # repository's `.cargo/config.toml` (`target-cpu=native`). Here every crate's metadata is its name, every source path is
 # relative to the repository, the sysroot and the output directory are remapped, nothing is incremental, and the
-# target CPU is the baseline. Signatures use musl targets, the harness's libc; the VM uses no_std targets without SIMD.
+# target CPU is the baseline. The signatures use musl targets, the harness's libc.
 # `-C lto=fat` on the static library with one codegen unit makes the assembly one module holding exactly what the
 # export reaches. The no_std entry crate aborts on panic; `-C panic=abort` leaves out unwinding tables.
 # `runtime.rs` supplies the required global allocator, trapping if the allocation-free verifier ever allocates.
 #
 # No SIMD or floating-point registers: the signature crates use `-neon` on AArch64 and `-sse,-sse2` on x86-64.
-# The VM's targets already disable them. Kraken models general-purpose registers only. rustc warns that musl's ABI
-# wants those features: no floating-point value crosses any function boundary here, so the ABI is not affected. The
-# entry crate defines `memcpy` and `memset` itself (`mem.rs`), so the assembly holds every instruction a
-# verification runs. The raw assembly is the artifact (`run/check.sh` assembles it): rustc's own object is not emitted, as
-# rustc 1.99.1's object and assembly code generation differ under fat LTO.
+# Kraken models general-purpose registers only. rustc warns that musl's ABI wants those features: no floating-point
+# value crosses any function boundary here, so the ABI is not affected. The entry crate defines `memcpy` and `memset`
+# itself (`mem.rs`), so the assembly holds every instruction a verification runs. The raw assembly is the artifact
+# (`rustc/ingest/faithful.sh` assembles it): rustc's own object is not emitted, as rustc 1.99.1's object and assembly
+# code generation differ under fat LTO.
 set -euo pipefail
 
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
@@ -39,43 +38,41 @@ sources=(crates/keccak256/src crates/lean_xmss/src crates/lean_sphincs/src forma
 
 # build SRC OUT: writes the signatures assembly and its shared hashes.
 build() {
-  local src=$1 out=$2 deps sysroot program asm target arch cpu crate entry
+  local src=$1 out=$2 deps sysroot asm target arch cpu crate entry
   local targets flags arch_flags
   deps=$(mktemp -d)
   sysroot=$(rustc --print sysroot)
-  for program in signatures; do
-    asm=$out/asm crate=signatures entry=formal/lean_sig_asm/rustc/signatures.rs
-    targets=(x86_64-unknown-linux-musl aarch64-unknown-linux-musl)
-    mkdir -p "$asm"
-    for target in "${targets[@]}"; do
-      arch=${target%%-*}
-      arch_flags=()
-      case $arch in
-        # LLVM 23's `.prefalign` is unsupported by the harness's assembler.
-        x86_64) cpu=x86-64 arch_flags=(-C llvm-args=-align-all-functions=4 -C target-feature=-sse,-sse2) ;;
-        aarch64) cpu=generic arch_flags=(-C target-feature=-neon) ;;
-      esac
-      flags=(
-        --edition 2024 --target "$target" -C target-cpu="$cpu"
-        -C opt-level=3 -C codegen-units=1 -C panic=abort -C debuginfo=0 -C debug-assertions=no -C overflow-checks=no
-        --remap-path-prefix="$src/=" --remap-path-prefix="$sysroot=/sysroot" --remap-path-prefix="$deps/=" --remap-path-prefix="$asm/="
-        "${arch_flags[@]}"
-      )
-      (
-        cd "$src"
-        mkdir -p "$deps/$target"
-        flags+=(-L dependency="$deps/$target" --out-dir "$deps/$target")
-        rustc "${flags[@]}" --crate-type rlib --crate-name keccak256 -C metadata=keccak256 crates/keccak256/src/lib.rs
-        for dependency in lean_xmss lean_sphincs; do
-          rustc "${flags[@]}" --crate-type rlib --crate-name "$dependency" -C metadata="$dependency" \
-            --extern keccak256="$deps/$target/libkeccak256.rlib" "crates/$dependency/src/lib.rs"
-        done
-        rustc "${flags[@]}" --crate-type staticlib --crate-name "$crate" -C metadata="$crate" -C lto=fat \
-          --extern "lean_xmss=$deps/$target/liblean_xmss.rlib" \
-          --extern "lean_sphincs=$deps/$target/liblean_sphincs.rlib" \
-          --emit "link=$deps/$target/libsignatures.a,asm=$asm/signatures-$arch.s" "$entry"
-      )
-    done
+  asm=$out/asm crate=signatures entry=formal/lean_sig_asm/rustc/signatures.rs
+  targets=(x86_64-unknown-linux-musl aarch64-unknown-linux-musl)
+  mkdir -p "$asm"
+  for target in "${targets[@]}"; do
+    arch=${target%%-*}
+    arch_flags=()
+    case $arch in
+      # LLVM 23's `.prefalign` is unsupported by the harness's assembler.
+      x86_64) cpu=x86-64 arch_flags=(-C llvm-args=-align-all-functions=4 -C target-feature=-sse,-sse2) ;;
+      aarch64) cpu=generic arch_flags=(-C target-feature=-neon) ;;
+    esac
+    flags=(
+      --edition 2024 --target "$target" -C target-cpu="$cpu"
+      -C opt-level=3 -C codegen-units=1 -C panic=abort -C debuginfo=0 -C debug-assertions=no -C overflow-checks=no
+      --remap-path-prefix="$src/=" --remap-path-prefix="$sysroot=/sysroot" --remap-path-prefix="$deps/=" --remap-path-prefix="$asm/="
+      "${arch_flags[@]}"
+    )
+    (
+      cd "$src"
+      mkdir -p "$deps/$target"
+      flags+=(-L dependency="$deps/$target" --out-dir "$deps/$target")
+      rustc "${flags[@]}" --crate-type rlib --crate-name keccak256 -C metadata=keccak256 crates/keccak256/src/lib.rs
+      for dependency in lean_xmss lean_sphincs; do
+        rustc "${flags[@]}" --crate-type rlib --crate-name "$dependency" -C metadata="$dependency" \
+          --extern keccak256="$deps/$target/libkeccak256.rlib" "crates/$dependency/src/lib.rs"
+      done
+      rustc "${flags[@]}" --crate-type staticlib --crate-name "$crate" -C metadata="$crate" -C lto=fat \
+        --extern "lean_xmss=$deps/$target/liblean_xmss.rlib" \
+        --extern "lean_sphincs=$deps/$target/liblean_sphincs.rlib" \
+        --emit "link=$deps/$target/libsignatures.a,asm=$asm/signatures-$arch.s" "$entry"
+    )
   done
   rm -rf "$deps"
   (

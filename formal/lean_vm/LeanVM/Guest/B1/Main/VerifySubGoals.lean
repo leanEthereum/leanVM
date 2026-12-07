@@ -6,15 +6,13 @@
 
 module
 
-public import LeanVM.Guest.B1.Main.MainGoalsHL5TB
-public import LeanVM.Guest.B1.Main.MainGoalsDvT
-public import LeanVM.Guest.B1.Main.MainCoverLemmas
 public import LeanVM.Guest.AcceptableChild
 public import LeanVM.Facts.Guest
-public import LeanVM.Guest.B1.VerifySub.CompleteSpec
-public import LeanVM.Guest.B1.Whir.Split
 public import LeanVM.Guest.B1.VerifySub.Segments
-public import LeanVM.Guest.ChildShape
+import LeanVM.Guest.ChildShape
+public import LeanVM.Guest.B1.Main.MainAtDefs
+public import LeanVM.Guest.Limits
+import LeanVM.Guest.Budget.Bounded
 
 /-!
 # The children's `verify_sub` calls
@@ -40,12 +38,12 @@ variable {fs : FnId → ℕ} {cert : FnId → V → ℕ} {fp : ℕ} {iv : Digest
 log at least `22`, its stream within the cap, its deferring verifier accepting, and its openings
 agreeing in the caps. -/
 def VsChildOk (bytecode : List K) (iv : Digest256) (c : Child) : Prop :=
-  (∀ layout r, Verifier.announcedLayoutAndRate bytecode c.proof.stream = some (layout, r) →
+  (∀ layout r, Verifier.announcedLayoutAndRate bytecode c.proof = some (layout, r) →
       Coverage.minChildStackLog ≤ layout.stackLog) ∧
-    c.proof.stream.length ≤ Coverage.childStreamCap ∧
+    (Coverage.childStream bytecode iv c).length ≤ Coverage.childStreamCap ∧
     verifyDeferred bytecode iv (statementDigest iv c.statement) c.freshClaim c.proof = true ∧
     ∀ b ∈ Limits.queryStepsOf (deferringVerifierProgram c.freshClaim bytecode
-      (statementDigest iv c.statement)) (Coverage.childVerifierStart iv c),
+      (statementDigest iv c.statement)) (Coverage.childVerifierStart bytecode iv c),
       Limits.OpeningsAgree b.1 b.2
 
 /-- `exponent_tables`' tables are `vsExpLin`'s. -/
@@ -58,7 +56,7 @@ theorem childShape_bounds (hbl : bytecode.length = 2 ^ 23) (hok : ChildrenOk byt
     20 ≤ (childShape bytecode ch).1 ∧ (childShape bytecode ch).1 ≤ 30 ∧
       1 ≤ (childShape bytecode ch).2 ∧ (childShape bytecode ch).2 ≤ 4 := by
   obtain ⟨S⟩ := VerifySub.child_segments hbl iv ch (hok _ hch).stackLogAtLeastMinimum (hok _ hch).verifies
-    (hok _ hch).capsAgree
+    (hok _ hch).openingsAgree
   rw [childShape_of S.hann]
   exact ⟨S.hmu20, S.hmu30, S.hr1, S.hr4⟩
 

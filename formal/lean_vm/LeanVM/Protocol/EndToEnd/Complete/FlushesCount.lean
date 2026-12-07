@@ -6,9 +6,8 @@
 
 module
 
-public import LeanVM.Protocol.EndToEnd.Complete.FlushesC
+import LeanVM.Protocol.EndToEnd.Complete.FlushesC
 public import LeanVM.Protocol.LeanIsa
-import LeanVM.Protocol.Verifier
 
 /-!
 # The count columns
@@ -26,7 +25,7 @@ open LeanVM.Protocol.LeanIsa CompPoly CPoly
 
 /-- The instance's count columns as numbers (`LeanIsa.opcodeOk`). -/
 theorem counts_eq (t : Fin 6) : (LeanIsa.counts (opIdx t)).map (·.val) = countCols t :=
-  (opcodeOk t).2.2.2.2.2.2
+  (opcodeOk t).2.2.2.2.2.2.1
 
 /-- **The verifier's count columns are the instance's**, in order. -/
 theorem refCountColumns : ∀ t : Fin 6,

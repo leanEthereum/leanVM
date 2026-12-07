@@ -66,39 +66,6 @@ theorem lt_two_pow_limbs (n : ℕ) : n < 2 ^ (64 * limbCount n) :=
 theorem limbs_mono {a b : ℕ} (h : a ≤ b) : limbCount a ≤ limbCount b :=
   (limbs_le_iff (one_le_limbs b)).2 (Nat.lt_of_le_of_lt h (lt_two_pow_limbs b))
 
-/-- Two limbs: from `2^64` to below `2^128`. -/
-theorem limbs_two {n : ℕ} (h : 2 ^ 64 ≤ n) (h' : n < 2 ^ 128) : limbCount n = 2 := by
-  have h2 := (limbs_le_iff (n := n) (L := 2) (by omega)).2 h'
-  have h1 : ¬ limbCount n ≤ 1 := fun e ↦ absurd ((limbs_le_iff (L := 1) le_rfl).1 e) (by omega)
-  omega
-
-theorem limbs_le_max_left {r a : ℕ} {b : ℕ} (h : r ≤ a) :
-    limbCount r ≤ max (limbCount a) (limbCount b) :=
-  Nat.le_trans (limbs_mono h) (Nat.le_max_left _ _)
-
-theorem limbs_le_mul_left {r a : ℕ} {b : ℕ} (h : r ≤ a) : limbCount r ≤ limbCount a * limbCount b :=
-  Nat.le_trans (limbs_mono h) (Nat.le_mul_of_pos_right _ (one_le_limbs b))
-
-theorem limbs_or_le (a b : ℕ) : limbCount (a ||| b) ≤ max (limbCount a) (limbCount b) := by
-  have hL : 1 ≤ max (limbCount a) (limbCount b) := Nat.le_trans (one_le_limbs a) (Nat.le_max_left _ _)
-  refine (limbs_le_iff hL).2 (Nat.or_lt_two_pow ?_ ?_)
-  · exact Nat.lt_of_lt_of_le (lt_two_pow_limbs a)
-      (Nat.pow_le_pow_right (by omega) (Nat.mul_le_mul_left _ (Nat.le_max_left _ _)))
-  · exact Nat.lt_of_lt_of_le (lt_two_pow_limbs b)
-      (Nat.pow_le_pow_right (by omega) (Nat.mul_le_mul_left _ (Nat.le_max_right _ _)))
-
-theorem limbs_xor_le (a b : ℕ) : limbCount (a ^^^ b) ≤ max (limbCount a) (limbCount b) := by
-  have hL : 1 ≤ max (limbCount a) (limbCount b) := Nat.le_trans (one_le_limbs a) (Nat.le_max_left _ _)
-  refine (limbs_le_iff hL).2 (Nat.xor_lt_two_pow ?_ ?_)
-  · exact Nat.lt_of_lt_of_le (lt_two_pow_limbs a)
-      (Nat.pow_le_pow_right (by omega) (Nat.mul_le_mul_left _ (Nat.le_max_left _ _)))
-  · exact Nat.lt_of_lt_of_le (lt_two_pow_limbs b)
-      (Nat.pow_le_pow_right (by omega) (Nat.mul_le_mul_left _ (Nat.le_max_right _ _)))
-
-theorem max_limbs_one (n : ℕ) : max (limbCount n) 1 = limbCount n := Nat.max_eq_left (one_le_limbs n)
-
-theorem max_one_limbs (n : ℕ) : max 1 (limbCount n) = limbCount n := Nat.max_eq_right (one_le_limbs n)
-
 /-- The primitive operations, on natural numbers and arrays. -/
 inductive PrimitiveOperation where
   /-- `and`, `or`, `xor`, the shifts, `+`, truncated `−`, `=`, `<`. -/
@@ -204,10 +171,6 @@ theorem Includes.get {P : MachineProgram} {l : List (ℕ × Term)} (h : Includes
 theorem Includes.mono {P : MachineProgram} {l l' : List (ℕ × Term)} (h : Includes P l)
     (hl : ∀ p ∈ l', p ∈ l) : Includes P l' := fun p hp ↦ h p (hl p hp)
 
-theorem Includes.ofForall {P : MachineProgram} {l l' : List (ℕ × Term)} (h : Includes P l)
-    (hl : List.Forall (· ∈ l) l') : Includes P l' :=
-  h.mono fun _ hp ↦ List.forall_iff_forall_mem.1 hl _ hp
-
 /-- `Includes` of a sublist (the dependency lists are sorted by index: a callee's is a sublist of
 its caller's, proved by constructors alone). -/
 theorem Includes.ofSublist {P : MachineProgram} {l l' : List (ℕ × Term)} (h : Includes P l)
@@ -271,6 +234,8 @@ export MachineEncoding (encodeValue)
 
 open LeanVM.Parameters LeanVM.Semantics Common LeanVM.Protocol.Compile
 
+/-- A byte: its number. -/
+instance : MachineEncoding UInt8 := ⟨fun x ↦ .nat x.toNat⟩
 instance : MachineEncoding UInt64 := ⟨fun x ↦ .nat x.toNat⟩
 instance : MachineEncoding ℕ := ⟨.nat⟩
 instance {n : ℕ} : MachineEncoding (Fin n) := ⟨fun i ↦ .nat i.val⟩
@@ -332,9 +297,6 @@ instance : MachineEncoding Semantics.LeanIsaProgram :=
 instance : MachineEncoding Opening := ⟨fun o ↦ .constructor 0 [encodeValue o.leafIndex,
     encodeValue o.leaf, encodeValue o.path]⟩
 
-instance : MachineEncoding Proof :=
-  ⟨fun π ↦ .constructor 0 [encodeValue π.stream, encodeValue π.openings]⟩
-
 instance {program : Semantics.LeanIsaProgram} : MachineEncoding (Execution program) :=
   ⟨fun execution ↦ .constructor 0 [encodeValue execution.logMemorySize,
     encodeFiniteFunction execution.memory, encodeValue execution.stepCount]⟩
@@ -357,20 +319,20 @@ open LeanVM.Node Common
 
 @[expose] public section
 
-/-! ### How the decoder's output is encoded: each structure as a constructor with tag `0` and its fields in order -/
+/-! ### How the decoder's values are encoded: each structure as a constructor with tag `0` and its
+fields in order -/
 
-instance : MachineEncoding HashSig.PublicKey :=
-  ⟨fun k ↦ .constructor 0 [encodeValue k.root, encodeValue k.parameter]⟩
+instance : MachineEncoding HashSig.Message := ⟨fun m ↦ .constructor 0 [encodeValue m.bytes]⟩
 
-instance : MachineEncoding Sphincs.PublicKey :=
-  ⟨fun k ↦ .constructor 0 [encodeValue k.publicSeed, encodeValue k.root]⟩
+instance : MachineEncoding LeanXmss.PublicKey := ⟨fun k ↦ .constructor 0 [encodeValue k.bytes]⟩
 
-instance : MachineEncoding LeanXmss.LayerSignature :=
-  ⟨fun σ ↦ .constructor 0 [encodeValue σ.randomizer, encodeValue σ.chainValues,
-    encodeValue σ.authenticationPath]⟩
+instance : MachineEncoding Sphincs.PublicKey := ⟨fun k ↦ .constructor 0 [encodeValue k.bytes]⟩
 
-instance : MachineEncoding LeanXmss.Signature :=
-  ⟨fun σ ↦ .constructor 0 [encodeValue σ.leafIndex, encodeValue σ.layers]⟩
+instance : MachineEncoding LeanXmss.SignatureFields :=
+  ⟨fun σ ↦ .constructor 0 [encodeValue σ.leafIndex, encodeValue σ.randomizer,
+    encodeValue σ.chainValues, encodeValue σ.authenticationPath]⟩
+
+instance : MachineEncoding LeanXmss.Signature := ⟨fun σ ↦ .constructor 0 [encodeValue σ.bytes]⟩
 
 instance : MachineEncoding Sphincs.ForsTreeOpening :=
   ⟨fun o ↦ .constructor 0 [encodeValue o.secret, encodeValue o.path]⟩
@@ -381,9 +343,11 @@ instance (layer : Sphincs.Layer) : MachineEncoding (Sphincs.LayerSignature layer
 
 /-- A signature; its layers, a dependent function of the layer, as the array of their values,
 bottom first. -/
-instance : MachineEncoding Sphincs.Signature :=
+instance : MachineEncoding Sphincs.SignatureFields :=
   ⟨fun σ ↦ .constructor 0 [encodeValue σ.randomizer, encodeValue σ.forsOpening,
     .array (Array.ofFn fun layer ↦ encodeValue (σ.layers layer))]⟩
+
+instance : MachineEncoding Sphincs.Signature := ⟨fun σ ↦ .constructor 0 [encodeValue σ.bytes]⟩
 
 instance : MachineEncoding BytecodeClaim :=
   ⟨fun c ↦ .constructor 0 [encodeValue c.bytecodePoint, encodeValue c.bytecodeValue]⟩

@@ -7,11 +7,11 @@
 
 module
 
-public import LeanVM.Protocol.LeanIsa.Sound
-public import LeanVM.Protocol.ToArkLib.Refinement
+import LeanVM.Protocol.LeanIsa.Sound
 import LeanVM.Arithmetization.Completeness.Satisfied
 public import LeanVM.Protocol.LeanIsa.Read
 import LeanVM.Protocol.LeanIsa.Relation
+public import LeanVM.Protocol.LeanIsa.Bus
 
 /-!
 # The adaptor, completeness
@@ -163,7 +163,7 @@ private theorem bytecodeRow_cell (i : Fin (2 ^ prog.logSize)) (c : K) :
   simp [bytecodeRowOf, explicit_provable_type, ProvableStruct.componentsToElements,
     ProvableStruct.toComponents, toComponents, circuit_norm]
   rw [Vector.getElem_append]
-  simp
+  simp only [lt_self_iff_false, ↓reduceDIte, tsub_self]
   rw [Vector.getElem_append]
   simp
 
@@ -247,8 +247,7 @@ private theorem cells_stackOf {input : PublicInput} (h : SatisfiedBy prog input 
       refine Eq.trans ?_ (column_outCol_of_aux prog _ _ (aux_stackOf prog _ w) l _).symm
       refine (outLane_of_satisfiedBy h hs x x.isLt l).trans ?_
       simp only [KeccakRegion.state, Nat.zero_add]
-      congr 3
-      funext l'
+      refine congrArg (fun L ↦ stateLanes (keccakF1600 (laneState L)) l) (funext fun l' ↦ ?_)
       refine Eq.trans ?_ (word_stackOf prog _ w l' (by omega) _).symm
       refine Eq.trans ?_ (keccakWitness_getElem prog _ w l' (by omega) x.val
         (lt_of_lt_of_le x.isLt ((witnessSizes w hp).rows_le 5)) _).symm

@@ -11,10 +11,6 @@ module
 public import LeanVM.Protocol.Verifier.Claims
 import LeanVM.Protocol.EndToEnd.Sound.Frame
 public import LeanVM.Protocol.Compile.Rom.History
-public import CompPoly.Univariate.Basic
-public import VCVio.OracleComp.QueryTracking.LoggingOracle.Core
-public import VCVio.OracleComp.QueryTracking.RandomOracle.Simulation
-public import VCVio.OracleComp.QueryTracking.WriterCost
 
 /-!
 # Runs of the compiled verifier
@@ -89,19 +85,21 @@ theorem xrun_after {α : Type} :
         exact hw _ _ _ hm
       · simp at hr
     · simp at hr
-  | .commit height width k, s, h, _, _, _, hr => by
+  | .commit height width _ k, s, h, _, _, _, hr => by
     simp only [xrun] at hr
     split at hr
-    · simp only [Option.bind_eq_some_iff] at hr
-      obtain ⟨_, _, _, _, hr⟩ := hr
-      obtain ⟨l, rfl, hl, hw⟩ := xrun_after _ _ _ hr
-      refine ⟨_ :: l, List.append_assoc _ _ _, by simpa [VerifierProgram.after] using hl, ?_⟩
-      intro ht w W hm
-      rcases List.mem_cons.1 hm with he | hm
-      · simp only [Ev.commit.injEq] at he
-        obtain ⟨-, rfl, rfl⟩ := he
-        exact wellShaped_extract _ _ _ _
-      · exact hw _ _ _ hm
+    · split at hr
+      · simp only [Option.bind_eq_some_iff] at hr
+        obtain ⟨_, _, _, _, hr⟩ := hr
+        obtain ⟨l, rfl, hl, hw⟩ := xrun_after _ _ _ hr
+        refine ⟨_ :: l, List.append_assoc _ _ _, by simpa [VerifierProgram.after] using hl, ?_⟩
+        intro ht w W hm
+        rcases List.mem_cons.1 hm with he | hm
+        · simp only [Ev.commit.injEq] at he
+          obtain ⟨-, rfl, rfl⟩ := he
+          exact wellShaped_extract _ _ _ _
+        · exact hw _ _ _ hm
+      · simp at hr
     · simp at hr
   | .query i ps k, s, h, _, _, _, hr => by
     simp only [xrun] at hr
@@ -141,11 +139,10 @@ theorem readSizes_ne_ret (bytecode : List K) (a : Layout × ℕ) : readAnnounced
 
 /-- **The stack's root returns after exactly one commitment**, of the shape of the ladder's first
 level. -/
-theorem commitStack_after_ret {logN logInvRate : ℕ} {m : List Ev}
-    (h : (commitStack logN logInvRate).after m = some (.ret ())) :
+theorem commitStack_after_ret {logN logInvRate lanes : ℕ} {m : List Ev}
+    (h : (commitStack logN logInvRate lanes).after m = some (.ret ())) :
     ∃ level rest W, Whir.ladder logN logInvRate = some (level :: rest) ∧
-      m = [Ev.commit (levelShape logN level (2 ^ level.fold)).1
-        (levelShape logN level (2 ^ level.fold)).2 W] := by
+      m = [Ev.commit (levelHeight logN level) (2 ^ level.fold) W] := by
   obtain ⟨cfg, l₁, l₂, rfl, h1, h2⟩ := after_bind_ret h
   rcases hc : Whir.ladder logN logInvRate with _ | c
   · rw [hc] at h1

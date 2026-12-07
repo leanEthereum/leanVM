@@ -114,11 +114,6 @@ def Stmt.armsNextOk (p : Atom → Bool) (q : Atom → Atom → Bool) : List (Lis
   | a :: as => Stmt.blockNextOk p q a && Stmt.armsNextOk p q as
 end
 
-/-- An `inverse` hint. -/
-def isInverse : Atom → Bool
-  | .hint (.inverse ..) => true
-  | _ => false
-
 /-- `assertNe` on the hint's two values. -/
 def pinsInverse : Atom → Atom → Bool
   | .hint (.inverse x i), .assertNe x' i' _ => x == x' && i == i'

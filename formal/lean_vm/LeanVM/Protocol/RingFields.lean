@@ -11,8 +11,8 @@ module
 
 public import LeanVM.Parameters.Field
 public import LeanVM.Protocol.ToArkLib.FrobeniusMap
+import LeanVM.Parameters.PowN
 import Mathlib.Algebra.CharP.Reduced
-import Mathlib.FieldTheory.Finite.Basic
 import Mathlib.LinearAlgebra.Vandermonde
 
 /-!
@@ -105,7 +105,11 @@ private theorem frob_sum {R : Type*} [CommRing R] [ExpChar R 2] {n : ℕ} (x : R
 
 /-- Kernel check: `x^(2^d) ≠ x` for `0 < d < 64`. -/
 private theorem g_frob_ne : ∀ d : Fin 64, d.val ≠ 0 → g ^ 2 ^ d.val ≠ g := by
-  decide +kernel
+  have h : ∀ d : Fin 64, d.val ≠ 0 → K.ofBits (powLoopN 64 1 2 (2 ^ d.val)) ≠ K.ofBits 2 := by
+    decide +kernel
+  intro d hd
+  rw [show g = K.ofBits 2 from rfl, K.pow_eq_ofBits_powLoopN 2 _ (Nat.pow_lt_pow_right (by norm_num) d.isLt)]
+  exact h d hd
 
 /-- The 64 conjugates `x^(2^m)`, `m < 64`, of `x = g` are distinct. -/
 theorem g_conj_injective : Function.Injective fun m : Fin 64 ↦ g ^ 2 ^ m.val := by

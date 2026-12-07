@@ -8,9 +8,9 @@
 module
 
 public import LeanVM.Guest.CoreMode.Heap
-public import LeanVM.Guest.Exec
-public import LeanVM.Guest.Value.Tower
-public import LeanVM.Guest.TrieFacts
+import LeanVM.Guest.Exec
+import LeanVM.Guest.Value.Tower
+import LeanVM.Guest.TrieFacts
 
 /-!
 # The heap check is sound

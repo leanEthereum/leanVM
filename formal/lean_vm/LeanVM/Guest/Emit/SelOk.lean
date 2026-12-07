@@ -8,8 +8,10 @@ module
 
 public import LeanVM.Guest.Emit.Emit
 public import LeanVM.Guest.CheckSound
-public import LeanVM.Guest.CoreLemmas
+import LeanVM.Guest.CoreLemmas
 public import LeanVM.Guest.Local.Step
+import LeanVM.Parameters.Generator
+import LeanVM.Parameters.Field
 
 /-!
 # A selector's bound
@@ -32,7 +34,8 @@ the three kinds most of the guest's selectors take (`selOk`, `Emit.lean`):
 `selOk_sound`: the test passing, the precondition's bounds, the bounds on memory known at its offset
 and the scope's filed instructions holding, the selector is `g^e`, `e < n`. The fourth kind, a bound
 the scope gives (`bndOf`: a selector bounded by booleanity, products of such), is proved on the
-scope (`ScopeHolds.sel`).
+scope (`ScopeHolds.sel`). A `match` a chain enters tests the first three kinds, the memory's
+bound known at the last instruction before it (`selChain`).
 -/
 
 namespace LeanVM.Guest.Emit

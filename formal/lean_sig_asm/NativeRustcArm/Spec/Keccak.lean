@@ -3,6 +3,8 @@ module
 public import NativeRustcArm.Rodata.Names
 
 public import Elf.Arm.Spec.Mem
+public import Elf.Arm.Data
+public import NativeRustcArm.Code.Common.Program
 public import NativeRustc.Keccak.Hasher
 
 /-!
@@ -29,6 +31,9 @@ open NativeRustc
 
 /-- The round constants' bytes: the 24 constants, little-endian. -/
 def rcBytes : List UInt8 := LeanVM.Parameters.keccakRC.flatMap LeanVM.Protocol.KeccakHash.wordBytes
+
+/-- The bytes rustc's assembly holds at the round constants' label. -/
+def rcTable : List UInt8 := tableAt NativeRustcArm.roundConstantsLabel NativeRustcArm.Common.rodata
 
 /-- The stack `keccak_f` uses. -/
 def keccakFStack : Nat := 192

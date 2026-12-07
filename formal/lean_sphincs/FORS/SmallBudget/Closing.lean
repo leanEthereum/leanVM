@@ -93,22 +93,13 @@ theorem small_realFF (x qh q N ρ B c M : ℝ) (hx0 : 0 ≤ x) (hxq : x ≤ qh) 
       calc x * (2 ^ 128 : ℝ)⁻¹ * (x + N) ≤ 1 * (x + N) := mul_le_mul_of_nonneg_right hx1 (by positivity)
         _ = x + N := one_mul _
     have hp : (0 : ℝ) ≤ (1 / 2) ^ 201 := by positivity
-    nlinarith
-  have hq0 : 0 ≤ q := by linarith
+    calc ((x + N) + x * (2 ^ 128)⁻¹ * (x + N)) * (1 / 2) ^ 201 ≤ ((x + N) + (x + N)) * (1 / 2) ^ 201 :=
+          mul_le_mul_of_nonneg_right (add_le_add le_rfl this) hp
+      _ = (x + N) * 2 * (1 / 2) ^ 201 := by ring
+  have hq0 : 0 ≤ q := (add_nonneg hx0 zero_le_one).trans hq
   have e201 : ((1 : ℝ) / 2) ^ 201 = 1 / 2 ^ 201 := by rw [div_pow, one_pow]
   rw [hmain]
   rw [e201] at hfail ⊢
-  have hxq' : x ≤ 2 ^ 127 := le_trans hxq hqh
-  have key : x * (2 ^ 128)⁻¹ * (2 - 1 / 2 ^ 60) + (x + N) * 2 * (1 / 2 ^ 201) + 2 * (1 / 2 ^ 201) +
-      3 * (q / 2 ^ 256) ≤ q / 2 ^ 127 := by
-    have ex : x * (2 ^ 128 : ℝ)⁻¹ * (2 - 1 / 2 ^ 60) + (x + N) * 2 * (1 / 2 ^ 201) + 2 * (1 / 2 ^ 201) +
-        3 * (q / 2 ^ 256) = (x * (2 ^ 129 - 2 ^ 68) + (x + N) * 2 ^ 56 + 2 ^ 56 + 3 * q) / 2 ^ 256 := by
-      field_simp
-    have ey : q / (2 : ℝ) ^ 127 = q * 2 ^ 129 / 2 ^ 256 := by
-      field_simp
-    rw [ex, ey]
-    refine div_le_div_of_nonneg_right ?_ (by positivity)
-    linarith
   linarith
 
 /-- **The small-budget bound in closed form**, with the two cap terms of the scan signer. -/
@@ -159,8 +150,8 @@ theorem small_closeFF (q qh : ℕ) (hq1 : 1 ≤ q) (hq' : q - keygenCost ≤ qh)
     rw [← ENNReal.ofReal_natCast]
     refine ENNReal.ofReal_le_ofReal ?_
     rw [Nat.cast_choose_two]
-    have h0 : (0 : ℝ) ≤ (q' : ℝ) := Nat.cast_nonneg _
-    nlinarith
+    exact div_le_div_of_nonneg_right
+      (mul_le_mul_of_nonneg_left (sub_le_self _ zero_le_one) (Nat.cast_nonneg _)) zero_le_two
   unfold smallMainFF smallFailF
   rw [← hq'def]
   refine le_trans (add_le_add (add_le_add (add_le_add (add_le_add (add_le_add le_rfl

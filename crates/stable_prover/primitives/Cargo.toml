@@ -8,14 +8,15 @@ publish = false
 workspace = true
 
 [dependencies]
-isa.workspace = true
 keccak256.workspace = true
 parallel = { package = "stable_parallel", path = "../parallel" }
+verifier.workspace = true
 fiat_shamir_prover.workspace = true
 rand = { workspace = true, optional = true }
 
 [features]
-# `test_rng`, for the tests of this and other crates; off by default, keeping `rand` out of the build.
+# The uniform draws of `F64` and `F128` (`rand`'s `StandardUniform`), for other crates' tests.
+# Off by default, so `rand` stays out of the build.
 test-util = ["dep:rand"]
 
 [dev-dependencies]

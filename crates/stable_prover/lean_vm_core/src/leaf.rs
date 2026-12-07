@@ -11,10 +11,9 @@
 
 use crate::constraints::Form;
 use crate::gkr::{self, Ones};
-use pcs::sumcheck::product_sumcheck;
 use primitives::cast_slice;
 use primitives::field::{Acc8, F64, F64x8, F128, F128x8, g_pow, mul_by_g};
-use primitives::multilinear::eq_eval;
+use primitives::multilinear::{eq_eval, product_sumcheck};
 use primitives::transcript::ProverState;
 use verifier::N_BUS_TREES;
 use verifier::layout::{BUS_BITS, GLOBAL_COLUMN_BASES, TABLE_WIDTHS};
@@ -124,7 +123,7 @@ struct Tree<'a> {
 
 /// Prove the bus balances (§sec:gp to §sec:leafstack).
 ///
-/// The stream: the [`verifier::bus_grinding_bits`] grind and the fingerprint `(α⃗, β)`; the batched GKR
+/// The proof carries: the [`verifier::bus_grinding_bits`] grind and the fingerprint `(α⃗, β)`; the batched GKR
 /// ([`gkr::prove_products`]); the boundary blocks' fresh column values; the bytecode's share
 /// ([`prove_bytecode_share`]).
 pub(crate) fn prove_balance(
@@ -399,7 +398,7 @@ fn public_columns<'a>(block: &Block, public: &[&'a [F64]]) -> impl Iterator<Item
 }
 
 /// The program's share of a bytecode leaf, `S = Σ_x α_x·P(ζ_lo, x)` over the slots `x` of the stacked bytecode `P`
-/// (§sec:e2e-bc), reduced to one evaluation of `P`. The stream: `S`, a sumcheck of [`BUS_BITS`] degree-two rounds
+/// (§sec:e2e-bc), reduced to one evaluation of `P`. The proof carries: `S`, a sumcheck of [`BUS_BITS`] degree-two rounds
 /// over `x`, the low bit bound first, ending at `r⃗`, then `P(ζ_lo, r⃗)`, whose product with `α̃(r⃗)` the verifier
 /// checks against the last round.
 fn prove_bytecode_share(push: &[Block], public: &[&[F64]], zeta: &[F128], alpha: &[F128], ps: &mut ProverState) {
@@ -423,7 +422,7 @@ fn prove_bytecode_share(push: &[Block], public: &[&[F64]], zeta: &[F128], alpha:
 #[cfg(test)]
 mod tests {
     use super::*;
-    use primitives::test_rng::Rng;
+    use rand::{Rng, SeedableRng, rngs::StdRng};
 
     /// A coordinate's value at row `z`, from its definition.
     fn coord_value(c: &Coord, cols: &[&[F64]], public: &[&[F64]], z: usize) -> F64 {
@@ -456,12 +455,10 @@ mod tests {
     /// The builder's leaves are their definitions.
     #[test]
     fn built_leaves_match_the_definition() {
-        let mut rng = Rng::new(0x9E37_79B9_7F4A_7C15);
-        let columns: Vec<Vec<F64>> = (0..6)
-            .map(|_| (0..1 << 12).map(|_| F64(rng.next_u64())).collect())
-            .collect();
+        let mut rng = StdRng::seed_from_u64(0x9E37_79B9_7F4A_7C15);
+        let columns: Vec<Vec<F64>> = (0..6).map(|_| (0..1 << 12).map(|_| rng.random()).collect()).collect();
         let cols: Vec<&[F64]> = columns.iter().map(Vec::as_slice).collect();
-        let bytecode: Vec<F64> = (0..1 << 11).map(|_| F64(rng.next_u64())).collect();
+        let bytecode: Vec<F64> = (0..1 << 11).map(|_| rng.random()).collect();
         let public = [bytecode.as_slice()];
         let block = |kappa: usize, rows: usize, coords: Vec<Coord>| Block {
             kappa,
@@ -493,7 +490,7 @@ mod tests {
             block(1, 2, vec![Const(F64(3)), Col(0)]),
         ];
         let count = vec![block(12, 3001, vec![Col(1)]), block(11, 1 << 11, vec![Col(2)])];
-        let alpha = rng.ext_vec(1 << BUS_BITS);
+        let alpha: Vec<F128> = (0..1 << BUS_BITS).map(|_| rng.random()).collect();
         let beta = F128::new(27, 18);
         for (blocks, beta) in [(&push, beta), (&pull, beta), (&count, F128::ZERO)] {
             let tree = Tree {

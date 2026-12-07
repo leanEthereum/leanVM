@@ -10,6 +10,8 @@ public import LeanVM.Guest.Budget.FinalP
 public import LeanVM.Guest.B1.Main.MainHonestE
 public import LeanVM.Guest.Budget.Final
 public import LeanVM.Guest.Data.NameStrings
+import LeanVM.Guest.Start
+import Clean.Circuit.Basic
 
 /-!
 # `main` within the budget, with its pops, every node exact

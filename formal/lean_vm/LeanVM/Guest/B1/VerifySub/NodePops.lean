@@ -7,12 +7,13 @@
 module
 
 public import LeanVM.Guest.B1.VerifySub.NodeShapes
-public import LeanVM.Guest.B1.Common.Find
+import LeanVM.Guest.B1.Common.Find
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«certify_placement»
-import LeanVM.Guest.Data.ValNames.«verify_sub»
-import LeanVM.Guest.Data.ValNames.«verify_tables»
+import LeanVM.Guest.Data.ValNames.certify_placement
+import LeanVM.Guest.Data.ValNames.verify_sub
+import LeanVM.Guest.Data.ValNames.verify_tables
 public import LeanVM.Guest.Data.NameStrings
+import LeanVM.Guest.B1.Common.PopsSeg
 
 /-!
 # The nodes' pops
@@ -93,7 +94,7 @@ theorem vs_pops (hv : (Memory.Tree.node fn_idx% «verify_sub» σ bufs kids).Val
         (([597, 598, 599, 600, 601, 602, 0, 1, 254, 253, 71, 26, 4, 386, 582, 6, 604, 603, 607, 605, 25].map V.n).map σ)
         (((List.range 10).map fun k => V.n ((val% «verify_sub» "fs0@4") + k)).map σ) ∧
       tos.name = vsOpen[i] ∧
-      tos.Valid coreProgram rd (([66, 1441, 1442, 1443, 1444, 1445, 1987, 268, 271, 1989, 1991].map V.n).map σ)
+      tos.Valid coreProgram rd (([66, 1441, 1442, 1443, 1444, 1445, 1987, 268, 271, 274, 1989, 1991, 4].map V.n).map σ)
         (((List.range 5).map fun k => V.n ((val% «verify_sub» "sumcheck_target") + k)).map σ) ∧ tcp ∈ kids ∧ tvt ∈ kids ∧ tos ∈ kids ∧
       (Memory.Tree.node fn_idx% «verify_sub» σ bufs kids).pops coreProgram rd =
         vsPops rd σ ++ tcp.pops coreProgram rd ++ tvt.pops coreProgram rd ++ tos.pops coreProgram rd := by

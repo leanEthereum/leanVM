@@ -12,6 +12,7 @@ module
 public import LeanVM.Protocol.EndToEnd.Complete.Rom
 public import LeanVM.Protocol.Rom.Statement
 public import LeanVM.Protocol.WithHash
+import VCVio.EvalDist.Monad.Basic
 
 /-!
 # Completeness in the random-oracle model, as `LeanVM/Protocol/Rom/Statement.lean` states it

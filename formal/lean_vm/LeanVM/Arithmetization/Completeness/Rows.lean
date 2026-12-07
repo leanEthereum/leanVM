@@ -8,6 +8,7 @@
 module
 
 public import LeanVM.Arithmetization.Completeness.Messages
+import LeanVM.Parameters.Field
 
 @[expose] public section
 
@@ -318,6 +319,65 @@ theorem limbsAt_laneCells {κ : ℕ} {mem : MemoryImage κ} {a : K} {L : Fin 25 
   rw [MemImage.limbsAt_eq_of_read h]
   simp [laneCells, limb_ofLimbs]
 
+/-- The low limb of cell `c` as the `KECCAK` circuit writes it, from the layout flag `o` (`layoutFlagWord`): the lane before it joins in the odd layout. -/
+def cellLo (L : Fin 25 → K) (free o : K) : ℕ → K
+  | 0 => L 0 + o * L 0 + o * free
+  | 1 => L 2 + o * L 2 + o * L 1
+  | 2 => L 4 + o * L 4 + o * L 3
+  | 3 => L 6 + o * L 6 + o * L 5
+  | 4 => L 8 + o * L 8 + o * L 7
+  | 5 => L 10 + o * L 10 + o * L 9
+  | 6 => L 12 + o * L 12 + o * L 11
+  | 7 => L 14 + o * L 14 + o * L 13
+  | 8 => L 16 + o * L 16 + o * L 15
+  | 9 => L 17
+  | 10 => L 19
+  | 11 => L 21
+  | 12 => L 23
+  | _ => 0
+
+/-- The high limb of cell `c`, as `cellLo`. -/
+def cellHi (L : Fin 25 → K) (free o : K) : ℕ → K
+  | 0 => L 1 + o * L 1 + o * L 0
+  | 1 => L 3 + o * L 3 + o * L 2
+  | 2 => L 5 + o * L 5 + o * L 4
+  | 3 => L 7 + o * L 7 + o * L 6
+  | 4 => L 9 + o * L 9 + o * L 8
+  | 5 => L 11 + o * L 11 + o * L 10
+  | 6 => L 13 + o * L 13 + o * L 12
+  | 7 => L 15 + o * L 15 + o * L 14
+  | 8 => free + o * free + o * L 16
+  | 9 => L 18
+  | 10 => L 20
+  | 11 => L 22
+  | 12 => L 24
+  | _ => 0
+
+/-- The limbs of the cells of lanes in the layout `b` are the circuit's, at the flag of `b`. -/
+theorem laneLimb_cellLanes (L : Fin 25 → K) (free : K) (b : Bool) {c : ℕ} (hc : c < 13) :
+    laneLimb L free (cellLanes b c).1 = cellLo L free (layoutFlagWord b) c ∧
+      laneLimb L free (cellLanes b c).2 = cellHi L free (layoutFlagWord b) c := by
+  cases b <;> interval_cases c <;>
+    simp [cellLanes, laneLimb, cellLo, cellHi, layoutFlagWord, CharTwo.add_self_eq_zero]
+
+
+theorem laneLimb_lo (L : Fin 25 → K) (free : K) (b : Bool) {c : ℕ} (hc : c < 13) :
+    laneLimb L free (cellLanes b c).1 = cellLo L free (layoutFlagWord b) c :=
+  (laneLimb_cellLanes L free b hc).1
+
+theorem laneLimb_hi (L : Fin 25 → K) (free : K) (b : Bool) {c : ℕ} (hc : c < 13) :
+    laneLimb L free (cellLanes b c).2 = cellHi L free (layoutFlagWord b) c :=
+  (laneLimb_cellLanes L free b hc).2
+
+/-- The limbs the image holds at an address that holds a cell of lanes, as the circuit writes
+them. -/
+theorem limbsAt_laneCells' {κ : ℕ} {mem : MemoryImage κ} {a : K} {L : Fin 25 → K} {odd : Bool}
+    {free : K} {c : Fin 13} (h : mem.read a = some (laneCells L odd free c)) :
+    mem.limbsAt a =
+      #v[cellLo L free (layoutFlagWord odd) c, cellHi L free (layoutFlagWord odd) c] := by
+  rw [limbsAt_laneCells h, (laneLimb_cellLanes L free odd c.isLt).1,
+    (laneLimb_cellLanes L free odd c.isLt).2]
+
 /-- `x + y + x = y` in characteristic two. -/
 theorem add_add_self_left (x y : K) : x + y + x = y := by
   rw [add_comm x y, add_assoc, CharTwo.add_self_eq_zero, add_zero]
@@ -348,125 +408,82 @@ theorem keccak_exec_sends {κ : ℕ} {mem : MemoryImage κ} {pc fp : K} {om : Fi
   have hRb : R.ob8 = ob8 := rfl
   have hRc : R.ocap = ocap := rfl
   have hRo : R.oout = oout := rfl
-  have hL0 : mem.limbsAt (fp * om 0) =
-      #v[laneLimb R.inLanes R.free (cellLanes inOdd 0).1, laneLimb R.inLanes R.free (cellLanes inOdd 0).2] := by
-    simpa [hRoms, hRf, hRt, hRb, hRc, hRo, keccakInputCellOffset] using limbsAt_laneCells (hb.in_eq ⟨0, by decide⟩)
-  have hL1 : mem.limbsAt (fp * om 1) =
-      #v[laneLimb R.inLanes R.free (cellLanes inOdd 1).1, laneLimb R.inLanes R.free (cellLanes inOdd 1).2] := by
-    simpa [hRoms, hRf, hRt, hRb, hRc, hRo, keccakInputCellOffset] using limbsAt_laneCells (hb.in_eq ⟨1, by decide⟩)
-  have hL2 : mem.limbsAt (fp * om 2) =
-      #v[laneLimb R.inLanes R.free (cellLanes inOdd 2).1, laneLimb R.inLanes R.free (cellLanes inOdd 2).2] := by
-    simpa [hRoms, hRf, hRt, hRb, hRc, hRo, keccakInputCellOffset] using limbsAt_laneCells (hb.in_eq ⟨2, by decide⟩)
-  have hL3 : mem.limbsAt (fp * om 3) =
-      #v[laneLimb R.inLanes R.free (cellLanes inOdd 3).1, laneLimb R.inLanes R.free (cellLanes inOdd 3).2] := by
-    simpa [hRoms, hRf, hRt, hRb, hRc, hRo, keccakInputCellOffset] using limbsAt_laneCells (hb.in_eq ⟨3, by decide⟩)
-  have hL4 : mem.limbsAt (fp * (g ^ 0 * otail)) =
-      #v[laneLimb R.inLanes R.free (cellLanes inOdd 4).1, laneLimb R.inLanes R.free (cellLanes inOdd 4).2] := by
-    simpa [hRoms, hRf, hRt, hRb, hRc, hRo, keccakInputCellOffset] using limbsAt_laneCells (hb.in_eq ⟨4, by decide⟩)
-  have hL5 : mem.limbsAt (fp * (g ^ 1 * otail)) =
-      #v[laneLimb R.inLanes R.free (cellLanes inOdd 5).1, laneLimb R.inLanes R.free (cellLanes inOdd 5).2] := by
-    simpa [hRoms, hRf, hRt, hRb, hRc, hRo, keccakInputCellOffset] using limbsAt_laneCells (hb.in_eq ⟨5, by decide⟩)
-  have hL6 : mem.limbsAt (fp * (g ^ 2 * otail)) =
-      #v[laneLimb R.inLanes R.free (cellLanes inOdd 6).1, laneLimb R.inLanes R.free (cellLanes inOdd 6).2] := by
-    simpa [hRoms, hRf, hRt, hRb, hRc, hRo, keccakInputCellOffset] using limbsAt_laneCells (hb.in_eq ⟨6, by decide⟩)
-  have hL7 : mem.limbsAt (fp * (g ^ 3 * otail)) =
-      #v[laneLimb R.inLanes R.free (cellLanes inOdd 7).1, laneLimb R.inLanes R.free (cellLanes inOdd 7).2] := by
-    simpa [hRoms, hRf, hRt, hRb, hRc, hRo, keccakInputCellOffset] using limbsAt_laneCells (hb.in_eq ⟨7, by decide⟩)
-  have hL8 : mem.limbsAt (fp * ob8) =
-      #v[laneLimb R.inLanes R.free (cellLanes inOdd 8).1, laneLimb R.inLanes R.free (cellLanes inOdd 8).2] := by
-    simpa [hRoms, hRf, hRt, hRb, hRc, hRo, keccakInputCellOffset] using limbsAt_laneCells (hb.in_eq ⟨8, by decide⟩)
-  have hL9 : mem.limbsAt (fp * (g ^ 0 * ocap)) =
-      #v[laneLimb R.inLanes R.free (cellLanes inOdd 9).1, laneLimb R.inLanes R.free (cellLanes inOdd 9).2] := by
-    simpa [hRoms, hRf, hRt, hRb, hRc, hRo, keccakInputCellOffset] using limbsAt_laneCells (hb.in_eq ⟨9, by decide⟩)
-  have hL10 : mem.limbsAt (fp * (g ^ 1 * ocap)) =
-      #v[laneLimb R.inLanes R.free (cellLanes inOdd 10).1, laneLimb R.inLanes R.free (cellLanes inOdd 10).2] := by
-    simpa [hRoms, hRf, hRt, hRb, hRc, hRo, keccakInputCellOffset] using limbsAt_laneCells (hb.in_eq ⟨10, by decide⟩)
-  have hL11 : mem.limbsAt (fp * (g ^ 2 * ocap)) =
-      #v[laneLimb R.inLanes R.free (cellLanes inOdd 11).1, laneLimb R.inLanes R.free (cellLanes inOdd 11).2] := by
-    simpa [hRoms, hRf, hRt, hRb, hRc, hRo, keccakInputCellOffset] using limbsAt_laneCells (hb.in_eq ⟨11, by decide⟩)
-  have hL12 : mem.limbsAt (fp * (g ^ 3 * ocap)) =
-      #v[laneLimb R.inLanes R.free (cellLanes inOdd 12).1, laneLimb R.inLanes R.free (cellLanes inOdd 12).2] := by
-    simpa [hRoms, hRf, hRt, hRb, hRc, hRo, keccakInputCellOffset] using limbsAt_laneCells (hb.in_eq ⟨12, by decide⟩)
+  have hLs : ∀ c (hc : c < 13), mem.limbsAt (fp * keccakInputCellOffset om otail ob8 ocap ⟨c, hc⟩) =
+      #v[cellLo R.inLanes R.free (layoutFlagWord inOdd) c,
+        cellHi R.inLanes R.free (layoutFlagWord inOdd) c] := fun c hc ↦ by
+    have := limbsAt_laneCells' (hb.in_eq ⟨c, hc⟩)
+    rwa [hRoms] at this
+  have hL0 : mem.limbsAt (fp * om 0) = _ := hLs 0 (by norm_num)
+  have hL1 : mem.limbsAt (fp * om 1) = _ := hLs 1 (by norm_num)
+  have hL2 : mem.limbsAt (fp * om 2) = _ := hLs 2 (by norm_num)
+  have hL3 : mem.limbsAt (fp * om 3) = _ := hLs 3 (by norm_num)
+  have hL4 : mem.limbsAt (fp * (g ^ 0 * otail)) = _ := hLs 4 (by norm_num)
+  have hL5 : mem.limbsAt (fp * (g ^ 1 * otail)) = _ := hLs 5 (by norm_num)
+  have hL6 : mem.limbsAt (fp * (g ^ 2 * otail)) = _ := hLs 6 (by norm_num)
+  have hL7 : mem.limbsAt (fp * (g ^ 3 * otail)) = _ := hLs 7 (by norm_num)
+  have hL8 : mem.limbsAt (fp * ob8) = _ := hLs 8 (by norm_num)
+  have hL9 : mem.limbsAt (fp * (g ^ 0 * ocap)) = _ := hLs 9 (by norm_num)
+  have hL10 : mem.limbsAt (fp * (g ^ 1 * ocap)) = _ := hLs 10 (by norm_num)
+  have hL11 : mem.limbsAt (fp * (g ^ 2 * ocap)) = _ := hLs 11 (by norm_num)
+  have hL12 : mem.limbsAt (fp * (g ^ 3 * ocap)) = _ := hLs 12 (by norm_num)
+  have hOs : ∀ c (hc : c < 13), c < outCells.cellCount →
+      mem.limbsAt (fp * (g ^ c * oout)) =
+        #v[cellLo R.outLanes 0 (layoutFlagWord outOdd) c,
+          cellHi R.outLanes 0 (layoutFlagWord outOdd) c] := fun c hc hco ↦
+    limbsAt_laneCells' (hb.out_eq ⟨c, hc⟩ hco)
   rw [rowSends_mk, keccak_sends_gen _ _ _ _ (eval_rowVar _ data)]
   cases outCells
   · -- `one`: the first 1 output cell written
-    have hO0 : mem.limbsAt (fp * (g ^ 0 * oout)) =
-        #v[laneLimb R.outLanes 0 (cellLanes outOdd 0).1, laneLimb R.outLanes 0 (cellLanes outOdd 0).2] := by
-      simpa [hRf, hRo] using limbsAt_laneCells (hb.out_eq ⟨0, by decide⟩ (by decide))
+    have hO0 : mem.limbsAt (fp * (g ^ 0 * oout)) = _ := hOs 0 (by norm_num) (by decide)
+    simp only [cellLo, cellHi, mul_zero, add_zero] at hO0
     simp only [sendsOf, skipSends, readsOf, readAddrs, skipsOf, KeccakOutputCells.cellCount,
       List.range_succ, List.range_zero, List.filter, List.map, List.mapIdx_cons, List.mapIdx_nil,
       List.nil_append, List.cons_append, List.flatMap_cons, List.flatMap_nil, List.append_nil,
       memMsgOf_eq]
     simp only [Nat.reduceLeDiff, decide_true, decide_false] at *
     rw [hL0, hL1, hL2, hL3, hL4, hL5, hL6, hL7, hL8, hL9, hL10, hL11, hL12, hO0]
-    cases inOdd <;> cases outOdd <;> simp [hR, keccakRowOf, KeccakRow.inLanes, KeccakRow.outLanes,
-      bcMsgOf, laneLimb, cellLanes, busEntry, Registers.next, layoutFlagWord, keccakOutputFlags, keccakOutLanes,
+    simp only [cellLo, cellHi]
+    simp [hR, keccakRowOf, KeccakRow.inLanes, KeccakRow.outLanes, bcMsgOf, busEntry, Registers.next,
+      keccakOutputFlags, keccakOutLanes, laneLimb_lo, laneLimb_hi, cellLo, cellHi, layoutFlagWord,
       CharTwo.add_self_eq_zero]
   · -- `two`: the first 2 output cells written
-    have hO0 : mem.limbsAt (fp * (g ^ 0 * oout)) =
-        #v[laneLimb R.outLanes 0 (cellLanes outOdd 0).1, laneLimb R.outLanes 0 (cellLanes outOdd 0).2] := by
-      simpa [hRf, hRo] using limbsAt_laneCells (hb.out_eq ⟨0, by decide⟩ (by decide))
-    have hO1 : mem.limbsAt (fp * (g ^ 1 * oout)) =
-        #v[laneLimb R.outLanes 0 (cellLanes outOdd 1).1, laneLimb R.outLanes 0 (cellLanes outOdd 1).2] := by
-      simpa [hRf, hRo] using limbsAt_laneCells (hb.out_eq ⟨1, by decide⟩ (by decide))
+    have hO0 : mem.limbsAt (fp * (g ^ 0 * oout)) = _ := hOs 0 (by norm_num) (by decide)
+    have hO1 : mem.limbsAt (fp * (g ^ 1 * oout)) = _ := hOs 1 (by norm_num) (by decide)
+    simp only [cellLo, cellHi, mul_zero, add_zero] at hO0 hO1
     simp only [sendsOf, skipSends, readsOf, readAddrs, skipsOf, KeccakOutputCells.cellCount,
       List.range_succ, List.range_zero, List.filter, List.map, List.mapIdx_cons, List.mapIdx_nil,
       List.nil_append, List.cons_append, List.flatMap_cons, List.flatMap_nil, List.append_nil,
       memMsgOf_eq]
     simp only [Nat.reduceLeDiff, decide_true, decide_false] at *
     rw [hL0, hL1, hL2, hL3, hL4, hL5, hL6, hL7, hL8, hL9, hL10, hL11, hL12, hO0, hO1]
-    cases inOdd <;> cases outOdd <;> simp [hR, keccakRowOf, KeccakRow.inLanes, KeccakRow.outLanes,
-      bcMsgOf, laneLimb, cellLanes, busEntry, Registers.next, layoutFlagWord, keccakOutputFlags, keccakOutLanes,
+    simp only [cellLo, cellHi]
+    simp [hR, keccakRowOf, KeccakRow.inLanes, KeccakRow.outLanes, bcMsgOf, busEntry, Registers.next,
+      keccakOutputFlags, keccakOutLanes, laneLimb_lo, laneLimb_hi, cellLo, cellHi, layoutFlagWord,
       CharTwo.add_self_eq_zero, add_add_self_left]
   · -- `all`: the first 13 output cells written
-    have hO0 : mem.limbsAt (fp * (g ^ 0 * oout)) =
-        #v[laneLimb R.outLanes 0 (cellLanes outOdd 0).1, laneLimb R.outLanes 0 (cellLanes outOdd 0).2] := by
-      simpa [hRf, hRo] using limbsAt_laneCells (hb.out_eq ⟨0, by decide⟩ (by decide))
-    have hO1 : mem.limbsAt (fp * (g ^ 1 * oout)) =
-        #v[laneLimb R.outLanes 0 (cellLanes outOdd 1).1, laneLimb R.outLanes 0 (cellLanes outOdd 1).2] := by
-      simpa [hRf, hRo] using limbsAt_laneCells (hb.out_eq ⟨1, by decide⟩ (by decide))
-    have hO2 : mem.limbsAt (fp * (g ^ 2 * oout)) =
-        #v[laneLimb R.outLanes 0 (cellLanes outOdd 2).1, laneLimb R.outLanes 0 (cellLanes outOdd 2).2] := by
-      simpa [hRf, hRo] using limbsAt_laneCells (hb.out_eq ⟨2, by decide⟩ (by decide))
-    have hO3 : mem.limbsAt (fp * (g ^ 3 * oout)) =
-        #v[laneLimb R.outLanes 0 (cellLanes outOdd 3).1, laneLimb R.outLanes 0 (cellLanes outOdd 3).2] := by
-      simpa [hRf, hRo] using limbsAt_laneCells (hb.out_eq ⟨3, by decide⟩ (by decide))
-    have hO4 : mem.limbsAt (fp * (g ^ 4 * oout)) =
-        #v[laneLimb R.outLanes 0 (cellLanes outOdd 4).1, laneLimb R.outLanes 0 (cellLanes outOdd 4).2] := by
-      simpa [hRf, hRo] using limbsAt_laneCells (hb.out_eq ⟨4, by decide⟩ (by decide))
-    have hO5 : mem.limbsAt (fp * (g ^ 5 * oout)) =
-        #v[laneLimb R.outLanes 0 (cellLanes outOdd 5).1, laneLimb R.outLanes 0 (cellLanes outOdd 5).2] := by
-      simpa [hRf, hRo] using limbsAt_laneCells (hb.out_eq ⟨5, by decide⟩ (by decide))
-    have hO6 : mem.limbsAt (fp * (g ^ 6 * oout)) =
-        #v[laneLimb R.outLanes 0 (cellLanes outOdd 6).1, laneLimb R.outLanes 0 (cellLanes outOdd 6).2] := by
-      simpa [hRf, hRo] using limbsAt_laneCells (hb.out_eq ⟨6, by decide⟩ (by decide))
-    have hO7 : mem.limbsAt (fp * (g ^ 7 * oout)) =
-        #v[laneLimb R.outLanes 0 (cellLanes outOdd 7).1, laneLimb R.outLanes 0 (cellLanes outOdd 7).2] := by
-      simpa [hRf, hRo] using limbsAt_laneCells (hb.out_eq ⟨7, by decide⟩ (by decide))
-    have hO8 : mem.limbsAt (fp * (g ^ 8 * oout)) =
-        #v[laneLimb R.outLanes 0 (cellLanes outOdd 8).1, laneLimb R.outLanes 0 (cellLanes outOdd 8).2] := by
-      simpa [hRf, hRo] using limbsAt_laneCells (hb.out_eq ⟨8, by decide⟩ (by decide))
-    have hO9 : mem.limbsAt (fp * (g ^ 9 * oout)) =
-        #v[laneLimb R.outLanes 0 (cellLanes outOdd 9).1, laneLimb R.outLanes 0 (cellLanes outOdd 9).2] := by
-      simpa [hRf, hRo] using limbsAt_laneCells (hb.out_eq ⟨9, by decide⟩ (by decide))
-    have hO10 : mem.limbsAt (fp * (g ^ 10 * oout)) =
-        #v[laneLimb R.outLanes 0 (cellLanes outOdd 10).1, laneLimb R.outLanes 0 (cellLanes outOdd 10).2] := by
-      simpa [hRf, hRo] using limbsAt_laneCells (hb.out_eq ⟨10, by decide⟩ (by decide))
-    have hO11 : mem.limbsAt (fp * (g ^ 11 * oout)) =
-        #v[laneLimb R.outLanes 0 (cellLanes outOdd 11).1, laneLimb R.outLanes 0 (cellLanes outOdd 11).2] := by
-      simpa [hRf, hRo] using limbsAt_laneCells (hb.out_eq ⟨11, by decide⟩ (by decide))
-    have hO12 : mem.limbsAt (fp * (g ^ 12 * oout)) =
-        #v[laneLimb R.outLanes 0 (cellLanes outOdd 12).1, laneLimb R.outLanes 0 (cellLanes outOdd 12).2] := by
-      simpa [hRf, hRo] using limbsAt_laneCells (hb.out_eq ⟨12, by decide⟩ (by decide))
+    have hO0 : mem.limbsAt (fp * (g ^ 0 * oout)) = _ := hOs 0 (by norm_num) (by decide)
+    have hO1 : mem.limbsAt (fp * (g ^ 1 * oout)) = _ := hOs 1 (by norm_num) (by decide)
+    have hO2 : mem.limbsAt (fp * (g ^ 2 * oout)) = _ := hOs 2 (by norm_num) (by decide)
+    have hO3 : mem.limbsAt (fp * (g ^ 3 * oout)) = _ := hOs 3 (by norm_num) (by decide)
+    have hO4 : mem.limbsAt (fp * (g ^ 4 * oout)) = _ := hOs 4 (by norm_num) (by decide)
+    have hO5 : mem.limbsAt (fp * (g ^ 5 * oout)) = _ := hOs 5 (by norm_num) (by decide)
+    have hO6 : mem.limbsAt (fp * (g ^ 6 * oout)) = _ := hOs 6 (by norm_num) (by decide)
+    have hO7 : mem.limbsAt (fp * (g ^ 7 * oout)) = _ := hOs 7 (by norm_num) (by decide)
+    have hO8 : mem.limbsAt (fp * (g ^ 8 * oout)) = _ := hOs 8 (by norm_num) (by decide)
+    have hO9 : mem.limbsAt (fp * (g ^ 9 * oout)) = _ := hOs 9 (by norm_num) (by decide)
+    have hO10 : mem.limbsAt (fp * (g ^ 10 * oout)) = _ := hOs 10 (by norm_num) (by decide)
+    have hO11 : mem.limbsAt (fp * (g ^ 11 * oout)) = _ := hOs 11 (by norm_num) (by decide)
+    have hO12 : mem.limbsAt (fp * (g ^ 12 * oout)) = _ := hOs 12 (by norm_num) (by decide)
+    simp only [cellLo, cellHi, mul_zero, add_zero, zero_add] at hO0 hO1 hO2 hO3 hO4 hO5 hO6 hO7 hO8 hO9 hO10 hO11 hO12
     simp only [sendsOf, skipSends, readsOf, readAddrs, skipsOf, KeccakOutputCells.cellCount,
       List.range_succ, List.range_zero, List.filter, List.map, List.mapIdx_cons, List.mapIdx_nil,
       List.nil_append, List.cons_append, List.flatMap_cons, List.flatMap_nil, List.append_nil,
       memMsgOf_eq]
     simp only [Nat.reduceLeDiff, decide_false] at *
     rw [hL0, hL1, hL2, hL3, hL4, hL5, hL6, hL7, hL8, hL9, hL10, hL11, hL12, hO0, hO1, hO2, hO3, hO4, hO5, hO6, hO7, hO8, hO9, hO10, hO11, hO12]
-    cases inOdd <;> cases outOdd <;> simp [hR, keccakRowOf, KeccakRow.inLanes, KeccakRow.outLanes,
-      bcMsgOf, laneLimb, cellLanes, busEntry, Registers.next, layoutFlagWord, keccakOutputFlags, keccakOutLanes,
-      CharTwo.add_self_eq_zero, add_add_self_left]
+    simp only [cellLo, cellHi]
+    simp [hR, keccakRowOf, KeccakRow.inLanes, KeccakRow.outLanes, bcMsgOf, busEntry, Registers.next,
+      keccakOutputFlags, keccakOutLanes, layoutFlagWord, add_add_self_left]
 
 /-! ## Every cell an instruction reads is an address -/
 

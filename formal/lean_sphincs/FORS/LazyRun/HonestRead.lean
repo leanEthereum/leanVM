@@ -3,9 +3,25 @@ module
 public import FORS.LazyRun.PreparedEncodings
 public import FORS.GraphView.Position
 
--- FORS/LazyRun/Debt.lean
-section
+/-!
+# Honest read
 
+In parts:
+
+* Debt
+* Saturation
+* Interpreter
+* Presample
+* Presample
+* Lazy signer
+* Fair share
+* Accepted
+* Recovered fors
+* Interpreter facts
+* Honest read
+-/
+
+/-! ## Debt -/
 @[expose] public section
 
 /-! The forced-failure comparison as a stateful simulation that records every guess made at an
@@ -538,11 +554,7 @@ theorem withTable_fixedRun {α : Type} (model : HiddenRows.Model D R A ι)
 end FORS.Security.HiddenDebt
 end
 
-end
-
--- FORS/LazyRun/Saturation.lean
-section
-
+/-! ## Saturation -/
 @[expose] public section
 
 /-! A saturating potential on the lazy comparison. Every hash input has at most one target:
@@ -780,7 +792,6 @@ theorem weight_le_noHit_of (state : DebtState D R ι)
     · have hcard : (debts tg initial state coordinate).encard = ((avoid coordinate).card : ℕ∞) := by
         simp only [avoid, dite_eq_left hc]
         rw [Set.Finite.encard_eq_coe_toFinset_card (hfinite coordinate hc)]
-      have hle : (avoid coordinate).card ≤ Fintype.card Digest := Finset.card_le_univ _
       rw [hcard, space_eq, ENat.toENNReal_coe, ENNReal.natCast_sub,
         ENNReal.sub_div (fun _ _ => by simp),
         ENNReal.div_self (by simp) (by simp)]
@@ -1144,7 +1155,7 @@ theorem weight_store_mean (htrunc : UniformTruncation (R := R) tg) (state : Debt
             (1 - ((insert value (debts tg initial state coordinate)).encard : ℝ≥0∞) / space) *
               rest tg initial state coordinate)
           rw [hmean]
-          set debt := debts tg initial state coordinate with hdebt
+          set debt := debts tg initial state coordinate
           set count := (hfinite coordinate).toFinset.card with hcount
           have hencard : (debt.encard : ℝ≥0∞) = (count : ℝ≥0∞) := by
             rw [Set.Finite.encard_eq_coe_toFinset_card (hfinite coordinate), ENat.toENNReal_coe]
@@ -1182,11 +1193,8 @@ theorem space_eq_ofReal : space = ENNReal.ofReal spaceReal := by
   rw [space, spaceReal, ENNReal.ofReal_pow (by norm_num)]
   simp
 
-theorem oneSub_div_space (count : ℕ) (hcount : count ≤ 2 ^ 128) :
+theorem oneSub_div_space (count : ℕ) :
     1 - (count : ℝ≥0∞) / space = ENNReal.ofReal (1 - count / spaceReal) := by
-  have hle : (count : ℝ) / spaceReal ≤ 1 := by
-    rw [div_le_one spaceReal_pos, spaceReal]
-    exact_mod_cast hcount
   rw [ENNReal.ofReal_sub _ (div_nonneg (Nat.cast_nonneg _) spaceReal_pos.le), ENNReal.ofReal_one,
     ENNReal.ofReal_div_of_pos spaceReal_pos, ← space_eq_ofReal, ENNReal.ofReal_natCast]
 
@@ -1237,7 +1245,6 @@ theorem budget_le_of_le (probes before after : ℕ) (horder : before ≤ after)
 /-- One probe step: two hazards of size `1 / (N - p)` move one unit of budget into the probe count. -/
 theorem budget_probe (probes remaining : ℕ) (hbudget : (probes + remaining + 1 : ℝ) < spaceReal) :
     budget probes (remaining + 1) = probeFactor probes ^ 2 * budget (probes + 1) remaining := by
-  have hden : 0 < spaceReal - probes - 1 := by linarith [(Nat.cast_nonneg remaining : (0 : ℝ) ≤ remaining)]
   have hden' : 0 < spaceReal - probes := by linarith
   have hfactor : 0 ≤ 1 - 1 / (spaceReal - probes) := by
     rw [sub_nonneg, div_le_one hden']
@@ -1255,8 +1262,7 @@ theorem budget_probe (probes remaining : ℕ) (hbudget : (probes + remaining + 1
 
 theorem probeFactor_le_fresh (probes : ℕ) (hprobes : (probes : ℝ) < spaceReal) :
     probeFactor probes ≤ 1 - 1 / space := by
-  have hone : (1 : ℕ) ≤ 2 ^ 128 := Nat.one_le_two_pow
-  have h := oneSub_div_space 1 hone
+  have h := oneSub_div_space 1
   simp only [Nat.cast_one] at h
   rw [h, probeFactor]
   apply ENNReal.ofReal_le_ofReal
@@ -1274,12 +1280,7 @@ theorem probeFactor_debt (count probes : ℕ) (hcount : count ≤ probes) (hprob
     rw [h2] at this ⊢
     have : probes < 2 ^ 128 := by exact_mod_cast this
     exact_mod_cast this
-  have hnat : count + 1 ≤ 2 ^ 128 := by
-    have h2 : spaceReal = ((2 ^ 128 : ℕ) : ℝ) := by norm_num [spaceReal]
-    rw [h2] at hspace
-    have : probes + 1 ≤ 2 ^ 128 := by exact_mod_cast hspace
-    omega
-  rw [oneSub_div_space count (by omega), oneSub_div_space (count + 1) hnat, probeFactor,
+  rw [oneSub_div_space count, oneSub_div_space (count + 1), probeFactor,
     ← ENNReal.ofReal_mul]
   · apply ENNReal.ofReal_le_ofReal
     have hden : 0 < spaceReal - probes := by linarith
@@ -1807,11 +1808,7 @@ end Main
 end FORS.Security.HiddenDebt
 end
 
-end
-
--- FORS/LazyRun/Interpreter.lean
-section
-
+/-! ## Interpreter -/
 @[expose] public section
 
 /-! One interpreter for cost-level computations: the lazy comparison step, the weighted budget
@@ -1978,14 +1975,14 @@ theorem interp_bind {α β : Type} (first : OracleComp (SourceCostSpec D R ι H)
       · rw [pure_bind]
         rfl
 
+-- From here on `interp` is read through its equations: a hypothesis on the support of an
+-- interpreted run, put in weak head normal form when passed as an argument, would run it.
+attribute [irreducible] interp
+
 end FORS.Security.HiddenDebt
 end
 
-end
-
--- FORS/LazyRun/Presample.lean
-section
-
+/-! ## Presample -/
 @[expose] public section
 
 /-! Storing the answer to an untargeted, unparsed outside input changes neither the debts nor the
@@ -2088,11 +2085,7 @@ theorem costStep_ordinary {H : Type} [HonestInputs H D] (bytes : D) (state : Deb
 end FORS.Security.HiddenDebt
 end
 
-end
-
--- FORS/CoverPotential/Presample.lean
-section
-
+/-! ## Presample -/
 @[expose] public section
 
 /-! Fixing the answer to an untargeted, unparsed outside input in advance commutes with the
@@ -2509,11 +2502,11 @@ theorem tsum_uniform_eq (G : R → ℝ≥0∞) :
   rw [ENNReal.tsum_mul_left, tsum_fintype]
 
 omit [Fintype ι] in
-/-- Presampling one fresh untargeted input helps a final value monotone under fresh stores. -/
+/-- Presampling one fresh untargeted input helps a final value that a store there cannot lower. -/
 theorem interp_presample_fresh_le (x : D) (hk : tg.kind x = .none) {α : Type}
     (computation : OracleComp (SourceCostSpec D R ι H) α) (budget : ℕ) (state : DebtState D R ι)
     (hx : state.cache x = none) (F : Run D ι α × DebtState D R ι → ℝ≥0∞)
-    (hF : ∀ out (y : D) (v : R), out.2.cache y = none → F out ≤ F (out.1, out.2.store y v)) :
+    (hF : ∀ out (v : R), out.2.cache x = none → F out ≤ F (out.1, out.2.store x v)) :
     ∑' out, Pr{let z ← interp tg initial model computation budget state}[z = out] * F out ≤
       (Fintype.card R : ℝ≥0∞)⁻¹ * ∑ v, ∑' out, Pr{let z ← (interp tg initial model computation budget
         (state.store x v))}[z = out] * F out := by
@@ -2525,39 +2518,42 @@ theorem interp_presample_fresh_le (x : D) (hk : tg.kind x = .none) {α : Type}
     | none =>
         rw [presample_fresh x out.2 hc, support_map] at hs
         obtain ⟨v, _, rfl⟩ := hs
-        exact hF out x v hc
+        exact hF out v hc
   · rw [presample_fresh x state hx, OracleComp.tsum_prEvent_map_mul, tsum_uniform_eq]
 
 omit [Fintype ι] in
-/-- **Presampling an injective family of fresh untargeted inputs** helps a final value monotone
-under fresh stores. -/
+/-- **Presampling an injective family of fresh untargeted inputs** helps a final value that a store
+at one of them cannot lower. -/
 theorem interp_presampleAll_le {α : Type} (computation : OracleComp (SourceCostSpec D R ι H) α) (budget : ℕ)
-    (F : Run D ι α × DebtState D R ι → ℝ≥0∞)
-    (hF : ∀ out (y : D) (v : R), out.2.cache y = none → F out ≤ F (out.1, out.2.store y v)) :
+    (F : Run D ι α × DebtState D R ι → ℝ≥0∞) :
     ∀ {n : ℕ} (x : Fin n → D), Function.Injective x → (∀ i, tg.kind (x i) = .none) →
+      (∀ out (i : Fin n) (v : R), out.2.cache (x i) = none → F out ≤ F (out.1, out.2.store (x i) v)) →
       ∀ state : DebtState D R ι, (∀ i, state.cache (x i) = none) →
         ∑' out, Pr{let z ← interp tg initial model computation budget state}[z = out] * F out ≤
           ((Fintype.card R : ℝ≥0∞) ^ n)⁻¹ * ∑ u : Fin n → R,
             ∑' out, Pr{let z ← interp tg initial model computation budget (storeAll x u state)}[z = out] * F out
-  | 0, x, _, _, state, _ => by
+  | 0, _, _, _, _, _, _ => by
       simp only [pow_zero, inv_one, one_mul]
       rw [Fintype.sum_unique]
       rfl
-  | n + 1, x, hx, hk, state, hfresh => by
+  | n + 1, x, hx, hk, hF, state, hfresh => by
       have hxt : Function.Injective (Fin.tail x) := fun a b e => Fin.succ_injective _ (hx e)
       refine le_trans (interp_presample_fresh_le tg initial model (x 0) (hk 0) computation budget state
-        (hfresh 0) F hF) ?_
-      have hrest : ∀ v, ∑' out, Pr{let z ← interp tg initial model computation budget (state.store (x 0) v)}[z = out] * F out ≤
-          ((Fintype.card R : ℝ≥0∞) ^ n)⁻¹ * ∑ w : Fin n → R, ∑' out, Pr{let z ← (interp tg initial model
-            computation budget (storeAll (Fin.tail x) w (state.store (x 0) v)))}[z = out] * F out := fun v =>
-        interp_presampleAll_le computation budget F hF (Fin.tail x) hxt (fun i => hk i.succ) _ fun i => by
-          show (state.store (x 0) v).cache (x i.succ) = none
-          rw [store_cache_ne state (x 0) _ (fun e => Fin.succ_ne_zero i (hx e))]
-          exact hfresh i.succ
-      calc (Fintype.card R : ℝ≥0∞)⁻¹ * ∑ v, ∑' out, Pr{let z ← (interp tg initial model computation budget
-              (state.store (x 0) v))}[z = out] * F out
-          ≤ (Fintype.card R : ℝ≥0∞)⁻¹ * ∑ v, (((Fintype.card R : ℝ≥0∞) ^ n)⁻¹ * ∑ w : Fin n → R,
-              ∑' out, Pr{let z ← (interp tg initial model computation budget
+        (hfresh 0) F fun out v hc => hF out 0 v hc) ?_
+      have hrest : ∀ v, ∑' out, Pr{let z ← (interp tg initial model computation budget
+            (state.store (x 0) v))}[z = out] * F out ≤
+          ((Fintype.card R : ℝ≥0∞) ^ n)⁻¹ * ∑ w : Fin n → R, ∑' out,
+            Pr{let z ← (interp tg initial model computation budget
+              (storeAll (Fin.tail x) w (state.store (x 0) v)))}[z = out] * F out := fun v =>
+        interp_presampleAll_le computation budget F (Fin.tail x) hxt (fun i => hk i.succ)
+          (fun out i v' hc => hF out i.succ v' hc) _ fun i => by
+            show (state.store (x 0) v).cache (x i.succ) = none
+            rw [store_cache_ne state (x 0) _ (fun e => Fin.succ_ne_zero i (hx e))]
+            exact hfresh i.succ
+      calc (Fintype.card R : ℝ≥0∞)⁻¹ * ∑ v, ∑' out, Pr{let z ← (interp tg initial model
+              computation budget (state.store (x 0) v))}[z = out] * F out
+          ≤ (Fintype.card R : ℝ≥0∞)⁻¹ * ∑ v, (((Fintype.card R : ℝ≥0∞) ^ n)⁻¹ *
+              ∑ w : Fin n → R, ∑' out, Pr{let z ← (interp tg initial model computation budget
                 (storeAll (Fin.tail x) w (state.store (x 0) v)))}[z = out] * F out) := by
             gcongr with v
             exact hrest v
@@ -2568,19 +2564,19 @@ theorem interp_presampleAll_le {α : Type} (computation : OracleComp (SourceCost
               (Or.inl (ENNReal.natCast_ne_top _))]
             rfl
         _ = _ := by
-            congr 1
+            refine congrArg (fun z : ℝ≥0∞ => ((Fintype.card R : ℝ≥0∞) ^ (n + 1))⁻¹ * z) ?_
             rw [← Fintype.sum_prod_type']
-            exact Fintype.sum_equiv (Fin.consEquiv fun _ => R) _ _ fun p => rfl
+            exact Fintype.sum_equiv (Fin.consEquiv fun _ => R) _ _ fun _ => rfl
 
 omit [Fintype ι] in
 /-- **A query of one input of a fresh family.** The uniform answer at input `c` followed by the
-run is at most the run after storing uniform answers at the whole family, for a final value monotone
-under fresh stores. -/
+run is at most the run after storing uniform answers at the whole family, for a final value that a
+store at one of them cannot lower. -/
 theorem interp_presample_new {α : Type} {n : ℕ} (x : Fin n → D) (hx : Function.Injective x)
     (hk : ∀ i, tg.kind (x i) = .none) (c : Fin n) (next : R → OracleComp (SourceCostSpec D R ι H) α)
     (budget : ℕ) (state : DebtState D R ι) (hfresh : ∀ i, state.cache (x i) = none)
     (F : Run D ι α × DebtState D R ι → ℝ≥0∞)
-    (hF : ∀ out (y : D) (v : R), out.2.cache y = none → F out ≤ F (out.1, out.2.store y v)) :
+    (hF : ∀ out (i : Fin n) (v : R), out.2.cache (x i) = none → F out ≤ F (out.1, out.2.store (x i) v)) :
     ∑' v, Pr{let z ← ($ᵗ R : ProbComp R)}[z = v] *
         ∑' out, Pr{let z ← interp tg initial model (next v) budget (state.store (x c) v)}[z = out] * F out ≤
       ((Fintype.card R : ℝ≥0∞) ^ n)⁻¹ * ∑ u : Fin n → R,
@@ -2596,8 +2592,8 @@ theorem interp_presample_new {α : Type} {n : ℕ} (x : Fin n → D) (hx : Funct
         (next v) budget (storeAll x' (Fin.cons v w) state))}[z = out] * F out := by
     intro v
     rw [← hx'0]
-    exact interp_presampleAll_le tg initial model (next v) budget F hF (Fin.tail x') hxt (fun i => hk _) _
-      fun i => by
+    exact interp_presampleAll_le tg initial model (next v) budget F (Fin.tail x') hxt (fun i => hk _)
+      (fun out i v' hc => hF out (σ i.succ) v' hc) _ fun i => by
         show (state.store (x' 0) v).cache (x' i.succ) = none
         rw [store_cache_ne state (x' 0) _ (fun e => Fin.succ_ne_zero i (hx'inj e))]
         exact hfresh _
@@ -2626,48 +2622,40 @@ theorem interp_presample_new {α : Type} {n : ℕ} (x : Fin n → D) (hx : Funct
         congr 3
 
 omit [Fintype ι] in
-/-- Presampling one fresh untargeted input keeps a value of the run alone. -/
-theorem interp_presample_fresh_eq (x : D) (hk : tg.kind x = .none) {α : Type}
-    (computation : OracleComp (SourceCostSpec D R ι H) α) (budget : ℕ) (state : DebtState D R ι)
-    (hx : state.cache x = none) (F : Run D ι α → ℝ≥0∞) :
-    ∑' out, Pr{let z ← interp tg initial model computation budget state}[z = out] * F out.1 =
-      (Fintype.card R : ℝ≥0∞)⁻¹ * ∑ v, ∑' out, Pr{let z ← (interp tg initial model computation budget
-        (state.store x v))}[z = out] * F out.1 := by
-  rw [← interp_presample_eq tg initial model x hk computation budget state F,
-    presample_fresh x state hx, OracleComp.tsum_prEvent_map_mul, tsum_uniform_eq]
+/-- A state functional that a presample at one fresh input keeps in mean is the mean over that
+input's uniform answers. -/
+theorem presample_fresh_mean (G : DebtState D R ι → ℝ≥0∞) (x : D) (state : DebtState D R ι)
+    (hx : state.cache x = none) (hG : ∑' s, Pr{let z ← presample x state}[z = s] * G s = G state) :
+    G state = (Fintype.card R : ℝ≥0∞)⁻¹ * ∑ v, G (state.store x v) := by
+  rw [← hG, presample_fresh x state hx, OracleComp.tsum_prEvent_map_mul, tsum_uniform_eq]
 
 omit [Fintype ι] in
-/-- **Presampling an injective family of fresh untargeted inputs** keeps a value of the run alone. -/
-theorem interp_presampleAll_eq {α : Type} (computation : OracleComp (SourceCostSpec D R ι H) α) (budget : ℕ)
-    (F : Run D ι α → ℝ≥0∞) :
+/-- **Presampling an injective family of fresh untargeted inputs**: a state functional that every
+untargeted presample keeps in mean is the mean over the family's uniform answers. -/
+theorem presampleAll_mean (G : DebtState D R ι → ℝ≥0∞)
+    (hG : ∀ x, tg.kind x = .none → ∀ state, ∑' s, Pr{let z ← presample x state}[z = s] * G s = G state) :
     ∀ {n : ℕ} (x : Fin n → D), Function.Injective x → (∀ i, tg.kind (x i) = .none) →
       ∀ state : DebtState D R ι, (∀ i, state.cache (x i) = none) →
-        ∑' out, Pr{let z ← interp tg initial model computation budget state}[z = out] * F out.1 =
-          ((Fintype.card R : ℝ≥0∞) ^ n)⁻¹ * ∑ u : Fin n → R,
-            ∑' out, Pr{let z ← interp tg initial model computation budget (storeAll x u state)}[z = out] * F out.1
+        G state = ((Fintype.card R : ℝ≥0∞) ^ n)⁻¹ * ∑ u : Fin n → R, G (storeAll x u state)
   | 0, x, _, _, state, _ => by
       simp only [pow_zero, inv_one, one_mul]
       rw [Fintype.sum_unique]
       rfl
   | n + 1, x, hx, hk, state, hfresh => by
       have hxt : Function.Injective (Fin.tail x) := fun a b e => Fin.succ_injective _ (hx e)
-      rw [interp_presample_fresh_eq tg initial model (x 0) (hk 0) computation budget state (hfresh 0) F]
-      have hrest : ∀ v, ∑' out, Pr{let z ← interp tg initial model computation budget (state.store (x 0) v)}[z = out] * F out.1 =
-          ((Fintype.card R : ℝ≥0∞) ^ n)⁻¹ * ∑ w : Fin n → R, ∑' out, Pr{let z ← (interp tg initial model
-            computation budget (storeAll (Fin.tail x) w (state.store (x 0) v)))}[z = out] * F out.1 := fun v =>
-        interp_presampleAll_eq computation budget F (Fin.tail x) hxt (fun i => hk i.succ) _ fun i => by
+      rw [presample_fresh_mean G (x 0) state (hfresh 0) (hG (x 0) (hk 0) state)]
+      have hrest : ∀ v, G (state.store (x 0) v) = ((Fintype.card R : ℝ≥0∞) ^ n)⁻¹ *
+          ∑ w : Fin n → R, G (storeAll (Fin.tail x) w (state.store (x 0) v)) := fun v =>
+        presampleAll_mean G hG (Fin.tail x) hxt (fun i => hk i.succ) _ fun i => by
           show (state.store (x 0) v).cache (x i.succ) = none
           rw [store_cache_ne state (x 0) _ (fun e => Fin.succ_ne_zero i (hx e))]
           exact hfresh i.succ
-      calc (Fintype.card R : ℝ≥0∞)⁻¹ * ∑ v, ∑' out, Pr{let z ← (interp tg initial model computation budget
-              (state.store (x 0) v))}[z = out] * F out.1
+      calc (Fintype.card R : ℝ≥0∞)⁻¹ * ∑ v, G (state.store (x 0) v)
           = (Fintype.card R : ℝ≥0∞)⁻¹ * ∑ v, (((Fintype.card R : ℝ≥0∞) ^ n)⁻¹ * ∑ w : Fin n → R,
-              ∑' out, Pr{let z ← (interp tg initial model computation budget
-                (storeAll (Fin.tail x) w (state.store (x 0) v)))}[z = out] * F out.1) :=
+              G (storeAll (Fin.tail x) w (state.store (x 0) v))) :=
             congrArg (fun A => (Fintype.card R : ℝ≥0∞)⁻¹ * A) (Finset.sum_congr rfl fun v _ => hrest v)
         _ = ((Fintype.card R : ℝ≥0∞) ^ (n + 1))⁻¹ * ∑ v, ∑ w : Fin n → R,
-              ∑' out, Pr{let z ← (interp tg initial model computation budget
-                (storeAll x (Fin.cons v w) state))}[z = out] * F out.1 := by
+              G (storeAll x (Fin.cons v w) state) := by
             rw [← Finset.mul_sum, ← mul_assoc, pow_succ', ENNReal.mul_inv (Or.inr (by simp))
               (Or.inl (ENNReal.natCast_ne_top _))]
             rfl
@@ -2675,6 +2663,56 @@ theorem interp_presampleAll_eq {α : Type} (computation : OracleComp (SourceCost
             congr 1
             rw [← Fintype.sum_prod_type']
             exact Fintype.sum_equiv (Fin.consEquiv fun _ => R) _ _ fun p => rfl
+
+omit [Fintype ι] in
+/-- **A query of one input of a fresh family**, for state functionals that every untargeted
+presample keeps in mean: the uniform answer at input `c` followed by the functional has the same
+mean as the functional after storing uniform answers at the whole family. -/
+theorem presample_new_mean (G : R → DebtState D R ι → ℝ≥0∞)
+    (hG : ∀ v x, tg.kind x = .none → ∀ state,
+      ∑' s, Pr{let z ← presample x state}[z = s] * G v s = G v state)
+    {n : ℕ} (x : Fin n → D) (hx : Function.Injective x) (hk : ∀ i, tg.kind (x i) = .none) (c : Fin n)
+    (state : DebtState D R ι) (hfresh : ∀ i, state.cache (x i) = none) :
+    ∑' v, Pr{let z ← ($ᵗ R : ProbComp R)}[z = v] * G v (state.store (x c) v) =
+      ((Fintype.card R : ℝ≥0∞) ^ n)⁻¹ * ∑ u : Fin n → R, G (u c) (storeAll x u state) := by
+  obtain ⟨m, rfl⟩ : ∃ m, n = m + 1 := ⟨n - 1, by have := c.isLt; omega⟩
+  set σ : Equiv.Perm (Fin (m + 1)) := Equiv.swap 0 c with hσ
+  set x' : Fin (m + 1) → D := x ∘ σ with hx'
+  have hx'inj : Function.Injective x' := hx.comp σ.injective
+  have hx'0 : x' 0 = x c := by simp [hx', hσ]
+  have hxt : Function.Injective (Fin.tail x') := fun a b e => Fin.succ_injective _ (hx'inj e)
+  have hrest : ∀ v, G v (state.store (x c) v) = ((Fintype.card R : ℝ≥0∞) ^ m)⁻¹ *
+      ∑ w : Fin m → R, G v (storeAll x' (Fin.cons v w) state) := by
+    intro v
+    rw [← hx'0]
+    exact presampleAll_mean tg (G v) (hG v) (Fin.tail x') hxt (fun i => hk _) _ fun i => by
+      show (state.store (x' 0) v).cache (x' i.succ) = none
+      rw [store_cache_ne state (x' 0) _ (fun e => Fin.succ_ne_zero i (hx'inj e))]
+      exact hfresh _
+  rw [tsum_uniform_eq]
+  calc (Fintype.card R : ℝ≥0∞)⁻¹ * ∑ v, G v (state.store (x c) v)
+      = (Fintype.card R : ℝ≥0∞)⁻¹ * ∑ v, (((Fintype.card R : ℝ≥0∞) ^ m)⁻¹ * ∑ w : Fin m → R,
+          G v (storeAll x' (Fin.cons v w) state)) :=
+        congrArg (fun A => (Fintype.card R : ℝ≥0∞)⁻¹ * A) (Finset.sum_congr rfl fun v _ => hrest v)
+    _ = ((Fintype.card R : ℝ≥0∞) ^ (m + 1))⁻¹ * ∑ u' : Fin (m + 1) → R, G (u' 0) (storeAll x' u' state) := by
+        rw [← Finset.mul_sum, ← mul_assoc, pow_succ', ENNReal.mul_inv (Or.inr (by simp))
+          (Or.inl (ENNReal.natCast_ne_top _))]
+        congr 1
+        rw [← Fintype.sum_prod_type']
+        exact Fintype.sum_equiv (Fin.consEquiv fun _ => R) _ _ fun p => rfl
+    _ = _ := by
+        congr 1
+        refine Fintype.sum_equiv (σ.arrowCongr (Equiv.refl R)) _ _ fun u' => ?_
+        have hu : (σ.arrowCongr (Equiv.refl R)) u' ∘ σ = u' := by
+          funext i
+          simp [Equiv.arrowCongr_apply, hσ, Equiv.swap_apply_self]
+        have hc0 : ((σ.arrowCongr (Equiv.refl R)) u') c = u' 0 := by
+          conv_rhs => rw [← hu]
+          simp [hσ, Equiv.swap_apply_left]
+        have hstore : storeAll x' u' state = storeAll x ((σ.arrowCongr (Equiv.refl R)) u') state := by
+          conv_lhs => rw [hx', ← hu]
+          exact storeAll_perm x hx _ σ state
+        rw [hc0, hstore]
 
 omit [Fintype ι] in
 /-- **A query of one input of a fresh family**, for a value of the run alone: the uniform answer at
@@ -2687,54 +2725,14 @@ theorem interp_presample_new_eq {α : Type} {n : ℕ} (x : Fin n → D) (hx : Fu
     ∑' v, Pr{let z ← ($ᵗ R : ProbComp R)}[z = v] *
         ∑' out, Pr{let z ← interp tg initial model (next v) budget (state.store (x c) v)}[z = out] * F out.1 =
       ((Fintype.card R : ℝ≥0∞) ^ n)⁻¹ * ∑ u : Fin n → R,
-        ∑' out, Pr{let z ← interp tg initial model (next (u c)) budget (storeAll x u state)}[z = out] * F out.1 := by
-  obtain ⟨m, rfl⟩ : ∃ m, n = m + 1 := ⟨n - 1, by have := c.isLt; omega⟩
-  set σ : Equiv.Perm (Fin (m + 1)) := Equiv.swap 0 c with hσ
-  set x' : Fin (m + 1) → D := x ∘ σ with hx'
-  have hx'inj : Function.Injective x' := hx.comp σ.injective
-  have hx'0 : x' 0 = x c := by simp [hx', hσ]
-  have hxt : Function.Injective (Fin.tail x') := fun a b e => Fin.succ_injective _ (hx'inj e)
-  have hrest : ∀ v, ∑' out, Pr{let z ← interp tg initial model (next v) budget (state.store (x c) v)}[z = out] * F out.1 =
-      ((Fintype.card R : ℝ≥0∞) ^ m)⁻¹ * ∑ w : Fin m → R, ∑' out, Pr{let z ← (interp tg initial model
-        (next v) budget (storeAll x' (Fin.cons v w) state))}[z = out] * F out.1 := by
-    intro v
-    rw [← hx'0]
-    exact interp_presampleAll_eq tg initial model (next v) budget F (Fin.tail x') hxt (fun i => hk _) _
-      fun i => by
-        show (state.store (x' 0) v).cache (x' i.succ) = none
-        rw [store_cache_ne state (x' 0) _ (fun e => Fin.succ_ne_zero i (hx'inj e))]
-        exact hfresh _
-  rw [tsum_uniform_eq]
-  calc (Fintype.card R : ℝ≥0∞)⁻¹ * ∑ v, ∑' out, Pr{let z ← (interp tg initial model (next v) budget
-          (state.store (x c) v))}[z = out] * F out.1
-      = (Fintype.card R : ℝ≥0∞)⁻¹ * ∑ v, (((Fintype.card R : ℝ≥0∞) ^ m)⁻¹ * ∑ w : Fin m → R,
-          ∑' out, Pr{let z ← interp tg initial model (next v) budget (storeAll x' (Fin.cons v w) state)}[z = out] * F out.1) :=
-        congrArg (fun A => (Fintype.card R : ℝ≥0∞)⁻¹ * A) (Finset.sum_congr rfl fun v _ => hrest v)
-    _ = ((Fintype.card R : ℝ≥0∞) ^ (m + 1))⁻¹ * ∑ u' : Fin (m + 1) → R,
-          ∑' out, Pr{let z ← interp tg initial model (next (u' 0)) budget (storeAll x' u' state)}[z = out] * F out.1 := by
-        rw [← Finset.mul_sum, ← mul_assoc, pow_succ', ENNReal.mul_inv (Or.inr (by simp))
-          (Or.inl (ENNReal.natCast_ne_top _))]
-        congr 1
-        rw [← Fintype.sum_prod_type']
-        exact Fintype.sum_equiv (Fin.consEquiv fun _ => R) _ _ fun p => rfl
-    _ = _ := by
-        congr 1
-        refine Fintype.sum_equiv (σ.arrowCongr (Equiv.refl R)) _ _ fun u' => ?_
-        have hu : (σ.arrowCongr (Equiv.refl R)) u' ∘ σ = u' := by
-          funext i
-          simp [Equiv.arrowCongr_apply, hσ, Equiv.swap_apply_self]
-        conv_lhs => rw [← hu]
-        rw [storeAll_perm x hx _ σ state]
-        congr 3
+        ∑' out, Pr{let z ← interp tg initial model (next (u c)) budget (storeAll x u state)}[z = out] * F out.1 :=
+  presample_new_mean tg (fun v s => ∑' out, Pr{let z ← interp tg initial model (next v) budget s}[z = out] * F out.1)
+    (fun v y hky s => interp_presample_eq tg initial model y hky (next v) budget s F) x hx hk c state hfresh
 
 end FORS.Security.HiddenDebt
 end
 
-end
-
--- FORS/ScanSigner/LazySigner.lean
-section
-
+/-! ## Lazy signer -/
 @[expose] public section
 
 /-! The signer inside the interpreted lazy comparison. Lifted private randomness is drawn as is;
@@ -2986,11 +2984,7 @@ theorem interp_result_mem {α : Type} (computation : OracleComp (SourceCostSpec 
 end FORS.Security.HiddenDebt
 end
 
-end
-
--- FORS/ScanSigner/FairShare.lean
-section
-
+/-! ## Fair share -/
 @[expose] public section
 
 /-! The grinding signer's view of message-digest blocks, and its fair share. A pair is a message
@@ -3547,11 +3541,7 @@ end Loop
 end FORS.Security.GraphView
 end
 
-end
-
--- FORS/Classification/Accepted.lean
-section
-
+/-! ## Accepted -/
 @[expose] public section
 
 set_option backward.isDefEq.respectTransparency false
@@ -3737,7 +3727,7 @@ theorem layer_step (f : QueryImpl HashSpec Id) (pk : PublicKey) (seed : MasterSe
   simp only [hidx] at hlayers
   obtain ⟨⟨value, hvalue⟩, hrunLeaf, hrunFold⟩ := hlayers j hj
   set leaf := index f pk message signature with hleafdef
-  set lay := layerUp j with hlaydef
+  set lay := layerUp j
   change layerLeaf f pk.parameter leaf signature lay (verificationMessage f pk message signature j) =
     some value at hvalue
   have hfold' : evalWithAnswerFn f (treeFold pk.parameter lay (keyTree leaf lay) (keyLeaf leaf lay)
@@ -3871,7 +3861,7 @@ theorem accepted_recovered_classification (f : QueryImpl HashSpec Id) (pk : Publ
   obtain ⟨hpk, hlayers⟩ := verified_layers f pk message signature hverified
   have hidx : verificationIndex f pk message signature = index f pk message signature := rfl
   simp only [hidx] at hlayers hpk
-  set leaf := index f pk message signature with hleafdef
+  set leaf := index f pk message signature
   have htop : layerUp (numLayers - 1) = topLayer := layerUp_top
   have hd : numLayers - 1 < numLayers := Nat.sub_lt numLayers_pos Nat.one_pos
   have hfoldTop : walkFold f pk.parameter leaf signature (verificationFors f pk message signature)
@@ -3882,7 +3872,7 @@ theorem accepted_recovered_classification (f : QueryImpl HashSpec Id) (pk : Publ
     exact hpk
   by_cases hland : Landed pk.parameter leaf
   · rcases walk_classification f pk seed message signature hverified hland (numLayers - 1) hd hfoldTop with
-      ⟨hall, hfors⟩ | ⟨j, hj, htree⟩ | ⟨j, hj, hwots⟩
+      ⟨hall, hfors⟩ | ⟨j, hj, htree⟩ | ⟨j, _, hwots⟩
     · have hchosen : ∀ lay, ChosenLayer f pk seed message signature lay := by
         intro lay
         have hlay : layerUp (numLayers - 1 - lay.val) = lay := by
@@ -4353,11 +4343,7 @@ theorem encodingMatch_hit (f : QueryImpl HashSpec Id) (parameter : PublicParamet
 end FORS.Security.HiddenBridge
 end
 
-end
-
--- FORS/Classification/RecoveredFors.lean
-section
-
+/-! ## Recovered fors -/
 @[expose] public section
 
 /-! The FORS part of the classification that keeps the recovered FORS roots
@@ -4489,11 +4475,7 @@ theorem RecoveredOpening.fors_classification {f : QueryImpl HashSpec Id} {pk : P
 end FORS.Security.SignatureWitness
 end
 
-end
-
--- FORS/LazyRun/InterpreterFacts.lean
-section
-
+/-! ## Interpreter facts -/
 @[expose] public section
 
 /-! Support facts for the interpreter: states only grow, a decided hit stays decided, reveals
@@ -4882,11 +4864,7 @@ theorem interp_card_le (T : Finset D) {α : Type} (computation : OracleComp (Sou
 end FORS.Security.HiddenDebt
 end
 
-end
-
--- FORS/LazyRun/HonestRead.lean
-section
-
+/-! ## Honest read -/
 @[expose] public section
 
 /-! Honest reads (`HiddenCost.honestRead`, the cost interface's third summand): raw queries the
@@ -4997,6 +4975,4 @@ theorem meanWeight_honest (honest : H) (state : DebtState D R ι) (hprepared : P
   · exact meanWeight_readOutside_none tg initial _ state hk hprepared
 
 end FORS.Security.HiddenDebt
-end
-
 end

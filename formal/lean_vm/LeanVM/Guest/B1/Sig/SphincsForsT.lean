@@ -9,8 +9,8 @@
 module
 
 public import LeanVM.Guest.B1.Sig.Shapes
-public import LeanVM.ToMathlib.Prod
-import LeanVM.Guest.StmtsAppend
+import LeanVM.ToMathlib.Prod
+public import LeanVM.Guest.StmtsAppend
 public import LeanVM.Guest.Data.NameStrings
 
 /-!

@@ -7,11 +7,11 @@
 
 module
 
-public import LeanVM.Guest.B1.Da.VecFnChk
 public import LeanVM.Guest.B1.Terminal.KidsDep
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«da_vector»
+import LeanVM.Guest.Data.ValNames.da_vector
 public import LeanVM.Guest.Data.NameStrings
+public import LeanVM.Guest.B1.Da.VecFn
 
 namespace LeanVM.Guest.B1.Da
 
@@ -41,7 +41,6 @@ noncomputable def vecCOk : Bool :=
   decide (vecP.filterMap Stmt.allocSz = [(.n (val% «da_vector» "zs"), .inl 14), (.n (val% «da_vector» "above_top"), .inl 14)]) &&
   decide (vecP.filterMap Main.Stmt.callS = vecCalls) && decide (vecP.filterMap Stmt.loadS = vecLoads)
 
-set_option maxRecDepth 100000 in
 theorem vec_cok : vecCOk = true := by decide +kernel
 
 end

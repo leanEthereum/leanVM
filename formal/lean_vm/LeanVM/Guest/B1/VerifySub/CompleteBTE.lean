@@ -8,14 +8,25 @@
 module
 
 public import LeanVM.Guest.B1.VerifySub.CompleteBT
-public import LeanVM.Guest.B1.Exact.GPower
-public import LeanVM.Guest.B1.Bits.BusGrindPlacedE
-public import LeanVM.Guest.B1.Bits.Log2PlacedAll
-public import LeanVM.Guest.Budget.BoundedE
-public import LeanVM.Guest.Exact.Kids
-public import LeanVM.Guest.B1.VerifySub.CompleteB
-public import LeanVM.Guest.B1.VerifySub.CMatch
+import LeanVM.Guest.B1.Exact.GPower
+import LeanVM.Guest.B1.Bits.BusGrindPlacedE
+import LeanVM.Guest.B1.Bits.Log2PlacedAll
+import LeanVM.Guest.Budget.BoundedE
+import LeanVM.Guest.Exact.Kids
+import LeanVM.Guest.B1.VerifySub.CompleteB
+import LeanVM.Guest.B1.VerifySub.CMatch
 public import LeanVM.Guest.Data.NameStrings
+public import LeanVM.Guest.B1.Main.CompleteE
+public import LeanVM.Guest.Exact.Ok
+import LeanVM.Guest.B1.VerifySub.H.KidsB
+import LeanVM.Guest.B1.VerifySub.H.Keccak
+import LeanVM.Guest.B1.VerifySub.H.Vt
+import LeanVM.Guest.B1.VerifySub.H.Runs
+import LeanVM.Guest.B1.Bits.GrindPlaced
+import LeanVM.Guest.B1.Bits.GrindRc
+import LeanVM.Guest.B1.Ring.CompleteB
+import LeanVM.Guest.B1.VerifySub.Body
+import LeanVM.Guest.B1.Bits.GrindData
 
 /-!
 # `verify_sub`, every node exact
@@ -359,7 +370,7 @@ theorem vs_allocs_events {σ : Val} (hdo : ∀ s ∈ vsCPre, DispOk σ s)
 theorem verify_sub_completeBTGE {bytecode : List K} (hbl : bytecode.length = 2 ^ 23) (W : VsWordsOs fs) {Bvk κ : ℕ}
     (hκ : 16 ≤ κ) (hvk : VkCompleteAtBKE fs cert κ Bvk) {iv : Digest256} {c : Child}
     (S : ChildSegs bytecode iv c) (sqE outE : ℕ) (Lin : Main.Layout)
-    (hst : c.proof.stream.length ≤ Coverage.childStreamCap)
+    (hst : (Coverage.childStream bytecode iv c).length ≤ Coverage.childStreamCap)
     (hexp : ∀ q ∈ vsExpLin sqE, q ∈ Lin) (hout : (outE, BytecodeClaim.toWords c.freshClaim) ∈ Lin)
     {Pcp Pvt Pos : Reader → Tree → Prop}
     (hcp : ∀ e1 e2, CompleteAtDTBR fs cert κ fn_idx% «certify_placement» (Tables.cpLin S.logMem S.hs e1 e2)
@@ -371,6 +382,7 @@ theorem verify_sub_completeBTGE {bytecode : List K} (hbl : bytecode.length = 2 ^
     (hos : ∀ bs pv, CompleteAtDTBR fs cert κ (Whir.openName S.μs) ((S.kids bs sqE).getD 12 noKid pv).Lin
       ((S.kids bs sqE).getD 12 noKid pv).args ((S.kids bs sqE).getD 12 noKid pv).Out
       (fun rd t => Pos rd t ∧ t.Every (ExactAt coreProgram rd)) (osBosAt fs W.Bnd S.μs))
+    (hPos : ∀ rd t, Pos rd t → OsWithin fs W.Bnd (S.μs - Whir.minOpenLog) t)
     (hterm : ∀ bs pv, ((S.kids bs sqE).getD 13 noKid pv).taken = true →
       CompleteAtDTBR fs cert κ ((S.kids bs sqE).getD 13 noKid pv).f
         ((S.kids bs sqE).getD 13 noKid pv).Lin ((S.kids bs sqE).getD 13 noKid pv).args
@@ -407,7 +419,7 @@ theorem verify_sub_completeBTGE {bytecode : List K} (hbl : bytecode.length = 2 ^
   have hE := flatShape_every_sites find_vs vs_pinnedSites hF0 hv (fun a h ↦ hsites a (of_decide_eq_true h))
     (namedP_every _ _ _ (vsPsRE_every W Pcp Pvt Pos rd))
   have hF := flatShape_mono hF0 (namedP_mono _ _ _ _ (vsPsRE_imp W Pcp Pvt Pos rd))
-  refine ⟨⟨⟨S.d - 20, by omega, flatShape_mono hF (namedP_mono _ _ _ _ (vsPsR_imp W _ _ _ rd))⟩, ?_⟩, hE⟩
+  refine ⟨⟨⟨S.d - 20, by omega, flatShape_mono hF (namedP_mono _ _ _ _ (vsPsR_imp W _ _ _ rd (hPos rd)))⟩, ?_⟩, hE⟩
   obtain rfl : bufs = vsSizes := by
     rw [hbo.1, ← hal]
     simp only [Tree.events, Memory.Tree.name, Memory.Tree.val]

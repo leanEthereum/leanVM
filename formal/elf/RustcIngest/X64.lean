@@ -15,7 +15,7 @@ open Ingest
 public meta def x64 : Arch Instr ConstExpr where
   ns := "NativeRustcX64"
   syntaxModule := "Kraken.X64.Syntax"
-  infixModule := "NativeRustcArm.Code.Infix"
+  infixModule := "Elf.Infix"
   parse := Kraken.X64.Parser.parse
   labelConst := .label
   endsBlock

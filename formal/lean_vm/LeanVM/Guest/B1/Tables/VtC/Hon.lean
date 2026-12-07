@@ -8,9 +8,56 @@
 
 module
 
-public import LeanVM.Guest.B1.Tables.VtC.NotStored
-public import LeanVM.Guest.B1.Tables.VtC.Glue
 public import LeanVM.Guest.CoreData
+public import LeanVM.Guest.B1.Tables.VtC.Stores
+public import LeanVM.Guest.B1.Fwd.NotStored
+public import LeanVM.Guest.B1.Tables.VtC.Flat
+import Mathlib.Data.List.GetD
+
+/-!
+# A read that is not a store
+
+`a ∉ vtSL` by the read's numbers, its pointer first (`Fwd.notStoredB`, `vtStorePtrs`): every
+`decide` of it uses `instDecidableNotMemVtSL`.
+-/
+
+/-!
+# From statements to the relation
+
+`VSH C rd σ s`: the statement holds, its continuation aside; an `ite` by its taken branch, every
+statement of which is straight (`iteOk`, checked of `vtPre` by the kernel: `vt_iteOk`).
+-/
+
+namespace LeanVM.Guest.B1.Tables
+
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core
+open LeanVM.Guest.B1.Fwd
+
+@[expose] public section
+
+theorem vt_iteOk : vtPre.all iteOk = true := by decide +kernel
+
+end
+end LeanVM.Guest.B1.Tables
+
+namespace LeanVM.Guest.B1.Tables
+
+open LeanVM.Guest.Core LeanVM.Guest.B1.Fwd
+
+@[expose] public section
+
+/-- The pointers of `verify_tables`' stores (`vtSL_ptrs`). -/
+def vtStorePtrs : List ℕ :=
+  [15, 19, 34, 35, 118, 122, 131, 141, 151, 161, 171, 181, 191, 201, 211, 221, 231, 241, 251, 261,
+    271, 281, 415, 419, 428, 438, 448, 458, 468, 478, 488, 498, 508, 518, 767, 822, 2316, 2317]
+
+theorem vtSL_ptrs : vtSL.all (ptrInB vtStorePtrs) = true := by decide +kernel
+
+instance (priority := high) instDecidableNotMemVtSL (a : Atom) : Decidable (a ∉ vtSL) :=
+  decidable_of_iff _ (notStoredB_iff vtSL_ptrs a)
+
+end
+end LeanVM.Guest.B1.Tables
 
 /-!
 # The honest valuation
@@ -31,7 +78,7 @@ words the memory holds stays inside it (one kernel check), a read reads the buff
 
 namespace LeanVM.Guest.B1.Tables
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core
 open LeanVM.Guest.B1.Fwd
 
 @[expose] public section

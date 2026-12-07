@@ -7,16 +7,8 @@
 module
 
 public import Statement.LeanVmGuest
-public import LeanXmss.Scheme
-public import Statement.LeanSphincs
-public import LeanDa.Scheme
-public import Statement.Fast.Keccak
-public import FastFields.QuadExt
-public import FastFields.FieldWords
-public import LeanVM.Facts.Verifier
-public import LeanVM.Guest.Start
 public import LeanVM.Guest.Core
-public import LeanVM.Protocol.EndToEnd.Complete.Public
+import LeanVM.Protocol.EndToEnd.Complete.Public
 
 /-!
 # The public input

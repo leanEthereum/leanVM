@@ -9,6 +9,8 @@ module
 public import LeanVM.Guest.B1.Common.NoWitMute
 public import LeanVM.Guest.B1.Whir.HelperTables
 public import LeanVM.Guest.B1.Place.ArmRoots
+import LeanVM.Guest.Memory.CalleeIdx
+import LeanVM.Guest.B1.Common.Find
 
 /-!
 # The arms' mute check

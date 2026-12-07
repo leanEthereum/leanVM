@@ -6,9 +6,12 @@
 
 module
 
-public import LeanVM.Guest.B1.Whir.CLvCommit
 public import LeanVM.Guest.B1.Whir.SlowSpec
 public import LeanVM.Guest.Data.NameStrings
+public import LeanVM.Guest.B1.Whir.CLvMsg
+public import LeanVM.Guest.B1.Whir.RoundComplete
+import LeanVM.Guest.B1.Whir.CAtoms
+import Mathlib.Logic.Equiv.PartialEquiv
 
 /-!
 # The batching challenge, honestly
@@ -25,7 +28,7 @@ open LeanVM.Guest.Value LeanVM.Protocol LeanVM.Protocol.Compile LeanVM.Protocol.
 
 @[expose] public section
 
-variable {M : Reader → Prop} {H : CallRel → Reader → Prop}
+variable {M : Reader → Prop} {H : CallRel → Reader → Prop} {c : OsCfg}
 
 /-- The squeeze's permutation on the capacity `cap`. -/
 def lamS (cap : List E) : KeccakState := (⟨cap, []⟩ : Fs).perm
@@ -36,22 +39,22 @@ def lamVals (S : KeccakState) : List E :=
   [word 1 0, zeroOf (rdCell S 0), rdCell S 0 + zeroOf (rdCell S 0), lamInvOf (rdCell S 0)]
 
 /-- **The batching challenge, honestly**. -/
-theorem osLam_complete {st : OsSt} (σ : Val) (hsf : st.Sf) (hok : ∀ C rd, HM M H C rd → st.Ok σ)
+theorem osLam_complete {st : OsSt} (σ : Val) (hsf : st.Sf c) (hok : ∀ C rd, HM M H C rd → st.Ok c σ)
     (hco : st.co < u128Bound) (hiz : IsZeroC (HM M H)) :
     BlkA M H σ st.k (osLam st).2.k (osLam st).1 (fun σ' ↦
-      OsStep σ σ' st (osLam st).2 ∧
+      OsStep c σ σ' st (osLam st).2 ∧
       (osLam st).2.F σ' = ⟨capOf (lamS (st.fsv σ)), []⟩ ∧
       σ' (.n (osLam st).2.lam) = rdCell (lamS (st.fsv σ)) 0 ∧
       σ' (.n (osLam st).2.lamInv) = lamInvOf (rdCell (lamS (st.fsv σ)) 0) ∧
       (osLam st).2.cur σ' = st.cur σ ∧ (osLam st).2.claim = st.claim ∧
-      (osLam st).2.ys = st.ys ∧ (osLam st).2.sent = st.sent ∧ (osLam st).2.batched = st.batched ∧
+      (osLam st).2.ys = st.ys ∧ (osLam st).2.sent = st.sent ∧
       cvOf (osLam st).1 σ' = [[rdCell (lamS (st.fsv σ)) 0, zeroOf (rdCell (lamS (st.fsv σ)) 0)]]) := by
   set k := st.k with hk
   set cap := st.fsv σ with hcap
   set S := lamS cap with hS
   set p := (osPad st.pad (k + 5)).2.1 with hp
   set j := (osPad st.pad (k + 5)).2.2 with hj
-  have k33 : 43 ≤ k := hsf.k
+  have k33 : osB c + 44 ≤ k := hsf.k
   have kj : k + 5 ≤ j := osPad_next _ _
   have hpj : p + 4 < j := by
     rcases osPad_ptr st.pad (k + 5) (fun q hq ↦ by have := hsf.padB q hq; omega) with h | h <;> omega
@@ -133,7 +136,7 @@ theorem osLam_complete {st : OsSt} (σ : Val) (hsf : st.Sf) (hok : ∀ C rd, HM 
   have hok' := hok C rd hH
   refine ⟨⟨⟨⟨rfl, ⟨?_, ?_, ?_, ?_⟩, hco, fun q hq ↦ ?_, by omega⟩,
     matsOk_agree hok'.mats hsf.below.mats fun i hi ↦ hag i hi, hpad⟩, by omega, hag⟩,
-    ?_, ?_, ?_, ?_, rfl, rfl, rfl, rfl, ?_⟩
+    ?_, ?_, ?_, ?_, rfl, rfl, rfl, ?_⟩
   · intro f hf
     have hf' : f ∈ [j + 8, j + 9, j + 10, j + 11, j + 12] := hf
     simp only [List.mem_cons, List.not_mem_nil, or_false] at hf'
@@ -158,7 +161,7 @@ theorem osLam_complete {st : OsSt} (σ : Val) (hsf : st.Sf) (hok : ∀ C rd, HM 
   · have hcalls : (osLam st).1.filterMap callVs = [[.n j, .n (j + 14)]] := by
       unfold osLam
       dsimp only
-      simp only [calls_append, osPad_calls, List.append_nil]
+      simp only [calls_append, osPad_calls]
       rw [calls_of_isAtom (st.fs.zipIdx.map fun (f, i) ↦ osCp (k + i) f) (by simp [osCp, Stmt.isAtom])]
       rfl
     rw [cvOf_of_calls hcalls]

@@ -5,7 +5,7 @@ An aggregate proof certifies signature claims and the correct encoding of blob d
 
 \subsection{Recursive aggregation}\label{sec:recursion}\label{sec:xmss-agg}\label{sec:sphincs-agg}
 
-A signature claim identifies what was signed and by whom. For both leanXMSS, two layers of XMSS~\cite{rfc8391}, and SPHINCS+~\cite{sphincs}, it is a $(\text{public key},\text{message})$ pair. Each leanXMSS signature carries the leaf index it was made at, so its Merkle path is its own, and the guest derives that signature's addresses from the index's bits; the claim does not record it.
+A signature claim identifies what was signed and by whom. For both leanXMSS, an XMSS~\cite{rfc8391} tree, and SPHINCS+~\cite{sphincs}, it is a $(\text{public key},\text{message})$ pair. Each leanXMSS signature carries the leaf index it was made at, so its Merkle path is its own, and the guest derives that signature's addresses from the index's bits; the claim does not record it.
 
 A node may publish any subset of the signature claims supported by its raw signatures and verified children. The default is their sorted, deduplicated union. The essential condition is coverage: every published claim must be justified, either directly at this node or recursively through a child.
 

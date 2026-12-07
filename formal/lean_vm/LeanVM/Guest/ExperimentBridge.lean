@@ -1,8 +1,9 @@
 module
 
-public import LeanVM.Protocol.ExperimentBridge
+import LeanVM.Protocol.ExperimentBridge
 public import LeanVM.Guest.WithHash
-import LeanVM.Prover.Refine
+public import LeanVM.Protocol.Compile.Rom.Bridge
+import LeanVM.Protocol.WithHashBridge
 
 @[expose] public section
 
@@ -14,8 +15,6 @@ the form with a hash (`runBatching_eq_withHash`). The statement's experiments ar
 model's oracles; the proofs' run the two calls against the model
 (`LeanVM.Protocol.ExperimentBridge`):
 
-* `honestProofWithDeployedKeccak_eq_withHash`: the honest prover's proof with the deployed
-  Keccak-f[1600] is the two-call prover's with the deployed Keccak;
 * `batchingStreamSound_of_withHash`: the adversary, then the batching over `π`, is the adversary's run
   with its transcript recorded, then the batching with the two calls, the transcript forgotten
   (`logged_run_forget`).
@@ -53,7 +52,7 @@ namespace Batch
 theorem runBatching_eq_withHash {m : Type → Type} [Monad m] (F : KeccakState → m KeccakState)
     (prog : VerifierProgram Bool) (proof : Proof) :
     runBatching F prog proof = runBatchingWithHash (keccak256With F) F prog proof := by
-  simp only [runBatching, runBatchingWithHash, runProof_eq_withHash]
+  simp only [runBatching, runBatchingWithHash, runProofBool_eq_withHash]
 
 theorem simulateQ_runBatchingWithHash {r : Type → Type} [Monad r] [LawfulMonad r]
     (impl : QueryImpl KeccakCalls r) (prog : VerifierProgram Bool) (proof : Proof) :
@@ -94,23 +93,6 @@ theorem batchingStreamSound_of_withHash (h : BatchingSoundWithHash) : BatchingSt
   exact h M bytecode hb hM A QA hA hQV
 
 end Batch
-
-namespace Budget
-
-/-- The honest proof over the deployed Keccak-f[1600] is the two-call prover's with the deployed
-Keccak-256 and Keccak-f[1600]. -/
-theorem honestProofWithDeployedKeccak_eq_withHash (prog : LeanIsaProgram) (input : PublicInput)
-    (t : Execution prog) (ρ fuel : ℕ) :
-    LeanVM.Prover.prove (m := Id) keccakF1600 prog input t ρ fuel =
-      honestProofWithDeployedKeccakWithHash proverWithHash prog input t ρ fuel := by
-  simp only [honestProofWithDeployedKeccakWithHash,
-    Prover.prove_eq_withHash, proverWithHash, simulateQ_proveWithHash]
-  have h1 : implH deployedKeccakCalls = keccak256With (m := Id) keccakF1600 := by funext x; rfl
-  have h2 : implF deployedKeccakCalls = keccakF1600 := by funext x; rfl
-  rw [h1, h2]
-  rfl
-
-end Budget
 
 end Guest
 

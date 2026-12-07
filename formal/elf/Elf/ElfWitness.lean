@@ -68,12 +68,19 @@ def NatTree.ofListAux : Nat → List Nat → NatTree
 def NatTree.ofList (xs : List Nat) : NatTree :=
   NatTree.ofListAux 16 xs
 
-/-- Align a list of per-instruction byte sizes to directive indices (pure `List`, no `Array`). -/
+/-- Aligns per-instruction byte sizes to directive indices. A directive other than `.instr` gets a
+filler `1`, which `Layout.size` does not read. An `.instr` past the end of `szs`, or of size `0`,
+also gets `1`, which misplaces every later directive: use it only where `instrSizesFit prog szs`.
+The `max 1` keeps `Layout.instrSize_pos`. -/
 def instrSizeList {Instr Const : Type} : Program Instr Const → List Nat → List Nat
   | [], _ => []
   | .instr _ :: ds, s :: ss => max 1 s :: instrSizeList ds ss
   | .instr _ :: ds, [] => 1 :: instrSizeList ds []
   | _ :: ds, ss => 1 :: instrSizeList ds ss
+
+/-- Whether `szs` gives one positive size to each `.instr` of `prog`, in order. -/
+def instrSizesFit {Instr Const : Type} (prog : Program Instr Const) (szs : List Nat) : Bool :=
+  (prog.filter fun | .instr _ => true | _ => false).length == szs.length && szs.all (0 < ·)
 
 /-- Linear-time indexed sum over a list (avoids `List.mapIdx` / `Array.push` in the kernel). -/
 def sumIdx {α : Type _} (g : Nat → α → Nat) : List α → Nat → Nat → Nat

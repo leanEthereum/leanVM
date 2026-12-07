@@ -7,14 +7,15 @@
 module
 
 public import LeanVM.Guest.B1.Main.AggSqueeze
-public import LeanVM.Guest.B1.Bits.GrindData
-public import LeanVM.Guest.Value.KeccakConst
+import LeanVM.Guest.Value.KeccakConst
 public import LeanVM.Guest.B1.Main.Body
 public import LeanVM.Guest.Batch.Def
 public import LeanVM.Guest.Data.NameStrings
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«aggregate_claims»
+import LeanVM.Guest.Data.ValNames.aggregate_claims
 import LeanVM.Guest.KernelLit
+public import LeanVM.Guest.B1.Main.AggAbsorb
+public import LeanVM.Guest.B1.Bits.GrindT
 
 /-!
 # `aggregate_claims`' body
@@ -133,7 +134,6 @@ noncomputable def aggOk : Bool :=
     A.any (isLoadAt (.n ((val% «aggregate_claims» "s33.u0.s0#0") + k)) (.n (val% «aggregate_claims» "defer_stmt")) k)) &&
   A.any (isLoadAt (.n (val% «aggregate_claims» "bytecode_star")) (.n (val% «aggregate_claims» "defer_stmt")) 23)
 
-set_option maxRecDepth 100000 in
 theorem agg_ok : aggOk = true := by decide +kernel
 
 /-- **The seed's constants are the batching seed's capacity cells.** -/

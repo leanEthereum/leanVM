@@ -7,6 +7,8 @@
 module
 
 public import LeanVM.Guest.CoreMode.HeapCInv
+import LeanVM.Guest.TrieFacts
+import LeanVM.Parameters.Field
 
 /-!
 # Covered events and statements

@@ -13,6 +13,7 @@ address.
 
 namespace NativeRustcX64.Sym.Test.Small
 
+-- One declaration at a time, to bound the memory of this module's kernel checks, as the generated modules do (`RustcIngest.Core.sequential`).
 set_option Elab.async false
 
 /-- info: 'NativeRustcX64.Sym.exec_sound' depends on axioms: [propext, Classical.choice, Quot.sound] -/

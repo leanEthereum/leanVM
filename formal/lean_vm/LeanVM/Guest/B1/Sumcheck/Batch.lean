@@ -7,10 +7,12 @@
 module
 
 public import LeanVM.Guest.B1.Sumcheck.Meaning
-public import LeanVM.Guest.B1.Common.Run
-public import LeanVM.Guest.B1.Common.Find
+import LeanVM.Guest.B1.Common.Run
+import LeanVM.Guest.B1.Common.Find
 import LeanVM.Guest.B1.Common.Vc
-import LeanVM.Guest.KernelRfl
+import LeanVM.KernelRfl
+import LeanVM.Guest.Vc
+import Statement.LeanDa
 
 /-!
 # `batch_sumcheck`

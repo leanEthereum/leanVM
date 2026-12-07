@@ -7,9 +7,9 @@
 module
 
 public import LeanVM.Guest.Pops
-public import LeanVM.Guest.Memory
-public import LeanVM.Guest.Memory.PopsNil
-import LeanVM.Guest.StmtsAppend
+import LeanVM.Guest.Memory.PopsNil
+public import LeanVM.Guest.StmtsAppend
+public import LeanVM.Guest.Memory.Placed
 
 /-!
 # The tree track

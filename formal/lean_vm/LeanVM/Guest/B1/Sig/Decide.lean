@@ -6,8 +6,8 @@
 
 module
 
-public import LeanVM.Guest.Renumber
-import Mathlib.Data.List.GetD
+public import LeanVM.Guest.Core
+import LeanVM.Parameters.Field
 
 /-!
 # Deciding atom equality

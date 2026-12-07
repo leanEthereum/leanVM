@@ -8,6 +8,7 @@
 module
 
 public import LeanVM.Guest.Emit.Cpl.Instr
+import LeanVM.Parameters.Field
 
 /-!
 # Segments of the run
@@ -457,6 +458,15 @@ theorem seg_setAvail {a b : St} {k : Opcode → ℕ} {c : ℕ} {i : EInstr} (h :
   intro hs
   obtain ⟨r, s⟩ := h hs
   exact ⟨r, s.setAvail (hi s)⟩
+
+/-- A segment stays one when its last state files an instruction (a `SET` only if its cell holds the
+value it sets), or files nothing. -/
+theorem seg_fileUnless {a b : St} {k : Opcode → ℕ} (u : Bool) {c : ℕ} {i : EInstr} (h : Seg X L fp a b k)
+    (hi : ScOk X L fp b.sc → ∀ o k, i = .set o k → L.read (addressOfIndex (fp + o)) = some (immVal X k)) :
+    Seg X L fp a (Emit.fileUnless u c i b) k := by
+  cases u
+  · exact seg_setAvail h hi
+  · exact h
 
 /-- Filing a bound: the run and the scope's `SET`s and addresses unchanged. -/
 theorem seg_fileBnd {a b : St} {k : Opcode → ℕ} {c n : ℕ} (h : Seg X L fp a b k) : Seg X L fp a (fileBnd c n b) k := by

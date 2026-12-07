@@ -6,7 +6,7 @@ public import LeanVM.Ram.Defs
 # Runs of the RAM inside a program
 
 `Steps` composes (`Steps.trans`), never lowers the price (`Steps.cost_mono`), and a run that ends
-outside the program is `CostMachine.run`'s (`run_of_steps`, `run_eq_of_steps`).
+outside the program is `CostMachine.run`'s (`run_of_steps`).
 
 The simulation chains code pieces through `StepsWithin Q s s' c`: steps from `s` to `s'` at price
 at most `c`, input and output unchanged, composed by `StepsWithin.trans` (prices add). Every
@@ -78,18 +78,6 @@ theorem run_of_steps {Q : Program} {s s' : State} {fuel : ℕ} (h : Steps Q s s'
     have h₂ := hs.cost_mono
     simp only [CostMachine.run, hi]
     exact ih hend (by omega)
-
-theorem run_eq_of_steps {Q : Program} {s s' s'' : State} {fuel : ℕ} (h : Steps Q s s')
-    (hend : Q[s'.pc]? = none) (hr : CostMachine.run Q fuel s = some s'') : s'' = s' := by
-  induction h generalizing fuel with
-  | refl s =>
-    cases fuel with
-    | zero => simp only [CostMachine.run, reduceCtorEq] at hr
-    | succ n => simp only [CostMachine.run, hend, Option.some.injEq] at hr; exact hr.symm
-  | step hi _ ih =>
-    cases fuel with
-    | zero => simp only [CostMachine.run, reduceCtorEq] at hr
-    | succ n => simp only [CostMachine.run, hi] at hr; exact ih hend hr
 
 /-! ## Runs at a price -/
 

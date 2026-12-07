@@ -9,11 +9,13 @@ module
 
 public import LeanVM.Guest.B1.Common.Atoms
 public import LeanVM.Guest.B1.Common.Basic
-import LeanVM.Guest.StmtsAppend
-public import LeanVM.Protocol.Verifier.EqKernel
+public import LeanVM.Guest.StmtsAppend
+import LeanVM.Protocol.Verifier.EqKernel
+public import Statement.Verifier.Multilinear
+import Mathlib.Data.List.GetD
 
 /-!
-# `eqtree` (TRIAGE #23)
+# `eqtree`
 
 `eqtree(point_ptr, out, n)` writes `1 + r0`, `r0` at `out[0]`, `out[1]`, then for each coordinate
 `t = 1 .. n-1` doubles the previous level (the `2^t` words at `out[2^t - 2 ..]`) by `1 + r_t` and
@@ -28,7 +30,7 @@ public import LeanVM.Protocol.Verifier.EqKernel
 
 namespace LeanVM.Guest.B1
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core
 open LeanVM.Protocol LeanVM.Protocol.Verifier
 
 @[expose] public section

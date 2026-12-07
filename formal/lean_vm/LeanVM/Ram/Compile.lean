@@ -1,7 +1,8 @@
 module
 
-public import LeanVM.Ram.Steps
+import LeanVM.Ram.Steps
 public import LeanVM.Ram.Price
+public import LeanVM.Ram.Defs
 
 /-!
 # The compiler to the RAM

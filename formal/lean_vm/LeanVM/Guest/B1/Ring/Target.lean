@@ -9,14 +9,17 @@ module
 public import LeanVM.Guest.CoreRef
 public import LeanVM.Guest.B1.Ring.Interface
 public import LeanVM.Guest.B1.Ring.TargetMath
-public import LeanVM.Guest.B1.KeccakGkr.Lib
-public import LeanVM.Guest.B1.Common.Find
+import LeanVM.Guest.B1.KeccakGkr.Lib
+import LeanVM.Guest.B1.Common.Find
 public import LeanVM.Guest.Data.NameStrings
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«ring_switch_target»
-import LeanVM.Guest.Data.ValNames.«ring_switch_target_loop0»
-meta import LeanVM.Guest.KernelRfl
-import LeanVM.Guest.StmtsAppend
+import LeanVM.Guest.Data.ValNames.ring_switch_target
+import LeanVM.Guest.Data.ValNames.ring_switch_target_loop0
+meta import LeanVM.KernelRfl
+public import LeanVM.Guest.StmtsAppend
+import LeanVM.Guest.Value.Bits
+import Mathlib.Data.List.GetD
+import Mathlib.Logic.Equiv.PartialEquiv
 
 /-!
 # `ring_switch_target`

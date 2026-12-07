@@ -52,7 +52,8 @@ fn public_input(loop_steps: usize) -> [F128; 2] {
         .flat_map(|v| [v, 0])
         .flat_map(u64::to_le_bytes)
         .collect();
-    let digest: [F128; 2] = fiat_shamir::merkle::hash_to_scalars(&primitives::hash::hash(&message));
+    let (low, high) = verifier::Digest(primitives::hash::hash(&message)).halves();
+    let digest = [F128::from(low), F128::from(high)];
     let mut value = digest[0];
     let mut index = F128::ONE;
     let generator = F128::from(g_pow(1));
@@ -73,7 +74,7 @@ fn public_input(loop_steps: usize) -> [F128; 2] {
 pub(crate) struct Fixture {
     pub program: Program,
     pub public_input: [F128; 2],
-    pub proof: lean_vm_core::cpu::Proof,
+    pub proof: Vec<u8>,
     /// What verifying it leaves.
     pub summary: verifier::Summary,
     /// The public input as the verifiers take it, its 256 bits.

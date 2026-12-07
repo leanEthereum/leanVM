@@ -7,11 +7,12 @@
 module
 
 public import LeanVM.Guest.CoreRef
-public import LeanVM.Guest.B1.Sumcheck.Meaning
 public import LeanVM.Guest.B1.Fs.Templates
 public import LeanVM.Guest.B1.Common.Run
-public import LeanVM.Guest.B1.Common.Find
-import LeanVM.Guest.StmtsAppend
+public import LeanVM.Guest.StmtsAppend
+public import LeanVM.Guest.B1.Sumcheck.MeaningP
+import VCVio.EvalDist.ProbabilityNotation
+import Mathlib.Logic.Equiv.PartialEquiv
 
 /-!
 # GKR rounds between records

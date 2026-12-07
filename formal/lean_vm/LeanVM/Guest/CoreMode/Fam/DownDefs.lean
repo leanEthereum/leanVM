@@ -10,7 +10,6 @@ module
 public import LeanVM.Guest.CoreMode.Fam.TabDefs
 public import LeanVM.Guest.CoreMode.Fam.CarryDefs
 public import LeanVM.Guest.CoreMode.Fam.ExpCDefs
-public import LeanVM.Guest.CoreMode.Fam.LinkDefs
 
 /-!
 # The facts carried to callees, in one walk
@@ -77,7 +76,7 @@ noncomputable def siteNzH (T : NTab ℕ) (kv : List V) (sp : List Ev) (c : ℕ) 
 noncomputable def siteExpH (T : NTab (ℕ × ℕ × ℕ)) (fn : Fn) (sp : List Ev) (c : ℕ) (args : List V) : Bool :=
   (T.at c).all fun e ↦ match args[e.1]? with
     | some a => CoreMode.constExpS a e.2.1 e.2.2 sp || CoreMode.armExpB a e.2.1 e.2.2 fn.body ||
-        (T.at fn.id).any fun e' ↦ decide (fn.params[e'.1]? = some a) && Nat.ble e.2.1 e'.2.1 &&
+        CoreMode.rcExpS a e.2.1 e.2.2 sp || (T.at fn.id).any fun e' ↦ decide (fn.params[e'.1]? = some a) && Nat.ble e.2.1 e'.2.1 &&
           Nat.ble e'.2.2 e.2.2
     | none => false
 
@@ -146,35 +145,6 @@ noncomputable def downWalk (D : DownT) (fn : Fn) (w : DownHints) (ss : List Stmt
     allB (fun _ s ↦ stmtD D fn (pickB w.g (spine fn.body)) (kvNzH D.cnz D.own fn) (pickB w.nz (spineE fn.body))
       (pickB w.exp (spineE fn.body)) k s) ss (spineE fn.body)
 
-/-- **`stmtD` by the recursors** (`stmtDK_eq`): one dispatch on the statement and its atom, an atom but a hint passing
-at once, where `stmtD`, `witAtomC` and `nzAtom` each dispatch through their `match`es. -/
-noncomputable def stmtDK (D : DownT) (fn : Fn) (spA : List Atom) (kv : List V) (spN spX : List Ev) (k : ℕ) (s : Stmt) :
-    Bool :=
-  Stmt.casesOn (motive_1 := fun _ ↦ Bool) s
-    (fun a ↦ Atom.casesOn (motive := fun _ ↦ Bool) a (fun _ _ ↦ true) (fun _ _ _ ↦ true) (fun _ _ _ ↦ true)
-      (fun _ _ ↦ true) (fun _ _ _ ↦ true) (fun _ _ ↦ true) (fun _ _ _ ↦ true) (fun _ _ _ _ _ ↦ true)
-      (fun _ _ ↦ true) (fun _ _ _ _ ↦ true) (fun _ _ ↦ true)
-      (fun h ↦ witAtomC fn spA (.hint h) && nzAtom kv spN (.hint h)) (fun _ _ ↦ true))
-    (fun _ _ _ ↦ true) (fun _ _ ↦ true) (fun f args _ ↦ natSeq f (siteD D fn spA kv spN spX k f args))
-    (fun _ f args ↦ natSeq f (siteD D fn spA kv spN spX k f args))
-    (fun _ fs args _ ↦ fs.all fun f ↦ natSeq f (siteD D fn spA kv spN spX k f args)) (fun _ ↦ true)
-
-theorem stmtDK_eq (D : DownT) (fn : Fn) (spA : List Atom) (kv : List V) (spN spX : List Ev) (k : ℕ) (s : Stmt) :
-    stmtDK D fn spA kv spN spX k s = stmtD D fn spA kv spN spX k s := by
-  cases s with
-  | atom a => cases a <;> rfl
-  | _ => rfl
-
-/-- `downWalk` at `stmtDK` (`downWalkK_eq`). -/
-noncomputable def downWalkK (D : DownT) (fn : Fn) (w : DownHints) (ss : List Stmt) : Bool :=
-  natSeq fn.id fun k ↦
-    allB (fun _ s ↦ stmtDK D fn (pickB w.g (spine fn.body)) (kvNzH D.cnz D.own fn) (pickB w.nz (spineE fn.body))
-      (pickB w.exp (spineE fn.body)) k s) ss (spineE fn.body)
-
-theorem downWalkK_eq (D : DownT) (fn : Fn) (w : DownHints) (ss : List Stmt) :
-    downWalkK D fn w ss = downWalk D fn w ss := by
-  simp only [downWalkK, downWalk, stmtDK_eq]
-
 /-- **`downH`'s checks of the callee words and own values.** -/
 noncomputable def downRest (D : DownT) (fn : Fn) (w : DownHints) : Bool :=
   natSeq fn.id fun k ↦
@@ -184,8 +154,157 @@ noncomputable def downRest (D : DownT) (fn : Fn) (w : DownHints) : Bool :=
 /-- **The facts carried to callees, every family's check of one function**, at its hints `w`. -/
 noncomputable def downH (D : DownT) (fn : Fn) (w : DownHints) : Bool := downWalk D fn w fn.body && downRest D fn w
 
-theorem downH_eq_K (D : DownT) (fn : Fn) (w : DownHints) : downH D fn w = (downWalkK D fn w fn.body && downRest D fn w) := by
-  rw [downH, downWalkK_eq]
+/-! ## The kernel's forms
+
+`armNzB`, `armExpB` and `scanCall` each walk the body's top level again at every value they are asked of; the kernel's
+forms search lists of what they read instead (`topArmsE`, `topCalls`, `armNzB_eqA`, `armExpB_eqA`, `scanCall_eqA`), each
+one term of a function, so the kernel's cache evaluates it once, where a check first reads it, and dispatch once per
+statement and atom (`stmtDK`). -/
+
+/-- The spines of the arms of each top-level `match` before any statement that may return: what `armNzB` and
+`armExpB` search. -/
+noncomputable def topArmsE : List Stmt → List (List (List Ev))
+  | [] => []
+  | s :: ss => (match s with
+      | .match_ _ (a :: as) => [(a :: as).map spineE]
+      | _ => []) ++ (bif Bridge.noRet [s] then topArmsE ss else [])
+
+/-- The top-level calls before any statement that may return: what `scanCall` searches. -/
+noncomputable def topCalls : List Stmt → List (FnId × List V × List V)
+  | [] => []
+  | s :: ss => (match s with
+      | .call f args rets => [(f, args, rets)]
+      | _ => []) ++ (bif Memory.Stmt.noRet s then topCalls ss else [])
+
+theorem armNzB_eqA (v : V) : ∀ body : List Stmt,
+    armNzB v body = (topArmsE body).any fun A ↦ A.all fun sp ↦ nzOf [] sp nzDepth v
+  | [] => rfl
+  | s :: ss => by
+    have ih := armNzB_eqA v ss
+    cases hr : Bridge.noRet [s] <;> cases s with
+    | match_ x arms => cases arms <;> simp [armNzB, topArmsE, hr, ih, List.all_map, Function.comp_def]
+    | _ => simp [armNzB, topArmsE, hr, ih]
+
+theorem armExpB_eqA (v : V) (lo hi : ℕ) : ∀ body : List Stmt,
+    CoreMode.armExpB v lo hi body = (topArmsE body).any fun A ↦ A.all fun sp ↦ CoreMode.copyExpS v lo hi sp
+  | [] => rfl
+  | s :: ss => by
+    have ih := armExpB_eqA v lo hi ss
+    cases hr : Bridge.noRet [s] <;> cases s with
+    | match_ x arms => cases arms <;> simp [CoreMode.armExpB, topArmsE, hr, ih, List.all_map, Function.comp_def]
+    | _ => simp [CoreMode.armExpB, topArmsE, hr, ih]
+
+theorem scanCall_eqA (p : FnId → List V → List V → Bool) : ∀ body : List Stmt,
+    scanCall p body = (topCalls body).any fun c ↦ p c.1 c.2.1 c.2.2
+  | [] => rfl
+  | s :: ss => by
+    have ih := scanCall_eqA p ss
+    cases hr : Memory.Stmt.noRet s <;> cases s <;> simp [scanCall, topCalls, hr, ih]
+
+/-- `pinH` with the top-level calls `C` listed (`pinHA_eq`). -/
+noncomputable def pinHA (C : List (FnId × List V × List V)) (fn : Fn) (sp : List Atom) : Kd → V → Bool
+  | .inK, v => kOf (cvars fn .inK) sp kDepth v
+  | .tab, v => (cvars fn .tab).contains v ||
+      C.any fun c ↦ c.1 == fn_idx% «exponent_tables» && c.2.1.isEmpty && c.2.2 == [v]
+
+theorem pinHA_eq (fn : Fn) (sp : List Atom) (kd : Kd) (v : V) : pinHA (topCalls fn.body) fn sp kd v = pinH fn sp kd v := by
+  cases kd
+  · rfl
+  · simp only [pinHA, pinH, pin, scanCall_eqA]
+
+/-- `siteCH` with the top-level calls listed. -/
+noncomputable def siteCHA (C : List (FnId × List V × List V)) (T : NTab (ℕ × Kd)) (fn : Fn) (sp : List Atom) (c : ℕ)
+    (args : List V) : Bool :=
+  (T.at c).all fun e ↦ match args[e.1]? with
+    | some a => pinHA C fn sp e.2 a
+    | none => false
+
+/-- `siteExpH` with the top-level arms' spines listed. -/
+noncomputable def siteExpHA (A : List (List (List Ev))) (T : NTab (ℕ × ℕ × ℕ)) (fn : Fn) (sp : List Ev) (c : ℕ)
+    (args : List V) : Bool :=
+  (T.at c).all fun e ↦ match args[e.1]? with
+    | some a => CoreMode.constExpS a e.2.1 e.2.2 sp || (A.any fun B ↦ B.all fun sp ↦ CoreMode.copyExpS a e.2.1 e.2.2 sp) ||
+        CoreMode.rcExpS a e.2.1 e.2.2 sp || (T.at fn.id).any fun e' ↦ decide (fn.params[e'.1]? = some a) && Nat.ble e.2.1 e'.2.1 &&
+          Nat.ble e'.2.2 e.2.2
+    | none => false
+
+/-- `siteD` with the top-level arms' spines `A` and calls `C` listed. -/
+noncomputable def siteDA (A : List (List (List Ev))) (C : List (FnId × List V × List V)) (D : DownT) (fn : Fn)
+    (spA : List Atom) (kv : List V) (spN spX : List Ev) (k : ℕ) (f : FnId) (args : List V) (c : ℕ) : Bool :=
+  siteCHA C D.carried fn spA c args && siteNzH D.cnz kv spN c args && siteExpHA A D.exp fn spX c args &&
+    siteGH D.term fn k f c && siteMH D.gl fn k f c && siteGH D.mono fn k f c && siteBH D.any D.anyO fn k f c
+
+theorem siteDA_eq (D : DownT) (fn : Fn) (spA : List Atom) (kv : List V) (spN spX : List Ev) (k : ℕ) (f : FnId)
+    (args : List V) :
+    siteDA (topArmsE fn.body) (topCalls fn.body) D fn spA kv spN spX k f args = siteD D fn spA kv spN spX k f args := by
+  funext c
+  simp only [siteDA, siteD, siteCHA, siteCH, siteExpHA, siteExpH, pinHA_eq, armExpB_eqA]
+
+/-- A hint's checks (`witAtomC`, `nzAtom`), one dispatch on it: a witness into the heap its pointer's, a dynamic
+allocation its size's, any other none. -/
+noncomputable def hintDK (fn : Fn) (spA : List Atom) (kv : List V) (spN : List Ev) (h : Hint) : Bool :=
+  Hint.casesOn (motive := fun _ ↦ Bool) h
+    (fun st d ↦ Dest.casesOn (motive := fun _ ↦ Bool) d (fun _ ↦ true)
+      (fun p off len ↦ witAtomC fn spA (.hint (.witness st (.heap p off len)))))
+    (fun _ _ _ _ ↦ true) (fun _ _ _ ↦ true) (fun _ _ _ _ _ _ _ ↦ true) (fun _ _ _ _ _ ↦ true) (fun _ _ ↦ true)
+    (fun _ _ _ _ ↦ true) (fun _ _ ↦ true) (fun _ _ ↦ true) (fun d sz ↦ nzAtom kv spN (.hint (.allocDyn d sz)))
+
+theorem hintDK_eq (fn : Fn) (spA : List Atom) (kv : List V) (spN : List Ev) (h : Hint) :
+    hintDK fn spA kv spN h = (witAtomC fn spA (.hint h) && nzAtom kv spN (.hint h)) := by
+  cases h with
+  | witness st d => cases d <;> simp [hintDK, witAtomC, nzAtom]
+  | _ => simp [hintDK, witAtomC, nzAtom]
+
+/-- **`stmtD` by the recursors** (`stmtDK_eq`): one dispatch on the statement and its atom, an atom but a hint passing
+at once, a hint by `hintDK`, where `stmtD`, `witAtomC` and `nzAtom` each dispatch through their `match`es; the
+top-level arms' spines and calls listed. -/
+noncomputable def stmtDK (A : List (List (List Ev))) (C : List (FnId × List V × List V)) (D : DownT) (fn : Fn)
+    (spA : List Atom) (kv : List V) (spN spX : List Ev) (k : ℕ) (s : Stmt) : Bool :=
+  Stmt.casesOn (motive_1 := fun _ ↦ Bool) s
+    (fun a ↦ Atom.casesOn (motive := fun _ ↦ Bool) a (fun _ _ ↦ true) (fun _ _ _ ↦ true) (fun _ _ _ ↦ true)
+      (fun _ _ ↦ true) (fun _ _ _ ↦ true) (fun _ _ ↦ true) (fun _ _ _ ↦ true) (fun _ _ _ _ _ ↦ true)
+      (fun _ _ ↦ true) (fun _ _ _ _ ↦ true) (fun _ _ ↦ true)
+      (hintDK fn spA kv spN) (fun _ _ ↦ true))
+    (fun _ _ _ ↦ true) (fun _ _ ↦ true) (fun f args _ ↦ natSeq f (siteDA A C D fn spA kv spN spX k f args))
+    (fun _ f args ↦ natSeq f (siteDA A C D fn spA kv spN spX k f args))
+    (fun _ fs args _ ↦ fs.all fun f ↦ natSeq f (siteDA A C D fn spA kv spN spX k f args)) (fun _ ↦ true)
+
+theorem stmtDK_eq (D : DownT) (fn : Fn) (spA : List Atom) (kv : List V) (spN spX : List Ev) (k : ℕ) (s : Stmt) :
+    stmtDK (topArmsE fn.body) (topCalls fn.body) D fn spA kv spN spX k s = stmtD D fn spA kv spN spX k s := by
+  cases s with
+  | atom a =>
+    cases a with
+    | hint h => exact hintDK_eq fn spA kv spN h
+    | _ => rfl
+  | _ => simp only [stmtDK, stmtD, siteDA_eq]
+
+/-- `downWalk` at `stmtDK` (`downWalkK_eq`), the top-level arms' spines and calls each one term, evaluated once
+where a check first reads it. -/
+noncomputable def downWalkK (D : DownT) (fn : Fn) (w : DownHints) (ss : List Stmt) : Bool :=
+  natSeq fn.id fun k ↦
+    allB (fun _ s ↦ stmtDK (topArmsE fn.body) (topCalls fn.body) D fn (pickB w.g (spine fn.body))
+      (kvNzH D.cnz D.own fn) (pickB w.nz (spineE fn.body)) (pickB w.exp (spineE fn.body)) k s) ss (spineE fn.body)
+
+theorem downWalkK_eq (D : DownT) (fn : Fn) (w : DownHints) (ss : List Stmt) :
+    downWalkK D fn w ss = downWalk D fn w ss := by
+  simp only [downWalkK, downWalk, stmtDK_eq]
+
+/-- `ownChkH` with the top-level arms' spines listed. -/
+noncomputable def ownChkHA (A : List (List (List Ev))) (fn : Fn) (sp : List Ev) (v : V) : Bool :=
+  selTabS sp (topSelsC fn.body) v || A.any fun B ↦ B.all fun sp ↦ nzOf [] sp nzDepth v
+
+/-- `downRest` with the top-level arms' spines one term (`downRestK_eq`). -/
+noncomputable def downRestK (D : DownT) (fn : Fn) (w : DownHints) : Bool :=
+  natSeq fn.id fun k ↦
+    (D.up.at k).all (upChkH fn (pickB w.nz (spineE fn.body))) &&
+      (D.own.at k).all fun v ↦ ownChkHA (topArmsE fn.body) fn (pickB w.nz (spineE fn.body)) (V.n v)
+
+theorem downRestK_eq (D : DownT) (fn : Fn) (w : DownHints) : downRestK D fn w = downRest D fn w := by
+  simp only [downRestK, downRest, ownChkHA, ownChkH, armNzB_eqA]
+
+theorem downH_eq_K (D : DownT) (fn : Fn) (w : DownHints) :
+    downH D fn w = (downWalkK D fn w fn.body && downRestK D fn w) := by
+  rw [downH, downWalkK_eq, downRestK_eq]
 
 /-- **`downH` over windows of the statements `ss`**, `ns` their lengths: a long body's walk in parts the kernel checks
 apart, then its other checks. -/

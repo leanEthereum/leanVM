@@ -7,10 +7,17 @@
 
 module
 
-public import LeanVM.Guest.B1.Digest.ChildListCLast
+import LeanVM.Guest.B1.Digest.ChildListCLast
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«child_claim_list_last__L»
+import LeanVM.Guest.Data.ValNames.child_claim_list_last__L
 import LeanVM.Guest.StmtsAppend
+public import LeanVM.Guest.B1.Digest.ChildListCRec
+public import LeanVM.Guest.Memory.Straight
+import LeanVM.Guest.B1.Digest.ClaimListCLast
+import LeanVM.Guest.B1.Da.AtBase
+import LeanVM.Guest.B1.Digest.PairComplete
+import LeanVM.Guest.B1.Digest.ChildList
+import LeanVM.Guest.B1.Digest.ChildListLasts
 
 /-!
 # The last child claims' honest valuation
@@ -39,7 +46,6 @@ noncomputable def cclAtoms (k : ℕ) : List Atom :=
   ((splitBody (coreProgram.getD (idx% «child_claim_list_last__L0» + k) default).body).map
       (·.1)).getD []
 
-set_option maxRecDepth 100000 in
 theorem ccl_shape_all : ∀ k < 17, ((cclAtoms k).all (fun a => !Memory.atomAllocB a &&
     (Memory.atomAddr? a).isNone) && ((coreProgram.getD (idx% «child_claim_list_last__L0» + k)
         default).loop == false)) = true := by
@@ -66,7 +72,6 @@ theorem ccl_addr {k : ℕ} (hk : k < 17) : (cclAtoms k).filterMap Memory.atomAdd
   simp only [Bool.and_eq_true, List.all_eq_true, Option.isNone_iff_eq_none] at this
   exact List.filterMap_eq_nil_iff.mpr fun a ha => (this.1 a ha).2
 
-set_option maxRecDepth 20000 in
 set_option maxHeartbeats 4000000 in
 /-- **The last child claims' honest valuation** (`[state, entries, region, marks, last]`), with
 where its loads read. -/

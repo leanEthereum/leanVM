@@ -9,12 +9,13 @@
 module
 
 public import LeanVM.Guest.B1.Sig.SpWotsSound
-public import LeanVM.Guest.B1.Sig.SphincsHash
+import LeanVM.Guest.B1.Sig.SphincsHash
 public import LeanVM.Guest.B1.Sig.SphincsCompleteSpec
 public import LeanVM.Guest.B1.Sig.SphincsSig
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«sp_wots»
+import LeanVM.Guest.Data.ValNames.sp_wots
 public import LeanVM.Guest.Data.NameStrings
+public import LeanVM.Guest.CoreFind
 
 /-!
 # `sp_wots` against the statement

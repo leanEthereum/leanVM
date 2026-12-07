@@ -6,7 +6,13 @@
 
 module
 
-public import LeanVM.Guest.Bridge.AlignJump
+import LeanVM.Guest.Bridge.AlignJump
+public import LeanVM.Guest.Bridge.RefTrace
+public import LeanVM.Guest.Bridge.AlignSpec
+import LeanVM.Guest.Bridge.AlignTrack
+import LeanVM.Guest.Logic
+import LeanVM.Semantics.Lemmas
+import LeanVM.Parameters.Field
 
 /-!
 # The step rule at the register level

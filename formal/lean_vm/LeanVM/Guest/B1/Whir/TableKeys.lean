@@ -7,7 +7,7 @@
 module
 
 public import LeanVM.Guest.B1.Whir.TableKeysLp
-public import LeanVM.Guest.B1.Whir.TableKeysLq
+import LeanVM.Guest.B1.Whir.TableKeysLq
 public import LeanVM.Guest.B1.Whir.TableKeysLr
 
 /-!
@@ -63,6 +63,24 @@ theorem lq_mem (c : OsCfg) (lvl : ℕ) (lv : OsLv) :
     (lv.queries, (if lvl = 0 then 1 else 0), lv.folds, lv.leafCells, lv.depth, lv.capDepth,
       (if lvl = c.yrLevel then lv.logCols else 0), (if lvl = c.yrLevel then c.yrLen + lv.folds else 0),
       (if lvl = c.yrLevel then c.yrLog + 1 else 0), (if lvl = c.yrLevel then 1 else 0))
+
+/-- An `ffTable` entry's numbers. -/
+def ffKey (x : ℕ × ℕ × ℕ × FnId) : List ℕ := [x.1, x.2.1, x.2.2.1]
+
+/-- Every entry of `ffTable` is the specialization of its numbers. -/
+theorem ff_names : ∀ e ∈ ffTable, ffKey e.2 ∈ finalFoldsS.map (·.1) ∧
+    e.1 = specId finalFoldsS (ffKey e.2) := by
+  decide +kernel
+
+theorem ff_mem (mu nhs hbits : ℕ) (loop : FnId) :
+    (finalFoldsName mu nhs hbits, mu, nhs, hbits, loop) ∈ ffTable ↔
+      (mu, nhs, hbits, loop) ∈ ffTable.map (·.2) :=
+  mem_name_key ffTable (specId finalFoldsS) ffKey (fun e he ↦ (ff_names e he).2)
+    (mu, nhs, hbits, loop)
+
+/-- A final level's `final_folds` loop, by its numbers. -/
+def ffLoopK (mu nhs hbits : ℕ) : FnId :=
+  ((ffTable.find? fun e => ffKey e.2 == [mu, nhs, hbits]).map (·.2.2.2.2)).getD 0
 
 /-- A level's `level_positions` loop, by its numbers. -/
 def lpLoopK (lv : OsLv) : FnId :=

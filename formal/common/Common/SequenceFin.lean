@@ -2,17 +2,22 @@ module
 
 public import Statement.HashSignatures
 
+@[expose] public section
+
 /-!
-# `sequenceFin` by `Fin.cases`
+# `sequenceFin`
 
 The statement's `sequenceFin` reads its result at an index directly, for compiled speed; the proofs
-take it, and their own copies of it, in the form `Fin.cases head tail`.
+take it, and their own copies of it, in the form `Fin.cases head tail` (`sequenceFin_succ`). The
+lazy random oracle's tables of fresh queries are in `Common.FreshTable`.
 -/
+
+open HashSig.OverPermutation
 
 namespace Common
 
 /-- `sequenceFin`'s result is `Fin.cases` of the first result and the rest's. -/
-public theorem sequenceFin_succ {m : Type → Type} [Monad m] {α : Type} {n : ℕ}
+theorem sequenceFin_succ {m : Type → Type} [Monad m] {α : Type} {n : ℕ}
     (c : Fin (n + 1) → m α) :
     HashSig.OverPermutation.sequenceFin c = do
       let head ← c 0
@@ -21,5 +26,18 @@ public theorem sequenceFin_succ {m : Type → Type} [Monad m] {α : Type} {n : �
   simp only [HashSig.OverPermutation.sequenceFin]
   congr 1; funext head; congr 1; funext tail; congr 1; funext i
   induction i using Fin.cases <;> simp
+
+/-- A value and a tuple of `count` values are a tuple of `count + 1` values. -/
+def finHeadTailEquiv (α : Type) (count : Nat) : (α × (Fin count → α)) ≃ (Fin (count + 1) → α) where
+  toFun pair := Fin.cases pair.1 pair.2
+  invFun values := (values 0, fun index => values index.succ)
+  left_inv pair := by
+    apply Prod.ext
+    · simp
+    · funext index
+      simp
+  right_inv values := by
+    funext index
+    cases index using Fin.cases <;> simp
 
 end Common

@@ -1,5 +1,6 @@
 import os, sys
-# usage: python3 -I genair.py  writes Tables/Vt/Air.lean (each table's weight and form value; the final claim).
+# usage: python3 -I genair.py  writes Tables/Vt/Air.lean (each table's weight and form value, on the window
+# `VtF`; their sum `air_acc`; the final claim).
 # First run: python3 -I dump.py ../../LeanVM/Guest/Data/Core00.lean vt_ir.txt (from this directory).
 import sys; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from genforms import *
@@ -39,7 +40,7 @@ for t in range(6):
     evs=sorted(set(v for q in ceat for v in (parse_atom(RAW[q])[1][1:] if parse_atom(RAW[q])[0] in ('add','mul') else []) if v in evvar))
     L=[]
     L.append(f'/-- Table {t}\'s air term: its weight `cprod[x]·peq[τ]` with `g^n = x·τ` (`τ = kb[{2+t}]`), times\nits form value. -/')
-    L.append(f'theorem vtAir{t} {{rd : Reader}} {{σ : Val}} (h : VtH rd σ){" {ev : ℕ → E}" if evs else ""}')
+    L.append(f'theorem vtAir{t} {{rd : Reader}} {{σ : Val}} (h : VtF rd σ){" {ev : ℕ → E}" if evs else ""}')
     if evs: L.append(f'    (hev : ∀ c < {WIDTH[t]}, σ (.n (vtEvB ({BASE[t]} + c))) = ev c)')
     L.append(f'    : σ (.n {GZN}) = σ (.n {x}) * σ (.n {tau}) ∧')
     L.append(f'      LoadHolds rd (σ (.n {CPROD}) * σ (.n {x})) 0 (σ (.n {cp})) ∧')
@@ -69,12 +70,19 @@ while v!=airs[0][0]:
     p,op,a=D[v]; assert op=='add'; chainp.append(p); v=a[0]
 assert [D[D[v][2][1]][0] if False else None for v in []]==[]
 L=[]
+L.append('/-- **The air sum**: the guest\'s `air_acc` is the six tables\' air terms\' sum. -/')
+L.append('theorem vt_air_acc {rd : Reader} {σ : Val} (h : VtF rd σ) :')
+L.append(f'    σ (.n {tot}) = '+' + '.join(f'σ (.n {a})' for a,_ in airs)+' := by')
+for q in chainp: L.append(at(q))
+L.append('  simp only [Atom.Holds] at '+' '.join(f'a{q}' for q in chainp))
+L.append('  rw ['+', '.join(f'a{q}' for q in chainp)+']')
+out.append('\n'.join(L))
+L=[]
 L.append('/-- **The air check**: the sumcheck\'s final claim is the six tables\' air terms\' sum. -/')
 L.append('theorem vt_air_total {rd : Reader} {σ : Val} (h : VtH rd σ) :')
 L.append(f'    σ (.n {CLAIM}) = '+' + '.join(f'σ (.n {a})' for a,_ in airs)+' := by')
-poss=chainp+[pe_[0]]
-for q in poss: L.append(at(q))
-L.append('  simp only [Atom.Holds] at '+' '.join(f'a{q}' for q in poss))
-L.append(f'  rw [eq_neg_of_add_eq_zero_right a{pe_[0]}, CharTwo.neg_eq, '+', '.join(f'a{q}' for q in chainp)+']')
+L.append(at(pe_[0]))
+L.append(f'  simp only [Atom.Holds] at a{pe_[0]}')
+L.append(f'  rw [eq_neg_of_add_eq_zero_right a{pe_[0]}, CharTwo.neg_eq, vt_air_acc h.toF]')
 out.append('\n'.join(L))
 write('Air',"`verify_tables`' air check: each table's weight and form value, and their sum the table\n  sumcheck's final claim.",'LeanVM.Guest.B1.Tables.Vt.FormsVal\npublic import LeanVM.Guest.B1.Tables.Vt.Pi','\n\n'.join('set_option maxRecDepth 10000 in\n'+x for x in out))

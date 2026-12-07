@@ -3,13 +3,19 @@ module
 public import Common.Indiff2.Bound
 public import Common.Defs
 
--- Common/Transfer2.lean
-section
+/-!
+# Keccak
+
+In parts:
+
+* Transfer in the two-oracle model: a hash `H` and direct permutation calls `F`
+* Keccak-256 in the random-permutation model
+-/
 
 @[expose] public section
 
 /-!
-# Transfer in the two-oracle model: a hash `H` and direct permutation calls `F`
+## Transfer in the two-oracle model: a hash `H` and direct permutation calls `F`
 
 A protocol such as leanVM calls the permutation `π` in two ways: through the sponge hash (`H`),
 and directly, in a Fiat-Shamir duplex (`F`). Its random-oracle-model (ROM) proofs use two
@@ -34,7 +40,6 @@ lanes `0..16` of the previous answer, so the absorbed block is zero in lane 16, 
 padding's last byte `0x80`.
 -/
 
-set_option linter.unusedSectionVars false
 
 open OracleComp OracleSpec MeasureTheory
 open scoped ENNReal
@@ -61,11 +66,10 @@ theorem add_chain_le' {a i b f ε δ : ℝ≥0∞} (h1 : i ≤ a + ε) (h2 : b �
 section Setting
 
 variable {Dg E C Msg : Type}
-  [XorOp Dg] [XorOp E] [XorCancel Dg] [XorCancel E]
+  [XorOp Dg] [XorOp E]
   [DecidableEq Dg] [DecidableEq E] [DecidableEq C] [DecidableEq Msg]
-  [Fintype Dg] [Fintype E] [Fintype C]
   [SampleableType Dg] [SampleableType E] [SampleableType C]
-  (P : Padding Msg (Dg × E)) [P.Lawful] (iv : SpState Dg E C)
+  (P : Padding Msg (Dg × E)) (iv : SpState Dg E C)
 
 /-! ## Games -/
 
@@ -151,6 +155,8 @@ theorem shadow_rpmGame2 {β γ δ : Type} (pre : OracleComp (unifSpec + roSpec M
   rw [← QueryImpl.simulateQ_compose, shadow_comp_advEmbed]
   refine bind_congr fun z ↦ ?_
   rw [← StateT.run'_eq, run'_shadow_hfEmbed]
+
+variable [XorCancel Dg] [XorCancel E] [Fintype Dg] [Fintype E] [Fintype C] [P.Lawful]
 
 /-! ## The duplex discipline of a game -/
 
@@ -246,6 +252,7 @@ theorem transfer2 (NF : (Dg × E) → Prop) [DecidablePred NF]
 
 /-! ## Hash queries from permutation transcripts -/
 
+omit [XorCancel Dg] [XorCancel E] [Fintype Dg] [Fintype E] [Fintype C] [P.Lawful] in
 /-- A step of the two-oracle simulator moves its state by the replayed bookkeeping. -/
 theorem simulator2_step_replay (q : PermutationQuery (SpState Dg E C)) (σ : SimState Dg E C) {z}
     (hz : z ∈ support ((simulator2 (Msg := Msg) P q).run σ)) : z.2 = replayStep σ (q, z.1) := by
@@ -283,6 +290,7 @@ noncomputable def advImplLog2 : QueryImpl (dSpec Msg Dg (SpState Dg E C))
       (OracleComp (unifSpec + hfSpec Msg Dg (SpState Dg E C)))) :=
   logImpl (simulator2 P) (advImpl2 P)
 
+omit [P.Lawful] in
 /-- **The simulator's state is the replay of the transcript**, in the two-oracle model. -/
 theorem simulator2_state_eq_replay {α : Type} (A : OracleComp (dSpec Msg Dg (SpState Dg E C)) α)
     {z} (hz : z ∈ support ((simulateQ (advImplLog2 P) A).run (SimState.init iv, []))) :
@@ -313,7 +321,7 @@ theorem simulator2_good (q : PermutationQuery (SpState Dg E C)) (σ : SimState D
     · simp only [simulateQ_pure, StateT.run_pure, support_pure, Set.mem_singleton_iff] at hw
       subst hw; exact hold
     · split at hw
-      · next s β hch =>
+      · next s β _ =>
         simp only [simulateQ_bind, StateT.run_bind, simulateQ_pure, StateT.run_pure,
           mem_support_bind_iff, support_pure, Set.mem_singleton_iff] at hw
         obtain ⟨⟨y, c₁⟩, hy, rfl⟩ := hw
@@ -361,15 +369,10 @@ end Setting
 end Common
 end
 
-end
-
--- Common/Keccak.lean
-section
-
 @[expose] public section
 
 /-!
-# Keccak-256 in the random-permutation model
+## Keccak-256 in the random-permutation model
 
 The abstract results instantiated at Keccak-256 (`Common.Sponge`): states of 200 bytes, a
 capacity of 64 bytes (`|C| = 2^512`), the Keccak padding and the all-zero initial state. A
@@ -418,7 +421,6 @@ theorem keccak_indiffBound_le (q : ℕ) :
     rw [Nat.cast_pow, Nat.cast_ofNat, show (8 : ℝ≥0∞) = 2 ^ 3 by norm_num, ← pow_add]
   have hNS : ((2 ^ 512 : ℕ) : ℝ≥0∞) ≤ ((2 ^ 1600 : ℕ) : ℝ≥0∞) := by
     exact_mod_cast Nat.pow_le_pow_right (by norm_num) (by norm_num)
-  have hN0 : ((2 ^ 512 : ℕ) : ℝ≥0∞) ≠ 0 := by positivity
   calc (q : ℝ≥0∞) * (q / ((2 ^ 1600 : ℕ) : ℝ≥0∞)) +
         ((q * (2 * q + 1) + q * (q + 1) : ℕ) : ℝ≥0∞) / ((2 ^ 512 : ℕ) : ℝ≥0∞)
       ≤ ((q ^ 2 : ℕ) : ℝ≥0∞) / ((2 ^ 512 : ℕ) : ℝ≥0∞) +
@@ -529,6 +531,4 @@ theorem keccak256_transfer2 {β γ δ : Type}
     h2.trans (by gcongr; exact keccak_indiffBound2_le q)⟩
 
 end Common
-end
-
 end

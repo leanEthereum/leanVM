@@ -6,18 +6,30 @@
 
 module
 
-public import LeanVM.Guest.EndExecCoreRes
-public import LeanVM.Guest.EndExecCoreSt
-public import LeanVM.Guest.CoreMode.Fn.verify_tables.EndExecCoreVt
-public import LeanVM.Guest.CoreMode.Fn.verify_tables.ExpQv
-public import LeanVM.Guest.CoreMode.Fn.verify_tables.ResVtL
-public import LeanVM.Guest.CoreMode.Fn.verify_tables.ResVtG
+import LeanVM.Guest.EndExecCoreSt
+import LeanVM.Guest.CoreMode.Fn.verify_tables.EndExecCoreVt
+import LeanVM.Guest.CoreMode.Fn.verify_tables.ExpQv
+import LeanVM.Guest.CoreMode.Fn.verify_tables.ResVtL
+import LeanVM.Guest.CoreMode.Fn.verify_tables.ResVtG
 public import LeanVM.Guest.CoreMode.Fn.verify_tables.Data
 public import LeanVM.Guest.CoreMode.Fn.verify_tables.Fam
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«verify_tables»
-import LeanVM.Guest.Data.ValNames.«verify_tables_loop0»
+import LeanVM.Guest.Data.ValNames.verify_tables
+import LeanVM.Guest.Data.ValNames.verify_tables_loop0
 public import LeanVM.Guest.Data.NameStrings
+public import LeanVM.Guest.EndExecCoreFn
+public import LeanVM.Guest.B1.Sig.Decide
+import LeanVM.Guest.CoreMode.Fn.verify_tables.ResVt
+import LeanVM.Guest.CoreMode.Fam.MonoChain
+import LeanVM.Guest.CoreMode.Fam.ResF
+import LeanVM.Guest.EndExecW
+import LeanVM.Guest.CoreMode.Fam.RefAll
+import LeanVM.Guest.CoreMode.HeapCRun
+import LeanVM.Guest.B1.VerifySub.NodePops
+import LeanVM.Guest.B1.Tables.Vt.ZcRun
+import LeanVM.Guest.B1.Tables.Vt.Pads
+import Clean.Circuit.Basic
+import Std.Tactic.BVDecide.Normalize.Prop
 
 namespace LeanVM.Guest.EndExec
 
@@ -36,7 +48,7 @@ theorem vtStC_inst {r : Ref} (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts core
   | .sub c q, h =>
     simp only [CoreMode.vtStC, Bool.and_eq_true, beq_iff_eq, decide_eq_true_eq] at h
     obtain ⟨⟨⟨hn, hcb⟩, hco⟩, rfl⟩ := h
-    have hf' : f = fn_idx% «verify_tables» := by rw [← find_name' hf, hn]
+    have hf' : f = fn_idx% «verify_tables» := by rw [← Program.id_of_find? hf, hn]
     subst hf'
     obtain rfl : fn = fn% «verify_tables» := Option.some.inj (hf.symm.trans B1.VerifySub.find_vt)
     obtain ⟨p, n, e5, hgn, hn34, hroom⟩ := vtQ_all hr I hI σ bufs kids ht

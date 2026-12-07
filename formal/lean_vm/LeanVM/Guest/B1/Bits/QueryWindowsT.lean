@@ -9,38 +9,49 @@ module
 
 public import LeanVM.Guest.B1.Common.Basic
 public import LeanVM.Guest.WalkWindows
+public import LeanVM.Guest.QueryRecord
+public import LeanVM.Guest.GuestConst
+import LeanVM.Guest.Data.Consts
+import LeanVM.Guest.LitRef
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«decode_query_windows__L»
-import LeanVM.Guest.StmtsAppend
+import LeanVM.Guest.Data.ValNames.decode_query_windows__L
+public import LeanVM.Guest.StmtsAppend
 public import LeanVM.Guest.Data.NameStrings
 
 /-!
 # The template of `decode_query_windows` (`guests/lean_ethereum.py`)
 
-`decode_query_windows(word, positions, win_ptrs, tabs, d, cd)` hints the squeezed word's bits in
-windows: each of the `128 / d` positions `j` (from bit `j·d`) in `qwN d cd` windows (`qwWin`: the
-path bits six at a time from the bottom, the last path window the remainder, the cap child bit,
-the cap parent index), each hinted as `g^n` into the frame run `wins` (cells `5 ..`, its address
-at `4`), range checked below `2^w` and read back as `n`'s bit pattern through the table `tabs`
-(`tabs[g^n] = n`), shifted to its place (`COORD_BASIS[off]`) and summed into the position's low
-run (below the next limb boundary `cut`) or high run. A window crossing the boundary is split
-(`query_window_split`): its two runs hinted apart into fresh cells, each range checked and read
-back, and joined in the exponent into its `wins` cell. Each position is stored at `positions[j]`,
-the pointer to the `wins` run from its first window (`addr` of the run's tail) at `win_ptrs[j]`, and the word is
-rebuilt from the positions and 7-bit windows of the bits above them (`qwRest`).
+`decode_query_windows(word, queries, tabs, d, cd)` hints the squeezed word's bits in windows: each
+of the `128 / d` positions `j` (from bit `j·d`) in `qwN d cd` windows (`qwWin`: the path bits six
+at a time from the bottom, then the cap leaf's index), each hinted as `g^n` into the frame run
+`wins` (`qwCap` cells from `wins[0]`, its address the value before them), range checked below
+`2^w` and read back as `n`'s bit pattern through the table `tabs` (`tabs[g^n] = n`), shifted to
+its place (`COORD_BASIS[off]`) and summed into the position's low run (below the next limb
+boundary `cut`) or high run. A window crossing the boundary is split (`query_window_split`): its
+two runs hinted apart into fresh cells, each range checked and read back, and joined in the
+exponent into its `wins` cell. Each position is stored in its query's record, at `queries[j]`,
+and the pointer to the `wins` run from its first window (`addr` of the run's tail) at
+`queries[qWins + j]`. The word is rebuilt from the positions and 7-bit windows of the bits above
+them (`qwRest`).
 
-`qwBody d cd` is the expansion, value by value; `QueryWindowsData.lean` checks the 43
+`qwBody d cd` is the expansion, value by value; `QueryWindowsData.lean` checks the
 specializations against it by kernel evaluation.
 -/
 
 namespace LeanVM.Guest.B1
 
-open LeanVM.Parameters LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest
+open LeanVM.Parameters LeanVM.Guest.Core LeanVM.Guest
 
 @[expose] public section
 
 /-- `COORD_BASIS[i]` as the data writes it. -/
 def cbWord (i : ℕ) : E := word (2 ^ i % 2 ^ 64) (2 ^ i / 2 ^ 64 % 2 ^ 64)
+
+/-- `QUERY_WINDOWS_CAP`: the cells of the `wins` run. -/
+def qwCap : ℕ := guest_const% QUERY_WINDOWS_CAP
+
+/-- The first value past the parameters, the run's address and the run. -/
+def qwK0 : ℕ := (valf% «decode_query_windows» "wins[0]") + guest_const% QUERY_WINDOWS_CAP
 
 /-- Window `i`'s value of the position `q`: its bits at the window's place. -/
 def qwVal (d cd q i : ℕ) : ℕ := (q >>> (qwWin d cd i).1) % 2 ^ (qwWin d cd i).2
@@ -106,7 +117,7 @@ def qwWindow (d cd base cut at0 i k : ℕ) (lo hi : Option V) :
     List Stmt × ℕ × Option V × Option V :=
   let off := (qwWin d cd i).1
   let w := (qwWin d cd i).2
-  let c : V := .n (5 + at0 + i)
+  let c : V := .n ((valf% «decode_query_windows» "wins[0]") + at0 + i)
   if off + w ≤ cut then
     let r := qwRead c (base + off) w k
     let s := qwScale r.2.2 off r.2.1
@@ -137,24 +148,28 @@ def qwWindows (d cd base cut at0 : ℕ) : ℕ → ℕ → ℕ → Option V → O
 def qwPr (j base cut d k : ℕ) (lo hi : V) (recon : Option V) : List Stmt × ℕ × Option V :=
   if cut < d then
     ([.atom (.const (.n k) (cbWord cut)), .atom (.mul (.n (k + 1)) (.n k) hi),
-      .atom (.add (.n (k + 2)) lo (.n (k + 1))), .atom (.load (.n (k + 2)) (.n (valf% «decode_query_windows» "positions_out")) j),
+      .atom (.add (.n (k + 2)) lo (.n (k + 1))), .atom (.load (.n (k + 2)) (.n (valf% «decode_query_windows» "queries")) j),
       .atom (.const (.n (k + 3)) (cbWord base)), .atom (.mul (.n (k + 4)) (.n (k + 3)) lo),
       .atom (.const (.n (k + 5)) (cbWord (base + cut))),
       .atom (.mul (.n (k + 6)) (.n (k + 5)) hi), .atom (.add (.n (k + 7)) (.n (k + 4)) (.n (k + 6))),
       .atom (.add (.n (k + 8)) (recon.getD (.n (valf% «decode_query_windows» "squeezed_word"))) (.n (k + 7)))], k + 9, some (.n (k + 8)))
   else match recon with
-    | none => ([.atom (.load lo (.n (valf% «decode_query_windows» "positions_out")) j)], k, some lo)
-    | some rc => ([.atom (.load lo (.n (valf% «decode_query_windows» "positions_out")) j), .atom (.const (.n k) (cbWord base)),
+    | none => ([.atom (.load lo (.n (valf% «decode_query_windows» "queries")) j)], k, some lo)
+    | some rc => ([.atom (.load lo (.n (valf% «decode_query_windows» "queries")) j), .atom (.const (.n k) (cbWord base)),
         .atom (.mul (.n (k + 1)) (.n k) lo), .atom (.add (.n (k + 2)) rc (.n (k + 1)))],
         k + 3, some (.n (k + 2)))
 
-/-- Position `j`'s window pointer from `k`: `addr` of the `wins` run from its first window on
-(a shifted `addr` pointer is the `addr` of the run's tail). The statements, the next free value and
-the pointer's value. -/
+/-- Position `j`'s window pointer from `k`, stored in its record: `addr` of the `wins` run from its
+first window on (a shifted `addr` pointer is the `addr` of the run's tail). The statements, the
+next free value and the pointer's value. -/
 def qwPtr (j n k : ℕ) : List Stmt × ℕ × ℕ :=
-  if j = 0 then ([.atom (.load (.n (valf% «decode_query_windows» "s5#0")) (.n (valf% «decode_query_windows» "win_ptrs_out")) 0)], k, 4) else
-    ([.atom (.frameAddr (.n k) ((List.range (36 - j * n)).map fun i => .n (5 + j * n + i))),
-      .atom (.load (.n k) (.n (valf% «decode_query_windows» "win_ptrs_out")) j)], k + 1, k)
+  if j = 0 then
+    ([.atom (.load (.n (valf% «decode_query_windows» "s4#0")) (.n (valf% «decode_query_windows» "queries")) qWins)],
+      k, valf% «decode_query_windows» "s4#0")
+  else
+    ([.atom (.frameAddr (.n k) ((List.range (lit% qwCap - j * n)).map fun i =>
+        .n ((valf% «decode_query_windows» "wins[0]") + j * n + i))),
+      .atom (.load (.n k) (.n (valf% «decode_query_windows» "queries")) (qWins + j))], k + 1, k)
 
 /-- Position `j` from `k`: its windows, store and reconstruction term, pointer. -/
 def qwPos (d cd j k : ℕ) (recon : Option V) : List Stmt × ℕ × Option V :=
@@ -191,19 +206,24 @@ def qwRest (d : ℕ) : ℕ → ℕ → ℕ → Option V → List Stmt × ℕ × 
     let rest := qwRest d (i + 1) n a.2.1 a.2.2
     (r.1 ++ s.1 ++ a.1 ++ rest.1, rest.2)
 
-/-- The `wins` frame run (`QUERY_WINDOWS_CAP = 36`): cells `5 .. 40`. -/
-def qwRun : List V := (List.range 36).map fun i => .n (5 + i)
+/-- The `wins` frame run: `qwCap` cells from `wins[0]`. -/
+def qwRun : List V :=
+  (List.range lit% qwCap).map fun i => .n ((valf% «decode_query_windows» "wins[0]") + i)
 
 /-- **The expansion of `decode_query_windows__L{d}_L{cd}`.** -/
 def qwBody (d cd : ℕ) : List Stmt :=
-  let p := qwPositions d cd 0 (128 / d) 41 none
+  let p := qwPositions d cd 0 (128 / d) lit% qwK0 none
   let r := qwRest d 0 (qwRestN d) p.2.1 p.2.2
-  [.atom (.frameAddr (.n (valf% «decode_query_windows» "s5#0")) qwRun)] ⧺ p.1 ⧺ r.1 ⧺
+  [.atom (.frameAddr (.n (valf% «decode_query_windows» "s4#0")) qwRun)] ⧺ p.1 ⧺ r.1 ⧺
     [.atom (.assertEq (r.2.2.getD (.n (valf% «decode_query_windows» "squeezed_word"))) (.n (valf% «decode_query_windows» "squeezed_word"))), .ret []]
 
-/-- Program `P` holds a function of the name with the parameters `0 .. 3` and the body. -/
+/-- Program `P` holds a function of the name with the parameters `word`, `queries`, `tabs` and the
+body. -/
 def QwIsP (P : Program) (name : FnId) (body : List Stmt) : Prop :=
-  ∃ fn, P.find? name = some fn ∧ fn.params = [.n (valf% «decode_query_windows» "squeezed_word"), .n (valf% «decode_query_windows» "positions_out"), .n (valf% «decode_query_windows» "win_ptrs_out"), .n (valf% «decode_query_windows» "tabs")] ∧ fn.body = body
+  ∃ fn, P.find? name = some fn ∧
+    fn.params = [.n (valf% «decode_query_windows» "squeezed_word"),
+      .n (valf% «decode_query_windows» "queries"), .n (valf% «decode_query_windows» "tabs")] ∧
+    fn.body = body
 
 /-- The deployed specializations: `(index, depth, cap depth)`. -/
 def queryWindowsShapes : List (FnId × ℕ × ℕ) :=

@@ -7,10 +7,19 @@
 module
 
 public import LeanVM.Guest.B1.Digest.MonoAtP
-public import LeanVM.Guest.Budget.BoundedR
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«child_claim_list_mono»
+import LeanVM.Guest.Data.ValNames.child_claim_list_mono
 public import LeanVM.Guest.Data.NameStrings
+public import LeanVM.Guest.B1.Digest.MonoAt
+public import LeanVM.Guest.B1.Digest.ClaimListComplete
+import LeanVM.Guest.B1.Digest.ChildListAt
+import LeanVM.Guest.B1.Digest.MonoAt0
+import LeanVM.Guest.B1.Digest.ChildListAt0
+import LeanVM.Guest.B1.Main.NodeHonestAt
+import LeanVM.Guest.B1.Digest.ClaimListCLast
+import LeanVM.Guest.B1.Digest.PlacedLib
+import LeanVM.Guest.Memory.GuestWf
+import LeanVM.Guest.Value.Bits
 
 /-!
 # The gap walk, placed with its pops

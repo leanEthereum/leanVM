@@ -7,12 +7,20 @@
 
 module
 
-public import LeanVM.Guest.EndExecXOp
+import LeanVM.Guest.EndExecXOp
 public import LeanVM.Guest.EndExecXTrace
-public import LeanVM.Guest.EndExecParts
 import all LeanVM.Guest.Data.Functions
 import all Statement.Data.AdviceHints
 public import LeanVM.Guest.Data.NameStrings
+public import LeanVM.Guest.CoreMode.Fam.RefOk
+public import LeanVM.Guest.EndExecPro
+public import LeanVM.Guest.EndExecDefs
+import LeanVM.Guest.Mode.InvStep
+import LeanVM.Prover.ExecuteSound
+import LeanVM.Guest.Bytecode
+import LeanVM.Semantics.Lemmas
+import Clean.Circuit.Basic
+import Std.Tactic.BVDecide.Normalize.Prop
 
 /-!
 # The tracks' invariant

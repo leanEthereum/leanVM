@@ -8,8 +8,8 @@
 
 module
 
-public import Statement.LeanVmGuestProver
-public import LeanVM.Facts.BytecodeShape
+public import LeanVM.Protocol.RunWithHash
+public import Statement.LeanVmGuest
 
 namespace LeanVM.Guest.Batch
 
@@ -119,7 +119,7 @@ its capacity, `AGG_SEED_*`, `crates/aggregation/src/placeholders.rs`), the progr
 noncomputable def runBatching {m : Type → Type} [Monad m] (π : KeccakState → m KeccakState)
     (program : VerifierProgram Bool) (proof : Proof) : m Bool := do
   let seed ← π (seedInput (← keccak256With π batchingLabel) (Vector.replicate 4 0))
-  runProof π program seed proof
+  runProofBool π program seed proof
 
 /-- The stream of a node's batching: the count's and the children's cells, the proof of work's
 nonce, if it grinds (`lambdaGrindNonceCells`), the sumcheck's messages `(g(1), g(∞))`

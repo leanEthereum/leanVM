@@ -91,10 +91,10 @@ import LeanVM.Guest.B1.Sig.WotsGroup
 import LeanVM.Guest.B1.Sig.WotsGroupComplete
 import LeanVM.Guest.B1.Sig.WotsSound
 import LeanVM.Guest.B1.Sig.WotsT
+import LeanVM.Guest.B1.Sig.XmssAddr
 import LeanVM.Guest.B1.Sig.XmssBound
 import LeanVM.Guest.B1.Sig.XmssCore
 import LeanVM.Guest.B1.Sig.XmssGroups
-import LeanVM.Guest.B1.Sig.XmssLayer
 import LeanVM.Guest.B1.Sig.XmssScheme
 import LeanVM.Guest.B1.Sig.XmssSegArms
 import LeanVM.Guest.B1.Sig.XmssSegCodeC
@@ -104,7 +104,7 @@ import LeanVM.Guest.B1.Sig.XmssSegCwC
 import LeanVM.Guest.B1.Sig.XmssSegData
 import LeanVM.Guest.B1.Sig.XmssSegDigestC
 import LeanVM.Guest.B1.Sig.XmssSegEnds
-import LeanVM.Guest.B1.Sig.XmssSegLayerC
+import LeanVM.Guest.B1.Sig.XmssSegLeafC
 import LeanVM.Guest.B1.Sig.XmssSegPath
 import LeanVM.Guest.B1.Sig.XmssSegPathC
 import LeanVM.Guest.B1.Sig.XmssSegSound
@@ -116,16 +116,21 @@ import LeanVM.Guest.B1.Sig.XmssT
 import LeanVM.Guest.B1.Sig.XmssWindows
 
 import LeanVM.Guest.B1.Merkle.CapLinks
-import LeanVM.Guest.B1.Merkle.CapMaps
 import LeanVM.Guest.B1.Merkle.CapRef
 import LeanVM.Guest.B1.Merkle.Climb
 import LeanVM.Guest.B1.Merkle.Meaning
 import LeanVM.Guest.B1.Opening.FoldAlg
 import LeanVM.Guest.B1.Opening.Interface
+import LeanVM.Guest.B1.Opening.LeafPops
+import LeanVM.Guest.B1.Opening.LeafRun
+import LeanVM.Guest.B1.Opening.Level
+import LeanVM.Guest.B1.Opening.Level0
+import LeanVM.Guest.B1.Opening.Level0T
+import LeanVM.Guest.B1.Opening.LoopFrames
 import LeanVM.Guest.B1.Opening.Meaning
+import LeanVM.Guest.B1.Opening.Nodes
 import LeanVM.Guest.B1.Opening.NovelEval
 import LeanVM.Guest.B1.Opening.NovelSum
-import LeanVM.Guest.B1.Opening.QueriesCap
 import LeanVM.Guest.B1.Opening.QueriesComplete1
 import LeanVM.Guest.B1.Opening.QueriesComplete2
 import LeanVM.Guest.B1.Opening.QueriesFlat
@@ -139,12 +144,11 @@ import LeanVM.Guest.B1.Opening.QueriesPlaced1
 import LeanVM.Guest.B1.Opening.QueriesRow
 import LeanVM.Guest.B1.Opening.QueriesSound
 import LeanVM.Guest.B1.Opening.QueriesT
-import LeanVM.Guest.B1.Opening.QueriesW
 import LeanVM.Guest.B1.Opening.QueriesWalk
 import LeanVM.Guest.B1.Opening.Residual
-import LeanVM.Guest.B1.Opening.WalkDefs
 import LeanVM.Guest.B1.Opening.WalkMatch
 import LeanVM.Guest.B1.Opening.WalkPath
+import LeanVM.Guest.B1.Opening.WalkTie
 import LeanVM.Guest.B1.Opening.Witness
 import LeanVM.Guest.B1.Sumcheck.MeaningP
 import LeanVM.Guest.B1.Sumcheck.Run
@@ -221,6 +225,10 @@ import LeanVM.Guest.B1.Opening.QueriesBody0
 import LeanVM.Guest.B1.Opening.QueriesBody1
 import LeanVM.Guest.B1.Opening.QueriesBody2
 import LeanVM.Guest.B1.Opening.QueriesBody3
+import LeanVM.Guest.B1.Opening.Level0Body0
+import LeanVM.Guest.B1.Opening.Level0Body1
+import LeanVM.Guest.B1.Opening.Level0Body2
+import LeanVM.Guest.B1.Opening.Level0Body3
 import LeanVM.Guest.B1.Bits.QueryWindowsBody0
 import LeanVM.Guest.B1.Bits.QueryWindowsBody1
 
@@ -255,7 +263,6 @@ import LeanVM.Guest.B1.KeccakGkr.LayerCBlock
 import LeanVM.Guest.B1.KeccakGkr.LayerRmfe
 import LeanVM.Guest.B1.KeccakGkr.LayerSpec
 import LeanVM.Guest.B1.KeccakGkr.Lib
-import LeanVM.Guest.B1.KeccakGkr.Mask
 import LeanVM.Guest.B1.KeccakGkr.ShiftMath
 import LeanVM.Guest.B1.KeccakGkr.VkSpec
 import LeanVM.Guest.B1.Da.DualMath
@@ -317,16 +324,21 @@ open Lean Elab Command in
   -- single modules (not their numbered siblings), and the functions whose core modules each may read
   let single : List (Name × List Name) := [
     (`LeanVM.Guest.B1.Merkle.CapRef, []),
-    (`LeanVM.Guest.B1.Merkle.CapMaps, [`verify_merkle_cap__L2, `verify_merkle_cap__L3, `verify_merkle_cap__L4, `verify_merkle_cap__L5, `verify_merkle_cap__L6, `verify_merkle_cap__L7, `verify_merkle_cap__L8]),
     (`LeanVM.Guest.B1.Merkle.CapLinks, [`verify_merkle_cap__L2, `verify_merkle_cap__L3, `verify_merkle_cap__L4, `verify_merkle_cap__L5, `verify_merkle_cap__L6, `verify_merkle_cap__L7, `verify_merkle_cap__L8]),
     (`LeanVM.Guest.B1.Merkle.Climb, []),
     (`LeanVM.Guest.B1.Merkle.Meaning, []),
     (`LeanVM.Guest.B1.Opening.FoldAlg, []),
     (`LeanVM.Guest.B1.Opening.Interface, []),
+    (`LeanVM.Guest.B1.Opening.LeafPops, []),
+    (`LeanVM.Guest.B1.Opening.LeafRun, []),
+    (`LeanVM.Guest.B1.Opening.Level, []),
+    (`LeanVM.Guest.B1.Opening.Level0, []),
+    (`LeanVM.Guest.B1.Opening.Level0T, []),
+    (`LeanVM.Guest.B1.Opening.LoopFrames, []),
     (`LeanVM.Guest.B1.Opening.Meaning, []),
+    (`LeanVM.Guest.B1.Opening.Nodes, []),
     (`LeanVM.Guest.B1.Opening.NovelEval, []),
     (`LeanVM.Guest.B1.Opening.NovelSum, []),
-    (`LeanVM.Guest.B1.Opening.QueriesCap, []),
     (`LeanVM.Guest.B1.Opening.QueriesComplete1, []),
     (`LeanVM.Guest.B1.Opening.QueriesComplete2, []),
     (`LeanVM.Guest.B1.Opening.QueriesFlat, []),
@@ -340,12 +352,11 @@ open Lean Elab Command in
     (`LeanVM.Guest.B1.Opening.QueriesRow, []),
     (`LeanVM.Guest.B1.Opening.QueriesSound, []),
     (`LeanVM.Guest.B1.Opening.QueriesT, []),
-    (`LeanVM.Guest.B1.Opening.QueriesW, []),
     (`LeanVM.Guest.B1.Opening.QueriesWalk, []),
     (`LeanVM.Guest.B1.Opening.Residual, []),
-    (`LeanVM.Guest.B1.Opening.WalkDefs, []),
     (`LeanVM.Guest.B1.Opening.WalkMatch, []),
     (`LeanVM.Guest.B1.Opening.WalkPath, []),
+    (`LeanVM.Guest.B1.Opening.WalkTie, []),
     (`LeanVM.Guest.B1.Opening.Witness, []),
     (`LeanVM.Guest.B1.Sumcheck.MeaningP, []),
     (`LeanVM.Guest.B1.Sumcheck.Run, []),
@@ -448,7 +459,6 @@ open Lean Elab Command in
     (`LeanVM.Guest.B1.KeccakGkr.LayerRmfe, []),
     (`LeanVM.Guest.B1.KeccakGkr.LayerSpec, []),
     (`LeanVM.Guest.B1.KeccakGkr.Lib, []),
-    (`LeanVM.Guest.B1.KeccakGkr.Mask, []),
     (`LeanVM.Guest.B1.KeccakGkr.ShiftMath, []),
     (`LeanVM.Guest.B1.KeccakGkr.VkSpec, []),
     (`LeanVM.Guest.B1.Da.DualMath, []),
@@ -491,7 +501,7 @@ open Lean Elab Command in
   let families : List (Name × Option (List Name) × List Name) := [
     (Q ++ `GPowerP, some [`g_power_of_word], []),
     (Q ++ `MeaningP, some [], []),
-    (Q ++ `QueryWindowsT, some [], []), (Q ++ `QueryWindowsLib, some [], []),
+    (Q ++ `QueryWindowsT, some [], []),
     (Q ++ `QueryWindows, some [], []), (Q ++ `QueryWindowsHonest, some [], []),
     (Q ++ `QueryWindowsComplete, some [], []),
     (`LeanVM.Guest.B1.Fs.Message, some [], []),
@@ -499,6 +509,7 @@ open Lean Elab Command in
       [`LeanVM.Guest.B1.Sig.Interface]),
     (W ++ `DataSpecP, some [], []), (W ++ `Data, none, []), (W ++ `HelperData, none, []),
     (`LeanVM.Guest.B1.Opening.QueriesBody, none, []),
+    (`LeanVM.Guest.B1.Opening.Level0Body, none, []),
     (Q ++ `QueryWindowsBody, none, []),
     (W ++ `HelperTables, some [], []),
     (W ++ `Round, some [], []), (W ++ `RoundSound, some [], []),

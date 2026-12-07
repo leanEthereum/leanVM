@@ -10,6 +10,7 @@ public import LeanVM.Guest.B2C.CplSpec
 public import LeanVM.Guest.B2C.CLoc
 public import LeanVM.Guest.CheckSound
 import Mathlib.Data.List.GetD
+import LeanVM.Parameters.Field
 
 /-!
 # The facts on a frame's cells
@@ -135,16 +136,6 @@ theorem clocW_get {C : Cert} {n i : ℕ} (hcont : Cont C n) (hi : i ≤ n)
         from rfl,
       packC_digit _ (fun x hx ↦ Nat.blt_eq.mp (List.all_eq_true.mp hb x hx)) _ hm] at h
     exact h
-
-
-/-- **A soundness window's check gives its insertions' cells**, which `clocW_get` reads. -/
-theorem checkWin_ins {j i : ℕ} (hc : checkWin glob (fnOf j) (coreOf j) (certOf j) (j == 1) i = true) :
-    (certOf j).insOk (listElementOrDefault (certOf j).ins i []) = true := by
-  unfold checkWin at hc
-  rcases execWinS (certOf j).facts (fnOf j) ((certOf j).cutAt i).J ((certOf j).cutAt i).env
-    (((certOf j).succAt i).drop 1) ((certOf j).endAt (fnOf j) i) with ⟨segs, dead⟩
-  simp only [listSeq_eq, Trie.seq_eq, Bool.and_eq_true] at hc
-  exact hc.1.1.1.1.2
 
 /-! ## The atoms of a path hold -/
 

@@ -12,7 +12,7 @@ public import LeanVM.Guest.CoreData
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.«verify_tables»
 import LeanVM.Guest.StmtsAppend
-import LeanVM.Guest.KernelRfl
+import LeanVM.KernelRfl
 meta import Lean.Elab.Term
 public import LeanVM.Guest.Data.NameStrings
 
@@ -23,11 +23,17 @@ public import LeanVM.Guest.Data.NameStrings
 (`core% «verify_tables» c0 .. c13`, the last ending in its `ret`). Its soundness reads each fact it
 needs off a chunk, by position (`VtH.atom`, `VtH.slice`, …), the kernel checking each statement read
 against the chunk: a valuation satisfying every chunk is what `vt_unfold` gives.
+
+Two weaker readings, each what a family of lemmas needs, so that soundness and completeness share
+those lemmas: `VtF`, every block inside the window `x@9 ..< air_acc@6+1` holds (the forms, the
+evaluations, the air terms); `VtP`, every pure atom and every read of the bus weights holds (the bus
+sides' totals). `VtH.toF` and `VtH.toP` give them from `VtH`; the completeness proof gives them of
+the honest valuation (`vtF_of_vsh`, `vtP_honest`).
 -/
 
 namespace LeanVM.Guest.B1.Tables
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core
 
 meta section
 
@@ -111,23 +117,16 @@ theorem verify_tables_body :
     List.append_nil, vtChunk, List.append_assoc]
 
 noncomputable def vtCheck : Bool :=
-  match coreProgram.find? fn_idx% «verify_tables» with
-  | some fn => decide (fn.params = (List.range 21).map V.n) &&
-      stmtsEqb fn.body (core% «verify_tables» body)
-  | none => false
+  fnIs coreProgram (fn_idx% «verify_tables») ((List.range 21).map V.n)
+    (core% «verify_tables» body)
 
 theorem vtCheck_eq : vtCheck = true := by decide +kernel
 
 theorem vtFound : ∃ fn : Fn, coreProgram.find? fn_idx% «verify_tables» = some fn ∧
     fn.params = (List.range 21).map V.n ∧
     fn.body = ((List.range 14).map vtChunk).flatten ⧺ [.ret vtRets] := by
-  have h := vtCheck_eq
-  unfold vtCheck at h
-  split at h
-  · rename_i fn hf
-    simp only [Bool.and_eq_true, decide_eq_true_eq] at h
-    exact ⟨fn, hf, h.1, (stmtsEqb_sound h.2).trans verify_tables_body⟩
-  · exact absurd h (by simp)
+  obtain ⟨fn, hf, hp, hb⟩ := fnIs_sound vtCheck_eq
+  exact ⟨fn, hf, hp, hb.trans verify_tables_body⟩
 
 /-- `verify_tables`' statements before its `ret`. -/
 noncomputable def vtPre : List Stmt := ((List.range 14).map vtChunk).flatten
@@ -253,6 +252,71 @@ theorem VtH.dispatchAt (h : VtH rd σ) (n : ℕ) (x : V) (fs : List FnId)
     ∃ (j : ℕ) (h : j < fs.length), σ x = ofK (Parameters.addressOfIndex j) ∧
       coreProgram.Rel rd fs[j] (args.map σ) (rets.map σ) :=
   h.dispatch n x fs args rets (vtPre_drop n ▸ heq)
+
+/-! ## The window and the pure atoms -/
+
+/-- The window's first statement. -/
+abbrev vtFLo : ℕ := 2369
+
+/-- The window's end: the final check (`assert air_acc == claim`). -/
+abbrev vtFHi : ℕ := 5208
+
+/-- **Every block read inside the window holds.** -/
+def VtF (rd : Reader) (σ : Val) : Prop :=
+  ∀ (n : ℕ) (blk : List Stmt), stmtsEqb blk ((vtPre.drop n).take blk.length) = true →
+    vtFLo ≤ n → n + blk.length ≤ vtFHi →
+      ∃ kret : List E → Prop, Stmt.HoldsList (coreProgram.Rel rd) rd σ blk True kret
+
+theorem VtF.slice (h : VtF rd σ) (n : ℕ) (blk : List Stmt)
+    (heq : stmtsEqb blk ((vtPre.drop n).take blk.length) = true)
+    (hr : vtFLo ≤ n ∧ n + blk.length ≤ vtFHi := by decide) :
+    ∃ kret : List E → Prop, Stmt.HoldsList (coreProgram.Rel rd) rd σ blk True kret :=
+  h n blk heq hr.1 hr.2
+
+theorem VtF.atom (h : VtF rd σ) (n : ℕ) (a : Atom)
+    (heq : stmtsEqb [.atom a] ((vtPre.drop n).take 1) = true)
+    (hr : vtFLo ≤ n ∧ n + 1 ≤ vtFHi := by decide) : a.Holds rd σ := by
+  obtain ⟨_, hs⟩ := h.slice n [.atom a] heq hr
+  exact hs.1
+
+/-- `VtF.slice` at `vtAt`, what a kernel check evaluates fast. -/
+theorem VtF.sliceAt (h : VtF rd σ) (n : ℕ) (blk : List Stmt)
+    (heq : stmtsEqb blk ((vtAt n).take blk.length) = true)
+    (hr : vtFLo ≤ n ∧ n + blk.length ≤ vtFHi := by decide) :
+    ∃ kret : List E → Prop, Stmt.HoldsList (coreProgram.Rel rd) rd σ blk True kret :=
+  h.slice n blk (vtPre_drop n ▸ heq) hr
+
+/-- `VtF.atom` at `vtAt`, what a kernel check evaluates fast. -/
+theorem VtF.atomAt (h : VtF rd σ) (n : ℕ) (a : Atom)
+    (heq : stmtsEqb [.atom a] ((vtAt n).take 1) = true)
+    (hr : vtFLo ≤ n ∧ n + 1 ≤ vtFHi := by decide) : a.Holds rd σ :=
+  h.atom n a (vtPre_drop n ▸ heq) hr
+
+/-- The atoms `VtP` keeps: constants, sums, copies, products of older values, reads through
+`fp_w` (`.n 13`) below `16`. -/
+def okP : Atom → Bool
+  | .load _ p off => decide (p = .n (val% «verify_tables» "fp_w")) && decide (off < 16)
+  | .const .. => true
+  | .add .. => true
+  | .copy .. => true
+  | .mul d x y => decide (x.idx < d.idx) && decide (y.idx < d.idx)
+  | _ => false
+
+/-- **The kept atoms of `vtPre` hold.** -/
+def VtP (rd : Reader) (σ : Val) : Prop :=
+  ∀ (n : ℕ) (a : Atom), stmtsEqb [.atom a] ((vtPre.drop n).take 1) = true → okP a = true →
+    a.Holds rd σ
+
+/-- A kept atom of `vtPre` at a position holds: its reading at `vtAt` and its kind checked by one
+kernel evaluation. -/
+theorem VtP.atomAt (h : VtP rd σ) (n : ℕ) (a : Atom)
+    (heq : (stmtsEqb [.atom a] ((vtAt n).take 1) && okP a) = true) : a.Holds rd σ := by
+  rw [Bool.and_eq_true] at heq
+  exact h n a (vtPre_drop n ▸ heq.1) heq.2
+
+theorem VtH.toF (h : VtH rd σ) : VtF rd σ := fun n blk heq _ _ ↦ h.slice n blk heq
+
+theorem VtH.toP (h : VtH rd σ) : VtP rd σ := fun n a heq _ ↦ h.atom n a heq
 
 end Read
 

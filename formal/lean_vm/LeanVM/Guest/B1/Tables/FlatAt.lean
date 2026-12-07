@@ -8,7 +8,10 @@
 module
 
 public import LeanVM.Guest.Memory.Uniform
+public import LeanVM.Guest.Memory.Plain
 import LeanVM.Guest.StmtsAppend
+import LeanVM.Guest.Memory.GuestWf
+import Mathlib.Data.List.GetD
 
 /-!
 # Flat bodies, placed
@@ -25,17 +28,10 @@ the variants for other forms of callees elsewhere).
 
 namespace LeanVM.Guest.B1
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Memory
 open LeanVM.Guest.B1.Main (Layout MemL RegionL)
 
 @[expose] public section
-
-/-- An atom that neither allocates nor places a run. -/
-def _root_.LeanVM.Guest.Core.Atom.plain : Atom → Bool
-  | .hint (.alloc ..) => false
-  | .hint (.allocDyn ..) => false
-  | .frameAddr .. => false
-  | _ => true
 
 /-- A plain atom statement. -/
 def _root_.LeanVM.Guest.Core.Stmt.plainS : Stmt → Bool

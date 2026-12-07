@@ -7,8 +7,10 @@
 
 module
 
-public import LeanVM.Guest.CoreMode.HeapLocCall
-public import LeanVM.Guest.CoreMode.HeapLocWit
+import LeanVM.Guest.CoreMode.HeapLocCall
+import LeanVM.Guest.CoreMode.HeapLocWit
+public import LeanVM.Guest.CoreMode.HeapLocDef
+import LeanVM.Guest.CoreMode.HeapLocFact
 
 /-!
 # Rows defined by calls

@@ -8,7 +8,6 @@
 
 module
 
-import LeanVM.Protocol.Verifier.WhirTarget
 public import LeanVM.Protocol.Whir.Complete.Script
 public import LeanVM.Protocol.Whir.Complete.Encoding
 public import Statement.Prover.Whir
@@ -25,7 +24,8 @@ on the stack's table and the batched claims' weight table in the WHIR variable o
 level's word, the out-of-domain values, the final level's folded lane and the tail sumcheck.
 
 * `honestOpening μ R q claims`: the batching challenge, then those levels.
-* `stackCommit μ R q`, `follows_commitStack`: the stack's word, which `commitStack` reads.
+* `stackCommit μ R q`, `follows_commitStack`: the stack's word, which `commitStack` reads, its
+  leaves carried from the first lane that holds a nonzero cell on.
 * `OpeningComplete`: **perfect completeness of the stacked opening as a simulation**: for an
   admissible `(μ, R)` and at most `maxStackedClaims` stack claims that hold of `q` with
   multilinear weights, `honestOpening` follows `verifyStackedOpening` from the commitments
@@ -169,15 +169,17 @@ words. -/
 def stackCommit (μ R : ℕ) (q : Column μ) : ℕ × ℕ × Word :=
   (μ - laneBits + R, 2 ^ laneBits, stackWord μ R q)
 
-/-- **The honest commitment follows `commitStack`.** -/
-theorem follows_commitStack {μ R : ℕ} (hadm : Whir.Admissible μ R) (q : Column μ)
-    (cs : Commits) :
+/-- **The honest commitment follows `commitStack`**, where the stack's cells from lane `lanes`
+on are zero. -/
+theorem follows_commitStack {μ R lanes : ℕ} (hadm : Whir.Admissible μ R) (q : Column μ)
+    (hlanes : lanes ≤ 2 ^ laneBits)
+    (hq : ∀ x, lanes * 2 ^ (μ - laneBits) ≤ x → q.values.getD x 0 = 0) (cs : Commits) :
     Follows (fun cs' _ _ ↦ cs' = cs ++ [stackCommit μ R q]) (Script.commitS (stackWord μ R q))
-      (commitStack μ R) cs := by
+      (commitStack μ R lanes) cs := by
   obtain ⟨q₀, rest, hc, _⟩ := exists_ladder hadm
   simp only [commitStack, hc, Verifier.liftOption, VerifierProgram.bind_eq,
-      VerifierProgram.ret_bind, levelShape]
-  exact Follows.commitS_commitP (wellShaped_stackWord μ R q) cs
+      VerifierProgram.ret_bind, levelHeight]
+  exact Follows.commitS_commitP ⟨hlanes, wellShaped_stackWord μ R q, take_stackWord q hq⟩ cs
 
 /-- **Perfect completeness of the stacked opening, as a simulation**: see the module docstring. -/
 def OpeningComplete : Prop :=
@@ -198,7 +200,7 @@ theorem follows_verifyStackedOpening (hW : OpeningComplete) {μ R : ℕ} (hadm :
 /-- **Perfect completeness of the stacked opening**, from `OpeningComplete`: from any history
 whose only commitment is the stack's honest word, every strategy that sends what the honest
 prover sends after that history makes the interactive run of `verifyStackedOpening` return `()`
-against every challenge function, and commits well-shaped words. -/
+against every challenge function, its run shaped. -/
 theorem runFrom_verifyStackedOpening (hW : OpeningComplete) {μ R : ℕ}
     (hadm : Whir.Admissible μ R) (q : Column μ) (claims : List StackClaim)
     (hlen : claims.length ≤ maxStackedClaims) (hholds : ∀ c ∈ claims, StackClaim.Holds μ c q)

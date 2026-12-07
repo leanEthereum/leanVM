@@ -28,36 +28,33 @@ def tweakableHashInput (parameter : PublicParameter) (domain : HashDomain)
   littleEndianBytes 16 parameter ++ tweakBytes domain ++ payload
 
 /-- `"leanXMSS" || S_0`, the 40-byte input of the scheme's seed `S`. -/
-def seedHashInput (keySeed : MasterSeed) : HashInput :=
-  seedTag ++ littleEndianBytes 32 keySeed
+def seedHashInput (secretKey : SecretKey) : HashInput :=
+  seedTag ++ secretKey.bytes.toList
 
 /-- `P || A || S`. -/
 def keygenHashInput (parameter : PublicParameter) (domain : KeygenDomain)
-    (seed : MasterSeed) : HashInput :=
+    (seed : HashOutput) : HashInput :=
   littleEndianBytes 16 parameter ++ addressBytes (keygenDomainFields domain) ++ littleEndianBytes
       32 seed
 
-/-- `P || A_rnd(l, e) || S || M` (`TWEAK_RANDOMIZER = 7`): the randomizer base of a message. -/
-def randomizerHashInput (parameter : PublicParameter) (lay : Layer) (key : KeyIndex)
-    (seed : MasterSeed) (message : HashInput) : HashInput :=
-  thInput parameter (tweakFields 7 0 (layerHi lay 0) key) (littleEndianBytes 32 seed ++ message)
+/-- `P || A_rnd(e) || S || M` (`TWEAK_RANDOMIZER = 7`): the randomizer base of a message. -/
+def randomizerHashInput (parameter : PublicParameter) (key : LeafIndex) (seed : HashOutput)
+    (message : Message) : HashInput :=
+  thInput parameter (tweakFields 7 0 0 key)
+    (littleEndianBytes 32 seed ++ message.bytes.toList)
 
 variable {m : Type → Type} [Monad m] [HasQuery HashSpec m]
 
-/-- `S = H("leanXMSS" || S_0)` (`schemeSeedOf`). -/
-abbrev schemeSeed (keySeed : MasterSeed) : m MasterSeed :=
-  Verification.taggedSeedWithHash seedTag keySeed
-
 /-- One seed derivation, first 16 bytes. -/
-abbrev deriveKey (parameter : PublicParameter) (domain : KeygenDomain) (seed : MasterSeed) :
+abbrev deriveKey (parameter : PublicParameter) (domain : KeygenDomain) (seed : HashOutput) :
     m Digest :=
   Verification.thWithHash parameter (keygenDomainFields domain) (littleEndianBytes 32 seed)
 
 /-- `R0`, the randomizer base of a message, first 16 bytes. -/
-abbrev deriveRandomizer (parameter : PublicParameter) (lay : Layer) (key : KeyIndex)
-    (seed : MasterSeed) (message : HashInput) : m Randomizer :=
-  Verification.thWithHash parameter (tweakFields 7 0 (layerHi lay 0) key) (littleEndianBytes 32 seed
-      ++ message)
+abbrev deriveRandomizer (parameter : PublicParameter) (key : LeafIndex) (seed : HashOutput)
+    (message : Message) : m Randomizer :=
+  Verification.thWithHash parameter (tweakFields 7 0 0 key)
+    (littleEndianBytes 32 seed ++ message.bytes.toList)
 
 theorem thInput_hashDomainFields (parameter : PublicParameter) (domain : HashDomain)
     (payload : HashInput) :
@@ -66,7 +63,8 @@ theorem thInput_hashDomainFields (parameter : PublicParameter) (domain : HashDom
 
 /-- The signer returned the forgery (`Common.SufCma.SignerReturnedForgery` at the requests'
 messages). -/
-abbrev SigningTranscript.Contains (log : OracleSpec.QueryLog SigningOracleSpec) (forgery : Forgery) : Prop :=
+abbrev SigningTranscript.Contains (log : OracleSpec.QueryLog SigningOracleSpecFields)
+    (forgery : ForgeryFields) : Prop :=
   Common.SufCma.SignerReturnedForgery SigningRequest.message log forgery.message forgery.signature
 
 end LeanXmss

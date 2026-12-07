@@ -11,7 +11,8 @@ module
 public import LeanVM.Parameters.Field
 public import LeanVM.Protocol.ToArkLib.InnerProduct
 public import CompPoly.Multilinear.Basic
-public import VCVio.OracleComp.Constructions.SampleableType
+public import ArkLib.OracleReduction.OracleInterface
+public import VCVio.OracleComp.Constructions.SampleableType.Basic
 
 /-!
 # Fields for the proof system

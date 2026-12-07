@@ -8,9 +8,9 @@
 
 module
 
-public import LeanVM.Guest.Memory.Size
 public import LeanVM.Guest.Pow
 public import LeanVM.Guest.Memory.SelArm
+public import LeanVM.Guest.Memory.Tree
 
 /-!
 # Static weight bounds
@@ -427,7 +427,6 @@ def atomB (α : Bool) (ks : List (V × ℕ)) (ps : List V) (ρ : Env × BEnv) :
   | .hint (.allocDyn _ s) => atomDyn α ps ρ s
   | _ => some (Acc.zero, ρ)
 
-
 mutual
 /-- **A block's bound**: its call sites' bounds (and, counting words, its `HeapBuf`s) summed, the
 certified constants threaded. -/
@@ -465,7 +464,7 @@ end
 
 The walks below add and join a bound per statement. `+`, `max` and `++` reach the kernel's native operations and
 `List.rec` through several instances and the equation compiler at each; these forms (and `Core.appR`) do not
-(`Option.addAccK_eq`, `Option.maxAccK_eq`). -/
+(`Option.maxAccK_eq`). -/
 
 /-- `Nat.max` by `Nat.ble`. -/
 noncomputable def maxK (a b : ℕ) : ℕ := Bool.rec a b (Nat.ble a b)
@@ -488,10 +487,6 @@ noncomputable def Acc.joinK (a b : Acc) : Acc :=
   Prod.casesOn a fun a1 a2 => Prod.casesOn b fun b1 b2 => Aff.casesOn a1 fun c cs => Aff.casesOn b1 fun c' cs' =>
     (⟨maxK c c', appR cs cs'⟩, appR a2 b2)
 
-/-- `Option.addAcc`, for the kernel. -/
-noncomputable def Option.addAccK (x y : Option Acc) : Option Acc :=
-  Option.rec none (fun a => Option.rec none (fun b => some (Acc.addK a b)) y) x
-
 /-- `Option.maxAcc`, for the kernel. -/
 noncomputable def Option.maxAccK (x y : Option Acc) : Option Acc :=
   Option.rec none (fun a => Option.rec none (fun b => some (Acc.joinK a b)) y) x
@@ -501,10 +496,6 @@ theorem Acc.addK_eq' (a b : Acc) : Acc.addK a b = a.add b := by
   simp [Acc.addK, Acc.add, Aff.add, appR_eq]
 
 theorem Acc.addK_eq : Acc.addK = Acc.add := funext fun a => funext (Acc.addK_eq' a)
-
-theorem Option.addAccK_eq (x y : Option Acc) : Option.addAccK x y = Option.addAcc x y := by
-  rcases x with _ | ⟨⟨c, cs⟩, p⟩ <;> rcases y with _ | ⟨⟨c', cs'⟩, p'⟩ <;>
-    simp [Option.addAccK, Option.addAcc, Acc.addK, Acc.add, Aff.add, appR_eq]
 
 theorem Option.maxAccK_eq (x y : Option Acc) : Option.maxAccK x y = Option.maxAcc x y := by
   rcases x with _ | ⟨⟨c, cs⟩, p⟩ <;> rcases y with _ | ⟨⟨c', cs'⟩, p'⟩ <;>
@@ -657,6 +648,56 @@ def isEnd (pre : List Stmt) (p1 : Option V) (endc : Option ℕ) (y : V) : Bool :
   | some e => match defAtom y pre with
     | some (.const _ w) => constOk w e
     | _ => false
+
+/-- The top-level atoms of a block that define a value by a constant, a sum or a product, in order, by the
+recursors: the atoms `defAtom` can return. -/
+noncomputable def defsOf (l : List Stmt) : List Atom :=
+  List.rec (motive := fun _ ↦ List Atom) []
+    (fun s _ r ↦ Stmt.casesOn (motive_1 := fun _ ↦ List Atom) s
+      (fun a ↦ Atom.casesOn (motive := fun _ ↦ List Atom) a (fun _ _ ↦ a :: r) (fun _ _ _ ↦ a :: r)
+        (fun _ _ _ ↦ a :: r) (fun _ _ ↦ r) (fun _ _ _ ↦ r) (fun _ _ ↦ r) (fun _ _ _ ↦ r) (fun _ _ _ _ _ ↦ r)
+        (fun _ _ ↦ r) (fun _ _ _ _ ↦ r) (fun _ _ ↦ r) (fun _ ↦ r) (fun _ _ ↦ r))
+      (fun _ _ _ ↦ r) (fun _ _ ↦ r) (fun _ _ _ ↦ r) (fun _ _ _ ↦ r) (fun _ _ _ _ ↦ r) (fun _ ↦ r)) l
+
+/-- The first of the atoms `as` defining `d`, by the recursor. -/
+noncomputable def findDef (d : V) (as : List Atom) : Option Atom :=
+  List.rec (motive := fun _ ↦ Option Atom) none (fun a _ r ↦ bif dstIs d a then some a else r) as
+
+/-- `defAtom` reads only the defining atoms. -/
+theorem defAtom_eq_findDef (d : V) (l : List Stmt) : defAtom d l = findDef d (defsOf l) := by
+  induction l with
+  | nil => rfl
+  | cons s l ih =>
+    cases s with
+    | atom a => cases a <;> simp only [defAtom, defsOf, findDef, dstIs, Bool.cond_false] at ih ⊢ <;> rw [ih]
+    | _ => exact ih
+
+/-- `isStep` over a block's defining atoms `as` (`isStep_eq`). -/
+noncomputable def isStepD (as : List Atom) (p d : V) : Bool :=
+  match findDef d as with
+  | some (.mul _ x y) =>
+      let isG (z : V) : Bool := match findDef z as with
+        | some (.const _ w) => constOk w 1
+        | _ => false
+      (x == p && isG y) || (y == p && isG x)
+  | _ => false
+
+/-- `isEnd` over a block's defining atoms `as` (`isEnd_eq`). -/
+noncomputable def isEndD (as : List Atom) (p1 : Option V) (endc : Option ℕ) (y : V) : Bool :=
+  match endc with
+  | none => p1 == some y
+  | some e => match findDef y as with
+    | some (.const _ w) => constOk w e
+    | _ => false
+
+/-- `isStep` is `isStepD` over the block's defining atoms. -/
+theorem isStep_eq (pre : List Stmt) (p d : V) : isStep pre p d = isStepD (defsOf pre) p d := by
+  simp only [isStep, defAtom_eq_findDef]; rfl
+
+/-- `isEnd` is `isEndD` over the block's defining atoms. -/
+theorem isEnd_eq (pre : List Stmt) (p1 : Option V) (endc : Option ℕ) (y : V) :
+    isEnd pre p1 endc y = isEndD (defsOf pre) p1 endc y := by
+  simp only [isEnd, defAtom_eq_findDef]; rfl
 
 /-- A loop helper's shape but its `ret`-freedom (`loopShape`): its body
 `pre ++ [callIf c f (i' :: rest), ret []]`, `i' = i·g`, `c = i·g + end`, the other parameters passed

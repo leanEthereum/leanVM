@@ -37,7 +37,7 @@ def filesForModule {I C : Type} [ToExpr I] [ToExpr C] [BEq I] [BEq C]
   if pieces.size ≥ 4 then
     let dir := pieces[2]!
     let name := (pieces[3]!.splitOn ".").head!
-    if name != "Names" && name != "Offsets" && name != "Labels" then
+    if name != "Names" && name != "Offsets" && name != "Labels" && !(dir == "Common" && name == "Program") then
       let mut selected : Option (Fn I C) := none
       for (scheme, text) in inputs do
         if dir != "Common" && dir != capitalize scheme then continue

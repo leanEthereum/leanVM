@@ -1,10 +1,9 @@
 module
 
-public import LeanVM.Prover.ExecuteMem
-public import LeanVM.Semantics.Lemmas
-public import LeanVM.Parameters.Generator
+import LeanVM.Semantics.Lemmas
 import Mathlib.Data.List.Forall2
 import Mathlib.Tactic.Ring
+public import Statement.Prover.Execute
 
 /-!
 # The executor's logarithms are right

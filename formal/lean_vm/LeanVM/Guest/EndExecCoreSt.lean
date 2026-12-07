@@ -7,7 +7,11 @@
 
 module
 
-public import LeanVM.Guest.EndExecCoreLink
+public import LeanVM.Guest.CoreMode.CoreRes
+public import LeanVM.Guest.CoreMode.Fam.RefDefs
+import LeanVM.Guest.CoreMode.CoreLink
+import LeanVM.Guest.CoreMode.HeapCRun
+import Clean.Circuit.Explicit
 
 /-!
 # The stream-cursor family, sound
@@ -16,7 +20,7 @@ At an honest instance of a stream-cursor loop (`stK`, each its function's own, `
 caller's frame `a`, whose cell `D` holds the proof stream, and the cursor the body loads from its record is
 `M (a + D)·g^q` with room for an iteration's words (`EndExec.StOk`, proved by the loop's function); with its ghost words
 that stream and the frame's address (`setG σ [M (a + D), g^a]`), each read of the family (`stSub`) lies in the stream,
-`q + c < 8192` (`stSub_holds`; `st_inst`, `EndExecCoreResAll`). `stGlF`: its linked cells hold. `stK_mlK`, `cmK_mlK`,
+`q + c < 8192` (`stSub_holds`; `st_inst`, `EndExecCore`). `stGlF`: its linked cells hold. `stK_mlK`, `cmK_mlK`,
 `cmK_stK`: the ghost families' functions are distinct, by their registries.
 -/
 

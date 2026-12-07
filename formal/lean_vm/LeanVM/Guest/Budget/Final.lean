@@ -7,14 +7,12 @@
 module
 
 public import LeanVM.Guest.CoreRef
-public import LeanVM.Guest.EndComplete
-public import LeanVM.Guest.B1.Main.KidsT
-public import LeanVM.Guest.Budget.Static
 public import LeanVM.Guest.Budget.MainCount
-public import LeanVM.Guest.B1.Main.MainHonestBudgetB
 public import LeanVM.Guest.Budget.Instrs
-public import LeanVM.Guest.AcceptableChild
 public import LeanVM.Guest.Data.NameStrings
+public import LeanVM.Guest.B1.Main.MainWords
+public import LeanVM.Guest.B1.Main.MainGoalsDvT
+import LeanVM.Guest.B1.Main.MainGoalsG
 
 /-!
 # `main`'s budget

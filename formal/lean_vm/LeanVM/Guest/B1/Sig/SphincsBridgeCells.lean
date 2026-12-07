@@ -10,6 +10,7 @@ module
 public import LeanVM.Guest.B1.Sig.SphincsHash
 public import LeanVM.Guest.B1.Sig.SphincsSoundPath
 public import LeanVM.Guest.B1.Sig.SphincsCompleteSpec
+import LeanVM.Guest.B1.Sig.WotsSound
 
 /-!
 # leanSPHINCS's stages over cells
@@ -212,6 +213,26 @@ theorem encode_cells (pp msg : E) (layer : Sphincs.Layer) (tree : Sphincs.TreeIn
   rw [Id.run_bind, Id.run_pure]
   exact congrArg Sphincs.TargetSum.decodeDigest this
 
+/-- `otsLeaf` past an encoding that decodes the digest `D`, over any permutation `π`: the kernel,
+checking it, has no permutation to evaluate. -/
+private theorem otsLeaf_of_encode (π : KeccakState → KeccakState) {P : PublicParameter}
+    {layer : Sphincs.Layer} {tree : Sphincs.TreeIndex} {leaf : Sphincs.TreeLeafIndex}
+    {msg D : HashSig.Digest} {ctr : Sphincs.EncodingCounter} (values : Sphincs.ChainIndex → HashSig.Digest)
+    (he : Sphincs.Verification.encode (m := Id) π P layer tree leaf msg ctr =
+      Sphincs.TargetSum.decodeDigest D) :
+    Id.run (Sphincs.Verification.otsLeaf (m := Id) π P layer tree leaf msg ctr values) =
+      if Sphincs.TargetSum.Valid (Sphincs.TargetSum.base2bDigits D) then
+        some (Id.run do
+          let ends ← sequenceFin fun chainIndex =>
+            Sphincs.Verification.recoverChain (m := Id) π P layer tree leaf chainIndex
+              (Sphincs.TargetSum.base2bDigits D chainIndex) (values chainIndex)
+          Sphincs.Verification.leafHash (m := Id) π P layer tree leaf ends)
+      else none := by
+  unfold Sphincs.Verification.otsLeaf
+  rw [he]
+  unfold Sphincs.TargetSum.decodeDigest
+  split_ifs <;> rfl
+
 /-- **The one-time leaf over cells**: the leaf `wotsLeafOf` the chain values recover when the
 encoding's digits reach the target sum, nothing otherwise. -/
 theorem otsLeaf_cells (pp msg : E) (layer : Sphincs.Layer) (tree : Sphincs.TreeIndex)
@@ -225,15 +246,8 @@ theorem otsLeaf_cells (pp msg : E) (layer : Sphincs.Layer) (tree : Sphincs.TreeI
         some (wotsLeafOf (cellVal pp) layer tree leaf (cellVal (encDigestCell pp
           (adrsCell0 layer.val tree.val) (adrsCell1 7 leaf.val 0 0) msg
           (eOfNat (beWordAt 0 ctr.toNat)))) values)
-      else none := by
-  have he : Sphincs.Verification.encode (m := Id) keccakF1600 (cellVal pp) layer tree leaf
-      (cellVal msg) ctr = Sphincs.TargetSum.decodeDigest (cellVal (encDigestCell pp
-        (adrsCell0 layer.val tree.val) (adrsCell1 7 leaf.val 0 0) msg
-        (eOfNat (beWordAt 0 ctr.toNat)))) := encode_cells pp msg layer tree leaf ctr
-  unfold Sphincs.Verification.otsLeaf
-  rw [he]
-  unfold Sphincs.TargetSum.decodeDigest
-  split_ifs <;> rfl
+      else none :=
+  otsLeaf_of_encode keccakF1600 values (encode_cells pp msg layer tree leaf ctr)
 
 end
 end LeanVM.Guest.B1.Sig

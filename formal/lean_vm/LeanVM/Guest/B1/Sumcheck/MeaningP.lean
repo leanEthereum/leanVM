@@ -12,7 +12,7 @@ public import LeanVM.Guest.GuestConst
 public import LeanVM.Guest.Data.NameStrings
 
 /-!
-# Sumcheck rounds: meanings (TRIAGE G #30-32)
+# Sumcheck rounds: meanings
 
 For each function of the guest (`lean_ethereum.py`, G below) its meaning on its argument and
 return words, the Fiat-Shamir sponge as the guest carries it (`Fs`, `B1/Common/Sponge.lean`), and
@@ -55,7 +55,7 @@ theorem capAt_eq {rd : Reader} {rec : E} {off stride : ℕ} {c1 c2 : List E}
   List.ext_getElem (h1.1.trans h2.1.symm) fun j hj1 hj2 =>
     loadHolds_unique (h1.2 j hj1) (h2.2 j hj2)
 
-/-! ## `sumcheck_round4` (TRIAGE #30) -/
+/-! ## `sumcheck_round4` -/
 
 /-- **`sumcheck_round4(rd, msg_cursor, claim, tabs)`**: the record at `rd` carries the sponge's
 capacity; the three stream words at the cursor are the round polynomial's
@@ -71,7 +71,7 @@ def MeaningSumcheckRound4 (rd : Reader) : List E → List E → Prop
           s.squeeze.1]
   | _, _ => False
 
-/-! ## GKR rounds (TRIAGE #31)
+/-! ## GKR rounds
 
 `gkr_layer`'s equality-mode rounds of `sumcheck _ 5` (`sumcheckRoundPoly 5 claim (some e)`), as
 in `gkrStep 2`: each `gkr_round`, inlined, so not a function of its own; runs of them between
@@ -108,7 +108,7 @@ def GkrRoundsOut (n : ℕ) (rd : Reader) (rec pt cur : E) : Prop :=
     LoadHolds rd rec 12 (cur * gen ^ (4 * n)) ∧
     LoadHolds rd rec 13 res.2.1
 
-/-! ## `batch_sumcheck` (TRIAGE #32) -/
+/-! ## `batch_sumcheck` -/
 
 /-- `batchRounds` on the carried sponge: per round `g(1)`, `g(∞)` absorbed, the challenge
 squeezed, the degree-2 round folded. The challenges, the final claim, the final sponge. -/

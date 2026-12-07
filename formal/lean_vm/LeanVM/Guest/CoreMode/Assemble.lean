@@ -11,6 +11,9 @@ public import LeanVM.Guest.CoreMode.CertAssemble
 public import LeanVM.Guest.CoreMode.Fam.ResS
 public import LeanVM.Guest.CoreMode.ListLit
 public import LeanVM.Guest.CoreMode.SigTrie
+public import LeanVM.Guest.CoreMode.Fam.ResT
+import LeanVM.Guest.EndExecEntry
+import Clean.Circuit.Basic
 
 /-!
 # The core route's certificates closed
@@ -141,7 +144,7 @@ structure CoreFacts (tab : List CoreMode.HcEnt) (Kc : List Mode.Cert) (T : List 
     (Km : Mode.Cert) : Prop where
   table : ∀ Cf ∈ T, CoreMode.CfOk Cf
   st : ∀ K ∈ Kc, CertSt K
-  spec : ∀ K ∈ Kc, FnSpec tab T K
+  spec : ∀ K ∈ Kc, FnSpec tab guestE0 T K
   fn : ∀ K ∈ Kc, FnLink K
   sigs : ∀ K ∈ Kc, SigsIn Kc K
   term : ∀ K ∈ Kc, TermOk K
@@ -153,26 +156,30 @@ structure CoreFacts (tab : List CoreMode.HcEnt) (Kc : List Mode.Cert) (T : List 
   mainR : Km.code.all (fun i ↦ !isRet i) = true
   mainT : Km.F.sig.term = []
   mainC : CoreMode.hcNone tab Km.F.entry = true
+  mainS : ∀ Cf ∈ T, Cf.frame.entry = Km.F.entry → Cf.sm Cf.fn.id = none
 
 /-- **The certificates closed**, with their residuals and termination facts and no entry `__jump_tables`'s. -/
 theorem assemble {tab : List CoreMode.HcEnt} {Kc : List Mode.Cert} {T : List CoreMode.CFun} {nzs : List (FnId × V)}
     {Km : Mode.Cert} {A : FnId → FnAl} (hc : CoreFacts tab Kc T nzs Km) :
     ModeCerts Kc Km guestE0 ∧ (∀ K ∈ Kc, K.F.entry ≠ 0) ∧ ResTop Kc A ∧ TermNode Kc :=
-  ⟨modeCerts_of hc.table hc.st hc.spec hc.fn hc.sigs hc.nodup hc.main hc.mainF hc.mainR hc.mainT hc.mainC,
+  ⟨modeCerts_of hc.table hc.st hc.spec hc.fn hc.sigs hc.nodup hc.main hc.mainF hc.mainR hc.mainT hc.mainC hc.mainS,
     entry_ne_zero hc.st, resTop_nzOnly hc.res hc.nzs, termNode_of hc.term⟩
 
 
 /-! ## The core route's certificates with their facts -/
 
 /-- **A routed function's certificate `K` with its core data `cf`** and the facts `CoreFacts` takes of
-each: its core data the deployed guest's, its static facts, its frame interface the core route's at
-`cf` (agreeing with the table `tab`), its code, its termination facts and its residuals. -/
+each: its core data the deployed guest's, its static facts, its entry, mode signature and `main` flag the core data's,
+its frame interface the core route's at `cf` (agreeing with the table `tab`), its code, its termination facts and its
+residuals. -/
 structure CertE (tab : List CoreMode.HcEnt) (nzs : List (FnId × V)) where
   K : Mode.Cert
   cf : CoreMode.CFun
   ok : CoreMode.CfOk cf
   st : CertSt K
   entry : cf.frame.entry = K.F.entry
+  fsig : cf.frame.sig = K.F.sig
+  fmain : K.F.main = cf.X.main
   spec : FnSpecC K cf
   ct : CoreMode.ctB tab K cf = true
   fn : FnLink K
@@ -205,13 +212,48 @@ theorem CoreFacts.of {tab : List CoreMode.HcEnt} {nzs : List (FnId × V)} {Km : 
     intro K hK
     obtain ⟨e, -, rfl⟩ := List.mem_map.1 hK
     exact h e
-  refine ⟨?_, fa (·.st), ?_, fa (·.fn), sigs, fa (·.term), fa (·.nz), nzs_ok, nodup, main, mainF, mainR, mainT, mainC⟩
+  have hK : ∀ e ∈ ls.flatten, e.K ∈ ls.flatten.map (·.K) := fun e he ↦ List.mem_map_of_mem he
+  have huniq := uniq_of_nodupB nodup
+  -- no two core data at one entry
+  have hnd : ((ls.flatten.map (·.cf)).map (·.frame.entry)).Nodup := by
+    have : (ls.flatten.map (·.cf)).map (·.frame.entry) = (ls.flatten.map (·.K)).map (·.F.entry) := by
+      rw [List.map_map, List.map_map]
+      exact List.map_congr_left fun e _ ↦ e.entry
+    rw [this]
+    exact (nodupB_sound nodup).1
+  -- the certificate with a given entry
+  have hat : ∀ e ∈ ls.flatten, ∀ e' ∈ ls.flatten, e'.K.F.entry = e.K.F.entry → e'.K = e.K := fun e he e' he' h ↦
+    huniq _ (hK e' he') _ (hK e he) h
+  refine ⟨?_, fa (·.st), ?_, fa (·.fn), sigs, fa (·.term), fa (·.nz), nzs_ok, nodup, main, mainF, mainR, mainT, mainC,
+    ?_⟩
   · intro Cf hCf
     obtain ⟨e, -, rfl⟩ := List.mem_map.1 hCf
     exact e.ok
-  · intro K hK
-    obtain ⟨e, he, rfl⟩ := List.mem_map.1 hK
-    exact fnSpec_core (List.mem_map_of_mem he) e.entry e.spec e.ct
+  · intro K hK'
+    obtain ⟨e, he, rfl⟩ := List.mem_map.1 hK'
+    refine fnSpec_core (List.mem_map_of_mem he) e.entry e.spec e.ct ⟨?_, e.fsig, ?_, fun t G f hG hf ↦ ?_⟩
+    · rw [← e.entry]
+      exact CoreMode.find_entry hnd (List.mem_map_of_mem he)
+    · obtain ⟨-, -, -, h1, h2, -⟩ := staticB_spec e.st.b
+      exact ⟨h1, h2⟩
+    · -- the callee: the certificate at `t`, its core data, its function
+      obtain ⟨K', hK'', ht, hG', -⟩ := sigs e.K hK' (t, G) (Exec.Trie.mem_entries hG)
+      obtain ⟨e', he', rfl⟩ := List.mem_map.1 hK''
+      simp only at ht hG'
+      obtain ⟨j, -, -, -, hx, -, hsm, -⟩ := e.ok
+      obtain ⟨j', hj', hent', hfn', -, -, hsm', -⟩ := e'.ok
+      rw [← hx] at hf
+      obtain ⟨-, c, hc, hct, hcg⟩ := CoreMode.ctxOf_callee hf
+      have hjc : j' = c := fnOf_entry_inj hj' hc (by rw [hent', e'.entry, ht, hct])
+      refine ⟨e'.cf, ?_, e'.fsig.trans hG', by rw [← hfn', hjc, hcg], by rw [hsm, hsm']⟩
+      rw [← ht, ← e'.entry]
+      exact CoreMode.find_entry hnd (List.mem_map_of_mem he')
+  · -- `main` has no semantic contract
+    intro Cf hCf hent
+    obtain ⟨e, he, rfl⟩ := List.mem_map.1 hCf
+    obtain ⟨eM, heM, rfl⟩ := List.mem_map.1 main
+    have := hat eM heM e he (e.entry.symm.trans hent)
+    exact e.ok.semMain (by rw [← e.fmain, this]; exact mainF)
 
 end
 

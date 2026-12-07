@@ -7,12 +7,12 @@
 
 module
 
-public import LeanVM.Guest.B1.Main.Loops
 public import LeanVM.Guest.B1.Fs.Templates
 public import LeanVM.Guest.Batch.Run
-public import LeanVM.Guest.B1.Common.Atoms
+import LeanVM.Guest.B1.Common.Atoms
 public import LeanVM.Guest.B1.Sumcheck.MeaningP
 import LeanVM.ToMathlib.List
+public import LeanVM.Guest.B1.Digest.Steps
 
 /-!
 # The batching's sponge

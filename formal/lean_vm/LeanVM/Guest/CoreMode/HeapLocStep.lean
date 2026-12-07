@@ -7,7 +7,7 @@
 module
 
 public import LeanVM.Guest.CoreMode.HeapLocFrame
-public import LeanVM.Guest.CoreMode.HeapLocDec
+import LeanVM.Guest.CoreMode.HeapLocDec
 
 /-!
 # One item
@@ -97,10 +97,6 @@ theorem Cur.setQb_eq (cu : Cur) (qb : List (CRun × List ℕ)) (jq : ℕ) :
 theorem Cur.done_spec {cu : Cur} (h : cu.done = true) : cu.pa = [] ∧ cu.ra = [] ∧ cu.pp = [] ∧ cu.qa = [] := by
   simp only [Cur.done, Bool.and_eq_true, List.isEmpty_iff] at h
   exact ⟨h.1.1.1, h.1.1.2, h.1.2, h.2⟩
-
-theorem Cur.done_of {cu : Cur} (h1 : cu.pa = []) (h2 : cu.ra = []) (h3 : cu.pp = []) (h4 : cu.qa = []) :
-    cu.done = true := by
-  simp [Cur.done, h1, h2, h3, h4]
 
 /-! ## The views -/
 
@@ -561,7 +557,7 @@ cell (kind 30, `hv = 1`), a cell of a run extended by the point after it (kind 3
 the points before it (kind 31, their witnesses next), or a cell of a run witnessed next (kind 3, `hv = 2`). -/
 theorem witAt_cases {g : G} {fs : List Fr} {x cw : ℕ} {nx e : Ex} (h : witAt g fs x cw nx = some e) :
     (witOne g fs x cw = true ∧ e = nx) ∨
-      (x % 32 = 18 ∧ fld x 25 18446744073709551616 = cw ∧ ∃ l, permJ g (pathG g fs) x = some l ∧ e = cellsEx l nx) ∨
+      (x % 32 = 18 ∧ fld x 25 18446744073709551616 = cw ∧ ∃ l, permJ g (pathY g fs x) x = some l ∧ e = cellsEx l nx) ∨
       (x % 32 = 30 ∧ fld x 25 18446744073709551616 = cw ∧ fld x 301 16 ≠ 1 ∧
         e = .mem (lane g.T.W (3 * fld x 109 1048576)) (fld x 89 1048576) nx) ∨
       (x % 32 = 30 ∧ fld x 25 18446744073709551616 = cw ∧ fld x 301 16 = 1 ∧ e = nx) ∨
@@ -1229,17 +1225,6 @@ theorem seg_of {f : ℕ → ℕ} : ∀ (N : ℕ), (∀ q < N, f q ≤ f (q + 1))
     · exact ⟨N, by omega, by omega, h2⟩
 
 /-! ## What an expectation forces -/
-
-/-- **A guarantee run's row expected**: the next item defines it (kind 21), the next `R` row. -/
-theorem steps_rdef {L : List ℕ} {cn : Cn} {cu : Cur} {c0 S lo hi : ℕ} {cnE : Cn} {cuE : Cur}
-    (h : Steps g q s c pp fs L cn cu (.rdef c0 S lo hi) cnE cuE) :
-    ∃ x L', L = x :: L' ∧ x % 32 = 21 ∧ fld x 89 1048576 = cn.nR ∧ fld x 25 18446744073709551616 = c0 ∧
-      fld x 129 1048576 = S ∧ fld x 169 18446744073709551616 = lo ∧ fld x 233 18446744073709551616 = hi ∧
-      fld x 305 18446744073709551616 = defSc q c ∧ Steps g q s c pp fs L' (cn.setR (cn.nR + 1)) cu .none cnE cuE := by
-  cases h with
-  | cons ho hs =>
-    cases one_view ho with
-    | rdef h1 h2 h3 h4 h5 h6 h7 => exact ⟨_, _, rfl, h1, h2, h3, h4, h5, h6, h7, hs⟩
 
 /-- A falling arm is among the arms from the first falling one. -/
 theorem ftArms_mem : ∀ {l : List (ℕ × ℕ × Bool)} {a : ℕ × ℕ × Bool}, a ∈ l → a.2.2 = true → a ∈ ftArms l

@@ -8,18 +8,23 @@
 module
 
 public import LeanVM.Guest.EndExecYPtr
-public import LeanVM.Guest.CoreMode.Fam.ResS
-public import LeanVM.Guest.CoreMode.Gen.CarryOk
-public import LeanVM.Guest.B1.Bits.Log2
-public import LeanVM.Guest.B1.Bits.Tables
+import LeanVM.Guest.CoreMode.Gen.CarryOk
+import LeanVM.Guest.B1.Bits.Tables
 public import LeanVM.Guest.Data.NameStrings
+public import LeanVM.Guest.CoreMode.Fam.CarryDefs
+import LeanVM.Guest.CoreMode.Fam.ResT
+import LeanVM.Guest.CoreMode.Fam.RefAll
+import LeanVM.Guest.Bridge.Pair
+import LeanVM.Guest.B2C.CellsHold
+import LeanVM.Guest.Memory.GuestFresh
+import Clean.Circuit.Explicit
 
 /-!
 # Facts carried at listed parameters
 
 `CarryQ r J`: at an instance `J` of a callee listed in `Res.carried`, each listed parameter holds
-its fact (`KH`): in `K`, or the base of the exponent tables, their window section included, on the
-reference memory.
+its fact (`KH`): in `K`, or the base of the exponent tables, their window and split sections included, on
+the reference memory.
 
 `carryQ_all`: at every honest instance, by `Res.insts_down`. A caller passes the facts on at every
 call site (`Res.carry_all`, the check `Res.carryG`): an argument in `K` (`Res.kOf`) is one of the
@@ -45,7 +50,7 @@ open LeanVM.Protocol.Verifier (gen)
 /-- A carried fact of a value, on the reference memory. -/
 def KH (r : Ref) : Kd → E → Prop
   | .inK, x => IsInK x
-  | .tab, x => B1.ExpTables r.img.read x ∧ B1.ExpWinTab r.img.read x
+  | .tab, x => B1.ExpTables r.img.read x ∧ B1.ExpWinTab r.img.read x ∧ B1.ExpSplitTab r.img.read x
 
 /-- **The carried facts at an instance.** -/
 def CarryQ (r : Ref) (J : Inst) : Prop :=
@@ -201,7 +206,7 @@ theorem pin_sound (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts coreProgram B2C
     (hf : coreProgram.find? f = some fn) {es : List Ev} {vs : List V} (hw : walk σ fn.body = .ret es vs)
     (hh : ∀ e ∈ es, e.Holds r.img.read σ) (hQ : CarryQ r I) {kd : Kd} {a : V} (hp : pin fn kd a = true) :
     KH r kd (σ a) := by
-  have hname : fn.id = f := fn_name_of_find hf
+  have hname : fn.id = f := Program.id_of_find? hf
   have hev : I.t.events coreProgram = es := by rw [hIt]; exact events_node hf hw
   have hcar : ∀ kd u, u ∈ cvars fn kd → (∃ c ∈ carried, c.1 = fn.id ∧ c.2.2 = kd ∧ fn.params[c.2.1]? = some u) →
       KH r kd (σ u) := fun kd u _ ⟨c, hc, h1, h2, h3⟩ ↦ by

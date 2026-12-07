@@ -12,10 +12,10 @@ public import LeanVM.Protocol.Verifier.Claims
 public import LeanVM.Protocol.EndToEnd.Complete.TableMath
 public import LeanVM.Protocol.EndToEnd.Complete.Facts
 import LeanVM.Protocol.EndToEnd.Complete.Flushes
-import LeanVM.Protocol.Verifier
 import LeanVM.Protocol.EndToEnd.Front.LayoutArith
 import LeanVM.ToMathlib.List
 import LeanVM.ToMathlib.Finset
+import LeanVM.Protocol.Whir.Complete.Tables
 
 /-!
 # The table phase
@@ -172,20 +172,9 @@ theorem summand_eq (cp fp : List E) (bus : BusResult) (r : List E) :
     summand prog s q cp fp bus r = ∑ t : Fin 6,
       (tableWeights (tableLogs s) bus.point r).getD t 0 *
         (consPart cp t (evalsAt prog s q t r) + formPart fp bus t (evalsAt prog s q t r)) := by
-  have e0 : ∀ ev, (tables.getD ((0 : Fin 6) : ℕ) default).constraints ev = [] := fun _ ↦ rfl
-  have e1 : ∀ ev, (tables.getD ((1 : Fin 6) : ℕ) default).constraints ev = [] := fun _ ↦ rfl
-  have e2 : ∀ ev, (tables.getD ((2 : Fin 6) : ℕ) default).constraints ev = [] := fun _ ↦ rfl
-  have e3 : ∀ ev, (tables.getD ((3 : Fin 6) : ℕ) default).constraints ev = [] := fun _ ↦ rfl
-  have e5 : ∀ ev, (tables.getD ((5 : Fin 6) : ℕ) default).constraints ev = [] := fun _ ↦ rfl
-  have e4 : (tables.getD ((4 : Fin 6) : ℕ) default).constraints = jumpConstraints := rfl
-  have n0 : (tables.getD ((0 : Fin 6) : ℕ) default).nConstraints = 0 := rfl
-  have n1 : (tables.getD ((1 : Fin 6) : ℕ) default).nConstraints = 0 := rfl
-  have n2 : (tables.getD ((2 : Fin 6) : ℕ) default).nConstraints = 0 := rfl
-  have n3 : (tables.getD ((3 : Fin 6) : ℕ) default).nConstraints = 0 := rfl
-  have n4 : (tables.getD ((4 : Fin 6) : ℕ) default).nConstraints = 2 := rfl
-  simp only [summand, pairsAt, tableRow, termsPure, Fin.sum_univ_six, consPart, formPart, e0, e1,
-    e2, e3, e4, e5, n0, n1, n2, n3, n4, dot_nil_right, add_zero, zero_add, List.drop_zero]
-  simp only [Fin.isValue, Fin.reduceEq, ↓reduceIte, zero_add]
+  simp only [summand, pairsAt, tableRow, termsPure, Fin.sum_univ_six, consPart, formPart,
+    tables_constraints, tables_nConstraints, Fin.isValue, Fin.reduceEq, ↓reduceIte, dot_nil_right,
+    add_zero, zero_add, List.drop_zero]
 
 end Honest
 

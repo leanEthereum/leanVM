@@ -11,9 +11,9 @@ module
 
 public import LeanVM.Protocol.EndToEnd.Complete.BusStack
 public import LeanVM.Protocol.EndToEnd.Complete.Facts
-import LeanVM.Protocol.Verifier
 import LeanVM.Protocol.EndToEnd.Front.LayoutStack
 import LeanVM.Protocol.EndToEnd.Front.LayoutArith
+import LeanVM.Protocol.Whir.Complete.Tables
 
 /-!
 # One side of the leaf decomposition

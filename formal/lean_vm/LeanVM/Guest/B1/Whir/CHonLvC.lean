@@ -7,9 +7,10 @@
 module
 
 public import LeanVM.Guest.B1.Whir.CHonCall
-public import LeanVM.Guest.B1.Whir.CHonLvP
-public import LeanVM.Guest.B1.Whir.CHonMemLv
-public import LeanVM.Guest.B1.Fs.Templates
+import LeanVM.Guest.B1.Whir.CHonMemLv
+import LeanVM.Guest.B1.Fs.Templates
+public import LeanVM.Guest.B1.Whir.CHonStatic
+public import LeanVM.Guest.B1.Whir.CHonBuf
 
 /-!
 # A non-final level's calls, honestly
@@ -80,12 +81,12 @@ theorem own_length {j : ℕ} (hj : j < (osSizesL h.c).length) :
   rw [h.own_getD hj, ownAt, fitTo_length]
 
 /-- **A buffer's words are fixed.** -/
-theorem fixedAt_own {j o m : ℕ} (hj : j < (osSizesL h.c).length) (hne : j ≠ osIxQbpA)
+theorem fixedAt_own {j o m : ℕ} (hj : j < (osSizesL h.c).length) (hne : j ≠ osIxQposA)
     (hom : o + m ≤ (osSizesL h.c).getD j 0) :
     FixedAt h.c b h.own cur tabs xs (osPtrA h.c b j * gen ^ o) m :=
   fixedAt_buf hj hne (by rw [h.own_length hj]; exact hom)
 
-theorem fixedAt_own0 {j m : ℕ} (hj : j < (osSizesL h.c).length) (hne : j ≠ osIxQbpA)
+theorem fixedAt_own0 {j m : ℕ} (hj : j < (osSizesL h.c).length) (hne : j ≠ osIxQposA)
     (hom : m ≤ (osSizesL h.c).getD j 0) :
     FixedAt h.c b h.own cur tabs xs (osPtrA h.c b j) m := by
   have := h.fixedAt_own (b := b) (cur := cur) (tabs := tabs) (xs := xs) (o := 0) (m := m) hj hne (by omega)
@@ -114,9 +115,6 @@ theorem foldsEnd_le (hS : HonStatic h.c) {l : ℕ} (hl : l < h.c.levels.length) 
 
 /-- Sample `j` of level `l`'s positions. -/
 def word (l j : ℕ) : E := (h.L l).word h.logN j
-
-/-- `λ⁻¹` the queries of level `l` take, `0` at the final level. -/
-def lamInv (l : ℕ) : E := if l = h.c.yrLevel then 0 else h.li l
 
 /-- The carried capacity before level `l`, the closing rounds' after the levels. -/
 def capAt (l : ℕ) : List E := if l ≤ h.c.yrLevel then (h.L l).cap else (h.Lf.F3 h.logN).cap

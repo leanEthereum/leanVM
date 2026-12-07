@@ -2,7 +2,7 @@ module
 
 public import LeanVM.Ram.End.Decoder
 public import LeanVM.Ram.End.DecoderSize
-public import LeanVM.Ram.Price.Decoder.LinkTotal
+import LeanVM.Ram.Price.Decoder.LinkTotal
 
 /-!
 # The decoder's facts

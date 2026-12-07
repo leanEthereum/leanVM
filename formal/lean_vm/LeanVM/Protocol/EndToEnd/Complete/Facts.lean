@@ -8,7 +8,6 @@
 module
 
 public import LeanVM.Protocol.EndToEnd.Complete.Claims
-import LeanVM.Protocol.Whir.Complete.Tables
 
 /-!
 # The facts an honest run threads
@@ -25,13 +24,14 @@ to each other: the bus's `BusResult` to the table sumcheck. Against the honest p
   (`TrueClaims`); its point is long enough for every table; it holds one degree-two form per table
   and side; and each side's total is the sum, over every table's rows, of the equality weight of
   the row against the point's first `τ_t` coordinates times the table's form for the side. This is
-  what makes the table sumcheck's target `Σ_side ξ^side · total_side` the true batched sum.
+  what makes the table sumcheck's target `Σ_side ξ^side · total_side` the true batched sum. Its
+  claimed bytecode value is the bytecode's, which the verifier's last step checks.
 -/
 
 namespace LeanVM.Protocol.EndToEnd.Complete
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.Verifier LeanVM.Protocol.LeanIsa
-open LeanVM.Protocol.EndToEnd.Front LeanVM.Protocol.Whir.Complete
+open LeanVM.Protocol.EndToEnd.Front
 
 @[expose] public section
 
@@ -58,7 +58,8 @@ def trueTotal (prog : LeanIsaProgram) (s : Sizes) (q : Column (leanIsaμ prog s)
       ((forms.getD t []).getD side {}).evaluate (rowVal prog s q t x)
 
 /-- **The bus's result is true**: its claims are true, its point covers every table, it holds one
-degree-two form per table and side, and every side's total is the true total of its forms. -/
+degree-two form per table and side, every side's total is the true total of its forms, and its
+bytecode value is the bytecode's at its point. -/
 structure BusGood (prog : LeanIsaProgram) (s : Sizes) (q : Column (leanIsaμ prog s)) (b :
     BusResult) :
     Prop where
@@ -78,6 +79,8 @@ structure BusGood (prog : LeanIsaProgram) (s : Sizes) (q : Column (leanIsaμ pro
   totals_length : b.totals.length = 3
   /-- Every side's total is the true total. -/
   totals : ∀ side, side < 3 → b.totals.getD side 0 = trueTotal prog s q b.point b.forms side
+  /-- The claimed bytecode value is the stacked bytecode's extension at the bytecode's point. -/
+  bytecodeValue : b.bytecodeValue = multilinearEval ((bytecodeWords prog).map ofK) b.bytecodePoint
 
 end
 end LeanVM.Protocol.EndToEnd.Complete

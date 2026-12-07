@@ -238,7 +238,7 @@ omit [Labels] in
 /-- The bytes `Int.toBytes` gives for a 64-bit value are its `byteOf`s. -/
 theorem toBytes_byteOf (x : BitVec 64) :
     Int.toBytes 8 x.toInt = (List.range 8).map (byteOf x) := by
-  apply List.ext_getElem? 
+  apply List.ext_getElem?
   intro i
   by_cases hi : i < 8
   · rw [show x.toInt = (x.setWidth (8 * 8)).toInt from by rw [BitVec.setWidth_eq],

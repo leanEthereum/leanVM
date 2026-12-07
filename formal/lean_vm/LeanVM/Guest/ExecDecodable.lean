@@ -9,12 +9,13 @@ module
 public import LeanVM.Guest.Mode.InvCert
 import LeanVM.Guest.Bytecode
 import all LeanVM.Guest.Data.Functions
+import LeanVM.Guest.B2C.KernelList
 
 /-!
 # The guest program decodes
 
 `functions_offSmall`: every instruction of every guest function has its operands below `2^28`
-(`offSmall`, one kernel check over the functions' data). The padding does too, so every slot of the
+(`offSmall`, one kernel walk over the functions' data). The padding does too, so every slot of the
 program does (`offSmall_instructionAtPc`), and every slot decodes (`guest_decodable`), as
 `execute_complete` asks.
 -/
@@ -26,53 +27,33 @@ open LeanVM.Prover.Exec
 
 @[expose] public section
 
-private theorem all_drop_step {α : Type} {p : α → Bool} {l : List α} {n k : ℕ}
-    (hc : ((l.drop (n * k)).take n).all p = true) (ht : (l.drop (n * (k + 1))).all p = true) :
-    (l.drop (n * k)).all p = true := by
-  rw [← List.take_append_drop n (l.drop (n * k)), List.all_append, hc, List.drop_drop, Bool.true_and]
-  rwa [Nat.mul_succ] at ht
+/-- `x < 2^28`, on the kernel's own comparison. -/
+private noncomputable def lt28 (x : ℕ) : Bool := Nat.blt x (2 ^ 28)
 
-/-- A function's instructions have their operands below `2^28`. -/
-def fnOffSmall (f : CompiledFunction) : Bool := f.chunks.all (·.all offSmall)
+/-- `offSmall` on the kernel's own comparisons, a `KECCAK`'s runs by their last cell. -/
+private noncomputable def offSmallR : OffsetInstruction → Bool
+  | .xor a b c => lt28 a && lt28 b && lt28 c
+  | .mul a b c => lt28 a && lt28 b && lt28 c
+  | .set o _ _ => lt28 o
+  | .deref a b c _ => lt28 a && lt28 b && lt28 c
+  | .jump a b c => lt28 a && lt28 b && lt28 c
+  | .keccak m0 m1 m2 m3 tail b8 cap out _ _ _ =>
+    lt28 m0 && lt28 m1 && lt28 m2 && lt28 m3 && lt28 (Nat.add tail 3) && lt28 b8 &&
+      lt28 (Nat.add cap 3) && lt28 out
 
-private theorem offSmall0 : ((Data.functions.drop (200 * 0)).take 200).all fnOffSmall = true := by
-  decide +kernel
+private theorem offSmall_of_offSmallR {ins : OffsetInstruction} (h : offSmallR ins = true) :
+    offSmall ins = true := by
+  cases ins
+  case keccak => simp_all [offSmallR, offSmall, lt28, keccakIns_eq]; omega
+  all_goals simp_all [offSmallR, offSmall, lt28]
 
-private theorem offSmall1 : ((Data.functions.drop (200 * 1)).take 200).all fnOffSmall = true := by
-  decide +kernel
-
-private theorem offSmall2 : ((Data.functions.drop (200 * 2)).take 200).all fnOffSmall = true := by
-  decide +kernel
-
-private theorem offSmall3 : ((Data.functions.drop (200 * 3)).take 200).all fnOffSmall = true := by
-  decide +kernel
-
-private theorem offSmall4 : ((Data.functions.drop (200 * 4)).take 200).all fnOffSmall = true := by
-  decide +kernel
-
-private theorem offSmall5 : ((Data.functions.drop (200 * 5)).take 200).all fnOffSmall = true := by
-  decide +kernel
-
-private theorem offSmall6 : ((Data.functions.drop (200 * 6)).take 200).all fnOffSmall = true := by
-  decide +kernel
-
-private theorem offSmall7 : ((Data.functions.drop (200 * 7)).take 200).all fnOffSmall = true := by
-  decide +kernel
-
-private theorem offSmall8 : (Data.functions.drop (200 * 8)).all fnOffSmall = true := by
-  decide +kernel
-
-/-- **Every instruction of every guest function has its operands below `2^28`**, 200 functions at a time. -/
-theorem functions_offSmall : Data.functions.all (fun f ↦ f.chunks.all (·.all offSmall)) = true :=
-  all_drop_step (k := 0) offSmall0 <|
-    all_drop_step offSmall1 <|
-    all_drop_step offSmall2 <|
-    all_drop_step offSmall3 <|
-    all_drop_step offSmall4 <|
-    all_drop_step offSmall5 <|
-    all_drop_step offSmall6 <|
-    all_drop_step offSmall7 <|
-    offSmall8
+/-- **Every instruction of every guest function has its operands below `2^28`**, by one kernel
+walk of the functions' chunks (`offSmallR`). -/
+theorem functions_offSmall : Data.functions.all (fun f ↦ f.chunks.all (·.all offSmall)) = true := by
+  have h : B2C.allR (fun f ↦ B2C.allR (B2C.allR offSmallR) f.chunks) Data.functions = true := by
+    decide +kernel
+  simp only [B2C.allR_eq, List.all_eq_true] at h ⊢
+  exact fun f hf c hc ins hi ↦ offSmall_of_offSmallR (h f hf c hc ins hi)
 
 theorem listElementOrDefault_of {α : Type} {p : α → Prop} {d : α} (hd : p d) :
     ∀ (l : List α) (n : ℕ), (∀ x ∈ l, p x) → p (listElementOrDefault l n d)

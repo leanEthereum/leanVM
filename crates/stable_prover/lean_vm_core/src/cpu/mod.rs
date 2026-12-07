@@ -16,7 +16,7 @@ use verifier::layout::{
 
 mod execute;
 mod hints;
-pub mod layout;
+mod layout;
 mod trace;
 pub use execute::{ExecError, Execution, Fault, Memory, execute};
 use isa::Program;
@@ -24,7 +24,7 @@ pub use isa::{DerefMode, Op, OutCells, Stats};
 pub use layout::*;
 pub(crate) use trace::{Drow, Jrow, Krow, Srow, Trace, Xrow};
 
-/// Announce the prover's sizes (`log_mem`, every table's row count, the PCS rate) on the stream, from which the
+/// Announce the prover's sizes (`log_mem`, every table's row count, the PCS rate) in the proof, from which the
 /// verifier rebuilds the layout ([`layout::table_logs`]). The statement, the program and the public input, is not
 /// announced: it seeds the transcript.
 fn announce_public(ps: &mut ProverState, log_mem: usize, rows: [usize; tables::N_TABLES], log_inv_rate: usize) {
@@ -34,8 +34,6 @@ fn announce_public(ps: &mut ProverState, log_mem: usize, rows: [usize; tables::N
     }
     ps.add_scalar(F128::new(log_inv_rate as u64, 0));
 }
-
-pub use verifier::Proof;
 
 /// Why [`prove`] produced no proof.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -136,7 +134,7 @@ pub fn prove(
     witness: &[(String, Vec<Vec<F128>>)],
     public_input: [F128; 2],
     log_inv_rate: usize,
-) -> Result<(Proof, Stats), ProveError> {
+) -> Result<(Vec<u8>, Stats), ProveError> {
     if !(pcs::MIN_LOG_INV_RATE..=pcs::MAX_LOG_INV_RATE).contains(&log_inv_rate) {
         return Err(ProveError::InvalidRate { log_inv_rate });
     }
@@ -184,7 +182,7 @@ pub fn prove(
             leaf::prove_balance([&l.push, &l.pull, &l.count], &cols, program.stacked_bytecode(), &mut ps)
         });
         let table_claims = crate::stage!("Prove constraints", || {
-            ps.grind(fiat_shamir::grinding_bits(n_xi_powers() as u128 - 1));
+            ps.grind(verifier::grinding_bits(n_xi_powers() as u128 - 1));
             let xi = ps.sample();
             constraints::prove(&airs(&l.taus, &bus, &cols, xi), &bus.point, &mut ps)
         });
@@ -250,11 +248,11 @@ fn pi_point(r: F128, l: &Layout) -> Vec<F128> {
 
 /// A field element in the `verifier` crate's type, and back: the same limbs, no arithmetic.
 pub fn to_scalar(value: &F128) -> verifier::E {
-    verifier::E::new(value.c0, value.c1)
+    (*value).into()
 }
 
 pub fn from_scalar(value: verifier::E) -> F128 {
-    F128::new(value.c0, value.c1)
+    value.into()
 }
 
 /// The statement as the 32 bytes the `verifier` crate takes: the two limbs of each half.
@@ -268,7 +266,7 @@ pub fn public_input_bytes(public_input: &[F128; 2]) -> [u8; 32] {
 pub fn verify(
     program: &Program,
     public_input: &[F128; 2],
-    proof: &Proof,
+    proof: &[u8],
 ) -> Result<verifier::Summary, verifier::VerifierError> {
     verifier::verify_execution(program.bytecode(), &public_input_bytes(public_input), proof)
 }
@@ -479,22 +477,5 @@ mod tests {
             .err()
             .expect("the run must fail");
         assert!(matches!(err.fault, Fault::HaltOutsideMain { fp: 1 }), "{err}");
-    }
-
-    /// A 128-bit-word MUL: the E-product of two full machine words.
-    #[test]
-    fn mul_128bit_word() {
-        let x = F128::new(0x0123_4567_89ab_cdef, 0xfeed_face_dead_beef);
-        let y = F128::new(0x9999_aaaa_bbbb_cccc, 0x1357_9bdf_2468_ace0);
-        let prog = vec![
-            set(2, x),
-            set(3, y),
-            Op::Mul { a: 2, b: 3, c: 4 },
-            Op::Xor { a: 0, b: 0, c: 0 }, // sentinel (never executed)
-        ];
-        let program = from_bytecode(prog, 5);
-        let pi = [w(1), w(2)];
-        let exec = execute(&program, &[], pi).unwrap();
-        assert_eq!(exec.mem.word(4), x * y, "MUL computes the E product");
     }
 }

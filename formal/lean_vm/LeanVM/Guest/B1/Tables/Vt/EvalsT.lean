@@ -9,12 +9,13 @@
 
 module
 
-public import LeanVM.Guest.B1.Tables.Vt.ZcRun
 public import LeanVM.Guest.B1.Gkr.Layer
 public import LeanVM.Guest.Compiled
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«verify_tables»
+import LeanVM.Guest.Data.ValNames.verify_tables
 import LeanVM.Guest.StmtsAppend
+public import LeanVM.Guest.B1.Tables.Vt.Base
+public import LeanVM.Guest.B1.Fs.Templates
 
 /-!
 # The table evaluations' templates

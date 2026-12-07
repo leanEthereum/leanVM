@@ -7,7 +7,8 @@ public import LeanVM.Guest.CoreMode.Core
 
 Which functions take their own heap signature as their contract (`CFun.hc`) is a table (`HcEnt`, one per such
 function: its entry, heap signature, entry and return frame cells, parameter and returned word counts), generated as
-`hcTab` (`Gen/HcTab.lean`). The contracts at every entry are the table's (`ctOf`), and two decidable checks tie the
+`hcTab` (`Gen/HcTab.lean`). The contracts at every entry are the table's (`ctOf`) with the semantic contracts of the
+program's core data (`ctOfS`, `CtLink`, `ctOk_of`), and two decidable checks tie the
 table to each function's view: a function names, at its own entry and at each callee entry of its environment, the
 contract the table holds there (`ctB`, giving `CtOk`). `Trie.entries` lists a trie's entries, so that the signatures an
 environment holds are a list (`mem_entries`).
@@ -126,13 +127,15 @@ theorem ctOf_none {img : MemoryImage κ} {tab : List HcEnt} {t : ℕ} (h : hcFin
     ctOf img tab t = none := by
   simp [ctOf, h]
 
-/-- **The table's contracts are the ones core data agreeing with it assumes.** -/
-theorem ctOk_of_ctB {img : MemoryImage κ} {tab : List HcEnt} {K : Mode.Cert} {Cf : CFun} (h : ctB tab K Cf = true) :
-    CtOk img (ctOf img tab) K Cf := by
+/-- **The table's contracts are the ones core data agreeing with it assumes**, before the semantic contracts. -/
+theorem ctBase_of_ctB {img : MemoryImage κ} {tab : List HcEnt} {K : Mode.Cert} {Cf : CFun} (h : ctB tab K Cf = true) :
+    ctOf img tab K.F.entry =
+        (bif Cf.hc then some (heapCtr img Cf.H.sig K.F.sig Cf.fn.params.length (retN Cf.fn.body)) else none) ∧
+      ∀ t G f, K.E.sigs.get t = some G → getF Cf.X.ents t = some f → ctOf img tab t = hcAt img Cf G f := by
   unfold ctB at h
   rw [Bool.and_eq_true] at h
   obtain ⟨h1, h2⟩ := h
-  refine ⟨?_, fun t G hG ↦ ?_⟩
+  refine ⟨?_, fun t G f hG hf ↦ ?_⟩
   · cases hc : Cf.hc
     · rw [hc, Bool.cond_false] at h1
       rw [Bool.cond_false]
@@ -143,32 +146,72 @@ theorem ctOk_of_ctB {img : MemoryImage κ} {tab : List HcEnt} {K : Mode.Cert} {C
   · cases hs : Cf.hcs.isEmpty
     · rw [hs, Bool.cond_false, List.all_eq_true] at h2
       have hp := h2 (t, G) (Trie.mem_entries hG)
-      simp only at hp
-      cases hb : (getF Cf.X.ents t).bind (fun f ↦ (Cf.hcs.lookup f).map fun q ↦ (f, q)) with
+      simp only [hf, Option.bind_some] at hp
+      cases hq : Cf.hcs.lookup f with
       | none =>
-        rw [hb] at hp
+        rw [hq] at hp
         rw [ctOf_none (hcFind_none hp)]
-        cases hg : getF Cf.X.ents t with
-        | none => rfl
-        | some f =>
-          rw [hg, Option.bind_some] at hb
-          simp only [Option.map_eq_none_iff] at hb
-          simp [hcAt, hb]
-      | some fq =>
-        obtain ⟨f, q⟩ := fq
-        rw [hb, decide_eq_true_iff] at hp
-        rw [Option.bind_eq_some_iff] at hb
-        obtain ⟨f', hf', hq⟩ := hb
-        rw [Option.map_eq_some_iff] at hq
-        obtain ⟨q', hq', hqe⟩ := hq
-        simp only [Prod.mk.injEq] at hqe
-        obtain ⟨rfl, rfl⟩ := hqe
-        simp only [ctOf, hp, Option.map_some, hf', Option.bind_some, hcAt, hq']
+        simp [hcAt, hq]
+      | some q =>
+        rw [hq, Option.map_some, decide_eq_true_iff] at hp
+        simp only [ctOf, hp, Option.map_some, hcAt, hq]
         rfl
     · rw [hs, Bool.cond_true] at h2
       rw [ctOf_none (hcFind_get h2 hG)]
-      have hn : Cf.hcs = [] := List.isEmpty_iff.mp hs
-      cases getF Cf.X.ents t <;> simp [hcAt, hn]
+      simp [hcAt, List.isEmpty_iff.mp hs]
+
+/-! ## The semantic contracts -/
+
+/-- **The contracts of the program**: the table's (`ctOf`), with, at the entry of core data of `T`, its semantic
+contract (`CFun.sm` at its own index), if any, over its mode signature in the environment `E0`. -/
+noncomputable def ctOfS (img : MemoryImage κ) (tab : List HcEnt) (E0 : Mode.Env) (T : List CFun) : Mode.Cts := fun t ↦
+  match T.find? fun C ↦ C.frame.entry == t with
+  | some C => semCt img E0 C.frame.sig (C.sm C.fn.id) (ctOf img tab t)
+  | none => ctOf img tab t
+
+/-- **Core data `Cf` of `K` among the program's core data `T`**: it is the one at its entry, of `K`'s mode signature,
+`K`'s jump table `E0`'s; and each callee its context names by entry is the function of the core data of `T` there, of
+the signature `K`'s environment holds, with the semantic contract `Cf` assumes of it. -/
+structure CtLink (E0 : Mode.Env) (T : List CFun) (K : Mode.Cert) (Cf : CFun) : Prop where
+  own : T.find? (fun C ↦ C.frame.entry == K.F.entry) = some Cf
+  fsig : Cf.frame.sig = K.F.sig
+  jt : K.E.jtLo = E0.jtLo ∧ K.E.jtHi = E0.jtHi
+  callee : ∀ t G f, K.E.sigs.get t = some G → getF Cf.X.ents t = some f →
+    ∃ C, T.find? (fun C ↦ C.frame.entry == t) = some C ∧ C.frame.sig = G ∧ C.fn.id = f ∧ C.sm f = Cf.sm f
+
+/-- A contract with a semantic contract reads only the environment's jump table bounds. -/
+theorem semCt_env {img : MemoryImage κ} {E E' : Mode.Env} (h3 : E.jtLo = E'.jtLo) (h4 : E.jtHi = E'.jtHi)
+    (G : Mode.Sig) (S : Option SemC) (base : Option Mode.Ctr) : semCt img E G S base = semCt img E' G S base := by
+  unfold semCt semCtr
+  simp only [Mode.entryAbs_congr h3 h4 G]
+
+/-- **The program's contracts are the ones core data assumes**: agreeing with the table (`ctB`), among the program's
+core data (`CtLink`). -/
+theorem ctOk_of {img : MemoryImage κ} {tab : List HcEnt} {E0 : Mode.Env} {T : List CFun} {K : Mode.Cert} {Cf : CFun}
+    (hb : ctB tab K Cf = true) (hl : CtLink E0 T K Cf) : CtOk img (ctOfS img tab E0 T) K Cf := by
+  obtain ⟨hb1, hb2⟩ := ctBase_of_ctB (img := img) hb
+  refine ⟨?_, fun t G f hG hf ↦ ?_⟩
+  · simp only [ctOfS, hl.own]
+    rw [hl.fsig, hb1, semCt_env hl.jt.1 hl.jt.2]
+  · obtain ⟨C, hC, hCs, hCf, hCm⟩ := hl.callee t G f hG hf
+    simp only [ctOfS, hC]
+    rw [hCs, hCf, hCm, hb2 t G f hG hf, semCt_env hl.jt.1 hl.jt.2]
+
+/-- **The core data at an entry**, when no two of `T` share one. -/
+theorem find_entry {T : List CFun} (hn : (T.map (·.frame.entry)).Nodup) {Cf : CFun} (hT : Cf ∈ T) :
+    T.find? (fun C ↦ C.frame.entry == Cf.frame.entry) = some Cf := by
+  induction T with
+  | nil => cases hT
+  | cons C T ih =>
+    rw [List.map_cons, List.nodup_cons] at hn
+    rw [List.find?_cons]
+    rcases List.mem_cons.mp hT with rfl | hT
+    · simp
+    · have hne : (C.frame.entry == Cf.frame.entry) = false := by
+        rw [beq_eq_false_iff_ne]
+        exact fun h ↦ hn.1 (h ▸ List.mem_map_of_mem hT)
+      rw [hne]
+      exact ih hn.2 hT
 
 end
 

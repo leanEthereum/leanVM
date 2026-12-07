@@ -6,10 +6,9 @@
 
 module
 
-public import LeanVM.Guest.B1.Main.MainGoalsF
 public import LeanVM.Guest.B1.Digest.ClaimListAt
-public import LeanVM.Guest.AcceptableChild
 public import LeanVM.Guest.Data.NameStrings
+import LeanVM.Guest.Hints
 
 /-!
 # `claim_list_digest`'s trees of honest shape

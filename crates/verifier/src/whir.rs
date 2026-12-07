@@ -1,6 +1,6 @@
 //! WHIR opening.
 
-use crate::field::{E, K, ONE, ZERO, powers};
+use crate::field::{E, K, powers};
 use crate::hash::Digest;
 use crate::layout::{MAX_STACKED_LOG, MIN_STACKED_LOG};
 use crate::multilinear::{log2_strict, multilinear_eval};
@@ -108,7 +108,7 @@ fn sample_queries(transcript: &mut Transcript, block_length: u64, count: usize) 
 
 /// The subspace polynomials' normalizers. The subspaces are spanned by powers of x, so every one lies in K.
 pub fn subspace_roots(log_n: usize) -> Vec<K> {
-    let mut roots = vec![K(1)];
+    let mut roots = vec![K::ONE];
     let mut layer: Vec<K> = (1..=log_n).map(|i| K(1 << i)).collect();
     for _ in 0..log_n {
         let root = roots[roots.len() - 1];
@@ -147,7 +147,7 @@ impl Subspace {
 
 /// `X_c(x) = prod_{i: c_i = 1} What_i(x)` for every `c < count`, from `What_i(x)` (Annex D's novel basis).
 fn novel_basis(what: &[K], count: usize) -> Vec<K> {
-    let mut basis = vec![K(1)];
+    let mut basis = vec![K::ONE];
     for &value in what {
         if basis.len() >= count {
             break;
@@ -166,7 +166,7 @@ fn novel_basis(what: &[K], count: usize) -> Vec<K> {
 /// `P(x) = sum_c p_c X_c(x)`, `p` the coefficients in the novel basis.
 fn novel_eval(coefficients: &[E], what: &[K]) -> E {
     let basis = novel_basis(what, coefficients.len());
-    E::sum(coefficients.iter().zip(basis).map(|(&p, b)| p * b))
+    coefficients.iter().zip(basis).map(|(&p, b)| p * b).sum()
 }
 
 /// The challenges of one fold round that act on the oracle: `P = G + (alpha + beta X) F`.
@@ -198,12 +198,12 @@ fn fold_row(mut values: Vec<E>, x: K, rounds: &[FoldRound]) -> E {
 fn induced_weight(message_log: usize, queries: &[u64], query_weights: &[E], point: &[E]) -> Result<E, VerifierError> {
     require(point.len() == message_log, VerifierError::InducedBasisDimensions)?;
     let subspace = Subspace::new(message_log);
-    let mut total = ZERO;
+    let mut total = E::ZERO;
     for (&weight, &query) in query_weights.iter().zip(queries) {
         let what = subspace.at(K(query));
         let mut product = weight;
         for (&challenge, &value) in point.iter().zip(&what) {
-            product *= ONE + challenge * (K(1) + value);
+            product *= E::ONE + challenge * (K::ONE + value);
         }
         total += product;
     }
@@ -229,10 +229,12 @@ struct GluedClaim {
 /// the claim carried by four scalars a round and the weight folded at `alpha`, so the alphas are the weight's
 /// point. A non-final level then commits the folded lane's low part, sends its high part, and glues its OOD claim
 /// and its queries, each opened row folded as the lanes were and corrected by the high part. The final level sends
-/// the whole folded lane, checks the queries against it, and closes with a sumcheck over the low part.
+/// the whole folded lane, checks the queries against it, and closes with a sumcheck over the low part. Level 0
+/// commits the first `lanes` of its lanes, the others zero.
 pub fn verify_whir(
     transcript: &mut Transcript,
     log_n: usize,
+    lanes: usize,
     log_inv_rate: usize,
     target: E,
     root: Digest,
@@ -265,8 +267,9 @@ pub fn verify_whir(
         let block_length = 1 << (mu + level_rate);
         // Level 0 committed the K witness, one leaf word per lane; every deeper
         // level a folded E one, two words per lane.
-        let lanes = 1 << fold_count;
-        let leaf_words = if level == 0 { lanes } else { 2 * lanes };
+        // A level-0 leaf is its row behind the zero words of the lanes the commitment leaves out.
+        let leaf_words = if level == 0 { 1 << fold_count } else { 2 << fold_count };
+        let row_words = if level == 0 { lanes } else { leaf_words };
         // The opened rows' lanes in eq_kernel order: level 0's leaf image reversed.
         let lanes_of = |row: &[K]| -> Vec<E> {
             if level == 0 {
@@ -280,11 +283,11 @@ pub fn verify_whir(
             let folded = transcript.next_scalars((1 << mu) + fold_count)?;
             transcript.grind_check(QUERY_GRINDING_BITS)?;
             let queries = sample_queries(transcript, block_length, config.queries[level])?;
-            let words = transcript.merkle(current_root, block_length, &queries, leaf_words)?;
+            let words = transcript.merkle(current_root, block_length, &queries, row_words, leaf_words)?;
             if transcript.checked() {
                 for (&query, row) in queries.iter().zip(words) {
                     let x = K(query);
-                    let value = fold_row(lanes_of(row), x, &rounds);
+                    let value = fold_row(lanes_of(&row), x, &rounds);
                     require(
                         value == novel_eval(&folded, &subspace.at(x)),
                         VerifierError::WhirFinalQuery,
@@ -316,15 +319,15 @@ pub fn verify_whir(
         let queries = sample_queries(transcript, block_length, config.queries[level])?;
         let lambda = transcript.sample();
         let query_weights = powers(lambda, queries.len());
-        let words = transcript.merkle(current_root, block_length, &queries, leaf_words)?;
+        let words = transcript.merkle(current_root, block_length, &queries, row_words, leaf_words)?;
         // Each row folds to the folded lane at its point; less the high part, `What_mu(x) sum_j p_(2^mu + j) X_j(x)`,
         // it is the low part's value there, which the column weight reads.
-        let mut batched = ZERO;
+        let mut batched = E::ZERO;
         for ((&query, row), &query_weight) in queries.iter().zip(words).zip(&query_weights) {
             let x = K(query);
             let what = subspace.at(x);
             let correction = novel_eval(&high, &what) * what[mu];
-            batched += query_weight * (fold_row(lanes_of(row), x, &rounds) + correction);
+            batched += query_weight * (fold_row(lanes_of(&row), x, &rounds) + correction);
         }
         // The OOD claim takes lambda, the query batch lambda^2 times its own powers of lambda.
         claim += lambda * ood_value;
@@ -362,7 +365,7 @@ mod tests {
 
     /// `W_i(x) = prod_(u in span(1, x, ..., x^(i-1))) (x + u)`, straight from the definition.
     fn vanishing(i: usize, x: K) -> K {
-        (0..1u64 << i).fold(K(1), |acc, u| acc * (x + K(u)))
+        (0..1u64 << i).fold(K::ONE, |acc, u| acc * (x + K(u)))
     }
 
     fn reference_what(i: usize, x: K) -> K {
@@ -375,10 +378,10 @@ mod tests {
         let a: Vec<K> = (0..roots.len() - 1)
             .map(|i| roots[i + 1] * roots[i].square().inv())
             .collect();
-        let mut out = vec![ZERO; coefficients.len() + 1];
+        let mut out = vec![E::ZERO; coefficients.len() + 1];
         for (c, &h) in coefficients.iter().enumerate() {
             let t = c.trailing_ones() as usize;
-            let mut product = K(1);
+            let mut product = K::ONE;
             for (j, &a_j) in a.iter().enumerate().take(t) {
                 out[c & !((1 << j) - 1)] += h * product;
                 product = product * a_j;
@@ -390,7 +393,7 @@ mod tests {
 
     fn padded_sum(left: &[E], right: &[E]) -> Vec<E> {
         (0..left.len().max(right.len()))
-            .map(|i| *left.get(i).unwrap_or(&ZERO) + *right.get(i).unwrap_or(&ZERO))
+            .map(|i| *left.get(i).unwrap_or(&E::ZERO) + *right.get(i).unwrap_or(&E::ZERO))
             .collect()
     }
 
@@ -406,11 +409,15 @@ mod tests {
             for (i, &value) in what.iter().enumerate() {
                 assert_eq!(value, reference_what(i, x), "What_{i}({x:?})");
             }
-            let expected = E::sum(coefficients.iter().enumerate().map(|(c, &p)| {
-                (0..=mu)
-                    .filter(|i| c >> i & 1 == 1)
-                    .fold(p, |acc, i| acc * reference_what(i, x))
-            }));
+            let expected = coefficients
+                .iter()
+                .enumerate()
+                .map(|(c, &p)| {
+                    (0..=mu)
+                        .filter(|i| c >> i & 1 == 1)
+                        .fold(p, |acc, i| acc * reference_what(i, x))
+                })
+                .sum();
             assert_eq!(novel_eval(&coefficients, &what), expected);
         }
     }

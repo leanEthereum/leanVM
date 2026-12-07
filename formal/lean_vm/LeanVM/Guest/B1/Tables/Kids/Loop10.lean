@@ -11,8 +11,10 @@ public import LeanVM.Guest.B1.Tables.Kids.Loop9
 public import LeanVM.Guest.B1.Tables.Vt.Loop10
 public import LeanVM.Guest.Data.NameStrings
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«verify_tables_loop0»
+import LeanVM.Guest.Data.ValNames.verify_tables_loop0
 import LeanVM.Guest.StmtsAppend
+import LeanVM.Guest.Value.FieldBits
+import Mathlib.Logic.Equiv.PartialEquiv
 
 /-!
 # `verify_tables_loop0`, loading from a region

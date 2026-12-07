@@ -23,7 +23,7 @@ use primitives::field::lanes::transpose_bits;
 use primitives::field::{Acc8, F64, F64x8, F128, F128x8};
 
 use super::StackClaim;
-use crate::ring_switch::{DEGREE_E, RingFold, RingWeight, transpose_s_hat};
+use crate::ring_switch::{DEGREE_E, RingWeight, transpose_s_hat};
 
 /// Bits of a block's low part: a block is the 64 bit rows a ring claim folds at once.
 pub(crate) const LOW_VARS: usize = 6;
@@ -85,13 +85,12 @@ struct Pattern {
 
 /// A ring claim's block structure and where its terms sit.
 struct Ring {
+    /// `e_lo(x_lo)` over a block.
+    e_lo: [F128; BLOCK],
     /// Folds a block's 64 bit slices against `e_lo`.
     fold: BitFold,
     /// `e_hi(h)` for every block.
     e_hi: Vec<F128>,
-    point: Vec<F128>,
-    /// Where `e` starts inside a lane block.
-    x_offset: usize,
     /// The first of its 128 terms.
     first: usize,
 }
@@ -162,19 +161,13 @@ impl Terms {
     }
 
     /// The weight over one lane block after level 0's rounds, from the last row `a` of the table:
-    /// `W[h * 2^6 + x] = sum_claims a[c] * gamma_c(h) * pi_c(x) + sum_rings Phi'(e(x))`, where `Phi'` weighs the ring's
-    /// coordinates by its 128 terms of `a`.
+    /// `W[h * 2^6 + x_lo] = sum_claims a[c] * gamma_c(h) * pi_c(x_lo) + sum_rings Phi'(e_lo(x_lo) * e_hi(h))`, where
+    /// `Phi'` weighs the ring's coordinates by its 128 terms of `a`.
     pub(crate) fn lift(&self, a: &[F128]) -> Vec<F128> {
         let rings: Vec<_> = self
             .rings
             .iter()
-            .map(|ring| {
-                let vars = ring.point.len().min(self.lane_vars);
-                let phi = *a[ring.first..]
-                    .first_chunk()
-                    .expect("a ring claim has one term per coordinate");
-                (RingFold::new(phi, &ring.point[..vars]), ring.x_offset, 1usize << vars)
-            })
+            .map(|ring| (ring, BitFold::new(&a[ring.first..][..DEGREE_E])))
             .collect();
         let mut w = parallel::filled(1 << self.lane_vars, F128::ZERO);
         parallel::chunks_mut(&mut w, BLOCK, |h, out| {
@@ -192,10 +185,12 @@ impl Terms {
                     }
                 }
             }
-            for (fold, offset, len) in &rings {
-                let (lo, hi) = ((h * BLOCK).max(*offset), ((h + 1) * BLOCK).min(offset + len));
-                if lo < hi {
-                    fold.add_chunk(lo - offset, &mut out[lo - h * BLOCK..hi - h * BLOCK]);
+            for (ring, phi) in &rings {
+                let e_hi = ring.e_hi[h];
+                if e_hi != F128::ZERO {
+                    for (o, &e_lo) in out.iter_mut().zip(&ring.e_lo) {
+                        *o += phi.fold_row(&u128::from(e_lo * e_hi).to_le_bytes());
+                    }
                 }
             }
         });
@@ -303,7 +298,7 @@ impl<'a> Projection<'a> {
 /// `2^(log_n - lane_vars)` lanes.
 ///
 /// `lane_vars` must be at least [`LOW_VARS`], and every claim must lie inside `2^log_n` words. The ring claims lie at
-/// `ring_offset`.
+/// `ring_offset`, a multiple of `2^vars` for a ring claim's point of `vars` variables.
 pub(super) fn initial_basis(
     log_n: usize,
     lane_vars: usize,
@@ -314,6 +309,12 @@ pub(super) fn initial_basis(
 ) -> (Terms, Vec<F128>) {
     assert_eq!(claims.len(), lambdas.len());
     assert!(lane_vars >= LOW_VARS, "a lane block holds at least one block");
+    assert!(
+        rings
+            .iter()
+            .all(|ring| ring_offset.is_multiple_of(1 << ring.point.len())),
+        "a ring claim is aligned"
+    );
     let factors: Vec<Vec<Factor>> = claims
         .iter()
         .map(|StackClaim { offset, low_point }| point_factors(low_point, *offset, log_n))
@@ -353,11 +354,11 @@ pub(super) fn initial_basis(
     let mut ring_lanes = Vec::new();
     for (i, weight) in rings.iter().enumerate() {
         let factors = point_factors(&weight.point, ring_offset, log_n);
+        let e_lo: [F128; BLOCK] = table(&factors[..LOW_VARS]).try_into().expect("a block");
         terms.rings.push(Ring {
-            fold: BitFold::new(&table(&factors[..LOW_VARS])),
+            e_lo,
+            fold: BitFold::new(&e_lo),
             e_hi: table(&factors[LOW_VARS..lane_vars]),
-            point: weight.point.clone(),
-            x_offset: ring_offset & ((1 << lane_vars) - 1),
             first: claims.len() + DEGREE_E * i,
         });
         ring_lanes.push(table(&factors[lane_vars..]));

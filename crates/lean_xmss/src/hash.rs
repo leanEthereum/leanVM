@@ -7,10 +7,10 @@
 //! leaves out the chain index, which follows the value instead (`wots::chain`), so a
 //! key's chains share their step addresses.
 //!
-//! The two layers share one public parameter, so the address separates them: the
-//! top layer sets [`TOP`] in `hi`. A bottom address's `lo` is the leaf index, or a
-//! node's index `leaf_index >> level`, which also separates the bottom trees; a top
-//! address's is the top tree's own.
+//! An address's `lo` is the leaf index, or a node's index `leaf_index >> level`, its
+//! level then in `hi`.
+
+use core::ops::RangeInclusive;
 
 use keccak256::Hasher;
 
@@ -31,16 +31,10 @@ pub const TWEAK_CHAIN: u8 = 1;
 pub const TWEAK_LEAF: u8 = 2;
 pub const TWEAK_NODE: u8 = 3;
 pub(crate) const TWEAK_PARAMETER: u8 = 5;
+/// A pruned key's surrogate nodes: the specification's key, over every leaf, has none.
+pub(crate) const TWEAK_SURROGATE: u8 = 6;
 pub(crate) const TWEAK_RANDOMIZER: u8 = 7;
 pub const TWEAK_MSG: u8 = 12;
-
-/// The top layer's flag in `hi`.
-pub const TOP: u32 = 1 << 23;
-
-/// `hi` for `field` on layer `layer` (0 the bottom, 1 the top).
-pub fn layer_hi(layer: usize, field: u32) -> u32 {
-    field | (layer as u32 * TOP)
-}
 
 /// The address of a hash call: its type, a chain step, and two fields, `hi < 2^24`
 /// and `lo`.
@@ -149,7 +143,14 @@ pub fn scheme_seed(seed: &SecretKey) -> SchemeSeed {
     SchemeSeed(Hasher::new().update(SEED_TAG).update(seed).finalize())
 }
 
-/// The public parameter, derived from the scheme's seed under `P = 0`.
-pub fn public_param(seed: &SchemeSeed) -> PublicParam {
-    th(&[0; PUBLIC_PARAM_LEN], &tweak(TWEAK_PARAMETER, 0, 0), seed.as_bytes())
+/// The public parameter of the key of `seed` over `leaves`, `Th(0, A, S | LE_32(first) | LE_32(last))`:
+/// keys of one seed over different ranges share no input of `Th`, unless their public parameters collide.
+pub fn public_param(seed: &SchemeSeed, leaves: &RangeInclusive<LeafIndex>) -> PublicParam {
+    keccak256::truncate(
+        hasher(&[0; PUBLIC_PARAM_LEN], &tweak(TWEAK_PARAMETER, 0, 0))
+            .update(seed.as_bytes())
+            .update(&leaves.start().to_le_bytes())
+            .update(&leaves.end().to_le_bytes())
+            .finalize(),
+    )
 }

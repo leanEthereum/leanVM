@@ -1,6 +1,8 @@
 module
 
 public import Statement.Prover.KeccakTables
+public import Statement.Prover.Columns
+public import Statement.Prover.Script
 
 /-!
 # The Keccak prover: a layer
@@ -23,22 +25,6 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.Verifier LeanVM.Protocol
 def inStateOf (col : ℕ → K) (h m x : ℕ) : KeccakState :=
   Vector.ofFn fun l : Fin 25 ↦ K.lane (col (x + 2 ^ h * (25 * m + l)))
 
-/-- `e` rounds of `keccakF1600` from round `start`. -/
-def roundsOf (start e : ℕ) (a : KeccakState) : KeccakState :=
-  ((keccakRC.drop start).take e).foldl Keccak.round a
-
-/-- The linear map of a round on lanes: θ, then ρ and π. -/
-def linearOf (a : KeccakState) : KeccakState :=
-  let c : Vector UInt64 5 := Vector.ofFn fun x ↦
-    Keccak.lane a x ^^^ Keccak.lane a (x + 5) ^^^ Keccak.lane a (x + 10) ^^^
-      Keccak.lane a (x + 15) ^^^ Keccak.lane a (x + 20)
-  let t : KeccakState := Vector.ofFn fun i ↦
-    Keccak.lane a i ^^^ c.toArray.getD ((i.val + 4) % 5) 0 ^^^
-      Keccak.rot (c.toArray.getD ((i.val + 1) % 5) 0) 1
-  (List.range 25).foldl
-    (fun b i ↦ b.setIfInBounds (keccakPi i) (Keccak.rot (Keccak.lane t i) (keccakRho.getD i 0)))
-    (Vector.replicate 25 0)
-
 /-- Bit `j = z + 64ℓ` of a state: bit `z` of lane `ℓ`. -/
 def bitOf (a : KeccakState) (j : ℕ) : Bool := (Keccak.lane a (j / 64)).toBitVec.getLsbD (j % 64)
 
@@ -47,7 +33,7 @@ into the segment: per position `j`, the sixteen instances' bits as a mask. -/
 def packMasks (col : ℕ → K) (P e z : ℕ) : Array ℕ :=
   let m := z / 2 ^ P
   let ls : Array KeccakState := Array.ofFn (n := 16) fun i ↦
-    linearOf (roundsOf (12 * m) e (inStateOf col (P + 4) m (i.val + 16 * (z % 2 ^ P))))
+    Keccak.linear (roundsOf (12 * m) e (inStateOf col (P + 4) m (i.val + 16 * (z % 2 ^ P))))
   Array.ofFn (n := 1600) fun j ↦ packBits (fun i ↦ bitOf (ls.getD i default) j.val) 16
 
 /-- The masks of every pack. -/
@@ -131,10 +117,11 @@ def packStart (masks : Array (Array ℕ)) (mu point : List E) : PackState :=
   let hi := byteSums fun t ↦ μ.getD (8 + t) 0
   ⟨shatAt lo hi masks, point⟩
 
-/-- The coefficients of `x ↦ w·(κ·S_0(x) + (κ + S_1(x))·S_2(x))`, `S_k(x) = l_k + x·d_k`. -/
-def chiCoeffs (κ w l0 d0 l1 d1 l2 d2 : E) : List E :=
+/-- The coefficients of `x ↦ κ·S_0(x) + (κ + S_1(x))·S_2(x)`, `S_k(x) = l_k + x·d_k`: χ's
+product on lines. -/
+def chiCoeffs (κ l0 d0 l1 d1 l2 d2 : E) : List E :=
   let k1 := κ + l1
-  [w * (κ * l0 + k1 * l2), w * (κ * d0 + d1 * l2 + k1 * d2), w * (d1 * d2)]
+  [κ * l0 + k1 * l2, κ * d0 + d1 * l2 + k1 * d2, d1 * d2]
 
 /-- **A pack round's polynomial**: `Σ_z eq(rest, z) Σ_j w_j·χ` at the next coordinate
 `x`, each pack row affine in `x` between the rows `2z` and `2z + 1`. -/
@@ -143,8 +130,8 @@ def packRound (κ : E) (w : Array E) (st : PackState) : List E :=
   sumCoeffs 3 (2 ^ (st.rest.length - 1)) fun z ↦
     let lo : Array E := Array.ofFn (n := 1600) fun j ↦ st.get (2 * z) j.val
     let d : Array E := Array.ofFn (n := 1600) fun j ↦ lo.getD j.val 0 + st.get (2 * z + 1) j.val
-    scaleCoeffs (eq.getD z 0) <| sumCoeffs 3 1600 fun j ↦
-      chiCoeffs κ (w.getD j 0) (lo.getD j 0) (d.getD j 0) (lo.getD (keccakAlong j 1) 0)
+    scaleCoeffs (eq.getD z 0) <| sumCoeffs 3 1600 fun j ↦ scaleCoeffs (w.getD j 0) <|
+      chiCoeffs κ (lo.getD j 0) (d.getD j 0) (lo.getD (keccakAlong j 1) 0)
         (d.getD (keccakAlong j 1) 0) (lo.getD (keccakAlong j 2) 0) (d.getD (keccakAlong j 2) 0)
 
 /-- **A pack round's fold** at the challenge `c`: the rows `2z, 2z + 1` become row `z`. -/
@@ -172,21 +159,12 @@ def posStart (row : ℕ → E) (w : Array E) : PosState :=
     Array.ofFn (n := 2048) fun u ↦ if u.val < 1600 then row (keccakAlong u.val 2) else 0,
     Array.ofFn (n := 2048) fun u ↦ if u.val < 1600 then w.getD u.val 0 else 0⟩
 
-/-- The coefficients of `x ↦ W(x)·(κ·T_0(x) + (κ + T_1(x))·T_2(x))`, `W(x) = wl + x·wd`,
-`T_k(x) = l_k + x·d_k`. -/
-def posCoeffs (κ wl wd l0 d0 l1 d1 l2 d2 : E) : List E :=
-  let k1 := κ + l1
-  let q0 := κ * l0 + k1 * l2
-  let q1 := κ * d0 + d1 * l2 + k1 * d2
-  let q2 := d1 * d2
-  [wl * q0, wl * q1 + wd * q0, wl * q2 + wd * q1, wd * q2]
-
 /-- **A position round's polynomial**: `Σ_u W·(κ·T_0 + (κ + T_1)·T_2)` at the next
-coordinate. -/
+coordinate, each table a line between its entries `2u` and `2u + 1`. -/
 def posRound (κ : E) (st : PosState) : List E :=
   sumCoeffs 4 (st.t0.size / 2) fun u ↦
-    posCoeffs κ (st.wt.getD (2 * u) 0) (st.wt.getD (2 * u) 0 + st.wt.getD (2 * u + 1) 0)
-      (st.t0.getD (2 * u) 0) (st.t0.getD (2 * u) 0 + st.t0.getD (2 * u + 1) 0)
+    mulLine (st.wt.getD (2 * u) 0) (st.wt.getD (2 * u) 0 + st.wt.getD (2 * u + 1) 0) <|
+      chiCoeffs κ (st.t0.getD (2 * u) 0) (st.t0.getD (2 * u) 0 + st.t0.getD (2 * u + 1) 0)
       (st.t1.getD (2 * u) 0) (st.t1.getD (2 * u) 0 + st.t1.getD (2 * u + 1) 0)
       (st.t2.getD (2 * u) 0) (st.t2.getD (2 * u) 0 + st.t2.getD (2 * u + 1) 0)
 

@@ -41,7 +41,7 @@ theorem costRun_withReveals_query_bind {α : Type} (input : CostSpec.Domain)
 /-- Support of a bind splits into the supports of its two phases. -/
 theorem costRun_withReveals_bind {α β : Type} (x : OracleComp CostSpec α)
     (k : α → OracleComp CostSpec β) (result : RunResult β)
-    (hresult : result ∈ support (costRun f table (withReveals (x >>= k)))) :
+    (hresult : result ∈ support (costRun f table (withReveals (x >>= k : OracleComp CostSpec β)))) :
     ∃ first ∈ support (costRun f table (withReveals x)),
       ∃ second ∈ support (costRun f table (withReveals (k first.1.1))),
         result = ((second.1.1, first.1.2 ++ second.1.2), first.2 ++ second.2) := by
@@ -61,7 +61,7 @@ theorem costRun_withReveals_bind {α β : Type} (x : OracleComp CostSpec α)
       · simp only [List.append_assoc]
 
 theorem costRun_withReveals_map {α β : Type} (g : α → β) (x : OracleComp CostSpec α)
-    (result : RunResult β) (hresult : result ∈ support (costRun f table (withReveals (g <$> x)))) :
+    (result : RunResult β) (hresult : result ∈ support (costRun f table (withReveals (g <$> x : OracleComp CostSpec β)))) :
     ∃ inner ∈ support (costRun f table (withReveals x)),
       result = ((g inner.1.1, inner.1.2), inner.2) := by
   rw [map_eq_bind_pure_comp] at hresult
@@ -236,7 +236,8 @@ theorem costRun_withReveals_bind_pure_det {α β : Type} (x : OracleComp CostSpe
     (L : List HiddenGraph.Coordinate)
     (h : ∀ r, r ∈ support (costRun f table (withReveals x)) → r = ((v, L), []))
     (result : RunResult β)
-    (hresult : result ∈ support (costRun f table (withReveals (x >>= fun a => pure (g a))))) :
+    (hresult : result ∈ support (costRun f table
+      (withReveals (x >>= fun a => pure (g a) : OracleComp CostSpec β)))) :
     result = ((g v, L), []) := by
   obtain ⟨first, hfirst, second, hsecond, rfl⟩ := costRun_withReveals_bind f table _ _ result hresult
   rw [h first hfirst] at hsecond ⊢

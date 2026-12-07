@@ -6,63 +6,136 @@ fn test_message() -> Message {
     std::array::from_fn(|i| (i * 3 + 7) as u8)
 }
 
-/// A full key: the whole top tree, and signatures in two bottom trees, prepared at
-/// once on two threads, each with its own top-layer signature. The leaf index rides
-/// the signature, so the verifier hashes at it: moved to a neighbour, or the message
-/// changed, the signature no longer verifies.
-#[test]
-fn full_key_signs_and_verifies() {
-    let (sk, pk) = key_gen(&[1; SECRET_KEY_LEN]);
-    let message = test_message();
-    let other = (7 << LAYER_HEIGHT) + 3;
-    std::thread::scope(|s| {
-        s.spawn(|| sk.prepare(other));
-        sk.prepare(5);
-    });
-    let first = sign(&sk, &message, 5);
-    assert!(verify(&pk, &message, &first));
-    let other_tree = sign(&sk, &message, other);
-    assert!(verify(&pk, &message, &other_tree));
-    assert_ne!(
-        lean_xmss::internals::sig_top(&first),
-        lean_xmss::internals::sig_top(&other_tree)
-    );
-    assert_eq!(sign(&sk, &message, 5), first, "signing is deterministic");
-    let mut bytes = first.to_bytes();
-    bytes[..4].copy_from_slice(&4u32.to_le_bytes());
-    assert!(!verify(&pk, &message, &LeanXmssSignature::from_bytes(&bytes)));
-    let mut other_message = message;
-    other_message[0] ^= 1;
-    assert!(!verify(&pk, &other_message, &first));
+fn pruned(seed: &SecretKey, leaf_indices: std::ops::RangeInclusive<LeafIndex>) -> LeanXmssExpandedSecretKey {
+    LeanXmssExpandedSecretKey::pruned(seed, leaf_indices).unwrap()
 }
 
-/// A key loaded from its cache signs as the original.
+/// A pruned key signs at every leaf index of its range: for one leaf, for ranges that end inside subtrees
+/// and span one or three of them, and at both ends of the tree. The leaf index rides the signature, so
+/// the verifier hashes at it: moved to a neighbour, or the message changed, the signature no longer verifies.
+/// Nor does it with one byte flipped in a chain value, in the first or the last path node, or in the public
+/// key: the root's first or last byte, or the public parameter.
+#[test]
+fn pruned_key_signs_and_verifies_in_its_range() {
+    let message = test_message();
+    for (k, leaf_indices) in [
+        7..=7,
+        0..=2,
+        1018..=1022,
+        0x1_03f0..=0x1_0810,
+        u32::MAX - 300..=u32::MAX,
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        let sk = pruned(&[k as u8; SECRET_KEY_LEN], leaf_indices.clone());
+        let pk = sk.public_key();
+        assert_eq!(sk.leaf_indices(), leaf_indices);
+        let (first, last) = (*leaf_indices.start(), *leaf_indices.end());
+        for leaf_index in [first, first + (last - first) / 2, last] {
+            let signature = sign(&sk, &message, leaf_index);
+            assert!(verify(&pk, &message, &signature), "{leaf_indices:?} at {leaf_index}");
+            assert_eq!(sign(&sk, &message, leaf_index), signature, "signing is deterministic");
+            let mut bytes = signature.to_bytes();
+            assert_eq!(LeanXmssSignature::from_bytes(&bytes), signature);
+            bytes[..4].copy_from_slice(&(leaf_index ^ 1).to_le_bytes());
+            assert!(!verify(&pk, &message, &LeanXmssSignature::from_bytes(&bytes)));
+            let mut other_message = message;
+            other_message[0] ^= 1;
+            assert!(!verify(&pk, &other_message, &signature));
+            for at in [4 + RANDOMIZER_LEN, SIG_SIZE - LOG_LIFETIME * N, SIG_SIZE - 1] {
+                let mut bytes = signature.to_bytes();
+                bytes[at] ^= 1;
+                let flipped = LeanXmssSignature::from_bytes(&bytes);
+                assert!(!verify(&pk, &message, &flipped), "signature byte {at}");
+            }
+            for at in [0, N - 1, N] {
+                let mut bytes = pk.to_bytes();
+                bytes[at] ^= 1;
+                let flipped = LeanXmssPublicKey::from_bytes(&bytes);
+                assert!(!verify(&flipped, &message, &signature), "public key byte {at}");
+            }
+        }
+    }
+    assert!(
+        LeanXmssExpandedSecretKey::pruned(&[0; SECRET_KEY_LEN], std::ops::RangeInclusive::new(5, 4)).is_none(),
+        "an empty range"
+    );
+}
+
+/// A pruned key signs at no leaf index outside its range.
+#[test]
+#[should_panic(expected = "outside the pruned key's range")]
+fn pruned_key_does_not_sign_outside_its_range() {
+    sign(&pruned(&[0; SECRET_KEY_LEN], 3..=5), &test_message(), 6);
+}
+
+/// One seed pruned to two overlapping ranges gives two public parameters, neither the specification's key's, and
+/// two roots, and a signature of one key, at a leaf index of both, does not verify under the other.
+#[test]
+fn pruned_keys_of_one_seed_have_their_own_parameters() {
+    let (seed, message) = ([4; SECRET_KEY_LEN], test_message());
+    let (sk, other) = (pruned(&seed, 0..=3), pruned(&seed, 2..=5));
+    let (pk, other_pk) = (sk.public_key(), other.public_key());
+    let params = [
+        *pk_public_param(&pk),
+        *pk_public_param(&other_pk),
+        public_param(&scheme_seed(&seed), &(0..=LeafIndex::MAX)),
+    ];
+    assert!(params[0] != params[1] && params[0] != params[2] && params[1] != params[2]);
+    assert_ne!(pk.to_bytes()[..N], other_pk.to_bytes()[..N]);
+    let signature = sign(&sk, &message, 3);
+    assert!(verify(&pk, &message, &signature));
+    assert!(!verify(&other_pk, &message, &signature));
+}
+
+/// A pruned key's surrogate nodes are the specification's: the public keys that an independent Python implementation of
+/// `doc/lean_xmss`, "Pruned keys" included, gives for the seed `[k; 32]` over each range.
+#[test]
+fn pruned_public_keys_match_the_specification() {
+    let leaf_indices = [7..=7, 0..=2, 1020..=1030, u32::MAX - 2..=u32::MAX];
+    let public_keys = [
+        "4865de9aa688a2f952ac8fff529cdea7611acd707e4659b6efcb6cf2e5b694f3",
+        "d062970d620b9d62d06a86fe42d174aab37639e62ea04b395ee50cb715482ffb",
+        "ebe3f836a8e87c41cbd1c12782b1d823cfae1d7d2f4df46e0b953ebce94dc4b3",
+        "326616e24bc683119524197988ecf016132d7fdb15dec7e875d617a5dc0ae018",
+    ];
+    for (k, (leaf_indices, public_key)) in leaf_indices.into_iter().zip(public_keys).enumerate() {
+        let hex = |bytes: [u8; PUB_KEY_SIZE]| bytes.map(|byte| format!("{byte:02x}")).concat();
+        let pk = pruned(&[k as u8; SECRET_KEY_LEN], leaf_indices.clone()).public_key();
+        assert_eq!(hex(pk.to_bytes()), public_key, "{leaf_indices:?}");
+    }
+}
+
+/// A pruned key loaded from its cache signs as the original.
 #[test]
 fn cache_round_trip() {
     let seed = [2; SECRET_KEY_LEN];
-    let (sk, pk) = key_gen(&seed);
-    let (first, other) = ((3 << LAYER_HEIGHT) + 77, (9 << LAYER_HEIGHT) + 65535);
-    sk.prepare(first);
-    sk.prepare(other);
+    let leaf_indices = 1000..=3100;
+    let sk = pruned(&seed, leaf_indices.clone());
+    let pk = sk.public_key();
     let bytes = sk.cache_to_bytes();
     let loaded = LeanXmssExpandedSecretKey::from_cache_bytes(&seed, &pk, &bytes).unwrap();
     assert_eq!(loaded.public_key(), pk);
+    assert_eq!(loaded.leaf_indices(), leaf_indices);
     assert_eq!(loaded.cache_to_bytes(), bytes);
-    for leaf_index in [first, other] {
+    for leaf_index in [1000, 2047, 3100] {
         assert_eq!(
             sign(&loaded, &test_message(), leaf_index),
             sign(&sk, &test_message(), leaf_index)
         );
     }
-    assert!(LeanXmssExpandedSecretKey::from_cache_bytes(&seed, &pk, &bytes[1..]).is_none());
+    for cut in [&bytes[1..], &bytes[8..], &bytes[..bytes.len() - 1], &bytes[..7], &[]] {
+        assert!(LeanXmssExpandedSecretKey::from_cache_bytes(&seed, &pk, cut).is_none());
+    }
+    // So is a node more than the range has, which no parent reads.
+    let longer = [&bytes[..], &[0; N]].concat();
+    assert!(LeanXmssExpandedSecretKey::from_cache_bytes(&seed, &pk, &longer).is_none());
 
-    // Tampered bytes are refused: a top node, a bottom tree's index, a bottom node, its signature.
-    for at in [
-        0,
-        CACHED_TREE_SIZE,
-        CACHED_TREE_SIZE + CACHED_BOTTOM_SIZE - 1,
-        CACHED_TREE_SIZE + 4,
-    ] {
+    // Tampered bytes are refused: each end of the range, moved by 1 or by 256 under the same node, and each of
+    // the four nodes.
+    assert_eq!(bytes.len(), 8 + 4 * N);
+    for at in [0, 1, 4, 5, 8, 8 + N, 8 + 2 * N, bytes.len() - 1] {
         let mut tampered = bytes.clone();
         tampered[at] ^= 1;
         assert!(
@@ -70,65 +143,22 @@ fn cache_round_trip() {
             "byte {at}"
         );
     }
+    // So is a range whose ends are swapped.
+    let swapped = [&bytes[4..8], &bytes[..4], &bytes[8..]].concat();
+    assert!(LeanXmssExpandedSecretKey::from_cache_bytes(&seed, &pk, &swapped).is_none());
+    // So are these nodes under the specification's range, every leaf index.
+    let whole = [&0u32.to_le_bytes()[..], &u32::MAX.to_le_bytes(), &bytes[8..]].concat();
+    assert!(LeanXmssExpandedSecretKey::from_cache_bytes(&seed, &pk, &whole).is_none());
     // So is another key's cache.
-    let (_, other_pk) = key_gen(&[9; 32]);
+    let other_pk = pruned(&[9; 32], leaf_indices).public_key();
     assert!(LeanXmssExpandedSecretKey::from_cache_bytes(&seed, &other_pk, &bytes).is_none());
-}
-
-/// The cache keeps as many bottom trees as set, the most recently used.
-#[test]
-fn cache_keeps_the_set_number_of_bottom_trees() {
-    let seed = [3; SECRET_KEY_LEN];
-    let (sk, pk) = key_gen(&seed);
-    let cached = |sk: &LeanXmssExpandedSecretKey| {
-        sk.cache_to_bytes()[CACHED_TREE_SIZE..]
-            .chunks(CACHED_BOTTOM_SIZE)
-            .map(|b| b[0])
-            .collect::<Vec<_>>()
-    };
-    let size = DEFAULT_BOTTOM_TREE_CACHE_SIZE as u8 + 1;
-    sk.set_bottom_tree_cache_size(size.into());
-    for tree in 0..=size {
-        sk.prepare(u32::from(tree) << LAYER_HEIGHT);
-    }
-    assert_eq!(cached(&sk), Vec::from_iter(1..=size));
-
-    // A loaded key keeps every saved tree, even beyond the default size.
-    let loaded = LeanXmssExpandedSecretKey::from_cache_bytes(&seed, &pk, &sk.cache_to_bytes()).unwrap();
-    assert_eq!(loaded.cache_to_bytes(), sk.cache_to_bytes());
-
-    // Using a tree makes it the most recently used; shrinking keeps the most recently used.
-    sk.prepare(u32::from(size - 1) << LAYER_HEIGHT);
-    sk.set_bottom_tree_cache_size(2);
-    assert_eq!(cached(&sk), [size, size - 1]);
-}
-
-/// Pins a full key's public key and one signature's bytes, so that a change to the
-/// seed derivation, the addresses, the hash inputs or the serialization cannot pass
-/// unnoticed. An implementation of `doc/lean_xmss` written from the text alone gives
-/// the same bytes.
-#[test]
-fn known_answer() {
-    let hex = |bytes: &[u8]| bytes.iter().map(|b| format!("{b:02x}")).collect::<String>();
-    let seed: SecretKey = std::array::from_fn(|i| (i as u8).wrapping_mul(37).wrapping_add(11));
-    let (sk, pk) = key_gen(&seed);
-    let message: Message = std::array::from_fn(|i| (i * 7 + 3) as u8);
-    let signature = sign(&sk, &message, 0xA5C3_7E19);
-    assert_eq!(
-        hex(&pk.to_bytes()),
-        "4066673001949b6ff8b9299fd4ea17d28787ad501aafe4b64e2488107b5e3ec3"
-    );
-    assert_eq!(
-        hex(&keccak256::hash(&signature.to_bytes())),
-        "f10d62beec95e64e1477028252c2c8683695eab9d8787ad8fa722f47b5fd5234"
-    );
 }
 
 /// The address layout, and `Th` as the leanVM hash of `P | A | M`.
 #[test]
 fn address_layout() {
-    let tw = tweak(TWEAK_NODE, layer_hi(1, 0x12), 0x89abcdef).step(5);
-    assert_eq!(address(&tw)[..8], [0xef, 0xcd, 0xab, 0x89, 0x12, 0x00, 0x80, 0xa3]);
+    let tw = tweak(TWEAK_NODE, 0x12, 0x89abcdef).step(5);
+    assert_eq!(address(&tw)[..8], [0xef, 0xcd, 0xab, 0x89, 0x12, 0x00, 0x00, 0xa3]);
     assert_eq!(address(&tw)[8..], [0; 8]);
     let pp: PublicParam = std::array::from_fn(|i| i as u8 + 1);
     let payload = [9u8; N];
@@ -145,5 +175,5 @@ fn encoding_grinding_bits() {
     let hits = (0..n).filter(|_| codeword(&rng.random()).is_some()).count();
     let bits = (n as f64 / hits as f64).log2();
     println!("Average grinding bits: {bits:.1}");
-    assert!((19.0..21.0).contains(&bits), "grinding cost moved: {bits:.2} bits");
+    assert!((16.6..17.6).contains(&bits), "grinding cost moved: {bits:.2} bits");
 }

@@ -6,8 +6,147 @@
 
 module
 
-public import LeanVM.Guest.B1.Whir.CHonMem
-public import LeanVM.Guest.B1.Whir.LastRun
+public import LeanVM.Guest.B1.Whir.CHonBuf
+public import LeanVM.Guest.B1.Whir.CHonStatic
+public import LeanVM.Guest.B1.Place.OsProtoSpec
+import Mathlib.Data.List.GetD
+
+/-!
+## Reading the honest buffers back from a memory holding them.
+-/
+
+/-!
+# The honest buffers, read back
+
+On a memory holding the honest buffers at the base `b` (`OsMemA rd c b h.own`): `OsHD.load`, a
+word of buffer `j` (`ownW j`) within its size; `OsHD.reads`, the whole of it when it fits. The
+buffers' sizes (`HonStatic`) and words (`ownW_*`) at the indices the body reads: the head's
+eleven, each non-final level's message (`11 + l`), the final lane (`11 + y`) and the finish's
+seven (`12 + y + k`).
+-/
+
+namespace LeanVM.Guest.B1.Whir
+
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest LeanVM.Guest.B1
+open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
+
+@[expose] public section
+
+namespace OsHD
+
+variable (h : OsHD) {rd : Reader} {b : ℕ}
+
+/-- **A word of buffer `j`**, within its size. -/
+theorem load (hm : OsMemA rd h.c b h.own) {j e : ℕ} (hj : j < (osSizesL h.c).length)
+    (hne : j ≠ osIxQposA) (he : e < (osSizesL h.c).getD j 0) :
+    LoadHolds rd (osPtrA h.c b j) e ((h.ownW j).getD e 0) := by
+  have hr : ReadsAt rd (osPtrA h.c b j) (h.own.getD j []) := fun k hk ↦ by
+    have := hm j hj k hk fun hc ↦ hne hc.1
+    rwa [osOwnA, List.getD_eq_getElem _ _ hk] at this
+  rw [h.own_getD hj] at hr
+  have := readsAt_getD' hr (by simp only [ownAt, fitTo_length]; exact he)
+  rwa [ownAt, fitTo_getD he] at this
+
+/-- **Buffer `j`'s words**, when they fit its size. -/
+theorem reads (hm : OsMemA rd h.c b h.own) {j : ℕ} (hj : j < (osSizesL h.c).length)
+    (hne : j ≠ osIxQposA) (hl : (h.ownW j).length ≤ (osSizesL h.c).getD j 0) :
+    ReadsAt rd (osPtrA h.c b j) (h.ownW j) := fun e he ↦ by
+  have := h.load hm hj hne (e := e) (by omega)
+  rwa [List.getD_eq_getElem _ _ he] at this
+
+/-! ## The buffers' words at their indices -/
+
+theorem ownW_fmsg : h.ownW 0 = h.fmsgC := by simp [ownW]
+theorem ownW_roots : h.ownW 1 = h.rootsC := by simp [ownW]
+theorem ownW_fch : h.ownW 2 = h.fchC := by simp [ownW]
+theorem ownW_coefs : h.ownW 3 = h.coefsC := by simp [ownW]
+theorem ownW_betas : h.ownW 4 = h.betasC := by simp [ownW]
+theorem ownW_mus : h.ownW 5 = h.musC := by simp [ownW]
+theorem ownW_hs : h.ownW 6 = h.hsC := by simp [ownW]
+theorem ownW_oodz : h.ownW 7 = h.oodzC := by simp [ownW]
+theorem ownW_ood : h.ownW 8 = h.oodC := by simp [ownW]
+theorem ownW_posTot : h.ownW 9 = h.posTotC := by simp [ownW]
+theorem ownW_qry : h.ownW 10 = h.qryC := by simp [ownW]
+
+theorem ownW_sent {l : ℕ} (hl : l < h.c.yrLevel) : h.ownW (11 + l) = h.sentC l := by
+  simp only [ownW, show ¬ (11 + l < 11) by omega, show 11 + l < 11 + h.c.yrLevel by omega, ↓reduceIte,
+    Nat.add_sub_cancel_left]
+
+theorem ownW_lane : h.ownW (11 + h.c.yrLevel) = h.hsFC := by
+  simp only [ownW, show ¬ (11 + h.c.yrLevel < 11) by omega, lt_irrefl, ↓reduceIte]
+
+theorem ownW_fin {k : ℕ} (hk : k < 7) :
+    h.ownW (12 + h.c.yrLevel + k) =
+      [h.T, finPtC h.c h.G h.T, finPt1C h.c h.G h.T, finBdC h.c h.G h.T h.recs, finLsC h.c h.G h.T h.recs,
+        finLaC h.c h.G h.T h.recs, finIchC h.c h.G h.T h.recs h.li h.tr.2.1].getD k [] := by
+  simp only [ownW, show ¬ (12 + h.c.yrLevel + k < 11) by omega,
+    show ¬ (12 + h.c.yrLevel + k < 11 + h.c.yrLevel) by omega,
+    show ¬ (12 + h.c.yrLevel + k = 11 + h.c.yrLevel) by omega, ↓reduceIte, Nat.add_sub_cancel_left]
+
+end OsHD
+
+namespace HonStatic
+
+variable {c : OsCfg} (hS : HonStatic c)
+include hS
+
+theorem yr : c.yrLevel + 1 = c.levels.length := hS.2.1
+theorem ylog : c.yrLog ≤ yrLogCap := hS.2.2.1
+
+theorem pos : ∀ l < c.levels.length, (c.levels.getD l default).posOff +
+    (c.levels.getD l default).squeezes * sqPer (c.levels.getD l default) ≤
+    (if l + 1 < c.levels.length then (c.levels.getD (l + 1) default).posOff
+      else osPosTotal c) := hS.2.2.2.1
+
+theorem mid {l : ℕ} (hl : l < c.yrLevel) :
+    (c.levels.getD l default).logCols ≤ ligColsCap ∧ (c.levels.getD l default).folds ≤ hsStride :=
+  hS.2.2.2.2.2.1 l hl
+
+theorem fo0 : (c.levels.getD 0 default).foldsOff = 0 := hS.2.2.2.2.2.2.1
+
+theorem fo {l : ℕ} (hl : l + 1 < c.levels.length) :
+    (c.levels.getD (l + 1) default).foldsOff =
+      (c.levels.getD l default).foldsOff + (c.levels.getD l default).folds :=
+  hS.2.2.2.2.2.2.2.1 l (by have := hS.2.1; omega)
+
+theorem foT : (c.levels.getD c.yrLevel default).foldsOff + (c.levels.getD c.yrLevel default).folds =
+    c.nFolds := hS.2.2.2.2.2.2.2.2.1
+
+theorem posWins : osPosTotal c ≤ qWins := hS.2.2.2.2.2.2.2.2.2.1
+
+theorem len : (osSizesL c).length = 19 + c.yrLevel := hS.2.2.2.2.2.2.2.2.2.2.1
+
+theorem head {j : ℕ} (hj : j < 11) : (osSizesL c).getD j 0 = (headSizes c (osPosTotal c)).getD j 0 :=
+  hS.2.2.2.2.2.2.2.2.2.2.2.1 j hj
+
+theorem sent {l : ℕ} (hl : l < c.yrLevel) :
+    (osSizesL c).getD (11 + l) 0 = 2 + (c.levels.getD l default).folds :=
+  hS.2.2.2.2.2.2.2.2.2.2.2.2.1 l hl
+
+theorem lane : (osSizesL c).getD (11 + c.yrLevel) 0 = c.yrLen + (c.levels.getD c.yrLevel default).folds :=
+  hS.2.2.2.2.2.2.2.2.2.2.2.2.2.1
+
+theorem fin {k : ℕ} (hk : k < 7) : (osSizesL c).getD (12 + c.yrLevel + k) 0 =
+    [yrLogCap, pointCap, pointCap, c.levels.length * ligColsCap, c.levels.length, c.levels.length,
+      2 * c.levels.length].getD k 0 :=
+  hS.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1 k hk
+
+theorem posTot {ri : ℕ} (hri : ri < ligNRates) (hL : c.levelsAt.getD ri [] = c.levels) :
+    c.posTotal.getD ri 0 = osPosTotal c :=
+  hS.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1 ri hri hL
+
+/-- The head's buffers' indices are buffers. -/
+theorem headLt {j : ℕ} (hj : j < 11) : j < (osSizesL c).length := by rw [hS.len]; omega
+
+theorem sentLt {l : ℕ} (hl : l ≤ c.yrLevel) : 11 + l < (osSizesL c).length := by rw [hS.len]; omega
+
+theorem finLt {k : ℕ} (hk : k < 7) : 12 + c.yrLevel + k < (osSizesL c).length := by
+  rw [hS.len]; omega
+
+end HonStatic
+
+end
+end LeanVM.Guest.B1.Whir
 
 /-!
 # A level's memory, honestly
@@ -19,7 +158,7 @@ On a memory holding the honest buffers at `b` (`OsMemA rd c b h.own`), the confi
   pointers `osPtrA c b k` (`sent` at `13 + 2l`), `λ = (h.L l).lam h.logN`;
 * `fin_hs`: the final level's lane in `final_msg` and normalized at `osIxHsF c`; `hsv_words`: the
   normalized lane, as `opening_queries` reads it;
-* `qpos_seg`, `pos_load`, `posW_at`: the decoded positions in `query_positions`;
+* `pos_load`, `posW_at`: the decoded positions in `queries`;
 * `fch_load`, `coefs_load`, `roundsAt_of`, `allRounds_getD`: the fold challenges and the rounds'
   coefficients.
 -/
@@ -45,8 +184,8 @@ variable (h : OsHD) {rd : Reader} {b : ℕ}
 
 theorem mid_sent (hS : HonStatic h.c) (hm : OsMemA rd h.c b h.own) {l : ℕ} (hl : l < h.c.yrLevel)
     (hR : digestHalves (h.root (l + 1)) = ((h.L l).nw.x0, (h.L l).nw.x1)) :
-    LoadHolds rd (osPtrA h.c b (12 + l)) 0 (h.L l).nw.x0 ∧
-      LoadHolds rd (osPtrA h.c b (12 + l)) 1 (h.L l).nw.x1 ∧
+    LoadHolds rd (osPtrA h.c b (11 + l)) 0 (h.L l).nw.x0 ∧
+      LoadHolds rd (osPtrA h.c b (11 + l)) 1 (h.L l).nw.x1 ∧
       LoadHolds rd (osPtrA h.c b 1) (2 * l + 2) (h.L l).nw.x0 ∧
       LoadHolds rd (osPtrA h.c b 1) (2 * l + 3) (h.L l).nw.x1 := by
   have hyr := hS.yr
@@ -54,11 +193,11 @@ theorem mid_sent (hS : HonStatic h.c) (hm : OsMemA rd h.c b h.own) {l : ℕ} (hl
   have hsz := hS.sent hl
   have h3 := hS.head (j := 1) (by omega)
   have hw := h.ownW_sent hl
-  have s0 := h.load hm (hS.sentLt (le_of_lt hl)) (by unfold osIxQbpA; omega) (e := 0) (by rw [hsz]; omega)
-  have s1 := h.load hm (hS.sentLt (le_of_lt hl)) (by unfold osIxQbpA; omega) (e := 1) (by rw [hsz]; omega)
-  have r0 := h.load hm (hS.headLt (j := 1) (by omega)) (by unfold osIxQbpA; omega) (e := 2 * l + 2)
+  have s0 := h.load hm (hS.sentLt (le_of_lt hl)) (by unfold osIxQposA; omega) (e := 0) (by rw [hsz]; omega)
+  have s1 := h.load hm (hS.sentLt (le_of_lt hl)) (by unfold osIxQposA; omega) (e := 1) (by rw [hsz]; omega)
+  have r0 := h.load hm (hS.headLt (j := 1) (by omega)) (by unfold osIxQposA; omega) (e := 2 * l + 2)
     (by rw [h3]; simp [headSizes]; omega)
-  have r1 := h.load hm (hS.headLt (j := 1) (by omega)) (by unfold osIxQbpA; omega) (e := 2 * l + 3)
+  have r1 := h.load hm (hS.headLt (j := 1) (by omega)) (by unfold osIxQposA; omega) (e := 2 * l + 3)
     (by rw [h3]; simp [headSizes]; omega)
   rw [hw] at s0 s1
   rw [ownW_roots, rootsC, getD_mapRange _ (by omega)] at r0 r1
@@ -73,9 +212,9 @@ theorem mid_roots (hS : HonStatic h.c) (hm : OsMemA rd h.c b h.own) {l : ℕ} (h
     LoadHolds rd (osPtrA h.c b 1) (2 * l) (digestHalves (h.root l)).1 ∧
       LoadHolds rd (osPtrA h.c b 1) (2 * l + 1) (digestHalves (h.root l)).2 := by
   have h3 := hS.head (j := 1) (by omega)
-  have r0 := h.load hm (hS.headLt (j := 1) (by omega)) (by unfold osIxQbpA; omega) (e := 2 * l)
+  have r0 := h.load hm (hS.headLt (j := 1) (by omega)) (by unfold osIxQposA; omega) (e := 2 * l)
     (by rw [h3]; simp [headSizes]; omega)
-  have r1 := h.load hm (hS.headLt (j := 1) (by omega)) (by unfold osIxQbpA; omega) (e := 2 * l + 1)
+  have r1 := h.load hm (hS.headLt (j := 1) (by omega)) (by unfold osIxQposA; omega) (e := 2 * l + 1)
     (by rw [h3]; simp [headSizes]; omega)
   rw [ownW_roots, rootsC, getD_mapRange _ (by omega)] at r0 r1
   simp only [show 2 * l % 2 = 0 by omega, show (2 * l + 1) % 2 = 1 by omega, show 2 * l / 2 = l by omega,
@@ -84,7 +223,7 @@ theorem mid_roots (hS : HonStatic h.c) (hm : OsMemA rd h.c b h.own) {l : ℕ} (h
 
 theorem mid_hs (hS : HonStatic h.c) (hm : OsMemA rd h.c b h.own) {l : ℕ} (hl : l < h.c.yrLevel) {j : ℕ}
     (hj : j < ((h.c.levels.getD l default)).folds) :
-    LoadHolds rd (osPtrA h.c b (12 + l)) (2 + j) ((h.L l).nw.high.getD j 0) ∧
+    LoadHolds rd (osPtrA h.c b (11 + l)) (2 + j) ((h.L l).nw.high.getD j 0) ∧
       LoadHolds rd (osPtrA h.c b 6) (l * hsStride + j) ((h.L l).nw.high.getD j 0 *
         word (hsScale ((h.c.levels.getD l default)).vanish ((h.c.levels.getD l default)).highBits j
           (vanishInv (((h.c.levels.getD l default)).vanish + ((h.c.levels.getD l default)).logCols))) 0) := by
@@ -94,14 +233,14 @@ theorem mid_hs (hS : HonStatic h.c) (hm : OsMemA rd h.c b h.own) {l : ℕ} (hl :
   have hsz := hS.sent hl
   have hny : l ≠ h.c.yrLevel := by omega
   have hw := h.ownW_sent hl
-  have s := h.load hm (hS.sentLt (le_of_lt hl)) (by unfold osIxQbpA; omega) (e := 2 + j) (by rw [hsz]; omega)
+  have s := h.load hm (hS.sentLt (le_of_lt hl)) (by unfold osIxQposA; omega) (e := 2 + j) (by rw [hsz]; omega)
   rw [hw, sentC, getD_cons2] at s
   have h8 := hS.head (j := 6) (by omega)
   have hlt : l * 8 + j < h.c.levels.length * 8 := by
     have : (l + 1) * 8 ≤ h.c.levels.length * 8 := Nat.mul_le_mul_right _ (by omega)
     omega
   have h83 : (2 : ℕ) ^ 3 = 8 := rfl
-  have t := h.load hm (hS.headLt (j := 6) (by omega)) (by unfold osIxQbpA; omega) (e := l * 8 + j)
+  have t := h.load hm (hS.headLt (j := 6) (by omega)) (by unfold osIxQposA; omega) (e := l * 8 + j)
     (by rw [h8]; simp only [headSizes, List.getD_cons_succ, List.getD_cons_zero, hsStride, h83]; exact hlt)
   have e1 : (l * 8 + j) / 8 = l := by omega
   have e2 : (l * 8 + j) % 8 = j := by omega
@@ -119,10 +258,10 @@ theorem mid_glue (hS : HonStatic h.c) (hm : OsMemA rd h.c b h.own) {l : ℕ} (hl
   have h6 := hS.head (j := 4) (by omega)
   have h7 := hS.head (j := 5) (by omega)
   simp only [headSizes, List.getD_cons_succ, List.getD_cons_zero] at h10 h6 h7
-  have a := h.load hm (hS.headLt (j := 8) (by omega)) (by unfold osIxQbpA; omega) (e := l + 1)
+  have a := h.load hm (hS.headLt (j := 8) (by omega)) (by unfold osIxQposA; omega) (e := l + 1)
     (by rw [h10]; omega)
-  have bt := h.load hm (hS.headLt (j := 4) (by omega)) (by unfold osIxQbpA; omega) (e := l) (by rw [h6]; omega)
-  have mu := h.load hm (hS.headLt (j := 5) (by omega)) (by unfold osIxQbpA; omega) (e := l) (by rw [h7]; omega)
+  have bt := h.load hm (hS.headLt (j := 4) (by omega)) (by unfold osIxQposA; omega) (e := l) (by rw [h6]; omega)
+  have mu := h.load hm (hS.headLt (j := 5) (by omega)) (by unfold osIxQposA; omega) (e := l) (by rw [h7]; omega)
   rw [ownW_ood, oodC, getD_mapRange _ (by omega)] at a
   rw [ownW_betas, betasC, getD_mapRange _ (by omega)] at bt
   rw [ownW_mus, musC, getD_mapRange _ (by omega)] at mu
@@ -141,13 +280,13 @@ theorem fin_hs (hS : HonStatic h.c) (hm : OsMemA rd h.c b h.own) {j : ℕ}
   have hl : h.c.yrLevel < h.c.levels.length := by omega
   have h2 := hS.head (j := 0) (by omega)
   simp only [headSizes, List.getD_cons_zero] at h2
-  have a := h.load hm (hS.headLt (j := 0) (by omega)) (by unfold osIxQbpA; omega) (e := j) (by rw [h2]; exact hj)
+  have a := h.load hm (hS.headLt (j := 0) (by omega)) (by unfold osIxQposA; omega) (e := j) (by rw [h2]; exact hj)
   rw [ownW_fmsg, fmsgC] at a
   have hsz := hS.lane
   have hw := h.ownW_lane
-  have hx : osIxLaneA h.c = 12 + h.c.yrLevel := rfl
+  have hx : osIxLaneA h.c = 11 + h.c.yrLevel := rfl
   rw [hx]
-  have t := h.load hm (hS.sentLt le_rfl) (by unfold osIxQbpA; omega) (e := j) (by rw [hsz]; exact hj)
+  have t := h.load hm (hS.sentLt le_rfl) (by unfold osIxQposA; omega) (e := j) (by rw [hsz]; exact hj)
   rw [hw, hsFC, getD_mapRange _ hj] at t
   exact ⟨a, t⟩
 
@@ -161,29 +300,73 @@ theorem hsv_words (hS : HonStatic h.c) (hm : OsMemA rd h.c b h.own) :
 
 /-! ## The positions -/
 
-theorem qpos_seg (hS : HonStatic h.c) {l k : ℕ} (hl : l < h.c.levels.length)
+theorem qMark_eq : qMark = 2 * qWins := by decide
+
+theorem qFold_eq : qFold = 3 * qWins := by decide
+
+/-- The queries' cells' size. -/
+theorem qry_size (hS : HonStatic h.c) : (osSizesL h.c).getD 10 0 = osPosTotal h.c + qFold := by
+  have h10 := hS.head (j := 10) (by omega)
+  simpa only [headSizes, List.getD_cons_succ, List.getD_cons_zero] using h10
+
+/-- **A level's position `k`** in the queries' cells. -/
+theorem qry_pos (hS : HonStatic h.c) {l k : ℕ} (hl : l < h.c.levels.length)
     (hk : k < ((h.c.levels.getD l default)).squeezes * sqPer ((h.c.levels.getD l default))) :
-    h.qposC.getD (((h.c.levels.getD l default)).posOff + k) 0 =
-      eOfNat (qwPosOf ((h.c.levels.getD l default)).depth ((h.L l).word h.logN (k / sqPer ((h.c.levels.getD l default))))
-        (k % sqPer ((h.c.levels.getD l default)))) := by
+    h.qryC.getD (((h.c.levels.getD l default)).posOff + k) 0 = h.qposAt l k := by
   obtain ⟨hd, htop⟩ := chain_disj hS.pos
   have := htop l hl
-  rw [qposC, getD_mapRange _ (by omega)]
+  have := hS.posWins
+  rw [qryC, getD_mapRange _ (by omega), ite_eq_left (by omega)]
   exact segAt_at hd hl hk
 
-/-- A level's position `k` in `query_positions`. -/
+/-- **A level's query `k`'s mark** in the queries' cells. -/
+theorem qry_mark (hS : HonStatic h.c) {l k : ℕ} (hl : l < h.c.levels.length)
+    (hk : k < ((h.c.levels.getD l default)).squeezes * sqPer ((h.c.levels.getD l default))) :
+    h.qryC.getD (qMark + ((h.c.levels.getD l default)).posOff + k) 0 = markOf (h.L l).phase k := by
+  obtain ⟨hd, htop⟩ := chain_disj hS.pos
+  have := htop l hl
+  have := hS.posWins
+  have := qMark_eq
+  have := qFold_eq
+  rw [qryC, getD_mapRange _ (by omega), ite_eq_right (by omega), ite_eq_right (by omega),
+    ite_eq_left (by omega),
+    show qMark + (h.c.levels.getD l default).posOff + k - qMark = (h.c.levels.getD l default).posOff + k by omega]
+  exact segAt_at hd hl hk
+
+/-- **A level's query `k`'s row's fold** in the queries' cells. -/
+theorem qry_fold (hS : HonStatic h.c) {l k : ℕ} (hl : l < h.c.levels.length)
+    (hk : k < ((h.c.levels.getD l default)).squeezes * sqPer ((h.c.levels.getD l default))) :
+    h.qryC.getD (qFold + ((h.c.levels.getD l default)).posOff + k) 0 = h.qfoldAt l k := by
+  obtain ⟨hd, htop⟩ := chain_disj hS.pos
+  have := htop l hl
+  have := hS.posWins
+  have := qMark_eq
+  have := qFold_eq
+  rw [qryC, getD_mapRange _ (by omega), ite_eq_right (by omega), ite_eq_right (by omega),
+    ite_eq_right (by omega),
+    show qFold + (h.c.levels.getD l default).posOff + k - qFold = (h.c.levels.getD l default).posOff + k by omega]
+  exact segAt_at hd hl hk
+
+/-- **A word of the queries' cells** outside the windows' pointers, within the buffer. -/
+theorem load_q (hS : HonStatic h.c) (hm : OsMemA rd h.c b h.own) {e : ℕ}
+    (hne : ¬ (qWins ≤ e ∧ e < qMark)) (he : e < osPosTotal h.c + qFold) :
+    LoadHolds rd (osPtrA h.c b 10) e (h.qryC.getD e 0) := by
+  have hj := hS.headLt (j := 10) (by omega)
+  have hsz := h.qry_size hS
+  have hlen : (osOwnA h.own 10).length = osPosTotal h.c + qFold := by
+    rw [osOwnA, h.own_getD hj, ownAt, fitTo_length, hsz]
+  have := hm 10 hj e (by rw [hlen]; exact he) fun hc ↦ hne hc.2
+  rwa [osOwnA, h.own_getD hj, ownAt, fitTo_getD (by rw [hsz]; exact he), ownW_qry] at this
+
+/-- A level's position `k` in the queries' cells. -/
 theorem pos_load (hS : HonStatic h.c) (hm : OsMemA rd h.c b h.own) {l k : ℕ} (hl : l < h.c.levels.length)
     (hk : k < ((h.c.levels.getD l default)).squeezes * sqPer ((h.c.levels.getD l default))) :
-    LoadHolds rd (osPtrA h.c b 10) (((h.c.levels.getD l default)).posOff + k)
-      (eOfNat (qwPosOf ((h.c.levels.getD l default)).depth ((h.L l).word h.logN (k / sqPer ((h.c.levels.getD l default))))
-        (k % sqPer ((h.c.levels.getD l default))))) := by
+    LoadHolds rd (osPtrA h.c b 10) (((h.c.levels.getD l default)).posOff + k) (h.qposAt l k) := by
   obtain ⟨-, htop⟩ := chain_disj hS.pos
   have := htop l hl
-  have h11 := hS.head (j := 10) (by omega)
-  simp only [headSizes, List.getD_cons_succ, List.getD_cons_zero] at h11
-  have a := h.load hm (hS.headLt (j := 10) (by omega)) (by unfold osIxQbpA; omega)
-    (e := ((h.c.levels.getD l default)).posOff + k) (by rw [h11]; omega)
-  rwa [ownW_qpos, h.qpos_seg hS hl hk] at a
+  have := hS.posWins
+  have a := h.load_q hS hm (e := ((h.c.levels.getD l default)).posOff + k) (by omega) (by omega)
+  rwa [h.qry_pos hS hl hk] at a
 
 /-- **A level's stored position**, squeeze `j`'s window `i`. -/
 theorem posW_at (hS : HonStatic h.c) {l j i : ℕ} (hl : l < h.c.levels.length)
@@ -199,10 +382,10 @@ theorem posW_at (hS : HonStatic h.c) {l j i : ℕ} (hl : l < h.c.levels.length)
     omega
   obtain ⟨-, htop⟩ := chain_disj hS.pos
   have htl := htop l hl
-  have h9 := hS.head (j := 10) (by omega)
+  have h9 := h.qry_size hS
   show (h.own.getD 10 []).getD _ 0 = _
-  rw [h.own_getD (hS.headLt (j := 10) (by omega)), ownAt, fitTo_getD (by rw [h9]; show _ < osPosTotal h.c; omega),
-    ownW_qpos, Nat.add_assoc, h.qpos_seg hS hl hk]
+  rw [h.own_getD (hS.headLt (j := 10) (by omega)), ownAt, fitTo_getD (by rw [h9]; omega),
+    ownW_qry, Nat.add_assoc, h.qry_pos hS hl hk, qposAt]
   have hP : 0 < sqPer (h.c.levels.getD l default) := by omega
   rw [Nat.add_comm (j * _) i, Nat.add_mul_div_right _ _ hP, Nat.div_eq_of_lt hi, Nat.zero_add,
     Nat.add_mul_mod_self_right, Nat.mod_eq_of_lt hi]
@@ -213,7 +396,7 @@ theorem fch_load (hS : HonStatic h.c) (hm : OsMemA rd h.c b h.own) {i : ℕ} (hi
     LoadHolds rd (osPtrA h.c b 2) i (h.G.getD i 0) := by
   have h4 := hS.head (j := 2) (by omega)
   simp only [headSizes, List.getD_cons_succ, List.getD_cons_zero] at h4
-  have a := h.load hm (hS.headLt (j := 2) (by omega)) (by unfold osIxQbpA; omega) (e := i) (by rw [h4]; exact hi)
+  have a := h.load hm (hS.headLt (j := 2) (by omega)) (by unfold osIxQposA; omega) (e := i) (by rw [h4]; exact hi)
   rwa [ownW_fch, fchC] at a
 
 theorem coefs_load (hS : HonStatic h.c) (hm : OsMemA rd h.c b h.own) {i : ℕ} (hi : i < h.c.nFolds) :
@@ -221,7 +404,7 @@ theorem coefs_load (hS : HonStatic h.c) (hm : OsMemA rd h.c b h.own) {i : ℕ} (
       LoadHolds rd (osPtrA h.c b 3) (2 * i + 1) (h.allRounds.getD i ⟨0, 0⟩).beta := by
   have h5 := hS.head (j := 3) (by omega)
   simp only [headSizes, List.getD_cons_succ, List.getD_cons_zero] at h5
-  have a t := h.load hm (hS.headLt (j := 3) (by omega)) (by unfold osIxQbpA; omega) (e := 2 * i + t)
+  have a t := h.load hm (hS.headLt (j := 3) (by omega)) (by unfold osIxQposA; omega) (e := 2 * i + t)
   have a0 := a 0 (by rw [h5]; omega)
   have a1 := a 1 (by rw [h5]; omega)
   rw [ownW_coefs, coefsC, getD_mapRange _ (by omega)] at a0 a1

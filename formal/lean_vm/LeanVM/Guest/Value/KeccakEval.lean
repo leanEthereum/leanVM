@@ -7,8 +7,8 @@
 
 module
 
-public import Statement.Fast.Keccak
-public import Mathlib.Data.List.Basic
+import Statement.Fast.Keccak
+import Mathlib.Data.List.Basic
 public import LeanVM.Protocol.KeccakAbsorb
 
 /-!
@@ -24,7 +24,7 @@ every operation is one the kernel computes on literals by GMP (`Nat.xor`, `Nat.l
 `Nat.lor`, the shifts, `%`, `-`).
 
 * `keccakFN_toNats`: `keccakFN (toNats a) = toNats (keccakF1600 a)`, and `toNats_inj`;
-* `keccak256N_eq`: `toNats4 (keccak256 data) = keccak256N (data.map UInt8.toNat)`.
+* `keccak256N_eq`: `(keccak256 data).toList.map UInt64.toNat = keccak256N (data.map UInt8.toNat)`.
 
 A constant is then checked as `keccakF1600 a = b ↔ keccakFN (toNats a) = toNats b`
 (`keccakF_eq_iff`), the right side by `decide +kernel`.
@@ -178,10 +178,35 @@ theorem keccakF_eq_iff (a b : KeccakState) : keccakF1600 a = b ↔ keccakFN (toN
 def leLaneN (bytes : List ℕ) (i : ℕ) : ℕ :=
   (List.range 8).foldl (fun acc k ↦ acc ||| (bytes.getD (8 * i + k) 0 <<< (8 * k)) % 2 ^ 64) 0
 
-/-- `absorbBlock` on natural numbers. -/
+/-- The first `n` lanes of `bytes`, read in one pass: each from the eight bytes at its head
+(`lanesN_getD`), not looked up from the block's start. -/
+def lanesN (bytes : List ℕ) : ℕ → List ℕ
+  | 0 => []
+  | n + 1 => leLaneN bytes 0 :: lanesN (bytes.drop 8) n
+
+/-- `lanesN bytes n` holds `n` lanes. -/
+theorem length_lanesN (bytes : List ℕ) : ∀ n, (lanesN bytes n).length = n
+  | 0 => rfl
+  | n + 1 => by rw [lanesN, List.length_cons, length_lanesN _ n]
+
+theorem leLaneN_drop (bytes : List ℕ) (i : ℕ) : leLaneN (bytes.drop 8) i = leLaneN bytes (i + 1) := by
+  unfold leLaneN
+  congr 1
+  funext acc k
+  rw [List.getD_eq_getElem?_getD, List.getElem?_drop, ← List.getD_eq_getElem?_getD,
+    show 8 + (8 * i + k) = 8 * (i + 1) + k by omega]
+
+/-- Lane `i < n` of `lanesN bytes n` is `leLaneN bytes i`. -/
+theorem lanesN_getD : ∀ (n : ℕ) (bytes : List ℕ) {i : ℕ}, i < n → (lanesN bytes n).getD i 0 = leLaneN bytes i
+  | 0, _, _, h => absurd h (Nat.not_lt_zero _)
+  | _ + 1, _, 0, _ => rfl
+  | n + 1, bytes, i + 1, h => by
+    rw [lanesN, List.getD_cons_succ, lanesN_getD n _ (by omega), leLaneN_drop]
+
+/-- `absorbBlock` on natural numbers, the block's lanes read in one pass (`lanesN`). -/
 def absorbBlockN (state block : List ℕ) : List ℕ :=
   keccakFN (List.ofFn fun i : Fin 25 ↦
-    if i.val < 17 then state.getD i 0 ^^^ leLaneN block i else state.getD i 0)
+    if i.val < 17 then state.getD i 0 ^^^ (lanesN block 17).getD i 0 else state.getD i 0)
 
 /-- `padBlock` on natural numbers. -/
 def padBlockN (rest : List ℕ) : List ℕ :=
@@ -229,7 +254,11 @@ theorem absorbBlock_toNats (state : KeccakState) (block : List UInt8) :
   congr 1
   funext i
   simp only [Function.comp_apply, lane_fin]
-  split <;> simp [UInt64.toNat_xor, leLane_toNat]
+  split
+  · rename_i h
+    rw [lanesN_getD 17 _ h]
+    simp [UInt64.toNat_xor, leLane_toNat]
+  · simp
 
 theorem map_modify {α β : Type} (f : α → β) (g : α → α) (g' : β → β) (h : ∀ a, f (g a) = g' (f a)) :
     ∀ (l : List α) (n : ℕ), (l.modify n g).map f = (l.map f).modify n g'

@@ -8,9 +8,11 @@
 module
 
 public import LeanVM.Protocol.ToArkLib.Whir.Interleaved
-import LeanVM.Protocol.ToArkLib.Whir.JohnsonCount
 public import ArkLib.Data.CodingTheory.HiddenDerivative.Parameters.Johnson.FiniteBounds
-public import Mathlib.Tactic
+import Mathlib.Tactic.Polynomial.Basic
+import Mathlib.Tactic.Monotonicity.Lemmas
+import ArkLib.Data.Finset.PairwiseIntersection
+import Mathlib.Tactic.ReduceModChar
 
 /-!
 # The Johnson bound for interleaved codes
@@ -87,14 +89,18 @@ theorem card_mul_johnson_le_of_nonempty (L : Finset β) (T : β → Finset ι) {
     rw [show ((√r + η) * n) ^ 2 = (√r ^ 2 + (2 * η * √r + η ^ 2)) * n ^ 2 by ring,
       Real.sq_sqrt hr0]
   -- The truncated subtractions of the count are exact: `m ≤ r n ≤ √r n ≤ a` and `n m ≤ a²`.
-  have hs1 : √r ≤ 1 := by nlinarith
+  have hs1 : √r ≤ 1 := by
+    have h := haR.trans haNR
+    rw [add_mul] at h
+    exact le_of_mul_le_mul_right (by linarith [mul_nonneg hη hnR.le]) hnR
   have hma : m ≤ a := by
-    have : r ≤ √r := by nlinarith
+    have : r ≤ √r := hsq.symm.le.trans ((mul_le_mul_of_nonneg_left hs1 hsqnn).trans_eq (mul_one _))
     exact_mod_cast (show (m : ℝ) ≤ a by
       linarith [mul_le_mul_of_nonneg_right this hnR.le, mul_nonneg hη hnR.le])
   have hnma : n * m ≤ a * a := by
     have : (0 : ℝ) ≤ (2 * η * √r + η ^ 2) * n ^ 2 := by positivity
-    exact_mod_cast (show (n : ℝ) * m ≤ a * a by nlinarith [mul_le_mul_of_nonneg_left hmR hnR.le])
+    exact_mod_cast (show (n : ℝ) * m ≤ a * a by
+      linarith [mul_le_mul_of_nonneg_left hmR hnR.le, hasq, e, sq (a : ℝ)])
   -- The count over the reals: `|L| a² ≤ n a + (|L| - 1) n m`.
   have hdiv : (L.card : ℝ) * a ^ 2 ≤ n * a + (L.card - 1) * n * (r * n) := by
     have h₂ : (L.card : ℝ) * (a * a - n * m) ≤ n * (a - m) := by
@@ -107,9 +113,9 @@ theorem card_mul_johnson_le_of_nonempty (L : Finset β) (T : β → Finset ι) {
   have hkey : (L.card : ℝ) * ((2 * η * √r + η ^ 2) * n ^ 2) ≤ (1 - r) * n ^ 2 := by
     have hLa : (L.card : ℝ) * ((r + (2 * η * √r + η ^ 2)) * n ^ 2) ≤ L.card * a ^ 2 := by
       rw [← e]; exact mul_le_mul_of_nonneg_left hasq (by linarith)
-    nlinarith
+    linarith [mul_le_mul_of_nonneg_left haNR hnR.le, sq (a : ℝ), sq (n : ℝ)]
   have hn2 : (0 : ℝ) < n ^ 2 := by positivity
-  nlinarith
+  exact le_of_mul_le_mul_right (by rw [mul_assoc]; exact hkey) hn2
 
 /-- **Johnson bound** (Annex B, `thm:johnson-general`, set-system form): with `r > 0` and
 `η > 0`, at most `1 / (2 η √r)` sets of at least `(√r + η) n` points meet pairwise in at most

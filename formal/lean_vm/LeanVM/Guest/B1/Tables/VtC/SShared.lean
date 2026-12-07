@@ -6,11 +6,17 @@
 
 module
 
-public import LeanVM.Guest.B1.Tables.VtC.SBase
+import LeanVM.Guest.B1.Tables.VtC.SBase
 public import LeanVM.Guest.B1.Selectors.SharedTablesComplete
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«verify_tables»
+import LeanVM.Guest.Data.ValNames.verify_tables
 public import LeanVM.Guest.Data.NameStrings
+public import LeanVM.Guest.B1.Tables.VtC.Hon
+public import LeanVM.Guest.B1.Placement.CompleteBase
+public import LeanVM.Guest.B1.Tables.Vt.Shared
+import LeanVM.Guest.B1.Eq.PlusOne
+import Mathlib.Data.List.GetD
+import Mathlib.Logic.Equiv.PartialEquiv
 
 /-!
 # The index factors, `1 + ζ` and the shared tables

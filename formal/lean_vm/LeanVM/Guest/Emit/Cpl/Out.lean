@@ -7,7 +7,7 @@
 
 module
 
-public import LeanVM.Guest.Emit.EmitKH
+public import LeanVM.Guest.Emit.EmitK
 
 /-!
 # The emitter's output
@@ -189,6 +189,11 @@ theorem adv_put (i : EInstr) (st : St) : Adv st (put i st) :=
 
 theorem adv_setAvail (c : ℕ) (i : EInstr) (st : St) : Adv st (setAvail c i st) := adv_same rfl rfl rfl rfl rfl
 
+theorem adv_fileUnless (u : Bool) (c : ℕ) (i : EInstr) (st : St) : Adv st (fileUnless u c i st) := by
+  cases u
+  · exact adv_setAvail c i st
+  · exact Adv.refl st
+
 theorem adv_fileBnd (c n : ℕ) (st : St) : Adv st (fileBnd c n st) := adv_same rfl rfl rfl rfl rfl
 
 theorem adv_fileRange (X : Ctx) (x k : ℕ) (st : St) : Adv st (fileRange X x k st) := by
@@ -218,6 +223,9 @@ theorem grows_put (i : EInstr) (st : St) : Grows st (put i st) := (adv_put i st)
 theorem grows_push (i : EInstr) (st : St) : Grows st (push i st) := (adv_push i st).gr
 theorem grows_need (b : Bool) (why : ℕ) (st : St) : Grows st (need b why st) := (adv_need b why st).gr
 theorem keeps_setAvail (c : ℕ) (i : EInstr) (st : St) : Keeps st (setAvail c i st) := ⟨rfl, rfl⟩
+/-- Filing an instruction, or not, keeps the output and the offset. -/
+theorem keeps_fileUnless (u : Bool) (c : ℕ) (i : EInstr) (st : St) : Keeps st (fileUnless u c i st) := by
+  cases u <;> exact ⟨rfl, rfl⟩
 theorem keeps_fileRange (X : Ctx) (x k : ℕ) (st : St) : Keeps st (fileRange X x k st) := by
   unfold fileRange
   split
@@ -229,8 +237,8 @@ theorem keeps_copyBnd (d s : ℕ) (st : St) : Keeps st (copyBnd d s st) := by
 
 theorem adv_withSc {a b : St} (sc : Scope) (h : Adv a b) : Adv a { b with sc := sc } := h.congr rfl rfl rfl rfl rfl
 
-theorem adv_setConst (c k0 k1 : ℕ) (st : St) : Adv st (setConst c k0 k1 st) :=
-  (adv_put _ _).trans (adv_setAvail _ _ _)
+theorem adv_setConst (u : Bool) (c k0 k1 : ℕ) (st : St) : Adv st (setConst u c k0 k1 st) :=
+  (adv_put _ _).trans (adv_fileUnless _ _ _ _)
 
 theorem adv_emitFa (X : Ctx) (src k p : ℕ) (st : St) : Adv st (emitFa X src k p st) := by
   unfold emitFa
@@ -240,7 +248,7 @@ theorem adv_emitFa (X : Ctx) (src k p : ℕ) (st : St) : Adv st (emitFa X src k 
 
 theorem adv_plumb1 (X : Ctx) (p : Plumb) (st : St) : Adv st (plumb1 X p st) := by
   cases p with
-  | const c k0 k1 => exact adv_setConst c k0 k1 st
+  | const c k0 k1 => exact adv_setConst false c k0 k1 st
   | gp c e => exact (adv_put _ _).trans (adv_setAvail _ _ _)
   | selfFp q o =>
       exact adv_withSc _ (((adv_freshW q st).trans (adv_put (.deref q 0 0 .fp) _)).trans
@@ -282,15 +290,13 @@ theorem adv_fileFa (p fpc r0 : ℕ) (st : St) : Adv st (fileFa p fpc r0 st) := b
   · exact adv_need _ _ _
   · exact adv_same rfl rfl rfl rfl rfl
 
-theorem adv_putArith (d : ℕ) (i : EInstr) (st : St) : Adv st (putArith d i st) := by
+theorem adv_putArith (u : Bool) (d : ℕ) (i : EInstr) (st : St) : Adv st (putArith u d i st) := by
   unfold putArith; simp only [Bool.cond_eq_ite]; split
   · exact adv_put _ _
-  · exact (adv_put _ _).trans (adv_setAvail _ _ _)
+  · exact (adv_put _ _).trans (adv_fileUnless _ _ _ _)
 
 theorem adv_open1 (st : St) : Adv st (open1 st) := adv_same rfl rfl rfl rfl rfl
 theorem adv_nest (o st : St) : Adv st (nest o st) := adv_same rfl rfl rfl rfl rfl
-theorem adv_withTbl {a b : St} (l : List (ℕ × Imm)) (h : Adv a b) : Adv a { b with tbl := l ++ b.tbl } :=
-  ⟨h.gr, h.bad, h.may, h.tbl.trans ⟨l, rfl⟩⟩
 
 theorem entriesObl_eq (first : ℕ) : ∀ (fs : List FnId) (t : List (ℕ × Imm)), ∃ l, entriesObl first fs t = l ++ t
   | [], t => ⟨[], rfl⟩
@@ -310,10 +316,10 @@ macro "adv" : tactic => `(tactic| repeat' first
   | refine Adv.trans ?_ (adv_copyBnd _ _ _)
   | refine Adv.trans ?_ (adv_freshW _ _)
   | refine Adv.trans ?_ (adv_freshL _ _)
-  | refine Adv.trans ?_ (adv_setConst _ _ _ _)
+  | refine Adv.trans ?_ (adv_setConst _ _ _ _ _)
   | refine Adv.trans ?_ (adv_plumbs _ _ _)
   | refine Adv.trans ?_ (adv_fileFa _ _ _ _)
-  | refine Adv.trans ?_ (adv_putArith _ _ _)
+  | refine Adv.trans ?_ (adv_putArith _ _ _ _)
   | refine Adv.trans ?_ (adv_emitKeccak _ _ _ _ _)
   | exact adv_same rfl rfl rfl rfl rfl)
 

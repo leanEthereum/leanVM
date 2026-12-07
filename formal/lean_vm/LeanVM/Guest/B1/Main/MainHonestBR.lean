@@ -7,8 +7,51 @@
 module
 
 public import LeanVM.Guest.B1.Main.MainHonestB
-public import LeanVM.Guest.B1.Main.MainAtR
 public import LeanVM.Guest.Data.NameStrings
+public import LeanVM.Guest.B1.Main.MainAt
+import LeanVM.Guest.Budget.BoundedR
+import LeanVM.Guest.LitRef
+public import LeanVM.Guest.Pops
+
+/-!
+# `main`, placed, its callees' predicates of the memory
+
+`main_relAtInTBR`: `main` at `fp` within its words (`mainB`), its callees within their bounds (`KidsDTBR`), their trees satisfying `Ts rd` on each memory `rd`.
+-/
+
+namespace LeanVM.Guest.B1.Main
+
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
+open LeanVM.Protocol LeanVM.Protocol.Verifier LeanVM.Protocol.KeccakHash
+open LeanVM.Guest.B1 (KidsDTBR kidsFromInT_of_kidsDTBR DisjL Within LowDef bufL)
+
+@[expose] public section
+
+/-- **`main` at `fp` within its words, its callees' trees satisfying `Ts rd` on each memory `rd`.** -/
+theorem main_relAtInTBR (fs : FnId → ℕ) (cert : FnId → V → ℕ) (fp : ℕ) (d : MainData)
+    (own : List (List E)) (hfit : List.Forall₂ (fun c s => c.length ≤ s) own (mSizes d))
+    (hb : MainBounds (2 ^ 23) (d.toIn fs fp))
+    (Ts : Reader → List (Tree → Prop)) (Bs : List ℕ)
+    (hok : KidsDTBR fs cert 23 (mKids (d.toIn fs fp) (bufL (fp + fs fn_idx% «main») (mSizes d) own ++ etL d fs fp)) Ts Bs)
+    (hmm : ∀ rd, B1.Main.MemL rd (bufL (fp + fs fn_idx% «main») (mSizes d) own) →
+      LoadHolds rd 1 0 (digestHalves d.sdg).1 → LoadHolds rd gen 0 (digestHalves d.sdg).2 →
+        MainMem rd (d.toIn fs fp)) :
+    ∃ (n : ℕ) (L : B1.Main.Layout), n ≤ mainB fs d (mKids (d.toIn fs fp)
+        (bufL (fp + fs fn_idx% «main») (mSizes d) own ++ etL d fs fp)) Bs ∧ Within L fp n ∧ (∀ q ∈ L, fp + fs fn_idx% «main» ≤ q.1) ∧
+      DisjL L ∧ (∀ q ∈ bufL (fp + fs fn_idx% «main») (mSizes d) own ++ etL d fs fp, q ∈ L) ∧
+      ∀ rd, LowDef 23 rd → B1.Main.MemL rd L → LoadHolds rd 1 0 (digestHalves d.sdg).1 →
+        LoadHolds rd gen 0 (digestHalves d.sdg).2 →
+        RelAtInT coreProgram fs cert rd (fun i => i < 2) (fun _ => False) fp n fn_idx% «main» [] []
+          (fun t => ∃ σ bufs ks, t = .node fn_idx% «main» σ bufs ks ∧ MVals rd σ (d.toIn fs fp) ∧
+            KidsT (mCalls σ (d.toIn fs fp)) ((fun _ => True) :: Ts rd) ks ∧
+            calls (mEvs σ) = mCalls σ (d.toIn fs fp) ∧ bufs = mSizes d) := by
+  obtain ⟨Nk, Lk, outs, hNk, hoo, hW, hD, -, hKids⟩ :=
+    kidsFromInT_of_kidsDTBR (fs := fs) (cert := cert) 23 _ Ts Bs hok (etB fs (mK0 d fs fp) + lit% B1.expTabN)
+  obtain ⟨L, h⟩ := main_relAtInT_core fs cert fp d own hfit hb Ts Nk Lk outs hoo hW hD hKids hmm
+  exact ⟨_, L, by unfold mainB; omega, h⟩
+
+end
+end LeanVM.Guest.B1.Main
 
 /-!
 # `main` on an honest run, its callees' predicates of the memory
@@ -86,7 +129,7 @@ structure MainGoalsTBR (SB SK : FnId → ℕ) (p : MainPredsR) (b : MainBs) : Pr
   l3 : (hm fs fp iv s w).nrx ≠ 0 →
     CompleteAtDTBR fs cert 23 fn_idx% «main_loop2» (hLmain fs fp iv s w)
       ([1, gen ^ (hm fs fp iv s w).nrx, gen ^ ((hm fs fp iv s w).nlx + (hm fs fp iv s w).nxd),
-        (hm fs fp iv s w).a117, (hm fs fp iv s w).a77] ++ lxTagWords) (Returns []) p.P2
+        (hm fs fp iv s w).a117, (hm fs fp iv s w).a77]) (Returns []) p.P2
       ((hm fs fp iv s w).nrx * iterK fs SK fn_idx% «main_loop2» + fs fn_idx% «main_loop2»)
   l4 : (hm fs fp iv s w).nrs ≠ 0 →
     CompleteAtDTBR fs cert 23 fn_idx% «main_loop3» (hLmain fs fp iv s w)
@@ -99,14 +142,7 @@ structure MainGoalsTBR (SB SK : FnId → ℕ) (p : MainPredsR) (b : MainBs) : Pr
       (Returns (hm fs fp iv s w).daR) p.Pd b.Bd
   l5 : (hm fs fp iv s w).nc ≠ 0 →
     CompleteAtDTBR fs cert 23 fn_idx% «main_loop4» (hLmain fs fp iv s w)
-      [1, gen ^ (hm fs fp iv s w).nc, (hm fs fp iv s w).a409, (hm fs fp iv s w).a77,
-        (hm fs fp iv s w).a117, gen ^ ((hm fs fp iv s w).nlx + (hm fs fp iv s w).nxd),
-        (hm fs fp iv s w).a80,
-        (hm fs fp iv s w).a117 * gen ^ ((hm fs fp iv s w).nlx + (hm fs fp iv s w).nxd),
-        gen ^ ((hm fs fp iv s w).nls + (hm fs fp iv s w).nsd),
-        (hm fs fp iv s w).a406, (hm fs fp iv s w).aDa,
-        (digestHalves (hm fs fp iv s w).iv).1, (digestHalves (hm fs fp iv s w).iv).2,
-        (hm fs fp iv s w).a394, (hm fs fp iv s w).et, (hm fs fp iv s w).a400] (Returns []) p.P5 b.B5
+      ((hm fs fp iv s w).l5Args 1) (Returns []) p.P5 b.B5
   ag : (hm fs fp iv s w).nc ≠ 0 →
     CompleteAtDTBR fs cert 20 fn_idx% «aggregate_claims» (hLmain fs fp iv s w)
       [gen ^ (hm fs fp iv s w).nc, (hm fs fp iv s w).a394, (hm fs fp iv s w).a400,

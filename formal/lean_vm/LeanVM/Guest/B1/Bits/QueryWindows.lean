@@ -1,28 +1,236 @@
 /-
   LeanVM.Guest.B1.Bits.QueryWindows
 
-  B1 for `decode_query_windows`: a squeezed word's bits as query positions and their windows.
+  B1 for `decode_query_windows`: tiled sums of digits, the atoms of its template, and a squeezed
+  word's bits as query positions and their windows.
 -/
 
 module
 
-public import LeanVM.Guest.B1.Bits.QueryWindowsLib
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«decode_query_windows__L»
+import LeanVM.Guest.LitRef
+import LeanVM.Guest.Data.ValNames.decode_query_windows__L
 import LeanVM.Guest.Value.FieldBits
+public import LeanVM.Guest.B1.Bits.QueryWindowsT
+public import LeanVM.Guest.B1.Common.Atoms
+public import LeanVM.Guest.Value.Tower
+import LeanVM.Guest.Value.Bits
+import LeanVM.Parameters.Generator
+
+/-!
+# Tiled sums, and the template's blocks
+
+* `tS s v n = Σ_{t<n} 2^(s t)·v t`, the digits `v t < 2^(s (t+1) - s t)` on the tiles `[s t, s (t+1))`
+  of a monotone `s`: `tS_lt` (below `2^(s n)`), `tS_mod` (a prefix is the sum modulo its tile's
+  start), `tS_get` (each digit read back), `eOfNat128_tS` (the sum of the digits' words, shifted).
+* `qwAH rd σ ss`: every atom of the block holds. Every block of `qwBody` is atoms only
+  (`qwBody_atoms`), so its relation is that (`holdsList_atoms`).
+-/
+
+namespace LeanVM.Guest.B1
+
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
+open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Verifier
+
+@[expose] public section
+
+/-! ## Tiled sums -/
+
+/-- `Σ_{t<n} 2^(s t)·v t`. -/
+def tS (s v : ℕ → ℕ) (n : ℕ) : ℕ := ∑ t ∈ Finset.range n, 2 ^ s t * v t
+
+/-- The digits fit their tiles, of a monotone `s`, up to `m`. -/
+def Tiled (s v : ℕ → ℕ) (m : ℕ) : Prop :=
+  ∀ t < m, s t ≤ s (t + 1) ∧ v t < 2 ^ (s (t + 1) - s t)
+
+theorem tS_succ (s v : ℕ → ℕ) (n : ℕ) : tS s v (n + 1) = tS s v n + 2 ^ s n * v n := by
+  rw [tS, Finset.sum_range_succ]; rfl
+
+theorem tS_lt {s v : ℕ → ℕ} {m : ℕ} (h : Tiled s v m) : ∀ n ≤ m, tS s v n < 2 ^ s n
+  | 0, _ => by simp [tS]
+  | n + 1, hn => by
+    obtain ⟨hs, hv⟩ := h n (by omega)
+    have ih := tS_lt h n (by omega)
+    rw [tS_succ]
+    have hp : 2 ^ s (n + 1) = 2 ^ s n * 2 ^ (s (n + 1) - s n) := by
+      rw [← Nat.pow_add, Nat.add_sub_cancel' hs]
+    rw [hp]
+    calc tS s v n + 2 ^ s n * v n < 2 ^ s n + 2 ^ s n * v n := by omega
+      _ = 2 ^ s n * (v n + 1) := by ring
+      _ ≤ 2 ^ s n * 2 ^ (s (n + 1) - s n) := Nat.mul_le_mul_left _ hv
+
+theorem tS_mod {s v : ℕ → ℕ} {m : ℕ} (h : Tiled s v m) {n : ℕ} (hn : n ≤ m) :
+    ∀ k, n + k ≤ m → tS s v (n + k) % 2 ^ s n = tS s v n
+  | 0, _ => by rw [Nat.add_zero]; exact Nat.mod_eq_of_lt (tS_lt h n hn)
+  | k + 1, hk => by
+    have ih := tS_mod h hn k (by omega)
+    rw [← Nat.add_assoc, tS_succ]
+    have hle : s n ≤ s (n + k) := by
+      clear ih
+      induction k with
+      | zero => rfl
+      | succ k ihk => exact le_trans (ihk (by omega)) ((h (n + k) (by omega)).1)
+    have hd : 2 ^ s n ∣ 2 ^ s (n + k) := Nat.pow_dvd_pow 2 hle
+    obtain ⟨c, hc⟩ := hd
+    rw [hc, Nat.mul_assoc, Nat.add_mul_mod_self_left, ih]
+
+theorem tS_get {s v : ℕ → ℕ} {m : ℕ} (h : Tiled s v m) {i : ℕ} (hi : i < m) :
+    tS s v m / 2 ^ s i % 2 ^ (s (i + 1) - s i) = v i := by
+  obtain ⟨hs, hv⟩ := h i hi
+  rw [← Nat.mod_mul_right_div_self, ← Nat.pow_add, Nat.add_sub_cancel' hs]
+  have := tS_mod h (n := i + 1) (by omega) (m - (i + 1)) (by omega)
+  rw [show i + 1 + (m - (i + 1)) = m by omega] at this
+  rw [this, tS_succ, Nat.add_mul_div_left _ _ (by positivity),
+    Nat.div_eq_of_lt (tS_lt h i (by omega)), Nat.zero_add]
+
+/-- Two words of disjoint bits add as their integers: `a < 2^s`. -/
+theorem eOfNat128_add_shift {a s b : ℕ} (ha : a < 2 ^ s) :
+    eOfNat128 a + eOfNat128 (2 ^ s * b) = eOfNat128 (a + 2 ^ s * b) := by
+  rw [← eOfNat128_xor, Nat.xor_comm, two_pow_mul_xor ha, Nat.add_comm]
+
+theorem eOfNat128_tS {s v : ℕ → ℕ} {m : ℕ} (h : Tiled s v m) : ∀ n ≤ m,
+    ∑ t ∈ Finset.range n, eOfNat128 (2 ^ s t * v t) = eOfNat128 (tS s v n)
+  | 0, _ => by simp [tS, eOfNat128_zero]
+  | n + 1, hn => by
+    rw [Finset.sum_range_succ, eOfNat128_tS h n (by omega), eOfNat128_add_shift
+      (tS_lt h n (by omega)), tS_succ]
+
+/-! ## Values of optional sums -/
+
+/-- The value of a running sum, `0` while the compiler folds it. -/
+def qwOpt (σ : Val) : Option V → E
+  | none => 0
+  | some v => σ v
+
+/-! ## Atom blocks -/
+
+/-- Every atom of the block holds. -/
+def qwAH (rd : Reader) (σ : Val) (ss : List Stmt) : Prop := ∀ a, Stmt.atom a ∈ ss → a.Holds rd σ
+
+theorem qwAH_append {rd : Reader} {σ : Val} {xs ys : List Stmt} :
+    qwAH rd σ (xs ++ ys) ↔ qwAH rd σ xs ∧ qwAH rd σ ys := by
+  simp only [qwAH, List.mem_append]
+  exact ⟨fun h ↦ ⟨fun a ha ↦ h a (Or.inl ha), fun a ha ↦ h a (Or.inr ha)⟩,
+    fun h a ha ↦ ha.elim (h.1 a) (h.2 a)⟩
+
+theorem qwAH_cons {rd : Reader} {σ : Val} {a : Atom} {ss : List Stmt} :
+    qwAH rd σ (.atom a :: ss) ↔ a.Holds rd σ ∧ qwAH rd σ ss := by
+  simp only [qwAH, List.mem_cons, Stmt.atom.injEq]
+  exact ⟨fun h ↦ ⟨h a (Or.inl rfl), fun b hb ↦ h b (Or.inr hb)⟩,
+    fun h b hb ↦ hb.elim (fun e ↦ e ▸ h.1) (h.2 b)⟩
+
+theorem qwAH_nil {rd : Reader} {σ : Val} : qwAH rd σ [] ↔ True := by simp [qwAH]
+
+/-- A statement is an atom. -/
+def isAtomB : Stmt → Bool
+  | .atom _ => true
+  | _ => false
+
+theorem allAtoms_of_all {ss : List Stmt} (h : ss.all isAtomB = true) : AllAtoms ss := fun s hs ↦ by
+  have := List.all_eq_true.mp h s hs
+  cases s with
+  | atom a => exact ⟨a, rfl⟩
+  | _ => simp [isAtomB] at this
+
+theorem qwScale_atoms (x : V) (c k : ℕ) : (qwScale x c k).1.all isAtomB = true := by
+  unfold qwScale; split <;> simp [isAtomB]
+
+theorem qwAcc_atoms (acc : Option V) (t : V) (k : ℕ) : (qwAcc acc t k).1.all isAtomB = true := by
+  cases acc <;> simp [qwAcc, isAtomB]
+
+theorem qwRead_atoms (c : V) (start w k : ℕ) : (qwRead c start w k).1.all isAtomB = true := by
+  simp [qwRead, isAtomB]
+
+theorem qwSquares_atoms (x : V) : ∀ a k, (qwSquares x a k).1.all isAtomB = true
+  | 0, _ => rfl
+  | a + 1, k => by
+    simp only [qwSquares, List.all_cons, isAtomB, Bool.true_and]
+    exact qwSquares_atoms _ a _
+
+theorem qwSplit_atoms (c : V) (start a w k : ℕ) : (qwSplit c start a w k).1.all isAtomB = true := by
+  simp only [qwSplit, List.all_append, qwSquares_atoms, List.all_cons, List.all_nil, isAtomB,
+    Bool.and_true]
+
+theorem qwWindow_atoms (d cd base cut at0 i k : ℕ) (lo hi : Option V) :
+    (qwWindow d cd base cut at0 i k lo hi).1.all isAtomB = true := by
+  simp only [qwWindow]
+  split_ifs <;> simp only [List.all_append, qwRead_atoms, qwScale_atoms, qwAcc_atoms,
+    qwSplit_atoms, Bool.and_true]
+
+theorem qwWindows_atoms (d cd base cut at0 : ℕ) : ∀ i n k lo hi,
+    (qwWindows d cd base cut at0 i n k lo hi).1.all isAtomB = true
+  | _, 0, _, _, _ => rfl
+  | i, n + 1, k, lo, hi => by
+    simp only [qwWindows, List.all_append, qwWindow_atoms, qwWindows_atoms, Bool.and_true]
+
+theorem qwPr_atoms (j base cut d k : ℕ) (lo hi : V) (recon : Option V) :
+    (qwPr j base cut d k lo hi recon).1.all isAtomB = true := by
+  unfold qwPr; split
+  · simp [isAtomB]
+  · split <;> simp [isAtomB]
+
+theorem qwPtr_atoms (j n k : ℕ) : (qwPtr j n k).1.all isAtomB = true := by
+  unfold qwPtr; split <;> simp [isAtomB]
+
+theorem qwPos_atoms (d cd j k : ℕ) (recon : Option V) :
+    (qwPos d cd j k recon).1.all isAtomB = true := by
+  simp only [qwPos, List.all_append, qwWindows_atoms, qwPr_atoms, qwPtr_atoms, Bool.and_true]
+
+theorem qwPositions_atoms (d cd : ℕ) : ∀ j n k recon,
+    (qwPositions d cd j n k recon).1.all isAtomB = true
+  | _, 0, _, _ => rfl
+  | j, n + 1, k, recon => by
+    simp only [qwPositions, List.all_append, qwPos_atoms, qwPositions_atoms, Bool.and_true]
+
+theorem qwRest_atoms (d : ℕ) : ∀ i n k recon, (qwRest d i n k recon).1.all isAtomB = true
+  | _, 0, _, _ => rfl
+  | i, n + 1, k, recon => by
+    simp only [qwRest, List.all_append, qwRead_atoms, qwScale_atoms, qwAcc_atoms, qwRest_atoms,
+      Bool.and_true]
+
+/-! ## The blocks' values -/
+
+theorem cbWord_zero' : cbWord 0 = 1 := by rw [cbWord]; exact word_one
+
+theorem cbWord_eq' (i : ℕ) : cbWord i = coordBasis i := by
+  simp only [cbWord, word, K.ofBits_mod]; rfl
+
+theorem qwScale_val {rd : Reader} {σ : Val} {x : V} {c k : ℕ} (h : qwAH rd σ (qwScale x c k).1) :
+    σ (qwScale x c k).2.2 = σ x * cbWord c := by
+  by_cases hc : c = 0
+  · simp only [qwScale, hc, ↓reduceIte, cbWord_zero', mul_one]
+  · simp only [qwScale, hc, ↓reduceIte, qwAH_cons, qwAH_nil, Atom.Holds] at h ⊢
+    rw [h.2.1, h.1]
+
+theorem qwAcc_val {rd : Reader} {σ : Val} {acc : Option V} {t : V} {k : ℕ}
+    (h : qwAH rd σ (qwAcc acc t k).1) : qwOpt σ (qwAcc acc t k).2.2 = qwOpt σ acc + σ t := by
+  cases acc with
+  | none => simp [qwAcc, qwOpt]
+  | some a =>
+    simp only [qwAcc, qwAH_cons, qwAH_nil, Atom.Holds] at h
+    simp [qwAcc, qwOpt, h.1]
+
+theorem qwSquares_val {rd : Reader} {σ : Val} : ∀ {x : V} {a k : ℕ},
+    qwAH rd σ (qwSquares x a k).1 → σ (qwSquares x a k).2 = σ x ^ (2 ^ a)
+  | _, 0, _, _ => by simp [qwSquares]
+  | x, a + 1, k, h => by
+    simp only [qwSquares, qwAH_cons, Atom.Holds] at h ⊢
+    rw [qwSquares_val h.2, h.1, pow_succ, pow_mul, sq, mul_pow]
+
+end
+end LeanVM.Guest.B1
 
 /-!
 # `decode_query_windows` (`guests/lean_ethereum.py`)
 
-`decode_query_windows(word, positions, win_ptrs, tabs, d, cd)` (template `qwBody d cd`) hints the
-squeezed word's bits in windows, each `g^n` range checked below `2^w` and read back through
-`tabs`, and asserts that the positions' windows and the 7-bit windows above them rebuild the word.
-On a memory of at most `2^32` words, with `tabs[g^n] = n` (`WinTabs`, the table `open_stacked`
-writes), its meaning (`MeaningDecodeQueryWindows`): position `j` is the word's `d` bits from
-`j·d` (one chunk of `sampleQueriesAux`), stored at `positions[j]`, and its windows
-(`qwWin`: the path six bits at a time from the bottom, the cap child bit, the cap parent index)
-are `g^`(their bits) in the frame run `p` from `j·qwN`, the pointer `p·g^(j·qwN)` stored at
-`win_ptrs[j]`.
+`decode_query_windows(word, queries, tabs, d, cd)` (template `qwBody d cd`) hints the squeezed
+word's bits in windows, each `g^n` range checked below `2^w` and read back through `tabs`, and
+asserts that the positions' windows and the 7-bit windows above them rebuild the word. On a memory
+of at most `2^32` words, with `tabs[g^n] = n` (`WinTabs`, the table `open_stacked` takes), its
+meaning (`MeaningDecodeQueryWindows`): position `j` is the word's `d` bits from `j·d` (one chunk
+of `sampleQueriesAux`), stored in query `j`'s record at `queries[j]`, and its windows (`qwWin`:
+the path six bits at a time from the bottom, then the cap leaf's index) are `g^`(their bits) in
+the frame run `p` from `j·qwN`, the pointer `p·g^(j·qwN)` stored at `queries[qWins + j]`.
 
 The proof: each window's cell is `g^n` with `n` below its bound (`qw_rc`, the range check on a
 memory of at most `2^32` words) and its pattern `n` (`qwRead_sound`, `qwSplit_sound`); a
@@ -34,7 +242,7 @@ the positions and the rest windows (`tS`), so each digit is the word's (`tS_get`
 namespace LeanVM.Guest.B1
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
-open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
+open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Verifier
 
 @[expose] public section
 
@@ -43,27 +251,25 @@ open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.P
 /-- Position `j` of depth `d` of a word: its bits `j·d ..< (j + 1)·d`. -/
 def qwPosOf (d : ℕ) (w : E) (j : ℕ) : ℕ := (eToNat w >>> (j * d)) % 2 ^ d
 
-/-- **`decode_query_windows(word, positions, win_ptrs, tabs, d, cd)`**: for each position
-`j < 128 / d`, `positions[j]` is position `j` of the word and `win_ptrs[j]` names a frame run
-holding the position's windows `g^(qwVal)`. -/
+/-- **`decode_query_windows(word, queries, tabs, d, cd)`**: for each position `j < 128 / d`,
+`queries[j]` is position `j` of the word and `queries[qWins + j]` names a frame run holding the
+position's windows `g^(qwVal)`. -/
 def MeaningDecodeQueryWindows (d cd : ℕ) (rd : Reader) : List E → List E → Prop
-  | [w, pos, ptrs, _], rets => rets = [] ∧ ∀ j < 128 / d,
-      LoadHolds rd pos j (eOfNat (qwPosOf d w j)) ∧
-      ∃ p : E, LoadHolds rd ptrs j p ∧ FrameRun rd p (qwN d cd) fun i ↦ gen ^ qwVal d cd (qwPosOf d w j) i
+  | [w, queries, _], rets => rets = [] ∧ ∀ j < 128 / d,
+      LoadHolds rd queries j (eOfNat (qwPosOf d w j)) ∧
+      ∃ p : E, LoadHolds rd queries (qWins + j) p ∧
+        FrameRun rd p (qwN d cd) fun i ↦ gen ^ qwVal d cd (qwPosOf d w j) i
   | _, _ => False
 
 /-- `P`'s relation at `decode_query_windows__L{d}_L{cd}` establishes its meaning, on a memory
 image of at most `2^32` words holding the window table at `tabs`. -/
 def decode_query_windows_SpecP (P : Program) (name : FnId) (d cd : ℕ) : Prop :=
-  ∀ {κ : ℕ}, κ ≤ 32 → ∀ (L : MemoryImage κ) (args rets : List E), WinTabs L.read (args.getD 3 0) →
+  ∀ {κ : ℕ}, κ ≤ 32 → ∀ (L : MemoryImage κ) (args rets : List E), WinTabs L.read (args.getD 2 0) →
     P.Rel L.read name args rets → MeaningDecodeQueryWindows d cd L.read args rets
 
 /-- Every deployed specialization. -/
 def decode_query_windows_all_SpecP (P : Program) : Prop :=
   ∀ p ∈ queryWindowsShapes, decode_query_windows_SpecP P p.1 p.2.1 p.2.2
-
-/-- The window table covers the 7-bit windows. -/
-theorem winTab_128 : (128 : ℕ) ≤ 2 ^ winTabBits := by decide
 
 /-! ## The shapes -/
 
@@ -75,8 +281,8 @@ def qwTop (d t : ℕ) : ℕ := if t < 128 / d then t * d else min 128 (128 / d *
 
 /-- What the proof needs of a shape, decided for the deployed ones. -/
 def QwShape (d cd : ℕ) : Prop :=
-  12 ≤ d ∧ d ≤ 28 ∧ 128 / d * qwN d cd ≤ 36 ∧ qwOff d cd 0 = 0 ∧ qwN d cd ≤ 8 ∧
-    (∀ i < qwN d cd, 1 ≤ (qwWin d cd i).2 ∧ (qwWin d cd i).2 ≤ 7 ∧
+  12 ≤ d ∧ d ≤ 28 ∧ 128 / d * qwN d cd ≤ lit% qwCap ∧ qwOff d cd 0 = 0 ∧ qwN d cd ≤ 8 ∧
+    (∀ i < qwN d cd, 1 ≤ (qwWin d cd i).2 ∧ (qwWin d cd i).2 ≤ 8 ∧
       qwOff d cd i + (qwWin d cd i).2 = qwOff d cd (i + 1) ∧
       (qwWin d cd i).1 + (qwWin d cd i).2 ≤ d) ∧
     (∀ r < qwRestN d, (qwRestWin d r).1 = qwTop d (128 / d + r) ∧
@@ -92,14 +298,14 @@ theorem qwShape_all : ∀ p ∈ queryWindowsShapes, QwShape p.2.1 p.2.2 := by de
 
 /-! ## Range checks and table reads -/
 
-theorem qwBound_eq {w : ℕ} (hw : w ≤ 7) :
+theorem qwBound_eq {w : ℕ} (hw : w ≤ 11) :
     qwBound w = ofK (Parameters.addressOfIndex (2 ^ w - 1)) := by
-  have : 2 ^ w ≤ 2 ^ 7 := Nat.pow_le_pow_right (by decide) hw
+  have : 2 ^ w ≤ 2 ^ 11 := Nat.pow_le_pow_right (by decide) hw
   rw [qwBound, gpowK_eq (by unfold u128Bound; omega), ofK_eq_ofLimbs]
 
 /-- A range check against `g^(K-1)` on a memory of at most `2^32` words: `x = g^e`, `e < K`. -/
 theorem qw_rc {κ : ℕ} (hκ : κ ≤ 32) (L : MemoryImage κ) {x y t1 t2 : E} {K : ℕ} (hK1 : 1 ≤ K)
-    (hK : K ≤ 128) (h1 : LoadHolds L.read x 0 t1)
+    (hK : K ≤ 2 ^ 11) (h1 : LoadHolds L.read x 0 t1)
     (hk : ofK (Parameters.addressOfIndex (K - 1)) = x * y) (h3 : LoadHolds L.read y 0 t2) :
     ∃ e < K, x = gen ^ e := by
   have hκ64 : κ < 64 := by omega
@@ -122,29 +328,27 @@ section reads
 variable {κ : ℕ} (hκ : κ ≤ 32) (L : MemoryImage κ) {σ : Val} (hT : WinTabs L.read (σ (.n (valf% «decode_query_windows» "tabs"))))
 include hκ hT
 
-theorem qwRead_sound {c : V} {start w k : ℕ} (hw : w ≤ 7)
+theorem qwRead_sound {c : V} {start w k : ℕ} (hw : w ≤ 11)
     (h : qwAH L.read σ (qwRead c start w k).1) :
     ∃ n < 2 ^ w, σ c = gen ^ n ∧ σ (qwRead c start w k).2.2 = eOfNat n := by
   simp only [qwRead, qwAH_cons, qwAH_nil, Atom.Holds] at h ⊢
   obtain ⟨-, hk, ⟨r1, r2, r3⟩, hm, hl, -⟩ := h
-  have h2w : 2 ^ w ≤ 128 := le_trans (Nat.pow_le_pow_right (n := 2) (by decide) hw) (by decide)
+  have h2w : 2 ^ w ≤ 2 ^ 11 := Nat.pow_le_pow_right (by decide) hw
   obtain ⟨n, hn, hc⟩ := qw_rc hκ L (K := 2 ^ w) Nat.one_le_two_pow h2w r1
     (by rw [← qwBound_eq hw, ← hk, r2]) r3
   refine ⟨n, hn, hc, ?_⟩
   rw [hm, hc, loadHolds_mul_gen_pow, Nat.add_zero] at hl
-  exact loadHolds_unique hl (hT n (lt_of_lt_of_le (by omega) winTab_128))
+  exact loadHolds_unique hl (hT n (lt_of_lt_of_le hn h2w))
 
-theorem qwSplit_sound {c : V} {start a w k : ℕ} (ha1 : 1 ≤ a) (ha : a < w) (hw : w ≤ 7)
+theorem qwSplit_sound {c : V} {start a w k : ℕ} (ha1 : 1 ≤ a) (ha : a < w) (hw : w ≤ 11)
     (h : qwAH L.read σ (qwSplit c start a w k).1) :
     ∃ n1 < 2 ^ a, ∃ n2 < 2 ^ (w - a), σ c = gen ^ (n1 + 2 ^ a * n2) ∧
       σ (qwSplit c start a w k).2.2.1 = eOfNat n1 ∧ σ (qwSplit c start a w k).2.2.2 = eOfNat n2 := by
   simp only [qwSplit, qwAH_append, qwAH_cons, qwAH_nil, Atom.Holds] at h ⊢
   obtain ⟨⟨⟨-, -, hk2, ⟨r1, r2, r3⟩, hk6, ⟨s1, s2, s3⟩, -⟩, hsq⟩, hc, hm1, hl1, hm2, hl2, -⟩ := h
   have hsv := qwSquares_val hsq
-  have h2a : 2 ^ a ≤ 128 :=
-    le_trans (Nat.pow_le_pow_right (n := 2) (by decide) (show a ≤ 7 by omega)) (by decide)
-  have h2b : 2 ^ (w - a) ≤ 128 :=
-    le_trans (Nat.pow_le_pow_right (n := 2) (by decide) (show w - a ≤ 7 by omega)) (by decide)
+  have h2a : 2 ^ a ≤ 2 ^ 11 := Nat.pow_le_pow_right (by decide) (by omega)
+  have h2b : 2 ^ (w - a) ≤ 2 ^ 11 := Nat.pow_le_pow_right (by decide) (by omega)
   obtain ⟨n1, hn1, hc1⟩ := qw_rc hκ L (K := 2 ^ a) Nat.one_le_two_pow h2a r1
     (by rw [← qwBound_eq (by omega), ← hk2, r2]) r3
   obtain ⟨n2, hn2, hc2⟩ := qw_rc hκ L (K := 2 ^ (w - a)) Nat.one_le_two_pow h2b s1
@@ -152,9 +356,9 @@ theorem qwSplit_sound {c : V} {start a w k : ℕ} (ha1 : 1 ≤ a) (ha : a < w) (
   refine ⟨n1, hn1, n2, hn2, ?_, ?_, ?_⟩
   · rw [hc, hsv, hc1, hc2, ← pow_mul, ← pow_add, Nat.mul_comm]
   · rw [hm1, hc1, loadHolds_mul_gen_pow, Nat.add_zero] at hl1
-    exact loadHolds_unique hl1 (hT n1 (lt_of_lt_of_le (by omega) winTab_128))
+    exact loadHolds_unique hl1 (hT n1 (lt_of_lt_of_le hn1 h2a))
   · rw [hm2, hc2, loadHolds_mul_gen_pow, Nat.add_zero] at hl2
-    exact loadHolds_unique hl2 (hT n2 (lt_of_lt_of_le (by omega) winTab_128))
+    exact loadHolds_unique hl2 (hT n2 (lt_of_lt_of_le hn2 h2b))
 
 end reads
 
@@ -172,9 +376,9 @@ def qwHiT (off w cut n : ℕ) : E :=
 
 theorem qwWindow_sound {κ : ℕ} (hκ : κ ≤ 32) (L : MemoryImage κ) {σ : Val}
     (hT : WinTabs L.read (σ (.n (valf% «decode_query_windows» "tabs")))) {d cd base cut at0 i k : ℕ} {lo hi : Option V}
-    (hw : (qwWin d cd i).2 ≤ 7)
+    (hw : (qwWin d cd i).2 ≤ 11)
     (h : qwAH L.read σ (qwWindow d cd base cut at0 i k lo hi).1) :
-    ∃ n < 2 ^ (qwWin d cd i).2, σ (.n (5 + at0 + i)) = gen ^ n ∧
+    ∃ n < 2 ^ (qwWin d cd i).2, σ (.n ((valf% «decode_query_windows» "wins[0]") + at0 + i)) = gen ^ n ∧
       qwOpt σ (qwWindow d cd base cut at0 i k lo hi).2.2.1 =
         qwOpt σ lo + qwLoT (qwWin d cd i).1 (qwWin d cd i).2 cut n ∧
       qwOpt σ (qwWindow d cd base cut at0 i k lo hi).2.2.2 =
@@ -223,10 +427,10 @@ theorem qwWindow_sound {κ : ℕ} (hκ : κ ≤ 32) (L : MemoryImage κ) {σ : V
 theorem qwWindows_sound {κ : ℕ} (hκ : κ ≤ 32) (L : MemoryImage κ) {σ : Val}
     (hT : WinTabs L.read (σ (.n (valf% «decode_query_windows» "tabs")))) {d cd base cut at0 : ℕ} :
     ∀ (i m k : ℕ) (lo hi : Option V),
-      (∀ t < m, 1 ≤ (qwWin d cd (i + t)).2 ∧ (qwWin d cd (i + t)).2 ≤ 7) →
+      (∀ t < m, 1 ≤ (qwWin d cd (i + t)).2 ∧ (qwWin d cd (i + t)).2 ≤ 11) →
       qwAH L.read σ (qwWindows d cd base cut at0 i m k lo hi).1 →
       ∃ ns : ℕ → ℕ, (∀ t < m, ns t < 2 ^ (qwWin d cd (i + t)).2 ∧
-          σ (.n (5 + at0 + (i + t))) = gen ^ ns t) ∧
+          σ (.n ((valf% «decode_query_windows» "wins[0]") + at0 + (i + t))) = gen ^ ns t) ∧
         qwOpt σ (qwWindows d cd base cut at0 i m k lo hi).2.2.1 = qwOpt σ lo +
           ∑ t ∈ Finset.range m, qwLoT (qwWin d cd (i + t)).1 (qwWin d cd (i + t)).2 cut (ns t) ∧
         qwOpt σ (qwWindows d cd base cut at0 i m k lo hi).2.2.2 = qwOpt σ hi +
@@ -255,7 +459,6 @@ theorem qwWindows_sound {κ : ℕ} (hκ : κ ≤ 32) (L : MemoryImage κ) {σ : 
       simp only [Nat.add_one_ne_zero, ↓reduceIte, Nat.add_sub_cancel, Nat.add_zero]
       congr 1; rw [add_comm]; congr 1
       exact Finset.sum_congr rfl fun t _ ↦ by rw [show i + 1 + t = i + (t + 1) by omega]
-
 
 /-! ## A position's runs -/
 
@@ -347,7 +550,6 @@ theorem qwSums {d cd cut : ℕ} (hs : QwShape d cd) (hc : cut ≤ 64) {ns : ℕ 
           eOfNat_mul_cbWord hn hw1 (by omega), add_comm, eOfNat_add_of_lt hSd, Nat.add_comm]
         exact ⟨rfl, rfl⟩
 
-
 /-! ## A position's store, its reconstruction term and its pointer -/
 
 theorem qwPr_sound {rd : Reader} {σ : Val} {j base cut d k : ℕ} {lo hi : V} {recon : Option V}
@@ -355,7 +557,7 @@ theorem qwPr_sound {rd : Reader} {σ : Val} {j base cut d k : ℕ} {lo hi : V} {
     {P : ℕ} (hP : P < 2 ^ d) (hd : 1 ≤ d) (hd26 : d ≤ 28) (hbase : base + d ≤ 128)
     (hcut : cut = 64 - base % 64) (hlo : σ lo = eOfNat (P % 2 ^ cut))
     (hhi : cut < d → σ hi = eOfNat (P / 2 ^ cut)) :
-    LoadHolds rd (σ (.n (valf% «decode_query_windows» "positions_out"))) j (eOfNat P) ∧
+    LoadHolds rd (σ (.n (valf% «decode_query_windows» "queries"))) j (eOfNat P) ∧
       qwOpt σ (qwPr j base cut d k lo hi recon).2.2 = qwOpt σ recon + eOfNat128 (2 ^ base * P) := by
   have hb64 : base % 64 < 64 := Nat.mod_lt _ (by decide)
   unfold qwPr at h ⊢
@@ -421,11 +623,11 @@ theorem qwPr_sound {rd : Reader} {σ : Val} {j base cut d k : ℕ} {lo hi : V} {
 theorem gw_eq {n : ℕ} (h : n < 2 ^ 64) : E.ofLimbs (gpowK n) 0 = gen ^ n := by
   rw [gpowK_eq (by unfold u128Bound; omega), ← ofK_eq_ofLimbs, gen_pow_eq_ofK]
 
-theorem qwPtr_sound {rd : Reader} {σ : Val} {j n k : ℕ} (hjn : j * n + n ≤ 36)
-    (h4 : FrameRun rd (σ (.n (valf% «decode_query_windows» "s5#0"))) 36 fun i ↦ σ (.n (5 + i)))
+theorem qwPtr_sound {rd : Reader} {σ : Val} {j n k : ℕ} (hjn : j * n + n ≤ lit% qwCap)
+    (h4 : FrameRun rd (σ (.n (valf% «decode_query_windows» "s4#0"))) lit% qwCap fun i ↦ σ (.n ((valf% «decode_query_windows» "wins[0]") + i)))
     (h : qwAH rd σ (qwPtr j n k).1) :
-    LoadHolds rd (σ (.n (valf% «decode_query_windows» "win_ptrs_out"))) j (σ (.n (qwPtr j n k).2.2)) ∧
-      FrameRun rd (σ (.n (qwPtr j n k).2.2)) n fun i ↦ σ (.n (5 + j * n + i)) := by
+    LoadHolds rd (σ (.n (valf% «decode_query_windows» "queries"))) (qWins + j) (σ (.n (qwPtr j n k).2.2)) ∧
+      FrameRun rd (σ (.n (qwPtr j n k).2.2)) n fun i ↦ σ (.n ((valf% «decode_query_windows» "wins[0]") + j * n + i)) := by
   unfold qwPtr at h ⊢
   by_cases hj : j = 0
   · subst hj
@@ -497,18 +699,17 @@ theorem qwOpt_getD {σ : Val} {o : Option V} (h : o.isSome = true) (v : V) :
   | none => simp at h
   | some _ => rfl
 
-
 /-! ## A position -/
 
 theorem qwPos_sound {κ : ℕ} (hκ : κ ≤ 32) (L : MemoryImage κ) {σ : Val}
-    (hT : WinTabs L.read (σ (.n (valf% «decode_query_windows» "tabs")))) (h4 : FrameRun L.read (σ (.n (valf% «decode_query_windows» "s5#0"))) 36 fun i ↦ σ (.n (5 + i)))
+    (hT : WinTabs L.read (σ (.n (valf% «decode_query_windows» "tabs")))) (h4 : FrameRun L.read (σ (.n (valf% «decode_query_windows» "s4#0"))) lit% qwCap fun i ↦ σ (.n ((valf% «decode_query_windows» "wins[0]") + i)))
     {d cd : ℕ} (hs : QwShape d cd) {j k : ℕ}
     {recon : Option V} (hj : j < 128 / d) (hrec : recon = none → j = 0)
     (h : qwAH L.read σ (qwPos d cd j k recon).1) :
-    ∃ P < 2 ^ d, LoadHolds L.read (σ (.n (valf% «decode_query_windows» "positions_out"))) j (eOfNat P) ∧
+    ∃ P < 2 ^ d, LoadHolds L.read (σ (.n (valf% «decode_query_windows» "queries"))) j (eOfNat P) ∧
       qwOpt σ (qwPos d cd j k recon).2.2 = qwOpt σ recon + eOfNat128 (2 ^ (j * d) * P) ∧
       (qwPos d cd j k recon).2.2.isSome = true ∧
-      ∃ p : E, LoadHolds L.read (σ (.n (valf% «decode_query_windows» "win_ptrs_out"))) j p ∧
+      ∃ p : E, LoadHolds L.read (σ (.n (valf% «decode_query_windows» "queries"))) (qWins + j) p ∧
         FrameRun L.read p (qwN d cd) fun i ↦ gen ^ ((P >>> (qwWin d cd i).1) % 2 ^ (qwWin d cd i).2) := by
   have hd14 := hs.1
   have hd26 := hs.2.1
@@ -524,7 +725,7 @@ theorem qwPos_sound {κ : ℕ} (hκ : κ ≤ 32) (L : MemoryImage κ) {σ : Val}
   set cut := 64 - j * d % 64
   have hcut : cut ≤ 64 := by omega
   obtain ⟨ns, hns, elo, ehi⟩ := qwWindows_sound hκ L hT 0 (qwN d cd) k none none
-    (fun t ht ↦ by rw [Nat.zero_add]; exact ⟨(hwin t ht).1, (hwin t ht).2.1⟩) hw
+    (fun t ht ↦ by rw [Nat.zero_add]; exact ⟨(hwin t ht).1, (hwin t ht).2.1.trans (by decide)⟩) hw
   simp only [Nat.zero_add] at hns elo ehi
   have hns' : ∀ t < qwN d cd, ns t < 2 ^ (qwWin d cd t).2 := fun t ht ↦ (hns t ht).1
   have ht := qw_tiled hs hns'
@@ -544,7 +745,7 @@ theorem qwPos_sound {κ : ℕ} (hκ : κ ≤ 32) (L : MemoryImage κ) {σ : Val}
   obtain ⟨hpos, hrc⟩ := qwPr_sound hpr (fun h0 ↦ by rw [hrec h0, Nat.zero_mul]) hP (by omega) hd26
     hbase rfl (by rw [qwOpt_getD (σ := σ) hlos, elo, sl]; simp [qwOpt, P])
     (fun hc ↦ by rw [qwOpt_getD (σ := σ) (hhis hc), ehi, sh]; simp [qwOpt, P])
-  have hjn : j * qwN d cd + qwN d cd ≤ 36 := by
+  have hjn : j * qwN d cd + qwN d cd ≤ lit% qwCap := by
     have := hs.2.2.1
     have : (j + 1) * qwN d cd ≤ 128 / d * qwN d cd := Nat.mul_le_mul_right _ hj
     nlinarith
@@ -561,15 +762,14 @@ theorem qwPos_sound {κ : ℕ} (hκ : κ ≤ 32) (L : MemoryImage κ) {σ : Val}
     rw [← he, Nat.add_sub_cancel_left] at this
     rw [this]
 
-
 /-! ## The positions, the rest, the word -/
 
 theorem qwPositions_sound {κ : ℕ} (hκ : κ ≤ 32) (L : MemoryImage κ) {σ : Val}
-    (hT : WinTabs L.read (σ (.n (valf% «decode_query_windows» "tabs")))) (h4 : FrameRun L.read (σ (.n (valf% «decode_query_windows» "s5#0"))) 36 fun i ↦ σ (.n (5 + i)))
+    (hT : WinTabs L.read (σ (.n (valf% «decode_query_windows» "tabs")))) (h4 : FrameRun L.read (σ (.n (valf% «decode_query_windows» "s4#0"))) lit% qwCap fun i ↦ σ (.n ((valf% «decode_query_windows» "wins[0]") + i)))
     {d cd : ℕ} (hs : QwShape d cd) : ∀ (j m k : ℕ) (recon : Option V), j + m ≤ 128 / d →
       (recon = none → j = 0) → qwAH L.read σ (qwPositions d cd j m k recon).1 →
-      ∃ Ps : ℕ → ℕ, (∀ t < m, Ps t < 2 ^ d ∧ LoadHolds L.read (σ (.n (valf% «decode_query_windows» "positions_out"))) (j + t) (eOfNat (Ps t)) ∧
-          ∃ p : E, LoadHolds L.read (σ (.n (valf% «decode_query_windows» "win_ptrs_out"))) (j + t) p ∧ FrameRun L.read p (qwN d cd)
+      ∃ Ps : ℕ → ℕ, (∀ t < m, Ps t < 2 ^ d ∧ LoadHolds L.read (σ (.n (valf% «decode_query_windows» "queries"))) (j + t) (eOfNat (Ps t)) ∧
+          ∃ p : E, LoadHolds L.read (σ (.n (valf% «decode_query_windows» "queries"))) (qWins + (j + t)) p ∧ FrameRun L.read p (qwN d cd)
             fun i ↦ gen ^ ((Ps t >>> (qwWin d cd i).1) % 2 ^ (qwWin d cd i).2)) ∧
         qwOpt σ (qwPositions d cd j m k recon).2.2 = qwOpt σ recon +
           ∑ t ∈ Finset.range m, eOfNat128 (2 ^ ((j + t) * d) * Ps t) ∧
@@ -607,7 +807,7 @@ theorem qwRest_sound {κ : ℕ} (hκ : κ ≤ 32) (L : MemoryImage κ) {σ : Val
     simp only [qwRest, qwAH_append] at h ⊢
     obtain ⟨⟨⟨hr, hsc⟩, ha⟩, hrest⟩ := h
     obtain ⟨-, -, hw1, hw7, h192, h64⟩ := hs.2.2.2.2.2.2.1 i (by omega)
-    obtain ⟨n, hn, -, hv⟩ := qwRead_sound hκ L hT hw7 hr
+    obtain ⟨n, hn, -, hv⟩ := qwRead_sound hκ L hT (hw7.trans (by decide)) hr
     obtain ⟨rs, hrs, ev, esome⟩ := qwRest_sound hκ L hT hs (i + 1) m _ _ (by omega) hrest
     refine ⟨fun t ↦ if t = 0 then n else rs (t - 1), fun t ht ↦ ?_, ?_,
       fun _ ↦ esome (qwAcc_isSome _ _ _)⟩
@@ -629,9 +829,9 @@ theorem qwRest_sound {κ : ℕ} (hκ : κ ≤ 32) (L : MemoryImage κ) {σ : Val
       exact Finset.sum_congr rfl fun t _ ↦ by rw [show i + 1 + t = i + (t + 1) by omega]
 
 theorem qwBody_atoms (d cd : ℕ) :
-    ([Stmt.atom (.frameAddr (.n (valf% «decode_query_windows» "s5#0")) qwRun)] ++ (qwPositions d cd 0 (128 / d) 41 none).1 ++
-      (qwRest d 0 (qwRestN d) (qwPositions d cd 0 (128 / d) 41 none).2.1
-        (qwPositions d cd 0 (128 / d) 41 none).2.2).1).all isAtomB = true := by
+    ([Stmt.atom (.frameAddr (.n (valf% «decode_query_windows» "s4#0")) qwRun)] ++ (qwPositions d cd 0 (128 / d) lit% qwK0 none).1 ++
+      (qwRest d 0 (qwRestN d) (qwPositions d cd 0 (128 / d) lit% qwK0 none).2.1
+        (qwPositions d cd 0 (128 / d) lit% qwK0 none).2.2).1).all isAtomB = true := by
   simp only [List.all_append, qwPositions_atoms, qwRest_atoms, List.all_cons, List.all_nil,
     isAtomB, Bool.and_true]
 
@@ -655,15 +855,16 @@ theorem qw_sound {P : Program} {name : FnId} {d cd : ℕ} (hs : QwShape d cd)
   obtain ⟨hA, hT2⟩ := hb
   simp only [Stmt.HoldsList, Stmt.Holds, Atom.Holds, List.map_nil] at hT2
   obtain ⟨hassert, hret⟩ := hT2
-  have hA' : qwAH L.read σ ([Stmt.atom (.frameAddr (.n (valf% «decode_query_windows» "s5#0")) qwRun)] ++
-      (qwPositions d cd 0 (128 / d) 41 none).1 ++ (qwRest d 0 (qwRestN d)
-        (qwPositions d cd 0 (128 / d) 41 none).2.1 (qwPositions d cd 0 (128 / d) 41 none).2.2).1) :=
+  have hA' : qwAH L.read σ ([Stmt.atom (.frameAddr (.n (valf% «decode_query_windows» "s4#0")) qwRun)] ++
+      (qwPositions d cd 0 (128 / d) lit% qwK0 none).1 ++ (qwRest d 0 (qwRestN d)
+        (qwPositions d cd 0 (128 / d) lit% qwK0 none).2.1 (qwPositions d cd 0 (128 / d) lit% qwK0 none).2.2).1) :=
     hA
   rw [qwAH_append, qwAH_append, qwAH_cons, qwAH_nil] at hA'
   obtain ⟨⟨⟨hfa, -⟩, hpA⟩, hrA⟩ := hA'
-  have h4 : FrameRun L.read (σ (.n (valf% «decode_query_windows» "s5#0"))) 36 fun i ↦ σ (.n (5 + i)) :=
+  have h4 : FrameRun L.read (σ (.n (valf% «decode_query_windows» "s4#0"))) lit% qwCap
+      fun i ↦ σ (.n ((valf% «decode_query_windows» "wins[0]") + i)) :=
     ⟨hfa.1, fun i hi v hv ↦ by rw [hfa.2 i (by simp [qwRun]; omega) v hv]; simp [qwRun]⟩
-  obtain ⟨Ps, hPs, hpv, hpsome⟩ := qwPositions_sound hκ L hT h4 hs 0 (128 / d) 41 none
+  obtain ⟨Ps, hPs, hpv, hpsome⟩ := qwPositions_sound hκ L hT h4 hs 0 (128 / d) lit% qwK0 none
     (by omega) (fun _ ↦ rfl) hpA
   obtain ⟨rs, hrs, hrv, hrsome⟩ := qwRest_sound hκ L hT hs 0 (qwRestN d) _ _ (by omega) hrA
   set N := 128 / d
@@ -690,8 +891,8 @@ theorem qw_sound {P : Program} {name : FnId} {d cd : ℕ} (hs : QwShape d cd)
       rw [Nat.add_sub_cancel_left]
       have := hrs (t - N) (by omega)
       rwa [Nat.zero_add] at this
-  have htot : qwOpt σ (qwRest d 0 (qwRestN d) (qwPositions d cd 0 N 41 none).2.1
-      (qwPositions d cd 0 N 41 none).2.2).2.2 = eOfNat128 (tS (qwTop d) V (N + qwRestN d)) := by
+  have htot : qwOpt σ (qwRest d 0 (qwRestN d) (qwPositions d cd 0 N lit% qwK0 none).2.1
+      (qwPositions d cd 0 N lit% qwK0 none).2.2).2.2 = eOfNat128 (tS (qwTop d) V (N + qwRestN d)) := by
     rw [hrv, hpv, ← eOfNat128_tS ht _ le_rfl, Finset.sum_range_add]
     simp only [qwOpt, zero_add]
     congr 1

@@ -32,8 +32,6 @@ variable {α β : Type} [Encode α] [Encode β]
 
 @[simp] theorem encode_prod (a : α) (b : β) : encode (a, b) = encode a ++ encode b := rfl
 
-theorem encode_list (l : List α) : encode l = l.length :: l.flatMap encode := rfl
-
 theorem encode_fun {n : ℕ} (f : Fin n → α) : encode f = (List.ofFn f).flatMap encode := rfl
 
 /-! ## Numbers, words, vectors, options -/
@@ -93,16 +91,15 @@ theorem encode_keccakOutputCells (c : KeccakOutputCells) : encode c = [c.ctorIdx
 
 /-! ## The proof -/
 
-theorem encode_opening (o : Opening) :
-    encode o = encode o.leafIndex ++ (encode o.leaf ++ encode o.path) := rfl
+/-- A proof: its length, then its bytes. -/
+theorem encode_proof (π : Proof) : encode π = π.length :: π.map (·.toNat) := by
+  rw [List.map_eq_flatMap]
+  rfl
+
+theorem length_encode_proof (π : Proof) : (encode π).length = π.length + 1 := by
+  rw [encode_proof, List.length_cons, List.length_map]
 
 /-! ## A decoding's types -/
-
-theorem encode_xmssLayerSignature (σ : LeanXmss.LayerSignature) :
-    encode σ = encode σ.randomizer ++ (encode σ.chainValues ++ encode σ.authenticationPath) := rfl
-
-theorem encode_sphincsLayerSignature {layer : Sphincs.Layer} (σ : Sphincs.LayerSignature layer) :
-    encode σ = encode σ.counter ++ (encode σ.chainValues ++ encode σ.authenticationPath) := rfl
 
 theorem encode_daClaim (c : DaClaim) :
     encode c = encode c.daRoot ++ encode c.membershipChallenge := rfl

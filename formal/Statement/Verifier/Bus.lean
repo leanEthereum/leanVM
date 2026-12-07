@@ -122,13 +122,15 @@ def verifyGkrGrandProducts (depth : ℕ) : VerifierProgram (E × List E × List 
   return (count, s.point, s.values)
 
 /-- What the bus phase returns: the framework columns' claims, the point the bytecode sumcheck
-leaves the stacked bytecode at (the claim an aggregate defers), the GKR point (which the table
-sumcheck reuses), each table's form per side (`forms[table][side]`), and the three sides'
-totals. -/
+leaves the stacked bytecode at and the value claimed there (the claim an aggregate defers), the GKR
+point (which the table sumcheck reuses), each table's form per side (`forms[table][side]`), and the
+three sides' totals. -/
 structure BusResult where
   claims : List ColumnClaim
   /-- The bytecode's point: the GKR point's low coordinates, then the slot sumcheck's. -/
   bytecodePoint : List E
+  /-- The value the proof claims at `bytecodePoint`. -/
+  bytecodeValue : E
   point : List E
   forms : List (List Form)
   totals : List E
@@ -173,7 +175,7 @@ def accumulateSide (forms : List (List Form)) (side : ℕ) (blocks : List BusBlo
 `Σ_x weights[x]·P(bytecodeLow, x)` over the stacked bytecode's slots, reduced by a sumcheck over
 `x`, its low bit first, to one value of `P`, read from the proof. The share, the point
 `(bytecodeLow, x)` and the value; the sumcheck's end is checked here, the value against `P` by
-the caller's `bytecodeValue`. -/
+`verifyExecution`'s `bytecodeValue`. -/
 def bytecodeShare (weights bytecodeLow : List E) : VerifierProgram (E × List E × E) := do
   let share ← VerifierProgram.readScalar
   let (slotPoint, claim) ← sumcheck share 3 (List.replicate busBits none)
@@ -182,13 +184,8 @@ def bytecodeShare (weights bytecodeLow : List E) : VerifierProgram (E × List E 
   return (share, bytecodeLow ++ slotPoint, value)
 
 /-- The bus phase: the grind, the fingerprint, the GKR walk, the framework claims and the leaf
-decomposition of each side. **Where the verifier meets the fixed polynomial**, the stacked
-bytecode's multilinear extension: the proof claims its value at the point the bytecode sumcheck
-leaves, and `bytecodeValue` checks the claim. The
-deployed verifier evaluates the polynomial (`computedBytecodeValue`); the verifier inside an
-aggregate holds the point and the value to a claim it hands on (`claimedBytecodeValue`). -/
-def verifyBusBalance (bytecodeValue : List K → List E → E → VerifierProgram Unit)
-    (layout : Layout) : VerifierProgram BusResult := do
+decomposition of each side. -/
+def verifyBusBalance (layout : Layout) : VerifierProgram BusResult := do
   let frameworkLogRows := [0, layout.logMemory, layout.logBytecode]
   let pushLayout := busLayout frameworkLogRows layout.push
   let pullLayout := busLayout frameworkLogRows layout.pull
@@ -209,7 +206,6 @@ def verifyBusBalance (bytecodeValue : List K → List E → E → VerifierProgra
     [⟨memoryFinalCounters, memoryLow, memoryFinal⟩, ⟨bytecodeFinalCounters, bytecodeLow,
       bytecodeFinal⟩]
   let (share, bytecodePoint, value) ← bytecodeShare weights bytecodeLow
-  bytecodeValue layout.bytecode bytecodePoint value
   let fp := fingerprints weights memory memoryLow bytecodeLow share
   let pcFinal := gpow (2 ^ layout.logBytecode - 1)
   let forms0 : List (List Form) := tables.map fun _ ↦ [{}, {}, {}]
@@ -219,7 +215,7 @@ def verifyBusBalance (bytecodeValue : List K → List E → E → VerifierProgra
     (fp pcFinal memoryFinal bytecodeFinal) weights beta point (treeValues.getD 1 0)
   let (forms3, total2) := accumulateSide forms2 2 layout.count countLayout [] [1] 0 point
     (treeValues.getD 2 0)
-  return ⟨claims, bytecodePoint, point, forms3, [total0, total1, total2]⟩
+  return ⟨claims, bytecodePoint, value, point, forms3, [total0, total1, total2]⟩
 
 /-!
 ## The table sumcheck

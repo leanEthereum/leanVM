@@ -2,31 +2,26 @@
   LeanVM.Guest.Complete
 
   The completeness of the aggregation guest, stated, and assembled from its pieces: `NodeRelation`
-  within the deployed limits, the caps agreeing, and the node within a budget give a valid execution of the guest that fits the verifier.
+  within the deployed limits, the children's openings agreeing, and the node within a budget give a
+  valid execution of the guest that fits the verifier.
 -/
 
 module
 
-public import LeanVM.Protocol.LeanVM
-public import LeanVM.Guest.Start
 public import LeanVM.Guest.Limits
 public import LeanVM.Guest.CoreData
-public import LeanVM.Guest.ChildShape
-public import LeanVM.Semantics.KeccakCells
-public import LeanVM.Facts.Verifier
-public import Statement.Fast.Keccak
-public import FastFields.QuadExt
-public import FastFields.FieldWords
 public import Statement.LeanVmGuest
-public import LeanVM.Guest.AcceptableChild
 public import LeanVM.Guest.Data.NameStrings
+public import LeanVM.Facts.Guest
+public import LeanVM.Guest.JumpTable
+public import LeanVM.Guest.Memory
 
 /-!
 # Completeness
 
 **The statement** (`GuestComplete budget`): for every iv, statement `s` and witness `w` with
 `NodeRelation bytecode iv s w`, within the deployed limits (`GuestLimits`), every child one the guest
-accepts (`ChildrenOk`: its openings agreeing in the guest's Merkle caps, ...) and the node within the budget (`budget s w ≤ 2^30`),
+accepts (`ChildrenOk`: its openings agreeing, ...) and the node within the budget (`budget s w ≤ 2^30`),
 there is a valid execution of the guest on the statement's digest whose committed size is at most
 `2^30`, the most the verifier admits; the guest has an opening arm for every stack log the
 verifier admits of an execution (`20` to `30`), so no lower bound is needed (the memory is
@@ -149,7 +144,7 @@ theorem committedSize_eq_sizeOf {n : ℕ} (L : MemoryImage (Memory.logMem n)) (s
 /-! ## The statement -/
 
 /-- **Completeness**, the statement: a witness of `NodeRelation` within the deployed limits, its
-children's openings agreeing in the caps, and the node within the budget give a valid execution of the guest on the statement's digest within the
+children's openings agreeing, and the node within the budget give a valid execution of the guest on the statement's digest within the
 verifier's committed size. -/
 def GuestComplete (budget : NodeStatement → NodeWitness → ℕ) : Prop :=
   ∀ iv s w, NodeRelation bytecode iv s w → GuestLimits s w → ChildrenOk bytecode iv w → budget s w ≤ 2 ^ 30 →

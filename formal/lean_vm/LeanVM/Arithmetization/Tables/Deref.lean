@@ -11,7 +11,10 @@ module
 public import LeanVM.Arithmetization.Tables.Basic
 public import Clean.Circuit.Formal
 public import Clean.Utils.Tactics.CircuitProofStart
-public import Mathlib.Algebra.CharP.Two
+import Mathlib.Algebra.CharP.Two
+public import LeanVM.Arithmetization.Channels
+public import LeanVM.Semantics.Lemmas
+import LeanVM.Parameters.Field
 
 @[expose] public section
 
@@ -75,7 +78,7 @@ prover data, from the execution alone.
 * The return address is `g²·pc`, a free `×g²` on the product coordinate (`Prod(FPC, PC, 2)`),
   never `pc + 2`.
 * `DerefRefines` names the mode: the flag pair `(1, 1)` is no `derefFlags mode`, so a row
-  carrying it fails its bindings at every counter, where the old step-only reading accepted it
+  carrying it fails its bindings at every counter, though a reading of the step alone accepts it
   (a counterexample in the tests).
 -/
 
@@ -188,13 +191,14 @@ def DerefSpec (r : DerefRow K) (next : Registers K) (data : ProverData K) : Prop
 once, so that the unifier need not see it through `decode`. -/
 private theorem deref_entry (o1 o2 o3 : K) (mode : DerefMode) :
     #v[Opcode.deref.busCode] ++ #v[o1, o2, o3, (derefFlags mode).1, (derefFlags mode).2, 0, 0, 0, 0, 0, 0,
-      0] = busEntry (.deref o1 o2 o3 mode) := rfl
+      0] = busEntry (.deref o1 o2 o3 mode) :=
+  Vector.toArray_inj.mp (List.append_toArray _ _)
 
 /-- A pulled `DEREF` tuple, flat. -/
 private theorem deref_tuple (c o1 o2 o3 fpc ffp : K) :
     #v[c] ++ #v[o1, o2, o3, fpc, ffp, 0, 0, 0, 0, 0, 0, 0] =
       #v[c, o1, o2, o3, fpc, ffp, 0, 0, 0, 0, 0, 0, 0] :=
-  rfl
+  Vector.toArray_inj.mp (List.append_toArray _ _)
 
 /-! ## The table -/
 

@@ -8,6 +8,7 @@
 module
 
 public import LeanVM.Arithmetization.Completeness.Basics
+import LeanVM.GetElemDecide
 
 @[expose] public section
 
@@ -252,7 +253,6 @@ theorem jump_sends_gen (x : Var JumpRow K) (env : Environment K) (n : ℕ) (r : 
     AbstractInteraction.eval, Vector.toArray_map, regs_toArray, memMsg_toArray,
     bytecodeMsg_toArray, hb, -BitVec.reduceNeg]
 
-set_option maxHeartbeats 16000000 in
 /-- The sends of the `KECCAK` row circuit, in closed form: the state step, the bytecode read, and
 twenty-six cells of two limbs in their layouts; the push of
 output cell `c ≥ 1` carries the gated counter `count + g·(flag·count) + flag·count`, its flag
@@ -324,7 +324,7 @@ theorem keccak_sends_gen (x : Var KeccakRow K) (env : Environment K) (n : ℕ)
   subst hx
   obtain ⟨pc, fp, om, otail, ob8, ocap, oout, oddIn, oddOut, outTwo, outAll, free, lin, lout, cnt,
     rbc⟩ := x
-  simp only [Operations.interactionValues, circuit_norm, keccakTable, memRead, memReadIf,
+  simp only [Operations.interactionValues, circuit_norm, keccakTable, keccakTableFree, memRead, memReadIf,
     bytecodeRead,
     AbstractInteraction.eval, Vector.toArray_map, regs_toArray, memMsg_toArray,
     bytecodeMsg_toArray, Vector.getElem_map, -BitVec.reduceNeg]

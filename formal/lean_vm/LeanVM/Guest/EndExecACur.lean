@@ -8,11 +8,19 @@
 module
 
 public import LeanVM.Guest.EndExecAKeep
-public import LeanVM.Guest.EndExecJumpCells
-public import LeanVM.Guest.Bridge.StepOff
+import LeanVM.Guest.EndExecJumpCells
+import LeanVM.Guest.Bridge.StepOff
 public import LeanVM.Guest.Bridge.AllocCur
-public import LeanVM.Guest.Bridge.AllocChk.All
-public import LeanVM.Guest.Bridge.JumpCells.All
+import LeanVM.Guest.Bridge.AllocChk.All
+import LeanVM.Guest.Bridge.JumpCells.All
+import LeanVM.Guest.Bridge.ProgAl
+import LeanVM.Guest.Bridge.JumpCells
+import LeanVM.Guest.Bridge.FrameMap
+import LeanVM.Guest.Bridge.JumpCellsSound
+import LeanVM.Guest.Bridge.TrackHonest
+import LeanVM.Guest.Memory.GuestFresh
+import LeanVM.Guest.Bytecode
+import Clean.Air.Verifier
 
 /-!
 # The cursor along the run

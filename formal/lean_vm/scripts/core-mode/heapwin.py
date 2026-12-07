@@ -14,7 +14,7 @@ windows cover a function's body before a last part that holds its first top-leve
 * `Cx.lean` (parts `CxD<j>`, equations `CxH<j>` if long): `sigW` (the callees' signatures as `CFun.sigOf` reads
   them, by function index); each trie `cxOf` builds from the certificate as a literal of its shape whose
   entries are positions of the certificate's lists (`nthO`, `lrefs`: nothing restated), `hcx<field>` its equation
-  (one `decide +kernel`); the context `cxL` and `hcx : cxOf .. = cxL` (`cxOf_lit`), so that no window builds the
+  (one `decide +kernel`, or for a list's trie one `kernel_rfl` against `bfsTrie`, `trieFrom_of_bfsTrie`); the context `cxL` and `hcx : cxOf .. = cxL` (`cxOf_lit`), so that no window builds the
   tries (each window's proof rewrites `withCx` by `withCx_cx hcx`); `S<j>.lean`: the states `st<i>`, in modules of at
   most `SPART` characters (each importing the last, the first `Cx`);
 * `W<i>.lean`: `win<i> : winOkF Fn.«{k}».pows sigW core hcert ((core.body.drop a).take (b - a)) st<i> st<i+1> =
@@ -37,7 +37,7 @@ import genfiles
 BUDGET, WIN, ATOMS, FIXW = windows.HEAP_BUDGET, windows.HEAP_WIN, windows.HEAP_ATOMS, windows.HEAP_FIXW
 CXPART, CXDEC, SPART = windows.HEAP_CXPART, windows.HEAP_CXDEC, windows.HEAP_SPART
 # the callees' signatures as `CFun.sigOf` reads them (`sigW`), by function index
-SIGW = '(fun f ↦ bif f == core.id then hcert.sig else (csigs.lookup f).getD {})'
+SIGW = '(CoreMode.sigOfL core.id hcert.sig csigs)'
 # The kernel's work, in thousands of heartbeats (the heartbeat limit's unit), estimated from `heapc.py`'s pass: per
 # line it executes (`Meter`), per atom (the ghost check), per character of the certificate (the context's tries), per
 # frame run cell and top-level statement (`faOk`), per trie entry or list element of a window's states (comparing the
@@ -406,6 +406,8 @@ class Lits:
 HEADER = genfiles.header('core-mode/heapwin.py')
 # the import the modules writing their literals `data% …` take (`Guest/DataLit.lean`)
 DATA = 'public meta import LeanVM.Guest.DataLit\n'
+# what the tries' equations (`hcx<field>`) read in their proofs alone, imported privately
+TRIES = 'import LeanVM.Guest.CoreMode.ListTrie\nmeta import LeanVM.KernelRfl\n'
 
 
 def repack(text):
@@ -496,9 +498,15 @@ def lcx(H, pre='sig_pre', lpre=''):
     return out
 
 
+# the definitions each check's proof evaluates on their copies (`HeapLocFast.lean`)
+KC = {'winOkF': ['chkC', 'endsRet'], 'lastOkF': ['chkC'], 'headOkF': []}
+
+
 def wprf(d):
-    """A window's proof: the context's tries read from their literals (`Cx.lean`), then one kernel evaluation."""
-    return f'by\n  simp only [{d}, withCx_cx hcx]\n  decide +kernel'
+    """A window's proof: the context's tries read from their literals (`Cx.lean`), the pass on its copy, then one
+    kernel evaluation."""
+    kc = f'\n  rw [{", ".join(f"← {c}.kc_eq" for c in KC[d])}]' if KC[d] else ''
+    return f'by\n  simp only [{d}, withCx_cx hcx]{kc}\n  decide +kernel'
 
 
 def emit(k, H, sts, cs, po, gen):
@@ -520,7 +528,7 @@ def emit(k, H, sts, cs, po, gen):
     # the context (`Cx`): the callees' signatures, each trie stated once (`lcx`), their parts in modules of at most
     # `CXPART` characters (`CxD<j>`, each importing the last) if long
     fl = lcx(H, pre=gen.get('pre', 'sig_pre'), lpre=gen.get('lpre', ''))
-    head = (f'public import LeanVM.Guest.CoreMode.HeapCWinF\n' +
+    head = (f'public import LeanVM.Guest.CoreMode.HeapCWinF\npublic import LeanVM.Guest.CoreMode.HeapLocFast\n' +
             ''.join(f'public import {m}\n' for m in data) + imps)
     sigd = f'/-- The callees\' signatures. -/\nnoncomputable def sigW : FnId → CoreMode.HSig := {SIGW}\n'
     # the equations, in groups of at most `CXDEC` characters of the certificate's lists they read (`CxH<j>`, each
@@ -549,12 +557,15 @@ def emit(k, H, sts, cs, po, gen):
         cd += '\n' + opn + '\n' + ''.join(ds) + f'\nend\nend {ns}.{sub}\n'
         mods.append((f'CxD{j}', repack(cd)))
         prev = f'{base}.CxD{j}'
-    thm = lambda g: ''.join(f'\ntheorem hcx{f} : {lhs} = cx{f} := by\n  decide +kernel\n' for f, lhs, _ in g)
+    # a list's trie checked on the one `bfsTrie` builds (`trieFrom_of_bfsTrie`), the others by `decide`
+    prf = lambda lhs: ('trieFrom_of_bfsTrie (by kernel_rfl)' if lhs.startswith('trieFrom ')
+                       else 'by\n  decide +kernel')
+    thm = lambda g: ''.join(f'\ntheorem hcx{f} : {lhs} = cx{f} :=\n  {prf(lhs)}\n' for f, lhs, _ in g)
     if len(groups) > 1:
         for j, g in enumerate(groups):
             ch = HEADER(f'{base}.CxH{j}', what=f'Equations {j} of the tries of `{k}`\'s heap check '
                                f'context.')
-            ch += f'public import {prev}\n\nset_option Elab.async false\n\n' + opn + thm(g) + f'\nend\nend {ns}.{sub}\n'
+            ch += f'public import {prev}\n{TRIES}\nset_option Elab.async false\n\n' + opn + thm(g) + f'\nend\nend {ns}.{sub}\n'
             mods.append((f'CxH{j}', ch))
     cx = HEADER(f'{base}.Cx', what=f'The context of `{k}`\'s windowed heap check: the callees\' '
                        f'signatures, the tries stated.')
@@ -562,7 +573,7 @@ def emit(k, H, sts, cs, po, gen):
         cx += ''.join(f'public import {base}.CxH{j}\n' for j in range(len(groups)))
     else:
         cx += f'public import {prev}\n' if prev else head
-    cx += DATA
+    cx += DATA + (TRIES if len(groups) == 1 else '')
     cx += '\nset_option maxRecDepth 100000\nset_option Elab.async false\n\n' + opn
     cx += '\n' + ''.join(cur) if cur else ''
     cx += thm(groups[0]) if len(groups) == 1 else ''

@@ -9,8 +9,8 @@ module
 
 public import LeanVM.Guest.B1.Tables.Kids.Direct
 public import LeanVM.Guest.B1.Tables.FlatAt
-public import LeanVM.Guest.B1.Fwd.Canon
 import LeanVM.Guest.StmtsAppend
+import LeanVM.Guest.Memory.GuestWf
 
 /-!
 # `RelIn` along a derivation
@@ -24,7 +24,7 @@ calling itself, `relIn_of_flat` at `C = relN rd n` gives the induction on the de
 
 namespace LeanVM.Guest.B1.Tables
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Memory
 
 @[expose] public section
 
@@ -125,15 +125,15 @@ theorem loads_via {pre : List Stmt} {tbl : List (ℕ × ℕ)} (h : pre.all (load
     | _ => simp [Stmt.loadS] at hsq
   | _ => simp [Stmt.loadS] at hsq
 
-/-- An atom, a call, a conditional call or a dispatch. -/
-def seqB : Stmt → Bool
-  | .atom _ | .call .. | .callIf .. | .dispatch .. => true
-  | _ => false
-
 /-- Neither a call, a conditional call nor a dispatch. -/
 def noCallSB : Stmt → Bool
   | .call .. | .callIf .. | .dispatch .. => false
   | _ => true
+
+/-- A statement that is no call sets up no frame. -/
+theorem callSF_eq_none_of_noCall {σ : Val} {s : Stmt} (h : noCallSB s = true) :
+    Stmt.callSF σ s = none := by
+  cases s <;> first | rfl | simp [noCallSB] at h
 
 theorem dispOk_of_noCall {σ : Val} {s : Stmt} (h : noCallSB s = true) : DispOk σ s := by
   cases s with

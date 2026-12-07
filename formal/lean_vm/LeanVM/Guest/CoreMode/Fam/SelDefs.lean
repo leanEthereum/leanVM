@@ -7,9 +7,8 @@
 
 module
 
-public import LeanVM.Guest.Memory.StaticSound
+import LeanVM.Guest.Memory.StaticSound
 public import LeanVM.Guest.B2C.Cells
-public import LeanVM.Guest.Mode.Step
 public import LeanVM.Guest.CoreMode.Fam.ParamRef
 public import LeanVM.Guest.CoreMode.Gen.FnData
 import LeanVM.Guest.Data.Consts

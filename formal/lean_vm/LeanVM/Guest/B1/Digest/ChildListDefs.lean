@@ -1,7 +1,7 @@
 /-
   LeanVM.Guest.B1.Digest.ChildListDefs
 
-  The checks `child_claim_list_any`'s proof evaluates (TRIAGE #89): a claim record, the records'
+  The checks `child_claim_list_any`'s proof evaluates: a claim record, the records'
   layout, `child_claim_list_last__L{k}`'s body, the frame loops' bodies, and the atoms and index of the
   64-block frame loop `child_claim_list_any_loop0`.
 -/

@@ -1,7 +1,12 @@
 module
 
-public import LeanVM.Ram.Price.Decoder.LinkReplay
-public import LeanVM.Ram.Price.Extractor.LinkAsmRunner
+import LeanVM.Ram.Price.Extractor.LinkAsmRunner
+public import LeanVM.Ram.Decoder.CompiledTables
+public import LeanVM.Ram.Price.Kit
+import LeanVM.Ram.Price.Decoder.LinkLanes
+import LeanVM.Ram.Price.Decoder.Replay
+import LeanVM.Ram.Price.Decoder.LinkKit
+import LeanVM.Ram.Price.Extractor.LinkKit
 
 /-!
 # The decoder compiled: the tables

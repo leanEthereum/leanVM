@@ -6,8 +6,13 @@
 
 module
 
-public import Mathlib.Algebra.BigOperators.Group.List.Basic
-public import Mathlib.Data.List.GetD
+import Mathlib.Data.List.GetD
+public import Mathlib.Algebra.BigOperators.Group.List.Defs
+public import Mathlib.Tactic.ToDual
+import Mathlib.Algebra.Group.Nat.Defs
+import Mathlib.Algebra.Group.Basic
+import Mathlib.Tactic.Attr.Core
+import Mathlib.Basic.IsEmpty.Defs
 
 namespace List
 

@@ -2,6 +2,8 @@ module
 
 public import LeanVM.Ram.Price.Decoder.LinkWhirLevel
 import LeanVM.ToMathlib.List
+import LeanVM.Ram.Price.Decoder.LinkKit
+import LeanVM.Ram.Price.Extractor.LinkKit
 
 /-!
 # The decoder's readers within their bounds: a child's proof
@@ -9,9 +11,9 @@ import LeanVM.ToMathlib.List
 The child proof `verify_sub` checks, off its frame (`vsPiR`, `Guest/DecodeR/Whir.lean`)
 compiled, under `ReadOK` and the WHIR tables' facts (`WhirOK`: at most `256` words of an
 `open_stacked` call, every dispatch fitting, the levels of each size and rate within
-`B₀ + B₁·cW`): `verify_sub`'s `20` words, the size and rate, `open_stacked`'s frame, the
+`B₀ + B₁·cW`): `verify_sub`'s `22` words, the size and rate, `open_stacked`'s frame, the
 stream (`n` words, `n` the cursor's length), the levels' words and openings.
-**`vsPiR_le`**: at most `n·(cW + 1100) + cW·(B₁ + 280) + cL + B₀ + 600000`.
+**`vsPiR_le`**: at most `n·(cW + 1100) + cW·(B₁ + 280) + cL + B₀ + 620000`.
 -/
 
 namespace LeanVM.Ram.Price.Dec
@@ -52,63 +54,63 @@ the levels'. -/
 theorem vsPiR_le (h : ReadOK d L dl₀ pdl₀ cW cL) {T : CellTabs} (hT : TabsSmall T)
     {W : Guest.Fast.WhirTabs} {B₀ B₁ : ℕ} (hW : WhirOK W B₀ B₁) (fo : Option K) :
     vsPiRC.price T W d L dl₀ pdl₀ fo ≤
-      cursorLenR d dl₀ ((fwList d L fo (siteList T.verifySubWords 20)).toArray.getD 2 0)
-        ((fwList d L fo (siteList T.verifySubWords 20)).toArray.getD 3 0) * (cW + 1100) +
-      cW * (B₁ + 280) + cL + B₀ + 600000 := by
+      cursorLenR d dl₀ ((fwList d L fo (siteList T.verifySubWords 22)).toArray.getD 2 0)
+        ((fwList d L fo (siteList T.verifySubWords 22)).toArray.getD 3 0) * (cW + 1100) +
+      cW * (B₁ + 280) + cL + B₀ + 620000 := by
   have hm := Guest.DecodeR.logGTR_lt d
-    ((fwList d L fo (siteList T.verifySubWords 20)).toArray.getD 0 0) (b := 11) (by omega)
+    ((fwList d L fo (siteList T.verifySubWords 22)).toArray.getD 0 0) (b := 11) (by omega)
   have hr := Guest.DecodeR.logGTR_lt d
-    ((fwList d L fo (siteList T.verifySubWords 20)).toArray.getD 1 0) (b := 4) (by omega)
-  have hn := cursorLenR_val d dl₀ ((fwList d L fo (siteList T.verifySubWords 20)).toArray.getD 2 0)
-    ((fwList d L fo (siteList T.verifySubWords 20)).toArray.getD 3 0)
+    ((fwList d L fo (siteList T.verifySubWords 22)).toArray.getD 1 0) (b := 4) (by omega)
+  have hn := cursorLenR_val d dl₀ ((fwList d L fo (siteList T.verifySubWords 22)).toArray.getD 2 0)
+    ((fwList d L fo (siteList T.verifySubWords 22)).toArray.getD 3 0)
   have hw := hW.words (Guest.DecodeR.logGTR d
-    ((fwList d L fo (siteList T.verifySubWords 20)).toArray.getD 1 0) 4 * 11 +
-      Guest.DecodeR.logGTR d ((fwList d L fo (siteList T.verifySubWords 20)).toArray.getD 0 0)
+    ((fwList d L fo (siteList T.verifySubWords 22)).toArray.getD 1 0) 4 * 11 +
+      Guest.DecodeR.logGTR d ((fwList d L fo (siteList T.verifySubWords 22)).toArray.getD 0 0)
         11)
   have hlv := hW.levels (Guest.DecodeR.logGTR d
-    ((fwList d L fo (siteList T.verifySubWords 20)).toArray.getD 1 0) 4 * 11 +
-      Guest.DecodeR.logGTR d ((fwList d L fo (siteList T.verifySubWords 20)).toArray.getD 0 0)
+    ((fwList d L fo (siteList T.verifySubWords 22)).toArray.getD 1 0) 4 * 11 +
+      Guest.DecodeR.logGTR d ((fwList d L fo (siteList T.verifySubWords 22)).toArray.getD 0 0)
         11) cW
   have hcf := hW.calls (Guest.DecodeR.logGTR d
-    ((fwList d L fo (siteList T.verifySubWords 20)).toArray.getD 1 0) 4 * 11 +
-      Guest.DecodeR.logGTR d ((fwList d L fo (siteList T.verifySubWords 20)).toArray.getD 0 0)
+    ((fwList d L fo (siteList T.verifySubWords 22)).toArray.getD 1 0) 4 * 11 +
+      Guest.DecodeR.logGTR d ((fwList d L fo (siteList T.verifySubWords 22)).toArray.getD 0 0)
         11)
   have hln := hW.len (Guest.DecodeR.logGTR d
-    ((fwList d L fo (siteList T.verifySubWords 20)).toArray.getD 1 0) 4 * 11 +
-      Guest.DecodeR.logGTR d ((fwList d L fo (siteList T.verifySubWords 20)).toArray.getD 0 0)
+    ((fwList d L fo (siteList T.verifySubWords 22)).toArray.getD 1 0) 4 * 11 +
+      Guest.DecodeR.logGTR d ((fwList d L fo (siteList T.verifySubWords 22)).toArray.getD 0 0)
         11)
   have m0 := map_le (siteAt T.verifySubWords)
-    (fun k ↦ vsPiRC.lam0.price T.verifySubWords k + capture 1) (c := 300) (List.range 20)
+    (fun k ↦ vsPiRC.lam0.price T.verifySubWords k + capture 1) (c := 300) (List.range 22)
     fun k hk ↦ by
       have := siteAt_le hT.verifySubWords (k := k) (by simp at hk; omega)
       rw [vsPiRC.lam0.price_eq]; link_norm; link_omega
-  have m1 := map_le (fun t ↦ (fwList d L fo (siteList T.verifySubWords 20)).toArray.getD (4 + t) 0)
-    (fun t ↦ vsPiRC.lam1.price (fwList d L fo (siteList T.verifySubWords 20)).toArray t +
-      capture 1) (c := 200) (List.range 11) fun t ht ↦ by
-      have : t < 11 := by simpa using ht
+  have m1 := map_le (fun t ↦ (fwList d L fo (siteList T.verifySubWords 22)).toArray.getD (4 + t) 0)
+    (fun t ↦ vsPiRC.lam1.price (fwList d L fo (siteList T.verifySubWords 22)).toArray t +
+      capture 1) (c := 200) (List.range 13) fun t ht ↦ by
+      have : t < 13 := by simpa using ht
       rw [vsPiRC.lam1.price_eq]; bound_ops; link_norm; link_omega
-  have m2 := map_le (fun t ↦ (fwList d L fo (siteList T.verifySubWords 20)).toArray.getD (15 + t) 0)
-    (fun t ↦ vsPiRC.lam2.price (fwList d L fo (siteList T.verifySubWords 20)).toArray t +
+  have m2 := map_le (fun t ↦ (fwList d L fo (siteList T.verifySubWords 22)).toArray.getD (17 + t) 0)
+    (fun t ↦ vsPiRC.lam2.price (fwList d L fo (siteList T.verifySubWords 22)).toArray t +
       capture 1) (c := 200) (List.range 5) fun t ht ↦ by
       have : t < 5 := by simpa using ht
       rw [vsPiRC.lam2.price_eq]; bound_ops; link_norm; link_omega
-  have r20 := Sharp.rangeLoop_le (n := 20) (by omega) []
-  have r11 := Sharp.rangeLoop_le (n := 11) (by omega) []
+  have r22 := Sharp.rangeLoop_le (n := 22) (by omega) []
+  have r13 := Sharp.rangeLoop_le (n := 13) (by omega) []
   have r5 := Sharp.rangeLoop_le (n := 5) (by omega) []
   rw [vsPiRC.price_eq]
   simp only [List.length_range] at m0 m1 m2
   have hfr :
-      (List.map (fun t ↦ (fwList d L fo (siteList T.verifySubWords 20)).toArray.getD (4 + t) 0)
-      (List.range 11)).length + (List.map (fun t ↦ (fwList d L fo (siteList T.verifySubWords
-        20)).toArray.getD (15 + t) 0) (List.range 5)).length ≤ 94 := by simp
+      (List.map (fun t ↦ (fwList d L fo (siteList T.verifySubWords 22)).toArray.getD (4 + t) 0)
+      (List.range 13)).length + (List.map (fun t ↦ (fwList d L fo (siteList T.verifySubWords
+        22)).toArray.getD (17 + t) 0) (List.range 5)).length ≤ 94 := by simp
   have hfr' := frR_le h (Guest.Fast.openStackedIdx (Guest.DecodeR.logGTR d
-    ((fwList d L fo (siteList T.verifySubWords 20)).toArray.getD 0 0) 11)) hfr
+    ((fwList d L fo (siteList T.verifySubWords 22)).toArray.getD 0 0) 11)) hfr
   simp only [List.length_map, List.length_range] at hfr'
   gen_apps LeanVM.Guest.DecodeR.frR
-  have hlen : (fwList d L fo (siteList T.verifySubWords 20)).length = 20 := by
+  have hlen : (fwList d L fo (siteList T.verifySubWords 22)).length = 22 := by
     rw [length_fwList, siteList, List.length_map, List.length_range]
   have hsa := siteAt_lt14 hT.osWord9 (Guest.DecodeR.logGTR d
-    ((fwList d L fo (siteList T.verifySubWords 20)).toArray.getD 0 0) 11)
+    ((fwList d L fo (siteList T.verifySubWords 22)).toArray.getD 0 0) 11)
   have hww := Nat.mul_le_mul_right cW hw
   bound_with [fwList_siteList_le h (ha := hT.verifySubWords), logGTR_le h,
     cursorLenR_le h, wordsFromR_le h,
@@ -123,21 +125,23 @@ theorem vsPiR_le (h : ReadOK d L dl₀ pdl₀ cW cL) {T : CellTabs} (hT : TabsSm
 
 /-- `CallFit`, decided. -/
 def callFitB (c : Guest.Fast.OsCall) : Bool :=
-  decide (c.sh < 2 ^ 20) && decide (c.N < 128) && decide (c.odd < 2) && decide (c.depth ≤ 40) &&
+  decide (c.sh < 2 ^ 20) && decide (c.queries ≤ 256) && decide (c.base ≤ 1) &&
+    decide (c.depth ≤ 40) &&
     decide ((Guest.B1.Whir.oqShapeAt c.sh).oq.pd + c.cd ≤ c.depth) &&
+    decide (6 ≤ (Guest.B1.Whir.oqShapeAt c.sh).oq.pd) &&
     decide ((Guest.B1.Whir.oqShapeAt c.sh).oq.folds ≤ 6) &&
     decide ((Guest.B1.Whir.oqShapeAt c.sh).oq.base < 2 ^ 64)
 
 theorem callFit_of {c : Guest.Fast.OsCall} (h : callFitB c = true) : CallFit c := by
   simp only [callFitB, Bool.and_eq_true, decide_eq_true_eq] at h
-  obtain ⟨⟨⟨⟨⟨⟨h1, h2⟩, h3⟩, h4⟩, h5⟩, h6⟩, h7⟩ := h
-  exact ⟨h1, h2, h3, h4, h5, h6, h7⟩
+  obtain ⟨⟨⟨⟨⟨⟨⟨h1, h2⟩, h3⟩, h4⟩, h5⟩, h6⟩, h7⟩, h8⟩ := h
+  exact ⟨h1, h2, h3, h4, h5, h6, h7, h8⟩
 
 /-- A level's bound is linear in the word's price. -/
 theorem levelM_linear (cW : ℕ) (c : Guest.Fast.OsCall) :
     levelM cW c + cW * levelM 0 c = levelM 0 c + cW * levelM 1 c := by
-  unfold levelM loopQM oqQueryM openM
-  ring
+  unfold levelM openedM oddM iterM iter1M iterDM loopQM queryM openM
+  split_ifs <;> ring
 
 theorem levelsM_linear (cW : ℕ) :
     ∀ cs : List Guest.Fast.OsCall,
@@ -151,9 +155,9 @@ theorem levelsM_linear (cW : ℕ) :
 
 /-- The levels of each size and rate, checked once: within `B₀ + cW·B₁`. -/
 theorem levels_chk : ((List.range 44).all fun j ↦
-    decide (levelsM 0 (Guest.Fast.osCallsTab.getD j []) ≤ 329190695) &&
+    decide (levelsM 0 (Guest.Fast.osCallsTab.getD j []) ≤ 416486896) &&
       decide (levelsM 1 (Guest.Fast.osCallsTab.getD j []) ≤
-        levelsM 0 (Guest.Fast.osCallsTab.getD j []) + 46000)) = true := by
+        levelsM 0 (Guest.Fast.osCallsTab.getD j []) + 36741)) = true := by
   decide +kernel
 
 theorem tabs_chk : (Guest.Fast.osCallsTab.flatten.all callFitB) = true ∧
@@ -162,8 +166,8 @@ theorem tabs_chk : (Guest.Fast.osCallsTab.flatten.all callFitB) = true ∧
     Guest.Fast.osCallsTab.length = 44 := by
   decide +kernel
 
-/-- **The WHIR tables' facts**: the levels within `329190695 + 46000·cW`. -/
-theorem whirTabs_ok : WhirOK Guest.Fast.whirTabs 329190695 46000 where
+/-- **The WHIR tables' facts**: the levels within `416486896 + 36741·cW`. -/
+theorem whirTabs_ok : WhirOK Guest.Fast.whirTabs 416486896 36741 where
   words j := by
     show Guest.Fast.osWordsTab.toArray.getD j 0 ≤ 256
     rw [List.getD_toArray, List.getD_eq_getElem?_getD]
@@ -185,7 +189,7 @@ theorem whirTabs_ok : WhirOK Guest.Fast.whirTabs 329190695 46000 where
     · simp
     · exact of_decide_eq_true (List.all_eq_true.1 tabs_chk.2.1 l (List.mem_of_getElem? h))
   levels j cW := by
-    show levelsM cW (Guest.Fast.osCallsTab.toArray.getD j []) ≤ 329190695 + cW * 46000
+    show levelsM cW (Guest.Fast.osCallsTab.toArray.getD j []) ≤ 416486896 + cW * 36741
     rw [List.getD_toArray]
     have hl := levelsM_linear cW (Guest.Fast.osCallsTab.getD j [])
     by_cases hj : j < 44

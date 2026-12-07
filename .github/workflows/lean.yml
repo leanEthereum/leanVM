@@ -50,6 +50,7 @@ jobs:
         run: |
           bash formal/tools/test-lakefile-scan.sh
           python3 -I formal/tools/lakefile-scan.py formal
+          python3 -I formal/tools/statement-scan.py --codeowners .github/CODEOWNERS formal
       # The statement imports Mathlib, VCVio, CompPoly, `fast_fields` and itself, nothing of the proofs (and `fast_fields` only Mathlib, CompPoly and itself), and
       # `import all` only of its own generated data (`Statement.Data`); an indented import line counts too.
       - name: Keep the statement apart from the proofs
@@ -430,7 +431,22 @@ jobs:
       # Each check's output is printed when all are done; any failure fails the step.
       - name: Regenerate, build and check (check-all.sh lean_vm vectors)
         working-directory: formal
-        run: ./check-all.sh lean_vm vectors
+        env:
+          CHECK_ALL_LOG_DIR: ${{ runner.temp }}/lean-vm-profile/check-all
+          LAKE_BUILD_PROFILE_DIR: ${{ runner.temp }}/lean-vm-profile/passes
+        run: |
+          set -o pipefail
+          profile="$RUNNER_TEMP/lean-vm-profile"
+          mkdir -p "$profile/snapshots"
+          snapshot_tables() {
+            local table
+            for table in */.lake/lake-build.tsv; do
+              [ -f "$table" ] || continue
+              cp -- "$table" "$profile/snapshots/${table%%/*}-lake-build.tsv"
+            done
+          }
+          trap snapshot_tables EXIT
+          ./check-all.sh lean_vm vectors 2>&1 | tee "$profile/gate.log"
       # The regeneration and the checks wrote only ignored files: they changed nothing committed (the
       # generated regions of hand-written files are current), and `formal/.gitignore` covers every file written.
       - name: The regeneration changed nothing committed
@@ -444,3 +460,15 @@ jobs:
           LEANVM_GUEST_DIFF="$RUNNER_TEMP/guest-diff" LEANVM_GUEST_EXEC="$RUNNER_TEMP/guest-exec" \
             scripts/target/release/guest-export --guest-diff
           .lake/build/bin/guest-run --rust "$RUNNER_TEMP/guest-exec" --prove "$RUNNER_TEMP"/guest-diff/node.txt
+      - name: Upload Lean build profile
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: lean-vm-build-profile-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/lean-vm-profile/
+          if-no-files-found: ignore
+
+  # The machine-code proofs of the functions that the signature verifiers share (`formal/elf`, `formal/lean_sig_asm`):
+  # their build and every check of it, in their own workflow. The job id names the required check.
+  lean-sig-asm-formalization:
+    uses: ./.github/workflows/sig-asm-proofs.yml

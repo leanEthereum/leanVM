@@ -7,10 +7,23 @@
 
 module
 
-public import LeanVM.Guest.EndExecDefs
-public import LeanVM.Guest.Mode.JumpTables
+import LeanVM.Guest.Mode.JumpTables
 import all LeanVM.Guest.Data.Functions
 import all Statement.Data.AdviceHints
+import LeanVM.Guest.LitRef
+public import LeanVM.Guest.Mode.InvDefs
+public import LeanVM.Prover.ExecuteComplete
+public import LeanVM.Guest.Data.Pows
+public import LeanVM.Guest.Data.FrameSizes
+public import Statement.Data.AdviceHints
+public import Statement.LeanVmGuest
+public import LeanVM.Guest.Data.Functions
+import LeanVM.Guest.Mode.InvCert
+import LeanVM.Guest.Mode.HintsCtx
+import LeanVM.Guest.Mode.SoundOp
+import LeanVM.Guest.Bytecode
+import LeanVM.Semantics.Lemmas
+import Clean.Circuit.Basic
 
 /-!
 # The prologue
@@ -32,7 +45,7 @@ open LeanVM.Prover.Exec
 @[expose] public section
 
 /-- The prologue's length: `__jump_tables`' instructions, `main`'s entry pc. -/
-abbrev proLen : ℕ := Data.f0.instructionCount
+noncomputable abbrev proLen : ℕ := Data.f0.instructionCount
 
 /-- **A state of the prologue**: at pc `i` of `__jump_tables`, in frame `0`, the public input
 written and the jump table's slots below `i` holding their targets' powers. -/
@@ -61,7 +74,7 @@ theorem proLen_pos : 0 < proLen := by
   rw [proLen_eq]
   decide
 
-theorem mainCells_eq : Data.mainCells = 429 := rfl
+theorem mainCells_eq : Data.mainCells = lit% Data.mainCells := rfl
 
 theorem f0_mem : Data.f0 ∈ Data.functions := List.mem_cons_self
 
@@ -69,7 +82,7 @@ theorem f0_entry' : Data.f0.entryPc = 0 := by rfl
 
 /-- Every pc the advice gives hints at is past the prologue. -/
 theorem adviceHints_ge : Data.adviceHints.all (fun p ↦ decide (Data.jtSlots ≤ p.1)) = true := by
-  decide +kernel
+  rw [← Mode.allGeK_eq]; decide +kernel
 
 /-- **No hint in the prologue.** -/
 theorem hints_pro {adv : Advice} {C : Ctx} (hC : Ctx.of guestProgram adv = .ok C)

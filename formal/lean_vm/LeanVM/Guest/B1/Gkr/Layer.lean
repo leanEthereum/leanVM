@@ -7,7 +7,8 @@
 
 module
 
-public import LeanVM.Guest.B1.Gkr.Rounds
+public import LeanVM.Guest.B1.Common.Sponge
+import LeanVM.Guest.B1.Fs.Templates
 
 /-!
 # A layer of two levels

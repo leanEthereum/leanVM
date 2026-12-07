@@ -30,7 +30,6 @@ public section
 
 variable [Host] {k : Nat}
 
-set_option linter.unusedSimpArgs false in
 /-- **The final block absorbed.** -/
 theorem stage4_spec (hp : Placed code k)
     (hkf : Spec (Labels.label NativeRustcX64.Common.KeccakF.entryLabel) KeccakFPre KeccakFPost)

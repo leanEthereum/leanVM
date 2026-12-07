@@ -957,6 +957,9 @@ fn strip_log(s: &str) -> Result<Option<&str>, String> {
     Ok(Some(r))
 }
 
+/// Cap on a `match`'s arms, far above the guest's: the parser expands one per integer.
+const MAX_MATCH_ARMS: u128 = 1 << 16;
+
 /// `names = match(log(x), range(a, b), lambda i: expr, …)`: leanVM's
 /// `match`, expanded at parse time: one arm per integer of the
 /// contiguous `(range, lambda)` pairs, arm `j` being the lambda body with the
@@ -996,6 +999,11 @@ fn parse_match(lhs: &str, rhs: &str) -> Result<StmtKind, String> {
             return Err(format!(
                 "match ranges must be contiguous from 0: expected a range starting at {}, got {lo}",
                 arms.len()
+            ));
+        }
+        if hi > MAX_MATCH_ARMS {
+            return Err(format!(
+                "a match has at most {MAX_MATCH_ARMS} arms, got a range up to {hi}"
             ));
         }
         let lam = pair[1]

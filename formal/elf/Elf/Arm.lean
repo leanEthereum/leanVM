@@ -1,9 +1,11 @@
 module
 
 public import Elf.ReadRegions
+public import Elf.MemMono
 public import Elf.ElfWitness
 public import Elf.Arm.Host
 public import Elf.Arm.Basic
+public import Elf.Arm.Frame
 public import Elf.Arm.Data
 public import Elf.Arm.Restrict
 public import Elf.Arm.Spec.Mem

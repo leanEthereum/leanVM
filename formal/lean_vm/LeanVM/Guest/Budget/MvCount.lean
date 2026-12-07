@@ -9,13 +9,13 @@
 module
 
 public import LeanVM.Guest.CoreRef
-public import LeanVM.Guest.Count.MvCountChkX
-public import LeanVM.Guest.Count.MvCountChkM
-public import LeanVM.Guest.Count.MvCountChkS
-public import LeanVM.Guest.Count.MvCountChkD
-public import LeanVM.Guest.Count.MvCountChkJ
-public import LeanVM.Guest.Count.MvCountChkK
-public import LeanVM.Guest.Budget.VsCount
+import LeanVM.Guest.Count.MvCountChkX
+import LeanVM.Guest.Count.MvCountChkM
+import LeanVM.Guest.Count.MvCountChkS
+import LeanVM.Guest.Count.MvCountChkD
+import LeanVM.Guest.Count.MvCountChkJ
+import LeanVM.Guest.Count.MvCountChkK
+import LeanVM.Guest.Budget.VsCount
 public import LeanVM.Guest.Budget.MainCount
 public import LeanVM.Guest.Count.Static
 public import LeanVM.Guest.B1.Da.DvShape
@@ -24,8 +24,10 @@ public import LeanVM.Guest.B1.Main.MainGoalsClT
 -- Private: `guest_const%` inserts literals, so importers need not see the guest's source.
 import LeanVM.Guest.Data.Consts
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«da_pad»
+import LeanVM.Guest.Data.ValNames.da_pad
 public import LeanVM.Guest.Data.NameStrings
+public import LeanVM.Guest.Count.MvCountData
+public import LeanVM.Guest.Count.VsCountData
 
 /-!
 # `da_verify`'s and the claim lists' instructions

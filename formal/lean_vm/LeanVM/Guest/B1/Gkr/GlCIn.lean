@@ -7,16 +7,20 @@
 
 module
 
-public import LeanVM.Guest.B1.Gkr.GlCurs
+import LeanVM.Guest.B1.Gkr.GlCurs
 public import LeanVM.Guest.B1.Gkr.GlCMid
-public import LeanVM.Guest.B1.Gkr.GlLoop
+import LeanVM.Guest.B1.Gkr.GlLayer
 public import LeanVM.Guest.B1.Tables.Kids.Walk
 public import LeanVM.Guest.B1.Tables.Kids.Loop9
 public import LeanVM.Guest.Data.NameStrings
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«gkr_layer__L»
-import LeanVM.Guest.Data.ValNames.«gkr_layer__L_loop0»
+import LeanVM.Guest.Data.ValNames.gkr_layer__L
+import LeanVM.Guest.Data.ValNames.gkr_layer__L_loop0
 import LeanVM.Guest.StmtsAppend
+import LeanVM.Guest.B1.Gkr.GlHead
+import LeanVM.Guest.B1.Tables.Basic
+import LeanVM.Guest.Value.FieldBits
+import Mathlib.Logic.Equiv.PartialEquiv
 
 /-!
 # A radix-four layer, loading from a region
@@ -100,7 +104,7 @@ theorem gll_relIn {p o : ℕ} (hp : p < 4) (ho : o < 2) {rd : Reader} {R : ℕ �
   | succ d ih =>
     intro k hk h
     obtain ⟨fn, hf, hsem⟩ := h
-    obtain ⟨fn', hf', hps, hb⟩ := glIs_sound (glIs_loops p hp o ho)
+    obtain ⟨fn', hf', hps, hb⟩ := fnIs_sound (gl_fnIs_loops p hp o ho)
     rw [hf] at hf'
     obtain rfl := Option.some.inj hf'
     refine relIn_of_flat hf (by rw [hb, glLoopBody_eq]) (gll_flat _) hsem
@@ -306,7 +310,7 @@ theorem gl_relIn {p o m : ℕ} (hp : p < 4) (ho : o < 2) (hj : 4 * m + p < 2 ^ 3
       gen ^ (2 - o), gmu, tabs, stream] []) :
     coreProgram.RelIn rd R (glName p o) [layers, rounds, pts, gen ^ m, gen ^ (4 * m + p),
       gen ^ (2 - o), gmu, tabs, stream] [] := by
-  obtain ⟨fn, hf, hps, hb⟩ := glIs_sound (glIs_layers p hp o ho)
+  obtain ⟨fn, hf, hps, hb⟩ := fnIs_sound (gl_fnIs_layers p hp o ho)
   obtain ⟨hbe, hfl, hnd, hnl, hld, hcs⟩ := gl_inFacts hp ho
   obtain ⟨pos, cj, hRS, hpos, hcj, hRP, hRR, hRC⟩ := hin
   set j := 4 * m + p with hjd

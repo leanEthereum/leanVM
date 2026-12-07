@@ -13,7 +13,7 @@ import LeanVM.Guest.Sites.Inventory
 
 open LeanVM.Guest LeanVM.Guest.DecoderTables LeanVM.Guest.Sites
 
-#eval IO.println s!"entries: {(List.range nFns).map fun j ↦ (fnOf j).entryPc}"
+#eval IO.println s!"entries: {(Data.headers.take nFns).map (·.entryPc)}"
 open Lean Meta in
 /-- The list literal `e`, its elements by `f`, through the constants and `have`s naming its parts
 (`guestLocsWins*` names each function's windows, a window's chunks name the next one): the frame

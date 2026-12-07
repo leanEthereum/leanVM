@@ -2,7 +2,7 @@
   LeanVM.Guest.B1.Gkr.VbgFacts
 
   `verify_bus_gkr`'s kernel facts: its callees pure, its range check's reads, its body flat, without
-  addresses or loops, its `ite`s and calls as `vbgFlat` (`VbgBuf`) asks, beside its completeness.
+  addresses or loops, its `ite`s and calls as `vbgFlat` (`VbgMem`) asks, beside its completeness.
 -/
 
 module
@@ -10,9 +10,9 @@ module
 public import LeanVM.Guest.B1.Gkr.VbgOdd
 public import LeanVM.Guest.B1.Gkr.GlCLayers
 public import LeanVM.Guest.B1.Tables.FlatLift
-public import LeanVM.Guest.B1.Fwd.PureIn
+import LeanVM.Guest.B1.Fwd.PureIn
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«verify_bus_gkr»
+import LeanVM.Guest.Data.ValNames.verify_bus_gkr
 public import LeanVM.Guest.Data.NameStrings
 
 namespace LeanVM.Guest.B1.Tables

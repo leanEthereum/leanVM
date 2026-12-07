@@ -7,7 +7,6 @@
 
 module
 
-public import LeanVM.Guest.B1.Tables.InterfaceP
 public import LeanVM.Guest.Value.KeccakConst
 
 /-!
@@ -15,12 +14,12 @@ public import LeanVM.Guest.Value.KeccakConst
 
 A table's padding row is zero but for the `KECCAK` table's output lanes, `keccakF1600` of the zero
 state. `paddingRow` is the row with that value written out; `padding_eq` (`keccakF_zero`). The
-baked `COORD_PADDING` is tied to it in `Vt.FormsPad`, and `Vt.SpecPad` uses it for the padding sums.
+baked `COORD_PADDING` is tied to it in `Vt.FormsPad`, and `Vt.SpecTotals` uses it for the padding sums.
 -/
 
 namespace LeanVM.Guest.B1.Tables
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Value
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 
 @[expose] public section

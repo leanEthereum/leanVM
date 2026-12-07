@@ -14,7 +14,7 @@ public import LeanVM.Guest.B1.Common.Spec
 public import LeanVM.Guest.Compiled
 
 /-!
-# The `LIG_*` tables and a size's configuration (TRIAGE G #42)
+# The `LIG_*` tables and a size's configuration
 
 `open_stacked(m_idx, rate_sel, …)` (`lean_ethereum.py`, `open_stacked`) is specialized on the
 committed log-size alone, `m_idx = μ - 20`, and reads the rate `g^rate_sel` at runtime. At compile
@@ -76,7 +76,7 @@ structure OsLv where
   depth : Nat
   /-- `LIG_LEAF_CELLS`: the cells a leaf hashes. -/
   leafCells : Nat
-  /-- `LIG_POS_OFF`, at the rate: the level's first slot in `query_positions`. -/
+  /-- `LIG_POS_OFF`, at the rate: the level's first slot in `queries`. -/
   posOff : Nat
   /-- `LIG_CAP_DEPTH`, at the rate. -/
   capDepth : Nat
@@ -133,6 +133,8 @@ structure OsCfg where
   posTotal : List Nat
   /-- The compiler's choices of a shifted pointer's source (`osMatPlan`). -/
   plan : List (Nat × Nat × Nat)
+  /-- The log of a level-0 lane's words, `LIG_MIN_LOG_SIZE + m` less level 0's folds. -/
+  laneLog : Nat
   deriving Repr, Inhabited
 
 /-- The number of levels of size `m`. -/
@@ -147,7 +149,8 @@ def osCfg (m : Nat) : OsCfg :=
     yrLevel := lig Data.arr_LIG_YR_LEVEL m, yrLog := lig Data.arr_LIG_YR_LOG_LEN m,
     yrLen := lig Data.arr_LIG_YR_LEN m, nFolds := lig Data.arr_LIG_TOTAL_FOLDS m,
     posTotal := (List.range ligNRates).map fun r ↦ lig Data.arr_LIG_POS_TOTAL (m + r * ligNSizes),
-    plan := osMatPlan m }
+    plan := osMatPlan m,
+    laneLog := guest_const% LIG_MIN_LOG_SIZE + m - lig Data.arr_LIG_FOLDS (m * ligMaxLevels) }
 
 /-- The configuration with the levels `L`. -/
 abbrev OsCfg.withLevels (c : OsCfg) (L : List OsLv) : OsCfg := { c with levels := L }

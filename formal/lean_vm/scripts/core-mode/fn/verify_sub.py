@@ -5,12 +5,12 @@ from fnrules import val, lean_def
 CAPE = 2 ** 62
 
 # its values' exponent bounds, the products naming one, the orders `e(x) <= e(y) + c`, the cursors in its stream
-# with room for `207` words (`CoreMode.vsPows`, `vsMuls`, `vsLes`, `vsCurs`), as its Lean data says
+# with room for `208` words (`CoreMode.vsPows`, `vsMuls`, `vsLes`, `vsCurs`), as its Lean data says
 VS_POWS = {v: (lo, hi) for v, lo, hi in lean_def('verify_sub', 'Fam', 'vsPows')}
 VS_MULS = {ab: x for ab, x in lean_def('verify_sub', 'Fam', 'vsMuls')}
 VS_LES = lean_def('verify_sub', 'Fam', 'vsLes')
 VS_CURS = lean_def('verify_sub', 'Fam', 'vsCurs')
-VS_STREAM, VS_ROOM = val('verify_sub', 'stream'), 207
+VS_STREAM, VS_ROOM = val('verify_sub', 'stream'), 208
 
 
 def vs_iv(i):
@@ -100,7 +100,7 @@ def vs_counts(C, k):
     """Its instructions at each opening arm, at the opcode index `k`, from the `V` counts."""
     import vscount
     n, osN = vscount.L('verify_sub'), C.g.os_names()
-    return [C.walk(k, n, dispatch=lambda fs: C.stat(k, osN[c]) if fs == osN else None) for c in range(len(osN))]
+    return [C.walk(k, n, dispatch=lambda fs: C.weight(k, osN[c]) if fs == osN else None) for c in range(len(osN))]
 
 
 def count_parts(g, OPS):
@@ -118,16 +118,14 @@ def count_parts(g, OPS):
         for c in range(A): print('vscount: arm %d: %s' % (c, [T[k][c] for k in range(6)]))
     return [
         dict(mod='VsCountData', key=0,
-             names=['/-- The core indices of `open_stacked__L{c}`, `c < %d`. -/\ndef osJ : List ℕ := %s\n'
-                    % (A, lst(g.by[n] for n in osN)),
-                    '/-- `verify_sub`\'s statically bounded callees but its opening arm. -/\ndef vsStNames : List FnId := %s\n'
+             names=['/-- `verify_sub`\'s statically bounded callees but its opening arm. -/\ndef vsStNames : List FnId := %s\n'
                     % fnrules.fn_ids(VS_ST),
                     '/-- Their core indices. -/\ndef vsStJ : List ℕ := %s\n' % lst(g.by[n] for n in VS_ST)],
-             tables=[opdefl(OPS, 'kcOsT', '`open_stacked__L{c}`\'s instructions, by `c`.', lambda k: [C.stat(k, n) for n in osN]),
+             tables=[opdefl(OPS, 'kcOsT', '`open_stacked__L{c}`\'s instructions, by `c`: its frame and its callees\' '
+                            'bounds, `level_queries`\' within the ratios `krLqA` of its words (`Count.wSBos`).',
+                            lambda k: [C.weight(k, n) for n in osN]),
                      opdefl(OPS, 'kcVsStT', 'The instructions of `vsStNames`.', lambda k: [C.stat(k, n) for n in VS_ST])],
-             check=['  (List.range %d).all (fun c => kvOkB op (osJ.getD c 0) (B1.openStackedName c) &&\n'
-                    '    kvSBJ op (osJ.getD c 0) == (kcOsT op).getD c 0)' % A,
-                    '  (List.range %d).all (fun i => kvOkB op (vsStJ.getD i 0) (vsStNames.getD i 0) &&\n'
+             check=['  (List.range %d).all (fun i => kvOkB op (vsStJ.getD i 0) (vsStNames.getD i 0) &&\n'
                     '    kvSBJ op (vsStJ.getD i 0) == (kcVsStT op).getD i 0)' % len(VS_ST)]),
         dict(mod='VsCountData', key=5, out=out,
              tables=[opdefl(OPS, 'vsCountT', '`verify_sub`\'s instructions at the arm `c`, its two ratio-bounded callees '

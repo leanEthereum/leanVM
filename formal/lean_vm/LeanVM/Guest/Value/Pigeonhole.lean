@@ -8,9 +8,9 @@
 
 module
 
-import LeanVM.Guest.Value.Bits
 public import Mathlib.Data.Fintype.Card
-public import Mathlib.Data.List.Sort
+import Mathlib.Order.SuccPred.Nat
+import Mathlib.Data.Fintype.EquivFin
 
 /-!
 # Write-once and pigeonhole bijections
@@ -31,7 +31,6 @@ The corollary: a list of ranks that is a permutation and adjacent-sorted by the 
 
 namespace LeanVM.Guest.Value
 
-open LeanVM.Parameters LeanVM.Protocol.Verifier
 
 @[expose] public section
 

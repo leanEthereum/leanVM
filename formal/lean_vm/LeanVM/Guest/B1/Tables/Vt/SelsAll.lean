@@ -9,11 +9,12 @@
 module
 
 public import LeanVM.Guest.B1.Tables.Vt.Sels
-public import LeanVM.Guest.B1.Tables.Vt.SelFw
-public import LeanVM.Guest.B1.Tables.Vt.Shared
+import LeanVM.Guest.B1.Tables.Vt.SelFw
+import LeanVM.Guest.B1.Tables.Vt.Shared
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«verify_tables»
+import LeanVM.Guest.Data.ValNames.verify_tables
 public import LeanVM.Guest.B1.Tables.Vt.SelBlock
+import Clean.Circuit.Explicit
 
 /-!
 # All the block selectors

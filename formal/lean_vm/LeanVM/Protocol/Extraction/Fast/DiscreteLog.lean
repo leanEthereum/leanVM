@@ -12,6 +12,7 @@ public import LeanVM.Parameters.PohligHellman
 import LeanVM.Parameters.Generator
 public import LeanVM.Protocol.Extraction.Fast.Address
 import all LeanVM.Protocol.Extraction.Fast.Address
+import CompPoly.Data.Array.Lemmas
 
 /-!
 # The discrete logarithm in `K^×`

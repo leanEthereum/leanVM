@@ -27,15 +27,16 @@ verifier reads them, carrying whatever state it needs in ordinary bindings.
 * `Strategy.ofScript H n` is the strategy that replays `H` along the events after the first `n`.
 * `Follows R H P cs`: the script `H` answers every move of the verifier program `P`, run with the
   commitments `cs` already in place: a `send` meets a `read` (and `P` continues with the scalar
-  sent), a commitment meets a commitment with a word of the announced width, an opening is
-  answered from the commitments, and where `P` returns, `H` returns too with results related by
+  sent), a commitment meets a commitment with a word that fits it (`RowShaped`), an opening is
+  answered from the commitments at positions that are leaves, and where `P` returns, `H` returns
+  too with results related by
   `R` (which sees the commitments at that point). `P` never fails: there is no node of a script
   that meets `VerifierProgram.fail`, so a `require` must hold.
 * `Follows.bind`: simulations compose along `bind`, which is how a whole verifier's honest prover
   is assembled from its phases.
 * `runFrom_of_follows`: if `H` follows `P` from the commitments of a history `h`, every strategy
   that agrees with the replay of `H` after `h` runs `P` from `h` to a result related by `R`, for
-  every challenge function, and commits well-shaped words on the way.
+  every challenge function, and the run is shaped (`Strategy.ShapedFrom`).
 
 Nothing here is specific to WHIR: the module is generic over verifier programs and is a candidate
 for `LeanVM.Protocol.Compile`, next to `Strategy`, for the honest provers of the other phases.
@@ -146,18 +147,19 @@ theorem answer_eq_answerOf (h : List Ev) (i : ℕ) (ps : List ℕ) :
     answer h i ps = answerOf (commits h) i ps := rfl
 
 /-- **The script `H` follows the program `P`** from the commitments `cs`: it meets every move of
-`P` with a move of the same kind (a committed word of the announced width, an opening answered
-from the commitments), and where `P` returns it returns too, the results related by `R` at the
-commitments then in place. `P` never fails. -/
+`P` with a move of the same kind (a committed word that fits the commitment, an opening answered
+from the commitments at positions that are leaves), and where `P` returns it returns too, the
+results related by `R` at the commitments then in place. `P` never fails. -/
 def Follows {α β : Type} (R : Commits → α → β → Prop) :
     Script α → VerifierProgram β → Commits → Prop
   | .ret a, .ret b, cs => R cs a b
   | .send x k, .read k', cs => Follows R k (k' x) cs
   | .sample k, .sample k', cs => ∀ c, Follows R (k c) (k' c) cs
   | .grind _ k, .grind _ k', cs => Follows R k k' cs
-  | .commit W k, .commit ht w k', cs => WellShaped w W ∧ Follows R k k' (cs ++ [(ht, w, W)])
+  | .commit W k, .commit ht w r k', cs => RowShaped w r W ∧ Follows R k k' (cs ++ [(ht, w, W)])
   | .query k, .query i ps k', cs =>
-    ∃ rows, answerOf cs i ps = some rows ∧ Follows R (k rows) (k' rows) cs
+    ∃ rows, answerOf cs i ps = some rows ∧ (∀ c, cs[i]? = some c → ∀ q ∈ ps, q < 2 ^ c.1) ∧
+      Follows R (k rows) (k' rows) cs
   | _, _, _ => False
 
 namespace Follows
@@ -178,8 +180,8 @@ theorem mono {R R' : Commits → α → β → Prop} (hR : ∀ cs a b, R cs a b 
   | query k ih =>
     intro P cs h
     cases P <;> simp only [Follows] at h ⊢
-    obtain ⟨rows, h1, h2⟩ := h
-    exact ⟨rows, h1, ih _ _ _ h2⟩
+    obtain ⟨rows, h1, hr, h2⟩ := h
+    exact ⟨rows, h1, hr, ih _ _ _ h2⟩
 
 /-- **Simulations compose along `bind`.** -/
 theorem bind {R' : Commits → α → β → Prop} {R : Commits → γ → δ → Prop}
@@ -212,8 +214,8 @@ theorem bind {R' : Commits → α → β → Prop} {R : Commits → γ → δ �
   | query k ih =>
     intro P cs h
     cases P <;> simp only [Follows] at h
-    obtain ⟨rows, h1, h2⟩ := h
-    exact ⟨rows, h1, ih _ _ _ h2⟩
+    obtain ⟨rows, h1, hr, h2⟩ := h
+    exact ⟨rows, h1, hr, ih _ _ _ h2⟩
 
 /-- Bind with the intermediate commitments and results pinned down. -/
 theorem bind_of {R' : Commits → α → β → Prop} {R : Commits → γ → δ → Prop}
@@ -269,7 +271,7 @@ theorem grindBits_grindP (bits : ℕ) (cs : Commits) :
     Follows (fun cs' _ _ ↦ cs' = cs) (Script.grindBits bits)
       (VerifierProgram.grindProofOfWork bits) cs := by
   by_cases h : bits = 0 <;>
-    simp [Follows, Script.grindBits, Script.grindS, VerifierProgram.grindProofOfWork, h]
+    simp [Follows, Script.grindBits, VerifierProgram.grindProofOfWork, h]
 
 /-- Passing a proof of work for a challenge outside `K`, then receiving it, meets checking the
 proof of work, then sampling the challenge. -/
@@ -284,21 +286,49 @@ theorem grindSample_grindP {R : Commits → γ → δ → Prop} {F : E → Scrip
       Script.bind, VerifierProgram.bind, Follows] <;>
     exact fun c ↦ hk c
 
-/-- Committing a word of the announced width meets reading the commitment. -/
-theorem commitS_commitP {ht w : ℕ} {W : Word} (hW : WellShaped w W) (cs : Commits) :
-    Follows (fun cs' _ _ ↦ cs' = cs ++ [(ht, w, W)]) (Script.commitS W) (VerifierProgram.readCommitment ht w) cs := by
+/-- Committing a word that fits the commitment meets reading it. -/
+theorem commitS_commitP {ht w r : ℕ} {W : Word} (hW : RowShaped w r W) (cs : Commits) :
+    Follows (fun cs' _ _ ↦ cs' = cs ++ [(ht, w, W)]) (Script.commitS W)
+      (VerifierProgram.readCommitment ht w r) cs := by
   simp [Follows, Script.commitS, VerifierProgram.readCommitment, hW]
 
-/-- Receiving rows meets an opening answered from the commitments. -/
+/-- Receiving rows meets an opening answered from the commitments, at positions that are
+leaves. -/
 theorem queryS_queryP {i : ℕ} {ps : List ℕ} {cs : Commits} {rows : List (List K)}
-    (h : answerOf cs i ps = some rows) :
-    Follows (fun cs' a b ↦ cs' = cs ∧ a = rows ∧ b = rows) Script.queryS (VerifierProgram.queryOpenings i ps) cs := by
-  simp [Follows, Script.queryS, VerifierProgram.queryOpenings, h]
+    (h : answerOf cs i ps = some rows) (hr : ∀ c, cs[i]? = some c → ∀ q ∈ ps, q < 2 ^ c.1) :
+    Follows (fun cs' a b ↦ cs' = cs ∧ a = rows ∧ b = rows) Script.queryS
+      (VerifierProgram.queryOpenings i ps) cs := by
+  simp only [Follows, Script.queryS, VerifierProgram.queryOpenings]
+  exact ⟨rows, h, hr, by simp⟩
 
 /-- A `require` that holds is met by stopping. -/
 theorem ret_require {R : Commits → α → Unit → Prop} {a : α} {c : Prop} [Decidable c] {cs : Commits}
     (hc : c) (h : R cs a ()) : Follows R (Script.ret a) (VerifierProgram.require c) cs := by
   simp [VerifierProgram.require, hc, Follows, h]
+
+/-- A program that only samples and grinds, every result satisfying `Q`. -/
+def SamplesOnly {β : Type} (Q : β → Prop) : VerifierProgram β → Prop
+  | .ret b => Q b
+  | .sample k => ∀ c, SamplesOnly Q (k c)
+  | .grind _ k => SamplesOnly Q k
+  | _ => False
+
+theorem samplesOnly_bind {β γ : Type} {Q : β → Prop} {Q' : γ → Prop} {f : β → VerifierProgram γ}
+    (hf : ∀ b, Q b → SamplesOnly Q' (f b)) :
+    ∀ P : VerifierProgram β, SamplesOnly Q P → SamplesOnly Q' (P.bind f)
+  | .ret b, h => hf b h
+  | .sample k, h => fun c ↦ samplesOnly_bind hf (k c) (h c)
+  | .grind _ k, h => samplesOnly_bind hf k h
+  | .fail, h | .read _, h | .commit _ _ _ _, h | .query _ _ _, h => h.elim
+
+/-- **The script of a program that only samples and grinds follows it**, with its results. -/
+theorem follow_follows {β : Type} [Inhabited β] {Q : β → Prop} (cs : Commits) :
+    ∀ P : VerifierProgram β, SamplesOnly Q P →
+      Follows (fun cs' a b ↦ cs' = cs ∧ a = b ∧ Q b) (Script.follow P) P cs
+  | .ret _, h => ⟨rfl, rfl, h⟩
+  | .sample k, h => fun c ↦ follow_follows cs (k c) (h c)
+  | .grind _ k, h => follow_follows cs k h
+  | .fail, h | .read _, h | .commit _ _ _ _, h | .query _ _ _, h => h.elim
 
 end Follows
 
@@ -307,7 +337,7 @@ end Follows
 /-- **The run against a script.** If `H₀` followed along the local history `e` is at `H`, and `H`
 follows `P` from the commitments of `h₀ ++ e`, then every strategy that sends what `H₀` sends
 after `h₀` runs `P` from `h₀ ++ e` to a result related by `R` to one of the script's, against every
-challenge function, and commits well-shaped words on the way. -/
+challenge function, and the run is shaped. -/
 theorem runFrom_of_follows {α β : Type} {R : Commits → α → β → Prop} (S : Strategy)
     (chal : List Ev → E) (H₀ : Script α) (h₀ : List Ev)
     (hS : ∀ e, S.msg (h₀ ++ e) = H₀.msgAt e ∧ S.word (h₀ ++ e) = H₀.wordAt e) :
@@ -365,7 +395,7 @@ theorem runFrom_of_follows {α β : Type} {R : Commits → α → β → Prop} (
   | commit W k ih =>
     intro P e hw hf
     cases P with
-    | commit ht w k' =>
+    | commit ht w r k' =>
       simp only [Follows] at hf
       have hW : S.word (h₀ ++ e) = W := by rw [(hS e).2, Script.wordAt, hw]
       have hw' : H₀.walk (e ++ [Ev.commit ht w W]) = some k := by
@@ -382,7 +412,7 @@ theorem runFrom_of_follows {α β : Type} {R : Commits → α → β → Prop} (
     cases P with
     | query i ps k' =>
       simp only [Follows] at hf
-      obtain ⟨rows, hrows, hf⟩ := hf
+      obtain ⟨rows, hrows, hrange, hf⟩ := hf
       have hw' : H₀.walk (e ++ [Ev.query rows]) = some (k rows) := by
         rw [Script.walk_append, hw]; rfl
       have hc : commits (h₀ ++ (e ++ [Ev.query rows])) = commits (h₀ ++ e) := by
@@ -390,7 +420,7 @@ theorem runFrom_of_follows {α β : Type} {R : Commits → α → β → Prop} (
       have := ih rows (k' rows) (e ++ [Ev.query rows]) hw' (hc ▸ hf)
       simp only [← List.append_assoc] at this
       simp only [Strategy.runFrom, Strategy.ShapedFrom, answer_eq_answerOf, hrows]
-      exact this
+      exact ⟨this.1, hrange, this.2⟩
     | _ => simp [Follows] at hf
 
 /-- The replay of a script after `n` events sends what the script sends. -/

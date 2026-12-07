@@ -10,15 +10,21 @@ module
 public import LeanVM.Guest.B1.Digest.ClaimListDefs
 public import LeanVM.Guest.Data.NameStrings
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«claim_list_digest»
-import LeanVM.Guest.Data.ValNames.«claim_list_chain»
-import LeanVM.Guest.Data.ValNames.«claim_list_last__L»
-import LeanVM.Guest.Data.ValNames.«claim_list_tail»
+import LeanVM.Guest.Data.ValNames.claim_list_digest
+import LeanVM.Guest.Data.ValNames.claim_list_chain
+import LeanVM.Guest.Data.ValNames.claim_list_last__L
+import LeanVM.Guest.Data.ValNames.claim_list_tail
 import LeanVM.Guest.B1.Common.Vc
 import LeanVM.Guest.B1.Common.Find
 import LeanVM.Guest.Value.FieldBits
-meta import LeanVM.Guest.KernelRfl
-import LeanVM.Guest.StmtsAppend
+meta import LeanVM.KernelRfl
+public import LeanVM.Guest.StmtsAppend
+public import LeanVM.Guest.B1.Digest.Interface
+import LeanVM.Guest.B1.Digest.Range
+import LeanVM.Guest.Vc
+import LeanVM.Guest.Value.Bits
+import LeanVM.Parameters.Generator
+import Mathlib.Logic.Equiv.PartialEquiv
 
 /-!
 # `claim_list_digest`

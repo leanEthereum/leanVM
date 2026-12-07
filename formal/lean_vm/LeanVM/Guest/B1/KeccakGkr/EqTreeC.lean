@@ -8,7 +8,8 @@
 module
 
 public import LeanVM.Guest.B1.Eq.EqTree
-public import LeanVM.Guest.B1.KeccakGkr.LayerCBlock
+import LeanVM.Guest.B1.KeccakGkr.LayerCBlock
+public import LeanVM.Guest.B1.Fwd.Eval
 
 /-!
 # `eqtree`, completely

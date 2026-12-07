@@ -10,7 +10,7 @@ public import NativeRustcArm.Hasher.FinalizeExec
 
 From the entry state `m0` (output at `oAt m0`, hasher at `hAt m0`, SP `spAt m0`; the frame of 384
 bytes at `frAt m0`): `FinalizePre`'s addresses as numbers (`Geo`, `geo_of`); what every state
-after the prologue `m1` keeps (`Fr`: the output pointer, SP, X29, X22–X27, memory as `m1`'s but in
+after the prologue `m1` keeps (`Fr`: the output pointer, SP, X29, X22 to X27, memory as `m1`'s but in
 the frame's first 336 bytes and `keccak_f`'s stack (`ChgF`), every mapped byte); the hasher and
 the round constants stay as at the entry (`hasher_same`, `rc_same`). The byte facts of the final
 block (`getD_finalBlock`) and of the values the executor computes (`byteOf_eorW32`,

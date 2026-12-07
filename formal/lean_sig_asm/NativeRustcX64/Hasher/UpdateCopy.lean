@@ -7,7 +7,7 @@ public import NativeRustcX64.Hasher.UpdateInv
 /-!
 # `Hasher::update`'s loop: copying into the buffer (x86-64)
 
-From the loop head (`Inv`), `b3`–`b5` take `t = min (136 - buf_len) remaining` bytes (the slice
+From the loop head (`Inv`), `b3` to `b5` take `t = min (136 - buf_len) remaining` bytes (the slice
 bounds checks, branches to `slice_index_fail`, fail since `buf_len < 136`) and call
 `memcpy(buf + buf_len, data, t)`; on its return the hasher is the one before with those bytes
 written after the buffered ones (`Copied`, `copy_spec`).
@@ -55,7 +55,6 @@ theorem inRange_zero {a p : BitVec 64} : ¬InRange a 0 p := Nat.not_lt_zero _
 
 variable [Host] {k : Nat}
 
-set_option linter.unusedSimpArgs false in
 /-- **Copying into the buffer.** -/
 theorem copy_spec (hp : Placed code k)
     (hmemcpy : Spec (Labels.label NativeRustcX64.Common.Memcpy.entryLabel) MemcpyPre MemcpyPost)

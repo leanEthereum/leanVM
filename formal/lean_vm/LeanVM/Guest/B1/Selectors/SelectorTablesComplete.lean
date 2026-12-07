@@ -12,8 +12,9 @@ public import LeanVM.Guest.B1.Selectors.SelectorTables
 public import LeanVM.Guest.B1.Selectors.LayoutBasic
 public import LeanVM.Guest.CoreData
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«selector_tables»
+import LeanVM.Guest.Data.ValNames.selector_tables
 public import LeanVM.Guest.Data.NameStrings
+public import LeanVM.Guest.B1.Fwd.Canon
 
 /-!
 # `selector_tables`, completely
@@ -139,7 +140,6 @@ theorem stVal_bufs (ept ept1 ese : ℕ) (p p1 : List E) :
   simp only [GoodS, Good] at c1
   exact ⟨e2, by rw [c1, e2]⟩
 
-set_option maxRecDepth 10000 in
 /-- **Every statement holds** on the honest valuation, on every memory holding the buffer and the
 point. -/
 theorem st_sholds (ept ept1 ese : ℕ) (p p1 : List E) (hl : p.length = 32)
@@ -181,7 +181,6 @@ theorem st_sholds (ept ept1 ese : ℕ) (p p1 : List E) (hl : p.length = 32)
     simpa [stEqWords, hst] using h
   · exact pure_holds_rd ha (holds_of_pure ha (by simpa only [GoodS] using hgs))
 
-set_option maxRecDepth 10000 in
 /-- **The relation holds** on a memory holding the buffer and the point, the buffer's pointer
 returned. -/
 theorem st_holds (ept ept1 ese : ℕ) (p p1 : List E) (hl : p.length = 32)

@@ -8,12 +8,12 @@ module
 
 public meta import LeanVM.Guest.CoreRef
 public import LeanVM.Guest.Data.NameStrings
-public import LeanVM.Guest.Renumber
 public import LeanVM.Guest.GuestConst
 import LeanVM.Guest.Data.Consts
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.child_claim_list_mono_loop0
 import LeanVM.Guest.Data.ValNames.child_claim_list_mono_loop1
+public import LeanVM.Guest.Core
 
 namespace LeanVM.Guest.CoreMode.Own.child_claim_list_mono
 

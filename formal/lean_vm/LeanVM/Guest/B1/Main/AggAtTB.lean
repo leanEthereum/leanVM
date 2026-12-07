@@ -8,15 +8,23 @@
 module
 
 public import LeanVM.Guest.B1.Main.AggAtT
-public import LeanVM.Guest.B1.Main.BatchPops
+import LeanVM.Guest.B1.Main.BatchPops
 public import LeanVM.Guest.Budget.Bounded
 public import LeanVM.Guest.Memory.LoopPre
 public import LeanVM.Guest.B1.Main.IterK
 public import LeanVM.Guest.Data.NameStrings
-public import LeanVM.Guest.Budget.BoundedE
-public import LeanVM.Guest.B1.Bits.GrindPlaced
+import LeanVM.Guest.Budget.BoundedE
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«aggregate_claims»
+import LeanVM.Guest.Data.ValNames.aggregate_claims
+public import LeanVM.Guest.Exact.Free
+public import LeanVM.Guest.B1.Main.Interface
+public import LeanVM.Guest.Hints
+import LeanVM.Guest.B1.Bits.GrindRc
+import LeanVM.Guest.B1.Da.AtBase
+import LeanVM.Guest.B1.Da.LevelsComplete
+import LeanVM.Guest.B1.Main.RelAtInE
+import LeanVM.Guest.Memory.GuestWf
+import LeanVM.Guest.Value.Bits
 
 /-!
 # `aggregate_claims`, bounded
@@ -83,7 +91,6 @@ theorem agg_pinned : Stmt.blockNextOk (fun a => isComputed a && !decide (a ∈ a
     (fn% «aggregate_claims»).body = true := by
   decide +kernel
 
-set_option maxRecDepth 20000 in
 /-- **`aggregate_claims` is complete, placed, its tree of honest shape popping the batching's hints and exact, within
 `aggB`**: on
 `m ≤ 16` children whose words the caller's words `Lin` hold, the window tables at `tabs`, the hints of an accepting

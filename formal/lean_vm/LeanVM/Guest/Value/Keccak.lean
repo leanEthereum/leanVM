@@ -6,12 +6,6 @@
 
 module
 
-import LeanVM.Guest.Value.KeccakConst
-import LeanVM.Guest.Value.KeccakDuplex
-public import LeanVM.Guest.Value.KeccakSponge
-public import LeanVM.Guest.Value.Tower
-public import LeanVM.Guest.Value.FieldBits
-import LeanVM.Guest.Batch.Def
 
 /-!
 # The Keccak library

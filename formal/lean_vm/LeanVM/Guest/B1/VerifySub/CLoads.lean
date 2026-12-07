@@ -8,7 +8,13 @@ module
 
 public import LeanVM.Guest.B1.VerifySub.CSig
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«verify_sub»
+import LeanVM.Guest.Data.ValNames.verify_sub
+import LeanVM.Guest.B1.VerifySub.H.KFacts
+import LeanVM.Guest.B1.VerifySub.H.Keccak
+import LeanVM.Guest.B1.VerifySub.H.Vt
+import LeanVM.Guest.B1.VerifySub.H.Runs
+import LeanVM.Guest.B1.Bits.GrindRc
+import LeanVM.Guest.B1.VerifySub.Mid
 
 /-!
 # The loads' regions
@@ -104,7 +110,7 @@ theorem vs_loads {bytecode : List K} (hbl : bytecode.length = 2 ^ 23) {iv : Dige
   have hlin : ∀ x xs, (x, xs) ∈ Lin → ∀ k < xs.length,
       Main.RegionL Lin (x + k) ∨ Main.RegionL (bufL b (vsSizes) S.ownW) (x + k) :=
     fun x xs h k hk ↦ Or.inl ⟨(x, xs), h, by simp, by simp; omega⟩
-  have hstr : ∀ k < (vsStreamW c.proof.stream).length,
+  have hstr : ∀ k < (vsStreamW (Coverage.childStream bytecode iv c)).length,
       Main.RegionL Lin (bs.getD 1 0 + k) ∨ Main.RegionL (bufL b (vsSizes) S.ownW) (bs.getD 1 0 + k) :=
     hown 1 (by norm_num)
   have pa : ∀ {i a : ℕ}, i < 15 → vsAllocVars.getD i 0 = a → σ (.n a) = ptr (bs.getD i 0) :=
@@ -115,7 +121,7 @@ theorem vs_loads {bytecode : List K} (hbl : bytecode.length = 2 ^ 23) {iv : Dige
       (vsRetVars.getD j []).getD k 0 = a → a ∈ vsWVars → σ (.n a) = (outs.getD j ([], [])).1.getD k 0 :=
     fun hj hk ha hw' ↦ by rw [hσ, vs_w hl hw']; exact vsW_r hj hk ha
   -- the stream's length
-  have hSl : 13 + S.xsG.length + S.xsT.length + S.xsK.length + 1 ≤ (vsStreamW c.proof.stream).length := by
+  have hSl : 13 + S.xsG.length + S.xsT.length + S.xsK.length + 1 ≤ (vsStreamW (Coverage.childStream bytecode iv c)).length := by
     rw [S.stream_eq hbl]
     simp only [List.length_append, S.sizeWords_length, List.length_cons, List.length_nil]
     omega
@@ -123,8 +129,8 @@ theorem vs_loads {bytecode : List K} (hbl : bytecode.length = 2 ^ 23) {iv : Dige
   have hd := S.d_bounds hbl
   obtain ⟨-, -, -, -, hzl, -⟩ := S.gkr_inv hbl
   have hhs := S.hs_lt33 hbl
-  have hSl0 := vs_streamW_length c.proof.stream
-  have hSl0' : 8192 ≤ (vsStreamW c.proof.stream).length := hSl0
+  have hSl0 := vs_streamW_length (Coverage.childStream bytecode iv c)
+  have hSl0' : 8192 ≤ (vsStreamW (Coverage.childStream bytecode iv c)).length := hSl0
   -- the pointers
   have h64 : σ (.n (val% «verify_sub» "rate_sel~0")) = gen ^ S.rate := by
     rw [pr (j := 0) (k := 0) (a := 64) (by norm_num) (by decide) rfl (by decide), O.o0]; rfl
@@ -188,7 +194,7 @@ theorem vs_loads {bytecode : List K} (hbl : bytecode.length = 2 ^ 23) {iv : Dige
         simp only [Atom.load.injEq] at he
         obtain ⟨-, rfl, rfl⟩ := he
         rw [List.mem_range] at hk
-        exact own (i := 1) (by norm_num) rfl k (by show k < (vsStreamW c.proof.stream).length; omega)
+        exact own (i := 1) (by norm_num) rfl k (by show k < (vsStreamW (Coverage.childStream bytecode iv c)).length; omega)
       · obtain ⟨k, hk, he⟩ := List.mem_map.1 ha
         simp only [Atom.load.injEq] at he
         obtain ⟨-, rfl, rfl⟩ := he

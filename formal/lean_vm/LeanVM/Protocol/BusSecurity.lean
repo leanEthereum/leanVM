@@ -8,7 +8,6 @@
 module
 
 public import LeanVM.Protocol.Bus
-public import LeanVM.Protocol.ToArkLib.GrandProductSecurity
 
 /-!
 # Knowledge soundness of the bus phase
@@ -19,7 +18,7 @@ the errors the slot assigns them, between the same intermediate relations as the
 halves (`Bus.challengeComplete`, `Bus.rootsComplete`, `Bus.valuesComplete`). The stack is the
 oracle and every witness is trivial, so it is round-by-round soundness: a stack outside `M3Holds`
 reaches `Seam.bus` only through a bad challenge. The verifier program's doom reads them
-(`EndToEnd.Front.BusPhase`):
+(`EndToEnd.Front.TablePhase`):
 
 * **The challenges `(α, β)`** (`challengeSecurity`), at `2^{μ_bus}/|E|` (Theorem 5.1 and
   Proposition `prop:pad`, `doc/leanvm/body/08-end-to-end-protocol.tex` at leanVM `3a37fb6e1`).

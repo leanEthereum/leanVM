@@ -23,18 +23,18 @@ open LeanVM.Guest.Value LeanVM.Protocol.Verifier
 
 @[expose] public section
 
-theorem osOodFacs_ssa : ∀ (cs : List (ℕ × ℕ × ℕ)) (sc k : ℕ), 43 ≤ k → sc < k →
+theorem osOodFacs_ssa (c : OsCfg) : ∀ (cs : List (ℕ × ℕ × ℕ)) (sc k : ℕ), osB c + 44 ≤ k → sc < k →
     (∀ x ∈ cs, x.2.1 < k) →
-    SsaP k (osOodFacs sc cs k).1 (osOodFacs sc cs k).2.2 ∧
-      (osOodFacs sc cs k).2.1 < (osOodFacs sc cs k).2.2 ∧
-      (∀ p o, (p, o) ∈ loadsOf (osOodFacs sc cs k).1 →
-        (p = osOodz ∧ ∃ x ∈ cs, o = x.1) ∨ (∃ x ∈ cs, (p, o) = x.2))
+    SsaP k (osOodFacs c sc cs k).1 (osOodFacs c sc cs k).2.2 ∧
+      (osOodFacs c sc cs k).2.1 < (osOodFacs c sc cs k).2.2 ∧
+      (∀ p o, (p, o) ∈ loadsOf (osOodFacs c sc cs k).1 →
+        (p = (osOodz c) ∧ ∃ x ∈ cs, o = x.1) ∨ (∃ x ∈ cs, (p, o) = x.2))
   | [], sc, k, _, hsc, _ => ⟨.nil, hsc, by simp [osOodFacs, loadsOf]⟩
   | (zo, src) :: rest, sc, k, hk, hsc, hs => by
     have hsrc : src.1 < k := hs _ (List.mem_cons_self ..)
-    obtain ⟨r1, r2, r3⟩ := osOodFacs_ssa rest (k + 5) (k + 6) (by omega) (by omega)
+    obtain ⟨r1, r2, r3⟩ := osOodFacs_ssa c rest (k + 5) (k + 6) (by omega) (by omega)
       (fun x hx ↦ lt_trans (hs x (List.mem_cons_of_mem _ hx)) (by omega))
-    refine ⟨.const le_rfl (.load (by omega) (by show 26 < k + 1; omega) (.add (by omega) (by omega)
+    refine ⟨.const le_rfl (.load (by omega) (by show osB c + 26 < k + 1; omega) (.add (by omega) (by omega)
       (by omega) (.load (by omega) (by omega) (.add (by omega) (by omega) (by omega)
         (.mul (by omega) (by omega) (by omega) r1))))), r2, fun p o hm ↦ ?_⟩
     simp only [osOodFacs, List.cons_append, loadsOf, List.mem_cons, Prod.mk.injEq] at hm
@@ -46,21 +46,21 @@ theorem osOodFacs_ssa : ∀ (cs : List (ℕ × ℕ × ℕ)) (sc k : ℕ), 43 ≤
       · exact Or.inr ⟨x, List.mem_cons_of_mem _ hx, he⟩
 
 theorem osOodWeight_ssa (c : OsCfg) (tch prevCols ol : ℕ) (lv : OsLv) (k : ℕ) (htch : tch < k)
-    (hk : 43 ≤ k) :
+    (hk : osB c + 44 ≤ k) :
     SsaP k (osOodWeight c tch prevCols ol lv k).1 (osOodWeight c tch prevCols ol lv k).2.2 ∧
       (osOodWeight c tch prevCols ol lv k).2.1 < (osOodWeight c tch prevCols ol lv k).2.2 ∧
       (∀ p o, (p, o) ∈ loadsOf (osOodWeight c tch prevCols ol lv k).1 →
-        (p = osOodSc ∧ o = ol) ∨
-        (p = osOodz ∧ ∃ x ∈ oodCoords c tch prevCols ol lv, o = x.1) ∨
+        (p = (osOodSc c) ∧ o = ol) ∨
+        (p = (osOodz c) ∧ ∃ x ∈ oodCoords c tch prevCols ol lv, o = x.1) ∨
         (∃ x ∈ oodCoords c tch prevCols ol lv, (p, o) = x.2)) := by
   rw [osOodWeight_eq]
-  obtain ⟨r1, r2, r3⟩ := osOodFacs_ssa (oodCoords c tch prevCols ol lv) k (k + 1) (by omega)
+  obtain ⟨r1, r2, r3⟩ := osOodFacs_ssa c (oodCoords c tch prevCols ol lv) k (k + 1) (by omega)
     (by omega) (fun x hx ↦ by
       simp only [oodCoords, List.mem_map, List.mem_range] at hx
       obtain ⟨t, -, rfl⟩ := hx
-      have h19 : osFch < k + 1 := by show 16 < k + 1; omega
+      have h19 : (osFch c) < k + 1 := by show osB c + 16 < k + 1; omega
       split_ifs <;> simp only <;> omega)
-  refine ⟨.load le_rfl (by show 28 < k; omega) r1, r2, fun p o hm ↦ ?_⟩
+  refine ⟨.load le_rfl (by show osB c + 28 < k; omega) r1, r2, fun p o hm ↦ ?_⟩
   simp only [loadsOf, List.mem_cons, Prod.mk.injEq] at hm
   rcases hm with ⟨rfl, rfl⟩ | hm
   · exact Or.inl ⟨rfl, rfl⟩
@@ -80,13 +80,13 @@ coordinates' sources. -/
 def OodLoads (c : OsCfg) (tch : ℕ) : ℕ → ℕ → List OsLv → ℕ → ℕ → Prop
   | _, _, [], _, _ => False
   | prevCols, ol, lv :: rest, p, o =>
-    ((p = osOodSc ∧ o = ol) ∨
-      (p = osOodz ∧ ∃ x ∈ oodCoords c tch prevCols ol lv, o = x.1) ∨
+    ((p = (osOodSc c) ∧ o = ol) ∨
+      (p = (osOodz c) ∧ ∃ x ∈ oodCoords c tch prevCols ol lv, o = x.1) ∨
       (∃ x ∈ oodCoords c tch prevCols ol lv, (p, o) = x.2)) ∨
     OodLoads c tch lv.logCols (ol + 1) rest p o
 
 theorem osOodWeights_ssa (c : OsCfg) (tch : ℕ) :
-    ∀ (prevCols ol : ℕ) (lvs : List OsLv) (acc : Option ℕ) (k : ℕ), tch < k → 43 ≤ k →
+    ∀ (prevCols ol : ℕ) (lvs : List OsLv) (acc : Option ℕ) (k : ℕ), tch < k → osB c + 44 ≤ k →
       (∀ x, acc = some x → x < k) →
       SsaP k (osOodWeights c tch prevCols ol lvs acc k).1 (osOodWeights c tch prevCols ol lvs acc k).2.2 ∧
         (∀ x, (osOodWeights c tch prevCols ol lvs acc k).2.1 = some x →
@@ -110,7 +110,7 @@ theorem osOodWeights_ssa (c : OsCfg) (tch : ℕ) :
     · simp only [osOodWeights, ← hW0, ← hA0]
       exact r2
     · simp only [osOodWeights, ← hW0, ← hA0, loadsOf_append, List.mem_append, a3,
-        List.not_mem_nil, or_false] at hm
+        List.not_mem_nil, false_or] at hm
       simp only [OodLoads]
       rcases hm with hm | hm
       · exact Or.inl (w3 p o hm)

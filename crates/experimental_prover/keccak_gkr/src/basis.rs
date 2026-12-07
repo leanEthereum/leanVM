@@ -132,16 +132,16 @@ pub fn add_mul<const A: usize, const B: usize, const N: usize>(acc: &mut [u64; N
 #[cfg(test)]
 mod tests {
     use super::*;
-    use primitives::test_rng::Rng;
+    use rand::{Rng, SeedableRng, rngs::StdRng};
 
     #[test]
     fn power_basis_round_trips_and_products_are_carryless() {
-        let mut rng = Rng::new(11);
-        let s = rng.ext();
+        let mut rng = StdRng::seed_from_u64(11);
+        let s = rng.random();
         let basis = PowerBasis::new(s).expect("a generic element");
         let eval = PolyEval::new(s, 40);
         for _ in 0..50 {
-            let (a, b) = (rng.ext(), rng.next_u64());
+            let (a, b): (F128, u64) = rng.random();
             let pa = basis.to_poly(a);
             assert_eq!(eval.eval(&[pa[0], pa[1], 0, 0, 0]), a);
             let acc: [u128; 2] = std::array::from_fn(|k| mul_wide(pa[k], b));

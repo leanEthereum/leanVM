@@ -8,10 +8,15 @@
 module
 
 public import LeanVM.Guest.B1.Placement.CertifyComplete
-public import LeanVM.Guest.B1.Tables.FlatAtT
+import LeanVM.Guest.B1.Tables.FlatAtT
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«certify_placement»
+import LeanVM.Guest.Data.ValNames.certify_placement
 public import LeanVM.Guest.Data.NameStrings
+public import LeanVM.Guest.Budget.Bounded
+public import LeanVM.Guest.Budget.Kids
+public import LeanVM.Guest.B1.Tables.FlatAt
+import LeanVM.Guest.Value.Bits
+import Mathlib.Logic.Equiv.PartialEquiv
 
 /-!
 # `certify_placement`, placed

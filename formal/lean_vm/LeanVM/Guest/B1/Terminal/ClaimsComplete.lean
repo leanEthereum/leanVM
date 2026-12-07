@@ -9,9 +9,11 @@
 module
 
 public import LeanVM.Guest.B1.Terminal.TermFacts
-public import LeanVM.Guest.B1.Ring.Loop14Complete
+import LeanVM.Guest.B1.Ring.Loop14Complete
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«check_opening_terminal»
+import LeanVM.Guest.Data.ValNames.check_opening_terminal
+public import LeanVM.Guest.B1.Fwd.Canon
+public import LeanVM.Guest.B1.Terminal.Blocks
 
 /-!
 # The claims' blocks, completely

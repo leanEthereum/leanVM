@@ -8,17 +8,24 @@
 module
 
 public import LeanVM.Guest.B1.Digest.ClaimListAt
-public import LeanVM.Guest.B1.Digest.PlacedLib
-public import LeanVM.Guest.B1.Digest.LoopComplete
+import LeanVM.Guest.B1.Digest.PlacedLib
+import LeanVM.Guest.B1.Digest.LoopComplete
 public import LeanVM.Guest.B1.Digest.ClaimListCChk
-public import LeanVM.Guest.B1.Main.KidsT
+import LeanVM.Guest.B1.Main.KidsT
 public import LeanVM.Guest.Budget.Bounded
 public import LeanVM.Guest.Memory.LoopPre
 public import LeanVM.Guest.B1.Main.IterK
 public import LeanVM.Guest.Data.NameStrings
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«claim_list_digest»
-import LeanVM.Guest.Data.ValNames.«claim_list_chain»
+import LeanVM.Guest.Data.ValNames.claim_list_digest
+import LeanVM.Guest.Data.ValNames.claim_list_chain
+import LeanVM.Guest.B1.Main.NodeHonestAt
+import LeanVM.Guest.B1.Digest.ClaimListCLast
+import LeanVM.Guest.B1.Digest.CompleteSmall
+import LeanVM.Guest.Memory.GuestWf
+import LeanVM.Guest.B1.Sig.CwComplete
+import LeanVM.Guest.Value.Bits
+import LeanVM.Guest.Value.FieldBits
 
 /-!
 # `claim_list_digest`, within bounds
@@ -82,7 +89,6 @@ theorem list_split_completeAtDTB (fs : FnId → ℕ) (cert : FnId → V → ℕ)
         exact absurd hA List.not_mem_nil)
       (list_split_complete' rd (hl.mono hκ) _ _ ⟨a, ha, b, hb, c, hc, rfl, rfl⟩)
 
-set_option maxRecDepth 20000 in
 /-- **`claim_list_chain` is complete, placed, by a tree of honest shape, within `chB`**: `0 < n < 136 · 2^20`
 claims' cells at `g^eP` among the caller's words, its chain buffer after its frame holding the states after each
 frame; it returns their digest's cells. -/
@@ -303,7 +309,6 @@ theorem claim_list_chain_completeAtTB (fs : FnId → ℕ) (cert : FnId → V →
     rw [hal]
     exact hown _ (by omega) (by omega)
 
-set_option maxRecDepth 20000 in
 /-- **`claim_list_digest` is complete, placed, by a tree of honest shape, within `clB`**: `n < 136 · 2^20` claims'
 cells at `g^eP` among the caller's words; it returns their digest's cells. -/
 theorem claim_list_digest_completeAtTB (fs : FnId → ℕ) (cert : FnId → V → ℕ) {Lin : Main.Layout}

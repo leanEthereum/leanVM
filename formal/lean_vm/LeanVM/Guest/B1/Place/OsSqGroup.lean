@@ -8,8 +8,36 @@
 module
 
 public import LeanVM.Guest.B1.Place.SqAt
-public import LeanVM.Guest.B1.Place.OsKidsP
-public import LeanVM.Guest.B1.Place.SqAtE
+import LeanVM.Guest.B1.Place.SqAtE
+import LeanVM.Guest.B1.Place.OsKids
+import LeanVM.Guest.Value.Bits
+
+/-!
+# Callees in sequence, per level a placed group
+
+`OsLvKP`: a level's frames, the calls before the group, the group, the calls after it.
+-/
+
+namespace LeanVM.Guest.B1
+
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
+open LeanVM.Guest.B1.Main (Layout MemL RegionL)
+
+@[expose] public section
+
+variable {fs : FnId → ℕ} {cert : FnId → V → ℕ}
+
+/-- A level's frames: the calls before the group, the group, the calls after it. -/
+structure OsLvKP where
+  A : List Call
+  P : List Call
+  B : List Call
+
+/-- A level's frames in order. -/
+def OsLvKP.calls (k : OsLvKP) : List Call := k.A ++ (k.P ++ k.B)
+
+end
+end LeanVM.Guest.B1
 
 /-!
 # A level's decoders, placed
@@ -18,8 +46,8 @@ A level of `open_stacked` decodes its first squeeze's word by a direct `decode_q
 call, then the other `n - 1` by the squeeze loop entered at `g` (`Whir.sqLoopBody`). Placed at
 `b`: decoder `0` at `b`, the loop at `b + fs D`, its iteration `t`'s decoder at `sqDecAt`
 (`sqDecPos`). The group claims the decoders' `wins` runs (`sqGroupRuns`) and reads the caller's
-words `Lk` and the window pointers into those runs (`sqW`: `query_win_ptrs` from the level's
-offset, `sqWinPtrs`).
+words `Lk` and the window pointers into those runs (`sqW`: the level's records' pointers, `qWins`
+past their positions, `sqWinPtrs`).
 
 `os_sq_groupE`: on every memory holding `Lk` with the window table, the capacity chain in the
 squeeze run's rows `1 .. n - 1` and the decoded positions, the two calls are placed from any `b`
@@ -37,12 +65,6 @@ open LeanVM.Guest.B1.Whir
 @[expose] public section
 
 /-! ## Pointers -/
-
-theorem ofK_addr_mul_gen_pow (a m : ℕ) :
-    ofK (Parameters.addressOfIndex a) * gen ^ m = ofK (Parameters.addressOfIndex (a + m)) := by
-  rw [gen_pow_eq_ofK, ← ofK_mul]
-  congr 1
-  simp only [Parameters.addressOfIndex, pow_add]
 
 theorem ofK_addr_shift (a o j p : ℕ) :
     ofK (Parameters.addressOfIndex a) * gen ^ o * (gen ^ j) ^ p =
@@ -88,10 +110,10 @@ def sqWinPtrs (fs : FnId → ℕ) (cert : FnId → V → ℕ) (lv : OsLv) (L : F
     qwPtrAt cert (sqDecName lv) (sqDecPos fs lv L n b (k / sqPer lv)) lv.depth lv.capDepth
       (k % sqPer lv)
 
-/-- The level's slice of `query_win_ptrs` (at `g^eq`), the group at `b`. -/
+/-- The level's records' window pointers (the queries' cells at `g^eq`), the group at `b`. -/
 def sqW (fs : FnId → ℕ) (cert : FnId → V → ℕ) (lv : OsLv) (L : FnId) (n eq b : ℕ) :
     Layout :=
-  [(eq + lv.posOff, sqWinPtrs fs cert lv L n b)]
+  [(eq + lv.posOff + qWins, sqWinPtrs fs cert lv L n b)]
 
 theorem sqWinPtrs_get {fs : FnId → ℕ} {cert : FnId → V → ℕ} {lv : OsLv} {L : FnId}
     {n b j i : ℕ} (hj : j < n) (hi : i < sqPer lv) :
@@ -113,17 +135,18 @@ theorem sqWinPtrs_get {fs : FnId → ℕ} {cert : FnId → V → ℕ} {lv : OsLv
 theorem sqW_load {fs : FnId → ℕ} {cert : FnId → V → ℕ} {lv : OsLv} {L : FnId}
     {n eq b : ℕ} {rd : Reader} (h : MemL rd (sqW fs cert lv L n eq b)) {j i : ℕ} (hj : j < n)
     (hi : i < sqPer lv) :
-    LoadHolds rd (ofK (Parameters.addressOfIndex eq) * gen ^ lv.posOff * (gen ^ j) ^ sqPer lv) i
+    LoadHolds rd (ofK (Parameters.addressOfIndex eq) * gen ^ lv.posOff * (gen ^ j) ^ sqPer lv)
+      (qWins + i)
       (qwPtrAt cert (sqDecName lv) (sqDecPos fs lv L n b j) lv.depth lv.capDepth i) := by
   obtain ⟨hk, he⟩ := sqWinPtrs_get (fs := fs) (cert := cert) (L := L) (b := b) hj hi
   have := memL_run_load h hk
   rw [he] at this
   rw [ofK_addr_shift]
-  exact (loadHolds_ofK_iff (by ring)).mp this
+  exact (loadHolds_ofK_iff (by omega)).mp this
 
 theorem sqW_region {fs : FnId → ℕ} {cert : FnId → V → ℕ} {lv : OsLv} {L : FnId}
     {n eq b j i : ℕ} (hj : j < n) (hi : i < sqPer lv) :
-    RegionL (sqW fs cert lv L n eq b) (eq + lv.posOff + j * sqPer lv + i) := by
+    RegionL (sqW fs cert lv L n eq b) (eq + lv.posOff + j * sqPer lv + (qWins + i)) := by
   obtain ⟨hk, -⟩ := sqWinPtrs_get (fs := fs) (cert := cert) (L := L) (b := b) hj hi
   exact ⟨_, List.mem_singleton_self _, by omega, by simp only; omega⟩
 
@@ -132,29 +155,28 @@ theorem sqW_region {fs : FnId → ℕ} {cert : FnId → V → ℕ} {lv : OsLv} {
 /-- **The loop of a level's decoders, placed at `fp` and exact**: entered when `2 ≤ n` by a tree popping nothing
 whose every node is exact on the memory, skipped (its frame) when `n = 1`. -/
 theorem os_sq_loopE (fs : FnId → ℕ) (cert : FnId → V → ℕ) (κ : ℕ) {lv : OsLv} {L : FnId}
-    {fn : Fn} (hfind : coreProgram.find? L = some fn) (hp : fn.params = osParams 6)
+    {fn : Fn} (hfind : coreProgram.find? L = some fn) (hp : fn.params = osParams 5)
     (hb : fn.body = sqLoopBody lv L) (hlp : coreProgram.loop L = true) (hit : SqIterC lv)
     (hdec : QwDecodeAtDE fs cert κ lv.depth lv.capDepth (sqDecName lv))
     {n : ℕ} (hn1 : 1 ≤ n) (hn : n < ordG) {w : ℕ → E} {cap : ℕ → List E}
     (hcl : ∀ j, (cap j).length = 5) (hcw : ∀ j, 1 ≤ j → (⟨cap j, []⟩ : Fs).squeeze.1 = w j)
-    {sqz qpos qbp tabs : E} {Lin : Layout} (fp : ℕ)
+    {sqz queries tabs : E} {Lin : Layout} (fp : ℕ)
     (hmem : ∀ rd, LowDef κ rd → MemL rd Lin → ∀ j, 1 ≤ j → j < n →
       (∀ i < 5, LoadHolds rd (sqz * (gen ^ j) ^ 5) i ((cap j).getD i 0)) ∧
         ∀ i < 5, LoadHolds rd (sqz * (gen ^ j) ^ 5) (5 + i)
           (((⟨cap j, []⟩ : Fs).squeeze.2.cap).getD i 0))
     (hdmem : ∀ rd, LowDef κ rd → MemL rd Lin → WinTabs rd tabs ∧ ∀ t < n - 1, ∀ i < sqPer lv,
-      LoadHolds rd (qpos * gen ^ lv.posOff * (gen ^ (1 + t)) ^ sqPer lv) i
+      LoadHolds rd (queries * (gen ^ (1 + t)) ^ sqPer lv) i
           (eOfNat (qwPosOf lv.depth (w (1 + t)) i)) ∧
-        LoadHolds rd (qbp * gen ^ lv.posOff * (gen ^ (1 + t)) ^ sqPer lv) i
+        LoadHolds rd (queries * (gen ^ (1 + t)) ^ sqPer lv) (qWins + i)
           (qwPtrAt cert (sqDecName lv) (sqDecAt fs lv L (n - 1) fp t) lv.depth lv.capDepth i))
     (hrow : ∀ j, 1 ≤ j → j < n → ∀ t < 10, ∃ i,
       (sqz * (gen ^ j) ^ 5).limb 0 * Parameters.addressOfIndex t =
         Parameters.addressOfIndex i ∧ RegionL Lin i)
     (hreg : ∀ t < n - 1, QwRegs lv.depth [w (1 + t),
-        qpos * gen ^ lv.posOff * (gen ^ (1 + t)) ^ sqPer lv,
-        qbp * gen ^ lv.posOff * (gen ^ (1 + t)) ^ sqPer lv, tabs] (RegionL Lin))
+        queries * (gen ^ (1 + t)) ^ sqPer lv, tabs] (RegionL Lin))
     (σ : Val) (c2 : Call) (h2f : c2.f = L) (h2t : c2.taken = decide (gen + gen ^ n ≠ 0))
-    (h2a : c2.args.map σ = [gen, gen ^ n, sqz, qpos, qbp, tabs]) (h2r : c2.rets = []) :
+    (h2a : c2.args.map σ = [gen, gen ^ n, sqz, queries, tabs]) (h2r : c2.rets = []) :
     ∃ L1 : Layout,
       Within (sqRuns fs cert lv L (n - 1) fp (fun t ↦ w (1 + t)) 0 ++ L1) fp
         (sqTot fs lv L (n - 1) 0) ∧
@@ -174,7 +196,7 @@ theorem os_sq_loopE (fs : FnId → ℕ) (cert : FnId → V → ℕ) (κ : ℕ) {
       have := gen_pow_inj (by have := hn; unfold ordG at this; omega) (by omega) h0
       omega
     obtain ⟨L1, hW1, hD1, hrel1⟩ := sqLoop_relAtInE fs cert κ hfind hp hb hlp hit hdec
-      (e := 1) (n := n) (by omega) hn (sqz := sqz) (qpos := qpos) (qbp := qbp) (tabs := tabs)
+      (e := 1) (n := n) (by omega) hn (sqz := sqz) (queries := queries) (tabs := tabs)
       (cap := cap) hcl (Lin := Lin) fp
       (fun rd hl hm j hj1 hj ↦ hmem rd hl hm j hj1 hj)
       (fun rd hl hm ↦ ⟨(hdmem rd hl hm).1, fun t ht i hi ↦ by
@@ -197,32 +219,32 @@ theorem os_sq_loopE (fs : FnId → ℕ) (cert : FnId → V → ℕ) (κ : ℕ) {
 /-- **A level's decoders, placed at `b` and exact**, in `fs D + sqTot` words, by trees popping nothing whose every
 node is exact on the memory. -/
 theorem os_sq_groupE (fs : FnId → ℕ) (cert : FnId → V → ℕ) (κ : ℕ) {lv : OsLv} {L : FnId}
-    {fn : Fn} (hfind : coreProgram.find? L = some fn) (hp : fn.params = osParams 6)
+    {fn : Fn} (hfind : coreProgram.find? L = some fn) (hp : fn.params = osParams 5)
     (hb : fn.body = sqLoopBody lv L) (hlp : coreProgram.loop L = true) (hit : SqIterC lv)
     (hdec : QwDecodeAtDE fs cert κ lv.depth lv.capDepth (sqDecName lv))
     {n : ℕ} (hn1 : 1 ≤ n) (hn : n < ordG) {w : ℕ → E} {cap : ℕ → List E}
     (hcl : ∀ j, (cap j).length = 5) (hcw : ∀ j, 1 ≤ j → (⟨cap j, []⟩ : Fs).squeeze.1 = w j)
-    {sqz tabs : E} {eqp eq : ℕ} {Lk : Layout}
+    {sqz tabs : E} {eq : ℕ} {Lk : Layout}
     (hmem : ∀ rd, LowDef κ rd → MemL rd Lk → WinTabs rd tabs ∧
       (∀ j, 1 ≤ j → j < n →
         (∀ i < 5, LoadHolds rd (sqz * (gen ^ j) ^ 5) i ((cap j).getD i 0)) ∧
         ∀ i < 5, LoadHolds rd (sqz * (gen ^ j) ^ 5) (5 + i)
           (((⟨cap j, []⟩ : Fs).squeeze.2.cap).getD i 0)) ∧
       ∀ j < n, ∀ i < sqPer lv,
-        LoadHolds rd (ofK (Parameters.addressOfIndex eqp) * gen ^ lv.posOff * (gen ^ j) ^ sqPer lv) i
+        LoadHolds rd (ofK (Parameters.addressOfIndex eq) * gen ^ lv.posOff * (gen ^ j) ^ sqPer lv) i
           (eOfNat (qwPosOf lv.depth (w j) i)))
     (hrow : ∀ j, 1 ≤ j → j < n → ∀ t < 10, ∃ i,
       (sqz * (gen ^ j) ^ 5).limb 0 * Parameters.addressOfIndex t =
         Parameters.addressOfIndex i ∧ RegionL Lk i)
-    (hrp : ∀ j < n, ∀ t < sqPer lv, RegionL Lk (eqp + lv.posOff + j * sqPer lv + t))
-    (hrt : ∀ t < 128, ∃ i, tabs.limb 0 * Parameters.addressOfIndex t =
+    (hrp : ∀ j < n, ∀ t < sqPer lv, RegionL Lk (eq + lv.posOff + j * sqPer lv + t))
+    (hrt : ∀ t < 256, ∃ i, tabs.limb 0 * Parameters.addressOfIndex t =
       Parameters.addressOfIndex i ∧ RegionL Lk i)
     (σ : Val) (c1 c2 : Call) (h1f : c1.f = sqDecName lv) (h1t : c1.taken = true)
-    (h1a : c1.args.map σ = [w 0, ofK (Parameters.addressOfIndex eqp) * gen ^ lv.posOff,
-      ofK (Parameters.addressOfIndex eq) * gen ^ lv.posOff, tabs]) (h1r : c1.rets = [])
+    (h1a : c1.args.map σ = [w 0, ofK (Parameters.addressOfIndex eq) * gen ^ lv.posOff, tabs])
+    (h1r : c1.rets = [])
     (h2f : c2.f = L) (h2t : c2.taken = decide (gen + gen ^ n ≠ 0))
-    (h2a : c2.args.map σ = [gen, gen ^ n, sqz, ofK (Parameters.addressOfIndex eqp),
-      ofK (Parameters.addressOfIndex eq), tabs]) (h2r : c2.rets = []) (b : ℕ) :
+    (h2a : c2.args.map σ = [gen, gen ^ n, sqz,
+      ofK (Parameters.addressOfIndex eq) * gen ^ lv.posOff, tabs]) (h2r : c2.rets = []) (b : ℕ) :
     ∃ Lown : Layout,
       Within (sqGroupRuns fs cert lv L n b w ++ Lown) b
         (fs (sqDecName lv) + sqTot fs lv L (n - 1) 0) ∧
@@ -236,8 +258,7 @@ theorem os_sq_groupE (fs : FnId → ℕ) (cert : FnId → V → ℕ) (κ : ℕ) 
           (RegionL (sqGroupRuns fs cert lv L n b w)) := by
   set D := sqDecName lv with hD
   set Lin := Lk ++ sqW fs cert lv L n eq b with hLin
-  set qpos := ofK (Parameters.addressOfIndex eqp) with hqpos
-  set qbp := ofK (Parameters.addressOfIndex eq) with hqbp
+  set queries := ofK (Parameters.addressOfIndex eq) * gen ^ lv.posOff with hqs
   have hLk : ∀ rd, MemL rd Lin → MemL rd Lk := fun rd h ↦ (Main.memL_append.mp h).1
   have hLW : ∀ rd, MemL rd Lin → MemL rd (sqW fs cert lv L n eq b) := fun rd h ↦
     (Main.memL_append.mp h).2
@@ -245,21 +266,22 @@ theorem os_sq_groupE (fs : FnId → ℕ) (cert : FnId → V → ℕ) (κ : ℕ) 
     ⟨q, List.mem_append_left _ hq, h1, h2⟩
   have hRw : ∀ i, RegionL (sqW fs cert lv L n eq b) i → RegionL Lin i := fun i ⟨q, hq, h1, h2⟩ ↦
     ⟨q, List.mem_append_right _ hq, h1, h2⟩
-  have hreg : ∀ j < n, QwRegs lv.depth [w j, qpos * gen ^ lv.posOff * (gen ^ j) ^ sqPer lv,
-      qbp * gen ^ lv.posOff * (gen ^ j) ^ sqPer lv, tabs] (RegionL Lin) := by
+  have hreg : ∀ j < n, QwRegs lv.depth [w j, queries * (gen ^ j) ^ sqPer lv, tabs]
+      (RegionL Lin) := by
     intro j hj p hp t ht
     simp only [List.mem_cons, List.not_mem_nil, or_false] at hp
     rcases hp with rfl | rfl | rfl
-    · refine ⟨eqp + lv.posOff + j * sqPer lv + t, ?_, hRk _ (hrp j hj t ht)⟩
-      simp only [List.getD_cons_succ, List.getD_cons_zero, hqpos, ofK_addr_shift, limb_ofK_addr]
-    · refine ⟨eq + lv.posOff + j * sqPer lv + t, ?_, hRw _ (sqW_region hj ht)⟩
-      simp only [List.getD_cons_succ, List.getD_cons_zero, hqbp, ofK_addr_shift, limb_ofK_addr]
+    · refine ⟨eq + lv.posOff + j * sqPer lv + t, ?_, hRk _ (hrp j hj t ht)⟩
+      simp only [List.getD_cons_succ, List.getD_cons_zero, hqs, ofK_addr_shift, limb_ofK_addr,
+        Nat.zero_add]
+    · refine ⟨eq + lv.posOff + j * sqPer lv + (qWins + t), ?_, hRw _ (sqW_region hj ht)⟩
+      simp only [List.getD_cons_succ, List.getD_cons_zero, hqs, ofK_addr_shift, limb_ofK_addr]
     · obtain ⟨i, hi, hR⟩ := hrt t ht
-      exact ⟨i, hi, hRk i hR⟩
+      exact ⟨i, by simpa using hi, hRk i hR⟩
   -- decoder `0`
   have hreg0 := hreg 0 hn1
   simp only [pow_zero, one_pow, mul_one] at hreg0
-  obtain ⟨L0, hW0, hD0, hrel0⟩ := hdec (w 0) (qpos * gen ^ lv.posOff) (qbp * gen ^ lv.posOff) tabs
+  obtain ⟨L0, hW0, hD0, hrel0⟩ := hdec (w 0) queries tabs
     Lin b hreg0 fun rd hl hm ↦ by
       obtain ⟨hT, -, hpos⟩ := hmem rd hl (hLk rd hm)
       refine ⟨hT, fun j hj ↦ ⟨?_, ?_⟩⟩
@@ -270,7 +292,7 @@ theorem os_sq_groupE (fs : FnId → ℕ) (cert : FnId → V → ℕ) (κ : ℕ) 
         simpa [sqDecPos] using this
   -- the loop
   obtain ⟨L1, hW1, hD1, hrel1⟩ := os_sq_loopE fs cert κ hfind hp hb hlp hit hdec hn1 hn hcl hcw
-    (sqz := sqz) (qpos := qpos) (qbp := qbp) (tabs := tabs) (Lin := Lin) (b + fs D)
+    (sqz := sqz) (queries := queries) (tabs := tabs) (Lin := Lin) (b + fs D)
     (fun rd hl hm j hj1 hj ↦ (hmem rd hl (hLk rd hm)).2.1 j hj1 hj)
     (fun rd hl hm ↦ ⟨(hmem rd hl (hLk rd hm)).1, fun t ht i hi ↦
       ⟨(hmem rd hl (hLk rd hm)).2.2 (1 + t) (by omega) i hi, by

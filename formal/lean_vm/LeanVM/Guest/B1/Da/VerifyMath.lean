@@ -9,10 +9,11 @@ module
 
 public import LeanVM.Guest.B1.Da.Tree
 public import LeanVM.Guest.B1.Da.DualMath
-public import LeanVM.Guest.WithHashBridge
+import LeanVM.Guest.WithHashBridge
 public import LeanVM.Guest.Value.KeccakConst
 import LeanVM.ToMathlib.Finset
 import LeanDa.WithHashBridge
+import LeanVM.Guest.B1.Main.Basic
 
 /-!
 # The claim `da_verify` returns is opened

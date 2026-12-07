@@ -6,9 +6,11 @@
 
 module
 
-public import LeanVM.Guest.B1.KeccakGkr.LayerSpec
+import LeanVM.Guest.B1.KeccakGkr.LayerSpec
 public import LeanVM.Protocol.Keccak.SlotWeights
-import LeanVM.Protocol.Keccak.LayerSum
+public import LeanVM.Guest.B1.KeccakGkr.InterfaceP
+import LeanVM.Guest.B1.Gkr.Spec
+import LeanVM.Guest.B1.Common.Run
 
 /-!
 # `verify_keccak`'s specification on the carried sponge
@@ -146,14 +148,14 @@ theorem vk_runsTo (τ : ℕ) (inst outs : List E) {s0 s1 s2 s3 s4 s5 s6 : Fs} {s
       (slotO, (foldAll slotO (keccakSlotWeights τ (vkFirst inst outs committed seg rl) 1 1)).headD [],
         valO) s4 := by
     rw [keccakOpen_eq, qkeccakSlotBits_eq']
-    refine (rO.bind (f := fun x ↦ VerifierProgram.ret (x.1, (foldAll x.1
+    refine (rO.bind (f := fun x : List E × E ↦ VerifierProgram.ret (x.1, (foldAll x.1
       (keccakSlotWeights τ (vkFirst inst outs committed seg rl) 1 1)).headD [], x.2))
       (runsTo_ret _ _)).of_eq rfl ?_ rfl rfl
     simp
   have rS' : RunsTo (keccakOpen τ claim 0 2 valL) s5 (mS.flatMap fun m ↦ [m.1, m.2])
       (slotI, (foldAll slotI (keccakSlotWeights τ claim 0 2)).headD [], valI) s6 := by
     rw [keccakOpen_eq, qkeccakSlotBits_eq']
-    refine (rS.bind (f := fun x ↦ VerifierProgram.ret (x.1, (foldAll x.1
+    refine (rS.bind (f := fun x : List E × E ↦ VerifierProgram.ret (x.1, (foldAll x.1
       (keccakSlotWeights τ claim 0 2)).headD [], x.2)) (runsTo_ret _ _)).of_eq rfl ?_ rfl rfl
     simp
   rw [verifyKeccak_eq]

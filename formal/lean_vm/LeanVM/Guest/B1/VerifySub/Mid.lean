@@ -8,10 +8,13 @@ module
 
 public import LeanVM.Guest.B1.VerifySub.Template
 public import LeanVM.Guest.B1.VerifySub.Sizes
-public import LeanVM.Guest.B1.Bits.GPower
-public import LeanVM.Guest.B1.Bits.Log2
+import LeanVM.Guest.B1.Bits.GPower
+import LeanVM.Guest.B1.Bits.Log2
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«verify_sub»
+import LeanVM.Guest.Data.ValNames.verify_sub
+public import LeanVM.Guest.CoreData
+import LeanVM.Parameters.Generator
+import Mathlib.Logic.Equiv.PartialEquiv
 
 /-!
 # The sizes, `kappa_base`, the push total

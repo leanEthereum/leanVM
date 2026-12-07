@@ -32,8 +32,10 @@ pub(super) fn whir_levels(mu: usize, log_inv_rate: usize) -> Option<(verifier::W
 
 /// The path bits a query's Merkle walk dispatches on at a time, the guest's `QW` (`walk_path`).
 pub(super) const QUERY_WINDOW_BITS: usize = 6;
+// `walk_path` spells its dispatches' ranges as literals: 2^6 windows, and the ties of one to four windows of 6 bits.
+const _: () = assert!(QUERY_WINDOW_BITS == 6);
 /// The cells `decode_query_windows` holds a squeezed word's windows in, the guest's `QUERY_WINDOWS_CAP`.
-pub(super) const QUERY_WINDOWS_CAP: usize = 36;
+pub(super) const QUERY_WINDOWS_CAP: usize = 27;
 
 /// The depth of the cap a level's paths are walked into, which leaves the walked part whole windows of
 /// [`QUERY_WINDOW_BITS`] bits: at least two levels deep, and from `log2(queries) - 5` to five levels below that.
@@ -71,27 +73,23 @@ fn group_runs(groups: impl Iterator<Item = usize>) -> Vec<F128> {
 }
 
 /// The guest's witness for verifying one child (`guests/lean_ethereum.py`), built from the layout of an execution of
-/// the `2^kbc`-instruction inner program at the sizes the `summary` the `verifier` crate read out of the child's
-/// `proof` announces, and from that proof's Merkle paths, whose positions and sizes its replay pinned. Nothing here
-/// says the child verifies: the guest's run does.
-pub(super) fn gen_verify(
-    kbc: usize,
-    proof: &verifier::Proof,
-    summary: &verifier::Summary,
-) -> Result<SubHints, AggregateError> {
+/// the `2^kbc`-instruction inner program at the sizes the `summary` the `verifier` crate read out of the child's proof
+/// announces, and from what its replay read: the scalars and each query's whole Merkle path. Nothing here says the
+/// child verifies: the guest's run does.
+pub(super) fn gen_verify(kbc: usize, summary: &verifier::Summary) -> Result<SubHints, AggregateError> {
     let rows = std::array::from_fn(|t| summary.table_rows[t] as usize);
     let layout = layout_of(kbc, summary.log_memory, rows);
     let taus = layout.taus;
     let sides = [layout.push, layout.pull, layout.count];
     // The guest's buffers have fixed capacities, so its constants do not depend on a child's shape. A child that
     // verifies fits them.
-    let fits = sides.iter().all(|blocks| leaf::layout(blocks).mu <= MU_CAP) && proof.stream.len() <= STREAM_CAP;
+    let fits = sides.iter().all(|blocks| leaf::layout(blocks).mu <= MU_CAP) && summary.read.scalars.len() <= STREAM_CAP;
     if !fits {
         return Err(AggregateError::InvalidChild);
     }
     let column_offsets: Vec<usize> = layout.placements.iter().map(|p| p.offset).collect();
     let mu = layout.shape.mu;
-    let mut stream: Vec<F128> = proof.stream.iter().copied().map(from_scalar).collect();
+    let mut stream: Vec<F128> = summary.read.scalars.iter().copied().map(from_scalar).collect();
     stream.resize(STREAM_CAP, F128::ZERO);
 
     // The guest replays the proof off the same stream the native verifier reads: every transmitted scalar is already
@@ -107,7 +105,8 @@ pub(super) fn gen_verify(
         ("block_group_order", block_group_order(kbc, &sides)),
     ];
     let (config, _, depth) = whir_levels(mu, summary.log_inv_rate).ok_or(AggregateError::InvalidChild)?;
-    hints.extend(merkle_hints(config.queries, &depth, proof));
+    let zeros = (1 << verifier::INITIAL_FOLDING_FACTOR) - layout.shape.n_lanes;
+    hints.extend(merkle_hints(config.queries, &depth, zeros, &summary.read.openings));
     Ok(hints)
 }
 
@@ -156,28 +155,60 @@ fn block_group_order(kbc: usize, sides: &[Vec<Block>; 3]) -> Vec<F128> {
     order
 }
 
-/// The stacked WHIR opening's Merkle witness, per level: each query's leaf row and the sibling of every node it
-/// climbs through below the level's cap, then the cap, every node of the top [`merkle_cap_depth`] levels the queries
-/// reach, and which of its nodes they reach. The upper tree is shared by a level's queries; a subtree no query reaches
-/// stays zero, unread.
-fn merkle_hints(queries: &[usize], depth: &[usize], proof: &verifier::Proof) -> SubHints {
+/// The stacked WHIR opening's Merkle witness, per level, as the guest walks it (`opening_queries`): the distinct query
+/// positions in increasing order, each with the first query sampling it, its path's tie to the one before, its row
+/// (at level 0 past its `zeros`) and its siblings below the cap. Then each other query with the one that
+/// opened its position, the cap's nodes (zero where no query reaches) and which of them the queries reach. The guest
+/// leaves unconstrained what no path needs, harmlessly: node 0 and the children of a node it does not hash, and the
+/// flags of cells 0 and 1 and of an unreached cap leaf under a hashed parent, which nothing reads.
+fn merkle_hints(queries: &[usize], depth: &[usize], zeros: usize, openings: &[Vec<verifier::MerklePath>]) -> SubHints {
     let mut hints = Vec::new();
     let levels = queries.iter().zip(depth);
-    for (level, ((&queries, &depth), phase)) in levels.zip(&proof.merkle_openings).enumerate() {
+    for (level, ((&queries, &depth), paths)) in levels.zip(openings).enumerate() {
         let cap_depth = merkle_cap_depth(queries, depth);
         let path_depth = depth - cap_depth;
+        // The queries by position, in runs of one position: a run's first query opens it, the others repeat it.
+        let mut by_position: Vec<usize> = (0..paths.len()).collect();
+        by_position.sort_by_key(|&query| paths[query].leaf_index);
+        let runs: Vec<&[usize]> = by_position
+            .chunk_by(|&a, &b| paths[a].leaf_index == paths[b].leaf_index)
+            .collect();
+        // Level 0 walks two positions an iteration, after the odd one.
+        hints.push((
+            "merkle_distinct",
+            match level {
+                0 => vec![count(runs.len() / 2), count(runs.len() % 2)],
+                _ => vec![count(runs.len())],
+            },
+        ));
         let mut nodes = vec![[0u8; 32]; 2 << cap_depth];
-        let mut active = vec![F128::ZERO; 1 << cap_depth];
-        for opening in phase {
+        let mut active = vec![F128::ZERO; 2 << cap_depth];
+        let mut before = None;
+        for run in runs {
+            let opening = &paths[run[0]];
+            // The highest bit this position and the one before differ in: a walked level, or one in the cap.
+            let parting = before.map(|before: u64| (opening.leaf_index ^ before).ilog2() as usize);
+            before = Some(opening.leaf_index);
+            let tie = match parting {
+                None => 0,
+                Some(level) if level < path_depth => 2 + level,
+                Some(_) => 1,
+            };
+            hints.push(("merkle_slots", vec![count(run[0]), count(tie)]));
             let leaf: Vec<u64> = opening.leaf.iter().map(|word| word.0).collect();
             // Level 0's rows are K lanes, a cell each; deeper ones E words, two lanes a cell.
             let row = if level == 0 {
-                leaf.iter().map(|&x| F128::new(x, 0)).collect()
+                leaf[zeros..].iter().map(|&x| F128::new(x, 0)).collect()
             } else {
                 leaf.as_chunks().0.iter().map(|&[c0, c1]| F128::new(c0, c1)).collect()
             };
             hints.push(("merkle_leaf_rows", row));
-            let mut path_siblings = Vec::with_capacity(2 * path_depth);
+            for sibling in &opening.siblings[..path_depth] {
+                hints.push(("merkle_children", hash_to_scalars::<F128>(sibling).to_vec()));
+            }
+            for &repeat in &run[1..] {
+                hints.push(("merkle_repeats", vec![count(repeat), count(run[0])]));
+            }
             let mut node = hash_words(leaf);
             let mut index = (1 << depth) + opening.leaf_index as usize;
             for (height, sibling) in opening.siblings.iter().enumerate() {
@@ -186,21 +217,18 @@ fn merkle_hints(queries: &[usize], depth: &[usize], proof: &verifier::Proof) -> 
                 } else {
                     (sibling, &node)
                 };
-                if height < path_depth {
-                    path_siblings.extend(hash_to_scalars::<F128>(sibling));
-                } else {
+                if height >= path_depth {
                     // Several paths write the same cap node, and the last write wins. Nothing is lost: the paths
-                    // hold identical copies, as the wire format stores each shared node once and decoding gives
-                    // every path that one value (`verifier::wire`).
+                    // hold identical copies, as the proof carries each shared node once and the replay gives
+                    // every path that one value.
                     nodes[index] = node;
                     nodes[index ^ 1] = *sibling;
-                    active[index >> 1] = F128::ONE;
+                    active[index] = F128::ONE;
                 }
                 node = hash_pair(left, right);
                 index >>= 1;
             }
             nodes[1] = node;
-            hints.push(("merkle_children", path_siblings));
         }
         hints.push(("merkle_caps", nodes.iter().flat_map(hash_to_scalars).collect()));
         hints.push(("merkle_cap_active", active));

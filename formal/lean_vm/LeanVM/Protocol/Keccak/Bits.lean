@@ -8,11 +8,8 @@
 
 module
 
-public import Statement.Verifier.Lib
-import LeanVM.Facts.Verifier
 import Statement.Fast.Keccak
-import FastFields.QuadExt
-import FastFields.FieldWords
+public import Statement.Verifier.Keccak
 
 /-!
 # Keccak-f on bits

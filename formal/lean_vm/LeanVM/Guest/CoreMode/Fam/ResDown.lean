@@ -9,6 +9,7 @@ module
 
 public import LeanVM.Guest.CoreMode.Fam.DownDefs
 public import LeanVM.Guest.CoreMode.Fam.ResWalk
+public import LeanVM.Guest.CoreMode.Fam.LinkDefs
 
 /-!
 # The facts carried to callees, from their walk
@@ -244,36 +245,50 @@ theorem siteNz_of {T : NTab ℕ} (hT : tabIn carriedNz T id = true) {kv kv' : Li
   | none => exact id
   | some a => exact nzOf_mono hk hs
 
+/-- `rcExpS` over a sub-spine holds over the spine. -/
+theorem rcExpS_mono {v : V} {lo hi : ℕ} {sp sp' : List Ev} (hs : ∀ e ∈ sp, e ∈ sp')
+    (h : CoreMode.rcExpS v lo hi sp = true) : CoreMode.rcExpS v lo hi sp' = true := by
+  unfold CoreMode.rcExpS at h ⊢
+  rw [Bool.and_eq_true] at h ⊢
+  refine ⟨h.1, any_imp hs (fun e he ↦ ?_) h.2⟩
+  rcases e with ⟨a⟩ | _ | _ | _
+  all_goals try exact he
+  cases a
+  all_goals try exact he
+  rw [Bool.and_eq_true] at he ⊢
+  exact ⟨he.1, any_sub hs he.2⟩
+
 theorem siteExp_of {L : List (FnId × ℕ × ℕ × ℕ)} {T : NTab (ℕ × ℕ × ℕ)} (hT : tabOk L T id = true) {sp : List Ev}
     (hs : ∀ e ∈ sp, e ∈ spineE fn.body) (h : siteExpH T fn sp f args = true) :
     (L.all fun c ↦ c.1 != f || match args[c.2.1]? with
-      | some a => CoreMode.valExpB fn.body a c.2.2.1 c.2.2.2 || CoreMode.paramExpB L fn a c.2.2.1 c.2.2.2
+      | some a => CoreMode.valExpRB fn.body a c.2.2.1 c.2.2.2 || CoreMode.paramExpB L fn a c.2.2.1 c.2.2.2
       | none => false) = true := by
   refine tab_all (tabOk.all hT) (φ := id)
     (P := fun c ↦ match args[c.1]? with
-      | some a => CoreMode.valExpB fn.body a c.2.1 c.2.2 || CoreMode.paramExpB L fn a c.2.1 c.2.2
+      | some a => CoreMode.valExpRB fn.body a c.2.1 c.2.2 || CoreMode.paramExpB L fn a c.2.1 c.2.2
       | none => false)
     (fun c hc ↦ ?_) h
   revert hc
   obtain ⟨i, lo, hi⟩ := c
   show (match args[i]? with
       | some a => CoreMode.constExpS a lo hi sp || CoreMode.armExpB a lo hi fn.body ||
-          (T.at fn.id).any fun e' ↦ decide (fn.params[e'.1]? = some a) && Nat.ble lo e'.2.1 &&
-            Nat.ble e'.2.2 hi
+          CoreMode.rcExpS a lo hi sp || (T.at fn.id).any fun e' ↦ decide (fn.params[e'.1]? = some a) &&
+            Nat.ble lo e'.2.1 && Nat.ble e'.2.2 hi
       | none => false) = true →
     (match args[i]? with
-      | some a => CoreMode.valExpB fn.body a lo hi || CoreMode.paramExpB L fn a lo hi
+      | some a => CoreMode.valExpRB fn.body a lo hi || CoreMode.paramExpB L fn a lo hi
       | none => false) = true
   cases args[i]? with
   | none => exact id
   | some a =>
     intro h
-    unfold CoreMode.valExpB
+    unfold CoreMode.valExpRB CoreMode.valExpB
     unfold CoreMode.constExpS at h ⊢
     simp only [Bool.or_eq_true] at h ⊢
-    rcases h with (h | h) | h
-    · exact .inl (.inl (any_sub hs h))
-    · exact .inl (.inr h)
+    rcases h with ((h | h) | h) | h
+    · exact .inl (.inl (.inl (any_sub hs h)))
+    · exact .inl (.inl (.inr h))
+    · exact .inl (.inr (rcExpS_mono hs h))
     · -- a parameter of `fn` whose own bound the table carries
       obtain ⟨e', he', hb⟩ := List.any_eq_true.mp h
       obtain ⟨c, hc, h1, h2⟩ := tabOk.mem hT he'

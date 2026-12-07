@@ -6,8 +6,8 @@
 
 module
 
-public import LeanVM.Guest.Bridge.Track
 public import LeanVM.Guest.Memory.Retemp
+public import LeanVM.Guest.Pops
 
 /-!
 # The pops of a re-chosen tree

@@ -3,15 +3,15 @@ module
 public import LeanVM.Guest.Fast.LogG
 public import LeanVM.Guest.Fast.Numbers
 public import LeanVM.Guest.Fast.Common
-public import LeanVM.Guest.B1.Sig.CodewordComplete
 import LeanVM.ToMathlib.List
+public import LeanVM.Guest.B1.Sig.WotsSound
 
 /-!
 # A codeword's chain starts, as numbers
 
 The cell holding chain `i`'s hinted start is read
 off the template generators (`armBase`, `armT`, a `WotsT` of functions). It is arithmetic in the
-step's size `W.size`, the group's selector cell and the digit value its dispatch takes:
+steps' sizes `W.size`, the group's selector cell and the digit value its dispatch takes:
 
 * `walkBaseN` (`Fast/Numbers.lean`): the walks' bases, in numbers (`walkBase_eq`);
 * `cwCell`: the start's cell off the groups' selector cells, three small tables (one for
@@ -27,7 +27,7 @@ open LeanVM.Parameters LeanVM.Guest.Core LeanVM.Guest.B1.Sig
 
 /-! ## Equal to the generators -/
 
-theorem walkBase_eq (stride k : ℕ) :
+theorem walkBase_eq (stride : ℕ → ℕ) (k : ℕ) :
     ∀ (r j b : ℕ), walkBase stride k r j b = walkBaseN stride k r j b
   | _, 0, _ => rfl
   | r, j + 1, _ => walkBase_eq stride k (r + 1) j _

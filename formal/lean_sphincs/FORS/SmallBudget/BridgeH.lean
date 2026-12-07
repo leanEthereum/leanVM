@@ -40,7 +40,7 @@ theorem win_implies_badAM (hb : 0 < keptHeight topLayer) (adversary : Adversary)
       knownOf (truncateHash parameterOutput) fixed c = some v ∨ AboveWord (truncateHash parameterOutput) prepared.1 c)
     (table : HiddenGraph.Table) (htable : tableExtending known table = table)
     (outcome : Outcome) (reveals : List Coordinate) (entries : List (HiddenCost.Entry HashInput))
-    (cacheF : QueryCache HashSpec)
+    (cacheF : HiddenOutside.Cache HashInput HashOutput)
     (hstop : some (((some outcome, reveals), entries), cacheF) ∈ support
       (HiddenOutside.stopped (sampleModel parameterOutput highs) table
         (HiddenCost.erase (HiddenCost.trace (richProgram (Internalize.internalize adversary) q
@@ -51,13 +51,12 @@ theorem win_implies_badAM (hb : 0 < keptHeight topLayer) (adversary : Adversary)
   have htable' : tableExtending (knownOf (truncateHash parameterOutput) fixed) table = table := by
     have hag := (ForsPotential.agrees_iff_extending known table).2 htable
     exact (ForsPotential.agrees_iff_extending _ table).1 fun c v hc => hag c v (hknownOf c v hc)
-  obtain ⟨hgrow, hrun, hguess⟩ := lazy_support (sampleModel parameterOutput highs) table _
+  obtain ⟨hgrow, hrun, hguess⟩ := lazy_support_rich (sampleModel parameterOutput highs) table _ _ _ _
     known prepared.2 cacheF _ entries hstop
-  obtain ⟨-, hcached⟩ := lazy_cached (sampleModel parameterOutput highs) table _
+  obtain ⟨-, hcached⟩ := lazy_cached_rich (sampleModel parameterOutput highs) table _ _ _ _
     known prepared.2 cacheF _ entries hstop
-  have hOnly : OnlyC (richProgram (Internalize.internalize adversary) q (truncateHash parameterOutput)
-      (sampleData parameterOutput fixed highs remaining steps)) :=
-    OnlyC.withReveals (OnlyC.cap (OnlyC.costGameX _ _ adversary) q)
+  have hOnly := OnlyC.richProgram adversary q (truncateHash parameterOutput)
+    (sampleData parameterOutput fixed highs remaining steps)
   have hshortE := costRun_entries_short _ table _ hOnly _ hrun
   obtain ⟨seed, hseed⟩ := exists_seed_avoiding _ hmarks
   have hseed' : ∀ input, Sum.inl input ∈ entries → ¬SeedGuess.SeedHit input seed := fun input hinput hhit =>
@@ -77,7 +76,7 @@ theorem win_implies_badAM (hb : 0 < keptHeight topLayer) (adversary : Adversary)
       finalFn (sampleModel parameterOutput highs) table cacheF input :=
     fun input hinput => hagreeAll input (hshortE input hinput) (hseed' input hinput)
   set f' := sampleFn (materialT parameterOutput fixed highs remaining table) seed
-    (answersT parameterOutput fixed highs remaining table) (finalTable parameterOutput highs table cacheF) with hf'
+    (answersT parameterOutput fixed highs remaining table) (finalTable parameterOutput highs table cacheF)
   have hrun' := costRun_support_congr _ f' table _ _ hrun (fun input hinput => (hagree input hinput).symm)
   have hagreement := sample_agreement (materialT parameterOutput fixed highs remaining table) seed
     (answersT parameterOutput fixed highs remaining table) (finalTable parameterOutput highs table cacheF)
@@ -147,7 +146,7 @@ theorem win_implies_badA (hb : 0 < keptHeight topLayer) (adversary : Adversary) 
       knownOf (truncateHash parameterOutput) fixed c = some v ∨ AboveWord (truncateHash parameterOutput) prepared.1 c)
     (table : HiddenGraph.Table) (htable : tableExtending known table = table)
     (outcome : Outcome) (reveals : List Coordinate) (entries : List (HiddenCost.Entry HashInput))
-    (cacheF : QueryCache HashSpec)
+    (cacheF : HiddenOutside.Cache HashInput HashOutput)
     (hstop : some (((some outcome, reveals), entries), cacheF) ∈ support
       (HiddenOutside.stopped (sampleModel parameterOutput highs) table
         (HiddenCost.erase (HiddenCost.trace (richProgramH (Internalize.internalize adversary) q

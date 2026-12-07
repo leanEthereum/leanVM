@@ -11,8 +11,8 @@ import LeanVM.Protocol.WithHashBridge
 public import LeanVM.Guest.WithHash
 import LeanDa.WithHashBridge
 import LeanDa.Commitment
+import LeanXmss.Codec
 public import Common.WithHash
-public import LeanVM.Guest.AcceptableChild
 public import LeanDa.WithHash
 public import LeanVM.Facts.MerkleLeaf
 
@@ -23,7 +23,7 @@ The statement's guest specification computes over Keccak-f[1600], Keccak-256 the
 the proofs' forms take Keccak-256 as a function of its own. With Keccak-f[1600] in `Id` the sponge
 is the deployed Keccak-256 (`keccak256With_keccakF1600`), so:
 
-* the batching's run and the openings' climb (`runBatching_deployed`, `climbTo_eq_withHash`);
+* the batching's run and the openings' climb (`climbTo_eq_withHash`);
 * LeanDA's commitment (`commitCells_keccakF1600`);
 * leanXMSS's verification (`xmssVerify_eq_withHash`): the scheme reads a digest as the
   little-endian number of its 32 bytes, the guest's reading (`keccakHash_keccakF1600`); the
@@ -44,23 +44,27 @@ theorem keccakHash_keccakF1600 :
   rw [HashSig.OverPermutation.keccakHash, keccak256With_keccakF1600]
   rfl
 
+-- The codeword's decoding stays folded: unfolded, the unifier decides the digits' sum.
+attribute [local irreducible] LeanXmss.Codeword.decode in
 /-- The statement's leanXMSS verification over `π` is the hash-query one with the hash Keccak-256
 over `π`. -/
 theorem xmss_verify_eq_verifyWithHash {m : Type → Type} [Monad m]
-    (π : KeccakState → m KeccakState) (pk : HashSig.PublicKey) (message : HashSig.Message)
-    (σ : LeanXmss.Signature) :
-    LeanXmss.Verification.verify π pk message σ =
+    (π : KeccakState → m KeccakState) (pk : LeanXmss.PublicKeyFields) (message : HashSig.Message)
+    (σ : LeanXmss.SignatureFields) :
+    LeanXmss.Verification.verifyFields π pk message σ =
       @LeanXmss.Verification.verifyWithHash m _ ⟨HashSig.OverPermutation.keccakHash π⟩ pk message
           σ := rfl
 
 namespace Node
 
 /-- leanXMSS verification over Keccak-f[1600] is the hash-query verification with `keccakBits`. -/
-theorem xmssVerify_eq_withHash (pk : HashSig.PublicKey) (message : HashSig.Message)
-    (σ : LeanXmss.Signature) :
-    LeanXmss.verifyWithKeccak pk message σ =
+theorem xmssVerify_eq_withHash (pk : LeanXmss.PublicKeyFields) (message : HashSig.Message)
+    (σ : LeanXmss.SignatureFields) :
+    LeanXmss.verifyWithKeccak pk.toPublicKey message σ.toSignature =
       Id.run (@LeanXmss.Verification.verifyWithHash Id _ ⟨keccakBits⟩ pk message σ) := by
-  rw [LeanXmss.verifyWithKeccak, xmss_verify_eq_verifyWithHash, keccakHash_keccakF1600]
+  rw [LeanXmss.verifyWithKeccak, LeanXmss.Verification.verify,
+    LeanXmss.PublicKeyFields.toPublicKey_fields, LeanXmss.SignatureFields.toSignature_fields,
+    xmss_verify_eq_verifyWithHash, keccakHash_keccakF1600]
 
 end Node
 
@@ -81,12 +85,6 @@ theorem commitCells_keccakF1600 (rows : List (List E))
 end Da
 
 namespace Guest
-
-theorem Batch.runBatching_deployed (prog : VerifierProgram Bool) (proof : Proof) :
-    Batch.runBatching (m := Id) keccakF1600 prog proof =
-      Batch.runBatchingWithHash (m := Id) keccak256 keccakF1600 prog proof := by
-  simp only [Batch.runBatching, Batch.runBatchingWithHash, runProof_eq_withHash,
-    keccak256With_keccakF1600]
 
 theorem Limits.climbTo_eq_withHash (node : Digest256) (q : ℕ) (path : List Digest256) :
     Limits.climbTo node q path = Id.run (climbWithHash (m := Id) keccak256 node q path) := by

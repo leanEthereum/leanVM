@@ -8,7 +8,10 @@ module
 
 public import LeanVM.Guest.B1.Tables.Vt.SelBlocks
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«verify_tables»
+import LeanVM.Guest.Data.ValNames.verify_tables
+import LeanVM.Guest.B1.Selectors.BlockSelectorTab
+import LeanVM.Guest.Value.FieldBits
+import Mathlib.Logic.Equiv.PartialEquiv
 
 /-!
 # A table block's selector

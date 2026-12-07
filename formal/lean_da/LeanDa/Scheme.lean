@@ -8,11 +8,19 @@ public import Statement.LeanDa
 public import Mathlib.LinearAlgebra.Lagrange
 public import LeanDa.WithHash
 
--- LeanDa/Field.lean
+/-!
+# Scheme
+
+In parts:
+
+* The fields `K = GF(2^64)` and `E = GF(2^128)`
+* LeanDA
+-/
+
 section
 
 /-!
-# The fields `K = GF(2^64)` and `E = GF(2^128)`
+## The fields `K = GF(2^64)` and `E = GF(2^128)`
 
 CompPoly's carriers, as `formal/Statement/Field.lean` defines them: `K` is `BF64`, a `BitVec 64`
 whose bit `i` is the coefficient of `x^i` in `GF(2)[x]/(x^64 + x^4 + x^3 + x + 1)`
@@ -42,11 +50,10 @@ end LeanDa
 
 end
 
--- LeanDa/Scheme.lean
 section
 
 /-!
-# LeanDA
+## LeanDA
 
 The erasure code commitment of `crates/lean_da`,
 specified in `doc/leanvm/body/10-ethereum.tex`

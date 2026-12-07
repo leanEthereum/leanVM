@@ -12,7 +12,9 @@ public import LeanVM.Guest.B1.Tables.VtC.ZBase
 public import LeanVM.Guest.B1.Tables.Vt.SpecPhase
 public import LeanVM.Guest.B1.Tables.Vt.SpecBus
 public import LeanVM.Guest.B1.Tables.RunF
-public import LeanVM.Protocol.WithHash
+import LeanVM.Guest.B1.Sumcheck.Run
+import LeanVM.Guest.B1.Gkr.Spec
+import LeanVM.Guest.B1.Common.Run
 
 /-!
 # The honest run
@@ -59,7 +61,7 @@ theorem runsTo_det {α : Type} {p : VerifierProgram α} {s t1 t2 : Fs} {xs1 xs2 
 /-- A run is an equation of the carried run, on any rest of the stream. -/
 theorem RunsTo.runT_eq {α : Type} {p : VerifierProgram α} {s s' : Fs} {xs : List E} {a : α}
     (h : RunsTo p s xs a s') (hc : ∃ sp, s.Carries sp) (rest : List E)
-    (os : List (List Opening)) (R : List (Digest256 × ℕ × ℕ)) :
+    (os : List (List Opening)) (R : List (Digest256 × ℕ × ℕ × ℕ)) :
     runT p ⟨s, none, xs ++ rest, os, R⟩ = some (a, ⟨s', none, rest, os, R⟩) := by
   obtain ⟨sp, hsp⟩ := hc
   obtain ⟨sp', hc', he⟩ := h sp hsp rest os R
@@ -188,7 +190,7 @@ theorem bcShare_run (weights low : List E) (s : Fs) {bcW : List E} (hl : bcW.len
 
 /-- **The bytecode share's final check**, from an accepting carried run. -/
 theorem bcShare_inv (weights low : List E) {s : Fs} (hc : ∃ sp, s.Carries sp) {bcW : List E}
-    (hl : bcW.length = 10) {rest : List E} {os : List (List Opening)} {R : List (Digest256 × ℕ × ℕ)}
+    (hl : bcW.length = 10) {rest : List E} {os : List (List Opening)} {R : List (Digest256 × ℕ × ℕ × ℕ)}
     {r : E × List E × E} {st : TSt}
     (h : runT (bytecodeShare weights low) ⟨s, none, bcW ++ rest, os, R⟩ = some (r, st)) :
     bcClaim s bcW = dot (eqKernel (bcSlots s bcW)) weights * bcW.getD 9 0 := by
@@ -285,7 +287,7 @@ def sB : Fs := bcEnd H.s1 H.bcW
 /-- The bus result. -/
 noncomputable def busH : BusResult :=
   vtBus H.L H.weights H.beta H.point H.values (H.xs4.take 2) (H.xs4.getD 2 0) (H.xs4.getD 3 0)
-    H.share H.slots
+    H.share H.slots H.bv
 
 /-- The constraints' count. -/
 abbrev nC : ℕ := (tables.map Table.nConstraints).sum

@@ -9,6 +9,12 @@ warningAsError = true
 autoImplicit = false
 relaxedAutoImplicit = false
 pp.unicode.fun = true
+# Batteries' `unreachableTactic` and `unnecessarySeqFocus` linters, which run interpreted, replaced by
+# the core's compiled copies of them.
+weak.linter.unreachableTactic = false
+weak.linter.unnecessarySeqFocus = false
+linter.extra.unreachableTactic = true
+linter.extra.unnecessarySeqFocus = true
 
 # The statement: definitions and end statements only (`Statement/`), knowledge soundness and
 # completeness in the random-permutation model among them (`Statement/LeanVm.lean`).
@@ -68,12 +74,12 @@ rev = "608f550b89b881cc1c9c6c32825fcc61b53c96ab"
 [[require]]
 name = "VCVio"
 git = "https://github.com/Verified-zkEVM/VCVio"
-rev = "f1e63c780de398fb62206dd5890f27e1ad64e0e6"
+rev = "de1c84d6a948a3f7f6b379d94dd4358904188b34"
 
 [[require]]
 name = "PolyFun"
 git = "https://github.com/Verified-zkEVM/PolyFun"
-rev = "528b3b1fda285487e55704409bd1b058dc18fcad"
+rev = "7f64d8b21a0e52d5f84b1a9477e9e65e44edf429"
 
 [[lean_lib]]
 name = "LeanVM"
@@ -88,6 +94,15 @@ name = "Literals"
 roots = ["LeanVM.Guest.Packed.NatLit", "LeanVM.Guest.DataLit"]
 precompileModules = true
 
+# Elaborators that walk every goal or the environment they run on: the price links' tactics
+# (`LeanVM/Ram/Price/Tactic.lean`) and the fast prover's copier (`LeanVM/Prover/Fast/Copy.lean`),
+# compiled to a native library, so that the interpreter does not run them. They import only Lean.
+# After `LeanVM`, as `Literals`.
+[[lean_lib]]
+name = "Elaborators"
+roots = ["LeanVM.Ram.Price.Tactic", "LeanVM.Prover.Fast.Copy"]
+precompileModules = true
+
 [[lean_lib]]
 # Tests deliberately load full module bodies for kernel evaluation and axiom inspection.
 name = "LeanVMTests"
@@ -95,8 +110,8 @@ srcDir = "tests"
 globs = ["LeanVMTests.+"]
 allowNonModules = true
 
-# The deployed verifier, compiled, on the four proof files of the Rust prover; not a default
-# target. scripts/fuzz-verifier.py runs it against the Rust verifier, and reads the mutation
+# The deployed verifier, compiled, on a proof's files (bytecode, public input, proof bytes); not a
+# default target. scripts/fuzz-verifier.py runs it against the Rust verifier, and reads the mutation
 # positions of an honest proof from its `--events` mode.
 [[lean_exe]]
 name = "leanvm-verify"
@@ -104,8 +119,8 @@ root = "LeanvmVerify"
 srcDir = "cli"
 
 # The statement's honest prover (`LeanVM.Prover.prove`), compiled, on a program, its public input
-# and an execution (cli/LeanvmProve.lean): writes the proof in the four-file format; not a
-# default target. scripts/prover-diff.py runs it against the Lean and the Rust verifier.
+# and an execution (cli/LeanvmProve.lean): writes the proof's bytes; not a default target.
+# scripts/prover-diff.py runs it against the Lean and the Rust verifier.
 [[lean_exe]]
 name = "leanvm-prove"
 root = "LeanvmProve"
@@ -133,9 +148,11 @@ name = "node-vectors"
 root = "NodeVectors"
 srcDir = "cli"
 
-# EthLib's test vectors of the signature schemes on the statement's leanSPHINCS and leanXMSS,
-# compiled (cli/SchemeVectors.lean): key generation, signing and verification against the crate's;
-# CI runs it after `lake test`.
+# The crates' test vectors on the statement's leanSPHINCS and leanXMSS, compiled
+# (cli/SchemeVectors.lean): leanSPHINCS's EthLib `verify` cases, each scheme's known answer on its
+# verifier, leanXMSS's on its signer's side too (the public parameter, the one-time signature, the
+# tree's lower levels), and leanXMSS's rejected signatures; the gate's `vectors` runs it
+# (`check-all.sh`).
 [[lean_exe]]
 name = "scheme-vectors"
 root = "SchemeVectors"
@@ -167,14 +184,6 @@ srcDir = "cli"
 [[lean_exe]]
 name = "guest-memory"
 root = "GuestMemory"
-srcDir = "cli"
-
-# The statement's proof wire encoding (`Proof.fromBytes`, `Proof.toBytes`), compiled, on byte files
-# (cli/WireDiff.lean); not a default target. scripts/wire-diff.py runs it against the Rust's
-# `Proof::from_bytes` and `Proof::to_bytes` (scripts/wire-diff).
-[[lean_exe]]
-name = "wire-diff"
-root = "WireDiff"
 srcDir = "cli"
 
 # The tests' runs too slow for the interpreter, compiled (cli/TestRuns.lean, `LeanVMTests/Runs.lean`):

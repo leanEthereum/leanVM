@@ -10,7 +10,7 @@ use lean_pq::{sphincs, vrf, xmss, Aggregate, Message, MESSAGE_LEN, PUBLIC_KEY_LE
 use std::cell::RefCell;
 use std::ffi::c_int;
 use std::panic::{catch_unwind, AssertUnwindSafe};
-use std::ptr;
+use std::ptr::{self, NonNull};
 
 pub const LPQ_OK: c_int = 0;
 pub const LPQ_ERROR: c_int = 1;
@@ -109,21 +109,23 @@ unsafe fn handle<'a, T>(handle: *mut T, name: &str) -> Result<&'a T, String> {
         .ok_or_else(|| format!("{name} handle must not be null"))
 }
 
-unsafe fn put_handle<T>(out: *mut *mut T, value: T, name: &str) -> Result<(), String> {
-    let out = out
-        .as_mut()
-        .ok_or_else(|| format!("{name} output pointer must not be null"))?;
-    *out = Box::into_raw(Box::new(value));
-    Ok(())
+/// The slot a constructor returns its handle in: checked first, since building a key can be slow.
+unsafe fn handle_slot<T>(out: *mut *mut T, name: &str) -> Result<NonNull<*mut T>, String> {
+    NonNull::new(out).ok_or_else(|| format!("{name} output pointer must not be null"))
 }
 
+unsafe fn put_handle<T>(out: NonNull<*mut T>, value: T) {
+    out.as_ptr().write(Box::into_raw(Box::new(value)));
+}
+
+/// Writes through the raw pointer, as [`put_handle`] does: the caller's memory may be uninitialized, so no
+/// reference to it is made.
 unsafe fn put_buffer(out: *mut LpqBuffer, value: Vec<u8>) -> Result<(), String> {
-    let out = out
-        .as_mut()
-        .ok_or_else(|| "buffer output pointer must not be null".to_owned())?;
+    let out =
+        NonNull::new(out).ok_or_else(|| "buffer output pointer must not be null".to_owned())?;
     let len = value.len();
     let data = Box::into_raw(value.into_boxed_slice()) as *mut u8;
-    *out = LpqBuffer { data, len };
+    out.as_ptr().write(LpqBuffer { data, len });
     Ok(())
 }
 
@@ -143,6 +145,11 @@ fn claims<const N: usize>(claims: impl IntoIterator<Item = ([u8; N], Message)>) 
 #[no_mangle]
 pub extern "C" fn lpq_setup(threads: usize) -> c_int {
     ffi(|| lean_pq::setup(threads).map_err(|e| e.to_string()))
+}
+
+#[no_mangle]
+pub extern "C" fn lpq_set_low_memory(on: i32) {
+    lean_pq::set_low_memory(on != 0);
 }
 
 #[no_mangle]
@@ -168,11 +175,9 @@ pub unsafe extern "C" fn lpq_buffer_free(data: *mut u8, len: usize) {
 #[no_mangle]
 pub unsafe extern "C" fn lpq_xmss_secret_key_generate(out: *mut *mut XmssSecretKeyHandle) -> c_int {
     ffi(|| {
-        put_handle(
-            out,
-            XmssSecretKeyHandle(xmss::SecretKey::generate()),
-            "secret-key",
-        )
+        let out = handle_slot(out, "secret-key")?;
+        put_handle(out, XmssSecretKeyHandle(xmss::SecretKey::generate()));
+        Ok(())
     })
 }
 
@@ -183,9 +188,28 @@ pub unsafe extern "C" fn lpq_xmss_secret_key_from_bytes(
     out: *mut *mut XmssSecretKeyHandle,
 ) -> c_int {
     ffi(|| {
+        let out = handle_slot(out, "secret-key")?;
         let key = xmss::SecretKey::from_bytes(bytes(data, len, "secret key")?)
             .map_err(|e| e.to_string())?;
-        put_handle(out, XmssSecretKeyHandle(key), "secret-key")
+        put_handle(out, XmssSecretKeyHandle(key));
+        Ok(())
+    })
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn lpq_xmss_secret_key_from_seed_pruned(
+    seed: *const u8,
+    seed_len: usize,
+    first: u32,
+    last: u32,
+    out: *mut *mut XmssSecretKeyHandle,
+) -> c_int {
+    ffi(|| {
+        let out = handle_slot(out, "secret-key")?;
+        let seed = bytes32(seed, seed_len, "seed")?;
+        let key = xmss::SecretKey::pruned(seed, first..=last).map_err(|e| e.to_string())?;
+        put_handle(out, XmssSecretKeyHandle(key));
+        Ok(())
     })
 }
 
@@ -208,6 +232,7 @@ pub unsafe extern "C" fn lpq_xmss_secret_key_from_cache_bytes(
     out: *mut *mut XmssSecretKeyHandle,
 ) -> c_int {
     ffi(|| {
+        let out = handle_slot(out, "secret-key")?;
         let seed = bytes32(seed, seed_len, "seed")?;
         let public_key =
             xmss::PublicKey::from_bytes(bytes(public_key, public_key_len, "public key")?)
@@ -215,7 +240,8 @@ pub unsafe extern "C" fn lpq_xmss_secret_key_from_cache_bytes(
         let key =
             xmss::SecretKey::from_cache_bytes(seed, &public_key, bytes(cache, cache_len, "cache")?)
                 .map_err(|e| e.to_string())?;
-        put_handle(out, XmssSecretKeyHandle(key), "secret-key")
+        put_handle(out, XmssSecretKeyHandle(key));
+        Ok(())
     })
 }
 
@@ -239,25 +265,20 @@ pub unsafe extern "C" fn lpq_xmss_secret_key_public_key(
 }
 
 #[no_mangle]
-pub unsafe extern "C" fn lpq_xmss_secret_key_prepare(
+pub unsafe extern "C" fn lpq_xmss_secret_key_leaf_indices(
     key: *mut XmssSecretKeyHandle,
-    leaf_index: u32,
+    first: *mut u32,
+    last: *mut u32,
 ) -> c_int {
     ffi(|| {
-        handle(key, "secret-key")?.0.prepare(leaf_index);
-        Ok(())
-    })
-}
-
-#[no_mangle]
-pub unsafe extern "C" fn lpq_xmss_secret_key_set_bottom_tree_cache_size(
-    key: *mut XmssSecretKeyHandle,
-    size: usize,
-) -> c_int {
-    ffi(|| {
-        handle(key, "secret-key")?
-            .0
-            .set_bottom_tree_cache_size(size);
+        let range = handle(key, "secret-key")?.0.leaf_indices();
+        // Raw writes, not references: the two pointers may be uninitialized or the same.
+        let (Some(first), Some(last)) = (NonNull::new(first), NonNull::new(last)) else {
+            return Err("leaf-index output pointers must not be null".to_owned());
+        };
+        let (start, end) = range.into_inner();
+        first.as_ptr().write(start);
+        last.as_ptr().write(end);
         Ok(())
     })
 }
@@ -273,7 +294,10 @@ pub unsafe extern "C" fn lpq_xmss_secret_key_sign(
     ffi(|| {
         let key = handle(key, "secret-key")?;
         let message = bytes32(message, message_len, "message")?;
-        let signature = key.0.sign(&message, leaf_index);
+        let signature = key
+            .0
+            .sign(&message, leaf_index)
+            .map_err(|e| e.to_string())?;
         put_buffer(out, signature.to_bytes().to_vec())
     })
 }
@@ -310,11 +334,9 @@ pub unsafe extern "C" fn lpq_sphincs_secret_key_generate(
     out: *mut *mut SphincsSecretKeyHandle,
 ) -> c_int {
     ffi(|| {
-        put_handle(
-            out,
-            SphincsSecretKeyHandle(sphincs::SecretKey::generate()),
-            "secret-key",
-        )
+        let out = handle_slot(out, "secret-key")?;
+        put_handle(out, SphincsSecretKeyHandle(sphincs::SecretKey::generate()));
+        Ok(())
     })
 }
 
@@ -325,12 +347,13 @@ pub unsafe extern "C" fn lpq_sphincs_secret_key_from_seed(
     out: *mut *mut SphincsSecretKeyHandle,
 ) -> c_int {
     ffi(|| {
+        let out = handle_slot(out, "secret-key")?;
         let seed = bytes32(seed, seed_len, "seed")?;
         put_handle(
             out,
             SphincsSecretKeyHandle(sphincs::SecretKey::from_seed(seed)),
-            "secret-key",
-        )
+        );
+        Ok(())
     })
 }
 
@@ -341,9 +364,11 @@ pub unsafe extern "C" fn lpq_sphincs_secret_key_from_bytes(
     out: *mut *mut SphincsSecretKeyHandle,
 ) -> c_int {
     ffi(|| {
+        let out = handle_slot(out, "secret-key")?;
         let key = sphincs::SecretKey::from_bytes(bytes(data, len, "secret key")?)
             .map_err(|e| e.to_string())?;
-        put_handle(out, SphincsSecretKeyHandle(key), "secret-key")
+        put_handle(out, SphincsSecretKeyHandle(key));
+        Ok(())
     })
 }
 
@@ -515,6 +540,7 @@ pub unsafe extern "C" fn lpq_aggregate_create(
     out: *mut *mut AggregateHandle,
 ) -> c_int {
     ffi(|| {
+        let out = handle_slot(out, "aggregate")?;
         let (children, xmss, sphincs) = inputs(
             children,
             child_count,
@@ -525,7 +551,8 @@ pub unsafe extern "C" fn lpq_aggregate_create(
         )?;
         let aggregate =
             lean_pq::aggregate(&children, &xmss, &sphincs).map_err(|e| e.to_string())?;
-        put_handle(out, AggregateHandle(aggregate), "aggregate")
+        put_handle(out, AggregateHandle(aggregate));
+        Ok(())
     })
 }
 
@@ -544,6 +571,7 @@ pub unsafe extern "C" fn lpq_aggregate_create_only(
     out: *mut *mut AggregateHandle,
 ) -> c_int {
     ffi(|| {
+        let out = handle_slot(out, "aggregate")?;
         let (children, xmss, sphincs) = inputs(
             children,
             child_count,
@@ -561,7 +589,8 @@ pub unsafe extern "C" fn lpq_aggregate_create_only(
         let aggregate =
             lean_pq::aggregate_only(&children, &xmss, &sphincs, &xmss_claims, &sphincs_claims)
                 .map_err(|e| e.to_string())?;
-        put_handle(out, AggregateHandle(aggregate), "aggregate")
+        put_handle(out, AggregateHandle(aggregate));
+        Ok(())
     })
 }
 
@@ -576,10 +605,12 @@ pub unsafe extern "C" fn lpq_aggregate_from_bytes(
     out: *mut *mut AggregateHandle,
 ) -> c_int {
     ffi(|| {
+        let out = handle_slot(out, "aggregate")?;
         let (xmss, sphincs) = claim_lists(xmss_claims, xmss_count, sphincs_claims, sphincs_count)?;
         let aggregate = Aggregate::from_bytes(bytes(data, len, "aggregate")?, &xmss, &sphincs)
             .map_err(|e| e.to_string())?;
-        put_handle(out, AggregateHandle(aggregate), "aggregate")
+        put_handle(out, AggregateHandle(aggregate));
+        Ok(())
     })
 }
 
@@ -639,8 +670,10 @@ pub unsafe extern "C" fn lpq_vrf_key_from_seed(
     out: *mut *mut VrfKeyHandle,
 ) -> c_int {
     ffi(|| {
+        let out = handle_slot(out, "VRF key")?;
         let seed = bytes32(seed, seed_len, "seed")?;
-        put_handle(out, VrfKeyHandle(vrf::Key::new(seed)), "VRF key")
+        put_handle(out, VrfKeyHandle(vrf::Key::new(seed)));
+        Ok(())
     })
 }
 
@@ -653,9 +686,11 @@ pub unsafe extern "C" fn lpq_vrf_key_from_seed_pruned(
     out: *mut *mut VrfKeyHandle,
 ) -> c_int {
     ffi(|| {
+        let out = handle_slot(out, "VRF key")?;
         let seed = bytes32(seed, seed_len, "seed")?;
         let key = vrf::Key::pruned(seed, start..end).map_err(|e| e.to_string())?;
-        put_handle(out, VrfKeyHandle(key), "VRF key")
+        put_handle(out, VrfKeyHandle(key));
+        Ok(())
     })
 }
 
@@ -670,11 +705,13 @@ pub unsafe extern "C" fn lpq_vrf_key_from_cache_bytes(
     out: *mut *mut VrfKeyHandle,
 ) -> c_int {
     ffi(|| {
+        let out = handle_slot(out, "VRF key")?;
         let seed = bytes32(seed, seed_len, "seed")?;
         let root = bytes32(root, root_len, "root")?;
         let key = vrf::Key::from_cache_bytes(seed, &root, bytes(cache, cache_len, "cache")?)
             .map_err(|e| e.to_string())?;
-        put_handle(out, VrfKeyHandle(key), "VRF key")
+        put_handle(out, VrfKeyHandle(key));
+        Ok(())
     })
 }
 

@@ -8,7 +8,12 @@ module
 
 public import LeanVM.Guest.B1.KeccakGkr.VkCL
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«verify_keccak»
+import LeanVM.Guest.Data.ValNames.verify_keccak
+import LeanVM.Guest.B1.KeccakGkr.VkCDK
+import LeanVM.Guest.B1.KeccakGkr.VkCA
+import LeanVM.Protocol.Verifier.EqKernel
+import Mathlib.Data.List.GetD
+import Mathlib.Logic.Equiv.PartialEquiv
 
 /-!
 # The head and the first record, on the layout
@@ -33,7 +38,6 @@ namespace VkData
 
 variable {D : VkData} {rd : Reader} {B curE chiE olE zvE slE tbE stE : ℕ} {ls : ℕ → ℕ}
 
-set_option maxRecDepth 20000 in
 /-- **The head and the first record, on the layout.** -/
 theorem head_first (h : D.Ok) (hm : D.Mem rd B curE chiE olE zvE slE tbE ls) {σ : Val}
     (hσd : σ = D.val rd B curE chiE olE zvE slE tbE stE) :

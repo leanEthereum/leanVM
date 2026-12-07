@@ -6,8 +6,8 @@
 
 module
 
-public import LeanVM.Guest.CoreMode.HeapCStmt
-public import LeanVM.Guest.TrieFacts
+import LeanVM.Guest.TrieFacts
+public import LeanVM.Guest.CoreMode.HeapCInv
 
 /-!
 # The heap check's facts, one at a time
@@ -175,8 +175,6 @@ def numFrom : ℕ → List HFact → List (ℕ × HFact)
 /-- **The state of a list of facts**, at the keys `0, 1, …`, over `st0`. -/
 noncomputable def viewOf (st0 : CSt) (fs : List HFact) : CSt := viewAt st0 (numFrom 0 fs)
 
-theorem viewAt_nil (st0 : CSt) : viewAt st0 [] = st0 := rfl
-
 theorem viewAt_cons (st0 : CSt) (p : ℕ × HFact) (l : List (ℕ × HFact)) :
     viewAt st0 (p :: l) = viewAt (st0.putAt p.1 p.2) l := rfl
 
@@ -223,9 +221,6 @@ theorem StOk.factAt {st : CSt} (h : StOk rd W σ st) {n : ℕ} : ∀ {f : HFact}
 
 theorem StOk.fact {st : CSt} (h : StOk rd W σ st) {f : HFact} (hf : st.Has f) : f.Holds rd W σ :=
   let ⟨_, hn⟩ := hf; h.factAt hn
-
-/-- The order facts a list holds (`FOk`), one at a time. -/
-theorem fOk_iff {F : List (CCell × CCell)} : FOk (vw σ) F ↔ ∀ p ∈ F, (HFact.lt p.1 p.2).Holds rd W σ := Iff.rfl
 
 /-- **A valid state's every fact.** -/
 theorem StOk.blank (n nr nc nt : ℕ) : StOk rd W σ (CSt.blank n nr nc nt) where
