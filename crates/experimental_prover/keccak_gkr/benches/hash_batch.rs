@@ -8,7 +8,6 @@
 //! With `-- --json` it prints, in place of the report, the proving time as Bencher Metric Format, which is what CI
 //! compares.
 //!
-//! `KECCAK_DEPTH` sets the rounds between two committed states (a divisor of 24).
 //! `BENCH_TRACING=1` prints the final pass's span tree (`RUST_LOG` adjusts it).
 
 extern crate experimental_keccak_gkr as keccak_gkr;
@@ -31,7 +30,7 @@ const LABEL: &[u8] = b"keccak-gkr-batch";
 fn main() {
     bench_harness::init_tracing_from_env();
     let n = 1usize << env_usize("KECCAK_N_LOG", 13);
-    let shape = Shape::new(n, env_usize("KECCAK_DEPTH", 12));
+    let shape = Shape::new(n);
     let log_inv_rate = MIN_LOG_INV_RATE;
     let plan = Plan::from_env();
     let mu = shape.stack_log();
@@ -55,7 +54,7 @@ fn main() {
 
         // The transcript `verifier::verify_keccak_batch` reads: the label, then the shape and the rate.
         let iv = verifier::Digest(primitives::hash::hash(LABEL)).words();
-        let statement = [shape.n_log(), shape.depth(), log_inv_rate, 0].map(|w| w as u64);
+        let statement = [shape.n_log(), log_inv_rate, 0, 0].map(|w| w as u64);
         let mut ps = ProverState::new(iv, statement);
         let t = Instant::now();
         let held = shape.committed_len();
@@ -65,7 +64,7 @@ fn main() {
         let commit_s = t.elapsed().as_secs_f64();
 
         let t = Instant::now();
-        // The instance pins the committed middle states, a multilinear identity of degree `n_log` in it.
+        // The output claim is a multilinear identity of degree `n_log` in the instance.
         ps.grind(fiat_shamir::grinding_bits(shape.n_log() as u128));
         let instance = ps.sample_vec(shape.n_log());
         let output = tracing::info_span!("Output claim").in_scope(|| OutputClaim::of_inputs(shape, &inputs, instance));
@@ -74,15 +73,14 @@ fn main() {
         let output_s = t.elapsed().as_secs_f64();
 
         let t = Instant::now();
-        let openings = witness.prove(&mut ps, &committed, &output);
+        let opening = witness.prove(&mut ps, &committed, &output);
         let gkr_s = t.elapsed().as_secs_f64();
 
-        // The reduction's openings, then the OOD sample's claim.
+        // The reduction's opening, then the OOD sample's claim.
         let t = Instant::now();
-        let (ring, outputs) = openings.into_pcs_claims(0);
-        let points: Vec<_> = outputs.into_iter().chain([ood]).collect();
+        let ring = opening.into_pcs_claim(0);
         committed.truncate(held);
-        pcs::stack_open::open_batch_mixed_whir_stacked(&mut ps, mu, committed, prover_data, &config, &points, &ring);
+        pcs::stack_open::open_batch_mixed_whir_stacked(&mut ps, mu, committed, prover_data, &config, &[ood], &ring);
         let open_s = t.elapsed().as_secs_f64();
 
         let proof = ps.into_proof();
@@ -104,8 +102,7 @@ fn main() {
 
     let iv = primitives::hash::hash(LABEL);
     let (_, verify) = Plan::new(plan.repeat, 0).measure_quiet(|_| {
-        verifier::verify_keccak_batch(&iv, shape.n_log(), shape.depth(), log_inv_rate, &proof)
-            .expect("the batch proof verifies");
+        verifier::verify_keccak_batch(&iv, shape.n_log(), log_inv_rate, &proof).expect("the batch proof verifies");
     });
 
     let [witness, commit, output, gkr, open, pass] = &stages;
@@ -128,9 +125,8 @@ fn main() {
         );
     };
     println!(
-        "\nKeccak GKR batch proving, {} permutations, a state committed every {} rounds",
-        pretty_integer(permutations),
-        shape.depth()
+        "\nKeccak GKR batch proving, {} permutations",
+        pretty_integer(permutations)
     );
     line("witness", witness);
     line("commit", commit);

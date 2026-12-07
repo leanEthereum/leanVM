@@ -1,39 +1,28 @@
 //! The `KECCAK` glue to the Keccak reduction ([`keccak_gkr`], Annex C), over the one commitment.
 //!
 //! The VM's `KECCAK` is Keccak-f\[1600\] of the 25 lanes thirteen cells hold, read and written each in one of two
-//! layouts ([`keccak_cell_lanes`]). The committed column `q_keccak` holds every step's input lanes and its state every
-//! [`KECCAK_DEPTH`] rounds before the output, a slot per lane and a word per step; the output is not committed. The
-//! `KECCAK` table commits no lane of its own: a claim on an input lane is a claim on its slot of `q_keccak`, and the
-//! claims on the output lanes are the reduction's claim on the permutation's output ([`keccak_gkr::OutputClaim`]).
-//! The reduction proves the rounds between, and its two claims on `q_keccak` join the one opening.
+//! layouts ([`keccak_cell_lanes`]). The committed column `q_keccak` holds every step's input lanes, a slot per lane
+//! and a word per step; the output is not committed. The `KECCAK` table commits no lane of its own: a claim on an
+//! input lane is a claim on its slot of `q_keccak`, and the claims on the output lanes are the reduction's claim on
+//! the permutation's output ([`keccak_gkr::OutputClaim`]). The reduction proves the rounds between, and its claim on
+//! `q_keccak` joins the one opening.
 
-use keccak_gkr::{Openings, OutputClaim, Shape, Witness};
+use keccak_gkr::{OutputClaim, Shape, Witness};
 use primitives::field::{F64, F128};
 use primitives::hash::STATE_LANES;
 use primitives::transcript::ProverState;
-use verifier::layout::{KECCAK_DEPTH, keccak_cell_lanes};
+use verifier::layout::keccak_cell_lanes;
 
 pub use isa::STATE_CELLS;
 
-/// The reduction's shape at its fewest steps.
-pub const MIN_SHAPE: Shape = shape(0);
-/// `log2` of `q_keccak`'s slots a step: one per lane of each committed state, rounded up to a power of two.
-pub const SLOT_LOG: usize = MIN_SHAPE.slot_log();
-/// Slots a step's committed states occupy: the ones from here to `2^SLOT_LOG` carry the KECCAK table's own columns
-/// (`cpu::keccak_value`).
-pub const SLOTS: usize = MIN_SHAPE.slots();
 /// The fewest steps the reduction is sized for, one of its blocks.
-pub const MIN_STEPS: usize = MIN_SHAPE.n();
+pub const MIN_STEPS: usize = Shape::new(0).n();
 /// Cells one `KECCAK` row flushes: thirteen read, thirteen written or, past what it writes, cancelled.
 pub(crate) const ROW_CELLS: usize = 2 * STATE_CELLS;
 
-const fn shape(n_steps: usize) -> Shape {
-    Shape::new(n_steps, KECCAK_DEPTH)
-}
-
 /// `log2` of the steps the reduction proves for `n` executed ones.
 pub(crate) fn n_steps_log(n: usize) -> usize {
-    shape(n).n_log()
+    Shape::new(n).n_log()
 }
 
 /// The 25 lanes the thirteen state cells `cell(0..13)` hold in a layout.
@@ -81,18 +70,19 @@ pub(crate) struct Reduction {
 }
 
 impl Reduction {
-    /// Rebuild the witness from `q_keccak`, the whole committed column, and run the reduction.
-    pub(crate) fn prove(self, ps: &mut ProverState, q_keccak: &[F64], output: &OutputClaim) -> Openings {
+    /// Rebuild the witness from `q_keccak`, the whole committed column, and run the reduction. Returns the point of
+    /// `q_keccak` its slices are opened at.
+    pub(crate) fn prove(self, ps: &mut ProverState, q_keccak: &[F64], output: &OutputClaim) -> Vec<F128> {
         let witness =
             tracing::info_span!("Witness").in_scope(|| Witness::from_committed(self.shape, self.steps, q_keccak));
         witness.prove(ps, q_keccak, output)
     }
 }
 
-/// Write the committed states of the steps `inputs`, padded with all-zero steps, over `q_keccak`'s first [`SLOTS`]
-/// slots, `states`: the spare slots past them are their columns' to fill.
+/// Write the steps `inputs`, padded with all-zero steps, over `q_keccak`'s first `STATE_LANES` slots, `states`: the
+/// spare slots past them are their columns' to fill.
 pub(crate) fn place(inputs: &[[u64; STATE_LANES]], states: &mut [F64]) -> Reduction {
-    let shape = shape(inputs.len());
+    let shape = Shape::new(inputs.len());
     keccak_gkr::commit_states(shape, inputs, states);
     Reduction {
         shape,
@@ -158,7 +148,7 @@ mod tests {
     fn qkeccak_words_match_layout() {
         let instances = sample_instances(5);
         let n = 1usize << n_steps_log(instances.len());
-        let mut q_keccak = vec![F64::ZERO; SLOTS * n];
+        let mut q_keccak = vec![F64::ZERO; STATE_LANES * n];
         place(&instances, &mut q_keccak);
         for (j, input) in instances.iter().enumerate() {
             for i in 0..STATE_LANES {

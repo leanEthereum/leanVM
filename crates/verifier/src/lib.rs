@@ -43,8 +43,8 @@ pub use whir::{Subspace, WhirConfig, derive_config, subspace_roots};
 
 use bus::{ColumnClaim, N_TREES, table_sumcheck, verify_bus_balance};
 use field::powers;
-use hash::{ROUNDS, STATE_LANES};
-use keccak::{KeccakShape, verify_keccak};
+use hash::STATE_LANES;
+use keccak::{LANE_BITS, verify_keccak};
 use layout::{GLOBAL_COLUMN_BASES, KECCAK_OUT, MEMORY_0, MEMORY_1, N_TABLES, OP_KECCAK, QKECCAK, build_layout};
 use multilinear::{dot, eq_eval, multilinear_eval};
 use ring_switch::ring_switch;
@@ -76,7 +76,6 @@ pub enum VerifierError {
     WhirNoTerminalLevel,
     KeccakProduct,
     KeccakLayer,
-    KeccakOutputOpening,
     KeccakInputOpening,
     AnnouncedHighLimb,
     PcsInverseRate,
@@ -108,7 +107,6 @@ impl std::fmt::Display for VerifierError {
             Self::WhirNoTerminalLevel => "WHIR verification ended without a terminal level",
             Self::KeccakProduct => "Keccak product polynomial does not carry the claim",
             Self::KeccakLayer => "Keccak layer evaluations do not match the sumcheck",
-            Self::KeccakOutputOpening => "Keccak output opening ends on the wrong value",
             Self::KeccakInputOpening => "Keccak input opening ends on the wrong value",
             Self::AnnouncedHighLimb => "announced size has a nonzero high limb",
             Self::PcsInverseRate => "invalid PCS inverse rate",
@@ -201,25 +199,20 @@ pub fn replay_unchecked(bytecode: &Bytecode, public_input: &[u8; 32], proof: &[u
     walk(bytecode, public_input, proof, false)
 }
 
-/// Exposed for the Keccak reduction's benchmark and tests: a batch of `2^log_steps` permutations proved alone, a state
-/// committed every `depth` rounds, the committed states the stack's first words and zero past their last lane.
+/// Exposed for the Keccak reduction's benchmark and tests: a batch of `2^log_steps` permutations proved alone, the
+/// committed inputs the stack's first words and zero past their last lane.
 ///
 /// The proof is the commitment root and its OOD sample, the output lanes claimed at a challenge point, the reduction, then the ring
-/// switch and its opening, as in an execution proof. Its public input is the shape, the words `log_steps`, `depth`,
-/// `log_inv_rate` and zero, so a proof of one shape verifies for no other.
+/// switch and its opening, as in an execution proof. Its public input is the shape, the words `log_steps`,
+/// `log_inv_rate` and zeros, so a proof of one shape verifies for no other.
 pub fn verify_keccak_batch(
     fiat_shamir_iv: &[u8; 32],
     log_steps: usize,
-    depth: usize,
     log_inv_rate: usize,
     proof: &[u8],
 ) -> Result<(), VerifierError> {
-    require(
-        log_steps >= layout::KECCAK_MIN_STEPS_LOG && depth > 0 && ROUNDS.is_multiple_of(depth),
-        VerifierError::CommittedSize,
-    )?;
-    let shape = KeccakShape { log_steps, depth };
-    let Some(stack_log) = log_steps.checked_add(shape.slot_bits()) else {
+    require(log_steps >= layout::KECCAK_MIN_STEPS_LOG, VerifierError::CommittedSize)?;
+    let Some(stack_log) = log_steps.checked_add(LANE_BITS) else {
         return Err(VerifierError::CommittedSize);
     };
     require(
@@ -231,7 +224,7 @@ pub fn verify_keccak_batch(
         .as_chunks_mut::<8>()
         .0
         .iter_mut()
-        .zip([log_steps, depth, log_inv_rate])
+        .zip([log_steps, log_inv_rate])
     {
         *bytes = (word as u64).to_le_bytes();
     }
@@ -239,21 +232,15 @@ pub fn verify_keccak_batch(
     let halves = transcript.next_scalars(2)?;
     let root = Digest::from_halves(halves[0], halves[1]);
     let ood = read_ood(&mut transcript, stack_log, OOD_GRINDING_BITS)?;
-    // The instance pins the committed middle states, a multilinear identity of degree `log_steps` in it.
+    // The output claim is a multilinear identity of degree `log_steps` in the instance.
     transcript.grind_check(grinding_bits(log_steps as u128))?;
     let instance = transcript.samples(log_steps);
     let output = transcript.next_scalars(STATE_LANES)?;
-    let openings = verify_keccak(&mut transcript, shape, &instance, &output)?;
-    let (point, slices) = openings.inputs;
+    let (point, slices) = verify_keccak(&mut transcript, &instance, &output)?;
     let (target, weight) = ring_switch(point, &slices, &mut transcript)?;
-    let mut claims: Vec<StackClaim> = vec![(Box::new(weight), target)];
-    if let Some((point, word)) = openings.outputs {
-        claims.push((Box::new(move |x| eq_eval(&point, x)), word));
-    }
-    claims.push(ood);
-    // The commitment encodes the lanes the states fill, as an execution proof's does.
-    let states = (STATE_LANES * shape.segments()) as u64;
-    let lanes = layout::committed_lanes(states << log_steps, stack_log);
+    let claims: Vec<StackClaim> = vec![(Box::new(weight), target), ood];
+    // The commitment encodes the lanes the inputs fill, as an execution proof's does.
+    let lanes = layout::committed_lanes((STATE_LANES as u64) << log_steps, stack_log);
     verify_stacked_opening(&mut transcript, root, stack_log, lanes, log_inv_rate, &claims)?;
     transcript.finish().map(drop)
 }
@@ -338,23 +325,10 @@ fn walk(bytecode: &Bytecode, public_input: &[u8; 32], proof: &[u8], checked: boo
     // the permutation's output: they leave the batch, their columns having no placement.
     let (point, values) = &evaluations[OP_KECCAK];
     let keccak_start = transcript.scalars_read();
-    let openings = verify_keccak(
-        &mut transcript,
-        layout.keccak,
-        point,
-        &values[KECCAK_OUT..KECCAK_OUT + STATE_LANES],
-    )?;
+    let (point, slices) = verify_keccak(&mut transcript, point, &values[KECCAK_OUT..KECCAK_OUT + STATE_LANES])?;
     let keccak_scalars = keccak_start..transcript.scalars_read();
-    if let Some((point, value)) = openings.outputs {
-        claims.push(ColumnClaim {
-            column: QKECCAK,
-            point,
-            value,
-        });
-    }
 
     // 7] Ring-switching
-    let (point, slices) = openings.inputs;
     let (ringswitch_target, ringswitch_weight) = ring_switch(point, &slices, &mut transcript)?;
     // That claim is supported on q_keccak's region of the stack, so its weight carries the
     // placement's selector, and it leads the batch, taking the first power.
@@ -400,7 +374,7 @@ mod tests {
     #[test]
     fn verify_keccak_batch_rejects_overflowing_log_steps() {
         assert_eq!(
-            verify_keccak_batch(&[0; 32], usize::MAX, 12, MIN_LOG_INV_RATE, &[]),
+            verify_keccak_batch(&[0; 32], usize::MAX, MIN_LOG_INV_RATE, &[]),
             Err(VerifierError::CommittedSize)
         );
     }

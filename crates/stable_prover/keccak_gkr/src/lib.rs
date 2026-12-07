@@ -3,12 +3,10 @@
 //!
 //! Credit: Hashcaster 2 (<https://github.com/levs57/hashcaster2>)
 //!
-//! The prover commits a state every `depth` rounds, as lanes: the input of each of the `24 / depth` segments, for
-//! every instance of the batch. The last segment's output is not committed: the caller holds a claim on it
+//! The prover commits every instance's input, as lanes. The output is not committed: the caller holds a claim on it
 //! ([`OutputClaim`]), in the VM the memory bus's claim on the `KECCAK` table's output lanes. A random combination of
-//! the segments' outputs goes through `depth` layers, one per round, to a claim on their committed inputs, and both
-//! end as openings of the commitment ([`Openings`]): the protocol of Annex C (`keccak:statement`,
-//! `keccak:segments`), whose soundness is `keccak:soundness`.
+//! the output lanes goes through 24 layers, one per round, to a claim on the committed inputs, which ends as an
+//! opening of the commitment: the protocol of Annex C (`keccak:statement`), whose soundness is `keccak:soundness`.
 //!
 //! # Prover
 //!
@@ -27,7 +25,7 @@
 //! every pass walks once, at their summed weight.
 
 use primitives::field::{F64, F128};
-use primitives::hash::STATE_LANES;
+use primitives::hash::{ROUNDS, STATE_LANES};
 use primitives::transcript::ProverState;
 use protocol::first_claim;
 use verifier::keccak::LANE_BITS;
@@ -44,7 +42,6 @@ mod witness;
 #[cfg(test)]
 mod tests;
 
-pub use open::Openings;
 pub use witness::{Shape, Witness, commit_states};
 
 /// A claim on the permutation's output, from outside the reduction: `lanes[l]` is lane `l` of the output state, as
@@ -57,41 +54,32 @@ pub struct OutputClaim {
 }
 
 impl Witness {
-    /// Reduce "the committed states follow Keccak-f, to an output satisfying `output`" to openings of the
-    /// commitment, as `crates/verifier`'s `verify_keccak` reads it. `committed` is the whole committed block, its
-    /// state slots the ones this witness was built from or wrote: the openings are claims on all of it, so they fold
+    /// Reduce "the committed inputs permute to an output satisfying `output`" to an opening of the commitment, as
+    /// `crates/verifier`'s `verify_keccak` reads it, and return its point: the inputs' 64 slices (bit `z` of every
+    /// word, as a multilinear) are sent, and the caller ring-switches them. `committed` is the whole committed block,
+    /// its input slots the ones this witness was built from: the opening is a claim on all of it, so it folds
     /// whatever rides the spare slots (`lean_vm_core::cpu::keccak_value`).
-    pub fn prove(&self, ps: &mut ProverState, committed: &[F64], output: &OutputClaim) -> Openings {
+    pub fn prove(&self, ps: &mut ProverState, committed: &[F64], output: &OutputClaim) -> Vec<F128> {
         let shape = self.shape;
         assert_eq!(output.instance.len(), shape.n_log);
         assert_eq!(
             committed.len(),
             1 << shape.stack_log(),
-            "the openings are claims on the whole committed block"
+            "the opening is a claim on the whole committed block"
         );
-        // One message, the segment then the lane: the first claim is multilinear in them.
-        ps.grind(fiat_shamir::grinding_bits((shape.seg_log() + LANE_BITS) as u128));
-        let segment = ps.sample_vec(shape.seg_log());
+        // The first claim is multilinear in the lane.
+        ps.grind(fiat_shamir::grinding_bits(LANE_BITS as u128));
         let r_lane = ps.sample_vec(LANE_BITS);
-        let first = first_claim(&output.instance, &segment, &r_lane);
-        // The last segment's output is the caller's, and the prover sends the committed ones' part.
-        let (words, committed_value) =
-            tracing::info_span!("Outputs").in_scope(|| open::output_words(shape, committed, &output.instance, &first));
-        if shape.segments() > 1 {
-            ps.add_scalar(committed_value);
-        }
+        let mut claim = first_claim(&output.instance, &r_lane);
 
         let mut tables = table::Tables::new(shape);
-        let mut claim = first.clone();
-        for step in 0..shape.depth {
+        for step in 0..ROUNDS {
             claim =
                 tracing::info_span!("Layer", step).in_scope(|| layer::prove_layer(ps, self, step, &claim, &mut tables));
         }
         drop(tables);
 
-        let _span = tracing::info_span!("Openings").entered();
-        let outputs = (shape.segments() > 1).then(|| open::open_outputs(ps, shape, &output.instance, &first, words));
-        let inputs = open::open_inputs(ps, shape, committed, &claim);
-        Openings { outputs, inputs }
+        let _span = tracing::info_span!("Opening").entered();
+        open::open_inputs(ps, shape, committed, &claim)
     }
 }

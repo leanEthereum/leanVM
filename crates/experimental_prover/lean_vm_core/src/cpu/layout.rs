@@ -9,7 +9,7 @@ use std::mem::MaybeUninit;
 // ---- column schema -----------------------------------------------------------
 
 // The program is public: it rides the bytecode blocks as `Coord::Public`, and only its execution counts are committed.
-/// The Keccak reduction's committed states `q_keccak`, `2^(SLOT_LOG + τ)` words for `2^τ` steps: the one copy of the
+/// The Keccak reduction's committed inputs `q_keccak`, `2^(LANE_BITS + τ)` words for `2^τ` steps: the one copy of the
 /// `KECCAK` input lanes, whose columns are virtual ([`keccak_value`]).
 pub use verifier::layout::QKECCAK;
 
@@ -47,56 +47,17 @@ pub enum KeccakLane {
     Output(usize),
 }
 
-/// Slots of `q_keccak` no committed state occupies: the lanes of the states a step commits,
-/// `crate::keccak::SLOTS`, rounded up to the power of two the slot index needs. The reduction
-/// weighs nothing there, so they carry the KECCAK table's own first columns instead of zeros,
-/// which is `QKECCAK_SPARE` columns the stack does not have to hold twice.
-pub const QKECCAK_SPARE: usize = (1 << crate::keccak::SLOT_LOG) - crate::keccak::SLOTS;
-
-/// The local KECCAK column riding spare slot `k`: its committed columns in local order, which
-/// are the ones before the value lanes, then the read counts after them.
-const fn spare_local(k: usize) -> usize {
-    if k < tables::keccakt::V_IN {
-        k
-    } else {
-        tables::keccakt::R0 + (k - tables::keccakt::V_IN)
-    }
-}
-const _: () = {
-    let mut k = 0;
-    while k < QKECCAK_SPARE {
-        let local = spare_local(k);
-        // Increasing, so distinct: two spare slots sharing a column would leave the other's
-        // words unwritten. And never a value lane, which q_keccak already holds.
-        assert!(
-            k == 0 || spare_local(k - 1) < local,
-            "the spare columns must be distinct"
-        );
-        assert!(
-            local < tables::keccakt::V_IN || (local >= tables::keccakt::R0 && local < tables::keccakt::N),
-            "the KECCAK table has fewer committed columns than q_keccak has spare slots"
-        );
-        k += 1;
-    }
-};
+// Spare slot `k` of `q_keccak` carries the KECCAK table's local column `k` (`verifier::layout::qkeccak_slot`).
+const _: () = assert!(verifier::layout::QKECCAK_SPARE <= tables::keccakt::V_IN);
 
 /// What `q_keccak` holds for the global column `col`, if it holds anything: a value lane of
 /// the KECCAK table, or one of its columns riding a spare slot.
 pub fn keccak_value(col: usize) -> Option<KeccakLane> {
-    use primitives::hash::STATE_LANES;
-    let local = col.checked_sub(schema().base[verifier::layout::OP_KECCAK])?;
-    if local >= tables::keccakt::N {
-        return None;
+    if let Some(slot) = verifier::layout::qkeccak_slot(col) {
+        return Some(KeccakLane::Slot(slot));
     }
-    if let Some(k) = (0..QKECCAK_SPARE).find(|&k| spare_local(k) == local) {
-        return Some(KeccakLane::Slot(crate::keccak::SLOTS + k));
-    }
-    let lane = local.checked_sub(tables::keccakt::V_IN)?;
-    match lane {
-        0..STATE_LANES => Some(KeccakLane::Slot(lane)),
-        _ if lane < 2 * STATE_LANES => Some(KeccakLane::Output(lane - STATE_LANES)),
-        _ => None,
-    }
+    let lane = col.checked_sub(schema().base[verifier::layout::OP_KECCAK] + tables::keccakt::V_OUT)?;
+    (lane < primitives::hash::STATE_LANES).then_some(KeccakLane::Output(lane))
 }
 
 /// Offset a table's local flush coordinates to global column indices.
@@ -202,10 +163,10 @@ pub fn col_kappa_sources(log_bytecode: usize) -> Vec<Option<(usize, usize)>> {
     k[MEMORY_1] = Some((1, 0));
     k[MEMORY_FINAL_COUNTERS] = Some((1, 0));
     k[BYTECODE_FINAL_COUNTERS] = Some((0, log_bytecode));
-    // q_keccak is `2^(SLOT_LOG + n_steps_log)` F64 words, and tau_5 IS
+    // q_keccak is `2^(LANE_BITS + n_steps_log)` F64 words, and tau_5 IS
     // n_steps_log (the announced-size certification uses the same floor), so this
     // reproduces `qkeccak_kappa`.
-    k[QKECCAK] = Some((2 + verifier::layout::OP_KECCAK, crate::keccak::SLOT_LOG));
+    k[QKECCAK] = Some((2 + verifier::layout::OP_KECCAK, verifier::keccak::LANE_BITS));
     for (t, table) in tables::tables().iter().enumerate() {
         let base = sch.base[t];
         k[base..base + table.n_committed_columns()].fill(Some((2 + t, 0)));
@@ -357,8 +318,8 @@ pub(crate) fn table_logs(rows: [usize; tables::N_TABLES]) -> [usize; tables::N_T
     taus
 }
 
-/// `keccak_blocks` is what [`crate::keccak::while_executing`] built behind `exec`'s run.
-pub(crate) fn build(program: &Program, exec: &Execution, l: Layout, keccak_blocks: crate::keccak::Blocks) -> Witness {
+/// `keccak_inputs` is what [`crate::keccak::while_executing`] kept of `exec`'s run.
+pub(crate) fn build(program: &Program, exec: &Execution, l: Layout, keccak_inputs: crate::keccak::Inputs) -> Witness {
     assert!(exec.mem.len().is_power_of_two());
     // The trace was emitted in the same walk as the memory image (no re-walk).
     let tr = &exec.trace;
@@ -399,13 +360,13 @@ pub(crate) fn build(program: &Program, exec: &Execution, l: Layout, keccak_block
     for (i, buf) in virt.iter_mut() {
         windows[*i] = buf;
     }
-    // q_keccak's window is the committed states and then the spare slots, a slot per
-    // KECCAK column riding them: hand each its slot, so its fill writes it where it
-    // lives and the stack never holds it twice.
-    let (states, spare) = std::mem::take(&mut windows[QKECCAK]).split_at_mut(crate::keccak::SLOTS * steps);
-    windows[QKECCAK] = states;
+    // q_keccak's window is the committed inputs and then the spare slots, slot `k` carrying the
+    // KECCAK table's local column `k`: hand each its slot, so its fill writes it where it lives and
+    // the stack never holds it twice.
+    let (inputs, spare) = std::mem::take(&mut windows[QKECCAK]).split_at_mut(primitives::hash::STATE_LANES * steps);
+    windows[QKECCAK] = inputs;
     for (k, window) in spare.chunks_exact_mut(steps).enumerate() {
-        windows[sch.base[verifier::layout::OP_KECCAK] + spare_local(k)] = window;
+        windows[sch.base[verifier::layout::OP_KECCAK] + k] = window;
     }
 
     // Each table fills its own columns from the trace (local indices, offset
@@ -476,7 +437,7 @@ pub(crate) fn build(program: &Program, exec: &Execution, l: Layout, keccak_block
     // The committed Keccak states q_keccak, ALWAYS in this same stack: built from
     // the executed KECCAK rows in order (row j = step j).
     let keccak_reduction = crate::stage!("Build q_keccak", || {
-        keccak_blocks.place(tr.keccak.len(), windows[QKECCAK])
+        keccak_inputs.place(tr.keccak.len(), windows[QKECCAK])
     });
 
     // (`execute` already asserts the run halts at the sentinel (pc, fp) =

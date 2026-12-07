@@ -2,7 +2,7 @@
 //! the witness.
 //!
 //! A round reads the summand at `0`, `1` and infinity in its variable, so the four together read it at every point
-//! `p` of `{0, 1, infinity}^4`, summed over the groups `g`, the half, block and segment:
+//! `p` of `{0, 1, infinity}^4`, summed over the groups `g`, the half and block:
 //!
 //! ```text
 //!     sums[p] = sum over g of eq(point[4..], g) * Q(p, g)
@@ -79,7 +79,7 @@ pub(crate) fn sums(layer: &Layer, claim: &Claim, s: F128, per_pack: &[[F128; PRO
         layer.n_tasks(),
         || (scratch(), [F128Unreduced::ZERO; TERNARY]),
         |((extended, block), sums), task| {
-            block_sums(layer.task(task), &words, extended, block);
+            block_sums(layer.state(task), &words, extended, block);
             for (half, groups) in groups.iter().enumerate() {
                 for (i, &[t, ..]) in MIXED_POINTS.iter().enumerate() {
                     let product = block[MIXED * half + i].map(Wide8::sum);

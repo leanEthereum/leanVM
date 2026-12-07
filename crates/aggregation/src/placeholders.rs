@@ -19,12 +19,12 @@ use lean_vm_core::cpu::{
     xi_form_base,
 };
 use lean_vm_core::gkr::{ROUND_GRIND, y_grind};
-use lean_vm_core::keccak::{MIN_SHAPE as KECCAK_MIN_SHAPE, SLOT_LOG};
 use lean_vm_core::leaf::{self, Block, Coord};
 use pcs::ntt::AdditiveNttF64;
 use primitives::field::{F64, F128, g_pow};
 use std::collections::BTreeMap;
 use verifier::bus_grinding_bits;
+use verifier::keccak::LANE_BITS;
 use verifier::layout::BUS_BITS;
 use verifier::layout::{GLOBAL_COLUMN_BASES, N_TABLES, TABLE_LOG_FLOORS, TABLE_WIDTHS, tables};
 use verifier::{BATCH_GRINDING_BITS, FOLD_GRINDING_BITS, OOD_GRINDING_BITS, QUERY_GRINDING_BITS};
@@ -226,7 +226,6 @@ fn constants(ph: &mut Placeholders) {
     // The F128 tower F64[Y]/(Y^2 + xY + 1): Y_TOWER embeds Y for AIR lane reassembly; Y_INV = Y + x splits a word
     // into its two K limbs.
     let y_tower = F128::new(0, 1);
-    let shape = KECCAK_MIN_SHAPE;
     let constants: &[(&str, &dyn Literal)] = &[
         // Buffer caps and memory bounds.
         ("STREAM_CAP", &STREAM_CAP),
@@ -263,8 +262,8 @@ fn constants(ph: &mut Placeholders) {
         ("GKR_Y_GRIND_BITS", &y_grind(2, false)),
         ("GKR_Y_LAST_GRIND_BITS", &y_grind(2, true)),
         ("XI_GRIND_BITS", &grinding_bits(n_xi_powers() as u128 - 1)),
-        // The Keccak segment then the lane, 25 lanes in five coordinates.
-        ("KECCAK_SEG_GRIND_BITS", &grinding_bits((shape.seg_log() + 5) as u128)),
+        // The Keccak reduction's lane, 25 lanes in five coordinates.
+        ("KECCAK_LANE_GRIND_BITS", &grinding_bits(LANE_BITS as u128)),
         ("KECCAK_S_GRIND_BITS", &grinding_bits(PRODUCT_BITS as u128 - 1)),
         ("KECCAK_BETA_GRIND_BITS", &grinding_bits(2)),
         ("BATCH_LAM_GRIND_BITS", &BATCH_LAM_GRIND_BITS),
@@ -276,17 +275,12 @@ fn constants(ph: &mut Placeholders) {
         ("BC_LAM_WORDS", &nonces(BATCH_LAM_GRIND_BITS)),
         ("BC_ROUND_WORDS", &(2 + nonces(grinding_bits(2)))),
         // The Keccak reduction (`keccak_gkr`).
-        ("KECCAK_DEPTH", &shape.depth()),
-        ("KECCAK_SEGMENTS", &shape.segments()),
-        ("KECCAK_SEG_LOG", &shape.seg_log()),
         ("KECCAK_PACK", &PACK),
         ("KECCAK_EMBED_BITS", &EMBED_BITS),
         ("KECCAK_PROD_BITS", &PRODUCT_BITS),
         ("KECCAK_PI", &keccak256::PI),
         ("KECCAK_RHO", &keccak256::RHO),
         ("KECCAK_STATE", &isa::STATE_CELLS),
-        ("QKECCAK_SLOT_LOG", &SLOT_LOG),
-        ("QKECCAK_VARS_CAP", &(33 + SLOT_LOG)),
         // The stacked opening and the statement.
         ("N_COLUMN_LOGS", &(verifier::MAX_STACKED_LOG + 1)),
         ("PCS_MIN_MU", &verifier::MIN_STACKED_LOG),
@@ -468,7 +462,7 @@ fn claim_placeholders(ph: &mut Placeholders, pool: &[ClaimSite], kbc: usize) {
         "CLAIM_QKECCAK_SLOT_BITS",
         claims
             .iter()
-            .flat_map(|c| (0..SLOT_LOG).map(move |k| (c.qkeccak_slot >> k) & 1)),
+            .flat_map(|c| (0..LANE_BITS).map(move |k| (c.qkeccak_slot >> k) & 1)),
     );
     // The output lanes' claims, consecutive in the pool: the reduction's claim on the output.
     let out_pool = claims
@@ -480,9 +474,9 @@ fn claim_placeholders(ph: &mut Placeholders, pool: &[ClaimSite], kbc: usize) {
             == (out_pool..out_pool + keccak256::STATE_LANES).contains(&j))
     );
     ph.set("KECCAK_OUT_POOL", out_pool);
-    // The stacked opening batches the ring-switched claim, the pool's on-stack claims and the
-    // Keccak reduction's claim on its output word and level 0's OOD claim; the batching is accounted for up to a cap.
-    let stacked = 2 + claims.iter().filter(|c| c.buffer != POINT_BUF_KECCAK_OUT).count() + 1;
+    // The stacked opening batches the ring-switched claim, the pool's on-stack claims and level 0's OOD claim; the
+    // batching is accounted for up to a cap.
+    let stacked = 1 + claims.iter().filter(|c| c.buffer != POINT_BUF_KECCAK_OUT).count() + 1;
     assert!(stacked <= verifier::MAX_STACKED_CLAIMS, "too many stacked claims");
     ph.set("QKECCAK_COMMITTED_COL", qkeccak);
 }
@@ -491,8 +485,6 @@ fn claim_placeholders(ph: &mut Placeholders, pool: &[ClaimSite], kbc: usize) {
 /// index lists the guest unrolls.
 fn keccak_placeholders(ph: &mut Placeholders) {
     use verifier::keccak::{EMBED_BITS, PACK, PRODUCT_BITS, RMFE_EMBED, RMFE_PROJECT};
-    let shape = KECCAK_MIN_SHAPE;
-    let (depth, segments) = (shape.depth(), shape.segments());
     // `starts[i]..starts[i + 1]` indexes row `i`'s entries of the flat list: each row's
     // offset, then the end.
     let mut lists = |starts: &str, entries: &str, rows: Vec<Vec<usize>>| {
@@ -500,7 +492,6 @@ fn keccak_placeholders(ph: &mut Placeholders) {
         ph.set(entries, rows.concat());
     };
     let bits = |word: u64, n: usize| (0..n).filter(|b| word >> b & 1 == 1).collect::<Vec<_>>();
-    assert!(segments > 1, "the guest opens a committed segment output");
     // Each unit vector's embedding is a product of small irreducible factors (the modulus's,
     // by the CRT): the factors' monomials, then a straight line of products over them.
     let factored: Vec<Vec<u64>> = RMFE_EMBED.iter().map(|&e| poly_factors(e as u64)).collect();
@@ -516,13 +507,13 @@ fn keccak_placeholders(ph: &mut Placeholders) {
         "KECCAK_FAC_IDX",
         factors.iter().map(|&f| bits(f, EMBED_BITS)).collect(),
     );
-    // The positions iota flips are `2^i - 1`; per (layer, segment), which `i`.
+    // The positions iota flips are `2^i - 1`; per layer, which `i`: layer `step` is on round `ROUNDS - step`.
     lists(
         "KECCAK_IOTA_START",
         "KECCAK_IOTA_IDX",
-        (0..depth * segments)
-            .map(|at| {
-                let round = shape.round(at % segments, at / segments);
+        (0..keccak256::ROUNDS)
+            .map(|step| {
+                let round = keccak256::ROUNDS - step;
                 (0..7)
                     .filter(|i| keccak256::positions::iota_bit(round, (1 << i) - 1))
                     .collect()

@@ -194,18 +194,19 @@ pub fn prove(
     // The public input's binding (§sec:e2e-pi) sends nothing: its claims are lines in `r_pi` the verifier evaluates
     // itself, numerator one, so no grind.
     let r_pi = ps.sample();
-    let mut slots = finish_claims(&w.layout, bus.claims, &table_claims, r_pi);
+    let slots = finish_claims(&w.layout, bus.claims, &table_claims, r_pi);
 
-    // The Keccak reduction ends on two claims on `q_keccak`, which join the one opening: one ring-switched, one a
-    // point claim.
+    // The Keccak reduction ends on a claim on `q_keccak`'s slices, ring-switched in the one opening.
     let witness::Placement { offset, n_vars } = w.layout.placements[QKECCAK];
     let output = keccak_output_claim(&table_claims);
-    let openings = crate::stage!("Keccak reduction", || {
+    let point = crate::stage!("Keccak reduction", || {
         w.keccak_reduction
             .prove(&mut ps, &w.q[offset..][..1 << n_vars], &output)
     });
-    let (ring, outputs) = openings.into_pcs_claims(offset);
-    slots.extend(outputs);
+    let ring = pcs::RingSwitchOpen {
+        offset,
+        points: vec![point],
+    };
     crate::stage!("PCS open", || pcs::open(&mut ps, committed, w.q, &slots, &ring));
     Ok((ps.into_proof(), stats))
 }

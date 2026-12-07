@@ -1,7 +1,7 @@
 //! Step 1, the product polynomial: the coefficients of
 //!
 //! ```text
-//!     U = sum over packs y, segments m and positions j of eq(point, (y, m)) * weights[j] * chi(y, j)
+//!     U = sum over packs y and positions j of eq(point, y) * weights[j] * chi(y, j)
 //!     chi(y, j) = ones * (u[j] + u[j + 2]) + u[j + 1] * u[j + 2]
 //! ```
 //!
@@ -39,7 +39,7 @@ pub(crate) fn polynomial(layer: &Layer, claim: &Claim) -> ([F128; PRODUCT_BITS],
         layer.n_tasks(),
         || (scratch(), vec![Acc8::ZERO; SUMS / 8]),
         |((bits, block), sums), task| {
-            block_sums(&maps, layer.task(task), bits, block);
+            block_sums(&maps, layer.state(task), bits, block);
             let weight = F128x8::splat(tasks[task]);
             for (sum, block) in sums.iter_mut().zip(block.as_chunks::<8>().0) {
                 *sum += F128x8::from_array(&block.map(F128::from)).mul_unreduced(weight);

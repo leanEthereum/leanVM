@@ -1,13 +1,12 @@
 //! The witness: every round's state before `chi`, sliced by bit position.
 //!
 //! A word holds one position of 64 instances, and a block is 512 instances: eight such words
-//! per position, laid out position after position. Only every `depth`-th state is committed,
-//! as lanes.
+//! per position, laid out position after position. Only the input state is committed, as lanes.
 
 use primitives::field::F64;
 use primitives::hash::positions::{iota_bit, linear};
 use primitives::hash::{ROUNDS, STATE_LANES};
-use verifier::keccak::{BITS, along};
+use verifier::keccak::{BITS, LANE_BITS, along};
 
 use crate::kernels::xor;
 
@@ -22,18 +21,15 @@ pub(crate) const BLOCK_LEN: usize = BITS * BLOCK_WORDS;
 pub struct Shape {
     /// `log2` of the number of instances, at least 9.
     pub(crate) n_log: usize,
-    /// Rounds between two committed states. Divides 24.
-    pub(crate) depth: usize,
 }
 
 impl Shape {
-    pub const fn new(n_instances: usize, depth: usize) -> Self {
-        assert!(ROUNDS.is_multiple_of(depth), "depth must divide the round count");
+    pub const fn new(n_instances: usize) -> Self {
         let n = if n_instances < BLOCK { BLOCK } else { n_instances };
         let n_log = n.next_power_of_two().ilog2() as usize;
-        let shape = Self { n_log, depth };
+        let shape = Self { n_log };
         // Every size this crate derives is at most the `2^stack_log` words of the committed
-        // block (`slots <= 2^slot_log`), so bounding that one keeps them all from wrapping.
+        // block, so bounding that one keeps them all from wrapping.
         assert!(
             shape.stack_log() < usize::BITS as usize,
             "too many instances for one batch"
@@ -44,46 +40,22 @@ impl Shape {
     pub const fn n_log(&self) -> usize {
         self.n_log
     }
-    pub const fn depth(&self) -> usize {
-        self.depth
-    }
     pub const fn n(&self) -> usize {
         1 << self.n_log
     }
     pub const fn n_blocks(&self) -> usize {
         self.n() / BLOCK
     }
-    pub const fn segments(&self) -> usize {
-        ROUNDS / self.depth
-    }
-    pub const fn seg_log(&self) -> usize {
-        self.segments().next_power_of_two().ilog2() as usize
-    }
-    /// Variables of a pack index: the instance index without its low four bits.
-    pub(crate) const fn pack_vars(&self) -> usize {
-        self.n_log - 4
-    }
-    /// Committed lanes per instance: the state each segment starts from.
-    pub const fn slots(&self) -> usize {
-        STATE_LANES * self.segments()
-    }
-    pub const fn slot_log(&self) -> usize {
-        self.slots().next_power_of_two().ilog2() as usize
-    }
-    /// `log2` of the committed stack, in words.
+    /// `log2` of the committed block, in words: a slot per lane, rounded up to a power of two.
     pub const fn stack_log(&self) -> usize {
-        self.n_log + self.slot_log()
+        self.n_log + LANE_BITS
     }
-    /// The words a batch proved alone commits: its states, rounded up to a whole lane of the stack, as
+    /// The words a batch proved alone commits: its inputs, rounded up to a whole lane of the stack, as
     /// `verifier::verify_keccak_batch` reads them.
     pub fn committed_len(&self) -> usize {
-        let states = (self.slots() * self.n()) as u64;
-        verifier::layout::committed_lanes(states, self.stack_log())
+        let inputs = (STATE_LANES * self.n()) as u64;
+        verifier::layout::committed_lanes(inputs, self.stack_log())
             << (self.stack_log() - verifier::INITIAL_FOLDING_FACTOR)
-    }
-    /// The round whose output segment `segment` claims after `step` layers.
-    pub fn round(&self, segment: usize, step: usize) -> usize {
-        self.depth * (segment + 1) - step
     }
 }
 
@@ -122,15 +94,9 @@ pub(crate) fn transpose64(a: &mut [u64; 64]) {
     }
 }
 
-/// One position of a block.
-type Word = [u64; BLOCK_WORDS];
-
-/// Run one block of instances, padded with all-zero inputs. Returns its committed lanes, slot `s`
-/// at `s * BLOCK ..` and a word per instance, slot `s` being lane `s % 25` of the state after
-/// `depth * (s / 25)` rounds: every state a segment starts from, the output not being committed.
-/// With `keep`, it also returns its input state and the state each round applies `chi` to, all
-/// sliced, round after round; without, the run ends at the last committed state.
-pub(crate) fn run_block(depth: usize, inputs: &[[u64; STATE_LANES]], keep: bool) -> (Vec<u64>, Vec<u64>) {
+/// Run one block of instances, padded with all-zero inputs. Returns its input state and the state
+/// each round applies `chi` to, all sliced, round after round.
+pub(crate) fn run_block(inputs: &[[u64; STATE_LANES]]) -> Vec<u64> {
     assert!(inputs.len() <= BLOCK);
     let mut state = vec![[0u64; BLOCK_WORDS]; BITS];
     let mut u = vec![[0u64; BLOCK_WORDS]; BITS];
@@ -146,29 +112,11 @@ pub(crate) fn run_block(depth: usize, inputs: &[[u64; STATE_LANES]], keep: bool)
             }
         }
     }
-    let mut lanes = vec![0u64; STATE_LANES * (ROUNDS / depth) * BLOCK];
-    let mut commit = |m: usize, state: &[Word]| {
-        for lane in 0..STATE_LANES {
-            for w in 0..BLOCK_WORDS {
-                for z in 0..64 {
-                    rows[z] = state[64 * lane + z][w];
-                }
-                transpose64(&mut rows);
-                lanes[(STATE_LANES * m + lane) * BLOCK + 64 * w..][..64].copy_from_slice(&rows);
-            }
-        }
-    };
-    let mut rounds = Vec::with_capacity(if keep { (ROUNDS + 1) * BLOCK_LEN } else { 0 });
-    let last = if keep { ROUNDS } else { ROUNDS - depth };
-    if keep {
-        rounds.extend_from_slice(state.as_flattened());
-    }
-    commit(0, &state);
-    for round in 1..=last {
+    let mut rounds = Vec::with_capacity((ROUNDS + 1) * BLOCK_LEN);
+    rounds.extend_from_slice(state.as_flattened());
+    for round in 1..=ROUNDS {
         linear(&state, &mut u, xor);
-        if keep {
-            rounds.extend_from_slice(u.as_flattened());
-        }
+        rounds.extend_from_slice(u.as_flattened());
         for lane in 0..STATE_LANES {
             let (a, b, c) = (64 * lane, along(64 * lane, 1), along(64 * lane, 2));
             // A lane's 64 positions are 512 consecutive words in each table: `chi` word by word
@@ -182,38 +130,22 @@ pub(crate) fn run_block(depth: usize, inputs: &[[u64; STATE_LANES]], keep: bool)
         for z in (0..64).filter(|&z| iota_bit(round, z)) {
             state[z] = state[z].map(|w| !w);
         }
-        if round.is_multiple_of(depth) && round < ROUNDS {
-            commit(round / depth, &state);
-        }
     }
-    (lanes, rounds)
+    rounds
 }
 
-/// Run every instance of `inputs`, padding the batch with all-zero inputs, and write the committed states into
-/// `states`, the first `slots * n` words of the committed block: lane `l` of the state after `depth * m` rounds, for
-/// `m` below the segment count, is slot `25 * m + l`, one word per instance. The slots past them are the caller's: in
-/// the VM other columns ride them (`lean_vm_core::cpu::keccak_value`). The blocks after the last input are run once,
-/// as the padding block.
+/// Write the inputs, padded with all-zero inputs, into `states`, the first `25 n` words of the committed block: lane
+/// `l` is slot `l`, one word per instance. The slots past them are the caller's: in the VM other columns ride them
+/// (`lean_vm_core::cpu::keccak_value`).
 pub fn commit_states(shape: Shape, inputs: &[[u64; STATE_LANES]], states: &mut [F64]) {
     let n = shape.n();
     assert!(inputs.len() <= n);
-    assert_eq!(
-        states.len(),
-        shape.slots() * n,
-        "the committed states are the wrong size"
-    );
-    let block_lanes = |inputs: &[[u64; STATE_LANES]]| run_block(shape.depth, inputs, false).0;
-    let lanes = parallel::map_collect(inputs.len().div_ceil(BLOCK), |g| {
-        block_lanes(&inputs[g * BLOCK..((g + 1) * BLOCK).min(inputs.len())])
-    });
-    let padding = (lanes.len() < shape.n_blocks()).then(|| block_lanes(&[]));
-    parallel::chunks_mut(states, n, |slot, column| {
-        for (g, out) in column.chunks_mut(BLOCK).enumerate() {
-            let lanes = lanes.get(g).or(padding.as_ref()).expect("a padding block");
-            for (out, &word) in out.iter_mut().zip(&lanes[slot * BLOCK..][..BLOCK]) {
-                *out = F64(word);
-            }
+    assert_eq!(states.len(), STATE_LANES * n, "the committed states are the wrong size");
+    parallel::chunks_mut(states, n, |lane, column| {
+        for (out, input) in column.iter_mut().zip(inputs) {
+            *out = F64(input[lane]);
         }
+        column[inputs.len()..].fill(F64(0));
     });
 }
 
@@ -237,7 +169,7 @@ impl Witness {
             } else {
                 Vec::new()
             };
-            run_block(shape.depth, &inputs, true).1
+            run_block(&inputs)
         });
         Self { shape, blocks, written }
     }
@@ -273,39 +205,10 @@ mod tests {
         }
     }
 
-    #[test]
-    fn committed_states_follow_the_permutation() {
-        let mut rng = StdRng::seed_from_u64(9);
-        let inputs: Vec<[u64; STATE_LANES]> = (0..1100).map(|_| rng.random()).collect();
-        let shape = Shape::new(inputs.len(), 8);
-        let n = shape.n();
-        let mut committed = vec![F64(0); shape.slots() * n];
-        commit_states(shape, &inputs, &mut committed);
-        for x in (0..n).step_by(37) {
-            let state = inputs.get(x).copied().unwrap_or([0; STATE_LANES]);
-            for lane in 0..STATE_LANES {
-                assert_eq!(committed[lane * n + x].0, state[lane]);
-            }
-            // The state after 16 rounds, bit by bit.
-            let mut bits: Vec<bool> = (0..BITS).map(|j| state[j / 64] >> (j % 64) & 1 == 1).collect();
-            for round in 1..=16 {
-                let mut u = vec![false; BITS];
-                linear(&bits, &mut u, |a, b| a ^ b);
-                for j in 0..BITS {
-                    bits[j] = u[j] ^ (!u[along(j, 1)] & u[along(j, 2)]) ^ (j < 64 && iota_bit(round, j));
-                }
-            }
-            for lane in 0..STATE_LANES {
-                let word = (0..64).fold(0u64, |w, z| w | (bits[64 * lane + z] as u64) << z);
-                assert_eq!(committed[(2 * STATE_LANES + lane) * n + x].0, word, "instance {x}");
-            }
-        }
-    }
-
     /// A shape whose committed block would not fit a `usize` is refused, rather than wrapping.
     #[test]
     #[should_panic(expected = "too many instances")]
     fn an_unrepresentable_batch_is_refused() {
-        Shape::new(1usize << 63, 12);
+        Shape::new(1usize << 63);
     }
 }

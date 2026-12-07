@@ -1,9 +1,8 @@
 //! The claims the layers pass along (Annex C, `keccak:claims`): with `bit(y, j, i)` bit `j` of instance `i` of pack
-//! `y`, in the state each segment's claim is on, a claim says
+//! `y`, in the state the claim is on, a claim says
 //!
 //! ```text
-//!     value = sum over segments m, packs y, positions j, instances i of
-//!                 eq(point, (y, m)) * weights[j] * mu[i] * bit(y, j, i)
+//!     value = sum over packs y, positions j, instances i of eq(point, y) * weights[j] * mu[i] * bit(y, j, i)
 //! ```
 
 use primitives::field::{F128, powers};
@@ -14,19 +13,19 @@ use verifier::keccak::{BITS, EMBED_BITS, PACK, RMFE_EMBED, along, linear_transpo
 pub struct Claim {
     /// The weight of each instance of a pack.
     pub mu: [F128; PACK],
-    /// A pack index, then a segment index.
+    /// A pack index.
     pub point: Vec<F128>,
     /// The weight of each bit position.
     pub weights: Vec<F128>,
 }
 
 /// The first claim's weights: on the outputs at the caller's `instance` point, a random combination
-/// of the lanes as words, bit `z` of a word weighing `x^z`, at a random segment.
-pub fn first_claim(instance: &[F128], segment: &[F128], r_lane: &[F128]) -> Claim {
+/// of the lanes as words, bit `z` of a word weighing `x^z`.
+pub fn first_claim(instance: &[F128], r_lane: &[F128]) -> Claim {
     let lanes = eq_table(r_lane);
     Claim {
         mu: eq_table(&instance[..4]).try_into().expect("four low variables"),
-        point: [&instance[4..], segment].concat(),
+        point: instance[4..].to_vec(),
         weights: (0..BITS).map(|j| lanes[j / 64] * F128::new(1 << (j % 64), 0)).collect(),
     }
 }

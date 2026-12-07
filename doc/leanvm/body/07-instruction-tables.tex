@@ -113,12 +113,10 @@ One row is one permutation (\S\ref{sec:vm}), proved by the GKR of Annex~\ref{ann
 \begin{itemize}
 \item $\pc$, $\fp$, the eight operand offsets $o_{m_0},\dots,o_{m_3},o_{\mathit{tail}},o_{\mathit{b8}},o_{\mathit{cap}},o_{\mathit{out}}$, the two layout flags $\mathit{odd}_{\mathit{in}},\mathit{odd}_{\mathit{out}}$, the two output flags $\mathit{out}_{\mathit{two}},\mathit{out}_{\mathit{all}}$, and $\mathit{free}$.
 \item $\kin{\ell}$, the $25$ lanes of the state the row reads from memory.
-\item $\kout{\ell}$, the $25$ lanes the row writes back. These are \emph{virtual}: the flushes read them, but nothing commits them, and the claims the table sumcheck leaves on them are deferred to the GKR, which reduces them to claims on $\kin{\ell}$ and $\kmid{\ell}$.
+\item $\kout{\ell}$, the $25$ lanes the row writes back. These are \emph{virtual}: the flushes read them, but nothing commits them, and the claims the table sumcheck leaves on them are deferred to the GKR, which reduces them to claims on $\kin{\ell}$.
 \item $27$ read counts: $r_c$ for cell $c<13$ read, $r_{13+c}$ for cell $c$ written, then $r_{\mathrm{bc}}$ for the bytecode.
 \end{itemize}
-The $25$ lanes $\kmid{\ell}$ of the state after $12$ rounds are committed too, in $\qkeccak$ (Annex~\ref{annex:keccak}), but are not columns: no constraint or flush reads them, and the table sumcheck sends nothing for them. Committing them is an optimization and nothing more: it halves the depth of the reduction.
-
-The input lane $\kin{\ell}$ is slot $\ell$ of $\qkeccak$, and the first fourteen columns, $\pc$ to $\mathit{out}_{\mathit{all}}$, ride its spare slots $50$ to $63$ (\S\ref{keccak:segments}): none of these $39$ columns has a block of its own in the stack. The other $28$ committed columns, $\mathit{free}$ and the read counts, do.
+The input lane $\kin{\ell}$ is slot $\ell$ of $\qkeccak$ (Annex~\ref{annex:keccak}), and the first seven columns, $\pc$ to $o_{\mathit{tail}}$, ride its spare slots $25$ to $31$ (\S\ref{keccak:statement}): none of these $32$ columns has a block of its own in the stack. The other $35$ committed columns, $o_{\mathit{b8}}$ to $\mathit{free}$ and the read counts, do.
 
 A limb holding lane $a$ in the even layout and $b$ in the odd one is the degree-$2$ form $a+\mathit{odd}\,(a+b)$, a limb holding no lane being the column $\mathit{free}$ when read and $0$ when written. A cell is exactly its two limbs.
 \begin{itemize}

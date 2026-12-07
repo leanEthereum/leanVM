@@ -3,7 +3,7 @@
 use crate::bytecode::Bytecode;
 use crate::field::E;
 use crate::hash::{STATE_LANES, keccak_f};
-use crate::keccak::KeccakShape;
+use crate::keccak::LANE_BITS;
 use crate::multilinear::{Placement, log2_ceil, log2_strict, stack_offsets};
 use crate::whir::INITIAL_FOLDING_FACTOR;
 use crate::{VerifierError, require};
@@ -77,9 +77,7 @@ pub const QKECCAK: usize = 4;
 
 pub const K_BITS: usize = 64;
 
-// The Keccak reduction commits a step's state every KECCAK_DEPTH rounds but the output, a lane per
-// slot of q_keccak and a word per step: lane l of the state after KECCAK_DEPTH * m rounds is slot 25 m + l.
-pub const KECCAK_DEPTH: usize = 12;
+// The Keccak reduction commits a step's input, a lane per slot of q_keccak and a word per step: lane l is slot l.
 pub const KECCAK_MIN_STEPS_LOG: usize = 9; // the reduction is sized for at least one block of 512 steps
 
 /// Every size a proof announces or commits is at most `2^30`: a table's rows, the memory, the bytecode and the stack.
@@ -107,7 +105,6 @@ pub struct Layout<'a> {
     /// The level-0 lanes the commitment encodes ([`committed_lanes`]).
     pub stack_lanes: usize,
     pub table_log_heights: Vec<usize>,
-    pub keccak: KeccakShape,
 }
 
 fn cols<const N: usize>(columns: &[&str], names: [&str; N]) -> [usize; N] {
@@ -423,37 +420,19 @@ pub const KECCAK_OUT: usize = KECCAK_IN + STATE_LANES;
 pub const KECCAK_CNT: usize = KECCAK_OUT + STATE_LANES;
 const KECCAK_CNT_BC: usize = KECCAK_CNT + 2 * KECCAK_CELLS;
 
-/// The local KECCAK column riding spare slot `k` (`cpu::keccak_value` in the prover): its
-/// committed columns in local order, the ones before the value lanes then the read counts
-/// after them.
-pub const fn spare_local(k: usize) -> usize {
-    if k < KECCAK_IN { k } else { KECCAK_CNT + (k - KECCAK_IN) }
-}
-
-/// Slots of the run the committed states occupy, and the ones they leave over.
-pub const QKECCAK_SLOTS: usize = STATE_LANES * (crate::hash::ROUNDS / KECCAK_DEPTH);
-pub const QKECCAK_SPARE: usize = (1 << log2_ceil(QKECCAK_SLOTS as u64)) - QKECCAK_SLOTS;
-// The same guard the prover carries (`cpu::layout`): every spare slot needs a committed column
-// of the table to put in it, distinct from the others and not one of the value lanes. It holds
-// at this depth, not at every divisor of 24, and the two sides must refuse together.
-const _: () = {
-    let mut k = 0;
-    while k < QKECCAK_SPARE {
-        let local = spare_local(k);
-        assert!(k == 0 || spare_local(k - 1) < local);
-        assert!(local < KECCAK_IN || (local >= KECCAK_CNT && local < TABLE_WIDTHS[OP_KECCAK]));
-        k += 1;
-    }
-};
+/// The slots of q_keccak past the input lanes: spare slot `k` carries the KECCAK table's local column `k`, one
+/// before the value lanes (`cpu::keccak_value` in the prover).
+pub const QKECCAK_SPARE: usize = (1 << LANE_BITS) - STATE_LANES;
+const _: () = assert!(QKECCAK_SPARE <= KECCAK_IN);
 
 /// The slot of `q_keccak` the global column `column` IS, if it is one: an input lane (slot =
-/// lane), or one of the KECCAK table's own columns riding a slot past the committed states.
+/// lane), or one of the KECCAK table's own columns riding a slot past the input lanes.
 /// The reduction weighs nothing on those spare slots, so the stack carries those columns
 /// there rather than a block of zeros and a block of its own.
 pub fn qkeccak_slot(column: usize) -> Option<usize> {
     let local = column.checked_sub(GLOBAL_COLUMN_BASES[OP_KECCAK])?;
-    if let Some(k) = (0..QKECCAK_SPARE).find(|&k| spare_local(k) == local) {
-        return Some(QKECCAK_SLOTS + k);
+    if local < QKECCAK_SPARE {
+        return Some(STATE_LANES + local);
     }
     (KECCAK_IN..KECCAK_OUT).contains(&local).then(|| local - KECCAK_IN)
 }
@@ -516,13 +495,6 @@ pub const GLOBAL_COLUMN_BASES: [usize; N_TABLES] = {
 /// Each table's least log height: 0, but the Keccak reduction's block of steps for KECCAK.
 pub const TABLE_LOG_FLOORS: [usize; N_TABLES] = [0, 0, 0, 0, 0, KECCAK_MIN_STEPS_LOG];
 
-fn keccak_shape(table_log_heights: &[usize]) -> KeccakShape {
-    KeccakShape {
-        log_steps: table_log_heights[OP_KECCAK],
-        depth: KECCAK_DEPTH,
-    }
-}
-
 /// A table's height is the least power of two holding its rows, floored at its minimum.
 fn table_log_heights(table_rows: &[u64]) -> Vec<usize> {
     table_rows
@@ -552,13 +524,12 @@ fn table_bus_blocks(tables: &[Table], table_log_heights: &[usize], table_rows: &
 
 /// Every column's log size, in global order: the framework's, q_keccak's, then each table's block.
 fn column_kappas(tables: &[Table], log_memory: usize, log_bytecode: usize, table_log_heights: &[usize]) -> Vec<usize> {
-    let keccak = keccak_shape(table_log_heights);
     let mut kappas = vec![
         log_memory,
         log_memory,
         log_memory,
         log_bytecode,
-        keccak.log_steps + keccak.slot_bits(),
+        table_log_heights[OP_KECCAK] + LANE_BITS,
     ];
     for table in tables {
         kappas.extend(vec![table_log_heights[table.opcode]; table.width()]);
@@ -629,7 +600,6 @@ pub fn build_layout<'a>(
     let tables = tables();
     let [push, pull, count] = table_bus_blocks(&tables, &table_log_heights, table_rows);
 
-    let keccak = keccak_shape(&table_log_heights);
     let kappas = column_kappas(&tables, log_memory, log_bytecode, &table_log_heights);
     let (offsets, stack_log, stack_lanes) = stack(&kappas);
     let placement = |(column, &kappa): (usize, &usize)| {
@@ -655,7 +625,6 @@ pub fn build_layout<'a>(
         stack_log,
         stack_lanes,
         table_log_heights,
-        keccak,
     })
 }
 

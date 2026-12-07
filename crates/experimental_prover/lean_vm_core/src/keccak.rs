@@ -1,14 +1,12 @@
 //! Bridge to the Keccak prover ([`keccak_gkr`]), single-PCS.
 //!
-//! The committed states of every `KECCAK` step are one column of leanVM's ONE stacked `F64`
-//! witness (§sec:stacking), a lane per slot and a word per step, with no separate commitment:
-//! the input and the state after every `KECCAK_DEPTH` rounds before the output. The output is not
-//! committed. The VM's `KECCAK` table commits no value column of its own: a claim on an input lane is
-//! a claim on its slot of that column, and the claims on the output lanes are the reduction's
-//! claim on the permutation's output ([`keccak_gkr::OutputClaim`]). The GKR reduction proves the
-//! rounds between, and its openings join the batch-mixed opening ([`::pcs::stack_open`]): the
-//! column's bit slices as the ring-switched claim, the committed states after the input as a
-//! point claim.
+//! The inputs of every `KECCAK` step are one column of leanVM's ONE stacked `F64` witness
+//! (§sec:stacking), a lane per slot and a word per step, with no separate commitment. The output
+//! is not committed. The VM's `KECCAK` table commits no value column of its own: a claim on an
+//! input lane is a claim on its slot of that column, and the claims on the output lanes are the
+//! reduction's claim on the permutation's output ([`keccak_gkr::OutputClaim`]). The GKR reduction
+//! proves the rounds between, and its opening joins the batch-mixed opening
+//! ([`::pcs::stack_open`]) as the ring-switched claim on the column's bit slices.
 //!
 //! ## The mapping
 //!
@@ -17,24 +15,14 @@
 //! the lanes the VM reads, and the output is the permutation's, written as it is.
 
 use crate::transcript::ProverState;
-use keccak_gkr::witness::{BLOCK, block_lanes};
-use keccak_gkr::{Openings, OutputClaim, Shape, Witness};
+use keccak_gkr::{Opening, OutputClaim, Shape, Witness, commit_inputs};
 use primitives::field::{F64, F128};
 use primitives::hash::STATE_LANES;
 use std::mem::MaybeUninit;
-use verifier::layout::{KECCAK_DEPTH, keccak_cell_lanes};
+use verifier::layout::keccak_cell_lanes;
 
-/// The reduction's shape at its fewest steps.
-const MIN_SHAPE: Shape = shape(0);
-/// `log2` of the slots the committed column holds per step: one per lane of each state but the
-/// output, rounded up to a power of two.
-pub const SLOT_LOG: usize = MIN_SHAPE.slot_log();
-/// Slots of a step the committed states occupy, one per lane of each: the ones from here to
-/// `2^SLOT_LOG` carry no state, and the KECCAK table's own columns ride them
-/// (`cpu::keccak_value`).
-pub const SLOTS: usize = MIN_SHAPE.slots();
 /// The fewest steps the reduction is sized for, one of its blocks.
-pub const MIN_STEPS: usize = MIN_SHAPE.n();
+pub const MIN_STEPS: usize = shape(0).n();
 
 /// `log2` of the steps the reduction proves for `n` executed ones.
 pub(crate) fn n_steps_log(n: usize) -> usize {
@@ -42,7 +30,7 @@ pub(crate) fn n_steps_log(n: usize) -> usize {
 }
 
 const fn shape(n_steps: usize) -> Shape {
-    Shape::new(n_steps, KECCAK_DEPTH)
+    Shape::new(n_steps)
 }
 
 /// `log2` of the committed column, in words.
@@ -102,19 +90,15 @@ pub(crate) struct Reduction {
 
 impl Reduction {
     /// Rebuild the witness from `q_keccak`, the whole committed block, and run the reduction.
-    pub(crate) fn prove(self, ps: &mut ProverState, q_keccak: &[F64], output: &OutputClaim) -> Openings {
+    pub(crate) fn prove(self, ps: &mut ProverState, q_keccak: &[F64], output: &OutputClaim) -> Opening {
         let witness =
             tracing::info_span!("Witness").in_scope(|| Witness::from_committed(self.shape, self.steps, q_keccak));
         witness.prove(ps, q_keccak, output)
     }
 }
 
-/// The committed lanes of the steps a program ran, built while it ran: every block of steps,
-/// slot after slot.
-pub(crate) struct Blocks {
-    lanes: Vec<Vec<u64>>,
-    steps: usize,
-}
+/// The input lanes of the steps a program ran, in step order.
+pub(crate) struct Inputs(Vec<[u64; STATE_LANES]>);
 
 /// Where an execution hands the lanes each `KECCAK` step reads, in step order.
 pub(crate) trait Steps {
@@ -131,124 +115,26 @@ impl<F: FnMut(&[u64; STATE_LANES])> Steps for F {
     }
 }
 
-type Job = (usize, Vec<[u64; STATE_LANES]>);
-
-/// The steps of a run as [`while_executing`] takes them: whole blocks to its workers, the last
-/// one's lanes on the executing thread.
-struct Sink<'a> {
-    jobs: Option<&'a std::sync::mpsc::Sender<Job>>,
-    pending: Vec<[u64; STATE_LANES]>,
-    /// Blocks done here, by their index.
-    inline: Vec<(usize, Vec<u64>)>,
-    blocks: usize,
-    steps: usize,
+/// Run `run`, which reports the lanes of each step it executes, and keep them.
+pub(crate) fn while_executing<R>(run: impl FnOnce(&mut dyn Steps) -> R) -> (R, Inputs) {
+    let mut inputs = Vec::new();
+    let result = run(&mut |lanes: &[u64; STATE_LANES]| inputs.push(*lanes));
+    (result, Inputs(inputs))
 }
 
-impl Sink<'_> {
-    fn dispatch(&mut self) {
-        let block = std::mem::replace(&mut self.pending, Vec::with_capacity(BLOCK));
-        match self.jobs {
-            Some(jobs) => jobs.send((self.blocks, block)).expect("the workers outlive the run"),
-            None => self.inline.push((self.blocks, block_lanes(KECCAK_DEPTH, &block))),
-        }
-        self.blocks += 1;
-    }
-}
-
-impl Steps for Sink<'_> {
-    fn step(&mut self, lanes: &[u64; STATE_LANES]) {
-        self.pending.push(*lanes);
-        self.steps += 1;
-        if self.pending.len() == BLOCK {
-            self.dispatch();
-        }
-    }
-
-    /// The whole blocks among `runs` on the pool, which their sender leaves idle.
-    fn steps(&mut self, runs: &[&[[u64; STATE_LANES]]]) {
-        let mut all = runs.iter().copied().flatten();
-        // Fill the pending block, so that the rest starts one.
-        while !self.pending.is_empty()
-            && let Some(lanes) = all.next()
-        {
-            self.step(lanes);
-        }
-        let rest: Vec<_> = all.collect();
-        let whole = rest.len() / BLOCK;
-        let done = parallel::map_collect(whole, |b| {
-            let block: Vec<_> = rest[b * BLOCK..(b + 1) * BLOCK].iter().map(|&&lanes| lanes).collect();
-            block_lanes(KECCAK_DEPTH, &block)
-        });
-        for lanes in done {
-            self.inline.push((self.blocks, lanes));
-            self.blocks += 1;
-        }
-        self.steps += whole * BLOCK;
-        rest[whole * BLOCK..].iter().for_each(|lanes| self.step(lanes));
-    }
-}
-
-/// Run `run`, which reports the lanes of each step it executes, and compute the committed lanes
-/// behind it: executing is one thread's work, so the others take each block of steps as it
-/// completes instead of waiting for the last.
-pub(crate) fn while_executing<R>(run: impl FnOnce(&mut dyn Steps) -> R) -> (R, Blocks) {
-    let (jobs, queue) = std::sync::mpsc::channel::<Job>();
-    let queue = std::sync::Mutex::new(queue);
-    // More workers than this slow the executing thread by more than they finish early.
-    let workers = parallel::num_threads() / 2;
-    let (result, lanes, steps) = std::thread::scope(|scope| {
-        let handles: Vec<_> = (0..workers)
-            .map(|_| {
-                scope.spawn(|| {
-                    let mut done = Vec::new();
-                    loop {
-                        let job = queue.lock().expect("a worker panicked").recv();
-                        let Ok((g, steps)) = job else { break };
-                        done.push((g, block_lanes(KECCAK_DEPTH, &steps)));
-                    }
-                    done
-                })
-            })
-            .collect();
-        let mut sink = Sink {
-            jobs: (workers > 0).then_some(&jobs),
-            pending: Vec::with_capacity(BLOCK),
-            inline: Vec::new(),
-            blocks: 0,
-            steps: 0,
-        };
-        let result = run(&mut sink);
-        sink.jobs = None;
-        if !sink.pending.is_empty() {
-            sink.dispatch();
-        }
-        let Sink { inline, steps, .. } = sink;
-        drop(jobs);
-        let mut lanes = inline;
-        for handle in handles {
-            lanes.extend(handle.join().expect("a witness worker panicked"));
-        }
-        lanes.sort_unstable_by_key(|&(g, _)| g);
-        let lanes = lanes.into_iter().map(|(_, lanes)| lanes).collect();
-        (result, lanes, steps)
-    });
-    (result, Blocks { lanes, steps })
-}
-
-impl Blocks {
-    /// Write the committed states of the `steps` steps these blocks hold, padded with
-    /// all-zero steps. `q_keccak` is the states' part of the committed block, its first [`SLOTS`]
-    /// slots: the spare slots past them belong to the columns that ride there and are written by
-    /// their own fill.
+impl Inputs {
+    /// Write the inputs of the `steps` steps kept, padded with all-zero steps. `q_keccak` is the
+    /// inputs' part of the committed block, its first `STATE_LANES` slots: the spare slots past
+    /// them belong to the columns that ride there and are written by their own fill.
     pub(crate) fn place(self, steps: usize, q_keccak: &mut [MaybeUninit<F64>]) -> Reduction {
-        assert_eq!(self.steps, steps, "the blocks are of another run");
-        let shape = shape(self.steps);
+        assert_eq!(self.0.len(), steps, "the inputs are of another run");
+        let shape = shape(steps);
         assert_eq!(
             q_keccak.len(),
-            shape.slots() * shape.n(),
-            "the committed states are the wrong size"
+            STATE_LANES * shape.n(),
+            "the committed inputs are the wrong size"
         );
-        Witness::write_committed(shape, &self.lanes, q_keccak);
+        commit_inputs(shape, &self.0, q_keccak);
         Reduction { shape, steps }
     }
 }
@@ -265,7 +151,7 @@ mod tests {
     /// witness.
     fn build_qkeccak(instances: &[[u64; STATE_LANES]]) -> (Vec<F64>, Witness) {
         let mut q_keccak = vec![F64::ZERO; 1 << qkeccak_kappa(instances.len())];
-        let states = SLOTS * (1 << n_steps_log(instances.len()));
+        let states = STATE_LANES * (1 << n_steps_log(instances.len()));
         // SAFETY: the witness writes only words.
         let states = unsafe { primitives::as_uninit_mut(&mut q_keccak[..states]) };
         let witness = Witness::generate(shape(instances.len()), instances, states);
@@ -279,15 +165,16 @@ mod tests {
     }
 
     /// The lanes committed behind a run, handed over a step or a run of steps at a time, and the
-    /// witness rebuilt from them, are what a single pass over its steps builds: the same committed column and the same reduction, whether the steps fill whole blocks, leave a
-    /// partial one, or leave blocks of the batch with no step at all.
+    /// witness rebuilt from them, are what a single pass over its steps builds: the same committed
+    /// column and the same reduction, whether the steps fill whole blocks, leave a partial one, or
+    /// leave blocks of the batch with no step at all.
     #[test]
-    fn blocks_built_while_executing_match_one_pass() {
+    fn inputs_kept_while_executing_match_one_pass() {
         for n in [0, 1, 511, 512, 513, 1500, 4099] {
             let instances = sample_instances(n);
             let (expected, reference) = build_qkeccak(&instances);
             // One at a time, then in runs that start and end anywhere in a block.
-            let ((), blocks) = while_executing(|steps| {
+            let ((), kept) = while_executing(|steps| {
                 let (first, rest) = instances.split_at(n.min(7));
                 first.iter().for_each(|state| steps.step(state));
                 let runs: Vec<_> = rest
@@ -297,17 +184,17 @@ mod tests {
                 steps.steps(&runs);
             });
             let mut q_keccak = vec![f(0xdead_beef); expected.len()];
-            let states = SLOTS * (1 << n_steps_log(n));
+            let states = STATE_LANES * (1 << n_steps_log(n));
             // SAFETY: the witness writes only words.
-            let witness = blocks.place(n, unsafe { primitives::as_uninit_mut(&mut q_keccak[..states]) });
+            let reduction = kept.place(n, unsafe { primitives::as_uninit_mut(&mut q_keccak[..states]) });
             assert_eq!(q_keccak[..states], expected[..states], "{n} steps");
             // What the columns riding the spare slots left there is none of the reduction's
-            // business, but both openings fold it, so the two runs have to see the same.
+            // business, but the opening folds it, so the two runs have to see the same.
             q_keccak[states..].fill(f(0x5151_5151));
             let point = (0..n_steps_log(n)).map(|i| F128::new(3 + i as u64, 5)).collect();
             let output = OutputClaim::of_inputs(shape(n), &instances, point);
             let mut ps = ProverState::from_label(b"blocks");
-            let deferred = (witness.prove(&mut ps, &q_keccak, &output), ps.into_proof());
+            let deferred = (reduction.prove(&mut ps, &q_keccak, &output), ps.into_proof());
             let mut ps = ProverState::from_label(b"blocks");
             let one_pass = (reference.prove(&mut ps, &q_keccak, &output), ps.into_proof());
             assert!(deferred == one_pass, "{n} steps");

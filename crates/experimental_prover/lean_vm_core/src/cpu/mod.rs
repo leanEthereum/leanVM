@@ -194,7 +194,7 @@ pub fn prove(
     if !(pcs::MIN_LOG_INV_RATE..=pcs::MAX_LOG_INV_RATE).contains(&log_inv_rate) {
         return Err(ProveError::InvalidRate { log_inv_rate });
     }
-    let (exec, keccak_blocks) = crate::stage!("Execute program", || {
+    let (exec, keccak_inputs) = crate::stage!("Execute program", || {
         crate::keccak::while_executing(|step| execute::execute_with(program, witness, public_input, step))
     });
     let exec = exec.map_err(ProveError::Execution)?;
@@ -218,7 +218,7 @@ pub fn prove(
         });
     }
     let cycles = exec.cycles;
-    let mut w = crate::stage!("Build witness", || build(program, &exec, layout, keccak_blocks));
+    let mut w = crate::stage!("Build witness", || build(program, &exec, layout, keccak_inputs));
     let memory_used = exec.mem_used;
     drop(exec);
     let committed_size = w.committed_size();
@@ -283,21 +283,19 @@ pub fn prove(
     // Memory binds every step's input and output words. Their value columns are
     // virtual: the inputs route to q_keccak through `slot_claims`, the outputs are
     // the reduction's claim on the permutation's output.
-    let mut slots = finish_claims(l, bus.claims, &table_claims, r_pi);
+    let slots = finish_claims(l, bus.claims, &table_claims, r_pi);
     let output = keccak_output_claim(&table_claims);
 
-    // Run the Keccak reduction over the witness rebuilt from q_keccak's input
-    // states; it returns two claims on the committed `q_keccak`, discharged by the
-    // PCS below in the SAME WHIR as every leanVM point claim: one ring-switched,
-    // one appended to the point claims.
+    // Run the Keccak reduction over the witness rebuilt from q_keccak's inputs; it
+    // returns a ring-switched claim on the committed `q_keccak`, discharged by the
+    // PCS below in the SAME WHIR as every leanVM point claim.
     let keccak_reduction = w.keccak_reduction;
     let witness::Placement { offset, n_vars } = w.layout.placements[QKECCAK];
     let q_keccak = &w.q[offset..][..1 << n_vars];
-    let openings = crate::stage!("Keccak reduction", || {
+    let opening = crate::stage!("Keccak reduction", || {
         keccak_reduction.prove(&mut ps, q_keccak, &output)
     });
-    let (ring, outputs) = openings.into_pcs_claims(offset);
-    slots.extend(outputs);
+    let ring = opening.into_pcs_claim(offset);
     crate::stage!("PCS open", || { pcs::open(&mut ps, committed, w.q, &slots, &ring) });
     Ok((
         ps.into_proof(),
@@ -392,7 +390,7 @@ pub fn verify(
 /// The columns `q_keccak` carries are virtual: they have no committed placement. A claim
 /// `col(r) = v` on one (at the `n_log`-dim instance point `r`) is re-routed to the equal
 /// `q_keccak` slot evaluation: an ordinary claim on the committed `QKECCAK` column at the
-/// point whose low coords are `r` and whose next `SLOT_LOG` are the slot's bits. No
+/// point whose low coords are `r` and whose next `LANE_BITS` are the slot's bits. No
 /// downstream special-casing: it folds into the one opening like every other point claim.
 fn slot_claims(l: &Layout, claims: Vec<ColumnClaim>) -> Vec<pcs::StackClaim> {
     claims

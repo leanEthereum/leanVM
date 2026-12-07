@@ -3,12 +3,13 @@
 //!
 //! 1. the product polynomial `U` ([`product`]);
 //! 2. its evaluation point `s`;
-//! 3. a sumcheck over the pack and the segment: its first four rounds from one pass over the witness ([`skip`]),
-//!    the others on a table of field elements that each round folds ([`table`]);
+//! 3. a sumcheck over the pack: its first four rounds from one pass over the witness ([`skip`]), the others on a
+//!    table of field elements that each round folds ([`table`]);
 //! 4. a sumcheck over the bit position, on tables of 2048;
 //! 5. `beta`, which batches what that leaves into one claim, which the linear map takes to the round's input.
 
 use primitives::field::F128;
+use primitives::hash::ROUNDS;
 use primitives::multilinear::{fold, poly_eval};
 use primitives::transcript::ProverState;
 use verifier::keccak::{BITS, LOCAL_BITS, PRODUCT_BITS, along};
@@ -45,7 +46,7 @@ pub(crate) fn prove_layer(
         point: Vec::with_capacity(claim.point.len()),
     };
 
-    // 3. The pack and the segment.
+    // 3. The pack.
     let sums = tracing::info_span!("Skip").in_scope(|| skip::sums(&layer, claim, s, &per_pack));
     skip::prove_rounds(ps, claim, sums, &mut sumcheck);
     let summand = Summand::new(claim, kappa);
@@ -68,23 +69,20 @@ pub(crate) fn prove_layer(
     }
 }
 
-/// The states a layer's passes walk: a task per segment and block held by the witness, the blocks after the
-/// written ones all standing for the padding block, which is walked once.
+/// The states a layer's passes walk: a task per block held by the witness, the blocks after the written ones all
+/// standing for the padding block, which is walked once.
 pub(crate) struct Layer<'a> {
     witness: &'a Witness,
-    /// Per segment, the round whose `chi` its claim is on.
-    rounds: Vec<usize>,
+    /// The round whose `chi` the claim is on.
+    round: usize,
 }
 
 impl<'a> Layer<'a> {
     fn new(witness: &'a Witness, step: usize) -> Self {
-        let shape = witness.shape;
-        let rounds = (0..shape.segments()).map(|m| shape.round(m, step)).collect();
-        Self { witness, rounds }
-    }
-
-    pub fn segments(&self) -> usize {
-        self.rounds.len()
+        Self {
+            witness,
+            round: ROUNDS - step,
+        }
     }
 
     pub fn n_blocks(&self) -> usize {
@@ -97,35 +95,24 @@ impl<'a> Layer<'a> {
     }
 
     pub fn n_tasks(&self) -> usize {
-        self.segments() * self.witness.held()
+        self.witness.held()
     }
 
-    /// Block `g` of segment `segment`'s state, sliced: the padding block for every `g` past the written ones.
-    pub fn state(&self, segment: usize, g: usize) -> &'a [u64] {
-        self.witness.layer(self.rounds[segment], g)
+    /// Block `g` of the state, sliced: the padding block for every `g` past the written ones.
+    pub fn state(&self, g: usize) -> &'a [u64] {
+        self.witness.layer(self.round, g)
     }
 
-    /// Task `held * segment + g`'s block.
-    pub fn task(&self, task: usize) -> &'a [u64] {
-        let held = self.witness.held();
-        self.state(task / held, task % held)
-    }
-
-    /// Each task's weight in `eq`, a table over the blocks then the segment: the padding block's is the sum over
-    /// the blocks it stands for.
+    /// Each task's weight in `eq`, a table over the blocks: the padding block's is the sum over the blocks it
+    /// stands for.
     pub fn task_weights(&self, eq: &[F128]) -> Vec<F128> {
-        let (n_blocks, written) = (self.n_blocks(), self.written());
-        let eq = |segment: usize| &eq[n_blocks * segment..][..n_blocks];
-        (0..self.segments())
-            .flat_map(|m| {
-                let padding = (written < n_blocks).then(|| eq(m)[written..].iter().sum());
-                eq(m)[..written].iter().copied().chain(padding)
-            })
-            .collect()
+        let written = self.written();
+        let padding = (written < self.n_blocks()).then(|| eq[written..].iter().sum());
+        eq[..written].iter().copied().chain(padding).collect()
     }
 }
 
-/// The normalized sumcheck over the pack and the segment: `value` is what the rounds still to come must sum to.
+/// The normalized sumcheck over the pack: `value` is what the rounds still to come must sum to.
 pub(crate) struct Sumcheck {
     pub value: F128,
     pub point: Vec<F128>,
@@ -152,7 +139,7 @@ impl Sumcheck {
 }
 
 /// Step 4: the sumcheck of `sum over j of w[j] (kappa T[j] + (kappa + T[j + 1]) T[j + 2])` over the bit
-/// position, `T` being `folded`, the state at the bound pack and segment. Returns its point and `T`, `T[j + 1]` and
+/// position, `T` being `folded`, the state at the bound pack. Returns its point and `T`, `T[j + 1]` and
 /// `T[j + 2]` there.
 fn prove_positions(ps: &mut ProverState, weights: &[F128], folded: Vec<F128>, kappa: F128) -> (Vec<F128>, [F128; 3]) {
     let cube = 1 << LOCAL_BITS;
