@@ -8,8 +8,8 @@
 //! Since these DSL scalars are K-embedded F128 cells, a `StackBuf(2)` written
 //! cell-by-cell holds the lanes `[v0, 0, v1, 0]`.
 
-use crate::common::compile;
 use crate::common::f128_literal;
+use crate::common::{compile, compile_error};
 use lean_vm_core::cpu::{execute, prove, verify};
 use primitives::field::{F64, F128, g_pow};
 use zkdsl_compiler::parse;
@@ -782,11 +782,7 @@ def main():
         let src = format!(
             "def f(s: StackBuf(2)):\n    return s[0]\n\ndef main():\n    {arg}\n    p = GEN ** 0\n    p[1] = r\n    p[GEN] = GEN ** 0\n    return\n"
         );
-        let ast = parse(&src).expect("parses");
-        let Err(err) = std::panic::catch_unwind(|| compile(&ast)) else {
-            panic!("accepted: {arg}");
-        };
-        let msg = err.downcast_ref::<String>().map(String::as_str).unwrap_or("");
+        let msg = compile_error(&src);
         assert!(msg.contains(want), "got `{msg}`");
     }
 }
@@ -821,11 +817,7 @@ def main():
 fn an_integer_heap_index_is_rejected_however_it_is_spelled() {
     for idx in ["4", "2 * 2", "2 ** 2", "const(4)", "len(A)", "2 * A[1]"] {
         let src = format!("A = [1, 2, 3, 5]\n\ndef main():\n    hb = HeapBuf(8)\n    hb[{idx}] = 7\n    return\n");
-        let ast = parse(&src).expect("parses");
-        let Err(err) = std::panic::catch_unwind(|| compile(&ast)) else {
-            panic!("accepted: hb[{idx}]");
-        };
-        let msg = err.downcast_ref::<String>().map(String::as_str).unwrap_or("");
+        let msg = compile_error(&src);
         assert!(msg.contains("is a plain integer naming cell 2"), "got `{msg}`");
     }
 

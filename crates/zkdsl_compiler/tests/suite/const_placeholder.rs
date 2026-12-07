@@ -244,11 +244,7 @@ fn const_is_transparent_where_the_reading_is_already_integer() {
     // Transparent means transparent: an illegal value is still illegal, so the
     // wrapper is no route past a bound the bare spelling would fail.
     for b in ["0", "const(0)"] {
-        let ast = parse(&bound(b)).expect("parses");
-        let Err(err) = std::panic::catch_unwind(|| compile(&ast)) else {
-            panic!("`{b}` was accepted as a bound");
-        };
-        let msg = err.downcast_ref::<String>().map(String::as_str).unwrap_or("");
+        let msg = crate::common::compile_error(&bound(b));
         assert!(msg.contains("empty set"), "{b}: got `{msg}`");
     }
 }

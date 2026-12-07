@@ -2,7 +2,7 @@
 //! these compiled clean before, so the pin is that they are now REJECTED: a
 //! diagnostic is the whole fix.
 
-use crate::common::compile;
+use crate::common::{compile, compile_error};
 use lean_vm_core::cpu::{execute, prove, verify};
 use primitives::field::{F128, g_pow};
 use zkdsl_compiler::parse;
@@ -445,11 +445,7 @@ fn a_bit_decomposition_cannot_overrun_its_heap_destination() {
         )
     };
     for (decl, dest, want) in [("2", "hb", "0:8"), ("8", "hb * GEN ** 4", "4:12")] {
-        let ast = parse(&prog(decl, dest)).expect("parses");
-        let Err(err) = std::panic::catch_unwind(|| compile(&ast)) else {
-            panic!("HeapBuf({decl}) accepted 8 bits at `{dest}`");
-        };
-        let msg = err.downcast_ref::<String>().map(String::as_str).unwrap_or("");
+        let msg = compile_error(&prog(decl, dest));
         assert!(msg.contains(want) && msg.contains("out of bounds"), "got `{msg}`");
     }
     // Both forms still compile where the buffer really does hold the bits.
@@ -483,12 +479,7 @@ fn a_program_names_what_it_means() {
     // A call to something that will never be lowered died in the assembler as a
     // bare `no entry found for key`, with no line.
     for callee in ["nosuchfn(1)", "assert_in_k(GEN ** 1, GEN ** 1)"] {
-        let src = format!("def main():\n    x = {callee}\n{tail}");
-        let ast = parse(&src).expect("parses");
-        let Err(err) = std::panic::catch_unwind(|| compile(&ast)) else {
-            panic!("`{callee}` was accepted");
-        };
-        let msg = err.downcast_ref::<String>().map(String::as_str).unwrap_or("");
+        let msg = compile_error(&format!("def main():\n    x = {callee}\n{tail}"));
         assert!(msg.contains("no function named"), "{callee}: got `{msg}`");
     }
 
@@ -528,11 +519,7 @@ def main():
 #[test]
 fn a_program_cannot_reach_a_cell_it_does_not_own() {
     let rejected = |src: &str, want: &str| {
-        let ast = parse(src).unwrap_or_else(|e| panic!("should parse: {e}"));
-        let Err(err) = std::panic::catch_unwind(|| compile(&ast)) else {
-            panic!("accepted:\n{src}");
-        };
-        let msg = err.downcast_ref::<String>().map(String::as_str).unwrap_or("");
+        let msg = compile_error(src);
         assert!(msg.contains(want), "got `{msg}`, wanted `{want}`");
     };
     let tail = "    p = GEN ** 0\n    p[1] = GEN ** 0\n    p[GEN] = GEN ** 0\n    return\n";
@@ -607,11 +594,7 @@ def main():
     p[GEN] = GEN ** 0
     return
 ";
-    let ast = parse(accumulator).expect("parses");
-    let Err(err) = std::panic::catch_unwind(|| compile(&ast)) else {
-        panic!("a loop-carried accumulator was accepted");
-    };
-    let msg = err.downcast_ref::<String>().map(String::as_str).unwrap_or("");
+    let msg = compile_error(accumulator);
     assert!(msg.contains("the loop cannot carry it"), "got `{msg}`");
 
     // So is a folded `if` that assigns to a name the body has read from outside, its bindings outliving it: one
@@ -622,11 +605,7 @@ def main():
     let run = "def main():\n    p = GEN ** 0\n    t = [1, 2]\n    for i in mul_range(1, 8):\n        p[i] = t[0]\n        t = [3, 4]\n    return\n";
     let whole = "def main():\n    o = StackBuf(2)\n    t = [1, 2]\n    for i in mul_range(1, 8):\n        keccak(t, t, o)\n        t = [3, 4]\n    return\n";
     for src in [folded, unrolled, run, whole] {
-        let ast = parse(src).expect("parses");
-        let Err(err) = std::panic::catch_unwind(|| compile(&ast)) else {
-            panic!("a value was carried to the next iteration:\n{src}");
-        };
-        let msg = err.downcast_ref::<String>().map(String::as_str).unwrap_or("");
+        let msg = compile_error(src);
         assert!(
             msg.starts_with("line 5 ") && msg.contains("unbound variable `t`") && msg.contains("cannot carry it"),
             "got `{msg}`"
@@ -677,11 +656,7 @@ def main():
     // A real typo, outside any loop, still gets the plain message, indexed or not.
     for read in ["nosuch", "nosuch[0]"] {
         let typo = format!("def main():\n    p = GEN ** 0\n    p[1] = {read}\n    p[GEN] = GEN ** 0\n    return\n");
-        let ast = parse(&typo).expect("parses");
-        let Err(err) = std::panic::catch_unwind(|| compile(&ast)) else {
-            panic!("a typo was accepted");
-        };
-        let msg = err.downcast_ref::<String>().map(String::as_str).unwrap_or("");
+        let msg = compile_error(&typo);
         assert!(
             msg.contains("unbound variable `nosuch`") && !msg.contains("loop"),
             "got `{msg}`"
@@ -773,11 +748,7 @@ fn a_value_may_ask_for_the_integer_regime() {
     assert!(accepted("const(i - 1)", 2));
 
     let rejected = |src: &str, want: &str| {
-        let ast = parse(src).expect("parses");
-        let Err(err) = std::panic::catch_unwind(|| compile(&ast)) else {
-            panic!("accepted: {src}");
-        };
-        let msg = err.downcast_ref::<String>().map(String::as_str).unwrap_or("");
+        let msg = compile_error(src);
         assert!(msg.contains(want), "wanted `{want}`, got `{msg}`");
     };
     // A `const(...)` that is not a compile-time integer names itself.
@@ -882,12 +853,7 @@ fn an_ambiguous_compile_time_branch_must_be_declared() {
         "1 + 1 == 8 // 4",
         "1 + 1 == 9 % 7",
     ] {
-        let src = prog(cond);
-        let ast = parse(&src).expect("parses");
-        let Err(err) = std::panic::catch_unwind(|| compile(&ast)) else {
-            panic!("`{cond}` was accepted");
-        };
-        let msg = err.downcast_ref::<String>().map(String::as_str).unwrap_or("");
+        let msg = compile_error(&prog(cond));
         assert!(msg.contains("where a value is wanted"), "{cond}: got `{msg}`");
     }
     // A near miss of the wrapper says the word, where the ordinary parse error
@@ -909,12 +875,7 @@ fn an_ambiguous_compile_time_branch_must_be_declared() {
     verify(&program, &want, &proof).expect("`const == 4` is a comparison, not a wrapper");
 
     // Declared, but not actually decidable while compiling.
-    let src = prog("const(hb == 4)");
-    let ast = parse(&src).expect("parses");
-    let Err(err) = std::panic::catch_unwind(|| compile(&ast)) else {
-        panic!("a runtime `if const(...)` was accepted");
-    };
-    let msg = err.downcast_ref::<String>().map(String::as_str).unwrap_or("");
+    let msg = compile_error(&prog("const(hb == 4)"));
     assert!(msg.contains("asks for a compile-time decision"), "got `{msg}`");
 }
 
@@ -1102,14 +1063,7 @@ fn a_multi_line_placeholder_is_rejected() {
 fn a_lowering_error_names_its_source_line() {
     // 1 blank, 2 def, 3 let, 4 store, 5 blank, 6 let, 7 the unbound read.
     let src = "\ndef main():\n    hb = HeapBuf(4)\n    hb[GEN] = 7\n\n    p = GEN ** 0\n    p[1] = nope\n    return\n";
-    let err = std::panic::catch_unwind(|| {
-        compile(&parse(src).expect("parse"));
-    })
-    .expect_err("an unbound variable must abort");
-    let msg = err
-        .downcast_ref::<String>()
-        .cloned()
-        .unwrap_or_else(|| err.downcast_ref::<&str>().map(|s| s.to_string()).unwrap_or_default());
+    let msg = compile_error(src);
     assert!(msg.starts_with("line 7:"), "{msg}");
 }
 
