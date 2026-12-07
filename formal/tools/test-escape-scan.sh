@@ -157,4 +157,17 @@ LEAN
 at formal/lean_vm/LeanVM/KernelRfl.lean 1 <<'LEAN'
 def f := addDecl
 LEAN
+# `native :=` with any value and spelling, and the ways to run code at elaboration time.
+case_ native_value 1 <<'LEAN'
+theorem a : 2 + 2 = 4 := by decide (native := true)
+LEAN
+case_ native_guillemets 1 <<'LEAN'
+def b : Bool := true
+theorem a : 2 + 2 = 4 := by decide («native» := b)
+LEAN
+for word in '#eval' run_cmd run_elab run_meta evalExpr evalConst modifyScope setBool setOption; do
+  case_ "elab_time_${word#\#}" 1 <<LEAN
+$word
+LEAN
+done
 echo "escape-scan: all cases behave"

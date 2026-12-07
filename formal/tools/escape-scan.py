@@ -7,8 +7,9 @@ Fails, listing each hit as `file:line: text`, on any of these, searched in the r
 and strings included, so that no lexer's reading of a file can hide one (a user token such as
 `macro "go--"`, an interpolated string or `!'"'` fools any lexer written here):
 
-* `native_decide`, `+native`, `native := true`, `bv_decide`, `bv_check`, `unsafe`, `implemented_by`,
-  `extern` (in an attribute or `attribute [...]` however it spans lines) and `#exit`;
+* `native_decide`, `+native`, `native :=` (also `«native» :=`, whatever the value), `bv_decide`,
+  `bv_check`, `unsafe`, `implemented_by`, `extern` (in an attribute or `attribute [...]` however it
+  spans lines) and `#exit`;
 * the ways to skip the kernel that `#print axioms` cannot see: `skipKernelTC` and any `skipKernel`
   option, a quoted `debug` option name, `addDeclCore`, `addDeclWithoutChecking`, `doCheck`,
   `ofReduceBool`, `trustCompiler`, adding to the environment past `addDecl` (`addConstAsync`,
@@ -20,6 +21,10 @@ and strings included, so that no lexer's reading of a file can hide one (a user 
   `debug.skipKernelTC` is set, and an option name spelled from pieces (`"skip" ++ "KernelTC"`) is no
   word a search finds. Each is allowed only in the files `ALLOWED` lists, with the reason it cannot
   skip the kernel there.
+* the ways to run code at elaboration time, which can do all of the above with none of their words
+  in the file (also `RESTRICTED`): `#eval`, `run_cmd`, `run_elab`, `run_meta`, `evalExpr`, `evalConst`,
+  and `modifyScope`, `setBool` and `setOption`, which set an option (such as `debug.skipKernelTC`)
+  from a name built from pieces.
 
 A word glued after a digit (`1unsafe`) still counts: Lean reads the digit as a literal of its own.
 
@@ -45,7 +50,8 @@ import subprocess
 import sys
 
 # Allowed only in the files `ALLOWED` lists.
-RESTRICTED = "addDecl|addAndCompile|withOptions|modifyEnv|setEnv|elabCommand|runParserCategory|evalTactic"
+RESTRICTED = ("addDecl|addAndCompile|withOptions|modifyEnv|setEnv|elabCommand|runParserCategory|evalTactic|"
+              "run_cmd|run_elab|run_meta|evalExpr|evalConst|modifyScope|setBool|setOption")
 # Searched in the raw text, after no letter or `_` (a digit before one is a literal of its own).
 WORDS = ("native_decide|unsafe|implemented_by|extern|bv_decide|bv_check|addDeclCore|"
          "addDeclWithoutChecking|doCheck|ofReduceBool|trustCompiler|addConstAsync|commitConst|"
@@ -56,9 +62,10 @@ RAW_PATTERN = re.compile(
     r"|skipKernel"
     r"|[\"`(]debug\b"
     r"|#exit\b"
+    r"|#eval\b"
     r"|\bopen\s+private\b"
     r"|\+native\b"
-    r"|\bnative\s*:=\s*true\b")
+    r"|(?:\bnative\b|«native»)\s*:=")
 
 # Searched outside comments: the axiom footprint reports them wherever they hide.
 CODE_PATTERN = re.compile(START + r"(?:sorry|sorryAx|admit|admitGoal)\b|(?<![.«`'])" + START + r"axiom\b(?!['?!])")
@@ -114,6 +121,37 @@ ALLOWED = {
         "runs tactics from its own quotations (`omega`, `generalize`, `have`, `cases`)",
     ("formal/lean_vm/tests/LeanVMTests/Guest/Vc.lean", "evalTactic"):
         "a test's tactic runs `subst_vars; exact Iff.rfl` from its own quotation",
+    ("formal/lean_vm/tests/LeanVMTests/Guest/Vc.lean", "run_meta"):
+        "a test that walks the constants a definition reaches and logs them; it adds nothing",
+    ("formal/lean_vm/tests/LeanVMTests/Guest/Vc.lean", "#eval"):
+        "prints compiled programs",
+    ("formal/lean_vm/scripts/decoder-tables-entries.lean", "#eval"):
+        "a script that prints the decoder tables' entries",
+    ("formal/lean_vm/scripts/decoder-tables-inputs.lean", "#eval"):
+        "a script that prints the decoder tables' inputs",
+    ("formal/lean_vm/LeanVM/Guest/B1/FnFirewall.lean", "#eval"):
+        "a firewall: reads the imported modules' headers and fails the build when one reaches a forbidden module",
+    ("formal/lean_vm/LeanVM/Guest/B2C/CertFirewall.lean", "#eval"):
+        "a firewall, as `FnFirewall.lean`",
+    ("formal/lean_vm/LeanVM/Guest/B2C/CertFirewallVerifier.lean", "#eval"):
+        "a firewall, as `FnFirewall.lean`",
+    ("formal/lean_vm/LeanVM/Guest/DecoderTables/Firewall.lean", "#eval"):
+        "a firewall, as `FnFirewall.lean`",
+    ("formal/lean_vm/LeanVM/Guest/Bridge/Firewall.lean", "#eval"):
+        "a firewall, as `FnFirewall.lean`",
+    ("formal/lean_vm/LeanVM/Guest/Fast/Firewall.lean", "#eval"):
+        "a firewall, as `FnFirewall.lean`",
+    ("formal/lean_vm/LeanVM/Guest/GenericFirewall.lean", "#eval"):
+        "a firewall, as `FnFirewall.lean`",
+    ("formal/lean_vm/LeanVM/Guest/Mode/Firewall.lean", "#eval"):
+        "a firewall, as `FnFirewall.lean`",
+    ("formal/lean_vm/LeanVM/Guest/ViewFirewall.lean", "#eval"):
+        "a firewall, as `FnFirewall.lean`",
+    ("formal/lean_vm/LeanVM/Parameters/PohligHellmanFirewall.lean", "#eval"):
+        "a firewall, as `FnFirewall.lean`",
+    ("formal/lean_sphincs/FORS/Axioms.lean", "run_cmd"):
+        "reads the axioms of each `FORS` declaration (`collectAxioms`) and fails on one beyond the three "
+        "standard ones; it adds nothing",
 }
 
 RAW = re.compile(r'r(#*)"')
