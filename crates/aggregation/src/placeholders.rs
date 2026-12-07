@@ -938,6 +938,7 @@ fn signature_placeholders(ph: &mut Placeholders) {
     assert!(prefix_len % 16 == 2 && prefix_cell(&lx_prefix(any), 2) == F128::ZERO);
     let lo_mul = lx_cell(lx::tweak(0, 0, 1));
     assert!(u128::from(lo_mul).is_power_of_two() && u128::from(lo_mul) <= 1 << 32);
+    place_placeholders(ph);
     ph.set("LX_PREFIX", prefix_len);
     ph.set("LX_LO_MUL", lo_mul);
     ph.set("LX_HI_MUL", lx_cell(lx::tweak(0, 1, 0)));
@@ -1003,4 +1004,77 @@ fn signature_placeholders(ph: &mut Placeholders) {
     assert!(counter % 16 + sp::COUNTER_LEN <= 16 && h_msg_counter % 16 + 4 <= 16);
     ph.set("SP_COUNTER_MUL", byte_bit(counter));
     ph.set("SP_COUNTER_ONE", byte_bit(h_msg_counter + 3));
+}
+
+/// Where the guest's up-front places put each value (`place`): each schedule's rows, then the cell where each use
+/// reads a value's window.
+fn place_placeholders(ph: &mut Placeholders) {
+    use super::place::{PADDED, Schedule};
+    use lean_sphincs::internals as sp;
+    use lean_xmss::internals as lx;
+    let rows = |ph: &mut Placeholders, prefix: &str, s: &Schedule| {
+        ph.set(&format!("{prefix}_VALUES"), s.values);
+        ph.set(&format!("{prefix}_ROWS"), s.rows.len());
+        ph.list(&format!("{prefix}_ROW_FIRST"), s.rows.iter().map(|r| r.0));
+        ph.list(&format!("{prefix}_ROW_WINDOW"), s.rows.iter().map(|r| r.1));
+        ph.set(&format!("{prefix}_FILL_FIRST"), s.fill_first());
+    };
+
+    let s = super::place::lean_xmss();
+    rows(ph, "LX", &s);
+    for (name, segment) in [
+        ("P", "p"),
+        ("M0", "m0"),
+        ("M1", "m1"),
+        ("R", "r"),
+        ("STARTS", "starts"),
+        ("SIBS", "sibs"),
+    ] {
+        ph.set(&format!("LX_{name}_FIRST"), s.first(segment));
+    }
+    let (starts, sibs) = (s.first("starts"), s.first("sibs"));
+    ph.list("LX_END_VALUE", (0..lx::V).map(|i| s.end_value(i)));
+    ph.list("LX_START_AT", (0..lx::V).map(|i| s.at(starts + i, 2 + PADDED)));
+    ph.list("LX_TIP_AT", (0..lx::V).map(|i| s.end_at(i)));
+    ph.list("LX_SIB2_AT", (0..lean_xmss::LOG_LIFETIME).map(|z| s.at(sibs + z, 2)));
+    ph.list("LX_SIB4_AT", (0..lean_xmss::LOG_LIFETIME).map(|z| s.at(sibs + z, 4)));
+    ph.set("LX_P0_AT", s.at(s.first("p"), 0));
+    ph.set("LX_P2_AT", s.at(s.first("p"), 2 + PADDED));
+    ph.set("LX_M0_AT", s.at(s.first("m0"), 2));
+    ph.set("LX_M1_AT", s.at(s.first("m1"), 2));
+    ph.set("LX_R_AT", s.at(s.first("r"), 2 + PADDED));
+
+    let s = super::place::lean_sphincs();
+    rows(ph, "SP", &s);
+    let segments = [
+        ("R", "r"),
+        ("SEED", "seed"),
+        ("SECRETS", "secrets"),
+        ("ROOT", "root"),
+        ("SIBS", "sibs"),
+        ("M0", "m0"),
+        ("M1", "m1"),
+    ];
+    for (name, segment) in segments {
+        ph.set(&format!("SP_{name}_FIRST"), s.first(segment));
+    }
+    let (secrets, sibs) = (s.first("secrets"), s.first("sibs"));
+    let n_sibs = sp::FORS_TREES * sp::FORS_HEIGHT + sp::H;
+    ph.list("SP_SECRET_AT", (0..sp::FORS_TREES).map(|c| s.at(secrets + c, 2)));
+    ph.list("SP_SIB2_AT", (0..n_sibs).map(|z| s.at(sibs + z, 2)));
+    ph.list("SP_SIB4_AT", (0..n_sibs).map(|z| s.at(sibs + z, 4)));
+    ph.set("SP_R0_AT", s.at(s.first("r"), 0));
+    ph.set("SP_SEED0_AT", s.at(s.first("seed"), 0));
+    ph.set("SP_SEED2_AT", s.at(s.first("seed"), 2));
+    ph.set("SP_ROOT2_AT", s.at(s.first("root"), 2));
+    ph.set("SP_ROOT4_AT", s.at(s.first("root"), 4));
+    ph.set("SP_M0_AT", s.at(s.first("m0"), 6));
+    ph.set("SP_M1_AT", s.at(s.first("m1"), 6));
+
+    let s = super::place::lean_sphincs_wots();
+    rows(ph, "SPW", &s);
+    let starts = s.first("starts");
+    ph.list("SPW_END_VALUE", (0..sp::V).map(|i| s.end_value(i)));
+    ph.list("SPW_START_AT", (0..sp::V).map(|i| s.at(starts + i, 2)));
+    ph.list("SPW_TIP_AT", (0..sp::V).map(|i| s.end_at(i)));
 }

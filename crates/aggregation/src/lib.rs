@@ -19,8 +19,9 @@
 //!
 //! A duplicate slot sits outside the prefix the digest hashes, so a claim in one is
 //! covered and not published. `aggregate`'s `OutputClaims::Only` rests on that. A slot holds
-//! six cells, the pubkey and its message (`statement`), so the guest reads each signature's message
-//! out of the slot it verifies.
+//! a claim's digest, Keccak-256 of the message then the pubkey's bytes (`statement`), which a raw
+//! signature's check computes from its own message and pubkey: a published claim is backed by a
+//! signature on a pair with its digest, itself or a Keccak-256 collision.
 //!
 //! The bytecode is compiled to a fixed point on its own size
 //! ([`unified_guest`]): the recursion placeholders depend on the inner bytecode
@@ -46,6 +47,7 @@ mod error;
 mod guest;
 mod hints;
 mod node;
+mod place;
 mod placeholders;
 mod proof;
 #[cfg(any(test, feature = "signers-cache"))]
@@ -64,6 +66,6 @@ pub use proof::AggregateProof;
 pub const MAX_RECURSIONS: usize = 16;
 
 /// Bumped when old proofs or signatures stop verifying.
-pub const PROTOCOL_VERSION: u32 = 12;
+pub const PROTOCOL_VERSION: u32 = 13;
 
 pub use verifier::{MAX_LOG_INV_RATE, MIN_LOG_INV_RATE};

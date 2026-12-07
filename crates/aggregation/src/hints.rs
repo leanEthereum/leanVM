@@ -1,8 +1,7 @@
 //! Hint streams and the raw signatures' witnesses.
 
-use super::cells::{VALUE_BYTES, count, exponent_bytes, value_cells};
+use super::cells::{count, exponent_bytes, pack_16_bytes, value_cells};
 use super::error::AggregateError;
-use super::statement::CLAIM_CELLS;
 use lean_sphincs::{LeanSphincsPublicKey, LeanSphincsSignature};
 use lean_vm_core::cpu::to_scalar;
 use lean_xmss::{LeanXmssPublicKey, LeanXmssSignature};
@@ -119,15 +118,9 @@ impl Hints {
     }
 }
 
-/// A claim slot's witness: its cells in `stream` (`claims` or `dup_claims`), then the value bytes of each tail cell,
-/// cells 1 and 3, in the exponent, from which the guest rebuilds that cell (`claim_tails`).
-pub(super) fn claim_hints(stream: &'static str, claim: &[F128; CLAIM_CELLS]) -> SubHints {
-    let tail = |cell: F128| exponent_bytes(&u128::from(cell).to_le_bytes()[..VALUE_BYTES - 16]);
-    vec![
-        (stream, claim.to_vec()),
-        ("claim_tail", tail(claim[1])),
-        ("claim_tail", tail(claim[3])),
-    ]
+/// A 32-byte message as two cells.
+fn message_cells(message: &[u8; 32]) -> Vec<F128> {
+    vec![pack_16_bytes(&message[..16]), pack_16_bytes(&message[16..])]
 }
 
 /// The digits of a WOTS+C codeword as the guest dispatches on them: `size` at a
@@ -142,43 +135,63 @@ pub(super) fn digit_hints(codeword: &[u8], size: usize) -> impl Iterator<Item = 
     })
 }
 
-/// One leanXMSS signature's witness: its leaf index shifted to each path window's first
-/// level, then the sibling of every node on the path, the randomizer, the codeword's
-/// digits and the chain values they start from, each value as its two cells
-/// ([`value_cells`]).
+/// One leanXMSS signature's witness: its public parameter and message, which the guest hashes with the root the path
+/// reaches into the claim's digest, the randomizer, each chain's start and end, the sibling of every node on the path
+/// (each value as its two cells, [`value_cells`]), the zero fillers of the up-front places ([`super::place`]), then
+/// the leaf index shifted to each path window's first level and the codeword's digits.
 pub(super) fn lean_xmss_hints(
     pk: &LeanXmssPublicKey,
     sig: &LeanXmssSignature,
     message: &lean_xmss::Message,
 ) -> Result<SubHints, AggregateError> {
-    use lean_xmss::internals::{codeword, message_digest, pk_public_param, sig_chain_values, sig_path, sig_randomizer};
+    use lean_xmss::internals::{
+        CHAIN_LEN, chain, codeword, message_digest, pk_public_param, sig_chain_values, sig_path, sig_randomizer,
+    };
+    let pp = pk_public_param(pk);
     let index = u64::from(sig.leaf_index());
     let shifted = lx_window_starts().map(|z| F128::new(index >> z, 0));
-    let mut hints: SubHints = vec![("lx_index", shifted.collect())];
-    // The root is the key's, which the guest checks against the claim: only the codeword is needed.
-    let digest = message_digest(pk_public_param(pk), sig.leaf_index(), sig_randomizer(sig), message);
+    // The root is the one the path reaches, which the claim's digest binds: only the codeword is needed.
+    let digest = message_digest(pp, sig.leaf_index(), sig_randomizer(sig), message);
     let codeword = codeword(&digest).ok_or(AggregateError::InvalidSignature)?;
+    let message = message_cells(message);
+    let mut hints: SubHints = vec![
+        ("lx_param", value_cells(pp)),
+        ("lx_message", vec![message[0]]),
+        ("lx_message", vec![message[1]]),
+        ("randomizer", value_cells(sig_randomizer(sig))),
+    ];
+    let starts = sig_chain_values(sig);
+    for value in starts {
+        hints.push(("chain_starts", value_cells(value)));
+    }
     for sibling in sig_path(sig) {
         hints.push(("lx_path", value_cells(sibling)));
     }
-    hints.push(("randomizer", value_cells(sig_randomizer(sig))));
-    hints.push(("lx_digits", digit_hints(&codeword, DIGIT_GROUP).flatten().collect()));
-    for value in sig_chain_values(sig) {
-        hints.push(("chain_starts", value_cells(value)));
+    for (i, (start, &digit)) in starts.iter().zip(&codeword).enumerate() {
+        let end = chain(
+            pp,
+            sig.leaf_index(),
+            i,
+            digit.into(),
+            CHAIN_LEN - 1 - usize::from(digit),
+            *start,
+        );
+        hints.push(("chain_ends", value_cells(&end)));
     }
+    hints.push(("lx_fill", vec![F128::ZERO; super::place::lean_xmss().fill_cells()]));
+    hints.push(("lx_index", shifted.collect()));
+    hints.push(("lx_digits", digit_hints(&codeword, DIGIT_GROUP).flatten().collect()));
     Ok(hints)
 }
 
-/// One leanSPHINCS signature's witness: the randomizer, the bytes of `H_msg`'s
-/// second call's low lane past the digest, each FORS tree's secret and the sibling
-/// of every node on its climb, then per layer, bottom first, the encoding counter's
-/// bytes, the codeword digits (three at a time, in the exponent), the chain values
-/// they start from, and the sibling of every node on the key's path, each value as
-/// its two cells ([`value_cells`]). Bytes are in the exponent ([`exponent_bytes`]).
+/// One leanSPHINCS signature's witness: its message, `PK.seed` and `PK.root`, which the guest hashes into the claim's
+/// digest, the randomizer, the zero fillers of the up-front places ([`super::place`]), the bytes of `H_msg`'s second
+/// call's low lane past the digest, each FORS tree's secret and the sibling of every node on its climb, then per layer,
+/// bottom first, the encoding counter's bytes, the codeword digits (three at a time, in the exponent), each chain's
+/// start and end, the one-time key's fillers, and the sibling of every node on the key's path, each value as its two
+/// cells ([`value_cells`]). Bytes are in the exponent ([`exponent_bytes`]).
 ///
-/// The guest derives the index and every FORS leaf from the digest itself, so
-/// nothing here carries them. The signer's message is not hinted either: it rides
-/// its slot in the coverage table.
+/// The guest derives the index and every FORS leaf from the digest itself, so nothing here carries them.
 pub(super) fn lean_sphincs_hints(
     pk: &LeanSphincsPublicKey,
     sig: &LeanSphincsSignature,
@@ -186,7 +199,15 @@ pub(super) fn lean_sphincs_hints(
 ) -> Result<SubHints, AggregateError> {
     use lean_sphincs::internals::{FORS_HEIGHT, sig_fors, sig_randomizer};
     let pk_seed = lean_sphincs::internals::pk_seed(pk);
-    let mut hints: SubHints = vec![("sp_rand", value_cells(sig_randomizer(sig)))];
+    let halves = message_cells(message);
+    let mut hints: SubHints = vec![
+        ("sp_message", vec![halves[0]]),
+        ("sp_message", vec![halves[1]]),
+        ("sp_seed", value_cells(pk_seed)),
+        ("sp_root", value_cells(lean_sphincs::internals::pk_root(pk))),
+        ("sp_rand", value_cells(sig_randomizer(sig))),
+        ("sp_fill", vec![F128::ZERO; super::place::lean_sphincs().fill_cells()]),
+    ];
     let digest = lean_sphincs::internals::h_msg(
         sig_randomizer(sig),
         pk_seed,
@@ -211,18 +232,26 @@ pub(super) fn lean_sphincs_hints(
     });
     for (layer, layer_sig) in lean_sphincs::internals::sig_layers(sig).iter().enumerate() {
         let key = lean_sphincs::internals::OtsKey::of_index(layer, idx);
-        let (codeword, leaf) =
-            lean_sphincs::internals::wots_leaf(pk_seed, &key, &signed, layer_sig.counter(), layer_sig.wots())
+        let (codeword, ends) =
+            lean_sphincs::internals::wots_ends(pk_seed, &key, &signed, layer_sig.counter(), layer_sig.wots())
                 .ok_or(AggregateError::InvalidSignature)?;
         hints.push(("sp_counter", exponent_bytes(&layer_sig.counter().to_be_bytes())));
         hints.extend(digit_hints(&codeword, DIGIT_GROUP).map(|entry| ("digits", entry)));
         for value in layer_sig.wots() {
             hints.push(("chain_starts", value_cells(value)));
         }
+        for end in &ends {
+            hints.push(("chain_ends", value_cells(end)));
+        }
+        hints.push((
+            "spw_fill",
+            vec![F128::ZERO; super::place::lean_sphincs_wots().fill_cells()],
+        ));
         let path = lean_sphincs::internals::sig_path(sig, layer);
         for sibling in path {
             hints.push(("sp_path", value_cells(sibling)));
         }
+        let leaf = lean_sphincs::internals::wots_leaf_hash(pk_seed, &key, &ends);
         signed = lean_sphincs::internals::tree_fold(pk_seed, &key, leaf, path, |_| {});
     }
     Ok(hints)

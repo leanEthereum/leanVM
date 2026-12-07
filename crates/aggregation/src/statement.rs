@@ -1,14 +1,14 @@
 //! Claim-list digests and a node's public statement.
 
-use super::cells::{VALUE_BYTES, cell_bytes, count, pack_16_bytes, value_cells};
+use super::cells::{cell_bytes, count};
 use super::deferred::DeferredBytecodeClaim;
 use super::guest::fiat_shamir_iv_scalars;
 use super::{AggregateClaims, LeanSphincsClaim, LeanXmssClaim};
 use fiat_shamir_prover::merkle::hash_to_scalars;
 use primitives::field::F128;
 
-/// A claim's cells: the pubkey's two values ([`value_cells`]), then the message's two halves.
-pub(super) const CLAIM_CELLS: usize = 6;
+/// A claim's cells: its digest ([`claim_cells`]).
+pub(super) const CLAIM_CELLS: usize = 2;
 /// Claims the guest hashes a loop frame: whole block pairs.
 pub(super) const CLAIM_GROUP: usize = 17;
 const _: () = assert!((CLAIM_GROUP * CLAIM_CELLS * 16).is_multiple_of(2 * keccak256::RATE));
@@ -31,38 +31,26 @@ pub(super) fn list_split(n: usize) -> Vec<F128> {
     ]
 }
 
-/// One scheme's declared claims, hashed plainly: each claim's cells, its pubkey then
-/// the message it signed, and an empty list hashes the empty string. The guest
-/// computes this same digest [`CLAIM_GROUP`] claims at a time (`claim_list_digest`).
+/// One scheme's declared claims, hashed plainly: each claim's cells, its digest, and an empty list hashes the empty
+/// string. The guest computes this same digest [`CLAIM_GROUP`] claims at a time (`claim_list_digest`).
 pub(super) fn claim_list_digest(claims: impl IntoIterator<Item = [F128; CLAIM_CELLS]>) -> [F128; 2] {
     cell_hash(claims.into_iter().flatten())
 }
 
-/// A claim as the cells the guest hashes and its verifier reads: the pubkey's two values, the one every hash of
-/// the scheme starts with first, then the message that pubkey signed.
-fn claim_cells(first: &[u8; VALUE_BYTES], second: &[u8; VALUE_BYTES], message: &[u8; 32]) -> [F128; CLAIM_CELLS] {
-    let (first, second) = (value_cells(first), value_cells(second));
-    [
-        first[0],
-        first[1],
-        second[0],
-        second[1],
-        pack_16_bytes(&message[..16]),
-        pack_16_bytes(&message[16..]),
-    ]
+/// A claim as the cells the guest hashes and its signature check computes: Keccak-256 of the message then the pubkey's
+/// bytes. A published claim is so backed by a signature on a pair with its digest: itself, or a Keccak-256 collision.
+fn claim_cells(message: &[u8; 32], pk: &[u8]) -> [F128; CLAIM_CELLS] {
+    hash_to_scalars(&keccak256::hash(&[&message[..], pk].concat()))
 }
 
-/// A leanXMSS claim's cells: the public parameter, the root, then the message.
+/// A leanXMSS claim's cells.
 pub(super) fn lean_xmss_claim_cells((pk, message): &LeanXmssClaim) -> [F128; CLAIM_CELLS] {
-    let bytes = pk.to_bytes();
-    let (root, _) = bytes.split_first_chunk().unwrap();
-    claim_cells(lean_xmss::internals::pk_public_param(pk), root, message)
+    claim_cells(message, &pk.to_bytes())
 }
 
-/// A leanSPHINCS claim's cells: `PK.seed`, `PK.root`, then the message.
+/// A leanSPHINCS claim's cells.
 pub(super) fn lean_sphincs_claim_cells((pk, message): &LeanSphincsClaim) -> [F128; CLAIM_CELLS] {
-    let pk_seed = lean_sphincs::internals::pk_seed(pk);
-    claim_cells(pk_seed, lean_sphincs::internals::pk_root(pk), message)
+    claim_cells(message, &pk.to_bytes())
 }
 
 /// The statement's fixed header, ahead of the deferred cells: the IV, the two

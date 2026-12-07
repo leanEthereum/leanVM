@@ -104,7 +104,12 @@ fn ill_formed_calls_are_rejected_when_lowered() {
         // `cap=` absorbs with no padding, and ignored `pad_tail=1`.
         (
             "def main():\n    s = StackBuf(13)\n    keccak([0, 0], [0, 0], s)\n    t = StackBuf(4)\n    o = StackBuf(13)\n    keccak([0, 0], [0, 0], o, tail=t, cap=s, pad_tail=1)\n    return\n",
-            "takes no len= or pad_tail=",
+            "takes no len=, pad_tail= or padded=",
+        ),
+        // `padded=1` says the padding's first byte is in the message's last cell, so `len` cannot end a cell.
+        (
+            "def main():\n    o = StackBuf(2)\n    keccak([0, 0], [0, 0], o, len=48, padded=1)\n    return\n",
+            "keccak padded= is 0, or 1 with len= inside a cell",
         ),
     ] {
         let ast = parse(src).unwrap();

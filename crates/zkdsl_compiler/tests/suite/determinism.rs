@@ -42,7 +42,7 @@ const GOLDEN: &[(&str, &str)] = &[
     ("identities", "6e03baffeb9abbcc827722fa3c0c90a317b39eb3dcc016e063e4cbc180f3a8b7"),
     ("inline", "fcd047a4395a4dc2a9c2d2472988e167b107afc68ba0950e9c377c3be68767f3"),
     ("keccak_wide", "17af384791475d7209d64e14d8b749fc84ad5d4ade2e55b244437ae9ea937e5a"),
-    ("keccak_window_pad", "546e90cccf3c6f832234068b011ca372bf78c105bcfdedf70c90ddeb3b506340"),
+    ("keccak_window_pad", "35db4399765454cf16142b75d3d01724864d8937b5351ea7da6cdb096bb25c95"),
     ("keccak_windows", "d6edbcf64972ff02cb90f25e57067e8e5087a74f7b65ac7fdf35dca07d0ecb76"),
     ("loop_scopes", "e7da177ddc1f47893a90deba1e02bca0f3007a9f2c9c18cff673c49a2ee6df58"),
     ("match", "cea7b8ac3bc4118004c6f554ac82c84c1df05e851ced181969736998cfa4b2b0"),

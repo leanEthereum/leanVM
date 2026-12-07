@@ -22,8 +22,8 @@ pub(super) fn pack_16_bytes(bytes: &[u8]) -> F128 {
 pub(super) const VALUE_BYTES: usize = lean_xmss::internals::N;
 const _: () = assert!(VALUE_BYTES == lean_sphincs::internals::N && VALUE_BYTES > 16 && VALUE_BYTES <= 18);
 
-/// A hash value as two cells: its first 16 bytes, then a cell of its last two and zeros. How a claim holds its
-/// pubkey's values, and a hinted value enters the guest's place mode.
+/// A hash value as two cells: its first 16 bytes, then a cell of its last two and zeros. How a hinted value enters
+/// the guest's place mode.
 pub(super) fn value_cells(value: &[u8; VALUE_BYTES]) -> Vec<F128> {
     let mut tail = [0; 16];
     tail[..VALUE_BYTES - 16].copy_from_slice(&value[16..]);

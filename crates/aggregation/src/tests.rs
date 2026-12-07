@@ -121,15 +121,21 @@ fn assert_forgery_rejected(
     );
 }
 
-/// The guest's line that is `check`, trimmed.
-fn guest_line(check: &str) -> usize {
-    let mut lines = GUEST_SOURCE
+/// The guest's lines that are `check`, trimmed.
+fn guest_lines(check: &str) -> impl Iterator<Item = usize> + '_ {
+    GUEST_SOURCE
         .lines()
         .enumerate()
-        .filter(|(_, line)| line.trim() == check);
-    let (index, _) = lines.next().expect("the check");
+        .filter(move |(_, line)| line.trim() == check)
+        .map(|(index, _)| index + 1)
+}
+
+/// The guest's line that is `check`, trimmed.
+fn guest_line(check: &str) -> usize {
+    let mut lines = guest_lines(check);
+    let line = lines.next().expect("the check");
     assert!(lines.next().is_none(), "one line is `{check}`");
-    index + 1
+    line
 }
 
 /// Whether the guest's run failed at `check`, in `function` or a specialization of it.
@@ -227,7 +233,7 @@ fn protocol_version_pins_the_guest() {
         .collect();
     assert_eq!(
         (PROTOCOL_VERSION, iv.as_str()),
-        (12, "698a929a4483808d221159fa5e123e274c4fe005fac3c08e89f2d3d61afe5d80"),
+        (13, "4854ee31be6521ce008dcb602960e4c7ead89efdd2f7cad829065abf8a7cc9cf"),
         "the guest changed: bump PROTOCOL_VERSION"
     );
 }
@@ -319,9 +325,13 @@ fn bytes_past_a_hinted_value_are_dropped() {
     let junk = F128::new(0xA5A5_A5A5_A5A5_0000, u64::MAX);
     let forgery: Forgery = Box::new(move |hints: &mut Hints| {
         let streams = [
+            "lx_param",
             "randomizer",
             "lx_path",
             "chain_starts",
+            "chain_ends",
+            "sp_seed",
+            "sp_root",
             "sp_rand",
             "sp_fors_secrets",
             "sp_path",
@@ -340,39 +350,32 @@ fn bytes_past_a_hinted_value_are_dropped() {
     );
 }
 
-/// A claim's tail cells hold their value's last two bytes and zeros, as the statement's claim lists do: a node whose
-/// `claims` or `dup_claims` hints put junk past a pubkey value's 18 bytes, in either scheme, fails the guest's run where
-/// that claim is hinted, whether a raw signature covers the claim or a child does, whose list would absorb the junk.
+/// A slot's claim is the digest a signature's check computes from its own message and pubkey: a node whose `claims`
+/// hints change a cell of a claim a raw signature covers, in either scheme, fails the guest's run where that check
+/// stores its digest over the slot. One a child covers fails it too: the list rebuilt for the child's statement is not
+/// the one its proof binds.
 #[test]
-fn bytes_past_a_claims_value_are_refused() {
-    let junk = F128::new(0xA5A5_A5A5_A5A5_0000, u64::MAX);
-    let lean_xmss = get_signers::<StableProver>(2);
-    let lean_sphincs = get_lean_sphincs_signers::<StableProver>(2);
-    let child = prove(&[], &lean_xmss[..1], &lean_sphincs[..1]);
-    // Each scheme's second claim declared: its first goes in a duplicate slot.
-    let declare = AggregateClaims {
-        lean_xmss: vec![(lean_xmss[1].0, lean_xmss[1].1)],
-        lean_sphincs: vec![(lean_sphincs[1].0, lean_sphincs[1].1)],
-        ..AggregateClaims::default()
-    };
-    // The children, the raw signatures, what the node publishes, and the stream whose entries 0 (leanXMSS) and 1
-    // (leanSPHINCS) take the junk: raw-signature covered, then child covered, declared then duplicate.
-    let (x, s, only) = (&lean_xmss[..], &lean_sphincs[..], OutputClaims::Only(&declare));
+fn a_claim_its_signature_does_not_hash_to_is_refused() {
+    let child = prove(&[], &get_signers::<StableProver>(1), &[]);
+    let forgery: Forgery = Box::new(|hints: &mut Hints| hints.entry_mut("claims", 0)[0] += F128::ONE);
+    assert_forgery_rejected(forgery, &[child], vec![], vec![], &[]);
     let cases = [
-        (vec![], x, s, only, "claims"),
-        (vec![], x, s, only, "dup_claims"),
-        (vec![child.clone()], &[][..], &[][..], OutputClaims::All, "claims"),
-        (vec![child], &x[1..], &s[1..], only, "dup_claims"),
+        (get_signers::<StableProver>(1), vec![]),
+        (vec![], get_lean_sphincs_signers::<StableProver>(1)),
     ];
-    for (children, raw, sphincs, output, stream) in cases {
-        for entry in 0..2 {
-            for cell in [1, 3] {
-                let forgery: Forgery = Box::new(move |hints: &mut Hints| hints.entry_mut(stream, entry)[cell] += junk);
-                FORGE.with(|forge| *forge.borrow_mut() = Some(forgery));
-                let node = aggregate(&children, raw.to_vec(), sphincs.to_vec(), None, output);
-                let check = "claim[GEN ** (2 * v + 1)] = sp_from_bytes(byte_bits, marks, VALUE_BYTES - 16)";
-                assert_refused_at(&refusal(node, stream), "", check);
-            }
+    for (lean_xmss, lean_sphincs) in cases {
+        for cell in 0..CLAIM_CELLS {
+            let forgery: Forgery = Box::new(move |hints: &mut Hints| hints.entry_mut("claims", 0)[cell] += F128::ONE);
+            let refused = refusal(
+                aggregate_forged(forgery, &[], lean_xmss.clone(), lean_sphincs.clone(), &[]),
+                "a forged claim",
+            );
+            let check = ["signer[1] = claim[0]", "signer[GEN] = claim[1]"][cell];
+            let at = refused.split(" (in ").last().unwrap_or_default();
+            assert!(
+                guest_lines(check).any(|line| at.contains(&format!("(line {line})"))),
+                "refused at `{check}`: {refused}"
+            );
         }
     }
 }
@@ -443,15 +446,29 @@ impl CraftedKey {
     }
 }
 
-/// Hands the guest the randomizer and the chain values of `opening`, with the digits `x`.
-fn forge_opening(opening: &LeanXmssSignature, x: [u8; lean_xmss::internals::V]) -> Forgery {
-    use lean_xmss::internals::{sig_chain_values, sig_randomizer};
+/// Hands the guest the randomizer and the chain values of `opening`, with the digits `x`, and the chain ends they
+/// reach under the public parameter and leaf index of `key`.
+fn forge_opening(key: &CraftedKey, opening: &LeanXmssSignature, x: [u8; lean_xmss::internals::V]) -> Forgery {
+    use lean_xmss::internals::{CHAIN_LEN, chain, sig_chain_values, sig_randomizer};
     let (randomizer, values) = (*sig_randomizer(opening), *sig_chain_values(opening));
+    let ends: Vec<_> = (0..values.len())
+        .map(|i| {
+            chain(
+                &CraftedKey::PP,
+                key.e,
+                i,
+                x[i].into(),
+                CHAIN_LEN - 1 - usize::from(x[i]),
+                values[i],
+            )
+        })
+        .collect();
     Box::new(move |hints: &mut Hints| {
         *hints.entry_mut("randomizer", 0) = value_cells(&randomizer);
         *hints.entry_mut("lx_digits", 0) = digit_hints(&x, DIGIT_GROUP).flatten().collect();
         for (i, value) in values.iter().enumerate() {
             *hints.entry_mut("chain_starts", i) = value_cells(value);
+            *hints.entry_mut("chain_ends", i) = value_cells(&ends[i]);
         }
     })
 }
@@ -483,7 +500,7 @@ fn forged_lean_xmss_signatures_are_rejected() {
     let (randomizer, x) = key.randomizer(TARGET_SUM);
     let signed = key.signature(&randomizer, &x);
     assert!(lean_xmss::verify(&key.pk, &message, &signed));
-    let (opening, index) = (forge_opening(&signed, x), forge_path_index(e));
+    let (opening, index) = (forge_opening(&key, &signed, x), forge_path_index(e));
     let honest: Forgery = Box::new(|hints| {
         opening(hints);
         index(hints)
@@ -495,7 +512,7 @@ fn forged_lean_xmss_signatures_are_rejected() {
     for sum in [TARGET_SUM - 1, TARGET_SUM + 1] {
         let (randomizer, x) = key.randomizer(sum);
         let forged = key.signature(&randomizer, &x);
-        let forgery = forge_opening(&forged, x);
+        let forgery = forge_opening(&key, &forged, x);
         cases.push((format!("digit sum {sum}"), &key, &signed, forged, forgery));
     }
     let mut moved = x;
@@ -503,7 +520,7 @@ fn forged_lean_xmss_signatures_are_rejected() {
     moved[x.iter().rposition(|&digit| digit > 0).unwrap()] -= 1;
     assert_ne!(moved, x);
     let forged = key.signature(&randomizer, &moved);
-    let forgery = forge_opening(&forged, moved);
+    let forgery = forge_opening(&key, &forged, moved);
     cases.push(("digits not the digest's".into(), &key, &signed, forged, forgery));
     let at_key = split.signature(&randomizer, &x);
     let (forgery, none): (_, Forgery) = (forge_path_index(other), Box::new(|_| {}));

@@ -22,6 +22,8 @@ impl FnLower<'_> {
     /// `pad_tail=1` is the exception: `tail` a `StackBuf` slice and `len` ending one of its
     /// cells, the compiler sets the slice's cells from `len` on to the padding, so the message
     /// is read in place; the program leaves those cells unwritten (`pad_tail_in_place`).
+    /// `padded=1`, with `len` inside a cell, is the other: that cell already holds the
+    /// padding's first byte at `len`, as a `pad=1` window does.
     ///
     /// The output is the 13-cell state, its first two cells the digest. A 13-cell
     /// `out` receives it (a heap run through the stack), a 2-cell `out` just the
@@ -40,7 +42,7 @@ impl FnLower<'_> {
             args,
             "keccak",
             &["a", "b", "out"],
-            &["tail", "len", "cap", "pad_tail", "window", "pad"],
+            &["tail", "len", "cap", "pad_tail", "window", "pad", "padded"],
         );
         let mut cells = self.keccak_operand(&args[0], 2);
         cells.extend(self.keccak_operand(&args[1], 2));
@@ -48,8 +50,8 @@ impl FnLower<'_> {
             cells.extend(self.keccak_operand(tail, 4));
         }
         if let Some(cap) = kwargs.get("cap") {
-            if kwargs.contains_key("len") || kwargs.contains_key("pad_tail") {
-                self.fail("keccak cap= is an overwrite duplex step: it takes no len= or pad_tail=")
+            if ["len", "pad_tail", "padded"].iter().any(|k| kwargs.contains_key(k)) {
+                self.fail("keccak cap= is an overwrite duplex step: it takes no len=, pad_tail= or padded=")
             }
             let cap = self.prev_state(cap, 5).unwrap_or_else(|| {
                 self.fail(format!(
@@ -74,12 +76,22 @@ impl FnLower<'_> {
             return;
         }
         let len = self.keccak_len(&kwargs, cells.len());
-        let padded = kwargs.contains_key("pad_tail");
-        if padded {
+        let pad_tail = kwargs.contains_key("pad_tail");
+        if pad_tail {
             self.pad_tail_in_place(&kwargs, &cells, len);
         }
+        // `padded=1`: the message's last cell already holds the padding's first byte at `len`, as a `pad=1` window
+        // does, so the cells past it are literal zeros.
+        let padded = match kwargs.get("padded").map(|e| self.try_const_int(e)) {
+            None | Some(Some(0)) => false,
+            Some(Some(1)) if !pad_tail && !len.is_multiple_of(16) => true,
+            _ => self.fail("keccak padded= is 0, or 1 with len= inside a cell and no pad_tail="),
+        };
+        if padded {
+            self.zeros_past(&cells, len);
+        }
         let out = self.keccak_out(&args[2], &kwargs);
-        self.emit_keccak_message(cells, Some(len), None, &out, padded);
+        self.emit_keccak_message(cells, Some(len), None, &out, padded || pad_tail);
         self.keccak_finish(out);
     }
 
@@ -369,12 +381,7 @@ impl FnLower<'_> {
             // A cell wholly past the message would be absorbed (or, past the last block,
             // dropped) as if it were part of it.
             if !padded {
-                let past = (len as usize).div_ceil(16);
-                if let Some(k) = (past..cells.len()).find(|&k| !matches!(cells[k], SpongeCell::Zero)) {
-                    self.fail(format!(
-                        "keccak len= {len} ends before message cell {k}, which is not a literal 0"
-                    ))
-                }
+                self.zeros_past(&cells, len);
                 self.xor_byte(&mut cells, len as usize, keccak256::PAD_FIRST);
             }
             self.xor_byte(&mut cells, blocks * RATE - 1, keccak256::PAD_LAST);
@@ -408,6 +415,17 @@ impl FnLower<'_> {
                 read_out: false,
             });
             state = Some(c);
+        }
+    }
+
+    /// Refuse a message cell wholly past `len` bytes that is not a literal 0: it would be absorbed (or, past the last
+    /// block, dropped) as if it were part of the message.
+    fn zeros_past(&self, cells: &[SpongeCell], len: u32) {
+        let past = (len as usize).div_ceil(16);
+        if let Some(k) = (past..cells.len()).find(|&k| !matches!(cells[k], SpongeCell::Zero)) {
+            self.fail(format!(
+                "keccak len= {len} ends before message cell {k}, which is not a literal 0"
+            ))
         }
     }
 

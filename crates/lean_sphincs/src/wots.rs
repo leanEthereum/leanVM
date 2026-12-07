@@ -61,7 +61,7 @@ fn chain(pk_seed: &PkSeed, key: &OtsKey, i: usize, start: usize, steps: usize, v
 }
 
 /// The Merkle leaf of a one-time key, its public key: `T_v` over its chain ends.
-fn wots_leaf_hash(pk_seed: &PkSeed, key: &OtsKey, ends: &[Digest; V]) -> Digest {
+pub fn wots_leaf_hash(pk_seed: &PkSeed, key: &OtsKey, ends: &[Digest; V]) -> Digest {
     th_digests(pk_seed, &key.adrs(WOTS_PK), ends)
 }
 
@@ -109,12 +109,25 @@ pub fn wots_leaf(
     c: u32,
     signature: &[Digest; V],
 ) -> Option<([u8; V], Digest)> {
+    let (x, ends) = wots_ends(pk_seed, key, message, c, signature)?;
+    Some((x, wots_leaf_hash(pk_seed, key, &ends)))
+}
+
+/// The codeword a one-time signature opens at and its chains' ends, or `None` if its counter is not admissible for
+/// the message.
+pub fn wots_ends(
+    pk_seed: &PkSeed,
+    key: &OtsKey,
+    message: &Digest,
+    c: u32,
+    signature: &[Digest; V],
+) -> Option<([u8; V], [Digest; V])> {
     let x = encode(&encoder(pk_seed, key, message), c)?;
     let ends = core::array::from_fn(|i| {
         let start = x[i] as usize;
         chain(pk_seed, key, i, start, CHAIN_LEN - 1 - start, signature[i])
     });
-    Some((x, wots_leaf_hash(pk_seed, key, &ends)))
+    Some((x, ends))
 }
 
 /// `wots_pkGen`: the leaf of a one-time key, from the secret key, what building a
