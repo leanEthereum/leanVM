@@ -64,7 +64,7 @@ A proof need not follow the Rust: choose the best argument from first principles
 ## Trust
 
 - The gate is `check-all.sh`. A pass with `lake-build.py --dev` is not a pass: it skips the kernel.
-- Trust a result by `#print axioms` and the axiom footprint, not by a text search.
+- Trust a result by `#print axioms`, the axiom footprint and the kernel replay (`tools/kernel-replay.py`), not by a text search: a constant added without kernel checking passes the first two.
 
 ## The pull request
 

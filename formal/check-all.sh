@@ -200,6 +200,25 @@ axioms_of() {
   (cd "${axioms_in:-$dir}" && capped lake env bash "$checker" "$dir" "$modules" "$@")
 }
 
+# Every constant of the project's modules and its path dependencies' through the kernel again: a constant added
+# without kernel checking (`debug.skipKernelTC`) passes the build, the axiom footprint and the escape scan
+# (`tools/kernel-replay.py`). In the foreground, once the project is built: the replay runs its own processes in
+# parallel within the machine's memory, and `firewall-canary.py`, started after it, rewrites modules it reads.
+# Not `capped`: a run maps every `.olean` its modules import. After `together`, which built every project in lean_vm's
+# workspace, the projects wait for lean_vm's replay (or the end) and share it, so each module is replayed once.
+replays=()
+replay() {
+  if [ -n "$axioms_in" ] && [ "$1" != "lean_vm --exes" ]; then
+    replays+=("$1")
+    return 0
+  fi
+  # lean_vm first: `--exes` is its executables
+  step "kernel replay: $1 ${replays[*]}"
+  # shellcheck disable=SC2086 # the projects and their options
+  python3 -I tools/kernel-replay.py $1 ${replays[*]} ${axioms_in:+--workspace "$axioms_in"} || fail "kernel replay"
+  replays=()
+}
+
 # The statement: definitions and end statements only, importing Mathlib, VCVio, CompPoly, `fast_fields`
 # and itself, and `import all` only of its own generated data (`Statement.Data`).
 # Its generated guest data is heavy, so its modules are admitted by memory.
@@ -228,6 +247,7 @@ statement() {
     step "Statement: build, its modules admitted by memory"
     python3 -I lake-build.py Statement
   fi
+  replay Statement
 }
 
 common() {
@@ -238,6 +258,7 @@ common() {
     Common.keccak256_transfer Common.keccak256_transfer2 \
     Common.SufCma.rpm_le_romB Common.SufCma.stronglyUnforgeable_of_romBoundAdv \
     Common.SeedDuplex.duplex_le
+  replay common
 }
 
 lean_xmss() {
@@ -246,6 +267,7 @@ lean_xmss() {
   build lean_xmss '(LeanXmss|XmssSecurity)'
   axioms lean_xmss XmssSecurity XmssSecurity.leanXmss_rom_adversary_bound \
     XmssSecurity.leanXmss_rpm_security
+  replay lean_xmss
 }
 
 lean_sphincs() {
@@ -254,6 +276,7 @@ lean_sphincs() {
   # The kernel-checked tables (`decide +kernel`) are the heavy modules, each within about 3 GB.
   build lean_sphincs '(Sphincs|FORS)/'
   axioms lean_sphincs "Sphincs FORS" Sphincs.leanSphincsStronglyUnforgeable FORS.Lifetimes.h26_layered_adversary FORS.h26_layered
+  replay lean_sphincs
 }
 
 # LeanDA's security, on Benedikt Wagner's framework for erasure code commitments (b-wagn/fv-pq-da),
@@ -264,6 +287,7 @@ lean_da() {
   build lean_da '(LeanDa|PqDas)'
   axioms lean_da LeanDa LeanDa.leanDa_complete LeanDa.leanDa_positionBinding_rpm \
     LeanDa.leanDa_membershipSound_rpm LeanDa.commitCodewords_eq_commitCells
+  replay lean_da
 }
 
 # Every lean_vm executable, in one build; those the checks run without the build's other outputs (`exes`).
@@ -330,6 +354,7 @@ lean_vm() {
   # `CHECK_ALL_BUILT`: a file touched once lean_vm's build is complete, for CI's cache, which keeps it whatever the
   # checks after it say (`lean.yml`)
   [ -z "${CHECK_ALL_BUILT:-}" ] || touch "$CHECK_ALL_BUILT"
+  replay "lean_vm --exes"
   bg "lean_vm: the private-import firewall holds (firewall-canary)" python3 -I tools/firewall-canary.py
   # The tests' runs too slow for the interpreter (`tests/LeanVMTests/Runs.lean`), compiled; `lake env`
   # for the `.olean` it reads.
@@ -421,5 +446,6 @@ for p in "${projects[@]}"; do
     *) fail "unknown project $p" ;;
   esac
 done
+[ ${#replays[@]} = 0 ] || replay "lean_vm --exes"
 wait_bg
 step "all checks passed: ${projects[*]}"
