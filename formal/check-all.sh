@@ -61,11 +61,12 @@ bg_titles=() bg_pids=()
 bg() {
   local title=$1; shift
   (
+    # the subshell renices itself before CMD starts, so CMD inherits it (`sh`'s parent: no `BASHPID` in bash 3.2)
+    renice -n 10 -p "$(exec sh -c 'echo $PPID')" > /dev/null 2>&1 || true
     event start "$title"
     trap 'event finish "$title" "$?"' EXIT
     "$@"
   ) > "$log/bg${#bg_pids[@]}.out" 2>&1 &
-  renice -n 10 -p $! > /dev/null 2>&1 || true
   bg_pids+=($!) bg_titles+=("$title")
 }
 wait_bg() {
