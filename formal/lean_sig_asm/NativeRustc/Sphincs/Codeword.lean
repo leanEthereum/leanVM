@@ -38,13 +38,6 @@ theorem beNat_digit (D : Digest) {i : Nat} (hi : i < 64) :
   simp only [hl]
   omega
 
-/-- A sum over `range` as a list's. -/
-theorem sum_map_range (g : Nat → Nat) : ∀ n, ((List.range n).map g).sum = ∑ i ∈ Finset.range n, g i
-  | 0 => rfl
-  | n + 1 => by
-    rw [List.range_succ, List.map_append, List.sum_append, sum_map_range g n, Finset.sum_range_succ]
-    simp
-
 /-- **Chunk `i` of `codeword`** is `base2bDigits`' digit `i`. -/
 theorem getD_digits (D : Digest) {i : Nat} (hi : i < 64) :
     ((digits (beNat (le16 D))).getD i 0).toNat = (TargetSum.base2bDigits D ⟨i, hi⟩).val := by
@@ -60,15 +53,13 @@ theorem codeword_eq (D : Digest) :
       if TargetSum.Valid (TargetSum.base2bDigits D) then some (digits (beNat (le16 D))) else none := by
   have hsum : ((digits (beNat (le16 D))).map UInt8.toNat).sum =
       HashSig.digitSum (TargetSum.base2bDigits D) := by
-    rw [digits, List.map_map, sum_map_range, HashSig.digitSum]
-    rw [← Fin.sum_univ_eq_sum_range (fun i ↦ (UInt8.toNat ∘ fun i ↦
-      UInt8.ofNat (beNat (le16 D) >>> (2 * (63 - i)) &&& 3)) i) 64]
-    refine Finset.sum_congr rfl fun i _ ↦ ?_
-    have h := getD_digits D i.isLt
-    rw [digits, List.getD_eq_getElem?_getD, List.getElem?_map, List.getElem?_range i.isLt] at h
-    simp only [Option.map_some, Option.getD_some] at h
-    simp only [Function.comp_apply, UInt8.toNat_ofNat']
-    exact h
+    rw [HashSig.digitSum]
+    congr 1
+    apply List.ext_getElem (by simp [digits, chainCount])
+    intro i h₁ h₂
+    have hi : i < 64 := by simpa [chainCount] using h₂
+    rw [List.getElem_ofFn, List.getElem_map, ← getD_digits D hi, List.getD_eq_getElem?_getD,
+      List.getElem?_eq_getElem (by simpa using h₁), Option.getD_some]
   rw [codeword, hsum]
   rfl
 

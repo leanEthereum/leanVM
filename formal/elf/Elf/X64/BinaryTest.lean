@@ -7,7 +7,7 @@ public import Elf.X64.BinaryBridge
 
 Constructs a minimal synthetic x86-64 `ET_EXEC` ELF64 binary (`ByteArray`) containing one scalar
 function (`leaq ro_tbl(%rip), %rax; retq`) and one 8-byte `.rodata` table, proves
-`verifyX64Elf = .ok ()` in the Lean kernel (zero `native_decide`, zero extra axioms), instantiates
+`verifyX64Elf = .ok ()` in the Lean kernel (`decide +kernel`, with no extra axioms), instantiates
 `verifyX64Elf_layout`, and verifies kernel rejection of code mutation, `.rodata` mutation, VEX/AVX
 opcode injection, writable `.rodata`, and executable `PT_GNU_STACK`.
 -/

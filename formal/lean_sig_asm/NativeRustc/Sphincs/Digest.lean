@@ -44,6 +44,11 @@ theorem hMsg_eq (R : Randomizer) (pk : _root_.Sphincs.PublicKeyFields) (msg : Me
     List.flatMap_nil, List.append_nil, be32_eq, be32_eq]
   rfl
 
+/-- A sum over the two calls of the message digest. -/
+theorem sum_ofFn_digestCall (g : DigestCall → Nat) :
+    (List.ofFn g).sum = g ⟨0, by decide⟩ + g ⟨1, by decide⟩ :=
+  rfl
+
 /-- **Byte `p` of the digest** is byte `p` of `h_msg`. -/
 theorem messageDigestByte_eq (pk : _root_.Sphincs.PublicKeyFields) (R : Randomizer) (msg : Message)
     {p : Nat} (hp : p < 34) :
@@ -61,11 +66,8 @@ theorem messageDigestByte_eq (pk : _root_.Sphincs.PublicKeyFields) (R : Randomiz
   have hV : digestValue (fun call : DigestCall ↦ Id.run (Verification.messageDigestCall (m := Id)
       LeanVM.Semantics.keccakF1600 R pk.publicSeed pk.root msg call)) =
       leNat (hashBytes (hMsgInput R pk msg 0) ++ hashBytes (hMsgInput R pk msg 1)) := by
-    rw [digestValue, leNat_append, length_hashBytes]
-    simp only [hcall, BitVec.toNat_ofNat]
-    change ∑ c : Fin 2, _ = _
-    rw [Fin.sum_univ_two]
-    simp only [Fin.val_zero, Fin.val_one, Nat.mul_zero, pow_zero, Nat.mul_one]
+    rw [digestValue, leNat_append, length_hashBytes, sum_ofFn_digestCall]
+    simp only [hcall, BitVec.toNat_ofNat, Nat.mul_zero, pow_zero, Nat.mul_one]
     rw [Nat.mod_eq_of_lt h0, Nat.mod_eq_of_lt h1, show (256 : Nat) ^ 32 = 2 ^ 256 by norm_num]
     ring
   have hl : (hashBytes (hMsgInput R pk msg 0) ++ hashBytes (hMsgInput R pk msg 1)).length = 64 := by

@@ -212,10 +212,10 @@ axioms_of() {
 # Its generated guest data is heavy, so its modules are admitted by memory.
 lakefiles() {
   once lakefiles || return 0
-  step "lakefiles: no option that skips the kernel, the statement requires nothing, the proofs require it alone"
+  step "lakefiles: no option that skips the kernel or loads code into Lean, pinned requirements, the statement requires nothing, the proofs require it alone"
   bash tools/test-lakefile-scan.sh >&2 || fail "lakefile-scan.py misses a planted violation"
   python3 -I tools/lakefile-scan.py . \
-    || fail "a lakefile skips the kernel, the statement requires a package, or a proof project can build against another statement"
+    || fail "a lakefile is Lean, skips the kernel, loads code into Lean or requires an unpinned package, the statement requires a package, or a proof project can build against another statement"
 }
 
 statement() {
@@ -335,7 +335,7 @@ lean_sig_asm() {
   python3 -I lake-build.py lean_sig_asm +NativeRustcArm.SphincsVerify.Axioms SphincsAsmWitness
   step "lakefiles: again, with the packages the build fetched"
   python3 -I tools/lakefile-scan.py . \
-    || fail "a lakefile skips the kernel, the statement requires a package, or a proof project can build against another statement"
+    || fail "a lakefile is Lean, skips the kernel, loads code into Lean or requires an unpinned package, the statement requires a package, or a proof project can build against another statement"
   step "lean_sig_asm: the ingestion wrappers and the assembly's faithfulness"
   lean_sig_asm/rustc/ingest/wrappers.sh --check || fail "lean_sig_asm: a generated wrapper is stale (wrappers.sh)"
   lean_sig_asm/rustc/ingest/faithful.sh || fail "lean_sig_asm: an ingested program is not rustc's (faithful.sh)"

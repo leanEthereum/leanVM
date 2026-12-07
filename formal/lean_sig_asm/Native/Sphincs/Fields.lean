@@ -69,7 +69,7 @@ theorem fields_signature (sig : Vector UInt8 7740) :
       exact congrArg _ (congrArg _ (take_drop_congr _ (by omega) (by omega)))
   · funext layer
     have hoff : sigByteLayerOff layer.val = 16 + forsOpeningByteCount + layerSignatureOffset layer := by
-      fin_cases layer <;> decide
+      revert layer; decide
     have hlen : layerSignatureByteCount layer = 4 + 16 * (64 + layerHeight layer) := rfl
     have hc : chainCount = 64 := rfl
     simp only [LayerSignature.ofBytes, ofBigEndianBytes, sliceBytes, hoff, hlen, hc, List.take_take,

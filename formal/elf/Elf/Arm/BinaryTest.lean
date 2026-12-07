@@ -7,7 +7,7 @@ public import Elf.Arm.BinaryBridge
 
 Constructs a minimal synthetic AArch64 `ET_EXEC` ELF64 binary (`ByteArray`) containing one scalar
 function (`adrp x0, ro_tbl; add x0, x0, :lo12:ro_tbl; ret`) and one 8-byte `.rodata` table, proves
-`verifyArmElf = .ok ()` in the Lean kernel (zero `native_decide`, zero extra axioms), instantiates
+`verifyArmElf = .ok ()` in the Lean kernel (`decide +kernel`, with no extra axioms), instantiates
 `verifyArmElf_layout`, and verifies kernel rejection of code mutation, `.rodata` mutation, NEON
 opcode injection (`add v0.16b, v0.16b, v0.16b`), writable `.rodata`, and executable `PT_GNU_STACK`.
 -/
