@@ -243,7 +243,6 @@ sphincs_verify+0xecc
 sphincs_verify+0xed0
 sphincs_verify+0xed4
 sphincs_verify+0xed8
-sphincs_verify+0x18e8
 sphincs_verify+0x18ec
 sphincs_verify+0x18f0
 sphincs_verify+0x18f4
@@ -316,7 +315,7 @@ sphincs_verify+0x19fc
 sphincs_verify+0x1a00
 sphincs_verify+0x1a04
 sphincs_verify+0x1a08
-sphincs_verify+0x1a70
+sphincs_verify+0x1a0c
 sphincs_verify+0x1a74
 sphincs_verify+0x1a78
 sphincs_verify+0x1a7c
@@ -390,7 +389,7 @@ sphincs_verify+0x1b88
 sphincs_verify+0x1b8c
 sphincs_verify+0x1b90
 sphincs_verify+0x1b94
-sphincs_verify+0x1c14
+sphincs_verify+0x1b98
 sphincs_verify+0x1c18
 sphincs_verify+0x1c1c
 sphincs_verify+0x1c20
@@ -464,8 +463,7 @@ sphincs_verify+0x1d2c
 sphincs_verify+0x1d30
 sphincs_verify+0x1d34
 sphincs_verify+0x1d38
-sphincs_verify+0x20fc
-sphincs_verify+0x2100
+sphincs_verify+0x1d3c
 sphincs_verify+0x2104
 sphincs_verify+0x2108
 sphincs_verify+0x210c
@@ -537,8 +535,8 @@ sphincs_verify+0x2210
 sphincs_verify+0x2214
 sphincs_verify+0x2218
 sphincs_verify+0x221c
-sphincs_verify+0x2280
-sphincs_verify+0x2284
+sphincs_verify+0x2220
+sphincs_verify+0x2224
 sphincs_verify+0x2288
 sphincs_verify+0x228c
 sphincs_verify+0x2290
@@ -611,8 +609,8 @@ sphincs_verify+0x2398
 sphincs_verify+0x239c
 sphincs_verify+0x23a0
 sphincs_verify+0x23a4
-sphincs_verify+0x2424
-sphincs_verify+0x2428
+sphincs_verify+0x23a8
+sphincs_verify+0x23ac
 sphincs_verify+0x242c
 sphincs_verify+0x2430
 sphincs_verify+0x2434
@@ -685,11 +683,10 @@ sphincs_verify+0x253c
 sphincs_verify+0x2540
 sphincs_verify+0x2544
 sphincs_verify+0x2548
-sphincs_verify+0x2740
-sphincs_verify+0x2744
-sphincs_verify+0x27a8
-sphincs_verify+0x27ac
-sphincs_verify+0x27b0
+sphincs_verify+0x254c
+sphincs_verify+0x2550
+sphincs_verify+0x274c
+sphincs_verify+0x2750
 sphincs_verify+0x27b4
 sphincs_verify+0x27b8
 sphincs_verify+0x27bc
@@ -707,9 +704,9 @@ sphincs_verify+0x27e8
 sphincs_verify+0x27ec
 sphincs_verify+0x27f0
 sphincs_verify+0x27f4
-sphincs_verify+0x2820
-sphincs_verify+0x2824
-sphincs_verify+0x2828
+sphincs_verify+0x27f8
+sphincs_verify+0x27fc
+sphincs_verify+0x2800
 sphincs_verify+0x282c
 sphincs_verify+0x2830
 sphincs_verify+0x2834
@@ -728,3 +725,6 @@ sphincs_verify+0x2864
 sphincs_verify+0x2868
 sphincs_verify+0x286c
 sphincs_verify+0x2870
+sphincs_verify+0x2874
+sphincs_verify+0x2878
+sphincs_verify+0x287c
