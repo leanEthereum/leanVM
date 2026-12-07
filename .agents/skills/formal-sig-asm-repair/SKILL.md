@@ -48,6 +48,17 @@ formal/lean_sig_asm/rustc/ingest/faithful.sh
 
 `wrappers.sh` also writes `NativeRustc{X64,Arm}/Rodata/Names.lean`, with the `.rodata` labels and the dead-label list `deadLabels` of the linked-ELF specifications. If `faithful.sh` or `wrappers.sh` fails on a new instruction form or directive, read `formal/elf/RustcIngest/` and `formal/elf/Elf/Binary/Decode{X64,Arm}.lean`. Add decoder support and a `BinaryTest` case (`formal/elf/Elf/{X64,Arm}/BinaryTest.lean`) before you repair proofs.
 
+### A new function or a changed module list
+
+A Rust change can make rustc emit a function that the ingestion has not seen, for example `#[inline(never)]` on `lean_sphincs::verify` or a callee that is no longer inlined. `rustc/build.sh --pin` then succeeds, but `wrappers.sh` stops until the new symbol has a Lean name. Add a case for its mangled name to `shortName` in `formal/elf/RustcIngest/Core.lean`; the owners of `/formal/elf/RustcIngest/` in `.github/CODEOWNERS` review that change.
+
+`wrappers.sh` rewrites `NativeRustc{X64,Arm}/Code/` and `Code.lean` from the generated module list: it adds the modules of new functions and deletes the stubs of functions that are gone. Reconcile its output with the project before you build:
+
+- It also writes the XMSS modules (`Code/Xmss.lean`, `Code/Xmss/`, `Code/XmssAlign.lean`) and their imports in `Code.lean`, which this project does not build. Delete those files and those import lines; `wrappers.sh --check` ignores them while `Code/Xmss.lean` is absent.
+- A new function's module is imported by no proof yet: import it where its caller's proof needs it, and prove its `Spec` as for a callee (step 3).
+- A deleted module's importers fail to build: remove the imports and the proofs about the function that is gone.
+- Run `wrappers.sh --check` until it prints `ingestion wrappers up to date`.
+
 ## 3. Repair the proofs by layer
 
 Build in order to find the first failing module:
@@ -57,12 +68,21 @@ Build in order to find the first failing module:
 (cd formal/lean_sig_asm && lake build)
 ```
 
+`lake build --keep-going` reports the failed modules of one layer only: a module that imports a failed one is blocked, not built, so its errors appear once its imports build. Repair the reported modules and build again.
+
 Repair order:
 
 1. The callees: `NativeRustc{X64,Arm}/Mem/`, `NativeRustc{X64,Arm}/KeccakF/`, `NativeRustc{X64,Arm}/Hasher/`. Keep their `Spec` statements whenever possible.
 2. The entry: `NativeRustc{X64,Arm}/SphincsVerify/` and `NativeRustc{X64,Arm}/Sphincs.lean`; then the wrappers, `NativeRustc{X64,Arm}/Wrapper/Proof.lean`.
 3. The root modules `SphincsAsm/{X64,Arm}.lean`. Their `#guard_msgs` on `#print axioms` must still show the three axioms.
-4. The non-vacuity witnesses `SphincsAsm/Witness/{X64,Arm}.lean` (library `SphincsAsmWitness`, not a default target: build it with `lake build SphincsAsmWitness`). Their layouts `lay` are those of a real linked library; after a change of the assembly, take the new layout from `check-linked-elf-{x64,arm}` on a fresh `bindings/target/release/liblean_pq_native.so`.
+4. The non-vacuity witnesses `SphincsAsm/Witness/{X64,Arm}.lean` (library `SphincsAsmWitness`, not a default target: build it with `lake build SphincsAsmWitness`). Their layouts `lay` are those of a real linked library; after a change of the assembly, take the new layout from `check-linked-elf-x64` on a fresh x86-64 `bindings/target/release/liblean_pq_native.so` and from `check-linked-elf-arm` on a fresh AArch64 build. On an x86-64 host, `cargo build` gives an x86-64 library only; build the AArch64 one with `cargo zigbuild` (needs `zig`, `cargo install cargo-zigbuild` and `rustup target add aarch64-unknown-linux-gnu`):
+
+```bash
+(cd bindings && cargo zigbuild --release -p lean-pq-native --target aarch64-unknown-linux-gnu)
+(cd formal/lean_sig_asm && lake build check-linked-elf-x64 check-linked-elf-arm)
+formal/lean_sig_asm/.lake/build/bin/check-linked-elf-x64 bindings/target/release/liblean_pq_native.so
+formal/lean_sig_asm/.lake/build/bin/check-linked-elf-arm bindings/target/aarch64-unknown-linux-gnu/release/liblean_pq_native.so
+```
 
 ## 4. Before you delete a declaration
 
@@ -85,6 +105,8 @@ formal/lean_sig_asm/run/empirical-check.sh --callers native,go
 ```
 
 `formal/check-all.sh elf lean_sig_asm` runs `rustc/build.sh --check`, the three scanners, the builds with the witnesses, `wrappers.sh --check`, `faithful.sh`, the axiom checks, and `formal/tools/kernel-replay.sh` on both projects. `empirical-check.sh` runs the checks on concrete inputs and linked binaries, among them the linked-ELF checkers, `run/assert-proved-entry.sh`, the x86-64 CPU comparisons and the AArch64 lockstep against Unicorn (`run/lockstep-arm.sh`).
+
+`empirical-check.sh` runs on an x86-64 Linux host and needs, besides `elan` and the pinned Rust toolchain: `clang` (it builds the drivers and assembles `rustc/asm/signatures-aarch64.s`), `rust-lld` from the Rust toolchain, `llvm-objdump`, `llvm-objcopy` and `llvm-strip` (or the toolchain's copies), `gdb` with its Python support (`capture_live_snapshot.py`, `assert-proved-entry.sh`), `python3` with the package `unicorn` (`lockstep_arm.py`), and `go` for the caller `go`. The callers `python` and `node` also need `uv` with the dev environment of `bindings/python`, and `node` with the addon built under `bindings/node`.
 
 If a run fails only because the instruction sites that it does not execute changed, read the new list before you accept it: `diff_kraken_cpu.py`, `diff_callees_cpu.py` and `lockstep-arm.sh` take `--update-sites`, and `fuzz_kraken_x64.py` takes `--update-forms`. They rewrite the lists in `run/sites/`.
 

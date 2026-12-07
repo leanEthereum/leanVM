@@ -82,7 +82,11 @@ public meta def writeWrappers {I C : Type} [ToExpr I] [ToExpr C] [BEq I] [BEq C]
   for (path, source) in ← emit arch env schemes do
     let imports := (source.splitOn "\n").filter (·.startsWith "public import ")
     let wrapper := "module\n\n" ++ String.join (imports.map (· ++ "\n")) ++
-      s!"public meta import RustcIngest.{adapter}\n\n{command} {ns.quote} {path.quote}\n"
+      s!"public meta import RustcIngest.{adapter}\n\n" ++
+      s!"/-!\n# Ingested rustc code: `{path}`\n\n" ++
+      s!"Written by `rustc/ingest/wrappers.sh`. `{command}` elaborates this module's declarations from\n" ++
+      "committed rustc assembly. `wrappers.sh --check` fails when this file is stale.\n-/\n\n" ++
+      s!"{command} {ns.quote} {path.quote}\n"
     let file : System.FilePath := out / path
     IO.FS.createDirAll file.parent.get!
     IO.FS.writeFile file wrapper

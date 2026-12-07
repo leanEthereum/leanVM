@@ -129,4 +129,4 @@ lake exe signature-kat ../../crates ../../crates/lean_sphincs/tests/lean_sphincs
 
 ## Skills
 
-The root `AGENTS.md`, "Skills", lists the skills: `formal-statements`, `formal-proofs` and `formal-repair` for `formal/`, and `make-pr-ready` and `review-pr` for any branch. Proof mechanics (search, tactics, error triage) are the `lean4` plugin's.
+The root `AGENTS.md`, "Skills", lists the skills: `formal-statements`, `formal-proofs` and `formal-repair` for `formal/`, `formal-sig-asm-repair` for a change to the pinned assembly of `formal/lean_sig_asm` and its ELF proofs, and `make-pr-ready` and `review-pr` for any branch. Proof mechanics (search, tactics, error triage) are the `lean4` plugin's.

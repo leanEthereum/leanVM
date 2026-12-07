@@ -3,6 +3,13 @@ module
 public import NativeRustcArm.InlineTh.Model
 public import NativeRustc.Sphincs.Model
 
+/-!
+# `th` of a short input
+
+The tweakable hash `th` of an input shorter than one rate block, as the inlined hash calls in
+`sphincs_verify` compute it: one `keccak_f` of the padded input in the zero state (`th_short`).
+-/
+
 namespace NativeRustcArm.InlineTh
 
 open NativeRustc NativeRustc.Keccak NativeRustc.Sphincs LeanVM.Protocol.KeccakHash Native.Keccak
