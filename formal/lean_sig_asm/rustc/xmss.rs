@@ -7,6 +7,8 @@ use lean_xmss::{LeanXmssPublicKey, LeanXmssSignature, MESSAGE_LEN, PUB_KEY_SIZE,
 /// The input's first word in the context.
 const INPUT: usize = 1024 / 8;
 
+/// Verifies a leanXMSS signature read from the input words of the context at `ctx`: returns 1 when it verifies, else 0.
+///
 /// # Safety
 /// `ctx` is non-null and 8-byte aligned. Pointer arithmetic from `ctx` through
 /// `ctx.add(128 + 309)` stays within one allocation, allowing its one-past end,
@@ -19,7 +21,8 @@ const INPUT: usize = 1024 / 8;
 /// inputs from the caller's allocations or statics always satisfy this.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn xmss_verify(ctx: *const u64) -> u64 {
-    // SAFETY: the caller's contract.
+    // SAFETY: the caller supplies 309 initialized, readable words from byte 1024 after `ctx`, 8-byte aligned, unchanged
+    // during the call, in one allocation that `ctx.add(INPUT + 309)` does not leave.
     let words = unsafe { core::slice::from_raw_parts(ctx.add(INPUT), 309) };
     let mut pk = [0; PUB_KEY_SIZE];
     let mut message = [0; MESSAGE_LEN];

@@ -32,7 +32,6 @@ theorem frame_top {s : BitVec 64} {i : Nat} :
 
 variable [Host] {k : Nat}
 
-set_option linter.unusedSimpArgs false in
 /-- **`Hasher::finalize` meets its contract.** -/
 theorem finalize_spec (hp : Placed code k)
     (hmemcpy : Spec (Labels.label NativeRustcX64.Common.Memcpy.entryLabel) MemcpyPre MemcpyPost)

@@ -21,7 +21,6 @@ public section
 
 variable [Host]
 
-set_option linter.unusedSimpArgs false in
 /-- **The prologue.** -/
 theorem prologue_step {k : Nat} (hp : Placed Common.KeccakF.code k) {m0 : MachineData}
     (hpre : KeccakFPre m0) :
@@ -107,11 +106,11 @@ theorem prologue_step {k : Nat} (hp : Placed Common.KeccakF.code k) {m0 : Machin
   · refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, trivial⟩ <;>
     · refine (hm'.regs _ _ rfl).trans ?_
       sym_simp
-      simp only [hl0, hl1, hl2, hl3, hl4, hl5, hl6, hl7, hl8, hl9, hl10, hl11, hl12, hl13, hl14, hl15, hl16, hl17, hl18, hl19, hl20, hl21, hl22, hl23, hl24]
+      simp only [hl4, hl6, hl8, hl9, hl11, hl12, hl13, hl14, hl15, hl16, hl17, hl18, hl19, hl20, hl21, hl22, hl23, hl24]
   · refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, trivial⟩ <;>
     · refine wordAt_of_eq (wordAt_write hm' hb0 (by decide) rfl) ?_
       sym_simp
-      simp only [hl0, hl1, hl2, hl3, hl4, hl5, hl6, hl7, hl8, hl9, hl10, hl11, hl12, hl13, hl14, hl15, hl16, hl17, hl18, hl19, hl20, hl21, hl22, hl23, hl24]
+      simp only [hl0, hl1, hl2, hl3, hl5, hl7, hl10]
   · refine ⟨?_, ?_, ?_, ?_, ?_, trivial⟩ <;>
     · refine (hm'.regs _ _ rfl).trans ?_
       sym_simp

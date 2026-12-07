@@ -130,7 +130,6 @@ theorem wf_got [Labels] {m0 m : MachineData} (hpre : FinalizePre m0)
 
 variable [Host] {k : Nat}
 
-set_option linter.unusedSimpArgs false in
 /-- **The prologue and the copies to the frame.** -/
 theorem stage2_spec (hp : Placed code k)
     (hmemcpy : Spec (Labels.label NativeRustcX64.Common.Memcpy.entryLabel) MemcpyPre MemcpyPost)
@@ -171,7 +170,7 @@ theorem stage2_spec (hp : Placed code k)
     (labels := []) (bounds := []) (aliases := [(.gotSlot "memcpy", 2, 0)])
     ⟨rfl, rfl, rfl, trivial⟩
     ⟨by
-      simp only [Sym.eval, hbF0]
+      simp only [Sym.eval]
       show spAt m0 = spAt m0 - 384#64 + 384#64
       exact (BitVec.sub_add_cancel _ _).symm, trivial⟩ trivial trivial
     ⟨(BitVec.add_zero _).symm, trivial⟩
@@ -285,9 +284,9 @@ theorem stage2_spec (hp : Placed code k)
     (vars := fun _ => 0) (ret := (Host.addrOf (k + NativeRustcX64.Common.Finalize.b3Offset + b3.length)).toBitVec)
     (sregions := [392, 344, 8]) (known := [(.rsp, .ptr 0 8), (.r15, .ptr 1 0)]) (labels := [])
     (bounds := []) (aliases := [(.gotSlot "memset", 2, 0)]) ⟨rfl, rfl, rfl, trivial⟩
-    ⟨by simp only [Sym.eval, hbF]; exact hfr2.rsp,
+    ⟨by simp only [Sym.eval]; exact hfr2.rsp,
       by
-        simp only [Sym.eval, hbH]
+        simp only [Sym.eval]
         rw [show BitVec.ofInt 64 0 = 0#64 from rfl, BitVec.add_zero]
         exact hr15,
       trivial⟩ trivial trivial ⟨(BitVec.add_zero _).symm, trivial⟩
@@ -388,9 +387,9 @@ theorem stage2_spec (hp : Placed code k)
     (vars := fun _ => 0) (ret := (Host.addrOf (k + NativeRustcX64.Common.Finalize.b4Offset + b4.length)).toBitVec)
     (sregions := [392, 344, 8]) (known := [(.rsp, .ptr 0 8), (.r12, .ptr 0 16), (.r15, .ptr 1 200)])
     (labels := []) (bounds := []) (aliases := [(.gotSlot "memcpy", 2, 0)]) ⟨rfl, rfl, rfl, trivial⟩
-    ⟨by simp only [Sym.eval, hbF6]; exact hfr6.rsp,
-      by simp only [Sym.eval, hbF6]; exact hr12',
-      by simp only [Sym.eval, hbH6]; exact hr15'', trivial⟩ trivial trivial
+    ⟨by simp only [Sym.eval]; exact hfr6.rsp,
+      by simp only [Sym.eval]; exact hr12',
+      by simp only [Sym.eval]; exact hr15'', trivial⟩ trivial trivial
     ⟨(BitVec.add_zero _).symm, trivial⟩
   have hm6 : Match env6 setS d6 := hm6base.withKnownBytes hknown6
   refine exec_then (hb4 hp) run_b4 hwf6 (fun _ _ => rfl) hm6 fun st7 hm7 hpc7 => ?_
