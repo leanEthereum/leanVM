@@ -85,6 +85,12 @@ jobs:
       - name: Build
         working-directory: formal/Statement
         run: python3 -I ../lake-build.py .
+      # Every constant of the project's modules and of its path dependencies' through the kernel again, as this
+      # job built them: a constant added without kernel checking (`debug.skipKernelTC`) passes the build, the
+      # axiom footprint and the escape scan (`tools/kernel-replay.py`).
+      - name: Replay the kernel
+        working-directory: formal/Statement
+        run: python3 -I ../tools/kernel-replay.py .
       - name: Save the Lake build
         if: github.ref == 'refs/heads/main' && steps.lake-cache.outputs.cache-hit != 'true'
         uses: actions/cache/save@v4
@@ -144,6 +150,14 @@ jobs:
             Common.keccak256_transfer Common.keccak256_transfer2 \
             Common.SufCma.rpm_le_romB Common.SufCma.stronglyUnforgeable_of_romBoundAdv \
             Common.SeedDuplex.duplex_le 2>&1 | tee "$RUNNER_TEMP/axioms.txt"
+      - name: Test the kernel replay
+        run: bash formal/tools/test-kernel-replay.sh
+      # Every constant of the project's modules and of its path dependencies' through the kernel again, as this
+      # job built them: a constant added without kernel checking (`debug.skipKernelTC`) passes the build, the
+      # axiom footprint and the escape scan (`tools/kernel-replay.py`).
+      - name: Replay the kernel
+        working-directory: formal/common
+        run: python3 -I ../tools/kernel-replay.py .
 
   lean-xmss-formalization:
     runs-on: ubuntu-latest
@@ -202,6 +216,12 @@ jobs:
           lake env bash ../tools/axiom-footprint.sh lean_xmss XmssSecurity \
             XmssSecurity.leanXmss_rom_adversary_bound XmssSecurity.leanXmss_rpm_security \
             2>&1 | tee "$RUNNER_TEMP/axioms.txt"
+      # Every constant of the project's modules and of its path dependencies' through the kernel again, as this
+      # job built them: a constant added without kernel checking (`debug.skipKernelTC`) passes the build, the
+      # axiom footprint and the escape scan (`tools/kernel-replay.py`).
+      - name: Replay the kernel
+        working-directory: formal/lean_xmss
+        run: python3 -I ../tools/kernel-replay.py .
       - uses: actions/upload-artifact@v4
         with:
           name: lean-xmss-axioms
@@ -254,6 +274,12 @@ jobs:
           lake env bash ../tools/axiom-footprint.sh lean_sphincs 'Sphincs FORS' \
             Sphincs.leanSphincsStronglyUnforgeable FORS.Lifetimes.h26_layered_adversary \
             FORS.h26_layered 2>&1 | tee "$RUNNER_TEMP/axioms.txt"
+      # Every constant of the project's modules and of its path dependencies' through the kernel again, as this
+      # job built them: a constant added without kernel checking (`debug.skipKernelTC`) passes the build, the
+      # axiom footprint and the escape scan (`tools/kernel-replay.py`).
+      - name: Replay the kernel
+        working-directory: formal/lean_sphincs
+        run: python3 -I ../tools/kernel-replay.py .
       - name: Save the Lake build
         if: github.ref == 'refs/heads/main' && steps.lake-cache.outputs.cache-hit != 'true'
         uses: actions/cache/save@v4
@@ -312,6 +338,12 @@ jobs:
           lake env bash ../tools/axiom-footprint.sh lean_da LeanDa \
             LeanDa.leanDa_complete LeanDa.leanDa_positionBinding_rpm LeanDa.leanDa_membershipSound_rpm \
             LeanDa.commitCodewords_eq_commitCells 2>&1 | tee "$RUNNER_TEMP/axioms.txt"
+      # Every constant of the project's modules and of its path dependencies' through the kernel again, as this
+      # job built them: a constant added without kernel checking (`debug.skipKernelTC`) passes the build, the
+      # axiom footprint and the escape scan (`tools/kernel-replay.py`).
+      - name: Replay the kernel
+        working-directory: formal/lean_da
+        run: python3 -I ../tools/kernel-replay.py .
       - name: Save the Lake build
         if: github.ref == 'refs/heads/main' && steps.lake-cache.outputs.cache-hit != 'true'
         uses: actions/cache/save@v4
