@@ -14,16 +14,25 @@ Coverage:
    - Asserts 0 invalid / SIMD / VEX / EVEX / x87 / length-mismatched accepts.
    - Re-assembles 10,000 accepted non-RIP instructions from Kraken's printed AST via `clang` and
      compares `llvm-objdump` (and `capstone`) disassembly against the original bytes.
-   - Verifies decoded targets and mnemonics on accepted PC-relative branches and RIP-relative ops.
+   - Compares the normalized target of every accepted direct branch and RIP-relative operand
+     with `llvm-objdump` (and `capstone`), and reports how many it compared and how many indirect
+     branches it skipped for want of an encoded target.
 3. Independent AArch64 differential fuzzing on random + structured 32-bit words:
    - Asserts 0 invalid / unallocated / UNPREDICTABLE / MTE / FP / NEON / SVE / system accepts.
    - Re-assembles 10,000 accepted non-branch instructions from Kraken's printed AST via `clang` and
      compares `llvm-objdump` (and `capstone`) disassembly against the original words.
-   - Verifies decoded targets and pages on accepted branches (`b`, `bl`, `b.cond`, `cbz`, `cbnz`,
-     `tbz`, `tbnz`, `adr`, `adrp`).
+   - Compares the normalized target of every accepted `b`, `bl`, `b.cond`, `cbz`, `cbnz`, `tbz`,
+     `tbnz`, `adr` and `adrp` with `llvm-objdump` (and `capstone`), and reports how many it
+     compared and how many register-indirect branches it skipped.
+
+Both corpora depend only on the fixed RNG seeds and the proved instructions, not on the process's
+hash seed. `--corpus-digest` prints the SHA-256 of each corpus and exits, so two runs under
+different `PYTHONHASHSEED` values can be compared.
 """
 
+import argparse
 import glob
+import hashlib
 import os
 import random
 import re
@@ -46,6 +55,17 @@ ASM_DIR = ROOT / "rustc/asm"
 
 EM_X86_64 = 62
 EM_AARCH64 = 183
+
+X64_RNG_SEED = 0x5EED_8664
+ARM_RNG_SEED = 0x5EED_A64
+
+MASK64 = (1 << 64) - 1
+INT_RE = r"-?(?:0x[0-9a-fA-F]+|\d+)"
+ATT_RIP_RE = re.compile(rf"({INT_RE})?\(%rip\)")
+ATT_DIRECT_RE = re.compile(rf"({INT_RE})(?: <[^>]*>)?")
+INTEL_RIP_RE = re.compile(r"\[rip(?: ([+-]) (0x[0-9a-fA-F]+|\d+))?\]")
+ARM_DIRECT = ("b", "bl", "adr", "adrp", "cbz", "cbnz", "tbz", "tbnz")
+ARM_TARGET_RE = re.compile(rf"#?({INT_RE})(?: <[^>]*>)?$")
 
 
 def find_tool(names: list[str], extra_globs: list[str] = ()) -> str:
@@ -229,6 +249,49 @@ def norm_arm_asm(mnem: str, ops: str) -> tuple[str, str]:
     return (mnem, ops)
 
 
+def x64_att_target(mnem: str, ops: str, va: int) -> tuple[str, int] | None:
+    """Normalized target of an AT&T x86-64 instruction at `va`, as Kraken or `llvm-objdump` prints it:
+    `("rip", disp)` for a RIP-relative operand, `("rel", target - va)` for a direct branch, `None`
+    otherwise. Values are modulo 2^64. Lengths are compared separately, so equal displacements mean
+    equal RIP-relative targets."""
+    m = ATT_RIP_RE.search(ops)
+    if m:
+        return ("rip", int(m.group(1) or "0", 0) & MASK64)
+    if mnem.startswith("j") or mnem in ("call", "callq"):
+        m = ATT_DIRECT_RE.fullmatch(ops)
+        if m:
+            return ("rel", (int(m.group(1), 0) - va) & MASK64)
+    return None
+
+
+def x64_intel_target(mnem: str, ops: str, va: int) -> tuple[str, int] | None:
+    """`x64_att_target` for an Intel-syntax x86-64 instruction as `capstone` prints it."""
+    m = INTEL_RIP_RE.search(ops)
+    if m:
+        disp = int(m.group(2) or "0", 0)
+        return ("rip", (-disp if m.group(1) == "-" else disp) & MASK64)
+    if (mnem.startswith("j") or mnem == "call") and re.fullmatch(r"0x[0-9a-fA-F]+|\d+", ops):
+        return ("rel", (int(ops, 0) - va) & MASK64)
+    return None
+
+
+def arm_target(mnem: str, ops: str, va: int) -> int | None:
+    """Normalized target of an AArch64 instruction at `va`, as Kraken, `llvm-objdump` or `capstone`
+    prints it: `target - va` for a direct branch or `adr`, `target - page(va)` for `adrp`, modulo 2^64.
+    `None` for any other mnemonic or an operand that does not end in an address."""
+    if mnem not in ARM_DIRECT and not mnem.startswith("b."):
+        return None
+    m = ARM_TARGET_RE.search(ops)
+    if m is None:
+        return None
+    base = va & ~0xFFF if mnem == "adrp" else va
+    return (int(m.group(1), 0) - base) & MASK64
+
+
+def corpus_digest(lines: list[str]) -> str:
+    return hashlib.sha256("\n".join(lines).encode()).hexdigest()
+
+
 def find_lld() -> list[str]:
     p = shutil.which("ld.lld")
     if p:
@@ -335,12 +398,13 @@ def run_sweep_check(arch: str, bin_path: Path, so_path: Path, llvm_objdump: str)
     print(f"  PASS [sweep] {arch}: 0 false accepts across all mutations ({len(accepted)} semantically equivalent / allowExt encodings verified)")
 
 
-def run_x64_diff_fuzz(clang: str, llvm_objdump: str, llvm_objcopy: str, so_path: Path) -> None:
-    rng = random.Random(0x5EED_8664)
+def x64_corpus(so_path: Path, rng: random.Random) -> list[str]:
+    """Random 15-byte inputs, then bit flips, random multi-bit flips and prefix injections of every
+    proved instruction. The seeds are sorted, so the corpus depends on `rng` alone."""
     cases: list[str] = [rng.randbytes(15).hex() for _ in range(60000)]
 
     dump = subprocess.run([str(BIN_X64), "dump-insns", str(so_path)], capture_output=True, text=True, check=True)
-    seeds = list({bytes.fromhex(ln.split("\t")[3]) for ln in dump.stdout.splitlines()})
+    seeds = sorted({bytes.fromhex(ln.split("\t")[3]) for ln in dump.stdout.splitlines()})
     for b in seeds:
         padded = b + b"\x90" * max(0, 15 - len(b))
         for i in range(len(b)):
@@ -355,7 +419,12 @@ def run_x64_diff_fuzz(clang: str, llvm_objdump: str, llvm_objcopy: str, so_path:
             cases.append(bytes(m).hex())
         for pfx in (0x66, 0x67, 0xF0, 0xF2, 0xF3, 0xC4, 0xC5, 0x62, 0x2E, 0x64, 0x65, 0x40, 0x48, 0x4F):
             cases.append((bytes([pfx]) + padded)[:15].hex())
-    cases = list(dict.fromkeys(cases))
+    return list(dict.fromkeys(cases))
+
+
+def run_x64_diff_fuzz(clang: str, llvm_objdump: str, llvm_objcopy: str, so_path: Path) -> None:
+    rng = random.Random(X64_RNG_SEED)
+    cases = x64_corpus(so_path, rng)
 
     pc = 0x100000
     inp = "\n".join(f"{pc:#x} {h}" for h in cases) + "\n"
@@ -378,8 +447,8 @@ def run_x64_diff_fuzz(clang: str, llvm_objdump: str, llvm_objcopy: str, so_path:
     forbidden_re = re.compile(r"\b(xmm|ymm|zmm|mm[0-7]|st\(|lock|rep|repz|repne|addr32|fs:|gs:|v[a-z]+[0-9])\b")
 
     non_rip: list[tuple[bytes, int, str, str, str]] = []
-    rip_count = 0
-    for (raw, llen, lean_asm), (olen, omnem, oops) in zip(checked, dis):
+    compared = skipped = 0
+    for idx, ((raw, llen, lean_asm), (olen, omnem, oops)) in enumerate(zip(checked, dis)):
         if omnem in ("<unknown>", "<missing>", ".byte", ".word", ".long"):
             raise AssertionError(f"x86-64 DecodeX64 accepted invalid encoding {raw[:llen].hex()} as `{lean_asm}`")
         if olen != llen:
@@ -388,18 +457,34 @@ def run_x64_diff_fuzz(clang: str, llvm_objdump: str, llvm_objcopy: str, so_path:
             )
         if forbidden_re.search(f"{omnem} {oops}"):
             raise AssertionError(f"x86-64 DecodeX64 accepted forbidden instruction `{omnem} {oops}` ({raw[:llen].hex()})")
+        cins = None
         if md is not None:
             cins = list(md.disasm(raw, pc, count=1))
             if not cins or cins[0].size != llen:
                 raise AssertionError(f"x86-64 Capstone mismatch on {raw[:llen].hex()} (`{lean_asm}`)")
-        lm = lean_asm.split()[0].lower()
-        if lm.startswith("j") or lm in ("call", "callq") or "(%rip)" in lean_asm:
-            # Verify RIP-relative / branch opcode family matches llvm-objdump
-            rip_count += 1
-            if "(%rip)" in lean_asm and "(%rip)" not in oops:
-                raise AssertionError(f"x86-64 RIP-relative mismatch: Lean `{lean_asm}` vs objdump `{omnem} {oops}`")
+        lm, _, lops = lean_asm.partition(" ")
+        lm = lm.lower()
+        # Kraken decodes every input at `pc`; llvm-objdump disassembles slot `idx` at `16 * idx`.
+        t_lean = x64_att_target(lm, lops.strip(), pc)
+        t_ref = x64_att_target(omnem, oops, 16 * idx)
+        if t_lean != t_ref:
+            raise AssertionError(
+                f"x86-64 target mismatch on {raw[:llen].hex()}: Lean `{lean_asm}` {t_lean} vs llvm-objdump `{omnem} {oops}` {t_ref}"
+            )
+        if t_lean is not None:
+            if cins is not None:
+                t_cs = x64_intel_target(cins[0].mnemonic, cins[0].op_str, pc)
+                if t_cs != t_lean:
+                    raise AssertionError(
+                        f"x86-64 target mismatch on {raw[:llen].hex()}: Lean `{lean_asm}` {t_lean} vs Capstone `{cins[0].mnemonic} {cins[0].op_str}` {t_cs}"
+                    )
+            compared += 1
+        elif lm.startswith("j") or lm in ("call", "callq"):
+            skipped += 1
         else:
             non_rip.append((raw[:llen], llen, lean_asm, omnem, oops))
+    if compared == 0:
+        raise AssertionError("x86-64 fuzz compared no branch or RIP-relative target")
 
     # Re-assemble 10,000 accepted non-RIP instructions from Kraken's printed AST via clang and compare disassembly!
     sample = non_rip[:10000]
@@ -439,17 +524,22 @@ def run_x64_diff_fuzz(clang: str, llvm_objdump: str, llvm_objcopy: str, so_path:
             )
     cs_note = " + Capstone" if md is not None else ""
     print(
-        f"  PASS [fuzz]  x86_64: {len(cases)} inputs -> {len(accepted)} accepted; verified {len(checked)} against llvm-objdump{cs_note} "
-        f"(0 invalid, 0 len mismatch, {len(sample)} clang round-trips, {rip_count} RIP/branch checks)"
+        f"  PASS [fuzz]  x86_64: {len(cases)} inputs (corpus sha256 {corpus_digest(cases)}) -> {len(accepted)} accepted; "
+        f"verified {len(checked)} against llvm-objdump{cs_note} (0 invalid, 0 len mismatch, {len(sample)} clang round-trips)"
+    )
+    print(
+        f"  PASS [fuzz]  x86_64 targets: {compared} compared against llvm-objdump{cs_note}, "
+        f"{skipped} skipped (indirect branches, no encoded target)"
     )
 
 
-def run_arm_diff_fuzz(clang: str, llvm_objdump: str, llvm_objcopy: str, so_path: Path) -> None:
-    rng = random.Random(0x5EED_A64)
+def arm_corpus(so_path: Path, rng: random.Random) -> list[int]:
+    """Random 32-bit words, then bit flips and random multi-bit flips of every proved instruction.
+    The seeds are sorted, so the corpus depends on `rng` alone."""
     words: list[int] = [rng.getrandbits(32) for _ in range(100000)]
 
     dump = subprocess.run([str(BIN_ARM), "dump-insns", str(so_path)], capture_output=True, text=True, check=True)
-    seeds = list({int(ln.split("\t")[3], 16) for ln in dump.stdout.splitlines()})
+    seeds = sorted({int(ln.split("\t")[3], 16) for ln in dump.stdout.splitlines()})
     for w in seeds:
         for b in range(32):
             words.append(w ^ (1 << b))
@@ -458,7 +548,12 @@ def run_arm_diff_fuzz(clang: str, llvm_objdump: str, llvm_objcopy: str, so_path:
             for _ in range(rng.randint(1, 3)):
                 m ^= 1 << rng.randrange(32)
             words.append(m)
-    words = list(dict.fromkeys(words))
+    return list(dict.fromkeys(words))
+
+
+def run_arm_diff_fuzz(clang: str, llvm_objdump: str, llvm_objcopy: str, so_path: Path) -> None:
+    rng = random.Random(ARM_RNG_SEED)
+    words = arm_corpus(so_path, rng)
 
     pc = 0x100000
     inp = "\n".join(f"{pc:#x} {w:08x}" for w in words) + "\n"
@@ -479,34 +574,42 @@ def run_arm_diff_fuzz(clang: str, llvm_objdump: str, llvm_objcopy: str, so_path:
     forbidden_re = re.compile(r"\b(v[0-9]|q[0-9]|d[0-9]|s[0-9]|h[0-9]|b[0-9]|z[0-9]|p[0-9]|addg|subg|irg|ldg|stg|mrs|msr|svc|hvc|smc)\b")
 
     non_branch: list[tuple[int, str, str, str]] = []
-    branch_count = 0
+    compared = skipped = 0
     for idx, ((w, lean_asm), (_, omnem, oops)) in enumerate(zip(checked, dis)):
         if omnem in ("<unknown>", "<missing>", ".word", ".long", "udf"):
             raise AssertionError(f"AArch64 DecodeArm accepted invalid word {w:08x} as `{lean_asm}`")
         if forbidden_re.search(f"{omnem} {oops}"):
             raise AssertionError(f"AArch64 DecodeArm accepted forbidden instruction `{omnem} {oops}` ({w:08x})")
+        cins = None
         if md is not None:
             cins = list(md.disasm(w.to_bytes(4, "little"), pc))
             if not cins:
                 raise AssertionError(f"AArch64 Capstone rejected word {w:08x} that DecodeArm accepted as `{lean_asm}`")
-        lm = lean_asm.split()[0].lower()
-        if lm in ("b", "bl", "adr", "adrp", "cbz", "cbnz", "tbz", "tbnz") or lm.startswith("b."):
-            branch_count += 1
-            # Independently verify resolved target address (adjusted for slot offset 4*idx vs pc)
-            if md is not None:
-                cins = list(md.disasm(w.to_bytes(4, "little"), pc))[0]
-                # Extract immediate target from Kraken's printed asm (last `#<int>`)
-                m_lean = re.search(r"#(-?\d+)$", lean_asm)
-                m_cs = re.search(r"#0x([0-9a-fA-F]+)$", cins.op_str)
-                if m_lean and m_cs:
-                    t_lean = int(m_lean.group(1)) & 0xFFFFFFFFFFFFFFFF
-                    t_cs = int(m_cs.group(1), 16) & 0xFFFFFFFFFFFFFFFF
-                    if t_lean != t_cs:
-                        raise AssertionError(
-                            f"AArch64 branch target mismatch on {w:08x}: Lean=`{lean_asm}` ({t_lean:#x}) vs Capstone=`{cins.mnemonic} {cins.op_str}` ({t_cs:#x})"
-                        )
+        lm, _, lops = lean_asm.partition(" ")
+        lm = lm.lower()
+        # Kraken decodes every word at `pc`; llvm-objdump disassembles slot `idx` at `4 * idx`.
+        t_lean = arm_target(lm, lops.strip(), pc)
+        t_ref = arm_target(omnem, oops, 4 * idx)
+        if (lm in ARM_DIRECT or lm.startswith("b.")) and t_lean is None:
+            raise AssertionError(f"AArch64 target of {w:08x} not found in Lean `{lean_asm}`")
+        if t_lean != t_ref:
+            raise AssertionError(
+                f"AArch64 target mismatch on {w:08x}: Lean `{lean_asm}` {t_lean} vs llvm-objdump `{omnem} {oops}` {t_ref}"
+            )
+        if t_lean is not None:
+            if cins is not None:
+                t_cs = arm_target(cins[0].mnemonic, cins[0].op_str, pc)
+                if t_cs != t_lean:
+                    raise AssertionError(
+                        f"AArch64 target mismatch on {w:08x}: Lean `{lean_asm}` {t_lean} vs Capstone `{cins[0].mnemonic} {cins[0].op_str}` {t_cs}"
+                    )
+            compared += 1
         else:
+            if lm in ("br", "blr", "ret"):
+                skipped += 1
             non_branch.append((w, lean_asm, omnem, oops))
+    if compared == 0:
+        raise AssertionError("AArch64 fuzz compared no branch or PC-relative target")
 
     # Re-assemble 10,000 accepted non-branch instructions from Kraken's printed AST via clang!
     sample = non_branch[:10000]
@@ -533,26 +636,38 @@ def run_arm_diff_fuzz(clang: str, llvm_objdump: str, llvm_objcopy: str, so_path:
                 )
     cs_note = " + Capstone" if md is not None else ""
     print(
-        f"  PASS [fuzz]  aarch64: {len(words)} words -> {len(accepted)} accepted; verified {len(checked)} against llvm-objdump{cs_note} "
-        f"(0 invalid, {len(sample)} clang round-trips, {branch_count} branch/PC-rel checks)"
+        f"  PASS [fuzz]  aarch64: {len(words)} words (corpus sha256 {corpus_digest([f'{w:08x}' for w in words])}) -> {len(accepted)} accepted; "
+        f"verified {len(checked)} against llvm-objdump{cs_note} (0 invalid, {len(sample)} clang round-trips)"
+    )
+    print(
+        f"  PASS [fuzz]  aarch64 targets: {compared} compared against llvm-objdump{cs_note}, "
+        f"{skipped} skipped (register-indirect branches, no encoded target)"
     )
 
 
 def main() -> int:
+    ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    ap.add_argument("--corpus-digest", action="store_true", help="print the SHA-256 of each fuzz corpus and exit")
+    args = ap.parse_args()
     if not BIN_X64.is_file() or not BIN_ARM.is_file():
         raise SystemExit(f"error: build `fuzz-decoder-x64` and `fuzz-decoder-arm` first in {ROOT}")
     clang = find_tool(["clang"])
     lld = find_lld()
     llvm_objdump = find_tool(["llvm-objdump"])
     llvm_objcopy = find_tool(["llvm-objcopy"])
-    print(
-        f"Running independent decoder differential fuzzing & 6,201-instruction sweep "
-        f"(llvm-objdump={llvm_objdump}, capstone={'yes' if capstone else 'no'})"
-    )
     with tempfile.TemporaryDirectory() as td:
         d = Path(td)
         x64_so = build_shared(clang, lld, "x86_64", d)
         arm_so = build_shared(clang, lld, "aarch64", d)
+        if args.corpus_digest:
+            print(f"x86_64 corpus sha256 {corpus_digest(x64_corpus(x64_so, random.Random(X64_RNG_SEED)))}")
+            arm_words = arm_corpus(arm_so, random.Random(ARM_RNG_SEED))
+            print(f"aarch64 corpus sha256 {corpus_digest([f'{w:08x}' for w in arm_words])}")
+            return 0
+        print(
+            f"Running independent decoder differential fuzzing & 6,201-instruction sweep "
+            f"(llvm-objdump={llvm_objdump}, capstone={'yes' if capstone else 'no'})"
+        )
         run_sweep_check("x86_64", BIN_X64, x64_so, llvm_objdump)
         run_sweep_check("aarch64", BIN_ARM, arm_so, llvm_objdump)
         run_x64_diff_fuzz(clang, llvm_objdump, llvm_objcopy, x64_so)
