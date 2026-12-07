@@ -6,6 +6,8 @@ pub const STATE_LANES: usize = 25;
 /// The sponge rate in bytes.
 const RATE: usize = 136;
 pub const ROUNDS: usize = 24;
+// `keccak_f` runs the rounds in pairs.
+const _: () = assert!(ROUNDS.is_multiple_of(2));
 
 pub const KECCAK_RC: [u64; ROUNDS] = [
     0x0000000000000001,
@@ -46,24 +48,53 @@ pub const KECCAK_PI: [usize; STATE_LANES] = {
     }
     pi
 };
+
+/// The lane pi sends to lane `i`.
+const PI_SOURCE: [usize; STATE_LANES] = {
+    let mut source = [0; STATE_LANES];
+    let mut i = 0;
+    while i < STATE_LANES {
+        source[KECCAK_PI[i]] = i;
+        i += 1;
+    }
+    source
+};
+
+/// Output row `y`'s lanes before chi: the lanes pi sends there, after theta, each rotated by its rho.
+#[inline(always)]
+fn pi_row(a: &[u64; STATE_LANES], d: &[u64; 5], y: usize) -> [u64; 5] {
+    std::array::from_fn(|x| {
+        let lane = PI_SOURCE[5 * y + x];
+        (a[lane] ^ d[lane % 5]).rotate_left(KECCAK_RHO[lane])
+    })
+}
+
+/// One round from `a` into `out`, a row at a time: each output row is formed from the lanes pi sends there and passed
+/// through chi, and `c`, the column parities of `a` on entry, becomes those of `out`.
+#[inline(always)]
+fn round(a: &[u64; STATE_LANES], out: &mut [u64; STATE_LANES], c: &mut [u64; 5], rc: u64) {
+    let d: [u64; 5] = std::array::from_fn(|x| c[(x + 4) % 5] ^ c[(x + 1) % 5].rotate_left(1));
+    for y in 0..5 {
+        let b = pi_row(a, &d, y);
+        let mut row: [u64; 5] = std::array::from_fn(|x| b[x] ^ (!b[(x + 1) % 5] & b[(x + 2) % 5]));
+        if y == 0 {
+            row[0] ^= rc;
+        }
+        for x in 0..5 {
+            out[5 * y + x] = row[x];
+            c[x] = if y == 0 { row[x] } else { c[x] ^ row[x] };
+        }
+    }
+}
+
+/// The Keccak-f[1600] permutation, a row at a time into a second state and back: LLVM vectorizes a round formed whole
+/// into cross-lane shuffles that lose to scalar code on `znver4` and `znver5`.
 pub fn keccak_f(a: &mut [u64; STATE_LANES]) {
-    for rc in KECCAK_RC {
-        // Row by row, so every index is a constant: an index computed per lane vectorizes to gathers.
-        let c: [u64; 5] = std::array::from_fn(|x| a[x] ^ a[x + 5] ^ a[x + 10] ^ a[x + 15] ^ a[x + 20]);
-        let d: [u64; 5] = std::array::from_fn(|x| c[(x + 4) % 5] ^ c[(x + 1) % 5].rotate_left(1));
-        for row in a.as_chunks_mut::<5>().0 {
-            for (lane, d) in row.iter_mut().zip(d) {
-                *lane ^= d;
-            }
-        }
-        let mut b = [0u64; STATE_LANES];
-        for i in 0..STATE_LANES {
-            b[KECCAK_PI[i]] = a[i].rotate_left(KECCAK_RHO[i]);
-        }
-        for (row, b) in a.as_chunks_mut::<5>().0.iter_mut().zip(b.as_chunks::<5>().0) {
-            *row = std::array::from_fn(|x| b[x] ^ (!b[(x + 1) % 5] & b[(x + 2) % 5]));
-        }
-        a[0] ^= rc;
+    let mut c: [u64; 5] = std::array::from_fn(|x| a[x] ^ a[x + 5] ^ a[x + 10] ^ a[x + 15] ^ a[x + 20]);
+    let mut e = *a;
+    for &[rc0, rc1] in KECCAK_RC.as_chunks::<2>().0 {
+        round(a, &mut e, &mut c, rc0);
+        round(&e, a, &mut c, rc1);
     }
 }
 
