@@ -1,33 +1,39 @@
 #!/usr/bin/env python3
 """Replay every module of a built Lake project through Lean's kernel.
 
-  python3 -I tools/kernel-replay.py PROJECT_DIR [--exes] [--workspace DIR] [--jobs N] [--run-size N]
+  python3 -I tools/kernel-replay.py PROJECT_DIR... [--exes] [--workspace DIR] [--jobs N] [--run-size N]
                                     [--run-seconds S] [--mem-cap GB] [--trace]
 
 The modules are the import closure of what the project builds, read from its `lakefile.toml` as
 TOML, as Lake reads it: each `lean_lib`'s globs (its roots by default, and its name by default), a
-glob `M.+` the modules below `M` among the source files under its `srcDir` and `M.*` those and `M`,
+glob `M.+` the modules below `M` among the source files under its `srcDir` (within the package's) and
+`M.*` those and `M`,
 every default target that names a module rather than a library, and with `--exes` each
 `lean_exe`'s root (only where the executables are built). Of the closure, the modules checked are
 those whose `.olean` lies in the `.lake/build/lib/lean` of the project or of one of its path
-dependencies (`[[require]]` with `path`, recursively), as this workspace built them; the others, the
-toolchain's and the git packages', are trusted.
+dependencies (`[[require]]` with `path`, recursively), as this workspace built them; the others must lie
+in the toolchain's library or the workspace's `.lake/packages`, which are trusted. A module elsewhere, and
+a search path entry elsewhere (a symbolic link, a project's own `leanLibDir`), fails the replay.
 
 Each run of the CI replays what its own build produced, path dependencies included: a module can
 elaborate differently from one job to the next, so another job's replay of it proves nothing here.
 
-`KernelReplay.lean` orders the modules, each with its depth, deeper than every module it reaches;
-the modules of each depth, which never reach one another, are cut into runs of at most `--run-size`
+`KernelReplay.lean` orders the modules, each with its depth, deeper than every module it reaches, and its
+view, which of its imports its build saw in full; the modules of each depth and view, which never reach
+one another and see the same parts of what they import, are cut into runs of at most `--run-size`
 (default 32) and `--run-seconds` of the modules' CPU time in the last build (`lake-build.py`'s records;
 default: the total over 8 runs per job, at least 60 s, as each run imports its dependencies once), and
 `--jobs` processes (default: the cores, at most one per 6 GB of memory) each replay one run at a time,
-the longest first, each stopped past `--mem-cap` (default: half the memory; Linux, `/proc`): every
-constant of the run's modules is sent to the kernel over what the run imports, as each module's build
-saw it. A run that fails is replayed again one module at a time, each over exactly its own imports, and
-a module that fails alone fails the replay. Every module passing means every constant of every module
-passed the kernel (`KernelReplay.lean` says why). It fails if a module's `.olean` is missing, so build
-the project first. `--workspace` reads the search path from another Lake workspace that built the
-project (`check-all.sh`'s build from lean_vm).
+the longest first, a run of several modules stopped past `--mem-cap` of anonymous memory (default: half
+the memory; Linux, `/proc`). A run that fails is replayed again one module at a time, each over exactly
+its own imports, and a module that fails alone fails the replay. Every module passing means every
+constant of every module passed the kernel (`KernelReplay.lean` says why), but the `unsafe` and
+`partial` ones, which it does not check and no safe constant can use; the summary counts them. It fails
+if a module's `.olean` is missing, so build the project first.
+
+Several projects in one call share one order, so a module two of them reach is replayed once: what
+`check-all.sh` does when all of them are built in one workspace, read with `--workspace` (lean_vm's).
+`--exes` adds the first project's executables.
 
 This catches what the build, `#print axioms`, `axiom-footprint.sh` and `escape-scan.py` all pass: a
 constant added without kernel checking, such as with `debug.skipKernelTC` set at run time.
@@ -64,7 +70,8 @@ def roots(project: str, config: dict, exes: bool) -> list[str]:
     out: list[str] = []
     libs = config.get("lean_lib", [])
     for lib in libs:
-        src = os.path.join(project, lib.get("srcDir", "."))
+        # As in Lake: a library's `srcDir` is relative to its package's.
+        src = os.path.join(project, config.get("srcDir", "."), lib.get("srcDir", "."))
         # As in Lake: a library builds its globs, which are its roots unless given.
         for glob in lib.get("globs", lib.get("roots", [lib["name"]])):
             if glob.endswith(".+") or glob.endswith(".*"):
@@ -116,10 +123,11 @@ def mem_gb() -> float:
 
 
 def rss(pid: int) -> int:
-    """A process's resident memory in bytes, 0 once it is gone."""
+    """A process's resident anonymous memory in bytes (the `.olean`s it maps are shared files), 0 once it is gone."""
     try:
         with open(f"/proc/{pid}/statm") as f:
-            return int(f.read().split()[1]) * os.sysconf("SC_PAGE_SIZE")
+            fields = f.read().split()
+            return (int(fields[1]) - int(fields[2])) * os.sysconf("SC_PAGE_SIZE")
     except (OSError, ValueError, IndexError):
         return 0
 
@@ -130,7 +138,7 @@ def default_jobs() -> int:
 
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("project")
+    ap.add_argument("projects", nargs="+")
     ap.add_argument("--exes", action="store_true")
     ap.add_argument("--workspace")
     ap.add_argument("--jobs", type=int, default=default_jobs())
@@ -138,23 +146,25 @@ def main() -> int:
     ap.add_argument("--run-seconds", type=float, help="default: the build total over 8 runs per job, at least 60")
     ap.add_argument("--mem-cap", type=float, default=mem_gb() / 2, help="GB a run may use (default: half the memory)")
     ap.add_argument("--trace", action="store_true")
-    a = ap.parse_args()
-    project = os.path.abspath(a.project)
-    # The project and its path dependencies, recursively: each built in this workspace, so each replayed here.
+    a = ap.parse_intermixed_args()
+    named = [os.path.realpath(p) for p in a.projects]
+    project = named[0]
+    # The project and its path dependencies, recursively, and the workspace's: each built in this workspace, so each
+    # module of the closure under one of their builds is replayed here.
     projects: dict[str, dict] = {}
-    todo = [project]
+    todo = named + ([os.path.realpath(a.workspace)] if a.workspace else [])
     while todo:
         p = todo.pop()
         if p in projects:
             continue
         with open(os.path.join(p, "lakefile.toml"), "rb") as f:
             projects[p] = tomllib.load(f)
-        if "buildDir" in projects[p]:
-            print(f"error: {p}: a project with its own buildDir is not supported", file=sys.stderr)
+        if {"buildDir", "leanLibDir"} & projects[p].keys():
+            print(f"error: {p}: a project with its own buildDir or leanLibDir is not supported", file=sys.stderr)
             return 2
         todo += [os.path.realpath(os.path.join(p, r["path"])) for r in projects[p].get("require", []) if "path" in r]
-    name = projects[project]["name"]
-    modules = roots(project, projects[project], a.exes)
+    name = "+".join(projects[p]["name"] for p in named)
+    modules = list(dict.fromkeys(m for p in named for m in roots(p, projects[p], a.exes and p == project)))
     if not modules:
         print(f"error: {name}: no module to replay", file=sys.stderr)
         return 2
@@ -163,29 +173,48 @@ def main() -> int:
                           capture_output=True, text=True).stdout.strip()
     env = {k: v for k, v in os.environ.items() if k != "LEAN_PATH"}
 
-    def lean(*args: str) -> subprocess.CompletedProcess:
+    def lean(*args: str, cap: float = float("inf")) -> subprocess.CompletedProcess:
         # Watched: a run over its memory cap is stopped and fails, before the machine's OOM killer stops them all.
         with tempfile.TemporaryFile("w+") as out, tempfile.TemporaryFile("w+") as err:
             proc = subprocess.Popen(["lean", "--run", CHECKER, path, *args], cwd=project, env=env, stdout=out,
                                     stderr=err, text=True)
             over = False
-            while proc.poll() is None:
-                if rss(proc.pid) > a.mem_cap * 2**30:
-                    proc.kill()
-                    over = True
-                time.sleep(1)
+            while True:
+                try:
+                    proc.wait(timeout=0.5)
+                    break
+                except subprocess.TimeoutExpired:
+                    if rss(proc.pid) > cap * 2**30:
+                        proc.kill()
+                        over = True
             out.seek(0)
             err.seek(0)
-            stderr = err.read() + (f"error: {name}: stopped past {a.mem_cap:.0f} GB (--mem-cap)\n" if over else "")
+            stderr = err.read() + (f"error: {name}: stopped past {cap:.0f} GB (--mem-cap)\n" if over else "")
             return subprocess.CompletedProcess(proc.args, proc.returncode, out.read(), stderr)
 
     start = time.monotonic()
-    ordered = lean("order", ":".join(os.path.join(p, ".lake", "build", "lib", "lean") for p in projects), *modules)
+    # The project's builds, and what is trusted: the toolchain's library and the search path's entries in the
+    # workspace's packages. Any other entry is a path the project's modules could resolve to unchecked.
+    builds = [os.path.realpath(os.path.join(p, ".lake", "build", "lib", "lean")) for p in projects]
+    packages = os.path.realpath(os.path.join(a.workspace or project, ".lake", "packages"))
+    libdir = subprocess.run(["lean", "--print-libdir"], cwd=project, env=env, check=True, capture_output=True,
+                            text=True).stdout.strip()
+    trusted = [libdir]
+    for entry in filter(None, path.split(":")):
+        real = os.path.realpath(entry)
+        if real in builds or real == os.path.realpath(libdir):
+            continue
+        if not real.startswith(packages + os.sep):
+            print(f"error: {name}: the search path's {entry} is neither a project's build nor a package's",
+                  file=sys.stderr)
+            return 1
+        trusted.append(real)
+    ordered = lean("order", ":".join(builds), ":".join(trusted), *modules)
     if ordered.returncode != 0:
         sys.stderr.write(ordered.stdout + ordered.stderr)
         print(f"error: {name}: cannot read the modules' imports (is the project built?)", file=sys.stderr)
         return 1
-    depths = [(int(d), m) for d, m in (line.split() for line in ordered.stdout.splitlines())]
+    depths = [((int(d), v), m) for d, v, m in (line.split() for line in ordered.stdout.splitlines())]
     order = [m for _, m in depths]
     if not order:
         print(f"error: {name}: no module of the closure is in the project's build", file=sys.stderr)
@@ -193,7 +222,7 @@ def main() -> int:
     seconds = build_seconds(list(projects))
     target = a.run_seconds or max(sum(seconds.get(m, 2.0) for m in order) / (8 * a.jobs), 60.0)
     # Runs of one depth: no module of a run reaches another, so each is checked over what its build saw.
-    levels: dict[int, list[str]] = {}
+    levels: dict[tuple[int, str], list[str]] = {}
     for d, m in depths:
         levels.setdefault(d, []).append(m)
     runs = [run for d in sorted(levels) for run in cut(levels[d], seconds, a.run_size, target)]
@@ -201,10 +230,11 @@ def main() -> int:
     runs.sort(key=lambda run: -sum(seconds.get(m, 2.0) for m in run))
     trace = ["--trace"] if a.trace else []
     failed: list[str] = []
-    constants = 0
+    counts = [0, 0]
 
     def replay(run: list[str]) -> tuple[list[str], subprocess.CompletedProcess]:
-        return run, lean("replay", *trace, name, *run)
+        # A single module runs uncapped: alone, it is what its build was.
+        return run, lean("replay", *trace, name, *run, cap=a.mem_cap if len(run) > 1 else float("inf"))
 
     with concurrent.futures.ThreadPoolExecutor(a.jobs) as pool:
         pending = {pool.submit(replay, run) for run in runs}
@@ -212,9 +242,10 @@ def main() -> int:
             done, pending = concurrent.futures.wait(pending, return_when=concurrent.futures.FIRST_COMPLETED)
             for future in done:
                 run, r = future.result()
-                sys.stdout.write("".join(l + "\n" for l in r.stdout.splitlines() if not l.endswith(" modules")))
+                lines = r.stdout.splitlines()
+                sys.stdout.write("".join(l + "\n" for l in lines if not l.startswith("replayed ")))
                 if r.returncode == 0:
-                    constants += int(r.stdout.splitlines()[-1].split()[0])
+                    counts = [c + int(n) for c, n in zip(counts, lines[-1].split()[1:])]
                 elif len(run) > 1:
                     # A run's environment holds its modules' siblings too, which can clash (two siblings
                     # declaring one name) or be named where Lean's import of a module would not have them:
@@ -229,8 +260,8 @@ def main() -> int:
     if failed:
         print(f"error: {name}: kernel replay failed in {len(failed)} modules: {' '.join(failed)}", file=sys.stderr)
         return 1
-    print(f"{name}: {constants} constants of {len(order)} modules replayed through the kernel, "
-          f"{len(runs)} runs in {time.monotonic() - start:.0f} s")
+    print(f"{name}: {counts[0]} constants of {len(order)} modules replayed through the kernel ({counts[1]} unsafe or "
+          f"partial, which it does not check), {len(runs)} runs in {time.monotonic() - start:.0f} s")
     return 0
 
 

@@ -6,21 +6,23 @@ import Lean
 `tools/kernel-replay.py PROJECT_DIR` runs it on a built project: it names the modules the project
 builds and the project's search path, which it clears while Lean loads this checker. Two modes:
 
-    lean --run KernelReplay.lean SEARCH_PATH order BUILD_DIR[:BUILD_DIR...] MODULE...
+    lean --run KernelReplay.lean SEARCH_PATH order BUILD_DIR[:...] TRUSTED_DIR[:...] MODULE...
     lean --run KernelReplay.lean SEARCH_PATH replay [--trace] PROJECT MODULE...
 
-`order` prints the project's modules, one per line with its depth, each after its imports: the import
-closure of the named modules, each classified by where its `.olean` is (symbolic links resolved), under
-a `BUILD_DIR` or not; a named module outside them fails. A module is deeper than every project module
-it reaches, so modules of one depth never reach one another. `replay` takes such a run: it imports,
-once, every module the run's modules import, as Lean's build of a `module` does (their exported parts,
-the full data of an `import all`), and sends every constant of the run's modules, one module after the
-other, to the kernel (`Kernel.Environment.replay`, as `leanchecker` does) over those imports, never over
-what the run's own `.olean`s store. So a declaration added without kernel checking, such as with
-`debug.skipKernelTC`, fails here even when the build, `#print axioms` and a source scan pass it. Each
-module is checked over what its build saw: no module of the run imports another, so none sees a
-sibling's full bodies where its build saw an exported part, over which the kernel can take another,
-far costlier, path to the same verdict.
+`order` prints the project's modules, one per line with its depth and its view, each after its imports:
+the import closure of the named modules, each classified by where its `.olean` is (symbolic links
+resolved), under a `BUILD_DIR` (the project's), under a `TRUSTED_DIR` (the toolchain's and the
+packages'), or neither, which fails. A module is deeper than every project module it reaches, so
+modules of one depth never reach one another. `replay` takes a run of modules of one depth and one view
+(which of their imports their build saw in full): it imports, once, every module the run's modules
+import, as Lean's build of a `module` does (their exported parts, the full data of an `import all`),
+and sends every constant of the run's modules, one module after the other, to the kernel
+(`Kernel.Environment.replay`, as `leanchecker` does) over those imports, never over what the run's own
+`.olean`s store. So a declaration added without kernel checking, such as with `debug.skipKernelTC`,
+fails here even when the build, `#print axioms` and a source scan pass it. Each module is checked over
+the parts of its imports its build saw: no module of the run imports another, and all saw the same
+parts, so none sees a full body where its build saw a statement, over which the kernel can take
+another, far costlier, path to the same verdict.
 
 A run imports the `.olean`s of the project's modules outside it as they are stored, read as Lean's
 import reads them. That is sound when every module is replayed: each stored constant is checked in
@@ -28,9 +30,12 @@ its own module's run, over stored constants checked the same way. What `replay` 
 checked here:
 * `replay` skips a theorem whose twin (same name, type, universes) it already has, and fails on one
   whose twin is an axiom (an exported copy), where an import of both modules keeps either: each such
-  copy is merged as Lean's import merges it, and checked on its own, under another name;
+  copy is merged as Lean's import merges it, and checked on its own, under another name, against the
+  other copy, a checked theorem or the statement of one; a copy whose proof reaches its own name fails;
 * `replay` compares a module's constructors and recursors with those the kernel generates, not its
-  inductive types: each stored inductive type must equal the kernel's;
+  inductive types, and adds the built-in quotient whatever a stored one says: each stored constant it
+  checks must be the environment's after it, and no project module may declare a quotient;
+* `replay` takes an axiom as an assumption: no project module may declare one;
 * the run's environment holds the run's other modules too: every constant a module's constants name
   must be declared in that module or in one it imports, as in Lean's own import of it;
 * a `module`'s importers read its exported part, not the part replayed: each of its constants must be
@@ -40,9 +45,14 @@ checked here:
   its own name, and a `module`'s parts must agree on its kind and imports.
 
 `replay` skips `unsafe` and `partial` constants, such as the compiler's `_unsafe_rec`, and the kernel
-rejects a safe declaration that uses one. Trusted, not replayed: the toolchain and the modules outside
-the `BUILD_DIR`s. Their `.olean`s must be what was fetched or built before any project code ran: code that
-runs during the build can rewrite them, which this check cannot see.
+rejects a safe declaration that uses one; the output counts them. Lean can read a module's data from its
+compiled IR (`.ir`, `.ir.sig`), reached only by `meta import`s: a project module's IR must declare no
+constant and agree with its `.olean` on its kind and imports.
+
+Trusted, not replayed: the modules under the `TRUSTED_DIR`s. Their `.olean`s must be what was fetched or
+built before any project code ran, and this checker the reviewed one: code that runs during the build can
+rewrite either, which this check cannot see, so a run of it in the job that built the change trusts the
+change's build-time code.
 -/
 
 open Lean
@@ -70,6 +80,18 @@ def readParts (module : Name) : IO (ModuleData × CompactedRegion) := do
     throw <| IO.userError s!"object file '{file}' of module {module} does not exist"
   let some main := (← readModuleDataParts #[file]).back?
     | throw <| IO.userError s!"module {module} has no data"
+  -- Lean can take a module's data from its compiled IR (`ImportedModule.mainModule?`, for a module reached only by
+  -- `meta import`s), constants and imports included: Lean writes no constant there and the `.olean`'s imports, and
+  -- anything else is refused.
+  let irSig := file.withExtension "ir.sig"
+  if ← irSig.pathExists then
+    let ir ← readModuleDataParts #[irSig, file.withExtension "ir"]
+    for (d, _) in ir do
+      unless d.constNames.isEmpty && d.constants.isEmpty do
+        throw <| IO.userError s!"module {module}'s compiled IR declares constants"
+    let some (code, _) := ir.back? | throw <| IO.userError s!"module {module} has no IR data"
+    unless code.isModule == main.1.isModule && code.imports == main.1.imports do
+      throw <| IO.userError s!"module {module}'s compiled IR disagrees with its `.olean` on its kind or its imports"
   if !main.1.isModule then
     wellFormed module main.1
     return main
@@ -87,29 +109,47 @@ def isOwn (dirs : Array String) (module : Name) : IO Bool := do
   let path := (← IO.FS.realPath (← findOLean module)).toString
   return dirs.any (path.startsWith <| · ++ "/")
 
+/-- The view a `module`'s build had of its imports: a `module` is elaborated over its imports' exported parts, those
+it imports with `import all` excepted, a file outside the module system over everything. Modules of one view see
+the same parts of what they import, so a run of them is checked over what each one's build saw. -/
+def view (data : ModuleData) : String :=
+  if !data.isModule then "all" else
+    "module:" ++ ",".intercalate
+      ((data.imports.filter (·.importAll)).map (·.module.toString) |>.qsort (· < ·)).toList
+
 /-- Walk `module`'s imports depth first, pushing each project module after its imports with its depth: one more than
-its imports' deepest, so a module is deeper than every project module it reaches. -/
-partial def walk (dirs : Array String) (module : Name) :
-    StateT (Std.HashMap Name Nat × Array (Nat × Name)) IO Nat := do
+its imports' deepest, so a module is deeper than every project module it reaches. A module is the project's if its
+`.olean` lies under `dirs`, trusted if under `trusted`, and fails otherwise: a project module whose `.olean` resolves
+elsewhere (a symbolic link, a library directory of its own) would otherwise be taken as trusted and never checked. -/
+partial def walk (dirs trusted : Array String) (module : Name) :
+    StateT (Std.HashMap Name Nat × Array (Nat × String × Name)) IO Nat := do
   if let some d := (← get).1[module]? then return d
   if !(← isOwn dirs module) then
+    unless ← isOwn trusted module do
+      throw <| IO.userError
+        s!"{module} resolves to {← IO.FS.realPath (← findOLean module)}, in neither the project's builds nor a trusted directory"
     modify fun (depth, order) => (depth.insert module 0, order)
     return 0
   let (data, _) ← readParts module
   let mut d := 1
-  for i in data.imports do d := max d ((← walk dirs i.module) + 1)
-  modify fun (depth, order) => (depth.insert module d, order.push (d, module))
+  for i in data.imports do d := max d ((← walk dirs trusted i.module) + 1)
+  modify fun (depth, order) => (depth.insert module d, order.push (d, view data, module))
   return d
 
-def order (buildDirs : String) (roots : List String) : IO UInt32 := do
-  let dirs ← (buildDirs.splitOn ":").toArray.mapM fun d => return (← IO.FS.realPath ⟨d⟩).toString
+def order (buildDirs trustedDirs : String) (roots : List String) : IO UInt32 := do
+  -- An entry that does not exist (a package with nothing built) holds no module.
+  let real (ds : String) := do
+    let ds ← (ds.splitOn ":").toArray.filter (· != "") |>.filterM fun d => System.FilePath.pathExists ⟨d⟩
+    ds.mapM fun d => return (← IO.FS.realPath ⟨d⟩).toString
+  let dirs ← real buildDirs
+  let trusted ← real trustedDirs
   -- A module the project builds that resolves elsewhere on the search path would be taken as trusted.
   for m in roots do
     unless ← isOwn dirs m.toName do
       IO.eprintln s!"error: {m}, which the project builds, resolves to {← findOLean m.toName}, outside its build"
       return 1
-  let (_, _, own) ← (roots.forM fun m => discard <| walk dirs m.toName).run ({}, #[])
-  for (d, m) in own do IO.println s!"{d} {m}"
+  let (_, _, own) ← (roots.forM fun m => discard <| walk dirs trusted m.toName).run ({}, #[])
+  for (d, v, m) in own do IO.println s!"{d} {v} {m}"
   return 0
 
 /-- The modules `module` imports, directly or not. -/
@@ -133,7 +173,10 @@ def replay (trace : Bool) (project : String) (modules : List String) : IO UInt32
     let (data, _) ← readParts m
     datas := datas.push (m, data)
     for i in data.imports do
-      unless inRun.contains i.module do
+      if inRun.contains i.module then
+        IO.eprintln s!"error: {project}: {m} imports {i.module}, of the same run: a run's modules must not reach one another"
+        return 1
+      else
         match imports.findIdx? (·.module == i.module) with
         | some k => imports := imports.modify k fun j =>
             { j with importAll := j.importAll || i.importAll, isExported := j.isExported || i.isExported }
@@ -141,6 +184,9 @@ def replay (trace : Bool) (project : String) (modules : List String) : IO UInt32
   -- As Lean elaborates a `module`: over its imports' exported parts (`processHeaderCore`), where a definition
   -- whose body is not exposed is opaque, unless imported with `import all`. Over its full imports the kernel can
   -- unfold what the build never could, and take another, possibly far costlier, path to the same verdict.
+  if let some (m, _) := datas.find? fun (_, d) => view d != view datas[0]!.2 then
+    IO.eprintln s!"error: {project}: {m}'s build saw its imports otherwise than {datas[0]!.1}'s: a run's modules must share one view"
+    return 1
   let level := if datas.all (·.2.isModule) then OLeanLevel.exported else .private
   let base ← importModules imports {} (loadExts := false) (level := level)
   if let some m := base.header.moduleNames.find? inRun.contains then
@@ -168,6 +214,11 @@ def replay (trace : Bool) (project : String) (modules : List String) : IO UInt32
         unless (declaredBy[u]?.getD #[]).any (fun o => o == module || closure.contains o) do
           IO.eprintln s!"error: {project}: {module}: '{ci.name}' names '{u}', which no module it imports declares"
           return 1
+    -- No project module declares an axiom (`escape-scan.py`) or a quotient (`Init.Prelude` alone does): `replay`
+    -- takes an axiom as an assumption, and adds the built-in quotient whatever a stored one says.
+    if let some ci := data.constants.find? fun ci => ci matches .axiomInfo _ | .quotInfo _ then
+      IO.eprintln s!"error: {project}: {module} declares '{ci.name}', an axiom or a quotient"
+      return 1
     let mut consts : Std.HashMap Name ConstantInfo := {}
     for name in data.constNames, ci in data.constants do
       consts := consts.insert name ci
@@ -178,15 +229,32 @@ def replay (trace : Bool) (project : String) (modules : List String) : IO UInt32
     for ci in data.constants do
       if let .thmInfo t := ci then
         if let some c := env.find? t.name then
+          -- As `subsumesInfo`. The copy in the environment is a checked theorem, or the statement of one (a module's
+          -- exported part, tied to its checked constants below): a twin's statement is proved, whatever its value.
           let same := c.toConstantVal == t.toConstantVal && match c with
             | .thmInfo u => u.all == t.all
-            | .axiomInfo a => !a.isUnsafe
+            | .axiomInfo a => !a.isUnsafe && t.all == [a.name]
             | _ => false
           unless same do
             IO.eprintln s!"error: {project}: {module}: the theorem '{t.name}' clashes with a constant of another statement"
             return 1
           twins := twins.push t
           consts := consts.erase t.name
+    -- A twin is checked against the other copy, so one whose proof reaches its own name, through the module's
+    -- constants, would prove its statement from that statement: no honest proof does, and it fails.
+    let own : Std.HashMap Name ConstantInfo := data.constants.foldl (fun m c => m.insert c.name c) {}
+    for t in twins do
+      let mut seen : NameSet := {}
+      let mut todo := t.value.getUsedConstants
+      while todo.size > 0 do
+        let n := todo.back!
+        todo := todo.pop
+        if n == t.name then
+          IO.eprintln s!"error: {project}: {module}: the theorem '{t.name}', a copy of another module's, depends on itself"
+          return 1
+        unless seen.contains n do
+          seen := seen.insert n
+          if let some c := own[n]? then todo := todo ++ c.getUsedConstantsAsSet.toArray
     try
       env ← env.replay consts
       for t in twins do
@@ -196,14 +264,13 @@ def replay (trace : Bool) (project : String) (modules : List String) : IO UInt32
     catch e =>
       IO.eprintln s!"error: {project}: {module}: {e}"
       return 1
+    -- Every stored constant `replay` checked is the one in the environment: an inductive type the kernel generated
+    -- from its constructors included, which `replay` does not compare.
+    let twinNames : NameSet := twins.foldl (·.insert ·.name) {}
     for ci in data.constants do
-      if let .inductInfo stored := ci then
-        let same := match env.find? ci.name with
-          | some (.inductInfo checked) => checked == stored
-          | _ => false
-        unless same do
-          IO.eprintln s!"error: {project}: {module}: the inductive type '{ci.name}' is not the one the kernel generates"
-          return 1
+      unless ci.isUnsafe || ci.isPartial || twinNames.contains ci.name || env.find? ci.name == some ci do
+        IO.eprintln s!"error: {project}: {module}: '{ci.name}' is not the constant the kernel checked"
+        return 1
     -- What a `module`'s importers read is its exported part, which the replay above did not read: each of its
     -- constants must be the checked one, or that one's statement as an axiom (a body not exposed), and nothing
     -- else, so that every run importing it builds on what was checked here.
@@ -213,8 +280,6 @@ def replay (trace : Bool) (project : String) (modules : List String) : IO UInt32
       let stored : Std.HashMap Name ConstantInfo :=
         data.constants.foldl (fun m c => m.insert c.name c) {}
       for e in exported.constants do
-        -- `replay` skips an `unsafe` or `partial` constant: the exported one must be the stored one, which a
-        -- safe constant cannot use.
         -- Against the module's own stored constant, each of which was checked above (replayed, or as a twin).
         -- An `unsafe` or `partial` one, which `replay` skips, only has to stay so: no safe constant can use it.
         let ok := if e.isUnsafe || e.isPartial then (stored[e.name]?).any (fun c => c.isUnsafe || c.isPartial) else
@@ -228,7 +293,9 @@ def replay (trace : Bool) (project : String) (modules : List String) : IO UInt32
           return 1
     if trace then
       IO.println s!"{module}: {consts.size} constants, {(← IO.monoMsNow) - start} ms"
-  IO.println s!"{datas.foldl (· + ·.2.constants.size) 0} constants of {datas.size} modules"
+  -- The constants inspected, and of them those `replay` does not send to the kernel (`unsafe`, `partial`).
+  let all := datas.flatMap (·.2.constants)
+  IO.println s!"replayed {all.size} {(all.filter fun c => c.isUnsafe || c.isPartial).size}"
   return 0
 
 def main (args : List String) : IO UInt32 := do
@@ -236,7 +303,7 @@ def main (args : List String) : IO UInt32 := do
   let builtinPath ← getBuiltinSearchPath (← findSysroot)
   searchPathRef.set (System.SearchPath.parse projectPath ++ builtinPath)
   match mode, rest with
-  | "order", buildDirs :: root :: roots => order buildDirs (root :: roots)
+  | "order", buildDirs :: trustedDirs :: root :: roots => order buildDirs trustedDirs (root :: roots)
   -- On a dedicated thread, as `leanchecker` does: the main thread's stack is too small for some replays.
   | "replay", "--trace" :: project :: m :: ms => onThread (replay true project (m :: ms))
   | "replay", project :: m :: ms => onThread (replay false project (m :: ms))
@@ -245,5 +312,5 @@ where
   onThread (act : IO UInt32) : IO UInt32 := do
     IO.ofExcept (← IO.wait (← IO.asTask act (prio := .dedicated)))
   usage := do
-    IO.eprintln "usage: KernelReplay.lean SEARCH_PATH (order BUILD_DIR[:BUILD_DIR...] MODULE... | replay [--trace] PROJECT MODULE...)"
+    IO.eprintln "usage: KernelReplay.lean SEARCH_PATH (order BUILD_DIR[:...] TRUSTED_DIR[:...] MODULE... | replay [--trace] PROJECT MODULE...)"
     return 2

@@ -124,16 +124,6 @@ jobs:
         with:
           lake-package-directory: formal/common
           use-github-cache: false
-      - name: Save the Lake build
-        if: github.ref == 'refs/heads/main' && steps.lake-cache.outputs.cache-hit != 'true'
-        uses: actions/cache/save@v4
-        with:
-          path: |
-            formal/common/.lake
-            !formal/common/.lake/packages/mathlib/.lake
-            formal/Statement/.lake/build
-            formal/fast_fields/.lake/build
-          key: ${{ steps.lake-cache.outputs.cache-primary-key }}
       - name: Test the axiom footprint checker
         run: bash formal/tools/test-axiom-footprint.sh
       - name: Forbid deprecated API
@@ -159,6 +149,16 @@ jobs:
         working-directory: formal/common
         run: python3 -I ../tools/kernel-replay.py .
 
+      - name: Save the Lake build
+        if: github.ref == 'refs/heads/main' && steps.lake-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            formal/common/.lake
+            !formal/common/.lake/packages/mathlib/.lake
+            formal/Statement/.lake/build
+            formal/fast_fields/.lake/build
+          key: ${{ steps.lake-cache.outputs.cache-primary-key }}
   lean-xmss-formalization:
     runs-on: ubuntu-latest
     steps:
@@ -191,17 +191,6 @@ jobs:
         with:
           lake-package-directory: formal/lean_xmss
           use-github-cache: false
-      - name: Save the Lake build
-        if: github.ref == 'refs/heads/main' && steps.lake-cache.outputs.cache-hit != 'true'
-        uses: actions/cache/save@v4
-        with:
-          path: |
-            formal/lean_xmss/.lake
-            !formal/lean_xmss/.lake/packages/mathlib/.lake
-            formal/common/.lake/build
-            formal/Statement/.lake/build
-            formal/fast_fields/.lake/build
-          key: ${{ steps.lake-cache.outputs.cache-primary-key }}
       # Lake replays a cached module's warnings, so a second build lists every one.
       - name: Forbid deprecated API
         working-directory: formal/lean_xmss
@@ -222,6 +211,17 @@ jobs:
       - name: Replay the kernel
         working-directory: formal/lean_xmss
         run: python3 -I ../tools/kernel-replay.py .
+      - name: Save the Lake build
+        if: github.ref == 'refs/heads/main' && steps.lake-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            formal/lean_xmss/.lake
+            !formal/lean_xmss/.lake/packages/mathlib/.lake
+            formal/common/.lake/build
+            formal/Statement/.lake/build
+            formal/fast_fields/.lake/build
+          key: ${{ steps.lake-cache.outputs.cache-primary-key }}
       - uses: actions/upload-artifact@v4
         with:
           name: lean-xmss-axioms

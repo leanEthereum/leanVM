@@ -204,11 +204,19 @@ axioms_of() {
 # without kernel checking (`debug.skipKernelTC`) passes the build, the axiom footprint and the escape scan
 # (`tools/kernel-replay.py`). In the foreground, once the project is built: the replay runs its own processes in
 # parallel within the machine's memory, and `firewall-canary.py`, started after it, rewrites modules it reads.
-# Not `capped`: a run maps every `.olean` its modules import.
+# Not `capped`: a run maps every `.olean` its modules import. After `together`, which built every project in lean_vm's
+# workspace, the projects wait for lean_vm's replay (or the end) and share it, so each module is replayed once.
+replays=()
 replay() {
-  step "$1: kernel replay"
-  # shellcheck disable=SC2086 # the project and its options
-  python3 -I tools/kernel-replay.py $1 ${axioms_in:+--workspace "$axioms_in"} || fail "$1: kernel replay"
+  if [ -n "$axioms_in" ] && [ "$1" != "lean_vm --exes" ]; then
+    replays+=("$1")
+    return 0
+  fi
+  # lean_vm first: `--exes` is its executables
+  step "kernel replay: $1 ${replays[*]}"
+  # shellcheck disable=SC2086 # the projects and their options
+  python3 -I tools/kernel-replay.py $1 ${replays[*]} ${axioms_in:+--workspace "$axioms_in"} || fail "kernel replay"
+  replays=()
 }
 
 # The statement: definitions and end statements only, importing Mathlib, VCVio, CompPoly, `fast_fields`
@@ -438,5 +446,6 @@ for p in "${projects[@]}"; do
     *) fail "unknown project $p" ;;
   esac
 done
+[ ${#replays[@]} = 0 ] || replay "lean_vm --exes"
 wait_bg
 step "all checks passed: ${projects[*]}"

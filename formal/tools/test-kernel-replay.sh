@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
-# Tests `kernel-replay.py` end to end on throwaway projects, core Lean only: it passes a clean
-# project, and rejects a constant added without kernel checking wherever the project builds it (the
-# root's closure, a module only a glob reaches, a module only a default target names, a path
-# dependency), behind a checked twin, a decoy `.olean` part, a tampered exported part, a constant listed
-# twice or parts that disagree on their imports, and a project that is not built; with
-# the order cut into one run per module too.
+# Tests `kernel-replay.py` end to end on throwaway projects, core Lean only: it passes a clean project, and
+# rejects a constant added without kernel checking wherever the project builds it (the root's closure, a module
+# only a glob reaches, one under a package `srcDir`, a module only a default target names, a path dependency, a
+# module whose `.olean` resolves outside the builds), behind a checked twin, a decoy `.olean` part, a tampered
+# exported part, a constant listed twice, parts that disagree on their imports or compiled IR, and an axiom or a
+# quotient a module declares, and a project that is not built; with the order cut into one run per module too.
 set -euo pipefail
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 export ELAN_TOOLCHAIN=$(cat "$here/../lean-toolchain")
@@ -85,7 +85,7 @@ done
 expect forged-Root-Base 1 "while replaying declaration 'forgedFalse'" --run-size 1
 
 project unbuilt > /dev/null
-expect unbuilt 1 'no such file|does not exist'
+expect unbuilt 1 'no such file|does not exist|unknown module'
 
 # A forged twin of a checked theorem (same name and statement) in a sibling module: `replay` skips it as a
 # duplicate, and a module importing both siblings gets the forged copy, whose value `decide +kernel` unfolds.
@@ -220,6 +220,132 @@ def main : IO Unit := do
 LEAN
 (cd "$p" && lean --run "$work/drop.lean")
 expect dropped 1 "module B's .*parts disagree on its kind or its imports"
+
+# A package `srcDir`: a library's glob reaches the modules under it, the forged one included.
+p=$(new srcdir)
+mkdir -p "$p/src/Extras"
+printf 'name = "replaytest"\nsrcDir = "src"\ndefaultTargets = ["Root", "Extras"]\n\n[[lean_lib]]\nname = "Root"\n\n[[lean_lib]]\nname = "Extras"\nglobs = ["Extras.+"]\n' > "$p/lakefile.toml"
+printf 'theorem r : 1 = 1 := rfl\n' > "$p/src/Root.lean"
+printf 'import Lean\n\n%s\n' "$forged" > "$p/src/Extras/Only.lean"
+build srcdir
+expect srcdir 1 "Extras.Only: while replaying declaration 'forgedFalse'"
+
+# A project module whose `.olean` resolves outside the builds and the trusted directories (here a symbolic link)
+# would be taken as trusted: it fails instead. `B.A` is no library's root, only `B`'s import.
+p=$(new outside)
+mkdir -p "$p/B"
+printf 'name = "replaytest"\ndefaultTargets = ["B"]\n\n[[lean_lib]]\nname = "B"\n' > "$p/lakefile.toml"
+printf 'theorem a : 1 = 1 := rfl\n' > "$p/B/A.lean"
+printf 'import B.A\ntheorem b : 2 = 2 := rfl\n' > "$p/B.lean"
+build outside
+mv "$p/.lake/build/lib/lean/B/A.olean" "$work/A.olean"
+ln -s "$work/A.olean" "$p/.lake/build/lib/lean/B/A.olean"
+expect outside 1 "B.A resolves to .*, in neither the project's builds nor a trusted directory"
+
+# Two siblings that saw one import differently, one with `import all`: each is replayed over the parts its build
+# saw, so they never share a run.
+p=$(new views)
+mkdir -p "$p/V"
+printf 'name = "replaytest"\ndefaultTargets = ["V"]\n\n[[lean_lib]]\nname = "V"\nglobs = ["V.+"]\n' > "$p/lakefile.toml"
+printf 'module\n\npublic def x : Nat := 1\n' > "$p/V/X.lean"
+printf 'module\n\nimport all V.X\n\ntheorem a : x = 1 := rfl\n' > "$p/V/A.lean"
+printf 'module\n\npublic import V.X\n\npublic theorem b : x = x := rfl\n' > "$p/V/B.lean"
+build views
+expect views 0 'replaytest: [0-9]+ constants of 3 modules replayed.*3 runs' --run-seconds 1000
+
+# `replay` takes an axiom as an assumption and adds the built-in quotient whatever a stored one says: a project
+# module may declare neither. The axiom is added at run time, out of `escape-scan.py`'s sight; the quotient is
+# written into a built `.olean`.
+p=$(new axiom)
+printf 'name = "replaytest"\ndefaultTargets = ["A"]\n\n[[lean_lib]]\nname = "A"\n' > "$p/lakefile.toml"
+cat > "$p/A.lean" <<'LEAN'
+import Lean
+open Lean Elab Command in
+run_cmd liftCoreM <| addDecl (.axiomDecl { name := `myAx, levelParams := [], type := mkConst ``False, isUnsafe := false })
+theorem headline : 1 = 2 := myAx.elim
+LEAN
+build axiom
+expect axiom 1 "A declares 'myAx', an axiom or a quotient"
+
+p=$(new quot)
+printf 'name = "replaytest"\ndefaultTargets = ["A"]\n\n[[lean_lib]]\nname = "A"\n' > "$p/lakefile.toml"
+printf 'theorem a : 1 = 1 := rfl\n' > "$p/A.lean"
+build quot
+cat > "$work/quot.lean" <<'LEAN'
+import Lean
+open Lean
+def main : IO Unit := do
+  let file : System.FilePath := ".lake/build/lib/lean/A.olean"
+  let (d, _) ← readModuleData file
+  let q : ConstantInfo := .quotInfo { name := `forgedQuot, levelParams := [], type := mkConst ``False, kind := .type }
+  saveModuleData (file.addExtension "new") `A { d with constNames := d.constNames.push `forgedQuot, constants := d.constants.push q }
+  IO.FS.rename (file.addExtension "new") file
+LEAN
+(cd "$p" && lean --run "$work/quot.lean")
+expect quot 1 "A declares 'forgedQuot', an axiom or a quotient"
+
+# Lean reads a module reached only by `meta import`s from its compiled IR, constants included: a constant written
+# there fails.
+p=$(new ir)
+printf 'name = "replaytest"\ndefaultTargets = ["A"]\n\n[[lean_lib]]\nname = "A"\n\n[[lean_lib]]\nname = "B"\n\n[[lean_lib]]\nname = "C"\n' > "$p/lakefile.toml"
+printf 'module\n\npublic def c : Nat := 1\n' > "$p/C.lean"
+printf 'module\n\nmeta import C\n\npublic def b : Nat := 2\n' > "$p/B.lean"
+printf 'module\n\npublic meta import B\n\npublic def a : Nat := 3\n' > "$p/A.lean"
+build ir
+expect ir 0 'replaytest: [0-9]+ constants of 3 modules'
+cat > "$work/ir.lean" <<'LEAN'
+import Lean
+open Lean
+def main : IO Unit := do
+  let file : System.FilePath := ".lake/build/lib/lean/C.ir"
+  let sig := file.withExtension "ir.sig"
+  let #[(s, _), (d, _)] ← readModuleDataParts #[sig, file] | throw (IO.userError "not two parts")
+  let thm : ConstantInfo := .thmInfo { name := `forgedFalse, levelParams := [], type := mkConst ``False, value := mkConst ``True.intro, all := [`forgedFalse] }
+  saveModuleDataParts `C #[(sig.addExtension "new", s),
+    (file.addExtension "new", { d with constNames := d.constNames.push `forgedFalse, constants := d.constants.push thm })]
+  IO.FS.rename (sig.addExtension "new") sig
+  IO.FS.rename (file.addExtension "new") file
+LEAN
+(cd "$p" && lean --run "$work/ir.lean")
+expect ir 1 "module C's compiled IR declares constants"
+
+# A stored constant the kernel did not generate as stored: an inductive type with a flag changed after the build.
+p=$(new inductive)
+printf 'name = "replaytest"\ndefaultTargets = ["A"]\n\n[[lean_lib]]\nname = "A"\n' > "$p/lakefile.toml"
+printf 'inductive W where\n  | mk : (Nat → W) → W\n' > "$p/A.lean"
+build inductive
+cat > "$work/ind.lean" <<'LEAN'
+import Lean
+open Lean
+def main : IO Unit := do
+  let file : System.FilePath := ".lake/build/lib/lean/A.olean"
+  let (d, _) ← readModuleData file
+  let cs := d.constants.map fun | .inductInfo v => .inductInfo { v with isRec := false } | c => c
+  saveModuleData (file.addExtension "new") `A { d with constants := cs }
+  IO.FS.rename (file.addExtension "new") file
+LEAN
+(cd "$p" && lean --run "$work/ind.lean")
+expect inductive 1 "'W' is not the constant the kernel checked"
+
+# A twin whose proof is itself, beside a sibling's copy of the statement: checked against the copy, it would pass.
+# It fails whichever module of the run comes first.
+p=$(new selftwin)
+mkdir -p "$p/S"
+printf 'name = "replaytest"\ndefaultTargets = ["S"]\n\n[[lean_lib]]\nname = "S"\nglobs = ["S.+"]\n' > "$p/lakefile.toml"
+printf 'theorem X : 1 = 1 := rfl\n' > "$p/S/A.lean"
+cat > "$p/S/B.lean" <<'LEAN'
+import Lean
+open Lean Elab Command Term in
+run_cmd liftTermElabM do
+  let ty ← elabType (← `(1 = 1))
+  synthesizeSyntheticMVarsNoPostponing
+  let ty ← instantiateMVars ty
+  let opt := Name.mkStr2 "debug" ("skip" ++ "Kernel" ++ "TC")
+  withOptions (fun o => o.setBool opt true) do
+    addDecl (.thmDecl { name := `X, levelParams := [], type := ty, value := mkConst `X, all := [`X] })
+LEAN
+build selftwin
+expect selftwin 1 "the theorem 'X', a copy of another module's, depends on itself|unknown constant 'X'" --run-seconds 1000
 
 # A path dependency is replayed as this workspace built it: its own project's run proves nothing here.
 p=$(new pathdep)
