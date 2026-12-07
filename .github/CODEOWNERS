@@ -6,7 +6,7 @@
 # Guard infrastructure and CI workflows
 /.github/CODEOWNERS @kevaundray @tcoratger @TomWambsgans @codygunton @dhsorens
 /.github/workflows/lean.yml @kevaundray @tcoratger @TomWambsgans @codygunton @dhsorens
-/.github/workflows/sphincs-asm-proofs.yml @kevaundray @tcoratger @TomWambsgans @codygunton @dhsorens
+/.github/workflows/sig-asm-proofs.yml @kevaundray @tcoratger @TomWambsgans @codygunton @dhsorens
 /.github/workflows/linked-elf-checkers-aarch64.yml @kevaundray @tcoratger @TomWambsgans @codygunton @dhsorens
 /.github/workflows/bindings-ci.yml @kevaundray @tcoratger @TomWambsgans @codygunton @dhsorens
 /.github/workflows/bindings-release.yml @kevaundray @tcoratger @TomWambsgans @codygunton @dhsorens
@@ -25,7 +25,6 @@
 /formal/lean_sig_asm/Native/Codec.lean @kevaundray @tcoratger @TomWambsgans @codygunton @dhsorens
 /formal/lean_sig_asm/Native/Keccak/ @kevaundray @tcoratger @TomWambsgans @codygunton @dhsorens
 /formal/lean_sig_asm/Native/Sphincs/Layout.lean @kevaundray @tcoratger @TomWambsgans @codygunton @dhsorens
-/formal/lean_sig_asm/Native/Xmss/Layout.lean @kevaundray @tcoratger @TomWambsgans @codygunton @dhsorens
 /formal/lean_sig_asm/NativeRustcArm/Code/ @kevaundray @tcoratger @TomWambsgans @codygunton @dhsorens
 /formal/lean_sig_asm/NativeRustcArm/Rodata/Names.lean @kevaundray @tcoratger @TomWambsgans @codygunton @dhsorens
 /formal/lean_sig_asm/NativeRustcArm/Wrapper/Code/ @kevaundray @tcoratger @TomWambsgans @codygunton @dhsorens
@@ -48,6 +47,7 @@
 # Reusable ELF host, binary decoder, bridge, and assembly ingestion dependencies of statements
 /formal/elf/Elf/ElfWitness.lean @kevaundray @tcoratger @TomWambsgans @codygunton @dhsorens
 /formal/elf/Elf/ReadRegions.lean @kevaundray @tcoratger @TomWambsgans @codygunton @dhsorens
+/formal/elf/Elf/Infix.lean @kevaundray @tcoratger @TomWambsgans @codygunton @dhsorens
 /formal/elf/Elf/Binary/ @kevaundray @tcoratger @TomWambsgans @codygunton @dhsorens
 /formal/elf/Elf/Arm/Basic.lean @kevaundray @tcoratger @TomWambsgans @codygunton @dhsorens
 /formal/elf/Elf/Arm/BinaryBridge.lean @kevaundray @tcoratger @TomWambsgans @codygunton @dhsorens

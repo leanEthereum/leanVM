@@ -3,11 +3,26 @@ module
 public import LeanVM.Protocol.Keccak.Layer
 public import LeanVM.Protocol.Keccak.Gkr
 
--- LeanVM/Protocol/Keccak/CompleteLayer.lean
-section
+/-!
+# The honest Keccak prover
+
+In order:
+
+* an honest layer, which follows `verifyKeccakLayer` and returns a true claim (`follows_layer`);
+* the honest prover of the whole reduction (`hKeccak`, `follows_keccak`).
+-/
+
+namespace LeanVM.Protocol.KeccakGkr
+
+open LeanVM.Prover (Script)
+
+open LeanVM.Parameters LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
+open LeanVM.Protocol.EndToEnd.Complete LeanVM.Protocol.Whir.Complete Finset
+
+@[expose] public section
 
 /-!
-# An honest layer
+## An honest layer
 
 On a claim that holds of the states after the round, the honest prover sends (`hLayer`)
 
@@ -22,16 +37,7 @@ the soundness proof reads backwards: `claimSum_round` and the final check), and 
 returns holds of the states before the round (`batch_eq`).
 -/
 
-namespace LeanVM.Protocol.KeccakGkr
-
-open LeanVM.Prover (Script)
-
-open LeanVM.Parameters LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
-open LeanVM.Protocol.EndToEnd.Complete LeanVM.Protocol.Whir.Complete Finset
-
-@[expose] public section
-
-/-! ## The pack and segment rounds -/
+/-! ### The pack and segment rounds -/
 
 /-- The honest normalized equality-mode rounds of `keccakPackRounds` for the family `F`: each round sends `F(acc ++ [x])` without its constant coefficient, grinds, and returns the challenges. -/
 noncomputable def hPack (F : List E → E) : List E → List E → Script (List E)
@@ -86,7 +92,7 @@ theorem follows_pack (F : List E → E) (r : List E) (hF : EqFamily (fun (_ : Un
     rw [h3]
     simp
 
-/-! ## A layer -/
+/-! ### A layer -/
 
 /-- **The honest layer.** -/
 noncomputable def hLayer (T : States) (P : ℕ) (claim : KeccakClaim) : Script KeccakClaim :=
@@ -179,16 +185,8 @@ theorem follows_layer (T : States) (step P : ℕ) (claim : KeccakClaim) (hshape 
     rw [hpt]
     exact batch_eq T P s pk ps.1 hl11 b
 
-end
-end LeanVM.Protocol.KeccakGkr
-
-end
-
--- LeanVM/Protocol/Keccak/Complete.lean
-section
-
 /-!
-# The honest Keccak prover
+## The honest Keccak prover
 
 For a column `col` whose output-lane claims hold against the committed middle state
 (`outClaimsTrueMid`) and whose middle state agrees with twelve rounds of the input at `inst`
@@ -204,18 +202,11 @@ prover `hKeccak` sends
 claims and `64` true slice claims (`Follows`, `LeanVM.Protocol.Whir.Complete.Script`).
 -/
 
-namespace LeanVM.Protocol.KeccakGkr
-
-open LeanVM.Prover (Script)
-
-open LeanVM.Parameters LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
-open LeanVM.Protocol.EndToEnd.Complete LeanVM.Protocol.Whir.Complete Finset
-
-@[expose] public section
+section
 
 variable (P : ℕ)
 
-/-! ## The layers -/
+/-! ### The layers -/
 
 /-- The honest layers from depth `d`, on the column `col`. -/
 noncomputable def hLayers (col : ℕ → K) : List ℕ → KeccakClaim → Script KeccakClaim
@@ -241,7 +232,7 @@ theorem follows_layers (col : ℕ → K) (cs : Commits) :
     obtain ⟨rfl, rfl, hs', ht'⟩ := h₁
     exact follows_layers col cs₁ n (d + 1) (by omega) a hs' ht'
 
-/-! ## The first claim -/
+/-! ### The first claim -/
 
 /-- The honest `committed`: the middle state's value at the challenges. -/
 noncomputable def committedOf (col : ℕ → K) (inst segment lanesPt : List E) : E :=
@@ -257,12 +248,8 @@ theorem first_true (col : ℕ → K) {inst segment lanesPt output : List E}
   rw [ClaimTrue, firstClaim_sum (P + 4) P rfl col hi hl]
   have hdot : dot ((eqKernel lanesPt).take 25) output =
       ∑ l ∈ range 25, eqAt lanesPt l * output.getD l 0 := by
-    rw [dot_eq _ _ (by simp [eqKernel_length, hl, ho])]
-    simp only [List.length_take, eqKernel_length, hl]
-    refine Finset.sum_congr rfl fun l hl' ↦ ?_
-    have hl'' := Finset.mem_range.1 hl'
-    rw [List.getD_eq_getElem?_getD, List.getElem?_take, ite_eq_left (by omega),
-      ← List.getD_eq_getElem?_getD, eqKernel_getD, hl, ite_eq_left (by omega)]
+    rw [← ho]
+    exact dot_eqKernel lanesPt output (by rw [ho, hl]; norm_num)
   have hseg : (eqKernel segment).getD (keccakSegments - 1) 0 = eqAt segment 1 := by
     rw [eqKernel_getD, hs]; rfl
   change committedOf P col inst segment lanesPt + (eqKernel segment).getD (keccakSegments - 1) 0 *
@@ -274,7 +261,7 @@ theorem first_true (col : ℕ → K) {inst segment lanesPt output : List E}
   · exact congrArg _ (hagree l (Finset.mem_range.1 hl')).symm
   · exact congrArg _ (hmid l (Finset.mem_range.1 hl')).symm
 
-/-! ## The openings -/
+/-! ### The openings -/
 
 /-- The honest slot rounds of `keccakOpen`, for the family `F`. -/
 noncomputable def hOpen (F : List E → E) : Script (List E × E) :=
@@ -364,7 +351,7 @@ theorem follows_input (col : ℕ → K) (claim : KeccakClaim) (hshape : ClaimSha
   · rw [show P + 4 - 4 = P by omega, slicesOf_getD P col _ _ hi, ha,
       ← slices_eq P col ha' hx6 i]
 
-/-! ## The whole reduction -/
+/-! ### The whole reduction -/
 
 /-- **The honest Keccak prover**, returning what the verifier returns. -/
 noncomputable def hKeccak (col : ℕ → K) (inst output : List E) :
@@ -428,6 +415,7 @@ theorem follows_keccak (col : ℕ → K) {inst output : List E} (hi : inst.lengt
   rfl
 
 end
-end LeanVM.Protocol.KeccakGkr
 
 end
+
+end LeanVM.Protocol.KeccakGkr

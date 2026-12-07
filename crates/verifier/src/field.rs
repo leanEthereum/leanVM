@@ -1,5 +1,6 @@
 //! Field arithmetic: `K = GF(2)[x]/(x^64 + x^4 + x^3 + x + 1)` and `E = K[y]/(y^2 + x y + 1)`, on plain integers.
 
+use std::iter::{self, Product, Sum};
 use std::ops::{Add, AddAssign, Mul, MulAssign};
 
 /// The low 64 bits of a 64x64 carry-less product, by integer multiplication: with both operands split into the four
@@ -56,6 +57,11 @@ const fn base_mul(left: u64, right: u64) -> u64 {
 pub struct K(pub u64);
 
 impl K {
+    /// The additive identity.
+    pub const ZERO: Self = Self(0);
+    /// The multiplicative identity.
+    pub const ONE: Self = Self(1);
+
     /// Its transport image: one 64-bit little-endian word.
     pub fn to_bytes(self) -> [u8; 8] {
         self.0.to_le_bytes()
@@ -88,7 +94,7 @@ impl K {
 
 impl Add for K {
     type Output = Self;
-    #[allow(clippy::suspicious_arithmetic_impl)]
+    #[expect(clippy::suspicious_arithmetic_impl, reason = "addition in characteristic 2 is XOR")]
     fn add(self, rhs: Self) -> Self {
         Self(self.0 ^ rhs.0)
     }
@@ -108,22 +114,29 @@ pub struct E {
     pub c1: u64,
 }
 
-pub const ZERO: E = E::new(0, 0);
-pub const ONE: E = E::new(1, 0);
-pub const GEN: E = E::new(2, 0);
-
 /// `x * value` in K.
 const fn times_x(value: u64) -> u64 {
     value << 1 ^ (0u64.wrapping_sub(value >> 63) & 0x1B)
 }
 
 impl E {
+    /// The additive identity.
+    pub const ZERO: Self = Self::new(0, 0);
+    /// The multiplicative identity.
+    pub const ONE: Self = Self::new(1, 0);
+    /// The generator `g = x` of `K^*`, of order `2^64 - 1` (§sec:vm).
+    pub const GEN: Self = Self::new(2, 0);
+
     pub const fn new(c0: u64, c1: u64) -> Self {
         Self { c0, c1 }
     }
 
-    pub fn sum(values: impl IntoIterator<Item = E>) -> E {
-        values.into_iter().fold(ZERO, |acc, value| acc + value)
+    /// Its transport image: its two words, `c0` first.
+    pub fn to_bytes(self) -> [u8; 16] {
+        let mut bytes = [0; 16];
+        bytes[..8].copy_from_slice(&self.c0.to_le_bytes());
+        bytes[8..].copy_from_slice(&self.c1.to_le_bytes());
+        bytes
     }
 
     pub fn square(self) -> Self {
@@ -138,7 +151,7 @@ impl E {
     }
 
     pub fn pow(self, exponent: u64) -> Self {
-        let (mut base, mut out, mut n) = (self, ONE, exponent);
+        let (mut base, mut out, mut n) = (self, Self::ONE, exponent);
         while n != 0 {
             if n & 1 == 1 {
                 out *= base;
@@ -153,7 +166,7 @@ impl E {
     pub fn inv(self) -> Self {
         let m = self.frobenius();
         let norm = self * m;
-        m * E::from(K(norm.c0).inv())
+        m * Self::from(K(norm.c0).inv())
     }
 }
 
@@ -200,6 +213,30 @@ impl MulAssign for E {
     }
 }
 
+impl Sum for E {
+    fn sum<I: Iterator<Item = Self>>(iter: I) -> Self {
+        iter.fold(Self::ZERO, Add::add)
+    }
+}
+
+impl<'a> Sum<&'a E> for E {
+    fn sum<I: Iterator<Item = &'a E>>(iter: I) -> Self {
+        iter.copied().sum()
+    }
+}
+
+impl Product for E {
+    fn product<I: Iterator<Item = Self>>(iter: I) -> Self {
+        iter.fold(Self::ONE, Mul::mul)
+    }
+}
+
+impl<'a> Product<&'a E> for E {
+    fn product<I: Iterator<Item = &'a E>>(iter: I) -> Self {
+        iter.copied().product()
+    }
+}
+
 /// How many bits of the other operand one [`Scaled`] lookup consumes.
 const WINDOW: usize = 6;
 const WINDOWS_PER_LIMB: usize = 64usize.div_ceil(WINDOW);
@@ -215,7 +252,7 @@ pub struct Scaled(Vec<E>);
 impl Scaled {
     pub fn new(r: E) -> Self {
         // r * x^k * y^t, k ascending: each step multiplies every limb by x.
-        let mut tables = vec![ZERO; (2 * WINDOWS_PER_LIMB) << WINDOW];
+        let mut tables = vec![E::ZERO; (2 * WINDOWS_PER_LIMB) << WINDOW];
         let mut monomial = r;
         for limb_tables in tables.as_chunks_mut::<{ WINDOWS_PER_LIMB << WINDOW }>().0 {
             let mut power = monomial;
@@ -235,12 +272,11 @@ impl Scaled {
 
     #[inline]
     pub fn mul(&self, a: E) -> E {
-        let mut product = ZERO;
-        let mut table = 0;
-        for limb in [a.c0, a.c1] {
+        let mut product = E::ZERO;
+        for (i, limb) in [a.c0, a.c1].into_iter().enumerate() {
             for window in 0..WINDOWS_PER_LIMB {
-                product += self.0[(table << WINDOW) | ((limb >> (WINDOW * window)) as usize % (1 << WINDOW))];
-                table += 1;
+                let table = i * WINDOWS_PER_LIMB + window;
+                product += self.0[table << WINDOW | (limb >> (WINDOW * window)) as usize & ((1 << WINDOW) - 1)];
             }
         }
         product
@@ -249,13 +285,9 @@ impl Scaled {
 
 /// `[1, base, base^2, ...]`, `count` terms.
 pub fn powers(base: E, count: usize) -> Vec<E> {
-    let mut out = Vec::with_capacity(count);
-    let mut power = ONE;
-    for _ in 0..count {
-        out.push(power);
-        power *= base;
-    }
-    out
+    iter::successors(Some(E::ONE), |&power| Some(power * base))
+        .take(count)
+        .collect()
 }
 
 #[cfg(test)]
@@ -324,7 +356,7 @@ mod tests {
             assert_eq!(K(a) * K(b), K(c));
         }
         let mut state = 0x9E37_79B9_7F4A_7C15u64;
-        let random = std::iter::repeat_with(move || {
+        let random = iter::repeat_with(move || {
             state ^= state << 13;
             state ^= state >> 7;
             state ^= state << 17;
@@ -339,9 +371,9 @@ mod tests {
             for b in operands.clone() {
                 assert_eq!((K(a) * K(b)).0, reference_mul(a, b));
             }
-            assert_eq!(K(a) * K(a).inv(), K(1));
+            assert_eq!(K(a) * K(a).inv(), K::ONE);
         }
-        assert_eq!(K(0).inv(), K(0));
+        assert_eq!(K::ZERO.inv(), K::ZERO);
     }
 
     #[test]
@@ -352,7 +384,7 @@ mod tests {
             assert_eq!(e(a).square(), e(s));
             assert_eq!(e(a).inv(), e(i));
             for value in [e(a), e(b), e(c), E::new(a[0], 0), E::new(0, b[1])] {
-                assert_eq!(value * value.inv(), ONE);
+                assert_eq!(value * value.inv(), E::ONE);
                 let sixty_four_squarings = (0..64).fold(value, |v, _| v.square());
                 assert_eq!(value.frobenius(), sixty_four_squarings);
             }
@@ -360,13 +392,13 @@ mod tests {
         }
         let y = E::new(0, 1);
         assert_eq!(y * y, E::new(1, 2));
-        assert_eq!(y.frobenius(), y + GEN);
+        assert_eq!(y.frobenius(), y + E::GEN);
         for (a, b, ..) in E_VECTORS {
             let scaled = Scaled::new(e(a));
-            for value in [e(b), y, ONE, ZERO, E::new(u64::MAX, u64::MAX)] {
+            for value in [e(b), y, E::ONE, E::ZERO, E::new(u64::MAX, u64::MAX)] {
                 assert_eq!(scaled.mul(value), e(a) * value);
             }
         }
-        assert_eq!(ZERO.inv(), ZERO);
+        assert_eq!(E::ZERO.inv(), E::ZERO);
     }
 }

@@ -10,7 +10,8 @@ to `root`, and exits 1 under `check` when there is one. `header(script)` gives t
 `scripts/<script>` writes, `header(script)(mod, what)`. `merge(files, groups, head)` makes several of `files`' modules
 one, each module's own import and fixed cost paid once. `pack_module(fam, pack)` names the module holding a pack's
 part of a family written by groups of packs, and `group_packs` writes them. `write(path, text)` writes one file, a Lean module marked. `unmarked()` lists
-the generated Lean modules not marked (`--unmarked`, which `regen-guest.sh --check` runs).
+the generated Lean modules not marked (`--unmarked`, which `regen-guest.sh --check` runs). `orphans()` lists the marked
+modules git neither tracks nor ignores (`--orphans`, which `regen-guest.sh` removes, or reports under `--check`).
 """
 import os
 import re
@@ -23,6 +24,9 @@ import packs  # noqa: E402
 # imports' closure listed and loaded, above one pack's part. A pack's group is its name's hash mod `GROUPS`, the same in
 # every family, so where a pack's module of one family imported its own of another, its group's imports its group's.
 GROUPS = 2  # and `cli/GuestCert.lean`'s `packGroup`
+# A family whose groups' modules are heavy is written by more groups, a multiple of `GROUPS`, so that they build side by
+# side: a pack's group there is within its group of the other families, whose imports stay the same.
+FAMILY_GROUPS = {'CoreMode.GenPair': 8}
 
 IMPORT = re.compile(r'^(?:public )?(?:meta )?import (?:all )?(\S+)$')
 
@@ -92,13 +96,14 @@ def merge(files, groups, head):
     return out
 
 
-def pack_group(pack):
-    return 'G%d' % (packs.fnv1a32(pack) % GROUPS)
+def pack_group(pack, fam=None):
+    """Pack `pack`'s group in family `fam` (`FAMILY_GROUPS`)."""
+    return 'G%d' % (packs.fnv1a32(pack) % FAMILY_GROUPS.get(fam, GROUPS))
 
 
 def pack_module(fam, pack):
     """The module holding pack `pack`'s part of family `fam` (`CoreMode.Pows`)."""
-    return f'LeanVM.Guest.{fam}.«{pack_group(pack)}»'
+    return f'LeanVM.Guest.{fam}.«{pack_group(pack, fam)}»'
 
 
 def pack_path(out, pack):
@@ -113,7 +118,7 @@ def group_packs(files, out, fam, head, what, skip=()):
     for p in sorted(files):
         name = os.path.basename(p)[:-len('.lean')]
         if os.path.dirname(p) == out and name not in skip:
-            g = pack_group(name)
+            g = pack_group(name, fam)
             groups.setdefault(os.path.join(out, g + '.lean'), (f'LeanVM.Guest.{fam}.«{g}»', what, []))[2].append(p)
     return merge(files, groups, head)
 
@@ -185,11 +190,30 @@ def unmarked(root='.'):
     return sorted(bad)
 
 
+def orphans(root='.'):
+    """The marked Lean modules under `root` (lean_vm: `LeanVM/`, `tests/`) that git neither tracks nor ignores. Every
+    generator's output is ignored, so such a module is no generator's, and the `LeanVM.*` glob would build it."""
+    import subprocess
+    out = subprocess.run(['git', 'ls-files', '-z', '-o', '--exclude-standard', '--', 'LeanVM', 'tests'],
+                         cwd=root, capture_output=True, text=True, check=True).stdout.split('\0')
+    return sorted(rel for rel in out
+                  if rel.endswith('.lean') and 'generated_module' in (read(os.path.join(root, rel)) or '').split('\n'))
+
+
 if __name__ == '__main__':
-    # `python3 -I scripts/genfiles.py --unmarked`, from lean_vm: fail naming each generated module not marked
-    if sys.argv[1:] != ['--unmarked']:
-        sys.exit('usage: python3 -I scripts/genfiles.py --unmarked')
-    bad = unmarked()
-    for rel in bad:
-        print('not marked generated (scripts/genfiles.py, `mark`):', rel, file=sys.stderr)
-    sys.exit(1 if bad else 0)
+    # from lean_vm: `--unmarked` fails naming each generated module not marked; `--orphans` removes each orphan,
+    # `--orphans --check` fails naming them
+    args = sys.argv[1:]
+    if args == ['--unmarked']:
+        bad = unmarked()
+        for rel in bad:
+            print('not marked generated (scripts/genfiles.py, `mark`):', rel, file=sys.stderr)
+        sys.exit(1 if bad else 0)
+    if args in (['--orphans'], ['--orphans', '--check']):
+        check = '--check' in args
+        gone = sync({}, orphans(), check)
+        fail_if_stale(gone, check)
+        for rel in gone:
+            print('removed, no generator writes it:', rel, file=sys.stderr)
+        sys.exit(0)
+    sys.exit('usage: python3 -I scripts/genfiles.py --unmarked | --orphans [--check]')

@@ -7,7 +7,7 @@ public import NativeRustcArm.Hasher.UpdateGeom
 /-!
 # `Hasher::update`'s loop: copying into the buffer
 
-From the loop head (`Inv`), `b2`–`b4` take `t = min (136 - buf_len) remaining` bytes (the slice
+From the loop head (`Inv`), `b2` to `b4` take `t = min (136 - buf_len) remaining` bytes (the slice
 bounds checks, branches to `slice_index_fail`, fail since `buf_len < 136`) and call
 `memcpy(buf + buf_len, data, t)`; on its return the hasher is the one before with those bytes
 written after the buffered ones (`Copied`, `copy_spec`).

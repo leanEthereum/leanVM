@@ -6,10 +6,11 @@
 
 module
 
-public import LeanVM.Guest.Emit.AtomSim
-public import LeanVM.Guest.Emit.CallSim
-public import LeanVM.Guest.Emit.SelOk
-public import LeanVM.Guest.Local.Base
+import LeanVM.Guest.Emit.AtomSim
+import LeanVM.Guest.Emit.CallSim
+import LeanVM.Guest.Local.Base
+public import LeanVM.Guest.Emit.RunSim
+import LeanVM.Parameters.Field
 
 /-!
 # Branches
@@ -27,8 +28,9 @@ through. The emitter's tests (`need`) of `tB` and `tJ` passed, since the code ag
 `DEREF x (base + first) en`, `JUMP one en fp`, then the arms. Entered by the previous `match`'s
 chain (`form` bit `2`), it has none of these: the run is at an arm's end of that `match`, about to
 read the slot of the selector and table the chain names and jump (`ChainAt`). Either way the
-emitter tested the selector's bound (`selOk`, need `46`), so `fp[x] = g^e` with `e` below the
-arms' number (`ScopeHolds.selBound`, from `selOk_sound` and the function's precondition bounds),
+emitter tested the selector's bound (`selOk`, or `selChain` where a chain enters, need `46`), so
+`fp[x] = g^e` with `e` below the arms' number (`ScopeHolds.sel`, `ScopeHolds.selChain`, from
+`selOk_sound`, the function's precondition bounds and the known bounds on memory),
 and the slot read is slot `first + e` of the tables. That slot is arm `e`'s obligation, filed when
 the emitter entered the arm (`arm_at`, `arm_atC`), and it holds (`Agrees`, `SlotHolds`), so the run
 lands at arm `e`'s start (`ArmsIn`). The arm's claim gives its semantics (`holdsArms_of`) under the
@@ -49,7 +51,6 @@ namespace Ctl
 /-! ## The emitter's steps: scope, chain, offsets -/
 
 theorem sc_put_set (o : ℕ) (k : Imm) (st : Emit.St) : (put (.set o k) st).sc = st.sc := eff_sc _ _
-theorem sc_put_slot (x f d : ℕ) (st : Emit.St) : (put (.slot x f d) st).sc = st.sc := eff_sc _ _
 theorem sc_put_jump (a b c : ℕ) (st : Emit.St) : (put (.jump a b c) st).sc = st.sc := eff_sc _ _
 
 theorem sc_need (b : Bool) (w : ℕ) (st : Emit.St) : (need b w st).sc = st.sc := by
@@ -391,26 +392,29 @@ theorem chain_plumbsS (X : Emit.Ctx) (ps : List Plumb) (st : Emit.St) : (plumbsS
   show (need _ 54 (plumbs X ps st)).chain = _
   rw [Ctl.chain_need, chain_plumbs]
 
-/-- **A selector the scope bounds** (`selBase`), the function's precondition bounds holding. -/
-theorem ScopeHolds.selBound {E : Env} (hE : EnvOk E) {sc : Scope} (h : ScopeHolds E sc)
-    (hpre : BndHolds E.L E.fp E.X.pre) {xc n : ℕ} {w : List ℕ} (hs : selBase E.X sc xc n w = true) :
+/-- The code holds an instruction before the offset of a state it has run to, when a later state
+agrees: at `w`, so at the offset's predecessor. -/
+theorem Agrees.pred_lt_code {E : Env} {st fin : Emit.St} (hag : Agrees E fin) (hg : Grows st fin)
+    (hpc : st.pc = st.out.length) {w : ℕ} (hw : w < E.code.length) : Nat.pred st.pc < E.code.length := by
+  rcases Nat.eq_zero_or_pos st.pc with h0 | h0
+  · rw [h0]
+    exact Nat.lt_of_le_of_lt (Nat.zero_le _) hw
+  · have hlen : Nat.pred st.pc < st.out.reverse.length := by
+      rw [List.length_reverse, ← hpc]
+      exact Nat.pred_lt (Nat.ne_of_gt h0)
+    obtain ⟨ins, hins, -⟩ := (hag.of_grows hg).1 _ _ (List.getElem?_eq_getElem hlen)
+    exact (List.getElem?_eq_some_iff.mp hins).1
+
+/-- **A selector the test of a `match` a chain enters bounds** (`selChain`), the function's
+precondition bounds and the bounds on memory known before the `match` holding. -/
+theorem ScopeHolds.selChain {E : Env} (hE : EnvOk E) {sc : Scope} (h : ScopeHolds E sc)
+    (hpre : BndHolds E.L E.fp E.X.pre) {pc : ℕ} (hmem : MemIf E.L E.fp (memsAt E.X (Nat.pred pc)))
+    {xc n : ℕ} {w : List ℕ} (hs : Emit.selChain E.X sc pc xc n w = true) :
     ∃ e < n, CellIs E.L E.fp xc (.gp e) := by
-  refine selBase_sound hE.le hE.pows hpre (fun d p off hl ↦ ?_) (fun c a b d hc ↦ ?_) (fun c o k hc ↦ ?_) hs
-  · unfold availLoad at hl
-    split at hl
-    · rename_i l hl'
-      obtain ⟨q, hq, hqe⟩ := List.any_eq_true.mp hl
-      simp only [Bool.and_eq_true, Nat.beq_eq] at hqe
-      obtain ⟨pc, hh⟩ := h.loads d l hl' q hq
-      rw [hqe.1, hqe.2] at hh
-      exact load_deref hh
-    · cases hl
-  · obtain ⟨pc, hh⟩ := h.avail c _ hc
-    exact wd_mul (pc := pc) hh
-  · obtain ⟨pc, w, hr, hw⟩ := h.avail c _ hc
-    refine ⟨fun e he ↦ ?_, fun k0 k1 hk ↦ ?_⟩
-    · subst he; rw [wd_of hr]; exact hw
-    · subst hk; rw [wd_of hr]; exact hw
+  refine h.sel hE hpre hmem (w := w) ?_
+  unfold Emit.selChain at hs
+  unfold Emit.selOk
+  rw [hs, Bool.true_or]
 
 /-- The state arm `i` of a `match`'s arms starts from, past the state `st` the last arm (or the
 table jump) left: the branch point's scope and written cells, its offset filed for slot `first + i`. -/
@@ -717,7 +721,8 @@ theorem stmtSim_match {E : Env} {Kn : Prop} (hE : EnvOk E) (hpre : Kn → BndHol
         unfold RunAt at hrun
         rw [hch] at hrun
         obtain ⟨w, en, hs, ⟨i1, hw1, hok1⟩, ⟨i2, hw2, hok2⟩, hjn, hoc, hfc⟩ := hrun
-        obtain ⟨e, he, hx⟩ := hS0.scope.selBound hE (hpre hKn) h46
+        have hpp := hag.pred_lt_code g1f hS0.pc (List.getElem?_eq_some_iff.mp hw1).1
+        obtain ⟨e, he, hx⟩ := hS0.scope.selChain hE (hpre hKn) (hmem hKn _ hpp) h46
         obtain rfl := instrOk_slot hok1
         obtain ⟨kb, rfl, hO, hsb⟩ := step_plain hE.fetch hw1 rfl hs
         have hslot := hO _ hw1

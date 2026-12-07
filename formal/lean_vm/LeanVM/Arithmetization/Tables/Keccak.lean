@@ -9,10 +9,13 @@
 module
 
 public import LeanVM.Arithmetization.Tables.Basic
+import LeanVM.Arithmetization.ReqLawful
 public import LeanVM.Semantics.KeccakCells
 public import Clean.Circuit.Formal
 public import Clean.Utils.Tactics.CircuitProofStart
-public import Mathlib.Algebra.CharP.Two
+import Mathlib.Algebra.CharP.Two
+public import LeanVM.Arithmetization.Channels
+import LeanVM.GetElemDecide
 
 @[expose] public section
 
@@ -211,14 +214,16 @@ def KeccakSpec (r : KeccakRow K) (next : Registers K) (data : ProverData K) : Pr
 /-- The tuple of a `KECCAK` bytecode read, flat. -/
 theorem keccak_tuple (c o0 o1 o2 o3 o4 o5 o6 o7 f1 f2 f3 f4 : K) :
     #v[c] ++ #v[o0, o1, o2, o3, o4, o5, o6, o7, f1, f2, f3, f4] =
-      #v[c, o0, o1, o2, o3, o4, o5, o6, o7, f1, f2, f3, f4] := rfl
+      #v[c, o0, o1, o2, o3, o4, o5, o6, o7, f1, f2, f3, f4] :=
+  Vector.toArray_inj.mp (List.append_toArray _ _)
 
 /-- The bytecode tuple of a row, its operands spelled out, is `entry` of the instruction it names. -/
 private theorem keccak_entry' (a0 a1 a2 a3 otail ob8 ocap oout : K) (inOdd outOdd : Bool)
     (outCells : KeccakOutputCells) :
     #v[Opcode.keccak.busCode] ++ #v[a0, a1, a2, a3, otail, ob8, ocap, oout, layoutFlagWord inOdd,
       layoutFlagWord outOdd, (keccakOutputFlags outCells).1, (keccakOutputFlags outCells).2] =
-        busEntry (.keccak ![a0, a1, a2, a3] otail ob8 ocap oout inOdd outOdd outCells) := rfl
+        busEntry (.keccak ![a0, a1, a2, a3] otail ob8 ocap oout inOdd outOdd outCells) :=
+  Vector.toArray_inj.mp (List.append_toArray _ _)
 
 /-- A decoding `KECCAK` tuple has `0/1` layout flags and the output flags of an output-cell
 choice. -/
@@ -256,12 +261,13 @@ theorem of_gate_all {oc : KeccakOutputCells} (h : (keccakOutputFlags oc).2 = 1) 
 /-! ## The table -/
 
 set_option maxHeartbeats 16000000 in
-/-- The `KECCAK` table (`flushes_keccak`, `layout.rs`): state step, bytecode read of
-`(KECCAK, o_m₀, …, o_m₃, o_tail, o_b8, o_cap, o_out, odd_in, odd_out, out_two, out_all)`, the
-thirteen cells read, output cell `0` written, cell `1` written as `out_two` says and cells `2..13`
-as `out_all` says (`memReadIf`), each as `(lo, hi)` in its layout. Returns the pushed successor
-`(g·pc, fp)`; sound under `KeccakRelation`. -/
-def keccakTable : GeneralFormalCircuit K KeccakRow Registers where
+/-- **The `KECCAK` table without its assumption** (`flushes_keccak`, `layout.rs`): state step,
+bytecode read of `(KECCAK, o_m₀, …, o_m₃, o_tail, o_b8, o_cap, o_out, odd_in, odd_out, out_two,
+out_all)`, the thirteen cells read, output cell `0` written, cell `1` written as `out_two` says and
+cells `2..13` as `out_all` says (`memReadIf`), each as `(lo, hi)` in its layout. Returns the pushed
+successor `(g·pc, fp)`; sound for the flags, the bindings and the fall-through alone, whatever the
+output lanes hold (the reduction-blind reading of a row). -/
+def keccakTableFree : GeneralFormalCircuit K KeccakRow Registers where
   -- The table's name in leanVM (`TABLES`, `cpu/mod.rs`), unique in the ensemble (Clean keys
   -- the prover data by it).
   name := "KECCAK"
@@ -303,12 +309,10 @@ def keccakTable : GeneralFormalCircuit K KeccakRow Registers where
   -- pull: a gated pull of multiplicity `flag` requires the flag to be `0` or `1`, which the
   -- soundness proof gives, the flags being an entry's (`decode`).
   channelsWithRequirements := [StatePush.toRaw, MemPush.toRaw, BytecodePush.toRaw, MemPull.toRaw]
-  requirementsChannelsLawful input offset := by
-    simp only [circuit_norm, memRead, memReadIf, bytecodeRead, -BitVec.reduceNeg]
-    tauto
-  -- The named assumption: the Keccak reduction's proof of the permutation on the row's lanes.
-  Assumptions r _ := KeccakRelation r
-  Spec := KeccakSpec
+  requirementsChannelsLawful input offset := by req_lawful offset
+  -- No assumption: the flags, the bindings and the fall-through hold whatever the output lanes hold.
+  Spec r next data := (∃ inOdd outOdd outCells, KeccakFlags r inOdd outOdd outCells ∧
+    KeccakBindings (imageOf data).2 r inOdd outOdd outCells) ∧ next = Registers.next ⟨r.pc, r.fp⟩
   -- The local premise: the flags are layouts and output cells, and the cells read and written are
   -- bound.
   ProverAssumptions r data _ := ∃ inOdd outOdd outCells, KeccakFlags r inOdd outOdd outCells ∧
@@ -331,8 +335,7 @@ def keccakTable : GeneralFormalCircuit K KeccakRow Registers where
       obtain ⟨b1, b2⟩ := keccakOutputFlags_bits oc
       rw [hft, hfa]
       rcases b1 with b1 | b1 <;> rcases b2 with b2 | b2 <;> simp [b1, b2]
-    refine keccak_refines_of ⟨inOdd, outOdd, oc, ⟨hfi, hfo, hft, hfa⟩, ⟨fun c ↦ ?_, fun c hc ↦ ?_⟩⟩
-      h_assumptions
+    refine ⟨⟨inOdd, outOdd, oc, ⟨hfi, hfo, hft, hfa⟩, ⟨fun c ↦ ?_, fun c hc ↦ ?_⟩⟩, rfl⟩
     · fin_cases c
       · cases inOdd <;> simp [laneCells, cellLanes, laneLimb, keccakInputCellOffset, KeccakRow.inLanes, KeccakRow.oms, layoutFlagWord, Vector.getElem_map, CharTwo.add_self_eq_zero, one_mul] at h0 ⊢ <;> exact h0
       · cases inOdd <;> simp [laneCells, cellLanes, laneLimb, keccakInputCellOffset, KeccakRow.inLanes, KeccakRow.oms, layoutFlagWord, Vector.getElem_map, CharTwo.add_self_eq_zero, one_mul] at h1 ⊢ <;> exact h1
@@ -445,6 +448,20 @@ def keccakTable : GeneralFormalCircuit K KeccakRow Registers where
       have h := hb.out_eq 12 (of_gate_all (by simpa using hg) (by decide))
       cases outOdd <;> simp [laneCells, cellLanes, laneLimb, KeccakRow.outLanes, Vector.getElem_map] at h ⊢ <;> exact h
 
+/-- The `KECCAK` table: `keccakTableFree` sound under `KeccakRelation`, the Keccak reduction's
+proof of the permutation on the row's lanes, for `KeccakSpec`. -/
+def keccakTable : GeneralFormalCircuit K KeccakRow Registers :=
+  { keccakTableFree with
+    Assumptions r _ := KeccakRelation r
+    Spec := KeccakSpec
+    soundness := by
+      intro offset env input_var input h_input h_assumptions h_holds
+      obtain ⟨⟨hb, hnext⟩, hreq⟩ :=
+        keccakTableFree.soundness offset env input_var input h_input trivial h_holds
+      refine ⟨?_, hreq⟩
+      rw [hnext]
+      exact keccak_refines_of hb h_assumptions }
+
 /-! ## Rows from executions -/
 
 /-- The cells a `KECCAK` with these operands reads at `fp` over the image, the zero word where a
@@ -540,7 +557,8 @@ theorem keccak_exec_complete {data : ProverData K} {pc fp : K} {om : Fin 4 → K
         outOdd outCells cnt rbc))).operations 0) := by
   obtain ⟨i, o, oc, hf, hb, -⟩ := keccakRowOf_refines hexec cnt rbc
   exact (keccakTable.completeness 0 (rowEnv data) (const _)
-    (by simp only [circuit_norm, keccakTable, memRead, memReadIf, bytecodeRead, -BitVec.reduceNeg])
+    (by simp only [circuit_norm, keccakTable, keccakTableFree, memRead, memReadIf, bytecodeRead,
+      -BitVec.reduceNeg])
     _ ProvableType.eval_const_prover ⟨i, o, oc, hf, hb⟩).1
 
 end LeanVM.Arithmetization

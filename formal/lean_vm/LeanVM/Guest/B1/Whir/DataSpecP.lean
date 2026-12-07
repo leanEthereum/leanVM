@@ -9,6 +9,7 @@ module
 
 public import LeanVM.Guest.B1.Whir.Template
 public import LeanVM.Guest.B1.Common.Basic
+public import LeanVM.Guest.CoreFind
 
 /-!
 # A function's core IR, as a template
@@ -36,7 +37,7 @@ def osParams (n : Nat) : List V := (List.range n).map V.n
 
 /-- **Size `m`'s function is its template.** -/
 def OsDataP (P : Program) (m : Nat) : Prop :=
-  FnIsP P (openStackedName m) (osParams 11) (osBody (osCfg m))
+  FnIsP P (openStackedName m) (osParams 13) (osBody (osCfg m))
 
 /-- A function found under `name`, with the parameters `ps` and the body `body`. -/
 theorem fnIsP_of (P : Program) (name : FnId) (fn : Fn) [Finds P name fn] {n : FnId}

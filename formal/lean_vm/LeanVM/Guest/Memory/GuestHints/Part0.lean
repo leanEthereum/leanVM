@@ -7,6 +7,7 @@
 module
 
 public import LeanVM.Guest.Memory.GuestHints.Check
+public import LeanVM.Guest.Memory.Family
 
 namespace LeanVM.Guest.Memory
 
@@ -14,8 +15,9 @@ open LeanVM.Guest.Core LeanVM.Guest
 
 @[expose] public section
 
+set_option maxRecDepth 100000 in
 theorem hintsRange_0 : RangeOk chkH 0 36 := by
-  unfold RangeOk; decide +kernel
+  unfold RangeOk; rw [← chkH.kc_eq]; decide +kernel
 
 end
 end LeanVM.Guest.Memory

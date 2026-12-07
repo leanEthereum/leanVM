@@ -7,14 +7,14 @@
 
 module
 
-public import LeanVM.Guest.B1.Main.Loops
-public import LeanVM.Guest.Memory.LiftPure
-public import LeanVM.Guest.B1.Sig.Interface
+import LeanVM.Guest.B1.Main.Loops
 public import LeanVM.Guest.Data.NameStrings
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«main_loop3»
+import LeanVM.Guest.Data.ValNames.main_loop3
 import LeanVM.Guest.KernelLit
 import LeanVM.Guest.StmtsAppend
+public import LeanVM.Guest.CoreData
+public import LeanVM.Guest.Memory.Placed
 
 /-!
 # `main_loop3`'s body
@@ -46,12 +46,10 @@ def l4Pre : List Stmt :=
 
 kernel_rfl l4_body : Fn.body (coreProgram.getD idx% «main_loop3» default) = l4Pre ⧺ [.ret []]
 
-set_option maxRecDepth 100000 in
 theorem l4_params : (coreProgram.getD idx% «main_loop3» default).params =
     [.n (val% «main_loop3» "xj"), .n (val% «main_loop3» "bound"), .n (val% «main_loop3» "lean_sphincs_slots_g"), .n (val% «main_loop3» "sp_cover"), .n (val% «main_loop3» "n_raw_x_g"), .n (val% «main_loop3» "lean_sphincs_table"), .n (val% «main_loop3» "byte_bits")] := by
   decide +kernel
 
-set_option maxRecDepth 100000 in
 
 theorem l4_find : coreProgram.find? fn_idx% «main_loop3» = some (coreProgram.getD idx% «main_loop3»
     default) :=
@@ -69,7 +67,6 @@ theorem pureIn_of_ok {S : List FnId} (h : pureOk S = true) : coreProgram.PureIn 
   rw [hf] at h
   exact h
 
-set_option maxRecDepth 100000 in
 theorem raw4_pure : coreProgram.PureIn [fn_idx% «main_loop3», fn_idx% «verify_sig_lean_sphincs», fn_idx% «sp_wots»] :=
   pureIn_of_ok (by decide +kernel)
 

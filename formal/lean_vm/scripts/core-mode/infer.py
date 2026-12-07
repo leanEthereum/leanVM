@@ -100,6 +100,9 @@ F = set(FEATURES) - PER_FN
 WRAP = [True]
 # `arm_blocks` reads the arms' runs too (set by `callc.py` only, so `emitc.py`'s certificates do not move)
 ARMRUN = [False]
+# the functions whose loads through their own frame run's address, of a cell their frame has written, are stores (the
+# rule files' `FA_STORES`; the frame walk takes such a `DEREF` as a load, `CoreMode/Frame.lean`): set by `callc.py`
+FA_STORES = set()
 
 
 def callee(name):
@@ -403,6 +406,9 @@ class Pass:
     def __init__(self, key, sig, rules=True):
         self.key = key
         self.params, self.body = CORE[key][0], arm_body(key)
+        # its frame runs' cells by pointer and offset (`FA_STORES`)
+        self.fa_cells = {(s[1][1], i): v for s in stmts(self.body) if s[0] == 'a' and s[1][0] == 'frameAddr'
+                         for i, v in enumerate(s[1][2])} if callee(key) in FA_STORES or key in FA_STORES else {}
         self.dups = dup_guards(key) if 'dup' in F else []
         if self.dups:
             self.body = dup_body(self.dups, self.body)
@@ -550,7 +556,7 @@ class Pass:
             if rest.get(b, 0) < e:
                 return False
             rest[b] -= e
-        return not any(e % S for e in rest.values())
+        return not any(e % S if S else e for e in rest.values())
 
     def idx_in(self, c, r):
         """The index of the cell `c` in the run `r = (Q, S, lo, hi)`: `c = Q·g^(S·j)`, `j` an index, or `None`."""
@@ -561,6 +567,9 @@ class Pass:
                 return None
             rest[b] -= e
         rest = {b: e for b, e in rest.items() if e}
+        if S == 0:
+            # a run of its base alone (where its bounds are in order): no index names another cell
+            return None
         if any(e % S for e in rest.values()):
             return None
         do = (c[1] - Q[1]) % ORD if WRAP[0] else c[1] - Q[1]
@@ -948,6 +957,9 @@ class Pass:
         elif k == 'load':
             d, p, off = a[1:]
             c = shift(self.mono(st, p), off)
+            if d not in st.D and self.fa_cells.get((p, off)) in st.D:
+                # through the frame's own run's address, at a cell the frame has written: a store (`FA_STORES`)
+                self.define(st, d, None, 'load')
             if d in st.D:
                 self.stats['store'] += 1
                 if 'hv' in F:
@@ -1428,8 +1440,9 @@ class Pass:
         if G.ghosts and 'obj' in F:
             import objs
             self.ginst = objs.inst(self, st, G, args, None, tail=True)
-        elif G.ghosts and all(a[0] in ('link', 'fp') for a in G.ghosts):
-            # a loop's caller's cells and frame (`CoreMode.loopGl`): its tail call names its own ghosts (`tailG`)
+        elif G.ghosts and all(a[0] in ('link', 'fp', 'vg') for a in G.ghosts):
+            # a loop's caller's cells and frame (`CoreMode.loopGl`), or its body values (`CoreMode.vgK`): its tail call
+            # names its own ghosts (`tailG`)
             self.ginst = [mk(((GB + j, 1),), 0) for j in range(len(G.ghosts))]
         for c in G.pre:
             t = self.tr(st, c, args, None)
@@ -1649,18 +1662,24 @@ class Pass:
             u = []
             b = self.find_run(t, c, rs, u)
             return b is not None and b[3] and b[4] and not u
+        def count(t, Q):
+            # the runs whose cells can be over the bases `Q` (`idx_in`'s first test), once per arm
+            rs = [x for x in t.runs if self.bases_in(Q, x[0])] if ARMRUN[0] else []
+            n = 0
+            while n < 2 ** 12 and has(t, (Q, n), rs):
+                n += 1
+            return n
         for Q, offs in by.items():
-            ns = []
-            for j, t in enumerate(outs):
-                # the runs whose cells can be over the bases `Q` (`idx_in`'s first test), once per arm
-                rs = [x for x in t.runs if self.bases_in(Q, x[0])] if ARMRUN[0] else []
-                n = 0
-                while n < 2 ** 12 and has(t, (Q, n), rs):
-                    n += 1
-                ns.append(n)
-            K = (ns[-1] - ns[0]) // (len(outs) - 1)
+            # the first and the last arm's blocks give `K`; the others' only matter when `K >= 1`, which the first
+            # block's size may rule out (the last is at most `2 ** 12`)
+            first = count(outs[0], Q)
+            if first + len(outs) - 1 > 2 ** 12:
+                continue
+            last = count(outs[-1], Q)
+            K = (last - first) // (len(outs) - 1)
             if K < 1:
                 continue
+            ns = [first] + [count(t, Q) for t in outs[1:-1]] + [last]
             d = min(n - K * j for j, n in enumerate(ns))
             if d < 0 or K * (len(outs) - 1) + d < 2:
                 continue

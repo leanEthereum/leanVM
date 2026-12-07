@@ -10,8 +10,9 @@ module
 public import LeanVM.Guest.B1.Sig.SphincsBottomComplete
 public import LeanVM.Guest.B1.Sig.SphincsHtComplete
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«verify_sig_lean_sphincs»
+import LeanVM.Guest.Data.ValNames.verify_sig_lean_sphincs
 public import LeanVM.Guest.Data.NameStrings
+import LeanVM.Guest.B1.Sig.WotsComplete
 
 /-!
 # A layer of an honest signature, complete
@@ -39,7 +40,8 @@ theorem sHeightOf_eq {l : Nat} (hl : l < 3) : sHeightOf l = Sphincs.layerHeight 
   rcases (by omega : l = 0 ∨ l = 1 ∨ l = 2) with rfl | rfl | rfl <;> rfl
 
 /-- **Layer `L`'s entries**, signing the value of `S`, its call's `k` spliced in: its counter, the call's, then its path's children. -/
-def layerPops (pk : Sphincs.PublicKey) (m : HashSig.Message) (sig : Sphincs.Signature) (L : Sphincs.Layer) (S : E)
+def layerPops (pk : Sphincs.PublicKeyFields) (m : HashSig.Message) (sig : Sphincs.SignatureFields)
+    (L : Sphincs.Layer) (S : E)
     (k : List Pop) : List Pop :=
   counterPop (sig.layers L).counter.toNat :: (k ++ climbPops "siblings"
     (pNodeE (cellOf128 pk.publicSeed) (adrsCell0 L.val (layerTreeN (digestT pk m sig) L.val))
@@ -51,19 +53,22 @@ def layerPops (pk : Sphincs.PublicKey) (m : HashSig.Message) (sig : Sphincs.Sign
 def sCallArgs (l : Nat) : List V := [sPP, sA0Of l, sA1Of l, sEncOf l]
 
 /-- The arguments of layer `L`'s honest call of `sp_wots`, signing the value of `S`. -/
-def spCallArgs (pk : Sphincs.PublicKey) (m : HashSig.Message) (sig : Sphincs.Signature) (L : Sphincs.Layer) (S : E) :
+def spCallArgs (pk : Sphincs.PublicKeyFields) (m : HashSig.Message) (sig : Sphincs.SignatureFields)
+    (L : Sphincs.Layer) (S : E) :
     List E :=
   [cellOf128 pk.publicSeed, adrsCell0 L.val (Sphincs.treeOfIndex L (digestIdx pk m sig)).val,
     adrsCell1 0 (Sphincs.leafOfIndex L (digestIdx pk m sig)).val 0 0, layerEnc pk (digestIdx pk m sig) sig L S]
 
 /-- **Layer `L`'s call of `sp_wots` under `σ`**, signing the value of `S`: its arguments and its return are the honest
 call's. -/
-def LayerCallAt (pk : Sphincs.PublicKey) (m : HashSig.Message) (sig : Sphincs.Signature) (σ : Val) (L : Sphincs.Layer)
+def LayerCallAt (pk : Sphincs.PublicKeyFields) (m : HashSig.Message) (sig : Sphincs.SignatureFields)
+    (σ : Val) (L : Sphincs.Layer)
     (S : E) : Prop :=
   (sCallArgs L.val).map σ = spCallArgs pk m sig L S ∧
     σ (sLeafOf L.val) = cellOf128 (layerLeaf pk (digestIdx pk m sig) sig L S)
 
-theorem LayerCallAt.congr {pk : Sphincs.PublicKey} {m : HashSig.Message} {sig : Sphincs.Signature} {σ σ' : Val}
+theorem LayerCallAt.congr {pk : Sphincs.PublicKeyFields} {m : HashSig.Message}
+    {sig : Sphincs.SignatureFields} {σ σ' : Val}
     {L : Sphincs.Layer} {S : E} {K : Nat} (h : LayerCallAt pk m sig σ L S)
     (hK : sLayerBase L.val + 48 + 2 * a0W (sAcOf L.val) ≤ K)
     (ha : ∀ k < K, σ' (.n k) = σ (.n k)) : LayerCallAt pk m sig σ' L S := by
@@ -85,7 +90,8 @@ theorem LayerCallAt.congr {pk : Sphincs.PublicKey} {m : HashSig.Message} {sig : 
 /-- **Layer `l` of an honest signature completes** to the root cell of the statement's layer, its call of
 `sp_wots` the honest one. -/
 theorem layer_stage_vals (hB : SphincsBlocksComplete) (hC : SpWotsCalls C) (hm : MemOK rd 256) {bb : E}
-    (hbb : ByteBits rd bb) {pk : Sphincs.PublicKey} {m : HashSig.Message} {sig : Sphincs.Signature}
+    (hbb : ByteBits rd bb) {pk : Sphincs.PublicKeyFields} {m : HashSig.Message}
+    {sig : Sphincs.SignatureFields}
     {l : Nat} (hl : l < 3) {S : E} {r : HashSig.Digest}
     (hr : LayerReaches pk.publicSeed (digestIdx pk m sig) sig ⟨l, hl⟩ (cellVal S) r)
     (σ : Val) (h1 : σ (.n (val% «verify_sig_lean_sphincs» "byte_bits")) = bb) (hbot : BottomPost bb pk m sig σ)

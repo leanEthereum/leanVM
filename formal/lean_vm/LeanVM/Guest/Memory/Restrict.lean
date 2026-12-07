@@ -7,7 +7,7 @@
 
 module
 
-public import LeanVM.Guest.Memory.Retemp
+public import LeanVM.Guest.Memory.Regions
 
 /-!
 # Restricted readers

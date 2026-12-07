@@ -6,19 +6,6 @@
 
 module
 
-import LeanVM.Protocol.EndToEnd.Complete.Theorem
-import LeanVM.Protocol.WithHash
-public import ArkLib.Data.CodingTheory.ReedSolomon
-public import ArkLib.Interaction.Oracle.Security.KnowledgeComposition
-public import Clean.Air.FlatEnsemble
-public import CompPoly.Fields.Binary.BF64
-public import CompPoly.Multilinear.Basic
-public import CompPoly.Multivariate.Eval
-public import CompPoly.Univariate.Lagrange
-public import VCVio.OracleComp.Constructions.SampleableType
-public import VCVio.OracleComp.QueryTracking.LoggingOracle.Core
-public import VCVio.OracleComp.QueryTracking.RandomOracle.Simulation
-public import VCVio.OracleComp.QueryTracking.WriterCost
 
 /-!
 # End-to-end completeness
@@ -30,7 +17,7 @@ the Rust verifier `crates/verifier` at leanVM `40f877dc`. The statements here ar
 
 * `leanVm_complete`: from a witness satisfying leanISA's constraint system at
   admissible sizes, for a valid rate, an honest strategy makes the verifier program accept
-  against every challenge function, committing well-shaped words.
+  against every challenge function, its run shaped.
 * `exists_prove_verifyWith`: for every hash function and permutation, the compiled honest prover
   produces a proof the compiled verifier accepts, as soon as its proof-of-work searches find nonces
   below the fuel; `exists_prove_verify` is the deployed instance.

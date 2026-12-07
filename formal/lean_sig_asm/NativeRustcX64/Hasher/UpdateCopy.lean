@@ -7,7 +7,7 @@ public import NativeRustcX64.Hasher.UpdateInv
 /-!
 # `Hasher::update`'s loop: copying into the buffer (x86-64)
 
-From the loop head (`Inv`), `b3`–`b5` take `t = min (136 - buf_len) remaining` bytes (the slice
+From the loop head (`Inv`), `b3` to `b5` take `t = min (136 - buf_len) remaining` bytes (the slice
 bounds checks, branches to `slice_index_fail`, fail since `buf_len < 136`) and call
 `memcpy(buf + buf_len, data, t)`; on its return the hasher is the one before with those bytes
 written after the buffered ones (`Copied`, `copy_spec`).

@@ -8,11 +8,11 @@
 module
 
 public import LeanVM.Guest.CoreMode.Fn.keccak_layer.ResStL
-public import LeanVM.Guest.CoreMode.Fam.ResF
-public import LeanVM.Guest.EndExecCoreFn
-public import LeanVM.Guest.CoreMode.Fam.TermDefs
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«verify_keccak»
+import LeanVM.Guest.Data.ValNames.verify_keccak
+import LeanVM.Guest.B1.KeccakGkr.VkHead
+import Clean.Circuit.Expression
+import LeanVM.Guest.CoreMode.Fam.FamDefs
 
 /-!
 # `verify_keccak`'s returned cursors
@@ -40,8 +40,7 @@ theorem vk_rets {rd : Reader} {C : CallRel} (hC : CallRel.Le C (coreProgram.Rel 
     {body : List Stmt} (hbd : body = vkT) (hb : Stmt.HoldsList C rd σ body False kret) :
     ∀ s < 12, σ ((vkCall s).2.2.getD 5 (.n (val% «verify_keccak» "fs0@1"))) = σ (.n (val% «verify_keccak» "cursor@1")) * gen ^ (1 + (s + 1) * (84 + 2 * (τ - 3))) := by
   obtain ⟨h33, h47, hcur⟩ := vk_curs hC hτ1 hτ2 htg hbd hb
-  subst hbd
-  rw [vkT, holdsList_append, holdsList_append, holdsList_append, holdsList_append, holdsList_append] at hb
+  rw [hbd, vkT, holdsList_append, holdsList_append, holdsList_append, holdsList_append, holdsList_append] at hb
   obtain ⟨-, -, -, -, -, -, -, -, -, -, -, -, hb⟩ := vkHeadT_holds hτ1 hτ2 htg hb
   rw [holdsList_noRet _ vkFirstT_noRet] at hb
   replace hb := hb.2

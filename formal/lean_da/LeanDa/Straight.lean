@@ -7,13 +7,21 @@ public import Mathlib.Data.Set.Finite.List
 public import LeanDa.MerkleM
 public import Common.Duplex.Calls
 
--- LeanDa/RelCheck.lean
-section
+/-!
+# Straight
+
+In parts:
+
+* The relation's check: its calls, and its nonce search read off the root's draws
+* The commitment's tree, read off the hash calls
+* The straight-line world and its bad events
+* The membership test's soundness by a straight-line argument
+-/
 
 @[expose] public section
 
 /-!
-# The relation's check: its calls, and its nonce search read off the root's draws
+## The relation's check: its calls, and its nonce search read off the root's draws
 
 The membership game's check (`relationWith`) commits to the matrix and runs the nonce search. Its
 hash and permutation calls are bounded (`relCalls`, `ksCalls` and the `isWeightBound_` lemmas), and
@@ -308,15 +316,10 @@ end Chain2
 end LeanDa
 end
 
-end
-
--- LeanDa/StraightTree.lean
-section
-
 @[expose] public section
 
 /-!
-# The commitment's tree, read off the hash calls
+## The commitment's tree, read off the hash calls
 
 For the straight-line proof of the membership test's soundness (`LeanDa.Straight`): the hash inputs of a commitment
 (`commitIn`, the cells' bytes, the blob trees' nodes and the nodes of the tree over the blob roots)
@@ -834,15 +837,10 @@ end Partial
 end LeanDa
 end
 
-end
-
--- LeanDa/StraightBad.lean
-section
-
 @[expose] public section
 
 /-!
-# The straight-line world and its bad events
+## The straight-line world and its bad events
 
 The world of the straight-line proof of the membership test's soundness (`LeanDa.Straight`): `H` and the draws `G`
 two lazily sampled random oracles, `G` on a root and a label (`GSpec`, the duplex lemma's world).
@@ -1578,15 +1576,10 @@ theorem replay_of_mem_support {α : Type} (X : OracleComp (unifSpec + GW) α) (h
 end LeanDa
 end
 
-end
-
--- LeanDa/Straight.lean
-section
-
 @[expose] public section
 
 /-!
-# The membership test's soundness by a straight-line argument
+## The membership test's soundness by a straight-line argument
 
 The simulated world (`idealT`, `LeanDa.StraightBound`: `H` and the challenges random oracles, the
 adversary's permutation calls simulated) is bounded without Benedikt Wagner's forking step. It is
@@ -1678,7 +1671,7 @@ theorem noCoins_merkleRootM (d : ℕ) :
       NoCoins (merkleRootMWithHash H d L) := by
   induction d with
   | zero => intro L hL; exact hL 0
-  | succ d ih =>
+  | succ _ ih =>
     intro L hL
     exact ih _ fun i ↦ noCoins_bind (hL _) fun _ ↦ noCoins_bind (hL _) fun _ ↦ hHc _
 
@@ -1689,7 +1682,7 @@ theorem noCoins_commitCellsM {r : ℕ} (c : Fin (r * 128) → Cell) : NoCoins (c
 theorem noCoins_walkM (path : List Common.DigestBytes) :
     ∀ (idx : ℕ) (node : Common.DigestBytes), NoCoins (walkMWithHash H idx node path) := by
   induction path with
-  | nil => intro idx node; exact noCoins_pure _
+  | nil => intro _ node; exact noCoins_pure _
   | cons s rest ih => intro idx node; exact noCoins_bind (hHc _) fun _ ↦ ih _ _
 
 theorem noCoins_verifyCellM (r : ℕ) (com : Common.DigestBytes) (p : Fin (r * 128)) (x : Cell) (τ : ByteOpening) :
@@ -1904,6 +1897,4 @@ theorem not_good_of_tail (hr : r ≤ maxRows) (L : List (Fin nLabels)) (hlen : L
 end World
 
 end LeanDa
-end
-
 end

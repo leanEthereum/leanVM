@@ -8,7 +8,9 @@ module
 
 public import LeanVM.Guest.B1.Da.Factors
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«da_expand__L»
+import LeanVM.Guest.Data.ValNames.da_expand__L
+public import LeanVM.Guest.B1.Digest.Steps
+import LeanVM.Guest.Value.Tower
 
 /-!
 # `da_expand`

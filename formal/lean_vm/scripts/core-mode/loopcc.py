@@ -40,7 +40,7 @@ def candidates(S=None):
         if k in HELD:
             continue
         # (`CoreMode.isBS`: conditional calls of other functions too)
-        if kinds & {'ite', 'match'} and nkinds <= {'a', 'call', 'ite', 'match', 'callIf'} and \
+        if kinds & {'ite', 'match'} and nkinds <= {'a', 'call', 'ite', 'match', 'callIf', 'dispatch'} and \
                 all(I.callee(s[2]) != k for s in I.stmts(body[:-2]) if s[0] == 'callIf'):
             out.append(k)
             continue
@@ -61,10 +61,10 @@ def infer_one(k, S):
         raise No('no self cell')
     if 0 not in G['entry'] or 1 not in G['entry']:
         raise No('header')
-    # `CoreMode.LoopOkC.rdFree`: a range check or `touch` reads memory only with no pointer fact on the path
-    # (`noPtrL`, checked below); no `frameAddr`
-    mem_read = any(s[0] == 'a' and s[1][0] in ('rangeCheck', 'touch') for s in I.stmts(body))
-    if any(s[0] == 'a' and s[1][0] == 'frameAddr' for s in I.stmts(body)) or (mem_read and (G['preP'] or G['postLP'])):
+    # `CoreMode.LoopOkC.rdFree`: a range check, `touch` or `frameAddr` reads memory only where the loop guarantees no
+    # pointer run
+    mem_read = any(s[0] == 'a' and s[1][0] in ('rangeCheck', 'touch', 'frameAddr') for s in I.stmts(body))
+    if mem_read and G['postLP']:
         raise No('memory read')
     # `CoreMode.tailPass`: the parameters' cells the tail call passes on unchanged
     ps = [2 + b for b, a in enumerate(body[-2][3]) if a == params[b]]
@@ -77,18 +77,31 @@ def infer_one(k, S):
         for r, offs in src:
             if list(offs) != sorted(set(offs)):
                 raise No('offsets')
-            getattr(own, f).append((loopc.run(G, np, r, kps), tuple(offs)))
+            getattr(own, f).append((loopc.run(G, np, r, kps, off=f == 'prePR'), tuple(offs)))
     if any(p[0] not in own.preR for p in own.prePR) or any(p[0] not in own.postR for p in own.postPR):
         raise No('own pointer run cells')
+    # its semantic precondition's runs over its ghosts, body values (`CFun.xpre`, `sem.py`), last (`sigOkLP`)
+    import sem
+    vg, xs = sem.xpre(k)
+    if xs:
+        if own.ghosts:
+            raise No('exempt runs and links')
+        own.ghosts = [('vg', v) for v in vg]
+        own.preR += [x for x in xs if x not in own.preR]
     if I.loop_params(k)[0] != 0:
         raise No('counter not 0')
     cs = {}
+    calls = []
     for s in I.stmts(body[:-2]):
         if s[0] == 'callIf':
             # a conditional call of another function (`CoreMode.callsBL`): checked as a call returning nothing
-            s = ('call', s[2], s[3], [])
-        if s[0] != 'call':
-            continue
+            calls.append(('call', s[2], s[3], []))
+        elif s[0] == 'dispatch':
+            # a dispatch (`CoreMode.callsBL`): each callee checked as a call
+            calls += [('call', f, s[3], s[4]) for f in s[2]]
+        elif s[0] == 'call':
+            calls.append(s)
+    for s in calls:
         f = s[1]
         Gf = S.get(STABLE.get(f, f)) or S.get(f)
         if Gf is None:
@@ -112,8 +125,6 @@ def infer_one(k, S):
                 h.postR.append(q)
         if h.postP or any(p[0] not in h.postR for p in h.postPR):
             raise No('callee pointer run cells')
-        if mem_read and h.postPR:
-            raise No('memory read')
         if f in cs and cs[f].key() != h.key():
             raise No('callee arity')
         cs[f] = h
@@ -125,9 +136,9 @@ def infer_one(k, S):
     P = I.Pass(k, G0).run()
     import callcres
     # (a stream-cursor loop's reads past its cursor: pointer facts the inference wants, the `st` family's residuals
-    # instead, `callcres.st_sub`)
-    if G0.pre != own.pre or G0.preR != own.preR or (k not in callcres.ST_LOOPS and (G0.prePR != own.prePR or
-                                                                                   G0.preP != own.preP)):
+    # instead, `callcres.st_sub`; likewise the reads in a semantic precondition's runs, `xs`)
+    if G0.pre != own.pre or G0.preR != own.preR or (k not in callcres.ST_LOOPS and not xs and
+                                                    (G0.prePR != own.prePR or G0.preP != own.preP)):
         raise No('own precondition grows')
     sigs, hs = {}, {}
     for f, h in cs.items():
@@ -142,7 +153,9 @@ def infer_one(k, S):
     sigOf = lambda g: sigs.get(I.callee(g), EM.C.EMPTY)
     H, Sv, pas = EM.solve(k, P, sigs, sigOf)
     if pas.fails or Sv.miss:
-        raise No('unwitnessed: ' + str((list(pas.fails) + [('miss',) + m for m in Sv.miss])[0])[:60])
+        raise No('unwitnessed: ' + str(([('miss',) + m for m in Sv.miss] + list(pas.fails))[0])[:200])
+    # a loop guarantees no frame run cell (`CoreMode.LoopOkC.fas`)
+    H.fas = []
     if EM.check(k, H, sigOf) is not None:
         raise No('recheck')
     # `CoreMode.hiRes`: a linked upper bound over the parameters, its exponent by a residual
@@ -160,9 +173,33 @@ def infer_one(k, S):
             if any(b >= np for b, _ in q[3][0]) or not any(x[0] == 'lt' and x[2] == hi for x in H.res):
                 raise No('linked bound without residual')
     import callcres
+    # `CoreMode.offRes`: an entry run's bound a parameter's exponent plus an offset, its cell one the tail call passes
+    # on, the room for the offset by the parameter's exponent fact as a residual
+    for b in [bd for r in list(G['preR']) + [p[0] for p in G['preP']] for bd in (r[1], r[2])]:
+        if b[0] == 'ex' and b[1][0] == 'fr' and b[2] != 0:
+            if b[1][1] not in ps:
+                raise No('offset bound not passed on')
+            m = callcres.expq_bound(k, b[1][1] - 2)
+            if m is None or m + b[2] > 2 ** 62:
+                raise No('offset bound without an exponent fact')
+            x = ('lt', ('val', b[1][1] - 2), ('num', m))
+            if x not in H.res:
+                H.res.append(x)
     if H.res and not callcres.res_ok(k, H.res, S):
         raise No('residuals')
-    return dict(cert=H, cs=hs)
+    # a dispatch's callees by its site (`CFun.dsp`, `CoreMode.dspJ`)
+    return dict(cert=H, cs=hs, dsp=callc.dsp_of(k, body))
+
+
+def with_families(k, S):
+    """`infer_one` with the residual families' facts (`callcres.hooked`: a selector's, an exponent fact's, the
+    function's own), under each feature set of `callcres.feature_sets` in turn: its result at the first that passes,
+    else None."""
+    import callcres
+    I.F.clear()
+    I.F.update({'ptr', 'pfr'})
+    with callcres.hooked() as saved:
+        return callcres.solve(k, saved, lambda: infer_one(k, S))[0]
 
 
 def results(verbose=False):
@@ -191,6 +228,13 @@ def _results(verbose=False):
                     I.F.update({'idx', 'rules'})
                     try:
                         out[k] = infer_one(k, S)
+                    except No as e:
+                        # then with the families' facts, under the feature sets of a body with calls
+                        # (`callcres.hooked`, `feature_sets`); the first failure is the one reported
+                        r = with_families(k, S)
+                        if r is None:
+                            raise e
+                        out[k] = r
                     finally:
                         I.F.clear()
                         I.F.update({'ptr', 'pfr'})
@@ -237,7 +281,7 @@ def emit(R, check):
             # runs of witnesses (`emitc.lwits`)
             text = text.replace('public import LeanVM.Guest.CoreMode.Defs\n',
                                 'public import LeanVM.Guest.CoreMode.Defs\npublic import LeanVM.Guest.CoreMode.WitOf\n', 1)
-        files[os.path.join(GENDLC, pack + '.lean')] = callc.noncomputable(text)
+        files[os.path.join(GENDLC, pack + '.lean')] = callc.noncomputable(callc.data_lit(text))
     # by groups of packs (`genfiles.pack_module`)
     files = genfiles.group_packs(files, GENDLC, 'CoreMode.GenDataLC', head,
                                  "The heap certificates of the packs' loop helpers with calls, their callees' heap signatures.")

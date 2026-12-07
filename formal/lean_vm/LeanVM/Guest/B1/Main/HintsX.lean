@@ -8,16 +8,22 @@
 
 module
 
-public import LeanVM.Guest.Memory.GuestHints
-public import LeanVM.Guest.Memory.HonestMain
+import LeanVM.Guest.Memory.GuestHints
+import LeanVM.Guest.Memory.HonestMain
 public import LeanVM.Guest.B1.Main.MainAt
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«main»
-import LeanVM.Guest.Data.ValNames.«main_loop0»
-import LeanVM.Guest.Data.ValNames.«main_loop1»
-import LeanVM.Guest.Data.ValNames.«main_loop4»
+import LeanVM.Guest.Data.ValNames.main
+import LeanVM.Guest.Data.ValNames.main_loop0
+import LeanVM.Guest.Data.ValNames.main_loop1
+import LeanVM.Guest.Data.ValNames.main_loop4
 import LeanVM.Guest.StmtsAppend
 public import LeanVM.Guest.Data.NameStrings
+public import LeanVM.Guest.Memory.HintsLocal
+public import LeanVM.Guest.Memory.GuestHints.Check
+import LeanVM.Guest.B1.Main.Interface
+import LeanVM.Guest.B1.Common.Find
+import LeanVM.Guest.Value.Bits
+import LeanVM.Guest.Value.FieldBits
 
 /-!
 # `main`'s heap hints
@@ -360,7 +366,7 @@ def mHAtoms : List Atom := [
   .const (.n (val% «main» "s39#0")) (word 1 0), .add (.n (val% «main» "s39#1")) (.n (val% «main» "s39#0")) (.n (val% «main» "meta[4]")), .const (.n (val% «main» "s39#2")) (word 1 0),
   .mul (.n (val% «main» "child_carried_size~0")) (.n (val% «main» "meta[6]")) (.n (val% «main» "meta[6]")), .mul (.n (val% «main» "child_carried_size~1")) (.n (val% «main» "child_carried_size~0")) (.n (val% «main» "meta[6]")), .mul (.n (val% «main» "child_carried_size~2")) (.n (val% «main» "child_carried_size~1")) (.n (val% «main» "child_carried_size~1")),
   .mul (.n (val% «main» "child_carried_size~3")) (.n (val% «main» "child_carried_size~2")) (.n (val% «main» "child_carried_size~2")), .mul (.n (val% «main» "child_carried_size")) (.n (val% «main» "child_carried_size~3")) (.n (val% «main» "child_carried_size~3")),
-  .const (.n (val% «main» "s56#0")) (word 1 0), .add (.n (val% «main» "s56#1")) (.n (val% «main» "s56#0")) (.n (val% «main» "meta[6]")), .const (.n (val% «main» "s56#2")) (word 1 0)]
+  .const (.n (val% «main» "s54#0")) (word 1 0), .add (.n (val% «main» "s54#1")) (.n (val% «main» "s54#0")) (.n (val% «main» "meta[6]")), .const (.n (val% «main» "s54#2")) (word 1 0)]
 
 theorem mHAtoms_mem : ∀ a ∈ mHAtoms, a ∈ atomsIn mPre ∨ a ∈ atomsIn mMid := by decide +kernel
 
@@ -380,8 +386,8 @@ theorem mEvs_alloc {σ : Val} {d s : V} (h : ((d, .inr s) : V × (ℕ ⊕ V)) �
     ((d, .inr s) : V × (ℕ ⊕ V)) ∈ mMid.filterMap Stmt.allocSz) : Ev.atom (.hint (.allocDyn d s)) ∈ mEvs σ := by
   have hst : ∀ st : Stmt, Stmt.allocSz st = some (d, .inr s) → st = .atom (.hint (.allocDyn d s)) := by
     intro st hs
-    rcases st with ⟨_ | _ | _ | _ | _ | _ | _ | _ | _ | _ | _ | ⟨_ | _ | _ | _ | _ | _ | _ | _ | _ | _ | _⟩ | _⟩ | _ | _ | _ | _ | _ | _ <;>
-      simp_all [Stmt.allocSz]
+    unfold Stmt.allocSz at hs
+    split at hs <;> simp_all
   apply mEvs_atom
   rcases h with h | h
   · obtain ⟨st, hm, hs⟩ := List.mem_filterMap.mp h
@@ -393,8 +399,8 @@ theorem mEvs_alloc {σ : Val} {d s : V} (h : ((d, .inr s) : V × (ℕ ⊕ V)) �
 theorem mEvs_callsX {σ : Val} {c : Call} (hc : c ∈ calls (mEvs σ)) (hx : c.f ∈ hintsX) :
     c = ⟨fn_idx% «main_loop0», [.n (val% «main» "s38#2"), .n (val% «main» "meta[1]"), .n (val% «main» "lx_table"), .n (val% «main» "meta[0]")], [], decide (σ (.n (val% «main» "s38#1")) ≠ 0)⟩ ∨
       c = ⟨fn_idx% «main_loop1», [.n (val% «main» "s39#2"), .n (val% «main» "meta[4]"), .n (val% «main» "lean_sphincs_table"), .n (val% «main» "meta[3]")], [], decide (σ (.n (val% «main» "s39#1")) ≠ 0)⟩ ∨
-      c = ⟨fn_idx% «main_loop4», [.n (val% «main» "s56#2"), .n (val% «main» "meta[6]"), .n (val% «main» "written"), .n (val% «main» "lx_table"), .n (val% «main» "cover"), .n (val% «main» "lx_slots_g"), .n (val% «main» "lean_sphincs_table"), .n (val% «main» "sp_cover"), .n (val% «main» "lean_sphincs_slots_g"),
-        .n (val% «main» "child_carried"), .n (val% «main» "da_digests"), .n (val% «main» "fiat_shamir_iv[0]"), .n (val% «main» "fiat_shamir_iv[1]"), .n (val% «main» "child_pi"), .n (val% «main» "g_squares"), .n (val% «main» "child_fresh")], [], decide (σ (.n (val% «main» "s56#1")) ≠ 0)⟩ := by
+      c = ⟨fn_idx% «main_loop4», [.n (val% «main» "s54#2"), .n (val% «main» "meta[6]"), .n (val% «main» "written"), .n (val% «main» "lx_table"), .n (val% «main» "cover"), .n (val% «main» "lx_slots_g"), .n (val% «main» "lean_sphincs_table"), .n (val% «main» "sp_cover"), .n (val% «main» "lean_sphincs_slots_g"),
+        .n (val% «main» "child_carried"), .n (val% «main» "da_digests"), .n (val% «main» "fiat_shamir_iv[0]"), .n (val% «main» "fiat_shamir_iv[1]"), .n (val% «main» "child_pi"), .n (val% «main» "g_squares"), .n (val% «main» "child_fresh")], [], decide (σ (.n (val% «main» "s54#1")) ≠ 0)⟩ := by
   obtain ⟨s1, s2, s2', s3, s4, s5, s6⟩ := mBlocks_straight
   have e1 := (straight_parts σ _ s1).2.2.2
   have e2 := (straight_parts σ _ s2).2.2.2
@@ -419,11 +425,11 @@ theorem mEvs_callsX {σ : Val} {c : Call} (hc : c ∈ calls (mEvs σ)) (hx : c.f
   rcases List.mem_append.mp hc with hc | hc
   · rw [e1] at hc
     simp only [List.map_cons, List.map_nil, List.mem_cons, List.not_mem_nil, or_false, mkCall] at hc
-    rcases hc with rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> simp_all
+    rcases hc with rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> simp at hx ⊢
   rcases List.mem_append.mp hc with hc | hc
   · split at hc
     · rw [e2] at hc; simp only [List.map_cons, List.map_nil, List.mem_cons, List.not_mem_nil,
-        or_false, mkCall] at hc; subst hc; simp_all
+        or_false, mkCall] at hc; subst hc; simp at hx ⊢
     · rw [e2'] at hc; exact absurd hc List.not_mem_nil
   rcases List.mem_append.mp hc with hc | hc
   · rw [e3] at hc
@@ -433,10 +439,10 @@ theorem mEvs_callsX {σ : Val} {c : Call} (hc : c ∈ calls (mEvs σ)) (hx : c.f
   · split at hc
     · rw [e4] at hc; exact absurd hc List.not_mem_nil
     · rw [e5] at hc; simp only [List.map_cons, List.map_nil, List.mem_cons, List.not_mem_nil,
-        or_false, mkCall] at hc; subst hc; simp_all
+        or_false, mkCall] at hc; subst hc; simp at hx ⊢
   · rw [e6] at hc
     simp only [List.map_cons, List.map_nil, List.mem_cons, List.not_mem_nil, or_false, mkCall] at hc
-    subst hc; simp_all
+    subst hc; simp at hx ⊢
 
 
 theorem gpow_of_loadHolds {κ : ℕ} (hκ : κ < 64) {M : MemoryImage κ} {x d : E}

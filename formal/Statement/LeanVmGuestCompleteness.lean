@@ -7,8 +7,7 @@ public import Statement.LeanVmGuestProver
 # The leanISA guest program: completeness
 
 The guest program's completeness on the nodes within the deployed limits (`DeployedLimits`) whose
-children the verifier accepts, unless a child's proof exhibits a Keccak-256 collision in its Merkle
-openings (`OpeningsCollide`), its execution made from the statement and the witness
+children the verifier accepts, its execution made from the statement and the witness
 (`GuestExecutionComplete`). The soundness side is `LeanVmGuest.lean`.
 -/
 
@@ -37,43 +36,22 @@ structure DeployedLimits (statement : NodeStatement) (witness : NodeWitness) : P
 
 namespace Completeness
 
-/-! ### A collision in a child's openings -/
-
-/-- **The bytes an opening's climb hashes at `level`** (`climb`): the node it has reached there and
-the sibling its path carries, the left one first. -/
-def climbInput (opening : Opening) (level : ℕ) : Bytes :=
-  let node := Id.run do
-    climb (m := Id) keccakF1600 (← merkleLeafDigestWith (m := Id) keccakF1600 opening.leaf)
-      opening.leafIndex (opening.path.take level)
-  let sibling := opening.path.getD level default
-  if opening.leafIndex / 2 ^ level % 2 = 0 then digestBytes node ++ digestBytes sibling
-  else digestBytes sibling ++ digestBytes node
-
-/-- **A proof's openings exhibit a Keccak-256 collision**: two openings of one phase whose climbs
-hash, at one level of their paths, different bytes to one digest. -/
-def OpeningsCollide (proof : Proof) : Prop :=
-  ∃ phase ∈ proof.openings, ∃ a ∈ phase, ∃ b ∈ phase, ∃ level < a.path.length,
-    level < b.path.length ∧ Collides (climbInput a level) (climbInput b level)
-
 /-- **The guest's execution, made from the statement and the witness, on every node within the
-deployed limits, or a collision in a child's openings**: for every statement and witness with
-`NodeRelation` under the deployed IV (so the deferring verifier accepts every child's proof),
-within the deployed limits (`DeployedLimits`), the executor's run of the guest program on the
-advice made from the statement and the witness (`LeanVM.Guest.guestExecution`,
-`LeanVmGuestProver.lean`) returns a valid execution of the guest program on the statement's digest,
-of committed size at most `2^30`, the sizes the honest prover proves, or some child's proof
-exhibits a Keccak-256 collision (`OpeningsCollide`). Proved by
-`LeanVM.Guest.EndExec.guestExecution_complete_holds`. -/
+deployed limits**: for every statement and witness with `NodeRelation` under the deployed IV (so the
+deferring verifier accepts every child's proof), within the deployed limits (`DeployedLimits`), the
+executor's run of the guest program on the advice made from the statement and the witness
+(`LeanVM.Guest.guestExecution`, `LeanVmGuestProver.lean`) returns a valid execution of the guest
+program on the statement's digest, of committed size at most `2^30`, the sizes the honest prover
+proves. Proved by `LeanVM.Guest.EndExec.guestExecution_complete_holds`. -/
 def GuestExecutionComplete : Prop :=
   ∀ (statement : NodeStatement) (witness : NodeWitness),
     NodeRelation (bytecodeWords guestProgram) (deployedIv guestProgram) statement witness →
     DeployedLimits statement witness →
-    (∃ execution : Execution guestProgram,
+    ∃ execution : Execution guestProgram,
       guestExecution guestProgram statement witness = .ok execution ∧
       ValidExecution guestProgram
         (PublicInput.ofDigest (statementDigest (deployedIv guestProgram) statement)) execution ∧
-      execution.committedSize ≤ 2 ^ 30) ∨
-    ∃ child ∈ witness.children, OpeningsCollide child.proof
+      execution.committedSize ≤ 2 ^ 30
 
 end Completeness
 

@@ -6,9 +6,12 @@
 
 module
 
-public import LeanVM.Guest.B1.Whir.Squeezes
-public import LeanVM.Guest.B1.Whir.SlowSpec
+import LeanVM.Guest.B1.Whir.SlowSpec
 public import LeanVM.Guest.Data.NameStrings
+public import LeanVM.Guest.B1.Whir.IsZeroDef
+public import LeanVM.Guest.B1.Whir.Commit
+import LeanVM.Guest.B1.Fs.Templates
+import Mathlib.Logic.Equiv.PartialEquiv
 
 /-!
 # The batching challenge
@@ -25,7 +28,7 @@ open LeanVM.Guest.Value LeanVM.Protocol LeanVM.Protocol.Compile LeanVM.Protocol.
 
 @[expose] public section
 
-variable {C : CallRel} {rd : Reader} {σ : Val}
+variable {C : CallRel} {rd : Reader} {σ : Val} {c : OsCfg}
 
 /-- What a non-final level's batching challenge leaves: `λ` and the sponge `Fs.squeeze` of the
 carried one, `λ·μ = 1` where `λ ≠ 0`. -/
@@ -47,7 +50,7 @@ theorem osLam_sound {st : OsSt} (hfs : st.fs.length = 5)
   obtain ⟨f0, f1, f2, f3, f4, hf⟩ := fs_five st hfs
   unfold osLam at hok ⊢
   simp only [allOk_append] at hok
-  obtain ⟨⟨hcp, hpd⟩, hrest⟩ := hok
+  obtain ⟨hcp, hpd, hrest⟩ := hok
   rw [hf] at hcp
   simp only [List.zipIdx_cons, List.zipIdx_nil, List.map_cons, List.map_nil, allOk_cons, allOk_nil,
     and_true, stmtOk_atom, holds_copy, osCp, Nat.zero_add] at hcp

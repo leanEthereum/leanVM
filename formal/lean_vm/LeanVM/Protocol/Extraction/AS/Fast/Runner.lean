@@ -4,6 +4,8 @@ public import LeanVM.Protocol.Extraction.AS.Fast.Keys
 public import LeanVM.Ram.Tables.Pow
 public import LeanVM.Protocol.Extraction.AS.Fast.Keccak
 public import LeanVM.Protocol.Extraction.Fast.RunVec
+import LeanVM.Protocol.Extraction.Run
+import LeanVM.Semantics.Lemmas
 
 /-!
 # The candidate run, on the dictionary
@@ -16,7 +18,7 @@ bytecode's (`powTableD`), so a lookup is one read (`gLogD`, the statement's `add
 array updates (`keccakCellsOK`, `Keccak.lean`); the halting loop is `haltLoopD`.
 
 **`candidateD_eq`**: from a dictionary whose two tables are empty, the run is `candidateRunner`'s;
-the other tables are kept (`keeps_candidateD`).
+the other tables are kept.
 -/
 
 namespace LeanVM.Extraction.AS.Direct
@@ -327,21 +329,6 @@ def candidateD (d : Dict) (kc : KConsts) (prog : LeanIsaProgram) (input : Public
       | none => (d, none)
     else (d, none)
   else (d, none)
-
-theorem keeps_candidateD (d : Dict) (kc : KConsts) (prog : LeanIsaProgram) (input : PublicInput)
-    (layout : LayoutLite) (q : Vector K (2 ^ layout.stackLog)) :
-    Keeps [tagMem, tagCode] d (candidateD d kc prog input layout q).1 := by
-  have h : Keeps [tagMem, tagCode] d (powTableD tagCode (powTableD tagMem d (2 ^ layout.logMemory)
-      0 1) (2 ^ prog.logSize) 0 1) :=
-    ((keeps_powTableD (by decide) _ _ _ _).mono (by simp)).trans
-      ((keeps_powTableD (by decide) _ _ _ _).mono (by simp))
-  unfold candidateD
-  split
-  · split
-    · dsimp only
-      split <;> exact h
-    · exact Keeps.refl _ _
-  · exact Keeps.refl _ _
 
 /-- **The run on the dictionary is `candidateRunner`'s**, from empty tables `tagMem`,
 `tagCode`. -/

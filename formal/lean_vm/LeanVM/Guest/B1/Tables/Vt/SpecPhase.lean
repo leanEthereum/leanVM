@@ -8,9 +8,12 @@
 module
 
 public import LeanVM.Protocol.Verifier.Claims
-public import LeanVM.Guest.B1.Tables.Vt.SpecTotals
-public import LeanVM.Guest.B1.Sumcheck.Run
-public import LeanVM.Guest.B1.Gkr.Spec
+import LeanVM.Guest.B1.Sumcheck.Run
+import LeanVM.Guest.B1.Gkr.Spec
+public import LeanVM.Guest.B1.Common.Sponge
+public import LeanVM.Protocol.EndToEnd.Complete.Table
+import LeanVM.Guest.B1.Tables.Vt.SpecBus
+import LeanVM.Guest.B1.Common.Run
 
 /-!
 # The table phase and the public input phase

@@ -23,9 +23,34 @@ private def standardAxioms : IO (List (Name × AxiomVal)) := do
       | throw (IO.userError s!"missing standard axiom '{name}'")
     return (name, info)
 
-private instance : MonadEnv (StateM Environment) where
-  getEnv := get
-  modifyEnv := modify
+/-- The memo of `axiomsOf`, and the declarations being walked with their depth. -/
+private structure Walk where
+  memo : Std.HashMap Name (Array Name) := {}
+  active : Std.HashMap Name Nat := {}
+
+/-- The axioms `c` depends on, through types, values and constructors as `collectAxioms` follows them, and the least
+depth of a declaration being walked that the walk met (a cycle, through an inductive type and its constructors). A
+result is memoized only when its walk met none above `c`, so a memoized result is never one cut short by a cycle, and
+the proofs the checked declarations share are walked once. -/
+private partial def axiomsOf (env : Environment) (depth : Nat) (c : Name) : StateM Walk (Array Name × Nat) := do
+  if let some s := (← get).memo[c]? then return (s, depth)
+  if let some d := (← get).active[c]? then return (#[], d)
+  modify fun w => { w with active := w.active.insert c depth }
+  let step (acc : Array Name × Nat) (d : Name) := do
+    let (s, low) ← axiomsOf env (depth + 1) d
+    return (s.foldl (fun a n => if a.contains n then a else a.push n) acc.1, min acc.2 low)
+  let ofExprs (es : List Expr) := es.foldlM (init := (#[], depth)) fun acc e => e.getUsedConstants.foldlM step acc
+  let (s, low) ← match env.find? c with
+    | some (.axiomInfo _) => pure (#[c], depth)
+    | some (.defnInfo v) => ofExprs [v.type, v.value]
+    | some (.thmInfo v) => ofExprs [v.type, v.value]
+    | some (.opaqueInfo v) => ofExprs [v.type, v.value]
+    | some (.ctorInfo v) => ofExprs [v.type]
+    | some (.recInfo v) => ofExprs [v.type]
+    | some (.inductInfo v) => do v.ctors.foldlM step (← ofExprs [v.type])
+    | some (.quotInfo _) | none => pure (#[], depth)
+  modify fun w => { w with active := w.active.erase c, memo := if low < depth then w.memo else w.memo.insert c s }
+  return (s, low)
 
 def main (args : List String) : IO UInt32 := do
   let projectPath :: project :: modules :: declaration :: rest := args
@@ -42,13 +67,15 @@ def main (args : List String) : IO UInt32 := do
   let imports := roots.toArray.map fun name => ({ module := name.toName } : Import)
   let env ← importModules imports {} (loadExts := false)
   let mut passed := true
+  let mut walk : Walk := {}
   for text in declaration :: rest do
     let name := text.toName
     if (env.find? name).isNone then
       IO.eprintln s!"error: {project}: unknown declaration '{name}'"
       passed := false
       continue
-    let (axioms, _) := (collectAxioms (m := StateM Environment) name).run env
+    let ((axioms, _), walk') := (axiomsOf env 0 name).run walk
+    walk := walk'
     if axioms.isEmpty then
       IO.println s!"'{name}' does not depend on any axioms"
     else

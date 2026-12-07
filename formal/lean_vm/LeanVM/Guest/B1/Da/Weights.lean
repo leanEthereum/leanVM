@@ -6,12 +6,15 @@
 
 module
 
-public import LeanVM.Guest.B1.Da.Blob
-public import LeanVM.Guest.B1.Da.VerifyChk
-public import LeanVM.Guest.B1.Main.Facts
+import LeanVM.Guest.B1.Da.Blob
+import LeanVM.Guest.B1.Da.VerifyChk
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«da_weights»
+import LeanVM.Guest.Data.ValNames.da_weights
 public import LeanVM.Guest.Data.NameStrings
+public import LeanVM.Guest.B1.Da.VerifyDefs
+public import LeanVM.Guest.B1.Da.BlobDefs
+public import LeanVM.Guest.B1.Da.VectorMath
+import LeanVM.Guest.B1.Da.VecFn
 
 /-!
 # `da_weights`, sound

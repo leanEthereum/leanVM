@@ -9,6 +9,7 @@ module
 
 public import LeanVM.Guest.Hints
 public import LeanVM.Cli.Common
+public import Common.KnownAnswers
 
 @[expose] public section
 
@@ -16,7 +17,7 @@ namespace LeanVM.Cli.GuestCase
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
 open LeanVM.Protocol.Compile LeanVM.Protocol.Verifier LeanVM.Node LeanVM.Guest
-open LeanVM.Guest.Hints LeanVM.Guest.Coverage LeanVM.Cli
+open LeanVM.Guest.Hints LeanVM.Guest.Coverage
 
 /-! ## Reading a case -/
 
@@ -52,8 +53,6 @@ def many {α : Type} (item : R α) : R (List α) := do
 
 def eR : R E := do return word (← hex) (← hex)
 
-def kR : R K := do return K.ofBits (← hex)
-
 def bytesR : R (List UInt8) := do
   let t ← tok
   let cs := t.toList
@@ -67,12 +66,16 @@ def digestR : R Digest256 := do return digestOfBytes (← bytesR)
 
 def d128 : R (BitVec 128) := do return bitsLE 128 ((← bytesR).map (·.toNat))
 
-/-- A key as its 32 bytes, split in halves, and a message: a leanXMSS key is its root then its
-parameter, a leanSPHINCS key `PK.seed` then `PK.root` (`to_bytes`). -/
-def claimR : R ((BitVec 128 × BitVec 128) × BitVec 256) := do
-  let pk := (← bytesR).map (·.toNat)
-  let m := (← bytesR).map (·.toNat)
-  return ((bitsLE 128 (pk.take 16), bitsLE 128 (pk.drop 16)), bitsLE 256 m)
+/-- Bytes read by `decode`, which gives `none` on bytes of the wrong length. -/
+def decodedR {α : Type} (decode : List UInt8 → Option α) : R α := do
+  let bytes ← bytesR
+  let some a := decode bytes | throw s!"{bytes.length} bytes are of the wrong length"
+  return a
+
+/-- A claim: its key's 32 bytes (`to_bytes`), read by `key`, then its message's 32. -/
+def claimR {PublicKey : Type} (key : List UInt8 → Option PublicKey) :
+    R (PublicKey × HashSig.Message) := do
+  return (← decodedR key, ← decodedR HashSig.Message.ofBytes?)
 
 def deferR : R BytecodeClaim := do
   expect "defer"
@@ -80,9 +83,9 @@ def deferR : R BytecodeClaim := do
 
 def statementR : R NodeStatement := do
   expect "xmss"
-  let xmss ← many do let ((r, p), m) ← claimR; return ((⟨r, p⟩ : HashSig.PublicKey), m)
+  let xmss ← many (claimR LeanXmss.PublicKey.ofBytes?)
   expect "sphincs"
-  let sphincs ← many do let ((p, r), m) ← claimR; return ((⟨p, r⟩ : Sphincs.PublicKey), m)
+  let sphincs ← many (claimR Sphincs.PublicKey.ofBytes?)
   expect "da"
   let da ← digestR
   return ⟨⟨xmss, sphincs, da⟩, ← deferR⟩
@@ -93,21 +96,18 @@ def childR : R Child := do
   expect "fresh"
   let fresh : BytecodeClaim := ⟨← many eR, ← eR⟩
   expect "proof"
-  let stream ← many eR
-  let openings ← many do many do return (⟨← nat, ← many kR, ← many digestR⟩ : Opening)
-  return ⟨statement, fresh, ⟨stream, openings⟩⟩
+  return ⟨statement, fresh, ← bytesR⟩
 
 def fn128 {n : Nat} (xs : List (BitVec 128)) : Fin n → BitVec 128 := fun i => xs.getD i 0
 
-def xmssSigR : R LeanXmss.Signature := do
+/-- A leanXMSS signature's fields. -/
+def xmssSigR : R LeanXmss.SignatureFields := do
   let index ← nat
-  let layer : R LeanXmss.LayerSignature := do
-    return ⟨← d128, fn128 (← many d128), fn128 (← many d128)⟩
-  let bottom ← layer
-  let top ← layer
-  return ⟨⟨index % 2 ^ 32, Nat.mod_lt _ (by decide)⟩, fun l => if l.val = 0 then bottom else top⟩
+  return ⟨⟨index % 2 ^ 32, Nat.mod_lt _ (by decide)⟩, ← d128, fn128 (← many d128),
+    fn128 (← many d128)⟩
 
-def sphincsSigR : R Sphincs.Signature := do
+/-- A leanSPHINCS signature's fields. -/
+def sphincsSigR : R Sphincs.SignatureFields := do
   let randomizer ← d128
   let fors ← (List.range Sphincs.forsTreeCount).mapM fun _ => do
     return (⟨← d128, fn128 (← many d128)⟩ : Sphincs.ForsTreeOpening)
@@ -120,13 +120,11 @@ def sphincsSigR : R Sphincs.Signature := do
 
 /-- A raw leanXMSS signature with its claim. -/
 def rawXmssR : R (LeanXmssClaim × LeanXmss.Signature) := do
-  let ((r, p), m) ← claimR
-  return (((⟨r, p⟩ : HashSig.PublicKey), m), ← xmssSigR)
+  return (← claimR LeanXmss.PublicKey.ofBytes?, (← xmssSigR).toSignature)
 
 /-- A raw leanSPHINCS signature with its claim. -/
 def rawSphincsR : R (LeanSphincsClaim × Sphincs.Signature) := do
-  let ((p, r), m) ← claimR
-  return (((⟨p, r⟩ : Sphincs.PublicKey), m), ← sphincsSigR)
+  return (← claimR Sphincs.PublicKey.ofBytes?, (← sphincsSigR).toSignature)
 
 def daWitnessR : R LeanVM.Da.MatrixWitness := do return ⟨← many (many eR)⟩
 

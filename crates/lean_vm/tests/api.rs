@@ -7,23 +7,21 @@ const MSG_2: lean_xmss::Message = [2; lean_xmss::MESSAGE_LEN];
 #[test]
 fn public_api_end_to_end() {
     setup(0);
+    set_low_memory(false);
 
     // 1. Eight leanXMSS signatures over three messages, three of the first, four of the second, one of the third,
-    //    by four keys. A key signs each message at its own leaf index, which the statement does not record.
+    //    by four keys pruned to leaf indices 7 to 9: `lean_xmss::key_gen` gives the specification's key, which hashes
+    //    all `2^32` one-time keys. A key signs each message at its own leaf index, which the statement does not record.
+    let _: fn(&lean_xmss::SecretKey) -> _ = lean_xmss::key_gen;
     let keys: Vec<_> = (0..4u8)
-        .map(|k| lean_xmss::key_gen(&[k; lean_xmss::SECRET_KEY_LEN]))
+        .map(|k| lean_xmss::LeanXmssExpandedSecretKey::pruned(&[k; lean_xmss::SECRET_KEY_LEN], 7..=9).unwrap())
         .collect();
-    // The first signature in a bottom tree builds it, so a signer prepares the tree ahead of time. Leaves 7 to 9
-    // share one tree.
-    for (secret_key, _) in &keys {
-        secret_key.set_bottom_tree_cache_size(4);
-        secret_key.prepare(7);
-    }
+    assert_eq!(keys[0].leaf_indices(), 7..=9);
     let mut lean_xmss_input = Vec::new();
     for (leaf_index, (message, count)) in (7..).zip([(MSG_0, 3), (MSG_1, 4), (MSG_2, 1)]) {
-        for (secret_key, pub_key) in &keys[..count] {
+        for secret_key in &keys[..count] {
             let signature = lean_xmss::sign(secret_key, &message, leaf_index);
-            lean_xmss_input.push((*pub_key, message, signature));
+            lean_xmss_input.push((secret_key.public_key(), message, signature));
         }
     }
 

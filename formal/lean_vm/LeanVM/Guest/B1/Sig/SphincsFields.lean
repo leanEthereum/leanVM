@@ -10,9 +10,12 @@ module
 
 public import LeanVM.Guest.B1.Sig.SphincsDigestT
 public import LeanVM.Guest.B1.Sig.Shifts
-import LeanVM.Guest.B1.Sig.Decide
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«verify_sig_lean_sphincs»
+import LeanVM.Guest.Data.ValNames.verify_sig_lean_sphincs
+public import LeanVM.Guest.B1.Sig.KeccakMsg
+import LeanVM.Guest.B1.Sig.Merkle
+import LeanVM.Guest.B1.Sig.Codeword
+import LeanVM.Guest.B1.Sig.WotsSound
 
 /-!
 # The digest's fields

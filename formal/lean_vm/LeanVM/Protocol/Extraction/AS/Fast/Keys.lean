@@ -41,6 +41,8 @@ abbrev tagNode : ℕ := 5
 abbrev tagMem : ℕ := 6
 /-- The bytecode's address table. -/
 abbrev tagCode : ℕ := 7
+/-- The first forward answers the bytecode's hash reads (`HashIndex.lean`). -/
+abbrev tagHash : ℕ := 8
 
 theorem get_set_tagKey (d : Dict) {t t' : ℕ} (ht : t < 256) (ht' : t' < 256) (k k' v : ℕ) :
     (d.set (tagKey t k) v).get (tagKey t' k') =

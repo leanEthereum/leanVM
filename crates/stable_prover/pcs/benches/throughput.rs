@@ -21,7 +21,8 @@ use std::time::Instant;
 use bench_harness::{Plan, Timing, env_usize};
 use isa::pretty_integer;
 use pcs::{RingSwitchOpen, StackClaim, commit, open};
-use primitives::{field::F64, test_rng::Rng};
+use primitives::field::F64;
+use rand::{Rng, SeedableRng, rngs::StdRng};
 use verifier::MIN_LOG_INV_RATE;
 
 #[global_allocator]
@@ -37,24 +38,24 @@ fn main() {
     let trace_span = tracing::info_span!("PCS throughput", log_n, log_inv_rate).entered();
 
     // Random F64 witness (the committed polynomial).
-    let mut rng = Rng::new(0x0192_0000 ^ log_n as u64);
+    let mut rng = StdRng::seed_from_u64(0x0192_0000 ^ log_n as u64);
     let n = 1usize << log_n;
-    let witness: Vec<F64> = (0..n).map(|_| F64(rng.next_u64())).collect();
+    let witness: Vec<F64> = (0..n).map(|_| rng.random()).collect();
     // One point claim over the whole witness, then smaller ones on its quarters, and ring claims on its first half.
     let mut claims = vec![StackClaim {
         offset: 0,
-        low_point: rng.ext_vec(log_n),
+        low_point: (0..log_n).map(|_| rng.random()).collect(),
     }];
     for c in 1..env_usize("PCS_POINT_CLAIMS", 1) {
         claims.push(StackClaim {
             offset: (c % 4) << (log_n - 2),
-            low_point: rng.ext_vec(log_n - 2),
+            low_point: (0..log_n - 2).map(|_| rng.random()).collect(),
         });
     }
     let ring = RingSwitchOpen {
         offset: 0,
         points: (0..env_usize("PCS_RING_CLAIMS", 0))
-            .map(|_| rng.ext_vec(log_n - 1))
+            .map(|_| (0..log_n - 1).map(|_| rng.random()).collect())
             .collect(),
     };
 

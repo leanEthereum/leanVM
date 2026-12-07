@@ -9,10 +9,9 @@
 module
 
 public import LeanVM.Guest.B1.Terminal.TermCompleteB
-public import LeanVM.Guest.B1.Terminal.KidsDepBT
-public import LeanVM.Guest.Budget.Weighs
 public import LeanVM.Guest.Data.NameStrings
 import LeanVM.Guest.LitRef
+public import LeanVM.Guest.Budget.FlatShape
 
 /-!
 # The terminal within its weights
@@ -28,7 +27,7 @@ namespace LeanVM.Guest.B1.VerifySub
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.B1
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
-open LeanVM.Node LeanVM.Guest.Memory
+open LeanVM.Guest.Memory
 open LeanVM.Guest.B1.Main (MemL RegionL)
 
 @[expose] public section

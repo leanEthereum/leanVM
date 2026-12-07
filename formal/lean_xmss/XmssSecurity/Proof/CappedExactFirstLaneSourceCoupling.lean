@@ -5,24 +5,31 @@ public import XmssSecurity.Proof.CappedEncodingGameTrace
 public import XmssSecurity.Proof.BoundedFirstLaneCoupling
 public import XmssSecurity.Proof.Deterministic.Inputs
 
--- XmssSecurity/Proof/CappedGlobalChainHighCoverage.lean
-section
+/-!
+# Capped exact first lane source coupling
+
+In parts:
+
+* The game against the causal simulation, and what a forgery hits
+* The monitored causal game as one oracle computation
+* The causal simulation in the first-lane oracle
+* The exact first lane on the source side
+-/
 
 @[expose] public section
 
 /-!
-# The game against the causal simulation, and what a forgery hits
+## The game against the causal simulation, and what a forgery hits
 
 `sourceGlobalTracedProgram` runs the traced game after key generation with presampled trajectories,
 and `globalHighMonitoredProgram` runs the adversary and the verifier against the monitored causal
 simulation; `SourceGlobalHighMonitoredProgramRelation` relates them (equal results and related
 states, or a bad monitored state). Every value the causal simulation reveals is covered by the
 signatures it returned (`globalHighMonitoredDetailedExecution_support_returnedCovered`, with
-`GlobalReturnedChainValueCovered`). So a winning forgery whose bottom or top chain value is the
-hidden honest value at a coordinate no returned signature revealed makes the public trace, followed
-by the forgery's probes (`globalForgeryPrimaryProbeTrace`), hit
-(`sourceGlobal_origin_implies_right_publicObservedHit`,
-`sourceGlobal_topOrigin_implies_right_publicObservedHit`).
+`GlobalReturnedChainValueCovered`). So a winning forgery whose chain value is the hidden honest
+value at a coordinate no returned signature revealed makes the public trace, followed by the
+forgery's probes (`globalForgeryPrimaryProbeTrace`), hit
+(`sourceGlobal_origin_implies_right_publicObservedHit`).
 -/
 
 open OracleComp OracleSpec
@@ -333,7 +340,7 @@ theorem globalMonitoredTracedStateRelation_initial
   · exact programmedGlobal_filteredKeygen_stateRelation left right hrel
       hleftSupport hrightSupport
   · exact globalFilteredCausalKeygenState_merkleRetained right.1.1
-  · intro index
+  · intro _
     simp [globalFilteredCausalKeygenState]
 
 noncomputable def sourceGlobalTracedDetailedExecution
@@ -514,22 +521,10 @@ theorem globalReturnedChainValueCovered_contains_returned
       (Concrete.CacheView.encodingHash cache secretKey.parameter request.leafIndex
         (request.message, signature.randomness)) = some encoding)
     (chain : ChainIndex) :
-    (chain, .inl request.leafIndex, encoding chain) ∈
+    (chain, request.leafIndex, encoding chain) ∈
       GlobalReturnedChainValueCovered cache secretKey log :=
   returnedChainValueCovered_contains_returned cache secretKey log chain
     request signature encoding hreturned hdecode
-
-theorem globalReturnedChainValueCovered_contains_returnedTop
-    (cache : QueryCache HashSpec) (secretKey : SecretKey)
-    (log : QueryLog SigningSpec) (request : SignRequest)
-    (signature : Signature) (randomness : Randomness) (topEncoding : Encoding)
-    (hreturned : SigningTranscript.Returned log request signature)
-    (htop : secretKey.topSigned (topKeyOf request.leafIndex) = some (randomness, topEncoding))
-    (chain : ChainIndex) :
-    (chain, .inr (topKeyOf request.leafIndex), topEncoding chain) ∈
-      GlobalReturnedChainValueCovered cache secretKey log :=
-  returnedChainValueCovered_contains_returnedTop cache secretKey log chain
-    request signature randomness topEncoding hreturned htop
 
 theorem globalReturnedChainValueCovered_of_comparableCaches
     (parameter : PublicParameter)
@@ -539,7 +534,6 @@ theorem globalReturnedChainValueCovered_of_comparableCaches
     (hleftParameter : leftSecret.parameter = parameter)
     (hrightParameter : rightSecret.parameter = parameter)
     (hlogs : rightLog = leftLog)
-    (htopSigned : leftSecret.topSigned = rightSecret.topSigned)
     (hcaches : HashCachesAgreeOn
       (GlobalSigningComparableHashInput parameter) leftCache rightCache)
     (index : GlobalChainValueIndex)
@@ -552,25 +546,20 @@ theorem globalReturnedChainValueCovered_of_comparableCaches
   change index.2 ∈ ReturnedChainValueCovered leftCache leftSecret
     leftLog index.1
   rw [returnedChainValueCovered_iff] at hindex ⊢
-  rcases hindex with ⟨request, signature, encoding, hreturned, hdecode, hleafIndex,
-    hdigit⟩ | ⟨request, signature, randomness, topEncoding, hreturned, htop, hkey, hdigit⟩
-  · have hhash :
-        Concrete.CacheView.encodingHash leftCache leftSecret.parameter
-            request.leafIndex (request.message, signature.randomness) =
-          Concrete.CacheView.encodingHash rightCache rightSecret.parameter
-            request.leafIndex (request.message, signature.randomness) := by
-      rw [hleftParameter, hrightParameter]
-      unfold Concrete.CacheView.encodingHash Concrete.CacheView.digestAt
-      rw [hcaches _ ⟨request.leafIndex, request.message, signature.randomness,
-        rfl⟩]
-    refine Or.inl ⟨request, signature, encoding, ?_, ?_, hleafIndex, hdigit⟩
-    · simpa [hlogs] using hreturned
-    · rw [hhash]
-      exact hdecode
-  · refine Or.inr ⟨request, signature, randomness, topEncoding, ?_, ?_, hkey, hdigit⟩
-    · simpa [hlogs] using hreturned
-    · rw [htopSigned]
-      exact htop
+  obtain ⟨request, signature, encoding, hreturned, hdecode, hleafIndex, hdigit⟩ := hindex
+  have hhash :
+      Concrete.CacheView.encodingHash leftCache leftSecret.parameter
+          request.leafIndex (request.message, signature.randomness) =
+        Concrete.CacheView.encodingHash rightCache rightSecret.parameter
+          request.leafIndex (request.message, signature.randomness) := by
+    rw [hleftParameter, hrightParameter]
+    unfold Concrete.CacheView.encodingHash Concrete.CacheView.digestAt
+    rw [hcaches _ ⟨request.leafIndex, request.message, signature.randomness,
+      rfl⟩]
+  refine ⟨request, signature, encoding, ?_, ?_, hleafIndex, hdigit⟩
+  · simpa [hlogs] using hreturned
+  · rw [hhash]
+    exact hdecode
 
 theorem globalFilteredCausalLeafHashPlan_ne_reveal
     (secretKey : SecretKey) (input : HashInput)
@@ -741,7 +730,7 @@ theorem globalSignatureRevealResult_covered
       have hindex : index ∈ covered := hindices chain (by simp)
       rw [globalSignatureRevealResult, globalSignatureRevealTrace]
       have htail := ih
-        (replaceSignatureChainValue key signature chain (table index))
+        (replaceSignatureChainValue signature chain (table index))
         (state.recordReveal index (table index))
         (hcovered.recordReveal index (table index) hindex)
         (fun candidate hcandidate => hindices candidate (List.mem_cons_of_mem chain hcandidate))
@@ -753,33 +742,18 @@ theorem globalSignatureRevealResult_covered
 
 theorem globalSignatureFullRevealResult_covered
     (table : GlobalChainValueIndex → Digest)
-    (topSigned : TopIndex → Option (Randomness × Encoding))
     (request : SignRequest) (encoding : ChainIndex → Digit) (signature : Signature)
     (state : GlobalCausalHashState)
     (covered : Set GlobalChainValueIndex)
     (hcovered : GlobalCausalRevealsCovered covered state)
-    (hindices : ∀ randomness topEncoding,
-      topSigned (topKeyOf request.leafIndex) = some (randomness, topEncoding) →
-      (∀ chain, (chain, .inl request.leafIndex, encoding chain) ∈ covered) ∧
-      ∀ chain, (chain, .inr (topKeyOf request.leafIndex), topEncoding chain) ∈ covered) :
+    (hindices : ∀ chain, (chain, request.leafIndex, encoding chain) ∈ covered) :
     GlobalCausalRevealsCovered covered
-        (globalSignatureFullRevealResult table topSigned request encoding signature
+        (globalSignatureFullRevealResult table request encoding signature
           state).2 ∧
       GlobalCausalTraceRevealsCovered covered
-        (globalSignatureFullRevealTrace table topSigned request encoding) := by
-  unfold globalSignatureFullRevealResult globalSignatureFullRevealTrace
-  cases htop : topSigned (topKeyOf request.leafIndex) with
-  | none => exact ⟨hcovered, by simp [GlobalCausalTraceRevealsCovered]⟩
-  | some signed =>
-      obtain ⟨randomness, topEncoding⟩ := signed
-      obtain ⟨hbottom, htopIndices⟩ := hindices randomness topEncoding htop
-      have hfirst := globalSignatureRevealResult_covered table (.inl request.leafIndex) encoding
-        allChains signature state covered hcovered (fun chain _ => hbottom chain)
-      have hsecond := globalSignatureRevealResult_covered table (.inr (topKeyOf request.leafIndex))
-        topEncoding allChains
-        (globalSignatureRevealResult table (.inl request.leafIndex) encoding allChains signature
-          state).1 _ covered hfirst.1 (fun chain _ => htopIndices chain)
-      exact ⟨hsecond.1, hfirst.2.append hsecond.2⟩
+        (globalSignatureFullRevealTrace table request encoding) :=
+  globalSignatureRevealResult_covered table request.leafIndex encoding allChains signature state
+    covered hcovered (fun chain _ => hindices chain)
 
 theorem simulate_eagerTrace_globalFilteredCausalSigningAttempt_support_covered_of_final
     (table : GlobalChainValueIndex → Digest)
@@ -793,17 +767,11 @@ theorem simulate_eagerTrace_globalFilteredCausalSigningAttempt_support_covered_o
     (hcacheLe : result.1.2.cache ≤ finalCache)
     (hdirect : ∀ returnedSignature encoding chain,
       result.1.1 = some returnedSignature →
-      Concrete.topSignedAt keyView.secretKey request.leafIndex = true →
       TargetSum.decodeDigest
         (Concrete.CacheView.encodingHash finalCache
           keyView.secretKey.parameter request.leafIndex
           (request.message, returnedSignature.randomness)) = some encoding →
-      (chain, .inl request.leafIndex, encoding chain) ∈ covered)
-    (htopDirect : ∀ returnedSignature topRandomness topEncoding chain,
-      result.1.1 = some returnedSignature →
-      keyView.secretKey.topSigned (topKeyOf request.leafIndex) =
-        some (topRandomness, topEncoding) →
-      (chain, .inr (topKeyOf request.leafIndex), topEncoding chain) ∈ covered)
+      (chain, request.leafIndex, encoding chain) ∈ covered)
     (hresult : result ∈ support
       ((simulateQ (RevealProbeOracleSimulation.eagerTraceImpl table)
         (globalFilteredCausalSigningAttempt keyView request randomness state)).run)) :
@@ -818,19 +786,21 @@ theorem simulate_eagerTrace_globalFilteredCausalSigningAttempt_support_covered_o
   simp only [List.nil_append] at hresult
   cases hdecode : TargetSum.decodeDigest encoded.1 with
   | none =>
-      simp only [hdecode, simulateQ_pure, WriterT.run_pure] at hresult
+      simp only [hdecode, simulateQ_pure, WriterT.run_pure, map_pure,
+        mem_support_pure_iff] at hresult
       subst result
       exact ⟨hcovered.setCache encoded.2,
         by simp [GlobalCausalTraceRevealsCovered]⟩
   | some encoding =>
       rw [hdecode, simulateQ_bind, WriterT.run_bind',
         simulate_eagerTrace_revealGlobalSignature] at hresult
-      simp only [pure_bind, simulateQ_pure, WriterT.run_pure] at hresult
+      simp only [pure_bind, simulateQ_pure, WriterT.run_pure, map_pure,
+        mem_support_pure_iff] at hresult
       subst result
       let initialSignature := Concrete.CacheReplay.signWithEncoding
         keyView.cache keyView.secretKey request.leafIndex randomness encoding
       let encodedState : GlobalCausalHashState := { state with cache := encoded.2 }
-      let returned := globalSignatureFullRevealResult table keyView.secretKey.topSigned request
+      let returned := globalSignatureFullRevealResult table request
         encoding initialSignature encodedState
       have hstable : Concrete.CacheView.encodingHash finalCache
           keyView.secretKey.parameter request.leafIndex
@@ -841,23 +811,15 @@ theorem simulate_eagerTrace_globalFilteredCausalSigningAttempt_support_covered_o
         simpa [Prod.map, returned, encodedState,
           globalSignatureFullRevealResult_cache]
           using hcacheLe
-      have hindices : ∀ topRandomness topEncoding,
-          keyView.secretKey.topSigned (topKeyOf request.leafIndex) =
-            some (topRandomness, topEncoding) →
-          (∀ chain, (chain, .inl request.leafIndex, encoding chain) ∈ covered) ∧
-          ∀ chain, (chain, .inr (topKeyOf request.leafIndex), topEncoding chain) ∈ covered := by
-        intro topRandomness topEncoding htop
-        refine ⟨fun chain => ?_, fun chain => htopDirect returned.1 topRandomness topEncoding
-          chain rfl htop⟩
-        apply hdirect returned.1 encoding chain
-        · rfl
-        · simp [Concrete.topSignedAt, htop]
-        · simpa [returned, initialSignature,
-            Concrete.CacheReplay.signWithEncoding,
-            globalSignatureFullRevealResult_randomness, hstable] using hdecode
+      have hindices : ∀ chain, (chain, request.leafIndex, encoding chain) ∈ covered := by
+        intro chain
+        apply hdirect returned.1 encoding chain rfl
+        simpa [returned, initialSignature,
+          Concrete.CacheReplay.signWithEncoding,
+          globalSignatureFullRevealResult_randomness, hstable] using hdecode
       simpa [GlobalCausalResultCovered, returned, initialSignature,
         encodedState] using
-        (globalSignatureFullRevealResult_covered table keyView.secretKey.topSigned request
+        (globalSignatureFullRevealResult_covered table request
           encoding initialSignature encodedState covered (hcovered.setCache encoded.2)
             hindices)
 
@@ -873,65 +835,41 @@ theorem simulate_eagerTrace_globalFilteredCausalSignBoundedAttempts_support_cove
     (hcacheLe : result.1.2.cache ≤ finalCache)
     (hdirect : ∀ returnedSignature encoding chain,
       result.1.1 = some returnedSignature →
-      Concrete.topSignedAt keyView.secretKey request.leafIndex = true →
       TargetSum.decodeDigest
         (Concrete.CacheView.encodingHash finalCache
           keyView.secretKey.parameter request.leafIndex
           (request.message, returnedSignature.randomness)) = some encoding →
-      (chain, .inl request.leafIndex, encoding chain) ∈ covered)
-    (htopDirect : ∀ returnedSignature topRandomness topEncoding chain,
-      result.1.1 = some returnedSignature →
-      keyView.secretKey.topSigned (topKeyOf request.leafIndex) =
-        some (topRandomness, topEncoding) →
-      (chain, .inr (topKeyOf request.leafIndex), topEncoding chain) ∈ covered)
+      (chain, request.leafIndex, encoding chain) ∈ covered)
     (hresult : result ∈ support
       ((simulateQ (RevealProbeOracleSimulation.eagerTraceImpl table)
         (globalFilteredCausalSignBoundedAttempts keyView request base attempts trial
           state)).run)) :
     GlobalCausalResultCovered covered result := by
-  induction attempts generalizing trial state result with
-  | zero =>
-      simp only [globalFilteredCausalSignBoundedAttempts, simulateQ_pure,
-        WriterT.run_pure, support_pure, Set.mem_singleton_iff] at hresult
-      subst result
-      exact ⟨hcovered, by simp [GlobalCausalTraceRevealsCovered]⟩
-  | succ attempts ih =>
-      rw [simulate_eagerTrace_globalFilteredCausalSignBoundedAttempts_succ,
-        mem_support_bind_iff] at hresult
-      obtain ⟨attemptResult, hattempt, hcontinuation⟩ := hresult
-      cases hoption : attemptResult.1.1 with
-      | some signature =>
-          unfold globalFilteredCausalSignTraceContinuation at hcontinuation
-          rw [hoption] at hcontinuation
-          simp only [support_pure, Set.mem_singleton_iff] at hcontinuation
-          subst result
-          exact
-            simulate_eagerTrace_globalFilteredCausalSigningAttempt_support_covered_of_final
-              table keyView request _ state covered finalCache attemptResult
-                hcovered hcacheLe hdirect htopDirect hattempt
-      | none =>
-          unfold globalFilteredCausalSignTraceContinuation at hcontinuation
-          rw [hoption, support_map] at hcontinuation
-          obtain ⟨rest, hrest, rfl⟩ := hcontinuation
-          have hrestCacheLe : rest.1.2.cache ≤ finalCache := hcacheLe
-          have hattemptCacheLe : attemptResult.1.2.cache ≤ finalCache :=
-            (simulate_eagerTrace_globalFilteredCausalSignBoundedAttempts_stateExtends
-              attempts (trial + 1) base table keyView request attemptResult.1.2 rest hrest).1.trans
-                hrestCacheLe
-          have hattemptCovered :=
-            simulate_eagerTrace_globalFilteredCausalSigningAttempt_support_covered_of_final
-              table keyView request _ state covered finalCache attemptResult
-                hcovered hattemptCacheLe (by
-                  intro returnedSignature encoding chain hreturned _htop _hdecode
-                  rw [hoption] at hreturned
-                  contradiction) (by
-                  intro returnedSignature topRandomness topEncoding chain hreturned _htop
-                  rw [hoption] at hreturned
-                  contradiction) hattempt
-          have hrestCovered := ih (trial + 1) attemptResult.1.2 rest hattemptCovered.1
-            hrestCacheLe hdirect htopDirect hrest
-          exact ⟨hrestCovered.1,
-            hattemptCovered.2.append hrestCovered.2⟩
+  refine simulate_eagerTrace_globalFilteredCausalSignBoundedAttempts_induction base table keyView request
+    (fun state result => GlobalCausalRevealsCovered covered state → result.1.2.cache ≤ finalCache →
+      (∀ returnedSignature encoding chain, result.1.1 = some returnedSignature →
+        TargetSum.decodeDigest (Concrete.CacheView.encodingHash finalCache
+          keyView.secretKey.parameter request.leafIndex
+          (request.message, returnedSignature.randomness)) = some encoding →
+        (chain, request.leafIndex, encoding chain) ∈ covered) →
+      GlobalCausalResultCovered covered result)
+    (fun _ hcovered _ _ => ⟨hcovered, by simp [GlobalCausalTraceRevealsCovered]⟩)
+    (fun _ state attemptResult _ hattempt _ hcovered hcacheLe hdirect =>
+      simulate_eagerTrace_globalFilteredCausalSigningAttempt_support_covered_of_final
+        table keyView request _ state covered finalCache attemptResult hcovered hcacheLe hdirect hattempt)
+    ?_ attempts trial state result hresult hcovered hcacheLe hdirect
+  intro _ state attemptResult attempts' trial' rest hattempt hoption hrest ih hcovered hcacheLe hdirect
+  have hattemptCacheLe : attemptResult.1.2.cache ≤ finalCache :=
+    (simulate_eagerTrace_globalFilteredCausalSignBoundedAttempts_stateExtends
+      attempts' trial' base table keyView request attemptResult.1.2 rest hrest).1.trans hcacheLe
+  have hattemptCovered :=
+    simulate_eagerTrace_globalFilteredCausalSigningAttempt_support_covered_of_final
+      table keyView request _ state covered finalCache attemptResult hcovered hattemptCacheLe (by
+        intro returnedSignature encoding chain hreturned _hdecode
+        rw [hoption] at hreturned
+        contradiction) hattempt
+  have hrestCovered := ih hattemptCovered.1 hcacheLe hdirect
+  exact ⟨hrestCovered.1, hattemptCovered.2.append hrestCovered.2⟩
 
 theorem simulate_eagerTrace_globalFilteredCausalSigningQuery_support_covered_of_final
     (table : GlobalChainValueIndex → Digest)
@@ -949,32 +887,16 @@ theorem simulate_eagerTrace_globalFilteredCausalSigningQuery_support_covered_of_
         (Concrete.CacheView.encodingHash finalCache
           keyView.secretKey.parameter request.leafIndex
           (request.message, returnedSignature.randomness)) = some encoding →
-      (chain, .inl request.leafIndex, encoding chain) ∈ covered)
-    (htopDirect : ∀ returnedSignature topRandomness topEncoding chain,
-      result.1.1 = some returnedSignature →
-      keyView.secretKey.topSigned (topKeyOf request.leafIndex) =
-        some (topRandomness, topEncoding) →
-      (chain, .inr (topKeyOf request.leafIndex), topEncoding chain) ∈ covered)
+      (chain, request.leafIndex, encoding chain) ∈ covered)
     (hresult : result ∈ support
       ((simulateQ (RevealProbeOracleSimulation.eagerTraceImpl table)
         (globalFilteredCausalSigningQuery keyView request state)).run)) :
     GlobalCausalResultCovered covered result := by
-  obtain ⟨base, attemptResult, hattempt, rfl⟩ :=
-    mem_support_globalFilteredCausalSigningQuery hresult
-  have hcovered' :=
+  obtain ⟨base, hattempt⟩ := mem_support_globalFilteredCausalSigningQuery hresult
+  exact
     simulate_eagerTrace_globalFilteredCausalSignBoundedAttempts_support_covered_of_final
-      signingAttemptLimit 0 base table keyView request state covered finalCache attemptResult
-        hcovered hcacheLe
-        (by
-          intro returnedSignature encoding chain hreturned htopAt hdecode
-          apply hdirect returnedSignature encoding chain _ hdecode
-          simp [topSignedResult, htopAt, hreturned])
-        (by
-          intro returnedSignature topRandomness topEncoding chain hreturned htop
-          apply htopDirect returnedSignature topRandomness topEncoding chain _ htop
-          simp [topSignedResult, Concrete.topSignedAt, htop, hreturned])
-        hattempt
-  exact hcovered'
+      signingAttemptLimit 0 base table keyView request state covered finalCache result
+        hcovered hcacheLe hdirect hattempt
 
 theorem globalFilteredCausalAttackerHashPlan_cache_none_of_noncached
     (secretKey : SecretKey) (input : HashInput)
@@ -1150,12 +1072,7 @@ theorem globalHighMonitoredBaseMappedAdversaryImpl_support_covered_of_final
         (Concrete.CacheView.encodingHash finalCache
           right.1.1.secretKey.parameter request.leafIndex
           (request.message, signature.randomness)) = some encoding →
-      (chain, .inl request.leafIndex, encoding chain) ∈ covered)
-    (htopDirect : ∀ request signature topRandomness topEncoding chain,
-      AttackerAction.sign request (some signature) ∈ attackerActionFragment input result.1 →
-      right.1.1.secretKey.topSigned (topKeyOf request.leafIndex) =
-        some (topRandomness, topEncoding) →
-      (chain, .inr (topKeyOf request.leafIndex), topEncoding chain) ∈ covered)
+      (chain, request.leafIndex, encoding chain) ∈ covered)
     (hresult : result ∈ support
       ((globalHighMonitoredBaseMappedAdversaryImpl right input).run state)) :
     GlobalMonitoredCausalStateCovered covered result.2 := by
@@ -1193,12 +1110,6 @@ theorem globalHighMonitoredBaseMappedAdversaryImpl_support_covered_of_final
             · simp [globalMonitoredCausalResult, attackerActionFragment,
                 hreturned]
             · exact hdecode)
-          (by
-            intro returnedSignature topRandomness topEncoding chain hreturned htop
-            apply htopDirect request returnedSignature topRandomness topEncoding chain
-            · simp [globalMonitoredCausalResult, attackerActionFragment,
-                hreturned]
-            · exact htop)
           hraw
     exact ⟨hrawCovered.1, hcovered.2.append hrawCovered.2⟩
 
@@ -1242,12 +1153,7 @@ theorem globalHighMonitoredMappedAdversaryImpl_support_covered_of_final
         (Concrete.CacheView.encodingHash finalCache
           right.1.1.secretKey.parameter request.leafIndex
           (request.message, signature.randomness)) = some encoding →
-      (chain, .inl request.leafIndex, encoding chain) ∈ covered)
-    (htopDirect : ∀ request signature topRandomness topEncoding chain,
-      AttackerAction.sign request (some signature) ∈ result.2.2 →
-      right.1.1.secretKey.topSigned (topKeyOf request.leafIndex) =
-        some (topRandomness, topEncoding) →
-      (chain, .inr (topKeyOf request.leafIndex), topEncoding chain) ∈ covered)
+      (chain, request.leafIndex, encoding chain) ∈ covered)
     (hresult : result ∈ support
       ((globalHighMonitoredMappedAdversaryImpl right input).run state)) :
     GlobalMonitoredCausalStateCovered covered result.2.1 := by
@@ -1268,9 +1174,6 @@ theorem globalHighMonitoredMappedAdversaryImpl_support_covered_of_final
     apply hdirect request signature encoding chain
     · exact List.mem_append_right state.2 haction
     · exact hdecode
-  · intro request signature topRandomness topEncoding chain haction htop
-    exact htopDirect request signature topRandomness topEncoding chain
-      (List.mem_append_right state.2 haction) htop
   · exact hbaseResult
 
 theorem globalHighMonitoredMappedAdversaryImpl_preserves_cache_extension
@@ -1352,12 +1255,7 @@ theorem simulate_globalHighMonitoredMappedAdversary_support_covered_of_final {α
         (Concrete.CacheView.encodingHash finalCache
           right.1.1.secretKey.parameter request.leafIndex
           (request.message, signature.randomness)) = some encoding →
-      (chain, .inl request.leafIndex, encoding chain) ∈ covered)
-    (htopDirect : ∀ request signature topRandomness topEncoding chain,
-      AttackerAction.sign request (some signature) ∈ finalTrace →
-      right.1.1.secretKey.topSigned (topKeyOf request.leafIndex) =
-        some (topRandomness, topEncoding) →
-      (chain, .inr (topKeyOf request.leafIndex), topEncoding chain) ∈ covered)
+      (chain, request.leafIndex, encoding chain) ∈ covered)
     (result : α × GlobalMonitoredTracedState)
     (hresult : result ∈ support
       ((simulateQ (globalHighMonitoredMappedAdversaryImpl right)
@@ -1390,9 +1288,6 @@ theorem simulate_globalHighMonitoredMappedAdversary_support_covered_of_final {α
             (fun request signature encoding chain haction hdecode =>
               hdirect request signature encoding chain
                 (hheadTraceLe _ haction) hdecode)
-            (fun request signature topRandomness topEncoding chain haction htop =>
-              htopDirect request signature topRandomness topEncoding chain
-                (hheadTraceLe _ haction) htop)
             hhead
       exact ih head.1 head.2 hheadCovered result htail hcacheLe htraceLe
 
@@ -1428,10 +1323,6 @@ theorem globalHighMonitoredVerifierImpl_support_covered
     right (.inl input) state.1 covered baseResult.2.causal.cache hcovered
       hforward baseResult le_rfl
   · intro request signature encoding chain haction _hdecode
-    rcases input with n | hashInput
-    · simp [attackerActionFragment] at haction
-    · simp [attackerActionFragment] at haction
-  · intro request signature topRandomness topEncoding chain haction _htop
     rcases input with n | hashInput
     · simp [attackerActionFragment] at haction
     · simp [attackerActionFragment] at haction
@@ -1566,12 +1457,6 @@ theorem globalHighMonitoredDetailedExecution_support_returnedCovered
           verified.2.2.toSigningLog request signature encoding
             (verified.2.2.sign_mem_toSigningLog request signature haction)
               hdecode chain
-    · intro request signature topRandomness topEncoding chain haction htop
-      exact globalReturnedChainValueCovered_contains_returnedTop
-        verified.2.1.causal.cache right.1.1.secretKey
-          verified.2.2.toSigningLog request signature topRandomness topEncoding
-            (verified.2.2.sign_mem_toSigningLog request signature haction)
-              htop chain
     · exact hhandled
     · exact hhandledCacheLe
     · intro action haction
@@ -1658,27 +1543,18 @@ def globalHighMonitoredErasedResult
       (execution.1, execution.2.2), execution.2.1.causal.cache)),
     execution.2.2)
 
-/-- A probe of the forgery's top value at every digit of every top chain of its top key. -/
-def globalForgeryTopProbeTrace (forgery : Forgery) :
-    RevealProbeOracleSimulation.ActionTrace GlobalChainValueIndex :=
-  (List.ofFn fun chain : ChainIndex => List.ofFn fun digit : Digit =>
-    RevealProbeOracleSimulation.ObservedAction.probe
-      (chain, .inr (topKeyOf forgery.leafIndex), digit)
-      (forgery.signature.top.chainValue chain)).flatten
-
 /-- The number of probes the forgery's primary trace makes. -/
-def forgeryProbeCount : Nat := numChains + numChains * chainLength
+def forgeryProbeCount : Nat := numChains
 
 noncomputable def globalForgeryPrimaryProbeTrace
     (result : ((((PublicKey × SecretKey) × QueryCache HashSpec) ×
       (GameOutcome × QueryCache HashSpec)) × AttackerActionTrace)) :
     RevealProbeOracleSimulation.ActionTrace GlobalChainValueIndex :=
   let encoding := actionTracedForgeryEncoding result
-  (List.ofFn fun chain : ChainIndex =>
+  List.ofFn fun chain : ChainIndex =>
     RevealProbeOracleSimulation.ObservedAction.probe
-      (chain, .inl result.1.2.1.forgery.leafIndex, encoding chain)
-      (result.1.2.1.forgery.signature.chainValue chain)) ++
-    globalForgeryTopProbeTrace result.1.2.1.forgery
+      (chain, result.1.2.1.forgery.leafIndex, encoding chain)
+      (result.1.2.1.forgery.signature.chainValue chain)
 
 theorem globalForgeryPrimaryProbeTrace_all_probes
     (result : ((((PublicKey × SecretKey) × QueryCache HashSpec) ×
@@ -1686,31 +1562,17 @@ theorem globalForgeryPrimaryProbeTrace_all_probes
     (action : RevealProbeOracleSimulation.ObservedAction GlobalChainValueIndex)
     (haction : action ∈ globalForgeryPrimaryProbeTrace result) :
     ∃ index target, action = .probe index target := by
-  unfold globalForgeryPrimaryProbeTrace globalForgeryTopProbeTrace at haction
-  simp only [List.mem_append, List.mem_ofFn, List.mem_flatten] at haction
-  rcases haction with ⟨chain, rfl⟩ | ⟨_, ⟨chain, rfl⟩, haction⟩
-  · exact ⟨_, _, rfl⟩
-  · simp only [List.mem_ofFn] at haction
-    obtain ⟨digit, rfl⟩ := haction
-    exact ⟨_, _, rfl⟩
+  unfold globalForgeryPrimaryProbeTrace at haction
+  simp only [List.mem_ofFn] at haction
+  obtain ⟨chain, rfl⟩ := haction
+  exact ⟨_, _, rfl⟩
 
 theorem globalForgeryPrimaryProbeTrace_length
     (result : ((((PublicKey × SecretKey) × QueryCache HashSpec) ×
       (GameOutcome × QueryCache HashSpec)) × AttackerActionTrace)) :
     (globalForgeryPrimaryProbeTrace result).length = forgeryProbeCount := by
-  unfold globalForgeryPrimaryProbeTrace globalForgeryTopProbeTrace forgeryProbeCount
-  simp only [List.length_append, List.length_ofFn, List.length_flatten, List.map_ofFn,
-    Function.comp_def, List.sum_ofFn, Finset.sum_const, Finset.card_univ, Fintype.card_fin,
-    smul_eq_mul]
-
-theorem globalForgeryTopProbeTrace_mem
-    (forgery : Forgery) (chain : ChainIndex) (digit : Digit) :
-    RevealProbeOracleSimulation.ObservedAction.probe
-        (chain, .inr (topKeyOf forgery.leafIndex), digit)
-        (forgery.signature.top.chainValue chain) ∈
-      globalForgeryTopProbeTrace forgery := by
-  unfold globalForgeryTopProbeTrace
-  exact List.mem_flatten.2 ⟨_, List.mem_ofFn.2 ⟨chain, rfl⟩, List.mem_ofFn.2 ⟨digit, rfl⟩⟩
+  unfold globalForgeryPrimaryProbeTrace forgeryProbeCount
+  simp only [List.length_ofFn]
 
 noncomputable def globalHighMonitoredPublicProjection
     (result : GlobalHighMonitoredProgramResult) :
@@ -1726,12 +1588,12 @@ theorem globalForgeryPrimaryProbeTrace_mem
       (GameOutcome × QueryCache HashSpec)) × AttackerActionTrace))
     (chain : ChainIndex) :
     RevealProbeOracleSimulation.ObservedAction.probe
-        (chain, .inl result.1.2.1.forgery.leafIndex,
+        (chain, result.1.2.1.forgery.leafIndex,
           actionTracedForgeryEncoding result chain)
         (result.1.2.1.forgery.signature.chainValue chain) ∈
       globalForgeryPrimaryProbeTrace result := by
   unfold globalForgeryPrimaryProbeTrace
-  exact List.mem_append_left _ (by simp)
+  simp
 
 theorem sourceGlobalTracedProgram_support_keyView
     (adversary : Adversary)
@@ -1811,7 +1673,7 @@ theorem sourceGlobal_origin_implies_right_publicObservedHit
         Concrete.materializePrecomputation,
         Concrete.precomputedSecretKey] using hdecode
     have hsourceUnrevealed :
-        (chain, .inl left.2.1.1.leafIndex, encoding chain) ∉
+        (chain, left.2.1.1.leafIndex, encoding chain) ∉
           GlobalReturnedChainValueCovered left.2.2.1 left.1.secretKey
             left.2.2.2.toSigningLog := by
       change (_, _) ∉ ReturnedChainValueCovered _ _ _ chain
@@ -1856,18 +1718,18 @@ theorem sourceGlobal_origin_implies_right_publicObservedHit
       hrel.1.1.toStable.1.1
     have hvalueLeft : left.2.1.1.signature.chainValue chain =
         globalKeygenChainValueTable left.1.cache left.1.secretKey
-          (chain, .inl left.2.1.1.leafIndex, encoding chain) := by
+          (chain, left.2.1.1.leafIndex, encoding chain) := by
       simpa [sourceGlobalProgramResult, sourceGlobalExecutionResult,
         eraseGlobalChainKeygenView, actionTraceOutcome,
         globalKeygenChainValueTable, Concrete.materializePrecomputation,
         Concrete.precomputedSecretKey, keygenChainValueTable] using hvalue
     have hrightValue : right.1.1.2
-        (chain, .inl right.2.1.1.leafIndex, encoding chain) =
+        (chain, right.2.1.1.leafIndex, encoding chain) =
           right.2.1.1.signature.chainValue chain := by
       rw [hforgery, hleftTable, htables] at hvalueLeft
       exact hvalueLeft.symm
     have hrightUnrevealed :
-        (chain, .inl right.2.1.1.leafIndex, encoding chain) ∉
+        (chain, right.2.1.1.leafIndex, encoding chain) ∉
           GlobalReturnedChainValueCovered right.2.2.1.causal.cache
             right.1.1.1.secretKey right.2.2.2.toSigningLog := by
       intro hmem
@@ -1879,21 +1741,20 @@ theorem sourceGlobal_origin_implies_right_publicObservedHit
       · rfl
       · exact hparameter.symm
       · exact congrArg AttackerActionTrace.toSigningLog htrace.symm
-      · exact hrel.1.1.toStable.1.2.2.1
       · exact hcausal.1
       · simpa [hforgery] using hmem
     have hcovered :=
       globalHighMonitoredDetailedExecution_support_returnedCovered adversary
         right.1 right.2 hrightExecutionSupport
     let index : GlobalChainValueIndex :=
-      (chain, .inl right.2.1.1.leafIndex, encoding chain)
+      (chain, right.2.1.1.leafIndex, encoding chain)
     let target := right.2.1.1.signature.chainValue chain
     have hprobe : RevealProbeOracleSimulation.ObservedAction.probe index target ∈
         right.2.2.1.trace ++ globalForgeryPrimaryProbeTrace
           (globalHighMonitoredErasedResult right) := by
       apply List.mem_append_right
       change RevealProbeOracleSimulation.ObservedAction.probe
-          (chain, .inl right.2.1.1.leafIndex, encoding chain)
+          (chain, right.2.1.1.leafIndex, encoding chain)
           (right.2.1.1.signature.chainValue chain) ∈
         globalForgeryPrimaryProbeTrace
           (globalHighMonitoredErasedResult right)
@@ -1926,137 +1787,13 @@ theorem sourceGlobal_origin_implies_right_publicObservedHit
     apply RevealProbeOracleSimulation.runObserved_append_eq_true_of_prefix
     exact right.2.2.1.bad_implies_runObserved right.1.1.2 hbad
 
-/-- A forged top chain value that is the hidden honest value at a coordinate no returned signature
-revealed. -/
-noncomputable def GlobalWinningOutcomeTopChainValueHasKeygenOrigin
-    (keygenCache finalCache : QueryCache HashSpec) (secretKey : SecretKey)
-    (outcome : GameOutcome) : Prop :=
-  ∃ chain digit,
-    outcome.forgery.signature.top.chainValue chain =
-      globalKeygenChainValueTable keygenCache secretKey
-        (chain, .inr (topKeyOf outcome.forgery.leafIndex), digit) ∧
-    (.inr (topKeyOf outcome.forgery.leafIndex), digit) ∉
-      returnedChainValueIndices finalCache secretKey outcome.signingLog chain
-
-theorem sourceGlobal_topOrigin_implies_right_publicObservedHit
-    (adversary : Adversary)
-    (left : SourceGlobalTracedProgramResult)
-    (right : GlobalHighMonitoredProgramResult)
-    (hleftSupport : left ∈ support (sourceGlobalTracedProgram adversary))
-    (hrightSupport : right ∈ support (globalHighMonitoredProgram adversary))
-    (hrel : SourceGlobalHighMonitoredProgramRelation left right)
-    (horigin : GlobalWinningOutcomeTopChainValueHasKeygenOrigin
-      (eraseGlobalChainKeygenView (sourceGlobalProgramResult left)).1.1.2
-      (eraseGlobalChainKeygenView (sourceGlobalProgramResult left)).1.2.2
-      (eraseGlobalChainKeygenView (sourceGlobalProgramResult left)).1.1.1.2
-      (eraseGlobalChainKeygenView (sourceGlobalProgramResult left)).1.2.1) :
-    RevealProbeOracleSimulation.ObservedHit
-      (globalHighMonitoredPublicProjection right) := by
-  rcases hrel.2 with hgood | hbad
-  · obtain ⟨chain, digit, hvalue, hnotReturned⟩ := horigin
-    have hleftKeySupport :=
-      sourceGlobalTracedProgram_support_keyView adversary left hleftSupport
-    obtain ⟨hrightKeySupport, hrightExecutionSupport⟩ :=
-      globalHighMonitoredProgram_support_info adversary right hrightSupport
-    obtain ⟨_monitor, _hmonitor, _hagrees, _hrevealed, hcausal,
-      _hretained⟩ := hgood.2.1
-    have hparameter : left.1.secretKey.parameter =
-        right.1.1.1.secretKey.parameter :=
-      (programmedGlobal_secretKey_parameter_eq left.1 right.1 hrel.1
-        hleftKeySupport hrightKeySupport).symm
-    have hforgery : left.2.1.1 = right.2.1.1 :=
-      congrArg Prod.fst hgood.1
-    have htrace : left.2.2.2 = right.2.2.2 := hgood.2.2
-    have hsourceUnrevealed :
-        (chain, .inr (topKeyOf left.2.1.1.leafIndex), digit) ∉
-          GlobalReturnedChainValueCovered left.2.2.1 left.1.secretKey
-            left.2.2.2.toSigningLog := by
-      change (_, _) ∉ ReturnedChainValueCovered _ _ _ chain
-      rw [returnedChainValueCovered_iff_mem_indices]
-      exact hnotReturned
-    have hleftTable := trajectoryProgrammedGlobalChainKeygen_support_table
-      left.1 hleftKeySupport
-    have htables : left.1.table = right.1.1.2 :=
-      hrel.1.1.toStable.1.1
-    have hvalueLeft : left.2.1.1.signature.top.chainValue chain =
-        globalKeygenChainValueTable left.1.cache left.1.secretKey
-          (chain, .inr (topKeyOf left.2.1.1.leafIndex), digit) := by
-      simpa [sourceGlobalProgramResult, sourceGlobalExecutionResult,
-        eraseGlobalChainKeygenView, actionTraceOutcome,
-        Concrete.materializePrecomputation,
-        Concrete.precomputedSecretKey, globalKeygenChainValueTable,
-        keygenChainValueTable] using hvalue
-    have hrightValue : right.1.1.2
-        (chain, .inr (topKeyOf right.2.1.1.leafIndex), digit) =
-          right.2.1.1.signature.top.chainValue chain := by
-      rw [hforgery, hleftTable, htables] at hvalueLeft
-      exact hvalueLeft.symm
-    have hrightUnrevealed :
-        (chain, .inr (topKeyOf right.2.1.1.leafIndex), digit) ∉
-          GlobalReturnedChainValueCovered right.2.2.1.causal.cache
-            right.1.1.1.secretKey right.2.2.2.toSigningLog := by
-      intro hmem
-      apply hsourceUnrevealed
-      apply globalReturnedChainValueCovered_of_comparableCaches
-        left.1.secretKey.parameter left.2.2.1 right.2.2.1.causal.cache
-          left.1.secretKey right.1.1.1.secretKey left.2.2.2.toSigningLog
-            right.2.2.2.toSigningLog
-      · rfl
-      · exact hparameter.symm
-      · exact congrArg AttackerActionTrace.toSigningLog htrace.symm
-      · exact hrel.1.1.toStable.1.2.2.1
-      · exact hcausal.1
-      · simpa [hforgery] using hmem
-    have hcovered :=
-      globalHighMonitoredDetailedExecution_support_returnedCovered adversary
-        right.1 right.2 hrightExecutionSupport
-    let index : GlobalChainValueIndex :=
-      (chain, .inr (topKeyOf right.2.1.1.leafIndex), digit)
-    let target := right.2.1.1.signature.top.chainValue chain
-    have hprobe : RevealProbeOracleSimulation.ObservedAction.probe index target ∈
-        right.2.2.1.trace ++ globalForgeryPrimaryProbeTrace
-          (globalHighMonitoredErasedResult right) := by
-      apply List.mem_append_right
-      unfold globalForgeryPrimaryProbeTrace
-      apply List.mem_append_right
-      exact globalForgeryTopProbeTrace_mem right.2.1.1 chain digit
-    have hnoreveal : ∀ value,
-        RevealProbeOracleSimulation.ObservedAction.reveal index value ∉
-          right.2.2.1.trace ++ globalForgeryPrimaryProbeTrace
-            (globalHighMonitoredErasedResult right) := by
-      intro value hmem
-      rcases List.mem_append.mp hmem with hprefix | hsuffix
-      · exact hrightUnrevealed
-          (hcovered.2 index value (by simpa [index] using hprefix))
-      · obtain ⟨_, _, hprobe⟩ := globalForgeryPrimaryProbeTrace_all_probes _ _ hsuffix
-        cases hprobe
-    unfold RevealProbeOracleSimulation.ObservedHit
-    dsimp only [globalHighMonitoredPublicProjection]
-    apply globalRunObserved_eq_true_of_probe_mem_of_no_reveal
-      right.1.1.2 AdaptiveRevealMonitor.State.empty
-        (right.2.2.1.trace ++ globalForgeryPrimaryProbeTrace
-          (globalHighMonitoredErasedResult right)) index target
-    · simp [AdaptiveRevealMonitor.State.empty]
-    · exact hprobe
-    · simpa [index, target] using hrightValue
-    · exact hnoreveal
-  · unfold RevealProbeOracleSimulation.ObservedHit
-    dsimp only [globalHighMonitoredPublicProjection]
-    apply RevealProbeOracleSimulation.runObserved_append_eq_true_of_prefix
-    exact right.2.2.1.bad_implies_runObserved right.1.1.2 hbad
-
 end XmssSecurity.CappedChain
 end
-
-end
-
--- XmssSecurity/Proof/CappedGlobalChainHighReduction.lean
-section
 
 @[expose] public section
 
 /-!
-# The monitored causal game as one oracle computation
+## The monitored causal game as one oracle computation
 
 `globalHighDirectBaseMappedAdversaryImpl` and `globalHighDirectVerifierImpl` run the causal
 simulation as a computation in `RevealProbeOracleSimulation.World`, its reveals and probes being
@@ -2133,8 +1870,7 @@ noncomputable def globalHighDirectKeygenAfterMaterial
     (parameter : PublicParameter) (material : GlobalChainTrajectoryMaterial)
     (edgeHigh : GlobalChainEdgeIndex → Digest) :
     ProbComp GlobalHighDirectKeyResult := do
-  let topBase ← Concrete.sampleTopBase
-  let run ← (simulateQ randomOracle (Concrete.honestKeygenFrom parameter material.1 topBase)).run
+  let run ← (simulateQ randomOracle (Concrete.honestKeygenFrom parameter material.1)).run
     material.2.2
   let view : ProgrammedGlobalChainKeygenView :=
     (({
@@ -2604,15 +2340,10 @@ theorem map_simulate_globalHighMonitored_verifier_full_projection {α : Type _}
 end XmssSecurity.CappedChain
 end
 
-end
-
--- XmssSecurity/Proof/CappedGlobalFirstLaneExperiment.lean
-section
-
 @[expose] public section
 
 /-!
-# The causal simulation in the first-lane oracle
+## The causal simulation in the first-lane oracle
 
 The adversary's and the signer's oracles of the causal simulation
 (`globalHighDirectOracleExecution`, `globalFilteredCausalSigningQuery`), rewritten into the
@@ -2759,7 +2490,7 @@ noncomputable def globalFirstLaneSigningAttempt
   | none => pure (none, encoded.2)
   | some encoding => do
       let result ← globalFirstLaneLiftRevealProbe
-        ((revealGlobalSignature keyView.secretKey.topSigned request encoding
+        ((revealGlobalSignature request encoding
           (Concrete.CacheReplay.signWithEncoding keyView.cache keyView.secretKey
             request.leafIndex randomness encoding)).run encoded.2)
       pure (some result.1, result.2)
@@ -2783,9 +2514,7 @@ noncomputable def globalFirstLaneSigningQuery
     OracleComp GlobalFirstLaneWorld
       (Option Signature × GlobalCausalHashState) := do
   let base ← FirstLaneOracleSimulation.liftProbComp Concrete.signingRandomness
-  let result ← globalFirstLaneSignBoundedAttempts keyView request base signingAttemptLimit 0
-    state
-  pure (topSignedResult keyView request result)
+  globalFirstLaneSignBoundedAttempts keyView request base signingAttemptLimit 0 state
 
 def globalFirstLaneUniformImpl :
     QueryImpl unifSpec
@@ -3007,7 +2736,7 @@ theorem globalFirstLaneSigningAttempt_hazardBound
   | some encoding =>
       apply OracleComp.isQueryBoundP_bind (n := 0) (m := 0)
       · apply globalFirstLaneLiftRevealProbe_hazardBound
-        exact revealGlobalSignature_run_isProbeQueryBoundP keyView.secretKey.topSigned request
+        exact revealGlobalSignature_run_isProbeQueryBoundP request
           encoding (Concrete.CacheReplay.signWithEncoding keyView.cache
             keyView.secretKey request.leafIndex randomness encoding) encoded.2
       · intro result _
@@ -3043,12 +2772,8 @@ theorem globalFirstLaneSigningQuery_hazardBound
   apply OracleComp.isQueryBoundP_bind (n := 0) (m := 0)
     (globalFirstLaneLiftProbComp_hazardBound Concrete.signingRandomness)
   intro base _
-  apply OracleComp.isQueryBoundP_bind (n := 0) (m := 0)
-    (globalFirstLaneSignBoundedAttempts_hazardBound signingAttemptLimit 0 base
-      keyView request state)
-  intro result _
-  exact OracleComp.isQueryBoundP_pure
-    (p := FirstLaneOracleSimulation.IsHazardQuery) _ 0
+  exact globalFirstLaneSignBoundedAttempts_hazardBound signingAttemptLimit 0 base
+    keyView request state
 
 theorem globalFirstLaneUniformImpl_hazardBound
     (n : Nat) (state : GlobalCausalHashState) :
@@ -3263,7 +2988,7 @@ theorem globalFirstLane_globalLeafInputData_encodingInput
     obtain ⟨data, hdata⟩ := hexists
     have hdomain := domain_eq_of_tweakableHashInput_eq parameter hdata.symm
     generalize data.leafIndex = key at hdomain
-    cases key <;> cases hdomain
+    cases hdomain
   · rfl
 
 theorem globalFirstLaneErase_attackerHashQueryFromHigh_encoding_cached
@@ -3515,7 +3240,7 @@ noncomputable def globalFirstLaneErasedSigningAttemptRaw
   match TargetSum.decodeDigest (truncateHash encoded.1) with
   | none => pure (none, encoded.2)
   | some encoding => do
-      let result ← (revealGlobalSignature keyView.secretKey.topSigned request encoding
+      let result ← (revealGlobalSignature request encoding
         (Concrete.CacheReplay.signWithEncoding keyView.cache keyView.secretKey
           request.leafIndex randomness encoding)).run encoded.2
       pure (some result.1, result.2)
@@ -3534,7 +3259,7 @@ theorem globalFirstLaneErase_signingAttempt_raw
   | none => exact GlobalFirstLaneErases.pure _
   | some encoding =>
       apply (globalFirstLaneErases_liftRevealProbe
-        ((revealGlobalSignature keyView.secretKey.topSigned request encoding
+        ((revealGlobalSignature request encoding
           (Concrete.CacheReplay.signWithEncoding keyView.cache keyView.secretKey
             request.leafIndex randomness encoding)).run encoded.2)).bind
       exact fun result => GlobalFirstLaneErases.pure _
@@ -3548,7 +3273,7 @@ noncomputable def globalFirstLaneErasedSigningAttempt
   match TargetSum.decodeDigest encoded.1 with
   | none => pure (none, encoded.2)
   | some encoding => do
-      let result ← (revealGlobalSignature keyView.secretKey.topSigned request encoding
+      let result ← (revealGlobalSignature request encoding
         (Concrete.CacheReplay.signWithEncoding keyView.cache keyView.secretKey
           request.leafIndex randomness encoding)).run encoded.2
       pure (some result.1, result.2)
@@ -3606,9 +3331,8 @@ theorem globalFirstLaneErase_signingQuery
   unfold globalFirstLaneSigningQuery globalFilteredCausalSigningQuery
   apply (globalFirstLaneErases_liftProbComp Concrete.signingRandomness).bind
   intro base
-  apply (globalFirstLaneErase_signBoundedAttempts signingAttemptLimit 0 base keyView
-    request state).bind
-  exact fun result => GlobalFirstLaneErases.pure _
+  exact globalFirstLaneErase_signBoundedAttempts signingAttemptLimit 0 base keyView
+    request state
 
 theorem globalFirstLaneAttackerHashQueryFromHighRun_eq_lift_of_none
     (high : GlobalChainValueIndex → Digest)
@@ -3944,9 +3668,9 @@ theorem cappedDetailedGameAfterKeygenWithBothTraces_outcome_eq_actionTraceOutcom
     adversary publicKey secretKey initialCache result hresult
   unfold cappedDetailedGameAfterKeygenWithBothTraces at hresult
   rw [mem_support_bind_iff] at hresult
-  obtain ⟨⟨forgery, adversaryState⟩, hadversary, hverifyRest⟩ := hresult
+  obtain ⟨⟨forgery, adversaryState⟩, _, hverifyRest⟩ := hresult
   rw [mem_support_bind_iff] at hverifyRest
-  obtain ⟨⟨verified, finalCache⟩, hverify, hfinal⟩ := hverifyRest
+  obtain ⟨⟨verified, finalCache⟩, _, hfinal⟩ := hverifyRest
   simp only [support_pure, Set.mem_singleton_iff] at hfinal
   subst result
   simp only [actionTraceOutcome]
@@ -4100,15 +3824,10 @@ theorem simulate_globalFirstLaneEagerTrace_chainProjection {α : Type _}
 end XmssSecurity.CappedChain
 end
 
-end
-
--- XmssSecurity/Proof/CappedExactFirstLaneSourceCoupling.lean
-section
-
 @[expose] public section
 
 /-!
-# The exact first lane on the source side
+## The exact first lane on the source side
 
 The source side of the first lane's coupling: `sourceGlobalExactTracedProgram` presamples key
 generation's chain trajectories (`trajectoryProgrammedGlobalChainKeygen`) and runs the detailed game
@@ -4343,7 +4062,6 @@ theorem probEvent_eq_of_evalDist_eq {α : Type _}
     Pr{let x ← computation₁}[event x] = Pr{let x ← computation₂}[event x] :=
   heval.prEvent_eq event
 
-
 theorem encodingObservation?_eq_of_globalSigningCachesAgree
     (secretKey : SecretKey)
     (input : (OracleWorld + SigningSpec).Domain)
@@ -4547,7 +4265,6 @@ theorem relTriple_programmed_globalHighMonitored_sourceExact_action
     · exact Or.inr hbad
   rw [cappedBothTracedMappedAdversaryImpl_query_eq_sourceExactMap]
   simpa using hlifted
-
 
 theorem appendVerificationEncodingObservation_eq_of_globalSigningCachesAgree
     (leftSecret rightSecret : SecretKey)
@@ -4768,7 +4485,6 @@ theorem cappedExactFirstLane_probability_eq_sourceGlobalExact
         prEvent_map]
       rfl
 
-
     _ = Pr{let x ← (sourceGlobalExactProgramResult <$>
           sourceGlobalExactTracedProgram adversary)}[(WinningExactFirstLaneBadEventOccurs ∘ cappedBothEncodingProjection) x] :=
       probEvent_eq_of_evalDist_eq _
@@ -4847,6 +4563,4 @@ theorem cappedBothTraceGameResult_cacheExecution_mem_support
   exact ⟨(result.2.1, result.2.2.1.1), hsigning, rfl⟩
 
 end XmssSecurity.CappedChain
-end
-
 end

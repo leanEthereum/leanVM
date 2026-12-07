@@ -44,8 +44,9 @@ macro "core_cert% " k:ident p:ident i:num nz:("nz")? "[" ms:ident,* "]" : comman
   `(noncomputable def $(dot k `modeCert) : Mode.Cert := ⟨envC, funC, code.chunks.flatten⟩
     kernel_rfl $(dot k `modeSigs) : $(dot k `modeCert).E.sigs = CoreMode.sigTrie [$sigs,*]
     noncomputable def $(dot k `ce) : EndExec.CertE CoreMode.hcTab CoreMode.coreNzs :=
-      ⟨modeCert, cfun, $ok _ (list_mem% $i), ⟨Mode.staticB_of_flat (by decide +kernel), rfl, rfl⟩, rfl, fnSpecC, by decide +kernel,
-        Mode.fnLink_of code_mem rfl rfl rfl, termOk_of (j := idx) (by decide +kernel), $nzT⟩)
+      ⟨modeCert, cfun, $ok _ (list_mem% $i), ⟨Mode.staticB_of_flat (by decide +kernel), rfl, rfl⟩, rfl, rfl, rfl, fnSpecC,
+        by decide +kernel,
+        Mode.fnLink_of code_mem rfl rfl rfl, termOk_of_J tie.1 (by decide +kernel), $nzT⟩)
 
 open LeanVM.Guest.CertLit in
 set_option hygiene false in

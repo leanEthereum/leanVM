@@ -1,7 +1,7 @@
 /-
   LeanVM.Guest.B1.Digest.ChildDigest
 
-  B1 for `child_claim_list_digest` (TRIAGE #89): the digest of a child's claim list,
+  B1 for `child_claim_list_digest`: the digest of a child's claim list,
   rebuilt by either walk, the prover's hint `child_mono` choosing.
 -/
 
@@ -9,11 +9,15 @@ module
 
 public import LeanVM.Guest.B1.Digest.ChildMono
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«child_claim_list_digest»
+import LeanVM.Guest.Data.ValNames.child_claim_list_digest
 import LeanVM.Guest.Value.FieldBits
 import LeanVM.ToMathlib.List
-meta import LeanVM.Guest.KernelRfl
+meta import LeanVM.KernelRfl
 public import LeanVM.Guest.Data.NameStrings
+public import LeanVM.Guest.B1.Digest.ChildList
+import LeanVM.Guest.B1.Digest.Range
+import LeanVM.Guest.Value.Bits
+import Mathlib.Logic.Equiv.PartialEquiv
 
 /-!
 # `child_claim_list_digest`
@@ -37,7 +41,6 @@ noncomputable def cc25Zero : List Stmt := match Fn.body fn% «child_claim_list_d
   | [_, _, .ite _ z _, _, _, _] => z
   | _ => []
 
-set_option maxRecDepth 100000 in
 theorem child_claim_list_digest_shape : Fn.body fn% «child_claim_list_digest» =
     [.atom (.const (.n (val% «child_claim_list_digest» "s1#0")) (word 1 0)), .atom (.add (.n (val% «child_claim_list_digest» "s1#1")) (.n (val% «child_claim_list_digest» "n_g")) (.n (val% «child_claim_list_digest» "s1#0"))),
      .ite (.n (val% «child_claim_list_digest» "s1#1")) cc25Zero
@@ -61,7 +64,6 @@ noncomputable def cc25ZOk : Bool :=
     decide (cc25ZSpec.outV (cc25ZSpec.nb - 1) 0 = V.n (val% «child_claim_list_digest» "digest[0]")) &&
     decide (cc25ZSpec.outV (cc25ZSpec.nb - 1) 1 = V.n (val% «child_claim_list_digest» "digest[1]"))
 
-set_option maxRecDepth 100000 in
 theorem cc25z_ok : cc25ZOk = true := by decide +kernel
 
 /-- The walk by hinted indices gives `ChildListOut` (marks `base · g^j`). -/

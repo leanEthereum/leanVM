@@ -1,17 +1,18 @@
 /-
   LeanVM.Guest.B1.Sig.XmssCore
 
-  A layer of `verify_lean_xmss`: its step addresses a sequential block, and base-4 digits below a
+  `verify_lean_xmss`: its step addresses a sequential block, and base-4 digits below a
   power.
 -/
 
 module
 
-public import LeanVM.Guest.B1.Sig.CompleteKit
-public import LeanVM.Guest.B1.Sig.XmssStep
+public import LeanVM.Guest.B1.Sig.SeqComplete
+public import LeanVM.Guest.B1.Sig.XmssT
+import LeanVM.Guest.B1.Sig.WotsComplete
 
 /-!
-# A layer of `verify_lean_xmss`
+# `verify_lean_xmss`'s step addresses and digits
 
 * `mod_pow_div_mod`: digit `t` of `x mod 4^n` is digit `t` of `x`, `t < n`;
 * `xStepAddrs_seq`: the step addresses are a sequential block (`SeqOK`).

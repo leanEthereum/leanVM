@@ -6,30 +6,27 @@
 
 module
 
-public import LeanVM.Guest.B1.Place.HelperAt
 public import LeanVM.Guest.B1.Place.OsSqGroup
-public import LeanVM.Guest.B1.Whir.CSqLoop
-public import LeanVM.Guest.B1.Whir.HelperTables
 public import LeanVM.Guest.B1.Whir.HelperT
 public import LeanVM.Guest.B1.Whir.Squeezes
 
 /-!
 # `level_positions`, placed
 
-`level_positions__L{S}_L{d}_L{cd}(w0, fs0 .. fs4, positions, win_ptrs, tabs)`
+`level_positions__L{d}_L{cd}(w0, fs0 .. fs4, queries, tabs, g^S)`
 (`lpBody S d cd loop`) allocates its squeeze run `sqz` (`(S + 1)·5` words), stores the capacity
 `cap` in its row `1`, decodes the first word `w0` (`decode_query_windows__L{d}_L{cd}`), runs its
 loop (`lpLoopBody d cd loop`, the squeeze loop's template at offset `0`) over the squeezes
 `1 .. S - 1`, each decoding the next squeeze's word and storing the next capacity, and returns
 the last row's capacity, the capacity after `S - 1` squeezes. The decoders are a group of callees
 placed after its frame and its run (`os_sq_groupE`): decoder `j`'s frame at `lpDecPos … fp j`,
-its windows a run of that frame, which the caller's window pointers name.
+its windows a run of that frame, which the records' window pointers name.
 
 **The statement** (`LpAtDE`, `LpAtE.lean`): with the helper at `fp`, on every memory holding the caller's words
 `Lin fp` (the window table at `tabs`, squeeze `j`'s positions `qwPosOf d (sqSample w0 cap j) i`
-at `positions` and the pointers into decoder `j`'s run at `win_ptrs`, offset `j·(128/d) + i`),
-the helper relates `w0 :: cap ++ [positions, win_ptrs, tabs]` to the last capacity, handing back
-the decoders' runs.
+in the records at `queries`, offset `j·(128/d) + i`, and the pointers into decoder `j`'s run
+`qWins` past them), the helper relates `w0 :: cap ++ [queries, tabs, g^S]` to the last capacity,
+handing back the decoders' runs.
 -/
 
 namespace LeanVM.Guest.B1
@@ -63,14 +60,15 @@ def lpRuns (fs : FnId → ℕ) (cert : FnId → V → ℕ) (name loop : FnId) (S
 def lpN (fs : FnId → ℕ) (name loop : FnId) (S d cd : ℕ) : ℕ :=
   fs name + (S + 1) * 5 + (fs (dqwName d cd) + sqTot fs (lpLvP d cd) loop (S - 1) 0)
 
-/-- The caller's words `level_positions` reads, on a memory: the window table at `tabs`, and at
-offset `j·(128/d) + i` of `positions` and `win_ptrs`, squeeze `j`'s position `i` and the
-pointer into decoder `j`'s run (its frame at `dfp j`). -/
+/-- The caller's words `level_positions` reads, on a memory: the window table at `tabs`, and in
+the records at `queries`, at offset `j·(128/d) + i`, squeeze `j`'s position `i` and, `qWins` past
+it, the pointer into decoder `j`'s run (its frame at `dfp j`). -/
 def LpMem (cert : FnId → V → ℕ) (S d cd : ℕ) (dfp : ℕ → ℕ) (w0 : E) (cap : List E)
-    (pos wp tabs : E) (rd : Reader) : Prop :=
+    (queries tabs : E) (rd : Reader) : Prop :=
   WinTabs rd tabs ∧ ∀ j < S, ∀ i < 128 / d,
-    LoadHolds rd pos (j * (128 / d) + i) (eOfNat (qwPosOf d (sqSample w0 cap j) i)) ∧
-    LoadHolds rd wp (j * (128 / d) + i) (qwPtrAt cert (dqwName d cd) (dfp j) d cd i)
+    LoadHolds rd queries (j * (128 / d) + i) (eOfNat (qwPosOf d (sqSample w0 cap j) i)) ∧
+    LoadHolds rd queries (qWins + (j * (128 / d) + i))
+      (qwPtrAt cert (dqwName d cd) (dfp j) d cd i)
 
 end
 end LeanVM.Guest.B1

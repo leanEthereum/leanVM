@@ -26,7 +26,8 @@ def NoWrap (a : BitVec 64) (n : Nat) : Prop := a.toNat + n ≤ 2 ^ 64
 def Apart (a : BitVec 64) (n : Nat) (a' : BitVec 64) (n' : Nat) : Prop :=
   a.toNat + n ≤ a'.toNat ∨ a'.toNat + n' ≤ a.toNat
 
-/-- `memcpy`'s precondition. -/
+/-- `memcpy`'s precondition. `dst` and `src` are disjoint (`Apart`), so the contract does not cover
+`dst = src`, which the code handles too. -/
 def MemcpyPre (m : MachineData) : Prop :=
   let d := m.regs.X0.toBitVec; let s := m.regs.X1.toBitVec; let n := m.regs.X2.toNat
   Mapped m.dmem d n ∧ Mapped m.dmem s n ∧ NoWrap d n ∧ NoWrap s n ∧ Apart d n s n

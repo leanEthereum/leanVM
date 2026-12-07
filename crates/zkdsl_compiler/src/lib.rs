@@ -29,7 +29,7 @@ use std::collections::HashMap;
 use std::fmt::Write;
 use std::sync::Arc;
 
-use field::{Base, Consts, F64, F128, as_base, g_pow};
+use field::{Base, F64, F128, as_base, g_pow};
 use isa::pretty_integer;
 use isa::{BitsDest, CompiledProgram, DerefMode, Op, OutCells, RHint};
 
@@ -185,7 +185,7 @@ fn assemble(mut lowered: Vec<Lowered>, tables: JumpTables) -> CompiledProgram {
                             match count {
                                 LoopCount::Constant(n) => RHint::Alloc {
                                     ptr,
-                                    size: u32::try_from(n - 1)
+                                    size: u32::try_from(n)
                                         .ok()
                                         .and_then(|n| size.checked_mul(n))
                                         .and_then(|frames| frames.checked_add(tail))

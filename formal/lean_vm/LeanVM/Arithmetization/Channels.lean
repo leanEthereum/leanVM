@@ -8,11 +8,11 @@
 module
 
 public import LeanVM.Parameters.CleanField
-public import LeanVM.Semantics.Lemmas
 public import LeanVM.Arithmetization.Bytecode
 public import Clean.Circuit.Basic
 public import Clean.Utils.Tactics.ProvableStructDeriving
 public import Mathlib.Data.Nat.Log
+import LeanVM.GetElemDecide
 
 @[expose] public section
 

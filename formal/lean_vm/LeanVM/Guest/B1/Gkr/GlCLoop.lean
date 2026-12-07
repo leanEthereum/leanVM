@@ -14,10 +14,11 @@ public import LeanVM.Guest.B1.Common.Loops
 public import LeanVM.Guest.Data.NameStrings
 public import LeanVM.Guest.CoreData
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«gkr_layer__L_loop0»
-import LeanVM.Guest.B1.Tables.Basic
+import LeanVM.Guest.Data.ValNames.gkr_layer__L_loop0
 import LeanVM.Guest.B1.Common.Find
 import LeanVM.Guest.StmtsAppend
+import Mathlib.Logic.Equiv.PartialEquiv
+import Mathlib.Tactic.Continuity
 
 /-!
 # `gkr_layer__L{p}_L{o}_loop0`, completely

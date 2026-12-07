@@ -2,13 +2,18 @@
   LeanVM.Guest.EndExecYPtr
 
   The heap witness pointers as powers below `maxCells`: those a spine pins (`ptr_pow`), and what is left
-  open of the others (`WitPtrRes`), apart from the deployed alignment's checks (`EndExecYWitCells`).
+  open of the others (`WitPtrRes`), apart from the deployed alignment's checks (`EndExecFinal`).
 -/
 
 module
 
-public import LeanVM.Guest.EndExecY
-public import LeanVM.Guest.Bridge.WitSound
+public import LeanVM.Guest.Bridge.WitDefs
+public import LeanVM.Guest.CoreMode.Fam.RefDefs
+import LeanVM.Guest.EndExecDefs
+import LeanVM.Guest.B2C.CellsHold
+import LeanVM.Guest.Memory.GuestFresh
+import LeanVM.Semantics.Lemmas
+import Clean.Circuit.Basic
 
 /-!
 # The heap witness pointers

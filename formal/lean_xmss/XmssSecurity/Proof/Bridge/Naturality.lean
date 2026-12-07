@@ -5,16 +5,27 @@ import all Init.Data.Array.Basic
 public import XmssSecurity.Proof.BoundedFirstLaneCoupling
 public import XmssSecurity.Proof.ForgeryCases
 
--- XmssSecurity/Proof/CappedGlobalKeygen.lean
-section
+/-!
+# Naturality
+
+In parts:
+
+* Key generation with every chain presampled
+* Key generation over two chain tables
+* Presampling every chain from a tape of hash outputs
+* Presampled chains as uniform key generation randomness
+* Chain walks answered from a matching table
+* A winning encoding event in the signing trace
+* An accepting verification caches its chain steps
+-/
 
 @[expose] public section
 
 /-!
-# Key generation with every chain presampled
+## Key generation with every chain presampled
 
-`GlobalChainValueIndex` names every chain value of key generation at both layers (a chain, a chain
-key and a digit), and `globalKeygenChainValueTable` reads that table from key generation's cache.
+`GlobalChainValueIndex` names every chain value of key generation (a chain, a chain key and a
+digit), and `globalKeygenChainValueTable` reads that table from key generation's cache.
 Key generation (`actualGlobalChainKeygen`) equals in distribution the run that first walks every
 chain, sampling and programming each fresh step, and then runs key generation from the warm cache
 (`evalDist_actualGlobalChainKeygen_eq_programmedAllChainTrajectories`). The table this presampling
@@ -106,17 +117,8 @@ theorem globalChainInputProbe?_chainInput
     (step : ChainStep) (value : Digest) :
     globalChainInputProbe? parameter
       (Concrete.CacheView.chainInput parameter leafIndex chain step value) =
-      some ((chain, .inl leafIndex, chainStepDigit step), value) :=
-  globalChainInputProbe?_keyChainInput parameter (.inl leafIndex) chain step value
-
-@[simp]
-theorem globalChainInputProbe?_topChainInput
-    (parameter : PublicParameter) (key : TopIndex) (chain : ChainIndex)
-    (step : ChainStep) (value : Digest) :
-    globalChainInputProbe? parameter
-      (Concrete.CacheView.topChainInput parameter key chain step value) =
-      some ((chain, .inr key, chainStepDigit step), value) :=
-  globalChainInputProbe?_keyChainInput parameter (.inr key) chain step value
+      some ((chain, leafIndex, chainStepDigit step), value) :=
+  globalChainInputProbe?_keyChainInput parameter leafIndex chain step value
 
 theorem globalChainInputProbe?_eq_none_of_atHashAddress
     (parameter : PublicParameter) (domain : HashDomain) (input : HashInput)
@@ -279,58 +281,30 @@ theorem allChains_nodup : allChains.Nodup :=
 theorem mem_allChains (chain : ChainIndex) : chain ∈ allChains := by
   simp [allChains]
 
-noncomputable local instance : SampleableType (TopIndex → ChainIndex → Digest) :=
-  SampleableType.ofFintype (TopIndex → ChainIndex → Digest)
-
-/-- Both layers' chain starts, as one table. -/
-noncomputable def Concrete.sampleChainStarts : ProbComp (ChainKey → ChainIndex → Digest) := do
-  let secret ← Concrete.sampleSecret
-  let topSecret ← Concrete.sampleTopSecret
-  pure (Sum.elim secret topSecret)
-
-attribute [local semireducible] Concrete.sampleTopSecret in
-theorem Concrete.sampleTopSecret_eq :
-    Concrete.sampleTopSecret = $ᵗ (TopIndex → ChainIndex → Digest) := rfl
+/-- The chain starts of every one-time key, as one table over chain keys. -/
+noncomputable def Concrete.sampleChainStarts : ProbComp (ChainKey → ChainIndex → Digest) :=
+  Concrete.sampleSecret
 
 theorem Concrete.evalDist_sampleChainStarts_eq_uniform :
-    Concrete.sampleChainStarts =ᵈ ($ᵗ (ChainKey → ChainIndex → Digest)) := by
-  have hmap : Concrete.sampleChainStarts =
-      (fun pair : (LeafIndex → ChainIndex → Digest) × (TopIndex → ChainIndex → Digest) =>
-        Sum.elim pair.1 pair.2) <$>
-        (Prod.mk <$> Concrete.sampleSecret <*> ($ᵗ (TopIndex → ChainIndex → Digest))) := by
-    rw [← Concrete.sampleTopSecret_eq]
-    simp [Concrete.sampleChainStarts, seq_eq_bind_map, map_eq_bind_pure_comp, bind_assoc]
-  have hsecret : Concrete.sampleSecret =ᵈ ($ᵗ (LeafIndex → ChainIndex → Digest)) :=
-    (EvalDistEq.of_eq Concrete.sampleSecret_eq).trans (uniformSample_evalDistEq_inst _ _)
-  rw [hmap]
-  exact ((((prod_seq_evalDistEq_left hsecret _).trans uniformSample_prod_evalDistEq_seq.symm).map
-    _).trans (SampleableType.map_uniformSample_evalDistEq_of_bijective
-      (Equiv.sumArrowEquivProdArrow LeafIndex TopIndex (ChainIndex → Digest)).symm.bijective)).trans
-    (uniformSample_evalDistEq_inst _ _)
+    Concrete.sampleChainStarts =ᵈ ($ᵗ (ChainKey → ChainIndex → Digest)) :=
+  (EvalDistEq.of_eq Concrete.sampleSecret_eq).trans (uniformSample_evalDistEq_inst _ _)
 
-/-- The secret key of key generation with chain starts `start` and top signatures `topSigned`. -/
-def startSecretKey (parameter : PublicParameter) (start : ChainKey → ChainIndex → Digest)
-    (topSigned : TopIndex → Option (Randomness × Encoding)) : SecretKey :=
-  SecretKey.withoutPrecomputation parameter (fun leafIndex => start (.inl leafIndex))
-    (fun key => start (.inr key)) topSigned
+/-- The secret key of key generation with chain starts `start`. -/
+def startSecretKey (parameter : PublicParameter) (start : ChainKey → ChainIndex → Digest) :
+    SecretKey :=
+  SecretKey.withoutPrecomputation parameter start
 
 @[simp] theorem startSecretKey_keyChainStart (parameter : PublicParameter)
-    (start : ChainKey → ChainIndex → Digest)
-    (topSigned : TopIndex → Option (Randomness × Encoding)) :
-    (startSecretKey parameter start topSigned).keyChainStart = start := by
-  funext key
-  cases key <;> rfl
+    (start : ChainKey → ChainIndex → Digest) :
+    (startSecretKey parameter start).keyChainStart = start := rfl
 
 @[simp] theorem startSecretKey_keyChainStart_apply (parameter : PublicParameter)
-    (start : ChainKey → ChainIndex → Digest)
-    (topSigned : TopIndex → Option (Randomness × Encoding)) (key : ChainKey) (chain : ChainIndex) :
-    (startSecretKey parameter start topSigned).keyChainStart key chain = start key chain := by
-  cases key <;> rfl
+    (start : ChainKey → ChainIndex → Digest) (key : ChainKey) (chain : ChainIndex) :
+    (startSecretKey parameter start).keyChainStart key chain = start key chain := rfl
 
 @[simp] theorem startSecretKey_parameter (parameter : PublicParameter)
-    (start : ChainKey → ChainIndex → Digest)
-    (topSigned : TopIndex → Option (Randomness × Encoding)) :
-    (startSecretKey parameter start topSigned).parameter = parameter := rfl
+    (start : ChainKey → ChainIndex → Digest) :
+    (startSecretKey parameter start).parameter = parameter := rfl
 
 noncomputable def actualGlobalChainKeygen :
     ProbComp ProgrammedGlobalChainKeygenView := do
@@ -356,19 +330,18 @@ theorem actualGlobalChainKeygen_support_table
 /-- The key generation view of a run of key generation's honest computation. -/
 noncomputable def keygenViewOfRun (parameter : PublicParameter)
     (start : ChainKey → ChainIndex → Digest)
-    (run : (Digest × (TopIndex → Option (Randomness × Encoding))) × QueryCache HashSpec) :
+    (run : (Digest) × QueryCache HashSpec) :
     ProgrammedGlobalChainKeygenView where
-  publicKey := ⟨run.1.1, parameter⟩
-  secretKey := startSecretKey parameter start run.1.2
+  publicKey := ⟨run.1, parameter⟩
+  secretKey := startSecretKey parameter start
   cache := run.2
-  table := globalKeygenChainValueTable run.2 (startSecretKey parameter start run.1.2)
+  table := globalKeygenChainValueTable run.2 (startSecretKey parameter start)
 
 noncomputable def explicitGlobalChainKeygen :
     ProbComp ProgrammedGlobalChainKeygenView := do
   let parameter ← Concrete.samplePublicParameter
   let start ← Concrete.sampleChainStarts
-  let topBase ← Concrete.sampleTopBase
-  let run ← (simulateQ randomOracle (Concrete.honestKeygenFrom parameter start topBase)).run ∅
+  let run ← (simulateQ randomOracle (Concrete.honestKeygenFrom parameter start)).run ∅
   pure (keygenViewOfRun parameter start run)
 
 theorem evalDist_actualGlobalChainKeygen_eq_explicit :
@@ -387,17 +360,11 @@ theorem evalDist_actualGlobalChainKeygen_eq_explicit :
   intro parameter
   apply EvalDistEq.bind_right
   intro secret
-  apply EvalDistEq.bind_right
-  intro topSecret
-  apply EvalDistEq.bind_right
-  intro topBase
   have hhonest :
       simulateQ romImpl
-          (liftM (Concrete.honestKeygen parameter secret topSecret
-            (fun key _ => pure (topBase key)) : OracleComp HashSpec _)) =
+          (liftM (Concrete.honestKeygen parameter secret : OracleComp HashSpec _)) =
         simulateQ (randomOracle : QueryImpl HashSpec (StateT (QueryCache HashSpec) ProbComp))
-          (Concrete.honestKeygen parameter secret topSecret
-            (fun key _ => pure (topBase key)) : OracleComp HashSpec _) := by
+          (Concrete.honestKeygen parameter secret : OracleComp HashSpec _) := by
     simp only [romImpl]
     exact QueryImpl.simulateQ_add_liftM_right (unifFwdImpl HashSpec)
       (randomOracle : QueryImpl HashSpec (StateT (QueryCache HashSpec) ProbComp)) _
@@ -905,7 +872,7 @@ theorem Concrete.fixedSeedChainTrajectories_preserves_otherChain_none
           subst candidate
           exact haddress
         · apply Concrete.chainTrajectory_queryBound_zero_of_avoids
-          intro offset hoffset hvalid heq
+          intro offset _ hvalid heq
           exact hne (ChainKey.chainDomain_injective heq).2.1
       · exact habsent
       · exact hfirst
@@ -1927,9 +1894,8 @@ noncomputable def allChainTrajectoryKeygen :
     ProbComp (ProgrammedGlobalChainKeygenView × AllChainTrajectories) := do
   let parameter ← Concrete.samplePublicParameter
   let start ← Concrete.sampleChainStarts
-  let topBase ← Concrete.sampleTopBase
   let trajectoryResult ← Concrete.allChainTrajectoriesFromCache parameter start ∅ allChains
-  let run ← (simulateQ randomOracle (Concrete.honestKeygenFrom parameter start topBase)).run
+  let run ← (simulateQ randomOracle (Concrete.honestKeygenFrom parameter start)).run
     trajectoryResult.2
   pure (keygenViewOfRun parameter start run, trajectoryResult.1)
 
@@ -1938,8 +1904,7 @@ noncomputable def programmedAllChainTrajectoryKeygen :
   let parameter ← Concrete.samplePublicParameter
   let start ← Concrete.sampleChainStarts
   let trajectoryResult ← programmedAllChainTrajectoriesFromCache parameter start ∅ allChains
-  let topBase ← Concrete.sampleTopBase
-  let run ← (simulateQ randomOracle (Concrete.honestKeygenFrom parameter start topBase)).run
+  let run ← (simulateQ randomOracle (Concrete.honestKeygenFrom parameter start)).run
     trajectoryResult.2
   pure (keygenViewOfRun parameter start run, trajectoryResult.1)
 
@@ -1950,7 +1915,6 @@ theorem evalDist_allChainTrajectoryKeygen_eq_programmed :
   intro parameter
   apply EvalDistEq.bind_right
   intro start
-  refine (OracleComp.EvalDistEq.bind_bind_swap _ _ _).trans ?_
   exact (evalDist_allChainTrajectories_eq_programmed parameter start allChains ∅
     allChains_nodup (by simp [AllChainAddressesAbsent])).bind_left _
 
@@ -1967,10 +1931,8 @@ theorem evalDist_explicitGlobalChainKeygen_eq_allChainTrajectoryKeygen :
   intro parameter
   apply EvalDistEq.bind_right
   intro start
-  apply EvalDistEq.bind_right
-  intro topBase
   refine ((evalDist_run_eq_allChainTrajectories_then parameter start _
-    (honestKeygenFrom_coversKeyChains parameter start topBase) allChains ∅).bind_left _).trans
+    (honestKeygenFrom_coversKeyChains parameter start) allChains ∅).bind_left _).trans
       (.of_eq ?_)
   simp only [bind_assoc]
 
@@ -2065,7 +2027,7 @@ theorem Concrete.allChainTrajectoriesFromCache_chain_component_support
         exact ⟨cache, first.2, first.1, hfirst, hrestInfo.1⟩
       · exact ih first.2 rest selected htailNodup hselected hrest
 
-/-- The chain trajectories warm every chain of both layers. -/
+/-- The chain trajectories warm every chain. -/
 theorem Concrete.allChainTrajectoriesFromCache_chainsWarm
     (parameter : PublicParameter) (start : ChainKey → ChainIndex → Digest)
     (initialCache : QueryCache HashSpec)
@@ -2311,7 +2273,7 @@ theorem programmedGlobalChainTrajectoryMaterial_initialRelation
     have hdomain : ∀ (key : ChainKey) chain step, key.chainDomain chain step ≠ domain := by
       intro key chain step heq
       subst domain
-      cases key <;> exact hretained
+      exact hretained
     rw [programmedGlobalChainTrajectoryMaterial_none_of_notChain parameter left hleft domain
         hdomain input haddress,
       programmedGlobalChainTrajectoryMaterial_none_of_notChain parameter right hright domain
@@ -2320,7 +2282,7 @@ theorem programmedGlobalChainTrajectoryMaterial_initialRelation
     have hdomain : ∀ (chainKey : ChainKey) chain step,
         chainKey.chainDomain chain step ≠ key.leafDomain := by
       intro chainKey chain step heq
-      cases chainKey <;> cases key <;> simp [ChainKey.chainDomain, ChainKey.leafDomain] at heq
+      simp [ChainKey.chainDomain, ChainKey.leafDomain] at heq
     -- Both sides at `Option HashOutput`: `none` at the two inputs' `Range`s would make the kernel
     -- compare the inputs by evaluating them.
     have hnone (material : GlobalChainTrajectoryMaterial)
@@ -2334,21 +2296,20 @@ theorem programmedGlobalChainTrajectoryMaterial_initialRelation
 structure CoupledGlobalChainKeygenView where
   start : ChainKey → ChainIndex → Digest
   table : GlobalChainValueIndex → Digest
-  run : (Digest × (TopIndex → Option (Randomness × Encoding))) × QueryCache HashSpec
+  run : (Digest) × QueryCache HashSpec
 
 def CoupledGlobalChainKeygenView.toProgrammedView
     (parameter : PublicParameter) (view : CoupledGlobalChainKeygenView) :
     ProgrammedGlobalChainKeygenView where
-  publicKey := ⟨view.run.1.1, parameter⟩
-  secretKey := startSecretKey parameter view.start view.run.1.2
+  publicKey := ⟨view.run.1, parameter⟩
+  secretKey := startSecretKey parameter view.start
   cache := view.run.2
   table := view.table
 
 noncomputable def coupledGlobalChainKeygenExperiment
     (parameter : PublicParameter) : ProbComp CoupledGlobalChainKeygenView := do
   let material ← programmedGlobalChainTrajectoryMaterial parameter
-  let topBase ← Concrete.sampleTopBase
-  let run ← (simulateQ randomOracle (Concrete.honestKeygenFrom parameter material.1 topBase)).run
+  let run ← (simulateQ randomOracle (Concrete.honestKeygenFrom parameter material.1)).run
     material.2.2
   pure { start := material.1, table := globalChainTrajectoryMaterialTable material, run }
 
@@ -2356,13 +2317,12 @@ theorem programmedGlobalChainTrajectoryMaterial_table_eq_keygenTable
     (parameter : PublicParameter) (material : GlobalChainTrajectoryMaterial)
     (hmaterial : material ∈ support
       (programmedGlobalChainTrajectoryMaterial parameter))
-    (cache : QueryCache HashSpec) (hle : material.2.2 ≤ cache)
-    (topSigned : TopIndex → Option (Randomness × Encoding)) :
+    (cache : QueryCache HashSpec) (hle : material.2.2 ≤ cache) :
     globalChainTrajectoryMaterialTable material =
-      globalKeygenChainValueTable cache (startSecretKey parameter material.1 topSigned) :=
+      globalKeygenChainValueTable cache (startSecretKey parameter material.1) :=
   Concrete.allChainTrajectoriesFromCache_globalTable_eq parameter material.1 material.2 cache
     (programmedGlobalChainTrajectoryMaterial_support_as_actual parameter material hmaterial)
-    hle _ rfl (startSecretKey_keyChainStart parameter material.1 topSigned)
+    hle _ rfl (startSecretKey_keyChainStart parameter material.1)
 
 noncomputable def coupledGlobalChainKeygen :
     ProbComp ProgrammedGlobalChainKeygenView := do
@@ -2379,28 +2339,24 @@ theorem evalDist_coupledGlobalChainKeygen_eq_programmedTrajectories :
   apply EvalDistEq.bind_right
   intro parameter
   have hmaterial : ∀ material ∈ support (programmedGlobalChainTrajectoryMaterial parameter),
-      ∀ topBase, ∀ run ∈ support ((simulateQ randomOracle
-        (Concrete.honestKeygenFrom parameter material.1 topBase)).run material.2.2),
+      ∀ run ∈ support ((simulateQ randomOracle
+        (Concrete.honestKeygenFrom parameter material.1)).run material.2.2),
       ({ start := material.1, table := globalChainTrajectoryMaterialTable material, run } :
         CoupledGlobalChainKeygenView).toProgrammedView parameter =
         keygenViewOfRun parameter material.1 run := by
-    intro material hmaterial topBase run hrun
+    intro material hmaterial run hrun
     unfold CoupledGlobalChainKeygenView.toProgrammedView keygenViewOfRun
     rw [programmedGlobalChainTrajectoryMaterial_table_eq_keygenTable parameter material
-      hmaterial run.2 (Concrete.CacheReplay.randomOracle_cache_le _ _ _ hrun) run.1.2]
+      hmaterial run.2 (Concrete.CacheReplay.randomOracle_cache_le _ _ _ hrun)]
   calc
     _ =ᵈ (programmedGlobalChainTrajectoryMaterial parameter >>= fun material =>
-          Concrete.sampleTopBase >>= fun topBase =>
-          (simulateQ randomOracle (Concrete.honestKeygenFrom parameter material.1
-            topBase)).run material.2.2 >>= fun run =>
+          (simulateQ randomOracle (Concrete.honestKeygenFrom parameter material.1)).run material.2.2 >>= fun run =>
           pure (keygenViewOfRun parameter material.1 run)) := by
       apply OracleComp.EvalDistEq.bind_congr_of_support
       intro material hmaterialSupport
-      apply EvalDistEq.bind_right
-      intro topBase
       apply OracleComp.EvalDistEq.bind_congr_of_support
       intro run hrun
-      rw [hmaterial material hmaterialSupport topBase run hrun]
+      rw [hmaterial material hmaterialSupport run hrun]
     _ = _ := by
       unfold programmedGlobalChainTrajectoryMaterial
       simp only [bind_assoc, pure_bind]
@@ -2410,30 +2366,21 @@ def ProgrammedGlobalChainKeygenRelation
     (right : KeygenViewWithBase) : Prop :=
   left.table = right.2 ∧
     left.publicKey = right.1.publicKey ∧
-    left.secretKey.topSigned = right.1.secretKey.topSigned ∧
     (∀ leafIndex,
       Concrete.CacheReplay.authenticationPath left.cache left.secretKey leafIndex =
         Concrete.CacheReplay.authenticationPath right.1.cache
-          right.1.secretKey leafIndex) ∧
-    (∀ key level,
-      Concrete.honestTopPath left.cache left.secretKey key level =
-        Concrete.honestTopPath right.1.cache right.1.secretKey key level)
+          right.1.secretKey leafIndex)
 
 end XmssSecurity.CappedChain
 end
 
-end
-
--- XmssSecurity/Proof/CappedGlobalTreeCacheCorrespondence.lean
-section
-
 @[expose] public section
 
 /-!
-# Key generation over two chain tables
+## Key generation over two chain tables
 
 Two key generations whose chains were presampled into different tables run with equal outputs, and
-their final caches replay the same trees of both layers.
+their final caches replay the same tree.
 -/
 
 open OracleComp OracleSpec
@@ -2442,8 +2389,6 @@ open OracleComp.ProgramLogic.Relational
 namespace XmssSecurity.CappedChain
 
 open Concrete.CacheReplay
-
-attribute [local irreducible] Concrete.topTreeNode
 
 theorem GlobalTreeCacheCorrespondence.replayLeaves
     (parameter : PublicParameter)
@@ -2508,14 +2453,14 @@ theorem KeygenRunRelation.treeNode_eq
     (hrel : KeygenRunRelation parameter leftStart rightStart leftWarm rightWarm
       leftCache rightCache) :
     ∀ (levels : Nat) (node : MerkleNode),
-      treeNode leftCache parameter (fun leafIndex => leftStart (.inl leafIndex)) levels node =
-        treeNode rightCache parameter (fun leafIndex => rightStart (.inl leafIndex)) levels node := by
+      treeNode leftCache parameter (fun leafIndex => leftStart leafIndex) levels node =
+        treeNode rightCache parameter (fun leafIndex => rightStart leafIndex) levels node := by
   intro levels
   induction levels with
   | zero =>
       intro node
       rw [treeNode_zero_eq, treeNode_zero_eq]
-      exact KeygenRunRelation.keyLeafHash_eq hleftWarm hrightWarm hrel (.inl node)
+      exact KeygenRunRelation.keyLeafHash_eq hleftWarm hrightWarm hrel node
   | succ levels ih =>
       intro node
       rw [treeNode_succ_eq, treeNode_succ_eq, ih, ih]
@@ -2524,53 +2469,16 @@ theorem KeygenRunRelation.treeNode_eq
         rw [hrel.2.2.merkle _ (merkleHashInput_merkleInput _ _ _ _ _)]
       · rfl
 
-theorem KeygenRunRelation.topTreeNode_eq
-    (hleftWarm : ChainsWarm parameter leftStart leftWarm)
-    (hrightWarm : ChainsWarm parameter rightStart rightWarm)
-    (hrel : KeygenRunRelation parameter leftStart rightStart leftWarm rightWarm
-      leftCache rightCache) :
-    ∀ (levels : Nat) (node : TopNode),
-      topTreeNode leftCache parameter (fun key => leftStart (.inr key)) levels node =
-        topTreeNode rightCache parameter (fun key => rightStart (.inr key)) levels node := by
-  intro levels
-  induction levels with
-  | zero =>
-      intro node
-      rw [topTreeNode_zero_eq, topTreeNode_zero_eq]
-      exact KeygenRunRelation.keyLeafHash_eq hleftWarm hrightWarm hrel (.inr node)
-  | succ levels ih =>
-      intro node
-      rw [topTreeNode_succ_eq, topTreeNode_succ_eq, ih, ih]
-      split
-      · unfold Concrete.CacheView.topMerkleHash Concrete.CacheView.digestAt
-        rw [hrel.2.2.merkle _ (merkleHashInput_topMerkleInput _ _ _ _ _)]
-      · rfl
-
 theorem KeygenRunRelation.authenticationPath_eq
     (hleftWarm : ChainsWarm parameter leftStart leftWarm)
     (hrightWarm : ChainsWarm parameter rightStart rightWarm)
     (hrel : KeygenRunRelation parameter leftStart rightStart leftWarm rightWarm
       leftCache rightCache)
-    (leftSigned rightSigned : TopIndex → Option (Randomness × Encoding)) (leafIndex : LeafIndex) :
-    authenticationPath leftCache (startSecretKey parameter leftStart leftSigned) leafIndex =
-      authenticationPath rightCache (startSecretKey parameter rightStart rightSigned) leafIndex := by
+    (leafIndex : LeafIndex) :
+    authenticationPath leftCache (startSecretKey parameter leftStart) leafIndex =
+      authenticationPath rightCache (startSecretKey parameter rightStart) leafIndex := by
   funext level
   exact KeygenRunRelation.treeNode_eq hleftWarm hrightWarm hrel level.val _
-
-theorem KeygenRunRelation.honestTopPath_eq
-    (hleftWarm : ChainsWarm parameter leftStart leftWarm)
-    (hrightWarm : ChainsWarm parameter rightStart rightWarm)
-    (hrel : KeygenRunRelation parameter leftStart rightStart leftWarm rightWarm
-      leftCache rightCache)
-    (leftSigned rightSigned : TopIndex → Option (Randomness × Encoding)) (key : TopIndex)
-    (level : Nat) :
-    Concrete.honestTopPath leftCache (startSecretKey parameter leftStart leftSigned) key level =
-      Concrete.honestTopPath rightCache (startSecretKey parameter rightStart rightSigned) key
-        level := by
-  unfold Concrete.honestTopPath
-  split
-  · exact KeygenRunRelation.topTreeNode_eq hleftWarm hrightWarm hrel level _
-  · rfl
 
 end Replay
 
@@ -2578,32 +2486,26 @@ end Replay
 theorem relTriple_programmedMaterial_honestKeygenFrom_run
     (parameter : PublicParameter) (left right : GlobalChainTrajectoryMaterial)
     (hleft : left ∈ support (programmedGlobalChainTrajectoryMaterial parameter))
-    (hright : right ∈ support (programmedGlobalChainTrajectoryMaterial parameter))
-    (topBase : TopIndex → Randomness) :
+    (hright : right ∈ support (programmedGlobalChainTrajectoryMaterial parameter)) :
     RelTriple
-      ((simulateQ randomOracle (Concrete.honestKeygenFrom parameter left.1 topBase)).run
+      ((simulateQ randomOracle (Concrete.honestKeygenFrom parameter left.1)).run
         left.2.2)
-      ((simulateQ randomOracle (Concrete.honestKeygenFrom parameter right.1 topBase)).run
+      ((simulateQ randomOracle (Concrete.honestKeygenFrom parameter right.1)).run
         right.2.2)
       (KeygenRunResult parameter left.1 right.1 left.2.2 right.2.2) :=
   relTriple_honestKeygenFrom_run
     (programmedGlobalChainTrajectoryMaterial_chainsWarm parameter left hleft)
-    (programmedGlobalChainTrajectoryMaterial_chainsWarm parameter right hright) topBase
+    (programmedGlobalChainTrajectoryMaterial_chainsWarm parameter right hright)
     left.2.2 right.2.2
     (programmedGlobalChainTrajectoryMaterial_initialRelation parameter left right hleft hright)
 
 end XmssSecurity.CappedChain
 end
 
-end
-
--- XmssSecurity/Proof/CappedGlobalChainOutputSimulation.lean
-section
-
 @[expose] public section
 
 /-!
-# Presampling every chain from a tape of hash outputs
+## Presampling every chain from a tape of hash outputs
 
 The programmed presampling of every chain samples a digest pair per step;
 `outputGlobalChainTrajectoryMaterial` samples a whole hash output instead and caches it, with the
@@ -2740,8 +2642,6 @@ theorem evalDist_programmedFixedSeedChainTrajectories_eq_output
           intro first
           exact (ih first.2).bind_left _
 
-
-
 noncomputable def outputAllChainTrajectoriesFromCache
     (parameter : PublicParameter) (start : ChainKey → ChainIndex → Digest) :
     QueryCache HashSpec → List ChainIndex →
@@ -2795,8 +2695,6 @@ theorem evalDist_programmedAllChainTrajectories_eq_output
           intro first
           exact (ih first.2).bind_left _
 
-
-
 noncomputable def outputGlobalChainTrajectoryMaterial
     (parameter : PublicParameter) : ProbComp GlobalChainTrajectoryMaterial := do
   let start ← Concrete.sampleChainStarts
@@ -2846,16 +2744,15 @@ theorem outputGlobalChainTrajectoryMaterial_support_as_actual
 theorem outputGlobalChainTrajectoryMaterial_seedsMatch
     (parameter : PublicParameter) (material : GlobalChainTrajectoryMaterial)
     (hmaterial : material ∈ support
-      (outputGlobalChainTrajectoryMaterial parameter))
-    (topSigned : TopIndex → Option (Randomness × Encoding)) :
+      (outputGlobalChainTrajectoryMaterial parameter)) :
     GlobalChainTableSeedsMatch
-      (startSecretKey parameter material.1 topSigned)
+      (startSecretKey parameter material.1)
       (globalChainTrajectoryMaterialTable material) := by
   have hactual := outputGlobalChainTrajectoryMaterial_support_as_actual
     parameter material hmaterial
   have htable := Concrete.allChainTrajectoriesFromCache_globalTable_eq
     parameter material.1 material.2 material.2.2 hactual le_rfl
-    (startSecretKey parameter material.1 topSigned) rfl (startSecretKey_keyChainStart _ _ _)
+    (startSecretKey parameter material.1) rfl (startSecretKey_keyChainStart _ _)
   intro key chain
   rw [globalChainTrajectoryMaterialTable, htable]
   simp [globalKeygenChainValueTable, keygenChainValueTable]
@@ -2869,7 +2766,7 @@ theorem Concrete.allChainTrajectoriesFromCache_edgesMatch
       (globalChainValueTableOfTrajectories result.1) := by
   have htable := Concrete.allChainTrajectoriesFromCache_globalTable_eq
     parameter start result result.2 hresult le_rfl
-    (startSecretKey parameter start (fun _ => none)) rfl (startSecretKey_keyChainStart _ _ _)
+    (startSecretKey parameter start) rfl (startSecretKey_keyChainStart _ _)
   rw [htable]
   rintro ⟨chain, key, step⟩
   have hwarm := Concrete.allChainTrajectoriesFromCache_chainsWarm parameter start ∅ result hresult
@@ -2893,7 +2790,7 @@ theorem Concrete.allChainTrajectoriesFromCache_edgesMatch
           step.val _ step.isLt
       _ = globalChainTableEdgeTarget
           (globalKeygenChainValueTable result.2
-            (startSecretKey parameter start (fun _ => none)))
+            (startSecretKey parameter start))
           (chain, key, step) := by
         simp only [globalChainTableEdgeTarget, globalKeygenChainValueTable, keygenChainValueTable,
           startSecretKey_keyChainStart, startSecretKey_parameter, chainStepNextDigit, Wots.walk,
@@ -2925,8 +2822,6 @@ theorem outputGlobalChainTrajectoryMaterial_edgesMatch
   programmedGlobalChainTrajectoryMaterial_edgesMatch parameter material
     (outputGlobalChainTrajectoryMaterial_support_as_programmed parameter
       material hmaterial)
-
-
 
 abbrev OutputTrace (α : Type) := α × List HashOutput
 
@@ -3874,19 +3769,13 @@ theorem globalChainEdgeOutputTableOfOutputTrace_eq_cached
     allChainOutputTape_eq_edgeMap parameter trace.1.2.1 trace.1.2.2 hlength,
     globalChainEdgeOutputTableOfOutputTape_map]
 
-
 end XmssSecurity.CappedChain
 end
-
-end
-
--- XmssSecurity/Proof/CappedGlobalChainOutputUniformity.lean
-section
 
 @[expose] public section
 
 /-!
-# Presampled chains as uniform key generation randomness
+## Presampled chains as uniform key generation randomness
 
 `globalChainRandomnessOfMaterial` reads presampled chain material as chain starts and a table of
 hash outputs over the chain edges: the starts are the material's
@@ -3918,7 +3807,7 @@ theorem globalChainRandomnessOfMaterial_secret
       (outputGlobalChainTrajectoryMaterial parameter)) :
     (globalChainRandomnessOfMaterial parameter material).1 = material.1 := by
   have hseeds := outputGlobalChainTrajectoryMaterial_seedsMatch parameter
-    material hmaterial (fun _ => none)
+    material hmaterial
   change (globalChainTableMaterialEquiv
     (globalChainTrajectoryMaterialTable material)).1 = material.1
   funext key chain
@@ -4001,19 +3890,14 @@ theorem evalDist_outputGlobalChainRandomness_eq_uniform
 end XmssSecurity.CappedChain
 end
 
-end
-
--- XmssSecurity/Proof/ChainWalkCache.lean
-section
-
 @[expose] public section
 
 /-!
-# Chain walks answered from a matching table
+## Chain walks answered from a matching table
 
 When a chain table's first values are the keys' chain starts (`ChainTableSeedsMatch`) and the cache
 answers each of its edges with the table's next value (`ChainTableEdgesMatch`), a chain walk of a
-key of either layer returns the table's value without sampling or changing the cache
+key returns the table's value without sampling or changing the cache
 (`simulate_keyChainWalk_run_eq_pure_of_table_matches`), and so does a leaf index's walk
 (`simulate_chainWalk_run_eq_pure_of_table_matches`).
 -/
@@ -4069,24 +3953,18 @@ theorem simulate_chainWalk_run_eq_pure_of_table_matches
     (simulateQ randomOracle
       (Concrete.chainWalk secretKey.parameter leafIndex chain 0 steps
         (secretKey.chainStart leafIndex chain))).run cache =
-      pure (table (.inl leafIndex, ⟨steps, hsteps⟩), cache) := by
-  rw [← Concrete.keyChainWalk_inl]
+      pure (table (leafIndex, ⟨steps, hsteps⟩), cache) := by
+  rw [← Concrete.keyChainWalk_eq_chainWalk]
   exact simulate_keyChainWalk_run_eq_pure_of_table_matches cache secretKey chain table hseeds
-    hedges (.inl leafIndex) steps hsteps
-
+    hedges leafIndex steps hsteps
 
 end XmssSecurity
 end
 
-end
-
--- XmssSecurity/Proof/EncodingEventProbability.lean
-section
-
 @[expose] public section
 
 /-!
-# A winning encoding event in the signing trace
+## A winning encoding event in the signing trace
 
 A winning encoding event is a returned signature and a distinct forged encoding input at its leaf
 index with the same cached digest (`winning_encoding_event_has_signed_collision`). Located in the
@@ -4276,301 +4154,10 @@ theorem winning_encoding_event_trace_monitor_decomposition
 end XmssSecurity
 end
 
-end
-
--- XmssSecurity/Proof/TopVerificationQueryPresence.lean
-section
-
 @[expose] public section
 
 /-!
-# The top layer's queries in a successful verification
-
-A successful verification runs the top check on the bottom root its bottom layer reaches, and that
-check caches its top message digest input, its top chain steps from the forged digits on, its top leaf
-and every top node on its path.
--/
-
-open OracleComp OracleSpec
-
-namespace XmssSecurity.Concrete.CacheReplay
-
-attribute [local irreducible] Concrete.topAuthenticationRoot
-
-/-- A successful verification runs the top check on the bottom root, as the cache computes it. -/
-theorem verify_true_verifyTop_run
-    (publicKey : PublicKey) (leafIndex : LeafIndex) (message : Message) (signature : Signature)
-    (encoding : Encoding) (initialCache resultCache largerCache : QueryCache HashSpec)
-    (hmem : (true, resultCache) ∈ support
-      ((simulateQ randomOracle
-        (Concrete.verify publicKey leafIndex message signature :
-          OracleComp HashSpec Bool)).run initialCache))
-    (hdecode : TargetSum.decodeDigest
-      (Concrete.CacheView.encodingHash largerCache publicKey.parameter leafIndex
-        (message, signature.randomness)) = some encoding)
-    (hle : resultCache ≤ largerCache) :
-    ∃ topCache, (true, resultCache) ∈ support
-      ((simulateQ randomOracle
-        (Concrete.verifyTop publicKey (topKeyOf leafIndex)
-          (Merkle.ascend (Concrete.CacheView.nodeHash largerCache publicKey.parameter leafIndex)
-            (Concrete.signaturePath signature) 0 treeHeight
-            (Concrete.CacheView.leafHash largerCache publicKey.parameter leafIndex
-              (recoveredEndpoints
-                (fun chain => Concrete.CacheView.chainStep largerCache publicKey.parameter
-                  leafIndex chain)
-                encoding signature.chainValue)))
-          signature.top : OracleComp HashSpec Bool)).run topCache) := by
-  have leafRun :=
-    ((verify_true_digestRun publicKey leafIndex message signature initialCache resultCache
-      hmem).toEndpointsRun).toLeafRun
-  obtain ⟨actualEncoding, digestCache, endpointsCache, leafCache, digest, endpoints, leaf,
-      hdigest, hactualDecode, hendpoints, hleaf, hafterLeaf, hdigestLe,
-      hendpointsLe, hleafLe⟩ := leafRun
-  have hdigestEval := eval_answerFn_largerCache_eq_of_mem_support
-    (Concrete.encodingHash publicKey.parameter leafIndex message signature.randomness :
-      OracleComp HashSpec Digest)
-    initialCache digestCache largerCache digest hdigest (hdigestLe.trans hle)
-  rw [eval_encodingHash] at hdigestEval
-  have hencoding : actualEncoding = encoding := by
-    rw [hdigestEval, hactualDecode] at hdecode
-    exact Option.some.inj hdecode
-  subst actualEncoding
-  have hendpointsEval := eval_answerFn_largerCache_eq_of_mem_support
-    (Concrete.recoverEndpoints publicKey.parameter leafIndex encoding signature :
-      OracleComp HashSpec (ChainIndex → Digest))
-    digestCache endpointsCache largerCache endpoints hendpoints (hendpointsLe.trans hle)
-  rw [eval_recoverEndpoints] at hendpointsEval
-  have hleafEval := eval_answerFn_largerCache_eq_of_mem_support
-    (Concrete.leafHash publicKey.parameter leafIndex endpoints : OracleComp HashSpec Digest)
-    endpointsCache leafCache largerCache leaf hleaf (hleafLe.trans hle)
-  rw [eval_leafHash] at hleafEval
-  rw [← verificationAfterLeafRoot_eq] at hafterLeaf
-  unfold verificationAfterLeafRoot at hafterLeaf
-  rw [simulateQ_bind, StateT.run_bind, mem_support_bind_iff] at hafterLeaf
-  obtain ⟨⟨root, rootCache⟩, hroot, htop⟩ := hafterLeaf
-  dsimp only at htop
-  have hrootLe : rootCache ≤ resultCache :=
-    randomOracle_cache_le
-      (Concrete.verifyTop publicKey (topKeyOf leafIndex) root signature.top :
-        OracleComp HashSpec Bool) rootCache (true, resultCache) htop
-  have hrootEval := eval_answerFn_largerCache_eq_of_mem_support
-    (authenticationRootComputation publicKey.parameter leafIndex signature treeHeight leaf)
-    leafCache rootCache largerCache root hroot (hrootLe.trans hle)
-  unfold authenticationRootComputation at hrootEval
-  rw [eval_authenticationRoot] at hrootEval
-  refine ⟨rootCache, ?_⟩
-  rw [hendpointsEval, hleafEval, hrootEval]
-  exact htop
-
-theorem topAuthenticationRoot_query_cached_as_in_largerCache
-    (parameter : PublicParameter) (key : TopIndex) (path : Fin treeHeight → Digest)
-    (levels : Nat) (leaf : Digest) (target : MerkleLevel)
-    (htarget : target.val < levels) (hlevels : levels ≤ treeHeight)
-    (initialCache resultCache largerCache : QueryCache HashSpec) (root : Digest)
-    (hmem : (root, resultCache) ∈ support
-      ((simulateQ randomOracle
-        (Concrete.topAuthenticationRoot parameter key path levels leaf :
-          OracleComp HashSpec Digest)).run initialCache))
-    (hle : resultCache ≤ largerCache) :
-    ∃ output, resultCache
-      (Concrete.CacheView.topNodeInput parameter key target
-        (Merkle.ascend (Concrete.CacheView.topNodeHash largerCache parameter key)
-          (Concrete.layerPath ⟨0, fun _ => 0, path⟩) 0 target.val leaf)
-        (Concrete.layerPath ⟨0, fun _ => 0, path⟩ target.val)) = some output := by
-  induction levels generalizing initialCache resultCache root with
-  | zero => omega
-  | succ levels ih =>
-      have hlevel : levels < treeHeight := Nat.lt_of_succ_le hlevels
-      rw [Concrete.topAuthenticationRoot, simulateQ_bind, StateT.run_bind,
-        mem_support_bind_iff] at hmem
-      obtain ⟨⟨current, currentCache⟩, hcurrent, hnode⟩ := hmem
-      simp only [hlevel, ↓reduceDIte] at hnode
-      have hcurrentLe : currentCache ≤ resultCache :=
-        randomOracle_cache_le _ currentCache (root, resultCache) hnode
-      by_cases heq : target.val = levels
-      · have htargetEq : target = ⟨levels, hlevel⟩ := Fin.ext heq
-        subst target
-        have hcurrentEval := eval_answerFn_largerCache_eq_of_mem_support
-          (Concrete.topAuthenticationRoot parameter key path levels leaf :
-            OracleComp HashSpec Digest)
-          initialCache currentCache largerCache current hcurrent (hcurrentLe.trans hle)
-        rw [eval_topAuthenticationRoot] at hcurrentEval
-        have hsibling : Concrete.layerPath ⟨0, fun _ => 0, path⟩ levels = path ⟨levels, hlevel⟩ := by
-          simp [Concrete.layerPath, hlevel]
-        rw [hcurrentEval, hsibling]
-        by_cases hbit : key.val.testBit levels = true
-        · simp only [hbit, ↓reduceIte] at hnode
-          obtain ⟨output, hcached, _⟩ := tweakableHash_query_cached parameter
-            (.topMerkle ⟨levels, hlevel⟩ (Concrete.topNodeIndex key levels))
-            (Concrete.nodePayload (path ⟨levels, hlevel⟩) current)
-            currentCache resultCache root (by simpa [Concrete.topNodeHash] using hnode)
-          refine ⟨output, ?_⟩
-          change resultCache (XmssSecurity.tweakableHashInput parameter
-            (.topMerkle ⟨levels, hlevel⟩ (Concrete.topNodeIndex key levels))
-            (if key.val.testBit levels then
-              Concrete.nodePayload (path ⟨levels, hlevel⟩) current
-            else Concrete.nodePayload current (path ⟨levels, hlevel⟩))) = some output
-          rw [ite_eq_left hbit]
-          exact hcached
-        · have hbitFalse : key.val.testBit levels = false :=
-            Bool.eq_false_of_not_eq_true hbit
-          simp only [hbitFalse, Bool.false_eq_true, ↓reduceIte] at hnode
-          obtain ⟨output, hcached, _⟩ := tweakableHash_query_cached parameter
-            (.topMerkle ⟨levels, hlevel⟩ (Concrete.topNodeIndex key levels))
-            (Concrete.nodePayload current (path ⟨levels, hlevel⟩))
-            currentCache resultCache root (by simpa [Concrete.topNodeHash] using hnode)
-          refine ⟨output, ?_⟩
-          change resultCache (XmssSecurity.tweakableHashInput parameter
-            (.topMerkle ⟨levels, hlevel⟩ (Concrete.topNodeIndex key levels))
-            (if key.val.testBit levels then
-              Concrete.nodePayload (path ⟨levels, hlevel⟩) current
-            else Concrete.nodePayload current (path ⟨levels, hlevel⟩))) = some output
-          rw [ite_eq_right hbit]
-          exact hcached
-      · have htargetLt : target.val < levels := by omega
-        obtain ⟨output, hcached⟩ := ih htargetLt (Nat.le_of_succ_le hlevels)
-          initialCache currentCache current hcurrent (hcurrentLe.trans hle)
-        exact ⟨output, hcurrentLe hcached⟩
-
-/-- What a successful top check caches: its digest input, the forged top chains from their digits,
-the top leaf and the top nodes on its path. -/
-def TopQueriesCached (cache : QueryCache HashSpec) (parameter : PublicParameter) (key : TopIndex)
-    (root : Digest) (part : LayerSignature) : Prop :=
-  ∃ encoding,
-    TargetSum.decodeDigest
-      (Concrete.CacheView.topEncodingHash cache parameter key (root, part.randomness)) =
-        some encoding ∧
-    (∃ output, cache (Concrete.CacheView.topEncodingInput parameter key (root, part.randomness)) =
-      some output) ∧
-    (∀ chain offset (hoffset : offset < chainLength - 1 - (encoding chain).val),
-      ∃ output, cache
-        (Concrete.CacheView.topChainInput parameter key chain
-          ⟨(encoding chain).val + offset, by omega⟩
-          (Wots.walk (Concrete.CacheView.topChainStep cache parameter key chain)
-            (encoding chain).val offset (part.chainValue chain))) = some output) ∧
-    (∃ output, cache
-      (Concrete.CacheView.topLeafInput parameter key
-        (recoveredEndpoints (fun chain => Concrete.CacheView.topChainStep cache parameter key chain)
-          encoding part.chainValue)) = some output) ∧
-    (∀ level : MerkleLevel, ∃ output, cache
-      (Concrete.CacheView.topNodeInput parameter key level
-        (Merkle.ascend (Concrete.CacheView.topNodeHash cache parameter key)
-          (Concrete.layerPath part) 0 level.val
-          (Concrete.CacheView.topLeafHash cache parameter key
-            (recoveredEndpoints
-              (fun chain => Concrete.CacheView.topChainStep cache parameter key chain)
-              encoding part.chainValue)))
-        (Concrete.layerPath part level.val)) = some output)
-
-theorem verifyTop_true_queries_cached
-    (publicKey : PublicKey) (key : TopIndex) (root : Digest) (part : LayerSignature)
-    (initialCache resultCache largerCache : QueryCache HashSpec)
-    (hmem : (true, resultCache) ∈ support
-      ((simulateQ randomOracle
-        (Concrete.verifyTop publicKey key root part : OracleComp HashSpec Bool)).run initialCache))
-    (hle : resultCache ≤ largerCache) :
-    TopQueriesCached largerCache publicKey.parameter key root part := by
-  unfold Concrete.verifyTop at hmem
-  rw [simulateQ_bind, StateT.run_bind, mem_support_bind_iff] at hmem
-  obtain ⟨⟨digest, digestCache⟩, hdigest, hafterDigest⟩ := hmem
-  cases hdecode : TargetSum.decodeDigest digest with
-  | none =>
-      simp only [hdecode, simulateQ_pure, StateT.run_pure, support_pure,
-        Set.mem_singleton_iff, Prod.mk.injEq, Bool.true_eq_false] at hafterDigest
-      exact hafterDigest.1.elim
-  | some encoding =>
-      simp only [hdecode] at hafterDigest
-      rw [simulateQ_bind, StateT.run_bind, mem_support_bind_iff] at hafterDigest
-      obtain ⟨⟨endpoints, endpointsCache⟩, hendpoints, hafterEndpoints⟩ := hafterDigest
-      rw [simulateQ_bind, StateT.run_bind, mem_support_bind_iff] at hafterEndpoints
-      obtain ⟨⟨leaf, leafCache⟩, hleaf, hafterLeaf⟩ := hafterEndpoints
-      rw [simulateQ_bind, StateT.run_bind, mem_support_bind_iff] at hafterLeaf
-      obtain ⟨⟨topRoot, rootCache⟩, hroot, hfinal⟩ := hafterLeaf
-      dsimp only at hendpoints hleaf hroot
-      simp only [simulateQ_pure, StateT.run_pure, support_pure,
-        Set.mem_singleton_iff, Prod.mk.injEq] at hfinal
-      have hrootLarger : rootCache ≤ largerCache := by
-        rw [← hfinal.2]
-        exact hle
-      have hleafLe : leafCache ≤ rootCache :=
-        randomOracle_cache_le _ leafCache (topRoot, rootCache) hroot
-      have hendpointsLe : endpointsCache ≤ rootCache :=
-        (randomOracle_cache_le _ endpointsCache (leaf, leafCache) hleaf).trans hleafLe
-      have hdigestLe : digestCache ≤ rootCache :=
-        (randomOracle_cache_le _ digestCache (endpoints, endpointsCache) hendpoints).trans
-          hendpointsLe
-      have hdigestEval := eval_answerFn_largerCache_eq_of_mem_support
-        (Concrete.topEncodingHash publicKey.parameter key root part.randomness :
-          OracleComp HashSpec Digest)
-        initialCache digestCache largerCache digest hdigest (hdigestLe.trans hrootLarger)
-      have hdigestView : evalWithAnswerFn (answerFn largerCache)
-          (Concrete.topEncodingHash publicKey.parameter key root part.randomness :
-            OracleComp HashSpec Digest) =
-          Concrete.CacheView.topEncodingHash largerCache publicKey.parameter key
-            (root, part.randomness) := by
-        simp [Concrete.topEncodingHash, Concrete.CacheView.topEncodingHash,
-          Concrete.CacheView.topEncodingInput, Concrete.CacheView.tweakableHash]
-      have hendpointsEval := eval_answerFn_largerCache_eq_of_mem_support _
-        digestCache endpointsCache largerCache endpoints hendpoints (hendpointsLe.trans hrootLarger)
-      simp only [eval_sequenceFin, eval_topChainWalk] at hendpointsEval
-      have hleafEval := eval_answerFn_largerCache_eq_of_mem_support
-        (Concrete.topLeafHash publicKey.parameter key endpoints : OracleComp HashSpec Digest)
-        endpointsCache leafCache largerCache leaf hleaf (hleafLe.trans hrootLarger)
-      have hleafView : evalWithAnswerFn (answerFn largerCache)
-          (Concrete.topLeafHash publicKey.parameter key endpoints : OracleComp HashSpec Digest) =
-          Concrete.CacheView.topLeafHash largerCache publicKey.parameter key endpoints := by
-        simp [Concrete.topLeafHash, Concrete.CacheView.topLeafHash,
-          Concrete.CacheView.topLeafInput, Concrete.CacheView.tweakableHash]
-      rw [hleafView] at hleafEval
-      have hendpointsEq : endpoints = recoveredEndpoints
-          (fun chain => Concrete.CacheView.topChainStep largerCache publicKey.parameter key chain)
-          encoding part.chainValue := by
-        rw [← hendpointsEval]
-        rfl
-      refine ⟨encoding, ?_, ?_, ?_, ?_, ?_⟩
-      · rw [← hdigestView, hdigestEval, hdecode]
-      · obtain ⟨output, hcached, _⟩ := tweakableHash_query_cached publicKey.parameter
-          (.topEncoding key) (Concrete.topEncodingPayload root part.randomness)
-          initialCache digestCache digest (by simpa [Concrete.topEncodingHash] using hdigest)
-        exact ⟨output, hrootLarger (hdigestLe hcached)⟩
-      · intro chain offset hoffset
-        obtain ⟨beforeCache, afterCache, value, hchain, hchainLe⟩ :=
-          sequenceFin_component_support_in_largerCache
-            (fun index => Concrete.topChainWalk publicKey.parameter key index
-              (encoding index).val (chainLength - 1 - (encoding index).val)
-              (part.chainValue index) : ChainIndex → OracleComp HashSpec Digest)
-            chain digestCache endpointsCache largerCache endpoints hendpoints
-            (hendpointsLe.trans hrootLarger)
-        exact keyChainWalk_query_cached_in_largerCache publicKey.parameter
-          (.inr key) chain (encoding chain).val (chainLength - 1 - (encoding chain).val)
-          (part.chainValue chain) offset hoffset (by omega) beforeCache afterCache largerCache
-          value (by rwa [Concrete.keyChainWalk_inr]) hchainLe
-      · obtain ⟨output, hcached, _⟩ := tweakableHash_query_cached publicKey.parameter
-          (.topLeaf key) (Concrete.leafPayload endpoints)
-          endpointsCache leafCache leaf (by simpa [Concrete.topLeafHash] using hleaf)
-        refine ⟨output, ?_⟩
-        rw [← hendpointsEq]
-        exact hrootLarger (hleafLe hcached)
-      · intro level
-        obtain ⟨output, hcached⟩ := topAuthenticationRoot_query_cached_as_in_largerCache
-          publicKey.parameter key part.authPath treeHeight leaf level level.isLt le_rfl
-          leafCache rootCache largerCache topRoot hroot hrootLarger
-        refine ⟨output, ?_⟩
-        rw [← hendpointsEq, hleafEval]
-        exact hrootLarger hcached
-
-end XmssSecurity.Concrete.CacheReplay
-end
-
-end
-
--- XmssSecurity/Proof/VerificationChainQuery.lean
-section
-
-@[expose] public section
-
-/-!
-# An accepting verification caches its chain steps
+## An accepting verification caches its chain steps
 
 If `Concrete.verify` accepts and a cache above its final one decodes the signature's digest to
 `encoding`, that cache holds every chain step verification walks from the signature's chain values
@@ -4646,141 +4233,10 @@ theorem verify_true_chain_query_cached_as_in_largerCache
           chain digestCache endpointsCache largerCache endpoints hendpoints
           (hendpointsResultLe.trans hle)
       unfold Concrete.recoverChain at hchain
-      exact keyChainWalk_query_cached_in_largerCache publicKey.parameter (.inl leafIndex) chain
+      exact keyChainWalk_query_cached_in_largerCache publicKey.parameter leafIndex chain
         (encoding chain).val (chainLength - 1 - (encoding chain).val)
         (signature.chainValue chain) offset hoffset (by omega) beforeCache afterCache
-        largerCache value (by rwa [Concrete.keyChainWalk_inl]) hchainLe
+        largerCache value (by rwa [Concrete.keyChainWalk_eq_chainWalk]) hchainLe
 
 end XmssSecurity.Concrete.CacheReplay
-end
-
-end
-
--- XmssSecurity/Proof/Bridge/Naturality.lean
-section
-
-@[expose] public section
-
-/-!
-# The model's key generation is natural in its monad
-
-Simulating a computation of the model's key generation, written against one oracle capability, gives
-the same computation against another, provided each hash query is simulated by a hash query.
--/
-
-open OracleComp OracleSpec
-
-namespace XmssSecurity.Bridge
-
-theorem nat_sequenceFin {ι : Type} {s₁ : OracleSpec ι} {m₂ : Type → Type} [Monad m₂] [LawfulMonad m₂]
-    (impl : QueryImpl s₁ m₂) {α : Type} {n : Nat} (c : Fin n → OracleComp s₁ α) :
-    simulateQ impl (Concrete.sequenceFin c) = Concrete.sequenceFin fun i => simulateQ impl (c i) := by
-  induction n with
-  | zero => simp [Concrete.sequenceFin]
-  | succ n ih =>
-      simp only [Concrete.sequenceFin, simulateQ_bind, simulateQ_pure, ih (fun i => c i.succ)]
-
-variable {ι : Type} {s₁ : OracleSpec ι} [inst₁ : HasQuery HashSpec (OracleComp s₁)]
-  {m₂ : Type → Type} [Monad m₂] [LawfulMonad m₂] [inst₂ : HasQuery HashSpec m₂]
-  (impl : QueryImpl s₁ m₂)
-  (hq : ∀ x, simulateQ impl (HasQuery.query (spec := HashSpec) (m := OracleComp s₁) x) =
-    HasQuery.query (spec := HashSpec) (m := m₂) x)
-
-include hq
-
-theorem nat_tweakableHash (parameter : PublicParameter) (domain : HashDomain) (payload : HashInput) :
-    simulateQ impl (Concrete.tweakableHash (m := OracleComp s₁) parameter domain payload) =
-      Concrete.tweakableHash (m := m₂) parameter domain payload := by
-  simp only [Concrete.tweakableHash, Concrete.oracleHash, simulateQ_bind, simulateQ_pure, hq]
-
-theorem nat_chainWalk (parameter : PublicParameter) (index : LeafIndex) (chain : ChainIndex)
-    (start steps : Nat) (value : Digest) :
-    simulateQ impl (Concrete.chainWalk (m := OracleComp s₁) parameter index chain start steps value) =
-      Concrete.chainWalk (m := m₂) parameter index chain start steps value := by
-  induction steps with
-  | zero => simp [Concrete.chainWalk]
-  | succ steps ih =>
-      rw [Concrete.chainWalk, Concrete.chainWalk, simulateQ_bind, ih]
-      apply bind_congr
-      intro previous
-      split
-      · exact nat_tweakableHash impl hq _ _ _
-      · simp
-
-theorem nat_topChainWalk (parameter : PublicParameter) (key : TopIndex) (chain : ChainIndex)
-    (start steps : Nat) (value : Digest) :
-    simulateQ impl (Concrete.topChainWalk (m := OracleComp s₁) parameter key chain start steps value) =
-      Concrete.topChainWalk (m := m₂) parameter key chain start steps value := by
-  induction steps with
-  | zero => simp [Concrete.topChainWalk]
-  | succ steps ih =>
-      rw [Concrete.topChainWalk, Concrete.topChainWalk, simulateQ_bind, ih]
-      apply bind_congr
-      intro previous
-      split
-      · exact nat_tweakableHash impl hq _ _ _
-      · simp
-
-theorem nat_treeNode (parameter : PublicParameter) (secret : LeafIndex → ChainIndex → Digest)
-    (levels : Nat) (node : MerkleNode) :
-    simulateQ impl (Concrete.treeNode (m := OracleComp s₁) parameter secret levels node) =
-      Concrete.treeNode (m := m₂) parameter secret levels node := by
-  induction levels generalizing node with
-  | zero =>
-      simp only [Concrete.treeNode_zero_eq, Concrete.leafAt, Concrete.oneTimePublicKey, Concrete.leafHash,
-        simulateQ_bind, nat_sequenceFin impl, nat_chainWalk impl hq, nat_tweakableHash impl hq]
-  | succ levels ih =>
-      simp only [Concrete.treeNode_succ_eq, simulateQ_bind, ih]
-      apply bind_congr
-      intro left
-      apply bind_congr
-      intro right
-      split
-      · exact nat_tweakableHash impl hq _ _ _
-      · simp
-
-theorem nat_topTreeNode (parameter : PublicParameter) (topSecret : TopIndex → ChainIndex → Digest)
-    (levels : Nat) (node : TopNode) :
-    simulateQ impl (Concrete.topTreeNode (m := OracleComp s₁) parameter topSecret levels node) =
-      Concrete.topTreeNode (m := m₂) parameter topSecret levels node := by
-  induction levels generalizing node with
-  | zero =>
-      simp only [Concrete.topTreeNode, Concrete.topLeafAt, Concrete.topOneTimePublicKey,
-        Concrete.topLeafHash, simulateQ_bind, nat_sequenceFin impl, nat_topChainWalk impl hq,
-        nat_tweakableHash impl hq]
-  | succ levels ih =>
-      simp only [Concrete.topTreeNode, simulateQ_bind, ih]
-      apply bind_congr
-      intro left
-      apply bind_congr
-      intro right
-      split
-      · exact nat_tweakableHash impl hq _ _ _
-      · simp
-
-theorem nat_topSignFrom (parameter : PublicParameter) (key : TopIndex) (root : Digest) (base : Randomness)
-    (attempts trial : Nat) :
-    simulateQ impl (Concrete.topSignFrom (m := OracleComp s₁) parameter key root base attempts trial) =
-      Concrete.topSignFrom (m := m₂) parameter key root base attempts trial := by
-  induction attempts generalizing trial with
-  | zero => simp [Concrete.topSignFrom]
-  | succ attempts ih =>
-      simp only [Concrete.topSignFrom, Concrete.topEncodingHash, simulateQ_bind, nat_tweakableHash impl hq]
-      apply bind_congr
-      intro digest
-      split
-      · simp
-      · exact ih _
-
-theorem nat_honestKeygen (parameter : PublicParameter) (secret : LeafIndex → ChainIndex → Digest)
-    (topSecret : TopIndex → ChainIndex → Digest) (topBase : TopIndex → Digest → OracleComp s₁ Randomness) :
-    simulateQ impl (Concrete.honestKeygen (m := OracleComp s₁) parameter secret topSecret topBase) =
-      Concrete.honestKeygen (m := m₂) parameter secret topSecret
-        fun key root => simulateQ impl (topBase key root) := by
-  simp only [Concrete.honestKeygen, simulateQ_bind, simulateQ_pure, nat_sequenceFin impl,
-    nat_treeNode impl hq, nat_topSignFrom impl hq, nat_topTreeNode impl hq]
-
-end XmssSecurity.Bridge
-end
-
 end

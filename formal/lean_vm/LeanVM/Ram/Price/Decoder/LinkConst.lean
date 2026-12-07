@@ -1,13 +1,15 @@
 module
 
-public import LeanVM.Ram.Price.Decoder.LinkLog
-public import LeanVM.Ram.Price.Extractor.LinkAsmDecode
+import LeanVM.Ram.Price.Decoder.LinkLog
+import LeanVM.Ram.Price.Extractor.LinkAsmDecode
+public import LeanVM.Ram.Decoder.CompiledEntry
+import LeanVM.Ram.Price.Decoder.LinkKit
 
 /-!
 # The decoder compiled: the tables built once
 
 The decoder's constant tables, each built once: the powers table (`genPows_c0_le`, `34`
-squarings and `128` products), the sites' cells (`cellTabs_c0_le`, `4525` cells), and the
+squarings and `128` products), the sites' cells (`cellTabs_c0_le`, `7192` cells), and the
 baby-step tables of the fallback logarithm (`discreteLogTablesC_le`: `2^16` steps for `6700417`,
 sorted by a merge sort).
 -/
@@ -61,8 +63,8 @@ theorem genPows_c0_le : genPows.c0.price ≤ 119891 := by
 
 /-! ## The sites' cells -/
 
-/-- **The sites' cells**: `4525` cells. -/
-theorem cellTabs_c0_le : LeanVM.Guest.DecodeR.cellTabs.c0.price ≤ 114543 := by
+/-- **The sites' cells**: `7192` cells. -/
+theorem cellTabs_c0_le : LeanVM.Guest.DecodeR.cellTabs.c0.price ≤ 181310 := by
   rw [LeanVM.Guest.DecodeR.cellTabs.c0.price_eq]
   simp only [arrOfList, ctor, body, leaf, fetch, put, A]
   decide +kernel

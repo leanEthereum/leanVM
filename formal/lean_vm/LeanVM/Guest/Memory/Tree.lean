@@ -10,6 +10,9 @@
 module
 
 public import LeanVM.Guest.Memory.Eval
+import LeanVM.Guest.CoreLemmas
+import LeanVM.Parameters.Generator
+import LeanVM.Parameters.Field
 
 /-!
 # From `Program.Rel` to a call tree

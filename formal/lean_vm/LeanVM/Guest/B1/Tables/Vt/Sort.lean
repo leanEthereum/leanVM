@@ -8,11 +8,13 @@
 module
 
 public import LeanVM.Guest.B1.Tables.Vt.SortT
-public import LeanVM.Guest.B1.Tables.GroupCert
-public import LeanVM.Guest.B1.Tables.Interface
+import LeanVM.Guest.B1.Tables.GroupCert
 public import LeanVM.Guest.CoreData
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«verify_tables»
+import LeanVM.Guest.Data.ValNames.verify_tables
+import LeanVM.Guest.B1.Placement.Common
+import Mathlib.Data.List.GetD
+import Mathlib.Logic.Equiv.PartialEquiv
 
 /-!
 # A side's block offsets

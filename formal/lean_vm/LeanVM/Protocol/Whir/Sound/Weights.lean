@@ -5,20 +5,31 @@ public import LeanVM.Protocol.Whir.NovelBasis
 public import ArkLib.Data.CodingTheory.HiddenDerivative.Parameters.Johnson.FiniteBounds
 public import ArkLib.OracleReduction.OracleInterface
 public import CompPoly.Multilinear.Basic
-public import VCVio.OracleComp.Constructions.SampleableType
+import VCVio.OracleComp.Constructions.SampleableType
 public import LeanVM.Protocol.Whir.ColumnWeight
 public import LeanVM.Protocol.EndToEnd.Claims
 import LeanVM.Protocol.Verifier
 import LeanVM.Protocol.Whir.SubspaceAt
 public import LeanVM.Protocol.Whir.Sound.Sumcheck
-public import Mathlib.Tactic
+import Mathlib.Tactic
 import LeanVM.ToMathlib.List
 
--- LeanVM/Protocol/Whir/Sound/Code.lean
-section
+/-!
+# The code of a level and the verifier's weights
+
+In order:
+
+* the code of a level: its lanes, domain, degree and thresholds;
+* the verifier's weights at the terminal point and what the round-by-round analysis needs of each
+  (`sum_inducedWeight_mul`).
+-/
+
+namespace LeanVM.Protocol.Whir.Sound
+
+@[expose] public section
 
 /-!
-# The code of a level
+## The code of a level
 
 Annex B of the leanVM specification (`doc/leanvm/body/b-polynomial-commitment-scheme.tex`),
 `sec:soundness`, "Thresholds", for the deployed code: level `i` commits `2^ℓ` lanes, each the
@@ -33,11 +44,9 @@ thresholds `A_j = A − (ℓ − j)`, `0 ≤ j ≤ ℓ`, `A` the threshold of th
   lane bits by `rowsOf m O`: lane `⟨u⟩`, bit `0` of `u` lowest, which a fold binds first.
 -/
 
-namespace LeanVM.Protocol.Whir.Sound
+section
 
 open LeanVM.Parameters LeanVM.Protocol.Whir Finset
-
-@[expose] public section
 
 /-- **The code of a level**: message variables `κ` after its folds, log inverse rate `R`, folds
 `ℓ`, threshold `A` of its last round. -/
@@ -79,7 +88,7 @@ theorem κ_lt : P.κ < 64 := by have := P.h64; have := P.hR; omega
 
 end LevelCode
 
-/-! ## Lane oracles -/
+/-! ### Lane oracles -/
 
 /-- An integer-indexed lane oracle on `m` lane bits: lane `⟨u⟩` (bit `0` low). -/
 def rowsOf (m : ℕ) {ι : Type*} (O : ℕ → ι → E) : (Fin m → Bool) → ι → E :=
@@ -93,20 +102,14 @@ theorem bitsToNat_cons {m : ℕ} (b : Bool) (u : Fin m → Bool) :
   exact Finset.sum_congr rfl fun i _ ↦ by ring
 
 end
-end LeanVM.Protocol.Whir.Sound
-
-end
-
--- LeanVM/Protocol/Whir/Sound/Weights.lean
-section
 
 /-!
-# The verifier's weights
+## The verifier's weights
 
 The deployed verifier (`LeanVM.Protocol.Verifier`, transcribing `verify_whir` at leanVM
 `40f877dc`, `crates/verifier/src/whir.rs`) evaluates
 three kinds of weights at the terminal point and computes one kind of value from opened rows.
-This module proves what the round-by-round analysis needs of each:
+What the round-by-round analysis needs of each:
 
 * **products of affine factors** are multiaffine (`isMultiaffine_prod`);
 * `eqEval z` (the out-of-domain claim's weight) is multiaffine (`isMultiaffine_eqEval`), and its
@@ -127,14 +130,12 @@ cube, `sum_joinMsg` relating the two inner products: the level interface, where 
 oracle's lanes are the first variables of the current level's message.
 -/
 
-namespace LeanVM.Protocol.Whir.Sound
+section
 
 open LeanVM.Parameters LeanVM.Protocol.Verifier LeanVM.Protocol.Whir
   LeanVM.Protocol.EndToEnd Finset CompPoly CMlPolynomialEval
 
-@[expose] public section
-
-/-! ## Products of affine factors -/
+/-! ### Products of affine factors -/
 
 /-- A function of one variable is affine. -/
 def IsAffine1 (f : E → E) : Prop := ∀ X, f X = (1 - X) * f 0 + X * f 1
@@ -166,7 +167,7 @@ theorem isMultiaffine_prod (n : ℕ) (f : ℕ → E → E) (hf : ∀ i, IsAffine
   rw [hf k X]
   ring
 
-/-! ## The out-of-domain weight -/
+/-! ### The out-of-domain weight -/
 
 /-- `eq_eval(z, x)` is the product of its coordinate factors. -/
 theorem eqEval_eq_prod (z x : List E) (h : x.length = z.length) :
@@ -210,7 +211,7 @@ def tableOf {n : ℕ} (G : (Fin n → Bool) → E) : CMlPolynomialEval E n :=
 /-- A point as a vector. -/
 def vecOf (z : List E) : Vector E z.length := ⟨z.toArray, by simp⟩
 
-/-! ## The rotated opening weight -/
+/-! ### The rotated opening weight -/
 
 /-- `p[j:] ++ p[:j]`, the verifier's rotation of the terminal point. -/
 def rotL (j : ℕ) (l : List E) : List E := l.drop j ++ l.take j
@@ -236,7 +237,7 @@ theorem isMultiaffine_rotL {n j : ℕ} {w : List E → E} (hw : IsMultiaffine n 
   simp only [rotL_set j l (hl ▸ hj) (hl ▸ hk)]
   exact hw _ (by rw [length_rotL, hl]) _ (by split_ifs <;> omega) X
 
-/-! ## The induced weight -/
+/-! ### The induced weight -/
 
 /-- The per-query factor of the induced weight at coordinate `i`: `(1 + r) + r·Ŵ_i(x_q)`. -/
 def colFactor (q i : ℕ) (r : E) : E := (1 + r) + r * ofK (normVanishingAt i (K.ofBits q))
@@ -344,6 +345,7 @@ theorem sum_inducedWeight_mul {n : ℕ} (R : ℕ) (hn : n ≤ 64) (qs : List ℕ
   simp only [encAt, hlt, ↓reduceDIte, enc_eq_sum_colWeight R hn G ⟨wq.2, hlt⟩]
 
 end
-end LeanVM.Protocol.Whir.Sound
 
 end
+
+end LeanVM.Protocol.Whir.Sound

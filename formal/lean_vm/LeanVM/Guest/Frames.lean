@@ -6,8 +6,9 @@
 
 module
 
-public import LeanVM.Guest.CoreIds
 public import LeanVM.Guest.Data.FrameSizes
+import LeanVM.Guest.CoreRef
+public import LeanVM.Guest.CoreIds
 
 /-!
 # Frame sizes
@@ -21,7 +22,6 @@ certificate name. `fsAt j` reads it by compiled index, which is the core functio
 
 namespace LeanVM.Guest
 
-open Core
 
 @[expose] public section
 

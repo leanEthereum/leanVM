@@ -323,10 +323,10 @@ impl Mixed8 {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::test_rng::Rng;
+    use rand::{Rng, SeedableRng, rngs::StdRng};
 
-    fn elements(rng: &mut Rng) -> [F128; 8] {
-        let mut e: [F128; 8] = std::array::from_fn(|_| rng.ext());
+    fn elements(rng: &mut impl Rng) -> [F128; 8] {
+        let mut e: [F128; 8] = rng.random();
         e[3] = F128::new(u64::MAX, u64::MAX);
         e[5] = F128::ZERO;
         e[6] = F128::new(1 << 63, 1 << 63);
@@ -335,7 +335,7 @@ mod tests {
 
     #[test]
     fn lanes_match_scalar() {
-        let mut rng = Rng::new(17);
+        let mut rng = StdRng::seed_from_u64(17);
         for _ in 0..200 {
             let (a, b) = (elements(&mut rng), elements(&mut rng));
             let (va, vb) = (F128x8::load(&a), F128x8::load(&b));
@@ -356,9 +356,9 @@ mod tests {
             // SAFETY: `store_interleaved` writes all sixteen.
             assert_eq!(unsafe { stored.assume_init_ref() }, both);
 
-            let c = rng.ext();
-            let k: [F64; 8] = std::array::from_fn(|_| F64(rng.ext().c0));
-            let l: [F64; 8] = std::array::from_fn(|_| F64(rng.ext().c1));
+            let c = rng.random();
+            let k: [F64; 8] = rng.random();
+            let l: [F64; 8] = rng.random();
             let mut acc = Mixed8::ZERO;
             acc.add(F128x8::splat(c), F64x8::new(k));
             acc.add(F128x8::splat(a[1]), F64x8::new(k) * F64x8::load(&l));
@@ -371,8 +371,8 @@ mod tests {
 
     #[test]
     fn runs_transpose() {
-        let mut rng = Rng::new(5);
-        let src: [F128; 64] = std::array::from_fn(|_| rng.ext());
+        let mut rng = StdRng::seed_from_u64(5);
+        let src: [F128; 64] = rng.random();
         let runs = F128x8::load_runs(&src);
         for (j, run) in runs.iter().enumerate() {
             assert_eq!(run.to_array(), std::array::from_fn(|p| src[8 * p + j]));

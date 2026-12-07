@@ -36,7 +36,7 @@ def callees(stmt):
 
 def runtime_param(fn, param):
     """The index of `param` among `fn`'s runtime parameters, the arguments a call or dispatch passes."""
-    m = re.search(r'def fn_%s : Func :=\n  \{ name := "%s", params := \[(.*?)\], returnShapes' % (fn, fn),
+    m = re.search(r'def fn_%s : Func :=\n  data%% ⟨"%s", \[(.*?)\], \[' % (fn, fn),
                   (D / "Source.lean").read_text(encoding="utf-8"))
     ps = [n for n, k in re.findall(r'⟨"([^"]+)", \(\.(\w+)', m.group(1)) if k == "runtime"]
     return ps.index(param)

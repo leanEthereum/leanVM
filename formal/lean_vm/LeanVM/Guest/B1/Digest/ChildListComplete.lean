@@ -8,13 +8,12 @@
 
 module
 
-public import LeanVM.Guest.B1.Digest.ChildListCLast
-public import LeanVM.Guest.B1.Digest.ClaimListComplete
-public import LeanVM.Guest.B1.Digest.PlacedLib
-public import LeanVM.Guest.B1.Digest.LoopComplete
-public import LeanVM.Guest.B1.Digest.ClaimListCChk
-public import LeanVM.Guest.B1.Main.KidsT
-public import LeanVM.Guest.Budget.Bounded
+public import LeanVM.Guest.B1.Digest.ChildListCRec
+public import LeanVM.Guest.Memory.LowDef
+public import LeanVM.Guest.Memory.Placed
+import LeanVM.Guest.Value.Bits
+import LeanVM.Guest.Memory.Uniform
+import LeanVM.Guest.Budget.Bounded
 
 /-!
 # The frames of child claims, placed
@@ -56,12 +55,10 @@ theorem recMem_group {region limit entries base : E} {n : ℕ} {o : ℕ → ℕ}
 theorem boundMem_of_low {κ : ℕ} (hl : LowDef κ rd) {L : ℕ} (hL : L ≤ 2 ^ κ) : BoundMem rd L :=
   fun i hi => ⟨_, by rw [gen_pow_eq_ofK]; exact B1.loadHolds_low hl (by omega)⟩
 
-set_option maxRecDepth 100000 in
 theorem any136_unplaced :
     (atomsIn (loopPre (coreProgram.getD idx% «child_claim_list_any_loop0» default))).all
         atomUnplaced = true := by decide +kernel
 
-set_option maxRecDepth 100000 in
 theorem any17_unplaced :
     (atomsIn (loopPre (coreProgram.getD idx% «child_claim_list_any_loop1» default))).all
         atomUnplaced = true := by decide +kernel

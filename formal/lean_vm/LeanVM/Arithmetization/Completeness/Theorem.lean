@@ -7,7 +7,8 @@
 
 module
 
-public import LeanVM.Arithmetization.Completeness.Satisfied
+import LeanVM.Arithmetization.Completeness.Satisfied
+public import LeanVM.Arithmetization.Completeness.Witness
 
 @[expose] public section
 

@@ -8,12 +8,15 @@
 module
 
 public import LeanVM.Guest.B1.VerifySub.CompleteBP
-public import LeanVM.Guest.B1.Exact.Padding
-public import LeanVM.Guest.B1.Exact.SharedTables
-public import LeanVM.Guest.B1.Exact.GPower
-public import LeanVM.Guest.B1.Exact.VtOwn
-public import LeanVM.Guest.B1.VerifySub.CompleteB
+import LeanVM.Guest.B1.Exact.Padding
+import LeanVM.Guest.B1.Exact.SharedTables
+import LeanVM.Guest.B1.Exact.VtOwn
+import LeanVM.Guest.B1.VerifySub.CompleteB
 public import LeanVM.Guest.Data.NameStrings
+public import LeanVM.Guest.Exact.Ok
+public import LeanVM.Guest.B1.VerifySub.BoundsB
+import LeanVM.Guest.B1.Tables.VtWordsC
+import LeanVM.Guest.B1.VerifySub.H.Vt
 
 /-!
 # `verify_tables`, every node exact

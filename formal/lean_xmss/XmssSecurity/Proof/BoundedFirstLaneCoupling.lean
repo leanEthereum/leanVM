@@ -6,9 +6,32 @@ public import XmssSecurity.Proof.ConsistentQueryBound
 public import VCVio.ProgramLogic.Relational.Quantitative
 public import VCVio.ProgramLogic.Relational.FromUnary
 
--- XmssSecurity/Proof/ConcreteForgery.lean
-section
+/-!
+# Bounded first lane coupling
 
+In parts:
+
+* Concrete forgery
+* Verification read from a cache
+* Cache replay eval
+* Chain trajectories
+* Concrete correctness
+* Query bounds for one chain walk and one leaf
+* Encoding digests read back from a later cache
+* A winning outcome has a cache-level bad event
+* The detailed game's final cache replays its key and its verdict
+* Bad events without their coordinate
+* The signing oracle's trace with caches
+* The unlogged source game after key generation
+* The encoding actions of a game run
+* The first-lane oracle, simulated eagerly
+* Invariants of the eager first-lane trace
+* The first lane's eager experiment hits with probability at most `fuel / 2^digestBits`
+* Capping the first lane's hazards
+* Coupling a budgeted simulation with the first lane, up to a hit
+-/
+
+/-! ## Concrete forgery -/
 @[expose] public section
 
 open OracleSpec
@@ -28,8 +51,7 @@ theorem same_signaturePath_iff {left right : Signature} :
 
 theorem strong_components {signedMessage forgedMessage : Message}
     {signedSignature forgedSignature : Signature}
-    (hstrong : signedMessage ≠ forgedMessage ∨ signedSignature ≠ forgedSignature)
-    (htop : signedSignature.top = forgedSignature.top) :
+    (hstrong : signedMessage ≠ forgedMessage ∨ signedSignature ≠ forgedSignature) :
     (signedMessage, signedSignature.randomness) ≠
         (forgedMessage, forgedSignature.randomness) ∨
       signedSignature.chainValue ≠ forgedSignature.chainValue ∨
@@ -72,7 +94,7 @@ noncomputable def SameLeafIndexBadEventOccurs
     (signaturePath signedSignature) (signaturePath forgedSignature)
     hsignedValid
 
-/-- Concrete same-leaf-index strong forgeries select one of the 175 cache-level bad events. -/
+/-- Concrete same-leaf-index strong forgeries select one of the cache-level bad events. -/
 theorem sameLeafIndex_forgery_has_badEvent
     (cache : QueryCache HashSpec) (parameter : PublicParameter) (leafIndex : LeafIndex)
     (signedMessage forgedMessage : Message)
@@ -96,8 +118,7 @@ theorem sameLeafIndex_forgery_has_badEvent
           (recoveredEndpoints
             (fun chain => CacheView.chainStep cache parameter leafIndex chain)
             signedEncoding signedSignature.chainValue)))
-    (hstrong : signedMessage ≠ forgedMessage ∨ signedSignature ≠ forgedSignature)
-    (htop : signedSignature.top = forgedSignature.top) :
+    (hstrong : signedMessage ≠ forgedMessage ∨ signedSignature ≠ forgedSignature) :
     ∃ event, SameLeafIndexBadEventOccurs cache parameter leafIndex
       signedMessage forgedMessage signedEncoding forgedEncoding
       signedSignature forgedSignature
@@ -112,7 +133,7 @@ theorem sameLeafIndex_forgery_has_badEvent
     signedEncoding forgedEncoding
     signedSignature.chainValue forgedSignature.chainValue
     (signaturePath signedSignature) (signaturePath forgedSignature)
-    hsignedEncoding hforgedEncoding hroot (strong_components hstrong htop)
+    hsignedEncoding hforgedEncoding hroot (strong_components hstrong)
 
 noncomputable def FreshLeafIndexBadEventOccurs
     (cache : QueryCache HashSpec) (parameter : PublicParameter) (leafIndex : LeafIndex)
@@ -126,7 +147,7 @@ noncomputable def FreshLeafIndexBadEventOccurs
     forgedEncoding forgedSignature.chainValue secret
     (signaturePath forgedSignature) honestPath hforgedValid
 
-/-- Concrete fresh-leaf-index forgeries select one of the same 175 cache-level bad events. -/
+/-- Concrete fresh-leaf-index forgeries select one of the same cache-level bad events. -/
 theorem freshLeafIndex_forgery_has_badEvent
     (cache : QueryCache HashSpec) (parameter : PublicParameter) (leafIndex : LeafIndex)
     (forgedEncoding : Encoding) (forgedSignature : Signature)
@@ -152,84 +173,27 @@ theorem freshLeafIndex_forgery_has_badEvent
     forgedEncoding forgedSignature.chainValue secret
     (signaturePath forgedSignature) honestPath hforgedValid hroot
 
-/-! ### The top layer -/
-
-/-- A top layer signature's path as a function of the level. -/
-def layerPath (part : LayerSignature) (level : Nat) : Digest :=
-  if hlevel : level < treeHeight then part.authPath ⟨level, hlevel⟩ else 0
-
-/-- The honest bottom root of tree `b`, replayed from the cache. -/
-def bottomRoot (cache : QueryCache HashSpec) (secretKey : SecretKey) (key : TopIndex) : Digest :=
-  CacheReplay.treeNode cache secretKey.parameter secretKey.chainStart treeHeight (bottomRootNode key)
-
-/-- The honest top path of key `b`, replayed from the cache. -/
-def honestTopPath (cache : QueryCache HashSpec) (secretKey : SecretKey) (key : TopIndex)
-    (level : Nat) : Digest :=
-  if hlevel : level < treeHeight then
-    CacheReplay.topTreeNode cache secretKey.parameter secretKey.topChainStart level
-      (topPathNode key ⟨level, hlevel⟩)
-  else 0
-
-/-- The honest top chain values of key `b` at a codeword, replayed from the cache. -/
-def honestTopValues (cache : QueryCache HashSpec) (secretKey : SecretKey) (key : TopIndex)
-    (encoding : Encoding) : ChainIndex → Digest :=
-  fun chain => Wots.signChain (CacheView.topChainStep cache secretKey.parameter key chain)
-    (encoding chain) (secretKey.topChainStart key chain)
-
-/-- A top-layer bad event for a forged top signature `forged` of bottom root `root` by key `b`,
-whose digest decodes to `forgedEncoding`: against the honest top signature of tree `b` if its
-grinding succeeded, otherwise against the top key's secrets. -/
-noncomputable def TopBadEventOccurs (cache : QueryCache HashSpec) (secretKey : SecretKey)
-    (key : TopIndex) (root : Digest) (forged : LayerSignature) (forgedEncoding : Encoding)
-    (event : BadEvent) : Prop :=
-  match secretKey.topSigned key with
-  | some (randomness, encoding) =>
-      ∃ hvalid : TargetSum.Valid encoding,
-        XmssSecurity.SameLeafIndexBadEventOccurs
-          (CacheView.topEncodingHash cache secretKey.parameter key)
-          (fun chain => CacheView.topChainStep cache secretKey.parameter key chain)
-          (CacheView.topLeafHash cache secretKey.parameter key)
-          (CacheView.topNodeHash cache secretKey.parameter key)
-          (bottomRoot cache secretKey key, randomness) (root, forged.randomness)
-          encoding forgedEncoding
-          (honestTopValues cache secretKey key encoding) forged.chainValue
-          (honestTopPath cache secretKey key) (layerPath forged) hvalid event
-  | none =>
-      ∃ hvalid : TargetSum.Valid forgedEncoding,
-        XmssSecurity.FreshLeafIndexBadEventOccurs
-          (fun chain => CacheView.topChainStep cache secretKey.parameter key chain)
-          (CacheView.topLeafHash cache secretKey.parameter key)
-          (CacheView.topNodeHash cache secretKey.parameter key)
-          forgedEncoding forged.chainValue (secretKey.topChainStart key)
-          (layerPath forged) (honestTopPath cache secretKey key) hvalid event
-
 end XmssSecurity.Concrete
 end
-
-end
-
--- XmssSecurity/Proof/CacheVerify.lean
-section
 
 @[expose] public section
 
 /-!
-# Verification read from a cache
+## Verification read from a cache
 
 `verifyFromCache` runs the verifier with every hash answer read from a query cache (`CacheView`):
-`bottomRootFromCache` recomputes the bottom root a signature reaches, `verifyTopFromCache` checks it
-against the public root through the top layer. `verifyFromCache_eq_true_iff` unfolds acceptance, and
-`sameLeafIndex_badEvent_of_verifyFromCache` turns two distinct accepted signatures at one leaf
-index, with the same top signature and bottom root, into a `SameLeafIndexBadEventOccurs` event in
-the cache.
+`rootFromCache` recomputes the root a signature reaches, which it compares with the public key.
+`verifyFromCache_eq_true_iff` unfolds acceptance, and `sameLeafIndex_badEvent_of_verifyFromCache`
+turns two distinct accepted signatures at one leaf index into a `SameLeafIndexBadEventOccurs` event
+in the cache.
 -/
 
 open OracleSpec
 
 namespace XmssSecurity.Concrete
 
-/-- The bottom root a signature's bottom layer reaches from the message, if its digest decodes. -/
-noncomputable def bottomRootFromCache (cache : QueryCache HashSpec)
+/-- The root a signature reaches from the message, if its digest decodes. -/
+noncomputable def rootFromCache (cache : QueryCache HashSpec)
     (publicKey : PublicKey) (leafIndex : LeafIndex) (message : Message)
     (signature : Signature) : Option Digest :=
   match TargetSum.decodeDigest
@@ -244,54 +208,12 @@ noncomputable def bottomRootFromCache (cache : QueryCache HashSpec)
             (fun chain => CacheView.chainStep cache publicKey.parameter leafIndex chain)
             encoding signature.chainValue)))
 
-/-- The top layer's check of a bottom root against the public root. -/
-noncomputable def verifyTopFromCache (cache : QueryCache HashSpec)
-    (publicKey : PublicKey) (key : TopIndex) (root : Digest) (part : LayerSignature) : Bool :=
-  match TargetSum.decodeDigest
-      (CacheView.topEncodingHash cache publicKey.parameter key (root, part.randomness)) with
-  | none => false
-  | some encoding =>
-      decide (Merkle.ascend (CacheView.topNodeHash cache publicKey.parameter key)
-        (layerPath part) 0 treeHeight
-        (CacheView.topLeafHash cache publicKey.parameter key
-          (XmssSecurity.recoveredEndpoints
-            (fun chain => CacheView.topChainStep cache publicKey.parameter key chain)
-            encoding part.chainValue)) = publicKey.root)
-
 noncomputable def verifyFromCache (cache : QueryCache HashSpec)
     (publicKey : PublicKey) (leafIndex : LeafIndex) (message : Message)
     (signature : Signature) : Bool :=
-  match bottomRootFromCache cache publicKey leafIndex message signature with
+  match rootFromCache cache publicKey leafIndex message signature with
   | none => false
-  | some root => verifyTopFromCache cache publicKey (topKeyOf leafIndex) root signature.top
-
-theorem verifyTopFromCache_eq_true_iff (cache : QueryCache HashSpec)
-    (publicKey : PublicKey) (key : TopIndex) (root : Digest) (part : LayerSignature) :
-    verifyTopFromCache cache publicKey key root part = true ↔
-      ∃ encoding,
-        TargetSum.decodeDigest
-          (CacheView.topEncodingHash cache publicKey.parameter key (root, part.randomness)) =
-            some encoding ∧
-        Merkle.ascend (CacheView.topNodeHash cache publicKey.parameter key)
-          (layerPath part) 0 treeHeight
-          (CacheView.topLeafHash cache publicKey.parameter key
-            (XmssSecurity.recoveredEndpoints
-              (fun chain => CacheView.topChainStep cache publicKey.parameter key chain)
-              encoding part.chainValue)) = publicKey.root := by
-  unfold verifyTopFromCache
-  split <;> rename_i hdecode
-  · simp only [Bool.false_eq_true, false_iff]
-    rintro ⟨encoding, hencoding, _⟩
-    rw [hdecode] at hencoding
-    cases hencoding
-  · simp only [decide_eq_true_eq]
-    constructor
-    · intro hroot
-      exact ⟨_, hdecode, hroot⟩
-    · rintro ⟨encoding, hencoding, hroot⟩
-      rw [hdecode] at hencoding
-      cases hencoding
-      exact hroot
+  | some root => decide (root = publicKey.root)
 
 theorem verifyFromCache_eq_true_iff (cache : QueryCache HashSpec)
     (publicKey : PublicKey) (leafIndex : LeafIndex) (message : Message)
@@ -301,14 +223,13 @@ theorem verifyFromCache_eq_true_iff (cache : QueryCache HashSpec)
         TargetSum.decodeDigest
           (CacheView.encodingHash cache publicKey.parameter leafIndex
             (message, signature.randomness)) = some encoding ∧
-        verifyTopFromCache cache publicKey (topKeyOf leafIndex)
-          (Merkle.ascend (CacheView.nodeHash cache publicKey.parameter leafIndex)
-            (signaturePath signature) 0 treeHeight
-            (CacheView.leafHash cache publicKey.parameter leafIndex
-              (XmssSecurity.recoveredEndpoints
-                (fun chain => CacheView.chainStep cache publicKey.parameter leafIndex chain)
-                encoding signature.chainValue))) signature.top = true := by
-  unfold verifyFromCache bottomRootFromCache
+        Merkle.ascend (CacheView.nodeHash cache publicKey.parameter leafIndex)
+          (signaturePath signature) 0 treeHeight
+          (CacheView.leafHash cache publicKey.parameter leafIndex
+            (XmssSecurity.recoveredEndpoints
+              (fun chain => CacheView.chainStep cache publicKey.parameter leafIndex chain)
+              encoding signature.chainValue)) = publicKey.root := by
+  unfold verifyFromCache rootFromCache
   split <;> rename_i hroot
   · split at hroot <;> rename_i hdecode
     · simp only [Bool.false_eq_true, false_iff]
@@ -319,6 +240,7 @@ theorem verifyFromCache_eq_true_iff (cache : QueryCache HashSpec)
   · split at hroot <;> rename_i hdecode
     · cases hroot
     · cases hroot
+      simp only [decide_eq_true_eq]
       constructor
       · intro htop
         exact ⟨_, hdecode, htop⟩
@@ -334,10 +256,7 @@ theorem sameLeafIndex_badEvent_of_verifyFromCache
     (signedSignature forgedSignature : Signature)
     (hsigned : verifyFromCache cache publicKey leafIndex signedMessage signedSignature = true)
     (hforged : verifyFromCache cache publicKey leafIndex forgedMessage forgedSignature = true)
-    (hstrong : signedMessage ≠ forgedMessage ∨ signedSignature ≠ forgedSignature)
-    (htop : signedSignature.top = forgedSignature.top)
-    (hroot : bottomRootFromCache cache publicKey leafIndex forgedMessage forgedSignature =
-      bottomRootFromCache cache publicKey leafIndex signedMessage signedSignature) :
+    (hstrong : signedMessage ≠ forgedMessage ∨ signedSignature ≠ forgedSignature) :
     ∃ signedEncoding forgedEncoding,
       ∃ hsignedEncoding : TargetSum.decodeDigest
         (CacheView.encodingHash cache publicKey.parameter leafIndex
@@ -349,26 +268,20 @@ theorem sameLeafIndex_badEvent_of_verifyFromCache
         signedMessage forgedMessage signedEncoding forgedEncoding
         signedSignature forgedSignature
         (TargetSum.decodeDigest_eq_some_iff.mp hsignedEncoding).2 event := by
-  obtain ⟨signedEncoding, hsignedEncoding, -⟩ :=
+  obtain ⟨signedEncoding, hsignedEncoding, hsignedRoot⟩ :=
     (verifyFromCache_eq_true_iff cache publicKey leafIndex signedMessage signedSignature).mp hsigned
-  obtain ⟨forgedEncoding, hforgedEncoding, -⟩ :=
+  obtain ⟨forgedEncoding, hforgedEncoding, hforgedRoot⟩ :=
     (verifyFromCache_eq_true_iff cache publicKey leafIndex forgedMessage forgedSignature).mp hforged
-  unfold bottomRootFromCache at hroot
-  rw [hsignedEncoding, hforgedEncoding] at hroot
   obtain ⟨event, hevent⟩ := Concrete.sameLeafIndex_forgery_has_badEvent
     cache publicKey.parameter leafIndex signedMessage forgedMessage
     signedEncoding forgedEncoding signedSignature forgedSignature
-    hsignedEncoding hforgedEncoding (Option.some.inj hroot) hstrong htop
+    hsignedEncoding hforgedEncoding (hforgedRoot.trans hsignedRoot.symm) hstrong
   exact ⟨signedEncoding, forgedEncoding, hsignedEncoding, hforgedEncoding, event, hevent⟩
 
 end XmssSecurity.Concrete
 end
 
-end
-
--- XmssSecurity/Proof/CacheReplayEval.lean
-section
-
+/-! ## Cache replay eval -/
 @[expose] public section
 
 open OracleComp OracleSpec
@@ -395,7 +308,6 @@ theorem eval_oracleHash (cache : QueryCache HashSpec) (input : HashInput) :
     evalWithAnswerFn (answerFn cache)
       (Concrete.oracleHash input : OracleComp HashSpec HashOutput) = answer cache input := by
   simp [Concrete.oracleHash, answerFn]
-
 
 @[simp]
 theorem eval_tweakableHash (cache : QueryCache HashSpec)
@@ -522,55 +434,6 @@ theorem eval_treeNode (cache : QueryCache HashSpec)
       simp only [evalWithAnswerFn_bind, ih, treeNode_succ_eq]
       split <;> simp_all
 
-@[simp]
-theorem eval_topChainWalk (cache : QueryCache HashSpec)
-    (parameter : PublicParameter) (key : TopIndex) (chain : ChainIndex)
-    (position steps : Nat) (value : Digest) :
-    evalWithAnswerFn (answerFn cache)
-      (Concrete.topChainWalk parameter key chain position steps value :
-        OracleComp HashSpec Digest) =
-      Wots.walk (CacheView.topChainStep cache parameter key chain) position steps value := by
-  induction steps with
-  | zero => simp [Concrete.topChainWalk, Wots.walk]
-  | succ steps ih =>
-      simp only [Concrete.topChainWalk, evalWithAnswerFn_bind, ih, Wots.walk]
-      by_cases hposition : position + steps < chainLength - 1
-      · simp [hposition, Concrete.topChainHash, CacheView.topChainStep,
-          CacheView.topChainInput, CacheView.tweakableHash]
-      · simp [hposition, CacheView.topChainStep]
-
-@[simp]
-theorem eval_topLeafAt (cache : QueryCache HashSpec)
-    (parameter : PublicParameter) (topSecret : TopIndex → ChainIndex → Digest) (key : TopIndex) :
-    evalWithAnswerFn (answerFn cache)
-      (Concrete.topLeafAt parameter topSecret key : OracleComp HashSpec Digest) =
-      topLeafAt cache parameter topSecret key := by
-  have hkey : evalWithAnswerFn (answerFn cache)
-      (Concrete.topOneTimePublicKey parameter topSecret key :
-        OracleComp HashSpec (ChainIndex → Digest)) =
-      topOneTimePublicKey cache parameter topSecret key := by
-    funext chain
-    simp [Concrete.topOneTimePublicKey, topOneTimePublicKey]
-  simp [Concrete.topLeafAt, topLeafAt, hkey, Concrete.topLeafHash, CacheView.topLeafHash,
-    CacheView.topLeafInput, CacheView.tweakableHash]
-
-@[simp]
-theorem eval_topTreeNode (cache : QueryCache HashSpec)
-    (parameter : PublicParameter) (topSecret : TopIndex → ChainIndex → Digest)
-    (levels : Nat) (node : TopNode) :
-    evalWithAnswerFn (answerFn cache)
-      (Concrete.topTreeNode parameter topSecret levels node : OracleComp HashSpec Digest) =
-      topTreeNode cache parameter topSecret levels node := by
-  induction levels generalizing node with
-  | zero =>
-      rw [topTreeNode_zero_eq]
-      exact eval_topLeafAt cache parameter topSecret node
-  | succ levels ih =>
-      rw [Concrete.topTreeNode, topTreeNode_succ_eq]
-      simp only [evalWithAnswerFn_bind, ih]
-      split <;> simp_all [Concrete.topNodeHash, CacheView.topMerkleHash, CacheView.topMerkleInput,
-        CacheView.tweakableHash]
-
 /-! The statement stores the precomputed secret key as `evalWithAnswerFn (replayHash cache)` runs of its own oracle algorithms; `answerFn` is the same answer function, so the `eval_*` lemmas above give the first-order `CacheView`/`CacheReplay` forms of the stored tables. -/
 
 theorem answerFn_eq_replayHash (cache : QueryCache HashSpec) :
@@ -598,42 +461,19 @@ theorem eval_replayHash_treeNode (cache : QueryCache HashSpec)
   exact eval_treeNode cache parameter secret levels node
 
 @[simp]
-theorem eval_replayHash_topChainWalk (cache : QueryCache HashSpec)
-    (parameter : PublicParameter) (key : TopIndex) (chain : ChainIndex)
-    (position steps : Nat) (value : Digest) :
-    evalWithAnswerFn (Concrete.replayHash cache)
-      (Concrete.topChainWalk parameter key chain position steps value :
-        OracleComp HashSpec Digest) =
-      Wots.walk (CacheView.topChainStep cache parameter key chain) position steps value := by
-  rw [← answerFn_eq_replayHash]
-  exact eval_topChainWalk cache parameter key chain position steps value
-
-@[simp]
-theorem eval_replayHash_topTreeNode (cache : QueryCache HashSpec)
-    (parameter : PublicParameter) (topSecret : TopIndex → ChainIndex → Digest)
-    (levels : Nat) (node : TopNode) :
-    evalWithAnswerFn (Concrete.replayHash cache)
-      (Concrete.topTreeNode parameter topSecret levels node : OracleComp HashSpec Digest) =
-      topTreeNode cache parameter topSecret levels node := by
-  rw [← answerFn_eq_replayHash]
-  exact eval_topTreeNode cache parameter topSecret levels node
-
-@[simp]
 theorem precomputedSecretKey_chainValue (parameter : PublicParameter)
-    (secret : LeafIndex → ChainIndex → Digest) (topSecret : TopIndex → ChainIndex → Digest)
-    (topSigned : TopIndex → Option (Randomness × Encoding)) (cache : QueryCache HashSpec)
+    (secret : LeafIndex → ChainIndex → Digest) (cache : QueryCache HashSpec)
     (leafIndex : LeafIndex) (chain : ChainIndex) (digit : Digit) :
-    (Concrete.precomputedSecretKey parameter secret topSecret topSigned cache).chainValue leafIndex chain digit =
+    (Concrete.precomputedSecretKey parameter secret cache).chainValue leafIndex chain digit =
       Wots.walk (CacheView.chainStep cache parameter leafIndex chain) 0 digit.val
         (secret leafIndex chain) :=
   eval_replayHash_chainWalk cache parameter leafIndex chain 0 digit.val (secret leafIndex chain)
 
 @[simp]
 theorem precomputedSecretKey_treeValue (parameter : PublicParameter)
-    (secret : LeafIndex → ChainIndex → Digest) (topSecret : TopIndex → ChainIndex → Digest)
-    (topSigned : TopIndex → Option (Randomness × Encoding)) (cache : QueryCache HashSpec)
+    (secret : LeafIndex → ChainIndex → Digest) (cache : QueryCache HashSpec)
     (height : MerkleHeight) (node : MerkleNode) :
-    (Concrete.precomputedSecretKey parameter secret topSecret topSigned cache).treeValue height node =
+    (Concrete.precomputedSecretKey parameter secret cache).treeValue height node =
       treeNode cache parameter secret height.val node :=
   eval_replayHash_treeNode cache parameter secret height.val node
 
@@ -648,39 +488,28 @@ def authenticationPath (cache : QueryCache HashSpec) (secretKey : SecretKey)
   fun level => treeNode cache secretKey.parameter secretKey.chainStart level.val
     (Concrete.authenticationPathNode leafIndex level)
 
-/-- The honest top signature of bottom tree `b`, replayed from the cache. -/
-def topPartFromCache (cache : QueryCache HashSpec) (secretKey : SecretKey) (key : TopIndex) :
-    LayerSignature :=
-  match secretKey.topSigned key with
-  | some (randomness, encoding) =>
-      ⟨randomness, Concrete.honestTopValues cache secretKey key encoding,
-        fun level => Concrete.honestTopPath cache secretKey key level.val⟩
-  | none => ⟨0, fun _ => 0, fun _ => 0⟩
-
 def signWithEncoding (cache : QueryCache HashSpec) (secretKey : SecretKey)
     (leafIndex : LeafIndex) (randomness : Randomness) (encoding : Encoding) : Signature :=
   ⟨randomness, signedChainValues cache secretKey leafIndex encoding,
-    authenticationPath cache secretKey leafIndex, topPartFromCache cache secretKey (topKeyOf leafIndex)⟩
+    authenticationPath cache secretKey leafIndex⟩
 
 theorem precomputedSignedChainValues_eq (parameter : PublicParameter)
-    (secret : LeafIndex → ChainIndex → Digest) (topSecret : TopIndex → ChainIndex → Digest)
-    (topSigned : TopIndex → Option (Randomness × Encoding)) (cache : QueryCache HashSpec)
+    (secret : LeafIndex → ChainIndex → Digest) (cache : QueryCache HashSpec)
     (leafIndex : LeafIndex) (encoding : Encoding) :
-    (fun chain => (Concrete.precomputedSecretKey parameter secret topSecret topSigned cache).chainValue leafIndex chain (encoding chain)) =
-      signedChainValues cache (Concrete.precomputedSecretKey parameter secret topSecret topSigned cache)
+    (fun chain => (Concrete.precomputedSecretKey parameter secret cache).chainValue leafIndex chain (encoding chain)) =
+      signedChainValues cache (Concrete.precomputedSecretKey parameter secret cache)
         leafIndex encoding := by
   funext chain
-  exact precomputedSecretKey_chainValue parameter secret topSecret topSigned cache leafIndex chain (encoding chain)
+  exact precomputedSecretKey_chainValue parameter secret cache leafIndex chain (encoding chain)
 
 theorem precomputedAuthenticationPath_eq (parameter : PublicParameter)
-    (secret : LeafIndex → ChainIndex → Digest) (topSecret : TopIndex → ChainIndex → Digest)
-    (topSigned : TopIndex → Option (Randomness × Encoding)) (cache : QueryCache HashSpec) (leafIndex : LeafIndex) :
-    (fun level : Fin treeHeight => (Concrete.precomputedSecretKey parameter secret topSecret topSigned cache).treeValue
+    (secret : LeafIndex → ChainIndex → Digest) (cache : QueryCache HashSpec) (leafIndex : LeafIndex) :
+    (fun level : Fin treeHeight => (Concrete.precomputedSecretKey parameter secret cache).treeValue
         level.castSucc (Concrete.authenticationPathNode leafIndex level)) =
-      authenticationPath cache (Concrete.precomputedSecretKey parameter secret topSecret topSigned cache)
+      authenticationPath cache (Concrete.precomputedSecretKey parameter secret cache)
         leafIndex := by
   funext level
-  exact precomputedSecretKey_treeValue parameter secret topSecret topSigned cache level.castSucc
+  exact precomputedSecretKey_treeValue parameter secret cache level.castSucc
     (Concrete.authenticationPathNode leafIndex level)
 
 @[simp]
@@ -708,65 +537,12 @@ theorem eval_authenticationRoot (cache : QueryCache HashSpec)
       · simp [Concrete.authenticationNodeHash, CacheView.nodeHash, hlevel]
 
 @[simp]
-theorem eval_topAuthenticationRoot (cache : QueryCache HashSpec)
-    (parameter : PublicParameter) (key : TopIndex) (path : Fin treeHeight → Digest)
-    (levels : Nat) (leaf : Digest) :
-    evalWithAnswerFn (answerFn cache)
-      (Concrete.topAuthenticationRoot parameter key path levels leaf :
-        OracleComp HashSpec Digest) =
-      Merkle.ascend (CacheView.topNodeHash cache parameter key)
-        (Concrete.layerPath ⟨0, fun _ => 0, path⟩) 0 levels leaf := by
-  induction levels with
-  | zero => simp [Concrete.topAuthenticationRoot, Merkle.ascend]
-  | succ levels ih =>
-      simp only [Concrete.topAuthenticationRoot, evalWithAnswerFn_bind, ih, Merkle.ascend,
-        Nat.zero_add]
-      by_cases hlevel : levels < treeHeight
-      · by_cases hbit : key.val.testBit levels = true
-        · simp [CacheView.topNodeHash, hlevel, hbit, Concrete.layerPath, Concrete.topNodeHash,
-            CacheView.topNodeInput, CacheView.topAuthenticationNodePayload, CacheView.tweakableHash]
-        · simp [CacheView.topNodeHash, hlevel, hbit, Concrete.layerPath, Concrete.topNodeHash,
-            CacheView.topNodeInput, CacheView.topAuthenticationNodePayload, CacheView.tweakableHash]
-      · simp [CacheView.topNodeHash, hlevel]
-
-@[simp]
-theorem eval_verifyTop (cache : QueryCache HashSpec) (publicKey : PublicKey)
-    (key : TopIndex) (root : Digest) (part : LayerSignature) :
-    evalWithAnswerFn (answerFn cache)
-      (Concrete.verifyTop publicKey key root part : OracleComp HashSpec Bool) =
-      Concrete.verifyTopFromCache cache publicKey key root part := by
-  classical
-  have hdigest : evalWithAnswerFn (answerFn cache)
-      (Concrete.topEncodingHash publicKey.parameter key root part.randomness :
-        OracleComp HashSpec Digest) =
-      CacheView.topEncodingHash cache publicKey.parameter key (root, part.randomness) := by
-    simp [Concrete.topEncodingHash, CacheView.topEncodingHash, CacheView.topEncodingInput,
-      CacheView.tweakableHash]
-  have hleaf : ∀ endpoints, evalWithAnswerFn (answerFn cache)
-      (Concrete.topLeafHash publicKey.parameter key endpoints : OracleComp HashSpec Digest) =
-      CacheView.topLeafHash cache publicKey.parameter key endpoints := by
-    intro endpoints
-    simp [Concrete.topLeafHash, CacheView.topLeafHash, CacheView.topLeafInput,
-      CacheView.tweakableHash]
-  have hpath : Concrete.layerPath ⟨0, fun _ => 0, part.authPath⟩ = Concrete.layerPath part := rfl
-  unfold Concrete.verifyTop Concrete.verifyTopFromCache
-  simp only [evalWithAnswerFn_bind, hdigest]
-  cases TargetSum.decodeDigest
-    (CacheView.topEncodingHash cache publicKey.parameter key (root, part.randomness)) with
-  | none => simp
-  | some encoding =>
-      simp only [evalWithAnswerFn_bind, eval_sequenceFin, eval_topChainWalk, hleaf,
-        eval_topAuthenticationRoot, hpath, evalWithAnswerFn_pure]
-      rfl
-
-@[simp]
 theorem eval_verifyAfterLeaf (cache : QueryCache HashSpec) (publicKey : PublicKey)
     (leafIndex : LeafIndex) (signature : Signature) (leaf : Digest) :
     evalWithAnswerFn (answerFn cache)
       (Concrete.verifyAfterLeaf publicKey leafIndex signature leaf : OracleComp HashSpec Bool) =
-      Concrete.verifyTopFromCache cache publicKey (topKeyOf leafIndex)
-        (Merkle.ascend (CacheView.nodeHash cache publicKey.parameter leafIndex)
-          (Concrete.signaturePath signature) 0 treeHeight leaf) signature.top := by
+      decide (Merkle.ascend (CacheView.nodeHash cache publicKey.parameter leafIndex)
+          (Concrete.signaturePath signature) 0 treeHeight leaf = publicKey.root) := by
   simp [Concrete.verifyAfterLeaf]
 
 @[simp]
@@ -776,7 +552,7 @@ theorem eval_verify (cache : QueryCache HashSpec) (publicKey : PublicKey)
       (Concrete.verify publicKey leafIndex message signature : OracleComp HashSpec Bool) =
       Concrete.verifyFromCache cache publicKey leafIndex message signature := by
   classical
-  unfold Concrete.verify Concrete.verifyFromCache Concrete.bottomRootFromCache
+  unfold Concrete.verify Concrete.verifyFromCache Concrete.rootFromCache
   simp only [evalWithAnswerFn_bind, eval_encodingHash]
   cases TargetSum.decodeDigest
     (CacheView.encodingHash cache publicKey.parameter leafIndex (message, signature.randomness)) <;> simp
@@ -923,15 +699,10 @@ theorem verifyFromCache_eq_of_mem_support
 end XmssSecurity.Concrete.CacheReplay
 end
 
-end
-
--- XmssSecurity/Proof/ChainTrajectory.lean
-section
-
 @[expose] public section
 
 /-!
-# Chain trajectories
+## Chain trajectories
 
 `Concrete.chainTrajectory` walks a chain from a position and returns every value it passes. Replayed
 from a cache, its entries are the chain's walk (`Concrete.chainTrajectory_getElem`), and it makes
@@ -1066,11 +837,7 @@ theorem Concrete.chainTrajectory_queryBound_zero_of_avoids
 end XmssSecurity
 end
 
-end
-
--- XmssSecurity/Proof/ConcreteCorrectness.lean
-section
-
+/-! ## Concrete correctness -/
 @[expose] public section
 
 open OracleSpec
@@ -1246,6 +1013,8 @@ theorem leafHash_recovered_signWithEncoding (cache : QueryCache HashSpec)
   rw [recoveredEndpoints_signWithEncoding]
   rfl
 
+/-! ### The path -/
+
 theorem authenticationPath_ascends_to_treeNode (cache : QueryCache HashSpec)
     (secretKey : SecretKey) (leafIndex : LeafIndex) (randomness : Randomness)
     (encoding : Encoding) (levels : Nat) (hlevels : levels ≤ treeHeight) :
@@ -1271,6 +1040,14 @@ theorem authenticationPath_ascends_to_treeNode (cache : QueryCache HashSpec)
       exact authentication_step_eq_treeNode cache secretKey.parameter
         secretKey.chainStart leafIndex level hlevel
 
+theorem pathNode_treeHeight (leafIndex : LeafIndex) :
+    pathNode leafIndex treeHeight = Concrete.rootNode := by
+  apply Fin.ext
+  have h := leafIndex.isLt
+  simp only [pathNode, Concrete.merkleNodeOfNat, Concrete.rootNode, lifetime] at h ⊢
+  rw [Nat.div_eq_of_lt h]
+  rfl
+
 theorem authenticationPath_ascends_to_root (cache : QueryCache HashSpec)
     (secretKey : SecretKey) (leafIndex : LeafIndex) (randomness : Randomness)
     (encoding : Encoding) :
@@ -1278,243 +1055,51 @@ theorem authenticationPath_ascends_to_root (cache : QueryCache HashSpec)
         (Concrete.signaturePath
           (signWithEncoding cache secretKey leafIndex randomness encoding))
         0 treeHeight (leafAt cache secretKey.parameter secretKey.chainStart leafIndex) =
-      Concrete.bottomRoot cache secretKey (topKeyOf leafIndex) := by
+      treeNode cache secretKey.parameter secretKey.chainStart treeHeight Concrete.rootNode := by
   rw [authenticationPath_ascends_to_treeNode cache secretKey leafIndex randomness encoding
-    treeHeight le_rfl]
-  unfold Concrete.bottomRoot
-  congr 1
-  apply Fin.ext
-  simp only [pathNode, Concrete.bottomRootNode, topKeyOf, Concrete.merkleNodeOfNat]
-  exact Nat.mod_eq_of_lt ((Nat.div_le_self leafIndex.val _).trans_lt leafIndex.isLt)
-
-/-! ### The top layer -/
-
-def topPathNodeAt (key : TopIndex) (level : Nat) : TopNode :=
-  Concrete.topNodeOfNat (key.val / 2 ^ level)
-
-@[simp]
-theorem topPathNodeAt_zero (key : TopIndex) : topPathNodeAt key 0 = key := by
-  apply Fin.ext
-  simp only [topPathNodeAt, Concrete.topNodeOfNat, pow_zero, Nat.div_one]
-  exact Nat.mod_eq_of_lt key.isLt
-
-theorem topNodeIndex_eq_topPathNodeAt_succ (key : TopIndex) (level : Nat) :
-    Concrete.topNodeIndex key level = topPathNodeAt key (level + 1) := by
-  apply Fin.ext
-  simp only [Concrete.topNodeIndex, topPathNodeAt, Concrete.topNodeOfNat]
-  exact (Nat.mod_eq_of_lt ((Nat.div_le_self key.val _).trans_lt key.isLt)).symm
-
-theorem topPathNode_children (key : TopIndex) (level : Nat) (hlevel : level < treeHeight) :
-    if key.val.testBit level then
-      Concrete.topChildNode (topPathNodeAt key (level + 1)) false =
-          Concrete.topPathNode key ⟨level, hlevel⟩ ∧
-        Concrete.topChildNode (topPathNodeAt key (level + 1)) true = topPathNodeAt key level
-    else
-      Concrete.topChildNode (topPathNodeAt key (level + 1)) false = topPathNodeAt key level ∧
-        Concrete.topChildNode (topPathNodeAt key (level + 1)) true =
-          Concrete.topPathNode key ⟨level, hlevel⟩ := by
-  let quotient := key.val / 2 ^ level
-  have hquotient : quotient < topLifetime := (Nat.div_le_self key.val _).trans_lt key.isLt
-  have hparent : (topPathNodeAt key (level + 1)).val = quotient / 2 := by
-    simp only [topPathNodeAt, Concrete.topNodeOfNat]
-    rw [div_pow_succ]
-    exact Nat.mod_eq_of_lt ((Nat.div_le_self (key.val / 2 ^ level) _).trans_lt hquotient)
-  have hcurrent : (topPathNodeAt key level).val = quotient := by
-    simp [topPathNodeAt, Concrete.topNodeOfNat, quotient, Nat.mod_eq_of_lt hquotient]
-  have hauth : (Concrete.topPathNode key ⟨level, hlevel⟩).val = (quotient ^^^ 1) % topLifetime :=
-    rfl
-  have hquotientBit : quotient.testBit 0 = key.val.testBit level := testBit_div_pow key.val level
-  by_cases hbit : key.val.testBit level = true
-  · simp only [hbit, ↓reduceIte]
-    obtain ⟨hcurrentParts, hauthParts⟩ := odd_parts quotient (hquotientBit.trans hbit)
-    constructor
-    · apply Fin.ext
-      rw [hauth]
-      simp only [Concrete.topChildNode, Concrete.topNodeOfNat, Bool.false_eq_true, ↓reduceIte,
-        hparent]
-      exact congrArg (fun value => value % topLifetime) hauthParts.symm
-    · apply Fin.ext
-      rw [hcurrent]
-      simp only [Concrete.topChildNode, Concrete.topNodeOfNat, ↓reduceIte, hparent]
-      rw [← hcurrentParts]
-      exact Nat.mod_eq_of_lt hquotient
-  · have hbitFalse : key.val.testBit level = false := Bool.eq_false_of_not_eq_true hbit
-    simp only [hbitFalse, Bool.false_eq_true, ↓reduceIte]
-    obtain ⟨hcurrentParts, hauthParts⟩ := even_parts quotient (hquotientBit.trans hbitFalse)
-    constructor
-    · apply Fin.ext
-      rw [hcurrent]
-      simp only [Concrete.topChildNode, Concrete.topNodeOfNat, Bool.false_eq_true, ↓reduceIte,
-        hparent, Nat.add_zero]
-      rw [← hcurrentParts]
-      exact Nat.mod_eq_of_lt hquotient
-    · apply Fin.ext
-      rw [hauth]
-      simp only [Concrete.topChildNode, Concrete.topNodeOfNat, ↓reduceIte, hparent]
-      exact congrArg (fun value => value % topLifetime) hauthParts.symm
-
-theorem top_authentication_step_eq_topTreeNode (cache : QueryCache HashSpec)
-    (parameter : PublicParameter) (topSecret : TopIndex → ChainIndex → Digest)
-    (key : TopIndex) (level : Nat) (hlevel : level < treeHeight) :
-    CacheView.topNodeHash cache parameter key level
-        (topTreeNode cache parameter topSecret level (topPathNodeAt key level))
-        (topTreeNode cache parameter topSecret level (Concrete.topPathNode key ⟨level, hlevel⟩)) =
-      topTreeNode cache parameter topSecret (level + 1) (topPathNodeAt key (level + 1)) := by
-  have hnode := topNodeIndex_eq_topPathNodeAt_succ key level
-  have hchildren := topPathNode_children key level hlevel
-  by_cases hbit : key.val.testBit level = true
-  · simp only [hbit, ↓reduceIte] at hchildren
-    rcases hchildren with ⟨hleft, hright⟩
-    simp [CacheView.topNodeHash, hlevel, CacheView.topNodeInput,
-      CacheView.topAuthenticationNodePayload, CacheView.topMerkleHash,
-      CacheView.topMerkleInput, topTreeNode_succ_eq, hbit, hnode, hleft, hright]
-  · have hbitFalse : key.val.testBit level = false := Bool.eq_false_of_not_eq_true hbit
-    simp only [hbitFalse, Bool.false_eq_true, ↓reduceIte] at hchildren
-    rcases hchildren with ⟨hleft, hright⟩
-    simp [CacheView.topNodeHash, hlevel, CacheView.topNodeInput,
-      CacheView.topAuthenticationNodePayload, CacheView.topMerkleHash,
-      CacheView.topMerkleInput, topTreeNode_succ_eq, hbitFalse, hnode, hleft, hright]
-
-theorem honestTopPath_ascends_to_topTreeNode (cache : QueryCache HashSpec)
-    (secretKey : SecretKey) (key : TopIndex) (levels : Nat) (hlevels : levels ≤ treeHeight) :
-    Merkle.ascend (CacheView.topNodeHash cache secretKey.parameter key)
-        (Concrete.honestTopPath cache secretKey key) 0 levels
-        (topLeafAt cache secretKey.parameter secretKey.topChainStart key) =
-      topTreeNode cache secretKey.parameter secretKey.topChainStart levels
-        (topPathNodeAt key levels) := by
-  induction levels with
-  | zero => simp [Merkle.ascend, topTreeNode_zero_eq]
-  | succ level ih =>
-      have hlevel : level < treeHeight := Nat.lt_of_succ_le hlevels
-      rw [Merkle.ascend, ih (Nat.le_of_succ_le hlevels)]
-      simp only [Nat.zero_add, Concrete.honestTopPath, hlevel, ↓reduceDIte]
-      exact top_authentication_step_eq_topTreeNode cache secretKey.parameter
-        secretKey.topChainStart key level hlevel
-
-/-- The honest top path ascends from the honest top leaf to the public root. -/
-theorem honestTopPath_ascends_to_root (cache : QueryCache HashSpec)
-    (secretKey : SecretKey) (key : TopIndex) :
-    Merkle.ascend (CacheView.topNodeHash cache secretKey.parameter key)
-        (Concrete.honestTopPath cache secretKey key) 0 treeHeight
-        (topLeafAt cache secretKey.parameter secretKey.topChainStart key) =
-      topTreeNode cache secretKey.parameter secretKey.topChainStart treeHeight
-        Concrete.rootNode := by
-  rw [honestTopPath_ascends_to_topTreeNode cache secretKey key treeHeight le_rfl]
-  congr 1
-  apply Fin.ext
-  simp only [topPathNodeAt, Concrete.topNodeOfNat, Concrete.rootNode]
-  have hkey : key.val < 2 ^ treeHeight := key.isLt
-  rw [Nat.div_eq_of_lt hkey]
-  rfl
-
-theorem recover_honestTopValues (cache : QueryCache HashSpec) (secretKey : SecretKey)
-    (key : TopIndex) (encoding : Encoding) :
-    XmssSecurity.recoveredEndpoints
-        (fun chain => CacheView.topChainStep cache secretKey.parameter key chain)
-        encoding (Concrete.honestTopValues cache secretKey key encoding) =
-      topOneTimePublicKey cache secretKey.parameter secretKey.topChainStart key := by
-  funext chain
-  exact Wots.recover_signChain_eq_publicChain
-    (CacheView.topChainStep cache secretKey.parameter key chain)
-    (encoding chain) (secretKey.topChainStart key chain)
-
-theorem layerPath_topPartFromCache (cache : QueryCache HashSpec) (secretKey : SecretKey)
-    (key : TopIndex) (randomness : Randomness) (encoding : Encoding)
-    (hsigned : secretKey.topSigned key = some (randomness, encoding)) :
-    topPartFromCache cache secretKey key =
-        ⟨randomness, Concrete.honestTopValues cache secretKey key encoding,
-          fun level => Concrete.honestTopPath cache secretKey key level.val⟩ ∧
-      Concrete.layerPath (topPartFromCache cache secretKey key) =
-        Concrete.honestTopPath cache secretKey key := by
-  have hpart : topPartFromCache cache secretKey key =
-      ⟨randomness, Concrete.honestTopValues cache secretKey key encoding,
-        fun level => Concrete.honestTopPath cache secretKey key level.val⟩ := by
-    unfold topPartFromCache
-    rw [hsigned]
-  refine ⟨hpart, ?_⟩
-  rw [hpart]
-  funext level
-  by_cases hlevel : level < treeHeight
-  · simp [Concrete.layerPath, hlevel]
-  · simp [Concrete.layerPath, Concrete.honestTopPath, hlevel]
+    treeHeight le_rfl, pathNode_treeHeight]
 
 def publicKeyFromCache (cache : QueryCache HashSpec) (secretKey : SecretKey) : PublicKey :=
-  ⟨topTreeNode cache secretKey.parameter secretKey.topChainStart treeHeight Concrete.rootNode,
+  ⟨treeNode cache secretKey.parameter secretKey.chainStart treeHeight Concrete.rootNode,
     secretKey.parameter⟩
 
 attribute [irreducible] publicKeyFromCache
 
 theorem publicKey_eq_publicKeyFromCache (cache : QueryCache HashSpec)
     (secretKey : SecretKey) (root : Digest)
-    (hroot : root = topTreeNode cache secretKey.parameter secretKey.topChainStart
+    (hroot : root = treeNode cache secretKey.parameter secretKey.chainStart
       treeHeight Concrete.rootNode) :
     PublicKey.mk root secretKey.parameter = publicKeyFromCache cache secretKey := by
   rw [publicKeyFromCache]
   exact congrArg₂ PublicKey.mk hroot rfl
 
-/-- The honest top signature of tree `b`, whose digest decodes in the cache, verifies on the honest
-bottom root. -/
-theorem verifyTopFromCache_topPart (cache : QueryCache HashSpec) (secretKey : SecretKey)
-    (key : TopIndex) (randomness : Randomness) (encoding : Encoding)
-    (hsigned : secretKey.topSigned key = some (randomness, encoding))
-    (hdecode : TargetSum.decodeDigest
-      (CacheView.topEncodingHash cache secretKey.parameter key
-        (Concrete.bottomRoot cache secretKey key, randomness)) = some encoding) :
-    Concrete.verifyTopFromCache cache (publicKeyFromCache cache secretKey) key
-      (Concrete.bottomRoot cache secretKey key) (topPartFromCache cache secretKey key) = true := by
-  have hpk : publicKeyFromCache cache secretKey =
-      ⟨topTreeNode cache secretKey.parameter secretKey.topChainStart treeHeight Concrete.rootNode,
-        secretKey.parameter⟩ := by
-    rw [publicKeyFromCache]
-  obtain ⟨hpart, hpath⟩ := layerPath_topPartFromCache cache secretKey key randomness encoding hsigned
-  rw [Concrete.verifyTopFromCache_eq_true_iff, hpk, hpath]
-  refine ⟨encoding, ?_, ?_⟩
-  · rw [hpart]
-    exact hdecode
-  · rw [hpart]
-    simp only
-    rw [recover_honestTopValues]
-    exact honestTopPath_ascends_to_root cache secretKey key
-
+/-- The honest signature at a codeword, replayed from the cache, verifies. -/
 theorem verifyFromCache_signWithEncoding (cache : QueryCache HashSpec)
     (secretKey : SecretKey) (leafIndex : LeafIndex) (message : Message)
     (randomness : Randomness) (encoding : Encoding)
     (hdecode : TargetSum.decodeDigest
       (CacheView.encodingHash cache secretKey.parameter leafIndex (message, randomness)) =
-        some encoding)
-    (htop : ∃ topRandomness topEncoding,
-      secretKey.topSigned (topKeyOf leafIndex) = some (topRandomness, topEncoding) ∧
-      TargetSum.decodeDigest
-        (CacheView.topEncodingHash cache secretKey.parameter (topKeyOf leafIndex)
-          (Concrete.bottomRoot cache secretKey (topKeyOf leafIndex), topRandomness)) =
-        some topEncoding) :
+        some encoding) :
     Concrete.verifyFromCache cache (publicKeyFromCache cache secretKey) leafIndex message
       (signWithEncoding cache secretKey leafIndex randomness encoding) = true := by
-  obtain ⟨topRandomness, topEncoding, hsigned, htopDecode⟩ := htop
   apply (Concrete.verifyFromCache_eq_true_iff _ _ _ _ _).2
   refine ⟨encoding, ?_, ?_⟩
   · simpa [publicKeyFromCache, signWithEncoding] using hdecode
   · have hparam : (publicKeyFromCache cache secretKey).parameter = secretKey.parameter := by
       simp [publicKeyFromCache]
     rw [hparam, leafHash_recovered_signWithEncoding,
-      authenticationPath_ascends_to_root cache secretKey leafIndex randomness encoding]
-    exact verifyTopFromCache_topPart cache secretKey (topKeyOf leafIndex) topRandomness topEncoding
-      hsigned htopDecode
+      authenticationPath_ascends_to_root cache secretKey leafIndex randomness encoding,
+      publicKeyFromCache]
 
 end XmssSecurity.Concrete.CacheReplay
 end
 
-end
-
--- XmssSecurity/Proof/ConcreteQueryBound.lean
-section
-
 @[expose] public section
 
 /-!
-# Query bounds for one chain walk and one leaf
+## Query bounds for one chain walk and one leaf
 
-Per hash address, how often the bottom layer's pieces query it: a chain walk queries an address at
+Per hash address, how often the tree's pieces query it: a chain walk queries an address at
 most once and none off its chain (`Concrete.chainWalk_queryBound_atAddress`,
 `Concrete.chainWalk_queryBound_zero_at_other_chain`). A WOTS public key and a leaf query each chain
 step address at most once (`Concrete.leafAt_queryBound_chainAddress`), their own leaf address at
@@ -1593,7 +1178,7 @@ theorem Concrete.chainWalk_queryBound_zero_at_other_chain
       OracleComp HashSpec Digest).IsQueryBoundP
         (AtHashAddress parameter (.chain targetLeafIndex targetChain targetStep)) 0 := by
   apply Concrete.chainWalk_queryBound_zero_of_avoids
-  intro offset hoffset hvalid heq
+  intro offset _ hvalid heq
   simp only [HashDomain.chain.injEq] at heq
   rcases hne with hleafIndex | hchain
   · exact hleafIndex heq.1
@@ -1814,15 +1399,10 @@ theorem Concrete.encodingHash_queryBound_zero_at_other_input
 end XmssSecurity
 end
 
-end
-
--- XmssSecurity/Proof/EncodingHashCacheReplay.lean
-section
-
 @[expose] public section
 
 /-!
-# Encoding digests read back from a later cache
+## Encoding digests read back from a later cache
 
 After a lazy random-oracle run of `Concrete.encodingHash` returns a digest, every cache extending
 the run's final cache reads the same digest at that input
@@ -1867,22 +1447,14 @@ theorem Concrete.CacheReplay.encodingHash_eq_of_run_support_of_cache_le
 end XmssSecurity
 end
 
-end
-
--- XmssSecurity/Proof/OutcomeClassification.lean
-section
-
 @[expose] public section
 
 /-!
-# A winning outcome has a cache-level bad event
+## A winning outcome has a cache-level bad event
 
 `ConcreteOutcomeConsistent cache outcome` says that the outcome's public key, verdict and returned
-signatures are what `cache` replays, and that every top signature key generation computed decodes on
-its bottom root. Read in such a cache, a winning outcome has a bad event
-(`winning_outcome_has_badEvent`): a bottom one at a signed or an unsigned leaf index
-(`OutcomeBadEventOccurs`), or a top one, its top signature of the bottom root it reaches being an
-accepted strong forgery (`OutcomeTopBadEventOccurs`, through `top_badEvent_or_honest`).
+signatures are what `cache` replays. Read in such a cache, a winning outcome has a bad event
+(`winning_outcome_has_badEvent`) at a signed or an unsigned leaf index (`OutcomeBadEventOccurs`).
 -/
 
 open OracleComp OracleSpec ENNReal
@@ -1907,12 +1479,6 @@ structure ConcreteOutcomeConsistent (cache : QueryCache HashSpec)
           (request.message, signature.randomness)) = some encoding ∧
       signature = Concrete.CacheReplay.signWithEncoding cache outcome.secretKey
         request.leafIndex signature.randomness encoding
-  /-- Every top signature key generation computed decodes, in the cache, on its bottom root. -/
-  topSigned : ∀ key randomness encoding,
-    outcome.secretKey.topSigned key = some (randomness, encoding) →
-      TargetSum.decodeDigest
-        (Concrete.CacheView.topEncodingHash cache outcome.secretKey.parameter key
-          (Concrete.bottomRoot cache outcome.secretKey key, randomness)) = some encoding
 
 noncomputable def OutcomeBadEventOccurs (cache : QueryCache HashSpec)
     (outcome : GameOutcome) (event : BadEvent) : Prop :=
@@ -1946,132 +1512,11 @@ noncomputable def OutcomeBadEventOccurs (cache : QueryCache HashSpec)
           outcome.forgery.leafIndex outcome.forgery.signature.randomness forgedEncoding))
       hforgedValid event))
 
-/-- A top-layer bad event of the forgery: its bottom layer decodes and reaches a root, and its top
-signature of that root is an accepted strong forgery of the top key or its tree's top signature. -/
-noncomputable def OutcomeTopBadEventOccurs (cache : QueryCache HashSpec)
-    (outcome : GameOutcome) (event : BadEvent) : Prop :=
-  outcome.verified = true ∧
-  ∃ encoding forgedTopEncoding,
-    TargetSum.decodeDigest
-      (Concrete.CacheView.encodingHash cache outcome.secretKey.parameter outcome.forgery.leafIndex
-        (outcome.forgery.message, outcome.forgery.signature.randomness)) = some encoding ∧
-    let root := Merkle.ascend
-      (Concrete.CacheView.nodeHash cache outcome.secretKey.parameter outcome.forgery.leafIndex)
-      (Concrete.signaturePath outcome.forgery.signature) 0 treeHeight
-      (Concrete.CacheView.leafHash cache outcome.secretKey.parameter outcome.forgery.leafIndex
-        (recoveredEndpoints
-          (fun chain => Concrete.CacheView.chainStep cache outcome.secretKey.parameter
-            outcome.forgery.leafIndex chain) encoding outcome.forgery.signature.chainValue))
-    TargetSum.decodeDigest
-      (Concrete.CacheView.topEncodingHash cache outcome.secretKey.parameter
-        (topKeyOf outcome.forgery.leafIndex) (root, outcome.forgery.signature.top.randomness)) =
-        some forgedTopEncoding ∧
-    Concrete.TopBadEventOccurs cache outcome.secretKey (topKeyOf outcome.forgery.leafIndex) root
-      outcome.forgery.signature.top forgedTopEncoding event
-
-/-- An accepted top signature of a bottom root is a top-layer bad event, or the honest top signature
-of the honest bottom root. -/
-theorem top_badEvent_or_honest (cache : QueryCache HashSpec) (secretKey : SecretKey)
-    (htopSigned : ∀ key randomness encoding,
-      secretKey.topSigned key = some (randomness, encoding) →
-        TargetSum.decodeDigest
-          (Concrete.CacheView.topEncodingHash cache secretKey.parameter key
-            (Concrete.bottomRoot cache secretKey key, randomness)) = some encoding)
-    (key : TopIndex) (root : Digest) (part : LayerSignature)
-    (hverify : Concrete.verifyTopFromCache cache
-      (Concrete.CacheReplay.publicKeyFromCache cache secretKey) key root part = true) :
-    (∃ encoding event,
-      TargetSum.decodeDigest
-        (Concrete.CacheView.topEncodingHash cache secretKey.parameter key (root, part.randomness)) =
-          some encoding ∧
-      Concrete.TopBadEventOccurs cache secretKey key root part encoding event) ∨
-    (root = Concrete.bottomRoot cache secretKey key ∧
-      part = Concrete.CacheReplay.topPartFromCache cache secretKey key ∧
-      (secretKey.topSigned key).isSome) := by
-  have hpk : Concrete.CacheReplay.publicKeyFromCache cache secretKey =
-      ⟨Concrete.CacheReplay.topTreeNode cache secretKey.parameter secretKey.topChainStart
-        treeHeight Concrete.rootNode, secretKey.parameter⟩ := by
-    rw [Concrete.CacheReplay.publicKeyFromCache]
-  obtain ⟨forgedEncoding, hforgedEncoding, hforgedRoot⟩ :=
-    (Concrete.verifyTopFromCache_eq_true_iff _ _ _ _ _).mp hverify
-  rw [hpk] at hforgedEncoding hforgedRoot
-  dsimp only at hforgedEncoding hforgedRoot
-  have hforgedValid := (TargetSum.decodeDigest_eq_some_iff.mp hforgedEncoding).2
-  cases hsigned : secretKey.topSigned key with
-  | some signed =>
-      obtain ⟨randomness, encoding⟩ := signed
-      have hdecode := htopSigned key randomness encoding hsigned
-      obtain ⟨hpart, -⟩ := Concrete.CacheReplay.layerPath_topPartFromCache cache secretKey key
-        randomness encoding hsigned
-      have hhonestRoot :
-          Merkle.ascend (Concrete.CacheView.topNodeHash cache secretKey.parameter key)
-              (Concrete.honestTopPath cache secretKey key) 0 treeHeight
-              (Concrete.CacheView.topLeafHash cache secretKey.parameter key
-                (recoveredEndpoints
-                  (fun chain => Concrete.CacheView.topChainStep cache secretKey.parameter key chain)
-                  encoding (Concrete.honestTopValues cache secretKey key encoding))) =
-            Concrete.CacheReplay.topTreeNode cache secretKey.parameter secretKey.topChainStart
-              treeHeight Concrete.rootNode := by
-        rw [Concrete.CacheReplay.recover_honestTopValues]
-        exact Concrete.CacheReplay.honestTopPath_ascends_to_root cache secretKey key
-      by_cases hsame : (Concrete.bottomRoot cache secretKey key, randomness) =
-            (root, part.randomness) ∧
-          Concrete.honestTopValues cache secretKey key encoding = part.chainValue ∧
-          Merkle.SamePathSegment (Concrete.honestTopPath cache secretKey key)
-            (Concrete.layerPath part) 0 treeHeight
-      · obtain ⟨hinput, hvalues, hpath⟩ := hsame
-        simp only [Prod.mk.injEq] at hinput
-        refine Or.inr ⟨hinput.1.symm, ?_, by simp⟩
-        rw [hpart]
-        obtain ⟨partRandomness, partValues, partPath⟩ := part
-        dsimp only at hinput hvalues
-        rw [hinput.2, hvalues, LayerSignature.mk.injEq]
-        refine ⟨rfl, rfl, ?_⟩
-        funext level
-        have hlevel := hpath level.val level.isLt
-        simp only [Nat.zero_add, Concrete.layerPath, level.isLt, ↓reduceDIte] at hlevel
-        exact hlevel.symm
-      · have hstrong : (Concrete.bottomRoot cache secretKey key, randomness) ≠
-              (root, part.randomness) ∨
-            Concrete.honestTopValues cache secretKey key encoding ≠ part.chainValue ∨
-            ¬Merkle.SamePathSegment (Concrete.honestTopPath cache secretKey key)
-              (Concrete.layerPath part) 0 treeHeight := by
-          simpa only [not_and_or] using hsame
-        obtain ⟨event, hevent⟩ := XmssSecurity.sameLeafIndex_forgery_has_badEvent
-          (Concrete.CacheView.topEncodingHash cache secretKey.parameter key)
-          (fun chain => Concrete.CacheView.topChainStep cache secretKey.parameter key chain)
-          (Concrete.CacheView.topLeafHash cache secretKey.parameter key)
-          (Concrete.CacheView.topNodeHash cache secretKey.parameter key)
-          (Concrete.bottomRoot cache secretKey key, randomness) (root, part.randomness)
-          encoding forgedEncoding
-          (Concrete.honestTopValues cache secretKey key encoding) part.chainValue
-          (Concrete.honestTopPath cache secretKey key) (Concrete.layerPath part)
-          hdecode hforgedEncoding (hforgedRoot.trans hhonestRoot.symm) hstrong
-        refine Or.inl ⟨forgedEncoding, event, hforgedEncoding, ?_⟩
-        unfold Concrete.TopBadEventOccurs
-        rw [hsigned]
-        exact ⟨_, hevent⟩
-  | none =>
-      have hhonestRoot := Concrete.CacheReplay.honestTopPath_ascends_to_root cache secretKey key
-      obtain ⟨event, hevent⟩ := XmssSecurity.freshLeafIndex_forgery_has_badEvent
-        (fun chain => Concrete.CacheView.topChainStep cache secretKey.parameter key chain)
-        (Concrete.CacheView.topLeafHash cache secretKey.parameter key)
-        (Concrete.CacheView.topNodeHash cache secretKey.parameter key)
-        forgedEncoding part.chainValue (secretKey.topChainStart key)
-        (Concrete.layerPath part) (Concrete.honestTopPath cache secretKey key) hforgedValid
-        (hforgedRoot.trans hhonestRoot.symm)
-      refine Or.inl ⟨forgedEncoding, event, hforgedEncoding, ?_⟩
-      unfold Concrete.TopBadEventOccurs
-      rw [hsigned]
-      exact ⟨hforgedValid, hevent⟩
-
-/-- Every consistent winning execution has one of the concrete cache-level bad events, of the bottom
-layer or of the top. -/
+/-- Every consistent winning execution has one of the concrete cache-level bad events. -/
 theorem winning_outcome_has_badEvent (cache : QueryCache HashSpec)
     (outcome : GameOutcome) (hconsistent : ConcreteOutcomeConsistent cache outcome)
     (hwin : outcome.won = true) :
-    ∃ event, OutcomeBadEventOccurs cache outcome event ∨
-      OutcomeTopBadEventOccurs cache outcome event := by
+    ∃ event, OutcomeBadEventOccurs cache outcome event := by
   obtain ⟨_, hnotContains, hverifed⟩ := outcome.won_eq_true_iff.mp hwin
   have hforgedVerify :
       Concrete.verifyFromCache cache outcome.publicKey outcome.forgery.leafIndex
@@ -2082,37 +1527,19 @@ theorem winning_outcome_has_badEvent (cache : QueryCache HashSpec)
   have hparam : (Concrete.CacheReplay.publicKeyFromCache cache outcome.secretKey).parameter =
       outcome.secretKey.parameter := by
     rw [Concrete.CacheReplay.publicKeyFromCache]
-  obtain ⟨forgedEncoding, hforgedEncoding, htopVerify⟩ :=
-    (Concrete.verifyFromCache_eq_true_iff cache
-      (Concrete.CacheReplay.publicKeyFromCache cache outcome.secretKey)
-      outcome.forgery.leafIndex outcome.forgery.message outcome.forgery.signature).mp
-      hforgedVerify
-  rw [hparam] at hforgedEncoding htopVerify
-  rcases top_badEvent_or_honest cache outcome.secretKey hconsistent.topSigned
-      (topKeyOf outcome.forgery.leafIndex) _ outcome.forgery.signature.top htopVerify with
-    ⟨topEncoding, event, htopEncoding, hevent⟩ | ⟨hrootEq, htopEq, hisSome⟩
-  · exact ⟨event, Or.inr ⟨hverifed, forgedEncoding, topEncoding, hforgedEncoding, htopEncoding,
-      hevent⟩⟩
   by_cases hsigned : ∃ request signature,
       SigningTranscript.Returned outcome.signingLog request signature ∧
       request.leafIndex = outcome.forgery.leafIndex
   · obtain ⟨request, signature, hentry, hleafIndex⟩ := hsigned
     obtain ⟨signedEncoding, hsignedEncoding, hsignature⟩ :=
       hconsistent.signing request signature hentry
-    obtain ⟨⟨topRandomness, topSignedEncoding⟩, htopSigned⟩ :=
-      Option.isSome_iff_exists.mp hisSome
     have hsignedVerify :
         Concrete.verifyFromCache cache
           (Concrete.CacheReplay.publicKeyFromCache cache outcome.secretKey)
           request.leafIndex request.message signature = true := by
       rw [hsignature]
-      refine Concrete.CacheReplay.verifyFromCache_signWithEncoding cache outcome.secretKey
+      exact Concrete.CacheReplay.verifyFromCache_signWithEncoding cache outcome.secretKey
         request.leafIndex request.message signature.randomness signedEncoding hsignedEncoding
-        ⟨topRandomness, topSignedEncoding, ?_, ?_⟩
-      · rw [hleafIndex]
-        exact htopSigned
-      · rw [hleafIndex]
-        exact hconsistent.topSigned _ _ _ htopSigned
     have hstrong : request.message ≠ outcome.forgery.message ∨
         signature ≠ outcome.forgery.signature := by
       by_contra hsame
@@ -2124,37 +1551,30 @@ theorem winning_outcome_has_badEvent (cache : QueryCache HashSpec)
         exact congrArg₂ SignRequest.mk hleafIndex hsame.1
       · rw [hsignatureEntry]
         exact congrArg some hsame.2
-    have htop : signature.top = outcome.forgery.signature.top := by
-      rw [htopEq, hsignature, ← hleafIndex]
-      rfl
-    have hhonestRoot := Concrete.CacheReplay.authenticationPath_ascends_to_root cache
-      outcome.secretKey request.leafIndex signature.randomness signedEncoding
-    rw [← hleafIndex] at hforgedVerify hforgedEncoding hrootEq
-    have hroot :
-        Concrete.bottomRootFromCache cache
-            (Concrete.CacheReplay.publicKeyFromCache cache outcome.secretKey) request.leafIndex
-            outcome.forgery.message outcome.forgery.signature =
-          Concrete.bottomRootFromCache cache
-            (Concrete.CacheReplay.publicKeyFromCache cache outcome.secretKey) request.leafIndex
-            request.message signature := by
-      unfold Concrete.bottomRootFromCache
-      rw [hparam, hforgedEncoding, hsignedEncoding]
-      dsimp only
-      refine congrArg some (hrootEq.trans ?_)
-      rw [hsignature, Concrete.CacheReplay.leafHash_recovered_signWithEncoding]
-      exact hhonestRoot.symm
-    obtain ⟨actualSignedEncoding, forgedEncoding', hactualSignedEncoding,
-      hforgedEncoding', event, hevent⟩ :=
+    rw [← hleafIndex] at hforgedVerify
+    obtain ⟨actualSignedEncoding, forgedEncoding, hactualSignedEncoding,
+      hforgedEncoding, event, hevent⟩ :=
       Concrete.sameLeafIndex_badEvent_of_verifyFromCache cache
         (Concrete.CacheReplay.publicKeyFromCache cache outcome.secretKey) request.leafIndex
         request.message outcome.forgery.message signature outcome.forgery.signature
-        hsignedVerify hforgedVerify hstrong htop hroot
+        hsignedVerify hforgedVerify hstrong
     generalize hp : (Concrete.CacheReplay.publicKeyFromCache cache outcome.secretKey).parameter = p
-      at hactualSignedEncoding hforgedEncoding' hevent
+      at hactualSignedEncoding hforgedEncoding hevent
     obtain rfl : p = outcome.secretKey.parameter := hp.symm.trans hparam
-    exact ⟨event, Or.inl ⟨hverifed, Or.inl ⟨request, signature, actualSignedEncoding,
-      forgedEncoding', hactualSignedEncoding, hforgedEncoding', hentry, hleafIndex, hevent⟩⟩⟩
-  · have hhonestRoot := Concrete.CacheReplay.authenticationPath_ascends_to_root cache
+    exact ⟨event, hverifed, Or.inl ⟨request, signature, actualSignedEncoding,
+      forgedEncoding, hactualSignedEncoding, hforgedEncoding, hentry, hleafIndex, hevent⟩⟩
+  · obtain ⟨forgedEncoding, hforgedEncoding, hroot⟩ :=
+      (Concrete.verifyFromCache_eq_true_iff cache
+        (Concrete.CacheReplay.publicKeyFromCache cache outcome.secretKey)
+        outcome.forgery.leafIndex outcome.forgery.message outcome.forgery.signature).mp
+        hforgedVerify
+    have hpublicRoot : (Concrete.CacheReplay.publicKeyFromCache cache outcome.secretKey).root =
+        Concrete.CacheReplay.treeNode cache outcome.secretKey.parameter
+          outcome.secretKey.chainStart treeHeight Concrete.rootNode := by
+      rw [Concrete.CacheReplay.publicKeyFromCache]
+    rw [hparam, hpublicRoot] at hroot
+    rw [hparam] at hforgedEncoding
+    have hhonestRoot := Concrete.CacheReplay.authenticationPath_ascends_to_root cache
       outcome.secretKey outcome.forgery.leafIndex outcome.forgery.signature.randomness
       forgedEncoding
     have hforgedValid := (TargetSum.decodeDigest_eq_some_iff.mp hforgedEncoding).2
@@ -2164,27 +1584,21 @@ theorem winning_outcome_has_badEvent (cache : QueryCache HashSpec)
       (Concrete.signaturePath
         (Concrete.CacheReplay.signWithEncoding cache outcome.secretKey outcome.forgery.leafIndex
           outcome.forgery.signature.randomness forgedEncoding)) hforgedValid
-      (hrootEq.trans hhonestRoot.symm)
-    exact ⟨event, Or.inl ⟨hverifed, Or.inr ⟨forgedEncoding, hforgedValid, hsigned,
-      hforgedEncoding, hevent⟩⟩⟩
+      (hroot.trans hhonestRoot.symm)
+    exact ⟨event, hverifed, Or.inr ⟨forgedEncoding, hforgedValid, hsigned,
+      hforgedEncoding, hevent⟩⟩
 
 end XmssSecurity
 end
 
-end
-
--- XmssSecurity/Proof/CappedConcreteExecution.lean
-section
-
 @[expose] public section
 
 /-!
-# The detailed game's final cache replays its key and its verdict
+## The detailed game's final cache replays its key and its verdict
 
 In every execution of `detailedGameWithCache` the final cache replays the public key
 (`capped_detailed_execution_key_consistent`) and the verdict
-(`capped_detailed_execution_verification_consistent`), and the top signatures key generation
-computed decode in it on their bottom roots (`capped_detailed_execution_topSigned_consistent`).
+(`capped_detailed_execution_verification_consistent`).
 Given the same for the returned signatures, the execution is `ConcreteOutcomeConsistent`
 (`capped_detailed_execution_consistent_of_signing`).
 -/
@@ -2193,13 +1607,17 @@ open OracleComp OracleSpec
 
 namespace XmssSecurity
 
-theorem capped_detailed_execution_verification_consistent
+/-- **The verifier's run in a detailed game's execution**: from the adversary's cache, the
+verifier's run on the forgery returns the execution's verdict and its final cache. -/
+theorem capped_detailed_execution_verify_mem
     (adversary : Adversary)
     (execution : GameOutcome × QueryCache HashSpec)
     (hmem : execution ∈ support
       (detailedGameWithCache Concrete.scheme adversary)) :
-    execution.1.verified = Concrete.verifyFromCache execution.2 execution.1.publicKey
-      execution.1.forgery.leafIndex execution.1.forgery.message execution.1.forgery.signature := by
+    ∃ adversaryCache : QueryCache HashSpec, (execution.1.verified, execution.2) ∈ support
+      ((simulateQ randomOracle (Concrete.verify execution.1.publicKey execution.1.forgery.leafIndex
+        execution.1.forgery.message execution.1.forgery.signature : OracleComp HashSpec Bool)).run
+          adversaryCache) := by
   unfold detailedGameWithCache detailedGameCore at hmem
   rw [simulateQ_bind, StateT.run_bind, mem_support_bind_iff] at hmem
   obtain ⟨⟨⟨publicKey, secretKey⟩, keyCache⟩, _hkeygen, hrest⟩ := hmem
@@ -2211,76 +1629,36 @@ theorem capped_detailed_execution_verification_consistent
   obtain ⟨⟨verified, finalCache⟩, hverify, hout⟩ := hverifyRest
   simp only [simulateQ_pure, StateT.run_pure, support_pure, Set.mem_singleton_iff] at hout
   subst execution
-  simp only
-  have hroute :
-      simulateQ romImpl
-          (Concrete.scheme.verify publicKey forgery.leafIndex forgery.message
-            forgery.signature) =
-        simulateQ randomOracle
-          (Concrete.verify publicKey forgery.leafIndex forgery.message forgery.signature :
-            OracleComp HashSpec Bool) := by
-    simp only [Concrete.scheme, romImpl]
-    exact QueryImpl.simulateQ_add_liftM_right (unifFwdImpl HashSpec)
-      (randomOracle : QueryImpl HashSpec (StateT (QueryCache HashSpec) ProbComp))
-      (Concrete.verify publicKey forgery.leafIndex forgery.message forgery.signature :
-        OracleComp HashSpec Bool)
-  rw [hroute] at hverify
-  exact (Concrete.CacheReplay.verifyFromCache_eq_of_mem_support publicKey forgery.leafIndex
-    forgery.message forgery.signature adversaryCache finalCache verified hverify).symm
+  exact ⟨adversaryCache, simulate_lift_hash _ ▸ hverify⟩
 
-theorem Concrete.CacheReplay.topSignFrom_decode_of_eval (cache : QueryCache HashSpec)
-    (parameter : PublicParameter) (key : TopIndex) (root : Digest) (base : Randomness)
-    (attempts trial : Nat) (randomness : Randomness) (encoding : Encoding)
-    (heval : evalWithAnswerFn (Concrete.CacheReplay.answerFn cache)
-      (Concrete.topSignFrom parameter key root base attempts trial :
-        OracleComp HashSpec (Option (Randomness × Encoding))) = some (randomness, encoding)) :
-    TargetSum.decodeDigest
-      (Concrete.CacheView.topEncodingHash cache parameter key (root, randomness)) = some encoding := by
-  have hdigest : ∀ randomness, evalWithAnswerFn (Concrete.CacheReplay.answerFn cache)
-      (Concrete.topEncodingHash parameter key root randomness : OracleComp HashSpec Digest) =
-      Concrete.CacheView.topEncodingHash cache parameter key (root, randomness) := by
-    intro randomness
-    simp [Concrete.topEncodingHash, Concrete.CacheView.topEncodingHash,
-      Concrete.CacheView.topEncodingInput, Concrete.CacheView.tweakableHash]
-  induction attempts generalizing trial with
-  | zero => simp [Concrete.topSignFrom] at heval
-  | succ attempts ih =>
-      simp only [Concrete.topSignFrom, evalWithAnswerFn_bind, hdigest] at heval
-      split at heval
-      · rename_i found hdecode
-        simp only [evalWithAnswerFn_pure, Option.some.injEq, Prod.mk.injEq] at heval
-        obtain ⟨rfl, rfl⟩ := heval
-        exact hdecode
-      · exact ih (trial + 1) heval
+theorem capped_detailed_execution_verification_consistent
+    (adversary : Adversary)
+    (execution : GameOutcome × QueryCache HashSpec)
+    (hmem : execution ∈ support
+      (detailedGameWithCache Concrete.scheme adversary)) :
+    execution.1.verified = Concrete.verifyFromCache execution.2 execution.1.publicKey
+      execution.1.forgery.leafIndex execution.1.forgery.message execution.1.forgery.signature :=
+  let ⟨adversaryCache, hverify⟩ := capped_detailed_execution_verify_mem adversary execution hmem
+  (Concrete.CacheReplay.verifyFromCache_eq_of_mem_support _ _ _ _ adversaryCache _ _ hverify).symm
 
 theorem Concrete.CacheReplay.eval_honestKeygen (cache : QueryCache HashSpec)
-    (parameter : PublicParameter) (secret : LeafIndex → ChainIndex → Digest)
-    (topSecret : TopIndex → ChainIndex → Digest) (topBase : TopIndex → Randomness) :
+    (parameter : PublicParameter) (secret : LeafIndex → ChainIndex → Digest) :
     evalWithAnswerFn (Concrete.CacheReplay.answerFn cache)
-      (Concrete.honestKeygen parameter secret topSecret (fun key _ => pure (topBase key)) :
-        OracleComp HashSpec _) =
-      (Concrete.CacheReplay.topTreeNode cache parameter topSecret treeHeight Concrete.rootNode,
-        fun key => evalWithAnswerFn (Concrete.CacheReplay.answerFn cache)
-          (Concrete.topSignFrom parameter key
-            (Concrete.CacheReplay.treeNode cache parameter secret treeHeight
-              (Concrete.bottomRootNode key)) (topBase key) signingAttemptLimit 0 :
-            OracleComp HashSpec (Option (Randomness × Encoding)))) := by
-  simp [Concrete.honestKeygen, evalWithAnswerFn_bind]
+      (Concrete.honestKeygen parameter secret : OracleComp HashSpec _) =
+      Concrete.CacheReplay.treeNode cache parameter secret treeHeight Concrete.rootNode := by
+  simp [Concrete.honestKeygen]
 
-/-- Key generation's honest computation, replayed in the final cache, gives the root and the top
-signatures. -/
+/-- Key generation's honest computation, replayed in the final cache, gives the root. -/
 theorem capped_detailed_execution_keygen_eval
     (adversary : Adversary)
     (execution : GameOutcome × QueryCache HashSpec)
     (hmem : execution ∈ support
       (detailedGameWithCache Concrete.scheme adversary)) :
-    ∃ topBase : TopIndex → Randomness,
-      execution.1.publicKey.parameter = execution.1.secretKey.parameter ∧
+    execution.1.publicKey.parameter = execution.1.secretKey.parameter ∧
       evalWithAnswerFn (Concrete.CacheReplay.answerFn execution.2)
-        (Concrete.honestKeygen execution.1.secretKey.parameter execution.1.secretKey.chainStart
-          execution.1.secretKey.topChainStart (fun key _ => pure (topBase key)) :
+        (Concrete.honestKeygen execution.1.secretKey.parameter execution.1.secretKey.chainStart :
           OracleComp HashSpec _) =
-        (execution.1.publicKey.root, execution.1.secretKey.topSigned) := by
+        execution.1.publicKey.root := by
   unfold detailedGameWithCache detailedGameCore at hmem
   rw [simulateQ_bind, StateT.run_bind, mem_support_bind_iff] at hmem
   obtain ⟨⟨⟨publicKey, secretKey⟩, keyCache⟩, hkeygen, hrest⟩ := hmem
@@ -2293,10 +1671,6 @@ theorem capped_detailed_execution_keygen_eval
   rw [simulateQ_bind, StateT.run_bind, mem_support_bind_iff] at hkeygen
   obtain ⟨⟨secret, secretCache⟩, _hsecret, hkeygen⟩ := hkeygen
   rw [simulateQ_bind, StateT.run_bind, mem_support_bind_iff] at hkeygen
-  obtain ⟨⟨topSecret, topSecretCache⟩, _htopSecret, hkeygen⟩ := hkeygen
-  rw [simulateQ_bind, StateT.run_bind, mem_support_bind_iff] at hkeygen
-  obtain ⟨⟨topBase, topBaseCache⟩, _htopBase, hkeygen⟩ := hkeygen
-  rw [simulateQ_bind, StateT.run_bind, mem_support_bind_iff] at hkeygen
   obtain ⟨⟨treeResult, rootCache⟩, hroot, hout⟩ := hkeygen
   simp only [simulateQ_pure, StateT.run_pure, support_pure, Set.mem_singleton_iff] at hout
   cases hout
@@ -2308,20 +1682,14 @@ theorem capped_detailed_execution_keygen_eval
   obtain ⟨⟨verified, finalCache⟩, _hverify, hfinal⟩ := hverifyRest
   simp only [simulateQ_pure, StateT.run_pure, support_pure, Set.mem_singleton_iff] at hfinal
   cases hfinal
-  let honest : OracleComp HashSpec (Digest × (TopIndex → Option (Randomness × Encoding))) :=
-    Concrete.honestKeygen parameter secret topSecret (fun key _ => pure (topBase key))
-  have hroute :
-      simulateQ romImpl (liftM honest.withQueryLog) = simulateQ randomOracle honest.withQueryLog := by
-    simp only [romImpl]
-    exact QueryImpl.simulateQ_add_liftM_right (unifFwdImpl HashSpec)
-      (randomOracle : QueryImpl HashSpec (StateT (QueryCache HashSpec) ProbComp)) honest.withQueryLog
-  rw [hroute] at hroot
+  let honest : OracleComp HashSpec Digest := Concrete.honestKeygen parameter secret
+  rw [simulate_lift_hash] at hroot
   have hroot' : (treeResult.1, keyCache) ∈ support
-      ((simulateQ randomOracle honest).run topBaseCache) := by
+      ((simulateQ randomOracle honest).run secretCache) := by
     rw [← withQueryLog_cache_projection, support_map]
     exact ⟨(treeResult, keyCache), hroot, rfl⟩
-  refine ⟨topBase, rfl, ?_⟩
-  exact Concrete.CacheReplay.eval_answerFn_largerCache_eq_of_mem_support honest topBaseCache
+  refine ⟨rfl, ?_⟩
+  exact Concrete.CacheReplay.eval_answerFn_largerCache_eq_of_mem_support honest secretCache
     keyCache finalCache treeResult.1 hroot' hkeyCacheLe
 
 theorem capped_detailed_execution_key_components_consistent
@@ -2330,34 +1698,13 @@ theorem capped_detailed_execution_key_components_consistent
     (hmem : execution ∈ support
       (detailedGameWithCache Concrete.scheme adversary)) :
     execution.1.publicKey.parameter = execution.1.secretKey.parameter ∧
-      execution.1.publicKey.root = Concrete.CacheReplay.topTreeNode execution.2
-        execution.1.secretKey.parameter execution.1.secretKey.topChainStart treeHeight
+      execution.1.publicKey.root = Concrete.CacheReplay.treeNode execution.2
+        execution.1.secretKey.parameter execution.1.secretKey.chainStart treeHeight
         Concrete.rootNode := by
-  obtain ⟨topBase, hparameter, heval⟩ :=
+  obtain ⟨hparameter, heval⟩ :=
     capped_detailed_execution_keygen_eval adversary execution hmem
   rw [Concrete.CacheReplay.eval_honestKeygen] at heval
-  exact ⟨hparameter, (congrArg Prod.fst heval).symm⟩
-
-/-- The top signatures key generation computed decode, in the final cache, on their bottom roots. -/
-theorem capped_detailed_execution_topSigned_consistent
-    (adversary : Adversary)
-    (execution : GameOutcome × QueryCache HashSpec)
-    (hmem : execution ∈ support
-      (detailedGameWithCache Concrete.scheme adversary)) :
-    ∀ key randomness encoding,
-      execution.1.secretKey.topSigned key = some (randomness, encoding) →
-        TargetSum.decodeDigest
-          (Concrete.CacheView.topEncodingHash execution.2 execution.1.secretKey.parameter key
-            (Concrete.bottomRoot execution.2 execution.1.secretKey key, randomness)) = some encoding := by
-  intro key randomness encoding hsigned
-  obtain ⟨topBase, -, heval⟩ :=
-    capped_detailed_execution_keygen_eval adversary execution hmem
-  rw [Concrete.CacheReplay.eval_honestKeygen] at heval
-  have hkey := congrFun (congrArg Prod.snd heval) key
-  simp only at hkey
-  rw [hsigned] at hkey
-  exact Concrete.CacheReplay.topSignFrom_decode_of_eval execution.2 _ key _ (topBase key)
-    signingAttemptLimit 0 randomness encoding hkey
+  exact ⟨hparameter, heval.symm⟩
 
 theorem capped_detailed_execution_key_consistent
     (adversary : Adversary)
@@ -2390,24 +1737,18 @@ theorem capped_detailed_execution_consistent_of_signing
           request.leafIndex signature.randomness encoding) :
     ConcreteOutcomeConsistent execution.2 execution.1 :=
   ⟨capped_detailed_execution_key_consistent adversary execution hmem,
-    capped_detailed_execution_verification_consistent adversary execution hmem, hsigning,
-    capped_detailed_execution_topSigned_consistent adversary execution hmem⟩
+    capped_detailed_execution_verification_consistent adversary execution hmem, hsigning⟩
 
 end XmssSecurity
 end
 
-end
-
--- XmssSecurity/Proof/GlobalBadEvent.lean
-section
-
 @[expose] public section
 
 /-!
-# Bad events without their coordinate
+## Bad events without their coordinate
 
-`GlobalBadEvent` forgets the chain, slot or level of a bottom `BadEvent` and adds one `top` case for
-every top bad event. A consistent winning outcome has a global bad event
+`GlobalBadEvent` forgets the chain, slot or level of a `BadEvent`. A consistent winning outcome has
+a global bad event
 (`winning_outcome_has_globalBadEvent`, from `winning_outcome_has_badEvent`).
 -/
 
@@ -2415,15 +1756,13 @@ open OracleComp OracleSpec ENNReal
 
 namespace XmssSecurity
 
-/-- The five cryptographic failure mechanisms of the bottom layer, without coordinate indices, and
-any bad event of the top layer. -/
+/-- The five cryptographic failure mechanisms, without coordinate indices. -/
 inductive GlobalBadEvent where
   | encoding
   | chain
   | suffixCollision
   | leaf
   | merkle
-  | top
 
 def GlobalOutcomeBadEventOccurs
     (cache : QueryCache HashSpec) (outcome : GameOutcome) :
@@ -2434,7 +1773,6 @@ def GlobalOutcomeBadEventOccurs
       ∃ slot, OutcomeBadEventOccurs cache outcome (.suffixCollision slot)
   | .leaf => OutcomeBadEventOccurs cache outcome .leaf
   | .merkle => ∃ level, OutcomeBadEventOccurs cache outcome (.merkle level)
-  | .top => ∃ event, OutcomeTopBadEventOccurs cache outcome event
 
 def WinningGlobalBadEventOccurs
     (cache : QueryCache HashSpec) (outcome : GameOutcome)
@@ -2457,22 +1795,16 @@ theorem winning_outcome_has_globalBadEvent
     (hconsistent : ConcreteOutcomeConsistent cache outcome)
     (hwin : outcome.won = true) :
     ∃ event, WinningGlobalBadEventOccurs cache outcome event := by
-  obtain ⟨event, hbottom | htop⟩ := winning_outcome_has_badEvent cache outcome hconsistent hwin
-  · obtain ⟨globalEvent, hglobal⟩ := outcomeBadEventOccurs_implies_global hbottom
-    exact ⟨globalEvent, hwin, hglobal⟩
-  · exact ⟨.top, hwin, event, htop⟩
+  obtain ⟨event, hevent⟩ := winning_outcome_has_badEvent cache outcome hconsistent hwin
+  obtain ⟨globalEvent, hglobal⟩ := outcomeBadEventOccurs_implies_global hevent
+  exact ⟨globalEvent, hwin, hglobal⟩
 end XmssSecurity
 end
-
-end
-
--- XmssSecurity/Proof/SigningCacheTrace.lean
-section
 
 @[expose] public section
 
 /-!
-# The signing oracle's trace with caches
+## The signing oracle's trace with caches
 
 A `SigningCacheTrace` records, for each signing request, the answer and the hash caches before and
 after it; `signingCacheTraceUpdate` extends it on each query and projects to the signing log
@@ -2670,15 +2002,10 @@ theorem signingCacheTraceUpdate_cachesLe
 end XmssSecurity
 end
 
-end
-
--- XmssSecurity/Proof/CappedUnloggedSource.lean
-section
-
 @[expose] public section
 
 /-!
-# The unlogged source game after key generation
+## The unlogged source game after key generation
 
 `cappedSourceUnloggedMappedAdversaryImpl` forwards the adversary's oracle queries and answers its
 signing requests with the scheme's signer, without a log; with the signing log appended it is
@@ -2763,15 +2090,10 @@ theorem cappedDetailedGameAfterKeygen_unloggedProjection
 end XmssSecurity
 end
 
-end
-
--- XmssSecurity/Proof/EncodingActionTrace.lean
-section
-
 @[expose] public section
 
 /-!
-# The encoding actions of a game run
+## The encoding actions of a game run
 
 An `EncodingActionTrace` is the list of actions the encoding monitor observes in a run: a fresh hash
 query at an encoding input of some leaf index (`.query`), and a signing request whose encoding input
@@ -3000,15 +2322,10 @@ def appendVerificationEncodingObservation
 end XmssSecurity
 end
 
-end
-
--- XmssSecurity/Proof/FirstLaneEagerSimulation.lean
-section
-
 @[expose] public section
 
 /-!
-# The first-lane oracle, simulated eagerly
+## The first-lane oracle, simulated eagerly
 
 `eagerTraceImpl` answers the first-lane oracle `World` with fresh uniform hash outputs for encoding
 queries and signing attempts and with a presampled table for reveals, and logs each encoding and
@@ -3215,15 +2532,10 @@ def ExperimentHit {α : Type _}
 end XmssSecurity.FirstLaneOracleSimulation
 end
 
-end
-
--- XmssSecurity/Proof/EagerTraceInvariant.lean
-section
-
 @[expose] public section
 
 /-!
-# Invariants of the eager first-lane trace
+## Invariants of the eager first-lane trace
 
 `simulateQ_eagerTrace_support_invariant` lifts an invariant relating a start state, an action trace
 and an end state from single queries to whole computations simulated through `eagerTraceImpl`, given
@@ -3345,15 +2657,10 @@ theorem simulateQ_eagerTrace_support_invariant {ι : Type _} {Index : Type _} {�
 end XmssSecurity
 end
 
-end
-
--- XmssSecurity/Proof/FirstLaneEagerBound.lean
-section
-
 @[expose] public section
 
 /-!
-# The first lane's eager experiment hits with probability at most `fuel / 2^digestBits`
+## The first lane's eager experiment hits with probability at most `fuel / 2^digestBits`
 
 For a computation with at most `fuel` hazard queries, the probability that the eager experiment's
 trace makes the combined monitor hit equals that of `structuralExperiment`, which runs both monitors
@@ -4260,15 +3567,10 @@ theorem structuralExperiment_empty_true_probability_le {α : Type _}
 end XmssSecurity.FirstLaneOracleSimulation
 end
 
-end
-
--- XmssSecurity/Proof/FirstLaneHazardEnforcement.lean
-section
-
 @[expose] public section
 
 /-!
-# Capping the first lane's hazards
+## Capping the first lane's hazards
 
 `enforceHazardBound fuel` runs a first-lane computation with its hazards capped at `fuel`: past the
 budget an encoding query is answered by a locally sampled uniform output instead of an oracle query,
@@ -4697,15 +3999,10 @@ theorem eagerExperiment_enforceHazardBound_eq_map {α : Type _}
 end XmssSecurity.FirstLaneOracleSimulation
 end
 
-end
-
--- XmssSecurity/Proof/BoundedFirstLaneCoupling.lean
-section
-
 @[expose] public section
 
 /-!
-# Coupling a budgeted simulation with the first lane, up to a hit
+## Coupling a budgeted simulation with the first lane, up to a hit
 
 `relTriple_simulateQ_bind_bounded_firstLane` couples a simulation over `StateT` with one into the
 first-lane oracle, simulated eagerly from a fixed table, under a per-query hazard cost and a budget
@@ -4721,7 +4018,6 @@ open OracleComp OracleSpec
 open OracleComp.ProgramLogic.Relational
 
 namespace XmssSecurity
-
 
 theorem relTriple_enforcedHit_append {Index : Type _} {α : Type _} {β : Type _}
     [Fintype Index] [DecidableEq Index]
@@ -4925,6 +4221,4 @@ theorem relTriple_simulateQ_bind_bounded_firstLane {ι : Type _} {Index : Type _
         exact Or.inr (by simpa [List.append_assoc] using hresult)
 
 end XmssSecurity
-end
-
 end

@@ -7,19 +7,24 @@
 
 module
 
-public import LeanVM.Guest.EndExecADyn
-public import LeanVM.Guest.CoreMode.Fam.RefAll
-public import LeanVM.Guest.CoreMode.Fam.ResExp
+import LeanVM.Guest.EndExecADyn
+import LeanVM.Guest.CoreMode.Fam.RefAll
+import LeanVM.Guest.CoreMode.Fam.ResExp
+import LeanVM.Guest.CoreMode.Fam.ResF
 public import LeanVM.Guest.CoreMode.Fam.ExpCDefs
-public import LeanVM.Guest.CoreMode.Gen.ExpCarry
+import LeanVM.Guest.CoreMode.Gen.ExpCarry
 public import LeanVM.Guest.EndExecCoreFn
 public import LeanVM.Guest.Data.NameStrings
+import Clean.Circuit.Basic
+import Std.Tactic.BVDecide.Normalize.Prop
 
 /-!
 # Exponents a body pins, carried down
 
 `valExpB_sound`: on a returning path whose events hold, a value `valExpB` names is `g^e`, `lo ≤ e < hi`: a constant
-of the spine (`spineE_sub`), or a copy of one on the spine of the arm the top-level `match` takes (`walkArms_arm`).
+of the spine (`spineE_sub`), or a copy of one on the spine of the arm the top-level `match` takes (`walkArms_arm`). `valExpRB_sound`:
+the same of `valExpRB`, on a memory of at most `2^32` words, where a value the spine range checks against a constant is
+below it (`rcExpS_sound`, `rcBound_sound`).
 `expCQ_all`: where every function's call sites carry the listed bounds (`carryExpB`) and no listed callee is `main`,
 every honest instance of a listed callee has its parameter's word `g^e`, `lo ≤ e < hi` (`insts_all`: the caller's
 path returns, its argument is pinned there or is a parameter whose bound the caller's instance has, and the callee's
@@ -114,6 +119,63 @@ theorem valExpB_sound {body : List Stmt} {v : V} {lo hi : ℕ} {es : List Ev} {v
     rwa [hw] at this
   · exact armExpB_sound hw hh h
 
+/-- **A value a spine range checks against a constant** (`rcExpS`) is `g^e`, `e < hi`, on a memory of at most `2^32`
+words. -/
+theorem rcExpS_sound {μ : ℕ} (hμ : μ ≤ 32) (Lm : MemoryImage μ) {v : V} {lo hi : ℕ} {sp : List Ev}
+    (hh : ∀ e ∈ sp, e.Holds Lm.read σ) (h : CoreMode.rcExpS v lo hi sp = true) :
+    ∃ e, lo ≤ e ∧ e < hi ∧ σ v = ofK (addressOfIndex e) := by
+  unfold CoreMode.rcExpS at h
+  rw [Bool.and_eq_true] at h
+  obtain ⟨hlo, h⟩ := h
+  have hlo : lo = 0 := Nat.eq_of_beq_eq_true hlo
+  obtain ⟨y, hy, hc⟩ := List.any_eq_true.mp h
+  rcases y with ⟨a⟩ | _ | _ | _
+  all_goals simp at hc
+  cases a
+  all_goals try (simp at hc; done)
+  rename_i x y t1 t2 k
+  simp only [Bool.and_eq_true] at hc
+  obtain ⟨hx, hk⟩ := hc
+  have hxv : x = v := by simp only [Res.veq, Bool.and_eq_true, decide_eq_true_eq] at hx; exact hx.2
+  subst hxv
+  obtain ⟨z, hz, hc⟩ := List.any_eq_true.mp hk
+  rcases z with ⟨b⟩ | _ | _ | _
+  all_goals try simp at hc
+  cases b
+  all_goals try (simp at hc; done)
+  rename_i d w
+  simp only [Bool.and_eq_true] at hc
+  obtain ⟨hd, he⟩ := hc
+  have hdk : d = k := by simp only [Res.veq, Bool.and_eq_true, decide_eq_true_eq] at hd; exact hd.2
+  subst hdk
+  cases hp : Res.powOf w with
+  | none => rw [hp] at he; simp at he
+  | some e =>
+    rw [hp] at he
+    simp only [Option.any_some, Bool.and_eq_true, Nat.blt_eq, Nat.ble_eq] at he
+    -- the two atoms alone give `rcBound`
+    have hN : Res.rcBound [.const d w, .rangeCheck x y t1 t2 d] x = some (e + 1) := by
+      simp [Res.rcBound, Res.constOf, hp]; omega
+    obtain ⟨e', he', hσ⟩ := rcBound_sound hμ Lm (σ := σ) (fun a ha ↦ by
+      rcases List.mem_cons.mp ha with rfl | ha
+      · exact hh _ hz
+      · obtain rfl := List.mem_singleton.mp ha
+        exact hh _ hy) hN
+    exact ⟨e', by omega, by omega, by rw [hσ, Value.gen_pow_eq_ofK]⟩
+
+/-- **A value a body pins** (`valExpRB`) is `g^e`, `lo ≤ e < hi`, on a returning path whose events hold on a memory
+of at most `2^32` words. -/
+theorem valExpRB_sound {μ : ℕ} (hμ : μ ≤ 32) (Lm : MemoryImage μ) {body : List Stmt} {v : V} {lo hi : ℕ}
+    {es : List Ev} {vs : List V} (hw : walk σ body = .ret es vs) (hh : ∀ e ∈ es, e.Holds Lm.read σ)
+    (h : CoreMode.valExpRB body v lo hi = true) : ∃ e, lo ≤ e ∧ e < hi ∧ σ v = ofK (addressOfIndex e) := by
+  unfold CoreMode.valExpRB at h
+  rcases Bool.or_eq_true_iff.mp h with h | h
+  · exact valExpB_sound hw hh h
+  · have hst : walk σ body ≠ .stuck := by rw [hw]; simp
+    refine rcExpS_sound hμ Lm (fun e he ↦ hh e ?_) h
+    have := spineE_sub body hst e he
+    rwa [hw] at this
+
 end
 
 /-- **What a listed callee's honest instance gets**: each listed parameter's word `g^e`, `lo ≤ e < hi`. -/
@@ -126,9 +188,9 @@ section
 variable {r : Ref}
 
 /-- **`ExpCQ` passes down a call**: the caller's call site carries the bound (`carryExpB`), its argument pinned on its
-returning path (`valExpB_sound`) or a parameter of the caller's, bounded by the caller's `ExpCQ`, the callee's parameter
+returning path (`valExpRB_sound`) or a parameter of the caller's, bounded by the caller's `ExpCQ`, the callee's parameter
 that argument's word. -/
-theorem expCQ_step {L : List (FnId × ℕ × ℕ × ℕ)} (hall : ∀ fn ∈ coreProgram, CoreMode.carryExpB L fn = true) :
+theorem expCQ_step (hr : r.Ok) {L : List (FnId × ℕ × ℕ × ℕ)} (hall : ∀ fn ∈ coreProgram, CoreMode.carryExpB L fn = true) :
     Res.KidStep coreProgram r.img.read B2C.H (honestInsts coreProgram B2C.fs B2C.H r.hdr r.T) (ExpCQ L) := by
   intro I hI fI σI bufsI kidsI hIt fnI hfI es vs hw hh i c J hci hJS hk _ _ hname hval hph hQ
     cc hcc σ bufs kids hJt fn hf v hv
@@ -157,7 +219,8 @@ theorem expCQ_step {L : List (FnId × ℕ × ℕ × ℕ)} (hall : ∀ fn ∈ cor
     rw [ha] at hs2 hpv
     simp only [Option.map_some, Option.some.injEq] at hpv
     rcases Bool.or_eq_true_iff.mp hs2 with hs2 | hs2
-    · obtain ⟨e, h1, h2, h3⟩ := valExpB_sound hw hh hs2
+    · have hκ : r.κ ≤ 28 := logMemorySize_le_28 (e := r.exec) hr.size
+      obtain ⟨e, h1, h2, h3⟩ := valExpRB_sound (by omega) r.img hw hh hs2
       exact ⟨e, h1, h2, by rw [hpv, h3]⟩
     · -- the caller's own parameter, its bound carried to it
       obtain ⟨c', hc', hb⟩ := List.any_eq_true.mp hs2
@@ -172,7 +235,7 @@ theorem expCQ_step {L : List (FnId × ℕ × ℕ × ℕ)} (hall : ∀ fn ∈ cor
 theorem expCQ_all (hr : r.Ok) {L : List (FnId × ℕ × ℕ × ℕ)}
     (hall : ∀ fn ∈ coreProgram, CoreMode.carryExpB L fn = true) (hmain : ∀ c ∈ L, c.1 ≠ fn_idx% «main») :
     ∀ J ∈ honestInsts coreProgram B2C.fs B2C.H r.hdr r.T, ExpCQ L J := by
-  refine insts_all hr (expCQ_step hall) fun J hm ↦ ?_
+  refine insts_all hr (expCQ_step hr hall) fun J hm ↦ ?_
   intro cc hcc σ bufs kids hJt
   exact absurd (hm _ _ _ _ hJt) (hmain cc hcc)
 

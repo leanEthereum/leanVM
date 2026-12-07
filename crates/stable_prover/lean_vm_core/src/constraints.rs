@@ -434,7 +434,7 @@ fn fold_state(state: &mut State, r: F128, half: usize) {
 mod tests {
     use super::*;
     use primitives::multilinear::interp;
-    use primitives::test_rng::Rng;
+    use rand::{Rng, SeedableRng, rngs::StdRng};
 
     const COLS: usize = 6;
 
@@ -454,10 +454,8 @@ mod tests {
         form
     }
 
-    fn random_columns(rng: &mut Rng, rows: usize) -> Vec<Vec<F64>> {
-        (0..COLS)
-            .map(|_| (0..rows).map(|_| F64(rng.next_u64())).collect())
-            .collect()
+    fn random_columns(rng: &mut impl Rng, rows: usize) -> Vec<Vec<F64>> {
+        (0..COLS).map(|_| (0..rows).map(|_| rng.random()).collect()).collect()
     }
 
     /// `[Σ eqr·P(end), Σ eqr·Q(lo + hi)]` by evaluating the summand row by row.
@@ -478,8 +476,8 @@ mod tests {
     /// formulas.
     #[test]
     fn round_messages_match_naive_evaluation() {
-        let mut rng = Rng::new(7);
-        let pows = rng.ext_vec(3);
+        let mut rng = StdRng::seed_from_u64(7);
+        let pows: Vec<F128> = (0..3).map(|_| rng.random()).collect();
         for m in [1usize, 3, 4, 11] {
             let kcols = random_columns(&mut rng, 2 << m);
             let views: Vec<&[F64]> = kcols.iter().map(|c| &c[..]).collect();
@@ -494,7 +492,8 @@ mod tests {
                 cols: &views,
                 state: None,
             };
-            let mut eqr = eq_table(&rng.ext_vec(m));
+            let point: Vec<F128> = (0..m).map(|_| rng.random()).collect();
+            let mut eqr = eq_table(&point);
             for var in (0..=m).rev() {
                 let half = 1 << var;
                 let naive = [false, true].map(|at_one| naive_message(&pows, &naive_cols, &eqr, half, at_one));
@@ -511,7 +510,7 @@ mod tests {
                     };
                     assert_eq!(u, sigma, "m {m} half {half}");
                 }
-                let r = rng.ext();
+                let r = rng.random();
                 shrink_eq_high(&mut eqr);
                 table.bind(r, var);
                 for c in &mut naive_cols {

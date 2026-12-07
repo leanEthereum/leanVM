@@ -36,7 +36,7 @@ fn proofs<P: Prover>() -> ([Vec<u8>; 5], Option<AggregateError>) {
     // The node's carried deferred claim is at a non-zero point, unlike a leaf's.
     let children = [node.clone(), right.clone()];
     let top = aggregate(&children, xmss[22..].to_vec(), vec![], None, 1).unwrap();
-    // A leanXMSS signature with its top layer's last path node changed: the native pre-check passes, the guest fails.
+    // A leanXMSS signature with its last path node changed: the native pre-check passes, the guest fails.
     let (pk, message, signature) = &xmss[0];
     let mut bytes = signature.to_bytes();
     bytes[lean_xmss::SIG_SIZE - 1] ^= 1;
@@ -75,7 +75,7 @@ fn prove<P: Prover>(
     public_input: [E; 2],
     witness: &[(String, Vec<Vec<E>>)],
     log_inv_rate: usize,
-) -> Result<verifier::Proof, String> {
+) -> Result<Vec<u8>, String> {
     P::init();
     P::prove(program, witness, public_input, log_inv_rate).map(|(proof, _)| proof)
 }

@@ -7,13 +7,18 @@
 
 module
 
-public import LeanVM.Guest.B1.Tables.Vt.Fresh
-public import LeanVM.Guest.B1.Fs.TailRound
-public import LeanVM.Guest.B1.Gkr.Spec
-public import LeanVM.Protocol.EndToEnd.Complete.BusShare
+import LeanVM.Guest.B1.Tables.Vt.Fresh
+import LeanVM.Guest.B1.Fs.TailRound
+import LeanVM.Guest.B1.Gkr.Spec
+import LeanVM.Protocol.EndToEnd.Complete.BusShare
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«verify_tables»
+import LeanVM.Guest.Data.ValNames.verify_tables
 public import LeanVM.Guest.Data.NameStrings
+public import LeanVM.Guest.B1.Tables.Vt.Base
+public import LeanVM.Guest.B1.Common.Sponge
+import LeanVM.Guest.B1.Sumcheck.Run
+import LeanVM.Guest.B1.Common.Run
+import LeanVM.Guest.Value.FieldBits
 
 /-!
 # The bytecode share
@@ -77,7 +82,6 @@ theorem vt_list16 (w : List E) (hw : w.length = 16) :
   intro i h1 h2
   simp [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem h1]
 
-set_option maxRecDepth 10000 in
 /-- **The bytecode share.** -/
 theorem vt_bc {rd : Reader} {σ : Val} (h : VtH rd σ) {weights : List E}
     (hwl : weights.length = 16) (hW : ReadsAt rd (σ (.n (val% «verify_tables» "fp_w"))) weights) (low : List E) :

@@ -64,7 +64,6 @@ theorem bitAt_smul (c : ℕ) (g : ZMod 2) (x : K) : bitAt c (g • x) = g * bitA
   rcases zmod_two_cases g with rfl | rfl <;> simp
 
 theorem bitAt_basis (c : ℕ) (d : Fin 16) : bitAt c (basis d) = if (d : ℕ) = c then 1 else 0 := by
-  have hd : (2 : ℕ) ^ (d : ℕ) < 2 ^ 64 := Nat.pow_lt_pow_right (by norm_num) (by omega)
   simp only [bitAt, basis, K.ofBits, AddMonoidHom.coe_mk, ZeroHom.coe_mk,
     BF64.toBitVec_ofBitVec, BitVec.getLsbD_ofNat, Nat.testBit_two_pow]
   by_cases h : (d : ℕ) = c
@@ -113,9 +112,6 @@ sums to zero. -/
 theorem sum_eval_eq_zero {F : Type*} [Field F] [DecidableEq F] (S : Finset F)
     (hsub : ∀ x ∈ S, ∀ y ∈ S, x - y ∈ S) {P : F[X]} (hP : P.natDegree + 1 < S.card) :
     ∑ x ∈ S, P.eval x = 0 := by
-  have hne : S.Nonempty := Finset.card_pos.mp (by omega)
-  obtain ⟨x₀, hx₀⟩ := hne
-  have h0 : (0 : F) ∈ S := by simpa using hsub x₀ hx₀ x₀ hx₀
   set c := ∏ d ∈ S.erase 0, d
   have hc : ∀ x ∈ S, ∏ y ∈ S.erase x, (x - y) = c := by
     intro x hx

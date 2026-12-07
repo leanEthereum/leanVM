@@ -9,6 +9,8 @@ module
 
 public import LeanVM.Guest.CoreMode.FrameWin
 public import LeanVM.Guest.Bridge.ProgAlSlice
+public import LeanVM.Guest.CoreMode.Frame
+import LeanVM.Guest.Bridge.AlignRun
 
 /-!
 # The frame walk's windows over slices

@@ -8,8 +8,11 @@
 
 module
 
-public import LeanVM.Guest.B1.VerifySub.H.Runs
+import LeanVM.Guest.B1.VerifySub.H.Runs
 public import LeanVM.Guest.B1.VerifySub.H.VtRun
+public import LeanVM.Guest.B1.VerifySub.H.Kids
+import LeanVM.Guest.B1.Placement.Kappas
+import LeanVM.Facts.Layout
 
 /-!
 # `verify_tables`' honest data

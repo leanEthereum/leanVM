@@ -11,13 +11,14 @@ module
 public import LeanVM.Protocol.Verifier.Claims
 public import LeanVM.Protocol.EndToEnd.Front.TablePhase
 import LeanVM.Protocol.EndToEnd.Front.TableFidLeanIsaBus
-import LeanVM.Protocol.EndToEnd.Front.BusTable
 public import LeanVM.Protocol.EndToEnd.Front.LayoutBridgeB
 public import LeanVM.Protocol.EndToEnd.Front.KeccakLayout
 public import LeanVM.Protocol.EndToEnd.Sound.Returns
 public import LeanVM.Protocol.EndToEnd.Sound.Frame
 public import LeanVM.Protocol.Keccak.Gkr
 import LeanVM.Protocol.LeanIsa.Read
+import LeanVM.Protocol.Whir.Complete.Tables
+import LeanVM.Protocol.EndToEnd.Front.LayoutArith
 
 /-!
 # The Keccak phase on doom
@@ -77,24 +78,20 @@ theorem retOK_verifyKeccak (logSteps : ℕ) (inst output : List E) :
   unfold verifyKeccak
   refine RetOK.bind_true fun _ ↦ RetOK.bind_true fun _ ↦ RetOK.bind_true fun _ ↦
     RetOK.bind_true fun _ ↦ RetOK.bind_true fun _ ↦ ?_
-  simp only [show 1 < keccakSegments from by decide, ↓reduceIte]
   refine (retOK_keccakOpen _ _ _ _ _).bind fun r hr ↦ ?_
   obtain ⟨slot, weights, value⟩ := r
-  refine RetOK.bind_true fun _ ↦ RetOK.bind_true fun _ ↦
-    (RetOK.ret (Q := fun cs : List Verifier.ColumnClaim ↦
-      ∀ c ∈ cs, c.column = qkeccak ∧ c.point.length = inst.length + 6) ?_).bind fun cs hcs ↦ ?_
-  · intro c hc
-    simp only [List.mem_singleton] at hc
-    subst hc
-    refine ⟨rfl, ?_⟩
-    simp only [List.length_append]
-    rw [show (slot, weights, value).1 = slot from rfl] at hr
-    rw [hr, show qkeccakSlotBits = 6 by decide]
-  · refine RetOK.bind_true fun r ↦ ?_
-    obtain ⟨low, v⟩ := r
-    refine RetOK.bind_true fun r ↦ ?_
-    obtain ⟨slot', weights', value'⟩ := r
-    exact RetOK.bind_true fun _ ↦ RetOK.bind_true fun _ ↦ RetOK.ret hcs
+  refine RetOK.bind_true fun _ ↦ RetOK.bind_true fun _ ↦ RetOK.bind_true fun r ↦ ?_
+  obtain ⟨low, v⟩ := r
+  refine RetOK.bind_true fun r ↦ ?_
+  obtain ⟨slot', weights', value'⟩ := r
+  refine RetOK.bind_true fun _ ↦ RetOK.bind_true fun _ ↦ RetOK.ret ?_
+  intro c hc
+  simp only [List.mem_singleton] at hc
+  subst hc
+  refine ⟨rfl, ?_⟩
+  simp only [List.length_append]
+  rw [show (slot, weights, value).1 = slot from rfl] at hr
+  rw [hr, show qkeccakSlotBits = 6 by decide]
 
 /-- The Keccak reduction returns one column claim. -/
 theorem retOK_verifyKeccak_count (logSteps : ℕ) (inst output : List E) :
@@ -103,17 +100,13 @@ theorem retOK_verifyKeccak_count (logSteps : ℕ) (inst output : List E) :
   unfold verifyKeccak
   refine RetOK.bind_true fun _ ↦ RetOK.bind_true fun _ ↦ RetOK.bind_true fun _ ↦
     RetOK.bind_true fun _ ↦ RetOK.bind_true fun _ ↦ ?_
-  simp only [show 1 < keccakSegments from by decide, ↓reduceIte]
   refine RetOK.bind_true fun r ↦ ?_
   obtain ⟨slot, weights, value⟩ := r
-  refine RetOK.bind_true fun _ ↦ RetOK.bind_true fun _ ↦
-    (RetOK.ret (Q := fun cs : List Verifier.ColumnClaim ↦ cs.length ≤ 1) (by simp)).bind
-      fun cs hcs ↦ ?_
-  refine RetOK.bind_true fun r ↦ ?_
+  refine RetOK.bind_true fun _ ↦ RetOK.bind_true fun _ ↦ RetOK.bind_true fun r ↦ ?_
   obtain ⟨low, v⟩ := r
   refine RetOK.bind_true fun r ↦ ?_
   obtain ⟨slot', weights', value'⟩ := r
-  exact RetOK.bind_true fun _ ↦ RetOK.bind_true fun _ ↦ RetOK.ret hcs
+  exact RetOK.bind_true fun _ ↦ RetOK.bind_true fun _ ↦ RetOK.ret (by simp)
 
 /-- The Keccak phase returns at most one claim more than it receives. -/
 theorem retOK_keccakPhase (layout : Verifier.Layout) (claims : List Verifier.ColumnClaim) :
@@ -172,10 +165,9 @@ theorem retOK_verifyKeccak_point (logSteps : ℕ) (inst output : List E)
   refine (retOK_sampleN _).bind fun segment hseg ↦ RetOK.bind_true fun _ ↦
     RetOK.bind_true fun _ ↦ ?_
   refine (retOK_keccakLayers _ _ _).bind fun claim hclaim ↦ ?_
-  simp only [show 1 < keccakSegments from by decide, ↓reduceIte]
   refine RetOK.bind_true fun r ↦ ?_
   obtain ⟨slot, weights, value⟩ := r
-  refine RetOK.bind_true fun _ ↦ RetOK.bind_true fun _ ↦ RetOK.bind_true fun _ ↦ ?_
+  refine RetOK.bind_true fun _ ↦ RetOK.bind_true fun _ ↦ ?_
   refine (retOK_sumcheck 3 _ _).bind fun r hr ↦ ?_
   obtain ⟨low, v⟩ := r
   refine (retOK_keccakOpen _ _ _ _ _).bind fun r hr' ↦ ?_

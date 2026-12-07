@@ -7,8 +7,10 @@
 module
 
 public import LeanVM.Guest.B1.Whir.CHonLvC
-public import LeanVM.Guest.B1.Whir.CHonMemFin
+import LeanVM.Guest.B1.Whir.CHonMemFin
 public import LeanVM.Guest.B1.Whir.CHonNames
+import LeanVM.Guest.B1.Whir.CHonMemLv
+import LeanVM.Guest.B1.Whir.CHonLvP
 
 /-!
 # `MidC` from `OsHA`
@@ -42,7 +44,7 @@ theorem seg_eq {A B C : List E} {k : ℕ} (hk : k = A.length) : ((A ++ (B ++ C))
 /-- **A non-final level's calls and memory**, honestly. -/
 theorem midC_of {h : OsHD} {b : ℕ} {cur tabs : E} {xs : List E} {l : ℕ}
     (hS : HonStatic h.c) (hNm : HonNames h.c) (hl : l < h.c.yrLevel) {σ : Val}
-    (hp : ∀ i < 9, σ (.n (12 + 2 * i)) = osPtrA h.c b i) (ht : σ (.n osTabs) = tabs) (batched : E)
+    (hp : ∀ i < 9, σ (.n (osB h.c + 12 + 2 * i)) = osPtrA h.c b i) (ht : σ (.n osTabs) = tabs)
     (hN : LvAt.NextStep h.logN l (h.L l) (h.L (l + 1)))
     (hfold : (h.L l).level.fold = ((h.c.levels.getD l default)).folds) (hmu : (h.L l).mu h.logN = ((h.c.levels.getD l default)).logCols)
     (hdep : ((h.c.levels.getD l default)).depth = (h.L l).dp h.logN) (hq : (h.L l).level.queries = ((h.c.levels.getD l default)).queries)
@@ -58,8 +60,8 @@ theorem midC_of {h : OsHD} {b : ℕ} {cur tabs : E} {xs : List E} {l : ℕ}
     ∀ C rd, OsHA C rd h.c b h.own cur tabs xs →
       MidC C rd σ h.c l ((h.c.levels.getD l default)) (h.capAt l) (h.claimAt l)
         (cur * gen ^ (xs.length - (h.xsAt l).length))
-        ((h.L l).midW (digestHalves (h.root l)).1 (digestHalves (h.root l)).2 batched
-          (osPtrA h.c b (12 + l))) := by
+        ((h.L l).midW (digestHalves (h.root l)).1 (digestHalves (h.root l)).2
+          (osPtrA h.c b (11 + l))) := by
   intro C rd hH
   have hyr := hS.yr
   have hln : l < h.c.levels.length := by omega
@@ -75,17 +77,17 @@ theorem midC_of {h : OsHD} {b : ℕ} {cur tabs : E} {xs : List E} {l : ℕ}
     simp only [OsHD.capAt, show l ≤ h.c.yrLevel by omega, ↓reduceIte]
   rw [hxa, hca]
   have hE := midEqs hN hfold hmu hdep hq hsq hcols (digestHalves (h.root l)).1 (digestHalves (h.root l)).2
-    batched (osPtrA h.c b (12 + l)) (h.claimAt l)
+    (osPtrA h.c b (11 + l)) (h.claimAt l)
   have hW := lvAt_words (h.L l) h.logN hdep hq hsq
   -- the head's pointers
-  have p3 : σ (.n osRoots) = osPtrA h.c b 1 := hp 1 (by norm_num)
-  have p4 : σ (.n osFch) = osPtrA h.c b 2 := hp 2 (by norm_num)
-  have p5 : σ (.n osCoefs) = osPtrA h.c b 3 := hp 3 (by norm_num)
-  have p6 : σ (.n osBetas) = osPtrA h.c b 4 := hp 4 (by norm_num)
-  have p7 : σ (.n osMus) = osPtrA h.c b 5 := hp 5 (by norm_num)
-  have p8 : σ (.n osHs) = osPtrA h.c b 6 := hp 6 (by norm_num)
-  have p9 : σ (.n osOodz) = osPtrA h.c b 7 := hp 7 (by norm_num)
-  have p10 : σ (.n osOodSc) = osPtrA h.c b 8 := hp 8 (by norm_num)
+  have p3 : σ (.n (osRoots h.c)) = osPtrA h.c b 1 := hp 1 (by norm_num)
+  have p4 : σ (.n (osFch h.c)) = osPtrA h.c b 2 := hp 2 (by norm_num)
+  have p5 : σ (.n (osCoefs h.c)) = osPtrA h.c b 3 := hp 3 (by norm_num)
+  have p6 : σ (.n (osBetas h.c)) = osPtrA h.c b 4 := hp 4 (by norm_num)
+  have p7 : σ (.n (osMus h.c)) = osPtrA h.c b 5 := hp 5 (by norm_num)
+  have p8 : σ (.n (osHs h.c)) = osPtrA h.c b 6 := hp 6 (by norm_num)
+  have p9 : σ (.n (osOodz h.c)) = osPtrA h.c b 7 := hp 7 (by norm_num)
+  have p10 : σ (.n (osOodSc h.c)) = osPtrA h.c b 8 := hp 8 (by norm_num)
   -- the level's words
   have hrwl : rw.length = 5 * ((h.c.levels.getD l default)).folds := by rw [hrl7, hfold]
   have hhl : W'.high.length = ((h.c.levels.getD l default)).folds := by rw [hnext.hlen, hfold]
@@ -165,10 +167,10 @@ theorem midC_of {h : OsHD} {b : ℕ} {cur tabs : E} {xs : List E} {l : ℕ}
         exact ⟨a0, a1⟩
   case f_om =>
     have hk := (hNm.2.2.2.1 l hl).1
-    have hc5 : (MidW.cap1 ((h.c.levels.getD l default)) (h.L l).cap (h.claimAt l) ((h.L l).midW (digestHalves (h.root l)).1 (digestHalves (h.root l)).2 batched (osPtrA h.c b (12 + l)))).length = 5 :=
+    have hc5 : (MidW.cap1 ((h.c.levels.getD l default)) (h.L l).cap (h.claimAt l) ((h.L l).midW (digestHalves (h.root l)).1 (digestHalves (h.root l)).2 (osPtrA h.c b (11 + l)))).length = 5 :=
       roundsTr_length _ _ _ _ hcap5
     have hw0 := h.ownW_sent hl
-    have hrd := h.reads hm (hS.sentLt (le_of_lt hl)) (by unfold osIxQbpA; omega)
+    have hrd := h.reads hm (hS.sentLt (le_of_lt hl)) (by unfold osIxQposA; omega)
       (by rw [hw0, hsz0]; simp only [OsHD.sentC, hLnw, List.length_cons, hhl]; omega)
     rw [hw0] at hrd
     refine osH_named hH hk ?_ ?_
@@ -192,7 +194,7 @@ theorem midC_of {h : OsHD} {b : ℕ} {cur tabs : E} {xs : List E} {l : ℕ}
         exact segF hsuf (by rw [hlen]; omega)
       · dsimp only
         rw [(getD_five2 hc5 _ _).2]
-        exact h.fixedAt_own0 (hS.sentLt (le_of_lt hl)) (by unfold osIxQbpA; omega) (by rw [hsz0])
+        exact h.fixedAt_own0 (hS.sentLt (le_of_lt hl)) (by unfold osIxQposA; omega) (by rw [hsz0])
   case f_g0 =>
     have hlane := grind_lane (by decide) (hnext.ok0.resolve_left (by decide))
     simp only [NextW.F1] at hlane
@@ -215,7 +217,7 @@ theorem midC_of {h : OsHD} {b : ℕ} {cur tabs : E} {xs : List E} {l : ℕ}
       dsimp only
       rw [(getD_five2 (capOf_length _) _ _).2]
       have hc24 : ((h.c.levels.getD l default)).logCols ≤ 24 := hmid.1
-      exact h.fixedAt_own (hS.headLt (j := 7) (by omega)) (by unfold osIxQbpA; omega)
+      exact h.fixedAt_own (hS.headLt (j := 7) (by omega)) (by unfold osIxQposA; omega)
         (by rw [h9]; show (l + 1) * 24 + _ ≤ _; omega)
   case f_ys =>
     simp only [LvAt.midW, hLnw, MidW.cur1, mul_gen_pow_add, Nat.add_assoc]
@@ -228,7 +230,7 @@ theorem midC_of {h : OsHD} {b : ℕ} {cur tabs : E} {xs : List E} {l : ℕ}
           dsObserve) (by decide) hnext.ok1
     exact hg
   case f_lp =>
-    exact osH_special hH (hNm.2.2.2.2 l hln).1 _ _
+    exact osH_special hH (hNm.2.2.2.2.1 l hln).1 _ _
   case f_roots =>
     rw [p3]
     exact h.mid_roots hS hm hln
@@ -236,7 +238,7 @@ theorem midC_of {h : OsHD} {b : ℕ} {cur tabs : E} {xs : List E} {l : ℕ}
     intro j hj
     rw [p8]
     exact h.mid_hs hS hm hl hj
-  case f_q => exact osH_special hH (hNm.2.2.2.2 l hln).2 _ _
+  case f_q => exact osH_special hH (hNm.2.2.2.2.1 l hln).2 _ _
   case f_glue =>
     rw [p10, p6, p7, hE.lam]
     exact h.mid_glue hS hm hl

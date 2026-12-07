@@ -7,7 +7,10 @@
 
 module
 
-public import LeanVM.Guest.B1.VerifySub.H.Keccak
+import LeanVM.Guest.B1.VerifySub.H.Keccak
+public import LeanVM.Guest.B1.VerifySub.H.Kids
+import LeanVM.Guest.B1.VerifySub.H.Vt
+import LeanVM.Guest.B1.VerifySub.H.Runs
 
 /-!
 # The honest values, as the valuation computes them

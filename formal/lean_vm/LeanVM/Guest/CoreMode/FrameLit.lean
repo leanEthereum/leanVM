@@ -24,10 +24,13 @@ public meta import Lean.Elab.Term
   the walk reads as bits) and stores `pairS`, no cut (stride `1`, no entries);
 * `noncomputable def Fn.«k».frameSl : List ℕ`, the stores' list (`offs_list%`);
 * `theorem Fn.«k».frameOk : CoreMode.frameOk frameFun code.chunks.flatten = true`, from the kernel's
-  check of the walk written for it (`CoreMode.FK.frameOkK`, `FrameKEq.lean`).
+  check of the walk written for it (`CoreMode.FK.frameOkK`, `FrameKEq.lean`), decided on its copy
+  (`FrameFast.lean`); or, with `whole`, `theorem Fn.«k».frameSO`, the stores and the oracle the tries of
+  their lists, the core route deciding the walk with its own checks of the walk's states in one
+  evaluation (`CoreMode.frameCoreK`, `FaRetK.lean`).
 
 The clauses, each when it is not the default: `sigs [«m₀», …]`, `env e`, `fpOne`, `scaled l`,
-`nzr t`, `tidx t`, `arms t`, `calls t`, `fnz t` (`.nil` by default), `main` (`false`). Unhygienic:
+`nzr t`, `tidx t`, `arms t`, `calls t`, `fnz t` (`.nil` by default), `main` (`false`), `whole`. Unhygienic:
 it expands to the text the generator wrote before, its names resolved where it is written (in
 `namespace LeanVM.Guest`), so its elaboration is the same.
 -/
@@ -57,12 +60,12 @@ meta def fnDot (k : TSyntax `ident) (s : Name) : TSyntax `ident := mkIdent (`Fn 
 check of its walk. -/
 syntax (name := frameFn) "frame_fn% " ident num "[" ident,* "]" (&" sigs" "[" ident,* "]")?
   (&" env" term:max)? (&" fpOne")? (&" scaled" term:max)? (&" nzr" term:max)? (&" tidx" term:max)?
-  (&" arms" term:max)? (&" calls" term:max)? (&" fnz" term:max)? (&" main")? : command
+  (&" arms" term:max)? (&" calls" term:max)? (&" fnz" term:max)? (&" main")? (&" whole")? : command
 
 set_option hygiene false in
 macro_rules
   | `(frame_fn% $k $n [$ms,*] $[sigs [$ss,*]]? $[env $e]? $[fpOne%$fp]? $[scaled $sc]? $[nzr $nz]? $[tidx $ti]?
-      $[arms $ar]? $[calls $ca]? $[fnz $fz]? $[main%$mn]?) => do
+      $[arms $ar]? $[calls $ca]? $[fnz $fz]? $[main%$mn]? $[whole%$wh]?) => do
     let csig (m : TSyntax `ident) := fnDot m `csig
     let ms := ms.getElems
     let ss := (ss.map (·.getElems)).getD ms
@@ -72,6 +75,14 @@ macro_rules
     let sc ← sc.getDM `([])
     let fpT ← if fp.isSome then `(true) else `(false)
     let mainT ← if mn.isSome then `(true) else `(false)
+    let chk ← if wh.isSome then
+        `(set_option maxRecDepth 100000 in
+          theorem $(fnDot k `frameSO) : frameFun.S = CoreMode.offsT frameSl ∧ frameFun.O = CoreMode.offsT frameFun.Ol :=
+            ⟨rfl, rfl⟩)
+      else
+        `(set_option maxRecDepth 100000 in
+          theorem $(fnDot k `frameOk) : CoreMode.frameOk frameFun code.chunks.flatten = true :=
+            CoreMode.FK.frameOk_of_K (Sl := frameSl) rfl rfl (by rw [← CoreMode.FK.frameOkK.kc_eq]; decide +kernel))
     `(noncomputable def $(fnDot k `envC) : Mode.Env := CoreMode.envOf [$(ms.map csig),*]
       noncomputable def $(fnDot k `funC) : Mode.Fun :=
         ⟨$(fnDot k `entry), $n, $(fnDot k `csig), .nil, $(fz.getD nil), .nil, $mainT, .nil⟩
@@ -81,9 +92,7 @@ macro_rules
           $(fnDot k `pairO), (offs_list% $(fnDot k `pairO)), $(fnDot k `pairS),
           1, .nil⟩
       noncomputable def $(fnDot k `frameSl) : List Nat := offs_list% $(fnDot k `pairS)
-      set_option maxRecDepth 100000 in
-      theorem $(fnDot k `frameOk) : CoreMode.frameOk frameFun code.chunks.flatten = true :=
-        CoreMode.FK.frameOk_of_K (Sl := frameSl) rfl rfl (by decide +kernel))
+      $chk:command)
 
 end LeanVM.Guest.FrameLit
 

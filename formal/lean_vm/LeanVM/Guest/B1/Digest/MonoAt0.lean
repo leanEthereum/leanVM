@@ -6,12 +6,18 @@
 
 module
 
-public import LeanVM.Guest.B1.Digest.MonoCLasts
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«child_claim_list_mono»
-meta import LeanVM.Guest.KernelRfl
+import LeanVM.Guest.Data.ValNames.child_claim_list_mono
+meta import LeanVM.KernelRfl
 import LeanVM.Guest.StmtsAppend
 public import LeanVM.Guest.Data.NameStrings
+public import LeanVM.Guest.B1.Digest.MonoCLast
+public import LeanVM.Guest.B1.Digest.ClaimListAt
+public import LeanVM.Guest.B1.Digest.ChildMono
+import LeanVM.Guest.B1.Digest.ClaimListCLast
+import LeanVM.Guest.B1.Sig.CwComplete
+import LeanVM.Guest.Value.Bits
+import Mathlib.Data.List.GetD
 
 /-!
 # The gap walk, the parts

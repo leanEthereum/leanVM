@@ -7,7 +7,7 @@
 
 module
 
-public import LeanVM.Guest.CoreLemmas
+import LeanVM.Guest.CoreLemmas
 public import LeanVM.Guest.Renumber
 
 /-!

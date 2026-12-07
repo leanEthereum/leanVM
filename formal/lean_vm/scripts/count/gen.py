@@ -58,9 +58,12 @@ def static_names():
 
 
 def ratiov_roots():
-    """The functions `Count/RatioV*` counts within ratios of their words (`RATIOV`), in order, as `(Lean name, core
-    name)`."""
-    return [(N, n) for n, N in vscount.ordered('RATIOV')]
+    """The subtrees `Count/RatioV*` counts within ratios of their words (`RATIOV`), in order, as `(Lean name, core
+    names)`: the functions of one Lean name are the roots of one subtree."""
+    out = {}
+    for n, N in vscount.ordered('RATIOV'):
+        out.setdefault(N, []).append(n)
+    return list(out.items())
 
 
 def fam_roots(g):
@@ -92,9 +95,9 @@ class G:
             'Data.armMax (B2C.xmssArmC) is not %s: rerun guest-cert' % self.C
         # The entry function's frame: its cells, then the jump table `__jump_tables` writes (one `SET` per slot).
         bc = open(os.path.join(lv, 'LeanVM', 'Guest', 'Data', 'Functions.lean'), encoding='utf-8').read()
-        self.jt_sets = int(re.search(r'⟨"__jump_tables", 0, (\d+),', bc).group(1))
+        self.jt_sets = int(re.search(r'CompiledFunction.mk "__jump_tables" 0 (\d+) ', bc).group(1))
         self.jt_base = self.fsz[1]
-        first = re.search(r'def f0c0 : List LeanIsaInstruction := \[\s*\.setConstant \(a (\d+)\) ',
+        first = re.search(r'def f0c0 : List LeanIsaInstruction := \[\s*LeanIsaInstruction\.setConstant \(a (\d+)\) ',
                           open(os.path.join(lv, '..', 'Statement', 'Data', 'Bytecode00.lean'), encoding='utf-8').read())
         assert first and int(first.group(1)) == self.jt_base, \
             'the jump table does not start at the entry function\'s frame size'
@@ -212,7 +215,7 @@ def cmd_loops(g):
     assert all(f[0] or f[1] is None for f in facts), 'a function with an end but no loop flag'
     data = family.header('LeanVM.Guest.Memory.GuestLoops.Data',
                          'Each function of the guest\'s core IR\'s loop flag and end, by index.',
-                         'public import LeanVM.Guest.Memory.Static\n')
+                         'public import LeanVM.Guest.Memory.Static\npublic meta import LeanVM.Guest.DataLit\n')
     data += '\nnamespace LeanVM.Guest.Data\n\nopen LeanVM.Guest.Memory\n\n@[expose] public section\n\n'
     data += family.tree_defs('loopT', 'Bool × Option (Option ℕ)', [(i, f) for i, f in enumerate(facts) if f[0]], lit,
                              'The loop helpers\' loop flags and ends, by index.') + '\n'
@@ -223,10 +226,10 @@ def cmd_loops(g):
     # find the definitions its tail reads
     costs = [1 + len(g.fns[i]['body']) * (5 if facts[i][0] else 1) for i in range(g.N)]
     MB = sum(costs) / 6 + 1
-    family.write_family(g.LD, g.fns, 'GuestLoops', 'loops', data, 'fun j fn => Res.loopFactsF fn == Data.loopsJ j', None,
+    family.write_family(g.LD, g.fns, 'GuestLoops', 'loops', data, 'fun j fn => Res.loopFactsF fn == Data.loopsJ j', 'loops_rangeK',
                         lambda i: costs[i], RB=MB / 3, MB=MB,
                         doc='Every function of the guest\'s core IR has the loop facts `Data.loopsJ` lists.',
-                        imp='LeanVM.Guest.CoreMode.Fam.LoopFast')
+                        imp='LeanVM.Guest.Memory.LoopsFast')
     print('loops: %d loop helpers' % sum(1 for f in facts if f[0]))
 
 
@@ -236,7 +239,7 @@ def cmd_words(g):
     lit = writelean.lean_cert
     data = family.header('LeanVM.Guest.Memory.GuestWords.Data',
                          'The certificates counting words of the guest\'s core IR by index, and the frame sizes.',
-                         'public import LeanVM.Guest.Memory.Static\npublic import LeanVM.Guest.Renumber\n')
+                         'public import LeanVM.Guest.Memory.Static\npublic import LeanVM.Guest.Renumber\npublic meta import LeanVM.Guest.DataLit\n')
     data += '\nnamespace LeanVM.Guest.Data\n\nopen LeanVM.Guest.Memory\n\n@[expose] public section\n\n'
     data += family.tree_defs('wcertT', 'Cert', [(i, cert[g.fns[i]['name']]) for i in range(g.N) if g.fns[i]['name'] in cert],
                              lit, 'The certificates, by index.') + '\n'
@@ -253,7 +256,7 @@ def cmd_words(g):
                      lambda j, rho, ss: checker.run_range(checker.stmt_step, checker.add, ctx(j), rho, ss),
                      writelean.lean_acc, 'chkS_of_split', lambda j: split_of(g.fns, j), lambda j, r: arm_of(g.fns, j, r))
     rs, mods = family.write_family(g.LD, g.fns, 'GuestWords', 'w', data, 'chkS true Data.wcertJ Data.womegaJ',
-                                   'Res.chkS_range', lambda i: fam_cost(g.fns, cert, i), RB=40, MB=MODB, CB=120,
+                                   'chkS_rangeF', lambda i: fam_cost(g.fns, cert, i), RB=40, MB=MODB, CB=120,
                                    doc='Every function of the guest\'s core IR passes its check counting words.', cut=cut)
     write_tpl(os.path.join(g.LD, 'GuestWords.lean'), tpl('GuestWords.lean').replace('NFNS', str(g.N)))
     print('words: certified %d of %d; %d ranges, %d parts' % (len(cert), g.N, len(rs), len(mods)))
@@ -313,7 +316,7 @@ def cmd_cnt(g):
     data = family.header('LeanVM.Guest.Memory.GuestCnt.Data',
                          'The certificates counting each opcode\'s instructions of the guest\'s core IR by index, a\n'
                          '  coordinate per opcode in `Opcode`\'s order, and the frames\' weights.',
-                         'public import LeanVM.Guest.Memory.StaticVec\npublic import LeanVM.Guest.Renumber\n')
+                         'public import LeanVM.Guest.Memory.StaticVec\npublic import LeanVM.Guest.Renumber\npublic meta import LeanVM.Guest.DataLit\n')
     data += '\nnamespace LeanVM.Guest.Data\n\nopen LeanVM.Guest.Memory\n\n@[expose] public section\n\n'
     items = [(i, g.fns[i]['name']) for i in range(g.N) if g.fns[i]['name'] in S]
     data += family.tree_defs('cntT', 'CertV × Vec', items,
@@ -332,7 +335,7 @@ def cmd_cnt(g):
                      lambda j, rho, ss: checker.run_range(checker.stmt_stepV, checker.addv, ctx(j), rho, ss),
                      writelean.lean_accv, 'chkV_of_split', lambda j: split_of(g.fns, j), lambda j, r: arm_of(g.fns, j, r))
     rs, mods = family.write_family(g.LD, g.fns, 'GuestCnt', 'cnt', data, 'chkV Data.cntJ Data.cntOmJ',
-                                   'Res.chkV_range', lambda i: fam_cost(g.fns, certs[0], i), RB=40, MB=MODB, CB=120,
+                                   'chkV_rangeF', lambda i: fam_cost(g.fns, certs[0], i), RB=40, MB=MODB, CB=120,
                                    doc='Every function of the guest\'s core IR passes its check counting instructions.', cut=cut)
     write_tpl(os.path.join(g.LD, 'GuestCnt.lean'),
               tpl('GuestCnt.lean').replace('@XJ@', str(g.xj)).replace('@XN@', str(g.xj + 1)).replace('@ARMS@', vec(g.C)))

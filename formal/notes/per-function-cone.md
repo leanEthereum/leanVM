@@ -5,7 +5,7 @@ Goal: an edit of one function of `guests/lean_ethereum.py` rebuilds that functio
 ## Why an edit rebuilds nearly everything
 
 1. **Data at the root.** Every check is stated over a global index (`WinOk j i` unfolds `glob`, `fnOf j`, `coreOf j`, `certOf j`; the Memory families walk ranges of `coreProgram`), so every check module imports the aggregated data through `Glob`, and B1 through `CoreData`.
-2. **Generic modules carry data.** `Exec` imports `Guest.Bytecode`, `ExecC` imports `Glob`, and `Statement/LeanVmGuest.lean` holds both the generic node statement and `guestProgram`, so whatever needs a claim or a child imports the bytecode.
+2. **Generic modules carry data.** `Exec` imports `Guest.Bytecode`, and `Statement/LeanVmGuest.lean` holds both the generic node statement and `guestProgram`, so whatever needs a claim or a child imports the bytecode.
 3. **Absolute positions.** Branch and call targets are `SET`s of `g^pc` (decoded through `Data.powTree`, which lists every pc), return addresses `DEREF .pc`, the jump table holds pcs, `Sig.entry` is compared with call targets. A length change moves every later function, so import isolation alone leaves most of the cone of a typical edit.
 4. **Unstable keys.** The generated data names functions by global index (`Data.core{j}`, `certOf j`, `Cert.callees`). The compiler names loops per function (`__loop{k}_{caller}`), and the proofs cite stable names (`{caller}_loop{k}`, `Guest/CoreRef.lean`), so a loop added elsewhere renames none.
 5. **Totals in certificates.** Count and Memory certificates hold call-tree totals, so a cheaper function changes its ancestors'.
@@ -20,7 +20,7 @@ The statement keeps its meaning. Global by nature: the bytecode and its layout (
 
 ## The layout
 
-**Packs.** A function's generated data sits under `Guest/Pack/`, keyed by its stable name (`Data/Names.lean`: its name, a loop's `{caller}_loop{k}`), never by index: in the hash pack `Pack/P{k}/` with `k = packOf 64 key` (`PackHash.lean`, FNV-1a of the key, so an added or removed function moves no other one), or, when it is too large for one module, in `Pack/<key>/`. Each function's definitions live in its namespace `LeanVM.Guest.Fn.«key»`. A pack holds the core IR (`Core.lean`, a long function's `Core{n}.lean`), the function's code, certificate, completeness and sharing data (`Bundle.lean`), what a caller reads (`Sig.lean`: its own module, so that a body edit keeping the interface rebuilds no caller), and the kernel checks over these and the callees' `Sig` (`Core*`, `Cells*`, `Emit*`); the plan adds relative code (below) and the checks `Mem` and `Cnt`.
+**Packs.** A function's generated data sits under `Guest/Pack/`, keyed by its stable name (`Data/Names.lean`: its name, a loop's `{caller}_loop{k}`), never by index: in the hash pack `Pack/P{k}/` with `k = packOf packCount key` (`PackHash.lean`, FNV-1a of the key, so an added or removed function moves no other one), or, when it is too large for one module, in `Pack/<key>/`. Each function's definitions live in its namespace `LeanVM.Guest.Fn.«key»`. A pack holds the core IR (`Core.lean`, a long function's `Core{n}.lean`), the function's code, certificate, completeness and sharing data (`Bundle.lean`), what a caller reads (`Sig.lean`: its own module, so that a body edit keeping the interface rebuilds no caller), and the kernel checks over these and the callees' `Sig` (`Core*`, `Cells*`, `Emit*`; the emitter's modules are filled to about `PER_MODULE` instructions in pack order, so `Pack/P{k}/Emit{m}` can also hold the functions of the packs after `P{k}`, `scripts/emit/packs.py`); the plan adds relative code (below) and the checks `Mem` and `Cnt`.
 
 **Glue**, late: the aggregates as lists of references to the packs (`Data/Core.lean`'s `coreFunctions`, each `Fn.«key».core`, so a link is `rfl`), link modules importing the packs privately and stating `WinOk j i`, `CplOk j`, the specs about `coreProgram`, the assemblies (`Checked.all_ok`, `CplAll`, `RangeOk`), and what is about the whole program (`SoundFacts`, `Sound`, `End*`, `Budget`, the decoder tables).
 
@@ -46,7 +46,7 @@ Not a relocation lemma about today's checker, which treats a pc as an ordinary `
 
 - More, smaller modules: their startup adds to a cold build. Merge tiny groups, as the packs do.
 - The firewall rests on Lake's rule and on every guest file being a `module`; the canary fails the gate if either breaks.
-- The relocation refactor (`ExecCore`, `Exec`, `Check`, `CheckSound`, `ExecC`, `Cpl*`, `Sound`, the generators) is the step with real proof work.
+- The relocation refactor (`ExecCore`, `Exec`, `Check`, `CheckSound`, `Cpl*`, `Sound`, the generators) is the step with real proof work.
 - Everything importing `guestProgram` rebuilds on every edit.
 - A changed `Sig` or summary rebuilds the callers' checks.
 - Every step touching `Glob`, `Check` or `Exec` rebuilds everything once.
@@ -58,14 +58,14 @@ Done:
 1. **Tools.** `deps.py` follows Lake's rule and reports by family; the firewall canary is in the gate.
 2. **Stable names.** The hand-written proofs name functions by stable name (`fn% «s»`, `idx% «s»`, `name% «s»`, `Guest/CoreRef.lean`), so a renumbering changes no proof; `scripts/guest-changes` and the walk generators read the same keys.
 3. **Core IR in packs.** `guest-core` writes each function's core IR into its pack (`Pack/P{k}/Core.lean`, `Pack/<key>/Core*.lean`), and `Data/Core.lean` lists references to them.
-- **Steps 5, 6 and 8 for Checked and B2C.** The packs hold each function's code, certificate, signature, completeness and sharing data (`Bundle.lean`, `Sig.lean`) and its checks over its own data and view (the verified emitter's `Emit*`: `Emit.emitOkK2CLS`, defined in the data-free `CheckView`, `Emit/EmitK2`, `Emit/CplK`, `Emit/ShareK`, `ChainCheck`, guarded by `ViewFirewall.lean`); the completeness walk finds a callee among the function's callees, the context restricted to them (`Glob.restrict`). The glue (`Checked/Link*`, `Checked/Fn*`, `Emit/Glue/Fn*`) links them to `WinOk`, `CplOk` and `ShareOk` (`Check.Link`, `Emit.cplOk_of_emitOkK2C`, `Emit.shareOk_of_emitOkK2CLS`). Still global: `main_loop2`'s chained `match`es (`B2C/Chained/`); its emitter check is in windows (`Emit/Win*`).
+- **Steps 5, 6 and 8 for Checked and B2C.** The packs hold each function's code, certificate, signature, completeness and sharing data (`Bundle.lean`, `Sig.lean`) and its checks over its own data and view (the verified emitter's `Emit*`: `Emit.emitOkK2CLS`, defined in the data-free `CheckView`, `Emit/EmitK2`, `Emit/CplK`, `Emit/ShareK`, `ChainCheck`, guarded by `ViewFirewall.lean`); the completeness walk finds a callee among the function's callees, the context restricted to them (`Glob.restrict`). The glue (`Checked/Link*`, `Emit/Glue/Fn*`) links them to `CplOk` and `ShareOk` (`Emit.cplOk_of_emitOkK2C`, `Emit.shareOk_of_emitOkK2CLS`). Still global: `main_loop2`'s chained `match`es (`B2C/Chained/`); its emitter check is in windows (`Emit/Win*`).
 - **Step 4 in part.** The definitions about any program import no program's data: the powers of `g` (`Pow`, over the digit tables `Data.GTab`; the powers the guest names and its jump table stay in `Data.Pows`), the honest memory (`Memory`; `main`'s jump table cells in `Memory.TableCells`), the checkers' walk by ranges (`Memory.StaticRun`; the families' steps in `StaticCut`) and the heap check in windows (`CoreMode.HeapCWin*`), so no position-free heap window rebuilds on another function's edit; `GenericFirewall.lean` guards them.
 
 Also done: `Statement/Data/`'s bodies hidden, the modules that evaluate them importing all (`formal/AGENTS.md`); the guest's constants in their own module (`Guest/Data/Consts.lean`), so what reads only constants does not rebuild on a body edit.
 
 Not pursued:
 
-4. **Untaint, the rest.** `Exec` (only `guest_fetches` reads the bytecode), `ExecC` (`fnOf_wellChunked`), `B1.Common.Basic`, ...; `CheckSound` and what needs a claim or a child stay behind `Statement/LeanVmGuest.lean` until, with the user's go, `guestProgram` moves in the statement.
+4. **Untaint, the rest.** `Exec` (only `guest_fetches` reads the bytecode), `B1.Common.Basic`, ...; `CheckSound` and what needs a claim or a child stay behind `Statement/LeanVmGuest.lean` until, with the user's go, `guestProgram` moves in the statement.
 5. **The rest of the packs.** The Memory and Count data in the packs (Checked's and B2C's are).
 6. **`main_loop2`'s split windows local**, the rest of Checked and B2C: the group checks over the pack's data (`win_lit` on terms), the assemblies as glue.
 7. **Relocation.** Tagged pointers, `Sym.code`/`.ent`, soundness for every `ρ`, `link` and the `g^pc` table in the glue.

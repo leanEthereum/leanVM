@@ -1,7 +1,8 @@
 module
 
 public import LeanVM.Ram.Runs
-public import LeanVM.Ram.Code.Data
+import LeanVM.Ram.Code.Data
+import LeanVM.Ram.Repr
 
 /-!
 # What the core rules share

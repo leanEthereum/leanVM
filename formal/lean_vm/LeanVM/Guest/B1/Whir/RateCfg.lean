@@ -8,7 +8,8 @@
 module
 
 public import LeanVM.Guest.B1.Whir.Flat
-public import LeanVM.Guest.B1.Whir.RateFree
+import LeanVM.Guest.Value.Bits
+import Mathlib.Data.List.GetD
 
 /-!
 # A size's body at a rate
@@ -74,10 +75,8 @@ def osRateArm (k r : ℕ) (lv : OsLv) : List Stmt :=
 theorem osRates_eq (c : OsCfg) (lvl : ℕ) (st : OsSt) : osRates c lvl st =
     (osCst st.k (word (2 ^ 63) 0) ::
       .match_ (.n osRate) ((c.lvAt lvl).zipIdx.map fun (lv, r) ↦ osRateArm (st.k + 1) r lv) ::
-      [osMul (st.k + 1 + 8 + 4 * (ligNRates - 1)) osQpos (st.k + 1 + 1),
-        osMul (st.k + 1 + 8 + 4 * (ligNRates - 1) + 1) osQbp (st.k + 1 + 1)],
-     { st with k := st.k + 1 + 8 + 4 * (ligNRates - 1) + 2, lp := st.k + 1 + 8 + 4 * (ligNRates - 1),
-               lw := st.k + 1 + 8 + 4 * (ligNRates - 1) + 1,
+      [osMul (st.k + 1 + 8 + 4 * (ligNRates - 1)) (osQpos c) (st.k + 1 + 1)],
+     { st with k := st.k + 1 + 8 + 4 * (ligNRates - 1) + 1, lp := st.k + 1 + 8 + 4 * (ligNRates - 1),
                rts := st.rts ++ [[st.k + 1 + 1, st.k + 1 + 3, st.k + 1 + 5, st.k + 1 + 7]] }) := rfl
 
 theorem osRateArm_val {rd : Reader} {σ : Val} {k r : ℕ} {lv : OsLv} (h : AtomsOk rd σ (osRateArm k r lv))
@@ -101,17 +100,16 @@ theorem osRateArm_val {rd : Reader} {σ : Val} {k r : ℕ} {lv : OsLv} (h : Atom
   rw [holds_const] at h1
   rw [h2, h1]
 
-/-- **`level_rate` at the rate's row**: the row's values as words, the level's positions and
-window pointers `query_positions·g^posOff`, `query_win_ptrs·g^posOff`. -/
+/-- **`level_rate` at the rate's row**: the row's values as words, the level's queries' cells
+`queries·g^posOff`. -/
 theorem osRates_sound {C : CallRel} {rd : Reader} {σ : Val} {c : OsCfg} {lvl : ℕ} {lv : OsLv}
     {st : OsSt} (hr : LvRate σ c lvl lv) (hok : AllOk C rd σ (osRates c lvl st).1) :
     (∀ i < 4, σ (.n (st.k + 1 + 2 * i + 1)) = gw ((osRateVals lv).getD i 0)) ∧
-      σ (.n (osRates c lvl st).2.lp) = σ (.n osQpos) * gw lv.posOff ∧
-      σ (.n (osRates c lvl st).2.lw) = σ (.n osQbp) * gw lv.posOff := by
+      σ (.n (osRates c lvl st).2.lp) = σ (.n (osQpos c)) * gw lv.posOff := by
   obtain ⟨ri, hri, hx, hlen, hlv⟩ := hr
   rw [osRates_eq] at hok ⊢
   simp only [allOk_cons, allOk_nil, and_true, StmtOk, holds_mul, osMul] at hok
-  obtain ⟨-, ⟨j, hj, hjx, hA⟩, m0, m1⟩ := hok
+  obtain ⟨-, ⟨j, hj, hjx, hA⟩, m0⟩ := hok
   have hjl : j < 4 := by simpa [hlen] using hj
   have hji : j = ri := gen_pow_inj (by omega) (by omega)
     (by rw [gen_pow_eq_ofK, gen_pow_eq_ofK, ← hjx, hx])
@@ -125,9 +123,8 @@ theorem osRates_sound {C : CallRel} {rd : Reader} {σ : Val} {c : OsCfg} {lvl : 
   have hv := osRateArm_val hA
   have h0 := hv 0 (by omega)
   simp only [Nat.mul_zero, Nat.add_zero] at h0
-  refine ⟨hv, ?_, ?_⟩
-  · simp only; rw [m0, h0]; rfl
-  · simp only; rw [m1, h0]; rfl
+  refine ⟨hv, ?_⟩
+  simp only; rw [m0, h0]; rfl
 
 end
 end LeanVM.Guest.B1.Whir

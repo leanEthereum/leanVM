@@ -7,10 +7,13 @@
 module
 
 public import LeanVM.Guest.B1.Whir.RoundSound
-public import LeanVM.Guest.B1.Whir.Loops
+import LeanVM.Guest.B1.Common.Run
+import VCVio.EvalDist.ProbabilityNotation
+import Mathlib.Data.List.GetD
+import Mathlib.Logic.Equiv.PartialEquiv
 
 /-!
-# The fold rounds (TRIAGE G #35, #42)
+# The fold rounds
 
 The guest's running values, read through a valuation `σ` (`OsSt.F`, `OsSt.cur`): the sponge it
 carries (its five capacity cells, nothing waiting), the cursor `cb·g^co`. `osRound_sound`: one
@@ -29,7 +32,7 @@ open LeanVM.Guest.Value LeanVM.Protocol LeanVM.Protocol.Compile LeanVM.Protocol.
 
 @[expose] public section
 
-variable {C : CallRel} {rd : Reader} {σ : Val}
+variable {C : CallRel} {rd : Reader} {σ : Val} {c : OsCfg}
 
 /-! ## The running values through a valuation -/
 
@@ -86,28 +89,28 @@ the five words at the cursor; the new claim the guest's plus `α·D`; `α` store
 `fold_challenges·g^i`, `α, β` at `round_coefs·g^(2i)`. -/
 theorem osRound_sound (hgc : GcOk C rd σ) (hwt : WinTabs rd (σ (.n osTabs)))
     {cp last : Bool} {i : ℕ} {st : OsSt} (ws : WhirState) (D : E) (hfs : st.fs.length = 5)
-    (hpz : PadZ σ (st.pad.getD osPadV)) (hc : ws.claim = σ (.n st.claim) + D)
-    (hok : AllOk C rd σ (osRound cp last i st).1) :
+    (hpz : PadZ σ (st.pad.getD (osPadV c))) (hc : ws.claim = σ (.n st.claim) + D)
+    (hok : AllOk C rd σ (osRound c cp last i st).1) :
     ∃ (xs : List E) (alpha : E) (round : FoldRound), xs.length = 5 ∧ ReadsAt rd (st.cur σ) xs ∧
       RunsTo (foldRound ws) (st.F σ) xs
         ({ ws with
-            claim := σ (.n (osRound cp last i st).2.claim) + alpha * D
-            alphas := ws.alphas ++ [alpha] }, round) ((osRound cp last i st).2.F σ) ∧
-      (osRound cp last i st).2.cur σ = st.cur σ * gen ^ 5 ∧ (osRound cp last i st).2.fs.length = 5 ∧
-      (osRound cp last i st).2.mats = st.mats ∧ (osRound cp last i st).2.co = st.co + 5 ∧
-      (osRound cp last i st).2.cb = st.cb ∧ (osRound cp last i st).2.pad = st.pad ∧
-      LoadHolds rd (σ (.n osFch)) i alpha ∧ LoadHolds rd (σ (.n osCoefs)) (2 * i) round.alpha ∧
-      LoadHolds rd (σ (.n osCoefs)) (2 * i + 1) round.beta := by
+            claim := σ (.n (osRound c cp last i st).2.claim) + alpha * D
+            alphas := ws.alphas ++ [alpha] }, round) ((osRound c cp last i st).2.F σ) ∧
+      (osRound c cp last i st).2.cur σ = st.cur σ * gen ^ 5 ∧ (osRound c cp last i st).2.fs.length = 5 ∧
+      (osRound c cp last i st).2.mats = st.mats ∧ (osRound c cp last i st).2.co = st.co + 5 ∧
+      (osRound c cp last i st).2.cb = st.cb ∧ (osRound c cp last i st).2.pad = st.pad ∧
+      LoadHolds rd (σ (.n (osFch c))) i alpha ∧ LoadHolds rd (σ (.n (osCoefs c))) (2 * i) round.alpha ∧
+      LoadHolds rd (σ (.n (osCoefs c))) (2 * i + 1) round.beta := by
   obtain ⟨f0, f1, f2, f3, f4, hf⟩ := fs_five st hfs
   set b := if cp then st.k else st.k - 5 with hb
   set cap := if cp then (List.range 5).map (st.k + ·) else st.fs with hcapd
-  have hstm : (osRound cp last i st).1 =
+  have hstm : (osRound c cp last i st).1 =
       (if cp then (List.range 5).map (fun i ↦ osCp (st.k + i) (st.fs.getD i 0)) else []) ++
-        osRoundCore b (st.pad.getD osPadV) st.cb st.co st.claim i cap ++
+        (osRoundCore c b (st.pad.getD (osPadV c)) st.cb st.co st.claim i cap ++
         (if last then [] else
-          (List.range 5).map (fun i ↦ osCp (osRoundD b + 10 + i) (osRoundC b + 8 + i))) := rfl
+          (List.range 5).map (fun i ↦ osCp (osRoundD b + 10 + i) (osRoundC b + 8 + i)))) := rfl
   rw [hstm, allOk_append, allOk_append] at hok
-  obtain ⟨⟨hcp, hcore⟩, hend⟩ := hok
+  obtain ⟨hcp, hcore, hend⟩ := hok
   have hcap : cap.map (fun j ↦ σ (.n j)) = [σ (.n f0), σ (.n f1), σ (.n f2), σ (.n f3), σ (.n f4)] := by
     rw [hcapd]
     cases cp
@@ -136,7 +139,7 @@ theorem osRound_sound (hgc : GcOk C rd σ) (hwt : WinTabs rd (σ (.n osTabs)))
         u0 w c0 c1 := by
     have := congrArg (fun l ↦ l.getD 6 0) hret
     simpa [capOf, List.range_succ, Fs.squeeze] using this
-  have hF' : (osRound cp last i st).2.F σ = (rdG2 fs [u0, w, c0, c1] n2).2.squeeze.2 := by
+  have hF' : (osRound c cp last i st).2.F σ = (rdG2 fs [u0, w, c0, c1] n2).2.squeeze.2 := by
     unfold osRound; dsimp only; rw [← hb]
     simp only [Fs.squeeze, hcapE]
     cases last
@@ -152,7 +155,7 @@ theorem osRound_sound (hgc : GcOk C rd σ) (hwt : WinTabs rd (σ (.n osTabs)))
     by simpa [OsSt.cur] using hrd, ?_, ?_, ?_, ?_, ?_, ?_, ?_, lg, la, lb⟩
   · rw [hF, hF']
     refine RunsTo.of_eq hrun rfl rfl ?_ rfl
-    have hcl' : σ (.n (osRound cp last i st).2.claim) = σ (.n (osRoundD b + 9)) := by
+    have hcl' : σ (.n (osRound c cp last i st).2.claim) = σ (.n (osRoundD b + 9)) := by
       unfold osRound; dsimp only; cases last <;> rfl
     rw [hc, roundClaim_add, hcl', hcl]
   · unfold osRound; dsimp only; cases last <;> simp [OsSt.cur, mul_assoc, ← pow_add]
@@ -172,21 +175,21 @@ plus `D`: the `5n` words at the cursor; the Spec's claim after them the guest's 
 `round_coefs·g^(2i)`. -/
 theorem osRounds_sound (hgc : GcOk C rd σ) (hwt : WinTabs rd (σ (.n osTabs))) :
     ∀ (cp : Bool) (n i : ℕ) (st : OsSt) (ws : WhirState) (D : E),
-      st.fs.length = 5 → PadZ σ (st.pad.getD osPadV) →
-      ws.claim = σ (.n st.claim) + D → AllOk C rd σ (osRounds cp i n st).1 →
+      st.fs.length = 5 → PadZ σ (st.pad.getD (osPadV c)) →
+      ws.claim = σ (.n st.claim) + D → AllOk C rd σ (osRounds c cp i n st).1 →
       ∃ (xs gs : List E) (rounds : List FoldRound), xs.length = 5 * n ∧ gs.length = n ∧
         rounds.length = n ∧ ReadsAt rd (st.cur σ) xs ∧
         RunsTo (foldRounds n ws) (st.F σ) xs
           ({ ws with
-              claim := σ (.n (osRounds cp i n st).2.claim) + gs.prod * D
-              alphas := ws.alphas ++ gs }, rounds) ((osRounds cp i n st).2.F σ) ∧
-        (osRounds cp i n st).2.cur σ = st.cur σ * gen ^ (5 * n) ∧
-        (osRounds cp i n st).2.fs.length = 5 ∧ (osRounds cp i n st).2.mats = st.mats ∧
-        (osRounds cp i n st).2.co = st.co + 5 * n ∧ (osRounds cp i n st).2.cb = st.cb ∧
-        (osRounds cp i n st).2.pad = st.pad ∧
-        (∀ j < n, LoadHolds rd (σ (.n osFch)) (i + j) gs[j]!) ∧
-        (∀ j < n, LoadHolds rd (σ (.n osCoefs)) (2 * (i + j)) rounds[j]!.alpha ∧
-          LoadHolds rd (σ (.n osCoefs)) (2 * (i + j) + 1) rounds[j]!.beta)
+              claim := σ (.n (osRounds c cp i n st).2.claim) + gs.prod * D
+              alphas := ws.alphas ++ gs }, rounds) ((osRounds c cp i n st).2.F σ) ∧
+        (osRounds c cp i n st).2.cur σ = st.cur σ * gen ^ (5 * n) ∧
+        (osRounds c cp i n st).2.fs.length = 5 ∧ (osRounds c cp i n st).2.mats = st.mats ∧
+        (osRounds c cp i n st).2.co = st.co + 5 * n ∧ (osRounds c cp i n st).2.cb = st.cb ∧
+        (osRounds c cp i n st).2.pad = st.pad ∧
+        (∀ j < n, LoadHolds rd (σ (.n (osFch c))) (i + j) gs[j]!) ∧
+        (∀ j < n, LoadHolds rd (σ (.n (osCoefs c))) (2 * (i + j)) rounds[j]!.alpha ∧
+          LoadHolds rd (σ (.n (osCoefs c))) (2 * (i + j) + 1) rounds[j]!.beta)
   | _, 0, i, st, ws, D, hfs, _, hc, _ => by
     refine ⟨[], [], [], rfl, rfl, rfl, readsAt_nil _ _, ?_, by simp [osRounds], hfs, rfl, rfl, rfl,
       rfl, fun j h ↦ absurd h (Nat.not_lt_zero _), fun j h ↦ absurd h (Nat.not_lt_zero _)⟩
@@ -200,9 +203,9 @@ theorem osRounds_sound (hgc : GcOk C rd σ) (hwt : WinTabs rd (σ (.n osTabs))) 
     obtain ⟨xs0, g0, r0, hx0, hrd0, hrun0, hcur0, hfs0, hm0, hco0, hcb0, hpad0, lg0, la0, lb0⟩ :=
       osRound_sound hgc hwt ws D hfs hpz hc hok.1
     obtain ⟨xs, gs, rounds, hxl, hgl, hrl, hrd, hrun, hcur, hfs', hm', hco', hcb', hpad', lg, lc⟩ :=
-      osRounds_sound hgc hwt false n (i + 1) (osRound cp (n == 0) i st).2
+      osRounds_sound hgc hwt false n (i + 1) (osRound c cp (n == 0) i st).2
         { ws with
-          claim := σ (.n (osRound cp (n == 0) i st).2.claim) + g0 * D
+          claim := σ (.n (osRound c cp (n == 0) i st).2.claim) + g0 * D
           alphas := ws.alphas ++ [g0] } (g0 * D) hfs0 (by rw [hpad0]; exact hpz) rfl hok.2
     refine ⟨xs0 ++ xs, g0 :: gs, r0 :: rounds, by simp [hx0, hxl]; ring, by simp [hgl],
       by simp [hrl], ?_, ?_, ?_, hfs', by rw [hm', hm0], by rw [hco', hco0]; ring,
@@ -232,12 +235,12 @@ theorem osRounds_sound (hgc : GcOk C rd σ) (hwt : WinTabs rd (σ (.n osTabs))) 
 
 /-- A run of rounds changes the state's next value, sponge, cursor offset and claim alone. -/
 theorem osRounds_snd : ∀ (cp : Bool) (i n : ℕ) (st : OsSt), ∃ k fs co claim,
-    (osRounds cp i n st).2 = { st with k := k, fs := fs, co := co, claim := claim }
+    (osRounds c cp i n st).2 = { st with k := k, fs := fs, co := co, claim := claim }
   | _, _, 0, st => ⟨st.k, st.fs, st.co, st.claim, rfl⟩
   | cp, i, n + 1, st => by
-    obtain ⟨k, fs, co, cl, h⟩ := osRounds_snd false (i + 1) n (osRound cp (n == 0) i st).2
+    obtain ⟨k, fs, co, cl, h⟩ := osRounds_snd false (i + 1) n (osRound c cp (n == 0) i st).2
     refine ⟨k, fs, co, cl, ?_⟩
-    show (osRounds false (i + 1) n (osRound cp (n == 0) i st).2).2 = _
+    show (osRounds c false (i + 1) n (osRound c cp (n == 0) i st).2).2 = _
     rw [h]
     generalize (n == 0) = b
     cases cp <;> cases b <;> rfl

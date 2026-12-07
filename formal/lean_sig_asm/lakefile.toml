@@ -100,6 +100,7 @@ name = "NativeRustcArm"
 roots = []
 globs = [
   "NativeRustcArm",
+  "NativeRustcArm.Callees",
   "NativeRustcArm.Hasher.+",
   "NativeRustcArm.InlineTh.+",
   "NativeRustcArm.LayerRead.Glue",
@@ -110,6 +111,7 @@ globs = [
   "NativeRustcArm.Wrapper.Proof",
   "NativeRustcArm.KeccakF.+",
   "NativeRustcArm.Mem.+",
+  "NativeRustcArm.Rodata",
   "NativeRustcArm.Rodata.+",
   "NativeRustcArm.Spec.+",
   "NativeRustcArm.Sym.Test.Keccak",
@@ -120,6 +122,7 @@ name = "NativeRustcX64"
 roots = []
 globs = [
   "NativeRustcX64",
+  "NativeRustcX64.Callees",
   "NativeRustcX64.Hasher.+",
   "NativeRustcX64.InlineTh.+",
   "NativeRustcX64.LayerRead.Glue",
@@ -131,6 +134,7 @@ globs = [
   "NativeRustcX64.KeccakF.+",
   "NativeRustcX64.Mem.+",
   "NativeRustcX64.Mem",
+  "NativeRustcX64.Rodata",
   "NativeRustcX64.Rodata.+",
   "NativeRustcX64.Spec.+",
   "NativeRustcX64.Sym.Test.Keccak",

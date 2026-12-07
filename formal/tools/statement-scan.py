@@ -84,6 +84,7 @@ PURE_ELF_STATEMENT_MODS = {
     "Elf.Arm.Restrict",
     "Elf.Arm.Spec.Mem",
     "Elf.Arm.BinaryBridge",
+    "Elf.Infix",
 }
 
 PURE_SPHINCS_ASM_DATA_MODS = {

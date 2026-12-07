@@ -8,8 +8,8 @@ module
 
 public import LeanVM.Guest.B1.Digest.Steps
 public import LeanVM.Guest.Memory.PopsNil
-public import LeanVM.Guest.B1.Common.MutePops
-import LeanVM.Guest.StmtsAppend
+import LeanVM.Guest.B1.Common.MutePops
+public import LeanVM.Guest.StmtsAppend
 
 /-!
 # Pops of valid trees
@@ -166,34 +166,14 @@ theorem valid_pops_loop {f : FnId} {fn : Fn} (hf : coreProgram.find? f = some fn
     cases hw
     have hat : ∀ a ∈ atoms, a.Holds rd σ := fun a ha =>
       hes (.atom a) (List.mem_append_left _ (List.mem_map_of_mem ha))
-    have hx0 : σ (V.n 0) = x := by
-      have := congrArg List.head? hp
-      rw [hpar] at this
-      obtain ⟨k, hk⟩ : ∃ k, fn.params.length = k + 2 := ⟨fn.params.length - 2, by omega⟩
-      rw [hk, List.range_succ_eq_map] at this
-      simpa using this
-    have hps : fn.params.tail.map σ = ps := by
-      have := congrArg List.tail hp
-      rwa [← List.map_tail] at this
-    have hN : ps.headD 0 = σ (V.n 1) := by
-      rw [← hps, hpar]
-      obtain ⟨k, hk⟩ : ∃ k, fn.params.length = k + 2 := ⟨fn.params.length - 2, by omega⟩
-      rw [hk, List.range_succ_eq_map, List.range_succ_eq_map]
-      simp
+    obtain ⟨hx0, hps, hN⟩ := loop_params h2 hpar hp
     split at hc
     · rename_i p q hpq
       simp only [Bool.and_eq_true, decide_eq_true_eq] at hc
       obtain ⟨hp', rfl⟩ := hc
       have hcv : σ c = x * gen + ps.headD 0 := by
         rw [addOf_sound hpq hat, genMul_sound hp' hat, hx0, hN]
-      have hargs : args.map σ = x * gen :: ps := by
-        obtain ⟨a0, rest, rfl⟩ : ∃ a0 rest, args = a0 :: rest := by
-          cases args with
-          | nil => simp at hlen; omega
-          | cons a0 rest => exact ⟨a0, rest, rfl⟩
-        simp only [List.headD_cons] at hg
-        simp only [List.tail_cons] at htail
-        rw [List.map_cons, genMul_sound hg hat, hx0, htail, hps]
+      have hargs := loop_args hlen h2 hg hat htail hx0 hps
       have hpops : ∀ ks' : List (List Pop), splice rd σ (atoms.map Ev.atom ++ [.inK c,
           if σ c = 0 then .skip g args else .call g args []]) ks' =
           atoms.flatMap (Atom.pops rd σ) ++ ks'.headD [] := by

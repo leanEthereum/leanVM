@@ -6,7 +6,7 @@
 
 module
 
-public import Mathlib.Init
+import Mathlib.Init
 
 /-!
 # Lists, by the recursor
@@ -26,7 +26,9 @@ namespace LeanVM.Guest.B2C
 
 @[expose] public section
 
-variable {α β : Type}
+universe u v
+
+variable {α : Type u} {β : Type v}
 
 /-- `List.all`, by the recursor. -/
 noncomputable def allR (p : α → Bool) (l : List α) : Bool :=
@@ -62,15 +64,11 @@ theorem anyR_eq (p : α → Bool) : ∀ l : List α, anyR p l = l.any p
 
 theorem mapR_eq (f : α → β) : ∀ l : List α, mapR f l = l.map f
   | [] => rfl
-  | a :: l => by show f a :: mapR f l = _; rw [mapR_eq f l]; rfl
+  | a :: l => congrArg (f a :: ·) (mapR_eq f l)
 
-theorem foldlR_eq (f : β → α → β) : ∀ (b : β) (l : List α), foldlR f b l = l.foldl f b
-  | _, [] => rfl
-  | b, a :: l => foldlR_eq f (f b a) l
-
-theorem zipIdxR_eq : ∀ (l : List α) (n : Nat), zipIdxR l n = l.zipIdx n
-  | [], _ => rfl
-  | a :: l, n => by show (a, n) :: zipIdxR l (n + 1) = _; rw [zipIdxR_eq l (n + 1)]; rfl
+/-- Compiled code maps by `List.map`. -/
+@[csimp] theorem mapR_eq_map : @mapR.{u, v} = @List.map.{u, v} := by
+  funext α β f l; exact mapR_eq f l
 
 theorem dropR_eq (l : List α) : ∀ k : Nat, dropR l k = l.drop k
   | 0 => rfl

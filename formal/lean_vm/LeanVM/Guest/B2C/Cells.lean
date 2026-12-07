@@ -8,7 +8,8 @@
 module
 
 public import LeanVM.Guest.B2C.Defs
-public import LeanVM.Guest.CheckSound
+import LeanVM.Guest.CheckSound
+import LeanVM.Guest.CoreIds
 
 /-!
 # The frames' cells

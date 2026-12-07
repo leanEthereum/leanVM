@@ -8,11 +8,15 @@
 module
 
 public import LeanVM.Guest.B1.KeccakGkr.PackLoop
-public import LeanVM.Guest.B1.KeccakGkr.LayerCBlock
+import LeanVM.Guest.B1.KeccakGkr.LayerCBlock
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«keccak_layer__L_loop0»
-import LeanVM.Guest.Data.ValNames.«keccak_layer__L_loop1»
+import LeanVM.Guest.Data.ValNames.keccak_layer__L_loop0
+import LeanVM.Guest.Data.ValNames.keccak_layer__L_loop1
 import LeanVM.Guest.StmtsAppend
+public import LeanVM.Guest.B1.Fwd.Eval
+import LeanVM.Guest.B1.KeccakGkr.FsComplete
+import Mathlib.Data.List.GetD
+import Mathlib.Logic.Equiv.PartialEquiv
 
 /-!
 # The pack rounds' loops, completely
@@ -207,7 +211,7 @@ def Pack8Hon (rd : Reader) (rec pp pt x : E) : Prop :=
 
 def pack8S : List Atom :=
   ((List.range 8).map fun q ↦ Atom.load (.n (34 + 27 * q)) (.n (valf% «keccak_layer» «_loop0» "pt")) q) ++
-  [.load (.n (valf% «keccak_layer» «_loop0» "nxt[8]@8")) (.n (valf% «keccak_layer» «_loop0» "rd")) 1, .load (.n (valf% «keccak_layer» «_loop0» "nxt[9]@8")) (.n (valf% «keccak_layer» «_loop0» "rd")) 12, .load (.n (valf% «keccak_layer» «_loop0» "nxt[10]@8")) (.n (valf% «keccak_layer» «_loop0» "rd")) 23,
+  [Atom.load (.n (valf% «keccak_layer» «_loop0» "nxt[8]@8")) (.n (valf% «keccak_layer» «_loop0» "rd")) 1, .load (.n (valf% «keccak_layer» «_loop0» "nxt[9]@8")) (.n (valf% «keccak_layer» «_loop0» "rd")) 12, .load (.n (valf% «keccak_layer» «_loop0» "nxt[10]@8")) (.n (valf% «keccak_layer» «_loop0» "rd")) 23,
     .load (.n (valf% «keccak_layer» «_loop0» "nxt[11]@8")) (.n (valf% «keccak_layer» «_loop0» "rd")) 34, .load (.n (valf% «keccak_layer» «_loop0» "nxt[12]@8")) (.n (valf% «keccak_layer» «_loop0» "rd")) 45, .load (.n (valf% «keccak_layer» «_loop0» "s9#1")) (.n (valf% «keccak_layer» «_loop0» "rd")) 56,
     .load (.n (valf% «keccak_layer» «_loop0» "run@9")) (.n (valf% «keccak_layer» «_loop0» "rd")) 67]
 
@@ -224,7 +228,6 @@ theorem pk8_mem_roundS {q : ℕ} (hq : q < 8) : ∀ s ∈ pkRound q, s ∈ pack8
   List.mem_append_left _ (List.mem_append_right _
     (List.mem_flatten.2 ⟨pkRound q, List.mem_map.2 ⟨q, List.mem_range.2 hq, rfl⟩, ha⟩))
 
-set_option maxRecDepth 20000 in
 /-- **The eight-round loop's block, completely**: an honest iteration at `x` makes every atom of
 the block's honest valuation hold. -/
 theorem pack8Block_complete {x N rec pp pt tb : E} (hs : Pack8Hon rd rec pp pt x) :
@@ -361,45 +364,47 @@ theorem pack8Block_complete {x N rec pp pt tb : E} (hs : Pack8Hon rd rec pp pt x
   intro a ha
   rcases List.mem_append.1 ha with ha | ha
   · rcases List.mem_append.1 ha with ha | ha
-    · simp only [pk8Head, List.mem_cons, List.not_mem_nil, or_false, Stmt.atom.injEq] at ha
+    · have hm := ha
+      simp only [pk8Head, List.mem_cons, List.not_mem_nil, or_false, Stmt.atom.injEq] at ha
       rcases ha with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl |
         rfl | rfl | rfl
-      · exact holds_mul (by decide) (gH _ (by simp [pk8Head]))
-      · exact holds_mul (by decide) (gH _ (by simp [pk8Head]))
-      · exact holds_mul (by decide) (gH _ (by simp [pk8Head]))
-      · exact holds_mul (by decide) (gH _ (by simp [pk8Head]))
-      · exact holds_mul (by decide) (gH _ (by simp [pk8Head]))
-      · exact holds_mul (by decide) (gH _ (by simp [pk8Head]))
-      · exact holds_mul (by decide) (gH _ (by simp [pk8Head]))
-      · exact holds_mul (by decide) (gH _ (by simp [pk8Head]))
-      · exact holds_mul (by decide) (gH _ (by simp [pk8Head]))
-      · exact holds_read (by decide) (gH _ (by simp [pk8Head])) (by rw [v6]; exact L0)
-      · exact holds_read (by decide) (gH _ (by simp [pk8Head])) (by rw [v6]; exact L16)
-      · exact holds_read (by decide) (gH _ (by simp [pk8Head])) (by rw [v6]; exact L32)
-      · exact holds_read (by decide) (gH _ (by simp [pk8Head])) (by rw [v6]; exact L48)
-      · exact holds_read (by decide) (gH _ (by simp [pk8Head])) (by rw [v6]; exact L64)
-      · exact holds_read (by decide) (gH _ (by simp [pk8Head])) (by rw [v6]; exact L80)
-      · exact holds_read (by decide) (gH _ (by simp [pk8Head])) (by rw [v6]; exact L96)
+      · exact holds_mul (by decide) (gH _ hm)
+      · exact holds_mul (by decide) (gH _ hm)
+      · exact holds_mul (by decide) (gH _ hm)
+      · exact holds_mul (by decide) (gH _ hm)
+      · exact holds_mul (by decide) (gH _ hm)
+      · exact holds_mul (by decide) (gH _ hm)
+      · exact holds_mul (by decide) (gH _ hm)
+      · exact holds_mul (by decide) (gH _ hm)
+      · exact holds_mul (by decide) (gH _ hm)
+      · exact holds_read (by decide) (gH _ hm) (by rw [v6]; exact L0)
+      · exact holds_read (by decide) (gH _ hm) (by rw [v6]; exact L16)
+      · exact holds_read (by decide) (gH _ hm) (by rw [v6]; exact L32)
+      · exact holds_read (by decide) (gH _ hm) (by rw [v6]; exact L48)
+      · exact holds_read (by decide) (gH _ hm) (by rw [v6]; exact L64)
+      · exact holds_read (by decide) (gH _ hm) (by rw [v6]; exact L80)
+      · exact holds_read (by decide) (gH _ hm) (by rw [v6]; exact L96)
     · obtain ⟨_, hm, ha⟩ := List.mem_flatten.1 ha
       obtain ⟨q, hq, rfl⟩ := List.mem_map.1 hm
       exact kr q (List.mem_range.1 hq) a ha
-  · simp only [pk8Tail, List.mem_cons, List.not_mem_nil, or_false, Stmt.atom.injEq] at ha
+  · have hm := ha
+    simp only [pk8Tail, List.mem_cons, List.not_mem_nil, or_false, Stmt.atom.injEq] at ha
     rcases ha with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl |
       rfl
-    · exact holds_store (by decide) (gT _ (by simp [pk8Tail])) (by rw [v6, w267]; exact hO 0 (by norm_num))
-    · exact holds_store (by decide) (gT _ (by simp [pk8Tail])) (by rw [v6, w268]; exact hO 1 (by norm_num))
-    · exact holds_store (by decide) (gT _ (by simp [pk8Tail])) (by rw [v6, w269]; exact hO 2 (by norm_num))
-    · exact holds_store (by decide) (gT _ (by simp [pk8Tail])) (by rw [v6, w270]; exact hO 3 (by norm_num))
-    · exact holds_store (by decide) (gT _ (by simp [pk8Tail])) (by rw [v6, w271]; exact hO 4 (by norm_num))
+    · exact holds_store (by decide) (gT _ hm) (by rw [v6, w267]; exact hO 0 (by norm_num))
+    · exact holds_store (by decide) (gT _ hm) (by rw [v6, w268]; exact hO 1 (by norm_num))
+    · exact holds_store (by decide) (gT _ hm) (by rw [v6, w269]; exact hO 2 (by norm_num))
+    · exact holds_store (by decide) (gT _ hm) (by rw [v6, w270]; exact hO 3 (by norm_num))
+    · exact holds_store (by decide) (gT _ hm) (by rw [v6, w271]; exact hO 4 (by norm_num))
     · exact e284
-    · exact holds_mul (by decide) (gT _ (by simp [pk8Tail]))
-    · exact holds_store (by decide) (gT _ (by simp [pk8Tail])) (by rw [v6, v285]; exact lcur')
-    · exact holds_store (by decide) (gT _ (by simp [pk8Tail])) (by rw [v6, kl]; exact lclm')
+    · exact holds_mul (by decide) (gT _ hm)
+    · exact holds_store (by decide) (gT _ hm) (by rw [v6, v285]; exact lcur')
+    · exact holds_store (by decide) (gT _ hm) (by rw [v6, kl]; exact lclm')
     · exact e286
-    · exact holds_mul (by decide) (gT _ (by simp [pk8Tail]))
+    · exact holds_mul (by decide) (gT _ hm)
     · exact e288
     · exact e289
-    · exact holds_mul (by decide) (gT _ (by simp [pk8Tail]))
+    · exact holds_mul (by decide) (gT _ hm)
 
 /-! ## The remainder loop's block -/
 
@@ -459,7 +464,6 @@ theorem packRem_chk : Fwd.chk 6 packRemPre = some 55 := by decide +kernel
 
 theorem packRem_stores : storesOf 6 packRemPre = packRemS := by decide +kernel
 
-set_option maxRecDepth 20000 in
 /-- **The remainder loop's block, completely**: an honest iteration at `x` makes every atom of
 the block's honest valuation hold. -/
 theorem packRemBlock_complete {x N rec pp tb pt : E} (hs : PackRemHon rd rec pp pt x) :
@@ -587,51 +591,54 @@ theorem packRemBlock_complete {x N rec pp tb pt : E} (hs : PackRemHon rd rec pp 
   intro a ha
   simp only [List.mem_append] at ha
   rcases ha with (((((ha | ha) | ha) | ha) | ha) | ha)
-  · simp only [remA, List.mem_cons, List.not_mem_nil, or_false, Stmt.atom.injEq] at ha
+  · have hm := ha
+    simp only [remA, List.mem_cons, List.not_mem_nil, or_false, Stmt.atom.injEq] at ha
     rcases ha with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
-    · exact holds_mul (by decide) (gA _ (by simp [remA]))
-    · exact holds_mul (by decide) (gA _ (by simp [remA]))
-    · exact holds_read (by decide) (gA _ (by simp [remA])) (by rw [v7]; exact lr)
-    · exact holds_read (by decide) (gA _ (by simp [remA])) (by rw [v6]; exact L0)
-    · exact holds_read (by decide) (gA _ (by simp [remA])) (by rw [v6]; exact L16)
-    · exact holds_read (by decide) (gA _ (by simp [remA])) (by rw [v6]; exact L32)
-    · exact holds_read (by decide) (gA _ (by simp [remA])) (by rw [v6]; exact L48)
-    · exact holds_read (by decide) (gA _ (by simp [remA])) (by rw [v6]; exact L64)
-    · exact holds_read (by decide) (gA _ (by simp [remA])) (by rw [v6]; exact L80)
+    · exact holds_mul (by decide) (gA _ hm)
+    · exact holds_mul (by decide) (gA _ hm)
+    · exact holds_read (by decide) (gA _ hm) (by rw [v7]; exact lr)
+    · exact holds_read (by decide) (gA _ hm) (by rw [v6]; exact L0)
+    · exact holds_read (by decide) (gA _ hm) (by rw [v6]; exact L16)
+    · exact holds_read (by decide) (gA _ hm) (by rw [v6]; exact L32)
+    · exact holds_read (by decide) (gA _ hm) (by rw [v6]; exact L48)
+    · exact holds_read (by decide) (gA _ hm) (by rw [v6]; exact L64)
+    · exact holds_read (by decide) (gA _ hm) (by rw [v6]; exact L80)
   · exact H1' a ha
   · exact H2' a ha
-  · simp only [remZ, List.mem_cons, List.not_mem_nil, or_false, Stmt.atom.injEq] at ha
-    rcases ha with rfl | rfl | rfl | rfl | rfl <;> exact holds_of_pure rfl (gZ _ (by simp [remZ]))
+  · have hm := ha
+    simp only [remZ, List.mem_cons, List.not_mem_nil, or_false, Stmt.atom.injEq] at ha
+    rcases ha with rfl | rfl | rfl | rfl | rfl <;> exact holds_of_pure rfl (gZ _ hm)
   · simp only [List.mem_singleton, Stmt.atom.injEq] at ha
     subst ha
     exact hk
-  · simp only [remT, List.mem_cons, List.not_mem_nil, or_false, Stmt.atom.injEq] at ha
+  · have hm := ha
+    simp only [remT, List.mem_cons, List.not_mem_nil, or_false, Stmt.atom.injEq] at ha
     rcases ha with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl |
       rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
-    · exact holds_mul (by decide) (gT _ (by simp [remT]))
-    · exact holds_store (by decide) (gT _ (by simp [remT])) (by rw [v40, v39]; exact lch)
+    · exact holds_mul (by decide) (gT _ hm)
+    · exact holds_store (by decide) (gT _ hm) (by rw [v40, v39]; exact lch)
     · exact e41
-    · exact holds_store (by decide) (gT _ (by simp [remT])) (by rw [v6]; exact hO 0 (by norm_num))
-    · exact holds_store (by decide) (gT _ (by simp [remT])) (by rw [v6]; exact hO 1 (by norm_num))
-    · exact holds_store (by decide) (gT _ (by simp [remT])) (by rw [v6]; exact hO 2 (by norm_num))
-    · exact holds_store (by decide) (gT _ (by simp [remT])) (by rw [v6]; exact hO 3 (by norm_num))
-    · exact holds_store (by decide) (gT _ (by simp [remT])) (by rw [v6]; exact hO 4 (by norm_num))
+    · exact holds_store (by decide) (gT _ hm) (by rw [v6]; exact hO 0 (by norm_num))
+    · exact holds_store (by decide) (gT _ hm) (by rw [v6]; exact hO 1 (by norm_num))
+    · exact holds_store (by decide) (gT _ hm) (by rw [v6]; exact hO 2 (by norm_num))
+    · exact holds_store (by decide) (gT _ hm) (by rw [v6]; exact hO 3 (by norm_num))
+    · exact holds_store (by decide) (gT _ hm) (by rw [v6]; exact hO 4 (by norm_num))
     · exact e44
-    · exact holds_mul (by decide) (gT _ (by simp [remT]))
-    · exact holds_store (by decide) (gT _ (by simp [remT])) (by rw [v6, v45]; exact lcur')
-    · exact holds_read (by decide) (gT _ (by simp [remT])) (by rw [v6]; exact L96)
-    · exact holds_mul (by decide) (gT _ (by simp [remT]))
+    · exact holds_mul (by decide) (gT _ hm)
+    · exact holds_store (by decide) (gT _ hm) (by rw [v6, v45]; exact lcur')
+    · exact holds_read (by decide) (gT _ hm) (by rw [v6]; exact L96)
+    · exact holds_mul (by decide) (gT _ hm)
     · exact e48
-    · exact holds_mul (by decide) (gT _ (by simp [remT]))
+    · exact holds_mul (by decide) (gT _ hm)
     · exact e50
-    · exact holds_mul (by decide) (gT _ (by simp [remT]))
+    · exact holds_mul (by decide) (gT _ hm)
     · exact e52
-    · exact holds_store (by decide) (gT _ (by simp [remT])) (by rw [v6, v53]; exact lclm')
+    · exact holds_store (by decide) (gT _ hm) (by rw [v6, v53]; exact lclm')
     · exact e56
-    · exact holds_mul (by decide) (gT _ (by simp [remT]))
+    · exact holds_mul (by decide) (gT _ hm)
     · exact e58
     · exact e59
-    · exact holds_mul (by decide) (gT _ (by simp [remT]))
+    · exact holds_mul (by decide) (gT _ hm)
 
 end
 end LeanVM.Guest.B1.VerifySub

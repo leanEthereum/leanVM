@@ -9,7 +9,7 @@ module
 
 public import LeanVM.Guest.B1.Tables.Vt.FormsPad
 public import LeanVM.Guest.B1.Tables.Vt.Sels
-public import LeanVM.Protocol.EndToEnd.Complete.FlushesCount
+import LeanVM.Protocol.EndToEnd.Complete.FlushesCount
 public import LeanVM.Protocol.EndToEnd.Complete.FlushesC
 public import LeanVM.Protocol.EndToEnd.Complete.BusSide
 

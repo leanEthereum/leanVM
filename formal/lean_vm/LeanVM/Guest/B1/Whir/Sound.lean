@@ -7,23 +7,26 @@
 module
 
 public import LeanVM.Guest.B1.Whir.FactsSound
+import LeanVM.Guest.B1.Opening.QueriesAllW
 public import LeanVM.Guest.B1.Whir.InterfaceAt
-public import LeanVM.Guest.B1.Whir.RoundSound
-public import LeanVM.Guest.B1.Whir.IsZero
-public import LeanVM.Guest.B1.Whir.SlowSound
-public import LeanVM.Guest.B1.Whir.FactsAll
-public import LeanVM.Guest.B1.Whir.DataAll
-public import LeanVM.Guest.B1.Whir.HsScale
-public import LeanVM.Guest.B1.Bits.Grind
-public import LeanVM.Guest.B1.Bits.QueryWindowsAll
-public import LeanVM.Guest.B1.Merkle.CapLinksAll
-public import LeanVM.Guest.B1.Fs.MessageComplete
-public import LeanVM.Guest.B1.Fs.SqueezePoint
-public import LeanVM.Guest.B1.Fs.TailRound
-public import LeanVM.Guest.B1.Eq.FoldFinal
+import LeanVM.Guest.B1.Whir.RoundSound
+import LeanVM.Guest.B1.Whir.IsZero
+import LeanVM.Guest.B1.Whir.SlowSound
+import LeanVM.Guest.B1.Whir.FactsAll
+import LeanVM.Guest.B1.Whir.DataAll
+import LeanVM.Guest.B1.Whir.HsScale
+import LeanVM.Guest.B1.Bits.QueryWindowsAll
+import LeanVM.Guest.B1.Merkle.CapLinksAll
+import LeanVM.Guest.B1.Fs.MessageComplete
+import LeanVM.Guest.B1.Fs.SqueezePoint
+import LeanVM.Guest.B1.Fs.TailRound
+import LeanVM.Guest.B1.Whir.LanePin
+import LeanVM.Guest.B1.Eq.FoldFinal
+import LeanVM.Guest.B1.Whir.HelperAll
+import LeanVM.Guest.B1.Whir.RateFree
 
 /-!
-# `open_stacked`, soundly (TRIAGE G #42)
+# `open_stacked`, soundly
 
 `open_stacked_sound_w : open_stacked_sound_w_Spec open_stacked_osW`: for every stack log `20 ≤ μ ≤ 30` and rate
 `1 ≤ r ≤ 4`, a call of `open_stacked__L{μ - 20}` on the rate's selector establishes `OpenOutW`
@@ -60,6 +63,13 @@ theorem callees_of {κ : ℕ} (hκ : κ ≤ 32) (hw : winTabBits ≤ κ) (L : Me
     fun n hn a r hc ↦ (squeeze_point_from_holds n hn L.read a r).mp (hle _ _ _ hc),
     fun p hp a r ha hc ↦ decode_query_windows_all_holds p hp hκ L a r ha hc,
     fun p hp a r hc ↦ (verify_merkle_cap_holds p hp L.read a r).mp (hle _ _ _ hc),
+    fun p hp V hU cd n h2 h8 h1 hn args hc h7 hrec hst ↦ by
+      obtain ⟨fm, hfind, hpar, hhold⟩ := hU _ _ _ hc
+      exact opening_queries_all_sound p hp cd n h2 h8 h1 hn hκ L C V hU hle fm _ args [] hfind hpar
+        hhold h7 hrec hst,
+    fun n h1 hn a r hc ↦ lrp_sound hκ L lrp_fn.1 lrp_fn.2 h1
+      (le_trans hn (Nat.pow_le_pow_right (by norm_num) (le_trans (by decide) hw))) (hle _ _ _ hc),
+    fun e he h1 hb a r hc ↦ ff_sound (ffTable_ok e he).1 (ffTable_ok e he).2 h1 hb (hle _ _ _ hc),
     fun a r hc ↦ (opening_tail_round_holds L.read a r).mp (hle _ _ _ hc),
     fun p hp a r hc ↦ (fold_final_msg_holds p hp L.read a r).mp (hle _ _ _ hc),
     fun a r hc ↦ (is_zero_iff L.read a r).mp (hle _ _ _ hc),
@@ -80,8 +90,8 @@ theorem semOk_of {m ri μ r : ℕ} (hm : m < ligNSizes) {cfg : List Whir.Level}
 
 /-- **`open_stacked` is sound with its witness named**, at every size and rate. -/
 theorem open_stacked_sound_w : open_stacked_sound_w_Spec open_stacked_osW := by
-  intro κ hκ hwb L C V hU hle μ r h1 h2 h3 h4 root fs target root0 root1 cur tabs rets fn σ hfs
-    hroot hwt hfind hp hh
+  intro κ hκ hwb L C V hU hle μ r placed h1 h2 h3 h4 hpl root fs target root0 root1 cur tabs sq rets
+    fn σ hfs hroot hwt hst hexp hfind hp hh
   set m := μ - minOpenLog with hmdef
   set ri := r - 1 with hridef
   have hm : m < ligNSizes := by simp only [m, minOpenLog, ligNSizes]; omega
@@ -90,7 +100,7 @@ theorem open_stacked_sound_w : open_stacked_sound_w_Spec open_stacked_osW := by
   have hr : r = ri + 1 := by omega
   obtain ⟨cfg, hdc, hC⟩ := candB_sound (candB_all m ri hm hri)
   rw [← hμ, ← hr] at hdc hC
-  have hd : FnIs (openStackedName m) (osParams 11) (osBody (osCfgR m ri)) := by
+  have hd : FnIs (openStackedName m) (osParams 13) (osBody (osCfgR m ri)) := by
     have := osData_all m hm
     unfold OsData at this
     rwa [osBody_rate m ri] at this
@@ -103,7 +113,13 @@ theorem open_stacked_sound_w : open_stacked_sound_w_Spec open_stacked_osW := by
     match fs, hfs with
     | [f0, f1, f2, f3, f4], _ => exact ⟨f0, f1, f2, f3, f4, rfl⟩
   have h10 : σ (.n osTabs) = tabs := by
-    have := congrArg (·.getD 10 0) hp'
+    have := congrArg (·.getD 11 0) hp'
+    simpa [osParams] using this
+  have hgt : σ (.n osGTotal) = gen ^ placed := by
+    have := congrArg (·.getD 9 0) hp'
+    simpa [osParams] using this
+  have hsq : σ (.n osGSq) = sq := by
+    have := congrArg (·.getD 12 0) hp'
     simpa [osParams] using this
   have h0 : σ (.n osRate) = ofK (addressOfIndex ri) := by
     have := congrArg (·.getD 0 0) hp'
@@ -114,10 +130,11 @@ theorem open_stacked_sound_w : open_stacked_sound_w_Spec open_stacked_osW := by
   have hrate : ∀ i < (osCfgR m ri).levels.length,
       LvRate σ (osCfgR m ri) i ((osCfgR m ri).levels.getD i default) := fun i _ ↦
     ⟨ri, hri, h0, osCfgR_lvAt_length m ri i, osCfgR_lvAt_getD i hri⟩
-  obtain ⟨hmu, hshape, hoff0, hlane, -, -, -, -, -, -, -, -, -, hlv⟩ := hC
+  obtain ⟨hmu, hshape, hoff0, hlane, -, -, -, -, -, -, -, -, -, hlv, hw0, hll⟩ := hC
   have hLOk := levelsOk_of (logN := μ) hcal hsem hle hrate 0 _ cfg List.drop_zero hlv
-  exact open_generic hU hle hdc hmu hshape hoff0 hlane hLOk hFS hps hbody (by rfl) hroot hwt
-    hp hh
+  exact open_generic hU hdc hmu hshape hoff0 hlane hw0 hLOk hFS
+    (osLanes_pin hκ (le_trans (by decide) hwb) L hle hll h2 hpl hgt (hsq ▸ hexp)) hps hbody
+    (by rfl) hroot hwt hst hp hh
 
 end
 end LeanVM.Guest.B1.Whir

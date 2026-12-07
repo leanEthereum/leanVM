@@ -21,7 +21,7 @@ Everything else exists once, leaves first:
 
 | crate | role |
 | ----- | ---- |
-| `verifier` | the native verifier, the fields, `Proof` and its byte encoding; its test `whir_table` derives the WHIR query table |
+| `verifier` | the native verifier, the fields, the proof's reading; its test `whir_table` derives the WHIR query table |
 | `keccak256` | Keccak-256 and its multi-way permutation |
 | `fiat_shamir_prover` | the prover's transcript, for both trees |
 | `isa` | the instruction set, `Program`, the `Prover` trait |
@@ -54,15 +54,15 @@ Rules:
 
 - **Anything that breaks old proofs or signatures**: `PROTOCOL_VERSION` (`CONTRIBUTING.md`, "Versions").
 - **A protocol change**: both prover trees, the three verifiers, `formal/`. An optimization: experimental alone.
-- **Rust that `formal/` specifies** (the verifier, the guest, the schemes' hash inputs, the executor (both trees' `cpu/execute.rs`, in `formal/Statement/Prover/Execute.lean`), the compiler's hint format (`isa::export_hints`), `aggregation`'s witness streams (`node.rs`, `hints.rs`, `child.rs`, `deferred.rs`, in `formal/Statement/LeanVmGuestProver.lean`'s `honestPushes`), the wire encoding in `formal/lean_vm/LeanVM/Wire/Encoding.lean`): its Lean, in the same PR. CI's `lean-vm-formalization` fails until then.
+- **Rust that `formal/` specifies** (the verifier, the guest, the schemes' hash inputs and byte layouts, the executor (both trees' `cpu/execute.rs`, in `formal/Statement/Prover/Execute.lean`), the compiler's hint format (`isa::export_hints`), `aggregation`'s witness streams (`node.rs`, `hints.rs`, `child.rs`, `deferred.rs`, in `formal/Statement/LeanVmGuestProver.lean`'s `honestPushes`), the proof's bytes in `formal/Statement/Verifier/Transcript.lean`): its Lean, in the same PR. CI's `lean-vm-formalization` fails until then.
 - **The zkDSL compiler's accepted language or output**: its Lean front end, `formal/lean_vm/LeanVM/Guest/Source.lean` and `Expand.lean`. If the guest's bytecode changes, see "Changing the spec" in `formal/AGENTS.md`.
-- **A new program in `crates/zkdsl_compiler/tests/programs/`**: its digest in `tests/suite/determinism.rs` (`GOLDEN`), the regenerated `formal/lean_vm/tests/LeanVMTests/Guest/Programs.lean` (`formal/lean_vm/scripts/regen-guest.sh`), the count in `tests/LeanVMTests/Guest/Expand.lean`.
+- **A new program in `crates/zkdsl_compiler/tests/programs/`**: its digest in `tests/suite/determinism.rs` (`GOLDEN`), the regenerated `formal/lean_vm/tests/LeanVMTests/Guest/Programs.lean` (`formal/lean_vm/scripts/regen-guest.sh`), the count in `tests/LeanVMTests/Guest/Vc.lean`'s `Guest/Expand` section.
 - **The layout** (`placements_of`, the schema): both provers and all three verifiers (`crates/verifier`'s `layout.rs`). `col_kappas` stays derived from `col_kappa_sources`.
 - **A rename in the leanVM document**: both provers, `crates/verifier`, the Lean verifier and the guest.
 - **An experimental crate's manifest, a new one, or `keccak256`'s or `fiat_shamir_prover`'s manifest**: `crates/experimental_tiers/generate.sh`, then run it.
 - **A new `cfg(target_feature)` gate in the experimental tree, `keccak256` or `fiat_shamir_prover`**: the feature in `generate.sh`'s `gated` and in a tier, or, for an architecture's baseline (`sse2`, `neon`), in its exception list; `generate.sh` fails until then.
 - **The shared crates' public API or their dependencies**: `bindings/` (`bindings-ci.yml`), and `bindings/Cargo.lock` for dependencies.
-- **EthLib's test vectors** (`tests/<crate>/ethlib/` in `lean_xmss` and `lean_sphincs`): both crates' `ethlib/sync.sh <ethlib-commit>`, same commit.
+- **EthLib's test vectors** (`crates/lean_sphincs/tests/lean_sphincs/ethlib/`): its `sync.sh <ethlib-commit>`.
 
 ## Building and testing
 
@@ -126,14 +126,14 @@ Security and Fiat-Shamir:
 - Every verifier message has at most `2^-125` round-by-round error after its grind (`SECURITY_BITS`). Outside the PCS's fixed grinds, an error of `N/|E|` grinds `ceil(log2 N) - 3` bits, none for `N <= 8` (`grinding_bits`).
 - The PCS folds with the affine combiner of [CWYZ26] (ePrint 2026/2863), Annex B.
 - `verifier::TAG` and every Fiat-Shamir label stay at `v1` until leanVM ships on Ethereum.
-- `ProverState::add_scalar` and `Transcript::next_scalar` bind into the transcript. Never re-observe data that rode the stream.
+- `ProverState::add_scalar` and `Transcript::next_scalar` bind into the transcript. Never re-observe data read from the proof.
 - Grinding takes the smallest valid nonce, in parallel too. Exception: the Keccak GKR's `s` in `K` takes the next valid nonce (`ProverState::grind_sample`).
 
 The Rust verifier:
 
 - `verify_execution` checks a proof. `replay_unchecked` walks the same code and checks nothing.
 - Every check sits behind `Transcript::checked`. Nothing else depends on the mode.
-- Reading the proof is not a check: a Merkle path's position and sizes, and the stream's length, are pinned in both modes.
+- Reading the proof is not a check: a proof that ends early or has bytes left over fails in both modes.
 - `aggregate` does not verify its children. It replays them (`AggregateError::InvalidChild` if it cannot), and the guest rejects the rest as `AggregateError::ProvingFailed`. Call `AggregateProof::verify` on an unchecked child first.
 
 The guest:
@@ -141,7 +141,7 @@ The guest:
 - Hints are untrusted: every hinted value must be pinned by a constraint.
 - It verifies proofs of itself: `unified_guest` compiles it to a fixed point on its own size.
 - The stacked-bytecode claim is not verified in-circuit. Each node batches its children's, and `AggregateProof::verify` discharges the root's.
-- It accepts a child exactly when the native verifier accepts a proof of it: every stack from `2^min_execution_stacked_log(kbc)` to `2^MAX_STACKED_LOG`, at every rate. It ignores what it does not read of the proof (the stream's tail, an unread Merkle phase), which the native verifier rejects. One opening arm per size, the rate dispatched inside, so a rate's shape goes in a helper specialized on it.
+- It accepts a child exactly when the native verifier accepts a proof of it: every stack from `2^min_execution_stacked_log(kbc)` to `2^MAX_STACKED_LOG`, at every rate. It ignores bytes of the proof it does not read, which the native verifier rejects. One opening arm per size, the rate dispatched inside, so a rate's shape goes in a helper specialized on it.
 - Every verifier rotates the opening's terminal point left by `INITIAL_FOLDING_FACTOR` before evaluating the basis (`whir::commit` documents the layout). Every other read of the point stays in round order.
 - A failed `assert` names the function and line. Equality checks can report a write-once conflict (`had 0:0` can mean a cell was read before it was written); exponent range checks can report an invalid pointer at `DEREF`.
 - Guests are single-file. The compiler skips `from snark_lib import *`.

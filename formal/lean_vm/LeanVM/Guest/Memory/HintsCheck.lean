@@ -185,5 +185,90 @@ noncomputable def calleesA (p : FnId → Bool) (as : List (List Stmt)) : Bool :=
     (fun f _ _ => p f) (fun _ f _ => p f) (fun _ fs _ _ => fs.all p) (fun _ => true)
     true (fun _ _ b bs => b && bs) true (fun _ _ b bs => b && bs) as
 
+/-! ## Kernel forms
+
+The check's kernel copy (`GuestHints/Check.lean`) reads these instead of `vEq`, `atomKeep`, `keepAfter`, `runAtoms` and
+`loadsSeq`, each equal to its readable form: `Nat.beq` for `==` on indices and `Bool.rec` for `if`, which the kernel
+otherwise reaches through the `Decidable` instances at every statement. -/
+
+/-- `vEq` on `Nat.beq` (`vEqK_eq`). -/
+def vEqK (a b : V) : Bool := Nat.beq a.idx b.idx && decide (a = b)
+
+/-- `atomKeep` by the recursors (`atomKeepK_eq`). -/
+noncomputable def atomKeepK (a : Atom) : Bool :=
+  Atom.rec (motive := fun _ => Bool) (fun _ _ => true) (fun _ _ _ => false) (fun _ _ _ => false) (fun _ _ => false)
+    (fun _ _ _ => true) (fun _ _ => false) (fun _ _ _ => false) (fun _ _ _ _ _ => false) (fun _ _ => false)
+    (fun _ _ _ _ => false) (fun _ _ => false)
+    (fun h => Hint.rec (motive := fun _ => Bool) (fun _ _ => false) (fun _ _ _ _ => false) (fun _ _ _ => false)
+      (fun _ _ _ _ _ _ _ => false) (fun _ _ _ _ _ => false) (fun _ _ => false) (fun _ _ _ _ => false)
+      (fun _ _ => false) (fun _ _ => true) (fun _ _ => true) h)
+    (fun _ _ => false) a
+
+/-- `keepAfter` by the recursors (`keepAfterK_eq`). -/
+noncomputable def keepAfterK (Γ : List Atom) (s : Stmt) : List Atom :=
+  Stmt.rec (motive_1 := fun _ => List Atom) (motive_2 := fun _ => Unit) (motive_3 := fun _ => Unit)
+    (fun a => Bool.rec Γ (a :: Γ) (atomKeepK a)) (fun _ _ _ _ _ => Γ) (fun _ _ _ => Γ) (fun _ _ _ => Γ)
+    (fun _ _ _ => Γ) (fun _ _ _ _ => Γ) (fun _ => Γ) () (fun _ _ _ _ => ()) () (fun _ _ _ _ => ()) s
+
+/-- `runAtoms` by the recursors (`runAtomsK_eq`). -/
+noncomputable def runAtomsK (ss : List Stmt) : List Atom :=
+  List.rec (motive := fun _ => List Atom) []
+    (fun s _ r => Stmt.rec (motive_1 := fun _ => List Atom) (motive_2 := fun _ => Unit) (motive_3 := fun _ => Unit)
+      (fun a => Bool.rec r (a :: r) (atomKeepK a)) (fun _ _ _ _ _ => []) (fun _ _ _ => []) (fun _ _ _ => r)
+      (fun _ _ _ => r) (fun _ _ _ _ => []) (fun _ => []) () (fun _ _ _ _ => ()) () (fun _ _ _ _ => ()) s) ss
+
+/-- `loadsSeq`'s step at atom `a`: `yes` at a load of `p·g^o`, `no` otherwise. -/
+noncomputable def loadAt (p : V) (o : ℕ) (yes no : Bool) (a : Atom) : Bool :=
+  Atom.rec (motive := fun _ => Bool) (fun _ _ => no) (fun _ _ _ => no) (fun _ _ _ => no) (fun _ _ => no)
+    (fun _ q o' => Bool.rec no yes (vEqK q p && Nat.beq o' o)) (fun _ _ => no) (fun _ _ _ => no)
+    (fun _ _ _ _ _ => no) (fun _ _ => no) (fun _ _ _ _ => no) (fun _ _ => no) (fun _ => no) (fun _ _ => no) a
+
+/-- `loadsSeq` by the recursors (`loadsSeqK_eq`). -/
+noncomputable def loadsSeqK (p : V) (o n : ℕ) (Q : List Atom) : Bool :=
+  List.rec (motive := fun _ => ℕ → ℕ → Bool) (fun _ n => Nat.beq n 0)
+    (fun a _ ih o n => Bool.rec (loadAt p o (ih (Nat.succ o) (Nat.pred n)) (ih o n) a) true (Nat.beq n 0)) Q o n
+
+theorem vEqK_eq : @vEqK = @vEq := by
+  funext a b; rfl
+
+theorem atomKeepK_eq : @atomKeepK = @atomKeep := by
+  funext a; cases a with
+  | hint h => cases h <;> rfl
+  | _ => rfl
+
+theorem keepAfterK_eq : @keepAfterK = @keepAfter := by
+  funext Γ s; cases s with
+  | atom a => simp only [keepAfterK, keepAfter, atomKeepK_eq]; cases atomKeep a <;> rfl
+  | _ => rfl
+
+theorem runAtomsK_eq : @runAtomsK = @runAtoms := by
+  funext ss
+  induction ss with
+  | nil => rfl
+  | cons s ss ih =>
+    cases s with
+    | atom a =>
+      show Bool.rec (runAtomsK ss) (a :: runAtomsK ss) (atomKeepK a) = runAtoms (.atom a :: ss)
+      simp only [runAtoms, ih, atomKeepK_eq]; cases atomKeep a <;> rfl
+    | call => exact ih
+    | callIf => exact ih
+    | _ => rfl
+
+theorem loadsSeqK_eq : @loadsSeqK = @loadsSeq := by
+  funext p o n Q
+  induction Q generalizing o n with
+  | nil => cases n <;> rfl
+  | cons a Q ih =>
+    cases n with
+    | zero => rfl
+    | succ n =>
+      show loadAt p o (loadsSeqK p (Nat.succ o) n Q) (loadsSeqK p o (n + 1) Q) a = _
+      rw [ih, ih]
+      cases a with
+      | load d q o' =>
+        simp only [loadAt, loadsSeq, vEqK_eq]
+        cases vEq q p && o' == o <;> simp_all
+      | _ => rfl
+
 end
 end LeanVM.Guest.Memory

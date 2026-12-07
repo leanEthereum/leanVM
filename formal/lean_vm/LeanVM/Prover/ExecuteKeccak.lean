@@ -2,6 +2,7 @@ module
 
 public import LeanVM.Prover.ExecuteOp
 import Mathlib.Data.List.Forall2
+import LeanVM.Semantics.KeccakCells
 
 /-!
 # The executor's `KECCAK` is a step

@@ -7,8 +7,9 @@
 
 module
 
-public import LeanVM.Arithmetization.Soundness.StateWalk
-public import LeanVM.Arithmetization.Completeness.Theorem
+import LeanVM.Arithmetization.Soundness.StateWalk
+import LeanVM.Arithmetization.Completeness.Theorem
+public import LeanVM.Arithmetization.Statement
 
 @[expose] public section
 

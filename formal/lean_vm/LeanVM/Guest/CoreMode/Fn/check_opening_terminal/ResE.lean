@@ -8,14 +8,14 @@
 
 module
 
-public import LeanVM.Guest.CoreMode.Fam.ResF
 public import LeanVM.Guest.EndExecCoreFn
-public import LeanVM.Guest.CoreMode.Fam.TermDefs
 public import LeanVM.Guest.B1.Terminal.HoldsOf
 public import LeanVM.Guest.CoreMode.Fn.check_opening_terminal.Data
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«check_opening_terminal»
+import LeanVM.Guest.Data.ValNames.check_opening_terminal
 public import LeanVM.Guest.Data.NameStrings
+import Clean.Circuit.Explicit
+import Mathlib.Data.List.GetD
 
 /-!
 # `check_opening_terminal`'s facts and families

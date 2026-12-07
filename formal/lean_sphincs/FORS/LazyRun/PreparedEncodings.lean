@@ -5,9 +5,35 @@ import all PolyFun.PFunctor.Handler.Instrumentation
 public import FORS.Scheme.RandomOracle
 public import Mathlib.Data.Set.Finite.List
 
--- FORS/GraphView/CountedGame.lean
-section
+/-!
+# Prepared encodings
 
+In parts:
+
+* Counted game
+* The crate's algorithms against FORS's, on a fixed answer function
+* Internalize
+* Eager oracle
+* Memo
+* Prepared sample
+* Internalize game
+* Cost program
+* Until seed
+* Seed free game
+* Win value
+* Seed elimination
+* The crate's algorithms make short queries only
+* Until hidden
+* Hidden oracle
+* Resample
+* Outside table
+* Short queries
+* Rich program
+* Run support
+* Prepared encodings
+-/
+
+/-! ## Counted game -/
 @[expose] public section
 
 section
@@ -35,9 +61,9 @@ theorem fixedWorldCost_lift_hash (f : QueryImpl HashSpec Id)
   apply WriterT.ext
   have hcount : (simulateQ (fixedWorldCost f)
       (liftM computation : OracleComp OracleWorld α)).run =
-      simulateQ (fixedHashWorld f) (QueryCap.counted SourceHash
+      simulateQ (fixedHashWorld f) (Common.QueryCount.counted SourceHash
         (liftM computation : OracleComp OracleWorld α)) := by
-    rw [QueryCap.simulate_withCost]
+    rw [Common.QueryCount.simulate_withCost]
     congr 2
     funext input
     cases input <;> simp only [fixedWorldCost, QueryImpl.withAddCost_apply] <;> rfl
@@ -128,15 +154,10 @@ end FORS.Security.GraphView
 end
 end
 
-end
-
--- FORS/CrateStatic.lean
-section
-
 @[expose] public section
 
 /-!
-# The crate's algorithms against FORS's, on a fixed answer function
+## The crate's algorithms against FORS's, on a fixed answer function
 
 On every answer function `f`, the crate's key generation and signer (`Crate.keygen`,
 `Crate.sign`, `RandomOracle.lean`) give the public key and the signatures of FORS's
@@ -297,7 +318,6 @@ theorem eval_forsTreeOpen (key : ExpandedKey) (index : Index) (κ : FTree) (leaf
       (rootValue f key.publicSeed index key.secretSeed κ,
         evalWithAnswerFn f (Seeded.treeOpen key.publicSeed index κ leaf key.secretSeed :
           OracleComp HashSpec TreeOpening)) := by
-  have ha := forsHeight_pos
   have hlevels : ∀ z ≤ forsHeight, ∀ j < 2 ^ (forsHeight - z),
       levelNode (evalWithAnswerFn f (merkleLevels (forsNodeHash key.publicSeed index κ)
         ((List.range (2 ^ forsHeight)).map fun s => evalWithAnswerFn f
@@ -557,11 +577,7 @@ theorem eval_sign (seed : MasterSeed) (message : Message) :
 end FORS.Crate
 end
 
-end
-
--- FORS/Reduction/Internalize.lean
-section
-
+/-! ## Internalize -/
 @[expose] public section
 
 /-! Long adversarial hash inputs are simulated privately by the adversary. No honest party or
@@ -640,7 +656,7 @@ theorem OnlyW.liftProb {α : Type} (oa : ProbComp α) :
 /-- Separate counts of short and long hash calls. -/
 noncomputable def count2 {α : Type} (oa : OracleComp OracleWorld α) :
     OracleComp OracleWorld ((α × Nat) × Nat) :=
-  QueryCap.counted ShortQuery (QueryCap.counted LongQuery oa)
+  Common.QueryCount.counted ShortQuery (Common.QueryCount.counted LongQuery oa)
 
 theorem count2_pure {α : Type} (value : α) :
     count2 (pure value : OracleComp OracleWorld α) = pure ((value, 0), 0) := rfl
@@ -652,7 +668,7 @@ theorem count2_query_bind {α : Type} (input : OracleWorld.Domain)
       let result ← count2 (next answer)
       pure ((result.1.1, (if LongQuery input then 1 else 0) + result.1.2),
         (if ShortQuery input then 1 else 0) + result.2)) := by
-  simp only [count2, QueryCap.counted_bind, QueryCap.counted_pure, bind_assoc,
+  simp only [count2, Common.QueryCount.counted_bind, Common.QueryCount.counted_pure, bind_assoc,
     pure_bind, Nat.add_zero]
   rfl
 
@@ -738,14 +754,14 @@ theorem run_count2_short {α : Type} (oa : OracleComp OracleWorld α) (h : OnlyW
 
 noncomputable def countShort {α : Type} (oa : OracleComp OracleWorld α) :
     OracleComp OracleWorld (α × Nat) :=
-  QueryCap.counted ShortQuery oa
+  Common.QueryCount.counted ShortQuery oa
 
 theorem countShort_eq_count2 {α : Type} (oa : OracleComp OracleWorld α) :
     countShort oa = (fun result => (result.1.1, result.2)) <$> count2 oa := by
   induction oa using OracleComp.inductionOn with
   | pure value => rfl
   | query_bind input next ih =>
-      rw [countShort, QueryCap.counted_query_bind, count2_query_bind]
+      rw [countShort, Common.QueryCount.counted_query_bind, count2_query_bind]
       simp only [map_bind, map_pure]
       refine bind_congr (fun answer => ?_)
       have hih := ih answer
@@ -765,7 +781,7 @@ theorem leftRun_bind {α β : Type} (oa : OracleComp OracleWorld α) (next : α 
     leftRun (oa >>= next) cache = leftRun oa cache >>= fun first =>
       (fun second => ((second.1.1, first.1.2 + second.1.2), second.2)) <$>
         leftRun (next first.1.1) first.2 := by
-  simp only [leftRun, countShort, QueryCap.counted_bind, simulateQ_bind,
+  simp only [leftRun, countShort, Common.QueryCount.counted_bind, simulateQ_bind,
     StateT.run_bind, bind_pure_comp, simulateQ_map, StateT.run_map]
 
 theorem rightRun_bind {α β : Type} (oa : OracleComp OracleWorld α) (next : α → OracleComp OracleWorld β)
@@ -773,20 +789,20 @@ theorem rightRun_bind {α β : Type} (oa : OracleComp OracleWorld α) (next : α
     rightRun (oa >>= next) cache = rightRun oa cache >>= fun first =>
       (fun second => ((second.1.1, first.1.2 + second.1.2), second.2)) <$>
         rightRun (next first.1.1) first.2 := by
-  simp only [rightRun, countHashQueries, QueryCap.counted_bind, simulateQ_bind,
+  simp only [rightRun, countHashQueries, Common.QueryCount.counted_bind, simulateQ_bind,
     StateT.run_bind, bind_pure_comp, simulateQ_map, StateT.run_map]
 
 theorem leftRun_map {α β : Type} (f : α → β) (oa : OracleComp OracleWorld α)
     (cache : QueryCache HashSpec) :
     leftRun (f <$> oa) cache = (fun result => ((f result.1.1, result.1.2), result.2)) <$>
       leftRun oa cache := by
-  simp only [leftRun, countShort, QueryCap.counted_map, simulateQ_map, StateT.run_map]
+  simp only [leftRun, countShort, Common.QueryCount.counted_map, simulateQ_map, StateT.run_map]
 
 theorem rightRun_map {α β : Type} (f : α → β) (oa : OracleComp OracleWorld α)
     (cache : QueryCache HashSpec) :
     rightRun (f <$> oa) cache = (fun result => ((f result.1.1, result.1.2), result.2)) <$>
       rightRun oa cache := by
-  simp only [rightRun, countHashQueries, QueryCap.counted_map, simulateQ_map,
+  simp only [rightRun, countHashQueries, Common.QueryCount.counted_map, simulateQ_map,
     StateT.run_map]
 
 theorem leftRun_short {α : Type} (oa : OracleComp OracleWorld α) (h : OnlyW oa)
@@ -908,7 +924,7 @@ theorem rightRun_liftProb {α : Type} (p : ProbComp α) (cache : QueryCache Hash
 theorem leftRun_longQuery {input : HashInput} (h : ¬IsShort input) (cache : QueryCache HashSpec) :
     leftRun (liftM (OracleWorld.query (.inr input))) cache =
       (fun result => ((result.1, 0), result.2)) <$> (randomOracle (spec := HashSpec) input).run cache := by
-  rw [leftRun, countShort, QueryCap.counted_query, simulateQ_map, simulateQ_spec_query,
+  rw [leftRun, countShort, Common.QueryCount.counted_query, simulateQ_map, simulateQ_spec_query,
     StateT.run_map]
   simp only [ShortQuery, h, ↓reduceIte]
   rfl
@@ -1007,11 +1023,7 @@ theorem OnlyAdv.internal {β : Type} (M : OracleComp AdvSpec β) (cache : QueryC
 end FORS.Security.Internalize
 end
 
-end
-
--- FORS/Reduction/EagerOracle.lean
-section
-
+/-! ## Eager oracle -/
 @[expose] public section
 
 /-! A computation whose hash queries are all short sees the lazy random oracle exactly as a
@@ -1146,11 +1158,7 @@ theorem evalDist_romImpl_eq_table {α : Type} (oa : OracleComp OracleWorld α) (
 end FORS.Security.Eager
 end
 
-end
-
--- FORS/Reduction/Memo.lean
-section
-
+/-! ## Memo -/
 @[expose] public section
 
 section
@@ -1299,7 +1307,7 @@ theorem noRepeat_memo {α : Type} :
       (∀ m, m ∈ S ↔ (record m).isSome) → NoRepeat ((simulateQ memoImpl M).run record) S := by
   intro M
   induction M using OracleComp.inductionOn with
-  | pure a => intro record S _; exact trivial
+  | pure _ => intro record S _; exact trivial
   | query_bind t next ih =>
       intro record S hinv
       simp only [simulateQ_bind, simulateQ_spec_query, StateT.run_bind]
@@ -1434,11 +1442,7 @@ end FORS.Security.Memo
 end
 end
 
-end
-
--- FORS/Reduction/PreparedSample.lean
-section
-
+/-! ## Prepared sample -/
 @[expose] public section
 
 /-! One sample of the short-query experiment: independent seed material, canonical graph labels
@@ -1458,17 +1462,17 @@ attribute [local instance] Classical.propDecidable
 
 theorem OnlyW.counted {α : Type} (selected : OracleWorld.Domain → Prop) [DecidablePred selected]
     (oa : OracleComp OracleWorld α) (h : OnlyW oa) :
-    OnlyW (QueryCap.counted selected oa) := by
+    OnlyW (Common.QueryCount.counted selected oa) := by
   induction oa using OracleComp.inductionOn with
   | pure value => exact OnlyW.pure' _
   | query_bind input next ih =>
       rw [OnlyW, isQueryBoundP_query_bind_iff] at h
-      rw [QueryCap.counted_query_bind, OnlyW, isQueryBoundP_query_bind_iff]
+      rw [Common.QueryCount.counted_query_bind, OnlyW, isQueryBoundP_query_bind_iff]
       refine ⟨h.1, fun answer => ?_⟩
       have hnext : OnlyW (next answer) := by
         have := h.2 answer
         split at this <;> simpa [OnlyW] using this
-      have hbind : OnlyW (QueryCap.counted selected (next answer) >>= fun result =>
+      have hbind : OnlyW (Common.QueryCount.counted selected (next answer) >>= fun result =>
           (pure (result.1, (if selected input then 1 else 0) + result.2) :
             OracleComp OracleWorld (α × Nat))) :=
         OnlyW.bind (ih answer hnext) (fun _ => OnlyW.pure' _)
@@ -1615,7 +1619,7 @@ theorem fixedHashWorld_countHashQueries (f : QueryImpl HashSpec Id) {α : Type}
     (oa : OracleComp OracleWorld α) :
     simulateQ (Prefix.fixedHashWorld f) (countHashQueries oa) =
       (simulateQ (Prefix.fixedWorldCost f) oa).run := by
-  rw [countHashQueries, QueryCap.simulate_withCost]
+  rw [countHashQueries, Common.QueryCount.simulate_withCost]
   congr 2
   funext input
   cases input <;> simp only [Prefix.fixedWorldCost, QueryImpl.withAddCost_apply] <;> rfl
@@ -1623,11 +1627,7 @@ theorem fixedHashWorld_countHashQueries (f : QueryImpl HashSpec Id) {α : Type}
 end FORS.Security.Assembly
 end
 
-end
-
--- FORS/Reduction/InternalizeGame.lean
-section
-
+/-! ## Internalize game -/
 @[expose] public section
 
 /-! Internalizing long adversarial hash inputs for the deterministic-randomizer game, and the
@@ -1750,7 +1750,7 @@ theorem BlockD.pure' (sk : FORS.Seeded.SecretKey) {β : Type} (value : β) :
     BlockD sk (pure value : OracleComp AdvSpec β) := by
   intro short long
   simp only [leftProgD, rightProgD, simulateQ_pure, StateT.run_pure, WriterT.run_pure, leftRun,
-    rightRun, countShort, countHashQueries, QueryCap.counted_pure,
+    rightRun, countShort, countHashQueries, Common.QueryCount.counted_pure,
     StateT.run_pure, map_pure]
   rfl
 
@@ -1835,8 +1835,8 @@ theorem BlockD.long (sk : FORS.Seeded.SecretKey) {input : HashInput} (h : ¬IsSh
         simp only [StateT.run, privateRead, hc]
       rw [hread]
       simp only [leftRun, countShort, rightRun, countHashQueries, simulateQ_pure, WriterT.run_pure,
-        QueryCap.counted_pure, StateT.run_pure, map_pure]
-      rw [QueryCap.counted_query, simulateQ_map, simulateQ_spec_query, StateT.run_map]
+        Common.QueryCount.counted_pure, StateT.run_pure, map_pure]
+      rw [Common.QueryCount.counted_query, simulateQ_map, simulateQ_spec_query, StateT.run_map]
       change _ <$> (_ <$> (_ <$> (randomOracle (spec := HashSpec) input).run (merge short long))) =ᵈ _
       rw [QueryImpl.withCaching_run_some _ (hlookup.trans hc)]
       simp [leftView, rightView, ShortQuery, h]
@@ -2004,11 +2004,7 @@ theorem OnlyW.gameImplDet (sk : FORS.Seeded.SecretKey) {β : Type} (M : OracleCo
 end FORS.Security.Det
 end
 
-end
-
--- FORS/Reduction/CostProgram.lean
-section
-
+/-! ## Cost program -/
 @[expose] public section
 
 /-! The graph-view cost program of the deterministic-randomizer game. The randomizer base
@@ -2037,8 +2033,6 @@ def joinHalves (low high : Digest) : HashOutput :=
 
 theorem joinHalves_toNat (low high : Digest) :
     (joinHalves low high).toNat = high.toNat * 2 ^ 128 + low.toNat := by
-  have hl : low.toNat < 2 ^ 128 := low.isLt
-  have hh : high.toNat < 2 ^ 128 := high.isLt
   rw [joinHalves, BitVec.toNat_ofNat]
   exact Nat.mod_eq_of_lt (by simp only [hashOutputBits, digestBits]; omega)
 
@@ -2117,11 +2111,7 @@ theorem eval_signAttempt (f : QueryImpl HashSpec Id) (sk : Seeded.SecretKey) (me
 end FORS.Security.Det
 end
 
-end
-
--- FORS/Reduction/UntilSeed.lean
-section
-
+/-! ## Until seed -/
 @[expose] public section
 
 /-! Probabilistic semantics of the graph-view game with an explicit cost trace, and the exact
@@ -2148,7 +2138,10 @@ noncomputable def fixedCostP (f : HashInput → HashOutput) (table : HiddenGraph
   | .inr (.inl _) => pure ()
   | .inr (.inr honest) => pure (f (HonestInputs.toInput honest))
 
-noncomputable def costRun {α : Type} (f : HashInput → HashOutput) (table : HiddenGraph.Table)
+/-- The run of a cost computation under a fixed function and table. Irreducible: it is read
+through its equations, and an elaborator that puts a hypothesis on its support in weak head
+normal form would otherwise run the computation. -/
+@[irreducible] noncomputable def costRun {α : Type} (f : HashInput → HashOutput) (table : HiddenGraph.Table)
     (computation : OracleComp CostSpec α) : ProbComp (α × List (Entry HashInput)) :=
   simulateQ (fixedCostP f table) (trace computation)
 
@@ -2189,11 +2182,7 @@ theorem cap_query_bind' {α : Type} (input : CostSpec.Domain)
 end FORS.Security.Stop
 end
 
-end
-
--- FORS/Reduction/SeedFreeGame.lean
-section
-
+/-! ## Seed free game -/
 @[expose] public section
 
 /-! The seed-free, budget-capped graph-view game: the canonical graph cache and answer function of
@@ -2289,11 +2278,7 @@ theorem probEvent_bind_mono {α β : Type} (p : ProbComp α) (k₁ k₂ : α →
 end FORS.Security.Reduce
 end
 
-end
-
--- FORS/Reduction/WinValue.lean
-section
-
+/-! ## Win value -/
 @[expose] public section
 
 /-! The budgeted win value of a graph-view cost program on a fixed answer function, and the
@@ -2365,11 +2350,7 @@ open Memo in
 end FORS.Security.DetValue
 end
 
-end
-
--- FORS/Reduction/SeedElimination.lean
-section
-
+/-! ## Seed elimination -/
 @[expose] public section
 
 /-! **Seed elimination for the deterministic-randomizer game.** The SUF-CMA advantage against
@@ -2576,7 +2557,7 @@ theorem evalDist_table_split {β : Type} (prf : HashOutput) (parameter : PublicP
       ($ᵗ (Eager.Table × RTable) : ProbComp (Eager.Table × RTable)) :=
     SampleableType.map_uniformSample_evalDistEq_of_bijective
       (swapPair_involutive prf parameter).bijective
-  have hpair := evalDist_independent_uniform_pair (α := Eager.Table) (β := RTable)
+  have hpair := Common.evalDist_independent_uniform_pair (α := Eager.Table) (β := RTable)
   refine (hfst.bind_left F).symm.trans ?_
   rw [bind_map_left]
   refine (hswap.bind_left (fun pair => F pair.1)).symm.trans ?_
@@ -2607,7 +2588,7 @@ theorem evalDist_rtable_split {β : Type} (F : RTable → ProbComp β) :
   have hjoin : ((fun pair : LTable × LTable => joinTable pair.1 pair.2) <$>
       ($ᵗ (LTable × LTable) : ProbComp (LTable × LTable))) =ᵈ ($ᵗ RTable : ProbComp RTable) :=
     SampleableType.map_uniformSample_evalDistEq_of_bijective joinTable_bijective
-  have hpair := evalDist_independent_uniform_pair (α := LTable) (β := LTable)
+  have hpair := Common.evalDist_independent_uniform_pair (α := LTable) (β := LTable)
   refine (hjoin.bind_left F).symm.trans ?_
   rw [bind_map_left]
   refine (hpair.bind_left (fun pair => F (joinTable pair.1 pair.2))).symm.trans ?_
@@ -2662,15 +2643,10 @@ attribute [local irreducible] experiment sampleMasterSeed
 end FORS.Security.Det
 end
 
-end
-
--- FORS/CrateShort.lean
-section
-
 @[expose] public section
 
 /-!
-# The crate's algorithms make short queries only
+## The crate's algorithms make short queries only
 
 Every hash input of the crate's key generation and signer (`RandomOracle.lean`) has at most
 `Short.bound = 2084` bytes, as FORS's own (`Short.Seeded.Only.keygen`, `Det.Only.seededSign`).
@@ -2783,11 +2759,7 @@ theorem Only.sign (seed : MasterSeed) (message : Message) :
 end FORS.Crate
 end
 
-end
-
--- FORS/LazyRun/UntilHidden.lean
-section
-
+/-! ## Until hidden -/
 @[expose] public section
 
 /-! The fixed-function cost run of a hidden-row oracle agrees with the existing stopped
@@ -2862,11 +2834,7 @@ theorem erase_trace_query_bind {α : Type} (input : CostSpec.Domain)
 end FORS.Security.HiddenBridge
 end
 
-end
-
--- FORS/LazyRun/HiddenOracle.lean
-section
-
+/-! ## Hidden oracle -/
 @[expose] public section
 
 /-! The seed-free graph oracle is the candidate hidden-row oracle: canonical WOTS chain rows and
@@ -3334,11 +3302,7 @@ end Split
 end FORS.Security.HiddenBridge
 end
 
-end
-
--- FORS/LazyRun/Resample.lean
-section
-
+/-! ## Resample -/
 @[expose] public section
 
 /-! Resampling the hidden coordinates: the seed-free experiment is an average, over every
@@ -3401,16 +3365,9 @@ noncomputable local instance highsSampleable : SampleableType CoordinateHighs :=
 noncomputable local instance remainingSampleable : SampleableType RemainingOutputs :=
   SampleableType.ofFintype _
 
-omit [Params] in
-private theorem uniformSample_evalDistEq_pmf (T : Type) [Fintype T] [Nonempty T] [SampleableType T] :
-    ($ᵗ T : ProbComp T) =ᵈ Cslib.Probability.PMF.uniformOfFintype T := by
-  refine evalDistEq_iff_forall_prEvent_eq_output.mpr fun x => ?_
-  rw [SampleableType.prEvent_uniformSample_eq_singleton, PMF.probOutput_eq_apply,
-    Cslib.Probability.PMF.uniformOfFintype_apply]
-
 theorem evalDist_mix (parameter : PublicParameter) :
     (($ᵗ HiddenGraph.Table) >>= fun fixed => mix parameter fixed <$> ($ᵗ HiddenGraph.Table)) =ᵈ ($ᵗ HiddenGraph.Table : ProbComp HiddenGraph.Table) := by
-  have hu := uniformSample_evalDistEq_pmf HiddenGraph.Table
+  have hu := HiddenGraph.uniformSample_evalDistEq_pmf HiddenGraph.Table
   refine (hu.bind fun fixed => hu.map (mix parameter fixed)).trans ?_
   rw [show ((Cslib.Probability.PMF.uniformOfFintype HiddenGraph.Table) >>= fun fixed =>
       mix parameter fixed <$> Cslib.Probability.PMF.uniformOfFintype HiddenGraph.Table) =
@@ -3451,11 +3408,7 @@ noncomputable def sampleModel (parameterOutput : HashOutput) (highs : Coordinate
 end FORS.Security.HiddenBridge
 end
 
-end
-
--- FORS/LazyRun/OutsideTable.lean
-section
-
+/-! ## Outside table -/
 @[expose] public section
 
 /-! Inside the stopped hidden-row execution, a uniformly sampled outside table over the short
@@ -3616,6 +3569,7 @@ theorem evalDist_stopped_lazy {α : Type}
         HiddenRows.stopped model table (extend cache outside) computation known) =ᵈ (Option.map Prod.fst <$> HiddenOutside.stopped model table computation known cache) := by
   induction computation using OracleComp.inductionOn generalizing known cache with
   | pure value =>
+      rw [HiddenOutside.stopped_pure]
       change ($ᵗ Eager.Table) >>= (fun _ => (pure (some value) : ProbComp _)) =ᵈ
         Option.map Prod.fst <$> (pure (some (value, cache)) : ProbComp _)
       rw [map_pure]
@@ -3663,11 +3617,7 @@ end Lazy
 end FORS.Security.HiddenBridge
 end
 
-end
-
--- FORS/LazyRun/ShortQueries.lean
-section
-
+/-! ## Short queries -/
 @[expose] public section
 
 section
@@ -3962,11 +3912,7 @@ end FORS.Security.HiddenBridge
 end
 end
 
-end
-
--- FORS/LazyRun/RichProgram.lean
-section
-
+/-! ## Rich program -/
 @[expose] public section
 
 /-! A richer graph-view program returning the forgery, the signing log, the verifier's
@@ -4066,7 +4012,7 @@ theorem outside_stopped_map {A α β : Type}
       Option.map (fun result => (g result.1, result.2)) <$>
         HiddenOutside.stopped model table computation known cache := by
   induction computation using OracleComp.inductionOn generalizing known cache with
-  | pure value => rfl
+  | pure value => rw [map_pure, HiddenOutside.stopped_pure, HiddenOutside.stopped_pure, map_pure]; rfl
   | query_bind input next ih =>
       rw [map_bind]
       rcases input with draw | (bytes | coordinate)
@@ -4138,11 +4084,7 @@ noncomputable def sampleData (parameterOutput : HashOutput) (fixed : HiddenGraph
 end FORS.Security.HiddenBridge
 end
 
-end
-
--- FORS/LazyRun/RunSupport.lean
-section
-
+/-! ## Run support -/
 @[expose] public section
 
 /-! Every non-stopped lazy run is a run of one fixed answer function read off its final
@@ -4257,7 +4199,8 @@ theorem mem_support_option_map {α β : Type} (g : α → β) (program : ProbCom
 
 /-- **Lazy stopped support.** -/
 theorem lazy_support {β : Type} (computation : OracleComp CostSpec β) :
-    ∀ (known : HiddenReveal.Knowledge HiddenGraph.Coordinate) (cache cacheF : QueryCache HashSpec)
+    ∀ (known : HiddenReveal.Knowledge HiddenGraph.Coordinate) (cache : QueryCache HashSpec)
+      (cacheF : HiddenOutside.Cache HashInput HashOutput)
       (value : β × List HiddenGraph.Coordinate) (entries : List (Entry HashInput)),
       some ((value, entries), cacheF) ∈ support
         (HiddenOutside.stopped model table (erase (trace (withReveals computation))) known cache) →
@@ -4267,8 +4210,8 @@ theorem lazy_support {β : Type} (computation : OracleComp CostSpec β) :
   induction computation using OracleComp.inductionOn with
   | pure result =>
       intro known cache cacheF value entries h
-      change some ((value, entries), cacheF) ∈ support
-        (pure (some (((result, []), []), cache)) : ProbComp _) at h
+      rw [show erase (trace (withReveals (pure result : OracleComp CostSpec β))) = pure ((result, []), [])
+        from rfl, HiddenOutside.stopped_pure] at h
       rw [support_pure, Set.mem_singleton_iff, Option.some.injEq, Prod.mk.injEq, Prod.mk.injEq] at h
       obtain ⟨⟨rfl, rfl⟩, rfl⟩ := h
       refine ⟨fun _ _ hc => hc, ?_, fun _ hmem => by simp at hmem⟩
@@ -4435,7 +4378,8 @@ def CachedQueries (cacheF : QueryCache HashSpec) (entries : List (Entry HashInpu
       cacheF bytes ≠ none
 
 theorem lazy_cached {β : Type} (computation : OracleComp CostSpec β) :
-    ∀ (known : HiddenReveal.Knowledge HiddenGraph.Coordinate) (cache cacheF : QueryCache HashSpec)
+    ∀ (known : HiddenReveal.Knowledge HiddenGraph.Coordinate) (cache : QueryCache HashSpec)
+      (cacheF : HiddenOutside.Cache HashInput HashOutput)
       (value : β × List HiddenGraph.Coordinate) (entries : List (Entry HashInput)),
       some ((value, entries), cacheF) ∈ support
         (HiddenOutside.stopped model table (erase (trace (withReveals computation))) known cache) →
@@ -4444,8 +4388,8 @@ theorem lazy_cached {β : Type} (computation : OracleComp CostSpec β) :
   induction computation using OracleComp.inductionOn with
   | pure result =>
       intro known cache cacheF value entries h
-      change some ((value, entries), cacheF) ∈ support
-        (pure (some (((result, []), []), cache)) : ProbComp _) at h
+      rw [show erase (trace (withReveals (pure result : OracleComp CostSpec β))) = pure ((result, []), [])
+        from rfl, HiddenOutside.stopped_pure] at h
       rw [support_pure, Set.mem_singleton_iff, Option.some.injEq, Prod.mk.injEq, Prod.mk.injEq] at h
       obtain ⟨⟨rfl, rfl⟩, rfl⟩ := h
       exact ⟨fun _ _ hc => hc, fun _ hmem => by simp at hmem⟩
@@ -4539,16 +4483,40 @@ theorem lazy_cached {β : Type} (computation : OracleComp CostSpec β) :
         exact hcached bytes hmem
       · exact Empty.elim honest
 
+/-- `lazy_support` for the rich program, its run stated of `richProgram` as the stopped run is. -/
+theorem lazy_support_rich (adversary : Adversary) (q : Nat) (parameter : PublicParameter)
+    (data : PublicData) (known : HiddenReveal.Knowledge HiddenGraph.Coordinate)
+    (cache : QueryCache HashSpec)
+    (cacheF : HiddenOutside.Cache HashInput HashOutput) (value : Option Outcome × List HiddenGraph.Coordinate)
+    (entries : List (Entry HashInput))
+    (h : some ((value, entries), cacheF) ∈ support (HiddenOutside.stopped model table
+      (erase (trace (richProgram adversary q parameter data))) known cache)) :
+    (∀ input answer, cache input = some answer → cacheF input = some answer) ∧
+      (value, entries) ∈ support (costRun (finalFn model table cacheF) table
+        (richProgram adversary q parameter data)) ∧
+      NoHiddenGuess model table known value.2 entries := by
+  unfold richProgram at h ⊢
+  exact lazy_support model table _ known cache cacheF value entries h
+
+/-- `lazy_cached` for the rich program. -/
+theorem lazy_cached_rich (adversary : Adversary) (q : Nat) (parameter : PublicParameter)
+    (data : PublicData) (known : HiddenReveal.Knowledge HiddenGraph.Coordinate)
+    (cache : QueryCache HashSpec)
+    (cacheF : HiddenOutside.Cache HashInput HashOutput) (value : Option Outcome × List HiddenGraph.Coordinate)
+    (entries : List (Entry HashInput))
+    (h : some ((value, entries), cacheF) ∈ support (HiddenOutside.stopped model table
+      (erase (trace (richProgram adversary q parameter data))) known cache)) :
+    (∀ input answer, cache input = some answer → cacheF input = some answer) ∧
+      CachedQueries model table cacheF entries := by
+  unfold richProgram at h
+  exact lazy_cached model table _ known cache cacheF value entries h
+
 end Support
 
 end FORS.Security.HiddenBridge
 end
 
-end
-
--- FORS/LazyRun/PreparedEncodings.lean
-section
-
+/-! ## Prepared encodings -/
 @[expose] public section
 
 /-! Every canonical WOTS encoding-search input of the candidate key is answered from an
@@ -4660,6 +4628,4 @@ noncomputable def preparation (parameterOutput : HashOutput) (fixed : HiddenGrap
 end Game
 
 end FORS.Security.HiddenBridge
-end
-
 end

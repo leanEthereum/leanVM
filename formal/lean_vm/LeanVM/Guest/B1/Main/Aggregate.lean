@@ -9,15 +9,16 @@ module
 
 public import LeanVM.Guest.B1.Main.AggBody
 public import LeanVM.Guest.Batch.Def
-public import LeanVM.Guest.B1.Sumcheck.Batch
-public import LeanVM.Guest.B1.Bits.Grind
-public import LeanVM.Guest.B1.Common.MemSize
+import LeanVM.Guest.B1.Sumcheck.Batch
+import LeanVM.Guest.B1.Bits.Grind
+import LeanVM.Guest.B1.Common.MemSize
 public import LeanVM.Guest.Data.NameStrings
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«aggregate_claims»
+import LeanVM.Guest.Data.ValNames.aggregate_claims
+public import LeanVM.Guest.B1.Main.Interface
 
 /-!
-# `aggregate_claims` (TRIAGE G #97)
+# `aggregate_claims`
 
 `aggregate_claims_val`: at a valuation of its body, `aggregate_claims` writes the batching of the
 children whose words the memory holds (`MeaningAggregateClaimsW`), from `batch_sumcheck__L23`'s meaning

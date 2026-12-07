@@ -7,8 +7,12 @@
 
 module
 
-public import LeanVM.Guest.B1.KeccakGkr.Algebra
+import LeanVM.Guest.B1.KeccakGkr.Algebra
 import LeanVM.ToMathlib.Finset
+public import LeanVM.Guest.B1.KeccakGkr.InterfaceP
+public import LeanVM.Protocol.Keccak.Multilinear
+public import LeanVM.Protocol.Keccak.Linear
+import Mathlib.Data.List.GetD
 
 /-!
 # `keccak_form` as math

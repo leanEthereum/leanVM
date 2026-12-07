@@ -1,8 +1,8 @@
 module
 
-public import LeanVM.Ram.Price.Decoder.Lanes
 public import LeanVM.Ram.Price.Decoder.PreShape
-public import LeanVM.Guest.DecodeR.Decode
+import Clean.Circuit.Basic
+import Std.Tactic.BVDecide.Normalize.Prop
 
 /-!
 # The fast decoder's prices: the precondition's lists
@@ -15,7 +15,7 @@ bounds at most `34`. The compiled test is bounded in `LinkPre.lean`.
 
 namespace LeanVM.Guest.DecodeR
 
-open LeanVM.Ram LeanVM.Parameters LeanVM.Guest.Fast LeanVM.Guest.DecoderTables
+open LeanVM.Parameters LeanVM.Guest.Fast LeanVM.Guest.DecoderTables
 
 @[expose] public section
 

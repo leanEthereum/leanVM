@@ -7,8 +7,7 @@
 
 module
 
-public import LeanVM.Guest.B1.Tables.FlatAt
-public import LeanVM.Guest.Memory.UniformF
+public import LeanVM.Guest.Memory.Uniform
 
 /-!
 # Callees reading earlier callees' buffers
@@ -29,7 +28,7 @@ pointers before it).
 
 namespace LeanVM.Guest.B1
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Memory
 open LeanVM.Guest.B1.Main (Layout MemL RegionL)
 
 @[expose] public section

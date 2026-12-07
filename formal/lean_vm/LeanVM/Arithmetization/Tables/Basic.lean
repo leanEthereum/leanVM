@@ -7,7 +7,11 @@
 
 module
 
-public import LeanVM.Arithmetization.Channels
+public import Statement.Field
+public import Clean.Circuit.Expression
+import Clean.Circuit.Basic
+import Std.Tactic.BVDecide.Normalize.Prop
+public import Statement.LeanIsa
 
 @[expose] public section
 
@@ -26,7 +30,8 @@ word of the image back as a row's limbs (`MemoryImage.limbsAt`) is
   boundary blocks (`LeanVM.Arithmetization.Boundary`).
 * `guard_bind_eq_some_iff` and `guard_eq_some` are the `Option` facts the `*_spec_iff`
   characterisations and the row builders need: `execute` checks each relation with `guard`,
-  and `guard p >>= f = some b` says `p` and `f () = some b`.
+  and `guard p >>= f = some b` says `p` and `f () = some b`; `binOp_eq_some_iff` is the step of
+  the two instructions that check `v_C = op v_A v_B`.
 -/
 
 namespace LeanVM.Arithmetization
@@ -44,6 +49,26 @@ theorem guard_bind_eq_some_iff {α : Type} (p : Prop) [Decidable p] (f : Unit �
   split_ifs with h
   · simp [h]
   · simp [h]
+
+/-- An instruction that reads the words at `fp·o_A`, `fp·o_B`, `fp·o_C` and checks
+`v_C = op v_A v_B` (`XOR`, `MUL_NATIVE`) falls through exactly when the word at `fp·o_C` is `op` of
+the other two. -/
+theorem binOp_eq_some_iff {read : K → Option E} {r : Registers K} {oA oB oC : K} {a b : E}
+    (op : E → E → E) (hA : read (r.fp * oA) = some a) (hB : read (r.fp * oB) = some b)
+    (next : Registers K) :
+    (do
+      let vA ← read (r.fp * oA)
+      let vB ← read (r.fp * oB)
+      let vC ← read (r.fp * oC)
+      guard (vC = op vA vB)
+      pure r.next : Option (Registers K)) = some next ↔
+      read (r.fp * oC) = some (op a b) ∧ next = r.next := by
+  simp only [hA, hB, Option.bind_eq_bind, Option.bind_some]
+  cases hc : read (r.fp * oC) with
+  | none => simp
+  | some c =>
+    rw [Option.bind_some, guard_bind_eq_some_iff, Option.pure_def, Option.some.injEq,
+      Option.some.injEq, eq_comm (a := r.next)]
 
 /-- A guard that succeeds holds. -/
 theorem guard_eq_some {p : Prop} [Decidable p] {u : Unit} (h : (guard p : Option Unit) = some u) :

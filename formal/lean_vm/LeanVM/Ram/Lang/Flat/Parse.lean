@@ -209,6 +209,15 @@ instance : Parse UInt64 where
   parse_encode := ofAt fun x _ _ h ↦ by
     simp [parseUInt64, nat_at (n := x.toNat) h, CostMachine.encode]
 
+/-- A byte: its number, modulo `2^8`. -/
+def parseUInt8 (a : Array ℕ) (i : ℕ) : Option (UInt8 × ℕ) :=
+  bindP (nat a i) fun n j ↦ some (UInt8.ofNat n, j)
+
+instance : Parse UInt8 where
+  parse := parseUInt8
+  parse_encode := ofAt fun x _ _ h ↦ by
+    simp [parseUInt8, nat_at (n := x.toNat) h, CostMachine.encode]
+
 /-- A `Fin n`: its number, below `n`. -/
 def parseFin (n : ℕ) (a : Array ℕ) (i : ℕ) : Option (Fin n × ℕ) :=
   bindP (nat a i) fun k j ↦ if h : k < n then some (⟨k, h⟩, j) else none
@@ -328,7 +337,7 @@ instance {n : ℕ} : Parse (Fin n → α) where
 
 end
 
-/-! ## `E` and the proof -/
+/-! ## `E` -/
 
 @[expose] public section
 
@@ -354,106 +363,51 @@ instance : Parse E where
   parse := parseE
   parse_encode := parseE_encode
 
-/-- A Merkle opening: the leaf's index, the leaf, the path. -/
-def parseOpening : Array ℕ → ℕ → Option (Opening × ℕ) :=
-  via (fun o : Opening ↦ ((o.leafIndex, o.leaf), o.path)) fun y ↦ ⟨y.1.1, y.1.2, y.2⟩
-
-instance : Parse Opening where
-  parse := parseOpening
-  parse_encode := via_encode _ _ (fun _ ↦ rfl) fun _ ↦ by
-    simp only [CostMachine.encode_opening, CostMachine.encode_prod, List.append_assoc]
-
-/-- A proof: the stream, the openings. -/
-def parseProof : Array ℕ → ℕ → Option (Proof × ℕ) :=
-  via (fun π : Proof ↦ (π.stream, π.openings)) fun y ↦ ⟨y.1, y.2⟩
-
-instance : Parse Proof where
-  parse := parseProof
-  parse_encode := via_encode _ _ (fun _ ↦ rfl) fun _ ↦ rfl
-
 end
 
 /-! ## The decoding's types -/
 
 @[expose] public section
 
-/-- A leanXMSS public key: the root, the parameter. -/
-def parseXmssPublicKey : Array ℕ → ℕ → Option (HashSig.PublicKey × ℕ) :=
-  via (fun k : HashSig.PublicKey ↦ (k.root, k.parameter)) fun y ↦ ⟨y.1, y.2⟩
+/-- A message: its bytes. -/
+def parseMessage : Array ℕ → ℕ → Option (HashSig.Message × ℕ) :=
+  via HashSig.Message.bytes HashSig.Message.mk
 
-instance : Parse HashSig.PublicKey where
+instance : Parse HashSig.Message where
+  parse := parseMessage
+  parse_encode := via_encode _ _ (fun _ ↦ rfl) fun _ ↦ rfl
+
+/-- A leanXMSS public key: its bytes. -/
+def parseXmssPublicKey : Array ℕ → ℕ → Option (LeanXmss.PublicKey × ℕ) :=
+  via LeanXmss.PublicKey.bytes LeanXmss.PublicKey.mk
+
+instance : Parse LeanXmss.PublicKey where
   parse := parseXmssPublicKey
   parse_encode := via_encode _ _ (fun _ ↦ rfl) fun _ ↦ rfl
 
-/-- A leanSPHINCS public key: the public seed, the root. -/
+/-- A leanSPHINCS public key: its bytes. -/
 def parseSphincsPublicKey : Array ℕ → ℕ → Option (Sphincs.PublicKey × ℕ) :=
-  via (fun k : Sphincs.PublicKey ↦ (k.publicSeed, k.root)) fun y ↦ ⟨y.1, y.2⟩
+  via Sphincs.PublicKey.bytes Sphincs.PublicKey.mk
 
 instance : Parse Sphincs.PublicKey where
   parse := parseSphincsPublicKey
   parse_encode := via_encode _ _ (fun _ ↦ rfl) fun _ ↦ rfl
 
-/-- A leanXMSS layer's signature: the randomizer, the chain values, the path. -/
-def parseXmssLayerSignature : Array ℕ → ℕ → Option (LeanXmss.LayerSignature × ℕ) :=
-  via (fun σ : LeanXmss.LayerSignature ↦ ((σ.randomizer, σ.chainValues), σ.authenticationPath))
-    fun y ↦ ⟨y.1.1, y.1.2, y.2⟩
-
-instance : Parse LeanXmss.LayerSignature where
-  parse := parseXmssLayerSignature
-  parse_encode := via_encode _ _ (fun _ ↦ rfl) fun _ ↦ by
-    simp only [CostMachine.encode_xmssLayerSignature, CostMachine.encode_prod, List.append_assoc]
-
-/-- A leanXMSS signature: the leaf's index, the layers. -/
+/-- A leanXMSS signature: its bytes. -/
 def parseXmssSignature : Array ℕ → ℕ → Option (LeanXmss.Signature × ℕ) :=
-  via (fun σ : LeanXmss.Signature ↦ (σ.leafIndex, σ.layers)) fun y ↦ ⟨y.1, y.2⟩
+  via LeanXmss.Signature.bytes LeanXmss.Signature.mk
 
 instance : Parse LeanXmss.Signature where
   parse := parseXmssSignature
   parse_encode := via_encode _ _ (fun _ ↦ rfl) fun _ ↦ rfl
 
-/-- A FORS tree's opening: the secret, the path. -/
-def parseForsTreeOpening : Array ℕ → ℕ → Option (Sphincs.ForsTreeOpening × ℕ) :=
-  via (fun o : Sphincs.ForsTreeOpening ↦ (o.secret, o.path)) fun y ↦ ⟨y.1, y.2⟩
-
-instance : Parse Sphincs.ForsTreeOpening where
-  parse := parseForsTreeOpening
-  parse_encode := via_encode _ _ (fun _ ↦ rfl) fun _ ↦ rfl
-
-/-- A leanSPHINCS layer's signature: the counter, the chain values, the path. -/
-def parseSphincsLayerSignature (layer : Sphincs.Layer) :
-    Array ℕ → ℕ → Option (Sphincs.LayerSignature layer × ℕ) :=
-  via (fun σ : Sphincs.LayerSignature layer ↦
-      ((σ.counter, σ.chainValues), σ.authenticationPath)) fun y ↦ ⟨y.1.1, y.1.2, y.2⟩
-
-instance (layer : Sphincs.Layer) : Parse (Sphincs.LayerSignature layer) where
-  parse := parseSphincsLayerSignature layer
-  parse_encode := via_encode _ _ (fun _ ↦ rfl) fun _ ↦ by
-    simp only [CostMachine.encode_sphincsLayerSignature, CostMachine.encode_prod, List.append_assoc]
-
-/-- A leanSPHINCS signature: the randomizer, the FORS openings, the three layers bottom first. -/
+/-- A leanSPHINCS signature: its bytes. -/
 def parseSphincsSignature : Array ℕ → ℕ → Option (Sphincs.Signature × ℕ) :=
-  via (fun σ : Sphincs.Signature ↦
-      ((((σ.randomizer, σ.forsOpening), σ.layers 0), σ.layers 1), σ.layers 2))
-    fun y ↦ ⟨y.1.1.1.1, y.1.1.1.2, Ram.Lang.depFin3 (β := Sphincs.LayerSignature) y.1.1.2 y.1.2 y.2⟩
+  via Sphincs.Signature.bytes Sphincs.Signature.mk
 
 instance : Parse Sphincs.Signature where
   parse := parseSphincsSignature
-  parse_encode := via_encode _ _
-    (fun σ ↦ by
-      obtain ⟨r, f, l⟩ := σ
-      congr 1
-      funext i
-      match i with
-      | ⟨0, _⟩ => rfl
-      | ⟨1, _⟩ => rfl
-      | ⟨2, _⟩ => rfl)
-    fun σ ↦ by
-      show _ ++ _ ++ (List.ofFn fun layer ↦ CostMachine.encode (σ.layers layer)).flatten =
-        CostMachine.encode σ.randomizer ++ CostMachine.encode σ.forsOpening ++
-          CostMachine.encode (σ.layers 0) ++ CostMachine.encode (σ.layers 1) ++ CostMachine.encode (σ.layers 2)
-      rw [List.ofFn_eq_map, show List.finRange Sphincs.layerCount = [0, 1, 2] by decide]
-      simp only [List.map_cons, List.map_nil, List.flatten_cons, List.flatten_nil,
-        List.append_nil, List.append_assoc]
+  parse_encode := via_encode _ _ (fun _ ↦ rfl) fun _ ↦ rfl
 
 /-- A bytecode claim: the point, the value. -/
 def parseBytecodeClaim : Array ℕ → ℕ → Option (BytecodeClaim × ℕ) :=
@@ -527,7 +481,8 @@ instance : Parse NodeWitness where
 
 /-- A decoding: the IV, the statement, the witness. -/
 def parseDecoding : Array ℕ → ℕ → Option (Decoding × ℕ) :=
-  via (fun d : Decoding ↦ ((d.iv, d.statement), d.witness)) fun y ↦ ⟨y.1.1, y.1.2, y.2⟩
+  via (fun d : Decoding ↦ ((d.iv, d.statement), d.witness)) fun y ↦
+    ⟨y.1.1, y.1.2, y.2⟩
 
 instance : Parse Decoding where
   parse := parseDecoding

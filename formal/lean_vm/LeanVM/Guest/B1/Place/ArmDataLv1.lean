@@ -15,15 +15,12 @@ open LeanVM.Guest.B1 LeanVM.Guest.B1.Whir
 
 @[expose] public section
 
-set_option maxRecDepth 100000 in
 theorem armLv_8 : ∀ ri < 4, ∀ l < (osCfgR 8 ri).levels.length, LvFacts (osCfgR 8 ri) l := by
   decide +kernel
 
-set_option maxRecDepth 100000 in
 theorem armLv_9 : ∀ ri < 4, ∀ l < (osCfgR 9 ri).levels.length, LvFacts (osCfgR 9 ri) l := by
   decide +kernel
 
-set_option maxRecDepth 100000 in
 theorem armLv_10 : ∀ ri < 4, ∀ l < (osCfgR 10 ri).levels.length, LvFacts (osCfgR 10 ri) l := by
   decide +kernel
 

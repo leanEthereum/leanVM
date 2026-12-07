@@ -10,14 +10,17 @@ module
 
 public import LeanVM.Guest.CoreRef
 public import LeanVM.Guest.B1.Da.VecCChk
-public import LeanVM.Guest.B1.Da.FacAt
-public import LeanVM.Guest.B1.Da.ExpAt
+import LeanVM.Guest.B1.Da.FacAt
+import LeanVM.Guest.B1.Da.ExpAt
 public import LeanVM.Guest.B1.Da.OffAt
-public import LeanVM.Guest.B1.Da.FlatOut
+import LeanVM.Guest.B1.Da.FlatOut
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«da_vector»
+import LeanVM.Guest.Data.ValNames.da_vector
 import LeanVM.Guest.StmtsAppend
 public import LeanVM.Guest.Data.NameStrings
+public import LeanVM.Guest.Memory.LiftPure
+import LeanVM.Guest.B1.Da.AtBase
+import LeanVM.Guest.Value.Bits
 
 /-!
 # `da_vector`, placed
@@ -78,7 +81,6 @@ theorem zsCells_get {z : E} {j : ℕ} (hj : j < 14) :
     (zsCells z)[j]'(by simp [zsCells]; exact hj) = zsVal z j := by
   simp [zsCells]
 
-set_option maxRecDepth 20000 in
 /-- **`da_vector`'s statements hold** on its valuation, `zs` and `above_top` holding their words. -/
 theorem vec_sholds {rd : Reader} (z bz r24 r26 r27 r28 : E)
     (hzv : ∀ j v, j < 14 → zsVal z j = v → LoadHolds rd bz j v)
@@ -96,7 +98,6 @@ theorem vec_sholds {rd : Reader} (z bz r24 r26 r27 r28 : E)
 
 variable (fs : FnId → ℕ) (cert : FnId → V → ℕ)
 
-set_option maxRecDepth 20000 in
 /-- **`da_vector` is complete, placed, within `vecB fs SK`**, returning the powers, the top tree's
 run, the cell factors and the column offsets of `z`. -/
 theorem vec_completeAtB (hrf : Lift.RunsFit fs cert) {SK : FnId → ℕ}

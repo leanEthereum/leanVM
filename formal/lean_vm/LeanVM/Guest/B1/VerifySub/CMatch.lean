@@ -6,11 +6,23 @@
 
 module
 
-public import LeanVM.Guest.B1.VerifySub.Complete
-public import LeanVM.Guest.B1.VerifySub.H.Sig
+import LeanVM.Guest.B1.VerifySub.H.Sig
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«verify_sub»
+import LeanVM.Guest.Data.ValNames.verify_sub
 public import LeanVM.Guest.Data.NameStrings
+import LeanVM.Guest.B1.VerifySub.CLoads
+import LeanVM.Guest.B1.VerifySub.H.TermC
+import LeanVM.Guest.StmtsAppend
+import LeanVM.Guest.B1.VerifySub.H.KFacts
+import LeanVM.Guest.B1.VerifySub.H.Vt
+public import LeanVM.Guest.B1.VerifySub.CSig
+import LeanVM.Guest.B1.VerifySub.H.Keccak
+import LeanVM.Guest.B1.VerifySub.H.TermCtx
+import LeanVM.Guest.B1.VerifySub.H.Runs
+import LeanVM.Guest.B1.VerifySub.Lanes
+import LeanVM.Guest.B1.VerifySub.Tail
+import LeanVM.Guest.B1.VerifySub.Body
+import LeanVM.Guest.B1.VerifySub.Mid
 
 /-!
 # The frames
@@ -21,6 +33,17 @@ the arguments (the honest valuation's values, `C/Vals`, against the child's hone
 returns (the oracle's).
 -/
 
+/-!
+# The own buffers' sizes, the last callees' regions
+
+`ChildSegs.ownW_fits`: the own buffers' honest words fit `vsSizes` (the stream within
+`childStreamCap`). `subOf_sub`: a slice of a slice. `kid9_lin_sub`: `verify_tables` reads the
+caller's words, the own buffers and the GKR leaves `verify_bus_gkr` returned (`VbgOut`).
+`kid10_lin_sub`: `verify_keccak` reads the caller's words and the own buffers (the output lanes
+in the stream). `kid13_lin_sub`: the terminal, entered, reads them and `certify_placement`'s and
+`open_stacked`'s returned buffers.
+-/
+
 namespace LeanVM.Guest.B1.VerifySub
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.B1
@@ -28,6 +51,346 @@ open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.P
 open LeanVM.Node LeanVM.Guest.Memory
 
 @[expose] public section
+
+/-- A slice of a slice. -/
+theorem subOf_sub {L : Main.Layout} {b : ℕ} {xs : List E} (h : SubOf L (b, xs)) (off : ℕ)
+    (ys : List E) (hl : off + ys.length ≤ xs.length) (hy : ys = (xs.drop off).take ys.length) :
+    SubOf L (b + off, ys) := by
+  obtain ⟨q', hq', o, e1, e2, e3⟩ := h
+  simp only at e1 e2 e3
+  have e4 : ys = ((q'.2.drop o).drop off).take ys.length := by
+    conv_lhs => rw [hy]
+    rw [e3, List.drop_take, List.take_take, min_eq_left (by omega)]
+  refine ⟨q', hq', o + off, ?_, ?_, ?_⟩
+  · show b + off = q'.1 + (o + off); omega
+  · show o + off + ys.length ≤ q'.2.length; omega
+  · show ys = (q'.2.drop (o + off)).take ys.length
+    conv_lhs => rw [e4]
+    rw [List.drop_drop, Nat.add_comm]
+
+namespace ChildSegs
+
+variable {bytecode : List K} {iv : Digest256} {c : Child} (S : ChildSegs bytecode iv c)
+
+theorem ctab_length : S.ctab.length = 64 := by
+  rw [ChildSegs.ctab, ringCoefficients_length (by simp [S.rchs_length, ringMapWidth])
+    (by simp [S.rchs_length, ringMapWidth])]
+
+theorem zvW_length (hbl : bytecode.length = 2 ^ 23) :
+    (zvW S.kOut.point S.kc.2.1).length = qkeccakVarsCap + (S.τ + 6) := by
+  obtain ⟨-, h22, -, -, -, hopl, hkpl, -⟩ := S.keccak_facts hbl
+  simp only [zvW, List.length_append, List.length_replicate, hopl, hkpl, qkeccakVarsCap]
+  omega
+
+/-- **The own buffers fit their sizes.** -/
+theorem ownW_fits (hbl : bytecode.length = 2 ^ 23)
+    (hst : (Coverage.childStream bytecode iv c).length ≤ Coverage.childStreamCap) :
+    List.Forall₂ (fun c s ↦ c.length ≤ s) S.ownW (vsSizes) := by
+  obtain ⟨hok, -, -, -⟩ := S.H_run hbl
+  obtain ⟨-, h22, -, -, -, -, -, hsl⟩ := S.keccak_facts hbl
+  obtain ⟨-, -, -, -, hpl, -⟩ := S.gkr_inv hbl
+  have hnT := S.nT_le hbl
+  have hzl := S.zvW_length hbl
+  have hμ : S.μs ≤ 30 := S.hmu30
+  simp only [ChildSegs.ownW, vsSizes, List.forall₂_cons, List.forall₂_nil_left_iff, and_true]
+  refine ⟨?_, ?_, by simp [S.hrowsL], ?_, ?_, by rw [hpl]; have := S.d_bounds hbl; omega, by rw [S.oodZ_length]; exact hμ, by simp,
+    (S.wb_length hbl).le, ?_, S.slots_length.le, by rw [hzl]; simp only [qkeccakVarsCap]; omega,
+    hsl.le, S.rchs_length.le, S.ctab_length.le⟩
+  · simp [Tables.VtHonest.poolW, Tables.VtHonest.pcW, hok.hx4]
+  · simp only [vsStreamW, List.length_append, List.length_replicate, Coverage.childStreamCap]
+      at hst ⊢
+    omega
+  · simp [vsDimsW, heights_length6 S.rowsN S.hrowsL, ChildSegs.hs]
+  · simp [vsKbW, heights_length6 S.rowsN S.hrowsL, ChildSegs.hs]
+  · rw [S.chiW_length]; omega
+
+/-- `dims_g`'s words as `verify_tables` reads them. -/
+theorem dimsW_eq (hbl : bytecode.length = 2 ^ 23) : S.H.dimsW = vsDimsW S.logMem S.hs := by
+  have ht : Tables.vtTauList S.H.τ = S.hs := by
+    apply List.ext_getElem (by simp [Tables.vtTauList, heights_length6 S.rowsN S.hrowsL,
+      ChildSegs.hs])
+    intro t h1 h2
+    simp only [Tables.vtTauList, List.getElem_map, List.getElem_range]
+    rw [← List.getD_eq_getElem _ 0 h2]
+    rfl
+  rw [Tables.VtHonest.dimsW, vsDimsW, ht, S.hs_count hbl]
+  rfl
+
+end ChildSegs
+
+/-- **`verify_tables` reads the caller's words, the own buffers and the GKR leaves**
+`verify_bus_gkr` returned. -/
+theorem kid9_lin_sub {bytecode : List K} (hbl : bytecode.length = 2 ^ 23) {iv : Digest256}
+    {c : Child} (S : ChildSegs bytecode iv c) (b : ℕ) {sqE : ℕ} {Lin : Main.Layout}
+    (hexp : ∀ q ∈ vsExpLin sqE, q ∈ Lin) (pv : List (List E × Main.Layout))
+    (h9 : Tables.VbgOut S.s4.cap (ptr (ChildSegs.cG (bases b (vsSizes))) * gen ^ S.xsG.length)
+      S.rG.2.2 (pv.getD 8 ([], [])).1 (pv.getD 8 ([], [])).2) :
+    ∀ q ∈ ((S.kids (bases b (vsSizes)) sqE).getD 9 noKid pv).Lin,
+      SubOf Lin q ∨ SubOf (bufL b (vsSizes) S.ownW) q ∨ q ∈ (pv.getD 8 ([], [])).2 := by
+  set bs := bases b (vsSizes)
+  have own : ∀ i < 15, SubOf (bufL b (vsSizes) S.ownW) (vb bs i, S.ownW.getD i []) :=
+    fun i hi ↦ S.sub_own b hi
+  obtain ⟨-, hcur, -, -⟩ := S.H_run hbl
+  obtain ⟨-, -, hc5, -⟩ := S.gkr_inv hbl
+  have hleaves : (S.leavesB pv, S.rG.2.2) ∈ (pv.getD 8 ([], [])).2 := by
+    obtain ⟨e, he, hm⟩ := h9
+    have hex : ∃ b', (ChildSegs.gkRes pv).1.getD 6 0 = ptr b' ∧
+        (b', S.rG.2.2) ∈ (ChildSegs.gkRes pv).2 := by
+      refine ⟨e, ?_, hm⟩
+      show (pv.getD 8 ([], [])).1.getD 6 0 = _
+      rw [he, List.getD_append_right _ _ _ _ (by rw [hc5]; omega), hc5]
+      rfl
+    unfold ChildSegs.leavesB
+    split
+    · rename_i h'; exact (Classical.choose_spec h').2
+    · exact absurd hex ‹_›
+  intro q hq
+  simp only [ChildSegs.kids, List.getD_cons_succ, List.getD_cons_zero, Tables.VtHonest.linL,
+    ChildSegs.vtB, List.mem_cons, List.not_mem_nil, or_false] at hq
+  rcases hq with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
+  · rw [← hcur]; exact Or.inr (Or.inl (S.sub_xsT b hbl))
+  · exact Or.inr (Or.inl (own 5 (by norm_num)))
+  · rw [S.dimsW_eq hbl]; exact Or.inr (Or.inl (own 3 (by norm_num)))
+  · exact Or.inr (Or.inl (own 2 (by norm_num)))
+  · exact Or.inl (subOf_expTableWordsW hexp)
+  · exact Or.inr (Or.inl (own 8 (by norm_num)))
+  · exact Or.inr (Or.inl (own 0 (by norm_num)))
+  · exact Or.inr (Or.inl (own 9 (by norm_num)))
+  · exact Or.inr (Or.inr hleaves)
+  · exact Or.inr (Or.inl (own 10 (by norm_num)))
+
+/-- **`verify_keccak` reads the caller's words and the own buffers.** -/
+theorem kid10_lin_sub {bytecode : List K} (hbl : bytecode.length = 2 ^ 23) {iv : Digest256}
+    {c : Child} (S : ChildSegs bytecode iv c) (b : ℕ) {sqE : ℕ} {Lin : Main.Layout}
+    (hexp : ∀ q ∈ vsExpLin sqE, q ∈ Lin) (pv : List (List E × Main.Layout)) :
+    ∀ q ∈ ((S.kids (bases b (vsSizes)) sqE).getD 10 noKid pv).Lin,
+      SubOf Lin q ∨ SubOf (bufL b (vsSizes) S.ownW) q := by
+  set bs := bases b (vsSizes)
+  have own : ∀ i < 15, SubOf (bufL b (vsSizes) S.ownW) (vb bs i, S.ownW.getD i []) :=
+    fun i hi ↦ S.sub_own b hi
+  obtain ⟨hlo, hlen⟩ := S.outs_stream hbl
+  obtain ⟨-, h22, -, hol, -, hopl, -⟩ := S.keccak_facts hbl
+  have hzl := S.zvW_length hbl
+  have hz : SubOf (bufL b (vsSizes) S.ownW) (vb bs 11, zvW S.kOut.point S.kc.2.1) :=
+    own 11 (by norm_num)
+  have hpre : zvW S.kOut.point S.kc.2.1 = S.kOut.point ++
+      (List.replicate (qkeccakVarsCap - S.kOut.point.length) 0 ++ S.kc.2.1) := by
+    rw [zvW, List.append_assoc]
+  have hl39 : (S.kOut.point ++ List.replicate (qkeccakVarsCap - S.kOut.point.length) 0).length =
+      qkeccakVarsCap := by
+    rw [List.length_append, List.length_replicate, hopl]
+    simp only [qkeccakVarsCap]
+    omega
+  have hk : (zvW S.kOut.point S.kc.2.1).drop qkeccakVarsCap = S.kc.2.1 := by
+    rw [zvW]
+    exact List.drop_left' hl39
+  have hop : SubOf (bufL b (vsSizes) S.ownW) (vb bs 11, S.kOut.point) := by
+    have := subOf_sub hz 0 S.kOut.point (by rw [hzl, hopl]; simp only [qkeccakVarsCap]; omega)
+      (by rw [List.drop_zero, hpre, List.take_left])
+    rwa [Nat.add_zero] at this
+  have hkpl := (S.keccak_facts hbl).2.2.2.2.2.2.1
+  have hkp : SubOf (bufL b (vsSizes) S.ownW) (vb bs 11 + qkeccakVarsCap, S.kc.2.1) :=
+    subOf_sub hz qkeccakVarsCap S.kc.2.1 (by rw [hzl]; omega) (by rw [hk, List.take_length])
+  intro q hq
+  simp only [ChildSegs.kids, List.getD_cons_succ, List.getD_cons_zero, List.mem_cons,
+    List.not_mem_nil, or_false] at hq
+  rcases hq with rfl | rfl | rfl | rfl | rfl | rfl | rfl
+  · exact Or.inr (S.sub_xsK b hbl)
+  · exact Or.inr (own 9 (by norm_num))
+  · have := subOf_sub (S.sub_xsT b hbl) (14 + 3 * S.nT + 101) S.outs
+      (by rw [hol, hlen]; omega) (by rw [hol]; exact hlo)
+    rw [show S.cT bs + (14 + 3 * S.nT + 101) = S.cL bs by
+      simp only [ChildSegs.cL, ChildSegs.cE]; omega] at this
+    exact Or.inr this
+  · exact Or.inr hop
+  · exact Or.inr hkp
+  · exact Or.inr (own 12 (by norm_num))
+  · exact Or.inl (subOf_winTab hexp)
+
+/-- **The terminal, entered, reads the caller's words, the own buffers and the buffers
+`certify_placement` and `open_stacked` returned.** -/
+theorem kid13_lin_sub {bytecode : List K} (hbl : bytecode.length = 2 ^ 23) {iv : Digest256}
+    {c : Child} (S : ChildSegs bytecode iv c) (b : ℕ) {sqE : ℕ} {Lin : Main.Layout}
+    (hexp : ∀ q ∈ vsExpLin sqE, q ∈ Lin) (pv : List (List E × Main.Layout)) :
+    ∀ q ∈ ((S.kids (bases b (vsSizes)) sqE).getD 13 noKid pv).Lin,
+      SubOf Lin q ∨ SubOf (bufL b (vsSizes) S.ownW) q ∨ q ∈ (pv.getD 3 ([], [])).2 ∨
+        q ∈ (pv.getD 12 ([], [])).2 := by
+  set bs := bases b (vsSizes)
+  have own : ∀ i < 15, SubOf (bufL b (vsSizes) S.ownW) (vb bs i, S.ownW.getD i []) :=
+    fun i hi ↦ S.sub_own b hi
+  intro q hq
+  by_cases hok : S.termOk pv
+  · have hq' : q ∈ (ChildSegs.cpRes pv).2 ++ (ChildSegs.osRes pv).2 ++ S.termLin bs sqE := by
+      have e : ((S.kids bs sqE).getD 13 noKid pv).Lin =
+          (ChildSegs.cpRes pv).2 ++ (ChildSegs.osRes pv).2 ++ S.termLin bs sqE := by
+        show @ite _ _ (Classical.propDecidable _) _ _ = _
+        rw [@ite_pos' _ _ (Classical.propDecidable _) _ _ hok]
+      rw [← e]; exact hq
+    simp only [List.mem_append] at hq'
+    rcases hq' with (h | h) | h
+    · exact Or.inr (Or.inr (Or.inl h))
+    · exact Or.inr (Or.inr (Or.inr h))
+    · simp only [ChildSegs.termLin, List.mem_cons, List.not_mem_nil, or_false] at h
+      rcases h with rfl | rfl | rfl | rfl | rfl | rfl | rfl
+      · exact Or.inr (Or.inl (own 5 (by norm_num)))
+      · exact Or.inr (Or.inl (own 9 (by norm_num)))
+      · have := own 4 (by norm_num)
+        rw [show S.ownW.getD 4 [] = vsKbW S.logMem S.hs from rfl, S.kbW_eq hbl] at this
+        exact Or.inr (Or.inl this)
+      · exact Or.inl (subOf_self (hexp _ List.mem_cons_self))
+      · exact Or.inr (Or.inl (own 11 (by norm_num)))
+      · exact Or.inr (Or.inl (own 14 (by norm_num)))
+      · exact Or.inr (Or.inl (own 6 (by norm_num)))
+  · have e : ((S.kids bs sqE).getD 13 noKid pv).Lin = [] := by
+      show @ite _ _ (Classical.propDecidable _) _ _ = _
+      rw [@ite_neg' _ _ (Classical.propDecidable _) _ _ hok]
+    rw [e] at hq
+    simp at hq
+
+end
+end LeanVM.Guest.B1.VerifySub
+
+/-!
+# `verify_sub`'s obligations
+
+On an honest child (`S : ChildSegs`), `verify_sub`'s body is flat (`completeAt_flatDepRBPR`): its own
+buffers hold `S.ownW`, its callees are `S.kids` on the bump allocator's bases. `vs_obligations`:
+the callees read the caller's words, the own buffers and the results before them (`kid_lin_sub`
+and its cases `10`, `11`, `15`), those words are in memory, and the honest valuation
+`vsσ rd (vsW S.gw bs outs) (vsArgs …)` satisfies every statement (`vsCPre_complete` on `vs_sig`), the
+allocations (`vs_alloc_sizes`, `vs_alloc_bases`), the frames (`hcm`, `VsCallsMatch`) and the loads
+(`vs_loads`).
+-/
+
+namespace LeanVM.Guest.B1.VerifySub
+
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.B1
+open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
+open LeanVM.Node LeanVM.Guest.Memory
+
+@[expose] public section
+
+/-- **The frames match the callees** on an honest child, with the own buffers at `b`. -/
+def VsCallsMatch {bytecode : List K} {iv : Digest256} {c : Child} (S : ChildSegs bytecode iv c)
+    (sqE outE : ℕ) (Lin : Main.Layout) : Prop :=
+  ∀ (b : ℕ) (outs : List (List E × Main.Layout)), VsOuts S (bases b (vsSizes)) sqE outs →
+    ∀ rd : Reader, Main.MemL rd (bufL b (vsSizes) S.ownW) → Main.MemL rd Lin →
+      CallsMatch (vsσ rd (vsW S.gw (bases b (vsSizes)) outs) (vsArgs iv c sqE outE))
+        ((vsCPre.filterMap (Stmt.callSF (vsσ rd (vsW S.gw (bases b (vsSizes)) outs)
+          (vsArgs iv c sqE outE)))).map
+          (Main.mkCall (vsσ rd (vsW S.gw (bases b (vsSizes)) outs) (vsArgs iv c sqE outE))))
+        (kidsAt (S.kids (bases b (vsSizes)) sqE) [] outs) outs
+
+theorem vs_w253 {bytecode : List K} (hbl : bytecode.length = 2 ^ 23) {iv : Digest256} {c : Child}
+    (S : ChildSegs bytecode iv c) {bs : List ℕ} {sqE : ℕ} {outs : List (List E × Main.Layout)}
+    (O : VsOuts S bs sqE outs) : vsW S.gw bs outs 253 = gen ^ S.d := by
+  rw [vsW_r (j := 2) (k := 0) (a := 253) (by norm_num) (by decide) rfl, O.o2, S.d_eq hbl]; simp
+
+theorem vs_kidsAt_getD (ks : List KidD) (outs : List (List E × Main.Layout)) (j : ℕ) :
+    kidAt ks [] outs j = ks.getD j noKid (outs.take j) := by
+  simp [kidAt]
+
+/-- **`verify_sub`'s lift obligations on an honest child.** -/
+theorem vs_obligations {bytecode : List K} (hbl : bytecode.length = 2 ^ 23) {iv : Digest256}
+    {c : Child} (S : ChildSegs bytecode iv c) (fs : FnId → ℕ) {sqE outE : ℕ}
+    {Lin : Main.Layout} {κ : ℕ} (hκ : 14 ≤ κ) (hexp : ∀ q ∈ vsExpLin sqE, q ∈ Lin)
+    (hout : (outE, BytecodeClaim.toWords c.freshClaim) ∈ Lin) (hcm : VsCallsMatch S sqE outE Lin) :
+    let K := fun fp ↦ S.kids (bases (fp + fs fn_idx% «verify_sub») (vsSizes)) sqE
+    let own := fun fp ↦ bufL (fp + fs fn_idx% «verify_sub») (vsSizes) S.ownW
+    let args := vsArgs iv c sqE outE
+    (∀ fp outs, OutsOk (kidsAt (K fp) [] outs) outs →
+      RegionsOk (fun i ↦ Main.RegionL Lin i ∨ Main.RegionL (own fp) i) (fun _ ↦ False)
+        (kidsAt (K fp) [] outs) outs) ∧
+    (∀ fp outs, OutsOk (kidsAt (K fp) [] outs) outs → ∀ rd, LowDef κ rd → Main.MemL rd (own fp) →
+      Main.MemL rd Lin → Main.MemL rd (outsL (kidsAt (K fp) [] outs) outs) →
+      Main.MemL rd (Kid.lins (kidsAt (K fp) [] outs))) ∧
+    (∀ fp (outs : List (List E × Main.Layout)), outs.length = (K fp).length →
+      OutsOk (kidsAt (K fp) [] outs) outs → ∀ rd, LowDef κ rd → Main.MemL rd (own fp) →
+      Main.MemL rd Lin →
+      Main.MemL rd (outsL (kidsAt (K fp) [] outs) outs) →
+      ∃ σ : Val, σ = vsσ rd (vsW S.gw (bases (fp + fs fn_idx% «verify_sub») (vsSizes)) outs) args ∧
+        (Fn.params fn% «verify_sub»).map σ = args ∧ (∀ s ∈ vsCPre, DispOk σ s) ∧
+        Stmt.HoldsList (fun _ _ _ ↦ True) rd σ (Fn.body fn% «verify_sub») False (fun r ↦ r = []) ∧
+        (vsCPre.filterMap Main.Stmt.allocSz).map (fun x ↦ x.2.elim id fun s ↦ logG (σ s)) =
+          vsSizes ∧
+        ((vsCPre.filterMap Main.Stmt.allocSz).map Prod.fst).map σ =
+          (bases (fp + fs fn_idx% «verify_sub») (vsSizes)).map (fun b ↦ ofK (addressOfIndex b)) ∧
+        CallsMatch σ ((vsCPre.filterMap (Stmt.callSF σ)).map (Main.mkCall σ))
+          (kidsAt (K fp) [] outs) outs ∧
+        ∀ q ∈ vsCPre.filterMap Stmt.loadS, ∃ i, (σ q.1).limb 0 * Parameters.addressOfIndex q.2 =
+            Parameters.addressOfIndex i ∧
+          (Main.RegionL Lin i ∨ Main.RegionL (own fp) i ∨
+            outRegion (kidsAt (K fp) [] outs) outs i)) := by
+  intro K own args
+  have hd := S.d_bounds hbl
+  -- callee `j`'s words: the caller's, the own buffers', or an earlier callee's result
+  have hlin : ∀ fp (outs : List (List E × Main.Layout)), OutsOk (kidsAt (K fp) [] outs) outs →
+      ∀ j < 14, j < outs.length → ∀ q ∈ (kidAt (K fp) [] outs j).Lin,
+        SubOf Lin q ∨ SubOf (own fp) q ∨
+          ∃ m < j, (kidAt (K fp) [] outs m).taken = true ∧ q ∈ (outs.getD m ([], [])).2 := by
+    intro fp outs ho j hj hjo q hq
+    rw [vs_kidsAt_getD] at hq
+    by_cases h10 : j = 9
+    · subst h10
+      have h9 := outsOk_at ho 8 (by simp [K, ChildSegs.kids_length]) (by omega) rfl
+      rw [vs_kidsAt_getD] at h9
+      rcases kid9_lin_sub hbl S (fp + fs fn_idx% «verify_sub») hexp (outs.take 9)
+        (by rw [take_getD _ _ (by norm_num : 8 < 9)]; exact h9) q hq with h | h | h
+      · exact Or.inl h
+      · exact Or.inr (Or.inl h)
+      · exact Or.inr (Or.inr ⟨8, by norm_num, rfl, by rwa [take_getD _ _ (by norm_num)] at h⟩)
+    by_cases h11 : j = 10
+    · subst h11
+      exact (kid10_lin_sub hbl S (fp + fs fn_idx% «verify_sub») hexp (outs.take 10) q hq).imp_right Or.inl
+    by_cases h15 : j = 13
+    · subst h15
+      rcases kid13_lin_sub hbl S (fp + fs fn_idx% «verify_sub») hexp (outs.take 13) q hq with h | h | h | h
+      · exact Or.inl h
+      · exact Or.inr (Or.inl h)
+      · exact Or.inr (Or.inr ⟨3, by norm_num, rfl, by rwa [take_getD _ _ (by norm_num)] at h⟩)
+      · exact Or.inr (Or.inr ⟨12, by norm_num, rfl, by rwa [take_getD _ _ (by norm_num)] at h⟩)
+    exact (kid_lin_sub hbl S (fp + fs fn_idx% «verify_sub») hexp hj h10 h11 h15 (outs.take j) q hq).imp_right
+      Or.inl
+  refine ⟨?_, ?_, ?_⟩
+  · -- the callees read the caller's words, the own buffers, the results before them
+    intro fp outs ho
+    refine regionsOk_kidsAt _ _ _ _ fun j hj hjo _ i hi ↦ ?_
+    have hj16 : j < 14 := by simpa [K, ChildSegs.kids_length] using hj
+    obtain ⟨q, hq, h1, h2⟩ := hi
+    rcases hlin fp outs ho j hj16 hjo q hq with h | h | ⟨m, hm, hmt, hmq⟩
+    · exact Or.inl (Or.inl (subOf_region h h1 h2))
+    · exact Or.inl (Or.inr (subOf_region h h1 h2))
+    · exact Or.inr (Or.inr ⟨m, hm, hmt, LeanVM.Guest.B1.VerifySub.ChildSegs.regionL_of hmq h1 h2⟩)
+  · -- the callees' words are in memory
+    intro fp outs ho rd _ hB hL hLo
+    refine memL_lins_kidsAt _ _ _ fun j hj hjo q hq ↦ ?_
+    have hj16 : j < 14 := by simpa [K, ChildSegs.kids_length] using hj
+    rcases hlin fp outs ho j hj16 hjo q hq with h | h | ⟨m, hm, hmt, hmq⟩
+    · exact subOf_memL hL h
+    · exact subOf_memL hB h
+    · exact memL_outsL_at hLo m (by simp [K, ChildSegs.kids_length]; omega) (by omega) hmt q hmq
+  · -- the honest valuation
+    intro fp outs hlen ho rd hlow hB hL hLo
+    have hl16 : outs.length = 14 := by rw [hlen]; rfl
+    set b := fp + fs fn_idx% «verify_sub» with hb
+    have O := vs_outs S (bases b (vsSizes)) sqE outs hl16 ho
+    obtain ⟨D⟩ := vs_sig hbl S b sqE outE hexp hout O hκ hlow hB hL
+    have hla : args.length = 6 := rfl
+    refine ⟨vsσ rd (vsW S.gw (bases b (vsSizes)) outs) args, rfl, ?_, vs_dispOk D, ?_,
+      vs_alloc_sizes,
+      vs_alloc_bases hla _ _ outs (by rw [bases_length]; rfl), hcm b outs O rd hB hL,
+      fun q hq ↦ ?_⟩
+    · rw [vs_params]
+      simp only [List.map_cons, List.map_nil]
+      rw [vsC_param hla (i := 0) (by norm_num), vsC_param hla (i := 1) (by norm_num),
+        vsC_param hla (i := 2) (by norm_num), vsC_param hla (i := 3) (by norm_num),
+        vsC_param hla (i := 4) (by norm_num), vsC_param hla (i := 5) (by norm_num)]
+      rfl
+    · rw [show Fn.body fn% «verify_sub» = vsCPre ⧺ [.ret []] from vs_body.trans vsT_splitPre,
+        holdsList_append]
+      exact vsCPre_complete D (by simp [Stmt.HoldsList, Stmt.Holds])
+    · obtain ⟨i, hi, h⟩ := vs_loads hbl S b sqE outE hexp hout O hB D q hq
+      exact ⟨i, hi, h.imp_right Or.inl⟩
 
 /-! ## The frames, by the kernel -/
 
@@ -70,7 +433,7 @@ def vsCallSkL : List (Option V × (FnId ⊕ (V × List FnId)) × List V × List 
       vsNs [625, 626, 627, 628, 629, 630, 631]),
     (none, .inl fn_idx% «ring_switch_target», vsNs [620, 918], vsNs [1432]),
     (none, .inr (.n (val% «verify_sub» "size_sel"), vsOpenNames), vsNs [66, 1441, 1442, 1443, 1444, 1445, 1987, 268, 271,
-      1989, 1991], vsNs [1992, 1993, 1994, 1995, 1996]),
+      274, 1989, 1991, 4], vsNs [1992, 1993, 1994, 1995, 1996]),
     (none, .inl fn_idx% «check_opening_terminal», vsNs [4, 254, 604, 616, 253, 614, 72, 618, 83, 1433, 275,
       619, 919, 1993, 1994, 1995, 1996, 1992, 355, 276], [])]
 
@@ -216,10 +579,10 @@ theorem vs_honVals {bytecode : List K} (hbl : bytecode.length = 2 ^ 23) {iv : Di
   have hd := S.d_bounds hbl
   have hhs := S.hs_lt33 hbl
   -- the stream
-  set ws := vsStreamW c.proof.stream with hwsd
+  set ws := vsStreamW (Coverage.childStream bytecode iv c) with hwsd
   have hS : ReadsAt rd (w 25) ws := by
     rw [wa (i := 1) (a := 25) (by norm_num) rfl]; exact own 1 (by norm_num)
-  have hSl := vs_streamW_length c.proof.stream
+  have hSl := vs_streamW_length (Coverage.childStream bytecode iv c)
   have hSl' : 8192 ≤ ws.length := hSl
   have hws : ∀ k < 11, LoadHolds rd (w 25) k (ws.getD k 0) := fun k hk ↦ vs_rdg hS (by omega)
   obtain ⟨st8, st0, st7, st8', st9, st10⟩ := S.stream_words hbl
@@ -274,7 +637,7 @@ theorem vs_honVals {bytecode : List K} (hbl : bytecode.length = 2 ^ 23) {iv : Di
     rw [h595]
     have h := S.sub_stream b (P := sizeWords S.logMem S.rowsN S.rate ++ [S.x0, S.x1] ++
       [S.oodN, S.oodV] ++ [S.busN] ++ S.xsG ++ S.xsT ++ S.xsK) (X := [S.ringN])
-      (R := S.xsW ++ streamPad c.proof.stream) (by rw [S.stream_eq hbl, streamPad]; simp)
+      (R := S.xsW ++ streamPad (Coverage.childStream bytecode iv c)) (by rw [S.stream_eq hbl, streamPad]; simp)
     have hr := subOf_memL hB h 0 (by simp)
     simp only [List.length_append, S.sizeWords_length, List.length_cons, List.length_nil] at hr
     rwa [show vb bs 1 + (8 + 2 + 2 + 1 + S.xsG.length + S.xsT.length + S.xsK.length) =
@@ -383,7 +746,6 @@ theorem vs_honVals {bytecode : List K} (hbl : bytecode.length = 2 ^ 23) {iv : Di
     · rw [c572, hp4]
     · rw [c589, hp4]
     · rw [t1930, hp4]
-
 
 /-! ## The frames match -/
 
@@ -557,6 +919,7 @@ theorem vs_callsMatch {bytecode : List K} (hbl : bytecode.length = 2 ^ 23) {iv :
     rw [pa (i := 12) (a := 620) (by norm_num) rfl, pa (i := 13) (a := 918) (by norm_num) rfl]; rfl
   · -- `open_stacked`
     obtain ⟨b14, b14', hr14, -⟩ := O.o12
+    obtain ⟨e10, e11, e136, e137, e293, hr3, -⟩ := O.o3
     refine ⟨?_, rfl, fun _ ↦ ⟨?_, vs_rets' hl _ bs outs (j := 12) (by norm_num) rfl
       (by rw [hr14]; simp)⟩⟩
     · show vsOpenNames.getD (logG (σ (.n (val% «verify_sub» "size_sel")))) 0 = Whir.openName S.μs
@@ -565,11 +928,14 @@ theorem vs_callsMatch {bytecode : List K} (hbl : bytecode.length = 2 ^ 23) {iv :
         show S.layout.stackLog - 20 < _; omega), vsOpenNames_getD (by show S.layout.stackLog - 20 < 11; omega)]
       rfl
     · show [σ (.n (val% «verify_sub» "rate_sel")), σ (.n (val% «verify_sub» "nxt[8]@36")), σ (.n (val% «verify_sub» "nxt[9]@36")), σ (.n (val% «verify_sub» "nxt[10]@36")), σ (.n (val% «verify_sub» "nxt[11]@36")), σ (.n (val% «verify_sub» "nxt[12]@36")),
-        σ (.n (val% «verify_sub» "target@136")), σ (.n (val% «verify_sub» "x@9")), σ (.n (val% «verify_sub» "x@10")), σ (.n (val% «verify_sub» "sumcheck_target~2")), σ (.n (val% «verify_sub» "sumcheck_target~4"))] =
+        σ (.n (val% «verify_sub» "target@136")), σ (.n (val% «verify_sub» "x@9")), σ (.n (val% «verify_sub» "x@10")), σ (.n (val% «verify_sub» "g_total")), σ (.n (val% «verify_sub» "sumcheck_target~2")), σ (.n (val% «verify_sub» "sumcheck_target~4")),
+        σ (.n (val% «verify_sub» "g_squares"))] =
         Whir.rateSel S.rate :: capOf S.s7.perm ++ [S.target, (digestHalves S.root).1,
-          (digestHalves S.root).2, ptr (S.cW bs), ptr sqE * gen ^ winTabAt]
-      rw [V.e66, ← V.s7cap, V.target, V.e268, V.e271, V.e1928, V.tabs 1991 (by simp), ← S.hroot,
-        digestScalars_digestOfScalars]
+          (digestHalves S.root).2, gen ^ Tables.stackTotal S.kappas, ptr (S.cW bs),
+          ptr sqE * gen ^ winTabAt, ptr sqE]
+      rw [V.e66, ← V.s7cap, V.target, V.e268, V.e271,
+        pr (j := 3) (k := 0) (a := 274) (by norm_num) (by decide) rfl, hr3, V.e1928,
+        V.tabs 1991 (by simp), p4, ← S.hroot, digestScalars_digestOfScalars]
       rfl
   · -- `check_opening_terminal`
     obtain ⟨e10, e11, e136, e137, e293, hr3, hL3⟩ := O.o3

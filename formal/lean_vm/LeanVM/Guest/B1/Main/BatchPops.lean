@@ -6,13 +6,13 @@
 
 module
 
-public import LeanVM.Guest.B1.Main.AggAt
-public import LeanVM.Guest.B1.Common.MutePops
+import LeanVM.Guest.B1.Common.MutePops
 public import LeanVM.Guest.B1.Common.NoWitMute
 public import LeanVM.Guest.Hints
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«aggregate_claims»
+import LeanVM.Guest.Data.ValNames.aggregate_claims
 public import LeanVM.Guest.Data.NameStrings
+public import LeanVM.Guest.B1.Main.AggComplete
 
 /-!
 # The batching's pops

@@ -7,9 +7,11 @@
 
 module
 
-public import LeanVM.Parameters.Field
+import LeanVM.Parameters.Field
 public import Mathlib.GroupTheory.OrderOfElement
 import Mathlib.Tactic.NormNum.Prime
+import LeanVM.Parameters.PohligHellman
+public import Statement.Field
 
 /-!
 # The generator `g` and exponent addressing
@@ -24,8 +26,8 @@ The value appears exactly once, in `g` (`Statement.Field`), and is symbolic ever
 
 The order is certified, not asserted. `|K^×| = 2^64 - 1 = 3·5·17·257·641·65537·6700417`;
 `g^(2^64-1) = 1` is Lagrange (`FiniteField.pow_card_sub_one_eq_one` with `BF64.card_bf64`); and
-`g^((2^64-1)/p) ≠ 1` for the seven primes is one `decide +kernel` on CompPoly's computable
-arithmetic. Mathlib's `orderOf_eq_of_pow_and_pow_div_prime` turns these into
+`g^((2^64-1)/p) ≠ 1` for the seven primes is the literal `g^((2^64-1)/p)` of `PohligHellman.lean`,
+checked there by `decide +kernel` on CompPoly's computable arithmetic, not being `1`. Mathlib's `orderOf_eq_of_pow_and_pow_div_prime` turns these into
 `orderOf g = 2^64 - 1`, hence `gpow_injOn`: addresses `g^i` and `g^j` with `i, j < 2^64 - 1`
 collide only when `i = j`. An element of smaller order passes six of
 the seven checks; `tests/LeanVMTests/Parameters/Isa.lean` exhibits `g^3` failing the
@@ -55,8 +57,8 @@ theorem g_pow_card_sub_one : g ^ (2 ^ 64 - 1) = 1 := by
   simp only [BF64.card_bf64] at h
   exact h
 
-/-- The seven checks of the certificate, in one kernel evaluation: the squarings of `g` that
-`npowBinRec` shares are computed once. -/
+/-- The seven checks of the certificate: `g^((2^64-1)/p)` is the literal `phBase p`
+(`PohligHellman.lean`, which checks the exponentiations), which is not `1`. -/
 private theorem g_pow_div_primes_ne_one :
     g ^ ((2 ^ 64 - 1) / 3) ≠ 1 ∧
     g ^ ((2 ^ 64 - 1) / 5) ≠ 1 ∧
@@ -65,6 +67,8 @@ private theorem g_pow_div_primes_ne_one :
     g ^ ((2 ^ 64 - 1) / 641) ≠ 1 ∧
     g ^ ((2 ^ 64 - 1) / 65537) ≠ 1 ∧
     g ^ ((2 ^ 64 - 1) / 6700417) ≠ 1 := by
+  rw [← phBase3_eq, ← phBase5_eq, ← phBase17_eq, ← phBase257_eq, ← phBase641_eq, ← phBase65537_eq,
+    ← phBase6700417_eq]
   decide +kernel
 
 /-- The prime-`3` check of the certificate. -/

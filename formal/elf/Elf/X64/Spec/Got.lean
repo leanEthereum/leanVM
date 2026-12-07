@@ -6,9 +6,9 @@ public import Elf.X64.Spec.Mem
 # Read-only global-offset-table slots
 
 `GotAt m n areas symbols` requires ordinary data-memory slots at `Labels.gotSlot` to hold the
-corresponding labels' addresses. The slots do not wrap, are pairwise disjoint, and are disjoint
-from the stack, including its return address, and every listed area. No slot address or contents
-are supplied by the executor or fixed to a concrete loader layout.
+corresponding labels' addresses. The slots do not wrap, are pairwise `Apart`, and are `Apart`
+from the stack, including its return address, and from every listed area. No slot address or
+contents are supplied by the executor or fixed to a concrete loader layout.
 -/
 
 namespace NativeRustcX64
@@ -18,7 +18,9 @@ namespace NativeRustcX64
 /-- The address of a symbol's ordinary-memory GOT slot. -/
 def gotAddr [Labels] (l : Label) : BitVec 64 := (Labels.gotSlot l).toBitVec
 
-/-- The loader's GOT entries, apart from the stack and the caller's areas. -/
+/-- The loader's GOT entries. Each slot does not wrap (`NoWrap`) and is `Apart` from the stack and
+from each area. `Apart` compares `toNat` intervals, so it means disjoint only for ranges that do
+not wrap: `GotAt.unchanged` takes `NoWrap` for each area, and `StackOk` gives it for the stack. -/
 def GotAt [Labels] (m : MachineData) (n : Nat) (areas : List (BitVec 64 × Nat))
     (symbols : List Label) : Prop :=
   (∀ l ∈ symbols,

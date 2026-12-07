@@ -17,6 +17,7 @@ literal or a variable with a bound.
 
 namespace NativeRustcArm.Sym.Test.Keccak
 
+-- One declaration at a time, to bound the memory of this module's kernel checks, as the generated modules do (`RustcIngest.Core.sequential`).
 set_option Elab.async false
 
 open NativeRustcArm.Common.KeccakF

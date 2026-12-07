@@ -11,21 +11,15 @@ module
 
 public import LeanVM.Guest.EndFinal
 public import LeanVM.Guest.Complete
-public import LeanVM.Protocol.LeanVMRpm
+import LeanVM.Protocol.LeanVMRpm
 public import LeanVM.Protocol.KnowledgeSoundness
 public import Statement.LeanVmGuest
 public import Statement.Corollaries
-public import Common.Transfer
-public import LeanXmss.Scheme
-public import Statement.LeanSphincs
-public import LeanDa.Scheme
-public import Statement.Fast.Keccak
-public import FastFields.QuadExt
-public import FastFields.FieldWords
-public import LeanVM.Facts.Verifier
 public import LeanVM.Protocol.WithHash
-public import LeanVM.Guest.AcceptableChild
 public import LeanVM.Facts.BytecodeShape
+public import LeanVM.Protocol.EndToEnd.Complete.Rom
+import LeanVM.Guest.Binding
+import LeanVM.Guest.Batch.Node
 
 @[expose] public section
 
@@ -121,11 +115,11 @@ theorem aggregate_sound_outer_dec {dec : MemoryDecoder} (h : MemoryGuestKnowledg
     MemoryAggregateSound dec transcriptExtractor := by
   intro A Q hA
   refine le_trans (prEvent_mono _ _ _ ?_) (aggregate_knowledge_dec h A Q hA)
-  rintro z ⟨s, hb, hprog, hpub, hs, hno⟩
+  rintro z ⟨s, hb, hprog, hpub, -, hno⟩
   refine ⟨hb, hprog, ?_⟩
   rintro ⟨t, hx, hd, hrel⟩
   refine hno ⟨t, hx, ?_⟩
-  rcases decoded_binds hs hrel.hasBytecodeShape hpub hd with ⟨h1, h2⟩ | hc
+  rcases decoded_binds hpub hd with ⟨h1, h2⟩ | hc
   · exact Or.inl ⟨h1, h2, h1 ▸ h2 ▸ hrel⟩
   · exact Or.inr hc
 
@@ -137,8 +131,8 @@ theorem aggregate_sound_outer_of (h : SoundHyps W) :
 
 /-- **What the outer verifier's acceptance establishes**, from B2 and `verify_sub`'s
 statement. -/
-theorem aggregate_sound_outer_V {piOf : Reader → Val → FrameMap → Protocol.Compile.Proof} (hb2 : B2SoundL)
-    (hv : B1.Main.SubSoundW bytecode piOf) :
+theorem aggregate_sound_outer_V {piOf : Reader → Val → FrameMap → Protocol.Compile.Proof}
+    (hb2 : B2SoundL) (hv : B1.Main.SubSoundW bytecode piOf) :
     MemoryAggregateSound (decodeV piOf) transcriptExtractor :=
   aggregate_sound_outer_of (soundHyps_of_sub hb2 hv)
 

@@ -27,14 +27,14 @@ pub(crate) type Ones = Vec<Range<usize>>;
 /// The grind of a sumcheck round: its polynomial is `eq` times a product of four lines, degree five. In the last
 /// layer the challenge is also a coordinate of `ζ`, which the table sumcheck's zerocheck reads, one more: six, as
 /// many bits.
-pub const ROUND_GRIND: u32 = fiat_shamir::grinding_bits(4 + 1);
-const _: () = assert!(fiat_shamir::grinding_bits(4 + 1 + 1) == ROUND_GRIND);
+pub const ROUND_GRIND: u32 = verifier::grinding_bits(4 + 1);
+const _: () = assert!(verifier::grinding_bits(4 + 1 + 1) == ROUND_GRIND);
 
 /// The grind before a layer's `(u_0, u_1)`, or the binary layer's `u_0`, its `step` coordinates: the children's
 /// multilinear has degree `step` in them. The last layer's are `ζ`'s first coordinates, which the zerocheck also
 /// reads, `step` more (every table sumcheck spans at least two variables, the KECCAK table's floor).
 pub fn y_grind(step: usize, last: bool) -> u32 {
-    fiat_shamir::grinding_bits((step << usize::from(last)) as u128)
+    verifier::grinding_bits((step << usize::from(last)) as u128)
 }
 
 /// Prove the bus's grand products as one batched radix-four GKR: push, pull, then count. Push and pull have one
@@ -80,7 +80,7 @@ pub(crate) fn prove_products(
     if mu % 2 == 1 {
         // The root-most layer is binary, its two children the top level, with no sumcheck rounds.
         // Its `λ` is drawn as every layer's, though it batches nothing.
-        ps.grind(fiat_shamir::grinding_bits(N_BUS_TREES as u128 - 1));
+        ps.grind(verifier::grinding_bits(N_BUS_TREES as u128 - 1));
         let _: F128 = ps.sample();
         for top in &tops {
             ps.add_scalars(top);
@@ -92,7 +92,7 @@ pub(crate) fn prove_products(
     }
     while !levels[0].is_empty() {
         let layer = Layer::new(levels.each_mut().map(|levels| levels.pop().unwrap()));
-        ps.grind(fiat_shamir::grinding_bits(N_BUS_TREES as u128 - 1));
+        ps.grind(verifier::grinding_bits(N_BUS_TREES as u128 - 1));
         let lambda = ps.sample();
         let (chi, mut children) = layer.sumcheck(&point, lambda, ps);
         for children in &mut children {
@@ -444,10 +444,12 @@ mod tests {
             balance(&mut leaves);
             let mut ps = ProverState::from_label(b"radix-four-gkr-test");
             let (point, values) = prove_products(leaves.clone(), Default::default(), &mut ps);
-            let stream = ps.into_proof().stream;
+            let proof = ps.into_proof();
             assert_eq!(
-                stream[..2],
-                [product(&leaves[0]), product(&leaves[2])].map(|x| to_scalar(&x))
+                proof[..32],
+                [product(&leaves[0]), product(&leaves[2])]
+                    .map(|x| to_scalar(&x).to_bytes())
+                    .concat()
             );
             for lane in 0..3 {
                 assert_eq!(values[lane], mle_eval_e(&leaves[lane], &point));
@@ -478,12 +480,14 @@ mod tests {
             }
             let proof = sparse_ps.into_proof();
             assert_eq!(
-                proof.stream[..2],
-                [product(&dense[0]), product(&dense[2])].map(|x| to_scalar(&x))
+                proof[..32],
+                [product(&dense[0]), product(&dense[2])]
+                    .map(|x| to_scalar(&x).to_bytes())
+                    .concat()
             );
             let mut dense_ps = ProverState::from_label(b"sparse-radix-four-gkr-test");
             assert_eq!(prove_products(dense, Default::default(), &mut dense_ps), proved);
-            assert_eq!(dense_ps.into_proof().stream, proof.stream);
+            assert_eq!(dense_ps.into_proof(), proof);
         }
     }
 
@@ -504,7 +508,7 @@ mod tests {
             balance(&mut leaves);
             let prove = |ones: [Ones; 3]| {
                 let mut ps = ProverState::from_label(b"known-identity-runs");
-                (prove_products(leaves.clone(), ones, &mut ps), ps.into_proof().stream)
+                (prove_products(leaves.clone(), ones, &mut ps), ps.into_proof())
             };
             assert!(
                 prove(Default::default()) == prove([0, 1, 2].map(|_| runs.to_vec())),

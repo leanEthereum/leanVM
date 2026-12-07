@@ -2,26 +2,37 @@ module
 
 public import LeanVM.Protocol.TableSumcheck
 public import LeanVM.Protocol.EndToEnd.Front.BusDoom
-public import ArkLib.Data.CodingTheory.ReedSolomon
-public import Clean.Air.FlatEnsemble
-public import CompPoly.Multivariate.Eval
 public import LeanVM.Protocol.Verifier.Claims
 public import LeanVM.Protocol.EndToEnd.Front.BusSpec
-import LeanVM.Protocol.Verifier
 public import LeanVM.Protocol.EndToEnd.Front.BusShare
 public import LeanVM.Protocol.EndToEnd.Complete.BusLayout
 import LeanVM.Protocol.BusSecurity
 public import LeanVM.Protocol.EndToEnd.Front.BusGkr
 
--- LeanVM/Protocol/EndToEnd/Front/TableArk.lean
-section
+/-!
+# The bus and table phases on doom
+
+The bus phase and the table sumcheck as the verifier runs them, specified on the oracle
+protocol's relations in the calculus of verifier programs. In order:
+
+* the table sumcheck's relations read as doom transitions (`xiSecurity`, `finalValuesSecurity`);
+* the table sumcheck's final values: the loop `tableTerms` returns `refTableTerms` of what it
+  reads (`tableTermsSpec`);
+* the bus phase on doom (`verifyBusBalance`, `gkrLayersSpec`);
+* the table sumcheck on doom, under the identities `TableFid` that make the program's target,
+  final value and claims the protocol's.
+-/
+
+namespace LeanVM.Protocol.EndToEnd.Front
+
+@[expose] public section
 
 /-!
-# The table sumcheck's relations
+## The table sumcheck's relations
 
 The table sumcheck phase's parts on the typed framework (`LeanVM.Protocol.TableSumcheck`): the
 batching challenge's and the final values' securities (`xiSecurity`, `finalValuesSecurity`) and
-the rounds' family. This module reads them as doom transitions:
+the rounds' family. Read as doom transitions:
 
 * `xi_escape`: the batching challenge `ξ` escapes doom on the bus seam with probability at most
   `L₀ · (B + 2) / |E|`;
@@ -32,13 +43,11 @@ the rounds' family. This module reads them as doom transitions:
   on the table seam at `tableOut`.
 -/
 
-namespace LeanVM.Protocol.EndToEnd.Front
+section
 
 open LeanVM.Parameters LeanVM.Protocol LeanVM.Protocol.TableSumcheck
 open CompPoly CMlPolynomialEval OracleComp OracleSpec
 open scoped NNReal ENNReal
-
-@[expose] public section
 
 variable (I : M3Instance)
 
@@ -86,15 +95,9 @@ theorem finalValues_keep {C : Set (∀ i, TheOracle I i)}
   say_keep (finalValuesSecurity I) hpre v hc
 
 end
-end LeanVM.Protocol.EndToEnd.Front
-
-end
-
--- LeanVM/Protocol/EndToEnd/Front/TableTerms.lean
-section
 
 /-!
-# The table sumcheck's final values
+## The table sumcheck's final values
 
 `tableTerms` (`crates/verifier/src/bus.rs`) reads each table's row evaluations, in table
 order, and accumulates the final check's value and the column claims. `refTableTerms` is the same
@@ -103,12 +106,10 @@ list per table, of the table's width) and returns `refTableTerms` of them, keepi
 the history that reads keep.
 -/
 
-namespace LeanVM.Protocol.EndToEnd.Front
+section
 
 open LeanVM.Parameters LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 open scoped ENNReal
-
-@[expose] public section
 
 /-- The per-table loop of `table_sumcheck` on the evaluations read, one list per table. -/
 def refTableTerms (constraintPowers formPowers point : List E) :
@@ -176,21 +177,15 @@ noncomputable def tableTermsSpec {T : ℝ≥0∞} (hT : T ≤ εmax) (P : List E
             List.Forall₂.cons (by dsimp only; rw [hl]; omega) hs, hr, hp⟩) le_rfl le_rfl le_rfl)
 
 end
-end LeanVM.Protocol.EndToEnd.Front
-
-end
-
--- LeanVM/Protocol/EndToEnd/Front/BusPhase.lean
-section
 
 /-!
-# The bus phase on doom
+## The bus phase on doom
 
 `verifyBusBalance layout` (`crates/verifier/src/bus.rs`) is the oracle protocol's `busPhase`
 (`LeanVM.Protocol.Bus`) on the wire, with two parts the protocol does not have: the grind before
 the fingerprint challenges (`busGrindingBits`, the challenges' error `2^{μ_bus}/|E|` discounted by
 it) and the bytecode share's sumcheck (`BusShare`), which returns only the true share, the
-fingerprint's part the protocol computes from the public bytecode. This module specifies its parts
+fingerprint's part the protocol computes from the public bytecode. Its parts are specified
 on the protocol's relations, in the calculus of verifier programs:
 
 * `alwaysSpec`: a sub-program from a fact that already decides its postcondition (the count root
@@ -202,15 +197,13 @@ on the protocol's relations, in the calculus of verifier programs:
   drawing its own combiner, is `gkrLayersSpec`.
 -/
 
-namespace LeanVM.Protocol.EndToEnd.Front
+section
 
 open LeanVM.Parameters LeanVM.Protocol LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 open CompPoly CMlPolynomialEval OracleComp OracleSpec
 open scoped NNReal ENNReal
 
-@[expose] public section
-
-/-! ## A decided postcondition -/
+/-! ### A decided postcondition -/
 
 variable {εmax : ℝ≥0∞}
 
@@ -246,7 +239,7 @@ noncomputable def alwaysSpec0 {α : Type} {p : VerifierProgram α} {Pre : List E
     {Post : α → List Ev → Prop} (hpost : ∀ a h, Post a h) : Spec p Pre Post εmax 0 0 :=
   (alwaysSpec (T := 0) hpost (by simp)).mono (fun _ h ↦ h) (fun _ _ h ↦ h) le_rfl (by simp) le_rfl
 
-/-! ## Several challenges in a row -/
+/-! ### Several challenges in a row -/
 
 /-- A sum over the tuples of `n + 1` challenges is a sum over the first and the rest. -/
 theorem sum_fin_succ_fun (n : ℕ) (F : (Fin (n + 1) → E) → ℝ≥0∞) :
@@ -350,7 +343,7 @@ theorem toAlpha_ofFn (v : Fin 16 → E) : toAlpha (List.ofFn v) = v := by
   funext i
   fin_cases i <;> rfl
 
-/-! ## The fingerprint challenges -/
+/-! ### The fingerprint challenges -/
 
 section Challenges
 
@@ -424,7 +417,7 @@ noncomputable def abSpec (hI : Bus.Conditions I) {L₀ : ℕ} (hfin : ∀ W, (ca
 
 end Challenges
 
-/-! ## The roots and the walk -/
+/-! ### The roots and the walk -/
 
 section Gkr
 
@@ -498,12 +491,13 @@ noncomputable def gkrSpec (hI : Bus.Conditions I) {L₀ : ℕ} (hfin : ∀ W, (c
 
 end Gkr
 
-/-! ## The phase -/
+/-! ### The phase -/
 
 section Phase
 
 /-- What the bus phase reads after the fingerprint challenges: the sixteen slot weights and `β`,
-the grand product's point and values, the boundary values, and the bytecode's share and point. -/
+the grand product's point and values, the boundary values, and the bytecode's share, point and
+claimed value. -/
 structure BusWit where
   /-- The sixteen slot weights. -/
   alphas : List E
@@ -523,11 +517,13 @@ structure BusWit where
   share : E
   /-- The point the share's sumcheck leaves the bytecode at. -/
   bytecodePoint : List E
+  /-- The bytecode's value there, as the proof claims it. -/
+  value : E
 
 /-- The bus phase's result on what it read (`Complete.busOut`). -/
 def BusWit.result (layout : Verifier.Layout) (w : BusWit) : BusResult :=
   Complete.busOut layout w.alphas w.beta w.point w.values w.memory w.mf w.bf w.share
-    w.bytecodePoint
+    w.bytecodePoint w.value
 
 /-- The bus phase after the grand product, followed by `k`: the count root's check, the boundary
 values, the bytecode's share and its evaluation (`shareProg`), and `k` of what was read. -/
@@ -539,15 +535,15 @@ def busTailK {β : Type} (layout : Verifier.Layout) (k : BusWit → VerifierProg
   let bf ← VerifierProgram.readScalar
   let (share, bytecodePoint, value) ← bytecodeShare alphas (r.2.1.take layout.logBytecode)
   computedBytecodeValue layout.bytecode bytecodePoint value
-  k ⟨alphas, beta, r.2.1, r.2.2, memory, mf, bf, share, bytecodePoint⟩
+  k ⟨alphas, beta, r.2.1, r.2.2, memory, mf, bf, share, bytecodePoint, value⟩
 
 /-- The share and its evaluation, the share's triple taken apart, are `shareProg`. -/
 theorem shareProg_bind {β : Type} (weights low : List E) (words : List K)
-    (k : E → List E → VerifierProgram β) :
+    (k : E → List E → E → VerifierProgram β) :
     (bytecodeShare weights low >>= fun x ↦ match x with
       | (share, bytecodePoint, value) =>
-        computedBytecodeValue words bytecodePoint value >>= fun _ ↦ k share bytecodePoint) =
-      shareProg weights low words >>= fun r ↦ k r.1 r.2.1 := by
+        computedBytecodeValue words bytecodePoint value >>= fun _ ↦ k share bytecodePoint value) =
+      shareProg weights low words >>= fun r ↦ k r.1 r.2.1 r.2.2 := by
   unfold shareProg
   simp only [VerifierProgram.bind_eq, VerifierProgram.bind_assoc]
   congr 1
@@ -557,7 +553,7 @@ challenges, the grand product at the push side's depth, and the tail followed by
 result. -/
 theorem verifyBusBalance_bind_eq {β : Type} (layout : Verifier.Layout) (f : BusResult →
     VerifierProgram β) :
-    (verifyBusBalance computedBytecodeValue layout).bind f =
+    (verifyBusBalanceEv computedBytecodeValue layout).bind f =
       (VerifierProgram.require
         ((busLayout [0, layout.logMemory, layout.logBytecode] layout.push).depth < 64)).bind
         fun _ ↦ (VerifierProgram.grindProofOfWork
@@ -566,7 +562,7 @@ theorem verifyBusBalance_bind_eq {β : Type} (layout : Verifier.Layout) (f : Bus
       abProg.bind fun ab ↦ (verifyGkrGrandProducts
         (busLayout [0, layout.logMemory, layout.logBytecode] layout.push).depth).bind
         fun r ↦ busTailK layout (fun w ↦ f (w.result layout)) ab.1 ab.2 r := by
-  rw [Complete.verifyBusBalance_eq]
+  rw [Complete.verifyBusBalanceEv_eq]
   simp only [abProg, busTailK, BusWit.result, VerifierProgram.bind_eq,
     VerifierProgram.bind_assoc, VerifierProgram.ret_bind, VerifierProgram.pure_eq]
 
@@ -641,7 +637,7 @@ def BusAt (w : BusWit) (h : List Ev) : Prop :=
 
 /-- `BusAt` from its parts. -/
 theorem busAt_of {alphas : List E} {beta : E} {point values memory : List E} {mf bf share : E}
-    {bytecodePoint : List E} {h : List Ev} (h1 : point.length = I.μBus) (h2 : values.length = 3)
+    {bytecodePoint : List E} {value : E} {h : List Ev} (h1 : point.length = I.μBus) (h2 : values.length = 3)
     (h3 : memory.length = 2)
     (h4 : share = shareTotal (vecOf (2 ^ 4) alphas)
       (slotValues layout.bytecode (point.take layout.logBytecode)))
@@ -649,7 +645,7 @@ theorem busAt_of {alphas : List E} {beta : E} {point values memory : List E} {mf
       (layerStmtOf (input, (toAlpha alphas, beta)) I.μBus ⟨values, point⟩)
       (vecOf I.busClaims (memory ++ [mf, bf]))) h) :
     BusAt I hI cands input layout ⟨alphas, beta, point, values, memory, mf, bf, share,
-      bytecodePoint⟩ h :=
+      bytecodePoint, value⟩ h :=
   ⟨h1, h2, h3, h4, h5⟩
 
 variable {εmax : ℝ≥0∞}
@@ -691,13 +687,13 @@ noncomputable def busTailSpec {β : Type} {k : BusWit → VerifierProgram β}
     fun bf ↦
   if hl : r.2.1.length = I.μBus then
     Spec.congr (shareProg_bind alphas (r.2.1.take layout.logBytecode) layout.bytecode
-      fun share bytecodePoint ↦
-        k ⟨alphas, beta, r.2.1, r.2.2, memory, mf, bf, share, bytecodePoint⟩).symm <|
+      fun share bytecodePoint value ↦
+        k ⟨alphas, beta, r.2.1, r.2.2, memory, mf, bf, share, bytecodePoint, value⟩).symm <|
     ((shareCheckSpec (T := Lk) I o₀
       (by rw [hbc, List.length_take, hl, Nat.min_eq_left hlb]; rfl) (P' bf)
       (fun _ l hp ↦ ⟨hp.1, hp.2.1, hp.2.2.1, hp.2.2.2.append l⟩)
       (fun _ hp ↦ by obtain ⟨W, hW, -⟩ := hp.2.2.2; exact ⟨W, hW⟩) hLk he).bind' fun s ↦
-      (K ⟨alphas, beta, r.2.1, r.2.2, memory, mf, bf, s.1, s.2.1⟩ halpha).mono
+      (K ⟨alphas, beta, r.2.1, r.2.2, memory, mf, bf, s.1, s.2.1, s.2.2⟩ halpha).mono
         (fun _ hp ↦ busAt_of I hI cands input layout hp.1.1 hp.1.2.1 hp.1.2.2.1 hp.2 hp.1.2.2.2)
         (fun _ _ h ↦ h) le_rfl
         le_rfl le_rfl).mono (fun _ h ↦ h) (fun _ _ h ↦ h) le_rfl zero_le le_rfl
@@ -723,7 +719,7 @@ noncomputable def busThenSpec {β : Type} {f : BusResult → VerifierProgram β}
     (hab : (2 : ℝ≥0∞)⁻¹ ^ busGrindingBits I.μBus * (abError I L₀ + 0) ≤ εmax)
     (he : roundError L₀ 4 ≤ εmax) (hT : interpLead L₀ 2 (lambdaError L₀) ≤ εmax)
     (hlam : lambdaError L₀ + 0 ≤ εmax) (hs : roundError 1 2 + 0 ≤ εmax) :
-    Spec ((verifyBusBalance computedBytecodeValue layout).bind f)
+    Spec ((verifyBusBalanceEv computedBytecodeValue layout).bind f)
       (HDoom cands (Seam.commit I) input) Q εmax
       (if busGrindingBits I.μBus = 0 then abError I L₀ + 0 else 0) T :=
   Spec.congr (by rw [verifyBusBalance_bind_eq, hdepth]; rfl) <|
@@ -741,15 +737,9 @@ noncomputable def busThenSpec {β : Type} {f : BusResult → VerifierProgram β}
 end Phase
 
 end
-end LeanVM.Protocol.EndToEnd.Front
-
-end
-
--- LeanVM/Protocol/EndToEnd/Front/TablePhase.lean
-section
 
 /-!
-# The table sumcheck on doom
+## The table sumcheck on doom
 
 `tablePhase layout bus` (`crates/verifier/src/lib.rs` and `bus.rs`) is the oracle
 protocol's `tableSumcheck` (`LeanVM.Protocol.TableSumcheck`) on the wire: a grind for the batch's
@@ -770,16 +760,14 @@ claim of the protocol's output is among the program's, through a column numberin
 are statements about the instance and the layout only, discharged for leanISA separately.
 -/
 
-namespace LeanVM.Protocol.EndToEnd.Front
+section
 
 open LeanVM.Parameters LeanVM.Protocol LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 open LeanVM.Protocol.TableSumcheck
 open CompPoly CMlPolynomialEval OracleComp OracleSpec
 open scoped NNReal ENNReal
 
-@[expose] public section
-
-/-! ## The program's quantities -/
+/-! ### The program's quantities -/
 
 /-- The number of constraints, `Σ n_constraints`. -/
 def nCons : ℕ := (tables.map Table.nConstraints).sum
@@ -965,6 +953,7 @@ noncomputable def tablePhaseSpec (colOf : I.ColumnId → ℕ) (w : BusWit)
     le_rfl
 
 end
-end LeanVM.Protocol.EndToEnd.Front
 
 end
+
+end LeanVM.Protocol.EndToEnd.Front

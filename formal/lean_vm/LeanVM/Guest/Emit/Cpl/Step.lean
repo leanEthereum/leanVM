@@ -7,9 +7,11 @@
 
 module
 
-public import LeanVM.Guest.Emit.Cpl.Call
 public import LeanVM.Guest.Emit.Cpl.Hook
-public import LeanVM.Guest.B2C.FnIdx
+import LeanVM.Guest.B2C.FnIdx
+public import LeanVM.Guest.Emit.Cpl.Frame
+public import LeanVM.Guest.Emit.Cpl.Env
+import LeanVM.Guest.B2C.CplPath
 
 /-!
 # The induction's statement

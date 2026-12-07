@@ -7,11 +7,16 @@
 
 module
 
-public import LeanVM.Guest.EndExecCAlign
+import LeanVM.Guest.EndExecCAlign
 public import LeanVM.Guest.Bridge.AllocLink
 public import LeanVM.Guest.Bridge.AllocSound
 public import LeanVM.Guest.Bridge.AllocCur
 public import LeanVM.Guest.Memory.Cursor
+public import LeanVM.Guest.EndExecX
+import LeanVM.Guest.Bridge.FrameMap
+import LeanVM.Guest.Memory.GuestFresh
+import Clean.Circuit.Basic
+import Std.Tactic.BVDecide.Normalize.Prop
 
 /-!
 # The bump pointer's track

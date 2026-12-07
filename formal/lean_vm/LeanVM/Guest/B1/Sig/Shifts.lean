@@ -6,8 +6,8 @@
 
 module
 
-public import LeanVM.Guest.B1.Sig.Merkle
 public import LeanVM.Guest.Value.Bits
+public import LeanVM.Guest.Renumber
 
 /-!
 # Shifts of bits

@@ -14,7 +14,7 @@ checks' `frameOk` and `frameWinS` from them). It differs only in how it is evalu
 * one dispatch on the instruction per offset, to a small function per kind (`iXor`, …), each taking
   what the step reads and building the next state from it, so that a step instantiates a few small
   bodies rather than `offF`, `stepF`, `execF` and `nonJump` in turn;
-* the state forced at each offset, `Exec`'s stores and last instructions included (`forceK`), and the
+* the state taken apart at each offset, `Exec`'s stores and last instructions included (`forceK`), and the
   offset counter a literal (`nextK`);
 * tries read and written by `Check.getF` and `Check.setF`, sets of offsets as the bits of a number
   (`bhas`, `badd`), tests on `Bool.rec` and raw `Nat` operations;
@@ -57,10 +57,6 @@ def orK (a b : Bool) : Bool := Bool.rec b true a
 /-- `k n`, `n` evaluated to a literal first. -/
 def natF {β : Type} (n : ℕ) (k : ℕ → β) : β := Nat.casesOn (motive := fun _ ↦ β) (Nat.succ n) (k 0) k
 
-/-- `k l`, the spine of `l` evaluated first. -/
-noncomputable def listF {α β : Type} (l : List α) : (List α → β) → β :=
-  List.rec (motive := fun _ ↦ (List α → β) → β) (fun k ↦ k []) (fun a _ ih k ↦ ih fun as ↦ k (a :: as)) l
-
 /-- Key `o` is in the set of units. -/
 noncomputable def hasU (t : Trie Unit) (o : ℕ) : Bool :=
   Option.casesOn (motive := fun _ ↦ Bool) (getF t o) false fun _ ↦ true
@@ -100,15 +96,14 @@ noncomputable def memFindK (m : List (ℕ × ℕ × Sym)) (q off : ℕ) : Option
 
 /-! ## The state -/
 
-/-- `k A`, `A` and its parts evaluated first. -/
+/-- `k A`, `A` taken apart and rebuilt from its fields, so that a step reads a field, not a projection of the
+state before. Its fields are not forced: a field's next read evaluates it, and forcing each at every offset
+substitutes the rest of the step once per field. -/
 noncomputable def forceK {β : Type} (A : FSt) (k : FSt → β) : β :=
   FSt.casesOn (motive := fun _ ↦ β) A fun st w nz hq hs cp one ↦
-    St.casesOn (motive := fun _ ↦ β) st fun env mem prev ↦
-    env.seq fun env ↦ listF mem fun mem ↦ listF prev fun prev ↦ natF w fun w ↦ natF nz fun nz ↦
-    hq.seq fun hq ↦ hs.seq fun hs ↦ cp.seq fun cp ↦ one.seq fun one ↦
-      k ⟨⟨env, mem, prev⟩, w, nz, hq, hs, cp, one⟩
+    St.casesOn (motive := fun _ ↦ β) st fun env mem prev ↦ k ⟨⟨env, mem, prev⟩, w, nz, hq, hs, cp, one⟩
 
-/-- `k o`, `o`'s state evaluated first. -/
+/-- `k o`, `o`'s state taken apart first (`forceK`). -/
 noncomputable def optF {β : Type} (o : Option FSt) (k : Option FSt → β) : β :=
   Option.casesOn (motive := fun _ ↦ β) o (k none) fun A ↦ forceK A fun A ↦ k (some A)
 
@@ -222,6 +217,12 @@ noncomputable def cellMem {β : Type} (A : FSt) (a o d : ℕ) (k : Trie Sym → 
     fun v ↦ k (Option.casesOn (motive := fun _ ↦ Trie Sym) (getF A.st.env d) (setF v envDepth A.st.env d)
       fun _ ↦ A.st.env) A.st.mem
 
+/-- `ownW`. -/
+noncomputable def ownWK (A : FSt) (a o : ℕ) : Bool :=
+  Option.casesOn (motive := fun _ ↦ Bool) (getF A.st.env a) false fun s ↦
+    Sym.casesOn (motive := fun _ ↦ Bool) s false (fun _ ↦ false) fun e ↦
+      Nat.blt (Nat.add e o) pcLim &&! bhas A.w (Nat.add e o)
+
 /-- A `DEREF` of mode `cell` after `cellF` (its fields `w nz hq`): `addS` when `d = a`, `nextF`. -/
 noncomputable def cellNext (Fn : FFun) (run : FRun) (i : ℕ) (c : HC) (pend : FPend) (A : FSt) (a o d : ℕ)
     (w nz : ℕ) (hq : Trie Unit) : FRes :=
@@ -234,7 +235,8 @@ noncomputable def cellNext (Fn : FFun) (run : FRun) (i : ℕ) (c : HC) (pend : F
       (fun _ ↦ derefGo Fn run i c pend A a o d .cell env mem w nz hq hs A.cp)
       fun e ↦ bif! Nat.blt (Nat.add e o) pcLim then
           derefGo Fn run i c pend A a o d .cell env mem
-            (bif! bhas w d then badd w (Nat.add e o) else w) nz hq hs (setF d envDepth A.cp (Nat.add e o))
+            (bif! bhas w d then badd w (Nat.add e o) else bif! bhas A.w (Nat.add e o) then badd w d else w) nz hq hs
+            (setF d envDepth A.cp (Nat.add e o))
         else derefGo Fn run i c pend A a o d .cell env mem w nz hq hs A.cp
 
 /-- `DEREF` of mode `cell` (`cellF`). -/
@@ -245,10 +247,10 @@ noncomputable def iDerefCell (Fn : FFun) (ob : ℕ) (run : FRun) (i : ℕ) (c : 
   else bif! bhas ob i then cellNext Fn run i c pend A a o d (badd A.w d) (badd A.nz a) (addQK A.hq a o)
   else cellNext Fn run i c pend A a o d A.w (badd A.nz a) A.hq
 
-/-- `DEREF`. -/
+/-- `DEREF`: a store's offset reads the pointer's word (`ownWK`) only when its frame side is unwritten. -/
 noncomputable def iDeref (Fn : FFun) (sb ob : ℕ) (run : FRun) (i : ℕ) (c : HC) (pend : FPend) (A : FSt)
     (a o d : ℕ) (mode : DerefMode) : FRes :=
-  bif! bhas A.w a &&! (!bhas sb i ||! bhas A.w d) then
+  bif! bhas A.w a &&! (!bhas sb i ||! bhas A.w d ||! ownWK A a o) then
     DerefMode.casesOn (motive := fun _ ↦ FRes) mode
       (iDerefCell Fn ob run i c pend A a o d)
       (derefGo Fn run i c pend A a o d .pc A.st.env
@@ -456,14 +458,6 @@ noncomputable def frameOkK (Fn : FFun) (Sl : List ℕ) (C : List (List OffsetIns
     match frameRunC Fn (ofNatsR Sl) (ofNatsR Fn.Ol) C 0 Fn.hints (some (entryF Fn)) [] with
     | some (none, []) => true
     | _ => false
-
-/-- `Mode.pcsIncr`: the pcs from `p` on increase. -/
-noncomputable def pcsIncrGo (l : List (ℕ × List Hint)) : ℕ → Bool :=
-  List.rec (motive := fun _ ↦ ℕ → Bool) (fun _ ↦ true) (fun a _ ih p ↦ andK (Nat.blt p a.1) (ih a.1)) l
-
-/-- `Mode.pcsIncr`, for the kernel. -/
-noncomputable def pcsIncrK (l : List (ℕ × List Hint)) : Bool :=
-  List.casesOn (motive := fun _ ↦ Bool) l true fun a l ↦ pcsIncrGo l a.1
 
 /-- The length of the chunks' concatenation, chunk by chunk. -/
 noncomputable def lenC {α : Type} (C : List (List α)) : ℕ :=

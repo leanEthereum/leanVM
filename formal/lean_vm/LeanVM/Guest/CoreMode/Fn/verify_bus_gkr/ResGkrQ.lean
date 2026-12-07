@@ -8,20 +8,29 @@
 
 module
 
-public import LeanVM.Guest.CoreMode.Fam.LoopCtr
-public import LeanVM.Guest.CoreMode.Fam.MonoChain
-public import LeanVM.Guest.CoreMode.Gen.TermCallers
+import LeanVM.Guest.CoreMode.Fam.LoopCtr
+import LeanVM.Guest.CoreMode.Fam.MonoChain
+import LeanVM.Guest.CoreMode.Gen.TermCallers
 public import LeanVM.Guest.CoreMode.Fn.verify_bus_gkr.ResGkrS
-public import LeanVM.Guest.CoreMode.Fam.RefAll
-public import LeanVM.Guest.B1.VerifySub.SoundFront
+import LeanVM.Guest.CoreMode.Fam.RefAll
+import LeanVM.Guest.B1.VerifySub.SoundFront
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«verify_sub»
-import LeanVM.Guest.Data.ValNames.«gkr_last_layers__L»
-import LeanVM.Guest.Data.ValNames.«gkr_layer__L»
-import LeanVM.Guest.Data.ValNames.«gkr_layers__L»
-import LeanVM.Guest.Data.ValNames.«gkr_layers__L_loop0»
-import LeanVM.Guest.Data.ValNames.«verify_bus_gkr»
+import LeanVM.Guest.Data.ValNames.verify_sub
+import LeanVM.Guest.Data.ValNames.gkr_last_layers__L
+import LeanVM.Guest.Data.ValNames.gkr_layer__L
+import LeanVM.Guest.Data.ValNames.gkr_layers__L
+import LeanVM.Guest.Data.ValNames.gkr_layers__L_loop0
+import LeanVM.Guest.Data.ValNames.verify_bus_gkr
 public import LeanVM.Guest.Data.NameStrings
+public import LeanVM.Guest.CoreMode.Fam.RefDefs
+public import LeanVM.Guest.B1.VerifySub.Template
+import LeanVM.Guest.EndExecW
+import LeanVM.Guest.EndExecDefs
+import LeanVM.Guest.B1.VerifySub.Body
+import LeanVM.Guest.Value.FieldBits
+import Clean.Circuit.Basic
+import Std.Tactic.BVDecide.Normalize.Bool
+import LeanVM.Guest.B2C.CplSpec
 
 /-!
 # `verify_bus_gkr`'s cursors
@@ -105,22 +114,6 @@ theorem vs_vbg_sites :
 
 variable {r : Ref}
 
-/-- A callee's frame, at a call entered. -/
-theorem kid_fn {P : Core.Program} {rd : Reader} {c : Call} {σI : Val} {J : Inst} {g : FnId} {σ : Val}
-    {bufs : List ℕ} {kids : List Tree} (hJt : J.t = .node g σ bufs kids)
-    (hval : c.taken = true → J.t.Valid P rd (c.args.map σI) (c.rets.map σI))
-    (hph : c.taken = false → ∃ g σ', J.t = .phantom g σ') :
-    ∃ fn, P.find? g = some fn ∧ fn.params.map σ = c.args.map σI := by
-  have hct : c.taken = true := by
-    cases h : c.taken
-    · obtain ⟨g', σ', h'⟩ := hph h
-      rw [hJt] at h'; cases h'
-    · rfl
-  have hJv := hval hct
-  rw [hJt] at hJv
-  obtain ⟨fn, hfn, hpar, -⟩ := hJv
-  exact ⟨fn, hfn, hpar⟩
-
 /-- **`verify_bus_gkr`'s cursor passes down from `verify_sub`.** -/
 theorem vbgQ_step (hr : r.Ok) :
     Res.KidStep coreProgram r.img.read B2C.H (honestInsts coreProgram B2C.fs B2C.H r.hdr r.T) VbgQ := by
@@ -132,7 +125,7 @@ theorem vbgQ_step (hr : r.Ok) :
   -- the caller is `verify_sub`
   have hcal := List.all_eq_true.mp (Res.calls_sites (Res.termCallers_all fnI (List.mem_of_find?_eq_some hfI)) hw c hc)
     (fn_idx% «verify_bus_gkr», fn_idx% «verify_sub») (by decide)
-  have hnI := Da.fn_name_of_find hfI
+  have hnI := Program.id_of_find? hfI
   rw [hcf] at hcal
   simp only [bne_self_eq_false, Bool.false_or, Bool.or_eq_true, Bool.and_eq_true, beq_iff_eq] at hcal
   have hvs : fI = fn_idx% «verify_sub» := by
@@ -160,7 +153,7 @@ theorem vbgQ_step (hr : r.Ok) :
   obtain ⟨-, hb⟩ := Res.holds_of_valid Res.fs_pos hv hfI
   rw [VerifySub.vs_body] at hb
   have hκ : r.κ ≤ 28 := logMemorySize_le_28 (e := r.exec) hr.size
-  obtain ⟨hexp, hwin⟩ := carryQ_all hr I hI _ σI bufsI kidsI hIt _ hfI (fn_idx% «verify_sub», 4, .tab)
+  obtain ⟨hexp, hwin, -⟩ := carryQ_all hr I hI _ σI bufsI kidsI hIt _ hfI (fn_idx% «verify_sub», 4, .tab)
     (by decide) rfl (.n (val% «verify_sub» "g_squares")) (by rw [VerifySub.vs_params]; rfl)
   obtain ⟨⟨F⟩, -⟩ := VerifySub.vs_front (by omega) r.img (fun _ _ _ h ↦ Res.KidRel.rel h)
     (bytecode := List.replicate (2 ^ 23) 0) List.length_replicate hexp hwin hb
@@ -374,7 +367,7 @@ theorem glQ_step (hr : r.Ok) :
   obtain ⟨fn, hfn, hpar⟩ := kid_fn hJt hval hph
   have hcf : c.f = glName p o := by rw [← hname, hJt]; rfl
   have hc : c ∈ calls es := List.mem_of_getElem? hci
-  obtain ⟨fn', hf', hp', -⟩ := glIs_sound (glIs_layers p hp o ho)
+  obtain ⟨fn', hf', hp', -⟩ := fnIs_sound (gl_fnIs_layers p hp o ho)
   obtain rfl : fn = fn' := Option.some.inj (hfn.symm.trans hf')
   rw [hp', glParams_eq] at hpar
   suffices H : ∃ m q, σ (.n 3) = gen ^ m ∧ m < 4 ∧ σ (.n 4) = gen ^ (4 * m + p) ∧ σ (.n 5) = gen ^ (2 - o) ∧

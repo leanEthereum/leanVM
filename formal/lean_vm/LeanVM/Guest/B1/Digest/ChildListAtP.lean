@@ -7,7 +7,12 @@
 
 module
 
-public import LeanVM.Guest.B1.Digest.MonoAtNP
+public import LeanVM.Guest.B1.Digest.ValidPops
+public import LeanVM.Guest.B1.Digest.ChildListCore
+public import LeanVM.Guest.B1.Digest.LoopAtP
+import LeanVM.Guest.B1.Digest.MonoAtP
+import LeanVM.Guest.B1.Digest.ChildListComplete
+import LeanVM.Guest.B1.Digest.ChildListCLast
 
 /-!
 # The walk by hinted indices' helpers, with their pops

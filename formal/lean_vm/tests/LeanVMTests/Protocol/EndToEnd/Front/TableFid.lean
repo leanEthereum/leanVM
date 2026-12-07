@@ -3,12 +3,20 @@ import LeanVM.Protocol.EndToEnd.Claims
 import LeanVM.Protocol.EndToEnd.Front.BusStack
 import LeanVM.Protocol.EndToEnd.Complete.BusSide
 import LeanVM.Protocol.EndToEnd.Front.TableFidLeanIsa
-
--- tests/LeanVMTests/Protocol/EndToEnd/Front/BusPadding.lean
-section
+import LeanVM.Facts.Verifier
 
 /-!
-# Tests: the padding weight
+# Tests: the front phases' fidelity
+
+The parts, in order:
+
+* The padding weight
+* Stacked blocks and forms
+* The table phase's identities at leanISA
+-/
+
+/-!
+## The padding weight
 
 * **On the cube.** At every cube point of three coordinates, the verifier's `padding_weight` is
   the indicator of the rows the announced count leaves as padding, `[x ≥ n]`, for every count
@@ -42,13 +50,8 @@ example (r₀ r₁ : E) :
 
 end LeanVMTests.Protocol.EndToEnd.Front.BusPadding
 
-end
-
--- tests/LeanVMTests/Protocol/EndToEnd/Front/Stack.lean
-section
-
 /-!
-# Tests: stacked blocks and forms
+## Stacked blocks and forms
 
 * **The verifier's order is the protocol's.** For block sizes with ties, `stack_offsets`' order
   (`ordL`) reads the blocks largest first, ties by index, which is the protocol's stable sort
@@ -88,7 +91,7 @@ def blocks : List ℕ := List.range sizes.length
     decide (sizes.getD j 0 < sizes.getD i 0 ∨ (sizes.getD j 0 = sizes.getD i 0 ∧ j ≤ i))) !=
       sortedL blocks κ
 
-/-! ## Forms -/
+/-! ### Forms -/
 
 /-- A form with a repeated monomial. -/
 def f₁ : Form := ⟨[([0, 1], 3), ([2], 5)]⟩
@@ -120,13 +123,8 @@ def formVal (forms : List (List Form)) (t k : ℕ) : E := ((forms.getD t []).get
 
 end LeanVMTests.Protocol.EndToEnd.Front.Stack
 
-end
-
--- tests/LeanVMTests/Protocol/EndToEnd/Front/TableFid.lean
-section
-
 /-!
-# Tests: the table phase's identities at leanISA
+## The table phase's identities at leanISA
 
 * **Flushes at values in `E`.** At values of a table's columns outside `K`, every opcode table's
   verifier flushes evaluate to the instance's flush polynomials evaluated by `eval₂`, in order
@@ -157,20 +155,22 @@ def s₁ : Sizes := ⟨16, by decide, ![2 ^ 16, 2 ^ 3, 2 ^ 16, 2 ^ 4, 2 ^ 16, 2 
 /-- The instance at the test's sizes. -/
 abbrev I₁ : M3Instance := leanIsaInstance prog4 s₁
 
-/-! ## Flushes and constraints at values in `E` -/
+/-! ### Flushes and constraints at values in `E` -/
 
 /-- Values of table `t`'s columns outside `K`: `y`-multiples of the column index plus one. -/
 def eOf (t : Fin 6) : Fin (width (opIdx t)) → E := fun i ↦ yE * (i.val : E) + 1
 
 /-- The verifier's flushes of a side, evaluated at `eOf t`. -/
 def refVals (t : Fin 6) (side : Side) : List (List E) :=
+  let r := rowE (eOf t)
   (Complete.refSide t side).map fun coords ↦
-    (List.range 16).map fun k ↦ (coords.getD k {}).evaluate (rowE (eOf t))
+    (List.range 16).map fun k ↦ (coords.getD k {}).evaluate r
 
 /-- The instance's flushes of a side, evaluated at `eOf t`. -/
 def instVals (t : Fin 6) (side : Side) : List (List E) :=
+  let r := eOf t
   ((LeanIsa.flushes (opIdx t)).filter fun f ↦ decide (f.1 = side)).map
-    fun f ↦ f.2.toList.map fun P ↦ P.eval₂ (algebraMap K E) (eOf t)
+    fun f ↦ f.2.toList.map fun P ↦ P.eval₂ (algebraMap K E) r
 
 #guard refVals 3 .push == instVals 3 .push
 #guard refVals 3 .pull == instVals 3 .pull
@@ -187,7 +187,7 @@ example (t : Fin 6) (side : Side) : refVals t side = instVals t side := refFlush
   (LeanIsa.constraints (opIdx 4)).map fun P ↦
     P.eval₂ (algebraMap K E) fun i ↦ yE * (i.val : E) + 1
 
-/-! ## The instance's shape -/
+/-! ### The instance's shape -/
 
 example : I₁.B = 2 := sumcheckB_leanIsa _ _
 example : I₁.boundaryColumns = [memCol 0, memCol 1, memCol 2, bfcntCol] :=
@@ -200,7 +200,7 @@ example : I₁.μBus ≠ 0 := μBus_ne_zero _ _
 example : (busLayout [0, (verifierLayout prog4 s₁).logMemory, (verifierLayout prog4 s₁).logBytecode]
     (verifierLayout prog4 s₁).push).depth = I₁.μBus := busDepth_leanIsa _ _
 
-/-! ## The weights -/
+/-! ### The weights -/
 
 /-- Sixteen slot weights outside `K`. -/
 def α₁₆ : List E := (List.range 16).map fun i : ℕ ↦ yE ^ (i + 1)
@@ -231,7 +231,7 @@ def bndPushAgrees (w : BusWit) : Bool :=
 /-- A read whose share is the bytecode's. -/
 def r₁₆ : BusWit :=
   ⟨α₁₆, yE, [yE, 1, yE + 1, 1], [0, 1, yE], [1, yE], yE, 1,
-    trueShare sTiny [yE, 1, yE + 1, 1], []⟩
+    trueShare sTiny [yE, 1, yE + 1, 1], [], 0⟩
 
 /-- The same read with another share. -/
 def rWrong : BusWit := { r₁₆ with share := r₁₆.share + 1 }
@@ -246,12 +246,12 @@ example : bndPushAgrees r₁₆ = true := by
   rw [bnd_push prog4 sTiny r₁₆ rfl rfl rfl (by decide) (by decide)]
   simp
 
-/-! ## Inhabitants -/
+/-! ### Inhabitants -/
 
 /-- A read of the bus phase of the right shape at the test's sizes. -/
 def w₀ : BusWit :=
   ⟨α₁₆, yE, List.replicate I₁.μBus yE, [0, 1, yE], [1, yE], yE, 1,
-    trueShare s₁ (List.replicate I₁.μBus yE), []⟩
+    trueShare s₁ (List.replicate I₁.μBus yE), [], 0⟩
 
 example : w₀.Shaped I₁ (verifierLayout prog4 s₁) := ⟨by simp [w₀], rfl, rfl, rfl⟩
 
@@ -268,5 +268,3 @@ example (input : PublicInput) (ξ : E) :
 #guard fpsOf yE == [yE ^ 2, yE ^ 3, yE ^ 4]
 
 end LeanVMTests.Protocol.EndToEnd.Front.TableFid
-
-end

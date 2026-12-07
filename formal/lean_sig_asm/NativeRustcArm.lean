@@ -7,6 +7,7 @@ public import NativeRustcArm.Hasher.Update
 public import NativeRustcArm.Hasher.Finalize
 public import NativeRustcArm.Sphincs
 public import NativeRustcArm.Rodata
+public import NativeRustcArm.Callees
 
 /-!
 # The rustc-compiled leanSPHINCS verifier on AArch64
@@ -48,10 +49,18 @@ contracts. The build fails if an axiom footprint grows beyond Lean's three stand
 #guard_msgs (whitespace := lax) in
 #print axioms NativeRustcArm.SphincsVerifier.verify_confined
 
-/-- info: 'NativeRustcArm.Sphincs.rc_data' depends on axioms: [propext] -/
-#guard_msgs (whitespace := lax) in
-#print axioms NativeRustcArm.Sphincs.rc_data
-
 /-- info: 'NativeRustcArm.Sphincs.lh_data' depends on axioms: [propext] -/
 #guard_msgs (whitespace := lax) in
 #print axioms NativeRustcArm.Sphincs.lh_data
+
+/-- info: 'NativeRustcArm.callees' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms NativeRustcArm.callees
+
+/-- info: 'NativeRustcArm.Common.rc_data' depends on axioms: [propext] -/
+#guard_msgs (whitespace := lax) in
+#print axioms NativeRustcArm.Common.rc_data
+
+/-- info: 'NativeRustcArm.RcAt.of_table' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms NativeRustcArm.RcAt.of_table

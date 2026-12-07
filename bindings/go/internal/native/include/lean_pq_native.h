@@ -7,7 +7,7 @@
  * Buffers returned through lpq_buffer must be released with lpq_buffer_free exactly once.
  *
  * Public keys and messages are 32 bytes. Secret keys in both schemes are their 32-byte seed.
- * leanXMSS signatures are 2404 bytes and leanSPHINCS signatures are 7740 bytes.
+ * leanXMSS signatures are 1556 bytes and leanSPHINCS signatures are 7740 bytes.
  *
  * A VRF key is a 32-byte seed and slots [start, end), end <= 2^31. VRF roots are 32 bytes and
  * proofs 1024: the slot's secret, then its leaf's 31 siblings.
@@ -33,23 +33,30 @@ void lpq_buffer_free(uint8_t *data, size_t len);
  * if it runs with another count, or in a process forked after it started.
  */
 int32_t lpq_setup(size_t threads);
+/* Nonzero on: lower peak memory, slower proving. Off by default. */
+void lpq_set_low_memory(int32_t on);
 /* Proofs and signatures are compatible only between builds with the same protocol version. */
 uint32_t lpq_protocol_version(void);
 
+/* The specification's key, over the whole tree. Slow: it hashes all 2^32 one-time keys, so keep its cache. */
 int32_t lpq_xmss_secret_key_generate(lpq_xmss_secret_key **out);
+/* The specification's key again, from its 32-byte seed. A pruned key is restored with its range, or from its cache. */
 int32_t lpq_xmss_secret_key_from_bytes(const uint8_t *data, size_t len, lpq_xmss_secret_key **out);
+/* A key over the leaf indices [first, last] only, for testnets and custom setups: its public key is not the specification's. Fails if first > last. */
+int32_t lpq_xmss_secret_key_from_seed_pruned(const uint8_t *seed, size_t seed_len, uint32_t first, uint32_t last, lpq_xmss_secret_key **out);
+/* The key's 32-byte seed alone, whatever its range. */
 int32_t lpq_xmss_secret_key_to_bytes(lpq_xmss_secret_key *key, lpq_buffer *out);
 /*
- * The trees a key holds, without any secret, and a key loaded from its seed, its 32-byte public
- * key and those bytes in place of building the trees. Loading checks the cache against the public
- * key, and fails for any bytes that are not this key's cache.
+ * A key's cache, without any secret: its range, then the lowest level of its tree it stores. And a key,
+ * pruned or not, loaded from its seed, its 32-byte public key and those bytes in place of building the tree.
+ * Loading checks the cache against the public key, and fails for any bytes that are not this key's cache.
  */
 int32_t lpq_xmss_secret_key_cache_to_bytes(lpq_xmss_secret_key *key, lpq_buffer *out);
 int32_t lpq_xmss_secret_key_from_cache_bytes(const uint8_t *seed, size_t seed_len, const uint8_t *public_key, size_t public_key_len, const uint8_t *cache, size_t cache_len, lpq_xmss_secret_key **out);
 int32_t lpq_xmss_secret_key_public_key(lpq_xmss_secret_key *key, lpq_buffer *out);
-int32_t lpq_xmss_secret_key_prepare(lpq_xmss_secret_key *key, uint32_t leaf_index);
-/* Sets how many recently used bottom trees the key caches, 8 by default. Each takes about 5 KiB. */
-int32_t lpq_xmss_secret_key_set_bottom_tree_cache_size(lpq_xmss_secret_key *key, size_t size);
+/* The leaf indices the key signs at, both ends included: every one unless pruned. */
+int32_t lpq_xmss_secret_key_leaf_indices(lpq_xmss_secret_key *key, uint32_t *first, uint32_t *last);
+/* Fails for a leaf index outside the range. */
 int32_t lpq_xmss_secret_key_sign(lpq_xmss_secret_key *key, const uint8_t *message, size_t message_len, uint32_t leaf_index, lpq_buffer *out);
 void lpq_xmss_secret_key_destroy(lpq_xmss_secret_key *key);
 /* Returns 0 when the signature verifies and 1, with lpq_last_error set, when it does not. */
@@ -74,7 +81,7 @@ int32_t lpq_sphincs_verify(const uint8_t *public_key, size_t public_key_len, con
 
 /*
  * Raw signatures are concatenated fixed-width records of public key (32) | message (32) |
- * signature: 2468-byte records for leanXMSS and 7804-byte records for leanSPHINCS. Children are
+ * signature: 1620-byte records for leanXMSS and 7804-byte records for leanSPHINCS. Children are
  * at most 16 aggregates; the call neither consumes nor retains them.
  */
 int32_t lpq_aggregate_create(lpq_aggregate *const *children, size_t child_count, const uint8_t *xmss, size_t xmss_count, const uint8_t *sphincs, size_t sphincs_count, lpq_aggregate **out);

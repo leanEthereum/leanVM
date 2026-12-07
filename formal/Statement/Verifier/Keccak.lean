@@ -43,16 +43,6 @@ def rmfeProject : List ℕ :=
     0x6690aec7cd21, 0x5d8f9a42bb1f, 0x73485763e690, 0x3750967c6ea1, 0x12cf8dd4259f,
     0x1ba84b3e3750, 0x0ad0c9f715a1, 0x064fb8ad0c9f, 0x456864fb8ad0, 0x400000000000]
 
-def carrylessAux : (fuel a b out : ℕ) → ℕ
-  | 0, _, _, out => out
-  | fuel + 1, a, b, out =>
-    if b = 0 then out
-    else carrylessAux fuel (a <<< 1) (b >>> 1) (if b % 2 = 1 then out ^^^ a else out)
-
-/-- `carryless a b`: the product of two binary polynomials, the cost machine's carry-less
-product (`CostMachine.lean`). -/
-def carryless (a b : ℕ) : ℕ := carrylessAux b a b 0
-
 /-! ### Claims and the round's linear map -/
 
 structure KeccakClaim where
@@ -183,11 +173,12 @@ def keccakFirstClaim (inst segment lanePoint output : List E) (committed : E) : 
   ⟨committed + last, eqKernel (inst.take 4), inst.drop 4 ++ segment, weights⟩
 
 /-- The reduction, a random claim on every segment's output at `inst`, `keccakDepth` layers down
-to the committed inputs. The last segment's output is the permutation's, claimed by the table's
-lanes `output` at `inst`; the others are committed. It leaves openings of `q_keccak`: the committed
-outputs as words at one point (column claims), and the column's 64 slices at another (the point and
-the slices, for ring switching). The `KECCAK` table's point and lanes always have the shape the
-reduction needs, its log-height at least `keccakMinStepsLog`, so the shape is not checked. -/
+to the committed inputs. Of the two segments (`keccakSegments`), the last's output is the
+permutation's, claimed by the table's lanes `output` at `inst`, and the first's is committed. It
+leaves openings of `q_keccak`: the committed output as words at one point (a column claim), and the
+column's 64 slices at another (the point and the slices, for ring switching). The `KECCAK` table's
+point and lanes always have the shape the reduction needs, its log-height at least
+`keccakMinStepsLog`, so the shape is not checked. -/
 def verifyKeccak (logSteps : ℕ) (inst output : List E) : VerifierProgram
     (List ColumnClaim × List E × List E) := do
   let packBits := logSteps - 4
@@ -195,23 +186,21 @@ def verifyKeccak (logSteps : ℕ) (inst output : List E) : VerifierProgram
   VerifierProgram.grindProofOfWork (grindingBits (keccakSegmentBits + keccakLaneBits))
   let segment ← VerifierProgram.sampleChallenges keccakSegmentBits
   let lanePoint ← VerifierProgram.sampleChallenges keccakLaneBits
-  let committed ← if 1 < keccakSegments then VerifierProgram.readScalar else pure 0
+  let committed ← VerifierProgram.readScalar
   let first := keccakFirstClaim inst segment lanePoint output committed
   let claim ← keccakLayers logSteps (List.range keccakDepth) first
   -- The committed outputs, whose instance weights are an eq already: slice 0 holds the slot's
   -- weight, the others `x^z` times it.
-  let outputs ← if 1 < keccakSegments then do
-      let (slot, weights, value) ← keccakOpen logSteps first 1 (keccakSegments - 1) committed
-      let word ← VerifierProgram.readScalar
-      VerifierProgram.require (weights.headD 0 * word = value)
-      pure [(⟨qkeccak, inst ++ slot, word⟩ : ColumnClaim)]
-    else pure []
+  let (outputSlot, outputWeights, outputValue) ←
+    keccakOpen logSteps first 1 (keccakSegments - 1) committed
+  let word ← VerifierProgram.readScalar
+  VerifierProgram.require (outputWeights.headD 0 * word = outputValue)
   -- The inputs: the instances of a pack first, then the slot.
   let (low, value) ← sumcheck claim.value 3 (List.replicate 4 none)
   let (slot, weights, value) ← keccakOpen logSteps claim 0 keccakSegments value
   let slices ← VerifierProgram.readScalars kBits
   VerifierProgram.require (multilinearEval claim.mu low * dot weights slices = value)
-  return (outputs, low ++ claim.point.take packBits ++ slot, slices)
+  return ([⟨qkeccak, inst ++ outputSlot, word⟩], low ++ claim.point.take packBits ++ slot, slices)
 
 end LeanVM.Protocol.Verifier
 

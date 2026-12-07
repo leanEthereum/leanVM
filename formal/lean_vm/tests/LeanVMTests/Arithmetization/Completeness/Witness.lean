@@ -2,11 +2,18 @@ import LeanVM.Arithmetization.Completeness.Theorem
 import LeanVMTests.Arithmetization.Completeness.Fixture
 import LeanVM.Arithmetization.Completeness.Witness
 
--- tests/LeanVMTests/Arithmetization/Completeness/LongRun.lean
-section
+/-!
+# Tests: the witness and completeness
+
+The parts, in order:
+
+* No witness represents a run over the row cap
+* Constraint completeness
+* The prover data of the witness
+-/
 
 /-!
-# Tests: no witness represents a run over the row cap
+## No witness represents a run over the row cap
 
 A valid execution is unbounded: its steps are limited only by the memory `κ ≤ 30`, and `JUMP` loads
 the frame pointer from memory, so frames `g^(4 j)` can fill all `2^30` cells. For every program
@@ -111,7 +118,7 @@ theorem Shape.pcFinal_ne {prog : LeanIsaProgram} (h : Shape prog) {s : ℕ} (hs 
     have := Nat.pow_le_pow_right (show 0 < 2 by norm_num) h.big
     omega) heq.symm
 
-/-! ## Steps -/
+/-! ### Steps -/
 
 theorem set_step (prog : LeanIsaProgram) (fin : K) {s j : ℕ}
     (hs : prog.fetch (addressOfIndex s) = some (.setConstant (addressOfIndex 0) (ofK g))) (hj :
@@ -190,7 +197,7 @@ theorem jump_last (prog : LeanIsaProgram) (fin : K)
   rw [step_of_fetch_eq_some (r := ⟨addressOfIndex 33, addressOfIndex (4 * (J - 1))⟩) h33]
   exact hex
 
-/-! ## Runs -/
+/-! ### Runs -/
 
 theorem run_sets (prog : LeanIsaProgram) (fin : K) (sh : Shape prog) {j : ℕ} (hj : j < J) :
     ∀ m s, s + m ≤ 33 →
@@ -285,7 +292,7 @@ theorem long_run_valid (prog : LeanIsaProgram) (sh : Shape prog) :
     unfold J
     norm_num
 
-/-! ## Distinct states -/
+/-! ### Distinct states -/
 
 /-- The register states of a run that halts in the final state are pairwise distinct. -/
 theorem run_inj {κ : ℕ} {prog : LeanIsaProgram} {L : MemoryImage κ} {n : ℕ} {r₀ rf : Registers K}
@@ -340,7 +347,7 @@ theorem regs_getElem' {prog : LeanIsaProgram} {t : Execution prog}
 theorem regs_ext' {a b : Registers K} (h1 : a.pc = b.pc) (h2 : a.fp = b.fp) : a = b := by
   cases a; cases b; simp_all
 
-/-! ## The counting bound -/
+/-! ### The counting bound -/
 
 /-- A witness that satisfies `Caps` and represents a valid trace has at least as many rows as the
 trace has steps, over its eight tables: `t.steps ≤ 8 * 2^30`. -/
@@ -393,7 +400,7 @@ theorem steps_le_rows {prog : LeanIsaProgram} {input : PublicInput}
     _ = 8 * 2 ^ 30 := by simp
 
 
-/-! ## The refutation -/
+/-! ### The refutation -/
 
 /-- **Completeness fails on long runs without the row cap.**  For every program of the shape, there is a
 valid execution that no witness of `SatisfiedBy` represents. -/
@@ -449,13 +456,8 @@ theorem completeness_needs_rows :
 
 end LeanVMTests.Arithmetization.Completeness.LongRun
 
-end
-
--- tests/LeanVMTests/Arithmetization/Completeness/Theorem.lean
-section
-
 /-!
-# Tests: constraint completeness
+## Constraint completeness
 
 `constraintCompleteness` is inhabited. The trace of `Fixture` is a valid execution, one `JUMP` to
 the sentinel on an image where no `XOR` executes at all. The theorem gives it a witness that
@@ -509,13 +511,8 @@ theorem bad_trace_witness_rows :
 
 end LeanVMTests.Arithmetization.Completeness.Theorem
 
-end
-
--- tests/LeanVMTests/Arithmetization/Completeness/Witness.lean
-section
-
 /-!
-# Tests: the prover data of the witness
+## The prover data of the witness
 
 `skelWitness` is never evaluated: its memory block has `2^κ` rows. Clean derives the witness's
 prover data from its tables (`withDerivedData`), so the `"mem"` table is the memory block's limbs,
@@ -533,7 +530,7 @@ open LeanVMTests.Arithmetization.Completeness.Fixture
 /-- The sentinel counter of a `2^11`-slot program, as a literal term, as in `Fixture`. -/
 local notation "d₀" => (addressOfIndex 2047 : K)
 
-/-! ## The prover data of an image -/
+/-! ### The prover data of an image -/
 
 /-- Data whose `"mem"` table is an image's names that image, at its memory log-size `16`. -/
 example (data : ProverData K) (h : memRows data = imageRows (badImage d₀)) :
@@ -567,5 +564,3 @@ example (data : ProverData K) (h : memRows data = imageRows (fun _ : Fin (2 ^ 33
   decide
 
 end LeanVMTests.Arithmetization.Completeness.Witness
-
-end

@@ -9,7 +9,9 @@ module
 
 public import LeanVM.Guest.B1.Whir.Folds
 public import LeanVM.Guest.B1.Fs.Message
-public import LeanVM.Guest.B1.Whir.SqLoop
+import LeanVM.Guest.B1.Whir.SqLoop
+import LeanVM.Guest.B1.Fs.Templates
+import Mathlib.Logic.Equiv.PartialEquiv
 
 /-!
 # The level's message
@@ -31,7 +33,7 @@ open LeanVM.Guest.Value LeanVM.Protocol LeanVM.Protocol.Compile LeanVM.Protocol.
 
 @[expose] public section
 
-variable {C : CallRel} {rd : Reader} {σ : Val}
+variable {C : CallRel} {rd : Reader} {σ : Val} {c : OsCfg}
 
 /-- An output cell of a permutation. -/
 theorem outCellK {k : ℕ} {S : KeccakState} (h : cells13 ((osRun k 13).map σ) = cellsOfState S false)
@@ -90,15 +92,15 @@ def oodQ (F : Fs) (xs : List E) (n1 : E) (mu : ℕ) (y0 nn : E) : KeccakState :=
 high part read at the cursor, stored at `sent` and the root in `level_roots`; the OOD nonce `n1`
 read past them, its grind passing; the OOD point squeezed from its permutation and stored in
 `ood_z`; the value `y0` and the query nonce `nn` read past it; the query nonce's permutation. -/
-structure CommitOut (rd : Reader) (σ : Val) (lvl : ℕ) (lv : OsLv) (st st' : OsSt)
+structure CommitOut (rd : Reader) (σ : Val) (c : OsCfg) (lvl : ℕ) (lv : OsLv) (st st' : OsSt)
     (x0 x1 : E) (high : List E) (n1 y0 nn : E) : Prop where
   high_len : high.length = lv.folds
   reads : ReadsAt rd (st.cur σ) (x0 :: x1 :: high ++ [n1, y0, nn])
   sent : ReadsAt rd (σ (.n st'.sent)) (x0 :: x1 :: high)
-  root0 : LoadHolds rd (σ (.n osRoots)) (2 * lvl + 2) x0
-  root1 : LoadHolds rd (σ (.n osRoots)) (2 * lvl + 3) x1
+  root0 : LoadHolds rd (σ (.n (osRoots c))) (2 * lvl + 2) x0
+  root1 : LoadHolds rd (σ (.n (osRoots c))) (2 * lvl + 3) x1
   oodOk : ((st.F σ).absorbAll (x0 :: x1 :: high) dsObserve).GrindOk levelOodGrind n1
-  ood : ReadsAt rd (σ (.n osOodz) * gen ^ ((lvl + 1) * ligColsCap))
+  ood : ReadsAt rd (σ (.n (osOodz c)) * gen ^ ((lvl + 1) * ligColsCap))
     (oodPt (st.F σ) (x0 :: x1 :: high) n1 lv.logCols).1
   ys : st'.ys = [st'.ys.getD 0 0] ∧ σ (.n (st'.ys.getD 0 0)) = y0
   word0 : σ (.n st'.word0) = cellsOfState (oodQ (st.F σ) (x0 :: x1 :: high) n1 lv.logCols y0 nn)
@@ -124,20 +126,20 @@ theorem osCommit_sound {c : OsCfg} {lvl : ℕ} {lv : OsLv} {st : OsSt}
     (hoff : (lvl + 1) * ligColsCap < u128Bound)
     (hok : AllOk C rd σ (osCommit c lvl lv st).1) :
     ∃ x0 x1 high n1 y0 nn,
-      CommitOut rd σ lvl lv st (osCommit c lvl lv st).2 x0 x1 high n1 y0 nn := by
+      CommitOut rd σ c lvl lv st (osCommit c lvl lv st).2 x0 x1 high n1 y0 nn := by
   obtain ⟨f0, f1, f2, f3, f4, hf⟩ := fs_five st hfs
   unfold osCommit at hok ⊢
-  simp only [allOk_append, and_assoc] at hok
+  simp only [allOk_append] at hok
   obtain ⟨-, hcu, hmsg, hgi, hld, ho0, hspf', hcp, hn, hpd, hlast⟩ := hok
   set s0 : OsSt := { st with k := st.k + 2 } with hs0
   set r := (osCurS s0).2.2.k with hr
   set g := r + 8 + gcLen levelOodGrind - 2 with hgdef
   set s1 : OsSt := { (osCurS s0).2.2 with k := g + 2 } with hs1
-  set q := (osMatS c.plan osOodz ((lvl + 1) * ligColsCap) s1).2.2.k with hq
+  set q := (osMatS c.plan (osOodz c) ((lvl + 1) * ligColsCap) s1).2.2.k with hq
   set b := q + 10 with hb
   have hP := osPad_ok hpad hpd
-  set p := (osPad (osMatS c.plan osOodz ((lvl + 1) * ligColsCap) s1).2.2.pad (b + 6)).2.1 with hp
-  set j := (osPad (osMatS c.plan osOodz ((lvl + 1) * ligColsCap) s1).2.2.pad (b + 6)).2.2 with hj
+  set p := (osPad (osMatS c.plan (osOodz c) ((lvl + 1) * ligColsCap) s1).2.2.pad (b + 6)).2.1 with hp
+  set j := (osPad (osMatS c.plan (osOodz c) ((lvl + 1) * ligColsCap) s1).2.2.pad (b + 6)).2.2 with hj
   obtain ⟨z1, z2, z3, z4⟩ := hP p rfl
   have ecu := osCurS_val (s := s0) hco hcu
   simp only [allOk_cons, allOk_nil, and_true, stmtOk_call] at hmsg
@@ -253,10 +255,11 @@ theorem osCommit_sound {c : OsCfg} {lvl : ℕ} {lv : OsLv} {st : OsSt}
 /-- What the final level's message leaves: the lane `xs` read at the cursor and
 stored in `final_msg`, the nonce `nn` after it, the nonce's permutation `S` leaving the first
 query word and the proof of work in its cells `0`, `1` and the sponge's capacity. -/
-structure FinalOut (rd : Reader) (σ : Val) (n : ℕ) (st st' : OsSt) (xs : List E) (nn : E) : Prop where
+structure FinalOut (rd : Reader) (σ : Val) (c : OsCfg) (n : ℕ) (st st' : OsSt) (xs : List E) (nn : E) :
+    Prop where
   len : xs.length = n
   reads : ReadsAt rd (st.cur σ) (xs ++ [nn])
-  fmsg : ReadsAt rd (σ (.n osFmsg)) xs
+  fmsg : ReadsAt rd (σ (.n (osFmsg c))) xs
   word0 : σ (.n st'.word0) = cellsOfState (((st.F σ).absorbAll xs dsObserve).nonceState nn) false 0
   pow0 : σ (.n st'.pow0) = cellsOfState (((st.F σ).absorbAll xs dsObserve).nonceState nn) false 1
   F : st'.F σ = ⟨capOf (((st.F σ).absorbAll xs dsObserve).nonceState nn), []⟩
@@ -272,7 +275,7 @@ theorem osFinalMsg_sound {c : OsCfg} {lv : OsLv} {st : OsSt}
       MeaningOpeningMessage (c.yrLen + lv.folds) 1 rd a r)
     (hfs : st.fs.length = 5) (hm : MatsOk σ st.mats) (hco : st.co < u128Bound)
     (hok : AllOk C rd σ (osFinalMsg c lv st).1) :
-    ∃ xs nn, FinalOut rd σ (c.yrLen + lv.folds) st (osFinalMsg c lv st).2 xs nn := by
+    ∃ xs nn, FinalOut rd σ c (c.yrLen + lv.folds) st (osFinalMsg c lv st).2 xs nn := by
   obtain ⟨f0, f1, f2, f3, f4, hf⟩ := fs_five st hfs
   unfold osFinalMsg at hok ⊢
   simp only [allOk_append] at hok

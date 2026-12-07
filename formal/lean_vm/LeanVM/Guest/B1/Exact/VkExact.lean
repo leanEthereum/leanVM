@@ -7,12 +7,12 @@
 module
 
 public import LeanVM.Guest.Exact.Ok
-public import LeanVM.Guest.B1.KeccakGkr.VkCA
+import LeanVM.Guest.B1.KeccakGkr.VkCA
 public import LeanVM.Guest.B1.KeccakGkr.VkCJ
-public import LeanVM.Guest.B1.KeccakGkr.VkBody
-public import LeanVM.Guest.B1.KeccakGkr.LayerCLift1
+import LeanVM.Guest.B1.KeccakGkr.VkBody
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«verify_keccak»
+import LeanVM.Guest.Data.ValNames.verify_keccak
+import LeanVM.Guest.Value.FieldBits
 
 /-!
 # `verify_keccak`'s own hints

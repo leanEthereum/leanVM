@@ -8,14 +8,14 @@
 
 module
 
-public import LeanVM.Guest.B1.VerifySub.C.Side
-public import LeanVM.Guest.B1.VerifySub.Ood
+import LeanVM.Guest.B1.VerifySub.C.Side
 public import LeanVM.Guest.B1.VerifySub.Bus
-public import LeanVM.Guest.B1.VerifySub.Tail
+import LeanVM.Guest.B1.VerifySub.Tail
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«verify_sub»
+import LeanVM.Guest.Data.ValNames.verify_sub
 import LeanVM.Guest.StmtsAppend
 public import LeanVM.Guest.Data.NameStrings
+public import LeanVM.Guest.B1.VerifySub.C.Hon
 
 /-!
 # The front, honestly
@@ -111,8 +111,8 @@ theorem vsg_fsPack {rd : Reader} {S : List Atom} {w : ℕ → E} {σ : Val} {x :
 def vsTailP : List Stmt :=
   [vsConst 1988 (word 2 0), vsMul 1989 630 1988] ⧺ vsTabsT 1990 1991 ⧺
   [.dispatch (.n (val% «verify_sub» "size_sel")) vsOpenNames
-      [.n (val% «verify_sub» "rate_sel"), .n (val% «verify_sub» "nxt[8]@36"), .n (val% «verify_sub» "nxt[9]@36"), .n (val% «verify_sub» "nxt[10]@36"), .n (val% «verify_sub» "nxt[11]@36"), .n (val% «verify_sub» "nxt[12]@36"), .n (val% «verify_sub» "target@136"), .n (val% «verify_sub» "x@9"), .n (val% «verify_sub» "x@10"), .n (val% «verify_sub» "sumcheck_target~2"),
-        .n (val% «verify_sub» "sumcheck_target~4")]
+      [.n (val% «verify_sub» "rate_sel"), .n (val% «verify_sub» "nxt[8]@36"), .n (val% «verify_sub» "nxt[9]@36"), .n (val% «verify_sub» "nxt[10]@36"), .n (val% «verify_sub» "nxt[11]@36"), .n (val% «verify_sub» "nxt[12]@36"), .n (val% «verify_sub» "target@136"), .n (val% «verify_sub» "x@9"), .n (val% «verify_sub» "x@10"), .n (val% «verify_sub» "g_total"), .n (val% «verify_sub» "sumcheck_target~2"),
+        .n (val% «verify_sub» "sumcheck_target~4"), .n (val% «verify_sub» "g_squares")]
       (vsRun 1992 5),
     vsCall fn_idx% «check_opening_terminal» [4, 254, 604, 616, 253, 614, 72, 618, 83, 1433, 275, 619, 919,
       1993, 1994, 1995, 1996, 1992, 355, 276] []] ⧺

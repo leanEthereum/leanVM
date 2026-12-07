@@ -8,10 +8,13 @@
 
 module
 
-public import LeanVM.Arithmetization.Tables.Basic
+import LeanVM.Arithmetization.Tables.Basic
 public import Clean.Circuit.Formal
 public import Clean.Utils.Tactics.CircuitProofStart
-public import Mathlib.Algebra.CharP.Two
+import Mathlib.Algebra.CharP.Two
+public import LeanVM.Arithmetization.Channels
+public import LeanVM.Semantics.Lemmas
+import LeanVM.Parameters.Field
 
 @[expose] public section
 
@@ -187,7 +190,8 @@ def JumpSpec (r : JumpRow K) (next : Registers K) (data : ProverData K) : Prop :
 /-- The bytecode tuple of a row is `entry` of the instruction it names, by definition; spelled
 once, so that the unifier need not see it through `decode`. -/
 private theorem jump_entry (a b c : K) :
-    #v[Opcode.jump.busCode] ++ #v[a, b, c, 0, 0, 0, 0, 0, 0, 0, 0, 0] = busEntry (.jump a b c) := rfl
+    #v[Opcode.jump.busCode] ++ #v[a, b, c, 0, 0, 0, 0, 0, 0, 0, 0, 0] = busEntry (.jump a b c) :=
+  Vector.toArray_inj.mp (List.append_toArray _ _)
 
 /-! ## The table -/
 

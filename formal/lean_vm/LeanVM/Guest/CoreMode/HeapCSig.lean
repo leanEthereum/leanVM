@@ -7,8 +7,6 @@
 module
 
 public import LeanVM.Guest.CoreMode.Heap
-public import LeanVM.Guest.Memory.Static
-public import LeanVM.Guest.Memory.Fresh
 
 /-!
 # Heap signatures at a site
@@ -234,13 +232,14 @@ def destStack : Dest → List V
   | .stack cs => cs
   | .heap .. => []
 
-/-- **The values an atom defines in its frame**: a constant's, a sum's, a product's, a copy's, and a hint's
-frame destinations. -/
+/-- **The values whose frame cells an atom writes**: a constant's, a sum's, a product's, a copy's, a `load`'s
+(read or stored, its frame cell is written by then), and a hint's frame destinations. -/
 def atomDst : Atom → List V
   | .const d _ => [d]
   | .add d _ _ => [d]
   | .mul d _ _ => [d]
   | .copy d _ => [d]
+  | .load d _ _ => [d]
   | .hint (.witness _ dst) => destStack dst
   | .hint (.bits _ _ _ dst) => destStack dst
   | .hint (.bitsExp _ _ dst) => destStack dst
@@ -352,22 +351,34 @@ theorem evM_app {a b : List Ev} (ha : ∀ e ∈ a, EvM sigOf rd σ e) (hb : ∀ 
   · exact ha e h
   · exact hb e h
 
-/-- A branch's condition, a skipped call: nothing beyond their writes. -/
-theorem evM_inK_cons {c : V} {l : List Ev} (h : ∀ e ∈ l, EvM sigOf rd σ e) : ∀ e ∈ Ev.inK c :: l, EvM sigOf rd σ e :=
-  fun e he ↦ by
-    rcases List.mem_cons.mp he with rfl | h'
-    · trivial
-    · exact h e h'
-
-theorem evM_skip_cons {f : FnId} {args : List V} {l : List Ev} (h : ∀ e ∈ l, EvM sigOf rd σ e) :
-    ∀ e ∈ Ev.skip f args :: l, EvM sigOf rd σ e := fun e he ↦ by
-  rcases List.mem_cons.mp he with rfl | h'
-  · trivial
-  · exact h e h'
-
-theorem evM_nil : ∀ e ∈ ([] : List Ev), EvM sigOf rd σ e := fun _ h ↦ by cases h
-
 end ReadsAt
+
+/-- **An event that is no call entered**: an atom, a condition, a call skipped. -/
+def Quiet : Ev → Prop
+  | .call .. => False
+  | _ => True
+
+theorem quiet_atoms (as : List Atom) : ∀ e ∈ as.map Ev.atom, Quiet e := fun e he ↦ by
+  obtain ⟨a, -, rfl⟩ := List.mem_map.mp he
+  trivial
+
+theorem quiet_app {a b : List Ev} (ha : ∀ e ∈ a, Quiet e) (hb : ∀ e ∈ b, Quiet e) : ∀ e ∈ a ++ b, Quiet e :=
+  fun e he ↦ (List.mem_append.mp he).elim (ha e) (hb e)
+
+theorem quiet_inK_cons {c : V} {l : List Ev} (h : ∀ e ∈ l, Quiet e) : ∀ e ∈ Ev.inK c :: l, Quiet e :=
+  List.forall_mem_cons.mpr ⟨trivial, h⟩
+
+theorem quiet_skip_cons {f : FnId} {args : List V} {l : List Ev} (h : ∀ e ∈ l, Quiet e) :
+    ∀ e ∈ Ev.skip f args :: l, Quiet e :=
+  List.forall_mem_cons.mpr ⟨trivial, h⟩
+
+theorem quiet_nil : ∀ e ∈ ([] : List Ev), Quiet e := fun _ h ↦ by cases h
+
+/-- A quiet event gives nothing beyond its writes. -/
+theorem evM_of_quiet {sigOf : FnId → HSig} {rd : Reader} {σ : Val} {l : List Ev} (h : ∀ e ∈ l, Quiet e) :
+    ∀ e ∈ l, EvM sigOf rd σ e := fun e he ↦ by
+  have := h e he
+  cases e <;> trivial
 
 /-- **What an instance is given at entry**: its termination facts. -/
 def EntryF (H : HCert) (ws0 : List E) : Prop := ∀ p ∈ H.sig.term, LtF (slotW ws0) (idxC p.1) (idxC p.2)

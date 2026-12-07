@@ -1,8 +1,12 @@
 module
 
 public import LeanVM.Guest.Fast.PreTable
-public import LeanVM.Guest.Fast.DiscreteLog
-public import LeanVM.Guest.Fast.LogG
+import LeanVM.Guest.Fast.DiscreteLog
+import LeanVM.Guest.Fast.LogG
+public import LeanVM.Protocol.Extraction.Fast.DiscreteLog
+public import LeanVM.Guest.Fast.GLanes
+public import LeanVM.Guest.Located.ReplayFast
+import LeanVM.Guest.Fast.GLanesCheck
 
 /-!
 # The precondition's test, from the table
@@ -48,7 +52,7 @@ def powBelowLog (D : DiscreteLogTables) (x : K) (n : ℕ) : Bool :=
   powBelowAt (discreteLogWith D x) n
 
 /-- The bounds the lanes' scan serves: at most `34`, every bound of the preconditions' table
-(`Bounds/Decoder/PreTableShape.lean`). -/
+(`Fast/PreTable.lean`). -/
 def scanBound : ℕ := 34
 
 /-- `w` is `g^e` for some `e < n` (`isPowBelow discreteLog`), the logarithm's baby-step tables
@@ -158,10 +162,6 @@ theorem readIs_eq (o : Option E) (x : E) : readIs o x = decide (o = some x) := b
 theorem length_squaresFrom : ∀ (n : ℕ) (x : E), (squaresFrom x n).length = n
   | 0, _ => rfl
   | n + 1, x => by rw [squaresFrom, List.length_cons, length_squaresFrom n]
-
-theorem length_powsFrom : ∀ (n : ℕ) (y : K), (powsFrom y n).length = n
-  | 0, _ => rfl
-  | n + 1, y => by rw [powsFrom, List.length_cons, length_powsFrom n]
 
 /-- The products are the powers `y·g^o`. -/
 theorem powsFrom_getD : ∀ (n : ℕ) (y : K) (o : ℕ), o < n →

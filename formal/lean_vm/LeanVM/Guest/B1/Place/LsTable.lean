@@ -25,7 +25,6 @@ namespace LeanVM.Guest.B1.Whir
 /-- An `lrsTable` entry's numbers: prefix, tail rounds, vanishing offset. -/
 def lrsKey (x : ℕ × ℕ × ℕ × FnId × FnId × FnId × FnId) : List ℕ := [x.1, x.2.1, x.2.2.1]
 
-set_option maxRecDepth 100000 in
 theorem lrs_names : ∀ e ∈ lrsTable, e.1 = specId levelResidualSlowS (lrsKey e.2) := by
   decide +kernel
 

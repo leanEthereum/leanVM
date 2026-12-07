@@ -6,26 +6,10 @@
 
 module
 
-import LeanVM.Guest.B1.Tables.Interface
-import LeanVM.Guest.B1.Placement.Interface
-import LeanVM.Guest.B1.KeccakGkr.Interface
-import LeanVM.Guest.B1.Ring.Interface
-import LeanVM.Guest.B1.Bits.Meaning
-import Statement.LeanVmGuest
-import LeanXmss.Scheme
-public import Statement.LeanSphincs
-public import Statement.LeanXmss
-import LeanDa.Scheme
-public import Statement.Fast.Keccak
-public import FastFields.QuadExt
-public import FastFields.FieldWords
 public import LeanVM.Guest.B1.Common.Basic
-public import LeanVM.Guest.CoreData
-public import Statement.LeanVmGuestBatching
-import LeanVM.Facts.Verifier
 
 /-!
-# `verify_sub` (TRIAGE G #71): the interface
+# `verify_sub`: the interface
 
 `verify_sub(pi_0, pi_1, iv_0, iv_1, g_squares, defer_out)` runs
 `verifyDeferredWith` on one child's proof: the seed `keccakF (seedInput iv pi)` by
@@ -39,14 +23,14 @@ ring switch (`ring_switch_target`, `c_table`), the batching challenge, the place
 the value).
 
 * `bytecodeVars`: the deferred claim's point has `23` coordinates;
-* `VerifySubPre`: `g_squares` holds the exponent table and its window section (`ExpTables`,
-  `ExpWinTab`).
+* `VerifySubPre`: `g_squares` holds the exponent table, its window section and its split tables
+  (`ExpTables`, `ExpWinTab`, `ExpSplitTab`).
 -/
 
 namespace LeanVM.Guest.B1.VerifySub
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.B1
-open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.B1
+open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Verifier
 
 @[expose] public section
 
@@ -54,9 +38,10 @@ open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.P
 abbrev bytecodeVars : ℕ := 23
 
 /-- What `verify_sub`'s callers establish: the exponent table at `g_squares` with its window
-section (`exponent_tables`, B1-a's `ExpTables` and `ExpWinTab`). -/
+section and its split tables (`exponent_tables`, B1-a's `ExpTables`, `ExpWinTab` and
+`ExpSplitTab`). -/
 def VerifySubPre (rd : Reader) : List E → Prop
-  | [_, _, _, _, sq, _] => ExpTables rd sq ∧ ExpWinTab rd sq
+  | [_, _, _, _, sq, _] => ExpTables rd sq ∧ ExpWinTab rd sq ∧ ExpSplitTab rd sq
   | _ => False
 
 end

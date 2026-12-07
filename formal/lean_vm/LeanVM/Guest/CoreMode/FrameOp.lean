@@ -1,8 +1,13 @@
 module
 
 public import LeanVM.Guest.CoreMode.FrameSem
-public import LeanVM.Guest.Mode.SoundStep
+import LeanVM.Guest.Mode.SoundStep
 public import LeanVM.Prover.ExecuteComplete
+public import LeanVM.Guest.Mode.Frame
+import LeanVM.Guest.Mode.SoundOp
+import LeanVM.Semantics.Lemmas
+import LeanVM.Parameters.Generator
+import LeanVM.Parameters.Field
 
 /-!
 # One instruction of the frame walk
@@ -136,8 +141,8 @@ def HeapRd (s : Prover.Exec.St) : OffsetInstruction → Prop
 
 theorem stepF_deref {O : ℕ} {S : Exec.Trie Unit} {i : ℕ} {A A' : FSt} {a o c : ℕ} {mode : DerefMode}
     (h : stepF O S i A (.deref a o c mode) = some A') :
-    A.hasW a = true ∧ (has S i = true → A.hasW c = true) ∧ A' = derefF O i A a o c mode := by
-  replace h : (if (A.hasW a && (!has S i || A.hasW c)) = true then some (derefF O i A a o c mode)
+    A.hasW a = true ∧ (has S i = true → A.hasW c = true ∨ ownW A a o = true) ∧ A' = derefF O i A a o c mode := by
+  replace h : (if (A.hasW a && (!has S i || A.hasW c || ownW A a o)) = true then some (derefF O i A a o c mode)
     else none) = some A' := h
   split_ifs at h with hw
   simp only [Bool.and_eq_true] at hw
@@ -145,6 +150,16 @@ theorem stepF_deref {O : ℕ} {S : Exec.Trie Unit} {i : ℕ} {A A' : FSt} {a o c
   refine ⟨hw1, fun hs ↦ ?_, (Option.some.inj h).symm⟩
   rw [hs] at hw2
   simpa using hw2
+
+/-- What `ownW` says: the pointer cell holds `fp·g^e`, the own cell `e + o` is written. -/
+theorem ownW_spec {A : FSt} {a o : ℕ} (h : ownW A a o = true) :
+    ∃ e, A.st.env.get a = some (.fpg e) ∧ e + o < pcLim ∧ A.hasW (e + o) = true := by
+  unfold ownW at h
+  split at h
+  · rename_i e he
+    simp only [Bool.and_eq_true, decide_eq_true_eq] at h
+    exact ⟨e, he, h.1, h.2⟩
+  · cases h
 
 /-- A copy into frame cell `t` of `c`'s word. -/
 theorem FVal.setCp {fp : ℕ} {B : FSt} (hB : FVal img fp B) {t c : ℕ}
@@ -179,6 +194,7 @@ theorem fval_nextF {fp pc : ℕ} {A B : FSt} {a o c : ℕ} (hv : FVal img fp A) 
   dsimp only
   split_ifs
   · exact (hB.addW _).setCp hcp
+  · exact (hB.addW _).setCp hcp
   · exact hB.setCp hcp
   · exact hB
 
@@ -190,18 +206,22 @@ theorem names_gpow {p : E} {o x n : ℕ} (hn : p.limb 0 = g ^ n) (hx : Names (p 
   unfold maxCells at this
   exact gpow_inj (by omega) hb h1.symm
 
-/-- The written cells after `nextF`: the own cell `e + o` is the heap cell, written once `c` is. -/
+/-- The written cells after `nextF`: the own cell `e + o` is the heap cell, written once `c` is, and `c` is written
+once it is. -/
 theorem fwr_nextF {s : Prover.Exec.St} {A B : FSt} {a o c : ℕ} (hB : FWr s B)
     (hx : ∀ e, A.st.env.get a = some (.fpg e) → e + o < pcLim → B.hasW c = true →
-      s.mem.written (s.fp + (e + o)) = true) : FWr s (nextF A B a o c) := by
+      s.mem.written (s.fp + (e + o)) = true)
+    (hy : ∀ e, A.st.env.get a = some (.fpg e) → e + o < pcLim → A.hasW (e + o) = true →
+      s.mem.written (s.fp + c) = true) : FWr s (nextF A B a o c) := by
   unfold nextF
   rcases he : A.st.env.get a with _ | (_ | _ | e)
   · exact hB
   · exact hB
   · exact hB
   dsimp only
-  split_ifs with hl hc
+  split_ifs with hl hc ho
   · exact ⟨(hB.addW (hx e he hl hc)).w, hB.hq⟩
+  · exact ⟨(hB.addW (hy e he hl ho)).w, hB.hq⟩
   · exact ⟨hB.w, hB.hq⟩
   · exact hB
 
@@ -451,10 +471,18 @@ theorem stepF_wr {C : Prover.Exec.Ctx} {O : ℕ} {S : Exec.Trie Unit} {i : ℕ} 
           unfold FSt.addS at h'
           split_ifs at h' <;> exact h'
         · exact hB
-      refine fwr_nextF hB'.1 fun e' he hl hc ↦ ?_
-      have hn := names_gpow (hfpg a o c .cell e' p rfl he hp) hx (by unfold pcLim at hl; unfold maxCells at hfp; omega)
-      rw [h2, ← Nat.add_assoc, ← hn]
-      exact hB'.2 hc
+      refine fwr_nextF hB'.1 (fun e' he hl hc ↦ ?_) fun e' he hl ho ↦ ?_
+      · have hn := names_gpow (hfpg a o c .cell e' p rfl he hp) hx
+          (by unfold pcLim at hl; unfold maxCells at hfp; omega)
+        rw [h2, ← Nat.add_assoc, ← hn]
+        exact hB'.2 hc
+      · -- a load from the frame's own written cell
+        have hn := names_gpow (hfpg a o c .cell e' p rfl he hp) hx
+          (by unfold pcLim at hl; unfold maxCells at hfp; omega)
+        have hxw : s.mem.written x = true := by rw [hn, Nat.add_assoc]; exact hw.w _ ho
+        obtain ⟨v, hv⟩ := Mem.get_of_written hxw
+        rw [h2]
+        exact written_of_get (hld v hv)
 
 /-- **What a non-`JUMP` the frame rule accepts reads is written**, a back-solve's divisor nonzero. -/
 theorem stepF_reads (hκ : κ ≤ 28) {O : ℕ} {S : Exec.Trie Unit} {i pc : ℕ} {s : Prover.Exec.St} {A A' : FSt}

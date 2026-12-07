@@ -6,7 +6,7 @@ public import NativeRustcX64.Code.Sphincs.SphincsVerify.Part1
 public import NativeRustcX64.Code.Sphincs.SphincsVerify.Part2
 public import NativeRustcX64.Code.Sphincs.SphincsVerify.Part3
 public import NativeRustcX64.Code.Sphincs.SphincsVerify.Part4
-public import NativeRustcArm.Code.Infix
+public import Elf.Infix
 public meta import RustcIngest.X64
 
 ingest_x64 "NativeRustcX64" "NativeRustcX64/Code/Sphincs/SphincsVerify.lean"

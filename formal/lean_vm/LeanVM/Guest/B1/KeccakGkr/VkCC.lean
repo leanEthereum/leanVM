@@ -6,9 +6,13 @@
 
 module
 
-public import LeanVM.Guest.B1.KeccakGkr.VkCCK
+public import LeanVM.Guest.B1.KeccakGkr.VkCCK.Steps
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«verify_keccak»
+import LeanVM.Guest.Data.ValNames.verify_keccak
+import LeanVM.Guest.B1.KeccakGkr.VkCA
+import LeanVM.Guest.B1.KeccakGkr.VkStep
+import Mathlib.Data.List.GetD
+import Mathlib.Logic.Equiv.PartialEquiv
 
 /-!
 # A step's core, completely

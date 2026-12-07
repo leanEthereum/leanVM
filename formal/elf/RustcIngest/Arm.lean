@@ -13,7 +13,7 @@ open Ingest
 public meta def arm : Arch Instr ConstExpr where
   ns := "NativeRustcArm"
   syntaxModule := "Kraken.AArch64.Syntax"
-  infixModule := "NativeRustcArm.Code.Infix"
+  infixModule := "Elf.Infix"
   parse := Kraken.AArch64.Parser.parse
   labelConst := .label
   endsBlock i := match i.operation_size, i.operation with

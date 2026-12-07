@@ -1,5 +1,7 @@
 module
 
+public import Common.FreshTable
+public import Common.QueryCost
 public import FORS.Scheme.RandomOracle
 public import FORS.GraphView.Position
 public import VCVio.OracleComp.QueryTracking.RandomOracle.EagerTable
@@ -7,9 +9,37 @@ public import VCVio.OracleComp.QueryTracking.QueryBound
 public import VCVio.OracleComp.Constructions.SampleableType.Measure
 public import VCVio.OracleComp.QueryTracking.RandomOracle.DeferredSampling
 
--- FORS/GraphView/Secrets.lean
-section
+/-!
+# Cost
 
+In parts:
+
+* Secrets
+* Targets
+* Graph
+* Reference
+* Reveal
+* Rows
+* Cost
+* Short inputs
+* Guess
+* Model
+* Coupling
+* Cache
+* Encoding preparation
+* Hash calls
+* Pruned
+* Correctness
+* Sampling
+* Graph
+* Graph rows
+* Graph sampling
+* Outside
+* Signer
+* Cost
+-/
+
+/-! ## Secrets -/
 @[expose] public section
 
 section
@@ -209,11 +239,7 @@ end FORS.Security.Prefix
 end
 end
 
-end
-
--- FORS/GraphView/Targets.lean
-section
-
+/-! ## Targets -/
 @[expose] public section
 
 section
@@ -322,11 +348,7 @@ end FORS.Security.TargetAssignment
 end
 end
 
-end
-
--- FORS/GraphView/Graph.lean
-section
-
+/-! ## Graph -/
 @[expose] public section
 
 /-! Canonical structural graph preparation. The retained positions can be any subset;
@@ -415,11 +437,7 @@ def prepare : List Position → CanonicalGraphLabels → OracleComp HashSpec Can
 end FORS.Security.Graph
 end
 
-end
-
--- FORS/Classification/Reference.lean
-section
-
+/-! ## Reference -/
 @[expose] public section
 
 section
@@ -591,11 +609,7 @@ end FORS.Security.SignatureWitness
 end
 end
 
-end
-
--- FORS/LazyRun/Reveal.lean
-section
-
+/-! ## Reveal -/
 @[expose] public section
 
 /-! Reveal/guess experiments on independently sampled candidate digest coordinates. The exposed
@@ -674,11 +688,7 @@ theorem completion_guess (known : Knowledge ι) (coordinate : ι) (value : Diges
 end FORS.Security.HiddenReveal
 end
 
-end
-
--- FORS/LazyRun/Rows.lean
-section
-
+/-! ## Rows -/
 @[expose] public section
 
 /-! The generic stopped execution of an oracle whose canonical rows read one hidden digest
@@ -807,11 +817,7 @@ noncomputable def stoppedExperiment {α : Type} (model : Model D R A ι) (outsid
 end FORS.Security.HiddenRows
 end
 
-end
-
--- FORS/LazyRun/Cost.lean
-section
-
+/-! ## Cost -/
 @[expose] public section
 
 /-! Original-cost instrumentation for the common hidden-coordinate comparison. Virtual
@@ -840,6 +846,19 @@ instance (D : Type) : HonestInputs D D := ⟨id⟩
 
 abbrev SourceCostSpec (D R ι : Type) (H : Type := Empty) :=
   HiddenRows.SourceSpec D R ι + ((Nat →ₒ Unit) + (H →ₒ R))
+
+/-! The lifts into `SourceCostSpec`, found once here: a search for them otherwise tries the
+chains of `MonadLift`s through the sum's sub-specs at every lift. -/
+
+omit [Params] in
+instance liftProbCost {D R ι H : Type} : MonadLiftT ProbComp (OracleComp (SourceCostSpec D R ι H)) :=
+  inferInstance
+
+omit [Params] in
+instance liftHashCost {D R ι H : Type} :
+    MonadLiftT (OracleComp (D →ₒ R)) (OracleComp (SourceCostSpec D R ι H)) :=
+  inferInstance
+
 abbrev Entry (D : Type) := D ⊕ Nat
 
 def sourceCost {D R ι H : Type} : (SourceCostSpec D R ι H).Domain → Nat
@@ -925,11 +944,7 @@ def cap {D R ι H α : Type} (computation : OracleComp (SourceCostSpec D R ι H)
 end FORS.Security.HiddenCost
 end
 
-end
-
--- FORS/Reduction/ShortInputs.lean
-section
-
+/-! ## Short inputs -/
 @[expose] public section
 
 set_option backward.isDefEq.respectTransparency false
@@ -1347,11 +1362,7 @@ theorem Only.finishSign (secretKey : FORS.Seeded.SecretKey) (message : Message)
 end FORS.Security.Short
 end
 
-end
-
--- FORS/Seed/Guess.lean
-section
-
+/-! ## Guess -/
 @[expose] public section
 
 /-!
@@ -1382,7 +1393,7 @@ theorem seedHit_unique {input : HashInput} {seed seed' : MasterSeed}
   · exact (keygenInput_injective heq.symm).2.2
   · exact absurd heq (keySeedInput_ne_keygenHashInput _ _ _ _ _)
   · exact absurd heq.symm (keySeedInput_ne_keygenHashInput _ _ _ _ _)
-  · exact (bytesLE_injective (List.append_cancel_left (List.append_inj' heq rfl).1)).symm
+  · exact (Vector.toList_inj.mp (List.append_cancel_left (List.append_inj' heq rfl).1)).symm
 
 /-- Exact logical parser for seed inputs. Invalid inputs produce `none`; valid inputs produce the
 unique seed whose 32-byte little-endian serialization they carry. -/
@@ -1410,25 +1421,13 @@ theorem parseSeed_eq_some_iff (input : HashInput) (seed : MasterSeed) :
 /-- Each fixed byte input contributes at most one equality guess against a uniform hidden seed. -/
 theorem seedHit_probability_le (input : HashInput) :
     Pr{let x ← sampleMasterSeed}[(SeedHit input) x] ≤ 1 / (2 : ℝ≥0∞) ^ 256 := by
-  classical
-  let := SampleableType.ofFintype MasterSeed
-  rw [show sampleMasterSeed = ($ᵗ MasterSeed : ProbComp MasterSeed) from rfl,
-    SampleableType.prEvent_uniformSample]
-  have hcard : (Finset.univ.filter (SeedHit input)).card ≤ 1 := by
-    apply Finset.card_le_one.mpr
-    intro seed hseed seed' hseed'
-    exact seedHit_unique (Finset.mem_filter.mp hseed).2 (Finset.mem_filter.mp hseed').2
-  rw [show Fintype.card MasterSeed = 2 ^ 256 by simp, Nat.cast_pow, Nat.cast_ofNat]
-  exact ENNReal.div_le_div_right (by exact_mod_cast hcard) _
+  have h := HashSig.probEvent_uniformBytes_le 32 (SeedHit input) fun _ _ ↦ seedHit_unique
+  rwa [Nat.cast_pow, Nat.cast_ofNat] at h
 
 end FORS.Security.SeedGuess
 end
 
-end
-
--- FORS/Seed/Model.lean
-section
-
+/-! ## Model -/
 @[expose] public section
 
 /-!
@@ -1542,7 +1541,7 @@ noncomputable def programCache (base : QueryCache HashSpec) (seed : MasterSeed)
 
 theorem programCache_parameter (base : QueryCache HashSpec) (seed : MasterSeed) (material : Material) :
     programCache base seed material (parameterInput seed) = some (parameterOutput material) := by
-  simp [programCache]
+  rw [programCache, QueryCache.ofFn_apply, ite_eq_left rfl]
 
 theorem programCache_prf (base : QueryCache HashSpec) (seed : MasterSeed) (material : Material) :
     programCache base seed material (prfInput seed) = some (prf material) := by
@@ -1657,11 +1656,7 @@ theorem eval_surrogate_prepared (f : QueryImpl HashSpec Id) (seed : MasterSeed) 
 end FORS.Security.SeedModel
 end
 
-end
-
--- FORS/Seed/Coupling.lean
-section
-
+/-! ## Coupling -/
 @[expose] public section
 
 /-! Finite fresh-table preparation: `PK.seed`, the secrets' parameter-dependent derivations and
@@ -1674,181 +1669,9 @@ open OracleComp OracleSpec
 namespace FORS.Security.SeedCoupling
 
 variable [Params]
-
-def finHeadTailEquiv (α : Type) (count : Nat) :
-    (α × (Fin count → α)) ≃ (Fin (count + 1) → α) where
-  toFun pair := Fin.cases pair.1 pair.2
-  invFun values := (values 0, fun index => values index.succ)
-  left_inv pair := by
-    apply Prod.ext
-    · simp
-    · funext index
-      simp
-  right_inv values := by
-    funext index
-    cases index using Fin.cases <;> simp
-
-theorem evalDist_independent_uniform_pair
-    {α β : Type} [Fintype α] [Fintype β]
-    [SampleableType α] [SampleableType β] [SampleableType (α × β)] :
-    (do
-      let left ← $ᵗ α
-      let right ← $ᵗ β
-      pure (left, right)) =ᵈ ($ᵗ (α × β)) := by
-  refine EvalDistEq.of_forall_prEvent_eq fun p => ?_
-  rw [SampleableType.prEvent_uniformSample_inst_irrel _ (instSampleableTypeProd α β) p,
-    SampleableType.prEvent_uniformSample_prod]
-  simp only [prEvent_norm]
-
-variable {D R : Type} [DecidableEq D]
-
-def cacheFin : {n : Nat} → QueryCache (D →ₒ R) → (Fin n → D) → (Fin n → R) →
-    QueryCache (D →ₒ R)
-  | 0, cache, _, _ => cache
-  | _ + 1, cache, inputs, outputs =>
-      cacheFin (cache.cacheQuery (inputs 0) (outputs 0))
-        (fun i => inputs i.succ) (fun i => outputs i.succ)
-
-theorem cacheFin_apply_of_not_mem {n : Nat} (cache : QueryCache (D →ₒ R))
-    (inputs : Fin n → D) (outputs : Fin n → R) (input : D)
-    (hinput : ∀ i, input ≠ inputs i) : cacheFin cache inputs outputs input = cache input := by
-  induction n generalizing cache with
-  | zero => rfl
-  | succ n ih =>
-      rw [cacheFin, ih _ _ _ (fun i => hinput i.succ)]
-      exact QueryCache.cacheQuery_of_ne cache (outputs 0) (hinput 0)
-
-theorem cacheFin_apply {n : Nat} (cache : QueryCache (D →ₒ R))
-    (inputs : Fin n → D) (hinj : Function.Injective inputs) (outputs : Fin n → R) (i : Fin n) :
-    cacheFin cache inputs outputs (inputs i) = some (outputs i) := by
-  induction n generalizing cache with
-  | zero => exact i.elim0
-  | succ n ih =>
-      cases i using Fin.cases with
-      | zero =>
-          rw [cacheFin, cacheFin_apply_of_not_mem]
-          · exact QueryCache.cacheQuery_self _ _ _
-          · intro j h
-            have := hinj h
-            exact Fin.succ_ne_zero j this.symm
-      | succ i =>
-          exact ih _ _ (fun _ _ h => Fin.succ_injective _ (hinj h)) _ i
-
-variable [SampleableType R]
-
-/-- Distinct fresh inputs give independent full outputs and the cache that records them. -/
-theorem run_sequenceFin_fresh {n : Nat} (inputs : Fin n → D)
-    (hinj : Function.Injective inputs) (cache : QueryCache (D →ₒ R))
-    (hfresh : ∀ i, cache (inputs i) = none) :
-    (simulateQ randomOracle (Concrete.sequenceFin fun i =>
-      (liftM ((D →ₒ R).query (inputs i)) : OracleComp (D →ₒ R) R))).run cache =
-      (do
-        let outputs ← Concrete.sequenceFin fun _ : Fin n => ($ᵗ R : ProbComp R)
-        pure (outputs, cacheFin cache inputs outputs)) := by
-  induction n generalizing cache with
-  | zero => simp only [Concrete.sequenceFin, simulateQ_pure, StateT.run_pure, pure_bind, cacheFin]
-  | succ n ih =>
-      simp only [Concrete.sequenceFin, simulateQ_bind, simulateQ_spec_query, StateT.run_bind]
-      rw [QueryImpl.withCaching_run_none _ (hfresh 0)]
-      simp only [bind_map_left, simulateQ_pure, StateT.run_pure, bind_pure_comp, map_bind]
-      change (($ᵗ R) >>= _) = (($ᵗ R) >>= _)
-      apply bind_congr
-      intro head
-      have htail : ∀ i : Fin n, (cache.cacheQuery (inputs 0) head) (inputs i.succ) = none := by
-        intro i
-        rw [QueryCache.cacheQuery_of_ne]
-        · exact hfresh i.succ
-        · intro h
-          exact Fin.succ_ne_zero i (hinj h)
-      rw [ih (fun i => inputs i.succ) (fun _ _ h => Fin.succ_injective _ (hinj h)) _ htail]
-      simp only [bind_pure_comp, Functor.map_map, cacheFin]
-      rfl
-
-theorem evalDist_sequenceFin_uniform [Fintype R] (n : Nat) :
-    (Concrete.sequenceFin fun _ : Fin n => ($ᵗ R : ProbComp R)) =ᵈ ($ᵗ (Fin n → R)) := by
-  classical
-  induction n with
-  | zero =>
-      refine OracleComp.evalDistEq_of_forall_prEvent_eq_output fun values => ?_
-      have heq : values = Fin.elim0 := funext fun i => i.elim0
-      simp [Concrete.sequenceFin, heq, Subsingleton.elim (default : Fin 0 → R) Fin.elim0, Finset.filter_eq']
-  | succ n ih =>
-      refine EvalDistEq.trans (my := finHeadTailEquiv R n <$> (do
-          let head ← $ᵗ R
-          let tail ← $ᵗ (Fin n → R)
-          pure (head, tail))) ?_ ?_
-      · simp only [Concrete.sequenceFin, map_bind, finHeadTailEquiv,
-          Equiv.coe_fn_mk, bind_pure_comp]
-        refine EvalDistEq.bind_right _ fun head => ?_
-        simpa only [Functor.map_map] using ih.map (fun tail => (Fin.cases head tail : Fin (n + 1) → R))
-      refine (evalDist_independent_uniform_pair.map _).trans ?_
-      exact SampleableType.map_uniformSample_evalDistEq_of_bijective
-        (α := R × (Fin n → R)) (β := Fin (n + 1) → R) (finHeadTailEquiv R n).bijective
-
-end FORS.Security.SeedCoupling
-
-namespace FORS.Security.SeedCoupling
-
-variable [Params]
-
-variable (J R : Type) [Fintype J]
-
-noncomputable def finTableEquiv : (Fin (Fintype.card J) → R) ≃ (J → R) where
-  toFun values j := values (Fintype.equivFin J j)
-  invFun values i := values ((Fintype.equivFin J).symm i)
-  left_inv values := by funext i; simp
-  right_inv values := by funext j; simp
-
-variable {J R} {D : Type} [DecidableEq D]
-
-noncomputable def cacheTable (cache : QueryCache (D →ₒ R)) (inputs : J → D) (outputs : J → R) :
-    QueryCache (D →ₒ R) :=
-  cacheFin cache (fun i => inputs ((Fintype.equivFin J).symm i))
-    ((finTableEquiv J R).symm outputs)
-
-theorem cacheTable_apply (cache : QueryCache (D →ₒ R)) (inputs : J → D)
-    (hinj : Function.Injective inputs) (outputs : J → R) (j : J) :
-    cacheTable cache inputs outputs (inputs j) = some (outputs j) := by
-  have h := cacheFin_apply cache (fun i => inputs ((Fintype.equivFin J).symm i))
-    (hinj.comp (Fintype.equivFin J).symm.injective) ((finTableEquiv J R).symm outputs)
-    (Fintype.equivFin J j)
-  rw [(Fintype.equivFin J).symm_apply_apply] at h
-  simpa only [cacheTable, finTableEquiv, Equiv.coe_fn_symm_mk, Equiv.symm_apply_apply] using h
-
-theorem cacheTable_apply_of_not_mem (cache : QueryCache (D →ₒ R)) (inputs : J → D)
-    (outputs : J → R) (input : D) (hinput : ∀ j, input ≠ inputs j) :
-    cacheTable cache inputs outputs input = cache input :=
-  cacheFin_apply_of_not_mem _ _ _ _ (fun _ => hinput _)
-
-noncomputable def queryTable (inputs : J → D) : OracleComp (D →ₒ R) (J → R) :=
-  finTableEquiv J R <$> Concrete.sequenceFin fun i =>
-    (liftM ((D →ₒ R).query (inputs ((Fintype.equivFin J).symm i))) : OracleComp (D →ₒ R) R)
-
-variable [SampleableType R] [Fintype R] [SampleableType (J → R)]
-
-theorem evalDist_queryTable_fresh (inputs : J → D) (hinj : Function.Injective inputs)
-    (cache : QueryCache (D →ₒ R)) (hfresh : ∀ j, cache (inputs j) = none) :
-    ((simulateQ randomOracle (queryTable inputs)).run cache) =ᵈ ((fun outputs => (outputs, cacheTable cache inputs outputs)) <$> ($ᵗ (J → R))) := by
-  classical
-  rw [queryTable, simulateQ_map, StateT.run_map,
-    run_sequenceFin_fresh (fun i => inputs ((Fintype.equivFin J).symm i))
-      (fun _ _ h => (Fintype.equivFin J).symm.injective (hinj h)) cache (fun _ => hfresh _)]
-  simp only [bind_pure_comp, Functor.map_map]
-  refine ((evalDist_sequenceFin_uniform _).map _).trans ?_
-  have htable := SampleableType.map_uniformSample_evalDistEq_of_bijective
-    (α := Fin (Fintype.card J) → R) (β := J → R) (finTableEquiv J R).bijective
-  refine EvalDistEq.trans ?_ (htable.map _)
-  rw [Functor.map_map]
-  convert EvalDistEq.refl (_ <$> ($ᵗ (Fin (Fintype.card J) → R))) using 2
-  funext outputs
-  simp only [cacheTable, Equiv.symm_apply_apply]
-
-end FORS.Security.SeedCoupling
-
-namespace FORS.Security.SeedCoupling
-
-variable [Params]
 open SeedModel Completeness
+open Common (cacheFin cacheTable cacheTable_apply cacheTable_apply_of_not_mem queryTable
+  evalDist_queryTable_fresh)
 
 noncomputable local instance : SampleableType SecretOutputs := secretOutputsSampleableType
 
@@ -1946,121 +1769,13 @@ theorem evalDist_prepareTable (seed : MasterSeed) :
        exact congrArg (fun cache : QueryCache HashSpec => (((parameterOutput, prf), outputs), cache))
          (cacheTable_eq_programCache (∅ : QueryCache HashSpec) seed ((parameterOutput, prf), outputs)).symm)
 
-theorem run'_query_bind {α : Type} (input : OracleWorld.Domain)
-    (next : OracleWorld.Range input → OracleComp OracleWorld α)
-    (cache : QueryCache HashSpec) :
-    (simulateQ romImpl (liftM (OracleWorld.query input) >>= next)).run' cache =
-      ((romImpl input).run cache >>= fun result =>
-        (simulateQ romImpl (next result.1)).run' result.2) := by
-  simp only [simulateQ_bind, simulateQ_spec_query, StateT.run'_eq, StateT.run_bind, map_bind]
-
-theorem cacheQuery_comm (cache : QueryCache HashSpec) (left right : HashInput)
-    (h : left ≠ right) (a b : HashOutput) :
-    (cache.cacheQuery left a).cacheQuery right b = (cache.cacheQuery right b).cacheQuery left a := by
-  refine QueryCache.ext fun input => ?_
-  by_cases hl : input = left
-  · subst input
-    simp [QueryCache.cacheQuery_of_ne, h]
-  · by_cases hr : input = right
-    · subst input
-      simp [QueryCache.cacheQuery_of_ne, hl]
-    · simp [QueryCache.cacheQuery_of_ne, hl, hr]
-
-/-- An unobserved query may be sampled early, whether or not the computation later uses it. -/
-theorem evalDist_presample_fresh {α : Type} (computation : OracleComp OracleWorld α)
-    (cache : QueryCache HashSpec) (target : HashInput) (hfresh : cache target = none) :
-    ((simulateQ romImpl computation).run' cache) =ᵈ (do
-      let output ← $ᵗ HashOutput
-      (simulateQ romImpl computation).run' (cache.cacheQuery target output)) := by
-  induction computation using OracleComp.inductionOn generalizing cache with
-  | pure value =>
-      simp only [simulateQ_pure, StateT.run'_eq, StateT.run_pure, map_pure]
-      exact (OracleComp.EvalDistEq.bind_const _ _).symm
-  | query_bind input next ih =>
-      cases input with
-      | inl input =>
-          dsimp only [OracleWorld] at next ih ⊢
-          have hrun (cache : QueryCache HashSpec) :
-              (simulateQ romImpl (liftM (OracleWorld.query (.inl input)) >>= next)).run' cache =
-                ((liftM (unifSpec.query input) : ProbComp _) >>= fun answer =>
-                  (simulateQ romImpl (next answer)).run' cache) := by
-            rw [run'_query_bind]
-            change (((fun answer => (answer, cache)) <$> (liftM (unifSpec.query input) : ProbComp _)) >>= _) = _
-            exact bind_map_left (m := ProbComp) (fun answer => (answer, cache))
-              (liftM (unifSpec.query input) : ProbComp _)
-              (fun result => (simulateQ romImpl (next result.1)).run' result.2)
-          rw [hrun]
-          refine EvalDistEq.trans (my := do
-            let answer ← (liftM (unifSpec.query input) : ProbComp _)
-            let output ← $ᵗ HashOutput
-            (simulateQ romImpl (next answer)).run' (cache.cacheQuery target output)) ?_ ?_
-          · exact EvalDistEq.bind_right _ (fun answer => ih answer cache hfresh)
-          · refine (OracleComp.EvalDistEq.bind_bind_swap _ _ _).trans
-              (EvalDistEq.bind_right _ fun output => ?_)
-            rw [hrun]
-      | inr input =>
-          dsimp only [OracleWorld] at next ih ⊢
-          have hrun (cache : QueryCache HashSpec) :
-              (simulateQ romImpl (liftM (OracleWorld.query (.inr input)) >>= next)).run' cache =
-                ((randomOracle (spec := HashSpec) input).run cache >>= fun result =>
-                  (simulateQ romImpl (next result.1)).run' result.2) := run'_query_bind _ _ _
-          by_cases heq : input = target
-          · subst target
-            rw [hrun, QueryImpl.withCaching_run_none _ hfresh, bind_map_left]
-            refine EvalDistEq.bind_right _ fun output => ?_
-            rw [hrun, QueryImpl.withCaching_run_some _ (QueryCache.cacheQuery_self _ _ _), pure_bind]
-          · have hfresh' (output : HashOutput) : (cache.cacheQuery input output) target = none := by
-              rw [QueryCache.cacheQuery_of_ne _ _ (Ne.symm heq), hfresh]
-            cases hinput : cache input with
-            | some answer =>
-                rw [hrun, QueryImpl.withCaching_run_some _ hinput, pure_bind]
-                refine (ih answer cache hfresh).trans (EvalDistEq.bind_right _ fun output => ?_)
-                rw [hrun, QueryImpl.withCaching_run_some _ (by
-                  rw [QueryCache.cacheQuery_of_ne _ _ heq, hinput]), pure_bind]
-            | none =>
-                rw [hrun, QueryImpl.withCaching_run_none _ hinput, bind_map_left]
-                refine EvalDistEq.trans (my := do
-                  let answer ← $ᵗ HashOutput
-                  let output ← $ᵗ HashOutput
-                  (simulateQ romImpl (next answer)).run' ((cache.cacheQuery input answer).cacheQuery target output))
-                  ?_ ?_
-                · exact EvalDistEq.bind_right _ (fun answer => ih answer _ (hfresh' answer))
-                · refine (OracleComp.EvalDistEq.bind_bind_swap _ _ _).trans
-                    (EvalDistEq.bind_right _ fun output => ?_)
-                  rw [hrun, QueryImpl.withCaching_run_none _ (by
-                    rw [QueryCache.cacheQuery_of_ne _ _ heq, hinput]), bind_map_left]
-                  refine EvalDistEq.bind_right _ fun answer => ?_
-                  rw [cacheQuery_comm cache input target heq]
-
-theorem evalDist_presample_query {α : Type} (computation : OracleComp OracleWorld α)
-    (cache : QueryCache HashSpec) (target : HashInput) :
-    ((simulateQ romImpl computation).run' cache) =ᵈ ((randomOracle (spec := HashSpec) target).run cache >>= fun result =>
-        (simulateQ romImpl computation).run' result.2) := by
-  cases hc : cache target with
-  | none =>
-      rw [QueryImpl.withCaching_run_none _ hc, bind_map_left]
-      exact evalDist_presample_fresh computation cache target hc
-  | some output =>
-      rw [QueryImpl.withCaching_run_some _ hc, pure_bind]
-
+/-- Running `preparation` first and continuing from its cache leaves the output distribution of
+`computation` unchanged. -/
 theorem evalDist_presample_computation {α β : Type} (computation : OracleComp OracleWorld α)
     (preparation : OracleComp OracleWorld β) (cache : QueryCache HashSpec) :
     ((simulateQ romImpl computation).run' cache) =ᵈ ((simulateQ romImpl preparation).run cache >>= fun result =>
-        (simulateQ romImpl computation).run' result.2) := by
-  induction preparation using OracleComp.inductionOn generalizing cache with
-  | pure value => simp
-  | query_bind input next ih =>
-      simp only [simulateQ_bind, simulateQ_spec_query, StateT.run_bind, bind_assoc]
-      refine EvalDistEq.trans (my := (romImpl input).run cache >>= fun result =>
-        (simulateQ romImpl computation).run' result.2) ?_ ?_
-      · cases input with
-        | inl input =>
-            have hstep : (romImpl (Sum.inl input)).run cache =
-                (fun answer => (answer, cache)) <$> (liftM (unifSpec.query input) : ProbComp _) := rfl
-            rw [hstep, bind_map_left]
-            exact (OracleComp.EvalDistEq.bind_const _ _).symm
-        | inr input => exact evalDist_presample_query computation cache input
-      · exact EvalDistEq.bind_right _ (fun result => ih result.1 result.2)
+        (simulateQ romImpl computation).run' result.2) :=
+  Common.evalDist_romImpl_prepend computation preparation cache
 
 /-- Every complete continuation has the same output distribution after table preparation.
 The seed is fixed in this statement, so the continuation may perform actual seeded keygen,
@@ -2080,11 +1795,11 @@ theorem evalDist_prepared_continuation {α : Type} (computation : OracleComp Ora
 /-- Pure instrumentation counts all hash calls, including cached calls, and no private draws. -/
 noncomputable def countHashQueries {α : Type} (computation : OracleComp OracleWorld α) :
     OracleComp OracleWorld (α × Nat) :=
-  QueryCap.counted (fun input : OracleWorld.Domain => input matches .inr _) computation
+  Common.QueryCount.counted (fun input : OracleWorld.Domain => input matches .inr _) computation
 
 theorem simulateQ_countHashQueries {α : Type} (computation : OracleComp OracleWorld α) :
     simulateQ romImpl (countHashQueries computation) = (simulateQ countedOracle computation).run := by
-  rw [countHashQueries, QueryCap.simulate_withCost]
+  rw [countHashQueries, Common.QueryCount.simulate_withCost]
   congr 2
   funext input
   cases input <;> simp only [countedOracle, QueryImpl.withAddCost_apply] <;> rfl
@@ -2122,11 +1837,7 @@ theorem countHashQueries_lift_prob {α : Type} (computation : ProbComp α) :
 end FORS.Security.SeedCoupling
 end
 
-end
-
--- FORS/GraphView/Cache.lean
-section
-
+/-! ## Cache -/
 @[expose] public section
 
 /-! The structural reference table of a canonical graph: active positions exempt their canonical
@@ -2260,11 +1971,7 @@ theorem material_freshStructural (seed : MasterSeed) (material : SeedModel.Mater
 end FORS.Security.Graph
 end
 
-end
-
--- FORS/GraphView/EncodingPreparation.lean
-section
-
+/-! ## Encoding preparation -/
 @[expose] public section
 
 /-! The canonical encoding reference search queries only rejected trials and its one exempt
@@ -2369,11 +2076,7 @@ theorem search_targets_empty_or_miss (f : QueryImpl HashSpec Id) (parameter : Pu
 end FORS.Security.ReferenceChoice
 end
 
-end
-
--- FORS/GraphView/HashCalls.lean
-section
-
+/-! ## Hash calls -/
 @[expose] public section
 
 section
@@ -2494,7 +2197,7 @@ open OracleComp OracleSpec
 namespace FORS.Security.Prefix
 
 variable [Params]
-open Concrete QueryCap
+open Concrete Common.QueryCount
 
 attribute [local irreducible] encodingAttemptLimit digestAttemptLimit Seeded.finishSign
   Seeded.signAttempt
@@ -2598,7 +2301,7 @@ namespace FORS.Security.Prefix
 variable [Params]
 open Concrete Completeness SeedModel
 open SeedCoupling
-open QueryCap
+open Common.QueryCount
 
 attribute [local irreducible] digestAttemptLimit encodingAttemptLimit
 
@@ -2633,11 +2336,7 @@ end FORS.Security.Prefix
 end
 end
 
-end
-
--- FORS/GraphView/Pruned.lean
-section
-
+/-! ## Pruned -/
 @[expose] public section
 
 section
@@ -2883,7 +2582,7 @@ theorem boundary_inactive (parameter : PublicParameter) (surrogates : Fin maxLay
       simp only [boundary] at hboundary
       split at hboundary
       next h =>
-        obtain ⟨hlay, htree, hzero, hleaf⟩ := h
+        obtain ⟨hlay, _, hzero, hleaf⟩ := h
         change ¬KeyActive parameter lay tree leaf
         rintro ⟨index, hland, -, hleafAt⟩
         have hkept := Completeness.kept_leafIndexAt parameter index hland lay
@@ -2901,7 +2600,7 @@ theorem boundary_inactive (parameter : PublicParameter) (surrogates : Fin maxLay
       next hlevel =>
         split at hboundary
         next h =>
-          obtain ⟨hlay, htree, hlevel', hindex⟩ := h
+          obtain ⟨hlay, _, hlevel', hindex⟩ := h
           change ¬NodeActive parameter lay tree (level.val + 1) index.val
           unfold NodeActive
           rw [ite_eq_left hlay, hindex]
@@ -2979,11 +2678,7 @@ end FORS.Security.PrunedGraph
 end
 end
 
-end
-
--- FORS/GraphView/Correctness.lean
-section
-
+/-! ## Correctness -/
 @[expose] public section
 
 /-! Canonical graph labels agree with actual seeded computations. The only graph hypotheses are
@@ -3310,7 +3005,6 @@ theorem tree_input_ordered (lay : Layer) (tree : TreeIndex) (level : Nat)
       rw [← Nat.pow_succ']; congr 1; omega
     omega
   rw [tree_input f parameter seed labels lay tree level hlevel _ hglobal]
-  have hparts := Nat.div_add_mod current.val 2
   cases hb : current.val.testBit 0 with
   | false =>
       have hm := Nat.mod_two_eq_zero_iff_testBit_zero.mpr hb
@@ -3868,11 +3562,7 @@ theorem materialSurrogates_eq (material : SeedModel.Material)
 end FORS.Security.GraphCorrectness
 end
 
-end
-
--- FORS/GraphView/Sampling.lean
-section
-
+/-! ## Sampling -/
 @[expose] public section
 
 /-! Actual lazy-oracle graph preparation equals independent full-output labels followed by
@@ -4111,11 +3801,7 @@ theorem evalDist_graph_continuation {α : Type} (program : OracleComp OracleWorl
 end FORS.Security.Graph
 end
 
-end
-
--- FORS/LazyRun/Graph.lean
-section
-
+/-! ## Graph -/
 @[expose] public section
 
 /-! A concrete programmed graph for the candidate's hash inputs. Canonical WOTS chain and FORS leaf
@@ -4140,9 +3826,11 @@ instance coordinateFintype : Fintype Coordinate where
       Coordinate.chain x.1 x.2.1 x.2.2.1 x.2.2.2.1 x.2.2.2.2) ∪
     (Finset.univ.image fun x : Index × FTree × FLeaf × Fin 2 =>
       Coordinate.fors x.1 x.2.1 x.2.2.1 x.2.2.2)
-  complete := by
-    intro p
-    cases p <;> simp
+  complete
+    | .chain lay tree leaf chainIdx position => Finset.mem_union_left _
+        (Finset.mem_image_of_mem _ (Finset.mem_univ (lay, tree, leaf, chainIdx, position)))
+    | .fors index κ leaf position => Finset.mem_union_right _
+        (Finset.mem_image_of_mem _ (Finset.mem_univ (index, κ, leaf, position)))
 
 inductive Address where
   | chain (lay : Layer) (tree : TreeIndex) (leaf : LeafIndex) (chainIdx : ChainIndex)
@@ -4155,9 +3843,11 @@ instance addressFintype : Fintype Address where
     (Finset.univ.image fun x : Layer × TreeIndex × LeafIndex × ChainIndex × ChainStep =>
       Address.chain x.1 x.2.1 x.2.2.1 x.2.2.2.1 x.2.2.2.2) ∪
     (Finset.univ.image fun x : Index × FTree × FLeaf => Address.fleaf x.1 x.2.1 x.2.2)
-  complete := by
-    intro p
-    cases p <;> simp
+  complete
+    | .chain lay tree leaf chainIdx step => Finset.mem_union_left _
+        (Finset.mem_image_of_mem _ (Finset.mem_univ (lay, tree, leaf, chainIdx, step)))
+    | .fleaf index κ leaf => Finset.mem_union_right _
+        (Finset.mem_image_of_mem _ (Finset.mem_univ (index, κ, leaf)))
 
 def Address.position : Address → Position
   | .chain lay tree leaf chainIdx step => .chain lay tree leaf chainIdx step
@@ -4245,11 +3935,7 @@ abbrev SourceSpec := HiddenRows.SourceSpec HashInput HashOutput Coordinate
 end FORS.Security.HiddenGraph
 end
 
-end
-
--- FORS/LazyRun/GraphRows.lean
-section
-
+/-! ## Graph rows -/
 @[expose] public section
 
 /-! Exact connection between the graph preparation table and the candidate hidden-row
@@ -4269,7 +3955,7 @@ def coordinates
     (ftsSecret : ForsSecrets)
     (labels : CanonicalGraphLabels) : Table
   | .chain lay tree leaf chainIdx position =>
-      if h : position.val = 0 then otsSecret lay tree leaf chainIdx
+      if _ : position.val = 0 then otsSecret lay tree leaf chainIdx
       else truncateHash (labels (.chain lay tree leaf chainIdx
         ⟨position.val - 1, by have := position.isLt; simp only [chainLength, winternitzBits] at *; omega⟩))
   | .fors index κ leaf position =>
@@ -4316,7 +4002,7 @@ theorem programGraphCache_preserves_label (positions : List Position) (cache : Q
       (canonicalGraphInput parameter otsSecret ftsSecret position labels) = some (labels position) := by
   induction positions generalizing cache with
   | nil => exact hcache
-  | cons first rest ih =>
+  | cons first _ ih =>
       apply ih
       change (cache.cacheQuery (canonicalGraphInput parameter otsSecret ftsSecret first labels)
         (labels first)) (canonicalGraphInput parameter otsSecret ftsSecret position labels) = _
@@ -4398,11 +4084,7 @@ theorem programGraphCache_row_lookup (positions : List Position) (cache : QueryC
 end FORS.Security.HiddenGraph
 end
 
-end
-
--- FORS/LazyRun/GraphSampling.lean
-section
-
+/-! ## Graph sampling -/
 @[expose] public section
 
 /-! Exact independent-coordinate decomposition of the material secret table and the graph's
@@ -4426,7 +4108,7 @@ noncomputable local instance : DecidableEq SampleCell := Classical.decEq _
 /-- The sampled full answer containing each hidden 128-bit coordinate. -/
 def coordinateCell : Coordinate → SampleCell
   | .chain lay tree leaf chainIdx position =>
-      if h : position.val = 0 then .inl (.inl (lay, tree, leaf, chainIdx))
+      if _ : position.val = 0 then .inl (.inl (lay, tree, leaf, chainIdx))
       else .inr (.chain lay tree leaf chainIdx
         ⟨position.val - 1, by have := position.isLt; simp only [chainLength, winternitzBits] at *; omega⟩)
   | .fors index κ leaf position =>
@@ -4576,7 +4258,9 @@ noncomputable def sampleSplitPair : ProbComp (SecretOutputs × CanonicalGraphLab
   let highs ← $ᵗ CoordinateHighs
   (fun remaining => joinedPair (assemble lows highs remaining)) <$> ($ᵗ RemainingOutputs)
 
-private theorem uniformSample_evalDistEq_pmf (T : Type) [Fintype T] [Nonempty T] [SampleableType T] :
+omit [Params] in
+/-- A uniform sample is the uniform distribution of its finite type. -/
+theorem uniformSample_evalDistEq_pmf (T : Type) [Fintype T] [Nonempty T] [SampleableType T] :
     ($ᵗ T : ProbComp T) =ᵈ Cslib.Probability.PMF.uniformOfFintype T := by
   refine evalDistEq_iff_forall_prEvent_eq_output.mpr fun x => ?_
   rw [SampleableType.prEvent_uniformSample_eq_singleton, PMF.probOutput_eq_apply,
@@ -4630,11 +4314,7 @@ theorem evalDist_material_graph_continuation {α : Type}
 end FORS.Security.HiddenGraph
 end
 
-end
-
--- FORS/LazyRun/Outside.lean
-section
-
+/-! ## Outside -/
 @[expose] public section
 
 section
@@ -4702,12 +4382,19 @@ noncomputable def stoppedStep {α : Type} (model : HiddenRows.Model D R A ι) (t
           else ordinary
 
 /-- Actual programmed row evaluation uses the real canonical successor. All noncanonical
-inputs use the actual lazy outside cache, and a hidden input match stops before exposure. -/
-noncomputable def stopped {α : Type} (model : HiddenRows.Model D R A ι) (table : ι → Digest)
+inputs use the actual lazy outside cache, and a hidden input match stops before exposure.
+Irreducible: it is read through its equations, and an elaborator that puts a hypothesis on its
+support in weak head normal form would otherwise run the computation. -/
+@[irreducible] noncomputable def stopped {α : Type} (model : HiddenRows.Model D R A ι) (table : ι → Digest)
     (computation : OracleComp (HiddenRows.SourceSpec D R ι) α) :
     HiddenReveal.Knowledge ι → Cache D R → ProbComp (Option (α × Cache D R)) :=
   OracleComp.construct (fun value _ cache => pure (some (value, cache)))
     (fun input _ next => stoppedStep model table input next) computation
+
+theorem stopped_pure {α : Type} (model : HiddenRows.Model D R A ι) (table : ι → Digest) (value : α)
+    (known : HiddenReveal.Knowledge ι) (cache : Cache D R) :
+    stopped model table (pure value) known cache = pure (some (value, cache)) := by
+  unfold stopped; rfl
 
 noncomputable def stoppedExperiment {α : Type} (model : HiddenRows.Model D R A ι)
     (computation : OracleComp (HiddenRows.SourceSpec D R ι) α)
@@ -4720,11 +4407,7 @@ end FORS.Security.HiddenOutside
 end
 end
 
-end
-
--- FORS/GraphView/Signer.lean
-section
-
+/-! ## Signer -/
 @[expose] public section
 
 /-! Signature assembly from public structural labels and explicit coordinate disclosures.
@@ -4967,11 +4650,7 @@ theorem eval_finishSign_assembled (f : QueryImpl HashSpec Id) (parameter : Publi
 end FORS.Security.GraphView
 end
 
-end
-
--- FORS/GraphView/Cost.lean
-section
-
+/-! ## Cost -/
 @[expose] public section
 
 /-! The source oracle of the graph-reveal signer on a fixed answer function and coordinate table
@@ -5007,6 +4686,4 @@ one-time leaf and the fold up the layer's tree. The top layer's root is never re
 def recoverCost (lay : Layer) : Nat := if lay.val = 0 then 0 else 66 + layerHeight lay
 
 end FORS.Security.GraphView
-end
-
 end

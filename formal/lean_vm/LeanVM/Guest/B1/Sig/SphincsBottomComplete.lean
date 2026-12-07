@@ -9,7 +9,11 @@ module
 
 public import LeanVM.Guest.B1.Sig.SphincsStagesComplete
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«verify_sig_lean_sphincs»
+import LeanVM.Guest.Data.ValNames.verify_sig_lean_sphincs
+public import LeanVM.Guest.B1.Sig.SphincsCompleteBlocks
+public import LeanVM.Guest.B1.Sig.SphincsFieldsComplete
+import LeanVM.Guest.B1.Sig.SphincsGlue
+import LeanVM.Guest.B1.Sig.CompleteKit
 
 /-!
 # The digest and FORS, complete
@@ -80,20 +84,22 @@ theorem sDigestBlock_pops (σ : Val) :
   exact h
 
 /-- The second `H_msg` call's unused bytes, as a number: its low limb's bits from `16`. -/
-def spUnusedN (pk : Sphincs.PublicKey) (m : HashSig.Message) (R : HashSig.Randomizer) : Nat :=
+def spUnusedN (pk : Sphincs.PublicKeyFields) (m : HashSig.Message) (R : HashSig.Randomizer) : Nat :=
   unusedOf (digestHalves (keccak256
-    (hmsgBytes (cellOf128 R) (cellOf128 pk.publicSeed) (cellOf128 pk.root) m.toNat 1))).1
+    (hmsgBytes (cellOf128 R) (cellOf128 pk.publicSeed) (cellOf128 pk.root)
+      m.value.toNat 1))).1
 
 /-- **The entries of the stages up to FORS**: the randomizer, the unused bytes, FORS's. -/
-def bottomPops (pk : Sphincs.PublicKey) (m : HashSig.Message) (sig : Sphincs.Signature) : List Pop :=
+def bottomPops (pk : Sphincs.PublicKeyFields) (m : HashSig.Message)
+    (sig : Sphincs.SignatureFields) : List Pop :=
   [("sp_rand", [cellOf128 sig.randomizer]), ("sp_unused", (List.range 6).map fun j =>
     ofK (addressOfIndex (spUnusedN pk m sig.randomizer / 256 ^ j % 256)))] ++
   forsPops (cellOf128 pk.publicSeed) (adrsCell0 0 (layerTreeN (digestT pk m sig) 0))
     (layerLeafN (digestT pk m sig) 0) (forsLeafN (digestT pk m sig)) (forsSecretCell sig) (forsSibCell sig)
 
 /-- What the stages up to FORS leave, for the claim of `pk` and `m` signed by `sig`. -/
-def BottomPost (bb : E) (pk : Sphincs.PublicKey) (m : HashSig.Message) (sig : Sphincs.Signature)
-    (σ : Val) : Prop :=
+def BottomPost (bb : E) (pk : Sphincs.PublicKeyFields) (m : HashSig.Message)
+    (sig : Sphincs.SignatureFields) (σ : Val) : Prop :=
   PadOK σ sPad ∧ σ sPP = cellOf128 pk.publicSeed ∧ σ sRoot = cellOf128 pk.root ∧
     DigestAt σ (digestT pk m sig) ∧ TablePtrs bb σ sDigestBlock ∧
     σ sA0B = adrsCell0 0 (layerTreeN (digestT pk m sig) 0) ∧
@@ -106,8 +112,8 @@ theorem sDigestBlock_ptrs : ∀ q ∈ loadPtrs sDigestBlock, q < 1372 := by deci
 theorem sForsAddrs_seq : SeqOK 1372 sForsAddrs 1382 := seqB_ok (by decide +kernel)
 
 /-- `BottomPost` reads values below `n5249` only. -/
-theorem BottomPost.congr {bb : E} {pk : Sphincs.PublicKey} {m : HashSig.Message}
-    {sig : Sphincs.Signature} {σ σ' : Val} (h : BottomPost bb pk m sig σ)
+theorem BottomPost.congr {bb : E} {pk : Sphincs.PublicKeyFields} {m : HashSig.Message}
+    {sig : Sphincs.SignatureFields} {σ σ' : Val} (h : BottomPost bb pk m sig σ)
     (ha : ∀ k < 5249, σ' (.n k) = σ (.n k)) : BottomPost bb pk m sig σ' := by
   obtain ⟨hp, hpp, hr, hd, hq, ha0, hk, hf⟩ := h
   refine ⟨hp.congr (b := 5249) (by unfold sPad; omega) fun j hj => (ha j hj).symm,
@@ -122,7 +128,8 @@ theorem BottomPost.congr {bb : E} {pk : Sphincs.PublicKey} {m : HashSig.Message}
 /-- **The digest, the bottom key's address and FORS complete** for the claim of `pk` and `m` at
 `n0`, the byte table at `n1`, a signature `sig`. -/
 theorem sBottom_complete (hB : SphincsBlocksComplete) (hm : MemOK rd 256) {bb : E}
-    (hbb : ByteBits rd bb) (pk : Sphincs.PublicKey) (m : HashSig.Message) (sig : Sphincs.Signature)
+    (hbb : ByteBits rd bb) (pk : Sphincs.PublicKeyFields) (m : HashSig.Message)
+    (sig : Sphincs.SignatureFields)
     (σ : Val) (h1 : σ (.n (val% «verify_sig_lean_sphincs» "byte_bits")) = bb)
     (hat : ClaimAt rd (σ (.n (val% «verify_sig_lean_sphincs» "signer"))) (cellOf128 pk.publicSeed) (cellOf128 pk.root) (msgLo m) (msgHi m)) :
     Completes C rd (val% «verify_sig_lean_sphincs» "pp") (val% «verify_sig_lean_sphincs» "ctr[0]@1") (sDigestBlock ++ (sForsAddrs ++ sForsB.1)) σ (fun σ' => BottomPost bb pk m sig σ' ∧

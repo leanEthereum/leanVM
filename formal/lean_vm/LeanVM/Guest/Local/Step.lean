@@ -8,6 +8,7 @@
 module
 
 public import LeanVM.Guest.Exec
+import LeanVM.Parameters.Field
 
 /-!
 # Stepping at a code offset
@@ -27,7 +28,7 @@ at `(g^(entry + w), fp)`:
   executor's vocabulary, any `Kind` (`step_kind`).
 
 `OffHolds w` is what the run passing `w` establishes about the final memory: since memory is
-write-once, it holds forever after (the walk's `PathHolds`).
+write-once, it holds forever after.
 -/
 
 namespace LeanVM.Guest.Local
@@ -70,27 +71,10 @@ theorem insHolds_of_nonJump {pc : ℕ} {ins : OffsetInstruction} (hj : ins.isJum
   | jump => simp [OffsetInstruction.isJump] at hj
   | _ => exact h
 
-theorem holds_of_insHolds {pc : ℕ} {ins : OffsetInstruction} (hj : ins.isJump = false)
-    (h : InsHolds L fp pc ins) : Guest.Holds L pc fp ins := by
-  cases ins with
-  | jump => simp [OffsetInstruction.isJump] at hj
-  | _ => exact h
-
 /-- A one-entry environment of a known cell holds. -/
 theorem envHolds_single {o : ℕ} {s : Sym} (h : CellIs L fp o s) :
     EnvHolds L fp ((Trie.nil : Trie Sym).set s envDepth o) :=
   EnvHolds.nil.set h
-
-theorem CellIs.of_env {env : Trie Sym} (h : EnvHolds L fp env) {o : ℕ} {s : Sym} (hs : env.get o = some s) :
-    CellIs L fp o s :=
-  h o s hs
-
-/-- A `SET` that ran, of an immediate the powers name. -/
-theorem CellIs.of_set {F : Facts} (hp : F.pows.Ok) {pc o k0 k1 : ℕ} {s : Sym}
-    (hh : Guest.Holds L pc fp (.set o k0 k1)) (hs : F.symOf k0 k1 = some s) : CellIs L fp o s := by
-  show L.read _ = _
-  rw [← symOf_val hp hs fp]
-  exact hh
 
 /-- A register read from a known cell. -/
 theorem CellIs.tgt {o : ℕ} {s : Sym} (h : CellIs L fp o s) {d : E}
@@ -181,15 +165,6 @@ theorem regs_next {od of t : ℕ} (hd : CellIs L fp od (.gp (entry + t))) (hf : 
   obtain rfl := Option.some.inj (hf'.symm.trans hf)
   simp [Kind.Regs, Sym.val]
 
-/-- `main`'s branch inside the function: `fp = 1`, so `fp[of] = g^0` is the frame. -/
-theorem regs_next_one (hfp : fp = 1) {od of t : ℕ} (hd : CellIs L fp od (.gp (entry + t)))
-    (hf : CellIs L fp of (.gp 0)) {d f : E} (hd' : L.read (fp * addressOfIndex od) = some d)
-    (hf' : L.read (fp * addressOfIndex of) = some f) :
-    (Kind.next t).Regs L fp entry ⟨d.limb 0, f.limb 0⟩ := by
-  refine regs_next hd ?_ hd' hf'
-  unfold CellIs at hf ⊢
-  rw [hf]; simp [Sym.val, hfp]
-
 /-- A return: `JUMP _ 0 1` reads the frame's return registers. -/
 theorem regs_ret {d f : E} (hd' : L.read (fp * addressOfIndex 0) = some d)
     (hf' : L.read (fp * addressOfIndex 1) = some f) : Kind.ret.Regs L fp entry ⟨d.limb 0, f.limb 0⟩ :=
@@ -215,23 +190,6 @@ theorem call_extra {pc pc' q h0 h1 : ℕ} (hpc : Guest.Holds L pc fp (.deref q 0
   rw [derefSource_pc] at hs
   rw [derefSource_fp] at hs'
   exact ⟨p, hp, hpK, retRegs_of_ofK hs hs'⟩
-
-/-- A call's frame whose return pc is stored from a cell `fp[c] = g^a`: it returns to `a`. -/
-theorem call_extra_cell {pc pc' q c h1 a : ℕ} (hpc : Guest.Holds L pc fp (.deref q 0 c .cell))
-    (hc : CellIs L fp c (.gp a)) (hfp : Guest.Holds L pc' fp (.deref q 1 h1 .fp)) :
-    ∃ p, L.read (fp * addressOfIndex q) = some p ∧ IsInK p ∧
-      retRegs L (p.limb 0) = some ⟨addressOfIndex a, fp⟩ := by
-  obtain ⟨p, v3, hp, hpK, h3, hs⟩ := hpc
-  obtain ⟨p', v3', hp', hpK', h3', hs'⟩ := hfp
-  obtain rfl : p = p' := Option.some.inj (hp.symm.trans hp')
-  obtain rfl := Option.some.inj (h3.symm.trans hc)
-  rw [derefSource_fp] at hs'
-  exact ⟨p, hp, hpK, retRegs_of_ofK hs hs'⟩
-
-theorem call_extra_kind {pc pc' q h0 h1 : ℕ} {t : Tgt} (hpc : Guest.Holds L pc fp (.deref q 0 h0 .pc))
-    (hfp : Guest.Holds L pc' fp (.deref q 1 h1 .fp)) : (Kind.call t q (pc + 2)).Extra L fp := by
-  obtain ⟨p, hp, -, hr⟩ := call_extra hpc hfp
-  exact ⟨p, hp, hr⟩
 
 end Step
 

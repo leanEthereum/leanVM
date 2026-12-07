@@ -13,6 +13,8 @@ import LeanVM.Protocol.EndToEnd.Front.EqKernel
 import LeanVM.Protocol.EndToEnd.Front.LayoutArith
 public import LeanVM.Protocol.ToArkLib.Sumcheck
 public import LeanVM.Protocol.EndToEnd.Front.BusSpec
+import LeanVM.Protocol.Whir.Complete.Tables
+import LeanVM.Protocol.Verifier.EqKernel
 
 /-!
 # The bytecode share
@@ -310,7 +312,7 @@ theorem multilinearEval_eq_slotValues {words : List K} {low slot : List E}
   rw [← hslot, hv, evalMle_split, evalMle_eq_sum]
   refine Finset.sum_congr rfl fun j _ ↦ ?_
   rw [mul_comm]
-  congr 1
+  refine congrArg₂ (· * ·) ?_ (by rw [hslot])
   simp only [slotValues, Fin.getElem_fin, Vector.getElem_ofFn]
   rw [boolPoint_eq_toList_boolVec, hv, evalMle_append_boolVec]
 
@@ -318,8 +320,7 @@ theorem multilinearEval_eq_slotValues {words : List K} {low slot : List E}
 
 variable {εmax T : ℝ≥0∞}
 
-/-- The share's sub-program, as the deployed verifier runs it: the share and its sumcheck, then
-the evaluation of the bytecode at the point. -/
+/-- The share and its sumcheck, then the bytecode's evaluation at the point. -/
 def shareProg (weights low : List E) (words : List K) : VerifierProgram (E × List E × E) :=
   bytecodeShare weights low >>= fun r ↦ computedBytecodeValue words r.2.1 r.2.2 >>= fun _ ↦
     VerifierProgram.ret r

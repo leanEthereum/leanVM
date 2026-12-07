@@ -772,17 +772,17 @@ sphincs_verify:
 	str	x8, [sp, #14920]
 	mov	w8, #9
 	sub	x8, x8, x21
-	add	x21, x21, #1
 	str	w25, [sp, #15956]
 	stp	x9, x10, [x11, #16]
 	lsr	x9, x12, x21
 	lsl	w8, w19, w8
-	mov	w10, #50331648
-	add	w8, w8, w9
-	str	w10, [sp, #15952]
-	rev	w10, w21
+	add	w10, w21, #1
+	add	x8, x8, x9, lsr #1
+	mov	w9, #50331648
+	str	w9, [sp, #15952]
+	rev	w9, w10
 	rev	w8, w8
-	str	w10, [sp, #15960]
+	str	w9, [sp, #15960]
 	str	w8, [sp, #15964]
 	bl	memset
 	ldr	x8, [sp, #8976]
@@ -1190,6 +1190,7 @@ sphincs_verify:
 	bl	_RNvCsndc0WgnAaH_9keccak2568keccak_f
 	ldr	x8, [sp, #8648]
 	ldr	x9, [sp, #8640]
+	add	x21, x21, #1
 	mov	w25, w19
 	mov	x19, x27
 	add	x27, sp, #4, lsl #12
@@ -2220,28 +2221,29 @@ sphincs_verify:
 	str	x9, [sp, #13888]
 	csel	x8, x10, x11, eq
 	csel	x10, x11, x10, eq
-	add	x24, x24, #1
-	ldp	x9, x8, [x8]
 	add	x0, sp, #2, lsl #12
+	ldp	x9, x8, [x8]
 	add	x0, x0, #448
 	mov	w1, wzr
 	mov	w2, #344
 	str	w28, [sp, #15936]
+	str	wzr, [sp, #15940]
 	str	x9, [sp, #14912]
 	ldp	x9, x10, [x10]
 	str	x8, [sp, #14920]
 	add	x8, sp, #3, lsl #12
 	add	x8, x8, #2624
-	str	wzr, [sp, #15940]
 	stp	x9, x10, [x8, #16]
 	lsr	x8, x12, x24
-	ldr	x9, [sp, #440]
+	ldr	x10, [sp, #440]
+	add	w9, w24, #1
+	lsr	x8, x8, #1
+	str	x10, [sp, #15944]
+	rev	w9, w9
 	mov	w10, #33554432
-	str	x9, [sp, #15944]
-	rev	w9, w24
+	str	w9, [sp, #15960]
 	rev	w8, w8
 	str	x10, [sp, #15952]
-	str	w9, [sp, #15960]
 	str	w8, [sp, #15964]
 	bl	memset
 	ldr	x8, [sp, #8976]
@@ -2647,6 +2649,7 @@ sphincs_verify:
 	bl	_RNvCsndc0WgnAaH_9keccak2568keccak_f
 	ldr	x10, [sp, #48]
 	ldr	x8, [sp, #8648]
+	add	x24, x24, #1
 	ldr	x9, [sp, #8640]
 	cmp	x24, x10
 	str	x8, [sp, #16968]
@@ -2795,35 +2798,35 @@ xmss_verify:
 	.cfi_offset w28, -80
 	.cfi_offset w30, -88
 	.cfi_offset w29, -96
+	.cfi_remember_state
 	sub	sp, sp, #1, lsl #12
 	ldr	xzr, [sp]
-	sub	sp, sp, #1680
-	add	x22, sp, #44
+	sub	sp, sp, #2192
+	add	x20, sp, #60
 	ldr	xzr, [sp]
-	mov	x20, x0
-	add	x21, sp, #1, lsl #12
-	add	x0, x22, #4
+	mov	x19, x0
+	add	x0, x20, #4
 	mov	w1, wzr
-	mov	w2, #2400
-	add	x21, x21, #1296
-	add	x19, x22, #4
+	mov	w2, #1552
+	sub	x26, x29, #160
+	add	x22, sp, #1660
+	add	x21, x20, #1540
 	bl	memset
-	ldr	x8, [x20, #1056]
-	ldr	x9, [x20, #1064]
-	add	x12, x22, #20
-	ldr	x10, [x20, #1072]
-	ldr	x13, [x20, #1080]
-	mov	w14, #300
-	ldr	x24, [x20, #1088]
-	stp	x8, x9, [sp, #8]
-	ldr	x8, [x20, #1024]
-	ldr	x9, [x20, #1032]
-	stp	x10, x13, [sp, #24]
-	add	x13, x20, #1120
-	ldr	x10, [x20, #1040]
-	mov	w23, w24
-	ldr	x11, [x20, #1048]
-	str	w24, [sp, #44]
+	ldr	x8, [x19, #1056]
+	ldr	x9, [x19, #1064]
+	add	x12, x20, #20
+	ldr	x13, [x19, #1080]
+	ldr	x23, [x19, #1088]
+	mov	w14, #192
+	stp	x8, x9, [sp, #24]
+	ldr	x8, [x19, #1072]
+	ldr	x10, [x19, #1024]
+	ldr	x11, [x19, #1032]
+	ldr	x9, [x19, #1040]
+	str	w23, [sp, #60]
+	stp	x8, x13, [sp, #40]
+	add	x13, x19, #1120
+	ldr	x8, [x19, #1048]
 .LBB4_1:
 	ldp	x15, x16, [x13, #-24]
 	subs	x14, x14, #4
@@ -2832,228 +2835,714 @@ xmss_verify:
 	add	x13, x13, #32
 	stp	x15, x17, [x12], #32
 	b.ne	.LBB4_1
+	str	x10, [sp, #1616]
+	add	x10, sp, #60
+	ldr	x12, [x19, #2632]
+	ldr	x13, [x19, #2640]
+	str	x11, [sp, #1624]
+	add	x11, x10, #20
+	add	x10, sp, #1, lsl #12
+	add	x28, sp, #1616
+	str	x9, [sp, #1632]
+	mov	w9, #20
+	add	x10, x10, #208
+	stp	x12, x13, [x21]
+	str	x8, [sp, #1640]
+.LBB4_3:
+	mov	x8, x11
+	ldr	x11, [x11]
+	add	x12, x10, x9
+	add	x9, x9, #16
+	ldr	x13, [x8, #8]
+	cmp	x9, #1044
+	stur	x11, [x12, #-20]
+	add	x11, x8, #16
+	stur	x13, [x12, #-12]
+	b.ne	.LBB4_3
+	ldp	x9, x10, [x11]
 	add	x1, sp, #1, lsl #12
-	str	x8, [sp, #2448]
-	mov	w8, #2400
-	add	x0, sp, #2492
-	add	x1, x1, #1312
-	str	x9, [sp, #2456]
-	str	x10, [sp, #2464]
-	add	x20, sp, #2448
-	str	x11, [sp, #2472]
-	str	x19, [sp, #5408]
-	add	x19, sp, #2492
-	str	x8, [sp, #5416]
-	bl	_RNvMs_NtCs7Pyp4CbMBld_9lean_xmss6schemeNtB4_14LayerSignature4read
-	add	x1, sp, #1, lsl #12
-	add	x0, x19, #1200
-	add	x22, x19, #1200
-	add	x1, x1, #1312
-	bl	_RNvMs_NtCs7Pyp4CbMBld_9lean_xmss6schemeNtB4_14LayerSignature4read
-	add	x0, sp, #1, lsl #12
-	add	x1, x20, #16
-	add	x4, sp, #8
-	add	x0, x0, #1312
-	add	x6, x19, #1184
-	add	x7, x19, #256
-	mov	x2, xzr
-	mov	w3, w24
-	mov	w5, #32
-	str	w24, [sp, #4892]
-	bl	_RNvNtCs7Pyp4CbMBld_9lean_xmss4wots9wots_leaf
-	ldrb	w8, [x21, #16]
-	cbz	w8, .LBB4_9
-	ldur	x8, [x21, #81]
-	ldurh	w9, [x21, #89]
-	add	x25, sp, #1, lsl #12
-	ldur	x10, [x21, #49]
-	add	x26, sp, #1, lsl #12
-	add	x19, sp, #1, lsl #12
-	str	x8, [sp, #4960]
-	ldur	x8, [x21, #57]
-	add	x25, x25, #800
-	strh	w9, [sp, #4968]
-	ldur	x9, [x21, #65]
-	add	x26, x26, #920
-	str	x8, [sp, #4936]
-	ldur	x8, [x21, #73]
-	add	x27, sp, #2492
-	str	x10, [sp, #4928]
-	ldur	x10, [x21, #17]
-	mov	w28, #1
-	str	x8, [sp, #4952]
-	ldur	x8, [x21, #25]
-	add	x19, x19, #880
-	str	x9, [sp, #4944]
-	ldur	x9, [x21, #33]
-	mov	w20, #3
-	str	x8, [sp, #4904]
-	ldur	x8, [x21, #41]
-	str	x24, [sp]
-	mov	x24, xzr
-	str	x10, [sp, #4896]
-	str	x9, [sp, #4912]
-	str	x8, [sp, #4920]
-.LBB4_4:
-	lsl	x9, x28, x24
-	ldur	x8, [x25, #58]
-	ldur	x10, [x25, #66]
-	add	x24, x24, #1
-	add	x0, sp, #1, lsl #12
-	mov	w1, wzr
-	tst	x9, x23
-	str	x8, [sp, #4976]
-	lsr	x8, x23, x24
-	str	x10, [sp, #4984]
-	csel	x9, x19, x27, eq
-	add	x0, x0, #1312
-	ldp	x10, x9, [x9]
-	str	w8, [sp, #5392]
-	csel	x8, x27, x19, eq
-	mov	w2, #344
-	strh	w24, [sp, #5396]
-	strb	w20, [x21, #7]
-	str	x10, [sp, #5016]
-	ldp	x10, x8, [x8]
-	str	x9, [sp, #5024]
-	lsr	w9, w24, #16
-	str	xzr, [sp, #5400]
-	stp	x10, x8, [x26, #16]
-	strb	w9, [x21, #6]
-	bl	memset
-	add	x0, sp, #1, lsl #12
-	add	x8, sp, #2448
-	mov	w2, #16
-	add	x0, x0, #1312
-	add	x1, x8, #16
-	bl	_RNvMCsndc0WgnAaH_9keccak256NtB2_6Hasher6update
-	add	x0, sp, #1, lsl #12
-	add	x1, sp, #1, lsl #12
-	mov	w2, #16
-	add	x0, x0, #1312
-	add	x1, x1, #1296
-	bl	_RNvMCsndc0WgnAaH_9keccak256NtB2_6Hasher6update
-	add	x0, sp, #1, lsl #12
-	add	x1, sp, #1, lsl #12
-	mov	w2, #344
-	add	x0, x0, #952
-	add	x1, x1, #1312
+	add	x0, sp, #1660
+	add	x1, x1, #208
+	mov	w2, #1024
+	str	w23, [sp, #3212]
+	add	x19, sp, #1660
+	str	x9, [sp, #3216]
+	ldp	x9, x11, [x8, #32]
+	str	x10, [sp, #3224]
+	str	x9, [sp, #3232]
+	ldp	x10, x9, [x8, #48]
+	str	x11, [sp, #3240]
+	str	x9, [sp, #3256]
+	ldp	x9, x11, [x8, #64]
+	str	x10, [sp, #3248]
+	str	x11, [sp, #3272]
+	ldp	x11, x10, [x8, #80]
+	str	x9, [sp, #3264]
+	str	x10, [sp, #3288]
+	ldp	x9, x10, [x8, #96]
+	str	x11, [sp, #3280]
+	str	x9, [sp, #3296]
+	ldp	x11, x9, [x8, #112]
+	str	x10, [sp, #3304]
+	str	x9, [sp, #3320]
+	ldp	x10, x9, [x8, #128]
+	str	x11, [sp, #3312]
+	str	x9, [sp, #3336]
+	ldp	x9, x11, [x8, #144]
+	str	x10, [sp, #3328]
+	str	x9, [sp, #3344]
+	ldp	x9, x10, [x8, #160]
+	str	x11, [sp, #3352]
+	str	x9, [sp, #3360]
+	ldp	x9, x11, [x8, #176]
+	str	x10, [sp, #3368]
+	str	x9, [sp, #3376]
+	ldp	x9, x10, [x8, #192]
+	str	x11, [sp, #3384]
+	str	x9, [sp, #3392]
+	ldp	x9, x11, [x8, #208]
+	str	x10, [sp, #3400]
+	str	x11, [sp, #3416]
+	ldp	x11, x10, [x8, #224]
+	str	x9, [sp, #3408]
+	str	x10, [sp, #3432]
+	ldp	x10, x9, [x8, #240]
+	str	x11, [sp, #3424]
+	str	x9, [sp, #3448]
+	ldp	x11, x9, [x8, #256]
+	str	x10, [sp, #3440]
+	str	x9, [sp, #3464]
+	ldp	x10, x9, [x8, #272]
+	str	x11, [sp, #3456]
+	str	x9, [sp, #3480]
+	ldp	x11, x9, [x8, #288]
+	str	x10, [sp, #3472]
+	str	x9, [sp, #3496]
+	ldp	x10, x9, [x8, #304]
+	str	x11, [sp, #3488]
+	str	x9, [sp, #3512]
+	ldp	x11, x9, [x8, #320]
+	str	x10, [sp, #3504]
+	str	x9, [sp, #3528]
+	ldp	x10, x9, [x8, #336]
+	str	x11, [sp, #3520]
+	str	x9, [sp, #3544]
+	ldp	x11, x9, [x8, #352]
+	str	x10, [sp, #3536]
+	str	x9, [sp, #3560]
+	ldp	x10, x9, [x8, #368]
+	str	x11, [sp, #3552]
+	str	x9, [sp, #3576]
+	ldp	x11, x9, [x8, #384]
+	str	x10, [sp, #3568]
+	str	x9, [sp, #3592]
+	ldp	x10, x9, [x8, #400]
+	str	x11, [sp, #3584]
+	str	x9, [sp, #3608]
+	ldp	x11, x9, [x8, #416]
+	str	x10, [sp, #3600]
+	str	x9, [sp, #3624]
+	ldp	x10, x9, [x8, #432]
+	str	x11, [sp, #3616]
+	str	x9, [sp, #3640]
+	ldp	x11, x9, [x8, #448]
+	str	x10, [sp, #3632]
+	str	x9, [sp, #3656]
+	ldp	x10, x9, [x8, #464]
+	str	x11, [sp, #3648]
+	str	x9, [sp, #3672]
+	ldp	x11, x9, [x8, #480]
+	str	x10, [sp, #3664]
+	str	x9, [sp, #3688]
+	ldp	x10, x9, [x8, #496]
+	str	x11, [sp, #3680]
+	ldr	x11, [x8, #520]
+	ldr	x8, [x8, #512]
+	str	x9, [sp, #3704]
+	ldur	x9, [x20, #4]
+	str	x8, [sp, #3712]
+	ldur	x8, [x20, #12]
+	str	x10, [sp, #3696]
+	str	x11, [sp, #3720]
+	str	x8, [x22, #1544]
+	str	x9, [x22, #1536]
+	bl	memcpy
+	add	x0, x19, #1024
+	add	x1, sp, #3216
+	mov	w2, #512
+	add	x20, x19, #1024
 	bl	memcpy
 	add	x0, sp, #1, lsl #12
-	add	x1, sp, #1, lsl #12
-	mov	w2, #32
-	add	x0, x0, #952
-	add	x1, x1, #920
-	bl	_RNvMCsndc0WgnAaH_9keccak256NtB2_6Hasher6update
-	add	x0, sp, #1, lsl #12
-	add	x1, sp, #1, lsl #12
-	add	x0, x0, #1312
-	add	x1, x1, #952
-	bl	_RNvMCsndc0WgnAaH_9keccak256NtB2_6Hasher8finalize
-	ldr	x8, [sp, #5408]
-	ldr	x9, [sp, #5416]
-	cmp	x24, #16
-	add	x27, x27, #16
-	stur	x8, [x25, #58]
-	stur	x9, [x25, #66]
-	b.ne	.LBB4_4
-	ldr	x8, [sp]
-	add	x0, sp, #1, lsl #12
-	add	x9, sp, #2448
-	add	x0, x0, #1312
-	add	x1, x9, #16
-	add	x4, x25, #58
-	lsr	w19, w8, #16
-	add	x8, sp, #2492
-	mov	w2, #1
-	add	x6, x8, #2384
-	add	x7, x8, #1456
-	mov	w5, #16
-	mov	w3, w19
-	bl	_RNvNtCs7Pyp4CbMBld_9lean_xmss4wots9wots_leaf
-	ldrb	w8, [x21, #16]
-	add	x27, sp, #2448
-	cbz	w8, .LBB4_9
-	ldur	x8, [x21, #83]
-	ldur	x9, [x21, #75]
-	add	x23, sp, #1, lsl #12
-	add	x25, sp, #1, lsl #12
-	add	x23, x23, #920
-	mov	w24, #1
-	add	x25, x25, #880
-	mov	w26, #3
-	mov	w20, #1
-.LBB4_7:
-	sub	x10, x20, #1
-	str	x9, [sp, #4976]
-	lsr	x11, x19, x20
-	lsl	x10, x24, x10
-	str	x8, [sp, #4984]
-	add	x0, sp, #1, lsl #12
-	add	x0, x0, #1312
+	mov	w8, #201326592
 	mov	w1, wzr
+	add	x0, x0, #208
 	mov	w2, #344
-	tst	x10, x19
-	orr	w10, w20, #0x800000
-	str	w11, [sp, #5392]
-	csel	x9, x25, x22, eq
-	lsr	w8, w10, #16
-	strh	w20, [sp, #5396]
-	ldp	x10, x9, [x9]
-	strb	w26, [x21, #7]
-	strb	w8, [x21, #6]
-	csel	x8, x22, x25, eq
-	str	xzr, [sp, #5400]
-	str	x10, [sp, #5016]
-	ldp	x10, x8, [x8]
-	str	x9, [sp, #5024]
-	stp	x10, x8, [x23, #16]
+	str	w23, [sp, #5400]
+	str	w8, [sp, #5404]
+	str	xzr, [sp, #5408]
 	bl	memset
 	add	x0, sp, #1, lsl #12
-	add	x1, x27, #16
+	add	x1, x28, #16
 	mov	w2, #16
-	add	x0, x0, #1312
+	add	x0, x0, #208
 	bl	_RNvMCsndc0WgnAaH_9keccak256NtB2_6Hasher6update
 	add	x0, sp, #1, lsl #12
 	add	x1, sp, #1, lsl #12
 	mov	w2, #16
-	add	x0, x0, #1312
-	add	x1, x1, #1296
+	add	x0, x0, #208
+	add	x1, x1, #1304
 	bl	_RNvMCsndc0WgnAaH_9keccak256NtB2_6Hasher6update
-	add	x0, sp, #1, lsl #12
 	add	x1, sp, #1, lsl #12
+	add	x0, sp, #3216
 	mov	w2, #344
-	add	x0, x0, #952
-	add	x1, x1, #1312
+	add	x1, x1, #208
 	bl	memcpy
-	add	x0, sp, #1, lsl #12
-	add	x1, sp, #1, lsl #12
+	add	x0, sp, #3216
+	add	x1, sp, #24
 	mov	w2, #32
-	add	x0, x0, #952
-	add	x1, x1, #920
+	bl	_RNvMCsndc0WgnAaH_9keccak256NtB2_6Hasher6update
+	add	x0, sp, #3216
+	add	x1, x19, #1536
+	mov	w2, #16
 	bl	_RNvMCsndc0WgnAaH_9keccak256NtB2_6Hasher6update
 	add	x0, sp, #1, lsl #12
-	add	x1, sp, #1, lsl #12
-	add	x0, x0, #1312
-	add	x1, x1, #952
+	add	x1, sp, #3216
+	add	x0, x0, #208
 	bl	_RNvMCsndc0WgnAaH_9keccak256NtB2_6Hasher8finalize
-	add	x20, x20, #1
-	ldr	x8, [sp, #5416]
-	ldr	x9, [sp, #5408]
-	cmp	x20, #17
-	add	x22, x22, #16
-	b.ne	.LBB4_7
-	ldr	x10, [sp, #2448]
-	ldr	x11, [sp, #2456]
-	cmp	x9, x10
-	ccmp	x8, x11, #0, eq
-	cset	w0, eq
-	b	.LBB4_10
+	ldr	x8, [sp, #4312]
+	ldr	x9, [sp, #4304]
+	lsr	x11, x8, #2
+	lsr	x13, x9, #2
+	and	x14, x9, #0xaaaaaaaaaaaaaaaa
+	sub	x14, x14, x14, lsr #1
+	and	x10, x8, #0x1111111111111111
+	and	x12, x9, #0x1111111111111111
+	and	x15, x8, #0xaaaaaaaaaaaaaaaa
+	and	x11, x11, #0x1111111111111111
+	and	x13, x13, #0x1111111111111111
+	sub	x15, x15, x15, lsr #1
+	add	x10, x10, x11
+	add	x11, x12, x13
+	lsr	x12, x14, #2
+	and	x14, x14, #0x3333333333333333
+	add	x11, x11, x11, lsr #4
+	lsr	x16, x15, #2
+	add	x10, x10, x10, lsr #4
+	mov	x13, #72340172838076673
+	and	x12, x12, #0x3333333333333333
+	and	x11, x11, #0xf0f0f0f0f0f0f0f
+	add	x12, x14, x12
+	and	x14, x15, #0x3333333333333333
+	and	x15, x16, #0x3333333333333333
+	add	x12, x12, x12, lsr #4
+	add	x14, x14, x15
+	mul	x11, x11, x13
+	add	x14, x14, x14, lsr #4
+	and	x10, x10, #0xf0f0f0f0f0f0f0f
+	and	x12, x12, #0xf0f0f0f0f0f0f0f
+	mul	x10, x10, x13
+	and	x14, x14, #0xf0f0f0f0f0f0f0f
+	mul	x12, x12, x13
+	lsr	x11, x11, #56
+	mul	x13, x14, x13
+	add	x10, x11, x10, lsr #56
+	lsr	x12, x12, #56
+	add	x11, x12, x13, lsr #56
+	add	w10, w10, w11, lsl #1
+	cmp	w10, #133
+	b.ne	.LBB4_26
+	add	x12, sp, #1, lsl #12
+	mov	w10, w23
+	lsl	x11, x8, #1
+	add	x12, x12, #144
+	stp	x20, x10, [sp]
+	mov	x10, xzr
+	orr	x12, x12, #0x1
+	str	x23, [sp, #16]
+.LBB4_6:
+	mvn	w15, w10
+	lsr	x16, x9, x10
+	add	x13, x10, #2
+	lsl	x15, x11, x15
+	lsr	x18, x8, x10
+	add	x14, x10, #4
+	mvn	w17, w13
+	tst	x10, #0x40
+	lsr	x0, x9, x13
+	orr	x15, x15, x16
+	lsl	x17, x11, x17
+	lsr	x16, x8, x13
+	csel	x15, x18, x15, ne
+	mvn	w18, w14
+	tst	x13, #0x40
+	lsr	x13, x9, x14
+	lsl	x18, x11, x18
+	orr	x17, x17, x0
+	add	x0, x10, #6
+	csel	x16, x16, x17, ne
+	lsr	x17, x8, x14
+	orr	x13, x18, x13
+	mvn	w18, w0
+	tst	x14, #0x40
+	lsr	x14, x9, x0
+	lsl	x18, x11, x18
+	csel	x13, x17, x13, ne
+	lsr	x17, x8, x0
+	tst	x0, #0x40
+	and	w15, w15, #0x3
+	orr	x14, x18, x14
+	and	w16, w16, #0x3
+	and	w13, w13, #0x3
+	csel	x14, x17, x14, ne
+	add	x10, x10, #8
+	sturb	w15, [x12, #-1]
+	and	w14, w14, #0x3
+	strb	w16, [x12]
+	cmp	x10, #128
+	strb	w13, [x12, #1]
+	strb	w14, [x12, #2]
+	add	x12, x12, #4
+	b.ne	.LBB4_6
+	add	x9, sp, #1, lsl #12
+	add	x8, sp, #3216
+	add	x10, sp, #1, lsl #12
+	add	x9, x9, #1304
+	mov	x23, xzr
+	add	x10, x10, #144
+	add	x24, x8, #200
+	add	x19, x9, #200
+	mov	w25, #136
+	b	.LBB4_9
+.LBB4_8:
+	add	x8, sp, #1, lsl #12
+	ldr	x9, [sp, #5352]
+	ldr	x10, [sp, #5360]
+	add	x8, x8, #208
+	add	x8, x8, x23, lsl #4
+	add	x23, x23, #1
+	cmp	x23, #64
+	stp	x9, x10, [x8]
+	add	x10, sp, #1, lsl #12
+	add	x10, x10, #144
+	b.eq	.LBB4_30
 .LBB4_9:
-	mov	x0, xzr
+	add	x8, sp, #1660
+	ldrb	w27, [x10, x23]
+	add	x8, x8, x23, lsl #4
+	cmp	x27, #2
+	ldp	x9, x8, [x8]
+	str	x9, [sp, #5352]
+	str	x8, [sp, #5360]
+	b.hi	.LBB4_8
 .LBB4_10:
+	ldr	x8, [sp, #5352]
+	ldr	x9, [sp, #5360]
+	add	x0, sp, #3216
+	mov	w1, wzr
+	mov	w2, #344
+	str	xzr, [sp, #5392]
+	str	x8, [sp, #5368]
+	ldr	x8, [sp, #16]
+	str	x9, [sp, #5376]
+	stur	w8, [x29, #-160]
+	mov	w8, #1
+	orr	w8, w8, w27, lsl #5
+	str	x23, [sp, #5384]
+	strb	wzr, [x26, #6]
+	sturh	wzr, [x29, #-156]
+	strb	w8, [x26, #7]
+	stur	xzr, [x29, #-152]
+	bl	memset
+	ldr	x8, [sp, #3552]
+	ldp	x9, x10, [x28, #16]
+	add	x0, x8, #16
+	cmp	x0, #136
+	stp	x9, x10, [x24]
+	str	x0, [sp, #3552]
+	b.ne	.LBB4_12
+	ldr	x9, [sp, #3416]
+	ldr	x14, [sp, #3216]
+	ldr	x10, [sp, #3424]
+	ldr	x15, [sp, #3224]
+	ldr	x8, [sp, #3432]
+	ldr	x16, [sp, #3440]
+	eor	x9, x14, x9
+	ldr	x14, [sp, #3240]
+	ldr	x12, [sp, #3448]
+	eor	x10, x15, x10
+	str	x9, [sp, #3216]
+	ldr	x9, [sp, #3232]
+	str	x10, [sp, #3224]
+	ldr	x10, [sp, #3248]
+	ldr	x13, [sp, #3456]
+	eor	x8, x9, x8
+	eor	x9, x14, x16
+	ldr	x11, [sp, #3464]
+	str	x8, [sp, #3232]
+	ldr	x8, [sp, #3256]
+	ldr	x15, [sp, #3472]
+	str	x9, [sp, #3240]
+	eor	x9, x10, x12
+	ldr	x10, [sp, #3264]
+	eor	x8, x8, x13
+	ldr	x18, [sp, #3480]
+	ldr	x12, [sp, #3272]
+	ldr	x13, [sp, #3280]
+	ldr	x14, [sp, #3488]
+	ldr	x0, [sp, #3288]
+	str	x8, [sp, #3256]
+	eor	x8, x10, x11
+	ldr	x16, [sp, #3496]
+	eor	x10, x13, x18
+	eor	x11, x0, x14
+	add	x0, sp, #3216
+	str	x9, [sp, #3248]
+	eor	x9, x12, x15
+	ldr	x13, [sp, #3504]
+	str	x8, [sp, #3264]
+	ldr	x8, [sp, #3304]
+	ldr	x12, [sp, #3296]
+	ldr	x14, [sp, #3512]
+	str	x9, [sp, #3272]
+	ldr	x9, [sp, #3312]
+	eor	x8, x8, x13
+	eor	x12, x12, x16
+	str	x10, [sp, #3280]
+	eor	x9, x9, x14
+	ldr	x10, [sp, #3520]
+	str	x11, [sp, #3288]
+	ldr	x11, [sp, #3320]
+	ldr	x13, [sp, #3528]
+	str	x8, [sp, #3304]
+	ldr	x8, [sp, #3328]
+	ldr	x17, [sp, #3344]
+	str	x12, [sp, #3296]
+	eor	x10, x11, x10
+	ldr	x11, [sp, #3536]
+	str	x9, [sp, #3312]
+	eor	x8, x8, x13
+	ldr	x9, [sp, #3336]
+	ldr	x12, [sp, #3544]
+	str	x8, [sp, #3328]
+	eor	x9, x9, x11
+	eor	x8, x17, x12
+	str	x10, [sp, #3320]
+	str	x9, [sp, #3336]
+	str	x8, [sp, #3344]
+	bl	_RNvCsndc0WgnAaH_9keccak2568keccak_f
+	mov	x0, xzr
+	str	xzr, [sp, #3552]
+.LBB4_12:
+	add	x27, x27, #1
+	sub	x20, x29, #160
+	mov	w22, #16
+	b	.LBB4_14
+.LBB4_13:
+	sub	x22, x22, x21
+	add	x20, x20, x21
+	cbz	x22, .LBB4_18
+.LBB4_14:
+	sub	x8, x25, x0
+	cmp	x22, x8
+	csel	x21, x22, x8, lo
+	add	x1, x21, x0
+	cmp	x1, x0
+	b.lo	.LBB4_28
+	cmp	x1, #137
+	b.hs	.LBB4_28
+	add	x0, x24, x0
+	mov	x1, x20
+	mov	x2, x21
+	bl	memcpy
+	ldr	x8, [sp, #3552]
+	add	x0, x8, x21
+	cmp	x0, #136
+	str	x0, [sp, #3552]
+	b.ne	.LBB4_13
+	ldr	x9, [sp, #3416]
+	ldr	x14, [sp, #3216]
+	ldr	x10, [sp, #3424]
+	ldr	x15, [sp, #3224]
+	ldr	x8, [sp, #3432]
+	ldr	x16, [sp, #3440]
+	eor	x9, x14, x9
+	ldr	x14, [sp, #3240]
+	ldr	x12, [sp, #3448]
+	eor	x10, x15, x10
+	str	x9, [sp, #3216]
+	ldr	x9, [sp, #3232]
+	str	x10, [sp, #3224]
+	ldr	x10, [sp, #3248]
+	ldr	x13, [sp, #3456]
+	eor	x8, x9, x8
+	eor	x9, x14, x16
+	ldr	x11, [sp, #3464]
+	str	x8, [sp, #3232]
+	ldr	x8, [sp, #3256]
+	ldr	x15, [sp, #3472]
+	str	x9, [sp, #3240]
+	eor	x9, x10, x12
+	ldr	x10, [sp, #3264]
+	eor	x8, x8, x13
+	ldr	x18, [sp, #3480]
+	ldr	x12, [sp, #3272]
+	ldr	x13, [sp, #3280]
+	ldr	x14, [sp, #3488]
+	ldr	x0, [sp, #3288]
+	str	x8, [sp, #3256]
+	eor	x8, x10, x11
+	ldr	x16, [sp, #3496]
+	eor	x10, x13, x18
+	eor	x11, x0, x14
+	add	x0, sp, #3216
+	str	x9, [sp, #3248]
+	eor	x9, x12, x15
+	ldr	x13, [sp, #3504]
+	str	x8, [sp, #3264]
+	ldr	x8, [sp, #3304]
+	ldr	x12, [sp, #3296]
+	ldr	x14, [sp, #3512]
+	str	x9, [sp, #3272]
+	ldr	x9, [sp, #3312]
+	eor	x8, x8, x13
+	eor	x12, x12, x16
+	str	x10, [sp, #3280]
+	eor	x9, x9, x14
+	ldr	x10, [sp, #3520]
+	str	x11, [sp, #3288]
+	ldr	x11, [sp, #3320]
+	ldr	x13, [sp, #3528]
+	str	x8, [sp, #3304]
+	ldr	x8, [sp, #3328]
+	ldr	x17, [sp, #3344]
+	str	x12, [sp, #3296]
+	eor	x10, x11, x10
+	ldr	x11, [sp, #3536]
+	str	x9, [sp, #3312]
+	eor	x8, x8, x13
+	ldr	x9, [sp, #3336]
+	ldr	x12, [sp, #3544]
+	str	x8, [sp, #3328]
+	eor	x9, x9, x11
+	eor	x8, x17, x12
+	str	x10, [sp, #3320]
+	str	x9, [sp, #3336]
+	str	x8, [sp, #3344]
+	bl	_RNvCsndc0WgnAaH_9keccak2568keccak_f
+	mov	x0, xzr
+	str	xzr, [sp, #3552]
+	b	.LBB4_13
+.LBB4_18:
+	add	x0, sp, #1, lsl #12
+	add	x1, sp, #3216
+	mov	w2, #344
+	add	x0, x0, #1304
+	bl	memcpy
+	ldr	x22, [sp, #5736]
+	add	x20, sp, #1, lsl #12
+	mov	w28, #32
+	add	x20, x20, #1272
+	b	.LBB4_20
+.LBB4_19:
+	sub	x28, x28, x21
+	add	x20, x20, x21
+	cbz	x28, .LBB4_24
+.LBB4_20:
+	sub	x8, x25, x22
+	cmp	x28, x8
+	csel	x21, x28, x8, lo
+	add	x1, x21, x22
+	cmp	x1, x22
+	b.lo	.LBB4_29
+	cmp	x1, #137
+	b.hs	.LBB4_29
+	add	x0, x19, x22
+	mov	x1, x20
+	mov	x2, x21
+	bl	memcpy
+	ldr	x8, [sp, #5736]
+	add	x22, x8, x21
+	cmp	x22, #136
+	str	x22, [sp, #5736]
+	b.ne	.LBB4_19
+	ldr	x9, [sp, #5600]
+	ldr	x14, [sp, #5400]
+	ldr	x10, [sp, #5608]
+	ldr	x15, [sp, #5408]
+	ldr	x8, [sp, #5616]
+	ldr	x16, [sp, #5624]
+	eor	x9, x14, x9
+	ldr	x14, [sp, #5424]
+	ldr	x12, [sp, #5632]
+	eor	x10, x15, x10
+	str	x9, [sp, #5400]
+	ldr	x9, [sp, #5416]
+	str	x10, [sp, #5408]
+	ldr	x10, [sp, #5432]
+	ldr	x13, [sp, #5640]
+	eor	x8, x9, x8
+	eor	x9, x14, x16
+	ldr	x11, [sp, #5648]
+	str	x8, [sp, #5416]
+	ldr	x8, [sp, #5440]
+	ldr	x15, [sp, #5656]
+	str	x9, [sp, #5424]
+	eor	x9, x10, x12
+	ldr	x10, [sp, #5448]
+	eor	x8, x8, x13
+	ldr	x18, [sp, #5664]
+	ldr	x12, [sp, #5456]
+	ldr	x13, [sp, #5464]
+	ldr	x14, [sp, #5672]
+	ldr	x0, [sp, #5472]
+	str	x8, [sp, #5440]
+	eor	x8, x10, x11
+	ldr	x16, [sp, #5680]
+	eor	x10, x13, x18
+	eor	x11, x0, x14
+	add	x0, sp, #1, lsl #12
+	add	x0, x0, #1304
+	str	x9, [sp, #5432]
+	eor	x9, x12, x15
+	ldr	x13, [sp, #5688]
+	str	x8, [sp, #5448]
+	ldr	x8, [sp, #5488]
+	ldr	x12, [sp, #5480]
+	ldr	x14, [sp, #5696]
+	str	x9, [sp, #5456]
+	eor	x8, x8, x13
+	ldr	x9, [sp, #5496]
+	str	x10, [sp, #5464]
+	eor	x12, x12, x16
+	ldr	x10, [sp, #5704]
+	str	x11, [sp, #5472]
+	eor	x9, x9, x14
+	ldr	x11, [sp, #5504]
+	ldr	x13, [sp, #5712]
+	str	x8, [sp, #5488]
+	ldr	x8, [sp, #5512]
+	ldr	x17, [sp, #5528]
+	eor	x10, x11, x10
+	str	x12, [sp, #5480]
+	ldr	x11, [sp, #5720]
+	eor	x8, x8, x13
+	str	x9, [sp, #5496]
+	ldr	x9, [sp, #5520]
+	ldr	x12, [sp, #5728]
+	str	x8, [sp, #5512]
+	eor	x9, x9, x11
+	str	x10, [sp, #5504]
+	eor	x8, x17, x12
+	str	x9, [sp, #5520]
+	str	x8, [sp, #5528]
+	bl	_RNvCsndc0WgnAaH_9keccak2568keccak_f
+	mov	x22, xzr
+	str	xzr, [sp, #5736]
+	b	.LBB4_19
+.LBB4_24:
+	add	x1, sp, #1, lsl #12
+	add	x0, sp, #3216
+	mov	w2, #200
+	add	x1, x1, #1304
+	bl	memcpy
+	cmp	x22, #137
+	add	x28, sp, #1616
+	b.hs	.LBB4_33
+	sub	x0, x29, #160
+	mov	x1, x19
+	mov	x2, x22
+	stp	xzr, xzr, [x29, #-40]
+	stp	xzr, xzr, [x29, #-56]
+	stp	xzr, xzr, [x29, #-72]
+	stp	xzr, xzr, [x29, #-88]
+	stp	xzr, xzr, [x29, #-104]
+	stp	xzr, xzr, [x29, #-120]
+	stp	xzr, xzr, [x29, #-136]
+	stp	xzr, xzr, [x29, #-152]
+	stur	xzr, [x29, #-160]
+	bl	memcpy
+	sub	x9, x29, #160
+	ldr	x0, [sp, #3224]
+	ldrb	w8, [x9, x22]
+	eor	w8, w8, #0x1
+	strb	w8, [x9, x22]
+	ldp	x10, x11, [x29, #-160]
+	ldr	x8, [sp, #3216]
+	ldp	x12, x13, [x29, #-144]
+	ldrb	w9, [x26, #135]
+	ldp	x14, x15, [x29, #-128]
+	ldur	x1, [x29, #-80]
+	eor	x8, x8, x10
+	ldr	x10, [sp, #3232]
+	eor	x11, x0, x11
+	str	x8, [sp, #3216]
+	ldp	x16, x17, [x29, #-112]
+	eor	x8, x10, x12
+	ldr	x10, [sp, #3248]
+	ldr	x0, [sp, #3240]
+	str	x8, [sp, #3232]
+	eor	w9, w9, #0x80
+	ldr	x12, [sp, #3256]
+	eor	x8, x10, x14
+	ldr	x10, [sp, #3264]
+	strb	w9, [x26, #135]
+	ldp	x9, x18, [x29, #-96]
+	str	x11, [sp, #3224]
+	eor	x11, x0, x13
+	str	x8, [sp, #3248]
+	eor	x8, x10, x16
+	str	x11, [sp, #3240]
+	eor	x11, x12, x15
+	ldr	x12, [sp, #3272]
+	ldr	x10, [sp, #3288]
+	str	x8, [sp, #3264]
+	ldr	x13, [sp, #3280]
+	ldp	x14, x8, [x29, #-72]
+	str	x11, [sp, #3256]
+	ldr	x11, [sp, #3304]
+	eor	x12, x12, x17
+	eor	x10, x10, x18
+	eor	x9, x13, x9
+	ldr	x13, [sp, #3296]
+	str	x12, [sp, #3272]
+	ldr	x12, [sp, #3312]
+	eor	x11, x11, x14
+	str	x10, [sp, #3288]
+	ldp	x14, x10, [x29, #-56]
+	str	x9, [sp, #3280]
+	ldr	x9, [sp, #3320]
+	eor	x13, x13, x1
+	eor	x8, x12, x8
+	str	x13, [sp, #3296]
+	ldr	x12, [sp, #3328]
+	add	x0, sp, #3216
+	eor	x9, x9, x14
+	str	x8, [sp, #3312]
+	ldp	x13, x8, [x29, #-40]
+	str	x11, [sp, #3304]
+	ldr	x11, [sp, #3336]
+	str	x9, [sp, #3320]
+	ldr	x9, [sp, #3344]
+	eor	x10, x12, x10
+	eor	x11, x11, x13
+	eor	x8, x9, x8
+	str	x10, [sp, #3328]
+	str	x11, [sp, #3336]
+	str	x8, [sp, #3344]
+	bl	_RNvCsndc0WgnAaH_9keccak2568keccak_f
+	ldr	x8, [sp, #3224]
+	ldr	x9, [sp, #3216]
+	cmp	x27, #3
+	stp	x9, x8, [x29, #-160]
+	str	x9, [sp, #5352]
+	str	x8, [sp, #5360]
+	b.ne	.LBB4_10
+	b	.LBB4_8
+.LBB4_26:
+	mov	x0, xzr
+.LBB4_27:
 	add	sp, sp, #1, lsl #12
-	add	sp, sp, #1680
+	add	sp, sp, #2192
 	.cfi_def_cfa wsp, 96
 	ldp	x20, x19, [sp, #80]
 	ldp	x22, x21, [sp, #64]
@@ -3075,6 +3564,133 @@ xmss_verify:
 	.cfi_restore w30
 	.cfi_restore w29
 	ret
+.LBB4_28:
+	.cfi_restore_state
+	adrp	x3, .Lanon.a3eab490d7bb79746d86208fa5d3786c.15
+	add	x3, x3, :lo12:.Lanon.a3eab490d7bb79746d86208fa5d3786c.15
+	mov	w2, #136
+	bl	_RNvNtNtCs8l20omZJ7ql_4core5slice5index16slice_index_fail
+.LBB4_29:
+	adrp	x3, .Lanon.a3eab490d7bb79746d86208fa5d3786c.15
+	add	x3, x3, :lo12:.Lanon.a3eab490d7bb79746d86208fa5d3786c.15
+	mov	x0, x22
+	mov	w2, #136
+	bl	_RNvNtNtCs8l20omZJ7ql_4core5slice5index16slice_index_fail
+.LBB4_30:
+	add	x1, sp, #1, lsl #12
+	add	x0, sp, #3216
+	mov	w2, #1024
+	add	x1, x1, #208
+	bl	memcpy
+	ldr	x9, [sp, #16]
+	add	x0, sp, #1, lsl #12
+	mov	w8, #33554432
+	add	x0, x0, #1688
+	mov	w1, wzr
+	mov	w2, #344
+	str	w9, [sp, #4304]
+	str	w8, [sp, #4308]
+	str	xzr, [sp, #4312]
+	bl	memset
+	add	x0, sp, #1, lsl #12
+	add	x1, x28, #16
+	mov	w2, #16
+	add	x0, x0, #1688
+	bl	_RNvMCsndc0WgnAaH_9keccak256NtB2_6Hasher6update
+	add	x0, sp, #1, lsl #12
+	add	x1, sp, #1, lsl #12
+	mov	w2, #16
+	add	x0, x0, #1688
+	add	x1, x1, #208
+	bl	_RNvMCsndc0WgnAaH_9keccak256NtB2_6Hasher6update
+	add	x0, sp, #1, lsl #12
+	add	x1, sp, #3216
+	mov	w2, #1024
+	add	x0, x0, #1688
+	bl	_RNvMCsndc0WgnAaH_9keccak256NtB2_6Hasher6update
+	add	x0, sp, #1, lsl #12
+	add	x1, sp, #1, lsl #12
+	add	x0, x0, #1648
+	add	x1, x1, #1688
+	bl	_RNvMCsndc0WgnAaH_9keccak256NtB2_6Hasher8finalize
+	ldp	x26, x25, [sp]
+	add	x19, sp, #1, lsl #12
+	ldr	x8, [sp, #5752]
+	ldr	x9, [sp, #5744]
+	mov	x23, xzr
+	add	x19, x19, #1304
+	mov	w20, #1
+	sub	x21, x29, #160
+	mov	w22, #3
+	add	x24, sp, #1660
+.LBB4_31:
+	lsl	x10, x20, x23
+	lsr	x11, x25, x23
+	add	x23, x23, #1
+	stp	x9, x8, [x29, #-160]
+	add	x0, sp, #1, lsl #12
+	mov	w1, wzr
+	tst	x10, x25
+	lsr	w10, w23, #16
+	lsr	x8, x11, #1
+	csel	x9, x21, x26, eq
+	add	x0, x0, #208
+	mov	w2, #344
+	strb	w10, [x24, #2586]
+	ldp	x10, x9, [x9]
+	str	w8, [sp, #4240]
+	csel	x8, x26, x21, eq
+	strh	w23, [sp, #4244]
+	str	x10, [sp, #5400]
+	ldp	x10, x8, [x8]
+	str	x9, [sp, #5408]
+	strb	w22, [x24, #2587]
+	stp	x10, x8, [x19, #16]
+	str	xzr, [sp, #4248]
+	bl	memset
+	add	x0, sp, #1, lsl #12
+	add	x1, x28, #16
+	mov	w2, #16
+	add	x0, x0, #208
+	bl	_RNvMCsndc0WgnAaH_9keccak256NtB2_6Hasher6update
+	add	x0, sp, #1, lsl #12
+	add	x1, sp, #1, lsl #12
+	mov	w2, #16
+	add	x0, x0, #208
+	add	x1, x1, #144
+	bl	_RNvMCsndc0WgnAaH_9keccak256NtB2_6Hasher6update
+	add	x1, sp, #1, lsl #12
+	add	x0, sp, #3216
+	mov	w2, #344
+	add	x1, x1, #208
+	bl	memcpy
+	add	x1, sp, #1, lsl #12
+	add	x0, sp, #3216
+	mov	w2, #32
+	add	x1, x1, #1304
+	bl	_RNvMCsndc0WgnAaH_9keccak256NtB2_6Hasher6update
+	add	x0, sp, #1, lsl #12
+	add	x1, sp, #3216
+	add	x0, x0, #208
+	bl	_RNvMCsndc0WgnAaH_9keccak256NtB2_6Hasher8finalize
+	ldr	x8, [sp, #4312]
+	ldr	x9, [sp, #4304]
+	cmp	x23, #32
+	add	x26, x26, #16
+	b.ne	.LBB4_31
+	ldr	x10, [sp, #1616]
+	ldr	x11, [sp, #1624]
+	cmp	x9, x10
+	ccmp	x8, x11, #0, eq
+	cset	w0, eq
+	b	.LBB4_27
+.LBB4_33:
+	adrp	x3, .Lanon.a3eab490d7bb79746d86208fa5d3786c.16
+	add	x3, x3, :lo12:.Lanon.a3eab490d7bb79746d86208fa5d3786c.16
+	mov	x0, xzr
+	mov	x1, x22
+	mov	w2, #136
+	bl	_RNvNtNtCs8l20omZJ7ql_4core5slice5index16slice_index_fail
 .Lfunc_end4:
 	.size	xmss_verify, .Lfunc_end4-xmss_verify
 	.cfi_endproc
@@ -3159,59 +3775,11 @@ _RNvNtNtCs8l20omZJ7ql_4core5slice5index16slice_index_fail:
 	.cfi_endproc
 	.file	4 "/rustc/58cf8f9c35b355199727627d07ae34a4e2846d67" "library/core/src/intrinsics/mod.rs"
 
-	.section	.text.unlikely._RNvNtCs8l20omZJ7ql_4core9panicking5panic,"ax",@progbits
-	.p2align	2
-	.type	_RNvNtCs8l20omZJ7ql_4core9panicking5panic,@function
-_RNvNtCs8l20omZJ7ql_4core9panicking5panic:
-.Lfunc_begin7:
-	.loc	1 138 0
-	.cfi_startproc
-	stp	x29, x30, [sp, #-16]!
-	.cfi_def_cfa_offset 16
-	mov	x29, sp
-	.cfi_def_cfa w29, 16
-	.cfi_offset w30, -8
-	.cfi_offset w29, -16
-.Ltmp8:
-	.loc	1 150 5 prologue_end
-	adrp	x0, .Lanon.46a40f786ce4ddedc5d90764d599cb89.173
-	add	x0, x0, :lo12:.Lanon.46a40f786ce4ddedc5d90764d599cb89.173
-	adrp	x2, .Lanon.9dc208de841c72058cf8117eb5c1924c.1
-	add	x2, x2, :lo12:.Lanon.9dc208de841c72058cf8117eb5c1924c.1
-	mov	w1, #87
-	bl	_RNvNtCs8l20omZJ7ql_4core9panicking9panic_fmt
-.Ltmp9:
-.Lfunc_end7:
-	.size	_RNvNtCs8l20omZJ7ql_4core9panicking5panic, .Lfunc_end7-_RNvNtCs8l20omZJ7ql_4core9panicking5panic
-	.cfi_endproc
-
-	.section	.text.unlikely._RNvNtCs8l20omZJ7ql_4core6option13unwrap_failed,"ax",@progbits
-	.p2align	2
-	.type	_RNvNtCs8l20omZJ7ql_4core6option13unwrap_failed,@function
-_RNvNtCs8l20omZJ7ql_4core6option13unwrap_failed:
-.Lfunc_begin8:
-	.file	5 "/rustc/58cf8f9c35b355199727627d07ae34a4e2846d67" "library/core/src/option.rs"
-	.loc	5 2247 0
-	.cfi_startproc
-	stp	x29, x30, [sp, #-16]!
-	.cfi_def_cfa_offset 16
-	mov	x29, sp
-	.cfi_def_cfa w29, 16
-	.cfi_offset w30, -8
-	.cfi_offset w29, -16
-.Ltmp10:
-	.loc	5 2248 5 prologue_end
-	bl	_RNvNtCs8l20omZJ7ql_4core9panicking5panic
-.Ltmp11:
-.Lfunc_end8:
-	.size	_RNvNtCs8l20omZJ7ql_4core6option13unwrap_failed, .Lfunc_end8-_RNvNtCs8l20omZJ7ql_4core6option13unwrap_failed
-	.cfi_endproc
-
 	.section	.text._RNvCsndc0WgnAaH_9keccak2568keccak_f,"ax",@progbits
 	.p2align	2
 	.type	_RNvCsndc0WgnAaH_9keccak2568keccak_f,@function
 _RNvCsndc0WgnAaH_9keccak2568keccak_f:
-.Lfunc_begin9:
+.Lfunc_begin7:
 	.cfi_startproc
 	sub	sp, sp, #192
 	.cfi_def_cfa_offset 192
@@ -3272,7 +3840,7 @@ _RNvCsndc0WgnAaH_9keccak2568keccak_f:
 	eor	x8, x10, x16
 	eor	x15, x11, x24
 	eor	x0, x13, x27
-.LBB9_1:
+.LBB7_1:
 	stp	x24, x5, [sp, #16]
 	mov	x24, x2
 	eor	x2, x0, x30, ror #63
@@ -3427,7 +3995,7 @@ _RNvCsndc0WgnAaH_9keccak2568keccak_f:
 	eor	x15, x11, x24
 	cmp	x17, #192
 	eor	x0, x13, x27
-	b.ne	.LBB9_1
+	b.ne	.LBB7_1
 	ldp	x9, x11, [sp, #80]
 	ldr	x8, [sp, #8]
 	ldr	x30, [sp, #96]
@@ -3466,15 +4034,15 @@ _RNvCsndc0WgnAaH_9keccak2568keccak_f:
 	.cfi_restore w28
 	.cfi_restore w30
 	ret
-.Lfunc_end9:
-	.size	_RNvCsndc0WgnAaH_9keccak2568keccak_f, .Lfunc_end9-_RNvCsndc0WgnAaH_9keccak2568keccak_f
+.Lfunc_end7:
+	.size	_RNvCsndc0WgnAaH_9keccak2568keccak_f, .Lfunc_end7-_RNvCsndc0WgnAaH_9keccak2568keccak_f
 	.cfi_endproc
 
 	.section	.text._RNvMCsndc0WgnAaH_9keccak256NtB2_6Hasher6update,"ax",@progbits
 	.p2align	2
 	.type	_RNvMCsndc0WgnAaH_9keccak256NtB2_6Hasher6update,@function
 _RNvMCsndc0WgnAaH_9keccak256NtB2_6Hasher6update:
-.Lfunc_begin10:
+.Lfunc_begin8:
 	.cfi_startproc
 	stp	x29, x30, [sp, #-64]!
 	.cfi_def_cfa_offset 64
@@ -3498,20 +4066,20 @@ _RNvMCsndc0WgnAaH_9keccak256NtB2_6Hasher6update:
 	mov	x21, x1
 	add	x23, x20, #200
 	mov	w24, #136
-	b	.LBB10_2
-.LBB10_1:
+	b	.LBB8_2
+.LBB8_1:
 	sub	x19, x19, x22
 	add	x21, x21, x22
-	cbz	x19, .LBB10_6
-.LBB10_2:
+	cbz	x19, .LBB8_6
+.LBB8_2:
 	sub	x8, x24, x0
 	cmp	x19, x8
 	csel	x22, x19, x8, lo
 	add	x1, x22, x0
 	cmp	x1, x0
-	b.lo	.LBB10_7
+	b.lo	.LBB8_7
 	cmp	x1, #137
-	b.hs	.LBB10_7
+	b.hs	.LBB8_7
 	add	x0, x23, x0
 	mov	x1, x21
 	mov	x2, x22
@@ -3520,7 +4088,7 @@ _RNvMCsndc0WgnAaH_9keccak256NtB2_6Hasher6update:
 	add	x0, x8, x22
 	cmp	x0, #136
 	str	x0, [x20, #336]
-	b.ne	.LBB10_1
+	b.ne	.LBB8_1
 	ldp	x8, x9, [x20, #200]
 	ldr	x1, [x20, #280]
 	ldp	x16, x0, [x20]
@@ -3569,8 +4137,8 @@ _RNvMCsndc0WgnAaH_9keccak256NtB2_6Hasher6update:
 	bl	_RNvCsndc0WgnAaH_9keccak2568keccak_f
 	mov	x0, xzr
 	str	xzr, [x20, #336]
-	b	.LBB10_1
-.LBB10_6:
+	b	.LBB8_1
+.LBB8_6:
 	mov	x0, x20
 	.cfi_def_cfa wsp, 64
 	ldp	x20, x19, [sp, #48]
@@ -3587,21 +4155,21 @@ _RNvMCsndc0WgnAaH_9keccak256NtB2_6Hasher6update:
 	.cfi_restore w30
 	.cfi_restore w29
 	ret
-.LBB10_7:
+.LBB8_7:
 	.cfi_restore_state
 	adrp	x3, .Lanon.a3eab490d7bb79746d86208fa5d3786c.15
 	add	x3, x3, :lo12:.Lanon.a3eab490d7bb79746d86208fa5d3786c.15
 	mov	w2, #136
 	bl	_RNvNtNtCs8l20omZJ7ql_4core5slice5index16slice_index_fail
-.Lfunc_end10:
-	.size	_RNvMCsndc0WgnAaH_9keccak256NtB2_6Hasher6update, .Lfunc_end10-_RNvMCsndc0WgnAaH_9keccak256NtB2_6Hasher6update
+.Lfunc_end8:
+	.size	_RNvMCsndc0WgnAaH_9keccak256NtB2_6Hasher6update, .Lfunc_end8-_RNvMCsndc0WgnAaH_9keccak256NtB2_6Hasher6update
 	.cfi_endproc
 
 	.section	.text._RNvMCsndc0WgnAaH_9keccak256NtB2_6Hasher8finalize,"ax",@progbits
 	.p2align	2
 	.type	_RNvMCsndc0WgnAaH_9keccak256NtB2_6Hasher8finalize,@function
 _RNvMCsndc0WgnAaH_9keccak256NtB2_6Hasher8finalize:
-.Lfunc_begin11:
+.Lfunc_begin9:
 	.cfi_startproc
 	sub	sp, sp, #384
 	.cfi_def_cfa_offset 384
@@ -3624,9 +4192,9 @@ _RNvMCsndc0WgnAaH_9keccak256NtB2_6Hasher8finalize:
 	bl	memcpy
 	ldr	x20, [x21, #336]
 	cmp	x20, #137
-	b.hs	.LBB11_3
+	b.hs	.LBB9_3
 	cmp	x20, #136
-	b.eq	.LBB11_4
+	b.eq	.LBB9_4
 	sub	x0, x29, #136
 	add	x1, x21, #200
 	mov	x2, x20
@@ -3710,7 +4278,7 @@ _RNvMCsndc0WgnAaH_9keccak256NtB2_6Hasher8finalize:
 	.cfi_restore w30
 	.cfi_restore w29
 	ret
-.LBB11_3:
+.LBB9_3:
 	.cfi_restore_state
 	adrp	x3, .Lanon.a3eab490d7bb79746d86208fa5d3786c.16
 	add	x3, x3, :lo12:.Lanon.a3eab490d7bb79746d86208fa5d3786c.16
@@ -3718,857 +4286,16 @@ _RNvMCsndc0WgnAaH_9keccak256NtB2_6Hasher8finalize:
 	mov	x1, x20
 	mov	w2, #136
 	bl	_RNvNtNtCs8l20omZJ7ql_4core5slice5index16slice_index_fail
-.LBB11_4:
+.LBB9_4:
 	adrp	x0, .Lanon.a3eab490d7bb79746d86208fa5d3786c.12
 	add	x0, x0, :lo12:.Lanon.a3eab490d7bb79746d86208fa5d3786c.12
 	adrp	x2, .Lanon.a3eab490d7bb79746d86208fa5d3786c.13
 	add	x2, x2, :lo12:.Lanon.a3eab490d7bb79746d86208fa5d3786c.13
 	mov	w1, #99
 	bl	_RNvNtCs8l20omZJ7ql_4core9panicking9panic_fmt
-.Lfunc_end11:
-	.size	_RNvMCsndc0WgnAaH_9keccak256NtB2_6Hasher8finalize, .Lfunc_end11-_RNvMCsndc0WgnAaH_9keccak256NtB2_6Hasher8finalize
+.Lfunc_end9:
+	.size	_RNvMCsndc0WgnAaH_9keccak256NtB2_6Hasher8finalize, .Lfunc_end9-_RNvMCsndc0WgnAaH_9keccak256NtB2_6Hasher8finalize
 	.cfi_endproc
-
-	.section	.text._RNvMs_NtCs7Pyp4CbMBld_9lean_xmss6schemeNtB4_14LayerSignature4read,"ax",@progbits
-	.p2align	2
-	.type	_RNvMs_NtCs7Pyp4CbMBld_9lean_xmss6schemeNtB4_14LayerSignature4read,@function
-_RNvMs_NtCs7Pyp4CbMBld_9lean_xmss6schemeNtB4_14LayerSignature4read:
-.Lfunc_begin12:
-	.cfi_startproc
-	stp	x29, x30, [sp, #-80]!
-	.cfi_def_cfa_offset 80
-	str	x28, [sp, #16]
-	stp	x24, x23, [sp, #32]
-	stp	x22, x21, [sp, #48]
-	stp	x20, x19, [sp, #64]
-	mov	x29, sp
-	.cfi_def_cfa w29, 80
-	.cfi_offset w19, -8
-	.cfi_offset w20, -16
-	.cfi_offset w21, -24
-	.cfi_offset w22, -32
-	.cfi_offset w23, -40
-	.cfi_offset w24, -48
-	.cfi_offset w28, -64
-	.cfi_offset w30, -72
-	.cfi_offset w29, -80
-	.cfi_remember_state
-	sub	sp, sp, #1856
-	ldr	xzr, [sp]
-	ldr	x22, [x1, #8]
-	cmp	x22, #15
-	b.ls	.LBB12_21
-	sub	x8, x22, #16
-	ldr	x21, [x1]
-	mov	x20, x1
-	lsr	x8, x8, #4
-	mov	x19, x0
-	mov	x23, xzr
-	add	x9, sp, #928
-.LBB12_2:
-	cbz	x8, .LBB12_21
-	add	x10, x21, x23
-	add	x12, x9, x23
-	add	x23, x23, #16
-	add	x11, x10, #32
-	ldp	x13, x10, [x10, #16]
-	sub	x24, x22, #32
-	cmp	x23, #928
-	sub	x8, x8, #1
-	sub	x22, x22, #16
-	stp	x11, x24, [x20]
-	stp	x13, x10, [x12]
-	b.ne	.LBB12_2
-	mov	x0, sp
-	add	x1, sp, #928
-	mov	w2, #928
-	bl	memcpy
-	cmp	x24, #15
-	b.ls	.LBB12_21
-	add	x8, x21, x23
-	and	x9, x24, #0xfffffffffffffff0
-	ldp	x10, x11, [x8, #16]
-	cmp	x9, #16
-	str	x10, [sp, #928]
-	str	x11, [sp, #936]
-	b.eq	.LBB12_21
-	ldp	x10, x11, [x8, #32]
-	cmp	x9, #32
-	str	x10, [sp, #944]
-	str	x11, [sp, #952]
-	b.eq	.LBB12_21
-	ldp	x10, x11, [x8, #48]
-	cmp	x9, #48
-	str	x10, [sp, #960]
-	str	x11, [sp, #968]
-	b.eq	.LBB12_21
-	ldp	x10, x11, [x8, #64]
-	cmp	x9, #64
-	str	x10, [sp, #976]
-	str	x11, [sp, #984]
-	b.eq	.LBB12_21
-	ldp	x10, x11, [x8, #80]
-	cmp	x9, #80
-	str	x10, [sp, #992]
-	str	x11, [sp, #1000]
-	b.eq	.LBB12_21
-	ldp	x10, x11, [x8, #96]
-	cmp	x9, #96
-	str	x10, [sp, #1008]
-	str	x11, [sp, #1016]
-	b.eq	.LBB12_21
-	ldp	x10, x11, [x8, #112]
-	cmp	x9, #112
-	str	x10, [sp, #1024]
-	str	x11, [sp, #1032]
-	b.eq	.LBB12_21
-	ldp	x10, x11, [x8, #128]
-	and	x12, x22, #0xfffffffffffffff0
-	cmp	x12, #144
-	str	x10, [sp, #1040]
-	str	x11, [sp, #1048]
-	b.eq	.LBB12_21
-	ldp	x10, x11, [x8, #144]
-	cmp	x9, #144
-	str	x10, [sp, #1056]
-	str	x11, [sp, #1064]
-	b.eq	.LBB12_21
-	ldp	x10, x11, [x8, #160]
-	cmp	x9, #160
-	str	x10, [sp, #1072]
-	str	x11, [sp, #1080]
-	b.eq	.LBB12_21
-	ldp	x10, x11, [x8, #176]
-	cmp	x9, #176
-	str	x10, [sp, #1088]
-	str	x11, [sp, #1096]
-	b.eq	.LBB12_21
-	ldp	x10, x11, [x8, #192]
-	cmp	x9, #192
-	str	x10, [sp, #1104]
-	str	x11, [sp, #1112]
-	b.eq	.LBB12_21
-	ldp	x10, x11, [x8, #208]
-	cmp	x9, #208
-	str	x10, [sp, #1120]
-	str	x11, [sp, #1128]
-	b.eq	.LBB12_21
-	ldp	x10, x11, [x8, #224]
-	cmp	x9, #224
-	str	x10, [sp, #1136]
-	str	x11, [sp, #1144]
-	b.eq	.LBB12_21
-	ldp	x10, x11, [x8, #240]
-	cmp	x9, #240
-	str	x10, [sp, #1152]
-	str	x11, [sp, #1160]
-	b.eq	.LBB12_21
-	add	x9, x8, #272
-	sub	x10, x22, #272
-	add	x1, sp, #928
-	stp	x9, x10, [x20]
-	ldp	x9, x8, [x8, #256]
-	mov	x0, x19
-	mov	w2, #256
-	str	x9, [sp, #1168]
-	str	x8, [sp, #1176]
-	bl	memcpy
-	ldp	x8, x9, [x21]
-	add	x0, x19, #256
-	mov	x1, sp
-	mov	w2, #928
-	str	x8, [x19, #1184]
-	str	x9, [x19, #1192]
-	bl	memcpy
-	add	sp, sp, #1856
-	.cfi_def_cfa wsp, 80
-	ldp	x20, x19, [sp, #64]
-	ldr	x28, [sp, #16]
-	ldp	x22, x21, [sp, #48]
-	ldp	x24, x23, [sp, #32]
-	ldp	x29, x30, [sp], #80
-	.cfi_def_cfa_offset 0
-	.cfi_restore w19
-	.cfi_restore w20
-	.cfi_restore w21
-	.cfi_restore w22
-	.cfi_restore w23
-	.cfi_restore w24
-	.cfi_restore w28
-	.cfi_restore w30
-	.cfi_restore w29
-	ret
-.LBB12_21:
-	.cfi_restore_state
-	bl	_RNvNtCs8l20omZJ7ql_4core6option13unwrap_failed
-.Lfunc_end12:
-	.size	_RNvMs_NtCs7Pyp4CbMBld_9lean_xmss6schemeNtB4_14LayerSignature4read, .Lfunc_end12-_RNvMs_NtCs7Pyp4CbMBld_9lean_xmss6schemeNtB4_14LayerSignature4read
-	.cfi_endproc
-
-	.section	.text._RNvNtCs7Pyp4CbMBld_9lean_xmss4wots9wots_leaf,"ax",@progbits
-	.p2align	2
-	.type	_RNvNtCs7Pyp4CbMBld_9lean_xmss4wots9wots_leaf,@function
-_RNvNtCs7Pyp4CbMBld_9lean_xmss4wots9wots_leaf:
-.Lfunc_begin13:
-	.cfi_startproc
-	stp	x29, x30, [sp, #-96]!
-	.cfi_def_cfa_offset 96
-	stp	x28, x27, [sp, #16]
-	stp	x26, x25, [sp, #32]
-	stp	x24, x23, [sp, #48]
-	stp	x22, x21, [sp, #64]
-	stp	x20, x19, [sp, #80]
-	mov	x29, sp
-	.cfi_def_cfa w29, 96
-	.cfi_offset w19, -8
-	.cfi_offset w20, -16
-	.cfi_offset w21, -24
-	.cfi_offset w22, -32
-	.cfi_offset w23, -40
-	.cfi_offset w24, -48
-	.cfi_offset w25, -56
-	.cfi_offset w26, -64
-	.cfi_offset w27, -72
-	.cfi_offset w28, -80
-	.cfi_offset w30, -88
-	.cfi_offset w29, -96
-	.cfi_remember_state
-	sub	sp, sp, #3248
-	lsl	w8, w2, #7
-	lsl	w9, w2, #23
-	ldr	xzr, [sp]
-	mov	x20, x1
-	mov	x19, x0
-	add	x0, sp, #968
-	strb	w8, [sp, #1382]
-	mov	w8, #12
-	mov	w1, wzr
-	mov	w2, #344
-	mov	x21, x7
-	mov	x23, x6
-	mov	x24, x5
-	mov	x25, x4
-	stp	w3, w9, [sp, #32]
-	str	w3, [sp, #1376]
-	strh	w9, [sp, #1380]
-	strb	w8, [sp, #1383]
-	str	xzr, [sp, #1384]
-	bl	memset
-	add	x0, sp, #968
-	mov	x1, x20
-	mov	w2, #16
-	bl	_RNvMCsndc0WgnAaH_9keccak256NtB2_6Hasher6update
-	add	x0, sp, #968
-	add	x1, sp, #1376
-	mov	w2, #16
-	bl	_RNvMCsndc0WgnAaH_9keccak256NtB2_6Hasher6update
-	add	x0, sp, #968
-	mov	x1, x25
-	mov	x2, x24
-	bl	_RNvMCsndc0WgnAaH_9keccak256NtB2_6Hasher6update
-	add	x0, sp, #968
-	mov	x1, x23
-	mov	w2, #16
-	bl	_RNvMCsndc0WgnAaH_9keccak256NtB2_6Hasher6update
-	add	x0, sp, #1376
-	add	x1, sp, #968
-	bl	_RNvMCsndc0WgnAaH_9keccak256NtB2_6Hasher8finalize
-	ldr	x8, [sp, #1384]
-	tst	x8, #0xfff0000000000000
-	b.ne	.LBB13_5
-	mov	x10, #6148914691236517205
-	ldr	x9, [sp, #1376]
-	mov	x11, #-6148914691236517206
-	movk	x10, #5, lsl #48
-	movk	x11, #10, lsl #48
-	and	x10, x8, x10
-	lsr	x13, x9, #2
-	and	x14, x9, #0xaaaaaaaaaaaaaaaa
-	lsr	x12, x10, #2
-	sub	x14, x14, x14, lsr #1
-	and	x11, x8, x11
-	and	x10, x10, #0x3333333333333333
-	and	x15, x9, #0x1111111111111111
-	and	x13, x13, #0x1111111111111111
-	and	x12, x12, #0x3333333333333333
-	sub	x11, x11, x11, lsr #1
-	add	x10, x10, x12
-	add	x12, x15, x13
-	lsr	x13, x14, #2
-	lsr	x16, x11, #2
-	and	x14, x14, #0x3333333333333333
-	add	x12, x12, x12, lsr #4
-	and	x13, x13, #0x3333333333333333
-	and	x11, x11, #0x3333333333333333
-	add	x10, x10, x10, lsr #4
-	add	x13, x14, x13
-	and	x14, x16, #0x3333333333333333
-	mov	x15, #72340172838076673
-	add	x13, x13, x13, lsr #4
-	add	x11, x11, x14
-	and	x12, x12, #0xf0f0f0f0f0f0f0f
-	add	x11, x11, x11, lsr #4
-	mul	x12, x12, x15
-	and	x10, x10, #0xf0f0f0f0f0f0f0f
-	and	x13, x13, #0xf0f0f0f0f0f0f0f
-	mul	x13, x13, x15
-	and	x11, x11, #0xf0f0f0f0f0f0f0f
-	mul	x10, x10, x15
-	lsr	x12, x12, #56
-	mul	x11, x11, x15
-	lsr	x13, x13, #56
-	add	x10, x12, x10, lsr #56
-	add	x11, x13, x11, lsr #56
-	add	w10, w10, w11, lsl #1
-	cmp	w10, #106
-	b.ne	.LBB13_5
-	add	x11, sp, #1316
-	lsl	x10, x8, #1
-	mov	w12, #6
-	orr	x11, x11, #0x1
-	str	x19, [sp, #8]
-.LBB13_3:
-	sub	x13, x12, #6
-	sub	x14, x12, #4
-	sub	x15, x12, #2
-	mvn	w17, w13
-	mvn	w1, w14
-	lsr	x16, x9, x13
-	lsr	x0, x9, x14
-	lsl	x17, x10, x17
-	lsl	x1, x10, x1
-	lsr	x18, x8, x13
-	mvn	w2, w15
-	tst	x13, #0x40
-	orr	x16, x17, x16
-	orr	x17, x1, x0
-	lsr	x0, x8, x14
-	lsr	x13, x9, x15
-	lsl	x2, x10, x2
-	csel	x16, x18, x16, ne
-	tst	x14, #0x40
-	mvn	w18, w12
-	and	w16, w16, #0x3
-	csel	x14, x0, x17, ne
-	lsr	x17, x8, x15
-	orr	x13, x2, x13
-	tst	x15, #0x40
-	lsr	x15, x9, x12
-	lsl	x18, x10, x18
-	csel	x13, x17, x13, ne
-	lsr	x17, x8, x12
-	tst	x12, #0x40
-	orr	x15, x18, x15
-	and	w14, w14, #0x3
-	and	w13, w13, #0x3
-	csel	x15, x17, x15, ne
-	strb	w14, [x11]
-	add	x12, x12, #8
-	and	w14, w15, #0x3
-	sturb	w16, [x11, #-1]
-	cmp	x12, #118
-	strb	w13, [x11, #1]
-	strb	w14, [x11, #2]
-	add	x11, x11, #4
-	b.ne	.LBB13_3
-	ubfx	x9, x8, #48, #2
-	lsr	x8, x8, #50
-	add	x10, sp, #40
-	add	x11, sp, #2376
-	mov	x28, xzr
-	add	x19, x10, #200
-	strb	w8, [sp, #1373]
-	ldr	w8, [sp, #36]
-	add	x23, x11, #200
-	strb	w9, [sp, #1372]
-	add	x9, sp, #1316
-	mov	w22, #136
-	lsr	w8, w8, #16
-	str	x21, [sp, #16]
-	str	w8, [sp, #28]
-	b	.LBB13_8
-.LBB13_5:
-	strb	wzr, [x19]
-.LBB13_6:
-	add	sp, sp, #3248
-	.cfi_def_cfa wsp, 96
-	ldp	x20, x19, [sp, #80]
-	ldp	x22, x21, [sp, #64]
-	ldp	x24, x23, [sp, #48]
-	ldp	x26, x25, [sp, #32]
-	ldp	x28, x27, [sp, #16]
-	ldp	x29, x30, [sp], #96
-	.cfi_def_cfa_offset 0
-	.cfi_restore w19
-	.cfi_restore w20
-	.cfi_restore w21
-	.cfi_restore w22
-	.cfi_restore w23
-	.cfi_restore w24
-	.cfi_restore w25
-	.cfi_restore w26
-	.cfi_restore w27
-	.cfi_restore w28
-	.cfi_restore w30
-	.cfi_restore w29
-	ret
-.LBB13_7:
-	.cfi_restore_state
-	add	x8, sp, #1376
-	ldr	x9, [sp, #2328]
-	ldr	x10, [sp, #2336]
-	add	x8, x8, x28, lsl #4
-	add	x28, x28, #1
-	ldr	x21, [sp, #16]
-	cmp	x28, #58
-	stp	x9, x10, [x8]
-	add	x9, sp, #1316
-	b.eq	.LBB13_27
-.LBB13_8:
-	add	x8, x21, x28, lsl #4
-	ldrb	w21, [x9, x28]
-	ldp	x9, x8, [x8]
-	cmp	x21, #2
-	str	x9, [sp, #2328]
-	str	x8, [sp, #2336]
-	b.hi	.LBB13_7
-.LBB13_9:
-	ldr	x8, [sp, #2328]
-	ldr	x9, [sp, #2336]
-	add	x0, sp, #40
-	mov	w1, wzr
-	mov	w2, #344
-	str	xzr, [sp, #2368]
-	str	x8, [sp, #2344]
-	str	x9, [sp, #2352]
-	ldp	w9, w8, [sp, #28]
-	str	x28, [sp, #2360]
-	stur	xzr, [x29, #-144]
-	stur	w8, [x29, #-152]
-	mov	w8, #1
-	orr	w8, w8, w21, lsl #5
-	sturb	w9, [x29, #-146]
-	ldr	w9, [sp, #36]
-	sturh	w9, [x29, #-148]
-	sturb	w8, [x29, #-145]
-	bl	memset
-	ldr	x8, [sp, #376]
-	ldp	x9, x10, [x20]
-	add	x0, x8, #16
-	cmp	x0, #136
-	stp	x9, x10, [x19]
-	str	x0, [sp, #376]
-	b.ne	.LBB13_11
-	ldp	x9, x10, [sp, #240]
-	ldr	x17, [sp, #168]
-	ldp	x14, x15, [sp, #40]
-	ldp	x8, x16, [sp, #256]
-	ldp	x12, x13, [sp, #272]
-	eor	x9, x14, x9
-	eor	x10, x15, x10
-	stp	x9, x10, [sp, #40]
-	ldp	x9, x14, [sp, #56]
-	ldp	x11, x15, [sp, #288]
-	eor	x8, x9, x8
-	eor	x9, x14, x16
-	stp	x8, x9, [sp, #56]
-	ldp	x10, x8, [sp, #72]
-	ldp	x18, x14, [sp, #304]
-	eor	x9, x10, x12
-	eor	x8, x8, x13
-	ldp	x10, x12, [sp, #88]
-	stp	x9, x8, [sp, #72]
-	ldp	x13, x0, [sp, #104]
-	eor	x8, x10, x11
-	eor	x9, x12, x15
-	eor	x10, x13, x18
-	eor	x11, x0, x14
-	stp	x8, x9, [sp, #88]
-	ldp	x16, x13, [sp, #320]
-	stp	x10, x11, [sp, #104]
-	ldp	x12, x8, [sp, #120]
-	add	x0, sp, #40
-	ldp	x9, x11, [sp, #136]
-	ldp	x14, x10, [sp, #336]
-	eor	x12, x12, x16
-	eor	x8, x8, x13
-	stp	x12, x8, [sp, #120]
-	ldr	x12, [sp, #368]
-	eor	x9, x9, x14
-	eor	x10, x11, x10
-	ldp	x13, x11, [sp, #352]
-	stp	x9, x10, [sp, #136]
-	ldp	x8, x9, [sp, #152]
-	eor	x8, x8, x13
-	eor	x9, x9, x11
-	stp	x8, x9, [sp, #152]
-	eor	x8, x17, x12
-	str	x8, [sp, #168]
-	bl	_RNvCsndc0WgnAaH_9keccak2568keccak_f
-	mov	x0, xzr
-	str	xzr, [sp, #376]
-.LBB13_11:
-	add	x21, x21, #1
-	sub	x24, x29, #152
-	mov	w26, #16
-	b	.LBB13_13
-.LBB13_12:
-	sub	x26, x26, x25
-	add	x24, x24, x25
-	cbz	x26, .LBB13_17
-.LBB13_13:
-	sub	x8, x22, x0
-	cmp	x26, x8
-	csel	x25, x26, x8, lo
-	add	x1, x25, x0
-	cmp	x1, x0
-	b.lo	.LBB13_25
-	cmp	x1, #137
-	b.hs	.LBB13_25
-	add	x0, x19, x0
-	mov	x1, x24
-	mov	x2, x25
-	bl	memcpy
-	ldr	x8, [sp, #376]
-	add	x0, x8, x25
-	cmp	x0, #136
-	str	x0, [sp, #376]
-	b.ne	.LBB13_12
-	ldp	x9, x10, [sp, #240]
-	ldr	x17, [sp, #168]
-	ldp	x14, x15, [sp, #40]
-	ldp	x8, x16, [sp, #256]
-	ldp	x12, x13, [sp, #272]
-	eor	x9, x14, x9
-	eor	x10, x15, x10
-	stp	x9, x10, [sp, #40]
-	ldp	x9, x14, [sp, #56]
-	ldp	x11, x15, [sp, #288]
-	eor	x8, x9, x8
-	eor	x9, x14, x16
-	stp	x8, x9, [sp, #56]
-	ldp	x10, x8, [sp, #72]
-	ldp	x18, x14, [sp, #304]
-	eor	x9, x10, x12
-	eor	x8, x8, x13
-	ldp	x10, x12, [sp, #88]
-	stp	x9, x8, [sp, #72]
-	ldp	x13, x0, [sp, #104]
-	eor	x8, x10, x11
-	eor	x9, x12, x15
-	eor	x10, x13, x18
-	eor	x11, x0, x14
-	stp	x8, x9, [sp, #88]
-	ldp	x16, x13, [sp, #320]
-	stp	x10, x11, [sp, #104]
-	ldp	x12, x8, [sp, #120]
-	add	x0, sp, #40
-	ldp	x9, x11, [sp, #136]
-	ldp	x14, x10, [sp, #336]
-	eor	x12, x12, x16
-	eor	x8, x8, x13
-	stp	x12, x8, [sp, #120]
-	ldr	x12, [sp, #368]
-	eor	x9, x9, x14
-	eor	x10, x11, x10
-	ldp	x13, x11, [sp, #352]
-	stp	x9, x10, [sp, #136]
-	ldp	x8, x9, [sp, #152]
-	eor	x8, x8, x13
-	eor	x9, x9, x11
-	stp	x8, x9, [sp, #152]
-	eor	x8, x17, x12
-	str	x8, [sp, #168]
-	bl	_RNvCsndc0WgnAaH_9keccak2568keccak_f
-	mov	x0, xzr
-	str	xzr, [sp, #376]
-	b	.LBB13_12
-.LBB13_17:
-	add	x0, sp, #2376
-	add	x1, sp, #40
-	mov	w2, #344
-	bl	memcpy
-	ldr	x26, [sp, #2712]
-	add	x24, sp, #2344
-	mov	w27, #32
-	b	.LBB13_19
-.LBB13_18:
-	sub	x27, x27, x25
-	add	x24, x24, x25
-	cbz	x27, .LBB13_23
-.LBB13_19:
-	sub	x8, x22, x26
-	cmp	x27, x8
-	csel	x25, x27, x8, lo
-	add	x1, x25, x26
-	cmp	x1, x26
-	b.lo	.LBB13_26
-	cmp	x1, #137
-	b.hs	.LBB13_26
-	add	x0, x23, x26
-	mov	x1, x24
-	mov	x2, x25
-	bl	memcpy
-	ldr	x8, [sp, #2712]
-	add	x26, x8, x25
-	cmp	x26, #136
-	str	x26, [sp, #2712]
-	b.ne	.LBB13_18
-	ldr	x9, [sp, #2576]
-	ldr	x14, [sp, #2376]
-	ldr	x10, [sp, #2584]
-	ldr	x15, [sp, #2384]
-	ldr	x8, [sp, #2592]
-	ldr	x16, [sp, #2600]
-	eor	x9, x14, x9
-	ldr	x14, [sp, #2400]
-	ldr	x12, [sp, #2608]
-	eor	x10, x15, x10
-	str	x9, [sp, #2376]
-	ldr	x9, [sp, #2392]
-	str	x10, [sp, #2384]
-	ldr	x10, [sp, #2408]
-	ldr	x13, [sp, #2616]
-	eor	x8, x9, x8
-	eor	x9, x14, x16
-	ldr	x11, [sp, #2624]
-	str	x8, [sp, #2392]
-	ldr	x8, [sp, #2416]
-	ldr	x15, [sp, #2632]
-	str	x9, [sp, #2400]
-	eor	x9, x10, x12
-	ldr	x10, [sp, #2424]
-	eor	x8, x8, x13
-	ldr	x18, [sp, #2640]
-	ldr	x12, [sp, #2432]
-	ldr	x13, [sp, #2440]
-	ldr	x14, [sp, #2648]
-	ldr	x0, [sp, #2448]
-	str	x8, [sp, #2416]
-	eor	x8, x10, x11
-	ldr	x16, [sp, #2656]
-	eor	x10, x13, x18
-	eor	x11, x0, x14
-	add	x0, sp, #2376
-	str	x9, [sp, #2408]
-	eor	x9, x12, x15
-	ldr	x13, [sp, #2664]
-	str	x8, [sp, #2424]
-	ldr	x8, [sp, #2464]
-	ldr	x12, [sp, #2456]
-	ldr	x14, [sp, #2672]
-	str	x9, [sp, #2432]
-	ldr	x9, [sp, #2472]
-	eor	x8, x8, x13
-	eor	x12, x12, x16
-	str	x10, [sp, #2440]
-	eor	x9, x9, x14
-	ldr	x10, [sp, #2680]
-	str	x11, [sp, #2448]
-	ldr	x11, [sp, #2480]
-	ldr	x13, [sp, #2688]
-	str	x8, [sp, #2464]
-	ldr	x8, [sp, #2488]
-	ldr	x17, [sp, #2504]
-	str	x12, [sp, #2456]
-	eor	x10, x11, x10
-	ldr	x11, [sp, #2696]
-	str	x9, [sp, #2472]
-	eor	x8, x8, x13
-	ldr	x9, [sp, #2496]
-	ldr	x12, [sp, #2704]
-	str	x8, [sp, #2488]
-	eor	x9, x9, x11
-	eor	x8, x17, x12
-	str	x10, [sp, #2480]
-	str	x9, [sp, #2496]
-	str	x8, [sp, #2504]
-	bl	_RNvCsndc0WgnAaH_9keccak2568keccak_f
-	mov	x26, xzr
-	str	xzr, [sp, #2712]
-	b	.LBB13_18
-.LBB13_23:
-	add	x0, sp, #40
-	add	x1, sp, #2376
-	mov	w2, #200
-	bl	memcpy
-	cmp	x26, #137
-	b.hs	.LBB13_28
-	sub	x0, x29, #152
-	mov	x1, x23
-	mov	x2, x26
-	stp	xzr, xzr, [x29, #-32]
-	stp	xzr, xzr, [x29, #-48]
-	stp	xzr, xzr, [x29, #-64]
-	stp	xzr, xzr, [x29, #-80]
-	stp	xzr, xzr, [x29, #-96]
-	stp	xzr, xzr, [x29, #-112]
-	stp	xzr, xzr, [x29, #-128]
-	stp	xzr, xzr, [x29, #-144]
-	stur	xzr, [x29, #-152]
-	bl	memcpy
-	sub	x9, x29, #152
-	ldrb	w8, [x9, x26]
-	eor	w8, w8, #0x1
-	strb	w8, [x9, x26]
-	ldp	x8, x0, [sp, #40]
-	ldurb	w9, [x29, #-17]
-	ldp	x10, x11, [x29, #-152]
-	ldur	x1, [x29, #-72]
-	ldp	x12, x13, [x29, #-136]
-	eor	w9, w9, #0x80
-	ldp	x14, x15, [x29, #-120]
-	sturb	w9, [x29, #-17]
-	eor	x8, x8, x10
-	eor	x11, x0, x11
-	ldp	x10, x0, [sp, #56]
-	stp	x8, x11, [sp, #40]
-	ldp	x16, x17, [x29, #-104]
-	ldp	x9, x18, [x29, #-88]
-	eor	x8, x10, x12
-	ldp	x10, x12, [sp, #72]
-	eor	x11, x0, x13
-	add	x0, sp, #40
-	stp	x8, x11, [sp, #56]
-	eor	x8, x10, x14
-	eor	x11, x12, x15
-	ldp	x10, x12, [sp, #88]
-	stp	x8, x11, [sp, #72]
-	eor	x8, x10, x16
-	ldp	x13, x10, [sp, #104]
-	eor	x12, x12, x17
-	stp	x8, x12, [sp, #88]
-	ldp	x14, x8, [x29, #-64]
-	eor	x9, x13, x9
-	ldp	x13, x11, [sp, #120]
-	eor	x10, x10, x18
-	stp	x9, x10, [sp, #104]
-	ldp	x12, x9, [sp, #136]
-	eor	x11, x11, x14
-	ldp	x14, x10, [x29, #-48]
-	eor	x13, x13, x1
-	eor	x8, x12, x8
-	stp	x13, x11, [sp, #120]
-	eor	x9, x9, x14
-	ldp	x12, x11, [sp, #152]
-	stp	x8, x9, [sp, #136]
-	ldp	x13, x8, [x29, #-32]
-	ldr	x9, [sp, #168]
-	eor	x10, x12, x10
-	eor	x11, x11, x13
-	eor	x8, x9, x8
-	stp	x10, x11, [sp, #152]
-	str	x8, [sp, #168]
-	bl	_RNvCsndc0WgnAaH_9keccak2568keccak_f
-	ldp	x9, x8, [sp, #40]
-	cmp	x21, #3
-	stp	x9, x8, [x29, #-152]
-	str	x9, [sp, #2328]
-	str	x8, [sp, #2336]
-	b.ne	.LBB13_9
-	b	.LBB13_7
-.LBB13_25:
-	adrp	x3, .Lanon.a3eab490d7bb79746d86208fa5d3786c.15
-	add	x3, x3, :lo12:.Lanon.a3eab490d7bb79746d86208fa5d3786c.15
-	mov	w2, #136
-	bl	_RNvNtNtCs8l20omZJ7ql_4core5slice5index16slice_index_fail
-.LBB13_26:
-	adrp	x3, .Lanon.a3eab490d7bb79746d86208fa5d3786c.15
-	add	x3, x3, :lo12:.Lanon.a3eab490d7bb79746d86208fa5d3786c.15
-	mov	x0, x26
-	mov	w2, #136
-	bl	_RNvNtNtCs8l20omZJ7ql_4core5slice5index16slice_index_fail
-.LBB13_27:
-	add	x0, sp, #40
-	add	x1, sp, #1376
-	mov	w2, #928
-	bl	memcpy
-	ldp	w8, w9, [sp, #28]
-	add	x0, sp, #2752
-	mov	w1, wzr
-	mov	w2, #344
-	str	xzr, [sp, #1384]
-	strb	w8, [sp, #1382]
-	ldr	w8, [sp, #36]
-	str	w9, [sp, #1376]
-	strh	w8, [sp, #1380]
-	mov	w8, #2
-	strb	w8, [sp, #1383]
-	bl	memset
-	add	x0, sp, #2752
-	mov	x1, x20
-	mov	w2, #16
-	bl	_RNvMCsndc0WgnAaH_9keccak256NtB2_6Hasher6update
-	add	x0, sp, #2752
-	add	x1, sp, #1376
-	mov	w2, #16
-	bl	_RNvMCsndc0WgnAaH_9keccak256NtB2_6Hasher6update
-	add	x0, sp, #2752
-	add	x1, sp, #40
-	mov	w2, #928
-	bl	_RNvMCsndc0WgnAaH_9keccak256NtB2_6Hasher6update
-	add	x0, sp, #2720
-	add	x1, sp, #2752
-	bl	_RNvMCsndc0WgnAaH_9keccak256NtB2_6Hasher8finalize
-	add	x11, sp, #1316
-	ldp	x8, x9, [x11, #32]
-	ldr	x10, [x11, #48]
-	str	x10, [sp, #1424]
-	str	x8, [sp, #1408]
-	ldrh	w8, [x11, #56]
-	str	x9, [sp, #1416]
-	strh	w8, [sp, #1432]
-	ldp	x9, x8, [x11]
-	str	x8, [sp, #1384]
-	ldp	x10, x8, [x11, #16]
-	str	x9, [sp, #1376]
-	ldr	x9, [sp, #2728]
-	add	x11, sp, #1376
-	str	x10, [sp, #1392]
-	ldr	x10, [sp, #2720]
-	str	x8, [sp, #1400]
-	ldr	x8, [sp, #1408]
-	stur	x9, [x11, #66]
-	ldr	x9, [sp, #1416]
-	stur	x10, [x11, #58]
-	ldr	x11, [sp, #8]
-	ldr	x10, [sp, #1432]
-	stur	x8, [x11, #33]
-	ldr	x8, [sp, #1424]
-	stur	x9, [x11, #41]
-	ldr	x9, [sp, #1376]
-	stur	x8, [x11, #49]
-	ldr	x8, [sp, #1384]
-	stur	x9, [x11, #1]
-	ldr	x9, [sp, #1392]
-	stur	x8, [x11, #9]
-	ldr	x8, [sp, #1400]
-	stur	x9, [x11, #17]
-	ldr	x9, [sp, #1440]
-	stur	x8, [x11, #25]
-	ldrh	w8, [sp, #1448]
-	stur	x9, [x11, #65]
-	sturh	w8, [x11, #73]
-	mov	w8, #1
-	stur	x10, [x11, #57]
-	strb	w8, [x11]
-	b	.LBB13_6
-.LBB13_28:
-	adrp	x3, .Lanon.a3eab490d7bb79746d86208fa5d3786c.16
-	add	x3, x3, :lo12:.Lanon.a3eab490d7bb79746d86208fa5d3786c.16
-	mov	x0, xzr
-	mov	x1, x26
-	mov	w2, #136
-	bl	_RNvNtNtCs8l20omZJ7ql_4core5slice5index16slice_index_fail
-.Lfunc_end13:
-	.size	_RNvNtCs7Pyp4CbMBld_9lean_xmss4wots9wots_leaf, .Lfunc_end13-_RNvNtCs7Pyp4CbMBld_9lean_xmss4wots9wots_leaf
-	.cfi_endproc
-
-	.type	.Lanon.46a40f786ce4ddedc5d90764d599cb89.173,@object
-	.section	.rodata..Lanon.46a40f786ce4ddedc5d90764d599cb89.173,"a",@progbits
-.Lanon.46a40f786ce4ddedc5d90764d599cb89.173:
-	.ascii	"called `Option::unwrap()` on a `None` value"
-	.size	.Lanon.46a40f786ce4ddedc5d90764d599cb89.173, 43
 
 	.type	.Lanon.46a40f786ce4ddedc5d90764d599cb89.203,@object
 	.section	.rodata.str1.1,"aMS",@progbits,1
@@ -4650,20 +4377,6 @@ _RNvNtCs7Pyp4CbMBld_9lean_xmss4wots9wots_leaf:
 	.asciz	"!\000\000\000\000\000\000\000c\000\000\000\024\000\000"
 	.size	.Lanon.bee145f0cb2eac5728ff95be1b200579.4, 24
 
-	.type	.Lanon.9dc208de841c72058cf8117eb5c1924c.0,@object
-	.section	.rodata.str1.1,"aMS",@progbits,1
-.Lanon.9dc208de841c72058cf8117eb5c1924c.0:
-	.asciz	"crates/lean_xmss/src/scheme.rs"
-	.size	.Lanon.9dc208de841c72058cf8117eb5c1924c.0, 31
-
-	.type	.Lanon.9dc208de841c72058cf8117eb5c1924c.1,@object
-	.section	.data.rel.ro..Lanon.9dc208de841c72058cf8117eb5c1924c.1,"aw",@progbits
-	.p2align	3, 0x0
-.Lanon.9dc208de841c72058cf8117eb5c1924c.1:
-	.xword	.Lanon.9dc208de841c72058cf8117eb5c1924c.0
-	.asciz	"\036\000\000\000\000\000\000\000O\000\000\0002\000\000"
-	.size	.Lanon.9dc208de841c72058cf8117eb5c1924c.1, 24
-
 	.section	.debug_abbrev,"",@progbits
 	.byte	1
 	.byte	17
@@ -4717,6 +4430,40 @@ _RNvNtCs7Pyp4CbMBld_9lean_xmss4wots9wots_leaf:
 	.byte	4
 	.byte	46
 	.byte	0
+	.byte	110
+	.byte	14
+	.byte	3
+	.byte	14
+	.byte	58
+	.byte	11
+	.byte	59
+	.byte	5
+	.ascii	"\207\001"
+	.byte	25
+	.byte	32
+	.byte	11
+	.byte	0
+	.byte	0
+	.byte	5
+	.byte	46
+	.byte	0
+	.byte	110
+	.byte	14
+	.byte	3
+	.byte	14
+	.byte	58
+	.byte	11
+	.byte	59
+	.byte	11
+	.ascii	"\207\001"
+	.byte	25
+	.byte	32
+	.byte	11
+	.byte	0
+	.byte	0
+	.byte	6
+	.byte	46
+	.byte	1
 	.byte	17
 	.byte	1
 	.byte	18
@@ -4731,72 +4478,13 @@ _RNvNtCs7Pyp4CbMBld_9lean_xmss4wots9wots_leaf:
 	.byte	11
 	.byte	59
 	.byte	11
-	.byte	54
-	.byte	11
 	.byte	63
 	.byte	25
 	.ascii	"\207\001"
 	.byte	25
-	.byte	0
-	.byte	0
-	.byte	5
-	.byte	46
-	.byte	0
-	.byte	110
-	.byte	14
-	.byte	3
-	.byte	14
-	.byte	58
-	.byte	11
-	.byte	59
-	.byte	5
-	.ascii	"\207\001"
-	.byte	25
-	.byte	32
-	.byte	11
-	.byte	0
-	.byte	0
-	.byte	6
-	.byte	46
-	.byte	0
-	.byte	110
-	.byte	14
-	.byte	3
-	.byte	14
-	.byte	58
-	.byte	11
-	.byte	59
-	.byte	11
-	.ascii	"\207\001"
-	.byte	25
-	.byte	32
-	.byte	11
 	.byte	0
 	.byte	0
 	.byte	7
-	.byte	46
-	.byte	1
-	.byte	17
-	.byte	1
-	.byte	18
-	.byte	6
-	.byte	64
-	.byte	24
-	.byte	110
-	.byte	14
-	.byte	3
-	.byte	14
-	.byte	58
-	.byte	11
-	.byte	59
-	.byte	11
-	.byte	63
-	.byte	25
-	.ascii	"\207\001"
-	.byte	25
-	.byte	0
-	.byte	0
-	.byte	8
 	.byte	29
 	.byte	1
 	.byte	49
@@ -4809,13 +4497,30 @@ _RNvNtCs7Pyp4CbMBld_9lean_xmss4wots9wots_leaf:
 	.byte	11
 	.byte	89
 	.byte	11
+	.byte	87
+	.byte	11
+	.byte	0
+	.byte	0
+	.byte	8
+	.byte	29
+	.byte	0
+	.byte	49
+	.byte	19
+	.byte	17
+	.byte	1
+	.byte	18
+	.byte	6
+	.byte	88
+	.byte	11
+	.byte	89
+	.byte	5
 	.byte	87
 	.byte	11
 	.byte	0
 	.byte	0
 	.byte	9
 	.byte	29
-	.byte	0
+	.byte	1
 	.byte	49
 	.byte	19
 	.byte	17
@@ -4825,32 +4530,15 @@ _RNvNtCs7Pyp4CbMBld_9lean_xmss4wots9wots_leaf:
 	.byte	88
 	.byte	11
 	.byte	89
-	.byte	5
+	.byte	11
 	.byte	87
+	.byte	11
+	.ascii	"\266B"
 	.byte	11
 	.byte	0
 	.byte	0
 	.byte	10
 	.byte	29
-	.byte	1
-	.byte	49
-	.byte	19
-	.byte	17
-	.byte	1
-	.byte	18
-	.byte	6
-	.byte	88
-	.byte	11
-	.byte	89
-	.byte	11
-	.byte	87
-	.byte	11
-	.ascii	"\266B"
-	.byte	11
-	.byte	0
-	.byte	0
-	.byte	11
-	.byte	29
 	.byte	0
 	.byte	49
 	.byte	19
@@ -4866,31 +4554,6 @@ _RNvNtCs7Pyp4CbMBld_9lean_xmss4wots9wots_leaf:
 	.byte	11
 	.ascii	"\266B"
 	.byte	11
-	.byte	0
-	.byte	0
-	.byte	12
-	.byte	46
-	.byte	0
-	.byte	17
-	.byte	1
-	.byte	18
-	.byte	6
-	.byte	64
-	.byte	24
-	.byte	110
-	.byte	14
-	.byte	3
-	.byte	14
-	.byte	58
-	.byte	11
-	.byte	59
-	.byte	5
-	.byte	54
-	.byte	11
-	.byte	63
-	.byte	25
-	.ascii	"\207\001"
-	.byte	25
 	.byte	0
 	.byte	0
 	.byte	0
@@ -4918,22 +4581,10 @@ _RNvNtCs7Pyp4CbMBld_9lean_xmss4wots9wots_leaf:
 	.word	.Lfunc_end5-.Lfunc_begin5
 	.byte	1
 	.byte	109
+	.word	.Linfo_string14
 	.word	.Linfo_string15
-	.word	.Linfo_string16
 	.byte	1
 	.byte	60
-
-
-	.byte	4
-	.xword	.Lfunc_begin7
-	.word	.Lfunc_end7-.Lfunc_begin7
-	.byte	1
-	.byte	109
-	.word	.Linfo_string18
-	.word	.Linfo_string19
-	.byte	1
-	.byte	138
-	.byte	3
 
 
 	.byte	0
@@ -4945,14 +4596,14 @@ _RNvNtCs7Pyp4CbMBld_9lean_xmss4wots9wots_leaf:
 	.word	.Linfo_string7
 	.byte	2
 	.word	.Linfo_string8
-	.byte	5
+	.byte	4
 	.word	.Linfo_string9
 	.word	.Linfo_string10
 	.byte	4
 	.hword	2623
 
 	.byte	1
-	.byte	5
+	.byte	4
 	.word	.Linfo_string12
 	.word	.Linfo_string10
 	.byte	4
@@ -4960,14 +4611,14 @@ _RNvNtCs7Pyp4CbMBld_9lean_xmss4wots9wots_leaf:
 
 	.byte	1
 	.byte	0
-	.byte	6
+	.byte	5
 	.word	.Linfo_string11
 	.word	.Linfo_string8
 	.byte	3
 	.byte	166
 
 	.byte	1
-	.byte	6
+	.byte	5
 	.word	.Linfo_string13
 	.word	.Linfo_string8
 	.byte	3
@@ -4975,44 +4626,44 @@ _RNvNtCs7Pyp4CbMBld_9lean_xmss4wots9wots_leaf:
 
 	.byte	1
 	.byte	0
-	.byte	7
+	.byte	6
 	.xword	.Lfunc_begin6
 	.word	.Lfunc_end6-.Lfunc_begin6
 	.byte	1
 	.byte	109
-	.word	.Linfo_string17
+	.word	.Linfo_string16
 	.word	.Linfo_string7
 	.byte	2
 	.byte	39
 
 
-	.byte	8
-	.word	151
+	.byte	7
+	.word	125
 	.xword	.Ltmp3
 	.word	.Ltmp4-.Ltmp3
 	.byte	3
 	.byte	177
 	.byte	9
-	.byte	9
-	.word	124
+	.byte	8
+	.word	98
 	.xword	.Ltmp3
 	.word	.Ltmp4-.Ltmp3
 	.byte	4
 	.hword	2636
 	.byte	9
 	.byte	0
-	.byte	10
-	.word	163
-	.xword	.Ltmp5
-	.word	.Ltmp6-.Ltmp5
-	.byte	3
-	.byte	177
 	.byte	9
-	.byte	4
-	.byte	11
 	.word	137
 	.xword	.Ltmp5
 	.word	.Ltmp6-.Ltmp5
+	.byte	3
+	.byte	177
+	.byte	9
+	.byte	4
+	.byte	10
+	.word	111
+	.xword	.Ltmp5
+	.word	.Ltmp6-.Ltmp5
 	.byte	4
 	.hword	2636
 	.byte	9
@@ -5020,21 +4671,6 @@ _RNvNtCs7Pyp4CbMBld_9lean_xmss4wots9wots_leaf:
 	.byte	0
 	.byte	0
 	.byte	0
-	.byte	0
-	.byte	2
-	.word	.Linfo_string14
-	.byte	12
-	.xword	.Lfunc_begin8
-	.word	.Lfunc_end8-.Lfunc_begin8
-	.byte	1
-	.byte	109
-	.word	.Linfo_string20
-	.word	.Linfo_string21
-	.byte	5
-	.hword	2247
-	.byte	3
-
-
 	.byte	0
 	.byte	0
 	.byte	0
@@ -5043,12 +4679,8 @@ _RNvNtCs7Pyp4CbMBld_9lean_xmss4wots9wots_leaf:
 .Lsec_end0:
 	.section	.text.unlikely._RNvNtNtCs8l20omZJ7ql_4core5slice5index16slice_index_fail,"ax",@progbits
 .Lsec_end1:
-	.section	.text.unlikely._RNvNtCs8l20omZJ7ql_4core9panicking5panic,"ax",@progbits
-.Lsec_end2:
-	.section	.text.unlikely._RNvNtCs8l20omZJ7ql_4core6option13unwrap_failed,"ax",@progbits
-.Lsec_end3:
 	.section	.debug_aranges,"",@progbits
-	.word	92
+	.word	60
 	.hword	2
 	.word	.Lcu_begin0
 	.byte	8
@@ -5058,10 +4690,6 @@ _RNvNtCs7Pyp4CbMBld_9lean_xmss4wots9wots_leaf:
 	.xword	.Lsec_end0-.Lfunc_begin5
 	.xword	.Lfunc_begin6
 	.xword	.Lsec_end1-.Lfunc_begin6
-	.xword	.Lfunc_begin7
-	.xword	.Lsec_end2-.Lfunc_begin7
-	.xword	.Lfunc_begin8
-	.xword	.Lsec_end3-.Lfunc_begin8
 	.xword	0
 	.xword	0
 	.section	.debug_ranges,"",@progbits
@@ -5070,10 +4698,6 @@ _RNvNtCs7Pyp4CbMBld_9lean_xmss4wots9wots_leaf:
 	.xword	.Lfunc_end5
 	.xword	.Lfunc_begin6
 	.xword	.Lfunc_end6
-	.xword	.Lfunc_begin7
-	.xword	.Lfunc_end7
-	.xword	.Lfunc_begin8
-	.xword	.Lfunc_end8
 	.xword	0
 	.xword	0
 	.section	.debug_str,"MS",@progbits,1
@@ -5106,21 +4730,11 @@ _RNvNtCs7Pyp4CbMBld_9lean_xmss4wots9wots_leaf:
 .Linfo_string13:
 	.asciz	"_RNvNvNtNtCs8l20omZJ7ql_4core5slice5index16slice_index_fails0_8do_panic"
 .Linfo_string14:
-	.asciz	"option"
-.Linfo_string15:
 	.asciz	"_RNvNtCs8l20omZJ7ql_4core9panicking9panic_fmt"
-.Linfo_string16:
+.Linfo_string15:
 	.asciz	"panic_fmt"
-.Linfo_string17:
+.Linfo_string16:
 	.asciz	"_RNvNtNtCs8l20omZJ7ql_4core5slice5index16slice_index_fail"
-.Linfo_string18:
-	.asciz	"_RNvNtCs8l20omZJ7ql_4core9panicking5panic"
-.Linfo_string19:
-	.asciz	"panic"
-.Linfo_string20:
-	.asciz	"_RNvNtCs8l20omZJ7ql_4core6option13unwrap_failed"
-.Linfo_string21:
-	.asciz	"unwrap_failed"
 	.ident	"rustc version 1.99.1 (58cf8f9c3 2026-10-13)"
 	.section	".note.GNU-stack","",@progbits
 	.section	.debug_line,"",@progbits

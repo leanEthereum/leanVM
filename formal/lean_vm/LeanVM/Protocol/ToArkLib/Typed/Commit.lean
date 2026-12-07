@@ -7,8 +7,8 @@
 
 module
 
-public import LeanVM.Protocol.ToArkLib.Typed.Component
 public import LeanVM.Protocol.ToArkLib.Oracles
+public import ArkLib.OracleReduction.OracleInterface
 
 /-!
 # A question to a committed message
@@ -21,7 +21,6 @@ must reach: the check passes and the output is in `relOut`.
 
 namespace LeanVM.Protocol.Typed
 
-open Interaction Interaction.Oracle
 
 @[expose] public section
 

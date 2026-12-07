@@ -7,10 +7,10 @@
 
 module
 
-public import LeanVM.Protocol.Whir.Complete.Tables
-import LeanVM.Protocol.ToCompPoly.Fingerprint
-public import Mathlib.Algebra.MvPolynomial.CommRing
-public import LeanVM.Protocol.Verifier.EqKernel
+import LeanVM.Protocol.Verifier.EqKernel
+public import Statement.Verifier.Multilinear
+public import CompPoly.Multilinear.Basic
+import LeanVM.Parameters.Field
 
 /-!
 # The equality kernel

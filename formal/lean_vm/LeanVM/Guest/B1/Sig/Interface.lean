@@ -8,12 +8,12 @@
 module
 
 public import LeanVM.Guest.CoreData
-public import LeanVM.Guest.B1.Main.Frames
-public import LeanVM.Guest.B1.Sig.InterfaceP
-public import LeanVM.Guest.B1.Common.Find
+import LeanVM.Guest.B1.Common.Find
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«verify_sig_lean_sphincs»
+import LeanVM.Guest.Data.ValNames.verify_sig_lean_sphincs
 public import LeanVM.Guest.Data.NameStrings
+public import LeanVM.Guest.CoreFind
+import LeanVM.Guest.CoreLemmas
 
 namespace LeanVM.Guest.B1.Sig
 

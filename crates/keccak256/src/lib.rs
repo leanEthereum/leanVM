@@ -221,7 +221,8 @@ pub fn path_fold<const N: usize>(
             [sibling, current]
         };
         visit(&children);
-        node(z + 1, e >> (z + 1), &children)
+        // Two shifts: `z + 1` can be the width of `e`.
+        node(z + 1, (e >> z) >> 1, &children)
     })
 }
 
@@ -405,5 +406,20 @@ mod tests {
             assert_eq!(top.clone().find(|&nonce| pass(nonce, 0xffff)), None);
             assert_eq!(first_nonce(&template, at, top, 2, 0xffff), None);
         }
+    }
+
+    /// A path as long as the index is wide ends at node 0 of its top level.
+    #[test]
+    fn path_fold_ends_at_node_zero() {
+        let path = [0usize.to_le_bytes(); usize::BITS as usize];
+        // A node holds its own index.
+        let top = path_fold(
+            usize::MAX.to_le_bytes(),
+            usize::MAX,
+            &path,
+            |_| {},
+            |_, j, _| j.to_le_bytes(),
+        );
+        assert_eq!(usize::from_le_bytes(top), 0);
     }
 }

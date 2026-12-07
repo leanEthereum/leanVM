@@ -8,7 +8,9 @@
 module
 
 public import LeanVM.Guest.CoreMode.Core
-public import LeanVM.Guest.CoreMode.HeapCSound
+import LeanVM.Guest.CoreMode.HeapCRun
+import LeanVM.Parameters.Generator
+import LeanVM.Parameters.Field
 
 /-!
 # Mode facts and heap cells over slots

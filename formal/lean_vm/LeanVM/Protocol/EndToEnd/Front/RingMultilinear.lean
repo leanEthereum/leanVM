@@ -7,9 +7,8 @@
 
 module
 
-import LeanVM.Protocol.EndToEnd.Front.RingSwitch
 public import LeanVM.Protocol.EndToEnd.Claims
-public import ArkLib.Data.CodingTheory.ReedSolomon
+import LeanVM.Protocol.RingVerifier
 
 /-!
 # The ring claim's weight is multilinear
@@ -169,7 +168,7 @@ theorem affineProd_eqAbove_mul (μ : ℕ) (pl : Placement) (a : List E) :
       rfl, hbits, min_self]
     rw [← prod_range_shift (fun i ↦ 1 + bits.getD (i - o) 0 + y.getD i 0) o μ]
     refine Finset.prod_congr rfl fun i _ ↦ ?_
-    simp [List.getD_eq_getElem?_getD]
+    simp only [List.getD_eq_getElem?_getD, List.getElem?_drop, add_tsub_cancel_left, add_right_inj]
     rfl
   have h2 : eqEval a (y.take pl.variableCount) = ∏ i ∈ Finset.range μ,
       (if i < m then 1 + a.getD i 0 + y.getD i 0 else 1) := by

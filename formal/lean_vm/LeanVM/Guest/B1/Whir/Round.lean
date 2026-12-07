@@ -6,10 +6,8 @@
 
 module
 
-public import LeanVM.Guest.B1.Fs.Templates
-public import LeanVM.Guest.B1.Common.Run
-public import LeanVM.Guest.B1.Bits.MeaningP
-public import LeanVM.Guest.B1.Whir.Flat
+import LeanVM.Guest.B1.Common.Run
+public import LeanVM.Guest.B1.Common.Sponge
 
 /-!
 # `opening_round` (`lean_ethereum.py`, G below)

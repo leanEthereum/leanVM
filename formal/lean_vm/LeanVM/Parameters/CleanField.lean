@@ -6,8 +6,8 @@
 
 module
 
-public import LeanVM.Parameters.Field
 public import Clean.Utils.FiniteField
+public import Statement.Field
 
 @[expose] public section
 

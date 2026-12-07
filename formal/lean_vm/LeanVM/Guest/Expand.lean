@@ -10,6 +10,7 @@ module
 
 public import LeanVM.Guest.Source
 public import LeanVM.Guest.Core
+public import LeanVM.Guest.Word
 
 /-!
 # Expansion
@@ -55,8 +56,9 @@ A loop helper is named by the loops lowered before it in the function it is lowe
 function: `__loopN_f`, as the compiler names it.
 
 Three places do not reproduce the compiler exactly; none changes a relation. An `addr` pointer
-is a value of its own (`Atom.frameAddr`), where the compiler folds the frame offset into it, so
-the compiler's `FOLD_MAX` test on such a pointer counts that offset and this one does not; a
+is a value of its own (`Atom.frameAddr`), where the compiler folds the frame offset into an access
+through it, or reads it through its own cell when it has one; either way the compiler's `FOLD_MAX`
+test on such a pointer counts that offset and this one does not; a
 hint left pending at the end of a branch gets the compiler's anchor (`SET 0`) when no atom
 followed it, which may differ where the compiler's sharing emitted nothing; and four `keccak`
 message cells are used in place (`sponge_run`) only when they are one run of the expansion
@@ -1055,6 +1057,7 @@ def expr : Nat → Expr → M V
     | .slice .. => fail "a slice is not a scalar"
     | .list _ => fail "a list literal must be bound to a name"
     | .listComp .. => fail "a list comprehension is only a keccak_cells argument"
+termination_by structural n => n
 
 /-- `b ** x`, a non-`GEN` base (`pow_expr`). -/
 def powExpr : Nat → Expr → Expr → M V
@@ -1074,6 +1077,7 @@ def powExpr : Nat → Expr → Expr → M V
       if (k / 2 ^ i) % 2 = 1 then
         acc ← pureMul acc base
     return acc
+termination_by structural n => n
 
 /-- Evaluate `e` into `dst` (`expr_into`). -/
 def exprInto : Nat → Expr → V → M Unit
@@ -1107,11 +1111,13 @@ def exprInto : Nat → Expr → V → M Unit
     | _ => do
         let v ← expr n e
         copy v dst
+termination_by structural n => n
 
 /-- Address `arr[idx]` as a pointer and a `β` exponent (`heap_addr`). -/
 def heapAddr : Nat → Expr → Expr → M (V × Nat)
   | 0, _, _ => fail "expansion fuel exhausted"
   | n + 1, arr, idx => heapAddrSpan n arr idx 1
+termination_by structural n => n
 
 /-- `heapAddr` of the first of `span` consecutive cells: an index that folds has the whole run
 bounds-checked (`heap_addr_span`). -/
@@ -1146,6 +1152,7 @@ def heapAddrSpan : Nat → Expr → Expr → Nat → M (V × Nat)
               return (ptr, total)
     | none => pure ()
     arrayPtr n arr idx
+termination_by structural n => n
 
 /-- Address `arr·g^extra`, the first of `span` cells bounds-checked together (`heap_base`). -/
 def heapBase : Nat → Expr → Nat → Nat → M (V × Nat)
@@ -1159,6 +1166,7 @@ def heapBase : Nat → Expr → Nat → Nat → M (V × Nat)
     if extra = 0 then return (a, 0)
     let k ← constCell (gpowE extra)
     return (← pureMul a k, 0)
+termination_by structural n => n
 
 /-- A runtime heap index, a constant g-power factor folded into `β` (`array_ptr`). -/
 def arrayPtr : Nat → Expr → Expr → M (V × Nat)
@@ -1176,6 +1184,7 @@ def arrayPtr : Nat → Expr → Expr → M (V × Nat)
     let la ← expr n arr
     let li ← expr n idx
     return (← pureMul la li, 0)
+termination_by structural n => n
 
 /-- The run of cells `e` names (`cell_run`). -/
 def cellRun : Nat → Expr → M CellRun
@@ -1207,6 +1216,7 @@ def cellRun : Nat → Expr → M CellRun
             let (ptr, lo') ← heapAddrSpan n arr lo k
             return .heap ptr lo' k
     | _ => fail "expected a StackBuf, a StackBuf slice, or a HeapBuf slice"
+termination_by structural n => n
 
 /-- A computed-advice bit buffer (`bits_dest`). -/
 def bitsDest : Nat → Expr → Nat → M Dest
@@ -1219,6 +1229,7 @@ def bitsDest : Nat → Expr → Nat → M Dest
     | none => do
         checkHeapBound e 0 nbits
         return .heap (← expr n e) 0 nbits
+termination_by structural n => n
 
 /-- A call, one binding per returned value (`call`): a real call's return cells are allocated
 here, a `StackBuf` return a fresh run; an inlined call binds as `tryInline` decides. -/
@@ -1245,6 +1256,7 @@ def call : Nat → String → List Expr → Nat → M (List Binding)
           binds := binds.push (Binding.stack run)
     lowerCall n callee args none physical.toList
     return binds.toList
+termination_by structural n => n
 
 /-- Evaluate a call into `dsts` (`call_into`). -/
 def callInto : Nat → String → List Expr → List V → M Unit
@@ -1258,6 +1270,7 @@ def callInto : Nat → String → List Expr → List V → M Unit
         if d.returnShapes.any (· != .scalar) then
           fail "a normal function's multi-cell StackBuf return needs a `let` binding"
       lowerCall n callee args none dsts
+termination_by structural n => n
 
 /-- A real call (`lower_call`), conditional on `cond ≠ 0` when given. -/
 def lowerCall : Nat → String → List Expr → Option V → List V → M Unit
@@ -1282,6 +1295,7 @@ def lowerCall : Nat → String → List Expr → Option V → List V → M Unit
     match cond with
     | some x => emit (.callIf x callee cells.toList)
     | none => emit (.call callee cells.toList dsts)
+termination_by structural n => n
 
 /-- Expand an `@inline` call in this frame (`try_inline`), one binding per returned value: with
 `into`, each value lands in its cell and binds as it; without, each binds as a `let` would,
@@ -1325,6 +1339,7 @@ def tryInline : Nat → String → List Expr → Option (List V) → M (Option (
             return dsts.map .scalar
     modify fun st => { st with names := saved, inlineCalls := st.inlineCalls.drop 1 }
     return some bound
+termination_by structural n => n
 
 /-- An inlined `return` into the cells `dsts` (`return_into`): a computed value is lowered into
 its cell, a run or pointer is copied in after the rest. -/
@@ -1339,6 +1354,7 @@ def returnInto : Nat → List Expr → List V → M Unit
     for (b, d) in aliased do
       let c ← bindingCell b
       if c != d then copy c d
+termination_by structural n => n
 
 /-- What `name = e` binds `name` to, `known` being `e`'s reading (`let_binding`): an alias or a
 constant takes no instruction, a user call binds as its returns do, and anything else is the cell
@@ -1354,6 +1370,7 @@ def letBinding : Nat → Expr → Known → M Binding
         let some b := (← call n f args 1).head? | fail "internal: no return binding"
         return b
     return .scalar (← expr n e)
+termination_by structural n => n
 
 /-- `return` (`lower_return`). -/
 def lowerReturn : Nat → List Expr → M Unit
@@ -1375,6 +1392,7 @@ def lowerReturn : Nat → List Expr → M Unit
             copy cells[k]! rets[pos + k]!
       pos := pos + shape.cells
     emit (.ret rets)
+termination_by structural n => n
 
 /-- A branch body, its bindings and its padding run local (`branch`, `scoped`). -/
 def branch : Nat → Seg → List Source.Stmt → M (List NStmt)
@@ -1388,6 +1406,7 @@ def branch : Nat → Seg → List Source.Stmt → M (List NStmt)
       if (← get).pending then anchor
     modify fun st => { st with names := saved, keccakPad := pad, consts, mats }
     return blk
+termination_by structural n => n
 
 /-- `if` (`lower_if`). -/
 def lowerIf : Nat → Bool → Expr → Expr → List Source.Stmt → List Source.Stmt → Bool → M Unit
@@ -1417,6 +1436,7 @@ def lowerIf : Nat → Bool → Expr → Expr → List Source.Stmt → List Sourc
     let z ← branch n zSeg zBlk
     let nz ← if nBlk.isEmpty then pure [] else branch n nSeg nBlk
     emit (.ite x z nz)
+termination_by structural n => n
 
 /-- `assert a != b` (`lower_assert_ne`). -/
 def lowerAssertNe : Nat → Expr → Expr → M Unit
@@ -1432,6 +1452,7 @@ def lowerAssertNe : Nat → Expr → Expr → M Unit
     emitHint (.inverse x inv)
     let p ← fresh
     emitAtom (.assertNe x inv p)
+termination_by structural n => n
 
 /-- `assert log e < bound` (`lower_assert_lt`). -/
 def lowerAssertLt : Nat → Expr → LtBound → M Unit
@@ -1458,6 +1479,7 @@ def lowerAssertLt : Nat → Expr → LtBound → M Unit
     let t1 ← fresh
     let t2 ← fresh
     emitAtom (.rangeCheck x y t1 t2 kcell)
+termination_by structural n => n
 
 /-- `match` (`lower_match`). -/
 def lowerMatch : Nat → List Expr → Expr → List Expr → M Unit
@@ -1515,6 +1537,7 @@ def lowerMatch : Nat → List Expr → Expr → List Expr → M Unit
     -- Chained: every arm ends in the next match's dispatch (`lower_match_dispatch`).
     modify fun st => { st with chainIn := chainNext }
     bindTargets binds
+termination_by structural n => n
 
 /-- A fused `match` of calls (`lower_dispatched_call`). -/
 def lowerDispatchedCall : Nat → List Expr → Expr → List String → List Expr → M Unit
@@ -1540,6 +1563,7 @@ def lowerDispatchedCall : Nat → List Expr → Expr → List String → List Ex
     let argCells ← rtArgs.mapM (expr n)
     emit (.dispatch xo callees argCells rcells)
     bindTargets binds
+termination_by structural n => n
 
 /-- `for var in mul_range(GEN ** lo, hi)`, lifted to `__loopN_f` (`lower_for`). -/
 def lowerFor : Nat → Nat → String → Nat → ForBound → List Source.Stmt → M Unit
@@ -1591,6 +1615,7 @@ def lowerFor : Nat → Nat → String → Nat → ForBound → List Source.Stmt 
           discard <| call n loopName (capArgs (.gpow lo) (.gpow h)) 0
     | .runtime _ =>
         stmtKind n line (.callIfNe (.gpow lo) entryBound loopName (capArgs (.gpow lo) entryBound))
+termination_by structural n => n
 
 /-- The most bits an exponent hint (`hint_decompose_bits_exponent`,
 `hint_decompose_digits_exponent`) takes, which bounds the prover's search (`MAX_EXPONENT_BITS`,
@@ -1682,6 +1707,7 @@ def lowerBuiltin : Nat → String → List Expr → M Bool
         emitHint (.limbs value cells)
         return true
     | _ => return false
+termination_by structural n => n
 
 /-- `N` message cells of a `keccak` operand (`keccak_words`): a list literal of `N` words (a
 literal `0` a known zero), or a run of `N` cells, a heap run bridged through fresh values, one
@@ -1704,6 +1730,7 @@ def keccakWords : Nat → Nat → Expr → M (List SpongeCell)
         let t ← freshRun N
         for (d, k) in t.zipIdx do emitAtom (.load d ptr (lo + k))
         return t.map .cell
+termination_by structural n => n
 
 /-- `cellRun`, or `none` for an expression that names no run (`try_cell_run`). -/
 def tryCellRun : Nat → Expr → M (Option CellRun)
@@ -1712,6 +1739,7 @@ def tryCellRun : Nat → Expr → M (Option CellRun)
     match e with
     | .var _ | .slice .. => return some (← cellRun n e)
     | _ => return none
+termination_by structural n => n
 
 /-- Where a `keccak` writes (`keccak_out`): a stack run of one or two cells, in place, or of at
 least thirteen, its first thirteen; else fresh values for a heap run of one, two or thirteen cells,
@@ -1728,6 +1756,7 @@ def keccakOut : Nat → Expr → M KeccakOut
         if len == stateCells || len == 1 || len == 2 then return ⟨← freshRun len, some (ptr, lo)⟩
     fail s!"a keccak destination is a {stateCells}-cell run (the state), a 2-cell run (the \
       digest) or a 1-cell run (its first cell)"
+termination_by structural n => n
 
 /-- `pad_tail=1` (`pad_tail_in_place`): set the cells of the `tail` slice from `len` on to the
 padding (its first byte, then zeros), so the message is read in place instead of copied into a
@@ -1754,6 +1783,7 @@ def padTailInPlace : Nat → List (String × Expr) → List SpongeCell → Nat �
       fail "keccak pad_tail=1: a or b reads a cell past len, which the padding sets"
     for (o, k) in set.zipIdx do
       emitAtom (.const o (if k = 0 then keccakPadValue else 0))
+termination_by structural n => n
 
 /-- `keccak(a, b, out, tail=, len=, cap=, pad_tail=)` (`lower_keccak`): the Keccak-256 of the first `len`
 bytes of `a ‖ b ‖ tail`, one `KECCAK`; with `cap=`, the duplex step in overwrite mode, the eight
@@ -1797,6 +1827,7 @@ def lowerKeccak : Nat → List Expr → M Unit
     let out ← keccakOut n (args.getD 2 default)
     emitKeccakMessage cells (some len) none out.state padded
     keccakFinish out
+termination_by structural n => n
 
 /-- `keccak_cells(cells, out, state=, len=, final=)` (`lower_keccak_cells`): the Keccak-256 of the
 first `len` bytes the cells hold, 136 bytes a `KECCAK`, continuing the 13-cell `state` if given;
@@ -1811,6 +1842,7 @@ def lowerKeccakCells : Nat → List Expr → M Unit
             | fail "a list comprehension's bounds must be compile-time integers"
           let some h ← tryConstInt hi
             | fail "a list comprehension's bounds must be compile-time integers"
+          if h - l > 2 ^ 20 then fail "a list comprehension expands to at most 2^20 words"
           pure (Expr.list ((List.range' l (h - l)).map fun i => body.subst var (.lit i)))
       | e => pure e
     let cells : List SpongeCell ← match list with
@@ -1852,6 +1884,7 @@ def lowerKeccakCells : Nat → List Expr → M Unit
     let out ← keccakOut n (args.getD 1 default)
     emitKeccakMessage cells finalLen state out.state false
     keccakFinish out
+termination_by structural n => n
 
 /-- `hint_witness(dest, "stream")` (`lower_hint_witness`). -/
 def lowerHintWitness : Nat → Expr → String → M Unit
@@ -1860,6 +1893,7 @@ def lowerHintWitness : Nat → Expr → String → M Unit
     match ← cellRun n dest with
     | .stack cells => emitHint (.witness name (.stack cells))
     | .heap ptr lo len => emitHint (.witness name (.heap ptr lo len))
+termination_by structural n => n
 
 /-- A statement (`stmt`). -/
 def stmtKind : Nat → Nat → StmtKind → M Unit
@@ -1924,6 +1958,7 @@ def stmtKind : Nat → Nat → StmtKind → M Unit
         let some l ← tryConstIndex lo | fail "unroll bounds must be compile-time integers"
         let some h ← tryConstIndex hi | fail "unroll bounds must be compile-time integers"
         if h < l then fail s!"unroll(a, b) needs a <= b, got ({l}, {h})"
+        if h - l > 2 ^ 20 then fail s!"unroll expands to at most 2^20 copies, got {h - l}"
         -- Back-to-back dispatches chain: each arm of one enters the next (`unroll`).
         let iters := (List.range' l (h - l)).map fun j => (j, Source.Stmt.substList var (.lit j) body)
         let flat := iters.flatMap fun (j, ss) => ((List.range ss.length).zip ss).map fun (i, s) => (j, i, s)
@@ -1944,12 +1979,14 @@ def stmtKind : Nat → Nat → StmtKind → M Unit
               withSeg (.s i) (stmtKind n s.line s.kind)
           blocks := blocks.push blk
         appendBlocks (blocks.toList.map fun ((), pd, b) => (pd, b))
+termination_by structural n => n
 
 /-- A block, statement `i` at position `Seg.s i`. -/
 def stmts : Nat → List Source.Stmt → M Unit
   | 0, _ => fail "expansion fuel exhausted"
   | n + 1, ss =>
       ((List.range ss.length).zip ss).forM fun (i, s) => withSeg (.s i) (stmtKind n s.line s.kind)
+termination_by structural n => n
 end
 
 /-! ## Functions and the program -/

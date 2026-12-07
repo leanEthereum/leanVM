@@ -10,7 +10,10 @@ module
 public import LeanVM.Guest.B1.Sig.SphincsDigestT
 public import LeanVM.Guest.B1.Sig.InterfaceP
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«verify_sig_lean_sphincs»
+import LeanVM.Guest.Data.ValNames.verify_sig_lean_sphincs
+public import LeanVM.Guest.B1.Sig.KeccakMsg
+import LeanVM.Guest.B1.Sig.WotsSound
+import LeanVM.Parameters.Generator
 
 /-!
 # `sp_from_bytes`, sound

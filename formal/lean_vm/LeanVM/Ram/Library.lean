@@ -1,7 +1,9 @@
 module
 
-public import LeanVM.Ram.Compiler
-public import LeanVM.Ram.Lang.InitLib
+import LeanVM.Ram.Compiler
+public import LeanVM.Ram.Rules.Words
+public import LeanVM.Ram.Rules.Nat
+import LeanVM.Ram.Lang.InitLib
 
 /-!
 # The RAM compiler's library

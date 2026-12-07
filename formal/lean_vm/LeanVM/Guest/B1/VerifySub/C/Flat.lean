@@ -6,11 +6,12 @@
 
 module
 
-public import LeanVM.Guest.B1.VerifySub.Body
-public import LeanVM.Guest.B1.Tables.FlatLift
 import LeanVM.Guest.KernelLit
 import LeanVM.Guest.StmtsAppend
 public import LeanVM.Guest.Data.NameStrings
+public import LeanVM.Guest.B1.Fwd.FlatIte
+public import LeanVM.Guest.B1.Tables.FlatAt
+public import LeanVM.Guest.B1.VerifySub.Template
 
 /-!
 # `verify_sub`, flat

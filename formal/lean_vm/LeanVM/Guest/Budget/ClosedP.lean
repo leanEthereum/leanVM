@@ -8,18 +8,15 @@
 
 module
 
-public import LeanVM.Guest.Budget.ClosedDefs
-public import LeanVM.Guest.Budget.DeployedBudget
-public import LeanVM.Guest.Count.VsWordsOs
-public import LeanVM.Guest.B1.Main.VerifySubGoals
-public import LeanVM.Guest.B2C.RunsConsec
-public import LeanVM.Guest.B1.Whir.CRecHos
-public import LeanVM.Guest.B1.Place.ArmPops
-public import LeanVM.Guest.B1.Place.OsFinal
-public import LeanVM.Guest.B1.Main.L5RPops
-public import LeanVM.Guest.B1.Main.MainPopsSR
-public import LeanVM.Guest.B1.Main.MainGoalsClR
 public import LeanVM.Guest.B1.Main.MainGoalsHClTBP
+public import LeanVM.Guest.Count.Words
+public import LeanVM.Facts.Guest
+import LeanVM.Guest.Count.Instances
+import LeanVM.Guest.Budget.BoundedR
+import LeanVM.Guest.Budget.ClosedDefs
+import LeanVM.Guest.B1.VerifySub.CSig
+import LeanVM.Guest.B1.Bits.QueryWindowsAt
+import LeanVM.Guest.Start
 
 /-!
 # `main` within the deployed budget, with its pops
@@ -45,13 +42,8 @@ open LeanVM.Guest.Budget (deployedVsT)
 theorem completeAtDTBR_lin_mono {fs : FnId → ℕ} {cert : FnId → V → ℕ} {κ : ℕ} {f : FnId}
     {Lin Lin' : Layout} {args : List E} {Out : List E → Layout → Prop} {T : Reader → Tree → Prop} {B : ℕ}
     (hm : ∀ rd, MemL rd Lin' → MemL rd Lin) (hr : ∀ i, RegionL Lin i → RegionL Lin' i)
-    (h : CompleteAtDTBR fs cert κ f Lin args Out T B) : CompleteAtDTBR fs cert κ f Lin' args Out T B := by
-  intro fp
-  obtain ⟨n, Lown, rets, Lout, hn, ho, hw, hd, hR⟩ := h fp
-  refine ⟨n, Lown, rets, Lout, hn, ho, hw, hd, fun rd hl hM => ?_⟩
-  obtain ⟨t, ⟨hn', hv, hb, hp, ht, hlo, hdd⟩, hT⟩ := hR rd hl (by
-    rw [memL_append] at hM ⊢; exact ⟨hM.1, hm rd hM.2⟩)
-  exact ⟨t, ⟨hn', hv, hb, hp, ht, loadsIn_mono t _ hr hlo, hdd⟩, hT⟩
+    (h : CompleteAtDTBR fs cert κ f Lin args Out T B) : CompleteAtDTBR fs cert κ f Lin' args Out T B :=
+  h.linMono hm hr
 
 end
 end LeanVM.Guest.B1.Main

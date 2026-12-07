@@ -69,3 +69,16 @@ def load():
     os.replace(tmp, CACHE)
     return out
 
+
+
+def frame_runs(body):
+    """A `frameAddr` atom in the body, nested statements included: a function whose frame walk the core route checks
+    itself, with the frame run cells the walk's states hold at its returns or its tail call (`frameCoreK`)."""
+    for s in body:
+        if s[0] == 'a' and s[1][0] == 'frameAddr':
+            return True
+        if s[0] == 'ite' and (frame_runs(s[2]) or frame_runs(s[3])):
+            return True
+        if s[0] == 'match' and any(frame_runs(a) for a in s[2]):
+            return True
+    return False

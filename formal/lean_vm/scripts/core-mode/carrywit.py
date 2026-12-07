@@ -333,7 +333,8 @@ def carry_hints(F, carried, up, own, kc):
 
 def exp_hints(L):
     """The exponent bounds' sub-spines, by function index, the events of its spine (`Memory.spineE`) its call sites'
-    constants are (`constExpS`); a site whose argument no constant of the spine pins is left to `armExpB`."""
+    constants are (`constExpS`), or its range check and that check's constant (`rcExpS`); a site whose argument neither
+    pins is left to `armExpB`."""
     F = carry.functions()
     names = dict(coredata.name_strings(os.path.join(resgen.ROOT, 'Data'))[0])
     keys = coredata.keys(os.path.join(resgen.ROOT, 'Data'))
@@ -342,6 +343,18 @@ def exp_hints(L):
     by = {}
     for g, p, lo, hi in L:
         by.setdefault(names.get(g, g), []).append((p, lo, hi))
+    powc = lambda w: pows.get(w[0]) if w is not None and w[1] == 0 else None
+
+    def rc(sp, v, lo, hi):
+        if lo != 0:
+            return []
+        for i, e in enumerate(sp):
+            if e[0] == 'a' and e[1][0] == 'rangeCheck' and e[1][1] == v:
+                for j, c in enumerate(sp):
+                    if c[0] == 'a' and c[1][0] == 'const' and c[1][1] == e[1][5] and powc(c[1][2]) is not None and \
+                            powc(c[1][2]) < hi and powc(c[1][2]) < 2 ** 33:
+                        return [i, j]
+        return []
     out = {}
     C = carry.Check(F, {}, lambda g, i: False)
     for j, k in enumerate(keys):
@@ -351,7 +364,9 @@ def exp_hints(L):
         for g, args, _ in C.sites(f):
             for p, lo, hi in by.get(g, ()):
                 if p < len(args):
-                    sub.update(next(([i] for i, e in enumerate(sp) if e[0] == 'a' and e[1][0] == 'const' and
-                                     e[1][1] == args[p] and pow1(e[1][2]) is not None and lo <= pow1(e[1][2]) < hi), []))
+                    pin = next(([i] for i, e in enumerate(sp) if e[0] == 'a' and e[1][0] == 'const' and
+                                e[1][1] == args[p] and pow1(e[1][2]) is not None and lo <= pow1(e[1][2]) < hi), [])
+                    # or its range check and the check's constant (`rcExpS`)
+                    sub.update(pin or rc(sp, args[p], lo, hi))
         out[j] = sub
     return out, by

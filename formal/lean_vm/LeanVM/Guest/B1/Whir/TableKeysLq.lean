@@ -8,7 +8,6 @@ module
 
 public import LeanVM.Guest.B1.Common.Spec
 public import LeanVM.Guest.B1.Whir.HelperTables
-public import LeanVM.Guest.B1.Whir.HelperT
 
 namespace LeanVM.Guest.B1.Whir
 
@@ -19,7 +18,6 @@ def lqKey (x : ℕ × ℕ × ℕ × ℕ × ℕ × ℕ × ℕ × ℕ × ℕ × �
   [x.1, x.2.1, x.2.2.1, x.2.2.2.1, x.2.2.2.2.1, x.2.2.2.2.2.1, x.2.2.2.2.2.2.1, x.2.2.2.2.2.2.2.1,
     x.2.2.2.2.2.2.2.2.1, x.2.2.2.2.2.2.2.2.2]
 
-set_option maxRecDepth 100000 in
 /-- Every entry of `lqTable` is the specialization of its numbers. -/
 theorem lq_names : ∀ e ∈ lqTable, lqKey e.2 ∈ levelQueriesS.map (·.1) ∧
     e.1 = specId levelQueriesS (lqKey e.2) := by

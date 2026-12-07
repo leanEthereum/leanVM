@@ -2,8 +2,11 @@
 //! Multilinear helpers: one-variable interpolation and folding, the equality polynomial and its tables, the evaluation
 //! of a committed table's multilinear extension. A table is indexed little-endian: variable `k` is bit `k` of the index.
 //! Committed data is `K`-valued ([`F64`]) and randomness `E`-valued ([`F128`]).
+//!
+//! The sumcheck of a product of two tables binds their rows with the fold.
 
 use crate::field::{F64, F128, F128Unreduced};
+use crate::transcript::ProverState;
 
 /// Multilinear interpolation in one variable: `lo + t·(lo+hi)`, the characteristic-2 form of `(1−t)·lo + t·hi`.
 #[inline]
@@ -17,6 +20,34 @@ pub fn fold(table: &[F128], width: usize, challenge: F128) -> Vec<F128> {
         .chunks_exact(2 * width)
         .flat_map(|pair| (0..width).map(move |j| interp(pair[j], pair[width + j], challenge)))
         .collect()
+}
+
+/// The sumcheck of `scale * sum of a * b` over the row index, rows of `width`, its lowest variable first, down to one
+/// row of each: returns those rows and the point. A round sends its constant and `X^2` coefficients; the running claim
+/// fixes the linear one.
+pub fn product_sumcheck(
+    ps: &mut ProverState,
+    mut a: Vec<F128>,
+    mut b: Vec<F128>,
+    width: usize,
+    scale: F128,
+) -> (Vec<F128>, Vec<F128>, Vec<F128>) {
+    let mut point = Vec::new();
+    while a.len() > width {
+        let (mut zero, mut infinity) = (F128::ZERO, F128::ZERO);
+        for (a, b) in a.chunks_exact(2 * width).zip(b.chunks_exact(2 * width)) {
+            for j in 0..width {
+                zero += a[j] * b[j];
+                infinity += (a[j] + a[width + j]) * (b[j] + b[width + j]);
+            }
+        }
+        ps.add_round_poly(&[scale * zero, F128::ZERO, scale * infinity], false);
+        let challenge = ps.sample();
+        point.push(challenge);
+        a = fold(&a, width, challenge);
+        b = fold(&b, width, challenge);
+    }
+    (a, b, point)
 }
 
 /// `eq(r, x) = ∏_i (1 + r_i + x_i)`: for Boolean `r` the indicator of `x = r`, for any `r` the multilinear
@@ -134,7 +165,7 @@ fn dot(w: &[F128], k: &[F64]) -> F128 {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::test_rng::Rng;
+    use rand::{Rng, SeedableRng, rngs::StdRng};
 
     /// The evaluation by folding one variable at a time, lowest first.
     fn folded(table: &[F64], point: &[F128]) -> F128 {
@@ -161,9 +192,9 @@ mod tests {
     /// The tensor form against the level-by-level one, on both sides of the parallel threshold.
     #[test]
     fn parallel_eq_table_matches_serial() {
-        let mut rng = Rng::new(21);
+        let mut rng = StdRng::seed_from_u64(21);
         for n in [0, 1, 6, EQ_PAR_VARS - 1, EQ_PAR_VARS, EQ_PAR_VARS + 1] {
-            let point = rng.ext_vec(n);
+            let point: Vec<F128> = (0..n).map(|_| rng.random()).collect();
             assert_eq!(eq_table(&point), eq_table_serial(&point), "n = {n}");
         }
     }

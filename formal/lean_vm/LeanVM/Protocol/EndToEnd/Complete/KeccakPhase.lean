@@ -91,7 +91,7 @@ theorem follows_retOK {α β : Type} {R : Commits → α → β → Prop} {Q : �
   | commit W k ih =>
     intro P cs h hq
     cases P with
-    | commit ht w k' =>
+    | commit ht w r k' =>
       simp only [Follows] at h ⊢
       exact ⟨h.1, ih _ _ h.2 fun l a hl ↦ hq (Ev.commit ht w W :: l) a
         (by simpa [VerifierProgram.after] using hl)⟩
@@ -101,8 +101,8 @@ theorem follows_retOK {α β : Type} {R : Commits → α → β → Prop} {Q : �
     cases P with
     | query i ps k' =>
       simp only [Follows] at h ⊢
-      obtain ⟨rows, h1, h2⟩ := h
-      exact ⟨rows, h1, ih rows _ _ h2 fun l a hl ↦ hq (Ev.query rows :: l) a
+      obtain ⟨rows, h1, hr, h2⟩ := h
+      exact ⟨rows, h1, hr, ih rows _ _ h2 fun l a hl ↦ hq (Ev.query rows :: l) a
         (by simpa [VerifierProgram.after] using hl)⟩
     | _ => simp only [Follows] at h
 
@@ -110,14 +110,14 @@ open LeanVM.Protocol.EndToEnd.Sound (RetOK RetOK.ret RetOK.bind_true) in
 /-- The bus phase claims the framework's columns only. -/
 theorem retOK_busColumns (layout : Verifier.Layout) :
     RetOK (fun bus : BusResult ↦ ∀ c ∈ bus.claims, c.column < 6)
-      (verifyBusBalance computedBytecodeValue layout) := by
+      (verifyBusBalance layout) := by
   rw [verifyBusBalance_eq]
   refine RetOK.bind_true fun _ ↦ RetOK.bind_true fun _ ↦ RetOK.bind_true fun _ ↦
     RetOK.bind_true fun _ ↦ RetOK.bind_true fun _ ↦ RetOK.bind_true fun _ ↦
       RetOK.bind_true fun memory ↦ RetOK.bind_true fun _ ↦ RetOK.bind_true fun _ ↦
         RetOK.bind_true fun r ↦ ?_
   obtain ⟨share, bp, value⟩ := r
-  refine RetOK.bind_true fun _ ↦ RetOK.ret ?_
+  refine RetOK.ret ?_
   intro c hc
   simp only [busOut, List.mem_append, List.mem_cons, List.not_mem_nil, or_false] at hc
   rcases hc with hc | rfl | rfl

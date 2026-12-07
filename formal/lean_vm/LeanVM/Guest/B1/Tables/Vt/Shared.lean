@@ -7,14 +7,19 @@
 
 module
 
-public import LeanVM.Guest.B1.Tables.Vt.Pads
 public import LeanVM.Guest.B1.Tables.Vt.SharedT
 public import LeanVM.Guest.B1.Tables.Squares
-public import LeanVM.Guest.B1.Eq.PlusOne
-public import LeanVM.Guest.B1.Selectors.SharedTables
+import LeanVM.Guest.B1.Eq.PlusOne
+import LeanVM.Guest.B1.Selectors.SharedTables
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«verify_tables»
+import LeanVM.Guest.Data.ValNames.verify_tables
 public import LeanVM.Guest.Data.NameStrings
+public import LeanVM.Guest.B1.Eq.MeaningP
+public import LeanVM.Guest.B1.Selectors.InterfaceP
+public import LeanVM.Guest.B1.Tables.Base
+import LeanVM.Guest.B1.Tables.Vt.Sort
+import Mathlib.Data.List.GetD
+import Mathlib.Logic.Equiv.PartialEquiv
 
 /-!
 # The selector tables

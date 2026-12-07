@@ -7,13 +7,15 @@
 
 module
 
-public import LeanVM.Guest.B1.Tables.Vt.AsmRun
-public import LeanVM.Guest.B1.Tables.Vt.Pi
+import LeanVM.Guest.B1.Tables.Vt.AsmRun
+import LeanVM.Guest.B1.Tables.Vt.Pi
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«verify_tables»
-public import LeanVM.Guest.B1.Tables.Vt.SelsAll
+import LeanVM.Guest.Data.ValNames.verify_tables
+import LeanVM.Guest.B1.Tables.Vt.SelsAll
 public import LeanVM.Guest.B1.Tables.Vt.SpecLayout
 public import LeanVM.Guest.B1.Tables.Vt.SpecPhase
+public import LeanVM.Guest.B1.Tables.Vt.EvalsT
+public import LeanVM.Guest.B1.Tables.Vt.SpecBus
 
 /-!
 # The column claims
@@ -255,7 +257,7 @@ theorem vt_asm_claims {σ : Val} (h : VtH Lm.read σ) {bc : List K} (hbc : bc.le
     intro k hk
     simp only [List.length_map, hTl] at hk
     simp only [vtTabClaims, List.getElem_map, List.getElem_range]
-    exact (vt_eval h hk).1
+    exact (vt_eval h.toF hk).1
   · -- the public input's values past the pool's 157
     rw [hNP, List.drop_left' (by simp [hTl])]
     intro k hk

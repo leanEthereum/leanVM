@@ -8,13 +8,15 @@
 module
 
 public import LeanVM.Guest.B1.Eq.RsWords
-public import LeanVM.Guest.B1.Tables.FlatAtT
-public import LeanVM.Guest.B1.Fwd.PureIn
+import LeanVM.Guest.B1.Tables.FlatAtT
+import LeanVM.Guest.B1.Fwd.PureIn
 public import LeanVM.Guest.Data.NameStrings
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«rs_eq_run»
+import LeanVM.Guest.Data.ValNames.rs_eq_run
 import LeanVM.Guest.StmtsAppend
-import LeanVM.Guest.KernelRfl
+import LeanVM.KernelRfl
+public import LeanVM.Guest.Memory.LoopPre
+public import LeanVM.Guest.Memory.Size
 
 /-!
 # `rs_eq_run`, placed
@@ -31,7 +33,7 @@ callees' words are within the bounds `RsBound` names (on at most `34` coordinate
 namespace LeanVM.Guest.B1
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
-open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
+open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Verifier
 open LeanVM.Guest.B1.Main (Layout MemL RegionL)
 
 @[expose] public section

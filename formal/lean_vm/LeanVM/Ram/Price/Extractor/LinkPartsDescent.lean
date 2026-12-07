@@ -1,7 +1,8 @@
 module
 
-public import LeanVM.Ram.Price.Extractor.LinkDescentTrace
+import LeanVM.Ram.Price.Extractor.LinkLift
 public import LeanVM.Ram.Price.Extractor.LinkParts
+public import LeanVM.Ram.Price.Extractor.Descent
 
 /-!
 # The descent's fields of `LinkParts`
@@ -10,7 +11,7 @@ public import LeanVM.Ram.Price.Extractor.LinkParts
 trace of the shape's levels (`TraceShaped`) is `Shaped` with rows of at most `2^ℓ_i` entries,
 which the words' shape (`WordsShaped`) gives.
 
-* `linkParts_desc`: `descTraceFC.price … ≤ 1740000·μ·2^μ`;
+* `linkParts_desc`: `descTraceFLC.price … ≤ 1740000·μ·2^μ`, the first `kn` rounds known;
 * `linkParts_stack`: `stackAC.price μ v ≤ 2500·μ·2^μ`;
 * `linkParts_tables`: `hatTableC.price + derivConstsC.price ≤ 260325629`.
 -/
@@ -28,15 +29,15 @@ theorem shaped_of_traceShaped {μ ρ : ℕ} : ∀ (tr : WhirTrace) (i : ℕ), Tr
   | .mid _ _ rest, i, ⟨h1, h2, h3, h4⟩ =>
     ⟨h1, h2, h3, le_rfl, shaped_of_traceShaped rest (i + 1) h4⟩
 
-theorem linkParts_desc (μ ρ : ℕ) (words : List AV) (tr : WhirTrace) (h : Whir.Admissible μ ρ)
-    (ht : TraceShaped μ ρ tr 0) (hw : WordsShaped μ ρ words) :
-    LeanVM.Ram.Extractor.descTraceFC.price
+theorem linkParts_desc (μ ρ : ℕ) (words : List AV) (kn : ℕ) (tr : WhirTrace) (hkn : kn < 2 ^ 64)
+    (h : Whir.Admissible μ ρ) (ht : TraceShaped μ ρ tr 0) (hw : WordsShaped μ ρ words) :
+    LeanVM.Ram.Extractor.descTraceFLC.price
         (LeanVM.Protocol.Whir.Fast.erasureDecWith LeanVM.Prover.hatTable
           LeanVM.Protocol.Whir.Fast.derivConsts)
-        (fun n d m a a₁ ↦ LeanVM.Ram.Extractor.finishFC.lam0.price LeanVM.Prover.hatTable
+        (fun n d m a a₁ ↦ LeanVM.Ram.Extractor.finishFLC.lam0.price LeanVM.Prover.hatTable
           LeanVM.Protocol.Whir.Fast.derivConsts n d m a a₁ + Price.capture 2)
-        LeanVM.Prover.hatTable μ ρ words tr 0 ≤ 1740000 * μ * 2 ^ μ + 0 :=
-  descTraceF_total h _ words tr (shaped_of_traceShaped tr 0 ht) hw
+        LeanVM.Prover.hatTable μ ρ words kn tr 0 ≤ 1740000 * μ * 2 ^ μ + 0 :=
+  (descTraceFL_total h _ words tr hkn (shaped_of_traceShaped tr 0 ht) hw).trans (by omega)
 
 theorem linkParts_stack (μ ρ : ℕ) (v : AV) (h : Whir.Admissible μ ρ) :
     LeanVM.Ram.Extractor.stackAC.price μ v ≤ 2500 * μ * 2 ^ μ + 0 := by

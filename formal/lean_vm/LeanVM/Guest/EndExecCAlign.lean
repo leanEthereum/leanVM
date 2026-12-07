@@ -7,18 +7,46 @@
 module
 
 public import LeanVM.Guest.EndExecC
-public import LeanVM.Guest.EndExecCDeref
-public import LeanVM.Guest.EndExecJumpCells
-public import LeanVM.Guest.Bridge.ProgAl
-public import LeanVM.Guest.Bridge.PairChk.All
-public import LeanVM.Guest.Mode.HintsData
-public import LeanVM.Guest.Bridge.JumpCellsPack
+import LeanVM.Guest.EndExecJumpCells
+import LeanVM.Guest.Bridge.ProgAl
+import LeanVM.Guest.Bridge.PairChk.All
+import LeanVM.Guest.Mode.HintsData
+import LeanVM.Guest.Bridge.JumpCellsPack
+public import LeanVM.Guest.Bridge.PairLink
+import LeanVM.Guest.B2C.FrameAll
+import LeanVM.Guest.B2C.FnIdx
+import LeanVM.Guest.Bytecode
+import Clean.Circuit.Expression
 
 /-!
 # The computed hints on the deployed alignment
 
 `hintsAl_alignA`: each function's alignment reads its advice `adviceOf j`, entry `j` of `Data.adviceFns` from its entry over its code's length (`Bridge.PairJ`), whose hints at its pcs are the advice's (`Mode.hintsAt_fns`). `pairOk_alignA`: every function's computed hints pass the data check (`Bridge.PairChk.pairJ_all`). `hintComputed_alignA`: so `ExecGaps.hintComputed` holds on the deployed guest for every `Y`, given the reference holding the hint-only cells' values (`ExtraRef`). `DerefPow` follows from the reference step (`derefPow_all`).
 -/
+
+/-!
+## A `DEREF`'s address on the reference
+
+The reference step at a `DEREF` with offset `o` reads the word at `p · g^o`, `p` its pointer cell's
+first limb, so `p · g^o = g^i` for some `i < 2^κ ≤ 2^28` (`refOk_of_pow`'s `DEREF` case): that is
+`DerefPow`, for every hint track invariant (`derefPow_all`).
+-/
+
+namespace LeanVM.Guest.EndExec
+
+open LeanVM.Guest
+open LeanVM.Prover.Exec
+
+public section
+
+/-- **A `DEREF`'s pointer times `g^o` is a power below `maxCells`** at every state of the tracks. -/
+theorem derefPow_all (Y : Ref → St → Prop) : DerefPow Y :=
+  fun r hr _ hC _ _ _ _ _ hon hop ↦
+    refOk_of_pow (logMemorySize_le_28 (e := r.exec) hr.size) hC hon.2.1 hon.2.2 hop trivial
+
+end
+
+end LeanVM.Guest.EndExec
 
 namespace LeanVM.Guest.EndExec
 

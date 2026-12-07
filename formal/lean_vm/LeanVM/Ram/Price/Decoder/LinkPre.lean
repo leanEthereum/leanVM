@@ -1,6 +1,11 @@
 module
 
 public import LeanVM.Ram.Price.Decoder.LinkLanes
+public import LeanVM.Guest.DecoderTables.Bounds
+public import LeanVM.Ram.Decoder.CompiledReplay
+import LeanVM.Ram.Price.Decoder.Pre
+import LeanVM.Ram.Price.Decoder.LinkKit
+import LeanVM.Ram.Price.Extractor.LinkKit
 
 /-!
 # The decoder compiled: the step and the precondition

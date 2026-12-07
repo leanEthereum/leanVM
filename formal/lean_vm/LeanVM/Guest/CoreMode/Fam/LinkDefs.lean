@@ -9,8 +9,10 @@ module
 
 public import LeanVM.Guest.CoreMode.Fam.Down
 public import LeanVM.Guest.B1.Digest.Chain
-public import LeanVM.Guest.Memory.StaticCut
 public import LeanVM.Guest.Memory.Family
+public import LeanVM.Guest.Memory.StaticRun
+public import LeanVM.Guest.B2C.Cells
+public import LeanVM.Guest.Memory.SizeTotal
 
 /-!
 # Linking a callee's parameters to its caller's frame

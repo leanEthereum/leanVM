@@ -10,7 +10,6 @@ module
 
 public import LeanVM.Guest.B1.Common.Basic
 public import LeanVM.Guest.Renumber
-import LeanVM.Guest.Value.KeccakLayout
 
 /-!
 # Forward evaluation
@@ -30,8 +29,7 @@ condition `Side` (a pointer in `K` with a defined word, a nonzero divisor, an as
 
 namespace LeanVM.Guest.B1.Fwd
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
-open LeanVM.Guest.Value.Keccak
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core
 
 @[expose] public section
 
@@ -809,39 +807,7 @@ theorem stepA {a : Atom} {c' : Nat} (h : chkA l.length a = some c') :
           simp only [Atom.vals, Hint.vals, Dest.vals, List.mem_singleton] at hu
           subst hu; exact (oldB_spec hc).2
         · exact absurd h (by simp)
-    | bits v st nb dd =>
-      cases dd with
-      | stack ds =>
-        simp only [chkA] at h
-        split at h
-        · rename_i hc
-          cases h
-          simp only [Bool.and_eq_true] at hc
-          obtain ⟨hv, hds⟩ := hc
-          refine ⟨by simp [newA, orc], fun u hu => ?_, ?_⟩
-          · simp only [Atom.vals, Hint.vals, Dest.vals, List.mem_cons] at hu
-            rcases hu with rfl | hu
-            · have := (oldB_spec hv).2; omega
-            · have := (runB_mem hds hu).2.2; omega
-          · intro u hu
-            obtain ⟨j, hj, rfl⟩ := List.getElem_of_mem hu
-            rw [runB_spec hds j hj, ofArgs_new]
-            simp [newA, orc, hj]
-        · exact absurd h (by simp)
-      | heap p off len =>
-        simp only [chkA] at h
-        split at h
-        · rename_i hc
-          cases h
-          simp only [Bool.and_eq_true] at hc
-          refine ⟨by simp [newA], fun u hu => ?_, trivial⟩
-          simp only [Atom.vals, Hint.vals, Dest.vals, List.mem_cons, List.not_mem_nil,
-            or_false] at hu
-          rcases hu with rfl | rfl
-          · exact (oldB_spec hc.1).2
-          · exact (oldB_spec hc.2).2
-        · exact absurd h (by simp)
-    | bitsExp v nb dd =>
+    | bits _ _ _ dd | bitsExp _ _ dd | windowsExp _ _ _ _ dd =>
       cases dd with
       | stack ds =>
         simp only [chkA] at h
@@ -908,38 +874,6 @@ theorem stepA {a : Atom} {c' : Nat} (h : chkA l.length a = some c') :
             · exact (oldB_spec (all_old hc.1 _ (List.mem_cons_of_mem _ hu))).2
             · simp only [List.mem_cons, List.not_mem_nil, or_false] at hu
               subst hu; exact (oldB_spec hc.2).2
-        · exact absurd h (by simp)
-    | windowsExp v st wd ct dd =>
-      cases dd with
-      | stack ds =>
-        simp only [chkA] at h
-        split at h
-        · rename_i hc
-          cases h
-          simp only [Bool.and_eq_true] at hc
-          obtain ⟨hv, hds⟩ := hc
-          refine ⟨by simp [newA, orc], fun u hu => ?_, ?_⟩
-          · simp only [Atom.vals, Hint.vals, Dest.vals, List.mem_cons] at hu
-            rcases hu with rfl | hu
-            · have := (oldB_spec hv).2; omega
-            · have := (runB_mem hds hu).2.2; omega
-          · intro u hu
-            obtain ⟨j, hj, rfl⟩ := List.getElem_of_mem hu
-            rw [runB_spec hds j hj, ofArgs_new]
-            simp [newA, orc, hj]
-        · exact absurd h (by simp)
-      | heap p off len =>
-        simp only [chkA] at h
-        split at h
-        · rename_i hc
-          cases h
-          simp only [Bool.and_eq_true] at hc
-          refine ⟨by simp [newA], fun u hu => ?_, trivial⟩
-          simp only [Atom.vals, Hint.vals, Dest.vals, List.mem_cons, List.not_mem_nil,
-            or_false] at hu
-          rcases hu with rfl | rfl
-          · exact (oldB_spec hc.1).2
-          · exact (oldB_spec hc.2).2
         · exact absurd h (by simp)
     | log2Ceil b nb fl d =>
       simp only [chkA] at h

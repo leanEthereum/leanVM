@@ -8,21 +8,19 @@
 
 module
 
-public import LeanVM.Guest.B1.Da.Interface
 public import LeanVM.Guest.B1.Sig.InterfaceP
-public import LeanVM.Guest.Batch.Def
-import LeanVM.Guest.B1.Bits.Meaning
-import LeanVM.Guest.B1.Sig.Interface
 import LeanVM.Guest.Data.NameStrings
 import LeanVM.Guest.GuestConst
 -- Private: `guest_const%` inserts literals, so importers need not see the guest's source.
 import LeanVM.Guest.Data.Consts
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«main»
-import LeanVM.Guest.Data.ValNames.«main_loop2»
+import LeanVM.Guest.Data.ValNames.main
+import LeanVM.Guest.Data.ValNames.main_loop2
+public import LeanVM.Guest.CoreData
+import LeanVM.Guest.B1.Common.Find
 
 /-!
-# `main` and `aggregate_claims`: meanings (TRIAGE G #96, #97)
+# `main` and `aggregate_claims`: meanings
 
 **`aggregate_claims`**: from the batching iv (`AGG_SEED_*`), the duplex sponge
 absorbs the children's count and every child's words, checks the proof of work on the hinted
@@ -65,9 +63,9 @@ run of `main`'s body whose public input cells hold the digest `D` gives `stateme
 
 namespace LeanVM.Guest.B1.Main
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Value.Keccak
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
-open LeanVM.Guest.B1.Digest LeanVM.Node
+open LeanVM.Node
 
 @[expose] public section
 
@@ -102,7 +100,7 @@ def deferOfCells (cs : List E) : BytecodeClaim := ⟨cs.take bytecodeVars, cs.ge
 /-- A proof's claim on the bytecode of its `24` cells (`defer_out`). -/
 def fixedOfCells (cs : List E) : BytecodeClaim := ⟨cs.take bytecodeVars, cs.getD bytecodeVars 0⟩
 
-/-! ## `aggregate_claims` (TRIAGE #97) -/
+/-! ## `aggregate_claims` -/
 
 /-- **Child `c`'s words in memory**: its public input's two cells at `child_pi · g^(2c)`, its
 proof's claim at `child_fresh · g^(24c)`, its statement's deferred claim at
@@ -127,12 +125,11 @@ def VerifySubOut (bytecode : List K) (rd : Reader) (args : List E) (π : Proof) 
 
 /-- **A run of `main_loop2` at `args`, its leanXMSS segment read as its meaning**: a valuation of
 its parameters at which its body without the segment holds (`l2Pre ++ l2Post`, `Sig.loop2_split`),
-and, when the tag parameters hold the chain indices, `sig` verifies the claim at the signer
-`.n 65`. -/
-def Loop2Out (C : CallRel) (rd : Reader) (args : List E) (sig : LeanXmss.Signature) : Prop :=
+and `sig` verifies the claim at the signer `lx_table · idx^4`. -/
+def Loop2Out (C : CallRel) (rd : Reader) (args : List E) (sig : LeanXmss.SignatureFields) : Prop :=
   ∃ σ : Val, (fn% «main_loop2»).params.map σ = args ∧
     Stmt.HoldsList C rd σ (Sig.l2Pre ++ Sig.l2Post) False (fun rs => rs = []) ∧
-    (Sig.LxTagsHold (fun j => σ (.n (5 + j))) → Sig.XmssOut rd (σ (.n (val% «main_loop2» "s3#2"))) sig)
+    Sig.XmssOut rd (σ (.n (val% «main_loop2» "s3#2"))) sig
 
 /-! ## The decoders
 
@@ -140,10 +137,9 @@ def Loop2Out (C : CallRel) (rd : Reader) (args : List E) (sig : LeanXmss.Signatu
 `n_ls = .n 3`, `n_sdup = .n 4`, `n_raw_s = .n 5`, `n_children = .n 6`, `n_direct_da = .n 7`
 (each `g^count`); the region sizes `lx_slots = .n 22`, `ls_slots = .n 23`, `n_total = .n 24`;
 `fiat_shamir_iv = .n 26, .n 27`; the exponent table `.n 46`; the pointers
-`lx_table = .n 47`, `ls_table = .n 48`, `cover = .n 59`, `da_digests = .n 375`,
-`child_pi = .n 393`, `child_fresh = .n 394`, `child_carried = .n 395`, `written = .n 398`,
-`defer_stmt = .n 416`; the direct DA check's words `.n 380 … .n 382`; `da_pick = .n 405`; the
-window tables `.n 444`. -/
+`lx_table = .n 47`, `ls_table = .n 48`, `cover = .n 59`, and, by name (`val% «main»`),
+`da_digests`, `child_pi`, `child_fresh`, `child_carried`, `written`, `defer_stmt`; the direct DA
+check's words `root_0`, `root_1`, `z`; `da_pick`; the window tables `s61.e.s0#1`. -/
 
 /-- The four cells of slot `s` of a table at `p`. -/
 noncomputable def slotCells (rd : Reader) (p : E) (s : ℕ) : List E := readCells rd (p * gen ^ (4 * s)) 4
@@ -238,28 +234,28 @@ noncomputable def nDirect (σ : Val) : ℕ := gLog (σ (.n (val% «main» "meta[
 noncomputable def dvClaim (σ : Val) : DaClaim :=
   ⟨digestOfCells (σ (.n (val% «main» "root_0"))) (σ (.n (val% «main» "root_1"))), σ (.n (val% «main» "z"))⟩
 
-/-- `main_loop2`'s arguments after its counter: `n_raw_x`, `lx_slots`, `cover`, `lx_table`, then
-the `51` carried tags `lx_tags` (`.n 318 ..< .n 369`; lean_ethereum.py). -/
+/-- `main_loop2`'s arguments after its counter: `n_raw_x`, `lx_slots`, `cover`, `lx_table`. -/
 def l2Args (σ : Val) : List E :=
-  [σ (.n (val% «main» "meta[2]")), σ (.n (val% «main» "lx_slots_g")), σ (.n (val% «main» "cover")), σ (.n (val% «main» "lx_table"))] ++ (List.range 51).map fun j => σ (.n ((val% «main» "lx_tags[0]") + j))
+  [σ (.n (val% «main» "meta[2]")), σ (.n (val% «main» "lx_slots_g")), σ (.n (val% «main» "cover")), σ (.n (val% «main» "lx_table"))]
 
 /-- The raw leanXMSS signature of mark `j`: the claim of the slot holding the mark, with the
-signature `wX` of `main_loop2`'s iteration `j` (its arguments `g^j :: l2Args σ`). -/
-noncomputable def rawXmss (rd : Reader) (σ : Val) (wX : List E → LeanXmss.Signature) (j : ℕ) :
-    LeanXmssClaim × LeanXmss.Signature :=
+signature of the fields `wX` of `main_loop2`'s iteration `j` (its arguments `g^j :: l2Args σ`). -/
+noncomputable def rawXmss (rd : Reader) (σ : Val) (wX : List E → LeanXmss.SignatureFields)
+    (j : ℕ) : LeanXmssClaim × LeanXmss.Signature :=
   let s := slotOf rd σ 0 (lxSlots σ) j
-  (xmssAt rd (σ (.n (val% «main» "lx_table"))) s, wX (gen ^ j :: l2Args σ))
+  (xmssAt rd (σ (.n (val% «main» "lx_table"))) s, (wX (gen ^ j :: l2Args σ)).toSignature)
 
 /-- The raw leanSPHINCS signature of mark `n_raw_x + j`, in the leanSPHINCS region (`rawXmss`). -/
-noncomputable def rawSphincs (rd : Reader) (σ : Val) (wS : E → Sphincs.Signature) (j : ℕ) :
+noncomputable def rawSphincs (rd : Reader) (σ : Val) (wS : E → Sphincs.SignatureFields) (j : ℕ) :
     LeanSphincsClaim × Sphincs.Signature :=
   let s := slotOf rd σ (lxSlots σ) (lsSlots σ) (nRawX σ + j)
-  (sphincsAt rd (σ (.n (val% «main» "lean_sphincs_table"))) s, wS (σ (.n (val% «main» "lean_sphincs_table")) * gen ^ (4 * s)))
+  (sphincsAt rd (σ (.n (val% «main» "lean_sphincs_table"))) s,
+    (wS (σ (.n (val% «main» "lean_sphincs_table")) * gen ^ (4 * s))).toSignature)
 
 /-- **The witness**: the children, the raw signatures by their marks (`rawXmss`, `rawSphincs`),
 the matrix `da_verify` checks with the claim it returns, the batching's hints. -/
-noncomputable def decWit (σ : Val) (rd : Reader) (wX : List E → LeanXmss.Signature)
-    (wS : E → Sphincs.Signature) (wD : List E → List E → LeanVM.Da.MatrixWitness)
+noncomputable def decWit (σ : Val) (rd : Reader) (wX : List E → LeanXmss.SignatureFields)
+    (wS : E → Sphincs.SignatureFields) (wD : List E → List E → LeanVM.Da.MatrixWitness)
     (wV : List E → Proof) (wA : List E → BatchingHints) : NodeWitness :=
   ⟨(List.range (nKids σ)).map (decKid rd σ wV),
     (List.range (nRawX σ)).map (rawXmss rd σ wX),
@@ -267,7 +263,7 @@ noncomputable def decWit (σ : Val) (rd : Reader) (wX : List E → LeanXmss.Sign
     if nDirect σ = 1 then
       some (dvClaim σ, wD [σ (.n (val% «main» "byte_bits"))] [σ (.n (val% «main» "root_0")), σ (.n (val% «main» "root_1")), σ (.n (val% «main» "z"))])
     else none,
-    wA [σ (.n (val% «main» "meta[6]")), σ (.n (val% «main» "child_pi")), σ (.n (val% «main» "child_fresh")), σ (.n (val% «main» "child_carried")), σ (.n (val% «main» "defer_stmt")), σ (.n (val% «main» "s63.e.s0#1"))]⟩
+    wA [σ (.n (val% «main» "meta[6]")), σ (.n (val% «main» "child_pi")), σ (.n (val% «main» "child_fresh")), σ (.n (val% «main» "child_carried")), σ (.n (val% «main» "defer_stmt")), σ (.n (val% «main» "s61.e.s0#1"))]⟩
 
 /-! ## The functions, found -/
 

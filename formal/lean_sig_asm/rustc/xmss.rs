@@ -1,11 +1,14 @@
-//! `xmss_verify(ctx)`: the deployed `lean_xmss::verify` on the 309 input words from byte 1024 of `ctx`, laid
-//! out as `Native/Xmss/Layout.lean` says; returns 1 when the signature verifies, else 0.
+//! `xmss_verify(ctx)`: the deployed `lean_xmss::verify` on the input words from byte 1024 of the context at `ctx`, each
+//! word's bytes little-endian: the public key (words 0 to 3), the message (words 4 to 7), the leaf index (the low 32
+//! bits of word 8), then the signature's other bytes; returns 1 when the signature verifies, else 0.
 
 use lean_xmss::{LeanXmssPublicKey, LeanXmssSignature, MESSAGE_LEN, PUB_KEY_SIZE, SIG_SIZE, verify};
 
 /// The input's first word in the context.
 const INPUT: usize = 1024 / 8;
 
+/// Verifies a leanXMSS signature read from the input words of the context at `ctx`: returns 1 when it verifies, else 0.
+///
 /// # Safety
 /// `ctx` is non-null and 8-byte aligned. Pointer arithmetic from `ctx` through
 /// `ctx.add(128 + 309)` stays within one allocation, allowing its one-past end,
@@ -18,7 +21,8 @@ const INPUT: usize = 1024 / 8;
 /// inputs from the caller's allocations or statics always satisfy this.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn xmss_verify(ctx: *const u64) -> u64 {
-    // SAFETY: the caller's contract.
+    // SAFETY: the caller supplies 309 initialized, readable words from byte 1024 after `ctx`, 8-byte aligned, unchanged
+    // during the call, in one allocation that `ctx.add(INPUT + 309)` does not leave.
     let words = unsafe { core::slice::from_raw_parts(ctx.add(INPUT), 309) };
     let mut pk = [0; PUB_KEY_SIZE];
     let mut message = [0; MESSAGE_LEN];

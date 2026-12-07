@@ -7,8 +7,12 @@
 
 module
 
-public import LeanVM.Guest.CoreMode.HeapLocCall
-public import LeanVM.Guest.CoreMode.HeapLocFact
+import LeanVM.Guest.CoreMode.HeapLocCall
+import LeanVM.Guest.CoreMode.HeapLocFact
+public import LeanVM.Guest.CoreMode.HeapLocSig
+public import LeanVM.Guest.CoreMode.HeapLocStep
+import LeanVM.Guest.CoreMode.HeapLocSpec
+import LeanVM.Parameters.Field
 
 /-!
 # Witnesses
@@ -57,9 +61,6 @@ def ExObl (T : Tabs) (S : Sem) (q : ℕ) : Ex → Prop
   | _ => True
 
 variable {g : G} {S : Sem} {q : ℕ}
-
-theorem exObl_srcEx (r lv : ℕ) (l : List (ℕ × ℕ × Bool)) : ExObl g.T S q (srcEx r lv l) := by
-  unfold srcEx; split <;> trivial
 
 theorem exObl_cellsEx {l : List CCell} {nx : Ex} (h : ExObl g.T S q (cellsEx l nx)) :
     (∀ cc ∈ l, S.W q (cc.addrW (vw S.σ))) ∧ ExObl g.T S q nx := by
@@ -258,7 +259,7 @@ theorem witAt_w (h0 : B0 g.T) (hp : prodsOk g.T = true) (hG : GoodAt g.T S q) {f
       · rename_i cc cs hu
         obtain ⟨hcv, hl⟩ := kif_some hl
         cases hl
-        obtain ⟨c', hc', heq⟩ := unU_ok hpo.1 hu (hpo.2 r (resAt_mem hr))
+        obtain ⟨c', hc', heq⟩ := unU_ok (pathY_ok hpo.1 (hg (by unfold GdK; omega))) hu (hpo.2 r (resAt_mem hr))
         show S.W q ((dec g.T cw).addr S.σ)
         rw [← hc, addr_eq, CCell.addrW, valW_cellV hcv, ← CCell.addrW, heq]
         exact hall c' hc'
@@ -653,7 +654,7 @@ theorem sigRun_valW (h0 : B0 g.T) (hE : GoodE g.T S q) {sl : ℕ → Option (ℕ
       (dec g.T (fld x 233 18446744073709551616)).valW (vw S.σ) = (idxC s'.hi).valW w ∧ ExObl g.T S q nx := by
   unfold sigRun at hs
   obtain ⟨hidx, hs⟩ := kif_none hs
-  simp only [Bool.and_eq_true] at hidx
+  simp only [sigIdxK_eq, Bool.and_eq_true] at hidx
   unfold dRun at hd
   simp only [natSeq_eq, Bool.and_eq_true, Bool.or_eq_true] at hd
   obtain ⟨⟨hb, hlo⟩, hhi⟩ := hd

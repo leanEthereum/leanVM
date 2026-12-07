@@ -1,6 +1,10 @@
 module
 
 public import LeanVM.Ram.Decoder.CompiledWhir
+public import LeanVM.Ram.Decoder.CompiledFlat
+import LeanVM.Ram.Compiler
+import LeanVM.Ram.Decoder.CompiledLog
+import LeanVM.Ram.Decoder.CompiledReplay
 
 /-!
 # The fast decoder compiled: the signatures, the DA matrix, the hints
@@ -15,6 +19,15 @@ namespace LeanVM.Ram.Decoder
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.DecodeR LeanVM.Guest.Located
 
 @[expose] public section
+
+-- The recursions compiled on demand here, by the parameter they decrease: the compiler would
+-- otherwise try the earlier parameters' measures first, compiling the body and its callees for each.
+ram_measure LeanVM.Guest.DecodeR.wotsStartsFrom := fun _ _ _ _ _ _ _ n ↦ n
+ram_measure LeanVM.Guest.DecodeR.wotsLogs := fun _ _ xs ↦ xs.length
+ram_measure LeanVM.Guest.DecodeR.sibsFrom := fun _ _ _ _ _ _ _ _ n ↦ n
+ram_measure LeanVM.Guest.DecodeR.fwSitesFrom := fun _ _ _ _ _ _ n ↦ n
+ram_measure dvRowR := fun _ _ _ _ _ _ _ _ n ↦ n
+ram_measure dvRowsR := fun _ _ _ _ _ _ _ n ↦ n
 
 ram_compile xmssSigRC := @xmssSigR
 

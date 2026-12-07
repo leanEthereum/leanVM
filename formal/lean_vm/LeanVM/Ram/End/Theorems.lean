@@ -2,14 +2,13 @@ module
 
 public import LeanVM.Ram.End.Extractor
 public import LeanVM.Ram.End.Decoder
-public import LeanVM.Prover.EndChild
-public import LeanVM.Protocol.EndToEnd.Complete.Rpm
-public import LeanVM.Guest.Binding
-public import LeanVM.Guest.EndExecFinal
-public import LeanVM.Guest.Batch.Transcript
-public import XmssSecurity.Rpm
-public import Sphincs.Security
-public import LeanDa.End
+import LeanVM.Protocol.EndToEnd.Complete.Rpm
+import LeanVM.Guest.Binding
+import LeanVM.Guest.EndExecFinal
+import LeanVM.Guest.Batch.Transcript
+import XmssSecurity.Rpm
+import Sphincs.Security
+import LeanDa.End
 public import Statement.Theorems
 
 /-!

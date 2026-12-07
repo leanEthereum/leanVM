@@ -1,12 +1,5 @@
 module
 
-import Statement.LeanVm
-public import CompPoly.Univariate.Basic
-public import Mathlib.Algebra.BigOperators.Group.Finset.Basic
-public import Mathlib.Algebra.CharP.Lemmas
-public import Mathlib.Algebra.CharP.Two
-public import Mathlib.Algebra.Polynomial.BigOperators
-public import Mathlib.FieldTheory.Finite.Basic
 public import Statement.RandomPermutation
 public import Statement.Prover.Witness
 
@@ -65,15 +58,15 @@ open CompPoly
 the stack's root; the layout and the WHIR rate exponent. -/
 def announceSizesAndRoot (bytecode : List K) : VerifierProgram (Layout × ℕ) := do
   let (layout, logInverseRate) ← readAnnouncedSizes bytecode
-  commitStack layout.stackLog logInverseRate
+  commitStack layout.stackLog logInverseRate layout.stackLanes
   return (layout, logInverseRate)
 
 /-- The verifier's state after its steps 1 and 2 on the proof `π`: the announced layout and rate
 exponent, and the state, whose first root is the stack's; `none` if the steps reject. The layout
-and the rate are the ones the stream announces (`announced`, which the statement's budget reads):
+and the rate are the ones the proof announces (`announced`, which the statement's budget reads):
 `LeanVM.Extraction.Fast.announced_of_afterRoot`. -/
 def afterRoot (bytecode : List K) (π : Proof) : Option ((Layout × ℕ) × VerifierProgramState) :=
-  runPure (announceSizesAndRoot bytecode) ⟨⟨default, [], none⟩, π.stream, π.openings, []⟩
+  runPure (announceSizesAndRoot bytecode) ⟨⟨default, [], none⟩, π, [], {}⟩
 
 /-! ### 2. The committed word -/
 

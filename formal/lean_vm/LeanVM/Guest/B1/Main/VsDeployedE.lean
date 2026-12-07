@@ -7,9 +7,16 @@
 
 module
 
-public import LeanVM.Guest.Budget.ClosedP
+import LeanVM.Guest.Budget.ClosedP
 public import LeanVM.Guest.B1.Whir.CRecHosPE
 public import LeanVM.Guest.Data.NameStrings
+public import LeanVM.Guest.B1.Main.VerifySubGoals
+public import LeanVM.Guest.Budget.ClosedDefs
+import LeanVM.Guest.B2C.RunsConsec
+import LeanVM.Guest.B2C.RunsFit
+import LeanVM.Guest.Budget.BoundedR
+import LeanVM.Guest.ChildShape
+import LeanVM.Guest.Start
 
 /-!
 # `verify_sub` at the deployed instance, every node exact
@@ -67,7 +74,7 @@ theorem verifySubGoalsTBR_deployedE {iv : Digest256} {s : NodeStatement} {w : No
     LeanVM.Guest.Count.vsWordsOs le_rfl hK iv w.children[c] e outE
     (vsExpLin e ++ [(outE, BytecodeClaim.toWords w.children[c].freshClaim)])
     ⟨(hok _ hmem).stackLogAtLeastMinimum, (hok _ hmem).streamWithinCap,
-      (hok _ hmem).verifies, (hok _ hmem).capsAgree⟩
+      (hok _ hmem).verifies, (hok _ hmem).openingsAgree⟩
     (fun q hq => List.mem_append_left _ hq) (List.mem_append_right _ (List.mem_singleton_self _))
   have hB : vsBoundAt LeanVM.Guest.Count.vsWordsOs vkBound (childShape bytecode w.children[c]).1
       (childShape bytecode w.children[c]).2 = childBv (vsBoundAt LeanVM.Guest.Count.vsWordsOs vkBound) w c := by

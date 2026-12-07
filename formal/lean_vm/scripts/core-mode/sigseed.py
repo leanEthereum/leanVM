@@ -28,9 +28,21 @@ def lst(xs):
     return '[%s]' % ', '.join(xs)
 
 
-def sig(entry, self_, ret, pre=(), preR=(), term=(), post=(), postR=(), postL=()):
+def prun(r, offs):
+    """A run of pointers, each with the cells at `offs` past it."""
+    return '(%s, %s)' % (r, lst(map(str, offs)))
+
+
+def sig(entry, self_, ret, pre=(), preR=(), term=(), post=(), postR=(), postL=(), preP=(), postP=(), postLP=(),
+        retV=()):
     return ', '.join([lst(map(str, entry)), 'none' if self_ is None else '(some %d)' % self_, lst(pre), lst(preR),
-                      lst(term), lst(map(str, ret)), lst(post), lst(postR), lst(postL)] + ['[]'] * 6)
+                      lst(term), lst(map(str, ret)), lst(post), lst(postR), lst(postL), lst(preP), lst(postP),
+                      lst(postLP), lst(retV), '[]', '[]'])
+
+
+def lt(a, b):
+    """A termination fact: index `a` below index `b`."""
+    return '(%s, %s)' % (a, b)
 
 
 # the proof stream, a parameter's run `[0, 8192)`

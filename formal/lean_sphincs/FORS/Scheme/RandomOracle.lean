@@ -1,5 +1,9 @@
 module
 
+public import Common.Codeword
+public import Common.LoopWalk
+public import Common.Message
+public import Common.UniformBytes
 public import Mathlib.Algebra.BigOperators.Ring.Finset
 public import Mathlib.Algebra.Order.BigOperators.Group.Finset
 public import Mathlib.Basic.ENNReal.Inv
@@ -51,9 +55,36 @@ public import VCVio.ProgramLogic.Relational.Quantitative
 public import Mathlib.GroupTheory.Perm.Basic
 public import Mathlib.Basic.ENNReal.BigOperators
 
--- FORS/Base/Domination.lean
-section
+/-!
+# Random oracle
 
+In parts:
+
+* Domination
+* Probability helpers
+* Prelude
+* Virtual
+* Virtual once
+* Virtual mono
+* The value of the scan loop `R = R0 + i δ`: SPHINCS+'s rates
+* The group of one message in the virtual future
+* leanSPHINCS: SLH-DSA (FIPS 205) on Keccak-256 with WOTS+C
+* The crate's key generation and signer, in FORS's primitives
+* The security statement
+* Moments
+* First moment
+* Second moment
+* Moment bounds
+* Moment table
+* No repeat
+* Lemmas
+* Bytes
+* How many digests the target-sum code accepts
+* Layout
+* Random oracle
+-/
+
+/-! ## Domination -/
 @[expose] public section
 
 /-! Potentials of independent virtual disclosures. A potential is a function of the multiset of
@@ -128,15 +159,10 @@ end Slot
 end FORS.Base.Domination
 end
 
-end
-
--- FORS/Base/Probability.lean
-section
-
 @[expose] public section
 
 /-!
-# Probability helpers
+## Probability helpers
 
 The output measure of a `PMF`, its monad equations, and uniform-table laws stated as equalities in
 distribution.
@@ -235,80 +261,14 @@ theorem uniformSample_bind_update_evalDistEq {D R : Type} [Finite D] [DecidableE
   exact EvalDistEq.of_evalDist_eq h
 end
 
-end
-
--- FORS/Base/Prelude.lean
-section
-
+/-! ## Prelude -/
 @[expose] public section
 
 /-!
-Generic oracle and sampling lemmas the proof uses: counting selected queries (`QueryCap.counted`),
-splitting a uniform table along an injection (`UniformTableSplit.uniform_join`), and extracting one
-cell of a uniform table (`FiniteGraphSampling.evalDist_table_extract`).
+Generic sampling lemmas the proof uses: splitting a uniform table along an injection
+(`UniformTableSplit.uniform_join`), and extracting one cell of a uniform table
+(`FiniteGraphSampling.evalDist_table_extract`).
 -/
-
-namespace FORS.QueryCap
-
-open _root_.OracleComp OracleSpec
-
-variable {Index : Type} {spec : OracleSpec Index} {Result Next : Type}
-  (selected : Index → Prop) [DecidablePred selected]
-
-noncomputable def counted (computation : OracleComp spec Result) : OracleComp spec (Result × Nat) :=
-  OracleComp.construct (fun result => pure (result, 0))
-    (fun input _ next => do
-      let answer ← liftM (spec.query input)
-      let result ← next answer
-      pure (result.1, (if selected input then 1 else 0) + result.2)) computation
-
-theorem counted_pure (result : Result) : counted selected (pure result : OracleComp spec Result) = pure (result, 0) := rfl
-
-theorem counted_query_bind (input : spec.Domain) (next : spec.Range input → OracleComp spec Result) :
-    counted selected (liftM (spec.query input) >>= next) = (do
-      let answer ← liftM (spec.query input)
-      let result ← counted selected (next answer)
-      pure (result.1, (if selected input then 1 else 0) + result.2)) := rfl
-
-theorem counted_query (input : spec.Domain) :
-    counted selected (liftM (spec.query input)) =
-      (fun answer => (answer, if selected input then 1 else 0)) <$>
-        (liftM (spec.query input) : OracleComp spec _) := by
-  change (do
-    let answer ← liftM (spec.query input)
-    pure (answer, (if selected input then 1 else 0) + 0)) = _
-  simp only [Nat.add_zero, pure_bind, bind_pure_comp]
-
-theorem simulate_withCost {α : Type _} {m : Type → Type} [Monad m] [LawfulMonad m]
-    (impl : QueryImpl spec m) (computation : OracleComp spec α) :
-    simulateQ impl (counted selected computation) =
-      (simulateQ (impl.withAddCost (fun input => if selected input then 1 else (0 : Nat))) computation).run := by
-  induction computation using OracleComp.inductionOn with
-  | pure value => rfl
-  | query_bind input next ih =>
-      simp only [counted_query_bind, simulateQ_bind, simulateQ_spec_query, simulateQ_pure, ih,
-        WriterT.run_bind]
-      simp [QueryImpl.withAddCost, QueryImpl.withCost,
-        WriterT.run_bind, WriterT.run_liftM, WriterT.run_tell, map_eq_bind_pure_comp, bind_assoc]
-      rfl
-
-theorem counted_bind (computation : OracleComp spec Result) (next : Result → OracleComp spec Next) :
-    counted selected (computation >>= next) = (do
-      let first ← counted selected computation
-      let second ← counted selected (next first.1)
-      pure (second.1, first.2 + second.2)) := by
-  induction computation using OracleComp.inductionOn with
-  | pure result => simp only [pure_bind, counted_pure, zero_add, Prod.mk.eta, bind_pure]
-  | query_bind input continuation ih =>
-      simp only [bind_assoc, counted_query_bind, ih, pure_bind, Nat.add_assoc]
-
-theorem counted_map (computation : OracleComp spec Result) (f : Result → Next) :
-    counted selected (f <$> computation) = (fun result => (f result.1, result.2)) <$> counted selected computation := by
-  rw [show f <$> computation = computation >>= fun result => pure (f result) from (bind_pure_comp f computation).symm,
-    counted_bind]
-  simp only [counted_pure, Nat.add_zero, bind_pure_comp, map_pure]
-
-end FORS.QueryCap
 
 namespace FORS.UniformTableSplit
 
@@ -421,11 +381,7 @@ theorem evalDist_table_extract {Result : Type} (cell : Cell)
 end FORS.FiniteGraphSampling
 end
 
-end
-
--- FORS/Base/Virtual.lean
-section
-
+/-! ## Virtual -/
 @[expose] public section
 
 section
@@ -832,11 +788,7 @@ end FORS.Base.H0
 end
 end
 
-end
-
--- FORS/Base/VirtualOnce.lean
-section
-
+/-! ## Virtual once -/
 @[expose] public section
 
 /-! A virtual future for signers that never sign a message twice. A slot is one future signature:
@@ -974,11 +926,7 @@ end Once
 end FORS.Base.Domination
 end
 
-end
-
--- FORS/Base/VirtualMono.lean
-section
-
+/-! ## Virtual mono -/
 @[expose] public section
 
 /-! The one-coin virtual future for monotone base functions. The FORS witness (a cover
@@ -1071,28 +1019,17 @@ variable {Φ : Multiset V → ℝ≥0∞}
 end FORS.Security.Domination
 end
 
-end
-
--- FORS/ScanSigner/LoopWalk.lean
-section
-
 @[expose] public section
 
 /-!
-# The value of the scan loop `R = R0 + i δ`
+## The value of the scan loop `R = R0 + i δ`: SPHINCS+'s rates
 
-A signer that derives one start `R0` per message and tries `R0, R0 + δ, ...` is, for one message and
-one state of the digest cache, a walk over positions: a position is `fresh` (digest not queried: it
-lands with probability `p`), a cached `miss` (the walk goes on) or a cached `hit` (the walk stops
-there). `walk` is the expected payoff of the walk from a start, with a payoff `item x` at a cached
-hit `x`, `fr` at a fresh position that lands and `ex` when the attempts are exhausted.
-
-Main results, for a successor `σ` that does not return to a position within the attempt limit:
+The walk of `Common.LoopWalk`, for leanSPHINCS's scan signer. Main results, for a successor `σ` that
+does not return to a position within the attempt limit:
 
 * `probe_eq`: one digest query at a fresh position `y`. Averaged over its two outcomes (hit with
   payoff `c`, miss), the walk from any other start changes by `p · reach · (c − fr)`, where `reach`
   is the probability that the start reaches `y`.
-* `sum_reach_le`: the fresh starts reach a given position with total weight at most `(1 − p)/p`.
 * `creation_le`: with the group value `gv` (fresh payoff `base` for a fresh start, `favg` for a
   cached one: the pending mass of dangling queries), a query raises the value by at most
   `(2 − p) · (favg − base)` in the mean. This is the creation rate of the scan loop: `2 − p` times
@@ -1107,41 +1044,9 @@ open ENNReal
 
 namespace FORS.LoopWalk
 
-/-- The status of a position for one message: digest not queried, queried and rejected, queried and
-landing. -/
-inductive St
-  | fresh
-  | miss
-  | hit
-  deriving DecidableEq
+open Common.LoopWalk
 
-variable {α : Type} (σ : Equiv.Perm α) (p : ℝ≥0∞)
-
-/-- Expected payoff of the scan from a start with a number of attempts. -/
-noncomputable def walk (st : α → St) (item : α → ℝ≥0∞) (fr ex : ℝ≥0∞) : ℕ → α → ℝ≥0∞
-  | 0, _ => ex
-  | A + 1, r =>
-      match st r with
-      | .hit => item r
-      | .miss => walk st item fr ex A (σ r)
-      | .fresh => p * fr + (1 - p) * walk st item fr ex A (σ r)
-
-variable {σ p}
-
-theorem walk_zero (st : α → St) (item : α → ℝ≥0∞) (fr ex : ℝ≥0∞) (r : α) :
-    walk σ p st item fr ex 0 r = ex := rfl
-
-theorem walk_succ_hit {st : α → St} (item : α → ℝ≥0∞) (fr ex : ℝ≥0∞) (A : ℕ) {r : α} (h : st r = .hit) :
-    walk σ p st item fr ex (A + 1) r = item r := by
-  rw [walk, h]
-
-theorem walk_succ_miss {st : α → St} (item : α → ℝ≥0∞) (fr ex : ℝ≥0∞) (A : ℕ) {r : α} (h : st r = .miss) :
-    walk σ p st item fr ex (A + 1) r = walk σ p st item fr ex A (σ r) := by
-  rw [walk, h]
-
-theorem walk_succ_fresh {st : α → St} (item : α → ℝ≥0∞) (fr ex : ℝ≥0∞) (A : ℕ) {r : α} (h : st r = .fresh) :
-    walk σ p st item fr ex (A + 1) r = p * fr + (1 - p) * walk σ p st item fr ex A (σ r) := by
-  rw [walk, h]
+variable {α : Type} {σ : Equiv.Perm α} {p : ℝ≥0∞}
 
 /-- The walk is additive in its payoffs. -/
 theorem walk_add (st : α → St) (item item' : α → ℝ≥0∞) (fr fr' ex ex' : ℝ≥0∞) :
@@ -1173,42 +1078,6 @@ theorem walk_const_mul (st : α → St) (item : α → ℝ≥0∞) (fr ex c : �
       | fresh =>
           rw [walk_succ_fresh _ _ _ _ h, walk_succ_fresh _ _ _ _ h, walk_const_mul st item fr ex c A (σ r)]
           ring
-
-/-- The walk is monotone in its payoffs. -/
-theorem walk_mono (st : α → St) {item item' : α → ℝ≥0∞} {fr fr' ex ex' : ℝ≥0∞} (hi : ∀ x, item x ≤ item' x)
-    (hf : fr ≤ fr') (he : ex ≤ ex') :
-    ∀ (A : ℕ) (r : α), walk σ p st item fr ex A r ≤ walk σ p st item' fr' ex' A r
-  | 0, _ => he
-  | A + 1, r => by
-      cases h : st r with
-      | hit =>
-          rw [walk_succ_hit _ _ _ _ h, walk_succ_hit _ _ _ _ h]
-          exact hi r
-      | miss =>
-          rw [walk_succ_miss _ _ _ _ h, walk_succ_miss _ _ _ _ h]
-          exact walk_mono st hi hf he A (σ r)
-      | fresh =>
-          rw [walk_succ_fresh _ _ _ _ h, walk_succ_fresh _ _ _ _ h]
-          have := walk_mono st hi hf he A (σ r)
-          gcongr
-
-/-- Constant payoffs: the walk pays the constant. -/
-theorem walk_const (hp : p ≤ 1) (st : α → St) (c : ℝ≥0∞) :
-    ∀ (A : ℕ) (r : α), walk σ p st (fun _ => c) c c A r = c
-  | 0, _ => rfl
-  | A + 1, r => by
-      cases h : st r with
-      | hit => rw [walk_succ_hit _ _ _ _ h]
-      | miss =>
-          rw [walk_succ_miss _ _ _ _ h]
-          exact walk_const hp st c A (σ r)
-      | fresh =>
-          rw [walk_succ_fresh _ _ _ _ h, walk_const hp st c A (σ r), ← add_mul, add_tsub_cancel_of_le hp, one_mul]
-
-/-- Payoffs at most `B`: the walk pays at most `B`. -/
-theorem walk_le (hp : p ≤ 1) (st : α → St) {item : α → ℝ≥0∞} {fr ex B : ℝ≥0∞} (hi : ∀ x, item x ≤ B)
-    (hf : fr ≤ B) (he : ex ≤ B) (A : ℕ) (r : α) : walk σ p st item fr ex A r ≤ B :=
-  (walk_mono st hi hf he A r).trans (le_of_eq (walk_const hp st B A r))
 
 /-- Payoffs at least `c`: the walk pays at least `c`. -/
 theorem le_walk (hp : p ≤ 1) (st : α → St) {item : α → ℝ≥0∞} {fr ex c : ℝ≥0∞} (hi : ∀ x, c ≤ item x)
@@ -1275,52 +1144,11 @@ theorem walk_update_of_not_visit [DecidableEq α] (st : α → St) (item : α �
       | miss => rw [walk_succ_miss _ _ _ _ (hst.trans h'), walk_succ_miss _ _ _ _ h', ih]
       | fresh => rw [walk_succ_fresh _ _ _ _ (hst.trans h'), walk_succ_fresh _ _ _ _ h', ih]
 
-/-! ### Reaching a position -/
-
-variable (σ p) in
-/-- Probability that the walk from a start reaches the position `y` (at `y` itself: one). -/
-noncomputable def reach [DecidableEq α] (st : α → St) (y : α) : ℕ → α → ℝ≥0∞
-  | 0, _ => 0
-  | A + 1, r =>
-      if r = y then 1 else
-        match st r with
-        | .hit => 0
-        | .miss => reach st y A (σ r)
-        | .fresh => (1 - p) * reach st y A (σ r)
+/-! ### One query at a fresh position -/
 
 section Reach
 
 variable [DecidableEq α]
-
-theorem reach_self (st : α → St) (y : α) (A : ℕ) : reach σ p st y (A + 1) y = 1 := by
-  rw [reach, ite_eq_left rfl]
-
-theorem reach_succ_hit {st : α → St} {y r : α} (A : ℕ) (hr : r ≠ y) (h : st r = .hit) :
-    reach σ p st y (A + 1) r = 0 := by
-  rw [reach, ite_eq_right hr, h]
-
-theorem reach_succ_miss {st : α → St} {y r : α} (A : ℕ) (hr : r ≠ y) (h : st r = .miss) :
-    reach σ p st y (A + 1) r = reach σ p st y A (σ r) := by
-  rw [reach, ite_eq_right hr, h]
-
-theorem reach_succ_fresh {st : α → St} {y r : α} (A : ℕ) (hr : r ≠ y) (h : st r = .fresh) :
-    reach σ p st y (A + 1) r = (1 - p) * reach σ p st y A (σ r) := by
-  rw [reach, ite_eq_right hr, h]
-
-theorem reach_le_one (st : α → St) (y : α) : ∀ (A : ℕ) (r : α), reach σ p st y A r ≤ 1
-  | 0, _ => zero_le_one
-  | A + 1, r => by
-      by_cases hr : r = y
-      · rw [hr, reach_self]
-      · cases h : st r with
-        | hit => rw [reach_succ_hit A hr h]; exact zero_le_one
-        | miss => rw [reach_succ_miss A hr h]; exact reach_le_one st y A (σ r)
-        | fresh =>
-            rw [reach_succ_fresh A hr h]
-            exact (mul_le_mul' tsub_le_self (reach_le_one st y A (σ r))).trans (by rw [one_mul])
-
-theorem reach_ne_top (st : α → St) (y : α) (A : ℕ) (r : α) : reach σ p st y A r ≠ ⊤ :=
-  ne_top_of_le_ne_top one_ne_top (reach_le_one st y A r)
 
 /-- **One query, one start.** A fresh position `y` is queried: it becomes a hit with payoff `c` with
 probability `p` and a miss otherwise. In the mean the walk from any start gains `p · reach · c` and
@@ -1375,160 +1203,6 @@ theorem probe_eq (hp : p ≤ 1) (st : α → St) (item : α → ℝ≥0∞) (fr 
                 = (p * (p * fr) + (1 - p) * (p * fr)) + (1 - p) * (p * W1 + (1 - p) * W2 + p * ρ * fr) := by ring
               _ = p * fr + (1 - p) * (W + p * ρ * c) := by rw [hsplit, ih]
               _ = _ := by ring
-
-/-! ### The fresh starts that reach a position -/
-
-/-- Probability of passing the `i` positions before `y` (from the farthest one). -/
-noncomputable def pass (σ : Equiv.Perm α) (p : ℝ≥0∞) (st : α → St) (y : α) : ℕ → ℝ≥0∞
-  | 0 => 1
-  | i + 1 =>
-      (match st ((σ⁻¹ ^ (i + 1)) y) with
-        | .hit => 0
-        | .miss => 1
-        | .fresh => 1 - p) * pass σ p st y i
-
-/-- A start that reaches `y` is one of the positions before it. -/
-theorem reach_ne_zero (st : α → St) (y : α) :
-    ∀ (A : ℕ) (r : α), r ≠ y → reach σ p st y A r ≠ 0 → ∃ i, 0 < i ∧ i < A ∧ r = (σ⁻¹ ^ i) y
-  | 0, r, _, h => absurd rfl h
-  | A + 1, r, hr, h => by
-      have hnext : reach σ p st y A (σ r) ≠ 0 := by
-        cases h' : st r with
-        | hit => rw [reach_succ_hit A hr h'] at h; exact absurd rfl h
-        | miss => rwa [reach_succ_miss A hr h'] at h
-        | fresh =>
-            rw [reach_succ_fresh A hr h'] at h
-            exact fun h0 => h (by rw [h0, mul_zero])
-      by_cases hσ : σ r = y
-      · refine ⟨1, Nat.one_pos, ?_, ?_⟩
-        · rcases A with _ | A
-          · exact absurd rfl hnext
-          · omega
-        · rw [pow_one, ← hσ]; simp
-      · obtain ⟨i, h0, hi, hri⟩ := reach_ne_zero st y A (σ r) hσ hnext
-        refine ⟨i + 1, Nat.succ_pos i, Nat.succ_lt_succ hi, ?_⟩
-        rw [pow_succ', Equiv.Perm.mul_apply, ← hri]
-        simp
-
-/-- The `i`-th position before `y` reaches `y` with probability at most `pass i`. -/
-theorem reach_le_pass (st : α → St) (y : α) (A : ℕ) (hA : ∀ j, 0 < j → j < A → (σ ^ j) y ≠ y) :
-    ∀ (i : ℕ), 0 < i → i < A → ∀ n, reach σ p st y n ((σ⁻¹ ^ i) y) ≤ pass σ p st y i := by
-  have hne : ∀ i, 0 < i → i < A → (σ⁻¹ ^ i) y ≠ y := by
-    intro i h0 hi heq
-    apply hA i h0 hi
-    have : (σ ^ i) ((σ⁻¹ ^ i) y) = y := by
-      rw [inv_pow]
-      simp
-    rw [heq] at this
-    exact this
-  have hstep : ∀ i, σ ((σ⁻¹ ^ (i + 1)) y) = (σ⁻¹ ^ i) y := by
-    intro i
-    rw [pow_succ', Equiv.Perm.mul_apply]
-    simp
-  intro i
-  induction i with
-  | zero => intro h; exact absurd h (lt_irrefl 0)
-  | succ i ih =>
-      intro _ hi n
-      have hr := hne (i + 1) (Nat.succ_pos i) hi
-      have hprev : ∀ m, reach σ p st y m ((σ⁻¹ ^ i) y) ≤ pass σ p st y i := by
-        intro m
-        rcases Nat.eq_zero_or_pos i with h0 | h0
-        · subst h0
-          exact reach_le_one st y m _
-        · exact ih h0 (Nat.lt_of_succ_lt hi) m
-      rcases n with _ | n
-      · exact bot_le
-      · rw [pass]
-        cases h : st ((σ⁻¹ ^ (i + 1)) y) with
-        | hit => rw [reach_succ_hit n hr h]; exact bot_le
-        | miss =>
-            rw [reach_succ_miss n hr h, hstep, one_mul]
-            exact hprev n
-        | fresh =>
-            rw [reach_succ_fresh n hr h, hstep]
-            exact mul_le_mul' le_rfl (hprev n)
-
-/-- The fresh positions among the `j` positions before `y`, weighted by their passing
-probabilities. -/
-noncomputable def back (σ : Equiv.Perm α) (p : ℝ≥0∞) (st : α → St) (y : α) : ℕ → ℝ≥0∞
-  | 0 => 0
-  | j + 1 => back σ p st y j + (if st ((σ⁻¹ ^ (j + 1)) y) = .fresh then pass σ p st y (j + 1) else 0)
-
-omit [DecidableEq α] in
-/-- The invariant of the backward scan: `p · back + (1 − p) · pass ≤ 1 − p`. -/
-theorem back_le (hp : p ≤ 1) (st : α → St) (y : α) :
-    ∀ j, p * back σ p st y j + (1 - p) * pass σ p st y j ≤ 1 - p
-  | 0 => by simp [back, pass]
-  | j + 1 => by
-      have ih := back_le hp st y j
-      rw [back, pass]
-      cases h : st ((σ⁻¹ ^ (j + 1)) y) with
-      | hit =>
-          simp only [zero_mul, mul_zero, add_zero, reduceCtorEq, ite_false]
-          exact le_trans le_self_add ih
-      | miss =>
-          simp only [one_mul, reduceCtorEq, ite_false, add_zero]
-          exact ih
-      | fresh =>
-          simp only [ite_true]
-          set P := pass σ p st y j
-          set B := back σ p st y j
-          calc p * (B + (1 - p) * P) + (1 - p) * ((1 - p) * P)
-              = p * B + (p + (1 - p)) * ((1 - p) * P) := by ring
-            _ = p * B + (1 - p) * P := by rw [add_tsub_cancel_of_le hp, one_mul]
-            _ ≤ _ := ih
-
-omit [DecidableEq α] in
-theorem sum_range_back (st : α → St) (y : α) (h : α → ℝ≥0∞) (hh : ∀ x, h x = if st x = .fresh then 1 else 0) :
-    ∀ A, ∑ i ∈ Finset.range A, (if 0 < i then h ((σ⁻¹ ^ i) y) * pass σ p st y i else 0) =
-      back σ p st y (A - 1)
-  | 0 => rfl
-  | 1 => by simp [back]
-  | A + 2 => by
-      have hb : back σ p st y (A + 1) = back σ p st y A +
-          (if st ((σ⁻¹ ^ (A + 1)) y) = .fresh then pass σ p st y (A + 1) else 0) := rfl
-      rw [Finset.sum_range_succ, sum_range_back st y h hh (A + 1)]
-      simp only [Nat.add_sub_cancel, Nat.succ_pos, ite_true]
-      rw [show A + 2 - 1 = A + 1 from rfl, hb, hh]
-      split_ifs <;> simp
-
-variable [Fintype α]
-
-/-- **The fresh starts that reach a position** weigh at most `(1 − p)/p`. -/
-theorem sum_reach_le (hp : p ≤ 1) (st : α → St) (y : α) (A : ℕ) (hA : ∀ j, 0 < j → j < A → (σ ^ j) y ≠ y) :
-    p * ∑ r, (if r ≠ y ∧ st r = .fresh then reach σ p st y A r else 0) ≤ 1 - p := by
-  set h : α → ℝ≥0∞ := fun x => if st x = .fresh then 1 else 0 with hdef
-  have hpoint : ∀ r, (if r ≠ y ∧ st r = .fresh then reach σ p st y A r else 0) ≤
-      ∑ i ∈ Finset.range A, (if (σ⁻¹ ^ i) y = r then
-        (if 0 < i then h ((σ⁻¹ ^ i) y) * pass σ p st y i else 0) else 0) := by
-    intro r
-    split_ifs with hr
-    · by_cases h0 : reach σ p st y A r = 0
-      · rw [h0]; exact bot_le
-      · obtain ⟨i, hi0, hiA, hri⟩ := reach_ne_zero st y A r hr.1 h0
-        subst hri
-        refine le_trans ?_ (Finset.single_le_sum (f := fun j => if (σ⁻¹ ^ j) y = (σ⁻¹ ^ i) y then
-          (if 0 < j then h ((σ⁻¹ ^ j) y) * pass σ p st y j else 0) else 0) (fun _ _ => bot_le)
-          (Finset.mem_range.2 hiA))
-        have hh : h ((σ⁻¹ ^ i) y) = 1 := ite_eq_left hr.2
-        rw [ite_eq_left rfl, ite_eq_left hi0, hh, one_mul]
-        exact reach_le_pass st y A hA i hi0 hiA A
-    · exact bot_le
-  calc p * ∑ r, (if r ≠ y ∧ st r = .fresh then reach σ p st y A r else 0)
-      ≤ p * ∑ r, ∑ i ∈ Finset.range A, (if (σ⁻¹ ^ i) y = r then
-          (if 0 < i then h ((σ⁻¹ ^ i) y) * pass σ p st y i else 0) else 0) := by
-        gcongr with r _
-        exact hpoint r
-    _ = p * ∑ i ∈ Finset.range A, (if 0 < i then h ((σ⁻¹ ^ i) y) * pass σ p st y i else 0) := by
-        rw [Finset.sum_comm]
-        congr 1
-        refine Finset.sum_congr rfl fun i _ => ?_
-        rw [Finset.sum_ite_eq]
-        simp
-    _ = p * back σ p st y (A - 1) := by rw [sum_range_back st y h (fun _ => rfl)]
-    _ ≤ p * back σ p st y (A - 1) + (1 - p) * pass σ p st y (A - 1) := le_self_add
-    _ ≤ 1 - p := back_le hp st y _
 
 end Reach
 
@@ -1741,60 +1415,6 @@ theorem creation_le (hp : p ≤ 1) (st : α → St) (item : α → ℝ≥0∞) (
 
 /-! ### The mass that stays on the identity -/
 
-/-- A walk that ends at a cached hit reached one. -/
-theorem hit_le_sum_reach (st : α → St) :
-    ∀ (A : ℕ) (r : α), walk σ p st (fun _ => 1) 0 0 A r ≤
-      ∑ x, (if st x = .hit then reach σ p st x A r else 0)
-  | 0, _ => bot_le
-  | A + 1, r => by
-      cases h : st r with
-      | hit =>
-          rw [walk_succ_hit _ _ _ _ h]
-          refine le_trans (le_of_eq ?_) (Finset.single_le_sum (fun _ _ => bot_le) (Finset.mem_univ r))
-          rw [ite_eq_left h, reach_self]
-      | miss =>
-          rw [walk_succ_miss _ _ _ _ h]
-          refine le_trans (hit_le_sum_reach st A (σ r)) (Finset.sum_le_sum fun x _ => ?_)
-          split_ifs with hx
-          · rw [reach_succ_miss A (fun hrx => by rw [hrx, hx] at h; cases h) h]
-          · exact le_rfl
-      | fresh =>
-          rw [walk_succ_fresh _ _ _ _ h, mul_zero, zero_add]
-          refine le_trans (mul_le_mul' le_rfl (hit_le_sum_reach st A (σ r))) ?_
-          rw [Finset.mul_sum]
-          refine Finset.sum_le_sum fun x _ => ?_
-          split_ifs with hx
-          · rw [reach_succ_fresh A (fun hrx => by rw [hrx, hx] at h; cases h) h]
-          · rw [mul_zero]
-
-/-- The fresh starts end at a cached hit with total weight at most `(1 − p)/p` per hit. -/
-theorem sum_fresh_hit_le (hp : p ≤ 1) (st : α → St) (A : ℕ) (hA : ∀ x j, 0 < j → j < A → (σ ^ j) x ≠ x) :
-    p * ∑ r, (if st r = .fresh then walk σ p st (fun _ => 1) 0 0 A r else 0) ≤
-      (Finset.univ.filter fun x => st x = .hit).card * (1 - p) := by
-  calc p * ∑ r, (if st r = .fresh then walk σ p st (fun _ => 1) 0 0 A r else 0)
-      ≤ p * ∑ r, ∑ x, (if st x = .hit then (if r ≠ x ∧ st r = .fresh then reach σ p st x A r else 0) else 0) := by
-        gcongr with r _
-        split_ifs with hr
-        · refine le_trans (hit_le_sum_reach st A r) (Finset.sum_le_sum fun x _ => ?_)
-          split_ifs with hx hrx
-          · exact le_rfl
-          · exact absurd ⟨fun h => (by rw [h, hx] at hr; cases hr), hr⟩ hrx
-          · exact le_rfl
-        · exact bot_le
-    _ = ∑ x, (if st x = .hit then p * ∑ r, (if r ≠ x ∧ st r = .fresh then reach σ p st x A r else 0) else 0) := by
-        rw [Finset.sum_comm, Finset.mul_sum]
-        refine Finset.sum_congr rfl fun x _ => ?_
-        split_ifs
-        · rfl
-        · simp
-    _ ≤ ∑ x, (if st x = .hit then (1 - p) else 0) := by
-        refine Finset.sum_le_sum fun x _ => ?_
-        split_ifs
-        · exact sum_reach_le hp st x A (hA x)
-        · exact le_rfl
-    _ = _ := by
-        rw [Finset.sum_ite, Finset.sum_const_zero, add_zero, Finset.sum_const, nsmul_eq_mul]
-
 /-- **The mass on the identity.** The starts whose walk leaves the disclosures unchanged (a fresh
 start that ends at a fresh position, or exhausted attempts) weigh at least the number of positions
 minus the cached ones and `(1 − p)/p` per cached hit. -/
@@ -1844,15 +1464,10 @@ end Group
 end FORS.LoopWalk
 end
 
-end
-
--- FORS/ScanSigner/Group.lean
-section
-
 @[expose] public section
 
 /-!
-# The group of one message in the virtual future
+## The group of one message in the virtual future
 
 For the scan loop `R = R0 + i δ` the cached digests of one unsigned message act on the potential as
 one operator `grp`: the mean, over the start `R0`, of the walk payoffs, where a cached hit `x`
@@ -1870,7 +1485,7 @@ open ENNReal
 
 namespace FORS.LoopWalk
 
-open FORS.Base.Domination FORS.Security.Domination
+open Common.LoopWalk FORS.Base.Domination FORS.Security.Domination
 
 variable {α V : Type} [Fintype α] [DecidableEq α] (σ : Equiv.Perm α) (p : ℝ≥0∞) (A : ℕ) (U : Finset V)
 
@@ -1968,7 +1583,7 @@ theorem grp_fresh [Nonempty α] (st : α → St) (hst : ∀ r, st r = .fresh) (e
 omit [DecidableEq α] in
 theorem grp_ne_top [Nonempty α] (hU : U.Nonempty) (st : α → St) (ext : α → Multiset V) {F : Multiset V → ℝ≥0∞}
     (hF : ∀ e, F e ≠ ⊤) (d : Multiset V) : grp σ p A U st ext F d ≠ ⊤ := by
-  set B := (∑ x, F (d + ext x)) + F d + freshAvg U (fun v => F (d + {v})) with hB
+  set B := (∑ x, F (d + ext x)) + F d + freshAvg U (fun v => F (d + {v}))
   have hBt : B ≠ ⊤ := ENNReal.add_ne_top.2 ⟨ENNReal.add_ne_top.2 ⟨ENNReal.sum_ne_top.2 fun x _ => hF _, hF d⟩,
     freshAvg_ne_top hU fun _ => hF _⟩
   refine ne_top_of_le_ne_top hBt ?_
@@ -2108,18 +1723,18 @@ theorem probe_step [Nonempty α] (hp : p ≤ 1) (hU : U.Nonempty) (st : α → S
     p * freshAvg U (fun v => grp σ p A U (Function.update st y .hit) (Function.update ext y (newExt v)) F d) +
         (1 - p) * grp σ p A U (Function.update st y .miss) ext F d ≤
       grp σ p A U st ext (fun e => (1 - p) * F e + p * freshAvg U fun v => w * F (e + {v}) + (1 - w) * F e) d := by
-  set base := F d with hbase
-  set favg := freshAvg U (fun v => F (d + {v})) with hfavg
+  set base := F d
+  set favg := freshAvg U (fun v => F (d + {v}))
   have hbf : base ≤ favg := by
     calc base = freshAvg U (fun _ => F d) := (freshAvg_const U hU _).symm
       _ ≤ _ := freshAvg_mono U fun v _ => hF _ _ (Multiset.le_add_right _ _)
-  set δ := favg - base with hδ
+  set δ := favg - base
   have hfb : favg = base + δ := (add_tsub_cancel_of_le hbf).symm
   have hbt : base ≠ ⊤ := hfin d
   have hft : favg ≠ ⊤ := freshAvg_ne_top hU fun _ => hfin _
   have hδt : δ ≠ ⊤ := ne_top_of_le_ne_top hft tsub_le_self
-  set c := (Fintype.card α : ℝ≥0∞)⁻¹ with hc
-  set item : α → ℝ≥0∞ := fun x => F (d + ext x) with hitem
+  set c := (Fintype.card α : ℝ≥0∞)⁻¹
+  set item : α → ℝ≥0∞ := fun x => F (d + ext x)
   -- the hit branch, averaged over the view
   have hhit : freshAvg U (fun v => grp σ p A U (Function.update st y .hit) (Function.update ext y (newExt v)) F d) ≤
       c * gv σ p (Function.update st y .hit) (Function.update item y (base + δ)) base (base + δ) A := by
@@ -2186,8 +1801,6 @@ theorem probe_step [Nonempty α] (hp : p ≤ 1) (hU : U.Nonempty) (st : α → S
               refine freshAvg_mono U fun v _ => ?_
               calc F (d + {v}) = freshAvg U (fun _ => F (d + {v})) := (freshAvg_const U hU _).symm
                 _ ≤ _ := freshAvg_mono U fun v' _ => hF _ _ (Multiset.le_add_right _ _)
-    have hp1 : p ≠ ⊤ := ne_top_of_le_ne_top one_ne_top hp
-    have hw1 : w ≠ ⊤ := ne_top_of_le_ne_top one_ne_top hw
     have hlin : grp σ p A U st ext (fun e => (1 - p) * F e + p * freshAvg U fun v => w * F (e + {v}) + (1 - w) * F e) d =
         (1 - p) * grp σ p A U st ext F d + p * (w * grp σ p A U st ext (fun e => freshAvg U fun v => F (e + {v})) d +
           (1 - w) * grp σ p A U st ext F d) := by
@@ -2226,15 +1839,10 @@ theorem probe_step [Nonempty α] (hp : p ≤ 1) (hU : U.Nonempty) (st : α → S
 end FORS.LoopWalk
 end
 
-end
-
--- FORS/Scheme.lean
-section
-
 @[expose] public section
 
 /-!
-# leanSPHINCS: SLH-DSA (FIPS 205) on Keccak-256 with WOTS+C
+## leanSPHINCS: SLH-DSA (FIPS 205) on Keccak-256 with WOTS+C
 
 The scheme has a height `h = totalHeight` and a hypertree of `numLayers = d` layers whose layers below
 the top have one height (`lowerHeight`, at least 6); key generation builds the whole top layer
@@ -2271,7 +1879,6 @@ namespace FORS
 
 def digestBits : Nat := 128
 def hashOutputBits : Nat := 256
-def messageBits : Nat := 256
 def publicParameterBits : Nat := 128
 def counterBits : Nat := 32
 def winternitzBits : Nat := 2
@@ -2350,11 +1957,12 @@ variable [Params]
 /-- The height of the top layer, the tallest: `h - lowerHeight (d - 1)`. -/
 def maxLayerHeight : Nat := totalHeight - lowerHeight * (numLayers - 1)
 
-abbrev MasterSeed := BitVec 256
+/-- `SK.seed`, the secret key: 32 bytes. -/
+abbrev MasterSeed := Vector UInt8 32
 
 abbrev Digest := BitVec digestBits
 abbrev HashOutput := BitVec hashOutputBits
-abbrev Message := BitVec messageBits
+abbrev Message := HashSig.Message
 abbrev PublicParameter := BitVec publicParameterBits
 abbrev Randomness := Digest
 abbrev Counter := BitVec counterBits
@@ -2605,17 +2213,17 @@ def seedTag : HashInput := [0x6c, 0x65, 0x61, 0x6e, 0x53, 0x50, 0x48, 0x49, 0x4e
 /-- `leanSPHINCS || SK.seed || domain`, 44 bytes: domain `0` gives `PK.seed`, its first 16 bytes, and
 domain `1` gives `SK.prf`, all 32 (`ExpandedKey::new`). It has no parameter and no address. -/
 def keySeedInput (seed : MasterSeed) (domain : Nat) : HashInput :=
-  seedTag ++ bytesLE 32 seed ++ [UInt8.ofNat domain]
+  seedTag ++ seed.toList ++ [UInt8.ofNat domain]
 
 /-- `PRF(PK.seed, SK.seed, ADRS)`'s input, `PK.seed || ADRS || SK.seed`. -/
 def keygenHashInput (parameter : PublicParameter) (domain : KeygenDomain)
     (seed : MasterSeed) : HashInput :=
-  bytesLE 16 parameter ++ fieldBytes (keygenDomainFields domain) ++ bytesLE 32 seed
+  bytesLE 16 parameter ++ fieldBytes (keygenDomainFields domain) ++ seed.toList
 
 /-- `M' = 0x00 || 11 || leanSPHINCS || M`, pure SLH-DSA's framing of the message under the context
 `leanSPHINCS` (FIPS 205 Algorithms 22 and 24), 45 bytes. -/
 def framedMessage (message : Message) : HashInput :=
-  [0x00, 0x0b] ++ seedTag ++ bytesLE 32 message
+  [0x00, 0x0b] ++ seedTag ++ message.bytes.toList
 
 /-- `PRF_msg(SK.prf, PK.seed, M')`'s input, `SK.prf || PK.seed || M'`, 93 bytes: the randomizer of a
 message. -/
@@ -2626,7 +2234,7 @@ def randomizerHashInput (prf : HashOutput) (parameter : PublicParameter) (messag
 84 bytes, the 32-byte message unframed. -/
 def messageDigestInput (parameter : PublicParameter) (root : Digest) (message : Message)
     (randomness : Randomness) (call : DigestCall) : HashInput :=
-  bytesLE 16 randomness ++ bytesLE 16 parameter ++ bytesLE 16 root ++ bytesLE 32 message ++
+  bytesLE 16 randomness ++ bytesLE 16 parameter ++ bytesLE 16 root ++ message.bytes.toList ++
     bytesBE 4 (BitVec.ofNat 32 call.val)
 
 /-! ### The target-sum code
@@ -3006,8 +2614,8 @@ def derivePublicSeed {m : Type → Type} [Monad m] [HasQuery HashSpec m] (seed :
 def derivePrf {m : Type → Type} [Monad m] [HasQuery HashSpec m] (seed : MasterSeed) : m HashOutput :=
   Concrete.oracleHash (keySeedInput seed 1)
 
-noncomputable def sampleMasterSeed : ProbComp MasterSeed :=
-  letI := SampleableType.ofFintype MasterSeed
+/-- A uniform secret key. -/
+def sampleMasterSeed : ProbComp MasterSeed :=
   $ᵗ MasterSeed
 
 namespace Seeded
@@ -3248,15 +2856,10 @@ end Seeded
 end FORS
 end
 
-end
-
--- FORS/Crate.lean
-section
-
 @[expose] public section
 
 /-!
-# The crate's key generation and signer, in FORS's primitives
+## The crate's key generation and signer, in FORS's primitives
 
 `key_gen` and `sign` of `crates/lean_sphincs/src/scheme.rs` (leanVM
 `40f877dc`), function for function as `Statement/LeanSphincs.lean` transcribes them
@@ -3429,15 +3032,10 @@ def sign (seed : MasterSeed) (message : Message) : m (Option Signature) := do
 end FORS.Crate
 end
 
-end
-
--- FORS/Statement.lean
-section
-
 @[expose] public section
 
 /-!
-# The security statement
+## The security statement
 
 The SUF-CMA game of the security target: forgeries, signing transcripts and their tests,
 adversaries, and the counted experiment. The secret key is a uniform 32-byte `SK.seed`
@@ -3531,11 +3129,7 @@ end Security
 end FORS
 end
 
-end
-
--- FORS/CoverBound/Moments.lean
-section
-
+/-! ## Moments -/
 @[expose] public section
 
 /-! **One FORS tree.** A target leaf of a tree is covered by a multiset `X` of disclosed leaves of
@@ -3700,11 +3294,7 @@ theorem avgR_missR_mul (t t' : FLeaf) :
 end FORS.Security.H0
 end
 
-end
-
--- FORS/CoverBound/FirstMoment.lean
-section
-
+/-! ## First moment -/
 @[expose] public section
 
 /-! **The first per-tree moment.** The cover fraction of one tree, averaged over `n` independent
@@ -3739,11 +3329,7 @@ theorem Ψ1R_eq (n : ℕ) : Ψ1R n = 1 - (1 - 1 / leavesR) ^ n := by
 end FORS.Security.H0
 end
 
-end
-
--- FORS/CoverBound/SecondMoment.lean
-section
-
+/-! ## Second moment -/
 @[expose] public section
 
 /-! **The second per-tree moment.** The square of the cover fraction is the average over pairs of
@@ -3818,11 +3404,7 @@ theorem Ψ2R_eq (n : ℕ) : Ψ2R n = 1 - 2 * (1 - 1 / leavesR) ^ n +
 end FORS.Security.H0
 end
 
-end
-
--- FORS/CoverBound/MomentBounds.lean
-section
-
+/-! ## Moment bounds -/
 @[expose] public section
 
 /-! **Rational upper bounds of the per-tree moments.** The closed forms of `Ψ1(n)` and `Ψ2(n)`
@@ -3891,7 +3473,6 @@ theorem cdivZ_natCast (a b : ℕ) (hb : 0 < b) : cdivZ a b = (cdiv a b : ℤ) :=
   have h1' : (b : ℤ) * ((a + b - 1) / b : ℕ) + ((a + b - 1) % b : ℕ) = a + b - 1 := by
     rw [← h3]; exact_mod_cast h1
   have h2' : (((a + b - 1) % b : ℕ) : ℤ) < b := by exact_mod_cast h2
-  have h4 : (0 : ℤ) ≤ (((a + b - 1) % b : ℕ) : ℤ) := by positivity
   have key : -(a : ℤ) / b = -(((a + b - 1) / b : ℕ) : ℤ) := by
     rw [Int.ediv_eq_iff_of_pos hb']
     constructor <;> nlinarith
@@ -4024,11 +3605,7 @@ theorem Ψ2R_le (n : ℕ) : Ψ2R n ≤ ((P2Q forsHeight n : ℚ) : ℝ) := by
 end FORS.Security.H0
 end
 
-end
-
--- FORS/CoverBound/MomentTable.lean
-section
-
+/-! ## Moment table -/
 @[expose] public section
 
 /-! **The per-tree moment tables.** Upper bounds of `Ψ1(n)` and `Ψ2(n)` for `n ≤ 150`, as the lists
@@ -4083,11 +3660,7 @@ theorem Ψ2R_le_tab (n : ℕ) (hn : n ≤ 150) : Ψ2R n ≤ (((P2tab forsHeight)
 end FORS.Security.H0
 end
 
-end
-
--- FORS/Reduction/NoRepeat.lean
-section
-
+/-! ## No repeat -/
 @[expose] public section
 
 /-! Programs and adversaries that never request a signature on the same message twice (the
@@ -4120,11 +3693,7 @@ def _root_.FORS.Security.Adversary.NoRepeat (adversary : Adversary) : Prop :=
 end FORS.Security.ForsPotential
 end
 
-end
-
--- FORS/Scheme/Lemmas.lean
-section
-
+/-! ## Lemmas -/
 @[expose] public section
 
 /-! Facts about the specification (`Scheme.lean`): the definitions that only the proofs use, the
@@ -4226,7 +3795,7 @@ theorem walk_iterate_ne (half y : Randomness) (j : Nat) (hj : j + 1 < 2 ^ 128) :
 /-! ### Bounds of the parameters -/
 
 /-- A bit vector determines the natural it encodes, below the wrap. -/
-theorem ofNat_inj_of_lt' {w a b : Nat} (ha : a < 2 ^ w) (hb : b < 2 ^ w)
+theorem ofNat_inj_of_lt {w a b : Nat} (ha : a < 2 ^ w) (hb : b < 2 ^ w)
     (h : BitVec.ofNat w a = BitVec.ofNat w b) : a = b := by
   have htoNat := congrArg BitVec.toNat h
   rwa [BitVec.toNat_ofNat, BitVec.toNat_ofNat, Nat.mod_eq_of_lt ha, Nat.mod_eq_of_lt hb] at htoNat
@@ -4311,16 +3880,12 @@ theorem layerByte_injective {lay lay' : Layer} (h : layerByte lay = layerByte la
 /-- The layer word, as encoded, names the layer. -/
 theorem layerByte_ofNat_injective {lay lay' : Layer}
     (h : BitVec.ofNat 32 (layerByte lay) = BitVec.ofNat 32 (layerByte lay')) : lay = lay' :=
-  layerByte_injective (ofNat_inj_of_lt' (layerByte_lt lay) (layerByte_lt lay') h)
+  layerByte_injective (ofNat_inj_of_lt (layerByte_lt lay) (layerByte_lt lay') h)
 
 end FORS
 end
 
-end
-
--- FORS/Scheme/Bytes.lean
-section
-
+/-! ## Bytes -/
 @[expose] public section
 
 /-! Byte encoding and domain separation. -/
@@ -4344,12 +3909,6 @@ theorem bytesLE_injective {n : Nat} {x y : BitVec (8 * n)} (h : bytesLE n x = by
 
 theorem bytesLE_length (n : Nat) (x : BitVec (8 * n)) : (bytesLE n x).length = n := by
   simp [bytesLE]
-
-/-- A bit vector determines the natural it encodes, below the wrap. -/
-theorem ofNat_inj_of_lt {w a b : Nat} (ha : a < 2 ^ w) (hb : b < 2 ^ w)
-    (h : BitVec.ofNat w a = BitVec.ofNat w b) : a = b := by
-  have htoNat := congrArg BitVec.toNat h
-  rwa [BitVec.toNat_ofNat, BitVec.toNat_ofNat, Nat.mod_eq_of_lt ha, Nat.mod_eq_of_lt hb] at htoNat
 
 theorem bytesBE_length (n : Nat) (x : BitVec (8 * n)) : (bytesBE n x).length = n := by
   simp [bytesBE]
@@ -4413,8 +3972,8 @@ theorem tweakableHashInput_length (parameter : PublicParameter) (domain : HashDo
 
 theorem keygenHashInput_length (parameter : PublicParameter) (domain : KeygenDomain) (seed : MasterSeed) :
     (keygenHashInput parameter domain seed).length = 80 := by
-  simp only [keygenHashInput, fieldBytes, List.length_append, bytesLE_parameter_length, bytesBE_length]
-  rfl
+  simp only [keygenHashInput, fieldBytes, List.length_append, bytesLE_parameter_length,
+    bytesBE_length, Vector.length_toList]
 
 /-- The 32 address bytes determine every word of the address. -/
 theorem fieldBytes_injective {t1 t2 : TweakFields} (h : fieldBytes t1 = fieldBytes t2) : t1 = t2 := by
@@ -4432,23 +3991,15 @@ theorem fieldBytes_injective {t1 t2 : TweakFields} (h : fieldBytes t1 = fieldByt
 end FORS
 end
 
-end
-
--- FORS/Scheme/Code.lean
-section
-
 @[expose] public section
 
 /-!
-# How many digests the target-sum code accepts
+## How many digests the target-sum code accepts
 
-The signer's counter search succeeds on a digest whose 64 two-bit digits sum to `T = 128` with no padding bits, so the search's failure probability is governed by how many of
-the `2^128` digests that is. The count is the coefficient of `z^128` in `(1 + z + z^2 + z^3)^64`.
-
-Counting it is one identity and one division. Packing the polynomial into a single natural number
-in base `2^129`, which is above every coefficient, turns the product of the `64` factors into a
-`Nat` power and the coefficient into one of its digits, so the kernel evaluates the whole count as
-ordinary arithmetic on one large numeral.
+The signer's counter search succeeds on a digest whose 64 two-bit digits sum to `T = 128` with no
+padding bits, so the search's failure probability is governed by how many of the `2^128` digests
+that is: the coefficient of `z^128` in `(1 + z + z^2 + z^3)^64`, a digit of a power
+(`Common.Codeword.codeCount_eq_digit`), which the kernel evaluates as arithmetic on one numeral.
 -/
 
 open Finset
@@ -4457,104 +4008,13 @@ namespace FORS.Completeness
 
 variable [Params]
 
-open TargetSum
-
-/-- A base above every coefficient, so the coefficients are the digits. -/
-def base : Nat := 2 ^ 129
-
-theorem digit_of_sum (B : Nat) (hB : 0 < B) (c : Nat → Nat) (hc : ∀ s, c s < B) :
-    ∀ (n k : Nat), k < n → (∑ s ∈ range n, c s * B ^ s) / B ^ k % B = c k := by
-  intro n
-  induction n generalizing c with
-  | zero => intro k hk; exact absurd hk (Nat.not_lt_zero k)
-  | succ n ih =>
-      intro k hk
-      have hsplit : ∑ s ∈ range (n + 1), c s * B ^ s
-          = c 0 + B * ∑ s ∈ range n, c (s + 1) * B ^ s := by
-        rw [Finset.sum_range_succ', Finset.mul_sum]
-        simp only [pow_zero, mul_one, pow_succ]
-        rw [Nat.add_comm]
-        congr 1
-        apply Finset.sum_congr rfl
-        intro s _
-        ring
-      cases k with
-      | zero =>
-          rw [hsplit, pow_zero, Nat.div_one, Nat.add_mul_mod_self_left,
-            Nat.mod_eq_of_lt (hc 0)]
-      | succ k =>
-          rw [hsplit, pow_succ']
-          rw [← Nat.div_div_eq_div_mul]
-          rw [Nat.add_mul_div_left _ _ hB, Nat.div_eq_of_lt (hc 0), Nat.zero_add]
-          exact ih (fun s => c (s + 1)) (fun s => hc (s + 1)) k (Nat.lt_of_succ_lt_succ hk)
-
-theorem weight_pow (B : Nat) :
-    (∑ d : Digit, B ^ d.val) ^ numChains = ∑ x : Encoding, B ^ (TargetSum.sum x) := by
-  have hcard : (Finset.univ : Finset ChainIndex).card = numChains := by
-    simp [Finset.card_univ]
-  have h1 : (∑ d : Digit, B ^ d.val) ^ numChains
-      = ∏ _i : ChainIndex, ∑ d : Digit, B ^ d.val := by
-    rw [Finset.prod_const, hcard]
-  rw [h1, Finset.prod_univ_sum, Fintype.piFinset_univ]
-  apply Finset.sum_congr rfl
-  intro x _
-  rw [Finset.prod_pow_eq_pow_sum]
-  rfl
-
-/-- The number of codewords of digit sum `s`. -/
-def codeCount (s : Nat) : Nat := (Finset.univ.filter (fun x : Encoding => TargetSum.sum x = s)).card
-
-theorem sum_lt_193 (x : Encoding) : TargetSum.sum x < 193 := by
-  have : TargetSum.sum x ≤ ∑ _i : ChainIndex, 3 :=
-    Finset.sum_le_sum (fun i _ => Nat.le_of_lt_succ (x i).isLt)
-  simp only [Finset.sum_const, Finset.card_univ, smul_eq_mul] at this
-  have hcard : Fintype.card ChainIndex = 64 := by simp [numChains]
-  rw [hcard] at this
-  omega
-
-set_option maxRecDepth 2000 in
-theorem sum_encoding_pow (B : Nat) :
-    ∑ x : Encoding, B ^ (TargetSum.sum x) = ∑ s ∈ range 193, codeCount s * B ^ s := by
-  rw [← Finset.sum_fiberwise_of_maps_to (g := TargetSum.sum) (t := range 193)
-    (fun x _ => Finset.mem_range.mpr (sum_lt_193 x)) (fun x => B ^ (TargetSum.sum x))]
-  apply Finset.sum_congr rfl
-  intro s _
-  rw [Finset.sum_congr rfl (fun x hx => by rw [(Finset.mem_filter.mp hx).2]),
-    Finset.sum_const, codeCount, smul_eq_mul]
-
-theorem codeCount_lt_base (s : Nat) : codeCount s < base := by
-  have h : codeCount s ≤ Fintype.card Encoding := Finset.card_filter_le _ _
-  have hcard : Fintype.card Encoding = 4 ^ 64 := by
-    simp [numChains, chainLength, winternitzBits]
-  rw [hcard] at h
-  exact Nat.lt_of_le_of_lt h (by decide)
+open TargetSum Common.Codeword
 
 theorem weight_eq : (∑ d : Digit, base ^ d.val) = (base ^ 4 - 1) / (base - 1) := by decide
 
-theorem codeCount_target :
-    codeCount targetSum = (∑ d : Digit, base ^ d.val) ^ numChains / base ^ targetSum % base := by
-  rw [weight_pow, sum_encoding_pow]
-  exact (digit_of_sum base (by decide) codeCount codeCount_lt_base 193 targetSum (by decide)).symm
-
-theorem two_pow_le_codeCount : 2 ^ 114 ≤ codeCount targetSum := by
-  rw [codeCount_target, weight_eq]
+theorem two_pow_le_codeCount : 2 ^ 114 ≤ codeCount chainLength numChains targetSum := by
+  rw [codeCount_eq_digit (by decide) _ (by decide), weight_eq]
   decide
-
-/-- A bounded-digit sum stays below the next power. -/
-theorem sum_digits_lt (B : Nat) (hB : 0 < B) (v : Nat → Nat) (hv : ∀ j, v j < B) :
-    ∀ n, ∑ j ∈ range n, v j * B ^ j < B ^ n := by
-  intro n
-  induction n with
-  | zero => simp
-  | succ n ih =>
-      rw [Finset.sum_range_succ, pow_succ]
-      have hle : v n * B ^ n ≤ (B - 1) * B ^ n :=
-        Nat.mul_le_mul_right _ (by have := hv n; omega)
-      have : B ^ n * B = (B - 1) * B ^ n + B ^ n := by
-        cases B with
-        | zero => omega
-        | succ b => simp; ring
-      omega
 
 def digit (x : Encoding) (j : Nat) : Nat :=
   if h : j < numChains then (x ⟨j, h⟩).val else 0
@@ -4643,11 +4103,7 @@ theorem verification_chain_steps (word : Encoding) (hword : Valid word) :
 end FORS.Completeness
 end
 
-end
-
--- FORS/Scheme/Layout.lean
-section
-
+/-! ## Layout -/
 @[expose] public section
 
 /-! The signature's byte layout: the randomizer, then per FORS tree the secret and the `a` auth
@@ -4735,11 +4191,7 @@ theorem signature_size (signature : Signature) :
 end FORS
 end
 
-end
-
--- FORS/Scheme/RandomOracle.lean
-section
-
+/-! ## Random oracle -/
 @[expose] public section
 
 /-! The uncounted shared random-oracle interpreter, and the replay of a lazy random-oracle run by
@@ -4814,6 +4266,4 @@ theorem hash_support_cache_le {α : Type} (oa : OracleComp HashSpec α)
   exact (replay_hash_support oa cache a cache' hmem f hf).1
 
 end FORS.Completeness
-end
-
 end

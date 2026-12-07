@@ -78,7 +78,7 @@ theorem isWeightBound_walkM {ι : Type} {spec : OracleSpec.{0, 0} ι}
     (path : List Common.DigestBytes) : ∀ (idx : ℕ) (node : Common.DigestBytes),
       QueryCostAtMost (walkMWithHash H idx node path) w path.length := by
   induction path with
-  | nil => intro idx node; exact isWeightBound_pure _ _ _
+  | nil => intro _ node; exact isWeightBound_pure _ _ _
   | cons s rest ih =>
     intro idx node
     exact ((hH _).bind fun _ ↦ ih _ _).mono (by simp only [List.length_cons]; omega)
@@ -180,12 +180,12 @@ theorem prob_world_not_good_le (hr : r ≤ maxRows) (A : CodeBindingAdvB r Crs P
   have hs0 : gSize ∅ = 0 := by simp [gSize, domH, domG]
   rw [simulateQ_bind, StateT.run_bind]
   have hadv := prob_run_not_good_le r hr _ ∅ (good_empty r) hf0 N Q₁ Q₂ ha hg (by omega)
-  refine (prEvent_bind_le_of_good _ _ (fun p ↦ ¬ Good r p.2) _ _ fun p hp hgp ↦ ?_).trans
+  refine (prEvent_bind_le_of_good _ _ (fun p ↦ ¬ Good r (Prod.snd p)) _ _ fun p hp hgp ↦ ?_).trans
     (add_le_add hadv le_rfl)
   simp only [not_not] at hgp
   obtain ⟨hfp, hsp⟩ := run_gFin_gSize _ Q₁ ha ∅ hf0 p hp
   rw [tailL, simulateQ_bind, StateT.run_bind]
-  refine (prEvent_bind_le_of_good _ _ (fun q ↦ ¬ Good r q.2) _ _ fun q hq hgq ↦ ?_).trans
+  refine (prEvent_bind_le_of_good _ _ (fun q ↦ ¬ Good r (Prod.snd q)) _ _ fun q hq hgq ↦ ?_).trans
     (add_le_add (hread _ _ hgp) le_rfl)
   simp only [not_not] at hgq
   obtain ⟨hfq, hsq⟩ := readL_gFin_gSize L _ p.2 hfp hq

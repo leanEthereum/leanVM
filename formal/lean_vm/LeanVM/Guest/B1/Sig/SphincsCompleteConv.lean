@@ -9,11 +9,12 @@ module
 
 public import LeanVM.Guest.B1.Sig.SphincsBridgeCells
 public import LeanVM.Guest.B1.Sig.SphincsSoundFors
-public import LeanVM.Guest.B1.Sig.SphincsForsComplete
+import LeanVM.Guest.B1.Sig.SphincsForsComplete
 public import LeanVM.Guest.B1.Sig.SphincsLayersComplete
 public import LeanVM.Guest.B1.Sig.SphincsCompleteBlocks
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«verify_sig_lean_sphincs»
+import LeanVM.Guest.Data.ValNames.verify_sig_lean_sphincs
+public import LeanVM.Guest.B1.Sig.CompleteKit
 
 /-!
 # FORS's cells, two ways

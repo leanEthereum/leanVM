@@ -7,8 +7,11 @@
 
 module
 
-public import LeanVM.Guest.B1.Terminal.InterfaceP
-public import LeanVM.Guest.B1.Placement.Kappas
+import LeanVM.Guest.B1.Placement.Kappas
+public import LeanVM.Guest.B1.Placement.InterfaceP
+import LeanVM.Facts.Layout
+import Mathlib.Data.List.GetD
+import Mathlib.Logic.Equiv.PartialEquiv
 
 /-!
 # The layout
@@ -24,7 +27,7 @@ order `mergeSort` sorts, `List.pairwise_mergeSort`).
 
 namespace LeanVM.Guest.B1.VerifySub
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.B1
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.B1
 open LeanVM.Protocol LeanVM.Protocol.Verifier
 
 @[expose] public section
@@ -101,7 +104,7 @@ theorem placementsOf_getD (kappas : List ℕ) {g : ℕ} (hg : g < kappas.length)
   rfl
 
 theorem placementsOf_snd (kappas : List ℕ) :
-    (placementsOf kappas).2 = max Whir.minLogStack (stackOffsets (Tables.committedKappas kappas)).2 :=
+    (placementsOf kappas).2.1 = max Whir.minLogStack (stackOffsets (Tables.committedKappas kappas)).2 :=
   rfl
 
 /-- **A committed column's placement**: its size and `stackOffsets`'s offset. -/

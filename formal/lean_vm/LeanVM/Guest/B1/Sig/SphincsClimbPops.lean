@@ -8,7 +8,6 @@ module
 
 public import LeanVM.Guest.B1.Sig.SphincsSoundFors
 public import LeanVM.Guest.B1.Sig.BlockPops
-public import LeanVM.Guest.B1.Sig.PopsKit
 
 /-!
 # The climbs' pops

@@ -6,7 +6,11 @@
 
 module
 
-public import LeanVM.Guest.Mode.SoundHint
+import LeanVM.Guest.Mode.SoundHint
+public import LeanVM.Prover.ExecuteHint
+import LeanVM.Guest.Mode.Frame
+import LeanVM.Parameters.Generator
+import LeanVM.Parameters.Field
 
 /-!
 # Heap hints write their destinations

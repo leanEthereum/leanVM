@@ -7,7 +7,13 @@
 module
 
 public import LeanVM.Guest.B1.Tables.FlatLift
-public import Statement.LeanDa
+import Statement.LeanDa
+public import LeanVM.Guest.Budget.Bounded
+public import LeanVM.Guest.Budget.Kids
+import LeanVM.Guest.B1.Tables.FlatAtT
+import LeanVM.Guest.Memory.LiftPure
+import LeanVM.Guest.Memory.GuestFresh
+import LeanVM.Guest.Memory.Retemp
 
 /-!
 # Flat functions, placed, by a tree of honest shape
@@ -21,7 +27,7 @@ callee at its honest arguments, on every memory defined below `2^κ` holding the
 
 namespace LeanVM.Guest.B1.Tables
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Memory
 open LeanVM.Guest.B1.Fwd
 open LeanVM.Guest.B1.Main (Layout MemL RegionL)
 open LeanVM.Protocol.Verifier (gen)
@@ -187,7 +193,6 @@ theorem FlatFn.kidsDTB (F : FlatFn) {κ : ℕ} {args : List E} {L : ℕ → Layo
   rw [ha rd hlow hL] at hv
   exact hT fp rd hlow hL i c (hc' rd hlow hL) ht t r hn hv hbo
 
-set_option maxRecDepth 20000 in
 /-- **A flat function is complete, placed, by a tree of honest shape, within its frame, its
 buffers and its callees' bounds**, its valuation satisfying `Q rd` on each memory `rd`. -/
 theorem flat_completeAtTBR (F : FlatFn) {κ : ℕ} (Lin : Layout) (args rets : List E)
@@ -240,7 +245,6 @@ theorem flat_completeAtTBR (F : FlatFn) {κ : ℕ} (Lin : Layout) (args rets : L
   rw [hcs]
   exact callsMatch_kids _ outs hag ho
 
-set_option maxRecDepth 20000 in
 /-- **`flat_completeAtTBR` returning its buffers**, `Q` a property of the valuation only: the
 returns `rets fp` at the frame pointer `fp`, the function's buffers its returned layout, of which
 `Res` holds. -/

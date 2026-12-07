@@ -10,6 +10,10 @@ data memory, apart and not wrapping around; it returns with `dest` in RAX, the `
 `dest` those that were at `src`, every other byte as it was, and the callee-saved registers kept.
 `memset(dest, c, n)` (RDI, ESI, RDX): likewise with `n` copies of `c`'s low byte. Neither uses
 the stack beyond the return address `call` pushed (`StackOk m 0`).
+
+The contracts say nothing about `df` or the vector registers (`zmms`). No shared function writes
+them (`Common.<Fn>.code_noZmmsDf` in `NativeRustcX64.Callees`), and `Eventually.lift_stripZmmsDf`
+(`Elf.X64.Frame`) shows that a run of a program made of such code keeps both.
 -/
 
 namespace NativeRustcX64
@@ -30,7 +34,8 @@ def Apart (a : BitVec 64) (n : Nat) (a' : BitVec 64) (n' : Nat) : Prop :=
 /-- A register's value. -/
 abbrev reg (m : MachineData) (r : Reg64) : BitVec 64 := m.regs.get64 r
 
-/-- `memcpy`'s precondition; the destination apart from the return address at RSP. -/
+/-- `memcpy`'s precondition; the destination apart from the return address at RSP. `dst` and `src`
+are disjoint (`Apart`), so the contract does not cover `dst = src`, which the code handles too. -/
 def MemcpyPre (m : MachineData) : Prop :=
   let d := reg m .rdi; let s := reg m .rsi; let n := (reg m .rdx).toNat
   StackOk m 0 ∧ Mapped m.dmem d n ∧ Mapped m.dmem s n ∧ NoWrap d n ∧ NoWrap s n ∧

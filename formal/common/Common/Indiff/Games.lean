@@ -4,13 +4,19 @@ public import Common.Sponge
 public import Common.RomComm
 public import Statement.RandomPermutation
 
--- Common/Indiff/Defs.lean
-section
+/-!
+# Games
+
+In parts:
+
+* Indifferentiability: the two worlds and the simulator
+* Indifferentiability: the intermediate games
+-/
 
 @[expose] public section
 
 /-!
-# Indifferentiability: the two worlds and the simulator
+## Indifferentiability: the two worlds and the simulator
 
 The setting is the abstract sponge of `Common.Sponge` over states `(Dg × E) × C` (rate `Dg × E`,
 digest `Dg`, capacity `C`), a padding `P` of messages `Msg` into rate blocks, and an initial state
@@ -116,15 +122,10 @@ end Setting
 end Common
 end
 
-end
-
--- Common/Indiff/Games.lean
-section
-
 @[expose] public section
 
 /-!
-# Indifferentiability: the intermediate games
+## Indifferentiability: the intermediate games
 
 The proof that the real and ideal worlds of `Common.Indiff.Games` are close goes through
 intermediate games. All rooted values are drawn from a random oracle on *paths*: the value of the
@@ -412,6 +413,4 @@ noncomputable def visImpl (P : Padding Msg (Dg × E)) [P.Lawful] (iv : SpState D
 end Setting
 
 end Common
-end
-
 end

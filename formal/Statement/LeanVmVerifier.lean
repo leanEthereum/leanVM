@@ -16,8 +16,8 @@ The leanVM verifier, in reading order:
   `Verifier/Keccak.lean`, `Verifier/RingSwitch.lean`: the arithmetic, the layout, the sumchecks
   and the bus, the WHIR opening, Keccak by GKR, ring switching;
 * `Verifier/Lib.lean`: the verifier, `verifyWith π bytecode publicInput proof`, and the deferring
-  verifier `verifyDeferred`, which an aggregate runs on a child's proof (`verifyBusBalance` says
-  how they differ).
+  verifier `verifyDeferred`, which an aggregate runs on a child's proof (`claimedBytecodeValue`
+  says how they differ).
 -/
 
 @[expose] public section

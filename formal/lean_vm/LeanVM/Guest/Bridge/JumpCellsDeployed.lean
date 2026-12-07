@@ -6,12 +6,13 @@
 
 module
 
-public import LeanVM.Guest.Bridge.JumpCellsOf
-public import LeanVM.Guest.Bridge.JumpCells.All
+import LeanVM.Guest.Bridge.JumpCellsOf
+import LeanVM.Guest.Bridge.JumpCells.All
 public import LeanVM.Guest.Bridge.StepRule
-public import LeanVM.Guest.Bridge.TrackHonest
-public import LeanVM.Prover.ExecuteComplete
 public import LeanVM.Guest.Data.NameStrings
+public import LeanVM.Guest.Bridge.JumpCells
+public import LeanVM.Guest.Memory.HonestX
+import LeanVM.Guest.Budget.FinalP
 
 /-!
 # The jump cells on the deployed guest

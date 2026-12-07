@@ -1,6 +1,7 @@
 module
 
 public import LeanVM.Ram.Rules.Prim
+import LeanVM.Ram.Code.Data
 
 /-!
 # Core rules: the scalar primitives
@@ -36,6 +37,7 @@ theorem BodyRuns.bin {o : Op} {x y : ℕ} (pre : BodyPre L Hmax a D s dest)
     (hc : CodeAt Q s.pc (binI L o dest)) (hA : s.m rA = x) (hB : s.m rB = y) :
     BodyRuns Q L Hmax D s dest (.nat (o.eval x y)) 0 (o.price x y + 2 * a) (s.pc + 3) := by
   refine BodyRuns.regs pre (by decide) ?_ hc.right
+  code_norm hc
   rstep hc 0 (o.price x y) [hA, hB]
   refine RunsTo.stop ⟨by simp, fun x hx ↦ by step_simp [], ?_⟩
   step_simp [hA, hB]
@@ -48,6 +50,7 @@ theorem BodyRuns.or {x y : ℕ} (pre : BodyPre L Hmax a D s dest)
       (Op.price .xor x y + Op.price .and x y + Op.price .xor (x ^^^ y) (x &&& y) + 2 * a)
       (s.pc + 5) := by
   refine BodyRuns.regs pre (by decide) ?_ (hc.drop 3)
+  code_norm hc
   rstep hc 0 (Op.price .xor x y) [hA, hB]
   rstep hc 1 (Op.price .and x y) [hA, hB]
   rstep hc 2 (Op.price .xor (x ^^^ y) (x &&& y)) [hA, hB]
@@ -62,6 +65,7 @@ theorem BodyRuns.mod {x y : ℕ} (pre : BodyPre L Hmax a D s dest)
       (Op.price .div x y + Op.price .mul y (x / y) + Op.price .sub x (y * (x / y)) + 2 * a)
       (s.pc + 5) := by
   refine BodyRuns.regs pre (by decide) ?_ (hc.drop 3)
+  code_norm hc
   rstep hc 0 (Op.price .div x y) [hA, hB]
   rstep hc 1 (Op.price .mul y (x / y)) [hA, hB]
   rstep hc 2 (Op.price .sub x (y * (x / y))) [hA, hB]
@@ -85,6 +89,7 @@ theorem BodyRuns.equal {x y : ℕ} (pre : BodyPre L Hmax a D s dest)
   have p0 := price_add_one (x := 0) (y := L.tagBase) (by omega)
   have p1' := price_add_one (x := 1) (y := L.tagBase) (by omega)
   refine BodyRuns.regs pre (by decide) ?_ (hc.drop 4)
+  code_norm hc
   rstep hc 0 (Op.price .xor x y) [hA, hB]
   rstep hc 1 1 [hA, hB, h1]
   rstep hc 2 1 []
@@ -115,6 +120,7 @@ theorem BodyRuns.lt {x y : ℕ} (pre : BodyPre L Hmax a D s dest)
   have p0 := price_add_one (x := 0) (y := L.tagBase) (by omega)
   have p1 := price_add_one (x := 1) (y := L.tagBase) (by omega)
   refine BodyRuns.regs pre (by decide) ?_ (hc.drop 3)
+  code_norm hc
   rstep hc 0 (Op.price .lessThan x y) [hA, hB]
   rstep hc 1 1 []
   by_cases hxy : x < y

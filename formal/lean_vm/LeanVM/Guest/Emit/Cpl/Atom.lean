@@ -7,12 +7,14 @@
 module
 
 public import LeanVM.Guest.Emit.Cpl.Seg
+import LeanVM.Guest.CheckSound
+import LeanVM.Parameters.Field
 
 /-!
 # Atoms
 
 `seg_atom`: on a frame where each value the atom names holds its word at its cell (`hv`, for the
-values `plumbOk`'s `atomOk` places in the frame), each range check temporary too (`ht`), the
+values `CplK`'s `atomOk` places in the frame), each range check temporary too (`ht`), the
 atom's relation holds (`Atom.Holds`) and a frame address is its run's (`ha`), the atom's emitted
 code is a segment of the run. Its filed facts and frame addresses keep the scope's claims.
 -/
@@ -59,12 +61,12 @@ theorem noJump_mul {x y z : ℕ} : ∀ a b c, EInstr.mul x y z ≠ .jump a b c :
 theorem noJump_deref {x y z : ℕ} {m : DerefMode} : ∀ a b c, EInstr.deref x y z m ≠ .jump a b c := by
   intro _ _ _ h; cases h
 
-theorem seg_putArith (hc : CodeOk X E code) {d : ℕ} {i : EInstr} {st : St} (hs : Sfx E (putArith d i st))
-    (hj : ∀ a b c, i ≠ .jump a b c) (hi : ∀ o k, i ≠ .set o k)
-    (he : ScOk X L fp st.sc → EHolds X L st.pc (addressOfIndex fp) i) : Seg X L fp st (putArith d i st) 0 := by
+theorem seg_putArith (hc : CodeOk X E code) {u : Bool} {d : ℕ} {i : EInstr} {st : St}
+    (hs : Sfx E (putArith u d i st)) (hj : ∀ a b c, i ≠ .jump a b c) (hi : ∀ o k, i ≠ .set o k)
+    (he : ScOk X L fp st.sc → EHolds X L st.pc (addressOfIndex fp) i) : Seg X L fp st (putArith u d i st) 0 := by
   unfold putArith at hs ⊢
   cases hb : (bit st.must d && !idemNew st.sc d i) <;> simp only [hb, Bool.cond_true, Bool.cond_false] at hs ⊢
-  · exact seg_setAvail (seg_put hc (Sfx.of_grows (keeps_setAvail _ _ _).grows hs) hj he)
+  · exact seg_fileUnless u (seg_put hc (Sfx.of_grows (keeps_fileUnless _ _ _ _).grows hs) hj he)
       fun _ o k h ↦ absurd h (hi o k)
   · exact seg_put hc hs hj he
 
@@ -114,7 +116,7 @@ theorem seg_atom (hc : CodeOk X E code) {fin : St} (hfin : Sfx E fin) (hnf : NoF
         have hval : L.read (addressOfIndex fp * addressOfIndex (cl d)) =
             some (immVal X (.lit (limbNat x 0) (limbNat x 1))) := by
           rw [hd, hx]; exact congrArg some (eq_imm_of_limbs rfl rfl)
-        refine seg_setAvail (seg_put hc (sfx_of (keeps_setAvail _ _ _).grows hg hfin) noJump_set fun _ ↦ hval) ?_
+        refine seg_fileUnless _ (seg_put hc (sfx_of (keeps_fileUnless _ _ _ _).grows hg hfin) noJump_set fun _ ↦ hval) ?_
         intro _ o k hi
         cases hi
         rw [← rd_add]; exact hval

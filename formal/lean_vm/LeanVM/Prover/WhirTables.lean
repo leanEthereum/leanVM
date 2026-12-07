@@ -7,17 +7,18 @@
 module
 
 public import Statement.Prover.Whir
-public import LeanVM.Prover.Ntt
-public import LeanVM.Prover.Mle
-public import LeanVM.Protocol.Whir.Complete.Opening
+import LeanVM.Prover.Ntt
+import LeanVM.Prover.Mle
 import LeanVM.ToMathlib.Array
+public import LeanVM.Protocol.Whir.Complete.Encoding
+import LeanVM.Protocol.Verifier.EqKernel
 
 /-!
 # The opening's tables
 
 Each array computation of `Statement/Prover/Whir.lean` is the list computation of the
-specification (`LeanVM.Protocol.Whir.Complete`): the round coefficients (`roundC0A_eq`,
-`roundC2A_eq`), the incremental fold (`toList_foldPairsA`; a fold, the multilinear
+specification (`LeanVM.Protocol.Whir.Complete`): the tail round's coefficients (`prodRound_eq`),
+the incremental fold (`toList_foldPairsA`; a fold, the multilinear
 extension and the equality table are `LeanVM.Prover.Mle`'s), the out-of-domain claim's table
 (`eqKernel_eq_tableOf`), gluing (`toList_glueTablesA`), the query table by tensor products
 (`toList_queryTableA`) and the stack table (`toList_stackTableA`).
@@ -70,13 +71,23 @@ theorem roundC2_eq_sum : ∀ (l m : List E),
   | _ :: _ :: _, [] => by simp [roundC2]
   | _ :: _ :: _, [_] => by simp [roundC2]
 
-theorem roundC0A_eq (W g : Array E) : roundC0A W g = roundC0 W.toList g.toList := by
-  rw [roundC0A, sumRange_eq, roundC0_eq_sum, Array.length_toList, Array.length_toList]
-  simp only [toList_getD_E]
-
-theorem roundC2A_eq (W g : Array E) : roundC2A W g = roundC2 W.toList g.toList := by
-  rw [roundC2A, sumRange_eq, roundC2_eq_sum, Array.length_toList, Array.length_toList]
-  simp only [toList_getD_E]
+/-- **The tail round's polynomial** has the specification's constant and quadratic coefficients
+(`roundC0`, `roundC2`); the linear one is not sent. -/
+theorem prodRound_eq (W g : Array E) (h : W.size = g.size) :
+    prodRound (W, g) = [roundC0 W.toList g.toList, (prodRound (W, g)).getD 1 0,
+      roundC2 W.toList g.toList] := by
+  have hl := length_prodRound (W, g)
+  refine List.ext_getElem (by rw [hl]; rfl) fun j h1 _ ↦ ?_
+  rw [hl] at h1
+  rw [← List.getD_eq_getElem _ 0 (by rw [length_prodRound]; exact h1)]
+  interval_cases j
+  · rw [getD_prodRound, roundC0_eq_sum, Array.length_toList, Array.length_toList, ← h, min_self]
+    simp only [List.getD_cons_zero, toList_getD_E]
+    rfl
+  · rfl
+  · rw [getD_prodRound, roundC2_eq_sum, Array.length_toList, Array.length_toList, ← h, min_self]
+    simp only [List.getD_cons_succ, List.getD_cons_zero, toList_getD_E]
+    rfl
 
 /-! ## The equality kernel -/
 

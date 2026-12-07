@@ -8,7 +8,7 @@ Needs Nim 2.2.12+. In your `.nimble`:
 
 <!-- x-release-please-start-version -->
 ```nim
-requires "https://github.com/leanEthereum/leanVM?subdir=bindings/nim#bindings-v0.19.2"
+requires "https://github.com/leanEthereum/leanVM?subdir=bindings/nim#bindings-v0.22.0"
 ```
 <!-- x-release-please-end -->
 
@@ -16,7 +16,7 @@ Or from the command line:
 
 <!-- x-release-please-start-version -->
 ```sh
-nimble install "https://github.com/leanEthereum/leanVM?subdir=bindings/nim#bindings-v0.19.2"
+nimble install "https://github.com/leanEthereum/leanVM?subdir=bindings/nim#bindings-v0.22.0"
 ```
 <!-- x-release-please-end -->
 
@@ -25,7 +25,7 @@ With [nimbus-build-system](https://github.com/status-im/nimbus-build-system), ve
 <!-- x-release-please-start-version -->
 ```sh
 git submodule add https://github.com/leanEthereum/leanVM vendor/leanVM
-git -C vendor/leanVM checkout bindings-v0.19.2
+git -C vendor/leanVM checkout bindings-v0.22.0
 ```
 <!-- x-release-please-end -->
 
@@ -46,7 +46,7 @@ proc main() =
   seed[0] = 0x01
 
   let
-    xmssKey = XmssSecretKey.fromSeed(seed).expect("key")
+    xmssKey = XmssSecretKey.fromSeedPruned(seed, 0, 1023).expect("key") # a testnet key: fromSeed(seed) is the specification's
     xmssPublicKey = xmssKey.publicKey().expect("public key")
     xmssSignature = xmssKey.sign(message, 7).expect("signature")
   doAssert xmssVerify(xmssPublicKey, message, xmssSignature)
@@ -71,8 +71,11 @@ main()
 ```
 
 - leanXMSS keys are stateful: store your own leaf index next to `XmssSecretKey.toBytes()` and never sign two different messages at the same index.
+- Building a leanXMSS key (`generate`, `fromSeed`, `fromBytes`) hashes all `2^32` one-time keys, which takes hours on one core: build it once and keep its cache (below). The build runs on one thread and can be neither interrupted nor resumed; building the cache in parts, on several threads and with checkpoints, is a coming addition.
+- `XmssSecretKey.fromSeedPruned(seed, first, last)` builds a key over the leaf indices `first .. last` only, both included, for testnets and custom setups as in the example: its public key is not the specification's, so keep the range with the seed. An empty range and a leaf index outside the range are errors.
 - leanSPHINCS keys are stateless and deterministic, and sign at most `2^30` messages.
-- `XmssSecretKey.cacheToBytes()` returns the key's trees, which are not secret; `XmssSecretKey.fromCacheBytes(seed, publicKey, cache)` loads the key from them instead of rebuilding them, checking them against the public key.
+- `toBytes()` is the key's 32-byte seed, which is secret, so `fromBytes` rebuilds the specification's key. Restore a pruned leanXMSS key with `fromSeedPruned` and its range, or from its cache.
+- `XmssSecretKey.cacheToBytes()` returns the key's cache, which is not secret: its range and the lowest level of its tree the key stores (64 MiB for the specification's key). `XmssSecretKey.fromCacheBytes(seed, publicKey, cache)` loads the key, pruned or not, from it instead of building the tree again, checking it against the public key.
 - Fallible calls return `Result[T, string]` from [`results`](https://github.com/arnetheduck/nim-results); verification returns `bool`. Modules are `{.push raises: [], gcsafe.}` and build under `--mm:refc` and `--mm:orc`.
 - Every later call on a closed value returns an error. Do not `close` a value while another thread uses it.
 

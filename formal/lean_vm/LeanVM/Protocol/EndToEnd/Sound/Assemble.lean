@@ -19,15 +19,16 @@ public import LeanVM.Protocol.EndToEnd.Front.LayoutBridgeB
 public import LeanVM.Protocol.Whir.Sound.Sumcheck
 public import LeanVM.Protocol.Whir.Sound.Spec
 public import LeanVM.Protocol.Compile.SpecRules.Cert
-import LeanVM.Protocol.Extraction.Extractor
+public import LeanVM.Protocol.Compile.SpecRules.NeverRet
 
 /-!
 # The specification of the leanVM verifier
 
-`veSpec` is a specification of `verifyExecutionClaims ev bytecode publicInput`
-(`LeanVM.Protocol.Verifier.Claims`, the claim-list form of `Statement/Verifier/Lib.lean`'s
-`verifyExecution`, equal to it by `verifyExecution_claims`) from no doom, rejecting where it returns
-in doom, every group of challenges at most `εmsg = 2^-125` after the grind before it. It composes:
+`veSpec` is a specification of `verifyExecutionClaimsG ev bytecode publicInput`, the claim-list
+form of `Statement/Verifier/Lib.lean`'s `verifyExecution` (`LeanVM.Protocol.Verifier.Claims`)
+returning its data, with the bytecode claim checked right after the bus phase
+(`verifyBusBalanceEv`), from no doom, rejecting where it returns in doom, every group of
+challenges at most `εmsg = 2^-125` after the grind before it. It composes:
 
 1. the announced sizes (dead): no doom. Unless the announced value is the verifier's layout at
    admissible sizes `s` with an admissible WHIR shape (`Good`), the rest is dead;
@@ -49,6 +50,9 @@ in doom, every group of challenges at most `εmsg = 2^-125` after the grind befo
 The opening's and the front phases' specifications are taken at the boundary as the structures
 `OpeningIface` and `FrontIface`, in the shapes W2 and W3 deliver; the assembly is proved against
 them.
+
+The verifier checks the bytecode claim last; `Spec.bindNeverRet` carries the specification there
+(`leanVmSpec`).
 -/
 
 namespace LeanVM.Protocol.EndToEnd.Sound
@@ -112,9 +116,9 @@ structure OpeningIface : Type where
   shape_word : ∀ {μ R cs}, ShapeOK₀ μ R cs → firstWordC cs = some (word₀ cs)
   /-- The stack's root, as `commitStack` reads it, has level 0's shape: what the knowledge
   statement needs for the root's doom to hold on a run. -/
-  shape_commitStack : ∀ {μ R : ℕ}, Whir.Admissible μ R → ∀ {e : Ev},
+  shape_commitStack : ∀ {μ R lanes : ℕ}, Whir.Admissible μ R → ∀ {e : Ev},
     (∀ ht w W, e = Ev.commit ht w W → WellShaped w W) →
-    (commitStack μ R).after [e] = some (.ret ()) → ShapeOK₀ μ R (commits [e])
+    (commitStack μ R lanes).after [e] = some (.ret ()) → ShapeOK₀ μ R (commits [e])
   candidates_finite : ∀ {μ R : ℕ} (W : Word), Whir.Admissible μ R →
     (Candidates μ R (thr₀ μ R) W).Finite
   card_candidates_le : ∀ {μ R : ℕ} (W : Word), Whir.Admissible μ R →
@@ -190,7 +194,7 @@ theorem isMultiaffine_eqEval_any (O : OpeningIface) (z : List E) (n : ℕ) :
 Keccak reduction, returning the column claims left, and the point and slices of `q_keccak`. -/
 def frontProg (ev : List K → List E → E → VerifierProgram Unit) (layout : Verifier.Layout)
     (publicInput : Digest256) : VerifierProgram (List Verifier.ColumnClaim × List E × List E) := do
-  let bus ← verifyBusBalance ev layout
+  let bus ← verifyBusBalanceEv ev layout
   let claims ← tablePhaseClaims layout bus
   let publicClaims ← publicInputPhase layout publicInput
   keccakPhaseClaims layout (claims ++ publicClaims)
@@ -231,48 +235,16 @@ structure FrontIface (ev : List K → List E → E → VerifierProgram Unit) (pr
 
 /-! ## The program after the announced sizes -/
 
-/-- `verify_execution` after the announced sizes `(layout, ρ)`. -/
-def veBody (ev : List K → List E → E → VerifierProgram Unit) (publicInput : Digest256)
-    (layout : Verifier.Layout) (ρ : ℕ) : VerifierProgram Unit := do
-  commitStack layout.stackLog ρ
-  let ood ← readOod layout.stackLog
-  let (claims, keccakPoint, keccakSlices) ← frontProg ev layout publicInput
-  let (ringTarget, ringWeight) ← ringSwitch keccakPoint keccakSlices
-  verifyStackedOpening layout.stackLog ρ
-    (ringSwitchClaim layout ringTarget ringWeight :: claims.map (·.stackClaim layout) ++ [ood])
-
-/-- `veBody`, returning the opening's trace. -/
+/-- `verify_execution` after the announced sizes `(layout, ρ)`, the bytecode claim checked right
+after the bus phase, returning the opening's trace. -/
 def veBodyG (ev : List K → List E → E → VerifierProgram Unit) (publicInput : Digest256)
     (layout : Verifier.Layout) (ρ : ℕ) : VerifierProgram Whir.Sound.WhirTrace := do
-  commitStack layout.stackLog ρ
+  commitStack layout.stackLog ρ layout.stackLanes
   let ood ← readOod layout.stackLog
   let (claims, keccakPoint, keccakSlices) ← frontProg ev layout publicInput
   let (ringTarget, ringWeight) ← ringSwitch keccakPoint keccakSlices
   Whir.Sound.verifyStackedOpeningG layout.stackLog ρ
     (ringSwitchClaim layout ringTarget ringWeight :: claims.map (·.stackClaim layout) ++ [ood])
-
-/-- The ghost body, its trace dropped, is the body. -/
-theorem veBodyG_unit (ev : List K → List E → E → VerifierProgram Unit) (publicInput : Digest256)
-    (layout : Verifier.Layout) (ρ : ℕ) :
-    (veBodyG ev publicInput layout ρ).bind (fun _ ↦ VerifierProgram.ret ()) =
-      veBody ev publicInput layout ρ := by
-  simp only [veBodyG, veBody, VerifierProgram.bind_eq, VerifierProgram.bind_assoc]
-  refine congrArg (VerifierProgram.bind _) (funext fun _ ↦ ?_)
-  refine congrArg (VerifierProgram.bind _) (funext fun ood ↦ ?_)
-  refine congrArg (VerifierProgram.bind _) (funext fun r ↦ ?_)
-  obtain ⟨cl, kp, ks⟩ := r
-  refine congrArg (VerifierProgram.bind _) (funext fun y ↦ ?_)
-  obtain ⟨t, w⟩ := y
-  exact Whir.Sound.verifyStackedOpeningG_unit _ _ _
-
-/-- `verify_execution` is the announced sizes, then `veBody`. -/
-theorem verifyExecutionClaims_eq (ev : List K → List E → E → VerifierProgram Unit)
-    (bytecode : List K) (publicInput : Digest256) :
-    verifyExecutionClaims ev bytecode publicInput =
-      readAnnouncedSizes bytecode >>= fun a ↦ match a with
-        | (layout, ρ) => veBody ev publicInput layout ρ := by
-  simp only [verifyExecutionClaims, veBody, frontProg, VerifierProgram.bind_eq,
-    VerifierProgram.bind_assoc]
 
 /-! ## Moves of the claim-list phases -/
 
@@ -322,7 +294,7 @@ theorem moves_frontProg {ev : List K → List E → E → VerifierProgram Unit}
     (hb : ∀ w p v, Moves G64 False (fun _ ↦ True) (fun _ ↦ False) (ev w p v)) (layout : Verifier.Layout)
     (publicInput : Digest256) :
     Moves G64 False (fun _ ↦ True) (fun _ ↦ False) (frontProg ev layout publicInput) :=
-  Moves.seq' (moves_verifyBusBalance hb layout) fun _ _ ↦
+  Moves.seq' (moves_verifyBusBalanceEv hb layout) fun _ _ ↦
     Moves.seq' (moves_tablePhaseClaims _ _) fun _ _ ↦
       Moves.seq' (moves_publicInputPhase _ _) fun _ _ ↦ moves_keccakPhaseClaims _ _
 
@@ -590,7 +562,7 @@ noncomputable def realSpec (hev : ∀ w p v, Moves G64 False (fun _ ↦ True) (f
     Spec (veBodyG ev pd (verifierLayout prog s) ρ) (fun _ ↦ False) (goodTr O prog input s ρ) εmsg
       0 0 :=
   (commitSpec (fun _ h ↦ RootDoom O prog s ρ (commits h)) (μs prog s) ρ
-      (zero_le (a := εmsg))).bind' fun _ ↦
+      (verifierLayout prog s).stackLanes (zero_le (a := εmsg))).bind' fun _ ↦
     (commitOodSpec (A := O.thr₀) (μs_ne_zero hadm)
         (fun W ↦ ⟨O.candidates_finite W hadm, O.card_candidates_le W hadm⟩)
         (RootDoom O prog s ρ)
@@ -642,22 +614,12 @@ theorem bodySpec_D (a : Verifier.Layout × ℕ) (h : AdmAt prog a) :
   simp only [h, ↓reduceDIte]
   exact (Spec.mono_D _ _ _ _ _ _).trans (Spec.congr_D _ _)
 
-/-- `verify_execution` on the claim-list form, returning the announced value and the opening's
-trace. -/
+/-- `verify_execution` on the claim-list form, the bytecode claim checked right after the bus
+phase, returning the announced value and the opening's trace. -/
 def verifyExecutionClaimsG (ev : List K → List E → E → VerifierProgram Unit) (bytecode : List K)
     (pd : Digest256) : VerifierProgram ((Verifier.Layout × ℕ) × Whir.Sound.WhirTrace) :=
   (readAnnouncedSizes bytecode).bind fun a ↦ (veBodyG ev pd a.1 a.2).bind fun tr ↦
     VerifierProgram.ret (a, tr)
-
-theorem verifyExecutionClaimsG_unit (ev : List K → List E → E → VerifierProgram Unit)
-    (bytecode : List K) (pd : Digest256) :
-    (verifyExecutionClaimsG ev bytecode pd).bind (fun _ ↦ VerifierProgram.ret ()) =
-      verifyExecutionClaims ev bytecode pd := by
-  rw [verifyExecutionClaimsG, verifyExecutionClaims_eq]
-  simp only [VerifierProgram.bind_eq, VerifierProgram.bind_assoc, VerifierProgram.ret_bind]
-  refine congrArg (VerifierProgram.bind _) (funext fun a ↦ ?_)
-  obtain ⟨layout, ρ⟩ := a
-  exact veBodyG_unit ev pd layout ρ
 
 /-- **The specification of `verify_execution`**, on the claim-list form, returning its data. -/
 noncomputable def veSpec (bytecode : List K) :
@@ -668,6 +630,58 @@ noncomputable def veSpec (bytecode : List K) :
       Spec.ret (Post := fun d h ↦ GoodAt O prog input d.1 d.2 (commits h)) (a, tr)
 
 end Whole
+
+/-! ## The bytecode check, early and last -/
+
+/-- `verify_execution` up to the bus phase: the announced value, the OOD claim and the bus's
+result. -/
+def vePre (bytecode : List K) :
+    VerifierProgram ((Verifier.Layout × ℕ) × StackClaim × BusResult) := do
+  let a ← readAnnouncedSizes bytecode
+  commitStack a.1.stackLog a.2 a.1.stackLanes
+  let ood ← readOod a.1.stackLog
+  let bus ← verifyBusBalance a.1
+  return (a, ood, bus)
+
+/-- `verify_execution` after the bus phase, the opening returning its trace. -/
+def veRestG (pd : Digest256) (x : (Verifier.Layout × ℕ) × StackClaim × BusResult) :
+    VerifierProgram Whir.Sound.WhirTrace := do
+  let claims ← tablePhaseClaims x.1.1 x.2.2
+  let publicClaims ← publicInputPhase x.1.1 pd
+  let (claims, keccakPoint, keccakSlices) ← keccakPhaseClaims x.1.1 (claims ++ publicClaims)
+  let (ringTarget, ringWeight) ← ringSwitch keccakPoint keccakSlices
+  Whir.Sound.verifyStackedOpeningG x.1.1.stackLog x.1.2
+    (ringSwitchClaim x.1.1 ringTarget ringWeight :: claims.map (·.stackClaim x.1.1) ++ [x.2.1])
+
+/-- The bus's bytecode claim, checked by `ev`. -/
+def veCheck (ev : List K → List E → E → VerifierProgram Unit)
+    (x : (Verifier.Layout × ℕ) × StackClaim × BusResult) : VerifierProgram Unit :=
+  ev x.1.1.bytecode x.2.2.bytecodePoint x.2.2.bytecodeValue
+
+theorem vePre_ne_ret (bytecode : List K) (x : (Verifier.Layout × ℕ) × StackClaim × BusResult) :
+    vePre bytecode ≠ .ret x := by
+  intro h
+  obtain ⟨a, ha, -⟩ := bind_eq_ret_iff h
+  exact readSizes_ne_ret bytecode a ha
+
+/-- The ghost checks the bytecode claim right after the bus phase. -/
+theorem verifyExecutionClaimsG_eq (ev : List K → List E → E → VerifierProgram Unit)
+    (bytecode : List K) (pd : Digest256) :
+    verifyExecutionClaimsG ev bytecode pd = (vePre bytecode).bind fun x ↦
+      (veCheck ev x).bind fun _ ↦ (veRestG pd x).bind fun tr ↦ VerifierProgram.ret (x.1, tr) := by
+  simp only [verifyExecutionClaimsG, veBodyG, frontProg, verifyBusBalanceEv, vePre, veRestG,
+    veCheck, VerifierProgram.bind_eq, VerifierProgram.pure_eq, VerifierProgram.bind_assoc,
+    VerifierProgram.ret_bind]
+
+/-- `verify_execution` checks the bytecode claim last. -/
+theorem verifyExecution_eq (ev : List K → List E → E → VerifierProgram Unit) (bytecode : List K)
+    (pd : Digest256) :
+    verifyExecution ev bytecode pd = (vePre bytecode).bind fun x ↦
+      (veRestG pd x).bind fun _ ↦ veCheck ev x := by
+  rw [verifyExecution_claims]
+  simp only [verifyExecutionClaims, vePre, veRestG, veCheck,
+    ← Whir.Sound.verifyStackedOpeningG_unit, VerifierProgram.bind_eq, VerifierProgram.pure_eq,
+    VerifierProgram.bind_assoc, VerifierProgram.ret_bind]
 
 /-! ## Accepting at the root -/
 
@@ -726,16 +740,49 @@ section Program
 variable (O : OpeningIface) {prog : LeanIsaProgram} {input : PublicInput} {pd : Digest256}
   (F : FrontIface computedBytecodeValue prog input pd)
 
-/-- The leanVM verifier program, returning its verdict and its data. -/
+/-- The leanVM verifier program, the bytecode claim checked right after the bus phase, returning
+its verdict and its data. -/
 def leanVmProgramG (bytecode : List K) (pd : Digest256) :
     VerifierProgram (Bool × ((Verifier.Layout × ℕ) × Whir.Sound.WhirTrace)) :=
   (verifyExecutionClaimsG computedBytecodeValue bytecode pd).bind fun d ↦ VerifierProgram.ret (true, d)
 
+/-- The ghost's verdict: the bytecode check right after the bus phase. -/
 theorem leanVmProgramG_eq (bytecode : List K) (pd : Digest256) :
     (leanVmProgramG bytecode pd).bind (fun r ↦ VerifierProgram.ret r.1) =
-      leanVmVerifierProgram bytecode pd := by
-  rw [leanVmProgram_eq, ← verifyExecutionClaimsG_unit, leanVmProgramG]
+      (vePre bytecode).bind fun x ↦ (veCheck computedBytecodeValue x).bind fun _ ↦
+        (veRestG pd x).bind fun _ ↦ VerifierProgram.ret true := by
+  rw [leanVmProgramG, verifyExecutionClaimsG_eq]
   simp only [VerifierProgram.bind_assoc, VerifierProgram.ret_bind]
+
+/-- The leanVM verifier: the bytecode check last. -/
+theorem leanVmVerifierProgram_eq (bytecode : List K) (pd : Digest256) :
+    leanVmVerifierProgram bytecode pd = (vePre bytecode).bind fun x ↦
+      (veRestG pd x).bind fun _ ↦ (veCheck computedBytecodeValue x).bind fun _ ↦
+        VerifierProgram.ret true := by
+  unfold leanVmVerifierProgram
+  rw [verifyExecution_eq]
+  simp only [VerifierProgram.bind_eq, VerifierProgram.pure_eq, VerifierProgram.bind_assoc]
+
+/-- **The check moved last** changes the verifier after the bus phase only where it fails, to a
+continuation that never returns. -/
+theorem leanVmVerifierProgram_cont (pd : Digest256)
+    (x : (Verifier.Layout × ℕ) × StackClaim × BusResult) :
+    ((veRestG pd x).bind fun _ ↦ (veCheck computedBytecodeValue x).bind fun _ ↦
+        VerifierProgram.ret true) =
+      ((veCheck computedBytecodeValue x).bind fun _ ↦ (veRestG pd x).bind fun _ ↦
+        VerifierProgram.ret true) ∨
+    ((veRestG pd x).bind fun _ ↦ (veCheck computedBytecodeValue x).bind fun _ ↦
+        VerifierProgram.ret true).NeverRet :=
+  VerifierProgram.bind_postpone (VerifierProgram.require_eq_or _) _ _
+
+/-- **Where the verifier returns, the ghost returns the same verdict.** -/
+theorem leanVmProgramG_ret {bytecode : List K} {pd : Digest256} {l : List Ev} {b : Bool}
+    (h : (leanVmVerifierProgram bytecode pd).after l = some (.ret b)) :
+    ((leanVmProgramG bytecode pd).bind fun r ↦ VerifierProgram.ret r.1).after l =
+      some (.ret b) := by
+  rw [leanVmVerifierProgram_eq] at h
+  rw [leanVmProgramG_eq]
+  exact VerifierProgram.after_ret_of_bind (leanVmVerifierProgram_cont pd) h
 
 /-- **An accepting run is good**: wherever the leanVM verifier accepts after a history, the
 data its ghost returns there is good. -/
@@ -748,6 +795,9 @@ def GoodRun (bytecode : List K) (pd : Digest256) (h : List Ev) : Prop :=
 @[irreducible] noncomputable def leanVmSpec (bytecode : List K) :
     Spec (leanVmVerifierProgram bytecode pd) (fun _ ↦ False)
       (fun b h ↦ b = false ∨ GoodRun O (prog := prog) (input := input) bytecode pd h) εmsg 0 0 :=
+  Spec.congr (leanVmVerifierProgram_eq bytecode pd).symm <|
+  Spec.bindNeverRet (leanVmVerifierProgram_cont pd) <|
+  Spec.congr (leanVmProgramG_eq bytecode pd) <|
   (Spec.atRoot ((veSpec O F moves_computedBytecodeValue bytecode).bind' fun d ↦
     Spec.ret (Post := fun r h ↦ GoodAt O prog input r.2.1 r.2.2 (commits h)) (T := 0)
       (true, d)) |>.bind' fun r ↦
@@ -758,7 +808,7 @@ def GoodRun (bytecode : List K) (pd : Digest256) (h : List Ev) : Prop :=
         simp only [VerifierProgram.bind_eq] at h2
         rw [h2] at hd
         obtain rfl := (VerifierProgram.ret.inj (Option.some.inj hd))
-        exact hp.1) (fun _ _ h ↦ h) le_rfl le_rfl le_rfl).congr (leanVmProgramG_eq bytecode pd)
+        exact hp.1) (fun _ _ h ↦ h) le_rfl le_rfl le_rfl)
 
 theorem verifyExecutionClaimsG_ne_ret (bytecode : List K) (pd : Digest256)
     (d : (Verifier.Layout × ℕ) × Whir.Sound.WhirTrace) :
@@ -779,7 +829,8 @@ theorem leanVmProgramG_ne_ret (bytecode : List K) (pd : Digest256)
 theorem leanVmSpec_D_nil (bytecode : List K) : ¬ (leanVmSpec O F bytecode).D [] [] := by
   intro hD
   rw [leanVmSpec] at hD
-  erw [Spec.congr_D] at hD
+  erw [Spec.congr_D, Spec.bindNeverRet_D, Spec.congr_D] at hD
+  refine hD.elim (fun hD ↦ ?_) (VerifierProgram.not_badAt_nil (vePre_ne_ret bytecode))
   have h1 := (Spec.bindD_none
     (retSplit_eq_none_of_after rfl (leanVmProgramG_ne_ret bytecode pd))).1 hD
   have h2 := (Spec.bindD_none

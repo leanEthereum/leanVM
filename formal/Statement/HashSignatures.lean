@@ -6,11 +6,13 @@ public import Statement.Fast.Keccak
 /-!
 # Hash-based signatures: what leanXMSS and leanSPHINCS share
 
-The sizes and types both schemes use; their tweakable hash's input and truncation (`hasherInput`,
-`truncateHash`), each scheme laying out its own address; and, over a permutation `π` in any monad
-(namespace `HashSig.OverPermutation`), the hash `H` (`keccakHash`), the hash chains and Merkle paths
-every chain and path of both schemes instantiates (`walkChain`, `foldPath`), and leanXMSS's Merkle
-trees (`buildTree`).
+The sizes and types both schemes use, messages (`Message`, 32 bytes) among them; their byte
+encodings and decodings (`littleEndianBytes`, `ofLittleEndianBytes`, `digestsPayload`,
+`digestsOfPayload`); their tweakable hash's input and truncation (`hasherInput`, `truncateHash`),
+each scheme laying out its own address; and, over a permutation `π` in any monad (namespace
+`HashSig.OverPermutation`), the hash `H` (`keccakHash`), the hash chains and Merkle paths every
+chain and path of both schemes instantiates (`walkChain`, `foldPath`), and leanXMSS's Merkle trees
+(`buildTree`).
 -/
 
 @[expose] public section
@@ -26,13 +28,10 @@ def digestBits : Nat := 128
 /-- `w`: the bits of a Winternitz digit (`2`). -/
 def winternitzBits : Nat := 2
 def chainLength : Nat := 2 ^ winternitzBits
-/-- The key's secret seed `S_0`, `256` bits. -/
-abbrev MasterSeed := BitVec 256
 /-- A digest: a tweakable hash's output, `n` bits (a chain value, a Merkle node, a root). -/
 abbrev Digest := BitVec digestBits
 /-- The hash `H`'s output, `256` bits, before truncation to a digest. -/
 abbrev HashOutput := BitVec 256
-abbrev Message := BitVec 256
 /-- The public parameter `P`, `128` bits, prefixed to every addressed (tweakable) hash call. -/
 abbrev PublicParameter := BitVec 128
 abbrev Randomizer := Digest
@@ -47,23 +46,26 @@ little-endian bit vector. -/
 def truncateHash (output : HashOutput) : Digest :=
   output.extractLsb' 0 digestBits
 
-/-- leanXMSS's public key `pk = (root, P)`; leanSPHINCS's is `Sphincs.PublicKey`. -/
-structure PublicKey where
-  /-- The Merkle root over the key's one-time public keys. -/
-  root : Digest
-  parameter : PublicParameter
+/-- **A message**: its 32 bytes. -/
+structure Message where
+  bytes : Vector UInt8 32
 deriving DecidableEq
 
 def littleEndianBytes (byteCount : Nat) (value : BitVec (8 * byteCount)) : List UInt8 :=
   List.ofFn fun index : Fin byteCount =>
     UInt8.ofBitVec (value.extractLsb' (8 * index.val) 8)
 
-def PublicKey.toBytes (publicKey : PublicKey) : List UInt8 :=
-  littleEndianBytes 16 publicKey.root ++ littleEndianBytes 16 publicKey.parameter
+/-- `LE^{-1}`: the bit vector whose `byteCount` little-endian bytes are `bytes`. -/
+def ofLittleEndianBytes (byteCount : Nat) (bytes : List UInt8) : BitVec (8 * byteCount) :=
+  BitVec.ofNat (8 * byteCount) (bytes.foldr (fun byte acc ↦ byte.toNat + 256 * acc) 0)
 
 /-- `d_0 || ... || d_{n-1}`, 16 bytes each: a one-time key's chain ends, which its leaf hashes. -/
 def digestsPayload {n : Nat} (digests : Fin n → Digest) : HashInput :=
   (List.ofFn digests).flatMap (littleEndianBytes 16)
+
+/-- The `n` digests `digestsPayload` lays out: digest `i` is bytes `16 i` to `16 i + 15`. -/
+def digestsOfPayload (n : Nat) (bytes : List UInt8) : Fin n → Digest :=
+  fun i ↦ ofLittleEndianBytes 16 ((bytes.drop (16 * i.val)).take 16)
 
 /-- The first `n` base-`2^w` digits of a digest, little endian: digit `i` is bits `w i` to
 `w i + w - 1`, how far a WOTS+C signature opens chain `i`. -/
@@ -77,10 +79,6 @@ def digitSum {n : Nat} (word : Fin n → WinternitzDigit) : Nat := ∑ i, (word 
 (leanXMSS's public parameter `P`), the address each scheme's own. -/
 def hasherInput (hashPrefix : PublicParameter) (address payload : HashInput) : HashInput :=
   littleEndianBytes 16 hashPrefix ++ address ++ payload
-
-noncomputable def sampleMasterSeed : ProbComp MasterSeed :=
-  letI := SampleableType.ofFintype MasterSeed
-  $ᵗ MasterSeed
 
 namespace OverPermutation
 

@@ -7,7 +7,6 @@
 
 module
 
-import LeanVM.Protocol.LeanIsa.Read
 public import LeanVM.Protocol.LeanIsa
 
 /-!
@@ -71,41 +70,26 @@ def channelOf : Side → Fin 3 → RawChannel K
 /-- The arity of pair `k`'s messages. -/
 def arityOf (k : Fin 3) : ℕ := ![2, 4, 15] k
 
-/-- The three separators are distinct and nonzero. -/
-private theorem gpow_facts : addressOfIndex 0 ≠ addressOfIndex 1 ∧ addressOfIndex 0 ≠ addressOfIndex
-    2 ∧ addressOfIndex 1 ≠ addressOfIndex 2 ∧ addressOfIndex 0 ≠ 0 ∧
-    addressOfIndex 1 ≠ 0 ∧ addressOfIndex 2 ≠ 0 := by
-  decide +kernel
-
 /-- An interaction's side and separator are those of pair `k` exactly on pair `k`'s channel of
 that side: the bus reads both off the channel's name. -/
 private theorem view_iff (ch : RawChannel K) (side : Side) (k : Fin 3) :
     (sideOf (channelDir ch) = side ∧ channelSep ch = addressOfIndex k) ↔
       ch.name = (channelOf side k).name := by
-  obtain ⟨h01, h02, h12, h0, h1, h2⟩ := gpow_facts
   unfold channelDir channelSep
   generalize ch.name = n
   simp only [StatePull, StatePush, MemPull, MemPush, BytecodePull, BytecodePush]
-  by_cases a : n = "st.pull"
-  · subst a; cases side <;> fin_cases k <;> simp_all [sideOf, channelOf, pushOf, pullOf,
-        Channel.toRaw, StatePull, StatePush, MemPull, MemPush, BytecodePull, BytecodePush, Ne.symm]
-  by_cases b : n = "st.push"
-  · subst b; cases side <;> fin_cases k <;> simp_all [sideOf, channelOf, pushOf, pullOf,
-        Channel.toRaw, StatePull, StatePush, MemPull, MemPush, BytecodePull, BytecodePush, Ne.symm]
-  by_cases c : n = "mem.pull"
-  · subst c; cases side <;> fin_cases k <;> simp_all [sideOf, channelOf, pushOf, pullOf,
-        Channel.toRaw, StatePull, StatePush, MemPull, MemPush, BytecodePull, BytecodePush, Ne.symm]
-  by_cases d : n = "mem.push"
-  · subst d; cases side <;> fin_cases k <;> simp_all [sideOf, channelOf, pushOf, pullOf,
-        Channel.toRaw, StatePull, StatePush, MemPull, MemPush, BytecodePull, BytecodePush, Ne.symm]
-  by_cases e : n = "bc.pull"
-  · subst e; cases side <;> fin_cases k <;> simp_all [sideOf, channelOf, pushOf, pullOf,
-        Channel.toRaw, StatePull, StatePush, MemPull, MemPush, BytecodePull, BytecodePush, Ne.symm]
-  by_cases f : n = "bc.push"
-  · subst f; cases side <;> fin_cases k <;> simp_all [sideOf, channelOf, pushOf, pullOf,
-        Channel.toRaw, StatePull, StatePush, MemPull, MemPush, BytecodePull, BytecodePush, Ne.symm]
-  cases side <;> fin_cases k <;> simp_all [sideOf, channelOf, pushOf, pullOf, Channel.toRaw,
-      StatePull, StatePush, MemPull, MemPush, BytecodePull, BytecodePush, Ne.symm]
+  by_cases hn : n ∈ ["st.pull", "st.push", "mem.pull", "mem.push", "bc.pull", "bc.push"]
+  · -- a channel of the bus: each case is closed
+    simp only [List.mem_cons, List.not_mem_nil, or_false] at hn
+    rcases hn with rfl | rfl | rfl | rfl | rfl | rfl <;> cases side <;> fin_cases k <;>
+      decide +kernel
+  · -- any other name: the separator is `0`, which no pair's is, and no pair's channel has it
+    simp only [List.mem_cons, List.not_mem_nil, or_false, not_or] at hn
+    obtain ⟨a, b, c, d, e, f⟩ := hn
+    simp only [a, b, c, d, e, f, or_self, ite_false]
+    refine iff_of_false (fun h ↦ absurd h.2.symm (by fin_cases k <;> decide +kernel)) fun h ↦ ?_
+    cases side <;> fin_cases k <;> simp_all [channelOf, pushOf, pullOf, Channel.toRaw, StatePull,
+      StatePush, MemPull, MemPush, BytecodePull, BytecodePush]
 
 /-- A channel of the table has the separator of one of the three pairs. -/
 private theorem channelSep_of_mem {ch : RawChannel K} (h : (ch.name, ch.arity) ∈ channelTable) :
@@ -541,7 +525,9 @@ theorem boundaryTuples_push :
       simp only [List.map_cons, List.map_map]
       refine congrArg₂ _ (Vector.get_ofFn _ _) (congrArg _ (List.map_congr_left fun k _ ↦ ?_))
       exact Vector.get_ofFn _ _
-    exact (congrArg (fun l : List K ↦ tupleOf (addressOfIndex 2) l.toArray) hl).trans rfl
+    rw [show channelSep BytecodePush.toRaw = addressOfIndex 2 by decide +kernel,
+      List.append_toArray]
+    simp only [List.append_eq, List.cons_append, List.nil_append, hl]
 
 /-- The pull side's boundary tuples: the final state, the memory finalize, the bytecode finalize. -/
 theorem boundaryTuples_pull :
@@ -576,7 +562,9 @@ theorem boundaryTuples_pull :
       simp only [List.map_cons, List.map_map]
       refine congrArg₂ _ (Vector.get_ofFn _ _) (congrArg₂ _ rfl (List.map_congr_left fun k _ ↦ ?_))
       exact Vector.get_ofFn _ _
-    exact (congrArg (fun l : List K ↦ tupleOf (addressOfIndex 2) l.toArray) hl).trans rfl
+    rw [show channelSep BytecodePull.toRaw = addressOfIndex 2 by decide +kernel,
+      List.append_toArray]
+    simp only [List.append_eq, List.cons_append, List.nil_append, hl]
 /-- How the bus views the six channels' messages. -/
 private theorem nameView_six (m : Array K) :
     nameView (StatePush.name, m) = (.push, tupleOf (addressOfIndex 0) m) ∧

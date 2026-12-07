@@ -7,7 +7,7 @@ public import NativeRustcArm.Code.Sphincs.SphincsVerify.Part2
 public import NativeRustcArm.Code.Sphincs.SphincsVerify.Part3
 public import NativeRustcArm.Code.Sphincs.SphincsVerify.Part4
 public import NativeRustcArm.Code.Sphincs.SphincsVerify.Part5
-public import NativeRustcArm.Code.Infix
+public import Elf.Infix
 public meta import RustcIngest.Arm
 
 ingest_arm "NativeRustcArm" "NativeRustcArm/Code/Sphincs/SphincsVerify.lean"

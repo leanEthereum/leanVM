@@ -7,8 +7,8 @@
 
 module
 
-public import LeanVM.Guest.B1.Sig.WotsSound
 public import LeanVM.Guest.B1.Sig.XmssScheme
+public import LeanVM.Guest.B1.Sig.KeccakMsg
 
 /-!
 # Merkle paths, sound
@@ -16,7 +16,7 @@ public import LeanVM.Guest.B1.Sig.XmssScheme
 * `k64_sound`: `keccak([m0, m1], [m2, m3], out)` writes `hcell` of the four cells into `out`;
 * `mFold`: a path's levels from a node, forward, level `l` hashing `P`, the level's address and
   the pair in the order of its bit (`bit = 0`: the node then its sibling); `mFold_eq_xFold`: it is
-  the schemes' `xFold`;
+  the schemes' `xFold`; `mFold_add`, `mFold_congr'`, `xFold_windows`: a fold in pieces;
 * `IsBit`, `isBit_cases`: a bit pinned Boolean is `0` or `1`.
 -/
 
@@ -70,6 +70,40 @@ theorem mFold_eq_xFold (pp : E) (A : Nat → E) (bits : Nat → Bool) (sibs : Na
   | m + 1, x => by
       rw [mFold_succ, mFold_eq_xFold pp A bits sibs m x, Nat.zero_add]
       rfl
+
+theorem mFold_add (pp : E) (A : Nat → E) (bits : Nat → Bool) (sibs : Nat → E) :
+    ∀ (m n l : Nat) (x : E), mFold pp A bits sibs (m + n) l x =
+      mFold pp A bits sibs n (l + m) (mFold pp A bits sibs m l x)
+  | 0, n, l, x => by rw [Nat.zero_add, Nat.add_zero]; rfl
+  | m + 1, n, l, x => by
+      rw [show m + 1 + n = (m + n) + 1 by omega, mFold, mFold_add pp A bits sibs m n (l + 1),
+        show l + 1 + m = l + (m + 1) by omega]
+      rfl
+
+/-- Two folds whose levels agree, each from its own start. -/
+theorem mFold_congr' {pp : E} {A A' : Nat → E} {bits bits' : Nat → Bool} {sibs sibs' : Nat → E} :
+    ∀ m l l' x, (∀ j < m, A (l + j) = A' (l' + j) ∧ bits (l + j) = bits' (l' + j) ∧ sibs (l + j) = sibs' (l' + j)) →
+      mFold pp A bits sibs m l x = mFold pp A' bits' sibs' m l' x
+  | 0, _, _, _, _ => rfl
+  | m + 1, l, l', x, h => by
+      simp only [mFold]
+      obtain ⟨h1, h2, h3⟩ := h 0 (by omega)
+      simp only [Nat.add_zero] at h1 h2 h3
+      rw [h1, h2, h3]
+      exact mFold_congr' m (l + 1) (l' + 1) _ fun j hj => by
+        have := h (j + 1) (by omega)
+        rwa [show l + (j + 1) = l + 1 + j by omega, show l' + (j + 1) = l' + 1 + j by omega] at this
+
+/-- **A path of `n` windows of eight levels**: when each window's node is the fold of its eight
+levels over the node before, the last node is the path's fold. -/
+theorem xFold_windows {pp : E} {A : Nat → E} {bits : Nat → Bool} {sibs : Nat → E} {X : Nat → E} :
+    ∀ n, (∀ w < n, X (w + 1) = mFold pp A bits sibs 8 (8 * w) (X w)) →
+      xFold pp A bits sibs (8 * n) (X 0) = X n
+  | 0, _ => rfl
+  | n + 1, h => by
+      rw [← mFold_eq_xFold, show 8 * (n + 1) = 8 * n + 8 by ring, mFold_add, mFold_eq_xFold,
+        xFold_windows n (fun w hw => h w (by omega)), Nat.zero_add]
+      exact (h n (by omega)).symm
 
 /-- A bit pinned Boolean. -/
 def IsBit (x : E) : Prop := x * x = x

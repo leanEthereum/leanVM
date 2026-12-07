@@ -140,22 +140,18 @@ theorem find_da_column_offsets :
     coreProgram.find? fn_idx% «da_column_offsets» = some fn% «da_column_offsets» :=
   coreProgram_find?_at (j := idx% «da_column_offsets») rfl
 
-set_option maxRecDepth 100000 in
 theorem find_da_expand_L6_L7 :
     coreProgram.find? fn_idx% «da_expand__L6_L7» = some fn% «da_expand__L6_L7» :=
   coreProgram_find?_at (j := idx% «da_expand__L6_L7») rfl
 
-set_option maxRecDepth 100000 in
 theorem find_da_factors_L13_L7_L0 :
     coreProgram.find? fn_idx% «da_factors__L13_L7_L0» = some fn% «da_factors__L13_L7_L0» :=
   coreProgram_find?_at (j := idx% «da_factors__L13_L7_L0») rfl
 
-set_option maxRecDepth 100000 in
 theorem find_da_expand_L13_L7 :
     coreProgram.find? fn_idx% «da_expand__L13_L7» = some fn% «da_expand__L13_L7» :=
   coreProgram_find?_at (j := idx% «da_expand__L13_L7») rfl
 
-set_option maxRecDepth 100000 in
 theorem find_da_factors_L6_L7_L128 :
     coreProgram.find? fn_idx% «da_factors__L6_L7_L128» = some fn% «da_factors__L6_L7_L128» :=
   coreProgram_find?_at (j := idx% «da_factors__L6_L7_L128») rfl

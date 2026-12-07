@@ -4,7 +4,7 @@
 * `CoreMode/GenCert/<group>.lean`: each routed function's certificate (`Fn.«k».modeCert`: its
   `envC`, `funC` and code), its callees' signatures (`modeSigs`), the pack's list (`CorePack.«p».certs`)
   and each one's static facts, frame interface (`fnSpec_core` of its `fnSpecC`), code, termination
-  facts (`termOk_of` at its index) and residuals (`NzOnly CoreMode.coreNzs`), its packs' parts by groups of packs
+  facts (`termOk_of_J` at its glue's `tie`) and residuals (`NzOnly CoreMode.coreNzs`), its packs' parts by groups of packs
   (`genfiles.group_packs`);
 * `CoreMode/Gen/Certs/List.lean`: the list `coreCerts`, pack by pack, and the core data `coreTable`;
 * `CoreMode/Gen/Certs/Nodup.lean`: no entry twice;

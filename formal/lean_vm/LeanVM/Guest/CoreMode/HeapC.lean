@@ -12,6 +12,8 @@ public import LeanVM.Guest.CoreMode.HeapCSig
 public import LeanVM.Guest.Bridge.JumpCellsDefs
 public import LeanVM.Guest.Memory.SelArm
 import LeanVM.Guest.TrieFacts
+public import LeanVM.Guest.Memory.Static
+public import LeanVM.Guest.Memory.Fresh
 
 /-!
 # The heap check with calls and loops
@@ -1635,9 +1637,6 @@ theorem selArmsOk_cons {pows : PowTree} {sigOf : FnId → HSig} {f : Fn} {H : HC
     {as : List HArm} (h : heapOkC1 pows sigOf (selF H.sel r f) (H.arm a) = true)
     (hs : selArmsOk pows sigOf f H (r + 1) as = true) : selArmsOk pows sigOf f H r (a :: as) = true := by
   simp [selArmsOk, h, hs]
-
-theorem selArmsOk_nil {pows : PowTree} {sigOf : FnId → HSig} {f : Fn} {H : HCert} {r : ℕ} :
-    selArmsOk pows sigOf f H r [] = true := rfl
 
 theorem getF_keysT : ∀ (l : List ℕ) (t : Trie Unit) {k : ℕ}, (getF (keysT l t) k).isSome = true →
     k ∈ l ∨ (getF t k).isSome = true

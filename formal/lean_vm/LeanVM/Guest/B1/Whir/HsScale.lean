@@ -9,14 +9,13 @@ module
 
 public import LeanVM.Guest.B1.Whir.Template
 public import LeanVM.Guest.B1.Whir.Vanish
-public import LeanVM.Guest.Pow
 public import LeanVM.Guest.B1.Opening.NovelEval
 
 /-!
 # The normalizers' values
 
 `hsScale v bits c init` (`Template.lean`) multiplies `init` by `VANISH_INVS_BY_COLS[v + i]` over the set
-bits `i < bits` of `c` with `Pow.mulN`, the product of `K` on words (`Pow.ofBits_mulN`).
+bits `i < bits` of `c` with `mulN`, the product of `K` on words (`ofBits_mulN`).
 
 * `ofBits_hsScale`: `hsScale` multiplies `init` by the inverses' words over `c`'s bits;
 * `ofBits_hsScale_norm`: where the tables hold the roots (`vanishOk v (μ + 1)`),
@@ -27,7 +26,7 @@ bits `i < bits` of `c` with `Pow.mulN`, the product of `K` on words (`Pow.ofBits
   `μ = logCols`;
 * `hsScale_final` (`osHsFinal`): the final lane's is `hsNorm yrLog (yrLog + 1) c`.
 
-With `NovelEval.residual_high_eq` and `NovelEval.novelSum_eq_novelEval` these turn the guest's
+With `residual_high_eq` and `ffVal_eq_novelEval` these turn the guest's
 `novel_eval` into the verifier's `novelEval`.
 -/
 
@@ -60,7 +59,7 @@ theorem ofBits_hsScale (v c init : ℕ) : ∀ bits : ℕ,
     unfold hsScale at ih ⊢
     rw [List.range_succ, List.foldl_append, List.foldl_cons, List.foldl_nil, Finset.prod_range_succ]
     split
-    · rw [Pow.ofBits_mulN, ih]; ring
+    · rw [ofBits_mulN, ih]; ring
     · rw [ih, mul_one]
 
 /-- **A normalizer's value**, where the tables hold the roots. -/

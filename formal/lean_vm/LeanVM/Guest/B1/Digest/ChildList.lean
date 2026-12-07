@@ -1,24 +1,30 @@
 /-
   LeanVM.Guest.B1.Digest.ChildList
 
-  B1 for `child_claim_list_any` (TRIAGE #89): a child's claim list
+  B1 for `child_claim_list_any`: a child's claim list
   rebuilt from this node's table through hinted slots, each marked in the coverage table, and its
   digest.
 -/
 
 module
 
-public import LeanVM.Guest.B1.Digest.ClaimList
+import LeanVM.Guest.B1.Digest.ClaimList
 public import LeanVM.Guest.B1.Digest.ChildListDefs
-public import LeanVM.Guest.B1.Digest.ChildListLasts
+import LeanVM.Guest.B1.Digest.ChildListLasts
 public import LeanVM.Guest.Data.NameStrings
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«child_claim_list_any»
-import LeanVM.Guest.Data.ValNames.«child_claim_list_last__L»
+import LeanVM.Guest.Data.ValNames.child_claim_list_any
+import LeanVM.Guest.Data.ValNames.child_claim_list_last__L
 import LeanVM.Guest.B1.Common.Find
 import LeanVM.ToMathlib.List
-meta import LeanVM.Guest.KernelRfl
-import LeanVM.Guest.StmtsAppend
+meta import LeanVM.KernelRfl
+public import LeanVM.Guest.StmtsAppend
+public import LeanVM.Guest.B1.Digest.ClaimListDefs
+public import LeanVM.Guest.B1.Digest.Interface
+import LeanVM.Guest.B1.Digest.Range
+import LeanVM.Guest.Value.Bits
+import LeanVM.Parameters.Generator
+import Mathlib.Logic.Equiv.PartialEquiv
 
 /-!
 # `child_claim_list_any`
@@ -231,7 +237,6 @@ theorem length_ccMsg (o0 n : ℕ) : (ccMsg o0 n).length = 4 * n := by simp [ccMs
 /-! ## `child_claim_list_last__L{k}` -/
 
 
-set_option maxRecDepth 100000 in
 theorem ccl_idx : ∀ k < 17, coreProgram.find? (cclNames.getD k 0) = some
     (coreProgram.getD (idx% «child_claim_list_last__L0» + k) default) :=
   find_run (by decide +kernel)
@@ -278,35 +283,29 @@ theorem childLast_sound {rd : Reader} (hm : MemOk rd) {k : ℕ} (hk : k < 17) {a
 /-! ## The frame loops of child claims: `m` claims a frame -/
 
 -- `child_claim_list_any_loop0`: 136 claims a frame, 64 blocks.
-set_option maxRecDepth 100000 in
 theorem any136_nb : (anySpec 136 22 1924 (loopAtoms (coreProgram.getD
     idx% «child_claim_list_any_loop0» default))).nb = 64 := by
   decide +kernel
 
 -- Its check, on the literal index.
-set_option maxRecDepth 100000 in
 theorem any136_ok : anyOk (coreProgram.getD idx% «child_claim_list_any_loop0» default)
     fn_idx% «child_claim_list_any_loop0» 136 22 15 21 1924 = true := by
   rw [anyOk_eq, any136Atoms_eq, any136Idx_eq]; decide +kernel
 
-set_option maxRecDepth 100000 in
 theorem any136_idx : coreProgram.find? fn_idx% «child_claim_list_any_loop0» = some
     (coreProgram.getD idx% «child_claim_list_any_loop0» default) :=
   find_of_idx (j := idx% «child_claim_list_any_loop0»)
 
 
 -- `child_claim_list_any_loop1`: 17 claims a frame, 8 blocks.
-set_option maxRecDepth 100000 in
 theorem any17_ok : anyOk (coreProgram.getD idx% «child_claim_list_any_loop1» default)
     fn_idx% «child_claim_list_any_loop1» 17 19 12 18 255 = true := by
   rw [anyOk_eq]; decide +kernel
 
-set_option maxRecDepth 100000 in
 theorem any17_idx : coreProgram.find? fn_idx% «child_claim_list_any_loop1» = some
     (coreProgram.getD idx% «child_claim_list_any_loop1» default) :=
   find_of_idx (j := idx% «child_claim_list_any_loop1»)
 
-set_option maxRecDepth 100000 in
 theorem any17_nb : (anySpec 17 19 255 (loopAtoms (coreProgram.getD
     idx% «child_claim_list_any_loop1» default))).nb = 8 := by
   decide +kernel
@@ -432,7 +431,6 @@ theorem childFrames_of_loop {rd : Reader} (hm : MemOk rd) {f : FnId} {j m o0 p0 
 /-- `child_claim_list_any`'s body before its `ret`. -/
 noncomputable def anyFlat : List Stmt := (Fn.body fn% «child_claim_list_any»).dropLast
 
-set_option maxRecDepth 100000 in
 theorem child_claim_list_any_shape : Fn.body fn% «child_claim_list_any» = anyFlat ⧺ [.ret [.n (val% «child_claim_list_any» "s11#0"),
     .n (val% «child_claim_list_any» "s11#0[1]")]] := by
   kernel_rfl
@@ -463,7 +461,6 @@ noncomputable def anyBodyOk : Bool :=
   (atomsIn anyFlat).any (isCopyAt (.n (val% «child_claim_list_any» "s11#0")) (.n (val% «child_claim_list_any» "d0"))) &&
   (atomsIn anyFlat).any (isCopyAt (.n (val% «child_claim_list_any» "s11#0[1]")) (.n (val% «child_claim_list_any» "d1")))
 
-set_option maxRecDepth 100000 in
 theorem anyBody_ok : anyBodyOk = true := by decide +kernel
 
 theorem find_child_claim_list_any :

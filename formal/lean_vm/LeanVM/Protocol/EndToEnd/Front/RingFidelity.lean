@@ -14,6 +14,7 @@ public import LeanVM.Protocol.Keccak.Multilinear
 public import LeanVM.Protocol.Keccak.Linear
 import LeanVM.Protocol.EndToEnd.Front.LayoutStack
 import LeanVM.Protocol.EndToEnd.Front.LayoutArith
+import LeanVM.Protocol.Whir.Complete.Tables
 
 /-!
 # The ring claim on the stack

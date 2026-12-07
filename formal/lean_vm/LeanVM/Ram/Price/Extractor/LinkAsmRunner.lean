@@ -1,10 +1,11 @@
 module
 
-public import LeanVM.Ram.Price.Extractor.LinkAsmKeccak
+import LeanVM.Ram.Price.Extractor.LinkAsmKeccak
 public import LeanVM.Ram.Price.Extractor.AsmRunner
 public import LeanVM.Facts.LayoutBound
-public import LeanVM.Protocol.EndToEnd.Front.LayoutInstance
-public meta import Lean.Elab.Tactic
+import LeanVM.Protocol.EndToEnd.Front.LayoutInstance
+public import LeanVM.Ram.Extractor.CompiledRunner
+import LeanVM.Ram.Price.Extractor.LinkKit
 
 /-!
 # Compiled prices within the models: the candidate run
@@ -199,27 +200,6 @@ theorem powSq_price_le (a : K) : ∀ (k n : ℕ), n < 2 ^ k → k ≤ 64 →
       split <;> kit_omega [run_atoms]
 
 /-! ## Bounding the primitives -/
-
-/-- Splits every `Option` match of the goal on a term that is not a constructor, reducing the
-branches. -/
-syntax "cases_opts" : tactic
-
-open Lean Elab Tactic Meta in
-elab_rules : tactic
-  | `(tactic| cases_opts) => withMainContext do
-    let tgt ← instantiateMVars (← getMainTarget)
-    let found ← IO.mkRef (none : Option Expr)
-    forEachExpr tgt fun e ↦ do
-      if (← found.get).isNone then
-        let t? := if e.isAppOfArity ``Option.casesOn 5 then some (e.getArg! 2)
-          else if e.isAppOfArity ``Option.rec 5 then some (e.getArg! 4) else none
-        if let some t := t? then
-          if !(t.isAppOf ``Option.none || t.isAppOf ``Option.some) && !t.hasLooseBVars then
-            found.set (some t)
-    if let some t ← found.get then
-      let ts ← Term.exprToSyntax t
-      evalTactic (← `(tactic| (generalize $ts = x; cases x <;> try simp only [])))
-      evalTactic (← `(tactic| all_goals cases_opts))
 
 /-! ## Cells -/
 
@@ -560,28 +540,6 @@ theorem pcFinal_price_le (prog : LeanIsaProgram) :
   rw [LeanIsaProgram.pcFinal.c0.price_eq]
   bound_ops
   kit_omega [run_atoms]
-
-private theorem foldr_add_eq (l : List ℕ) : List.foldr (fun x1 x2 ↦ x1 + x2) 0 l = l.sum := by
-  induction l with
-  | nil => rfl
-  | cons x l ih => rw [List.foldr_cons, ih, List.sum_cons]
-
-/-- A sum of numbers whose total is below `2^64`. -/
-theorem sumNat_price_le : ∀ l : List ℕ, l.sum < 2 ^ 64 →
-    List.sum.c1.price l ≤ loop l.length 47 + 102
-  | [], _ => by
-    rw [List.sum.c1.price_eq, List.foldr.c0.price_eq]
-    simp only [List.length_nil, loop]
-    kit_omega [run_atoms]
-  | x :: l, h => by
-    have ih := sumNat_price_le l (by simp at h; omega)
-    have := op_le_word (o := .add) (a := x) (b := l.sum) (by simp at h; omega)
-      (by simp at h; omega)
-    rw [List.sum.c1.price_eq] at ih ⊢
-    rw [List.foldr.c0.price_eq]
-    simp only [List.length_cons, Nat.lt_add_one, ↓reduceIte, loop_succ, foldr_add_eq]
-    rw [List.sum.c1.lam0.price_eq]
-    kit_omega [run_atoms]
 
 theorem sum_map_pow_le : ∀ l : List ℕ, (∀ x ∈ l, x ≤ 30) →
     (l.map fun x ↦ 2 ^ x).sum ≤ l.length * 2 ^ 30

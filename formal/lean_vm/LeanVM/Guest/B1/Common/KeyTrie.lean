@@ -7,7 +7,6 @@
 
 module
 
-public import Mathlib.Data.List.Basic
 public import LeanVM.Guest.Core
 
 /-!

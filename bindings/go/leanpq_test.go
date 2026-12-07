@@ -17,11 +17,11 @@ func TestEncodingLengths(t *testing.T) {
 	if sphincsRecordLen != 7804 {
 		t.Fatalf("leanSPHINCS record length = %d, want 7804", sphincsRecordLen)
 	}
-	if got := len(XmssSignature{}); got != 2404 {
-		t.Fatalf("leanXMSS signature length = %d, want 2404", got)
+	if got := len(XmssSignature{}); got != 1556 {
+		t.Fatalf("leanXMSS signature length = %d, want 1556", got)
 	}
-	if xmssRecordLen != 2468 {
-		t.Fatalf("leanXMSS record length = %d, want 2468", xmssRecordLen)
+	if xmssRecordLen != 1620 {
+		t.Fatalf("leanXMSS record length = %d, want 1620", xmssRecordLen)
 	}
 	if got := len(VrfProof{}); got != 1024 {
 		t.Fatalf("VRF proof length = %d, want 1024", got)
@@ -44,6 +44,17 @@ func TestSignAndVerify(t *testing.T) {
 	if XmssVerify(xmssPublicKey, other, xmssSignature) == nil {
 		t.Fatal("leanXMSS signature must not verify under another message")
 	}
+	first, last, err := xmssKey.LeafIndices()
+	if err != nil || first != 0 || last != 15 {
+		t.Fatalf("leanXMSS leaf indices = %d to %d (%v), want 0 to 15", first, last, err)
+	}
+	// The checked error, by its message: a caught panic is an error too.
+	if _, err := xmssKey.Sign(message, 16); err == nil || err.Error() != "leanpq: leanXMSS leaf index 16 is outside the key's range" {
+		t.Fatalf("a leanXMSS key must not sign outside its range: %v", err)
+	}
+	if _, err := XmssSecretKeyFromSeedPruned(bytes32(1), 8, 7); err == nil || err.Error() != "leanpq: leanXMSS leaf-index range from 8 to 7 is empty" {
+		t.Fatalf("an empty leanXMSS range must be rejected: %v", err)
+	}
 
 	sphincsKey := mustSphincsKey(t, bytes32(2))
 	sphincsPublicKey := mustSphincsPublicKey(t, sphincsKey)
@@ -59,17 +70,41 @@ func TestSignAndVerify(t *testing.T) {
 	}
 }
 
+func TestXmssSignsAcrossItsRangeOnly(t *testing.T) {
+	message := bytes32(0x42)
+	const last = 1<<32 - 1
+
+	// The last two leaf indices: the key signs at the last one, and not below its first.
+	key, err := XmssSecretKeyFromSeedPruned(bytes32(1), last-1, last)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer key.Close()
+	if first, end, err := key.LeafIndices(); err != nil || first != last-1 || end != last {
+		t.Fatalf("leanXMSS leaf indices = %d to %d (%v), want %d to %d", first, end, err, uint32(last-1), uint32(last))
+	}
+	signature, err := key.Sign(message, last)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := XmssVerify(mustXmssPublicKey(t, key), message, signature); err != nil {
+		t.Fatalf("leanXMSS signature at the last leaf index must verify: %v", err)
+	}
+	if _, err := key.Sign(message, last-2); err == nil || err.Error() != "leanpq: leanXMSS leaf index 4294967293 is outside the key's range" {
+		t.Fatalf("a leanXMSS key must not sign below its range: %v", err)
+	}
+
+	// A secret key of another length is refused before any hashing: 32 bytes would build the whole tree.
+	if _, err := XmssSecretKeyFromBytes(make([]byte, 31)); err == nil || err.Error() != "leanpq: leanXMSS secret key must be 32 bytes, got 31" {
+		t.Fatalf("a 31-byte leanXMSS secret key must be rejected: %v", err)
+	}
+}
+
 func TestXmssKeyLoadsFromItsTreeCache(t *testing.T) {
 	message := bytes32(7)
 	seed := bytes32(8)
 
 	key := mustXmssKey(t, seed)
-	if err := key.SetBottomTreeCacheSize(2); err != nil {
-		t.Fatal(err)
-	}
-	if err := key.Prepare(3); err != nil {
-		t.Fatal(err)
-	}
 	cache, err := key.CacheBytes()
 	if err != nil {
 		t.Fatal(err)
@@ -82,6 +117,9 @@ func TestXmssKeyLoadsFromItsTreeCache(t *testing.T) {
 	defer loaded.Close()
 	if mustXmssPublicKey(t, loaded) != publicKey {
 		t.Fatal("loaded leanXMSS key must keep its public key")
+	}
+	if first, last, err := loaded.LeafIndices(); err != nil || first != 0 || last != 15 {
+		t.Fatalf("loaded leanXMSS leaf indices = %d to %d (%v), want 0 to 15", first, last, err)
 	}
 	want, err := key.Sign(message, 3)
 	if err != nil {
@@ -101,7 +139,7 @@ func TestXmssKeyLoadsFromItsTreeCache(t *testing.T) {
 		t.Fatal("a cache of another length must be rejected")
 	}
 	tampered := append([]byte(nil), cache...)
-	tampered[0] ^= 1
+	tampered[len(tampered)-1] ^= 1
 	if _, err := XmssSecretKeyFromCacheBytes(seed, publicKey, tampered); err == nil {
 		t.Fatal("a tampered cache must be rejected")
 	}
@@ -119,7 +157,7 @@ func TestSecretKeysRoundTripThroughBytes(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	restoredXmss, err := XmssSecretKeyFromBytes(encoded)
+	restoredXmss, err := XmssSecretKeyFromSeedPruned([32]byte(encoded), 0, 15)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -462,6 +500,7 @@ func TestSetupKeepsItsThreadCount(t *testing.T) {
 	if err := Setup(0); err != nil {
 		t.Fatal(err)
 	}
+	SetLowMemory(false)
 	if err := Setup(0); err != nil {
 		t.Fatalf("Setup must accept the running thread count again: %v", err)
 	}
@@ -504,9 +543,10 @@ func TestConcurrentNativeErrors(t *testing.T) {
 	workers.Wait()
 }
 
+// mustXmssKey returns the key of seed pruned to the leaf indices 0 to 15: the whole tree is too slow.
 func mustXmssKey(t *testing.T, seed [32]byte) *XmssSecretKey {
 	t.Helper()
-	key, err := XmssSecretKeyFromSeed(seed)
+	key, err := XmssSecretKeyFromSeedPruned(seed, 0, 15)
 	if err != nil {
 		t.Fatal(err)
 	}

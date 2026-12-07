@@ -1,7 +1,8 @@
 module
 
-public import LeanVM.Ram.Rules.CoreCall
-public import LeanVM.Ram.Rules.CoreData
+import LeanVM.Ram.Rules.CoreCall
+import LeanVM.Ram.Rules.CoreData
+public import LeanVM.Ram.Runs
 
 /-!
 # Rules: variables, literals, `let`, constructors, fields, matches, calls, closures
@@ -37,9 +38,6 @@ theorem rawVar {i : ℕ} {v : MachineValue} (h : env[i]? = some v) : Runs P env 
 
 theorem natLit (n : ℕ) : Runs P env (.literal (.nat n)) (encodeValue n) 0 := Runs.val _
 
-theorem boolLit (b : Bool) : Runs P env (.literal (MachineValue.ofBool b)) (encodeValue b) 0 :=
-  Runs.val _
-
 /-! ## `let` -/
 
 theorem letInS {d₀ d₁ d₂ : Dict} {t b : Term} {v : α} {f : α → β} {c : ℕ} {e : α → ℕ}
@@ -53,18 +51,6 @@ theorem letIn {t b : Term} {v : α} {f : α → β} {c : ℕ} {d : α → ℕ}
     (hb : ∀ x, x = v → Runs P (encodeValue x :: env) b (encodeValue (f x)) (d x)) :
     Runs P env (.letIn t b) (encodeValue (f v)) (c + d v + Price.letIn) :=
   fun d₀ ↦ letInS (h d₀) fun x hx ↦ hb x hx d₀
-
-/-- `let`, the body run with the value itself in front of the environment. -/
-theorem letVS {d₀ d₁ d₂ : Dict} {t b : Term} {v : α} {w : β} {c e : ℕ}
-    (h : RunsS P env d₀ t (encodeValue v) d₁ c)
-    (hb : RunsS P (encodeValue v :: env) d₁ b (encodeValue w) d₂ e) :
-    RunsS P env d₀ (.letIn t b) (encodeValue w) d₂ (c + e + Price.letIn) :=
-  RunsS.letIn h hb
-
-theorem letV {t b : Term} {v : α} {w : β} {c d : ℕ} (h : Runs P env t (encodeValue v) c)
-    (hb : Runs P (encodeValue v :: env) b (encodeValue w) d) :
-    Runs P env (.letIn t b) (encodeValue w) (c + d + Price.letIn) :=
-  Runs.letIn h hb
 
 /-! ## Constructors and fields -/
 

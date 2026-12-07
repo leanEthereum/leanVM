@@ -9,18 +9,20 @@
 module
 
 public import LeanVM.Guest.Lift.SpWotsLeaf
-public import LeanVM.Guest.B1.Sig.Interface
-public import LeanVM.Guest.B1.Sig.XmssSegData
+import LeanVM.Guest.B1.Sig.Interface
+import LeanVM.Guest.B1.Sig.XmssSegData
 public import LeanVM.Guest.Lift.XmssLeaf
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«main_loop2»
+import LeanVM.Guest.Data.ValNames.main_loop2
 public import LeanVM.Guest.Data.NameStrings
+public import LeanVM.Guest.B1.Sig.SphincsCompleteSpec
+import LeanVM.Guest.Memory.GuestWf
 
 /-!
 # The signature verifiers, placed
 
 **`verify_lean_xmss`** is inline in `main_loop2`: its statements `xSeg` are a leaf block whose only
-loads are the claim's four words at the pointer `.n 65` (`segLoad`, by the kernel on the data:
+loads are the claim's four words at the pointer `s3#2` (`segLoad`, by the kernel on the data:
 `xSeg_leafOk`; `loads_seg`), for the placed form of `main_loop2`.
 
 **`sp_wots`** is a leaf body loading nothing (`spWots_leafOk`): with B1's completeness
@@ -46,8 +48,8 @@ variable {fs : FnId → ℕ} {cert : FnId → V → ℕ}
 
 /-! ## `verify_lean_xmss`, inline in `main_loop2` -/
 
-/-- `xSeg`, `main_loop2`'s statements `9` to `321`. -/
-theorem xSeg_length : B1.Sig.xSeg.length = 313 := by
+/-- `xSeg`, `main_loop2`'s statements `9` to `195`. -/
+theorem xSeg_length : B1.Sig.xSeg.length = 187 := by
   have h := congrArg List.length B1.Sig.loop2_split
   rw [main_loop2_length, List.length_append, List.length_append] at h
   have h9 : B1.Sig.l2Pre.length = 9 := rfl
@@ -59,7 +61,7 @@ theorem xSeg_eq_data : B1.Sig.xSeg = ((fn% «main_loop2»).body.drop (pos% «mai
     List.take_left' xSeg_length]
 
 /-- **The check loads only the claim**: atoms, branches and arms, its loads the claim's words at
-`.n 65`. -/
+its pointer `s3#2`. -/
 theorem xSeg_leafOk : Stmt.leafOkList segLoad B1.Sig.xSeg = true := by
   rw [xSeg_eq_data]; exact loop2Seg_leafOk
 
@@ -110,11 +112,11 @@ set_option maxRecDepth 100000 in
 /-- **`verify_sig_lean_sphincs` loads only the claim and the byte table**, its calls of `sp_wots`
 loading nothing, from B1's completeness with its loads. -/
 theorem verify_sig_lean_sphincs_relIn (hc : B1.Sig.SphincsCompleteSpecs)
-    {rd : Reader} {R : ℕ → Prop} {p bb : E} {pk : Sphincs.PublicKey} {m : HashSig.Message}
-    {sig : Sphincs.Signature} (hrd : B1.Sig.MemOK rd 256) (hbb : B1.Sig.ByteBits rd bb)
+    {rd : Reader} {R : ℕ → Prop} {p bb : E} {pk : Sphincs.PublicKeyFields} {m : HashSig.Message}
+    {sig : Sphincs.SignatureFields} (hrd : B1.Sig.MemOK rd 256) (hbb : B1.Sig.ByteBits rd bb)
     (hat : B1.Sig.ClaimAt rd p (B1.Sig.cellOf128 pk.publicSeed) (B1.Sig.cellOf128 pk.root)
-      (B1.Sig.cellOf128 (m.extractLsb' 0 128)) (B1.Sig.cellOf128 (m.extractLsb' 128 128)))
-    (hv : Sphincs.verifyWithKeccak pk m sig = true)
+      (B1.Sig.msgLo m) (B1.Sig.msgHi m))
+    (hv : Sphincs.verifyWithKeccak pk.toPublicKey m sig.toSignature = true)
     (hreg : ∀ k < 4, ∃ i, p.limb 0 * addressOfIndex k = addressOfIndex i ∧ R i)
     (hregb : ∀ v < 256, ∃ i, bb.limb 0 * addressOfIndex v = addressOfIndex i ∧ R i) :
     coreProgram.RelIn rd R fn_idx% «verify_sig_lean_sphincs» [p, bb] [] := by

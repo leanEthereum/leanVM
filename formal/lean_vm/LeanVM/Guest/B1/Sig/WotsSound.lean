@@ -9,6 +9,7 @@ module
 
 public import LeanVM.Guest.B1.Sig.WotsT
 public import LeanVM.Guest.B1.Sig.KeccakMsg
+public import LeanVM.Guest.Value.Tower
 
 /-!
 # WOTS+C, sound
@@ -56,7 +57,7 @@ theorem mem_walkT_step (W : WotsT) {i : Nat} {slot : Nat → Nat} {stride d b j 
     (hx : x ∈ W.step i (d + j) (if j = 0 then .n b else .n (slot (d + j - 1))) (b + 1 + j * stride)
       (slot (d + j))) :
     x ∈ walkT W i slot stride d b := by
-  simp only [walkT, hd, ↓reduceIte, List.mem_cons, List.mem_flatMap, List.mem_range]
+  simp only [walkT_def, hd, ↓reduceIte, List.mem_cons, List.mem_flatMap, List.mem_range]
   exact Or.inr ⟨j, hj, hx⟩
 
 /-- **A walk reaches its tip**: the slot of step `2` holds chain `i` from the start, `3 - d` steps
@@ -87,19 +88,19 @@ theorem walkT_sound {W : WotsT} {f : Nat → Nat → E → E} (hs : StepSound rd
 /-! ## Arms -/
 
 /-- The base chain `r + j` walks from in `walksT` from chain `r` at base `b`. -/
-def walkBase (stride k : Nat) : Nat → Nat → Nat → Nat
+def walkBase (stride : Nat → Nat) (k : Nat) : Nat → Nat → Nat → Nat
   | _, 0, b => b
-  | r, j + 1, b => walkBase stride k (r + 1) j (b + walkSize stride (k / 4 ^ r % 4))
+  | r, j + 1, b => walkBase stride k (r + 1) j (b + walkSize (stride r) (k / 4 ^ r % 4))
 
-theorem mem_walksT (W : WotsT) (slots : Nat → Nat → Nat) (first k stride : Nat) :
-    ∀ (m r b j : Nat), j < m → ∀ x ∈ walkT W (first + (r + j)) (slots (r + j)) stride
+theorem mem_walksT (W : WotsT) (slots : Nat → Nat → Nat) (first k : Nat) (stride : Nat → Nat) :
+    ∀ (m r b j : Nat), j < m → ∀ x ∈ walkT W (first + (r + j)) (slots (r + j)) (stride (r + j))
       (k / 4 ^ (r + j) % 4) (walkBase stride k r j b), x ∈ (walksT W slots first k stride m r b).1
   | 0, _, _, j, hj => absurd hj (by omega)
   | m + 1, r, b, 0, _ => fun x hx => by
-      simp only [walksT, List.mem_append]
+      simp only [walksT_succ, List.mem_append]
       exact Or.inl (by simpa [walkBase] using hx)
   | m + 1, r, b, j + 1, hj => fun x hx => by
-      simp only [walksT, List.mem_append]
+      simp only [walksT_succ, List.mem_append]
       refine Or.inr (mem_walksT W slots first k stride m (r + 1) _ j (by omega) x ?_)
       simpa [walkBase, show r + 1 + j = r + (j + 1) by omega] using hx
 
@@ -129,17 +130,17 @@ structure ArmOK (W : WotsT) (f : Nat → Nat → E → E) (σ : Val) (slots : Na
   prod : σ prodOut = (if fold then 1 else σ prodIn) * σ (W.power (digitSum k n))
   enc : σ encOut = (if fold then 0 else σ encIn) + lit (W.enc first n k)
 
-/-- The start of chain `r` in arm `k` from base `b`. -/
-def armStart (W : WotsT) (slots : Nat → Nat → Nat) (_fold : Bool) (k b r : Nat) : V :=
-  walkStartV (slots r) (k / 4 ^ r % 4) (walkBase (if k = 0 then W.size + 1 else W.size) k 0 r b)
+/-- The start of chain `first + r` in arm `k` from base `b`. -/
+def armStart (W : WotsT) (slots : Nat → Nat → Nat) (first : Nat) (_fold : Bool) (k b r : Nat) : V :=
+  walkStartV (slots r) (k / 4 ^ r % 4) (walkBase (armStride W first k) k 0 r b)
 
 /-- **An arm**: its walks reach their tips from their starts, the product and the encoding are
 folded. -/
 theorem armT_sound {W : WotsT} {f : Nat → Nat → E → E} (hs : StepSound rd σ W f)
     {slots : Nat → Nat → Nat} {first n : Nat} {fold : Bool} {prodIn encIn prodOut encOut : V}
     {k b : Nat} (h : AtomsHold rd σ (armT W slots first n fold prodIn encIn prodOut encOut k b).1) :
-    ArmOK W f σ slots first n fold prodIn encIn prodOut encOut k (armStart W slots fold k b) := by
-  have hws : AtomsHold rd σ (walksT W slots first k (if k = 0 then W.size + 1 else W.size) n 0 b).1 := by
+    ArmOK W f σ slots first n fold prodIn encIn prodOut encOut k (armStart W slots first fold k b) := by
+  have hws : AtomsHold rd σ (walksT W slots first k (armStride W first k) n 0 b).1 := by
     refine h.sub fun x hx => ?_
     unfold armT
     cases fold <;> by_cases hk : k = 0 <;> simp [hk] at hx ⊢ <;> simp [hx]
@@ -167,9 +168,9 @@ theorem armT_sound {W : WotsT} {f : Nat → Nat → E → E} (hs : StepSound rd 
         have hl : lit (W.enc first n 0) = 0 := by simp [W.enc_zero, lit, word_zero]
         rw [e, hl, add_zero]
         rfl
-      · have he1 := hin (cst (walksT W slots first k W.size n 0 b).2 (lit (W.enc first n k))) (by
-          unfold armT; simp [hk])
-        have he2 := hin (addS encOut encIn (.n (walksT W slots first k W.size n 0 b).2)) (by
+      · have he1 := hin (cst (walksT W slots first k (armStride W first k) n 0 b).2
+          (lit (W.enc first n k))) (by unfold armT; simp [hk])
+        have he2 := hin (addS encOut encIn (.n (walksT W slots first k (armStride W first k) n 0 b).2)) (by
           unfold armT; simp [hk])
         have e1 := he1.atom (List.mem_singleton_self _)
         have e2 := he2.atom (List.mem_singleton_self _)
@@ -196,17 +197,18 @@ theorem atomsOnly_flatMap {α : Type} (f : α → List Stmt) (hf : ∀ a, atomsO
 
 theorem walkT_atoms {W : WotsT} (hW : StepAtoms W) (i : Nat) (slot : Nat → Nat) (stride d b : Nat) :
     atomsOnly (walkT W i slot stride d b) = true := by
-  unfold walkT
+  rw [walkT_def]
   split
   · rfl
   · simp only [hintW, atomsOnly_cons_atom]
     exact atomsOnly_flatMap _ (fun j => hW _ _ _ _ _) _
 
-theorem walksT_atoms {W : WotsT} (hW : StepAtoms W) (slots : Nat → Nat → Nat) (first k stride : Nat) :
+theorem walksT_atoms {W : WotsT} (hW : StepAtoms W) (slots : Nat → Nat → Nat) (first k : Nat)
+    (stride : Nat → Nat) :
     ∀ m r b, atomsOnly (walksT W slots first k stride m r b).1 = true
   | 0, _, _ => rfl
   | m + 1, r, b => by
-      simp only [walksT, atomsOnly_append, walkT_atoms hW, walksT_atoms hW slots first k stride m,
+      simp only [walksT_succ, atomsOnly_append, walkT_atoms hW, walksT_atoms hW slots first k stride m,
         Bool.and_self]
 
 theorem armT_atoms {W : WotsT} (hW : StepAtoms W) (slots : Nat → Nat → Nat) (first n : Nat)
@@ -250,9 +252,9 @@ theorem groupD_sound {W : WotsT} (hW : StepAtoms W) {first n : Nat} {fold : Bool
     (h : Stmt.HoldsList C rd σ ((groupD W first n fold prodIn encIn d pre b).1 ++ rest) next kret) :
     Stmt.HoldsList C rd σ rest next kret ∧ AtomsHold rd σ pre ∧ ∃ k < 4 ^ n,
       σ (.n d) = ofK (addressOfIndex k) ∧
-      AtomsHold rd σ (armT W (slotsT W fold b) first n fold prodIn encIn (prodT W fold n b)
-        (encT W fold n b) k (armBase W (slotsT W fold b) first n fold prodIn encIn (prodT W fold n b)
-          (encT W fold n b) 0 k (b + 6))).1 := by
+      AtomsHold rd σ (armT W (slotsT W first fold b) first n fold prodIn encIn (prodT W first fold n b)
+        (encT W first fold n b) k (armBase W (slotsT W first fold b) first n fold prodIn encIn
+          (prodT W first fold n b) (encT W first fold n b) 0 k (b + 6))).1 := by
   simp only [groupD, rangeS, List.cons_append, List.nil_append, List.append_assoc] at h
   have h1 := holdsList_split_atoms hpre h.2.2.2
   have hm : Stmt.Holds C rd σ (.match_ (.n d) _) (Stmt.HoldsList C rd σ rest next kret) kret :=

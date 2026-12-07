@@ -7,10 +7,10 @@
 
 module
 
-public import LeanVM.Guest.Exact.Free
 public import LeanVM.Guest.Pack.verify_sig_lean_sphincs.Core
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«verify_sig_lean_sphincs»
+import LeanVM.Guest.Data.ValNames.verify_sig_lean_sphincs
+public import LeanVM.Guest.Exact.Atoms
 
 namespace LeanVM.Guest.B1.Sig
 

@@ -8,15 +8,22 @@
 
 module
 
-public import LeanVM.Guest.CoreMode.Fam.ResA
+import LeanVM.Guest.CoreMode.Fam.ResA
 public import LeanVM.Guest.CoreMode.Fn.child_claim_list_mono.MonoReplay
 public import LeanVM.Guest.CoreMode.Fn.child_claim_list_mono.MonoDefs
 public import LeanVM.Guest.B1.Digest.ChildDigest
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«child_claim_list_digest»
-import LeanVM.Guest.Data.ValNames.«child_claim_list_mono»
-import LeanVM.Guest.Data.ValNames.«child_claim_list_mono_last__L0»
+import LeanVM.Guest.Data.ValNames.child_claim_list_digest
+import LeanVM.Guest.Data.ValNames.child_claim_list_mono
+import LeanVM.Guest.Data.ValNames.child_claim_list_mono_last__L0
 public import LeanVM.Guest.Data.NameStrings
+public import LeanVM.Guest.CoreMode.Fam.ResS
+import LeanVM.Guest.CoreMode.Fam.ResT
+import LeanVM.Guest.CoreMode.Fam.RefAll
+import LeanVM.Guest.B2C.FrameAll
+import LeanVM.Guest.B1.Digest.MonoLasts
+import LeanVM.Guest.B1.Digest.Range
+import Clean.Air.Verifier
 
 /-!
 # The gap walk's records down the honest tree
@@ -198,7 +205,7 @@ theorem monoQ_step (hO : MonoOk) (hr : r.Ok) :
   obtain ⟨fn, hfn, hpar, -⟩ := hJv'
   have hc : c ∈ calls es := List.mem_of_getElem? hci
   have hfnI : fnI ∈ coreProgram := List.mem_of_find?_eq_some hfI
-  have hnI : fnI.id = fI := fn_name_of_find hfI
+  have hnI : fnI.id = fI := Program.id_of_find? hfI
   have hJtot : (Memory.Tree.node f σ bufs kids).total B2C.fs ≤ 2 ^ 28 := by
     have := inst_total hr J hJS; rwa [hJt] at this
   have hcall : Res.monoCallers.all (fun p => p.1 != c.f || fnI.id == p.2 || (fnI.id == c.f && fnI.loop)) =

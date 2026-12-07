@@ -35,17 +35,6 @@ def addSlice.fast (off : ℕ) (vals : Array E) (s : E) : ℕ → Array E → Arr
   | zero => rfl
   | succ n ih => exact ih _
 
-/-- `mulLineFrom`, copied. -/
-def mulLineFrom.fast (a₀ a₁ : E) : E → List E → List E
-  | prev, [] => [mulE a₁ prev]
-  | prev, p :: ps => (mulE a₀ p + mulE a₁ prev) :: mulLineFrom.fast a₀ a₁ p ps
-
-@[csimp] theorem mulLineFrom.fast_eq : @mulLineFrom = @mulLineFrom.fast := by
-  funext a₀ a₁ prev ps
-  induction ps generalizing prev with
-  | nil => rfl
-  | cons p ps ih => simp only [mulLineFrom, mulLineFrom.fast, ih, mulE]
-
 /-- `treeLayers`, copied. -/
 def treeLayers.fast : ℕ → Array E → List (Array E)
   | 0, t => [t]
@@ -81,7 +70,7 @@ def levelsA.fast : ℕ → List Whir.Level → Array E → Array E → Script Un
     | [] => do
       Script.sendList p.toList
       Script.grindBits Whir.queryGrindingBits
-      let _ ← sampleQueriesS depth level.queries level.queries
+      let _ ← Script.follow (sampleQueries depth level.queries)
       let _ ← Script.queryS
       tailA mu w (p.extract 0 (2 ^ mu))
     | next :: _ => do
@@ -93,7 +82,7 @@ def levelsA.fast : ℕ → List Whir.Level → Array E → Array E → Script Un
       let e := eqTable z
       Script.sendE (dotA low e)
       Script.grindBits Whir.queryGrindingBits
-      let queries ← sampleQueriesS depth level.queries level.queries
+      let queries ← Script.follow (sampleQueries depth level.queries)
       let lam ← Script.sampleE
       let _ ← Script.queryS
       levelsA.fast mu rest low
@@ -204,14 +193,13 @@ variable {m : Type → Type} [Monad m] (F : KeccakState → m KeccakState)
 
 /-- `runFrom`, copied. -/
 def runFrom.fast (fuel : ℕ) {α β : Type} :
-    VerifierProgram α → Option (Script β) → Sponge → List Tree →
-      m (Option (List E × List (List Opening)))
-  | .ret _, _, _, _ => pure (some ([], []))
-  | .fail, _, _, _ => pure (some ([], []))
+    VerifierProgram α → Option (Script β) → Sponge → List (Tree × ℕ) → m (Option Bytes)
+  | .ret _, _, _, _ => pure (some [])
+  | .fail, _, _, _ => pure (some [])
   | .read k, S, sp, cs => do
     let sp' ← absorb F sp (Script.msgOf S) dsObserve
     let r ← runFrom.fast fuel (k (Script.msgOf S)) (Script.afterSend S) sp' cs
-    pure (r.map fun t ↦ (Script.msgOf S :: t.1, t.2))
+    pure (r.map ((Script.msgOf S).toBytes ++ ·))
   | .sample k, S, sp, cs => do
     let r ← squeeze F sp
     runFrom.fast fuel (k r.1) (Script.afterSample r.1 S) r.2 cs
@@ -221,19 +209,19 @@ def runFrom.fast (fuel : ℕ) {α β : Type} :
     | some n => do
       let r ← absorbNonce F sp n
       let t ← runFrom.fast fuel k (Script.afterGrind S) r.2 cs
-      pure (t.map fun t ↦ (n :: t.1, t.2))
-  | .commit ht _ k, S, sp, cs => do
+      pure (t.map (n.toBytes ++ ·))
+  | .commit ht _ row k, S, sp, cs => do
     let tree ← buildTreeM F ht (Script.wordOf S)
     let sp0 ← absorb F sp (digestHalves tree.root).1 dsObserve
     let sp1 ← absorb F sp0 (digestHalves tree.root).2 dsObserve
-    let r ← runFrom.fast fuel k (Script.afterCommit S) sp1 (cs ++ [tree])
-    pure (r.map fun t ↦ ((digestHalves tree.root).1 :: (digestHalves tree.root).2 :: t.1, t.2))
+    let r ← runFrom.fast fuel k (Script.afterCommit S) sp1 (cs ++ [(tree, row)])
+    pure (r.map (digestBytes tree.root ++ ·))
   | .query i ps k, S, sp, cs => match cs[i]? with
-    | none => pure (some ([], []))
-    | some tree => do
+    | none => pure (some [])
+    | some (tree, row) => do
       let rows := ps.map fun q ↦ tree.word (q % 2 ^ tree.height)
       let r ← runFrom.fast fuel (k rows) (Script.afterQuery rows S) sp cs
-      pure (r.map fun t ↦ (t.1, ps.map tree.opening :: t.2))
+      pure (r.map (· ++ tree.openingBytes row ps))
 
 @[csimp] theorem runFrom.fast_eq : @runFrom = @runFrom.fast := by
   funext m _ F fuel α β P S sp cs
@@ -247,7 +235,7 @@ def runFrom.fast (fuel : ℕ) {α β : Type} :
     congr 1
     funext o
     cases o <;> simp only [ih]
-  | commit ht w k ih => simp only [runFrom, runFrom.fast, ih]
+  | commit ht w row k ih => simp only [runFrom, runFrom.fast, ih]
   | query i ps k ih =>
     simp only [runFrom, runFrom.fast]
     cases cs[i]? <;> simp only [ih]

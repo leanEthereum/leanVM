@@ -7,15 +7,14 @@
 
 module
 
-public import LeanVM.Guest.B1.Main.Basic
 public import LeanVM.Guest.B1.Digest.LoopsDefs
 public import LeanVM.Guest.Data.NameStrings
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«main_loop2»
-import LeanVM.Guest.Data.ValNames.«main_loop3»
-import LeanVM.Guest.Data.ValNames.«main_loop4»
-import LeanVM.Guest.B1.Common.Find
+import LeanVM.Guest.Data.ValNames.main_loop2
+import LeanVM.Guest.Data.ValNames.main_loop3
+import LeanVM.Guest.Data.ValNames.main_loop4
 import LeanVM.Guest.B1.Digest.Lists
+public import LeanVM.Guest.B1.Sig.XmssSegT
 
 /-!
 # `main`'s loops
@@ -25,8 +24,8 @@ Each helper's body (`loopPre`) is checked by evaluation (`l3Ok`, `l4Ok`, `l5Ok`)
 `x·g` (`loop_stepF`).
 
 * `main_loop2`: a raw leanXMSS signature `i`: a slot `s` below the leanXMSS region,
-  `cover[g^s] = g^i`, the leanXMSS segment (`verify_lean_xmss(lx_table · g^(4s), lx_tags)`,
-  inline) on the signer `lx_table · g^(4s)` and the carried tags;
+  `cover[g^s] = g^i`, the leanXMSS segment (`verify_lean_xmss(lx_table · g^(4s))`, inline) on the
+  signer `lx_table · g^(4s)`;
 * `main_loop3`: a raw leanSPHINCS signature `j`: a slot `s` below the leanSPHINCS
   region, `sp_cover[g^s] = n_raw_x · g^j` (`sp_cover = cover · lx_slots`),
   `verify_sig_lean_sphincs(ls_table · g^(4s), byte_bits)`;
@@ -38,7 +37,7 @@ namespace LeanVM.Guest.B1.Main
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Value.Keccak
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
-open LeanVM.Guest.B1.Digest LeanVM.Node
+open LeanVM.Guest.B1.Digest
 
 @[expose] public section
 
@@ -86,22 +85,18 @@ theorem guard_sound {rd : Reader} {σ : Val} {P : List Stmt} {gc : V} {f : FnId}
 
 /-- `main_loop2` with the leanXMSS segment cut out (`Sig.loop2_split`): its prelude (the slot `s`
 hinted, range-checked below the region, `cover[g^s] = x`, the signer `lx_table · g^(4s)` at
-`.n 65`), then its counter's self-call. -/
+`s3#2`), then its counter's self-call. -/
 noncomputable def l2Fn : Fn := { fn% «main_loop2» with body := Sig.l2Pre ++ Sig.l2Post }
 
 def l3Ok (fn : Fn) : Bool :=
-  loopShapeF fn fn_idx% «main_loop2» && decide (fn.params.length = 56) &&
-    rcBoundOk (atomsIn (loopPre fn)) (.n (val% «main_loop2» "idx@1")) (.n (val% «main_loop2» "lx_slots_g")) &&
-    isMul (atomsIn (loopPre fn)) (.n (val% «main_loop2» "s2#0")) (.n (val% «main_loop2» "cover")) (.n (val% «main_loop2» "idx@1")) &&
+  loopShapeF fn fn_idx% «main_loop2» && decide (fn.params.length = 5) &&
+    rcBoundOk (atomsIn (loopPre fn)) (.n (val% «main_loop2» "idx")) (.n (val% «main_loop2» "lx_slots_g")) &&
+    isMul (atomsIn (loopPre fn)) (.n (val% «main_loop2» "s2#0")) (.n (val% «main_loop2» "cover")) (.n (val% «main_loop2» "idx")) &&
     (atomsIn (loopPre fn)).any (isLoadAt (.n (val% «main_loop2» "xi")) (.n (val% «main_loop2» "s2#0")) 0) &&
-    monoIs (atomsIn (loopPre fn)) (.n (val% «main_loop2» "s3#2")) (.n (val% «main_loop2» "lx_table")) (.n (val% «main_loop2» "idx@1")) 4
+    monoIs (atomsIn (loopPre fn)) (.n (val% «main_loop2» "s3#2")) (.n (val% «main_loop2» "lx_table")) (.n (val% «main_loop2» "idx")) 4
 
-set_option maxRecDepth 100000 in
 theorem l3_ok : l3Ok l2Fn = true := by decide +kernel
 
-set_option maxRecDepth 100000 in
-theorem l3_idx : coreProgram.find? fn_idx% «main_loop2» = some (coreProgram.getD idx% «main_loop2» default) :=
-  find_of_idx
 
 /-! ## `main_loop3`: raw leanSPHINCS signatures -/
 
@@ -114,10 +109,8 @@ def l4Ok (fn : Fn) : Bool :=
     monoIs (atomsIn (loopPre fn)) (.n (val% «main_loop3» "s3#2")) (.n (val% «main_loop3» "lean_sphincs_table")) (.n (val% «main_loop3» "off_hint")) 4 &&
     hasCall (loopPre fn) fn_idx% «verify_sig_lean_sphincs» [.n (val% «main_loop3» "s3#2"), .n (val% «main_loop3» "byte_bits")] []
 
-set_option maxRecDepth 100000 in
 theorem l4_ok : l4Ok (coreProgram.getD idx% «main_loop3» default) = true := by decide +kernel
 
-set_option maxRecDepth 100000 in
 theorem l4_idx : coreProgram.find? fn_idx% «main_loop3» = some (coreProgram.getD idx% «main_loop3» default) :=
   find_of_idx
 
@@ -199,10 +192,8 @@ def l5Ok (fn : Fn) : Bool :=
   isMul A (.n (val% «main_loop4» "s19#1")) (.n (val% «main_loop4» "written")) (.n (val% «main_loop4» "xc")) &&
   isLoad A (.n (val% «main_loop4» "s19#0")) (.n (val% «main_loop4» "s19#1")) 1
 
-set_option maxRecDepth 100000 in
 theorem l5_ok : l5Ok (coreProgram.getD idx% «main_loop4» default) = true := by decide +kernel
 
-set_option maxRecDepth 100000 in
 theorem l5_idx : coreProgram.find? fn_idx% «main_loop4» = some (coreProgram.getD idx% «main_loop4» default) :=
   find_of_idx
 

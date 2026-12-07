@@ -146,13 +146,22 @@ theorem mc17_ok : mcOk (coreProgram.getD idx% «child_claim_list_mono_loop1» de
     fn_idx% «child_claim_list_mono_loop1» 17 9 187 131072 432 = true := by
   decide +kernel
 
-theorem mc136_head : mcHead (coreProgram.getD idx% «child_claim_list_mono_loop0» default)
-    fn_idx% «child_claim_list_mono_loop0» = true := by
+/-- `child_claim_list_mono_loop0`'s head and edge, in one evaluation: both read its stores. -/
+private theorem mc136_parts : (mcHead (coreProgram.getD idx% «child_claim_list_mono_loop0» default)
+    fn_idx% «child_claim_list_mono_loop0» && mcEdge (coreProgram.getD idx% «child_claim_list_mono_loop0» default)
+    136 9 1377 83200 72058697844523035) = true := by
+  have hs : (splitLoop (coreProgram.getD idx% «child_claim_list_mono_loop0» default).body).isSome = true := by
+    decide +kernel
+  rw [mcHead, loopHeadF_eq _ _ hs, mcEdge, ← loopShapeK_eq, mono136Atoms_eq, mono136Idx_eq]
   decide +kernel
 
+theorem mc136_head : mcHead (coreProgram.getD idx% «child_claim_list_mono_loop0» default)
+    fn_idx% «child_claim_list_mono_loop0» = true :=
+  (Bool.and_eq_true _ _).mp mc136_parts |>.1
+
 theorem mc136_edge : mcEdge (coreProgram.getD idx% «child_claim_list_mono_loop0» default) 136 9 1377
-    83200 72058697844523035 = true := by
-  decide +kernel
+    83200 72058697844523035 = true :=
+  (Bool.and_eq_true _ _).mp mc136_parts |>.2
 
 end
 end LeanVM.Guest.B1.Digest

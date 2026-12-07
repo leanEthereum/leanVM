@@ -30,7 +30,12 @@ namespace NativeRustcArm
 def retOf (m : MachineData) : Int64 := Int64.ofInt (m.regs.X30.toBitVec.toInt)
 
 /-- **A function's contract**: from `entry`, in any state `m` satisfying `P`, the machine
-inevitably reaches the return address `retOf m` in a state `m'` with `Q m m'`. -/
+inevitably reaches the return address `retOf m` in a state `m'` with `Q m m'`.
+
+`Eventually` may stop at the entry state: when X30 already holds `entry` and `Q m m` holds, the
+contract holds before the function runs. An end theorem whose conclusion should mean that the
+function ran also assumes `retOf m ≠ entry`. The x86-64 `Spec` excludes this case by its RSP
+clause. -/
 def Spec [NativeRustcArm.Host] (entry : Int64) (P : MachineData → Prop)
     (Q : MachineData → MachineData → Prop) : Prop :=
   ∀ m, P m → Eventually (step1 NativeRustcArm.Host.exe) (fun st ↦ st.pc = retOf m ∧ Q m st.data)

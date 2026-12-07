@@ -43,6 +43,8 @@ trap 'rm -rf "$tmp"' EXIT
 # The core IR's parse, shared by the core-mode generators; their pairings, computed once while what they
 # read is unchanged (`scripts/core-mode/memo.py`).
 export CORE_MODE_CACHE=$tmp/core-mode.pkl CORE_MEMO=$tmp/memo
+# The count generators' parse of the core IR, shared (`scripts/count/core.py`).
+export COUNT_CORE_CACHE=$tmp/count-core
 
 # A Lean build: skipped under `--check`, which builds every target first (`prebuild`). One at a time
 # (`$tmp/lake.lock`): the parts run at once, and a Lean run of built modules (`leanrun`) waits for no
@@ -126,7 +128,7 @@ part_changes() {
 }
 
 part_vt() {
-  step "vt: verify_tables' templates and their twins (scripts/b1c-vt/all.py)"
+  step "vt: verify_tables' templates (scripts/b1c-vt/all.py)"
   python3 -I scripts/b1c-vt/all.py ${check[@]+"${check[@]}"}
 }
 
@@ -318,6 +320,10 @@ part_decoder() {
     --site-splits "$d/splits.txt" ${check[@]+"${check[@]}"}
 }
 
+# A generated module git neither tracks nor ignores is no generator's, and the `LeanVM.*` glob would build it: removed
+# first, reported under `--check` (`scripts/genfiles.py --orphans`).
+[ ${#check[@]} -gt 0 ] || python3 -I scripts/genfiles.py --orphans
+
 selected=() started=
 for s in "${steps[@]}"; do
   [ "$s" = "$from" ] && started=1
@@ -331,7 +337,7 @@ done
 # what the tables' and the decoder's builds import of no file the regeneration writes after the export (`pre2`).
 # A part's output is printed when it ends; a part whose inputs failed does not run.
 after_pre=() after_exes=(export pre) after_exes2=(exes) after_pre2=(exes2)
-after_core_ir=(exes) after_core_vsat=(core_ir) after_core_valnames=(core_ir)
+after_core_ir=(exes) after_core_vsat=(core_ir) after_core_valnames=(exes)
 after_changes=(core_ir)
 after_vt=(core_ir) after_cert=() after_cert_run=(exes2 core_vsat core_valnames changes vt)
 after_memory=(exes2 core_ir core_valnames)
@@ -345,7 +351,7 @@ after_core_mode_heap=(core_mode_callc core_mode_loopcc bridge_align)
 after_core_mode_heaploc=(core_mode_callc core_mode_loopcc bridge_align)
 after_core_mode=(core_mode_heap core_mode_heaploc core_mode_pows core_mode_glue)
 after_res=(core_mode_fnreg) after_whir_data=(cert) after_whir_mat_plan=(whir_data)
-after_walk_known=(whir_mat_plan cert_run) after_whir_queries=(walk_known) after_count_gen=(whir_queries memory cert)
+after_walk_known=(whir_mat_plan cert) after_whir_queries=(walk_known) after_count_gen=(whir_queries memory cert)
 after_count_vsos=(count_gen) after_count_loops=(count_vsos) after_tables=(count_vsos)
 # `Sites/Inventory.lean`, which the decoder builds, imports the fast path: the tables and the matrices' plan.
 after_decoder=(cert tables)
@@ -460,6 +466,7 @@ run_parts "${parts[@]}"
 # every generated module but the export's marked (`LeanVM/Generated.lean`): no linter runs on it
 step "marks: every generated module says generated_module (scripts/genfiles.py --unmarked)"
 python3 -I scripts/genfiles.py --unmarked || failed+=(marks)
+python3 -I scripts/genfiles.py --orphans --check || failed+=(orphans)
 if [ ${#failed[@]} -gt 0 ]; then
   echo "error: stale or failed: ${failed[*]}" >&2
   exit 1

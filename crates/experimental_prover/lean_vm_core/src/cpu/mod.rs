@@ -19,7 +19,7 @@ use verifier::layout::{BYTECODE_FINAL_COUNTERS, MEMORY_0, MEMORY_1, MEMORY_FINAL
 
 mod execute;
 pub mod hints;
-pub mod layout;
+mod layout;
 mod segments;
 mod trace;
 pub(crate) use execute::Cell;
@@ -42,8 +42,6 @@ fn announce_public(ps: &mut ProverState, log_mem: usize, rows: [usize; tables::N
     }
     ps.add_scalar(F128::new(log_inv_rate as u64, 0));
 }
-
-pub use verifier::Proof;
 
 /// Why [`prove`] produced no proof.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -182,8 +180,7 @@ fn keccak_output_claim(table_claims: &[constraints::Claims]) -> keccak_gkr::Outp
 }
 
 /// Prove the program on the given public input and witness ([`execute`]): run it (witness generation),
-/// then emit everything the verifier needs through the returned [`Proof`]
-/// (scalar stream + PCS commitment / opening hints). Returns the proof and the
+/// then write the proof's bytes, everything the verifier reads. Returns the proof and the
 /// run [`Stats`], or why no proof was made ([`ProveError`]). `log_inv_rate`
 /// selects the PCS rate and is announced in the Fiat-Shamir transcript before
 /// the commitment.
@@ -193,7 +190,7 @@ pub fn prove(
     witness: &[(String, Vec<Vec<F128>>)],
     public_input: [F128; 2],
     log_inv_rate: usize,
-) -> Result<(Proof, Stats), ProveError> {
+) -> Result<(Vec<u8>, Stats), ProveError> {
     if !(pcs::MIN_LOG_INV_RATE..=pcs::MAX_LOG_INV_RATE).contains(&log_inv_rate) {
         return Err(ProveError::InvalidRate { log_inv_rate });
     }
@@ -268,7 +265,7 @@ pub fn prove(
             // One sumcheck for all six tables (§constraints).
             // The eq point is the bus GKR's ζ, not a fresh one: that is what lets the
             // batch settle the bus forms alongside the constraints.
-            ps.grind(fiat_shamir::grinding_bits(n_xi_powers() as u128 - 1));
+            ps.grind(verifier::grinding_bits(n_xi_powers() as u128 - 1));
             let xi = ps.sample();
             constraints::prove(&airs(&l.taus, &bus, &cols, &spans, xi), &bus.point, &mut ps)
         });
@@ -384,7 +381,7 @@ pub fn public_input_bytes(public_input: &[F128; 2]) -> [u8; 32] {
 pub fn verify(
     program: &Program,
     public_input: &[F128; 2],
-    proof: &Proof,
+    proof: &[u8],
 ) -> Result<verifier::Summary, verifier::VerifierError> {
     verifier::verify_execution(program.bytecode(), &public_input_bytes(public_input), proof)
 }
@@ -608,22 +605,5 @@ mod tests {
             .err()
             .expect("the run must fail");
         assert!(matches!(err.fault, Fault::HaltOutsideMain { fp: 1 }), "{err}");
-    }
-
-    /// A 128-bit-word MUL: the E-product of two full machine words.
-    #[test]
-    fn mul_128bit_word() {
-        let x = F128::new(0x0123_4567_89ab_cdef, 0xfeed_face_dead_beef);
-        let y = F128::new(0x9999_aaaa_bbbb_cccc, 0x1357_9bdf_2468_ace0);
-        let prog = vec![
-            set(2, x),
-            set(3, y),
-            Op::Mul { a: 2, b: 3, c: 4 },
-            Op::Xor { a: 0, b: 0, c: 0 }, // sentinel (never executed)
-        ];
-        let program = from_bytecode(prog, 5);
-        let pi = [w(1), w(2)];
-        let exec = execute(&program, &[], pi).unwrap();
-        assert_eq!(exec.mem.word(4), x * y, "MUL computes the E product");
     }
 }

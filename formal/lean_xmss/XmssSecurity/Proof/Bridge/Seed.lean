@@ -8,19 +8,55 @@ public import VCVio.OracleComp.EvalDist.Sum
 public import VCVio.OracleComp.SimSemantics.StateT.Measure
 public import XmssSecurity.Proof.Bridge.Naturality
 public import LeanXmss.Statement
+public import Common.UniformBytes
 
--- XmssSecurity/Proof/Deterministic/TableSigner.lean
-section
+/-!
+# Seed
+
+In parts:
+
+* The signer with a table of randomizer bases
+* Handlers of the oracle world
+* A uniform table entry is a fresh randomizer
+* The seed derivations of the real scheme
+* Guessing a uniform seed
+* Runs stopped before a bad query
+* Changing the cache outside the bad inputs
+* The trace of hash inputs
+* Guessing a uniform seed adaptively
+* A hash budget for every unguessed seed bounds the plain cache
+* Erasing queries whose answers are known
+* Running a preparation first
+* Deterministic executions, query counts and query domains
+* The programmed derivation cache
+* The honest preparation
+* What the prepared cache resolves
+* The prepared key is the model's key
+* Memoization erases known signing queries
+* Signing with a request log
+* Preparing every signature in advance
+* Memoization keeps a win
+* Memoizing the adversary can only help it
+* The source game with the reference signer
+* The table signer is the reference signer on fresh requests
+* The real scheme's honest computations
+* From the table signer to the model's signer
+* The real signer
+* The real game as the model's
+* From the real experiment to the table game
+* The scheme's seed
+* Eliminating the seed
+-/
 
 @[expose] public section
 
 /-!
-# The signer with a table of randomizer bases
+## The signer with a table of randomizer bases
 
 `tableSign` reads a request's randomizer base from a table of hash outputs (`RandomizerOutputs`)
 instead of deriving it, then tries `signingAttemptLimit` consecutive randomizers from that base
-against the precomputed key (`tableSignFrom`), and returns `none` unless `Concrete.topSignedAt`
-holds. `tableScheme` is the scheme with this signer, key generation and verification unchanged.
+against the precomputed key (`tableSignFrom`). `tableScheme` is the scheme with this signer, key
+generation and verification unchanged.
 -/
 
 open OracleComp OracleSpec
@@ -60,10 +96,9 @@ def tableSignFrom (base : Randomness) (secretKey : XmssSecurity.SecretKey)
 
 /-- The signer with its randomizer base read from a table of the derivations' answers. -/
 def tableSign (randomizers : RandomizerOutputs) (secretKey : XmssSecurity.SecretKey)
-    (leafIndex : LeafIndex) (message : Message) : m (Option Signature) := do
-  let result ← tableSignFrom ((randomizers ⟨leafIndex, message⟩).extractLsb' 0 randomnessBits)
+    (leafIndex : LeafIndex) (message : Message) : m (Option Signature) :=
+  tableSignFrom ((randomizers ⟨leafIndex, message⟩).extractLsb' 0 randomnessBits)
     secretKey leafIndex message signingAttemptLimit 0
-  return if Concrete.topSignedAt secretKey leafIndex then result else none
 
 noncomputable def tableScheme (randomizers : RandomizerOutputs) : Scheme XmssSecurity.SecretKey where
   keygen := Concrete.scheme.keygen
@@ -73,15 +108,10 @@ noncomputable def tableScheme (randomizers : RandomizerOutputs) : Scheme XmssSec
 end XmssSecurity.Seeded
 end
 
-end
-
--- XmssSecurity/Proof/Deterministic/World.lean
-section
-
 @[expose] public section
 
 /-!
-# Handlers of the oracle world
+## Handlers of the oracle world
 
 `worldHandler` answers the oracle world's uniform queries by sampling and its hash queries with a
 given handler. A lifted probabilistic computation runs unchanged under it (`worldHandler_lift_prob`,
@@ -111,19 +141,13 @@ theorem worldHandler_sampling_bind {α β : Type} (hash : QueryImpl HashSpec (St
   rw [simulateQ_bind, worldHandler_lift_prob]
   simp only [StateT.run_bind, StateT.run_liftM, bind_assoc, pure_bind]
 
-
 end XmssSecurity.Seeded
 end
-
-end
-
--- XmssSecurity/Proof/Deterministic/TrialSampling.lean
-section
 
 @[expose] public section
 
 /-!
-# A uniform table entry is a fresh randomizer
+## A uniform table entry is a fresh randomizer
 
 Lifted to the oracle world, the table signer's trials are the reference signer's bounded attempts
 (`liftM_tableSignFrom`). The low `randomnessBits` bits of a uniform hash output are a uniform
@@ -176,7 +200,7 @@ theorem evalDist_randomizer :
       (Concrete.signingRandomness) := by
   have h := SampleableType.map_uniformSample_evalDistEq_of_bijective
     (α := HashOutput) (β := BitVec 128 × Randomness) randomizerHalves.bijective
-  have hpair := evalDist_independent_uniform_pair (α := BitVec 128) (β := Randomness)
+  have hpair := Common.evalDist_independent_uniform_pair (α := BitVec 128) (β := Randomness)
   calc
     _ =ᵈ (Prod.snd <$> (randomizerHalves <$> ($ᵗ HashOutput))) := by
       simp only [Functor.map_map]; rfl
@@ -198,7 +222,7 @@ theorem evalDist_tableSign (hash : QueryImpl HashSpec (StateT State ProbComp))
         OracleComp HashSpec (Option Signature)) : OracleComp OracleWorld _)).run state) =ᵈ
       ((simulateQ (worldHandler hash) (Concrete.precomputedCappedSign secretKey leafIndex message)).run state) := by
   unfold tableSign Concrete.precomputedCappedSign
-  simp only [liftM_bind, liftM_pure, liftM_tableSignFrom]
+  simp only [liftM_tableSignFrom]
   rw [worldHandler_sampling_bind]
   refine EvalDistEq.trans (EvalDistEq.of_eq ?_) (evalDist_randomizer.bind_left _)
   rw [bind_map_left]
@@ -206,20 +230,14 @@ theorem evalDist_tableSign (hash : QueryImpl HashSpec (StateT State ProbComp))
 end XmssSecurity.Seeded
 end
 
-end
-
--- XmssSecurity/Proof/Bridge/Derivation.lean
-section
-
 @[expose] public section
 
 /-!
-# The seed derivations of the real scheme
+## The seed derivations of the real scheme
 
-Every input of the real scheme that contains the scheme's seed `S`: the parameter, the 29 pair derivations
-of each one-time key of both layers, the bottom randomizer base `R0(idx, m)` of every request and the
-top one `R0_top(b, r)` of every top key and bottom root. Their answers are presampled into a
-programmed cache; no tweakable hash input is one of them.
+Every input of the real scheme that contains the scheme's seed `S`: the parameter, the 32 pair
+derivations of each one-time key and the randomizer base `R0(idx, m)` of every request. Their
+answers are presampled into a programmed cache; no tweakable hash input is one of them.
 -/
 
 open OracleComp OracleSpec
@@ -228,73 +246,48 @@ namespace XmssSecurity.Bridge
 
 open Seeded
 
-/-- A bottom key and a pair of its chains. -/
-abbrev BottomPos := LeafIndex × ChainPair
-/-- A top key and a pair of its chains. -/
-abbrev TopOtsPos := TopIndex × ChainPair
-/-- A top key and the bottom root it signs. -/
-abbrev TopRndPos := TopIndex × Digest
-
+/-- A one-time key and a pair of its chains. -/
+abbrev OtsPos := LeafIndex × ChainPair
 /-- Every derivation answer. -/
 structure Derivations where
   param : HashOutput
-  bottom : BottomPos → HashOutput
-  top : TopOtsPos → HashOutput
+  ots : OtsPos → HashOutput
   rnd : RandomizerOutputs
-  topRnd : TopRndPos → HashOutput
 
-def paramInput (seed : MasterSeed) : HashInput :=
-  LeanXmss.keygenHashInput 0 .parameter seed
+def paramInput (seed : SchemeSeed) : HashInput :=
+  LeanXmss.thInput 0 (LeanXmss.keygenDomainFields .parameter)
+    (LeanXmss.KeyGenerationAndSigning.parameterPayload seed)
 
-def bottomInput (parameter : PublicParameter) (seed : MasterSeed) (pos : BottomPos) : HashInput :=
-  LeanXmss.keygenHashInput parameter (.oneTimeChainPair LeanXmss.bottomLayer pos.1 pos.2) seed
+/-- What follows the seed in the parameter's payload: the first and the last leaf index. -/
+def paramSuffix : HashInput :=
+  bytesLE 4 (BitVec.ofNat 32 0) ++ bytesLE 4 (BitVec.ofNat 32 (LeanXmss.lifetime - 1))
 
-def topInput (parameter : PublicParameter) (seed : MasterSeed) (pos : TopOtsPos) : HashInput :=
-  LeanXmss.keygenHashInput parameter (.oneTimeChainPair LeanXmss.topLayer (topKey pos.1) pos.2) seed
+def otsInput (parameter : PublicParameter) (seed : SchemeSeed) (pos : OtsPos) : HashInput :=
+  LeanXmss.keygenHashInput parameter (.oneTimeChainPair pos.1 pos.2) seed
 
-def rndInput (parameter : PublicParameter) (seed : MasterSeed) (request : SignRequest) : HashInput :=
-  LeanXmss.randomizerHashInput parameter LeanXmss.bottomLayer request.leafIndex seed
-    (HashSig.littleEndianBytes 32 request.message)
-
-def topRndInput (parameter : PublicParameter) (seed : MasterSeed) (pos : TopRndPos) : HashInput :=
-  LeanXmss.randomizerHashInput parameter LeanXmss.topLayer (topKey pos.1) seed
-    (HashSig.littleEndianBytes 16 pos.2)
+def rndInput (parameter : PublicParameter) (seed : SchemeSeed) (request : SignRequest) :
+    HashInput :=
+  LeanXmss.randomizerHashInput parameter request.leafIndex seed request.message
 
 /-! ## Input layout -/
 
-theorem paramInput_eq (seed : MasterSeed) :
-    paramInput seed = bytesLE 16 0 ++ fieldBytes (tweakFields 5 0 0 0) ++ bytesLE 32 seed := rfl
-
-theorem bottomInput_eq (parameter : PublicParameter) (seed : MasterSeed) (pos : BottomPos) :
-    bottomInput parameter seed pos =
-      bytesLE 16 parameter ++ fieldBytes (tweakFields 0 0 pos.2.val pos.1.val) ++ bytesLE 32 seed := by
-  simp only [bottomInput, LeanXmss.keygenHashInput, LeanXmss.keygenDomainFields, LeanXmss.layerHi,
-    LeanXmss.bottomLayer]
+theorem paramInput_eq (seed : SchemeSeed) :
+    paramInput seed =
+      bytesLE 16 0 ++ fieldBytes (tweakFields 5 0 0 0) ++ (bytesLE 32 seed ++ paramSuffix) := by
+  simp only [paramInput, LeanXmss.thInput, LeanXmss.KeyGenerationAndSigning.parameterPayload, paramSuffix,
+    List.append_assoc]
   rfl
 
-theorem topInput_eq (parameter : PublicParameter) (seed : MasterSeed) (pos : TopOtsPos) :
-    topInput parameter seed pos =
-      bytesLE 16 parameter ++ fieldBytes (tweakFields 0 0 (topFlag + pos.2.val) pos.1.val) ++
-        bytesLE 32 seed := by
-  simp only [topInput, LeanXmss.keygenHashInput, LeanXmss.keygenDomainFields]
-  have h : LeanXmss.layerHi LeanXmss.topLayer pos.2.val = topFlag + pos.2.val := by
-    simp only [LeanXmss.layerHi, LeanXmss.topLayer, topFlag]
-    omega
-  rw [h]
+theorem otsInput_eq (parameter : PublicParameter) (seed : SchemeSeed) (pos : OtsPos) :
+    otsInput parameter seed pos =
+      bytesLE 16 parameter ++ fieldBytes (tweakFields 0 0 pos.2.val pos.1.val) ++ bytesLE 32 seed :=
   rfl
 
-theorem rndInput_eq (parameter : PublicParameter) (seed : MasterSeed) (request : SignRequest) :
+theorem rndInput_eq (parameter : PublicParameter) (seed : SchemeSeed) (request : SignRequest) :
     rndInput parameter seed request =
       bytesLE 16 parameter ++ fieldBytes (tweakFields 7 0 0 request.leafIndex.val) ++
-        (bytesLE 32 seed ++ bytesLE 32 request.message) := by
+        (bytesLE 32 seed ++ request.message.bytes.toList) := by
   simp only [rndInput, LeanXmss.randomizerHashInput, List.append_assoc]
-  rfl
-
-theorem topRndInput_eq (parameter : PublicParameter) (seed : MasterSeed) (pos : TopRndPos) :
-    topRndInput parameter seed pos =
-      bytesLE 16 parameter ++ fieldBytes (tweakFields 7 0 topFlag pos.1.val) ++
-        (bytesLE 32 seed ++ bytesLE 16 pos.2) := by
-  simp only [topRndInput, LeanXmss.randomizerHashInput, List.append_assoc]
   rfl
 
 theorem tweakableHashInput_eq (parameter : PublicParameter) (domain : HashDomain) (payload : HashInput) :
@@ -325,12 +318,7 @@ theorem lo_of_fields {a b c d a' b' c' d' : Nat} (h : tweakFields a b c d = twea
 
 theorem leaf_lt (index : LeafIndex) : index.val < 2 ^ 32 := index.isLt
 
-theorem top_lt (key : TopIndex) : key.val < 2 ^ 32 := by
-  have := key.isLt
-  simp only [topLifetime, treeHeight] at this
-  omega
-
-theorem pair_lt (pair : ChainPair) : pair.val < 29 := pair.isLt
+theorem pair_lt (pair : ChainPair) : pair.val < 32 := pair.isLt
 
 /-! ## Distinct inputs -/
 
@@ -355,352 +343,94 @@ theorem not_tweakable_of_tag {input : HashInput} {parameter : PublicParameter} {
   have := tweakable_tag h hinput
   rcases htag with htag | htag | htag <;> rw [htag] at this <;> revert this <;> decide
 
-theorem paramInput_not_tweakable (seed : MasterSeed) : ¬Tweakable (paramInput seed) :=
+theorem paramInput_not_tweakable (seed : SchemeSeed) : ¬Tweakable (paramInput seed) :=
   not_tweakable_of_tag (paramInput_eq seed) (by decide)
 
-theorem bottomInput_not_tweakable (parameter : PublicParameter) (seed : MasterSeed) (pos : BottomPos) :
-    ¬Tweakable (bottomInput parameter seed pos) :=
-  not_tweakable_of_tag (bottomInput_eq parameter seed pos) (Or.inl rfl)
+theorem otsInput_not_tweakable (parameter : PublicParameter) (seed : SchemeSeed) (pos : OtsPos) :
+    ¬Tweakable (otsInput parameter seed pos) :=
+  not_tweakable_of_tag (otsInput_eq parameter seed pos) (Or.inl rfl)
 
-theorem topInput_not_tweakable (parameter : PublicParameter) (seed : MasterSeed) (pos : TopOtsPos) :
-    ¬Tweakable (topInput parameter seed pos) :=
-  not_tweakable_of_tag (topInput_eq parameter seed pos) (Or.inl rfl)
-
-theorem rndInput_not_tweakable (parameter : PublicParameter) (seed : MasterSeed) (request : SignRequest) :
+theorem rndInput_not_tweakable (parameter : PublicParameter) (seed : SchemeSeed)
+    (request : SignRequest) :
     ¬Tweakable (rndInput parameter seed request) :=
   not_tweakable_of_tag (rndInput_eq parameter seed request) (Or.inr (Or.inr rfl))
 
-theorem topRndInput_not_tweakable (parameter : PublicParameter) (seed : MasterSeed) (pos : TopRndPos) :
-    ¬Tweakable (topRndInput parameter seed pos) :=
-  not_tweakable_of_tag (topRndInput_eq parameter seed pos) (Or.inr (Or.inr rfl))
-
-theorem bottomInput_injective (parameter : PublicParameter) (seed : MasterSeed) :
-    Function.Injective (bottomInput parameter seed) := by
+theorem otsInput_injective (parameter : PublicParameter) (seed : SchemeSeed) :
+    Function.Injective (otsInput parameter seed) := by
   intro left right h
-  rw [bottomInput_eq, bottomInput_eq] at h
+  rw [otsInput_eq, otsInput_eq] at h
   have hf := (prefix_inj h).2.1
   have hhi := hi_of_fields hf (by have := pair_lt left.2; omega) (by have := pair_lt right.2; omega)
   have hlo := lo_of_fields hf (leaf_lt left.1) (leaf_lt right.1)
   exact Prod.ext (Fin.ext hlo) (Fin.ext hhi)
 
-theorem topInput_injective (parameter : PublicParameter) (seed : MasterSeed) :
-    Function.Injective (topInput parameter seed) := by
-  intro left right h
-  rw [topInput_eq, topInput_eq] at h
-  have hf := (prefix_inj h).2.1
-  have hhi := hi_of_fields hf (by have := pair_lt left.2; simp only [topFlag]; omega)
-    (by have := pair_lt right.2; simp only [topFlag]; omega)
-  have hlo := lo_of_fields hf (top_lt left.1) (top_lt right.1)
-  exact Prod.ext (Fin.ext hlo) (Fin.ext (by omega))
-
-theorem rndInput_injective (parameter : PublicParameter) (seed : MasterSeed) :
+theorem rndInput_injective (parameter : PublicParameter) (seed : SchemeSeed) :
     Function.Injective (rndInput parameter seed) := by
   intro left right h
   rw [rndInput_eq, rndInput_eq] at h
   obtain ⟨-, hf, hpayload⟩ := prefix_inj h
   have hlo := lo_of_fields hf (leaf_lt left.leafIndex) (leaf_lt right.leafIndex)
-  have hm := bytesLE_injective 32 (List.append_inj hpayload (by simp)).2
+  have hm := Concrete.messageBytes_injective (List.append_inj hpayload (by simp)).2
   cases left
   cases right
   simp only [SignRequest.mk.injEq]
   exact ⟨Fin.ext hlo, hm⟩
 
-theorem topRndInput_injective (parameter : PublicParameter) (seed : MasterSeed) :
-    Function.Injective (topRndInput parameter seed) := by
-  intro left right h
-  rw [topRndInput_eq, topRndInput_eq] at h
-  obtain ⟨-, hf, hpayload⟩ := prefix_inj h
-  have hlo := lo_of_fields hf (top_lt left.1) (top_lt right.1)
-  have hr := bytesLE_injective 16 (List.append_inj hpayload (by simp)).2
-  exact Prod.ext (Fin.ext hlo) hr
-
-theorem bottomInput_ne_param (parameter : PublicParameter) (seed seed' : MasterSeed) (pos : BottomPos) :
-    bottomInput parameter seed pos ≠ paramInput seed' := by
+theorem otsInput_ne_param (parameter : PublicParameter) (seed seed' : SchemeSeed) (pos : OtsPos) :
+    otsInput parameter seed pos ≠ paramInput seed' := by
   intro h
-  rw [bottomInput_eq, paramInput_eq] at h
+  rw [otsInput_eq, paramInput_eq] at h
   have h' : BitVec.ofNat 5 0 = BitVec.ofNat 5 5 := congrArg TweakFields.tag (prefix_inj h).2.1
   exact absurd h' (by decide)
 
-theorem topInput_ne_param (parameter : PublicParameter) (seed seed' : MasterSeed) (pos : TopOtsPos) :
-    topInput parameter seed pos ≠ paramInput seed' := by
-  intro h
-  rw [topInput_eq, paramInput_eq] at h
-  have h' : BitVec.ofNat 5 0 = BitVec.ofNat 5 5 := congrArg TweakFields.tag (prefix_inj h).2.1
-  exact absurd h' (by decide)
-
-theorem topInput_ne_bottom (parameter : PublicParameter) (seed : MasterSeed) (pos : TopOtsPos)
-    (pos' : BottomPos) : topInput parameter seed pos ≠ bottomInput parameter seed pos' := by
-  intro h
-  rw [topInput_eq, bottomInput_eq] at h
-  have hhi := hi_of_fields (prefix_inj h).2.1 (by have := pair_lt pos.2; simp only [topFlag]; omega)
-    (by have := pair_lt pos'.2; omega)
-  have := pair_lt pos'.2
-  simp only [topFlag] at hhi
-  omega
-
-theorem rndInput_ne_keygen (parameter parameter' : PublicParameter) (seed seed' : MasterSeed)
-    (request : SignRequest) (fields : TweakFields) (hfields : fields.tag = 0 ∨ fields.tag = 5) :
-    rndInput parameter seed request ≠ bytesLE 16 parameter' ++ fieldBytes fields ++ bytesLE 32 seed' := by
+theorem rndInput_ne_keygen (parameter parameter' : PublicParameter) (seed : SchemeSeed)
+    (request : SignRequest) (fields : TweakFields) (payload : HashInput)
+    (hfields : fields.tag = 0 ∨ fields.tag = 5) :
+    rndInput parameter seed request ≠ bytesLE 16 parameter' ++ fieldBytes fields ++ payload := by
   intro h
   rw [rndInput_eq] at h
   have h' : BitVec.ofNat 5 7 = fields.tag := congrArg TweakFields.tag (prefix_inj h).2.1
   rcases hfields with hf | hf <;> rw [hf] at h' <;> exact absurd h' (by decide)
 
-theorem topRndInput_ne_keygen (parameter parameter' : PublicParameter) (seed seed' : MasterSeed)
-    (pos : TopRndPos) (fields : TweakFields) (hfields : fields.tag = 0 ∨ fields.tag = 5) :
-    topRndInput parameter seed pos ≠ bytesLE 16 parameter' ++ fieldBytes fields ++ bytesLE 32 seed' := by
-  intro h
-  rw [topRndInput_eq] at h
-  have h' : BitVec.ofNat 5 7 = fields.tag := congrArg TweakFields.tag (prefix_inj h).2.1
-  rcases hfields with hf | hf <;> rw [hf] at h' <;> exact absurd h' (by decide)
-
-theorem topRndInput_ne_rnd (parameter : PublicParameter) (seed : MasterSeed) (pos : TopRndPos)
-    (request : SignRequest) : topRndInput parameter seed pos ≠ rndInput parameter seed request := by
-  intro h
-  rw [topRndInput_eq, rndInput_eq] at h
-  have := hi_of_fields (prefix_inj h).2.1 (by simp only [topFlag]; omega) (by omega)
-  simp only [topFlag] at this
-  omega
-
 /-! ## Seed hits -/
 
-theorem seedHit_of_prefix {parameter : PublicParameter} {fields : TweakFields} {seed : MasterSeed}
+theorem seedHit_of_prefix {parameter : PublicParameter} {fields : TweakFields} {seed : SchemeSeed}
     {rest : HashInput} :
     DerivationSeedHit (bytesLE 16 parameter ++ fieldBytes fields ++ (bytesLE 32 seed ++ rest)) seed := by
   simp [DerivationSeedHit, List.drop_append, List.take_append]
 
-theorem seedHit_of_prefix' {parameter : PublicParameter} {fields : TweakFields} {seed : MasterSeed} :
+theorem seedHit_of_prefix' {parameter : PublicParameter} {fields : TweakFields}
+    {seed : SchemeSeed} :
     DerivationSeedHit (bytesLE 16 parameter ++ fieldBytes fields ++ bytesLE 32 seed) seed := by
   have := seedHit_of_prefix (parameter := parameter) (fields := fields) (seed := seed) (rest := [])
   rwa [List.append_nil] at this
 
-theorem paramInput_seedHit (seed : MasterSeed) : DerivationSeedHit (paramInput seed) seed := by
+theorem paramInput_seedHit (seed : SchemeSeed) : DerivationSeedHit (paramInput seed) seed := by
   rw [paramInput_eq]
-  exact seedHit_of_prefix'
-
-theorem bottomInput_seedHit (parameter : PublicParameter) (seed : MasterSeed) (pos : BottomPos) :
-    DerivationSeedHit (bottomInput parameter seed pos) seed := by
-  rw [bottomInput_eq]
-  exact seedHit_of_prefix'
-
-theorem topInput_seedHit (parameter : PublicParameter) (seed : MasterSeed) (pos : TopOtsPos) :
-    DerivationSeedHit (topInput parameter seed pos) seed := by
-  rw [topInput_eq]
-  exact seedHit_of_prefix'
-
-theorem rndInput_seedHit (parameter : PublicParameter) (seed : MasterSeed) (request : SignRequest) :
-    DerivationSeedHit (rndInput parameter seed request) seed := by
-  rw [rndInput_eq]
   exact seedHit_of_prefix
 
-theorem topRndInput_seedHit (parameter : PublicParameter) (seed : MasterSeed) (pos : TopRndPos) :
-    DerivationSeedHit (topRndInput parameter seed pos) seed := by
-  rw [topRndInput_eq]
+theorem otsInput_seedHit (parameter : PublicParameter) (seed : SchemeSeed) (pos : OtsPos) :
+    DerivationSeedHit (otsInput parameter seed pos) seed := by
+  rw [otsInput_eq]
+  exact seedHit_of_prefix'
+
+theorem rndInput_seedHit (parameter : PublicParameter) (seed : SchemeSeed) (request : SignRequest) :
+    DerivationSeedHit (rndInput parameter seed request) seed := by
+  rw [rndInput_eq]
   exact seedHit_of_prefix
 
 end XmssSecurity.Bridge
 end
 
-end
-
--- XmssSecurity/Proof/Seeded/FreshTable.lean
-section
-
 @[expose] public section
 
 /-!
-# Querying fresh inputs in sequence
+## Guessing a uniform seed
 
-Querying distinct inputs absent from the cache, one by one, draws independent uniform outputs and
-records them with `cacheFin` (`run_sequenceFin_fresh`), and `n` independent uniform draws are a
-uniform `Fin n` table (`evalDist_sequenceFin_uniform`).
--/
-
-open OracleComp OracleSpec
-
-namespace XmssSecurity.Seeded
-
-variable {D R : Type} [DecidableEq D]
-
-def cacheFin : {n : Nat} → QueryCache (D →ₒ R) → (Fin n → D) → (Fin n → R) →
-    QueryCache (D →ₒ R)
-  | 0, cache, _, _ => cache
-  | _ + 1, cache, inputs, outputs =>
-      cacheFin (cache.cacheQuery (inputs 0) (outputs 0))
-        (fun i => inputs i.succ) (fun i => outputs i.succ)
-
-theorem cacheFin_apply_of_not_mem {n : Nat} (cache : QueryCache (D →ₒ R))
-    (inputs : Fin n → D) (outputs : Fin n → R) (input : D)
-    (hinput : ∀ i, input ≠ inputs i) : cacheFin cache inputs outputs input = cache input := by
-  induction n generalizing cache with
-  | zero => rfl
-  | succ n ih =>
-      rw [cacheFin, ih _ _ _ (fun i => hinput i.succ)]
-      exact QueryCache.cacheQuery_of_ne cache (outputs 0) (hinput 0)
-
-theorem cacheFin_apply {n : Nat} (cache : QueryCache (D →ₒ R))
-    (inputs : Fin n → D) (hinj : Function.Injective inputs) (outputs : Fin n → R) (i : Fin n) :
-    cacheFin cache inputs outputs (inputs i) = some (outputs i) := by
-  induction n generalizing cache with
-  | zero => exact i.elim0
-  | succ n ih =>
-      cases i using Fin.cases with
-      | zero =>
-          rw [cacheFin, cacheFin_apply_of_not_mem]
-          · exact QueryCache.cacheQuery_self _ _ _
-          · intro j h
-            have := hinj h
-            exact Fin.succ_ne_zero j this.symm
-      | succ i =>
-          exact ih _ _ (fun _ _ h => Fin.succ_injective _ (hinj h)) _ i
-
-variable [SampleableType R]
-
-/-- Distinct fresh inputs give independent full outputs and the cache that records them. -/
-theorem run_sequenceFin_fresh {n : Nat} (inputs : Fin n → D)
-    (hinj : Function.Injective inputs) (cache : QueryCache (D →ₒ R))
-    (hfresh : ∀ i, cache (inputs i) = none) :
-    (simulateQ randomOracle (Concrete.sequenceFin fun i =>
-      (liftM ((D →ₒ R).query (inputs i)) : OracleComp (D →ₒ R) R))).run cache =
-      (do
-        let outputs ← Concrete.sequenceFin fun _ : Fin n => ($ᵗ R : ProbComp R)
-        pure (outputs, cacheFin cache inputs outputs)) := by
-  induction n generalizing cache with
-  | zero => simp only [Concrete.sequenceFin, simulateQ_pure, StateT.run_pure, pure_bind, cacheFin]
-  | succ n ih =>
-      simp only [Concrete.sequenceFin, simulateQ_bind, simulateQ_spec_query, StateT.run_bind]
-      rw [QueryImpl.withCaching_run_none _ (hfresh 0)]
-      simp only [bind_map_left, simulateQ_pure, StateT.run_pure, bind_pure_comp, map_bind]
-      change (($ᵗ R) >>= _) = (($ᵗ R) >>= _)
-      apply bind_congr
-      intro head
-      have htail : ∀ i : Fin n, (cache.cacheQuery (inputs 0) head) (inputs i.succ) = none := by
-        intro i
-        rw [QueryCache.cacheQuery_of_ne]
-        · exact hfresh i.succ
-        · intro h
-          exact Fin.succ_ne_zero i (hinj h)
-      rw [ih (fun i => inputs i.succ) (fun _ _ h => Fin.succ_injective _ (hinj h)) _ htail]
-      simp only [bind_pure_comp, Functor.map_map, cacheFin]
-      rfl
-
-theorem evalDist_sequenceFin_uniform [Fintype R] (n : Nat) :
-    (Concrete.sequenceFin fun _ : Fin n => ($ᵗ R : ProbComp R)) =ᵈ ($ᵗ (Fin n → R)) := by
-  classical
-  induction n with
-  | zero =>
-      refine evalDistEq_iff_forall_prEvent_eq_output.mpr fun values => ?_
-      have heq : values = Fin.elim0 := funext fun i => i.elim0
-      simp [Concrete.sequenceFin, heq, Subsingleton.elim (default : Fin 0 → R) Fin.elim0,
-        Finset.filter_singleton]
-
-  | succ n ih =>
-      calc
-        _ =ᵈ (finHeadTailEquiv R n <$> (do
-            let head ← $ᵗ R
-            let tail ← $ᵗ (Fin n → R)
-            pure (head, tail))) := by
-          simp only [Concrete.sequenceFin, map_bind, finHeadTailEquiv,
-            Equiv.coe_fn_mk, bind_pure_comp]
-          refine EvalDistEq.bind_right _ fun head => (ih.map _).trans (.of_eq ?_)
-          rw [Functor.map_map]
-        _ =ᵈ (finHeadTailEquiv R n <$> ($ᵗ (R × (Fin n → R)))) :=
-          evalDist_independent_uniform_pair.map _
-        _ =ᵈ _ := SampleableType.map_uniformSample_evalDistEq_of_bijective
-          (finHeadTailEquiv R n).bijective
-
-end XmssSecurity.Seeded
-end
-
-end
-
--- XmssSecurity/Proof/Seeded/FiniteTable.lean
-section
-
-@[expose] public section
-
-/-!
-# Querying a table of fresh inputs
-
-`queryTable inputs` queries the random oracle at every `inputs j` for `j` in a finite type. On
-distinct inputs absent from the cache it draws a uniform table and records it with `cacheTable`
-(`evalDist_queryTable_fresh`). `Bridge.Program` draws the derivation table with it.
--/
-
-open OracleComp OracleSpec
-
-namespace XmssSecurity.Seeded
-
-variable (J R : Type) [Fintype J]
-
-noncomputable def finTableEquiv : (Fin (Fintype.card J) → R) ≃ (J → R) where
-  toFun values j := values (Fintype.equivFin J j)
-  invFun values i := values ((Fintype.equivFin J).symm i)
-  left_inv values := by funext i; simp
-  right_inv values := by funext j; simp
-
-variable {J R} {D : Type} [DecidableEq D]
-
-noncomputable def cacheTable (cache : QueryCache (D →ₒ R)) (inputs : J → D) (outputs : J → R) :
-    QueryCache (D →ₒ R) :=
-  cacheFin cache (fun i => inputs ((Fintype.equivFin J).symm i))
-    ((finTableEquiv J R).symm outputs)
-
-theorem cacheTable_apply (cache : QueryCache (D →ₒ R)) (inputs : J → D)
-    (hinj : Function.Injective inputs) (outputs : J → R) (j : J) :
-    cacheTable cache inputs outputs (inputs j) = some (outputs j) := by
-  have h := cacheFin_apply cache (fun i => inputs ((Fintype.equivFin J).symm i))
-    (hinj.comp (Fintype.equivFin J).symm.injective) ((finTableEquiv J R).symm outputs)
-    (Fintype.equivFin J j)
-  rw [(Fintype.equivFin J).symm_apply_apply] at h
-  simpa only [cacheTable, finTableEquiv, Equiv.coe_fn_symm_mk, Equiv.symm_apply_apply] using h
-
-theorem cacheTable_apply_of_not_mem (cache : QueryCache (D →ₒ R)) (inputs : J → D)
-    (outputs : J → R) (input : D) (hinput : ∀ j, input ≠ inputs j) :
-    cacheTable cache inputs outputs input = cache input :=
-  cacheFin_apply_of_not_mem _ _ _ _ (fun _ => hinput _)
-
-noncomputable def queryTable (inputs : J → D) : OracleComp (D →ₒ R) (J → R) :=
-  finTableEquiv J R <$> Concrete.sequenceFin fun i =>
-    (liftM ((D →ₒ R).query (inputs ((Fintype.equivFin J).symm i))) : OracleComp (D →ₒ R) R)
-
-variable [SampleableType R] [Fintype R] [SampleableType (J → R)]
-
-theorem evalDist_queryTable_fresh (inputs : J → D) (hinj : Function.Injective inputs)
-    (cache : QueryCache (D →ₒ R)) (hfresh : ∀ j, cache (inputs j) = none) :
-    ((simulateQ randomOracle (queryTable inputs)).run cache) =ᵈ ((fun outputs => (outputs, cacheTable cache inputs outputs)) <$> ($ᵗ (J → R))) := by
-  classical
-  rw [queryTable, simulateQ_map, StateT.run_map,
-    run_sequenceFin_fresh (fun i => inputs ((Fintype.equivFin J).symm i))
-      (fun _ _ h => (Fintype.equivFin J).symm.injective (hinj h)) cache (fun _ => hfresh _)]
-  simp only [bind_pure_comp, Functor.map_map]
-  refine ((evalDist_sequenceFin_uniform _).map _).trans ?_
-  have htable := SampleableType.map_uniformSample_evalDistEq_of_bijective
-    (finTableEquiv J R).bijective
-  refine (EvalDistEq.of_eq ?_).trans
-    (htable.map fun outputs => (outputs, cacheTable cache inputs outputs))
-  rw [Functor.map_map]
-  congr 1
-
-  funext outputs
-  simp only [cacheTable, Equiv.symm_apply_apply]
-
-end XmssSecurity.Seeded
-end
-
-end
-
--- XmssSecurity/Proof/Seeded/SeedGuessing.lean
-section
-
-@[expose] public section
-
-/-!
-# Guessing a uniform seed
-
-`GuessBound hit` says each input names a uniform master seed with probability at most `2^-256`, as
-`SeedHit` does (`guessBound_seedHit`). A list of inputs fixed independently of the seed then names
-it with probability at most its length over `2^256` (`probEvent_seedHitLog_le`).
+`GuessBound sample hit` says each input names a seed drawn by `sample` with probability at most
+`2^-256`, as `SeedHit` does of a uniform scheme seed (`guessBound_seedHit`). A list of inputs fixed
+independently of the seed then names it with probability at most its length over `2^256`
+(`probEvent_seedHitLog_le`).
 -/
 
 open OracleComp OracleSpec ENNReal
@@ -710,23 +440,26 @@ namespace XmssSecurity
 abbrev SeedHit := DerivationSeedHit
 
 theorem probEvent_seedHit_le (input : HashInput) :
-    Pr{let x ← sampleMasterSeed}[(SeedHit input) x] ≤ 1 / ((2 ^ 256 : Nat) : ℝ≥0∞) :=
+    Pr{let x ← sampleSchemeSeed}[(SeedHit input) x] ≤ 1 / ((2 ^ 256 : Nat) : ℝ≥0∞) :=
   probEvent_derivationSeedHit_le input
 
-/-- `hit input seed`, an input naming a seed, holds for at most one uniform seed in `2^256`. -/
-def GuessBound (hit : HashInput → MasterSeed → Prop) : Prop :=
-  ∀ input, Pr{let x ← sampleMasterSeed}[(hit input) x] ≤ 1 / ((2 ^ 256 : Nat) : ℝ≥0∞)
+/-- `hit input seed`, an input naming a seed, holds of a seed drawn by `sample` with probability at
+most `2^-256`. -/
+def GuessBound {Seed : Type} (sample : ProbComp Seed) (hit : HashInput → Seed → Prop) : Prop :=
+  ∀ input, Pr{let x ← sample}[(hit input) x] ≤ 1 / ((2 ^ 256 : Nat) : ℝ≥0∞)
 
-theorem guessBound_seedHit : GuessBound SeedHit := probEvent_seedHit_le
+theorem guessBound_seedHit : GuessBound sampleSchemeSeed SeedHit := probEvent_seedHit_le
 
-def SeedHitLog (hit : HashInput → MasterSeed → Prop) (inputs : List HashInput) (seed : MasterSeed) :
-    Prop :=
+def SeedHitLog {Seed : Type} (hit : HashInput → Seed → Prop) (inputs : List HashInput)
+    (seed : Seed) : Prop :=
   ∃ input ∈ inputs, hit input seed
 
+variable {Seed : Type} {sample : ProbComp Seed}
+
 /-- A list chosen independently of the seed contributes at most one 256-bit guess per input. -/
-theorem probEvent_seedHitLog_le {hit : HashInput → MasterSeed → Prop} (hhit : GuessBound hit)
+theorem probEvent_seedHitLog_le {hit : HashInput → Seed → Prop} (hhit : GuessBound sample hit)
     (inputs : List HashInput) :
-    Pr{let x ← sampleMasterSeed}[(SeedHitLog hit inputs) x] ≤ inputs.length / ((2 ^ 256 : Nat) : ℝ≥0∞) := by
+    Pr{let x ← sample}[(SeedHitLog hit inputs) x] ≤ inputs.length / ((2 ^ 256 : Nat) : ℝ≥0∞) := by
   induction inputs with
   | nil =>
       have hempty : SeedHitLog hit [] = fun _ => False := by
@@ -740,7 +473,7 @@ theorem probEvent_seedHitLog_le {hit : HashInput → MasterSeed → Prop} (hhit 
         simp [SeedHitLog]
       rw [hevent]
       calc
-        _ ≤ Pr{let x ← sampleMasterSeed}[(hit input) x] + Pr{let x ← sampleMasterSeed}[(SeedHitLog hit inputs) x] :=
+        _ ≤ Pr{let x ← sample}[(hit input) x] + Pr{let x ← sample}[(SeedHitLog hit inputs) x] :=
           prEvent_or_le _ _ _
         _ ≤ 1 / ((2 ^ 256 : Nat) : ℝ≥0∞) + inputs.length / ((2 ^ 256 : Nat) : ℝ≥0∞) :=
           add_le_add (hhit input) ih
@@ -749,15 +482,10 @@ theorem probEvent_seedHitLog_le {hit : HashInput → MasterSeed → Prop} (hhit 
 end XmssSecurity
 end
 
-end
-
--- XmssSecurity/Proof/Seeded/StoppedRun.lean
-section
-
 @[expose] public section
 
 /-!
-# Runs stopped before a bad query
+## Runs stopped before a bad query
 
 `stopBefore bad` runs a computation and returns `none` at its first query satisfying `bad`. Under
 `romImpl`, a stopped run that finishes satisfies an event no more often than the full run
@@ -845,15 +573,10 @@ theorem probEvent_le_stopBefore_add_failure {α : Type} (bad : OracleWorld.Domai
 end XmssSecurity.Seeded
 end
 
-end
-
--- XmssSecurity/Proof/Seeded/CacheCoupling.lean
-section
-
 @[expose] public section
 
 /-!
-# Changing the cache outside the bad inputs
+## Changing the cache outside the bad inputs
 
 Two caches that agree outside the bad inputs (`AgreeOutside`) give the same run stopped before the
 first bad hash query (`run'_stopBefore_eq`). So an event's probability from one cache is at most its
@@ -938,15 +661,10 @@ theorem probEvent_cache_change_le {α : Type} (bad : HashInput → Prop) [Decida
 end XmssSecurity.Seeded
 end
 
-end
-
--- XmssSecurity/Proof/Seeded/HashTrace.lean
-section
-
 @[expose] public section
 
 /-!
-# The trace of hash inputs
+## The trace of hash inputs
 
 `traceHashes` logs a computation's hash inputs. The log's length is the count of
 `countHashQueries` (`traceHashes_length`), hence within a `HashQueryBound`
@@ -1041,15 +759,10 @@ theorem probOutput_stopBefore_none {α : Type} (bad : HashInput → Prop) [Decid
 end XmssSecurity.Seeded
 end
 
-end
-
--- XmssSecurity/Proof/Seeded/AdaptiveSeedGuessing.lean
-section
-
 @[expose] public section
 
 /-!
-# Guessing a uniform seed adaptively
+## Guessing a uniform seed adaptively
 
 A computation with at most `q` hash queries from `cache` hits an input naming a uniform seed with
 probability at most `q / 2^256` (`probOutput_stopBefore_seed_le`): its hashes from `cache` do not
@@ -1062,24 +775,26 @@ open OracleComp OracleSpec ENNReal
 
 namespace XmssSecurity.Seeded
 
+variable {Seed : Type} {sample : ProbComp Seed}
+
 open scoped Classical in
-theorem probOutput_stopBefore_seed_le {hit : HashInput → MasterSeed → Prop} (hhit : GuessBound hit)
+theorem probOutput_stopBefore_seed_le {hit : HashInput → Seed → Prop} (hhit : GuessBound sample hit)
     {α : Type} (computation : OracleComp OracleWorld α)
     (cache : QueryCache HashSpec) (q : Nat) (hbound : HashQueryBound computation cache q) :
-    Pr{let x ← (sampleMasterSeed >>= fun seed =>
+    Pr{let x ← (sample >>= fun seed =>
       (simulateQ romImpl (stopBefore (hashBad (fun input => hit input seed)) computation)).run' cache)}[x = none] ≤
         q / ((2 ^ 256 : Nat) : ℝ≥0∞) := by
   classical
   let trace := (simulateQ romImpl (traceHashes computation)).run' cache
   calc
-    _ = Pr{let x ← (sampleMasterSeed >>= fun seed =>
+    _ = Pr{let x ← (sample >>= fun seed =>
         (fun result => decide (SeedHitLog hit result.2 seed)) <$> trace)}[x = true] := by
       simp only [OracleComp.prEvent_bind_eq_tsum, probOutput_stopBefore_none, prEvent_map,
         decide_eq_true_eq]
       rfl
     _ = Pr{let x ← (trace >>= fun result =>
-        (fun seed => decide (SeedHitLog hit result.2 seed)) <$> sampleMasterSeed)}[x = true] := by
-      have hswap := OracleComp.EvalDistEq.bind_bind_swap sampleMasterSeed trace
+        (fun seed => decide (SeedHitLog hit result.2 seed)) <$> sample)}[x = true] := by
+      have hswap := OracleComp.EvalDistEq.bind_bind_swap sample trace
         (fun seed result => (pure (decide (SeedHitLog hit result.2 seed)) : ProbComp Bool))
       simp only [bind_pure_comp] at hswap
       exact hswap.prEvent_eq (· = true)
@@ -1093,19 +808,20 @@ theorem probOutput_stopBefore_seed_le {hit : HashInput → MasterSeed → Prop} 
           (by exact_mod_cast traceHashes_length_le computation cache q hbound result hresult) le_rfl)
 
 open scoped Classical in
-theorem probEvent_random_cache_change_le {hit : HashInput → MasterSeed → Prop} (hhit : GuessBound hit)
-    {α : Type} (computation : OracleComp OracleWorld α)
-    (initial : MasterSeed → QueryCache HashSpec) (cache : QueryCache HashSpec)
+theorem probEvent_random_cache_change_le {hit : HashInput → Seed → Prop}
+    (hhit : GuessBound sample hit) {α : Type} (computation : OracleComp OracleWorld α)
+    (initial : Seed → QueryCache HashSpec) (cache : QueryCache HashSpec)
     (hagree : ∀ seed, AgreeOutside (fun input => hit input seed) (initial seed) cache)
     (q : Nat) (hbound : HashQueryBound computation cache q) (event : α → Prop) :
-    Pr{let x ← sampleMasterSeed >>= fun seed => (simulateQ romImpl computation).run' (initial seed)}[event x] ≤
+    Pr{let x ← sample >>= fun seed =>
+      (simulateQ romImpl computation).run' (initial seed)}[event x] ≤
       Pr{let x ← (simulateQ romImpl computation).run' cache}[event x] + q / ((2 ^ 256 : Nat) : ℝ≥0∞) := by
   classical
   let stopped := fun seed =>
     (simulateQ romImpl (stopBefore (hashBad (fun input => hit input seed)) computation)).run' cache
   calc
-    _ ≤ Pr{let x ← sampleMasterSeed >>= fun _ => (simulateQ romImpl computation).run' cache}[event x] +
-        Pr{let x ← sampleMasterSeed >>= stopped}[x = none] := by
+    _ ≤ Pr{let x ← sample >>= fun _ => (simulateQ romImpl computation).run' cache}[event x] +
+        Pr{let x ← sample >>= stopped}[x = none] := by
       simp only [OracleComp.prEvent_bind_eq_tsum, OracleComp.prEvent_bind_eq_tsum, ← tsum_add]
       exact tsum_le_tsum fun seed =>
         (mul_le_mul' le_rfl (probEvent_cache_change_le (fun input => hit input seed)
@@ -1117,15 +833,10 @@ theorem probEvent_random_cache_change_le {hit : HashInput → MasterSeed → Pro
 end XmssSecurity.Seeded
 end
 
-end
-
--- XmssSecurity/Proof/Seeded/BudgetTransfer.lean
-section
-
 @[expose] public section
 
 /-!
-# A hash budget for every unguessed seed bounds the plain cache
+## A hash budget for every unguessed seed bounds the plain cache
 
 `hashQueryBound_of_seed_caches`: if, for every seed that no listed input hits, a computation makes
 at most `q` hash queries from a seed-dependent cache agreeing with `cache` outside that seed's hit
@@ -1138,13 +849,15 @@ open OracleComp OracleSpec ENNReal
 
 namespace XmssSecurity.Seeded
 
-theorem exists_seed_not_hit {hit : HashInput → MasterSeed → Prop} (hhit : GuessBound hit)
+variable {Seed : Type} {sample : ProbComp Seed}
+
+theorem exists_seed_not_hit {hit : HashInput → Seed → Prop} (hhit : GuessBound sample hit)
     (inputs : List HashInput) (hsize : inputs.length < 2 ^ 256) :
     ∃ seed, ¬SeedHitLog hit inputs seed := by
   classical
   by_contra h
   have hall : ∀ seed, SeedHitLog hit inputs seed := by simpa using h
-  have hone : Pr{let x ← sampleMasterSeed}[(SeedHitLog hit inputs) x] = 1 :=
+  have hone : Pr{let x ← sample}[(SeedHitLog hit inputs) x] = 1 :=
     OracleComp.prEvent_eq_one_of_forall_mem_support _ _ fun seed _ => hall seed
   have hlt : (inputs.length : ℝ≥0∞) / ((2 ^ 256 : Nat) : ℝ≥0∞) < 1 :=
     ENNReal.div_lt_of_lt_mul (by rw [one_mul]; exact_mod_cast hsize)
@@ -1242,9 +955,9 @@ theorem romImpl_support_transfer (bad : HashInput → Prop) (left right : QueryC
           exact ⟨by rw [QueryImpl.withCaching_run_some _ hl]; simp, h⟩
 
 /-- A budget valid for every unguessed seed also bounds the ordinary consistent oracle. -/
-theorem hashQueryBound_of_seed_caches {hit : HashInput → MasterSeed → Prop} (hhit : GuessBound hit)
-    {α : Type} (computation : OracleComp OracleWorld α)
-    (q : Nat) (inputs : List HashInput) (caches : MasterSeed → QueryCache HashSpec)
+theorem hashQueryBound_of_seed_caches {hit : HashInput → Seed → Prop}
+    (hhit : GuessBound sample hit) {α : Type} (computation : OracleComp OracleWorld α)
+    (q : Nat) (inputs : List HashInput) (caches : Seed → QueryCache HashSpec)
     (cache : QueryCache HashSpec) (hsize : inputs.length + q < 2 ^ 256)
     (hagree : ∀ seed, ¬SeedHitLog hit inputs seed →
       AgreeOutside (fun input => hit input seed) (caches seed) cache)
@@ -1268,19 +981,19 @@ theorem hashQueryBound_of_seed_caches {hit : HashInput → MasterSeed → Prop} 
       rcases result with ⟨answer, nextCache⟩
       dsimp at hcache
       subst nextCache
-      have havoid (seed : MasterSeed) (hseed : ¬SeedHitLog hit (prependHash input inputs) seed) :
+      have havoid (seed : Seed) (hseed : ¬SeedHitLog hit (prependHash input inputs) seed) :
           ¬hashBad (fun input => hit input seed) input ∧ ¬SeedHitLog hit inputs seed := by
         change ¬TraceHits (fun input => hit input seed) (prependHash input inputs) at hseed
         rw [traceHits_prepend] at hseed
         exact not_or.mp hseed
-      have htransfer (seed : MasterSeed) (hseed : ¬SeedHitLog hit (prependHash input inputs) seed) :=
+      have htransfer (seed : Seed) (hseed : ¬SeedHitLog hit (prependHash input inputs) seed) :=
         romImpl_support_transfer (fun input => hit input seed) (caches seed) cache
           (hagree seed (havoid seed hseed).2) input (havoid seed hseed).1 answer hresult
       apply ih answer
         (q - (if (fun input : OracleWorld.Domain => input matches .inr _) input then 1 else 0))
         (prependHash input inputs) (fun seed => cacheAfter (caches seed) input answer)
         (cacheAfter cache input answer)
-      · cases input <;> simp_all [prependHash]
+      · cases input <;> simp [prependHash] at hcost ⊢ <;> omega
       · intro seed hseed
         exact (htransfer seed hseed).2
       · intro seed hseed
@@ -1290,15 +1003,10 @@ theorem hashQueryBound_of_seed_caches {hit : HashInput → MasterSeed → Prop} 
 end XmssSecurity.Seeded
 end
 
-end
-
--- XmssSecurity/Proof/Seeded/Erasure.lean
-section
-
 @[expose] public section
 
 /-!
-# Erasing queries whose answers are known
+## Erasing queries whose answers are known
 
 `Erases known left right` says `right` is `left` with some queries removed whose answers `known`
 fixes, the rest kept. Under the consistent oracle `romImpl`, from any cache extending `known`, the
@@ -1471,139 +1179,28 @@ theorem Erases.hashQueryBound {α : Type} {known : QueryCache HashSpec}
 end XmssSecurity.Seeded
 end
 
-end
-
--- XmssSecurity/Proof/Seeded/Presampling.lean
-section
-
 @[expose] public section
 
 /-!
-# Running a preparation first
+## Running a preparation first
 
-Under the consistent oracle `romImpl`, sampling an uncached input's answer before a computation
-leaves the distribution of its output unchanged (`evalDist_presample_fresh`, and
-`evalDist_presample_query` for any input), and so does running any preparation first and continuing
-from its cache (`evalDist_presample_computation`). Hence a hash budget from a cache still holds from
-the cache after a preparation (`hashQueryBound_after_preparation`).
+Under the consistent oracle `romImpl`, running any preparation first and continuing from its cache
+leaves a computation's output distribution unchanged (`evalDist_presample_computation`). Hence a
+hash budget from a cache still holds from the cache after a preparation
+(`hashQueryBound_after_preparation`).
 -/
 
 open OracleComp OracleSpec
 
 namespace XmssSecurity.Seeded
 
-theorem cacheQuery_comm (cache : QueryCache HashSpec) (left right : HashInput)
-    (h : left ≠ right) (a b : HashOutput) :
-    (cache.cacheQuery left a).cacheQuery right b = (cache.cacheQuery right b).cacheQuery left a := by
-  ext input
-  by_cases hl : input = left
-  · subst input
-    simp [QueryCache.cacheQuery_of_ne, h]
-  · by_cases hr : input = right
-    · subst input
-      simp [QueryCache.cacheQuery_of_ne, hl]
-    · simp [QueryCache.cacheQuery_of_ne, hl, hr]
-
-/-- An unobserved query may be sampled early, whether or not the computation later uses it. -/
-theorem evalDist_presample_fresh {α : Type} (computation : OracleComp OracleWorld α)
-    (cache : QueryCache HashSpec) (target : HashInput) (hfresh : cache target = none) :
-    ((simulateQ romImpl computation).run' cache) =ᵈ (do
-      let output ← $ᵗ HashOutput
-      (simulateQ romImpl computation).run' (cache.cacheQuery target output)) := by
-  induction computation using OracleComp.inductionOn generalizing cache with
-  | pure value =>
-      simp only [simulateQ_pure, StateT.run'_eq, StateT.run_pure, map_pure]
-      exact (OracleComp.EvalDistEq.bind_const _ _).symm
-  | query_bind input next ih =>
-      cases input with
-      | inl input =>
-          dsimp only [OracleWorld] at next ih ⊢
-          have hrun (cache : QueryCache HashSpec) :
-              (simulateQ romImpl (liftM (OracleWorld.query (.inl input)) >>= next)).run' cache =
-                ((liftM (unifSpec.query input) : ProbComp _) >>= fun answer =>
-                  (simulateQ romImpl (next answer)).run' cache) := by
-            rw [run'_query_bind]
-            change (((fun answer => (answer, cache)) <$> (liftM (unifSpec.query input) : ProbComp _)) >>= _) = _
-            exact bind_map_left (m := ProbComp) (fun answer => (answer, cache))
-              (liftM (unifSpec.query input) : ProbComp _)
-              (fun result => (simulateQ romImpl (next result.1)).run' result.2)
-          rw [hrun]
-          refine EvalDistEq.trans (my := (do
-            let answer ← (liftM (unifSpec.query input) : ProbComp _)
-            let output ← $ᵗ HashOutput
-            (simulateQ romImpl (next answer)).run' (cache.cacheQuery target output) : ProbComp _)) ?_ ?_
-          · exact EvalDistEq.bind_right _ (fun answer => ih answer cache hfresh)
-          · refine (OracleComp.EvalDistEq.bind_bind_swap _ _ _).trans ?_
-            apply EvalDistEq.bind_right
-            intro output
-            rw [hrun]
-      | inr input =>
-          dsimp only [OracleWorld] at next ih ⊢
-          have hrun (cache : QueryCache HashSpec) :
-              (simulateQ romImpl (liftM (OracleWorld.query (.inr input)) >>= next)).run' cache =
-                ((randomOracle (spec := HashSpec) input).run cache >>= fun result =>
-                  (simulateQ romImpl (next result.1)).run' result.2) := run'_query_bind _ _ _
-          by_cases heq : input = target
-          · subst target
-            rw [hrun, QueryImpl.withCaching_run_none _ hfresh, bind_map_left]
-            apply EvalDistEq.bind_right
-            intro output
-            rw [hrun, QueryImpl.withCaching_run_some _ (QueryCache.cacheQuery_self _ _ _), pure_bind]
-          · have hfresh' (output : HashOutput) : (cache.cacheQuery input output) target = none := by
-              rw [QueryCache.cacheQuery_of_ne _ _ (Ne.symm heq), hfresh]
-            cases hinput : cache input with
-            | some answer =>
-                rw [hrun, QueryImpl.withCaching_run_some _ hinput, pure_bind]
-                refine (ih answer cache hfresh).trans ?_
-                apply EvalDistEq.bind_right
-                intro output
-                rw [hrun, QueryImpl.withCaching_run_some _ (by
-                  rw [QueryCache.cacheQuery_of_ne _ _ heq, hinput]), pure_bind]
-            | none =>
-                rw [hrun, QueryImpl.withCaching_run_none _ hinput, bind_map_left]
-                refine EvalDistEq.trans (my := (do
-                  let answer ← $ᵗ HashOutput
-                  let output ← $ᵗ HashOutput
-                  (simulateQ romImpl (next answer)).run' ((cache.cacheQuery input answer).cacheQuery target output) : ProbComp _)) ?_ ?_
-                · exact EvalDistEq.bind_right _ (fun answer => ih answer _ (hfresh' answer))
-                · refine (OracleComp.EvalDistEq.bind_bind_swap _ _ _).trans ?_
-                  apply EvalDistEq.bind_right
-                  intro output
-                  rw [hrun, QueryImpl.withCaching_run_none _ (by
-                    rw [QueryCache.cacheQuery_of_ne _ _ heq, hinput]), bind_map_left]
-                  apply EvalDistEq.bind_right
-                  intro answer
-                  rw [cacheQuery_comm cache input target heq]
-
-theorem evalDist_presample_query {α : Type} (computation : OracleComp OracleWorld α)
-    (cache : QueryCache HashSpec) (target : HashInput) :
-    ((simulateQ romImpl computation).run' cache) =ᵈ ((randomOracle (spec := HashSpec) target).run cache >>= fun result =>
-        (simulateQ romImpl computation).run' result.2) := by
-  cases hc : cache target with
-  | none =>
-      rw [QueryImpl.withCaching_run_none _ hc, bind_map_left]
-      exact evalDist_presample_fresh computation cache target hc
-  | some output =>
-      rw [QueryImpl.withCaching_run_some _ hc, pure_bind]
-
+/-- Running `preparation` first and continuing from its cache leaves the output distribution of
+`computation` unchanged. -/
 theorem evalDist_presample_computation {α β : Type} (computation : OracleComp OracleWorld α)
     (preparation : OracleComp OracleWorld β) (cache : QueryCache HashSpec) :
     ((simulateQ romImpl computation).run' cache) =ᵈ ((simulateQ romImpl preparation).run cache >>= fun result =>
-        (simulateQ romImpl computation).run' result.2) := by
-  induction preparation using OracleComp.inductionOn generalizing cache with
-  | pure value => simp
-  | query_bind input next ih =>
-      simp only [simulateQ_bind, simulateQ_spec_query, StateT.run_bind, bind_assoc]
-      refine EvalDistEq.trans (my := ((romImpl input).run cache >>= fun result =>
-        (simulateQ romImpl computation).run' result.2 : ProbComp _)) ?_ ?_
-      · cases input with
-        | inl input =>
-            refine (OracleComp.EvalDistEq.bind_const
-              (liftM (unifSpec.query input) : ProbComp _) _).symm.trans (EvalDistEq.of_eq ?_)
-            simp [romImpl, unifFwdImpl]
-
-        | inr input => exact evalDist_presample_query computation cache input
-      · exact EvalDistEq.bind_right _ (fun result => ih result.1 result.2)
+        (simulateQ romImpl computation).run' result.2) :=
+  Common.evalDist_romImpl_prepend computation preparation cache
 
 theorem hashQueryBound_after_preparation {α β : Type} (computation : OracleComp OracleWorld α)
     (preparation : OracleComp OracleWorld β) (cache : QueryCache HashSpec) (q : Nat)
@@ -1620,15 +1217,10 @@ theorem hashQueryBound_after_preparation {α β : Type} (computation : OracleCom
 end XmssSecurity.Seeded
 end
 
-end
-
--- XmssSecurity/Proof/Bridge/Basic.lean
-section
-
 @[expose] public section
 
 /-!
-# Deterministic executions, query counts and query domains
+## Deterministic executions, query counts and query domains
 
 Generic facts about oracle computations under a cache: a computation every query of which the cache
 answers (`Resolves`), one that makes the same number of queries on every path (`QueryCount`), and one
@@ -1833,7 +1425,7 @@ theorem run_countHashQueries_lift_of_resolves {α : Type} {c : OracleComp HashSp
   | pure a =>
       rw [hres.pure_inv]
       rfl
-  | query x next m h ih =>
+  | query x next m _ ih =>
       obtain ⟨answer, hanswer, htail⟩ := hres.query_inv
       rw [liftM_bind]
       change (simulateQ romImpl (countHashQueries
@@ -2018,15 +1610,10 @@ theorem extendHashCacheWithLog_congr (log : QueryLog HashSpec) {left right : Que
 end XmssSecurity.Bridge
 end
 
-end
-
--- XmssSecurity/Proof/Bridge/Program.lean
-section
-
 @[expose] public section
 
 /-!
-# The programmed derivation cache
+## The programmed derivation cache
 
 Answering every derivation of a seed up front is one uniform draw of a derivation table, recorded in
 `progCache`. The cache holds only inputs naming the seed, and no tweakable input.
@@ -2037,153 +1624,89 @@ open OracleComp OracleSpec
 namespace XmssSecurity.Bridge
 
 open Seeded DeterministicSigning
+open Common (cacheTable cacheTable_apply cacheTable_apply_of_not_mem queryTable
+  evalDist_queryTable_fresh)
 
-noncomputable opaque bottomSampleable : SampleableType (BottomPos → HashOutput) :=
-  SampleableType.ofFintype (BottomPos → HashOutput)
+noncomputable opaque otsSampleable : SampleableType (OtsPos → HashOutput) :=
+  SampleableType.ofFintype (OtsPos → HashOutput)
 
-noncomputable opaque topOtsSampleable : SampleableType (TopOtsPos → HashOutput) :=
-  SampleableType.ofFintype (TopOtsPos → HashOutput)
-
-noncomputable opaque topRndSampleable : SampleableType (TopRndPos → HashOutput) :=
-  SampleableType.ofFintype (TopRndPos → HashOutput)
-
-noncomputable def sampleBottom : ProbComp (BottomPos → HashOutput) :=
-  @uniformSample _ bottomSampleable
-
-noncomputable def sampleTopOts : ProbComp (TopOtsPos → HashOutput) :=
-  @uniformSample _ topOtsSampleable
-
-noncomputable def sampleTopRnd : ProbComp (TopRndPos → HashOutput) :=
-  @uniformSample _ topRndSampleable
+noncomputable def sampleOts : ProbComp (OtsPos → HashOutput) :=
+  @uniformSample _ otsSampleable
 
 /-- The parameter a derivation table fixes. -/
 def Derivations.parameter (d : Derivations) : PublicParameter := truncateHash d.param
 
-def paramCache (seed : MasterSeed) (param : HashOutput) : QueryCache HashSpec :=
+def paramCache (seed : SchemeSeed) (param : HashOutput) : QueryCache HashSpec :=
   (∅ : QueryCache HashSpec).cacheQuery (paramInput seed) param
 
-noncomputable def bottomCache (seed : MasterSeed) (d : Derivations) : QueryCache HashSpec :=
-  cacheTable (paramCache seed d.param) (bottomInput d.parameter seed) d.bottom
-
-noncomputable def topCache (seed : MasterSeed) (d : Derivations) : QueryCache HashSpec :=
-  cacheTable (bottomCache seed d) (topInput d.parameter seed) d.top
-
-noncomputable def rndCache (seed : MasterSeed) (d : Derivations) : QueryCache HashSpec :=
-  cacheTable (topCache seed d) (rndInput d.parameter seed) d.rnd
+noncomputable def otsCache (seed : SchemeSeed) (d : Derivations) : QueryCache HashSpec :=
+  cacheTable (paramCache seed d.param) (otsInput d.parameter seed) d.ots
 
 /-- Every derivation of `seed`, answered by `d`. -/
-noncomputable def progCache (seed : MasterSeed) (d : Derivations) : QueryCache HashSpec :=
-  cacheTable (rndCache seed d) (topRndInput d.parameter seed) d.topRnd
+noncomputable def progCache (seed : SchemeSeed) (d : Derivations) : QueryCache HashSpec :=
+  cacheTable (otsCache seed d) (rndInput d.parameter seed) d.rnd
 
 /-! ## Entries -/
 
-theorem paramCache_of_ne {seed : MasterSeed} {param : HashOutput} {x : HashInput}
+theorem paramCache_of_ne {seed : SchemeSeed} {param : HashOutput} {x : HashInput}
     (hx : x ≠ paramInput seed) : paramCache seed param x = none := by
   rw [paramCache, QueryCache.cacheQuery_of_ne _ _ hx]
   rfl
 
-theorem bottomCache_of_not {seed : MasterSeed} {d : Derivations} {x : HashInput}
-    (hp : x ≠ paramInput seed) (hb : ∀ pos, x ≠ bottomInput d.parameter seed pos) :
-    bottomCache seed d x = none := by
-  rw [bottomCache, cacheTable_apply_of_not_mem _ _ _ _ hb, paramCache_of_ne hp]
+theorem otsCache_of_not {seed : SchemeSeed} {d : Derivations} {x : HashInput}
+    (hp : x ≠ paramInput seed) (hb : ∀ pos, x ≠ otsInput d.parameter seed pos) :
+    otsCache seed d x = none := by
+  rw [otsCache, cacheTable_apply_of_not_mem _ _ _ _ hb, paramCache_of_ne hp]
 
-theorem topCache_of_not {seed : MasterSeed} {d : Derivations} {x : HashInput}
-    (hp : x ≠ paramInput seed) (hb : ∀ pos, x ≠ bottomInput d.parameter seed pos)
-    (ht : ∀ pos, x ≠ topInput d.parameter seed pos) : topCache seed d x = none := by
-  rw [topCache, cacheTable_apply_of_not_mem _ _ _ _ ht, bottomCache_of_not hp hb]
+theorem progCache_of_not {seed : SchemeSeed} {d : Derivations} {x : HashInput}
+    (hp : x ≠ paramInput seed) (hb : ∀ pos, x ≠ otsInput d.parameter seed pos)
+    (hr : ∀ request, x ≠ rndInput d.parameter seed request) : progCache seed d x = none := by
+  rw [progCache, cacheTable_apply_of_not_mem _ _ _ _ hr, otsCache_of_not hp hb]
 
-theorem rndCache_of_not {seed : MasterSeed} {d : Derivations} {x : HashInput}
-    (hp : x ≠ paramInput seed) (hb : ∀ pos, x ≠ bottomInput d.parameter seed pos)
-    (ht : ∀ pos, x ≠ topInput d.parameter seed pos) (hr : ∀ request, x ≠ rndInput d.parameter seed request) :
-    rndCache seed d x = none := by
-  rw [rndCache, cacheTable_apply_of_not_mem _ _ _ _ hr, topCache_of_not hp hb ht]
-
-theorem progCache_of_not {seed : MasterSeed} {d : Derivations} {x : HashInput}
-    (hp : x ≠ paramInput seed) (hb : ∀ pos, x ≠ bottomInput d.parameter seed pos)
-    (ht : ∀ pos, x ≠ topInput d.parameter seed pos) (hr : ∀ request, x ≠ rndInput d.parameter seed request)
-    (htr : ∀ pos, x ≠ topRndInput d.parameter seed pos) : progCache seed d x = none := by
-  rw [progCache, cacheTable_apply_of_not_mem _ _ _ _ htr, rndCache_of_not hp hb ht hr]
-
-theorem topRnd_ne_bottom (parameter : PublicParameter) (seed : MasterSeed) (pos : TopRndPos)
-    (pos' : BottomPos) : topRndInput parameter seed pos ≠ bottomInput parameter seed pos' := by
-  rw [bottomInput_eq]
-  exact topRndInput_ne_keygen _ _ _ _ _ _ (Or.inl rfl)
-
-theorem topRnd_ne_top (parameter : PublicParameter) (seed : MasterSeed) (pos : TopRndPos)
-    (pos' : TopOtsPos) : topRndInput parameter seed pos ≠ topInput parameter seed pos' := by
-  rw [topInput_eq]
-  exact topRndInput_ne_keygen _ _ _ _ _ _ (Or.inl rfl)
-
-theorem topRnd_ne_param (parameter : PublicParameter) (seed seed' : MasterSeed) (pos : TopRndPos) :
-    topRndInput parameter seed pos ≠ paramInput seed' := by
-  rw [paramInput_eq]
-  exact topRndInput_ne_keygen _ _ _ _ _ _ (Or.inr rfl)
-
-theorem rnd_ne_bottom (parameter : PublicParameter) (seed : MasterSeed) (request : SignRequest)
-    (pos' : BottomPos) : rndInput parameter seed request ≠ bottomInput parameter seed pos' := by
-  rw [bottomInput_eq]
+theorem rnd_ne_ots (parameter : PublicParameter) (seed : SchemeSeed) (request : SignRequest)
+    (pos' : OtsPos) : rndInput parameter seed request ≠ otsInput parameter seed pos' := by
+  rw [otsInput_eq]
   exact rndInput_ne_keygen _ _ _ _ _ _ (Or.inl rfl)
 
-theorem rnd_ne_top (parameter : PublicParameter) (seed : MasterSeed) (request : SignRequest)
-    (pos' : TopOtsPos) : rndInput parameter seed request ≠ topInput parameter seed pos' := by
-  rw [topInput_eq]
-  exact rndInput_ne_keygen _ _ _ _ _ _ (Or.inl rfl)
-
-theorem rnd_ne_param (parameter : PublicParameter) (seed seed' : MasterSeed) (request : SignRequest) :
+theorem rnd_ne_param (parameter : PublicParameter) (seed seed' : SchemeSeed)
+    (request : SignRequest) :
     rndInput parameter seed request ≠ paramInput seed' := by
   rw [paramInput_eq]
   exact rndInput_ne_keygen _ _ _ _ _ _ (Or.inr rfl)
 
-theorem progCache_param (seed : MasterSeed) (d : Derivations) :
+theorem progCache_param (seed : SchemeSeed) (d : Derivations) :
     progCache seed d (paramInput seed) = some d.param := by
-  rw [progCache, cacheTable_apply_of_not_mem _ _ _ _ fun pos h => topRnd_ne_param d.parameter seed seed pos h.symm,
-    rndCache, cacheTable_apply_of_not_mem _ _ _ _ fun pos h => rnd_ne_param d.parameter seed seed pos h.symm,
-    topCache, cacheTable_apply_of_not_mem _ _ _ _ fun pos h => topInput_ne_param d.parameter seed seed pos h.symm,
-    bottomCache, cacheTable_apply_of_not_mem _ _ _ _ fun pos h => bottomInput_ne_param d.parameter seed seed pos h.symm,
+  rw [progCache, cacheTable_apply_of_not_mem _ _ _ _ fun pos h => rnd_ne_param d.parameter seed seed pos h.symm,
+    otsCache, cacheTable_apply_of_not_mem _ _ _ _ fun pos h => otsInput_ne_param d.parameter seed seed pos h.symm,
     paramCache, QueryCache.cacheQuery_self]
 
-theorem progCache_bottom (seed : MasterSeed) (d : Derivations) (pos : BottomPos) :
-    progCache seed d (bottomInput d.parameter seed pos) = some (d.bottom pos) := by
-  rw [progCache, cacheTable_apply_of_not_mem _ _ _ _ fun pos' h => topRnd_ne_bottom d.parameter seed pos' pos h.symm,
-    rndCache, cacheTable_apply_of_not_mem _ _ _ _ fun pos' h => rnd_ne_bottom d.parameter seed pos' pos h.symm,
-    topCache, cacheTable_apply_of_not_mem _ _ _ _ fun pos' h => topInput_ne_bottom d.parameter seed pos' pos h.symm,
-    bottomCache, cacheTable_apply _ _ (bottomInput_injective _ _)]
+theorem progCache_ots (seed : SchemeSeed) (d : Derivations) (pos : OtsPos) :
+    progCache seed d (otsInput d.parameter seed pos) = some (d.ots pos) := by
+  rw [progCache, cacheTable_apply_of_not_mem _ _ _ _ fun pos' h => rnd_ne_ots d.parameter seed pos' pos h.symm,
+    otsCache, cacheTable_apply _ _ (otsInput_injective _ _)]
 
-theorem progCache_top (seed : MasterSeed) (d : Derivations) (pos : TopOtsPos) :
-    progCache seed d (topInput d.parameter seed pos) = some (d.top pos) := by
-  rw [progCache, cacheTable_apply_of_not_mem _ _ _ _ fun pos' h => topRnd_ne_top d.parameter seed pos' pos h.symm,
-    rndCache, cacheTable_apply_of_not_mem _ _ _ _ fun pos' h => rnd_ne_top d.parameter seed pos' pos h.symm,
-    topCache, cacheTable_apply _ _ (topInput_injective _ _)]
-
-theorem progCache_rnd (seed : MasterSeed) (d : Derivations) (request : SignRequest) :
+theorem progCache_rnd (seed : SchemeSeed) (d : Derivations) (request : SignRequest) :
     progCache seed d (rndInput d.parameter seed request) = some (d.rnd request) := by
-  rw [progCache, cacheTable_apply_of_not_mem _ _ _ _ fun pos' h => topRndInput_ne_rnd d.parameter seed pos' request h.symm,
-    rndCache, cacheTable_apply _ _ (rndInput_injective _ _)]
+  rw [progCache, cacheTable_apply _ _ (rndInput_injective _ _)]
 
-theorem progCache_topRnd (seed : MasterSeed) (d : Derivations) (pos : TopRndPos) :
-    progCache seed d (topRndInput d.parameter seed pos) = some (d.topRnd pos) := by
-  rw [progCache, cacheTable_apply _ _ (topRndInput_injective _ _)]
-
-theorem progCache_tweakable {seed : MasterSeed} {d : Derivations} {x : HashInput} (hx : Tweakable x) :
+theorem progCache_tweakable {seed : SchemeSeed} {d : Derivations} {x : HashInput}
+    (hx : Tweakable x) :
     progCache seed d x = none :=
   progCache_of_not (fun h => paramInput_not_tweakable seed (h ▸ hx))
-    (fun pos h => bottomInput_not_tweakable _ seed pos (h ▸ hx))
-    (fun pos h => topInput_not_tweakable _ seed pos (h ▸ hx))
+    (fun pos h => otsInput_not_tweakable _ seed pos (h ▸ hx))
     (fun request h => rndInput_not_tweakable _ seed request (h ▸ hx))
-    (fun pos h => topRndInput_not_tweakable _ seed pos (h ▸ hx))
 
 /-- Every programmed entry names the seed. -/
-theorem seedHit_of_progCache {seed : MasterSeed} {d : Derivations} {x : HashInput}
+theorem seedHit_of_progCache {seed : SchemeSeed} {d : Derivations} {x : HashInput}
     (hx : progCache seed d x ≠ none) : DerivationSeedHit x seed := by
   by_contra hhit
   apply hx
   exact progCache_of_not (fun h => hhit (h ▸ paramInput_seedHit seed))
-    (fun pos h => hhit (h ▸ bottomInput_seedHit _ seed pos))
-    (fun pos h => hhit (h ▸ topInput_seedHit _ seed pos))
+    (fun pos h => hhit (h ▸ otsInput_seedHit _ seed pos))
     (fun request h => hhit (h ▸ rndInput_seedHit _ seed request))
-    (fun pos h => hhit (h ▸ topRndInput_seedHit _ seed pos))
 
-theorem agreeOutside_overlay_progCache (seed : MasterSeed) (d : Derivations) (cache : QueryCache HashSpec) :
+theorem agreeOutside_overlay_progCache (seed : SchemeSeed) (d : Derivations)
+    (cache : QueryCache HashSpec) :
     AgreeOutside (fun input => SeedHit input seed) (overlay (progCache seed d) cache) cache := by
   intro x hx
   by_cases h : progCache seed d x = none
@@ -2193,22 +1716,18 @@ theorem agreeOutside_overlay_progCache (seed : MasterSeed) (d : Derivations) (ca
 /-! ## Presampling -/
 
 /-- Query every derivation of `seed`. -/
-noncomputable def programDerivations (seed : MasterSeed) : OracleComp HashSpec Derivations := do
+noncomputable def programDerivations (seed : SchemeSeed) : OracleComp HashSpec Derivations := do
   let param ← Concrete.oracleHash (paramInput seed)
-  let bottom ← queryTable (bottomInput (truncateHash param) seed)
-  let top ← queryTable (topInput (truncateHash param) seed)
+  let ots ← queryTable (otsInput (truncateHash param) seed)
   let rnd ← queryTable (rndInput (truncateHash param) seed)
-  let topRnd ← queryTable (topRndInput (truncateHash param) seed)
-  return ⟨param, bottom, top, rnd, topRnd⟩
+  return ⟨param, ots, rnd⟩
 
 /-- A uniform derivation table. -/
 noncomputable def drawDerivations : ProbComp Derivations := do
   let param ← $ᵗ HashOutput
-  let bottom ← sampleBottom
-  let top ← sampleTopOts
+  let ots ← sampleOts
   let rnd ← sampleRandomizerOutputs
-  let topRnd ← sampleTopRnd
-  pure ⟨param, bottom, top, rnd, topRnd⟩
+  pure ⟨param, ots, rnd⟩
 
 theorem evalDist_run_bind_of {α β σ : Type} {c : OracleComp HashSpec α} {cache : QueryCache HashSpec}
     {sampler : ProbComp σ} {g : σ → α × QueryCache HashSpec}
@@ -2220,16 +1739,13 @@ theorem evalDist_run_bind_of {α β σ : Type} {c : OracleComp HashSpec α} {cac
   exact (h.bind_left _).trans (.of_eq (bind_map_left _ _ _))
 
 /-- Answering the derivations one by one is drawing the table at once. -/
-theorem evalDist_programDerivations (seed : MasterSeed) :
+theorem evalDist_programDerivations (seed : SchemeSeed) :
     ((simulateQ randomOracle (programDerivations seed)).run ∅) =ᵈ
       (do
         let param ← $ᵗ HashOutput
-        let bottom ← sampleBottom
-        let top ← sampleTopOts
+        let ots ← sampleOts
         let rnd ← sampleRandomizerOutputs
-        let topRnd ← sampleTopRnd
-        pure ((⟨param, bottom, top, rnd, topRnd⟩ : Derivations),
-          progCache seed ⟨param, bottom, top, rnd, topRnd⟩)) := by
+        pure ((⟨param, ots, rnd⟩ : Derivations), progCache seed ⟨param, ots, rnd⟩)) := by
   unfold programDerivations
   have hparam : ((simulateQ randomOracle (Concrete.oracleHash (paramInput seed) :
       OracleComp HashSpec HashOutput)).run ∅) =ᵈ
@@ -2241,75 +1757,38 @@ theorem evalDist_programDerivations (seed : MasterSeed) :
   apply EvalDistEq.bind_right
   intro param
   dsimp only
-  refine (evalDist_run_bind_of (evalQ_fresh_bottom seed param) _).trans ?_
+  refine (evalDist_run_bind_of (evalQ_fresh_ots seed param) _).trans ?_
   apply EvalDistEq.bind_right
-  intro bottom
+  intro ots
   dsimp only
-  refine (evalDist_run_bind_of (evalQ_fresh_top seed param bottom) _).trans ?_
-  apply EvalDistEq.bind_right
-  intro top
-  dsimp only
-  refine (evalDist_run_bind_of (evalQ_fresh_rnd seed param bottom top) _).trans ?_
+  refine (evalDist_run_bind_of (evalQ_fresh_rnd seed param ots) _).trans ?_
   apply EvalDistEq.bind_right
   intro rnd
-  dsimp only
-  refine (evalDist_run_bind_of (evalQ_fresh_topRnd seed param bottom top rnd) _).trans ?_
-  apply EvalDistEq.bind_right
-  intro topRnd
   rw [simulateQ_pure, StateT.run_pure]
-  unfold progCache rndCache topCache bottomCache Derivations.parameter
+  unfold progCache otsCache Derivations.parameter
   dsimp only
   exact EvalDistEq.rfl
 where
-  evalQ_fresh_bottom (seed : MasterSeed) (param : HashOutput) :
-      ((simulateQ randomOracle (queryTable (bottomInput (truncateHash param) seed))).run
+  evalQ_fresh_ots (seed : SchemeSeed) (param : HashOutput) :
+      ((simulateQ randomOracle (queryTable (otsInput (truncateHash param) seed))).run
         (paramCache seed param)) =ᵈ
-      ((fun bottom => (bottom, cacheTable (paramCache seed param)
-        (bottomInput (truncateHash param) seed) bottom)) <$> sampleBottom) :=
-    letI := bottomSampleable
-    evalDist_queryTable_fresh _ (bottomInput_injective _ _) _
-      fun pos => paramCache_of_ne (bottomInput_ne_param (truncateHash param) seed seed pos)
-  evalQ_fresh_top (seed : MasterSeed) (param : HashOutput) (bottom : BottomPos → HashOutput) :
-      ((simulateQ randomOracle (queryTable (topInput (truncateHash param) seed))).run
-        (cacheTable (paramCache seed param) (bottomInput (truncateHash param) seed) bottom)) =ᵈ
-      ((fun top => (top, cacheTable (cacheTable (paramCache seed param)
-        (bottomInput (truncateHash param) seed) bottom) (topInput (truncateHash param) seed) top)) <$>
-          sampleTopOts) :=
-    letI := topOtsSampleable
-    evalDist_queryTable_fresh _ (topInput_injective _ _) _ fun pos => by
-      rw [cacheTable_apply_of_not_mem _ _ _ _ fun pos' => topInput_ne_bottom (truncateHash param) seed pos pos',
-        paramCache_of_ne (topInput_ne_param (truncateHash param) seed seed pos)]
-  evalQ_fresh_rnd (seed : MasterSeed) (param : HashOutput) (bottom : BottomPos → HashOutput)
-      (top : TopOtsPos → HashOutput) :
+      ((fun ots => (ots, cacheTable (paramCache seed param)
+        (otsInput (truncateHash param) seed) ots)) <$> sampleOts) :=
+    letI := otsSampleable
+    evalDist_queryTable_fresh _ (otsInput_injective _ _) _
+      fun pos => paramCache_of_ne (otsInput_ne_param (truncateHash param) seed seed pos)
+  evalQ_fresh_rnd (seed : SchemeSeed) (param : HashOutput) (ots : OtsPos → HashOutput) :
       ((simulateQ randomOracle (queryTable (rndInput (truncateHash param) seed))).run
-        (cacheTable (cacheTable (paramCache seed param) (bottomInput (truncateHash param) seed) bottom)
-          (topInput (truncateHash param) seed) top)) =ᵈ
-      ((fun rnd => (rnd, cacheTable (cacheTable (cacheTable (paramCache seed param)
-        (bottomInput (truncateHash param) seed) bottom) (topInput (truncateHash param) seed) top)
-          (rndInput (truncateHash param) seed) rnd)) <$> sampleRandomizerOutputs) :=
+        (cacheTable (paramCache seed param) (otsInput (truncateHash param) seed) ots)) =ᵈ
+      ((fun rnd => (rnd, cacheTable (cacheTable (paramCache seed param)
+        (otsInput (truncateHash param) seed) ots) (rndInput (truncateHash param) seed) rnd)) <$>
+          sampleRandomizerOutputs) :=
     letI := randomizerOutputsSampleableType
     evalDist_queryTable_fresh _ (rndInput_injective _ _) _ fun request => by
-      rw [cacheTable_apply_of_not_mem _ _ _ _ fun pos' => rnd_ne_top (truncateHash param) seed request pos',
-        cacheTable_apply_of_not_mem _ _ _ _ fun pos' => rnd_ne_bottom (truncateHash param) seed request pos',
+      rw [cacheTable_apply_of_not_mem _ _ _ _ fun pos' => rnd_ne_ots (truncateHash param) seed request pos',
         paramCache_of_ne (rnd_ne_param (truncateHash param) seed seed request)]
-  evalQ_fresh_topRnd (seed : MasterSeed) (param : HashOutput) (bottom : BottomPos → HashOutput)
-      (top : TopOtsPos → HashOutput) (rnd : RandomizerOutputs) :
-      ((simulateQ randomOracle (queryTable (topRndInput (truncateHash param) seed))).run
-        (cacheTable (cacheTable (cacheTable (paramCache seed param)
-          (bottomInput (truncateHash param) seed) bottom) (topInput (truncateHash param) seed) top)
-            (rndInput (truncateHash param) seed) rnd)) =ᵈ
-      ((fun topRnd => (topRnd, cacheTable (cacheTable (cacheTable (cacheTable (paramCache seed param)
-        (bottomInput (truncateHash param) seed) bottom) (topInput (truncateHash param) seed) top)
-          (rndInput (truncateHash param) seed) rnd) (topRndInput (truncateHash param) seed) topRnd)) <$>
-            sampleTopRnd) :=
-    letI := topRndSampleable
-    evalDist_queryTable_fresh _ (topRndInput_injective _ _) _ fun pos => by
-      rw [cacheTable_apply_of_not_mem _ _ _ _ fun request => topRndInput_ne_rnd (truncateHash param) seed pos request,
-        cacheTable_apply_of_not_mem _ _ _ _ fun pos' => topRnd_ne_top (truncateHash param) seed pos pos',
-        cacheTable_apply_of_not_mem _ _ _ _ fun pos' => topRnd_ne_bottom (truncateHash param) seed pos pos',
-        paramCache_of_ne (topRnd_ne_param (truncateHash param) seed seed pos)]
 
-theorem evalDist_programDerivations_draw (seed : MasterSeed) {α : Type}
+theorem evalDist_programDerivations_draw (seed : SchemeSeed) {α : Type}
     (k : Derivations × QueryCache HashSpec → ProbComp α) :
     ((simulateQ randomOracle (programDerivations seed)).run ∅ >>= k) =ᵈ
       (drawDerivations >>= fun d => k (d, progCache seed d)) := by
@@ -2318,37 +1797,27 @@ theorem evalDist_programDerivations_draw (seed : MasterSeed) {α : Type}
   simp only [bind_assoc, pure_bind]
 
 theorem mem_support_drawDerivations (d : Derivations) : d ∈ support drawDerivations := by
-  obtain ⟨param, bottom, top, rnd, topRnd⟩ := d
+  obtain ⟨param, ots, rnd⟩ := d
   have hu : ∀ {α : Type} (inst : SampleableType α) [Fintype α] (x : α), x ∈ support (@uniformSample α inst) :=
     fun inst _ x => @mem_support_uniformSample _ inst x
   unfold drawDerivations
   rw [mem_support_bind_iff]
   refine ⟨param, hu _ param, ?_⟩
   rw [mem_support_bind_iff]
-  refine ⟨bottom, hu bottomSampleable bottom, ?_⟩
+  refine ⟨ots, hu otsSampleable ots, ?_⟩
   rw [mem_support_bind_iff]
-  refine ⟨top, hu topOtsSampleable top, ?_⟩
-  rw [mem_support_bind_iff]
-  refine ⟨rnd, hu randomizerOutputsSampleableType rnd, ?_⟩
-  rw [mem_support_bind_iff]
-  exact ⟨topRnd, hu topRndSampleable topRnd, by simp⟩
+  exact ⟨rnd, hu randomizerOutputsSampleableType rnd, by simp⟩
 
 end XmssSecurity.Bridge
 end
 
-end
-
--- XmssSecurity/Proof/Bridge/Honest.lean
-section
-
 @[expose] public section
 
 /-!
-# The honest preparation
+## The honest preparation
 
-The model's key generation over a derivation table computes every chain, leaf and node of both
-layers and every top signature. After it, the cache resolves each of these computations to the value
-the model's secret key stores.
+The model's key generation over a derivation table computes every chain, leaf and node. After it,
+the cache resolves each of these computations to the value the model's secret key stores.
 -/
 
 open OracleComp OracleSpec
@@ -2359,31 +1828,21 @@ open Seeded DeterministicSigning
 
 /-! ## The model key over a table -/
 
-/-- The bottom chain starts: chain `i` of key `idx` is half `i mod 2` of derivation `(idx, i / 2)`. -/
+/-- The chain starts: chain `i` of key `idx` is half `i mod 2` of derivation `(idx, i / 2)`. -/
 def Derivations.secret (d : Derivations) : LeafIndex → ChainIndex → Digest :=
-  fun index chain => hashHalf chain.val (d.bottom (index, chainPair chain))
+  fun index chain => hashHalf chain.val (d.ots (index, chainPair chain))
 
-def Derivations.topSecret (d : Derivations) : TopIndex → ChainIndex → Digest :=
-  fun key chain => hashHalf chain.val (d.top (key, chainPair chain))
-
-/-- The top randomizer base of key `b` signing root `r`. -/
-def Derivations.topBase (d : Derivations) (key : TopIndex) (root : Digest) : Randomness :=
-  truncateHash (d.topRnd (key, root))
-
-/-- The model's key generation with the table's secrets and top bases. -/
-def honestRun (d : Derivations) :
-    OracleComp HashSpec (Digest × (TopIndex → Option (Randomness × Encoding))) :=
-  Concrete.honestKeygen d.parameter d.secret d.topSecret fun key root => pure (d.topBase key root)
+/-- The model's key generation with the table's secrets. -/
+def honestRun (d : Derivations) : OracleComp HashSpec Digest :=
+  Concrete.honestKeygen d.parameter d.secret
 
 /-- The model key a logged run of `honestRun` gives. -/
-noncomputable def modelSecretKey (d : Derivations)
-    (result : (Digest × (TopIndex → Option (Randomness × Encoding))) × QueryLog HashSpec) :
+noncomputable def modelSecretKey (d : Derivations) (result : Digest × QueryLog HashSpec) :
     XmssSecurity.SecretKey :=
-  Concrete.precomputedSecretKey d.parameter d.secret d.topSecret result.1.2 (hashCacheOfLog result.2)
+  Concrete.precomputedSecretKey d.parameter d.secret (hashCacheOfLog result.2)
 
-def modelPublicKey (d : Derivations)
-    (result : (Digest × (TopIndex → Option (Randomness × Encoding))) × QueryLog HashSpec) : PublicKey :=
-  ⟨result.1.1, d.parameter⟩
+def modelPublicKey (d : Derivations) (result : Digest × QueryLog HashSpec) : PublicKey :=
+  ⟨result.1, d.parameter⟩
 
 /-! ## Tweakable computations -/
 
@@ -2410,19 +1869,6 @@ theorem chainWalk_tweakable (parameter : PublicParameter) (index : LeafIndex) (c
       · exact tweakableHash_tweakable _ _ _
       · exact .pure _
 
-theorem topChainWalk_tweakable (parameter : PublicParameter) (key : TopIndex) (chain : ChainIndex)
-    (start steps : Nat) (value : Digest) :
-    OnlyQueries Tweakable (Concrete.topChainWalk parameter key chain start steps value :
-      OracleComp HashSpec Digest) := by
-  induction steps with
-  | zero => exact .pure _
-  | succ steps ih =>
-      rw [Concrete.topChainWalk]
-      refine ih.bind fun previous => ?_
-      split
-      · exact tweakableHash_tweakable _ _ _
-      · exact .pure _
-
 theorem treeNode_tweakable (parameter : PublicParameter) (secret : LeafIndex → ChainIndex → Digest)
     (levels : Nat) (node : MerkleNode) :
     OnlyQueries Tweakable (Concrete.treeNode parameter secret levels node : OracleComp HashSpec Digest) := by
@@ -2438,47 +1884,16 @@ theorem treeNode_tweakable (parameter : PublicParameter) (secret : LeafIndex →
       · exact tweakableHash_tweakable _ _ _
       · exact .pure _
 
-theorem topTreeNode_tweakable (parameter : PublicParameter) (topSecret : TopIndex → ChainIndex → Digest)
-    (levels : Nat) (node : TopNode) :
-    OnlyQueries Tweakable (Concrete.topTreeNode parameter topSecret levels node :
-      OracleComp HashSpec Digest) := by
-  induction levels generalizing node with
-  | zero =>
-      rw [Concrete.topTreeNode]
-      exact (OnlyQueries.sequenceFin fun chain => topChainWalk_tweakable _ _ _ _ _ _).bind
-        fun _ => tweakableHash_tweakable _ _ _
-  | succ levels ih =>
-      rw [Concrete.topTreeNode]
-      refine (ih _).bind fun _ => (ih _).bind fun _ => ?_
-      split
-      · exact tweakableHash_tweakable _ _ _
-      · exact .pure _
-
-theorem topSignFrom_tweakable (parameter : PublicParameter) (key : TopIndex) (root : Digest)
-    (base : Randomness) (attempts trial : Nat) :
-    OnlyQueries Tweakable (Concrete.topSignFrom parameter key root base attempts trial :
-      OracleComp HashSpec (Option (Randomness × Encoding))) := by
-  induction attempts generalizing trial with
-  | zero => exact .pure _
-  | succ attempts ih =>
-      rw [Concrete.topSignFrom]
-      refine (tweakableHash_tweakable _ _ _).bind fun digest => ?_
-      split
-      · exact .pure _
-      · exact ih _
-
 theorem honestRun_tweakable (d : Derivations) : OnlyQueries Tweakable (honestRun d) := by
   unfold honestRun Concrete.honestKeygen
-  exact (OnlyQueries.sequenceFin fun key => (treeNode_tweakable _ _ _ _).bind fun _ =>
-    (OnlyQueries.pure _).bind fun _ => topSignFrom_tweakable _ _ _ _ _ _).bind fun _ =>
-      (topTreeNode_tweakable _ _ _ _).bind fun _ => .pure _
+  exact treeNode_tweakable _ _ _ _
 
 /-! ## The prepared cache -/
 
 /-- `cache` is the cache after the logged run of `honestRun d` with result `result` from the
 programmed cache of `seed`. -/
-structure Prepared (seed : MasterSeed) (d : Derivations)
-    (result : (Digest × (TopIndex → Option (Randomness × Encoding))) × QueryLog HashSpec)
+structure Prepared (seed : SchemeSeed) (d : Derivations)
+    (result : Digest × QueryLog HashSpec)
     (cache : QueryCache HashSpec) : Prop where
   resolves : Resolves cache (honestRun d) result.1
   prog_le : progCache seed d ≤ cache
@@ -2492,8 +1907,8 @@ private theorem resolves_and_le_of_run {α : Type} (computation : OracleComp Has
     Resolves result.2 computation result.1 ∧ before ≤ result.2 :=
   ⟨resolves_of_run computation before result h, cache_le_of_run computation before result h⟩
 
-theorem prepared_of_mem (seed : MasterSeed) (d : Derivations)
-    (result : (Digest × (TopIndex → Option (Randomness × Encoding))) × QueryLog HashSpec)
+theorem prepared_of_mem (seed : SchemeSeed) (d : Derivations)
+    (result : Digest × QueryLog HashSpec)
     (cache : QueryCache HashSpec)
     (hmem : (result, cache) ∈ support
       ((simulateQ randomOracle (honestRun d).withQueryLog).run (progCache seed d))) :
@@ -2517,8 +1932,8 @@ theorem prepared_of_mem (seed : MasterSeed) (d : Derivations)
 
 namespace Prepared
 
-variable {seed : MasterSeed} {d : Derivations}
-  {result : (Digest × (TopIndex → Option (Randomness × Encoding))) × QueryLog HashSpec}
+variable {seed : SchemeSeed} {d : Derivations}
+  {result : Digest × QueryLog HashSpec}
   {cache : QueryCache HashSpec}
 
 /-- A tweakable computation the cache resolves replays from the log to the same value. -/
@@ -2534,18 +1949,13 @@ end Prepared
 end XmssSecurity.Bridge
 end
 
-end
-
--- XmssSecurity/Proof/Bridge/Resolution.lean
-section
-
 @[expose] public section
 
 /-!
-# What the prepared cache resolves
+## What the prepared cache resolves
 
-Every chain prefix, leaf and in-range node of both layers, and every top grinding, resolves in the
-prepared cache to the value the model's secret key stores.
+Every chain prefix, leaf and in-range node resolves in the prepared cache to the value the model's
+secret key stores.
 -/
 
 open OracleComp OracleSpec
@@ -2553,8 +1963,6 @@ open OracleComp OracleSpec
 namespace XmssSecurity.Bridge
 
 open Seeded DeterministicSigning
-
-set_option backward.isDefEq.respectTransparency false
 
 theorem chainWalk_split (parameter : PublicParameter) (index : LeafIndex) (chain : ChainIndex)
     (start s1 s2 : Nat) (value : Digest) :
@@ -2568,20 +1976,6 @@ theorem chainWalk_split (parameter : PublicParameter) (index : LeafIndex) (chain
       apply bind_congr
       intro x
       rw [Concrete.chainWalk]
-      simp only [Nat.add_assoc]
-
-theorem topChainWalk_split (parameter : PublicParameter) (key : TopIndex) (chain : ChainIndex)
-    (start s1 s2 : Nat) (value : Digest) :
-    (Concrete.topChainWalk parameter key chain start (s1 + s2) value : OracleComp HashSpec Digest) =
-      Concrete.topChainWalk parameter key chain start s1 value >>=
-        Concrete.topChainWalk parameter key chain (start + s1) s2 := by
-  induction s2 with
-  | zero => simp [Concrete.topChainWalk]
-  | succ s2 ih =>
-      rw [show s1 + (s2 + 1) = s1 + s2 + 1 from rfl, Concrete.topChainWalk, ih, bind_assoc]
-      apply bind_congr
-      intro x
-      rw [Concrete.topChainWalk]
       simp only [Nat.add_assoc]
 
 /-- The computation resolves to some value. -/
@@ -2608,118 +2002,45 @@ theorem treeNode_children {cache : QueryCache HashSpec} {parameter : PublicParam
   · exact ⟨left, hleft⟩
   · exact ⟨rightValue, hright⟩
 
-theorem topTreeNode_children {cache : QueryCache HashSpec} {parameter : PublicParameter}
-    {topSecret : TopIndex → ChainIndex → Digest} {levels : Nat} {node : TopNode}
-    (h : Res cache (Concrete.topTreeNode parameter topSecret (levels + 1) node : OracleComp HashSpec Digest))
-    (right : Bool) :
-    Res cache (Concrete.topTreeNode parameter topSecret levels (Concrete.topChildNode node right) :
-      OracleComp HashSpec Digest) := by
-  obtain ⟨v, hv⟩ := h
-  rw [Concrete.topTreeNode] at hv
-  obtain ⟨left, hleft, hv⟩ := hv.of_bind
-  obtain ⟨rightValue, hright, -⟩ := hv.of_bind
-  cases right
-  · exact ⟨left, hleft⟩
-  · exact ⟨rightValue, hright⟩
-
 theorem merkleNodeOfNat_child (j : Nat) :
     Concrete.merkleNodeOfNat j = Concrete.childNode (Concrete.merkleNodeOfNat (j / 2)) (j % 2 == 1) := by
   apply Fin.ext
   simp only [Concrete.merkleNodeOfNat, Concrete.childNode, lifetime, treeHeight]
   rcases Nat.mod_two_eq_zero_or_one j with h | h <;> simp [h] <;> omega
 
-theorem topNodeOfNat_child (j : Nat) :
-    Concrete.topNodeOfNat j = Concrete.topChildNode (Concrete.topNodeOfNat (j / 2)) (j % 2 == 1) := by
-  apply Fin.ext
-  simp only [Concrete.topNodeOfNat, Concrete.topChildNode, topLifetime, treeHeight]
-  rcases Nat.mod_two_eq_zero_or_one j with h | h <;> simp [h] <;> omega
-
 namespace Prepared
 
-variable {seed : MasterSeed} {d : Derivations}
-  {result : (Digest × (TopIndex → Option (Randomness × Encoding))) × QueryLog HashSpec}
+variable {seed : SchemeSeed} {d : Derivations}
+  {result : Digest × QueryLog HashSpec}
   {cache : QueryCache HashSpec}
 
-theorem steps (h : Prepared seed d result cache) :
-    Resolves cache (Concrete.sequenceFin fun key => do
-        let bottomRoot ← Concrete.treeNode d.parameter d.secret treeHeight (Concrete.bottomRootNode key)
-        let base ← (pure (d.topBase key bottomRoot) : OracleComp HashSpec Randomness)
-        Concrete.topSignFrom d.parameter key bottomRoot base signingAttemptLimit 0) result.1.2 ∧
-      Resolves cache (Concrete.topTreeNode d.parameter d.topSecret treeHeight Concrete.rootNode) result.1.1 := by
-  have hres := h.resolves
-  unfold honestRun Concrete.honestKeygen at hres
-  obtain ⟨ts, hts, hrest⟩ := hres.of_bind
-  obtain ⟨root, hroot, hpure⟩ := hrest.of_bind
-  have heq := hpure.pure_inv
-  rw [← heq]
-  exact ⟨hts, hroot⟩
-
-theorem bottomRoot (h : Prepared seed d result cache) (key : TopIndex) :
-    Res cache (Concrete.treeNode d.parameter d.secret treeHeight (Concrete.bottomRootNode key) :
-      OracleComp HashSpec Digest) :=
-  Res.of_bind ⟨_, h.steps.1.of_sequenceFin key⟩
-
-theorem tree_res (h : Prepared seed d result cache) (m : Nat) (hm : m ≤ 16) (j : Nat)
-    (hj : j < 2 ^ (16 + m)) :
-    Res cache (Concrete.treeNode d.parameter d.secret (16 - m) (Concrete.merkleNodeOfNat j) :
-      OracleComp HashSpec Digest) := by
-  induction m generalizing j with
-  | zero =>
-      have hj' : j < topLifetime := by simp only [topLifetime, treeHeight]; simpa using hj
-      have hnode : Concrete.merkleNodeOfNat j = Concrete.bottomRootNode ⟨j, hj'⟩ := by
-        apply Fin.ext
-        simp only [Concrete.merkleNodeOfNat, Concrete.bottomRootNode, lifetime, treeHeight]
-        omega
-      rw [hnode]
-      exact h.bottomRoot _
-  | succ m ih =>
-      have hparent := ih (by omega) (j / 2) (Nat.div_lt_of_lt_mul (by
-        rw [show 16 + (m + 1) = 16 + m + 1 by omega, pow_succ] at hj
-        omega))
-      rw [show 16 - m = 16 - (m + 1) + 1 by omega] at hparent
-      rw [merkleNodeOfNat_child j]
-      exact treeNode_children hparent _
-
-theorem top_res (h : Prepared seed d result cache) (m : Nat) (hm : m ≤ 16) (j : Nat) (hj : j < 2 ^ m) :
-    Res cache (Concrete.topTreeNode d.parameter d.topSecret (16 - m) (Concrete.topNodeOfNat j) :
+theorem tree_res (h : Prepared seed d result cache) (m : Nat) (hm : m ≤ 32) (j : Nat)
+    (hj : j < 2 ^ m) :
+    Res cache (Concrete.treeNode d.parameter d.secret (32 - m) (Concrete.merkleNodeOfNat j) :
       OracleComp HashSpec Digest) := by
   induction m generalizing j with
   | zero =>
       have hj0 : j = 0 := by simpa using hj
       subst hj0
-      exact ⟨_, h.steps.2⟩
+      exact ⟨_, h.resolves⟩
   | succ m ih =>
       have hparent := ih (by omega) (j / 2) (Nat.div_lt_of_lt_mul (by
         rw [pow_succ] at hj
         omega))
-      rw [show 16 - m = 16 - (m + 1) + 1 by omega] at hparent
-      rw [topNodeOfNat_child j]
-      exact topTreeNode_children hparent _
+      rw [show 32 - m = 32 - (m + 1) + 1 by omega] at hparent
+      rw [merkleNodeOfNat_child j]
+      exact treeNode_children hparent _
 
 /-! ## Values -/
 
-theorem tree (h : Prepared seed d result cache) (level : Nat) (hlevel : level ≤ 16) (j : Nat)
+theorem tree (h : Prepared seed d result cache) (level : Nat) (hlevel : level ≤ 32) (j : Nat)
     (hj : j < 2 ^ (32 - level)) :
     Resolves cache (Concrete.treeNode d.parameter d.secret level (Concrete.merkleNodeOfNat j))
       ((modelSecretKey d result).treeValue ⟨level, by simp [treeHeight]; omega⟩ (Concrete.merkleNodeOfNat j)) := by
-  have hres := h.tree_res (16 - level) (by omega) j (by
-    rw [show 16 + (16 - level) = 32 - level by omega]
-    exact hj)
-  rw [show 16 - (16 - level) = level by omega] at hres
+  have hres := h.tree_res (32 - level) (by omega) j hj
+  rw [show 32 - (32 - level) = level by omega] at hres
   obtain ⟨v, hv⟩ := hres
   have hval := h.replay_eq (treeNode_tweakable _ _ _ _) hv
-  simp only [modelSecretKey, Concrete.precomputedSecretKey]
-  rw [hval]
-  exact hv
-
-theorem topTree (h : Prepared seed d result cache) (level : Nat) (hlevel : level ≤ 16) (j : Nat)
-    (hj : j < 2 ^ (16 - level)) :
-    Resolves cache (Concrete.topTreeNode d.parameter d.topSecret level (Concrete.topNodeOfNat j))
-      ((modelSecretKey d result).topTreeValue ⟨level, by simp [treeHeight]; omega⟩ (Concrete.topNodeOfNat j)) := by
-  have hres := h.top_res (16 - level) (by omega) j hj
-  rw [show 16 - (16 - level) = level by omega] at hres
-  obtain ⟨v, hv⟩ := hres
-  have hval := h.replay_eq (topTreeNode_tweakable _ _ _ _) hv
   simp only [modelSecretKey, Concrete.precomputedSecretKey]
   rw [hval]
   exact hv
@@ -2748,58 +2069,11 @@ theorem chain (h : Prepared seed d result cache) (index : LeafIndex) (chain : Ch
   rw [hval]
   exact hv
 
-theorem topChain (h : Prepared seed d result cache) (key : TopIndex) (chain : ChainIndex) (digit : Digit) :
-    Resolves cache (Concrete.topChainWalk d.parameter key chain 0 digit.val (d.topSecret key chain))
-      ((modelSecretKey d result).topChainValue key chain digit) := by
-  have hleaf := h.topTree 0 (by omega) key.val (lt_of_lt_of_eq key.isLt (by norm_num [topLifetime, treeHeight]))
-  have hnode : Concrete.topNodeOfNat key.val = key := by
-    apply Fin.ext
-    simp [Concrete.topNodeOfNat, Nat.mod_eq_of_lt key.isLt]
-  rw [hnode, Concrete.topTreeNode] at hleaf
-  obtain ⟨endpoints, hendpoints, -⟩ := hleaf.of_bind
-  have hfull := hendpoints.of_sequenceFin chain
-  have hsplit := topChainWalk_split d.parameter key chain 0 digit.val (chainLength - 1 - digit.val)
-    (d.topSecret key chain)
-  have hd : digit.val + (chainLength - 1 - digit.val) = chainLength - 1 := by
-    have := digit.isLt
-    simp only [chainLength, winternitzBits] at this ⊢
-    omega
-  rw [hd] at hsplit
-  rw [hsplit] at hfull
-  obtain ⟨v, hv, -⟩ := hfull.of_bind
-  have hval := h.replay_eq (topChainWalk_tweakable _ _ _ _ _ _) hv
-  simp only [modelSecretKey, Concrete.precomputedSecretKey]
-  rw [hval]
-  exact hv
-
-/-- The bottom root of tree `b` the key stores. -/
-noncomputable def root (_h : Prepared seed d result cache) (key : TopIndex) : Digest :=
-  (modelSecretKey d result).treeValue ⟨16, by simp [treeHeight]⟩ (Concrete.bottomRootNode key)
-
-theorem bottomRootNode_eq (key : TopIndex) :
-    Concrete.bottomRootNode key = Concrete.merkleNodeOfNat key.val := by
-  apply Fin.ext
-  have := key.isLt
-  simp only [Concrete.bottomRootNode, Concrete.merkleNodeOfNat, lifetime, topLifetime, treeHeight] at this ⊢
-  omega
-
-theorem topSign (h : Prepared seed d result cache) (key : TopIndex) :
-    Resolves cache (Concrete.topSignFrom d.parameter key (h.root key) (d.topBase key (h.root key))
-      signingAttemptLimit 0) (result.1.2 key) := by
-  have hstep := h.steps.1.of_sequenceFin key
-  obtain ⟨r, hr, hrest⟩ := hstep.of_bind
-  have hroot := h.tree 16 le_rfl key.val (by simp [topLifetime, treeHeight])
-  rw [← bottomRootNode_eq] at hroot
-  have hreq : r = h.root key := hr.unique hroot
-  subst hreq
-  obtain ⟨base, hbase, hsign⟩ := hrest.of_bind
-  rw [← hbase.pure_inv] at hsign
-  exact hsign
-
 theorem rootValue (h : Prepared seed d result cache) :
-    (modelSecretKey d result).topTreeValue ⟨16, by simp [treeHeight]⟩ Concrete.rootNode = result.1.1 := by
-  have hv := h.steps.2
-  have hval := h.replay_eq (topTreeNode_tweakable _ _ _ _) hv
+    (modelSecretKey d result).treeValue ⟨32, by simp [treeHeight]⟩ Concrete.rootNode = result.1 := by
+  have hv : Resolves cache (Concrete.treeNode d.parameter d.secret 32 Concrete.rootNode) result.1 :=
+    h.resolves
+  have hval := h.replay_eq (treeNode_tweakable _ _ _ _) hv
   simp only [modelSecretKey, Concrete.precomputedSecretKey]
   exact hval
 
@@ -2808,317 +2082,13 @@ end Prepared
 end XmssSecurity.Bridge
 end
 
-end
-
--- XmssSecurity/Proof/Bridge/TopBase.lean
-section
-
 @[expose] public section
 
 /-!
-# The top randomizer bases
+## The prepared key is the model's key
 
-Key generation reads the table of top randomizer bases once per top key, at the bottom root it has
-just computed. A uniform table read that way is a uniform base per key: both are a fresh uniform
-answer per request, the requests being distinct.
--/
-
-open OracleComp OracleSpec
-
-namespace XmssSecurity.Bridge
-
-open DeterministicSigning
-
-set_option backward.isDefEq.respectTransparency false
-
-/-- Requests for the base of key `b` at root `r`. -/
-abbrev TableReq := TopRndPos →ₒ Randomness
-/-- Requests for the base of key `b`. -/
-abbrev KeyReq := TopIndex →ₒ Randomness
-
-/-- Hash queries in a world with requests. -/
-@[reducible] def hashQueryIn {κ : Type} (Req : OracleSpec κ) : HasQuery HashSpec (OracleComp (OracleWorld + Req)) :=
-  ⟨fun x => liftM ((OracleWorld + Req).query (.inl (.inr x)))⟩
-
-/-- Hash queries answered by the random oracle. -/
-@[reducible] noncomputable def hashQueryState : HasQuery HashSpec (StateT (QueryCache HashSpec) ProbComp) :=
-  ⟨fun x => randomOracle x⟩
-
-/-- A hash computation in a world with requests. -/
-def liftHash {κ : Type} (Req : OracleSpec κ) : QueryImpl HashSpec (OracleComp (OracleWorld + Req)) :=
-  fun x => liftM ((OracleWorld + Req).query (.inl (.inr x)))
-
-/-- Key generation requesting the base of each key at its root. -/
-def keygenTable (parameter : PublicParameter) (secret : LeafIndex → ChainIndex → Digest)
-    (topSecret : TopIndex → ChainIndex → Digest) :=
-  @Concrete.honestKeygen (OracleComp (OracleWorld + TableReq)) _ (hashQueryIn TableReq) parameter secret
-    topSecret fun key root => liftM ((OracleWorld + TableReq).query (.inr (key, root)))
-
-/-- Key generation requesting the base of each key. -/
-def keygenKey (parameter : PublicParameter) (secret : LeafIndex → ChainIndex → Digest)
-    (topSecret : TopIndex → ChainIndex → Digest) :=
-  @Concrete.honestKeygen (OracleComp (OracleWorld + KeyReq)) _ (hashQueryIn KeyReq) parameter secret
-    topSecret fun key _ => liftM ((OracleWorld + KeyReq).query (.inr key))
-
-/-- Key generation in the random oracle's state monad. -/
-noncomputable def keygenState (parameter : PublicParameter) (secret : LeafIndex → ChainIndex → Digest)
-    (topSecret : TopIndex → ChainIndex → Digest)
-    (topBase : TopIndex → Digest → StateT (QueryCache HashSpec) ProbComp Randomness) :=
-  @Concrete.honestKeygen (StateT (QueryCache HashSpec) ProbComp) _ hashQueryState parameter secret topSecret
-    topBase
-
-/-! ## Naturality instances -/
-
-theorem state_of_hash (parameter : PublicParameter) (secret : LeafIndex → ChainIndex → Digest)
-    (topSecret : TopIndex → ChainIndex → Digest) (topBase : TopIndex → Digest → Randomness) :
-    simulateQ randomOracle (Concrete.honestKeygen parameter secret topSecret
-        fun key root => (pure (topBase key root) : OracleComp HashSpec Randomness)) =
-      keygenState parameter secret topSecret fun key root => pure (topBase key root) := by
-  have h := nat_honestKeygen (inst₁ := (inferInstance : HasQuery HashSpec (OracleComp HashSpec)))
-    (inst₂ := hashQueryState) randomOracle (fun x => by
-      change simulateQ randomOracle (liftM (HashSpec.query x) : OracleComp HashSpec _) = randomOracle x
-      rw [simulateQ_spec_query]) parameter secret topSecret
-    fun key root => (pure (topBase key root) : OracleComp HashSpec Randomness)
-  simp only [simulateQ_pure] at h
-  exact h
-
-theorem state_of_req {κ : Type} {Req : OracleSpec κ} (reqImpl : QueryImpl Req (StateT (QueryCache HashSpec) ProbComp))
-    (parameter : PublicParameter) (secret : LeafIndex → ChainIndex → Digest)
-    (topSecret : TopIndex → ChainIndex → Digest)
-    (topBase : TopIndex → Digest → OracleComp (OracleWorld + Req) Randomness) :
-    simulateQ (romImpl + reqImpl) (@Concrete.honestKeygen (OracleComp (OracleWorld + Req)) _ (hashQueryIn Req)
-        parameter secret topSecret topBase) =
-      keygenState parameter secret topSecret fun key root => simulateQ (romImpl + reqImpl) (topBase key root) :=
-  nat_honestKeygen (inst₁ := hashQueryIn Req) (inst₂ := hashQueryState) (romImpl + reqImpl) (fun x => by
-    change simulateQ (romImpl + reqImpl) (liftM ((OracleWorld + Req).query (.inl (.inr x))) :
-      OracleComp (OracleWorld + Req) _) = randomOracle x
-    rw [simulateQ_spec_query]
-    rfl) parameter secret topSecret topBase
-
-theorem liftHash_query {κ : Type} (Req : OracleSpec κ) (x : HashInput) :
-    simulateQ (liftHash Req) (HasQuery.query (spec := HashSpec) (m := OracleComp HashSpec) x) =
-      HasQuery.query (spec := HashSpec) (m := OracleComp (OracleWorld + Req)) (self := hashQueryIn Req) x := by
-  change simulateQ (liftHash Req) (liftM (HashSpec.query x) : OracleComp HashSpec _) = _
-  rw [simulateQ_spec_query]
-  rfl
-
-
-theorem treeNode_lift {κ : Type} (Req : OracleSpec κ) (parameter : PublicParameter)
-    (secret : LeafIndex → ChainIndex → Digest) (levels : Nat) (node : MerkleNode) :
-    @Concrete.treeNode (OracleComp (OracleWorld + Req)) _ (hashQueryIn Req) parameter secret levels node =
-      simulateQ (liftHash Req) (Concrete.treeNode parameter secret levels node) :=
-  (nat_treeNode (inst₁ := inferInstance) (inst₂ := hashQueryIn Req) (liftHash Req) (liftHash_query Req)
-    parameter secret levels node).symm
-
-theorem topTreeNode_lift {κ : Type} (Req : OracleSpec κ) (parameter : PublicParameter)
-    (topSecret : TopIndex → ChainIndex → Digest) (levels : Nat) (node : TopNode) :
-    @Concrete.topTreeNode (OracleComp (OracleWorld + Req)) _ (hashQueryIn Req) parameter topSecret levels node =
-      simulateQ (liftHash Req) (Concrete.topTreeNode parameter topSecret levels node) :=
-  (nat_topTreeNode (inst₁ := inferInstance) (inst₂ := hashQueryIn Req) (liftHash Req) (liftHash_query Req)
-    parameter topSecret levels node).symm
-
-theorem topSignFrom_lift {κ : Type} (Req : OracleSpec κ) (parameter : PublicParameter) (key : TopIndex)
-    (root : Digest) (base : Randomness) (attempts trial : Nat) :
-    @Concrete.topSignFrom (OracleComp (OracleWorld + Req)) _ (hashQueryIn Req) parameter key root base attempts
-        trial =
-      simulateQ (liftHash Req) (Concrete.topSignFrom parameter key root base attempts trial) :=
-  (nat_topSignFrom (inst₁ := inferInstance) (inst₂ := hashQueryIn Req) (liftHash Req) (liftHash_query Req)
-    parameter key root base attempts trial).symm
-
-/-! ## Distinct requests -/
-
-theorem freshRequests_liftHash_bind {Request Answer α β : Type} (used : Set Request)
-    (c : OracleComp HashSpec α) (k : α → OracleComp (OracleWorld + (Request →ₒ Answer)) β)
-    (hk : ∀ a, FreshRequests used (k a)) :
-    FreshRequests used (simulateQ (liftHash (Request →ₒ Answer)) c >>= k) := by
-  induction c using OracleComp.inductionOn with
-  | pure a => simpa only [simulateQ_pure, pure_bind] using hk a
-  | query_bind x next ih =>
-      simp only [simulateQ_bind, simulateQ_spec_query, bind_assoc]
-      exact FreshRequests.base (.inr x) _ fun a => ih a
-
-theorem freshRequests_steps {Request Answer R γ β : Type} {n : Nat} (req : Fin n → R → Request)
-    (hreq : ∀ i j r r', req i r = req j r' → i = j)
-    (g : Fin n → OracleComp HashSpec R) (h : Fin n → R → Answer → OracleComp HashSpec γ)
-    (k : (Fin n → γ) → OracleComp (OracleWorld + (Request →ₒ Answer)) β)
-    (hk : ∀ v used', FreshRequests used' (k v)) (used : Set Request) (hused : ∀ i r, req i r ∉ used) :
-    FreshRequests used (Concrete.sequenceFin (fun i => simulateQ (liftHash _) (g i) >>= fun r =>
-      liftM ((OracleWorld + (Request →ₒ Answer)).query (.inr (req i r))) >>= fun x =>
-        simulateQ (liftHash _) (h i r x)) >>= k) := by
-  induction n generalizing used with
-  | zero =>
-      simp only [Concrete.sequenceFin, pure_bind]
-      exact hk _ _
-  | succ n ih =>
-      simp only [Concrete.sequenceFin, bind_assoc]
-      refine freshRequests_liftHash_bind _ _ _ fun r => ?_
-      refine FreshRequests.request _ (hused 0 r) _ fun x => ?_
-      refine freshRequests_liftHash_bind _ _ _ fun y => ?_
-      have := ih (fun i => req i.succ) (fun i j r r' heq => Fin.succ_injective _ (hreq _ _ _ _ heq))
-        (fun i => g i.succ) (fun i => h i.succ) (fun tail => k (Fin.cases y tail))
-        (fun v used' => hk _ _) (insert (req 0 r) used) (fun i r' hmem => by
-          rcases Set.mem_insert_iff.mp hmem with heq | hmem
-          · exact Fin.succ_ne_zero i (hreq _ _ _ _ heq)
-          · exact hused _ _ hmem)
-      simpa only [bind_assoc, pure_bind] using this
-
-theorem freshRequests_keygenTable (parameter : PublicParameter) (secret : LeafIndex → ChainIndex → Digest)
-    (topSecret : TopIndex → ChainIndex → Digest) :
-    FreshRequests ∅ (keygenTable parameter secret topSecret) := by
-  unfold keygenTable Concrete.honestKeygen
-  simp only [treeNode_lift, topTreeNode_lift, topSignFrom_lift]
-  exact freshRequests_steps (fun key root => (key, root)) (fun i j r r' h => (Prod.mk.inj h).1) _ _ _
-    (fun v used' => freshRequests_liftHash_bind _ _ _ fun _ => .pure _) ∅ (fun _ _ h => h)
-
-theorem freshRequests_keygenKey (parameter : PublicParameter) (secret : LeafIndex → ChainIndex → Digest)
-    (topSecret : TopIndex → ChainIndex → Digest) :
-    FreshRequests ∅ (keygenKey parameter secret topSecret) := by
-  unfold keygenKey Concrete.honestKeygen
-  simp only [treeNode_lift, topTreeNode_lift, topSignFrom_lift]
-  exact freshRequests_steps (fun key _ => key) (fun i j r r' h => h) _ _ _
-    (fun v used' => freshRequests_liftHash_bind _ _ _ fun _ => .pure _) ∅ (fun _ _ h => h)
-
-/-! ## Table against fresh bases -/
-
-/-- A table entry's first half is the base. -/
-def signTable (_pos : TopRndPos) (tape : HashOutput) : StateT (QueryCache HashSpec) ProbComp Randomness :=
-  pure (truncateHash tape)
-
-def signKey (_key : TopIndex) (tape : Randomness) : StateT (QueryCache HashSpec) ProbComp Randomness :=
-  pure tape
-
-theorem tableRun_keygenTable (parameter : PublicParameter) (secret : LeafIndex → ChainIndex → Digest)
-    (topSecret : TopIndex → ChainIndex → Digest) (table : TopRndPos → HashOutput) :
-    tableRun romImpl signTable table (keygenTable parameter secret topSecret) =
-      simulateQ randomOracle (Concrete.honestKeygen parameter secret topSecret
-        fun key root => (pure (truncateHash (table (key, root))) : OracleComp HashSpec Randomness)) := by
-  rw [state_of_hash]
-  refine (state_of_req (Req := TableReq) (fun pos => signTable pos (table pos)) parameter secret topSecret
-    fun key root => liftM ((OracleWorld + TableReq).query (.inr (key, root)))).trans ?_
-  congr 1
-
-theorem tableRun_keygenKey (parameter : PublicParameter) (secret : LeafIndex → ChainIndex → Digest)
-    (topSecret : TopIndex → ChainIndex → Digest) (table : TopIndex → Randomness) :
-    tableRun romImpl signKey table (keygenKey parameter secret topSecret) =
-      simulateQ randomOracle (Concrete.honestKeygen parameter secret topSecret
-        fun key _ => (pure (table key) : OracleComp HashSpec Randomness)) := by
-  rw [state_of_hash]
-  refine (state_of_req (Req := KeyReq) (fun key => signKey key (table key)) parameter secret topSecret
-    fun key _ => liftM ((OracleWorld + KeyReq).query (.inr key))).trans ?_
-  congr 1
-
-theorem keygenState_eq_table (parameter : PublicParameter) (secret : LeafIndex → ChainIndex → Digest)
-    (topSecret : TopIndex → ChainIndex → Digest)
-    (topBase : TopIndex → Digest → StateT (QueryCache HashSpec) ProbComp Randomness) :
-    keygenState parameter secret topSecret topBase =
-      simulateQ (romImpl + fun (pos : TopRndPos) => topBase pos.1 pos.2)
-        (keygenTable parameter secret topSecret) := by
-  refine Eq.symm ((state_of_req (Req := TableReq) (fun (pos : TopRndPos) => topBase pos.1 pos.2) parameter
-    secret topSecret fun key root => liftM ((OracleWorld + TableReq).query (.inr (key, root)))).trans ?_)
-  congr 1
-  funext key root
-  rw [simulateQ_spec_query]
-  rfl
-
-theorem freshRun_keygenTable (parameter : PublicParameter) (secret : LeafIndex → ChainIndex → Digest)
-    (topSecret : TopIndex → ChainIndex → Digest) :
-    freshRun romImpl signTable (keygenTable parameter secret topSecret) =
-      keygenState parameter secret topSecret fun key root => (do
-        let tape ← liftM ($ᵗ HashOutput : ProbComp HashOutput)
-        signTable (key, root) tape) := by
-  refine (state_of_req (Req := TableReq) (fun pos => do
-    let tape ← liftM ($ᵗ HashOutput : ProbComp HashOutput)
-    signTable pos tape) parameter secret topSecret
-    fun key root => liftM ((OracleWorld + TableReq).query (.inr (key, root)))).trans ?_
-  congr 1
-
-theorem freshRun_keygenKey (parameter : PublicParameter) (secret : LeafIndex → ChainIndex → Digest)
-    (topSecret : TopIndex → ChainIndex → Digest) :
-    freshRun romImpl signKey (keygenKey parameter secret topSecret) =
-      keygenState parameter secret topSecret fun key _ => (do
-        let tape ← liftM ($ᵗ Randomness : ProbComp Randomness)
-        signKey key tape) := by
-  refine (state_of_req (Req := KeyReq) (fun key => do
-    let tape ← liftM ($ᵗ Randomness : ProbComp Randomness)
-    signKey key tape) parameter secret topSecret
-    fun key _ => liftM ((OracleWorld + KeyReq).query (.inr key))).trans ?_
-  congr 1
-
-theorem evalDist_freshRun_table_key (parameter : PublicParameter) (secret : LeafIndex → ChainIndex → Digest)
-    (topSecret : TopIndex → ChainIndex → Digest) (cache : QueryCache HashSpec) :
-    ((freshRun romImpl signTable (keygenTable parameter secret topSecret)).run cache) =ᵈ
-      ((freshRun romImpl signKey (keygenKey parameter secret topSecret)).run cache) := by
-  rw [freshRun_keygenTable, freshRun_keygenKey, keygenState_eq_table, keygenState_eq_table]
-  apply evalDistEq_simulateQ_run
-  intro input state
-  cases input with
-  | inl input => rfl
-  | inr pos =>
-      change (((do
-          let tape ← liftM ($ᵗ HashOutput : ProbComp HashOutput)
-          pure (truncateHash tape)) : StateT (QueryCache HashSpec) ProbComp Randomness).run state) =ᵈ
-        (((do
-          let tape ← liftM ($ᵗ Randomness : ProbComp Randomness)
-          pure tape) : StateT (QueryCache HashSpec) ProbComp Randomness).run state)
-      simp only [StateT.run_bind, StateT.run_liftM, bind_assoc, pure_bind, StateT.run_pure]
-      calc ((($ᵗ HashOutput : ProbComp HashOutput) >>= fun x => pure (truncateHash x, state) :
-              ProbComp (Randomness × QueryCache HashSpec)))
-          =ᵈ (((truncateHash <$> ($ᵗ HashOutput : ProbComp HashOutput)) >>= fun d => pure (d, state) :
-              ProbComp (Randomness × QueryCache HashSpec))) := by rw [bind_map_left]
-        _ =ᵈ ((($ᵗ Digest : ProbComp Digest) >>= fun d => pure (d, state) :
-              ProbComp (Randomness × QueryCache HashSpec))) :=
-          Rom.evalDist_truncate_uniformHashOutput.bind_left _
-        _ =ᵈ _ := (SampleableType.uniformSample_evalDistEq_of_inst (A := Digest) _ _).bind_left _
-
-/-- Reading a uniform table at each key's own root is a uniform base per key. -/
-theorem evalDist_topBase (parameter : PublicParameter) (secret : LeafIndex → ChainIndex → Digest)
-    (topSecret : TopIndex → ChainIndex → Digest) {β : Type}
-    (k : (Digest × (TopIndex → Option (Randomness × Encoding))) × QueryCache HashSpec → ProbComp β) :
-    (sampleTopRnd >>= fun table => (simulateQ randomOracle (Concrete.honestKeygen parameter secret topSecret
-        fun key root => (pure (truncateHash (table (key, root))) : OracleComp HashSpec Randomness))).run ∅ >>= k) =ᵈ
-      (Concrete.sampleTopBase >>= fun topBase => (simulateQ randomOracle (Concrete.honestKeygen parameter secret
-        topSecret fun key _ => (pure (topBase key) : OracleComp HashSpec Randomness))).run ∅ >>= k) := by
-  simp_rw [← tableRun_keygenTable, ← tableRun_keygenKey]
-  have h1 : (sampleTopRnd >>= fun table =>
-      (tableRun romImpl signTable table (keygenTable parameter secret topSecret)).run ∅) =ᵈ
-        ((freshRun romImpl signTable (keygenTable parameter secret topSecret)).run ∅) :=
-    letI := topRndSampleable
-    (freshRequests_keygenTable parameter secret topSecret).evalDist_tableRun romImpl signTable ∅
-  have h2 : (Concrete.sampleTopBase >>= fun table =>
-      (tableRun romImpl signKey table (keygenKey parameter secret topSecret)).run ∅) =ᵈ
-        ((freshRun romImpl signKey (keygenKey parameter secret topSecret)).run ∅) := by
-    let : SampleableType (TopIndex → Randomness) := SampleableType.ofFintype (TopIndex → Randomness)
-    refine EvalDistEq.trans ?_
-      ((freshRequests_keygenKey parameter secret topSecret).evalDist_tableRun romImpl signKey ∅)
-    unfold Concrete.sampleTopBase
-    exact (SampleableType.uniformSample_evalDistEq_of_inst _ _).bind_left _
-  calc _ =ᵈ ((sampleTopRnd >>= fun table =>
-          (tableRun romImpl signTable table (keygenTable parameter secret topSecret)).run ∅) >>= k) := by
-        rw [bind_assoc]
-    _ =ᵈ ((freshRun romImpl signTable (keygenTable parameter secret topSecret)).run ∅ >>= k) :=
-        h1.bind_left _
-    _ =ᵈ ((freshRun romImpl signKey (keygenKey parameter secret topSecret)).run ∅ >>= k) :=
-        (evalDist_freshRun_table_key _ _ _ _).bind_left _
-    _ =ᵈ ((Concrete.sampleTopBase >>= fun table =>
-          (tableRun romImpl signKey table (keygenKey parameter secret topSecret)).run ∅) >>= k) :=
-        h2.symm.bind_left _
-    _ = _ := by rw [bind_assoc]
-
-end XmssSecurity.Bridge
-end
-
-end
-
--- XmssSecurity/Proof/Bridge/Keygen.lean
-section
-
-@[expose] public section
-
-/-!
-# The prepared key is the model's key
-
-Over a uniform derivation table, the parameter, the chain starts of both layers and the top bases are
-uniform and independent, and the model key built from the run equals the model's key generation.
+Over a uniform derivation table, the parameter and the chain starts are uniform and independent,
+and the model key built from the run equals the model's key generation.
 -/
 
 open OracleComp OracleSpec
@@ -3165,9 +2135,7 @@ def pairEquiv (K : Type) : (K × ChainPair → HashOutput) ≃ (K → ChainIndex
       simp only [chainPair]
       omega
 
-theorem secret_eq (d : Derivations) : d.secret = pairEquiv LeafIndex d.bottom := rfl
-
-theorem topSecret_eq (d : Derivations) : d.topSecret = pairEquiv TopIndex d.top := rfl
+theorem secret_eq (d : Derivations) : d.secret = pairEquiv LeafIndex d.ots := rfl
 
 /-! ## Samplers -/
 
@@ -3187,28 +2155,16 @@ theorem evalDist_samplePublicParameter_bind {γ : Type} (F : PublicParameter →
     (Rom.evalDist_truncate_uniformHashOutput.trans evalDist_samplePublicParameter.symm) F
 
 theorem evalDist_sampleSecret_bind {γ : Type} (F : (LeafIndex → ChainIndex → Digest) → ProbComp γ) :
-    (Concrete.sampleSecret >>= F) =ᵈ (sampleBottom >>= fun b => F (pairEquiv LeafIndex b)) := by
+    (Concrete.sampleSecret >>= F) =ᵈ (sampleOts >>= fun b => F (pairEquiv LeafIndex b)) := by
   refine evalDist_bind_of_map (pairEquiv LeafIndex) ?_ F
-  let := bottomSampleable
+  let := otsSampleable
   let : SampleableType (LeafIndex → ChainIndex → Digest) := SampleableType.ofFintype _
-  rw [show sampleBottom = $ᵗ (BottomPos → HashOutput) from rfl]
+  rw [show sampleOts = $ᵗ (OtsPos → HashOutput) from rfl]
   refine (SampleableType.map_uniformSample_evalDistEq_of_bijective
     (pairEquiv LeafIndex).bijective).trans ?_
   unfold Concrete.sampleSecret
   exact EvalDistEq.of_forall_prEvent_eq fun p =>
     SampleableType.prEvent_uniformSample_inst_irrel (α := LeafIndex → ChainIndex → Digest) _ _ p
-
-theorem evalDist_sampleTopSecret_bind {γ : Type} (F : (TopIndex → ChainIndex → Digest) → ProbComp γ) :
-    (Concrete.sampleTopSecret >>= F) =ᵈ (sampleTopOts >>= fun b => F (pairEquiv TopIndex b)) := by
-  refine evalDist_bind_of_map (pairEquiv TopIndex) ?_ F
-  let := topOtsSampleable
-  let : SampleableType (TopIndex → ChainIndex → Digest) := SampleableType.ofFintype _
-  rw [show sampleTopOts = $ᵗ (TopOtsPos → HashOutput) from rfl]
-  refine (SampleableType.map_uniformSample_evalDistEq_of_bijective
-    (pairEquiv TopIndex).bijective).trans ?_
-  unfold Concrete.sampleTopSecret
-  exact EvalDistEq.of_forall_prEvent_eq fun p =>
-    SampleableType.prEvent_uniformSample_inst_irrel (α := TopIndex → ChainIndex → Digest) _ _ p
 
 theorem evalDist_drop_randomizers {γ : Type} (X : ProbComp γ) :
     (sampleRandomizerOutputs >>= fun _ => X) =ᵈ (X) :=
@@ -3239,46 +2195,38 @@ theorem run_lift_hash_bind {α β : Type} (c : OracleComp HashSpec α) (next : �
     (cache : QueryCache HashSpec) :
     (simulateQ romImpl ((liftM c : OracleComp OracleWorld α) >>= next)).run cache =
       (simulateQ randomOracle c).run cache >>= fun r => (simulateQ romImpl (next r.1)).run r.2 := by
-  rw [simulateQ_bind, StateT.run_bind]
-  have h : simulateQ romImpl (liftM c : OracleComp OracleWorld α) = simulateQ randomOracle c :=
-    QueryImpl.simulateQ_add_liftM_right _ _ c
-  rw [h]
+  rw [simulateQ_bind, StateT.run_bind, simulate_lift_hash]
 
 /-! ## The key distribution -/
 
 /-- The game after key generation, on the model key a run of key generation gives. -/
 noncomputable def keyCont {β : Type} (H : PublicKey → XmssSecurity.SecretKey → QueryCache HashSpec → ProbComp β)
     (parameter : PublicParameter) (secret : LeafIndex → ChainIndex → Digest)
-    (topSecret : TopIndex → ChainIndex → Digest)
-    (p : (Digest × (TopIndex → Option (Randomness × Encoding))) × QueryCache HashSpec) : ProbComp β :=
-  H ⟨p.1.1, parameter⟩ (Concrete.precomputedSecretKey parameter secret topSecret p.1.2 p.2) p.2
+    (p : Digest × QueryCache HashSpec) : ProbComp β :=
+  H ⟨p.1, parameter⟩ (Concrete.precomputedSecretKey parameter secret p.2) p.2
 
 /-- The prepared model key over a uniform table has the model's key distribution. -/
 theorem evalDist_keygen {β : Type} (H : PublicKey → XmssSecurity.SecretKey → QueryCache HashSpec → ProbComp β) :
     (drawDerivations >>= fun d => (simulateQ randomOracle (honestRun d).withQueryLog).run ∅ >>= fun p =>
         H (modelPublicKey d p.1) (modelSecretKey d p.1) p.2) =ᵈ
       ((simulateQ romImpl Concrete.precomputedKeygen).run ∅ >>= fun k => H k.1.1 k.1.2 k.2) := by
+  have hlogged : ∀ (parameter : PublicParameter) (secret : LeafIndex → ChainIndex → Digest),
+      ((simulateQ randomOracle (Concrete.honestKeygen parameter secret :
+          OracleComp HashSpec Digest).withQueryLog).run ∅ >>= fun r =>
+        H ⟨r.1.1, parameter⟩ (Concrete.precomputedSecretKey parameter secret
+          (hashCacheOfLog r.1.2)) r.2) =ᵈ
+      ((simulateQ randomOracle (Concrete.honestKeygen parameter secret :
+          OracleComp HashSpec Digest)).run ∅ >>= keyCont H parameter secret) :=
+    fun parameter secret => evalDist_logged _
+      fun (res : Digest) cacheOfLog cache =>
+      H ⟨res, parameter⟩ (Concrete.precomputedSecretKey parameter secret cacheOfLog) cache
   have hleft : ∀ d : Derivations, ((simulateQ randomOracle (honestRun d).withQueryLog).run ∅ >>= fun p =>
       H (modelPublicKey d p.1) (modelSecretKey d p.1) p.2) =ᵈ
-        ((simulateQ randomOracle (honestRun d)).run ∅ >>= keyCont H d.parameter d.secret d.topSecret) :=
-    fun d => evalDist_logged (honestRun d) fun (res : Digest × (TopIndex → Option (Randomness × Encoding)))
-      cacheOfLog cache =>
-      H ⟨res.1, d.parameter⟩ (Concrete.precomputedSecretKey d.parameter d.secret d.topSecret res.2 cacheOfLog) cache
+        ((simulateQ randomOracle (honestRun d)).run ∅ >>= keyCont H d.parameter d.secret) :=
+    fun d => hlogged d.parameter d.secret
   refine (EvalDistEq.bind_right _ hleft).trans ?_
   unfold Concrete.precomputedKeygen
   simp only [run_lift_sample_bind, run_lift_hash_bind, bind_assoc, simulateQ_pure, StateT.run_pure, pure_bind]
-  have hright : ∀ (parameter : PublicParameter) (secret : LeafIndex → ChainIndex → Digest)
-      (topSecret : TopIndex → ChainIndex → Digest) (topBase : TopIndex → Randomness),
-      ((simulateQ randomOracle (Concrete.honestKeygen parameter secret topSecret
-          fun key _ => (pure (topBase key) : OracleComp HashSpec Randomness)).withQueryLog).run ∅ >>= fun r =>
-        H ⟨r.1.1.1, parameter⟩ (Concrete.precomputedSecretKey parameter secret topSecret r.1.1.2
-          (hashCacheOfLog r.1.2)) r.2) =ᵈ
-      ((simulateQ randomOracle (Concrete.honestKeygen parameter secret topSecret
-          fun key _ => (pure (topBase key) : OracleComp HashSpec Randomness))).run ∅ >>=
-        keyCont H parameter secret topSecret) :=
-    fun parameter secret topSecret topBase => evalDist_logged _
-      fun (res : Digest × (TopIndex → Option (Randomness × Encoding))) cacheOfLog cache =>
-      H ⟨res.1, parameter⟩ (Concrete.precomputedSecretKey parameter secret topSecret res.2 cacheOfLog) cache
   refine EvalDistEq.trans ?_ (evalDist_samplePublicParameter_bind _).symm
   unfold drawDerivations
   simp only [bind_assoc, pure_bind]
@@ -3286,28 +2234,17 @@ theorem evalDist_keygen {β : Type} (H : PublicKey → XmssSecurity.SecretKey �
   intro param
   refine EvalDistEq.trans ?_ (evalDist_sampleSecret_bind _).symm
   apply EvalDistEq.bind_right
-  intro bottom
-  refine EvalDistEq.trans ?_ (evalDist_sampleTopSecret_bind _).symm
-  apply EvalDistEq.bind_right
-  intro top
-  simp only [honestRun, Derivations.parameter, Derivations.topBase, secret_eq, topSecret_eq]
-  refine (evalDist_drop_randomizers _).trans ((evalDist_topBase _ _ _ _).trans ?_)
-  apply EvalDistEq.bind_right
-  intro topBase
-  exact (hright _ _ _ topBase).symm
+  intro ots
+  simp only [honestRun, Derivations.parameter, secret_eq]
+  exact (evalDist_drop_randomizers _).trans (hlogged _ _).symm
 
 end XmssSecurity.Bridge
 end
 
-end
-
--- XmssSecurity/Proof/Deterministic/MemoErasure.lean
-section
-
 @[expose] public section
 
 /-!
-# Memoization erases known signing queries
+## Memoization erases known signing queries
 
 `runSigning` answers a computation's requests with a hash computation `sign`. When a cache fixes the
 result of `sign` at every request (`Resolves`), the memoized run is the plain run with only queries
@@ -3394,15 +2331,10 @@ theorem erases_memoize {α : Type} (known : QueryCache HashSpec)
 end XmssSecurity.Seeded
 end
 
-end
-
--- XmssSecurity/Proof/Deterministic/LoggedSigning.lean
-section
-
 @[expose] public section
 
 /-!
-# Signing with a request log
+## Signing with a request log
 
 `loggedRun` answers a computation's signing requests with a signer, forwards its oracle-world
 queries, and returns the log of requests and answers. Running `withRequestLog` with a
@@ -3452,15 +2384,10 @@ theorem runSigning_withRequestLog {α : Type} (sign : Request → OracleComp Has
 end XmssSecurity.Seeded
 end
 
-end
-
--- XmssSecurity/Proof/Deterministic/Preparation.lean
-section
-
 @[expose] public section
 
 /-!
-# Preparing every signature in advance
+## Preparing every signature in advance
 
 `prepareSigning` runs a signer on every request of a finite type through the random oracle, after
 which the cache resolves each request to the prepared answer (`resolves_prepareSigning`).
@@ -3532,15 +2459,10 @@ theorem evalDist_runSigning_memoize {α : Type} (sign : Request → OracleComp H
 end XmssSecurity.Seeded
 end
 
-end
-
--- XmssSecurity/Proof/Deterministic/TranscriptReduction.lean
-section
-
 @[expose] public section
 
 /-!
-# Memoization keeps a win
+## Memoization keeps a win
 
 `sourceGame` runs the adversary with its signing requests logged, then checks the forgery against
 the log (`transcriptWin`). `transcriptReduction` runs two games at once: its first output is the
@@ -3623,15 +2545,10 @@ theorem transcriptReduction_win (publicKey : PublicKey) (adversary : Adversary)
 end XmssSecurity.Seeded
 end
 
-end
-
--- XmssSecurity/Proof/Deterministic/MemoGame.lean
-section
-
 @[expose] public section
 
 /-!
-# Memoizing the adversary can only help it
+## Memoizing the adversary can only help it
 
 `evaluateSource` runs a computation with a signer under the lazy random oracle from a given cache.
 In the source game, the memoized adversary (`memoAdversary`) wins at least as often as the original
@@ -3681,15 +2598,10 @@ theorem prob_sourceGame_le_memo (sign : SignRequest → OracleComp HashSpec (Opt
 end XmssSecurity.Seeded
 end
 
-end
-
--- XmssSecurity/Proof/Deterministic/ReferenceSource.lean
-section
-
 @[expose] public section
 
 /-!
-# The source game with the reference signer
+## The source game with the reference signer
 
 `runWorldSigning` answers signing requests with an oracle-world computation. With
 `Concrete.precomputedCappedSign` as the signer, the source game is the rest of the security game
@@ -3766,15 +2678,10 @@ theorem simulateQ_runWorldSigning {α State : Type}
 end XmssSecurity.Seeded
 end
 
-end
-
--- XmssSecurity/Proof/Deterministic/RequestSampling.lean
-section
-
 @[expose] public section
 
 /-!
-# The table signer is the reference signer on fresh requests
+## The table signer is the reference signer on fresh requests
 
 `tableSign` reads its randomizer base from a table of derivation answers, one entry per request
 (`tableSign_own`). On a computation whose signing requests are fresh, a uniform table makes it
@@ -3910,19 +2817,14 @@ theorem freshRequests_sourceGame_memo (publicKey : PublicKey) (adversary : Adver
 end XmssSecurity.Seeded
 end
 
-end
-
--- XmssSecurity/Proof/Bridge/Real.lean
-section
-
 @[expose] public section
 
 /-!
-# The real scheme's honest computations
+## The real scheme's honest computations
 
 With every derivation programmed, a real tree node is the model's node with the derivation queries
-erased. The real key generation makes exactly `K = 13,434,881` hash calls: the seed hash, then
-`K - 1` from the scheme's seed `S`.
+erased. The real key generation makes exactly `keygenQueries` hash calls: the seed hash, then
+`keygenQueries - 1` from the scheme's seed `S`.
 -/
 
 open OracleComp OracleSpec
@@ -3933,21 +2835,24 @@ open Seeded DeterministicSigning
 
 set_option backward.isDefEq.respectTransparency false
 
-/-- The hash calls of the real key generation: the seed hash, the parameter and the top tree. -/
-def keygenQueries : Nat := 2 + 2 ^ 16 * (29 + 174 + 1) + 2 ^ 16 - 1
+/-- The hash calls of the real key generation: the seed hash, the parameter and the tree. -/
+def keygenQueries : Nat := 2 + 2 ^ 32 * (32 + 192 + 1) + 2 ^ 32 - 1
 
-theorem keygenQueries_eq : keygenQueries = 13434881 := by decide
+theorem keygenQueries_eq : keygenQueries = 2 ^ 32 * 226 + 1 := by decide
 
 /-- The real key generation from the scheme's seed `S`, after the seed hash. -/
-def realKeygen (seed : MasterSeed) : OracleComp HashSpec (HashSig.PublicKey × LeanXmss.SchemeSeedKey) :=
+def realKeygen (seed : SchemeSeed) :
+    OracleComp HashSpec (LeanXmss.PublicKeyFields × LeanXmss.SchemeSeedKey) :=
   (do
-    let parameter ← LeanXmss.deriveKey 0 .parameter seed
-    let root ← LeanXmss.KeyGenerationAndSigning.treeNodeWithHash parameter LeanXmss.topLayer seed LeanXmss.layerHeight 0
+    let parameter ← LeanXmss.Verification.thWithHash 0 (LeanXmss.keygenDomainFields .parameter)
+      (LeanXmss.KeyGenerationAndSigning.parameterPayload seed)
+    let root ← LeanXmss.KeyGenerationAndSigning.treeNodeWithHash parameter seed LeanXmss.logLifetime 0
     return (⟨root, parameter⟩, ⟨seed, parameter⟩) : OracleComp LeanXmss.HashSpec _)
 
-theorem keygenFromSeed_eq (keySeed : MasterSeed) :
-    LeanXmss.KeyGenerationAndSigning.keygenFromSeedWithHash keySeed =
-      (LeanXmss.schemeSeed keySeed : OracleComp LeanXmss.HashSpec MasterSeed) >>= realKeygen := rfl
+theorem keygen_eq (secretKey : LeanXmss.SecretKey) :
+    LeanXmss.KeyGenerationAndSigning.keygenWithHash secretKey =
+      (LeanXmss.Verification.schemeSeedWithHash secretKey :
+        OracleComp LeanXmss.HashSpec SchemeSeed) >>= realKeygen := rfl
 
 /-! ## Counts -/
 
@@ -3967,29 +2872,29 @@ theorem queryCount_realHash (parameter : PublicParameter) (domain : LeanXmss.Has
     fun _ => QueryCount.pure _
   exact h
 
-theorem queryCount_realChainWalk (parameter : PublicParameter) (lay : LeanXmss.Layer)
-    (key : LeanXmss.KeyIndex) (chain : ChainIndex) (start steps : Nat)
+theorem queryCount_realChainWalk (parameter : PublicParameter)
+    (key : LeanXmss.LeafIndex) (chain : ChainIndex) (start steps : Nat)
     (hsteps : start + steps ≤ chainLength - 1) (value : Digest) :
-    QueryCount (LeanXmss.Verification.chainWalkWithHash parameter lay key chain start steps value :
+    QueryCount (LeanXmss.Verification.chainWalkWithHash parameter key chain start steps value :
       OracleComp LeanXmss.HashSpec HashSig.Digest) steps := by
   induction steps with
   | zero => exact .pure _
   | succ steps ih =>
-      rw [LeanXmss.Verification.chainWalkWithHash]
+      rw [LeanXmss.Verification.chainWalk_eq_succ]
       refine (ih (by omega)).bind fun previous => ?_
       rw [dite_eq_left (show start + steps < HashSig.chainLength - 1 by
         simp only [chainLength, winternitzBits, HashSig.chainLength, HashSig.winternitzBits] at hsteps ⊢
         omega)]
       exact queryCount_realHash _ _ _
 
-theorem queryCount_otsSecrets (parameter : PublicParameter) (lay : LeanXmss.Layer)
-    (key : LeanXmss.KeyIndex) (seed : MasterSeed) :
-    QueryCount (LeanXmss.KeyGenerationAndSigning.otsSecretsWithHash parameter lay key seed :
-      OracleComp LeanXmss.HashSpec (LeanXmss.ChainIndex → HashSig.Digest)) 29 := by
+theorem queryCount_otsSecrets (parameter : PublicParameter)
+    (key : LeanXmss.LeafIndex) (seed : SchemeSeed) :
+    QueryCount (LeanXmss.KeyGenerationAndSigning.otsSecretsWithHash parameter key seed :
+      OracleComp LeanXmss.HashSpec (LeanXmss.ChainIndex → HashSig.Digest)) 32 := by
   unfold LeanXmss.KeyGenerationAndSigning.otsSecretsWithHash
   rw [sequenceFin_eq]
   have h := (QueryCount.sequenceFin (n := 1) fun pair : ChainPair =>
-    queryCount_oracleHash (LeanXmss.keygenHashInput parameter (.oneTimeChainPair lay key pair)
+    queryCount_oracleHash (LeanXmss.keygenHashInput parameter (.oneTimeChainPair key pair)
         seed)).bind
       (f := fun outputs => (pure fun chainIdx : LeanXmss.ChainIndex =>
         LeanXmss.hashHalfForChain chainIdx.val (outputs (LeanXmss.chainPair chainIdx)) :
@@ -3997,25 +2902,25 @@ theorem queryCount_otsSecrets (parameter : PublicParameter) (lay : LeanXmss.Laye
   exact h
 
 /-- The hash calls of a real node at `level`, its subtree's one-time keys included. -/
-def nodeQueries (level : Nat) : Nat := 2 ^ level * (29 + 174 + 1) + 2 ^ level - 1
+def nodeQueries (level : Nat) : Nat := 2 ^ level * (32 + 192 + 1) + 2 ^ level - 1
 
-theorem queryCount_realTreeNode (parameter : PublicParameter) (lay : LeanXmss.Layer) (seed : MasterSeed)
+theorem queryCount_realTreeNode (parameter : PublicParameter) (seed : SchemeSeed)
     (level node : Nat) :
-    QueryCount (LeanXmss.KeyGenerationAndSigning.treeNodeWithHash parameter lay seed level node :
+    QueryCount (LeanXmss.KeyGenerationAndSigning.treeNodeWithHash parameter seed level node :
       OracleComp LeanXmss.HashSpec HashSig.Digest) (nodeQueries level) := by
   induction level generalizing node with
   | zero =>
-      rw [LeanXmss.KeyGenerationAndSigning.treeNodeWithHash]
+      rw [LeanXmss.KeyGenerationAndSigning.treeNode_eq_zero]
       unfold LeanXmss.KeyGenerationAndSigning.oneTimePublicKeyWithHash
           LeanXmss.Verification.leafHashWithHash
       simp only [sequenceFin_eq, bind_assoc]
-      rw [show nodeQueries 0 = 29 + (numChains * 3 + 1) by decide]
-      refine (queryCount_otsSecrets parameter lay _ seed).bind fun secrets => ?_
-      refine (QueryCount.sequenceFin fun chain => queryCount_realChainWalk parameter lay _ chain 0
+      rw [show nodeQueries 0 = 32 + (numChains * 3 + 1) by decide]
+      refine (queryCount_otsSecrets parameter _ seed).bind fun secrets => ?_
+      refine (QueryCount.sequenceFin fun chain => queryCount_realChainWalk parameter _ chain 0
         (HashSig.chainLength - 1) (by decide) (secrets chain)).bind fun endpoints => ?_
       exact queryCount_realHash _ _ _
   | succ level ih =>
-      rw [LeanXmss.KeyGenerationAndSigning.treeNodeWithHash]
+      rw [LeanXmss.KeyGenerationAndSigning.treeNode_eq_succ]
       have hcount : nodeQueries (level + 1) = nodeQueries level + (nodeQueries level + 1) := by
         simp only [nodeQueries, pow_succ]
         have : 1 ≤ 2 ^ level := Nat.one_le_two_pow
@@ -4023,68 +2928,46 @@ theorem queryCount_realTreeNode (parameter : PublicParameter) (lay : LeanXmss.La
       rw [hcount]
       exact (ih (2 * node)).bind fun _ => (ih (2 * node + 1)).bind fun _ => queryCount_realHash _ _ _
 
-theorem queryCount_realKeygen (seed : MasterSeed) :
+theorem queryCount_realKeygen (seed : SchemeSeed) :
     QueryCount (realKeygen seed) (keygenQueries - 1) := by
-  unfold realKeygen LeanXmss.deriveKey LeanXmss.Verification.thWithHash
-  rw [bind_assoc, show keygenQueries - 1 = 1 + (0 + (nodeQueries LeanXmss.layerHeight + 0)) by decide]
+  unfold realKeygen LeanXmss.Verification.thWithHash
+  rw [bind_assoc, show keygenQueries - 1 = 1 + (0 + (nodeQueries LeanXmss.logLifetime + 0)) by decide]
   refine (queryCount_oracleHash _).bind fun output => (QueryCount.pure _).bind fun parameter => ?_
-  exact (queryCount_realTreeNode _ _ _ _ _).bind fun _ => .pure _
+  exact (queryCount_realTreeNode _ _ _ _).bind fun _ => .pure _
 
 /-! ## Erasing the derivations -/
 
-theorem otsSecrets_bottom (seed : MasterSeed) (d : Derivations) (index : LeafIndex) :
-    Resolves (progCache seed d) (LeanXmss.KeyGenerationAndSigning.otsSecretsWithHash d.parameter LeanXmss.bottomLayer index seed :
+theorem otsSecrets_resolves (seed : SchemeSeed) (d : Derivations) (index : LeafIndex) :
+    Resolves (progCache seed d) (LeanXmss.KeyGenerationAndSigning.otsSecretsWithHash d.parameter index seed :
       OracleComp LeanXmss.HashSpec (LeanXmss.ChainIndex → HashSig.Digest)) (d.secret index) := by
   unfold LeanXmss.KeyGenerationAndSigning.otsSecretsWithHash
   rw [sequenceFin_eq]
-  refine (Resolves.sequenceFin (v := fun pair => d.bottom (index, pair)) fun pair => ?_).bind (.pure _)
-  have h := progCache_bottom seed d (index, pair)
-  change Resolves _ (liftM (HashSpec.query (bottomInput d.parameter seed (index, pair))) :
+  refine (Resolves.sequenceFin (v := fun pair => d.ots (index, pair)) fun pair => ?_).bind (.pure _)
+  have h := progCache_ots seed d (index, pair)
+  change Resolves _ (liftM (HashSpec.query (otsInput d.parameter seed (index, pair))) :
     OracleComp HashSpec HashOutput) _
   rw [← bind_pure (liftM (HashSpec.query _) : OracleComp HashSpec HashOutput)]
   exact .query _ _ h _ _ (.pure _)
 
-theorem otsSecrets_top (seed : MasterSeed) (d : Derivations) (key : TopIndex) :
-    Resolves (progCache seed d) (LeanXmss.KeyGenerationAndSigning.otsSecretsWithHash d.parameter LeanXmss.topLayer (topKey key) seed :
-      OracleComp LeanXmss.HashSpec (LeanXmss.ChainIndex → HashSig.Digest)) (d.topSecret key) := by
-  unfold LeanXmss.KeyGenerationAndSigning.otsSecretsWithHash
-  rw [sequenceFin_eq]
-  refine (Resolves.sequenceFin (v := fun pair => d.top (key, pair)) fun pair => ?_).bind (.pure _)
-  have h := progCache_top seed d (key, pair)
-  change Resolves _ (liftM (HashSpec.query (topInput d.parameter seed (key, pair))) :
-    OracleComp HashSpec HashOutput) _
-  rw [← bind_pure (liftM (HashSpec.query _) : OracleComp HashSpec HashOutput)]
-  exact .query _ _ h _ _ (.pure _)
+theorem leafKey_eq (j : Nat) :
+    (⟨j % LeanXmss.lifetime, Nat.mod_lt _ (by decide)⟩ : LeanXmss.LeafIndex) = Concrete.merkleNodeOfNat j :=
+  rfl
 
-theorem leafKey_bottom (j : Nat) :
-    (⟨j % LeanXmss.lifetime, Nat.mod_lt _ (by decide)⟩ : LeanXmss.KeyIndex) = Concrete.merkleNodeOfNat j := by
-  apply Fin.ext
-  simp [Concrete.merkleNodeOfNat, LeanXmss.lifetime, lifetime, LeanXmss.layerCount, LeanXmss.layerHeight,
-    treeHeight]
-
-theorem leafKey_top (j : Nat) (hj : j < 2 ^ 16) :
-    (⟨j % LeanXmss.lifetime, Nat.mod_lt _ (by decide)⟩ : LeanXmss.KeyIndex) =
-      topKey (Concrete.topNodeOfNat j) := by
-  apply Fin.ext
-  simp only [topKey, Concrete.topNodeOfNat, LeanXmss.lifetime, LeanXmss.layerCount, LeanXmss.layerHeight,
-    topLifetime, treeHeight]
-  omega
-
-/-- A real bottom node is the model's with its derivations erased. -/
-theorem erases_treeNode_bottom (seed : MasterSeed) (d : Derivations) (level : Nat) (hlevel : level ≤ 16)
+/-- A real node is the model's with its derivations erased. -/
+theorem erases_treeNode (seed : SchemeSeed) (d : Derivations) (level : Nat) (hlevel : level ≤ 32)
     (j : Nat) (hj : j < 2 ^ (32 - level)) :
-    Erases (progCache seed d) (LeanXmss.KeyGenerationAndSigning.treeNodeWithHash d.parameter LeanXmss.bottomLayer seed level j :
+    Erases (progCache seed d) (LeanXmss.KeyGenerationAndSigning.treeNodeWithHash d.parameter seed level j :
         OracleComp LeanXmss.HashSpec HashSig.Digest)
       (Concrete.treeNode d.parameter d.secret level (Concrete.merkleNodeOfNat j)) := by
   induction level generalizing j with
   | zero =>
       rw [LeanXmss.KeyGenerationAndSigning.treeNode_eq_zero, Concrete.treeNode_zero_eq,
-          leafKey_bottom j]
+          leafKey_eq j]
       unfold LeanXmss.KeyGenerationAndSigning.oneTimePublicKeyWithHash Concrete.leafAt
           Concrete.oneTimePublicKey
       rw [bind_assoc]
-      apply (erases_pure_of_resolves (otsSecrets_bottom seed d _)).bind_known
-      simp only [sequenceFin_eq, chainWalk_bottom, leafHash_bottom]
+      apply (erases_pure_of_resolves (otsSecrets_resolves seed d _)).bind_known
+      simp only [sequenceFin_eq, chainWalk_eq, leafHash_eq]
       exact .refl _ _
   | succ level ih =>
       rw [LeanXmss.KeyGenerationAndSigning.treeNode_eq_succ, Concrete.treeNode_succ_eq]
@@ -4105,52 +2988,10 @@ theorem erases_treeNode_bottom (seed : MasterSeed) (d : Derivations) (level : Na
       rw [hleft, hright]
       refine (ih (by omega) (2 * j) (by omega)).bind _ _ fun left =>
         (ih (by omega) (2 * j + 1) hj2).bind _ _ fun right => ?_
-      have hnode := nodeHash_bottom d.parameter ⟨level, by simp only [treeHeight]; omega⟩
+      have hnode := nodeHash_eq d.parameter ⟨level, by simp only [treeHeight]; omega⟩
         (Concrete.merkleNodeOfNat j) left right
       have hval : (Concrete.merkleNodeOfNat j).val = j := by
         simp [Concrete.merkleNodeOfNat, lifetime, treeHeight, Nat.mod_eq_of_lt hjlt]
-      rw [hval] at hnode
-      rw [← hnode]
-      exact .refl _ _
-
-/-- A real top node is the model's with its derivations erased. -/
-theorem erases_treeNode_top (seed : MasterSeed) (d : Derivations) (level : Nat) (hlevel : level ≤ 16)
-    (j : Nat) (hj : j < 2 ^ (16 - level)) :
-    Erases (progCache seed d) (LeanXmss.KeyGenerationAndSigning.treeNodeWithHash d.parameter LeanXmss.topLayer seed level j :
-        OracleComp LeanXmss.HashSpec HashSig.Digest)
-      (Concrete.topTreeNode d.parameter d.topSecret level (Concrete.topNodeOfNat j)) := by
-  induction level generalizing j with
-  | zero =>
-      rw [LeanXmss.KeyGenerationAndSigning.treeNode_eq_zero, Concrete.topTreeNode, leafKey_top j
-          (by simpa using hj)]
-      unfold LeanXmss.KeyGenerationAndSigning.oneTimePublicKeyWithHash Concrete.topLeafAt Concrete.topOneTimePublicKey
-      rw [bind_assoc]
-      apply (erases_pure_of_resolves (otsSecrets_top seed d _)).bind_known
-      simp only [sequenceFin_eq, chainWalk_top, leafHash_top]
-      exact .refl _ _
-  | succ level ih =>
-      rw [LeanXmss.KeyGenerationAndSigning.treeNode_eq_succ, Concrete.topTreeNode]
-      simp only [dite_eq_left (show level < treeHeight by simp only [treeHeight]; omega)]
-      have hj2 : 2 * j + 1 < 2 ^ (16 - level) := by
-        rw [show 16 - level = 16 - (level + 1) + 1 by omega, pow_succ]
-        omega
-      have hjlt : j < 65536 := by
-        have := lt_of_lt_of_le hj (Nat.pow_le_pow_right (by decide) (show 16 - (level + 1) ≤ 16 by omega))
-        simpa using this
-      have hleft : Concrete.topChildNode (Concrete.topNodeOfNat j) false = Concrete.topNodeOfNat (2 * j) := by
-        apply Fin.ext
-        simp [Concrete.topChildNode, Concrete.topNodeOfNat, topLifetime, treeHeight, Nat.mod_eq_of_lt hjlt]
-      have hright : Concrete.topChildNode (Concrete.topNodeOfNat j) true =
-          Concrete.topNodeOfNat (2 * j + 1) := by
-        apply Fin.ext
-        simp [Concrete.topChildNode, Concrete.topNodeOfNat, topLifetime, treeHeight, Nat.mod_eq_of_lt hjlt]
-      rw [hleft, hright]
-      refine (ih (by omega) (2 * j) (by omega)).bind _ _ fun left =>
-        (ih (by omega) (2 * j + 1) hj2).bind _ _ fun right => ?_
-      have hnode := nodeHash_top d.parameter ⟨level, by simp only [treeHeight]; omega⟩
-        (Concrete.topNodeOfNat j) left right
-      have hval : (Concrete.topNodeOfNat j).val = j := by
-        simp [Concrete.topNodeOfNat, topLifetime, treeHeight, Nat.mod_eq_of_lt hjlt]
       rw [hval] at hnode
       rw [← hnode]
       exact .refl _ _
@@ -4159,38 +3000,30 @@ theorem erases_treeNode_top (seed : MasterSeed) (d : Derivations) (level : Nat) 
 
 namespace Prepared
 
-variable {seed : MasterSeed} {d : Derivations}
-  {result : (Digest × (TopIndex → Option (Randomness × Encoding))) × QueryLog HashSpec}
+variable {seed : SchemeSeed} {d : Derivations}
+  {result : Digest × QueryLog HashSpec}
   {cache : QueryCache HashSpec}
 
-theorem realBottomNode (h : Prepared seed d result cache) (level : Nat) (hlevel : level ≤ 16) (j : Nat)
+theorem realNode (h : Prepared seed d result cache) (level : Nat) (hlevel : level ≤ 32) (j : Nat)
     (hj : j < 2 ^ (32 - level)) :
-    Resolves cache (LeanXmss.KeyGenerationAndSigning.treeNodeWithHash d.parameter
-        LeanXmss.bottomLayer seed level j :
+    Resolves cache (LeanXmss.KeyGenerationAndSigning.treeNodeWithHash d.parameter seed level j :
         OracleComp LeanXmss.HashSpec HashSig.Digest)
       ((modelSecretKey d result).treeValue ⟨level, by simp [treeHeight]; omega⟩ (Concrete.merkleNodeOfNat j)) :=
-  (erases_treeNode_bottom seed d level hlevel j hj).resolves h.prog_le (h.tree level hlevel j hj)
-
-theorem realTopNode (h : Prepared seed d result cache) (level : Nat) (hlevel : level ≤ 16) (j : Nat)
-    (hj : j < 2 ^ (16 - level)) :
-    Resolves cache (LeanXmss.KeyGenerationAndSigning.treeNodeWithHash d.parameter LeanXmss.topLayer
-        seed level j :
-        OracleComp LeanXmss.HashSpec HashSig.Digest)
-      ((modelSecretKey d result).topTreeValue ⟨level, by simp [treeHeight]; omega⟩ (Concrete.topNodeOfNat j)) :=
-  (erases_treeNode_top seed d level hlevel j hj).resolves h.prog_le (h.topTree level hlevel j hj)
+  (erases_treeNode seed d level hlevel j hj).resolves h.prog_le (h.tree level hlevel j hj)
 
 /-- The real key generation from `S` resolves to the model's public key. -/
 theorem realKeygen (h : Prepared seed d result cache) :
     Resolves cache (Bridge.realKeygen seed)
-      ((⟨result.1.1, d.parameter⟩ : HashSig.PublicKey), (⟨seed, d.parameter⟩ : LeanXmss.SchemeSeedKey)) := by
-  unfold Bridge.realKeygen LeanXmss.deriveKey LeanXmss.Verification.thWithHash
+      ((⟨result.1, d.parameter⟩ : LeanXmss.PublicKeyFields),
+        (⟨seed, d.parameter⟩ : LeanXmss.SchemeSeedKey)) := by
+  unfold Bridge.realKeygen LeanXmss.Verification.thWithHash
   rw [bind_assoc]
   have hparam : cache (paramInput seed) = some d.param := h.prog_le (progCache_param seed d)
   change Resolves cache (liftM (HashSpec.query (paramInput seed)) >>= _) _
   refine .query _ _ hparam _ _ ?_
   rw [pure_bind]
-  have hroot := h.realTopNode 16 le_rfl 0 (by decide)
-  have hnode : Concrete.topNodeOfNat 0 = Concrete.rootNode := rfl
+  have hroot := h.realNode 32 le_rfl 0 (by decide)
+  have hnode : Concrete.merkleNodeOfNat 0 = Concrete.rootNode := rfl
   rw [hnode, h.rootValue] at hroot
   exact hroot.bind (.pure _)
 
@@ -4199,15 +3032,10 @@ end Prepared
 end XmssSecurity.Bridge
 end
 
-end
-
--- XmssSecurity/Proof/Bridge/Reference.lean
-section
-
 @[expose] public section
 
 /-!
-# From the table signer to the model's signer
+## From the table signer to the model's signer
 
 For a fixed key and cache: memoizing the adversary's repeated requests can only help it, and then
 every request is fresh, so a uniform table of randomizer bases is a fresh uniform base per request,
@@ -4263,19 +3091,14 @@ theorem evalDist_table_memo (adversary : Adversary) (publicKey : PublicKey)
 end XmssSecurity.Seeded
 end
 
-end
-
--- XmssSecurity/Proof/Bridge/Signer.lean
-section
-
 @[expose] public section
 
 /-!
-# The real signer
+## The real signer
 
 Under the prepared cache the real signer is the model's table signer: it derives the same randomizer
-base, makes the same trials, and everything it recomputes after a codeword (the chains, the paths,
-the bottom root and the whole top signature) is cached, so it erases to the stored values.
+base, makes the same trials, and everything it recomputes after a codeword (the chains and the path)
+is cached, so it erases to the stored values.
 -/
 
 open OracleComp OracleSpec
@@ -4291,222 +3114,92 @@ theorem xor_one_lt {n k : Nat} (hn : n < 2 ^ k) (hk : 1 ≤ k) : Nat.xor n 1 < 2
 
 namespace Prepared
 
-variable {seed : MasterSeed} {d : Derivations}
-  {result : (Digest × (TopIndex → Option (Randomness × Encoding))) × QueryLog HashSpec}
+variable {seed : SchemeSeed} {d : Derivations}
+  {result : Digest × QueryLog HashSpec}
   {cache : QueryCache HashSpec}
 
-theorem realTopSignFrom (h : Prepared seed d result cache) (key : TopIndex) (base : Randomness)
-    (attempts trial : Nat) (res : Option (Randomness × Encoding))
-    (hmodel : Resolves cache (Concrete.topSignFrom d.parameter key (h.root key) base attempts trial) res) :
-    Resolves cache (LeanXmss.KeyGenerationAndSigning.otsSignFromWithHash d.parameter LeanXmss.topLayer (topKey key) seed
-        (HashSig.littleEndianBytes 16 (h.root key)) base attempts trial :
-          OracleComp LeanXmss.HashSpec (Option (HashSig.Randomizer × (LeanXmss.ChainIndex → HashSig.Digest))))
-      (res.map fun p => (p.1, fun chain => (modelSecretKey d result).topChainValue key chain (p.2 chain))) := by
-  induction attempts generalizing trial res with
-  | zero =>
-      rw [← hmodel.pure_inv]
-      exact .pure _
-  | succ attempts ih =>
-      rw [Concrete.topSignFrom] at hmodel
-      rw [LeanXmss.KeyGenerationAndSigning.otsSignFromWithHash]
-      rw [messageDigest_top]
-      obtain ⟨digest, hdigest, hrest⟩ := hmodel.of_bind
-      refine hdigest.bind ?_
-      rw [decode_eq]
-      cases hdec : TargetSum.decodeDigest digest with
-      | none =>
-          rw [hdec] at hrest
-          exact ih _ _ hrest
-      | some encoding =>
-          rw [hdec] at hrest
-          rw [← hrest.pure_inv]
-          refine ((otsSecrets_top seed d key).mono h.prog_le).bind ?_
-          rw [sequenceFin_eq]
-          refine (Resolves.sequenceFin fun chain => ?_).bind (.pure _)
-          rw [chainWalk_top]
-          exact h.topChain key chain (encoding chain)
-
-theorem realTopPath (h : Prepared seed d result cache) (key : TopIndex) :
-    Resolves cache (LeanXmss.KeyGenerationAndSigning.treePathWithHash d.parameter LeanXmss.topLayer seed (topKey key) :
-        OracleComp LeanXmss.HashSpec (Fin LeanXmss.layerHeight → HashSig.Digest))
-      (fun level => (modelSecretKey d result).topTreeValue level.castSucc (Concrete.topPathNode key level)) := by
-  unfold LeanXmss.KeyGenerationAndSigning.treePathWithHash
-  rw [sequenceFin_eq]
-  refine Resolves.sequenceFin fun level => ?_
-  have hlevel : level.val < 16 := level.isLt
-  have hb : key.val / 2 ^ level.val < 2 ^ (16 - level.val) := by
-    rw [Nat.div_lt_iff_lt_mul (Nat.two_pow_pos _), ← pow_add, show 16 - level.val + level.val = 16 by omega]
-    exact lt_of_lt_of_eq key.isLt (by norm_num [topLifetime, treeHeight])
-  exact h.realTopNode level.val (by omega) _ (xor_one_lt hb (by omega))
-
-theorem realBottomPath (h : Prepared seed d result cache) (index : LeafIndex) :
-    Resolves cache (LeanXmss.KeyGenerationAndSigning.treePathWithHash d.parameter
-        LeanXmss.bottomLayer seed index :
-        OracleComp LeanXmss.HashSpec (Fin LeanXmss.layerHeight → HashSig.Digest))
+theorem realPath (h : Prepared seed d result cache) (index : LeafIndex) :
+    Resolves cache (LeanXmss.KeyGenerationAndSigning.treePathWithHash d.parameter seed index :
+        OracleComp LeanXmss.HashSpec (Fin LeanXmss.logLifetime → HashSig.Digest))
       (fun level => (modelSecretKey d result).treeValue level.castSucc (Concrete.authenticationPathNode index level)) := by
   unfold LeanXmss.KeyGenerationAndSigning.treePathWithHash
   rw [sequenceFin_eq]
   refine Resolves.sequenceFin fun level => ?_
-  have hlevel : level.val < 16 := level.isLt
+  have hlevel : level.val < 32 := level.isLt
   have hb : index.val / 2 ^ level.val < 2 ^ (32 - level.val) := by
     rw [Nat.div_lt_iff_lt_mul (Nat.two_pow_pos _), ← pow_add, show 32 - level.val + level.val = 32 by omega]
     exact lt_of_lt_of_eq index.isLt (by norm_num [lifetime, treeHeight])
-  exact h.realBottomNode level.val (by omega) _ (xor_one_lt hb (by omega))
+  exact h.realNode level.val (by omega) _ (xor_one_lt hb (by omega))
 
-/-- The real top signature of bottom tree `b`, as the key stores it. -/
-theorem realTopLayer (h : Prepared seed d result cache) (key : TopIndex) :
-    Resolves cache (LeanXmss.KeyGenerationAndSigning.signLayerWithHash ⟨seed, d.parameter⟩ LeanXmss.topLayer (topKey key)
-        (HashSig.littleEndianBytes 16 (h.root key)) :
-          OracleComp LeanXmss.HashSpec (Option LeanXmss.LayerSignature))
-      (((modelSecretKey d result).topSigned key).map fun _ => layerToReal (Concrete.topPart (modelSecretKey d result) key)) := by
-  unfold LeanXmss.KeyGenerationAndSigning.signLayerWithHash LeanXmss.KeyGenerationAndSigning.otsSignWithHash LeanXmss.Verification.thWithHash
-  simp only [bind_assoc, pure_bind]
-  have hbase : cache (topRndInput d.parameter seed (key, h.root key)) = some (d.topRnd (key, h.root key)) :=
-    h.prog_le (progCache_topRnd seed d (key, h.root key))
-  change Resolves cache (liftM (HashSpec.query (topRndInput d.parameter seed (key, h.root key))) >>= _) _
-  refine .query _ _ hbase _ _ ?_
-  have hgrind := h.realTopSignFrom key _ signingAttemptLimit 0 _ (h.topSign key)
-  refine hgrind.bind ?_
-  cases hsigned : result.1.2 key with
-  | none =>
-      have : (modelSecretKey d result).topSigned key = none := hsigned
-      rw [this]
-      exact .pure _
-  | some signed =>
-      obtain ⟨randomness, encoding⟩ := signed
-      have hsk : (modelSecretKey d result).topSigned key = some (randomness, encoding) := hsigned
-      refine (h.realTopPath key).bind ?_
-      rw [hsk]
-      simp only [Option.map_some, Concrete.topPart, hsk, layerToReal]
-      exact .pure _
-
-
-theorem erases_otsSignFrom_bottom (h : Prepared seed d result cache) (index : LeafIndex) (message : Message)
+theorem erases_otsSignFrom (h : Prepared seed d result cache) (index : LeafIndex) (message : Message)
     (base : Randomness)
     (K : Option (HashSig.Randomizer × (LeanXmss.ChainIndex → HashSig.Digest)) →
-      OracleComp LeanXmss.HashSpec (Option LeanXmss.Signature))
+      OracleComp LeanXmss.HashSpec (Option LeanXmss.SignatureFields))
     (hnone : K none = pure none)
     (hsome : ∀ (randomness : Randomness) (encoding : Encoding),
       Resolves cache (K (some (randomness, fun chain =>
           (modelSecretKey d result).chainValue index chain (encoding chain))))
-        (Option.map (toRealSig index) (if Concrete.topSignedAt (modelSecretKey d result) index then
-          some (Concrete.precomputedSignWithEncoding (modelSecretKey d result) index randomness encoding)
-          else none)))
+        (some (toRealSig index
+          (Concrete.precomputedSignWithEncoding (modelSecretKey d result) index randomness encoding))))
     (attempts trial : Nat) :
-    Erases cache ((LeanXmss.KeyGenerationAndSigning.otsSignFromWithHash d.parameter
-        LeanXmss.bottomLayer index seed
-        (HashSig.littleEndianBytes 32 message) base attempts trial : OracleComp LeanXmss.HashSpec
-            _) >>= K)
-      (Option.map (toRealSig index) <$> ((tableSignFrom base (modelSecretKey d result) index message
-        attempts trial : OracleComp HashSpec (Option Signature)) >>= fun r =>
-          pure (if Concrete.topSignedAt (modelSecretKey d result) index then r else none))) := by
+    Erases cache ((LeanXmss.KeyGenerationAndSigning.otsSignFromWithHash d.parameter index seed
+        message base attempts trial : OracleComp LeanXmss.HashSpec _) >>= K)
+      (Option.map (toRealSig index) <$> (tableSignFrom base (modelSecretKey d result) index message
+        attempts trial : OracleComp HashSpec (Option Signature))) := by
   induction attempts generalizing trial with
   | zero =>
-      simp only [LeanXmss.KeyGenerationAndSigning.otsSignFromWithHash, tableSignFrom, pure_bind, hnone, ite_self, map_pure,
+      simp only [LeanXmss.KeyGenerationAndSigning.otsSignFromWithHash, tableSignFrom, pure_bind, hnone, map_pure,
         Option.map_none]
       exact .pure _
   | succ attempts ih =>
       rw [LeanXmss.KeyGenerationAndSigning.otsSignFromWithHash, tableSignFrom]
       simp only [Concrete.precomputedSignAttempt, bind_assoc, map_bind]
-      rw [messageDigest_bottom]
+      rw [messageDigest_eq]
       refine (Erases.refl cache _).bind _ _ fun digest => ?_
       rw [decode_eq]
       cases hdec : TargetSum.decodeDigest digest with
       | none =>
           simp only [pure_bind]
-          simpa only [map_bind] using ih (trial + 1)
+          exact ih (trial + 1)
       | some encoding =>
           simp only [pure_bind, map_pure, bind_assoc]
           apply erases_pure_of_resolves
-          refine ((otsSecrets_bottom seed d index).mono h.prog_le).bind ?_
+          refine ((otsSecrets_resolves seed d index).mono h.prog_le).bind ?_
           rw [sequenceFin_eq]
           refine (Resolves.sequenceFin (v := fun chain =>
             (modelSecretKey d result).chainValue index chain (encoding chain)) fun chain => ?_).bind ?_
-          · rw [chainWalk_bottom]
+          · rw [chainWalk_eq]
             exact h.chain index chain (encoding chain)
           · exact hsome _ encoding
-
-theorem bottomKey_lt (index : LeafIndex) : (topKeyOf index).val < 2 ^ (32 - 16) :=
-  lt_of_lt_of_eq (topKeyOf index).isLt (by norm_num [topLifetime, treeHeight])
-
-theorem signLayer_bottom (secretKey : LeanXmss.SchemeSeedKey) (key :
-    LeanXmss.KeyIndex)
-    (message : HashInput) :
-    (LeanXmss.KeyGenerationAndSigning.signLayerWithHash secretKey LeanXmss.bottomLayer key message :
-        OracleComp LeanXmss.HashSpec (Option LeanXmss.LayerSignature)) = (do
-      let base ← LeanXmss.deriveRandomizer secretKey.parameter LeanXmss.bottomLayer key secretKey.schemeSeed message
-      let result ← LeanXmss.KeyGenerationAndSigning.otsSignFromWithHash secretKey.parameter LeanXmss.bottomLayer key secretKey.schemeSeed
-        message base LeanXmss.randomizerAttemptLimit 0
-      match result with
-      | some (randomness, values) => do
-          let path ← LeanXmss.KeyGenerationAndSigning.treePathWithHash secretKey.parameter LeanXmss.bottomLayer secretKey.schemeSeed key
-          return some ⟨randomness, values, path⟩
-      | none => return none) := by
-  rw [LeanXmss.KeyGenerationAndSigning.signLayerWithHash,
-      LeanXmss.KeyGenerationAndSigning.otsSignWithHash, bind_assoc]
-  apply bind_congr
-  intro base
-  apply bind_congr
-  intro result
-  rcases result with _ | ⟨randomness, values⟩ <;> rfl
-
-theorem root_resolves (h : Prepared seed d result cache) (index : LeafIndex) :
-    Resolves cache (LeanXmss.KeyGenerationAndSigning.treeNodeWithHash d.parameter LeanXmss.bottomLayer seed LeanXmss.layerHeight
-        (topKey (topKeyOf index)).val : OracleComp LeanXmss.HashSpec HashSig.Digest)
-      (h.root (topKeyOf index)) := by
-  have hroot := h.realBottomNode 16 le_rfl (topKeyOf index).val (bottomKey_lt index)
-  unfold Prepared.root
-  rw [Prepared.bottomRootNode_eq]
-  exact hroot
 
 /-- The real signer erases to the table signer, its signatures translated. -/
 theorem erases_sign (h : Prepared seed d result cache) (index : LeafIndex) (message : Message) :
     Erases cache (LeanXmss.KeyGenerationAndSigning.signWithHash ⟨seed, d.parameter⟩ index message :
-        OracleComp LeanXmss.HashSpec (Option LeanXmss.Signature))
+        OracleComp LeanXmss.HashSpec (Option LeanXmss.SignatureFields))
       (Option.map (toRealSig index) <$> (tableSign d.rnd (modelSecretKey d result) index message :
         OracleComp HashSpec (Option Signature))) := by
   rw [LeanXmss.KeyGenerationAndSigning.signWithHash]
-  simp only [keyAt_bottom, keyAt_top, signLayer_bottom, LeanXmss.deriveRandomizer, LeanXmss.Verification.thWithHash, bind_assoc,
+  simp only [LeanXmss.KeyGenerationAndSigning.otsSignWithHash, LeanXmss.Verification.thWithHash, bind_assoc,
     pure_bind]
   unfold tableSign
   have hR0 : cache (rndInput d.parameter seed ⟨index, message⟩) = some (d.rnd ⟨index, message⟩) :=
     h.prog_le (progCache_rnd seed d ⟨index, message⟩)
   change Erases cache (liftM (HashSpec.query (rndInput d.parameter seed ⟨index, message⟩)) >>= _) _
   refine .skip _ _ hR0 _ _ ?_
-  refine erases_otsSignFrom_bottom h index message _ _ ?_ ?_ signingAttemptLimit 0
+  refine erases_otsSignFrom h index message _ _ ?_ ?_ signingAttemptLimit 0
   · rfl
   · intro randomness encoding
-    simp only [bind_assoc]
-    refine (h.realBottomPath index).bind ?_
-    simp only [pure_bind]
-    refine (h.root_resolves index).bind ?_
-    refine (h.realTopLayer (topKeyOf index)).bind ?_
-    cases hsigned : (modelSecretKey d result).topSigned (topKeyOf index) with
-    | none =>
-        have hat : Concrete.topSignedAt (modelSecretKey d result) index = false := by
-          simp [Concrete.topSignedAt, hsigned]
-        simp only [Option.map_none, hat]
-        exact .pure _
-    | some signed =>
-        have hat : Concrete.topSignedAt (modelSecretKey d result) index = true := by
-          simp [Concrete.topSignedAt, hsigned]
-        simp only [Option.map_some, hat, ite_true]
-        apply Resolves.pure
+    exact (h.realPath index).bind (.pure _)
 
 end Prepared
 
 end XmssSecurity.Bridge
 end
 
-end
-
--- XmssSecurity/Proof/Bridge/Game.lean
-section
-
 @[expose] public section
 
 /-!
-# The real game as the model's
+## The real game as the model's
 
 The statement's adversary is a model adversary whose signing requests and answers are translated.
 Under the prepared cache, the real game after key generation erases to the model's game with the
@@ -4558,7 +3251,6 @@ theorem Erases.simulateQ_writer_map {ι κ : Type} {source : OracleSpec ι} {tar
       rw [hright]
       exact (h input).bind _ _ fun a => (ih a.1).map _
 
-
 theorem Erases.of_eq {ι : Type} {spec : OracleSpec ι} {α : Type} {known : QueryCache spec}
     {left right : OracleComp spec α} (h : left = right) : Erases known left right :=
   h ▸ .refl known left
@@ -4576,12 +3268,12 @@ def toRealReq (request : SignRequest) : LeanXmss.SigningRequest := ⟨request.le
     request.message⟩
 
 /-- A real forgery as the model's: its signature's leaf index moves to the claim. -/
-def toModelForgery (forgery : LeanXmss.Forgery) : Forgery :=
+def toModelForgery (forgery : LeanXmss.ForgeryFields) : Forgery :=
   ⟨forgery.signature.leafIndex, forgery.message, toModelSig forgery.signature⟩
 
 /-- Answer the statement adversary's queries with the model's oracles, translating each signature. -/
 def adversaryImpl :
-    QueryImpl (LeanXmss.OracleWorld + LeanXmss.SigningOracleSpec) (OracleComp (OracleWorld +
+    QueryImpl (LeanXmss.OracleWorld + LeanXmss.SigningOracleSpecFields) (OracleComp (OracleWorld +
         SigningSpec))
   | .inl input => liftM ((OracleWorld + SigningSpec).query (.inl input))
   | .inr request => Option.map (toRealSig request.leafIndex) <$>
@@ -4593,16 +3285,17 @@ noncomputable def toModelAdversary (adversary : LeanXmss.Security.Adversary) : A
 
 /-- A model transcript entry as the real one. -/
 def toRealEntry (entry : (_ : SignRequest) × Option Signature) :
-    (_ : LeanXmss.SigningRequest) × Option LeanXmss.Signature :=
+    (_ : LeanXmss.SigningRequest) × Option LeanXmss.SignatureFields :=
   ⟨toRealReq entry.1, entry.2.map (toRealSig entry.1.leafIndex)⟩
 
 theorem valid_map (log : QueryLog SigningSpec) :
-    LeanXmss.SigningTranscript.NoLeafIndexReused (log.map toRealEntry) ↔ SigningTranscript.Valid
-        log := by
-  simp only [LeanXmss.SigningTranscript.NoLeafIndexReused, SigningTranscript.Valid, List.map_map]
+    LeanXmss.SigningTranscript.NoLeafIndexReusedFields (log.map toRealEntry) ↔
+      SigningTranscript.Valid log := by
+  simp only [LeanXmss.SigningTranscript.NoLeafIndexReusedFields, SigningTranscript.Valid,
+    List.map_map]
   rfl
 
-theorem contains_map (log : QueryLog SigningSpec) (forgery : LeanXmss.Forgery) :
+theorem contains_map (log : QueryLog SigningSpec) (forgery : LeanXmss.ForgeryFields) :
     LeanXmss.SigningTranscript.Contains (log.map toRealEntry) forgery ↔
       SigningTranscript.Contains log (toModelForgery forgery) := by
   rcases forgery with ⟨fmessage, fsignature⟩
@@ -4634,34 +3327,35 @@ theorem contains_map (log : QueryLog SigningSpec) (forgery : LeanXmss.Forgery) :
 /-! ## The real game -/
 
 /-- The real game after key generation. -/
-noncomputable def realRest (adversary : LeanXmss.Security.Adversary) (publicKey : HashSig.PublicKey)
-    (secretKey : LeanXmss.SchemeSeedKey) : OracleComp LeanXmss.OracleWorld
-        Bool := do
-  let ((forgery, log) : LeanXmss.Forgery × QueryLog LeanXmss.SigningOracleSpec) ←
+noncomputable def realRest (adversary : LeanXmss.Security.Adversary)
+    (publicKey : LeanXmss.PublicKeyFields) (secretKey : LeanXmss.SchemeSeedKey) :
+    OracleComp LeanXmss.OracleWorld Bool := do
+  let ((forgery, log) : LeanXmss.ForgeryFields × QueryLog LeanXmss.SigningOracleSpecFields) ←
     (simulateQ (QueryImpl.ofLift LeanXmss.OracleWorld
-      (WriterT (QueryLog LeanXmss.SigningOracleSpec) (OracleComp LeanXmss.OracleWorld)) +
+      (WriterT (QueryLog LeanXmss.SigningOracleSpecFields) (OracleComp LeanXmss.OracleWorld)) +
         LeanXmss.Security.signingOracle secretKey) (adversary.main publicKey)).run
   let verified ← liftM (LeanXmss.Verification.verifyWithHash publicKey forgery.message forgery.signature :
     OracleComp LeanXmss.HashSpec Bool)
-  return decide (LeanXmss.SigningTranscript.NoLeafIndexReused log ∧ ¬LeanXmss.SigningTranscript.Contains log forgery) &&
-    verified
+  return decide (LeanXmss.SigningTranscript.NoLeafIndexReusedFields log ∧
+      ¬LeanXmss.SigningTranscript.Contains log forgery) && verified
 
 theorem gameCore_eq (adversary : LeanXmss.Security.Adversary) :
     LeanXmss.Security.gameCore adversary = (do
-      let seed ← liftM HashSig.sampleMasterSeed
-      let keys ← liftM (LeanXmss.KeyGenerationAndSigning.keygenFromSeedWithHash seed)
+      let secretKey ← liftM LeanXmss.sampleSecretKey
+      let keys ← liftM (LeanXmss.KeyGenerationAndSigning.keygenWithHash secretKey)
       realRest adversary keys.1 keys.2) := rfl
 
 namespace Prepared
 
-variable {seed : MasterSeed} {d : Derivations}
-  {result : (Digest × (TopIndex → Option (Randomness × Encoding))) × QueryLog HashSpec}
+variable {seed : SchemeSeed} {d : Derivations}
+  {result : Digest × QueryLog HashSpec}
   {cache : QueryCache HashSpec}
 
-theorem erases_oracles (h : Prepared seed d result cache) (input : (LeanXmss.OracleWorld + LeanXmss.SigningOracleSpec).Domain) :
+theorem erases_oracles (h : Prepared seed d result cache)
+    (input : (LeanXmss.OracleWorld + LeanXmss.SigningOracleSpecFields).Domain) :
     Erases (worldKnown cache)
       ((QueryImpl.ofLift LeanXmss.OracleWorld
-        (WriterT (QueryLog LeanXmss.SigningOracleSpec) (OracleComp LeanXmss.OracleWorld)) +
+        (WriterT (QueryLog LeanXmss.SigningOracleSpecFields) (OracleComp LeanXmss.OracleWorld)) +
           LeanXmss.Security.signingOracle ⟨seed, d.parameter⟩) input).run
       ((fun p => (p.1, p.2.map toRealEntry)) <$>
         (((forwardOracles + signingOracle (tableScheme d.rnd) (modelSecretKey d result)) ∘ₛ adversaryImpl)
@@ -4670,7 +3364,7 @@ theorem erases_oracles (h : Prepared seed d result cache) (input : (LeanXmss.Ora
   | inl input =>
       simp only [QueryImpl.add_apply_inl, QueryImpl.apply_compose, adversaryImpl, simulateQ_spec_query,
         forwardOracles, QueryImpl.ofLift_apply]
-      show Erases _ ((fun a => (a, ([] : QueryLog LeanXmss.SigningOracleSpec))) <$>
+      show Erases _ ((fun a => (a, ([] : QueryLog LeanXmss.SigningOracleSpecFields))) <$>
           (liftM (OracleWorld.query input) : OracleComp OracleWorld _))
         ((fun p => (p.1, p.2.map toRealEntry)) <$> ((fun a => (a, ([] : QueryLog SigningSpec))) <$>
           (liftM (OracleWorld.query input) : OracleComp OracleWorld _)))
@@ -4681,9 +3375,11 @@ theorem erases_oracles (h : Prepared seed d result cache) (input : (LeanXmss.Ora
         simulateQ_spec_query, WriterT.run_map', LeanXmss.Security.signingOracle, signingOracle,
         QueryImpl.run_withLogging_apply, tableScheme]
       have key := (h.erases_sign request.leafIndex request.message).lift_hash.bind
-        (fun u => (pure (u, [(⟨request, u⟩ : (r : LeanXmss.SigningRequest) × Option LeanXmss.Signature)]) :
+        (fun u => (pure (u, [(⟨request, u⟩ :
+            (_ : LeanXmss.SigningRequest) × Option LeanXmss.SignatureFields)]) :
           OracleComp OracleWorld _))
-        (fun u => (pure (u, [(⟨request, u⟩ : (r : LeanXmss.SigningRequest) × Option LeanXmss.Signature)]) :
+        (fun u => (pure (u, [(⟨request, u⟩ :
+            (_ : LeanXmss.SigningRequest) × Option LeanXmss.SignatureFields)]) :
           OracleComp OracleWorld _)) fun u => .pure _
       convert key using 1
       · rfl
@@ -4691,11 +3387,9 @@ theorem erases_oracles (h : Prepared seed d result cache) (input : (LeanXmss.Ora
         List.map_nil]
       rfl
 
-
-
 theorem erases_rest (h : Prepared seed d result cache) (adversary : LeanXmss.Security.Adversary) :
     Erases (worldKnown cache)
-      (realRest adversary ⟨result.1.1, d.parameter⟩ ⟨seed, d.parameter⟩)
+      (realRest adversary ⟨result.1, d.parameter⟩ ⟨seed, d.parameter⟩)
       (Seeded.gameRest (tableScheme d.rnd) (toModelAdversary adversary) (modelPublicKey d result)
         (modelSecretKey d result)) := by
   unfold realRest Seeded.gameRest toModelAdversary
@@ -4715,15 +3409,10 @@ end Prepared
 end XmssSecurity.Bridge
 end
 
-end
-
--- XmssSecurity/Proof/Bridge/Reduction.lean
-section
-
 @[expose] public section
 
 /-!
-# From the real experiment to the table game
+## From the real experiment to the table game
 
 The real game from a uniform scheme seed `S` (`innerGame`; `SchemeSeed` reaches it from the real
 experiment). Presampling every derivation and the model's key generation before it changes nothing;
@@ -4738,14 +3427,14 @@ namespace XmssSecurity.Bridge
 open Seeded DeterministicSigning
 
 /-- The model's key generation over the table, after programming the derivations. -/
-noncomputable def preparation (seed : MasterSeed) :
-    OracleComp HashSpec (Derivations × ((Digest × (TopIndex → Option (Randomness × Encoding))) ×
+noncomputable def preparation (seed : SchemeSeed) :
+    OracleComp HashSpec (Derivations × (Digest ×
       QueryLog HashSpec)) := do
   let d ← programDerivations seed
   let result ← (honestRun d).withQueryLog
   return (d, result)
 
-theorem run_preparation (seed : MasterSeed) :
+theorem run_preparation (seed : SchemeSeed) :
     ((simulateQ randomOracle (preparation seed)).run ∅) =ᵈ
       (do
         let d ← drawDerivations
@@ -4756,8 +3445,8 @@ theorem run_preparation (seed : MasterSeed) :
   refine (evalDist_programDerivations_draw seed _).trans (.of_eq ?_)
   simp only [simulateQ_bind, simulateQ_pure, StateT.run_bind, StateT.run_pure]
 
-theorem mem_support_preparation (seed : MasterSeed) (d : Derivations)
-    (r : (Digest × (TopIndex → Option (Randomness × Encoding))) × QueryLog HashSpec)
+theorem mem_support_preparation (seed : SchemeSeed) (d : Derivations)
+    (r : Digest × QueryLog HashSpec)
     (cache : QueryCache HashSpec)
     (hr : (r, cache) ∈ support ((simulateQ randomOracle (honestRun d).withQueryLog).run (progCache seed d))) :
     ((d, r), cache) ∈ support ((simulateQ randomOracle (preparation seed)).run ∅) := by
@@ -4768,23 +3457,25 @@ theorem mem_support_preparation (seed : MasterSeed) (d : Derivations)
 
 /-- The table game reached from a seed: the derivations drawn, the model key prepared from the
 programmed cache, then the model's game with the table signer. -/
-noncomputable def tableGame (adversary : LeanXmss.Security.Adversary) (seed : MasterSeed) : ProbComp Bool := do
+noncomputable def tableGame (adversary : LeanXmss.Security.Adversary) (seed : SchemeSeed) :
+    ProbComp Bool := do
   let d ← drawDerivations
   let r ← (simulateQ randomOracle (honestRun d).withQueryLog).run (progCache seed d)
   (simulateQ romImpl (Seeded.gameRest (tableScheme d.rnd) (toModelAdversary adversary)
     (modelPublicKey d r.1) (modelSecretKey d r.1))).run' r.2
 
 /-- The real game from the scheme's seed `S`. -/
-noncomputable def realAfterSeed (adversary : LeanXmss.Security.Adversary) (seed : MasterSeed) :
+noncomputable def realAfterSeed (adversary : LeanXmss.Security.Adversary) (seed : SchemeSeed) :
     OracleComp OracleWorld Bool :=
   (liftM (realKeygen seed) : OracleComp OracleWorld _) >>= fun keys => realRest adversary keys.1 keys.2
 
-/-- The real game with `S` sampled uniformly rather than hashed from the key's seed. -/
+/-- The real game with `S` sampled uniformly rather than hashed from the secret key. -/
 noncomputable def innerGame (adversary : LeanXmss.Security.Adversary) : OracleComp OracleWorld Bool :=
-  (liftM sampleMasterSeed : OracleComp OracleWorld _) >>= realAfterSeed adversary
+  (liftM sampleSchemeSeed : OracleComp OracleWorld _) >>= realAfterSeed adversary
 
-theorem erases_afterKeygen (adversary : LeanXmss.Security.Adversary) {seed : MasterSeed} {d : Derivations}
-    {result : (Digest × (TopIndex → Option (Randomness × Encoding))) × QueryLog HashSpec}
+theorem erases_afterKeygen (adversary : LeanXmss.Security.Adversary) {seed : SchemeSeed}
+    {d : Derivations}
+    {result : Digest × QueryLog HashSpec}
     {cache : QueryCache HashSpec} (h : Prepared seed d result cache) :
     Erases (worldKnown cache) (realAfterSeed adversary seed)
       (Seeded.gameRest (tableScheme d.rnd) (toModelAdversary adversary) (modelPublicKey d result)
@@ -4798,7 +3489,8 @@ theorem lift_hash_romImpl {α : Type} (c : OracleComp HashSpec α) :
 
 /-- The inner game's winning distribution is the table game's. -/
 theorem evalDist_innerGame (adversary : LeanXmss.Security.Adversary) :
-    ((simulateQ romImpl (innerGame adversary)).run' ∅) =ᵈ (sampleMasterSeed >>= tableGame adversary) := by
+    ((simulateQ romImpl (innerGame adversary)).run' ∅) =ᵈ
+      (sampleSchemeSeed >>= tableGame adversary) := by
   rw [innerGame, run'_lift_sample_bind]
   apply EvalDistEq.bind_right
   intro seed
@@ -4827,7 +3519,7 @@ theorem probOutput_countHashQueries (computation : OracleComp OracleWorld Bool) 
 /-- The inner game's winning probability is the table game's. -/
 theorem innerGame_eq_tableGame (adversary : LeanXmss.Security.Adversary) :
     Pr{let x ← (simulateQ romImpl (innerGame adversary)).run' ∅}[x = true] =
-      Pr{let x ← sampleMasterSeed >>= tableGame adversary}[x = true] :=
+      Pr{let x ← sampleSchemeSeed >>= tableGame adversary}[x = true] :=
   (evalDist_innerGame adversary).prEvent_eq (· = true)
 
 /-! ## Budgets -/
@@ -4838,8 +3530,8 @@ def SeededBudget (adversary : LeanXmss.Security.Adversary) (q : Nat) : Prop :=
 
 /-- The real budget `q` leaves `q - K` hash calls for the table game after key generation. -/
 theorem afterKeygen_budget (adversary : LeanXmss.Security.Adversary) (q : Nat)
-    (hbound : SeededBudget adversary q) (seed : MasterSeed) (d : Derivations)
-    (r : (Digest × (TopIndex → Option (Randomness × Encoding))) × QueryLog HashSpec)
+    (hbound : SeededBudget adversary q) (seed : SchemeSeed) (d : Derivations)
+    (r : Digest × QueryLog HashSpec)
     (cache : QueryCache HashSpec)
     (hr : (r, cache) ∈ support ((simulateQ randomOracle (honestRun d).withQueryLog).run (progCache seed d))) :
     keygenQueries ≤ q ∧
@@ -4853,7 +3545,7 @@ theorem afterKeygen_budget (adversary : LeanXmss.Security.Adversary) (q : Nat)
   have hrun := run_countHashQueries_lift_of_resolves (c := realKeygen seed) (queryCount_realKeygen seed)
     h.realKeygen
   have hfirst := hashQueryBound_bind (realKeygen seed) (fun keys => realRest adversary keys.1 keys.2) cache
-    (q - 1) hprep (((⟨r.1.1, d.parameter⟩, ⟨seed, d.parameter⟩), keygenQueries - 1), cache)
+    (q - 1) hprep (((⟨r.1, d.parameter⟩, ⟨seed, d.parameter⟩), keygenQueries - 1), cache)
     (by rw [hrun]; simp)
   have hK : keygenQueries - 1 ≤ q - 1 := hfirst.1
   have hK' := keygenQueries_eq
@@ -4864,17 +3556,12 @@ theorem afterKeygen_budget (adversary : LeanXmss.Security.Adversary) (q : Nat)
 end XmssSecurity.Bridge
 end
 
-end
-
--- XmssSecurity/Proof/Bridge/SchemeSeed.lean
-section
-
 @[expose] public section
 
 /-!
-# The scheme's seed
+## The scheme's seed
 
-Key generation first hashes the key's seed `S_0` into the scheme's seed `S = H("leanXMSS" || S_0)`.
+Key generation first hashes the secret key `S_0` into the scheme's seed `S = H("leanXMSS" || S_0)`.
 The answer is uniform, so the real game is the inner game from a uniform `S`, over a cache whose one
 entry names `S_0`. Dropping that entry costs at most one `2^-256` guess of `S_0` per hash call after the
 seed hash.
@@ -4888,52 +3575,45 @@ open Seeded DeterministicSigning
 
 set_option backward.isDefEq.respectTransparency false
 
-/-- The input names the key's seed: it is the seed hash's input. -/
-def KeySeedHit (input : HashInput) (keySeed : MasterSeed) : Prop :=
-  input = LeanXmss.seedHashInput keySeed
+/-- The input names the secret key: it is the seed hash's input. -/
+def SecretKeyHit (input : HashInput) (secretKey : LeanXmss.SecretKey) : Prop :=
+  input = LeanXmss.seedHashInput secretKey
 
-theorem guessBound_keySeedHit : GuessBound KeySeedHit := by
+theorem guessBound_secretKeyHit : GuessBound LeanXmss.sampleSecretKey SecretKeyHit := by
   intro input
-  classical
-  by_cases hexists : ∃ keySeed, KeySeedHit input keySeed
-  · obtain ⟨keySeed, hkey⟩ := hexists
-    have hevent : KeySeedHit input = fun other => other = keySeed := by
-      funext other
-      exact propext ⟨fun h => bytesLE_injective 32 (List.append_cancel_left (h.symm.trans hkey)),
-        fun h => h ▸ hkey⟩
-    rw [hevent]
-    simp [sampleMasterSeed, MasterSeed, SampleableType.prEvent_uniformSample_eq_singleton]
-  · have hempty : KeySeedHit input = fun _ => False := by
-      funext keySeed
-      exact propext ⟨fun h => hexists ⟨keySeed, h⟩, False.elim⟩
-    simp [hempty]
+  rw [LeanXmss.sampleSecretKey, prEvent_map]
+  exact HashSig.probEvent_uniformBytes_le 32 _ fun _ _ hx hy ↦
+    Vector.toList_inj.mp (List.append_cancel_left (hx.symm.trans hy))
 
 /-- The cache after the seed hash of `S_0` answered `S`. -/
-def keySeedCache (keySeed seed : MasterSeed) : QueryCache HashSpec :=
-  (∅ : QueryCache HashSpec).cacheQuery (LeanXmss.seedHashInput keySeed) seed
+def secretKeyCache (secretKey : LeanXmss.SecretKey) (seed : SchemeSeed) : QueryCache HashSpec :=
+  (∅ : QueryCache HashSpec).cacheQuery (LeanXmss.seedHashInput secretKey) seed
 
-theorem agreeOutside_keySeedCache (keySeed seed : MasterSeed) :
-    AgreeOutside (fun input => KeySeedHit input keySeed) (keySeedCache keySeed seed) ∅ :=
+theorem agreeOutside_secretKeyCache (secretKey : LeanXmss.SecretKey) (seed : SchemeSeed) :
+    AgreeOutside (fun input => SecretKeyHit input secretKey) (secretKeyCache secretKey seed) ∅ :=
   fun _ hx => QueryCache.cacheQuery_of_ne _ _ hx
 
 /-- The real game: sample `S_0`, hash it into `S`, then play the real game from `S`. -/
 theorem gameCore_eq_seedHash (adversary : LeanXmss.Security.Adversary) :
     (LeanXmss.Security.gameCore adversary : OracleComp OracleWorld Bool) =
-      (liftM sampleMasterSeed : OracleComp OracleWorld _) >>= fun keySeed =>
-        liftM (OracleWorld.query (.inr (LeanXmss.seedHashInput keySeed))) >>= realAfterSeed adversary := by
+      (liftM LeanXmss.sampleSecretKey : OracleComp OracleWorld _) >>= fun secretKey =>
+        liftM (OracleWorld.query (.inr (LeanXmss.seedHashInput secretKey))) >>=
+          realAfterSeed adversary := by
   rw [gameCore_eq]
-  refine congrArg (fun k => (liftM sampleMasterSeed : OracleComp OracleWorld _) >>= k)
-    (funext fun keySeed => ?_)
-  rw [keygenFromSeed_eq, liftM_bind, bind_assoc]
+  refine congrArg (fun k => (liftM LeanXmss.sampleSecretKey : OracleComp OracleWorld _) >>= k)
+    (funext fun secretKey => ?_)
+  rw [keygen_eq, liftM_bind, bind_assoc]
   rfl
 
-theorem run_seedHash (keySeed : MasterSeed) :
-    (romImpl (.inr (LeanXmss.seedHashInput keySeed))).run ∅ =
-      (fun seed => (seed, keySeedCache keySeed seed)) <$> ($ᵗ HashOutput : ProbComp HashOutput) :=
+theorem run_seedHash (secretKey : LeanXmss.SecretKey) :
+    (romImpl (.inr (LeanXmss.seedHashInput secretKey))).run ∅ =
+      (fun seed => (seed, secretKeyCache secretKey seed)) <$>
+        ($ᵗ HashOutput : ProbComp HashOutput) :=
   QueryImpl.withCaching_run_none _ (QueryCache.empty_apply _)
 
-theorem evalDist_sampleMasterSeed : (sampleMasterSeed) =ᵈ ($ᵗ HashOutput : ProbComp HashOutput) := by
-  unfold sampleMasterSeed
+theorem evalDist_sampleSchemeSeed :
+    (sampleSchemeSeed) =ᵈ ($ᵗ HashOutput : ProbComp HashOutput) := by
+  unfold sampleSchemeSeed
   exact EvalDistEq.of_forall_prEvent_eq fun p =>
     SampleableType.prEvent_uniformSample_inst_irrel (α := HashOutput) _ _ p
 
@@ -4945,13 +3625,13 @@ theorem seededBudget (adversary : LeanXmss.Security.Adversary) (q : Nat) (hq : q
     simp only [HashQueryBound, simulateQ_countHashQueries]
     exact hbound
   rw [gameCore_eq_seedHash] at hgame
-  refine hashQueryBound_of_seed_caches guessBound_keySeedHit _ (q - 1) [] (keySeedCache · seed) ∅
-    (by simp only [List.length_nil]; omega) (fun keySeed _ => agreeOutside_keySeedCache keySeed seed)
-    fun keySeed _ => ?_
-  have hkey := hashQueryBound_of_sampling_bind sampleMasterSeed _ ∅ q hgame keySeed (by
-    rw [OracleComp.support_eq_of_evalDistEq evalDist_sampleMasterSeed]
-    exact mem_support_uniformSample HashOutput)
-  exact (hashQueryBound_query_bind _ _ ∅ q hkey (seed, keySeedCache keySeed seed) (by
+  refine hashQueryBound_of_seed_caches guessBound_secretKeyHit _ (q - 1) [] (secretKeyCache · seed)
+    ∅ (by simp only [List.length_nil]; omega)
+    (fun secretKey _ => agreeOutside_secretKeyCache secretKey seed) fun secretKey _ => ?_
+  have hkey := hashQueryBound_of_sampling_bind LeanXmss.sampleSecretKey _ ∅ q hgame secretKey (by
+    rw [LeanXmss.sampleSecretKey, support_map]
+    exact ⟨secretKey.bytes, mem_support_uniformSample _, rfl⟩)
+  exact (hashQueryBound_query_bind _ _ ∅ q hkey (seed, secretKeyCache secretKey seed) (by
     rw [run_seedHash, support_map]
     exact ⟨seed, mem_support_uniformSample HashOutput, rfl⟩)).2
 
@@ -4967,32 +3647,28 @@ theorem forgeAdvantage_le_inner (adversary : LeanXmss.Security.Adversary) (q : N
     rw [← probOutput_countHashQueries, simulateQ_countHashQueries]
     rfl
   have hreal : ((simulateQ romImpl (LeanXmss.Security.gameCore adversary : OracleComp OracleWorld Bool)).run' ∅) =ᵈ
-      (sampleMasterSeed >>= fun seed => sampleMasterSeed >>= fun keySeed =>
-        (simulateQ romImpl (realAfterSeed adversary seed)).run' (keySeedCache keySeed seed)) := by
+      (sampleSchemeSeed >>= fun seed => LeanXmss.sampleSecretKey >>= fun secretKey =>
+        (simulateQ romImpl (realAfterSeed adversary seed)).run'
+          (secretKeyCache secretKey seed)) := by
     rw [gameCore_eq_seedHash, run'_lift_sample_bind]
     simp only [run'_query_bind, run_seedHash, bind_map_left]
     refine (OracleComp.EvalDistEq.bind_bind_swap _ _ _).trans ?_
-    exact evalDist_sampleMasterSeed.symm.bind_left _
+    exact evalDist_sampleSchemeSeed.symm.bind_left _
   rw [hadv]
   refine (hreal.prEvent_eq (· = true)).trans_le ?_
   rw [innerGame, run'_lift_sample_bind]
   apply OracleComp.prEvent_bind_congr_le_add
   intro seed _
-  exact probEvent_random_cache_change_le guessBound_keySeedHit _ (keySeedCache · seed) ∅
-    (fun keySeed => agreeOutside_keySeedCache keySeed seed) (q - 1) (hbound seed) _
+  exact probEvent_random_cache_change_le guessBound_secretKeyHit _ (secretKeyCache · seed) ∅
+    (fun secretKey => agreeOutside_secretKeyCache secretKey seed) (q - 1) (hbound seed) _
 
 end XmssSecurity.Bridge
 end
 
-end
-
--- XmssSecurity/Proof/Bridge/Seed.lean
-section
-
 @[expose] public section
 
 /-!
-# Eliminating the seed
+## Eliminating the seed
 
 The model's key generation never queries a derivation, so it runs over the programmed cache as over
 the empty one, with the programmed entries laid on top. Those entries all name the scheme's seed `S`:
@@ -5005,7 +3681,7 @@ namespace XmssSecurity.Bridge
 
 open Seeded DeterministicSigning
 
-theorem run_progCache (seed : MasterSeed) (d : Derivations) :
+theorem run_progCache (seed : SchemeSeed) (d : Derivations) :
     (simulateQ randomOracle (honestRun d).withQueryLog).run (progCache seed d) =
       (fun p => (p.1, overlay (progCache seed d) p.2)) <$>
         (simulateQ randomOracle (honestRun d).withQueryLog).run ∅ := by
@@ -5020,8 +3696,8 @@ noncomputable def cleanGame (adversary : LeanXmss.Security.Adversary) : ProbComp
   (simulateQ romImpl (Seeded.gameRest (tableScheme d.rnd) (toModelAdversary adversary)
     (modelPublicKey d p.1) (modelSecretKey d p.1))).run' p.2
 
-theorem mem_support_progCache {seed : MasterSeed} {d : Derivations}
-    {p : ((Digest × (TopIndex → Option (Randomness × Encoding))) × QueryLog HashSpec) × QueryCache HashSpec}
+theorem mem_support_progCache {seed : SchemeSeed} {d : Derivations}
+    {p : (Digest × QueryLog HashSpec) × QueryCache HashSpec}
     (hp : p ∈ support ((simulateQ randomOracle (honestRun d).withQueryLog).run ∅)) :
     (p.1, overlay (progCache seed d) p.2) ∈
       support ((simulateQ randomOracle (honestRun d).withQueryLog).run (progCache seed d)) := by
@@ -5031,7 +3707,7 @@ theorem mem_support_progCache {seed : MasterSeed} {d : Derivations}
 /-- The real budget, after key generation, from the clean cache. -/
 theorem cleanBudget (adversary : LeanXmss.Security.Adversary) (q : Nat) (hq : q < 2 ^ 256)
     (hbound : SeededBudget adversary q) (d : Derivations)
-    {p : ((Digest × (TopIndex → Option (Randomness × Encoding))) × QueryLog HashSpec) × QueryCache HashSpec}
+    {p : (Digest × QueryLog HashSpec) × QueryCache HashSpec}
     (hp : p ∈ support ((simulateQ randomOracle (honestRun d).withQueryLog).run ∅)) :
     keygenQueries ≤ q ∧
       HashQueryBound (Seeded.gameRest (tableScheme d.rnd) (toModelAdversary adversary) (modelPublicKey d p.1)
@@ -5045,12 +3721,12 @@ theorem cleanBudget (adversary : LeanXmss.Security.Adversary) (q : Nat) (hq : q 
 /-- Dropping the programmed entries costs a seed guess per hash call after key generation. -/
 theorem tableGame_le_clean (adversary : LeanXmss.Security.Adversary) (q : Nat) (hq : q < 2 ^ 256)
     (hbound : SeededBudget adversary q) :
-    Pr{let x ← sampleMasterSeed >>= tableGame adversary}[x = true] ≤
+    Pr{let x ← sampleSchemeSeed >>= tableGame adversary}[x = true] ≤
       Pr{let x ← cleanGame adversary}[x = true] + ((q - keygenQueries : Nat) : ℝ≥0∞) / ((2 ^ 256 : Nat) : ℝ≥0∞) := by
-  have hswap : (sampleMasterSeed >>= tableGame adversary) =ᵈ (do
+  have hswap : (sampleSchemeSeed >>= tableGame adversary) =ᵈ (do
       let d ← drawDerivations
       let p ← (simulateQ randomOracle (honestRun d).withQueryLog).run ∅
-      let seed ← sampleMasterSeed
+      let seed ← sampleSchemeSeed
       (simulateQ romImpl (Seeded.gameRest (tableScheme d.rnd) (toModelAdversary adversary)
         (modelPublicKey d p.1) (modelSecretKey d p.1))).run' (overlay (progCache seed d) p.2)) := by
     unfold tableGame
@@ -5070,6 +3746,4 @@ theorem tableGame_le_clean (adversary : LeanXmss.Security.Adversary) (q : Nat) (
     (cleanBudget adversary q hq hbound d hp).2 _
 
 end XmssSecurity.Bridge
-end
-
 end

@@ -7,9 +7,11 @@
 
 module
 
-public import LeanVM.Guest.B1.KeccakGkr.PackChain
+import LeanVM.Guest.B1.KeccakGkr.PackChain
 public import LeanVM.Guest.B1.KeccakGkr.Algebra
-public import LeanVM.Guest.B1.KeccakGkr.LocalRounds
+import LeanVM.Guest.B1.KeccakGkr.LocalRounds
+public import LeanVM.Guest.B1.KeccakGkr.PackLoop
+import LeanVM.Protocol.Keccak.Rmfe
 
 /-!
 # A layer, from its facts

@@ -8,9 +8,12 @@
 module
 
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«verify_tables»
-public import LeanVM.Guest.B1.Tables.Vt.SpecTotals
-public import LeanVM.Guest.B1.Tables.Vt.SelsAll
+import LeanVM.Guest.Data.ValNames.verify_tables
+import LeanVM.Guest.B1.Tables.Vt.SpecTotals
+import LeanVM.Guest.B1.Tables.Vt.SelsAll
+public import LeanVM.Guest.B1.Tables.Vt.SpecLayout
+public import LeanVM.Guest.B1.Tables.Vt.SpecBus
+import LeanVM.Guest.B1.Tables.Vt.Fresh
 
 /-!
 # The totals
@@ -43,7 +46,7 @@ theorem vtWFinalPc_eq : vtWFinalPc = Verifier.gpow (2 ^ 19 - 1) := by
   rw [vtWFinalPc, vt_word_ofK, Verifier.gpow, gen_pow_eq_ofK,
     show K.ofBits 12261764870545049476 = Parameters.addressOfIndex (2 ^ 19 - 1) by decide +kernel]
 
-theorem vt_beta1 {rd : Reader} {σ : Val} (h : VtH rd σ) : σ (.n (val% «verify_tables» "beta_1")) = σ (.n (val% «verify_tables» "beta")) + 1 := by
+theorem vt_beta1 {rd : Reader} {σ : Val} (h : VtP rd σ) : σ (.n (val% «verify_tables» "beta_1")) = σ (.n (val% «verify_tables» "beta")) + 1 := by
   have a1 := h.atomAt 1716 (.const (.n (val% «verify_tables» "beta_1~0")) (word 1 0)) (by decide +kernel)
   have a2 := h.atomAt 1717 (.add (.n (val% «verify_tables» "beta_1")) (.n (val% «verify_tables» "beta")) (.n (val% «verify_tables» "beta_1~0"))) (by decide +kernel)
   simp only [Atom.Holds] at a1 a2
@@ -51,7 +54,7 @@ theorem vt_beta1 {rd : Reader} {σ : Val} (h : VtH rd σ) : σ (.n (val% «verif
 
 /-- The framework blocks' copies the totals read: the coordinate values and the pull side's eq
 weights. -/
-theorem vt_fw_copies {rd : Reader} {σ : Val} (h : VtH rd σ) :
+theorem vt_fw_copies {rd : Reader} {σ : Val} (h : VtP rd σ) :
     σ (.n (val% «verify_tables» "coord_vals[4]")) = σ (.n (val% «verify_tables» "coord_val@1")) ∧ σ (.n (val% «verify_tables» "coord_vals[6]")) = σ (.n (val% «verify_tables» "x@1")) ∧ σ (.n (val% «verify_tables» "coord_vals[7]")) = σ (.n (val% «verify_tables» "x@2")) ∧
       σ (.n (val% «verify_tables» "coord_vals[9]")) = σ (.n (val% «verify_tables» "coord_val@2")) ∧ σ (.n (val% «verify_tables» "public_eqs[0]")) = σ (.n (val% «verify_tables» "eq_hi@3")) ∧ σ (.n (val% «verify_tables» "block_eq_hi[54]")) = σ (.n (val% «verify_tables» "block_eq_hi[0]")) ∧
       σ (.n (val% «verify_tables» "block_eq_hi[55]")) = σ (.n (val% «verify_tables» "block_eq_hi[1]")) ∧ σ (.n (val% «verify_tables» "block_eq_hi[56]")) = σ (.n (val% «verify_tables» "block_eq_hi[2]")) ∧ σ (.n (val% «verify_tables» "public_eqs[1]")) = σ (.n (val% «verify_tables» "block_eq_hi[2]")) ∧
@@ -103,7 +106,7 @@ theorem vt_asm_totals {σ : Val} (h : VtH Lm.read σ) {bc : List K} (hbc : bc.le
     rw [vt_fw2_kappa h, e0, one_mul]
   obtain ⟨i1, i1', i2, i2', m0, m1, -⟩ := vt_fw h hz l1 (by omega) l2 k1 k2
   obtain ⟨d810, d815, d819, d838, d1293, d1294, d1299, d1313, d1436, d1305, d1307, d1309,
-    d1319⟩ := vt_fw_copies h
+    d1319⟩ := vt_fw_copies h.toP
   obtain ⟨-, -, -, d1843, -, -⟩ := vt_fresh h
   set W : ℕ → E := fun i ↦ weights.getD i 0 with hWd
   have hw : ∀ i < 16, LoadHolds Lm.read (σ (.n (val% «verify_tables» "fp_w"))) i (W i) := fun i hi ↦ by
@@ -122,8 +125,9 @@ theorem vt_asm_totals {σ : Val} (h : VtH Lm.read σ) {bc : List K} (hbc : bc.le
     [σ (.n (val% «verify_tables» "x@1")), σ (.n (val% «verify_tables» "x@2"))] (σ (.n (val% «verify_tables» "x@3"))) (σ (.n (val% «verify_tables» "x@4"))) (σ (.n (val% «verify_tables» "x@5")))
     (σ (.n (val% «verify_tables» "s53.u0.s5#0"))) (σ (.n (val% «verify_tables» "s53.u1.s5#0"))) (σ (.n (val% «verify_tables» "s53.u2.s5#0"))) (fun c ↦ σ (.n c)) (fun t ↦ σ (.n (vtPadV t))) W
     (fun i hi ↦ hSC i hi) hpw' hr
-  have hpad := vt_push_pad h hw
-  rw [vt_beta1 h] at hpad
+  have hS := h.toP
+  have hpad := vt_push_pad hS hw
+  rw [vt_beta1 hS] at hpad
   have hfp : ∀ (L : Layout), L.logMemory = lm → L.logBytecode = 19 →
       vtFpPush L weights point [σ (.n (val% «verify_tables» "x@1")), σ (.n (val% «verify_tables» "x@2"))] (σ (.n (val% «verify_tables» "x@5"))) =
         [W 0 + W 1 + W 2, W 0 * gen + W 1 * σ (.n (val% «verify_tables» "coord_val@1")) + W 2 + W 3 * σ (.n (val% «verify_tables» "x@1")) +
@@ -142,15 +146,15 @@ theorem vt_asm_totals {σ : Val} (h : VtH Lm.read σ) {bc : List K} (hbc : bc.le
   obtain ⟨fP, fQ⟩ := hfp (layoutOf bc lm rows) (vt_layout_logMemory bc lm rows)
     (vt_layout_logBytecode bc lm rows hbc)
   refine ⟨?_, ?_, ?_⟩
-  · rw [e0, fP, vt_push_total h, vt_push_fw h hw, hpad, vt_push_sel h, hsum, d810, d815, d819,
+  · rw [e0, fP, vt_push_total hS, vt_push_fw hS hw, hpad, vt_push_sel hS, hsum, d810, d815, d819,
       d838, d1293, d1843, c0, c1, c2]
     simp only [List.getD_cons_zero, List.getD_cons_succ]
     ring
-  · rw [e1, fQ, vt_pull_total h, vt_pull_fw h hw, hpad, vt_pull_sel h, d1294, d1299, d1313,
+  · rw [e1, fQ, vt_pull_total hS, vt_pull_fw hS hw, hpad, vt_pull_sel hS, d1294, d1299, d1313,
       d1436, d1305, d1307, d1309, d1319, i1', i2', m0, m1, d1843, c0, c1, c2]
     simp only [List.getD_cons_zero, List.getD_cons_succ]
     ring
-  · rw [e2, vt_count_total h, vt_count_pad h W, vt_count_sel h, hsumC]
+  · rw [e2, vt_count_total hS, vt_count_pad hS W, vt_count_sel hS, hsumC]
     ring
 
 end

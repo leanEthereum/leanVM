@@ -9,7 +9,9 @@
 module
 
 public import LeanVM.Guest.B1.KeccakGkr.Plain
-public import LeanVM.Guest.B1.KeccakGkr.FsComplete
+import LeanVM.Guest.B1.KeccakGkr.FsComplete
+public import LeanVM.Guest.B1.Fwd.Eval
+import Mathlib.Logic.Equiv.PartialEquiv
 
 /-!
 # A plain round, completely

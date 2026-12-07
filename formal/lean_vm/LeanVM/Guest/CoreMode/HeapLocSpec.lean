@@ -6,9 +6,8 @@
 
 module
 
-public import LeanVM.Guest.CoreMode.HeapLocItem
-public import LeanVM.Guest.CoreMode.HeapCSpec
 public import LeanVM.Guest.Memory.StaticRun
+public import LeanVM.Guest.CoreMode.HeapLocDec
 
 /-!
 # `okBody` and `okLoop` toward `HeapCSpec`
@@ -234,7 +233,7 @@ theorem okLoop_parts {pows : PowTree} {sigOf : FnId → HSig} {f : Fn} {H : HCer
       ∃ st, walk (gOf T pows sigOf f H) f.body n ends
         (cut I [] 0 H.sig.preR.length 0 0 0 H.sig.preP.length H.sig.prePR.length 0) = some (n, st) ∧
         done T st = true := by
-  simp only [okLoop, okLoopW, preLoop, Bool.and_eq_true, List.isEmpty_iff] at h
+  simp only [okLoop, okLoopW, preLoop, Res.loopTailK_eq, Bool.and_eq_true, List.isEmpty_iff] at h
   obtain ⟨hit, ⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨hp, hfa⟩, hd⟩, ha⟩, hrm⟩, hpv⟩, hre⟩, hpq⟩, he⟩, hl⟩, hw⟩⟩ := h
   refine ⟨hit, hp, hfa, hd, ha, hrm, hpv, hre, hpq, he, ?_, walkOk_spec hw⟩
   obtain ⟨st, hw', -⟩ := walkOk_spec hw

@@ -9,6 +9,7 @@ module
 
 public import LeanVM.Guest.Count.VsOsDefs
 import LeanVM.Guest.B1.Whir.RateFree
+public import LeanVM.Guest.B1.Place.OsSpec
 
 namespace LeanVM.Guest.Count
 
@@ -40,7 +41,7 @@ theorem osC_eq_fast (m : ℕ) : osC m = osCF m := by
   have hK (ri : ℕ) : B1.osKidsB B2C.fs wSBos (osCfgR m ri) = B1.osKidsB B2C.fs wSBos (osCfg m) := by
     unfold B1.osKidsB B1.osCallees
     rw [← osBody_rate]
-  unfold osC osCF B1.osBos
+  unfold osC osCF osCFWith B1.osBos
   rw [fsFast_eq]
   simp only [hK]
   exact foldl_max_map_add0 _ _ _ _ (by decide)

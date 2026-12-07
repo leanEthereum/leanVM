@@ -178,6 +178,10 @@ pub(crate) enum CellRun {
 
 #[derive(Clone, Debug)]
 pub(crate) enum LoopCount {
+    /// The frames before the final, untaken call.
     Constant(u64),
-    Bound { cell: Off, start: u64 },
+    Bound {
+        cell: Off,
+        start: u64,
+    },
 }

@@ -6,9 +6,9 @@
 
 module
 
-public import LeanVM.Guest.B1.Place.ArmDataDefs
-public import LeanVM.Guest.B1.Place.ArmXT
 public import LeanVM.Guest.B1.Place.ArmMuteDef
+public import LeanVM.Guest.B1.Place.ArmExactDef
+public import LeanVM.Guest.B1.Place.OsProtoSpec
 
 /-!
 # The slow residuals' facts

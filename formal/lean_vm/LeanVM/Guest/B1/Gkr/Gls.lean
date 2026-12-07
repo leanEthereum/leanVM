@@ -7,11 +7,15 @@
 
 module
 
-public import LeanVM.Guest.B1.Gkr.GlLayer
+import LeanVM.Guest.B1.Gkr.GlLayer
 public import LeanVM.Guest.B1.Gkr.GlCLayers
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«gkr_layers__L»
-import LeanVM.Guest.Data.ValNames.«gkr_layers__L_loop0»
+import LeanVM.Guest.Data.ValNames.gkr_layers__L
+import LeanVM.Guest.Data.ValNames.gkr_layers__L_loop0
+import LeanVM.Guest.B1.Tables.Basic
+import LeanVM.Guest.Value.Bits
+import LeanVM.Guest.Value.FieldBits
+import Mathlib.Logic.Equiv.PartialEquiv
 
 /-!
 # The radix-four layers' dispatch, soundly

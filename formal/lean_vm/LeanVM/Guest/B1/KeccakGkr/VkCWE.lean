@@ -7,9 +7,14 @@
 module
 
 public import LeanVM.Guest.B1.KeccakGkr.VkCW
-public import LeanVM.Guest.B1.KeccakGkr.LayerCPlacedBE
+public import LeanVM.Guest.B1.KeccakGkr.VkKidsB
 public import LeanVM.Guest.B1.VerifySub.CompleteBTE
 public import LeanVM.Guest.Data.NameStrings
+import LeanVM.Guest.Exact.FreeVk
+import LeanVM.Guest.B1.Exact.VkExact
+import LeanVM.Guest.B1.KeccakGkr.VkCV
+import LeanVM.Guest.B1.KeccakGkr.VkHolds
+import LeanVM.Guest.B1.KeccakGkr.VkBody
 
 /-!
 # `verify_keccak`, exact
@@ -56,10 +61,14 @@ theorem kids_completeBE_fs (h : D.Ok) {κ : ℕ} (hκ : 11 ≤ κ) (B curE chiE 
     have H := layer_completeAtFBE (fs := LeanVM.Guest.B2C.fs) (cert := cert) (first := firstOf s)
       hf2 hκ (D.layer s)
       (D.CL B (D.lsOf LeanVM.Guest.B2C.fs ps) s) (curE + D.lcur s) (B + D.o201 + 22 * (s + 1)) tbE
-      (p0 := (D.cells s).1) (p1 := (D.cells s).2) (st := ptr stE) (packLoop_totalLeOn_fs hf2) (remLoop_totalLeOn_fs hf2) hcl
-      (fun hf1 ↦ by
-        obtain rfl : s = 0 := by unfold firstOf at hf1; split at hf1 <;> omega
-        rfl) (by rw [hy]; omega) (by rw [hy]; omega) hpl hpm hlm hproj hgr hfin
+      (p0 := (D.cells s).1) (p1 := (D.cells s).2) (st := ptr stE) (packLoop_totalLeOn_fs hf2) (remLoop_totalLeOn_fs hf2)
+      { cap_len := hcl
+        w0_cells := fun hf1 ↦ by
+          obtain rfl : s = 0 := by unfold firstOf at hf1; split at hf1 <;> omega
+          rfl
+        y_pos := by rw [hy]; omega
+        y_le := by rw [hy]; omega
+        product_len := hpl, pack_len := hpm, local_len := hlm, proj := hproj, grind := hgr, final := hfin }
       (D.CL_ok h B _ (by omega)) B2C.fs_tailKey_le
     have hb : (D.CL B (D.lsOf LeanVM.Guest.B2C.fs ps) s).bclaim = B + D.o201 + 22 * s := by cases s <;> rfl
     rw [hb] at H

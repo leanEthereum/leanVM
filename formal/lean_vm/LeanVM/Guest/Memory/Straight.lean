@@ -9,8 +9,8 @@
 module
 
 public import LeanVM.Guest.Memory.Regions
-public import LeanVM.Guest.Value.Bits
-import LeanVM.Guest.StmtsAppend
+import LeanVM.Guest.Value.Bits
+public import LeanVM.Guest.StmtsAppend
 
 /-!
 # Straight-line bodies
@@ -62,6 +62,11 @@ theorem walk_straight (σ : Val) (vs : List V) : ∀ pre : List Stmt, pre.all St
     simp only [List.all_cons, Bool.and_eq_true] at h
     rw [List.cons_append, walk, walk_straight σ vs pre h.2, walk1_straight σ s h.1, Out.seq,
       Out.pre, List.flatMap_cons]
+
+/-- An atom of a block is an event of it. -/
+theorem atom_mem_slEvs {σ : Val} {ss : List Stmt} {a : Atom} (h : Stmt.atom a ∈ ss) :
+    Ev.atom a ∈ ss.flatMap (slEvs σ) :=
+  List.mem_flatMap.mpr ⟨_, h, by rw [slEvs]; exact List.mem_singleton_self _⟩
 
 /-- A `HeapBuf` hint: its pointer, and its size or the value whose exponent it is. -/
 def Stmt.allocSz : Stmt → Option (V × (ℕ ⊕ V))
@@ -164,7 +169,11 @@ theorem allocDsts_atoms {as : List Atom} (h : as.all (fun a => !atomAllocB a) = 
     simp only [allocDsts, List.map_cons, List.filterMap_cons] at ih ⊢
     rw [ih h.2]
     cases a with
-    | hint hh => cases hh <;> simp_all [Ev.allocDst?, atomAllocB]
+    | hint hh =>
+      cases hh with
+      | alloc => simp [atomAllocB] at h
+      | allocDyn => simp [atomAllocB] at h
+      | _ => rfl
     | _ => rfl
 
 theorem allocs_atoms (σ : Val) {as : List Atom} (h : as.all (fun a => !atomAllocB a) = true) :
@@ -176,7 +185,11 @@ theorem allocs_atoms (σ : Val) {as : List Atom} (h : as.all (fun a => !atomAllo
     simp only [allocs, List.map_cons, List.filterMap_cons] at ih ⊢
     rw [ih h.2]
     cases a with
-    | hint hh => cases hh <;> simp_all [Ev.alloc?, atomAllocB]
+    | hint hh =>
+      cases hh with
+      | alloc => simp [atomAllocB] at h
+      | allocDyn => simp [atomAllocB] at h
+      | _ => rfl
     | _ => rfl
 
 theorem addrs_atoms (as : List Atom) : addrs (as.map Ev.atom) = as.filterMap atomAddr? := by

@@ -312,7 +312,10 @@ class Walk:
         elif op == 'deref':
             p, o, c, mode = a
             self.reqW(A, p, i)
-            if i in self.S and c not in A.w:
+            ps = env0.get(p)
+            # (`ownW`: through a cell holding `fp·g^e`, the frame's own cell `e + o` written)
+            own = ps is not None and ps[0] == 'fpg' and ps[1] + o < 2 ** 30 and ps[1] + o in A.w
+            if i in self.S and c not in A.w and not own:
                 self.fail('store', i, a)
             self.addNz(A, p)
             if mode in ('.pc', '.fp'):
@@ -324,11 +327,12 @@ class Walk:
             elif i in self.O:
                 self.addW(A, c); self.addHq(A, p, o); self.loads[i] += 1
             if mode == '.cell' and c == p and o < HQ_SHIFT and p * HQ_SHIFT + o < 2 ** 28 - 1: A.hs.add((p, o))
-            ps = env0.get(p)
             if mode == '.cell' and ps is not None and ps[0] == 'fpg' and ps[1] + o < 2 ** 30:
-                # through a next frame's pointer `fp·g^e`: own cell `e + o` holds `[c]`, written once `c` is (`nextF`)
+                # through a cell holding `fp·g^e`: own cell `e + o` holds `[c]`, written once `c` is, and `c` once it
+                # is (`nextF`)
                 if okKey(ps[1] + o): A.cp[ps[1] + o] = c
                 if c in A.w: self.addW(A, ps[1] + o)
+                elif own: self.addW(A, c)
         elif op == 'keccak':
             m0, m1, m2, m3, tail, b8, cap, out = a[:8]
             for o in keccakIns(m0, m1, m2, m3, tail, b8, cap): self.reqW(A, o, i)

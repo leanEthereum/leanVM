@@ -8,9 +8,11 @@
 module
 
 import LeanVM.Protocol.EndToEnd.Complete.BusTables
-public import LeanVM.Protocol.EndToEnd.Complete.Flushes
 public import LeanVM.Protocol.EndToEnd.Complete.BusSide
+public import LeanVM.Protocol.Verifier.BusEv
+import LeanVM.Protocol.Compile.Prog
 import LeanVM.ToMathlib.List
+import LeanVM.Protocol.EndToEnd.Complete.FlushesCount
 
 /-!
 # The verifier's bus blocks
@@ -27,16 +29,15 @@ namespace LeanVM.Protocol.EndToEnd.Complete
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 open LeanVM.Protocol.LeanIsa LeanVM.Protocol.EndToEnd LeanVM.Protocol.EndToEnd.Front
-open LeanVM.Protocol.Whir.Complete Finset
+open Finset
 
 @[expose] public section
 
-/-- The tail of `verify_bus_balance` after the reads: the claims, the bytecode's point, the GKR
-point, the forms and the totals (`bus.rs`), from the slot weights, `β`, the GKR's point and
-tree values, the memory limbs and finalize counts read, and the bytecode's share and point. -/
+/-- The tail of `verify_bus_balance` after the reads (`bus.rs`): the bus result from what the
+phase sampled and read. -/
 def busOut (layout : Verifier.Layout) (weights : List E) (beta : E)
     (point treeValues memory : List E) (memoryFinal bytecodeFinal share : E)
-    (bytecodePoint : List E) : BusResult :=
+    (bytecodePoint : List E) (value : E) : BusResult :=
   let frameworkLogRows := [0, layout.logMemory, layout.logBytecode]
   let pushLayout := busLayout frameworkLogRows layout.push
   let pullLayout := busLayout frameworkLogRows layout.pull
@@ -55,11 +56,31 @@ def busOut (layout : Verifier.Layout) (weights : List E) (beta : E)
   let r2 := accumulateSide r1.1 1 layout.pull pullLayout
     (fp pcFinal memoryFinal bytecodeFinal) weights beta point (treeValues.getD 1 0)
   let r3 := accumulateSide r2.1 2 layout.count countLayout [] [1] 0 point (treeValues.getD 2 0)
-  ⟨claims, bytecodePoint, point, r3.1, [r1.2, r2.2, r3.2]⟩
+  ⟨claims, bytecodePoint, value, point, r3.1, [r1.2, r2.2, r3.2]⟩
 
 /-- `verify_bus_balance` reads, then computes `busOut`. -/
 theorem verifyBusBalance_eq (layout : Verifier.Layout) :
-    verifyBusBalance computedBytecodeValue layout = (do
+    verifyBusBalance layout = (do
+      VerifierProgram.require
+        ((busLayout [0, layout.logMemory, layout.logBytecode] layout.push).depth < 64)
+      VerifierProgram.grindProofOfWork
+        (busGrindingBits (busLayout [0, layout.logMemory, layout.logBytecode] layout.push).depth)
+      let weights ← VerifierProgram.sampleChallenges (2 ^ busBits)
+      let beta ← VerifierProgram.sampleChallenge
+      let g ← verifyGkrGrandProducts
+        (busLayout [0, layout.logMemory, layout.logBytecode] layout.push).depth
+      VerifierProgram.require (g.1 ≠ 0)
+      let memory ← VerifierProgram.readScalars 2
+      let memoryFinal ← VerifierProgram.readScalar
+      let bytecodeFinal ← VerifierProgram.readScalar
+      let (share, bytecodePoint, value) ← bytecodeShare weights (g.2.1.take layout.logBytecode)
+      return busOut layout weights beta g.2.1 g.2.2 memory memoryFinal bytecodeFinal share
+        bytecodePoint value) := by
+  rfl
+
+/-- `verify_bus_balance` reads, checks the bytecode's value, then computes `busOut`. -/
+theorem verifyBusBalanceEv_eq (layout : Verifier.Layout) :
+    verifyBusBalanceEv computedBytecodeValue layout = (do
       VerifierProgram.require
         ((busLayout [0, layout.logMemory, layout.logBytecode] layout.push).depth < 64)
       VerifierProgram.grindProofOfWork
@@ -75,7 +96,9 @@ theorem verifyBusBalance_eq (layout : Verifier.Layout) :
       let (share, bytecodePoint, value) ← bytecodeShare weights (g.2.1.take layout.logBytecode)
       computedBytecodeValue layout.bytecode bytecodePoint value
       return busOut layout weights beta g.2.1 g.2.2 memory memoryFinal bytecodeFinal share
-        bytecodePoint) := by
+        bytecodePoint value) := by
+  simp only [verifyBusBalanceEv, verifyBusBalance_eq, VerifierProgram.bind_eq, VerifierProgram.pure_eq,
+    VerifierProgram.bind_assoc, VerifierProgram.ret_bind]
   rfl
 
 /-! ## The blocks and the depth -/

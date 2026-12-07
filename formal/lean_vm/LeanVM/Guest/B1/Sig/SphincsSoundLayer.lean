@@ -8,9 +8,12 @@
 
 module
 
-public import LeanVM.Guest.B1.Sig.SphincsSoundFors
 import LeanVM.Guest.StmtsAppend
 public import LeanVM.Guest.Data.NameStrings
+public import LeanVM.Guest.B1.Sig.SphincsForsT
+public import LeanVM.Guest.B1.Sig.Bytes
+public import LeanVM.Guest.B1.Sig.KeccakMsg
+import LeanVM.Guest.B1.Sig.SphincsSoundPath
 
 /-!
 # A layer, sound

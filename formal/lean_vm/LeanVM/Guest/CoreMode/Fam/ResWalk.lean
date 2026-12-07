@@ -18,8 +18,8 @@ public import LeanVM.Guest.Memory.Family
 
 A search over the events at the set bits of a number is one over the spine (`mem_pickB`, with each search's `_mono`);
 a check of the payloads under a callee's index in a table its list's `tabOk` pins is the check of the list's entries of
-that callee (`tab_all`, `tabOk.all`, `tabOk.mem`). The walkers are monotone in their predicates (`sitesB_imp`,
-`blockAll_imp`, `RangeOk.imp`, `allB_ctx`, with every context `allB` passes extending its first), and one walk of a
+that callee (`tab_all`, `tabOk.all`, `tabOk.mem`). The walkers are monotone in their predicates
+(`blockAll_imp`, `RangeOk.imp`, `allB_ctx`, with every context `allB` passes extending its first), and one walk of a
 body (`allB`) gives the call sites' check (`allB_sites`) and the atoms' (`allB_block`).
 -/
 
@@ -141,6 +141,21 @@ theorem mem_at_ofList {α : Type} {k : ℕ} {a : α} : ∀ {l : List (ℕ × α)
       rw [natSeq_eq] at ih
       split_ifs <;> simp [ih]
 
+theorem NTab.insK_eq {α : Type} (k : ℕ) (a : α) : ∀ t : NTab α, NTab.insK k a t = NTab.ins k a t
+  | .leaf => rfl
+  | .node k' v l r => by
+    show @Bool.rec (fun _ ↦ NTab α)
+      (@Bool.rec (fun _ ↦ NTab α) (.node k' v l (NTab.insK k a r)) (.node k' v (NTab.insK k a l) r) (Nat.blt k k'))
+      (.node k' (a :: v) l r) (Nat.beq k k') = _
+    rw [NTab.insK_eq k a l, NTab.insK_eq k a r, NTab.ins.eq_2]
+    cases Nat.beq k k' <;> cases Nat.blt k k' <;> rfl
+
+theorem NTab.ofNamedK_eq {α β : Type} (φ : β → α) : ∀ L : List (FnId × β), NTab.ofNamedK φ L = NTab.ofNamed φ L
+  | [] => rfl
+  | c :: L => by
+    show NTab.insK c.1 (φ c.2) (NTab.ofNamedK φ L) = NTab.ins c.1 (φ c.2) (NTab.ofNamed φ L)
+    rw [NTab.ofNamedK_eq φ L, NTab.insK_eq]
+
 /-- **A keyed list's own table holds each entry.** -/
 theorem ofNamed_all {α β : Type} [BEq α] [LawfulBEq α] (φ : β → α) (L : List (FnId × β)) :
     tabIn L (NTab.ofNamed φ L) φ = true := by
@@ -148,7 +163,6 @@ theorem ofNamed_all {α β : Type} [BEq α] [LawfulBEq α] (φ : β → α) (L :
   intro c hc
   rw [List.contains_iff_mem]
   exact mem_at_ofList (List.mem_map.mpr ⟨c, hc, rfl⟩)
-
 
 /-- `List.any` over a sublist, by a weaker predicate. -/
 theorem any_imp {α : Type} {l l' : List α} {p p' : α → Bool} (hl : ∀ x ∈ l, x ∈ l')
@@ -201,39 +215,6 @@ section
 
 variable {p q : FnId → List V → List V → Bool}
 
-mutual
-theorem sitesS_imp (h : ∀ f a r, q f a r = true → p f a r = true) :
-    ∀ (s : Stmt), sitesS q s = true → sitesS p s = true
-  | .atom _, _ => rfl
-  | .ite _ z n, hs => by
-    replace hs : (sitesB q z && sitesB q n) = true := hs
-    show (sitesB p z && sitesB p n) = true
-    simp only [Bool.and_eq_true] at hs ⊢
-    exact ⟨sitesB_imp h z hs.1, sitesB_imp h n hs.2⟩
-  | .match_ _ arms, hs => sitesA_imp h arms hs
-  | .call f a r, hs => h f a r hs
-  | .callIf _ f a, hs => h f a [] hs
-  | .dispatch _ fs a r, hs => all_imp (fun f ↦ h f a r) hs
-  | .ret _, _ => rfl
-
-theorem sitesB_imp (h : ∀ f a r, q f a r = true → p f a r = true) :
-    ∀ (ss : List Stmt), sitesB q ss = true → sitesB p ss = true
-  | [], _ => rfl
-  | s :: ss, hs => by
-    replace hs : (sitesS q s && sitesB q ss) = true := hs
-    show (sitesS p s && sitesB p ss) = true
-    simp only [Bool.and_eq_true] at hs ⊢
-    exact ⟨sitesS_imp h s hs.1, sitesB_imp h ss hs.2⟩
-
-theorem sitesA_imp (h : ∀ f a r, q f a r = true → p f a r = true) :
-    ∀ (as : List (List Stmt)), sitesA q as = true → sitesA p as = true
-  | [], _ => rfl
-  | b :: as, hs => by
-    replace hs : (sitesB q b && sitesA q as) = true := hs
-    show (sitesB p b && sitesA p as) = true
-    simp only [Bool.and_eq_true] at hs ⊢
-    exact ⟨sitesB_imp h b hs.1, sitesA_imp h as hs.2⟩
-end
 
 end
 
@@ -334,7 +315,6 @@ theorem allA_ctx (h : ∀ c s, (∀ e ∈ ctx0, e ∈ c) → q c s = true → p 
 end
 
 end
-
 
 end
 

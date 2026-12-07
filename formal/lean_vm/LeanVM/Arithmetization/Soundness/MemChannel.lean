@@ -7,8 +7,10 @@
 
 module
 
-public import LeanVM.Arithmetization.Soundness.BytecodeChannel
-public import LeanVM.Arithmetization.Soundness.Lookup
+import LeanVM.Arithmetization.Soundness.BytecodeChannel
+import LeanVM.Arithmetization.Soundness.Lookup
+public import LeanVM.Arithmetization.Soundness.Bus
+import LeanVM.Parameters.Field
 
 @[expose] public section
 

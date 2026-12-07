@@ -1,4 +1,6 @@
 import LeanVM.Prover.Fast.Copy
+import LeanVM.Prover.Fast.Arith
+import LeanVM.Prover.Fast.Sponge
 import Statement.Verifier.Lib
 import Statement.LeanVmVerifier
 import LeanVM.Facts.Verifier

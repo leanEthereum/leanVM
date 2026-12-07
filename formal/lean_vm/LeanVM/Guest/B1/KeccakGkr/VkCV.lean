@@ -6,10 +6,20 @@
 
 module
 
-public import LeanVM.Guest.B1.KeccakGkr.VkCU
+import LeanVM.Guest.B1.KeccakGkr.VkCU
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«verify_keccak»
+import LeanVM.Guest.Data.ValNames.verify_keccak
 public import LeanVM.Guest.Data.NameStrings
+public import LeanVM.Guest.B1.KeccakGkr.VkCL
+import LeanVM.Guest.B1.KeccakGkr.VkCT
+import LeanVM.Guest.B1.KeccakGkr.VkCS
+import LeanVM.Guest.B1.KeccakGkr.VkCR
+import LeanVM.Guest.B1.KeccakGkr.VkCM
+import LeanVM.Guest.B1.KeccakGkr.FlatGI
+import LeanVM.Guest.B1.KeccakGkr.VkBody
+import LeanVM.Protocol.Verifier.EqKernel
+import Mathlib.Data.List.GetD
+import Mathlib.Logic.Equiv.PartialEquiv
 
 /-!
 # `verify_keccak`, complete and placed
@@ -66,7 +76,6 @@ end VkData
 variable {fs : FnId → ℕ} {cert : FnId → V → ℕ}
 
 open VkData in
-set_option maxRecDepth 20000 in
 /-- **What `completeAt_flatGB` asks of `verify_keccak`'s body**, on an honest run's data. -/
 theorem vk_obl {D : VkData} (h : D.Ok) (curE chiE olE zvE slE tbE stE fp : ℕ) (fps : List ℕ) (outs : List (List E × Main.Layout))
     (hlen : fps.length = (D.kids fs (fp + fs fn_idx% «verify_keccak») curE chiE olE zvE slE tbE stE).length)

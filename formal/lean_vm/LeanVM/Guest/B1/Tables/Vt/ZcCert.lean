@@ -7,10 +7,11 @@
 
 module
 
-public import LeanVM.Guest.B1.Tables.Vt.Fresh
-public import LeanVM.Guest.B1.Tables.Vt.Sort
+import LeanVM.Guest.B1.Tables.Vt.Sort
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«verify_tables»
+import LeanVM.Guest.Data.ValNames.verify_tables
+public import LeanVM.Guest.B1.Tables.Vt.Base
+import LeanVM.Guest.Value.FieldBits
 
 /-!
 # The table sumcheck's rounds

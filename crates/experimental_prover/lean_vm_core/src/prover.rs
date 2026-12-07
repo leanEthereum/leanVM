@@ -22,12 +22,16 @@ impl isa::Prover for ExperimentalProver {
         parallel::set_num_threads(n)
     }
 
+    fn set_low_memory(on: bool) {
+        pcs::whir::set_low_memory(on)
+    }
+
     fn prove(
         program: &isa::Program,
         witness: &[(String, Vec<Vec<E>>)],
         public_input: [E; 2],
         log_inv_rate: usize,
-    ) -> Result<(verifier::Proof, isa::Stats), String> {
+    ) -> Result<(Vec<u8>, isa::Stats), String> {
         let witness: Vec<(String, Vec<Vec<F128>>)> = witness
             .iter()
             .map(|(name, entries)| {

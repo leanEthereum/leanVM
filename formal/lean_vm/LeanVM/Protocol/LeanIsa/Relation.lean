@@ -50,8 +50,7 @@ theorem opcode_constraints_withinWidth : ∀ j : Fin 6,
 
 /-- Every read count of an opcode table is a column. -/
 theorem opcode_countsAreVariables : ∀ j : Fin 6,
-    CountsAreVariables (opcodeComponent j) counted := by
-  decide +kernel
+    CountsAreVariables (opcodeComponent j) counted := fun j ↦ (opcodeOk j).2.2.2.2.2.2.2
 
 /-- Coordinate `1` of a counted interaction, evaluated on any row, is the row's cell at its count
 column, `0` when missing. -/

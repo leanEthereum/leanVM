@@ -7,8 +7,10 @@
 
 module
 
-public import LeanVM.Guest.CoreMode.Fn.verify_tables.ResVt
 public import LeanVM.Guest.Data.NameStrings
+public import LeanVM.Guest.B2C.Defs
+import LeanVM.Guest.CoreMode.Fam.FamDefs
+import LeanVM.Guest.CoreMode.Fam.RefDefs
 
 /-!
 # `verify_tables`' index
@@ -18,13 +20,12 @@ public import LeanVM.Guest.Data.NameStrings
 
 namespace LeanVM.Guest.EndExec
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Mode LeanVM.Guest.Core LeanVM.Guest.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory
 open LeanVM.Guest.B1
 open LeanVM.Guest.B2C (idxOf fsN cellJ)
 open LeanVM.Guest.Bridge (FnAl)
 open LeanVM.Guest.Res (topAtoms)
 open LeanVM.Protocol.Verifier (gen)
-open LeanVM.Prover.Exec
 
 public section
 

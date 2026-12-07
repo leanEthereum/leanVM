@@ -4,8 +4,10 @@ public import LeanVM.Guest.DecodeR.Sphincs
 public import LeanVM.Guest.DecodeR.Da
 public import LeanVM.Guest.Fast.Search
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«main»
-import LeanVM.Guest.Data.ValNames.«aggregate_claims»
+import LeanVM.Guest.Data.ValNames.main
+import LeanVM.Guest.Data.ValNames.aggregate_claims
+public import LeanVM.Guest.DecodeR.Xmss
+import LeanVM.Guest.Fast.DiscreteLog
 
 /-!
 # `main`'s readers, off the sites
@@ -299,8 +301,8 @@ end Kids
 
 /-- `main_loop2`'s arguments after its counter (`l2Args`). -/
 def l2ArgsR (T : CellTabs) (d : Dict) (L : MemoryImage κ) : List E :=
-  mwList T d L ([val% «main» "meta[2]", val% «main» "lx_slots_g", val% «main» "cover",
-    val% «main» "lx_table"] ++ (List.range 51).map fun j ↦ (val% «main» "lx_tags[0]") + j)
+  mwList T d L [val% «main» "meta[2]", val% «main» "lx_slots_g", val% «main» "cover",
+    val% «main» "lx_table"]
 
 /-- The raw leanXMSS signatures of the marks `j, j + 1, …`, `n` of them, `x = g^j`: each the
 claim of the slot holding its mark (`tx`), with the signature of `main_loop2`'s iteration. -/
@@ -310,7 +312,7 @@ def rawXmssR (T : CellTabs) (d : Dict) (L : MemoryImage κ)
   | 0, _, _ => []
   | n + 1, x, j =>
     (xmssAtR d L (lx * addressOfIndex (4 * slotIn tx.1 tx.2 j)),
-      xmssSigR T d L (frR d (fn_idx% main_loop2) (x :: la) [])) ::
+      (xmssSigR T d L (frR d (fn_idx% main_loop2) (x :: la) [])).toSignature) ::
       rawXmssR T d L tx la lx n (x * gen) (j + 1)
 
 /-- The raw leanSPHINCS signatures of the marks `m + j, …`, `n` of them: each the claim of the
@@ -324,7 +326,8 @@ def rawSphincsR (T : CellTabs) (d : Dict) (L : MemoryImage κ)
     let s := slotIn ts.1 ts.2 (m + j)
     let p := addressOfIndex (4 * s)
     (sphincsAtR d L (ls.limb 0 * p),
-      sphincsSigR T d L (frR d (fn_idx% verify_sig_lean_sphincs) [ls * ofK p, bb] [])) ::
+      Sphincs.SignatureFields.toSignature
+        (sphincsSigR T d L (frR d (fn_idx% verify_sig_lean_sphincs) [ls * ofK p, bb] []))) ::
       rawSphincsR T d L ts ls bb m n (j + 1)
 
 /-- The direct DA check's claim and matrix, if `n_direct_da = g` (`decWit`'s). -/

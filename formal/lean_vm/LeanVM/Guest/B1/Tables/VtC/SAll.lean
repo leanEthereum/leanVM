@@ -8,7 +8,8 @@ module
 
 public import LeanVM.Guest.B1.Tables.VtC.SP2
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«verify_tables»
+import LeanVM.Guest.Data.ValNames.verify_tables
+import Mathlib.Data.List.GetD
 
 /-!
 # Statements `0 ..< block_index_mle`

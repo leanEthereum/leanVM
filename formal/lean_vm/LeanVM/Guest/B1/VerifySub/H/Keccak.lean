@@ -10,6 +10,12 @@ module
 
 public import LeanVM.Guest.B1.VerifySub.H.TermCtx
 public import LeanVM.Guest.B1.KeccakGkr.VkCI
+public import LeanVM.Guest.B1.VerifySub.H.Claims
+public import LeanVM.Guest.B1.VerifySub.H.Kids
+import LeanVM.Guest.B1.VerifySub.H.Vt
+import LeanVM.Guest.B1.VerifySub.H.Runs
+import LeanVM.Guest.B1.VerifySub.RunId
+import LeanVM.Guest.B1.VerifySub.Lanes
 
 /-!
 # The Keccak reduction
@@ -40,11 +46,6 @@ theorem claimColumns_mid : ∀ x ∈ (Tables.claimColumns.drop 105).take 25, x �
 theorem claimColumns_post : ∀ x ∈ (Tables.claimColumns.drop 105).drop 25,
     x ∉ keccakOutputColumns := by
   decide +kernel
-
-theorem claimColumns_lanes : (Tables.claimColumns.drop 105).take 25 = keccakOutputColumns := by
-  decide +kernel
-
-theorem claimColumns_length : Tables.claimColumns.length = 159 := by decide +kernel
 
 /-- **The output lanes are claims `105 .. 129`.** -/
 theorem lanes_slice {l : List ColumnClaim} (h : l.map (·.column) = Tables.claimColumns) :
@@ -179,7 +180,7 @@ theorem keccak_run (hbl : bytecode.length = 2 ^ 23) :
   have hshape : ∃ op word, outputs = [⟨qkeccak, op, word⟩] := by
     obtain ⟨sp, hsp⟩ := c5
     obtain ⟨sp', -, e⟩ := r2 sp hsp [] [] []
-    have hr := VerifierProgram.returns_of_run keccak256 keccakF1600 e
+    have hr := returns_of_runId e
     rw [verifyKeccak_eq] at hr
     obtain ⟨_, -, hr⟩ := VerifierProgram.returns_bind hr
     obtain ⟨_, -, hr⟩ := VerifierProgram.returns_bind hr

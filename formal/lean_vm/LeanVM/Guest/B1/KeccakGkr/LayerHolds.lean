@@ -6,12 +6,14 @@
 
 module
 
-public import LeanVM.Guest.B1.KeccakGkr.LayerProof
-public import LeanVM.Guest.B1.KeccakGkr.LayerWeight0
-public import LeanVM.Guest.B1.KeccakGkr.LayerBody264
-public import LeanVM.Guest.B1.KeccakGkr.LayerBody265
-public import LeanVM.Guest.B1.Bits.Meaning
+import LeanVM.Guest.B1.KeccakGkr.LayerProof
+import LeanVM.Guest.B1.KeccakGkr.LayerWeight0
+import LeanVM.Guest.B1.KeccakGkr.LayerBody264
+import LeanVM.Guest.B1.KeccakGkr.LayerBody265
 public import LeanVM.Guest.Data.NameStrings
+public import LeanVM.Guest.B1.Bits.Grind
+public import LeanVM.Guest.B1.KeccakGkr.Interface
+import LeanVM.Guest.B1.Common.Find
 
 namespace LeanVM.Guest.B1.VerifySub
 

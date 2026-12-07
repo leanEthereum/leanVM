@@ -7,6 +7,8 @@
 module
 
 public import LeanVM.Guest.Memory.Eval
+import LeanVM.Parameters.Generator
+import LeanVM.Parameters.Field
 
 /-!
 # The pops
@@ -15,7 +17,7 @@ A hint atom constrains nothing, so the entries a run pops are what the valuation
 
 The order is the path's (`walk`), so a block pops its atoms' entries in event order (`evPops`), and a call pops its callee's where its event sits: `splice` interleaves a node's entries with its callees', one per call event (a phantom pops nothing), and `Tree.pops` is that, recursively.
 
-`SameStreams` compares pops with pushes stream by stream, as the streams are grouped by name. `FallPops rd σ ss ps`, the block-level form for templates (`ss` falls through, calls nothing and pops `ps`), composes by `append`, across a `match` or branch taken, and into a node's pops.
+`SameStreams` compares pops with pushes stream by stream, as the streams are grouped by name. `FallPops rd σ ss ps`, the block-level form for templates (`ss` falls through, calls nothing and pops `ps`), composes by `append`, across a `match` arm taken, and into a node's pops.
 -/
 
 namespace LeanVM.Guest.Core
@@ -210,14 +212,6 @@ theorem FallPops.match_ {x : V} {arms : List (List Stmt)} {k : Nat} (hk : k < ar
   refine ⟨es, ?_, hc, hp⟩
   rw [walk, walk, walk1, key arms 0 k hk (by simpa using hx) (by omega), hw]
   simp [Out.seq, Out.pre]
-
-/-- A branch pops its taken side's entries. -/
-theorem FallPops.ite {c : V} {z n : List Stmt} {p : List Pop}
-    (h : FallPops rd σ (if σ c = 0 then z else n) p) : FallPops rd σ [.ite c z n] p := by
-  obtain ⟨es, hw, hc, hp⟩ := h
-  refine ⟨.inK c :: es, ?_, hc, hp⟩
-  rw [walk, walk, walk1]
-  split_ifs at hw ⊢ <;> simp [hw, Out.seq, Out.pre]
 
 end Block
 

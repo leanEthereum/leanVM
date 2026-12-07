@@ -9,10 +9,9 @@ module
 
 public meta import LeanVM.Guest.CoreRef
 public import LeanVM.Guest.Data.NameStrings
-public import LeanVM.Guest.Renumber
 public import LeanVM.Guest.CoreMode.Fam.ParamRef
 public import LeanVM.Guest.B1.Tables.InterfaceP
-import LeanVM.Guest.Data.Source
+public import LeanVM.Guest.Data.Source
 
 namespace LeanVM.Guest.Res
 

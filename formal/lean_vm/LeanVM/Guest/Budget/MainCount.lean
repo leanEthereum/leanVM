@@ -8,14 +8,15 @@
 module
 
 public import LeanVM.Guest.CoreRef
-public import LeanVM.Guest.Budget.Main
+import LeanVM.Guest.Budget.Main
 public import LeanVM.Guest.Budget.Static
 public import LeanVM.Guest.B1.Main.MainHonestB
 public import LeanVM.Guest.B1.Main.MainGoalsClT
 public import LeanVM.Guest.B1.Da.DvShape
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«main»
+import LeanVM.Guest.Data.ValNames.main
 public import LeanVM.Guest.Data.NameStrings
+import LeanVM.Guest.Value.Bits
 
 /-!
 # `main`'s instruction counts

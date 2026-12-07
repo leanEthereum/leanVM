@@ -11,12 +11,12 @@ public import LeanVM.Guest.B1.Gkr.LayerTail
 public import LeanVM.Guest.Data.NameStrings
 public import LeanVM.Guest.CoreData
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«gkr_layer__L»
-import LeanVM.Guest.Data.ValNames.«gkr_layer__L_loop0»
-import LeanVM.Guest.Data.ValNames.«gkr_layer__L0_L0»
-public import LeanVM.Guest.B1.Tables.Basic
+import LeanVM.Guest.Data.ValNames.gkr_layer__L
+import LeanVM.Guest.Data.ValNames.gkr_layer__L_loop0
+import LeanVM.Guest.Data.ValNames.gkr_layer__L0_L0
 import LeanVM.Guest.B1.Common.Find
 import LeanVM.Guest.StmtsAppend
+public import LeanVM.Guest.B1.Gkr.Round
 
 /-!
 # A radix-four layer's templates
@@ -245,7 +245,7 @@ def glCheck : List Stmt :=
 `pt[41]`. -/
 def glY : List Stmt :=
   [.atom (.keccak (chRate (val% «gkr_layer__L0_L0» "x@9") 2 ++ lyCap (val% «gkr_layer__L0_L0» "nxt[0]@5")) (lyOuts (val% «gkr_layer__L0_L0» "nxt[0]@6")) false false),
-    .atom (.keccak ([.n (val% «gkr_layer__L0_L0» "s4.i1:fs_grind_squeeze.s0.t.s0.i0:fs_perm.s1.t.s0#0[1]"), .n (val% «gkr_layer__L0_L0» "s4.i1:fs_grind_squeeze.s0.t.s0.i0:fs_perm.s1.t.s0#0[1]"), .n (val% «gkr_layer__L0_L0» "s4.i1:fs_grind_squeeze.s0.t.s0.i0:fs_perm.s1.t.s0#0[1]"), .n (val% «gkr_layer__L0_L0» "s4.i1:fs_grind_squeeze.s0.t.s0.i0:fs_perm.s1.t.s0#0[1]"), .n (val% «gkr_layer__L0_L0» "s4.i1:fs_grind_squeeze.s0.t.s0.i0:fs_perm.s1.t.s0#0[1]"), .n (val% «gkr_layer__L0_L0» "s4.i1:fs_grind_squeeze.s0.t.s0.i0:fs_perm.s1.t.s0#0[2]"), .n (val% «gkr_layer__L0_L0» "s4.i1:fs_grind_squeeze.s0.t.s0.i0:fs_perm.s1.t.s0#0[3]"), .n (val% «gkr_layer__L0_L0» "s4.i1:fs_grind_squeeze.s0.t.s0.i0:fs_perm.s1.t.s0#0[4]")] ++ lyCap (val% «gkr_layer__L0_L0» "nxt[0]@6"))
+    .atom (.keccak ([V.n (val% «gkr_layer__L0_L0» "s4.i1:fs_grind_squeeze.s0.t.s0.i0:fs_perm.s1.t.s0#0[1]"), .n (val% «gkr_layer__L0_L0» "s4.i1:fs_grind_squeeze.s0.t.s0.i0:fs_perm.s1.t.s0#0[1]"), .n (val% «gkr_layer__L0_L0» "s4.i1:fs_grind_squeeze.s0.t.s0.i0:fs_perm.s1.t.s0#0[1]"), .n (val% «gkr_layer__L0_L0» "s4.i1:fs_grind_squeeze.s0.t.s0.i0:fs_perm.s1.t.s0#0[1]"), .n (val% «gkr_layer__L0_L0» "s4.i1:fs_grind_squeeze.s0.t.s0.i0:fs_perm.s1.t.s0#0[1]"), .n (val% «gkr_layer__L0_L0» "s4.i1:fs_grind_squeeze.s0.t.s0.i0:fs_perm.s1.t.s0#0[2]"), .n (val% «gkr_layer__L0_L0» "s4.i1:fs_grind_squeeze.s0.t.s0.i0:fs_perm.s1.t.s0#0[3]"), .n (val% «gkr_layer__L0_L0» "s4.i1:fs_grind_squeeze.s0.t.s0.i0:fs_perm.s1.t.s0#0[4]")] ++ lyCap (val% «gkr_layer__L0_L0» "nxt[0]@6"))
       (lyOuts (val% «gkr_layer__L0_L0» "nxt[0]@7")) false false),
     .atom (.load (.n (val% «gkr_layer__L0_L0» "nxt[0]@6")) (.n (val% «gkr_layer__L0_L0» "point_row")) 40),
     .atom (.load (.n (val% «gkr_layer__L0_L0» "nxt[0]@7")) (.n (val% «gkr_layer__L0_L0» "point_row")) 41)]
@@ -329,21 +329,6 @@ def glLoopName : ℕ → ℕ → FnId
   | 2, _ => fn_idx% «gkr_layer__L2_L1_loop0»
   | _, _ => fn_idx% «gkr_layer__L3_L1_loop0»
 
-/-- A function of `coreProgram` with these parameters and body. -/
-noncomputable def glIs (f : FnId) (ps : List V) (b : List Stmt) : Bool :=
-  match coreProgram.find? f with
-  | some fn => decide (fn.params = ps) && stmtsEqb fn.body b
-  | none => false
-
-theorem glIs_sound {f : FnId} {ps : List V} {b : List Stmt} (h : glIs f ps b = true) :
-    ∃ fn : Fn, coreProgram.find? f = some fn ∧ fn.params = ps ∧ fn.body = b := by
-  unfold glIs at h
-  split at h
-  · rename_i fn hf
-    simp only [Bool.and_eq_true, decide_eq_true_eq] at h
-    exact ⟨fn, hf, h.1, stmtsEqb_sound h.2⟩
-  · exact absurd h (by simp)
-
 /-- `b` ends with `x`: its last statement compared, not the whole list. -/
 def stmtsEndB (b : List Stmt) (x : Stmt) : Bool := stmtsEqb (b.drop (b.length - 1)) [x]
 
@@ -383,19 +368,19 @@ def glLoopIdx : ℕ → ℕ → ℕ
   | 2, _ => idx% «gkr_layer__L2_L1_loop0»
   | _, _ => idx% «gkr_layer__L3_L1_loop0»
 
-/-- `glIs` at function `j`, read at its position (`coreProgram.find?` scans the ids before it). -/
+/-- `fnIs` at function `j`, read at its position (`coreProgram.find?` scans the ids before it). -/
 noncomputable def glIsAt (j : ℕ) (f : FnId) (ps : List V) (b : List Stmt) : Bool :=
   match coreProgram[j]? with
   | some fn => fn.id == f && decide (fn.params = ps) && stmtsEqb fn.body b
   | none => false
 
-theorem glIs_of_at {j : ℕ} {f : FnId} {ps : List V} {b : List Stmt} (h : glIsAt j f ps b = true) :
-    glIs f ps b = true := by
+theorem fnIs_of_glIsAt {j : ℕ} {f : FnId} {ps : List V} {b : List Stmt} (h : glIsAt j f ps b = true) :
+    fnIs coreProgram f ps b = true := by
   unfold glIsAt at h
   split at h
   · rename_i fn hj
     simp only [Bool.and_eq_true, beq_iff_eq] at h
-    rw [glIs, coreProgram_find?_at hj h.1.1]
+    rw [fnIs, coreProgram_find?_at hj h.1.1]
     simp only [h.1.2, h.2, Bool.and_self]
   · exact absurd h (by simp)
 
@@ -407,13 +392,13 @@ private theorem glIsAt_loops : ∀ p < 4, ∀ o < 2,
     glIsAt (glLoopIdx p o) (glLoopName p o) glLoopParams (glLoopBody (glLoopName p o)) = true := by
   decide +kernel
 
-theorem glIs_layers : ∀ p < 4, ∀ o < 2,
-    glIs (glName p o) glParams (glBody p o (glLoopName p o)) = true :=
-  fun p hp o ho ↦ glIs_of_at (glIsAt_layers p hp o ho)
+theorem gl_fnIs_layers : ∀ p < 4, ∀ o < 2,
+    fnIs coreProgram (glName p o) glParams (glBody p o (glLoopName p o)) = true :=
+  fun p hp o ho ↦ fnIs_of_glIsAt (glIsAt_layers p hp o ho)
 
-theorem glIs_loops : ∀ p < 4, ∀ o < 2,
-    glIs (glLoopName p o) glLoopParams (glLoopBody (glLoopName p o)) = true :=
-  fun p hp o ho ↦ glIs_of_at (glIsAt_loops p hp o ho)
+theorem gl_fnIs_loops : ∀ p < 4, ∀ o < 2,
+    fnIs coreProgram (glLoopName p o) glLoopParams (glLoopBody (glLoopName p o)) = true :=
+  fun p hp o ho ↦ fnIs_of_glIsAt (glIsAt_loops p hp o ho)
 
 end
 end LeanVM.Guest.B1.Tables

@@ -8,12 +8,18 @@
 
 module
 
-public import LeanVM.Guest.CoreMode.Fam.ResF
+import LeanVM.Guest.CoreMode.Fam.ResF
 public import LeanVM.Guest.CoreMode.CoreRes
 public import LeanVM.Guest.EndExecCoreFn
 public import LeanVM.Guest.EndExecCoreSplit
-public import LeanVM.Guest.CoreMode.HeapCSound
-public import LeanVM.Guest.CoreMode.Fam.ResExp
+import LeanVM.Guest.CoreMode.Fam.ResExp
+import LeanVM.Guest.EndExecW
+import LeanVM.Guest.CoreMode.HeapCRun
+import LeanVM.Guest.B1.Sig.Decide
+import Clean.Circuit.Basic
+import Mathlib.RingTheory.SimpleRing.Principal
+import Std.Tactic.BVDecide.Normalize.Prop
+import Std.Tactic.BVDecide.Normalize.BitVec
 
 /-!
 # The residual families, sound
@@ -810,7 +816,7 @@ theorem expQ1_sound (hE : ExpQ r I) (ht : I.t = .node f σ bufs kids) (hf : core
   obtain ⟨c, hc, hcf⟩ := List.exists_of_findSome?_eq_some h
   by_cases hn : (c.1 == fn.id) = true
   · simp only [hn, ↓reduceIte] at hcf
-    have hn' : c.1 = f := by rw [beq_iff_eq] at hn; rw [hn]; exact find_name' hf
+    have hn' : c.1 = f := by rw [beq_iff_eq] at hn; rw [hn]; exact Program.id_of_find? hf
     rcases hp : fn.params[c.2.1]? with _ | p
     · rw [hp] at hcf; simp at hcf
     · have hH := hE f σ bufs kids ht fn hf c hc hn' p hp
@@ -843,7 +849,7 @@ theorem expVal_sound (hV : ExpVQ I) (ht : I.t = .node f σ bufs kids) (hf : core
     subst hcx
     simp only [Bool.and_eq_true, beq_iff_eq, decide_eq_true_eq] at hb
     obtain ⟨hn, rfl⟩ := hb
-    exact hV f σ bufs kids ht c hc (by rw [hn]; exact find_name' hf)
+    exact hV f σ bufs kids ht c hc (by rw [hn]; exact Program.id_of_find? hf)
 
 /-- **A value of an exponent fact** (`expQ0`) is `g^e` below its bound. -/
 theorem expQ0_sound (hV : ExpVQ I) (hE : ExpQ r I) (ht : I.t = .node f σ bufs kids)
@@ -919,7 +925,7 @@ theorem dimLt_sound (hD : DimQ r I) (ht : I.t = .node f σ bufs kids) (hf : core
     ∃ e m, σ (V.n x) = gen ^ e ∧ σ (V.n p) = gen ^ m ∧ e + t < m + u ∧ m + u < 2 ^ 34 := by
   simp only [CoreMode.dimLt, Bool.and_eq_true, decide_eq_true_eq, List.any_eq_true] at h
   obtain ⟨hu, c, hc, hcn, hm⟩ := h
-  have hn' : c.1 = f := by rw [beq_iff_eq] at hcn; rw [hcn]; exact find_name' hf
+  have hn' : c.1 = f := by rw [beq_iff_eq] at hcn; rw [hcn]; exact Program.id_of_find? hf
   split at hm
   · rename_i kb gb hkb hgb
     simp only [Bool.and_eq_true, decide_eq_true_eq, List.any_eq_true] at hm

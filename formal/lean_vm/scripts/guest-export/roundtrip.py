@@ -18,8 +18,9 @@ data, disasm = Path(sys.argv[1]), Path(sys.argv[2])
 
 
 def offset_form(line):
-    """The statement's `.xor (a i) (a j) (a l)`, `.setConstant (a o) (k k0 k1)`, ... in offset syntax:
-    `.xor i j l`, `.set o k0 k1`, ..."""
+    """The statement's `LeanIsaInstruction.xor (a i) (a j) (a l)`, `LeanIsaInstruction.setConstant (a o) (k k0 k1)`,
+    ... in offset syntax: `.xor i j l`, `.set o k0 k1`, ..."""
+    line = re.sub(r"\b(?:LeanIsaInstruction|DerefMode|KeccakOutputCells)\.", ".", line)
     line = re.sub(r"!\[a (\d+), a (\d+), a (\d+), a (\d+)\]", r"\1 \2 \3 \4", line)
     line = re.sub(r"\((?:a|k) ([\d ]+)\)", r"\1", line)
     return line.replace(".mulNative ", ".mul ").replace(".setConstant ", ".set ")
@@ -34,7 +35,7 @@ for path in sorted(bc.glob("Bytecode*.lean")):
     for m in re.finditer(r"def (f\d+c\d+) : List LeanIsaInstruction := \[\n(.*?)\]\n", text, re.S):
         chunks[m.group(1)] = [offset_form(l.strip().rstrip(",")) for l in m.group(2).splitlines() if l.strip()]
 ftext = (data / "LeanVM/Guest/Data/Functions.lean").read_text()
-for m in re.finditer(r'def f(\d+) : CompiledFunction :=\n  ⟨"([A-Za-z0-9_]+)", (\d+), (\d+), \[([^\]]*)\]⟩', ftext):
+for m in re.finditer(r'def f(\d+) : CompiledFunction :=\n  data% CompiledFunction.mk "([A-Za-z0-9_]+)" (\d+) (\d+) \[([^\]]*)\]', ftext):
     fns.append((int(m.group(1)), m.group(2), int(m.group(3)), int(m.group(4)),
                 [c.strip().removeprefix("Offsets.") for c in m.group(5).split(",") if c.strip()]))
 table = ftext
@@ -42,7 +43,7 @@ blocks = re.findall(r"f\d+c\d+", re.search(r"def blocks : List \(List LeanIsaIns
                     (bc / "Bytecode.lean").read_text(), re.S).group(1))
 log_size = int(re.search(r"def logSize : ℕ := (\d+)", table).group(1))
 code_len = int(re.search(r"def codeLen : ℕ := (\d+)", table).group(1))
-order = re.findall(r"f(\d+)", re.search(r"def functions : List CompiledFunction := \[(.*?)\]", table, re.S).group(1))
+order = re.findall(r"f(\d+)", re.search(r"def functions : List CompiledFunction := data% \[(.*?)\]", table, re.S).group(1))
 fns.sort()
 assert [str(i) for i, *_ in fns] == order, "function table order"
 assert blocks == [c for *_, cs in fns for c in cs], "the statement's blocks are not the functions' chunks in order"

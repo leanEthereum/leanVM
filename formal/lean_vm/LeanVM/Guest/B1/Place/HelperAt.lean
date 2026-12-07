@@ -8,7 +8,6 @@
 module
 
 public import LeanVM.Guest.Memory.Uniform
-public import LeanVM.Guest.Memory.Size
 
 /-!
 # The helpers' placed form
@@ -28,7 +27,7 @@ public import LeanVM.Guest.Memory.Size
 
 namespace LeanVM.Guest.B1
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Memory
 open LeanVM.Guest.B1.Main (Layout MemL RegionL)
 
 @[expose] public section
@@ -60,12 +59,6 @@ def CompleteAtE (fs : FnId → ℕ) (cert : FnId → V → ℕ) (k : ℕ) (f : F
       RelAtIn coreProgram fs cert rd (RegionL Lin) (RegionL Lout) fp n f args rets
 
 variable {fs : FnId → ℕ} {cert : FnId → V → ℕ} {k : ℕ} {f : FnId}
-
-theorem CompleteAtE.toB {Lin : Layout} {args : List E} {Out : List E → Layout → Prop} {n B : ℕ}
-    (h : CompleteAtE fs cert k f Lin args Out n) (hn : n ≤ B) :
-    CompleteAtB fs cert k f Lin args Out B := fun fp ↦
-  let ⟨Lown, rets, Lout, ho, hw, hd, hr⟩ := h fp
-  ⟨n, Lown, rets, Lout, ho, hw, hd, hn, hr⟩
 
 theorem CompleteAtO.toD {Lin : Layout} {args : List E} {Out : List E → Layout → Prop}
     (h : CompleteAtO fs cert k f Lin args Out none) : CompleteAtD fs cert k f Lin args Out := fun fp ↦

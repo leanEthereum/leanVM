@@ -33,14 +33,14 @@ pub fn ood_sample(ps: &mut ProverState, stack: &[F64], log_n: usize) -> StackCla
 mod tests {
     use super::*;
     use primitives::field::F128;
-    use primitives::test_rng::Rng;
+    use rand::{Rng, SeedableRng, rngs::StdRng};
 
     /// The value is the zero-padded stack's MLE at the sampled point, written out one eq weight at a time.
     #[test]
     fn value_is_the_padded_stack_evaluation() {
-        let mut rng = Rng::new(0x919);
+        let mut rng = StdRng::seed_from_u64(0x919);
         let (log_n, lane_vars) = (16, 10);
-        let stack: Vec<F64> = (0..13 << lane_vars).map(|_| F64(rng.next_u64())).collect();
+        let stack: Vec<F64> = (0..13 << lane_vars).map(|_| rng.random()).collect();
         let mut ps = ProverState::new([1; 4], [2; 4]);
         let StackClaim::Point {
             offset,

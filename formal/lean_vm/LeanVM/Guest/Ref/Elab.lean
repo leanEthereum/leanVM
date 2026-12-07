@@ -9,6 +9,7 @@ module
 
 public meta import LeanVM.Guest.Ref.Link
 public meta import Lean.Meta.Basic
+public import LeanVM.Guest.Ref.Lang
 
 /-!
 # Maps computed once

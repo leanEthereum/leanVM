@@ -20,7 +20,9 @@ architecture keeps (`Arch.bodyDirective`: x86-64's loop alignment); its local la
 the function (`.LBB<n>_<b>` to `.L<Fn>_<b>`, `.Ltmp<k>` to `.L<Fn>_tmp<k>` when an instruction refers
 to it, otherwise dropped, as is `.Lfunc_begin<n>`), so that a function rustc emits identically for two
 schemes ingests identically. Such a function is written once, under `Common/`, and the ingestion fails
-if two schemes' functions of one name differ.
+if two schemes' functions of one name differ. `Common/Program` holds these shared functions as one
+program, `code := List.flatten [<their code, in the assembly's order>, traps, rodata]`, with the panic
+entries they call and the data they refer to, found as for a scheme.
 
 Each function is split into basic blocks: one starts at each label (unless the block so far holds
 labels only) and after each branch, call or return. A function's module holds its blocks
@@ -699,6 +701,31 @@ def labelIdent (short : Std.HashMap String String) (l : String) : String :=
     let l := if l.startsWith ".L" then (l.drop 2).toString else l
     String.ofList (l.toList.map fun c => if c.isAlphanum then c else '_')
 
+/-- Each panic entry of `traps`, as its label and then the trap: each directive's source and assembly. -/
+def trapItemsOf (arch : Arch I C) (env : Environment) (traps : Array String) :
+    IO (Array (String × String)) := do
+  let trapDir : Kraken.Directive I C := .byteArray ⟨arch.trap⟩
+  let trapSrc ← IO.ofExcept (directiveSrc env trapDir)
+  return traps.flatMap fun t =>
+    #[(s!"@Kraken.Directive.label Instr ConstExpr {t.quote}", s!"{t}:"), (trapSrc, arch.trapAsm)]
+
+/-- Each data label of `rodata`, as its label and then its contents: each directive's source and assembly. -/
+def dataItemsOf (arch : Arch I C) (env : Environment) (rodata : Array (String × Array Datum)) :
+    IO (Array (String × String)) := do
+  let mut dataItems : Array (String × String) := #[]
+  for (l, items) in rodata do
+    dataItems := dataItems.push (s!"@Kraken.Directive.label Instr ConstExpr {l.quote}", s!"{l}:")
+    for d in items do
+      let item ← match d with
+        | .bytes bs => do
+          let dir : Kraken.Directive I C := .byteArray ⟨bs⟩
+          pure (← IO.ofExcept (directiveSrc env dir), "")
+        | .word n l' => do
+          let dir : Kraken.Directive I C := .word n (arch.labelConst l')
+          pure (← IO.ofExcept (directiveSrc env dir), s!"{arch.wordDirective n} {l'}")
+      dataItems := dataItems.push item
+  return dataItems
+
 /-- All files of the ingested schemes. -/
 def emit (arch : Arch I C) (env : Environment) (schemes : Array (Scheme I C)) : IO (Array File) := do
   -- Functions in several schemes: identical, written once.
@@ -724,12 +751,54 @@ def emit (arch : Arch I C) (env : Environment) (schemes : Array (Scheme I C)) : 
       unless (fnLabels f).any (fun (name, _, _) => name == "entryLabel") do
         throw <| IO.userError s!"{f.sym}: missing entry label"
   let mut commonNs : Std.HashMap String String := {}
+  let mut commonFns : Array (Fn I C) := #[]
   for s in schemes do
     for f in s.fns do
       if common.contains f.sym && !commonNs.contains f.sym then
         let (fs, ns) := fnModules arch "Common" f
         files := files ++ fs
         commonNs := commonNs.insert f.sym ns
+        commonFns := commonFns.push f
+  -- The shared functions as one program: the panic entries they call and the data they refer to,
+  -- directly or through data words, as `ingestScheme` finds a scheme's.
+  let mut allData : Array (String × Array Datum) := #[]
+  for s in schemes do
+    for (l, items) in s.rodata do
+      unless allData.any (·.1 == l) do allData := allData.push (l, items)
+  let mut called : Array String := #[]
+  let mut refs : Array String := #[]
+  for f in commonFns do
+    let localLabels := f.prog.filterMap fun | .label l => some l | _ => none
+    for d in f.prog do
+      for l in referencedLabels d do
+        if localLabels.contains l then continue
+        if isPanic l then
+          unless called.contains l do called := called.push l
+        else if allData.any (·.1 == l) then
+          unless refs.contains l do refs := refs.push l
+  let mut i := 0
+  while i < refs.size do
+    for d in ((allData.find? (·.1 == refs[i]!)).map (·.2)).getD #[] do
+      if let .word _ l' := d then
+        unless refs.contains l' do refs := refs.push l'
+    i := i + 1
+  let commonTraps := panicSuffixes.toArray.filterMap fun p => called.find? (·.endsWith p)
+  let commonData := allData.filter fun (l, _) => refs.contains l
+  let programMod := s!"{arch.ns}.Code.Common.Program"
+  unless commonFns.isEmpty do
+    let cns := s!"{arch.ns}.Common"
+    let pieces := commonFns.toList.map (fun f => s!"{commonNs[f.sym]!}.code") ++ [s!"{cns}.traps", s!"{cns}.rodata"]
+    let doc := "# The functions the signature verifiers share, as one program\n\n" ++
+      "`code`: the shared functions in the assembly's order, `traps` and `rodata`, derived from committed " ++
+      "rustc assembly."
+    files := files.push (modPath programMod,
+      header doc (commonFns.toList.map fun f => s!"{arch.ns}.Code.Common.{f.short}") ++
+      s!"namespace {cns}\n\n@[expose] public section\n\n" ++
+      s!"/-- Each panic entry the core calls: its label, then `{arch.trapAsm}`. -/\ndef traps : List Directive := {listSrc (← trapItemsOf arch env commonTraps)}\n\n" ++
+      rodataSrc (← dataItemsOf arch env commonData) ++
+      s!"/-- The shared functions, a trap for each panic entry they call, and the data they refer to. -/\n" ++
+      s!"def code : Program := List.flatten [{", ".intercalate pieces}]\n\n" ++
+      s!"end\n\nend {cns}\n")
   for s in schemes do
     let S := capitalize s.name
     let ns := s!"{arch.ns}.{S}"
@@ -744,22 +813,8 @@ def emit (arch : Arch I C) (env : Environment) (schemes : Array (Scheme I C)) : 
     let fnMods := fnNs.toList.map fun (_, n) =>
       s!"{arch.ns}.Code.{(n.drop (arch.ns.length + 1)).toString}"
     -- The program.
-    let trapDir : Kraken.Directive I C := .byteArray ⟨arch.trap⟩
-    let trapSrc ← IO.ofExcept (directiveSrc env trapDir)
-    let trapItems := s.traps.flatMap fun t =>
-      #[(s!"@Kraken.Directive.label Instr ConstExpr {t.quote}", s!"{t}:"), (trapSrc, arch.trapAsm)]
-    let mut dataItems : Array (String × String) := #[]
-    for (l, items) in s.rodata do
-      dataItems := dataItems.push (s!"@Kraken.Directive.label Instr ConstExpr {l.quote}", s!"{l}:")
-      for d in items do
-        let item ← match d with
-          | .bytes bs => do
-            let dir : Kraken.Directive I C := .byteArray ⟨bs⟩
-            pure (← IO.ofExcept (directiveSrc env dir), "")
-          | .word n l' => do
-            let dir : Kraken.Directive I C := .word n (arch.labelConst l')
-            pure (← IO.ofExcept (directiveSrc env dir), s!"{arch.wordDirective n} {l'}")
-        dataItems := dataItems.push item
+    let trapItems ← trapItemsOf arch env s.traps
+    let dataItems ← dataItemsOf arch env s.rodata
     let pieces := fnNs.toList.map (fun (_, n) => s!"{n}.code") ++ [s!"{ns}.traps", s!"{ns}.rodata"]
     let doc := s!"# `{entryOf s.name}` as rustc compiles it\n\n" ++
       s!"The program `code`: the core functions, a trap for each panic entry they call (`traps`), " ++
@@ -845,7 +900,7 @@ def emit (arch : Arch I C) (env : Environment) (schemes : Array (Scheme I C)) : 
       files := files.push (modPath s!"{schemeMod}.Labels",
         header doc [schemeMod] ++ s!"namespace {ns}\n\n" ++ sequential ++ labLemmas ++ s!"end {ns}\n")
   -- The root.
-  let mods := schemes.toList.flatMap fun s =>
+  let mods := (if commonFns.isEmpty then [] else [programMod]) ++ schemes.toList.flatMap fun s =>
     [s!"{arch.ns}.Code.{capitalize s.name}.Offsets"] ++
       (if arch.labels then [s!"{arch.ns}.Code.{capitalize s.name}.Labels"] else [])
   let doc := s!"# rustc's code for the signature verifiers, ingested\n\nThe programs, their blocks' indices and their labels' indices, derived during elaboration."

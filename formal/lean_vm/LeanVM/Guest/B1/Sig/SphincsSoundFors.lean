@@ -10,6 +10,8 @@
 module
 
 public import LeanVM.Guest.B1.Sig.SphincsSoundPath
+import LeanVM.ToMathlib.Prod
+import LeanVM.Guest.B1.Sig.WotsSound
 
 /-!
 # FORS, sound

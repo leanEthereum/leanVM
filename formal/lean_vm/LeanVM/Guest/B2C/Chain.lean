@@ -8,10 +8,12 @@
 module
 
 public import LeanVM.Guest.B2C.Frame
-public import LeanVM.Guest.B2C.CplPath
+import LeanVM.Guest.B2C.CplPath
 public import LeanVM.Guest.B2C.CellsHold
-public import LeanVM.Guest.B2C.Table
+import LeanVM.Guest.B2C.Table
 public import LeanVM.Guest.B2C.ChainDefs
+import LeanVM.Parameters.Generator
+import LeanVM.Parameters.Field
 
 /-!
 # The chained `match`es' targets apart

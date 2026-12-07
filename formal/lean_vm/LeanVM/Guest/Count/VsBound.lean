@@ -4,12 +4,11 @@
   **`verify_sub`'s words per child at the deployed instance**, at the child's opening arm:
   `vsFixed + osC (μ - 20)` (`vsBoundAt_eq`), its callees' bounds written out by the kernel
   (`kernel_lit`, through the lookups by index, `Count.Fast`), so that no number here changes
-  with the guest; `open_stacked`'s per arm is `osC` (`Count/VsOs*`).
+  with the guest; `open_stacked`'s per arm is `osC` (`Count/VsOsAll.lean`).
 -/
 
 module
 
-public import LeanVM.Guest.Count.VsOsAll
 public import LeanVM.Guest.Count.VsMax
 public import LeanVM.Guest.Count.VsWordsOs
 public import LeanVM.Guest.KernelLit

@@ -9,12 +9,17 @@
 module
 
 public import LeanVM.Guest.B1.Sig.XmssSegPath
-public import LeanVM.Guest.B1.Sig.XmssSegStepC
-public import LeanVM.Guest.B1.Sig.XmssBound
-public import LeanVM.Guest.B1.Sig.CwComplete
+import LeanVM.Guest.B1.Sig.XmssSegStepC
+import LeanVM.Guest.B1.Sig.XmssBound
+import LeanVM.Guest.B1.Sig.CwComplete
 public import LeanVM.Guest.B1.Sig.XmssSegWinSpec
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«main_loop2»
+import LeanVM.Guest.Data.ValNames.main_loop2
+public import LeanVM.Guest.B1.Sig.WotsComplete
+import LeanVM.Guest.B1.Sig.XmssStep
+import LeanVM.Guest.B1.Sig.CompleteKit
+import LeanVM.Guest.B1.Sig.MerkleComplete
+import LeanVM.Guest.B1.Sig.CodewordComplete
 
 /-!
 # A window of the path, complete
@@ -22,15 +27,14 @@ import LeanVM.Guest.Data.ValNames.«main_loop2»
 * `CompletesO`: completeness changing a range and, besides, the one-cell run at `o` (an arm
   `k ≠ 0` of a window writes its output where arm `0` numbered it); `Completes.appendO`,
   `CompletesO.append`, `CompletesO.toC`, `k64_completeO`;
-* `LxEnv`: the values below `103` a window reads (the padding run, `P`, the shifts `his[v]` of the
+* `LxEnv`: the values below `109` a window reads (the padding run, `P`, the shifts `his[v]` of the
   index `L`, the powers `g^s`);
 * `lxLevelT_complete`, `lxLevelsT_complete`, `lxArmT_complete`: a level, the eight levels and an
   arm of window `w` by the honest arm `lxWin L w`, each level's sibling hinted;
-* `lxWindowT_complete`: the window completes, the siblings the hinted
-  ones; `lxWindowT_complete_fold`: its output is the fold of its eight levels over the index;
+* `lxWindowT_complete`: the window completes, the siblings the hinted ones;
 * `lxWindowT_numBelow`: the window's values lie below its end;
-* `lxWindows_complete`: a layer's two windows complete, their output the layer's path fold
-  `xFold` over the addresses `lxLayerA` and bits `lxLayerBit` of the index.
+* `lxWindowsT_complete`, `lxWindowsC`: windows back to back complete, each window's siblings the
+  hinted ones on any valuation agreeing below their end.
 -/
 
 namespace LeanVM.Guest.B1.Sig
@@ -184,18 +188,18 @@ theorem lvl_completeO {xs ys : List Stmt} {nm : String} {b s c o pad : Nat} {m0 
 
 /-! ## The values a window reads -/
 
-/-- The values below `103` a window of the index `L` reads: the padding run, the shifts
+/-- The values below `109` a window of the index `L` reads: the padding run, the shifts
 `his[v] = L >>> 8v` and the powers `g^s`. -/
 def LxEnv (L : Nat) (σ : Val) : Prop :=
   PadOK σ sLxPad ∧ (∀ v < 4, σ (sHis v) = eOfNat (L >>> (8 * v))) ∧ ∀ s < 13, σ (sPower s) = gen ^ s
 
-theorem LxEnv.congr {L : Nat} {σ σ' : Val} (h : LxEnv L σ) (hσ : ∀ j < 103, σ' (.n j) = σ (.n j)) :
+theorem LxEnv.congr {L : Nat} {σ σ' : Val} (h : LxEnv L σ) (hσ : ∀ j < (val% «main_loop2» "digest[0]"), σ' (.n j) = σ (.n j)) :
     LxEnv L σ' := by
   obtain ⟨h1, h3, h4⟩ := h
-  refine ⟨h1.congr (b := 103) (by simp [sLxPad]) (fun j hj => (hσ j hj).symm), fun v hv => ?_,
+  refine ⟨h1.congr (b := (val% «main_loop2» "digest[0]")) (by simp [sLxPad]) (fun j hj => (hσ j hj).symm), fun v hv => ?_,
     fun s hs => ?_⟩
-  · rw [show sHis v = .n (67 + v) from rfl, hσ _ (by omega)]; exact h3 v hv
-  · rw [show sPower s = .n (75 + s) from rfl, hσ _ (by omega)]; exact h4 s hs
+  · rw [show sHis v = .n ((val% «main_loop2» "his[0]") + v) from rfl, hσ _ (by omega)]; exact h3 v hv
+  · rw [show sPower s = .n ((val% «main_loop2» "powers[0]") + s) from rfl, hσ _ (by omega)]; exact h4 s hs
 
 theorem notInR_of {o j : Nat} (h : j < o ∨ o + 1 ≤ j) : ¬ InR o 1 (.n j) := by
   rintro ⟨i, hi, e⟩; simp only [V.mk.injEq, true_and] at e; omega
@@ -210,14 +214,14 @@ theorem ord_cases {k r : Nat} (x y : V) :
 /-- A level's inputs: `P`, the address at `a`, the node and the sibling at `s` in either order. -/
 theorem lvl_inputs {cur m2 m3 : V} {s a c o : Nat}
     (hcur : NBv c cur) (hcurO : ¬ InR o 1 cur) (hs : s < c) (hsO : s < o ∨ o + 1 ≤ s)
-    (ha : a < c) (haO : a < o ∨ o + 1 ≤ a) (h66 : 66 < c) (ho : 103 ≤ o)
+    (ha : a < c) (haO : a < o ∨ o + 1 ≤ a) (hP : (val% «main_loop2» "pp") < c) (ho : (val% «main_loop2» "digest[0]") ≤ o)
     (h23 : (m2 = cur ∧ m3 = .n s) ∨ (m2 = .n s ∧ m3 = cur)) :
     ∀ v ∈ [sLxPP, .n a, m2, m3], NBv c v ∧ ¬ InR o 1 v := by
   have hcv : NBv c cur ∧ ¬ InR o 1 cur := ⟨hcur, hcurO⟩
   have hsv : NBv c (.n s) ∧ ¬ InR o 1 (.n s) := ⟨⟨s, hs, rfl⟩, notInR_of hsO⟩
   simp only [List.mem_cons, List.not_mem_nil, or_false]
   rintro v (rfl | rfl | rfl | rfl)
-  · exact ⟨⟨66, h66, rfl⟩, notInR_of (by omega)⟩
+  · exact ⟨⟨(val% «main_loop2» "pp"), hP, rfl⟩, notInR_of (by omega)⟩
   · exact ⟨⟨a, ha, rfl⟩, notInR_of haO⟩
   · rcases h23 with ⟨rfl, -⟩ | ⟨rfl, -⟩
     exacts [hcv, hsv]
@@ -237,16 +241,16 @@ theorem lxLevelT_out (w k r : Nat) (cur : V) (outO : Option Nat) (b : Nat) :
   by_cases hw : w + 1 = 4 <;> by_cases hr : r + 1 = 8 <;> simp [hw, hr]
 
 theorem getD_cases {outO : Option Nat} {b d : Nat} {cur : V}
-    (hO : ∀ o, outO = some o → 103 ≤ o ∧ o + 1 ≤ b ∧ ¬ InR o 1 cur) :
-    outO.getD d = d ∨ (103 ≤ outO.getD d ∧ outO.getD d + 1 ≤ b ∧ ¬ InR (outO.getD d) 1 cur) := by
+    (hO : ∀ o, outO = some o → (val% «main_loop2» "digest[0]") ≤ o ∧ o + 1 ≤ b ∧ ¬ InR o 1 cur) :
+    outO.getD d = d ∨ ((val% «main_loop2» "digest[0]") ≤ outO.getD d ∧ outO.getD d + 1 ≤ b ∧ ¬ InR (outO.getD d) 1 cur) := by
   cases outO with
   | none => exact Or.inl rfl
   | some o => exact Or.inr (hO o rfl)
 
 /-- **A level of a window completes** by the honest arm, its sibling `sib` hinted. -/
 theorem lxLevelT_complete {L : Nat} {w r : Nat} (hw : w < 4) (hr : r < 8) {cur : V}
-    {outO : Option Nat} {b : Nat} (σ : Val) (hb : 103 ≤ b) (hcur : NBv b cur)
-    (hO : ∀ o, outO = some o → 103 ≤ o ∧ o + 1 ≤ b ∧ ¬ InR o 1 cur) {sib : E} :
+    {outO : Option Nat} {b : Nat} (σ : Val) (hb : (val% «main_loop2» "digest[0]") ≤ b) (hcur : NBv b cur)
+    (hO : ∀ o, outO = some o → (val% «main_loop2» "digest[0]") ≤ o ∧ o + 1 ≤ b ∧ ¬ InR o 1 cur) {sib : E} :
     CompletesO C rd b (lxLevelT w (lxWin L w) r cur outO b).2.1 (lxLvlO w r outO b)
       (lxLevelT w (lxWin L w) r cur outO b).1 σ (fun σ' => σ' (.n (lxSibCell w r b)) = sib) := by
   obtain ⟨jc, hjc, rfl⟩ := hcur
@@ -254,7 +258,7 @@ theorem lxLevelT_complete {L : Nat} {w r : Nat} (hw : w < 4) (hr : r < 8) {cur :
   by_cases hw3 : w + 1 = 4
   · simp only [hw3, ↓reduceIte]
     generalize hOd : (if r + 1 = 8 then outO.getD (b + 3) else b + 3) = O
-    have hOc : O = b + 3 ∨ (103 ≤ O ∧ O + 1 ≤ b ∧ ¬ InR O 1 (.n jc)) := by
+    have hOc : O = b + 3 ∨ ((val% «main_loop2» "digest[0]") ≤ O ∧ O + 1 ≤ b ∧ ¬ InR O 1 (.n jc)) := by
       rw [← hOd]; split
       · exact getD_cases hO
       · exact Or.inl rfl
@@ -282,12 +286,12 @@ theorem lxLevelT_complete {L : Nat} {w r : Nat} (hw : w < 4) (hr : r < 8) {cur :
   · simp only [hw3, ↓reduceIte]
     have hσr : ∀ (s j : Nat), j ≠ s → Function.update σ (.n s) sib (.n j) = σ (.n j) := fun s j hj =>
       Function.update_of_ne (by simp only [ne_eq, V.mk.injEq, true_and]; exact hj) _ _
-    have hhis : NBv b (sHis (w + 1)) := ⟨67 + (w + 1), by omega, rfl⟩
+    have hhis : NBv b (sHis (w + 1)) := ⟨(val% «main_loop2» "his[0]") + (w + 1), by omega, rfl⟩
     by_cases hr7 : r + 1 = 8
     · obtain rfl : r = 7 := by omega
       simp only [show 7 + 1 = 8 from rfl, ↓reduceIte]
       generalize hOd : outO.getD (b + 4) = O
-      have hOc : O = b + 4 ∨ (103 ≤ O ∧ O + 1 ≤ b ∧ ¬ InR O 1 (.n jc)) := by
+      have hOc : O = b + 4 ∨ ((val% «main_loop2» "digest[0]") ≤ O ∧ O + 1 ≤ b ∧ ¬ InR O 1 (.n jc)) := by
         rw [← hOd]; exact getD_cases hO
       have hcO : ¬ InR O 1 (.n jc) := by
         rcases hOc with h | h
@@ -311,7 +315,7 @@ theorem lxLevelT_complete {L : Nat} {w r : Nat} (hw : w < 4) (hr : r < 8) {cur :
           (by rcases hOc with h | h <;> omega)
           (by omega) (by rcases hOc with h | h <;> omega) (ord_cases _ _)
     · simp only [hr7, ↓reduceIte]
-      have hpw : NBv b (sPower (7 - r)) := ⟨75 + (7 - r), by omega, rfl⟩
+      have hpw : NBv b (sPower (7 - r)) := ⟨(val% «main_loop2» "powers[0]") + (7 - r), by omega, rfl⟩
       refine CompletesO.reload (σr := Function.update σ (.n (b + 3)) sib) (fun v hv => Function.update_of_ne
         (hv (b + 3) (by omega) (by omega)) _ _) ?_
       refine (lvl_completeO (xs := [mulS (.n b) (sHis (w + 1)) (sPower (7 - r)),
@@ -340,14 +344,14 @@ theorem k64_vals_all {pad : Nat} {m0 m1 m2 m3 : V} {c o : Nat} {P : V → Prop}
     rcases h with rfl | rfl | rfl | rfl <;> assumption
   exacts [hc, hp v h, ho v h]
 
-/-- What a level's values are: its node, a value below `103`, one of its own, or its run. -/
+/-- What a level's values are: its node, a value below `109`, one of its own, or its run. -/
 def LvlVal (cur : V) (b nb o : Nat) (v : V) : Prop :=
-  v = cur ∨ (∃ j < 103, v = .n j) ∨ (∃ j, b ≤ j ∧ j < nb ∧ v = .n j) ∨ InR o 1 v
+  v = cur ∨ (∃ j < (val% «main_loop2» "digest[0]"), v = .n j) ∨ (∃ j, b ≤ j ∧ j < nb ∧ v = .n j) ∨ InR o 1 v
 
 theorem lxLevelT_vals {w r : Nat} (hw : w < 4) (hr : r < 8) (k : Nat) (cur : V) (outO : Option Nat) {b : Nat} :
     ∀ v ∈ Stmt.valsList (lxLevelT w k r cur outO b).1,
       LvlVal cur b (lxLevelT w k r cur outO b).2.1 (lxLvlO w r outO b) v := by
-  have hn : ∀ {nb o j : Nat}, j < 103 ∨ (b ≤ j ∧ j < nb) → LvlVal cur b nb o (.n j) := by
+  have hn : ∀ {nb o j : Nat}, j < (val% «main_loop2» "digest[0]") ∨ (b ≤ j ∧ j < nb) → LvlVal cur b nb o (.n j) := by
     intro nb o j h
     rcases h with h | h
     · exact Or.inr (Or.inl ⟨_, h, rfl⟩)
@@ -425,7 +429,7 @@ theorem lxSibCell_lt (w r b : Nat) : b ≤ lxSibCell w r b ∧ lxSibCell w r b �
 
 /-- **The levels of an arm complete** by the honest arm, level `j`'s sibling `sibs j`. -/
 theorem lxLevelsT_complete {L : Nat} (hL : L < 2 ^ 32) {w : Nat} (hw : w < 4) {outO : Option Nat}
-    {b0 : Nat} (hb0 : 103 ≤ b0) (sibs : Nat → E) (hO : ∀ o, outO = some o → 103 ≤ o ∧ o + 1 ≤ b0) :
+    {b0 : Nat} (hb0 : (val% «main_loop2» "digest[0]") ≤ b0) (sibs : Nat → E) (hO : ∀ o, outO = some o → (val% «main_loop2» "digest[0]") ≤ o ∧ o + 1 ≤ b0) :
     ∀ m r (cur : V) b (σ : Val), r + m = 8 → b = b0 + lxStride w * r → LxEnv L σ → NBv b cur →
       (∀ o, outO = some o → ¬ InR o 1 cur) →
       CompletesO C rd b (lxLevelsT w (lxWin L w) outO m r cur b).2.1 (lxArmO w outO b0)
@@ -521,7 +525,7 @@ theorem lxLevelsT_snd_ge {w k : Nat} {outO : Option Nat} :
       simp only [lxLevelsT]
       exact le_trans (by have := lxLevelT_snd_ge w k r cur outO b; omega) (lxLevelsT_snd_ge m (r + 1) _ _)
 
-/-- **The levels' values**: the arm's node, a value below `103`, one of the levels' own, or the
+/-- **The levels' values**: the arm's node, a value below `109`, one of the levels' own, or the
 arm's run. -/
 theorem lxLevelsT_vals {w : Nat} (hw : w < 4) (k : Nat) {outO : Option Nat} {b0 : Nat} :
     ∀ m r (cur : V) b, r + m = 8 → b = b0 + lxStride w * r →
@@ -617,8 +621,8 @@ theorem lxArmO_lt (w : Nat) (outO : Option Nat) (b : Nat)
 /-- **An arm of a window completes** by the honest arm, level `j`'s sibling `sibs j`: its siblings
 kept. -/
 theorem lxArmT_complete {L : Nat} (hL : L < 2 ^ 32) {w : Nat} (hw : w < 4) {cur : V}
-    {outO : Option Nat} {b : Nat} (σ : Val) (hE : LxEnv L σ) (hb : 103 ≤ b) (hcur : NBv b cur)
-    (hO : ∀ o, outO = some o → 103 ≤ o ∧ o + 1 ≤ b ∧ ¬ InR o 1 cur) (sibs : Nat → E) :
+    {outO : Option Nat} {b : Nat} (σ : Val) (hE : LxEnv L σ) (hb : (val% «main_loop2» "digest[0]") ≤ b) (hcur : NBv b cur)
+    (hO : ∀ o, outO = some o → (val% «main_loop2» "digest[0]") ≤ o ∧ o + 1 ≤ b ∧ ¬ InR o 1 cur) (sibs : Nat → E) :
     CompletesO C rd b (lxArmT w (lxWin L w) cur outO b).2 (lxArmO w outO b)
       (lxArmT w (lxWin L w) cur outO b).1 σ (fun σ' => ∀ j < 8, lxSibF σ' w b j = sibs j) := by
   have hlv := lxLevelsT_complete (C := C) (rd := rd) hL hw hb sibs
@@ -629,7 +633,7 @@ theorem lxArmT_complete {L : Nat} (hL : L < 2 ^ 32) {w : Nat} (hw : w < 4) {cur 
   have hst := lxStride_ge w
   have hOg := lxArmO_cases w outO b
   have hOe := lxArmO_lt w outO b (fun o ho => (hO o ho).2.1)
-  have hO103 : 103 ≤ lxArmO w outO b := by
+  have hOlo : (val% «main_loop2» "digest[0]") ≤ lxArmO w outO b := by
     rcases hOg with ⟨o, ho, e⟩ | ⟨-, e1, -⟩
     · rw [e]; exact (hO o ho).1
     · omega
@@ -759,12 +763,12 @@ theorem lxArm_O (w k b : Nat) :
 `r`'s sibling `sibs r`: the siblings where the arm hints them. -/
 theorem lxWindowT_complete (hm : MemOK rd 256) {L : Nat} (hL : L < 2 ^ 32) {w : Nat} (hw : w < 4)
     {cur : V} {b : Nat} (σ : Val) (hE : LxEnv L σ) (hwin : σ (sWin w) = ofK (addressOfIndex (lxWin L w)))
-    (hb : 103 ≤ b) (hcur : NBv b cur) (sibs : Nat → E) :
+    (hb : (val% «main_loop2» "digest[0]") ≤ b) (hcur : NBv b cur) (sibs : Nat → E) :
     Completes C rd b (lxWindowT w cur b).2.1 (lxWindowT w cur b).1 σ
       (fun σ' => ∀ r < 8, lxSibF σ' w (lxArmB w 0 (lxWin L w) (b + 5)) r = sibs r) := by
   have hk := lxWin_lt L w
   obtain ⟨p1, p2, p3, p4⟩ := lxArm_place w hk b
-  have hsw : NBv b (sWin w) := ⟨71 + w, by omega, rfl⟩
+  have hsw : NBv b (sWin w) := ⟨(val% «main_loop2» "windows[0]") + w, by omega, rfl⟩
   rw [lxWindowT_snd]
   dsimp only [lxWindowT]
   rw [show ∀ (x y : Stmt), [x, y] = [x] ++ [y] from fun _ _ => rfl]
@@ -801,9 +805,9 @@ theorem lxWindowT_complete (hm : MemOK rd 256) {L : Nat} (hL : L < 2 ^ 32) {w : 
   exact harm.toC (by omega) (by omega) p2 p3
 
 /-- **A window's values lie below its end**, its node below its base. -/
-theorem lxWindowT_numBelow {w : Nat} (hw : w < 4) {cur : V} {b : Nat} (hb : 103 ≤ b) (hcur : NBv b cur) :
+theorem lxWindowT_numBelow {w : Nat} (hw : w < 4) {cur : V} {b : Nat} (hb : (val% «main_loop2» "digest[0]") ≤ b) (hcur : NBv b cur) :
     NumBelow (lxWindowT w cur b).2.1 (Stmt.valsList (lxWindowT w cur b).1) := by
-  have hsw : NBv b (sWin w) := ⟨71 + w, by omega, rfl⟩
+  have hsw : NBv b (sWin w) := ⟨(val% «main_loop2» "windows[0]") + w, by omega, rfl⟩
   have hend : b + 5 ≤ lxArmB w 0 256 (b + 5) := lxArmB_ge ..
   have harms : ∀ a ∈ (lxArmsT w cur (lxOut0 w (b + 5)) 256 0 (b + 5)).1,
       NumBelow (lxArmB w 0 256 (b + 5)) (Stmt.valsList a) := by
@@ -827,138 +831,11 @@ theorem lxWindowT_numBelow {w : Nat} (hw : w < 4) {cur : V} {b : Nat} (hb : 103 
   rcases hv with (rfl | rfl | rfl | rfl | rfl | rfl) | rfl | rfl | hv
   all_goals first | exact ⟨_, by omega, rfl⟩ | exact numBelow_valsArms _ harms v hv
 
-/-! ## A window's node, the fold over the index -/
-
-theorem mFold_congr' {pp : E} {A A' : Nat → E} {bits bits' : Nat → Bool} {sibs sibs' : Nat → E} :
-    ∀ m l l' x, (∀ j < m, A (l + j) = A' (l' + j) ∧ bits (l + j) = bits' (l' + j) ∧ sibs (l + j) = sibs' (l' + j)) →
-      mFold pp A bits sibs m l x = mFold pp A' bits' sibs' m l' x
-  | 0, _, _, _, _ => rfl
-  | m + 1, l, l', x, h => by
-      simp only [mFold]
-      obtain ⟨h1, h2, h3⟩ := h 0 (by omega)
-      simp only [Nat.add_zero] at h1 h2 h3
-      rw [h1, h2, h3]
-      exact mFold_congr' m (l + 1) (l' + 1) _ fun j hj => by
-        have := h (j + 1) (by omega)
-        rwa [show l + (j + 1) = l + 1 + j by omega, show l' + (j + 1) = l' + 1 + j by omega] at this
-
-theorem lxMFold_add (pp : E) (A : Nat → E) (bits : Nat → Bool) (sibs : Nat → E) :
-    ∀ a c l x, mFold pp A bits sibs (a + c) l x = mFold pp A bits sibs c (l + a) (mFold pp A bits sibs a l x)
-  | 0, c, l, x => by simp [mFold]
-  | a + 1, c, l, x => by
-      rw [show a + 1 + c = (a + c) + 1 by omega]
-      simp only [mFold]
-      rw [lxMFold_add pp A bits sibs a c (l + 1), show l + 1 + a = l + (a + 1) by omega]
-
-/-- **A window completes, its node the fold** of its eight levels over the index `L`: the addresses
-`lxNodeAddr L w r`, the bits `8w + r` of `L`, the hinted siblings. -/
-theorem lxWindowT_complete_fold (hm : MemOK rd 256) {L : Nat} (hL : L < 2 ^ 32) {w : Nat} (hw : w < 4)
-    {cur : V} {b : Nat} (σ : Val) (hE : LxEnv L σ) (hwin : σ (sWin w) = ofK (addressOfIndex (lxWin L w)))
-    (hb : 103 ≤ b) (hcur : NBv b cur) (sibs : Nat → E) :
-    Completes C rd b (lxWindowT w cur b).2.1 (lxWindowT w cur b).1 σ
-      (fun σ' => (∀ r < 8, lxSibF σ' w (lxArmB w 0 (lxWin L w) (b + 5)) r = sibs r) ∧
-        σ' (.n (lxWindowT w cur b).2.2) =
-          mFold (σ sLxPP) (lxNodeAddr L w) (fun r => L.testBit (8 * w + r)) sibs 8 0 (σ cur)) := by
-  obtain ⟨σ', he, hs, hh⟩ := lxWindowT_complete (C := C) hm hL hw σ hE hwin hb hcur sibs
-  refine ⟨σ', he, ⟨hs, ?_⟩, hh⟩
-  have hlo : ∀ j < b, σ' (.n j) = σ (.n j) := fun j hj => he.apply (Or.inl hj)
-  have hE' : LxEnv L σ' := hE.congr fun j hj => hlo j (by omega)
-  obtain ⟨-, k, hk, hx, -, hout⟩ := lxWindowT_sound (C := C) (rd := rd) (rest := []) (next := True)
-    (kret := fun _ => True) hE'.1 (by rw [List.append_nil]; exact hh True _ trivial)
-  have hkk : k = lxWin L w := by
-    rw [show sWin w = .n (71 + w) from rfl, hlo _ (by omega)] at hx
-    rw [show sWin w = .n (71 + w) from rfl] at hwin
-    rw [hwin] at hx
-    have := lxWin_lt L w
-    exact (gpow_injOn (by simp only [Set.mem_Iio]; omega) (by simp only [Set.mem_Iio]; omega)
-      (ofK_injective hx)).symm
-  subst hkk
-  obtain ⟨jc, hjc, rfl⟩ := hcur
-  rw [hout, show sLxPP = .n (val% «main_loop2» "pp") from rfl, hlo 66 (by omega), hlo jc hjc]
-  refine mFold_congr' 8 0 0 _ fun j hj => ⟨?_, ?_, ?_⟩
-  · simp only [Nat.zero_add, lxAtF]
-    rw [hE'.2.2 (7 - j) (by omega), gen_pow_eq_eOfNat (by omega)]
-    exact lx_at hL (his := fun v => σ' (sHis v)) hE'.2.1 hw hj
-  · simp [lxBitF, lx_bit L w j hj]
-  · simp only [Nat.zero_add]; exact hs j hj
-
-/-! ## A layer's two windows -/
-
-/-- The address of level `l` of layer `layer`'s path over the index `L`. -/
-def lxLayerA (L layer l : Nat) : E := lxNodeAddr L (2 * layer + l / 8) (l % 8)
-
-/-- The bit of level `l` of layer `layer`'s path: bit `16 · layer + l` of the index. -/
-def lxLayerBit (L layer l : Nat) : Bool := L.testBit (16 * layer + l)
+/-! ## Windows back to back -/
 
 theorem lxArmSize_ge (w k : Nat) : lxStride w * 7 + 3 ≤ lxArmSize w k := by
   unfold lxArmSize lxLastNext
   by_cases hw : w + 1 = 4 <;> by_cases hk : k = 0 <;> simp [hw, hk]
-
-/-- **A layer's two windows complete** (`2 · layer`, then `2 · layer + 1` on its node), the hinted
-siblings `sibs l` of its sixteen levels where the arms hint them: the node is the layer's path fold
-`xFold` over the index. -/
-theorem lxWindows_complete (hm : MemOK rd 256) {L : Nat} (hL : L < 2 ^ 32) {layer : Nat} (hlay : layer < 2)
-    {cur : V} {b0 : Nat} (σ : Val) (hE : LxEnv L σ)
-    (hwin : ∀ w < 4, σ (sWin w) = ofK (addressOfIndex (lxWin L w))) (hb : 103 ≤ b0) (hcur : NBv b0 cur)
-    (sibs : Nat → E) :
-    Completes C rd b0
-      (lxWindowT (2 * layer + 1) (.n (lxWindowT (2 * layer) cur b0).2.2) (lxWindowT (2 * layer) cur b0).2.1).2.1
-      ((lxWindowT (2 * layer) cur b0).1 ++
-        (lxWindowT (2 * layer + 1) (.n (lxWindowT (2 * layer) cur b0).2.2) (lxWindowT (2 * layer) cur b0).2.1).1) σ
-      (fun σ' => (∀ r < 8, lxSibF σ' (2 * layer) (lxArmB (2 * layer) 0 (lxWin L (2 * layer)) (b0 + 5)) r = sibs r ∧
-          lxSibF σ' (2 * layer + 1) (lxArmB (2 * layer + 1) 0 (lxWin L (2 * layer + 1))
-            ((lxWindowT (2 * layer) cur b0).2.1 + 5)) r = sibs (8 + r)) ∧
-        σ' (.n (lxWindowT (2 * layer + 1) (.n (lxWindowT (2 * layer) cur b0).2.2)
-            (lxWindowT (2 * layer) cur b0).2.1).2.2) =
-          xFold (σ sLxPP) (lxLayerA L layer) (lxLayerBit L layer) sibs 16 (σ cur)) := by
-  set W0 := lxWindowT (2 * layer) cur b0 with hW0
-  have hw0 : 2 * layer < 4 := by omega
-  have hw1 : 2 * layer + 1 < 4 := by omega
-  have hk0 := lxWin_lt L (2 * layer)
-  obtain ⟨p1, p2, p3, p4⟩ := lxArm_place (2 * layer) hk0 b0
-  have hend0 : W0.2.1 = lxArmB (2 * layer) 0 256 (b0 + 5) := lxWindowT_snd ..
-  have hout0 : W0.2.2 = lxOut0 (2 * layer) (b0 + 5) := rfl
-  have h103 := (lxOut0_size (2 * layer) (b0 + 5)).2
-  have hend1 := lxArmB_ge (2 * layer + 1) 0 256 (W0.2.1 + 5)
-  rw [← lxWindowT_snd (2 * layer + 1) (.n W0.2.2) W0.2.1] at hend1
-  refine Completes.append (m := W0.2.1) (by omega) (by omega) (lxWindowT_numBelow hw0 hb hcur)
-    (lxWindowT_complete_fold (C := C) hm hL hw0 σ hE (hwin _ hw0) hb hcur sibs)
-    (fun σ1 he1 ⟨hs0, hv0⟩ => ?_)
-  have hlo1 : ∀ j < b0, σ1 (.n j) = σ (.n j) := fun j hj => he1.apply (Or.inl hj)
-  have hE1 : LxEnv L σ1 := hE.congr fun j hj => hlo1 j (by omega)
-  have hW02 : W0.2.2 < W0.2.1 := by omega
-  have hW01 : 103 ≤ W0.2.1 := by omega
-  obtain ⟨σ2, he2, ⟨hs1, hv1⟩, hh2⟩ := lxWindowT_complete_fold (C := C) (cur := .n W0.2.2) (b := W0.2.1)
-    hm hL hw1 σ1 hE1
-    (by rw [show sWin (2 * layer + 1) = .n (71 + (2 * layer + 1)) from rfl, hlo1 _ (by omega)];
-        exact hwin _ hw1) hW01 ⟨W0.2.2, hW02, rfl⟩ (fun r => sibs (8 + r))
-  refine ⟨σ2, he2, ⟨fun r hr => ⟨?_, hs1 r hr⟩, ?_⟩, hh2⟩
-  · have hc := lxSibCell_last (w := 2 * layer) hr (lxArmB (2 * layer) 0 (lxWin L (2 * layer)) (b0 + 5))
-    have := lxArmSize_ge (2 * layer) (lxWin L (2 * layer))
-    have hlt : lxSibCell (2 * layer) r (lxArmB (2 * layer) 0 (lxWin L (2 * layer)) (b0 + 5) +
-        lxStride (2 * layer) * r) < W0.2.1 := by omega
-    rw [lxSibF, he2.apply (Or.inl hlt)]
-    exact hs0 r hr
-  · rw [hv1, hv0, show sLxPP = .n (val% «main_loop2» "pp") from rfl, hlo1 66 (by omega), ← mFold_eq_xFold,
-      show 16 = 8 + 8 from rfl, lxMFold_add]
-    have e0 : ∀ x, mFold (σ (.n (val% «main_loop2» "pp"))) (lxLayerA L layer) (lxLayerBit L layer) sibs 8 0 x =
-        mFold (σ (.n (val% «main_loop2» "pp"))) (lxNodeAddr L (2 * layer)) (fun r => L.testBit (8 * (2 * layer) + r)) sibs 8 0 x :=
-      fun x => mFold_congr' 8 0 0 x fun j hj => ⟨by
-          show lxNodeAddr L (2 * layer + (0 + j) / 8) ((0 + j) % 8) = lxNodeAddr L (2 * layer) (0 + j)
-          rw [show (0 + j) / 8 = 0 by omega, show (0 + j) % 8 = 0 + j by omega, Nat.add_zero], by
-          show L.testBit (16 * layer + (0 + j)) = L.testBit (8 * (2 * layer) + (0 + j))
-          rw [show 16 * layer + (0 + j) = 8 * (2 * layer) + (0 + j) by omega], rfl⟩
-    have e1 : ∀ x, mFold (σ (.n (val% «main_loop2» "pp"))) (lxLayerA L layer) (lxLayerBit L layer) sibs 8 (0 + 8) x =
-        mFold (σ (.n (val% «main_loop2» "pp"))) (lxNodeAddr L (2 * layer + 1)) (fun r => L.testBit (8 * (2 * layer + 1) + r))
-          (fun r => sibs (8 + r)) 8 0 x :=
-      fun x => mFold_congr' 8 (0 + 8) 0 x fun j hj => ⟨by
-          show lxNodeAddr L (2 * layer + (0 + 8 + j) / 8) ((0 + 8 + j) % 8) = lxNodeAddr L (2 * layer + 1) (0 + j)
-          rw [show (0 + 8 + j) / 8 = 1 by omega, show (0 + 8 + j) % 8 = 0 + j by omega], by
-          show L.testBit (16 * layer + (0 + 8 + j)) = L.testBit (8 * (2 * layer + 1) + (0 + j))
-          rw [show 16 * layer + (0 + 8 + j) = 8 * (2 * layer + 1) + (0 + j) by omega], by
-          show sibs (0 + 8 + j) = sibs (8 + (0 + j))
-          rw [show 0 + 8 + j = 8 + (0 + j) by omega]⟩
-    rw [e1, e0]
 
 /-- A window's node lies between its base and its end. -/
 theorem lxWindowT_out_lt (w : Nat) (cur : V) (b : Nat) :
@@ -966,20 +843,6 @@ theorem lxWindowT_out_lt (w : Nat) (cur : V) (b : Nat) :
   rw [lxWindowT_snd, show (lxWindowT w cur b).2.2 = lxOut0 w (b + 5) from rfl]
   have := (lxOut0_size w (b + 5)).2
   exact ⟨by omega, (lxArm_place w (show 0 < 256 by norm_num) b).2.2.1⟩
-
-/-- **A layer's two windows' values lie below their end.** -/
-theorem lxWindows_numBelow {layer : Nat} (hlay : layer < 2) {cur : V} {b0 : Nat} (hb : 103 ≤ b0)
-    (hcur : NBv b0 cur) :
-    NumBelow
-      (lxWindowT (2 * layer + 1) (.n (lxWindowT (2 * layer) cur b0).2.2) (lxWindowT (2 * layer) cur b0).2.1).2.1
-      (Stmt.valsList ((lxWindowT (2 * layer) cur b0).1 ++
-        (lxWindowT (2 * layer + 1) (.n (lxWindowT (2 * layer) cur b0).2.2) (lxWindowT (2 * layer) cur b0).2.1).1)) := by
-  obtain ⟨h1, h2⟩ := lxWindowT_out_lt (2 * layer) cur b0
-  obtain ⟨h3, h4⟩ := lxWindowT_out_lt (2 * layer + 1) (.n (lxWindowT (2 * layer) cur b0).2.2)
-    (lxWindowT (2 * layer) cur b0).2.1
-  rw [valsList_append]
-  exact ((lxWindowT_numBelow (by omega) hb hcur).mono (by omega)).append
-    (lxWindowT_numBelow (by omega) (by omega) ⟨_, by omega, rfl⟩)
 
 /-- A window's hinted siblings lie below its end. -/
 theorem lxSibCell_window {w k r : Nat} (hk : k < 256) (hr : r < 8) (cur : V) (b : Nat) :
@@ -990,22 +853,74 @@ theorem lxSibCell_window {w k r : Nat} (hk : k < 256) (hr : r < 8) (cur : V) (b 
   rw [lxWindowT_snd]
   omega
 
+theorem lxWindowsT_ge : ∀ (m w : Nat) (cur : V) (b : Nat), b ≤ (lxWindowsT m w cur b).2.1
+  | 0, _, _, _ => le_rfl
+  | m + 1, w, cur, b => by
+      have := (lxWindowT_out_lt w cur b).2
+      have := (lxWindowT_out_lt w cur b).1
+      have := lxWindowsT_ge m (w + 1) (.n (lxWindowT w cur b).2.2) (lxWindowT w cur b).2.1
+      simp only [lxWindowsT]
+      omega
+
+/-- **The values of windows `w ..< w + m` lie below their end**, their node below their base. -/
+theorem lxWindowsT_numBelow : ∀ (m w : Nat) (cur : V) (b : Nat), w + m ≤ 4 → (val% «main_loop2» "digest[0]") ≤ b → NBv b cur →
+    NumBelow (lxWindowsT m w cur b).2.1 (Stmt.valsList (lxWindowsT m w cur b).1)
+  | 0, _, _, _, _, _, _ => NumBelow.nil _
+  | m + 1, w, cur, b, hwm, hb, hcur => by
+      obtain ⟨h1, h2⟩ := lxWindowT_out_lt w cur b
+      have hge := lxWindowsT_ge m (w + 1) (.n (lxWindowT w cur b).2.2) (lxWindowT w cur b).2.1
+      have ih := lxWindowsT_numBelow m (w + 1) (.n (lxWindowT w cur b).2.2) (lxWindowT w cur b).2.1
+        (by omega) (by omega) ⟨_, by omega, rfl⟩
+      simp only [lxWindowsT, valsList_append]
+      exact ((lxWindowT_numBelow (by omega) hb hcur).mono hge).append ih
+
+/-- **Windows `w ..< w + m` complete**, each by the honest arm of its window of `L`, window `w + j`'s
+siblings `sibs (w + j)` where its arm hints them, on any valuation agreeing below their end. -/
+theorem lxWindowsT_complete (hm : MemOK rd 256) {L : Nat} (hL : L < 2 ^ 32) (sibs : Nat → Nat → E) :
+    ∀ (m w : Nat) (cur : V) (b : Nat) (σ : Val), w + m ≤ 4 → LxEnv L σ →
+      (∀ v < 4, σ (sWin v) = ofK (addressOfIndex (lxWin L v))) → (val% «main_loop2» "digest[0]") ≤ b → NBv b cur →
+      Completes C rd b (lxWindowsT m w cur b).2.1 (lxWindowsT m w cur b).1 σ
+        (fun σ' => ∀ σ'', AgreeBelow (lxWindowsT m w cur b).2.1 σ' σ'' → ∀ j < m, ∀ r < 8,
+          lxSibOf σ'' (w + j) (lxWin L (w + j)) (lxWinIn j w cur b).1 r = sibs (w + j) r)
+  | 0, _, _, _, σ, _, _, _, _, _ =>
+      ⟨σ, Ext.refl _ _ _, fun _ _ j hj => absurd hj (by omega), fun _ _ hn => hn⟩
+  | m + 1, w, cur, b, σ, hwm, hE, hwin, hb, hcur => by
+      have hw : w < 4 := by omega
+      obtain ⟨h1, h2⟩ := lxWindowT_out_lt w cur b
+      have hge := lxWindowsT_ge m (w + 1) (.n (lxWindowT w cur b).2.2) (lxWindowT w cur b).2.1
+      have hsib : ∀ r < 8, lxSibCell w r (lxArmB w 0 (lxWin L w) (b + 5) + lxStride w * r) <
+          (lxWindowT w cur b).2.1 := fun r hr => lxSibCell_window (lxWin_lt L w) hr cur b
+      simp only [lxWindowsT]
+      refine Completes.append (m := (lxWindowT w cur b).2.1) (by omega) hge
+        (lxWindowT_numBelow hw hb hcur)
+        (lxWindowT_complete (C := C) hm hL hw σ hE (hwin w hw) hb hcur (sibs w)) (fun σ1 he1 hs1 => ?_)
+      have hlo1 : ∀ j < b, σ1 (.n j) = σ (.n j) := fun j hj => he1.apply (Or.inl hj)
+      have hE1 : LxEnv L σ1 := hE.congr fun j hj => hlo1 j (by omega)
+      have hwin1 : ∀ v < 4, σ1 (sWin v) = ofK (addressOfIndex (lxWin L v)) := fun v hv => by
+        rw [show sWin v = .n ((val% «main_loop2» "windows[0]") + v) from rfl, hlo1 _ (by omega)]; exact hwin v hv
+      have ih := lxWindowsT_complete hm hL sibs m (w + 1) (.n (lxWindowT w cur b).2.2)
+        (lxWindowT w cur b).2.1 σ1 (by omega) hE1 hwin1 (by omega) ⟨_, by omega, rfl⟩
+      refine (ih.keep (Q := fun σ => ∀ r < 8, lxSibF σ w (lxArmB w 0 (lxWin L w) (b + 5)) r = sibs w r)
+        (Q' := fun σ => ∀ r < 8, lxSibF σ w (lxArmB w 0 (lxWin L w) (b + 5)) r = sibs w r) hs1
+        (fun σ' he' hq r hr => ?_)).mono le_rfl le_rfl (fun σ' ⟨hrest, hq⟩ σ'' hag j hj r hr => ?_)
+      · rw [lxSibF, he'.apply (Or.inl (hsib r hr))]
+        exact hq r hr
+      · rcases j with _ | j
+        · show lxSibF σ'' w (lxArmB w 0 (lxWin L w) (b + 5)) r = sibs w r
+          rw [lxSibF, ← hag _ (lt_of_lt_of_le (hsib r hr) hge)]
+          exact hq r hr
+        · have := hrest σ'' hag j (by omega) r hr
+          rwa [show w + 1 + j = w + (j + 1) by omega] at this
+
 /-- **The path windows' completeness** (`LxWindowsC`, `XmssSegWinSpec`). -/
 theorem lxWindowsC : LxWindowsC := by
-  intro C rd layer hlay cur b0 L hm hL hcur hb
-  obtain ⟨h1, h2⟩ := lxWindowT_out_lt (2 * layer) cur b0
-  obtain ⟨h3, h4⟩ := lxWindowT_out_lt (2 * layer + 1) (.n (lxWindowT (2 * layer) cur b0).2.2)
-    (lxWindowT (2 * layer) cur b0).2.1
-  refine ⟨by omega, lxWindows_numBelow hlay hb hcur, fun σ hpad hhis hwin hpow sibs => ?_⟩
-  refine (lxWindows_complete (C := C) hm hL hlay σ ⟨hpad, hhis, hpow⟩ hwin hb hcur sibs).mono
-    le_rfl le_rfl (fun σ' ⟨hs, _⟩ σ'' hag => ⟨fun r hr => ?_, fun r hr => ?_⟩)
-  · have := lxSibCell_window (w := 2 * layer) (lxWin_lt L (2 * layer)) hr cur b0
-    rw [lxSibOf, lxSibF, ← hag _ (by omega)]
-    exact (hs r hr).1
-  · have := lxSibCell_window (w := 2 * layer + 1) (lxWin_lt L (2 * layer + 1)) hr
-      (.n (lxWindowT (2 * layer) cur b0).2.2) (lxWindowT (2 * layer) cur b0).2.1
-    rw [lxSibOf, lxSibF, ← hag _ this]
-    exact (hs r hr).2
+  intro C rd cur b0 L hm hL hcur hb
+  refine ⟨lxWindowsT_ge 4 0 cur b0, lxWindowsT_numBelow 4 0 cur b0 (by omega) hb hcur,
+    fun σ hpad hhis hwin hpow sibs => ?_⟩
+  refine (lxWindowsT_complete (C := C) hm hL (fun w r => sibs (8 * w + r)) 4 0 cur b0 σ (by omega)
+    ⟨hpad, hhis, hpow⟩ hwin hb hcur).mono le_rfl le_rfl (fun σ' h σ'' hag w hw r hr => ?_)
+  have := h σ'' hag w hw r hr
+  rwa [Nat.zero_add] at this
 
 end
 end LeanVM.Guest.B1.Sig

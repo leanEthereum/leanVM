@@ -73,6 +73,29 @@ theorem exists_of_not_predFrom {n : ℕ} (dom : Fin n ↪ E) (d : ℕ) (thr : �
     · obtain ⟨k, T, hk, hT, hrest⟩ := ih (m + 1) T₁ hT₁
       exact ⟨k, T, by rw [hk]; simp; omega, hT, fun _ ↦ hrest hne⟩
 
+/-- Within a level: a tuple failing the predicate after the level's rounds descends to one of the
+level's lanes failing it before them, near the oracle when the level folds and its threshold
+exceeds its folds. -/
+private theorem exists_of_not_roundPred (codes : ℕ → LevelCode) (cs : List (ℕ × ℕ × Word))
+    {i : ℕ} {B : List (ℕ × ℕ × Word) → TPred} {rounds : List FoldRound}
+    {U : (Fin 0 → Bool) → E[X]} (hlen : rounds.length = (codes i).ℓ)
+    (hbad : ¬ roundPred i (codes i) B rounds cs 0 U) :
+    ∃ T : (Fin (codes i).ℓ → Bool) → E[X], ¬ B cs (codes i).ℓ T ∧
+      (1 ≤ (codes i).ℓ → (codes i).ℓ < (codes i).A → DegLE (codes i).deg T ∧
+        (codes i).thr 0 ≤
+          (agreeT (codes i).dom T (rowsOf (codes i).ℓ (laneO i cs (codes i).n))).card) := by
+  obtain ⟨k, T, hk, hT, hrest⟩ := exists_of_not_predFrom (codes i).dom (codes i).deg
+    (codes i).thr (laneO i cs (codes i).n) (B cs) rounds 0 U hbad
+  rw [hlen, zero_add] at hk
+  subst hk
+  refine ⟨T, hT, fun h1 hA ↦ ?_⟩
+  have hne : rounds ≠ [] := by
+    intro h0; rw [h0] at hlen; simp at hlen; omega
+  obtain ⟨hd, hag⟩ := hrest hne
+  refine ⟨hd, le_trans (le_of_eq ?_) hag⟩
+  simp only [LevelCode.thr]
+  omega
+
 /-- **The descent across levels**: a good trace from level `i` has a tuple of level `i`'s lanes
 failing its predicate, of the level's degree and agreeing with its oracle on at least its
 starting threshold when the level folds at least once and its threshold exceeds its folds. -/
@@ -86,45 +109,25 @@ theorem exists_of_traceGood (codes : ℕ → LevelCode) (cs : List (ℕ × ℕ �
   induction tr with
   | final rounds folded =>
     intro i B h
-    obtain ⟨-, hlen, hbad⟩ := h
-    obtain ⟨k, T, hk, hT, hrest⟩ := exists_of_not_predFrom (codes i).dom (codes i).deg
-      (codes i).thr (laneO i cs (codes i).n) (B cs) rounds 0 _ hbad
-    rw [hlen, zero_add] at hk
-    subst hk
-    refine ⟨T, hT, fun h1 hA ↦ ?_⟩
-    have hne : rounds ≠ [] := by
-      intro h0; rw [h0] at hlen; simp at hlen; omega
-    obtain ⟨hd, hag⟩ := hrest hne
-    refine ⟨hd, le_trans (le_of_eq ?_) hag⟩
-    simp only [LevelCode.thr]
-    omega
+    obtain ⟨⟨-, hlen, hbad⟩, -⟩ := h
+    exact exists_of_not_roundPred codes cs hlen hbad
   | mid rounds high rest ih =>
     intro i B h
-    obtain ⟨hκ, hlen, h⟩ := h
+    obtain ⟨hκ, hlen, -, h⟩ := h
     obtain ⟨T', hT', -⟩ := ih (i + 1) _ h
     have hbad : ¬ roundPred i (codes i) B rounds cs 0 fun _ ↦
         msgPoly (codes i).κ (joinMsg hκ (msgT (codes (i + 1)).κ T')) +
           hatE (codes i).κ * polyOf high := fun hb ↦ hT' fun h' ↦ by
       cases h'
       exact hb
-    obtain ⟨k, T, hk, hT, hrest⟩ := exists_of_not_predFrom (codes i).dom (codes i).deg
-      (codes i).thr (laneO i cs (codes i).n) (B cs) rounds 0 _ hbad
-    rw [hlen, zero_add] at hk
-    subst hk
-    refine ⟨T, hT, fun h1 hA ↦ ?_⟩
-    have hne : rounds ≠ [] := by
-      intro h0; rw [h0] at hlen; simp at hlen; omega
-    obtain ⟨hd, hag⟩ := hrest hne
-    refine ⟨hd, le_trans (le_of_eq ?_) hag⟩
-    simp only [LevelCode.thr]
-    omega
+    exact exists_of_not_roundPred codes cs hlen hbad
 
 /-- A good trace has commitments. -/
 theorem traceGood_ne_nil (codes : ℕ → LevelCode) (cs : List (ℕ × ℕ × Word)) :
     ∀ (tr : WhirTrace) (i : ℕ) (B : List (ℕ × ℕ × Word) → TPred), traceGood codes i B tr cs →
       cs ≠ []
-  | .final _ _, _, _, h => List.ne_nil_of_length_pos (by have := h.1; omega)
-  | .mid _ _ rest, i, _, h => traceGood_ne_nil codes cs rest (i + 1) _ h.2.2
+  | .final _ _, _, _, h => List.ne_nil_of_length_pos (by have := h.1.1; omega)
+  | .mid _ _ rest, i, _, h => traceGood_ne_nil codes cs rest (i + 1) _ h.2.2.2
 
 /-- A level-0 tuple at level 0's threshold whose stacks are not all bad has a candidate of the
 committed word that is not bad. -/
@@ -320,7 +323,7 @@ theorem descendTrace_of_traceGood (D : NearDecoder) (codes : ℕ → LevelCode)
   induction tr with
   | final rounds folded =>
     intro i B h
-    obtain ⟨-, hlen, hbad⟩ := h
+    obtain ⟨⟨-, hlen, hbad⟩, -⟩ := h
     obtain ⟨k, T, hdesc, hk, hT, hrest⟩ := descendRounds_of_not_predFrom D (codes i).dom
       (codes i).deg (codes i).thr (laneO i cs (codes i).n) (B cs) rounds
       (fun j h1 h2 ↦ hthr i j h1 (by omega)) 0 _ hbad
@@ -335,7 +338,7 @@ theorem descendTrace_of_traceGood (D : NearDecoder) (codes : ℕ → LevelCode)
     omega
   | mid rounds high rest ih =>
     intro i B h
-    obtain ⟨hκ, hlen, h⟩ := h
+    obtain ⟨hκ, hlen, -, h⟩ := h
     obtain ⟨T', hdesc', hT', -⟩ := ih (i + 1) _ h
     have hbad : ¬ roundPred i (codes i) B rounds cs 0 fun _ ↦
         msgPoly (codes i).κ (joinMsg hκ (msgT (codes (i + 1)).κ T')) +

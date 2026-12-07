@@ -9,11 +9,12 @@ The verifier touches the proof through five operations: reading a scalar, sampli
 checking a proof of work, reading a root as two scalars, and opening rows of a commitment. It
 computes everything else from their results; `VerifierProgram α` is the free monad over them, run
 (`run`, `runProof`) as the deployed non-interactive verifier: the challenges squeezed out of the
-duplex sponge below, and the rows authenticated by Merkle paths, which come from a separate channel
-that the sponge does not absorb.
+duplex sponge below, and the rows authenticated by pruned Merkle openings, which the sponge does
+not absorb.
 
-The proof is `Proof`; its openings are grouped in phases, which its
-wire encoding (a compression layer formalized in `lean_vm`) needs.
+The proof is bytes read at both ends, none left over (`doc/leanvm`, `sec:e2e-proof`): what the
+sponge absorbs from the front, the openings from the back. The pruning idea is scaraven's
+(https://github.com/scaraven).
 -/
 
 @[expose] public section
@@ -115,10 +116,9 @@ inductive VerifierProgram (α : Type) : Type where
   build it with `bits ≥ 1` only (`grindProofOfWork`). -/
   | grind (bits : ℕ) (k : VerifierProgram α)
   /-- Read a Merkle root as two scalars (`digestFromHalves`), the committed matrix being
-  `2^height` rows of `width` words. -/
-  | commit (height width : ℕ) (k : VerifierProgram α)
-  /-- Open rows of the `i`-th commitment at `positions`, each with its authentication path;
-  continue with the rows. -/
+  `2^height` leaves of `width` words, each `width - row` zeros then its row of `row` words. -/
+  | commit (height width row : ℕ) (k : VerifierProgram α)
+  /-- Open the `i`-th commitment at `positions` (`openWith`); continue with the leaves. -/
   | query (i : ℕ) (positions : List ℕ) (k : List (List K) → VerifierProgram α)
 
 namespace VerifierProgram
@@ -131,7 +131,7 @@ def bind : VerifierProgram α → (α → VerifierProgram β) → VerifierProgra
   | read k, f => read fun x ↦ (k x).bind f
   | sample k, f => sample fun x ↦ (k x).bind f
   | grind b k, f => grind b (k.bind f)
-  | commit h w k, f => commit h w (k.bind f)
+  | commit h w r k, f => commit h w r (k.bind f)
   | query i ps k, f => query i ps fun r ↦ (k r).bind f
 
 instance : Monad VerifierProgram where
@@ -161,11 +161,11 @@ permutation, no step of the program. -/
 def grindProofOfWork (bits : ℕ) : VerifierProgram Unit :=
   if bits = 0 then ret () else grind bits (ret ())
 
-/-- Read a commitment to a matrix of `2^height` rows of `width` words. -/
-def readCommitment (height width : ℕ) : VerifierProgram Unit := commit height width (ret ())
+/-- Read a commitment to `2^height` leaves of `width` words, each zeros then a row of `row`. -/
+def readCommitment (height width row : ℕ) : VerifierProgram Unit := commit height width row (ret ())
 
-def queryOpenings (i : ℕ) (positions : List ℕ) : VerifierProgram (List (List K)) := query i
-    positions ret
+def queryOpenings (i : ℕ) (positions : List ℕ) : VerifierProgram (List (List K)) :=
+  query i positions ret
 
 def require (c : Prop) [Decidable c] : VerifierProgram Unit := if c then ret () else fail
 
@@ -173,42 +173,103 @@ end VerifierProgram
 
 abbrev Bytes : Type := List UInt8
 
+/-- A proof: the bytes the verifier reads. -/
+abbrev Proof : Type := Bytes
+
 /-! ## Proofs and the run -/
 
 /-- The proof-of-work predicate on the third lane of the permutation that absorbed the nonce: its
 low `bits` bits are zero, all `64` of them from `64` bits on. -/
 def powOk (bits : ℕ) (pow : UInt64) : Bool := decide (pow.toNat % 2 ^ bits = 0)
 
-/-- One Merkle opening: the position it opens, the leaf's words and the siblings from the leaf
-up. -/
+/-- One query's opening as the verifier rebuilds it: the position, the leaf's words and the
+siblings from the leaf up. -/
 structure Opening where
   leafIndex : ℕ
   leaf : List K
   /-- The siblings from the leaf up. -/
   path : List Digest256
 
-/-- A proof: the scalar stream, and the Merkle openings, one phase per commitment opened, each
-query's opening in the order the verifier samples the queries. -/
-structure Proof where
-  /-- The scalars the prover sends, in order. -/
-  stream : List E
-  /-- The Merkle openings, one list per phase, in order. -/
-  openings : List (List Opening)
+/-- What a run read of the proof, in order: every scalar, nonces and roots' halves included, and
+for each opening, each query's. -/
+structure Read where
+  scalars : List E := []
+  openings : List (List Opening) := []
 
-/-- The compiled verifier's state: the sponge, the scalars and openings not yet read, and the
-roots read so far, each with its height and width. -/
+/-- The compiled verifier's state: the sponge, the bytes not yet read, the roots read so far, each
+with its tree's height, leaf width and row width, and what was read. -/
 structure VerifierProgramState where
   sponge : Sponge
-  /-- The scalars not yet read. -/
-  stream : List E
-  /-- The phases of openings not yet read. -/
-  openings : List (List Opening)
-  /-- The roots read so far, each with its tree's height and width. -/
-  roots : List (Digest256 × ℕ × ℕ)
+  /-- The bytes not yet read: absorbed items are read from the front, openings from the back. -/
+  proof : Bytes
+  roots : List (Digest256 × ℕ × ℕ × ℕ)
+  read : Read := {}
+
+/-! ## Reading bytes -/
+
+/-- The first `n` bytes and the rest, if there are `n`. -/
+def takeBytes (n : ℕ) (bytes : Bytes) : Option (Bytes × Bytes) :=
+  if (bytes.take n).length = n then some (bytes.take n, bytes.drop n) else none
+
+/-- A word: eight bytes, little-endian. -/
+def takeWord (bytes : Bytes) : Option (K × Bytes) :=
+  (takeBytes 8 bytes).map fun (word, rest) ↦ (K.ofLane (littleEndianLane word 0), rest)
+
+/-- A scalar: its two words, `y^0` first. -/
+def takeScalar (bytes : Bytes) : Option (E × Bytes) := do
+  let (c0, bytes) ← takeWord bytes
+  let (c1, bytes) ← takeWord bytes
+  pure (E.ofLimbs c0 c1, bytes)
+
+/-- `n` words. -/
+def takeWords : ℕ → Bytes → Option (List K × Bytes)
+  | 0, bytes => some ([], bytes)
+  | n + 1, bytes => do
+    let (w, bytes) ← takeWord bytes
+    let (ws, bytes) ← takeWords n bytes
+    pure (w :: ws, bytes)
+
+/-- The last `n` bytes and the bytes before them, if there are `n`. -/
+def takeBytesBack (n : ℕ) (bytes : Bytes) : Option (Bytes × Bytes) :=
+  if n ≤ bytes.length then some (bytes.drop (bytes.length - n), bytes.take (bytes.length - n))
+  else none
+
+/-- A row of `n` words from the back: the last `8n` bytes, its words little-endian in order. -/
+def takeRowBack (n : ℕ) (bytes : Bytes) : Option (List K × Bytes) := do
+  let (row, rest) ← takeBytesBack (8 * n) bytes
+  let (words, _) ← takeWords n row
+  pure (words, rest)
+
+/-- A digest from the back: the last 32 bytes, four little-endian words. -/
+def takeDigestBack (bytes : Bytes) : Option (Digest256 × Bytes) :=
+  (takeBytesBack 32 bytes).map fun (d, rest) ↦
+    (#v[littleEndianLane d 0, littleEndianLane d 1, littleEndianLane d 2, littleEndianLane d 3],
+      rest)
+
+/-- Node `i` beside its sibling: the parent's index, the left node and the right one. -/
+def beside (i : ℕ) (node sibling : Digest256) : ℕ × Digest256 × Digest256 :=
+  if i % 2 = 0 then (i / 2, node, sibling) else (i / 2, sibling, node)
+
+/-- One level of an opening's nodes, ascending, each beside its sibling: the next node where it is
+the sibling, else a digest read from the back. -/
+def pairUp : List (ℕ × Digest256) → Bytes → Option (List (ℕ × Digest256 × Digest256) × Bytes)
+  | [], bytes => some ([], bytes)
+  | [(i, node)], bytes =>
+    (takeDigestBack bytes).map fun (sibling, bytes) ↦ ([beside i node sibling], bytes)
+  | (i, node) :: (j, next) :: rest, bytes =>
+    if i % 2 = 0 ∧ j = i + 1 then
+      (pairUp rest bytes).map fun (pairs, bytes) ↦ ((i / 2, node, next) :: pairs, bytes)
+    else do
+      let (sibling, bytes) ← takeDigestBack bytes
+      let (pairs, bytes) ← pairUp ((j, next) :: rest) bytes
+      pure (beside i node sibling :: pairs, bytes)
+termination_by nodes => nodes.length
 
 section Run
 
 variable {m : Type → Type} [Monad m] (π : KeccakState → m KeccakState)
+
+abbrev merkleLeafDigestWith (leaf : List K) : m Digest256 := keccak256With π (leaf.flatMap K.toBytes)
 
 /-- Climb a Merkle path from `node` at position `q`: at each level the position's low bit says
 whether `node` is the left child. -/
@@ -219,82 +280,104 @@ def climb : Digest256 → ℕ → List Digest256 → m Digest256
       else keccak256With π (digestBytes s ++ digestBytes node)
     climb parent (q / 2) ss
 
-abbrev merkleLeafDigestWith (leaf : List K) : m Digest256 := keccak256With π (leaf.flatMap K.toBytes)
-
-def openOne (root : Digest256) (height width position : ℕ) (opening : Opening) : m Bool :=
-  if opening.leaf.length = width ∧ opening.path.length = height then do
-    let top ← climb π (← merkleLeafDigestWith π opening.leaf) position opening.path
-    pure (decide (top.toList = root.toList))
-  else pure false
-
-/-- Open every position in order, consuming one opening each (`openOne`); the leaves, and the
-openings left. -/
-def openAll (root : Digest256) (height width : ℕ) :
-    List ℕ → List Opening → m (Option (List (List K) × List Opening))
-  | [], os => pure (some ([], os))
-  | _ :: _, [] => pure none
-  | q :: qs, o :: os => do
-    if ← openOne π root height width q o then
-      let rest ← openAll root height width qs os
-      pure (rest.map fun r ↦ (o.leaf :: r.1, r.2))
-    else pure none
-
-/-- Open one phase of a commitment of the given shape at `positions`: reject unless every leaf is
-`width` words and every path `height` siblings, then unless the phase's positions are `positions`,
-in order, then unless each path climbs to `root`, in order (at its position, which is the
-query's); the leaves. -/
-def openPhase (root : Digest256) (height width : ℕ) (positions : List ℕ) (phase : List Opening) :
-    m (Option (List (List K))) :=
-  if (∀ opening ∈ phase, opening.leaf.length = width ∧ opening.path.length = height) ∧
-      phase.map Opening.leafIndex = positions then do
-    match ← openAll π root height width positions phase with
-    | some (rows, _) => pure (some rows)
+/-- Climb `height` levels from `nodes`, ascending, reading from the back each sibling no node gives:
+every level's pairs, leaves first, and the nodes they reach. -/
+def climbLevels : ℕ → List (ℕ × Digest256) → Bytes →
+    m (Option (List (List (ℕ × Digest256 × Digest256)) × List (ℕ × Digest256) × Bytes))
+  | 0, nodes, bytes => pure (some ([], nodes, bytes))
+  | height + 1, nodes, bytes => match pairUp nodes bytes with
     | none => pure none
-  else pure none
+    | some (pairs, bytes) => do
+      let up ← pairs.mapM fun (i, l, r) ↦ do
+        pure (i, ← keccak256With π (digestBytes l ++ digestBytes r))
+      match ← climbLevels height up bytes with
+      | none => pure none
+      | some (levels, top, bytes) => pure (some (pairs :: levels, top, bytes))
+
+/-- The sibling of node `q` among a level's pairs. -/
+def siblingIn (pairs : List (ℕ × Digest256 × Digest256)) (q : ℕ) : Digest256 :=
+  match pairs.find? (·.1 = q / 2) with
+  | some (_, l, r) => if q % 2 = 0 then r else l
+  | none => default
+
+/-- **Open a commitment** at `positions` from the back of the proof's bytes, a token at a time:
+the leaves at the distinct positions, ascending, each `width - row` zeros then a row of `row` words
+read; then, a level at a time from the leaves up, each node beside its sibling, a digest read where
+no other node gives it; reject unless every node reached at the top is `root`, or if the bytes run
+out. Each query's opening, in order, and the bytes left before those read. -/
+def openWith (root : Digest256) (height width row : ℕ) (positions : List ℕ) (bytes : Bytes) :
+    m (Option (List Opening × Bytes)) := do
+  let distinct := positions.eraseDups.mergeSort (· ≤ ·)
+  let leaves? := distinct.foldlM (m := Option) (init := (([] : List (ℕ × List K)), bytes))
+    fun (acc, bytes) q ↦
+    (takeRowBack row bytes).map fun (words, bytes) ↦
+      (acc ++ [(q, List.replicate (width - row) 0 ++ words)], bytes)
+  match leaves? with
+  | none => pure none
+  | some (leaves, bytes) => do
+    let nodes ← leaves.mapM fun (q, leaf) ↦ do pure (q, ← merkleLeafDigestWith π leaf)
+    match ← climbLevels π height nodes bytes with
+    | none => pure none
+    | some (levels, top, bytes) =>
+      if top.all (·.2 = root) then
+        pure (some (positions.map (fun q ↦
+          ⟨q, ((leaves.find? (·.1 = q)).map (·.2)).getD [],
+            levels.zipIdx.map fun (pairs, level) ↦ siblingIn pairs (q / 2 ^ level)⟩), bytes))
+      else pure none
 
 /-- The compiled reading of a program: run it on the state, every challenge squeezed out of the
-sponge and every opening authenticated; `none` on rejection. What absorbs (a read, a commitment's
-two halves, a proof of work's nonce) rejects while a grind's challenge waits; a sample returns
-that challenge. A proof of work reads its nonce, unobserved, absorbs it with its tag and permutes
-(`absorbNonce`), and checks the permutation's third lane (`powOk`). A commitment's root is its two
-halves' digest (`digestFromHalves`). -/
+sponge and every opening authenticated; `none` on rejection, the bytes running out included. What
+absorbs (a read, a commitment's two halves, a proof of work's nonce) rejects while a grind's
+challenge waits; a sample returns that challenge. A proof of work reads its nonce, unobserved,
+absorbs it with its tag and permutes (`absorbNonce`), and checks the permutation's third lane
+(`powOk`). A commitment's root is its two halves' digest (`digestFromHalves`). Every scalar read
+and every opening is recorded (`Read`). -/
 def run {α : Type} : VerifierProgram α → VerifierProgramState → m (Option (α ×
     VerifierProgramState))
   | .ret a, s => pure (some (a, s))
   | .fail, _ => pure none
-  | .read k, s => match s.stream, s.sponge.ground with
-    | x :: xs, none => do
+  | .read k, s => match takeScalar s.proof, s.sponge.ground with
+    | some (x, rest), none => do
       let sponge ← absorb π s.sponge x dsObserve
-      run (k x) { s with sponge := sponge, stream := xs }
+      let read := { s.read with scalars := s.read.scalars ++ [x] }
+      run (k x) { s with sponge := sponge, proof := rest, read := read }
     | _, _ => pure none
   | .sample k, s => do
     let (c, sponge) ← squeeze π s.sponge
     run (k c) { s with sponge := sponge }
-  | .grind bits k, s => match s.stream, s.sponge.ground with
-    | n :: xs, none => do
+  | .grind bits k, s => match takeScalar s.proof, s.sponge.ground with
+    | some (n, rest), none => do
       let (pow, sponge) ← absorbNonce π s.sponge n
-      if powOk bits pow then run k { s with sponge := sponge, stream := xs } else pure none
+      let read := { s.read with scalars := s.read.scalars ++ [n] }
+      if powOk bits pow then run k { s with sponge := sponge, proof := rest, read := read }
+      else pure none
     | _, _ => pure none
-  | .commit height width k, s => match s.stream, s.sponge.ground with
-    | x0 :: x1 :: xs, none => do
-      let sponge ← absorb π s.sponge x0 dsObserve
-      let sponge ← absorb π sponge x1 dsObserve
-      let root := digestFromHalves (x0, x1)
-      run k { s with sponge := sponge, stream := xs, roots := s.roots ++ [(root, height, width)] }
-    | _, _ => pure none
-  | .query i ps k, s => match s.roots[i]?, s.openings with
-    | some (root, height, width), phase :: rest => do
-      match ← openPhase π root height width ps phase with
-      | some rows => run (k rows) { s with openings := rest }
+  | .commit height width row k, s => match takeScalar s.proof, s.sponge.ground with
+    | some (x0, rest), none => match takeScalar rest with
+      | some (x1, rest) => do
+        let sponge ← absorb π s.sponge x0 dsObserve
+        let sponge ← absorb π sponge x1 dsObserve
+        let root := digestFromHalves (x0, x1)
+        let read := { s.read with scalars := s.read.scalars ++ [x0, x1] }
+        let roots := s.roots ++ [(root, height, width, row)]
+        run k { s with sponge := sponge, proof := rest, roots := roots, read := read }
       | none => pure none
     | _, _ => pure none
+  | .query i ps k, s => match s.roots[i]? with
+    | some (root, height, width, row) => do
+      match ← openWith π root height width row ps s.proof with
+      | some (openings, rest) =>
+        let read := { s.read with openings := s.read.openings ++ [openings] }
+        run (k (openings.map (·.leaf))) { s with proof := rest, read := read }
+      | none => pure none
+    | none => pure none
 
-/-- Run a program on a proof from a seed state, and accept when it returns `true` with the
-stream and the openings fully consumed. -/
-def runProof (program : VerifierProgram Bool) (seed : KeccakState) (proof : Proof) : m Bool := do
-  match ← run π program ⟨⟨seed, [], none⟩, proof.stream, proof.openings, []⟩ with
-  | some (true, s) => pure (s.stream.isEmpty && s.openings.isEmpty)
-  | _ => pure false
+/-- Run a program on a proof from a seed state, and accept when it returns with every byte read:
+the front and back reads meet. -/
+def runProof (program : VerifierProgram Unit) (seed : KeccakState) (proof : Proof) : m Bool := do
+  match ← run π program ⟨⟨seed, [], none⟩, proof, [], {}⟩ with
+  | some (_, s) => pure s.proof.isEmpty
+  | none => pure false
 
 end Run
 

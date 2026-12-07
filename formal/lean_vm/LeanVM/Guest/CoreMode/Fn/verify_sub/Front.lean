@@ -7,18 +7,18 @@
 
 module
 
-public import LeanVM.Guest.B1.VerifySub.SoundOf
 public import LeanVM.Guest.Child.Reads
-public import LeanVM.Guest.B1.Common.Run
-public import LeanVM.Guest.CoreMode.Fam.ResF
+import LeanVM.Guest.B1.Common.Run
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«verify_sub»
+import LeanVM.Guest.Data.ValNames.verify_sub
+public import LeanVM.Guest.B1.VerifySub.SoundFront
+import Clean.Circuit.Explicit
 
 /-!
 # `verify_sub`'s front, read
 
 `runsTo_reads`: a run of a program of `n` reads (`Child.Reads`) from a carried sponge reads at most
-`n` words (`Child.run_reads`) and leaves a carried sponge. The front (`B1.VerifySub.vs_front`) runs
+`n` words (`runId_reads`) and leaves a carried sponge. The front (`B1.VerifySub.vs_front`) runs
 the bus's GKR walk and the tables' segment from carried sponges (`front_carried`), so their words are
 at most their reads (`reads_gkrPhase`, `reads_tablesSeg`), and with `verify_keccak`'s (`vkNeed`) they
 fit the stream (`vk_room`).
@@ -26,7 +26,7 @@ fit the stream (`vk_room`).
 
 namespace LeanVM.Guest.EndExec
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory LeanVM.Guest.B1
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.B1
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 
 @[expose] public section
@@ -44,14 +44,73 @@ public section
 
 /-! ## Reads of runs -/
 
+/-- **A typed run of a program of `n` reads takes at most `n` words of the stream.** -/
+theorem runId_reads {α : Type} : ∀ {p : VerifierProgram α} {n : ℕ} {Q : α → Prop},
+    Child.Reads p n Q → ∀ {s : TypedState} {r : α × TypedState}, runId p s = some r →
+      s.stream.length ≤ r.2.stream.length + n := by
+  intro p
+  induction p with
+  | ret a =>
+    intro n Q _ s r h
+    obtain rfl : (a, s) = r := Option.some.inj h
+    exact Nat.le_add_right _ _
+  | fail => intro n Q _ s r h; cases h
+  | read k ih =>
+    intro n Q hp s r h
+    simp only [runId, runTyped] at h
+    split at h
+    next x xs hs _ =>
+      have := ih x (hp.2 x) h
+      have hn := hp.1
+      rw [hs]
+      dsimp only at this
+      simp only [List.length_cons]
+      omega
+    next => cases h
+  | sample k ih =>
+    intro n Q hp s r h
+    exact ih (Id.run (squeeze keccakF1600 s.sponge)).1 (hp.2 _)
+      (s := { s with sponge := (Id.run (squeeze keccakF1600 s.sponge)).2 }) h
+  | grind b k ih =>
+    intro n Q hp s r h
+    simp only [runId, runTyped] at h
+    split at h
+    next x xs hs _ =>
+      simp only [bind, pure] at h
+      split at h
+      · have := ih hp.2 h
+        have hn := hp.1
+        rw [hs]
+        dsimp only at this
+        simp only [List.length_cons]
+        omega
+      · cases h
+    next => cases h
+  | commit ht w row k ih =>
+    intro n Q hp s r h
+    simp only [runId, runTyped] at h
+    split at h
+    next x0 x1 xs hs _ =>
+      have := ih hp.2 h
+      have hn := hp.1
+      rw [hs]
+      dsimp only at this
+      simp only [List.length_cons]
+      omega
+    next => cases h
+  | query i ps k ih =>
+    intro n Q hp s r h
+    obtain ⟨_, _, _, _, _, rest, rows, -, -, -, h'⟩ :=
+      (runTyped_query_eq_some_iff _ _ i ps k s r).mp h
+    exact ih rows (hp.2 rows) (s := { s with openings := rest }) h'
+
 /-- **A run reads at most its program's reads**, from a carried sponge, and leaves one carried. -/
 theorem runsTo_reads {α : Type} {p : VerifierProgram α} {s s' : Fs} {xs : List E} {a : α} {n : ℕ}
     {Q : α → Prop} (hR : Child.Reads p n Q) (h : RunsTo p s xs a s') {sp : Sponge} (hc : s.Carries sp) :
     xs.length ≤ n ∧ ∃ sp', s'.Carries sp' := by
   obtain ⟨sp', hc', hrun⟩ := h sp hc [] [] []
-  obtain ⟨ys, hys, hl⟩ := Child.run_reads keccak256 keccakF1600 hR hrun
-  simp only [List.append_nil] at hys
-  rw [hys]
+  have hl := runId_reads hR hrun
+  simp only [List.append_nil, List.length_nil, Nat.zero_add] at hl
   exact ⟨hl, sp', hc'⟩
 
 theorem carries_of_runsTo {α : Type} {p : VerifierProgram α} {s s' : Fs} {xs : List E} {a : α}
@@ -118,12 +177,6 @@ theorem vk_room {d g t τ : ℕ} (hd : d < 34) (hg : g ≤ 2 + Child.gkrReads d 
   have h3 : 13 + (2 + Child.gkrReadsBound) + (busRestReads + Child.tableReads) + vkNeed 28 ≤ 8192 := by
     decide
   omega
-
-/-- A parameter's word, from a callee's parameters `v_0 .. v_(n-1)` matched to a call's arguments. -/
-theorem params_get {σ σ' : Val} {n : ℕ} {as : List V} (h : ((List.range n).map V.n).map σ = as.map σ')
-    {k : ℕ} (hk : k < n) {a : V} (ha : as[k]? = some a) : σ (.n k) = σ' a := by
-  have := congrArg (·[k]?) h
-  simpa [List.getElem?_map, List.getElem?_range hk, ha] using this
 
 /-- **The front's sponges are carried**, from the seed's permutation: the bus's GKR walk starts from
 one, and so does the tables' segment. -/

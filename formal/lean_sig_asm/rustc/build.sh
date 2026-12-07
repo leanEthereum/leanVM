@@ -15,17 +15,17 @@
 # dependency's absolute path when it lies outside the workspace, as the deployed crates do here, and it would apply the
 # repository's `.cargo/config.toml` (`target-cpu=native`). Here every crate's metadata is its name, every source path is
 # relative to the repository, the sysroot and the output directory are remapped, nothing is incremental, and the
-# target CPU is the baseline. The signatures use musl targets.
+# target CPU is the baseline. The signatures use musl targets, the harness's libc.
 # `-C lto=fat` on the static library with one codegen unit makes the assembly one module holding exactly what the
 # export reaches. The no_std entry crate aborts on panic; `-C panic=abort` leaves out unwinding tables.
 # `runtime.rs` supplies the required global allocator, trapping if the allocation-free verifier ever allocates.
 #
 # No SIMD or floating-point registers: the signature crates use `-neon` on AArch64 and `-sse,-sse2` on x86-64.
-# Kraken models general-purpose registers only. rustc warns that musl's ABI wants those features: no
-# floating-point value crosses any function boundary here, so the ABI is not affected. The entry crate defines
-# `memcpy` and `memset` itself (`mem.rs`), so the assembly holds every instruction a verification runs. The raw
-# assembly is the artifact (`bindings/proved_sphincs/build.rs` and `ingest/faithful.sh` assemble it): rustc's own
-# object is not emitted, as rustc 1.99.1's object and assembly code generation differ under fat LTO.
+# Kraken models general-purpose registers only. rustc warns that musl's ABI wants those features: no floating-point
+# value crosses any function boundary here, so the ABI is not affected. The entry crate defines `memcpy` and `memset`
+# itself (`mem.rs`), so the assembly holds every instruction a verification runs. The raw assembly is the artifact
+# (`bindings/proved_sphincs/build.rs` and `rustc/ingest/faithful.sh` assemble it): rustc's own object is not emitted,
+# as rustc 1.99.1's object and assembly code generation differ under fat LTO.
 set -euo pipefail
 
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
@@ -40,45 +40,43 @@ sources=(crates/keccak256/src crates/lean_xmss/src crates/lean_sphincs/src forma
 
 # build SRC OUT: writes the signatures assembly and its shared hashes.
 build() {
-  local src=$1 out=$2 deps sysroot program asm target arch cpu crate entry
+  local src=$1 out=$2 deps sysroot asm target arch cpu crate entry
   local targets flags arch_flags
   deps=$(mktemp -d)
   sysroot=$(rustc --print sysroot)
-  for program in signatures; do
-    asm=$out/asm crate=signatures entry=formal/lean_sig_asm/rustc/signatures.rs
-    targets=(x86_64-unknown-linux-musl aarch64-unknown-linux-musl)
-    mkdir -p "$asm"
-    for target in "${targets[@]}"; do
-      arch=${target%%-*}
-      arch_flags=()
-      case $arch in
-        # LLVM 23's `.prefalign` is unsupported by the harness's assembler.
-        x86_64) cpu=x86-64 arch_flags=(-C llvm-args=-align-all-functions=4 -C target-feature=-sse,-sse2) ;;
-        aarch64) cpu=generic arch_flags=(-C target-feature=-neon) ;;
-      esac
-      flags=(
-        --edition 2024 --target "$target" -C target-cpu="$cpu"
-        -C opt-level=3 -C codegen-units=1 -C panic=abort -C debuginfo=0 -C debug-assertions=no -C overflow-checks=no
-        --remap-path-prefix="$src/=" --remap-path-prefix="$sysroot=/sysroot" --remap-path-prefix="$deps/=" --remap-path-prefix="$asm/="
-        "${arch_flags[@]}"
-      )
-      (
-        cd "$src"
-        mkdir -p "$deps/$target"
-        flags+=(-L dependency="$deps/$target" --out-dir "$deps/$target")
-        rustc "${flags[@]}" --crate-type rlib --crate-name keccak256 -C metadata=keccak256 crates/keccak256/src/lib.rs
-        for dependency in lean_xmss lean_sphincs; do
-          rustc "${flags[@]}" --crate-type rlib --crate-name "$dependency" -C metadata="$dependency" \
-            --extern keccak256="$deps/$target/libkeccak256.rlib" "crates/$dependency/src/lib.rs"
-        done
-        rustc "${flags[@]}" --crate-type staticlib --crate-name "$crate" -C metadata="$crate" -C lto=fat \
-          --extern "lean_xmss=$deps/$target/liblean_xmss.rlib" \
-          --extern "lean_sphincs=$deps/$target/liblean_sphincs.rlib" \
-          --emit "link=$deps/$target/libsignatures.a,asm=$asm/signatures-$arch.s" "$entry"
-        rustc "${flags[@]}" --crate-type lib --crate-name sphincs_wrapper -C metadata=sphincs_wrapper \
-          --emit "asm=$asm/wrapper-$arch.s" formal/lean_sig_asm/rustc/wrapper.rs
-      )
-    done
+  asm=$out/asm crate=signatures entry=formal/lean_sig_asm/rustc/signatures.rs
+  targets=(x86_64-unknown-linux-musl aarch64-unknown-linux-musl)
+  mkdir -p "$asm"
+  for target in "${targets[@]}"; do
+    arch=${target%%-*}
+    arch_flags=()
+    case $arch in
+      # LLVM 23's `.prefalign` is unsupported by the harness's assembler.
+      x86_64) cpu=x86-64 arch_flags=(-C llvm-args=-align-all-functions=4 -C target-feature=-sse,-sse2) ;;
+      aarch64) cpu=generic arch_flags=(-C target-feature=-neon) ;;
+    esac
+    flags=(
+      --edition 2024 --target "$target" -C target-cpu="$cpu"
+      -C opt-level=3 -C codegen-units=1 -C panic=abort -C debuginfo=0 -C debug-assertions=no -C overflow-checks=no
+      --remap-path-prefix="$src/=" --remap-path-prefix="$sysroot=/sysroot" --remap-path-prefix="$deps/=" --remap-path-prefix="$asm/="
+      "${arch_flags[@]}"
+    )
+    (
+      cd "$src"
+      mkdir -p "$deps/$target"
+      flags+=(-L dependency="$deps/$target" --out-dir "$deps/$target")
+      rustc "${flags[@]}" --crate-type rlib --crate-name keccak256 -C metadata=keccak256 crates/keccak256/src/lib.rs
+      for dependency in lean_xmss lean_sphincs; do
+        rustc "${flags[@]}" --crate-type rlib --crate-name "$dependency" -C metadata="$dependency" \
+          --extern keccak256="$deps/$target/libkeccak256.rlib" "crates/$dependency/src/lib.rs"
+      done
+      rustc "${flags[@]}" --crate-type staticlib --crate-name "$crate" -C metadata="$crate" -C lto=fat \
+        --extern "lean_xmss=$deps/$target/liblean_xmss.rlib" \
+        --extern "lean_sphincs=$deps/$target/liblean_sphincs.rlib" \
+        --emit "link=$deps/$target/libsignatures.a,asm=$asm/signatures-$arch.s" "$entry"
+      rustc "${flags[@]}" --crate-type lib --crate-name sphincs_wrapper -C metadata=sphincs_wrapper \
+        --emit "asm=$asm/wrapper-$arch.s" formal/lean_sig_asm/rustc/wrapper.rs
+    )
   done
   rm -rf "$deps"
   (

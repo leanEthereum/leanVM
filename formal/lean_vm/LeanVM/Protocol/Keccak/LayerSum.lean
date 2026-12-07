@@ -8,11 +8,23 @@ public import LeanVM.Protocol.Verifier.KeccakPack
 public import LeanVM.Protocol.EndToEnd.Complete.Sumcheck
 import LeanVM.Protocol.Keccak.Linear
 
--- LeanVM/Protocol/Keccak/LayerAlg.lean
-section
+/-!
+# A Keccak layer's sumchecks
+
+The specification of one layer of the Keccak reduction. In order:
+
+* the product polynomial of a layer (`Gpoly`, `ClaimTrue`);
+* sumcheck rounds as specifications, for a family of claims (`PolyLE`, `RoundSplit`);
+* the layer's sumchecks and the next claim: the pack rounds and the position rounds as sumcheck
+  families (`FP_eqFamily`, `FX_plainFamily`).
+-/
+
+namespace LeanVM.Protocol.KeccakGkr
+
+@[expose] public section
 
 /-!
-# A layer: the product polynomial
+## A layer: the product polynomial
 
 States are given by segment `m`, step `x` and position `j` (`States`). A claim
 `(value, μ, point, w)` on states `st` (`ClaimTrue`, `doc/leanvm` eq. `keccak:eq:claim` with the
@@ -34,13 +46,11 @@ is (`Gpoly`, eq. `keccak:eq:product`)
 * `natDegree_Gpoly`: `G` has degree at most `46`.
 -/
 
-namespace LeanVM.Protocol.KeccakGkr
+section
 
 open LeanVM.Parameters LeanVM.Protocol.Verifier LeanVM.Protocol.EndToEnd.Complete Finset Polynomial
 
-@[expose] public section
-
-/-! ## Claims -/
+/-! ### Claims -/
 
 /-- States by segment, step and position. -/
 abbrev States : Type := ℕ → ℕ → ℕ → Bool
@@ -79,7 +89,7 @@ def layerRC (step m : ℕ) : UInt64 := keccakRC.getD (keccakDepth * (m + 1) - st
 /-- The states after the layer's round. -/
 def afterRound (T : States) (step : ℕ) : States := fun m x j ↦ roundB (layerRC step m) (T m x) j
 
-/-! ## The product polynomial -/
+/-! ### The product polynomial -/
 
 /-- A pack's bits entering χ at position `j`, embedded: `Σ_i b(z, i, j)·emb_i`. -/
 noncomputable def SP (T : States) (P z j : ℕ) : E[X] :=
@@ -140,7 +150,7 @@ theorem natDegree_Gpoly (T : States) (P : ℕ) (point w : List E) :
     (natDegree_sum_le_of_forall_le _ _ fun j _ ↦ (natDegree_C_mul_le _ _).trans
       (natDegree_Gterm T P z j))
 
-/-! ## The projection check -/
+/-! ### The projection check -/
 
 /-- ι's weight: `Σ_{z < 64, RC bit z} w_z`. -/
 def iotaW (rc : UInt64) (w : List E) : E :=
@@ -245,7 +255,7 @@ theorem iota_eq (step P : ℕ) (point w : List E) (hpt : point.length = P + 1) :
   rw [eqKernel_getD, hl, ite_eq_left (by simpa using hm), sumE_filterMap_range]
   rfl
 
-/-! ## The value at the evaluation point -/
+/-! ### The value at the evaluation point -/
 
 /-- A pack's state entering χ at `s`: `Σ_i emb_i(s)·b(z, i, j)`. -/
 noncomputable def Shat0 (T : States) (P : ℕ) (s : E) (z j : ℕ) : E :=
@@ -280,15 +290,9 @@ theorem polyEval_gList {G : E[X]} (hG : G.natDegree ≤ 46) (s : E) :
   exact Finset.sum_congr rfl fun c hc ↦ by rw [gList_getD G (Finset.mem_range.1 hc)]
 
 end
-end LeanVM.Protocol.KeccakGkr
-
-end
-
--- LeanVM/Protocol/Keccak/Rounds.lean
-section
 
 /-!
-# Sumcheck rounds as specifications
+## Sumcheck rounds as specifications
 
 A sumcheck is stated for a family `F q acc` of claims, one per candidate `q` and per list `acc`
 of challenges drawn so far: the running claim should be `F q acc`. The family is a valid
@@ -305,15 +309,13 @@ sumcheck family when, for each `acc`, `x ↦ F q (acc ++ [x])` is a polynomial o
 * `packSpec` (`keccakPackRounds`, `crates/verifier/src/keccak.rs`): the normalized equality-mode rounds, from doom of `value = F q acc` to doom of `value' = F q (acc ++ point)`. Each challenge uses the conservative bound `L₀ · (d + 1)/|E|`, matching the deployed grinding schedule.
 -/
 
-namespace LeanVM.Protocol.KeccakGkr
+section
 
 open LeanVM.Parameters LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 open LeanVM.Protocol.EndToEnd.Front LeanVM.Protocol.EndToEnd.Complete Polynomial
 open scoped ENNReal
 
-@[expose] public section
-
-/-! ## Schwartz–Zippel -/
+/-! ### Schwartz–Zippel -/
 
 /-- The error of a degree-`d` check: `d/|E|`. -/
 noncomputable def errE (d : ℕ) : ℝ≥0∞ := d * (Fintype.card E : ℝ≥0∞)⁻¹
@@ -371,7 +373,7 @@ theorem msg_escape {msg : List E} {d : ℕ} (hd : msg.length - 1 ≤ d) {f : E �
   · exact (natDegree_mul_le).trans (by have := natDegree_listPoly msg; omega)
   · exact (natDegree_mul_le).trans (by omega)
 
-/-! ## The round polynomial's reads -/
+/-! ### The round polynomial's reads -/
 
 variable {β : Type} {C : List Ev → Set β} {εmax T : ℝ≥0∞}
 
@@ -455,7 +457,7 @@ noncomputable def roundSpec (hst : Stable C) (A : β → Prop) (hT : T ≤ εmax
           (fun _ h ↦ ⟨by simp [h.1]; omega, split_some r claim tail, h.2⟩) (fun _ _ h ↦ h)
           le_rfl le_rfl le_rfl
 
-/-! ## Plain rounds -/
+/-! ### Plain rounds -/
 
 /-- A family of plain sumcheck claims, valid below `N` challenges: in each round the next claim
 is a polynomial of degree `d` in the challenge, and its values at `0` and `1` add to the
@@ -520,7 +522,7 @@ noncomputable def sumcheckSpec (hst : Stable C) (hcard : ∀ h, (C h).ncard ≤ 
           (fun _ h ↦ ⟨by simp [h.1], by simpa using h.2⟩) (fun _ _ h ↦ h) le_rfl le_rfl le_rfl
     · exact Spec.dead.mono (fun _ h ↦ hm h.1) (fun _ _ h ↦ h) le_rfl le_rfl le_rfl
 
-/-! ## Equality-mode rounds (`keccakPackRounds`) -/
+/-! ### Equality-mode rounds (`keccakPackRounds`) -/
 
 /-- A family of equality-mode claims at the point `r`: the next claim is a polynomial of degree
 `d` in the challenge, and the claim is its `(1 + r_k)·F(0) + r_k·F(1)`. -/
@@ -599,15 +601,9 @@ noncomputable def packSpec (hst : Stable C) (hcard : ∀ h, (C h).ncard ≤ L₀
     · exact Spec.dead.mono (fun _ h ↦ hm h.1) (fun _ _ h ↦ h) le_rfl le_rfl le_rfl
 
 end
-end LeanVM.Protocol.KeccakGkr
-
-end
-
--- LeanVM/Protocol/Keccak/LayerSum.lean
-section
 
 /-!
-# A layer: the sumchecks and the next claim
+## A layer: the sumchecks and the next claim
 
 After the evaluation point `s`, the packs' states at `s`, `Ŝ_j(z) = Σ_i emb_i(s)·b(z, i, j)`
 (`Shat0`), are extended multilinearly in the (pack, segment) point (`Shat`), and
@@ -629,15 +625,13 @@ is the summand of the pack rounds (eq. `keccak:eq:after-packs`):
   weights `emb_i(s)` (eq. `keccak:eq:flat` and step 6).
 -/
 
-namespace LeanVM.Protocol.KeccakGkr
+section
 
 open LeanVM.Parameters LeanVM.Protocol.Verifier LeanVM.Protocol.EndToEnd.Complete Finset Polynomial
 
-@[expose] public section
-
 variable (T : States) (P : ℕ) (s : E) (w : List E)
 
-/-! ## The pack and segment rounds -/
+/-! ### The pack and segment rounds -/
 
 /-- The packs' states at `s`, extended multilinearly in the (pack, segment) point. -/
 noncomputable def Shat (j : ℕ) (c : List E) : E :=
@@ -711,7 +705,7 @@ theorem FP_eqFamily {β : Type} (Tq : β → States) (r : List E) (hr : r.length
       List.singleton_append]
     ring
 
-/-! ## The position rounds -/
+/-! ### The position rounds -/
 
 /-- The packs' state at `c`, `k` columns along, extended over the position bits. -/
 noncomputable def Tk (c : List E) (k : ℕ) (p : List E) : E :=
@@ -794,7 +788,7 @@ theorem dot_weights (p : List E) (hp : p.length = 11) (hw : w.length = 1600) :
   rw [show keccakBits = w.length from hw.symm, dot_eqKernel p w (by rw [hp, hw]; norm_num), hw]
   rfl
 
-/-! ## The batched claim -/
+/-! ### The batched claim -/
 
 theorem list_sum_getD (l : List E) : l.sum = ∑ i ∈ range l.length, l.getD i 0 := by
   induction l with
@@ -863,6 +857,7 @@ theorem batch_eq (c p : List E) (hp : p.length = 11) (beta : E) :
   rw [transpose_bits, keccakInstanceWeights_getD s (Finset.mem_range.1 hi)]
 
 end
-end LeanVM.Protocol.KeccakGkr
 
 end
+
+end LeanVM.Protocol.KeccakGkr

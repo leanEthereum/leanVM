@@ -8,8 +8,22 @@
 module
 
 public import LeanVM.Guest.EndExecACur
-public import LeanVM.Guest.Bridge.AllocIdx
+import LeanVM.Guest.Bridge.AllocIdx
 import LeanVM.Guest.StmtsAppend
+import LeanVM.Guest.Bridge.AllocChk.All
+import LeanVM.Guest.EndExecYAl
+import LeanVM.Guest.EndExecJumpCells
+import LeanVM.Guest.EndExecC
+import LeanVM.Guest.Bridge.ProgAl
+import LeanVM.Guest.Bridge.JumpCells.All
+import LeanVM.Guest.Bridge.JumpCells
+import LeanVM.Guest.Bridge.FrameMap
+import LeanVM.Guest.Bridge.JumpCellsSound
+import LeanVM.Guest.Mode.HintsCtx
+import LeanVM.Guest.Bridge.TrackHonest
+import LeanVM.Prover.ExecuteSound
+import LeanVM.Guest.B1.Sig.PopsKit
+import Clean.Circuit.Explicit
 
 /-!
 # The allocation hints ready

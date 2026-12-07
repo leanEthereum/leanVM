@@ -8,11 +8,12 @@
 
 module
 
-public import LeanVM.Guest.B1.Main.AggCLib
 public import LeanVM.Guest.Data.NameStrings
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«aggregate_claims_loop1»
-import LeanVM.Guest.Data.ValNames.«aggregate_claims_loop2»
+import LeanVM.Guest.Data.ValNames.aggregate_claims_loop1
+import LeanVM.Guest.Data.ValNames.aggregate_claims_loop2
+public import LeanVM.Guest.B1.Fwd.Canon
+public import LeanVM.Guest.B1.Main.AggSqueeze
 
 namespace LeanVM.Guest.B1.Main
 
@@ -44,7 +45,6 @@ def isL26Load : Atom → Bool
       ((decide (p = .n (val% «aggregate_claims_loop1» "fresh")) || decide (p = .n (val% «aggregate_claims_loop1» "carried"))) && decide (o = 23))
   | _ => false
 
-set_option maxRecDepth 100000 in
 theorem l26_stores : storesOf 7 (coreProgram.getD idx% «aggregate_claims_loop1» default).body =
     l26Stores := by
   decide +kernel
@@ -67,12 +67,10 @@ noncomputable def l26COk : Bool :=
   isMul P (.n (val% «aggregate_claims_loop1» "s6#3")) (.n (val% «aggregate_claims_loop1» "lam")) (.n (val% «aggregate_claims_loop1» "s6#2")) && P.any (isAddAt (.n (val% «aggregate_claims_loop1» "s6#4")) (.n (val% «aggregate_claims_loop1» "s6#1")) (.n (val% «aggregate_claims_loop1» "s6#3"))) &&
   isMul P (.n (val% «aggregate_claims_loop1» "s6#5")) (.n (val% «aggregate_claims_loop1» "lam_pow")) (.n (val% «aggregate_claims_loop1» "s6#4")) && P.any (isAddAt (.n (val% «aggregate_claims_loop1» "s6#6")) (.n (val% «aggregate_claims_loop1» "s6#0")) (.n (val% «aggregate_claims_loop1» "s6#5")))
 
-set_option maxRecDepth 100000 in
 theorem l26_shape : loopShapeF (coreProgram.getD idx% «aggregate_claims_loop1» default)
     fn_idx% «aggregate_claims_loop1» = true ∧
     (coreProgram.getD idx% «aggregate_claims_loop1» default).params.length = 7 := by decide +kernel
 
-set_option maxRecDepth 100000 in
 theorem l26c_ok : l26COk = true := by decide +kernel
 
 /-! ## `aggregate_claims_loop2` -/
@@ -99,7 +97,6 @@ def isL27Load : Atom → Bool
       ((decide (p = .n (val% «aggregate_claims_loop2» "bc_point1")) || decide (p = .n (val% «aggregate_claims_loop2» "fresh")) || decide (p = .n (val% «aggregate_claims_loop2» "carried"))) && decide (o < 23))
   | _ => false
 
-set_option maxRecDepth 100000 in
 theorem l27_stores : storesOf 8 (coreProgram.getD idx% «aggregate_claims_loop2» default).body =
     l27Stores := by
   decide +kernel
@@ -122,12 +119,10 @@ noncomputable def l27COk : Bool :=
   P.any (isAddAt (.n (val% «aggregate_claims_loop2» "s4#4")) (.n (val% «aggregate_claims_loop2» "eq_fresh@23")) (.n (val% «aggregate_claims_loop2» "s4#3"))) && isMul P (.n (val% «aggregate_claims_loop2» "s4#5")) (.n (val% «aggregate_claims_loop2» "s4#2")) (.n (val% «aggregate_claims_loop2» "s4#4")) &&
   P.any (isAddAt (.n (val% «aggregate_claims_loop2» "s4#6")) (.n (val% «aggregate_claims_loop2» "s4#1")) (.n (val% «aggregate_claims_loop2» "s4#5"))) && isMul P (.n (val% «aggregate_claims_loop2» "s4#7")) (.n (val% «aggregate_claims_loop2» "bc_wsum")) (.n (val% «aggregate_claims_loop2» "xc"))
 
-set_option maxRecDepth 100000 in
 theorem l27_shape : loopShapeF (coreProgram.getD idx% «aggregate_claims_loop2» default)
     fn_idx% «aggregate_claims_loop2» = true ∧
     (coreProgram.getD idx% «aggregate_claims_loop2» default).params.length = 8 := by decide +kernel
 
-set_option maxRecDepth 100000 in
 theorem l27c_ok : l27COk = true := by decide +kernel
 
 end

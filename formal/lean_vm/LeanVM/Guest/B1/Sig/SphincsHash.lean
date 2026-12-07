@@ -9,8 +9,9 @@
 module
 
 public import LeanVM.Guest.B1.Sig.XmssScheme
-public import LeanVM.Guest.B1.Sig.WotsSound
+import LeanVM.Guest.B1.Sig.WotsSound
 public import LeanVM.Guest.B1.Sig.SphincsAdrs
+import LeanVM.Guest.WithHashBridge
 
 /-!
 # leanSPHINCS's hash over cells

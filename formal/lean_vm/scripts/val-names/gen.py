@@ -14,7 +14,7 @@ statement `d` past `NAME`'s, those between naming no new value). A cited name th
 has fails, naming the proofs that cite it: the function changed, and those proofs follow it.
 `--check` writes nothing and fails when a file differs. Run from `lean_vm`.
 """
-import os, re, subprocess, sys
+import concurrent.futures, os, re, subprocess, sys
 
 sys.path.append(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 import genfiles  # noqa: E402
@@ -93,8 +93,11 @@ def render(f, rows):
 def main():
     check = "--check" in sys.argv
     dump = sys.argv[sys.argv.index("--dump") + 1] if "--dump" in sys.argv else None
-    c = cited()
-    t = names(dump) if c else {}
+    # the compiled guest's names, read by the guest-core executable while the citations are scanned
+    with concurrent.futures.ThreadPoolExecutor(1) as pool:
+        future = pool.submit(names, dump)
+        c = cited()
+        t = future.result() if c else {}
     bad, files = [], {}
     fnames = {g for (g, _, _) in t}
     for f, cs in sorted(c.items()):

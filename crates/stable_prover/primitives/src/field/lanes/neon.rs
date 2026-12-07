@@ -39,18 +39,6 @@ fn regs(x: [u64; 8]) -> [V; 4] {
     unsafe { transmute(x) }
 }
 
-/// One product, the scalar [`F128`] multiply, kept in vector registers.
-#[inline(always)]
-pub(crate) fn mul(a: F128, b: F128) -> F128 {
-    // SAFETY: both sides of each transmute are 128 plain bits.
-    unsafe {
-        transmute::<V, F128>(reduce_pair(schoolbook(
-            transmute::<F128, V>(a),
-            transmute::<F128, V>(b),
-        )))
-    }
-}
-
 impl F64x8 {
     pub const ZERO: Self = Self([ZERO; 4]);
 

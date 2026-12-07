@@ -7,8 +7,9 @@
 
 module
 
-public import LeanVM.Guest.B1.Fwd.Canon
-public import LeanVM.Guest.B1.Tables.Basic
+public import LeanVM.Guest.B1.Common.Basic
+import LeanVM.Parameters.Generator
+import Mathlib.Data.List.GetD
 
 /-!
 # Layouts
@@ -22,8 +23,7 @@ its loads of them hold on every memory holding them.
 
 namespace LeanVM.Guest.B1.Tables
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
-open LeanVM.Guest.B1.Fwd
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core
 
 @[expose] public section
 

@@ -6,16 +6,25 @@
 
 module
 
-public import LeanVM.Guest.EndExecCoreRes
-public import LeanVM.Guest.EndExecCoreSt
-public import LeanVM.Guest.CoreMode.Fn.verify_bus_gkr.ResGkrQ
-public import LeanVM.Guest.CoreMode.Fn.verify_bus_gkr.ResGkrL
+import LeanVM.Guest.EndExecCoreSt
+import LeanVM.Guest.CoreMode.Fn.verify_bus_gkr.ResGkrQ
+import LeanVM.Guest.CoreMode.Fn.verify_bus_gkr.ResGkrL
 public import LeanVM.Guest.CoreMode.Fn.gkr_layer.Data
 public import LeanVM.Guest.CoreMode.Fn.gkr_layer.Fam
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«gkr_layer__L»
-import LeanVM.Guest.Data.ValNames.«gkr_layer__L_loop0»
-import LeanVM.Guest.Data.ValNames.«gkr_layer__L0_L0»
+import LeanVM.Guest.Data.ValNames.gkr_layer__L
+import LeanVM.Guest.Data.ValNames.gkr_layer__L_loop0
+import LeanVM.Guest.Data.ValNames.gkr_layer__L0_L0
+public import LeanVM.Guest.EndExecCoreFn
+public import LeanVM.Guest.B1.Gkr.GlT
+import LeanVM.Guest.CoreMode.Fam.MonoChain
+import LeanVM.Guest.EndExecW
+import LeanVM.Guest.CoreMode.Fam.RefAll
+import LeanVM.Guest.CoreMode.CoreLink
+import LeanVM.Guest.CoreMode.HeapCRun
+import LeanVM.Guest.B1.Gkr.GlCurs
+import Clean.Circuit.Basic
+import Std.Tactic.BVDecide.Normalize.Prop
 
 namespace LeanVM.Guest.EndExec
 
@@ -49,9 +58,9 @@ theorem glQC_inst {r : Ref} (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts coreP
         ⟨2, by omega, 0, by omega, h1, rfl⟩, ⟨3, by omega, 0, by omega, h1, rfl⟩,
         ⟨0, by omega, 1, by omega, h1, rfl⟩, ⟨1, by omega, 1, by omega, h1, rfl⟩,
         ⟨2, by omega, 1, by omega, h1, rfl⟩, ⟨3, by omega, 1, by omega, h1, rfl⟩]
-    have hf' : f = B1.Tables.glName p o := by rw [← find_name' hf, hn]
+    have hf' : f = B1.Tables.glName p o := by rw [← Program.id_of_find? hf, hn]
     subst hf'
-    obtain ⟨fn', hfn', -, hb'⟩ := B1.Tables.glIs_sound (B1.Tables.glIs_layers p hp o ho)
+    obtain ⟨fn', hfn', -, hb'⟩ := B1.fnIs_sound (B1.Tables.gl_fnIs_layers p hp o ho)
     obtain rfl : fn = fn' := Option.some.inj (hf.symm.trans hfn')
     obtain ⟨m, q, h3, hm, h4, h5, hsl, hroom⟩ := glQ_all hr I hI p hp o ho σ bufs kids ht
     obtain ⟨args, rets, hv⟩ := inst_valid' hr hI ht
@@ -115,7 +124,7 @@ theorem st_gl {r : Ref} (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts coreProgr
       σ (.n (valf% «gkr_layer» «_loop0» "cur")) = refMem r.img (a + (2 + valf% «gkr_layer» "stream")) * gen ^ q ∧ q + 32 ≤ 8192 := by
   obtain ⟨a, k, m, q, hhd, ha10, -, -, hkm, -, hld, hroom⟩ := glLQ_all hr I hI p hp o ho σ bufs kids ht
   obtain ⟨args, rets, fn', hf', -, es0, vs, hw, -, hh, -⟩ := inst_valid' hr hI ht
-  obtain ⟨fn, hf, -, hb⟩ := B1.Tables.glIs_sound (B1.Tables.glIs_loops p hp o ho)
+  obtain ⟨fn, hf, -, hb⟩ := B1.fnIs_sound (B1.Tables.gl_fnIs_loops p hp o ho)
   obtain rfl : fn' = fn := Option.some.inj (hf'.symm.trans hf)
   exact ⟨a, q, hhd, ha10, (gll_next hp ho hb hw hh hld).1, room_of hkm hroom⟩
 
@@ -141,7 +150,7 @@ theorem expFacts_ok : ∀ c ∈ expFacts, ExpOk c := by
       ⟨1, by omega, 1, by omega, rfl⟩, ⟨2, by omega, 0, by omega, rfl⟩, ⟨2, by omega, 1, by omega, rfl⟩,
       ⟨3, by omega, 0, by omega, rfl⟩, ⟨3, by omega, 1, by omega, rfl⟩]
   dsimp only at hJt hf hv ⊢
-  obtain ⟨fn', hf', hp', -⟩ := B1.Tables.glIs_sound (B1.Tables.glIs_layers p hp o ho)
+  obtain ⟨fn', hf', hp', -⟩ := B1.fnIs_sound (B1.Tables.gl_fnIs_layers p hp o ho)
   obtain rfl : fn = fn' := Option.some.inj (hf.symm.trans hf')
   rw [hp', glParams_eq] at hv
   obtain rfl : V.n (valf% «gkr_layer» "x_m") = v := Option.some.inj hv

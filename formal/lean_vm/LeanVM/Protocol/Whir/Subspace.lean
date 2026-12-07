@@ -9,9 +9,8 @@
 module
 
 import LeanVM.Parameters.Field
-public import Mathlib.Algebra.Polynomial.BigOperators
-public import Mathlib.Algebra.CharP.Two
-public import Mathlib.Algebra.MvPolynomial.Basic
+import Mathlib.Algebra.Polynomial.BigOperators
+import Mathlib.Algebra.CharP.Two
 public import Statement.Field
 
 /-!

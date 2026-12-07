@@ -10,13 +10,16 @@ module
 
 public import LeanVM.Guest.B1.Common.MutePops
 public import LeanVM.Guest.B1.Common.NoWitMute
-public import LeanVM.Guest.B1.Da.CellComplete
-public import LeanVM.Guest.Hints
-public import LeanVM.Guest.Memory.Uniform
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«da_verify_cell»
+import LeanVM.Guest.Data.ValNames.da_verify_cell
 import LeanVM.Guest.StmtsAppend
 public import LeanVM.Guest.Data.NameStrings
+public import LeanVM.Guest.Memory.Straight
+public import LeanVM.Guest.B1.Common.Basic
+import LeanVM.Guest.B1.Da.Interface
+public import LeanVM.Guest.B1.Da.CellComplete
+public import LeanVM.Guest.Memory.Uniform
+public import LeanVM.Guest.Hints
 
 /-!
 # A cell check's pops

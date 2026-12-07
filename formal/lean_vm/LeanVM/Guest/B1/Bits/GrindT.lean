@@ -9,10 +9,10 @@ module
 public import LeanVM.Guest.Renumber
 public import LeanVM.Guest.Word
 public import LeanVM.Guest.Pow
-import LeanVM.Guest.StmtsAppend
+public import LeanVM.Guest.StmtsAppend
 
 /-!
-# `grind_check`'s body (TRIAGE #21)
+# `grind_check`'s body
 
 `grind_check(word, tabs, nbits)` (`guests/lean_ethereum.py`, G below), `@inline`,
 hints the lane `word`'s low limb from bit `nbits` on as `n_win` windows in the exponent, `W = n_win

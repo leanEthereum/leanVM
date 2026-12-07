@@ -7,14 +7,19 @@
 
 module
 
-public import LeanVM.Guest.B1.Digest.PlacedLib
-public import LeanVM.Guest.B1.Digest.LoopComplete
+import LeanVM.Guest.B1.Digest.LoopComplete
 public import LeanVM.Guest.B1.Digest.ClaimListCChk
-public import LeanVM.Guest.B1.Main.KidsT
+import LeanVM.Guest.B1.Main.KidsT
 public import LeanVM.Guest.Budget.Bounded
-public import LeanVM.Guest.B1.Main.RelAtInP
+import LeanVM.Guest.B1.Main.RelAtInP
 public import LeanVM.Guest.B1.Main.MainPops
 public import LeanVM.Guest.Budget.BoundedL
+import LeanVM.Guest.B1.Da.AtBase
+import LeanVM.Guest.B1.Da.LevelsComplete
+import LeanVM.Guest.Memory.GuestWf
+import LeanVM.Guest.B1.Digest.Loops
+import LeanVM.Guest.B1.Digest.Range
+import LeanVM.Guest.Value.FieldBits
 
 /-!
 # Loops of atoms, placed with their pops
@@ -27,8 +32,9 @@ public import LeanVM.Guest.Budget.BoundedL
   it pops `bp`;
 * `loopA_stepAtP`: a loop helper (`loopShapeF`) whose block is atoms placing nothing is `CompleteAtLR` from the
   counter `g^k`, `k < m`, given the rest of the loop from `g^(k+1)`, which has its frames right after the
-  iteration's (`relAtInP_of_walk_loop`); `loopA_completeAtBP`: from every counter, by induction from the end,
-  within one frame per iteration and the tail of the call not entered at the end.
+  iteration's (`relAtInP_of_walk_loop`); `loopA_completeAtLR`: from every counter, by induction from the end,
+  by exactly one frame per iteration and the tail of the call not entered at the end; `loopA_completeAtBP`: within
+  those words.
 -/
 
 namespace LeanVM.Guest.B1.Digest
@@ -49,11 +55,6 @@ theorem isAtomS_straight : ∀ {ss : List Stmt}, ss.all isAtomS = true → ss.al
     simp only [List.all_cons, Bool.and_eq_true] at h ⊢
     refine ⟨?_, isAtomS_straight h.2⟩
     cases s <;> simp_all [isAtomS, Main.Stmt.straight]
-
-theorem fn_name_of_find' {f : FnId} {fn : Fn} (h : coreProgram.find? f = some fn) :
-    fn.id = f := by
-  have := List.find?_some h
-  simpa using this
 
 /-- **A block's entries** at `σ`: its skeleton spliced with no callee. -/
 noncomputable def blockPops (rd : Reader) (σ : Val) (ss : List Stmt) : List Pop :=
@@ -155,7 +156,7 @@ theorem loopA_stepAtP {f : FnId} {fn : Fn} (hf : coreProgram.find? f = some fn)
     · rename_i pre c g args hsl
       simp only [Bool.and_eq_true, beq_iff_eq] at hok'
       obtain ⟨hbody, -⟩ := splitLoopF_eq hsl
-      rw [Program.loop_of_find? hf, Fn.loop, hbody, fn_name_of_find' hf]
+      rw [Program.loop_of_find? hf, Fn.loop, hbody, Program.id_of_find? hf]
       simp [hok'.1.1.1.1]
     · exact absurd hok' (by simp)
   simp only [loopShapeF, Bool.and_eq_true, decide_eq_true_eq] at hok
@@ -295,6 +296,36 @@ theorem loopA_stepAtP {f : FnId} {fn : Fn} (hf : coreProgram.find? f = some fn)
     · exact absurd hc (by simp)
   · exact absurd hok (by simp)
 
+/-- **A loop of atoms from the counter `g^k`, `t + 1` iterations before its end, is complete, placed, with its
+pops**: by a tree of exactly one frame per iteration and the tail of the call not entered at the end, popping the
+blocks' entries `bp k ..< bp m` in order. -/
+theorem loopA_completeAtLR {f : FnId} {fn : Fn} (hf : coreProgram.find? f = some fn)
+    (hok : loopShapeF fn f = true) (hA : (loopPre fn).all isAtomS = true)
+    (hU : (atomsIn (loopPre fn)).all atomUnplaced = true) {κ : ℕ} {Lin : Layout} {N : E}
+    {rest : List E} {m : ℕ} (hN : N = gen ^ m) (hm : m < 2 ^ 34) {bp : ℕ → List Pop}
+    (hblk : ∀ k < m, LoopBlockInP κ fn Lin k N rest (bp k)) :
+    ∀ t k, k + 1 + t = m → CompleteAtLR fs cert κ f Lin (gen ^ k :: N :: rest)
+      (Returns []) (fun rd t' => t'.pops coreProgram rd = (List.range' k (t + 1)).flatMap bp)
+      (· = (t + 1) * fs f + fs (tailKey f)) := by
+  intro t
+  induction t with
+  | zero =>
+    intro k hk
+    refine (loopA_stepAtP fs cert hf hok hA hU hN hm (by omega) (hblk k (by omega)) (pt := [])
+      (Bd' := fun _ => True) (fun x _ hx => by rw [hx (by omega)]; omega)
+      fun h => absurd h (by omega)).mono (fun _ h => h) fun rd t' h => ?_
+    rw [h]
+    simp
+  | succ t ih =>
+    intro k hk
+    refine (loopA_stepAtP fs cert hf hok hA hU hN hm (by omega) (hblk k (by omega))
+      (fun x hx _ => ?_) fun _ => ih (k + 1) (by omega)).mono (fun _ h => h) fun rd t' h => ?_
+    · have := hx (by omega)
+      rw [show (t + 1 + 1) * fs f = (t + 1) * fs f + fs f by ring]
+      omega
+    · rw [h, ite_eq_left (show k + 1 < m by omega)]
+      conv_rhs => rw [List.range'_succ, List.flatMap_cons]
+
 /-- **A loop of atoms is complete, placed, within its frames, with its pops**: from every counter `g^k` below its
 end, by a tree popping the blocks' entries `bp k ..< bp m` in order. -/
 theorem loopA_completeAtBP {f : FnId} {fn : Fn} (hf : coreProgram.find? f = some fn)
@@ -305,31 +336,11 @@ theorem loopA_completeAtBP {f : FnId} {fn : Fn} (hf : coreProgram.find? f = some
     ∀ k < m, CompleteAtDTBR fs cert κ f Lin (gen ^ k :: N :: rest) (Returns [])
       (fun rd t => t.pops coreProgram rd = (List.range' k (m - k)).flatMap bp)
       ((m - k) * fs f + fs (tailKey f)) := by
-  have key : ∀ t k, k + 1 + t = m → CompleteAtLR fs cert κ f Lin (gen ^ k :: N :: rest)
-      (Returns []) (fun rd t' => t'.pops coreProgram rd = (List.range' k (t + 1)).flatMap bp)
-      (· ≤ (t + 1) * fs f + fs (tailKey f)) := by
-    intro t
-    induction t with
-    | zero =>
-      intro k hk
-      refine (loopA_stepAtP fs cert hf hok hA hU hN hm (by omega) (hblk k (by omega)) (pt := [])
-        (Bd' := fun _ => True) (fun x _ hx => by rw [hx (by omega)]; omega)
-        fun h => absurd h (by omega)).mono (fun _ h => h) fun rd t' h => ?_
-      rw [h]
-      simp
-    | succ t ih =>
-      intro k hk
-      refine (loopA_stepAtP fs cert hf hok hA hU hN hm (by omega) (hblk k (by omega))
-        (fun x hx _ => ?_) fun _ => ih (k + 1) (by omega)).mono (fun _ h => h) fun rd t' h => ?_
-      · have := hx (by omega)
-        rw [show (t + 1 + 1) * fs f = (t + 1) * fs f + fs f by ring]
-        omega
-      · rw [h, ite_eq_left (show k + 1 < m by omega)]
-        conv_rhs => rw [List.range'_succ, List.flatMap_cons]
   intro k hk
   obtain ⟨t, rfl⟩ : ∃ t, m = k + 1 + t := ⟨m - k - 1, by omega⟩
   rw [show k + 1 + t - k = t + 1 by omega]
-  exact (key t k rfl).toDTBR
+  exact ((loopA_completeAtLR fs cert hf hok hA hU hN hm hblk t k rfl).mono (fun _ h => h.le)
+    fun _ _ h => h).toDTBR
 
 end
 end LeanVM.Guest.B1.Digest

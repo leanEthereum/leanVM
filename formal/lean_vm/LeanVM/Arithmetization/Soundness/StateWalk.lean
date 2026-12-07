@@ -8,8 +8,10 @@
 
 module
 
-public import LeanVM.Arithmetization.Soundness.MemChannel
-public import LeanVM.Arithmetization.Soundness.Walk
+import LeanVM.Arithmetization.Soundness.MemChannel
+import LeanVM.Arithmetization.Soundness.Walk
+public import LeanVM.Arithmetization.Soundness.Bus
+import LeanVM.Arithmetization.Soundness.BytecodeChannel
 
 @[expose] public section
 

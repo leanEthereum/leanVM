@@ -8,13 +8,16 @@ module
 
 public import LeanVM.Guest.CoreRef
 public import LeanVM.Guest.B1.Ring.Interface
-public import LeanVM.Guest.B1.KeccakGkr.Lib
-public import LeanVM.Guest.B1.Eq.RsEqRun
+import LeanVM.Guest.B1.Eq.RsEqRun
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«ring_switch_weight»
-meta import LeanVM.Guest.KernelRfl
-import LeanVM.Guest.StmtsAppend
+import LeanVM.Guest.Data.ValNames.ring_switch_weight
+meta import LeanVM.KernelRfl
+public import LeanVM.Guest.StmtsAppend
 public import LeanVM.Guest.Data.NameStrings
+public import LeanVM.Guest.B1.Eq.MeaningP
+import LeanVM.Guest.B1.Common.Find
+import Mathlib.Data.List.GetD
+import Mathlib.Logic.Equiv.PartialEquiv
 
 /-!
 # `ring_switch_weight`

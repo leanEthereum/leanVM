@@ -15,7 +15,7 @@ weight. In the round binding coordinate `m` a table of log-height `τ_t ≤ m` *
 contributes the line `X·ω_t·σ_t`, `σ_t` its rows summed against the equality weights, computed
 once. An *active* table contributes `ω_t·(1 + e_m + X)·Σ_x eq(e_{<m}, x)·P_t(row x at X)`, each
 row a line in `X` between the folded columns' halves and `P_t` its constraints and forms batched by
-the powers of `ξ`, expanded as a quadratic in `X` (`formQuad`).
+the powers of `ξ`, expanded as a polynomial in `X` (`formPoly`).
 -/
 
 @[expose] public section
@@ -32,36 +32,15 @@ def foldHigh (c : E) (a : Array E) : Array E :=
   let h := a.size / 2
   Array.ofFn (n := h) fun i ↦ a.getD i 0 * (1 + c) + a.getD (i + h) 0 * c
 
-/-! ## Quadratics in the round's variable -/
+/-! ## Polynomials in the round's variable -/
 
-/-- `a₀ + a₁·X + a₂·X²`. -/
-abbrev Quad : Type := E × E × E
+/-- A monomial `c · Π_i x_i` with each column `x_i` the line `line i`, as a polynomial. -/
+def termPoly (line : ℕ → E × E) (term : List ℕ × E) : List E :=
+  term.1.foldl (fun a i ↦ mulLine (line i).1 (line i).2 a) [term.2]
 
-/-- The sum. -/
-def Quad.add (a b : Quad) : Quad := (a.1 + b.1, a.2.1 + b.2.1, a.2.2 + b.2.2)
-
-/-- A scalar multiple. -/
-def Quad.smul (s : E) (a : Quad) : Quad := (s * a.1, s * a.2.1, s * a.2.2)
-
-/-- The product with the line `l + d·X`, the cubic term dropped: exact on a quadratic times a line
-whose first factor is at most linear, which is all a monomial of two columns needs. -/
-def Quad.mulLine (a : Quad) (l d : E) : Quad :=
-  (a.1 * l, a.1 * d + a.2.1 * l, a.2.1 * d + a.2.2 * l)
-
-/-- A monomial `c · Π_i x_i` with each column `x_i` the line `line i`, as a quadratic. -/
-def termQuad (line : ℕ → E × E) (term : List ℕ × E) : Quad :=
-  term.1.foldl (fun a i ↦ Quad.mulLine a (line i).1 (line i).2) (term.2, 0, 0)
-
-/-- A polynomial (a `Form`'s terms) with each column a line, as a quadratic. -/
-def formQuad (terms : List (List ℕ × E)) (line : ℕ → E × E) : Quad :=
-  terms.foldl (fun acc term ↦ Quad.add acc (termQuad line term)) (0, 0, 0)
-
-/-- `c₀ + c₁·X + c₂·X² + c₃·X³`. -/
-abbrev Cubic : Type := E × E × E × E
-
-/-- The sum. -/
-def Cubic.add (a b : Cubic) : Cubic :=
-  (a.1 + b.1, a.2.1 + b.2.1, a.2.2.1 + b.2.2.1, a.2.2.2 + b.2.2.2)
+/-- A polynomial in the columns (a `Form`'s terms) with each column a line, as a polynomial. -/
+def formPoly (terms : List (List ℕ × E)) (line : ℕ → E × E) : List E :=
+  terms.foldl (fun acc term ↦ addCoeffs acc (termPoly line term)) []
 
 /-! ## A table's polynomial -/
 
@@ -105,22 +84,18 @@ def rowLine (F : Array (Array E)) (half x : ℕ) (i : ℕ) : E × E :=
   let lo := col.getD x 0
   (lo, col.getD (x + half) 0 + lo)
 
-/-- An active table's rows summed against the equality weights: `Σ_x eq[x] · P(row x at X)`. -/
-def activeQuad (terms : List (List ℕ × E)) (F : Array (Array E)) (eqm : Array E) (half : ℕ) :
-    Quad :=
-  Nat.fold half (fun x _ acc ↦
-    Quad.add acc (Quad.smul (eqm.getD x 0) (formQuad terms (rowLine F half x))))
-    (0, 0, 0)
+/-- An active table's rows summed against the equality weights: `Σ_x eq[x] · P(row x at X)`,
+a quadratic, the forms and constraints having degree at most two. -/
+def activePoly (terms : List (List ℕ × E)) (F : Array (Array E)) (eqm : Array E) (half : ℕ) :
+    List E :=
+  sumCoeffs 3 half fun x ↦ scaleCoeffs (eqm.getD x 0) (formPoly terms (rowLine F half x))
 
 /-- A table's contribution to the round binding coordinate `m`: `X·ω·σ` if it is waiting,
 `ω·(1 + e_m + X)·Σ_x eq[x]·P(row x at X)` if it is active. -/
-def tableCubic (e : List E) (m : ℕ) (eqm : Array E) (h : ℕ) (w σ : E)
-    (terms : List (List ℕ × E)) (F : Array (Array E)) : Cubic :=
-  if h ≤ m then (0, w * σ, 0, 0)
-  else
-    let g := activeQuad terms F eqm (2 ^ m)
-    let a := w * (1 + e.getD m 0)
-    (a * g.1, a * g.2.1 + w * g.1, a * g.2.2 + w * g.2.1, w * g.2.2)
+def tablePoly (e : List E) (m : ℕ) (eqm : Array E) (h : ℕ) (w σ : E)
+    (terms : List (List ℕ × E)) (F : Array (Array E)) : List E :=
+  if h ≤ m then [0, w * σ]
+  else mulLine (w * (1 + e.getD m 0)) w (activePoly terms F eqm (2 ^ m))
 
 /-- **The round polynomial**, its four coefficients constant first: the six tables'
 contributions, the equality weights of the coordinates below the bound one computed once. -/
@@ -128,9 +103,8 @@ def tableRound (e : List E) (logs : List ℕ) (terms : Array (List (List ℕ × 
     (sigma : Array E) (st : TableState) : List E :=
   let m := st.free - 1
   let eqm := eqTable (e.take m)
-  let c := Nat.fold 6 (fun t _ acc ↦ Cubic.add acc (tableCubic e m eqm (logs.getD t 0)
-    (st.weights.getD t 0) (sigma.getD t 0) (terms.getD t []) (st.cols.getD t #[]))) (0, 0, 0, 0)
-  [c.1, c.2.1, c.2.2.1, c.2.2.2]
+  sumCoeffs 4 6 fun t ↦ tablePoly e m eqm (logs.getD t 0) (st.weights.getD t 0) (sigma.getD t 0)
+    (terms.getD t []) (st.cols.getD t #[])
 
 /-- **The fold** at the challenge `c`, binding the highest free coordinate `m`: the active tables'
 columns fixed there, every weight times its factor. -/

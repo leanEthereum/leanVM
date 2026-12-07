@@ -2,7 +2,8 @@
 `gen.py` reads off the code:
 
 * `Pack/<pack>/Emit{m}.lean`: each function's choices (`emitSites`, `emitChoices`), its context (`emitCtx`) and
-  `emit_ok`, `emitOk` and `tablesOk` decided together by the kernel, in modules of about `PER_MODULE` instructions;
+  `emit_ok`, `emitOk` and `tablesOk` decided together by the kernel, in modules of about `PER_MODULE` instructions,
+  a small pack's with the packs after it (in the first's directory);
 * `Emit/Glue/Fn{b}.lean`: each such function's `EmitAt j`, through its links to the program (`Checked/Link*`);
 * `Emit/All.lean`: every function's `RunSound` from `EmitSound`, its windows' static checks and its completeness, from
   the emitter's modules. It fails if a function is off the emitter: no other check covers it.
@@ -34,7 +35,9 @@ import genfiles  # noqa: E402
 
 LEAN_VM = os.path.normpath(os.path.join(HERE, '..', '..'))
 GUEST = os.path.join(LEAN_VM, 'LeanVM', 'Guest')
-MAX_FN = 6000
+# A longer function is checked by windows, which take no function whose cuts hand on obligations
+# (`Emit.emitOkK2CLS_of_winsRCS`): the longest such, the level-0 `opening_queries` loop of the deepest path, is below.
+MAX_FN = 6500
 # From this many instructions, a function's `emit_ok` lifts the heartbeat limit (`set_option maxHeartbeats 0 in`):
 # the elaborator's check of its statement against the proof term passes 200000 heartbeats on the largest
 # `open_stacked` instances (4600 instructions and more), though the kernel does the checking.
@@ -60,34 +63,24 @@ def site(s):
         lst(str(x) for x in s.get('chain', [])), lst(str(x) for x in s.get('sel', [])))
 
 
-def trie(d):
-    """`d` (key to number) as an `Exec.Trie` literal: key `0` at the root, `m + 1` at key `m / 2` of the left child for
-    `m` even, of the right one otherwise (`Trie.get`'s keys); a node a line, written without recursion (the tries are
-    deep)."""
-    root = [None, None, None]
-    for key in sorted(d):
-        node, n = root, key
-        while n:
-            m = n - 1
-            j = 1 if m % 2 == 0 else 2
-            node[j] = node[j] or [None, None, None]
-            node, n = node[j], m // 2
-        node[0] = d[key]
-    out, todo = [], [root if d else None]
-    while todo:
-        x = todo.pop()
-        if isinstance(x, str):
-            out.append(x)
-        elif x is None:
-            out.append('.nil')
-        else:
-            out.append('\n  (.node %s ' % ('.none' if x[0] is None else '(.some %d)' % x[0]))
-            todo += [')', x[2], ' ', x[1]]
-    return ''.join(out).lstrip()
-
-
 def header(mod, what):
     return '/-\n  %s\n\n  %s\n  %s\n-/\n\nmodule\n\n' % (mod, GEN, what)
+
+
+def cells_text(k, locs):
+    """Function `k`'s values' cells `locs` as lanes of 16 bits in chunks of 1024 (`Emit.cellC`): chunk `j` holds cell
+    `1024·j + i` in bits `16·i` to `16·i + 15`."""
+    chunks = []
+    for j in range(0, max(len(locs), 1), 1024):
+        n = 0
+        for i, c in enumerate(locs[j:j + 1024]):
+            assert 0 <= c < 1 << 16, 'packs.py: a cell past 16 bits: %d' % c
+            n |= c << (16 * i)
+        chunks.append(n)
+    return (''.join('/-- `%s`: its values\' cells from %d on, as lanes. -/\n' % (k, 1024 * j) +
+                    'noncomputable def emitCells%d : ℕ := nat_hex%% "%x"\n\n' % (j, n) for j, n in enumerate(chunks)) +
+            '/-- `%s`: its values\' cells, lanes of 16 bits in chunks of 1024 (`Emit.cellC`). -/\n' % k +
+            'noncomputable def emitCells : List ℕ := %s\n\n' % lst('emitCells%d' % j for j in range(len(chunks))))
 
 
 def names(ks):
@@ -158,8 +151,7 @@ class Packs:
         chain = 'SelfsOk.nil'
         for f, _ in reversed(self.selfs_of(k)):
             i = self.j[D['stable'].get(f, f)]
-            chain = ('(SelfsOk.cons %d (by decide) (by decide) (by rw [core%d]; try rfl) (by rw [cert%d]; decide +kernel)\n'
-                     '      %s)' % (i, i, i, chain))
+            chain = '(SelfsOk.link %d rfl core%d cert%d rfl (by decide +kernel)\n      %s)' % (i, i, i, chain)
         return ('theorem cplOk%d : B2C.CplOk %d :=\n' % (j, j) +
                 '  cplOk_of_emitOkK2C (selfs := Fn.«%s».emitSelfs) (by decide) (by decide) emitAt%d.1 emitAt%d.2.2.2.1\n'
                 % (k, j, j) +
@@ -219,9 +211,7 @@ class Packs:
                 ',\n  '.join(site(s) for s in sites) + ']\n\n' +
                 '/-- `%s`: the emitter\'s choices. -/\n' % k +
                 'noncomputable def emitChoices : Emit.Choices := ⟨cert.locs, emitSites, fs, %d⟩\n\n' % fp0 +
-                '/-- `%s`: its values\' cells as a trie (`Emit.locOk`). -/\n' % k +
-                'noncomputable def emitLocT : Exec.Trie ℕ := data%% %s\n\n'
-                % trie(dict(enumerate(D['comp'][k]['locs']))) +
+                cells_text(k, D['comp'][k]['locs']) +
                 '/-- `%s`: its context. -/\n' % k +
                 'noncomputable def emitCtx : Emit.Ctx :=\n  ⟨%d, %s, Data.powTree, data%% %s, %d, %d, cert.pre, %s, '
                 'cert.sem, cert.mem,\n'
@@ -270,26 +260,32 @@ class Packs:
         return (('set_option maxHeartbeats 0 in\n' if self.prog.D['comp'][k]['count'] >= BIG_FN else '') +
                 '/-- `%s`: its code is the emitted code, and completeness\'s and sharing\'s checks pass. -/\n' % k +
                 'theorem emit_cplLS : Emit.emitOkK2CLS emitCtx Data.jtTrie core emitChoices code.code true\n'
-                '    (cert.withPows Data.powTree) %s plumb (listElementOrDefault Data.cplArms %d []) emitSelfs '
-                'emitLocT\n'
+                '    (cert.withPows Data.powTree) %s plumb (listElementOrDefault Data.cplArms %d []) emitSelfs\n'
+                '    %s\n'
                 '    %s %s %d = true := by\n'
                 '  rw [← Emit.emitOkK2CLS.kc_eq]\n  decide +kernel\n\n'
-                % (self.sigs(k), self.j[k], 'true' if main else 'false', 'Data.mainCells' if main else '0',
-                   self.lkc(k)))
+                % (self.sigs(k), self.j[k], self.cells(k)[0], 'true' if main else 'false',
+                   'Data.mainCells' if main else '0', self.lkc(k)))
+
+    def cells(self, k):
+        """How function `k`'s checks read its values' cells: the reader and its test, and the lemma that the test
+        passing gives `Emit.CellsOk`."""
+        return '(Emit.cellC emitCells) (Emit.lanesOk emitCells emitChoices.locs)', 'Emit.cellsOk_lanes'
 
     def cpl_tail(self, k):
         """Function `k`'s `emit_cplL`, `emit_cpl` and `emit_k2` from its `emit_cplLS`."""
         sigs, j = self.sigs(k), self.j[k]
+        cl, ok = self.cells(k)
         return ('/-- `%s`: completeness\'s checks, from `emit_cplLS`. -/\n' % k +
                 'theorem emit_cplL : Emit.emitOkK2CL emitCtx Data.jtTrie core emitChoices code.code true\n'
-                '    (cert.withPows Data.powTree) %s plumb (listElementOrDefault Data.cplArms %d []) emitSelfs '
-                'emitLocT = true :=\n'
-                '  Emit.ShareK.emitOkK2CL_of_CLS emit_cplLS\n\n' % (sigs, j) +
+                '    (cert.withPows Data.powTree) %s plumb (listElementOrDefault Data.cplArms %d []) emitSelfs\n'
+                '    %s = true :=\n'
+                '  Emit.ShareK.emitOkK2CL_of_CLS emit_cplLS\n\n' % (sigs, j, cl) +
                 '/-- `%s`: `emit_cplL` on the cells\' trie `mkT` builds. -/\n' % k +
                 'theorem emit_cpl : Emit.emitOkK2C emitCtx Data.jtTrie core emitChoices code.code true\n'
                 '    (cert.withPows Data.powTree) %s plumb (listElementOrDefault Data.cplArms %d []) emitSelfs = '
                 'true :=\n'
-                '  Emit.emitOkK2C_of_L rfl emit_cplL\n\n' % (sigs, j) +
+                '  Emit.emitOkK2C_of_L rfl emit_cplL %s\n\n' % (sigs, j, ok) +
                 '/-- `%s`: the pack\'s check, from completeness\'s run. -/\n' % k +
                 'theorem emit_k2 : Emit.emitOkK2 emitCtx Data.jtTrie core emitChoices code.code true\n'
                 '    (cert.withPows Data.powTree) %s = true := (Emit.emitOkK2C_spec emit_cpl).1\n\n' % sigs)
@@ -303,7 +299,7 @@ class Packs:
                 % ('true' if main else 'false', 'Data.mainCells' if main else '0', j, j) +
                 '    (by rw [cert%d]; try rfl) rfl\n' % j +
                 '    %s\n' % ('(fun _ ↦ rfl)' if main else '(fun h ↦ nomatch h)') +
-                '    (by rw [core%d, plumbEq%d]; exact Fn.«%s».emit_cplLS)\n\n' % (j, j, k))
+                '    (by rw [core%d, plumbEq%d]; exact Fn.«%s».emit_cplLS) %s\n\n' % (j, j, k, self.cells(k)[1]))
 
     def fn_text(self, k):
         return ('namespace LeanVM.Guest.Fn.«%s»\n\n@[expose] public section\n\n' % k + self.data_text(k) +
@@ -343,33 +339,40 @@ class Packs:
                 out.update(ts)
             else:
                 bypack.setdefault(self.pack[k], []).append(k)
-        for pack in sorted(bypack):
-            groups, cur, size = [], [], 0
-            for k in bypack[pack]:
-                c = D['comp'][k]['count']
-                if cur and size + c > PER_MODULE:
-                    groups.append(cur)
-                    cur, size = [], 0
-                cur.append(k)
-                size += c
-            if cur:
+        # the packs' functions in order, in modules of about `PER_MODULE` instructions: a small pack shares its module
+        # with the packs after it (a module's imports cost more than a small pack's checks), the module in the first's
+        # directory
+        groups, cur, size = [], [], 0
+        for k in (k for pack in sorted(bypack) for k in bypack[pack]):
+            c = D['comp'][k]['count']
+            if cur and size + c > PER_MODULE:
                 groups.append(cur)
-            for m, ks in enumerate(groups):
-                mod = 'LeanVM.Guest.Pack.«%s».Emit%d' % (pack, m)
-                text = (header(mod, 'The verified emitter\'s choices and checks of compiled functions %s.' % names(ks)) +
-                        'public import LeanVM.Guest.Emit.PackOk\npublic import LeanVM.Guest.Emit.Fast\n'
-                        'public import LeanVM.Guest.CheckStatic\npublic import LeanVM.Guest.CheckView\n'
-                        'public import LeanVM.Guest.Data.Pows\n' +
-                        'public import LeanVM.Guest.Emit.CplK\npublic import LeanVM.Guest.Data.CplArms\n'
-                        'public import LeanVM.Guest.Emit.ShareK\npublic import LeanVM.Guest.Data.FrameSizes\n' +
-                        'public import LeanVM.Guest.Pack.«%s».Bundle\n' % pack + self.sig_imports(ks) +
-                        ''.join('public import %s\n' % m for m in sorted(set(self.core[k] for k in ks))) +
-                        'meta import LeanVM.Guest.DataLit\n\n'
-                        'set_option maxRecDepth 100000\n\nset_option Elab.async false\n\n' +
-                        ''.join(self.fn_text(k) for k in ks))
-                out[os.path.join(GUEST, 'Pack', pack, 'Emit%d.lean' % m)] = text
-                for k in ks:
-                    mod_of[k] = mod
+                cur, size = [], 0
+            cur.append(k)
+            size += c
+        if cur:
+            groups.append(cur)
+        count = {}
+        for ks in groups:
+            pack = self.pack[ks[0]]
+            m = count.get(pack, 0)
+            count[pack] = m + 1
+            mod = 'LeanVM.Guest.Pack.«%s».Emit%d' % (pack, m)
+            text = (header(mod, 'The verified emitter\'s choices and checks of compiled functions %s.' % names(ks)) +
+                    'public import LeanVM.Guest.Emit.PackOk\npublic import LeanVM.Guest.Emit.Fast\n'
+                    'public import LeanVM.Guest.CheckStatic\npublic import LeanVM.Guest.CheckView\n'
+                    'public import LeanVM.Guest.Data.Pows\n' +
+                    'public import LeanVM.Guest.Emit.CplK\npublic import LeanVM.Guest.Data.CplArms\n'
+                    'public import LeanVM.Guest.Emit.ShareK\npublic import LeanVM.Guest.Data.FrameSizes\n' +
+                    ''.join('public import LeanVM.Guest.Pack.«%s».Bundle\n' % q for q in sorted(set(self.pack[k] for k in ks))) +
+                    self.sig_imports(ks) +
+                    ''.join('public import %s\n' % m for m in sorted(set(self.core[k] for k in ks))) +
+                    'meta import LeanVM.Guest.DataLit\nmeta import LeanVM.Guest.Packed.NatLit\n\n'
+                    'set_option maxRecDepth 100000\n\nset_option Elab.async false\n\n' +
+                    ''.join(self.fn_text(k) for k in ks))
+            out[os.path.join(GUEST, 'Pack', pack, 'Emit%d.lean' % m)] = text
+            for k in ks:
+                mod_of[k] = mod
         links = sorted(f[:-5] for f in os.listdir(os.path.join(GUEST, 'Checked')) if re.fullmatch(r'Link\d+\.lean', f))
         blocks = [[k for k in self.order[b:b + FN_BLOCK] if k in onset] for b in range(0, self.n, FN_BLOCK)]
         glue_mods = []
@@ -384,23 +387,18 @@ class Packs:
                 ents = 'EntriesOk.nil'
                 for f in reversed(self.callees(k)):
                     i = self.j[D['stable'].get(f, f)]
-                    ents = ('\n      (EntriesOk.cons %d (by decide) (by decide) (by rw [core%d]; try rfl) (by rw [code%d]; try rfl) %s)'
-                            % (i, i, i, ents))
+                    ents = '\n      (EntriesOk.link %d rfl core%d code%d rfl rfl %s)' % (i, i, i, ents)
                 cs = self.cidx.get(k, [])
                 sigs = self.sigs(k)
-                hs = ('(by rw [cert%d]; show List.map glob.sig %s = %s; simp only [List.map_cons, List.map_nil%s])'
-                      % (j, lst(str(i) for i in cs), sigs, ''.join(', sig%d' % i for i in cs)))
+                hs = 'rfl'
+                for i in reversed(cs):
+                    hs = '(sigs_cons sig%d %s)' % (i, hs)
                 body += ('theorem emitAt%d : EmitAt %d Fn.«%s».emitCtx Fn.«%s».emitChoices :=\n' % (j, j, k, k) +
-                         '  emitAt_of (ss := %s)\n' % sigs +
-                         '    (ctxOf_of (by rw [code%d]; try rfl) rfl rfl %s %s (by rw [cert%d]; try rfl)\n'
-                         '      (by rw [cert%d]; try rfl) (by rw [cert%d]; try rfl) (cuts_filter (by rw [cert%d]; '
-                         'try rfl))\n'
-                         '      (by rw [cert%d]; try rfl))\n'
-                         % (j, ents, '(.inr final_halt)' if k == 'main' else '(.inl rfl)', j, j, j, j, j) +
-                         '    (by rw [code%d, core%d, cert%d]; exact Fn.«%s».emit_ok)\n    %s\n' % (j, j, j, k, hs) +
-                         '    (by rw [cert%d]; try rfl) (by rw [cert%d]; try rfl)\n' % (j, j) +
-                         '    (by decide +kernel) (by rw [cert%d]; decide +kernel)\n' % j +
-                         '    (by rw [core%d]; exact Fn.«%s».emit_cuts)\n\n' % (j, k) +
+                         '  emitAt_link (ss := %s) core%d code%d cert%d\n' % (sigs, j, j, j) +
+                         '    (ctxOf_link code%d cert%d rfl rfl rfl %s\n      %s rfl rfl rfl rfl rfl)\n'
+                         % (j, j, ents, '(.inr final_halt)' if k == 'main' else '(.inl rfl)') +
+                         '    Fn.«%s».emit_ok\n    %s\n' % (k, hs) +
+                         '    rfl rfl (by decide +kernel) (by decide +kernel) Fn.«%s».emit_cuts\n\n' % k +
                          self.cpl_glue(k) + self.share_glue(k))
             text = (header(mod, 'Compiled functions on the verified emitter: their checks for the program\'s code, core IR '
                             'and certificate.') +

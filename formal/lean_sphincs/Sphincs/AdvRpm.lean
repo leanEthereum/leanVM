@@ -5,7 +5,6 @@ public import FORS.ScanSigner.Scan
 public import Common.AdvBudget
 public import Common.SphincsCost
 public import Sphincs.Queries
-public import Sphincs.CrateSim
 
 @[expose] public section
 
@@ -23,12 +22,12 @@ route is the leanXMSS one (`XmssSecurity/Rpm.lean`):
   `Sphincs/ModelRpm.lean`): `crateScheme_romBoundAdv`;
 * `Common.SufCma.stronglyUnforgeable_of_romBoundAdv` moves it to the random-permutation model, the
   worst-case permutation calls of key generation, the signer and the verifier
-  (`Common.SphincsCost`, stated for the statement's scheme and read back on the crate's copy
+  (`Common.SphincsCost`, stated for the statement's algorithms and read back on the crate's copy
   through the maps, `crate_keygen_cost`, `crate_sign_cost`, `crate_verify_cost`) keeping the
   indifferentiability term below one unit: `crateScheme_stronglyUnforgeableAdv`;
 * the statement's game is the crate's copy's against the adversary read through the maps
   (`Transport.forgeryGame_eq`), which neither adds a call of `π` or `π⁻¹` nor a signing request
-  (`mapAdversary_cost`): `stronglyUnforgeableAdv_of_model`.
+  (`Transport.mapAdversary_cost`): `stronglyUnforgeableAdv_of_model`.
 -/
 
 open OracleComp OracleSpec ENNReal Common Common.SufCma
@@ -45,25 +44,6 @@ def AdvBound (c : ℕ) : Prop :=
   ∀ (adversary : FORS.Security.Adversary) (q : ℕ),
     (∀ pk, (adversary.main pk).IsQueryBoundP FORS.Security.AdvCount.AdvHash q) →
       FORS.Security.forgeAdvantage adversary ≤ ((q : ℝ≥0∞) + c) / ((2 ^ 127 : ℕ) : ℝ≥0∞)
-
-/-- A bound on a `0/1` weight is a bound on the number of queries it counts. -/
-theorem isQueryBoundP_of_costAtMost {ι : Type} {spec : OracleSpec.{0, 0} ι} {α : Type}
-    (p : ι → Prop) [DecidablePred p] (w : ι → ℕ) (hw : ∀ t, w t = if p t then 1 else 0) :
-    ∀ {oa : OracleComp spec α} {n : ℕ}, QueryCostAtMost oa w n → IsQueryBoundP oa p n := by
-  intro oa
-  induction oa using OracleComp.inductionOn with
-  | pure x => intro n _; trivial
-  | query_bind t k ih =>
-    intro n h
-    rw [isWeightBound_query_bind_iff] at h
-    rw [isQueryBoundP_query_bind_iff]
-    have hk := fun u ↦ ih u (h.2 u)
-    rw [hw t] at h hk
-    by_cases hp : p t
-    · simp only [hp, ite_true] at h hk ⊢
-      exact ⟨Or.inr (by omega), hk⟩
-    · simp only [hp, ite_false, Nat.sub_zero, not_false_eq_true, true_or, true_and] at h hk ⊢
-      exact hk
 
 /-- **The model's bound in the form of `Common.SufCma.RomBoundAdv`**, at any number of signing
 requests (FORS's game loses past its signature limit). -/
@@ -83,14 +63,13 @@ theorem crateScheme_romBoundAdv {c : ℕ} (h : AdvBound c) (maxRequests : ℕ) :
 
 /-! ## The crate's copy over `π`: worst-case costs, read through the maps -/
 
-local notation "σ" => schemeHashOverPermutation
-
 theorem crate_keygen_cost (seed : FORS.MasterSeed) :
     QueryCostAtMost (crateScheme.overPermutation.generateKeys seed) permutationCallCost
       SphincsCost.KeyGenerationAndSigning.keygenCost := by
-  have h := SphincsCost.sufCmaScheme_generateKeys_cost seed
-  have heq : RandomPermutationModel.sufCmaScheme.generateKeys seed =
-      (fun keys ↦ (ofModelPublicKey keys.1, keys.2)) <$>
+  have h : QueryCostAtMost (RandomPermutationModel.sufCmaScheme.generateKeys ⟨seed⟩) _ _ :=
+    isWeightBound_map _ (SphincsCost.KeyGenerationAndSigning.keygen_cost ⟨seed⟩)
+  have heq : RandomPermutationModel.sufCmaScheme.generateKeys ⟨seed⟩ =
+      (fun keys ↦ (ofModelPublicKeyBytes keys.1, SecretKey.mk keys.2)) <$>
         crateScheme.overPermutation.generateKeys seed :=
     (simulateQ_crateKeygen seed).symm
   rw [heq] at h
@@ -99,8 +78,8 @@ theorem crate_keygen_cost (seed : FORS.MasterSeed) :
 theorem crate_sign_cost (seed : FORS.MasterSeed) (message : FORS.Message) :
     QueryCostAtMost (crateScheme.overPermutation.sign seed message) permutationCallCost
       SphincsCost.KeyGenerationAndSigning.signCost := by
-  have h := SphincsCost.sufCmaScheme_sign_cost seed message
-  have heq : RandomPermutationModel.sufCmaScheme.sign seed message =
+  have h := SphincsCost.KeyGenerationAndSigning.signFields_cost ⟨seed⟩ message
+  have heq : KeyGenerationAndSigning.signFields queryPermutation ⟨seed⟩ message =
       Option.map ofModelSignature <$> crateScheme.overPermutation.sign seed message :=
     (simulateQ_crateSign seed message).symm
   rw [heq] at h
@@ -109,10 +88,10 @@ theorem crate_sign_cost (seed : FORS.MasterSeed) (message : FORS.Message) :
 theorem crate_verify_cost (publicKey : FORS.PublicKey) (forgery : FORS.Forgery) :
     QueryCostAtMost (crateScheme.overPermutation.verify publicKey forgery) permutationCallCost
       SphincsCost.Verification.verifyCost := by
-  have h := SphincsCost.sufCmaScheme_verify_cost (ofModelPublicKey publicKey)
-    ⟨forgery.message, ofModelSignature forgery.signature⟩
-  have heq : RandomPermutationModel.sufCmaScheme.verify (ofModelPublicKey publicKey)
-      ⟨forgery.message, ofModelSignature forgery.signature⟩ =
+  have h := SphincsCost.Verification.verifyFields_cost (ofModelPublicKey publicKey) forgery.message
+    (ofModelSignature forgery.signature)
+  have heq : Verification.verifyFields queryPermutation (ofModelPublicKey publicKey) forgery.message
+      (ofModelSignature forgery.signature) =
       crateScheme.overPermutation.verify publicKey forgery := by
     have hv := (simulateQ_verify (ofModelPublicKey publicKey) forgery.message
       (ofModelSignature forgery.signature)).symm
@@ -133,39 +112,27 @@ theorem crateScheme_stronglyUnforgeableAdv {c : ℕ} (h : AdvBound c) :
 
 /-! ## The statement's scheme, through the maps -/
 
-/-- The map of an adversary against the statement's scheme to one against the crate's copy adds
-no call of `π` or `π⁻¹` and no signing request: each query is forwarded, a signing answer read
-through the map. -/
-theorem mapAdversary_cost {PK₁ PK₂ Req Resp₁ Resp₂ F₁ F₂ : Type} (pkMap : PK₁ → PK₂)
-    (φ : Resp₁ → Resp₂) (ψ : F₂ → F₁)
-    (main : PK₂ → OracleComp (RandomPermutationOracles + (Req →ₒ Resp₂)) F₂)
-    (w : RandomPermutationOracles.Domain ⊕ Req → ℕ) {n : ℕ} (pk : PK₁)
-    (h : QueryCostAtMost (main (pkMap pk)) w n) :
-    QueryCostAtMost (Transport.mapAdversary pkMap φ ψ main pk) w n := by
-  unfold Transport.mapAdversary
-  refine isWeightBound_map _ (isWeightBound_simulateQ _ w w (fun t ↦ ?_) h)
-  rcases t with t | r
-  · exact (isWeightBound_query _ _).mono le_rfl
-  · exact isWeightBound_map _ ((isWeightBound_query _ _).mono le_rfl)
-
 /-- **The statement's leanSPHINCS at the adversary's own count**, from the model's: the
 statement's game is the crate's copy's against the mapped adversary, which makes the same calls of
 `π` and `π⁻¹` and the same signing requests. -/
 theorem stronglyUnforgeableAdv_of_model {c : ℕ} (h : AdvBound c) :
     StronglyUnforgeable RandomPermutationModel.sufCmaScheme signatureLimit (c + 1) 127 := by
   intro q main hq hn
-  have hgame := Transport.forgeryGame_eq crateScheme limitedScheme
-    ofModelPublicKey id (Option.map ofModelSignature) toModelForgery rfl
+  have hgame := Transport.forgeryGame_eq crateScheme limitedScheme SecretKey.mk
+    ofModelPublicKeyBytes SecretKey.mk (Option.map ofModelSignatureBytes) toModelForgery rfl
     (fun seed ↦ (simulateQ_crateKeygen seed).symm)
-    (fun seed message ↦ (simulateQ_crateSign seed message).symm)
-    (fun publicKey forgery ↦ (simulateQ_verify (ofModelPublicKey publicKey) forgery.message
-      forgery.signature).symm) win_eq main
+    (fun seed message ↦ (simulateQ_crateSign_bytes seed message).symm)
+    (fun publicKey forgery ↦ (Verification.verify_toPublicKey queryPermutation
+      (ofModelPublicKey publicKey) forgery.message forgery.signature).trans
+      (simulateQ_verify (ofModelPublicKey publicKey) forgery.message forgery.signature.fields).symm)
+    win_eq main
   have key := crateScheme_stronglyUnforgeableAdv h q
-    (Transport.mapAdversary ofModelPublicKey (Option.map ofModelSignature) toModelForgery main)
-    (fun pk ↦ mapAdversary_cost ofModelPublicKey (Option.map ofModelSignature) toModelForgery main
-      _ pk (hq (ofModelPublicKey pk)))
-    (fun pk ↦ mapAdversary_cost ofModelPublicKey (Option.map ofModelSignature) toModelForgery main
-      _ pk (hn (ofModelPublicKey pk)))
+    (Transport.mapAdversary ofModelPublicKeyBytes (Option.map ofModelSignatureBytes) toModelForgery
+      main)
+    (fun pk ↦ Transport.mapAdversary_cost ofModelPublicKeyBytes (Option.map ofModelSignatureBytes)
+      toModelForgery main _ pk (hq (ofModelPublicKeyBytes pk)))
+    (fun pk ↦ Transport.mapAdversary_cost ofModelPublicKeyBytes (Option.map ofModelSignatureBytes)
+      toModelForgery main _ pk (hn (ofModelPublicKeyBytes pk)))
   have hlimit := Transport.forgeryGame_winningCondition_congr RandomPermutationModel.sufCmaScheme
     limitedScheme.winningCondition (fun log forgery hlen ↦ by
       simp [limitedScheme, RandomPermutationModel.sufCmaScheme, hlen]) main hn

@@ -9,16 +9,17 @@
 module
 
 public import LeanVM.Guest.B1.Sig.SphincsBridge
-public import LeanVM.Guest.B1.Sig.SphincsCompleteBlocks
 public import LeanVM.Guest.Data.NameStrings
+public import LeanVM.Guest.B1.Sig.SphincsBridgeCells
+public import LeanVM.Guest.B1.Sig.SphincsSoundDigest
 
 /-!
 # An honest signature's stages over cells
 
 For a public key `pk`, a message `m` and a signature `sig`:
 
-* `msgLo m`, `msgHi m`: the claim's two message cells; `digestT pk m sig`: the digest's number,
-  `sDigestOf_eq`: the statement's digest is `digestOf` of it;
+* `digestT pk m sig`: the digest's number, `sDigestOf_eq`: the statement's digest is `digestOf`
+  of it;
 * `forsSecretCell`, `forsSibCell`, `layerSibCell`: the signature's openings and paths as cells;
   `forsKeyCell`, `sForsKeyOf_eq`: the FORS key is the value of `T_k` of the roots' cells;
 * `layer_cells`: a layer reaching `r` from the value of a cell `S` has its encoding's digits reach
@@ -41,56 +42,54 @@ open HashSig HashSig.OverPermutation
 /-- `cellVal_cellOf128` at a digest. -/
 theorem cellVal_cellOf128_digest (v : HashSig.Digest) : cellVal (cellOf128 v) = v := cellVal_cellOf128 v
 
-/-- The claim's low message cell. -/
-def msgLo (m : HashSig.Message) : E := cellOf128 (m.extractLsb' 0 128)
-/-- The claim's high message cell. -/
-def msgHi (m : HashSig.Message) : E := cellOf128 (m.extractLsb' 128 128)
-
 /-- **The digest's number** of an honest signature: the statement's `H_msg` output. -/
-def digestT (pk : Sphincs.PublicKey) (m : HashSig.Message) (sig : Sphincs.Signature) : Nat :=
+def digestT (pk : Sphincs.PublicKeyFields) (m : HashSig.Message) (sig : Sphincs.SignatureFields) :
+    Nat :=
   (sDigestOf pk m sig).toNat
 
-theorem digestT_lt (pk : Sphincs.PublicKey) (m : HashSig.Message) (sig : Sphincs.Signature) :
-    digestT pk m sig < 2 ^ 272 := by
+theorem digestT_lt (pk : Sphincs.PublicKeyFields) (m : HashSig.Message)
+    (sig : Sphincs.SignatureFields) : digestT pk m sig < 2 ^ 272 := by
   have := (sDigestOf pk m sig).isLt
   rw [two_pow_digestBits] at this
   exact this
 
 /-- **The statement's message digest is `digestOf` of the digest's number.** -/
-theorem sDigestOf_eq (pk : Sphincs.PublicKey) (m : HashSig.Message) (sig : Sphincs.Signature) :
+theorem sDigestOf_eq (pk : Sphincs.PublicKeyFields) (m : HashSig.Message)
+    (sig : Sphincs.SignatureFields) :
     sDigestOf pk m sig = digestOf (digestT pk m sig) := by
   apply BitVec.eq_of_toNat_eq
   rw [BitVec.toNat_ofNat, digestT, Nat.mod_eq_of_lt (sDigestOf pk m sig).isLt]
 
 /-- The digest's index, as the statement reads it. -/
-abbrev digestIdx (pk : Sphincs.PublicKey) (m : HashSig.Message) (sig : Sphincs.Signature) :
-    Sphincs.Index :=
+abbrev digestIdx (pk : Sphincs.PublicKeyFields) (m : HashSig.Message)
+    (sig : Sphincs.SignatureFields) : Sphincs.Index :=
   Sphincs.digestIndex (sDigestOf pk m sig)
 
-theorem treeOf_idx (pk : Sphincs.PublicKey) (m : HashSig.Message) (sig : Sphincs.Signature)
-    (l : Sphincs.Layer) :
+theorem treeOf_idx (pk : Sphincs.PublicKeyFields) (m : HashSig.Message)
+    (sig : Sphincs.SignatureFields) (l : Sphincs.Layer) :
     (Sphincs.treeOfIndex l (digestIdx pk m sig)).val = layerTreeN (digestT pk m sig) l.val := by
   rw [digestIdx, sDigestOf_eq]; exact treeOfIndex_digest (digestT_lt pk m sig) l
 
-theorem leafOf_idx (pk : Sphincs.PublicKey) (m : HashSig.Message) (sig : Sphincs.Signature)
-    (l : Sphincs.Layer) :
+theorem leafOf_idx (pk : Sphincs.PublicKeyFields) (m : HashSig.Message)
+    (sig : Sphincs.SignatureFields) (l : Sphincs.Layer) :
     (Sphincs.leafOfIndex l (digestIdx pk m sig)).val = layerLeafN (digestT pk m sig) l.val := by
   rw [digestIdx, sDigestOf_eq]; exact leafOfIndex_digest (digestT_lt pk m sig) l
 
 /-! ## FORS -/
 
 /-- FORS tree `c`'s opened secret, as a cell. -/
-def forsSecretCell (sig : Sphincs.Signature) (c : Nat) : E :=
+def forsSecretCell (sig : Sphincs.SignatureFields) (c : Nat) : E :=
   cellOf128 (if h : c < 24 then (sig.forsOpening ⟨c, h⟩).secret else 0)
 
 /-- FORS tree `c`'s sibling at height `z`, as a cell. -/
-def forsSibCell (sig : Sphincs.Signature) (c z : Nat) : E :=
+def forsSibCell (sig : Sphincs.SignatureFields) (c z : Nat) : E :=
   cellOf128 (if h : c < 24 then (if hz : z < 10 then (sig.forsOpening ⟨c, h⟩).path ⟨z, hz⟩ else 0)
     else 0)
 
 /-- **The FORS key's cell**: `T_k` of `PK.seed`, the bottom key's `A0`, `FORS_ROOTS` and the roots
 the openings reach at the digest's leaves. -/
-def forsKeyCell (pk : Sphincs.PublicKey) (m : HashSig.Message) (sig : Sphincs.Signature) : E :=
+def forsKeyCell (pk : Sphincs.PublicKeyFields) (m : HashSig.Message)
+    (sig : Sphincs.SignatureFields) : E :=
   (hcell ([cellOf128 pk.publicSeed, adrsCell0 0 (layerTreeN (digestT pk m sig) 0),
     adrsCell1 4 (layerLeafN (digestT pk m sig) 0) 0 0] ++
     List.ofFn fun c : Sphincs.ForsTreeIndex =>
@@ -99,7 +98,8 @@ def forsKeyCell (pk : Sphincs.PublicKey) (m : HashSig.Message) (sig : Sphincs.Si
         (forsSecretCell sig c.val) (forsSibCell sig c.val))).1
 
 /-- **The statement's FORS key is the FORS key cell's value.** -/
-theorem sForsKeyOf_eq (pk : Sphincs.PublicKey) (m : HashSig.Message) (sig : Sphincs.Signature) :
+theorem sForsKeyOf_eq (pk : Sphincs.PublicKeyFields) (m : HashSig.Message)
+    (sig : Sphincs.SignatureFields) :
     sForsKeyOf pk m sig = cellVal (forsKeyCell pk m sig) := by
   have hT := digestT_lt pk m sig
   have h := forsRecover_cells (cellOf128 pk.publicSeed) (digestIdx pk m sig)
@@ -125,25 +125,25 @@ theorem sForsKeyOf_eq (pk : Sphincs.PublicKey) (m : HashSig.Message) (sig : Sphi
 /-! ## The layers -/
 
 /-- Layer `l`'s path, as cells. -/
-def layerSibCell (sig : Sphincs.Signature) (l : Sphincs.Layer) (z : Nat) : E :=
+def layerSibCell (sig : Sphincs.SignatureFields) (l : Sphincs.Layer) (z : Nat) : E :=
   cellOf128 (Sphincs.Verification.layerPath sig l z)
 
 /-- The encoding's digest cell of layer `l`'s key, signing the value of `S`. -/
-def layerEnc (pk : Sphincs.PublicKey) (idx : Sphincs.Index) (sig : Sphincs.Signature)
+def layerEnc (pk : Sphincs.PublicKeyFields) (idx : Sphincs.Index) (sig : Sphincs.SignatureFields)
     (l : Sphincs.Layer) (S : E) : E :=
   encDigestCell (cellOf128 pk.publicSeed) (adrsCell0 l.val (Sphincs.treeOfIndex l idx).val)
     (adrsCell1 7 (Sphincs.leafOfIndex l idx).val 0 0) S
     (eOfNat (beWordAt 0 (sig.layers l).counter.toNat))
 
 /-- The leaf layer `l`'s key recovers, signing the value of `S`. -/
-def layerLeaf (pk : Sphincs.PublicKey) (idx : Sphincs.Index) (sig : Sphincs.Signature)
+def layerLeaf (pk : Sphincs.PublicKeyFields) (idx : Sphincs.Index) (sig : Sphincs.SignatureFields)
     (l : Sphincs.Layer) (S : E) : HashSig.Digest :=
   wotsLeafOf pk.publicSeed l (Sphincs.treeOfIndex l idx) (Sphincs.leafOfIndex l idx)
     (cellVal (layerEnc pk idx sig l S)) (sig.layers l).chainValues
 
 /-- The root layer `l` reaches, signing the value of `S`, as a cell. -/
-def layerRootCell (pk : Sphincs.PublicKey) (idx : Sphincs.Index) (sig : Sphincs.Signature)
-    (l : Sphincs.Layer) (S : E) : E :=
+def layerRootCell (pk : Sphincs.PublicKeyFields) (idx : Sphincs.Index)
+    (sig : Sphincs.SignatureFields) (l : Sphincs.Layer) (S : E) : E :=
   pFold (pNodeE (cellOf128 pk.publicSeed) (adrsCell0 l.val (Sphincs.treeOfIndex l idx).val)
     (Sphincs.leafOfIndex l idx).val (layerSibCell sig l)) (Sphincs.layerHeight l)
     (cellOf128 (layerLeaf pk idx sig l S))
@@ -153,8 +153,8 @@ theorem layerHeight_le (l : Sphincs.Layer) : Sphincs.layerHeight l ≤ 10 := by
 
 /-- **A layer over cells**: reaching `r` from the value of `S`, its encoding's digits reach the
 target sum, and `r` is the value of its root cell. -/
-theorem layer_cells {pk : Sphincs.PublicKey} {idx : Sphincs.Index} {sig : Sphincs.Signature}
-    {l : Sphincs.Layer} {S : E} {r : HashSig.Digest}
+theorem layer_cells {pk : Sphincs.PublicKeyFields} {idx : Sphincs.Index}
+    {sig : Sphincs.SignatureFields} {l : Sphincs.Layer} {S : E} {r : HashSig.Digest}
     (h : LayerReaches pk.publicSeed idx sig l (cellVal S) r) :
     Sphincs.TargetSum.Valid (Sphincs.TargetSum.base2bDigits (cellVal (layerEnc pk idx sig l S))) ∧
       r = cellVal (layerRootCell pk idx sig l S) := by
@@ -176,8 +176,8 @@ theorem layer_cells {pk : Sphincs.PublicKey} {idx : Sphincs.Index} {sig : Sphinc
 
 /-- **Layer `l`'s call of `sp_wots` holds** under `SpWotsCalls`: on `PK.seed`, the key's address
 cells and its encoding's digest cell, returning its leaf's cell. -/
-theorem layer_call {C : CallRel} (hC : SpWotsCalls C) {pk : Sphincs.PublicKey}
-    {idx : Sphincs.Index} {sig : Sphincs.Signature} {l : Sphincs.Layer} {S : E}
+theorem layer_call {C : CallRel} (hC : SpWotsCalls C) {pk : Sphincs.PublicKeyFields}
+    {idx : Sphincs.Index} {sig : Sphincs.SignatureFields} {l : Sphincs.Layer} {S : E}
     (hV : Sphincs.TargetSum.Valid
       (Sphincs.TargetSum.base2bDigits (cellVal (layerEnc pk idx sig l S)))) :
     C fn_idx% «sp_wots» [cellOf128 pk.publicSeed, adrsCell0 l.val (Sphincs.treeOfIndex l idx).val,

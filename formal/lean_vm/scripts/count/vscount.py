@@ -55,6 +55,13 @@ def ratio_words():
     return {L(n): w for n, w in _table('RATIO_WORDS').items()}
 
 
+def ratio_group(n):
+    """The functions `RATIOV` counts in one subtree with `n` (those of its Lean name), by core name; `n` alone if it
+    lists none."""
+    by = {L(m): v[1] for m, v in _table('RATIOV').items()}
+    return [m for m in by if by[m] == by[n]] if n in by else [n]
+
+
 def ordered(name):
     """A table `{stable name: (order, ...)}` in its order, as `(core name, rest...)`."""
     return [(L(n),) + tuple(v[1:]) for n, v in sorted(_table(name).items(), key=lambda e: e[1][0])]
@@ -100,12 +107,15 @@ class Cnt:
         return self._fs.get(n, 2)
 
     def ratioA(self, r):
-        """The largest `pathMax / fs` over `r`'s closure, in thousandths rounded up, per opcode index."""
+        """The largest `pathMax / fs` over the closure of `r` and of the functions `RATIOV` counts with it (one
+        subtree, `ratio_group`), in thousandths rounded up, per opcode index."""
         if r not in self._ratio:
             g = self.g
             fsN = lambda j: g.main_frame if j == 1 else max(2, g.fsz[j])
-            J = sorted(g.by[n] for n in g.closure([r]))
-            self._ratio[r] = [max(-(-1000 * g.pm[j + 1][k] // fsN(j + 1)) for j in J) for k in range(6)]
+            J = sorted(g.by[n] for n in g.closure(ratio_group(r)))
+            A = [max(-(-1000 * g.pm[j + 1][k] // fsN(j + 1)) for j in J) for k in range(6)]
+            for n in ratio_group(r):
+                self._ratio[n] = A
         return self._ratio[r]
 
     def weight(self, k, n):
@@ -122,7 +132,7 @@ class Cnt:
 
     def walk(self, k, n, call_if=None, dispatch=None):
         """`n`'s frame weight, its calls' `weight`s, `call_if` of each conditional call's callee, and the largest
-        certificate of each dispatch's arms (or `dispatch` of them, unless `None`)."""
+        `weight` of each dispatch's arms (or `dispatch` of them, unless `None`)."""
         from ratio import blk_callees
         t = self.om[k][n]
         for st in self.g.fns[self.g.by[n]]['body']:
@@ -132,9 +142,9 @@ class Cnt:
                 t += call_if(st[2])
             elif st[0] == 'dispatch':
                 d = dispatch(st[2]) if dispatch else None
-                t += max(self.stat(k, f) for f in st[2]) if d is None else d
+                t += max(self.weight(k, f) for f in st[2]) if d is None else d
             else:
-                assert st[0] in ('atom', 'ret') or (st[0] == 'ite' and not blk_callees([st])), (n, st[0])
+                assert st[0] in ('atom', 'ret') or (st[0] in ('ite', 'match') and not blk_callees([st])), (n, st[0])
         return t
 
 
@@ -183,8 +193,9 @@ def write(g, OPS):
             nm = M[:-len('Data')] + 'Chk' + P
             genfiles.write(os.path.join(D, nm + '.lean'), 
                 HDR % (nm, 'The tables of `%s` checked at `%s`.' % (M, lop), 'public import LeanVM.Guest.Count.%s\n' % M)
-                + 'theorem %sTab_ok_%s : %sTabOk .%s = true := by\n  decide +kernel\n\nend\nend LeanVM.Guest.Count\n'
-                % (pre, P.lower(), pre, lop))
+                + 'theorem %sTab_ok_%s : %sTabOk .%s = true := by\n'
+                '  simp only [%sTabOk, kvOkB, kvOkK, ← idAt_eq]\n  decide +kernel\n\nend\nend LeanVM.Guest.Count\n'
+                % (pre, P.lower(), pre, lop, pre))
         for p in ps:
             if 'out' in p:
                 p['out']()

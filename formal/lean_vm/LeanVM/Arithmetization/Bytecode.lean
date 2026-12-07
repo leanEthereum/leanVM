@@ -7,7 +7,9 @@
 
 module
 
-public import LeanVM.Semantics.Lemmas
+public import Statement.LeanIsa
+import LeanVM.Parameters.Isa
+import LeanVM.Parameters.Field
 
 /-!
 # The bytecode encoding

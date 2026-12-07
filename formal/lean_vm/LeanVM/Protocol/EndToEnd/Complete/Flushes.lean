@@ -8,9 +8,8 @@
 
 module
 
-public import LeanVM.Protocol.EndToEnd.Complete.FlushesCount
 public import LeanVM.Protocol.LeanIsa
-import LeanVM.Protocol.Verifier
+import CompPoly.Multivariate.Eval
 
 /-!
 # The verifier tables are the instance's

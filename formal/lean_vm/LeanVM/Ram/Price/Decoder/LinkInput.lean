@@ -1,7 +1,9 @@
 module
 
-public import LeanVM.Ram.Price.Decoder.LinkLanes
-public import LeanVM.Ram.Price.Extractor.LinkAsmRead
+import LeanVM.Ram.Price.Extractor.LinkAsmRead
+public import LeanVM.Ram.Decoder.CompiledFlat
+import LeanVM.Ram.Price.Decoder.LinkKit
+import LeanVM.Ram.Price.Extractor.LinkKit
 
 /-!
 # The decoder compiled: its input read
@@ -20,6 +22,22 @@ open LeanVM.Ram.Lang.Flat LeanVM.Ram.Lang.Parse LeanVM.Parameters LeanVM.Semanti
 @[expose] public section
 
 variable {A : Array ℕ}
+
+/-- Words of `E` in a row: `900` a number. -/
+theorem readEs_price (hA : A.size < 2 ^ 190) :
+    ∀ (l : List E) i, At A i (l.flatMap CostMachine.encode) →
+      readEs.c0.price A l.length i ≤ 900 * (l.flatMap CostMachine.encode).length + 200 :=
+  loop_price (fun n i ↦ readEs.c0.price A n i) 900 200
+    (fun i ↦ by rw [readEs.c0.price_eq]; loop_zero) fun x xs i h ↦ by
+      have hs := at_le_size h
+      have hl := length_le_flatMap (fun x : E ↦ by simp) xs
+      rw [At.append, len_e] at h
+      simp only [List.length_append, len_e] at hs
+      rw [readEs.c0.price_eq]
+      simp only [Nat.lt_add_one, ↓reduceIte, readE_at h.1, len_e, readEs_at h.2]
+      have := readE_price h.1 hA
+      ops3
+      kit_omega [read_atoms]
 
 /-- **A memory image read**: `913` a number. -/
 theorem readMemory_c0_le {κ : ℕ} {f : MemoryImage κ} {i : ℕ} (h : At A i (CostMachine.encode f))

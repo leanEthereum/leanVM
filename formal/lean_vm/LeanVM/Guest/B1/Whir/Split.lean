@@ -7,9 +7,9 @@
 
 module
 
-public import LeanVM.Protocol.Verifier.WhirTarget
-public import LeanVM.Protocol.Compile.Prog
+import LeanVM.Protocol.Compile.Prog
 public import LeanVM.Guest.B1.Common.Spec
+public import Statement.Verifier.Whir
 
 /-!
 # `verifyWhir`, split at its terminal
@@ -22,7 +22,8 @@ last `require`, the terminal's check, which `check_opening_terminal` makes.
   `require`, returning what the terminal reads (the final level's query checks stay);
 * `WhirEnd.Accepts`: the terminal's check, `(inner + evaluateBasis point) · residual = claim`;
 * `verifyWhir_split`: `verifyWhir` is `whirOpen`, then `require Accepts`;
-* `stackShape μ r`, `commitStack_eq`: the shape `commitStack` gives the stack's root;
+* `stackShape μ r`, `stackRow μ r lanes`, `commitStack_eq`: the shape `commitStack` gives the
+  stack's root, and the root's entry in a run;
 * `openArms`, `openNames`, `minOpenLog`, `openName`: `open_stacked`'s specializations, one per
   stack log from `minOpenLog`, as `verify_sub` dispatches them;
 * `rateSel`: the rate's selector, `open_stacked`'s argument;
@@ -77,8 +78,7 @@ def whirLevelsOpen (logN laneFolds : ℕ) : ℕ → List Whir.Level → WhirStat
       return ⟨point.drop laneFolds ++ point.take laneFolds, inner,
         multilinearEval (folded.take (2 ^ mu)) tail, claim⟩
     | next :: _ => do
-      let (height, width) := levelShape mu next (2 * 2 ^ next.fold)
-      VerifierProgram.readCommitment height width
+      VerifierProgram.readCommitment (levelHeight mu next) (2 * 2 ^ next.fold) (2 * 2 ^ next.fold)
       let high ← VerifierProgram.readScalars level.fold
       VerifierProgram.grindProofOfWork Whir.oodGrindingBits
       let oodPoint ← VerifierProgram.sampleChallenges mu
@@ -146,15 +146,20 @@ theorem verifyWhir_split (logN logInvRate : ℕ) (target : E) (eb : List E → E
 /-- The shape `commitStack` gives the stack's root: `(height, width)`. -/
 def stackShape (logN logInvRate : ℕ) : ℕ × ℕ :=
   match Whir.ladder logN logInvRate with
-  | some (level :: _) => levelShape logN level (2 ^ level.fold)
+  | some (level :: _) => (levelHeight logN level, 2 ^ level.fold)
   | _ => (0, 0)
 
+/-- The stack's root as a run keeps it: its shape, and the `lanes` words a leaf the proof
+carries. -/
+def stackRow (logN logInvRate lanes : ℕ) : ℕ × ℕ × ℕ :=
+  ((stackShape logN logInvRate).1, (stackShape logN logInvRate).2, lanes)
+
 /-- **`commitStack` commits the stack's shape**, when the configuration has a level. -/
-theorem commitStack_eq {logN logInvRate : ℕ} {level : Whir.Level} {rest : List Whir.Level}
-    (h : Whir.ladder logN logInvRate = some (level :: rest)) :
-    commitStack logN logInvRate =
-      VerifierProgram.readCommitment (stackShape logN logInvRate).1 (stackShape logN
-          logInvRate).2 := by
+theorem commitStack_eq {logN logInvRate : ℕ} (lanes : ℕ) {level : Whir.Level}
+    {rest : List Whir.Level} (h : Whir.ladder logN logInvRate = some (level :: rest)) :
+    commitStack logN logInvRate lanes =
+      VerifierProgram.readCommitment (stackShape logN logInvRate).1 (stackShape logN logInvRate).2
+        lanes := by
   simp only [commitStack, stackShape, h, VerifierProgram.bind_eq]
   rfl
 

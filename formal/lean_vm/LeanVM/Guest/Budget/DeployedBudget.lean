@@ -11,16 +11,10 @@ module
 
 public import LeanVM.Guest.CoreRef
 public import LeanVM.Guest.Budget.Final
-public import LeanVM.Guest.B2C.B2Final
-public import LeanVM.Guest.B2C.RunsFit
 public import LeanVM.Guest.B2C.CntWeight
-public import LeanVM.Guest.B1.Sig.XmssSegComplete
-public import LeanVM.Guest.B1.Sig.SphincsCompleteHolds
-public import LeanVM.Guest.Count.Instances
 public import LeanVM.Guest.Budget.MvCount
 public import LeanVM.Guest.B2C.ArmBound
 public import LeanVM.Guest.Budget.L5Count
-public import LeanVM.Guest.AcceptableChild
 
 namespace LeanVM.Guest.Budget
 

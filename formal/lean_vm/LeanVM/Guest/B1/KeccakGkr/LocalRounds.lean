@@ -7,9 +7,12 @@
 
 module
 
-public import LeanVM.Guest.B1.KeccakGkr.PackLoop
 public import LeanVM.Guest.B1.KeccakGkr.LayerSpec
-import LeanVM.Guest.StmtsAppend
+public import LeanVM.Guest.StmtsAppend
+public import LeanVM.Guest.B1.Fs.Templates
+import LeanVM.Guest.B1.KeccakGkr.Plain
+import LeanVM.Guest.B1.KeccakGkr.Lib
+import LeanVM.Guest.Value.Bits
 
 /-!
 # The rounds over the bit position

@@ -11,10 +11,10 @@ module
 
 public import LeanVM.Guest.CoreRef
 public import LeanVM.Guest.Count.StaticW
-public import LeanVM.Guest.Count.Fast
 public import LeanVM.Guest.B1.Tables.VtWords
 public import LeanVM.Guest.B1.Selectors.SharedWeight
 public import LeanVM.Guest.Data.NameStrings
+public import LeanVM.Guest.B1.Selectors.InterfaceP
 
 namespace LeanVM.Guest.Count
 

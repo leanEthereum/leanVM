@@ -6,7 +6,12 @@
 
 module
 
-public import LeanVM.Guest.Emit.Cpl.Run
+import LeanVM.Guest.Emit.Cpl.Run
+public import LeanVM.Guest.Emit.CplK
+public import LeanVM.Guest.Emit.Spec
+public import LeanVM.Guest.B2C.CplOk
+import LeanVM.Guest.Emit.Cpl.Plumbs
+import LeanVM.Guest.SoundBase
 
 /-!
 # Completeness from the emitter's check

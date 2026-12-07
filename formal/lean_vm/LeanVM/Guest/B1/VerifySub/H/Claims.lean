@@ -8,7 +8,9 @@
 
 module
 
-public import LeanVM.Guest.B1.VerifySub.H.Vt
+import LeanVM.Guest.B1.VerifySub.H.Vt
+public import LeanVM.Guest.B1.Tables.VtC.ADefs
+public import LeanVM.Guest.B1.Tables.Vt.AsmForms
 
 /-!
 # The honest claims

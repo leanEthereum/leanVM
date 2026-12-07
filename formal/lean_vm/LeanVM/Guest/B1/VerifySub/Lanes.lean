@@ -6,8 +6,8 @@
 
 module
 
-public import LeanVM.Guest.B1.VerifySub.Front
 public import LeanVM.Guest.B1.Tables.InterfaceP
+import LeanVM.Guest.B1.KeccakGkr.Lib
 
 /-!
 # The output lanes among the pooled claims

@@ -8,10 +8,11 @@
 module
 
 public import LeanVM.Guest.CoreMode.RouteWin
-public import LeanVM.Guest.CoreMode.WalkS
+import LeanVM.Guest.CoreMode.WalkS
 public import LeanVM.Guest.Bridge.AlignRun
-public import LeanVM.Guest.Bridge.JumpCellsSound
+import LeanVM.Guest.Bridge.JumpCellsSound
 import LeanVM.ToMathlib.List
+import Mathlib.Data.List.GetD
 
 /-!
 # Reached `match`es in a branch
@@ -70,19 +71,6 @@ theorem mem_seenF {a : Atom} : ∀ {seen : List Atom} {l : List Stmt}, a ∈ see
       · exact Or.inl h
       · exact Or.inr (List.mem_cons_of_mem _ h)
 
-theorem seq_eq_fall {o k : Out} {es : List Ev} (h : o.seq k = .fall es) :
-    ∃ e1 e2, o = .fall e1 ∧ k = .fall e2 ∧ es = e1 ++ e2 := by
-  cases o with
-  | fall e1 =>
-    cases k with
-    | fall e2 =>
-      simp only [Out.seq, Out.pre, Out.fall.injEq] at h
-      exact ⟨e1, e2, rfl, rfl, h.symm⟩
-    | ret e2 v => simp [Out.seq, Out.pre] at h
-    | stuck => simp [Out.seq, Out.pre] at h
-  | ret e1 v => simp [Out.seq] at h
-  | stuck => simp [Out.seq] at h
-
 theorem pre_eq_fall {o : Out} {pre es : List Ev} (h : o.pre pre = .fall es) :
     ∃ es', o = .fall es' ∧ es = pre ++ es' := by
   cases o with
@@ -102,7 +90,7 @@ theorem walk_fall_atom {a : Atom} : ∀ {l : List Stmt} {es : List Ev}, walk σ 
   | [], _, _, hm => absurd hm List.not_mem_nil
   | s :: l, es, hw, hm => by
     rw [walk] at hw
-    obtain ⟨e1, e2, h1, h2, rfl⟩ := seq_eq_fall hw
+    obtain ⟨e1, e2, h1, h2, rfl⟩ := Out.seq_eq_fall hw
     rcases List.mem_cons.mp hm with rfl | hm
     · simp only [walk1, Out.fall.injEq] at h1
       subst h1
@@ -345,7 +333,7 @@ theorem seen_on_path {σ : Val} {P Q M : List Stmt} {X Y Z : List Ev} {c0 : V} {
     (hP : walk σ P = .fall X) (hY : walk σ (Q ++ M) = .fall Y) (ha : a ∈ seenF (seenF [] P) Q) :
     Ev.atom a ∈ X ++ ([Ev.inK c0] ++ Y ++ Z) := by
   rw [Bridge.walk_append σ] at hY
-  obtain ⟨YQ, YM, hQ, -, rfl⟩ := seq_eq_fall hY
+  obtain ⟨YQ, YM, hQ, -, rfl⟩ := Out.seq_eq_fall hY
   rcases mem_seenF ha with ha | ha
   · rcases mem_seenF ha with ha | ha
     · exact absurd ha List.not_mem_nil
@@ -417,7 +405,7 @@ theorem sel_nested {σ : Val} {j : ℕ} {ps : List V} {B P R z n Q S : List Stmt
   -- the atom once in `B`, walked from the `match`
   have hbW : Ev.atom b ∈ W := by
     rw [walk] at hW
-    obtain ⟨W0, W1, -, hS, rfl⟩ := seq_eq_fall hW
+    obtain ⟨W0, W1, -, hS, rfl⟩ := Out.seq_eq_fall hW
     exact List.mem_append_right _ (walk_fall_atom hS hbS)
   have hbXY : Ev.atom b ∈ X ∨ Ev.atom b ∈ Y := by
     have : Ev.atom b ∈ X ++ ([Ev.inK c0] ++ Y) := hEq ▸ List.mem_append_right _ hbW

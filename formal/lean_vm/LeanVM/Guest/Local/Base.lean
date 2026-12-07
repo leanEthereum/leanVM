@@ -8,13 +8,15 @@
 module
 
 public import LeanVM.Guest.CheckSound
-public import LeanVM.Guest.CoreLemmas
+import LeanVM.Guest.CoreLemmas
 public import LeanVM.Guest.Local.Step
+import LeanVM.Parameters.Generator
+import LeanVM.Parameters.Field
 
 /-!
 # A function's run
 
-`run_of_body`: a function's run (`Check.checkWins_run`'s conclusion) from its body's semantics with the return words
+`run_of_body`: a function's run from its body's semantics with the return words
 `RetW`; the cut facts a window hands on (`CutKn`); a taken jump inside the function (`jump_next`); the words a call
 stores into its callee's frame (`words_eq`).
 -/
@@ -37,8 +39,8 @@ caller with fewer than `k` steps left (but `main`), its post bounds after (`Chec
     (main = false → ∃ k' < k, ∃ r, retRegs L fp = some r ∧ SafeReached guestProgram L k' r) ∧
     BndHolds L fp C.post
 
-/-- **A function's run, from its body's semantics with the return words `RetW`**:
-`Check.checkWins_run`'s conclusion, given the parameters' cells and whether the frame is `main`'s. -/
+/-- **A function's run, from its body's semantics with the return words `RetW`**, given the
+parameters' cells and whether the frame is `main`'s. -/
 theorem run_of_body {main : Bool} (hfind : Prog.find? cf.id = some cf) (hκ : κ ≤ 32) {fp : K}
     (hfp : C.facts.fpOne = true → fp = 1) {k : ℕ} (hcert : cert cf.id = C)
     (hmain : main = C.facts.fpOne)
@@ -76,7 +78,7 @@ theorem run_of_body {main : Bool} (hfind : Prog.find? cf.id = some cf) (hκ : κ
 
 end Fn
 
-/-- The cut facts of cut `i` (`Check.checkWins_run`'s `hknown`). -/
+/-- The cut facts of cut `i`: its known cells, its conditional cells and its semantic relations. -/
 @[expose] def CutKn {κ : ℕ} (G : Glob) (L : MemoryImage κ) (fp : K) (C : Cert) (i : ℕ) : Prop :=
   MemKnown L fp (C.cutAt i).known ∧ MemIf L fp (C.cutAt i).knownIf ∧ SemHolds G L fp (C.cutAt i).sems
 

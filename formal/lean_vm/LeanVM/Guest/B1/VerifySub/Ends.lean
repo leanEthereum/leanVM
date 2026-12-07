@@ -7,8 +7,10 @@
 
 module
 
-public import LeanVM.Guest.B1.VerifySub.AcceptRun
-public import LeanVM.Protocol.Verifier.WhirTarget
+import LeanVM.Guest.B1.VerifySub.AcceptRun
+public import LeanVM.Guest.B1.VerifySub.Split
+public import LeanVM.Guest.B1.Whir.Split
+import LeanVM.Guest.B1.VerifySub.RunId
 
 /-!
 # Runs ending with no ground challenge
@@ -148,7 +150,7 @@ theorem endsClear_queryOpenings (i : ℕ) (ps : List ℕ) :
     rw [VerifierProgram.queryOpenings, runId_query_none _ _ _ _ (Or.inl hR)] at h
     exact absurd h (by rintro ⟨⟩)
   | some v =>
-    obtain ⟨root, height, width⟩ := v
+    obtain ⟨root, height, width, row⟩ := v
     cases os with
     | nil =>
       rw [VerifierProgram.queryOpenings, runId_query_none _ _ _ _ (Or.inr rfl)] at h
@@ -261,9 +263,8 @@ theorem endsAny_verifyKeccak (logSteps : ℕ) (inst output : List E) :
   simp only [VerifierProgram.bind_eq, VerifierProgram.pure_eq]
   repeat' (first
     | with_reducible (refine (endsAny_readN (show 0 < kBits by decide)).bind fun _ ↦ ?_)
-    | with_reducible (refine endsAny_bind_right fun _ ↦ ?_)
-    | split)
-  all_goals ends
+    | with_reducible (refine endsAny_bind_right fun _ ↦ ?_))
+  ends
 
 theorem endsAny_keccakPhaseClaims (layout : Layout) (claims : List ColumnClaim) :
     EndsAny (keccakPhaseClaims layout claims) := by

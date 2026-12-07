@@ -10,7 +10,7 @@ public import NativeRustcArm.Hasher.UpdateExec
 
 From the entry state `m0` (hasher at `hAt m0`, input `input m0` of `nOf m0` bytes, SP `spAt m0`)
 and the state `m1` after the prologue (the callee-saved registers in the frame): what every state
-of the loop keeps (`Frame`: the hasher and buffer pointers, `136`, SP, X25–X28, memory as `m1`'s
+of the loop keeps (`Frame`: the hasher and buffer pointers, `136`, SP, X25 to X28, memory as `m1`'s
 but in the hasher and `keccak_f`'s stack (`Chg`), every mapped byte); the state at the loop head
 `.LUpdate_2` having absorbed the input's first `c` bytes (`Inv`); the state at `.LUpdate_1` after a
 turn that took `t` bytes (`Mid`). The blocks' places and labels in the program (`hb<k>`, `lbl_*`).

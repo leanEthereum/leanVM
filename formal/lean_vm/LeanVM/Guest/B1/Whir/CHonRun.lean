@@ -1,20 +1,17 @@
 /-
   LeanVM.Guest.B1.Whir.CHonRun
 
-  The honest run's levels, indexed: their openings' agreement, their configuration's facts and
-  their words in the stream.
+  The honest run's levels, indexed: their configuration's facts and their words in the stream.
 -/
 
 module
 
 public import LeanVM.Guest.B1.Whir.CHonLv
-public import LeanVM.Guest.B1.Whir.CCapsRun
 public import LeanVM.Guest.B1.Whir.Facts
 
 /-!
 # The run's levels, indexed (continued)
 
-`lvsAt_agree`: each level's openings agree at its root's height (`LvsAgree`, indexed).
 `levelsB_at`: a candidate's checked facts at each level of the run (`MidOk`, `FinOk`).
 `lvsAt_suffix`: each level's words end the stream.
 -/
@@ -25,39 +22,6 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest LeanVM.Gu
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 
 @[expose] public section
-
-/-- **Each level's openings agree**, indexed. -/
-theorem lvsAt_agree (logN lane : ℕ) :
-    ∀ (levels : List Whir.Level) (index : ℕ) (s : WhirState) (cap : List E)
-      (R : List (Digest256 × ℕ × ℕ)) (xs : List E) (os : List (List Opening)) (w : WhirEnd)
-      (ds : List LvD), LvsRunD logN lane index levels s cap R xs os w ds →
-      LvsAgree logN index levels s cap R ds →
-      ∀ i < (lvsAt logN index levels s cap R xs os ds).length, ∀ root height width,
-        ((lvsAt logN index levels s cap R xs os ds).getD i default).R[index + i]? =
-          some (root, height, width) →
-        Guest.Limits.OpeningsAgree height
-          ((((lvsAt logN index levels s cap R xs os ds).getD i default).qs logN).zip
-            ((lvsAt logN index levels s cap R xs os ds).getD i default).phase)
-  | [level], index, s, cap, R, xs, os, w, [LvD.fin rw W], _, hA, i, h => by
-    obtain rfl : i = 0 := by simp [lvsAt] at h; omega
-    exact hA
-  | level :: next :: rest, index, s, cap, R, xs, os, w, LvD.next rw W :: ds, hD, hA, i, h => by
-    obtain ⟨xs', os', hrl, hrok, hxs, hos, hnext, hD'⟩ := hD
-    have hxs' : xs.drop (rw.length + W.words.length) = xs' := by rw [hxs]; exact drop_words
-    have hos' : os.tail = os' := by rw [hos]; rfl
-    rcases i with _ | i
-    · exact hA.1
-    · have ih := lvsAt_agree logN lane (next :: rest) (index + 1) _ _ _ xs' os' w ds hD' hA.2 i
-      simp only [lvsAt, List.length_cons, List.getD_cons_succ] at h ⊢
-      rw [hxs', hos'] at h ⊢
-      intro root height width hR
-      exact ih (by omega) root height width (by rw [← hR, show index + 1 + i = index + (i + 1) by ring])
-  | [], _, _, _, _, _, _, _, _, hD, _, _, _ => by simp [LvsRunD] at hD
-  | [_], _, _, _, _, _, _, _, [], hD, _, _, _ => by simp [LvsRunD] at hD
-  | [_], _, _, _, _, _, _, _, LvD.next _ _ :: _, hD, _, _, _ => by simp [LvsRunD] at hD
-  | [_], _, _, _, _, _, _, _, LvD.fin _ _ :: _ :: _, hD, _, _, _ => by simp [LvsRunD] at hD
-  | _ :: _ :: _, _, _, _, _, _, _, _, [], hD, _, _, _ => by simp [LvsRunD] at hD
-  | _ :: _ :: _, _, _, _, _, _, _, _, LvD.fin _ _ :: _, hD, _, _, _ => by simp [LvsRunD] at hD
 
 /-- **A candidate's checked facts at each level.** -/
 theorem levelsB_at {c : OsCfg} {logN : ℕ} :
@@ -99,7 +63,7 @@ theorem levelsB_at {c : OsCfg} {logN : ℕ} :
 
 /-- **Each level's words end the stream.** -/
 theorem lvsAt_suffix {logN lane index : ℕ} {levels : List Whir.Level} {s : WhirState} {cap : List E}
-    {R : List (Digest256 × ℕ × ℕ)} {xs : List E} {os : List (List Opening)} {w : WhirEnd}
+    {R : List (Digest256 × ℕ × ℕ × ℕ)} {xs : List E} {os : List (List Opening)} {w : WhirEnd}
     {L : List LvAt} (h : LvsAtRun logN lane index levels s cap R xs os w L) :
     ∀ i < L.length, ∃ p, xs = p ++ (L.getD i default).xs
   | 0, hi => ⟨[], by rw [(h.start hi).2.2.2.1]; rfl⟩

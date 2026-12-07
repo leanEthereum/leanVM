@@ -1,9 +1,10 @@
 module
 
 public import LeanVM.Ram.Extractor.CompiledDescent
-public import LeanVM.Ram.Price.Extractor.LinkLocatorWht
+import LeanVM.Ram.Price.Extractor.LinkLocatorWht
 public import LeanVM.Ram.Price.Extractor.Erasure
-import LeanVM.ToMathlib.Array
+import LeanVM.Ram.Price.Extractor.LinkTransforms
+import LeanVM.Ram.Price.Extractor.LinkKit
 
 /-!
 # Compiled prices within the models: the erasure decoder

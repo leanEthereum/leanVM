@@ -196,7 +196,7 @@ theorem checkOptF_build {H b k a : ℕ} {t : PoisT} {c1 θ : ℚ} {s : ℕ} {cth
     checkOptF H b k a t (buildOpt H b k a t c1 θ s cthr) = true := by
   simp only [buildOk, Bool.and_eq_true, decide_eq_true_eq] at h
   obtain ⟨⟨⟨⟨⟨⟨⟨⟨⟨h1, h2⟩, h3⟩, h4⟩, hn1⟩, hn⟩, hg0⟩, hh0⟩, hEg⟩, hEe⟩ := h
-  set o := buildOpt H b k a t c1 θ s cthr with ho
+  set o := buildOpt H b k a t c1 θ s cthr
   have hp : 2 ≤ t.pm.length := by unfold PoisT.n1 at hn1; omega
   have l1 : t.n1 + 1 ≤ (P1L a).length := by rw [length_P1L]; omega
   have l2 : t.n1 + 1 ≤ (P2L a).length := by rw [length_P2L]; omega

@@ -8,15 +8,21 @@
 
 module
 
-public import LeanVM.Guest.CoreMode.Fn.verify_tables.ExpQv
-public import LeanVM.Guest.CoreMode.Fn.verify_tables.ResVtSt
-public import LeanVM.Guest.CoreMode.Fam.ResExp
+import LeanVM.Guest.CoreMode.Fn.verify_tables.ExpQv
 public import LeanVM.Guest.B1.Tables.Vt.Sort
-public import LeanVM.Guest.B1.Tables.Vt.Pads
-public import LeanVM.Guest.CoreMode.Fn.verify_tables.ResVtL
+import LeanVM.Guest.B1.Tables.Vt.Pads
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«verify_tables»
+import LeanVM.Guest.Data.ValNames.verify_tables
 public import LeanVM.Guest.Data.NameStrings
+public import LeanVM.Guest.CoreMode.Fam.ResS
+import LeanVM.Guest.CoreMode.Fn.verify_tables.ResVt
+import LeanVM.Guest.CoreMode.Fam.MonoChain
+import LeanVM.Guest.EndExecW
+import LeanVM.Guest.CoreMode.Fam.RefAll
+import LeanVM.Guest.B1.VerifySub.NodePops
+import LeanVM.Guest.B1.Placement.Common
+import Clean.Circuit.Explicit
+import Mathlib.Data.List.GetD
 
 /-!
 # `verify_tables`' groups

@@ -212,11 +212,6 @@ theorem AtB.parent {q : ℕ} {s : Stmt} {c : Ctx} (h : AtB ss q s c) (hc : c.t �
   · have := atS_range h2
     exact ⟨br, ct, h1, this⟩
 
-theorem AtB.t_lt {q : ℕ} {s : Stmt} {c : Ctx} (h : AtB ss q s c) : c.t = 1048575 ∨ c.t < q := by
-  rcases atL_ctx h with rfl | h'
-  · exact .inl rfl
-  · exact .inr (by omega)
-
 /-! ## Frames -/
 
 /-- The arms entered, from `a`: the nonempty ones, latest first, each with its start, its end and whether it falls

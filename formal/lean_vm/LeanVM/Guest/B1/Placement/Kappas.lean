@@ -8,8 +8,10 @@
 module
 
 public import LeanVM.Guest.B1.Placement.InterfaceP
-public import LeanVM.Guest.B1.Tables.Basic
-public import LeanVM.Facts.Layout
+import LeanVM.Facts.Layout
+import LeanVM.Guest.KernelLit
+import LeanVM.Guest.Value.Bits
+import Mathlib.Data.List.GetD
 
 /-!
 # The committed columns' sizes
@@ -47,6 +49,13 @@ theorem columnKappas_length (lm lb : ℕ) (hs : List ℕ) : (columnKappas lm lb 
 
 theorem qkeccakSlotBits_eq : qkeccakSlotBits = 6 := by decide +kernel
 
+/-- `committedKappas_columnKappas` over six heights, as functions, checked by the kernel alone:
+the elaborator's unifier compares the two lists far more slowly. -/
+private kernel_rfl committedKappas_columnKappas_fn :
+    (fun lm h0 h1 h2 h3 h4 h5 => committedKappas (columnKappas lm guestLogBytecode [h0, h1, h2, h3, h4, h5])) =
+      fun lm h0 h1 h2 h3 h4 h5 => (List.range nCommittedCols).map fun c ↦
+        (0 :: lm :: [h0, h1, h2, h3, h4, h5]).getD (colKappaSrc c) 0 + colKappaAdj c
+
 /-- **The guest's sizes are the specification's**: column `c`'s source and adjustment over the
 base `[0, log_mem, τ_0, …, τ_5]` give `committedKappas (columnKappas log_mem 19 τ)`. -/
 theorem committedKappas_columnKappas (lm : ℕ) (hs : List ℕ) (hl : hs.length = 6) :
@@ -56,8 +65,7 @@ theorem committedKappas_columnKappas (lm : ℕ) (hs : List ℕ) (hl : hs.length 
   obtain ⟨h0, h1, h2, h3, h4, h5, rfl⟩ : ∃ h0 h1 h2 h3 h4 h5, hs = [h0, h1, h2, h3, h4, h5] := by
     match hs, hl with
     | [h0, h1, h2, h3, h4, h5], _ => exact ⟨h0, h1, h2, h3, h4, h5, rfl⟩
-  rw [committedKappas, columnKappas_length, committedCols_158, columnKappas_eq]
-  rfl
+  exact congrArg (· lm h0 h1 h2 h3 h4 h5) committedKappas_columnKappas_fn
 
 theorem committedKappas_length (kappas : List ℕ) (h : kappas.length = 158) :
     (committedKappas kappas).length = nCommittedCols := by

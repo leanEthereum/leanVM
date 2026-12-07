@@ -9,8 +9,10 @@
 module
 
 public import LeanVM.Guest.Core
-public import LeanVM.Semantics.Lemmas
+import LeanVM.Semantics.Lemmas
 import Mathlib.Data.List.GetD
+import LeanVM.Parameters.Generator
+import LeanVM.Parameters.Field
 
 /-!
 # Lemmas about the core semantics
@@ -343,11 +345,6 @@ theorem exists_cellCount {n : Nat} (h : n = 1 ∨ n = 2 ∨ n = 13) :
     ∃ oc : KeccakOutputCells, n = oc.cellCount := by
   rcases h with rfl | rfl | rfl
   exacts [⟨.one, rfl⟩, ⟨.two, rfl⟩, ⟨.all, rfl⟩]
-
-/-- The written cells' count names the `out_cells`. -/
-theorem cellCount_injective {oc oc' : KeccakOutputCells} (h : oc.cellCount = oc'.cellCount) :
-    oc = oc' := by
-  cases oc <;> cases oc' <;> first | rfl | simp [KeccakOutputCells.cellCount] at h
 
 /-- **A `KECCAK` atom gives the full output**: Keccak-f's thirteen output cells `O`, in
 `KeccakCellsRelation` with the read cells, whose first cells the written values are. -/

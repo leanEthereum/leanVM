@@ -6,9 +6,16 @@
 
 module
 
-public import LeanVM.Guest.B1.KeccakGkr.VkCQ
+import LeanVM.Guest.B1.KeccakGkr.VkCQ
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«verify_keccak»
+import LeanVM.Guest.Data.ValNames.verify_keccak
+public import LeanVM.Guest.B1.KeccakGkr.VkCL
+import LeanVM.Guest.B1.KeccakGkr.VkCM
+import LeanVM.Guest.B1.KeccakGkr.VkCA
+import LeanVM.Guest.B1.KeccakGkr.LayerW
+import LeanVM.Protocol.Verifier.EqKernel
+import Mathlib.Data.List.GetD
+import Mathlib.Logic.Equiv.PartialEquiv
 
 /-!
 # The loads, on the layout
@@ -35,7 +42,7 @@ def stepGroups (s : ℕ) : List (V × ℕ × ℕ) :=
 
 /-- The pointers the body loads through, with their offsets' ranges. -/
 def vkGroups : List (V × ℕ × ℕ) :=
-  [(.n (val% «verify_keccak» "cursor@1"), 0, 1), (.n (val% «verify_keccak» "chi"), 0, 4), (.n (val% «verify_keccak» "output_lanes"), 0, 25), (.n (val% «verify_keccak» "z_vals"), 0, 4), (.n (val% «verify_keccak» "z_vals"), 39, 43), (.n (val% «verify_keccak» "slices"), 0, 64),
+  [(V.n (val% «verify_keccak» "cursor@1"), 0, 1), (.n (val% «verify_keccak» "chi"), 0, 4), (.n (val% «verify_keccak» "output_lanes"), 0, 25), (.n (val% «verify_keccak» "z_vals"), 0, 4), (.n (val% «verify_keccak» "z_vals"), 39, 43), (.n (val% «verify_keccak» "slices"), 0, 64),
     (.n (val% «verify_keccak» "segment"), 0, 1), (.n (val% «verify_keccak» "r_lane"), 0, 5), (.n (val% «verify_keccak» "claims"), 0, 286), (.n (val% «verify_keccak» "mu_tree"), 0, 30), (.n (val% «verify_keccak» "lane_tree"), 0, 62),
     (.n (val% «verify_keccak» "segment_tree"), 0, 2), (.n (val% «verify_keccak» "out_slot"), 0, 6), (.n (val% «verify_keccak» "cursor@14"), 0, 1), (.n (val% «verify_keccak» "s52#0"), 0, 1), (.n (val% «verify_keccak» "low_tree"), 0, 30),
     (.n (val% «verify_keccak» "cursor@16"), 0, 64), (.n (val% «verify_keccak» "in_slot"), 0, 6), (.n (val% «verify_keccak» "s72#0"), 0, 1), (.n (val% «verify_keccak» "last_local"), 0, 6), (.n (val% «verify_keccak» "last_lanes"), 0, 25)] ++
@@ -62,7 +69,6 @@ theorem claims_length (h : D.Ok) : (D.claims B ls).length = 286 := by
   rw [claims, List.length_append, cw0_length h, List.length_flatMap]
   simp [outWs_length]
 
-set_option maxRecDepth 20000 in
 /-- **Every load lands in the layout.** -/
 theorem loads_in (h : D.Ok) (hm : D.Mem rd B curE chiE olE zvE slE tbE ls) {σ : Val}
     (hσd : σ = D.val rd B curE chiE olE zvE slE tbE stE) {T : ℕ → Prop}

@@ -229,28 +229,36 @@ def block_env(cx, rho, ss):
 
 
 def blockB(cx, rho, ss):
-    if not ss: return acc0()
-    s, rest = ss[0], ss[1:]
-    t = s[0]
-    if t == 'atom':
-        r = atomB(cx, rho, s)
-        if r is None: return None
-        return add(r[0], blockB(cx, r[1], rest))
-    if t == 'ite':
-        return add(maxacc(blockB(cx, rho, s[2]), blockB(cx, rho, s[3])), blockB(cx, rho, rest))
-    if t == 'match':
-        return add(armsB(cx, rho, s[2]), blockB(cx, rho, rest))
-    if t == 'call':
-        return add(siteB(cx, rho, s[1], s[2]), blockB(cx, rho, rest))
-    if t == 'callIf':
-        if s[2] == cx.self: return None
-        ph = ((cx.om[s[2]], [], []) if s[2] in cx.om else None) if cx.alpha else acc0()
-        return add(siteBC(cx, rho, s[1], s[2], s[3]), add(ph, blockB(cx, rho, rest)))
-    if t == 'dispatch':
-        return add(maxB(lambda g: siteB(cx, rho, g, s[3]), s[2]), blockB(cx, rho, rest))
-    if t == 'ret':
-        return acc0()
-    raise ValueError(t)
+    # each statement's bound in turn (`rho` changing at an atom only), then added from the last: `add(first, add(second, ..))`
+    parts = []
+    for s in ss:
+        t = s[0]
+        if t == 'atom':
+            r = atomB(cx, rho, s)
+            if r is None: return None
+            parts.append(r[0])
+            rho = r[1]
+        elif t == 'ite':
+            parts.append(maxacc(blockB(cx, rho, s[2]), blockB(cx, rho, s[3])))
+        elif t == 'match':
+            parts.append(armsB(cx, rho, s[2]))
+        elif t == 'call':
+            parts.append(siteB(cx, rho, s[1], s[2]))
+        elif t == 'callIf':
+            if s[2] == cx.self: return None
+            ph = ((cx.om[s[2]], [], []) if s[2] in cx.om else None) if cx.alpha else acc0()
+            parts.append(siteBC(cx, rho, s[1], s[2], s[3]))
+            parts.append(ph)
+        elif t == 'dispatch':
+            parts.append(maxB(lambda g: siteB(cx, rho, g, s[3]), s[2]))
+        elif t == 'ret':
+            break
+        else:
+            raise ValueError(t)
+    r = acc0()
+    for x in reversed(parts):
+        r = add(x, r)
+    return r
 
 def armsB(cx, rho, arms):
     r = acc0()

@@ -1,6 +1,6 @@
 """The core route's functions whose heap certificates need residuals (`CoreMode/CoreRes.lean`): `callc.py`'s check
 with calls, on the bodies it does not close without residuals (its own candidates, and the straight-line bodies
-the check without calls leaves uncovered), with the inference's index rules (`idx`, `rules`) on, each certificate's
+the check without calls leaves uncovered or states cell by cell, `leaf_candidates`), with the inference's index rules (`idx`, `rules`) on, each certificate's
 residuals of a family the honest instances make true (`CoreMode.resFam`, sound in `EndExecCoreRes.lean`).
 
 `extend(out, why, S)` adds them to `callc.results()`'s."""
@@ -727,7 +727,8 @@ def fn_facts(EM):
 def cs_reads(EM):
     """The solver's read witnesses also from the families of reads: a cell of a run in scope by a residual `sub c R`
     of the stream-cursor loops' (`st_sub`) or of the function's own (its rule file's `sub`: `column_selector`'s lowest
-    digit, the ghost families, the stream's cursors)."""
+    digit, the ghost families, the stream's cursors; as `('under', None, r)`, the residual stated under the site's
+    path)."""
     base = EM.Solver.pt
 
     def pt(self, st, c, want=None, depth=0):
@@ -735,12 +736,16 @@ def cs_reads(EM):
         if w is not None or want is not None:
             return w
         r = R.first('sub', self.k, c) or st_sub(self.k, c)
+        # (`under`: stated under the site's path)
+        g = tuple(dict.fromkeys(self.X.path)) if r is not None and r[0] == 'under' else ()
+        if r is not None and r[0] == 'under':
+            r = r[2]
         if r is None or c != r[1]:
             return None
         R2 = EM.C.runF(st.env, r[2])
         for n, R3 in sorted(st.rs.items()):
             if R3 == R2:
-                return ('run', n, [self.use(('rd', r), r)])
+                return ('run', n, [self.use(('rd', r, g), ('under', g, r) if g else r)])
         return None
     return base, pt
 
@@ -789,9 +794,21 @@ def arm_exp(v, lo, hi, ss):
     return False
 
 
+def rc_exp(v, lo, hi, sp):
+    """`CoreMode.rcExpS`: a range check of `v` against a constant `g^e` of the spine, `e < hi`, no lower bound asked."""
+    return lo == 0 and any(a[0] == 'rangeCheck' and a[1] == v and
+                           any(c[0] == 'const' and c[1] == a[5] and c[2][1] == 0 and I.POWS.get(c[2][0]) is not None and
+                               I.POWS[c[2][0]] < hi and I.POWS[c[2][0]] < 2 ** 33 for c in sp) for a in sp)
+
+
 def val_exp(body, v, lo, hi):
     """`CoreMode.valExpB`: `v` is `g^e`, `lo <= e < hi`, on every returning path of `body`."""
     return const_exp(v, lo, hi, spine_atoms(body)) or arm_exp(v, lo, hi, body)
+
+
+def val_exp_r(body, v, lo, hi):
+    """`CoreMode.valExpRB`: `val_exp`, or `v` range checked on the spine (`rc_exp`)."""
+    return val_exp(body, v, lo, hi) or rc_exp(v, lo, hi, spine_atoms(body))
 
 
 def param_exp(L, k, params, v, lo, hi):
@@ -809,7 +826,7 @@ def carry_misses(L):
                 [(f, s[3]) for f in s[2]] if s[0] == 'dispatch' else []
             for f, args in sites:
                 for g, p, lo, hi in L:
-                    if g == f and not (p < len(args) and (val_exp(body, args[p], lo, hi) or
+                    if g == f and not (p < len(args) and (val_exp_r(body, args[p], lo, hi) or
                                                            param_exp(L, k, params, args[p], lo, hi))):
                         out.append((k, f, p))
     return out
@@ -820,14 +837,26 @@ def straight(body):
         body[-1][0] == 'ret'
 
 
+# A leaf that guarantees at least this many cells in runs of constant bounds is checked with calls: that check
+# covers a run whole (`heaploc.collect`), where the check without calls states each cell (`route.promised`).
+RUN_CELLS = 1024
+
+
+def run_cells(G):
+    """The cells of the runs of constant bounds the signature guarantees (`postR`)."""
+    return sum(hi[1] - lo[1] for _, lo, hi, _, _ in G['postR'] if lo[0] == 'num' and hi[0] == 'num')
+
+
 def leaf_candidates():
     """Straight-line bodies the check without calls leaves uncovered, or whose mode signature guarantees
-    pointer runs (`postP`), which that check does not state."""
+    pointer runs (`postP`), which that check does not state, or long runs of constant bounds (`RUN_CELLS`),
+    which it states cell by cell."""
     import heap, route
     S = route.sigs()
     import callc
     return sorted(k for k in heap.scope_fns() if straight(I.CORE[k][1]) and
-                  (heap.Fn(k).run().fail is not None or (k in S and S[k]['postP']) or callc.has_fa(I.CORE[k][1])))
+                  (heap.Fn(k).run().fail is not None or (k in S and (S[k]['postP'] or run_cells(S[k]) >= RUN_CELLS))
+                   or callc.has_fa(I.CORE[k][1])))
 
 
 def feature_sets(k, saved):
@@ -926,6 +955,8 @@ def extend(out, why, S, verbose=False):
             r = next((r for r, _, _ in xs if r is not None), None)
             if r is None:
                 lost[str(xs[0][1]).split(':')[0]] += 1
+                if verbose == 'why':
+                    print(k, 'with residuals:', '; '.join(sorted({str(e) for _, e, _ in xs})))
                 continue
             got[k] = r
     finally:

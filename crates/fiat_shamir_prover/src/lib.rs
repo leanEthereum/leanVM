@@ -1,7 +1,6 @@
 // CREDIT: the duplex challenger of https://github.com/Plonky3/Plonky3 (`challenger`), MIT OR Apache-2.0.
 //! The prover's Fiat-Shamir state and proof transport, for both provers. The state is a duplex sponge over
-//! Keccak-f\[1600\], in overwrite mode; the verifier's is `verifier`'s transcript, and the proof it writes is a
-//! [`verifier::Proof`].
+//! Keccak-f\[1600\], in overwrite mode; the verifier's is `verifier`'s transcript, which reads the bytes it writes.
 //!
 //! The state is 25 lanes: the rate is lanes `0..16` and the capacity lanes `16..25`. Absorbed
 //! scalars wait, up to four, and a permutation takes them all: scalar `i` overwrites lanes
@@ -18,7 +17,7 @@ pub mod merkle;
 mod transcript;
 
 pub use transcript::ProverState;
-pub use verifier::{Proof, RATE_SCALARS, SECURITY_BITS, grinding_bits};
+pub use verifier::{RATE_SCALARS, SECURITY_BITS, grinding_bits};
 
 use verifier::Digest;
 
@@ -304,6 +303,6 @@ mod tests {
         let mut plain = ProverState::<E, Sequential>::from_label(b"t");
         ground.grind(0);
         assert_eq!(ground.sample(), plain.sample());
-        assert!(ground.into_proof().stream.is_empty());
+        assert!(ground.into_proof().is_empty());
     }
 }

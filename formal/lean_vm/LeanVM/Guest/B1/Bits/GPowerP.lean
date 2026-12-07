@@ -9,12 +9,15 @@ module
 
 public import LeanVM.Guest.B1.Bits.MeaningP
 import LeanVM.Guest.B1.Common.Vc
-public import LeanVM.Guest.Pack.P41.Core
+public import LeanVM.Guest.Pack.P9.Core
 import LeanVM.Guest.Value.FieldBits
 public import LeanVM.Guest.Data.NameStrings
+public import LeanVM.Guest.CoreFind
+import LeanVM.Guest.Vc
+import LeanVM.Guest.Value.Bits
 
 /-!
-# `g_power_of_word` (TRIAGE #17)
+# `g_power_of_word`
 
 `g_power_of_word(value)` hints the six bits of `value`, pins each by booleanity (`b = b·b`),
 accumulates the word `Σ b_j·2^j` and the product `Π (1 + b_j·(1 + g^(2^j)))`, the constants

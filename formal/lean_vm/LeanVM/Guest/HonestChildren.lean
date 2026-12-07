@@ -1,27 +1,19 @@
 /-
   LeanVM.Guest.HonestChildren
 
-  Children carrying honest proofs are children the guest program accepts, and a child the deployed
-  verifier accepts has a true fresh claim.
+  A child the deployed verifier accepts has a true fresh claim.
 -/
 
 module
 
-public import LeanVM.Guest.Batch.Def
-public import LeanVM.Guest.Budget.Fits
-public import LeanVM.Prover.EndChild
-public import LeanVM.Protocol.Verifier.Defers
+import LeanVM.Protocol.Verifier.Defers
+public import Statement.LeanVmGuest
+import LeanVM.Guest.Start
 
 @[expose] public section
 
 /-!
-# Completeness on honest children
-
-A child carrying an honest proof (`HonestChild`) is one the guest program accepts
-(`AcceptableChild`) under the deployed IV: `NodeRelation`'s `ChildrenProven` gives its deferred
-claim's shape and the deferring verifier's acceptance with its fresh claim, and
-`guest_child_complete` the rest (`acceptableChildren_of_honest`). `EndExecFinal.lean` uses it to
-run the guest program on honest children.
+# The fresh claim of a child the verifier accepts
 
 A child whose proof the deployed verifier accepts has a true fresh claim
 (`freshClaim_holds_of_leanVmVerifier`): the deferring verifier accepts the proof with exactly one
@@ -40,18 +32,6 @@ theorem childrenProven_of_nodeRelation {bytecode : List K} {iv : Digest256}
     (h : NodeRelation bytecode iv statement witness) : ChildrenProven bytecode iv witness := by
   unfold NodeRelation at h
   exact h.2.2.1
-
-/-- Children carrying honest proofs are children the guest program accepts, under the deployed
-IV. -/
-theorem acceptableChildren_of_honest {statement : NodeStatement} {witness : NodeWitness}
-    (hRelation : NodeRelation (bytecodeWords guestProgram) (deployedIv guestProgram) statement
-      witness)
-    (hHonest : ∀ child ∈ witness.children, HonestChild child) :
-    ∀ child ∈ witness.children,
-      AcceptableChild (bytecodeWords guestProgram) (deployedIv guestProgram) child :=
-  fun child hc ↦
-    Budget.guest_child_complete child (hHonest child hc) (hRelation.child_shapes child hc).2
-      (childrenProven_of_nodeRelation hRelation child hc)
 
 /-- **A child the deployed verifier accepts has a true fresh claim**, on a node `NodeRelation`
 admits under the deployed IV. -/

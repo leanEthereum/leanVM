@@ -7,8 +7,9 @@
 
 module
 
-public import LeanVM.Guest.B1.Fs.TailRoundP
-public import LeanVM.Guest.B1.Sumcheck.Run
+import LeanVM.Guest.B1.Fs.TailRoundP
+import LeanVM.Guest.B1.Sumcheck.Run
+public import LeanVM.Guest.B1.Common.Sponge
 
 /-!
 # The closing rounds

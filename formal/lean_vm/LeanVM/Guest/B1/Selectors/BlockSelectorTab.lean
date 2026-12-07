@@ -7,11 +7,16 @@
 
 module
 
-public import LeanVM.Guest.B1.Selectors.SelPartial
 public import LeanVM.Guest.CoreData
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«block_selector_tab__L»
-import LeanVM.Guest.StmtsAppend
+import LeanVM.Guest.Data.ValNames.block_selector_tab__L
+public import LeanVM.Guest.StmtsAppend
+public import LeanVM.Guest.B1.Selectors.Interface
+import LeanVM.Guest.B1.Selectors.ColumnSelector
+import LeanVM.Guest.B1.Placement.Common
+import LeanVM.Guest.B1.Tables.Basic
+import Mathlib.Data.List.GetD
+import Mathlib.Logic.Equiv.PartialEquiv
 
 /-!
 # `block_selector_tab`
@@ -77,25 +82,21 @@ def btPre (n : ℕ) : List Stmt :=
 def btRet (n : ℕ) : List V :=
   if n = 0 then [.n 3, .n 4] else [.n (btC (btN n)), .n (btC (btN n) + 1)]
 
+/-- The parameters `btCheck` and `btFound` name. -/
+abbrev btParams : List V := [.n (valf% «block_selector_tab» "digits"), .n (valf% «block_selector_tab» "eq_tab"),
+    .n (valf% «block_selector_tab» "g_tab")]
+
 /-- The function found by index is the template. -/
 noncomputable def btCheck (n : ℕ) : Bool :=
-  match coreProgram.find? (lName blockSelectorTabS n) with
-  | some fn => decide (fn.params = [.n (valf% «block_selector_tab» "digits"), .n (valf% «block_selector_tab» "eq_tab"), .n (valf% «block_selector_tab» "g_tab")]) &&
-      stmtsEqb fn.body (btPre n ⧺ [.ret (btRet n)])
-  | none => false
+  fnIs coreProgram (lName blockSelectorTabS n) btParams
+    (btPre n ⧺ [.ret (btRet n)])
 
 theorem btCheck_all : (List.range 34).all btCheck = true := by decide +kernel
 
 theorem btFound {n : ℕ} (hn : n < 34) : ∃ fn : Fn,
-    coreProgram.find? (lName blockSelectorTabS n) = some fn ∧ fn.params = [.n (valf% «block_selector_tab» "digits"), .n (valf% «block_selector_tab» "eq_tab"), .n (valf% «block_selector_tab» "g_tab")] ∧
+    coreProgram.find? (lName blockSelectorTabS n) = some fn ∧ fn.params = btParams ∧
       fn.body = btPre n ⧺ [.ret (btRet n)] := by
-  have h := List.all_eq_true.mp btCheck_all n (List.mem_range.mpr hn)
-  unfold btCheck at h
-  split at h
-  · rename_i fn hf
-    simp only [Bool.and_eq_true, decide_eq_true_eq] at h
-    exact ⟨fn, hf, h.1, stmtsEqb_sound h.2⟩
-  · exact absurd h (by simp)
+  exact fnIs_sound (List.all_eq_true.mp btCheck_all n (List.mem_range.mpr hn))
 
 theorem btNibT_noRet (n k : ℕ) : Stmt.noRetList (btNibT n k) = true := by
   unfold btNibT; split <;> rfl

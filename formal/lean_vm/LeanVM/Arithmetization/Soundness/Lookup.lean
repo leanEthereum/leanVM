@@ -8,9 +8,9 @@
 
 module
 
-public import LeanVM.Parameters.Generator
-public import Mathlib.Data.Finset.Card
-public import Mathlib.Data.List.Perm.Basic
+import LeanVM.Parameters.Generator
+import Mathlib.Data.Finset.Card
+public import Statement.Field
 
 @[expose] public section
 

@@ -7,7 +7,9 @@
 
 module
 
-public import LeanVM.Guest.B1.Whir.Commit
+public import LeanVM.Guest.B1.Bits.QueryWindows
+public import LeanVM.Guest.B1.Whir.Folds
+import LeanVM.Guest.B1.Common.Run
 
 /-!
 # The query positions
@@ -26,7 +28,7 @@ open LeanVM.Guest.Value LeanVM.Protocol LeanVM.Protocol.Compile LeanVM.Protocol.
 
 @[expose] public section
 
-variable {C : CallRel} {rd : Reader} {σ : Val}
+variable {C : CallRel} {rd : Reader} {σ : Val} {c : OsCfg}
 
 /-! ## The Spec's positions -/
 
@@ -161,13 +163,13 @@ def sqSample (w0 : E) (cap : List E) (j : ℕ) : E :=
   if j = 0 then w0 else ((⟨cap, []⟩ : Fs).squeezeN (j - 1)).2.squeeze.1
 
 /-- What a level's squeezes leave (`level_positions`' dispatch, `osPositions_sound` in
-`Whir/LpSound.lean`): sample `j < S` decoded at `posOff + j·P` of `query_positions` and
-`query_win_ptrs`; the sponge after the `S - 1` squeezes. -/
-structure SqOut (rd : Reader) (σ : Val) (lv : OsLv) (st st' : OsSt) (w0 : E) (cap : List E) :
+`Whir/LpSound.lean`): sample `j < S` decoded into the records from `posOff + j·P` of `queries`;
+the sponge after the `S - 1` squeezes. -/
+structure SqOut (rd : Reader) (σ : Val) (c : OsCfg) (lv : OsLv) (st st' : OsSt) (w0 : E) (cap : List E) :
     Prop where
   dec : ∀ j < lv.squeezes, MeaningDecodeQueryWindows lv.depth lv.capDepth rd
-    [sqSample w0 cap j, σ (.n osQpos) * gen ^ (lv.posOff + j * (128 / lv.depth)),
-      σ (.n osQbp) * gen ^ (lv.posOff + j * (128 / lv.depth)), σ (.n osTabs)] []
+    [sqSample w0 cap j, σ (.n (osQpos c)) * gen ^ (lv.posOff + j * (128 / lv.depth)),
+      σ (.n osTabs)] []
   F : st'.F σ = ((⟨cap, []⟩ : Fs).squeezeN (lv.squeezes - 1)).2
   fs : st'.fs.length = 5
   mats : MatsOk σ st'.mats

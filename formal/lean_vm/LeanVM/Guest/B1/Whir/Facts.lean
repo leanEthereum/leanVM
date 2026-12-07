@@ -8,14 +8,13 @@
 module
 
 public import LeanVM.Guest.B1.Whir.Levels
-public import LeanVM.Guest.B1.Whir.LrSound
 public import LeanVM.Guest.B1.Fs.Message
 public import LeanVM.Guest.B1.Eq.MeaningP
 public import LeanVM.Guest.B1.Merkle.Meaning
 public import LeanVM.Guest.B1.Whir.OqKey
 public import LeanVM.Guest.B1.Whir.TableKeys
 public import LeanVM.Guest.B1.Whir.DataSpec
-public import LeanVM.Guest.B1.Whir.HelperAll
+import LeanVM.Guest.B1.Whir.HelperAll
 
 /-!
 # A candidate's facts, decided
@@ -23,7 +22,7 @@ public import LeanVM.Guest.B1.Whir.HelperAll
 `CandOk m ri μ r cfg`: the configuration `Whir.ladder μ r = cfg` against size `m`'s rows at rate
 `ri` (`osCfgR m ri`) level by level (`MidOk`, `FinOkF`: the arithmetic `MidFacts`, `FinFacts`,
 `LvFin` and the finish need, the names of the level's callees in B1-a's tables and the helpers'
-(`lpTable`, `lqTable`, `lrTable`), the `opening_queries` specialization's shape), decided by
+(`lpTable`, `lqTable`, `lrTable`, `ffTable`), the `opening_queries` specialization's shape), decided by
 the entries' numbers (`Whir/TableKeys`, `Whir/OqKey`). `candB m ri`
 decides it at `μ = m + minOpenLog`, `r = ri + 1`; `Whir/Facts{m}.lean` decide it, one size a
 module.
@@ -39,46 +38,45 @@ open LeanVM.Protocol LeanVM.Protocol.Verifier
 /-! ## A level's `opening_queries` shape -/
 
 /-- The level's `opening_queries` entry and its shape, checked. -/
-def QshOk (c : OsCfg) (lvl : ℕ) (lv : OsLv) (fin : ℕ) : Prop :=
-  (oqEntry (osOqName c lvl lv)).map (·.1) = some (osOqName c lvl lv) ∧
-    (oqShapeOf (osOqName c lvl lv)).base = lvBase lvl ∧
-    (oqShapeOf (osOqName c lvl lv)).folds = lv.folds ∧
-    (oqShapeOf (osOqName c lvl lv)).pd = lv.depth - lv.capDepth ∧
-    (oqShapeOf (osOqName c lvl lv)).final = fin ∧
+def QshOk (lvl : ℕ) (lv : OsLv) : Prop :=
+  (oqEntry (osOqName lvl lv)).map (·.1) = some (osOqName lvl lv) ∧
+    (oqShapeOf (osOqName lvl lv)).base = lvBase lvl ∧
+    (oqShapeOf (osOqName lvl lv)).folds = lv.folds ∧
+    (oqShapeOf (osOqName lvl lv)).pd = lv.depth - lv.capDepth ∧
     2 ≤ lv.capDepth ∧ lv.capDepth ≤ 8 ∧ lv.capDepth ≤ lv.depth
 
 /-- `QshOk` by numbers: the entry and shape of the level's numbers (`Whir/OqKey`). -/
-def QshOkK (k : List ℕ) (lvl : ℕ) (lv : OsLv) (fin : ℕ) : Prop :=
+def QshOkK (k : List ℕ) (lvl : ℕ) (lv : OsLv) : Prop :=
   (oqEntryK k).isSome ∧
     (oqShapeK k).base = lvBase lvl ∧
     (oqShapeK k).folds = lv.folds ∧
     (oqShapeK k).pd = lv.depth - lv.capDepth ∧
-    (oqShapeK k).final = fin ∧
     2 ≤ lv.capDepth ∧ lv.capDepth ≤ 8 ∧ lv.capDepth ≤ lv.depth
 
-instance (k : List ℕ) (lvl : ℕ) (lv : OsLv) (fin : ℕ) : Decidable (QshOkK k lvl lv fin) := by
+instance (k : List ℕ) (lvl : ℕ) (lv : OsLv) : Decidable (QshOkK k lvl lv) := by
   unfold QshOkK; infer_instance
 
-instance (c : OsCfg) (lvl : ℕ) (lv : OsLv) (fin : ℕ) : Decidable (QshOk c lvl lv fin) :=
-  decidable_of_iff (QshOkK (osOqKey c lvl lv) lvl lv fin) <| by
+instance (lvl : ℕ) (lv : OsLv) : Decidable (QshOk lvl lv) :=
+  decidable_of_iff (QshOkK (osOqKey lvl lv) lvl lv) <| by
     unfold QshOk QshOkK
     rw [oqEntry_name_iff, oqShapeOf_osOqName]
 
-theorem qshOk_sound {c : OsCfg} {lvl : ℕ} {lv : OsLv} {fin : ℕ} (h : QshOk c lvl lv fin) :
-    QShapeOk c lvl lv fin (oqLoopOf (osOqName c lvl lv)) (oqShapeOf (osOqName c lvl lv)) := by
-  obtain ⟨he, h1, h2, h3, h4, h5, h6, h7⟩ := h
-  set name := osOqName c lvl lv
+theorem qshOk_sound {lvl : ℕ} {lv : OsLv} (h : QshOk lvl lv) :
+    QShapeOk lvl lv (oqLoopOf (osOqName lvl lv)) (oqFirstOf (osOqName lvl lv))
+      (oqShapeOf (osOqName lvl lv)) := by
+  obtain ⟨he, h1, h2, h3, h5, h6, h7⟩ := h
+  set name := osOqName lvl lv
   obtain ⟨e, hE, he1⟩ : ∃ e, oqEntry name = some e ∧ e.1 = name := by
     rcases hE : oqEntry name with _ | e
     · rw [hE] at he; simp at he
     · rw [hE] at he; simp at he; exact ⟨e, rfl, he⟩
-  have heq : e = (name, oqLoopOf name, oqShapeOf name) := by
-    obtain ⟨a, b, s⟩ := e
+  have heq : e = (name, oqLoopOf name, oqFirstOf name, oqShapeOf name) := by
+    obtain ⟨a, b, f, s⟩ := e
     simp only at he1
-    simp [oqLoopOf, oqShapeOf, hE, he1]
+    simp [oqLoopOf, oqFirstOf, oqShapeOf, hE, he1]
   have hmem : e ∈ openingQueriesLoops := List.mem_of_find?_eq_some hE
   rw [heq] at hE hmem
-  exact ⟨hmem, hE, h1, h2, h3, h4, h5, h6, h7⟩
+  exact ⟨hmem, hE, h1, h2, h3, h5, h6, h7⟩
 
 /-! ## A level's helpers -/
 
@@ -113,10 +111,25 @@ instance (lv : OsLv) : Decidable (LrOk lv) :=
     unfold LrOk
     rw [lr_mem, lrLoopsOf_eq]
 
+/-- The final level's `final_folds` specialization, in `ffTable`. -/
+def FfOk (c : OsCfg) (lv : OsLv) : Prop :=
+  (lv.logCols, c.yrLen + lv.folds, c.yrLog + 1,
+    ffLoopK lv.logCols (c.yrLen + lv.folds) (c.yrLog + 1)) ∈ ffTable.map (·.2)
+
+instance (c : OsCfg) (lv : OsLv) : Decidable (FfOk c lv) := by
+  unfold FfOk; infer_instance
+
+/-- `level_repeats`' loop. -/
+def lrpLoop : FnId := (lrpTable.headD (0, 0)).2
+
+theorem lrp_fn : FnIs levelRepeatsName (osParams 3) (lrpBody lrpLoop) ∧
+    FnIs lrpLoop (osParams 4) (lrpLoopBody lrpLoop) :=
+  lrpTable_ok (levelRepeatsName, lrpLoop) (by decide)
+
 theorem lpOk_fn {lv : OsLv} (h : LpOk lv) :
-    FnIs (osPositionsName lv) (osParams 10)
+    FnIs (osPositionsName lv) (osParams 9)
         (lpBody lv.depth lv.capDepth (lpLoopOf (osPositionsName lv))) ∧
-      FnIs (lpLoopOf (osPositionsName lv)) (osParams 6)
+      FnIs (lpLoopOf (osPositionsName lv)) (osParams 5)
         (lpLoopBody lv.depth lv.capDepth (lpLoopOf (osPositionsName lv))) := by
   have := lpTable_ok _ h.1
   exact this
@@ -148,9 +161,9 @@ def MidOk (c : OsCfg) (logN lvl : ℕ) (lv : OsLv) (level next : Whir.Level) (lv
   digitsVal (osPowDigits lv.queries) 1 = lv.queries ∧ lv.posOff < u128Bound ∧ 1 ≤ lv.squeezes ∧
   lv.squeezes < ordG ∧ lv.squeezes * 5 < u128Bound ∧ 2 * (lv.foldsOff + lv.folds) < u128Bound ∧
   5 * lv.folds + 2 < u128Bound ∧ (lvl + 1) * ligColsCap < u128Bound ∧ lvl * hsStride < u128Bound ∧
-  levelShape lv.logCols next (2 * 2 ^ next.fold) = (lv'.depth, lvWidth (lvl + 1) lv') ∧
-  lv'.foldsOff = lv.foldsOff + lv.folds ∧ QshOk c lvl lv 0 ∧
-  lv.queries / (1 + if lvl = 0 then 1 else 0) < ordG ∧ lv.queries / (1 + lvBase lvl) < u128Bound ∧
+  (levelHeight lv.logCols next, 2 * 2 ^ next.fold) = (lv'.depth, lvWidth (lvl + 1) lv') ∧
+  lv'.foldsOff = lv.foldsOff + lv.folds ∧ QshOk lvl lv ∧
+  (lv.queries ≤ 2 ^ 11 ∧ lv.queries / (1 + lvBase lvl) < 128) ∧ lv.depth ≤ 64 ∧
   -- the callees' names
   (2 + lv.folds, 1) ∈ omDeployed ∧ lv.logCols ∈ spfDeployed ∧
   LpOk lv ∧ LqOk c lvl lv ∧
@@ -174,11 +187,10 @@ def FinOkF (c : OsCfg) (logN lvl : ℕ) (lv : OsLv) (level : Whir.Level) : Prop 
   digitsVal (osPowDigits (128 / lv.depth)) 1 = 128 / lv.depth ∧ lv.posOff < u128Bound ∧
   1 ≤ lv.squeezes ∧ lv.squeezes < ordG ∧ lv.squeezes * 5 < u128Bound ∧
   2 * (lv.foldsOff + lv.folds) < u128Bound ∧ 5 * lv.folds + 2 < u128Bound ∧ lvl * hsStride < u128Bound ∧
-  lv.queries / (1 + if lvl = 0 then 1 else 0) < ordG ∧ lv.queries / (1 + lvBase lvl) < u128Bound ∧
   digitsVal (osPowDigits lv.queries) 1 = lv.queries ∧
-  QshOk c lvl lv 1 ∧ (oqShapeOf (osOqName c lvl lv)).nHs = c.yrLen + lv.folds ∧
-  (oqShapeOf (osOqName c lvl lv)).hsBits = c.yrLog + 1 ∧
-  (oqShapeOf (osOqName c lvl lv)).vs = (List.range c.yrLog).map (fun t ↦ vanishVal (lv.vanish + t)) ∧
+  QshOk lvl lv ∧
+  (lv.queries ≤ 2 ^ 11 ∧ lv.queries / (1 + lvBase lvl) < 128) ∧ lv.depth ≤ 64 ∧ lv.vanish = c.yrLog * (c.yrLog + 1) / 2 ∧
+  FfOk c lv ∧ 1 ≤ c.yrLen + lv.folds ∧
   c.yrLog < 64 ∧ c.yrLen + lv.folds ≤ 2 ^ (c.yrLog + 1) ∧ lv.logCols = c.yrLog ∧
   -- the callees' names
   (c.yrLen + lv.folds, 1) ∈ omDeployed ∧
@@ -207,7 +219,8 @@ def CandOk (m ri μ r : ℕ) (cfg : List Whir.Level) : Prop :=
     lvsFolds c.levels = c.nFolds ∧ (c.levels.headD default).folds ≤ c.nFolds ∧
     c.nFolds + c.yrLog ≤ pointCap ∧
     (foldFinalMsgName c.yrLog, c.yrLog) ∈ foldFinalMsgNames ∧
-    c.levels.length ≤ 64 ∧ levelsB c μ 0 c.levels cfg = true
+    c.levels.length ≤ 64 ∧ levelsB c μ 0 c.levels cfg = true ∧
+    lvWidth 0 (c.levels.headD default) = lanes0 ∧ c.laneLog = μ - Whir.initialFold
 
 instance (m ri μ r : ℕ) (cfg : List Whir.Level) : Decidable (CandOk m ri μ r cfg) := by
   unfold CandOk; infer_instance

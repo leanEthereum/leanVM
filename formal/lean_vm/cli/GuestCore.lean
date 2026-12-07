@@ -505,12 +505,11 @@ end LeanVM.Guest.Data
 
 /-! ## Packs -/
 
-/-- **The layout's one choice**: the core IR's `packCount` packs, `Pack/P{i}/Core.lean`, function
-`key` in pack `packOf packCount key` (`PackHash.lean`, shared with the other per-function
+/-! **The layout's one choice**: the core IR's `packCount` packs (`PackHash.lean`), `Pack/P{i}/Core.lean`, function
+`key` in pack `packOf packCount key` (shared with the other per-function
 generators), so that an edit of one function rebuilds its pack only and an added, removed or
 renumbered function moves no other; a function longer than `ownSize`, or split over files, is a
 pack of its own, `Pack/<key>/Core.lean` (`Core1.lean`, … beside it). -/
-def packCount : Nat := 64
 
 /-- A function longer than this has a pack of its own. -/
 def ownSize : Nat := 300000

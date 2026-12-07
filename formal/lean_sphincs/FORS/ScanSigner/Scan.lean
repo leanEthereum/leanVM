@@ -5,9 +5,28 @@ import all PolyFun.PFunctor.Handler.Instrumentation
 public import FORS.LazyRun.PreparedEncodings
 public import FORS.Scheme.RandomOracle
 
--- FORS/LazyRun/HonestReadFrom.lean
-section
+/-!
+# Scan
 
+In parts:
+
+* Honest read from
+* Replay
+* Honest game
+* Honest signer
+* Prepared search
+* Game h
+* Honest coupling
+* Survival weight
+* Adv count game
+* Until seed h
+* Win value adv
+* Seed elimination adv
+* After signing
+* Scan
+-/
+
+/-! ## Honest read from -/
 @[expose] public section
 
 /-! Honest reads from a prepared state. `HonestOk` asks every honest read of a computation, along
@@ -146,11 +165,7 @@ theorem honestOkFrom_step {α : Type} (honest : H) (next : R → OracleComp (Sou
 end FORS.Security.HiddenDebt
 end
 
-end
-
--- FORS/LazyRun/Replay.lean
-section
-
+/-! ## Replay -/
 @[expose] public section
 
 /-! Replaying a recorded hash computation: once every answer of a lazily sampled run is cached,
@@ -263,7 +278,7 @@ theorem sequenceFin_parts [DecidableEq D] {α : Type} :
       ∀ res ∈ support ((simulateQ (randomOracle (spec := D →ₒ R)) (Concrete.sequenceFin f)).run cache0),
         ∀ i, ∃ c0, ∃ r ∈ support ((simulateQ (randomOracle (spec := D →ₒ R)) (f i)).run c0),
           r.1 = res.1 i ∧ ∀ x v, r.2 x = some v → res.2 x = some v
-  | 0, f, cache0, res, _, i => i.elim0
+  | 0, f, _, res, _, i => i.elim0
   | n + 1, f, cache0, res, hres, i => by
       unfold Concrete.sequenceFin at hres
       simp only [simulateQ_bind, StateT.run_bind, support_bind, Set.mem_iUnion, simulateQ_pure, StateT.run_pure,
@@ -365,11 +380,7 @@ theorem sequenceFin_prob [DecidableEq D] {α : Type} (Inv : QueryCache (D →ₒ
 end FORS.Security.HiddenDebt
 end
 
-end
-
--- FORS/GraphView/HonestGame.lean
-section
-
+/-! ## Honest game -/
 @[expose] public section
 
 section
@@ -669,11 +680,7 @@ end FORS.Security.GraphView
 end
 end
 
-end
-
--- FORS/GraphView/HonestSigner.lean
-section
-
+/-! ## Honest signer -/
 @[expose] public section
 
 section
@@ -916,11 +923,7 @@ end FORS.Security.GraphView
 end
 end
 
-end
-
--- FORS/GraphView/PreparedSearch.lean
-section
-
+/-! ## Prepared search -/
 @[expose] public section
 
 section
@@ -1099,11 +1102,7 @@ end FORS.Security.GraphView
 end
 end
 
-end
-
--- FORS/CoverPotential/GameH.lean
-section
-
+/-! ## Game h -/
 @[expose] public section
 
 /-! The rest of the game over the honest-reading cost interface (`advProgH`): the adversary's
@@ -1193,11 +1192,7 @@ end Program
 end FORS.Security.ForsPotential
 end
 
-end
-
--- FORS/LargeBudget/HonestCoupling.lean
-section
-
+/-! ## Honest coupling -/
 @[expose] public section
 
 /-! The honest form of a charged cost program (`toHonest`): its raw hash reads become honest reads,
@@ -1540,11 +1535,7 @@ theorem signCostSourceH_eq (message : Message) :
 end FORS.Security.GraphView
 end
 
-end
-
--- FORS/LargeBudget/SurvivalWeight.lean
-section
-
+/-! ## Survival weight -/
 @[expose] public section
 
 /-! Weighted saturation payments. A digest query pays the baseline times the current survival
@@ -1973,10 +1964,7 @@ theorem baselineW_payment (total : ℕ) (htotal : (total : ℝ) ≤ spaceReal) :
     ∀ probes remaining, probes + remaining + 1 ≤ total →
       baselineW total ≤ budget probes remaining - budget probes (remaining + 1) := by
   intro probes remaining hle
-  have hN := spaceReal_pos
   have hreal : (probes : ℝ) + remaining + 1 ≤ total := by exact_mod_cast hle
-  have hp : (0 : ℝ) ≤ probes := Nat.cast_nonneg _
-  have hr : (0 : ℝ) ≤ remaining := Nat.cast_nonneg _
   have hden : 0 < spaceReal - probes := by linarith
   unfold baselineW
   rw [budget, budget, ← ENNReal.ofReal_sub _ (sq_nonneg _)]
@@ -2000,11 +1988,7 @@ theorem baselineW_payment (total : ℕ) (htotal : (total : ℝ) ≤ spaceReal) :
 end FORS.Security.HiddenDebt
 end
 
-end
-
--- FORS/Reduction/AdvCountGame.lean
-section
-
+/-! ## Adv count game -/
 @[expose] public section
 
 /-! The deterministic-randomizer game at the adversary's own count. The cost program
@@ -2163,26 +2147,13 @@ calls + the verification's hash calls` as part of its output; the signer's calls
 noncomputable def gameAfterSeedAdv (adversary : Adversary) (seed : MasterSeed) :
     OracleComp OracleWorld (Bool × Nat) :=
   (liftM (FORS.Seeded.keygenFromSeed seed) : OracleComp OracleWorld _) >>= fun keys =>
-    leftProgD keys.2 (QueryCap.counted AdvHash (adversary.main keys.1)) >>= verifyAdv keys.1
+    leftProgD keys.2 (Common.QueryCount.counted AdvHash (adversary.main keys.1)) >>= verifyAdv keys.1
 
 /-- The random-oracle experiment counting key generation, the adversary's own hash calls and the
 verification's, but not the signer's: whether the adversary won, and that count. -/
 noncomputable def experimentAdv (adversary : Adversary) : ProbComp (Bool × Nat) :=
   (simulateQ romImpl ((liftM sampleMasterSeed : OracleComp OracleWorld MasterSeed) >>=
     gameAfterSeedAdv adversary)).run' ∅
-
-omit [Params] in
-theorem fst_counted {ι : Type} {spec : OracleSpec ι} (selected : ι → Prop) [DecidablePred selected]
-    {α : Type} (oa : OracleComp spec α) : Prod.fst <$> QueryCap.counted selected oa = oa := by
-  induction oa using OracleComp.inductionOn with
-  | pure value => rfl
-  | query_bind input next ih =>
-      rw [QueryCap.counted_query_bind]
-      simp only [map_bind, map_pure]
-      refine bind_congr fun answer => ?_
-      conv_rhs => rw [← ih answer]
-      rw [map_eq_bind_pure_comp]
-      rfl
 
 theorem leftProgD_map (sk : FORS.Seeded.SecretKey) {β γ : Type} (g : β → γ) (M : OracleComp AdvSpec β) :
     leftProgD sk (g <$> M) = (fun result => (g result.1, result.2)) <$> leftProgD sk M := by
@@ -2191,7 +2162,7 @@ theorem leftProgD_map (sk : FORS.Seeded.SecretKey) {β γ : Type} (g : β → γ
 theorem fst_verifyAdv (pk : PublicKey) (output : (Forgery × Nat) × QueryLog SigningSpec) :
     Prod.fst <$> verifyAdv pk output = verifyPart pk (output.1.1, output.2) := by
   rw [verifyAdv, Functor.map_map, verifyPart, countHashQueries]
-  conv_rhs => rw [← fst_counted (fun input : OracleWorld.Domain => input matches .inr _)
+  conv_rhs => rw [← Common.QueryCount.counted_forget (fun input : OracleWorld.Domain => input matches .inr _)
     (liftM (Concrete.verify pk output.1.1.message output.1.1.signature : OracleComp HashSpec Bool) :
       OracleComp OracleWorld Bool)]
   rw [bind_map_left, map_eq_bind_pure_comp]
@@ -2202,7 +2173,7 @@ theorem fst_gameAfterSeedAdv (adversary : Adversary) (seed : MasterSeed) :
   rw [gameAfterSeedAdv, gameAfterSeedDet_eq]
   simp only [map_bind]
   refine bind_congr fun keys => ?_
-  conv_rhs => rw [← fst_counted AdvHash (adversary.main keys.1), leftProgD_map, bind_map_left]
+  conv_rhs => rw [← Common.QueryCount.counted_forget AdvHash (adversary.main keys.1), leftProgD_map, bind_map_left]
   exact bind_congr fun output => fst_verifyAdv keys.1 output
 
 theorem fst_experimentAdv (adversary : Adversary) :
@@ -2217,7 +2188,7 @@ theorem fst_experimentAdv (adversary : Adversary) :
 theorem fst_experiment (adversary : Adversary) :
     Prod.fst <$> experiment adversary = (simulateQ romImpl (gameCore adversary)).run' ∅ := by
   rw [experiment, ← simulateQ_countHashQueries]
-  conv_rhs => rw [← fst_counted (fun input : OracleWorld.Domain => input matches .inr _) (gameCore adversary)]
+  conv_rhs => rw [← Common.QueryCount.counted_forget (fun input : OracleWorld.Domain => input matches .inr _) (gameCore adversary)]
   rw [simulateQ_map]
   simp only [StateT.run'_eq, StateT.run_map, Functor.map_map]
   rfl
@@ -2285,10 +2256,10 @@ theorem fixedHashWorld_leftProgD_counted (f : QueryImpl HashSpec Id) (parameter 
     (hdata : DataCorrect f parameter seed data) (htable : CoordinatesCorrect f parameter seed table)
     (prf : HashOutput) (rnd : RTable) (hrnd : ∀ message, f (randomizerHashInput prf parameter message) = rnd message)
     (M : OracleComp AdvSpec Forgery) :
-    simulateQ (Prefix.fixedHashWorld f) (leftProgD ⟨seed, prf, parameter, data.root⟩ (QueryCap.counted AdvHash M)) =
+    simulateQ (Prefix.fixedHashWorld f) (leftProgD ⟨seed, prf, parameter, data.root⟩ (Common.QueryCount.counted AdvHash M)) =
       (fun r => ((r.1.1, r.2), r.1.2)) <$>
         (simulateQ ((fixedCostSource f table).writerTMapBase (costInteractionDet parameter data rnd)) M).run.run := by
-  rw [leftProgD, QueryImpl.simulateQ_writerTMapBase_run, QueryCap.simulate_withCost]
+  rw [leftProgD, QueryImpl.simulateQ_writerTMapBase_run, Common.QueryCount.simulate_withCost]
   exact simulateQ_writer_swap _ _
     (interaction_query f parameter seed data table hdata htable prf rnd hrnd) M
 
@@ -2331,7 +2302,7 @@ omit [Params] in
 theorem fst_leftRun {α : Type} (oa : OracleComp OracleWorld α) (cache : QueryCache HashSpec) :
     (fun result => result.1.1) <$> leftRun oa cache = (simulateQ romImpl oa).run' cache := by
   rw [leftRun, countShort]
-  conv_rhs => rw [← fst_counted ShortQuery oa]
+  conv_rhs => rw [← Common.QueryCount.counted_forget ShortQuery oa]
   rw [simulateQ_map]
   simp only [StateT.run'_eq, StateT.run_map, Functor.map_map]
 
@@ -2353,17 +2324,17 @@ theorem forgeAdvantage_internalize (adversary : Adversary) :
 omit [Params] in
 theorem counted_le_of_isQueryBoundP {ι : Type} {spec : OracleSpec ι} (selected : ι → Prop)
     [DecidablePred selected] {α : Type} (oa : OracleComp spec α) (n : Nat) (h : oa.IsQueryBoundP selected n) :
-    ∀ result ∈ support (QueryCap.counted selected oa), result.2 ≤ n := by
+    ∀ result ∈ support (Common.QueryCount.counted selected oa), result.2 ≤ n := by
   induction oa using OracleComp.inductionOn generalizing n with
   | pure value =>
       intro result hresult
-      rw [QueryCap.counted_pure, support_pure, Set.mem_singleton_iff] at hresult
+      rw [Common.QueryCount.counted_pure, support_pure, Set.mem_singleton_iff] at hresult
       rw [hresult]
       exact Nat.zero_le _
   | query_bind input next ih =>
       rw [isQueryBoundP_query_bind_iff] at h
       intro result hresult
-      rw [QueryCap.counted_query_bind, mem_support_bind_iff] at hresult
+      rw [Common.QueryCount.counted_query_bind, mem_support_bind_iff] at hresult
       obtain ⟨answer, _, hresult⟩ := hresult
       rw [mem_support_bind_iff] at hresult
       obtain ⟨tail, htail, hresult⟩ := hresult
@@ -2429,14 +2400,14 @@ theorem isQueryBoundP_internalize (adversary : Adversary) (q : Nat)
 omit [Params] in
 theorem countHashQueries_liftM {α : Type} (computation : OracleComp HashSpec α) :
     countHashQueries (liftM computation : OracleComp OracleWorld α) =
-      (liftM (QueryCap.counted (fun _ => True) computation) : OracleComp OracleWorld (α × Nat)) := by
+      (liftM (Common.QueryCount.counted (fun _ => True) computation) : OracleComp OracleWorld (α × Nat)) := by
   induction computation using OracleComp.inductionOn with
-  | pure value => simp only [liftM_pure, countHashQueries, QueryCap.counted_pure]
+  | pure value => simp only [liftM_pure, countHashQueries, Common.QueryCount.counted_pure]
   | query_bind input next ih =>
       simp only [countHashQueries] at ih
       simp only [liftM_bind, countHashQueries]
-      change QueryCap.counted _ (liftM (OracleWorld.query (.inr input)) >>= fun output => liftM (next output)) = _
-      simp only [QueryCap.counted_query_bind, ih, liftM_bind, liftM_pure, ite_true]
+      change Common.QueryCount.counted _ (liftM (OracleWorld.query (.inr input)) >>= fun output => liftM (next output)) = _
+      simp only [Common.QueryCount.counted_query_bind, ih, liftM_bind, liftM_pure, ite_true]
       rfl
 
 /-- **The budget.** If the adversary makes at most `q` hash calls of its own on every path and the
@@ -2467,17 +2438,17 @@ theorem experimentAdv_count_le (adversary : Adversary) (q V : Nat)
 /-! ### The internalized game as an average of fixed-function games -/
 
 theorem OnlyAdv.countedAdv {β : Type} (M : OracleComp AdvSpec β) (h : OnlyAdv M) :
-    OnlyAdv (QueryCap.counted AdvHash M) := by
+    OnlyAdv (Common.QueryCount.counted AdvHash M) := by
   induction M using OracleComp.inductionOn with
-  | pure value => rw [QueryCap.counted_pure]; exact isQueryBoundP_pure _ _ _
+  | pure value => rw [Common.QueryCount.counted_pure]; exact isQueryBoundP_pure _ _ _
   | query_bind input next ih =>
       rw [OnlyAdv, isQueryBoundP_query_bind_iff] at h
-      rw [QueryCap.counted_query_bind, OnlyAdv, isQueryBoundP_query_bind_iff]
+      rw [Common.QueryCount.counted_query_bind, OnlyAdv, isQueryBoundP_query_bind_iff]
       refine ⟨h.1, fun answer => ?_⟩
       have hnext : OnlyAdv (next answer) := by
         have := h.2 answer
         split at this <;> simpa [OnlyAdv] using this
-      have hbind : OnlyAdv (QueryCap.counted AdvHash (next answer) >>= fun result =>
+      have hbind : OnlyAdv (Common.QueryCount.counted AdvHash (next answer) >>= fun result =>
           (pure (result.1, (if AdvHash input then 1 else 0) + result.2) : OracleComp AdvSpec (β × Nat))) :=
         OnlyAdv.bind (ih answer hnext) (fun _ => by simp [OnlyAdv])
       split <;> simpa [OnlyAdv] using hbind
@@ -2516,11 +2487,7 @@ theorem evalDist_experimentAdv_fixed (adversary : Adversary) :
 end FORS.Security.AdvCount
 end
 
-end
-
--- FORS/Reduction/UntilSeedH.lean
-section
-
+/-! ## Until seed h -/
 @[expose] public section
 
 section
@@ -2592,7 +2559,7 @@ theorem evalDist_fixedCostSource {α : Type} (f : QueryImpl HashSpec Id) (table 
   rw [fixedCostSource, run_withAddCost_trace, costRunH]
   refine EvalDistEq.map ?_ _
   refine Assembly.evalDist_simulateQ_congr _ _ (fun input => ?_) _
-  rcases input with (draw | (bytes | coordinate)) | (amount | honest)
+  rcases input with (draw | (bytes | coordinate)) | (_ | honest)
   · exact (Assembly.evalDistEq_unifQuery_pmf draw).symm
   · exact evalDist_liftM_id (f bytes)
   · exact evalDist_liftM_id (table coordinate)
@@ -2853,6 +2820,53 @@ theorem noMarked_search (marked : HashInput → Prop) (parameter : PublicParamet
       | none => exact noMarked_search marked parameter lay tree leaf message htrial attempts (start + 1)
       | some _ => trivial
 
+/-- The honest signer's finish reads no marked input when message-digest inputs and counter-search
+trials are unmarked. -/
+theorem honestUnmarked_finishCostSourceH (marked : HashInput → Prop)
+    (hmsg : ∀ parameter root message randomness call, ¬marked (messageDigestInput parameter root message randomness call))
+    (parameter : PublicParameter) (data : PublicData)
+    (htrial : ∀ lay tree leaf start, ¬marked (trialInput parameter lay tree leaf (data.keyMessage lay tree leaf) start))
+    (message : Message) (randomness : Randomness) :
+    HonestUnmarked marked (finishCostSourceH parameter data message randomness) := by
+  rw [finishCostSourceH]
+  refine honestUnmarked_bind marked (honestUnmarked_liftHonest marked _
+    (noMarked_messageDigest marked hmsg parameter data.root message randomness)) fun digest => ?_
+  refine honestUnmarked_bind marked (honestUnmarked_sequenceDep marked _ fun lay =>
+    honestUnmarked_liftHonest marked _ (noMarked_search marked parameter lay _ _ _
+      (htrial lay _ _) _ _)) fun found => ?_
+  cases found with
+  | none => exact honestUnmarked_pure marked _
+  | some found =>
+      refine honestUnmarked_bind marked (honestUnmarked_sequenceFin marked _ fun lay =>
+        honestUnmarked_sequenceFin marked _ fun chain => honestUnmarked_reveal marked _) fun values => ?_
+      refine honestUnmarked_bind marked (honestUnmarked_sequenceFin marked _ fun κ => ?_)
+        fun _ => honestUnmarked_pure marked _
+      rw [treeCostSourceH]
+      exact honestUnmarked_bind marked (honestUnmarked_sequenceFin marked _ fun _ =>
+        honestUnmarked_reveal marked _) fun _ => honestUnmarked_pure marked _
+
+/-- The honest scan from any start reads no marked input when message-digest inputs and
+counter-search trials are unmarked. -/
+theorem honestUnmarked_signCostSourceLoopH_of_unmarked (marked : HashInput → Prop)
+    (hmsg : ∀ parameter root message randomness call, ¬marked (messageDigestInput parameter root message randomness call))
+    (parameter : PublicParameter) (data : PublicData)
+    (htrial : ∀ lay tree leaf start, ¬marked (trialInput parameter lay tree leaf (data.keyMessage lay tree leaf) start))
+    (message : Message) (step : Randomness) :
+    ∀ attempts randomness,
+      HonestUnmarked marked (signCostSourceLoopH parameter data message step attempts randomness) := by
+  intro attempts
+  induction attempts with
+  | zero => intro randomness; rw [signCostSourceLoopH]; exact honestUnmarked_pure marked _
+  | succ attempts ih =>
+      intro randomness
+      rw [signCostSourceLoopH]
+      refine honestUnmarked_bind marked (honestUnmarked_liftHonest marked _
+        (noMarked_messageDigestCall marked hmsg parameter data.root message randomness firstCall))
+        fun first => ?_
+      split
+      · exact honestUnmarked_finishCostSourceH marked hmsg parameter data htrial message randomness
+      · exact ih (randomness + step)
+
 /-- **The honest signer reads no marked input** when message-digest inputs and counter-search
 trials are unmarked. -/
 theorem honestUnmarked_signCostSourceH (marked : HashInput → Prop)
@@ -2861,40 +2875,9 @@ theorem honestUnmarked_signCostSourceH (marked : HashInput → Prop)
     (htrial : ∀ lay tree leaf start, ¬marked (trialInput parameter lay tree leaf (data.keyMessage lay tree leaf) start))
     (message : Message) :
     HonestUnmarked marked (signCostSourceH parameter data message) := by
-  have hfinish : ∀ randomness, HonestUnmarked marked (finishCostSourceH parameter data message randomness) := by
-    intro randomness
-    rw [finishCostSourceH]
-    refine honestUnmarked_bind marked (honestUnmarked_liftHonest marked _
-      (noMarked_messageDigest marked hmsg parameter data.root message randomness)) fun digest => ?_
-    refine honestUnmarked_bind marked (honestUnmarked_sequenceDep marked _ fun lay =>
-      honestUnmarked_liftHonest marked _ (noMarked_search marked parameter lay _ _ _
-        (htrial lay _ _) _ _)) fun found => ?_
-    cases found with
-    | none => exact honestUnmarked_pure marked _
-    | some found =>
-        refine honestUnmarked_bind marked (honestUnmarked_sequenceFin marked _ fun lay =>
-          honestUnmarked_sequenceFin marked _ fun chain => honestUnmarked_reveal marked _) fun values => ?_
-        refine honestUnmarked_bind marked (honestUnmarked_sequenceFin marked _ fun κ => ?_)
-          fun _ => honestUnmarked_pure marked _
-        rw [treeCostSourceH]
-        exact honestUnmarked_bind marked (honestUnmarked_sequenceFin marked _ fun _ =>
-          honestUnmarked_reveal marked _) fun _ => honestUnmarked_pure marked _
-  have hloop : ∀ step attempts randomness,
-      HonestUnmarked marked (signCostSourceLoopH parameter data message step attempts randomness) := by
-    intro step attempts
-    induction attempts with
-    | zero => intro randomness; rw [signCostSourceLoopH]; exact honestUnmarked_pure marked _
-    | succ attempts ih =>
-        intro randomness
-        rw [signCostSourceLoopH]
-        refine honestUnmarked_bind marked (honestUnmarked_liftHonest marked _
-          (noMarked_messageDigestCall marked hmsg parameter data.root message randomness firstCall))
-          fun first => ?_
-        split
-        · exact hfinish randomness
-        · exact ih (randomness + step)
   rw [signCostSourceH]
-  exact honestUnmarked_bind marked (honestUnmarked_liftCoins marked _) fun start => hloop _ _ start
+  exact honestUnmarked_bind marked (honestUnmarked_liftCoins marked _) fun start =>
+    honestUnmarked_signCostSourceLoopH_of_unmarked marked hmsg parameter data htrial message _ _ start
 
 /-! ### The marked inputs and the signer's: lengths -/
 
@@ -2909,19 +2892,16 @@ theorem trialInput_keyMessage_length (parameter : PublicParameter) (data : Publi
     (trialInput parameter lay tree leaf (data.keyMessage lay tree leaf) start).length = 68 := by
   rw [trialInput, tweakableHashInput_length, List.length_append, keyMessage_length, bytesBE_length]
 
-theorem messageDigestInput_length (parameter : PublicParameter) (root : Digest) (message : Message)
-    (randomness : Randomness) (call : DigestCall) :
-    (messageDigestInput parameter root message randomness call).length = 84 := by
-  simp only [messageDigestInput, List.length_append, bytesLE_length, bytesBE_length]
-
 /-- An input naming the seed: 80 bytes (`PK.seed || ADRS || SK.seed`) or 44 (`leanSPHINCS || SK.seed || d`). -/
 theorem seedHit_length {input : HashInput} {seed : MasterSeed} (h : SeedGuess.SeedHit input seed) :
     input.length = 80 ∨ input.length = 44 := by
   rcases h with ⟨parameter, domain, rfl⟩ | ⟨domain, rfl⟩
   · left
-    simp only [keygenHashInput, fieldBytes, List.length_append, bytesLE_length, bytesBE_length]
+    simp only [keygenHashInput, fieldBytes, List.length_append, bytesLE_length, bytesBE_length,
+      Vector.length_toList]
   · right
-    simp only [keySeedInput, seedTag, List.length_append, bytesLE_length, List.length_cons, List.length_nil]
+    simp only [keySeedInput, seedTag, List.length_append, Vector.length_toList, List.length_cons,
+      List.length_nil]
 
 /-- **The honest signer reads no input of a marked length**: a marker that holds only at 44, 80 or
 93 bytes (the seed's inputs, `SeedGuess.SeedHit`, and the randomizer's, `randomizerHashInput`)
@@ -2947,11 +2927,7 @@ end FORS.Security.Stop
 end
 end
 
-end
-
--- FORS/Reduction/WinValueAdv.lean
-section
-
+/-! ## Win value adv -/
 @[expose] public section
 
 /-! `DetValue` for the cost interface with honest reads (`CostSpecH`): the budgeted win value
@@ -3260,7 +3236,7 @@ theorem avg_advDet (E : Bool → Prop) (parameter : PublicParameter) (data : Pub
       rcases t with t | m
       · simp only [advDetH_world, advRandH_world]
         exact valH_bind_le_avg g c E _ _ _ _ (fun v _ b' => ih v S L (hnr v) b') b
-      · obtain ⟨hnot, hrest⟩ := hnr
+      · obtain ⟨_, hrest⟩ := hnr
         simp only [advDetH_sign, advRandH_sign]
         rw [tsum_uniform_update m]
         have hloc : ∀ (low : Randomness) (lows : Det.LTable),
@@ -3515,11 +3491,7 @@ theorem win_avg_le (parameter : PublicParameter) (data : PublicData) (adversary 
 end FORS.Security.AdvCount
 end
 
-end
-
--- FORS/Reduction/SeedEliminationAdv.lean
-section
-
+/-! ## Seed elimination adv -/
 @[expose] public section
 
 /-! **Seed elimination at the adversary's own count**, the signer honest: the internalized adversary-count experiment (`experimentAdv`) wins within a
@@ -3615,7 +3587,7 @@ theorem marked_length (seed : MasterSeed) (prf : HashOutput) (input : HashInput)
     omega
 
 /-- The honest scan from any start reads no input of a marked length. -/
-theorem honestUnmarked_signCostSourceLoopH (marked : HashInput → Prop)
+theorem honestUnmarked_signCostSourceLoopH_of_length (marked : HashInput → Prop)
     (hlength : ∀ input, marked input → input.length = 44 ∨ input.length = 80 ∨ input.length = 93)
     (parameter : PublicParameter) (data : PublicData) (message : Message) (step : Randomness) :
     ∀ attempts randomness,
@@ -3630,36 +3602,7 @@ theorem honestUnmarked_signCostSourceLoopH (marked : HashInput → Prop)
     have := hlength _ h
     rw [trialInput_keyMessage_length] at this
     omega
-  have hfinish : ∀ randomness, HonestUnmarked marked (finishCostSourceH parameter data message randomness) := by
-    intro randomness
-    rw [finishCostSourceH]
-    refine honestUnmarked_bind marked (honestUnmarked_liftHonest marked _
-      (noMarked_messageDigest marked hmsg parameter data.root message randomness)) fun digest => ?_
-    refine honestUnmarked_bind marked (honestUnmarked_sequenceDep marked _ fun lay =>
-      honestUnmarked_liftHonest marked _ (noMarked_search marked parameter lay _ _ _
-        (htrial lay _ _) _ _)) fun found => ?_
-    cases found with
-    | none => exact honestUnmarked_pure marked _
-    | some found =>
-        refine honestUnmarked_bind marked (honestUnmarked_sequenceFin marked _ fun lay =>
-          honestUnmarked_sequenceFin marked _ fun chain => honestUnmarked_reveal marked _) fun values => ?_
-        refine honestUnmarked_bind marked (honestUnmarked_sequenceFin marked _ fun κ => ?_)
-          fun _ => honestUnmarked_pure marked _
-        rw [treeCostSourceH]
-        exact honestUnmarked_bind marked (honestUnmarked_sequenceFin marked _ fun _ =>
-          honestUnmarked_reveal marked _) fun _ => honestUnmarked_pure marked _
-  intro attempts
-  induction attempts with
-  | zero => intro randomness; rw [signCostSourceLoopH]; exact honestUnmarked_pure marked _
-  | succ attempts ih =>
-      intro randomness
-      rw [signCostSourceLoopH]
-      refine honestUnmarked_bind marked (honestUnmarked_liftHonest marked _
-        (noMarked_messageDigestCall marked hmsg parameter data.root message randomness firstCall))
-        fun first => ?_
-      split
-      · exact hfinish randomness
-      · exact ih (randomness + step)
+  exact honestUnmarked_signCostSourceLoopH_of_unmarked marked hmsg parameter data htrial message step
 
 theorem honestUnmarked_interactionDetH (marked : HashInput → Prop)
     (hlength : ∀ input, marked input → input.length = 44 ∨ input.length = 80 ∨ input.length = 93)
@@ -3680,7 +3623,7 @@ theorem honestUnmarked_interactionDetH (marked : HashInput → Prop)
       · change HonestUnmarked marked (QueryImpl.withLogging (spec := SigningSpec) (m := OracleComp CostSpecH)
           (fun message => signCostDet parameter data rnd message) message).run
         rw [QueryImpl.run_withLogging_apply]
-        exact honestUnmarked_bind marked (honestUnmarked_signCostSourceLoopH marked hlength _ _ _ _ _ _)
+        exact honestUnmarked_bind marked (honestUnmarked_signCostSourceLoopH_of_length marked hlength _ _ _ _ _ _)
           fun _ => honestUnmarked_pure marked _
 
 /-- The honest deterministic game reads no input of a marked length honestly. -/
@@ -3978,11 +3921,7 @@ theorem forgeAdvantage_le_seedFree (adversary : Adversary) (q V : Nat)
 end FORS.Security.AdvCount
 end
 
-end
-
--- FORS/ScanSigner/AfterSigning.lean
-section
-
+/-! ## After signing -/
 @[expose] public section
 
 /-! What a completed signing call leaves behind in the lazy run: at most one selected pair, wholly
@@ -4188,7 +4127,7 @@ theorem finishRest_none (randomness : Randomness) (digest : MessageDigest) (budg
   have hr3 := no_reveals_of_false tg initial model _
     (revealsIn_sequenceDep _ fun lay => revealsIn_layerCostSearch _ _ _ _ lay) _ _ o3 ho3
   rcases h3 with ⟨_, hn, _⟩ | ⟨found, hfound, o4, ho4, hres4, hrev4, _⟩
-  · rw [hres2, hnone] at *; simp_all
+  · rw [hres2, hn] at hnone; cases hnone
   rw [hrev4, hr3, List.nil_append]
   rcases found with _ | found
   · change o4 ∈ support (interp tg initial model (pure none) _ _) at ho4
@@ -4232,7 +4171,7 @@ theorem finish_post (hparse : ∀ ρ call, model.parse (pblk parameter data mess
     exact finish_randomness parameter data message ρ r hmem sig hsig
   have hcache := finish_keeps_msg tg initial model parameter data message ρ budget s1 out hout
   rw [finishCostSource_eq] at hout
-  obtain ⟨u, b, s2, o, hext, hs2, hstate, hother, ho, hres, hrev, hst⟩ :=
+  obtain ⟨u, b, s2, o, hext, hs2, hstate, _, ho, hres, hrev, hst⟩ :=
     all_read_support tg initial model _ (pblk_injective parameter data message ρ) (hparse ρ) s1 _
       budget out hout (by rw [hr]; simp)
   have hprep2 : Prepared initial s2 := fun input output hin => hext.1 input output (hprep input output hin)
@@ -4272,7 +4211,7 @@ theorem RelatedAt.trans {s s' s'' : DebtState HashInput HashOutput Coordinate} {
   · rcases h with h1 | h1
     · exact Or.inl (h2.trans h1)
     · unfold RelatedAt; rw [h2]; exact Or.inr h1
-  · rcases h with h1 | ⟨h1n, _, hu1, _⟩
+  · rcases h with h1 | ⟨_, _, hu1, _⟩
     · exact Or.inr ⟨h1 ▸ h2n, u, hu, hnl⟩
     · rw [hu1] at h2n; cases h2n
 
@@ -4300,11 +4239,7 @@ end Loop
 end FORS.Security.GraphView
 end
 
-end
-
--- FORS/ScanSigner/Scan.lean
-section
-
+/-! ## Scan -/
 @[expose] public section
 
 /-! The scan signer `R = R0 + i δ` in the interpreted lazy run: from a start, the weight of the signed
@@ -4319,7 +4254,7 @@ namespace FORS.Security.GraphView
 variable [Params]
 
 open FORS.Base
-open Concrete HiddenCost HiddenDebt HiddenGraph ForsSigner FORS.LoopWalk
+open Concrete HiddenCost HiddenDebt HiddenGraph ForsSigner Common.LoopWalk FORS.LoopWalk
 
 attribute [local instance] Classical.propDecidable
 
@@ -4475,9 +4410,11 @@ noncomputable def stOf (s : DebtState HashInput HashOutput Coordinate) (ρ : Ran
     if Landed parameter (blockIndex u0) then .hit else .miss
 
 /-- **One trial of the scan**, with any continuation, for any value `F` of the result, the reveals
-and the state that a fresh store can only raise. The trial reads the index block alone, so a fresh pair is only
-drawn whole by the final assembly that follows it (`interp_presample_new`). -/
-theorem trial_boundF
+and the state that a fresh untargeted store can only raise, scaled by a weight `ω` of the state that
+storing the trial's pair leaves alone (`trial_boundF` takes `ω = 1`; the weighted scan, the survival
+weight). The trial reads the index block alone, so a fresh pair is only drawn whole by the final
+assembly that follows it (`interp_presample_new`). -/
+theorem trial_boundScaled
     (hparse : ∀ ρ call, model.parse (pblk parameter data message ρ call) = none)
     (hkind : ∀ ρ call, tg.kind (pblk parameter data message ρ call) = .none)
     (reference : DebtState HashInput HashOutput Coordinate) (ρ : Randomness)
@@ -4485,14 +4422,16 @@ theorem trial_boundF
     (F : Option (Option Signature) → List Coordinate → DebtState HashInput HashOutput Coordinate → ℝ≥0∞)
     (hFabort : ∀ s', F none [] s' = 0)
     (hFstore : ∀ r R (s' : DebtState HashInput HashOutput Coordinate) (y : HashInput) (v : HashOutput),
-      s'.cache y = none → F r R s' ≤ F r R (s'.store y v))
+      tg.kind y = .none → s'.cache y = none → F r R s' ≤ F r R (s'.store y v))
+    (ω : DebtState HashInput HashOutput Coordinate → ℝ≥0∞)
     (hfinish : ∀ (s' : DebtState HashInput HashOutput Coordinate) (u : DigestCall → HashOutput) (b : ℕ),
       RelatedOff parameter data message reference s' ρ →
       (∀ call, s'.cache (pblk parameter data message ρ call) = some (u call)) →
       Landed parameter (blockIndex (u firstCall)) →
       ∑' out, Pr{let x ← interp tg initial model (finishCostSource parameter data message ρ) b s'}[x = out] *
-          F out.1.1 out.1.2.1 out.2 ≤ pairWeight parameter data message reference gf gp ρ u)
+          F out.1.1 out.1.2.1 out.2 ≤ ω s' * pairWeight parameter data message reference gf gp ρ u)
     (bound : ℝ≥0∞) (state : DebtState HashInput HashOutput Coordinate)
+    (hω : ∀ u, ω (storeAll (pblk parameter data message ρ) u state) = ω state)
     (hrel : Related parameter data message reference state)
     (hinv : PairInv parameter data message state)
     (hpair : ∀ call, state.cache (pblk parameter data message ρ call) =
@@ -4500,13 +4439,14 @@ theorem trial_boundF
     (cont : OracleComp CostSpec (Option Signature))
     (hih : ∀ s', Related parameter data message reference s' → PairInv parameter data message s' →
       (∀ x, (∀ call, x ≠ pblk parameter data message ρ call) → s'.cache x = state.cache x) → ∀ b,
-        ∑' out, Pr{let x ← interp tg initial model cont b s'}[x = out] * F out.1.1 out.1.2.1 out.2 ≤ bound)
+        ∑' out, Pr{let x ← interp tg initial model cont b s'}[x = out] * F out.1.1 out.1.2.1 out.2 ≤
+          ω s' * bound)
     (budget : ℕ) :
     ∑' out, Pr{let x ← (interp tg initial model
         (liftM (CostSpec.query (.inl (.inr (.inl (blk parameter data message ρ))))) >>= fun first =>
           if Landed parameter (blockIndex first) then finishCostSource parameter data message ρ
           else cont) budget state)}[x = out] * F out.1.1 out.1.2.1 out.2 ≤
-      (state.cache (blk parameter data message ρ)).elim
+      ω state * (state.cache (blk parameter data message ρ)).elim
         (∑' u, Pr{let z ← ($ᵗ (DigestCall → HashOutput) : ProbComp (DigestCall → HashOutput))}[z = u] *
           (if Landed parameter (blockIndex (u firstCall)) then gf (viewOf u) else bound))
         (fun u0 => if Landed parameter (blockIndex u0) then poolValue parameter data message reference gp ρ
@@ -4554,13 +4494,20 @@ theorem trial_boundF
           (pblk_injective parameter data message ρ) (hkind ρ) firstCall
           (fun first => if Landed parameter (blockIndex first) then finishCostSource parameter data message ρ
             else cont) (budget - 1) state hfresh (fun out => F out.1.1 out.1.2.1 out.2)
-          (fun out y v hy => hFstore _ _ _ y v hy)) ?_
-        rw [tsum_uniform_eq]
+          (fun out i v hy => hFstore _ _ _ _ v (hkind ρ i) hy)) ?_
         have hcard : (Fintype.card (DigestCall → HashOutput) : ℝ≥0∞) =
             (Fintype.card HashOutput : ℝ≥0∞) ^ digestCalls := by
           rw [Fintype.card_fun, Fintype.card_fin, Nat.cast_pow]
-        rw [hcard]
-        refine mul_le_mul' le_rfl (Finset.sum_le_sum fun u _ => ?_)
+        have hrhs : ω state *
+            (∑' u, Pr{let z ← ($ᵗ (DigestCall → HashOutput) : ProbComp (DigestCall → HashOutput))}[z = u] *
+              (if Landed parameter (blockIndex (u firstCall)) then gf (viewOf u) else bound)) =
+            ((Fintype.card HashOutput : ℝ≥0∞) ^ digestCalls)⁻¹ *
+              ∑ u : DigestCall → HashOutput, ω state *
+                (if Landed parameter (blockIndex (u firstCall)) then gf (viewOf u) else bound) := by
+          rw [tsum_uniform_eq, hcard, mul_left_comm, Finset.mul_sum]
+        rw [hrhs]
+        refine mul_le_mul_right (Finset.sum_le_sum fun u _ => ?_) _
+        rw [← hω u]
         by_cases hl : Landed parameter (blockIndex (u firstCall))
         · rw [ite_eq_left hl, ite_eq_left hl]
           have hall : ∀ call, (storeAll (pblk parameter data message ρ) u state).cache
@@ -4575,8 +4522,48 @@ theorem trial_boundF
           exact hih _ (related_storeAll parameter data message reference state hrel ρ hc u hl)
             (pairInv_storeAll parameter data message state hinv ρ u hl)
             (fun x hx => storeAll_cache_other _ _ _ _ fun call => Ne.symm (hx call)) _
-  · rw [OracleComp.tsum_prEvent_pure_mul]
-    exact (hFabort state).trans_le zero_le
+  · rw [OracleComp.tsum_prEvent_pure_mul, hFabort]
+    exact zero_le
+
+/-- **One trial of the scan**, with any continuation, for any value `F` of the result, the reveals
+and the state that a fresh untargeted store can only raise (`trial_boundScaled` at `ω = 1`). -/
+theorem trial_boundF
+    (hparse : ∀ ρ call, model.parse (pblk parameter data message ρ call) = none)
+    (hkind : ∀ ρ call, tg.kind (pblk parameter data message ρ call) = .none)
+    (reference : DebtState HashInput HashOutput Coordinate) (ρ : Randomness)
+    (gf : Lifetime.KeptDigestView → ℝ≥0∞) (gp : Randomness → Lifetime.KeptDigestView → ℝ≥0∞)
+    (F : Option (Option Signature) → List Coordinate → DebtState HashInput HashOutput Coordinate → ℝ≥0∞)
+    (hFabort : ∀ s', F none [] s' = 0)
+    (hFstore : ∀ r R (s' : DebtState HashInput HashOutput Coordinate) (y : HashInput) (v : HashOutput),
+      tg.kind y = .none → s'.cache y = none → F r R s' ≤ F r R (s'.store y v))
+    (hfinish : ∀ (s' : DebtState HashInput HashOutput Coordinate) (u : DigestCall → HashOutput) (b : ℕ),
+      RelatedOff parameter data message reference s' ρ →
+      (∀ call, s'.cache (pblk parameter data message ρ call) = some (u call)) →
+      Landed parameter (blockIndex (u firstCall)) →
+      ∑' out, Pr{let x ← interp tg initial model (finishCostSource parameter data message ρ) b s'}[x = out] *
+          F out.1.1 out.1.2.1 out.2 ≤ pairWeight parameter data message reference gf gp ρ u)
+    (bound : ℝ≥0∞) (state : DebtState HashInput HashOutput Coordinate)
+    (hrel : Related parameter data message reference state)
+    (hinv : PairInv parameter data message state)
+    (hpair : ∀ call, state.cache (pblk parameter data message ρ call) =
+      reference.cache (pblk parameter data message ρ call))
+    (cont : OracleComp CostSpec (Option Signature))
+    (hih : ∀ s', Related parameter data message reference s' → PairInv parameter data message s' →
+      (∀ x, (∀ call, x ≠ pblk parameter data message ρ call) → s'.cache x = state.cache x) → ∀ b,
+        ∑' out, Pr{let x ← interp tg initial model cont b s'}[x = out] * F out.1.1 out.1.2.1 out.2 ≤ bound)
+    (budget : ℕ) :
+    ∑' out, Pr{let x ← (interp tg initial model
+        (liftM (CostSpec.query (.inl (.inr (.inl (blk parameter data message ρ))))) >>= fun first =>
+          if Landed parameter (blockIndex first) then finishCostSource parameter data message ρ
+          else cont) budget state)}[x = out] * F out.1.1 out.1.2.1 out.2 ≤
+      (state.cache (blk parameter data message ρ)).elim
+        (∑' u, Pr{let z ← ($ᵗ (DigestCall → HashOutput) : ProbComp (DigestCall → HashOutput))}[z = u] *
+          (if Landed parameter (blockIndex (u firstCall)) then gf (viewOf u) else bound))
+        (fun u0 => if Landed parameter (blockIndex u0) then poolValue parameter data message reference gp ρ
+          else bound) := by
+  simpa only [one_mul] using trial_boundScaled tg initial model parameter data message hparse hkind reference ρ
+    gf gp F hFabort hFstore (fun _ => 1) (by simpa only [one_mul] using hfinish) bound state (fun _ => rfl)
+    hrel hinv hpair cont (by simpa only [one_mul] using hih) budget
 
 /-- **One trial of the scan**, with any continuation, for a value of the result and the state
 (`trial_boundF`). -/
@@ -4628,8 +4615,56 @@ theorem trial_boundS
     · exact mul_le_mul_right (hWfin s' u b hrel' hs' out hout) _
     · rw [(prEvent_eq_zero_of_not_mem_support _) hout, zero_mul, zero_mul]
   exact trial_boundF tg initial model parameter data message hparse hkind reference ρ gf gp
-    (fun r _ s' => W r s') (fun s' => hWabort s') (fun r _ s' y v hy => hWstore r s' y v hy) hfinish bound state
+    (fun r _ s' => W r s') (fun s' => hWabort s') (fun r _ s' y v _ hy => hWstore r s' y v hy) hfinish bound state
     hrel hinv hpair cont hih budget
+
+/-- **A trial's bound is a step of the walk**: on a state that agrees with the reference on the
+trial's index block, the bound that `trial_boundF` gives a trial, its continuation within the walk
+from the next randomizer, is the walk from this one. -/
+theorem trial_walk_le (reference state : DebtState HashInput HashOutput Coordinate) (ρ : Randomness)
+    (gf : Lifetime.KeptDigestView → ℝ≥0∞) (gp : Randomness → Lifetime.KeptDigestView → ℝ≥0∞)
+    (attempts : ℕ)
+    (h0 : state.cache (blk parameter data message ρ) = reference.cache (blk parameter data message ρ)) :
+    (state.cache (blk parameter data message ρ)).elim
+        (∑' u, Pr{let z ← ($ᵗ (DigestCall → HashOutput) : ProbComp (DigestCall → HashOutput))}[z = u] *
+          (if Landed parameter (blockIndex (u firstCall)) then gf (viewOf u) else
+            walk (nextRand (data.steps message)) ForsPrice.landing (stOf parameter data message reference)
+              (poolValue parameter data message reference gp) (Domination.freshAvg Finset.univ gf) 0 attempts
+              (nextRand (data.steps message) ρ)))
+        (fun u0 => if Landed parameter (blockIndex u0) then poolValue parameter data message reference gp ρ
+          else walk (nextRand (data.steps message)) ForsPrice.landing (stOf parameter data message reference)
+            (poolValue parameter data message reference gp) (Domination.freshAvg Finset.univ gf) 0 attempts
+            (nextRand (data.steps message) ρ)) ≤
+      walk (nextRand (data.steps message)) ForsPrice.landing (stOf parameter data message reference)
+        (poolValue parameter data message reference gp) (Domination.freshAvg Finset.univ gf) 0 (attempts + 1) ρ := by
+  rw [h0]
+  cases hc : reference.cache (blk parameter data message ρ) with
+  | none =>
+      have hst : stOf parameter data message reference ρ = .fresh := by simp [stOf, hc]
+      rw [walk_succ_fresh _ _ _ _ hst]
+      simp only [Option.elim]
+      set bound := walk (nextRand (data.steps message)) ForsPrice.landing (stOf parameter data message reference)
+        (poolValue parameter data message reference gp) (Domination.freshAvg Finset.univ gf) 0 attempts
+        (nextRand (data.steps message) ρ)
+      have hsplit : (∑' u, Pr{let z ← ($ᵗ (DigestCall → HashOutput) : ProbComp (DigestCall → HashOutput))}[z = u] *
+          (if Landed parameter (blockIndex (u firstCall)) then gf (viewOf u) else bound)) =
+          (∑' u, Pr{let z ← ($ᵗ (DigestCall → HashOutput) : ProbComp (DigestCall → HashOutput))}[z = u] *
+            (if Landed parameter (blockIndex (u firstCall)) then gf (viewOf u) else 0)) +
+          bound * ∑' u, Pr{let z ← ($ᵗ (DigestCall → HashOutput) : ProbComp (DigestCall → HashOutput))}[z = u] *
+            (if Landed parameter (blockIndex (u firstCall)) then 0 else 1) := by
+        rw [← ENNReal.tsum_mul_left, ← tsum_add]
+        refine tsum_congr fun u => ?_
+        split_ifs
+        · simp [-SampleableType.prEvent_uniformSample]
+        · simp [-SampleableType.prEvent_uniformSample, mul_comm]
+      rw [hsplit, unlanded_mass parameter, fresh_view_mean parameter gf, mul_comm bound]
+  | some u0 =>
+      simp only [Option.elim]
+      by_cases hl : Landed parameter (blockIndex u0)
+      · have hst : stOf parameter data message reference ρ = .hit := by simp [stOf, hc, hl]
+        rw [walk_succ_hit _ _ _ _ hst, ite_eq_left hl]
+      · have hst : stOf parameter data message reference ρ = .miss := by simp [stOf, hc, hl]
+        rw [walk_succ_miss _ _ _ _ hst, ite_eq_right hl]
 
 /-- **The scan from a start.** The weight of the signed pair is at most the walk value over the
 reference cache: a cached landed pair pays its pool value, a fresh pair that lands pays the fresh
@@ -4689,36 +4724,8 @@ theorem scan_boundW
         exact hahead (i + 1) (Nat.succ_lt_succ hi) call
       refine le_trans (trial_boundS tg initial model parameter data message hparse hkind reference ρ gf gp W hWabort
         hWstore (hWfin ρ) _ state hrel hinv (hahead 0 (Nat.succ_pos attempts)) _ hnext budget) ?_
-      have h0 : state.cache (blk parameter data message ρ) = reference.cache (blk parameter data message ρ) :=
-        hahead 0 (Nat.succ_pos attempts) firstCall
-      rw [h0]
-      cases hc : reference.cache (blk parameter data message ρ) with
-      | none =>
-          have hst : stOf parameter data message reference ρ = .fresh := by simp [stOf, hc]
-          rw [walk_succ_fresh _ _ _ _ hst]
-          simp only [Option.elim]
-          set bound := walk (nextRand (data.steps message)) ForsPrice.landing (stOf parameter data message reference)
-            (poolValue parameter data message reference gp) (Domination.freshAvg Finset.univ gf) 0 attempts
-            (nextRand (data.steps message) ρ)
-          have hsplit : (∑' u, Pr{let z ← ($ᵗ (DigestCall → HashOutput) : ProbComp (DigestCall → HashOutput))}[z = u] *
-              (if Landed parameter (blockIndex (u firstCall)) then gf (viewOf u) else bound)) =
-              (∑' u, Pr{let z ← ($ᵗ (DigestCall → HashOutput) : ProbComp (DigestCall → HashOutput))}[z = u] *
-                (if Landed parameter (blockIndex (u firstCall)) then gf (viewOf u) else 0)) +
-              bound * ∑' u, Pr{let z ← ($ᵗ (DigestCall → HashOutput) : ProbComp (DigestCall → HashOutput))}[z = u] *
-                (if Landed parameter (blockIndex (u firstCall)) then 0 else 1) := by
-            rw [← ENNReal.tsum_mul_left, ← tsum_add]
-            refine tsum_congr fun u => ?_
-            split_ifs
-            · simp [-SampleableType.prEvent_uniformSample]
-            · simp [-SampleableType.prEvent_uniformSample, mul_comm]
-          rw [hsplit, unlanded_mass parameter, fresh_view_mean parameter gf, mul_comm bound]
-      | some u0 =>
-          simp only [Option.elim]
-          by_cases hl : Landed parameter (blockIndex u0)
-          · have hst : stOf parameter data message reference ρ = .hit := by simp [stOf, hc, hl]
-            rw [walk_succ_hit _ _ _ _ hst, ite_eq_left hl]
-          · have hst : stOf parameter data message reference ρ = .miss := by simp [stOf, hc, hl]
-            rw [walk_succ_miss _ _ _ _ hst, ite_eq_right hl]
+      exact trial_walk_le parameter data message reference state ρ gf gp attempts
+        (hahead 0 (Nat.succ_pos attempts) firstCall)
 
 end Scan
 
@@ -4944,7 +4951,7 @@ theorem avoids_scan :
       (signCostSourceLoop parameter data message (data.step message) attempts ρ) := by
   intro attempts
   induction attempts with
-  | zero => intro ρ; exact avoids_pure _ _
+  | zero => intro _; exact avoids_pure _ _
   | succ attempts ih =>
       intro ρ
       rw [signCostSourceLoop_succ]
@@ -4967,6 +4974,4 @@ theorem avoids_source :
 end Post
 
 end FORS.Security.GraphView
-end
-
 end

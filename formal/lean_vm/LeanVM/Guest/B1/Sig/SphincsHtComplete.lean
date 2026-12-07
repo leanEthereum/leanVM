@@ -7,10 +7,13 @@
 module
 
 public import LeanVM.Guest.B1.Sig.SphincsCompleteBlocks
-public import LeanVM.Guest.B1.Sig.KMsgComplete
+import LeanVM.Guest.B1.Sig.KMsgComplete
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«verify_sig_lean_sphincs»
+import LeanVM.Guest.Data.ValNames.verify_sig_lean_sphincs
 public import LeanVM.Guest.Data.NameStrings
+import LeanVM.Guest.B1.Sig.SphincsDigestComplete
+import LeanVM.Guest.B1.Sig.CompleteKit
+import LeanVM.Guest.B1.Sig.WotsComplete
 
 /-!
 # A layer, complete

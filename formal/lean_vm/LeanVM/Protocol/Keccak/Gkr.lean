@@ -6,12 +6,27 @@ public import LeanVM.Protocol.Keccak.Layer
 import LeanVM.Protocol.Keccak.Words
 import LeanVM.ToMathlib.Finset
 import LeanVM.Protocol.Compile.SpecRules.Grind
-
--- LeanVM/Protocol/Keccak/Start.lean
-section
+import LeanVM.Protocol.Verifier.EqKernel
 
 /-!
-# The first claim
+# `verifyKeccak` as a specification
+
+The Keccak reduction (`verify_keccak`) from the output claims to doom of the slice claims on the
+committed inputs (`gkrSpec`). In order:
+
+* the first claim, a random combination of the lane claims (`firstClaim`, `sum_split`);
+* the twelve layers, chained (`layersSpec`);
+* the committed outputs' opening (`OpenTrue`);
+* the inputs' opening, its sumcheck families and its specification (`inputSpec`);
+* the whole reduction (`gkrSpec`), with its alive predicates and escape bounds.
+-/
+
+namespace LeanVM.Protocol.KeccakGkr
+
+@[expose] public section
+
+/-!
+## The first claim
 
 `verify_keccak` (`crates/verifier/src/keccak.rs`) draws the segment challenge `r_seg` and
 five lane challenges, reads `committed` and forms the first claim at the point `(r_pack, r_seg)`
@@ -31,15 +46,13 @@ each (`gkrSpec`).
 equality weights of `(r_low, r_pack)`, the reading of every claim on the committed states.
 -/
 
-namespace LeanVM.Protocol.KeccakGkr
+section
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 open LeanVM.Protocol.EndToEnd.Front Finset
 open scoped ENNReal
 
-@[expose] public section
-
-/-! ## Splitting the point -/
+/-! ### Splitting the point -/
 
 /-- A sum over (pack, segment) and instance, at `(b, seg)` and `a`, is a sum over the steps at
 `a ++ b`, segment by segment. -/
@@ -68,7 +81,7 @@ theorem sum_split {P : ℕ} {a b seg : List E} (ha : a.length = 4) (hb : b.lengt
     show i + 16 * y = 16 * y + i by ring]
   ring
 
-/-! ## The first claim -/
+/-! ### The first claim -/
 
 /-- The first claim's position weights: `eq(r_lane, ℓ)·x^z` (`keccak.rs`). -/
 def firstWeights (lanesPt : List E) : List E :=
@@ -156,7 +169,7 @@ theorem firstClaim_sum (P : ℕ) (hP : h = P + 4) (col : ℕ → K) {inst segmen
   rw [Finset.sum_comm]
   exact Finset.sum_congr rfl fun l _ ↦ Finset.sum_congr rfl fun x _ ↦ by ring
 
-/-! ## The mismatch table -/
+/-! ### The mismatch table -/
 
 /-- The committed middle state's lane `l` at `inst`. -/
 def midMle (col : ℕ → K) (inst : List E) (l : ℕ) : E := stepMle h inst (fun x ↦ col (x + 2 ^ h * (25 + l)))
@@ -207,12 +220,8 @@ theorem zeroOn_of_first (P : ℕ) (hP : h = P + 4) (col : ℕ → K) {inst segme
   rw [ClaimTrue, firstClaim_sum h P hP col hi hl] at htrue
   have hdot : dot ((eqKernel lanesPt).take 25) output =
       ∑ l ∈ range 25, eqAt lanesPt l * output.getD l 0 := by
-    rw [dot_eq _ _ (by simp [eqKernel_length, hl, ho])]
-    simp only [List.length_take, eqKernel_length, hl]
-    refine Finset.sum_congr rfl fun l hl' ↦ ?_
-    have hl'' := Finset.mem_range.1 hl'
-    rw [List.getD_eq_getElem?_getD, List.getElem?_take, ite_eq_left (by omega),
-      ← List.getD_eq_getElem?_getD, eqKernel_getD, hl, ite_eq_left (by omega)]
+    rw [← ho]
+    exact dot_eqKernel lanesPt output (by rw [ho, hl]; norm_num)
   have hseg : (eqKernel segment).getD (keccakSegments - 1) 0 = eqAt segment 1 := by
     rw [eqKernel_getD, hs]; rfl
   change committed + (eqKernel segment).getD (keccakSegments - 1) 0 *
@@ -265,15 +274,9 @@ theorem zeroOn_of_first (P : ℕ) (hP : h = P + 4) (col : ℕ → K) {inst segme
       ∑ l ∈ range 25, eqAt lanesPt l * output.getD l 0 + committed)
 
 end
-end LeanVM.Protocol.KeccakGkr
-
-end
-
--- LeanVM/Protocol/Keccak/Layers.lean
-section
 
 /-!
-# The layers
+## The layers
 
 `keccakLayers logSteps (List.range 12)` (`crates/verifier/src/keccak.rs`) runs
 `verifyKeccakLayer` at steps `0, …, 11`. On a candidate's column `qk q`, the states at depth `d` are
@@ -282,13 +285,11 @@ section
 doom of the claim at depth `12`, on the committed inputs.
 -/
 
-namespace LeanVM.Protocol.KeccakGkr
+section
 
 open LeanVM.Parameters LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 open LeanVM.Protocol.EndToEnd.Front
 open scoped ENNReal
-
-@[expose] public section
 
 variable {β : Type} [Finite β] {C : List Ev → Set β} {L₀ : ℕ} {εmax T : ℝ≥0∞}
 
@@ -320,15 +321,9 @@ noncomputable def layersSpec (hst : Stable C) (hcard : ∀ h, (C h).ncard ≤ L�
     else Spec.dead.mono (fun _ h' ↦ hc h'.1) (fun _ _ h' ↦ h') le_rfl le_rfl le_rfl
 
 end
-end LeanVM.Protocol.KeccakGkr
-
-end
-
--- LeanVM/Protocol/Keccak/OpenOut.lean
-section
 
 /-!
-# The committed outputs' opening
+## The committed outputs' opening
 
 `committed` claims `eq(r_seg, 0)·Σ_ℓ eq(r_lane, ℓ)·mid_ℓ(inst)` (`OpenTrue`), the middle state's
 lanes being the slots `25 + ℓ` of `q_keccak` at the steps' point `inst`. `keccakOpen` with
@@ -346,18 +341,16 @@ ending at the slot point `ρ` on `W̃(ρ)·Q̃(ρ)`; the verifier computes `W̃(
   plain sumcheck family of degree `d`;
 * `Fo`, `Fo_plainFamily`: the sumcheck's family, plain of degree `2`; `Fo_nil`: before the slot
   challenges it is the middle-state value; `fold_out`: the verifier's slot weight after the fold
-  is `W̃(ρ)`. `Gkr.lean` runs the sumcheck as `sumcheckSpec` on `Fo`.
+  is `W̃(ρ)`. The specification below runs the sumcheck as `sumcheckSpec` on `Fo`.
 -/
 
-namespace LeanVM.Protocol.KeccakGkr
+section
 
 open LeanVM.Parameters LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 open LeanVM.Protocol.EndToEnd.Front LeanVM.Protocol.EndToEnd.Complete Finset
 open scoped ENNReal
 
-@[expose] public section
-
-/-! ## Sums over the cube -/
+/-! ### Sums over the cube -/
 
 /-- The sum over the remaining cube of `φ`, the first coordinates bound to `acc`. -/
 noncomputable def cubeSum (φ : List E → E) (n : ℕ) (acc : List E) : E :=
@@ -398,7 +391,7 @@ theorem polyLE_mle_mul (f g : ℕ → E) (N M : ℕ) (pre post : List E) :
       ∑ o ∈ range M, eqAt (pre ++ x :: post) o * g o :=
   PolyLE.mul (polyLE_mle pre post N f) (polyLE_mle pre post M g)
 
-/-! ## The column at a point -/
+/-! ### The column at a point -/
 
 /-- **The column's multilinear extension**, step bits low and slot bits high. -/
 theorem col_split {h : ℕ} {a s : List E} (ha : a.length = h) (F : ℕ → E) :
@@ -416,7 +409,7 @@ theorem col_split {h : ℕ} {a s : List E} (ha : a.length = h) (F : ℕ → E) :
   rw [eqAt_append, ha, hd, eqAt_mod a, ha, hmod, show 2 ^ h * o + x = x + 2 ^ h * o by ring]
   ring
 
-/-! ## The committed opening -/
+/-! ### The committed opening -/
 
 variable (h : ℕ)
 
@@ -497,15 +490,9 @@ theorem fold_out {P : ℕ} {inst segment lanesPt output : List E} (hi : inst.len
     List.drop_left' (by simp [hi])]
 
 end
-end LeanVM.Protocol.KeccakGkr
-
-end
-
--- LeanVM/Protocol/Keccak/OpenIn.lean
-section
 
 /-!
-# The inputs' opening
+## The inputs' opening
 
 The claim at depth `12` is on the committed inputs, slot `25m + ℓ` of `q_keccak` holding lane
 `ℓ` of segment `m`'s input (`doc/leanvm` eq. `keccak:eq:in` with §`keccak:segments`). With
@@ -521,13 +508,11 @@ The claim at depth `12` is on the committed inputs, slot `25m + ℓ` of `q_kecca
 * `S̃_z(ρ)` is slice `z`'s multilinear extension at `(λ, r_pack, ρ)`, the slice claims.
 -/
 
-namespace LeanVM.Protocol.KeccakGkr
+section
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 open LeanVM.Protocol.EndToEnd.Front LeanVM.Protocol.EndToEnd.Complete Finset
 open scoped ENNReal
-
-@[expose] public section
 
 variable (P : ℕ)
 
@@ -693,15 +678,9 @@ theorem slices_eq (col : ℕ → K) {a slot : List E} (ha : a.length = P + 4) (h
   rfl
 
 end
-end LeanVM.Protocol.KeccakGkr
-
-end
-
--- LeanVM/Protocol/Keccak/GkrTail.lean
-section
 
 /-!
-# The inputs' opening as a specification
+## The inputs' opening as a specification
 
 `inputTail` is the end of `verify_keccak` (`crates/verifier/src/keccak.rs`): the instance
 rounds, the slot rounds (`keccakOpen` with `first = 0, count = 2`), the `64` slices and the check
@@ -710,13 +689,11 @@ committed inputs" to doom of "the `64` slice claims hold at `(λ, r_pack, ρ)`",
 challenges escaping at `L₀·2/|E|`; the carried predicate `R` rides along.
 -/
 
-namespace LeanVM.Protocol.KeccakGkr
+section
 
 open LeanVM.Parameters LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 open LeanVM.Protocol.EndToEnd.Front LeanVM.Protocol.EndToEnd.Complete Finset
 open scoped ENNReal
-
-@[expose] public section
 
 /-- The end of `verify_keccak`, after the outputs' opening. -/
 def inputTail (h : ℕ) (claim : KeccakClaim) (outputs : List ColumnClaim) :
@@ -801,15 +778,9 @@ noncomputable def inputSpec (hst : Stable C) (hcard : ∀ h, (C h).ncard ≤ L�
   else Spec.dead.mono (fun _ hd ↦ hy hd.1) (fun _ _ h' ↦ h') le_rfl le_rfl le_rfl
 
 end
-end LeanVM.Protocol.KeccakGkr
-
-end
-
--- LeanVM/Protocol/Keccak/Gkr.lean
-section
 
 /-!
-# `verifyKeccak` as a specification
+## `verifyKeccak` as a specification
 
 `verify_keccak` (`crates/verifier/src/keccak.rs`) is `gkrProg` (by `rfl`): the segment and
 lane challenges, `committed`, twelve layers, the committed outputs' opening and the inputs' opening
@@ -841,15 +812,13 @@ before this phase, and a middle state wrong at some step but agreeing with twelv
 input at `inst` passes every check here (the phase drawing `inst` charges that, `zeroOn_escape`).
 -/
 
-namespace LeanVM.Protocol.KeccakGkr
+section
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 open LeanVM.Protocol.EndToEnd.Front LeanVM.Protocol.EndToEnd.Complete Finset
 open scoped ENNReal
 
-@[expose] public section
-
-/-! ## The program -/
+/-! ### The program -/
 
 /-- `verify_keccak`, the `do` block's join points inlined. -/
 def gkrProg (h : ℕ) (inst output : List E) : VerifierProgram (List ColumnClaim × List E × List E) :=
@@ -872,7 +841,7 @@ theorem verifyKeccak_eq (h : ℕ) (inst output : List E) :
   rw [grindingBits_eq_zero_of_le (show keccakSegmentBits + keccakLaneBits ≤ 8 by decide)]
   rfl
 
-/-! ## The committed outputs' check -/
+/-! ### The committed outputs' check -/
 
 /-- **The outputs' check**: a true column claim and the check give the slot rounds' last
 claim. -/
@@ -890,7 +859,7 @@ theorem final_out (P : ℕ) (col : ℕ → K) {inst segment lanesPt output : Lis
   rw [hv, ← hslot, col_split hi, Qo, hslot]
   rfl
 
-/-! ## The specification -/
+/-! ### The specification -/
 
 variable {β : Type} [Finite β] {C : List Ev → Set β} {L₀ : ℕ} {εmax T : ℝ≥0∞}
 
@@ -971,7 +940,7 @@ noncomputable def midSpec (hst : Stable C) (hcard : ∀ h, (C h).ncard ≤ L₀)
     else Spec.dead.mono (fun _ hd ↦ hx ⟨hd.1, hd.2.1⟩) (fun _ _ h' ↦ h') le_rfl le_rfl le_rfl
   else Spec.dead.mono (fun _ hd ↦ hc hd.1) (fun _ _ h' ↦ h') le_rfl le_rfl le_rfl
 
-/-! ## The start -/
+/-! ### The start -/
 
 /-- The escape bound of the `i`-th of `n` zero-test coordinates (`1` past them, never used). -/
 noncomputable def ztE (n i : ℕ) : ℝ≥0∞ := if i < n then errE 1 else 1
@@ -1043,6 +1012,7 @@ noncomputable def gkrSpec (hst : Stable C) (hcard : ∀ h, (C h).ncard ≤ L₀)
   else Spec.dead.mono (fun _ hd ↦ hs hd.1) (fun _ _ h' ↦ h') le_rfl le_rfl le_rfl
 
 end
-end LeanVM.Protocol.KeccakGkr
 
 end
+
+end LeanVM.Protocol.KeccakGkr

@@ -7,10 +7,12 @@
 
 module
 
-public import LeanVM.Guest.B1.Tables.VtC.ZTail
-public import LeanVM.Guest.B1.Tables.VtC.InBuf
+import LeanVM.Guest.B1.Tables.VtC.InBuf
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«verify_tables»
+import LeanVM.Guest.Data.ValNames.verify_tables
+public import LeanVM.Guest.B1.Tables.VtC.Hon
+import LeanVM.Guest.B1.Tables.VtC.ZBase
+import Mathlib.Logic.Equiv.PartialEquiv
 
 /-!
 # The loads, inside buffers
@@ -28,7 +30,6 @@ open LeanVM.Guest.B1.Fwd
 
 @[expose] public section
 
-set_option maxRecDepth 100000 in
 /-- **The loads of `g_zc_n ..< x@9`** read the records and the running products. -/
 theorem vtZ_inBuf {rd : Reader} {w : ℕ → E} {args : List E} (hl : args.length = 21) {n : ℕ}
     (hwn : w 2240 = gen ^ n) (hn34 : n ≤ 34) {bufs : List (E × ℕ)}
@@ -69,7 +70,6 @@ theorem vtZ_inBuf {rd : Reader} {w : ℕ → E} {args : List E} (hl : args.lengt
     | exact hN _ (by norm_num)
     | exact ⟨_, bC, 0, by rw [g2]; simp, by omega⟩
 
-set_option maxRecDepth 100000 in
 /-- **The loads of `nxt[0]@42 ..< ret`** read `claim_pool`. -/
 theorem vtZt_inBuf {rd : Reader} {w : ℕ → E} {args : List E} {bufs : List (E × ℕ)}
     (b15 : (vtσ rd w args (.n (val% «verify_tables» "claim_pool")), 159) ∈ bufs) :

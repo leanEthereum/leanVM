@@ -2,13 +2,16 @@ import LeanVM.Ram.Library
 import LeanVM.Ram.Rules.Flat
 import LeanVM.Ram.Lang.Flat.Read
 import LeanVM.Ram.Lang.Flat.Encode
+import LeanVM.Ram.Compiler.Lemmas
+import LeanVM.Ram.Compiler.Price
+import LeanVM.Ram.Compiler
 
 /-!
 # Tests: `ram_compile` on the flat input's readers and the flat encoders
 
-`Ram/Lang/Flat/Read.lean`'s readers and `Ram/Lang/Flat/Encode.lean`'s encoders, under fresh names; a
-leanSPHINCS signature's layers read through `layerAt` and the decoder's memory vector, both
-compiled by hand (`ram_given`, `Ram/Rules/Flat.lean`).
+`Ram/Lang/Flat/Read.lean`'s readers and `Ram/Lang/Flat/Encode.lean`'s encoders, under fresh names;
+`layerAt` and the decoder's memory vector, both compiled by hand (`ram_given`,
+`Ram/Rules/Flat.lean`).
 -/
 
 namespace LeanVMTests.Ram.Chains
@@ -18,21 +21,16 @@ open LeanVM.Ram.Lang LeanVM.Parameters LeanVM.Semantics LeanVM.Ram.Lang.Flat
 /-! ## The readers -/
 
 ram_compile readKsC measure fun _ n _ ↦ n := readKs
-ram_compile readDigestsC measure fun _ n _ ↦ n := readDigests
+ram_compile readBytesC measure fun _ n _ ↦ n := readBytes
 ram_compile readInstrsC measure fun _ n _ ↦ n := readInstrs
 ram_compile readExecutionC := readExecution
 
 /-! ## The encoders -/
 
 ram_given layerAtC := LeanVM.Ram.layerAt_ramRuns
-ram_rewrite layers_eq_layerAt
-ram_compile flatBitsFromC measure fun _ n _ i _ ↦ n - i := @flatBitsFrom
 ram_compile flatMemoryFromC measure fun n _ i _ ↦ n - i := @flatMemoryFrom
 ram_compile flatExecutionC := @flatExecution
-ram_compile flatForsFromC measure fun _ i _ ↦ Sphincs.forsTreeCount - i := flatForsFrom
-ram_compile flatSphincsLayersFromC measure fun _ i _ ↦ Sphincs.layerCount - i :=
-  flatSphincsLayersFrom
-ram_compile flatSphincsSignatureC := flatSphincsSignature
+ram_compile flatSphincsRawsC := flatSphincsRaws
 
 /-! ## The memory vector -/
 
@@ -78,7 +76,7 @@ info: readExecutionC.price_eq : ∀ (prog : LeanIsaProgram) (a : Array ℕ) (i :
 /--
 info: layerAtC.costSpec : ∀ (P : MachineProgram),
   Includes P layerAtC.costDeps →
-    ∀ (σ : Sphincs.Signature) (i : Sphincs.Layer),
+    ∀ (σ : Sphincs.SignatureFields) (i : Sphincs.Layer),
       LeanVM.Ram.RunsBody P layerAtC.costIdx [encodeValue σ, encodeValue i] (encodeValue (layerAt σ
         i))
         (layerAtC.price σ i)
@@ -86,19 +84,26 @@ info: layerAtC.costSpec : ∀ (P : MachineProgram),
 #guard_msgs (whitespace := lax) in
 #check @layerAtC.costSpec
 /--
-info: flatSphincsSignatureC.price_eq : ∀ (σ : Sphincs.Signature) (tail : List ℕ),
-  flatSphincsSignatureC.price σ tail =
-    LeanVM.Ram.Price.field + LeanVM.Ram.Price.closure 1 + flatSphincsLayersFromC.price σ 0 tail +
-              LeanVM.Ram.Price.call 3 +
-            flatForsFromC.price σ.forsOpening
-              (fun a ↦ flatSphincsSignatureC.lam0.price σ a + LeanVM.Ram.Price.capture 1) 0
-              (flatSphincsLayersFrom σ 0 tail) +
-          LeanVM.Ram.Price.call 3 +
-        LeanVM.Ram.Price.ctor 2 +
+info: flatSphincsRawsC.price_eq : ∀ (a : List (LeanVM.Node.LeanSphincsClaim × Sphincs.Signature))
+  (a_1 : List ℕ),
+  flatSphincsRawsC.price a a_1 =
+    (List.casesOn a 0 fun head tail ↦
+          LeanVM.Ram.Price.field + LeanVM.Ram.Price.field + LeanVM.Ram.Price.field +
+                          LeanVM.Ram.Price.arrToList Sphincs.signatureByteCount +
+                        LeanVM.Ram.Auto.LeanVM.Ram.Lang.Flat.flatSphincsRaws.c0.price tail a_1 +
+                      LeanVM.Ram.Price.call 2 +
+                    LeanVM.Ram.Auto.LeanVM.Ram.Lang.Flat.flatBytes.c0.price head.2.bytes.toList
+                      (flatSphincsRaws tail a_1) +
+                  LeanVM.Ram.Price.call 2 +
+                LeanVM.Ram.Auto.LeanVM.Ram.Lang.Flat.flatSphincsClaim.c0.price head.1
+                  (flatBytes head.2.bytes.toList (flatSphincsRaws tail a_1)) +
+              LeanVM.Ram.Price.call 2 +
+            LeanVM.Ram.Price.fields 2) +
+        LeanVM.Ram.Price.case +
       LeanVM.Ram.Price.body
 -/
 #guard_msgs (whitespace := lax) in
-#check @flatSphincsSignatureC.price_eq
+#check @flatSphincsRawsC.price_eq
 /--
 info: memoryVectorC.costSpec : ∀ (P : MachineProgram),
   Includes P memoryVectorC.costDeps →

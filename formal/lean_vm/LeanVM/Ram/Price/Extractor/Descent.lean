@@ -1,12 +1,13 @@
 module
 
 public import LeanVM.Ram.Price.Extractor.Erasure
+public import LeanVM.Protocol.Whir.Fast.Additive
 
 /-!
 # Price models: the descent
 
-The models of the fast descent `descendTraceE μ R OAs tr 0` (`Protocol/Whir/Fast/{Additive,
-Descent,Erasure}.lean`): the tables built once (`hatTable`, `derivConsts`), then per level the
+The models of the fast descent (`Protocol/Whir/Fast/{Additive,Descent,Erasure}.lean`, across
+levels `descTraceFM`): the tables built once (`hatTable`, `derivConsts`), then per level the
 prefix folds (`foldStep`, `foldsRev`), per round the agreement set (`agreeF`) and the erasure
 decoder, and the step up (`msgA`, `novelInvE`, `upAtF`, with `Ŵ` by additivity: `hatDom`,
 `novelDom`, `polyDom`).
@@ -18,12 +19,12 @@ whatever the agreement set the descent passes (at least the round's threshold):
 `pdE` for `erasureDecWith`, valid where at most four subsets are tried (`erasureDecWithM_le_pdE`;
 `numSubsets_le_four` at every admissible shape).
 
-**`descendTraceEM_le`**: on the deployed table (every admissible shape, `μ ≤ 30`, `R ≤ 4`), on a
-trace of the shape's levels (`Shaped`) and words of rows `2^ℓ_i`, `descendTraceEM ≤ 2^17·μ·2^(μ+R)`
-and `≤ 1740000·μ·2^μ`, by a check of the levels' closed-form bounds (`levelB`) at each entry
-(`descentPriceOK_all`). Level `0` dominates: at `μ = 30, R = 4` the levels cost `2^55` to `2^51`,
-of which the decoder's rounds (`descRevB`) nearly all, the lanes' interpolations most of them (the
-locator's values, `locValsM`, once per subset and round, are `O(N·2^N)`).
+**`descTraceFM_le`**: on a trace of the shape's levels (`Shaped`), the levels' closed-form bounds
+(`levelB`); on the deployed table (every admissible shape, `μ ≤ 30`, `R ≤ 4`) they and the tables
+are within `1740000·μ·2^μ`, by a check at each entry (`descentPriceOK_all`).
+Level `0` dominates: at `μ = 30, R = 4` the levels cost `2^55` to `2^51`, of which the decoder's
+rounds (`descRevB`) nearly all, the lanes' interpolations most of them (the locator's values,
+`locValsM`, once per subset and round, are `O(N·2^N)`).
 -/
 
 namespace LeanVM.Ram.Price.Ext
@@ -124,7 +125,8 @@ abbrev ℓOf (μ R i : ℕ) : ℕ := (lvC μ R i).2.2.1
 abbrev NOf (μ R i : ℕ) : ℕ := κOf μ R i + ROf μ R i
 abbrev dOf (μ R i : ℕ) : ℕ := 2 ^ κOf μ R i - 1 + ℓOf μ R i
 
-/-- `descTraceF dec ht μ R OAs tr i`, the decoder's model `pd`, level `i`'s rows `wd i` wide. -/
+/-- The descent across levels from level `i`, every round decoded (`descTraceFL` with every round
+known), the decoder's model `pd`, level `i`'s rows `wd i` wide. -/
 def descTraceFM (pd : ℕ → ℕ → ℕ → ℕ) (μ R : ℕ) (wd : ℕ → ℕ) : WhirTrace → ℕ → ℕ
   | .final rounds folded, i =>
     lvCM + 4 * letIn + 6 * word + 12 * field + arrOfList 0 + 2 * call 3 + call 2 +
@@ -145,11 +147,6 @@ def descTraceFM (pd : ℕ → ℕ → ℕ → ℕ) (μ R : ℕ) (wd : ℕ → �
 locator's values by the transforms. -/
 def pdE (N d m : ℕ) : ℕ :=
   erasureDecB N m (d + 1) (2 ^ N) 4 + apply 5 + capture cap
-
-/-- `descendTraceE μ R OAs tr 0`: both tables once, the descent with `erasureDecWith ht dc`. -/
-def descendTraceEM (μ R : ℕ) (wd : ℕ → ℕ) (tr : WhirTrace) : ℕ :=
-  call 0 + hatTableM + call 0 + derivConstsM + 2 * letIn + 2 * closure cap + call 7 +
-    descTraceFM pdE μ R wd tr 0 + body
 
 /-- **The decoder's model bounds it** wherever at most four subsets are tried on at most `2^N`
 columns. -/
@@ -207,14 +204,6 @@ theorem foldStepM_eq (n h : ℕ) : foldStepM n h = n * (2106 * h + 2506) + 308 :
   unfold foldStepM foldCAM
   price_norm
   ring
-
-theorem sum_halves (w : ℕ) : ∀ K, sumTo (fun k ↦ w / 2 ^ (k + 1)) K + w / 2 ^ K ≤ w
-  | 0 => by simp [sumTo]
-  | K + 1 => by
-    have := sum_halves w K
-    have e : w / 2 ^ (K + 1) = w / 2 ^ K / 2 := by rw [Nat.div_div_eq_div_mul, Nat.pow_succ]
-    simp only [sumTo]
-    omega
 
 theorem foldsRevM_le (n w : ℕ) : ∀ K,
     foldsRevM n w K + n * 2106 * (w / 2 ^ K) ≤ n * (2106 * w + 4612 * K + 505) + 624 * K + 411
@@ -373,30 +362,15 @@ theorem descTraceFM_le {μ R : ℕ} {wd : ℕ → ℕ} : ∀ (tr : WhirTrace) (i
 /-! ## Over the deployed table -/
 
 /-- **The descent's check at a shape**: the tables and the levels' bounds within
-`2^17·μ·2^(μ+R)` and `1740000·μ·2^μ`. -/
+`1740000·μ·2^μ`. -/
 def descentPriceOK (μ R : ℕ) : Bool :=
-  let t := 131188084 + 129137545 + 2000 + sumTo (levelB μ R) (levelsOf μ R).length
-  decide (t ≤ 2 ^ 17 * μ * 2 ^ (μ + R)) && decide (t ≤ 1740000 * μ * 2 ^ μ)
+  decide (131188084 + 129137545 + 2000 + sumTo (levelB μ R) (levelsOf μ R).length ≤
+    1740000 * μ * 2 ^ μ)
 
 /-- **Every admissible shape passes.** -/
 theorem descentPriceOK_all : ∀ μ < Parameters.Whir.maxLogStack + 1, ∀ R < 5,
     Parameters.Whir.Admissible μ R → descentPriceOK μ R = true := by
   decide +kernel
-
-/-- **The fast descent's price**, at an admissible shape, on a trace of the shape's levels and
-words of rows `2^ℓ_i`: `O(μ·2^(μ+R))`. -/
-theorem descendTraceEM_le {μ R : ℕ} (h : Parameters.Whir.Admissible μ R) {wd : ℕ → ℕ}
-    {tr : WhirTrace} (hs : Shaped μ R wd tr 0) :
-    descendTraceEM μ R wd tr ≤ 2 ^ 17 * μ * 2 ^ (μ + R) ∧
-      descendTraceEM μ R wd tr ≤ 1740000 * μ * 2 ^ μ := by
-  have hok := descentPriceOK_all μ (Nat.lt_succ_of_le h.2.1) R (Nat.lt_succ_of_le h.2.2.2) h
-  simp only [descentPriceOK, Bool.and_eq_true, decide_eq_true_eq] at hok
-  have := descTraceFM_le tr 0 hs
-  simp only [sumTo, Nat.add_zero] at this
-  unfold descendTraceEM
-  rw [hatTableM_eq, derivConstsM_eq]
-  price_norm
-  omega
 
 /-! ## The stack -/
 
@@ -428,8 +402,6 @@ abbrev _root_.LeanVM.Protocol.Whir.Fast.foldsRev.priceModel := @foldsRevM
 abbrev _root_.LeanVM.Protocol.Whir.Fast.agreeF.priceModel := @agreeFM
 abbrev _root_.LeanVM.Protocol.Whir.Fast.descRevF.priceModel := @descRevFM
 abbrev _root_.LeanVM.Protocol.Whir.Fast.upAtF.priceModel := @upAtFM
-abbrev _root_.LeanVM.Protocol.Whir.Fast.descTraceF.priceModel := @descTraceFM
-abbrev _root_.LeanVM.Protocol.Whir.Fast.descendTraceE.priceModel := @descendTraceEM
 
 end
 
