@@ -72,7 +72,7 @@ pub(crate) fn cells_of_state(s: &[u64; STATE_LANES], odd: bool) -> [F128; STATE_
 }
 
 /// The cells a `KECCAK` writes of its output `lanes`: the layout's, or a window's two (`isa::window_limbs`), zero
-/// past them.
+/// past them, or the even layout's with each value pair its window (`OutCells::Wide`).
 pub(crate) fn written_cells(
     lanes: &[u64; STATE_LANES],
     out_odd: bool,
@@ -81,9 +81,14 @@ pub(crate) fn written_cells(
     let Some(s) = out_cells.window() else {
         return cells_of_state(lanes, out_odd);
     };
-    let [a, b, c, d] = isa::window_limbs(s, lanes);
-    let mut cells = [F128::ZERO; STATE_CELLS];
-    [cells[0], cells[1]] = [F128::new(a, b), F128::new(c, d)];
+    let (mut cells, values) = match out_cells {
+        isa::OutCells::Wide(..) => (cells_of_state(lanes, false), verifier::keccak::VALUES),
+        _ => ([F128::ZERO; STATE_CELLS], 1),
+    };
+    for (v, &c) in verifier::layout::VALUE_CELLS[..values].iter().enumerate() {
+        let [a, b, d, e] = isa::window_limbs(s, v, lanes, out_cells.pad());
+        [cells[c], cells[c + 1]] = [F128::new(a, b), F128::new(d, e)];
+    }
     cells
 }
 

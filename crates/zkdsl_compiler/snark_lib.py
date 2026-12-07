@@ -273,5 +273,8 @@ def keccak_place(cells, out, *, window: int) -> None:
     """One `KECCAK` in place mode: `cells` (at most 13 words, a run or a list,
     zero-extended) hold a permutation's output, and `out`, a 2-cell run,
     receives their first 18 bytes from byte `window` on and zeros around them.
-    The 18 bytes are pinned: whatever the cells hold past them is dropped."""
+    The 18 bytes are pinned: whatever the cells hold past them is dropped. A
+    13-cell `out` places six values, the first 18 bytes of each cell pair
+    (0, 1), (2, 3), (4, 5), (6, 7), (9, 10) and (11, 12), each into the same
+    pair of `out`."""
     _ = cells, out, window

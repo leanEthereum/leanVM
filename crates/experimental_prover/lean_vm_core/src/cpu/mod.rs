@@ -551,7 +551,7 @@ mod tests {
                 out,
                 in_odd: false,
                 out_odd: false,
-                out_cells: OutCells::Window(s),
+                out_cells: OutCells::Window(s, false),
                 read_out,
             });
         }
@@ -582,6 +582,59 @@ mod tests {
         assert_eq!(bytes(15), window(4, &read));
         let (proof, _) = prove(&program, &[], pi, crate::pcs::TEST_LOG_INV_RATE).unwrap();
         verify(&program, &pi, &proof).expect("windows and place mode verify");
+    }
+
+    /// A window with all thirteen cells writes six: each value pair the window of its value, cell 8 the output's lane
+    /// 16. In place mode the values are the cells read, one permutation placing six. Both prove.
+    #[test]
+    fn keccak_wide_windows_and_place_mode() {
+        use verifier::keccak::{VALUE_OFFSETS, VALUES};
+        use verifier::layout::VALUE_CELLS;
+        let mut x = 0x9E37_79B9_7F4A_7C15u64;
+        let mut next = move || {
+            x ^= x << 13;
+            x ^= x >> 7;
+            x ^= x << 17;
+            x
+        };
+        let mut prog: Vec<Op> = (2..15u32).map(|c| set(c, F128::new(next(), next()))).collect();
+        for (out, s, read_out) in [(15, 4, true), (28, 10, false)] {
+            prog.push(Op::Keccak {
+                m: [2, 3, 4, 5],
+                tail: 6,
+                b8: 10,
+                cap: 11,
+                out,
+                in_odd: false,
+                out_odd: false,
+                out_cells: OutCells::Wide(s, false),
+                read_out,
+            });
+        }
+        prog.push(Op::Xor { a: 0, b: 0, c: 0 }); // sentinel
+        let program = from_bytecode(prog, 64);
+        let pi = [w(7), w(11)];
+        let exec = execute(&program, &[], pi).unwrap();
+        let read = crate::keccak::state_of_cells(false, |c| exec.mem.word(2 + c));
+        let mut permuted = read;
+        primitives::hash::keccak_f(&mut permuted);
+        for (out, s, state) in [(15, 4, read), (28, 10, permuted)] {
+            let bytes: Vec<u8> = state.iter().flat_map(|l| l.to_le_bytes()).collect();
+            for v in 0..VALUES {
+                let at = out + VALUE_CELLS[v];
+                let cells: Vec<u8> = [exec.mem.word(at), exec.mem.word(at + 1)]
+                    .iter()
+                    .flat_map(|c| [c.c0, c.c1])
+                    .flat_map(u64::to_le_bytes)
+                    .collect();
+                let mut window = vec![0; 32];
+                window[s..s + 18].copy_from_slice(&bytes[VALUE_OFFSETS[v]..VALUE_OFFSETS[v] + 18]);
+                assert_eq!(cells, window, "value {v}");
+            }
+            assert_eq!(exec.mem.word(out + 8), F128::new(state[16], 0));
+        }
+        let (proof, _) = prove(&program, &[], pi, crate::pcs::TEST_LOG_INV_RATE).unwrap();
+        verify(&program, &pi, &proof).expect("wide windows and wide place verify");
     }
 
     /// The opcode's execution semantics: the output cells hold the permutation of the lanes the

@@ -7,7 +7,7 @@ The design is based on Lev Soukhanov's Hashcaster~2~\cite{Hashcaster2}. The pack
 
 \subsection{Overview}\label{keccak:overview}
 
-The prover initially commits to every input state ($1600$ bits) of the $2^{\kbatch}$ permutations being proven. Think of it as $25$ $\K$-valued multilinear polynomials in $\kbatch$ variables. At some point during the protocol, there will be some claim on the output, typically $34$ evaluation claims on $\K$-valued polynomials: the $25$ that represent the output state, and $9$ that represent pieces of its first lanes. The goal of GKR~\cite{GKR08} here is to reduce this output claim to an input claim with negligible soundness error.
+The prover initially commits to every input state ($1600$ bits) of the $2^{\kbatch}$ permutations being proven. Think of it as $25$ $\K$-valued multilinear polynomials in $\kbatch$ variables. At some point during the protocol, there will be some claim on the output, typically $79$ evaluation claims on $\K$-valued polynomials: the $25$ that represent the output state, and $54$ that represent $16$-bit pieces of six $18$-byte values in it. The goal of GKR~\cite{GKR08} here is to reduce this output claim to an input claim with negligible soundness error.
 
 Keccak-$f$ is the composition of $24$ rounds; each is a linear map followed by chi and the round constant, which we see as a multivariate polynomial of degree two in the state's $1600$ variables over $\F_2$. GKR goes back one round at a time: a \emph{layer} turns a claim on a round's output state into a claim on its input state.
 
@@ -85,18 +85,18 @@ We prove $2^{\kbatch}$ permutations of Keccak-$f[1600]$ at once, indexed by $\kp
 
 The prover commits the inputs as one multilinear $\qkeccak:\cube{\kbatch}\times\cube{5}\to\K$, of $\nkeccak=\kbatch+5$ variables, slot $\ell<25$ of its second coordinate holding input lane $\ell$, bit $z$ being the coefficient of $x^z$. The reduction weighs nothing on the seven slots $25$ to $31$, so they carry the \texttt{KECCAK} table's first seven columns, $\pc$ to $o_{\mathit{tail}}$ (\S\ref{sec:tab-keccak}): slot $25+k$ holds column $k$, which then takes no block of its own in the stack (\S\ref{sec:stacking}). Its bit slices $Q_z$ satisfy $\qkeccak=\sum_{z<64}Q_z\,x^z$ (Annex~\ref{annex:rs}), so bit $z$ of input lane $\ell$ of permutation $\kperm$ is $Q_z(\kperm,\ell)$.
 
-Let $a_e(j;\kperm)$ be bit $j$ after $e$ rounds \eqref{keccak:eq:round} of permutation $\kperm$, from its committed input. Its output's \emph{words} are its lanes $\kout{\ell}(\kperm)=\sum_{z<64}a_{24}(z+64\ell;\kperm)\,x^z$ ($\ell<25$), then the pieces $\kout{25+i}(\kperm)=\sum_{z<16}a_{24}(z+16i;\kperm)\,x^z$ ($i<9$) of its first $144$ bits, which \texttt{KECCAK}'s windows write (\S\ref{sec:tab-keccak}). We are given values $\koutv{w}$, claimed to be $\mle{\kout{w}}$ at one point $(r_{\mathrm{low}},r_{\mathrm{pack}})\in\E^{4}\times\E^{\kbatch-4}$, and prove
+Let $a_e(j;\kperm)$ be bit $j$ after $e$ rounds \eqref{keccak:eq:round} of permutation $\kperm$, from its committed input. Its output's \emph{words} are its lanes $\kout{\ell}(\kperm)=\sum_{z<64}a_{24}(z+64\ell;\kperm)\,x^z$ ($\ell<25$), then the pieces $\kout{25+p}(\kperm)=\sum_{z<16}a_{24}(z+b_p;\kperm)\,x^z$ ($p<54$) of its six values, which \texttt{KECCAK}'s windows write (\S\ref{sec:vm}, \S\ref{sec:tab-keccak}): piece $p=9v+q$ starts at bit $b_p=8o_v+16q$, with $o=(0,32,64,96,136,168)$ the values' first bytes. We are given values $\koutv{w}$, claimed to be $\mle{\kout{w}}$ at one point $(r_{\mathrm{low}},r_{\mathrm{pack}})\in\E^{4}\times\E^{\kbatch-4}$, and prove
 \begin{equation}\label{keccak:eq:statement}
-\koutv{w}=\mle{\kout{w}}(r_{\mathrm{low}},r_{\mathrm{pack}})\quad\text{for all }w<34.
+\koutv{w}=\mle{\kout{w}}(r_{\mathrm{low}},r_{\mathrm{pack}})\quad\text{for all }w<79.
 \end{equation}
 
 \paragraph{Claims.}\label{keccak:claims} The example's claim, with its weights named: a \emph{claim at depth $d\le24$} is $(c,\kw,r,\kpw)$, with $c\in\E$, \emph{in-pack weights} $\kw\in\E^{16}$, $r\in\E^{\kbatch-4}$ and \emph{position weights} $\kpw\in\E^{1600}$, asserting
 \begin{equation}\label{keccak:eq:claim}
 c=\sum_{p\in\cube{\kbatch-4}}\ \sum_{i\in\cube{4}}\ \sum_{j<1600}\eq(r,p)\,\kw_i\,\kpw_j\;a_{24-d}\bigl(j;(i,p)\bigr).
 \end{equation}
-For the first, at depth $0$, the verifier samples $r_{\mathrm{word}}\in\E^{6}$ once the $\koutv{w}$ are in the transcript and sets $\kw_i=\eq(r_{\mathrm{low}},i)$, $r=r_{\mathrm{pack}}$, $c=\sum_{w<34}\eq(r_{\mathrm{word}},w)\,\koutv{w}$ and, weighing each bit by every word it lies in,
+For the first, at depth $0$, the verifier samples $r_{\mathrm{word}}\in\E^{7}$ once the $\koutv{w}$ are in the transcript and sets $\kw_i=\eq(r_{\mathrm{low}},i)$, $r=r_{\mathrm{pack}}$, $c=\sum_{w<34}\eq(r_{\mathrm{word}},w)\,\koutv{w}$ and, weighing each bit by every word it lies in,
 \[
-\kpw_{j}=\eq\bigl(r_{\mathrm{word}},\lfloor j/64\rfloor\bigr)\,x^{j\bmod64}+[\,j<144\,]\,\eq\bigl(r_{\mathrm{word}},25+\lfloor j/16\rfloor\bigr)\,x^{j\bmod16}:
+\kpw_{j}=\eq\bigl(r_{\mathrm{word}},\lfloor j/64\rfloor\bigr)\,x^{j\bmod64}+\sum_{p<54}[\,b_p\le j<b_p+16\,]\,\eq\bigl(r_{\mathrm{word}},25+p\bigr)\,x^{j-b_p}:
 \]
 by Fact~\ref{fact:eq}, \eqref{keccak:eq:claim} then reads $c=\sum_w\eq(r_{\mathrm{word}},w)\,\mle{\kout{w}}(r_{\mathrm{low}},r_{\mathrm{pack}})$, a random combination of the claims \eqref{keccak:eq:statement}.
 
@@ -133,11 +133,11 @@ which ring switching takes (Annex~\ref{annex:rs}).
 
 Fix $\qkeccak$ before the protocol starts. For every prover, the probability that the verifier accepts with its final claims \eqref{keccak:eq:in-claim} true of $\qkeccak$, while \eqref{keccak:eq:statement} fails, is at most
 \[
-\frac{72\kbatch+1680}{|\E|}=\frac{6+24\,(3\kbatch+69)+18}{|\E|},
+\frac{72\kbatch+1681}{|\E|}=\frac{7+24\,(3\kbatch+69)+18}{|\E|},
 \]
 a term per challenge a false claim must survive (Lemma~\ref{lem:sz}, Fact~\ref{fact:sumcheck}):
 \begin{itemize}
-\item the start, $6$: $r_{\mathrm{word}}$ hides a wrong word among the $34$ the first claim combines;
+\item the start, $7$: $r_{\mathrm{word}}$ hides a wrong word among the $79$ the first claim combines;
 \item a layer, $3\kbatch+69$: $46$ for $\kpt$, as $G$ has degree $46$; $3(\kbatch-4)$ for the pack rounds, a conservative bound for their quadratic cofactors, and $33$ for the $11$ degree-three rounds over positions; $2$ for $\kbeta$, in which $c'$ is quadratic;
 \item the opening, $18$: the four instance and five slot rounds of \eqref{keccak:eq:in}, all of degree two.
 \end{itemize}

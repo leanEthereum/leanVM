@@ -3,8 +3,9 @@
 use crate::field::{E, K};
 use crate::hash::{Digest, keccak_hash};
 use crate::layout::{
-    BUS_BITS, KECCAK_FLAG_IN_ODD, KECCAK_FLAG_OUT_ALL, KECCAK_FLAG_OUT_ODD, KECCAK_FLAG_OUT_TWO, KECCAK_FLAG_READ_OUT,
-    KECCAK_FLAG_WINDOW, KECCAK_FLAGS, MAX_LOG_BYTECODE, OP_DEREF, OP_KECCAK, TAG,
+    BUS_BITS, KECCAK_FLAG_IN_ODD, KECCAK_FLAG_OUT_ALL, KECCAK_FLAG_OUT_ODD, KECCAK_FLAG_OUT_TWO, KECCAK_FLAG_PAD,
+    KECCAK_FLAG_READ_OUT, KECCAK_FLAG_WINDOW, KECCAK_FLAGS, MAX_LOG_BYTECODE, OP_DEREF, OP_KECCAK, PAD_WINDOWS, TAG,
+    WINDOWS,
 };
 use crate::multilinear::eq_kernel;
 use crate::{VerifierError, require};
@@ -123,17 +124,18 @@ fn is_valid_encoding_of_a_leanisa_program(stacked_bytecode: &[u64]) -> bool {
 }
 
 /// A `KECCAK`'s flag operand, bit `k` its flag `k` (`g = x`): cells 2..13 written only with cell 1, at most one
-/// window, a window written in the even layout to cells 0 and 1 alone, and place mode reading in the even layout and
-/// writing a window.
+/// window, a window written in the even layout with cell 1, place mode reading in the even layout and writing a
+/// window, and the padding byte only after a window at byte 12 at most.
 fn keccak_flags_are_valid(word: u64) -> bool {
     let flag = |k: usize| word >> k & 1 == 1;
-    let window = word >> KECCAK_FLAG_WINDOW;
+    let window = word >> KECCAK_FLAG_WINDOW & ((1 << WINDOWS) - 1);
     let windowed = window != 0;
     word >> KECCAK_FLAGS == 0
         && (flag(KECCAK_FLAG_OUT_TWO) || !flag(KECCAK_FLAG_OUT_ALL))
         && window.count_ones() <= 1
-        && (!windowed || (!flag(KECCAK_FLAG_OUT_ODD) && flag(KECCAK_FLAG_OUT_TWO) && !flag(KECCAK_FLAG_OUT_ALL)))
+        && (!windowed || (!flag(KECCAK_FLAG_OUT_ODD) && flag(KECCAK_FLAG_OUT_TWO)))
         && (!flag(KECCAK_FLAG_READ_OUT) || (windowed && !flag(KECCAK_FLAG_IN_ODD)))
+        && (!flag(KECCAK_FLAG_PAD) || (windowed && window >> PAD_WINDOWS == 0))
 }
 
 #[cfg(test)]
@@ -158,16 +160,29 @@ mod tests {
             two | all,
             two | window,
         ];
-        for word in modes.into_iter().chain([two | window | bit(KECCAK_FLAG_READ_OUT)]) {
+        let places = [
+            two | window | bit(KECCAK_FLAG_READ_OUT),
+            two | all | window | bit(KECCAK_FLAG_READ_OUT),
+        ];
+        let pad = bit(KECCAK_FLAG_PAD);
+        let padded = [two | window | pad, two | all | window | pad | bit(KECCAK_FLAG_READ_OUT)];
+        for word in modes
+            .into_iter()
+            .chain([two | all | window])
+            .chain(places)
+            .chain(padded)
+        {
             assert!(keccak_flags_are_valid(word), "{word:#b}");
         }
         let others = [
             all,
             two | window | bit(KECCAK_FLAG_WINDOW),
             window,
-            two | all | window,
+            all | window,
             two | window | bit(KECCAK_FLAG_OUT_ODD),
             two | bit(KECCAK_FLAG_READ_OUT),
+            two | bit(KECCAK_FLAG_PAD),
+            two | bit(KECCAK_FLAG_WINDOW + 7) | bit(KECCAK_FLAG_PAD),
             two | window | bit(KECCAK_FLAG_READ_OUT) | bit(KECCAK_FLAG_IN_ODD),
             bit(KECCAK_FLAGS),
         ];

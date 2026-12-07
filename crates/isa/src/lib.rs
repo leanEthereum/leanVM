@@ -103,8 +103,8 @@ pub enum Op {
     /// four consecutive cells from `cap` (the capacity lanes 17..25).
     ///
     /// With `read_out` (place mode) the cells read hold the permutation's output instead, in the even layout, and its
-    /// input is the prover's, the preimage of that output: `out_cells` must be a window, which writes the first 18
-    /// bytes of the cells read, shifted.
+    /// input is the prover's, the preimage of that output: `out_cells` must be a window, which writes the 18-byte
+    /// values of the cells read (one, or six with `Wide`), shifted.
     ///
     /// A program absorbs a 136-byte block by XORing its nine message cells into the previous
     /// output: block `k` of a message laid out in cells starts at cell `17k / 2`, halfway
@@ -124,15 +124,19 @@ pub enum Op {
 }
 
 /// What a `KECCAK` writes from `out` on: the first of the thirteen output cells, the first two (a 256-bit digest), all
-/// thirteen (a state a later block reads), or `Window(s)`, two cells holding the output's first 18 bytes from byte `s`
-/// on (`s` even, at most 14) and zeros around them, in the even layout. Bytecode flags carry the choice, so the
-/// program fixes it, never the prover.
+/// thirteen (a state a later block reads), `Window(s, pad)`, two cells holding the output's first 18 bytes from byte
+/// `s` on (`s` even, at most 14) and zeros around them, in the even layout, or `Wide(s, pad)`, all thirteen in the even
+/// layout with each of the six value pairs (`verifier::layout::VALUE_CELLS`) the window at `s` of its value
+/// (`verifier::keccak::VALUE_OFFSETS`). With `pad` (`s` at most 12) each window also holds Keccak-256's first padding
+/// byte, `0x01`, at byte `s + 18` of its pair: the end of a message that ends with the value. Bytecode flags carry the
+/// choice, so the program fixes it, never the prover.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum OutCells {
     One,
     Two,
     All,
-    Window(u8),
+    Window(u8, bool),
+    Wide(u8, bool),
 }
 
 impl OutCells {
@@ -140,39 +144,47 @@ impl OutCells {
     pub const fn cells(self) -> usize {
         match self {
             Self::One => 1,
-            Self::Two | Self::Window(_) => 2,
-            Self::All => STATE_CELLS,
+            Self::Two | Self::Window(..) => 2,
+            Self::All | Self::Wide(..) => STATE_CELLS,
         }
     }
 
     /// The bytecode flags: whether output cell 1 is written, and whether cells `2..13` are.
     pub const fn flags(self) -> (bool, bool) {
-        (!matches!(self, Self::One), matches!(self, Self::All))
+        (!matches!(self, Self::One), matches!(self, Self::All | Self::Wide(..)))
     }
 
     /// A window's byte offset.
     pub const fn window(self) -> Option<usize> {
         match self {
-            Self::Window(s) => Some(s as usize),
+            Self::Window(s, _) | Self::Wide(s, _) => Some(s as usize),
             _ => None,
         }
     }
+
+    /// Whether a window holds the padding's first byte after its value.
+    pub const fn pad(self) -> bool {
+        matches!(self, Self::Window(_, true) | Self::Wide(_, true))
+    }
 }
 
-/// The two cells of a window at byte offset `s` (`OutCells::Window`): the first 18 bytes of the state `lanes`, its
-/// pieces (`verifier::keccak::PIECES`), from byte `s` on, zeros elsewhere, as four little-endian limbs.
+/// The two cells of a window at byte offset `s` of value `v` (`OutCells::Window`, `OutCells::Wide`): the 18 bytes of
+/// the state `lanes` from byte `verifier::keccak::VALUE_OFFSETS[v]` on, its pieces, from byte `s` on, zeros elsewhere,
+/// as four little-endian limbs, and with `pad` the byte `0x01` at byte `s + 18`.
 ///
 /// # Panics
 ///
-/// If `s` is past 14.
-pub fn window_limbs(s: usize, lanes: &[u64]) -> [u64; 4] {
-    const VALUE: usize = 2 * verifier::keccak::PIECES;
-    let mut bytes = [0u8; 24];
-    for (chunk, lane) in bytes.as_chunks_mut::<8>().0.iter_mut().zip(lanes) {
-        *chunk = lane.to_le_bytes();
-    }
+/// If `s` is past 14, or past 12 with `pad`.
+pub fn window_limbs(s: usize, v: usize, lanes: &[u64], pad: bool) -> [u64; 4] {
+    const VALUE: usize = 2 * verifier::keccak::VALUE_PIECES;
+    let at = verifier::keccak::VALUE_OFFSETS[v];
     let mut window = [0u8; 32];
-    window[s..s + VALUE].copy_from_slice(&bytes[..VALUE]);
+    for (i, byte) in window[s..s + VALUE].iter_mut().enumerate() {
+        *byte = (lanes[(at + i) / 8] >> (8 * ((at + i) % 8))) as u8;
+    }
+    if pad {
+        window[s + VALUE] = 0x01; // Keccak-256's first padding byte
+    }
     std::array::from_fn(|limb| u64::from_le_bytes(window[8 * limb..8 * limb + 8].try_into().unwrap()))
 }
 

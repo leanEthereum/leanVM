@@ -23,7 +23,7 @@ Instruction & $3$ & $4$ & $5$ & $6$ & $7$ & $8$ & $9$ & $10$ & $11$ & $12$ & $13
 \hline
 \end{tabular}
 \end{center}
-So $P(z,1,1,0,0)$ is instruction $z$'s opcode, $P(z,0,0,1,0)$ its first operand, and $P(z,0,0,0,0)=0$. \texttt{KECCAK}'s thirteen flags $f_0,\dots,f_{12}$ (\S\ref{sec:tab-keccak}) share slot $12$, flag $f_k$ as $\gen^k$, which is bit $k$ of the slot's word, as $\gen=x$. Valid encodings restrict the \texttt{DEREF} mode flags to $(f_{\pc},f_{\fp})\in\{(0,0),(1,0),(0,1)\}$ and the \texttt{KECCAK} flags to bits with $(\mathit{out}_{\mathit{two}},\mathit{out}_{\mathit{all}})\in\{(0,0),(1,0),(1,1)\}$, at most one window, a window only with $(\mathit{odd}_{\mathit{out}},\mathit{out}_{\mathit{two}},\mathit{out}_{\mathit{all}})=(0,1,0)$, and place mode only with a window and $\mathit{odd}_{\mathit{in}}=0$ (\S\ref{sec:vm}).
+So $P(z,1,1,0,0)$ is instruction $z$'s opcode, $P(z,0,0,1,0)$ its first operand, and $P(z,0,0,0,0)=0$. \texttt{KECCAK}'s fourteen flags $f_0,\dots,f_{13}$ (\S\ref{sec:tab-keccak}) share slot $12$, flag $f_k$ as $\gen^k$, which is bit $k$ of the slot's word, as $\gen=x$. Valid encodings restrict the \texttt{DEREF} mode flags to $(f_{\pc},f_{\fp})\in\{(0,0),(1,0),(0,1)\}$ and the \texttt{KECCAK} flags to bits with $(\mathit{out}_{\mathit{two}},\mathit{out}_{\mathit{all}})\in\{(0,0),(1,0),(1,1)\}$, at most one window, a window only with $(\mathit{odd}_{\mathit{out}},\mathit{out}_{\mathit{two}})=(0,1)$, place mode only with a window and $\mathit{odd}_{\mathit{in}}=0$, and $\mathit{pad}$ only with a window at $s\le12$ (\S\ref{sec:vm}).
 
 \paragraph{The program's share.} The slots of $P$ are those of the bytecode tuple (\S\ref{sec:bytecode}), so at the bus point the program's part of a bytecode block's fingerprint is one weighted sum, the same on both sides:
 \[
@@ -45,7 +45,7 @@ and pools the claims $c_0,c_1$ on $\mem_0,\mem_1$ at $(r_m,0,\dots,0)$. The prov
 
 \subsection{Padding rows}\label{sec:e2e-pad}
 
-An honest prover fills the padding rows of $T_j$ with the public row $\padrow{j}$: zero, except the thirty-four \texttt{KECCAK} output words (\S\ref{sec:tab-keccak}), which hold those of the permutation of a zero state. This is only for completeness: $\padrow{j}$ satisfies the constraints (\texttt{JUMP}'s and \texttt{KECCAK}'s vanish at zero), and the Keccak reduction (Annex~\ref{annex:keccak}) proves that permutation like any other. When the recursion guest needs a larger commitment (\S\ref{sec:recursion}), the prover grows the memory, not a table.
+An honest prover fills the padding rows of $T_j$ with the public row $\padrow{j}$: zero, except the seventy-nine \texttt{KECCAK} output words (\S\ref{sec:tab-keccak}), which hold those of the permutation of a zero state. This is only for completeness: $\padrow{j}$ satisfies the constraints (\texttt{JUMP}'s and \texttt{KECCAK}'s vanish at zero), and the Keccak reduction (Annex~\ref{annex:keccak}) proves that permutation like any other. When the recursion guest needs a larger commitment (\S\ref{sec:recursion}), the prover grows the memory, not a table.
 
 The bus does not depend on what a padding row holds:
 
@@ -132,7 +132,7 @@ A prover may refuse executions within the caps, e.g.\ by bounding its steps; the
 \paragraph{KECCAK validity.}
 
 \begin{enumerate}
-\item \textbf{Verifier.} Samples and sends the first claim's challenges, $r_{\mathrm{word}}\in\E^{6}$. The claim is made at the \texttt{KECCAK} table's point $\fc_{<\kbatch}$, its value the table's claims on its output words combined by $\eq(r_{\mathrm{word}},\cdot)$ (\S\ref{keccak:claims}).
+\item \textbf{Verifier.} Samples and sends the first claim's challenges, $r_{\mathrm{word}}\in\E^{7}$. The claim is made at the \texttt{KECCAK} table's point $\fc_{<\kbatch}$, its value the table's claims on its output words combined by $\eq(r_{\mathrm{word}},\cdot)$ (\S\ref{keccak:claims}).
 \item \textbf{Prover \& Verifier.} The parties run the $24$ layers of the reduction, one per round, which take the claim to one on the committed inputs (\S\ref{keccak:layer}), each challenge ground for its degree (\S\ref{keccak:soundness}).
 \item \textbf{Prover \& Verifier.} Open the last claim: a sumcheck over the permutations of a pack, then over the slot, leaves the $64$ bit slices of $\qkeccak$ at one point, which the prover sends (\S\ref{keccak:openings}).
 \item \textbf{Prover \& Verifier.} After a $13$-bit grind (shared with the stacked opening's batching challenge $\lambda$ below, Annex~\ref{annex:pcs}), the verifier samples the sixteen challenges of the ring-switching map, and the ring switching of \S\ref{sec:ringswitch} reduces those $64$ values to a weighted-sum claim on the $\qkeccak$ region of the stack, with an MLE-friendly $\E$-valued weight (Definition~\ref{def:ipcs}).

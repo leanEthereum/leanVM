@@ -40,7 +40,7 @@ impl FnLower<'_> {
             args,
             "keccak",
             &["a", "b", "out"],
-            &["tail", "len", "cap", "pad_tail", "window"],
+            &["tail", "len", "cap", "pad_tail", "window", "pad"],
         );
         let mut cells = self.keccak_operand(&args[0], 2);
         cells.extend(self.keccak_operand(&args[1], 2));
@@ -129,7 +129,7 @@ impl FnLower<'_> {
             args,
             "keccak_cells",
             &["cells", "out"],
-            &["state", "len", "final", "window"],
+            &["state", "len", "final", "window", "pad"],
         );
         let comprehension;
         let list = match &args[0] {
@@ -191,8 +191,10 @@ impl FnLower<'_> {
     /// `keccak_place(cells, out, window=s)`: one `KECCAK` in place mode. The cells, at most thirteen (a run or a
     /// list of words, zero-extended), are a permutation's output in the even layout, and `out`, two cells, receives
     /// their first 18 bytes from byte `s` on and zeros around them: the value of the first 18 bytes, pinned to them.
+    /// A 13-cell `out` places six values: the first 18 bytes of each cell pair `(0, 1)`, `(2, 3)`, `(4, 5)`, `(6, 7)`,
+    /// `(9, 10)` and `(11, 12)` go to the same pair of `out`, cell 8 holding the output's lane 16.
     fn lower_keccak_place(&mut self, args: &[Expr]) {
-        let kwargs = self.keccak_kwargs(args, "keccak_place", &["cells", "out"], &["window"]);
+        let kwargs = self.keccak_kwargs(args, "keccak_place", &["cells", "out"], &["window", "pad"]);
         if !kwargs.contains_key("window") {
             self.fail("keccak_place takes window=, the byte its value starts at")
         }
@@ -281,7 +283,8 @@ impl FnLower<'_> {
     }
 
     /// Where a `keccak` writes: the stack run the instruction targets, the output cells it writes there (the ones
-    /// the destination holds, or the window `window=` names), and what to copy out of it afterwards.
+    /// the destination holds, or the window `window=` names: one value's to a 2-cell run, six to a 13-cell run), and
+    /// what to copy out of it afterwards.
     fn keccak_out(&mut self, e: &Expr, kwargs: &HashMap<&str, &Expr>) -> KeccakOut {
         let window = kwargs.get("window").map(|s| match self.try_const_int(s) {
             Some(s @ 0..=14) if s % 2 == 0 => s as u8,
@@ -316,11 +319,19 @@ impl FnLower<'_> {
                 "a keccak destination is a {STATE_CELLS}-cell run (the state), a 2-cell run (the digest) or a 1-cell run (its first cell)"
             )),
         };
+        let pad = match kwargs.get("pad").map(|e| self.try_const_int(e)) {
+            None | Some(Some(0)) => false,
+            Some(Some(1)) if window.is_some_and(|s| s <= 12) => true,
+            _ => self.fail("keccak pad=1 takes a window= at byte 12 at most, and pad= is 0 or 1"),
+        };
         if let Some(s) = window {
-            if out.cells != OutCells::Two {
-                self.fail("a keccak window= is written to a 2-cell run")
-            }
-            out.cells = OutCells::Window(s);
+            out.cells = match out.cells {
+                OutCells::Two => OutCells::Window(s, pad),
+                OutCells::All => OutCells::Wide(s, pad),
+                _ => self.fail(format!(
+                    "a keccak window= is written to a 2-cell run (one value) or a {STATE_CELLS}-cell run (six)"
+                )),
+            };
         }
         out
     }

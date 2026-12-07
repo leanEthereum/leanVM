@@ -455,6 +455,7 @@ keccak(rate[0:2], rate[2:4], nxt, tail=rate[4:8], cap=st)
 keccak(a, b, w, window=0)             # w = StackBuf(2): an 18-byte digest, then 14 zero bytes
 keccak_cells(run, w, window=6)        # 6 zero bytes, the digest's first 18, then 8 zero bytes
 keccak_place(v, w, window=2)          # v = StackBuf(2): v's first 18 bytes moved to byte 2, the rest dropped
+keccak_place(vs, ws, window=2)        # vs, ws = StackBuf(13): six values at once, pair (0, 1) .. (11, 12) to the same pair
 run[0] = x[0]                         # x a value's window at 0, y the next value's at 2:
 run[1] = x[1] + y[0]                  # run = StackBuf(3) holds the 36 bytes x | y
 run[2] = y[1]
@@ -484,6 +485,8 @@ If `out` was already written, the statement *asserts* the result equals it, writ
 `window=s` (`s` even, 0 to 14, a compile-time integer) on `keccak` or `keccak_cells` writes a 2-cell `out` with the digest's first 18 bytes at byte `s` of its 32 bytes and zeros elsewhere: the last instruction's `OutCells::Window(s)`. Two windows whose supports do not meet add into a concatenation, one `XOR` per cell they share, which is how a hash input of 18-byte values at even byte offsets is laid out in cells.
 
 `keccak_place(cells, out, window=s)` is one `KECCAK` in place mode: the thirteen cells it reads, `cells` (a run or a list of at most 13 words, zero-extended from the padding run), are a permutation's output, the prover supplies its input, and `out`, two cells, receives the first 18 bytes of the cells at byte `s`, zeros elsewhere. It pins a hinted 18-byte value: hint two cells, the second holding the value's last two bytes in its first two, and place them; the bytes past the first 18 are dropped. Each costs one permutation in the Keccak reduction, like any `KECCAK`.
+
+A 13-cell `out` makes either builtin write six windows: the output's six 18-byte values, the first 18 bytes of each of its cell pairs `(0, 1)`, `(2, 3)`, `(4, 5)`, `(6, 7)`, `(9, 10)` and `(11, 12)` in the even layout, each go to the same pair of `out` at byte `s`, and `out[8]` holds the output's lane 16 (`OutCells::Wide(s)`). `keccak_place(cells, out, window=s)` with `out = StackBuf(13)` so pins and moves six hinted values in one permutation: hint each as two cells at its pair of `cells` (cell 8 is not read as part of any value), and read value `v`'s window at `out[p]`, `out[p + 1]`, `p = 2 v + v // 4`. `pad=1`, with a `window=s` at 12 at most, on any of the three also writes `0x01`, Keccak-256's first padding byte, at byte `s + 18` of each window: the hash a value ends the message of then reads it with no `XOR` of its own. As for any `KECCAK`, cells 0 to 3 are read where they lie and cells 4 to 7 and 9 to 12 as runs, copied first when they are not consecutive; a pair no value uses may hold anything.
 
 The permutation is proven by a GKR over the Keccak rounds (each prover tree's `keccak_gkr`); one instruction is one permutation.
 

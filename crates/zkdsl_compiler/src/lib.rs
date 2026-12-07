@@ -285,12 +285,14 @@ pub fn disassemble(prog: &[Op]) -> String {
                 read_out,
             } => {
                 let layout = |odd: bool| if odd { "odd" } else { "even" };
-                let written = match out_cells.window() {
-                    Some(s) => format!("window@{s}"),
-                    None => layout(*out_odd).to_string(),
+                let written = match (*out_cells, out_cells.window()) {
+                    (OutCells::Wide(s, _), _) => format!("wide@{s}"),
+                    (_, Some(s)) => format!("window@{s}"),
+                    (_, None) => layout(*out_odd).to_string(),
                 };
+                let pad = if out_cells.pad() { "+pad" } else { "" };
                 format!(
-                    "KECCAK fp[{out}..+{}] {written} = {}(fp[{}],fp[{}],fp[{}],fp[{}], tail=fp[{tail}..+4], b8=fp[{b8}], cap=fp[{cap}..+4]) {}",
+                    "KECCAK fp[{out}..+{}] {written}{pad} = {}(fp[{}],fp[{}],fp[{}],fp[{}], tail=fp[{tail}..+4], b8=fp[{b8}], cap=fp[{cap}..+4]) {}",
                     out_cells.cells(),
                     if *read_out { "place" } else { "keccak_f" },
                     m[0],

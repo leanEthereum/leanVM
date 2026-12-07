@@ -109,18 +109,18 @@ The store asserts that $v_2$ equals the source chosen by the mode $\dmode$ (\S\r
 
 \subsection{\texttt{KECCAK}}\label{sec:tab-keccak}
 
-One row is one permutation (\S\ref{sec:vm}), proved by the GKR of Annex~\ref{annex:keccak} rather than by constraints. A row has $110$ columns, in this order:
+One row is one permutation (\S\ref{sec:vm}), proved by the GKR of Annex~\ref{annex:keccak} rather than by constraints. A row has $156$ columns, in this order:
 \begin{itemize}
-\item $\pc$, $\fp$, the eight operand offsets $o_{m_0},\dots,o_{m_3},o_{\mathit{tail}},o_{\mathit{b8}},o_{\mathit{cap}},o_{\mathit{out}}$, the thirteen flags $f_0,\dots,f_{12}$, which are $\mathit{odd}_{\mathit{in}},\mathit{odd}_{\mathit{out}},\mathit{out}_{\mathit{two}},\mathit{out}_{\mathit{all}},\mathit{read}_{\mathit{out}},\mathit{win}_0,\mathit{win}_2,\dots,\mathit{win}_{14}$ in this order, and $\mathit{free}$.
+\item $\pc$, $\fp$, the eight operand offsets $o_{m_0},\dots,o_{m_3},o_{\mathit{tail}},o_{\mathit{b8}},o_{\mathit{cap}},o_{\mathit{out}}$, the fourteen flags $f_0,\dots,f_{13}$, which are $\mathit{odd}_{\mathit{in}},\mathit{odd}_{\mathit{out}},\mathit{out}_{\mathit{two}},\mathit{out}_{\mathit{all}},\mathit{read}_{\mathit{out}},\mathit{win}_0,\mathit{win}_2,\dots,\mathit{win}_{14},\mathit{pad}$ in this order, and $\mathit{free}$.
 \item $\kin{\ell}$, the $25$ lanes of the state the row reads from memory, or in place mode the state that permutes to it.
-\item $\kout{w}$ ($w<34$), the output's \emph{words} (\S\ref{keccak:statement}): its $25$ lanes, then the pieces $\kout{25+i}$ ($i<9$) of its first $144$ bits, bits $16i$ to $16i+15$ as an element of $\K$ of degree below $16$. These are \emph{virtual}: the flushes read them, but nothing commits them, and the claims the table sumcheck leaves on them are deferred to the GKR, which reduces them to claims on $\kin{\ell}$.
+\item $\kout{w}$ ($w<79$), the output's \emph{words} (\S\ref{keccak:statement}): its $25$ lanes, then the pieces $\kout{25+9v+q}$ ($v<6$, $q<9$) of its values (\S\ref{sec:vm}), bits $8o_v+16q$ to $8o_v+16q+15$ as an element of $\K$ of degree below $16$, where $o_v$ is value $v$'s first byte. These are \emph{virtual}: the flushes read them, but nothing commits them, and the claims the table sumcheck leaves on them are deferred to the GKR, which reduces them to claims on $\kin{\ell}$.
 \item $27$ read counts: $r_c$ for cell $c<13$ read, $r_{13+c}$ for cell $c$ written, then $r_{\mathrm{bc}}$ for the bytecode.
 \end{itemize}
-The input lane $\kin{\ell}$ is slot $\ell$ of $\qkeccak$ (Annex~\ref{annex:keccak}), and the first seven columns, $\pc$ to $o_{\mathit{tail}}$, ride its spare slots $25$ to $31$ (\S\ref{keccak:statement}): none of these $32$ columns has a block of its own in the stack. The other $44$ committed columns, $o_{\mathit{b8}}$ to $\mathit{free}$ and the read counts, do.
+The input lane $\kin{\ell}$ is slot $\ell$ of $\qkeccak$ (Annex~\ref{annex:keccak}), and the first seven columns, $\pc$ to $o_{\mathit{tail}}$, ride its spare slots $25$ to $31$ (\S\ref{keccak:statement}): none of these $32$ columns has a block of its own in the stack. The other $45$ committed columns, $o_{\mathit{b8}}$ to $\mathit{free}$ and the read counts, do.
 
-A limb holding lane $a$ in the even layout and $b$ in the odd one is the degree-$2$ form $a+\mathit{odd}\,(a+b)$, a limb holding no lane being the column $\mathit{free}$ when read and $0$ when written. A read limb holding lane $\ell$ in the even layout adds $\mathit{read}_{\mathit{out}}\,(\kin{\ell}+\kout{\ell})$, which is $\kout{\ell}$ in place mode, the even layout. Limb $t<4$ of a window at $s=2k$ is $\sum_m x^{16m}\,\kout{25+4t-k+m}$ over the $m<4$ with $0\le4t-k+m<9$: a sum of pieces at their bytes, with constant coefficients. Written limb $t$ of cells $0$ and $1$, which holds lane $t$ in the even layout, adds $\sum_s\mathit{win}_s\,(\kout{t}+\text{limb }t\text{ of the window at }s)$, which is the window's limb under $\mathit{win}_s$, the even layout. A cell is exactly its two limbs.
+A limb holding lane $a$ in the even layout and $b$ in the odd one is the degree-$2$ form $a+\mathit{odd}\,(a+b)$, a limb holding no lane being the column $\mathit{free}$ when read and $0$ when written. A read limb holding lane $\ell$ in the even layout adds $\mathit{read}_{\mathit{out}}\,(\kin{\ell}+\kout{\ell})$, which is $\kout{\ell}$ in place mode, the even layout. Limb $t<4$ of value $v$'s window at $s=2k$ is $\sum_m x^{16m}\,\kout{25+9v+4t-k+m}$ over the $m<4$ with $0\le4t-k+m<9$: a sum of pieces at their bytes, with constant coefficients. Written limb $t$ of value $v$'s cell pair adds $\sum_s\mathit{win}_s\,(\kout{\ell}+\text{limb }t\text{ of the window at }s)$, $\ell$ the lane the even layout puts there, or $\sum_s\mathit{win}_s\,\text{limb }t\text{ of the window at }s$ where it puts none: the window's limb under $\mathit{win}_s$, the even layout. For $s\le12$, limb $\lfloor(s+18)/8\rfloor$ of the pair also adds $\mathit{pad}\,\mathit{win}_s\,x^{8((s+18)\bmod8)}$, the padding byte. Cells $2$ to $12$ are written only under $\mathit{out}_{\mathit{all}}$. A cell is exactly its two limbs.
 \begin{itemize}
-\item \textbf{Constraints:} $f_k\,(f_k+1)=0$ for $k<13$: the flags are bits. The bytecode read binds only their combination $\sum_k\gen^{k}f_k$, which pins bits, as $1,\gen,\dots,\gen^{12}$ are independent over $\Ftwo$. The permutation is proved by the GKR of Annex~\ref{annex:keccak}.
+\item \textbf{Constraints:} $f_k\,(f_k+1)=0$ for $k<14$: the flags are bits. The bytecode read binds only their combination $\sum_k\gen^{k}f_k$, which pins bits, as $1,\gen,\dots,\gen^{13}$ are independent over $\Ftwo$. The permutation is proved by the GKR of Annex~\ref{annex:keccak}.
 \item \textbf{Flushes:}
   \begin{itemize}
   \item \textbf{State:} \pull\ $\tup{\dsep{ST},\pc,\fp}$, \push\ $\tup{\dsep{ST},\gen\cdot\pc,\fp}$.
@@ -128,7 +128,7 @@ A limb holding lane $a$ in the even layout and $b$ in the odd one is the degree-
     \[
       \begin{aligned}
         \dsep{read}\,(&\dsep{BC},\pc,r_{\mathrm{bc}},\opc{KEC},o_{m_0},o_{m_1},o_{m_2},o_{m_3},o_{\mathit{tail}},o_{\mathit{b8}},o_{\mathit{cap}},o_{\mathit{out}},\\
-        &\textstyle\sum_{k<13}\gen^{k}f_k).
+        &\textstyle\sum_{k<14}\gen^{k}f_k).
       \end{aligned}
     \]
   \item \textbf{Memory:} cell $c<13$ is read at $a_c$ under $\mathit{odd}_{\mathit{in}}$ and written at $\gen^{c}\fp\cdot o_{\mathit{out}}$ under $\mathit{odd}_{\mathit{out}}$, where
@@ -145,6 +145,6 @@ A limb holding lane $a$ in the even layout and $b$ in the odd one is the degree-
       &\rdf{\dsep{MEM},a_c,r_c,\kin{2c-1},\kin{2c}} &&(9\le c<13),
     \end{align*}
     the writes the same with $\kout{\ell}$ and $r_{13+c}$, the thirteen reads in cell order before the thirteen writes. The rate cells take the forms $u_c,v_c$ above; the four capacity cells hold lanes $17$ to $24$ in either layout. Each limb adds the place-mode and window terms above.
-  \item \textbf{Output selection:} cell $0$ is always written, cell $1$ when $\mathit{out}_{\mathit{two}}=1$, and cells $2$ to $12$ when $\mathit{out}_{\mathit{all}}=1$; the bytecode fixes both flags to $(\mathit{out}_{\mathit{two}},\mathit{out}_{\mathit{all}})\in\{(0,0),(1,0),(1,1)\}$ (the pair $(0,1)$ is forbidden, \S\ref{sec:vm}), and to $(1,0)$ under a window. Write $c\ge1$ with flag $f$ pushes the counter $r_{13+c}\,(1+f\,(\gen+1))$: $\gen\cdot r_{13+c}$ when $f=1$, and $r_{13+c}$ when $f=0$, so the pair cancels and memory is untouched.
+  \item \textbf{Output selection:} cell $0$ is always written, cell $1$ when $\mathit{out}_{\mathit{two}}=1$, and cells $2$ to $12$ when $\mathit{out}_{\mathit{all}}=1$; the bytecode fixes both flags to $(\mathit{out}_{\mathit{two}},\mathit{out}_{\mathit{all}})\in\{(0,0),(1,0),(1,1)\}$ (the pair $(0,1)$ is forbidden, \S\ref{sec:vm}), and $\mathit{out}_{\mathit{two}}$ to $1$ under a window. Write $c\ge1$ with flag $f$ pushes the counter $r_{13+c}\,(1+f\,(\gen+1))$: $\gen\cdot r_{13+c}$ when $f=1$, and $r_{13+c}$ when $f=0$, so the pair cancels and memory is untouched.
   \end{itemize}
 \end{itemize}

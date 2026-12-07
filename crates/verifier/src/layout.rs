@@ -3,7 +3,7 @@
 use crate::bytecode::Bytecode;
 use crate::field::E;
 use crate::hash::{STATE_LANES, keccak_f};
-use crate::keccak::{LANE_BITS, OUTPUT_WORDS, PIECES, output_words};
+use crate::keccak::{LANE_BITS, OUTPUT_WORDS, PIECES, VALUE_PIECES, VALUES, output_words};
 use crate::multilinear::{Placement, log2_ceil, log2_strict, stack_offsets};
 use crate::whir::INITIAL_FOLDING_FACTOR;
 use crate::{VerifierError, require};
@@ -354,13 +354,29 @@ fn layout_limb(even: Option<usize>, odd: Option<usize>, flag: usize, missing: Op
     )
 }
 
-/// The pieces in limb `limb < 4` of a `KECCAK` window at byte offset `2 k`, as `(piece, m)`: piece `piece` at bit
-/// `16 m` of the limb. The window holds the output's first `2 PIECES` bytes from byte `2 k` of the four limbs on.
-pub fn window_pieces(limb: usize, k: usize) -> impl Iterator<Item = (usize, usize)> {
+/// The pieces in limb `limb < 4` of a `KECCAK` window at byte offset `2 k` of value `v`, as `(piece, m)`: piece `piece`
+/// at bit `16 m` of the limb. The window holds the value's 18 bytes from byte `2 k` of the four limbs on.
+pub fn window_pieces(v: usize, limb: usize, k: usize) -> impl Iterator<Item = (usize, usize)> {
     (0..4).filter_map(move |m| {
         let piece = (4 * limb + m).checked_sub(k)?;
-        (piece < PIECES).then_some((piece, m))
+        (piece < VALUE_PIECES).then_some((VALUE_PIECES * v + piece, m))
     })
+}
+
+/// The even layout's cell pairs that hold the values (`verifier::keccak::VALUE_OFFSETS`), read in place mode and
+/// written under a window: cell 8 is in none.
+pub const VALUE_CELLS: [usize; VALUES] = [0, 2, 4, 6, 9, 11];
+
+/// The value a cell of a pair holds and the pair's limb its low limb is, if it is in one.
+pub const fn value_of_cell(cell: usize) -> Option<(usize, usize)> {
+    let mut v = 0;
+    while v < VALUES {
+        if cell == VALUE_CELLS[v] || cell == VALUE_CELLS[v] + 1 {
+            return Some((v, 2 * (cell - VALUE_CELLS[v])));
+        }
+        v += 1;
+    }
+    None
 }
 
 fn flushes_keccak() -> Flushes {
@@ -378,8 +394,9 @@ fn flushes_keccak() -> Flushes {
     // holding its lanes in the layout its flag names: a read cell's free lane is the column `free`, a written one's zero.
     // Under `read_out` (the even layout) a read limb holds the output lane, `a_in + read_out (a_in + a_out)`.
     // Output cell 0 is always written, cell 1 when `out_two` is 1, and cells 2..13 when `out_all` is 1. Under window
-    // flag `k` (the even layout) output limb `t` of cells 0 and 1 is the window's: the layout's lane `a` plus
-    // `win_k (a + window limb)`.
+    // flag `k` (the even layout) output limb `t` of value `v`'s cell pair is value `v`'s window: the layout's lane `a`
+    // plus `win_k (a + window limb)`, or `win_k window limb` where the layout puts no lane, and `pad win_k` times the
+    // padding byte where it falls.
     let address = |cell: usize| match cell {
         0..4 => prod(fp, o_m[cell], 0),
         4..8 => prod(fp, o_tail, cell as u64 - 4),
@@ -388,11 +405,15 @@ fn flushes_keccak() -> Flushes {
     };
     let (even, odd) = (keccak_cell_lanes(false), keccak_cell_lanes(true));
     let limbs = |cell: usize| [(even[cell].0, odd[cell].0), (even[cell].1, odd[cell].1)];
-    let window = |t: usize, lane: usize| {
+    let pad = in_odd + KECCAK_FLAG_PAD;
+    let window = |v: usize, t: usize, lane: Option<usize>| {
         Form::sum((0..WINDOWS).flat_map(|k| {
             let win = in_odd + KECCAK_FLAG_WINDOW + k;
-            let pieces = window_pieces(t, k).map(move |(piece, m)| prod(win, KECCAK_PIECES + piece, 16 * m as u64));
-            pieces.chain([prod(win, KECCAK_OUT + lane, 0)])
+            let pieces = window_pieces(v, t, k).map(move |(piece, m)| prod(win, KECCAK_PIECES + piece, 16 * m as u64));
+            let padding = pad_bit(t, k).map(|bit| prod(pad, win, bit as u64));
+            pieces
+                .chain(lane.map(|lane| prod(win, KECCAK_OUT + lane, 0)))
+                .chain(padding)
         }))
     };
     for cell in 0..KECCAK_CELLS {
@@ -409,9 +430,9 @@ fn flushes_keccak() -> Flushes {
         let values = std::array::from_fn(|limb| {
             let (e, o) = limbs(cell)[limb];
             let layout = layout_limb(e.map(|l| KECCAK_OUT + l), o.map(|l| KECCAK_OUT + l), out_odd, None);
-            match (cell, e) {
-                (0 | 1, Some(lane)) => layout + window(2 * cell + limb, lane),
-                _ => layout,
+            match value_of_cell(cell) {
+                Some((v, t)) => layout + window(v, t + limb, e),
+                None => layout,
             }
         });
         let (address, count) = (prod(fp, o_out, cell as u64), KECCAK_CNT + KECCAK_CELLS + cell);
@@ -454,12 +475,12 @@ const JUMP_COLUMNS: &[&str] = &["pc", "fp", "o_c", "o_d", "o_f", "v_cond", "v_pc
 #[rustfmt::skip]
 const KECCAK_HEAD: &[&str] = &[
     "pc", "fp", "o_m0", "o_m1", "o_m2", "o_m3", "o_tail", "o_b8", "o_cap", "o_out", "odd_in", "odd_out", "out_two",
-    "out_all", "read_out", "win_0", "win_2", "win_4", "win_6", "win_8", "win_10", "win_12", "win_14", "free",
+    "out_all", "read_out", "win_0", "win_2", "win_4", "win_6", "win_8", "win_10", "win_12", "win_14", "pad", "free",
 ];
 const KECCAK_CELLS: usize = 13; // a sponge state, read then written
 /// `KECCAK`'s flags, bit `k` of its flag operand `sum_k flag_k g^k`: the layouts read and written, whether output cell
-/// 1 and cells 2..13 are written, place mode (the cells read hold the output), and the window at byte offset `2 k`,
-/// bit `KECCAK_FLAG_WINDOW + k`, for each `k < WINDOWS`.
+/// 1 and cells 2..13 are written, place mode (the cells read hold the output), the window at byte offset `2 k`, bit
+/// `KECCAK_FLAG_WINDOW + k`, for each `k < WINDOWS`, and whether windows hold the padding byte.
 pub const KECCAK_FLAG_IN_ODD: usize = 0;
 pub const KECCAK_FLAG_OUT_ODD: usize = 1;
 pub const KECCAK_FLAG_OUT_TWO: usize = 2;
@@ -467,7 +488,21 @@ pub const KECCAK_FLAG_OUT_ALL: usize = 3;
 pub const KECCAK_FLAG_READ_OUT: usize = 4;
 pub const KECCAK_FLAG_WINDOW: usize = 5;
 pub const WINDOWS: usize = 8;
-pub const KECCAK_FLAGS: usize = KECCAK_FLAG_WINDOW + WINDOWS;
+/// Bit `KECCAK_FLAG_PAD`: each window holds the padding's first byte after its value.
+pub const KECCAK_FLAG_PAD: usize = KECCAK_FLAG_WINDOW + WINDOWS;
+pub const KECCAK_FLAGS: usize = KECCAK_FLAG_PAD + 1;
+/// The windows a padding byte fits after, `s <= 12`, as `k = s / 2`.
+pub const PAD_WINDOWS: usize = 7;
+
+/// The padding byte of a window at byte offset `2 k` in limb `limb < 4` of its pair, as the bit it is at, if there.
+pub const fn pad_bit(limb: usize, k: usize) -> Option<usize> {
+    let byte = 2 * k + 2 * VALUE_PIECES;
+    if k < PAD_WINDOWS && byte / 8 == limb {
+        Some(8 * (byte % 8))
+    } else {
+        None
+    }
+}
 pub const KECCAK_IN: usize = KECCAK_HEAD.len();
 pub const KECCAK_OUT: usize = KECCAK_IN + STATE_LANES;
 pub const KECCAK_PIECES: usize = KECCAK_OUT + STATE_LANES;

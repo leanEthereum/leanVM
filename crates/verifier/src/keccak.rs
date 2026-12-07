@@ -1,8 +1,8 @@
 //! Keccak, by GKR over its rounds: a claim on the permutation's output, one layer per round down to an opening of
 //! the committed inputs.
 //!
-//! The claim on the output weighs its words ([`output_words`]): the 25 lanes, then the pieces of its first
-//! `16 PIECES` bits that `KECCAK`'s window mode writes.
+//! The claim on the output weighs its words ([`output_words`]): the 25 lanes, then the pieces of its [`VALUES`] 18-byte
+//! values that `KECCAK`'s window mode writes.
 //!
 //! A claim is a weighted sum of the bits of one state: the weight of bit `j` of instance `i` of pack `y` is
 //! `eq(point, y) * weights[j] * mu[i]`. A pack is sixteen consecutive steps.
@@ -26,19 +26,38 @@ pub const BITS: usize = 64 * STATE_LANES;
 pub const LOCAL_BITS: usize = 11;
 /// The variables of a lane's index, and of a slot of q_keccak: lane `l` of a step's input is slot `l`.
 pub const LANE_BITS: usize = 5;
-/// The output's first `16 PIECES` bits, sixteen to a piece: the 18 bytes `KECCAK`'s window mode writes.
-pub const PIECES: usize = 9;
+/// The 18-byte values `KECCAK`'s window mode writes: value `v` is the output's bytes from `VALUE_OFFSETS[v]` on, the
+/// even layout's cell pairs `(0, 1)`, `(2, 3)`, `(4, 5)`, `(6, 7)`, `(9, 10)` and `(11, 12)`.
+pub const VALUES: usize = 6;
+pub const VALUE_OFFSETS: [usize; VALUES] = [0, 32, 64, 96, 136, 168];
+/// A value's pieces, sixteen bits each.
+pub const VALUE_PIECES: usize = 9;
+/// The values' pieces: piece `9 v + q` is bits `8 VALUE_OFFSETS[v] + 16 q` on of the output, sixteen of them.
+pub const PIECES: usize = VALUE_PIECES * VALUES;
 /// The words a claim on the output weighs: its lanes, then its pieces.
 pub const OUTPUT_WORDS: usize = STATE_LANES + PIECES;
 /// The variables of an output word's index.
-pub const OUTPUT_WORD_BITS: usize = 6;
-const _: () = assert!(OUTPUT_WORDS <= 1 << OUTPUT_WORD_BITS && PIECES * 16 <= 3 * 64);
+pub const OUTPUT_WORD_BITS: usize = 7;
+const _: () = assert!(OUTPUT_WORDS <= 1 << OUTPUT_WORD_BITS && VALUE_OFFSETS[VALUES - 1] + 2 * VALUE_PIECES <= 200);
 
-/// A step's output words, as field words: lane `l`, then piece `i`, bits `16 i..16 i + 16` of the output.
+/// The output bit piece `p` starts at.
+pub const fn piece_bit(p: usize) -> usize {
+    8 * VALUE_OFFSETS[p / VALUE_PIECES] + 16 * (p % VALUE_PIECES)
+}
+
+/// The piece output bit `j` lies in, if any.
+pub fn piece_of_bit(j: usize) -> Option<usize> {
+    (0..VALUES).find_map(|v| {
+        let rel = j.checked_sub(8 * VALUE_OFFSETS[v])?;
+        (rel < 16 * VALUE_PIECES).then_some(VALUE_PIECES * v + rel / 16)
+    })
+}
+
+/// A step's output words, as field words: lane `l`, then piece `p`, the sixteen bits from [`piece_bit`]`(p)` on.
 pub fn output_words(output: &[u64; STATE_LANES]) -> [u64; OUTPUT_WORDS] {
     std::array::from_fn(|w| match w.checked_sub(STATE_LANES) {
         None => output[w],
-        Some(i) => output[i / 4] >> (16 * (i % 4)) & 0xFFFF,
+        Some(p) => output[piece_bit(p) / 64] >> (piece_bit(p) % 64) & 0xFFFF,
     })
 }
 
@@ -204,16 +223,10 @@ pub(crate) fn verify_keccak(
         VerifierError::AnnouncedTableSizes,
     )?;
     // The first claim combines the output words, multilinear in the word: bit z of a word weighs x^z. Bit `j` lies in
-    // lane `j / 64` and, below `16 PIECES`, in piece `j / 16`.
+    // lane `j / 64` and, within a value, in piece `piece_of_bit(j)`.
     transcript.grind_check(grinding_bits(OUTPUT_WORD_BITS as u128))?;
     let words = eq_kernel(&transcript.samples(OUTPUT_WORD_BITS));
-    let piece = |j: usize| {
-        if j < 16 * PIECES {
-            words[STATE_LANES + j / 16] * K(1 << (j % 16))
-        } else {
-            E::ZERO
-        }
-    };
+    let piece = |j: usize| piece_of_bit(j).map_or(E::ZERO, |p| words[STATE_LANES + p] * K(1 << (j % 16)));
     let mut claim = Claim {
         value: dot(&words[..OUTPUT_WORDS], output),
         mu: eq_kernel(&instance[..PACK_BITS]),

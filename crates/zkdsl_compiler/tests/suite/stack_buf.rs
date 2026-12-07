@@ -333,9 +333,9 @@ fn keccak_odd_window_is_rejected() {
 }
 
 #[test]
-#[should_panic(expected = "a keccak window= is written to a 2-cell run")]
-fn keccak_window_of_a_state_is_rejected() {
-    let src = "def main():\n    out = StackBuf(13)\n    keccak_cells([1, 2], out, window=2)\n    return\n";
+#[should_panic(expected = "a keccak window= is written to a 2-cell run (one value) or a 13-cell run (six)")]
+fn keccak_window_of_one_cell_is_rejected() {
+    let src = "def main():\n    out = StackBuf(1)\n    keccak_cells([1, 2], out, window=2)\n    return\n";
     let _ = compile(&parse(src).expect("parse"));
 }
 

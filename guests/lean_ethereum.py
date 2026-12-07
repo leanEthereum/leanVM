@@ -215,11 +215,13 @@ KECCAK_SHIFT_USED = KECCAK_SHIFT_USED_PLACEHOLDER
 KECCAK_LANES = 25
 KECCAK_Z_BITS = 6      # a bit position is z + 64 * lane
 KECCAK_LANE_BITS = 5
-# The output's words: its lanes, then the pieces of its first 144 bits, piece i being
-# bits 16 i..16 i + 16 (verifier::keccak::output_words).
-KECCAK_PIECES = 9
+# The output's words: its lanes, then the pieces of its six 18-byte values, piece 9 v + q
+# being bits 16 q..16 q + 16 of value v, which starts at lane 4 v + v // 4
+# (verifier::keccak::output_words).
+KECCAK_VALUE_PIECES = 9
+KECCAK_PIECES = 6 * KECCAK_VALUE_PIECES
 KECCAK_WORDS = KECCAK_LANES + KECCAK_PIECES
-KECCAK_WORD_BITS = 6
+KECCAK_WORD_BITS = 7
 KECCAK_LOCAL_BITS = KECCAK_Z_BITS + KECCAK_LANE_BITS
 LANE_OFF = 2 ** KECCAK_LANE_BITS - 2  # where a frame eqtree's last level starts
 KECCAK_IOTA_BITS = 7   # iota flips slices 2^i - 1 of lane 0 only
@@ -3403,8 +3405,9 @@ def keccak_layer(fs0, fs1, fs2, fs3, fs4, cursor, y_g, step_g, rem_g, claim, out
     weight_at_local = StackBuf(1)
     if first == 1:
         # The first claim weighs the output words: bit z of lane l by its weight times
-        # x^z, and bit 16 m + z' of lane l again by piece 4 l + m's, below 9, times x^z'. The
-        # low four slice coordinates' factor is common, the top two are a lane's or pick m.
+        # x^z, and bit 16 m + z' of a lane a value covers again by its piece's, times x^z'.
+        # The low four slice coordinates' factor is common, the top two are a lane's or
+        # pick m.
         lanes_eq = 0
         for lane in unroll(0, KECCAK_LANES):
             lanes_eq += f_lanes[LANE_OFF + lane] * prev_lanes[GEN ** lane]
@@ -3422,7 +3425,8 @@ def keccak_layer(fs0, fs1, fs2, fs3, fs4, cursor, y_g, step_g, rem_g, claim, out
         top[3] = z4 * z5
         pieces_eq = 0
         for i in unroll(0, KECCAK_PIECES):
-            pieces_eq += f_lanes[LANE_OFF + i // 4] * top[i % 4] * prev_lanes[GEN ** (KECCAK_LANES + i)]
+            lane = 4 * (i // KECCAK_VALUE_PIECES) + i // (4 * KECCAK_VALUE_PIECES) + i % KECCAK_VALUE_PIECES // 4
+            pieces_eq += f_lanes[LANE_OFF + lane] * top[i % KECCAK_VALUE_PIECES % 4] * prev_lanes[GEN ** (KECCAK_LANES + i)]
         lanes_eq *= (1 + z4 * (1 + GEN ** 16)) * (1 + z5 * (1 + GEN ** 32))
         weight_at_local[0] = low * (lanes_eq + pieces_eq)
     else:

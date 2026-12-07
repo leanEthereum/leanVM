@@ -23,8 +23,8 @@ use std::mem::MaybeUninit;
 use std::sync::atomic::{AtomicUsize, Ordering::Relaxed};
 use verifier::keccak::output_words;
 use verifier::layout::{
-    KECCAK_FLAG_IN_ODD, KECCAK_FLAG_OUT_ALL, KECCAK_FLAG_OUT_ODD, KECCAK_FLAG_OUT_TWO, KECCAK_FLAG_READ_OUT,
-    KECCAK_FLAG_WINDOW, KECCAK_FLAGS, WINDOWS, window_pieces,
+    KECCAK_FLAG_IN_ODD, KECCAK_FLAG_OUT_ALL, KECCAK_FLAG_OUT_ODD, KECCAK_FLAG_OUT_TWO, KECCAK_FLAG_PAD,
+    KECCAK_FLAG_READ_OUT, KECCAK_FLAG_WINDOW, KECCAK_FLAGS, WINDOWS, pad_bit, value_of_cell, window_pieces,
 };
 
 // ---- the identities ----------------------------------------------------------
@@ -449,6 +449,7 @@ impl KeccakOp {
             KECCAK_FLAG_OUT_TWO => two,
             KECCAK_FLAG_OUT_ALL => all,
             KECCAK_FLAG_READ_OUT => self.read_out,
+            KECCAK_FLAG_PAD => self.out_cells.pad(),
             _ => window == Some(2 * (k - KECCAK_FLAG_WINDOW)),
         })
     }
@@ -891,7 +892,8 @@ pub(crate) mod keccakt {
     pub const OUT_ALL: usize = OUT_TWO + 1; // … and cells 2..13
     pub const READ_OUT: usize = OUT_ALL + 1; // place mode
     pub const WIN0: usize = READ_OUT + 1; // the window at byte offset `2 k`, at `WIN0 + k`
-    pub const FREE: usize = WIN0 + WINDOWS; // the read limb that holds no lane
+    pub const PAD: usize = WIN0 + WINDOWS; // windows hold the padding byte
+    pub const FREE: usize = PAD + 1; // the read limb that holds no lane
     pub const V_IN: usize = FREE + 1; // the 25 input lanes, in lane order …
     pub const V_OUT: usize = V_IN + STATE_LANES; // … the 25 output lanes …
     pub const PIECES: usize = V_OUT + STATE_LANES; // … and the output's pieces
@@ -929,14 +931,18 @@ fn plus(coord: Coord, more: Vec<Coord>) -> Coord {
     Coord::Sum(terms)
 }
 
-/// What the window flags add to output limb `t` of cells 0 and 1, lane `lane` in the even layout: flag `k` times the
-/// lane plus the window's limb, its pieces at their bits (`verifier::layout::window_pieces`).
-fn window_terms(t: usize, lane: usize) -> Vec<Coord> {
+/// What the window flags add to output limb `t` of value `v`'s cell pair, lane `lane` in the even layout if any: flag
+/// `k` times the lane plus the window's limb, its pieces at their bits (`verifier::layout::window_pieces`), and the
+/// padding flag times both times the padding byte where it falls (`verifier::layout::pad_bit`).
+fn window_terms(v: usize, t: usize, lane: Option<usize>) -> Vec<Coord> {
     use keccakt::*;
     (0..WINDOWS)
         .flat_map(|k| {
-            let pieces = window_pieces(t, k).map(move |(piece, m)| Prod(WIN0 + k, PIECES + piece, 16 * m as u32));
-            pieces.chain([Prod(WIN0 + k, V_OUT + lane, 0)])
+            let pieces = window_pieces(v, t, k).map(move |(piece, m)| Prod(WIN0 + k, PIECES + piece, 16 * m as u32));
+            let padding = pad_bit(t, k).map(|bit| Prod(PAD, WIN0 + k, bit as u32));
+            pieces
+                .chain(lane.map(|lane| Prod(WIN0 + k, V_OUT + lane, 0)))
+                .chain(padding)
         })
         .collect()
 }
@@ -995,8 +1001,8 @@ impl Table for KeccakTable {
         f.bytecode(PC, RBC, OP_KECCAK, &operands);
         // Thirteen cells read, then up to thirteen written: output cell 0 always, cell 1 as `OUT_TWO` says, the
         // rest as `OUT_ALL` says. A consecutive cell is a free ×g on the product's g-power. In place mode a read
-        // limb holds the output lane (`READ_OUT·(a_in + a_out)` more), and under a window flag output cells 0 and 1
-        // hold the window ([`window_terms`] more).
+        // limb holds the output lane (`READ_OUT·(a_in + a_out)` more), and under a window flag each value's output cell
+        // pair holds its window ([`window_terms`] more).
         let (even, odd) = (keccak_cell_lanes(false), keccak_cell_lanes(true));
         let lanes = |cell: usize, limb: usize| match limb {
             0 => (even[cell].0, odd[cell].0),
@@ -1012,9 +1018,9 @@ impl Table for KeccakTable {
                 Some(s) => {
                     let (e, o) = lanes(s, limb);
                     let layout = layout_limb(e, o, V_OUT, OUT_ODD, None);
-                    match (s, e) {
-                        (0 | 1, Some(lane)) => plus(layout, window_terms(2 * s + limb, lane)),
-                        _ => layout,
+                    match value_of_cell(s) {
+                        Some((v, t)) => plus(layout, window_terms(v, t + limb, e)),
+                        None => layout,
                     }
                 }
             };

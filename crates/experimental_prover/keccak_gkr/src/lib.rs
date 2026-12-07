@@ -64,7 +64,7 @@
 //! Every step loses at most a polynomial's degree over the field size: 46 for step 2, three per
 //! round of steps 3 and 4, two for step 5. The word challenges add one per variable, the opening
 //! two per round. With `n` instances, six word variables and five slot variables, that is at most
-//! `6 + 24 (69 + 3 log n) + 2 (4 + 5)`, so `(72 log n + 1680) / 2^128`, next to the commitment
+//! `7 + 24 (69 + 3 log n) + 2 (4 + 5)`, so `(72 log n + 1681) / 2^128`, next to the commitment
 //! scheme's own error (`doc/leanvm` Annex C, `keccak:soundness`).
 //!
 //! # Prover

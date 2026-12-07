@@ -5,8 +5,8 @@ use std::ops::Deref;
 use std::sync::OnceLock;
 use verifier::K;
 use verifier::layout::{
-    BUS_BITS, KECCAK_FLAG_IN_ODD, KECCAK_FLAG_OUT_ALL, KECCAK_FLAG_OUT_ODD, KECCAK_FLAG_OUT_TWO, KECCAK_FLAG_READ_OUT,
-    KECCAK_FLAG_WINDOW, OP_DEREF, OP_JUMP, OP_KECCAK, OP_MUL, OP_SET, OP_XOR, WINDOWS,
+    BUS_BITS, KECCAK_FLAG_IN_ODD, KECCAK_FLAG_OUT_ALL, KECCAK_FLAG_OUT_ODD, KECCAK_FLAG_OUT_TWO, KECCAK_FLAG_PAD,
+    KECCAK_FLAG_READ_OUT, KECCAK_FLAG_WINDOW, OP_DEREF, OP_JUMP, OP_KECCAK, OP_MUL, OP_SET, OP_XOR, WINDOWS,
 };
 
 /// Operand slots of a bytecode tuple, after the opcode.
@@ -103,11 +103,16 @@ fn encode(op: &Op) -> [u64; 1 + BYTECODE_OPERANDS] {
                 (KECCAK_FLAG_OUT_TWO, out_two),
                 (KECCAK_FLAG_OUT_ALL, out_all),
                 (KECCAK_FLAG_READ_OUT, read_out),
+                (KECCAK_FLAG_PAD, out_cells.pad()),
             ];
             let window = out_cells.window().map_or(0, |s| {
                 assert!(
                     s.is_multiple_of(2) && s < 2 * WINDOWS,
                     "a window starts at an even byte below 16, not {s}"
+                );
+                assert!(
+                    !out_cells.pad() || s <= 12,
+                    "a padded window starts at byte 12 at most, not {s}"
                 );
                 1 << (KECCAK_FLAG_WINDOW + s / 2)
             });
