@@ -67,6 +67,7 @@ globs = [
   "NativeRustcArm.Rodata.+",
   "NativeRustcArm.Spec.+",
   "NativeRustcArm.Sym.Test.Keccak",
+  "NativeRustcArm.XmssVerify.+",
 ]
 
 [[lean_lib]]
@@ -83,6 +84,7 @@ globs = [
   "NativeRustcX64.Rodata.+",
   "NativeRustcX64.Spec.+",
   "NativeRustcX64.Sym.Test.Keccak",
+  "NativeRustcX64.XmssVerify.+",
 ]
 
 [[lean_lib]]
