@@ -175,7 +175,7 @@ fn keccak_output_claim(table_claims: &[constraints::Claims]) -> keccak_gkr::Outp
     let claims = &table_claims[verifier::layout::OP_KECCAK];
     keccak_gkr::OutputClaim {
         instance: claims.chi.clone(),
-        lanes: std::array::from_fn(|l| claims.evals[tables::keccakt::V_OUT + l]),
+        words: std::array::from_fn(|w| claims.evals[tables::keccakt::V_OUT + w]),
     }
 }
 
@@ -465,6 +465,7 @@ mod tests {
             in_odd: false,
             out_odd: true,
             out_cells: OutCells::All,
+            read_out: false,
         });
         prog.push(Op::Keccak {
             m: [13, 14, 15, 16],
@@ -475,6 +476,7 @@ mod tests {
             in_odd: true,
             out_odd: false,
             out_cells: OutCells::All,
+            read_out: false,
         });
         for k in 0..2u32 {
             prog.push(set(39 + k, F128::ONE));
@@ -501,6 +503,7 @@ mod tests {
                 in_odd: false,
                 out_odd: false,
                 out_cells,
+                read_out: false,
             });
         }
         prog.push(Op::Xor { a: 13, b: 27, c: 40 });
@@ -527,6 +530,58 @@ mod tests {
         );
         let (proof, _) = prove(&program, &[], pi, crate::pcs::TEST_LOG_INV_RATE).unwrap();
         verify(&program, &pi, &proof).expect("partial outputs verify");
+    }
+
+    /// A window holds the output's first 18 bytes from its offset on and zeros around them. In place mode those are
+    /// the first 18 bytes of the cells read, whose preimage is the step's input. Both prove.
+    #[test]
+    fn keccak_windows_and_place_mode() {
+        let a = F128::new(0x0123_4567_89ab_cdef, 0xfedc_ba98_7654_3210);
+        let b = F128::new(0xdead_beef_cafe_babe, 0x0bad_f00d_0bad_f00d);
+        let mut prog = vec![set(2, a), set(3, b)];
+        for c in 4..13u32 {
+            prog.push(set(c, F128::ZERO));
+        }
+        for (out, s, read_out) in [(13, 6, false), (15, 4, true)] {
+            prog.push(Op::Keccak {
+                m: [2, 3, 4, 5],
+                tail: 6,
+                b8: 10,
+                cap: 9,
+                out,
+                in_odd: false,
+                out_odd: false,
+                out_cells: OutCells::Window(s),
+                read_out,
+            });
+        }
+        prog.extend([set(17, F128::ONE), set(18, F128::ONE)]);
+        prog.push(Op::Xor { a: 0, b: 0, c: 0 }); // sentinel
+        let program = from_bytecode(prog, 64);
+        let pi = [w(7), w(11)];
+        let exec = execute(&program, &[], pi).unwrap();
+        let bytes = |at: usize| -> Vec<u8> {
+            [exec.mem.word(at), exec.mem.word(at + 1)]
+                .iter()
+                .flat_map(|c| [c.c0, c.c1])
+                .flat_map(u64::to_le_bytes)
+                .collect()
+        };
+        let mut state = [0; primitives::hash::STATE_LANES];
+        state[..4].copy_from_slice(&[a.c0, a.c1, b.c0, b.c1]);
+        let mut permuted = state;
+        primitives::hash::keccak_f(&mut permuted);
+        let lane_bytes: Vec<u8> = permuted[..3].iter().flat_map(|l| l.to_le_bytes()).collect();
+        let window = |s: usize, value: &[u8]| -> Vec<u8> {
+            let mut w = vec![0; 32];
+            w[s..s + 18].copy_from_slice(&value[..18]);
+            w
+        };
+        assert_eq!(bytes(13), window(6, &lane_bytes));
+        let read: Vec<u8> = [a.c0, a.c1, b.c0].iter().flat_map(|l| l.to_le_bytes()).collect();
+        assert_eq!(bytes(15), window(4, &read));
+        let (proof, _) = prove(&program, &[], pi, crate::pcs::TEST_LOG_INV_RATE).unwrap();
+        verify(&program, &pi, &proof).expect("windows and place mode verify");
     }
 
     /// The opcode's execution semantics: the output cells hold the permutation of the lanes the

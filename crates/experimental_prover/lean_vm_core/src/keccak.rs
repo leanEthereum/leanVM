@@ -71,6 +71,22 @@ pub(crate) fn cells_of_state(s: &[u64; STATE_LANES], odd: bool) -> [F128; STATE_
     })
 }
 
+/// The cells a `KECCAK` writes of its output `lanes`: the layout's, or a window's two (`isa::window_limbs`), zero
+/// past them.
+pub(crate) fn written_cells(
+    lanes: &[u64; STATE_LANES],
+    out_odd: bool,
+    out_cells: isa::OutCells,
+) -> [F128; STATE_CELLS] {
+    let Some(s) = out_cells.window() else {
+        return cells_of_state(lanes, out_odd);
+    };
+    let [a, b, c, d] = isa::window_limbs(s, lanes);
+    let mut cells = [F128::ZERO; STATE_CELLS];
+    [cells[0], cells[1]] = [F128::new(a, b), F128::new(c, d)];
+    cells
+}
+
 /// What a `KECCAK` instruction writes, given the cells it reads.
 #[cfg(test)]
 pub(crate) fn permute_cells(cells: &[F128; STATE_CELLS], in_odd: bool, out_odd: bool) -> [F128; STATE_CELLS] {

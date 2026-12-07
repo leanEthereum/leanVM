@@ -6,8 +6,9 @@
 //! ```
 
 use primitives::field::{F128, powers};
+use primitives::hash::STATE_LANES;
 use primitives::multilinear::eq_table;
-use verifier::keccak::{BITS, EMBED_BITS, PACK, RMFE_EMBED, along, linear_transpose};
+use verifier::keccak::{BITS, EMBED_BITS, PACK, PIECES, RMFE_EMBED, along, linear_transpose};
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Claim {
@@ -20,13 +21,22 @@ pub struct Claim {
 }
 
 /// The first claim's weights: on the outputs at the caller's `instance` point, a random combination
-/// of the lanes as words, bit `z` of a word weighing `x^z`.
-pub fn first_claim(instance: &[F128], r_lane: &[F128]) -> Claim {
-    let lanes = eq_table(r_lane);
+/// of the output words, bit `z` of a word weighing `x^z`: bit `j` lies in lane `j / 64` and, below `16 PIECES`, in
+/// piece `j / 16`.
+pub fn first_claim(instance: &[F128], r_word: &[F128]) -> Claim {
+    let words = eq_table(r_word);
+    let weight = |j: usize| {
+        let lane = words[j / 64] * F128::new(1 << (j % 64), 0);
+        if j < 16 * PIECES {
+            lane + words[STATE_LANES + j / 16] * F128::new(1 << (j % 16), 0)
+        } else {
+            lane
+        }
+    };
     Claim {
         mu: eq_table(&instance[..4]).try_into().expect("four low variables"),
         point: instance[4..].to_vec(),
-        weights: (0..BITS).map(|j| lanes[j / 64] * F128::new(1 << (j % 64), 0)).collect(),
+        weights: (0..BITS).map(weight).collect(),
     }
 }
 

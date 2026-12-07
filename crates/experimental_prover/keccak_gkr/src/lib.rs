@@ -6,7 +6,7 @@
 //!
 //! The prover commits the input of every instance of the batch, as lanes. The output is not
 //! committed: the caller holds a claim on it ([`OutputClaim`]), in the VM the memory bus's claim
-//! on the `KECCAK` table's output lanes. The proof is that every instance's output is the
+//! on the `KECCAK` table's output words (`verifier::keccak::output_words`). The proof is that every instance's output is the
 //! permutation of its committed input, as the caller's claim says.
 //!
 //! # Claims
@@ -17,9 +17,9 @@
 //! weight per instance of the pack.
 //!
 //! The first claim is on the output at the caller's instance point: a random combination of its
-//! lanes as words, bit `z` of a lane weighing `x^z`. Those weights are a basis of the word field
-//! over the bits, so the combination vanishes on no nonzero difference of two bit tables. The
-//! caller's lane values give its value. One layer per round turns the claim into one on the
+//! words, its lanes and the pieces of its first bits, bit `z` of a word weighing `x^z`. A lane's
+//! weights are a basis of the word field over the bits, so the combination vanishes on no nonzero
+//! difference of two bit tables. The caller's word values give its value. One layer per round turns the claim into one on the
 //! committed inputs, which ends as an opening of the commitment (`open`): the inputs as their 64
 //! bit slices at one point. The caller's instance point is a challenge drawn after the
 //! commitment, and the claim's lane challenges after the caller's lane values are bound, so a
@@ -62,9 +62,9 @@
 //! # Soundness
 //!
 //! Every step loses at most a polynomial's degree over the field size: 46 for step 2, three per
-//! round of steps 3 and 4, two for step 5. The lane challenges add one per variable, the opening
-//! two per round. With `n` instances, five lane variables and five slot variables, that is at most
-//! `5 + 24 (69 + 3 log n) + 2 (4 + 5)`, so `(72 log n + 1679) / 2^128`, next to the commitment
+//! round of steps 3 and 4, two for step 5. The word challenges add one per variable, the opening
+//! two per round. With `n` instances, six word variables and five slot variables, that is at most
+//! `6 + 24 (69 + 3 log n) + 2 (4 + 5)`, so `(72 log n + 1680) / 2^128`, next to the commitment
 //! scheme's own error (`doc/leanvm` Annex C, `keccak:soundness`).
 //!
 //! # Prover
@@ -98,7 +98,7 @@ use primitives::hash::{ROUNDS, STATE_LANES};
 use primitives::multilinear::eq_table;
 use primitives::transcript::ProverState;
 use protocol::{dot, first_claim};
-use verifier::keccak::LANE_BITS;
+use verifier::keccak::{OUTPUT_WORD_BITS, OUTPUT_WORDS, output_words};
 
 mod basis;
 #[cfg(all(target_arch = "x86_64", target_feature = "avx2", target_feature = "pclmulqdq"))]
@@ -130,14 +130,14 @@ mod tests;
 pub use open::Opening;
 pub use witness::{Shape, Witness, commit_inputs};
 
-/// A claim on the permutation's output, from outside the reduction: `lanes[l]` is lane `l` of
-/// the output state, as words over the instances, evaluated at `instance` (an instance index's
-/// low four variables first). Both must be bound to the transcript before [`Witness::prove`]
-/// runs, the point being a challenge drawn after the commitment.
+/// A claim on the permutation's output, from outside the reduction: `words[w]` is output word
+/// `w` (`verifier::keccak::output_words`) over the instances, evaluated at `instance` (an instance
+/// index's low four variables first). Both must be bound to the transcript before
+/// [`Witness::prove`] runs, the point being a challenge drawn after the commitment.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct OutputClaim {
     pub instance: Vec<F128>,
-    pub lanes: [F128; STATE_LANES],
+    pub words: [F128; OUTPUT_WORDS],
 }
 
 impl OutputClaim {
@@ -147,13 +147,13 @@ impl OutputClaim {
     pub fn of_inputs(shape: Shape, inputs: &[[u64; STATE_LANES]], instance: Vec<F128>) -> Self {
         let permute = |mut state: [u64; STATE_LANES]| {
             primitives::hash::keccak_f(&mut state);
-            state
+            output_words(&state)
         };
         let padding = permute([0; STATE_LANES]);
         let eq = eq_table(&instance);
-        let lanes = parallel::fold_reduce(
+        let words = parallel::fold_reduce(
             shape.n(),
-            || [F128Unreduced::ZERO; STATE_LANES],
+            || [F128Unreduced::ZERO; OUTPUT_WORDS],
             |acc, i| {
                 let output = inputs.get(i).map_or(padding, |&x| permute(x));
                 for (acc, word) in acc.iter_mut().zip(output) {
@@ -169,7 +169,7 @@ impl OutputClaim {
         );
         Self {
             instance,
-            lanes: lanes.map(F128Unreduced::reduce),
+            words: words.map(F128Unreduced::reduce),
         }
     }
 }
@@ -187,12 +187,12 @@ impl Witness {
             1 << shape.stack_log(),
             "the opening is a claim on the whole committed block"
         );
-        // The first claim is multilinear in the lane coordinates.
-        ps.grind(fiat_shamir::grinding_bits(LANE_BITS as u128));
-        let r_lane = ps.sample_vec(LANE_BITS);
+        // The first claim is multilinear in the output word's coordinates.
+        ps.grind(fiat_shamir::grinding_bits(OUTPUT_WORD_BITS as u128));
+        let r_word = ps.sample_vec(OUTPUT_WORD_BITS);
         let instance = &output.instance;
-        let mut claim = first_claim(shape, &instance[..4], instance[4..].to_vec(), &r_lane);
-        claim.value = dot(&eq_table(&r_lane)[..STATE_LANES], &output.lanes);
+        let mut claim = first_claim(shape, &instance[..4], instance[4..].to_vec(), &r_word);
+        claim.value = dot(&eq_table(&r_word)[..OUTPUT_WORDS], &output.words);
 
         let mut scratch = prover::Scratch::new(shape);
         for step in 0..ROUNDS {

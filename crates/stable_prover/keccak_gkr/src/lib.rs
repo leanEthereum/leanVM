@@ -4,8 +4,8 @@
 //! Credit: Hashcaster 2 (<https://github.com/levs57/hashcaster2>)
 //!
 //! The prover commits every instance's input, as lanes. The output is not committed: the caller holds a claim on it
-//! ([`OutputClaim`]), in the VM the memory bus's claim on the `KECCAK` table's output lanes. A random combination of
-//! the output lanes goes through 24 layers, one per round, to a claim on the committed inputs, which ends as an
+//! ([`OutputClaim`]), in the VM the memory bus's claim on the `KECCAK` table's output words. A random combination of
+//! the output words goes through 24 layers, one per round, to a claim on the committed inputs, which ends as an
 //! opening of the commitment: the protocol of Annex C (`keccak:statement`), whose soundness is `keccak:soundness`.
 //!
 //! # Prover
@@ -25,10 +25,10 @@
 //! every pass walks once, at their summed weight.
 
 use primitives::field::{F64, F128};
-use primitives::hash::{ROUNDS, STATE_LANES};
+use primitives::hash::ROUNDS;
 use primitives::transcript::ProverState;
 use protocol::first_claim;
-use verifier::keccak::LANE_BITS;
+use verifier::keccak::{OUTPUT_WORD_BITS, OUTPUT_WORDS};
 
 mod kernels;
 mod layer;
@@ -44,13 +44,14 @@ mod tests;
 
 pub use witness::{Shape, Witness, commit_states};
 
-/// A claim on the permutation's output, from outside the reduction: `lanes[l]` is lane `l` of the output state, as
-/// words over the instances, evaluated at `instance` (an instance index's low four variables first). Both must be
-/// bound to the transcript before [`Witness::prove`] runs, the point being a challenge drawn after the commitment.
+/// A claim on the permutation's output, from outside the reduction: `words[w]` is output word `w`
+/// (`verifier::keccak::output_words`) over the instances, evaluated at `instance` (an instance index's low four
+/// variables first). Both must be bound to the transcript before [`Witness::prove`] runs, the point being a challenge
+/// drawn after the commitment.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct OutputClaim {
     pub instance: Vec<F128>,
-    pub lanes: [F128; STATE_LANES],
+    pub words: [F128; OUTPUT_WORDS],
 }
 
 impl Witness {
@@ -67,10 +68,10 @@ impl Witness {
             1 << shape.stack_log(),
             "the opening is a claim on the whole committed block"
         );
-        // The first claim is multilinear in the lane.
-        ps.grind(fiat_shamir::grinding_bits(LANE_BITS as u128));
-        let r_lane = ps.sample_vec(LANE_BITS);
-        let mut claim = first_claim(&output.instance, &r_lane);
+        // The first claim is multilinear in the output word.
+        ps.grind(fiat_shamir::grinding_bits(OUTPUT_WORD_BITS as u128));
+        let r_word = ps.sample_vec(OUTPUT_WORD_BITS);
+        let mut claim = first_claim(&output.instance, &r_word);
 
         let mut tables = table::Tables::new(shape);
         for step in 0..ROUNDS {

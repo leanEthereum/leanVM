@@ -97,10 +97,14 @@ pub enum Op {
     },
     /// `KECCAK`: the Keccak-f\[1600\] permutation of a 25-lane state held in thirteen cells,
     /// read in the layout `in_odd` names and written to consecutive cells from `out` in the layout
-    /// `out_odd` names (`verifier::layout::keccak_cell_lanes`): the first `out_cells` of the thirteen output
-    /// cells, the others left untouched. The cells read are four
+    /// `out_odd` names (`verifier::layout::keccak_cell_lanes`): what `out_cells` names of the output, the other
+    /// output cells left untouched. The cells read are four
     /// independently addressed cells `m`, four consecutive cells from `tail`, the cell `b8`, and
     /// four consecutive cells from `cap` (the capacity lanes 17..25).
+    ///
+    /// With `read_out` (place mode) the cells read hold the permutation's output instead, in the even layout, and its
+    /// input is the prover's, the preimage of that output: `out_cells` must be a window, which writes the first 18
+    /// bytes of the cells read, shifted.
     ///
     /// A program absorbs a 136-byte block by XORing its nine message cells into the previous
     /// output: block `k` of a message laid out in cells starts at cell `17k / 2`, halfway
@@ -115,17 +119,20 @@ pub enum Op {
         in_odd: bool,
         out_odd: bool,
         out_cells: OutCells,
+        read_out: bool,
     },
 }
 
-/// How many of a `KECCAK`'s thirteen output cells it writes, from `out` on: the first, the first two (a
-/// 256-bit digest), or all thirteen (a state a later block reads). Two bytecode flags carry the choice, so the
+/// What a `KECCAK` writes from `out` on: the first of the thirteen output cells, the first two (a 256-bit digest), all
+/// thirteen (a state a later block reads), or `Window(s)`, two cells holding the output's first 18 bytes from byte `s`
+/// on (`s` even, at most 14) and zeros around them, in the even layout. Bytecode flags carry the choice, so the
 /// program fixes it, never the prover.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum OutCells {
     One,
     Two,
     All,
+    Window(u8),
 }
 
 impl OutCells {
@@ -133,7 +140,7 @@ impl OutCells {
     pub const fn cells(self) -> usize {
         match self {
             Self::One => 1,
-            Self::Two => 2,
+            Self::Two | Self::Window(_) => 2,
             Self::All => STATE_CELLS,
         }
     }
@@ -142,6 +149,31 @@ impl OutCells {
     pub const fn flags(self) -> (bool, bool) {
         (!matches!(self, Self::One), matches!(self, Self::All))
     }
+
+    /// A window's byte offset.
+    pub const fn window(self) -> Option<usize> {
+        match self {
+            Self::Window(s) => Some(s as usize),
+            _ => None,
+        }
+    }
+}
+
+/// The two cells of a window at byte offset `s` (`OutCells::Window`): the first 18 bytes of the state `lanes`, its
+/// pieces (`verifier::keccak::PIECES`), from byte `s` on, zeros elsewhere, as four little-endian limbs.
+///
+/// # Panics
+///
+/// If `s` is past 14.
+pub fn window_limbs(s: usize, lanes: &[u64]) -> [u64; 4] {
+    const VALUE: usize = 2 * verifier::keccak::PIECES;
+    let mut bytes = [0u8; 24];
+    for (chunk, lane) in bytes.as_chunks_mut::<8>().0.iter_mut().zip(lanes) {
+        *chunk = lane.to_le_bytes();
+    }
+    let mut window = [0u8; 32];
+    window[s..s + VALUE].copy_from_slice(&bytes[..VALUE]);
+    std::array::from_fn(|limb| u64::from_le_bytes(window[8 * limb..8 * limb + 8].try_into().unwrap()))
 }
 
 /// The source `DEREF` stores at `mem[loc_o1·o2]`: a local cell, the return

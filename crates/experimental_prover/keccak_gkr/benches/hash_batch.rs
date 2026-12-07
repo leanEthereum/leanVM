@@ -69,7 +69,7 @@ fn main() {
         let instance = ps.sample_vec(shape.n_log());
         let output = tracing::info_span!("Output claim").in_scope(|| OutputClaim::of_inputs(shape, &inputs, instance));
         // The output is not committed: a claim on it is bound in the transcript, as the VM's memory bus does.
-        ps.add_scalars(&output.lanes);
+        ps.add_scalars(&output.words);
         let output_s = t.elapsed().as_secs_f64();
 
         let t = Instant::now();

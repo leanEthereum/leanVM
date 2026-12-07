@@ -222,6 +222,7 @@ def keccak(
     tail=None,
     len: Optional[int] = None,
     cap=None,
+    window: Optional[int] = None,
 ) -> None:
     """The leanVM hash (Keccak-256) of at most 128 bytes, one `KECCAK`
     instruction. The message cells are `a` (2 cells), `b` (2 cells) and `tail`
@@ -232,7 +233,9 @@ def keccak(
     13-cell sponge state, whose first two cells are the digest, just the digest
     when it is a 2-cell run, or its first cell when it is a 1-cell run
     (write-once: if `out` was already written, this asserts it equals the
-    result). The instruction writes only the cells `out` holds.
+    result). The instruction writes only the cells `out` holds. `window=s`, `s`
+    even and at most 14, writes a 2-cell `out` with the digest's first 18 bytes
+    from byte `s` on and zeros around them.
 
     `cap=` makes it the Fiat-Shamir duplex step in overwrite mode, with no
     padding: the eight message cells overwrite lanes 0..16, and lanes 16..25,
@@ -243,7 +246,7 @@ def keccak(
     Message and output operands are StackBufs or slices `buf[lo:hi]` of the right
     size, or lists of words (a literal `0` is known to be zero); heap runs are
     bridged through the stack, one DEREF per cell, a 13-cell `out` included."""
-    _ = a, b, out, tail, len, cap
+    _ = a, b, out, tail, len, cap, window
 
 
 def keccak_cells(
@@ -253,13 +256,22 @@ def keccak_cells(
     state=None,
     len: Optional[int] = None,
     final: Optional[int] = None,
+    window: Optional[int] = None,
 ) -> None:
     """The leanVM hash of the message `cells` holds (a StackBuf, a slice with
     compile-time bounds, a list of words, or a comprehension over `unroll`), its
     first `len` bytes (all of them by default, and past `len` as for `keccak`),
-    136 bytes a `KECCAK` instruction. `out` is as for `keccak`.
+    136 bytes a `KECCAK` instruction. `out` and `window` are as for `keccak`.
 
     `state` continues a hash from a previous 13-cell output whose message so far
     is a whole number of 17-cell block pairs. `final=0` absorbs the cells
     zero-extended to whole blocks, with no padding."""
-    _ = cells, out, state, len, final
+    _ = cells, out, state, len, final, window
+
+
+def keccak_place(cells, out, *, window: int) -> None:
+    """One `KECCAK` in place mode: `cells` (at most 13 words, a run or a list,
+    zero-extended) hold a permutation's output, and `out`, a 2-cell run,
+    receives their first 18 bytes from byte `window` on and zeros around them.
+    The 18 bytes are pinned: whatever the cells hold past them is dropped."""
+    _ = cells, out, window

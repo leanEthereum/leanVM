@@ -923,7 +923,9 @@ mod gfni_tests {
                     shape,
                     &(0..4).map(|_| rng.random()).collect::<Vec<_>>(),
                     (0..shape.pack_vars()).map(|_| rng.random()).collect(),
-                    &(0..5).map(|_| rng.random()).collect::<Vec<_>>(),
+                    &(0..verifier::keccak::OUTPUT_WORD_BITS)
+                        .map(|_| rng.random())
+                        .collect::<Vec<_>>(),
                 );
                 claim.weights = (0..BITS)
                     .map(|j| {

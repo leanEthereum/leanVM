@@ -4,7 +4,10 @@ use crate::{CompiledProgram, Op};
 use std::ops::Deref;
 use std::sync::OnceLock;
 use verifier::K;
-use verifier::layout::{BUS_BITS, OP_DEREF, OP_JUMP, OP_KECCAK, OP_MUL, OP_SET, OP_XOR};
+use verifier::layout::{
+    BUS_BITS, KECCAK_FLAG_IN_ODD, KECCAK_FLAG_OUT_ALL, KECCAK_FLAG_OUT_ODD, KECCAK_FLAG_OUT_TWO, KECCAK_FLAG_READ_OUT,
+    KECCAK_FLAG_WINDOW, OP_DEREF, OP_JUMP, OP_KECCAK, OP_MUL, OP_SET, OP_XOR, WINDOWS,
+};
 
 /// Operand slots of a bytecode tuple, after the opcode.
 const BYTECODE_OPERANDS: usize = 12;
@@ -65,7 +68,8 @@ impl Program {
 }
 
 /// An instruction's bytecode tuple after its pc: the opcode `g^op`, then the operand slots, offsets as g-powers, a
-/// `SET` immediate as its two limbs and the flags as 0 or 1. Unused slots are zero.
+/// `SET` immediate as its two limbs and the flags as 0 or 1, but `KECCAK`'s, which share one slot as `sum_k flag_k g^k`
+/// (`verifier::layout::KECCAK_FLAGS`). Unused slots are zero.
 fn encode(op: &Op) -> [u64; 1 + BYTECODE_OPERANDS] {
     let flag = u64::from;
     let mut tuple = [0; 1 + BYTECODE_OPERANDS];
@@ -90,13 +94,25 @@ fn encode(op: &Op) -> [u64; 1 + BYTECODE_OPERANDS] {
             in_odd,
             out_odd,
             out_cells,
+            read_out,
         } => {
             let (out_two, out_all) = out_cells.flags();
-            put(
-                OP_KECCAK,
-                &[m0, m1, m2, m3, tail, b8, cap, out],
-                &[in_odd, out_odd, out_two, out_all].map(flag),
-            )
+            let bits = [
+                (KECCAK_FLAG_IN_ODD, in_odd),
+                (KECCAK_FLAG_OUT_ODD, out_odd),
+                (KECCAK_FLAG_OUT_TWO, out_two),
+                (KECCAK_FLAG_OUT_ALL, out_all),
+                (KECCAK_FLAG_READ_OUT, read_out),
+            ];
+            let window = out_cells.window().map_or(0, |s| {
+                assert!(
+                    s.is_multiple_of(2) && s < 2 * WINDOWS,
+                    "a window starts at an even byte below 16, not {s}"
+                );
+                1 << (KECCAK_FLAG_WINDOW + s / 2)
+            });
+            let flags = bits.iter().fold(window, |word, &(k, set)| word | flag(set) << k);
+            put(OP_KECCAK, &[m0, m1, m2, m3, tail, b8, cap, out], &[flags])
         }
     }
     tuple

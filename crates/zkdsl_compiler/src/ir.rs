@@ -86,8 +86,9 @@ pub(crate) enum LOp {
         dst: Off,
     },
     /// `KECCAK`: one permutation. The four `m` cells and `b8` are addressed
-    /// independently, `tail` (4 cells), `cap` (4 cells) and the output `c` (its first
-    /// `out_cells` cells) are consecutive runs; the flags name the layouts read and written.
+    /// independently, `tail` (4 cells), `cap` (4 cells) and the output `c` (the
+    /// `out_cells.cells()` cells it writes) are consecutive runs; the flags name the layouts
+    /// read and written, and `read_out` place mode (`isa::Op::Keccak`).
     Keccak {
         m: [Off; 4],
         tail: Off,
@@ -97,6 +98,7 @@ pub(crate) enum LOp {
         in_odd: bool,
         out_odd: bool,
         out_cells: OutCells,
+        read_out: bool,
     },
 }
 

@@ -2,7 +2,10 @@
 
 use crate::field::{E, K};
 use crate::hash::{Digest, keccak_hash};
-use crate::layout::{BUS_BITS, MAX_LOG_BYTECODE, OP_DEREF, OP_KECCAK, TAG};
+use crate::layout::{
+    BUS_BITS, KECCAK_FLAG_IN_ODD, KECCAK_FLAG_OUT_ALL, KECCAK_FLAG_OUT_ODD, KECCAK_FLAG_OUT_TWO, KECCAK_FLAG_READ_OUT,
+    KECCAK_FLAG_WINDOW, KECCAK_FLAGS, MAX_LOG_BYTECODE, OP_DEREF, OP_KECCAK, TAG,
+};
 use crate::multilinear::eq_kernel;
 use crate::{VerifierError, require};
 use std::collections::BTreeMap;
@@ -108,9 +111,7 @@ fn is_valid_encoding_of_a_leanisa_program(stacked_bytecode: &[u64]) -> bool {
         (0..3).all(|s| slot(s) == 0)
             && match (0..=OP_KECCAK).find(|&op| slot(3) == 1 << op) {
                 Some(OP_DEREF) => matches!((slot(7), slot(8)), (0, 0) | (1, 0) | (0, 1)) && zero_from(9),
-                Some(OP_KECCAK) => {
-                    slot(12) <= 1 && slot(13) <= 1 && matches!((slot(14), slot(15)), (0, 0) | (1, 0) | (1, 1))
-                }
+                Some(OP_KECCAK) => keccak_flags_are_valid(slot(12)) && zero_from(13),
                 Some(_) => zero_from(7),
                 None => false,
             }
@@ -121,11 +122,59 @@ fn is_valid_encoding_of_a_leanisa_program(stacked_bytecode: &[u64]) -> bool {
         && (0..n).all(instruction)
 }
 
+/// A `KECCAK`'s flag operand, bit `k` its flag `k` (`g = x`): cells 2..13 written only with cell 1, at most one
+/// window, a window written in the even layout to cells 0 and 1 alone, and place mode reading in the even layout and
+/// writing a window.
+fn keccak_flags_are_valid(word: u64) -> bool {
+    let flag = |k: usize| word >> k & 1 == 1;
+    let window = word >> KECCAK_FLAG_WINDOW;
+    let windowed = window != 0;
+    word >> KECCAK_FLAGS == 0
+        && (flag(KECCAK_FLAG_OUT_TWO) || !flag(KECCAK_FLAG_OUT_ALL))
+        && window.count_ones() <= 1
+        && (!windowed || (!flag(KECCAK_FLAG_OUT_ODD) && flag(KECCAK_FLAG_OUT_TWO) && !flag(KECCAK_FLAG_OUT_ALL)))
+        && (!flag(KECCAK_FLAG_READ_OUT) || (windowed && !flag(KECCAK_FLAG_IN_ODD)))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
     use crate::layout::OP_XOR;
     use crate::multilinear::multilinear_eval;
+
+    /// The flag words of the `KECCAK` modes are programs' encodings, and no other combination is.
+    #[test]
+    fn keccak_flags_are_the_modes() {
+        let bit = |k: usize| 1u64 << k;
+        let (two, all, window) = (
+            bit(KECCAK_FLAG_OUT_TWO),
+            bit(KECCAK_FLAG_OUT_ALL),
+            bit(KECCAK_FLAG_WINDOW + 3),
+        );
+        let modes = [
+            0,
+            bit(KECCAK_FLAG_IN_ODD) | bit(KECCAK_FLAG_OUT_ODD),
+            two,
+            two | all,
+            two | window,
+        ];
+        for word in modes.into_iter().chain([two | window | bit(KECCAK_FLAG_READ_OUT)]) {
+            assert!(keccak_flags_are_valid(word), "{word:#b}");
+        }
+        let others = [
+            all,
+            two | window | bit(KECCAK_FLAG_WINDOW),
+            window,
+            two | all | window,
+            two | window | bit(KECCAK_FLAG_OUT_ODD),
+            two | bit(KECCAK_FLAG_READ_OUT),
+            two | window | bit(KECCAK_FLAG_READ_OUT) | bit(KECCAK_FLAG_IN_ODD),
+            bit(KECCAK_FLAGS),
+        ];
+        for word in others {
+            assert!(!keccak_flags_are_valid(word), "{word:#b}");
+        }
+    }
 
     #[test]
     fn evaluate_matches_the_fold() {

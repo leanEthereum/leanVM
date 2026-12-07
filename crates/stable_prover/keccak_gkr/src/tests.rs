@@ -6,7 +6,7 @@ use primitives::transcript::ProverState;
 use rand::{Rng, SeedableRng, rngs::StdRng};
 use verifier::MIN_LOG_INV_RATE;
 use verifier::VerifierError;
-use verifier::keccak::{LANE_BITS, LOCAL_BITS, PRODUCT_BITS};
+use verifier::keccak::{LANE_BITS, LOCAL_BITS, OUTPUT_WORD_BITS, OUTPUT_WORDS, PRODUCT_BITS, output_words};
 
 use crate::OutputClaim;
 use crate::witness::{BLOCK, Shape, Witness, commit_states, run_block};
@@ -29,23 +29,23 @@ fn batch_transcript(shape: Shape) -> ProverState {
 }
 
 /// The true claim on the batch of `inputs`, padded with all-zero inputs, at the instance drawn after its grind, a
-/// multilinear identity of degree `n_log` in it. The caller binds the lanes.
+/// multilinear identity of degree `n_log` in it. The caller binds the words.
 fn output_claim(ps: &mut ProverState, shape: Shape, inputs: &[[u64; STATE_LANES]]) -> OutputClaim {
     ps.grind(fiat_shamir::grinding_bits(shape.n_log() as u128));
     let instance = ps.sample_vec(shape.n_log());
     let permute = |mut state: [u64; STATE_LANES]| {
         primitives::hash::keccak_f(&mut state);
-        state
+        output_words(&state)
     };
     let padding = permute([0; STATE_LANES]);
-    let mut lanes = [F128::ZERO; STATE_LANES];
+    let mut words = [F128::ZERO; OUTPUT_WORDS];
     for (i, eq) in eq_table(&instance).into_iter().enumerate() {
         let output = inputs.get(i).map_or(padding, |&x| permute(x));
-        for (lane, word) in lanes.iter_mut().zip(output) {
-            *lane += eq.mul_base(F64(word));
+        for (claim, word) in words.iter_mut().zip(output) {
+            *claim += eq.mul_base(F64(word));
         }
     }
-    OutputClaim { instance, lanes }
+    OutputClaim { instance, words }
 }
 
 /// Discharge the reduction's opening at `point` and the OOD sample's claim, after it, against the commitment to
@@ -63,16 +63,16 @@ fn verify(shape: Shape, proof: &[u8]) -> Result<(), VerifierError> {
     verifier::verify_keccak_batch(&iv, shape.n_log(), MIN_LOG_INV_RATE, proof)
 }
 
-/// A proof of the batch `inputs`, its output claim offset by `lane_error` in one lane.
-fn prove(shape: Shape, inputs: &[[u64; STATE_LANES]], committed: &[F64], lane_error: F128) -> Vec<u8> {
+/// A proof of the batch `inputs`, its output claim offset by `error` in output word `word`.
+fn prove(shape: Shape, inputs: &[[u64; STATE_LANES]], committed: &[F64], word: usize, error: F128) -> Vec<u8> {
     let mut honest = vec![F64(0); 1 << shape.stack_log()];
     let witness = generate(shape, inputs, &mut honest);
     let mut ps = batch_transcript(shape);
     let held = &committed[..shape.committed_len()];
     let commitment = pcs::commit(&mut ps, held, shape.stack_log(), MIN_LOG_INV_RATE);
     let mut output = output_claim(&mut ps, shape, inputs);
-    output.lanes[7] += lane_error;
-    ps.add_scalars(&output.lanes);
+    output.words[word] += error;
+    ps.add_scalars(&output.words);
     let point = witness.prove(&mut ps, committed, &output);
     open_commitment(&mut ps, commitment, held.to_vec(), point);
     ps.into_proof()
@@ -80,7 +80,7 @@ fn prove(shape: Shape, inputs: &[[u64; STATE_LANES]], committed: &[F64], lane_er
 
 /// The scalars the reduction sends, and the Keccak check that rejects a change to scalar `at`, if one meets it before
 /// any grind does (a grind of few bits may still pass a changed transcript, so what catches those is left open). After
-/// the root, the OOD sample's nonce and value and the instance's nonce come the output lanes, the lane nonce, the
+/// the root, the OOD sample's nonce and value and the instance's nonce come the output words, the word nonce, the
 /// layers, then the opening. A round is its scalars and its nonce, and a grind of zero bits sends none.
 fn keccak_checks(shape: Shape) -> (usize, impl Fn(usize) -> Option<VerifierError>) {
     let nonce = |numerator: usize| usize::from(fiat_shamir::grinding_bits(numerator as u128) > 0);
@@ -93,7 +93,7 @@ fn keccak_checks(shape: Shape) -> (usize, impl Fn(usize) -> Option<VerifierError
         + 3
         + nonce(2);
     let ood = usize::from(verifier::OOD_GRINDING_BITS > 0);
-    let layers = 2 + ood + 1 + nonce(shape.n_log()) + STATE_LANES + nonce(LANE_BITS);
+    let layers = 2 + ood + 1 + nonce(shape.n_log()) + OUTPUT_WORDS + nonce(OUTPUT_WORD_BITS);
     let opening = layers + ROUNDS * layer;
     let slices = opening + round2 * (4 + LANE_BITS);
     let check = move |at: usize| {
@@ -116,7 +116,7 @@ fn end_to_end(n_instances: usize) {
     let shape = Shape::new(n_instances);
     let mut committed = vec![F64(0); 1 << shape.stack_log()];
     commit_states(shape, &inputs, &mut committed[..STATE_LANES * shape.n()]);
-    let proof = prove(shape, &inputs, &committed, F128::ZERO);
+    let proof = prove(shape, &inputs, &committed, 0, F128::ZERO);
     verify(shape, &proof).expect("an honest proof verifies");
     // The reduction's scalars come first, 16 bytes each, then the opening's, then its Merkle data.
     let (reduction, keccak_check) = keccak_checks(shape);
@@ -151,7 +151,7 @@ fn spare_slots_must_be_the_committed_ones() {
     let held = committed[..shape.committed_len()].to_vec();
     let commitment = pcs::commit(&mut ps, &held, shape.stack_log(), MIN_LOG_INV_RATE);
     let output = output_claim(&mut ps, shape, &inputs);
-    ps.add_scalars(&output.lanes);
+    ps.add_scalars(&output.words);
     let point = witness.prove(&mut ps, &folded, &output);
     open_commitment(&mut ps, commitment, held, point);
     verify(shape, &ps.into_proof()).expect_err("a spare slot that was not committed is rejected");
@@ -193,7 +193,7 @@ fn padding_proves_as_the_blocks_it_stands_for() {
         let stream = |witness: &Witness| {
             let mut ps = ProverState::from_label(LABEL);
             let output = output_claim(&mut ps, shape, &inputs);
-            ps.add_scalars(&output.lanes);
+            ps.add_scalars(&output.words);
             let point = witness.prove(&mut ps, &committed, &output);
             (point, ps.into_proof())
         };
@@ -203,7 +203,7 @@ fn padding_proves_as_the_blocks_it_stands_for() {
 
 /// A committed input that does not permute to the claimed output is rejected, and so is an
 /// output claim the inputs do not give: the honest prover run on a column with one bit flipped,
-/// or on a perturbed claim, fails the reduction or the commitment's opening.
+/// or on a claim perturbed in a lane or a piece, fails the reduction or the commitment's opening.
 #[test]
 fn a_broken_committed_input_is_rejected() {
     let mut rng = StdRng::seed_from_u64(78);
@@ -211,13 +211,16 @@ fn a_broken_committed_input_is_rejected() {
     let shape = Shape::new(inputs.len());
     let mut committed = vec![F64(0); 1 << shape.stack_log()];
     commit_states(shape, &inputs, &mut committed[..STATE_LANES * shape.n()]);
-    let accepts =
-        |committed: &[F64], lane_error: F128| verify(shape, &prove(shape, &inputs, committed, lane_error)).is_ok();
-    assert!(accepts(&committed, F128::ZERO), "the honest column");
+    let accepts = |committed: &[F64], word: usize, error: F128| {
+        verify(shape, &prove(shape, &inputs, committed, word, error)).is_ok()
+    };
+    assert!(accepts(&committed, 0, F128::ZERO), "the honest column");
     for slot in [0, 3, 24] {
         let mut bad = committed.clone();
         bad[slot * shape.n() + 17].0 ^= 1 << 40;
-        assert!(!accepts(&bad, F128::ZERO), "slot {slot}");
+        assert!(!accepts(&bad, 0, F128::ZERO), "slot {slot}");
     }
-    assert!(!accepts(&committed, F128::ONE), "the output");
+    for word in [7, STATE_LANES, OUTPUT_WORDS - 1] {
+        assert!(!accepts(&committed, word, F128::ONE), "output word {word}");
+    }
 }

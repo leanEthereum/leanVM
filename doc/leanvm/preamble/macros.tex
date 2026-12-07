@@ -52,8 +52,8 @@
 \newcommand{\ain}{a_{\mathrm{in}}}             % the bits entering chi, in the one-layer example
 \newcommand{\aout}{a_{\mathrm{out}}}           % and those leaving it
 \newcommand{\kin}[1]{\mathsf{in}_{#1}}        % the KECCAK table's input lane #1, slot #1 of \qkeccak
-\newcommand{\kout}[1]{\mathsf{out}_{#1}}      % the KECCAK table's output lane #1, a virtual column
-\newcommand{\koutv}[1]{\mathsf{out}^{*}_{#1}} % the claimed value on it the reduction starts from [OutputClaim::lanes]
+\newcommand{\kout}[1]{\mathsf{out}_{#1}}      % the KECCAK table's output word #1 (a lane, or a piece from #1 = 25 on), a virtual column
+\newcommand{\koutv}[1]{\mathsf{out}^{*}_{#1}} % the claimed value on it the reduction starts from [OutputClaim::words]
 
 % ---------- VM ----------
 \newcommand{\loc}[1]{\mem[\fp\cdot #1]}

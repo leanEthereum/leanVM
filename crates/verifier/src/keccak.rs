@@ -1,6 +1,9 @@
 //! Keccak, by GKR over its rounds: a claim on the permutation's output, one layer per round down to an opening of
 //! the committed inputs.
 //!
+//! The claim on the output weighs its words ([`output_words`]): the 25 lanes, then the pieces of its first
+//! `16 PIECES` bits that `KECCAK`'s window mode writes.
+//!
 //! A claim is a weighted sum of the bits of one state: the weight of bit `j` of instance `i` of pack `y` is
 //! `eq(point, y) * weights[j] * mu[i]`. A pack is sixteen consecutive steps.
 
@@ -23,6 +26,21 @@ pub const BITS: usize = 64 * STATE_LANES;
 pub const LOCAL_BITS: usize = 11;
 /// The variables of a lane's index, and of a slot of q_keccak: lane `l` of a step's input is slot `l`.
 pub const LANE_BITS: usize = 5;
+/// The output's first `16 PIECES` bits, sixteen to a piece: the 18 bytes `KECCAK`'s window mode writes.
+pub const PIECES: usize = 9;
+/// The words a claim on the output weighs: its lanes, then its pieces.
+pub const OUTPUT_WORDS: usize = STATE_LANES + PIECES;
+/// The variables of an output word's index.
+pub const OUTPUT_WORD_BITS: usize = 6;
+const _: () = assert!(OUTPUT_WORDS <= 1 << OUTPUT_WORD_BITS && PIECES * 16 <= 3 * 64);
+
+/// A step's output words, as field words: lane `l`, then piece `i`, bits `16 i..16 i + 16` of the output.
+pub fn output_words(output: &[u64; STATE_LANES]) -> [u64; OUTPUT_WORDS] {
+    std::array::from_fn(|w| match w.checked_sub(STATE_LANES) {
+        None => output[w],
+        Some(i) => output[i / 4] >> (16 * (i % 4)) & 0xFFFF,
+    })
+}
 
 /// Sixteen bits embed in a binary polynomial of degree at most 23, and a product of two embeddings projects to the
 /// AND of what they embed: each unit vector's embedding, and per bit of the projection the product coefficients it is
@@ -171,8 +189,9 @@ fn verify_layer(transcript: &mut Transcript, step: usize, claim: &Claim) -> Resu
     })
 }
 
-/// The reduction: a random claim on the permutation's output at `instance`, its lanes claimed by `output` as words
-/// there, one layer per round down to the committed inputs. Returns a point of q_keccak and its 64 slices there.
+/// The reduction: a random claim on the permutation's output at `instance`, its words ([`output_words`]) claimed by
+/// `output` there, one layer per round down to the committed inputs. Returns a point of q_keccak and its 64 slices
+/// there.
 pub(crate) fn verify_keccak(
     transcript: &mut Transcript,
     instance: &[E],
@@ -181,17 +200,25 @@ pub(crate) fn verify_keccak(
     // `replay_unchecked` reaches this with a child's announced sizes, where the contract is an error and never a
     // panic. The pack bound is what keeps the split below from underflowing.
     require(
-        output.len() == STATE_LANES && instance.len() >= PACK_BITS,
+        output.len() == OUTPUT_WORDS && instance.len() >= PACK_BITS,
         VerifierError::AnnouncedTableSizes,
     )?;
-    // The first claim combines the output lanes as words, multilinear in the lane: bit z of a word weighs x^z.
-    transcript.grind_check(grinding_bits(LANE_BITS as u128))?;
-    let lanes = eq_kernel(&transcript.samples(LANE_BITS));
+    // The first claim combines the output words, multilinear in the word: bit z of a word weighs x^z. Bit `j` lies in
+    // lane `j / 64` and, below `16 PIECES`, in piece `j / 16`.
+    transcript.grind_check(grinding_bits(OUTPUT_WORD_BITS as u128))?;
+    let words = eq_kernel(&transcript.samples(OUTPUT_WORD_BITS));
+    let piece = |j: usize| {
+        if j < 16 * PIECES {
+            words[STATE_LANES + j / 16] * K(1 << (j % 16))
+        } else {
+            E::ZERO
+        }
+    };
     let mut claim = Claim {
-        value: dot(&lanes[..STATE_LANES], output),
+        value: dot(&words[..OUTPUT_WORDS], output),
         mu: eq_kernel(&instance[..PACK_BITS]),
         point: instance[PACK_BITS..].to_vec(),
-        weights: (0..BITS).map(|j| lanes[j / 64] * K(1 << (j % 64))).collect(),
+        weights: (0..BITS).map(|j| words[j / 64] * K(1 << (j % 64)) + piece(j)).collect(),
     };
     for step in 0..ROUNDS {
         claim = verify_layer(transcript, step, &claim)?;

@@ -19,7 +19,8 @@ pub enum KeccakLane {
     /// A column whose words are `q_keccak`'s slot `s`, so a claim on it is a claim on that slot: an input lane
     /// (slot = lane), or one of the columns riding the spare slots ([`verifier::layout::qkeccak_slot`]).
     Slot(usize),
-    /// Output lane `l`, whose claim is the Keccak reduction's claim on the permutation's output.
+    /// Output word `w` (`verifier::keccak::output_words`), whose claim is part of the Keccak reduction's claim on the
+    /// permutation's output.
     Output(usize),
 }
 
@@ -30,7 +31,7 @@ pub fn keccak_value(col: usize) -> Option<KeccakLane> {
         return Some(KeccakLane::Slot(slot));
     }
     let lane = col.checked_sub(GLOBAL_COLUMN_BASES[verifier::layout::OP_KECCAK] + tables::keccakt::V_OUT)?;
-    (lane < primitives::hash::STATE_LANES).then_some(KeccakLane::Output(lane))
+    (lane < verifier::keccak::OUTPUT_WORDS).then_some(KeccakLane::Output(lane))
 }
 
 /// Offset a table's local flush coordinates to global column indices.
@@ -277,7 +278,7 @@ pub(crate) fn build(program: &Program, exec: &Execution, l: Layout) -> Witness {
 
     let mut q = parallel::filled(l.shape.committed_len(), F64::ZERO);
     let mut windows = witness::split_stack(&mut q, &l.placements);
-    // An output lane is in neither the stack nor `q_keccak`, but the bus reads it: it has a buffer of its own.
+    // An output word is in neither the stack nor `q_keccak`, but the bus reads it: it has a buffer of its own.
     let steps = 1 << l.taus[verifier::layout::OP_KECCAK];
     let mut virt: Vec<(usize, Vec<F64>)> = (0..N_COLUMNS)
         .filter(|&i| matches!(keccak_value(i), Some(KeccakLane::Output(_))))
@@ -332,7 +333,10 @@ pub(crate) fn build(program: &Program, exec: &Execution, l: Layout) -> Witness {
         let inputs = parallel::map_collect(tr.keccak.len(), |i| {
             let row = &tr.keccak[i];
             let op = tables::KeccakOp::of(&program.prog[row.pc as usize]);
-            crate::keccak::state_of_cells(op.in_odd, |c| exec.mem.word(op.cell(row.fp, c) as usize))
+            op.input_output(crate::keccak::state_of_cells(op.in_odd, |c| {
+                exec.mem.word(op.cell(row.fp, c) as usize)
+            }))
+            .0
         });
         crate::keccak::place(&inputs, windows[QKECCAK])
     });

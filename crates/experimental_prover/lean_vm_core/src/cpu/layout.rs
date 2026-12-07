@@ -43,7 +43,8 @@ pub enum KeccakLane {
     /// A column whose words ARE `q_keccak`'s slot `s`, so a claim on it is a claim on that
     /// slot: an input lane (slot = lane), or one of the columns riding the spare slots.
     Slot(usize),
-    /// Output lane `l`, whose claim is the Keccak reduction's claim on the permutation's output.
+    /// Output word `w` (`verifier::keccak::output_words`), whose claim is part of the Keccak reduction's claim on the
+    /// permutation's output.
     Output(usize),
 }
 
@@ -57,7 +58,7 @@ pub fn keccak_value(col: usize) -> Option<KeccakLane> {
         return Some(KeccakLane::Slot(slot));
     }
     let lane = col.checked_sub(schema().base[verifier::layout::OP_KECCAK] + tables::keccakt::V_OUT)?;
-    (lane < primitives::hash::STATE_LANES).then_some(KeccakLane::Output(lane))
+    (lane < verifier::keccak::OUTPUT_WORDS).then_some(KeccakLane::Output(lane))
 }
 
 /// Offset a table's local flush coordinates to global column indices.

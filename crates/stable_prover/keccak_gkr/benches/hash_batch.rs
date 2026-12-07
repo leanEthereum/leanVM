@@ -50,7 +50,7 @@ fn main() {
         let commitment = pcs::commit(&mut ps, &committed[..held], shape.stack_log(), log_inv_rate);
         let output = tracing::info_span!("Output claim").in_scope(|| output_claim(&mut ps, shape, &inputs));
         // The output is not committed: a claim on it is bound in the transcript, as the VM's memory bus does.
-        ps.add_scalars(&output.lanes);
+        ps.add_scalars(&output.words);
         let point = witness.prove(&mut ps, &committed, &output);
         let ring = RingSwitchOpen {
             offset: 0,
@@ -95,13 +95,13 @@ fn output_claim(ps: &mut ProverState, shape: Shape, inputs: &[[u64; STATE_LANES]
     let instance = ps.sample_vec(shape.n_log());
     let permute = |mut state: [u64; STATE_LANES]| {
         primitives::hash::keccak_f(&mut state);
-        state
+        verifier::keccak::output_words(&state)
     };
     let padding = permute([0; STATE_LANES]);
     let eq = eq_table(&instance);
-    let lanes = parallel::fold_reduce(
+    let words = parallel::fold_reduce(
         shape.n(),
-        || [F128Unreduced::ZERO; STATE_LANES],
+        || [F128Unreduced::ZERO; verifier::keccak::OUTPUT_WORDS],
         |acc, i| {
             let output = inputs.get(i).map_or(padding, |&x| permute(x));
             for (acc, word) in acc.iter_mut().zip(output) {
@@ -117,6 +117,6 @@ fn output_claim(ps: &mut ProverState, shape: Shape, inputs: &[[u64; STATE_LANES]
     );
     OutputClaim {
         instance,
-        lanes: lanes.map(F128Unreduced::reduce),
+        words: words.map(F128Unreduced::reduce),
     }
 }

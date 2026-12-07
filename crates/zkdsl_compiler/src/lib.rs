@@ -282,12 +282,17 @@ pub fn disassemble(prog: &[Op]) -> String {
                 in_odd,
                 out_odd,
                 out_cells,
+                read_out,
             } => {
                 let layout = |odd: bool| if odd { "odd" } else { "even" };
+                let written = match out_cells.window() {
+                    Some(s) => format!("window@{s}"),
+                    None => layout(*out_odd).to_string(),
+                };
                 format!(
-                    "KECCAK fp[{out}..+{}] {} = keccak_f(fp[{}],fp[{}],fp[{}],fp[{}], tail=fp[{tail}..+4], b8=fp[{b8}], cap=fp[{cap}..+4]) {}",
+                    "KECCAK fp[{out}..+{}] {written} = {}(fp[{}],fp[{}],fp[{}],fp[{}], tail=fp[{tail}..+4], b8=fp[{b8}], cap=fp[{cap}..+4]) {}",
                     out_cells.cells(),
-                    layout(*out_odd),
+                    if *read_out { "place" } else { "keccak_f" },
                     m[0],
                     m[1],
                     m[2],
@@ -349,6 +354,7 @@ fn resolve(op: &LOp, entry: &HashMap<String, u32>, sentinel: u32, pc0: u32, fram
             in_odd,
             out_odd,
             out_cells,
+            read_out,
         } => Op::Keccak {
             m: *m,
             tail: *tail,
@@ -358,6 +364,7 @@ fn resolve(op: &LOp, entry: &HashMap<String, u32>, sentinel: u32, pc0: u32, fram
             in_odd: *in_odd,
             out_odd: *out_odd,
             out_cells: *out_cells,
+            read_out: *read_out,
         },
     }
 }

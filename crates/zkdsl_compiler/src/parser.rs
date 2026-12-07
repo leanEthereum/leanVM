@@ -313,6 +313,7 @@ const BUILTINS: &[&str] = &[
     "assert_gpow",
     "keccak",
     "keccak_cells",
+    "keccak_place",
     "const",
     "hint_decompose_bits",
     "hint_decompose_bits_exponent",

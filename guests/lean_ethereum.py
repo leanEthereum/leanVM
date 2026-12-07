@@ -181,6 +181,9 @@ TABLE_COLS_CAP = TABLE_COLS_CAP_PLACEHOLDER
 ETA_OFFSET = ETA_OFFSET_PLACEHOLDER
 ETA_FORM_BASE = ETA_FORM_BASE_PLACEHOLDER
 N_ETA_POWS = N_ETA_POWS_PLACEHOLDER
+# KECCAK's flags, from local column KECCAK_FLAG_COL on, each pinned to a bit by an identity.
+KECCAK_FLAG_COL = KECCAK_FLAG_COL_PLACEHOLDER
+KECCAK_FLAGS = KECCAK_FLAGS_PLACEHOLDER
 
 # ------------------------------------------------- Keccak, by GKR over its rounds
 # q_keccak holds a step's input, a lane per slot and a word per step; a pack is
@@ -212,6 +215,11 @@ KECCAK_SHIFT_USED = KECCAK_SHIFT_USED_PLACEHOLDER
 KECCAK_LANES = 25
 KECCAK_Z_BITS = 6      # a bit position is z + 64 * lane
 KECCAK_LANE_BITS = 5
+# The output's words: its lanes, then the pieces of its first 144 bits, piece i being
+# bits 16 i..16 i + 16 (verifier::keccak::output_words).
+KECCAK_PIECES = 9
+KECCAK_WORDS = KECCAK_LANES + KECCAK_PIECES
+KECCAK_WORD_BITS = 6
 KECCAK_LOCAL_BITS = KECCAK_Z_BITS + KECCAK_LANE_BITS
 LANE_OFF = 2 ** KECCAK_LANE_BITS - 2  # where a frame eqtree's last level starts
 KECCAK_IOTA_BITS = 7   # iota flips slices 2^i - 1 of lane 0 only
@@ -283,7 +291,7 @@ BATCH_GRIND_BITS = BATCH_GRIND_BITS_PLACEHOLDER
 # table sumcheck's and a Keccak layer's degree 3, a bus GKR round degree 5); the GKR's
 # combiner, its y (a binary layer's, a radix-four one's, the last layer's, read by the
 # zerocheck too); the table sumcheck's xi; and the Keccak reduction's first message
-# (its lane), its s and its beta.
+# (its output word), its s and its beta.
 BUS_GRIND_BITS = BUS_GRIND_BITS_PLACEHOLDER
 BUS_MIN_MU = BUS_MIN_MU_PLACEHOLDER  # the least push depth of an execution of this bytecode
 BUS_GRIND_ARMS = SIZE_BITS - BUS_MIN_MU  # the bus depths from BUS_MIN_MU, below SIZE_BITS
@@ -295,7 +303,7 @@ GKR_Y1_GRIND_BITS = GKR_Y1_GRIND_BITS_PLACEHOLDER
 GKR_Y_GRIND_BITS = GKR_Y_GRIND_BITS_PLACEHOLDER
 GKR_Y_LAST_GRIND_BITS = GKR_Y_LAST_GRIND_BITS_PLACEHOLDER
 XI_GRIND_BITS = XI_GRIND_BITS_PLACEHOLDER
-KECCAK_LANE_GRIND_BITS = KECCAK_LANE_GRIND_BITS_PLACEHOLDER
+KECCAK_WORD_GRIND_BITS = KECCAK_WORD_GRIND_BITS_PLACEHOLDER
 KECCAK_S_GRIND_BITS = KECCAK_S_GRIND_BITS_PLACEHOLDER
 KECCAK_BETA_GRIND_BITS = KECCAK_BETA_GRIND_BITS_PLACEHOLDER
 BATCH_LAM_GRIND_BITS = BATCH_LAM_GRIND_BITS_PLACEHOLDER
@@ -356,7 +364,7 @@ LIG_MIN_SHIFT_INV = LIG_MIN_SHIFT_INV_PLACEHOLDER
 # committed column it must open (a virtual KECCAK value claim maps to QKECCAK),
 # CLAIM_QKECCAK_SLOT_BITS holds the bits of the q_keccak slot a virtual claim reads
 # (zero for a non-virtual one), and QKECCAK_COMMITTED_COL is the ring-switch target.
-# A KECCAK output lane's claim is POINT_BUF_KECCAK_OUT: never opened, the 25 of them,
+# A KECCAK output word's claim is POINT_BUF_KECCAK_OUT: never opened, the 34 of them,
 # from KECCAK_OUT_POOL on, are the Keccak reduction's claim on the output.
 POINT_BUF_ZETA = 0
 POINT_BUF_RHO = 1
@@ -2972,8 +2980,8 @@ def verify_tables(fs0, fs1, fs2, fs3, fs4, cursor, pi_0, pi_1, zeta, g_bus_mu, d
             claim_idx += 1
         # The table's AIR constraint at the final point (col_evals is indexed by
         # local column index; the formulas mirror tables.rs Table::constraint). Every
-        # value relation now rides the bus as a degree-2 coordinate, so only JUMP's
-        # is-nonzero indicator is left with an identity of its own.
+        # value relation rides the bus as a degree-2 coordinate, so only JUMP's
+        # is-nonzero indicator and KECCAK's flags have identities of their own.
         constraint_eval = 0
         if t == TABLE_JUMP:
             # `b = c*w` and `c*(b+1) = 0`. The condition is K-valued, its memory read
@@ -2984,6 +2992,12 @@ def verify_tables(fs0, fs1, fs2, fs3, fs4, cursor, pi_0, pi_1, zeta, g_bus_mu, d
             b = col_evals[13]
             constraint_eval = zc_xi_pows[ETA_OFFSET[t] + 0] * (b + c * col_evals[12])
             constraint_eval += zc_xi_pows[ETA_OFFSET[t] + 1] * (c * (b + 1))
+        if t == TABLE_KECCAK:
+            # Each flag is a bit, `f (f + 1)` (tables.rs KeccakTable::constraint): the bytecode
+            # binds their one combination sum_k g^k flag_k.
+            for k in unroll(0, KECCAK_FLAGS):
+                f = col_evals[KECCAK_FLAG_COL + k]
+                constraint_eval += zc_xi_pows[ETA_OFFSET[t] + k] * (f * (f + 1))
         # The table's bus coordinates, evaluated at the SAME column evaluations, each
         # the sum of its terms over this table's column evaluations (a product term, an
         # address or an arithmetic result, is degree 2, which the batch's round
@@ -3347,13 +3361,29 @@ def keccak_layer(fs0, fs1, fs2, fs3, fs4, cursor, y_g, step_g, rem_g, claim, out
     prev_lanes = claim[GEN ** KC_LANES]
     weight_at_local = StackBuf(1)
     if first == 1:
-        # The first claim weighs a lane table times the bits of a word, x^z.
+        # The first claim weighs the output words: bit z of lane l by its weight times
+        # x^z, and bit 16 m + z' of lane l again by piece 4 l + m's, below 9, times x^z'. The
+        # low four slice coordinates' factor is common, the top two are a lane's or pick m.
         lanes_eq = 0
         for lane in unroll(0, KECCAK_LANES):
             lanes_eq += f_lanes[LANE_OFF + lane] * prev_lanes[GEN ** lane]
-        for t in unroll(0, KECCAK_Z_BITS):
-            lanes_eq *= 1 + local[GEN ** t] * (1 + GEN ** (2 ** t))
-        weight_at_local[0] = lanes_eq
+        low = 1
+        for t in unroll(0, 4):
+            low *= 1 + local[GEN ** t] * (1 + GEN ** (2 ** t))
+        z4 = local[GEN ** 4]
+        z5 = local[GEN ** 5]
+        z4_1 = 1 + z4
+        z5_1 = 1 + z5
+        top = StackBuf(4)
+        top[0] = z4_1 * z5_1
+        top[1] = z4 * z5_1
+        top[2] = z4_1 * z5
+        top[3] = z4 * z5
+        pieces_eq = 0
+        for i in unroll(0, KECCAK_PIECES):
+            pieces_eq += f_lanes[LANE_OFF + i // 4] * top[i % 4] * prev_lanes[GEN ** (KECCAK_LANES + i)]
+        lanes_eq *= (1 + z4 * (1 + GEN ** 16)) * (1 + z5 * (1 + GEN ** 32))
+        weight_at_local[0] = low * (lanes_eq + pieces_eq)
     else:
         shifts = StackBuf(64)
         keccak_shifts_eq(claim[GEN ** KC_LOCAL], local, shifts)
@@ -3403,10 +3433,10 @@ def keccak_plain_rounds(fs0, fs1, fs2, fs3, fs4, cursor, value, point, tabs, n: 
     return sp[8], sp[9], sp[10], sp[11], sp[12], cursor, value
 
 
-def verify_keccak(fs0, fs1, fs2, fs3, fs4, cursor, tau_g, chi, output_lanes, in_point, slices, tabs, stream):
+def verify_keccak(fs0, fs1, fs2, fs3, fs4, cursor, tau_g, chi, output_words, in_point, slices, tabs, stream):
     # KECCAK validity (verifier::keccak::verify_keccak): a random claim on the
     # permutation's output, KECCAK_ROUNDS layers down to the committed inputs. The
-    # table's claims on its output lanes, `output_lanes`, at the table's point
+    # table's claims on its output words, `output_words`, at the table's point
     # chi[..tau], are the claim. It leaves one opening of q_keccak: the 64 `slices`
     # at the point written to `in_point` (tau + QKECCAK_SLOT_LOG coordinates).
     # tau >= FLOORS[TABLE_KECCAK] is certified, so the pack count is a real count.
@@ -3430,22 +3460,21 @@ def verify_keccak(fs0, fs1, fs2, fs3, fs4, cursor, tau_g, chi, output_lanes, in_
     for j in unroll(0, KR_STEP_LOG):
         rem_g *= 1 + y_bits[j] * (1 + GEN ** (2 ** j))
     assert step_g ** KR_STEP * rem_g == y_g
-    # One message, the lane, after its grind: the first claim is multilinear in it.
-    r_lane = HeapBuf(KECCAK_LANE_BITS)
-    sp, r, cursor = fs_grind_squeeze(sp, no_rate, 0, cursor, tabs, KECCAK_LANE_GRIND_BITS)
-    r_lane[GEN ** 0] = r
-    for i in unroll(1, KECCAK_LANE_BITS):
+    # One message, the output word, after its grind: the first claim is multilinear in it.
+    r_word = HeapBuf(KECCAK_WORD_BITS)
+    sp, r, cursor = fs_grind_squeeze(sp, no_rate, 0, cursor, tabs, KECCAK_WORD_GRIND_BITS)
+    r_word[GEN ** 0] = r
+    for i in unroll(1, KECCAK_WORD_BITS):
         sp, r = squeeze(sp, no_rate, 0)
-        r_lane[GEN ** i] = r
+        r_word[GEN ** i] = r
     fs0 = sp[8]
     fs1 = sp[9]
     fs2 = sp[10]
     fs3 = sp[11]
     fs4 = sp[12]
 
-    # The first claim combines the output lanes as words at chi's pack coordinates:
-    # instance weights eq(chi_low), position weights eq(r_lane) on the lane times x^z
-    # on the bit.
+    # The first claim combines the output words at chi's pack coordinates: instance
+    # weights eq(chi_low), position weights eq(r_word) on the word times x^z on its bit z.
     claims = HeapBuf((KECCAK_ROUNDS + 1) * KC_SIZE)
     claims[GEN ** KC_KAPPA] = 1
     claims[GEN ** KC_POINT] = chi * GEN ** KECCAK_PACK_LOG
@@ -3453,25 +3482,26 @@ def verify_keccak(fs0, fs1, fs2, fs3, fs4, cursor, tau_g, chi, output_lanes, in_
     eqtree(chi, mu_tree, KECCAK_PACK_LOG)
     for i in unroll(0, KECCAK_PACK):
         claims[GEN ** (KC_MU + i)] = mu_tree[GEN ** (2 ** KECCAK_PACK_LOG - 2 + i)]
-    lane_tree = HeapBuf(2 ** (KECCAK_LANE_BITS + 1) - 2)
-    eqtree(r_lane, lane_tree, KECCAK_LANE_BITS)
-    first_lanes = lane_tree * GEN ** (2 ** KECCAK_LANE_BITS - 2)
-    claims[GEN ** KC_LANES] = first_lanes
+    word_tree = HeapBuf(2 ** (KECCAK_WORD_BITS + 1) - 2)
+    eqtree(r_word, word_tree, KECCAK_WORD_BITS)
+    first_words = word_tree * GEN ** (2 ** KECCAK_WORD_BITS - 2)
+    claims[GEN ** KC_LANES] = first_words
     output = 0
-    for lane in unroll(0, KECCAK_LANES):
-        output += first_lanes[GEN ** lane] * output_lanes[GEN ** lane]
+    for word in unroll(0, KECCAK_WORDS):
+        output += first_words[GEN ** word] * output_words[GEN ** word]
     claims[GEN ** KC_VALUE] = output
 
     for step in unroll(0, KECCAK_ROUNDS):
         claim = claims * GEN ** (step * KC_SIZE)
         # iota flips known positions of lane 0: slice 2^i - 1 for the i this layer's
-        # round constant sets. The claim's weights there: the first claim's are a
-        # word's, x^(2^i - 1) on lane 0; a later claim's come from its lane and slice
-        # weights through the linear layer's transpose.
+        # round constant sets. The claim's weights there: the first claim's are lane 0's,
+        # x^(2^i - 1), and its piece's, x^((2^i - 1) % 16); a later claim's come from its
+        # lane and slice weights through the linear layer's transpose.
         iota = 0
         for t in unroll(KECCAK_IOTA_START[step], KECCAK_IOTA_START[step + 1]):
             if step == 0:
-                iota += first_lanes[GEN ** 0] * GEN ** (2 ** KECCAK_IOTA_IDX[t] - 1)
+                iota += first_words[GEN ** 0] * GEN ** (2 ** KECCAK_IOTA_IDX[t] - 1)
+                iota += first_words[GEN ** (KECCAK_LANES + (2 ** KECCAK_IOTA_IDX[t] - 1) // 16)] * GEN ** ((2 ** KECCAK_IOTA_IDX[t] - 1) % 16)
             else:
                 claim_flips = claim[GEN ** KC_FLIPS]
                 iota += claim_flips[GEN ** KECCAK_IOTA_IDX[t]]

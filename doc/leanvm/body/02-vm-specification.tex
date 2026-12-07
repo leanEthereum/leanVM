@@ -66,7 +66,7 @@ Instruction & Operands & Semantics\\
 \texttt{SET\_CONSTANT} & $[o,k_0,k_1]$ & $\loc{o}=k_0+k_1y$\\
 \texttt{DEREF}         & $[o_1,o_2,o_3;\,\dmode]$ & $\mem[\loc{o_1}\cdot o_2]=\srcsel{\dmode}$ (see below)\\
 \texttt{JUMP}          & $[o_c,o_d,o_f]$ & conditional jump (see below)\\
-\texttt{KECCAK}           & $\begin{array}[t]{@{}l@{}}[o_{m_0},o_{m_1},o_{m_2},o_{m_3},\\ \;\:o_{\mathit{tail}},o_{\mathit{b8}},o_{\mathit{cap}},o_{\mathit{out}},\\ \;\:\mathit{odd}_{\mathit{in}},\mathit{odd}_{\mathit{out}},\\ \;\:\mathit{out}_{\mathit{two}},\mathit{out}_{\mathit{all}}]\end{array}$ & one Keccak permutation (see below)\\
+\texttt{KECCAK}           & $\begin{array}[t]{@{}l@{}}[o_{m_0},o_{m_1},o_{m_2},o_{m_3},\\ \;\:o_{\mathit{tail}},o_{\mathit{b8}},o_{\mathit{cap}},o_{\mathit{out}};\\ \;\:\mathit{odd}_{\mathit{in}},\mathit{odd}_{\mathit{out}},\\ \;\:\mathit{out}_{\mathit{two}},\mathit{out}_{\mathit{all}},\mathit{read}_{\mathit{out}},\\ \;\:\mathit{win}_0,\mathit{win}_2,\dots,\mathit{win}_{14}]\end{array}$ & one Keccak permutation (see below)\\
 \hline
 \end{tabularx}
 \end{center}
@@ -98,5 +98,7 @@ Additionally, it asserts $\loc{o_1} \in \K$. It reads $\loc{o_3}$ in every mode,
 \item both: cell $9\le c<13$ holds $(2c-1,2c)$.
 \end{itemize}
 The \emph{free} limb, marked $\cdot$ above (cell $8$ even, cell $0$ odd), is ignored on input and set to zero on output.
+
+A state's bytes are its lanes' in little-endian order, lane $0$ first, and a cell's are its low limb's then its high limb's, byte $b$ of a limb being its bits $8b$ to $8b+7$ (the coefficients of $x^{8b},\dots,x^{8b+7}$). The flags are bits, and at most one window flag $\mathit{win}_s$ ($s\in\{0,2,\dots,14\}$) is set. With $\mathit{win}_s=1$ the instruction writes, as cells $0$ and $1$, the $32$ bytes that hold the output's first $18$ bytes from byte $s$ on and zeros elsewhere, the \emph{window at $s$}; a window requires $\mathit{odd}_{\mathit{out}}=0$, $\mathit{out}_{\mathit{two}}=1$ and $\mathit{out}_{\mathit{all}}=0$. With $\mathit{read}_{\mathit{out}}=1$ (\emph{place mode}) the cells read hold the permutation's output instead of its input, in the even layout ($\mathit{odd}_{\mathit{in}}=0$), and its input is the state that permutes to it; place mode requires a window, so the instruction writes the first $18$ bytes of the cells it reads from byte $s$ on. Two windows whose bytes do not meet add into the concatenation of their values, which is how a program lays out a hash input of $18$-byte values at even byte offsets (\S\ref{sec:prog-hashing}).
 
 

@@ -325,6 +325,27 @@ fn keccak_short_state_is_rejected() {
     let _ = compile(&parse(src).expect("parse"));
 }
 
+#[test]
+#[should_panic(expected = "keccak window= is an even compile-time integer below 16")]
+fn keccak_odd_window_is_rejected() {
+    let src = "def main():\n    out = StackBuf(2)\n    keccak([1, 2], [3, 4], out, window=3)\n    return\n";
+    let _ = compile(&parse(src).expect("parse"));
+}
+
+#[test]
+#[should_panic(expected = "a keccak window= is written to a 2-cell run")]
+fn keccak_window_of_a_state_is_rejected() {
+    let src = "def main():\n    out = StackBuf(13)\n    keccak_cells([1, 2], out, window=2)\n    return\n";
+    let _ = compile(&parse(src).expect("parse"));
+}
+
+#[test]
+#[should_panic(expected = "keccak_place takes window=")]
+fn keccak_place_without_window_is_rejected() {
+    let src = "def main():\n    out = StackBuf(2)\n    keccak_place([1, 2], out)\n    return\n";
+    let _ = compile(&parse(src).expect("parse"));
+}
+
 /// A general (non-keccak) `StackBuf(3)`: indexed writes, an indexed read feeding
 /// an arithmetic write into another slot, then two slots published. Confirms the
 /// stack cells are plain consecutive frame cells addressable by index.

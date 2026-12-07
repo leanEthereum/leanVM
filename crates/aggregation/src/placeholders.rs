@@ -24,9 +24,11 @@ use pcs::ntt::AdditiveNttF64;
 use primitives::field::{F64, F128, g_pow};
 use std::collections::BTreeMap;
 use verifier::bus_grinding_bits;
-use verifier::keccak::LANE_BITS;
+use verifier::keccak::{LANE_BITS, OUTPUT_WORD_BITS, OUTPUT_WORDS};
 use verifier::layout::BUS_BITS;
-use verifier::layout::{GLOBAL_COLUMN_BASES, N_TABLES, TABLE_LOG_FLOORS, TABLE_WIDTHS, tables};
+use verifier::layout::{
+    GLOBAL_COLUMN_BASES, KECCAK_FLAGS, N_TABLES, OP_KECCAK, TABLE_LOG_FLOORS, TABLE_WIDTHS, tables,
+};
 use verifier::{BATCH_GRINDING_BITS, FOLD_GRINDING_BITS, OOD_GRINDING_BITS, QUERY_GRINDING_BITS};
 
 /// A value as the guest's literal for it: an integer in decimal, a field element as the integer its limbs spell, a
@@ -101,7 +103,7 @@ struct ClaimDescriptor {
 
 // The guest's `POINT_BUF_*`, the point a pooled claim is made at: the bus's `zeta`, the table
 // sumcheck's point, the public input's, that point on a slot of `q_keccak`, and none for an
-// output lane's, which the Keccak reduction takes as its claim on the permutation's output and
+// output word's, which the Keccak reduction takes as its claim on the permutation's output and
 // the opening never sees.
 const POINT_BUF_ZETA: usize = 0;
 const POINT_BUF_RHO: usize = 1;
@@ -246,6 +248,9 @@ fn constants(ph: &mut Placeholders) {
         ("ETA_OFFSET", &xi_offsets(tables().iter().map(|t| t.n_constraints()))),
         ("ETA_FORM_BASE", &xi_form_base()),
         ("N_ETA_POWS", &n_xi_powers()),
+        // KECCAK's flags, which its identities pin to bits: the local column of the first, then their count.
+        ("KECCAK_FLAG_COL", &keccak_flag_column()),
+        ("KECCAK_FLAGS", &KECCAK_FLAGS),
         ("N_TABLE_COLS", &TABLE_WIDTHS),
         ("TABLE_COL_BASE", &xi_offsets(TABLE_WIDTHS.iter().copied())),
         ("N_COL_EVALS", &TABLE_WIDTHS.iter().sum::<usize>()),
@@ -262,8 +267,8 @@ fn constants(ph: &mut Placeholders) {
         ("GKR_Y_GRIND_BITS", &y_grind(2, false)),
         ("GKR_Y_LAST_GRIND_BITS", &y_grind(2, true)),
         ("XI_GRIND_BITS", &grinding_bits(n_xi_powers() as u128 - 1)),
-        // The Keccak reduction's lane, 25 lanes in five coordinates.
-        ("KECCAK_LANE_GRIND_BITS", &grinding_bits(LANE_BITS as u128)),
+        // The Keccak reduction's output word, 34 words in six coordinates.
+        ("KECCAK_WORD_GRIND_BITS", &grinding_bits(OUTPUT_WORD_BITS as u128)),
         ("KECCAK_S_GRIND_BITS", &grinding_bits(PRODUCT_BITS as u128 - 1)),
         ("KECCAK_BETA_GRIND_BITS", &grinding_bits(2)),
         ("BATCH_LAM_GRIND_BITS", &BATCH_LAM_GRIND_BITS),
@@ -426,6 +431,12 @@ fn bus_placeholders(ph: &mut Placeholders, sides: &[Vec<Block>; 3], kbc: usize, 
     ph.list("INDEX_MLE_FACTORS", g_squarings.take(34).map(|g| F128::ONE + g));
 }
 
+/// The KECCAK table's first flag column, the layout read, whose bit leads the flag operand.
+fn keccak_flag_column() -> usize {
+    let columns = &tables()[OP_KECCAK].columns;
+    columns.iter().position(|c| c == "odd_in").expect("KECCAK's flags")
+}
+
 /// The claim pool's descriptors.
 fn claim_placeholders(ph: &mut Placeholders, pool: &[ClaimSite], kbc: usize) {
     // Each column's index among the committed ones.
@@ -464,14 +475,14 @@ fn claim_placeholders(ph: &mut Placeholders, pool: &[ClaimSite], kbc: usize) {
             .iter()
             .flat_map(|c| (0..LANE_BITS).map(move |k| (c.qkeccak_slot >> k) & 1)),
     );
-    // The output lanes' claims, consecutive in the pool: the reduction's claim on the output.
+    // The output words' claims, consecutive in the pool: the reduction's claim on the output.
     let out_pool = claims
         .iter()
         .position(|c| c.buffer == POINT_BUF_KECCAK_OUT)
-        .expect("the output lanes' claims");
+        .expect("the output words' claims");
     assert!(
-        (0..claims.len()).all(|j| (claims[j].buffer == POINT_BUF_KECCAK_OUT)
-            == (out_pool..out_pool + keccak256::STATE_LANES).contains(&j))
+        (0..claims.len())
+            .all(|j| (claims[j].buffer == POINT_BUF_KECCAK_OUT) == (out_pool..out_pool + OUTPUT_WORDS).contains(&j))
     );
     ph.set("KECCAK_OUT_POOL", out_pool);
     // The stacked opening batches the ring-switched claim, the pool's on-stack claims and level 0's OOD claim; the

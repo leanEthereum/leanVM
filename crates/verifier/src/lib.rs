@@ -44,7 +44,7 @@ pub use whir::{Subspace, WhirConfig, derive_config, subspace_roots};
 use bus::{ColumnClaim, N_TREES, table_sumcheck, verify_bus_balance};
 use field::powers;
 use hash::STATE_LANES;
-use keccak::{LANE_BITS, verify_keccak};
+use keccak::{LANE_BITS, OUTPUT_WORDS, verify_keccak};
 use layout::{GLOBAL_COLUMN_BASES, KECCAK_OUT, MEMORY_0, MEMORY_1, N_TABLES, OP_KECCAK, QKECCAK, build_layout};
 use multilinear::{dot, eq_eval, multilinear_eval};
 use ring_switch::ring_switch;
@@ -202,7 +202,7 @@ pub fn replay_unchecked(bytecode: &Bytecode, public_input: &[u8; 32], proof: &[u
 /// Exposed for the Keccak reduction's benchmark and tests: a batch of `2^log_steps` permutations proved alone, the
 /// committed inputs the stack's first words and zero past their last lane.
 ///
-/// The proof is the commitment root and its OOD sample, the output lanes claimed at a challenge point, the reduction, then the ring
+/// The proof is the commitment root and its OOD sample, the output words claimed at a challenge point, the reduction, then the ring
 /// switch and its opening, as in an execution proof. Its public input is the shape, the words `log_steps`,
 /// `log_inv_rate` and zeros, so a proof of one shape verifies for no other.
 pub fn verify_keccak_batch(
@@ -235,7 +235,7 @@ pub fn verify_keccak_batch(
     // The output claim is a multilinear identity of degree `log_steps` in the instance.
     transcript.grind_check(grinding_bits(log_steps as u128))?;
     let instance = transcript.samples(log_steps);
-    let output = transcript.next_scalars(STATE_LANES)?;
+    let output = transcript.next_scalars(OUTPUT_WORDS)?;
     let (point, slices) = verify_keccak(&mut transcript, &instance, &output)?;
     let (target, weight) = ring_switch(point, &slices, &mut transcript)?;
     let claims: Vec<StackClaim> = vec![(Box::new(weight), target), ood];
@@ -321,11 +321,11 @@ fn walk(bytecode: &Bytecode, public_input: &[u8; 32], proof: &[u8], checked: boo
         });
     }
 
-    // 6] KECCAK validity, by GKR over the rounds. The table's claims on its output lanes are the reduction's claim on
+    // 6] KECCAK validity, by GKR over the rounds. The table's claims on its output words are the reduction's claim on
     // the permutation's output: they leave the batch, their columns having no placement.
     let (point, values) = &evaluations[OP_KECCAK];
     let keccak_start = transcript.scalars_read();
-    let (point, slices) = verify_keccak(&mut transcript, point, &values[KECCAK_OUT..KECCAK_OUT + STATE_LANES])?;
+    let (point, slices) = verify_keccak(&mut transcript, point, &values[KECCAK_OUT..KECCAK_OUT + OUTPUT_WORDS])?;
     let keccak_scalars = keccak_start..transcript.scalars_read();
 
     // 7] Ring-switching
