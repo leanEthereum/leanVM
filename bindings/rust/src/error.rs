@@ -153,17 +153,17 @@ pub enum Error {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 #[non_exhaustive]
 pub enum Encoding {
-    /// A 32-byte leanXMSS public key.
+    /// A 36-byte leanXMSS public key.
     XmssPublicKey,
     /// A 32-byte leanXMSS secret key, its seed.
     XmssSecretKey,
-    /// A 1556-byte leanXMSS signature.
+    /// A 1894-byte leanXMSS signature.
     XmssSignature,
-    /// A 32-byte leanSPHINCS public key.
+    /// A 36-byte leanSPHINCS public key.
     SphincsPublicKey,
     /// A 32-byte leanSPHINCS secret key, its seed.
     SphincsSecretKey,
-    /// A 7740-byte leanSPHINCS signature.
+    /// A 9930-byte leanSPHINCS signature.
     SphincsSignature,
 }
 

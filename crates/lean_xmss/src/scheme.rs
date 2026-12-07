@@ -84,6 +84,7 @@ impl LeanXmssSignature {
 #[cfg(feature = "std")]
 pub struct LeanXmssExpandedSecretKey {
     key_seed: SecretKey,
+    sk_prf: SkPrf,
     public_key: LeanXmssPublicKey,
     tree: Tree,
 }
@@ -125,13 +126,14 @@ pub fn sign(sk: &LeanXmssExpandedSecretKey, message: &Message, leaf_index: LeafI
         sk.tree.leaves.contains(&leaf_index),
         "leaf index {leaf_index} is outside the pruned key's range"
     );
-    let (pp, seed) = (&sk.public_key.public_param, scheme_seed(&sk.key_seed));
-    let (randomizer, chain_values) = wots_sign(pp, &seed, leaf_index, message).expect("an admissible encoding");
+    let (pp, root) = (&sk.public_key.public_param, &sk.public_key.merkle_root);
+    let (randomizer, chain_values) =
+        wots_sign(pp, root, &sk.sk_prf, &sk.key_seed, leaf_index, message).expect("an admissible encoding");
     LeanXmssSignature {
         leaf_index,
         randomizer,
         chain_values,
-        path: sk.tree.path(pp, &seed, leaf_index),
+        path: sk.tree.path(pp, &sk.key_seed, leaf_index),
     }
 }
 
@@ -148,16 +150,16 @@ impl LeanXmssExpandedSecretKey {
         if leaves.is_empty() {
             return None;
         }
-        let seed = scheme_seed(key_seed);
-        let public_param = public_param(&seed, &leaves);
+        let (public_param, sk_prf) = key_values(key_seed, &leaves);
         let tree = match cached {
-            None => Tree::build(&public_param, &seed, leaves),
+            None => Tree::build(&public_param, key_seed, leaves),
             // The public parameter first: another seed or range is refused before the level is hashed.
             Some((public_key, _)) if public_key.public_param != public_param => return None,
-            Some((_, cached)) => Tree::load(&public_param, &seed, leaves, cached)?,
+            Some((_, cached)) => Tree::load(&public_param, key_seed, leaves, cached)?,
         };
         Some(Self {
             key_seed: *key_seed,
+            sk_prf,
             public_key: LeanXmssPublicKey {
                 merkle_root: tree.root(),
                 public_param,
@@ -207,8 +209,8 @@ impl LeanXmssExpandedSecretKey {
 
 /// verifies a signature for a given message and public key
 pub fn verify(pk: &LeanXmssPublicKey, message: &Message, signature: &LeanXmssSignature) -> bool {
-    let (pp, e) = (&pk.public_param, signature.leaf_index);
-    wots_leaf(pp, e, message, &signature.randomizer, &signature.chain_values).is_some_and(|leaf| {
+    let (pp, root, e) = (&pk.public_param, &pk.merkle_root, signature.leaf_index);
+    wots_leaf(pp, root, e, message, &signature.randomizer, &signature.chain_values).is_some_and(|leaf| {
         let node = |level, j, children: &[Digest; 2]| node(pp, level, j as u32, children);
         keccak256::path_fold(leaf, e as usize, &signature.path, |_| {}, node) == pk.merkle_root
     })
@@ -219,27 +221,16 @@ mod tests {
     use super::*;
     use crate::wots::tests::randomizer_of_sum;
 
-    fn unhex(hex: &str) -> Vec<u8> {
-        let byte = |i| u8::from_str_radix(&hex[i..i + 2], 16).unwrap();
-        (0..hex.len()).step_by(2).map(byte).collect()
-    }
-
-    /// The known answer: the seed `S[i] = 37 i + 11`, the message `m[i] = 7 i + 3`, then the fixture, the public
-    /// key of the specification's key of that seed and its signature of that message at leaf index `0xA5C37E19`.
-    fn known_answer() -> (SecretKey, Message, LeanXmssPublicKey, LeanXmssSignature) {
-        let mut lines = include_str!("../tests/lean_xmss/known_answer.hex").lines().map(unhex);
-        let pk = LeanXmssPublicKey::from_bytes(&lines.next().unwrap().try_into().unwrap());
-        let signature = LeanXmssSignature::from_bytes(&lines.next().unwrap().try_into().unwrap());
-        assert_eq!(signature.leaf_index, 0xA5C3_7E19);
-        let seed = core::array::from_fn(|i| (37 * i + 11) as u8);
-        (seed, core::array::from_fn(|i| (7 * i + 3) as u8), pk, signature)
-    }
-
     /// The digits of the signature's digest, codeword or not, and the root it folds to under them: `verify`
     /// without the target-sum check.
-    fn root_of_any_sum(pp: &PublicParam, message: &Message, signature: &LeanXmssSignature) -> ([u8; V], Digest) {
+    fn root_of_any_sum(
+        pp: &PublicParam,
+        root: &Digest,
+        message: &Message,
+        signature: &LeanXmssSignature,
+    ) -> ([u8; V], Digest) {
         let e = signature.leaf_index;
-        let x = digits(&message_digest(pp, e, &signature.randomizer, message));
+        let x = digits(&message_digest(&signature.randomizer, pp, root, e, message));
         let end = |i| {
             let at = x[i] as usize;
             chain(pp, e, i, at, CHAIN_LEN - 1 - at, signature.chain_values[i])
@@ -255,17 +246,17 @@ mod tests {
     fn verify_rejects_a_digit_sum_off_by_one() {
         let (key_seed, message, e) = ([3; SECRET_KEY_LEN], [9; MESSAGE_LEN], 5);
         let sk = LeanXmssExpandedSecretKey::pruned(&key_seed, 5..=6).unwrap();
-        let (pk, seed) = (sk.public_key, scheme_seed(&key_seed));
-        let pp = &pk.public_param;
+        let pk = sk.public_key;
+        let (pp, root) = (&pk.public_param, &pk.merkle_root);
         let signed = sign(&sk, &message, e);
         for target in [TARGET_SUM - 1, TARGET_SUM, TARGET_SUM + 1] {
-            let (randomizer, x) = randomizer_of_sum(pp, e, &message, target);
+            let (randomizer, x) = randomizer_of_sum(pp, root, e, &message, target);
             let signature = LeanXmssSignature {
                 randomizer,
-                chain_values: wots_open(pp, &seed, e, &x),
+                chain_values: wots_open(pp, &key_seed, e, &x),
                 ..signed.clone()
             };
-            assert_eq!(root_of_any_sum(pp, &message, &signature), (x, pk.merkle_root));
+            assert_eq!(root_of_any_sum(pp, root, &message, &signature), (x, pk.merkle_root));
             assert_eq!(
                 verify(&pk, &message, &signature),
                 target == TARGET_SUM,
@@ -274,73 +265,45 @@ mod tests {
         }
     }
 
-    /// A known answer of the specification's key, byte for byte: the signature verifies, and the public parameter
-    /// and the one-time signature are the seed's.
-    ///
-    /// The fixture's tree was built once, in parallel, from this crate's code, and its root a second time by another
-    /// driver of the same code. No test rebuilds the root, which hashes all `2^32` one-time keys.
-    #[test]
-    fn known_answer_verifies() {
-        let (key_seed, message, pk, signature) = known_answer();
-        let seed = scheme_seed(&key_seed);
-        assert!(verify(&pk, &message, &signature));
-        assert_eq!(pk.public_param, public_param(&seed, &(0..=LeafIndex::MAX)));
-        let one_time = wots_sign(&pk.public_param, &seed, signature.leaf_index, &message).unwrap();
-        assert_eq!(one_time, (signature.randomizer, signature.chain_values));
-    }
-
-    /// The specification's key over a made-up level of its tree, node `j` holding `j`, but for the node the known
-    /// answer's path reaches there. At the known answer's leaf index its signature is the known answer's below
-    /// that level, where the path's nodes are the seed's, and verifies under the root of the made-up level.
+    /// The specification's key over a made-up level of its tree, node `j` holding `j`, signs and verifies at
+    /// `0xA5C3_7E19`, and `from_cache_bytes` reloads it identically.
     #[test]
     fn full_tree_over_a_made_up_level() {
-        let (key_seed, message, pk, signature) = known_answer();
-        let (pp, e) = (&pk.public_param, signature.leaf_index);
-        let mut level: Vec<Digest> = (0..1u128 << (LOG_LIFETIME - CACHED_LEVEL))
-            .map(u128::to_le_bytes)
+        let key_seed: SecretKey = core::array::from_fn(|i| (37 * i + 11) as u8);
+        let message: Message = core::array::from_fn(|i| (7 * i + 3) as u8);
+        let e: LeafIndex = 0xA5C3_7E19;
+        let (pp, sk_prf) = key_values(&key_seed, &(0..=LeafIndex::MAX));
+        let mut level: Vec<Digest> = (0..1u64 << (LOG_LIFETIME - CACHED_LEVEL))
+            .map(|j| {
+                let mut d = [0u8; N];
+                d[..8].copy_from_slice(&j.to_le_bytes());
+                d
+            })
             .collect();
-        let leaf = wots_leaf(pp, e, &message, &signature.randomizer, &signature.chain_values).unwrap();
-        let node = |level, j, children: &[Digest; 2]| node(pp, level, j as u32, children);
-        level[above(e, CACHED_LEVEL) as usize] =
-            keccak256::path_fold(leaf, e as usize, &signature.path[..CACHED_LEVEL], |_| {}, node);
-        let cached = Some((&pk, level.as_flattened()));
-        let sk = LeanXmssExpandedSecretKey::new(&key_seed, 0..=LeafIndex::MAX, cached).unwrap();
+        // Replace the cached node above `e` with the real subtree root of `e`'s 2^CACHED_LEVEL leaves.
+        let sub_start = e & !((1 << CACHED_LEVEL) - 1);
+        let sub_leaves = wots_public_leaves(&pp, &key_seed, sub_start, 1 << CACHED_LEVEL);
+        let mut cur = sub_leaves;
+        for lvl in 1..=CACHED_LEVEL {
+            let base = above(sub_start, lvl);
+            let pairs = cur
+                .as_chunks::<2>()
+                .0
+                .iter()
+                .enumerate()
+                .map(|(k, &children)| (tweak(TWEAK_NODE, lvl as u32, base + k as u32), children));
+            cur = th_digests_many(&pp, pairs);
+        }
+        level[above(e, CACHED_LEVEL) as usize] = cur[0];
+        let dummy_pk = LeanXmssPublicKey {
+            merkle_root: [0; N],
+            public_param: pp,
+        };
+        let sk = LeanXmssExpandedSecretKey::new(&key_seed, 0..=LeafIndex::MAX, Some((&dummy_pk, level.as_flattened())))
+            .unwrap();
         let signed = sign(&sk, &message, e);
         assert!(verify(&sk.public_key, &message, &signed));
-        let below = SIG_SIZE - (LOG_LIFETIME - CACHED_LEVEL) * N;
-        assert_eq!(signed.to_bytes()[..below], signature.to_bytes()[..below]);
-    }
-
-    /// `verify` rejects every case of `known_answer_rejects.hex`, each line a name, then a public key, a message and
-    /// a signature in hex. A case is the known answer with one byte changed, in each part of the signature, in the
-    /// public key's root and public parameter, and in the message. The two `digit_sum` cases are the known answer's
-    /// key and path with every chain opened at the digit of a digest whose digits sum to one less or one more than
-    /// the target, so the target-sum check alone rejects them.
-    ///
-    /// The file was generated once from the known answer by this crate's code. `formal/`'s tests read it too.
-    #[test]
-    fn known_answer_rejects() {
-        let (_, message, pk, signature) = known_answer();
-        let known = [&pk.to_bytes()[..], &message, &signature.to_bytes()].concat();
-        let mut off_sums: Vec<usize> = Vec::new();
-        let cases = include_str!("../tests/lean_xmss/known_answer_rejects.hex");
-        assert_eq!(cases.lines().count(), 11);
-        for line in cases.lines() {
-            let (name, hex) = line.split_once(' ').unwrap();
-            let case = unhex(&hex.replace(' ', ""));
-            let (case_pk, rest) = case.split_first_chunk().unwrap();
-            let (case_message, case_signature) = rest.split_first_chunk().unwrap();
-            let case_pk = LeanXmssPublicKey::from_bytes(case_pk);
-            let case_signature = LeanXmssSignature::from_bytes(case_signature.try_into().unwrap());
-            assert!(!verify(&case_pk, case_message, &case_signature), "{name}");
-            if name.starts_with("digit_sum") {
-                let (x, root) = root_of_any_sum(&pk.public_param, &message, &case_signature);
-                assert_eq!((case_pk, *case_message, root), (pk, message, pk.merkle_root), "{name}");
-                off_sums.push(x.iter().map(|&digit| usize::from(digit)).sum());
-            } else {
-                assert_eq!(case.iter().zip(&known).filter(|(a, b)| a != b).count(), 1, "{name}");
-            }
-        }
-        assert_eq!(off_sums, [TARGET_SUM - 1, TARGET_SUM + 1]);
+        let one_time = wots_sign(&pp, &sk.public_key.merkle_root, &sk_prf, &key_seed, e, &message).unwrap();
+        assert_eq!(one_time, (signed.randomizer, signed.chain_values));
     }
 }

@@ -667,7 +667,11 @@ pub fn execute(
                 let input: [F128; STATE_CELLS] = std::array::from_fn(|c| m.read(cells[c]));
                 let mut lanes = crate::keccak::state_of_cells(k.in_odd, |c| input[c]);
                 primitives::hash::keccak_f(&mut lanes);
-                let output = crate::keccak::cells_of_state(&lanes, k.out_odd);
+                let mut output = crate::keccak::cells_of_state(&lanes, k.out_odd);
+                if matches!(k.out_cells, OutCells::Digest144) {
+                    assert!(!k.out_odd, "Digest144 requires even output layout");
+                    output[1] = F128::new(lanes[2] & 0xffff, 0);
+                }
                 for (&cell, &v) in cells[STATE_CELLS..written].iter().zip(&output) {
                     m.put(cell, v).map_err(fail)?;
                 }

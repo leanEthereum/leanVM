@@ -39,6 +39,8 @@ pub const ROUNDS: usize = 24;
 /// The first bit of Keccak's `10*1` padding, as the byte XORed right after the
 /// message. It is the only difference from FIPS 202's 256-bit hash, whose suffix makes it `0x06`.
 pub const PAD_FIRST: u8 = 0x01;
+/// SHAKE256's padding byte (`1111` domain suffix + `10*1`).
+pub const SHAKE_PAD_FIRST: u8 = 0x1F;
 /// The last bit of the `10*1` padding, XORed into the rate's last byte.
 pub const PAD_LAST: u8 = 0x80;
 
@@ -94,7 +96,8 @@ mod lanes;
 pub mod positions;
 
 pub use lanes::{
-    digest_halves_from, first_nonce, hash_many, hash_many_from_state, hash_many_from_state_uninit, keccak_f_many, lanes,
+    digest_144_from, digest_halves_from, first_nonce, hash_many, hash_many_from_state, hash_many_from_state_uninit,
+    keccak_f_many, lanes,
 };
 
 #[cfg(all(target_arch = "x86_64", target_feature = "avx512f"))]
@@ -126,11 +129,11 @@ fn block_of(bytes: &[u8; RATE]) -> [u64; RATE_LANES] {
 
 /// The final block: the last `tail.len() < RATE` message bytes, then the padding, as rate lanes.
 #[inline]
-fn final_block(tail: &[u8]) -> [u64; RATE_LANES] {
+fn final_block(tail: &[u8], pad_first: u8) -> [u64; RATE_LANES] {
     assert!(tail.len() < RATE, "a final block holds fewer than RATE message bytes");
     let mut bytes = [0u8; RATE];
     bytes[..tail.len()].copy_from_slice(tail);
-    bytes[tail.len()] ^= PAD_FIRST;
+    bytes[tail.len()] ^= pad_first;
     bytes[RATE - 1] ^= PAD_LAST;
     block_of(&bytes)
 }
@@ -179,9 +182,63 @@ impl Hasher {
 
     pub fn finalize(&self) -> [u8; OUT_LEN] {
         let mut state = self.state;
-        absorb(&mut state, &final_block(&self.buf[..self.buf_len]));
+        absorb(&mut state, &final_block(&self.buf[..self.buf_len], PAD_FIRST));
         digest_of(&state)
     }
+}
+
+/// SHAKE256 (FIPS 202) of `parts` concatenated, read to `out.len()` bytes: the sponge over Keccak-f\[1600\] at rate
+/// [`RATE`], the byte XORed right after the message `0x1F` in place of Keccak-256's [`PAD_FIRST`].
+pub fn shake256(parts: &[&[u8]], out: &mut [u8]) {
+    let mut hasher = Hasher::new();
+    for part in parts {
+        hasher.update(part);
+    }
+    let mut state = hasher.state;
+    absorb(&mut state, &final_block(&hasher.buf[..hasher.buf_len], SHAKE_PAD_FIRST));
+    let mut blocks = out.chunks_mut(RATE).peekable();
+    while let Some(block) = blocks.next() {
+        let lanes = state.iter().flat_map(|lane| lane.to_le_bytes());
+        for (byte, from) in block.iter_mut().zip(lanes) {
+            *byte = from;
+        }
+        if blocks.peek().is_some() {
+            keccak_f(&mut state);
+        }
+    }
+}
+
+/// Bytes of FIPS 205's compressed address `ADRSc`, used in SHAKE256 key and secret derivation.
+pub const ADRS_LEN: usize = 22;
+/// A compressed address.
+pub type Adrs = [u8; ADRS_LEN];
+
+pub const ADRS_WOTS_PRF: u8 = 5;
+pub const ADRS_KEYS: u8 = 9;
+
+/// `ADRSc = layer (1) | tree (8) | type (1) | keypair (4) | word2 (4) | word3 (4)`, big endian.
+pub fn adrs(layer: usize, tree: u64, typ: u8, keypair: u32, word2: u32, word3: u32) -> Adrs {
+    let mut out = [0; ADRS_LEN];
+    out[0] = layer as u8;
+    out[1..9].copy_from_slice(&tree.to_be_bytes());
+    out[9] = typ;
+    out[10..14].copy_from_slice(&keypair.to_be_bytes());
+    out[14..18].copy_from_slice(&word2.to_be_bytes());
+    out[18..22].copy_from_slice(&word3.to_be_bytes());
+    out
+}
+
+/// FIPS 205's pure framing of `context`, `0 | len(context) | context`, in `F = len(context) + 2` bytes.
+pub const fn frame<const F: usize>(context: &[u8]) -> [u8; F] {
+    assert!(F == context.len() + 2 && context.len() < 256);
+    let mut out = [0; F];
+    out[1] = context.len() as u8;
+    let mut k = 0;
+    while k < context.len() {
+        out[2 + k] = context[k];
+        k += 1;
+    }
+    out
 }
 
 impl Default for Hasher {
@@ -261,7 +318,7 @@ fn hash_from_state(data: &[u8], state: &[u64; STATE_LANES]) -> [u8; OUT_LEN] {
     for block in blocks {
         absorb(&mut state, &block_of(block));
     }
-    absorb(&mut state, &final_block(tail));
+    absorb(&mut state, &final_block(tail, PAD_FIRST));
     digest_of(&state)
 }
 
@@ -276,7 +333,7 @@ pub fn final_state(data: &[u8]) -> [u64; STATE_LANES] {
     for block in blocks {
         absorb(&mut state, &block_of(block));
     }
-    for (s, b) in state.iter_mut().zip(&final_block(tail)) {
+    for (s, b) in state.iter_mut().zip(&final_block(tail, PAD_FIRST)) {
         *s ^= b;
     }
     state
@@ -356,6 +413,26 @@ mod tests {
             for (value, got) in values.iter().zip(got) {
                 input[at..at + 16].copy_from_slice(&value.to_le_bytes());
                 assert_eq!(got.to_le_bytes()[..], hash(&input)[..16], "len {len}");
+            }
+        }
+    }
+
+    /// An 18-byte value XORed into a final state's zeroed bytes gives the first 18 bytes of the digest, batched and in
+    /// the remainder.
+    #[test]
+    fn digest_144_from_a_final_state_match_hashing() {
+        for (len, at) in [(84, 64), (68, 48), (164, 144)] {
+            let mut input = pattern(len);
+            input[at..at + 18].fill(0);
+            let template = final_state(&input);
+            let values: Vec<[u8; 18]> = (1..2 * MAX_WIDTH + 2)
+                .map(|i| core::array::from_fn(|j| ((i * 53 + j * 17) & 0xff) as u8))
+                .collect();
+            let mut got = vec![[0u8; 18]; values.len()];
+            digest_144_from(&template, at % RATE / 8, at % RATE / 8 + 2, &values, &mut got);
+            for (value, got) in values.iter().zip(got) {
+                input[at..at + 18].copy_from_slice(value);
+                assert_eq!(got[..], hash(&input)[..18], "len {len}");
             }
         }
     }

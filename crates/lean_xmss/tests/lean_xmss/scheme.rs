@@ -80,7 +80,7 @@ fn pruned_keys_of_one_seed_have_their_own_parameters() {
     let params = [
         *pk_public_param(&pk),
         *pk_public_param(&other_pk),
-        public_param(&scheme_seed(&seed), &(0..=LeafIndex::MAX)),
+        key_values(&seed, &(0..=LeafIndex::MAX)).0,
     ];
     assert!(params[0] != params[1] && params[0] != params[2] && params[1] != params[2]);
     assert_ne!(pk.to_bytes()[..N], other_pk.to_bytes()[..N]);
@@ -95,10 +95,10 @@ fn pruned_keys_of_one_seed_have_their_own_parameters() {
 fn pruned_public_keys_match_the_specification() {
     let leaf_indices = [7..=7, 0..=2, 1020..=1030, u32::MAX - 2..=u32::MAX];
     let public_keys = [
-        "4865de9aa688a2f952ac8fff529cdea7611acd707e4659b6efcb6cf2e5b694f3",
-        "d062970d620b9d62d06a86fe42d174aab37639e62ea04b395ee50cb715482ffb",
-        "ebe3f836a8e87c41cbd1c12782b1d823cfae1d7d2f4df46e0b953ebce94dc4b3",
-        "326616e24bc683119524197988ecf016132d7fdb15dec7e875d617a5dc0ae018",
+        "5cf60eea189371969942893acdcb55880a00b6f5d60a127d710276b6893d9e81bd8e0bc3",
+        "a4b61e71d4aed6652cc0dbc7deb4dfe968f9e33c16a3d89397e8260294f609ce1fac7562",
+        "2aa7b63e49267439c5ca981d8f57666e83974ff89e2f937f77e207861a3bb513f2e0a8ae",
+        "ef46a50c8129d6660068fdc85a38c3c04d9db808797a84d801f326557a535698bbd5476a",
     ];
     for (k, (leaf_indices, public_key)) in leaf_indices.into_iter().zip(public_keys).enumerate() {
         let hex = |bytes: [u8; PUB_KEY_SIZE]| bytes.map(|byte| format!("{byte:02x}")).concat();
@@ -154,7 +154,7 @@ fn cache_round_trip() {
     assert!(LeanXmssExpandedSecretKey::from_cache_bytes(&seed, &other_pk, &bytes).is_none());
 }
 
-/// The address layout, and `Th` as the leanVM hash of `P | A | M`.
+/// The address layout, and `Th` as the leanVM hash of `pad32(P) | A | M`.
 #[test]
 fn address_layout() {
     let tw = tweak(TWEAK_NODE, 0x12, 0x89abcdef).step(5);
@@ -162,7 +162,7 @@ fn address_layout() {
     assert_eq!(address(&tw)[8..], [0; 8]);
     let pp: PublicParam = std::array::from_fn(|i| i as u8 + 1);
     let payload = [9u8; N];
-    let input = [&pp[..], &address(&tw), &payload].concat();
+    let input = [&pad32(&pp)[..], &address(&tw), &payload].concat();
     assert_eq!(th(&pp, &tw, &payload)[..], keccak256::hash(&input)[..N]);
 }
 

@@ -65,14 +65,18 @@ fn invalid_arg(reason: String) -> Error {
     Error::new(Status::InvalidArg, reason)
 }
 
-fn bytes32(bytes: &[u8], what: &str) -> Result<[u8; 32]> {
+fn bytes_exact<const N: usize>(bytes: &[u8], what: &str) -> Result<[u8; N]> {
     bytes
         .try_into()
-        .map_err(|_| invalid_arg(format!("{what} must be 32 bytes, got {}", bytes.len())))
+        .map_err(|_| invalid_arg(format!("{what} must be {N} bytes, got {}", bytes.len())))
+}
+
+fn bytes32(bytes: &[u8], what: &str) -> Result<[u8; 32]> {
+    bytes_exact(bytes, what)
 }
 
 fn to_message(bytes: &[u8]) -> Result<Message> {
-    bytes32(bytes, "message")
+    bytes_exact(bytes, "message")
 }
 
 /// JavaScript numbers are doubles; reject anything that is not exactly a `u32` rather than

@@ -7,6 +7,7 @@
 //! ```
 
 use primitives::field::{F128, powers};
+use primitives::hash::STATE_LANES;
 use primitives::multilinear::eq_table;
 use verifier::keccak::{BITS, EMBED_BITS, PACK, RMFE_EMBED, along, linear_transpose};
 
@@ -21,13 +22,23 @@ pub struct Claim {
 }
 
 /// The first claim's weights: on the outputs at the caller's `instance` point, a random combination
-/// of the lanes as words, bit `z` of a word weighing `x^z`, at a random segment.
+/// of the lanes as words plus the low 16 bits of lane 2, at a random segment.
 pub fn first_claim(instance: &[F128], segment: &[F128], r_lane: &[F128]) -> Claim {
     let lanes = eq_table(r_lane);
     Claim {
         mu: eq_table(&instance[..4]).try_into().expect("four low variables"),
         point: [&instance[4..], segment].concat(),
-        weights: (0..BITS).map(|j| lanes[j / 64] * F128::new(1 << (j % 64), 0)).collect(),
+        weights: (0..BITS)
+            .map(|j| {
+                let (lane, z) = (j / 64, j % 64);
+                let w = if lane == 2 && z < 16 {
+                    lanes[lane] + lanes[STATE_LANES]
+                } else {
+                    lanes[lane]
+                };
+                w * F128::new(1 << z, 0)
+            })
+            .collect(),
     }
 }
 

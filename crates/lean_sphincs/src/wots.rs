@@ -44,10 +44,17 @@ impl OtsKey {
     }
 }
 
-/// The starts of the `v` chains of a one-time key, one `PRF` each.
+/// The starts of the `v` chains of a one-time key: SHAKE256 of
+/// `PK.seed | ADRSc(layer, tree, WOTS_PRF, leaf) | SK.seed`, read to `v n` bytes.
 fn wots_secrets(sk: &ExpandedKey, key: &OtsKey) -> [Digest; V] {
-    let adrs = key.adrs(WOTS_PRF);
-    core::array::from_fn(|i| prf(&sk.pk_seed, &sk.sk_seed, &adrs.with_chain(i as u32)))
+    let mut out = [[0; N]; V];
+    secrets(
+        &sk.pk_seed,
+        &sk.sk_seed,
+        &keccak256::adrs(key.layer, key.tree, ADRS_WOTS_PRF, key.leaf, 0, 0),
+        &mut out,
+    );
+    out
 }
 
 /// `chain`: `steps` steps of chain `i` from position `start`; a step's hash
@@ -56,7 +63,7 @@ fn chain(pk_seed: &PkSeed, key: &OtsKey, i: usize, start: usize, steps: usize, v
     debug_assert!(start + steps < CHAIN_LEN);
     let adrs = key.adrs(WOTS_HASH).with_chain(i as u32);
     (start..start + steps).fold(value, |current, from| {
-        th(pk_seed, &adrs.with_hash(from as u32), &current)
+        th_digest(pk_seed, &adrs.with_hash(from as u32), &current)
     })
 }
 
@@ -65,14 +72,14 @@ fn wots_leaf_hash(pk_seed: &PkSeed, key: &OtsKey, ends: &[Digest; V]) -> Digest 
     th_digests(pk_seed, &key.adrs(WOTS_PK), ends)
 }
 
-/// The hash of `Enc(K, M, c)` before its counter: `PK.seed | ADRS_enc(K) | M`.
+/// The hash of `Enc(K, M, c)` before its counter: `pad32(PK.seed) | ADRS_enc(K) | pad32(M)`.
 fn encoder(pk_seed: &PkSeed, key: &OtsKey, message: &Digest) -> keccak256::Hasher {
     let mut hasher = hasher(pk_seed, &key.adrs(WOTS_ENC));
-    hasher.update(message);
+    hasher.update(&pad32(message));
     hasher
 }
 
-/// `Enc(K, M, c)`: `Trunc_n(H(PK.seed | ADRS_enc(K) | M | BE_32(c)))` as a codeword,
+/// `Enc(K, M, c)`: `Trunc_n(H(pad32(PK.seed) | ADRS_enc(K) | pad32(M) | BE_32(c)))` as a codeword,
 /// or `None` if this counter's digest is not one.
 fn encode(encoder: &keccak256::Hasher, c: u32) -> Option<[u8; V]> {
     codeword(&keccak256::truncate(
@@ -83,8 +90,8 @@ fn encode(encoder: &keccak256::Hasher, c: u32) -> Option<[u8; V]> {
 /// `base_2b(D, w, v)` (FIPS 205 Algorithm 4): the digest as `v` chunks of `w` bits,
 /// most significant first; a codeword if they sum to `T`.
 fn codeword(digest: &Digest) -> Option<[u8; V]> {
-    let d = u128::from_be_bytes(*digest);
-    let x: [u8; V] = core::array::from_fn(|i| ((d >> (W * (V - 1 - i))) & (CHAIN_LEN as u128 - 1)) as u8);
+    const _: () = assert!(W == 2 && 4 * N == V);
+    let x: [u8; V] = core::array::from_fn(|i| (digest[i / 4] >> (6 - 2 * (i % 4))) & 3);
     (x.iter().map(|&chunk| chunk as usize).sum::<usize>() == TARGET_SUM).then_some(x)
 }
 

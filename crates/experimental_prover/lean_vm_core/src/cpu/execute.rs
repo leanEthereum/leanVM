@@ -1411,7 +1411,11 @@ pub(super) fn walk<M: Machine>(
                 let mut lanes = crate::keccak::state_of_cells(k.in_odd, |c| input[c]);
                 keccak_step.step(&lanes);
                 primitives::hash::keccak_f(&mut lanes);
-                let output = crate::keccak::cells_of_state(&lanes, k.out_odd);
+                let mut output = crate::keccak::cells_of_state(&lanes, k.out_odd);
+                if matches!(k.out_cells, OutCells::Digest144) {
+                    assert!(!k.out_odd, "Digest144 requires even output layout");
+                    output[1] = F128::new(lanes[2] & 0xffff, 0);
+                }
                 for c in STATE_CELLS..written {
                     r[c] = m.put_counted(cells[c], output[c - STATE_CELLS])?;
                 }

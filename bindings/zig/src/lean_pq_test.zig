@@ -1,8 +1,8 @@
 const std = @import("std");
 const lpq = @import("lean_pq");
 
-const message: lpq.Message = [_]u8{0x42} ** 32;
-const other_message: lpq.Message = [_]u8{0x43} ** 32;
+const message: lpq.Message = [_]u8{0x42} ** lpq.message_len;
+const other_message: lpq.Message = [_]u8{0x43} ** lpq.message_len;
 
 test "leanXMSS signs and verifies" {
     const seed: lpq.Seed = [_]u8{1} ** 32;

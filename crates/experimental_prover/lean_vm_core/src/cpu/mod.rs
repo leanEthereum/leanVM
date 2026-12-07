@@ -286,21 +286,19 @@ pub fn prove(
     // Memory binds every step's input and output words. Their value columns are
     // virtual: the inputs route to q_keccak through `slot_claims`, the outputs are
     // the reduction's claim on the permutation's output.
-    let mut slots = finish_claims(l, bus.claims, &table_claims, r_pi);
+    let slots = finish_claims(l, bus.claims, &table_claims, r_pi);
     let output = keccak_output_claim(&table_claims);
 
     // Run the Keccak reduction over the witness rebuilt from q_keccak's input
-    // states; it returns two claims on the committed `q_keccak`, discharged by the
-    // PCS below in the SAME WHIR as every leanVM point claim: one ring-switched,
-    // one appended to the point claims.
+    // states; it returns ring-switched claims on the committed `q_keccak`,
+    // discharged by the PCS below in the SAME WHIR as every leanVM point claim.
     let keccak_reduction = w.keccak_reduction;
     let witness::Placement { offset, n_vars } = w.layout.placements[QKECCAK];
     let q_keccak = &w.q[offset..][..1 << n_vars];
     let openings = crate::stage!("Keccak reduction", || {
         keccak_reduction.prove(&mut ps, q_keccak, &output)
     });
-    let (ring, outputs) = openings.into_pcs_claims(offset);
-    slots.extend(outputs);
+    let ring = openings.into_pcs_claims(offset);
     crate::stage!("PCS open", || { pcs::open(&mut ps, committed, w.q, &slots, &ring) });
     Ok((
         ps.into_proof(),

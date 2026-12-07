@@ -84,6 +84,12 @@ unsafe fn bytes32(data: *const u8, len: usize, name: &str) -> Result<[u8; 32], S
         .map_err(|_| format!("{name} must be exactly 32 bytes, got {len}"))
 }
 
+unsafe fn message_bytes(data: *const u8, len: usize) -> Result<Message, String> {
+    bytes(data, len, "message")?
+        .try_into()
+        .map_err(|_| format!("message must be exactly {MESSAGE_LEN} bytes, got {len}"))
+}
+
 unsafe fn records<'a>(
     data: *const u8,
     count: usize,
@@ -289,7 +295,7 @@ pub unsafe extern "C" fn lpq_xmss_secret_key_sign(
 ) -> c_int {
     ffi(|| {
         let key = handle(key, "secret-key")?;
-        let message = bytes32(message, message_len, "message")?;
+        let message = message_bytes(message, message_len)?;
         let signature = key
             .0
             .sign(&message, leaf_index)
@@ -316,7 +322,7 @@ pub unsafe extern "C" fn lpq_xmss_verify(
         let public_key =
             xmss::PublicKey::from_bytes(bytes(public_key, public_key_len, "public key")?)
                 .map_err(|e| e.to_string())?;
-        let message = bytes32(message, message_len, "message")?;
+        let message = message_bytes(message, message_len)?;
         let signature = xmss::Signature::from_bytes(bytes(signature, signature_len, "signature")?)
             .map_err(|e| e.to_string())?;
         public_key
@@ -396,7 +402,7 @@ pub unsafe extern "C" fn lpq_sphincs_secret_key_sign(
 ) -> c_int {
     ffi(|| {
         let key = handle(key, "secret-key")?;
-        let message = bytes32(message, message_len, "message")?;
+        let message = message_bytes(message, message_len)?;
         let signature = key.0.sign(&message);
         put_buffer(out, signature.to_bytes().to_vec())
     })
@@ -420,7 +426,7 @@ pub unsafe extern "C" fn lpq_sphincs_verify(
         let public_key =
             sphincs::PublicKey::from_bytes(bytes(public_key, public_key_len, "public key")?)
                 .map_err(|e| e.to_string())?;
-        let message = bytes32(message, message_len, "message")?;
+        let message = message_bytes(message, message_len)?;
         let signature =
             sphincs::Signature::from_bytes(bytes(signature, signature_len, "signature")?)
                 .map_err(|e| e.to_string())?;
@@ -491,7 +497,7 @@ unsafe fn inputs<'a>(
     Ok((children, xmss, sphincs))
 }
 
-/// Claim lists, from concatenated 64-byte public key | message records.
+/// Claim lists, from concatenated 72-byte public key | message records.
 type Claims = (
     Vec<(xmss::PublicKey, Message)>,
     Vec<(sphincs::PublicKey, Message)>,

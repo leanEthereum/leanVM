@@ -27,10 +27,10 @@
 //! every pass walks once, at their summed weight.
 
 use primitives::field::{F64, F128};
-use primitives::hash::STATE_LANES;
 use primitives::transcript::ProverState;
 use protocol::first_claim;
 use verifier::keccak::LANE_BITS;
+use verifier::layout::KECCAK_OUTPUT_LANES;
 
 mod kernels;
 mod layer;
@@ -53,7 +53,7 @@ pub use witness::{Shape, Witness, commit_states};
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct OutputClaim {
     pub instance: Vec<F128>,
-    pub lanes: [F128; STATE_LANES],
+    pub lanes: [F128; KECCAK_OUTPUT_LANES],
 }
 
 impl Witness {
@@ -75,8 +75,8 @@ impl Witness {
         let r_lane = ps.sample_vec(LANE_BITS);
         let first = first_claim(&output.instance, &segment, &r_lane);
         // The last segment's output is the caller's, and the prover sends the committed ones' part.
-        let (words, committed_value) =
-            tracing::info_span!("Outputs").in_scope(|| open::output_words(shape, committed, &output.instance, &first));
+        let (slices, committed_value) =
+            tracing::info_span!("Outputs").in_scope(|| open::output_slices(shape, committed, &output.instance, &first));
         if shape.segments() > 1 {
             ps.add_scalar(committed_value);
         }
@@ -90,7 +90,7 @@ impl Witness {
         drop(tables);
 
         let _span = tracing::info_span!("Openings").entered();
-        let outputs = (shape.segments() > 1).then(|| open::open_outputs(ps, shape, &output.instance, &first, words));
+        let outputs = (shape.segments() > 1).then(|| open::open_outputs(ps, shape, &output.instance, &first, slices));
         let inputs = open::open_inputs(ps, shape, committed, &claim);
         Openings { outputs, inputs }
     }

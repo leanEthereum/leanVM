@@ -8,7 +8,7 @@ use std::ops::{Add, AddAssign};
 
 use crate::field::{E, K};
 use crate::hash::{KECCAK_PI, KECCAK_RC, KECCAK_RHO, ROUNDS, STATE_LANES};
-use crate::layout::K_BITS;
+use crate::layout::{K_BITS, KECCAK_OUTPUT_LANES};
 use crate::multilinear::{dot, eq_kernel, log2_ceil, multilinear_eval, poly_eval};
 use crate::transcript::{Transcript, grinding_bits, sumcheck};
 use crate::{VerifierError, require};
@@ -230,16 +230,16 @@ fn open(
     Ok((slot, row, value))
 }
 
-/// What the reduction leaves: the committed segment outputs as words at one point of q_keccak, if any segment's
+/// What the reduction leaves: the committed segment outputs as 64 slices at one point of q_keccak, if any segment's
 /// output is committed, and the column's 64 slices at another.
 pub(crate) struct KeccakOpenings {
-    pub outputs: Option<(Vec<E>, E)>,
+    pub outputs: Option<(Vec<E>, Vec<E>)>,
     pub inputs: (Vec<E>, Vec<E>),
 }
 
 /// The reduction: a random claim on every segment's output at `instance`, `depth` layers down to the committed inputs.
-/// The last segment's output is the permutation's, claimed by `output`, its lanes as words at `instance`; the others
-/// are committed.
+/// The last segment's output is the permutation's, claimed by `output`, its 25 lanes as words plus the low 32 bits of
+/// lane 2 at `instance`; the others are committed.
 pub(crate) fn verify_keccak(
     transcript: &mut Transcript,
     shape: KeccakShape,
@@ -249,7 +249,7 @@ pub(crate) fn verify_keccak(
     // `replay_unchecked` reaches this with a child's announced shape, where the contract is an error and
     // never a panic. The pack bound is what keeps `pack_bits` below from underflowing.
     require(
-        instance.len() == shape.log_steps && output.len() == STATE_LANES && shape.log_steps >= PACK_BITS,
+        instance.len() == shape.log_steps && output.len() == KECCAK_OUTPUT_LANES && shape.log_steps >= PACK_BITS,
         VerifierError::AnnouncedTableSizes,
     )?;
     // One message, the segment then the lane: the first claim is multilinear in them.
@@ -257,10 +257,20 @@ pub(crate) fn verify_keccak(
     transcript.grind_check(grinding_bits((segment_bits + LANE_BITS) as u128))?;
     let segment = transcript.samples(segment_bits);
     let point = [&instance[PACK_BITS..], &segment[..]].concat();
-    // The first claim combines the output lanes as words: bit z of a word weighs x^z.
+    // The first claim combines the output lanes as words, plus the low 16 bits of lane 2 at slot `STATE_LANES`.
     let lanes = eq_kernel(&transcript.samples(LANE_BITS));
-    let weights = (0..BITS).map(|j| lanes[j / 64] * K(1 << (j % 64))).collect();
-    let last = eq_kernel(&segment)[shape.segments() - 1] * dot(&lanes[..STATE_LANES], output);
+    let weights = (0..BITS)
+        .map(|j| {
+            let (lane, z) = (j / 64, j % 64);
+            let w = if lane == 2 && z < 16 {
+                lanes[lane] + lanes[STATE_LANES]
+            } else {
+                lanes[lane]
+            };
+            w * K(1 << z)
+        })
+        .collect();
+    let last = eq_kernel(&segment)[shape.segments() - 1] * dot(&lanes[..KECCAK_OUTPUT_LANES], output);
     let committed = if shape.segments() > 1 {
         transcript.next_scalar()?
     } else {
@@ -277,15 +287,15 @@ pub(crate) fn verify_keccak(
         claim = verify_layer(transcript, shape, step, &claim)?;
     }
 
-    // The committed outputs, whose instance weights are an eq already: slice 0 holds the slot's weight, the others x^z times it.
+    // The committed outputs, whose instance weights are an eq already: 64 slices at `(instance, slot)`.
     let mut outputs = None;
     if shape.segments() > 1 {
         let (slot, weights, value) = open(transcript, shape, &first, 1, shape.segments() - 1, committed)?;
-        let word = transcript.next_scalar()?;
+        let slices = transcript.next_scalars(K_BITS)?;
         if transcript.checked() {
-            require(weights[0] * word == value, VerifierError::KeccakOutputOpening)?;
+            require(dot(&weights, &slices) == value, VerifierError::KeccakOutputOpening)?;
         }
-        outputs = Some(([instance, &slot].concat(), word));
+        outputs = Some(([instance, &slot].concat(), slices));
     }
     // The inputs: the instances of a pack first, then the slot.
     let (low, value) = sumcheck(transcript, claim.value, 3, &[None; PACK_BITS])?;

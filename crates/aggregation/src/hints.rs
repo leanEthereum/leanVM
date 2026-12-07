@@ -1,23 +1,23 @@
 //! Hint streams and the raw signatures' witnesses.
 
-use super::cells::{count, exponent_bytes, pack_16_bytes};
+use super::cells::{count, exponent_bytes, pack_2_bytes, pack_16_bytes};
 use super::error::AggregateError;
 use lean_sphincs::{LeanSphincsPublicKey, LeanSphincsSignature};
 use lean_vm_core::cpu::to_scalar;
 use lean_xmss::{LeanXmssPublicKey, LeanXmssSignature};
 use primitives::field::F128;
 
-// Both schemes' one-time keys go through the guest's one WOTS+C walk: the same chain
-// length and digits dispatched a group at a time. leanSPHINCS groups DIGIT_GROUP
-// digits, the last chain alone; leanXMSS LX_DIGIT_GROUP. A chain step's address
-// leaves out the chain index in leanXMSS, where it follows the value.
-pub(super) const DIGIT_GROUP: usize = 3;
+// Both schemes' one-time keys go through WOTS+C walks: the same chain length and
+// digits dispatched a group at a time. leanSPHINCS groups DIGIT_GROUP digits (2,
+// dividing 72 evenly); leanXMSS groups LX_DIGIT_GROUP (4, dividing 72 evenly).
+pub(super) const DIGIT_GROUP: usize = 2;
 /// The guest's `LX_DIGIT_GROUP`.
 pub(super) const LX_DIGIT_GROUP: usize = 4;
 /// The guest's `LX_WINDOW`: index bits a path dispatch covers.
-pub(super) const LX_WINDOW: usize = 8;
+pub(super) const LX_WINDOW: usize = 4;
 const _: () = assert!(
-    lean_sphincs::internals::W * lean_sphincs::internals::V == 128 && lean_sphincs::internals::V % DIGIT_GROUP == 1
+    lean_sphincs::internals::W * lean_sphincs::internals::V == 144
+        && lean_sphincs::internals::V.is_multiple_of(DIGIT_GROUP)
 );
 const _: () = assert!(
     lean_xmss::internals::W == lean_sphincs::internals::W && lean_xmss::internals::V.is_multiple_of(LX_DIGIT_GROUP)
@@ -25,15 +25,14 @@ const _: () = assert!(
 // The guest dispatches on a leaf index a window at a time.
 const _: () = assert!(lean_xmss::LOG_LIFETIME == 32 && lean_xmss::LOG_LIFETIME.is_multiple_of(LX_WINDOW));
 // The guest reads the leanSPHINCS digest as this shape lays it out: the FORS leaves
-// fill the first call's first 30 bytes, each byte in at most two of them, the tree
-// index's three bytes follow, the last in the second call, then the bottom leaf.
-// It reads the layers' leaves off those bytes, and places a FORS tree index in two
-// bytes and a codeword's digits a whole number to a byte.
+// fill the first 35 bytes (the first call's 32 bytes plus the second call's low 3),
+// then the tree index's three bytes and the bottom leaf's byte in the second call's
+// bytes 3..7.
 const _: () = assert!(lean_sphincs::internals::LAYER_HEIGHTS[0] == 8 && lean_sphincs::internals::LAYER_HEIGHTS[1] == 8);
 const _: () = assert!(lean_sphincs::internals::LAYER_HEIGHTS[2] == 10 && lean_sphincs::internals::LAYERS == 3);
 const _: () = assert!(
-    lean_sphincs::internals::MD_BYTES == 30
-        && lean_sphincs::internals::FORS_TREES * lean_sphincs::internals::FORS_HEIGHT == 240
+    lean_sphincs::internals::MD_BYTES == 35
+        && lean_sphincs::internals::FORS_TREES * lean_sphincs::internals::FORS_HEIGHT == 280
 );
 const _: () = assert!(
     lean_sphincs::internals::FORS_HEIGHT == 10
@@ -118,7 +117,9 @@ pub(super) fn lean_xmss_hints(
     sig: &LeanXmssSignature,
     message: &lean_xmss::Message,
 ) -> Result<SubHints, AggregateError> {
-    use lean_xmss::internals::{codeword, message_digest, pk_public_param, sig_chain_values, sig_path, sig_randomizer};
+    use lean_xmss::internals::{
+        codeword, message_digest, pk_public_param, pk_root, sig_chain_values, sig_path, sig_randomizer,
+    };
     let index = u64::from(sig.leaf_index());
     let windows = (0..lean_xmss::LOG_LIFETIME).step_by(LX_WINDOW).map(|s| index >> s);
     let mut hints: SubHints = vec![
@@ -129,15 +130,31 @@ pub(super) fn lean_xmss_hints(
         ),
     ];
     // The root is the key's, which the guest checks against the claim: only the codeword is needed.
-    let digest = message_digest(pk_public_param(pk), sig.leaf_index(), sig_randomizer(sig), message);
+    let digest = message_digest(
+        sig_randomizer(sig),
+        pk_public_param(pk),
+        pk_root(pk),
+        sig.leaf_index(),
+        message,
+    );
     let codeword = codeword(&digest).ok_or(AggregateError::InvalidSignature)?;
     for sibling in sig_path(sig) {
-        hints.push(("lx_path", vec![pack_16_bytes(sibling)]));
+        hints.push((
+            "lx_path",
+            vec![pack_16_bytes(&sibling[0..16]), pack_2_bytes(&sibling[16..18])],
+        ));
     }
-    hints.push(("randomizer", vec![pack_16_bytes(sig_randomizer(sig))]));
+    let rho = sig_randomizer(sig);
+    hints.push((
+        "randomizer",
+        vec![pack_16_bytes(&rho[0..16]), pack_2_bytes(&rho[16..18])],
+    ));
     hints.push(("lx_digits", digit_hints(&codeword, LX_DIGIT_GROUP).flatten().collect()));
     for value in sig_chain_values(sig) {
-        hints.push(("chain_starts", vec![pack_16_bytes(value)]));
+        hints.push((
+            "chain_starts",
+            vec![pack_16_bytes(&value[0..16]), pack_2_bytes(&value[16..18])],
+        ));
     }
     Ok(hints)
 }
@@ -145,8 +162,8 @@ pub(super) fn lean_xmss_hints(
 /// One leanSPHINCS signature's witness: the randomizer, the bytes of `H_msg`'s
 /// second call's low lane past the digest, each FORS tree's secret
 /// and the ordered children of every node on its climb, then per layer, bottom
-/// first, the encoding counter's bytes, the codeword digits (three at a time, in the
-/// exponent), the chain values they start from, and the ordered children of every
+/// first, the encoding counter's bytes, the codeword digits (`DIGIT_GROUP` at a time,
+/// in the exponent), the chain values they start from, and the ordered children of every
 /// node on the key's path.
 ///
 /// The guest derives the index and every FORS leaf from the digest itself, so
@@ -157,11 +174,9 @@ pub(super) fn lean_sphincs_hints(
     sig: &LeanSphincsSignature,
     message: &lean_sphincs::Message,
 ) -> Result<SubHints, AggregateError> {
+    let pack18 = |v: &lean_sphincs::internals::Digest| vec![pack_16_bytes(&v[0..16]), pack_2_bytes(&v[16..18])];
     let pk_seed = lean_sphincs::internals::pk_seed(pk);
-    let mut hints: SubHints = vec![(
-        "sp_rand",
-        vec![pack_16_bytes(lean_sphincs::internals::sig_randomizer(sig))],
-    )];
+    let mut hints: SubHints = vec![("sp_rand", pack18(lean_sphincs::internals::sig_randomizer(sig)))];
     let digest = lean_sphincs::internals::h_msg(
         lean_sphincs::internals::sig_randomizer(sig),
         pk_seed,
@@ -174,11 +189,19 @@ pub(super) fn lean_sphincs_hints(
         exponent_bytes(&digest[lean_sphincs::internals::DIGEST_BYTES..SP_LANE_END]),
     ));
     for tree in lean_sphincs::internals::sig_fors(sig) {
-        hints.push(("sp_fors_secrets", vec![pack_16_bytes(tree.secret())]));
+        hints.push(("sp_fors_secrets", pack18(tree.secret())));
     }
     // On every path the guest does not order a node and its sibling: it is handed the
-    // two children in order and checks that the node it holds is the one its bit names.
-    let ordered = |pair: &[lean_sphincs::internals::Digest; 2]| vec![pack_16_bytes(&pair[0]), pack_16_bytes(&pair[1])];
+    // two children in order (4 cells: `[L_lo, L_hi, R_lo, R_hi]`) and checks that the
+    // node it holds is the one its bit names.
+    let ordered = |pair: &[lean_sphincs::internals::Digest; 2]| {
+        vec![
+            pack_16_bytes(&pair[0][0..16]),
+            pack_2_bytes(&pair[0][16..18]),
+            pack_16_bytes(&pair[1][0..16]),
+            pack_2_bytes(&pair[1][16..18]),
+        ]
+    };
     let mut signed =
         lean_sphincs::internals::fors_recover(pk_seed, idx, &leaves, lean_sphincs::internals::sig_fors(sig), |pair| {
             hints.push(("sp_fors_nodes", ordered(pair)));
@@ -191,7 +214,7 @@ pub(super) fn lean_sphincs_hints(
         hints.push(("sp_counter", exponent_bytes(&layer_sig.counter().to_be_bytes())));
         hints.extend(digit_hints(&codeword, DIGIT_GROUP).map(|entry| ("digits", entry)));
         for value in layer_sig.wots() {
-            hints.push(("chain_starts", vec![pack_16_bytes(value)]));
+            hints.push(("chain_starts", pack18(value)));
         }
         signed = lean_sphincs::internals::tree_fold(
             pk_seed,

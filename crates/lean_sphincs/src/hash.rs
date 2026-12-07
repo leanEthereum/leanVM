@@ -1,10 +1,14 @@
 //! The address and the hash functions of FIPS 205, on Keccak-256.
 //!
-//! FIPS 205's SHAKE instances lay out `F`, `H`, `T_l` and `PRF` alike, as
-//! `PK.seed | ADRS | M` truncated to `n` bytes, so here they are one function,
-//! [`th`], `PRF` being [`th`] of `SK.seed`.
+//! `F`, `H` and `T_l` hash `pad32(PK.seed) | ADRS | M` truncated to `n = 18` bytes, with
+//! FIPS 205's 32-byte address and 18-byte values zero-padded to 32 bytes (two 16-byte VM
+//! cells).
+//!
+//! The secrets are SHAKE256, a function other than Keccak-256, of `PK.seed | ADRSc | SK.seed`,
+//! one call per one-time key (`WOTS_PRF`) and per FORS tree (`FORS_PRF`); the key derivation's
+//! call has type `KEYS`.
 
-use keccak256::Hasher;
+pub use keccak256::{ADRS_KEYS, ADRS_WOTS_PRF, Adrs as SecretAdrs, Hasher};
 
 use crate::*;
 
@@ -12,8 +16,15 @@ pub type PkSeed = [u8; N];
 
 /// FIPS 205's address: 32 bytes, eight big-endian words.
 pub const ADRS_LEN: usize = 32;
-/// The bytes before a payload: `PK.seed | ADRS`.
-pub const PREFIX_LEN: usize = N + ADRS_LEN;
+/// The bytes before a payload: `pad32(PK.seed) | ADRS`.
+pub const PREFIX_LEN: usize = PADDED_LEN + ADRS_LEN;
+
+/// Zero-pad an 18-byte value to 32 bytes (two VM cells) for cell-aligned `Th` inputs.
+pub fn pad32(value: &[u8; N]) -> [u8; PADDED_LEN] {
+    let mut out = [0u8; PADDED_LEN];
+    out[..N].copy_from_slice(value);
+    out
+}
 
 // Address types (FIPS 205 §4.2), and WOTS+C's encoding, which FIPS 205 has none of.
 pub const WOTS_HASH: u32 = 0;
@@ -21,9 +32,25 @@ pub const WOTS_PK: u32 = 1;
 pub const TREE: u32 = 2;
 pub const FORS_TREE: u32 = 3;
 pub const FORS_ROOTS: u32 = 4;
-pub const WOTS_PRF: u32 = 5;
-pub const FORS_PRF: u32 = 6;
 pub const WOTS_ENC: u32 = 7;
+
+/// Compressed address type for FORS leaf secrets in SHAKE256.
+pub const ADRS_FORS_PRF: u8 = 6;
+
+/// `b`: the height of the top tree a key keeps, all of it.
+pub const KEPT_HEIGHT: u8 = LAYER_HEIGHTS[LAYERS - 1] as u8;
+
+/// The key derivation's first `n` bytes: the scheme's name, zeros, then [`KEPT_HEIGHT`].
+pub const KEYS_PREFIX: [u8; N] = {
+    let mut out = [0; N];
+    let mut k = 0;
+    while k < SEED_TAG.len() {
+        out[k] = SEED_TAG[k];
+        k += 1;
+    }
+    out[N - 1] = KEPT_HEIGHT;
+    out
+};
 
 /// `ADRS`: the layer address (bytes 0..4), the tree address (4..16), the type
 /// (16..20), then three words whose meaning the type gives: the key pair
@@ -77,64 +104,88 @@ impl Adrs {
     }
 }
 
-/// A hasher that has absorbed `PK.seed | ADRS`.
+/// A hasher that has absorbed `pad32(PK.seed) | ADRS`.
 pub fn hasher(pk_seed: &PkSeed, adrs: &Adrs) -> Hasher {
-    keccak256::prefixed_hasher(pk_seed, adrs.as_bytes())
+    keccak256::prefixed_hasher(&pad32(pk_seed), adrs.as_bytes())
 }
 
-/// `F`, `H` and `T_l`: `Trunc_n(H(PK.seed | ADRS | M))`.
+/// `F`, `H` and `T_l`: `Trunc_n(H(pad32(PK.seed) | ADRS | M))`.
 pub fn th(pk_seed: &PkSeed, adrs: &Adrs, m: &[u8]) -> Digest {
     keccak256::truncate(hasher(pk_seed, adrs).update(m).finalize())
 }
 
-/// [`th`] over a concatenation of values: a node, a one-time key or a FORS key.
+/// [`th`] over a single cell-padded digest: a chain step or a FORS leaf.
+pub fn th_digest(pk_seed: &PkSeed, adrs: &Adrs, value: &Digest) -> Digest {
+    th(pk_seed, adrs, &pad32(value))
+}
+
+/// [`th`] over a concatenation of cell-padded values: a node, a one-time key or a FORS key.
 pub fn th_digests(pk_seed: &PkSeed, adrs: &Adrs, values: &[Digest]) -> Digest {
-    th(pk_seed, adrs, values.as_flattened())
+    let mut h = hasher(pk_seed, adrs);
+    for value in values {
+        h.update(&pad32(value));
+    }
+    keccak256::truncate(h.finalize())
 }
 
-/// `PRF(PK.seed, SK.seed, ADRS)`.
-pub fn prf(pk_seed: &PkSeed, sk_seed: &SecretKey, adrs: &Adrs) -> Digest {
-    th(pk_seed, adrs, sk_seed)
+/// One SHAKE256 call on `PK.seed | ADRSc | SK.seed`, read to `out`.
+pub(crate) fn secrets(pk_seed: &PkSeed, sk_seed: &SecretKey, a: &SecretAdrs, out: &mut [Digest]) {
+    keccak256::shake256(&[pk_seed, a, sk_seed], out.as_flattened_mut());
 }
 
-/// The scheme tag used to frame the signer's message in `PRF_msg`. It affects the
-/// signature's randomizer. Verification reads the randomizer without recomputing `PRF_msg`.
-pub const CONTEXT: &[u8] = SEED_TAG;
-/// The length of `M'`.
-const FRAMED_LEN: usize = 2 + CONTEXT.len() + MESSAGE_LEN;
+/// The signed context.
+pub const CONTEXT: [u8; 40] = *b"leanSPHINCS:n18:h8.8.10:k28a10:w4v72T142";
+/// FIPS 205's pure framing, `0 | len(CONTEXT) | CONTEXT`.
+pub const FRAME: [u8; CONTEXT.len() + 2] = keccak256::frame(&CONTEXT);
 
-/// `M' = 0x00 | len(ctx) | ctx | M`, pure SLH-DSA's framing (FIPS 205 Algorithms 22
-/// and 24), which `PRF_msg` hashes.
-fn framed(m: &Message) -> [u8; FRAMED_LEN] {
-    let mut out = [0; FRAMED_LEN];
-    out[1] = CONTEXT.len() as u8;
-    out[2..2 + CONTEXT.len()].copy_from_slice(CONTEXT);
-    out[2 + CONTEXT.len()..].copy_from_slice(m);
-    out
-}
-
-/// `PRF_msg(SK.prf, opt_rand, M') = Trunc_n(H(SK.prf | opt_rand | M'))`.
+/// `PRF_msg(SK.prf, opt_rand, M) = Trunc_n(Keccak-256(SK.prf | opt_rand | FRAME | M))`, 128 bytes.
 pub fn prf_msg(sk_prf: &[u8; 32], opt_rand: &[u8; N], m: &Message) -> Digest {
     keccak256::truncate(
         Hasher::new()
             .update(sk_prf)
             .update(opt_rand)
-            .update(&framed(m))
+            .update(&FRAME)
+            .update(m)
             .finalize(),
     )
 }
+const _: () = assert!(SEED_TAG.len() < N - 1 && 32 + N + FRAME.len() + MESSAGE_LEN == 128);
 
-/// `H_msg(R, PK.seed, PK.root, M)` in counter mode: the calls `H(Z | BE_32(i))`,
-/// `Z = R | PK.seed | PK.root | M`, one block each, whole, of which the first
-/// [`DIGEST_BYTES`] are `H_msg`. Unlike `PRF_msg`, it takes the 32-byte message
-/// unframed, so the message stays on 16-byte boundaries.
+/// Bytes of the cell-aligned message digest input `X`: 6 cells plus `FRAME`.
+pub const DIGEST_INPUT_LEN: usize = 6 * 16 + FRAME.len();
+const _: () = assert!(DIGEST_INPUT_LEN == 138);
+
+/// The cell-aligned message digest input `X`:
+/// - bytes `0..16`: `R[0..16]`
+/// - bytes `16..32`: `PK.seed[0..16]`
+/// - bytes `32..48`: `PK.root[0..16]`
+/// - bytes `48..64`: `PK.seed[16..18] | PK.root[16..18] | M[32..36] | R[16..18] | 0^6`
+/// - bytes `64..96`: `M[0..32]`
+/// - bytes `96..138`: `FRAME`
+pub fn digest_input(r: &Digest, pk_seed: &PkSeed, pk_root: &Digest, m: &Message) -> [u8; DIGEST_INPUT_LEN] {
+    let mut out = [0u8; DIGEST_INPUT_LEN];
+    out[0..16].copy_from_slice(&r[..16]);
+    out[16..32].copy_from_slice(&pk_seed[..16]);
+    out[32..48].copy_from_slice(&pk_root[..16]);
+    out[48..50].copy_from_slice(&pk_seed[16..18]);
+    out[50..52].copy_from_slice(&pk_root[16..18]);
+    out[52..56].copy_from_slice(&m[32..36]);
+    out[56..58].copy_from_slice(&r[16..18]);
+    out[64..80].copy_from_slice(&m[0..16]);
+    out[80..96].copy_from_slice(&m[16..32]);
+    out[96..138].copy_from_slice(&FRAME);
+    out
+}
+
+/// `H_msg(R, PK.seed, PK.root, M)`: `Keccak-256(X) | Keccak-256(X | 0x01)`, whole, of which the
+/// first [`DIGEST_BYTES`] are `H_msg`.
 pub fn h_msg(r: &Digest, pk_seed: &PkSeed, pk_root: &Digest, m: &Message) -> [u8; 32 * DIGEST_CALLS] {
-    let mut z = Hasher::new();
-    z.update(r).update(pk_seed).update(pk_root).update(m);
+    let x = digest_input(r, pk_seed, pk_root, m);
+    let mut hasher = Hasher::new();
+    hasher.update(&x);
     let mut out = [0; 32 * DIGEST_CALLS];
-    for (i, call) in out.as_chunks_mut::<32>().0.iter_mut().enumerate() {
-        *call = z.clone().update(&(i as u32).to_be_bytes()).finalize();
-    }
+    out[..32].copy_from_slice(&hasher.finalize());
+    out[32..].copy_from_slice(&hasher.update(&[1]).finalize());
     out
 }
 

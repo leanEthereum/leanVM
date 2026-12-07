@@ -9,9 +9,13 @@ fn seed(x: u8) -> SecretKey {
 fn signatures_verify_and_tampered_ones_do_not() {
     let sk = seed(3);
     let pk = key_gen(&sk);
-    // The seed is SK.seed, and PK.seed = H("leanSPHINCS" || SK.seed || 0) cut to N bytes.
-    let derive = |domain: u8| keccak256::hash(&[b"leanSPHINCS".as_slice(), &seed(3), &[domain]].concat());
-    assert_eq!(lean_sphincs::internals::pk_seed(&pk)[..], derive(0)[..N]);
+    // The seed is SK.seed, and PK.seed | SK.prf = SHAKE256(KEYS_PREFIX | ADRSc(KEYS) | SK.seed).
+    let mut keys = [0u8; N + 32];
+    keccak256::shake256(
+        &[&KEYS_PREFIX, &keccak256::adrs(0, 0, ADRS_KEYS, 0, 0, 0), &sk],
+        &mut keys,
+    );
+    assert_eq!(lean_sphincs::internals::pk_seed(&pk)[..], keys[..N]);
     let message: Message = std::array::from_fn(|i| (3 + i) as u8);
     let signature = sign(&sk, &message);
     assert!(verify(&pk, &message, &signature));
@@ -60,21 +64,47 @@ fn known_answer() {
     assert_eq!(pk.to_bytes()[..], pk_bytes[..]);
     let signature = sign(&sk, &message);
     assert_eq!(signature.to_bytes()[..], sig_bytes[..]);
-    let sk_prf = keccak256::Hasher::new()
-        .update(b"leanSPHINCS")
-        .update(&sk)
-        .update(&[1])
-        .finalize();
-    let randomizer = |context: &[u8; 11]| {
+    let mut keys = [0u8; N + 32];
+    keccak256::shake256(
+        &[&KEYS_PREFIX, &keccak256::adrs(0, 0, ADRS_KEYS, 0, 0, 0), &sk],
+        &mut keys,
+    );
+    let sk_prf = &keys[N..];
+    let randomizer = |context: &[u8]| {
         keccak256::Hasher::new()
-            .update(&sk_prf)
+            .update(sk_prf)
             .update(&pk_bytes[..N])
-            .update(&[0, 11])
+            .update(&[0, context.len() as u8])
             .update(context)
             .update(&message)
             .finalize()
     };
-    assert_eq!(randomizer(b"leanSPHINCS")[..N], sig_bytes[..N]);
-    assert_ne!(randomizer(b"LeanSPHINCS")[..N], sig_bytes[..N]);
+    assert_eq!(randomizer(&CONTEXT)[..N], sig_bytes[..N]);
+    let mut bad_ctx = CONTEXT;
+    bad_ctx[0] ^= 1;
+    assert_ne!(randomizer(&bad_ctx)[..N], sig_bytes[..N]);
     assert!(verify(&pk, &message, &signature));
+}
+
+#[test]
+#[ignore]
+fn write_known_answer() {
+    use std::fmt::Write;
+    let sk: SecretKey = std::array::from_fn(|i| (37 * i + 11) as u8);
+    let pk = key_gen(&sk);
+    let message: Message = std::array::from_fn(|i| (7 * i + 3) as u8);
+    let signature = sign(&sk, &message);
+    assert!(verify(&pk, &message, &signature));
+    let hex = |bytes: &[u8]| {
+        bytes.iter().fold(String::new(), |mut s, b| {
+            write!(s, "{b:02x}").unwrap();
+            s
+        })
+    };
+    let dir = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/lean_sphincs/");
+    std::fs::write(
+        format!("{dir}known_answer.hex"),
+        format!("{}\n{}\n", hex(&pk.to_bytes()), hex(&signature.to_bytes())),
+    )
+    .unwrap();
 }

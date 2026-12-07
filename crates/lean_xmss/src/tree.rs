@@ -29,22 +29,25 @@ pub(crate) fn above(leaf: LeafIndex, level: usize) -> u32 {
 #[cfg(feature = "std")]
 fn node_or_surrogate(
     pp: &PublicParam,
-    seed: &SchemeSeed,
+    seed: &SecretKey,
     nodes: &[Digest],
     first: LeafIndex,
     level: usize,
     j: u32,
 ) -> Digest {
     let real = j.checked_sub(above(first, level)).and_then(|k| nodes.get(k as usize));
-    real.copied()
-        .unwrap_or_else(|| th(pp, &tweak(TWEAK_SURROGATE, level as u32, j), seed.as_bytes()))
+    real.copied().unwrap_or_else(|| {
+        let mut out = [[0; N]; 1];
+        secrets(pp, seed, &secret_adrs(ADRS_SURROGATE, 0, level as u32, j), &mut out);
+        out[0]
+    })
 }
 
 /// The real nodes of levels `from..=to` above `leaves`, over `base`, those of level `from`.
 #[cfg(feature = "std")]
 fn levels(
     pp: &PublicParam,
-    seed: &SchemeSeed,
+    seed: &SecretKey,
     leaves: &RangeInclusive<LeafIndex>,
     from: usize,
     to: usize,
@@ -72,7 +75,7 @@ fn subtree_leaves(leaves: &RangeInclusive<LeafIndex>, leaf: LeafIndex) -> RangeI
 
 /// Levels `0..=CACHED_LEVEL` above `leaves`, which are under one node of [`CACHED_LEVEL`].
 #[cfg(feature = "std")]
-fn subtree(pp: &PublicParam, seed: &SchemeSeed, leaves: &RangeInclusive<LeafIndex>) -> Vec<Vec<Digest>> {
+fn subtree(pp: &PublicParam, seed: &SecretKey, leaves: &RangeInclusive<LeafIndex>) -> Vec<Vec<Digest>> {
     let base = wots_public_leaves(pp, seed, *leaves.start(), leaves.clone().count());
     levels(pp, seed, leaves, 0, CACHED_LEVEL, base)
 }
@@ -87,7 +90,7 @@ pub(crate) struct Tree {
 
 #[cfg(feature = "std")]
 impl Tree {
-    pub(crate) fn build(pp: &PublicParam, seed: &SchemeSeed, leaves: RangeInclusive<LeafIndex>) -> Self {
+    pub(crate) fn build(pp: &PublicParam, seed: &SecretKey, leaves: RangeInclusive<LeafIndex>) -> Self {
         let cached = (above(*leaves.start(), CACHED_LEVEL)..=above(*leaves.end(), CACHED_LEVEL))
             .map(|j| subtree(pp, seed, &subtree_leaves(&leaves, j << CACHED_LEVEL))[CACHED_LEVEL][0])
             .collect();
@@ -95,7 +98,7 @@ impl Tree {
     }
 
     /// The tree over `cached`, its nodes at [`CACHED_LEVEL`].
-    fn over(pp: &PublicParam, seed: &SchemeSeed, leaves: RangeInclusive<LeafIndex>, cached: Vec<Digest>) -> Self {
+    fn over(pp: &PublicParam, seed: &SecretKey, leaves: RangeInclusive<LeafIndex>, cached: Vec<Digest>) -> Self {
         let upper = levels(pp, seed, &leaves, CACHED_LEVEL, LOG_LIFETIME, cached);
         Self { leaves, upper }
     }
@@ -103,7 +106,7 @@ impl Tree {
     /// The tree over the bytes of [`Self::cached`], if they are as many nodes as `leaves`, not empty, has.
     pub(crate) fn load(
         pp: &PublicParam,
-        seed: &SchemeSeed,
+        seed: &SecretKey,
         leaves: RangeInclusive<LeafIndex>,
         cached: &[u8],
     ) -> Option<Self> {
@@ -124,7 +127,7 @@ impl Tree {
     }
 
     /// The path of `leaf`, a leaf of the tree.
-    pub(crate) fn path(&self, pp: &PublicParam, seed: &SchemeSeed, leaf: LeafIndex) -> [Digest; LOG_LIFETIME] {
+    pub(crate) fn path(&self, pp: &PublicParam, seed: &SecretKey, leaf: LeafIndex) -> [Digest; LOG_LIFETIME] {
         let under = subtree_leaves(&self.leaves, leaf);
         let lower = subtree(pp, seed, &under);
         core::array::from_fn(|level| {
@@ -144,7 +147,7 @@ mod tests {
     /// Node `j` of `level` by the rule alone: real when a leaf of `leaves` is under it.
     fn by_the_rule(
         pp: &PublicParam,
-        seed: &SchemeSeed,
+        seed: &SecretKey,
         leaves: &RangeInclusive<LeafIndex>,
         level: usize,
         j: u32,
@@ -163,7 +166,7 @@ mod tests {
     /// three of them, and at both ends of the tree.
     #[test]
     fn root_follows_the_rule() {
-        let seed = scheme_seed(&[5; 32]);
+        let seed = [5; SECRET_KEY_LEN];
         for leaves in [
             7..=7,
             0..=2,
@@ -171,7 +174,7 @@ mod tests {
             0x1_03f0..=0x1_0810,
             u32::MAX - 300..=u32::MAX,
         ] {
-            let pp = public_param(&seed, &leaves);
+            let (pp, _) = key_values(&seed, &leaves);
             let root = Tree::build(&pp, &seed, leaves.clone()).root();
             assert_eq!(root, by_the_rule(&pp, &seed, &leaves, LOG_LIFETIME, 0), "{leaves:?}");
         }

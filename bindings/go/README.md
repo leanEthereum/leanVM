@@ -26,7 +26,7 @@ import (
 )
 
 func main() {
-    message := [32]byte{0x42}
+    message := [36]byte{0x42}
 
     // A testnet key: XmssSecretKeyFromSeed(seed) is the specification's.
     xmssKey, err := leanpq.XmssSecretKeyFromSeedPruned([32]byte{0x01}, 0, 1023)

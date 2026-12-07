@@ -34,7 +34,13 @@ impl FnLower<'_> {
     /// output or those five cells). Lane 16 is in Keccak-256's 17-lane rate, but the
     /// transcript keeps it.
     fn lower_keccak(&mut self, args: &[Expr]) {
-        let kwargs = self.keccak_kwargs(args, "keccak", &["a", "b", "out"], &["tail", "len", "cap", "pad_tail"]);
+        let kwargs = self.keccak_kwargs(
+            args,
+            "keccak",
+            &["a", "b", "out"],
+            &["tail", "len", "cap", "pad_tail", "out_144"],
+        );
+        let out_144 = self.keccak_out_144(&kwargs);
         let mut cells = self.keccak_operand(&args[0], 2);
         cells.extend(self.keccak_operand(&args[1], 2));
         if let Some(tail) = kwargs.get("tail") {
@@ -50,7 +56,7 @@ impl FnLower<'_> {
                 ))
             });
             cells.resize(8, SpongeCell::Zero);
-            let out = self.keccak_out(&args[2]);
+            let out = self.keccak_out(&args[2], out_144);
             let (m, tail) = self.keccak_rate(&cells, None);
             self.emit(LOp::Keccak {
                 m,
@@ -70,7 +76,7 @@ impl FnLower<'_> {
         if padded {
             self.pad_tail_in_place(&kwargs, &cells, len);
         }
-        let out = self.keccak_out(&args[2]);
+        let out = self.keccak_out(&args[2], out_144);
         self.emit_keccak_message(cells, Some(len), None, &out, padded);
         self.keccak_finish(out);
     }
@@ -117,7 +123,13 @@ impl FnLower<'_> {
     /// a cell boundary. `final=0` absorbs the cells zero-extended to whole blocks, with no
     /// padding: the start of a hash continued later, or a bare permutation.
     fn lower_keccak_cells(&mut self, args: &[Expr]) {
-        let kwargs = self.keccak_kwargs(args, "keccak_cells", &["cells", "out"], &["state", "len", "final"]);
+        let kwargs = self.keccak_kwargs(
+            args,
+            "keccak_cells",
+            &["cells", "out"],
+            &["state", "len", "final", "out_144"],
+        );
+        let out_144 = self.keccak_out_144(&kwargs);
         let comprehension;
         let list = match &args[0] {
             Expr::ListComp(body, var, lo, hi) => {
@@ -170,9 +182,20 @@ impl FnLower<'_> {
                 ))
             })
         });
-        let out = self.keccak_out(&args[1]);
+        let out = self.keccak_out(&args[1], out_144);
         self.emit_keccak_message(cells, final_len, state, &out, false);
         self.keccak_finish(out);
+    }
+
+    fn keccak_out_144(&self, kwargs: &HashMap<&str, &Expr>) -> bool {
+        match kwargs.get("out_144") {
+            None => false,
+            Some(e) => match self.try_const_int(e) {
+                Some(0) => false,
+                Some(1) => true,
+                _ => self.fail("keccak out_144= takes 0 or 1"),
+            },
+        }
     }
 
     /// The message length `len=` names, at most the `n` cells' bytes and all of them by default, and below `2^32`.
@@ -236,17 +259,29 @@ impl FnLower<'_> {
 
     /// Where a `keccak` writes: the stack run the instruction targets, the output cells it writes there (the ones
     /// the destination holds), and what to copy out of it afterwards.
-    fn keccak_out(&mut self, e: &Expr) -> KeccakOut {
-        let cells = |len: u32| match len {
-            1 => OutCells::One,
-            2 => OutCells::Two,
-            _ => OutCells::All,
+    fn keccak_out(&mut self, e: &Expr, out_144: bool) -> KeccakOut {
+        let cells = |len: u32| match (len, out_144) {
+            (2, true) => OutCells::Digest144,
+            (1, false) => OutCells::One,
+            (2, false) => OutCells::Two,
+            (_, false) => OutCells::All,
+            _ => unreachable!(),
         };
         match self.cell_run(e) {
+            CellRun::Stack { base, len: 2 } if out_144 => KeccakOut {
+                state: base,
+                cells: OutCells::Digest144,
+                heap: None,
+            },
+            CellRun::Heap { ptr, lo, len: 2 } if out_144 => KeccakOut {
+                state: self.alloc_stack(2),
+                cells: OutCells::Digest144,
+                heap: Some((ptr, lo)),
+            },
             CellRun::Stack {
                 base,
                 len: len @ (1 | 2 | STATE_CELLS..),
-            } => KeccakOut {
+            } if !out_144 => KeccakOut {
                 state: base,
                 cells: cells(len),
                 heap: None,
@@ -255,11 +290,12 @@ impl FnLower<'_> {
                 ptr,
                 lo,
                 len: len @ (1 | 2 | STATE_CELLS),
-            } => KeccakOut {
+            } if !out_144 => KeccakOut {
                 state: self.alloc_stack(len),
                 cells: cells(len),
                 heap: Some((ptr, lo)),
             },
+            _ if out_144 => self.fail("keccak out_144=1 requires a 2-cell destination"),
             _ => self.fail(format!(
                 "a keccak destination is a {STATE_CELLS}-cell run (the state), a 2-cell run (the digest) or a 1-cell run (its first cell)"
             )),

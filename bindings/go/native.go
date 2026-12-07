@@ -29,32 +29,32 @@ const (
 )
 
 // XmssSignature is an encoded leanXMSS signature.
-type XmssSignature [1556]byte
+type XmssSignature [1894]byte
 
 // SphincsSignature is an encoded leanSPHINCS signature.
-type SphincsSignature [7740]byte
+type SphincsSignature [9930]byte
 
 // VrfProof is a VRF proof: the secret of a slot, then its leaf's 31 siblings, bottom-up.
 type VrfProof [1024]byte
 
 // XmssSignedMessage is a leanXMSS signature over Message by PublicKey, as input to aggregation.
 type XmssSignedMessage struct {
-	PublicKey [32]byte
-	Message   [32]byte
+	PublicKey [36]byte
+	Message   [36]byte
 	Signature XmssSignature
 }
 
 // SphincsSignedMessage is a leanSPHINCS signature over Message by PublicKey, as input to aggregation.
 type SphincsSignedMessage struct {
-	PublicKey [32]byte
-	Message   [32]byte
+	PublicKey [36]byte
+	Message   [36]byte
 	Signature SphincsSignature
 }
 
 // Claim states that PublicKey signed Message.
 type Claim struct {
-	PublicKey [32]byte
-	Message   [32]byte
+	PublicKey [36]byte
+	Message   [36]byte
 }
 
 // XmssSecretKey owns a stateful leanXMSS secret key in the native bridge. Never sign two different
@@ -187,12 +187,12 @@ func XmssSecretKeyFromBytes(bytes []byte) (*XmssSecretKey, error) {
 
 // XmssSecretKeyFromCacheBytes loads a leanXMSS key, pruned or not, from its seed, its public key and the bytes
 // returned by CacheBytes, building no tree. The cache is checked against the public key.
-func XmssSecretKeyFromCacheBytes(seed, publicKey [32]byte, cache []byte) (*XmssSecretKey, error) {
+func XmssSecretKeyFromCacheBytes(seed [32]byte, publicKey [36]byte, cache []byte) (*XmssSecretKey, error) {
 	var handle *C.lpq_xmss_secret_key
 	if err := call(func() C.int32_t {
 		return C.lpq_xmss_secret_key_from_cache_bytes(
 			arrayPointer(&seed), C.size_t(len(seed)),
-			arrayPointer(&publicKey), C.size_t(len(publicKey)),
+			arrayPointer36(&publicKey), C.size_t(len(publicKey)),
 			bytesPointer(cache), C.size_t(len(cache)),
 			&handle,
 		)
@@ -215,7 +215,7 @@ func (key *XmssSecretKey) Bytes() ([]byte, error) {
 }
 
 // CacheBytes returns the key's cache, without any secret: its range, then the lowest level of its
-// tree it stores (64 MiB for the specification's key).
+// tree it stores (72 MiB for the specification's key).
 func (key *XmssSecretKey) CacheBytes() ([]byte, error) {
 	handle, release, err := key.state.acquire("leanXMSS secret key")
 	if err != nil {
@@ -227,9 +227,9 @@ func (key *XmssSecretKey) CacheBytes() ([]byte, error) {
 	})
 }
 
-// PublicKey returns the key's 32-byte public key.
-func (key *XmssSecretKey) PublicKey() ([32]byte, error) {
-	var publicKey [32]byte
+// PublicKey returns the key's 36-byte public key.
+func (key *XmssSecretKey) PublicKey() ([36]byte, error) {
+	var publicKey [36]byte
 	handle, release, err := key.state.acquire("leanXMSS secret key")
 	if err != nil {
 		return publicKey, err
@@ -256,7 +256,7 @@ func (key *XmssSecretKey) LeafIndices() (first, last uint32, err error) {
 }
 
 // Sign signs message at leafIndex. It fails if leafIndex is outside the key's range.
-func (key *XmssSecretKey) Sign(message [32]byte, leafIndex uint32) (XmssSignature, error) {
+func (key *XmssSecretKey) Sign(message [36]byte, leafIndex uint32) (XmssSignature, error) {
 	var signature XmssSignature
 	handle, release, err := key.state.acquire("leanXMSS secret key")
 	if err != nil {
@@ -264,7 +264,7 @@ func (key *XmssSecretKey) Sign(message [32]byte, leafIndex uint32) (XmssSignatur
 	}
 	defer release()
 	err = fixedResult(signature[:], "leanXMSS signature", func(output *C.lpq_buffer) C.int32_t {
-		return C.lpq_xmss_secret_key_sign(handle, arrayPointer(&message), C.size_t(len(message)), C.uint32_t(leafIndex), output)
+		return C.lpq_xmss_secret_key_sign(handle, arrayPointer36(&message), C.size_t(len(message)), C.uint32_t(leafIndex), output)
 	})
 	return signature, err
 }
@@ -278,11 +278,11 @@ func (key *XmssSecretKey) Close() {
 }
 
 // XmssVerify returns nil when signature is a valid leanXMSS signature over message by publicKey.
-func XmssVerify(publicKey, message [32]byte, signature XmssSignature) error {
+func XmssVerify(publicKey, message [36]byte, signature XmssSignature) error {
 	return call(func() C.int32_t {
 		return C.lpq_xmss_verify(
-			arrayPointer(&publicKey), C.size_t(len(publicKey)),
-			arrayPointer(&message), C.size_t(len(message)),
+			arrayPointer36(&publicKey), C.size_t(len(publicKey)),
+			arrayPointer36(&message), C.size_t(len(message)),
 			(*C.uint8_t)(unsafe.Pointer(&signature[0])), C.size_t(len(signature)),
 		)
 	})
@@ -331,9 +331,9 @@ func (key *SphincsSecretKey) Bytes() ([]byte, error) {
 	})
 }
 
-// PublicKey returns the key's 32-byte public key.
-func (key *SphincsSecretKey) PublicKey() ([32]byte, error) {
-	var publicKey [32]byte
+// PublicKey returns the key's 36-byte public key.
+func (key *SphincsSecretKey) PublicKey() ([36]byte, error) {
+	var publicKey [36]byte
 	handle, release, err := key.state.acquire("leanSPHINCS secret key")
 	if err != nil {
 		return publicKey, err
@@ -346,7 +346,7 @@ func (key *SphincsSecretKey) PublicKey() ([32]byte, error) {
 }
 
 // Sign signs message.
-func (key *SphincsSecretKey) Sign(message [32]byte) (SphincsSignature, error) {
+func (key *SphincsSecretKey) Sign(message [36]byte) (SphincsSignature, error) {
 	var signature SphincsSignature
 	handle, release, err := key.state.acquire("leanSPHINCS secret key")
 	if err != nil {
@@ -354,7 +354,7 @@ func (key *SphincsSecretKey) Sign(message [32]byte) (SphincsSignature, error) {
 	}
 	defer release()
 	err = fixedResult(signature[:], "leanSPHINCS signature", func(output *C.lpq_buffer) C.int32_t {
-		return C.lpq_sphincs_secret_key_sign(handle, arrayPointer(&message), C.size_t(len(message)), output)
+		return C.lpq_sphincs_secret_key_sign(handle, arrayPointer36(&message), C.size_t(len(message)), output)
 	})
 	return signature, err
 }
@@ -369,11 +369,11 @@ func (key *SphincsSecretKey) Close() {
 
 // SphincsVerify returns nil when signature is a valid leanSPHINCS signature over message by
 // publicKey.
-func SphincsVerify(publicKey, message [32]byte, signature SphincsSignature) error {
+func SphincsVerify(publicKey, message [36]byte, signature SphincsSignature) error {
 	return call(func() C.int32_t {
 		return C.lpq_sphincs_verify(
-			arrayPointer(&publicKey), C.size_t(len(publicKey)),
-			arrayPointer(&message), C.size_t(len(message)),
+			arrayPointer36(&publicKey), C.size_t(len(publicKey)),
+			arrayPointer36(&message), C.size_t(len(message)),
 			(*C.uint8_t)(unsafe.Pointer(&signature[0])), C.size_t(len(signature)),
 		)
 	})
@@ -729,6 +729,10 @@ func takeBuffer(buffer *C.lpq_buffer) ([]byte, error) {
 }
 
 func arrayPointer(bytes *[32]byte) *C.uint8_t {
+	return (*C.uint8_t)(unsafe.Pointer(&bytes[0]))
+}
+
+func arrayPointer36(bytes *[36]byte) *C.uint8_t {
 	return (*C.uint8_t)(unsafe.Pointer(&bytes[0]))
 }
 

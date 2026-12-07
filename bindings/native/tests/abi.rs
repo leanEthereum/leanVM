@@ -19,8 +19,8 @@ fn native_abi_signs_verifies_and_aggregates() {
             assert_eq!(lpq_setup(0), OK);
             lpq_set_low_memory(0);
             assert_eq!(lpq_protocol_version(), lean_pq::PROTOCOL_VERSION);
-            let message = [42u8; 32];
-            let other = [43u8; 32];
+            let message = [42u8; lean_pq::MESSAGE_LEN];
+            let other = [43u8; lean_pq::MESSAGE_LEN];
 
             // leanXMSS: a pruned key over the leaf indices 4..=9; an empty range fails.
             let mut xmss_key = ptr::null_mut();
@@ -49,17 +49,23 @@ fn native_abi_signs_verifies_and_aggregates() {
             let mut buffer = LpqBuffer::default();
             assert_eq!(lpq_xmss_secret_key_public_key(xmss_key, &mut buffer), OK);
             let xmss_pk = take(buffer);
-            assert_eq!(xmss_pk.len(), 32);
+            assert_eq!(xmss_pk.len(), lean_pq::PUBLIC_KEY_LEN);
             // Just outside the range, the key does not sign.
             let mut buffer = LpqBuffer::default();
             for outside in [3, 10] {
                 assert_eq!(
-                    lpq_xmss_secret_key_sign(xmss_key, message.as_ptr(), 32, outside, &mut buffer),
+                    lpq_xmss_secret_key_sign(
+                        xmss_key,
+                        message.as_ptr(),
+                        message.len(),
+                        outside,
+                        &mut buffer
+                    ),
                     ERROR
                 );
             }
             assert_eq!(
-                lpq_xmss_secret_key_sign(xmss_key, message.as_ptr(), 32, 5, &mut buffer),
+                lpq_xmss_secret_key_sign(xmss_key, message.as_ptr(), message.len(), 5, &mut buffer),
                 OK
             );
             let xmss_sig = take(buffer);
@@ -67,9 +73,9 @@ fn native_abi_signs_verifies_and_aggregates() {
             assert_eq!(
                 lpq_xmss_verify(
                     xmss_pk.as_ptr(),
-                    32,
+                    xmss_pk.len(),
                     message.as_ptr(),
-                    32,
+                    message.len(),
                     xmss_sig.as_ptr(),
                     xmss_sig.len()
                 ),
@@ -78,9 +84,9 @@ fn native_abi_signs_verifies_and_aggregates() {
             assert_eq!(
                 lpq_xmss_verify(
                     xmss_pk.as_ptr(),
-                    32,
+                    xmss_pk.len(),
                     other.as_ptr(),
-                    32,
+                    other.len(),
                     xmss_sig.as_ptr(),
                     xmss_sig.len()
                 ),
@@ -112,7 +118,7 @@ fn native_abi_signs_verifies_and_aggregates() {
             );
             let mut buffer = LpqBuffer::default();
             assert_eq!(
-                lpq_xmss_secret_key_sign(loaded, message.as_ptr(), 32, 5, &mut buffer),
+                lpq_xmss_secret_key_sign(loaded, message.as_ptr(), message.len(), 5, &mut buffer),
                 OK
             );
             assert_eq!(take(buffer), xmss_sig);
@@ -164,7 +170,12 @@ fn native_abi_signs_verifies_and_aggregates() {
             let sphincs_pk = take(buffer);
             let mut buffer = LpqBuffer::default();
             assert_eq!(
-                lpq_sphincs_secret_key_sign(sphincs_key, message.as_ptr(), 32, &mut buffer),
+                lpq_sphincs_secret_key_sign(
+                    sphincs_key,
+                    message.as_ptr(),
+                    message.len(),
+                    &mut buffer
+                ),
                 OK
             );
             let sphincs_sig = take(buffer);
@@ -172,9 +183,9 @@ fn native_abi_signs_verifies_and_aggregates() {
             assert_eq!(
                 lpq_sphincs_verify(
                     sphincs_pk.as_ptr(),
-                    32,
+                    sphincs_pk.len(),
                     message.as_ptr(),
-                    32,
+                    message.len(),
                     sphincs_sig.as_ptr(),
                     sphincs_sig.len()
                 ),
@@ -183,9 +194,9 @@ fn native_abi_signs_verifies_and_aggregates() {
             assert_eq!(
                 lpq_sphincs_verify(
                     sphincs_pk.as_ptr(),
-                    32,
+                    sphincs_pk.len(),
                     other.as_ptr(),
-                    32,
+                    other.len(),
                     sphincs_sig.as_ptr(),
                     sphincs_sig.len()
                 ),
@@ -214,7 +225,7 @@ fn native_abi_signs_verifies_and_aggregates() {
             let aggregate_bytes = take(buffer);
             lpq_aggregate_destroy(aggregate);
 
-            // Decoding takes the claims the proof must prove, as 64-byte records.
+            // Decoding takes the claims the proof must prove, as 72-byte records.
             let xmss_claim = [&xmss_pk[..], &message].concat();
             let sphincs_claim = [&sphincs_pk[..], &message].concat();
             let mut decoded = ptr::null_mut();
@@ -309,7 +320,7 @@ fn native_abi_signs_verifies_and_aggregates() {
 #[test]
 fn native_abi_signs_at_the_last_leaf_index() {
     unsafe {
-        let message = [42u8; 32];
+        let message = [42u8; lean_pq::MESSAGE_LEN];
         let mut key = ptr::null_mut();
         assert_eq!(
             lpq_xmss_secret_key_from_seed_pruned(
@@ -332,16 +343,16 @@ fn native_abi_signs_at_the_last_leaf_index() {
         let public_key = take(buffer);
         let mut buffer = LpqBuffer::default();
         assert_eq!(
-            lpq_xmss_secret_key_sign(key, message.as_ptr(), 32, u32::MAX, &mut buffer),
+            lpq_xmss_secret_key_sign(key, message.as_ptr(), message.len(), u32::MAX, &mut buffer),
             OK
         );
         let signature = take(buffer);
         assert_eq!(
             lpq_xmss_verify(
                 public_key.as_ptr(),
-                32,
+                public_key.len(),
                 message.as_ptr(),
-                32,
+                message.len(),
                 signature.as_ptr(),
                 signature.len()
             ),

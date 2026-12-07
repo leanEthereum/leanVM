@@ -533,6 +533,66 @@ fn digest_halves_with<S: Lane>(template: &[u64; STATE_LANES], at: usize, values:
     }
 }
 
+/// The first 144 bits of the digest of `template`'s input with the 18-byte `values[i]` XORed into lanes `at_lo`,
+/// `at_lo + 1` (low 16 bytes) and the low 16 bits of `at_hi` (high 2 bytes), into `out[i]`. `template` is that
+/// input's [`final_state`](crate::final_state) with those 18 bytes zero, so a value costs one permutation.
+pub fn digest_144_from(
+    template: &[u64; STATE_LANES],
+    at_lo: usize,
+    at_hi: usize,
+    values: &[[u8; 18]],
+    out: &mut [[u8; 18]],
+) {
+    assert!(at_lo + 1 < RATE_LANES && at_hi < RATE_LANES && values.len() == out.len());
+    dispatch!(
+        digest_144_with(
+            template: &[u64; STATE_LANES],
+            at_lo: usize,
+            at_hi: usize,
+            values: &[[u8; 18]],
+            out: &mut [[u8; 18]],
+        )
+    )
+}
+
+/// [`digest_144_from`] on backend `S`, [`Lane::WIDTH`] values at a time and the remainder one at a time.
+#[inline(always)]
+fn digest_144_with<S: Lane>(
+    template: &[u64; STATE_LANES],
+    at_lo: usize,
+    at_hi: usize,
+    values: &[[u8; 18]],
+    out: &mut [[u8; 18]],
+) {
+    let groups = values.chunks_exact(S::WIDTH);
+    let rest = groups.remainder();
+    for (values, out) in groups.zip(out.chunks_exact_mut(S::WIDTH)) {
+        let mut st = splat_all::<S>(template);
+        st[at_lo] = st[at_lo].xor(gather(|l| u64::from_le_bytes(values[l][0..8].try_into().unwrap())));
+        st[at_lo + 1] = st[at_lo + 1].xor(gather(|l| u64::from_le_bytes(values[l][8..16].try_into().unwrap())));
+        st[at_hi] = st[at_hi].xor(gather(|l| {
+            u64::from(u16::from_le_bytes(values[l][16..18].try_into().unwrap()))
+        }));
+        permute_first_row(&mut st);
+        let (w0, w1, w2) = (scatter(st[0]), scatter(st[1]), scatter(st[2]));
+        for (l, out) in out.iter_mut().enumerate() {
+            out[0..8].copy_from_slice(&w0[l].to_le_bytes());
+            out[8..16].copy_from_slice(&w1[l].to_le_bytes());
+            out[16..18].copy_from_slice(&(w2[l] as u16).to_le_bytes());
+        }
+    }
+    for (value, out) in rest.iter().zip(&mut out[values.len() - rest.len()..]) {
+        let mut state = *template;
+        state[at_lo] ^= u64::from_le_bytes(value[0..8].try_into().unwrap());
+        state[at_lo + 1] ^= u64::from_le_bytes(value[8..16].try_into().unwrap());
+        state[at_hi] ^= u64::from(u16::from_le_bytes(value[16..18].try_into().unwrap()));
+        keccak_f(&mut state);
+        out[0..8].copy_from_slice(&state[0].to_le_bytes());
+        out[8..16].copy_from_slice(&state[1].to_le_bytes());
+        out[16..18].copy_from_slice(&(state[2] as u16).to_le_bytes());
+    }
+}
+
 /// The x86 backends. Their methods run only once `cpu_has!` has found their feature: inlined into the function
 /// `dispatch!` compiles with it, or out of line in tests.
 #[cfg(all(target_arch = "x86_64", target_feature = "sse2"))]
@@ -868,6 +928,14 @@ mod tests {
         digest_halves_with::<S>(&template, 3, &values, &mut got);
         digest_halves_with::<u64>(&template, 3, &values, &mut want);
         assert_eq!(got, want, "{name} digest_halves_from");
+
+        let values144: Vec<[u8; 18]> = (1..4 * w + 4)
+            .map(|i| core::array::from_fn(|j| ((i * 37 + j as u64 * 13) & 0xff) as u8))
+            .collect();
+        let (mut got144, mut want144) = (vec![[0u8; 18]; values144.len()], vec![[0u8; 18]; values144.len()]);
+        digest_144_with::<S>(&template, 3, 5, &values144, &mut got144);
+        digest_144_with::<u64>(&template, 3, 5, &values144, &mut want144);
+        assert_eq!(got144, want144, "{name} digest_144_from");
     }
 
     /// The entry points pick the widest backend the CPU runs, not a narrower one.

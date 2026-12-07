@@ -10,10 +10,9 @@
 //! ```
 
 use lean_pq::sphincs::{PublicKey, SecretKey, Signature, SIGNATURE_LEN};
-use lean_pq::{Error, PUBLIC_KEY_LEN};
+use lean_pq::{MESSAGE_LEN, PUBLIC_KEY_LEN};
 
 const KNOWN_ANSWER: &str = "crates/lean_sphincs/tests/lean_sphincs/known_answer.hex";
-const PRE_FIPS205: &str = "bindings/rust/tests/fixtures/lean_sphincs_pre_fips205.hex";
 
 /// The known answer's seed: `37i + 11`.
 fn seed() -> [u8; 32] {
@@ -21,7 +20,7 @@ fn seed() -> [u8; 32] {
 }
 
 /// The known answer's message: `7i + 3`.
-fn message() -> [u8; 32] {
+fn message() -> [u8; MESSAGE_LEN] {
     std::array::from_fn(|i| u8::try_from((7 * i + 3) % 256).unwrap())
 }
 
@@ -57,30 +56,14 @@ fn reproduces_the_known_answer() {
 }
 
 #[test]
-fn rejects_the_previous_layout() {
-    let (public_key, signature) = fixture(PRE_FIPS205);
-    let key = SecretKey::from_seed(seed());
-
-    // The previous layout grew another public key from the same seed.
-    assert_ne!(key.public_key().to_bytes(), public_key);
-
-    // Its signature no longer verifies.
-    let public_key = PublicKey::from_bytes(&public_key).unwrap();
-    let signature = Signature::from_bytes(&signature).unwrap();
-    assert_eq!(
-        public_key.verify(&message(), &signature).unwrap_err(),
-        Error::SphincsVerify
-    );
-}
-
-#[test]
 fn rejects_a_key_with_its_halves_swapped() {
     let (public_key, signature) = fixture(KNOWN_ANSWER);
 
     // Mutation: PK.root || PK.seed, the previous order of the two halves.
+    let half = PUBLIC_KEY_LEN / 2;
     let mut swapped = [0; PUBLIC_KEY_LEN];
-    swapped[..16].copy_from_slice(&public_key[16..]);
-    swapped[16..].copy_from_slice(&public_key[..16]);
+    swapped[..half].copy_from_slice(&public_key[half..]);
+    swapped[half..].copy_from_slice(&public_key[..half]);
 
     let swapped = PublicKey::from_bytes(&swapped).unwrap();
     let signature = Signature::from_bytes(&signature).unwrap();

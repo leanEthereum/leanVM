@@ -9,6 +9,10 @@ func filled(value: byte): array[32, byte] =
   for index in 0 ..< result.len:
     result[index] = value
 
+func filledMessage(value: byte): LeanPqMessage =
+  for index in 0 ..< result.len:
+    result[index] = value
+
 func claimKey(claim: LeanPqClaim): string =
   for value in claim.publicKey:
     result.add char(value)
@@ -23,17 +27,17 @@ func fromHex(text: string): seq[byte] =
     result.add byte(fromHex[uint8](text[index .. index + 1]))
 
 const
-  message = filled(0x42)
-  otherMessage = filled(0x43)
+  message = filledMessage(0x42)
+  otherMessage = filledMessage(0x43)
   knownAnswer = currentSourcePath().parentDir() / ".." / ".." / ".." / "crates" / "lean_sphincs" / "tests" /
     "lean_sphincs" / "known_answer.hex"
 
 suite "lean_pq":
   test "native record layouts":
     check:
-      sizeof(XmssSignedMessage) == 1620
-      sizeof(SphincsSignedMessage) == 7804
-      sizeof(LeanPqClaim) == 64
+      sizeof(XmssSignedMessage) == 1966
+      sizeof(SphincsSignedMessage) == 10002
+      sizeof(LeanPqClaim) == 72
 
   test "leanXMSS signs and verifies":
     let
@@ -93,9 +97,11 @@ suite "lean_pq":
       not sphincsVerify(publicKey, otherMessage, signature)
 
   test "leanSPHINCS reproduces the known answer":
-    var seed, knownMessage: array[32, byte]
+    var seed: array[32, byte]
+    var knownMessage: LeanPqMessage
     for index in 0 ..< 32:
       seed[index] = byte((37 * index + 11) mod 256)
+    for index in 0 ..< LeanPqMessageLen:
       knownMessage[index] = byte((7 * index + 3) mod 256)
     let lines = readFile(knownAnswer).splitWhitespace()
     var

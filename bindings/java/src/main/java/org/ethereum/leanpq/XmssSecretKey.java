@@ -50,7 +50,7 @@ public final class XmssSecretKey implements AutoCloseable {
     }
 
     /**
-     * Loads a key, pruned or not, from its 32-byte seed, its 32-byte public key and the bytes of
+     * Loads a key, pruned or not, from its 32-byte seed, its 36-byte public key and the bytes of
      * {@link #cacheToBytes()}, building no tree. The cache is checked against the public key.
      */
     public static XmssSecretKey fromCacheBytes(byte[] seed, byte[] publicKey, byte[] cache) {
@@ -68,7 +68,7 @@ public final class XmssSecretKey implements AutoCloseable {
 
     /**
      * Returns the key's cache, without any secret: its range, then the lowest level of its tree it
-     * stores (64 MiB for the specification's key).
+     * stores (72 MiB for the specification's key).
      */
     public byte[] cacheToBytes() {
         try (NativeHandle.Borrow borrowed = handle.borrow()) {
@@ -76,7 +76,7 @@ public final class XmssSecretKey implements AutoCloseable {
         }
     }
 
-    /** Returns the 32-byte public key. */
+    /** Returns the 36-byte public key. */
     public byte[] publicKey() {
         try (NativeHandle.Borrow borrowed = handle.borrow()) {
             return Native.xmssPublicKey(borrowed.pointer());
@@ -98,7 +98,7 @@ public final class XmssSecretKey implements AutoCloseable {
     }
 
     /**
-     * Signs a 32-byte message at an unsigned 32-bit leaf index, returning a 1556-byte signature.
+     * Signs a 36-byte message at an unsigned 32-bit leaf index, returning a 1894-byte signature.
      * Throws {@link LeanPqException} if the leaf index is outside the key's range.
      */
     public byte[] sign(byte[] message, long leafIndex) {

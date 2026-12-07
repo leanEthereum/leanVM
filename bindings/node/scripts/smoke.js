@@ -11,7 +11,7 @@ async function main() {
   const { version } = require('@kevaundray/lean-pq/package.json')
   console.log(`@kevaundray/lean-pq ${version} from ${installed}`)
 
-  const message = Buffer.alloc(32, 0x42)
+  const message = Buffer.alloc(36, 0x42)
   const other = Buffer.alloc(32, 0x43)
 
   const xmssKey = await lpq.XmssSecretKey.fromSeedPruned(Buffer.alloc(32, 1), 0, 15)
