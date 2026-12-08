@@ -5,14 +5,14 @@ use lean_vm_core::cpu::{block_kappa_sources, keccak_value};
 use lean_vm_core::leaf::{Block, Coord};
 use primitives::field::F128;
 use std::collections::{BTreeMap, HashMap};
-use verifier::layout::{GLOBAL_COLUMN_BASES, TABLE_WIDTHS};
+use verifier::layout::{GLOBAL_COLUMN_BASES, TABLE_WIDTHS, sent};
 use verifier::layout::{MEMORY_0, MEMORY_1};
 
 /// One entry of the guest's claim pool.
 pub(super) enum ClaimSite {
     /// A committed column read by a framework bus block of kappa source `source`.
     Framework { column: usize, source: (usize, usize) },
-    /// A table column, a KECCAK value lane's ([`keccak_value`]) included.
+    /// A table column whose evaluation the prover sends, a KECCAK value lane's ([`keccak_value`]) included.
     TableColumn { column: usize, table: usize },
     /// One of the two PI memory limbs (MEMORY_0, MEMORY_1).
     MemoryLimb { column: usize },
@@ -144,8 +144,13 @@ pub(super) fn claim_pool(sides: &[Vec<Block>; 3], kbc: usize) -> (Vec<ClaimSite>
             coords.push((usize::from(fresh), slot_of[&key]));
         }
     }
+    // A table column's claim for each evaluation the prover sends, in its order.
     for (t, (&base, &width)) in GLOBAL_COLUMN_BASES.iter().zip(&TABLE_WIDTHS).enumerate() {
-        pool.extend((base..base + width).map(|column| ClaimSite::TableColumn { column, table: t }));
+        let sent = (0..width).filter(|&local| sent(t, local));
+        pool.extend(sent.map(|local| ClaimSite::TableColumn {
+            column: base + local,
+            table: t,
+        }));
     }
     pool.extend([MEMORY_0, MEMORY_1].map(|column| ClaimSite::MemoryLimb { column }));
     (pool, coords)

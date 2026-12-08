@@ -163,9 +163,11 @@ BYTECODE_COLS = BYTECODE_COLS_PLACEHOLDER
 LOG2_BYTECODE_COLS = LOG2_BYTECODE_COLS_PLACEHOLDER
 
 # ------------------------------------------------------------- the seven tables
-# The table sumcheck's batch carries EVERY committed column of a table, because its
-# bus forms read the flushed ones and its constraint the rest; TABLE_COLS_CAP caps
-# the evaluation frame. ETA_OFFSET[t] starts table t's disjoint range of zc_xi
+# The table sumcheck's batch carries EVERY column of a table, because its bus forms
+# read the flushed ones and its constraint the rest; TABLE_COLS_CAP caps the
+# evaluation frame. The prover sends N_TABLE_EVALS[t] of them, of local columns
+# EVAL_COL[TABLE_COL_BASE[t]..]: all but KECCAK's index, which the guest evaluates.
+# ETA_OFFSET[t] starts table t's disjoint range of zc_xi
 # powers; the bus forms take ETA_FORM_BASE + tree, the SAME N_GKR_TREES powers for
 # every table, and that sharing is what makes the batch's target derivable from the
 # trees' leaf claims. FLOORS[t] is the table's least log height (the Keccak reduction
@@ -174,22 +176,24 @@ TABLE_JUMP = 4
 TABLE_KECCAK = 5
 N_TABLES = N_TABLES_PLACEHOLDER
 FLOORS = FLOORS_PLACEHOLDER
-N_TABLE_COLS = N_TABLE_COLS_PLACEHOLDER
-TABLE_COL_BASE = TABLE_COL_BASE_PLACEHOLDER  # a table's first column among all the evaluations
+N_TABLE_EVALS = N_TABLE_EVALS_PLACEHOLDER
+TABLE_COL_BASE = TABLE_COL_BASE_PLACEHOLDER  # a table's first evaluation among all of them
+EVAL_COL = EVAL_COL_PLACEHOLDER
 N_COL_EVALS = N_COL_EVALS_PLACEHOLDER
 TABLE_COLS_CAP = TABLE_COLS_CAP_PLACEHOLDER
 ETA_OFFSET = ETA_OFFSET_PLACEHOLDER
 ETA_FORM_BASE = ETA_FORM_BASE_PLACEHOLDER
 N_ETA_POWS = N_ETA_POWS_PLACEHOLDER
 # KECCAK's flags, from local column KECCAK_FLAG_COL on, each pinned to a bit by an identity; its input lanes from
-# KECCAK_IN_COL and the previous row's output lanes from KECCAK_PREV_COL, whose capacity lanes an identity ties.
+# KECCAK_IN_COL and the previous row's output lanes from KECCAK_PREV_COL, whose capacity lanes an identity ties; its
+# row index g^row at KECCAK_IDX_COL.
 KECCAK_FLAG_COL = KECCAK_FLAG_COL_PLACEHOLDER
 KECCAK_FLAGS = KECCAK_FLAGS_PLACEHOLDER
 KECCAK_FLAG_CONT_EVEN = KECCAK_FLAG_CONT_EVEN_PLACEHOLDER
 KECCAK_FLAG_CONT_ODD = KECCAK_FLAG_CONT_ODD_PLACEHOLDER
-KECCAK_FLAG_OVER = KECCAK_FLAG_OVER_PLACEHOLDER
 KECCAK_IN_COL = KECCAK_IN_COL_PLACEHOLDER
 KECCAK_PREV_COL = KECCAK_PREV_COL_PLACEHOLDER
+KECCAK_IDX_COL = KECCAK_IDX_COL_PLACEHOLDER
 KECCAK_RATE_LANES = KECCAK_RATE_LANES_PLACEHOLDER
 RANGE_LOG = RANGE_LOG_PLACEHOLDER
 
@@ -231,15 +235,14 @@ KECCAK_PIECE_LANE = KECCAK_PIECE_LANE_PLACEHOLDER
 KECCAK_WORDS = KECCAK_LANES + 1
 # The shift sumcheck (verify_shift): its word challenge's variables, where the previous lanes' weights start, and
 # the output words it leaves waiting in the rate. A round's record is a sumcheck round's (ROUND_*), then the eq,
-# below, successor and index multilinears at chi so far.
+# below and successor multilinears at chi so far.
 SHIFT_WORD_BITS = SHIFT_WORD_BITS_PLACEHOLDER
 SHIFT_HALF = 2 ** (SHIFT_WORD_BITS - 1)
 SHIFT_PENDING = KECCAK_WORDS % 4
 SHIFT_EQ = ROUND_SLOTS
 SHIFT_BELOW = SHIFT_EQ + 1
 SHIFT_NEXT = SHIFT_BELOW + 1
-SHIFT_INDEX = SHIFT_NEXT + 1
-SHIFT_SLOTS = SHIFT_INDEX + 1
+SHIFT_SLOTS = SHIFT_NEXT + 1
 KECCAK_LOCAL_BITS = KECCAK_Z_BITS + KECCAK_LANE_BITS
 LANE_OFF = 2 ** KECCAK_LANE_BITS - 2  # where a frame eqtree's last level starts
 KECCAK_IOTA_BITS = 7   # iota flips slices 2^i - 1 of lane 0 only
@@ -384,8 +387,8 @@ LIG_MIN_SHIFT_INV = LIG_MIN_SHIFT_INV_PLACEHOLDER
 # committed column it must open (a virtual KECCAK value claim maps to QKECCAK),
 # CLAIM_QKECCAK_SLOT_BITS holds the bits of the q_keccak slot a virtual claim reads
 # (zero for a non-virtual one), and QKECCAK_COMMITTED_COL is the ring-switch target.
-# A KECCAK virtual column's claim is POINT_BUF_KECCAK_OUT: never opened, the 52 of them (the output words, the
-# previous row's output lanes, the index), from KECCAK_OUT_POOL on, go to the shift sumcheck (`verify_shift`).
+# A KECCAK virtual column's claim is POINT_BUF_KECCAK_OUT: never opened, the 51 of them (the output words, the
+# previous row's output lanes), from KECCAK_OUT_POOL on, go to the shift sumcheck (`verify_shift`).
 POINT_BUF_ZETA = 0
 POINT_BUF_RHO = 1
 POINT_BUF_PI = 2
@@ -602,7 +605,7 @@ def challenge_from_state(state):
 
 
 # ==================================== Fiat-Shamir ===================================
-# A duplex sponge over Keccak-f in overwrite mode (fiat_shamir::FiatShamirState). The
+# A duplex sponge over Keccak-f (fiat_shamir::FiatShamirState). The
 # sponge is the token of its last permutation, the last of the KECCAK_STATE cells it
 # writes, which the next permutation continues: between functions and loop frames that
 # cell is all that travels, `fs0`. Scalars absorbed since wait in an eight-cell
@@ -621,7 +624,7 @@ def fs_pack(rate, k: Const, x, tag: Const):
 
 @inline
 def fs_perm(sp, rate, k: Const):
-    # The permutation taking the k waiting scalars: they overwrite the rate, zero past them.
+    # The permutation taking the k waiting scalars, added to the rate.
     nxt = StackBuf(KECCAK_STATE)
     if k == 0:
         keccak([0, 0], [0, 0], nxt, state=sp)
@@ -2942,14 +2945,17 @@ def verify_tables(fs0, cursor, pi_0, pi_1, zeta, g_bus_mu, dims_g, table_rows, g
     for t in unroll(0, N_TABLES):
         tau_g = kb[2 + t]
         col_evals = StackBuf(TABLE_COLS_CAP)
-        for pos in unroll(TABLE_COL_BASE[t], TABLE_COL_BASE[t] + N_TABLE_COLS[t]):
+        for pos in unroll(TABLE_COL_BASE[t], TABLE_COL_BASE[t] + N_TABLE_EVALS[t]):
             if pos % 4 == 0:
                 if pos != 0:
                     sp = fs_perm(sp, rate, 4)
                     rate = StackBuf(8)
             e, cursor = fs_next(rate, pos % 4, cursor)
-            col_evals[pos - TABLE_COL_BASE[t]] = e
+            col_evals[EVAL_COL[pos]] = e
             claim_idx += 1
+        if t == TABLE_KECCAK:
+            # The row index's MLE at the table's point, the verifier's own.
+            col_evals[KECCAK_IDX_COL] = match(log(tau_g), range(0, SIZE_BITS), lambda n: index_mle(chi, n))
         # The table's AIR constraint at the final point (col_evals is indexed by
         # local column index; the formulas mirror tables.rs Table::constraint). Every
         # value relation now rides the bus as a degree-2 coordinate, so only JUMP's
@@ -2967,11 +2973,11 @@ def verify_tables(fs0, cursor, pi_0, pi_1, zeta, g_bus_mu, dims_g, table_rows, g
         if t == TABLE_KECCAK:
             # Each flag is a bit, `f (f + 1)` (tables.rs KeccakTable::constraint): the bytecode binds their one
             # combination sum_k g^k flag_k. Then a fresh row's capacity lane is zero, a continued one's the previous
-            # row's: `in_l + (cont_e + cont_o + over) prev_l`.
+            # row's: `in_l + (cont_e + cont_o) prev_l`.
             for k in unroll(0, KECCAK_FLAGS):
                 f = col_evals[KECCAK_FLAG_COL + k]
                 constraint_eval += zc_xi_pows[ETA_OFFSET[t] + k] * (f * (f + 1))
-            link = col_evals[KECCAK_FLAG_COL + KECCAK_FLAG_CONT_EVEN] + col_evals[KECCAK_FLAG_COL + KECCAK_FLAG_CONT_ODD] + col_evals[KECCAK_FLAG_COL + KECCAK_FLAG_OVER]
+            link = col_evals[KECCAK_FLAG_COL + KECCAK_FLAG_CONT_EVEN] + col_evals[KECCAK_FLAG_COL + KECCAK_FLAG_CONT_ODD]
             for l in unroll(KECCAK_RATE_LANES, KECCAK_LANES):
                 lane = col_evals[KECCAK_IN_COL + l] + link * col_evals[KECCAK_PREV_COL + l]
                 constraint_eval += zc_xi_pows[ETA_OFFSET[t] + KECCAK_FLAGS + l - KECCAK_RATE_LANES] * lane
@@ -3435,9 +3441,9 @@ def keccak_slot_lanes(slot, segment_point, out, first: Const, count: Const):
     return
 
 
-def shift_round(rd, chi_k, idx_k, rho, xk, tabs):
+def shift_round(rd, chi_k, rho, xk, tabs):
     # One round of the shift sumcheck (`verify_shift`), its record carried to the next: the eq and successor
-    # multilinears and the index column's at chi, one coordinate more.
+    # multilinears at chi, one coordinate more.
     f, c, cl, r = opening_tail_round(rd[GEN ** ROUND_FS], rd[GEN ** ROUND_CURSOR], rd[GEN ** ROUND_CLAIM], tabs)
     nxt = rd * GEN ** SHIFT_SLOTS
     nxt[GEN ** ROUND_FS] = f
@@ -3448,17 +3454,15 @@ def shift_round(rd, chi_k, idx_k, rho, xk, tabs):
     nxt[GEN ** SHIFT_EQ] = rd[GEN ** SHIFT_EQ] * eq_k
     nxt[GEN ** SHIFT_BELOW] = below * r * (1 + chi_k)
     nxt[GEN ** SHIFT_NEXT] = rd[GEN ** SHIFT_NEXT] * eq_k + below * (1 + r) * chi_k
-    nxt[GEN ** SHIFT_INDEX] = rd[GEN ** SHIFT_INDEX] * (1 + chi_k * idx_k)
     rho[xk] = r
     return
 
 
-def verify_shift(fs0, cursor, tau_g, chi, idx_tab, words, rho, out_words, tabs):
-    # The KECCAK table's claims at chi on its output words, on the previous row's output lanes and on its index
-    # (verifier verify_shift): the index is the verifier's, the rest one claim on the output words at rho, which
-    # the Keccak reduction takes. `words` are the table's column evaluations from its output words on: the output
-    # words, the previous lanes, the index. The last SHIFT_PENDING output words stay in the rate, which
-    # verify_keccak goes on filling.
+def verify_shift(fs0, cursor, tau_g, chi, words, rho, out_words, tabs):
+    # The KECCAK table's claims at chi on its output words and on the previous row's output lanes (verifier
+    # verify_shift): one claim on the output words at rho, which the Keccak reduction takes. `words` are the table's
+    # column evaluations from its output words on: the output words, then the previous lanes. The last
+    # SHIFT_PENDING output words stay in the rate, which verify_keccak goes on filling.
     sp = fs0
     no_rate = StackBuf(8)
     r_w = HeapBuf(SHIFT_WORD_BITS)
@@ -3480,11 +3484,9 @@ def verify_shift(fs0, cursor, tau_g, chi, idx_tab, words, rho, out_words, tabs):
     rounds[GEN ** SHIFT_EQ] = 1
     rounds[GEN ** SHIFT_BELOW] = 1
     rounds[GEN ** SHIFT_NEXT] = 0
-    rounds[GEN ** SHIFT_INDEX] = 1
     for xk in mul_range(1, tau_g):
-        shift_round(rounds * xk ** SHIFT_SLOTS, chi[xk], idx_tab[xk], rho, xk, tabs)
+        shift_round(rounds * xk ** SHIFT_SLOTS, chi[xk], rho, xk, tabs)
     last = rounds * tau_g ** SHIFT_SLOTS
-    assert last[GEN ** SHIFT_INDEX] == words[GEN ** (KECCAK_WORDS + KECCAK_LANES)]
     sp = last[GEN ** ROUND_FS]
     cursor = last[GEN ** ROUND_CURSOR]
     rate = StackBuf(8)
@@ -4069,7 +4071,7 @@ def verify_sub(pi_0, pi_1, iv_0, iv_1, g_squares, defer_out):
     slices = HeapBuf(BASE_FIELD_BITS)
     rho = HeapBuf(SIZE_BITS)
     shift_words = HeapBuf(KECCAK_WORDS)
-    fs0, cursor = verify_shift(fs0, cursor, tau_keccak_g, chi, idx_tab, col_eval_words * GEN ** (KECCAK_OUT_POOL - N_BUS_CLAIMS), rho, shift_words, tabs)
+    fs0, cursor = verify_shift(fs0, cursor, tau_keccak_g, chi, col_eval_words * GEN ** (KECCAK_OUT_POOL - N_BUS_CLAIMS), rho, shift_words, tabs)
     fs0, cursor, keccak_word = verify_keccak(fs0, cursor, tau_keccak_g, rho, shift_words, z_vals, slices, tabs, stream)
     sp = fs0
 

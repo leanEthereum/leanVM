@@ -389,10 +389,8 @@ fn flushes_keccak() -> Flushes {
     let idx = KECCAK_IDX;
     let o_m = cols(KECCAK_HEAD, ["o_m0", "o_m1", "o_m2", "o_m3", "o_m4", "o_m5"]);
     let [o_run, o_b8, o_tok, o_out] = cols(KECCAK_HEAD, ["o_run", "o_b8", "o_tok", "o_out"]);
-    let [in_odd, w0, w1, trunc, more, cont_even, cont_odd, over] = cols(
-        KECCAK_HEAD,
-        ["odd_in", "w0", "w1", "trunc", "more", "cont_e", "cont_o", "over"],
-    );
+    let [in_odd, w0, w1, trunc, more, cont_even, cont_odd] =
+        cols(KECCAK_HEAD, ["odd_in", "w0", "w1", "trunc", "more", "cont_e", "cont_o"]);
     let mut flushes = Flushes::default();
     flushes.state_step(pc, fp);
     // The flags ride one slot, flag `k` as `g^k`: bits, by the table's constraints, so the slot pins each. The
@@ -407,7 +405,7 @@ fn flushes_keccak() -> Flushes {
     );
     // The nine message cells (six addressed ones, the run, b8), each holding its lanes in the layout `odd_in` names, a
     // free limb the column `free`. A continued block's cell is its input lane plus the previous row's output lane
-    // (`cont_e` in the even layout, `cont_o` in the odd one); under `over` lane 16 is the previous row's plus the cell.
+    // (`cont_e` in the even layout, `cont_o` in the odd one).
     // `imm` adds to cell 1's high limb.
     let address = |cell: usize| match cell {
         0..6 => prod(fp, o_m[cell], 0),
@@ -421,9 +419,6 @@ fn flushes_keccak() -> Flushes {
             let mut form = layout_limb(lane(e), lane(o), in_odd, Some(free));
             if let Some(e) = e {
                 form = form + prod(cont_even, KECCAK_PREV + e, 0);
-                if e == RATE_LANES - 1 {
-                    form = form + prod(over, KECCAK_PREV + e, 0);
-                }
             }
             if let Some(o) = o {
                 form = form + prod(cont_odd, KECCAK_PREV + o, 0);
@@ -440,7 +435,7 @@ fn flushes_keccak() -> Flushes {
         flushes.memory(address(cell), KECCAK_CNT + cell, &values);
     }
     // The token a continued row reads, `idx`, written by the row before it as `g idx`.
-    let link = [cont_even, cont_odd, over];
+    let link = [cont_even, cont_odd];
     let token = Form::sum(link.map(|flag| prod(flag, idx, 0)));
     flushes.memory_if_any(
         &link,
@@ -474,7 +469,7 @@ fn keccak_constraints(columns: &[E]) -> Vec<E> {
     let [in_odd] = cols(KECCAK_HEAD, ["odd_in"]);
     let flags = &columns[in_odd..in_odd + KECCAK_FLAGS];
     let bits = flags.iter().map(|&flag| flag * flag + flag);
-    let link = flags[KECCAK_FLAG_CONT_EVEN] + flags[KECCAK_FLAG_CONT_ODD] + flags[KECCAK_FLAG_OVER];
+    let link = flags[KECCAK_FLAG_CONT_EVEN] + flags[KECCAK_FLAG_CONT_ODD];
     let capacity = (RATE_LANES..STATE_LANES).map(|lane| columns[KECCAK_IN + lane] + link * columns[KECCAK_PREV + lane]);
     bits.chain(capacity).collect()
 }
@@ -533,7 +528,7 @@ pub const RANGE_CELLS: usize = 4;
 #[rustfmt::skip]
 const KECCAK_HEAD: &[&str] = &[
     "pc", "fp", "o_m0", "o_m1", "o_m2", "o_m3", "o_m4", "o_m5", "o_run", "o_b8", "o_tok", "o_out", "odd_in", "w0", "w1",
-    "trunc", "more", "cont_e", "cont_o", "over", "imm", "free",
+    "trunc", "more", "cont_e", "cont_o", "imm", "free",
 ];
 /// The message cells a `KECCAK` reads: a block's nine.
 pub const KECCAK_READS: usize = 9;
@@ -541,7 +536,7 @@ pub const KECCAK_READS: usize = 9;
 pub const RATE_LANES: usize = crate::hash::RATE / 8;
 /// `KECCAK`'s flags, bit `k` of its flag operand `sum_k flag_k g^k`: the layout read, whether the digest's first and
 /// second cells are written, the truncated output, whether a token is written, whether the row continues the previous
-/// row's state as a sponge block in the even or the odd layout, or as the transcript's overwrite step.
+/// row's state as a sponge block in the even or the odd layout.
 pub const KECCAK_FLAG_IN_ODD: usize = 0;
 pub const KECCAK_FLAG_W0: usize = 1;
 pub const KECCAK_FLAG_W1: usize = 2;
@@ -549,8 +544,7 @@ pub const KECCAK_FLAG_TRUNC: usize = 3;
 pub const KECCAK_FLAG_MORE: usize = 4;
 pub const KECCAK_FLAG_CONT_EVEN: usize = 5;
 pub const KECCAK_FLAG_CONT_ODD: usize = 6;
-pub const KECCAK_FLAG_OVER: usize = 7;
-pub const KECCAK_FLAGS: usize = 8;
+pub const KECCAK_FLAGS: usize = 7;
 /// The column of the first flag, `odd_in`.
 pub const KECCAK_FLAG_COL: usize = col_index(KECCAK_HEAD, "odd_in");
 pub const KECCAK_IN: usize = KECCAK_HEAD.len();
@@ -637,6 +631,12 @@ pub fn tables() -> Vec<Table> {
         keccak,
         table(OP_RANGE, named(RANGE_COLUMNS), flushes_range(), |_| vec![]),
     ]
+}
+
+/// Whether the prover sends the evaluation of table `table`'s local column `local` at the table sumcheck's point: every
+/// one but KECCAK's `idx`, which the verifier evaluates itself.
+pub const fn sent(table: usize, local: usize) -> bool {
+    table != OP_KECCAK || local != KECCAK_IDX
 }
 
 pub const TABLE_WIDTHS: [usize; N_TABLES] = [

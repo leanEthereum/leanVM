@@ -778,7 +778,7 @@ pub(crate) mod keccakt {
     pub const PC: usize = 0;
     pub const FP: usize = 1;
     pub const O_M0: usize = 2; // the g-powers of the ten offset operands, as `KeccakOp` orders them
-    pub const FLAGS: usize = O_M0 + 10; // the eight flags, in their bytecode bit order
+    pub const FLAGS: usize = O_M0 + 10; // the seven flags, in their bytecode bit order
     pub const IN_ODD: usize = FLAGS;
     pub const W0: usize = FLAGS + 1;
     pub const W1: usize = FLAGS + 2;
@@ -786,8 +786,7 @@ pub(crate) mod keccakt {
     pub const MORE: usize = FLAGS + 4;
     pub const CONT_E: usize = FLAGS + 5;
     pub const CONT_O: usize = FLAGS + 6;
-    pub const OVER: usize = FLAGS + 7;
-    pub const IMM: usize = FLAGS + 8;
+    pub const IMM: usize = FLAGS + 7;
     pub const FREE: usize = IMM + 1; // the read limb that holds no lane
     pub const V_IN: usize = FREE + 1; // the 25 input lanes, in lane order …
     pub const V_OUT: usize = V_IN + STATE_LANES; // … the 25 output lanes, then the piece
@@ -849,7 +848,7 @@ impl Table for KeccakTable {
         for (i, lane) in (verifier::layout::RATE_LANES..primitives::hash::STATE_LANES).enumerate() {
             let pow = pows[KECCAK_FLAGS + i];
             form.coeffs[V_IN + lane] += pow;
-            for flag in [CONT_E, CONT_O, OVER] {
+            for flag in [CONT_E, CONT_O] {
                 form.prods.push((flag, V_PREV + lane, pow));
             }
         }
@@ -872,9 +871,6 @@ impl Table for KeccakTable {
                 let mut terms = vec![layout_limb(e, o, V_IN, IN_ODD, Some(FREE))];
                 if let Some(e) = e {
                     terms.push(Prod(CONT_E, V_PREV + e, 0));
-                    if e == verifier::layout::RATE_LANES - 1 {
-                        terms.push(Prod(OVER, V_PREV + e, 0));
-                    }
                 }
                 if let Some(o) = o {
                     terms.push(Prod(CONT_O, V_PREV + o, 0));
@@ -887,7 +883,7 @@ impl Table for KeccakTable {
             let vals = [limb(even[c].0, odd[c].0, false), limb(even[c].1, odd[c].1, true)];
             f.memory_coords(Prod(FP, O_M0 + operand, step), R0 + c, vals);
         }
-        let link = [CONT_E, CONT_O, OVER];
+        let link = [CONT_E, CONT_O];
         let token = Coord::Sum(link.iter().map(|&flag| Prod(flag, IDX, 0)).collect());
         let tok = R0 + isa::RATE_CELLS;
         f.memory_coords_if_any(&link, Prod(FP, O_M0 + OPERAND_TOK, 0), tok, [token, Const(F64::ZERO)]);

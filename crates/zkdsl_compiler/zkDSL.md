@@ -445,8 +445,8 @@ st = StackBuf(3)
 keccak_cells(pair, st, final=0)       # pair = StackBuf(17), two blocks, no padding
 keccak_cells([18, 19], out, state=st)
 
-# A duplex step in overwrite mode (Fiat-Shamir): lanes 0..16 are the eight message cells
-# as given, lanes 16..25 (the transcript's capacity) those of the state whose token `st` holds.
+# A duplex step (Fiat-Shamir): the eight message cells added to lanes 0..16 of the state
+# whose token `st` holds, the other lanes kept.
 nxt = StackBuf(3)
 keccak(rate[0:2], rate[2:4], nxt, tail=rate[4:8], state=st)
 
@@ -457,7 +457,7 @@ The hash is Keccak-256 (`keccak256::hash`), Ethereum's. A block is 136 bytes, 8.
 
 Both builtins are **statements**: they write into `out` the digest (a 2-cell `out`) or its first cell (a 1-cell one). `trunc=1` writes the digest's first 18 bytes as a slot instead: its first cell, then bytes 16 and 17 and zeros. A hash continued later writes a 3-cell `out`: the digest's two cells, then the state's token. A stack `out` is written in place; a heap one through a stack run of its own size, then copied.
 
-`keccak(a, b, out, tail=, len=, trunc=, imm=)` is one instruction, the hash of at most 128 bytes: the cells `a ‖ b ‖ tail` (two, two and four; `tail` omitted is none), and the message their first `len` bytes (a compile-time integer, by default all of them: 64 bytes without `tail` and 128 with). The form every Merkle node and chain step uses. `imm=`, a compile-time 64-bit word, is added to the high limb of message cell 1, so an address's constant half costs no cell. `state=` is the Fiat-Shamir sponge's step instead: no padding, the eight message cells overwriting lanes 0..16, and lanes 16..25 those of the state whose token `state` holds (a 3-cell output or its token cell). Keccak-256's rate is 17 lanes, 136 bytes, so lane 16 is rate to the hash; the transcript keeps it with the capacity, lanes 17..25, and calls lanes 16..25 its capacity.
+`keccak(a, b, out, tail=, len=, trunc=, imm=)` is one instruction, the hash of at most 128 bytes: the cells `a ‖ b ‖ tail` (two, two and four; `tail` omitted is none), and the message their first `len` bytes (a compile-time integer, by default all of them: 64 bytes without `tail` and 128 with). The form every Merkle node and chain step uses. `imm=`, a compile-time 64-bit word, is added to the high limb of message cell 1, so an address's constant half costs no cell. `state=` is the Fiat-Shamir sponge's step instead: no padding, the eight message cells added to lanes 0..16 of the state whose token `state` holds (a 3-cell output or its token cell), its other lanes kept. Keccak-256's rate is 17 lanes, 136 bytes, so lane 16 is rate to the hash; the transcript keeps it with the capacity, lanes 17..25, and calls lanes 16..25 its capacity.
 
 `keccak_cells(cells, out, state=, len=, final=, trunc=, imm=)` hashes a message of any compile-time length: `cells` is a run (a `StackBuf`, or a slice with compile-time bounds), a list of words, or a list comprehension `[e for k in unroll(lo, hi)]` (its bounds compile-time integers once `Const` parameters are substituted, expanded into the list of `e` at each `k`, at most `2^20` words), and the message is their first `len` bytes (all of them by default, fewer than `2^32`). Words named in a list are read where they lie. `state=` continues a hash from a previous state's token whose message so far is a whole number of block pairs, 272 bytes or 17 cells each, so that the cells start a block at a cell boundary: what a runtime loop absorbing a block pair a frame needs. `final=0` absorbs the cells zero-extended to whole blocks, with no padding, into a 3-cell `out`: the start of a hash continued later, or a bare permutation. `imm=` applies to the first block.
 

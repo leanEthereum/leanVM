@@ -3,8 +3,8 @@
 use crate::field::{E, K};
 use crate::hash::{Digest, keccak_hash};
 use crate::layout::{
-    BUS_BITS, KECCAK_FLAG_CONT_EVEN, KECCAK_FLAG_CONT_ODD, KECCAK_FLAG_IN_ODD, KECCAK_FLAG_OVER, KECCAK_FLAG_TRUNC,
-    KECCAK_FLAG_W1, KECCAK_FLAGS, MAX_LOG_BYTECODE, N_TABLES, OP_DEREF, OP_KECCAK, OP_RANGE, TAG,
+    BUS_BITS, KECCAK_FLAG_CONT_EVEN, KECCAK_FLAG_CONT_ODD, KECCAK_FLAG_IN_ODD, KECCAK_FLAG_TRUNC, KECCAK_FLAG_W1,
+    KECCAK_FLAGS, MAX_LOG_BYTECODE, N_TABLES, OP_DEREF, OP_KECCAK, OP_RANGE, TAG,
 };
 use crate::multilinear::eq_kernel;
 use crate::{VerifierError, require};
@@ -123,20 +123,14 @@ fn is_valid_encoding_of_a_leanisa_program(stacked_bytecode: &[u64]) -> bool {
         && (0..n).all(instruction)
 }
 
-/// A `KECCAK`'s flag operand, bit `k` its flag `k` (`g = x`): a continued block read in its own layout, the
-/// overwrite step in the even one, at most one way of continuing, and the truncated output in the second cell.
+/// A `KECCAK`'s flag operand, bit `k` its flag `k` (`g = x`): a continued block read in its own layout, which leaves
+/// at most one way of continuing, and the truncated output in the second cell.
 fn keccak_flags_are_valid(word: u64) -> bool {
     let flag = |k: usize| word >> k & 1 == 1;
     let odd = flag(KECCAK_FLAG_IN_ODD);
-    let links = [KECCAK_FLAG_CONT_EVEN, KECCAK_FLAG_CONT_ODD, KECCAK_FLAG_OVER]
-        .iter()
-        .filter(|&&k| flag(k))
-        .count();
     word >> KECCAK_FLAGS == 0
-        && links <= 1
         && (!flag(KECCAK_FLAG_CONT_EVEN) || !odd)
         && (!flag(KECCAK_FLAG_CONT_ODD) || odd)
-        && (!flag(KECCAK_FLAG_OVER) || !odd)
         && (!flag(KECCAK_FLAG_TRUNC) || flag(KECCAK_FLAG_W1))
 }
 

@@ -100,10 +100,9 @@ pub enum Op {
     /// layout `flags.in_odd` names (`verifier::layout::keccak_cell_lanes`): six independently addressed cells `m`,
     /// two consecutive cells from `run`, and the cell `b8`. `imm` is added to cell 1's high limb.
     ///
-    /// The input state is the message, the capacity zero, unless the row continues a state: the one the token in
-    /// cell `tok` names, a token being what a row with `more` wrote. `cont` absorbs the message as a sponge block (the
-    /// message added to the state's rate lanes), `over` is the transcript's overwrite step (the eight first cells
-    /// replace lanes 0..16, lane 16 is the state's plus cell 8). A token is continued at most once.
+    /// The input state is the message, the capacity zero, unless the row continues a state under `cont`: the one the
+    /// token in cell `tok` names, a token being what a row with `more` wrote, with the message added to its rate lanes
+    /// (a sponge block). A token is continued at most once.
     ///
     /// The output: the digest's first cell at `out` under `w0`, its second at `out + 1` under `w1` (under `trunc` the
     /// output's bytes 16 and 17, then zeros), a token at `out + 2` under `more`. Each prover proves the relation by
@@ -132,7 +131,6 @@ pub struct KeccakFlags {
     pub trunc: bool,
     pub more: bool,
     pub cont: bool,
-    pub over: bool,
 }
 
 impl KeccakFlags {
@@ -147,14 +145,8 @@ impl KeccakFlags {
             (self.more, KECCAK_FLAG_MORE),
             (self.cont && !self.in_odd, KECCAK_FLAG_CONT_EVEN),
             (self.cont && self.in_odd, KECCAK_FLAG_CONT_ODD),
-            (self.over, KECCAK_FLAG_OVER),
         ];
         bits.iter().fold(0, |w, &(f, k)| w | u64::from(f) << k)
-    }
-
-    /// Whether the row continues a state.
-    pub fn link(&self) -> bool {
-        self.cont || self.over
     }
 }
 

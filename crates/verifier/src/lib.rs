@@ -46,10 +46,9 @@ use field::powers;
 use hash::{ROUNDS, STATE_LANES};
 use keccak::{KeccakShape, OUTPUT_WORDS, verify_keccak};
 use layout::{
-    GLOBAL_COLUMN_BASES, KECCAK_IDX, KECCAK_OUT, KECCAK_PREV, MEMORY_0, MEMORY_1, N_TABLES, OP_KECCAK, QKECCAK,
-    build_layout,
+    GLOBAL_COLUMN_BASES, KECCAK_OUT, KECCAK_PREV, MEMORY_0, MEMORY_1, N_TABLES, OP_KECCAK, QKECCAK, build_layout,
 };
-use multilinear::{dot, eq_eval, eq_kernel, index_mle, multilinear_eval, next_eval};
+use multilinear::{dot, eq_eval, eq_kernel, multilinear_eval, next_eval};
 use ring_switch::ring_switch;
 use std::ops::Range;
 use transcript::Transcript;
@@ -83,7 +82,6 @@ pub enum VerifierError {
     KeccakOutputOpening,
     KeccakInputOpening,
     KeccakShift,
-    KeccakIndex,
     AnnouncedHighLimb,
     PcsInverseRate,
     CommittedSize,
@@ -117,7 +115,6 @@ impl std::fmt::Display for VerifierError {
             Self::KeccakOutputOpening => "Keccak output opening ends on the wrong value",
             Self::KeccakInputOpening => "Keccak input opening ends on the wrong value",
             Self::KeccakShift => "Keccak shift sumcheck ends on the wrong value",
-            Self::KeccakIndex => "KECCAK index column is not the row index",
             Self::AnnouncedHighLimb => "announced size has a nonzero high limb",
             Self::PcsInverseRate => "invalid PCS inverse rate",
             Self::CommittedSize => "committed size outside the PCS window",
@@ -379,13 +376,10 @@ fn walk(bytecode: &Bytecode, public_input: &[u8; 32], proof: &[u8], checked: boo
         });
     }
 
-    // 6] KECCAK validity. The row index is the verifier's. The table's claims on its output words and on the previous
+    // 6] KECCAK validity. The table's claims on its output words and on the previous
     // row's output lanes become one claim on the output words at a fresh point (`verify_shift`), which is the reduction's
     // claim on the permutation's output: they leave the batch, their columns having no placement.
     let (point, values) = &evaluations[OP_KECCAK];
-    if transcript.checked() {
-        require(values[KECCAK_IDX] == index_mle(point), VerifierError::KeccakIndex)?;
-    }
     let keccak_start = transcript.scalars_read();
     let (instance, output) = verify_shift(
         &mut transcript,

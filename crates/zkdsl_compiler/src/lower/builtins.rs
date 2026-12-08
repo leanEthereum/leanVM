@@ -24,10 +24,9 @@ impl FnLower<'_> {
     /// A 2-cell `out` receives the digest and a 1-cell `out` its first cell (write-once: a pre-written `out` asserts
     /// it). `trunc=1` writes the digest's first 18 bytes as a slot.
     ///
-    /// `state=` is the Fiat-Shamir duplex step in overwrite mode instead, with no padding: the
-    /// eight message cells overwrite lanes `0..16`, and lanes `16..25`, the transcript's
-    /// capacity, are the state's whose token `state` holds (its last cell, a 1-cell or a 3-cell run). `out` is a 3-cell
-    /// run: the digest's two cells, then the new state's token.
+    /// `state=` is the Fiat-Shamir duplex step instead, with no padding: the eight message cells are added to lanes
+    /// `0..16` of the state whose token `state` holds (its last cell, a 1-cell or a 3-cell run), the other lanes kept.
+    /// `out` is a 3-cell run: the digest's two cells, then the new state's token.
     fn lower_keccak(&mut self, args: &[Expr]) {
         let kwargs = self.keccak_kwargs(
             args,
@@ -43,7 +42,7 @@ impl FnLower<'_> {
         let imm = self.keccak_int(&kwargs, "imm", u128::from(u64::MAX)).unwrap_or(0) as u64;
         if let Some(state) = kwargs.get("state") {
             if kwargs.contains_key("len") || kwargs.contains_key("trunc") {
-                self.fail("keccak state= is an overwrite duplex step: it takes no len= or trunc=")
+                self.fail("keccak state= is a duplex step: it takes no len= or trunc=")
             }
             let tok = self.token_of(state);
             cells.resize(8, SpongeCell::Zero);
@@ -55,7 +54,7 @@ impl FnLower<'_> {
                 w0: true,
                 w1: true,
                 more: true,
-                over: true,
+                cont: true,
                 ..KeccakFlags::default()
             };
             self.emit(LOp::Keccak {

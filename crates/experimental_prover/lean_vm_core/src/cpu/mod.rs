@@ -453,10 +453,10 @@ mod tests {
         })
     }
 
-    /// A two-block hash continued through a token, then the transcript's overwrite step continuing it, a `RANGE` row,
+    /// A two-block hash continued through a token, then the transcript's duplex step continuing it, a `RANGE` row,
     /// and, with `reuse`, a third row continuing the first state again. The message is 200 bytes in cells 2..19,
     /// padded; the first block (fresh) writes its token at 22, an unrelated hash runs, the second block (odd,
-    /// continued) writes the digest at 23 and 24 and a token at 25, the overwrite step reads cells 2..10 as its rate
+    /// continued) writes the digest at 23 and 24 and a token at 25, the duplex step reads cells 2..10 as its rate
     /// and writes 26..29.
     fn chained_keccak_program(reuse: bool) -> (Program, Vec<u8>) {
         use primitives::hash::{PAD_FIRST, PAD_LAST};
@@ -508,14 +508,14 @@ mod tests {
             ..flags
         };
         prog.push(keccak([10, 11, 12, 13, 14, 15], 16, 18, 22, 23, second));
-        let over = isa::KeccakFlags {
-            over: true,
+        let duplex = isa::KeccakFlags {
+            cont: true,
             w0: true,
             w1: true,
             more: true,
             ..flags
         };
-        prog.push(keccak([2, 3, 4, 5, 6, 7], 8, 19, 25, 26, over));
+        prog.push(keccak([2, 3, 4, 5, 6, 7], 8, 19, 25, 26, duplex));
         prog.push(set(30, w(0xFFFF)));
         prog.push(set(31, w(7)));
         prog.push(Op::Range { o: [30, 31, 19, 30] });
@@ -540,7 +540,7 @@ mod tests {
         (from_bytecode(prog, 80), msg)
     }
 
-    /// A message hashed over two blocks through a token is its Keccak-256, the transcript's overwrite step continues the
+    /// A message hashed over two blocks through a token is its Keccak-256, the transcript's duplex step continues the
     /// state, and the proof verifies. A token continued twice is refused.
     #[test]
     fn keccak_chains_through_tokens() {

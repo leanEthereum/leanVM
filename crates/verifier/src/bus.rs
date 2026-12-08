@@ -4,7 +4,7 @@ use crate::field::E;
 use crate::layout::{
     BUS_BITS, BYTECODE_FINAL_COUNTERS, BusBlock, Form, KECCAK_MIN_STEPS_LOG, Layout, MEMORY_0, MEMORY_1,
     MEMORY_FINAL_COUNTERS, RANGE_FINAL_COUNTERS, RANGE_LOG, SEP_BYTECODE, SEP_MEM, SEP_RANGE, SEP_STATE, Table,
-    constant, gpow,
+    constant, gpow, sent,
 };
 use crate::multilinear::{
     Placement, dot, eq_eval, eq_kernel, index_mle, multilinear_eval, padding_weight, poly_eval, range_mle,
@@ -288,7 +288,18 @@ pub fn table_sumcheck(
 
     let mut rows = Vec::with_capacity(tables.len());
     for (table, &height) in tables.iter().zip(table_log_heights) {
-        rows.push((point[..height].to_vec(), transcript.next_scalars(table.width())?));
+        let point = point[..height].to_vec();
+        // Every column's evaluation is the prover's, but KECCAK's `idx`, the row index, which is the verifier's.
+        let values = (0..table.width())
+            .map(|local| {
+                if sent(table.opcode, local) {
+                    transcript.next_scalar()
+                } else {
+                    Ok(index_mle(&point))
+                }
+            })
+            .collect::<Result<Vec<_>, _>>()?;
+        rows.push((point, values));
     }
     if transcript.checked() {
         let mut terminal = E::ZERO;

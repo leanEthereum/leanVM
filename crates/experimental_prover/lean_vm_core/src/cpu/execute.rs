@@ -1540,7 +1540,7 @@ pub(super) fn walk<M: Machine>(
                 input[1].c1 ^= k.imm;
                 let mut lanes = crate::keccak::state_of_cells(flags.in_odd, |c| input[c]);
                 let mut tok_in = NO_TOKEN;
-                if flags.link() {
+                if flags.cont {
                     let cell = at(fp, k.tok())?;
                     let (token, count) = m.read(cell);
                     r[isa::RATE_CELLS] = count;
@@ -1548,7 +1548,7 @@ pub(super) fn walk<M: Machine>(
                     let state =
                         (tok.and_then(|tok| chains.remove(&tok))).ok_or_else(|| fail(Fault::NotAToken { cell }))?;
                     tok_in = token.c0 as u32;
-                    crate::keccak::continue_state(&mut lanes, flags, &state);
+                    crate::keccak::continue_state(&mut lanes, &state);
                 }
                 keccak_step.step(&lanes);
                 primitives::hash::keccak_f(&mut lanes);

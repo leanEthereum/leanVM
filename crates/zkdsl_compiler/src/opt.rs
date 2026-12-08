@@ -76,7 +76,7 @@ fn visit(op: &mut LOp, f: &mut dyn FnMut(&mut Off, Role)) {
             }
             f(run, Role::Run(2));
             f(b8, Role::Use);
-            if flags.link() {
+            if flags.cont {
                 f(tok, Role::Use);
             }
             f(c, Role::OutRun(isa::STATE_CELLS as u32));

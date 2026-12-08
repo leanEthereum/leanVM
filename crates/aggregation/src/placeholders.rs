@@ -227,6 +227,11 @@ fn constants(ph: &mut Placeholders) {
     // into its two K limbs.
     let y_tower = F128::new(0, 1);
     let shape = KECCAK_MIN_SHAPE;
+    // The column evaluations the prover sends, table by table: each one's local column.
+    let sent: Vec<Vec<usize>> = (0..N_TABLES)
+        .map(|t| (0..TABLE_WIDTHS[t]).filter(|&local| layout::sent(t, local)).collect())
+        .collect();
+    let n_sent: Vec<usize> = sent.iter().map(Vec::len).collect();
     let constants: &[(&str, &dyn Literal)] = &[
         // Buffer caps and memory bounds.
         ("STREAM_CAP", &STREAM_CAP),
@@ -247,20 +252,21 @@ fn constants(ph: &mut Placeholders) {
         ("ETA_OFFSET", &xi_offsets(tables().iter().map(|t| t.n_constraints()))),
         ("ETA_FORM_BASE", &xi_form_base()),
         ("N_ETA_POWS", &n_xi_powers()),
-        ("N_TABLE_COLS", &TABLE_WIDTHS),
+        ("N_TABLE_EVALS", &n_sent),
+        ("EVAL_COL", &sent.concat()),
         // KECCAK's identities: its flags are bits, and a fresh row's capacity lanes are zero, a continued one's the
         // previous row's.
         ("KECCAK_FLAG_COL", &layout::KECCAK_FLAG_COL),
         ("KECCAK_FLAGS", &layout::KECCAK_FLAGS),
         ("KECCAK_FLAG_CONT_EVEN", &layout::KECCAK_FLAG_CONT_EVEN),
         ("KECCAK_FLAG_CONT_ODD", &layout::KECCAK_FLAG_CONT_ODD),
-        ("KECCAK_FLAG_OVER", &layout::KECCAK_FLAG_OVER),
         ("KECCAK_IN_COL", &layout::KECCAK_IN),
         ("KECCAK_PREV_COL", &layout::KECCAK_PREV),
+        ("KECCAK_IDX_COL", &layout::KECCAK_IDX),
         ("KECCAK_RATE_LANES", &layout::RATE_LANES),
         ("RANGE_LOG", &layout::RANGE_LOG),
-        ("TABLE_COL_BASE", &xi_offsets(TABLE_WIDTHS.iter().copied())),
-        ("N_COL_EVALS", &TABLE_WIDTHS.iter().sum::<usize>()),
+        ("TABLE_COL_BASE", &xi_offsets(n_sent.iter().copied())),
+        ("N_COL_EVALS", &n_sent.iter().sum::<usize>()),
         ("TABLE_COLS_CAP", &(TABLE_WIDTHS.iter().max().unwrap() + 1)),
         // The grinds: the bus's by the push depth, a sumcheck round of degree `d`, eq factor included, then each
         // other challenge the guest grinds for.
@@ -463,9 +469,8 @@ fn claim_placeholders(ph: &mut Placeholders, pool: &[ClaimSite], kbc: usize) {
             ClaimSite::TableColumn { column, table } => match keccak_value(column) {
                 None => (POINT_BUF_RHO, compact_col(column), 0, (2 + table, 0)),
                 Some(KeccakLane::Slot(slot)) => (POINT_BUF_QKECCAK_RHO, qkeccak, slot, (2 + table, 0)),
-                Some(KeccakLane::Output(_) | KeccakLane::Prev(_) | KeccakLane::Index) => {
-                    (POINT_BUF_KECCAK_OUT, qkeccak, 0, (2 + table, 0))
-                }
+                Some(KeccakLane::Output(_) | KeccakLane::Prev(_)) => (POINT_BUF_KECCAK_OUT, qkeccak, 0, (2 + table, 0)),
+                Some(KeccakLane::Index) => unreachable!("the verifier evaluates the index"),
             },
             ClaimSite::MemoryLimb { column } => (POINT_BUF_PI, compact_col(column), 0, (1, 0)),
         })
@@ -487,13 +492,12 @@ fn claim_placeholders(ph: &mut Placeholders, pool: &[ClaimSite], kbc: usize) {
             .iter()
             .flat_map(|c| (0..SLOT_LOG).map(move |k| (c.qkeccak_slot >> k) & 1)),
     );
-    // The output words' claims, then the previous row's lanes', then the index's, consecutive in the pool: the shift
-    // sumcheck's claims, and the verifier's own.
+    // The output words' claims, then the previous row's lanes', consecutive in the pool: the shift sumcheck's claims.
     let out_pool = claims
         .iter()
         .position(|c| c.buffer == POINT_BUF_KECCAK_OUT)
         .expect("the output lanes' claims");
-    let virtual_words = layout::KECCAK_CNT - layout::KECCAK_OUT;
+    let virtual_words = layout::KECCAK_IDX - layout::KECCAK_OUT;
     assert!(
         (0..claims.len())
             .all(|j| (claims[j].buffer == POINT_BUF_KECCAK_OUT) == (out_pool..out_pool + virtual_words).contains(&j))

@@ -427,7 +427,7 @@ mod tests {
         for at in [0, 4, 8, 12] {
             let pass = |nonce: u64, mask: u64| {
                 let mut state = template;
-                state[at] = nonce;
+                state[at] ^= nonce;
                 keccak_f(&mut state);
                 state[2] & mask == 0
             };

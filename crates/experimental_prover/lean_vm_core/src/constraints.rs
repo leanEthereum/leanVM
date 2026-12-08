@@ -461,10 +461,16 @@ pub fn prove(airs: &[Air<'_>], zeta: &[F128], ps: &mut ProverState) -> Vec<Claim
     crate::stage!("Constraint evals", || {
         tables
             .iter()
-            .map(|t| {
+            .enumerate()
+            .map(|(table, t)| {
                 let chi = &chi[..t.tau];
                 let evals = parallel::map_collect(t.cols.len(), |c| mle_eval(t.cols[c], chi));
-                ps.add_scalars(&evals);
+                // Every evaluation but those the verifier evaluates itself.
+                for (local, &eval) in evals.iter().enumerate() {
+                    if verifier::layout::sent(table, local) {
+                        ps.add_scalar(eval);
+                    }
+                }
                 Claims {
                     chi: chi.to_vec(),
                     evals,

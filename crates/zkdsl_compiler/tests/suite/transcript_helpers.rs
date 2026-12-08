@@ -42,11 +42,11 @@ def main():
     return
 "#;
 
-/// One overwrite-mode duplex step: lanes `0..16` are `rate` then zeros, lanes `16..25`
-/// carry over. Returns the challenge, the output's first two lanes.
+/// One duplex step: `rate` is added to the first lanes. Returns the challenge, the output's first two lanes.
 fn duplex(state: &mut [u64; STATE_LANES], rate: &[u64]) -> F128 {
-    state[..16].fill(0);
-    state[..rate.len()].copy_from_slice(rate);
+    for (lane, word) in state.iter_mut().zip(rate) {
+        *lane ^= word;
+    }
     keccak_f(state);
     F128::new(state[0], state[1])
 }

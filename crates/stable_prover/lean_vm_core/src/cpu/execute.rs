@@ -746,7 +746,7 @@ pub fn execute(
                 input[1].c1 ^= k.imm;
                 let mut lanes = crate::keccak::state_of_cells(flags.in_odd, |c| input[c]);
                 let mut tok_in = None;
-                if flags.link() {
+                if flags.cont {
                     let cell = at(fp, k.tok())?;
                     cells[isa::RATE_CELLS] = cell;
                     let token = m.read(cell);
@@ -754,7 +754,7 @@ pub fn execute(
                     let state =
                         (tok.and_then(|tok| chains.remove(&tok))).ok_or_else(|| fail(Fault::NotAToken { cell }))?;
                     tok_in = tok;
-                    crate::keccak::continue_state(&mut lanes, flags, &state);
+                    crate::keccak::continue_state(&mut lanes, &state);
                 }
                 keccak_inputs.push(lanes);
                 // The Keccak reduction proves the output; the run computes it for the later reads.
@@ -792,7 +792,7 @@ pub fn execute(
                 for c in 0..isa::RATE_CELLS {
                     r[c] = m.bump_access_count(cells[c]);
                 }
-                if flags.link() {
+                if flags.cont {
                     r[isa::RATE_CELLS] = m.bump_access_count(cells[isa::RATE_CELLS]);
                 }
                 for (w, cell) in written.iter().enumerate() {

@@ -22,7 +22,7 @@ use keccak_gkr::{Openings, OutputClaim, Shape, Witness};
 use primitives::field::{F64, F128};
 use primitives::hash::STATE_LANES;
 use std::mem::MaybeUninit;
-use verifier::layout::{KECCAK_DEPTH, RATE_LANES, keccak_cell_lanes};
+use verifier::layout::{KECCAK_DEPTH, keccak_cell_lanes};
 
 /// The reduction's shape at its fewest steps.
 const MIN_SHAPE: Shape = shape(0);
@@ -72,12 +72,11 @@ pub(crate) fn state_of_cells(odd: bool, cell: impl Fn(usize) -> F128) -> [u64; S
     if odd { read::<true>(cell) } else { read::<false>(cell) }
 }
 
-/// A continued row's input, from its message's lanes and the state `prev` it continues: a sponge block (`cont`) adds
-/// the message to the state, the overwrite step keeps lane 16 (plus cell 8's lane) and the capacity.
-pub(crate) fn continue_state(lanes: &mut [u64; STATE_LANES], flags: isa::KeccakFlags, prev: &[u64; STATE_LANES]) {
-    let from = if flags.cont { 0 } else { RATE_LANES - 1 };
-    for l in from..STATE_LANES {
-        lanes[l] ^= prev[l];
+/// A continued row's input, from its message's lanes and the state `prev` it continues: the message added to the
+/// state, a sponge block.
+pub(crate) fn continue_state(lanes: &mut [u64; STATE_LANES], prev: &[u64; STATE_LANES]) {
+    for (lane, prev) in lanes.iter_mut().zip(prev) {
+        *lane ^= prev;
     }
 }
 
@@ -328,11 +327,7 @@ mod tests {
             let mut state = [0; STATE_LANES];
             for k in 0..blocks {
                 let mut lanes = state_of_cells(k % 2 == 1, |c| cells[17 * k / 2 + c]);
-                let cont = isa::KeccakFlags {
-                    cont: true,
-                    ..Default::default()
-                };
-                continue_state(&mut lanes, cont, &state);
+                continue_state(&mut lanes, &state);
                 state = lanes;
                 primitives::hash::keccak_f(&mut state);
             }

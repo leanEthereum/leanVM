@@ -237,11 +237,10 @@ def keccak(
     cell keeps bytes 16 and 17 and is zero above them. `imm=`, a compile-time
     64-bit word, is added to the high limb of message cell 1.
 
-    `state=` makes it the Fiat-Shamir duplex step in overwrite mode, with no
-    padding: the eight message cells overwrite lanes 0..16, and lanes 16..25,
-    the transcript's capacity, are those of the state whose token `state` holds
-    (a 3-cell run a keccak wrote, or its token cell). `out` is then a 3-cell run:
-    the digest, then the new state's token.
+    `state=` makes it the Fiat-Shamir duplex step, with no padding: the eight
+    message cells are added to lanes 0..16 of the state whose token `state`
+    holds (a 3-cell run a keccak wrote, or its token cell), its other lanes
+    kept. `out` is then a 3-cell run: the digest, then the new state's token.
 
     Message and output operands are StackBufs or slices `buf[lo:hi]` of the right
     size, or lists of words (a literal `0` is known to be zero); heap runs are
