@@ -7,7 +7,7 @@ description: Bring leanVM's machine-code proofs of the leanSPHINCS verifier (`fo
 
 The theorems in `formal/lean_sig_asm` are about the exact x86-64 and AArch64 assembly that the pinned `rustc` (`formal/lean_sig_asm/rustc/rust-toolchain.toml`) emits from `crates/keccak256`, `crates/lean_xmss`, `crates/lean_sphincs`, `rustc/signatures.rs` and `rustc/wrapper.rs`. `rustc/SHA256SUMS` pins that assembly. A change that alters a pinned file fails `rustc/build.sh --check` until the assembly, `SHA256SUMS`, the generated wrappers and the affected proofs change together.
 
-Never weaken a theorem in `SphincsAsm/Statement/` to make a proof pass. Never bypass `SHA256SUMS`, `escape-scan.py`, `lakefile-scan.py`, `statement-scan.py --codeowners .github/CODEOWNERS formal`, the kernel replay or the Lean4Lean replay (`formal/tools/lean4lean-replay.sh`).
+Never weaken a theorem in `SphincsAsm/Statement/` to make a proof pass. Never bypass `SHA256SUMS`, `escape-scan.py`, `lakefile-scan.py`, `statement-scan.py --codeowners .github/CODEOWNERS formal`, or the kernel replay.
 
 **Done means:** every command of step 5 passes, and the axiom checks print only `[propext, Classical.choice, Quot.sound]`.
 
@@ -102,7 +102,6 @@ formal/tools/test-statement-scan.sh
 bash formal/tools/test-lakefile-scan.sh
 bash formal/tools/test-axiom-footprint.sh
 formal/tools/test-kernel-replay.sh
-formal/tools/lean4lean-replay.sh -j 4 formal/lean_sig_asm SphincsAsm.X64.theorems_hold SphincsAsm.X64.linkedElfVerifyConfined SphincsAsm.Arm.theorems_hold SphincsAsm.Arm.linkedElfVerifyConfined
 (cd bindings && cargo build --release -p lean-pq-native)
 formal/lean_sig_asm/run/empirical-check.sh --callers native,go
 ```

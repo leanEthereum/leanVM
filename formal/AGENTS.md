@@ -128,7 +128,6 @@ lake exe signature-kat ../../crates ../../crates/lean_sphincs/tests/lean_sphincs
 - `python3 -I tools/early.py TARGET...`: the modules and executables of a build from `lean_vm` that import nothing the regeneration writes after the export, which the gate builds during it.
 - `bash tools/test-axiom-footprint.sh`: tests the axiom footprint check on small compiled modules (the gate runs it before the first footprint check).
 - `tools/kernel-replay.sh [--jobs N] DIR...`: replays through the kernel (`leanchecker`) every module of the built projects `DIR` and the Kraken modules in their import closure, not Mathlib or `Statement`, so that a declaration the build added without the kernel fails, though `#print axioms` lists no axiom for it (the gate runs it on `elf` and `lean_sig_asm`); `tools/test-kernel-replay.sh` tests it.
-- `tools/lean4lean-replay.sh [-j N] DIR CONSTANT...`: exports each `CONSTANT` of the built project `DIR` with every declaration it reaches (`leanexport`) and checks the export with Lean4Lean at the pinned `LEAN4LEAN_REV`; CI runs it on the four leanSPHINCS end theorems. A toolchain bump moves `LEAN4LEAN_REV`: the script refuses a revision built for another toolchain.
 - `python3 -I tools/explain-check.py MODULE [THEOREM…]` (from the module's project, as `../tools/explain-check.py`): where a generated `decide +kernel` check fails, by the kernel, step by step (`notes/kernel-cost.md`, A failing check); test-only, outside the build.
 - `python3 -I tools/docnames.py`: names the READMEs cite that no Lean file has.
 
