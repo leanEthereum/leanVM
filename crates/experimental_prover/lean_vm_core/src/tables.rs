@@ -426,17 +426,20 @@ impl KeccakOp {
         (self.offsets[operand], step)
     }
 
-    /// The step's input and output, from the lanes it reads: those and their permutation, or in place mode their
-    /// preimage and those.
-    pub(crate) fn input_output(&self, read: [u64; STATE_LANES]) -> ([u64; STATE_LANES], [u64; STATE_LANES]) {
-        let mut other = read;
+    /// The step's input, from the lanes it reads: those, or in place mode their preimage.
+    pub(crate) fn input(&self, mut read: [u64; STATE_LANES]) -> [u64; STATE_LANES] {
         if self.read_out {
-            primitives::hash::keccak_f_inv(&mut other);
-            (other, read)
-        } else {
-            primitives::hash::keccak_f(&mut other);
-            (read, other)
+            primitives::hash::keccak_f_inv(&mut read);
         }
+        read
+    }
+
+    /// The step's output, from the lanes it reads: their permutation, or in place mode those.
+    pub(crate) fn output(&self, mut read: [u64; STATE_LANES]) -> [u64; STATE_LANES] {
+        if !self.read_out {
+            primitives::hash::keccak_f(&mut read);
+        }
+        read
     }
 
     /// The flags, in the order of their bits in the bytecode (`verifier::layout::KECCAK_FLAGS`).
@@ -1043,7 +1046,7 @@ impl Table for KeccakTable {
             let (cell, high) = FREE_LIMB[usize::from(k.in_odd)];
             let free = ctx.mem.word(k.cell(r.fp, cell) as usize);
             let read = state_of_cells(k.in_odd, |c| ctx.mem.word(k.cell(r.fp, c) as usize));
-            let (_, output) = k.input_output(read);
+            let output = k.output(read);
             let mut v = [F64::ZERO; N];
             v[PC] = ctx.g_at(r.pc);
             v[FP] = ctx.g_at(r.fp);

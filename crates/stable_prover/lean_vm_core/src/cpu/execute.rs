@@ -665,7 +665,7 @@ pub fn execute(
                 }
                 // The Keccak reduction proves the output; the run computes it for the later reads.
                 let input: [F128; STATE_CELLS] = std::array::from_fn(|c| m.read(cells[c]));
-                let (_, lanes) = k.input_output(crate::keccak::state_of_cells(k.in_odd, |c| input[c]));
+                let lanes = k.output(crate::keccak::state_of_cells(k.in_odd, |c| input[c]));
                 let output = crate::keccak::written_cells(&lanes, k.out_odd, k.out_cells);
                 for (&cell, &v) in cells[STATE_CELLS..written].iter().zip(&output) {
                     m.put(cell, v).map_err(fail)?;

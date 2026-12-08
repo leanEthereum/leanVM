@@ -333,10 +333,9 @@ pub(crate) fn build(program: &Program, exec: &Execution, l: Layout) -> Witness {
         let inputs = parallel::map_collect(tr.keccak.len(), |i| {
             let row = &tr.keccak[i];
             let op = tables::KeccakOp::of(&program.prog[row.pc as usize]);
-            op.input_output(crate::keccak::state_of_cells(op.in_odd, |c| {
+            op.input(crate::keccak::state_of_cells(op.in_odd, |c| {
                 exec.mem.word(op.cell(row.fp, c) as usize)
             }))
-            .0
         });
         crate::keccak::place(&inputs, windows[QKECCAK])
     });

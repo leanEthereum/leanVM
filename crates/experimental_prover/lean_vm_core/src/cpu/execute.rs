@@ -1397,9 +1397,9 @@ pub(super) fn walk<M: Machine>(
                 // No table constraint covers the output (the relation is proven
                 // by the Keccak reduction, §keccak); the interpreter still computes it so
                 // the output cells are consistent for any later read.
-                let (lanes, output) = k.input_output(crate::keccak::state_of_cells(k.in_odd, |c| input[c]));
-                keccak_inputs.push(lanes);
-                let output = crate::keccak::written_cells(&output, k.out_odd, k.out_cells);
+                let read = crate::keccak::state_of_cells(k.in_odd, |c| input[c]);
+                keccak_inputs.push(k.input(read));
+                let output = crate::keccak::written_cells(&k.output(read), k.out_odd, k.out_cells);
                 for c in STATE_CELLS..written {
                     r[c] = m.put_counted(cells[c], output[c - STATE_CELLS])?;
                 }
