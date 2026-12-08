@@ -15,9 +15,9 @@ public import NativeRustcX64.Callees
 /-!
 # rustc's machine code for the shared functions (x86-64)
 
-The five shared functions meet their contracts wherever they are placed (`callees`), and the round
-constants in rustc's data are Keccak's (`Common.rc_data`, `RcAt.of_table`). Their axioms are pinned
-below.
+The five shared functions meet their contracts wherever they are placed (`callees`), and keep the
+vector registers and the direction flag (`callees_keepZmmsDf`); the round constants in rustc's data
+are Keccak's (`Common.rc_data`, `RcAt.of_table`). Their axioms are pinned below.
 -/
 
 /-- info: 'NativeRustcX64.callees' depends on axioms: [propext, Classical.choice, Quot.sound] -/
@@ -31,3 +31,7 @@ below.
 /-- info: 'NativeRustcX64.RcAt.of_table' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms NativeRustcX64.RcAt.of_table
+
+/-- info: 'NativeRustcX64.callees_keepZmmsDf' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms NativeRustcX64.callees_keepZmmsDf
