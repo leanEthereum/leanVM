@@ -18,11 +18,11 @@ Provides:
 - Security checks for linked binaries: executable non-writable code (`PF_X && !PF_W`), read-only
   `.rodata` (`PF_R && !PF_W`), mandatory non-executable `PT_GNU_STACK`, absence of dynamic
   relocations overlapping verified code or `.rodata` ranges (`noRelasInRange`, each relocation
-  type taking its own write width, `relaWidth`), `PT_GNU_RELRO` coverage and immediate binding
-  (`bindsNow`) of writable GOT slots in a file that a dynamic loader starts (read-only GOT slots
-  in one that may run without one, `runsWithoutLoader`), absence of internal verifier symbols from
-  `PT_DYNAMIC` `.dynsym`, and hardened `R_X86_64_RELATIVE` (`symIdx == 0`, non-negative `addend`)
-  or local static GOT slot resolution.
+  type taking its own write width, `relaWidth`), `PT_GNU_RELRO` coverage of writable GOT slots,
+  apart from the words that lazy binding writes (`lazyBindWords`), in a file that a dynamic loader
+  starts (read-only GOT slots in one that may run without one, `runsWithoutLoader`), absence of
+  internal verifier symbols from `PT_DYNAMIC` `.dynsym`, and hardened `R_X86_64_RELATIVE`
+  (`symIdx == 0`, non-negative `addend`) or local static GOT slot resolution.
 - Rejection of dynamic relocation types outside a per-machine allow list, and of a static
   `ET_EXEC` whose relocation sections it cannot rule out.
 -/
@@ -66,6 +66,7 @@ def SHF_ALLOC : UInt64 := 2
 -- Dynamic tags (`PT_DYNAMIC`)
 def DT_NULL     : UInt64 := 0
 def DT_PLTRELSZ : UInt64 := 2
+def DT_PLTGOT   : UInt64 := 3
 def DT_HASH     : UInt64 := 4
 def DT_STRTAB   : UInt64 := 5
 def DT_SYMTAB   : UInt64 := 6
@@ -84,6 +85,7 @@ def DT_FLAGS    : UInt64 := 30
 def DT_RELRSZ   : UInt64 := 35
 def DT_RELR     : UInt64 := 36
 def DT_GNU_HASH : UInt64 := 0x6FFFFEF5
+def DT_TLSDESC_GOT : UInt64 := 0x6FFFFEF7
 def DT_FLAGS_1  : UInt64 := 0x6FFFFFFB
 def DF_TEXTREL  : UInt64 := 0x4
 def DF_BIND_NOW : UInt64 := 0x8
@@ -829,8 +831,7 @@ def File.runsWithoutLoader (f : File) (page : Nat := PAGE_SIZE) : Bool :=
       | none => true)
 
 /-- Whether `f` asks the dynamic loader for immediate binding (`DT_BIND_NOW`, `DF_BIND_NOW` in
-`DT_FLAGS` or `DF_1_NOW` in `DT_FLAGS_1`). Under lazy binding, glibc's loader writes `GOT[1]` and
-`GOT[2]` at `DT_PLTGOT` and the `DT_TLSDESC_GOT` word with no relocation record. -/
+`DT_FLAGS` or `DF_1_NOW` in `DT_FLAGS_1`). -/
 def File.bindsNow (f : File) : Bool :=
   match f.dynEntries with
   | some es => es.any fun (tag, val) =>
@@ -838,13 +839,26 @@ def File.bindsNow (f : File) : Bool :=
       (tag == DT_FLAGS_1 && (val &&& DF_1_NOW) != 0)
   | none => false
 
+/-- The addresses of the 8-byte words that glibc's loader writes with no relocation record when it
+binds `f` lazily: `GOT[1]` and `GOT[2]` past `DT_PLTGOT`, and the `DT_TLSDESC_GOT` word. None when
+`f` asks for immediate binding (`bindsNow`). -/
+def File.lazyBindWords (f : File) : List Nat :=
+  if f.bindsNow then []
+  else match f.dynEntries with
+    | some es => es.foldr (init := []) fun (tag, val) acc =>
+      if tag == DT_PLTGOT then (val.toNat + 8) :: (val.toNat + 16) :: acc
+      else if tag == DT_TLSDESC_GOT then val.toNat :: acc
+      else acc
+    | none => []
+
 /-- Resolve an 8-byte GOT slot at `slotVaddr` to the value the loader leaves in it, enforcing
-`PT_GNU_RELRO` (with `page`-sized pages) and immediate binding (`bindsNow`) on writable segments
-and `relativeType`-only (`symIdx == 0`, `addend ≥ 0`) relocations: exactly one on `ET_DYN`, at most
-one on `ET_EXEC`, whose slot without a relocation holds its value in the file (never `GLOB_DAT` or
-`JUMP_SLOT`). In a file that may run without a dynamic loader (`runsWithoutLoader`), whose startup
-code may not apply `PT_GNU_RELRO`, the slot must lie in a segment without `PF_W`, and on `ET_EXEC`,
-where nothing applies `DT_RELA`, no relocation may touch it. -/
+`PT_GNU_RELRO` (with `page`-sized pages) on writable segments, where the slot must not overlap a
+word that lazy binding writes (`lazyBindWords`), and `relativeType`-only (`symIdx == 0`,
+`addend ≥ 0`) relocations: exactly one on `ET_DYN`, at most one on `ET_EXEC`, whose slot without a
+relocation holds its value in the file (never `GLOB_DAT` or `JUMP_SLOT`). In a file that may run
+without a dynamic loader (`runsWithoutLoader`), whose startup code may not apply `PT_GNU_RELRO`, the
+slot must lie in a segment without `PF_W`, and on `ET_EXEC`, where nothing applies `DT_RELA`, no
+relocation may touch it. -/
 def File.resolveGotSlot (f : File) (slotVaddr : Nat) (relativeType : UInt32 := R_X86_64_RELATIVE)
     (page : Nat := PAGE_SIZE) : Except String Nat := do
   let some flags := f.vaddrFlags slotVaddr 8
@@ -855,9 +869,9 @@ def File.resolveGotSlot (f : File) (slotVaddr : Nat) (relativeType : UInt32 := R
         PT_LOAD segment"
     if !f.inRelro slotVaddr 8 page then
       throw s!"writable GOT slot {hexNat slotVaddr} is not covered by PT_GNU_RELRO"
-    if !f.bindsNow then
-      throw s!"writable GOT slot {hexNat slotVaddr} in a file without BIND_NOW, whose lazy binding \
-        writes GOT words with no relocation"
+    if f.lazyBindWords.any fun w => !decide (w + 8 ≤ slotVaddr ∨ slotVaddr + 8 ≤ w) then
+      throw s!"writable GOT slot {hexNat slotVaddr} overlaps GOT[1], GOT[2] or the DT_TLSDESC_GOT \
+        word, which lazy binding writes with no relocation"
   let touching := f.relas.filter (f.relaTouches slotVaddr 8)
   if f.ehdr.eType == ET_DYN then
     match touching with

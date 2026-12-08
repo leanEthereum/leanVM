@@ -18,7 +18,9 @@ Verifies:
   section headers, nothing shows that a static binary has no `IRELATIVE` records, so one with a
   writable segment MUST fail.
 - Lazy binding: glibc writes `GOT[1]`, `GOT[2]` and the `DT_TLSDESC_GOT` word with no relocation
-  record, so a library linked with `-z lazy` MUST fail.
+  record, so a library linked with `-z lazy` whose `DT_PLTGOT` or `DT_TLSDESC_GOT` puts such a word
+  on a proved GOT slot MUST fail, while the same library unchanged, or linked with `-z now`, MUST
+  pass.
 - Relocation write widths: `R_X86_64_TLSDESC` (16 bytes) at a GOT slot or a `.rodata` table less
   8, `R_AARCH64_TLSDESC` at a `.rodata` table less 8, a relocation type outside the allow list, and
   a static `ET_EXEC` with an `IRELATIVE` record, in an allocated relocation section of another
@@ -588,12 +590,30 @@ def main() -> int:
                 [str(entry_so)],
                 msg,
             )
-        # Under lazy binding, glibc writes `GOT[1]`, `GOT[2]` and the `DT_TLSDESC_GOT` word with no
-        # relocation record: a writable GOT slot of a library without `BIND_NOW` MUST fail.
-        lazy = build_shared(clang, lld, "x86_64", d, hide_all=True, now=False)
-        expect_fail("x86-64 .so without BIND_NOW (-z lazy)", BIN_X64, [str(lazy)], "without BIND_NOW")
-        pos_extra_caller = 7
-        neg_extra_caller = 13
+        # Under lazy binding, glibc writes `GOT[1]` and `GOT[2]` past `DT_PLTGOT` and the
+        # `DT_TLSDESC_GOT` word with no relocation record. A library linked with `-z lazy` MUST pass,
+        # and MUST fail once `DT_PLTGOT` or `DT_TLSDESC_GOT` (in the slot of `DT_RELACOUNT`) puts such
+        # a word on the `memcpy` GOT slot; with `BIND_NOW` (`-z now`) the same entry MUST pass.
+        for now in (False, True):
+            so = build_shared(clang, lld, "x86_64", d, hide_all=True, now=now)
+            how = "-z now" if now else "-z lazy"
+            out = expect_ok(f"x86-64 .so linked with {how}", BIN_X64, [str(so)])
+            slot = parse_summary_addrs(out)[2]["memcpy"]
+            for name, tag, val in (("DT_PLTGOT", 3, slot - 8), ("DT_TLSDESC_GOT", 0x6FFFFEF7, slot)):
+                b = bytearray(so.read_bytes())
+                ph, _ = parse_elf_phdrs(bytes(b))
+                (dyn,) = [p for p in ph if p[1] == 2]
+                tags = [struct.unpack_from("<Q", b, dyn[3] + 16 * i)[0] for i in range(dyn[5] // 16)]
+                struct.pack_into("<QQ", b, dyn[3] + 16 * tags.index(0x6FFFFFF9), tag, val)
+                p = d / f"lazy-{name}-{'now' if now else 'lazy'}.so"
+                p.write_bytes(b)
+                label = f"x86-64 .so linked with {how} whose {name} word is the memcpy GOT slot"
+                if now:
+                    expect_ok(label, BIN_X64, [str(p)])
+                else:
+                    expect_fail(label, BIN_X64, [str(p)], "which lazy binding writes")
+        pos_extra_caller = 11
+        neg_extra_caller = 14
 
         # 2. Negative mutation tests (x86-64)
         x64_bytes = x64_so.read_bytes()
