@@ -51,7 +51,7 @@ pub fn message_digest(pp: &PublicParam, e: LeafIndex, randomizer: &Randomizer, m
     )
 }
 
-/// The randomizer `base + c`, both little endian, modulo `2^(8 RANDOMIZER_LEN)`.
+/// The randomizer `base + c`, both little endian, modulo `2^(8 RANDOMIZER_LEN)`: a 128-bit word, then a 16-bit one.
 pub(crate) fn randomizer_plus(base: &Randomizer, c: u64) -> Randomizer {
     let (low, high) = base.split_first_chunk::<16>().unwrap();
     let (low, carry) = u128::from_le_bytes(*low).overflowing_add(c.into());
@@ -61,6 +61,7 @@ pub(crate) fn randomizer_plus(base: &Randomizer, c: u64) -> Randomizer {
     out[16..].copy_from_slice(&high.to_le_bytes());
     out
 }
+const _: () = assert!(RANDOMIZER_LEN == 16 + 2);
 
 /// The digest's `v` digits, if it is a codeword.
 pub fn codeword(digest: &Digest) -> Option<[u8; V]> {

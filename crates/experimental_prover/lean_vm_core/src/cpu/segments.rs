@@ -25,7 +25,6 @@ use super::execute::{
 };
 use super::hints::{GPow, MAX_CELLS};
 use super::trace::Table;
-use crate::keccak::Steps;
 use parallel::SendPtr;
 use primitives::field::{F64, F128};
 
@@ -184,13 +183,13 @@ pub(super) fn run(
     plan: &Plan<'_>,
     m: &mut Mem<'_>,
     run: &mut Run<'_>,
-    step: &mut dyn Steps,
+    inputs: &mut Vec<Lanes>,
 ) -> Result<bool, ExecError> {
-    while walk(plan, m, run, step, Stop::First)? {
+    while walk(plan, m, run, inputs, Stop::First)? {
         let (pc, s) = (run.pc, plan.mark(run.pc).expect("a marked pc"));
         let (n, fp0, nf0) = (run.streams[s as usize].len(), run.fp, run.next_free);
         let stop = |pops| Stop::At { pc, stream: s, pops };
-        if !walk(plan, m, run, step, stop(1))? {
+        if !walk(plan, m, run, inputs, stop(1))? {
             break;
         }
         let at1 = start_of(run);
@@ -202,7 +201,7 @@ pub(super) fn run(
         let frame1: Vec<Cell> = (at1.fp..at1.fp + at1.fp.saturating_sub(fp0))
             .map(|c| m.cell(c))
             .collect();
-        if !walk(plan, m, run, step, stop(2))? {
+        if !walk(plan, m, run, inputs, stop(2))? {
             break;
         }
         let Some(pred) = predict(m, pc, s, at1, &frame1, start_of(run)) else {
@@ -225,7 +224,7 @@ pub(super) fn run(
         }
         m.reserve(reach as usize);
         m.g.grow_to(reach as usize);
-        let merged = dispatch(plan, m, run, step, &pred, &bounds);
+        let merged = dispatch(plan, m, run, inputs, &pred, &bounds);
         #[cfg(test)]
         LOOPS.with(|l| l.set((l.get().0 + 1, l.get().1 + usize::from(merged))));
         if !merged {
@@ -263,7 +262,7 @@ fn dispatch(
     plan: &Plan<'_>,
     m: &mut Mem<'_>,
     run: &mut Run<'_>,
-    step: &mut dyn Steps,
+    inputs: &mut Vec<Lanes>,
     pred: &Prediction,
     bounds: &[usize],
 ) -> bool {
@@ -321,7 +320,7 @@ fn dispatch(
                 .collect();
             let mut r = Run::new(pred.pc, start.fp, start.next_free, streams, run.bytecode_count.len());
             let mut lanes = Vec::new();
-            let walked = walk(plan, &mut seg, &mut r, &mut |l: &Lanes| lanes.push(*l), pred.stop(b));
+            let walked = walk(plan, &mut seg, &mut r, &mut lanes, pred.stop(b));
             (matches!(walked, Ok(true)) && !seg.abandoned).then_some((r, seg, lanes))
         })
     });
@@ -334,7 +333,7 @@ fn dispatch(
         if !merged {
             return false;
         }
-        finish(run, &mut outs, step);
+        finish(run, &mut outs, inputs);
         true
     });
     m.g = g;
@@ -421,7 +420,7 @@ fn merge(
 
 /// Append the merged segments' rows to the run's in serial order, their counts made serial, and hand their Keccak
 /// steps on.
-fn finish(run: &mut Run<'_>, outs: &mut [Out], step: &mut dyn Steps) {
+fn finish(run: &mut Run<'_>, outs: &mut [Out], inputs: &mut Vec<Lanes>) {
     parallel::for_each_mut(outs, |_, (r, seg, _)| {
         for f in &seg.fixups {
             *r.rows.count(f.table, f.row as usize, f.field as usize) += seg.overlay[&f.cell].delta;
@@ -442,7 +441,9 @@ fn finish(run: &mut Run<'_>, outs: &mut [Out], step: &mut dyn Steps) {
             }
         }
     });
-    step.steps(&outs.iter().map(|o| o.2.as_slice()).collect::<Vec<_>>());
+    for o in outs.iter() {
+        inputs.extend_from_slice(&o.2);
+    }
     let parts: Vec<_> = outs
         .iter()
         .map(|o| (&o.0.rows, o.0.bytecode_count.as_slice()))

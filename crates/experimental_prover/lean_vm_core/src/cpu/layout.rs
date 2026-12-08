@@ -319,8 +319,8 @@ pub(crate) fn table_logs(rows: [usize; tables::N_TABLES]) -> [usize; tables::N_T
     taus
 }
 
-/// `keccak_inputs` is what [`crate::keccak::while_executing`] kept of `exec`'s run.
-pub(crate) fn build(program: &Program, exec: &Execution, l: Layout, keccak_inputs: crate::keccak::Inputs) -> Witness {
+/// `keccak_inputs` is what [`execute::execute_with`] kept of `exec`'s run.
+pub(crate) fn build(program: &Program, exec: &Execution, l: Layout, keccak_inputs: Vec<execute::Lanes>) -> Witness {
     assert!(exec.mem.len().is_power_of_two());
     // The trace was emitted in the same walk as the memory image (no re-walk).
     let tr = &exec.trace;
@@ -438,7 +438,8 @@ pub(crate) fn build(program: &Program, exec: &Execution, l: Layout, keccak_input
     // The committed Keccak states q_keccak, ALWAYS in this same stack: built from
     // the executed KECCAK rows in order (row j = step j).
     let keccak_reduction = crate::stage!("Build q_keccak", || {
-        keccak_inputs.place(tr.keccak.len(), windows[QKECCAK])
+        assert_eq!(keccak_inputs.len(), tr.keccak.len(), "the inputs are of another run");
+        crate::keccak::place(keccak_inputs, windows[QKECCAK])
     });
 
     // (`execute` already asserts the run halts at the sentinel (pc, fp) =

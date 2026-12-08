@@ -20,6 +20,11 @@ impl ForsTreeOpening {
     pub fn secret(&self) -> &Digest {
         &self.secret
     }
+
+    /// The authentication path, from the leaf up.
+    pub fn path(&self) -> &[Digest; FORS_HEIGHT] {
+        &self.path
+    }
 }
 
 pub(crate) type ForsOpening = [ForsTreeOpening; FORS_TREES];
@@ -86,21 +91,12 @@ pub(crate) fn fors_open(sk: &ExpandedKey, idx: u64, leaves: &[usize; FORS_TREES]
     (fors_key(pk_seed, idx, &roots), core::array::from_fn(|c| trees[c].1))
 }
 
-/// `fors_pkFromSig`: the FORS public key an opening reaches at `leaves`, showing
-/// `visit` the two children of every node on the way up.
-pub fn fors_recover(
-    pk_seed: &PkSeed,
-    idx: u64,
-    leaves: &[usize; FORS_TREES],
-    opening: &ForsOpening,
-    mut visit: impl FnMut(&[Digest; 2]),
-) -> Digest {
+/// `fors_pkFromSig`: the FORS public key an opening reaches at `leaves`.
+pub fn fors_recover(pk_seed: &PkSeed, idx: u64, leaves: &[usize; FORS_TREES], opening: &ForsOpening) -> Digest {
     let roots = core::array::from_fn(|c| {
         let (s, tree) = (leaves[c], &opening[c]);
         let leaf = fors_leaf(pk_seed, idx, c, s, &tree.secret);
-        keccak256::path_fold(leaf, s, &tree.path, &mut visit, |z, j, pair| {
-            fors_node(pk_seed, idx, c, z, j, pair)
-        })
+        keccak256::path_fold(leaf, s, &tree.path, |z, j, pair| fors_node(pk_seed, idx, c, z, j, pair))
     });
     fors_key(pk_seed, idx, &roots)
 }

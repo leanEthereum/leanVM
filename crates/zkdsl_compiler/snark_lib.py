@@ -238,11 +238,12 @@ def keccak(
     (write-once: if `out` was already written, this asserts it equals the
     result). The instruction writes only the cells `out` holds. `window=s`, `s`
     even and at most 14, writes a 2-cell `out` with the digest's first 18 bytes
-    from byte `s` on and zeros around them; `pad=1` also writes Keccak-256's
-    first padding byte after them. `padded=1`: the message's last cell already
-    holds the padding's first byte at `len`, as such a window does, which the
-    compiler then does not add. `pad_tail=1` sets the `tail` cells from `len`
-    on to the padding.
+    from byte `s` on and zeros around them, or a 13-cell `out` with six such
+    windows, one per value, as for `keccak_place`; `pad=1`, with `s` at most 12,
+    also writes Keccak-256's first padding byte after each window. `padded=1`:
+    the message's last cell already holds the padding's first byte at `len`, as
+    such a window does, which the compiler then does not add. `pad_tail=1` sets
+    the `tail` cells from `len` on to the padding.
 
     `cap=` makes it the Fiat-Shamir duplex step in overwrite mode, with no
     padding: the eight message cells overwrite lanes 0..16, and lanes 16..25,

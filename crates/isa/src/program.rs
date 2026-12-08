@@ -28,7 +28,9 @@ pub struct Program {
 
 /// # Panics
 ///
-/// If the bytecode is not a power of two long, or longer than `2^MAX_LOG_BYTECODE`.
+/// If the bytecode is not a power of two long, or longer than `2^MAX_LOG_BYTECODE`, or if a `KECCAK` holds a mode the
+/// bytecode rejects: a window in the odd layout, past byte 14 or odd, a padded one past byte 12, or `read_out` without a
+/// window or with `in_odd`.
 impl From<CompiledProgram> for Program {
     fn from(compiled: CompiledProgram) -> Self {
         let n = compiled.prog.len();
@@ -41,7 +43,8 @@ impl From<CompiledProgram> for Program {
         }
         Self {
             compiled,
-            bytecode: verifier::Bytecode::new(&stacked).expect("encode gives the encoding of a program"),
+            bytecode: verifier::Bytecode::new(&stacked)
+                .expect("a program's bytecode is at most 2^MAX_LOG_BYTECODE long and its KECCAK modes are valid"),
             stacked_bytecode: stacked,
         }
     }

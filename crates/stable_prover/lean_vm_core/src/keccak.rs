@@ -100,11 +100,11 @@ impl Reduction {
     }
 }
 
-/// Write the steps `inputs`, padded with all-zero steps, over `q_keccak`'s first `STATE_LANES` slots, `states`: the
+/// Write the steps `inputs`, padded with all-zero steps, over `q_keccak`'s first `STATE_LANES` slots, `committed`: the
 /// spare slots past them are their columns' to fill.
-pub(crate) fn place(inputs: &[[u64; STATE_LANES]], states: &mut [F64]) -> Reduction {
+pub(crate) fn place(inputs: &[[u64; STATE_LANES]], committed: &mut [F64]) -> Reduction {
     let shape = Shape::new(inputs.len());
-    keccak_gkr::commit_states(shape, inputs, states);
+    keccak_gkr::commit_inputs(shape, inputs, committed);
     Reduction {
         shape,
         steps: inputs.len(),

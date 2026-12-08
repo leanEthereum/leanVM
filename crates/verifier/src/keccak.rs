@@ -11,7 +11,7 @@ use std::ops::{Add, AddAssign};
 
 use crate::field::{E, K};
 use crate::hash::{KECCAK_PI, KECCAK_RC, KECCAK_RHO, ROUNDS, STATE_LANES};
-use crate::layout::K_BITS;
+use crate::layout::{K_BITS, VALUE_CELLS, keccak_cell_lanes};
 use crate::multilinear::{dot, eq_kernel, multilinear_eval, poly_eval};
 use crate::transcript::{Transcript, grinding_bits, sumcheck};
 use crate::{VerifierError, require};
@@ -27,9 +27,25 @@ pub const LOCAL_BITS: usize = 11;
 /// The variables of a lane's index, and of a slot of q_keccak: lane `l` of a step's input is slot `l`.
 pub const LANE_BITS: usize = 5;
 /// The 18-byte values `KECCAK`'s window mode writes: value `v` is the output's bytes from `VALUE_OFFSETS[v]` on, the
-/// even layout's cell pairs `(0, 1)`, `(2, 3)`, `(4, 5)`, `(6, 7)`, `(9, 10)` and `(11, 12)`.
+/// even layout's cell pair from `VALUE_CELLS[v]` on.
 pub const VALUES: usize = 6;
-pub const VALUE_OFFSETS: [usize; VALUES] = [0, 32, 64, 96, 136, 168];
+/// Each value's first byte: its pair's first lane, whose four limbs are consecutive lanes, a value past the previous
+/// one's 18 bytes. A piece then starts at a multiple of 16 bits.
+pub const VALUE_OFFSETS: [usize; VALUES] = {
+    let lanes = keccak_cell_lanes(false);
+    let mut offsets = [0; VALUES];
+    let mut v = 0;
+    while v < VALUES {
+        let cell = VALUE_CELLS[v];
+        let lane = lanes[cell].0.unwrap();
+        assert!(matches!(lanes[cell], (_, Some(l)) if l == lane + 1));
+        assert!(matches!(lanes[cell + 1], (Some(l), Some(h)) if l == lane + 2 && h == lane + 3));
+        offsets[v] = 8 * lane;
+        assert!(v == 0 || offsets[v] >= offsets[v - 1] + 2 * VALUE_PIECES);
+        v += 1;
+    }
+    offsets
+};
 /// A value's pieces, sixteen bits each.
 pub const VALUE_PIECES: usize = 9;
 /// The values' pieces: piece `9 v + q` is bits `8 VALUE_OFFSETS[v] + 16 q` on of the output, sixteen of them.

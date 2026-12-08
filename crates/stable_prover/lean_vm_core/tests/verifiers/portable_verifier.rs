@@ -5,6 +5,7 @@
 use crate::fixture::fixture;
 use lean_vm_core::cpu::prove;
 use verifier::grinding_bits;
+use verifier::keccak::OUTPUT_WORD_BITS;
 use verifier::{VerifierError, replay_unchecked, verify_execution};
 
 /// The replay reads out of an honest proof what verifying it leaves.
@@ -51,7 +52,7 @@ fn tampers_fail_their_check() {
     // for it, a degree-3 one sending two scalars.
     let nonce = |numerator: u128| usize::from(grinding_bits(numerator) > 0);
     let round = 2 + nonce(2);
-    // The reduction's stream: the lanes' grind, then each layer opening on its product polynomial and ending on three
+    // The reduction's stream: the output word's grind, then each layer opening on its product polynomial and ending on three
     // evaluations and the grind before beta, then the input opening (a sumcheck over a pack's instances, one over the
     // slot, then the slices).
     const LANE_BITS: usize = 5; // 25 lanes, a slot each
@@ -104,7 +105,7 @@ fn tampers_fail_their_check() {
         (end - tail - 1, VerifierError::GrindingNonce),
         (end - nonce(2) - 1, VerifierError::WhirTerminal),
         (
-            keccak.start + nonce(LANE_BITS as u128) + PRODUCT_COEFFICIENTS - 1,
+            keccak.start + nonce(OUTPUT_WORD_BITS as u128) + PRODUCT_COEFFICIENTS - 1,
             VerifierError::KeccakProduct,
         ),
         (last_layer - 1, VerifierError::KeccakLayer),

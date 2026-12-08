@@ -272,16 +272,9 @@ pub fn sign(secret_key: &SecretKey, message: &Message) -> LeanSphincsSignature {
     }
 }
 
-/// `Tree.fold`: the root a key's leaf and its path reach, showing `visit` the two
-/// children of every node on the way up.
-pub fn tree_fold(
-    pk_seed: &PkSeed,
-    key: &OtsKey,
-    leaf: Digest,
-    path: &[Digest],
-    visit: impl FnMut(&[Digest; 2]),
-) -> Digest {
-    keccak256::path_fold(leaf, key.leaf as usize, path, visit, |z, j, pair| {
+/// `Tree.fold`: the root a key's leaf and its path reach.
+pub fn tree_fold(pk_seed: &PkSeed, key: &OtsKey, leaf: Digest, path: &[Digest]) -> Digest {
+    keccak256::path_fold(leaf, key.leaf as usize, path, |z, j, pair| {
         node(pk_seed, key, z, j, pair)
     })
 }
@@ -290,13 +283,109 @@ pub fn tree_fold(
 pub fn verify(pk: &LeanSphincsPublicKey, message: &Message, signature: &LeanSphincsSignature) -> bool {
     let pk_seed = &pk.pk_seed;
     let (idx, leaves) = message_digest(pk, &signature.randomizer, message);
-    let mut signed = fors_recover(pk_seed, idx, &leaves, &signature.fors, |_| ());
+    let mut signed = fors_recover(pk_seed, idx, &leaves, &signature.fors);
     for (layer, layer_sig) in signature.layers.iter().enumerate() {
         let key = OtsKey::of_index(layer, idx);
         let Some((_, leaf)) = wots_leaf(pk_seed, &key, &signed, layer_sig.counter, &layer_sig.wots) else {
             return false;
         };
-        signed = tree_fold(pk_seed, &key, leaf, signature.path(layer), |_| ());
+        signed = tree_fold(pk_seed, &key, leaf, signature.path(layer));
     }
     signed == pk.root
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn unhex(hex: &str) -> Vec<u8> {
+        let byte = |i| u8::from_str_radix(&hex[i..i + 2], 16).unwrap();
+        (0..hex.len()).step_by(2).map(byte).collect()
+    }
+
+    /// The known answer (`tests/lean_sphincs/known_answer.hex`): the message `m[i] = 7 i + 3`, then the public key of
+    /// the seed `S[i] = 37 i + 11` and its signature of that message.
+    fn known_answer() -> (Message, LeanSphincsPublicKey, LeanSphincsSignature) {
+        let mut lines = include_str!("../tests/lean_sphincs/known_answer.hex")
+            .lines()
+            .map(unhex);
+        let pk = LeanSphincsPublicKey::from_bytes(&lines.next().unwrap().try_into().unwrap());
+        let signature = LeanSphincsSignature::from_bytes(&lines.next().unwrap().try_into().unwrap());
+        (core::array::from_fn(|i| (7 * i + 3) as u8), pk, signature)
+    }
+
+    /// `verify` without the target-sum check: the root a signature reaches, and each layer's digit sum.
+    fn root_of_any_sum(
+        pk: &LeanSphincsPublicKey,
+        message: &Message,
+        signature: &LeanSphincsSignature,
+    ) -> (Digest, Vec<usize>) {
+        let pk_seed = &pk.pk_seed;
+        let (idx, leaves) = message_digest(pk, &signature.randomizer, message);
+        let mut signed = fors_recover(pk_seed, idx, &leaves, &signature.fors);
+        let mut sums = Vec::new();
+        for (layer, layer_sig) in signature.layers.iter().enumerate() {
+            let key = OtsKey::of_index(layer, idx);
+            let encoding = encoder(pk_seed, &key, &signed)
+                .update(&layer_sig.counter.to_be_bytes())
+                .finalize();
+            let x = digits(&keccak256::truncate(encoding));
+            sums.push(x.iter().map(|&digit| usize::from(digit)).sum());
+            let end = |i: usize| {
+                chain(
+                    pk_seed,
+                    &key,
+                    i,
+                    x[i].into(),
+                    CHAIN_LEN - 1 - usize::from(x[i]),
+                    layer_sig.wots[i],
+                )
+            };
+            let leaf = wots_leaf_hash(pk_seed, &key, &core::array::from_fn(end));
+            signed = tree_fold(pk_seed, &key, leaf, signature.path(layer));
+        }
+        (signed, sums)
+    }
+
+    /// `verify` rejects every case of `known_answer_rejects.hex`, each line a name, then a public key, a message and
+    /// a signature in hex. A case is the known answer with one byte changed: in the public key's two values, the
+    /// message, the randomizer, a FORS secret and a FORS path node, and each layer's counter, a chain value and a path
+    /// node. The `digit_sum` cases are the known answer with one layer's counter the first whose digits sum to one
+    /// less or one more than the target, every chain opened at its digit, so the target-sum check alone rejects them.
+    ///
+    /// The file was generated once from the known answer by this crate's code. `formal/`'s tests read it too.
+    #[test]
+    fn known_answer_rejects() {
+        let (message, pk, signature) = known_answer();
+        let known = [&pk.to_bytes()[..], &message, &signature.to_bytes()].concat();
+        let mut off_sums = Vec::new();
+        let cases = include_str!("../tests/lean_sphincs/known_answer_rejects.hex");
+        assert_eq!(cases.lines().count(), 21);
+        for line in cases.lines() {
+            let (name, hex) = line.split_once(' ').unwrap();
+            let case = unhex(&hex.replace(' ', ""));
+            let (case_pk, rest) = case.split_first_chunk().unwrap();
+            let (case_message, case_signature) = rest.split_first_chunk().unwrap();
+            let case_pk = LeanSphincsPublicKey::from_bytes(case_pk);
+            let case_signature = LeanSphincsSignature::from_bytes(case_signature.try_into().unwrap());
+            assert!(!verify(&case_pk, case_message, &case_signature), "{name}");
+            if name.starts_with("digit_sum") {
+                let (root, sums) = root_of_any_sum(&pk, &message, &case_signature);
+                assert_eq!((case_pk, *case_message, root), (pk, message, pk.root), "{name}");
+                off_sums.push(sums);
+            } else {
+                assert_eq!(case.iter().zip(&known).filter(|(a, b)| a != b).count(), 1, "{name}");
+            }
+        }
+        let (t, low, high) = (TARGET_SUM, TARGET_SUM - 1, TARGET_SUM + 1);
+        let want = [
+            [low, t, t],
+            [high, t, t],
+            [t, low, t],
+            [t, high, t],
+            [t, t, low],
+            [t, t, high],
+        ];
+        assert_eq!(off_sums, want.map(Vec::from));
+    }
 }

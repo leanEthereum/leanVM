@@ -13,7 +13,8 @@ use primitives::field::F128;
 pub(super) const DIGIT_GROUP: usize = 3;
 /// The guest's `LX_WINDOW`: the most path levels one dispatch walks.
 pub(super) const LX_WINDOW: usize = 7;
-/// The guest's `SP_WINDOW`, likewise for leanSPHINCS's paths.
+/// The guest's `SP_WINDOW`, likewise for leanSPHINCS's paths. The guest dispatches a path's last window, of at most
+/// `SP_WINDOW + 1` levels, case by case for this value.
 pub(super) const SP_WINDOW: usize = 3;
 const _: () = assert!(
     lean_xmss::internals::W == lean_sphincs::internals::W
@@ -21,13 +22,9 @@ const _: () = assert!(
         && lean_sphincs::internals::V.is_multiple_of(DIGIT_GROUP)
 );
 // A window dispatches on one more bit than its levels, below the guest's 16, its shift
-// among the leanXMSS walk's `powers`; the guest dispatches a leanSPHINCS path's last
-// window, of at most SP_WINDOW + 1 levels, case by case.
+// among the leanXMSS walk's `powers`.
 const _: () = assert!(
-    LX_WINDOW < 16
-        && LX_WINDOW <= DIGIT_GROUP * (lean_xmss::internals::CHAIN_LEN - 1)
-        && SP_WINDOW == 3
-        && lean_xmss::LOG_LIFETIME == 32
+    LX_WINDOW < 16 && LX_WINDOW <= DIGIT_GROUP * (lean_xmss::internals::CHAIN_LEN - 1) && lean_xmss::LOG_LIFETIME == 32
 );
 // The guest reads the leanSPHINCS digest as this shape lays it out: the FORS leaves
 // fill the first call and the second's first bytes, each byte in at most two of them,
@@ -57,7 +54,7 @@ pub(super) fn lx_window_starts() -> impl Iterator<Item = usize> {
 
 /// The end of `H_msg`'s second call's low lane: its bytes past the digest are the
 /// guest's `SP_UNUSED_BYTES`, `8 - (DIGEST_BYTES - 32)`.
-const SP_LANE_END: usize = 32 + 8;
+pub(super) const SP_LANE_END: usize = 32 + 8;
 const _: () =
     assert!(lean_sphincs::internals::DIGEST_BYTES > 32 && lean_sphincs::internals::DIGEST_BYTES <= SP_LANE_END);
 
@@ -197,7 +194,7 @@ pub(super) fn lean_sphincs_hints(
     sig: &LeanSphincsSignature,
     message: &lean_sphincs::Message,
 ) -> Result<SubHints, AggregateError> {
-    use lean_sphincs::internals::{FORS_HEIGHT, sig_fors, sig_randomizer};
+    use lean_sphincs::internals::{sig_fors, sig_randomizer};
     let pk_seed = lean_sphincs::internals::pk_seed(pk);
     let halves = message_cells(message);
     let mut hints: SubHints = vec![
@@ -222,14 +219,11 @@ pub(super) fn lean_sphincs_hints(
     for tree in sig_fors(sig) {
         hints.push(("sp_fors_secrets", value_cells(tree.secret())));
     }
-    // A node's sibling is the child its index bit at the level does not name. The FORS
-    // climbs come tree by tree, each from its leaf up.
-    let mut level = 0;
-    let mut signed = lean_sphincs::internals::fors_recover(pk_seed, idx, &leaves, sig_fors(sig), |pair| {
-        let (tree, z) = (level / FORS_HEIGHT, level % FORS_HEIGHT);
-        hints.push(("sp_path", value_cells(&pair[1 ^ (leaves[tree] >> z & 1)])));
-        level += 1;
-    });
+    // The FORS siblings, tree by tree, each from its leaf up.
+    for tree in sig_fors(sig) {
+        hints.extend(tree.path().iter().map(|sibling| ("sp_path", value_cells(sibling))));
+    }
+    let mut signed = lean_sphincs::internals::fors_recover(pk_seed, idx, &leaves, sig_fors(sig));
     for (layer, layer_sig) in lean_sphincs::internals::sig_layers(sig).iter().enumerate() {
         let key = lean_sphincs::internals::OtsKey::of_index(layer, idx);
         let (codeword, ends) =
@@ -252,7 +246,7 @@ pub(super) fn lean_sphincs_hints(
             hints.push(("sp_path", value_cells(sibling)));
         }
         let leaf = lean_sphincs::internals::wots_leaf_hash(pk_seed, &key, &ends);
-        signed = lean_sphincs::internals::tree_fold(pk_seed, &key, leaf, path, |_| {});
+        signed = lean_sphincs::internals::tree_fold(pk_seed, &key, leaf, path);
     }
     Ok(hints)
 }

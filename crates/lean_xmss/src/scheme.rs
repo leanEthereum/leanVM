@@ -210,7 +210,7 @@ pub fn verify(pk: &LeanXmssPublicKey, message: &Message, signature: &LeanXmssSig
     let (pp, e) = (&pk.public_param, signature.leaf_index);
     wots_leaf(pp, e, message, &signature.randomizer, &signature.chain_values).is_some_and(|leaf| {
         let node = |level, j, children: &[Digest; 2]| node(pp, level, j as u32, children);
-        keccak256::path_fold(leaf, e as usize, &signature.path, |_| {}, node) == pk.merkle_root
+        keccak256::path_fold(leaf, e as usize, &signature.path, node) == pk.merkle_root
     })
 }
 
@@ -246,7 +246,7 @@ mod tests {
         };
         let leaf = wots_leaf_hash(pp, e, &core::array::from_fn(end));
         let node = |level, j, children: &[Digest; 2]| node(pp, level, j as u32, children);
-        (x, keccak256::path_fold(leaf, e as usize, &signature.path, |_| {}, node))
+        (x, keccak256::path_fold(leaf, e as usize, &signature.path, node))
     }
 
     /// The target-sum check alone rejects a signature: every chain opened at its digit, under the key's path, of a
@@ -303,7 +303,7 @@ mod tests {
         let leaf = wots_leaf(pp, e, &message, &signature.randomizer, &signature.chain_values).unwrap();
         let node = |level, j, children: &[Digest; 2]| node(pp, level, j as u32, children);
         level[above(e, CACHED_LEVEL) as usize] =
-            keccak256::path_fold(leaf, e as usize, &signature.path[..CACHED_LEVEL], |_| {}, node);
+            keccak256::path_fold(leaf, e as usize, &signature.path[..CACHED_LEVEL], node);
         let cached = Some((&pk, level.as_flattened()));
         let sk = LeanXmssExpandedSecretKey::new(&key_seed, 0..=LeafIndex::MAX, cached).unwrap();
         let signed = sign(&sk, &message, e);

@@ -195,7 +195,11 @@ pub fn prove(
         return Err(ProveError::InvalidRate { log_inv_rate });
     }
     let (exec, keccak_inputs) = crate::stage!("Execute program", || {
-        crate::keccak::while_executing(|step| execute::execute_with(program, witness, public_input, step))
+        let mut inputs = Vec::new();
+        (
+            execute::execute_with(program, witness, public_input, &mut inputs),
+            inputs,
+        )
     });
     let exec = exec.map_err(ProveError::Execution)?;
     // A live value that came from outside the constraint system would make the proof

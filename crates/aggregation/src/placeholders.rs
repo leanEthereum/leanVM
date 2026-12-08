@@ -267,7 +267,7 @@ fn constants(ph: &mut Placeholders) {
         ("GKR_Y_GRIND_BITS", &y_grind(2, false)),
         ("GKR_Y_LAST_GRIND_BITS", &y_grind(2, true)),
         ("XI_GRIND_BITS", &grinding_bits(n_xi_powers() as u128 - 1)),
-        // The Keccak reduction's output word, 34 words in six coordinates.
+        // The Keccak reduction's output word: `OUTPUT_WORDS` words in `OUTPUT_WORD_BITS` coordinates.
         ("KECCAK_WORD_GRIND_BITS", &grinding_bits(OUTPUT_WORD_BITS as u128)),
         ("KECCAK_S_GRIND_BITS", &grinding_bits(PRODUCT_BITS as u128 - 1)),
         ("KECCAK_BETA_GRIND_BITS", &grinding_bits(2)),

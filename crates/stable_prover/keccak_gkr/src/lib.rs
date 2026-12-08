@@ -42,7 +42,7 @@ mod witness;
 #[cfg(test)]
 mod tests;
 
-pub use witness::{Shape, Witness, commit_states};
+pub use witness::{Shape, Witness, commit_inputs};
 
 /// A claim on the permutation's output, from outside the reduction: `words[w]` is output word `w`
 /// (`verifier::keccak::output_words`) over the instances, evaluated at `instance` (an instance index's low four

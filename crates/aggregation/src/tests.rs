@@ -1,9 +1,9 @@
-use super::cells::{count, pack_16_bytes, value_cells};
+use super::cells::{count, exponent_bytes, pack_16_bytes, value_cells};
 use super::child::{QUERY_WINDOW_BITS, merkle_cap_depth, whir_levels};
 use super::deferred::{DeferredBytecodeClaim, bytecode_sums, bytecode_value, bytecode_vars};
 use super::error::AggregateError;
 use super::guest::{GUEST_SOURCE, compile_guest, unified_guest};
-use super::hints::{DIGIT_GROUP, FORGE, Forgery, Hints, REFUSAL, digit_hints, lx_window_starts};
+use super::hints::{DIGIT_GROUP, FORGE, Forgery, Hints, REFUSAL, SP_LANE_END, digit_hints, lx_window_starts};
 use super::placeholders::placeholder_map;
 use super::proof::{AggregateProof, decode, encode};
 use super::statement::{CLAIM_CELLS, CLAIM_GROUP, claim_list_digest, list_split, statement_digest};
@@ -263,6 +263,72 @@ fn guest_addresses_are_the_native_ones() {
     }
 }
 
+/// The guest builds a leanSPHINCS hash input's address cells as `PK.seed`'s last two bytes, then each address field's
+/// bytes times their cell bits (`SP_LAYER_MUL`, `SP_TREE_MUL_*`, `SP_KEY_MUL_*`, `SP_WORD2_MUL`, `SP_WORD3_MUL_*`) and
+/// the type's cell, which must be the native input's cells after `PK.seed`.
+#[test]
+fn guest_lean_sphincs_addresses_are_the_native_ones() {
+    use lean_sphincs::internals::{Adrs, FORS_TREE, N, TREE, WOTS_ENC, WOTS_HASH, WOTS_PK};
+    let map = placeholder_map(20);
+    let constant = |name: &str| F128::from(map[&format!("{name}_PLACEHOLDER")].parse::<u128>().unwrap());
+    let field = |value: u64, name: &str| F128::new(value, 0) * constant(name);
+    let seed: [u8; N] = std::array::from_fn(|k| 0xA0 + k as u8);
+    let seed_tail = pack_16_bytes(&[&seed[16..], &[0; 14]].concat());
+    let types = [
+        (WOTS_HASH, F128::ZERO),
+        (WOTS_PK, constant("SP_WOTS_PK")),
+        (TREE, constant("SP_TREE")),
+        (FORS_TREE, constant("SP_FORS_TREE")),
+        (WOTS_ENC, constant("SP_WOTS_ENC")),
+    ];
+    let fields = [
+        (0u32, 0u64, 0u32, 0u32, 0u32),
+        (2, 0x3_A5C1, 0x2B7, 71, 0x6F3D),
+        (1, 0xFF_FFFF, 0xFFFF, 255, 0xFFFF),
+    ];
+    for ((t, type_cell), (layer, tree, key, word2, word3)) in types.into_iter().zip(fields.into_iter().cycle()) {
+        let adrs = Adrs::new(layer, tree)
+            .with_type(t)
+            .with_key_pair(key)
+            .with_chain(word2)
+            .with_hash(word3);
+        let input = [&seed[..], adrs.as_bytes(), &[0; 14]].concat();
+        let native = [16, 32, 48].map(|at| pack_16_bytes(&input[at..at + 16]));
+        let (key, word3) = (u64::from(key), u64::from(word3));
+        let guest = [
+            seed_tail + field(layer.into(), "SP_LAYER_MUL") + field(tree >> 16, "SP_TREE_MUL_2"),
+            type_cell
+                + field(tree >> 8 & 0xFF, "SP_TREE_MUL_1")
+                + field(tree & 0xFF, "SP_TREE_MUL_0")
+                + field(key >> 8, "SP_KEY_MUL_1")
+                + field(key & 0xFF, "SP_KEY_MUL_0")
+                + field(word2.into(), "SP_WORD2_MUL"),
+            field(word3 >> 8, "SP_WORD3_MUL_1") + field(word3 & 0xFF, "SP_WORD3_MUL_0"),
+        ];
+        assert_eq!(guest, native, "type {t}");
+    }
+}
+
+/// Each schedule places a value at most once a window, in as many rows as `doc/leanvm` section 10 counts: 40 for a
+/// leanXMSS signature, 110 for a leanSPHINCS one outside its one-time keys and 28 for each one-time key.
+#[test]
+fn schedules_place_each_value_once_a_window() {
+    let schedules = [
+        (place::lean_xmss(), 40),
+        (place::lean_sphincs(), 110),
+        (place::lean_sphincs_wots(), 28),
+    ];
+    for (schedule, rows) in schedules {
+        assert_eq!(schedule.rows.len(), rows);
+        let mut placed = std::collections::HashSet::new();
+        for &(first, window) in &schedule.rows {
+            for k in first..(first + 6).min(schedule.fill_first()) {
+                assert!(placed.insert((k, window)), "value {k} twice at window {window}");
+            }
+        }
+    }
+}
+
 /// A leaf of both schemes, each list in its own region, with no blobs and so no root. One leanSPHINCS pubkey signs
 /// two messages, the repeat the statement allows: two claims, ordered by the pair, each needing its own signature.
 /// Generated here rather than cached, the cache holding one message per pubkey.
@@ -320,10 +386,36 @@ fn forged_lean_xmss_hints_are_rejected() {
 
 /// Every hinted hash value reaches a hash input through KECCAK's place mode, which keeps its first 18 bytes alone: a
 /// node whose hints fill the bytes past every value's 18 with junk, in both schemes, still aggregates and verifies.
+/// So does one whose hints are junk where no hash reads them: the fillers of the places' last rows, and the start of
+/// a chain whose digit is its last position.
 #[test]
 fn bytes_past_a_hinted_value_are_dropped() {
+    use lean_xmss::internals::CHAIN_LEN;
     let junk = F128::new(0xA5A5_A5A5_A5A5_0000, u64::MAX);
     let forgery: Forgery = Box::new(move |hints: &mut Hints| {
+        for name in ["lx_fill", "sp_fill", "spw_fill"] {
+            for cell in hints.stream_mut(name).iter_mut().flatten() {
+                *cell += junk;
+            }
+        }
+        // The digit groups in the exponent, leanXMSS's then leanSPHINCS's, as the chain starts are.
+        let mut groups = hints.stream_mut("lx_digits").concat();
+        groups.extend(hints.stream_mut("digits").concat());
+        let group = |cell: &F128| {
+            (0..CHAIN_LEN.pow(DIGIT_GROUP as u32))
+                .find(|&k| count(k) == *cell)
+                .unwrap()
+        };
+        let digits = (groups.iter().map(group))
+            .flat_map(|k| (0..DIGIT_GROUP as u32).map(move |d| k / CHAIN_LEN.pow(d) % CHAIN_LEN));
+        let mut opened = 0;
+        for (start, digit) in hints.stream_mut("chain_starts").iter_mut().zip(digits) {
+            if digit == CHAIN_LEN - 1 {
+                start[0] += junk;
+                opened += 1;
+            }
+        }
+        assert!(opened > 0, "a chain at its last digit");
         let streams = [
             "lx_param",
             "randomizer",
@@ -348,6 +440,31 @@ fn bytes_past_a_hinted_value_are_dropped() {
         &get_signers::<StableProver>(2),
         &get_lean_sphincs_signers::<StableProver>(1),
     );
+}
+
+/// Each slot is written once, by a raw signature inside its scheme's region: a node whose hints put two raw signatures
+/// on one slot, a raw index past its region or below it in either scheme, or fewer raw signatures than slots, fails
+/// the guest's run.
+#[test]
+fn a_raw_signature_covers_one_slot_of_its_region() {
+    let (lean_xmss, lean_sphincs) = (
+        get_signers::<StableProver>(2),
+        get_lean_sphincs_signers::<StableProver>(1),
+    );
+    let below = count(usize::MAX - 1); // `g^-1`, the slot before the region
+    let edits = [
+        ("raw_index", 1, 0, count(0)),
+        ("raw_index", 1, 0, count(2)),
+        ("raw_index", 0, 0, below),
+        ("sp_raw_index", 0, 0, count(1)),
+        ("sp_raw_index", 0, 0, below),
+        ("meta", 0, 2, count(1)),
+    ];
+    for (name, entry, cell, value) in edits {
+        let forgery: Forgery = Box::new(move |hints: &mut Hints| hints.entry_mut(name, entry)[cell] = value);
+        let node = aggregate_forged(forgery, &[], lean_xmss.clone(), lean_sphincs.clone(), &[]);
+        refusal(node, &format!("{name} {entry} {cell}"));
+    }
 }
 
 /// A slot's claim is the digest a signature's check computes from its own message and pubkey: a node whose `claims`
@@ -405,7 +522,7 @@ impl CraftedKey {
                 children.as_flattened(),
             )
         };
-        let root = keccak256::path_fold(leaf, folded as usize, &path, |_| {}, node);
+        let root = keccak256::path_fold(leaf, folded as usize, &path, node);
         let pk = LeanXmssPublicKey::from_bytes([root, Self::PP].as_flattened().try_into().unwrap());
         Self { e, starts, path, pk }
     }
@@ -537,6 +654,123 @@ fn forged_lean_xmss_signatures_are_rejected() {
             OutputClaims::All,
         );
         refusal(node, &what);
+    }
+}
+
+/// Each of the guest's leanSPHINCS checks alone refuses the hints of a signature that the native verifier rejects, on
+/// a key whose secret the test holds:
+/// - the target sum: a layer opened at the first counter whose digits sum to one less or one more;
+/// - the encoding: digits other than the encoding's, of the target sum, with the chain values they open;
+/// - the root: the top layer's last sibling changed, so the root it reaches is not the placed `PK.root`;
+/// - the digest: `PK.root` off by a byte, with the unused bytes of the digest that gives, so the bottom one-time key
+///   is another one, whose chains do not reach the placed ends.
+#[test]
+fn forged_lean_sphincs_signatures_are_rejected() {
+    use lean_sphincs::internals::{
+        CHAIN_LEN, DIGEST_BYTES, FORS_HEIGHT, FORS_TREES, H, LAYERS, OtsKey, TARGET_SUM, V, WOTS_PRF, chain,
+        digest_fields, digits, encoder, fors_recover, h_msg, pk_root, pk_seed, prf, sig_fors, sig_layers, sig_path,
+        sig_randomizer, tree_fold, wots_leaf,
+    };
+    let secret = [5; lean_sphincs::SECRET_KEY_LEN];
+    let (pk, message) = (lean_sphincs::key_gen(&secret), message());
+    let signature = lean_sphincs::sign(&secret, &message);
+    let (seed, randomizer) = (*pk_seed(&pk), *sig_randomizer(&signature));
+    // What each layer signs: the FORS key, then the roots below.
+    let (idx, leaves) = digest_fields(&h_msg(&randomizer, &seed, pk_root(&pk), &message));
+    let mut signed = vec![fors_recover(&seed, idx, &leaves, sig_fors(&signature))];
+    for (layer, layer_sig) in sig_layers(&signature).iter().enumerate() {
+        let key = OtsKey::of_index(layer, idx);
+        let (_, leaf) = wots_leaf(&seed, &key, &signed[layer], layer_sig.counter(), layer_sig.wots()).unwrap();
+        signed.push(tree_fold(&seed, &key, leaf, sig_path(&signature, layer)));
+    }
+    let encoding = |layer: usize, counter: u32| {
+        let key = OtsKey::of_index(layer, idx);
+        let hash = encoder(&seed, &key, &signed[layer])
+            .update(&counter.to_be_bytes())
+            .finalize();
+        digits(&keccak256::truncate(hash))
+    };
+    // Layer `layer` opened at `counter` and the digits `x`: its counter, digits and chain starts.
+    let open = |layer: usize, counter: u32, x: [u8; V]| -> Forgery {
+        let key = OtsKey::of_index(layer, idx);
+        let starts: Vec<_> = (0..V)
+            .map(|i| {
+                let start = prf(&seed, &secret, &key.adrs(WOTS_PRF).with_chain(i as u32));
+                value_cells(&chain(&seed, &key, i, 0, x[i].into(), start))
+            })
+            .collect();
+        Box::new(move |hints: &mut Hints| {
+            *hints.entry_mut("sp_counter", layer) = exponent_bytes(&counter.to_be_bytes());
+            let groups = V / DIGIT_GROUP;
+            for (g, entry) in digit_hints(&x, DIGIT_GROUP).enumerate() {
+                *hints.entry_mut("digits", groups * layer + g) = entry;
+            }
+            for (i, start) in starts.into_iter().enumerate() {
+                *hints.entry_mut("chain_starts", V * layer + i) = start;
+            }
+        })
+    };
+    // The checks, by the function the guest's run reports and the lines it may fail at.
+    type Check = (&'static str, &'static [&'static str]);
+    let sum_check = ("sp_wots", &["assert digit_product == GEN ** SP_TARGET_SUM"][..]);
+    let encoding_check = ("sp_wots", &["assert encoded_lo == enc_lo"][..]);
+    // A chain's last step writes over its placed end.
+    let end_check = (
+        "sp_wots",
+        &["keccak([seed_lo, c1], [chain, first], pw[e:e + 2], tail=t, cap=cap, window=(2 + 2 * i) % 16)"][..],
+    );
+    // The top node's hash, either side, writes over the placed `PK.root`.
+    let root_check = (
+        "verify_sig_lean_sphincs",
+        &[
+            "keccak([seed_lo, c1], [c2, idx + path[2 * z]], out[o:o + 2], tail=t, cap=cap, window=s)",
+            "keccak([seed_lo, c1], [c2, idx + pw[c]], out[o:o + 2], tail=t, cap=cap, window=s)",
+        ][..],
+    );
+    let mut cases: Vec<(String, Forgery, Check)> = Vec::new();
+    for layer in 0..LAYERS {
+        for sum in [TARGET_SUM - 1, TARGET_SUM + 1] {
+            let sums = |&c: &u32| encoding(layer, c).iter().map(|&d| usize::from(d)).sum::<usize>() == sum;
+            let counter = (0..).find(sums).unwrap();
+            cases.push((
+                format!("layer {layer}, digit sum {sum}"),
+                open(layer, counter, encoding(layer, counter)),
+                sum_check,
+            ));
+        }
+    }
+    // Two of the digits the encoding digest's first cell holds, one up and one down.
+    let counter = sig_layers(&signature)[0].counter();
+    let x = encoding(0, counter);
+    let lo = &x[..2 * V / 3];
+    let (up, down) = (
+        lo.iter().position(|&digit| usize::from(digit) < CHAIN_LEN - 1).unwrap(),
+        lo.iter().rposition(|&digit| digit > 0).unwrap(),
+    );
+    let mut moved = x;
+    (moved[up], moved[down]) = (x[up] + 1, x[down] - 1);
+    assert_ne!(moved, x);
+    cases.push((
+        "digits not the encoding's".into(),
+        open(0, counter, moved),
+        encoding_check,
+    ));
+    let top_sibling: Forgery =
+        Box::new(|hints: &mut Hints| hints.entry_mut("sp_path", FORS_TREES * FORS_HEIGHT + H - 1)[0] += F128::ONE);
+    cases.push(("root not the path's".into(), top_sibling, root_check));
+    let mut root = *pk_root(&pk);
+    root[0] ^= 1;
+    let unused = exponent_bytes(&h_msg(&randomizer, &seed, &root, &message)[DIGEST_BYTES..SP_LANE_END]);
+    let digest: Forgery = Box::new(move |hints: &mut Hints| {
+        *hints.entry_mut("sp_root", 0) = value_cells(&root);
+        *hints.entry_mut("sp_unused", 0) = unused;
+    });
+    cases.push(("PK.root not the digest's".into(), digest, end_check));
+    for (what, forgery, (function, checks)) in cases {
+        let node = aggregate_forged(forgery, &[], vec![], vec![(pk, message, signature.clone())], &[]);
+        let refused = refusal(node, &what);
+        let at = |check: &&str| refused_at(&refused, function, check);
+        assert!(checks.iter().any(at), "{what}: refused at {checks:?}: {refused}");
     }
 }
 

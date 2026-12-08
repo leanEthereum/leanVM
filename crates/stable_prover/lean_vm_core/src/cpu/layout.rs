@@ -288,8 +288,8 @@ pub(crate) fn build(program: &Program, exec: &Execution, l: Layout) -> Witness {
         windows[*i] = buf;
     }
     // `q_keccak`'s window is the committed inputs, then spare slot `k` for the KECCAK table's local column `k`.
-    let (states, spare) = std::mem::take(&mut windows[QKECCAK]).split_at_mut(primitives::hash::STATE_LANES * steps);
-    windows[QKECCAK] = states;
+    let (committed, spare) = std::mem::take(&mut windows[QKECCAK]).split_at_mut(primitives::hash::STATE_LANES * steps);
+    windows[QKECCAK] = committed;
     for (k, window) in spare.chunks_exact_mut(steps).enumerate() {
         windows[GLOBAL_COLUMN_BASES[verifier::layout::OP_KECCAK] + k] = window;
     }

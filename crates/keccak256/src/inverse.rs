@@ -55,7 +55,7 @@ const THETA_INV: [u64; ROWS] = {
 };
 
 /// `rotations(b, THETA_INV[i])` for every byte `b`, so that a word's product is eight lookups.
-const THETA_INV_BYTES: [[u64; 256]; ROWS] = {
+static THETA_INV_BYTES: [[u64; 256]; ROWS] = {
     let mut table = [[0; 256]; ROWS];
     let mut i = 0;
     while i < ROWS {

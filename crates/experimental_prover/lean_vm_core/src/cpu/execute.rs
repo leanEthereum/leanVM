@@ -8,7 +8,6 @@ use std::mem::take;
 use super::hints::{BitsDest, GPow, MAX_CELLS, MAX_INDEX, RHint, bounded_dlog};
 use super::trace::{RowSet, Table};
 use super::*;
-use crate::keccak::Steps;
 use isa::{pretty_f64, pretty_integer};
 use primitives::field::{F64, F128};
 
@@ -752,18 +751,18 @@ pub fn execute(
     witness: &[(String, Vec<Vec<F128>>)],
     public_input: [F128; 2],
 ) -> Result<Execution, ExecError> {
-    execute_with(program, witness, public_input, &mut |_: &Lanes| {})
+    execute_with(program, witness, public_input, &mut Vec::new())
 }
 
-/// [`execute`], handing `keccak_step` the lanes each `KECCAK` row reads, in row order. A loop that pops a witness stream once per iteration may run as parallel
+/// [`execute`], pushing onto `keccak_inputs` the lanes each `KECCAK` row reads, in row order. A loop that pops a witness stream once per iteration may run as parallel
 /// segments ([`super::segments`]); the result is the serial run's either way.
 pub(crate) fn execute_with(
     program: &Program,
     witness: &[(String, Vec<Vec<F128>>)],
     public_input: [F128; 2],
-    keccak_step: &mut dyn Steps,
+    keccak_inputs: &mut Vec<Lanes>,
 ) -> Result<Execution, ExecError> {
-    execute_as(program, witness, public_input, keccak_step, true)
+    execute_as(program, witness, public_input, keccak_inputs, true)
 }
 
 /// [`execute_with`], with segments or without: what a test compares.
@@ -771,27 +770,17 @@ pub(super) fn execute_as(
     program: &Program,
     witness: &[(String, Vec<Vec<F128>>)],
     public_input: [F128; 2],
-    keccak_step: &mut dyn Steps,
+    keccak_inputs: &mut Vec<Lanes>,
     segments: bool,
 ) -> Result<Execution, ExecError> {
-    let handed = match execute_once(program, witness, public_input, keccak_step, segments)? {
+    let handed = match execute_once(program, witness, public_input, keccak_inputs, segments)? {
         Ok(e) => return Ok(e),
         Err(handed) => handed,
     };
-    // A segment's check failed: run again serially, handing on only the steps the first run did not.
-    let mut seen = 0;
-    let rerun = execute_once(
-        program,
-        witness,
-        public_input,
-        &mut |lanes: &Lanes| {
-            seen += 1;
-            if seen > handed {
-                keccak_step.step(lanes)
-            }
-        },
-        false,
-    )?;
+    // A segment's check failed: run again serially, keeping only the steps the first run did not.
+    let mut rerun_inputs = Vec::new();
+    let rerun = execute_once(program, witness, public_input, &mut rerun_inputs, false)?;
+    keccak_inputs.extend_from_slice(&rerun_inputs[handed..]);
     Ok(rerun.expect("a serial run has no segment to fail"))
 }
 
@@ -800,7 +789,7 @@ fn execute_once(
     program: &Program,
     witness: &[(String, Vec<Vec<F128>>)],
     public_input: [F128; 2],
-    keccak_step: &mut dyn Steps,
+    keccak_inputs: &mut Vec<Lanes>,
     segments: bool,
 ) -> Result<Result<Execution, usize>, ExecError> {
     if program.main_frame >= MAX_CELLS {
@@ -840,11 +829,11 @@ fn execute_once(
         .then(|| vec![0u64; program.prog.len()]);
     // A profile and a print see every step in serial order.
     if segments && run.prof.is_none() && !plan.printing {
-        if !super::segments::run(&plan, &mut m, &mut run, keccak_step)? {
+        if !super::segments::run(&plan, &mut m, &mut run, keccak_inputs)? {
             return Ok(Err(run.rows.keccak.len()));
         }
     } else {
-        walk(&plan, &mut m, &mut run, keccak_step, Stop::Never)?;
+        walk(&plan, &mut m, &mut run, keccak_inputs, Stop::Never)?;
     }
     let Run {
         steps,
@@ -920,7 +909,7 @@ pub(super) fn walk<M: Machine>(
     plan: &Plan<'_>,
     m: &mut M,
     r: &mut Run<'_>,
-    keccak_step: &mut dyn Steps,
+    keccak_inputs: &mut Vec<Lanes>,
     stop: Stop,
 ) -> Result<bool, ExecError> {
     let program = plan.program;
@@ -1409,7 +1398,7 @@ pub(super) fn walk<M: Machine>(
                 // by the Keccak reduction, §keccak); the interpreter still computes it so
                 // the output cells are consistent for any later read.
                 let (lanes, output) = k.input_output(crate::keccak::state_of_cells(k.in_odd, |c| input[c]));
-                keccak_step.step(&lanes);
+                keccak_inputs.push(lanes);
                 let output = crate::keccak::written_cells(&output, k.out_odd, k.out_cells);
                 for c in STATE_CELLS..written {
                     r[c] = m.put_counted(cells[c], output[c - STATE_CELLS])?;

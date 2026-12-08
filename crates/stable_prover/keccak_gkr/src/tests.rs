@@ -9,14 +9,14 @@ use verifier::VerifierError;
 use verifier::keccak::{LANE_BITS, LOCAL_BITS, OUTPUT_WORD_BITS, OUTPUT_WORDS, PRODUCT_BITS, output_words};
 
 use crate::OutputClaim;
-use crate::witness::{BLOCK, Shape, Witness, commit_states, run_block};
+use crate::witness::{BLOCK, Shape, Witness, commit_inputs, run_block};
 
 const LABEL: &[u8] = b"keccak-gkr-test";
 
 /// Write `inputs` over the first `25 n` words of `committed`, and rebuild the witness from them, as the VM does.
 fn generate(shape: Shape, inputs: &[[u64; STATE_LANES]], committed: &mut [F64]) -> Witness {
     let states = &mut committed[..STATE_LANES * shape.n()];
-    commit_states(shape, inputs, states);
+    commit_inputs(shape, inputs, states);
     Witness::from_committed(shape, inputs.len(), states)
 }
 
@@ -115,7 +115,7 @@ fn end_to_end(n_instances: usize) {
     let inputs: Vec<[u64; STATE_LANES]> = (0..n_instances).map(|_| rng.random()).collect();
     let shape = Shape::new(n_instances);
     let mut committed = vec![F64(0); 1 << shape.stack_log()];
-    commit_states(shape, &inputs, &mut committed[..STATE_LANES * shape.n()]);
+    commit_inputs(shape, &inputs, &mut committed[..STATE_LANES * shape.n()]);
     let proof = prove(shape, &inputs, &committed, 0, F128::ZERO);
     verify(shape, &proof).expect("an honest proof verifies");
     // The reduction's scalars come first, 16 bytes each, then the opening's, then its Merkle data.
@@ -210,7 +210,7 @@ fn a_broken_committed_input_is_rejected() {
     let inputs: Vec<[u64; STATE_LANES]> = (0..1100).map(|_| rng.random()).collect();
     let shape = Shape::new(inputs.len());
     let mut committed = vec![F64(0); 1 << shape.stack_log()];
-    commit_states(shape, &inputs, &mut committed[..STATE_LANES * shape.n()]);
+    commit_inputs(shape, &inputs, &mut committed[..STATE_LANES * shape.n()]);
     let accepts = |committed: &[F64], word: usize, error: F128| {
         verify(shape, &prove(shape, &inputs, committed, word, error)).is_ok()
     };

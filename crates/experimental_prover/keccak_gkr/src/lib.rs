@@ -17,7 +17,7 @@
 //! weight per instance of the pack.
 //!
 //! The first claim is on the output at the caller's instance point: a random combination of its
-//! words, its lanes and the pieces of its first bits, bit `z` of a word weighing `x^z`. A lane's
+//! words, its lanes and the pieces of its six values, bit `z` of a word weighing `x^z`. A lane's
 //! weights are a basis of the word field over the bits, so the combination vanishes on no nonzero
 //! difference of two bit tables. The caller's word values give its value. One layer per round turns the claim into one on the
 //! committed inputs, which ends as an opening of the commitment (`open`): the inputs as their 64
@@ -63,7 +63,7 @@
 //!
 //! Every step loses at most a polynomial's degree over the field size: 46 for step 2, three per
 //! round of steps 3 and 4, two for step 5. The word challenges add one per variable, the opening
-//! two per round. With `n` instances, six word variables and five slot variables, that is at most
+//! two per round. With `n` instances, seven word variables and five slot variables, that is at most
 //! `7 + 24 (69 + 3 log n) + 2 (4 + 5)`, so `(72 log n + 1681) / 2^128`, next to the commitment
 //! scheme's own error (`doc/leanvm` Annex C, `keccak:soundness`).
 //!

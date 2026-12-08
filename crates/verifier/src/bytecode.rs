@@ -174,21 +174,10 @@ mod tests {
         {
             assert!(keccak_flags_are_valid(word), "{word:#b}");
         }
-        let others = [
-            all,
-            two | window | bit(KECCAK_FLAG_WINDOW),
-            window,
-            all | window,
-            two | window | bit(KECCAK_FLAG_OUT_ODD),
-            two | bit(KECCAK_FLAG_READ_OUT),
-            two | bit(KECCAK_FLAG_PAD),
-            two | bit(KECCAK_FLAG_WINDOW + 7) | bit(KECCAK_FLAG_PAD),
-            two | window | bit(KECCAK_FLAG_READ_OUT) | bit(KECCAK_FLAG_IN_ODD),
-            bit(KECCAK_FLAGS),
-        ];
-        for word in others {
-            assert!(!keccak_flags_are_valid(word), "{word:#b}");
-        }
+        // Without a window, 4 layouts times 3 output sizes; with one, 2 output sizes times 3 of (`odd_in`, `read_out`)
+        // times 8 windows and 7 padded ones: 4 * 3 + 2 * 3 * 15 = 102.
+        let valid = (0..1u64 << (KECCAK_FLAGS + 1)).filter(|&word| keccak_flags_are_valid(word));
+        assert_eq!(valid.count(), 102);
     }
 
     #[test]

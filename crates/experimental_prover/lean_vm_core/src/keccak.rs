@@ -118,46 +118,18 @@ impl Reduction {
     }
 }
 
-/// The input lanes of the steps a program ran, in step order.
-pub(crate) struct Inputs(Vec<[u64; STATE_LANES]>);
-
-/// Where an execution hands the lanes each `KECCAK` step reads, in step order.
-pub(crate) trait Steps {
-    fn step(&mut self, lanes: &[u64; STATE_LANES]);
-    /// The steps of `runs`, end to end.
-    fn steps(&mut self, runs: &[&[[u64; STATE_LANES]]]) {
-        runs.iter().copied().flatten().for_each(|lanes| self.step(lanes));
-    }
-}
-
-impl<F: FnMut(&[u64; STATE_LANES])> Steps for F {
-    fn step(&mut self, lanes: &[u64; STATE_LANES]) {
-        self(lanes)
-    }
-}
-
-/// Run `run`, which reports the lanes of each step it executes, and keep them.
-pub(crate) fn while_executing<R>(run: impl FnOnce(&mut dyn Steps) -> R) -> (R, Inputs) {
-    let mut inputs = Vec::new();
-    let result = run(&mut |lanes: &[u64; STATE_LANES]| inputs.push(*lanes));
-    (result, Inputs(inputs))
-}
-
-impl Inputs {
-    /// Write the inputs of the `steps` steps kept, padded with all-zero steps. `q_keccak` is the
-    /// inputs' part of the committed block, its first `STATE_LANES` slots: the spare slots past
-    /// them belong to the columns that ride there and are written by their own fill.
-    pub(crate) fn place(self, steps: usize, q_keccak: &mut [MaybeUninit<F64>]) -> Reduction {
-        assert_eq!(self.0.len(), steps, "the inputs are of another run");
-        let shape = shape(steps);
-        assert_eq!(
-            q_keccak.len(),
-            STATE_LANES * shape.n(),
-            "the committed inputs are the wrong size"
-        );
-        commit_inputs(shape, &self.0, q_keccak);
-        Reduction { shape, steps }
-    }
+/// Write the inputs of the steps a program ran, in step order, padded with all-zero steps. `q_keccak` is the inputs'
+/// part of the committed block, its first `STATE_LANES` slots: the spare slots past them belong to the columns that
+/// ride there and are written by their own fill.
+pub(crate) fn place(inputs: Vec<[u64; STATE_LANES]>, q_keccak: &mut [MaybeUninit<F64>]) -> Reduction {
+    let (steps, shape) = (inputs.len(), shape(inputs.len()));
+    assert_eq!(
+        q_keccak.len(),
+        STATE_LANES * shape.n(),
+        "the committed inputs are the wrong size"
+    );
+    commit_inputs(shape, &inputs, q_keccak);
+    Reduction { shape, steps }
 }
 
 #[cfg(test)]
@@ -185,29 +157,20 @@ mod tests {
             .collect()
     }
 
-    /// The lanes committed behind a run, handed over a step or a run of steps at a time, and the
-    /// witness rebuilt from them, are what a single pass over its steps builds: the same committed
-    /// column and the same reduction, whether the steps fill whole blocks, leave a partial one, or
-    /// leave blocks of the batch with no step at all.
+    /// The column [`place`] writes from a run's inputs, and the witness rebuilt from it, are what a single pass over
+    /// its steps builds: the same committed column and the same reduction, whether the steps fill whole blocks, leave a
+    /// partial one, or leave blocks of the batch with no step at all.
     #[test]
-    fn inputs_kept_while_executing_match_one_pass() {
+    fn placed_inputs_match_one_pass() {
         for n in [0, 1, 511, 512, 513, 1500, 4099] {
             let instances = sample_instances(n);
             let (expected, reference) = build_qkeccak(&instances);
-            // One at a time, then in runs that start and end anywhere in a block.
-            let ((), kept) = while_executing(|steps| {
-                let (first, rest) = instances.split_at(n.min(7));
-                first.iter().for_each(|state| steps.step(state));
-                let runs: Vec<_> = rest
-                    .chunks(700)
-                    .flat_map(|c| [&c[..c.len() / 3], &c[c.len() / 3..]])
-                    .collect();
-                steps.steps(&runs);
-            });
             let mut q_keccak = vec![f(0xdead_beef); expected.len()];
             let states = STATE_LANES * (1 << n_steps_log(n));
             // SAFETY: the witness writes only words.
-            let reduction = kept.place(n, unsafe { primitives::as_uninit_mut(&mut q_keccak[..states]) });
+            let reduction = place(instances.clone(), unsafe {
+                primitives::as_uninit_mut(&mut q_keccak[..states])
+            });
             assert_eq!(q_keccak[..states], expected[..states], "{n} steps");
             // What the columns riding the spare slots left there is none of the reduction's
             // business, but the opening folds it, so the two runs have to see the same.

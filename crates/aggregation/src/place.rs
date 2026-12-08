@@ -33,11 +33,10 @@ impl Schedule {
                 (name, at - len, len)
             })
             .collect();
-        let find = |name: &str| *segments.iter().find(|s| s.0 == name).expect("a segment");
         let rows: Vec<_> = groups
             .iter()
             .flat_map(|&(first, last, window)| {
-                let (first, last) = (find(first).1, find(last));
+                let (first, last) = (segment(&segments, first).1, segment(&segments, last));
                 let len = last.1 + last.2 - first;
                 (0..len.div_ceil(6)).map(move |r| (first + 6 * r, window))
             })
@@ -48,7 +47,7 @@ impl Schedule {
 
     /// Where segment `name` starts in the run.
     pub(super) fn first(&self, name: &str) -> usize {
-        self.segments.iter().find(|s| s.0 == name).expect("a segment").1
+        segment(&self.segments, name).1
     }
 
     /// Where the fillers start: the end of the last segment.
@@ -83,6 +82,11 @@ impl Schedule {
     pub(super) fn end_at(&self, i: usize) -> usize {
         self.at(self.end_value(i), class_window(i % 8))
     }
+}
+
+/// Segment `name`: its name, first value and length.
+fn segment(segments: &[(&'static str, usize, usize)], name: &str) -> (&'static str, usize, usize) {
+    *segments.iter().find(|s| s.0 == name).expect("a segment")
 }
 
 /// The chain ends' segments, one a class: chain `i` is in class `i mod 8`.

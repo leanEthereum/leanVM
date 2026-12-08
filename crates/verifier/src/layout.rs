@@ -363,8 +363,8 @@ pub fn window_pieces(v: usize, limb: usize, k: usize) -> impl Iterator<Item = (u
     })
 }
 
-/// The even layout's cell pairs that hold the values (`verifier::keccak::VALUE_OFFSETS`), read in place mode and
-/// written under a window: cell 8 is in none.
+/// The even layout's cell pairs that hold the values, the first cell of each (`verifier::keccak::VALUE_OFFSETS`), read
+/// in place mode and written under a window: cell 8 is in none.
 pub const VALUE_CELLS: [usize; VALUES] = [0, 2, 4, 6, 9, 11];
 
 /// The value a cell of a pair holds and the pair's limb its low limb is, if it is in one.
@@ -723,6 +723,30 @@ pub fn build_layout<'a>(
 mod tests {
     use super::*;
     use crate::bus::{bus_block_sizes, framework_log_rows};
+
+    /// The flags `flushes_keccak` finds by name sit at their bit's position from `odd_in` on.
+    #[test]
+    fn keccak_flags_are_named_in_bit_order() {
+        let names = [
+            "odd_in", "odd_out", "out_two", "out_all", "read_out", "win_0", "pad", "free",
+        ];
+        let bits = [
+            KECCAK_FLAG_IN_ODD,
+            KECCAK_FLAG_OUT_ODD,
+            KECCAK_FLAG_OUT_TWO,
+            KECCAK_FLAG_OUT_ALL,
+            KECCAK_FLAG_READ_OUT,
+            KECCAK_FLAG_WINDOW,
+            KECCAK_FLAG_PAD,
+            KECCAK_FLAGS,
+        ];
+        let [in_odd] = cols(KECCAK_HEAD, ["odd_in"]);
+        assert_eq!(cols(KECCAK_HEAD, names), bits.map(|bit| in_odd + bit));
+        assert_eq!(
+            cols(KECCAK_HEAD, ["win_14"]),
+            [in_odd + KECCAK_FLAG_WINDOW + WINDOWS - 1]
+        );
+    }
 
     /// Block sizes only grow with the size limits, so the limits are the worst case for `stack_offsets`.
     #[test]

@@ -134,14 +134,18 @@ pub(crate) fn run_block(inputs: &[[u64; STATE_LANES]]) -> Vec<u64> {
     rounds
 }
 
-/// Write the inputs, padded with all-zero inputs, into `states`, the first `25 n` words of the committed block: lane
+/// Write the inputs, padded with all-zero inputs, into `committed`, the first `25 n` words of the committed block: lane
 /// `l` is slot `l`, one word per instance. The slots past them are the caller's: in the VM other columns ride them
 /// (`lean_vm_core::cpu::keccak_value`).
-pub fn commit_states(shape: Shape, inputs: &[[u64; STATE_LANES]], states: &mut [F64]) {
+pub fn commit_inputs(shape: Shape, inputs: &[[u64; STATE_LANES]], committed: &mut [F64]) {
     let n = shape.n();
     assert!(inputs.len() <= n);
-    assert_eq!(states.len(), STATE_LANES * n, "the committed states are the wrong size");
-    parallel::chunks_mut(states, n, |lane, column| {
+    assert_eq!(
+        committed.len(),
+        STATE_LANES * n,
+        "the committed inputs are the wrong size"
+    );
+    parallel::chunks_mut(committed, n, |lane, column| {
         for (out, input) in column.iter_mut().zip(inputs) {
             *out = F64(input[lane]);
         }
@@ -152,7 +156,7 @@ pub fn commit_states(shape: Shape, inputs: &[[u64; STATE_LANES]], states: &mut [
 impl Witness {
     /// The witness of the first `instances` instances, rebuilt from their committed inputs.
     ///
-    /// - `committed` is laid out as [`commit_states`] writes it.
+    /// - `committed` is laid out as [`commit_inputs`] writes it.
     /// - The blocks past the last input are the padding block.
     pub fn from_committed(shape: Shape, instances: usize, committed: &[F64]) -> Self {
         let n = shape.n();

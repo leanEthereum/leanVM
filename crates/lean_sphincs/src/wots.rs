@@ -52,7 +52,7 @@ fn wots_secrets(sk: &ExpandedKey, key: &OtsKey) -> [Digest; V] {
 
 /// `chain`: `steps` steps of chain `i` from position `start`; a step's hash
 /// address is the position it leaves.
-fn chain(pk_seed: &PkSeed, key: &OtsKey, i: usize, start: usize, steps: usize, value: Digest) -> Digest {
+pub fn chain(pk_seed: &PkSeed, key: &OtsKey, i: usize, start: usize, steps: usize, value: Digest) -> Digest {
     debug_assert!(start + steps < CHAIN_LEN);
     let adrs = key.adrs(WOTS_HASH).with_chain(i as u32);
     (start..start + steps).fold(value, |current, from| {
@@ -66,7 +66,7 @@ pub fn wots_leaf_hash(pk_seed: &PkSeed, key: &OtsKey, ends: &[Digest; V]) -> Dig
 }
 
 /// The hash of `Enc(K, M, c)` before its counter: `PK.seed | ADRS_enc(K) | M`.
-fn encoder(pk_seed: &PkSeed, key: &OtsKey, message: &Digest) -> keccak256::Hasher {
+pub fn encoder(pk_seed: &PkSeed, key: &OtsKey, message: &Digest) -> keccak256::Hasher {
     let mut hasher = hasher(pk_seed, &key.adrs(WOTS_ENC));
     hasher.update(message);
     hasher
@@ -81,9 +81,14 @@ fn encode(encoder: &keccak256::Hasher, c: u32) -> Option<[u8; V]> {
 }
 
 /// `base_2b(D, w, v)` (FIPS 205 Algorithm 4): the digest as `v` chunks of `w` bits,
-/// most significant first; a codeword if they sum to `T`.
+/// most significant first.
+pub fn digits(digest: &Digest) -> [u8; V] {
+    core::array::from_fn(|i| (digest[W * i / 8] >> (8 - W - W * i % 8)) & (CHAIN_LEN as u8 - 1))
+}
+
+/// The digest's digits, a codeword if they sum to `T`.
 fn codeword(digest: &Digest) -> Option<[u8; V]> {
-    let x: [u8; V] = core::array::from_fn(|i| (digest[W * i / 8] >> (8 - W - W * i % 8)) & (CHAIN_LEN as u8 - 1));
+    let x = digits(digest);
     (x.iter().map(|&chunk| chunk as usize).sum::<usize>() == TARGET_SUM).then_some(x)
 }
 

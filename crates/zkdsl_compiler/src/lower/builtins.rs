@@ -126,7 +126,7 @@ impl FnLower<'_> {
         }
     }
 
-    /// `keccak_cells(cells, out, state=, len=, final=, window=)`: the Keccak-256 of the message the
+    /// `keccak_cells(cells, out, state=, len=, final=, window=, pad=)`: the Keccak-256 of the message the
     /// cells hold, 136 bytes a `KECCAK` instruction, into `out` as for [`Self::lower_keccak`].
     /// `cells` is a run (a `StackBuf`, or a slice with compile-time bounds) or a list of words,
     /// and the message is their first `len` bytes (all of them by default; past `len`, as for

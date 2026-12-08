@@ -10,7 +10,7 @@
 extern crate stable_keccak_gkr as keccak_gkr;
 use bench_harness::{Plan, env_usize};
 use isa::pretty_integer;
-use keccak_gkr::{OutputClaim, Shape, Witness, commit_states};
+use keccak_gkr::{OutputClaim, Shape, Witness, commit_inputs};
 use pcs::RingSwitchOpen;
 use primitives::field::{F64, F128Unreduced};
 use primitives::hash::STATE_LANES;
@@ -39,7 +39,7 @@ fn main() {
         let mut committed = vec![F64(0); 1 << shape.stack_log()];
         let witness = tracing::info_span!("Witness").in_scope(|| {
             let states = &mut committed[..STATE_LANES * shape.n()];
-            commit_states(shape, &inputs, states);
+            commit_inputs(shape, &inputs, states);
             Witness::from_committed(shape, n, states)
         });
         // The transcript `verifier::verify_keccak_batch` reads: the label, then the shape and the rate.
