@@ -78,12 +78,17 @@ def derefModeOf? (fpc ffp : K) : Option DerefMode :=
   else if fpc = 0 ∧ ffp = 1 then some .fp
   else none
 
+/-- Every `KECCAK` window: at byte `2k`, `k < 8`, or padded at byte `2k`, `k < 7`. -/
+def keccakWindows : List KeccakWindow :=
+  (List.finRange 8).map .plain ++ (List.finRange 7).map .padded
+
 /-- Every `KECCAK` mode. -/
 def keccakModes : List KeccakMode :=
   ([false, true].flatMap fun i ↦ [false, true].flatMap fun o ↦
       [KeccakOutputCells.one, .two, .all].map (.cells i o)) ++
-    ([false, true].flatMap fun i ↦ (List.finRange 8).map (.window i)) ++
-    (List.finRange 8).map .place
+    ([false, true].flatMap fun i ↦ [false, true].flatMap fun wide ↦
+      keccakWindows.map (.window i wide)) ++
+    [false, true].flatMap fun wide ↦ keccakWindows.map (.place wide)
 
 /-- The `KECCAK` mode of its flag slot (`keccakFlagWord`). -/
 def keccakModeOf? (w : K) : Option KeccakMode :=

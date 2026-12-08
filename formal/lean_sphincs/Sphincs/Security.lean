@@ -398,8 +398,8 @@ makes at most `q` calls of `π` and `π⁻¹` and at most `1,182,000,000` signin
 probability at most `(q + 2^19) / 2^143`; the signer's hashing, its WOTS+C counter search
 included, key generation and the forgery's verification are not charged to `q`. The route: the
 random-oracle theorem at the adversary's own count, `FORS.Lifetimes.h26_layered_adversary`
-(`(q + 297956) / 2^143` for FORS's model `FORS.Scheme.RandomOracle` at the deployed configuration, leanVM
-main `40f877dc`: key generation's `296961` hash calls and the verification's `995` are the
+(`(q + 297956) / 2^143` for FORS's model `FORS.Scheme.RandomOracle` at the deployed configuration:
+key generation's `296961` hash calls and the verification's `995` are the
 constant), moved to the crate's key generation and signer in the model's hash monad (`FORS.Scheme.RandomOracle`,
 by `Common.SufCma.StaticSwap.romBoundAdv`), to the random-permutation model by
 `Common.SufCma.stronglyUnforgeable_of_romBoundAdv` (the indifferentiability term one unit more),

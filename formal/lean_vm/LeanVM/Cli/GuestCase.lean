@@ -64,7 +64,8 @@ def bytesR : R (List UInt8) := do
 
 def digestR : R Digest256 := do return digestOfBytes (← bytesR)
 
-def d128 : R (BitVec 128) := do return bitsLE 128 ((← bytesR).map (·.toNat))
+/-- An 18-byte hash value. -/
+def dValue : R (BitVec 144) := do return bitsLE 144 ((← bytesR).map (·.toNat))
 
 /-- Bytes read by `decode`, which gives `none` on bytes of the wrong length. -/
 def decodedR {α : Type} (decode : List UInt8 → Option α) : R α := do
@@ -72,7 +73,7 @@ def decodedR {α : Type} (decode : List UInt8 → Option α) : R α := do
   let some a := decode bytes | throw s!"{bytes.length} bytes are of the wrong length"
   return a
 
-/-- A claim: its key's 32 bytes (`to_bytes`), read by `key`, then its message's 32. -/
+/-- A claim: its key's 36 bytes (`to_bytes`), read by `key`, then its message's 32. -/
 def claimR {PublicKey : Type} (key : List UInt8 → Option PublicKey) :
     R (PublicKey × HashSig.Message) := do
   return (← decodedR key, ← decodedR HashSig.Message.ofBytes?)
@@ -98,24 +99,24 @@ def childR : R Child := do
   expect "proof"
   return ⟨statement, fresh, ← bytesR⟩
 
-def fn128 {n : Nat} (xs : List (BitVec 128)) : Fin n → BitVec 128 := fun i => xs.getD i 0
+def fnValue {n : Nat} (xs : List (BitVec 144)) : Fin n → BitVec 144 := fun i => xs.getD i 0
 
 /-- A leanXMSS signature's fields. -/
 def xmssSigR : R LeanXmss.SignatureFields := do
   let index ← nat
-  return ⟨⟨index % 2 ^ 32, Nat.mod_lt _ (by decide)⟩, ← d128, fn128 (← many d128),
-    fn128 (← many d128)⟩
+  return ⟨⟨index % 2 ^ 32, Nat.mod_lt _ (by decide)⟩, ← dValue, fnValue (← many dValue),
+    fnValue (← many dValue)⟩
 
 /-- A leanSPHINCS signature's fields. -/
 def sphincsSigR : R Sphincs.SignatureFields := do
-  let randomizer ← d128
+  let randomizer ← dValue
   let fors ← (List.range Sphincs.forsTreeCount).mapM fun _ => do
-    return (⟨← d128, fn128 (← many d128)⟩ : Sphincs.ForsTreeOpening)
+    return (⟨← dValue, fnValue (← many dValue)⟩ : Sphincs.ForsTreeOpening)
   let layers ← (List.range Sphincs.layerCount).mapM fun _ => do
-    return (BitVec.ofNat 32 (← nat), (← many d128), (← many d128))
+    return (BitVec.ofNat 32 (← nat), (← many dValue), (← many dValue))
   let layer := fun (l : Sphincs.Layer) =>
     let (counter, values, path) := layers.getD l.val (0, [], [])
-    (⟨counter, fn128 values, fn128 path⟩ : Sphincs.LayerSignature l)
+    (⟨counter, fnValue values, fnValue path⟩ : Sphincs.LayerSignature l)
   return ⟨randomizer, fun c => fors.getD c ⟨0, fun _ => 0⟩, layer⟩
 
 /-- A raw leanXMSS signature with its claim. -/

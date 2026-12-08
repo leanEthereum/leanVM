@@ -157,15 +157,6 @@ theorem logGTR_eq {d : Dict} {N : ℕ} (hd : PowsOK d tagLanes N) (hN : N ≤ 2 
       exact fun h ↦ h1 h.1]
     rfl
 
-/-- `logGTR` of each word, by recursion: no closure holds the dictionary. -/
-def logGTList (d : Dict) (b : ℕ) : List E → List ℕ
-  | [] => []
-  | x :: xs => logGTR d x b :: logGTList d b xs
-
-theorem logGTList_eq (d : Dict) (b : ℕ) : ∀ l, logGTList d b l = l.map (logGTR d · b)
-  | [] => rfl
-  | _ :: l => congrArg (_ :: ·) (logGTList_eq d b l)
-
 /-- **The lane table holds the first `256` powers** (or more): every bound of the readers'
 `logGTR`. -/
 def Lanes256 (d : Dict) : Prop := ∃ N, PowsOK d tagLanes N ∧ N ≤ 2 ^ 64 - 1 ∧ 256 ≤ N

@@ -121,8 +121,8 @@ def hData : MainData where
   nd := (w.daMatrix.map fun _ => 1).getD 0
   pick := daPick s w
   iv := iv
-  xd := claimListDigest LeanXmss.PublicKey.bytes s.claims.xmss
-  sd := claimListDigest Sphincs.PublicKey.bytes s.claims.sphincs
+  xd := claimListDigest xmssClaimValues s.claims.xmss
+  sd := claimListDigest sphincsClaimValues s.claims.sphincs
   sdg := statementDigest iv s
   daR := (w.daMatrix.map fun p => daCells p.1).getD [0, 0, 0]
   dap := s.claims.daDigest
@@ -132,8 +132,8 @@ def hData : MainData where
 def hOwn : List (List E) :=
   [(s.claims.xmss ++ (xPlan s w).duplicates).flatMap xmssCells,
     (s.claims.sphincs ++ (sPlan s w).duplicates).flatMap sphincsCells,
-    hCover s w,
     (List.range 256).map fun v => word v 0,
+    hCover s w,
     (w.children.map (·.statement.claims.daDigest) ++ [hOwnDa w]).flatMap digestCells,
     w.children.flatMap (fun c => digestCells (statementDigest iv c.statement)),
     w.children.flatMap (fun c => BytecodeClaim.toWords c.freshClaim),
@@ -143,14 +143,14 @@ def hOwn : List (List E) :=
 
 /-! ## A claim's cells -/
 
-/-- A claim's bytes are 64. -/
-theorem length_claimBytesOf (a b : BitVec 128) (value : BitVec 256) :
-    (claimBytesOf a b value).length = 64 := by
-  simp [claimBytesOf, HashSig.littleEndianBytes]
+/-- A claim's bytes are 96. -/
+theorem length_claimBytesOf (a b : BitVec 144) (value : BitVec 256) :
+    (claimBytesOf a b value).length = 96 := by
+  simp [claimBytesOf, valueCellBytes, HashSig.littleEndianBytes]
 
-/-- A claim's cells are four. -/
-theorem claimCells_length (a b : BitVec 128) (value : BitVec 256) :
-    (claimCells a b value).length = 4 := by
+/-- A claim's cells are six. -/
+theorem claimCells_length (a b : BitVec 144) (value : BitVec 256) :
+    (claimCells a b value).length = 6 := by
   simp [claimCells, Hints.cellsOfBytes, length_claimBytesOf]
 
 /-- A cell read off 16 bytes or more has the first 16 as its bytes. -/
@@ -183,29 +183,29 @@ theorem cellsBytes_cellsOfBytes {bytes : List UInt8} {n : ℕ} (h : bytes.length
   exact cellsBytes_cellsOfBytes_aux n bytes h
 
 /-- **A claim's four cells are its 64 bytes.** -/
-theorem cellsBytes_claimCells (a b : BitVec 128) (value : BitVec 256) :
+theorem cellsBytes_claimCells (a b : BitVec 144) (value : BitVec 256) :
     cellsBytes (claimCells a b value) = claimBytesOf a b value :=
-  cellsBytes_cellsOfBytes (n := 4) (length_claimBytesOf a b value)
+  cellsBytes_cellsOfBytes (n := 6) (length_claimBytesOf a b value)
 
 /-- **A leanXMSS claim's cells hold its bytes.** -/
 theorem cellsBytes_xmssCells (c : LeanXmssClaim) :
-    cellsBytes (xmssCells c) = claimBytes LeanXmss.PublicKey.bytes c :=
+    cellsBytes (xmssCells c) = claimBytes xmssClaimValues c :=
   (cellsBytes_claimCells _ _ _).trans (claimBytes_xmss c).symm
 
 /-- **A leanSPHINCS claim's cells hold its bytes.** -/
 theorem cellsBytes_sphincsCells (c : LeanSphincsClaim) :
-    cellsBytes (sphincsCells c) = claimBytes Sphincs.PublicKey.bytes c :=
+    cellsBytes (sphincsCells c) = claimBytes sphincsClaimValues c :=
   (cellsBytes_claimCells _ _ _).trans (claimBytes_sphincs c).symm
 
 /-- **The leanXMSS list's digest is its cells'.** -/
 theorem xmssList_cells (l : List LeanXmssClaim) :
-    claimListDigest LeanXmss.PublicKey.bytes l = keccak256 (cellsBytes (l.flatMap xmssCells)) := by
+    claimListDigest xmssClaimValues l = keccak256 (cellsBytes (l.flatMap xmssCells)) := by
   rw [claimListDigest, claimListPreimage, cellsBytes, List.flatMap_assoc]
   exact congrArg (keccak256 <| l.flatMap ·) (funext fun c ↦ (cellsBytes_xmssCells c).symm)
 
 /-- **The leanSPHINCS list's digest is its cells'.** -/
 theorem sphincsList_cells (l : List LeanSphincsClaim) :
-    claimListDigest Sphincs.PublicKey.bytes l =
+    claimListDigest sphincsClaimValues l =
       keccak256 (cellsBytes (l.flatMap sphincsCells)) := by
   rw [claimListDigest, claimListPreimage, cellsBytes, List.flatMap_assoc]
   exact congrArg (keccak256 <| l.flatMap ·) (funext fun c ↦ (cellsBytes_sphincsCells c).symm)

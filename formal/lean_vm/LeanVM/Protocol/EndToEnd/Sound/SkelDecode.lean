@@ -1131,7 +1131,7 @@ theorem skel_keccakPhaseClaims (claims : List Verifier.ColumnClaim) {L : ℕ} (h
         rcases hl : claims.filter (fun c ↦ decide (c.column ∈ keccakOutputColumns)) with
           _ | ⟨c, rest⟩
         · rw [hl] at hmap
-          simp [keccakOutputColumns, keccakOutputWords, keccakPieces] at hmap
+          simp [keccakOutputColumns, keccakOutputWords, keccakPieces, keccakValuePieces, keccakValues] at hmap
         · have hcm : c ∈ claims.filter (fun c ↦ decide (c.column ∈ keccakOutputColumns)) := by
             rw [hl]; exact List.mem_cons_self
           obtain ⟨hcm, hck⟩ := List.mem_filter.mp hcm

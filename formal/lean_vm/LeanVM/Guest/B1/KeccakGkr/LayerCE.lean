@@ -63,10 +63,10 @@ theorem resid_ldIn {B : List Stmt} {ps : List (V × ℕ)}
 
 /-- **`t`, completely.** -/
 theorem tReads_complete {o : ℕ} (hg : ∀ s ∈ tReadsT o, GoodS rd S w σ s)
-    (hS : ∀ d' off, Atom.load d' (.n (o + 807)) off ∉ S) {t0 t1 t2 : E}
-    (h0 : LoadHolds rd (σ (.n (o + 807))) 33 t0) (h1 : LoadHolds rd (σ (.n (o + 807))) 34 t1)
-    (h2 : LoadHolds rd (σ (.n (o + 807))) 35 t2) :
-    σ (.n (o + 1162)) = t0 ∧ σ (.n (o + 1165)) = t1 ∧ σ (.n (o + 1168)) = t2 ∧
+    (hS : ∀ d' off, Atom.load d' (.n (o + 806)) off ∉ S) {t0 t1 t2 : E}
+    (h0 : LoadHolds rd (σ (.n (o + 806))) 33 t0) (h1 : LoadHolds rd (σ (.n (o + 806))) 34 t1)
+    (h2 : LoadHolds rd (σ (.n (o + 806))) 35 t2) :
+    σ (.n (o + 1161)) = t0 ∧ σ (.n (o + 1164)) = t1 ∧ σ (.n (o + 1167)) = t2 ∧
       ∀ {next : Prop} {kret : List E → Prop}, next → Stmt.HoldsList C rd σ (tReadsT o) next kret := by
   have g0 := fun s hs ↦ hg s (List.mem_append_left _ (List.mem_append_left _ hs))
   have g1 := fun s hs ↦ hg s (List.mem_append_left _ (List.mem_append_right _ hs))
@@ -81,17 +81,17 @@ theorem tReads_complete {o : ℕ} (hg : ∀ s ∈ tReadsT o, GoodS rd S w σ s)
 /-! ## The lane weights -/
 
 /-- The lane weights' section. -/
-def eqfS (o : ℕ) : List Stmt := eqfT (.n (o + 809)) 6 5 25 (o + 1171)
+def eqfS (o : ℕ) : List Stmt := eqfT (.n (o + 808)) 6 5 25 (o + 1170)
 
 theorem eqf_kernel {o : ℕ} (ho : LayOff o) :
-    (eqfS o).all isAtom = true ∧ (resid (atomsL (eqfS o))).all (ldIn [(.n (o + 809), 11)]) = true := by
-  rcases ho with rfl | rfl <;> exact ⟨by decide +kernel, by decide +kernel⟩
+    (eqfS o).all isAtom = true ∧ (resid (atomsL (eqfS o))).all (ldIn [(.n (o + 808), 11)]) = true := by
+  subst ho; exact ⟨by decide +kernel, by decide +kernel⟩
 
 /-- **The lane weights, completely.** -/
 theorem eqf_complete {o : ℕ} (ho : LayOff o) (hσ : ∀ v, σ v = σ (.n v.idx))
     (hg : ∀ s ∈ eqfS o, GoodS rd S w σ s)
     (hS : ∀ a ∈ resid (atomsL (eqfS o)), a ∉ S) {locPt : List E} (hl : locPt.length = 11)
-    (hloc : ReadsAt rd (σ (.n (o + 809))) locPt) :
+    (hloc : ReadsAt rd (σ (.n (o + 808))) locPt) :
     ∀ {next : Prop} {kret : List E → Prop}, next →
       Stmt.HoldsList C rd σ (eqfS o) next kret := by
   obtain ⟨hall, hr⟩ := eqf_kernel ho
@@ -105,8 +105,9 @@ theorem eqf_complete {o : ℕ} (ho : LayOff o) (hσ : ∀ v, σ v = σ (.n v.idx
 
 /-- The pointers the weight section loads through. -/
 def weightPs (first o : ℕ) : List (V × ℕ) :=
-  [(.n (valf% «keccak_layer» "claim"), 22), (.n (o + 1240), 25), (.n (o + 809), 11)] ++
-    if first = 1 then [] else [(.n (o + 1241), 11)]
+  [(.n (valf% «keccak_layer» "claim"), 22), (.n (o + 1239), if first = 1 then 34 else 25),
+    (.n (o + 808), 11)] ++
+    if first = 1 then [] else [(.n (o + 1240), 11)]
 
 theorem weight_kernel {first : ℕ} (hf : first < 2) :
     (weightT first (layOff first)).all isAtom = true ∧
@@ -115,14 +116,15 @@ theorem weight_kernel {first : ℕ} (hf : first < 2) :
   interval_cases first
   all_goals exact ⟨by decide +kernel, by decide +kernel⟩
 
-/-- **The weight section, completely**: the claim's record (`22` words), its lanes at `lp` and,
+/-- **The weight section, completely**: the claim's record (`22` words), its word table (the first
+claim's `34` words) or lanes (`25`) at `lp` and,
 for a later claim, its local point at `lc`, and the local point at `loc`. -/
 theorem weight_complete {first : ℕ} (hf : first < 2)
     (hσ : ∀ v, σ v = σ (.n v.idx)) (hg : ∀ s ∈ weightT first (layOff first), GoodS rd S w σ s)
     (hS : ∀ a ∈ resid (atomsL (weightT first (layOff first))), a ∉ S)
     {cw : List E} (hcw : ReadsAt rd (σ (.n (valf% «keccak_layer» "claim"))) cw) (hcwl : 22 ≤ cw.length)
-    {lanes : List E} (hll : lanes.length = 25) (hlanes : ReadsAt rd (cw.getD 3 0) lanes)
-    {locPt : List E} (hl : locPt.length = 11) (hloc : ReadsAt rd (σ (.n (layOff first + 809))) locPt)
+    {lanes : List E} (hll : lanes.length = if first = 1 then 34 else 25) (hlanes : ReadsAt rd (cw.getD 3 0) lanes)
+    {locPt : List E} (hl : locPt.length = 11) (hloc : ReadsAt rd (σ (.n (layOff first + 808))) locPt)
     {locC : List E} (hlc : first = 0 → locC.length = 11 ∧ ReadsAt rd (cw.getD 4 0) locC) :
     ∀ {next : Prop} {kret : List E → Prop}, next →
       Stmt.HoldsList C rd σ (weightT first (layOff first)) next kret := by
@@ -131,11 +133,11 @@ theorem weight_complete {first : ℕ} (hf : first < 2)
     rw [List.getD_eq_getElem _ _ (by omega)]; exact hcw 3 (by omega)
   have hcw4 : LoadHolds rd (σ (.n (valf% «keccak_layer» "claim"))) 4 (cw.getD 4 0) := by
     rw [List.getD_eq_getElem _ _ (by omega)]; exact hcw 4 (by omega)
-  have g85 : Good rd S w σ (.load (.n (layOff first + 1240)) (.n (valf% «keccak_layer» "claim")) 3) := by
-    have := hg (.atom (.load (.n (layOff first + 1240)) (.n (valf% «keccak_layer» "claim")) 3)) (by
+  have g85 : Good rd S w σ (.load (.n (layOff first + 1239)) (.n (valf% «keccak_layer» "claim")) 3) := by
+    have := hg (.atom (.load (.n (layOff first + 1239)) (.n (valf% «keccak_layer» "claim")) 3)) (by
       unfold weightT; split <;> simp)
     exact this
-  have hS85 : Atom.load (.n (layOff first + 1240)) (.n (valf% «keccak_layer» "claim")) 3 ∉ S := hS _ (by
+  have hS85 : Atom.load (.n (layOff first + 1239)) (.n (valf% «keccak_layer» "claim")) 3 ∉ S := hS _ (by
     interval_cases first <;> decide +kernel)
   have e85 := load_val (w := w) g85 hS85 hcw3
   intro next kret hn
@@ -143,7 +145,7 @@ theorem weight_complete {first : ℕ} (hf : first < 2)
   simp only [weightPs, List.mem_append, List.mem_cons, List.not_mem_nil, or_false] at hq
   rcases hq with (rfl | rfl | rfl) | hq
   · exact ⟨cw, hcw, hcwl⟩
-  · exact ⟨lanes, by rw [e85]; exact hlanes, by simp [hll]⟩
+  · exact ⟨lanes, by rw [e85]; exact hlanes, by rw [hll]⟩
   · exact ⟨locPt, hloc, by simp [hl]⟩
   · split at hq
     · simp at hq
@@ -151,11 +153,11 @@ theorem weight_complete {first : ℕ} (hf : first < 2)
       have hf0 : first = 0 := by omega
       simp only [List.mem_singleton] at hq
       subst hq
-      have g86 : Good rd S w σ (.load (.n (layOff first + 1241)) (.n (valf% «keccak_layer» "claim")) 4) := by
-        have := hg (.atom (.load (.n (layOff first + 1241)) (.n (valf% «keccak_layer» "claim")) 4)) (by
+      have g86 : Good rd S w σ (.load (.n (layOff first + 1240)) (.n (valf% «keccak_layer» "claim")) 4) := by
+        have := hg (.atom (.load (.n (layOff first + 1240)) (.n (valf% «keccak_layer» "claim")) 4)) (by
           unfold weightT; simp [hf1])
         exact this
-      have hS86 : Atom.load (.n (layOff first + 1241)) (.n (valf% «keccak_layer» "claim")) 4 ∉ S := hS _ (by
+      have hS86 : Atom.load (.n (layOff first + 1240)) (.n (valf% «keccak_layer» "claim")) 4 ∉ S := hS _ (by
         subst hf0; decide +kernel)
       have e86 := load_val (w := w) g86 hS86 hcw4
       obtain ⟨hlcl, hlcr⟩ := hlc hf0

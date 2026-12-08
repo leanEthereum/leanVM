@@ -32,7 +32,7 @@ import Mathlib.RingTheory.SimpleRing.Principal
 `ml_inst`: at an honest instance of `child_claim_list_mono_last__L{k}`, `1 ≤ k < 17` (`mlK`), its header names
 its caller's frame `a` (`monoQ_all`), whose cell `5` holds its parameter `limit = g^L`; with its ghost word the
 caller's cell `2` (`setG σ [M (a + 2)]`), each read of the family (`mlSub`) lies in the caller's table: the record
-gives the entries pointer `M (a + 2) · g^(4 O)` (`RecAt`), the gaps add `4 Σ e_i` (`monoWalk_vals`), and the range
+gives the entries pointer `M (a + 2) · g^(6 O)` (`RecAt`), the gaps add `6 Σ e_i` (`monoWalk_vals`), and the range
 check of the walk's end bounds `O + Σ e_i + k` below `L` (as `cmRead`). `mlGlF`: its linked cells hold.
 -/
 
@@ -50,7 +50,7 @@ open LeanVM.Prover.Exec
 public section
 
 theorem mlK_spec {fn : Fn} {p : ℕ × ℕ × ℕ × ℕ × ℕ × List (ℕ × ℕ × ℕ)} (h : mlK fn = some p) :
-    ∃ k, p = (k, 5, 6, 10, 3, [(2, 4, 0), (5, 3, 0)]) ∧ 1 ≤ k ∧ k < 17 ∧ mlNames.getD k 0 = fn.id := by
+    ∃ k, p = (k, 5, 6, 13, 3, [(2, 4, 0), (5, 3, 0)]) ∧ 1 ≤ k ∧ k < 17 ∧ mlNames.getD k 0 = fn.id := by
   have hm := CoreMode.lookup_memL h
   simp only [CoreMode.FnReg.mlLoops, CoreMode.Own.child_claim_list_mono_last.mlLoops, List.append_nil,
     List.mem_map, List.mem_range, Prod.mk.injEq] at hm
@@ -58,7 +58,7 @@ theorem mlK_spec {fn : Fn} {p : ℕ × ℕ × ℕ × ℕ × ℕ × List (ℕ × 
   exact ⟨j + 1, rfl, by omega, by omega, he⟩
 
 theorem prodW_gaps (w : ℕ → E) : ∀ n : ℕ,
-    prodW w ((List.range n).map fun i ↦ (6 + 10 * i, 4)) = ((List.range n).map fun i ↦ w (6 + 10 * i) ^ 4).prod
+    prodW w ((List.range n).map fun i ↦ (6 + 13 * i, 6)) = ((List.range n).map fun i ↦ w (6 + 13 * i) ^ 6).prod
   | 0 => by simp [prodW]
   | n + 1 => by
     have happ : ∀ (a b : List (ℕ × ℕ)), prodW w (a ++ b) = prodW w a * prodW w b := by
@@ -102,7 +102,7 @@ theorem ml_inst {r : Ref} (hr : r.Ok) (hO : MonoOk) {I : Inst}
   have hat : ∀ a ∈ atoms, a.Holds r.img.read σ := fun a ha ↦ hh _ (hpath a ha)
   -- the record's pointers
   have h4 : σ (.n 4) = refMem r.img (aP + 3) * gen ^ O := loadHolds_unique (load_sound hl4 hat) h13
-  have h5 : σ (.n 5) = refMem r.img (aP + 2) * gen ^ (4 * O) := loadHolds_unique (load_sound hl5 hat) h14
+  have h5 : σ (.n 5) = refMem r.img (aP + 2) * gen ^ (6 * O) := loadHolds_unique (load_sound hl5 hat) h14
   -- the walk and its bound
   obtain ⟨es, hes, hvals, hnz⟩ := monoWalk_vals (ref_memOk hr) hrecs hat
   have hreg : refMem r.img (aP + 3) ≠ 0 := fun h0 ↦ hnz (by omega) (by rw [h4, h0, zero_mul])
@@ -124,7 +124,7 @@ theorem ml_inst {r : Ref} (hr : r.Ok) (hO : MonoOk) {I : Inst}
   | .sub c q, hx =>
     simp only [mlSub, hk, Option.any_some, Bool.and_eq_true, Nat.blt_eq, decide_eq_true_eq] at hx
     obtain ⟨⟨hjj, rfl⟩, hcb⟩ := hx
-    set jj := c.off / 4 with hjjd
+    set jj := c.off / 6 with hjjd
     have hgjj := gsum_mono es (show jj + 1 ≤ k by omega)
     have hcap : L < capE := by unfold capE; omega
     have hσ' : ∀ m < CoreMode.GB, setG σ [refMem r.img (aP + 2)] (V.n m) = σ (V.n m) := fun m hm ↦
@@ -134,28 +134,28 @@ theorem ml_inst {r : Ref} (hr : r.Ok) (hO : MonoOk) {I : Inst}
     · simp only [idxC, valW_baseC, vw]
       rw [hσ' 3 (by unfold CoreMode.GB; omega), hσ3, gen_pow_eq_ofK]
       exact rep_of hcap
-    · have hoff : c.off = 4 * jj + c.off % 4 := (Nat.div_add_mod c.off 4).symm
-      have hgap : ∀ i < jj + 1, σ (.n (6 + 10 * i)) = gen ^ es i := fun i hi ↦ (hes i (by omega)).2.1
+    · have hoff : c.off = 6 * jj + c.off % 6 := (Nat.div_add_mod c.off 6).symm
+      have hgap : ∀ i < jj + 1, σ (.n (6 + 13 * i)) = gen ^ es i := fun i hi ↦ (hes i (by omega)).2.1
       have hpg := prod_gaps hgap (jj + 1) le_rfl
       set w := vw (setG σ [refMem r.img (aP + 2)]) with hw
       have hw5 : w 5 = σ (.n 5) := hσ' 5 (by unfold CoreMode.GB; omega)
       have hwg : w CoreMode.GB = refMem r.img (aP + 2) := setG_ghost0 σ _
-      have hgl : ((List.range (jj + 1)).map fun i ↦ w (6 + 10 * i) ^ 4) =
-          (List.range (jj + 1)).map fun i ↦ σ (V.n (6 + 10 * i)) ^ 4 := by
+      have hgl : ((List.range (jj + 1)).map fun i ↦ w (6 + 13 * i) ^ 6) =
+          (List.range (jj + 1)).map fun i ↦ σ (V.n (6 + 13 * i)) ^ 6 := by
         refine List.map_congr_left fun i hi ↦ ?_
         rw [hw, vw, hσ' _ (by have := List.mem_range.mp hi; unfold CoreMode.GB; omega)]
       have e1 : CoreMode.CCell.valW w c =
-          w 5 * ((List.range (jj + 1)).map fun i ↦ w (6 + 10 * i) ^ 4).prod * ofK (addressOfIndex c.off) := by
+          w 5 * ((List.range (jj + 1)).map fun i ↦ w (6 + 13 * i) ^ 6).prod * ofK (addressOfIndex c.off) := by
         unfold CoreMode.CCell.valW
         rw [hcb, prodW, prodW_gaps, pow_one]
-      have e2 : CoreMode.CCell.valW w ⟨[(CoreMode.GB, 1)], c.off % 4⟩ =
-          w CoreMode.GB * ofK (addressOfIndex (c.off % 4)) := by
+      have e2 : CoreMode.CCell.valW w ⟨[(CoreMode.GB, 1)], c.off % 6⟩ =
+          w CoreMode.GB * ofK (addressOfIndex (c.off % 6)) := by
         unfold CoreMode.CCell.valW
         rw [prodW, prodW, pow_one, mul_one]
-      obtain ⟨d, hd⟩ : ∃ d, c.off % 4 = d := ⟨_, rfl⟩
-      have hfin : refMem r.img (aP + 2) * gen ^ (4 * O) * gen ^ (4 * gsum es (jj + 1)) * ofK (addressOfIndex c.off) =
-          refMem r.img (aP + 2) * ofK (addressOfIndex (c.off % 4)) *
-            ofK (addressOfIndex (4 * (O + gsum es (jj + 1) + jj))) := by
+      obtain ⟨d, hd⟩ : ∃ d, c.off % 6 = d := ⟨_, rfl⟩
+      have hfin : refMem r.img (aP + 2) * gen ^ (6 * O) * gen ^ (6 * gsum es (jj + 1)) * ofK (addressOfIndex c.off) =
+          refMem r.img (aP + 2) * ofK (addressOfIndex (c.off % 6)) *
+            ofK (addressOfIndex (6 * (O + gsum es (jj + 1) + jj))) := by
         rw [hd, hoff, hd, ← gen_pow_eq_ofK, ← gen_pow_eq_ofK, ← gen_pow_eq_ofK]
         ring
       unfold CoreMode.CCell.addrW
@@ -170,7 +170,7 @@ theorem cmK_spec {fn : Fn} {p : ℕ × ℕ × ℕ × ℕ × List ℕ} (h : CoreM
   simpa only [CoreMode.FnReg.cmLoops, List.append_nil] using CoreMode.lookup_memL h
 
 /-- **A frame loop's reads at an honest instance**: the record at offset `O`, the next at `O'`, at most `L`
-(`MonoQ`); claim `jj`'s entry `ent · Π_{i ≤ jj} gap_i^4 · g^(4jj)` lies `4o` words into the caller's table, `o < L`. -/
+(`MonoQ`); claim `jj`'s entry `ent · Π_{i ≤ jj} gap_i^6 · g^(6jj)` lies `6o` words into the caller's table, `o < L`. -/
 theorem cmRead {r : Ref} (hr : r.Ok) (hO : MonoOk) {I : Inst}
     (hI : I ∈ honestInsts coreProgram B2C.fs B2C.H r.hdr r.T) {f : FnId} {σ : Val} {bufs : List ℕ}
     {kids : List Tree} (ht : I.t = .node f σ bufs kids) {jf m p0 st0 cw ew : ℕ}
@@ -179,8 +179,8 @@ theorem cmRead {r : Ref} (hr : r.Ok) (hO : MonoOk) {I : Inst}
     (hcw : word cw 0 = gen ^ m) (hm136 : m ≤ 136) (hm0 : 0 < m) :
     ∃ aP L, I.hdr.2 = ofK (addressOfIndex aP) ∧ aP + 5 < maxCells ∧ refMem r.img (aP + 5) = gen ^ L ∧
       L < 2 ^ 33 ∧ ∀ jj < m, ∃ o < L, σ (.n 12) *
-        ((List.range (jj + 1)).map fun i ↦ σ (.n (13 + 10 * i)) ^ 4).prod * gen ^ (4 * jj) =
-          refMem r.img (aP + 2) * gen ^ (4 * o) := by
+        ((List.range (jj + 1)).map fun i ↦ σ (.n (13 + 13 * i)) ^ 6).prod * gen ^ (6 * jj) =
+          refMem r.img (aP + 2) * gen ^ (6 * o) := by
   obtain ⟨aP, L, n, qc, ⟨hh2, ha5, hm5, hL⟩, hq0', hqn, hn, hn1, hrec⟩ :=
     (monoQ_all hO hr I hI f σ bufs kids ht).1 hfl
   obtain ⟨args, rets, fn', hf', -, es0, vs, hw, -, hh, -⟩ := inst_valid' hr hI ht
@@ -205,7 +205,7 @@ theorem cmRead {r : Ref} (hr : r.Ok) (hO : MonoOk) {I : Inst}
   obtain ⟨O, hOL, h13, h14⟩ := hrec qc hqn.le
   rw [← h10] at h13 h14
   have h11 : σ (.n 11) = refMem r.img (aP + 3) * gen ^ O := loadHolds_unique (load_sound hl11 hat) h13
-  have h12 : σ (.n 12) = refMem r.img (aP + 2) * gen ^ (4 * O) := loadHolds_unique (load_sound hl12 hat) h14
+  have h12 : σ (.n 12) = refMem r.img (aP + 2) * gen ^ (6 * O) := loadHolds_unique (load_sound hl12 hat) h14
   -- the walk and the next record
   obtain ⟨es, hes, hvals, hnz⟩ := monoWalk_vals (ref_memOk hr) hrecs hat
   have hreg : refMem r.img (aP + 3) ≠ 0 := fun h0 ↦ hnz (by omega) (by rw [h11, h0, zero_mul])
@@ -222,7 +222,7 @@ theorem cmRead {r : Ref} (hr : r.Ok) (hO : MonoOk) {I : Inst}
   · have hgjj := gsum_mono es (show jj + 1 ≤ m by omega)
     omega
   · rw [prod_gaps (fun i hi ↦ (hes i hi).2.1) (jj + 1) (by omega), h12, mul_assoc, mul_assoc, ← pow_add, ← pow_add,
-      show 4 * O + (4 * gsum es (jj + 1) + 4 * jj) = 4 * (O + gsum es (jj + 1) + jj) by ring]
+      show 6 * O + (6 * gsum es (jj + 1) + 6 * jj) = 6 * (O + gsum es (jj + 1) + jj) by ring]
 
 /-- **A frame loop's family at an honest instance** (`cmSub`), its ghost words its caller's entries, bound and frame. -/
 theorem cm_inst {r : Ref} (hr : r.Ok) (hO : MonoOk) {I : Inst}
@@ -233,7 +233,7 @@ theorem cm_inst {r : Ref} (hr : r.Ok) (hO : MonoOk) {I : Inst}
       ∀ x, CoreMode.cmSub fn x = true →
         x.Holds (setG σ [refMem r.img (a + 2), refMem r.img (a + 5), ofK (Parameters.g ^ a)]) := by
   obtain ⟨m, rfl, hcases⟩ : ∃ m, p = (m, val% «child_claim_list_mono_loop0» «child_claim_list_mono_loop1» "s4#1",
-      val% «child_claim_list_mono_loop0» «child_claim_list_mono_loop1» "gap@1", 10, [2, 5]) ∧
+      val% «child_claim_list_mono_loop0» «child_claim_list_mono_loop1» "gap@1", 13, [2, 5]) ∧
       ((f = fn_idx% «child_claim_list_mono_loop0» ∧ m = guest_const% CLAIM_BIG) ∨
         (f = fn_idx% «child_claim_list_mono_loop1» ∧ m = guest_const% CLAIM_GROUP)) := by
     have hm := cmK_spec hk
@@ -245,8 +245,8 @@ theorem cm_inst {r : Ref} (hr : r.Ok) (hO : MonoOk) {I : Inst}
     · exact ⟨_, rfl, Or.inr ⟨h1, rfl⟩⟩
   obtain ⟨aP, L, hh2, ha5, hm5, hL, hrd⟩ : ∃ aP L, I.hdr.2 = ofK (addressOfIndex aP) ∧ aP + 5 < maxCells ∧
       refMem r.img (aP + 5) = gen ^ L ∧ L < 2 ^ 33 ∧ ∀ jj < m, ∃ o < L, σ (.n 12) *
-        ((List.range (jj + 1)).map fun i ↦ σ (.n (13 + 10 * i)) ^ 4).prod * gen ^ (4 * jj) =
-          refMem r.img (aP + 2) * gen ^ (4 * o) := by
+        ((List.range (jj + 1)).map fun i ↦ σ (.n (13 + 13 * i)) ^ 6).prod * gen ^ (6 * jj) =
+          refMem r.img (aP + 2) * gen ^ (6 * o) := by
     rcases hcases with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩
     · exact cmRead hr hO hI ht (Or.inl rfl) mono136_idx mono136_ok word_g136 (by norm_num) (by norm_num)
     · exact cmRead hr hO hI ht (Or.inr rfl) mono17_idx mono17_ok word_g17 (by norm_num) (by norm_num)
@@ -279,16 +279,16 @@ theorem cm_inst {r : Ref} (hr : r.Ok) (hO : MonoOk) {I : Inst}
   | .sub c q, hx =>
     simp only [CoreMode.cmSub, hk, Option.any_some, Bool.and_eq_true, Nat.blt_eq, decide_eq_true_eq] at hx
     obtain ⟨⟨hjj, rfl⟩, hcb⟩ := hx
-    obtain ⟨o, hoL, ho⟩ := hrd (c.off / 4) hjj
+    obtain ⟨o, hoL, ho⟩ := hrd (c.off / 6) hjj
     refine ⟨0, L, o, hc0, hlim, Nat.zero_le _, hoL, ?_⟩
-    have hgl : ((List.range (c.off / 4 + 1)).map fun i ↦ vw (setG σ [refMem r.img (aP + 2), refMem r.img (aP + 5),
-        ofK (Parameters.g ^ aP)]) (13 + 10 * i) ^ 4) =
-        (List.range (c.off / 4 + 1)).map fun i ↦ σ (V.n (13 + 10 * i)) ^ 4 := by
+    have hgl : ((List.range (c.off / 6 + 1)).map fun i ↦ vw (setG σ [refMem r.img (aP + 2), refMem r.img (aP + 5),
+        ofK (Parameters.g ^ aP)]) (13 + 13 * i) ^ 6) =
+        (List.range (c.off / 6 + 1)).map fun i ↦ σ (V.n (13 + 13 * i)) ^ 6 := by
       refine List.map_congr_left fun i hi ↦ ?_
       rw [hσ' _ (by have := List.mem_range.mp hi; unfold CoreMode.GB; omega)]
     have h12 := hσ' 12 (by unfold CoreMode.GB; omega)
-    have hprodW : ∀ (w : ℕ → E) (n : ℕ), prodW w ((List.range n).map fun i ↦ (13 + 10 * i, 4)) =
-        ((List.range n).map fun i ↦ w (13 + 10 * i) ^ 4).prod := by
+    have hprodW : ∀ (w : ℕ → E) (n : ℕ), prodW w ((List.range n).map fun i ↦ (13 + 13 * i, 6)) =
+        ((List.range n).map fun i ↦ w (13 + 13 * i) ^ 6).prod := by
       intro w n
       induction n with
       | zero => simp [prodW]
@@ -303,14 +303,14 @@ theorem cm_inst {r : Ref} (hr : r.Ok) (hO : MonoOk) {I : Inst}
     unfold CoreMode.CCell.addrW CoreMode.CCell.valW
     rw [hcb, prodW, hprodW, pow_one, hgl, h12, prodW, prodW, pow_one, mul_one, hg0]
     dsimp only
-    have hx : gen ^ c.off = gen ^ (4 * (c.off / 4)) * gen ^ (c.off % 4) := by
+    have hx : gen ^ c.off = gen ^ (6 * (c.off / 6)) * gen ^ (c.off % 6) := by
       rw [← pow_add, Nat.div_add_mod]
     rw [← gen_pow_eq_ofK, ← gen_pow_eq_ofK, ← gen_pow_eq_ofK]
     refine congrArg (fun x : E ↦ x.limb 0) ?_
-    calc σ (V.n 12) * ((List.range (c.off / 4 + 1)).map fun i ↦ σ (V.n (13 + 10 * i)) ^ 4).prod * gen ^ c.off
-        = σ (V.n 12) * ((List.range (c.off / 4 + 1)).map fun i ↦ σ (V.n (13 + 10 * i)) ^ 4).prod *
-            gen ^ (4 * (c.off / 4)) * gen ^ (c.off % 4) := by rw [hx]; ring
-      _ = refMem r.img (aP + 2) * gen ^ (4 * o) * gen ^ (c.off % 4) := by rw [ho]
+    calc σ (V.n 12) * ((List.range (c.off / 6 + 1)).map fun i ↦ σ (V.n (13 + 13 * i)) ^ 6).prod * gen ^ c.off
+        = σ (V.n 12) * ((List.range (c.off / 6 + 1)).map fun i ↦ σ (V.n (13 + 13 * i)) ^ 6).prod *
+            gen ^ (6 * (c.off / 6)) * gen ^ (c.off % 6) := by rw [hx]; ring
+      _ = refMem r.img (aP + 2) * gen ^ (6 * o) * gen ^ (c.off % 6) := by rw [ho]
       _ = _ := by ring
   | .lt a b, hx =>
     simp only [CoreMode.cmSub, hk, Option.isSome_some, Bool.true_and, Bool.and_eq_true, decide_eq_true_eq] at hx
@@ -330,7 +330,7 @@ theorem cmGlF {r : Ref} {Cf : CFun} {fp a : ℕ} {σ : Val} {p : ℕ × ℕ × �
       ofK (Parameters.g ^ a)]) ++ ownG Cf.H.sig (setG σ [refMem r.img (a + 2), refMem r.img (a + 5),
       ofK (Parameters.g ^ a)])) := by
   obtain ⟨m, rfl⟩ : ∃ m, p = (m, val% «child_claim_list_mono_loop0» «child_claim_list_mono_loop1» "s4#1",
-      val% «child_claim_list_mono_loop0» «child_claim_list_mono_loop1» "gap@1", 10, [2, 5]) := by
+      val% «child_claim_list_mono_loop0» «child_claim_list_mono_loop1» "gap@1", 13, [2, 5]) := by
     have hm := cmK_spec hk
     simp only [CoreMode.Own.child_claim_list_mono.cmLoops, List.mem_cons, List.not_mem_nil, or_false,
       Prod.mk.injEq] at hm

@@ -52,9 +52,9 @@ def jumpTerms (cp : List E) : List (List Nat × E) :=
     ([c "v_cond", c "b"], cp.getD 1 0), ([c "v_cond"], cp.getD 1 0)]
 
 /-- `KECCAK`'s constraints batched by `cp`, its powers after `JUMP`'s two, as monomials:
-`Σ_k cp_{2+k}·(f_k·f_k + f_k)` over its thirteen flags (`keccakConstraints`). -/
+`Σ_k cp_{2+k}·(f_k·f_k + f_k)` over its fourteen flags (`keccakConstraints`). -/
 def keccakTerms (cp : List E) : List (List Nat × E) :=
-  (List.range 13).flatMap fun k ↦
+  (List.range 14).flatMap fun k ↦
     [([keccakFlag + k, keccakFlag + k], cp.getD (2 + k) 0), ([keccakFlag + k], cp.getD (2 + k) 0)]
 
 /-- The forms batched by the form powers, as monomials: `Σ_side fp_side · form_side`. -/

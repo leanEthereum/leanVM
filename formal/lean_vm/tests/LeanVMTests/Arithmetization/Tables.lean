@@ -1229,10 +1229,20 @@ def kMemOf (L : Vector K 25) : Array (Vector K 2) :=
 
 def kMem : Array (Vector K 2) := kMemOf kLout
 
-/-- The output's nine pieces: bits `16p … 16p + 15` of `kLout`'s lanes `0, 1, 2`. -/
-def kPieces : Vector K 9 :=
+/-- The output's 54 pieces: sixteen bits each of its six values (`keccakPieceBit`), of `kLout`'s
+lanes. -/
+def kPieces : Vector K 54 :=
   #v[K.ofBits 0x6d45, K.ofBits 0x17b6, K.ofBits 0xafed, K.ofBits 0x8dbf, K.ofBits 0xb935,
-    K.ofBits 0x3bf8, K.ofBits 0x63be, K.ofBits 0x30fd, K.ofBits 0x2a5a]
+    K.ofBits 0x3bf8, K.ofBits 0x63be, K.ofBits 0x30fd, K.ofBits 0x2a5a, K.ofBits 0x2e62,
+    K.ofBits 0xe075, K.ofBits 0x8643, K.ofBits 0xa6a0, K.ofBits 0x3867, K.ofBits 0xb49e,
+    K.ofBits 0x9d5e, K.ofBits 0x96fa, K.ofBits 0x81d5, K.ofBits 0x6499, K.ofBits 0x6f1b,
+    K.ofBits 0xa81b, K.ofBits 0xf51d, K.ofBits 0xdbf9, K.ofBits 0x5b43, K.ofBits 0xa8af,
+    K.ofBits 0xdaf2, K.ofBits 0x2641, K.ofBits 0x25e2, K.ofBits 0x60e2, K.ofBits 0x59ac,
+    K.ofBits 0x47fd, K.ofBits 0xabed, K.ofBits 0xd9e6, K.ofBits 0x7d1, K.ofBits 0x366,
+    K.ofBits 0xa0f3, K.ofBits 0x7929, K.ofBits 0xc683, K.ofBits 0xa1da, K.ofBits 0x7f24,
+    K.ofBits 0xfcd2, K.ofBits 0xcce5, K.ofBits 0x33ea, K.ofBits 0xd22b, K.ofBits 0xb881,
+    K.ofBits 0xdbf9, K.ofBits 0x40bf, K.ofBits 0x80aa, K.ofBits 0x44c4, K.ofBits 0xddb0,
+    K.ofBits 0x3739, K.ofBits 0xee99, K.ofBits 0x7a29, K.ofBits 0x47d1]
 
 /-- The honest `KECCAK` row at `pc = g^5`, `fp = 1`: `m = [2, 3, 2, 3]`, `tail = 4`, `b8 = 8`,
 `cap = 9`, `out = 13`, even in, odd out, all thirteen output cells written, the free limb
@@ -1240,7 +1250,7 @@ def kPieces : Vector K 9 :=
 def keccakRow : KeccakRow K :=
   ⟨addressOfIndex 5, 1, #v[addressOfIndex 2, addressOfIndex 3, addressOfIndex 2, addressOfIndex 3],
       addressOfIndex 4, addressOfIndex 8, addressOfIndex 9, addressOfIndex 13, 0, 1, 1, 1, 0,
-    Vector.replicate 8 0, K.ofBits 0x5555, kLin, kLout, kPieces, Vector.replicate 26 1, 1⟩
+    Vector.replicate 8 0, 0, K.ofBits 0x5555, kLin, kLout, kPieces, Vector.replicate 26 1, 1⟩
 
 /-- The honest row's mode: even in, odd out, all thirteen cells. -/
 def kMode : KeccakMode := .cells false true .all

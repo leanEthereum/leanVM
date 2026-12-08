@@ -11,6 +11,7 @@ module
 public import LeanVM.Guest.B1.Common.Basic
 public import LeanVM.Guest.Value.KeccakLayout
 public import LeanVM.Guest.CoreData
+public import LeanVM.Guest.B1.Sig.InterfaceP
 import LeanVM.Guest.B1.Common.Find
 import LeanVM.Guest.GuestConst
 -- Private: `guest_const%` inserts literals, so importers need not see the guest's source.
@@ -31,7 +32,7 @@ family's modules.
 | --- | --- |
 | `statement_digest` | Keccak-256 of the eight header cells and the 24 deferred cells, two limbs each (`statementDigest`) |
 | `list_split` | `n = 136 · bigs + 17 · groups + rest`, `bigs < 2^20`, `groups < 8`, `rest < 17` |
-| `claim_list_digest` | Keccak-256 of the `4n` cells of the list (`claimListDigest`) |
+| `claim_list_digest` | Keccak-256 of the `6n` cells of the list, `CLAIM_CELLS = 6` a claim, each claim's tail cells canonical (`ClaimListOut`, `ClaimTailsOut`) |
 | `child_claim_list_digest` | the same over cells read at hinted slots of this node's table, each slot marked in the coverage table (by hinted indices, `child_claim_list_any`, or by hinted gaps, `child_claim_list_mono`) |
 
 **Cells and bytes.** A cell holds sixteen bytes, its two limbs (`Value.Keccak.cellsBytes`, the
@@ -127,16 +128,23 @@ def list_split_sound_Spec : Prop :=
 
 /-! ## `claim_list_digest` -/
 
-/-- `rets` is the two cells of the Keccak-256 digest of the `4n` cells of `n` claims at `entries`
-(an empty list: the empty string's). -/
+/-- `rets` is the two cells of the Keccak-256 digest of the `6n` cells of `n` claims at `entries`,
+`CLAIM_CELLS = 6` a claim (an empty list: the empty string's). -/
 def ClaimListOut (rd : Reader) (entries : E) (n : ℕ) (rets : List E) : Prop :=
-  ∃ cells : List E, cells.length = 4 * n ∧ ReadsAt rd entries cells ∧
+  ∃ cells : List E, cells.length = 6 * n ∧ ReadsAt rd entries cells ∧
     rets = digestCells (keccak256 (cellsBytes cells))
 
-/-- **`claim_list_digest(entries, n_g)`**: `n_g = g^n` for a count `n < 136 · 2^32`, and the
-function returns the digest of the `n` claims at `entries` (`ClaimListOut`). -/
+/-- Each of the `n` claims at `entries` holds canonical tail cells (`Sig.ClaimTailsAt`), when `bb`
+holds the byte table (`Sig.ByteBits`): what `claim_tails` pins where a claim is hinted. -/
+def ClaimTailsOut (rd : Reader) (entries bb : E) (n : ℕ) : Prop :=
+  Sig.ByteBits rd bb → ∀ j < n, Sig.ClaimTailsAt rd (entries * gen ^ (6 * j))
+
+/-- **`claim_list_digest(entries, n_g, byte_bits)`**: `n_g = g^n` for a count `n < 136 · 2^32`,
+and the function returns the digest of the `n` claims at `entries` (`ClaimListOut`), each claim's
+tail cells canonical (`ClaimTailsOut`). -/
 def MeaningClaimListDigest (rd : Reader) : List E → List E → Prop
-  | [entries, ng], rets => ∃ n < claimBig * 2 ^ 32, ng = gen ^ n ∧ ClaimListOut rd entries n rets
+  | [entries, ng, bb], rets => ∃ n < claimBig * 2 ^ 32, ng = gen ^ n ∧ ClaimListOut rd entries n rets ∧
+      ClaimTailsOut rd entries bb n
   | _, _ => False
 
 /-- `claim_list_digest`'s core IR gives its meaning, on a memory image. -/
@@ -150,17 +158,17 @@ def claim_list_digest_sound_Spec : Prop :=
 def SlotBelow (b : E) (e : ℕ) : Prop := ∃ L < 2 ^ 33, b = gen ^ L ∧ e < L
 
 /-- **A child's claim list rebuilt from this node's table**: claim `j < n` sits at slot `o j` of
-the table at `entries` (its four cells at `entries · g^(4 o j)`), the slot below the log of
+the table at `entries` (its six cells at `entries · g^(6 o j)`), the slot below the log of
 `limit` and marked in the region's coverage slot `region · g^(o j)`. The walk by hinted indices
 (`child_claim_list_any`) marks claim `j` with `base · g^j`; the walk by hinted gaps
 (`child_claim_list_mono`, `mono`) marks every claim with `base`, its slots strictly increasing.
-`rets` is the two cells of the Keccak-256 digest of the `4n` cells. -/
+`rets` is the two cells of the Keccak-256 digest of the `6n` cells. -/
 def ChildListOut (rd : Reader) (entries region base limit : E) (n : ℕ) (rets : List E) : Prop :=
-  ∃ (mono : Bool) (o : ℕ → ℕ) (cells : List E), cells.length = 4 * n ∧
+  ∃ (mono : Bool) (o : ℕ → ℕ) (cells : List E), cells.length = 6 * n ∧
     (mono = true → ∀ i j, i < j → j < n → o i < o j) ∧
     (∀ j < n, SlotBelow limit (o j) ∧
       LoadHolds rd region (o j) (base * gen ^ (if mono then 0 else j)) ∧
-      ∀ c < 4, LoadHolds rd entries (4 * o j + c) (cells.getD (4 * j + c) 0)) ∧
+      ∀ c < 6, LoadHolds rd entries (6 * o j + c) (cells.getD (6 * j + c) 0)) ∧
     rets = digestCells (keccak256 (cellsBytes cells))
 
 /-- **`child_claim_list_digest(entries, region, base, limit_g, n_g)`**: at `n_g = g^n`,

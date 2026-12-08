@@ -378,7 +378,7 @@ theorem alloc_index {e : Ev} {d : V} {m : ℕ} (hd : e.allocDst? = some d) (hm :
   | e' :: es, h => by
       have hiff : ∀ e'' : Ev, (e''.allocDst?).isSome = (e''.alloc? σ).isSome := by
         intro e''
-        rcases e'' with ⟨_ | _ | _ | _ | _ | _ | _ | _ | _ | _ | _ | ⟨_ | _ | _ | _ | _ | _ | _ | _ | _ | _ | _⟩ | _⟩ | _ | _ | _ <;> rfl
+        rcases e'' with ⟨_ | _ | _ | _ | _ | _ | _ | _ | _ | _ | _ | _ | ⟨_ | _ | _ | _ | _ | _ | _ | _ | _ | _ | _⟩ | _⟩ | _ | _ | _ <;> rfl
       rcases List.mem_cons.mp h with rfl | h
       · exact ⟨0, by simp [allocDsts, hd], by simp [allocs, hm]⟩
       · obtain ⟨j, h1, h2⟩ := alloc_index hd hm h

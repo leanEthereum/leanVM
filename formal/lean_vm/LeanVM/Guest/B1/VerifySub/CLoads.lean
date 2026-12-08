@@ -49,7 +49,7 @@ def vsGPtrs (o : ℕ) : List V := .n (o + gcW 15 + 5) :: (List.range (gcW 15)).m
 theorem vsSPg_loads : (vsSPg1.all fun a ↦ match a with
       | .load _ p off => decide (off = winTabAt) && decide (p ∈ vsGPtrs 301) | _ => true) = true ∧
     (vsSPg2.all fun a ↦ match a with
-      | .load _ p off => decide (off = winTabAt) && decide (p ∈ vsGPtrs 653) | _ => true) = true ∧
+      | .load _ p off => decide (off = winTabAt) && decide (p ∈ vsGPtrs 652) | _ => true) = true ∧
     gcW 13 = gcW 15 := by
   decide +kernel
 
@@ -158,12 +158,12 @@ theorem vs_loads {bytecode : List K} (hbl : bytecode.length = 2 ^ 23) {iv : Dige
   have h595 : σ (.n (val% «verify_sub» "cursor@4")) = ptr (S.cK bs + S.xsK.length) := by
     rw [pr (j := 10) (k := 5) (a := 630) (by norm_num) (by decide) rfl (by decide), O.o10, vs_ptr_add]
     simp only [capOf, List.cons_append, List.nil_append, List.getD_cons_succ, List.getD_cons_zero]
-  have h582 : σ (.n (val% «verify_sub» "col_eval_words")) = ptr (S.cT bs + (13 + (3 * S.nT + 1))) := by
+  have h582 : σ (.n (val% «verify_sub» "col_eval_words")) = ptr (S.cT bs + (13 + (2 + 3 * S.nT))) := by
     rw [pr (j := 9) (k := 9) (a := 617) (by norm_num) (by decide) rfl (by decide), O.o9, vs_ptr_add]
     simp only [Tables.VtHonest.retsH, Fs.squeeze, capOf, List.cons_append, List.nil_append,
       List.getD_cons_succ, List.getD_cons_zero]
     rw [show ofK (addressOfIndex (S.vtB bs sqE (S.leavesB (outs.take 9))).cur) = ptr (S.cT bs)
-      from rfl, mul_assoc, mul_assoc, ← pow_succ', ← pow_add]
+      from rfl, mul_assoc, mul_assoc, ← pow_add, ← pow_add]
     rfl
   have hcl : (BytecodeClaim.toWords c.freshClaim).length = 24 := by
     rw [S.fresh_eq hbl]
@@ -255,13 +255,13 @@ theorem vs_loads {bytecode : List K} (hbl : bytecode.length = 2 ^ 23) {iv : Dige
       · simp only [vsSPlam, List.mem_cons, List.mem_map, List.mem_range, Atom.load.injEq] at ha
         rcases ha with ⟨-, rfl, rfl⟩ | ⟨i, hi, ⟨-, rfl, rfl⟩⟩
         · exact own (i := 7) (by norm_num) rfl 0 (by show 0 < [S.oodV].length; simp)
-        · have hk : vsKept i < 159 := by simp only [vsKept]; split <;> omega
+        · have hk : vsKept i < 177 := by simp only [vsKept]; split <;> omega
           unfold vsClaimAt
           split_ifs with h
           · refine vs_regAt h582 ?_
             rw [hcT, Nat.add_assoc, Nat.add_assoc]
             exact hstr _ (by omega)
-          · have hpool : S.H.poolW.length = 159 := by
+          · have hpool : S.H.poolW.length = 177 := by
               simp only [Tables.VtHonest.poolW, Tables.VtHonest.pcW, List.length_append,
                 List.length_replicate, List.length_map, (S.H_run hbl).1.hx4]
               rfl

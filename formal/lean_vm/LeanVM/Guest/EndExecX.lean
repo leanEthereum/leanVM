@@ -244,7 +244,7 @@ theorem keep_X {Y : Ref → St → Prop} {A : FnId → FnAl} (hP : ProgAl guestP
     rw [hop] at hset
     cases hset
     obtain ⟨hpc', hfp', -⟩ := runOp_next (⟨hm.fine.agree.wf, hm.fine.dl⟩ : s1.Good) hm.fine.fp hpc1 e
-      (fun _ _ _ ↦ nofun) (fun _ _ _ _ _ ↦ nofun)
+      (fun _ _ _ ↦ nofun) (fun _ _ _ ↦ nofun)
     rw [hm.pc] at hpc'
     rw [hm.fp] at hfp'
     by_cases hlast : s.steps + 1 < proLen

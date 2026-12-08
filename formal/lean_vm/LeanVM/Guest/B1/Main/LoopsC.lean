@@ -9,7 +9,6 @@ module
 
 public import LeanVM.Guest.B1.Main.Loops
 public import LeanVM.Guest.B1.Main.Frames
-import LeanVM.Guest.B1.Sig.XmssSegData
 public import LeanVM.Guest.Data.NameStrings
 import LeanVM.Guest.B1.Digest.Loops
 import LeanVM.Guest.ValRef
@@ -21,6 +20,10 @@ public import LeanVM.Guest.B1.Main.Interface
 public import LeanVM.Guest.B1.Da.Interface
 public import LeanVM.Guest.Batch.Def
 import LeanVM.Guest.B1.Digest.Range
+public import LeanVM.Guest.B1.Digest.Tails
+import LeanVM.Guest.CoreRef
+import LeanVM.Guest.Data.ValNames.main_loop0
+import LeanVM.Guest.Data.ValNames.main_loop1
 import LeanVM.Guest.Value.Bits
 
 /-!
@@ -169,25 +172,82 @@ theorem body_ofV {Vm : FrameMap} (hVm : UnfoldsV rd C Vm) {f : FnId} {fn : Fn}
   cases hf'
   exact ⟨hp, hb⟩
 
+/-! ## The duplicate slots -/
+
+/-- **`main_loop0` and `main_loop1`'s body** (`f` naming it), by evaluation: a loop helper of five
+parameters, its slot `dup = table · (n_g · x)^6`, and that slot's tail cells rebuilt from the byte
+table at parameter `4` (`claim_tails`, `Digest.tailsOk`). -/
+def dupOk (fn : Fn) (f : FnId) : Bool :=
+  loopShapeF fn f && decide (fn.params.length = 5) &&
+    (monoOf (atomsIn (loopPre fn)) 40 (.n (val% «main_loop0» «main_loop1» "dup"))).isPerm
+      (.n 2 :: List.replicate 6 (.n 3) ++ List.replicate 6 (.n 0)) &&
+    tailsOk (atomsIn (loopPre fn)) (.n 4) (.n (val% «main_loop0» «main_loop1» "dup"))
+      (val% «main_loop0» «main_loop1» "marks[0]@1") 1
+
+theorem dup0_ok : dupOk (coreProgram.getD idx% «main_loop0» default) fn_idx% «main_loop0» = true := by
+  decide +kernel
+
+theorem dup1_ok : dupOk (coreProgram.getD idx% «main_loop1» default) fn_idx% «main_loop1» = true := by
+  decide +kernel
+
+/-- **A duplicate slot's tail cells**: at the counter `x` of the loop on `[N, table, n_g, bb]`, with
+the byte table at `bb`, the slot `table · (n_g · x)^6` holds canonical tail cells. -/
+def DupStepC (rd : Reader) (tbl ng bb x : E) : Prop :=
+  Sig.ByteBits rd bb → Sig.ClaimTailsAt rd (tbl * (ng * x) ^ 6)
+
+/-- The duplicate slots' loop's iteration at `x`: its slot's tails and, while `x·g ≠ N`, the run
+at `x·g`. -/
+theorem dup_stepC (hC : Unfolds rd C) (hm : MemOk rd) {f : FnId} {j : ℕ}
+    (hf : coreProgram.find? f = some (coreProgram.getD j default))
+    (hok : dupOk (coreProgram.getD j default) f = true) {x : E} {ps : List E}
+    (h : C f (x :: ps) []) :
+    (∀ N tbl ng bb, ps = [N, tbl, ng, bb] → DupStepC rd tbl ng bb x) ∧
+      (x * gen + ps.headD 0 ≠ 0 → C f (x * gen :: ps) []) := by
+  simp only [dupOk, Bool.and_eq_true, decide_eq_true_eq] at hok
+  obtain ⟨⟨⟨hshape, hlen⟩, hmono⟩, htails⟩ := hok
+  obtain ⟨σ, hx, hps, hall, hnext⟩ := loop_stepC hC hf hshape h
+  refine ⟨fun N tbl ng bb hN hbb => ?_, hnext⟩
+  have hat := atoms_of_flat hall
+  have hpar : (coreProgram.getD j default).params = [.n 0, .n 1, .n 2, .n 3, .n 4] := by
+    have hs := hshape
+    simp only [loopShapeF, Bool.and_eq_true, decide_eq_true_eq] at hs
+    rw [hs.1.2, hlen]; rfl
+  rw [hpar, hN] at hps
+  simp only [List.tail_cons, List.map_cons, List.map_nil, List.cons.injEq, and_true] at hps
+  obtain ⟨-, htbl, hng, hbb'⟩ := hps
+  have hdup : σ (.n (val% «main_loop0» «main_loop1» "dup")) = tbl * (ng * x) ^ 6 := by
+    rw [mono_sound hat 40, (List.isPerm_iff.mp hmono).map σ |>.prod_eq]
+    simp only [List.map_cons, List.map_append, List.map_replicate, List.prod_cons, List.prod_append,
+      List.prod_replicate, htbl, hng, hx, mul_pow, mul_assoc]
+  have := tailsOk_sound hm hat (by rw [hbb']; exact hbb) htails 0 (by norm_num)
+  rwa [Nat.mul_zero, pow_zero, mul_one, hdup] at this
+
 /-! ## The callees' contracts -/
 
 theorem find_loop2 : coreProgram.find? fn_idx% «main_loop2» = some fn% «main_loop2» :=
   coreProgram_find?_at (j := idx% «main_loop2») rfl
 
-/-- **`main_loop2`'s run gives `Loop2Out`**, from the segment's statement: its body is the prelude,
-the segment, the epilogue; the prelude's atoms hold first, the segment hands the epilogue on. -/
+/-- `main_loop2`'s signer, the leanXMSS check's (`Sig.lxSignerV`). -/
+theorem xSigner_eq : Sig.lxSignerV = val% «main_loop2» "s3#3" := by decide
+
+/-- **`main_loop2`'s run gives `Loop2Out`**, from the check's statement
+(`Sig.verify_lean_xmss_sound_Spec`): its body is the prelude, the check, the epilogue; the
+prelude's atoms hold first, the check hands the epilogue on. -/
 theorem loop2Out_of_body {sigOf : Val → LeanXmss.SignatureFields}
-    (hx : Sig.verify_lean_xmss_sound_Spec sigOf)
+    (hx : ∀ (C : CallRel) (rd : Reader) (σ : Val) (rest : List Stmt) (next : Prop)
+      (kret : List E → Prop), Stmt.HoldsList C rd σ (Sig.xSeg ++ rest) next kret →
+        Stmt.HoldsList C rd σ rest next kret ∧
+          (Sig.ClaimTailsAt rd (σ (.n Sig.lxSignerV)) → Sig.XmssOut rd (σ (.n Sig.lxSignerV)) (sigOf σ)))
     {σ : Val} {args : List E} (hp : (fn% «main_loop2»).params.map σ = args)
     (hb : Stmt.HoldsList C rd σ (fn% «main_loop2»).body False (fun rs => rs = [])) :
     Loop2Out C rd args (sigOf σ) := by
-  have hpre : Stmt.noRetList Sig.l2Pre = true := by
-    unfold Sig.l2Pre; decide +kernel
-  rw [Sig.loop2_split, holdsList_append] at hb
-  rw [holdsList_noRet _ hpre] at hb
-  obtain ⟨h1, h2⟩ := hx C rd σ Sig.l2Post False _ hb.2
-  refine ⟨σ, hp, ?_, h2⟩
-  rw [holdsList_append, holdsList_noRet _ hpre]
+  have hpre : Stmt.noRetList l2Pre = true := by
+    unfold l2Pre; decide +kernel
+  have hb0 := hb
+  rw [loop2_split, holdsList_append, holdsList_noRet _ hpre] at hb
+  obtain ⟨h1, h2⟩ := hx C rd σ l2Post False _ hb.2
+  refine ⟨σ, hp, hb0, ?_, h2⟩
+  rw [l2Cut_eq, holdsList_append, holdsList_noRet _ hpre]
   exact ⟨hb.1, h1⟩
 
 /-- **The callees' contracts with witness functions**, on the calls of `C`. -/
@@ -199,9 +259,9 @@ structure CalleesWC (bytecode : List K) (C : CallRel) (rd : Reader) (bb0 : E)
   segment, and the signature `wX args` verifying the claim at its signer (`Loop2Out`). -/
   xmss : ∀ args, C fn_idx% «main_loop2» args [] → Loop2Out C rd args (wX args)
   /-- A leanSPHINCS check with the byte table `bb0` (`main`'s): the signature `wS p` verifies the
-  claim at `p`. -/
+  claim at `p`, its tail cells canonical. -/
   sphincs : ∀ p, C fn_idx% «verify_sig_lean_sphincs» [p, bb0] [] →
-    Sig.ByteBits rd bb0 → Sig.SphincsOut rd p (wS p)
+    Sig.ByteBits rd bb0 → Sig.ClaimTailsAt rd p → Sig.SphincsOut rd p (wS p)
   /-- The DA check with the count table `bb0` (`main`'s byte table): the matrix `wD [bb0] rets`
   opens the returned claim, the root's cells and the challenge (`Da.MeaningDaVerify`). -/
   da : ∀ rets, C fn_idx% «da_verify» [bb0] rets → Da.CountWords rd bb0 →
@@ -226,7 +286,8 @@ structure CalleesWC (bytecode : List K) (C : CallRel) (rd : Reader) (bb0 : E)
 /-- **A raw leanXMSS signature** at the counter `x` of `main_loop2` on `x :: ps`: a slot `s` below
 the region's bound holding the mark `x`, and the signature `sig` verifies the claim at slot `s`. -/
 def RawXStepC (rd : Reader) (lxs cover lxt : E) (x : E) (sig : LeanXmss.SignatureFields) : Prop :=
-  ∃ s, BelowLog lxs s ∧ LoadHolds rd cover s x ∧ Sig.XmssOut rd (lxt * gen ^ (4 * s)) sig
+  ∃ s, BelowLog lxs s ∧ LoadHolds rd cover s x ∧
+    (Sig.ClaimTailsAt rd (lxt * gen ^ (6 * s)) → Sig.XmssOut rd (lxt * gen ^ (6 * s)) sig)
 
 theorem l2Fn_params : l2Fn.params = (List.range 5).map V.n := by
   have hs := l3_ok
@@ -242,7 +303,8 @@ theorem rawX_of_out {rd : Reader} {C : CallRel} (hm : MemOk rd) {x : E} {ps : Li
   have hok := l3_ok
   simp only [l3Ok, Bool.and_eq_true, decide_eq_true_eq] at hok
   obtain ⟨⟨⟨⟨⟨hshape, -⟩, hrc⟩, hm11⟩, hl⟩, hm14⟩ := hok
-  obtain ⟨σ, hp, hb, hout⟩ := hout
+  obtain ⟨σ, hp, -, hb, hout⟩ := hout
+  rw [l2Cut_eq] at hb
   obtain ⟨hx, hps, hall, -⟩ := loop_of_body (fn := l2Fn) hshape hp hb
   intro N lxs cover lxt hN
   have hat := atoms_of_flat hall
@@ -256,8 +318,8 @@ theorem rawX_of_out {rd : Reader} {C : CallRel} (hm : MemOk rd) {x : E} {ps : Li
   · have := load_sound hl hat
     rw [isMul_sound hm11 hat, hs, hcover, hx] at this
     simpa using (loadHolds_mul_gen_pow rd _ s 0 _).mp this
-  · have h65 : σ (.n (val% «main_loop2» "s3#2")) = lxt * gen ^ (4 * s) := by
-      rw [monoIs_sound hm14 hat, hs, hlxt, ← pow_mul, mul_comm s 4]
+  · have h65 : σ (.n (val% «main_loop2» "s3#3")) = lxt * gen ^ (6 * s) := by
+      rw [monoIs_sound hm14 hat, hs, hlxt, ← pow_mul, mul_comm s 6]
     rw [← h65]
     exact hout
 
@@ -270,7 +332,8 @@ theorem l3_stepC {rd : Reader} {C : CallRel}
         :: ps) []) := by
   have hok := l3_ok
   simp only [l3Ok, Bool.and_eq_true, decide_eq_true_eq] at hok
-  obtain ⟨σ, hp, hb, -⟩ := (hX _ h).choose_spec
+  obtain ⟨σ, hp, -, hb, -⟩ := (hX _ h).choose_spec
+  rw [l2Cut_eq] at hb
   exact ⟨h, (loop_of_body (fn := l2Fn) hok.1.1.1.1.1 hp hb).2.2.2⟩
 
 /-- **A raw leanSPHINCS signature** at the counter `x`: a slot `s` below the region's bound
@@ -278,7 +341,7 @@ holding the mark `n_raw_x · x` (at `cover · lx_slots · g^s`), and the signatu
 claim at slot `s`. -/
 def RawSStepC (C : CallRel) (rd : Reader) (lss cover lxs nrx lst bb x : E) : Prop :=
   ∃ s, BelowLog lss s ∧ LoadHolds rd (cover * (lxs * gen ^ s)) 0 (nrx * x) ∧
-    C fn_idx% «verify_sig_lean_sphincs» [lst * gen ^ (4 * s), bb] []
+    C fn_idx% «verify_sig_lean_sphincs» [lst * gen ^ (6 * s), bb] []
 
 /-- `main_loop3`'s iteration on `[N, lss, sp_cover, nrx, lst, bb]`, its region
 `sp_cover = cover · lx_slots`. -/
@@ -309,7 +372,7 @@ theorem l4_stepC {rd : Reader} {C : CallRel} (hC : Unfolds rd C) (hm : MemOk rd)
     exact this
   · have := call_of_flat hall hcall
     rwa [List.map_cons, List.map_cons, List.map_nil, monoIs_sound hm17 hat, hs, hlst, hbb,
-      ← pow_mul, mul_comm s 4] at this
+      ← pow_mul, mul_comm s 6] at this
 
 /-- **Child `x`'s facts**: its base `written[x]`, its counts `g^ex`, `g^es`, its two rebuilt claim
 lists' digests (the leanXMSS list in the region `cover` below `lxs`, the leanSPHINCS list in the

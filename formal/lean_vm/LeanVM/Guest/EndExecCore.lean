@@ -714,6 +714,7 @@ theorem coreHonAll_X {Ks : List Mode.Cert} {Km : Mode.Cert} {E0 : Mode.Env} {A :
   -- the honest valuation
   rw [Bool.and_eq_true, Bool.and_eq_true, Bool.and_eq_true] at hb0
   obtain ⟨⟨⟨hb0, hres0⟩, hgl0⟩, hfa0⟩ := hb0
+  obtain ⟨hgl0, hdg⟩ := Bool.and_eq_true_iff.mp hgl0
   simp only [CoreMode.honB, CoreMode.honAt, CoreMode.stmtsAll_eq, Bool.and_eq_true, List.all_eq_true] at hb0
   obtain ⟨⟨⟨⟨⟨⟨⟨hlocs, hbody⟩, hptr⟩, hpar⟩, hcells⟩, hrc⟩, hj1⟩, hselB⟩ := hb0
   have hfpL : e.I.fp = s.fp := hfp
@@ -745,6 +746,14 @@ theorem coreHonAll_X {Ks : List Mode.Cert} {Km : Mode.Cert} {E0 : Mode.Env} {A :
   have hpN : Cf.fn.params = (List.range Cf.fn.params.length).map V.n := by
     rw [List.range_eq_range']; exact CoreMode.paramsN_eq _ 0 hpar
   suffices hB : CoreMode.HonB r.img Cf s.fp e.σ by
+    -- its words at cells (`HCert.ders`), set after the rest
+    suffices hF0 : ∃ σ' : Val, CoreMode.HonB r.img Cf s.fp σ' ∧ (CoreMode.ExpW r.img Cf.xc s.fp → CoreMode.ResF Cf.H σ') ∧
+        CoreMode.GlF r.img Cf.gl s.fp (Cf.fn.params.map σ' ++ CoreMode.ownG Cf.H.sig σ') ∧
+        CoreMode.GwR r.img Cf.H.sig σ' ∧ CoreMode.SemF Cf r.img.read σ' by
+      obtain ⟨σ', hB', hres', hgl', hgw', hsem'⟩ := hF0
+      exact CoreMode.honF_setD hdg hpN hB' hres' hgl' hgw' hsem' fun hn _ ↦ by
+        obtain ⟨h1, h2, h3, h4⟩ := hCfO.semNone (Option.isNone_iff_eq_none.mp hn)
+        exact CoreMode.semF_none h1 h2 h3 h4
     -- its semantic contracts' obligations, at a valuation agreeing with the instance's below `GB`
     have hsemOf : ∀ σ' : Val, (∀ v : V, v.idx < CoreMode.GB → σ' v = e.σ v) →
         (∀ vs, CoreMode.vgK Cf.fn = some vs → Cf.H.sig.ghosts = vs.length ∧
@@ -764,7 +773,7 @@ theorem coreHonAll_X {Ks : List Mode.Cert} {Km : Mode.Cert} {E0 : Mode.Env} {A :
     | some vs =>
       -- its ghost words values of its own body
       have hgl1 := hgl0
-      simp only [CoreMode.glOk, hvk, Option.isSome_some, Bool.cond_true, CoreMode.vgGl, Option.any_some,
+      simp only [hvk, Option.isSome_some, Bool.cond_true, CoreMode.vgGl, Option.any_some,
         Bool.and_eq_true, Nat.beq_eq, List.isEmpty_iff, List.all_eq_true, Nat.blt_eq,
         Option.isNone_iff_eq_none] at hgl1
       obtain ⟨⟨⟨⟨⟨⟨⟨hgh, hlt⟩, hgle⟩, hng⟩, hml⟩, hst⟩, hcm⟩, hgw0⟩ := hgl1

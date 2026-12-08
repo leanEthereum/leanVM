@@ -23,7 +23,7 @@ import LeanVM.Protocol.EndToEnd.Front.LayoutArith
 /-!
 # The Keccak phase on doom
 
-Step 6 of `verify_execution` (`keccakPhase`, `crates/verifier/src/lib.rs`): the table's 34 claims
+Step 6 of `verify_execution` (`keccakPhase`, `crates/verifier/src/lib.rs`): the table's 79 claims
 on the `KECCAK` output words, all at one point `inst`, leave the batch and are the Keccak
 reduction's claim on the permutation's output; the reduction (`verifyKeccak`) leaves a point and 64
 bit-slice claims of `q_keccak` for ring switching.
@@ -207,7 +207,7 @@ theorem state_eq_inState (q : Column (verifierLayout prog s).stackLog) (x : Fin 
 
 /-- Cell `x` of a derived output word of a candidate's reading is that word of Keccak-f[1600] of
 the input state `q_keccak` holds at step `x`. -/
-theorem outCol_getD (q : Column (verifierLayout prog s).stackLog) (v : Fin 34) {x : ℕ}
+theorem outCol_getD (q : Column (verifierLayout prog s).stackLog) (v : Fin 79) {x : ℕ}
     (hx : x < 2 ^ s.τ 5) :
     ((leanIsaInstance prog s).column (toI prog s q) (outCol v)).values.getD x 0 =
       KeccakGkr.outWord (keccakF1600
@@ -218,8 +218,8 @@ theorem outCol_getD (q : Column (verifierLayout prog s).stackLog) (v : Fin 34) {
     (by rw [Vector.size_toArray]; exact hx), Option.getD_some]
   exact h
 
-/-- The global column of output word `v` is `115 + v`. -/
-theorem refCol_outCol (v : Fin 34) : refCol (outCol v) = 115 + v.val := by
+/-- The global column of output word `v` is `116 + v`. -/
+theorem refCol_outCol (v : Fin 79) : refCol (outCol v) = 116 + v.val := by
   rw [outCol, refCol_opIdx 5, show globalColumnBases.getD ((5 : Fin 6) : ℕ) 0 = 66 by decide]
   dsimp only
   omega
@@ -228,16 +228,16 @@ theorem refCol_outCol (v : Fin 34) : refCol (outCol v) = 115 + v.val := by
 `v` at `inst` (on `τ_KECCAK` coordinates) holds of a candidate, read on the derived column, exactly
 when the extension over the steps of word `v` of Keccak-f[1600] of the committed input is the
 claimed value. -/
-theorem wordHolds_iff (q : Column (verifierLayout prog s).stackLog) (v : Fin 34) (inst : List E)
+theorem wordHolds_iff (q : Column (verifierLayout prog s).stackLog) (v : Fin 79) (inst : List E)
     (hi : inst.length = s.τ 5) (val : E) :
-    WireHolds prog s ⟨115 + v.val, inst, val⟩ q ↔
+    WireHolds prog s ⟨116 + v.val, inst, val⟩ q ↔
       KeccakGkr.stepMle (s.τ 5) inst (fun x ↦ KeccakGkr.outWord (keccakF1600
         (KeccakGkr.inState (s.τ 5) (qkOf (verifierLayout prog s) q) x)) v) = val := by
   let z : Vector E (s.τ 5) := ⟨inst.toArray, by simpa using hi⟩
   have hz : z.toList = inst := by simp [z]
   have h := wireHolds_iff prog s (outCol v) z val q
   rw [refCol_outCol] at h
-  refine (show WireHolds prog s ⟨115 + v.val, inst, val⟩ q ↔ _ from h).trans ?_
+  refine (show WireHolds prog s ⟨116 + v.val, inst, val⟩ q ↔ _ from h).trans ?_
   have hs : ∀ x ∈ range (2 ^ s.τ 5), KeccakGkr.eqAt inst x *
       ofK (((leanIsaInstance prog s).column (toI prog s q) (outCol v)).values.getD x 0) =
       KeccakGkr.eqAt inst x * ofK (KeccakGkr.outWord (keccakF1600
@@ -282,10 +282,10 @@ section TablePub
 
 variable (prog : LeanIsaProgram) (s : Sizes)
 
-/-- The program's claims hold claims on all 34 output words at the low `τ_KECCAK` coordinates of
+/-- The program's claims hold claims on all 79 output words at the low `τ_KECCAK` coordinates of
 the point `pt`. -/
 def OutWordsAt (claims : List Verifier.ColumnClaim) (pt : List E) : Prop :=
-  ∀ v : Fin 34, ∃ val, (⟨115 + v.val, pt.take (s.τ 5), val⟩ : Verifier.ColumnClaim) ∈ claims
+  ∀ v : Fin 79, ∃ val, (⟨116 + v.val, pt.take (s.τ 5), val⟩ : Verifier.ColumnClaim) ∈ claims
 
 /-- The `KECCAK` table is a sumcheck table. -/
 theorem keccak_sumcheckTable : (leanIsaInstance prog s).SumcheckTable (opIdx 5) :=
@@ -295,9 +295,9 @@ theorem keccak_sumcheckTable : (leanIsaInstance prog s).SumcheckTable (opIdx 5) 
 coordinates. -/
 theorem outWord_mem_tableOut (st : SumcheckRound.Stmt (Data (leanIsaInstance prog s)) E
       (leanIsaInstance prog s).τmax)
-    (v : Vector E (leanIsaInstance prog s).tableColumns) (l : Fin 34) :
+    (v : Vector E (leanIsaInstance prog s).tableColumns) (l : Fin 79) :
     ∃ c ∈ (tableOut (leanIsaInstance prog s) st v).2.columns.toList,
-      refCol c.col = 115 + l.val ∧ c.point.toList = st.2.1.reverse.toList.take (s.τ 5) := by
+      refCol c.col = 116 + l.val ∧ c.point.toList = st.2.1.reverse.toList.take (s.τ 5) := by
   let j : (leanIsaInstance prog s).SumcheckTables := ⟨opIdx 5, keccak_sumcheckTable prog s⟩
   let i : Fin ((leanIsaInstance prog s).width j.1) := (outCol l).2
   let k := TableSumcheck.columnPos (leanIsaInstance prog s) ⟨j, i⟩
@@ -386,23 +386,23 @@ theorem inst_eq {claims : List Verifier.ColumnClaim} {pt : List E} (hok : LanesO
     (hout : OutWordsAt s claims pt) :
     ((lanesOf claims).headD default).point = pt.take (s.τ 5) := by
   obtain ⟨v, hv⟩ := hout 0
-  have hmem : (⟨115 + (0 : Fin 34).val, pt.take (s.τ 5), v⟩ : Verifier.ColumnClaim) ∈
+  have hmem : (⟨116 + (0 : Fin 79).val, pt.take (s.τ 5), v⟩ : Verifier.ColumnClaim) ∈
       lanesOf claims := by
     rw [List.mem_filter]
     refine ⟨hv, ?_⟩
     simp [keccakOutputColumns_eq]
   exact (hok.2 _ hmem).symm
 
-/-- The words are 34. -/
+/-- The words are 79. -/
 theorem length_lanesOf {claims : List Verifier.ColumnClaim} (hok : LanesOk claims) :
-    (lanesOf claims).length = 34 := by
+    (lanesOf claims).length = 79 := by
   have := congrArg List.length hok.1
   rw [List.length_map, keccakOutputColumns_eq] at this
   simpa using this
 
-/-- The column of word `i` is `115 + i`. -/
+/-- The column of word `i` is `116 + i`. -/
 theorem column_lanesOf {claims : List Verifier.ColumnClaim} (hok : LanesOk claims) (i : ℕ)
-    (hi : i < (lanesOf claims).length) : ((lanesOf claims)[i]).column = 115 + i := by
+    (hi : i < (lanesOf claims).length) : ((lanesOf claims)[i]).column = 116 + i := by
   have h := congrArg (·[i]?) hok.1
   simp only [List.getElem?_map, List.getElem?_eq_getElem hi, keccakOutputColumns_eq,
     Option.map_some] at h
@@ -429,12 +429,12 @@ theorem gkrPre_of_keccakPre {claims : List Verifier.ColumnClaim} {h : List Ev}
   by_cases hm : c.column ∈ keccakOutputColumns
   · have hcl : c ∈ lanesOf claims := List.mem_filter.mpr ⟨hc, by simpa using hm⟩
     obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem hcl
-    have hi34 : i < 34 := by rw [length_lanesOf hok] at hi; exact hi
+    have hi34 : i < 79 := by rw [length_lanesOf hok] at hi; exact hi
     have hcol := column_lanesOf hok i hi
     have hpt := hok.2 _ hcl
     have hval : ((lanesOf claims).map (·.value)).getD i 0 = ((lanesOf claims)[i]).value := by
       simp [hi]
-    have e : (lanesOf claims)[i] = ⟨115 + (⟨i, hi34⟩ : Fin 34).val,
+    have e : (lanesOf claims)[i] = ⟨116 + (⟨i, hi34⟩ : Fin 79).val,
         ((lanesOf claims).headD default).point, ((lanesOf claims)[i]).value⟩ := by
       rw [← hcol, ← hpt]
     rw [e, wordHolds_iff prog s q ⟨i, hi34⟩ _ hil]
@@ -445,7 +445,7 @@ theorem gkrPre_of_keccakPre {claims : List Verifier.ColumnClaim} {h : List Ev}
 open Classical in
 /-- **The Keccak phase's specification**: from the doom the table sumcheck and the public input
 leave (`KeccakPre`) to the doom ring switching starts from (`KeccakOut`), by the Keccak
-reduction's specification (`KeccakGkr.gkrSpec`): lead `L₀ · 6/|E|` (the output word's challenges,
+reduction's specification (`KeccakGkr.gkrSpec`): lead `L₀ · 7/|E|` (the output word's challenges,
 after a grind of zero bits), the evaluation points `L₀ · 46/|E|` after their grinds (`h46`), every
 other group at most `L₀ · 3/|E|` (`h3`). -/
 noncomputable def keccakPhaseSpec (hst : Stable C) {L₀ : ℕ} (hcard : ∀ h, (C h).ncard ≤ L₀)
@@ -454,7 +454,7 @@ noncomputable def keccakPhaseSpec (hst : Stable C) {L₀ : ℕ} (hcard : ∀ h, 
       εmax)
     (h3 : (L₀ : ℝ≥0∞) * KeccakGkr.errE 3 ≤ εmax) (claims : List Verifier.ColumnClaim) :
     Spec (keccakPhaseClaims claims) (KeccakPre prog s C claims)
-      (KeccakOut prog s C) εmax ((L₀ : ℝ≥0∞) * KeccakGkr.errE 6) T :=
+      (KeccakOut prog s C) εmax ((L₀ : ℝ≥0∞) * KeccakGkr.errE 7) T :=
   haveI := finite_column (verifierLayout prog s).stackLog
   have hP : s.τ 5 - 4 + 4 = s.τ 5 := by
     have := s.minSteps_le

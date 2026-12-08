@@ -214,7 +214,7 @@ theorem outWord_lane (S : KeccakState) (l : Fin 25) :
 
 /-- **The output words are the permutation of the input slots**: cell `x` of output word `w` is
 word `w` of Keccak-f[1600] of the state the region's slots `0 … 24` hold at step `x`. -/
-theorem column_outCol (w : Fin 34) (x : Fin (2 ^ s.τ 5)) :
+theorem column_outCol (w : Fin 79) (x : Fin (2 ^ s.τ 5)) :
     ((leanIsaInstance prog s).column q (outCol w)).values.get x =
       K.ofBits (Verifier.keccakOutputWord (keccakF1600 ((keccakRegion prog s).state
         ((leanIsaInstance prog s).keccakColumn (keccakRegion prog s) q) 0 x)) w) := by
@@ -229,7 +229,7 @@ theorem column_outCol (w : Fin 34) (x : Fin (2 ^ s.τ 5)) :
   show (outColumn prog s q (outCol w) ho).values.get x = _
   simp only [outColumn]
   refine (Vector.get_ofFn _ _).trans ?_
-  have hw : (outCol w).2.val - 49 = w.val := by simp [outCol]
+  have hw : (outCol w).2.val - 50 = w.val := by simp [outCol]
   rw [hw, keccakColumn_eq]
   rfl
 

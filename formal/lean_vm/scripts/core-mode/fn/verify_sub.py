@@ -52,6 +52,21 @@ def fam(k, r):
     return False
 
 
+def fact(EM, base):
+    """The solver's exponent facts also from its exponent family: `e(a) < e(b)` stated under the site's path when the
+    family proves it there."""
+    def f(self, st, a, b):
+        if self.k != 'verify_sub':
+            return None
+        g = tuple(dict.fromkeys(self.X.path))
+        r = ('lt', self.idx(st, a), self.idx(st, b))
+        wr = ('under', g, r) if g else r
+        if not fam(self.k, wr):
+            return None
+        return [self.use(('vsexp', a, b, g), wr)]
+    return f
+
+
 def exp_bound(k, x):
     """Its exponent bound of `x` (`vsExp`), plus one."""
     return VS_POWS[x][1] + 1 if k == 'verify_sub' and x in VS_POWS else None

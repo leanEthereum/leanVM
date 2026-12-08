@@ -25,8 +25,8 @@ theorem mDefAtoms_ok : mDefAtoms.all (fun a => (atomsIn mFlatE).any (atomEqb a))
 theorem mStores_eq : mStores = mStoresL := by decide +kernel
 
 theorem mByte_ok : (List.range 256).all (fun v =>
-    (atomsIn mFlatE).any (atomEqb (.const (.n ((val% «main» "s43.u0.s0#0") + v)) (word v 0)))) = true :=
-  all_any_of_allMatch' (kx := fun v ↦ (val% «main» "s43.u0.s0#0") + v) (ky := atomKey) (d := 12)
+    (atomsIn mFlatE).any (atomEqb (.const (.n ((val% «main» "s37.u0.s0#0") + v)) (word v 0)))) = true :=
+  all_any_of_allMatch' (kx := fun v ↦ (val% «main» "s37.u0.s0#0") + v) (ky := atomKey) (d := 12)
     (by decide +kernel)
 
 theorem mLeafC_ok : (List.range 23).all (fun k =>
@@ -72,7 +72,7 @@ theorem mStoreB_eqK : mStoreB = mStoreBK (atomIdx mStoresL) := by
 /-- Each block's stores. -/
 theorem mStoresIn :
     (atomsIn (mPre ++ mMid ++ mPost)).filter (fun a => decide (a ∈ mStoresL)) =
-      (List.range 256).map (fun v => .load (.n ((val% «main» "s43.u0.s0#0") + v)) (.n (val% «main» "byte_bits")) v) ++ [.load (.n (val% «main» "s53#0")) (.n (val% «main» "written")) 0] ∧
+      (List.range 256).map (fun v => .load (.n ((val% «main» "s37.u0.s0#0") + v)) (.n (val% «main» "byte_bits")) v) ++ [.load (.n (val% «main» "s53#0")) (.n (val% «main» "written")) 0] ∧
     (atomsIn mDa).filter (fun a => decide (a ∈ mStoresL)) =
       [.load (.n (val% «main» "s48.t.s1#0")) (.n (val% «main» "own_da")) 0, .load (.n (val% «main» "s48.t.s1#0[1]")) (.n (val% «main» "own_da")) 1] ∧
     (atomsIn mDaZ).filter (fun a => decide (a ∈ mStoresL)) =

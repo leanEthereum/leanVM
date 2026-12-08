@@ -9,8 +9,7 @@
 module
 
 import LeanVM.Guest.B1.VerifySub.H.Keccak
-import LeanVM.Guest.B1.KeccakGkr.VkCH
-public import LeanVM.Guest.B1.KeccakGkr.VkCHon
+import LeanVM.Guest.B1.Tables.VtC.AHon
 public import LeanVM.Guest.B1.VerifySub.H.Kids
 import LeanVM.Guest.B1.VerifySub.H.Vt
 import LeanVM.Guest.B1.VerifySub.H.Runs
@@ -52,28 +51,75 @@ theorem vs_pend_absorbAll : ∀ (xs : List E) (s : Fs) (t : ℕ), 1 ≤ s.pend.l
       simp only [List.length_append, List.length_cons, List.length_nil, List.length_cons]
       omega
 
+/-- A read rejects while a grind's challenge waits. -/
+theorem runsG_read_ground {α : Type} {k : E → VerifierProgram α} {s t : Fs} {c : E}
+    {g' : Option E} {xs : List E} {a : α}
+    (h : Tables.RunsG (VerifierProgram.read k) s (some c) xs a t g')
+    (hc : ∃ sp, Tables.TCar s (some c) sp) : False := by
+  obtain ⟨⟨st, p, gr⟩, hsp⟩ := hc
+  obtain ⟨sp', -, e⟩ := h _ hsp [] [] []
+  obtain ⟨-, -, hg⟩ := hsp
+  simp only at hg
+  subst hg
+  rcases xs with _ | ⟨x, xs⟩ <;> simp [runTyped] at e
+
+/-- **A Keccak reduction ends on a full queue**: its sixty-four slices absorbed on the empty queue
+its last sumcheck leaves. -/
+theorem verifyKeccak_pend {inst output point slices xs : List E} {s s' : Fs}
+    (h : RunsTo (verifyKeccak inst output) s xs (point, slices) s') (hc : ∃ sp, s.Carries sp) :
+    s'.pend.length = 4 := by
+  unfold verifyKeccak at h
+  obtain ⟨_, x0, y0, t0, g0, -, r0, k0⟩ := Tables.RunsG.unbind (Tables.RunsTo.toG h) hc
+  have c0 := Tables.RunsG.carries r0 hc
+  obtain ⟨_, x1, y1, t1, g1, -, r1, k1⟩ := Tables.RunsG.unbind k0 c0
+  have c1 := Tables.RunsG.carries r1 c0
+  obtain ⟨_, x2, y2, t2, g2, -, r2, k2⟩ := Tables.RunsG.unbind k1 c1
+  have c2 := Tables.RunsG.carries r2 c1
+  obtain ⟨⟨_, v1⟩, x3, y3, t3, g3, -, r3, k3⟩ := Tables.RunsG.unbind k2 c2
+  have c3 := Tables.RunsG.carries r3 c2
+  dsimp only at k3
+  obtain ⟨⟨_, v2⟩, x4, y4, t4, g4, -, r4, k4⟩ := Tables.RunsG.unbind k3 c3
+  -- the last sumcheck starts with a read: no challenge waits
+  have hg3 : g3 = none := by
+    cases g3 with
+    | none => rfl
+    | some c => exact (runsG_read_ground r4 c3).elim
+  subst hg3
+  obtain ⟨l10, -⟩ := Tables.runsG_total r4 c3 (k := 2 * keccakLaneBits) fun ys hy ↦
+    ⟨_, _, Tables.bc_run _ _ hy⟩
+  obtain ⟨-, rfl, rfl⟩ := Tables.runsG_on r4 (Tables.bc_run _ _ l10) c3
+  have hp4 : (Tables.bcRec t3 v1 x4 keccakLaneBits).1.pend = [] := rfl
+  have c4 := Tables.RunsG.carries r4 c3
+  dsimp only at k4
+  obtain ⟨sl, x5, y5, t5, g5, -, r5, k5⟩ := Tables.RunsG.unbind k4 c4
+  obtain ⟨-, hsl, et5, eg5⟩ := Tables.runsG_readN_inv r5 c4
+  subst et5 eg5
+  have c5 := Tables.RunsG.carries r5 c4
+  obtain ⟨_, x6, y6, t6, g6, -, r6, k6⟩ := Tables.RunsG.unbind k5 c5
+  obtain ⟨-, rfl, rfl, rfl⟩ := Tables.runsG_require_inv' r6 c5
+  obtain ⟨-, et, -, -⟩ := Tables.RunsG.ret_inv k6 c5
+  rw [show s' = _ from et]
+  have hk : kBits = 64 := rfl
+  rw [hk] at hsl
+  obtain ⟨x, xs', rfl⟩ : ∃ x xs', sl = x :: xs' := by
+    cases sl with
+    | nil => simp at hsl
+    | cons x xs' => exact ⟨x, xs', rfl⟩
+  have hxl : xs'.length = 63 := by simpa using hsl
+  show ((Fs.absorb _ x dsObserve).absorbAll xs' dsObserve).pend.length = 4
+  have h1 : (Fs.absorb (Tables.bcRec t3 v1 x4 keccakLaneBits).1 x dsObserve).pend.length = 1 := by
+    simp [Fs.absorb, hp4, rateScalars]
+  rw [vs_pend_absorbAll xs' _ _ (by omega) (by omega), h1, hxl]
+
 namespace ChildSegs
 
 variable {bytecode : List K} {iv : Digest256} {c : Child} (S : ChildSegs bytecode iv c)
 
 /-- **The sponge after the Keccak reduction holds a full queue.** -/
 theorem s6_pend (hbl : bytecode.length = 2 ^ 23) : S.s6.pend.length = 4 := by
-  obtain ⟨-, -, hrun⟩ := S.keccak_run hbl
-  obtain ⟨hτ9, hτ22, hn, ho, hf, -, -, hsl⟩ := S.keccak_facts hbl
+  obtain ⟨-, hrun⟩ := S.keccak_run hbl
   obtain ⟨-, -, h5⟩ := S.H_spec hbl
-  have hc : ∃ sp, (⟨S.H.s3.squeeze.2.cap, []⟩ : Fs).Carries sp := by rw [← h5]; exact S.c5
-  obtain ⟨D, -, -, -, -, -, hDs, hD, -, -, -, hsF⟩ := vkData_of_run hτ9 (by omega) hn ho hf hc hrun
-  rw [← hsF, VkData.sF, (VkData.S_ok hD).1, hDs]
-  obtain ⟨x, xs, hx⟩ : ∃ x xs, S.kc.2.2 = x :: xs := by
-    cases h : S.kc.2.2 with
-    | nil => rw [h] at hsl; simp at hsl
-    | cons x xs => exact ⟨x, xs, rfl⟩
-  have hxl : xs.length = 63 := by rw [hx] at hsl; simpa using hsl
-  rw [hx]
-  show ((Fs.absorb ⟨_, []⟩ x dsObserve).absorbAll xs dsObserve).pend.length = 4
-  rw [show Fs.absorb ⟨D.S.2.2.cap, []⟩ x dsObserve = ⟨D.S.2.2.cap, [(x, dsObserve)]⟩ by
-    simp [Fs.absorb, rateScalars], vs_pend_absorbAll xs _ _ (by simp) (by simp), hxl]
-  simp
+  exact verifyKeccak_pend hrun (by rw [← h5]; exact S.c5)
 
 /-- **The ring map's grind permutes the full queue first**: its permutation is the nonce's on the
 capacity `verify_keccak` returns. -/

@@ -53,8 +53,8 @@ function's own code whose soundness at its honest instances is proved once, in `
 
 These name no ghost value (`CRes.vals`, below `GB`), so they hold at an honest valuation whatever its
 ghost words (`CRes.holds_congr`). One family names a ghost:
-* `ml` (`mlSub`): a ghost family specialization's read of claim `jj`'s entry `[ent]·Π[gap_i]^4·g^(4jj+d)` lies in
-  its caller's table, the run `[ghost₀]·g^(4j+d)` below the exponent of its parameter `limit` (its ghost the caller's
+* `ml` (`mlSub`): a ghost family specialization's read of claim `jj`'s entry `[ent]·Π[gap_i]^6·g^(6jj+d)` lies in
+  its caller's table, the run `[ghost₀]·g^(6j+d)` below the exponent of its parameter `limit` (its ghost the caller's
   cell `2`, `glOk`), its shape and its soundness its function's own (`FnReg.mlLoops`, `EndExec.MlLoopOk`).
 * `st` (`stSub`): a loop's read `[cur]·g^c` past its cursor `cur` lies in its caller's proof stream, the run
   `[ghost₀]·[0, 8192)` (its ghosts the caller's stream and frame, `stGl`)
@@ -331,12 +331,12 @@ theorem CRes.holds_congr {σ σ' : Val} : ∀ {r : CRes}, (∀ k ∈ r.vals, σ'
 def mlK (fn : Fn) : Option (ℕ × ℕ × ℕ × ℕ × ℕ × List (ℕ × ℕ × ℕ)) := FnReg.mlLoops.lookup fn.id
 
 /-- **A ghost family specialization's read of claim `jj`'s entry in its caller's table** (`ml`): the cell
-`[ent]·Π_{i ≤ jj}[gap + stride·i]^4·g^(4jj+d)`, `jj < k`, a cell of the run `[ghost₀]·g^(4j+d)`, `j` below the
+`[ent]·Π_{i ≤ jj}[gap + stride·i]^6·g^(6jj+d)`, `jj < k`, a cell of the run `[ghost₀]·g^(6j+d)`, `j` below the
 exponent of the parameter `limit`. -/
 def mlSub (fn : Fn) : CRes → Bool
-  | .sub c q => (mlK fn).any fun p ↦ Nat.blt (c.off / 4) p.1 &&
-      decide (q = ⟨⟨[(GB, 1)], c.off % 4⟩, 4, .num 0, .val p.2.2.2.2.1⟩) &&
-      decide (c.bases = (p.2.1, 1) :: (List.range (c.off / 4 + 1)).map fun i ↦ (p.2.2.1 + p.2.2.2.1 * i, 4))
+  | .sub c q => (mlK fn).any fun p ↦ Nat.blt (c.off / 6) p.1 &&
+      decide (q = ⟨⟨[(GB, 1)], c.off % 6⟩, 6, .num 0, .val p.2.2.2.2.1⟩) &&
+      decide (c.bases = (p.2.1, 1) :: (List.range (c.off / 6 + 1)).map fun i ↦ (p.2.2.1 + p.2.2.2.1 * i, 6))
   | _ => false
 
 /-! ## The proof stream's cursor loops -/
@@ -369,12 +369,12 @@ caller's cells linked (`FnReg.cmLoops`). -/
 def cmK (fn : Fn) : Option (ℕ × ℕ × ℕ × ℕ × List ℕ) := FnReg.cmLoops.lookup fn.id
 
 /-- **A frame loop's read of claim `jj`'s entry in its caller's table** (`cm`): the cell
-`[ent]·Π_{i ≤ jj}[gap + stride·i]^4·g^(4jj+d)`, `jj < m`, a cell of the run `[ghost₀]·g^(4j+d)`, `j` below the
+`[ent]·Π_{i ≤ jj}[gap + stride·i]^6·g^(6jj+d)`, `jj < m`, a cell of the run `[ghost₀]·g^(6j+d)`, `j` below the
 exponent of `ghost₁` (its caller's `limit`); and that exponent's existence. -/
 def cmSub (fn : Fn) : CRes → Bool
-  | .sub c q => (cmK fn).any fun p ↦ Nat.blt (c.off / 4) p.1 &&
-      decide (q = ⟨⟨[(GB, 1)], c.off % 4⟩, 4, .num 0, .val (GB + 1)⟩) &&
-      decide (c.bases = (p.2.1, 1) :: (List.range (c.off / 4 + 1)).map fun i ↦ (p.2.2.1 + p.2.2.2.1 * i, 4))
+  | .sub c q => (cmK fn).any fun p ↦ Nat.blt (c.off / 6) p.1 &&
+      decide (q = ⟨⟨[(GB, 1)], c.off % 6⟩, 6, .num 0, .val (GB + 1)⟩) &&
+      decide (c.bases = (p.2.1, 1) :: (List.range (c.off / 6 + 1)).map fun i ↦ (p.2.2.1 + p.2.2.2.1 * i, 6))
   | .lt a b => (cmK fn).isSome && decide (a = .num 0) && decide (b = .val (GB + 1))
   | _ => false
 

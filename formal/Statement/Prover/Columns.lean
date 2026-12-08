@@ -35,9 +35,9 @@ def roundsOf (start e : Nat) (a : KeccakState) : KeccakState :=
 /-- The zero state. -/
 def zeroState : KeccakState := Vector.replicate 25 0
 
-/-- The input state of row `x` of the `KECCAK` table: its cells `24 … 48`. -/
+/-- The input state of row `x` of the `KECCAK` table: its cells `25 … 49`. -/
 def inState (R : Array (Array K)) (x : Nat) : KeccakState :=
-  Vector.ofFn fun l : Fin 25 ↦ (cellAt R x (24 + l.val)).lane
+  Vector.ofFn fun l : Fin 25 ↦ (cellAt R x (25 + l.val)).lane
 
 /-- The output of every step of the `KECCAK` table at the height `2^h`, once per row; a padding
 row's is that of the zero state, computed once. -/
@@ -52,7 +52,7 @@ def qkeccakColumn (R : Array (Array K)) (h : Nat) : Array K :=
   Array.ofFn (n := 2 ^ (h + 5)) fun i ↦
     let x := i.val % p
     let k := i.val / p
-    if k < 25 then cellAt R x (24 + k) else cellAt R x (k - 25)
+    if k < 25 then cellAt R x (25 + k) else cellAt R x (k - 25)
 
 /-- The opcode table of a global column from `5` on (by `globalColumnBases`). -/
 def tableIndexOf (c : Nat) : Nat :=
@@ -61,7 +61,7 @@ def tableIndexOf (c : Nat) : Nat :=
 
 /-- The column of global number `c`: the memory's two limbs and finalize counts `0 … 2`,
 `bytecodeFinalCounters` `3`, `qkeccak` `4`, then column `c - base` of the opcode table `c` falls
-in, the `KECCAK` output words (its columns `49 … 82`) derived from the outputs `outs`. -/
+in, the `KECCAK` output words (its columns `50 … 128`) derived from the outputs `outs`. -/
 def columnAt {κ : Nat} (img : MemoryImage κ) (acc : Rows) (logs : List Nat)
     (outs : Array KeccakState) (c : Nat) : Array K :=
   if c = 0 then Array.ofFn (n := 2 ^ κ) fun x ↦ (img x).limb 0
@@ -72,16 +72,16 @@ def columnAt {κ : Nat} (img : MemoryImage κ) (acc : Rows) (logs : List Nat)
   else
     let j := tableIndexOf c
     let i := c - globalColumnBases.getD j 0
-    if j = 5 ∧ 49 ≤ i ∧ i < 83 then
+    if j = 5 ∧ 50 ≤ i ∧ i < 129 then
       Array.ofFn (n := 2 ^ logs.getD 5 0) fun x ↦
-        K.ofBits (keccakOutputWord (outs.getD x.val zeroState) (i - 49))
+        K.ofBits (keccakOutputWord (outs.getD x.val zeroState) (i - 50))
     else tableColumn (acc.tabs.getD j #[]) (logs.getD j 0) i
 
-/-- **Every column of the instance**, by its global column number (`176` of them); the
+/-- **Every column of the instance**, by its global column number (`222` of them); the
 `KECCAK` outputs computed once per row, for the output words. -/
 def colsOf {κ : Nat} (img : MemoryImage κ) (acc : Rows) (logs : List Nat) : Array (Array K) :=
   let outs := outStates (acc.tabs.getD 5 #[]) (logs.getD 5 0)
-  Array.ofFn (n := 176) fun c ↦ columnAt img acc logs outs c.val
+  Array.ofFn (n := 222) fun c ↦ columnAt img acc logs outs c.val
 
 /-! ## The stack -/
 

@@ -111,7 +111,7 @@ def committedSizeOf (logSize κ : Nat) (count : Opcode → Nat) : Nat :=
   let keccakHeight : Nat := 2 ^ max (log2Ceil (count .keccak)) 9
   3 * 2 ^ κ + 2 ^ logSize +
     13 * height .xor + 13 * height .mulNative + 7 * height .setConstant + 14 * height .deref +
-    14 * height .jump + 44 * keccakHeight + 2 ^ 5 * keccakHeight
+    14 * height .jump + 45 * keccakHeight + 2 ^ 5 * keccakHeight
 
 /-- The greatest committed size the verifier admits, `2^30`. -/
 def maxCommitted : Nat := 2 ^ 30
@@ -212,14 +212,14 @@ def keccakF1600Inv (a : KeccakState) : KeccakState := keccakRC.reverse.foldl Kec
 /-- The layout a `KECCAK` in the mode `mode` reads its cells in, `true` for the odd one: place mode
 reads the even one. -/
 def keccakInOdd : KeccakMode → Bool
-  | .cells inOdd _ _ | .window inOdd _ => inOdd
-  | .place _ => false
+  | .cells inOdd _ _ | .window inOdd _ _ => inOdd
+  | .place .. => false
 
 /-- A `KECCAK` step's input and output, from the state its cells hold: that state and its
 permutation, or in place mode the state's preimage and the state. -/
 def keccakInputOutput (mode : KeccakMode) (read : KeccakState) : KeccakState × KeccakState :=
   match mode with
-  | .place _ => (keccakF1600Inv read, read)
+  | .place .. => (keccakF1600Inv read, read)
   | _ => (read, keccakF1600 read)
 
 /-- The raw row of an instruction executed from `(pc, fp)` (`rowOf`, computed): the typed row of
@@ -248,7 +248,7 @@ def rowIn (memIdx : Std.HashMap UInt64 Nat) {κ : Nat} (img : MemoryImage κ) (p
       (mode.flags.map layoutFlagWord).toArray ++
       #[if inOdd then (input 0).limb 0 else (input 8).limb 1] ++
       Array.ofFn (fun l : Fin 25 ↦ laneK S l) ++
-      Array.ofFn (fun w : Fin 34 ↦ K.ofBits (keccakOutputWord out w)) ++
+      Array.ofFn (fun w : Fin 79 ↦ K.ofBits (keccakOutputWord out w)) ++
       Array.ofFn (fun j : Fin 26 ↦ c j) ++ #[rbc]
 
 /-- The table of an opcode, in the ensemble's order. -/

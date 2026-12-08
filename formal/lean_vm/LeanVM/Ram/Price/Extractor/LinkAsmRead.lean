@@ -306,6 +306,40 @@ theorem readFin8_price {i : ℕ} {x : Fin 8} (h : At A i (CostMachine.encode x))
   ops3
   kit_omega [read_atoms]
 
+theorem readFin7_price {i : ℕ} {x : Fin 7} (h : At A i (CostMachine.encode x))
+    (hA : A.size < 2 ^ 190) : readFin7.c0.price A i ≤ 600 := by
+  have hs := at_le_size h
+  simp only [len_fin7] at hs
+  change At A i [x.val] at h
+  rw [readFin7.c0.price_eq]
+  simp only [show i < A.size by omega, ↓reduceIte, get_at h, x.isLt, ↓reduceDIte]
+  ops3
+  kit_omega [read_atoms]
+
+theorem readKWin_price {i : ℕ} {x : KeccakWindow} (h : At A i (CostMachine.encode x))
+    (hA : A.size < 2 ^ 190) : readKWin.c0.price A i ≤ 1500 := by
+  have hs := at_le_size h
+  rw [readKWin.c0.price_eq]
+  cases x with
+  | plain k =>
+    change At A i (0 :: CostMachine.encode k) at h
+    simp only [At.cons] at h
+    have := readFin8_price h.2 hA
+    have := at_le_size h.2
+    simp only [show i < A.size by omega, ↓reduceIte, h.1, readFin8_at h.2]
+    tags
+    ops3
+    kit_omega [read_atoms]
+  | padded k =>
+    change At A i (1 :: CostMachine.encode k) at h
+    simp only [At.cons] at h
+    have := readFin7_price h.2 hA
+    have := at_le_size h.2
+    simp only [show i < A.size by omega, ↓reduceIte, h.1, readFin7_at h.2]
+    tags
+    ops3
+    kit_omega [read_atoms]
+
 theorem readKMode_price {i : ℕ} {x : KeccakMode} (h : At A i (CostMachine.encode x))
     (hA : A.size < 2 ^ 190) : readKMode.c0.price A i ≤ 750 * (CostMachine.encode x).length := by
   have hs := at_le_size h
@@ -326,25 +360,31 @@ theorem readKMode_price {i : ℕ} {x : KeccakMode} (h : At A i (CostMachine.enco
     tags
     ops3
     kit_omega [read_atoms]
-  | window ii k =>
-    have : (CostMachine.encode (KeccakMode.window ii k)).length = 3 := by cases ii <;> rfl
-    change At A i (1 :: (CostMachine.encode ii ++ CostMachine.encode k)) at h
+  | window ii wd w =>
+    have : (CostMachine.encode (KeccakMode.window ii wd w)).length = 5 := by
+      cases ii <;> cases wd <;> cases w <;> rfl
+    change At A i (1 :: (CostMachine.encode ii ++ (CostMachine.encode wd ++ CostMachine.encode w)))
+      at h
     simp only [At.cons, At.append, len_bool] at h
     have := readBool_price h.2.1 hA
-    have := readFin8_price h.2.2 hA
-    have := at_le_size h.2.2
+    have := readBool_price h.2.2.1 hA
+    have := readKWin_price h.2.2.2 hA
+    have := at_le_size h.2.2.2
     simp only [show i < A.size by omega, ↓reduceIte, h.1, readBool_at h.2.1, len_bool,
-      readFin8_at h.2.2]
+      readBool_at h.2.2.1, readKWin_at h.2.2.2]
     tags
     ops3
     kit_omega [read_atoms]
-  | place k =>
-    have : (CostMachine.encode (KeccakMode.place k)).length = 2 := rfl
-    change At A i (2 :: CostMachine.encode k) at h
-    simp only [At.cons] at h
-    have := readFin8_price h.2 hA
-    have := at_le_size h.2
-    simp only [show i < A.size by omega, ↓reduceIte, h.1, readFin8_at h.2]
+  | place wd w =>
+    have : (CostMachine.encode (KeccakMode.place wd w)).length = 4 := by
+      cases wd <;> cases w <;> rfl
+    change At A i (2 :: (CostMachine.encode wd ++ CostMachine.encode w)) at h
+    simp only [At.cons, At.append, len_bool] at h
+    have := readBool_price h.2.1 hA
+    have := readKWin_price h.2.2 hA
+    have := at_le_size h.2.2
+    simp only [show i < A.size by omega, ↓reduceIte, h.1, readBool_at h.2.1, len_bool,
+      readKWin_at h.2.2]
     tags
     ops3
     kit_omega [read_atoms]

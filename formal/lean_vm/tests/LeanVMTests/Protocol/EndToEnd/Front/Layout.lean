@@ -62,12 +62,12 @@ def s₃ : Sizes := ⟨18, by decide, ![3, 200000, 17, 0, 65, 5]⟩
 
 /-- The placement the instance gives a column: none for an output word; for an input lane or a
 column riding a spare slot, the column of `QKECCAK`'s block at its slot (input lane `l`, the
-table's column `24 + l`: `l`; the `KECCAK` table's columns `0 … 6`: `25 … 31`, written out here
+table's column `25 + l`: `l`; the `KECCAK` table's columns `0 … 6`: `25 … 31`, written out here
 rather than read off `qSlot`); otherwise its block's offset. -/
 def instancePlacement (prog : LeanIsaProgram) (s : Sizes) (c : Col) : Option Placement :=
   if IsOut c then none
   else if h : IsVirtual c then
-    let slot := if c.2.val < 7 then 25 + c.2.val else c.2.val - 24
+    let slot := if c.2.val < 7 then 25 + c.2.val else c.2.val - 25
     some
       { variableCount := s.τ 5,
         index := (blocks prog s).offset (keccakBlock prog s) + slot * 2 ^ s.τ 5 }

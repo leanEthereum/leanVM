@@ -31,8 +31,8 @@ open LeanVM.Guest.CoreMode (CFun CRes CIdx ResF LtF rep_of capE resFam idxC base
 public section
 
 /-- `verify_sub`'s exponents by value, from its values (`vs_valsI`). -/
-def vsE (hs : List ℕ) (d n sl : ℕ) (v : ℕ) : ℕ :=
-  if v = val% «verify_sub» "kb[2]" then hs.getD 0 0 else if v = val% «verify_sub» "kb[3]" then hs.getD 1 0
+def vsE (lm : ℕ) (hs : List ℕ) (d n sl : ℕ) (v : ℕ) : ℕ :=
+  if v = val% «verify_sub» "s17#2" then lm - 1 else if v = val% «verify_sub» "kb[2]" then hs.getD 0 0 else if v = val% «verify_sub» "kb[3]" then hs.getD 1 0
   else if v = val% «verify_sub» "kb[4]" then hs.getD 2 0 else if v = val% «verify_sub» "kb[5]" then hs.getD 3 0
   else if v = val% «verify_sub» "kb[6]" then hs.getD 4 0 else if v = val% «verify_sub» "kb[7]" then hs.getD 5 0
   else if v = val% «verify_sub» "tau_keccak_g" then hs.getD 5 0 else if v = val% «verify_sub» "g_bus_mu" then d
@@ -48,8 +48,16 @@ theorem vs_exps {r : Ref} (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts corePro
       (∀ x y c, (x, y, c) ∈ CoreMode.vsLes → E x ≤ E y + c) ∧
       ∃ gK, (∀ x ∈ CoreMode.vsCurs, ∃ gX ≤ gK, σ (V.n x) = σ (.n (val% «verify_sub» "stream")) * Protocol.Verifier.gen ^ gX) ∧
         gK + 208 ≤ 8192 := by
-  obtain ⟨hs, lm, sl, d, n, gG, gT, gK, hsL, hs31, hτ9, hτ24, hrd, hsl20, hsl30, e278, e276, hd20, hd34, e253,
-    hτn, hnd, e579, e567, e578, e595, hGT, hTK, hroom⟩ := vs_valsI hr hI ht
+  obtain ⟨hs, lm, sl, d, n, gG, gT, gK, hsL, hs31, hτ9, hτ25, hrd, hlm1, hlm30, e72, hsl20, hsl30, e278, e276, hd20,
+    hd34, e253, hτn, hnd, e579, e567, e578, e595, hGT, hTK, hroom⟩ := vs_valsI hr hI ht
+  -- the memory's log less one: `g_log_mem = s17#2·g`
+  have e79 : σ (.n (val% «verify_sub» "s17#2")) = Protocol.Verifier.gen ^ (lm - 1) := by
+    have hm : σ (.n (val% «verify_sub» "g_log_mem")) = σ (.n (val% «verify_sub» "s17#2")) * σ (.n (val% «verify_sub» "s17#1")) :=
+      hall (.mul (.n (val% «verify_sub» "g_log_mem")) (.n (val% «verify_sub» "s17#2")) (.n (val% «verify_sub» "s17#1"))) (by decide +kernel)
+    have hc : σ (.n (val% «verify_sub» "s17#1")) = word 2 0 :=
+      hall (.const (.n (val% «verify_sub» "s17#1")) (word 2 0)) (by decide +kernel)
+    rw [e72, hc, B1.word_gen, show lm = lm - 1 + 1 by omega, pow_succ] at hm
+    exact (mul_right_cancel₀ Value.gen_ne_zero hm).symm
   -- the dims' words, read at `dims_g`'s cells by the top-level loads
   have hld : ∀ v t, Atom.load (.n v) (.n (val% «verify_sub» "dims_g")) (t + 1) ∈ Res.topAtoms (fn% «verify_sub»).body → t < 6 →
       σ (.n v) = Protocol.Verifier.gen ^ hs.getD t 0 := by
@@ -69,10 +77,12 @@ theorem vs_exps {r : Ref} (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts corePro
     hld v t (List.contains_iff_mem.mp (List.all_eq_true.mp hm (v, t) hvt)) ht6
   have h31 : ∀ t < 6, hs.getD t 0 < 31 := fun t ht ↦
     hs31 _ (by rw [List.getD_eq_getElem _ _ (by omega)]; exact List.getElem_mem _)
-  refine ⟨vsE hs d n sl, fun v lo hi hv ↦ ?_, fun x y c hl ↦ ?_, gK, fun x hx ↦ ?_, hroom⟩
+  refine ⟨vsE lm hs d n sl, fun v lo hi hv ↦ ?_, fun x y c hl ↦ ?_, gK, fun x hx ↦ ?_, hroom⟩
   · simp only [CoreMode.vsPows, List.mem_cons, Prod.mk.injEq, List.not_mem_nil, or_false] at hv
     rcases hv with ⟨rfl, rfl, rfl⟩ | ⟨rfl, rfl, rfl⟩ | ⟨rfl, rfl, rfl⟩ | ⟨rfl, rfl, rfl⟩ | ⟨rfl, rfl, rfl⟩ |
-      ⟨rfl, rfl, rfl⟩ | ⟨rfl, rfl, rfl⟩ | ⟨rfl, rfl, rfl⟩ | ⟨rfl, rfl, rfl⟩ | ⟨rfl, rfl, rfl⟩ | ⟨rfl, rfl, rfl⟩
+      ⟨rfl, rfl, rfl⟩ | ⟨rfl, rfl, rfl⟩ | ⟨rfl, rfl, rfl⟩ | ⟨rfl, rfl, rfl⟩ | ⟨rfl, rfl, rfl⟩ | ⟨rfl, rfl, rfl⟩ |
+      ⟨rfl, rfl, rfl⟩
+    · exact ⟨Nat.zero_le _, show lm - 1 ≤ 29 by omega, e79⟩
     · exact ⟨Nat.zero_le _, by have := h31 0 (by omega); show hs.getD 0 0 ≤ 30; omega,
         hm' (val% «verify_sub» "kb[2]") 0 (by simp) (by omega)⟩
     · exact ⟨Nat.zero_le _, by have := h31 1 (by omega); show hs.getD 1 0 ≤ 30; omega,
@@ -83,8 +93,8 @@ theorem vs_exps {r : Ref} (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts corePro
         hm' (val% «verify_sub» "kb[5]") 3 (by simp) (by omega)⟩
     · exact ⟨Nat.zero_le _, by have := h31 4 (by omega); show hs.getD 4 0 ≤ 30; omega,
         hm' (val% «verify_sub» "kb[6]") 4 (by simp) (by omega)⟩
-    · exact ⟨show 9 ≤ hs.getD 5 0 by omega, show hs.getD 5 0 ≤ 24 by omega, hm' (val% «verify_sub» "kb[7]") 5 (by simp) (by omega)⟩
-    · exact ⟨show 9 ≤ hs.getD 5 0 by omega, show hs.getD 5 0 ≤ 24 by omega, hm' (val% «verify_sub» "tau_keccak_g") 5 (by simp) (by omega)⟩
+    · exact ⟨show 9 ≤ hs.getD 5 0 by omega, show hs.getD 5 0 ≤ 25 by omega, hm' (val% «verify_sub» "kb[7]") 5 (by simp) (by omega)⟩
+    · exact ⟨show 9 ≤ hs.getD 5 0 by omega, show hs.getD 5 0 ≤ 25 by omega, hm' (val% «verify_sub» "tau_keccak_g") 5 (by simp) (by omega)⟩
     · exact ⟨show 20 ≤ d by omega, show d ≤ 33 by omega, e253⟩
     · exact ⟨show 9 ≤ n by omega, show n ≤ 33 by omega, e579⟩
     · exact ⟨show 20 ≤ sl by omega, show sl ≤ 30 by omega, e276⟩

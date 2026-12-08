@@ -142,7 +142,7 @@ theorem keepY_cur {A : FnId → FnAl} (hP : ProgAl guestProgram coreProgram A)
     rw [hop] at hset
     cases hset
     obtain ⟨hpc', hfp', -⟩ := Mode.runOp_next (⟨hm.fine.agree.wf, hm.fine.dl⟩ : s1.Good) hm.fine.fp
-      (by rw [hm.pc]; exact hpcS) e (fun _ _ _ ↦ nofun) (fun _ _ _ _ _ ↦ nofun)
+      (by rw [hm.pc]; exact hpcS) e (fun _ _ _ ↦ nofun) (fun _ _ _ ↦ nofun)
     obtain ⟨st, htr⟩ := refTrack_main hP hmain hr
     have h2 : s'.pc = mainEntry := by show s'.pc = proLen; rw [hpc', hm.pc]; omega
     refine ⟨[], st, ?_, fun S ↦ ?_⟩

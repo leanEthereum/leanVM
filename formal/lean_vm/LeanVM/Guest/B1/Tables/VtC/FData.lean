@@ -116,7 +116,7 @@ theorem vtF_cover : stmtsEqb (((vtPre.drop vtFLo).take (vtFHi - vtFLo)).filter
     (fun s ↦ !(autoB s || rdFpw s))) (vtFTags.flatMap vtFTagT) = true := by
   simp only [vtPre_drop]; decide +kernel
 
-theorem vtFTags_spec : ∀ q ∈ vtFTags, (q.1 = 0 ∧ q.2 < 153) ∨ (q.1 = 1 ∧ q.2 < 38) ∨
+theorem vtFTags_spec : ∀ q ∈ vtFTags, (q.1 = 0 ∧ q.2 < 171) ∨ (q.1 = 1 ∧ q.2 < 42) ∨
     (q.1 = 3 ∧ q.2 < 6) := by
   decide +kernel
 
@@ -131,11 +131,11 @@ theorem not_mem_vtSL {p : ℕ} (h : noStoreB p = true) (d : V) (off : ℕ) :
   have := List.all_eq_true.mp h _ hm
   simp at this
 
-theorem vtF_noStore : noStoreB 13 = true ∧ noStoreB 2335 = true ∧
+theorem vtF_noStore : noStoreB 13 = true ∧ noStoreB (val% «verify_tables» "cursor@5") = true ∧
     ∀ t < 6, noStoreB (vtAirX t + 1) = true ∧ noStoreB (vtAirX t + 3) = true := by
   decide +kernel
 
-theorem vtF_loadsBelow : loadsBelow [(13, 16), (2335, 153)] = true := by decide +kernel
+theorem vtF_loadsBelow : loadsBelow [(13, 16), (val% «verify_tables» "cursor@5", 171)] = true := by decide +kernel
 
 end
 end LeanVM.Guest.B1.Tables

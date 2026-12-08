@@ -34,7 +34,7 @@ import Clean.Circuit.Basic
 past it, and its table sumcheck runs `n < 34` rounds (`g_zc_n = g^n`).
 
 `vt_holds`: a node's body gives `B1.Tables.VtH` and its returns. `vt_zc_front`: the rounds loop's counter
-starts at `1` and the first round record's cursor is `14` words past the cursor (`vt_cur13`, the
+starts at `1` and the first round record's cursor is `15` words past the cursor (`vt_cur13`, the
 bytecode share's three tail rounds). `vtQ_all`: at every honest instance, by `Res.insts_down`: its
 only caller is `verify_sub` (`Res.termCallers_all`), at `vtArgsV` (`vs_vt_sites`), whose front puts
 the cursor at `stream·g^(13 + |xsG|)` with room for `verify_keccak`'s words (`vk_room`), and `g_zc_n`,
@@ -104,17 +104,17 @@ theorem vt_cur13 {rd : Reader} {σ : Val} (h : Tables.VtH rd σ) : σ (.n (val% 
   ring
 
 /-- **The table sumcheck's rounds loop's setup**: its counter starts at `1`, and the first round record holds the
-cursor `14` words past `verify_tables`' cursor. -/
+cursor `15` words past `verify_tables`' cursor. -/
 theorem vt_zc_front {rd : Reader} {σ : Val} (h : Tables.VtH rd σ) :
-    σ (.n (val% «verify_tables» "s73#2")) = 1 ∧ LoadHolds rd (σ (.n (val% «verify_tables» "zc_rounds"))) 5 (σ (.n (val% «verify_tables» "cursor@1")) * gen ^ 14) := by
+    σ (.n (val% «verify_tables» "s73#2")) = 1 ∧ LoadHolds rd (σ (.n (val% «verify_tables» "zc_rounds"))) 5 (σ (.n (val% «verify_tables» "cursor@1")) * gen ^ 15) := by
   have c2638 := h.atomAt (pos% «verify_tables» "s73#2") (.const (.n (val% «verify_tables» "s73#2")) (word 1 0)) (by decide +kernel)
-  have c2632 := h.atomAt (pos% «verify_tables» "s69#0") (.const (.n (val% «verify_tables» "s69#0")) (word 2 0)) (by decide +kernel)
+  have c2632 := h.atomAt (pos% «verify_tables» "s69#0") (.const (.n (val% «verify_tables» "s69#0")) (word 4 0)) (by decide +kernel)
   have m2633 := h.atomAt (pos% «verify_tables» "s69#1") (.mul (.n (val% «verify_tables» "s69#1")) (.n (val% «verify_tables» "cursor@4")) (.n (val% «verify_tables» "s69#0"))) (by decide +kernel)
   have l2633 := h.atomAt (pos% «verify_tables» "s69#1" + 1) (.load (.n (val% «verify_tables» "s69#1")) (.n (val% «verify_tables» "zc_rounds")) 5) (by decide +kernel)
   simp only [Atom.Holds] at c2638 c2632 m2633 l2633
   refine ⟨by rw [c2638, LeanVM.Guest.B1.word_one], ?_⟩
-  rw [m2633, c2632, LeanVM.Guest.B1.word_gen, vt_cur13 h] at l2633
-  rw [show σ (.n (val% «verify_tables» "cursor@1")) * gen ^ 14 = σ (.n (val% «verify_tables» "cursor@1")) * gen ^ 13 * gen by ring]
+  rw [m2633, c2632, show (4 : ℕ) = 2 ^ 2 by norm_num, LeanVM.Guest.B1.word_two_pow (by norm_num), vt_cur13 h,
+    mul_assoc, ← pow_add] at l2633
   exact l2633
 
 /-! ## Down from `verify_sub` -/

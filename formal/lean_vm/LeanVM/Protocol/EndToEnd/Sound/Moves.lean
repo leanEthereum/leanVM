@@ -40,7 +40,7 @@ the follower of a return right after a proof of work must start with a challenge
 The instances follow `leanVmVerifierProgram` (`Statement/Verifier/Lib.lean`)
 phase by phase. Every grind is followed by a challenge: the sumcheck rounds' grinds by the round's
 challenge, the bus's by the slot weights, a GKR step's by its combiner and its `y`, the table
-phase's by `ξ`, the Keccak reduction's by its segment, `s` and `β`, ring switching's by its map,
+phase's by `ξ`, the Keccak reduction's by its output word's challenges, `s` and `β`, ring switching's by its map,
 WHIR's fold grinds by `(α, β)`, its query grinds by the first query sample (every
 deployed level queries, `ladder_queries_pos`; a non-final level's `λ` follows its positions), a
 later level's OOD grind by its point (a non-final level leaves it a variable,

@@ -167,12 +167,12 @@ private theorem cells13_map_range {ρ : X → E} (t : Nat → Tm X) (c : Fin 13)
 private theorem out_iff {vs : List E} (ho : vs.length = 1 ∨ vs.length = 2) {I : Fin 13 → E}
     {i o : Bool} :
     (∃ oc : KeccakOutputCells, vs.length = oc.cellCount ∧
-      KeccakCellsRelation I i (cells13 vs) o oc) ↔
+      KeccakCellsRelation I (cells13 vs) (.cells i o oc)) ↔
       vs = [cellsOfState (keccakF1600 (stateOfCells I i)) o 0,
         cellsOfState (keccakF1600 (stateOfCells I i)) o 1].take vs.length := by
   match vs, ho with
   | [_], _ =>
-    refine ⟨fun ⟨_, h, hk⟩ => by simpa [cells13] using hk 0 (by omega), fun h => ⟨.one, rfl, ?_⟩⟩
+    refine ⟨fun ⟨_, h, hk⟩ => by simpa [cells13] using hk 0 (by simp [← h]), fun h => ⟨.one, rfl, ?_⟩⟩
     rintro ⟨_ | _, _⟩ hc
     exacts [by simpa [cells13] using h, by simp [KeccakOutputCells.cellCount] at hc]
   | [_, _], _ =>
@@ -229,7 +229,7 @@ theorem satList_sponge {rd : Reader} {ρ : X → E} (st : Nat → Nat → Tm X) 
         rw [ite_eq_right (show ¬ b + 1 = B by omega)] at hoc hK
         rw [List.length_map, List.length_range] at hoc
         refine .inr fun c => ?_
-        have := hK c (hoc ▸ c.isLt)
+        have := hK c (by rw [KeccakMode.cellCount_cells, ← hoc]; exact c.isLt)
         rwa [cell b (ih (by omega)), cells13_map_range] at this
     refine ⟨fun b hb hbB => (hst b hbB).resolve_left (by omega), ?_⟩
     have := h (B - 1) (by omega)

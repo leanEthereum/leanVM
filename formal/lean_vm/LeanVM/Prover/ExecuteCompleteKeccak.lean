@@ -39,7 +39,7 @@ theorem Agree.putOuts {M : ℕ → E} (O : Fin 13 → E) :
     exact ⟨m2, by rw [List.foldlM_cons, bind_ok]; exact ⟨m1, e1, e2⟩, h2, Mem.le_trans le1 le2⟩
 
 theorem cellCount_le (o : KeccakMode) : o.cellCount ≤ 13 := by
-  rcases o with ⟨_, _, _ | _ | _⟩ | _ | _ <;>
+  rcases o with ⟨_, _, _ | _ | _⟩ | ⟨_, _ | _, _⟩ | ⟨_ | _, _⟩ <;>
     simp [KeccakMode.cellCount, KeccakOutputCells.cellCount]
 
 theorem keccak_complete {C : Ctx} {M : ℕ → E} {s : St} {rd : K → Option E} {r' : Registers K}

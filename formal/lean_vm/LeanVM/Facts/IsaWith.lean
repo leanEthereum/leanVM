@@ -42,13 +42,17 @@ def keccakDeployed : KeccakSem := ⟨KeccakCellsRelation, fun _ _ _ ↦ inferIns
 
 /-- The limb of the cells written that holds nothing is zero. In the mode `cells`, the limb
 holding no lane in the layout `odd`: cell `0`'s low limb in the odd layout, cell `8`'s high limb in
-the even one, when the instruction writes cell `8` (`outCells` is `all`). For a window at byte `2k`
-(`window` or `place`), the limb of the two cells written that holds none of the window's eighteen
-bytes: the last (cell `1`'s high limb) for `k < 4`, the first (cell `0`'s low limb) otherwise. -/
+the even one, when the instruction writes cell `8` (`outCells` is `all`). For windows at byte `2k`
+(`window` or `place`), the limb of the first two cells written that holds none of the first
+window's eighteen bytes nor its padding byte: the last (cell `1`'s high limb) for `k < 4` (`k < 3`
+with the padding byte, which a window at byte `6` puts in that limb), the first (cell `0`'s low
+limb) for `k ≥ 4`. -/
 def FreeLimbZero (output : Fin 13 → E) : KeccakMode → Prop
   | .cells _ odd outCells =>
     if odd then (output 0).limb 0 = 0 else 8 < outCells.cellCount → (output 8).limb 1 = 0
-  | .window _ k | .place k => if k.val < 4 then (output 1).limb 1 = 0 else (output 0).limb 0 = 0
+  | .window _ _ w | .place _ w =>
+    if w.k.val + w.pad.toNat < 4 then (output 1).limb 1 = 0
+    else if 4 ≤ w.k.val then (output 0).limb 0 = 0 else True
 
 instance {output : Fin 13 → E} {mode : KeccakMode} : Decidable (FreeLimbZero output mode) := by
   cases mode <;> unfold FreeLimbZero <;> infer_instance

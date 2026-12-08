@@ -1221,9 +1221,9 @@ theorem corr_keccak (hcol : ColAgree P col' col) {inst : List E} (hi : inst.leng
     Corr (fun _ _ ↦ True) (keccakProve col' P inst output) (hKeccak P col inst output) := by
   unfold keccakProve hKeccak
   rw [show LeanVM.Protocol.Compile.grindingBits keccakOutputWordBits = 0 by decide,
-    show keccakOutputWordBits = 6 from rfl, List.range_eq_range']
+    show keccakOutputWordBits = 7 from rfl, List.range_eq_range']
   simp only [Script.grindBits, ↓reduceIte, Script.bind_eq, Script.ret_bind]
-  refine Corr.bind (fun wp wp' h ↦ ?_) _ _ (corr_sampleN 6)
+  refine Corr.bind (fun wp wp' h ↦ ?_) _ _ (corr_sampleN 7)
   obtain ⟨rfl, -⟩ := h
   refine Corr.bind (fun c c' h ↦ ?_) _ _
     (corr_layers hcol 24 0 rfl _ (firstClaim_shape _ _ hi))

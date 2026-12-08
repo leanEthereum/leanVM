@@ -38,10 +38,11 @@ import Mathlib.Algebra.Order.Group.Nat
 **Words at cells.** A caller may name a callee's ghost by the word at a cell it never loads (a record's pointer
 field): the certificate lists such cells (`HCert.ders`), value `DB + k` being the word at `ders[k]` (`DerOk`, a
 hypothesis of the instance), and the ghost monomials (`gargs`)
-name it. At a call naming `DB + k`, the cell `ders[k]` is witnessed written first (`derWs`, `DerW`), then the
-callee's preconditions are checked with `DB + k` loaded from it (`derSt`, `src`), so a pointer fact at the cell
-gives the object's cells; the semantics asks those preconditions where the cells are in memory (`DerDef`,
-`CallReq`).
+name it. A cell `[a]·g^d` is read at `a`'s monomial (`derCell`). At a call naming `DB + k`, the cell `ders[k]` is
+witnessed written first (`derWs`, `DerW`), then the callee's preconditions are checked with `DB + k` loaded from it
+(`derSt`, `src`): a pointer fact at the cell gives the object's cells, and the runs at the cell's word an earlier
+call guarantees (`postQ`) are runs at `DB + k` (`promoteQ`), as at a load; the semantics asks those preconditions
+where the cells are in memory (`DerDef`, `CallReq`).
 
 **Frame runs at return.** The certificate may list cells of `frameAddr` runs (`HCert.fas`): cell `i` of a
 `frameAddr p run` whose `run[i]` an atom defines (`atomDst`), both among the top-level atoms before the body's
@@ -621,32 +622,6 @@ noncomputable def reqS (X : CX) (st : CSt) (ms : List CCell) (G : HSig) (ws : Li
     | none => none
   | none => none
 
-/-- The cells `ders[k]`, `k ∈ ks`, each with a point witness: the witnesses left. -/
-noncomputable def derWs (X : CX) (st : CSt) : List ℕ → List Wit → Option (List Wit)
-  | [], ws => some ws
-  | k :: ks, w :: ws => match nth X.ders k with
-    | some c => bif ptOk X st c w then derWs X st ks ws else none
-    | none => none
-  | _ :: _, [] => none
-
-/-- The values `DB + k`, `k ∈ ks`, loaded from the cells `ders[k]` (`src`). -/
-noncomputable def derSt (X : CX) : List ℕ → CSt → CSt
-  | [], st => st
-  | k :: ks, st => match nth X.ders k with
-    | some c => (st.setSrc (DB + k) c).seq fun st ↦ derSt X ks st
-    | none => derSt X ks st
-
-/-- **A callee's preconditions at a call** of `g` on `args` (monomials `ma`): the ghost monomials the
-certificate names, as many as `g` has ghosts, after the arguments; first, the cells of the words at cells they
-name (`derKs`) each witnessed, then the preconditions with those words loaded from their cells (`derSt`). The
-witnesses left. -/
-noncomputable def reqG (X : CX) (st : CSt) (ma : List CCell) (g : FnId) (args : List V) (ws : List Wit) :
-    Option (List Wit) :=
-  bif Nat.beq (gargsOf X.ga g args).length (X.sigOf g).ghosts then
-    (match derWs X st (derKs (gargsOf X.ga g args)) ws with
-    | some ws' => reqS X (derSt X (derKs (gargsOf X.ga g args)) st) (ma ++ gargsOf X.ga g args) (X.sigOf g) ws'
-    | none => none) else none
-
 /-- A fact `(a, g^h)` with `h ≤ j`, `h < 2^62`: the exponent of `a` below `j`. -/
 def hasFU (F : List (CCell × CCell)) (a : CCell) (j : ℕ) : Bool :=
   F.any fun p ↦ p.1.beq a && p.2.bases.isEmpty && Nat.ble p.2.off j && Nat.blt p.2.off capE
@@ -695,6 +670,41 @@ def CSt.addDq (st : CSt) (l : List (CCell × PRun)) : CSt :=
 /-- The runs at the word of the cell `c` (`dq`), the word's monomial `m`, into the run scope. -/
 noncomputable def promoteQ (c m : CCell) (st : CSt) : CSt :=
   pushRL (st.dq.filterMap fun p ↦ bif p.1.beq c then some ⟨m.mul p.2.base, p.2.stride, p.2.lo, p.2.hi⟩ else none) st
+
+/-- **A word's cell at its base's monomial**: `[a]·g^d` as `a`'s monomial times `g^d`; any other cell as it is. -/
+noncomputable def derCell (env : Trie CCell) (c : CCell) : CCell :=
+  match c.bases with
+  | [(a, 1)] => ((getF env a).getD (baseC a)).mul ⟨[], c.off⟩
+  | _ => c
+
+/-- The cells `ders[k]`, `k ∈ ks`, each with a point witness: the witnesses left. -/
+noncomputable def derWs (X : CX) (st : CSt) : List ℕ → List Wit → Option (List Wit)
+  | [], ws => some ws
+  | k :: ks, w :: ws => match nth X.ders k with
+    | some c => bif ptOk X st (derCell st.env c) w then derWs X st ks ws else none
+    | none => none
+  | _ :: _, [] => none
+
+/-- The values `DB + k`, `k ∈ ks`, loaded from the cells `ders[k]` (`src`), the runs at their words in the scope
+(`promoteQ`). -/
+noncomputable def derSt (X : CX) : List ℕ → CSt → CSt
+  | [], st => st
+  | k :: ks, st => match nth X.ders k with
+    | some c =>
+      let c' := derCell st.env c
+      ((st.setSrc (DB + k) c').seq fun st ↦ promoteQ c' (baseC (DB + k)) st).seq fun st ↦ derSt X ks st
+    | none => derSt X ks st
+
+/-- **A callee's preconditions at a call** of `g` on `args` (monomials `ma`): the ghost monomials the
+certificate names, as many as `g` has ghosts, after the arguments; first, the cells of the words at cells they
+name (`derKs`) each witnessed, then the preconditions with those words loaded from their cells (`derSt`). The
+witnesses left. -/
+noncomputable def reqG (X : CX) (st : CSt) (ma : List CCell) (g : FnId) (args : List V) (ws : List Wit) :
+    Option (List Wit) :=
+  bif Nat.beq (gargsOf X.ga g args).length (X.sigOf g).ghosts then
+    (match derWs X st (derKs (gargsOf X.ga g args)) ws with
+    | some ws' => reqS X (derSt X (derKs (gargsOf X.ga g args)) st) (ma ++ gargsOf X.ga g args) (X.sigOf g) ws'
+    | none => none) else none
 
 /-- Signature pointer facts at the slots `ms`. -/
 def instPP (ms : List CCell) : List (CCell × List ℕ) → Option (List (CCell × List ℕ))

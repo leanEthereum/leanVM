@@ -279,11 +279,16 @@ instance : MachineEncoding DerefMode where
 instance : MachineEncoding KeccakOutputCells where
   encodeValue | .one => .constructor 0 [] | .two => .constructor 1 [] | .all => .constructor 2 []
 
+instance : MachineEncoding KeccakWindow where
+  encodeValue
+    | .plain k => .constructor 0 [encodeValue k]
+    | .padded k => .constructor 1 [encodeValue k]
+
 instance : MachineEncoding KeccakMode where
   encodeValue
     | .cells i o n => .constructor 0 [encodeValue i, encodeValue o, encodeValue n]
-    | .window i k => .constructor 1 [encodeValue i, encodeValue k]
-    | .place k => .constructor 2 [encodeValue k]
+    | .window i wd w => .constructor 1 [encodeValue i, encodeValue wd, encodeValue w]
+    | .place wd w => .constructor 2 [encodeValue wd, encodeValue w]
 
 instance : MachineEncoding LeanIsaInstruction where
   encodeValue

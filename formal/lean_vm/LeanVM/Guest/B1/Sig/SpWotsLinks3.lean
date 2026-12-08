@@ -1,8 +1,7 @@
 /-
   LeanVM.Guest.B1.Sig.SpWotsLinks3
 
-  `sp_wots`'s link, pieces `12` to `14`, and its owners: distinct, the parameters, the values the
-  decoder reads.
+  `sp_wots`'s link, pieces `15` to `19`, and its owners: distinct, the parameters, the values the decoder reads.
 -/
 
 module
@@ -17,11 +16,15 @@ open LeanVM.Guest.Ref
 
 public section
 
-theorem sp_piece_12 : spPiece 12 = true :=
+theorem sp_piece_15 : spPiece 15 = true :=
   spPiece_of (by kernel_rfl) (by decide +kernel)
-theorem sp_piece_13 : spPiece 13 = true :=
+theorem sp_piece_16 : spPiece 16 = true :=
   spPiece_of (by kernel_rfl) (by decide +kernel)
-theorem sp_piece_14 : spPiece 14 = true :=
+theorem sp_piece_17 : spPiece 17 = true :=
+  spPiece_of (by kernel_rfl) (by decide +kernel)
+theorem sp_piece_18 : spPiece 18 = true :=
+  spPiece_of (by kernel_rfl) (by decide +kernel)
+theorem sp_piece_19 : spPiece 19 = true :=
   spPiece_of (by kernel_rfl) (by decide +kernel)
 
 /-- No two values own one name. -/

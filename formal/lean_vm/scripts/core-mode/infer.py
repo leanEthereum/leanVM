@@ -297,6 +297,7 @@ SIGS = {}
 PFR = ('__pfr__',)   # the key of a selector arm's pointer runs among its kept heap words (`cond`)
 PF = ('__pf__',)     # and of its pointer facts
 GB = 1 << 20   # ghost slot j is the value `GB + j`
+DB = 1 << 19   # value `DB + k` is the word at the cell `ders[k]` (`HCert.ders`)
 
 
 # ---- the pass
@@ -447,6 +448,7 @@ class Pass:
         self.path = []                   # the branch conditions in scope: ('ite', c, zero?) or ('arm', x, j)
         self.rpath = collections.defaultdict(list)   # residual -> the paths it was asked under
         self.sites = []                  # (callee, args, ghost instantiation, path), every call met (`emitc.py`)
+        self.ders = []                   # words at cells never loaded: value `DB + k` is the word at `ders[k]` (`HCert.ders`)
         for s in stmts(self.body):
             if s[0] == 'a' and s[1][0] in ('add', 'mul', 'const', 'copy'):
                 self.defs.setdefault(s[1][1], s[1])
@@ -1211,10 +1213,22 @@ class Pass:
 
     def argword(self, st, args, a):
         """The word at cell `d` past argument `q - 2`'s word: the value a top-level `load` names there
-        (`CoreMode.hpValS`), as its monomial."""
+        (`CoreMode.hpValS`), as its monomial; else the word at that cell, the value `DB + k` of the cell `ders[k] =
+        [arg]·g^d` (`CoreMode.ghostW`), its runs at words (a callee's `postQ`) in scope at their word
+        (`CoreMode.derSt`)."""
         import callc
         n = callc.hp_val_s(self.body, args[a[1] - 2], a[2])
-        return self.mono(st, n) if n is not None else None
+        if n is not None:
+            return self.mono(st, n)
+        c = mk(((args[a[1] - 2], 1),), a[2])
+        if c not in self.ders:
+            self.ders.append(c)
+        m = mk(((DB + self.ders.index(c), 1),), 0)
+        cn = mmul(self.mono(st, args[a[1] - 2]), mk((), a[2]))
+        for c2, r in st.dq:
+            if c2 == cn:
+                self.pushR(st, (mmul(m, r[0]), r[1], r[2], r[3]))
+        return m
 
     def call(self, st, f, args, rets, cond=None, conditional=False, conds=None, record=True):
         G = SIGS.get(f)

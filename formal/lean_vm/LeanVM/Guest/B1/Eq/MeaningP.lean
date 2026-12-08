@@ -23,7 +23,7 @@ meaning (proved as `…_holds`). The inline helpers `eqtree`, `eqtree_frame`
 | function | meaning |
 | --- | --- |
 | `eq_prefix_run__L{n}` | `chain[j] = seed · Π_{k<j} (a_k + b1_k)`, `j ≤ n` |
-| `eq_prefix_chain` | `count = g^n`, `n < 41`, and `eq_prefix_run__L{n}` |
+| `eq_prefix_chain` | `count = g^n`, `n < 35`, and `eq_prefix_run__L{n}` |
 | `plus_one_run__L{n}` | `out[k] = 1 + src[k]`, `k < n` |
 | `rs_eq_rows__L{n}` | one row of `ringWeight`'s products over `n ≤ 8` coordinates |
 | `rs_eq_run` | the rows of `ringWeight`'s products, eight coordinates a row |
@@ -55,33 +55,34 @@ def MeaningEqPrefixRun (n : ℕ) (rd : Reader) : List E → List E → Prop
   | [chain, seed, a, b1], rets => EqPrefix rd chain seed a b1 n ∧ rets = [0]
   | _, _ => False
 
-/-- The specializations' indices, `eq_prefix_run__L{n}`, `n ≤ 40` (`eq_prefix_chain`'s dispatch
+/-- The specializations' indices, `eq_prefix_run__L{n}`, `n ≤ 34` (`eq_prefix_chain`'s dispatch
 list). -/
 def eqPrefixRunNames : List FnId :=
-    [fn_idx% «eq_prefix_run__L0», fn_idx% «eq_prefix_run__L1», fn_idx% «eq_prefix_run__L2», fn_idx% «eq_prefix_run__L3»,
-      fn_idx% «eq_prefix_run__L4», fn_idx% «eq_prefix_run__L5», fn_idx% «eq_prefix_run__L6», fn_idx% «eq_prefix_run__L7»,
-      fn_idx% «eq_prefix_run__L8», fn_idx% «eq_prefix_run__L9», fn_idx% «eq_prefix_run__L10», fn_idx% «eq_prefix_run__L11»,
-      fn_idx% «eq_prefix_run__L12», fn_idx% «eq_prefix_run__L13», fn_idx% «eq_prefix_run__L14», fn_idx% «eq_prefix_run__L15»,
-      fn_idx% «eq_prefix_run__L16», fn_idx% «eq_prefix_run__L17», fn_idx% «eq_prefix_run__L18», fn_idx% «eq_prefix_run__L19»,
-      fn_idx% «eq_prefix_run__L20», fn_idx% «eq_prefix_run__L21», fn_idx% «eq_prefix_run__L22», fn_idx% «eq_prefix_run__L23»,
-      fn_idx% «eq_prefix_run__L24», fn_idx% «eq_prefix_run__L25», fn_idx% «eq_prefix_run__L26», fn_idx% «eq_prefix_run__L27»,
-      fn_idx% «eq_prefix_run__L28», fn_idx% «eq_prefix_run__L29», fn_idx% «eq_prefix_run__L30», fn_idx% «eq_prefix_run__L31»,
-      fn_idx% «eq_prefix_run__L32», fn_idx% «eq_prefix_run__L33», fn_idx% «eq_prefix_run__L34», fn_idx% «eq_prefix_run__L35»,
-      fn_idx% «eq_prefix_run__L36», fn_idx% «eq_prefix_run__L37», fn_idx% «eq_prefix_run__L38», fn_idx% «eq_prefix_run__L39»,
-      fn_idx% «eq_prefix_run__L40»]
+    [fn_idx% «eq_prefix_run__L0», fn_idx% «eq_prefix_run__L1», fn_idx% «eq_prefix_run__L2»,
+      fn_idx% «eq_prefix_run__L3», fn_idx% «eq_prefix_run__L4», fn_idx% «eq_prefix_run__L5»,
+      fn_idx% «eq_prefix_run__L6», fn_idx% «eq_prefix_run__L7», fn_idx% «eq_prefix_run__L8»,
+      fn_idx% «eq_prefix_run__L9», fn_idx% «eq_prefix_run__L10», fn_idx% «eq_prefix_run__L11»,
+      fn_idx% «eq_prefix_run__L12», fn_idx% «eq_prefix_run__L13», fn_idx% «eq_prefix_run__L14»,
+      fn_idx% «eq_prefix_run__L15», fn_idx% «eq_prefix_run__L16», fn_idx% «eq_prefix_run__L17»,
+      fn_idx% «eq_prefix_run__L18», fn_idx% «eq_prefix_run__L19», fn_idx% «eq_prefix_run__L20»,
+      fn_idx% «eq_prefix_run__L21», fn_idx% «eq_prefix_run__L22», fn_idx% «eq_prefix_run__L23»,
+      fn_idx% «eq_prefix_run__L24», fn_idx% «eq_prefix_run__L25», fn_idx% «eq_prefix_run__L26»,
+      fn_idx% «eq_prefix_run__L27», fn_idx% «eq_prefix_run__L28», fn_idx% «eq_prefix_run__L29»,
+      fn_idx% «eq_prefix_run__L30», fn_idx% «eq_prefix_run__L31», fn_idx% «eq_prefix_run__L32»,
+      fn_idx% «eq_prefix_run__L33», fn_idx% «eq_prefix_run__L34»]
 
-/-- `eq_prefix_run__L{n}`'s core IR is its meaning, `n ≤ 40`. -/
+/-- `eq_prefix_run__L{n}`'s core IR is its meaning, `n ≤ 34`. -/
 def eq_prefix_run_SpecP (P : Program) : Prop :=
-  ∀ n ≤ 40, ∀ (rd : Reader) (args rets : List E),
+  ∀ n ≤ 34, ∀ (rd : Reader) (args rets : List E),
     P.Rel rd (eqPrefixRunNames.getD n 0) args rets ↔
       MeaningEqPrefixRun n rd args rets
 
-/-- **`eq_prefix_chain(chain, seed, a, b1, count_g)`**: `count_g = g^n` with `n < 41`
+/-- **`eq_prefix_chain(chain, seed, a, b1, count_g)`**: `count_g = g^n` with `n < 35`
 (`assert log(count_g) < EQ_CHAIN_ARMS`, its range check's memory facts kept), and the prefix
 products up to `n`. -/
 def MeaningEqPrefixChain (rd : Reader) : List E → List E → Prop
   | [chain, seed, a, b1, cg], rets =>
-      rets = [] ∧ RangeChecked rd cg (gen ^ 40) ∧ ∃ n < 41, cg = gen ^ n ∧ EqPrefix rd chain seed a b1 n
+      rets = [] ∧ RangeChecked rd cg (gen ^ 34) ∧ ∃ n < 35, cg = gen ^ n ∧ EqPrefix rd chain seed a b1 n
   | _, _ => False
 
 /-- `eq_prefix_chain`'s core IR is its meaning. -/

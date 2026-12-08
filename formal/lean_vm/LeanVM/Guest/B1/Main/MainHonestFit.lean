@@ -50,8 +50,8 @@ theorem forall₂_of_map_length : ∀ (l : List (List E)) (ss : List ℕ), l.map
 theorem length_daCells (c : DaClaim) : (daCells c).length = 3 := by
   simp [daCells, digestCells]
 
-theorem length_claimCells (r p : BitVec 128) (m : BitVec 256) : (claimCells r p m).length = 4 := by
-  simp [claimCells, cellsOfBytes, claimBytesOf, HashSig.littleEndianBytes]
+theorem length_claimCells (r p : BitVec 144) (m : BitVec 256) : (claimCells r p m).length = 6 := by
+  simp [claimCells, cellsOfBytes, length_claimBytesOf]
 
 theorem length_flatMap_const {α : Type} (l : List α) (f : α → List E) (k : ℕ)
     (h : ∀ a ∈ l, (f a).length = k) : (l.flatMap f).length = k * l.length := by
@@ -75,14 +75,14 @@ theorem hOwn_lengths (hlog : Nat.log2 bytecode.length = 23) (hr : NodeRelation b
   have hsh := hr.child_shapes
   simp only [hOwn, mSizes, List.map_cons, List.map_nil, List.cons.injEq]
   refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, trivial⟩
-  · rw [length_flatMap_const _ xmssCells 4
+  · rw [length_flatMap_const _ xmssCells 6
       fun c _ => length_claimCells _ _ _]
     simp [hData, MainData.X]
-  · rw [length_flatMap_const _ sphincsCells 4
+  · rw [length_flatMap_const _ sphincsCells 6
       fun c _ => length_claimCells _ _ _]
     simp [hData, MainData.Y]
-  · exact length_hCover
   · simp
+  · exact length_hCover
   · rw [length_flatMap_const _ _ 2 fun c _ => by simp [digestCells]]
     simp [hData]
   · rw [length_flatMap_const _ _ 2 fun c _ => by simp [digestCells]]
@@ -271,7 +271,7 @@ theorem hMainMem (hlog : Nat.log2 bytecode.length = 23) (hr : NodeRelation bytec
     hR 4 (by omega)
   have hdig := daPick_digest hr
   obtain ⟨-, hda, -, hz⟩ := hr
-  refine ⟨hR 3 (by omega), ?_, ?_, ?_, ?_, ?_, h0, h1⟩
+  refine ⟨hR 2 (by omega), ?_, ?_, ?_, ?_, ?_, h0, h1⟩
   · have := hR 8 (by omega) 0 (by simp [hOwn])
     simpa [hOwn, MainData.toIn, hData, hW] using this
   · have := hR 8 (by omega) w.children.length (by simp [hOwn])

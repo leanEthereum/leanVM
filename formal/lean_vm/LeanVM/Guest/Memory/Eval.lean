@@ -388,6 +388,7 @@ theorem holds_transfer : ∀ (a : Atom), a.Holds rd σ →
         ⟨h.2.2.1, he _ (List.mem_cons_of_mem _ List.mem_cons_self)⟩⟩
   | .assertInK .., h, _ => h
   | .keccak .., h, _ => h
+  | .keccakMode .., h, _ => h
   | .touch .., h, he => ⟨h.1, he _ (List.mem_singleton_self _)⟩
   | .frameAddr p run, h, he => by
       refine ⟨h.1, fun k hk w hw => ?_⟩
@@ -425,6 +426,7 @@ theorem atomEqns_read {κ : ℕ} (hκ : κ < 64) {L : MemoryImage κ} :
   | .assertNe .., _, _, hq, _ => (List.not_mem_nil hq).elim
   | .assertInK .., _, _, hq, _ => (List.not_mem_nil hq).elim
   | .keccak .., _, _, hq, _ => (List.not_mem_nil hq).elim
+  | .keccakMode .., _, _, hq, _ => (List.not_mem_nil hq).elim
   | .hint _, _, _, hq, _ => (List.not_mem_nil hq).elim
 
 theorem mem_evEqns {es : List Ev} {a : Atom} (ha : Ev.atom a ∈ es) {q : K × E}

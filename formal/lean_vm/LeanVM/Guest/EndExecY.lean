@@ -249,7 +249,7 @@ theorem runOp_cursor {C : Ctx} {s s' : St} {op : Op} (e : runOp C s op = .ok s')
       simp only [pure_ok] at e
       subst e
       exact (cur_logOr h3).trans ((cur_logOr h2).trans (cur_withMem h1))
-  | keccak ins out inOdd outOdd count =>
+  | keccak ins out mode =>
     simp only [runOp, bind_ok, pure_ok] at e
     obtain ⟨_, -, _, -, _, -, s1, h1, rfl⟩ := e
     have := cur_withMem h1

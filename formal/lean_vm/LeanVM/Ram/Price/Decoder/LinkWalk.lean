@@ -183,7 +183,7 @@ theorem readOutK_price_le {n : ℕ} (hn : n < 2 ^ 64) (r : Read) (hos : Openings
     (hN : openCount r.openings ≤ 512) :
     decoderSkelNC.price n r.scalars +
         skelBytesKC.price (decoderSkelN n r.scalars) [] r.scalars r.openings [] ≤
-      940800000 + openCount r.openings * 926000 +
+      1043800000 + openCount r.openings * 926000 +
         openCount r.openings * openCount r.openings * 1300 := by
   have hf := decoderSkelN_fit n r.scalars
   have e1 := decoderSkelN_price_le hn r.scalars

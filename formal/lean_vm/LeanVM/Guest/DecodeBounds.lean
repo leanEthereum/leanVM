@@ -27,19 +27,19 @@ import LeanVM.Guest.Bytecode
 
 * `decoderExplains_decode`: `decode`'s decodings explain the public input (`guest_knowledge`);
 * **`encode_decode_length_le`**: on a valid execution, the encoding of `decode`'s decoding has at
-  most `outBound κ = 11726489 + 10576 · 2^κ` numbers;
+  most `outBound κ = 11726489 + 13184 · 2^κ` numbers;
 * `kid_scalars_le`: on a valid execution, each child's `verify_sub` frame read at most `8192`
   scalars;
 * `decoderInput_length_le`: the decoder's input, the program and the execution, at most
-  `6291459 + 2 · 2^κ` numbers.
+  `6815747 + 2 · 2^κ` numbers.
 
 The output's length does not grow with the steps: every list the decoder builds is counted by a
 word of `main`'s frame that `main`'s checks bound (`MainFacts`, `validCounts_of`), or has a fixed
 length. Through `decode_eq_numbered` the decoding is the IV, the statement `decStmt` and the
 witness `decWitN`, so its length is a sum of:
 
-* the IV, `4`; the statement, `57 + 64·(x + s)` at most, its `x` leanXMSS and `s` leanSPHINCS
-  claims (`64` bytes each) at most `2^κ` each, its deferred claim `24` cells at most;
+* the IV, `4`; the statement, `57 + 68·(x + s)` at most, its `x` leanXMSS and `s` leanSPHINCS
+  claims (`68` bytes each) at most `2^κ` each, its deferred claim `24` cells at most;
 * the children, at most `16`, each a statement whose claims lie in the two regions of the coverage
   table (`kidSlots`, at most `2^κ` slots together), a claim, and a proof, a number a byte: the
   deferring verifier's typed run accepts what the child's frame read
@@ -48,7 +48,7 @@ witness `decWitN`, so its length is a sum of:
   whatever the frames hold (`proofBytesTab_le`, by evaluation over the `44` sizes and rates: one
   opening a sampled query, a level-0 leaf of at most `127` words, a deeper one of `2 I`, a path of
   the level's depth);
-* the raw signatures, at most `2^κ` of each scheme, `1620` bytes a leanXMSS one and `7804` a
+* the raw signatures, at most `2^κ` of each scheme, `1962` bytes a leanXMSS one and `9998` a
   leanSPHINCS one with their claims;
 * the DA matrix, at most `DA_MAX_ROWS = 32` rows of `2^14` words; the hints, `97`.
 -/
@@ -61,8 +61,8 @@ open LeanVM.Guest.Core LeanVM.Guest.B1 LeanVM.Guest.B1.Main LeanVM.Guest.Fast Le
 open LeanVM.Guest.DecodeR (phaseBytes phasesBytes)
 
 /-- **The bound on the decoder's output's length**, on a memory of `2^κ` words:
-`11726489 + 10576 · 2^κ`. -/
-@[expose] public def outBound (κ : ℕ) : ℕ := 11726489 + 10576 * 2 ^ κ
+`11726489 + 13184 · 2^κ`. -/
+@[expose] public def outBound (κ : ℕ) : ℕ := 11726489 + 13184 * 2 ^ κ
 
 /-! ## Lengths of encodings -/
 
@@ -101,12 +101,12 @@ theorem length_encode_bytes {n : ℕ} (v : Vector UInt8 n) : (encode v).length =
   rw [encode_vector, List.length_flatMap]
   simp only [h, List.map_const', List.sum_replicate_nat, Vector.length_toList, Nat.mul_one]
 
-theorem length_encode_xmssClaim (c : LeanXmssClaim) : (encode c).length = 64 := by
-  show (encode c.1.bytes ++ encode c.2.bytes).length = 64
+theorem length_encode_xmssClaim (c : LeanXmssClaim) : (encode c).length = 68 := by
+  show (encode c.1.bytes ++ encode c.2.bytes).length = 68
   rw [List.length_append, length_encode_bytes, length_encode_bytes]
 
-theorem length_encode_sphincsClaim (c : LeanSphincsClaim) : (encode c).length = 64 := by
-  show (encode c.1.bytes ++ encode c.2.bytes).length = 64
+theorem length_encode_sphincsClaim (c : LeanSphincsClaim) : (encode c).length = 68 := by
+  show (encode c.1.bytes ++ encode c.2.bytes).length = 68
   rw [List.length_append, length_encode_bytes, length_encode_bytes]
 
 theorem length_encode_Es (l : List E) : (encode l).length = 1 + l.length * 2 :=
@@ -119,12 +119,12 @@ theorem length_encode_bytecodeClaim (c : BytecodeClaim) :
   omega
 
 theorem length_encode_statement (s : NodeStatement) :
-    (encode s).length = 9 + 64 * s.claims.xmss.length + 64 * s.claims.sphincs.length +
+    (encode s).length = 9 + 68 * s.claims.xmss.length + 68 * s.claims.sphincs.length +
       2 * s.deferredClaim.bytecodePoint.length := by
   rw [encode_nodeStatement, encode_nodeClaims, List.length_append, List.length_append,
     List.length_append,
-    length_encode_list_eq s.claims.xmss 64 (fun c _ ↦ length_encode_xmssClaim c),
-    length_encode_list_eq s.claims.sphincs 64 (fun c _ ↦ length_encode_sphincsClaim c),
+    length_encode_list_eq s.claims.xmss 68 (fun c _ ↦ length_encode_xmssClaim c),
+    length_encode_list_eq s.claims.sphincs 68 (fun c _ ↦ length_encode_sphincsClaim c),
     length_encode_digest,
     length_encode_bytecodeClaim]
   omega
@@ -132,14 +132,14 @@ theorem length_encode_statement (s : NodeStatement) :
 /-! ### Signatures -/
 
 theorem length_encode_xmssRaw (p : LeanXmssClaim × LeanXmss.Signature) :
-    (encode p).length = 1620 := by
-  show (encode p.1 ++ encode p.2.bytes).length = 1620
+    (encode p).length = 1962 := by
+  show (encode p.1 ++ encode p.2.bytes).length = 1962
   rw [List.length_append, length_encode_xmssClaim, length_encode_bytes]
   rfl
 
 theorem length_encode_sphincsRaw (p : LeanSphincsClaim × Sphincs.Signature) :
-    (encode p).length = 7804 := by
-  show (encode p.1 ++ encode p.2.bytes).length = 7804
+    (encode p).length = 9998 := by
+  show (encode p.1 ++ encode p.2.bytes).length = 9998
   rw [List.length_append, length_encode_sphincsClaim, length_encode_bytes]
   rfl
 
@@ -420,7 +420,7 @@ theorem fixed_point_le (rd : Reader) (p : E) :
   omega
 
 theorem length_decStmt_le (σ : Val) (rd : Reader) {M : ℕ} (hc : ValidCounts σ M) :
-    (encode (decStmt σ rd)).length ≤ 57 + 128 * M := by
+    (encode (decStmt σ rd)).length ≤ 57 + 136 * M := by
   have hx := hc.xClaims
   have hs := hc.sClaims
   have hp := point_le rd (σ (.n (val% «main» "defer_stmt")))
@@ -437,7 +437,7 @@ theorem length_kidSlots_le (rd : Reader) (σ : Val) (lo len a b : ℕ) :
     exact (List.length_filter_le _ _).trans (by simp)
 
 theorem length_kidStmt_le (rd : Reader) (σ : Val) (c : ℕ) {M : ℕ} (hc : ValidCounts σ M) :
-    (encode (kidStmt rd σ c)).length ≤ 57 + 64 * M := by
+    (encode (kidStmt rd σ c)).length ≤ 57 + 68 * M := by
   have hsl := hc.slots
   have hp := point_le rd (σ (.n (val% «main» "child_carried")) * gen ^ (24 * c))
   have h1 := length_kidSlots_le rd σ 0 (lxSlots σ) (countOf rd σ c) (countOf rd σ (c + 1))
@@ -450,7 +450,7 @@ theorem length_kidStmt_le (rd : Reader) (σ : Val) (c : ℕ) {M : ℕ} (hc : Val
 /-- A child of the decoding: its statement, its proof's claim, its proof of at most `P` bytes. -/
 theorem length_decKid_le (rd : Reader) (σ : Val) (wV : List E → Proof) {M c P : ℕ}
     (hc : ValidCounts σ M) (hp : (wV (subArgs rd σ c)).length ≤ P) :
-    (encode (decKid rd σ wV c)).length ≤ 109 + P + 64 * M := by
+    (encode (decKid rd σ wV c)).length ≤ 109 + P + 68 * M := by
   have hs := length_kidStmt_le rd σ c hc
   have hf := fixed_point_le rd (σ (.n (val% «main» "child_fresh")) * gen ^ (24 * c))
   rw [decKid, encode_child, List.length_append, List.length_append, length_encode_bytecodeClaim]
@@ -467,8 +467,8 @@ variable (bytecode : List K) (rd : Reader) (σ : Val) (Vn : NFrames) (cl : E →
 theorem length_children_le {M P : ℕ} (hc : ValidCounts σ M)
     (hp : ∀ c < nKids σ,
       (kidBytesN bytecode rd (Vn (fn_idx% verify_sub) (subArgs rd σ c) []) Vn cl).length ≤ P) :
-    (encode (decWitN bytecode σ rd Vn cl).children).length ≤ 1 + 16 * (109 + P + 64 * M) := by
-  have h := length_encode_list_le (decWitN bytecode σ rd Vn cl).children (109 + P + 64 * M)
+    (encode (decWitN bytecode σ rd Vn cl).children).length ≤ 1 + 16 * (109 + P + 68 * M) := by
+  have h := length_encode_list_le (decWitN bytecode σ rd Vn cl).children (109 + P + 68 * M)
     fun k hk ↦ by
       obtain ⟨c, hc', rfl⟩ := List.mem_map.1 hk
       exact length_decKid_le rd σ _ hc (hp c (List.mem_range.1 hc'))
@@ -476,19 +476,19 @@ theorem length_children_le {M P : ℕ} (hc : ValidCounts σ M)
     show ((List.range (nKids σ)).map _).length ≤ 16
     rw [List.length_map, List.length_range]
     exact hc.kids
-  have := Nat.mul_le_mul_right (109 + P + 64 * M) hn
+  have := Nat.mul_le_mul_right (109 + P + 68 * M) hn
   omega
 
 theorem length_xmssRaws :
-    (encode (decWitN bytecode σ rd Vn cl).xmssSignatures).length = 1 + nRawX σ * 1620 := by
-  rw [length_encode_list_eq _ 1620 fun p _ ↦ length_encode_xmssRaw p]
-  show 1 + ((List.range (nRawX σ)).map _).length * 1620 = _
+    (encode (decWitN bytecode σ rd Vn cl).xmssSignatures).length = 1 + nRawX σ * 1962 := by
+  rw [length_encode_list_eq _ 1962 fun p _ ↦ length_encode_xmssRaw p]
+  show 1 + ((List.range (nRawX σ)).map _).length * 1962 = _
   rw [List.length_map, List.length_range]
 
 theorem length_sphincsRaws :
-    (encode (decWitN bytecode σ rd Vn cl).sphincsSignatures).length = 1 + nRawS σ * 7804 := by
-  rw [length_encode_list_eq _ 7804 fun p _ ↦ length_encode_sphincsRaw p]
-  show 1 + ((List.range (nRawS σ)).map _).length * 7804 = _
+    (encode (decWitN bytecode σ rd Vn cl).sphincsSignatures).length = 1 + nRawS σ * 9998 := by
+  rw [length_encode_list_eq _ 9998 fun p _ ↦ length_encode_sphincsRaw p]
+  show 1 + ((List.range (nRawS σ)).map _).length * 9998 = _
   rw [List.length_map, List.length_range]
 
 theorem length_dvWitN_le (σ' : Val) : (encode (dvWitN σ' Vn)).length ≤ 1048609 := by
@@ -541,7 +541,7 @@ theorem length_decoding_le (bytecode : List K) (rd : Reader) (σ : Val) (Vn : NF
     (hp : ∀ c < nKids σ,
       (kidBytesN bytecode rd (Vn (fn_idx% verify_sub) (subArgs rd σ c) []) Vn cl).length ≤ P) :
     (encode (⟨decIv σ, decStmt σ rd, decWitN bytecode σ rd Vn cl⟩ : Decoding)).length ≤
-      1048777 + 16 * (109 + P) + 10576 * M := by
+      1048777 + 16 * (109 + P) + 13184 * M := by
   have h1 := length_children_le bytecode rd σ Vn cl hc hp
   have h2 := length_xmssRaws bytecode rd σ Vn cl
   have h3 := length_sphincsRaws bytecode rd σ Vn cl
@@ -596,7 +596,7 @@ public theorem kid_scalars_le {input : PublicInput} {t : Execution guestProgram}
   (kid_bounds hv hc).2
 
 /-- **The decoder's output is short**: on a valid execution of the guest, the decoding's encoding
-has at most `outBound κ = 11726489 + 10576 · 2^κ` numbers. Each child's proof is at most
+has at most `outBound κ = 11726489 + 13184 · 2^κ` numbers. Each child's proof is at most
 `16 * 8192 + 536176` bytes: the deferring verifier's typed run accepts what the child's frame read
 (`guest_children_typed`). -/
 public theorem encode_decode_length_le {input : PublicInput} {t : Execution guestProgram}
@@ -666,7 +666,7 @@ public theorem decode_short : ∀ input (t : Execution guestProgram),
 numbers. -/
 public theorem decoderInput_length_le (t : Execution guestProgram) :
     (CostMachine.encodeGuestWitnessDecoderInput guestProgram t).length ≤
-      6291459 + 2 * 2 ^ t.logMemorySize := by
+      6815747 + 2 * 2 ^ t.logMemorySize := by
   have hp := Ram.encode_program_length_le guestProgram
   rw [guest_logSize] at hp
   have ht : (CostMachine.encode t).length = 2 * 2 ^ t.logMemorySize + 2 := by

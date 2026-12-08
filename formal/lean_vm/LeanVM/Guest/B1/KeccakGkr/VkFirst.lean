@@ -7,13 +7,24 @@
 module
 
 import LeanVM.Guest.B1.KeccakGkr.VkHead
+import LeanVM.Guest.B1.KeccakGkr.VkIn
 public import LeanVM.Guest.B1.KeccakGkr.VkSpec
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.verify_keccak
 public import LeanVM.Guest.B1.KeccakGkr.VkT
+import LeanVM.Guest.B1.KeccakGkr.PackLoop
 import LeanVM.Protocol.Verifier.EqKernel
 import Mathlib.Data.List.GetD
 import Mathlib.Logic.Equiv.PartialEquiv
+
+/-!
+# The first claim
+
+`vkFirstT_holds`: from the table's point `chis` at `chi`, the output word's coordinates `wp` at
+`r_word` and the output words `outs`, the guest writes the record of `keccakFirstClaim`: its
+instance weights `eqKernel` of the pack coordinates, its point the rest of the instance
+coordinates (`chi·g^4`), its word table `eqKernel wp` (`word_tree·g^62`), its value their dot.
+-/
 
 namespace LeanVM.Guest.B1.VerifySub
 
@@ -27,41 +38,9 @@ variable {C : CallRel} {rd : Reader} {σ : Val}
 
 /-! ## Dot products of loaded words -/
 
-/-- **A dot product of loaded pairs**: the words at `p`, `q` the offsets give are `P k`, `Q k`. -/
-theorem pairsDotT_holds {p q : V} {offs : List (ℕ × ℕ)} {b : ℕ} {P Q : ℕ → E}
-    (hP : ∀ k < offs.length, ∀ v, LoadHolds rd (σ p) (offs.getD k (0, 0)).1 v → v = P k)
-    (hQ : ∀ k < offs.length, ∀ v, LoadHolds rd (σ q) (offs.getD k (0, 0)).2 v → v = Q k)
-    (h2 : 2 ≤ offs.length) {next : Prop} {kret : List E → Prop}
-    (h : Stmt.HoldsList C rd σ (pairsDotT p q offs b) next kret) :
-    σ (.n (pairsDotV b offs.length)) = ∑ k ∈ range offs.length, P k * Q k ∧ next := by
-  rw [pairsDotT, holdsList_range_flatten _ _ (fun k ↦ by split <;> rfl)] at h
-  obtain ⟨hall, hn⟩ := h
-  have acc : ∀ k, 1 ≤ k → k < offs.length →
-      σ (.n (b + 4 * k + 2)) = ∑ j ∈ range (k + 1), P j * Q j := by
-    intro k
-    induction k with
-    | zero => intro h; omega
-    | succ k ih =>
-      intro _ hk
-      have hb := hall (k + 1) hk
-      simp only [show k + 1 ≠ 0 by omega, ↓reduceIte, Stmt.HoldsList, Stmt.Holds, Atom.Holds,
-        and_true] at hb
-      obtain ⟨l1, l2, m, a⟩ := hb
-      rw [show b + 4 * (k + 1) + 2 = b + 4 * (k + 1) + 2 from rfl, a, m,
-        hP (k + 1) hk _ l1, hQ (k + 1) hk _ l2, Finset.sum_range_succ _ (k + 1)]
-      congr 1
-      rcases Nat.eq_zero_or_pos k with rfl | hk0
-      · have h0 := hall 0 (by omega)
-        simp only [↓reduceIte, Stmt.HoldsList, Stmt.Holds, Atom.Holds, and_true] at h0
-        obtain ⟨l1', l2', m'⟩ := h0
-        simp only [↓reduceIte, zero_add, Finset.sum_range_one]
-        rw [m', hP 0 (by omega) _ l1', hQ 0 (by omega) _ l2']
-      · simp only [show ¬ (k + 1 = 1) by omega, ↓reduceIte]
-        rw [show b + 4 * (k + 1) - 2 = b + 4 * k + 2 by omega]
-        exact ih (by omega) (by omega)
-  refine ⟨?_, hn⟩
-  rw [pairsDotV, acc (offs.length - 1) (by omega) (by omega), show offs.length - 1 + 1 =
-    offs.length by omega]
+/-- The `k`-th of `consecOffs p q n` is `(p + k, q + k)`. -/
+theorem consecOffs_getD {p q n k : ℕ} (hk : k < n) : (consecOffs p q n).getD k (0, 0) = (p + k, q + k) := by
+  simp [consecOffs, List.getD_eq_getElem?_getD, List.getElem?_range hk]
 
 theorem list_sum_eq_range : ∀ (l : List E), l.sum = ∑ i ∈ range l.length, l.getD i 0
   | [] => by simp
@@ -75,111 +54,106 @@ theorem sumE_eqKernel (pt : List E) : sumE (eqKernel pt) = 1 := by
   rw [eqKernel_getD]
   simp only [Finset.mem_range.1 hw, ↓reduceIte]
 
-/-! ## Equality trees on the heap -/
+theorem word_g62 : word 4611686018427387904 0 = gen ^ 62 := by
+  rw [show (4611686018427387904 : ℕ) = 2 ^ 62 from rfl]; exact word_two_pow (by decide)
 
-/-- An `eqtree`'s last level: from the point's words `rs` at `p` (from `po`), the weights
-`eqKernel rs` at `o` from `2^n - 2`. -/
-theorem eqtreeT_last {p o : V} {po b n : ℕ} (hn : 1 ≤ n) {rs : List E} (hrs : rs.length = n)
-    (hpt : ∀ t < n, LoadHolds rd (σ p) (po + t) (rs.getD t 0)) {next : Prop}
-    {kret : List E → Prop} (h : Stmt.HoldsList C rd σ (eqtreeT p o po b n) next kret) :
-    (∀ i < 2 ^ n, LoadHolds rd (σ o) (2 ^ n - 2 + i) ((eqKernel rs).getD i 0)) ∧ next := by
-  obtain ⟨hA, hnx⟩ := (holdsList_atoms (eqtreeT_atoms p o po b n) next kret).1 h
-  refine ⟨fun i hi ↦ ?_, hnx⟩
-  have := eqtree_sound hn hA hrs hpt n hn le_rfl i hi
-  rwa [show rs.take n = rs by rw [← hrs]; exact List.take_length] at this
+/-- A point's words at `p` read at `p·g^a` past the first `a`. -/
+theorem readsAt_drop {p : E} {xs : List E} (h : ReadsAt rd p xs) (a : ℕ) :
+    ReadsAt rd (p * gen ^ a) (xs.drop a) := by
+  intro k hk
+  rw [loadHolds_mul_gen_pow, List.getElem_drop]
+  exact h (a + k) (by simp at hk; omega)
 
-theorem word_2p30 : word 1073741824 0 = gen ^ 30 := by
-  rw [show (1073741824 : ℕ) = 2 ^ 30 from rfl]; exact word_two_pow (by decide)
+/-- A prefix of the words. -/
+theorem readsAt_take {p : E} {xs : List E} (h : ReadsAt rd p xs) (a : ℕ) :
+    ReadsAt rd p (xs.take a) := by
+  intro k hk
+  rw [List.getElem_take]
+  exact h k (by simp at hk; omega)
 
-/-- **The first claim's record**. -/
-theorem vkFirstT_holds {τ : ℕ} (hτ1 : 9 ≤ τ) {chis outs rl : List E} {r0 : E}
-    (hchi : τ ≤ chis.length) (hzv : ∀ i < 4, LoadHolds rd (σ (.n (val% «verify_keccak» "z_vals"))) i (chis.getD i 0))
-    (hrl : rl.length = 5) (hrlL : ∀ i < 5, LoadHolds rd (σ (.n (val% «verify_keccak» "r_lane"))) i (rl.getD i 0))
-    (hseg : LoadHolds rd (σ (.n (val% «verify_keccak» "segment"))) 0 r0)
-    (hpt : ReadsAt rd (σ (.n (val% «verify_keccak» "point"))) ((chis.take τ).drop 4 ++ [r0]))
-    (houts : outs.length = 25) (hol : ReadsAt rd (σ (.n (val% «verify_keccak» "output_lanes"))) outs)
+/-- **The first claim's record**, and its word table at `word_tree·g^62`. -/
+theorem vkFirstT_holds {τ : ℕ} (hτ1 : 9 ≤ τ) {chis outs wp : List E}
+    (hchi : τ ≤ chis.length) (hchiR : ReadsAt rd (σ (.n (val% «verify_keccak» "chi"))) chis)
+    (hwp : wp.length = 6) (hwpR : ReadsAt rd (σ (.n (val% «verify_keccak» "r_word"))) wp)
+    (houts : outs.length = keccakOutputWords)
+    (hol : ReadsAt rd (σ (.n (val% «verify_keccak» "output_words"))) outs)
     {next : Prop} {kret : List E → Prop} (h : Stmt.HoldsList C rd σ vkFirstT next kret) :
-    ClaimRec rd ((1 : ℕ) = 1) (σ (.n (val% «verify_keccak» "claims"))) (vkFirst (chis.take τ) outs (σ (.n (val% «verify_keccak» "x@1"))) [r0] rl)
-        (τ - 3) ∧
-      (∀ lane < 32, LoadHolds rd (σ (.n (val% «verify_keccak» "lane_tree"))) (30 + lane) ((eqKernel rl).getD lane 0)) ∧ next := by
+    ClaimRec rd true (σ (.n (val% «verify_keccak» "claims"))) (keccakFirstClaim (chis.take τ) wp outs)
+        (τ - 4) ∧
+      (∀ w < 64, LoadHolds rd (σ (.n (val% «verify_keccak» "word_tree"))) (62 + w)
+        ((eqKernel wp).getD w 0)) ∧ next := by
   rw [vkFirstT] at h
   simp only [holdsList_append, Stmt.HoldsList, Stmt.Holds, Atom.Holds] at h
-  obtain ⟨-, e202, l202, l58, -, h⟩ := h
+  obtain ⟨-, e1, l1, e16, epp, lpp, -, h⟩ := h
   -- the instance weights
   have hmu4 : ((chis.take τ).take 4).length = 4 := by simp; omega
   obtain ⟨hmu, h⟩ := eqtreeT_last (rs := (chis.take τ).take 4) (by omega) hmu4 (fun t ht ↦ by
     have : ((chis.take τ).take 4).getD t 0 = chis.getD t 0 := by
       simp [List.getD_eq_getElem?_getD, show t < 4 from ht, show t < τ by omega]
-    rw [this]; simpa using hzv t ht) h
+    rw [this, zero_add, List.getD_eq_getElem _ _ (by omega)]
+    exact hchiR t (by omega)) h
   obtain ⟨hcw, h⟩ := copyWordsT_holds h
   obtain ⟨-, h⟩ := h
-  -- the lanes
-  obtain ⟨hlane, h⟩ := eqtreeT_last (rs := rl) (by omega) hrl (fun t ht ↦ by
-    simpa using hrlL t (by omega)) h
-  obtain ⟨e380, e381, l381, -, h⟩ := h
-  -- the segment
-  obtain ⟨hsw, h⟩ := eqtreeT_last (rs := [r0]) (n := 1) le_rfl rfl (fun t ht ↦ by
-    obtain rfl : t = 0 := by omega
-    simpa using hseg) h
-  -- the output lanes' dot
-  obtain ⟨hdot, h⟩ := pairsDotT_holds (P := fun k ↦ (eqKernel rl).getD k 0)
+  -- the word table
+  obtain ⟨hword, h⟩ := eqtreeT_last (rs := wp) (by omega) hwp (fun t ht ↦ by
+    rw [zero_add, List.getD_eq_getElem _ _ (by omega)]
+    exact hwpR t (by omega)) h
+  obtain ⟨e62, elp, llp, h⟩ := h
+  have hw62 : ∀ w < 64, LoadHolds rd (σ (.n (val% «verify_keccak» "word_tree"))) (62 + w)
+      ((eqKernel wp).getD w 0) := fun w hw ↦ by simpa using hword w (by simpa [hwp] using hw)
+  -- the value
+  obtain ⟨hdot, h⟩ := pairsDotT_holds (P := fun k ↦ (eqKernel wp).getD k 0)
     (Q := fun k ↦ outs.getD k 0) (fun k hk v hv ↦ by
       simp only [consecOffs, List.length_map, List.length_range] at hk
-      have := hlane k (by omega)
-      simp only [consecOffs, List.getD_eq_getElem?_getD, List.getElem?_map, List.getElem?_range hk,
-        Option.map_some, Option.getD_some] at hv
-      simp only [show 2 ^ 5 - 2 = 30 from rfl] at this
-      exact loadHolds_unique hv this)
+      rw [consecOffs_getD hk] at hv
+      exact loadHolds_unique hv (hw62 k (by omega)))
     (fun k hk v hv ↦ by
       simp only [consecOffs, List.length_map, List.length_range] at hk
-      simp only [consecOffs, List.getD_eq_getElem?_getD, List.getElem?_map, List.getElem?_range hk,
-        Option.map_some, Option.getD_some, zero_add] at hv
-      rw [List.getD_eq_getElem _ _ (by omega)]
-      exact loadHolds_unique hv (hol k (by omega)))
+      rw [consecOffs_getD hk, zero_add] at hv
+      rw [List.getD_eq_getElem _ _ (by rw [houts]; exact hk)]
+      exact loadHolds_unique hv (hol k (by rw [houts]; exact hk)))
     (by simp [consecOffs]) h
-  obtain ⟨l485, e486, e487, l487, hn⟩ := h
-  simp only [consecOffs, List.length_map, List.length_range, pairsDotV] at hdot
-  have hl30 : ∀ lane < 32, LoadHolds rd (σ (.n (val% «verify_keccak» "lane_tree"))) (30 + lane) ((eqKernel rl).getD lane 0) :=
-    fun lane hl ↦ by simpa using hlane lane (by simpa using hl)
-  refine ⟨?_, hl30, hn⟩
-  have h1600 : ∀ j ∈ List.range keccakBits, j / 64 < 25 := fun j hj ↦ by
-    have := List.mem_range.1 hj; simp only [keccakBits] at this; omega
-  refine ⟨?_, ?_, ?_, ?_, ?_, ⟨σ (.n (val% «verify_keccak» "point")), l58, ?_⟩, σ (.n (val% «verify_keccak» "s40#1")), (eqKernel rl).take 25, l381,
-    by simp [eqKernel_length, hrl], ?_, ?_⟩
-  · simp [vkFirst, eqKernel_length, hmu4, pack]
-  · simp [vkFirst]; omega
-  · suffices hv : (vkFirst (chis.take τ) outs (σ (.n (val% «verify_keccak» "x@1"))) [r0] rl).value = σ (.n (val% «verify_keccak» "s45#2")) by
-      rw [hv]; exact l487
-    rw [e487, e486, hdot]
-    have := hsw 1 (by norm_num)
-    simp only [show 2 ^ 1 - 2 + 1 = 1 from rfl] at this
-    rw [loadHolds_unique l485 this]
-    simp only [vkFirst, keccakSegments_eq, show 2 - 1 = 1 from rfl]
-    symm
-    rw [dot_eq _ _ (by simp [eqKernel_length, hrl, houts])]
-    simp only [List.length_take, eqKernel_length, hrl, show min 25 (2 ^ 5) = 25 from rfl]
-    refine congrArg (σ (.n (val% «verify_keccak» "x@1")) + (eqKernel [r0]).getD 1 0 * ·)
-      (Finset.sum_congr rfl fun k hk ↦ ?_)
+  obtain ⟨l0, hn⟩ := h
+  simp only [consecOffs, List.length_map, List.length_range] at hdot
+  refine ⟨?_, hw62, hn⟩
+  have hO : keccakOutputWords = 34 := rfl
+  refine ⟨?_, ?_, ?_, ?_, ?_, ⟨σ (.n (val% «verify_keccak» "chi")) * gen ^ 4, ?_, ?_⟩,
+    σ (.n (val% «verify_keccak» "word_tree")) * gen ^ 62, (eqKernel wp).take keccakOutputWords, ?_, ?_, ?_⟩
+  · simp [keccakFirstClaim, eqKernel_length, hmu4, pack]
+  · simp [keccakFirstClaim]; omega
+  · suffices hv : (keccakFirstClaim (chis.take τ) wp outs).value =
+        σ (.n (pairsDotV (val% «verify_keccak» "output@1~0") 34)) by rw [hv]; exact l0
+    rw [hdot]
+    simp only [keccakFirstClaim]
+    rw [dot_eq _ _ (by simp [eqKernel_length, hwp, houts, hO])]
+    simp only [List.length_take, eqKernel_length, hwp, hO, show min 34 (2 ^ 6) = 34 from rfl]
+    refine Finset.sum_congr rfl fun k hk ↦ ?_
     simp [List.getD_eq_getElem?_getD, Finset.mem_range.1 hk]
-  · rw [e202, word_one] at l202
-    simp only [vkFirst, sumE_eqKernel]; exact l202
+  · rw [e1, word_one] at l1
+    simp only [keccakFirstClaim, sumE_eqKernel]; exact l1
   · intro i hi
     have h1 := (hcw i hi).1
     have h2 := (hcw i hi).2
     have h3 := hmu i (by simp [pack] at hi; omega)
     simp only [show 2 ^ 4 - 2 = 14 from rfl] at h3
     rw [loadHolds_unique h1 h3] at h2
-    exact h2
-  · simpa [vkFirst] using hpt
-  · rw [e381, e380, word_2p30]
-    intro k hk
-    simp only [List.length_take, eqKernel_length, hrl] at hk
+    simpa [keccakFirstClaim] using h2
+  · rw [epp, e16, word_16] at lpp; exact lpp
+  · simpa [keccakFirstClaim] using readsAt_drop (readsAt_take hchiR τ) 4
+  · rw [elp, e62, word_g62] at llp; exact llp
+  · intro k hk
+    simp only [List.length_take, eqKernel_length, hwp, hO] at hk
     rw [loadHolds_mul_gen_pow, List.getElem_take]
-    have := hl30 k (by omega)
+    have := hw62 k (by omega)
     rwa [List.getElem_eq_getD 0]
-  · simp only [decide_true, ↓reduceIte, vkFirst, firstWeights]
-    refine List.map_congr_left fun j hj ↦ ?_
-    simp [List.getD_eq_getElem?_getD, h1600 j hj]
+  · simp only [↓reduceIte, keccakFirstClaim, firstWeights]
+    refine ⟨by simp [eqKernel_length, hwp, hO], List.map_congr_left fun j hj ↦ ?_⟩
+    have hj' : j < 1600 := by simpa [keccakBits] using hj
+    have hp : keccakPieces = 9 := rfl
+    simp only [hp, hO]
+    split_ifs with hjp
+    · simp [List.getD_eq_getElem?_getD, show j / 64 < 34 by omega, show 25 + j / 16 < 34 by omega]
+    · simp [List.getD_eq_getElem?_getD, show j / 64 < 34 by omega]
 
 end
 end LeanVM.Guest.B1.VerifySub

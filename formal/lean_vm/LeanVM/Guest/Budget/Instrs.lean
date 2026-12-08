@@ -16,8 +16,9 @@ import Mathlib.Tactic.Ring
 # The instruction budget
 
 `mainInstrs H c5 s5 v5 jt`: per unit of work, `mainCount`'s terms: a constant, `main`'s static
-callees and the claim lists' constants, the claim lists' slope per declared claim, the loops per
-coverage slot and raw signature, `da_verify`'s constant per direct blob and slopes per row and
+callees and the claim lists' constants, per coverage slot the largest of the claim lists' slope and
+the duplicate slots' loops (a slot holds a declared claim or a duplicate, `coverage_eq`), the loops
+per raw signature, `da_verify`'s constant per direct blob and slopes per row and
 padded row, and the
 children's loop (`l5Lin`): `c5` and `aggregate_claims`' per child, `s5` per child's claim and
 `v5 μ r` per child of announced stack log `μ` and rate `r`. `mainCount_le`: on the honest run
@@ -46,8 +47,8 @@ variable {ω fs : FnId → ℕ}
 loop's at `l5Lin c5 s5 v5`. -/
 def mainInstrs (H : MainCounts ω fs) (c5 s5 : ℕ) (v5 : ℕ → ℕ → ℕ) (jt : ℕ) : Linear where
   base := ω fn_idx% «main» + H.kExp + H.kSd + jt + 2 * H.clA
-  declared := H.clS
-  coverage := H.kL1 + H.kL2
+  declared := 0
+  coverage := max H.clS (max H.kL1 H.kL2)
   rawXmss := H.kL3
   rawSphincs := H.kL4
   rawDa := H.dvA
@@ -69,8 +70,6 @@ theorem mainCount_le (H : MainCounts ω fs) (c5 s5 : ℕ) (v5 : ℕ → ℕ → 
   have hcov := coverage_eq (s := s) (w := w)
   simp only [List.length_append] at hcov
   have hd : (hm fs 0 iv s w).nd ≤ 1 := (hData_bounds hl fs 0).nd
-  have hdecl : s.claims.xmss.length + s.claims.sphincs.length ≤ (work s w).declared := by
-    simp only [work]; omega
   have hcov' : Coverage.planSlots s w = (work s w).coverage := rfl
   have e1 : (hm fs 0 iv s w).nxd = (xPlan s w).duplicates.length := rfl
   have e2 : (hm fs 0 iv s w).nsd = (sPlan s w).duplicates.length := rfl
@@ -78,13 +77,21 @@ theorem mainCount_le (H : MainCounts ω fs) (c5 s5 : ℕ) (v5 : ℕ → ℕ → 
   have e4 : (hm fs 0 iv s w).nrs = (work s w).rawSphincs := rfl
   have e5 : (hm fs 0 iv s w).nc = (work s w).children := rfl
   have e6 : (hm fs 0 iv s w).nd = (work s w).rawDa := rfl
-  have c1 : (hm fs 0 iv s w).nxd * H.kL1 ≤ H.kL1 * (work s w).coverage := by
-    rw [e1, Nat.mul_comm]; exact Nat.mul_le_mul_left _ (by omega)
-  have c2 : (hm fs 0 iv s w).nsd * H.kL2 ≤ H.kL2 * (work s w).coverage := by
-    rw [e2, Nat.mul_comm]; exact Nat.mul_le_mul_left _ (by omega)
-  have cX : H.clS * s.claims.xmss.length + H.clS * s.claims.sphincs.length ≤
-      H.clS * (work s w).declared := by
-    rw [← Nat.mul_add]; exact Nat.mul_le_mul_left _ hdecl
+  -- every coverage slot a declared claim or a duplicate, each charged at most the largest slope
+  have cS : H.clS * s.claims.xmss.length + H.clS * s.claims.sphincs.length +
+      (hm fs 0 iv s w).nxd * H.kL1 + (hm fs 0 iv s w).nsd * H.kL2 ≤
+      max H.clS (max H.kL1 H.kL2) * (work s w).coverage := by
+    have m0 : H.clS ≤ max H.clS (max H.kL1 H.kL2) := le_max_left _ _
+    have m1 : H.kL1 ≤ max H.clS (max H.kL1 H.kL2) := (le_max_left _ _).trans (le_max_right _ _)
+    have m2 : H.kL2 ≤ max H.clS (max H.kL1 H.kL2) := (le_max_right _ _).trans (le_max_right _ _)
+    rw [← hcov', hcov, e1, e2]
+    generalize max H.clS (max H.kL1 H.kL2) = M at m0 m1 m2 ⊢
+    calc H.clS * s.claims.xmss.length + H.clS * s.claims.sphincs.length +
+          (xPlan s w).duplicates.length * H.kL1 + (sPlan s w).duplicates.length * H.kL2
+        ≤ M * s.claims.xmss.length + M * s.claims.sphincs.length +
+          (xPlan s w).duplicates.length * M + (sPlan s w).duplicates.length * M := by gcongr
+      _ = M * (s.claims.xmss.length + (xPlan s w).duplicates.length +
+          (s.claims.sphincs.length + (sPlan s w).duplicates.length)) := by ring
   unfold mainCount
   simp only [Linear.eval, mainInstrs]
   rw [e3, e4]
@@ -113,8 +120,7 @@ theorem mainCount_le (H : MainCounts ω fs) (c5 s5 : ℕ) (v5 : ℕ → ℕ → 
       rw [e5]
       unfold l5Lin
       omega
-  have ecov : (H.kL1 + H.kL2) * (work s w).coverage =
-      H.kL1 * (work s w).coverage + H.kL2 * (work s w).coverage := by ring
+  generalize max H.clS (max H.kL1 H.kL2) * (work s w).coverage = Mc at cS ⊢
   omega
 
 end

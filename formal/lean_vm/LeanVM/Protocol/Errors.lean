@@ -27,20 +27,20 @@ open scoped ENNReal
 
 @[expose] public section
 
-/-- The verifier's oracle queries, at most, on every statement and proof: `15118` queries to
+/-- The verifier's oracle queries, at most, on every statement and proof: `15130` queries to
 Keccak-256 and Keccak-f together (the IV, the seed's
 permutation, the sponge's permutations, one per challenge and one per four absorbed scalars, and
 every Merkle hash of the openings), the bound the proof establishes over every admissible shape
 (`LeanVM.Protocol.Verifier.leanVmQueryBound`). The bound is not tight: it charges every WHIR
 opening at the largest commitment height, and bounds the bus depth, the table heights and the
 Keccak reduction's point by the window of the announced sizes. -/
-def verifierQueries : ℕ := 15118
+def verifierQueries : ℕ := 15130
 
 /-- The oracle queries of the honest prover and the verifier together, at most, at a fuel of `fuel`
 nonces per proof of work: the seed's hash and permutation, then per quarter of the program's cost
-(`leanVmCost = 60464`) one tree of at most `2^29` hashes or one search of `fuel` nonces at two
-queries each (`proverFactor`), and the verifier's `15118`. -/
-def completenessQueries (fuel : ℕ) : ℕ := 15120 + 60464 * (2 ^ 29 + 2 * fuel + 2)
+(`leanVmCost = 60514`) one tree of at most `2^29` hashes or one search of `fuel` nonces at two
+queries each (`proverFactor`), and the verifier's `15130`. -/
+def completenessQueries (fuel : ℕ) : ℕ := 15132 + 60514 * (2 ^ 29 + 2 * fuel + 2)
 
 /-- **The completeness error** at a fuel of `fuel` nonces per proof of work, with two independent
 random functions: each of the `Q` queries of the honest prover and the verifier may complete a
@@ -52,7 +52,7 @@ noncomputable def completenessError (fuel : ℕ) : ℝ≥0∞ :=
   completenessQueries fuel * (1 - (2 : ℝ≥0∞)⁻¹ ^ 27 * (1 - (2 : ℝ≥0∞)⁻¹ ^ 64)) ^ fuel
 
 /-- The permutation calls of the verifier, at most, on every statement and proof: its
-`verifierQueries = 15118` queries, each a permutation or a Keccak-256 hash of at most
+`verifierQueries = 15130` queries, each a permutation or a Keccak-256 hash of at most
 `2^37 + 9` bytes (the IV's preimage: the `9`-byte version tag, then the bytecode, `16` words of `8`
 bytes per instruction, at most `2^30` instructions), which is at most `⌊(2^37 + 9) / 136⌋ + 1 ≤
 2^30` blocks, one permutation each. -/

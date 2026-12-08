@@ -198,6 +198,14 @@ def GwR (img : MemoryImage κ) (G : HSig) (σ : Val) : Prop :=
 theorem GwR.ok {img : MemoryImage κ} {G : HSig} {σ : Val} (h : GwR img G σ) : GwOk G img.read σ :=
   fun c j hc w hw ↦ by rw [h c j hc, hw]; rfl
 
+/-- **The words at cells** (`HCert.ders`) at the valuation `σ`: value `DB + k` the reference's word at the address of
+the cell `ders[k]` (`0` past the image). -/
+def DerR (img : MemoryImage κ) (H : HCert) (σ : Val) : Prop :=
+  ∀ k c, H.ders[k]? = some c → vw σ (DB + k) = (img.read (c.addrW (vw σ))).getD 0
+
+theorem DerR.ok {img : MemoryImage κ} {H : HCert} {σ : Val} (h : DerR img H σ) : DerOk H img.read σ :=
+  fun k c hc w hw ↦ by rw [h k c hc, hw]; rfl
+
 /-- No `frameAddr` atom in the body (so no frame run's cell is guaranteed at return, `FAW`). -/
 noncomputable def noFA (body : List Stmt) : Bool :=
   stmtsAll (fun s ↦ match s with
@@ -374,6 +382,8 @@ structure HonF (img : MemoryImage κ) (Cf : CFun) (fp : ℕ) (σ : Val) : Prop e
   gl : GlF img Cf.gl fp (Cf.fn.params.map σ ++ ownG Cf.H.sig σ)
   /-- Its own parameter words, its ghost words (`HSig.gw`). -/
   gw : GwR img Cf.H.sig σ
+  /-- Its words at cells (`HCert.ders`). -/
+  derw : DerR img Cf.H σ
   /-- Its semantic contracts' obligations (`SemF`). -/
   sem : SemF Cf img.read σ
 
@@ -1162,12 +1172,20 @@ noncomputable def hpValS (pows : Exec.PowTree) (body : List Stmt) (a d : ℕ) : 
     | ⟨[(b, 1)], k⟩ => hpVal body b (d + k)
     | _ => none
 
+/-- The first index from `i` of the cell `x` among `l` (`HCert.ders`). -/
+def derIdx : List CCell → CCell → ℕ → Option ℕ
+  | [], _, _ => none
+  | c :: l, x, i => bif c.beq x then some i else derIdx l x (i + 1)
+
 /-- **A callee's ghost word at a call on the argument values `as`**, of its pointer base `(q, d)`: the caller's
 parameter at its cell `d` for `q = 1`, else the value a top-level `load` names at cell `d` past argument `q - 2`'s word
-(`hpValS`), as its word's monomial (`wordNf`). -/
+(`hpValS`), as its word's monomial (`wordNf`), else the word at that cell, the value `DB + k` of the certificate's
+cell `ders[k] = [a]·g^d` (`DerR`). -/
 noncomputable def ghostW (Cf : CFun) (as : List ℕ) (p : ℕ × ℕ) : Option CCell :=
   bif Nat.beq p.1 1 then some ⟨[(p.2 - 2, 1)], 0⟩ else
-    (as[p.1 - 2]?).bind fun a ↦ (hpValS Cf.pows Cf.fn.body a p.2).map (wordNf Cf.pows Cf.fn.body wordFuel)
+    (as[p.1 - 2]?).bind fun a ↦ match hpValS Cf.pows Cf.fn.body a p.2 with
+      | some n => some (wordNf Cf.pows Cf.fn.body wordFuel n)
+      | none => (derIdx Cf.H.ders ⟨[(a, 1)], p.2⟩ 0).map fun k ↦ baseC (DB + k)
 
 /-- **A callee's ghost words** (`hpBs`): each caller cell `d` an entry cell of a parameter, and each ghost list the
 certificate gives the callee `f` (`HCert.gargs`) the words `ghostW` names. -/
@@ -1754,7 +1772,7 @@ inductive HeapK (Cf : CFun) : Prop
         Cf.H.sig.postQ.isEmpty && Cf.H.sig.postN.isEmpty && Cf.H.sig.postRN.isEmpty) = true →
       Cf.H.sig.retM = [] → Cf.H.sig.postV = [] → Cf.H.sig.retEq = [] → HeapK Cf
   | c : HeapCSpec Cf.pows Cf.sigOf Cf.fn Cf.H → Cf.H.sig.term = [] → callsB Cf = true →
-      Cf.post = [] → Cf.H.ders = [] → HeapK Cf
+      Cf.post = [] → HeapK Cf
 
 /-- **A heap contract's own signature**: no self frame pointer, termination fact, loop run or ghost slot. -/
 def hcOwn (G : Mode.Sig) (Cf : CFun) : Bool :=

@@ -20,7 +20,7 @@ public import LeanVM.Guest.B1.VerifySub.Template
 # The calls and the tail of `verify_sub`
 
 * `vsCallsT_holds`: the three calls on their argument words, `tabs` three times,
-  the Keccak table's `g^τ` read off `dims_g`, the output lanes at `col_eval_words·g^101`.
+  the Keccak table's `g^τ` read off `dims_g`, the output words at `col_eval_words·g^110`.
 * `vsTailT_holds`: the call of the stack size's `open_stacked` specialization (the
   dispatch on `size_sel`, the rate's selector its first argument), the cursor past the ring grind's nonce,
   `check_opening_terminal`'s call, the deferred claim's words, and the return.
@@ -36,8 +36,8 @@ open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.P
 variable {C : CallRel} {rd : Reader} {σ : Val} {next : Prop} {kret : List E → Prop}
 
 set_option maxRecDepth 100000 in
-/-- `KECCAK_OUT_POOL - N_BUS_CLAIMS = 101`: the output lanes' offset in `col_eval_words`. -/
-theorem word_g101 : word 3710851743744 0 = gen ^ 101 := by
+/-- `KECCAK_OUT_POOL - N_BUS_CLAIMS = 110`: the output words' offset in `col_eval_words`. -/
+theorem word_g110 : word 1899956092796928 0 = gen ^ 110 := by
   rw [word_eOfNat, gen_pow_eq_ofK, eOfNat, ← gpowK_eq (by unfold u128Bound; omega)]
   congr 1
 
@@ -53,19 +53,20 @@ theorem vsCallsT_holds (h : Stmt.HoldsList C rd σ vsCallsT next kret) :
       σ (.n (val% «verify_sub» "nxt[0]@19")), σ (.n (val% «verify_sub» "claim_pool")), σ (.n (val% «verify_sub» "chi")), σ (.n (val% «verify_sub» "gkr_leaves")), σ (.n (val% «verify_sub» "fs0@4~11")), σ (.n (val% «verify_sub» "bc_point")), σ (.n (val% «verify_sub» "stream"))]
       [σ (.n (val% «verify_sub» "fs0@4")), σ (.n (val% «verify_sub» "fs1@4")), σ (.n (val% «verify_sub» "fs2@4")), σ (.n (val% «verify_sub» "fs3@4")), σ (.n (val% «verify_sub» "fs4@4")), σ (.n (val% «verify_sub» "cursor@3")), σ (.n (val% «verify_sub» "g_zc_n")),
         σ (.n (val% «verify_sub» "bc_value")), σ (.n (val% «verify_sub» "rm")), σ (.n (val% «verify_sub» "col_eval_words"))] ∧
-    LoadHolds rd (σ (.n (val% «verify_sub» "dims_g"))) 6 (σ (.n (val% «verify_sub» "tau_keccak_g"))) ∧ σ (.n (val% «verify_sub» "fs0@5~8")) = σ (.n (val% «verify_sub» "col_eval_words")) * gen ^ 101 ∧
-    σ (.n (val% «verify_sub» "fs0@5~10")) = σ (.n (val% «verify_sub» "g_squares")) * gen ^ winTabAt ∧
+    LoadHolds rd (σ (.n (val% «verify_sub» "dims_g"))) 6 (σ (.n (val% «verify_sub» "tau_keccak_g"))) ∧ σ (.n (val% «verify_sub» "fs0@5~7")) = σ (.n (val% «verify_sub» "col_eval_words")) * gen ^ 110 ∧
+    σ (.n (val% «verify_sub» "fs0@5~9")) = σ (.n (val% «verify_sub» "g_squares")) * gen ^ winTabAt ∧
     C fn_idx% «verify_keccak» [σ (.n (val% «verify_sub» "fs0@4")), σ (.n (val% «verify_sub» "fs1@4")), σ (.n (val% «verify_sub» "fs2@4")), σ (.n (val% «verify_sub» "fs3@4")), σ (.n (val% «verify_sub» "fs4@4")), σ (.n (val% «verify_sub» "cursor@3")),
-      σ (.n (val% «verify_sub» "tau_keccak_g")), σ (.n (val% «verify_sub» "chi")), σ (.n (val% «verify_sub» "fs0@5~8")), σ (.n (val% «verify_sub» "z_vals")), σ (.n (val% «verify_sub» "slices")), σ (.n (val% «verify_sub» "fs0@5~10")), σ (.n (val% «verify_sub» "stream"))]
-      [σ (.n (val% «verify_sub» "fs0@5")), σ (.n (val% «verify_sub» "fs1@5")), σ (.n (val% «verify_sub» "fs2@5")), σ (.n (val% «verify_sub» "fs3@5")), σ (.n (val% «verify_sub» "fs4@5")), σ (.n (val% «verify_sub» "cursor@4")), σ (.n (val% «verify_sub» "keccak_word"))] ∧
+      σ (.n (val% «verify_sub» "tau_keccak_g")), σ (.n (val% «verify_sub» "chi")), σ (.n (val% «verify_sub» "fs0@5~7")), σ (.n (val% «verify_sub» "z_vals")), σ (.n (val% «verify_sub» "slices")), σ (.n (val% «verify_sub» "fs0@5~9")), σ (.n (val% «verify_sub» "stream"))]
+      [σ (.n (val% «verify_sub» "fs0@5")), σ (.n (val% «verify_sub» "fs1@5")), σ (.n (val% «verify_sub» "fs2@5")), σ (.n (val% «verify_sub» "fs3@5")), σ (.n (val% «verify_sub» "fs4@5")), σ (.n (val% «verify_sub» "cursor@4"))] ∧
     next := by
   simp only [vsCallsT, vsTabsT, holdsList_append, Stmt.HoldsList, Stmt.Holds, vsCall, vsAlloc,
     vsLd, vsConst, vsMul, Atom.Holds, List.map_cons, List.map_nil,
     show List.range 7 = [0, 1, 2, 3, 4, 5, 6] from rfl,
+    show List.range 6 = [0, 1, 2, 3, 4, 5] from rfl,
     show List.range 10 = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9] from rfl] at h
   obtain ⟨c560, m561, cG, -, -, c571, m572, cT, l583, -, -, e586, m587, c588, m589, cK, hn⟩ := h
   refine ⟨by rw [m561, c560, vsWinWord_eq], cG, by rw [m572, c571, vsWinWord_eq], cT, l583,
-    by rw [m587, e586, word_g101], by rw [m589, c588, vsWinWord_eq], cK, hn⟩
+    by rw [m587, e586, word_g110], by rw [m589, c588, vsWinWord_eq], cK, hn⟩
 
 /-- `vsOpenNames` is `open_stacked`'s specializations in dispatch order. -/
 theorem vsOpenNames_eq : vsOpenNames = Whir.openNames := by

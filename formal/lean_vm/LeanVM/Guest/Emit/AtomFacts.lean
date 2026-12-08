@@ -89,10 +89,10 @@ theorem inK_jump {oc od of : ℕ} (h : (Exec.Atom.jump oc od of).Holds L fp) :
   exact ⟨hcK, hdK, hfK⟩
 
 /-- A `KECCAK`'s relation on the words of the cells it reads and writes. -/
-theorem keccak_cells {m0 m1 m2 m3 tail b8 cap out : ℕ} {iO oO : Bool} {oC : KeccakOutputCells}
-    (h : Guest.Holds L pc fp (.keccak m0 m1 m2 m3 tail b8 cap out iO oO oC)) :
-    KeccakCellsRelation (Core.cells13 ((keccakIns m0 m1 m2 m3 tail b8 cap).map (wd L fp))) iO
-      (Core.cells13 ((keccakOuts out oC.cellCount).map (wd L fp))) oO oC := by
+theorem keccak_cells {m0 m1 m2 m3 tail b8 cap out : ℕ} {mode : KeccakMode}
+    (h : Guest.Holds L pc fp (.keccak m0 m1 m2 m3 tail b8 cap out mode)) :
+    KeccakCellsRelation (Core.cells13 ((keccakIns m0 m1 m2 m3 tail b8 cap).map (wd L fp)))
+      (Core.cells13 ((keccakOuts out mode.cellCount).map (wd L fp))) mode := by
   obtain ⟨input, output, hin, hout, hk⟩ := h
   have ei : Core.cells13 ((keccakIns m0 m1 m2 m3 tail b8 cap).map (wd L fp)) = input := by
     funext c
@@ -100,8 +100,8 @@ theorem keccak_cells {m0 m1 m2 m3 tail b8 cap out : ℕ} {iO oO : Bool} {oC : Ke
       List.getElem?_eq_getElem (by simp [keccakIns]), Option.map_some, Option.getD_some,
       List.getElem_eq_getD 0, keccakIns_getD _ _ _ _ _ _ _ c.isLt]
     exact wd_of (hin c)
-  have eo : ∀ c : Fin 13, c.val < oC.cellCount →
-      Core.cells13 ((keccakOuts out oC.cellCount).map (wd L fp)) c = output c := by
+  have eo : ∀ c : Fin 13, c.val < mode.cellCount →
+      Core.cells13 ((keccakOuts out mode.cellCount).map (wd L fp)) c = output c := by
     intro c hc
     rw [Core.cells13, List.getD_eq_getElem?_getD, List.getElem?_map,
       List.getElem?_eq_getElem (by simp [keccakOuts]; exact hc), Option.map_some, Option.getD_some,
@@ -159,7 +159,12 @@ inductive Lowers (cell : Core.V → ℕ) (kn : ℕ → Option Sym) : Core.Atom �
   | keccak (ins outs : List Core.V) (inOdd outOdd : Bool) (m0 m1 m2 m3 tail b8 cap out : ℕ)
       (oC : KeccakOutputCells) (hi : ins.map cell = keccakIns m0 m1 m2 m3 tail b8 cap)
       (ho : outs.map cell = keccakOuts out oC.cellCount) :
-      Lowers cell kn (.keccak ins outs inOdd outOdd) [.keccak m0 m1 m2 m3 tail b8 cap out inOdd outOdd oC]
+      Lowers cell kn (.keccak ins outs inOdd outOdd)
+        [.keccak m0 m1 m2 m3 tail b8 cap out (.cells inOdd outOdd oC)]
+  | keccakMode (ins outs : List Core.V) (mode : KeccakMode) (m0 m1 m2 m3 tail b8 cap out : ℕ)
+      (hi : ins.map cell = keccakIns m0 m1 m2 m3 tail b8 cap)
+      (ho : outs.map cell = keccakOuts out mode.cellCount) :
+      Lowers cell kn (.keccakMode ins outs mode) [.keccak m0 m1 m2 m3 tail b8 cap out mode]
   | frameAddr (p : Core.V) (run : List Core.V) (x y e1 e2 : ℕ) (hx : kn x = some (.fpg e1))
       (hy : kn y = some (.gp e2)) (hr : ∀ k (hk : k < run.length), cell run[k] = e1 + e2 + k) :
       Lowers cell kn (.frameAddr p run) [.mul x y (cell p)]
@@ -301,6 +306,20 @@ theorem Lowers.holds {a : Core.Atom} {is : List OffsetInstruction} (hl : Lowers 
     have eO : outs.map (valOf L fp cell) = (keccakOuts out oC.cellCount).map (wd L fp) := by
       rw [← hO, List.map_map]; rfl
     refine ⟨?_, oC, ?_, ?_⟩
+    · have := congrArg List.length hI
+      rwa [List.length_map, keccakIns_eq] at this
+    · have := congrArg List.length hO
+      rwa [List.length_map, keccakOuts_length] at this
+    · rw [eI, eO]
+      exact hk
+  | keccakMode ins outs mode m0 m1 m2 m3 tail b8 cap out hI hO =>
+    obtain ⟨pc, hh⟩ := hi.head
+    have hk := keccak_cells (pc := pc) hh
+    have eI : ins.map (valOf L fp cell) = (keccakIns m0 m1 m2 m3 tail b8 cap).map (wd L fp) := by
+      rw [← hI, List.map_map]; rfl
+    have eO : outs.map (valOf L fp cell) = (keccakOuts out mode.cellCount).map (wd L fp) := by
+      rw [← hO, List.map_map]; rfl
+    refine ⟨?_, ?_, ?_⟩
     · have := congrArg List.length hI
       rwa [List.length_map, keccakIns_eq] at this
     · have := congrArg List.length hO

@@ -67,13 +67,13 @@ def toI (q : Column (verifierLayout prog s).stackLog) : Column (leanIsaμ prog s
 
 /-- **A claim of the program, read on a candidate** (the wire's reading): a claim on a `KECCAK`
 output word, which the layout does not place, is read as the claim on the derived column it names
-(word `column − 115`, at the point, on `τ_KECCAK` variables); every other claim on the stack, at
+(word `column − 116`, at the point, on `τ_KECCAK` variables); every other claim on the stack, at
 its placement (`ColumnClaim.onStack`). -/
 def WireHolds (c : Verifier.ColumnClaim) (q : Column (verifierLayout prog s).stackLog) : Prop :=
   if c.column ∈ keccakOutputColumns then
     ∃ hl : c.point.length = s.τ 5,
       eval₂Mle ((leanIsaInstance prog s).column (toI prog s q)
-          (outCol ⟨(c.column - 115) % 34, Nat.mod_lt _ (by norm_num)⟩)).values (algebraMap K E)
+          (outCol ⟨(c.column - 116) % 79, Nat.mod_lt _ (by norm_num)⟩)).values (algebraMap K E)
         (⟨c.point.toArray, by simpa using hl⟩ : Vector E (s.τ 5)) = c.value
   else StackClaim.Holds (verifierLayout prog s).stackLog (c.stackClaim (verifierLayout prog s)) q
 
@@ -87,7 +87,7 @@ theorem wireHolds_of_not_mem {c : Verifier.ColumnClaim} (hc : c.column ∉ kecca
 
 /-- An output lane is `outCol` of its lane. -/
 theorem eq_outCol_of_isOut {c : Col} (h : IsOut c) :
-    c = outCol ⟨(refCol c - 115) % 34, Nat.mod_lt _ (by norm_num)⟩ := by
+    c = outCol ⟨(refCol c - 116) % 79, Nat.mod_lt _ (by norm_num)⟩ := by
   obtain ⟨-, -, -, hv⟩ := refCol_lanes c
   have hp := hv h.isVirtual
   obtain ⟨j, i⟩ := c
@@ -112,7 +112,7 @@ theorem wireHolds_iff (col : Col) (z : Vector E (kappa prog s col)) (v : E)
     unfold WireHolds
     rw [ite_eq_left hm]
     simp only
-    generalize hl : (⟨(refCol col - 115) % 34, Nat.mod_lt _ (by norm_num)⟩ : Fin 34) = l at he ⊢
+    generalize hl : (⟨(refCol col - 116) % 79, Nat.mod_lt _ (by norm_num)⟩ : Fin 79) = l at he ⊢
     subst he
     unfold LeanVM.Protocol.ColumnClaim.Holds
     constructor

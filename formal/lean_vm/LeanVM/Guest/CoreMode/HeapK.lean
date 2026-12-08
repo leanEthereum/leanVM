@@ -130,7 +130,8 @@ def haHint (st : HSt) (h : Hint) : Option HSt :=
 def atomHK (X : HX) (st : HSt) (a : Atom) : Option HSt :=
   Atom.rec (motive := fun _ => Option HSt) (haConst X st) (fun _ _ _ => some st) (haMul st)
     (fun d s => some (copyH st d s)) (haLoad X st) (fun a b => some (copyH st a b)) (fun _ _ _ => some st)
-    (fun _ _ _ _ _ => some st) (fun _ _ => some st) (fun _ _ _ _ => some st) (fun _ _ => some st) (haHint st)
+    (fun _ _ _ _ _ => some st) (fun _ _ => some st) (fun _ _ _ _ => some st) (fun _ _ _ => some st) (fun _ _ => some st)
+    (haHint st)
     (fun _ _ => some st) a
 
 theorem atomHK_eq (X : HX) (st : HSt) (a : Atom) : atomHK X st a = atomH X st a := by

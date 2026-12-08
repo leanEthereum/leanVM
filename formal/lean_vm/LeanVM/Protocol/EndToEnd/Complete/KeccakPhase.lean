@@ -18,8 +18,8 @@ public import LeanVM.Protocol.EndToEnd.Front.RingFidelity
 /-!
 # Completeness of the Keccak phase
 
-Step 6 of `verify_execution` (`keccakPhase`, `crates/verifier/src/lib.rs`): the claims on the 34
-output words of `KECCAK` leave the batch, the program checks that they are the 34 words in order at
+Step 6 of `verify_execution` (`keccakPhase`, `crates/verifier/src/lib.rs`): the claims on the 79
+output words of `KECCAK` leave the batch, the program checks that they are the 79 words in order at
 one point, and they become the claim of the Keccak reduction (`verifyKeccak`), whose point and
 slices go to ring switching.
 
@@ -158,7 +158,7 @@ theorem outClaimsTrue_honest (z : Vector E (s.τ 5)) :
   intro w hw
   have hget : ((honestLanes prog s q z).map (·.value)).getD w 0 =
       colEval prog s q (outCol ⟨w, hw⟩) z := by
-    have hw' : w < 34 := hw
+    have hw' : w < 79 := hw
     simp [honestLanes, List.getD_eq_getElem?_getD, hw']
   rw [hget]
   have hwire : WireHolds prog s ⟨refCol (outCol ⟨w, hw⟩), z.toList,
@@ -176,7 +176,7 @@ theorem outClaimsTrue_honest (z : Vector E (s.τ 5)) :
 theorem honestLanes_columns (z : Vector E (s.τ 5)) :
     (honestLanes prog s q z).map (·.column) = keccakOutputColumns := by
   rw [keccakOutputColumns_eq, honestLanes, List.map_map]
-  show (List.finRange 34).map (fun w : Fin 34 ↦ 115 + w.val) = _
+  show (List.finRange 79).map (fun w : Fin 79 ↦ 116 + w.val) = _
   decide +kernel
 
 /-- **The check on the honest lanes passes.** -/
@@ -185,7 +185,7 @@ theorem lanesOk_honestLanes (z : Vector E (s.τ 5)) {claims : List Verifier.Colu
   refine ⟨by rw [hl, honestLanes_columns], fun c hc ↦ ?_⟩
   rw [hl] at hc ⊢
   obtain ⟨l, -, rfl⟩ := List.mem_map.mp hc
-  have h0 : (List.finRange 34).head? = some 0 := rfl
+  have h0 : (List.finRange 79).head? = some 0 := rfl
   simp [honestLanes, h0]
 
 /-- Claims on columns below `6` hold no output word. -/
@@ -235,7 +235,7 @@ theorem follows_keccakPhase {claims : List Verifier.ColumnClaim}
     omega
   have hok := lanesOk_honestLanes prog s q z hl
   have hinst : ((lanesOf claims).headD default).point = z.toList := by
-    have h0 : (List.finRange 34).head? = some 0 := rfl
+    have h0 : (List.finRange 79).head? = some 0 := rfl
     rw [hl]; simp [honestLanes, h0]
   have hout : (lanesOf claims).map (·.value) = (honestLanes prog s q z).map (·.value) := by
     rw [hl]

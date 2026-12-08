@@ -27,18 +27,18 @@ namespace LeanVM.Protocol.KeccakGkr
 /-!
 ## The first claim
 
-`verify_keccak` (`crates/verifier/src/keccak.rs`) draws six output-word challenges `r_word` and
+`verify_keccak` (`crates/verifier/src/keccak.rs`) draws seven output-word challenges `r_word` and
 forms the first claim (`keccakFirstClaim`) at the point `r_pack` with instance weights
 `eq(r_low, ·)` and position weights `eq(r_word, ⌊j/64⌋)·x^(j mod 64)`, plus
-`eq(r_word, 25 + ⌊j/16⌋)·x^(j mod 16)` below `144` (`firstWeights`). On a candidate
-(`firstClaim_sum`), the claim's sum is
+`eq(r_word, 25 + p)·x^(j mod 16)` within piece `p` of a value (`keccakPieceOfBit`,
+`firstWeights`). On a candidate (`firstClaim_sum`), the claim's sum is
 
   `Σ_w eq(r_word, w) · stepMle inst (word w of the output)`,
 
-a random combination of the `34` word claims (`doc/leanvm` §`keccak:claims`). The candidate is
-alive before the challenges when the mismatch table `startDelta` (the `34` differences between
+a random combination of the `79` word claims (`doc/leanvm` §`keccak:claims`). The candidate is
+alive before the challenges when the mismatch table `startDelta` (the `79` differences between
 the words' claimed and true values) has a zero extension at the challenges drawn (`ZeroOn`); the
-six challenges escape at `L₀/|E|` each (`gkrSpec`), and after them a zero extension and the first
+seven challenges escape at `L₀/|E|` each (`gkrSpec`), and after them a zero extension and the first
 claim are one statement (`zeroOn_of_first`).
 
 `sum_split`: the claims' pack and instance sums are a sum over the steps with the equality weights
@@ -51,7 +51,7 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.Compile LeanVM.Protocol.
 open LeanVM.Protocol.EndToEnd.Front Finset
 open scoped ENNReal
 
-theorem keccakOutputWords_eq : keccakOutputWords = 34 := rfl
+theorem keccakOutputWords_eq : keccakOutputWords = 79 := rfl
 
 /-! ### Splitting the point -/
 
@@ -73,13 +73,14 @@ theorem sum_split {P : ℕ} {a b : List E} (ha : a.length = 4) (G : ℕ → E) :
 
 /-! ### The first claim -/
 
-/-- The first claim's position weights (`keccak.rs`): bit `j`'s lane word and, below `144`, its
-piece. -/
+/-- The first claim's position weights (`keccak.rs`): bit `j`'s lane word and, within a value,
+its piece (`keccakPieceOfBit`). -/
 def firstWeights (wordPt : List E) : List E :=
   (List.range keccakBits).map fun j ↦
     (eqKernel wordPt).getD (j / 64) 0 * eOfNat (2 ^ (j % 64)) +
-      if j < 16 * keccakPieces then (eqKernel wordPt).getD (25 + j / 16) 0 * eOfNat (2 ^ (j % 16))
-      else 0
+      match keccakPieceOfBit j with
+      | some p => (eqKernel wordPt).getD (25 + p) 0 * eOfNat (2 ^ (j % 16))
+      | none => 0
 
 theorem firstClaim_value (inst wordPt output : List E) :
     (keccakFirstClaim inst wordPt output).value =
@@ -94,6 +95,7 @@ theorem firstClaim_point (inst wordPt output : List E) :
 theorem firstClaim_weights (inst wordPt output : List E) :
     (keccakFirstClaim inst wordPt output).weights = firstWeights wordPt := by
   simp only [keccakFirstClaim, firstWeights]
+  rfl
 
 theorem firstWeights_length (wordPt : List E) : (firstWeights wordPt).length = 1600 := by
   rw [firstWeights, List.length_map, List.length_range]; rfl
@@ -105,16 +107,75 @@ theorem firstClaim_shape {P : ℕ} {inst : List E} (wordPt output : List E)
   · rw [firstClaim_point, List.length_drop, hi]; omega
   · rw [firstClaim_weights]; exact firstWeights_length wordPt
 
-theorem firstWeights_getD {wordPt : List E} (hl : wordPt.length = 6) {j : ℕ} (hj : j < 1600) :
+/-! ### The pieces' bits -/
+
+/-- A piece's first bit is a multiple of `16`, its sixteen bits in one lane and in the state. -/
+theorem keccakPieceBit_bounds : ∀ p < 54,
+    keccakPieceBit p % 16 = 0 ∧ keccakPieceBit p % 64 + 16 ≤ 64 ∧ keccakPieceBit p + 16 ≤ 1600 := by
+  decide +kernel
+
+private theorem pieceOfBit_spec_b : ∀ j < 1600, (match keccakPieceOfBit j with
+    | some p => decide (p < 54 ∧ keccakPieceBit p ≤ j ∧ j < keccakPieceBit p + 16)
+    | none => true) = true := by
+  decide +kernel
+
+private theorem pieceOfBit_at : ∀ p < 54, ∀ z < 16, keccakPieceOfBit (keccakPieceBit p + z) = some p := by
+  decide +kernel
+
+/-- **The piece a bit lies in**: piece `p` exactly when `p`'s sixteen bits hold it. -/
+theorem keccakPieceOfBit_eq_some {j p : ℕ} (hj : j < 1600) :
+    keccakPieceOfBit j = some p ↔ p < 54 ∧ keccakPieceBit p ≤ j ∧ j < keccakPieceBit p + 16 := by
+  constructor
+  · intro h
+    have := pieceOfBit_spec_b j hj
+    rw [h] at this
+    simpa using this
+  · rintro ⟨hp, h1, h2⟩
+    have := pieceOfBit_at p hp (j - keccakPieceBit p) (by omega)
+    rwa [show keccakPieceBit p + (j - keccakPieceBit p) = j by omega] at this
+
+/-- **A sum over the bits by piece** is a sum over the pieces and their sixteen bits. -/
+theorem sum_pieceOfBit (G : ℕ → ℕ → E) :
+    ∑ j ∈ range 1600, (match keccakPieceOfBit j with | some p => G p j | none => 0) =
+      ∑ p ∈ range 54, ∑ z ∈ range 16, G p (keccakPieceBit p + z) := by
+  have e : ∀ j ∈ range 1600, (match keccakPieceOfBit j with | some p => G p j | none => 0) =
+      ∑ p ∈ range 54, if keccakPieceOfBit j = some p then G p j else 0 := by
+    intro j hj
+    rcases h : keccakPieceOfBit j with _ | p
+    · exact (Finset.sum_eq_zero fun _ _ ↦ by simp).symm
+    · have hp := ((keccakPieceOfBit_eq_some (Finset.mem_range.1 hj)).1 h).1
+      simp only [Option.some.injEq]
+      rw [Finset.sum_ite_eq (range 54) p (fun p ↦ G p j), ite_eq_left (Finset.mem_range.2 hp)]
+  rw [Finset.sum_congr rfl e, Finset.sum_comm]
+  refine Finset.sum_congr rfl fun p hp ↦ ?_
+  have hp' := Finset.mem_range.1 hp
+  have hb := (keccakPieceBit_bounds p hp').2.2
+  rw [← Finset.sum_filter]
+  have hf : (range 1600).filter (fun j ↦ keccakPieceOfBit j = some p) =
+      (range 16).map ⟨(keccakPieceBit p + ·), add_right_injective _⟩ := by
+    ext j
+    simp only [Finset.mem_filter, Finset.mem_range, Finset.mem_map, Function.Embedding.coeFn_mk]
+    constructor
+    · rintro ⟨hj, h⟩
+      have := (keccakPieceOfBit_eq_some hj).1 h
+      exact ⟨j - keccakPieceBit p, by omega, by omega⟩
+    · rintro ⟨z, hz, rfl⟩
+      exact ⟨by omega, pieceOfBit_at p hp' z hz⟩
+  simp only [hf, Finset.sum_map, Function.Embedding.coeFn_mk]
+
+theorem firstWeights_getD {wordPt : List E} (hl : wordPt.length = 7) {j : ℕ} (hj : j < 1600) :
     (firstWeights wordPt).getD j 0 = eqAt wordPt (j / 64) * eOfNat (2 ^ (j % 64)) +
-      if j < 144 then eqAt wordPt (25 + j / 16) * eOfNat (2 ^ (j % 16)) else 0 := by
+      match keccakPieceOfBit j with
+      | some p => eqAt wordPt (25 + p) * eOfNat (2 ^ (j % 16))
+      | none => 0 := by
   rw [firstWeights, List.getD_eq_getElem?_getD, List.getElem?_map,
     List.getElem?_range (by simpa [keccakBits] using hj)]
   simp only [Option.map_some, Option.getD_some]
-  rw [eqKernel_getD, hl, ite_eq_left (by omega), show 16 * keccakPieces = 144 from rfl]
-  split_ifs with h
-  · rw [eqKernel_getD, hl, ite_eq_left (by omega)]
+  rw [eqKernel_getD, hl, ite_eq_left (by omega)]
+  rcases h : keccakPieceOfBit j with _ | p
   · rfl
+  · have hp := ((keccakPieceOfBit_eq_some hj).1 h).1
+    simp only [eqKernel_getD, hl, show 25 + p < 2 ^ 7 by omega, ↓reduceIte]
 
 /-- A lane word in `E`: its bits times `K(1 << z)`. -/
 theorem ofK_outWord_lane (a : KeccakState) {l : ℕ} (hl : l < 25) :
@@ -124,12 +185,18 @@ theorem ofK_outWord_lane (a : KeccakState) {l : ℕ} (hl : l < 25) :
   rw [sbit_lane a l (Finset.mem_range.1 hz)]
   rfl
 
-/-- A piece in `E`: its sixteen bits times `K(1 << z)`. -/
-theorem ofK_outWord_piece (a : KeccakState) {i : ℕ} (hi : i < 9) :
-    ofK (outWord a (25 + i)) = ∑ z ∈ range 16, bitE (sbit a (16 * i + z)) * eOfNat (2 ^ z) := by
-  rw [outWord, keccakOutputWord, ite_eq_right (by omega), ofK_ofBits, show 64 = 16 + 48 from rfl,
-    Finset.sum_range_add, show 25 + i - 25 = i by omega]
-  have h48 : ∑ x ∈ range 48, bitE (((Keccak.lane a (i / 4)).toNat / 2 ^ (16 * (i % 4)) %
+/-- A piece in `E`: its sixteen bits from `keccakPieceBit p` on times `K(1 << z)`. -/
+theorem ofK_outWord_piece (a : KeccakState) {p : ℕ} (hp : p < 54) :
+    ofK (outWord a (25 + p)) =
+      ∑ z ∈ range 16, bitE (sbit a (keccakPieceBit p + z)) * eOfNat (2 ^ z) := by
+  have hb := keccakPieceBit_bounds p hp
+  have e : outWord a (25 + p) = K.ofBits ((Keccak.lane a (keccakPieceBit p / 64)).toNat /
+      2 ^ (keccakPieceBit p % 64) % 2 ^ 16) := by
+    rw [outWord, keccakOutputWord, ite_eq_right (by omega), show 25 + p - 25 = p by omega]
+  rw [e]
+  generalize keccakPieceBit p = b at hb ⊢
+  rw [ofK_ofBits, show 64 = 16 + 48 from rfl, Finset.sum_range_add]
+  have h48 : ∑ x ∈ range 48, bitE (((Keccak.lane a (b / 64)).toNat / 2 ^ (b % 64) %
       2 ^ 16).testBit (16 + x)) * eOfNat (2 ^ (16 + x)) = 0 :=
     Finset.sum_eq_zero fun x _ ↦ by
       rw [Nat.testBit_mod_two_pow, decide_eq_false (by omega), Bool.false_and, bitE_false,
@@ -138,16 +205,16 @@ theorem ofK_outWord_piece (a : KeccakState) {i : ℕ} (hi : i < 9) :
   refine Finset.sum_congr rfl fun z hz ↦ ?_
   have hz' := Finset.mem_range.1 hz
   rw [Nat.testBit_mod_two_pow, decide_eq_true hz', Bool.true_and, Nat.testBit_div_two_pow, sbit,
-    show (16 * i + z) / 64 = i / 4 by omega, show (16 * i + z) % 64 = z + 16 * (i % 4) by omega]
+    show (b + z) / 64 = b / 64 by omega, show (b + z) % 64 = z + b % 64 by omega]
   rfl
 
 /-- **The first claim's weights read a state's output words.** -/
-theorem sum_firstWeights {wordPt : List E} (hl : wordPt.length = 6) (a : KeccakState) :
+theorem sum_firstWeights {wordPt : List E} (hl : wordPt.length = 7) (a : KeccakState) :
     ∑ j ∈ range 1600, (firstWeights wordPt).getD j 0 * bitE (sbit a j) =
       ∑ w ∈ range keccakOutputWords, eqAt wordPt w * ofK (outWord a w) := by
   rw [Finset.sum_congr rfl fun j hj ↦ by
       rw [firstWeights_getD hl (Finset.mem_range.1 hj), add_mul],
-    Finset.sum_add_distrib, keccakOutputWords_eq, show 34 = 25 + 9 from rfl, Finset.sum_range_add]
+    Finset.sum_add_distrib, keccakOutputWords_eq, show 79 = 25 + 54 from rfl, Finset.sum_range_add]
   refine congrArg₂ (· + ·) ?_ ?_
   · rw [show 1600 = 25 * 64 from rfl, Finset.sum_range_mul]
     refine Finset.sum_congr rfl fun l hl' ↦ ?_
@@ -156,23 +223,26 @@ theorem sum_firstWeights {wordPt : List E} (hl : wordPt.length = 6) (a : KeccakS
     have hz' := Finset.mem_range.1 hz
     rw [show (64 * l + z) / 64 = l by omega, show (64 * l + z) % 64 = z by omega]
     ring
-  · rw [show 1600 = 144 + 1456 from rfl, Finset.sum_range_add]
-    have h0 : ∑ x ∈ range 1456, (if 144 + x < 144 then eqAt wordPt (25 + (144 + x) / 16) *
-        eOfNat (2 ^ ((144 + x) % 16)) else 0) * bitE (sbit a (144 + x)) = 0 :=
-      Finset.sum_eq_zero fun x _ ↦ by rw [ite_eq_right (by omega), zero_mul]
-    rw [h0, add_zero, show 144 = 9 * 16 from rfl, Finset.sum_range_mul]
-    refine Finset.sum_congr rfl fun i hi ↦ ?_
-    have hi' := Finset.mem_range.1 hi
-    rw [ofK_outWord_piece a hi', Finset.mul_sum]
+  · have e : ∀ j, (match keccakPieceOfBit j with
+        | some p => eqAt wordPt (25 + p) * eOfNat (2 ^ (j % 16))
+        | none => 0) * bitE (sbit a j) = match keccakPieceOfBit j with
+        | some p => eqAt wordPt (25 + p) * eOfNat (2 ^ (j % 16)) * bitE (sbit a j)
+        | none => 0 := fun j ↦ by
+      rcases keccakPieceOfBit j with _ | p <;> simp
+    simp only [e]
+    rw [sum_pieceOfBit (fun p j ↦ eqAt wordPt (25 + p) * eOfNat (2 ^ (j % 16)) * bitE (sbit a j))]
+    refine Finset.sum_congr rfl fun p hp ↦ ?_
+    have hp' := Finset.mem_range.1 hp
+    have hb := (keccakPieceBit_bounds p hp').1
+    rw [ofK_outWord_piece a hp', Finset.mul_sum]
     refine Finset.sum_congr rfl fun z hz ↦ ?_
     have hz' := Finset.mem_range.1 hz
-    rw [ite_eq_left (by omega), show (16 * i + z) / 16 = i by omega,
-      show (16 * i + z) % 16 = z by omega]
+    rw [show (keccakPieceBit p + z) % 16 = z by omega]
     ring
 
 /-- **The first claim on a candidate**: the output words, combined. -/
 theorem firstClaim_sum (P : ℕ) (col : ℕ → K) {inst wordPt : List E} (hi : inst.length = P + 4)
-    (hl : wordPt.length = 6) (output : List E) :
+    (hl : wordPt.length = 7) (output : List E) :
     claimSum (statesAt (P + 4) col 0) P (keccakFirstClaim inst wordPt output).point
         (keccakFirstClaim inst wordPt output).mu (keccakFirstClaim inst wordPt output).weights =
       ∑ w ∈ range keccakOutputWords, eqAt wordPt w *
@@ -202,7 +272,7 @@ theorem firstClaim_sum (P : ℕ) (col : ℕ → K) {inst wordPt : List E} (hi : 
 
 variable (h : ℕ)
 
-/-- The `34` mismatches: each output word's true value at `inst` against the claimed one. -/
+/-- The `79` mismatches: each output word's true value at `inst` against the claimed one. -/
 def startDelta (col : ℕ → K) (inst output : List E) (w : ℕ) : E :=
   if w < keccakOutputWords then
     stepMle h inst (fun x ↦ outWord (keccakF1600 (inState h col x)) w) + output.getD w 0
@@ -213,7 +283,7 @@ theorem add_eq_zero_iff_E {a b : E} : a + b = 0 ↔ a = b := by
 
 /-- A zero mismatch table: the output-word claims hold. -/
 theorem claims_of_zeroOn (col : ℕ → K) (inst output : List E)
-    (hz : ZeroOn (startDelta h col inst output) [] 6) : outClaimsTrue h col inst output := by
+    (hz : ZeroOn (startDelta h col inst output) [] 7) : outClaimsTrue h col inst output := by
   rw [zeroOn_nil] at hz
   intro w hw
   have := hz w (by rw [keccakOutputWords_eq] at hw; omega)
@@ -223,9 +293,9 @@ theorem claims_of_zeroOn (col : ℕ → K) (inst output : List E)
 /-- **After the challenges**: a true first claim leaves the mismatch table's extension zero at
 them. -/
 theorem zeroOn_of_first (P : ℕ) (hP : h = P + 4) (col : ℕ → K) {inst wordPt output : List E}
-    (hi : inst.length = h) (hl : wordPt.length = 6) (ho : output.length = keccakOutputWords)
+    (hi : inst.length = h) (hl : wordPt.length = 7) (ho : output.length = keccakOutputWords)
     (htrue : ClaimTrue (statesAt h col 0) P (keccakFirstClaim inst wordPt output)) :
-    ZeroOn (startDelta h col inst output) wordPt 6 := by
+    ZeroOn (startDelta h col inst output) wordPt 7 := by
   subst hP
   rw [zeroOn_full _ hl]
   rw [ClaimTrue, firstClaim_sum P col hi hl] at htrue
@@ -234,8 +304,8 @@ theorem zeroOn_of_first (P : ℕ) (hP : h = P + 4) (col : ℕ → K) {inst wordP
     rw [firstClaim_value, ← ho]
     exact dot_eqKernel wordPt output (by rw [ho, hl]; decide)
   rw [hval] at htrue
-  rw [show 2 ^ 6 = keccakOutputWords + 30 from rfl, Finset.sum_range_add]
-  have h30 : ∑ x ∈ range 30, eqAt wordPt (keccakOutputWords + x) *
+  rw [show 2 ^ 7 = keccakOutputWords + 49 from rfl, Finset.sum_range_add]
+  have h30 : ∑ x ∈ range 49, eqAt wordPt (keccakOutputWords + x) *
       startDelta (P + 4) col inst output (keccakOutputWords + x) = 0 :=
     Finset.sum_eq_zero fun x _ ↦ by rw [startDelta, ite_eq_right (by omega), mul_zero]
   rw [h30, add_zero]
@@ -620,7 +690,7 @@ end
 /-!
 ## `verifyKeccak` as a specification
 
-`verify_keccak` (`crates/verifier/src/keccak.rs`) is `gkrProg` (by `rfl`): the six output-word
+`verify_keccak` (`crates/verifier/src/keccak.rs`) is `gkrProg` (by `rfl`): the seven output-word
 challenges, twenty-four layers and the inputs' opening (`inputTail`). Candidates are stacks of type
 `β`, each with its `q_keccak` column `qk q` (word `n` at `qk q n`); `C h` is the set of candidates a
 history binds (`Stable`, at most `L₀`).
@@ -630,16 +700,16 @@ history binds (`Stable`, at most `L₀`).
 | after | a candidate `q` is alive when |
 | --- | --- |
 | the start | `outClaimsTrue` at `inst` |
-| `j` of the six word challenges | the mismatch table's extension at them is zero (`ZeroOn`) |
+| `j` of the seven word challenges | the mismatch table's extension at them is zero (`ZeroOn`) |
 | each layer | as in `layerSpec` |
 | the inputs' opening | as in `inputSpec` |
 
-**Escape bounds** (each group, `|E| = 2^128`): the start's six challenges `L₀/|E|` each (lead
-`L₀·6/|E|`, after a grind of zero bits); per layer, `s` at `L₀·46/|E|` after a grind of
+**Escape bounds** (each group, `|E| = 2^128`): the start's seven challenges `L₀/|E|` each (lead
+`L₀·7/|E|`, after a grind of zero bits); per layer, `s` at `L₀·46/|E|` after a grind of
 `grindingBits 46 = 3` bits (`h46`, the discounted bound), each of the `P` pack rounds and `11`
 position rounds at `L₀·3/|E|` (`h3`), `β` at `L₀·2/|E|` after a grind of zero bits; the opening's
 `4 + 5` rounds at `L₀·2/|E|`. At `L₀ = 1` each is within `2^-125`, and their sum over the
-twenty-four layers is `(6 + 24·(3P + 81) + 18)/|E|`, `(72κ + 1680)/|E|` for `κ = P + 4`
+twenty-four layers is `(7 + 24·(3P + 81) + 18)/|E|`, `(72κ + 1681)/|E|` for `κ = P + 4`
 (`doc/leanvm`, `keccak:soundness`).
 -/
 
@@ -657,7 +727,7 @@ def gkrProg (inst output : List E) : VerifierProgram (List E × List E) :=
   keccakLayers (List.range 24) (keccakFirstClaim inst wordPt output) >>= fun claim ↦
   inputTail claim
 
-/-- The grind before the output-word challenges, for six coordinates, is of zero bits:
+/-- The grind before the output-word challenges, for seven coordinates, is of zero bits:
 `verify_keccak` is `gkrProg`. -/
 theorem verifyKeccak_eq (inst output : List E) : verifyKeccak inst output = gkrProg inst output := by
   unfold verifyKeccak
@@ -680,9 +750,9 @@ noncomputable def ztE (n i : ℕ) : ℝ≥0∞ := if i < n then errE 1 else 1
 
 omit [Finite β] in
 theorem zt_escape (δ : β → ℕ → E) (R : β → Prop) (pre : List E) {n : ℕ}
-    (hpre : pre.length + n = 6) (acc : List E) (q : β)
-    (hq : ¬ (ZeroOn (δ q) (pre ++ acc) 6 ∧ R q)) :
-    avgE (fun c ↦ indE (ZeroOn (δ q) (pre ++ (acc ++ [c])) 6 ∧ R q)) ≤ ztE n acc.length := by
+    (hpre : pre.length + n = 7) (acc : List E) (q : β)
+    (hq : ¬ (ZeroOn (δ q) (pre ++ acc) 7 ∧ R q)) :
+    avgE (fun c ↦ indE (ZeroOn (δ q) (pre ++ (acc ++ [c])) 7 ∧ R q)) ≤ ztE n acc.length := by
   unfold ztE
   split_ifs with hn
   · by_cases hR : R q
@@ -694,7 +764,7 @@ theorem zt_escape (δ : β → ℕ → E) (R : β → Prop) (pre : List E) {n : 
   · exact avgE_indE_le_one _
 
 theorem lead_eq (L₀ : ℕ) :
-    (∑ i ∈ range 6, (L₀ : ℝ≥0∞) * ztE 6 (0 + i)) + 0 = (L₀ : ℝ≥0∞) * errE 6 := by
+    (∑ i ∈ range 7, (L₀ : ℝ≥0∞) * ztE 7 (0 + i)) + 0 = (L₀ : ℝ≥0∞) * errE 7 := by
   simp only [Finset.sum_range_succ, Finset.sum_range_zero, ztE, errE]
   norm_num
   ring
@@ -702,7 +772,7 @@ theorem lead_eq (L₀ : ℕ) :
 open Classical in
 /-- **The Keccak reduction** (`verify_keccak`, `keccak.rs`), round by round: from doom of "the
 output-word claims hold at `inst`" to doom of "the `64` slice claims it leaves hold". Lead
-`L₀·6/|E|` (the output-word challenges); every other group's lead is at most `L₀·46/|E| ≤ εmax`;
+`L₀·7/|E|` (the output-word challenges); every other group's lead is at most `L₀·46/|E| ≤ εmax`;
 the follower's lead `T` after the slices. -/
 noncomputable def gkrSpec (hst : Stable C) (hcard : ∀ h, (C h).ncard ≤ L₀) (R : β → Prop)
     (qk : β → ℕ → K) (P : ℕ) {inst output : List E} (hi : inst.length = P + 4)
@@ -711,24 +781,24 @@ noncomputable def gkrSpec (hst : Stable C) (hcard : ∀ h, (C h).ncard ≤ L₀)
     (h3 : (L₀ : ℝ≥0∞) * errE 3 ≤ εmax) :
     Spec (verifyKeccak inst output)
       (Doomed C (fun q ↦ outClaimsTrue (P + 4) (qk q) inst output ∧ R q))
-      (KeccakPost qk R P C) εmax ((L₀ : ℝ≥0∞) * errE 6) T :=
+      (KeccakPost qk R P C) εmax ((L₀ : ℝ≥0∞) * errE 7) T :=
   have h0 : (0 : ℝ≥0∞) ≤ εmax := zero_le
   have h2 : (L₀ : ℝ≥0∞) * errE 2 ≤ εmax := le_trans (by gcongr; exact errE_mono (by norm_num)) h3
   have h2' : (L₀ : ℝ≥0∞) * errE 2 + 0 ≤ εmax := by rw [add_zero]; exact h2
   let δ := fun q ↦ startDelta (P + 4) (qk q) inst output
   Spec.congr (verifyKeccak_eq inst output).symm <|
-  Spec.congr (p := VerifierProgram.sampleChallenges 6 >>= fun wordPt ↦
+  Spec.congr (p := VerifierProgram.sampleChallenges 7 >>= fun wordPt ↦
       keccakLayers (List.range' 0 24) (keccakFirstClaim inst wordPt output) >>= fun claim ↦
       inputTail claim) (by rw [gkrProg, List.range_eq_range']; rfl) <|
-  ((doomSampleN (εmax := εmax) (T := 0) hst hcard (fun acc q ↦ ZeroOn (δ q) ([] ++ acc) 6 ∧ R q)
-    (ztE 6) (fun acc q hq ↦ zt_escape δ R [] (by simp) acc q hq) 6 []).mono
+  ((doomSampleN (εmax := εmax) (T := 0) hst hcard (fun acc q ↦ ZeroOn (δ q) ([] ++ acc) 7 ∧ R q)
+    (ztE 7) (fun acc q hq ↦ zt_escape δ R [] (by simp) acc q hq) 7 []).mono
     (fun _ hd ↦ Doomed.mono hd fun q ⟨hz, hR⟩ ↦
       ⟨claims_of_zeroOn (P + 4) (qk q) inst output (by simpa using hz), hR⟩)
     (fun _ _ h' ↦ h') le_rfl (le_of_eq (lead_eq L₀)) le_rfl).bind' fun wordPt ↦
-  if hl : wordPt.length = 6 then
+  if hl : wordPt.length = 7 then
     ((layersSpec (T := 0) hst hcard R qk P h46 h3 h2' 24 0 rfl
         (keccakFirstClaim inst wordPt output) (firstClaim_shape wordPt output hi)).mono
-      (fun _ (hd : wordPt.length = 6 ∧ Doomed C _ _) ↦ Doomed.mono hd.2 fun q ⟨htrue, hR⟩ ↦
+      (fun _ (hd : wordPt.length = 7 ∧ Doomed C _ _) ↦ Doomed.mono hd.2 fun q ⟨htrue, hR⟩ ↦
         ⟨by simpa using zeroOn_of_first (P + 4) P rfl (qk q) hi hl ho htrue, hR⟩)
       (fun _ _ h' ↦ h') le_rfl le_rfl le_rfl).bind' fun claim ↦
     if hc : ClaimShape P claim then

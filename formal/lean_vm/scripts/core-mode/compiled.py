@@ -17,12 +17,14 @@ import data as BD  # noqa: E402
 
 
 def load():
-    ins_re=re.compile(r'\(\.(\w+) ([^()]*)\)')
+    # an instruction's operands, a `KECCAK`'s mode one of them, in its parentheses, its window in its own
+    ins_re=re.compile(r'\(\.(\w+) ((?:[^()]|\((?:[^()]|\([^()]*\))*\))*)\)')
+    arg_re=re.compile(r'\((?:[^()]|\([^()]*\))*\)|[^\s()]+')
     fns={}
     for name, (pack, blk) in BD.bundle_blocks().items():
         ds=BD.defs(blk)
         nm,entry,cnt,cl=BD.code_of(blk)
-        code=[(im.group(1),im.group(2).split()) for c in cl for im in ins_re.finditer(ds[c])]
+        code=[(im.group(1),arg_re.findall(im.group(2))) for c in cl for im in ins_re.finditer(ds[c])]
         assert len(code)==cnt,(nm,len(code),cnt)
         fns[nm]=dict(name=nm,entry=entry,count=cnt,code=code,pack=pack,ns=name)
     for b in sorted(glob.glob(ROOT+'/Pack/*/Sig.lean')):
@@ -58,7 +60,7 @@ JT_LO, HALT = _jt_lo(), BD.HALT
 def conv(op, a):
     if op in ('xor', 'mul', 'set', 'jump'): return tuple(map(int, a))
     if op == 'deref': return (int(a[0]), int(a[1]), int(a[2]), a[3])
-    if op == 'keccak': return tuple(map(int, a[:8])) + (a[8] == 'true', a[9] == 'true', a[10])
+    if op == 'keccak': return tuple(map(int, a[:8])) + (BD.kmode(BD.parse(a[8])),)
     raise Exception(op)
 
 

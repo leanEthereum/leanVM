@@ -1,14 +1,25 @@
 """`main`'s rules: its long loop `main_loop2`'s contract, and its checks in windows of its own sizes (`windows.py`)."""
 from sigseed import sig, cell, num, ex, run
 
+# its read of `da_digests` at the hinted `da_pick`, range checked below `n_children + 1` (`rcpts`)
+FEATURES = {'main': [{'rcpts'}]}
+
 # instructions per code window (`core.py`), per pairing window (`pair.py`), per frame walk window (`frame_gen.py`)
 CORE_WIN = {'main_loop2': 6144}
 PAIR_WIN = {'main_loop2': 16384}
 FRAME_WIN = {'main_loop2': 4000}
 
+# `main_loop0(xd, bound, table, n_g, byte_bits)` and `main_loop1`, over the duplicate slots of the leanXMSS and the
+# leanSPHINCS table: from `xd` to `bound`, the claims `table * (n_g * xd)^6`, `CLAIM_CELLS = 6` cells each, written,
+# and the byte table `byte_bits[g^v]`, `v < 256`, read (`claim_tails`)
+DUP = sig(range(7), 7, [], preR=[run(cell(0, [(6, 1)]), num(0), num(256), 1, 0)],
+          term=['(%s, %s)' % (ex(2), ex(3))],
+          postL=[run(cell(0, [(4, 1), (5, 6)]), ex(2), ex(3), 6, d) for d in range(6)])
+
 # `main_loop2(xi, bound, lx_slots_g, cover, lx_table)`: from `xi` to `bound`, the claims below `lx_slots_g` in
-# `lx_table`, four cells each
-CONTRACTS = {'main_loop2': sig(range(7), 7, [], preR=[run(cell(0, [(6, 1)]), num(0), ex(4), 4, d) for d in range(4)],
+# `lx_table`, `CLAIM_CELLS = 6` cells each
+CONTRACTS = {'main_loop0': DUP, 'main_loop1': DUP,
+             'main_loop2': sig(range(7), 7, [], preR=[run(cell(0, [(6, 1)]), num(0), ex(4), 6, d) for d in range(6)],
                                term=['(%s, %s)' % (ex(2), ex(3))])}
 
 
@@ -129,8 +140,10 @@ def _deployed(W):
         om5, ccA, ccS, vst = l5_parts(W.C, k)
         # `Budget.l5C`: `main_loop4`'s frame, two claim lists' constants, the statement's digest.
         l5C = om5 + 2 * ccA + st('statement_digest')
-        instrs[lop] = ([W.g.pm[1][k] + st('exponent_tables') + st('statement_digest') + jt + 2 * clA, clS,
-                        lpc(lp[0]) + lpc(lp[1]), lpc(lp[2]), lpc(lp[3]), dvA, dvR, dvP, l5C + aggC + aggD, ccS], vst)
+        # `Budget.mainInstrs`: no charge per declared claim, a coverage slot's the largest of the claim lists'
+        # slope and the duplicate slots' loops (a slot holds a declared claim or a duplicate)
+        instrs[lop] = ([W.g.pm[1][k] + st('exponent_tables') + st('statement_digest') + jt + 2 * clA, 0,
+                        max(clS, lpc(lp[0]), lpc(lp[1])), lpc(lp[2]), lpc(lp[3]), dvA, dvR, dvP, l5C + aggC + aggD, ccS], vst)
     return words, instrs
 
 

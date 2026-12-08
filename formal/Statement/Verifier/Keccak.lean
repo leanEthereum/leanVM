@@ -7,8 +7,8 @@ public import Statement.Verifier.Bus
 
 The protocol is `doc/leanvm/body/c-keccak-gkr.tex`; the round constants, rotations and lane
 permutation are `keccakRC`, `keccakRho`, `keccakPi` of `Keccak.lean`. The claim on the output
-weighs its words (`keccakOutputWord`): the `25` lanes, then the pieces of its first
-`16 · keccakPieces` bits that a `KECCAK` window writes. A claim is a weighted sum of the bits of one
+weighs its words (`keccakOutputWord`): the `25` lanes, then the pieces of its six `18`-byte values
+(`keccakValueOffsets`) that `KECCAK` windows write. A claim is a weighted sum of the bits of one
 state, the weight of bit `j` of instance `i` of pack `y` (sixteen consecutive steps) being
 `eq(point, y) · weights[j] · mu[i]`; each layer turns a claim on the states after a round into one
 on the states before it.
@@ -144,12 +144,13 @@ def keccakSlotWeights (slot weights : List E) : List E :=
 
 /-- The first claim of `verifyKeccak`, on the permutation's output at `inst`: the table's claims
 `output` on the output words combined at `wordPoint`, bit `z` of a word weighing `x^z`, so that bit
-`j` weighs its lane's `eq(wordPoint, ⌊j/64⌋) x^(j mod 64)` and, below `16 · keccakPieces`, its
-piece's `eq(wordPoint, 25 + ⌊j/16⌋) x^(j mod 16)`. -/
+`j` weighs its lane's `eq(wordPoint, ⌊j/64⌋) x^(j mod 64)` and, within a value, its piece `p`'s
+(`keccakPieceOfBit`) `eq(wordPoint, 25 + p) x^(j mod 16)`. -/
 def keccakFirstClaim (inst wordPoint output : List E) : KeccakClaim :=
   let words := eqKernel wordPoint
-  let piece := fun j ↦
-    if j < 16 * keccakPieces then words.getD (25 + j / 16) 0 * eOfNat (2 ^ (j % 16)) else 0
+  let piece := fun j ↦ match keccakPieceOfBit j with
+    | some p => words.getD (25 + p) 0 * eOfNat (2 ^ (j % 16))
+    | none => 0
   let weights := (List.range keccakBits).map fun j ↦
     words.getD (j / 64) 0 * eOfNat (2 ^ (j % 64)) + piece j
   ⟨dot (words.take keccakOutputWords) output, eqKernel (inst.take 4), inst.drop 4, weights⟩

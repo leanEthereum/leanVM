@@ -322,8 +322,8 @@ theorem keccak_sends_gen (x : Var KeccakRow K) (env : Environment K) (n : ℕ)
        (MemPull.name, #[r.fp * (g ^ 12 * r.oout), r.cnt[25], r.writeLo 12, r.writeHi 12]),
        (MemPush.name, #[r.fp * (g ^ 12 * r.oout), r.cnt[25] + g * (r.outAll * r.cnt[25]) + r.outAll * r.cnt[25], r.writeLo 12, r.writeHi 12])] := by
   subst hx
-  obtain ⟨pc, fp, om, otail, ob8, ocap, oout, oddIn, oddOut, outTwo, outAll, readOut, win, free,
-    lin, lout, pieces, cnt, rbc⟩ := x
+  obtain ⟨pc, fp, om, otail, ob8, ocap, oout, oddIn, oddOut, outTwo, outAll, readOut, win, pad,
+    free, lin, lout, pieces, cnt, rbc⟩ := x
   simp only [Operations.interactionValues, circuit_norm, keccakTable, keccakTableFree, memRead,
     memReadIf, bytecodeRead, AbstractInteraction.eval, Vector.toArray_map, regs_toArray,
     memMsg_toArray, bytecodeMsg_toArray, Vector.getElem_map, KeccakRow.readLo, KeccakRow.readHi,

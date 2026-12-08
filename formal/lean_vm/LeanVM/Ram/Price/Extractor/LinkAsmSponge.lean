@@ -444,15 +444,22 @@ theorem busEntry_price_le (i : LeanIsaInstruction) :
     | cells i o n =>
       cases i <;> cases o <;> cases n <;> dsimp only <;> simp only [ite_self] <;> bound_ops <;>
         price_omega
-    | window i k =>
-      have := k.isLt; have := hs k
-      have : 2 ^ (5 + k.val) ≤ 2 ^ 12 := Nat.pow_le_pow_right (by omega) (by omega)
-      cases i <;> dsimp only <;> simp only [Bool.false_eq_true, ↓reduceIte] <;>
-        bound_ops <;> price_omega
-    | place k =>
-      have := k.isLt; have := hs k
-      have : 2 ^ (5 + k.val) ≤ 2 ^ 12 := Nat.pow_le_pow_right (by omega) (by omega)
-      dsimp only; bound_ops; price_omega
+    | window i wd w =>
+      have := w.k.isLt; have := hs w.k
+      have : 2 ^ (5 + w.k.val) ≤ 2 ^ 12 := Nat.pow_le_pow_right (by omega) (by omega)
+      have : (if w.pad = true then 8192 else 0) ≤ 8192 := by split <;> omega
+      have hkp : KeccakWindow.k.c0.price w ≤ 100 := by
+        rw [KeccakWindow.k.c0.price_eq]; cases w <;> dsimp only <;> price_omega
+      cases i <;> cases wd <;> cases w <;> dsimp only <;>
+        simp only [ite_self, Bool.false_eq_true, ↓reduceIte] <;> bound_ops <;> price_omega
+    | place wd w =>
+      have := w.k.isLt; have := hs w.k
+      have : 2 ^ (5 + w.k.val) ≤ 2 ^ 12 := Nat.pow_le_pow_right (by omega) (by omega)
+      have : (if w.pad = true then 8192 else 0) ≤ 8192 := by split <;> omega
+      have hkp : KeccakWindow.k.c0.price w ≤ 100 := by
+        rw [KeccakWindow.k.c0.price_eq]; cases w <;> dsimp only <;> price_omega
+      cases wd <;> cases w <;> dsimp only <;>
+        simp only [ite_self, Bool.false_eq_true, ↓reduceIte] <;> bound_ops <;> price_omega
   | _ => dsimp only; price_omega
 
 /-- `instructionSlots`: its bus entry, sixteen slots. -/

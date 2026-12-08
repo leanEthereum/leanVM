@@ -32,14 +32,14 @@ At Clean pin `b41c196b`. The columns are `keccak_columns` (`crates/verifier/src/
 `tables.rs`), matching specification §7.6 (`doc/leanvm/body/07-instruction-tables.tex`). The
 permutation is proved by the Keccak reduction (`verify_keccak`) on the input lanes committed to
 `q_keccak` and the output words the table's claims hand it; the table's constraints make its
-thirteen flags bits.
+fourteen flags bits.
 
 **The row** `KeccakRow` is the column list: `pc, fp`; the operands `o_m₀, …, o_m₃` (`om`),
-`o_tail, o_b8, o_cap, o_out`; the thirteen flags, in the order of their bits in the bytecode
+`o_tail, o_b8, o_cap, o_out`; the fourteen flags, in the order of their bits in the bytecode
 (`KeccakMode.flags`): the layouts `odd_in, odd_out`, the output flags `out_two, out_all`, place
-mode `read_out`, the window flags `win_0 … win_14` (`win`); the read limb holding no lane
-(`free`); the 25 input lanes (`lin`), the 25 output lanes (`lout`) and the nine pieces of the
-output's first 144 bits (`pieces`); one memory count per cell, the thirteen read then the
+mode `read_out`, the window flags `win_0 … win_14` (`win`), the padding flag `pad`; the read limb
+holding no lane (`free`); the 25 input lanes (`lin`), the 25 output lanes (`lout`) and the 54
+pieces of the output's six values (`pieces`); one memory count per cell, the thirteen read then the
 thirteen written or cancelled (`cnt`); the bytecode count `r_bc`. A cell's limb holding lane `a`
 in the even layout and `b` in the odd one is `a + flag·a + flag·b` (`layout_limb`, `layout.rs`):
 `a` at `flag = 0`, `b` at `flag = 1`; a cell is exactly its two limbs.
@@ -51,9 +51,11 @@ digits they are (`flagSum_ofBits`), so the pulled entry's decoding, a mode's fla
 
 **The modes.** In place mode (`read_out = 1`, the even layout) a read limb holding lane `e` adds
 `read_out·(in_e + out_e)`: the cells read hold the output lanes. Under the window flag `win_{2k}`
-(the even layout, cells `0` and `1` written) written limb `t` adds `win_{2k}·(out_t + w)`, `w`
-the window's limb of the pieces (`pieceCells`): the cells written hold the window. What the row
-binds the image's cells to in a mode is `KeccakRow.readCells` and `KeccakRow.writtenCells`
+(the even layout) written limb `t` of value `v`'s pair adds `win_{2k}·(out_e + w)`, `w` the
+window's limb of the pieces and, under `pad`, the padding byte (`pieceCells`): the pairs written
+hold the windows. The written limbs are one definition over the windows and pieces
+(`writeLimbC`), the circuit's expressions and the row's values alike (`eval_writeLimbC`). What the
+row binds the image's cells to in a mode is `KeccakRow.readCells` and `KeccakRow.writtenCells`
 (`readCells_eq`, `writtenCells_eq`, from the circuit's limbs `readLo`, …, `writeHi`).
 
 **The output cells.** Output cell `0` is a read (`memRead`); cell `1` is a read gated by
@@ -110,14 +112,16 @@ structure KeccakRow (F : Type) where
   readOut : F
   /-- The window flags `win_0, win_2, …, win_14`: flag `k` writes the window at byte `2k`. -/
   win : Vector F 8
+  /-- Whether the windows hold the padding byte (`pad`). -/
+  pad : F
   /-- The read limb that holds no lane. -/
   free : F
   /-- The input state's lanes. -/
   lin : Vector F 25
   /-- The output state's lanes. -/
   lout : Vector F 25
-  /-- The output's nine pieces, bits `16p … 16p + 15`. -/
-  pieces : Vector F 9
+  /-- The output's 54 pieces, sixteen bits each, nine to a value (`keccakPieceBit`). -/
+  pieces : Vector F 54
   /-- The read counts: the thirteen cells read, then the thirteen output cells. -/
   cnt : Vector F 26
   /-- The read count of the bytecode entry at `pc`. -/
@@ -131,21 +135,22 @@ def KeccakRow.inLanes (r : KeccakRow K) : Fin 25 → K := fun l ↦ r.lin[l]
 def KeccakRow.outLanes (r : KeccakRow K) : Fin 25 → K := fun l ↦ r.lout[l]
 
 /-- The output pieces of a row. -/
-def KeccakRow.pieceWords (r : KeccakRow K) : Fin 9 → K := fun p ↦ r.pieces[p]
+def KeccakRow.pieceWords (r : KeccakRow K) : Fin 54 → K := fun p ↦ r.pieces[p]
 
 /-- The four addressed operands of a row. -/
 def KeccakRow.oms (r : KeccakRow K) : Fin 4 → K := fun i ↦ r.om[i]
 
-/-- The thirteen flags of a row, in the order of their bits in the bytecode. -/
-def KeccakRow.flags (r : KeccakRow K) : Fin 13 → K :=
+/-- The fourteen flags of a row, in the order of their bits in the bytecode. -/
+def KeccakRow.flags (r : KeccakRow K) : Fin 14 → K :=
   ![r.oddIn, r.oddOut, r.outTwo, r.outAll, r.readOut, r.win[0], r.win[1], r.win[2], r.win[3],
-    r.win[4], r.win[5], r.win[6], r.win[7]]
+    r.win[4], r.win[5], r.win[6], r.win[7], r.pad]
 
 /-- The flag word of a row, `Σ_k g^k f_k`, as the bytecode read carries it. -/
 def KeccakRow.flagWord (r : KeccakRow K) : K :=
   g ^ 0 * r.oddIn + g ^ 1 * r.oddOut + g ^ 2 * r.outTwo + g ^ 3 * r.outAll + g ^ 4 * r.readOut +
     g ^ 5 * r.win[0] + g ^ 6 * r.win[1] + g ^ 7 * r.win[2] + g ^ 8 * r.win[3] +
-    g ^ 9 * r.win[4] + g ^ 10 * r.win[5] + g ^ 11 * r.win[6] + g ^ 12 * r.win[7]
+    g ^ 9 * r.win[4] + g ^ 10 * r.win[5] + g ^ 11 * r.win[6] + g ^ 12 * r.win[7] +
+    g ^ 13 * r.pad
 
 /-- The permutation on a row's lanes, as the Keccak reduction proves it: the output lanes and the
 output pieces are those of Keccak-f[1600] of the input lanes. The named assumption of the
@@ -159,14 +164,14 @@ def KeccakRelation (r : KeccakRow K) : Prop :=
 /-- The cells a row reads in the mode `mode`: its input lanes in the mode's layout, or in place
 mode its output lanes in the even layout, the free limb the column `free`. -/
 def KeccakRow.readCells (r : KeccakRow K) : KeccakMode → Fin 13 → E
-  | .cells inOdd _ _ | .window inOdd _ => laneCells r.inLanes inOdd r.free
-  | .place _ => laneCells r.outLanes false r.free
+  | .cells inOdd _ _ | .window inOdd _ _ => laneCells r.inLanes inOdd r.free
+  | .place .. => laneCells r.outLanes false r.free
 
 /-- The cells a row writes in the mode `mode`: its output lanes in the mode's layout, the free limb
-zero, or the window of its pieces. -/
+zero, or the windows of its pieces, cell `8` its output lanes' in the even layout. -/
 def KeccakRow.writtenCells (r : KeccakRow K) : KeccakMode → Fin 13 → E
   | .cells _ outOdd _ => laneCells r.outLanes outOdd 0
-  | .window _ k | .place k => pieceCells r.pieceWords k
+  | .window _ _ w | .place _ w => pieceCells r.pieceWords w (laneCells r.outLanes false 0 8)
 
 /-- The row's bindings to an image in the mode `mode`: the cells read hold `readCells`, the first
 `mode.cellCount` cells written `writtenCells`. -/
@@ -181,7 +186,7 @@ structure KeccakBindings {κ : ℕ} (mem : MemoryImage κ) (r : KeccakRow K) (mo
 
 /-- The row's flags are the mode's. -/
 def KeccakFlags (r : KeccakRow K) (mode : KeccakMode) : Prop :=
-  ∀ k : Fin 13, r.flags k = layoutFlagWord (mode.flags.getD k false)
+  ∀ k : Fin 14, r.flags k = layoutFlagWord (mode.flags.getD k false)
 
 /-- The relation a `KECCAK` row refines: its flags are a mode's, it is bound to the image in that
 mode, and from its registers the machine executes the instruction it names to `next`. -/
@@ -238,12 +243,13 @@ theorem keccak_refines_of {κ : ℕ} {mem : MemoryImage κ} {r : KeccakRow K}
   | cells inOdd outOdd outCells =>
     simp only [KeccakRow.readCells, KeccakRow.writtenCells, keccakWrittenCells]
     rw [stateOfCells_laneCells, cellsOfState_eq_laneCells, ← hl]
-  | window inOdd k =>
+  | window inOdd wide w =>
     simp only [KeccakRow.readCells, KeccakRow.writtenCells, keccakWrittenCells]
-    rw [stateOfCells_laneCells, windowCells_eq_pieceCells, ← hp]
-  | place k =>
+    rw [stateOfCells_laneCells, windowCells_eq_pieceCells, ← hp, cellsOfState_eq_laneCells, ← hl]
+  | place wide w =>
     simp only [KeccakRow.readCells, KeccakRow.writtenCells, keccakWrittenCells]
-    rw [stateOfCells_laneCells, windowCells_eq_pieceCells, hS, ← hp]
+    rw [stateOfCells_laneCells, windowCells_eq_pieceCells, hS, ← hp, cellsOfState_eq_laneCells,
+      ← hl]
 
 /-! ## The adapter to the prover data -/
 
@@ -294,9 +300,9 @@ theorem flagSum_ofBits (b : ℕ → Bool) : ∀ n, n ≤ 64 →
 
 /-- A mode's flag word is the word of its flags' bits. -/
 theorem keccakFlagWord_eq (m : KeccakMode) :
-    keccakFlagWord m = K.ofBits (bitsNat (fun k ↦ m.flags.getD k false) 13) := by
+    keccakFlagWord m = K.ofBits (bitsNat (fun k ↦ m.flags.getD k false) 14) := by
   have h : ∀ m ∈ keccakModes, (m.flags.zipIdx.map fun (flag, k) ↦ flag.toNat * 2 ^ k).sum =
-      bitsNat (fun k ↦ m.flags.getD k false) 13 := by decide
+      bitsNat (fun k ↦ m.flags.getD k false) 14 := by decide +kernel
   rw [keccakFlagWord, h m (mem_keccakModes m)]
 
 /-- A flag that is a bit, `f·(f + 1) = 0`, is `0` or `1`. -/
@@ -314,42 +320,42 @@ theorem bit_cases {f : K} (h : f * f + f = 0) : f = 0 ∨ f = 1 := by
   rw [eq_layoutFlagWord_of_bit h]
   cases decide (f = 1) <;> simp [layoutFlagWord]
 
-/-- The row's flag word, as the sum over its thirteen flags. -/
+/-- The row's flag word, as the sum over its fourteen flags. -/
 theorem KeccakRow.flagWord_eq_sum (r : KeccakRow K) :
-    r.flagWord = ((List.range 13).map fun k ↦
-      g ^ k * (if h : k < 13 then r.flags ⟨k, h⟩ else 0)).sum := by
+    r.flagWord = ((List.range 14).map fun k ↦
+      g ^ k * (if h : k < 14 then r.flags ⟨k, h⟩ else 0)).sum := by
   simp [KeccakRow.flagWord, KeccakRow.flags, List.range_succ, add_assoc]
 
-/-- **The flag word pins bits**: thirteen bits whose word is a mode's flag word are its flags,
-as `1, g, …, g^12` are independent over `GF(2)`. -/
-theorem keccakFlags_of_word {r : KeccakRow K} (hb : ∀ k : Fin 13, r.flags k * r.flags k + r.flags k = 0)
+/-- **The flag word pins bits**: fourteen bits whose word is a mode's flag word are its flags,
+as `1, g, …, g^13` are independent over `GF(2)`. -/
+theorem keccakFlags_of_word {r : KeccakRow K} (hb : ∀ k : Fin 14, r.flags k * r.flags k + r.flags k = 0)
     {mode : KeccakMode} (h : r.flagWord = keccakFlagWord mode) : KeccakFlags r mode := by
-  let b : ℕ → Bool := fun k ↦ if h : k < 13 then decide (r.flags ⟨k, h⟩ = 1) else false
-  have hf : ∀ k : Fin 13, r.flags k = layoutFlagWord (b k) := fun k ↦ by
+  let b : ℕ → Bool := fun k ↦ if h : k < 14 then decide (r.flags ⟨k, h⟩ = 1) else false
+  have hf : ∀ k : Fin 14, r.flags k = layoutFlagWord (b k) := fun k ↦ by
     simp only [b, k.isLt, ↓reduceDIte]
     exact eq_layoutFlagWord_of_bit (hb k)
-  have hsum : r.flagWord = K.ofBits (bitsNat b 13) := by
-    rw [KeccakRow.flagWord_eq_sum, ← flagSum_ofBits b 13 (by norm_num)]
+  have hsum : r.flagWord = K.ofBits (bitsNat b 14) := by
+    rw [KeccakRow.flagWord_eq_sum, ← flagSum_ofBits b 14 (by norm_num)]
     refine congrArg List.sum (List.map_congr_left fun k hk ↦ ?_)
-    have hk : k < 13 := List.mem_range.mp hk
+    have hk : k < 14 := List.mem_range.mp hk
     simp only [hk, ↓reduceDIte, hf ⟨k, hk⟩]
   rw [hsum, keccakFlagWord_eq] at h
-  have hn := K.ofBits_injOn (lt_trans (bitsNat_lt b 13) (by norm_num))
-    (lt_trans (bitsNat_lt _ 13) (by norm_num)) h
+  have hn := K.ofBits_injOn (lt_trans (bitsNat_lt b 14) (by norm_num))
+    (lt_trans (bitsNat_lt _ 14) (by norm_num)) h
   intro k
-  rw [hf k, ← testBit_bitsNat b 13 k k.isLt, hn, testBit_bitsNat _ 13 k k.isLt]
+  rw [hf k, ← testBit_bitsNat b 14 k k.isLt, hn, testBit_bitsNat _ 14 k k.isLt]
 
 /-- The flags of a mode make its flag word, and are bits. -/
 theorem KeccakFlags.flagWord {r : KeccakRow K} {mode : KeccakMode} (hf : KeccakFlags r mode) :
     r.flagWord = keccakFlagWord mode := by
-  rw [KeccakRow.flagWord_eq_sum, keccakFlagWord_eq, ← flagSum_ofBits _ 13 (by norm_num)]
+  rw [KeccakRow.flagWord_eq_sum, keccakFlagWord_eq, ← flagSum_ofBits _ 14 (by norm_num)]
   refine congrArg List.sum (List.map_congr_left fun k hk ↦ ?_)
-  have hk : k < 13 := List.mem_range.mp hk
+  have hk : k < 14 := List.mem_range.mp hk
   simp only [hk, ↓reduceDIte, hf ⟨k, hk⟩]
 
 /-- The flags of a mode are bits. -/
 theorem KeccakFlags.bits {r : KeccakRow K} {mode : KeccakMode} (hf : KeccakFlags r mode)
-    (k : Fin 13) : r.flags k * r.flags k + r.flags k = 0 := by
+    (k : Fin 14) : r.flags k * r.flags k + r.flags k = 0 := by
   rw [hf k]
   cases mode.flags.getD k false <;> simp [layoutFlagWord, CharTwo.add_self_eq_zero]
 
@@ -360,8 +366,9 @@ theorem KeccakFlags.cols {r : KeccakRow K} {mode : KeccakMode} (hf : KeccakFlags
       r.outTwo = layoutFlagWord (mode.flags.getD 2 false) ∧
       r.outAll = layoutFlagWord (mode.flags.getD 3 false) ∧
       r.readOut = layoutFlagWord (mode.flags.getD 4 false) ∧
-      ∀ j : Fin 8, r.win[j] = layoutFlagWord (mode.flags.getD (5 + j) false) := by
-  refine ⟨hf 0, hf 1, hf 2, hf 3, hf 4, fun j ↦ ?_⟩
+      (∀ j : Fin 8, r.win[j] = layoutFlagWord (mode.flags.getD (5 + j) false)) ∧
+      r.pad = layoutFlagWord (mode.flags.getD 13 false) := by
+  refine ⟨hf 0, hf 1, hf 2, hf 3, hf 4, fun j ↦ ?_, hf 13⟩
   have := hf ⟨5 + j, by omega⟩
   fin_cases j <;> exact this
 
@@ -376,14 +383,14 @@ theorem KeccakFlags.gates {r : KeccakRow K} {mode : KeccakMode} (hf : KeccakFlag
 theorem KeccakFlags.outTwo_iff {r : KeccakRow K} {mode : KeccakMode} (hf : KeccakFlags r mode) :
     r.outTwo = 1 ↔ 1 < mode.cellCount := by
   rw [hf.cols.2.2.1]
-  rcases mode with ⟨_, _, _ | _ | _⟩ | _ | _ <;>
+  rcases mode with ⟨_, _, _ | _ | _⟩ | ⟨_, _ | _, _⟩ | ⟨_ | _, _⟩ <;>
     simp [KeccakMode.flags, KeccakMode.cellCount, KeccakOutputCells.cellCount, layoutFlagWord]
 
 /-- Cells `2..13` are written in a mode exactly when its `out_all` is `1`. -/
 theorem KeccakFlags.outAll_iff {r : KeccakRow K} {mode : KeccakMode} (hf : KeccakFlags r mode)
     {c : ℕ} (hc2 : 2 ≤ c) (hc : c < 13) : r.outAll = 1 ↔ c < mode.cellCount := by
   rw [hf.cols.2.2.2.1]
-  rcases mode with ⟨_, _, _ | _ | _⟩ | _ | _ <;>
+  rcases mode with ⟨_, _, _ | _ | _⟩ | ⟨_, _ | _, _⟩ | ⟨_ | _, _⟩ <;>
     simp [KeccakMode.flags, KeccakMode.cellCount, KeccakOutputCells.cellCount, layoutFlagWord] <;>
     omega
 
@@ -440,77 +447,145 @@ def KeccakRow.readHi (r : KeccakRow K) : ℕ → K
   | 12 => r.lin[24] + r.readOut * r.lin[24] + r.readOut * r.lout[24]
   | _ => 0
 
-/-- The low limb of written cell `c`, as the circuit forms it. -/
-def KeccakRow.writeLo (r : KeccakRow K) : ℕ → K
-  | 0 => r.lout[0] + r.oddOut * r.lout[0] + g ^ 0 * (r.win[0] * r.pieces[0]) +
-      g ^ 16 * (r.win[0] * r.pieces[1]) + g ^ 32 * (r.win[0] * r.pieces[2]) +
-      g ^ 48 * (r.win[0] * r.pieces[3]) + r.win[0] * r.lout[0] + g ^ 16 * (r.win[1] * r.pieces[0])
-      + g ^ 32 * (r.win[1] * r.pieces[1]) + g ^ 48 * (r.win[1] * r.pieces[2]) + r.win[1] * r.lout[0]
-      + g ^ 32 * (r.win[2] * r.pieces[0]) + g ^ 48 * (r.win[2] * r.pieces[1]) + r.win[2] * r.lout[0]
-      + g ^ 48 * (r.win[3] * r.pieces[0]) + r.win[3] * r.lout[0] + r.win[4] * r.lout[0] +
-      r.win[5] * r.lout[0] + r.win[6] * r.lout[0] + r.win[7] * r.lout[0]
-  | 1 => r.lout[2] + r.oddOut * r.lout[2] + r.oddOut * r.lout[1] + g ^ 0 * (r.win[0] * r.pieces[8])
-      + r.win[0] * r.lout[2] + g ^ 0 * (r.win[1] * r.pieces[7]) + g ^ 16 * (r.win[1] * r.pieces[8])
-      + r.win[1] * r.lout[2] + g ^ 0 * (r.win[2] * r.pieces[6]) + g ^ 16 * (r.win[2] * r.pieces[7])
-      + g ^ 32 * (r.win[2] * r.pieces[8]) + r.win[2] * r.lout[2] + g ^ 0 * (r.win[3] * r.pieces[5])
-      + g ^ 16 * (r.win[3] * r.pieces[6]) + g ^ 32 * (r.win[3] * r.pieces[7]) +
-      g ^ 48 * (r.win[3] * r.pieces[8]) + r.win[3] * r.lout[2] + g ^ 0 * (r.win[4] * r.pieces[4]) +
-      g ^ 16 * (r.win[4] * r.pieces[5]) + g ^ 32 * (r.win[4] * r.pieces[6]) +
-      g ^ 48 * (r.win[4] * r.pieces[7]) + r.win[4] * r.lout[2] + g ^ 0 * (r.win[5] * r.pieces[3]) +
-      g ^ 16 * (r.win[5] * r.pieces[4]) + g ^ 32 * (r.win[5] * r.pieces[5]) +
-      g ^ 48 * (r.win[5] * r.pieces[6]) + r.win[5] * r.lout[2] + g ^ 0 * (r.win[6] * r.pieces[2]) +
-      g ^ 16 * (r.win[6] * r.pieces[3]) + g ^ 32 * (r.win[6] * r.pieces[4]) +
-      g ^ 48 * (r.win[6] * r.pieces[5]) + r.win[6] * r.lout[2] + g ^ 0 * (r.win[7] * r.pieces[1]) +
-      g ^ 16 * (r.win[7] * r.pieces[2]) + g ^ 32 * (r.win[7] * r.pieces[3]) +
-      g ^ 48 * (r.win[7] * r.pieces[4]) + r.win[7] * r.lout[2]
-  | 2 => r.lout[4] + r.oddOut * r.lout[4] + r.oddOut * r.lout[3]
-  | 3 => r.lout[6] + r.oddOut * r.lout[6] + r.oddOut * r.lout[5]
-  | 4 => r.lout[8] + r.oddOut * r.lout[8] + r.oddOut * r.lout[7]
-  | 5 => r.lout[10] + r.oddOut * r.lout[10] + r.oddOut * r.lout[9]
-  | 6 => r.lout[12] + r.oddOut * r.lout[12] + r.oddOut * r.lout[11]
-  | 7 => r.lout[14] + r.oddOut * r.lout[14] + r.oddOut * r.lout[13]
-  | 8 => r.lout[16] + r.oddOut * r.lout[16] + r.oddOut * r.lout[15]
-  | 9 => r.lout[17]
-  | 10 => r.lout[19]
-  | 11 => r.lout[21]
-  | 12 => r.lout[23]
-  | _ => 0
+/-! ### The written limbs
 
-/-- The high limb of written cell `c`, as the circuit forms it. -/
-def KeccakRow.writeHi (r : KeccakRow K) : ℕ → K
-  | 0 => r.lout[1] + r.oddOut * r.lout[1] + r.oddOut * r.lout[0] + g ^ 0 * (r.win[0] * r.pieces[4])
-      + g ^ 16 * (r.win[0] * r.pieces[5]) + g ^ 32 * (r.win[0] * r.pieces[6]) +
-      g ^ 48 * (r.win[0] * r.pieces[7]) + r.win[0] * r.lout[1] + g ^ 0 * (r.win[1] * r.pieces[3]) +
-      g ^ 16 * (r.win[1] * r.pieces[4]) + g ^ 32 * (r.win[1] * r.pieces[5]) +
-      g ^ 48 * (r.win[1] * r.pieces[6]) + r.win[1] * r.lout[1] + g ^ 0 * (r.win[2] * r.pieces[2]) +
-      g ^ 16 * (r.win[2] * r.pieces[3]) + g ^ 32 * (r.win[2] * r.pieces[4]) +
-      g ^ 48 * (r.win[2] * r.pieces[5]) + r.win[2] * r.lout[1] + g ^ 0 * (r.win[3] * r.pieces[1]) +
-      g ^ 16 * (r.win[3] * r.pieces[2]) + g ^ 32 * (r.win[3] * r.pieces[3]) +
-      g ^ 48 * (r.win[3] * r.pieces[4]) + r.win[3] * r.lout[1] + g ^ 0 * (r.win[4] * r.pieces[0]) +
-      g ^ 16 * (r.win[4] * r.pieces[1]) + g ^ 32 * (r.win[4] * r.pieces[2]) +
-      g ^ 48 * (r.win[4] * r.pieces[3]) + r.win[4] * r.lout[1] + g ^ 16 * (r.win[5] * r.pieces[0])
-      + g ^ 32 * (r.win[5] * r.pieces[1]) + g ^ 48 * (r.win[5] * r.pieces[2]) + r.win[5] * r.lout[1]
-      + g ^ 32 * (r.win[6] * r.pieces[0]) + g ^ 48 * (r.win[6] * r.pieces[1]) + r.win[6] * r.lout[1]
-      + g ^ 48 * (r.win[7] * r.pieces[0]) + r.win[7] * r.lout[1]
-  | 1 => r.lout[3] + r.oddOut * r.lout[3] + r.oddOut * r.lout[2] + r.win[0] * r.lout[3] +
-      r.win[1] * r.lout[3] + r.win[2] * r.lout[3] + r.win[3] * r.lout[3] +
-      g ^ 0 * (r.win[4] * r.pieces[8]) + r.win[4] * r.lout[3] + g ^ 0 * (r.win[5] * r.pieces[7]) +
-      g ^ 16 * (r.win[5] * r.pieces[8]) + r.win[5] * r.lout[3] + g ^ 0 * (r.win[6] * r.pieces[6]) +
-      g ^ 16 * (r.win[6] * r.pieces[7]) + g ^ 32 * (r.win[6] * r.pieces[8]) + r.win[6] * r.lout[3]
-      + g ^ 0 * (r.win[7] * r.pieces[5]) + g ^ 16 * (r.win[7] * r.pieces[6]) +
-      g ^ 32 * (r.win[7] * r.pieces[7]) + g ^ 48 * (r.win[7] * r.pieces[8]) + r.win[7] * r.lout[3]
-  | 2 => r.lout[5] + r.oddOut * r.lout[5] + r.oddOut * r.lout[4]
-  | 3 => r.lout[7] + r.oddOut * r.lout[7] + r.oddOut * r.lout[6]
-  | 4 => r.lout[9] + r.oddOut * r.lout[9] + r.oddOut * r.lout[8]
-  | 5 => r.lout[11] + r.oddOut * r.lout[11] + r.oddOut * r.lout[10]
-  | 6 => r.lout[13] + r.oddOut * r.lout[13] + r.oddOut * r.lout[12]
-  | 7 => r.lout[15] + r.oddOut * r.lout[15] + r.oddOut * r.lout[14]
-  | 8 => r.oddOut * r.lout[16]
-  | 9 => r.lout[18]
-  | 10 => r.lout[20]
-  | 11 => r.lout[22]
-  | 12 => r.lout[24]
-  | _ => 0
+One definition of the limbs the circuit forms of a written cell, over any type with `+`, `·` and
+`0`: the circuit's expressions (the powers of `g` constants) and the row's values (`g`'s powers)
+are the same function (`eval_writeLimbC`). Limb `h` of written cell `c` holds the layout's lane
+(`layout_limb`, `outLayout`), and for a cell of value `v`'s pair (`keccakValueOfCell`) the window
+terms of its limb `t`: `Σ_k win_k·(Σ x^(16m)·piece + out_e + pad·x^b)` (`windowTerm`, the pieces
+`windowPieces`, the padding byte `padBit`). -/
+
+section Limbs
+
+variable {F : Type} [Add F] [Mul F] [Zero F]
+
+/-- Entry `i` of a vector, zero past it. -/
+def vget {n : ℕ} (v : Vector F n) (i : ℕ) : F := if h : i < n then v[i] else 0
+
+/-- A written limb holding output lane `e` in the even layout and `o` in the odd one, as the
+column `oddOut` selects (`layout_limb`): `a + oddOut·(a + b)`, a missing lane zero. -/
+def outLayout (lout : Vector F 25) (oddOut : F) (e o : Option ℕ) : F :=
+  if e = o then (e.map (vget lout)).getD 0
+  else (e.map fun a ↦ vget lout a + oddOut * vget lout a).getD 0 +
+    (o.map fun b ↦ oddOut * vget lout b).getD 0
+
+/-- The terms window flag `k` multiplies in limb `t` of value `v`'s pair: its pieces at their bits,
+the lane the even layout puts there, and the padding byte at its bit times `pad`. -/
+def windowInner (gp : ℕ → F) (pieces : Vector F 54) (pad lane : F) (v t k : ℕ) : F :=
+  ((windowPieces v t k).map fun pm ↦ gp (16 * pm.2) * vget pieces pm.1).sum + lane +
+    ((padBit t k).map fun b ↦ gp b * pad).getD 0
+
+/-- The window terms of limb `t` of value `v`'s pair: `Σ_k win_k · windowInner … k`. -/
+def windowTerm (gp : ℕ → F) (win : Vector F 8) (pieces : Vector F 54) (pad lane : F) (v t : ℕ) :
+    F :=
+  ((List.range 8).map fun k ↦ vget win k * windowInner gp pieces pad lane v t k).sum
+
+/-- **Limb `h` of written cell `c`**, as the circuit forms it: the layout's lane and, in a value's
+pair, its window terms. -/
+def writeLimbC (gp : ℕ → F) (lout : Vector F 25) (oddOut : F) (win : Vector F 8) (pad : F)
+    (pieces : Vector F 54) (c h : ℕ) : F :=
+  let e := if h = 0 then (cellLanes false c).1 else (cellLanes false c).2
+  let o := if h = 0 then (cellLanes true c).1 else (cellLanes true c).2
+  outLayout lout oddOut e o + match keccakValueOfCell c with
+    | some (v, hh) => windowTerm gp win pieces pad ((e.map (vget lout)).getD 0) v (2 * hh + h)
+    | none => 0
+
+end Limbs
+
+/-- The constants `g^e` of the circuit's expressions. -/
+def gpE (e : ℕ) : Expression K := Expression.const (g ^ e)
+
+section Eval
+
+variable (env : Environment K)
+
+private theorem eval_hadd (a b : Expression K) :
+    Expression.eval env (a + b) = Expression.eval env a + Expression.eval env b := rfl
+
+private theorem eval_hmul (a b : Expression K) :
+    Expression.eval env (a * b) = Expression.eval env a * Expression.eval env b := rfl
+
+private theorem eval_zero : Expression.eval env (0 : Expression K) = 0 := rfl
+
+private theorem eval_vget {n : ℕ} (v : Vector (Expression K) n) (i : ℕ) :
+    Expression.eval env (vget v i) = vget (v.map (Expression.eval env)) i := by
+  unfold vget
+  split <;> simp [eval_zero, Vector.getElem_map]
+
+private theorem eval_listSum (l : List (Expression K)) :
+    Expression.eval env l.sum = (l.map (Expression.eval env)).sum := by
+  induction l with
+  | nil => rfl
+  | cons a l ih => rw [List.sum_cons, eval_hadd, ih, List.map_cons, List.sum_cons]
+
+private theorem eval_optGetD (o : Option ℕ) (f : ℕ → Expression K) :
+    Expression.eval env ((o.map f).getD 0) = (o.map fun b ↦ Expression.eval env (f b)).getD 0 := by
+  cases o <;> rfl
+
+private theorem eval_outLayout (lout : Vector (Expression K) 25) (oddOut : Expression K)
+    (e o : Option ℕ) :
+    Expression.eval env (outLayout lout oddOut e o) =
+      outLayout (lout.map (Expression.eval env)) (Expression.eval env oddOut) e o := by
+  unfold outLayout
+  split
+  · rw [eval_optGetD]; simp only [eval_vget]
+  · rw [eval_hadd, eval_optGetD, eval_optGetD]
+    simp only [eval_hadd, eval_hmul, eval_vget]
+
+private theorem eval_gpE (e : ℕ) : Expression.eval env (gpE e) = g ^ e := rfl
+
+private theorem eval_windowInner (pieces : Vector (Expression K) 54) (pad lane : Expression K)
+    (v t k : ℕ) :
+    Expression.eval env (windowInner gpE pieces pad lane v t k) =
+      windowInner (g ^ ·) (pieces.map (Expression.eval env)) (Expression.eval env pad)
+        (Expression.eval env lane) v t k := by
+  unfold windowInner
+  rw [eval_hadd, eval_hadd, eval_listSum, eval_optGetD, List.map_map]
+  have h1 : (windowPieces v t k).map (Expression.eval env ∘ fun pm ↦ gpE (16 * pm.2) *
+      vget pieces pm.1) = (windowPieces v t k).map fun pm ↦
+        g ^ (16 * pm.2) * vget (pieces.map (Expression.eval env)) pm.1 :=
+    List.map_congr_left fun pm _ ↦ by rw [Function.comp_apply, eval_hmul, eval_vget, eval_gpE]
+  have h2 : (fun b ↦ Expression.eval env (gpE b * pad)) = fun b ↦ g ^ b * Expression.eval env pad :=
+    funext fun b ↦ by rw [eval_hmul, eval_gpE]
+  rw [h1, h2]
+
+private theorem eval_windowTerm (win : Vector (Expression K) 8) (pieces : Vector (Expression K) 54)
+    (pad lane : Expression K) (v t : ℕ) :
+    Expression.eval env (windowTerm gpE win pieces pad lane v t) =
+      windowTerm (g ^ ·) (win.map (Expression.eval env)) (pieces.map (Expression.eval env))
+        (Expression.eval env pad) (Expression.eval env lane) v t := by
+  unfold windowTerm
+  rw [eval_listSum, List.map_map]
+  refine congrArg List.sum (List.map_congr_left fun k _ ↦ ?_)
+  rw [Function.comp_apply, eval_hmul, eval_vget, eval_windowInner]
+
+/-- **The circuit's written limbs evaluate to the row's.** -/
+@[circuit_norm]
+theorem eval_writeLimbC (lout : Vector (Expression K) 25) (oddOut : Expression K)
+    (win : Vector (Expression K) 8) (pad : Expression K) (pieces : Vector (Expression K) 54)
+    (c h : ℕ) :
+    Expression.eval env (writeLimbC gpE lout oddOut win pad pieces c h) =
+      writeLimbC (g ^ ·) (lout.map (Expression.eval env)) (Expression.eval env oddOut)
+        (win.map (Expression.eval env)) (Expression.eval env pad)
+        (pieces.map (Expression.eval env)) c h := by
+  unfold writeLimbC
+  dsimp only
+  rw [eval_hadd, eval_outLayout]
+  congr 1
+  split
+  · rw [eval_windowTerm, eval_optGetD]; simp only [eval_vget]
+  · rfl
+
+end Eval
+
+/-- The low limb of written cell `c`, as the circuit forms it (`writeLimbC`). -/
+def KeccakRow.writeLo (r : KeccakRow K) (c : ℕ) : K :=
+  writeLimbC (g ^ ·) r.lout r.oddOut r.win r.pad r.pieces c 0
+
+/-- The high limb of written cell `c`, as the circuit forms it (`writeLimbC`). -/
+def KeccakRow.writeHi (r : KeccakRow K) (c : ℕ) : K :=
+  writeLimbC (g ^ ·) r.lout r.oddOut r.win r.pad r.pieces c 1
 
 /-- `x + x + y = y`, in characteristic two. -/
 private theorem add_self_add (x y : K) : x + x + y = y := by
@@ -537,47 +612,103 @@ cell `c` are `readCells`'s. -/
 theorem readCells_eq {r : KeccakRow K} {mode : KeccakMode} (hf : KeccakFlags r mode)
     (c : Fin 13) : E.ofLimbs (r.readLo c) (r.readHi c) = r.readCells mode c := by
   obtain ⟨hi, -, -, -, hro, -⟩ := hf.cols
-  rcases mode with ⟨inOdd, _, _⟩ | ⟨inOdd, _⟩ | _ <;> simp [KeccakMode.flags] at hi hro
+  rcases mode with ⟨inOdd, _, _⟩ | ⟨inOdd, _, _⟩ | _ <;> simp [KeccakMode.flags] at hi hro
   · simpa [KeccakRow.readCells] using read_cells r inOdd false hi hro (by simp) c
   · simpa [KeccakRow.readCells] using read_cells r inOdd false hi hro (by simp) c
   · simpa [KeccakRow.readCells] using read_cells r false true hi hro (fun _ ↦ rfl) c
 
-/-- The window flags at `k`: flag `j` is `j = k`. -/
-private theorem win_flags {r : KeccakRow K} {mode : KeccakMode} (hf : KeccakFlags r mode) :
-    r.win[0] = layoutFlagWord (mode.flags.getD 5 false) ∧
-      r.win[1] = layoutFlagWord (mode.flags.getD 6 false) ∧
-      r.win[2] = layoutFlagWord (mode.flags.getD 7 false) ∧
-      r.win[3] = layoutFlagWord (mode.flags.getD 8 false) ∧
-      r.win[4] = layoutFlagWord (mode.flags.getD 9 false) ∧
-      r.win[5] = layoutFlagWord (mode.flags.getD 10 false) ∧
-      r.win[6] = layoutFlagWord (mode.flags.getD 11 false) ∧
-      r.win[7] = layoutFlagWord (mode.flags.getD 12 false) :=
-  ⟨hf 5, hf 6, hf 7, hf 8, hf 9, hf 10, hf 11, hf 12⟩
+/-- A layout limb under a flag that is a bit: the lane of the layout it names, zero where it
+holds none. -/
+private theorem outLayout_flag (lout : Vector K 25) (b : Bool) (e o : Option ℕ) :
+    outLayout lout (layoutFlagWord b) e o = ((if b then o else e).map (vget lout)).getD 0 := by
+  unfold outLayout
+  split
+  · next h => subst h; cases b <;> rfl
+  · cases b <;> cases e <;> cases o <;>
+      simp [layoutFlagWord, CharTwo.add_self_eq_zero]
+
+/-- No window flag set: no window term. -/
+private theorem windowTerm_zero (gp : ℕ → K) (win : Vector K 8) (hw : ∀ k < 8, vget win k = 0)
+    (pieces : Vector K 54) (pad lane : K) (v t : ℕ) : windowTerm gp win pieces pad lane v t = 0 := by
+  unfold windowTerm
+  refine List.sum_eq_zero fun x hx ↦ ?_
+  obtain ⟨k, hk, rfl⟩ := List.mem_map.mp hx
+  rw [hw k (List.mem_range.mp hk), zero_mul]
+
+/-- The window flag `k₀` alone set: its window's terms. -/
+private theorem windowTerm_one (gp : ℕ → K) (win : Vector K 8) (k₀ : ℕ) (hk₀ : k₀ < 8)
+    (hw : ∀ k < 8, vget win k = layoutFlagWord (k == k₀)) (pieces : Vector K 54) (pad lane : K)
+    (v t : ℕ) : windowTerm gp win pieces pad lane v t = windowInner gp pieces pad lane v t k₀ := by
+  unfold windowTerm
+  interval_cases k₀ <;> simp [List.range_succ, hw, layoutFlagWord]
+
+/-- A lane of the row's output, as `laneLimb` reads it. -/
+private theorem laneLimb_outLanes (r : KeccakRow K) (x : Option ℕ) :
+    laneLimb r.outLanes 0 x = (x.map (vget r.lout)).getD 0 := by
+  cases x with
+  | none => rfl
+  | some l => simp only [laneLimb, vget, KeccakRow.outLanes, Option.map_some, Option.getD_some]; rfl
+
+/-- The window flags of a mode: flag `5 + k` of a window mode is `k = w.k`, of the cells mode
+none. -/
+private theorem mode_win_flag (mode : KeccakMode) (k : ℕ) (hk : k < 8) :
+    mode.flags.getD (5 + k) false = match mode with
+      | .cells .. => false
+      | .window _ _ w | .place _ w => (k == w.k.val) := by
+  rcases mode with ⟨_, _, _⟩ | ⟨_, _, w⟩ | ⟨_, w⟩ <;>
+    interval_cases k <;> simp [KeccakMode.flags, KeccakWindow.flags, List.range_succ]
+
+/-- A window's terms in a pair's limb, with the lane the limb's layout adds: the window's limb of
+the row's pieces (`pieceLimb`), the padding byte under `pad`. -/
+private theorem windowInner_eq (r : KeccakRow K) (w : KeccakWindow)
+    (hp : r.pad = layoutFlagWord w.pad) (lane : K) (v t : ℕ) :
+    lane + windowInner (g ^ ·) r.pieces r.pad lane v t w.k.val =
+      pieceLimb r.pieceWords w.pad v w.k t := by
+  have hv : vget r.pieces = pieceAt r.pieceWords := by funext p; rfl
+  have key : ∀ a b x : K, a + (b + a + x) = b + x := fun a b x ↦ by
+    rw [show a + (b + a + x) = (a + a) + (b + x) by ring, CharTwo.add_self_eq_zero, zero_add]
+  unfold windowInner pieceLimb padTerm
+  rw [key, hv, hp]
+  congr 1
+  cases w.pad <;> cases padBit t w.k <;> simp [layoutFlagWord]
 
 /-- **The cells written, from the circuit's limbs**: in a mode, the limbs the circuit forms of a
 written cell `c < mode.cellCount` are `writtenCells`'s. -/
 theorem writtenCells_eq {r : KeccakRow K} {mode : KeccakMode} (hf : KeccakFlags r mode)
-    (c : Fin 13) (hc : c.val < mode.cellCount) :
+    (c : Fin 13) (_hc : c.val < mode.cellCount) :
     E.ofLimbs (r.writeLo c) (r.writeHi c) = r.writtenCells mode c := by
-  obtain ⟨w0, w1, w2, w3, w4, w5, w6, w7⟩ := win_flags hf
-  have ho := hf.cols.2.1
-  rcases mode with ⟨_, outOdd, _⟩ | ⟨_, k⟩ | k
-  · simp [KeccakMode.flags] at ho w0 w1 w2 w3 w4 w5 w6 w7
-    cases outOdd <;> fin_cases c <;>
-      simp [KeccakRow.writeLo, KeccakRow.writeHi, KeccakRow.writtenCells, laneCells, cellLanes,
-        laneLimb, KeccakRow.outLanes, layoutFlagWord, ho, w0, w1, w2, w3, w4, w5, w6, w7,
-        CharTwo.add_self_eq_zero]
+  obtain ⟨-, ho, -, -, -, hw, hp⟩ := hf.cols
+  have hwin : ∀ k < 8, vget r.win k = layoutFlagWord (mode.flags.getD (5 + k) false) :=
+    fun k hk ↦ by simp only [vget, hk, ↓reduceDIte]; exact hw ⟨k, hk⟩
+  have hcl : ∀ (b : Bool) (h : ℕ),
+      (if b then (if h = 0 then (cellLanes true c).1 else (cellLanes true c).2)
+        else (if h = 0 then (cellLanes false c).1 else (cellLanes false c).2)) =
+      (if h = 0 then (cellLanes b c).1 else (cellLanes b c).2) := fun b h ↦ by cases b <;> rfl
+  rcases mode with ⟨inOdd, outOdd, oc⟩ | ⟨inOdd, wide, w⟩ | ⟨wide, w⟩
+  · -- the layout: no window term
+    have hw0 : ∀ k < 8, vget r.win k = 0 := fun k hk ↦ by
+      rw [hwin k hk, mode_win_flag _ k hk]; rfl
+    have ho' : r.oddOut = layoutFlagWord outOdd := ho
+    simp only [KeccakRow.writeLo, KeccakRow.writeHi, writeLimbC, ho', outLayout_flag, hcl,
+      windowTerm_zero _ _ hw0, KeccakRow.writtenCells, laneCells, laneLimb_outLanes]
+    cases outOdd <;> cases keccakValueOfCell c.val <;> simp
   all_goals
-    have h2 : (2 : K) = 0 := CharTwo.two_eq_zero
-    have hc2 : c.val < 2 := by simpa [KeccakMode.cellCount] using hc
-    obtain ⟨c, hc'⟩ := c
-    simp only at hc2
-    fin_cases k <;> simp [KeccakMode.flags] at ho w0 w1 w2 w3 w4 w5 w6 w7 <;>
-      interval_cases c <;>
-      simp [KeccakRow.writeLo, KeccakRow.writeHi, KeccakRow.writtenCells, pieceCells, pieceLimb,
-        windowPieces, keccakPieces, pieceAt, KeccakRow.pieceWords, List.range_succ, layoutFlagWord,
-        ho, w0, w1, w2, w3, w4, w5, w6, w7] <;>
-      ring_nf <;> simp [h2]
+    -- windows: each value's pair its window, cell `8` the even layout
+    have hw1 := windowTerm_one (g ^ ·) r.win w.k.val w.k.isLt fun k hk ↦ by
+      rw [hwin k hk, mode_win_flag _ k hk]
+    have ho' : r.oddOut = layoutFlagWord false := ho
+    have hp' : r.pad = layoutFlagWord w.pad := by
+      rw [hp]; congr 1
+    have hcases := keccakValueOfCell_cases c
+    simp only [KeccakRow.writeLo, KeccakRow.writeHi, writeLimbC, ho', outLayout_flag,
+      KeccakRow.writtenCells, pieceCells, Bool.false_eq_true, ↓reduceIte]
+    rcases he : keccakValueOfCell c.val with _ | ⟨v, hh⟩ <;> rw [he] at hcases <;>
+      dsimp only at hcases ⊢
+    · obtain ⟨c, hc'⟩ := c
+      simp only at hcases
+      subst hcases
+      simp [laneCells, laneLimb_outLanes, cellLanes]
+    · simp only [hw1, windowInner_eq r w hp', Nat.add_zero, one_ne_zero, ↓reduceIte]
 
 /-! ## Proof helpers -/
 
@@ -614,7 +745,7 @@ theorem keccak_decode_of_flags {r : KeccakRow K} {mode : KeccakMode} (hf : Kecca
 decoding and its memory reads (cell `1` at `out_two = 1`, cells `2..13` at `out_all = 1`) make its
 flags a mode's, bind it in that mode, and make its gates bits. -/
 theorem keccak_free_sound {κ : ℕ} {mem : MemoryImage κ} {r : KeccakRow K}
-    (hb : ∀ k : Fin 13, r.flags k * r.flags k + r.flags k = 0)
+    (hb : ∀ k : Fin 14, r.flags k * r.flags k + r.flags k = 0)
     (hdec : ∃ ins, decode (#v[Opcode.keccak.busCode] ++ #v[r.om[0], r.om[1], r.om[2], r.om[3],
       r.otail, r.ob8, r.ocap, r.oout, r.flagWord, 0, 0, 0]) = some ins)
     (hin : ∀ c : Fin 13, mem.read (r.fp * keccakInputCellOffset r.oms r.otail r.ob8 r.ocap c) =
@@ -645,7 +776,7 @@ the guarantees of its pulls: the flags are bits, the bytecode read decodes, and 
 written hold the limbs the circuit forms, a gated cell at its gate `1`. -/
 theorem keccak_free_complete {κ : ℕ} {mem : MemoryImage κ} {r : KeccakRow K} {mode : KeccakMode}
     (hf : KeccakFlags r mode) (hb : KeccakBindings mem r mode) :
-    (∀ k : Fin 13, r.flags k * r.flags k + r.flags k = 0) ∧
+    (∀ k : Fin 14, r.flags k * r.flags k + r.flags k = 0) ∧
       (∃ ins, decode (#v[Opcode.keccak.busCode] ++ #v[r.om[0], r.om[1], r.om[2], r.om[3],
         r.otail, r.ob8, r.ocap, r.oout, r.flagWord, 0, 0, 0]) = some ins) ∧
       (∀ c : Fin 13, mem.read (r.fp * keccakInputCellOffset r.oms r.otail r.ob8 r.ocap c) =
@@ -658,7 +789,7 @@ theorem keccak_free_complete {κ : ℕ} {mem : MemoryImage κ} {r : KeccakRow K}
   have hwr := fun c hc ↦ (hb.out_eq c hc).trans (congrArg some (writtenCells_eq hf c hc).symm)
   refine ⟨hf.bits, keccak_decode_of_flags hf,
     fun c ↦ (hb.in_eq c).trans (congrArg some (readCells_eq hf c).symm),
-    hwr 0 (by rcases mode with ⟨_, _, _ | _ | _⟩ | _ | _ <;>
+    hwr 0 (by rcases mode with ⟨_, _, _ | _ | _⟩ | ⟨_, _ | _, _⟩ | ⟨_ | _, _⟩ <;>
       simp [KeccakMode.cellCount, KeccakOutputCells.cellCount]),
     fun h ↦ hwr 1 (hf.outTwo_iff.mp h), fun h c hc ↦ hwr c ((hf.outAll_iff hc c.isLt).mp h)⟩
 
@@ -697,6 +828,7 @@ def keccakTableFree : GeneralFormalCircuit K KeccakRow Registers where
     assertZero (r.win[5] * r.win[5] + r.win[5])
     assertZero (r.win[6] * r.win[6] + r.win[6])
     assertZero (r.win[7] * r.win[7] + r.win[7])
+    assertZero (r.pad * r.pad + r.pad)
     StatePull.pull ⟨r.pc, r.fp⟩
     StatePush.push next
     bytecodeRead r.pc r.rbc (Expression.const Opcode.keccak.busCode)
@@ -707,7 +839,7 @@ def keccakTableFree : GeneralFormalCircuit K KeccakRow Registers where
           Expression.const (g ^ 6) * r.win[1] + Expression.const (g ^ 7) * r.win[2] +
           Expression.const (g ^ 8) * r.win[3] + Expression.const (g ^ 9) * r.win[4] +
           Expression.const (g ^ 10) * r.win[5] + Expression.const (g ^ 11) * r.win[6] +
-          Expression.const (g ^ 12) * r.win[7], 0, 0, 0]
+          Expression.const (g ^ 12) * r.win[7] + Expression.const (g ^ 13) * r.pad, 0, 0, 0]
     memRead (r.fp * r.om[0]) r.cnt[0] #v[r.lin[0] + r.oddIn * r.lin[0] + r.oddIn * r.free +
       r.readOut * r.lin[0] + r.readOut * r.lout[0], r.lin[1] + r.oddIn * r.lin[1] +
       r.oddIn * r.lin[0] + r.readOut * r.lin[1] + r.readOut * r.lout[1]]
@@ -750,113 +882,45 @@ def keccakTableFree : GeneralFormalCircuit K KeccakRow Registers where
     memRead (r.fp * (Expression.const (g ^ 3) * r.ocap)) r.cnt[12] #v[r.lin[23] +
       r.readOut * r.lin[23] + r.readOut * r.lout[23], r.lin[24] + r.readOut * r.lin[24] +
       r.readOut * r.lout[24]]
-    memRead (r.fp * (Expression.const (g ^ 0) * r.oout)) r.cnt[13] #v[r.lout[0] +
-      r.oddOut * r.lout[0] + Expression.const (g ^ 0) * (r.win[0] * r.pieces[0]) +
-      Expression.const (g ^ 16) * (r.win[0] * r.pieces[1]) +
-      Expression.const (g ^ 32) * (r.win[0] * r.pieces[2]) +
-      Expression.const (g ^ 48) * (r.win[0] * r.pieces[3]) + r.win[0] * r.lout[0] +
-      Expression.const (g ^ 16) * (r.win[1] * r.pieces[0]) +
-      Expression.const (g ^ 32) * (r.win[1] * r.pieces[1]) +
-      Expression.const (g ^ 48) * (r.win[1] * r.pieces[2]) + r.win[1] * r.lout[0] +
-      Expression.const (g ^ 32) * (r.win[2] * r.pieces[0]) +
-      Expression.const (g ^ 48) * (r.win[2] * r.pieces[1]) + r.win[2] * r.lout[0] +
-      Expression.const (g ^ 48) * (r.win[3] * r.pieces[0]) + r.win[3] * r.lout[0] +
-      r.win[4] * r.lout[0] + r.win[5] * r.lout[0] + r.win[6] * r.lout[0] + r.win[7] * r.lout[0],
-      r.lout[1] + r.oddOut * r.lout[1] + r.oddOut * r.lout[0] +
-      Expression.const (g ^ 0) * (r.win[0] * r.pieces[4]) +
-      Expression.const (g ^ 16) * (r.win[0] * r.pieces[5]) +
-      Expression.const (g ^ 32) * (r.win[0] * r.pieces[6]) +
-      Expression.const (g ^ 48) * (r.win[0] * r.pieces[7]) + r.win[0] * r.lout[1] +
-      Expression.const (g ^ 0) * (r.win[1] * r.pieces[3]) +
-      Expression.const (g ^ 16) * (r.win[1] * r.pieces[4]) +
-      Expression.const (g ^ 32) * (r.win[1] * r.pieces[5]) +
-      Expression.const (g ^ 48) * (r.win[1] * r.pieces[6]) + r.win[1] * r.lout[1] +
-      Expression.const (g ^ 0) * (r.win[2] * r.pieces[2]) +
-      Expression.const (g ^ 16) * (r.win[2] * r.pieces[3]) +
-      Expression.const (g ^ 32) * (r.win[2] * r.pieces[4]) +
-      Expression.const (g ^ 48) * (r.win[2] * r.pieces[5]) + r.win[2] * r.lout[1] +
-      Expression.const (g ^ 0) * (r.win[3] * r.pieces[1]) +
-      Expression.const (g ^ 16) * (r.win[3] * r.pieces[2]) +
-      Expression.const (g ^ 32) * (r.win[3] * r.pieces[3]) +
-      Expression.const (g ^ 48) * (r.win[3] * r.pieces[4]) + r.win[3] * r.lout[1] +
-      Expression.const (g ^ 0) * (r.win[4] * r.pieces[0]) +
-      Expression.const (g ^ 16) * (r.win[4] * r.pieces[1]) +
-      Expression.const (g ^ 32) * (r.win[4] * r.pieces[2]) +
-      Expression.const (g ^ 48) * (r.win[4] * r.pieces[3]) + r.win[4] * r.lout[1] +
-      Expression.const (g ^ 16) * (r.win[5] * r.pieces[0]) +
-      Expression.const (g ^ 32) * (r.win[5] * r.pieces[1]) +
-      Expression.const (g ^ 48) * (r.win[5] * r.pieces[2]) + r.win[5] * r.lout[1] +
-      Expression.const (g ^ 32) * (r.win[6] * r.pieces[0]) +
-      Expression.const (g ^ 48) * (r.win[6] * r.pieces[1]) + r.win[6] * r.lout[1] +
-      Expression.const (g ^ 48) * (r.win[7] * r.pieces[0]) + r.win[7] * r.lout[1]]
-    memReadIf r.outTwo (r.fp * (Expression.const (g ^ 1) * r.oout)) r.cnt[14] #v[r.lout[2] +
-      r.oddOut * r.lout[2] + r.oddOut * r.lout[1] +
-      Expression.const (g ^ 0) * (r.win[0] * r.pieces[8]) + r.win[0] * r.lout[2] +
-      Expression.const (g ^ 0) * (r.win[1] * r.pieces[7]) +
-      Expression.const (g ^ 16) * (r.win[1] * r.pieces[8]) + r.win[1] * r.lout[2] +
-      Expression.const (g ^ 0) * (r.win[2] * r.pieces[6]) +
-      Expression.const (g ^ 16) * (r.win[2] * r.pieces[7]) +
-      Expression.const (g ^ 32) * (r.win[2] * r.pieces[8]) + r.win[2] * r.lout[2] +
-      Expression.const (g ^ 0) * (r.win[3] * r.pieces[5]) +
-      Expression.const (g ^ 16) * (r.win[3] * r.pieces[6]) +
-      Expression.const (g ^ 32) * (r.win[3] * r.pieces[7]) +
-      Expression.const (g ^ 48) * (r.win[3] * r.pieces[8]) + r.win[3] * r.lout[2] +
-      Expression.const (g ^ 0) * (r.win[4] * r.pieces[4]) +
-      Expression.const (g ^ 16) * (r.win[4] * r.pieces[5]) +
-      Expression.const (g ^ 32) * (r.win[4] * r.pieces[6]) +
-      Expression.const (g ^ 48) * (r.win[4] * r.pieces[7]) + r.win[4] * r.lout[2] +
-      Expression.const (g ^ 0) * (r.win[5] * r.pieces[3]) +
-      Expression.const (g ^ 16) * (r.win[5] * r.pieces[4]) +
-      Expression.const (g ^ 32) * (r.win[5] * r.pieces[5]) +
-      Expression.const (g ^ 48) * (r.win[5] * r.pieces[6]) + r.win[5] * r.lout[2] +
-      Expression.const (g ^ 0) * (r.win[6] * r.pieces[2]) +
-      Expression.const (g ^ 16) * (r.win[6] * r.pieces[3]) +
-      Expression.const (g ^ 32) * (r.win[6] * r.pieces[4]) +
-      Expression.const (g ^ 48) * (r.win[6] * r.pieces[5]) + r.win[6] * r.lout[2] +
-      Expression.const (g ^ 0) * (r.win[7] * r.pieces[1]) +
-      Expression.const (g ^ 16) * (r.win[7] * r.pieces[2]) +
-      Expression.const (g ^ 32) * (r.win[7] * r.pieces[3]) +
-      Expression.const (g ^ 48) * (r.win[7] * r.pieces[4]) + r.win[7] * r.lout[2], r.lout[3] +
-      r.oddOut * r.lout[3] + r.oddOut * r.lout[2] + r.win[0] * r.lout[3] + r.win[1] * r.lout[3] +
-      r.win[2] * r.lout[3] + r.win[3] * r.lout[3] +
-      Expression.const (g ^ 0) * (r.win[4] * r.pieces[8]) + r.win[4] * r.lout[3] +
-      Expression.const (g ^ 0) * (r.win[5] * r.pieces[7]) +
-      Expression.const (g ^ 16) * (r.win[5] * r.pieces[8]) + r.win[5] * r.lout[3] +
-      Expression.const (g ^ 0) * (r.win[6] * r.pieces[6]) +
-      Expression.const (g ^ 16) * (r.win[6] * r.pieces[7]) +
-      Expression.const (g ^ 32) * (r.win[6] * r.pieces[8]) + r.win[6] * r.lout[3] +
-      Expression.const (g ^ 0) * (r.win[7] * r.pieces[5]) +
-      Expression.const (g ^ 16) * (r.win[7] * r.pieces[6]) +
-      Expression.const (g ^ 32) * (r.win[7] * r.pieces[7]) +
-      Expression.const (g ^ 48) * (r.win[7] * r.pieces[8]) + r.win[7] * r.lout[3]]
-    memReadIf r.outAll (r.fp * (Expression.const (g ^ 2) * r.oout)) r.cnt[15] #v[r.lout[4] +
-      r.oddOut * r.lout[4] + r.oddOut * r.lout[3], r.lout[5] + r.oddOut * r.lout[5] +
-      r.oddOut * r.lout[4]]
-    memReadIf r.outAll (r.fp * (Expression.const (g ^ 3) * r.oout)) r.cnt[16] #v[r.lout[6] +
-      r.oddOut * r.lout[6] + r.oddOut * r.lout[5], r.lout[7] + r.oddOut * r.lout[7] +
-      r.oddOut * r.lout[6]]
-    memReadIf r.outAll (r.fp * (Expression.const (g ^ 4) * r.oout)) r.cnt[17] #v[r.lout[8] +
-      r.oddOut * r.lout[8] + r.oddOut * r.lout[7], r.lout[9] + r.oddOut * r.lout[9] +
-      r.oddOut * r.lout[8]]
-    memReadIf r.outAll (r.fp * (Expression.const (g ^ 5) * r.oout)) r.cnt[18] #v[r.lout[10] +
-      r.oddOut * r.lout[10] + r.oddOut * r.lout[9], r.lout[11] + r.oddOut * r.lout[11] +
-      r.oddOut * r.lout[10]]
-    memReadIf r.outAll (r.fp * (Expression.const (g ^ 6) * r.oout)) r.cnt[19] #v[r.lout[12] +
-      r.oddOut * r.lout[12] + r.oddOut * r.lout[11], r.lout[13] + r.oddOut * r.lout[13] +
-      r.oddOut * r.lout[12]]
-    memReadIf r.outAll (r.fp * (Expression.const (g ^ 7) * r.oout)) r.cnt[20] #v[r.lout[14] +
-      r.oddOut * r.lout[14] + r.oddOut * r.lout[13], r.lout[15] + r.oddOut * r.lout[15] +
-      r.oddOut * r.lout[14]]
-    memReadIf r.outAll (r.fp * (Expression.const (g ^ 8) * r.oout)) r.cnt[21] #v[r.lout[16] +
-      r.oddOut * r.lout[16] + r.oddOut * r.lout[15], r.oddOut * r.lout[16]]
-    memReadIf r.outAll (r.fp * (Expression.const (g ^ 9) * r.oout)) r.cnt[22] #v[r.lout[17],
-      r.lout[18]]
-    memReadIf r.outAll (r.fp * (Expression.const (g ^ 10) * r.oout)) r.cnt[23] #v[r.lout[19],
-      r.lout[20]]
-    memReadIf r.outAll (r.fp * (Expression.const (g ^ 11) * r.oout)) r.cnt[24] #v[r.lout[21],
-      r.lout[22]]
-    memReadIf r.outAll (r.fp * (Expression.const (g ^ 12) * r.oout)) r.cnt[25] #v[r.lout[23],
-      r.lout[24]]
+    memRead (r.fp * (Expression.const (g ^ 0) * r.oout)) r.cnt[13]
+      #v[writeLimbC gpE r.lout r.oddOut r.win r.pad r.pieces 0 0,
+      writeLimbC gpE r.lout r.oddOut r.win r.pad r.pieces 0 1]
+    memReadIf r.outTwo (r.fp * (Expression.const (g ^ 1) * r.oout)) r.cnt[14]
+      #v[writeLimbC gpE r.lout r.oddOut r.win r.pad r.pieces 1 0,
+      writeLimbC gpE r.lout r.oddOut r.win r.pad r.pieces 1 1]
+    memReadIf r.outAll (r.fp * (Expression.const (g ^ 2) * r.oout)) r.cnt[15]
+      #v[writeLimbC gpE r.lout r.oddOut r.win r.pad r.pieces 2 0,
+      writeLimbC gpE r.lout r.oddOut r.win r.pad r.pieces 2 1]
+    memReadIf r.outAll (r.fp * (Expression.const (g ^ 3) * r.oout)) r.cnt[16]
+      #v[writeLimbC gpE r.lout r.oddOut r.win r.pad r.pieces 3 0,
+      writeLimbC gpE r.lout r.oddOut r.win r.pad r.pieces 3 1]
+    memReadIf r.outAll (r.fp * (Expression.const (g ^ 4) * r.oout)) r.cnt[17]
+      #v[writeLimbC gpE r.lout r.oddOut r.win r.pad r.pieces 4 0,
+      writeLimbC gpE r.lout r.oddOut r.win r.pad r.pieces 4 1]
+    memReadIf r.outAll (r.fp * (Expression.const (g ^ 5) * r.oout)) r.cnt[18]
+      #v[writeLimbC gpE r.lout r.oddOut r.win r.pad r.pieces 5 0,
+      writeLimbC gpE r.lout r.oddOut r.win r.pad r.pieces 5 1]
+    memReadIf r.outAll (r.fp * (Expression.const (g ^ 6) * r.oout)) r.cnt[19]
+      #v[writeLimbC gpE r.lout r.oddOut r.win r.pad r.pieces 6 0,
+      writeLimbC gpE r.lout r.oddOut r.win r.pad r.pieces 6 1]
+    memReadIf r.outAll (r.fp * (Expression.const (g ^ 7) * r.oout)) r.cnt[20]
+      #v[writeLimbC gpE r.lout r.oddOut r.win r.pad r.pieces 7 0,
+      writeLimbC gpE r.lout r.oddOut r.win r.pad r.pieces 7 1]
+    memReadIf r.outAll (r.fp * (Expression.const (g ^ 8) * r.oout)) r.cnt[21]
+      #v[writeLimbC gpE r.lout r.oddOut r.win r.pad r.pieces 8 0,
+      writeLimbC gpE r.lout r.oddOut r.win r.pad r.pieces 8 1]
+    memReadIf r.outAll (r.fp * (Expression.const (g ^ 9) * r.oout)) r.cnt[22]
+      #v[writeLimbC gpE r.lout r.oddOut r.win r.pad r.pieces 9 0,
+      writeLimbC gpE r.lout r.oddOut r.win r.pad r.pieces 9 1]
+    memReadIf r.outAll (r.fp * (Expression.const (g ^ 10) * r.oout)) r.cnt[23]
+      #v[writeLimbC gpE r.lout r.oddOut r.win r.pad r.pieces 10 0,
+      writeLimbC gpE r.lout r.oddOut r.win r.pad r.pieces 10 1]
+    memReadIf r.outAll (r.fp * (Expression.const (g ^ 11) * r.oout)) r.cnt[24]
+      #v[writeLimbC gpE r.lout r.oddOut r.win r.pad r.pieces 11 0,
+      writeLimbC gpE r.lout r.oddOut r.win r.pad r.pieces 11 1]
+    memReadIf r.outAll (r.fp * (Expression.const (g ^ 12) * r.oout)) r.cnt[25]
+      #v[writeLimbC gpE r.lout r.oddOut r.win r.pad r.pieces 12 0,
+      writeLimbC gpE r.lout r.oddOut r.win r.pad r.pieces 12 1]
     pure next
   -- The push channels: their requirements are vacuous, the obligation is `Spec`. And the memory
   -- pull: a gated pull of multiplicity `flag` requires the flag to be `0` or `1`, which the
@@ -871,15 +935,15 @@ def keccakTableFree : GeneralFormalCircuit K KeccakRow Registers where
   soundness := by
     circuit_proof_start [StatePull, StatePush, MemPull, MemPush, BytecodePull, BytecodePush,
       memRead, memReadIf, bytecodeRead]
-    obtain ⟨_, _, hom, _, _, _, _, _, _, _, _, _, hwin, _, hlin, hlout, hpieces, _, _⟩ := h_input
+    obtain ⟨_, _, hom, _, _, _, _, _, _, _, _, _, hwin, _, _, hlin, hlout, hpieces, _, _⟩ := h_input
     have e : ∀ {n : ℕ} (v : Vector (Expression K) n) (w : Vector K n),
         Vector.map (Expression.eval env) v = w → ∀ i (h : i < n), Expression.eval env v[i] = w[i] :=
       fun v w hv i h ↦ by rw [← hv, Vector.getElem_map]
-    simp only [e _ _ hom, e _ _ hwin, e _ _ hlin, e _ _ hlout, e _ _ hpieces] at h_holds
-    obtain ⟨b0, b1, b2, b3, b4, b5, b6, b7, b8, b9, b10, b11, b12, hdec, h0, h1, h2, h3, h4, h5, h6,
-      h7, h8, h9, h10, h11, h12, h13, g1, g2, g3, g4, g5, g6, g7, g8, g9, g10, g11, g12⟩ := h_holds
+    simp only [e _ _ hom, e _ _ hwin, e _ _ hlin, e _ _ hlout] at h_holds
+    obtain ⟨b0, b1, b2, b3, b4, b5, b6, b7, b8, b9, b10, b11, b12, b13, hdec, h0, h1, h2, h3, h4, h5,
+      h6, h7, h8, h9, h10, h11, h12, h13, g1, g2, g3, g4, g5, g6, g7, g8, g9, g10, g11, g12⟩ := h_holds
     exact keccak_free_sound (fun k ↦ by fin_cases k; exacts [b0, b1, b2, b3, b4, b5, b6, b7, b8,
-        b9, b10, b11, b12]) hdec
+        b9, b10, b11, b12, b13]) hdec
       (fun c ↦ by fin_cases c; exacts [h0, h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12])
       h13 g1 fun h c hc ↦ by
         fin_cases c <;> simp at hc
@@ -887,16 +951,16 @@ def keccakTableFree : GeneralFormalCircuit K KeccakRow Registers where
   completeness := by
     circuit_proof_start [StatePull, StatePush, MemPull, MemPush, BytecodePull, BytecodePush,
       memRead, memReadIf, bytecodeRead]
-    obtain ⟨_, _, hom, _, _, _, _, _, _, _, _, _, hwin, _, hlin, hlout, hpieces, _, _⟩ := h_input
+    obtain ⟨_, _, hom, _, _, _, _, _, _, _, _, _, hwin, _, _, hlin, hlout, hpieces, _, _⟩ := h_input
     have e : ∀ {n : ℕ} (v : Vector (Expression K) n) (w : Vector K n),
         Vector.map (Expression.eval env.toEnvironment) v = w →
           ∀ i (h : i < n), Expression.eval env.toEnvironment v[i] = w[i] :=
       fun v w hv i h ↦ by rw [← hv, Vector.getElem_map]
-    simp only [e _ _ hom, e _ _ hwin, e _ _ hlin, e _ _ hlout, e _ _ hpieces]
+    simp only [e _ _ hom, e _ _ hwin, e _ _ hlin, e _ _ hlout]
     obtain ⟨mode, hf, hb⟩ := h_assumptions
     obtain ⟨fb, hdec, hrd, hw0, hw1, hall⟩ := keccak_free_complete hf hb
-    refine ⟨fb 0, fb 1, fb 2, fb 3, fb 4, fb 5, fb 6, fb 7, fb 8, fb 9, fb 10, fb 11, fb 12, hdec,
-      ?_⟩
+    refine ⟨fb 0, fb 1, fb 2, fb 3, fb 4, fb 5, fb 6, fb 7, fb 8, fb 9, fb 10, fb 11, fb 12, fb 13,
+      hdec, ?_⟩
     refine ⟨hrd 0, hrd 1, hrd 2, hrd 3, hrd 4, hrd 5, hrd 6, hrd 7, hrd 8, hrd 9, hrd 10, hrd 11,
       hrd 12, hw0, hw1, ?_⟩
     exact ⟨fun h ↦ hall h 2 (by decide), fun h ↦ hall h 3 (by decide),
@@ -918,7 +982,7 @@ def keccakTable : GeneralFormalCircuit K KeccakRow Registers :=
       rw [hnext]
       exact keccak_refines_of hb h_assumptions }
 
-/-- The row's thirteen flags are bits, flag by flag. -/
+/-- The row's fourteen flags are bits, flag by flag. -/
 def KeccakRow.FlagBits (r : KeccakRow K) : Prop :=
   r.oddIn * r.oddIn + r.oddIn = 0 ∧ r.oddOut * r.oddOut + r.oddOut = 0 ∧
     r.outTwo * r.outTwo + r.outTwo = 0 ∧ r.outAll * r.outAll + r.outAll = 0 ∧
@@ -926,25 +990,25 @@ def KeccakRow.FlagBits (r : KeccakRow K) : Prop :=
     r.win[1] * r.win[1] + r.win[1] = 0 ∧ r.win[2] * r.win[2] + r.win[2] = 0 ∧
     r.win[3] * r.win[3] + r.win[3] = 0 ∧ r.win[4] * r.win[4] + r.win[4] = 0 ∧
     r.win[5] * r.win[5] + r.win[5] = 0 ∧ r.win[6] * r.win[6] + r.win[6] = 0 ∧
-    r.win[7] * r.win[7] + r.win[7] = 0
+    r.win[7] * r.win[7] + r.win[7] = 0 ∧ r.pad * r.pad + r.pad = 0
 
 /-- `FlagBits` is every flag a bit. -/
 theorem KeccakRow.flagBits_iff (r : KeccakRow K) :
-    r.FlagBits ↔ ∀ k : Fin 13, r.flags k * r.flags k + r.flags k = 0 := by
+    r.FlagBits ↔ ∀ k : Fin 14, r.flags k * r.flags k + r.flags k = 0 := by
   constructor
-  · rintro ⟨h0, h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12⟩ k
+  · rintro ⟨h0, h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12, h13⟩ k
     fin_cases k
-    exacts [h0, h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12]
+    exacts [h0, h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12, h13]
   · intro h
-    exact ⟨h 0, h 1, h 2, h 3, h 4, h 5, h 6, h 7, h 8, h 9, h 10, h 11, h 12⟩
+    exact ⟨h 0, h 1, h 2, h 3, h 4, h 5, h 6, h 7, h 8, h 9, h 10, h 11, h 12, h 13⟩
 
 /-- The constraints of the `KECCAK` row circuit hold exactly when the row's flags are bits. -/
 theorem keccak_constraints_iff (x : Var KeccakRow K) (env : Environment K) (n : ℕ)
     (r : KeccakRow K) (hx : eval env x = r) :
     ((keccakTable.main x).operations n).ConstraintsHold env ↔ r.FlagBits := by
   subst hx
-  obtain ⟨pc, fp, om, otail, ob8, ocap, oout, oddIn, oddOut, outTwo, outAll, readOut, win, free,
-    lin, lout, pieces, cnt, rbc⟩ := x
+  obtain ⟨pc, fp, om, otail, ob8, ocap, oout, oddIn, oddOut, outTwo, outAll, readOut, win, pad,
+    free, lin, lout, pieces, cnt, rbc⟩ := x
   dsimp only [keccakTable, keccakTableFree]
   simp only [circuit_norm, memRead, memReadIf, bytecodeRead, -BitVec.reduceNeg]
   simp only [forall_eq_or_imp, forall_eq, Expression.eval, KeccakRow.FlagBits, Vector.getElem_map]
@@ -970,7 +1034,7 @@ noncomputable def keccakRowOf {κ : ℕ} (mem : MemoryImage κ) (pc fp : K) (om 
   let io := LeanVM.Prover.keccakInputOutput mode (stateOfCells input inOdd)
   let flag := fun k ↦ layoutFlagWord (mode.flags.getD k false)
   ⟨pc, fp, #v[om 0, om 1, om 2, om 3], otail, ob8, ocap, oout, flag 0, flag 1, flag 2, flag 3,
-    flag 4, Vector.ofFn fun j : Fin 8 ↦ flag (5 + j), freeLimb input inOdd,
+    flag 4, Vector.ofFn fun j : Fin 8 ↦ flag (5 + j), flag 13, freeLimb input inOdd,
     Vector.ofFn (stateLanes io.1), Vector.ofFn (stateLanes io.2), Vector.ofFn (statePieces io.2),
     cnt, rbc⟩
 
@@ -1067,13 +1131,15 @@ theorem keccakRowOf_bindings {next : Registers K}
       simp only [keccakWrittenCells, KeccakRow.writtenCells, keccakRowOf_outLanes,
         cellsOfState_eq_laneCells, keccakIO, LeanVM.Prover.keccakInputOutput, hinput]
       rfl
-    | window inOdd k =>
+    | window inOdd wide w =>
       simp only [keccakWrittenCells, KeccakRow.writtenCells, keccakRowOf_pieceWords,
-        windowCells_eq_pieceCells, keccakIO, LeanVM.Prover.keccakInputOutput, hinput]
+        keccakRowOf_outLanes, windowCells_eq_pieceCells, cellsOfState_eq_laneCells, keccakIO,
+        LeanVM.Prover.keccakInputOutput, hinput]
       rfl
-    | place k =>
+    | place wide w =>
       simp only [keccakWrittenCells, KeccakRow.writtenCells, keccakRowOf_pieceWords,
-        windowCells_eq_pieceCells, keccakIO, LeanVM.Prover.keccakInputOutput, hinput]
+        keccakRowOf_outLanes, windowCells_eq_pieceCells, cellsOfState_eq_laneCells, keccakIO,
+        LeanVM.Prover.keccakInputOutput, hinput]
       rfl
 
 end RowOf

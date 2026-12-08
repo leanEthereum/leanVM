@@ -36,7 +36,7 @@ stores the zero state, runs `claim_list_chain_loop0` over the big frames when `a
 `claim_list_chain_loop1` over the groups when `b ≠ 0`, and calls `claim_list_tail` on the rest
 (`chain_core`: the evaluated valuation, its atoms holding on a memory holding the zero state at the
 buffer). `chainCells`: the buffer's honest words, the state after each frame
-(`claimChainMem_of_reads`). `ClaimListAtTB.lean` places them within their bounds.
+(`state_of_reads`). `ClaimListAtTB.lean` places them within their bounds.
 -/
 
 namespace LeanVM.Guest.B1.Digest
@@ -111,9 +111,10 @@ theorem chP1_allocs : chP1.filterMap Main.Stmt.allocSz = [(.n (val% «claim_list
 theorem chP1_addrs : chP1.filterMap Main.Stmt.addrS = [] := by decide +kernel
 
 theorem chP1_calls : chP1.filterMap Main.Stmt.callS =
-    [(some (.n (val% «claim_list_chain» "s2#1")), fn_idx% «claim_list_chain_loop0», [.n (val% «claim_list_chain» "s2#2"), .n (val% «claim_list_chain» "bigs"), .n (val% «claim_list_chain» "chain"), .n (val% «claim_list_chain» "entries_ptr")], []),
-      (some (.n (val% «claim_list_chain» "s5#1")), fn_idx% «claim_list_chain_loop1», [.n (val% «claim_list_chain» "s5#2"), .n (val% «claim_list_chain» "groups"), .n (val% «claim_list_chain» "mid"), .n (val% «claim_list_chain» "mid_entries")],
-          [])] := by decide +kernel
+    [(some (.n (val% «claim_list_chain» "s2#1")), fn_idx% «claim_list_chain_loop0», [.n (val% «claim_list_chain» "s2#2"), .n (val% «claim_list_chain» "bigs"), .n (val% «claim_list_chain» "chain"), .n (val% «claim_list_chain» "entries_ptr"),
+        .n (val% «claim_list_chain» "byte_bits")], []),
+      (some (.n (val% «claim_list_chain» "s5#1")), fn_idx% «claim_list_chain_loop1», [.n (val% «claim_list_chain» "s5#2"), .n (val% «claim_list_chain» "groups"), .n (val% «claim_list_chain» "mid"), .n (val% «claim_list_chain» "mid_entries"),
+        .n (val% «claim_list_chain» "byte_bits")], [])] := by decide +kernel
 
 theorem chP1_loads : chP1.filterMap B1.Stmt.loadS = (List.range 13).map fun c => (.n (val% «claim_list_chain» "chain"), c) := by
   decide +kernel
@@ -125,23 +126,25 @@ theorem ch_loop : coreProgram.loop fn_idx% «claim_list_chain» = false := by
   rw [Program.loop_of_find? find_claim_list_chain]; decide +kernel
 
 theorem ch_param (σ : Val) : (Fn.params fn% «claim_list_chain»).map σ =
-    [σ (.n (val% «claim_list_chain» "entries_ptr")), σ (.n (val% «claim_list_chain» "n_g")), σ (.n (val% «claim_list_chain» "bigs")), σ (.n (val% «claim_list_chain» "groups")), σ (.n (val% «claim_list_chain» "rest"))] := rfl
+    [σ (.n (val% «claim_list_chain» "entries_ptr")), σ (.n (val% «claim_list_chain» "n_g")), σ (.n (val% «claim_list_chain» "bigs")), σ (.n (val% «claim_list_chain» "groups")), σ (.n (val% «claim_list_chain» "rest")),
+      σ (.n (val% «claim_list_chain» "byte_bits"))] := rfl
 
 /-! ## The valuations -/
 
 /-- The empty list's valuation. -/
-noncomputable def clzσ (rd : Reader) (entries : E) : Val :=
-  B1.Val.ofArgs (ev rd (fun _ => 0) [entries, gen ^ 0] clZEval)
+noncomputable def clzσ (rd : Reader) (entries bb : E) : Val :=
+  B1.Val.ofArgs (ev rd (fun _ => 0) [entries, gen ^ 0, bb] clZEval)
 
 variable {rd : Reader}
 
 /-- **The empty list's valuation**: its atoms hold on a memory defined below `2^20`, where its check of `n_g = 1`
 reads; it returns the empty string's digest. -/
-theorem clz_core (entries : E) (hlow : LowDef 20 rd) :
-    (∀ a ∈ atomsIn clZEval, a.Holds rd (clzσ rd entries)) ∧ clzσ rd entries (.n (val% «claim_list_digest» "entries_ptr")) = entries ∧
-      clzσ rd entries (.n (val% «claim_list_digest» "n_g")) = gen ^ 0 ∧ clzσ rd entries (.n (val% «claim_list_digest» "s1#1")) = 0 ∧
-      clzσ rd entries (.n (val% «claim_list_digest» "s1#1")) = gen ^ 0 + gen ^ 0 ∧
-      [clzσ rd entries (.n (val% «claim_list_digest» "s3#0")), clzσ rd entries (.n (val% «claim_list_digest» "s3#0[1]"))] =
+theorem clz_core (entries bb : E) (hlow : LowDef 20 rd) :
+    (∀ a ∈ atomsIn clZEval, a.Holds rd (clzσ rd entries bb)) ∧ clzσ rd entries bb (.n (val% «claim_list_digest» "entries_ptr")) = entries ∧
+      clzσ rd entries bb (.n (val% «claim_list_digest» "n_g")) = gen ^ 0 ∧
+      clzσ rd entries bb (.n (val% «claim_list_digest» "byte_bits")) = bb ∧ clzσ rd entries bb (.n (val% «claim_list_digest» "s1#1")) = 0 ∧
+      clzσ rd entries bb (.n (val% «claim_list_digest» "s1#1")) = gen ^ 0 + gen ^ 0 ∧
+      [clzσ rd entries bb (.n (val% «claim_list_digest» "s3#0")), clzσ rd entries bb (.n (val% «claim_list_digest» "s3#0[1]"))] =
         digestCells (keccak256 (cellsBytes [])) := by
   have hz1 := cz_ok
   have hb1 := clbr_ok
@@ -154,10 +157,10 @@ theorem clz_core (entries : E) (hlow : LowDef 20 rd) :
   have t87 : Stmt.atom (.copy (.n (val% «claim_list_digest» "s3#0")) (.n (val% «claim_list_digest» "digest[0]"))) ∈ clTail := by simp [clTail]
   have t88 : Stmt.atom (.copy (.n (val% «claim_list_digest» "s3#0[1]")) (.n (val% «claim_list_digest» "digest[1]"))) ∈ clTail := by simp [clTail]
   obtain ⟨c', hchk⟩ := Option.isSome_iff_exists.mp b12
-  let args : List E := [entries, gen ^ 0]
-  set σ := clzσ rd entries with hσ
+  let args : List E := [entries, gen ^ 0, bb]
+  set σ := clzσ rd entries bb with hσ
   obtain ⟨-, -, hgs⟩ := ev_spec rd (fun _ => 0) clZEval args hchk
-  rw [show args.length = 2 from rfl, List.isEmpty_iff.mp b13] at hgs
+  rw [show args.length = 3 from rfl, List.isEmpty_iff.mp b13] at hgs
   have hg : ∀ a ∈ atomsIn clZEval, Good rd [] (fun _ => 0) σ a := fun a ha =>
     hgs _ (cl_atom_mem ha)
   have e1 : σ (.n (val% «claim_list_digest» "n_g")) = gen ^ 0 := by
@@ -190,7 +193,9 @@ theorem clz_core (entries : E) (hlow : LowDef 20 rd) :
     (fun c => (cellsOfState_zero false c).symm)
   rw [hz10, hz11, show List.take (czSpec.len / 16) (czSpec.vals σ) = [] by simp [czSpec],
     List.nil_append] at hd
-  refine ⟨hat, e0, e1, h30, by rw [v3, v2, e1, word_one, pow_zero], ?_⟩
+  have e2 : σ (.n (val% «claim_list_digest» "byte_bits")) = bb := by
+    rw [hσ]; exact ev_params rd _ (l := args) hchk (by simp [args])
+  refine ⟨hat, e0, e1, e2, h30, by rw [v3, v2, e1, word_one, pow_zero], ?_⟩
   rw [v87, v88, digestCells, ← hd]
 
 /-- The oracle of `claim_list_chain`'s valuation: the chain buffer, the digest. -/
@@ -201,27 +206,28 @@ noncomputable def chw (chain : E) (D : Digest256) (i : ℕ) : E :=
   else 0
 
 /-- `claim_list_chain`'s valuation on `n = 136a + 17b + c` claims at `entries`. -/
-noncomputable def chσ (rd : Reader) (entries : E) (n : ℕ) (chain : E) (D : Digest256) : Val :=
-  B1.Val.ofArgs (ev rd (chw chain D) [entries, gen ^ n, gen ^ (n / 136), gen ^ (n % 136 / 17), gen ^ (n % 17)] chainFlat)
+noncomputable def chσ (rd : Reader) (entries : E) (n : ℕ) (bb chain : E) (D : Digest256) : Val :=
+  B1.Val.ofArgs (ev rd (chw chain D) [entries, gen ^ n, gen ^ (n / 136), gen ^ (n % 136 / 17), gen ^ (n % 17), bb] chainFlat)
 
 /-- **What `claim_list_chain`'s valuation is** (`a = n / 136`, `b = n % 136 / 17`, `c = n % 17`). -/
-structure ChVals (rd : Reader) (σ : Val) (entries : E) (n : ℕ) (chain : E) (D : Digest256) : Prop where
+structure ChVals (rd : Reader) (σ : Val) (entries : E) (n : ℕ) (bb chain : E) (D : Digest256) : Prop where
   atoms : ∀ a ∈ atomsIn chainFlat, a.Holds rd σ
   v0 : σ (.n (val% «claim_list_chain» "entries_ptr")) = entries
   v1 : σ (.n (val% «claim_list_chain» "n_g")) = gen ^ n
   v23 : σ (.n (val% «claim_list_chain» "bigs")) = gen ^ (n / 136)
   v24 : σ (.n (val% «claim_list_chain» "groups")) = gen ^ (n % 136 / 17)
   v25 : σ (.n (val% «claim_list_chain» "rest")) = gen ^ (n % 17)
+  vbb : σ (.n (val% «claim_list_chain» "byte_bits")) = bb
   v33 : σ (.n (val% «claim_list_chain» "chain~7")) = gen ^ (13 * (n / 136 + n % 136 / 17 + 1))
   v34 : σ (.n (val% «claim_list_chain» "chain")) = chain
   v49 : σ (.n (val% «claim_list_chain» "s2#1")) = 1 + gen ^ (n / 136)
   v50 : σ (.n (val% «claim_list_chain» "s2#2")) = 1
   v56 : σ (.n (val% «claim_list_chain» "mid")) = chain * gen ^ (13 * (n / 136))
-  v67 : σ (.n (val% «claim_list_chain» "mid_entries")) = entries * gen ^ (544 * (n / 136))
+  v67 : σ (.n (val% «claim_list_chain» "mid_entries")) = entries * gen ^ (816 * (n / 136))
   v69 : σ (.n (val% «claim_list_chain» "s5#1")) = 1 + gen ^ (n % 136 / 17)
   v70 : σ (.n (val% «claim_list_chain» "s5#2")) = 1
   v76 : σ (.n (val% «claim_list_chain» "last")) = chain * gen ^ (13 * (n / 136 + n % 136 / 17))
-  v84 : σ (.n (val% «claim_list_chain» "d0~9")) = entries * gen ^ (544 * (n / 136) + 68 * (n % 136 / 17))
+  v84 : σ (.n (val% «claim_list_chain» "d0~11")) = entries * gen ^ (816 * (n / 136) + 102 * (n % 136 / 17))
   v85 : σ (.n (val% «claim_list_chain» "d0")) = (digestHalves D).1
   v86 : σ (.n (val% «claim_list_chain» "d1")) = (digestHalves D).2
   v87 : σ (.n (val% «claim_list_chain» "s13#0")) = (digestHalves D).1
@@ -239,9 +245,9 @@ theorem ch_id_ok : mono2Is ((atomsIn chainFlat).filter pureB) (.n (val% «claim_
 
 /-- **`claim_list_chain`'s valuation**: on a memory holding the zero state at the chain buffer and defined below
 `2^23`, where its checks of `g^a`, `g^b`, `g^c` and `g^n`, `n < 2^23`, read. -/
-theorem chain_core {entries chain : E} {n : ℕ} (D : Digest256) (hz0 : StateAt rd chain 0 zeroState)
+theorem chain_core {entries bb chain : E} {n : ℕ} (D : Digest256) (hz0 : StateAt rd chain 0 zeroState)
     (hlow : LowDef 23 rd) (hn23 : n < 2 ^ 23) :
-    ChVals rd (chσ rd entries n chain D) entries n chain D := by
+    ChVals rd (chσ rd entries n bb chain D) entries n bb chain D := by
   have he1 := chainBody_ok
   have hb1 := chain_ok
   simp only [chainBodyOk, Bool.and_eq_true, List.all_eq_true, List.mem_range] at he1
@@ -254,19 +260,20 @@ theorem chain_core {entries chain : E} {n : ℕ} (D : Digest256) (hz0 : StateAt 
   set c := n % 17 with hcdef
   set w := chw chain D with hw
   obtain ⟨c', hchk⟩ := Option.isSome_iff_exists.mp b2
-  let args : List E := [entries, gen ^ n, gen ^ a, gen ^ b, gen ^ c]
-  set σ := chσ rd entries n chain D with hσ
+  let args : List E := [entries, gen ^ n, gen ^ a, gen ^ b, gen ^ c, bb]
+  set σ := chσ rd entries n bb chain D with hσ
   obtain ⟨-, -, hgs⟩ := ev_spec rd w chainFlat args hchk
-  rw [show args.length = 5 from rfl] at hgs
-  set SE := storesOf 5 chainFlat with hSE
+  rw [show args.length = 6 from rfl] at hgs
+  set SE := storesOf 6 chainFlat with hSE
   have hg : ∀ a ∈ atomsIn chainFlat, Good rd SE w σ a := fun a ha => hgs _ (cl_atom_mem ha)
-  have par : ∀ i (hi : i < 5), σ (.n i) = args.getD i 0 := fun i hi =>
+  have par : ∀ i (hi : i < 6), σ (.n i) = args.getD i 0 := fun i hi =>
     ev_params rd _ (l := args) hchk (by simp [args]; omega)
   have e0 : σ (.n (val% «claim_list_chain» "entries_ptr")) = entries := par 0 (by omega)
   have e1 : σ (.n (val% «claim_list_chain» "n_g")) = gen ^ n := par 1 (by omega)
   have v23 : σ (.n (val% «claim_list_chain» "bigs")) = gen ^ a := par 2 (by omega)
   have v24 : σ (.n (val% «claim_list_chain» "groups")) = gen ^ b := par 3 (by omega)
   have v25 : σ (.n (val% «claim_list_chain» "rest")) = gen ^ c := par 4 (by omega)
+  have vbb : σ (.n (val% «claim_list_chain» "byte_bits")) = bb := par 5 (by omega)
   have v34 : σ (.n (val% «claim_list_chain» "chain")) = chain := by
     obtain ⟨x, hx, hp⟩ := List.any_eq_true.mp b12
     have hga := hg x hx
@@ -332,12 +339,12 @@ theorem chain_core {entries chain : E} {n : ℕ} (D : Digest256) (hz0 : StateAt 
     rw [add_sound h69 hat, const_sound h68 hat, word_one, v24]
   have v56 : σ (.n (val% «claim_list_chain» "mid")) = chain * gen ^ (13 * a) := by
     rw [monoIs_sound hm56 hat, v34, v23, gen_pow_pow]
-  have v67 : σ (.n (val% «claim_list_chain» "mid_entries")) = entries * gen ^ (544 * a) := by
+  have v67 : σ (.n (val% «claim_list_chain» "mid_entries")) = entries * gen ^ (816 * a) := by
     rw [monoIs_sound hm67 hat, e0, v23, gen_pow_pow]
   have v76 : σ (.n (val% «claim_list_chain» "last")) = chain * gen ^ (13 * (a + b)) := by
     rw [mono2Is_sound hm76 hat, v34, v23, v24, gen_pow_pow, gen_pow_pow, mul_assoc, ← pow_add,
       Nat.mul_add]
-  have v84 : σ (.n (val% «claim_list_chain» "d0~9")) = entries * gen ^ (544 * a + 68 * b) := by
+  have v84 : σ (.n (val% «claim_list_chain» "d0~11")) = entries * gen ^ (816 * a + 102 * b) := by
     rw [mono2Is_sound hm84 hat, e0, v23, v24, gen_pow_pow, gen_pow_pow, mul_assoc, ← pow_add]
   have hs := ch_size_atoms
   simp only [List.mem_cons, List.not_mem_nil, or_false, forall_eq_or_imp, forall_eq] at hs
@@ -350,7 +357,7 @@ theorem chain_core {entries chain : E} {n : ℕ} (D : Digest256) (hz0 : StateAt 
   have q31 : σ (.n (val% «claim_list_chain» "chain~5")) = σ (.n (val% «claim_list_chain» "chain~4")) * σ (.n (val% «claim_list_chain» "chain~4")) := hat _ s31
   have q32 : σ (.n (val% «claim_list_chain» "chain~6")) = σ (.n (val% «claim_list_chain» "chain~5")) * σ (.n (val% «claim_list_chain» "chain~5")) := hat _ s32
   have q33 : σ (.n (val% «claim_list_chain» "chain~7")) = σ (.n (val% «claim_list_chain» "chain~6")) * σ (.n (val% «claim_list_chain» "chain~2")) := hat _ s33
-  refine ⟨hat, e0, e1, v23, v24, v25, ?_, v34, v49, v50, v56, v67, v69, v70, v76, v84, v85, v86,
+  refine ⟨hat, e0, e1, v23, v24, v25, vbb, ?_, v34, v49, v50, v56, v67, v69, v70, v76, v84, v85, v86,
     by rw [copy_sound hc87 hat, v85], by rw [copy_sound hc88 hat, v86]⟩
   rw [q33, q32, q31, q30, q29, q28, q27, q26, v23, v24, word_gen, ← pow_add, ← pow_succ, pow_mul']
   generalize gen ^ (a + b + 1) = x
@@ -365,7 +372,7 @@ def stCells (S : KeccakState) : List E := List.ofFn (cellsOfState S false)
 (`a` big frames, then `b` groups). -/
 def chainCells (cells : List E) (a b : ℕ) : List E :=
   (List.range (a + b + 1)).flatMap fun t =>
-    stCells (absorbChunks (8 * clU a t) zeroState (cellsBytes (cells.take (68 * clU a t))))
+    stCells (absorbChunks (12 * clU a t) zeroState (cellsBytes (cells.take (102 * clU a t))))
 
 theorem length_chainCells (cells : List E) (a b : ℕ) :
     (chainCells cells a b).length = 13 * (a + b + 1) := by
@@ -376,7 +383,7 @@ theorem length_chainCells (cells : List E) (a b : ℕ) :
 theorem state_of_reads {chain : E} {cells : List E} {a b : ℕ}
     (h : ReadsAt rd chain (chainCells cells a b)) {t : ℕ} (ht : t ≤ a + b) :
     StateAt rd (chain * gen ^ (13 * t)) 0
-      (absorbChunks (8 * clU a t) zeroState (cellsBytes (cells.take (68 * clU a t)))) := by
+      (absorbChunks (12 * clU a t) zeroState (cellsBytes (cells.take (102 * clU a t)))) := by
   intro c
   have := Main.readsAt_range_flatMap (w := 13) (fun q _ => by simp [stCells]) h t (by omega) c c.isLt
   rw [loadHolds_mul_gen_pow, Nat.zero_add]
@@ -384,7 +391,7 @@ theorem state_of_reads {chain : E} {cells : List E} {a b : ℕ}
   exact this
 
 theorem clU_le {a t : ℕ} {n : ℕ} (ha : a = n / 136) (ht : t ≤ a + n % 136 / 17) :
-    68 * clU a t ≤ 4 * n := by
+    102 * clU a t ≤ 6 * n := by
   unfold clU
   have := Nat.div_add_mod n 136
   have := Nat.div_add_mod (n % 136) 17
@@ -392,16 +399,7 @@ theorem clU_le {a t : ℕ} {n : ℕ} (ha : a = n / 136) (ht : t ≤ a + n % 136 
   · rw [Nat.min_eq_left h]; omega
   · rw [Nat.min_eq_right h]; omega
 
-/-- **`ClaimChainMem` off the chain buffer's honest words.** -/
-theorem claimChainMem_of_reads {entries chain : E} {n : ℕ} {cells : List E}
-    (hl : cells.length = 4 * n) (hr : ReadsAt rd entries cells)
-    (h : ReadsAt rd chain (chainCells cells (n / 136) (n % 136 / 17))) :
-    ClaimChainMem rd chain entries n := by
-  intro t ht
-  rw [memRun_take hr (by rw [hl]; exact clU_le rfl ht)]
-  exact state_of_reads h ht
-
-/-- The chain buffer's last state: after every frame, `68 (8a + b)` cells. -/
+/-- The chain buffer's last state: after every frame, `102 (8a + b)` cells. -/
 theorem clU_last (a b : ℕ) : clU a (a + b) = 8 * a + b := by
   unfold clU; rw [Nat.min_eq_right (by omega)]; omega
 
@@ -410,12 +408,6 @@ theorem clU_last (a b : ℕ) : clU a (a + b) = 8 * a + b := by
 theorem clNames_get {r : ℕ} (hr : r < 17) : clNames[r]! = clNames.getD r 0 := by
   have h : r < clNames.length := by simp [clNames]; omega
   rw [getElem!_pos clNames r h, List.getD_eq_getElem _ _ h]
-
-theorem big_pure : coreProgram.PureIn [fn_idx% «claim_list_chain_loop0»] :=
-  pure_one (big_idx) (by decide +kernel)
-
-theorem grp_pure : coreProgram.PureIn [fn_idx% «claim_list_chain_loop1»] :=
-  pure_one (grp_idx) (by decide +kernel)
 
 theorem one_add_gen_ne {a : ℕ} (ha : a < 2 ^ 64 - 1) : ((1 : E) + gen ^ a ≠ 0) ↔ a ≠ 0 := by
   rw [Ne, e_add_eq_zero_iff, eq_comm, gen_pow_eq_one_iff ha]
@@ -440,10 +432,12 @@ def chQ (n : ℕ) (σ : Val) : Prop :=
 /-- `claim_list_chain`'s calls: `claim_list_chain_loop0` when `n / 136 ≠ 0`, `claim_list_chain_loop1` when
 `n % 136 / 17 ≠ 0`, `claim_list_tail`. -/
 def chCalls (n : ℕ) (_ : Val) : List Call :=
-  [⟨fn_idx% «claim_list_chain_loop0», [.n (val% «claim_list_chain» "s2#2"), .n (val% «claim_list_chain» "bigs"), .n (val% «claim_list_chain» "chain"), .n (val% «claim_list_chain» "entries_ptr")], [], decide (n / 136 ≠ 0)⟩,
-    ⟨fn_idx% «claim_list_chain_loop1», [.n (val% «claim_list_chain» "s5#2"), .n (val% «claim_list_chain» "groups"), .n (val% «claim_list_chain» "mid"), .n (val% «claim_list_chain» "mid_entries")], [],
-        decide (n % 136 / 17 ≠ 0)⟩,
-    ⟨fn_idx% «claim_list_tail», [.n (val% «claim_list_chain» "last"), .n (val% «claim_list_chain» "d0~9"), .n (val% «claim_list_chain» "rest")], [.n (val% «claim_list_chain» "d0"), .n (val% «claim_list_chain» "d1")], true⟩]
+  [⟨fn_idx% «claim_list_chain_loop0», [.n (val% «claim_list_chain» "s2#2"), .n (val% «claim_list_chain» "bigs"), .n (val% «claim_list_chain» "chain"), .n (val% «claim_list_chain» "entries_ptr"),
+      .n (val% «claim_list_chain» "byte_bits")], [], decide (n / 136 ≠ 0)⟩,
+    ⟨fn_idx% «claim_list_chain_loop1», [.n (val% «claim_list_chain» "s5#2"), .n (val% «claim_list_chain» "groups"), .n (val% «claim_list_chain» "mid"), .n (val% «claim_list_chain» "mid_entries"),
+      .n (val% «claim_list_chain» "byte_bits")], [], decide (n % 136 / 17 ≠ 0)⟩,
+    ⟨fn_idx% «claim_list_tail», [.n (val% «claim_list_chain» "last"), .n (val% «claim_list_chain» "d0~11"), .n (val% «claim_list_chain» "rest"), .n (val% «claim_list_chain» "byte_bits")],
+      [.n (val% «claim_list_chain» "d0"), .n (val% «claim_list_chain» "d1")], true⟩]
 
 /-- `claim_list_chain`'s `HeapBuf`: the chain buffer. -/
 def chBufs (n : ℕ) (_ : Val) : List ℕ := [13 * (n / 136 + n % 136 / 17 + 1)]
@@ -465,8 +459,8 @@ def clQ (n : ℕ) (σ : Val) : Prop :=
 def clCalls (n : ℕ) (_ : Val) : List Call :=
   if n = 0 then [] else
     [⟨fn_idx% «list_split», [.n (val% «claim_list_digest» "n_g")], [.n (val% «claim_list_digest» "bigs"), .n (val% «claim_list_digest» "groups"), .n (val% «claim_list_digest» "rest")], true⟩,
-      ⟨fn_idx% «claim_list_chain», [.n (val% «claim_list_digest» "entries_ptr"), .n (val% «claim_list_digest» "n_g"), .n (val% «claim_list_digest» "bigs"), .n (val% «claim_list_digest» "groups"), .n (val% «claim_list_digest» "rest")],
-        [.n (val% «claim_list_digest» "d0"), .n (val% «claim_list_digest» "d1")], true⟩]
+      ⟨fn_idx% «claim_list_chain», [.n (val% «claim_list_digest» "entries_ptr"), .n (val% «claim_list_digest» "n_g"), .n (val% «claim_list_digest» "bigs"), .n (val% «claim_list_digest» "groups"), .n (val% «claim_list_digest» "rest"),
+        .n (val% «claim_list_digest» "byte_bits")], [.n (val% «claim_list_digest» "d0"), .n (val% «claim_list_digest» "d1")], true⟩]
 
 /-- The claim list's `HeapBuf`s: none (`claim_list_chain` places the chain buffer). -/
 def clBufs (_ : ℕ) (_ : Val) : List ℕ := []
@@ -476,9 +470,10 @@ def clTs (n : ℕ) : List (Tree → Prop) := [fun _ => True, chHonest n]
 
 /-! ## `claim_list_digest`, placed -/
 
-/-- The nonempty list's valuation, written out (`n = 136a + 17b + c`, the digest `D`, the touch of `g^n`). -/
-noncomputable def clEσ (rd : Reader) (eP n : ℕ) (D : Digest256) : Val :=
-  B1.Val.ofArgs [gen ^ eP, gen ^ n, word 1 0, gen ^ n + word 1 0, 0, 0, 0, 0, 0, 0,
+/-- The nonempty list's valuation, written out (`n = 136a + 17b + c`, the byte table `bb`, the digest `D`, the touch
+of `g^n`). -/
+noncomputable def clEσ (rd : Reader) (eP n : ℕ) (bb : E) (D : Digest256) : Val :=
+  B1.Val.ofArgs [gen ^ eP, gen ^ n, bb, word 1 0, gen ^ n + word 1 0, 0, 0, 0, 0, 0, 0,
     (digestHalves D).1, (digestHalves D).2, gen ^ (n / 136), gen ^ (n % 136 / 17), gen ^ (n % 17),
     (digestHalves D).1, (digestHalves D).2, rdAt rd (gen ^ n) 0, (digestHalves D).1, (digestHalves D).2]
 

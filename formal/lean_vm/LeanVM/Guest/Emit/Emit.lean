@@ -36,7 +36,7 @@ dominating `SET` wrote, and a constant `SET` into a destination (`set_const`) is
   (`StmtKind::AssertEq` is `copy(a, b)`); `assertNe` `MUL x inv p` and `SET p 1`, the assertion, a check of the
   product (`form 1`: the other order), the `SET` filed, which the core's `const p 1` after it shares; `rangeCheck`
   `DEREF x 0 t1`, `MUL y x k`, `DEREF y 0 t2`, the `MUL` filed under `t2` for a selector's bound
-  (`selOk`); `assertInK` `JUMP zero a b`; `keccak` one `KECCAK`;
+  (`selOk`); `assertInK` `JUMP zero a b`; `keccak` and `keccakMode` one `KECCAK`, in its mode;
   `frameAddr` nothing, `p` filed as the frame address of its run (its product is the plumbing
   `fa` of the statement that first reads it, `FnLower::materialize`, written before its block
   ends and before a `ret`, every enclosing block's too, `St.fas`, `open1`); hints nothing (they write
@@ -511,8 +511,8 @@ noncomputable def eff : EInstr → St → St
   | .deref o1 _ _ .pc, st => rdC o1 st
   | .slot x _ d, st => freshW d (rdC x st)
   | .jump oc od of, st => rdC of (rdC od (rdC oc st))
-  | .keccak m0 m1 m2 m3 t b8 cap out _ _ oc, st =>
-      wDerefL (kOuts out oc.cellCount) (rdL (kIns m0 m1 m2 m3 t b8 cap) st)
+  | .keccak m0 m1 m2 m3 t b8 cap out mode, st =>
+      wDerefL (kOuts out mode.cellCount) (rdL (kIns m0 m1 m2 m3 t b8 cap) st)
   | .fail _, st => st
 
 /-- File a `DEREF` of mode `cell` under its frame side (`FnLower::deref`, `Scope::load_cells`). -/
@@ -582,14 +582,53 @@ def outCellsOf (n : ℕ) : Option KeccakOutputCells :=
   bif Nat.beq n 1 then some .one else bif Nat.beq n 2 then some .two else
     bif Nat.beq n 13 then some .all else none
 
-/-- `KECCAK` over the cells of its thirteen inputs and its outputs: the tail and capacity runs and
-the outputs consecutive. -/
-noncomputable def emitKeccak (ins outs : List ℕ) (iO oO : Bool) (st : St) : St :=
+/-- The mode of a `KECCAK` writing `n` cells in the layouts `iO` and `oO`, if `n` is one, two or
+thirteen. -/
+def cellsMode (iO oO : Bool) (n : ℕ) : Option KeccakMode :=
+  match outCellsOf n with
+  | some oc => some (.cells iO oO oc)
+  | none => none
+
+/-- The mode `mode`, if it writes `n` cells. -/
+def modeAt (mode : KeccakMode) (n : ℕ) : Option KeccakMode :=
+  bif Nat.beq n mode.cellCount then some mode else none
+
+/-- `outCellsOf` gives output cells as many as asked. -/
+theorem outCellsOf_count {n : ℕ} {oc : KeccakOutputCells} (h : outCellsOf n = some oc) : oc.cellCount = n := by
+  unfold outCellsOf at h
+  cases h1 : Nat.beq n 1 <;> simp only [h1, Bool.cond_true, Bool.cond_false] at h
+  · cases h2 : Nat.beq n 2 <;> simp only [h2, Bool.cond_true, Bool.cond_false] at h
+    · cases h3 : Nat.beq n 13 <;> simp only [h3, Bool.cond_true, Bool.cond_false] at h
+      · cases h
+      · cases h; exact (Nat.eq_of_beq_eq_true h3).symm
+    · cases h; exact (Nat.eq_of_beq_eq_true h2).symm
+  · cases h; exact (Nat.eq_of_beq_eq_true h1).symm
+
+/-- `cellsMode` gives a mode writing cells in its layouts, as many as asked. -/
+theorem cellsMode_some {iO oO : Bool} {n : ℕ} {m : KeccakMode} (h : cellsMode iO oO n = some m) :
+    ∃ oc : KeccakOutputCells, m = .cells iO oO oc ∧ oc.cellCount = n := by
+  unfold cellsMode at h
+  split at h
+  · rename_i oc hoc
+    exact ⟨oc, (Option.some.inj h).symm, outCellsOf_count hoc⟩
+  · cases h
+
+/-- `modeAt` gives its mode, which writes as many cells as asked. -/
+theorem modeAt_some {mode m : KeccakMode} {n : ℕ} (h : modeAt mode n = some m) :
+    m = mode ∧ mode.cellCount = n := by
+  unfold modeAt at h
+  cases hb : Nat.beq n mode.cellCount <;> simp only [hb, Bool.cond_true, Bool.cond_false] at h
+  · cases h
+  · exact ⟨(Option.some.inj h).symm, (Nat.eq_of_beq_eq_true hb).symm⟩
+
+/-- `KECCAK` over the cells of its thirteen inputs and its outputs, in the mode `mo` gives at the
+number of outputs: the tail and capacity runs and the outputs consecutive. -/
+noncomputable def emitKeccak (ins outs : List ℕ) (mo : ℕ → Option KeccakMode) (st : St) : St :=
   match ins, outs with
   | [m0, m1, m2, m3, t, _, _, _, b8, c, _, _, _], o :: os =>
       bif beqN ins (kIns m0 m1 m2 m3 t b8 c) && beqN outs (kOuts o (Nat.succ os.length)) then
-        match outCellsOf (Nat.succ os.length) with
-        | some oc => put (.keccak m0 m1 m2 m3 t b8 c o iO oO oc) st
+        match mo (Nat.succ os.length) with
+        | some mode => put (.keccak m0 m1 m2 m3 t b8 c o mode) st
         | none => push (.fail 21) st
       else push (.fail 20) st
   | _, _ => push (.fail 20) st
@@ -675,7 +714,8 @@ noncomputable def emitAtom (X : Ctx) (loc : Trie ℕ) (s : Site) : Core.Atom →
               (put (.deref (cellOf loc x) 0 (cellOf loc t1) .cell) st))))
   | .assertInK a b, st =>
       put (.jump (cell0 s) (cellOf loc a) (cellOf loc b)) (need (holds st.sc (cell0 s) 0) 15 st)
-  | .keccak ins outs iO oO, st => emitKeccak (cellsOf loc ins) (cellsOf loc outs) iO oO st
+  | .keccak ins outs iO oO, st => emitKeccak (cellsOf loc ins) (cellsOf loc outs) (cellsMode iO oO) st
+  | .keccakMode ins outs mode, st => emitKeccak (cellsOf loc ins) (cellsOf loc outs) (modeAt mode) st
   | .frameAddr p run, st =>
       match cellsOf loc run with
       | r0 :: rs =>

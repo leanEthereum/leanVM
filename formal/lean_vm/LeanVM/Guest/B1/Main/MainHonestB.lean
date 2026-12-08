@@ -212,7 +212,7 @@ theorem mainGoalL4B (hn : NodeRelation bytecode iv s w) (hl : GuestLimits s w)
   have hnl : (hRawS s w).length ≤ rY s w := sRaw_le hl.signatureClaimsHeld
   have hY : s.claims.sphincs.length ≤ rY s w := Nat.le_add_right _ _
   have h := rawS_completeAtB fs cert hc (rawSD fs fp hn (hRawS s w)[0]) (by omega) (by omega) hT 0 hpos
-  rw [pow_zero, pow_add (a := gen) (hPos iv s w fs fp 2)] at h
+  rw [pow_zero, pow_add (a := gen) (hPos iv s w fs fp 3)] at h
   exact h
 
 end

@@ -32,11 +32,11 @@ opcode table holds the run's rows of its opcode, as many as the instructions of 
 execution executes (`Execution.count_eq_runRows`). The stacked size counts every committed column at
 its table's height (`blocks_total_eq`):
 
-  `3·2^logMem + 2^logSize + 2^(τ₅ + 5) + 13·2^τ₀ + 13·2^τ₁ + 7·2^τ₂ + 14·2^τ₃ + 14·2^τ₄ + 44·2^τ₅`
+  `3·2^logMem + 2^logSize + 2^(τ₅ + 5) + 13·2^τ₀ + 13·2^τ₁ + 7·2^τ₂ + 14·2^τ₃ + 14·2^τ₄ + 45·2^τ₅`
 
 (the three memory columns, `BYTECODE_FINAL_COUNTERS`, `q_keccak` of `2^5` rows per `KECCAK` row, and the committed
 columns of `XOR`, `MUL_NATIVE`, `SET_CONSTANT`, `DEREF`, `JUMP`, `KECCAK`, the last without its
-fifty-nine value words and the seven columns riding `q_keccak`'s spare slots), `τ_j = ⌈log₂ rows_j⌉`, and `τ₅` at least `9` (`TABLE_LOG_FLOORS`). At the
+hundred and four value words and the seven columns riding `q_keccak`'s spare slots), `τ_j = ⌈log₂ rows_j⌉`, and `τ₅` at least `9` (`TABLE_LOG_FLOORS`). At the
 witness's sizes it is the execution's committed size (`Execution.committedSize`), so it is within the
 verifier's cap exactly when that is at most `2^30`.
 
@@ -61,17 +61,17 @@ open Air.Flat (EnsembleWitness)
 /-! ## The stacked size -/
 
 /-- The committed columns, by table: three of the memory, `BYTECODE_FINAL_COUNTERS`, `QKECCAK`, then those of the
-six opcode tables (`13, 13, 7, 14, 14` and `44` for `KECCAK`, whose fifty-nine value words are
+six opcode tables (`13, 13, 7, 14, 14` and `45` for `KECCAK`, whose hundred and four value words are
 `q_keccak`'s or derived and whose columns `0 … 6` ride `q_keccak`'s spare slots). -/
 theorem committedColumns_tables : committedColumns.map (fun c ↦ c.1) =
     List.replicate 3 0 ++ [1, 2] ++ List.replicate 13 3 ++ List.replicate 13 4 ++
-      List.replicate 7 5 ++ List.replicate 14 6 ++ List.replicate 14 7 ++ List.replicate 44 8 := by
+      List.replicate 7 5 ++ List.replicate 14 6 ++ List.replicate 14 7 ++ List.replicate 45 8 := by
   decide +kernel
 
 /-- **The stacked size**: every committed column at its table's height. -/
 theorem blocks_total_eq (prog : LeanIsaProgram) (s : Sizes) : (LeanIsa.blocks prog s).total =
     3 * 2 ^ s.logMem + 2 ^ prog.logSize + 2 ^ (s.τ 5 + 5) + 13 * 2 ^ s.τ 0 + 13 * 2 ^ s.τ 1 +
-      7 * 2 ^ s.τ 2 + 14 * 2 ^ s.τ 3 + 14 * 2 ^ s.τ 4 + 44 * 2 ^ s.τ 5 := by
+      7 * 2 ^ s.τ 2 + 14 * 2 ^ s.τ 3 + 14 * 2 ^ s.τ 4 + 45 * 2 ^ s.τ 5 := by
   rw [Blocks.total_eq_sum]
   have h1 : ∑ b : Fin (LeanIsa.blocks prog s).n, 2 ^ (LeanIsa.blocks prog s).size b =
       ((LeanIsa.stackOrder prog s).map fun c ↦ 2 ^ kappa prog s c).sum :=

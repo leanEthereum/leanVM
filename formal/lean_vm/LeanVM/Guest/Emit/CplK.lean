@@ -75,7 +75,7 @@ def C6.inc (i : EInstr) (c : C6) : C6 :=
     (fun _ _ _ ↦ ⟨Nat.succ a, b, d, e, f, g⟩) (fun _ _ _ ↦ ⟨a, Nat.succ b, d, e, f, g⟩)
     (fun _ _ ↦ ⟨a, b, Nat.succ d, e, f, g⟩) (fun _ _ _ _ ↦ ⟨a, b, d, Nat.succ e, f, g⟩)
     (fun _ _ _ ↦ ⟨a, b, d, Nat.succ e, f, g⟩) (fun _ _ _ ↦ ⟨a, b, d, e, Nat.succ f, g⟩)
-    (fun _ _ _ _ _ _ _ _ _ _ _ ↦ ⟨a, b, d, e, f, Nat.succ g⟩) (fun _ ↦ ⟨a, b, d, e, f, g⟩)
+    (fun _ _ _ _ _ _ _ _ _ ↦ ⟨a, b, d, e, f, Nat.succ g⟩) (fun _ ↦ ⟨a, b, d, e, f, g⟩)
 
 /-- `c` plus the counts of the first `n` instructions of `out`. -/
 def outCnt (out : List EInstr) : ℕ → C6 → C6 :=
@@ -168,7 +168,7 @@ def atomOk (s : Site) : Core.Atom → Bool
   | .assertNe x i p => vsOk cl q [x, i, p]
   | .rangeCheck x y t1 t2 k => vsOk cl q [x, y, k] && inF q (cl t1) && inF q (cl t2)
   | .assertInK a b => vsOk cl q [a, b]
-  | .keccak ins outs _ _ => vsOk cl q ins && vsOk cl q outs
+  | .keccak ins outs _ _ | .keccakMode ins outs _ => vsOk cl q ins && vsOk cl q outs
   | .frameAddr p _ => vOk cl q p
   | .hint _ => true
   | .touch t p => vOk cl q p && inF q (cl t)
@@ -223,6 +223,7 @@ def atomStep (s : Site) (nm : ℕ) (a : Core.Atom) : Bool × ℕ :=
     (fun x y t1 t2 k ↦ (vsOk cl q [x, y, k] && inF q (cl t1) && inF q (cl t2), addN q nm [x, y, k]))
     (fun x y ↦ (vsOk cl q [x, y], addN q nm [x, y]))
     (fun ins outs _ _ ↦ (vsOk cl q ins && vsOk cl q outs, addN q (addN q nm ins) outs))
+    (fun ins outs _ ↦ (vsOk cl q ins && vsOk cl q outs, addN q (addN q nm ins) outs))
     (fun x run ↦ (vOk cl q x, addN q nm (x :: run)))
     (fun h ↦ (true, addN q nm (hintUses h)))
     (fun t x ↦ (vOk cl q x && inF q (cl t), addN q nm [x]))

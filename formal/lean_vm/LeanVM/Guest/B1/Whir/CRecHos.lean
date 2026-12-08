@@ -132,7 +132,7 @@ theorem noQuery_flatPre (bytecode : List K) (pi : Digest256) : NoQuery (flatPre 
   refine NoQuery.bind (noQuery_of_nc (noCommit_gkrPhase (busDepth ls.1))) fun rg ↦ ?_
   refine NoQuery.bind (noQuery_of_nc (noCommit_tablesSeg ls.1 pi wb.1 wb.2 rg.2.1
     rg.2.2)) fun bc ↦ ?_
-  refine NoQuery.bind (noQuery_of_nc (noCommit_keccakPhaseClaims ls.1 bc.2)) fun kc ↦ ?_
+  refine NoQuery.bind (noQuery_of_nc (noCommit_keccakPhaseClaims bc.2)) fun kc ↦ ?_
   refine NoQuery.bind (noQuery_of_nc (noCommit_ringSwitch kc.2.1 kc.2.2)) fun rs ↦ ?_
   exact (noQuery_iff _).2 trivial
 
@@ -203,7 +203,7 @@ theorem child_segments_steps {bytecode : List K} (hbl : bytecode.length = 2 ^ 23
     seg_runsTo (noCommit_tablesSeg _ _ _ _ _ _) (endsAny_tablesSeg _ _ _ _ _ _ _).clear hg5 hF
   obtain ⟨kc, st7, hG, h⟩ := runId_bind_some h
   obtain ⟨xsK, hxsK, hO7, hR7, hg7, runK⟩ :=
-    seg_runsTo (noCommit_keccakPhaseClaims _ _) (endsAny_keccakPhaseClaims _ _).clear hg6 hG
+    seg_runsTo (noCommit_keccakPhaseClaims _) (endsAny_keccakPhaseClaims _).clear hg6 hG
   obtain ⟨rs, st8, hH, h⟩ := runId_bind_some h
   obtain ⟨xsR, hxsR, hO8, hR8, hg8, runR⟩ :=
     seg_runsTo (noCommit_ringSwitch _ _) (endsAny_ringSwitch _ _).clear hg7 hH

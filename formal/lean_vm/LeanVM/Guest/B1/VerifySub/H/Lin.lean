@@ -21,8 +21,9 @@ public import LeanVM.Guest.B1.VerifySub.H.Kids
 first words `vb bs i` of `H/Kids`): `claim_pool` (`verify_tables`' pool words), the stream
 padded, `table_rows`, `dims_g`, `kappa_base`, `zeta` (the bus point), `ood_z` (the out-of-domain
 point), `ood_value`, `fp_w` (the slot weights), `chi`, `bc_point` (the slot point), `z_vals` (the
-committed outputs' point at `0`, the ring switch's at `qkeccakVarsCap`), `slices`, the ring map's
-challenges, `c_table`. `vs_own_mem`: buffer `i` at its base.
+Keccak reduction's point), `slices`, the ring map's
+challenges, `c_table`. `vs_own_mem`: buffer `i` at its base. `winTabs_vsExp`: the caller's exponent
+tables (`vsExpLin`) hold the window table.
 
 `vsW gw bs outs`: the oracle (`C/Hon`'s `w`): an allocation's value is the pointer to its buffer, a
 call's return its callee's result in `outs` (`vsRetVars`, callee by callee in call order), an
@@ -38,8 +39,15 @@ open LeanVM.Node LeanVM.Guest.Memory
 
 @[expose] public section
 
-/-- `z_vals`' words: the committed outputs' point, the ring switch's at `qkeccakVarsCap`. -/
-def zvW (op kpt : List E) : List E := op ++ List.replicate (qkeccakVarsCap - op.length) 0 ++ kpt
+/-- **The exponent tables hold the window table.** -/
+theorem winTabs_vsExp {rd : Reader} {sqE : ℕ} (h : Main.MemL rd (vsExpLin sqE)) :
+    WinTabs rd (ptr sqE * gen ^ winTabAt) := by
+  have hr : ∀ o < 3052, LoadHolds rd (ptr sqE) o (expTabWord o) := by
+    intro o ho
+    have := h _ List.mem_cons_self o (by rw [length_expTabAllWords]; exact ho)
+    simpa [expTabAllWords] using this
+  have hw := ((expTabAll_iff rd _).2 hr).2.1
+  exact fun n hn ↦ (loadHolds_mul_gen_pow rd _ _ _ _).2 (hw n hn)
 
 theorem vs_count_eq_gen {n : ℕ} (_h : n < 2 ^ 64) : Hints.count n = gen ^ n := by
   rw [Hints.count, LeanVM.Protocol.Verifier.gpow]
@@ -56,7 +64,7 @@ noncomputable def ctab : List E :=
 noncomputable def ownW : List (List E) :=
   [S.H.poolW, vsStreamW (Coverage.childStream bytecode iv c), S.rowsN.map eOfNat, vsDimsW S.logMem S.hs,
     vsKbW S.logMem S.hs, S.rG.2.1, S.oodZ, [S.oodV], S.wb.1, S.H.chiW, S.H.slots,
-    zvW S.kOut.point S.kc.2.1, S.kc.2.2, S.rchs, S.ctab]
+    S.kc.2.1, S.kc.2.2, S.rchs, S.ctab]
 
 theorem ownW_length : S.ownW.length = 15 := rfl
 
@@ -90,14 +98,14 @@ theorem vs_own_mem {bytecode : List K} {iv : Digest256} {c : Child} (S : ChildSe
 def vsRetVars : List (List ℕ) :=
   [[64], [72], [253], [274, 275], [276], [356, 357, 358, 359, 360],
     [364, 365, 366, 367, 368, 369, 370, 371], [380], [597, 598, 599, 600, 601, 602, 603],
-    [608, 609, 610, 611, 612, 613, 614, 615, 616, 617], [625, 626, 627, 628, 629, 630, 631],
-    [1432], [1992, 1993, 1994, 1995, 1996], []]
+    [608, 609, 610, 611, 612, 613, 614, 615, 616, 617], [625, 626, 627, 628, 629, 630],
+    [1431], [2024, 2025, 2026, 2027, 2028], []]
 
 /-- **The oracle**: an allocation's pointer, a callee's return, a grind's window. -/
 noncomputable def vsW (gw : E × E) (bs : List ℕ) (outs : List (List E × Main.Layout)) (n : ℕ) : E :=
   if n ∈ vsAllocVars then ofK (addressOfIndex (bs.getD (vsAllocVars.idxOf n) 0))
   else if 301 ≤ n ∧ n ≤ 301 + gcW 15 then gcWin 15 gw.1 (n - 301)
-  else if 653 ≤ n ∧ n ≤ 653 + gcW 13 then gcWin 13 gw.2 (n - 653)
+  else if 652 ≤ n ∧ n ≤ 652 + gcW 13 then gcWin 13 gw.2 (n - 652)
   else (outs.getD (vsRetVars.findIdx (n ∈ ·)) ([], [])).1.getD
     ((vsRetVars.getD (vsRetVars.findIdx (n ∈ ·)) []).idxOf n) 0
 
@@ -112,7 +120,7 @@ theorem vsW_alloc (gw : E × E) (bs : List ℕ) (outs : List (List E × Main.Lay
 theorem vsRetVars_idx : ∀ j < 14, ∀ k < (vsRetVars.getD j []).length,
     (vsRetVars.getD j []).getD k 0 ∉ vsAllocVars ∧
       ¬ (301 ≤ (vsRetVars.getD j []).getD k 0 ∧ (vsRetVars.getD j []).getD k 0 ≤ 301 + gcW 15) ∧
-      ¬ (653 ≤ (vsRetVars.getD j []).getD k 0 ∧ (vsRetVars.getD j []).getD k 0 ≤ 653 + gcW 13) ∧
+      ¬ (652 ≤ (vsRetVars.getD j []).getD k 0 ∧ (vsRetVars.getD j []).getD k 0 ≤ 652 + gcW 13) ∧
       vsRetVars.findIdx (((vsRetVars.getD j []).getD k 0) ∈ ·) = j ∧
       (vsRetVars.getD j []).idxOf ((vsRetVars.getD j []).getD k 0) = k := by decide
 
@@ -131,13 +139,13 @@ theorem vsW_win1 (gw : E × E) (bs : List ℕ) (outs : List (List E × Main.Layo
     Nat.add_sub_cancel_left]
 
 theorem vsW_win2 (gw : E × E) (bs : List ℕ) (outs : List (List E × Main.Layout)) :
-    ∀ j ≤ gcW 13, vsW gw bs outs (653 + j) = gcWin 13 gw.2 j := by
+    ∀ j ≤ gcW 13, vsW gw bs outs (652 + j) = gcWin 13 gw.2 j := by
   intro j hj
   have hW : gcW 13 = 4 := by decide
-  have hn : 653 + j ∉ vsAllocVars := by rw [hW] at hj; interval_cases j <;> decide
-  simp only [vsW, hn, ↓reduceIte, show ¬ (301 ≤ 653 + j ∧ 653 + j ≤ 301 + gcW 15) by
+  have hn : 652 + j ∉ vsAllocVars := by rw [hW] at hj; interval_cases j <;> decide
+  simp only [vsW, hn, ↓reduceIte, show ¬ (301 ≤ 652 + j ∧ 652 + j ≤ 301 + gcW 15) by
     rw [show gcW 15 = 4 by decide]; omega,
-    show 653 ≤ 653 + j ∧ 653 + j ≤ 653 + gcW 13 by omega, and_self, Nat.add_sub_cancel_left]
+    show 652 ≤ 652 + j ∧ 652 + j ≤ 652 + gcW 13 by omega, and_self, Nat.add_sub_cancel_left]
 
 end
 end LeanVM.Guest.B1.VerifySub

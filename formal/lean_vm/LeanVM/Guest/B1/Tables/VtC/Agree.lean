@@ -166,6 +166,9 @@ theorem newA_agree {rd1 rd2 : Reader} {w : ℕ → E} {A : ℕ → Bool} {l1 l2 
     | keccak ins outs i o =>
       simp only [newA]
       rw [List.map_congr_left (fun v hm ↦ hs v (by simp [Atom.vals, hm]))]
+    | keccakMode ins outs m =>
+      simp only [newA]
+      rw [List.map_congr_left (fun v hm ↦ hs v (by simp [Atom.vals, hm]))]
     | frameAddr p run => simp only [newA, hlen]
     | hint h =>
       cases h with

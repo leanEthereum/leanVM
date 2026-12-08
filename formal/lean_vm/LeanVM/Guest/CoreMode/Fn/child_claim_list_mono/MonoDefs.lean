@@ -21,8 +21,8 @@ calls its frame loops and its last claims at fixed arguments, each a site of its
 (`monoOriginB`). Its callees are called only by it or, a loop, by itself, and it only by
 `child_claim_list_digest` (`monoCallers`, the callers' check `callersG`).
 
-Claim `jj` of a walk reads the four cells from `[ent]·∏_{i ≤ jj} [gap_i]^4 · g^(4 jj)`, the gaps
-at `.n (g0 + 10 i)`, `ent` the walk's table pointer: the frame loops' `.n 12` (`g0 = 13`, 136 or
+Claim `jj` of a walk reads the six cells from `[ent]·∏_{i ≤ jj} [gap_i]^6 · g^(6 jj)`, the gaps
+at `.n (g0 + 13 i)`, `ent` the walk's table pointer: the frame loops' `.n 12` (`g0 = 13`, 136 or
 17 claims), the last claims' `rec[14]`, a heap word through `.n 0` (`g0 = 6`, `k` claims).
 -/
 

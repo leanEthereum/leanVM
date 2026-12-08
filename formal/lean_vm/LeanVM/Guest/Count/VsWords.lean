@@ -41,7 +41,7 @@ noncomputable def vsWords : B1.VerifySub.VsWords B2C.fs where
   vt := vtWords
   B14 := 3204
   hl14 := B1.VerifySub.l14_totalLeOn_fs
-  Beqc := 184
+  Beqc := 160
   K15 := 19
   Bcs := 157
   Brs := 8526

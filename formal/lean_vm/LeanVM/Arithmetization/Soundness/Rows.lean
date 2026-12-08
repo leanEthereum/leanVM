@@ -287,7 +287,7 @@ theorem deref_opRow (env : Environment K) : OpRow (opcodeComponent derefTable) e
 is zero; the cells past those written are not read and are `0`. -/
 theorem freeLimbZero_writtenCells (r : KeccakRow K) (mode : KeccakMode) :
     FreeLimbZero (fun c ↦ if c.val < mode.cellCount then r.writtenCells mode c else 0) mode := by
-  rcases mode with ⟨_, outOdd, outCells⟩ | ⟨_, k⟩ | k
+  rcases mode with ⟨_, outOdd, outCells⟩ | ⟨_, wide, w⟩ | ⟨wide, w⟩
   · have h0 : 0 < outCells.cellCount := by cases outCells <;> decide
     cases outOdd
     · intro h8
@@ -296,8 +296,8 @@ theorem freeLimbZero_writtenCells (r : KeccakRow K) (mode : KeccakMode) :
     · simp [FreeLimbZero, KeccakMode.cellCount, h0, KeccakRow.writtenCells, laneCells, cellLanes,
         laneLimb, limb_ofLimbs]
   all_goals
-    have := pieceCells_free r.pieceWords k
-    simpa [FreeLimbZero, KeccakMode.cellCount, KeccakRow.writtenCells] using this
+    have := pieceCells_free r.pieceWords w (laneCells r.outLanes false 0 8)
+    cases wide <;> simpa [FreeLimbZero, KeccakMode.cellCount, KeccakRow.writtenCells] using this
 
 /-- A bound `KECCAK` row executes under the reduction-blind semantics. -/
 theorem keccak_free_exec {κ : ℕ} {mem : MemoryImage κ} {r : KeccakRow K} {mode : KeccakMode}
@@ -400,8 +400,8 @@ theorem keccak_mults_gen (x : Var KeccakRow K) (env : Environment K) (n : ℕ) (
     (((keccakTable.main x).operations n).interactionValues env).map
       (fun i ↦ ((i.channel.name, i.msg), i.mult)) = (keccakRecOf r).mults := by
   subst hx
-  obtain ⟨pc, fp, om, otail, ob8, ocap, oout, oddIn, oddOut, outTwo, outAll, readOut, win, free,
-    lin, lout, pieces, cnt, rbc⟩ := x
+  obtain ⟨pc, fp, om, otail, ob8, ocap, oout, oddIn, oddOut, outTwo, outAll, readOut, win, pad,
+    free, lin, lout, pieces, cnt, rbc⟩ := x
   simp only [Operations.interactionValues, circuit_norm, keccakTable, keccakTableFree, memRead, memReadIf,
     bytecodeRead, AbstractInteraction.eval, Vector.toArray_map, regs_toArray, memMsg_toArray,
     bytecodeMsg_toArray, Vector.getElem_map, keccakRecOf, RowRec.mults, KeccakRow.readLo,

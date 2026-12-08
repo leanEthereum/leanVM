@@ -166,9 +166,10 @@ theorem kecS_complete (σ : Val) {ins : List V} (o : Nat) {n : Nat}
   refine ⟨hl, oc, by simp [runV], ?_⟩
   rw [hins]
   intro c hco
+  rw [KeccakMode.cellCount_cells] at hco
   simp only [cells13, runV, List.map_map, List.getD_eq_getElem?_getD, List.getElem?_map,
     List.getElem?_range hco, Option.map_some, Option.getD_some, Function.comp]
-  rw [updRun_at σ o _ _ hco, kOut]
+  rw [updRun_at σ o _ _ hco, kOut, keccakWrittenCells_cells]
   simp [c.isLt]
 
 end

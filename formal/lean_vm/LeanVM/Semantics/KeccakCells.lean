@@ -24,7 +24,7 @@ import Mathlib.Tactic.Ring
 
 `KECCAK` reads thirteen cells holding a Keccak state, two lanes to a cell, in one of two layouts
 (`cellLanes`), and writes the first one, two or thirteen of the thirteen cells of the
-permutation, or a window of it (`Statement.LeanIsa`). This module names the cells holding given
+permutation, or windows of it (`Statement.LeanIsa`). This module names the cells holding given
 lanes in a layout (`laneCells`: a limb holding no lane reads `free`), and proves the facts
 the arithmetization needs:
 
@@ -33,9 +33,9 @@ the arithmetization needs:
   the free limb zero;
 * `laneCells_eq_iff`: two such cell lists (free limb zero) are equal exactly when their lanes
   are, since every lane sits in exactly one limb;
-* `windowCells_eq_pieceCells`: a window is the output's pieces (`statePieces`, the output words
-  past the lanes) at their bits, `x^(16m)` times a piece in limb `t` (`pieceCells`, the forms
-  `flushes_keccak` writes);
+* `windowCells_eq_pieceCells`: the windows are the output's pieces (`statePieces`, the output
+  words past the lanes) at their bits, `x^(16m)` times a piece in limb `t` of a value's pair, with
+  the padding byte where it falls (`pieceCells`, the forms `flushes_keccak` writes);
 
 and `execute_keccak_eq_some_iff`, `execute` of a `KECCAK` as reads and the relation.
 -/
@@ -113,26 +113,34 @@ theorem laneCells_stateOfCells (cells : Fin 13 → E) (odd : Bool) :
 
 /-! ## Windows
 
-A window at byte `2k` (`windowCells`) holds the output's first `18` bytes, its nine pieces of
-sixteen bits (`keccakOutputWord`'s words past the lanes), from byte `2k` of four limbs on: limb
-`t` is `Σ x^(16m)·piece_p` over the pieces `p = 4t + m - k` it holds (`windowPieces`), the form
-`flushes_keccak` writes. -/
+The windows at byte `2k` (`windowCells`) hold the output's six values (`windowValue`), each its
+nine pieces of sixteen bits (`keccakOutputWord`'s words past the lanes), from byte `2k` of the four
+limbs of its pair on: limb `t` of value `v`'s pair is `Σ x^(16m)·piece_p` over the pieces
+`p = 9v + 4t + m - k` it holds (`windowPieces`), and with the padding byte `x^b` where it falls
+(`padBit`): the form `flushes_keccak` writes. -/
 
-/-- The nine pieces of a state, bits `16p … 16p + 15` of its lanes, as `K` words: the output words
-`25 + p` (`keccakOutputWord`). -/
-def statePieces (S : KeccakState) (p : Fin 9) : K := K.ofBits (keccakOutputWord S (25 + p))
+/-- The pieces of a state, the output words `25 + p` (`keccakOutputWord`), as `K` words. -/
+def statePieces (S : KeccakState) (p : Fin 54) : K := K.ofBits (keccakOutputWord S (25 + p))
 
-/-- Piece `p` of the nine pieces `P`, zero past them. -/
-def pieceAt (P : Fin 9 → K) (p : ℕ) : K := if h : p < 9 then P ⟨p, h⟩ else 0
+/-- Piece `p` of the pieces `P`, zero past them. -/
+def pieceAt (P : Fin 54 → K) (p : ℕ) : K := if h : p < 54 then P ⟨p, h⟩ else 0
 
-/-- Limb `t` of a window at byte `2k` of the pieces `P`: each piece it holds at its bits
-(`windowPieces`). -/
-def pieceLimb (P : Fin 9 → K) (k t : ℕ) : K :=
-  ((windowPieces t k).map fun pm ↦ g ^ (16 * pm.2) * pieceAt P pm.1).sum
+/-- The padding byte in limb `t` of a window at byte `2k`, with `pad`, where it falls: `x^b` at its
+bit `b` (`padBit`), else zero. -/
+def padTerm (pad : Bool) (t k : ℕ) : K :=
+  if pad then ((padBit t k).map (g ^ ·)).getD 0 else 0
 
-/-- The two cells of a window at byte `2k` of the pieces `P`, zero past them. -/
-def pieceCells (P : Fin 9 → K) (k : Fin 8) (c : Fin 13) : E :=
-  if c.val < 2 then E.ofLimbs (pieceLimb P k (2 * c.val)) (pieceLimb P k (2 * c.val + 1)) else 0
+/-- Limb `t` of value `v`'s window at byte `2k` of the pieces `P`: each piece it holds at its bits
+(`windowPieces`), and with `pad` the padding byte (`padTerm`). -/
+def pieceLimb (P : Fin 54 → K) (pad : Bool) (v k t : ℕ) : K :=
+  ((windowPieces v t k).map fun pm ↦ g ^ (16 * pm.2) * pieceAt P pm.1).sum + padTerm pad t k
+
+/-- The cells of the windows `w` of the pieces `P`: each value's window in its pair
+(`keccakValueOfCell`), `c8` at cell `8`, which is in no pair. -/
+def pieceCells (P : Fin 54 → K) (w : KeccakWindow) (c8 : E) (c : Fin 13) : E :=
+  match keccakValueOfCell c.val with
+  | some (v, h) => E.ofLimbs (pieceLimb P w.pad v w.k (2 * h)) (pieceLimb P w.pad v w.k (2 * h + 1))
+  | none => c8
 
 /-- A sum of words with disjoint bits is their exclusive or. -/
 theorem two_pow_mul_add_eq_xor {s a b : ℕ} (ha : a < 2 ^ s) :
@@ -179,58 +187,115 @@ theorem ofBits_quad {d0 d1 d2 d3 : ℕ} (h0 : d0 < 2 ^ 16) (h1 : d1 < 2 ^ 16) (h
 /-- Piece `p` of the lanes `a0, a1, a2`, bits `16p … 16p + 15`, as a number. -/
 private def pieceNat (a0 a1 a2 p : ℕ) : ℕ := [a0, a1, a2].getD (p / 4) 0 / 2 ^ (16 * (p % 4)) % 2 ^ 16
 
-/-- The piece at bit `16m` of limb `t` of a window at byte `2k`, `piece_{4t + m - k}`, zero where
-there is none. -/
-private def windowDigit (a0 a1 a2 k t m : ℕ) : ℕ :=
-  if k ≤ 4 * t + m ∧ 4 * t + m - k < 9 then pieceNat a0 a1 a2 (4 * t + m - k) else 0
+/-- The digit at bit `16m` of limb `t` of a window at byte `2k`: the value's piece
+`4t + m - k` where there is one, the padding byte's `1` right after it with `pad`, else zero. -/
+private def windowDigit (a0 a1 a2 : ℕ) (pad : Bool) (k t m : ℕ) : ℕ :=
+  if k ≤ 4 * t + m ∧ 4 * t + m - k < 9 then pieceNat a0 a1 a2 (4 * t + m - k)
+  else if pad ∧ 4 * t + m = k + 9 then 1 else 0
 
-private theorem windowDigit_lt (a0 a1 a2 k t m : ℕ) : windowDigit a0 a1 a2 k t m < 2 ^ 16 := by
-  unfold windowDigit pieceNat; split <;> omega
+private theorem windowDigit_lt (a0 a1 a2 : ℕ) (pad : Bool) (k t m : ℕ) :
+    windowDigit a0 a1 a2 pad k t m < 2 ^ 16 := by
+  unfold windowDigit pieceNat; split
+  · omega
+  · split <;> omega
 
 /-- The window's limb `t` at byte `2k` as numbers: `Σ 2^(16m)·d_m`, the bits `64t … 64t + 63` of the
-window's value. -/
-private theorem windowLimb_nat (a0 a1 a2 : ℕ) (h0 : a0 < 2 ^ 64) (h1 : a1 < 2 ^ 64)
-    (k t : ℕ) (hk : k < 8) (ht : t < 4) :
-    (a0 + 2 ^ 64 * a1 + 2 ^ 128 * (a2 % 2 ^ 16)) * 2 ^ (16 * k) / 2 ^ (64 * t) % 2 ^ 64 =
-      windowDigit a0 a1 a2 k t 0 + 2 ^ 16 * windowDigit a0 a1 a2 k t 1 +
-        2 ^ 32 * windowDigit a0 a1 a2 k t 2 + 2 ^ 48 * windowDigit a0 a1 a2 k t 3 := by
-  interval_cases k <;> interval_cases t <;> simp [windowDigit, pieceNat] <;> omega
+window's value, with the padding byte. -/
+private theorem windowLimb_nat (a0 a1 a2 : ℕ) (h0 : a0 < 2 ^ 64) (h1 : a1 < 2 ^ 64) (pad : Bool)
+    (k t : ℕ) (hk : k < 8) (hpad : pad = true → k < 7) (ht : t < 4) :
+    ((a0 + 2 ^ 64 * a1 + 2 ^ 128 * (a2 % 2 ^ 16)) * 2 ^ (16 * k) +
+      pad.toNat * 2 ^ (8 * (2 * k + 18))) / 2 ^ (64 * t) % 2 ^ 64 =
+      windowDigit a0 a1 a2 pad k t 0 + 2 ^ 16 * windowDigit a0 a1 a2 pad k t 1 +
+        2 ^ 32 * windowDigit a0 a1 a2 pad k t 2 + 2 ^ 48 * windowDigit a0 a1 a2 pad k t 3 := by
+  cases pad
+  · interval_cases k <;> interval_cases t <;> simp [windowDigit, pieceNat] <;> omega
+  · have hk7 := hpad rfl
+    interval_cases k <;> interval_cases t <;> simp [windowDigit, pieceNat] <;> omega
 
-/-- **A window is its pieces at their bits**: limb `t` of the window at byte `2k` of a state is
-`pieceLimb` of its pieces. -/
-theorem windowCells_eq_pieceCells (k : Fin 8) (S : KeccakState) :
-    windowCells k S = pieceCells (statePieces S) k := by
-  have hq : ∀ w : ℕ, 25 ≤ w → w < 34 → keccakOutputWord S w =
-      pieceNat (Keccak.lane S 0).toNat (Keccak.lane S 1).toNat (Keccak.lane S 2).toNat (w - 25) := by
-    intro w h1 h2
-    simp only [keccakOutputWord, show ¬ (w < 25) by omega, ↓reduceIte, pieceNat]
-    interval_cases w <;> rfl
-  have hlimb : ∀ t, t < 4 →
-      K.ofBits (windowValue S * 2 ^ (16 * k.val) / 2 ^ (64 * t)) = pieceLimb (statePieces S) k t := by
-    intro t ht
-    rw [← K.ofBits_mod, windowValue,
-      windowLimb_nat _ _ _ (Keccak.lane S 0).toNat_lt (Keccak.lane S 1).toNat_lt _ _ k.isLt ht,
-      ofBits_quad (windowDigit_lt ..) (windowDigit_lt ..) (windowDigit_lt ..) (windowDigit_lt ..)]
-    obtain ⟨k, hk⟩ := k
-    simp only [pieceLimb, pieceAt, statePieces]
+/-- `windowPieces` of value `v` are value `0`'s, `9v` further on. -/
+theorem windowPieces_eq (v t k : ℕ) :
+    windowPieces v t k = (windowPieces 0 t k).map fun pm ↦ (9 * v + pm.1, pm.2) := by
+  unfold windowPieces
+  rw [List.map_filterMap]
+  refine List.filterMap_congr fun m _ ↦ ?_
+  by_cases h : k ≤ 4 * t + m ∧ 4 * t + m - k < 9 <;> simp [h, keccakValuePieces]
+
+/-- **A window's limb is its pieces at their bits**, for any value: limb `t` of the window at byte
+`2k` of the value whose lanes are `a0, a1, a2`, its pieces `Q q`. -/
+private theorem windowLimb_eq (Q : ℕ → K) (a0 a1 a2 : ℕ) (h0 : a0 < 2 ^ 64) (h1 : a1 < 2 ^ 64)
+    (hQ : ∀ q, q < 9 → Q q = K.ofBits (pieceNat a0 a1 a2 q)) (pad : Bool) (k t : ℕ) (hk : k < 8)
+    (hpad : pad = true → k < 7) (ht : t < 4) :
+    K.ofBits (((a0 + 2 ^ 64 * a1 + 2 ^ 128 * (a2 % 2 ^ 16)) * 2 ^ (16 * k) +
+      pad.toNat * 2 ^ (8 * (2 * k + 18))) / 2 ^ (64 * t)) =
+      ((windowPieces 0 t k).map fun pm ↦ g ^ (16 * pm.2) * Q pm.1).sum + padTerm pad t k := by
+  rw [← K.ofBits_mod, windowLimb_nat _ _ _ h0 h1 _ _ _ hk hpad ht,
+    ofBits_quad (windowDigit_lt ..) (windowDigit_lt ..) (windowDigit_lt ..) (windowDigit_lt ..)]
+  cases pad
+  · interval_cases k <;> interval_cases t <;>
+      simp [windowPieces, windowDigit, hQ, padTerm, keccakValuePieces, K.ofBits_zero,
+        List.range_succ] <;> ring
+  · have hk7 := hpad rfl
     interval_cases k <;> interval_cases t <;>
-      simp [windowPieces, windowDigit, hq, keccakPieces, K.ofBits_zero, List.range_succ] <;> ring
-  funext c
-  unfold windowCells pieceCells
-  dsimp only
-  split
-  · rw [hlimb _ (by omega), hlimb _ (by omega)]
-  · rfl
+      simp [windowPieces, windowDigit, hQ, padTerm, padBit, padWindows, keccakValuePieces,
+        K.ofBits_zero, K.ofBits_one, List.range_succ] <;> ring
 
-/-- A window's limb that holds no piece is zero: the last for `k < 4`, the first otherwise. -/
-theorem pieceCells_free (P : Fin 9 → K) (k : Fin 8) :
-    if k.val < 4 then (pieceCells P k 1).limb 1 = 0 else (pieceCells P k 0).limb 0 = 0 := by
-  obtain ⟨k, hk⟩ := k
-  interval_cases k <;>
-    simp [pieceCells, pieceLimb, windowPieces, keccakPieces, limb_ofLimbs, List.range_succ]
+/-- The pieces of value `v` of a state are those of its lanes from `keccakValueOffsets[v] / 8`. -/
+private theorem statePieces_value (S : KeccakState) (v : ℕ) (hv : v < 6) (q : ℕ) (hq : q < 9) :
+    pieceAt (statePieces S) (9 * v + q) =
+      K.ofBits (pieceNat (Keccak.lane S (keccakValueOffsets.getD v 0 / 8)).toNat
+        (Keccak.lane S (keccakValueOffsets.getD v 0 / 8 + 1)).toNat
+        (Keccak.lane S (keccakValueOffsets.getD v 0 / 8 + 2)).toNat q) := by
+  interval_cases v <;> interval_cases q <;> rfl
+
+/-- The value a cell's pair holds, as `keccakValueOfCell` reads it: a value below `6`, a place
+below `2`; cell `8` is in none. -/
+private theorem keccakValueOfCell_cases_b : ∀ c : Fin 13, (match keccakValueOfCell c.val with
+    | some (v, h) => decide (v < 6 ∧ h < 2)
+    | none => decide (c.val = 8)) = true := by
+  decide
+
+theorem keccakValueOfCell_cases (c : Fin 13) : match keccakValueOfCell c.val with
+    | some (v, h) => v < 6 ∧ h < 2
+    | none => c.val = 8 := by
+  have := keccakValueOfCell_cases_b c
+  split at this <;> simpa using this
+
+/-- **The windows are their pieces at their bits**: limb `t` of value `v`'s window at byte `2k` of a
+state is `pieceLimb` of its pieces, and cell `8` holds its lane `16` in the even layout. -/
+theorem windowCells_eq_pieceCells (w : KeccakWindow) (S : KeccakState) :
+    windowCells w S = pieceCells (statePieces S) w (cellsOfState S false 8) := by
+  have hpad : w.pad = true → w.k.val < 7 := by
+    cases w <;> simp [KeccakWindow.pad, KeccakWindow.k]
+  have hlimb : ∀ v, v < 6 → ∀ t, t < 4 →
+      K.ofBits ((windowValue S v * 2 ^ (16 * w.k.val) + w.pad.toNat * 2 ^ (8 * (2 * w.k.val + 18))) /
+        2 ^ (64 * t)) = pieceLimb (statePieces S) w.pad v w.k t := by
+    intro v hv t ht
+    rw [pieceLimb, windowPieces_eq, List.map_map]
+    exact windowLimb_eq (fun q ↦ pieceAt (statePieces S) (9 * v + q)) _ _ _ (UInt64.toNat_lt _)
+      (UInt64.toNat_lt _) (statePieces_value S v hv) _ _ _ w.k.isLt hpad ht
+  funext c
+  have hc := keccakValueOfCell_cases c
+  rcases he : keccakValueOfCell c.val with _ | ⟨v, h⟩ <;> rw [he] at hc <;> dsimp only at hc
+  · obtain ⟨c, hc'⟩ := c
+    simp only at hc
+    subst hc
+    simp only [windowCells, pieceCells, he]
+    rfl
+  · simp only [windowCells, pieceCells, he]
+    rw [hlimb v hc.1 _ (by omega), hlimb v hc.1 _ (by omega)]
+
+/-- A window's limb that holds no piece and no padding byte is zero: in the first pair, the last
+for `k + pad < 4`, the first for `k ≥ 4`. -/
+theorem pieceCells_free (P : Fin 54 → K) (w : KeccakWindow) (c8 : E) :
+    if w.k.val + w.pad.toNat < 4 then (pieceCells P w c8 1).limb 1 = 0
+    else if 4 ≤ w.k.val then (pieceCells P w c8 0).limb 0 = 0 else True := by
+  rcases w with ⟨k, hk⟩ | ⟨k, hk⟩ <;> interval_cases k <;>
+    simp [pieceCells, keccakValueOfCell, keccakValueCells, pieceLimb, padTerm, padBit, padWindows,
+      windowPieces, keccakValuePieces, KeccakWindow.k, KeccakWindow.pad, limb_ofLimbs,
+      List.range_succ]
 
 /-- **The deployed check implies the reduction-blind one**: the cells Keccak-f writes have their
-free limb zero, and so has a window its limb that holds no piece. -/
+free limb zero, and so has a window its limb that holds no piece and no padding byte. -/
 theorem freeLimbZero_of_keccakCells {input output : Fin 13 → E} {mode : KeccakMode}
     (h : KeccakCellsRelation input output mode) : FreeLimbZero output mode := by
   cases mode with
@@ -244,16 +309,20 @@ theorem freeLimbZero_of_keccakCells {input output : Fin 13 → E} {mode : Keccak
       rw [ho 8 h8]; simp [laneCells, cellLanes, laneLimb, limb_ofLimbs]
     · show (output 0).limb 0 = 0
       rw [ho 0 h0]; simp [laneCells, cellLanes, laneLimb, limb_ofLimbs]
-  | window inOdd k =>
-    have hw := pieceCells_free (statePieces (keccakF1600 (stateOfCells input inOdd))) k
+  | window inOdd wide w =>
+    have hw := pieceCells_free (statePieces (keccakF1600 (stateOfCells input inOdd))) w
+      (cellsOfState (keccakF1600 (stateOfCells input inOdd)) false 8)
     simp only [FreeLimbZero]
-    rw [h 0 (by simp [KeccakMode.cellCount]), h 1 (by simp [KeccakMode.cellCount])]
+    rw [h 0 (by cases wide <;> simp [KeccakMode.cellCount]),
+      h 1 (by cases wide <;> simp [KeccakMode.cellCount])]
     simp only [keccakWrittenCells, windowCells_eq_pieceCells]
     exact hw
-  | place k =>
-    have hw := pieceCells_free (statePieces (stateOfCells input false)) k
+  | place wide w =>
+    have hw := pieceCells_free (statePieces (stateOfCells input false)) w
+      (cellsOfState (stateOfCells input false) false 8)
     simp only [FreeLimbZero]
-    rw [h 0 (by simp [KeccakMode.cellCount]), h 1 (by simp [KeccakMode.cellCount])]
+    rw [h 0 (by cases wide <;> simp [KeccakMode.cellCount]),
+      h 1 (by cases wide <;> simp [KeccakMode.cellCount])]
     simp only [keccakWrittenCells, windowCells_eq_pieceCells]
     exact hw
 

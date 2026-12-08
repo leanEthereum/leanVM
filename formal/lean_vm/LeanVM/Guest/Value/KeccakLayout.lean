@@ -285,3 +285,20 @@ theorem cellsOfState_zero (odd : Bool) (c : Fin 13) :
 
 end
 end LeanVM.Guest.Value.Keccak
+
+namespace LeanVM.Semantics
+
+open LeanVM.Parameters
+
+@[expose] public section
+
+/-- A `KECCAK` writing cells writes Keccak-f's output in its layout. -/
+@[simp] theorem keccakWrittenCells_cells (i o : Bool) (oc : KeccakOutputCells) (I : Fin 13 → E) :
+    keccakWrittenCells (.cells i o oc) I = cellsOfState (keccakF1600 (stateOfCells I i)) o := rfl
+
+/-- A `KECCAK` writing cells writes as many as its output cells say. -/
+@[simp] theorem KeccakMode.cellCount_cells (i o : Bool) (oc : KeccakOutputCells) :
+    (KeccakMode.cells i o oc).cellCount = oc.cellCount := rfl
+
+end
+end LeanVM.Semantics

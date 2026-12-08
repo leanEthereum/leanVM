@@ -39,11 +39,11 @@ variable {fs : FnId → ℕ} {cert : FnId → V → ℕ}
 def termNames (D : TermData) : List FnId :=
   [fn_idx% «eq_prefix_chain», fn_idx% «eq_prefix_chain», fn_idx% «check_opening_terminal_loop0», fn_idx% «selector_tables»] ++
     (List.range Tables.nCommittedCols).map (fun c => Tables.lName columnSelectorS (D.KC.getD c 0)) ++
-    [fn_idx% «eq_prefix_chain», fn_idx% «ring_switch_weight», fn_idx% «eq_prefix_chain»]
+    [fn_idx% «ring_switch_weight», fn_idx% «eq_prefix_chain»]
 
 /-- **The terminal's callees' weight bounds**, in call order. -/
 def termWs {ι : Type} (Weqc W15 Wst Wcs Wrsw : ι → ℕ) (i : ι) : List ℕ :=
-  [Weqc i, Weqc i, W15 i, Wst i] ++ List.replicate Tables.nCommittedCols (Wcs i) ++ [Weqc i, Wrsw i, Weqc i]
+  [Weqc i, Weqc i, W15 i, Wst i] ++ List.replicate Tables.nCommittedCols (Wcs i) ++ [Wrsw i, Weqc i]
 
 theorem termKids_names (Lin : Main.Layout) (D : TermData) (b0 : ℕ) :
     List.Forall₂ (fun k n ↦ ∀ pv, (k pv).f = n) (termKids Lin D b0) (termNames D) := by
@@ -52,7 +52,7 @@ theorem termKids_names (Lin : Main.Layout) (D : TermData) (b0 : ℕ) :
   · exact .cons (fun _ => rfl) (.cons (fun _ => rfl) (.cons (fun _ => rfl) (.cons (fun _ => rfl) .nil)))
   · rw [List.forall₂_map_left_iff, List.forall₂_map_right_iff]
     exact List.forall₂_same.mpr fun _ _ _ => rfl
-  · exact .cons (fun _ => rfl) (.cons (fun _ => rfl) (.cons (fun _ => rfl) .nil))
+  · exact .cons (fun _ => rfl) (.cons (fun _ => rfl) .nil)
 
 /-- **The terminal's node weighs at most** its frame's weight and `termWs` at each `ω i`. -/
 theorem term_weight_le {ι : Type} (ω : ι → FnId → ℕ) (Weqc W15 Wst Wcs Wrsw : ι → ℕ)
@@ -79,7 +79,7 @@ theorem term_weight_le {ι : Type} (ω : ι → FnId → ℕ) (Weqc W15 Wst Wcs 
   intro j hT hW rd' t' args' rets' hv' hb' hTj
   rw [List.getElem_zipWith] at hTj
   obtain ⟨hn, htot⟩ := hTj
-  have hj : j < 101 := by simpa [termWs, Tables.nCommittedCols] using hW
+  have hj : j < 116 := by simpa [termWs, Tables.nCommittedCols] using hW
   by_cases h4 : j < 4
   · interval_cases j <;>
       simp only [termNames, termBs, termWs, List.append_assoc, List.cons_append,
@@ -88,7 +88,7 @@ theorem term_weight_le {ι : Type} (ω : ι → FnId → ℕ) (Weqc W15 Wst Wcs 
     · exact hEqcW i rd' t' args' rets' hn hv' hb'
     · exact h15W i rd' t' args' rets' hn hv' hb' htot
     · exact hStW i rd' t' args' rets' hn hv' hb'
-  by_cases h98 : j < 98
+  by_cases h114 : j < 114
   · have e1 : (termNames D)[j]'(by simp [termNames, Tables.nCommittedCols]; omega) =
         Tables.lName columnSelectorS (D.KC.getD (j - 4) 0) := by
       simp only [termNames, List.append_assoc]
@@ -103,10 +103,9 @@ theorem term_weight_le {ι : Type} (ω : ι → FnId → ℕ) (Weqc W15 Wst Wcs 
     rw [e1] at hn
     rw [e2]
     exact hCsW i _ (hKC _ (by simp [Tables.nCommittedCols]; omega)) rd' t' args' rets' hn hv' hb'
-  · have hj' : j = 98 ∨ j = 99 ∨ j = 100 := by omega
-    rcases hj' with rfl | rfl | rfl <;>
+  · have hj' : j = 114 ∨ j = 115 := by omega
+    rcases hj' with rfl | rfl <;>
       simp [termNames, termBs, termWs, Tables.nCommittedCols, List.getElem_append_right] at hn htot ⊢
-    · exact hEqcW i rd' t' args' rets' hn hv' hb'
     · exact hrswW i rd' t' args' rets' hn hv' hb' htot
     · exact hEqcW i rd' t' args' rets' hn hv' hb'
 

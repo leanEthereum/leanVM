@@ -111,7 +111,7 @@ def ESem (E : Env) (pc : ℕ) : EInstr → Prop
   | .deref o1 o2 o3 m => Guest.Holds E.L pc E.fp (.deref o1 o2 o3 m)
   | .slot x first d => Guest.Holds E.L pc E.fp (.deref x (E.X.tblBase + first) d .cell)
   | .jump oc od of => (Exec.Atom.jump oc od of).Holds E.L E.fp
-  | .keccak m0 m1 m2 m3 t b8 cap out iO oO oC => Guest.Holds E.L pc E.fp (.keccak m0 m1 m2 m3 t b8 cap out iO oO oC)
+  | .keccak m0 m1 m2 m3 t b8 cap out mode => Guest.Holds E.L pc E.fp (.keccak m0 m1 m2 m3 t b8 cap out mode)
   | .fail _ => False
 
 /-! ## The scope -/
@@ -518,8 +518,8 @@ theorem grows_retCopies (one : ℕ) : ∀ (o : ℕ) (cs : List ℕ) (st : Emit.S
     · exact ((grows_need _ _ st).trans (grows_put _ _)).trans (grows_retCopies one (o + 1) cs _)
     · exact grows_retCopies one (o + 1) cs _
 
-theorem grows_emitKeccak (ins outs : List ℕ) (iO oO : Bool) (st : Emit.St) :
-    Grows st (emitKeccak ins outs iO oO st) := by
+theorem grows_emitKeccak (ins outs : List ℕ) (mo : ℕ → Option KeccakMode) (st : Emit.St) :
+    Grows st (emitKeccak ins outs mo st) := by
   unfold emitKeccak
   split
   · split
@@ -585,7 +585,8 @@ theorem grows_emitAtom (X : Emit.Ctx) (loc : Trie ℕ) (s : Site) (a : Core.Atom
   | rangeCheck => exact ((((grows_put _ _).trans (grows_put _ _)).trans (grows_put _ _)).trans
       (keeps_setAvail _ _ _).grows).trans (keeps_fileRange _ _ _ _).grows
   | assertInK => exact (grows_need _ _ _).trans (grows_put _ _)
-  | keccak => exact grows_emitKeccak _ _ _ _ _
+  | keccak => exact grows_emitKeccak _ _ _ _
+  | keccakMode => exact grows_emitKeccak _ _ _ _
   | frameAddr p run =>
     simp only [emitAtom]
     split

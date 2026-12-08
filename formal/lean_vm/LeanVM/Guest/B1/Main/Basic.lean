@@ -16,13 +16,15 @@ import Sphincs.Codec
 import Mathlib.Tactic.Ring
 import Mathlib.Tactic.Positivity
 import Mathlib.Tactic.IntervalCases
+public import LeanVM.Guest.B1.Sig.Bytes
 
 /-!
 # `main`: claims, digests and cells
 
-* `claimBytes_cells`: the 64 bytes of a signature claim decoded from four cells
-  (`Sig.xmssClaimOf`, `Sig.sphincsClaimOf`) are the cells' bytes, limbs `0` and `1` each
-  (`claimBytes_xmssClaimOf`, `claimBytes_sphincsClaimOf`);
+* `claimBytes_cells`: the 96 bytes of a signature claim decoded from six cells
+  (`Sig.xmssClaimOf`, `Sig.sphincsClaimOf`) are the cells' bytes, limbs `0` and `1` each, when each
+  value's tail cell holds only its last two bytes (`TailCanon`) (`claimBytes_xmssClaimOf`,
+  `claimBytes_sphincsClaimOf`);
 * `digestBytes_ofCells`, `digestOfCells_scalars`: a digest held in two
   canonical cells;
 * `cellAt_eq_memAt`, `readCells_eq_memRun`: `main`'s memory reads are the digest family's.
@@ -113,23 +115,70 @@ theorem bytes32_cellPairVal (c d : E) :
     simp only [hl]
     rw [List.getElem_of_eq (bytes16_cellVal d).symm, toNat_littleEndianBytes, ite_eq_right h16]
 
-/-- **A claim's 64 bytes are its four cells' bytes.** -/
-theorem claimBytes_cells (a b c d : E) :
-    claimBytesOf (Sig.cellVal a) (Sig.cellVal b) (Sig.cellPairVal c d) = cellsBytes [a, b, c, d] := by
-  rw [claimBytesOf, bytes16_cellVal, bytes16_cellVal, bytes32_cellPairVal]
+/-- A value's tail cell holds its last two bytes and zeros (`value_cells`). -/
+def TailCanon (t : E) : Prop := Sig.cellNat t < 2 ^ 16
+
+theorem leBytes_zero (k : ℕ) : Sig.leBytes 0 k = List.replicate k 0 := by
+  apply List.ext_getElem (by simp)
+  intro i h1 h2
+  simp [Sig.getElem_leBytes]
+
+/-- **An 18-byte value's cell bytes** (`valueCellBytes`) are its two cells' bytes, its tail
+canonical. -/
+theorem valueCellBytes_valueOf (lo t : E) (h : TailCanon t) :
+    valueCellBytes (Sig.valueOf lo t) = cellBytes lo ++ cellBytes t := by
+  have hlo := Sig.cellNat_lt lo
+  have hm : Sig.cellNat t % 2 ^ 16 = Sig.cellNat t := Nat.mod_eq_of_lt h
+  have hs := Sig.leBytes_add_mul (Sig.cellNat lo) (Sig.cellNat t) 16 2 (by norm_num at hlo ⊢; omega)
+  rw [show (16 : ℕ) + 2 = 18 from rfl] at hs
+  have ht : cellBytes t = Sig.leBytes (Sig.cellNat t) 2 ++ List.replicate 14 0 := by
+    rw [Sig.cellBytes_eq_leBytes, ← Sig.leBytes_append (Sig.cellNat t) 2 14,
+      Nat.div_eq_of_lt (by unfold TailCanon at h; norm_num at h ⊢; omega), leBytes_zero]
+  rw [valueCellBytes, Sig.bytesLE_eq, Sig.toNat_valueOf, hm, show (2 : ℕ) ^ 128 = 256 ^ 16 by norm_num,
+    hs, Sig.cellBytes_eq_leBytes, ht, List.append_assoc]
+
+/-- A value's cells (`Sig.valueCellsOf`) hold it. -/
+theorem valueOf_valueCellsOf (v : BitVec 144) :
+    Sig.valueOf (Sig.valueCellsOf v).1 (Sig.valueCellsOf v).2 = v := by
+  apply BitVec.eq_of_toNat_eq
+  simp only [Sig.toNat_valueOf, Sig.valueCellsOf, Sig.cellNat_cellOf128, BitVec.extractLsb'_toNat,
+    BitVec.toNat_setWidth, Nat.shiftRight_eq_div_pow]
+  have hv := v.isLt
+  norm_num at hv ⊢
+  omega
+
+/-- A value's tail cell (`Sig.valueCellsOf`) is canonical. -/
+theorem tailCanon_valueCellsOf (v : BitVec 144) : TailCanon (Sig.valueCellsOf v).2 := by
+  unfold TailCanon Sig.valueCellsOf
+  rw [Sig.cellNat_cellOf128, BitVec.toNat_setWidth]
+  exact lt_of_le_of_lt (Nat.mod_le _ _) (v.extractLsb' 128 16).isLt
+
+/-- A tail cell equal to its value's canonical one (`Sig.ClaimTailsAt`, `Sig.XmssOut`) is
+canonical. -/
+theorem tailCanon_of_eq {a b : E} (h : b = (Sig.valueCellsOf (Sig.valueOf a b)).2) : TailCanon b :=
+  (congrArg TailCanon h).mpr (tailCanon_valueCellsOf _)
+
+/-- **A claim's 96 bytes are its six cells' bytes**, its values' tails canonical. -/
+theorem claimBytes_cells (a b c d e f : E) (hb : TailCanon b) (hd : TailCanon d) :
+    claimBytesOf (Sig.valueOf a b) (Sig.valueOf c d) (Sig.cellPairVal e f) =
+      cellsBytes [a, b, c, d, e, f] := by
+  rw [claimBytesOf, valueCellBytes_valueOf a b hb, valueCellBytes_valueOf c d hd,
+    bytes32_cellPairVal]
   simp [cellsBytes, List.append_assoc]
 
-/-- **The leanXMSS claim of four cells hashes as the cells' bytes.** -/
-theorem claimBytes_xmssClaimOf (a b c d : E) :
-    claimBytes LeanXmss.PublicKey.bytes (Sig.xmssClaimOf a b c d) = cellsBytes [a, b, c, d] := by
-  rw [claimBytes_xmss, ← claimBytes_cells]
+/-- **The leanXMSS claim of six cells hashes as the cells' bytes**, its tails canonical. -/
+theorem claimBytes_xmssClaimOf (p0 p1 r0 r1 m0 m1 : E) (hp : TailCanon p1) (hr : TailCanon r1) :
+    claimBytes xmssClaimValues (Sig.xmssClaimOf p0 p1 r0 r1 m0 m1) =
+      cellsBytes [p0, p1, r0, r1, m0, m1] := by
+  rw [claimBytes_xmss, ← claimBytes_cells p0 p1 r0 r1 m0 m1 hp hr]
   simp only [Sig.xmssClaimOf, LeanXmss.PublicKeyFields.toPublicKey_fields,
     HashSig.Message.value_ofValue]
 
-/-- **The leanSPHINCS claim of four cells hashes as the cells' bytes.** -/
-theorem claimBytes_sphincsClaimOf (a b c d : E) :
-    claimBytes Sphincs.PublicKey.bytes (Sig.sphincsClaimOf a b c d) = cellsBytes [a, b, c, d] := by
-  rw [claimBytes_sphincs, ← claimBytes_cells]
+/-- **The leanSPHINCS claim of six cells hashes as the cells' bytes**, its tails canonical. -/
+theorem claimBytes_sphincsClaimOf (s0 s1 r0 r1 m0 m1 : E) (hs : TailCanon s1) (hr : TailCanon r1) :
+    claimBytes sphincsClaimValues (Sig.sphincsClaimOf s0 s1 r0 r1 m0 m1) =
+      cellsBytes [s0, s1, r0, r1, m0, m1] := by
+  rw [claimBytes_sphincs, ← claimBytes_cells s0 s1 r0 r1 m0 m1 hs hr]
   simp only [Sig.sphincsClaimOf, Sphincs.PublicKeyFields.toPublicKey_fields,
     HashSig.Message.value_ofValue]
 
@@ -165,27 +214,36 @@ theorem readCells_eq_memRun : readCells = memRun := rfl
 
 /-! ## The claim lists -/
 
-/-- The claims of `4n` cells, by a decoder of four cells. -/
-theorem flatMap_slots {α : Type} (f : E → E → E → E → α) (bytes : α → List UInt8)
-    (hb : ∀ a b c d, bytes (f a b c d) = cellsBytes [a, b, c, d]) :
-    ∀ (cells : List E) (n : ℕ), cells.length = 4 * n →
-      ((List.range n).map fun s => f (cells.getD (4 * s) 0) (cells.getD (4 * s + 1) 0)
-        (cells.getD (4 * s + 2) 0) (cells.getD (4 * s + 3) 0)).flatMap bytes = cellsBytes cells := by
+/-- The claims of `6n` cells, by a decoder of six cells whose bytes are the slot's (`hb`, for
+each slot of the list). -/
+theorem flatMap_slots {α : Type} (f : E → E → E → E → E → E → α) (bytes : α → List UInt8) :
+    ∀ (cells : List E) (n : ℕ), cells.length = 6 * n →
+      (∀ s < n, bytes (f (cells.getD (6 * s) 0) (cells.getD (6 * s + 1) 0) (cells.getD (6 * s + 2) 0)
+        (cells.getD (6 * s + 3) 0) (cells.getD (6 * s + 4) 0) (cells.getD (6 * s + 5) 0)) =
+          cellsBytes ((cells.drop (6 * s)).take 6)) →
+      ((List.range n).map fun s => f (cells.getD (6 * s) 0) (cells.getD (6 * s + 1) 0)
+        (cells.getD (6 * s + 2) 0) (cells.getD (6 * s + 3) 0) (cells.getD (6 * s + 4) 0)
+        (cells.getD (6 * s + 5) 0)).flatMap bytes = cellsBytes cells := by
   intro cells n
   induction n generalizing cells with
-  | zero => intro h; simp_all
+  | zero => intro h _; simp_all
   | succ n ih =>
-    intro h
-    obtain ⟨a, b, c, d, rest, rfl⟩ : ∃ a b c d rest, cells = a :: b :: c :: d :: rest := by
+    intro h hb
+    obtain ⟨a, b, c, d, e, g, rest, rfl⟩ : ∃ a b c d e g rest, cells = a :: b :: c :: d :: e :: g :: rest := by
       match cells, h with
-      | a :: b :: c :: d :: rest, _ => exact ⟨a, b, c, d, rest, rfl⟩
+      | a :: b :: c :: d :: e :: g :: rest, _ => exact ⟨a, b, c, d, e, g, rest, rfl⟩
     rw [List.range_succ_eq_map, List.map_cons, List.flatMap_cons]
     simp only [Nat.mul_zero, Nat.zero_add, List.getD_cons_zero, List.getD_cons_succ, List.map_map]
-    rw [hb]
-    have hrest : rest.length = 4 * n := by simp at h; omega
-    have := ih rest hrest
-    rw [show (cellsBytes (a :: b :: c :: d :: rest)) = cellsBytes [a, b, c, d] ++ cellsBytes rest by
-      simp [cellsBytes]]
+    have h0 := hb 0 (by omega)
+    simp only [Nat.mul_zero, Nat.zero_add, List.getD_cons_zero, List.getD_cons_succ, List.drop_zero,
+      List.take_succ_cons, List.take_zero] at h0
+    rw [h0]
+    have hrest : rest.length = 6 * n := by simp at h; omega
+    have := ih rest hrest fun s hs => by
+      have := hb (s + 1) (by omega)
+      simpa [show 6 * (s + 1) = 6 * s + 6 by ring, Nat.add_assoc] using this
+    rw [show (cellsBytes (a :: b :: c :: d :: e :: g :: rest)) =
+      cellsBytes [a, b, c, d, e, g] ++ cellsBytes rest by simp [cellsBytes]]
     congr 1
 
 end

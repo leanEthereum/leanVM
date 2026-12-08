@@ -183,7 +183,7 @@ def openName (μ : ℕ) : FnId := openStackedName (μ - minOpenLog)
 def rateSel (r : ℕ) : E := ofK (addressOfIndex (r - 1))
 
 /-- The length of the point buffers, `SIZE_BITS + QKECCAK_SLOT_LOG`. -/
-abbrev pointCap : ℕ := 40
+abbrev pointCap : ℕ := 39
 
 end
 end LeanVM.Guest.B1.Whir

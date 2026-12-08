@@ -176,7 +176,9 @@ noncomputable def hpValSI (pows : Exec.PowTree) (I : GhIx) (a d : ℕ) : Option 
 /-- `ghostW`, over the index. -/
 noncomputable def ghostWI (Cf : CFun) (I : GhIx) (as : List ℕ) (p : ℕ × ℕ) : Option CCell :=
   bif Nat.beq p.1 1 then some ⟨[(p.2 - 2, 1)], 0⟩ else
-    (as[p.1 - 2]?).bind fun a ↦ (hpValSI Cf.pows I a p.2).map (wordNfI Cf.pows I wordFuel)
+    (as[p.1 - 2]?).bind fun a ↦ match hpValSI Cf.pows I a p.2 with
+      | some n => some (wordNfI Cf.pows I wordFuel n)
+      | none => (derIdx Cf.H.ders ⟨[(a, 1)], p.2⟩ 0).map fun k ↦ baseC (DB + k)
 
 theorem ghostWI_eq (Cf : CFun) : ghostWI Cf (GhIx.of Cf.fn.body) = ghostW Cf := by
   funext as p
@@ -186,6 +188,7 @@ theorem ghostWI_eq (Cf : CFun) : ghostWI Cf (GhIx.of Cf.fn.body) = ghostW Cf := 
   have hw : wordNfI Cf.pows (GhIx.of Cf.fn.body) wordFuel = wordNf Cf.pows Cf.fn.body wordFuel :=
     funext (wordNfI_eq _ _ _)
   simp only [ghostWI, ghostW, hs, hw]
+  rfl
 
 /-- `hpArgOk`, its ghost words over the body's index. -/
 noncomputable def hpArgOkI (Cf : CFun) (G : Mode.Sig) (f : FnId) : Bool :=

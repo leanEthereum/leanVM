@@ -152,7 +152,7 @@ noncomputable def pairAtomK (extra : List (ℕ × ℕ)) (loc : ℕ → ℕ) (n :
     (a : Atom) : Bool :=
   Atom.rec (motive := fun _ ↦ Bool) (fun _ _ ↦ true) (fun _ _ _ ↦ true) (fun _ _ _ ↦ true) (fun _ _ ↦ true)
     (fun _ _ _ ↦ true) (fun _ _ ↦ true) (fun _ _ _ ↦ true) (fun _ _ _ _ _ ↦ true) (fun _ _ ↦ true)
-    (fun _ _ _ _ ↦ true) (fun _ _ ↦ true) (pairHintK extra loc n pa ph) (fun _ _ ↦ true) a
+    (fun _ _ _ _ ↦ true) (fun _ _ _ ↦ true) (fun _ _ ↦ true) (pairHintK extra loc n pa ph) (fun _ _ ↦ true) a
 
 /-- **`pairChkAt`'s kernel form**: the spine's lists computed once, when a buffer is read, the atoms by the
 recursor. -/

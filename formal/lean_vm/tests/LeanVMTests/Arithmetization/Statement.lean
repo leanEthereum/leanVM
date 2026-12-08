@@ -228,7 +228,7 @@ honest prover) and their pieces: even layout in (flag `0`), odd layout out (flag
 output cells written (flags `1, 1`), no place mode and no window, the free limb `0x5555`. -/
 def kRow (L : Vector K 25) : KeccakRow K :=
   ⟨addressOfIndex 8, addressOfIndex 14, #v[1, g, 1, g], addressOfIndex 2, addressOfIndex 6,
-      addressOfIndex 7, addressOfIndex 11, 0, 1, 1, 1, 0, Vector.replicate 8 0, K.ofBits 0x5555,
+      addressOfIndex 7, addressOfIndex 11, 0, 1, 1, 1, 0, Vector.replicate 8 0, 0, K.ofBits 0x5555,
     kLin, L, Vector.ofFn (statePieces (laneState L.get)), kCnt, 1⟩
 /-- Slot `9`, the `JUMP` back to slot `8`. -/
 def jumpRow9 : JumpRow K :=

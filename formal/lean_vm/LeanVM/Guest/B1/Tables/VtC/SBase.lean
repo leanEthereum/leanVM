@@ -88,7 +88,7 @@ theorem mulDiv_holds {d x y : V} (h : σ x = σ d * (σ y)⁻¹) (hy : σ y ≠ 
   rw [h, mul_assoc, inv_mul_cancel₀ hy, mul_one]
 
 theorem vtW23_gen : vtW23 = gen ^ 23 := by rw [vtW23_eq, gen_pow_eq_ofK]
-theorem vtW8397_gen : vtW8397 = gen ^ 8397 := by rw [vtW8397_eq, gen_pow_eq_ofK]
+theorem vtW8941_gen : vtW8941 = gen ^ 8941 := by rw [vtW8941_eq, gen_pow_eq_ofK]
 theorem vtW33_gen : vtW33 = gen ^ 33 := by rw [vt_word_g33, gen_pow_eq_ofK]
 theorem vtW30_gen : vtW30 = gen ^ 30 := by rw [vtW30_eq, gen_pow_eq_ofK]
 theorem isInK_gpow' (a : ℕ) : IsInK (gen ^ a) := gen_pow_isInK a

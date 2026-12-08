@@ -22,18 +22,18 @@ import LeanVM.Guest.B1.Common.Run
 `VtHonest`: the bytecode, the memory's log-size, the public input, the slot weights, the bus
 point, GKR values and `β`, the tables' row counts, the carried capacity `f`, the evaluator `ev`,
 the stream words (the four framework words `xs4`, the bytecode share's ten `bcW`: the share, the
-slot sumcheck's eight, the value; the table sumcheck's `xsR`, the tables' evaluations `evsT`) and
-the result of the run. `VtHonest.Ok`: the specification's `tablesSeg` accepts them (`hrun`, from a
+slot sumcheck's eight, the value; the grind's nonce `nc`; the table sumcheck's `xsR`, the tables'
+evaluations `evsT`) and the result of the run. `VtHonest.Ok`: the specification's `tablesSeg` accepts them (`hrun`, from a
 sponge the guest carries as `f`).
 
 The values the run fixes, explicitly: the slot sumcheck's rounds (`bcRec`, `bcCh`: the sponge and
 claim before each round of a plain degree-3 sumcheck, its challenges), the slot point `slots`,
-`busH`, the sponge `sB` after the share's value, the batching challenge `ξ` (a `0`-bit grind, then a
-squeeze), the table sumcheck's target, challenges `pts` and final claim `claimN` (`zcRec`), the
+`busH`, the sponge `sB` after the share's value, the batching challenge `ξ` (the challenge of the
+nonce's permutation `ns`, after a grind of `vtXiBits = 2` bits), the table sumcheck's target, challenges `pts` and final claim `claimN` (`zcRec`), the
 sponge `s3` after the evaluations, the public input's challenge `rm`.
 
-`vt_spec`: an accepting run is this one: the slot sumcheck's final check (`bcClaim`), the table
-sumcheck's (`terms.1 = claimN`), its result and final sponge. The run is read as an equation of
+`vt_spec`: an accepting run is this one: the slot sumcheck's final check (`bcClaim`), the nonce's
+proof of work (`vt_grind_inv`), the table sumcheck's (`terms.1 = claimN`), its result and final sponge. The run is read as an equation of
 the carried run (`RunsTo.runT_eq`) down to the share's check; the rest splits at known runs
 (`RunsTo.unbind_at`).
 -/
@@ -57,6 +57,18 @@ theorem runsTo_det {α : Type} {p : VerifierProgram α} {s t1 t2 : Fs} {xs1 xs2 
   exact ⟨ea, et, er⟩
 
 /-! ## Runs as equations of the carried run -/
+
+/-- **An accepting proof of work passes** on the nonce the stream holds. -/
+theorem vt_grind_inv {bits : ℕ} (hb : bits ≠ 0) {s t : Fs} {g' : Option E} {xs : List E} {u : Unit}
+    (h : RunsG (VerifierProgram.grindProofOfWork bits) s none xs u t g') (hc : ∃ sp, TCar s none sp)
+    {r : List E} {n : E} {rest : List E} (he : xs ++ r = n :: rest) :
+    powOk bits (Keccak.lane (s.nonceState n) 2) = true := by
+  by_contra hn
+  obtain ⟨sp, hsp⟩ := hc
+  obtain ⟨sp1, -, e⟩ := h sp hsp r [] []
+  rw [he, VerifierProgram.grindProofOfWork, ite_eq_right hb, run_grind_carried bits _ hsp n rest [] [],
+    ite_eq_right hn] at e
+  exact absurd e (by simp)
 
 /-- A run is an equation of the carried run, on any rest of the stream. -/
 theorem RunsTo.runT_eq {α : Type} {p : VerifierProgram α} {s s' : Fs} {xs : List E} {a : α}
@@ -245,6 +257,8 @@ structure VtHonest where
   xs4 : List E
   /-- The bytecode share's ten words. -/
   bcW : List E
+  /-- The grind's nonce. -/
+  nc : E
   /-- The table sumcheck's round words. -/
   xsR : List E
   /-- The tables' evaluations, table by table. -/
@@ -292,14 +306,21 @@ noncomputable def busH : BusResult :=
 /-- The constraints' count. -/
 abbrev nC : ℕ := (tables.map Table.nConstraints).sum
 
+/-- The grind's permutation: the nonce absorbed into `sB`. -/
+def ns : KeccakState := H.sB.nonceState H.nc
+
 /-- The batching challenge. -/
-def ξ : E := H.sB.squeeze.1
+def ξ : E := challengeOf H.ns
 
 /-- The table sumcheck's target. -/
 noncomputable def target : E := dot ((powers H.ξ (nC + nTrees)).drop nC) H.busH.totals
 
 /-- The capacity the rounds start from. -/
-def cap0 : List E := H.sB.squeeze.2.cap
+def cap0 : List E := capOf H.ns
+
+/-- The grind of `vtXiBits = 2` bits on the nonce draws `ξ`, the rounds' sponge after it. -/
+theorem grindSqueeze_eq : H.sB.grindSqueeze 2 H.nc = (H.ξ, ⟨H.cap0, []⟩) :=
+  Fs.grindSqueeze_pos _ (by decide) _
 
 /-- The rounds' challenges. -/
 noncomputable def pts : List E := (List.range H.n).map (zcCh H.cap0 H.target H.xsR)
@@ -336,7 +357,7 @@ noncomputable def pclaims : List ColumnClaim :=
 /-- **The specification accepts the honest data.** -/
 structure Ok : Prop where
   hrun : RunsTo (tablesSeg H.ev H.L H.pi H.weights H.beta H.point H.values) H.s0
-    (H.xs4 ++ H.bcW ++ H.xsR ++ H.evsT.flatten) (H.bus, H.claims) ⟨H.cap', []⟩
+    (H.xs4 ++ H.bcW ++ [H.nc] ++ H.xsR ++ H.evsT.flatten) (H.bus, H.claims) ⟨H.cap', []⟩
   hcar : ∃ sp, H.s0.Carries sp
   hx4 : H.xs4.length = 4
   hbcW : H.bcW.length = 10
@@ -359,8 +380,8 @@ theorem vt_bcReq {H : VtHonest} (h : H.Ok) :
     bcClaim H.s1 H.bcW = dot (eqKernel H.slots) H.weights * H.bv := by
   obtain ⟨hrun, hcar, hx4, hbcW, -, -, -, -⟩ := h
   have hT := RunsTo.runT_eq hrun hcar [] [] []
-  have e : H.xs4 ++ H.bcW ++ H.xsR ++ H.evsT.flatten ++ [] = H.xs4.take 2 ++
-      ([H.xs4.getD 2 0] ++ ([H.xs4.getD 3 0] ++ (H.bcW ++ (H.xsR ++ H.evsT.flatten)))) := by
+  have e : H.xs4 ++ H.bcW ++ [H.nc] ++ H.xsR ++ H.evsT.flatten ++ [] = H.xs4.take 2 ++
+      ([H.xs4.getD 2 0] ++ ([H.xs4.getD 3 0] ++ (H.bcW ++ (H.nc :: (H.xsR ++ H.evsT.flatten))))) := by
     conv_lhs => rw [vt_xs4_split hx4]
     simp
   rw [e] at hT
@@ -387,14 +408,14 @@ theorem vt_bcReq {H : VtHonest} (h : H.Ok) :
     simp [Fs.absorbAll, List.foldl_append]
   rw [es] at hT c3
   cases hb : runT (bytecodeShare H.weights (H.point.take H.L.logBytecode))
-      ⟨H.s1, none, H.bcW ++ (H.xsR ++ H.evsT.flatten), [], []⟩ with
+      ⟨H.s1, none, H.bcW ++ (H.nc :: (H.xsR ++ H.evsT.flatten)), [], []⟩ with
   | none => rw [hb] at hT; simp at hT
   | some r => exact bcShare_inv H.weights _ c3 hbcW hb
 
-/-- **An accepting run is the honest one**: the slot sumcheck's and the table sumcheck's final
-checks, the bus result, the claims and the final capacity. -/
+/-- **An accepting run is the honest one**: the slot sumcheck's final check, the nonce's proof of
+work, the table sumcheck's final check, the bus result, the claims and the final capacity. -/
 theorem vt_spec {H : VtHonest} (h : H.Ok) :
-    bcClaim H.s1 H.bcW = dot (eqKernel H.slots) H.weights * H.bv ∧
+    bcClaim H.s1 H.bcW = dot (eqKernel H.slots) H.weights * H.bv ∧ H.sB.GrindOk 2 H.nc ∧
     H.terms.1 = H.claimN ∧ H.bus = H.busH ∧
       H.claims = H.busH.claims ++ H.terms.2 ++ H.pclaims ∧ H.cap' = H.s3.squeeze.2.cap := by
   have hreq := vt_bcReq h
@@ -406,8 +427,8 @@ theorem vt_spec {H : VtHonest} (h : H.Ok) :
   have hb := vt_busRest_run H.ev H.L H.weights H.beta H.point H.values (H.xs4.take 2)
     (by simp [hx4]) (H.xs4.getD 2 0) (H.xs4.getD 3 0) H.share H.bv H.slots H.bcW H.s0 H.sB hsh hbv
   obtain ⟨xs2, he, k1⟩ := RunsTo.unbind_at hrun hcar hb
-    ⟨H.xsR ++ H.evsT.flatten, by rw [← vt_xs4_split hx4]; simp⟩
-  have ex2 : xs2 = H.xsR ++ H.evsT.flatten := by
+    ⟨H.nc :: (H.xsR ++ H.evsT.flatten), by rw [← vt_xs4_split hx4]; simp⟩
+  have ex2 : xs2 = H.nc :: (H.xsR ++ H.evsT.flatten) := by
     rw [← vt_xs4_split hx4] at he; simpa using he.symm
   subst ex2
   have c1 : ∃ sp, TCar H.sB none sp := RunsTo.carries hb hcar
@@ -417,21 +438,31 @@ theorem vt_spec {H : VtHonest} (h : H.Ok) :
   unfold tablePhaseClaims at r2
   dsimp only at r2
   obtain ⟨u0, ys0, ys1, t0, g0, hy0, q0, q1⟩ := RunsG.unbind r2 c1
-  obtain ⟨-, et0, eg0, ey0⟩ := RunsG.det q0 (RunsTo.toG (runsTo_grind0
-    (bits := grindingBits ((tables.map Table.nConstraints).sum + nTrees - 1)) (by decide) H.sB))
-    c1 (r1 := ys1) (r2 := ys0 ++ ys1) (by simp)
-  have ey0' : ys0 = [] := by simpa using ey0
-  subst et0 eg0 ey0'
-  simp only [List.nil_append] at hy0
-  subst hy0
-  obtain ⟨xi, ys2, ys3, t1, g1, hy1, q2, q3⟩ := RunsG.unbind q1 c1
-  obtain ⟨exi, et1, eg1, ey2⟩ := RunsG.det q2 (RunsTo.toG (runsTo_sampleE H.sB)) c1 (r1 := ys3)
+  -- the grind
+  have hbits : grindingBits ((tables.map Table.nConstraints).sum + nTrees - 1) = 2 := vtXiBits_eq
+  rw [hbits] at q0
+  have hey : ys0 ++ (ys1 ++ xs4') = H.nc :: (H.xsR ++ H.evsT.flatten) := by
+    rw [← List.append_assoc, ← hy0, ← he2]
+  have hpw := vt_grind_inv (by decide) q0 c1 hey
+  have hok : H.sB.GrindOk 2 H.nc := Or.inr hpw
+  have hG : RunsG (VerifierProgram.grindProofOfWork 2) H.sB none [H.nc] () ⟨H.cap0, []⟩ (some H.ξ) :=
+    runsToG_grind (by decide) H.sB H.nc hpw
+  obtain ⟨-, et0, eg0, ey0⟩ := RunsG.det q0 hG c1
+    (xs2 := [H.nc]) (r1 := ys1 ++ xs4') (r2 := H.xsR ++ H.evsT.flatten) (by rw [hey]; rfl)
+  have ey0' : ys0 = [H.nc] := by
+    rw [ey0] at hey
+    exact List.append_cancel_right (by simpa using hey)
+  subst et0 eg0 ey0' hy0
+  have he2 : H.xsR ++ H.evsT.flatten = ys1 ++ xs4' := by simpa using he2
+  have c1' : ∃ sp, TCar ⟨H.cap0, []⟩ (some H.ξ) sp := RunsG.carries q0 c1
+  obtain ⟨xi, ys2, ys3, t1, g1, hy1, q2, q3⟩ := RunsG.unbind q1 c1'
+  obtain ⟨exi, et1, eg1, ey2⟩ := RunsG.det q2 (runsFromG_sample H.cap0 H.ξ) c1' (r1 := ys3)
     (r2 := ys2 ++ ys3) (by simp)
   have ey2' : ys2 = [] := by simpa using ey2
   subst exi et1 eg1 ey2'
   simp only [List.nil_append] at hy1
   subst hy1
-  have c2 : ∃ sp, TCar H.sB.squeeze.2 none sp := RunsTo.carries (runsTo_sampleE H.sB) c1
+  have c2 : ∃ sp, TCar ⟨H.cap0, []⟩ none sp := RunsG.carries q2 c1'
   obtain ⟨tc, zs1, zs2, t3, g3, hz, w1, w2⟩ := RunsG.unbind q3 c2
   obtain ⟨ea2, et3, eg3, ez2⟩ := RunsG.ret_inv w2 (RunsG.carries w1 c2)
   subst et3 eg3 ez2
@@ -483,7 +514,7 @@ theorem vt_spec {H : VtHonest} (h : H.Ok) :
   simp only [Prod.mk.injEq] at eres
   have ef1 : fin = H.terms.1 := congrArg Prod.fst efin
   have ef2 : cls = H.terms.2 := congrArg Prod.snd efin
-  refine ⟨hreq, ef1 ▸ hreq2, eres.1, ?_, ?_⟩
+  refine ⟨hreq, hok, ef1 ▸ hreq2, eres.1, ?_, ?_⟩
   · rw [eres.2, ea2, erc, ef2]; rfl
   · have := congrArg Fs.cap et9
     exact this

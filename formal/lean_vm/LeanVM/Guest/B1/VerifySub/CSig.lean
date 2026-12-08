@@ -10,7 +10,6 @@ module
 public import LeanVM.Guest.B1.VerifySub.C.Body
 public import LeanVM.Guest.B1.VerifySub.H.Lin
 import LeanVM.Guest.B1.VerifySub.H.KFacts
-import LeanVM.Guest.B1.VerifySub.H.KidsB
 import LeanVM.Guest.B1.VerifySub.H.Sig
 public import LeanVM.Guest.B1.VerifySub.H.Kids
 import LeanVM.Guest.B1.VerifySub.H.Keccak
@@ -61,7 +60,7 @@ structure VsOuts {bytecode : List K} {iv : Digest256} {c : Child} (S : ChildSegs
     (outs.getD 8 ([], [])).1 (outs.getD 8 ([], [])).2
   o9 : (outs.getD 9 ([], [])).1 = S.H.retsH (S.vtB bs sqE (S.leavesB (outs.take 9)))
   o10 : (outs.getD 10 ([], [])).1 =
-    capOf S.s6.perm ++ [ptr (S.cK bs) * gen ^ S.xsK.length, S.kOut.value]
+    capOf S.s6.perm ++ [ptr (S.cK bs) * gen ^ S.xsK.length]
   o11 : (outs.getD 11 ([], [])).1 =
     [ringTarget S.kc.2.2 (S.rchs.take ringMapWidth) (S.rchs.drop ringMapWidth)]
   o12 : vsOsOut S.μs S.w (outs.getD 12 ([], [])).1 (outs.getD 12 ([], [])).2
@@ -277,21 +276,21 @@ theorem vs_sig {bytecode : List K} (hbl : bytecode.length = 2 ^ 23) {iv : Digest
     rwa [(S.bus_inv hbl).2.2.1] at h8
   -- `col_eval_words`, in the stream
   obtain ⟨hOk, -, -, hxl⟩ := S.H_run hbl
-  have hcol : ∀ k < 153, ∃ v, LoadHolds rd (w 617) k v := by
+  have hcol : ∀ k < 171, ∃ v, LoadHolds rd (w 617) k v := by
     intro k hk
     have hT := subOf_memL hB (S.sub_xsT b hbl)
     rw [wr (j := 9) (k := 9) (a := 617) (by norm_num) (by decide) rfl, O.o9]
     simp only [Tables.VtHonest.retsH, Fs.squeeze, capOf, List.cons_append, List.nil_append,
       List.getD_cons_succ, List.getD_cons_zero]
     rw [show ofK (addressOfIndex (S.vtB bs sqE (S.leavesB (outs.take 9))).cur) = ptr (S.cT bs) from rfl,
-      mul_assoc, mul_assoc, ← pow_succ', ← pow_add]
+      mul_assoc, mul_assoc, ← pow_add, ← pow_add]
     simp only [loadHolds_mul_gen_pow]
-    exact vs_rdgL hT (by rw [hxl]; show 13 + (3 * S.nT + 1) + k < _; omega)
+    exact vs_rdgL hT (by rw [hxl]; show 13 + (2 + 3 * S.nT) + k < _; omega)
   -- `claim_pool`
-  have hpool : ∀ k ∈ [0, 1, 2, 3, 157, 158], ∃ v, LoadHolds rd (w 6) k v := by
+  have hpool : ∀ k ∈ [0, 1, 2, 3, 175, 176], ∃ v, LoadHolds rd (w 6) k v := by
     intro k hk
     rw [wa (i := 0) (a := 6) (by norm_num) rfl]
-    have hl : S.H.poolW.length = 159 := by
+    have hl : S.H.poolW.length = 177 := by
       simp only [Tables.VtHonest.poolW, Tables.VtHonest.pcW, List.length_append,
         List.length_replicate, List.length_map, hOk.hx4]
       rfl
@@ -386,9 +385,9 @@ theorem vs_sig {bytecode : List K} (hbl : bytecode.length = 2 ^ 23) {iv : Digest
     nonce := S.ringN
     hnonce := hnonce
     hmaps := by
-      rw [hR, wa (i := 13) (a := 918) (by norm_num) rfl]; exact own 13 (by norm_num)
+      rw [hR, wa (i := 13) (a := 917) (by norm_num) rfl]; exact own 13 (by norm_num)
     hct := by
-      rw [hR, wa (i := 14) (a := 919) (by norm_num) rfl]; exact own 14 (by norm_num)
+      rw [hR, wa (i := 14) (a := 918) (by norm_num) rfl]; exact own 14 (by norm_num)
     zs := S.rG.2.1
     hzl := by omega
     hz := by rw [wa (i := 5) (a := 254) (by norm_num) rfl]; exact own 5 (by norm_num)

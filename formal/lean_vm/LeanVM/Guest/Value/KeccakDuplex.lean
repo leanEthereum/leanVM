@@ -132,10 +132,10 @@ scalars' (`rateCell`) and whose cells `8..12` are those of a state `S` writes th
 theorem keccak_duplex {S : KeccakState} {pending : List (E × ℕ)} {I O : Fin 13 → E}
     (hrate : ∀ c : Fin 13, c.val < 8 → I c = rateCell pending c)
     (hcap : ∀ c : Fin 13, 8 ≤ c.val → I c = cellsOfState S false c)
-    (hK : KeccakCellsRelation I false O false .all) :
+    (hK : KeccakCellsRelation I O (.cells false false .all)) :
     O = cellsOfState (keccakF1600 (Compile.duplexInput ⟨S, pending, none⟩)) false := by
   funext c
-  rw [hK c c.isLt, stateOfCells_duplex hrate hcap]
+  rw [hK c c.isLt, keccakWrittenCells_cells, stateOfCells_duplex hrate hcap]
 
 /-- `squeeze` with Keccak-f and no ground challenge: a permutation, its challenge. -/
 theorem squeeze_id (sp : Compile.Sponge) (hg : sp.ground = none) :

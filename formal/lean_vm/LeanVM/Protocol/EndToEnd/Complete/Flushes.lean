@@ -143,11 +143,11 @@ theorem constraints_opIdx_ne_jump : ∀ t : Fin 6, t ≠ 4 → t ≠ 5 →
     (opcodeComponent t).rowOperations.constraints = [] := by
   decide +kernel
 
-/-- `KECCAK`'s thirteen assertions in canonical form: `f + f·f` for each flag, its columns
-`10 … 22`. -/
+/-- `KECCAK`'s fourteen assertions in canonical form: `f + f·f` for each flag, its columns
+`10 … 23`. -/
 theorem keccak_constraints_canon :
     (opcodeComponent 5).rowOperations.constraints.map (canon ∘ exprTerms) =
-      (List.range 13).map fun k ↦ [([10 + k], 1), ([10 + k, 10 + k], 1)] := by
+      (List.range 14).map fun k ↦ [([10 + k], 1), ([10 + k, 10 + k], 1)] := by
   decide +kernel
 
 /-- `JUMP`'s two assertions in canonical form: `b + v_cond·w` and `v_cond·(b + 1)`. -/
@@ -210,7 +210,7 @@ theorem refConstraints_eval (t : Fin 6) (row : Fin (width (opIdx t)) → K) :
     · subst h5
       rw [keccak_constraints_canon]
       have hf : keccakFlag = 10 := by decide +kernel
-      have hw : width (opIdx 5) = 110 := by decide +kernel
+      have hw : width (opIdx 5) = 156 := by decide +kernel
       show keccakConstraints _ = _
       simp only [keccakConstraints, hf, List.map_map]
       refine List.map_congr_left fun k hk ↦ ?_

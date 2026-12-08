@@ -627,11 +627,14 @@ class Solver:
         self._in_der = True
         try:
             base, S, lo, hi = Q
-            cands, cands2 = [], []
+            cands, cands2, cands3 = [], [], []
             for r in sorted(st.rs, reverse=True):
                 B = st.rs[r][0]
                 if any(C.expOf(base[0], b) < e for b, e in B[0]) or base[1] < B[1]:
                     continue
+                # the run in scope itself, from `g^0` at stride one (last)
+                if st.rs[r][1] == 1 and st.rs[r][2] == ((), 0) and st.rs[r] not in cands3:
+                    cands3.append(st.rs[r])
                 for a, b in st.eqs:
                     for H in (a, b):
                         R = (B, 1, ((), 0), H)
@@ -652,7 +655,7 @@ class Solver:
                             R = (B, Sr, ((), 0), H)
                             if R not in cands2:
                                 cands2.append(R)
-            for R in cands + [R for R in cands2 if R not in cands]:
+            for R in cands + [R for R in cands2 if R not in cands] + [R for R in cands3 if R not in cands + cands2]:
                 ws = self.run(st, R)
                 if ws is None:
                     continue
@@ -1294,10 +1297,26 @@ class Solver:
             return
         self.H.gargs.append((g, list(args), ms))
 
+    def ders(self, st, ga, where):
+        """The cells of the words at cells the ghost monomials `ga` name, witnessed (`derWs`), and the state
+        with those words loaded from their cells (`derSt`); `None` where a cell is not witnessed."""
+        ks = C.derKs(ga)
+        ws = []
+        for k in ks:
+            c = C.derCell(st.env, C.nth(self.H.ders, k))
+            w = self.pt(st, c)
+            if w is None:
+                self.miss.append((where, 'der', c))
+                return None, st
+            ws.append(w)
+        return ws, C.derSt(self.X, ks, st)
+
     def call(self, pas, st, site, g, args, ma):
         self.ghosts(g, args, st)
         ga = C.gargsOf(self.H.gargs, g, args)
-        ws = self.reqs(st, ma + ga, self.X.sigOf(g), site)
+        wd, sd = self.ders(st, ga, site)
+        ws = self.reqs(sd, ma + ga, self.X.sigOf(g), site) if wd is not None else None
+        ws = wd + ws if ws is not None else None
         assert len(self.H.calls) == st.nc, (len(self.H.calls), st.nc)
         self.H.calls.append(ws if ws is not None else [('fail',)])
         return ws
@@ -1365,7 +1384,11 @@ class Solver:
             ga = C.gargsOf(self.H.gargs, g, args)
             sj = C.condSt(mx, j, st.cd, st)
             nm = len(self.miss)
-            w = pas.under(('arm', x, j), lambda: self.reqs(sj, ma + ga, self.X.sigOf(g), ('dispatch', g, j)))
+            def arm_ws(sj=sj, ga=ga, g=g, j=j):
+                wd, sd = self.ders(sj, ga, ('dispatch', g, j))
+                w = self.reqs(sd, ma + ga, self.X.sigOf(g), ('dispatch', g, j)) if wd is not None else None
+                return wd + w if w is not None else None
+            w = pas.under(('arm', x, j), arm_ws)
             if w is None and 'lastres' in I.F and j > 0:
                 # none: the selector's bound below `j` stated (for a family to prove), this arm and the rest skipped
                 del self.miss[nm:]
@@ -1662,6 +1685,7 @@ def solve(k, P, sigs, sigOf, fa_extra=()):
     H = C.HCert(sigs[k])
     H.fas = C.fa_pairs(I.CORE[k][1]) + list(fa_extra)
     H.dups = sorted(getattr(P, 'dups', ()))
+    H.ders = list(getattr(P, 'ders', ()))
     S = Solver(k, P, H, sigs)
     S.miss = []
     X_ = C.X(dict(I.POWS), H, sigOf, params, S)

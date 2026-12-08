@@ -109,15 +109,15 @@ theorem vsg_fsPack {rd : Reader} {S : List Atom} {w : ℕ → E} {σ : Val} {x :
 
 /-- The tail but its `ret`. -/
 def vsTailP : List Stmt :=
-  [vsConst 1988 (word 2 0), vsMul 1989 630 1988] ⧺ vsTabsT 1990 1991 ⧺
+  [vsConst 2020 (word 2 0), vsMul 2021 630 2020] ⧺ vsTabsT 2022 2023 ⧺
   [.dispatch (.n (val% «verify_sub» "size_sel")) vsOpenNames
-      [.n (val% «verify_sub» "rate_sel"), .n (val% «verify_sub» "nxt[8]@36"), .n (val% «verify_sub» "nxt[9]@36"), .n (val% «verify_sub» "nxt[10]@36"), .n (val% «verify_sub» "nxt[11]@36"), .n (val% «verify_sub» "nxt[12]@36"), .n (val% «verify_sub» "target@136"), .n (val% «verify_sub» "x@9"), .n (val% «verify_sub» "x@10"), .n (val% «verify_sub» "g_total"), .n (val% «verify_sub» "sumcheck_target~2"),
+      [.n (val% «verify_sub» "rate_sel"), .n (val% «verify_sub» "nxt[8]@36"), .n (val% «verify_sub» "nxt[9]@36"), .n (val% «verify_sub» "nxt[10]@36"), .n (val% «verify_sub» "nxt[11]@36"), .n (val% «verify_sub» "nxt[12]@36"), .n (val% «verify_sub» "target@144"), .n (val% «verify_sub» "x@9"), .n (val% «verify_sub» "x@10"), .n (val% «verify_sub» "g_total"), .n (val% «verify_sub» "sumcheck_target~2"),
         .n (val% «verify_sub» "sumcheck_target~4"), .n (val% «verify_sub» "g_squares")]
-      (vsRun 1992 5),
-    vsCall fn_idx% «check_opening_terminal» [4, 254, 604, 616, 253, 614, 72, 618, 83, 1433, 275, 619, 919,
-      1993, 1994, 1995, 1996, 1992, 355, 276] []] ⧺
-  (List.range 19).flatMap (fun k ↦ [vsLd (1997 + k) 254 k, vsLd (1997 + k) 5 k]) ⧺
-  (List.range 4).flatMap (fun k ↦ [vsLd (2016 + k) 605 k, vsLd (2016 + k) 5 (19 + k)]) ⧺
+      (vsRun 2024 5),
+    vsCall fn_idx% «check_opening_terminal» [4, 254, 604, 616, 253, 614, 72, 618, 83, 1432, 275, 619, 918,
+      2025, 2026, 2027, 2028, 2024, 355, 276] []] ⧺
+  (List.range 19).flatMap (fun k ↦ [vsLd (2029 + k) 254 k, vsLd (2029 + k) 5 k]) ⧺
+  (List.range 4).flatMap (fun k ↦ [vsLd (2048 + k) 605 k, vsLd (2048 + k) 5 (19 + k)]) ⧺
   [vsLd 615 5 23]
 
 variable {rd : Reader} {w : ℕ → E} {args : List E}
@@ -166,7 +166,7 @@ theorem vsLamT_good (hl : args.length = 6) : ∀ s ∈ vsLamT, GoodS rd vsSL w �
   vs_goodL hl (n := 1041) (by decide +kernel)
 
 theorem vsTailP_good (hl : args.length = 6) : ∀ s ∈ vsTailP, GoodS rd vsSL w ς s :=
-  vs_goodL hl (n := 1584) (by decide +kernel)
+  vs_goodL hl (n := 1617) (by decide +kernel)
 
 /-! ## The head: the zero cells and the seed -/
 
@@ -422,14 +422,14 @@ theorem vs_fpw (hl : args.length = 6) :
 /-! ## The three calls -/
 
 /-- **The three calls' arguments**: `tabs` thrice, `τ` read from `dims_g[6]`,
-the output lanes at `col_eval_words·g^101`. -/
+the output words at `col_eval_words·g^110`. -/
 theorem vs_callsV (hl : args.length = 6) :
     ς (.n (val% «verify_sub» "fs0@3~8")) = ς (.n (val% «verify_sub» "g_squares")) * gen ^ winTabAt ∧ ς (.n (val% «verify_sub» "fs0@4~11")) = ς (.n (val% «verify_sub» "g_squares")) * gen ^ winTabAt ∧
-      ς (.n (val% «verify_sub» "fs0@5~10")) = ς (.n (val% «verify_sub» "g_squares")) * gen ^ winTabAt ∧ ς (.n (val% «verify_sub» "tau_keccak_g")) = rdAt rd (w 71) 6 ∧
-      ς (.n (val% «verify_sub» "fs0@5~8")) = w 617 * gen ^ 101 := by
+      ς (.n (val% «verify_sub» "fs0@5~9")) = ς (.n (val% «verify_sub» "g_squares")) * gen ^ winTabAt ∧ ς (.n (val% «verify_sub» "tau_keccak_g")) = rdAt rd (w 71) 6 ∧
+      ς (.n (val% «verify_sub» "fs0@5~7")) = w 617 * gen ^ 110 := by
   have hG := vsCallsT_good (rd := rd) (w := w) hl
-  have h586 : ς (.n (val% «verify_sub» "fs0@5~7")) = word 3710851743744 0 := vsg_const (hG _ (by simp [vsCallsT, vsConst]))
-  have h587 : ς (.n (val% «verify_sub» "fs0@5~8")) = ς (.n (val% «verify_sub» "col_eval_words")) * ς (.n (val% «verify_sub» "fs0@5~7")) :=
+  have h586 : ς (.n (val% «verify_sub» "fs0@5~6")) = word 1899956092796928 0 := vsg_const (hG _ (by simp [vsCallsT, vsConst]))
+  have h587 : ς (.n (val% «verify_sub» "fs0@5~7")) = ς (.n (val% «verify_sub» "col_eval_words")) * ς (.n (val% «verify_sub» "fs0@5~6")) :=
     vsg_mul (by norm_num) (by norm_num) (hG _ (by simp [vsCallsT, vsMul]))
   have h583 : ς (.n (val% «verify_sub» "tau_keccak_g")) = rdAt rd (ς (.n (val% «verify_sub» "dims_g"))) 6 :=
     vsg_rdAt (hG _ (by simp [vsCallsT, vsLd])) (by decide +kernel)
@@ -442,7 +442,7 @@ theorem vs_callsV (hl : args.length = 6) :
     vsg_tabs (c := 623) (by decide) fun s hs ↦ hG s (by
       rw [vsCallsT]; exact List.mem_append_left _ (List.mem_append_right _ hs)),
     by rw [h583, vs_w hl (by decide)], ?_⟩
-  rw [h587, h586, word_g101, vs_w hl (by decide)]
+  rw [h587, h586, word_g110, vs_w hl (by decide)]
 
 end
 end LeanVM.Guest.B1.VerifySub

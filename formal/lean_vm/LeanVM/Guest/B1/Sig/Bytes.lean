@@ -237,16 +237,36 @@ theorem keccakBits_toNat (I : List UInt8) :
   rw [Node.keccakBits, Node.digestBits, BitVec.toNat_ofNat, e, leNat_digestBytes,
     Nat.mod_eq_of_lt (by omega)]
 
-/-- **A hash's truncation is its first output cell.** -/
+/-- An 18-byte value's number: its first cell's, then its second cell's low two bytes. -/
+theorem toNat_valueOf (lo tail : E) :
+    (valueOf lo tail).toNat = cellNat lo + 2 ^ 128 * (cellNat tail % 2 ^ 16) := by
+  have h0 := cellNat_lt lo
+  rw [valueOf, BitVec.toNat_append, BitVec.extractLsb'_toNat, Nat.shiftRight_zero, toNat_cellVal,
+    toNat_cellVal, Nat.shiftLeft_eq, mul_comm, two_pow_mul_or h0]
+  omega
+
+/-- **A hash's truncation is the 18-byte value of its output cells**: the first cell, then the
+second's low two bytes. -/
 theorem truncateHash_keccakBits (I : List UInt8) :
-    HashSig.truncateHash (Node.keccakBits I) = cellVal (digestHalves (keccak256 I)).1 := by
+    HashSig.truncateHash (Node.keccakBits I) =
+      valueOf (digestHalves (keccak256 I)).1 (digestHalves (keccak256 I)).2 := by
   apply BitVec.eq_of_toNat_eq
-  have h : (HashSig.truncateHash (Node.keccakBits I)).toNat = (Node.keccakBits I).toNat % 2 ^ 128 := by
-    show ((Node.keccakBits I).toNat >>> 0) % 2 ^ 128 = _
+  show (HashSig.truncateHash (Node.keccakBits I) : BitVec 144).toNat =
+    (valueOf (digestHalves (keccak256 I)).1 (digestHalves (keccak256 I)).2 : BitVec 144).toNat
+  have h : (HashSig.truncateHash (Node.keccakBits I) : BitVec 144).toNat =
+      (Node.keccakBits I).toNat % 2 ^ 144 := by
+    show ((Node.keccakBits I).toNat >>> 0) % 2 ^ 144 = _
     rw [Nat.shiftRight_zero]
   have h0 := cellNat_lt (digestHalves (keccak256 I)).1
-  rw [h, keccakBits_toNat, Nat.add_mul_mod_self_left, Nat.mod_eq_of_lt h0]
-  exact (toNat_cellVal _).symm
+  have h1 := cellNat_lt (digestHalves (keccak256 I)).2
+  rw [h, keccakBits_toNat, toNat_valueOf]
+  generalize cellNat (digestHalves (keccak256 I)).1 = a at h0 ⊢
+  generalize cellNat (digestHalves (keccak256 I)).2 = b at h1 ⊢
+  rw [show (2 : ℕ) ^ 144 = 2 ^ 128 * 2 ^ 16 by norm_num, Nat.add_mod, Nat.mul_mod_mul_left,
+    Nat.mod_eq_of_lt (show a < 2 ^ 128 * 2 ^ 16 by omega)]
+  have : a + 2 ^ 128 * (b % 2 ^ 16) < 2 ^ 128 * 2 ^ 16 := by
+    have := Nat.mod_lt b (show 2 ^ 16 > 0 by norm_num); nlinarith
+  exact Nat.mod_eq_of_lt this
 
 /-! ## Addresses -/
 

@@ -79,10 +79,21 @@ pub fn lean_op(op: &Op) -> String {
             out_cells,
             read_out,
         } => {
-            // The Lean mode: the layouts and the cells written, a window at byte `2 k`, or place mode.
+            // The Lean mode: the layouts and the cells written, windows at byte `2 k` (six with `wide`, the padding
+            // byte after each with `pad`), or place mode.
+            let window = |s: u8, pad: bool| match pad {
+                false => format!("(KeccakWindow.plain {})", s / 2),
+                true => format!("(KeccakWindow.padded {})", s / 2),
+            };
             let mode = match (out_cells, read_out) {
-                (OutCells::Window(s), false) => format!("KeccakMode.window {in_odd} {}", s / 2),
-                (OutCells::Window(s), true) => format!("KeccakMode.place {}", s / 2),
+                (OutCells::Window(s, pad) | OutCells::Wide(s, pad), false) => {
+                    let wide = matches!(out_cells, OutCells::Wide(..));
+                    format!("KeccakMode.window {in_odd} {wide} {}", window(s, pad))
+                }
+                (OutCells::Window(s, pad) | OutCells::Wide(s, pad), true) => {
+                    let wide = matches!(out_cells, OutCells::Wide(..));
+                    format!("KeccakMode.place {wide} {}", window(s, pad))
+                }
                 (cells, _) => {
                     let cells = match cells {
                         OutCells::One => "one",

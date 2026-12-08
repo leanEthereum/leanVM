@@ -162,7 +162,7 @@ theorem offF_cases {Fn : FFun} {i : ℕ} {hs : List Hint} {A : FSt} {ins : Offse
     obtain ⟨A3, h3, he⟩ := Option.map_eq_some_iff.mp h
     cases he
     exact ⟨A3, h3, rfl⟩
-  | keccak m0 m1 m2 m3 tail b8 cap out inOdd outOdd outCells =>
+  | keccak m0 m1 m2 m3 tail b8 cap out mode =>
     refine Or.inl ⟨fun _ _ _ ↦ nofun, ?_⟩
     obtain ⟨A3, h3, he⟩ := Option.map_eq_some_iff.mp h
     cases he

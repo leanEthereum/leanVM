@@ -33,7 +33,7 @@ public meta section
 
 namespace LeanVM.Guest.Ref.Elab
 
-open Lean Meta LeanVM.Guest LeanVM.Guest.Core LeanVM.Parameters
+open Lean Meta LeanVM.Guest LeanVM.Guest.Core LeanVM.Parameters LeanVM.Semantics
 
 /-- A numeral. -/
 partial def decNat (e : Expr) : MetaM Nat := do
@@ -73,6 +73,44 @@ partial def decList {α : Type} (d : Expr → MetaM α) (e : Expr) : MetaM (List
     | .mdata _ e => decList d e
     | _ => throwError "decList: {e.getAppFn}"
 
+/-- A `KECCAK`'s mode. -/
+def decMode (e : Expr) : MetaM KeccakMode := do
+  let fin8 (e : Expr) : MetaM (Fin 8) := do
+    let n ← decNat e
+    if h : n < 8 then return ⟨n, h⟩ else throwError "decMode: window {n}"
+  let win (e : Expr) : MetaM KeccakWindow := do
+    match e.getAppFnArgs with
+    | (``KeccakWindow.plain, #[k]) => return .plain (← fin8 k)
+    | (``KeccakWindow.padded, #[k]) =>
+      let n ← decNat k
+      if h : n < 7 then return .padded ⟨n, h⟩ else throwError "decMode: padded window {n}"
+    | _ => throwError "decMode: window {e.getAppFn}"
+  match e.getAppFnArgs with
+  | (``KeccakMode.cells, #[i, o, n]) =>
+    let n ← match n.getAppFn.constName? with
+      | some ``KeccakOutputCells.one => pure KeccakOutputCells.one
+      | some ``KeccakOutputCells.two => pure .two
+      | some ``KeccakOutputCells.all => pure .all
+      | _ => throwError "decMode: {n}"
+    return .cells (← decBool i) (← decBool o) n
+  | (``KeccakMode.window, #[i, d, w]) => return .window (← decBool i) (← decBool d) (← win w)
+  | (``KeccakMode.place, #[d, w]) => return .place (← decBool d) (← win w)
+  | _ => throwError "decMode: {e.getAppFn}"
+
+/-- The term of a `KECCAK`'s window. -/
+def winE : KeccakWindow → Expr
+  | .plain k => mkApp (mkConst ``KeccakWindow.plain) (toExpr k)
+  | .padded k => mkApp (mkConst ``KeccakWindow.padded) (toExpr k)
+
+/-- The term of a `KECCAK`'s mode. -/
+def modeE : KeccakMode → Expr
+  | .cells i o n => mkApp3 (mkConst ``KeccakMode.cells) (toExpr i) (toExpr o) (match n with
+    | .one => mkConst ``KeccakOutputCells.one
+    | .two => mkConst ``KeccakOutputCells.two
+    | .all => mkConst ``KeccakOutputCells.all)
+  | .window i d w => mkApp3 (mkConst ``KeccakMode.window) (toExpr i) (toExpr d) (winE w)
+  | .place d w => mkApp2 (mkConst ``KeccakMode.place) (toExpr d) (winE w)
+
 /-- An atom; a hint's contents are dropped (the check reads none). -/
 def decAtom (e : Expr) : MetaM Atom := do
   match e.getAppFnArgs with
@@ -86,7 +124,10 @@ def decAtom (e : Expr) : MetaM Atom := do
       return .rangeCheck (← decV x) (← decV y) (← decV t1) (← decV t2) (← decV k)
   | (``Atom.keccak, #[i, o, a, b]) =>
       return .keccak (← decList decV i) (← decList decV o) (← decBool a) (← decBool b)
+  | (``Atom.keccakMode, #[i, o, m]) =>
+      return .keccakMode (← decList decV i) (← decList decV o) (← decMode m)
   | (``Atom.hint, #[_]) => return .hint (.witness "" (.stack []))
+  | (``Atom.assertInK, #[a, b]) => return .assertInK (← decV a) (← decV b)
   | _ => throwError "decAtom: {e.getAppFn}"
 
 private partial def decStmt (e : Expr) : MetaM Stmt := do
@@ -95,6 +136,7 @@ private partial def decStmt (e : Expr) : MetaM Stmt := do
   | (``Stmt.match_, #[x, arms]) => return .match_ (← decV x) (← decList (decList decStmt) arms)
   | (``Stmt.ite, #[c, z, n]) => return .ite (← decV c) (← decList decStmt z) (← decList decStmt n)
   | (``Stmt.ret, #[vs]) => return .ret (← decList decV vs)
+  | (``Stmt.call, #[f, a, r]) => return .call (← decNat f) (← decList decV a) (← decList decV r)
   | _ => throwError "decStmt: {e.getAppFn}"
 
 /-- The core function the constant `n` holds. -/
@@ -130,6 +172,7 @@ partial def cmdE {X : Type} [ToExpr X] : Cmd X → Expr
       mkAppN (mkConst ``Cmd.range) #[toTypeExpr X, tmE x, tmE y, tmE t1, tmE t2, tmE k]
   | .keccak ins outs i o =>
       mkAppN (mkConst ``Cmd.keccak) #[toTypeExpr X, tmsE ins, tmsE outs, toExpr i, toExpr o]
+  | .keccakM ins outs m => mkAppN (mkConst ``Cmd.keccakM) #[toTypeExpr X, tmsE ins, tmsE outs, modeE m]
   | .match_ c arms => mkApp3 (mkConst ``Cmd.match_) (toTypeExpr X) (tmE c)
       (listE (mkApp (mkConst ``List [.zero]) (mkApp (mkConst ``Cmd) (toTypeExpr X)))
         (arms.map cmdsE))

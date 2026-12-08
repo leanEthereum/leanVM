@@ -412,16 +412,16 @@ structure KidOk (C : CallRel) (rd : Reader) (σ : Val) (c : ℕ) (k : KidRec) : 
   base : LoadHolds rd (σ (.n (val% «main» "written"))) c k.base
   next : LoadHolds rd (σ (.n (val% «main» "written"))) (c + 1) (k.base * (gen ^ k.ex * gen ^ k.es))
   bounds : k.ex < 2 ^ 32 ∧ k.es < 2 ^ 32
-  xlen : k.cellsx.length = 4 * k.ex
+  xlen : k.cellsx.length = 6 * k.ex
   xrec : ∀ j < k.ex, SlotBelow (σ (.n (val% «main» "lx_slots_g"))) (k.ox j) ∧
     LoadHolds rd (σ (.n (val% «main» "cover"))) (k.ox j) (k.base * gen ^ (if k.mx then 0 else j)) ∧
-    ∀ i < 4, LoadHolds rd (σ (.n (val% «main» "lx_table"))) (4 * k.ox j + i) (k.cellsx.getD (4 * j + i) 0)
+    ∀ i < 6, LoadHolds rd (σ (.n (val% «main» "lx_table"))) (6 * k.ox j + i) (k.cellsx.getD (6 * j + i) 0)
   xmono : k.mx = true → ∀ i j, i < j → j < k.ex → k.ox i < k.ox j
   xdig : [k.cx0, k.cx1] = digestCells (keccak256 (cellsBytes k.cellsx))
-  slen : k.cellss.length = 4 * k.es
+  slen : k.cellss.length = 6 * k.es
   srec : ∀ j < k.es, SlotBelow (σ (.n (val% «main» "lean_sphincs_slots_g"))) (k.os j) ∧
     LoadHolds rd (σ (.n (val% «main» "sp_cover"))) (k.os j) (k.base * gen ^ k.ex * gen ^ (if k.ms then 0 else j)) ∧
-    ∀ i < 4, LoadHolds rd (σ (.n (val% «main» "lean_sphincs_table"))) (4 * k.os j + i) (k.cellss.getD (4 * j + i) 0)
+    ∀ i < 6, LoadHolds rd (σ (.n (val% «main» "lean_sphincs_table"))) (6 * k.os j + i) (k.cellss.getD (6 * j + i) 0)
   smono : k.ms = true → ∀ i j, i < j → j < k.es → k.os i < k.os j
   sdig : [k.cs0, k.cs1] = digestCells (keccak256 (cellsBytes k.cellss))
   da0 : LoadHolds rd (σ (.n (val% «main» "da_digests"))) (2 * c) k.d0

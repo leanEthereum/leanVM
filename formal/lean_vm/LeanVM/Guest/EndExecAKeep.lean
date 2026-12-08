@@ -178,7 +178,7 @@ theorem runOp_nextFree {C : Ctx} {s s' : St} {op : Op} (e : runOp C s op = .ok s
       simp only [pure_ok] at e
       subst e
       exact (nf_logOr h3).trans ((nf_logOr h2).trans (withMem_nextFree h1).1)
-  | keccak ins out inOdd outOdd count =>
+  | keccak ins out mode =>
     simp only [runOp, bind_ok, pure_ok] at e
     obtain ⟨_, -, _, -, _, -, s1, h1, rfl⟩ := e
     exact (withMem_nextFree h1).1
@@ -294,7 +294,7 @@ theorem keepY_alloc {A : FnId → FnAl} (hP : ProgAl guestProgram coreProgram A)
     rw [hop] at hset
     cases hset
     obtain ⟨hpc', hfp', -⟩ := Mode.runOp_next (⟨hm.fine.agree.wf, hm.fine.dl⟩ : s1.Good) hm.fine.fp
-      (by rw [hm.pc]; exact hpcS) e (fun _ _ _ ↦ nofun) (fun _ _ _ _ _ ↦ nofun)
+      (by rw [hm.pc]; exact hpcS) e (fun _ _ _ ↦ nofun) (fun _ _ _ ↦ nofun)
     obtain ⟨e0, htr, hcur, hch, hnc0, -, -, -⟩ := refTrack_mainA hP hmain hr
     have h2 : s'.pc = mainEntry := by show s'.pc = proLen; rw [hpc', hm.pc]; omega
     have hnf1 : s1.nextFree = s.nextFree := by

@@ -67,7 +67,7 @@ def group(gi, K, Z):
     assert mm == ('mul', [mm[1][0], 12, kvar]) and lr[0] == 'load' and lr[1][1] == mm[1][0] and lr[1][2] == 178
     rkv = lr[1][0]
     L_.append(f'  have r1 := vt_readAt (rd := rd) (w := w) hl {pr} (d := .n {lr[1][0]}) (p := .n {lr[1][1]}) (off := {lr[1][2]}) (by decide +kernel) (by decide +kernel)\n'
-              f'    (v := gen ^ (κ * 247)) (by rw [q{pm}, hk]; exact hrk)')
+              f'    (v := gen ^ (κ * 263)) (by rw [q{pm}, hk]; exact hrk)')
     pks = rest[-1][0]
     if len(rest) == 3:
         assert b0 == 0
@@ -114,9 +114,9 @@ def group(gi, K, Z):
             f'/-- Group `{gi}`\'s key and size statements (`{a} ..< {a + L}`). -/\n'
             f'theorem vtc_grp{gi} (hl : args.length = 21) {{κ : ℕ}}\n'
             f'    (hkx : σv (.n (vtKv {i})) * gen ^ vtAdj {i} = gen ^ κ)\n'
-            f'    (hrk : LoadHolds rd (σv (.n 12) * gen ^ κ) 178 (gen ^ (κ * 247)))\n'
+            f'    (hrk : LoadHolds rd (σv (.n 12) * gen ^ κ) 178 (gen ^ (κ * 263)))\n'
             f'    (hsq : LoadHolds rd (σv (.n 12) * gen ^ κ) 0 (gen ^ 2 ^ κ))\n'
-            f'    (hkey : LoadHolds rd (σv (.n 34)) (vtGi {i}) (gen ^ (κ * 247) * (gen ^ vtB0 {i})⁻¹))\n'
+            f'    (hkey : LoadHolds rd (σv (.n 34)) (vtGi {i}) (gen ^ (κ * 263) * (gen ^ vtB0 {i})⁻¹))\n'
             f'    (hsz : LoadHolds rd (σv (.n 35)) (vtGi {i}) (gen ^ (vtLen {i} * 2 ^ κ))) :\n'
             f'    ∀ s ∈ (vtPre.drop (vtGrpA {i})).take (vtGrpL {i}), VSH (coreProgram.Rel rd) rd σv s := by')
     return head + '\n' + '\n'.join(L_), (gi, a, L, kv, adjv, b0, ln)
@@ -140,8 +140,8 @@ import Mathlib.Tactic.Ring
 # The block groups' keys and sizes, honestly
 
 `vtc_grp{gi}`: with `kappa_g = g^κ` (the group's `kappa_base` variable, times `g^19` for the
-bytecode's group `2`), the exponent tables' rank key `g^(247 κ)` and square `g^(2^κ)` at `κ`, and
-`group_key[gi]`, `group_size[gi]` holding the group's key `g^(247 κ - b0)` and size
+bytecode's group `2`), the exponent tables' rank key `g^(263 κ)` and square `g^(2^κ)` at `κ`, and
+`group_key[gi]`, `group_size[gi]` holding the group's key `g^(263 κ - b0)` and size
 `g^(len·2^κ)`, the group's statements hold: two reads, two stores.
 -/
 
@@ -174,9 +174,9 @@ def main():
     disp = ('/-- **Every group\'s key and size statements**, by group. -/\n'
             'theorem vtc_grps (hl : args.length = 21) {k : ℕ} (hk : k < 15) {κ : ℕ}\n'
             '    (hkx : σv (.n (vtKv k)) * gen ^ vtAdj k = gen ^ κ)\n'
-            '    (hrk : LoadHolds rd (σv (.n 12) * gen ^ κ) 178 (gen ^ (κ * 247)))\n'
+            '    (hrk : LoadHolds rd (σv (.n 12) * gen ^ κ) 178 (gen ^ (κ * 263)))\n'
             '    (hsq : LoadHolds rd (σv (.n 12) * gen ^ κ) 0 (gen ^ 2 ^ κ))\n'
-            '    (hkey : LoadHolds rd (σv (.n 34)) (vtGi k) (gen ^ (κ * 247) * (gen ^ vtB0 k)⁻¹))\n'
+            '    (hkey : LoadHolds rd (σv (.n 34)) (vtGi k) (gen ^ (κ * 263) * (gen ^ vtB0 k)⁻¹))\n'
             '    (hsz : LoadHolds rd (σv (.n 35)) (vtGi k) (gen ^ (vtLen k * 2 ^ κ))) :\n'
             '    ∀ s ∈ (vtPre.drop (vtGrpA k)).take (vtGrpL k), VSH (coreProgram.Rel rd) rd σv s := by\n'
             '  interval_cases k\n' +

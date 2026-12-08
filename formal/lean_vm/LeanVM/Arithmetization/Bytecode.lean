@@ -23,13 +23,13 @@ Transcribed from:
   elsewhere;
 * `crates/isa/src/program.rs` (`encode`): the thirteen public program columns, the opcode then
   twelve operand slots (`BYTECODE_OPERANDS = 12`), offsets as g-powers, a `SET` immediate as its
-  two limbs, the `DEREF` store-mode flags as `0` or `1`, `KECCAK`'s thirteen flags in one slot as
+  two limbs, the `DEREF` store-mode flags as `0` or `1`, `KECCAK`'s fourteen flags in one slot as
   the word whose bit `k` is flag `k` (`keccakFlagWord`), unused slots zero; `Program::from` stacks
   them at slots `3..16` (`OPCODE_SLOT = 3`);
 * `crates/isa/src/lib.rs`: the `DEREF` store mode as the flag pair
   `(f_pc, f_fp)`, `cell = (0, 0)`, `pc = (1, 0)`, `fp = (0, 1)`;
 * `crates/verifier/src/bytecode.rs` (`keccak_flags_are_valid`): a `KECCAK` flag word is a mode's
-  (`KeccakMode`), the thirty-six valid combinations.
+  (`KeccakMode`), the hundred and two valid combinations.
 
 `entry i` is the bus entry of an instruction, the row `encode` gives; `instructionSlots i` is
 its sixteen-slot row, the entry at slots 3 to 15. Both are defined in `Statement.LeanIsa`, since
@@ -89,28 +89,49 @@ def opcode? (a : K) : Option Opcode :=
   else if a = Opcode.keccak.busCode then some .keccak
   else none
 
-/-- The thirty-six `KECCAK` modes. -/
+/-- The fifteen `KECCAK` windows: at byte `2k`, `k < 8`, or padded at byte `2k`, `k < 7`. -/
+def keccakWindows : List KeccakWindow :=
+  (List.finRange 8).map .plain ++ (List.finRange 7).map .padded
+
+/-- The `102` `KECCAK` modes. -/
 def keccakModes : List KeccakMode :=
   ([false, true].flatMap fun i ↦ [false, true].flatMap fun o ↦
       [KeccakOutputCells.one, .two, .all].map (.cells i o)) ++
-    ([false, true].flatMap fun i ↦ (List.finRange 8).map (.window i)) ++
-    (List.finRange 8).map .place
+    ([false, true].flatMap fun i ↦ [false, true].flatMap fun wide ↦
+      keccakWindows.map (.window i wide)) ++
+    [false, true].flatMap fun wide ↦ keccakWindows.map (.place wide)
 
-/-- Every mode is one of the thirty-six. -/
+/-- Every window is one of the fifteen. -/
+theorem mem_keccakWindows (w : KeccakWindow) : w ∈ keccakWindows := by
+  rcases w with k | k <;> simp [keccakWindows]
+
+/-- Every mode is one of the `102`. -/
 theorem mem_keccakModes (m : KeccakMode) : m ∈ keccakModes := by
-  rcases m with ⟨i, o, c⟩ | ⟨i, k⟩ | k
+  have hw := mem_keccakWindows
+  rcases m with ⟨i, o, c⟩ | ⟨i, wide, w⟩ | ⟨wide, w⟩
   · cases i <;> cases o <;> cases c <;> decide
-  · cases i <;> fin_cases k <;> decide
-  · fin_cases k <;> decide
+  · cases i <;> cases wide <;> simp [keccakModes, hw]
+  · cases wide <;> simp [keccakModes, hw]
 
-/-- Distinct modes have distinct flag words, checked on the thirty-six. -/
-private theorem keccakFlagWord_injOn : ∀ a ∈ keccakModes, ∀ b ∈ keccakModes,
-    keccakFlagWord a = keccakFlagWord b → a = b := by
+/-- A mode's flags as a number, bit `k` flag `k`. -/
+private def keccakFlagNat (m : KeccakMode) : ℕ :=
+  (m.flags.zipIdx.map fun (flag, k) ↦ flag.toNat * 2 ^ k).sum
+
+/-- The `102` modes have distinct flag numbers. -/
+private theorem keccakFlagNat_nodup : (keccakModes.map keccakFlagNat).Nodup := by
+  decide +kernel
+
+/-- A mode's flag number is below `2^14`. -/
+private theorem keccakFlagNat_lt : ∀ m ∈ keccakModes, keccakFlagNat m < 2 ^ 14 := by
   decide +kernel
 
 /-- **A mode is its flag word.** -/
-theorem keccakFlagWord_injective : Function.Injective keccakFlagWord :=
-  fun a b h ↦ keccakFlagWord_injOn a (mem_keccakModes a) b (mem_keccakModes b) h
+theorem keccakFlagWord_injective : Function.Injective keccakFlagWord := by
+  intro a b h
+  have hn : keccakFlagNat a = keccakFlagNat b :=
+    K.ofBits_injOn (lt_trans (keccakFlagNat_lt a (mem_keccakModes a)) (by norm_num))
+      (lt_trans (keccakFlagNat_lt b (mem_keccakModes b)) (by norm_num)) h
+  exact List.inj_on_of_nodup_map keccakFlagNat_nodup (mem_keccakModes a) (mem_keccakModes b) hn
 
 /-- The `KECCAK` mode whose flag word is `w`, if any. -/
 def keccakMode? (w : K) : Option KeccakMode := keccakModes.find? (keccakFlagWord · = w)

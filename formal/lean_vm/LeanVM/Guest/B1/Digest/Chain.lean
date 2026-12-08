@@ -397,7 +397,7 @@ theorem check_parts (h : s.check atoms = true) :
 
 theorem keccak_of_check (h : s.check atoms = true) (hat : ∀ a ∈ atoms, a.Holds rd σ)
     {k : ℕ} (hk : k < s.nb) :
-    KeccakCellsRelation (s.I σ k) (inLayout k) (s.O σ (k + 1)) (outLayout s.nb k) .all := by
+    KeccakCellsRelation (s.I σ k) (s.O σ (k + 1)) (.cells (inLayout k) (outLayout s.nb k) .all) := by
   obtain ⟨-, hb⟩ := check_parts h
   obtain ⟨hbk, -, -⟩ := hb k hk
   simp only [blockOk, blk_eq, Bool.and_eq_true, beq_iff_eq] at hbk
@@ -406,7 +406,7 @@ theorem keccak_of_check (h : s.check atoms = true) (hat : ∀ a ∈ atoms, a.Hol
   have e1 : cells13 ((s.blocks.getD k ([], [])).1.map σ) = s.I σ k := funext fun c =>
     (cells13_map σ _ h1 c).trans (by rw [I, inV, blk_eq])
   rw [e1] at hK
-  exact fun c _ => by simp [O]
+  exact fun c _ => by simp [O, keccakWrittenCells]
 
 /-- Block `k`'s written values are the first cells of the state after it. -/
 theorem out_of_check (h : s.check atoms = true) (hat : ∀ a ∈ atoms, a.Holds rd σ)
@@ -420,8 +420,9 @@ theorem out_of_check (h : s.check atoms = true) (hat : ∀ a ∈ atoms, a.Holds 
   have e1 : cells13 ((s.blocks.getD k ([], [])).1.map σ) = s.I σ k := funext fun c =>
     (cells13_map σ _ h1 c).trans (by rw [I, inV, blk_eq])
   rw [e1] at hK
-  rw [outV, blk_eq, List.getD_eq_getElem _ _ hc, hw c hc, hK c c.isLt]
-  simp [O]
+  rw [outV, blk_eq, List.getD_eq_getElem _ _ hc, hw c hc,
+    hK c (by simp [KeccakMode.cellCount, KeccakOutputCells.cellCount])]
+  simp [O, keccakWrittenCells]
 
 /-- A block before the last writes the thirteen cells of the state. -/
 theorem outs_13 (h : s.check atoms = true) {k : ℕ} (hk : k + 1 < s.nb) :
@@ -528,8 +529,7 @@ theorem chain_final {s : ChainSpec} {atoms : List Atom} (h : s.check atoms = tru
   have hcap : ∀ k < s.len / rate + 1, ∀ c : Fin 13, 9 ≤ c.val → s.I σ k c = s.O σ k c :=
     fun k hk c hc => cap_of_check h hat (by rw [hnb]; exact hk) c hc
   have hK : ∀ k < s.len / rate + 1,
-      KeccakCellsRelation (s.I σ k) (inLayout k) (s.O σ (k + 1)) (outLayout (s.len / rate + 1) k)
-        .all :=
+      KeccakCellsRelation (s.I σ k) (s.O σ (k + 1)) (.cells (inLayout k) (outLayout (s.len / rate + 1) k) .all) :=
     fun k hk => by rw [← hnb]; exact keccak_of_check h hat (by rw [hnb]; exact hk)
   have hz : ∀ j, s.len ≤ j → (cellsBytes (s.vals σ)).getD j 0 = 0 := by
     intro j hj
@@ -584,8 +584,7 @@ theorem chain_whole {s : ChainSpec} {atoms : List Atom} (h : s.check atoms = tru
     rfl
   have hcap : ∀ k < s.nb, ∀ c : Fin 13, 9 ≤ c.val → s.I σ k c = s.O σ k c :=
     fun k hk c hc => cap_of_check h hat hk c hc
-  have hK : ∀ k < s.nb, KeccakCellsRelation (s.I σ k) (inLayout k) (s.O σ (k + 1)) (outLayout s.nb k)
-      .all :=
+  have hK : ∀ k < s.nb, KeccakCellsRelation (s.I σ k) (s.O σ (k + 1)) (.cells (inLayout k) (outLayout s.nb k) .all) :=
     fun k hk => keccak_of_check h hat hk
   have hO0 : s.O σ 0 = cellsOfState (absorbChunks n zeroState pre) false := by
     funext c; simp only [O, ↓reduceIte]; exact h0 c

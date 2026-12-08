@@ -381,7 +381,7 @@ noncomputable def insK (Fn : FFun) (sb ob : ℕ) (run : FRun) (i : ℕ) (c : HC)
     (fun o k0 k1 ↦ iSet Fn run i c pend A o k0 k1)
     (fun a o d m ↦ iDeref Fn sb ob run i c pend A a o d m)
     (fun x d f ↦ iJump Fn run i c pend A x d f)
-    (fun _ _ _ _ _ _ _ _ _ _ _ ↦ iKeccak Fn run i c pend A ins)
+    (fun _ _ _ _ _ _ _ _ _ ↦ iKeccak Fn run i c pend A ins)
 
 /-- The residuals at offset `i`, then the instruction. -/
 noncomputable def nzrK (Fn : FFun) (sb ob : ℕ) (run : FRun) (i : ℕ) (c : HC) (ins : OffsetInstruction)

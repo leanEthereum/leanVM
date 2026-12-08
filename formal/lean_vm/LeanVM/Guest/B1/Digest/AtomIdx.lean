@@ -319,10 +319,10 @@ theorem genMulOkK_eq (x p : V) : genMulOkK (atomIdx atoms) x p = genMulOk atoms 
   rw [mulOf_cands]
   rcases mulOf atoms x with _ | ⟨a, b⟩ <;> first | rfl | simp only [any_isConstAt]
 
-/-- `loopShape`, searching the index `T` of the loop's atoms. -/
+/-- `loopShape`, searching the index `T` of the loop's atoms, split by the recursor. -/
 noncomputable def loopShapeK (T : Exec.Trie (List Atom)) (fn : Fn) (f : FnId) : Bool :=
   decide (2 ≤ fn.params.length) && decide (fn.params = (List.range fn.params.length).map V.n) &&
-  match splitLoop fn.body with
+  match splitLoopR fn.body [] with
   | some (_, c, g, args) =>
     g == f && decide (args.length = fn.params.length) && decide (args.tail = fn.params.tail) &&
       genMulOkK T (args.headD default) (V.n 0) &&
@@ -334,6 +334,8 @@ noncomputable def loopShapeK (T : Exec.Trie (List Atom)) (fn : Fn) (f : FnId) : 
 theorem loopShapeK_eq (fn : Fn) (f : FnId) :
     loopShapeK (atomIdx (loopAtoms fn)) fn f = loopShape fn f := by
   unfold loopShapeK loopShape
+  rw [splitLoopR_eq]
+  simp only [List.reverse_nil, List.nil_append, Prod.mk.eta, Option.map_id']
   cases h : splitLoop fn.body with
   | none => rfl
   | some r =>

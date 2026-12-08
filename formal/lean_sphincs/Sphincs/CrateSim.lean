@@ -9,7 +9,7 @@ import Common.MonadMorphism
 /-!
 # The crate's key generation and signer: FORS's copy is the statement's
 
-`Scheme/RandomOracle.lean` writes the crate's `key_gen` and `sign` (leanVM main `40f877dc`,
+`Scheme/RandomOracle.lean` writes the crate's `key_gen` and `sign` (this repository's
 `crates/lean_sphincs/src/scheme.rs`) in FORS's primitives and types, function for
 function as `Statement/LeanSphincs.lean` transcribes them (`KeyGenerationAndSigning`). Here, their
 queries answered by Keccak-256 over `π` (`schemeHashOverPermutation`), they are the statement's

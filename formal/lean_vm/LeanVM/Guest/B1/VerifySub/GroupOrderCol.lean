@@ -264,20 +264,20 @@ theorem colGroupOrder_eq_count {layout : Layout} {lm : ℕ} {hs : List ℕ} (hl 
     (hP : layout.placements = (placementsOf (columnKappas lm guestLogBytecode hs)).1) :
     Hints.colGroupOrder layout = (cpGOrd lm hs).map Hints.count := by
   have hk := columnKappas_length lm guestLogBytecode hs
-  have hcols : Hints.committedColumns layout = committedCols 158 := by
+  have hcols : Hints.committedColumns layout = committedCols 176 := by
     unfold Hints.committedColumns
     rw [hP, placementsOf_length, hk]
     rfl
-  have hKs : (cpKs lm hs).length = 94 := by rw [cpKs_eq hl]; simp
-  have h94 : (committedCols 158).length = 94 := committedCols_158_length
+  have hKs : (cpKs lm hs).length = 110 := by rw [cpKs_eq hl]; simp
+  have h110 : (committedCols 176).length = 110 := committedCols_176_length
   have hκ : ∀ j < 9, ∀ x, cpC0 j ≤ x → x < cpC0 (j + 1) → (cpKs lm hs).getD x 0 = cpKg lm hs j := by
     intro j hj x h1 h2
-    have hx : x < 94 := lt_of_lt_of_le h2 (cpC0_le j hj)
+    have hx : x < 110 := lt_of_lt_of_le h2 (cpC0_le j hj)
     obtain ⟨e1, e2⟩ := cp_group_const j hj x hx h1 h2
     rw [cpKs_eq hl, List.getD_eq_getElem _ _ (by simpa using hx), List.getElem_map, List.getElem_range]
     simp only [cpKc, cpKg, e1, e2, cpSrc, cpAdj]
   have h := runHeads_sortOff (cpKs lm hs) (m := 9) cpC0 (cpKg lm hs) 0 (colGroupsH.getD · 0)
-    (fun i => (layout.placement ((committedCols 158).getD i 0)).index) cpC0_zero (by rw [hKs]; rfl) cpC0_lt hκ
+    (fun i => (layout.placement ((committedCols 176).getD i 0)).index) cpC0_zero (by rw [hKs]; rfl) cpC0_lt hκ
     (fun j hj x h1 h2 => (colGroupsH_eq j hj x (lt_of_lt_of_le h2 (cpC0_le j hj)) h1 h2).trans (Nat.zero_add j).symm)
     (fun i hi => by
       rw [placement_committed hk hP (by rw [hKs] at hi; exact hi)]
@@ -285,7 +285,7 @@ theorem colGroupOrder_eq_count {layout : Layout} {lm : ℕ} {hs : List ℕ} (hl 
   rw [hKs] at h
   simp only [Nat.zero_add, List.map_id'] at h
   dsimp only [Hints.colGroupOrder]
-  rw [hcols, h94]
+  rw [hcols, h110]
   exact congrArg (List.map Hints.count) h
 
 theorem cpGOrd_lt {lm : ℕ} {hs : List ℕ} : ∀ n ∈ cpGOrd lm hs, n < 9 := fun _ hn =>

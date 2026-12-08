@@ -22,10 +22,10 @@ import LeanVM.Ram.Price.Decoder.LinkBytes
 # The decoder's readers within their bounds: the statement
 
 `main`'s statement (`decStmtR`, `Guest/DecodeR/Main.lean`) compiled, under `ReadOK`: a claim's
-slot is four words read and their bytes written (`xmssAtR_le`, `sphincsAtR_le`), `n` slots `n`
+slot is six words read and their bytes written (`xmssAtR_le`, `sphincsAtR_le`), `n` slots `n`
 times that (`xmssRunR_le`, `sphincsRunR_le`), the DA digest two words (`daDigestR_le`), the
 deferred claim `24` words (`deferOfCells_le`). **`decStmtR_le`**: at most
-`(nx + ns)·(4·cW + 37600) + 40·cW + 3·cL + 300000`, `nx`, `ns` the claims read (the `gLogR`s of
+`(nx + ns)·(6·cW + 46600) + 40·cW + 3·cL + 300000`, `nx`, `ns` the claims read (the `gLogR`s of
 `main`'s words `0` and `3`).
 -/
 
@@ -42,37 +42,41 @@ variable {κ : ℕ} {d : Dict} {L : MemoryImage κ} {dl₀ : K → Option ℕ} {
 variable (h : ReadOK d L dl₀ pdl₀ cW cL)
 include h
 
-/-- **A leanXMSS claim's slot**: four words, their bytes. -/
-theorem xmssAtR_le (x : K) : Auto.LeanVM.Guest.DecodeR.xmssAtR.c0.price d L x ≤ 4 * cW + 37000 := by
-  have h1 := wordsFromR_le h 4 x (by omega)
-  have g0 := getD_le (wordsFromR d L x 4) (i := 0) (by omega) 0
-  have g1 := getD_le (wordsFromR d L x 4) (i := 1) (by omega) 0
-  have g2 := getD_le (wordsFromR d L x 4) (i := 2) (by omega) 0
-  have g3 := getD_le (wordsFromR d L x 4) (i := 3) (by omega) 0
+/-- **A leanXMSS claim's slot**: six words, their bytes. -/
+theorem xmssAtR_le (x : K) : Auto.LeanVM.Guest.DecodeR.xmssAtR.c0.price d L x ≤ 6 * cW + 46000 := by
+  have h1 := wordsFromR_le h 6 x (by omega)
+  have g0 := getD_le (wordsFromR d L x 6) (i := 0) (by omega) 0
+  have g1 := getD_le (wordsFromR d L x 6) (i := 1) (by omega) 0
+  have g2 := getD_le (wordsFromR d L x 6) (i := 2) (by omega) 0
+  have g3 := getD_le (wordsFromR d L x 6) (i := 3) (by omega) 0
+  have g4 := getD_le (wordsFromR d L x 6) (i := 4) (by omega) 0
+  have g5 := getD_le (wordsFromR d L x 6) (i := 5) (by omega) 0
   rw [Auto.LeanVM.Guest.DecodeR.xmssAtR.c0.price_eq]
-  bound_by [cellPairBytes_le]
-  simp only [nth] at g0 g1 g2 g3
+  bound_by [cellPairBytes_le, keyBytes_le]
+  simp only [nth] at g0 g1 g2 g3 g4 g5
   link_norm
   link_omega
 
-/-- **A leanSPHINCS claim's slot**: four words, their bytes. -/
+/-- **A leanSPHINCS claim's slot**: six words, their bytes. -/
 theorem sphincsAtR_le (x : K) :
-    Auto.LeanVM.Guest.DecodeR.sphincsAtR.c0.price d L x ≤ 4 * cW + 37000 := by
-  have h1 := wordsFromR_le h 4 x (by omega)
-  have g0 := getD_le (wordsFromR d L x 4) (i := 0) (by omega) 0
-  have g1 := getD_le (wordsFromR d L x 4) (i := 1) (by omega) 0
-  have g2 := getD_le (wordsFromR d L x 4) (i := 2) (by omega) 0
-  have g3 := getD_le (wordsFromR d L x 4) (i := 3) (by omega) 0
+    Auto.LeanVM.Guest.DecodeR.sphincsAtR.c0.price d L x ≤ 6 * cW + 46000 := by
+  have h1 := wordsFromR_le h 6 x (by omega)
+  have g0 := getD_le (wordsFromR d L x 6) (i := 0) (by omega) 0
+  have g1 := getD_le (wordsFromR d L x 6) (i := 1) (by omega) 0
+  have g2 := getD_le (wordsFromR d L x 6) (i := 2) (by omega) 0
+  have g3 := getD_le (wordsFromR d L x 6) (i := 3) (by omega) 0
+  have g4 := getD_le (wordsFromR d L x 6) (i := 4) (by omega) 0
+  have g5 := getD_le (wordsFromR d L x 6) (i := 5) (by omega) 0
   rw [Auto.LeanVM.Guest.DecodeR.sphincsAtR.c0.price_eq]
-  bound_by [cellPairBytes_le]
-  simp only [nth] at g0 g1 g2 g3
+  bound_by [cellPairBytes_le, keyBytes_le]
+  simp only [nth] at g0 g1 g2 g3 g4 g5
   link_norm
   link_omega
 
-/-- **`n` leanXMSS slots**: `4·cW + 37600` a slot. -/
+/-- **`n` leanXMSS slots**: `6·cW + 46600` a slot. -/
 theorem xmssRunR_le (step : K) :
     ∀ (n : ℕ) (a : K), n < 2 ^ 64 →
-      Auto.LeanVM.Guest.DecodeR.xmssRunR.c0.price d L step a n ≤ n * (4 * cW + 37600) + 100
+      Auto.LeanVM.Guest.DecodeR.xmssRunR.c0.price d L step a n ≤ n * (6 * cW + 46600) + 100
   | 0, a, _ => by
     rw [Auto.LeanVM.Guest.DecodeR.xmssRunR.c0.price_eq]
     bound_ops
@@ -89,10 +93,10 @@ theorem xmssRunR_le (step : K) :
     link_norm
     link_omega
 
-/-- **`n` leanSPHINCS slots**: `4·cW + 37600` a slot. -/
+/-- **`n` leanSPHINCS slots**: `6·cW + 46600` a slot. -/
 theorem sphincsRunR_le (step : K) :
     ∀ (n : ℕ) (a : K), n < 2 ^ 64 →
-      Auto.LeanVM.Guest.DecodeR.sphincsRunR.c0.price d L step a n ≤ n * (4 * cW + 37600) + 100
+      Auto.LeanVM.Guest.DecodeR.sphincsRunR.c0.price d L step a n ≤ n * (6 * cW + 46600) + 100
   | 0, a, _ => by
     rw [Auto.LeanVM.Guest.DecodeR.sphincsRunR.c0.price_eq]
     bound_ops
@@ -127,18 +131,18 @@ theorem daDigestR_le (p : E) {k : ℕ} (hk : k < 2 ^ 34) :
 `main`'s words `0` and `3`), the DA digest, the deferred claim. -/
 theorem decStmtR_le {T : CellTabs} (hT : Small T.main) :
     decStmtRC.price T d L dl₀ pdl₀ ≤ (gLogR d dl₀ (mw T d L 0) + gLogR d dl₀ (mw T d L 3)) *
-      (4 * cW + 37600) + 40 * cW + 3 * cL + 300000 := by
+      (6 * cW + 46600) + 40 * cW + 3 * cL + 300000 := by
   have n0 := gLogR_lt (d := d) (dl₀ := dl₀) (mw T d L 0)
   have n3 := gLogR_lt (d := d) (dl₀ := dl₀) (mw T d L 3)
   have n405 := gLogR_lt (d := d) (dl₀ := dl₀) (mw T d L (val% «main» "da_pick"))
-  have r1 := xmssRunR_le h (addressOfIndex 4) (gLogR d dl₀ (mw T d L 0))
-    ((mw T d L 47).limb 0) (by omega)
-  have r2 := sphincsRunR_le h (addressOfIndex 4) (gLogR d dl₀ (mw T d L 3))
-    ((mw T d L 48).limb 0) (by omega)
+  have r1 := xmssRunR_le h (addressOfIndex 6) (gLogR d dl₀ (mw T d L 0))
+    ((mw T d L (val% «main» "lx_table")).limb 0) (by omega)
+  have r2 := sphincsRunR_le h (addressOfIndex 6) (gLogR d dl₀ (mw T d L 3))
+    ((mw T d L (val% «main» "lean_sphincs_table")).limb 0) (by omega)
   have r3 := daDigestR_le h (mw T d L (val% «main» "da_digests")) n405
   have r4 := wordsFromR_le h 24 ((mw T d L (val% «main» "defer_stmt")).limb 0) (by omega)
   have r5 := deferOfCells_le (wordsFromR d L ((mw T d L (val% «main» "defer_stmt")).limb 0) 24)
-  have r6 := cellPow_le_small (c := 4) (by omega)
+  have r6 := cellPow_le_small (c := 6) (by omega)
   rw [decStmtRC.price_eq]
   bound_by [mw_le h hT, gLogR_le h]
   generalize gLogR d dl₀ (mw T d L 0) = nx at *
@@ -512,7 +516,7 @@ theorem readers_le (hv : ValidExecution guestProgram input t) (pdl₀ : K → �
   have p2 := Nat.mul_le_mul hs6 (show nx + ns ≤ M by omega)
   have p3 := Nat.mul_le_mul_right (903000 + 2 * Dl) hs6
   have p5 := Nat.mul_le_mul_right (kidOutM + Dl) hs6
-  have p4 := Nat.mul_le_mul_left (4 * 1074 + 37600) (show n03 ≤ M by omega)
+  have p4 := Nat.mul_le_mul_left (6 * 1074 + 46600) (show n03 ≤ M by omega)
   rw [Nat.mul_comm n03] at e2
   unfold readersConst readersWord kidOutM at *
   omega

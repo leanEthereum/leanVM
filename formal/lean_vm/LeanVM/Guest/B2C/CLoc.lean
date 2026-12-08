@@ -74,7 +74,7 @@ def cellsC : LAtom → List ℕ
   | .ne x i p => [x, i, p]
   | .range x y t1 t2 k => [x, y, t1, t2, k]
   | .inK a b => [a, b]
-  | .keccak ins outs _ _ => ins ++ outs
+  | .keccak ins outs _ _ | .keccakMode ins outs _ => ins ++ outs
   | .addr p run => p :: run.take 1
   | .none => []
 
@@ -107,6 +107,7 @@ def locC (L : CLoc) : Core.Atom → LAtom
   | .rangeCheck x y t1 t2 k => .range (L.cell x) (L.cell y) (L.cell t1) (L.cell t2) (L.cell k)
   | .assertInK a b => .inK (L.cell a) (L.cell b)
   | .keccak ins outs inOdd outOdd => .keccak (ins.map L.cell) (outs.map L.cell) inOdd outOdd
+  | .keccakMode ins outs mode => .keccakMode (ins.map L.cell) (outs.map L.cell) mode
   | .frameAddr p (r :: rs) => .addr (L.cell p) ((r :: rs).map L.cell)
   | .frameAddr _ [] => .none
   | .hint _ => .none

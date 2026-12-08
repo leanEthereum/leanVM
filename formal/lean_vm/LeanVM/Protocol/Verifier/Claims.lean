@@ -203,20 +203,20 @@ theorem allRet_liftOption {α : Type} (o : Option α) : AllRet (liftOption o) fu
 `KECCAK` output words. -/
 def LayoutOk (layout : Layout) : Prop :=
   layout.tableLogHeights.length = tables.length ∧
-    ∀ c < 176, (layout.placements.getD c none).isSome = decide (c ∉ keccakOutputColumns)
+    ∀ c < 222, (layout.placements.getD c none).isSome = decide (c ∉ keccakOutputColumns)
 
 theorem columnKappas_length (logMemory logBytecode : ℕ) (heights : List ℕ) :
-    (columnKappas logMemory logBytecode heights).length = 176 := by
+    (columnKappas logMemory logBytecode heights).length = 222 := by
   simp only [columnKappas, List.length_append, List.length_cons, List.length_nil,
     List.length_flatMap, List.length_replicate]
-  rfl
+  decide +kernel
 
 theorem slotted_not_lane_all :
-    (List.range 176).all (fun c ↦ !(keccakSlot c).isSome || decide (c ∉ keccakOutputColumns)) =
+    (List.range 222).all (fun c ↦ !(keccakSlot c).isSome || decide (c ∉ keccakOutputColumns)) =
       true := by
   decide +kernel
 
-theorem placementsOf_isSome {kappas : List ℕ} (hl : kappas.length = 176) {c : ℕ} (hc : c < 176) :
+theorem placementsOf_isSome {kappas : List ℕ} (hl : kappas.length = 222) {c : ℕ} (hc : c < 222) :
     ((placementsOf kappas).1.getD c none).isSome = decide (c ∉ keccakOutputColumns) := by
   have hs := List.all_eq_true.mp slotted_not_lane_all c (List.mem_range.mpr hc)
   unfold placementsOf
@@ -459,7 +459,7 @@ theorem lanes_filter : ∀ i < tables.length,
   decide +kernel
 
 theorem columns_lt : ∀ i < tables.length,
-    globalColumnBases.getD i 0 + (tables.getD i default).width ≤ 176 := by
+    globalColumnBases.getD i 0 + (tables.getD i default).width ≤ 222 := by
   decide +kernel
 
 theorem rowsOk_iff {rows : List (List E × List E)} (hr : RowsOk rows) :
@@ -495,9 +495,10 @@ theorem rowClaims_filter {i : ℕ} (hi : i < tables.length) {row : List E × Lis
   simp only [Function.comp_def] at hf ⊢
   rw [hf]
   split
-  · subst_vars
+  · next h =>
+    rw [h]
     simp only [List.map_map, laneClaims]
-    rfl
+    exact List.map_congr_left fun _ _ ↦ rfl
   · rfl
 
 theorem lanes_eq {busClaims publicClaims : List ColumnClaim} {rows : List (List E × List E)}
@@ -515,7 +516,7 @@ theorem lanes_eq {busClaims publicClaims : List ColumnClaim} {rows : List (List 
       have hm : c.column ∈ framework := by
         have := hp c hc
         simp only [framework, List.mem_cons, List.not_mem_nil, or_false] at this ⊢
-        tauto
+        rcases this with h | h <;> simp only [h, true_or, or_true]
       simpa using hfw _ hm
   rw [List.filter_append, List.filter_append, h1, h2, List.nil_append, List.append_nil,
     tableClaims_range hlen, List.filter_flatMap, show tables.length = 6 from rfl]
@@ -524,7 +525,26 @@ theorem lanes_eq {busClaims publicClaims : List ColumnClaim} {rows : List (List 
   rw [rowClaims_filter (by decide) (hrow 0 (by decide)), rowClaims_filter (by decide) (hrow 1 (by decide)),
     rowClaims_filter (by decide) (hrow 2 (by decide)), rowClaims_filter (by decide) (hrow 3 (by decide)),
     rowClaims_filter (by decide) (hrow 4 (by decide)), rowClaims_filter (by decide) (hrow 5 (by decide))]
-  rfl
+  have h5 : opKeccak = 5 := rfl
+  simp only [h5, Nat.reduceEqDiff, ↓reduceIte, List.nil_append, List.append_nil]
+
+/-- The output words' claims are at the `KECCAK` row's point. -/
+theorem laneClaims_headD_point (row : List E × List E) :
+    ((laneClaims row).headD default).point = row.1 := by
+  simp only [laneClaims, show keccakOutputWords = 78 + 1 from rfl, List.range_succ_eq_map,
+    List.map_cons, List.headD_cons]
+
+/-- The output words' claims' values are the `KECCAK` row's output words. -/
+theorem laneClaims_values (row : List E × List E) :
+    (laneClaims row).map (·.value) =
+      (List.range keccakOutputWords).map fun w ↦ row.2.getD (keccakOut + w) 0 := by
+  simp only [laneClaims, List.map_map]
+  exact List.map_congr_left fun _ _ ↦ rfl
+
+/-- The output words' claims are on the output columns. -/
+theorem laneClaims_columns (row : List E × List E) :
+    (laneClaims row).map (·.column) = keccakOutputColumns := by
+  simp only [laneClaims, List.map_map, Function.comp_def, keccakOutputColumns, Nat.add_assoc]
 
 theorem keccakPhaseClaims_eq {busClaims publicClaims : List ColumnClaim}
     {rows : List (List E × List E)} (hb : ∀ c ∈ busClaims, c.column ∈ framework)
@@ -539,18 +559,17 @@ theorem keccakPhaseClaims_eq {busClaims publicClaims : List ColumnClaim}
   have hok : ((laneClaims (rows.getD opKeccak ([], []))).map (·.column) = keccakOutputColumns ∧
       ∀ c ∈ laneClaims (rows.getD opKeccak ([], [])),
         c.point = ((laneClaims (rows.getD opKeccak ([], []))).headD default).point) := by
-    refine ⟨by simp only [laneClaims, List.map_map]; rfl, fun c hc ↦ ?_⟩
+    refine ⟨laneClaims_columns _, fun c hc ↦ ?_⟩
     obtain ⟨lane, -, rfl⟩ := List.mem_map.mp hc
-    rfl
+    rw [laneClaims_headD_point]
   unfold VerifierProgram.require
   split
-  · simp only [VerifierProgram.ret_bind, List.map_map]
-    rfl
-  · contradiction
+  · simp only [VerifierProgram.ret_bind, laneClaims_headD_point, laneClaims_values]
+  · next hn => exact absurd hok hn
 
 /-! ## The opening -/
 
-theorem onStack_eq {layout : Layout} (hl : LayoutOk layout) {c : ColumnClaim} (hc : c.column < 176) :
+theorem onStack_eq {layout : Layout} (hl : LayoutOk layout) {c : ColumnClaim} (hc : c.column < 222) :
     c.onStack layout =
       if c.column ∈ keccakOutputColumns then none else some (c.stackClaim layout) := by
   have h := hl.2 c.column hc
@@ -566,7 +585,7 @@ theorem onStack_eq {layout : Layout} (hl : LayoutOk layout) {c : ColumnClaim} (h
     simp [hn]
 
 theorem filterMap_onStack {layout : Layout} (hl : LayoutOk layout) :
-    ∀ claims : List ColumnClaim, (∀ c ∈ claims, c.column < 176) →
+    ∀ claims : List ColumnClaim, (∀ c ∈ claims, c.column < 222) →
       claims.filterMap (·.onStack layout) =
         (claims.filter fun c ↦ c.column ∉ keccakOutputColumns).map (·.stackClaim layout)
   | [], _ => rfl
@@ -576,7 +595,7 @@ theorem filterMap_onStack {layout : Layout} (hl : LayoutOk layout) :
     by_cases hm : c.column ∈ keccakOutputColumns <;> simp [hm]
 
 theorem tableClaims_lt {rows : List (List E × List E)} (hr : RowsOk rows) :
-    ∀ c ∈ tableColumnClaims rows, c.column < 176 := by
+    ∀ c ∈ tableColumnClaims rows, c.column < 222 := by
   obtain ⟨hlen, hrow⟩ := rowsOk_iff hr
   intro c hc
   rw [tableClaims_range hlen, List.mem_flatMap] at hc
@@ -597,10 +616,10 @@ theorem tables_constraints (t : Fin 6) :
       if t = 4 then jumpConstraints else if t = 5 then keccakConstraints else fun _ ↦ [] := by
   fin_cases t <;> rfl
 
-/-- The number of each table's constraints: two for `JUMP`, thirteen for `KECCAK`, none for the
+/-- The number of each table's constraints: two for `JUMP`, fourteen for `KECCAK`, none for the
 others. -/
 theorem tables_nConstraints (t : Fin 6) :
-    (tables.getD t default).nConstraints = if t = 4 then 2 else if t = 5 then 13 else 0 := by
+    (tables.getD t default).nConstraints = if t = 4 then 2 else if t = 5 then 14 else 0 := by
   fin_cases t <;> rfl
 
 open Claims in
@@ -622,7 +641,7 @@ theorem verifyExecution_claims (ev : List K → List E → E → VerifierProgram
   refine bind_congr (Q := fun _ ↦ True) (fun r _ ↦ ?_) _ (allRet_true _)
   rw [VerifierProgram.ret_bind]
   refine bind_congr (Q := fun _ ↦ True) (fun rs _ ↦ ?_) _ (allRet_true _)
-  have hlt : ∀ c ∈ bus.claims ++ tableColumnClaims rows ++ pc, c.column < 176 := by
+  have hlt : ∀ c ∈ bus.claims ++ tableColumnClaims rows ++ pc, c.column < 222 := by
     intro c hc
     simp only [List.mem_append] at hc
     rcases hc with (hc | hc) | hc

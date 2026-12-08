@@ -545,7 +545,7 @@ theorem hash_spec {κ : ℕ} {L : MemoryImage κ} (hκ : κ ≤ 32) :
           (input c)) ∧
       (∀ c : Fin 13, c.val < KeccakOutputCells.two.cellCount →
         L.read (fp * addressOfIndex (6 + c.val)) = some (output c)) ∧
-      KeccakCellsRelation input false output false .two) := by
+      KeccakCellsRelation input output (.cells false false .two)) := by
   intro fp k _ h
   obtain ⟨s, hs, he⟩ := List.mem_map.mp (hash_shape ▸ List.mem_singleton_self _)
   simp only [Prod.mk.injEq] at he
@@ -1691,7 +1691,7 @@ def pending : List (E × ℕ) :=
 example (a0 a1 b0 b1 : E) (I O : Fin 13 → E)
     (hI : I = LeanVM.Guest.Core.cells13 [a0, a1, b0, b1, LeanVM.Guest.word 1 0, 0, 0, 0,
       LeanVM.Guest.word 9223372036854775808 0, 0, 0, 0, 0])
-    (hK : KeccakCellsRelation I false O false .all) :
+    (hK : KeccakCellsRelation I O (.cells false false .all)) :
     (O 0, O 1) = digestHalves (keccak256 (cellsBytes [a0, a1, b0, b1])) := by
   have := (keccak_one (cells := [a0, a1, b0, b1]) (len := 64) (by simp) (by decide)
     (getD_cellsBytes_of_le (by simp))
@@ -1707,7 +1707,7 @@ example (S : KeccakState) (x : E) (I O : Fin 13 → E)
     (hI : I = LeanVM.Guest.Core.cells13 [x, E.ofLimbs 0 (K.ofBits 1), 0, 0, 0, 0,
       0, 0, cellsOfState S false 8, cellsOfState S false 9, cellsOfState S false 10,
       cellsOfState S false 11, cellsOfState S false 12])
-    (hK : KeccakCellsRelation I false O false .all) :
+    (hK : KeccakCellsRelation I O (.cells false false .all)) :
     O = cellsOfState (keccakF1600 (Compile.duplexInput ⟨S, [(x, 1)], none⟩)) false := by
   have h01 := rateCell_scalar [(x, 1)] 0 (by simp)
   simp only [Nat.mul_zero, Nat.zero_add, List.getElem_cons_zero, scalarCells, Prod.mk.injEq] at h01
@@ -1835,8 +1835,8 @@ example : (functions.map (·.instructionCount)).sum = codeLen := by decide +kern
 #guard guest.constArrays.length = Manifest.constArrayCount
 #guard guest.funcs.any (·.name == "main")
 
-/- The compiler's eighteen test programs. -/
-#guard Programs.all.length = 18
+/- The compiler's twenty test programs. -/
+#guard Programs.all.length = 20
 
 end LeanVMTests.Guest.Data
 
@@ -1880,11 +1880,12 @@ def isOk {α : Type} : Except String α → Bool
 
 Every `crates/zkdsl_compiler/tests/programs/*.py`, which the Rust prover proves and verifies on its
 annotated public input, expands and runs on it; changing the first public word makes every
-program that publishes one fail. -/
+program that reads one fail (all but `identities`, `keccak_wide` and `keccak_window_pad`). -/
 
 #guard LeanVMTests.Guest.Programs.all.all fun t => isOk (runTest t (t.publicInput.map wordOf))
 
-#guard (LeanVMTests.Guest.Programs.all.filter (·.name != "identities")).all fun t =>
+#guard (LeanVMTests.Guest.Programs.all.filter
+    (·.name ∉ ["identities", "keccak_wide", "keccak_window_pad"])).all fun t =>
   let pi := t.publicInput.map wordOf
   !isOk (runTest t [pi[0]! + 1, pi[1]!])
 

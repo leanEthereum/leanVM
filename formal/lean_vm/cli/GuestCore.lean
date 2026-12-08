@@ -99,6 +99,20 @@ def pHint : Hint → String
   | .alloc d n => s!"(.alloc {pV d} {n})"
   | .allocDyn d s => s!"(.allocDyn {pV d} {pV s})"
 
+def pOutCells : LeanVM.Semantics.KeccakOutputCells → String
+  | .one => ".one"
+  | .two => ".two"
+  | .all => ".all"
+
+def pWindow : LeanVM.Semantics.KeccakWindow → String
+  | .plain k => s!"(.plain {k.val})"
+  | .padded k => s!"(.padded {k.val})"
+
+def pMode : LeanVM.Semantics.KeccakMode → String
+  | .cells i o n => s!"(.cells {i} {o} {pOutCells n})"
+  | .window i d w => s!"(.window {i} {d} {pWindow w})"
+  | .place d w => s!"(.place {d} {pWindow w})"
+
 def pAtom : Atom → String
   | .const d k => s!".const {pV d} {pE k}"
   | .add d a b => s!".add {pV d} {pV a} {pV b}"
@@ -110,6 +124,7 @@ def pAtom : Atom → String
   | .rangeCheck x y t1 t2 k => s!".rangeCheck {pV x} {pV y} {pV t1} {pV t2} {pV k}"
   | .assertInK a b => s!".assertInK {pV a} {pV b}"
   | .keccak ins outs inOdd outOdd => s!".keccak {pVs ins} {pVs outs} {inOdd} {outOdd}"
+  | .keccakMode ins outs mode => s!".keccakMode {pVs ins} {pVs outs} {pMode mode}"
   | .frameAddr p run => s!".frameAddr {pV p} {pVs run}"
   | .hint h => s!".hint {pHint h}"
   | .touch t p => s!".touch {pV t} {pV p}"

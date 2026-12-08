@@ -19,7 +19,8 @@ A toy `q_keccak` of `2^4` steps (`P = 0`, one pack): pseudo-random inputs (slots
 above; the output words' claims at a point (the lanes, then the pieces) are the true ones. The
 verifier's own program `verifyKeccak` is run against the prover's script with fixed challenges
 (`drive`): every read meets a scalar sent, every challenge is given to both, and every check
-passes. Then the same with a wrong lane claim and with a wrong piece claim: the verifier rejects.
+passes. Then the same with a wrong lane claim and with wrong piece claims, of the first value and
+of the last: the verifier rejects.
 All are runs, compiled (`lake exe test-runs`).
 -/
 
@@ -69,6 +70,9 @@ test_runs runs := [
       0).isNone),
   ("the verifier rejects a wrong piece claim", fun _ ↦
     (drive chal (verifyKeccak inst (output.set 30 0)) (keccakProve col 0 inst (output.set 30 0))
+      0).isNone),
+  ("the verifier rejects a wrong claim on the last value's piece", fun _ ↦
+    (drive chal (verifyKeccak inst (output.set 75 0)) (keccakProve col 0 inst (output.set 75 0))
       0).isNone)]
 
 end LeanVMTests.Prover.Keccak

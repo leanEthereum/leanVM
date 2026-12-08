@@ -39,8 +39,8 @@ On the own buffers' first words `bs` (allocation order, `vb bs i`: `claim_pool`,
 8. `verify_bus_gkr` on the stream past the out-of-domain and bus words, `zeta`;
 9. `verify_tables` (`VtHonest.args`, `linL`), its GKR leaves where `verify_bus_gkr` returned them
     (`leavesB`);
-10. `verify_keccak` on the stream past the tables, `chi`, the output lanes (in the stream, at the
-    tables' evaluations), `z_vals`, `slices`;
+10. `verify_keccak` on the stream past the tables, `chi`, the output words (in the stream, at the
+    tables' evaluations), `z_vals` (the reduction's point), `slices`;
 11. `ring_switch_target` on `slices` and the ring map's challenges;
 12. `open_stacked`'s arm of the stack log, on the rate's selector and the stream past the ring
     switch's nonce;
@@ -120,14 +120,12 @@ def nT : ℕ := S.hs.foldl max 0
 noncomputable def H : Tables.VtHonest :=
   ⟨bytecode, S.logMem, Node.statementDigest iv c.statement, S.wb.1, S.rG.2.1, S.rG.2.2, S.wb.2,
     S.rowsN, S.s4.cap, claimedBytecodeValue c.freshClaim, S.xsT.take 4, (S.xsT.drop 4).take 10,
-    (S.xsT.drop 14).take (3 * S.nT), vsChunks (tables.map (·.width)) (S.xsT.drop (14 + 3 * S.nT)),
+    S.xsT.getD 14 0, (S.xsT.drop 15).take (3 * S.nT),
+    vsChunks (tables.map (·.width)) (S.xsT.drop (15 + 3 * S.nT)),
     S.bus, S.claims, S.s5.cap⟩
 
 /-- The Keccak table's height. -/
 def τ : ℕ := S.layout.tableLogHeights.getD opKeccak 0
-
-/-- The Keccak reduction's claim on its committed outputs. -/
-def kOut : ColumnClaim := S.kc.1.getLastD default
 
 /-- The output lanes' values. -/
 def outs : List E := (lanesOf S.claims).map (·.value)
@@ -165,11 +163,12 @@ def cK : ℕ := S.cT bs + S.xsT.length
 def cR : ℕ := S.cK bs + S.xsK.length
 def cW : ℕ := S.cR bs + S.xsR.length
 
-/-- The tables' evaluations' cursor (`col_eval_words`). -/
-def cE : ℕ := S.cT bs + 13 + 1 + 3 * S.nT
+/-- The tables' evaluations' cursor (`col_eval_words`): past the four framework words, the
+bytecode share's ten, the grind's nonce and the sumcheck's `3 nT`. -/
+def cE : ℕ := S.cT bs + 13 + 2 + 3 * S.nT
 
-/-- The output lanes' cursor: `col_eval_words·g^101` (`KECCAK_OUT_POOL - N_BUS_CLAIMS`). -/
-def cL : ℕ := S.cE bs + 101
+/-- The output words' cursor: `col_eval_words·g^110` (`KECCAK_OUT_POOL - N_BUS_CLAIMS`). -/
+def cL : ℕ := S.cE bs + 110
 
 /-- `verify_tables`' buffers, its GKR leaves at `leaves`. -/
 def vtB (sqE leaves : ℕ) : Tables.VtBases :=
@@ -210,8 +209,7 @@ def termB (sqE : ℕ) (pv : List (List E × Main.Layout)) : TermBases :=
 `ood_z`. -/
 noncomputable def termLin (sqE : ℕ) : Main.Layout :=
   [(vb bs 5, S.rG.2.1), (vb bs 9, S.H.chiW), (vb bs 4, 1 :: gen ^ S.logMem :: S.hs.map (gen ^ ·)),
-    (sqE, expTabAllWords), (vb bs 11, S.kOut.point ++ List.replicate (qkeccakVarsCap -
-      S.kOut.point.length) 0 ++ S.kc.2.1), (vb bs 14, ringCoefficients (S.rchs.take ringMapWidth)
+    (sqE, expTabAllWords), (vb bs 11, S.kc.2.1), (vb bs 14, ringCoefficients (S.rchs.take ringMapWidth)
         (S.rchs.drop ringMapWidth)), (vb bs 6, S.oodZ)]
 
 /-- **`verify_sub`'s callees on an honest child.** -/
@@ -243,10 +241,9 @@ noncomputable def kids (sqE : ℕ) : List KidD :=
     fun _ ↦ ⟨fn_idx% «verify_keccak», true,
       S.H.s3.squeeze.2.cap ++ [ptr (S.cK bs), gen ^ S.τ, ptr (vb bs 9), ptr (S.cL bs),
         ptr (vb bs 11), ptr (vb bs 12), ptr (sqE + winTabAt), ptr (vb bs 1)],
-      [(S.cK bs, S.xsK), (vb bs 9, S.H.chiW), (S.cL bs, S.outs), (vb bs 11, S.kOut.point),
-        (vb bs 11 + qkeccakVarsCap, S.kc.2.1), (vb bs 12, S.kc.2.2),
-        (sqE + winTabAt, winTabWords)],
-      Returns (capOf S.s6.perm ++ [ptr (S.cK bs) * gen ^ S.xsK.length, S.kOut.value])⟩,
+      [(S.cK bs, S.xsK), (vb bs 9, S.H.chiW), (S.cL bs, S.outs), (vb bs 11, S.kc.2.1),
+        (vb bs 12, S.kc.2.2), (sqE + winTabAt, winTabWords)],
+      Returns (capOf S.s6.perm ++ [ptr (S.cK bs) * gen ^ S.xsK.length])⟩,
     fun _ ↦ ⟨fn_idx% «ring_switch_target», true, [ptr (vb bs 12), ptr (vb bs 13)],
       [(vb bs 12, S.kc.2.2), (vb bs 13, S.rchs)],
       Returns [ringTarget S.kc.2.2 (S.rchs.take ringMapWidth) (S.rchs.drop ringMapWidth)]⟩,

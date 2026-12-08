@@ -18,24 +18,29 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core
 
 @[expose] public section
 
-/-- `verify_keccak`'s layers' returned cursors, step `s`'s at index `s` (`EndExec.vk_rets`). -/
+/-- `verify_keccak`'s layers' returned cursors, step `s`'s at index `s` (`EndExec.vk_curs`, `EndExec.vkCurs_eq`). -/
 def vkCurs : List ℕ :=
-  [val% «verify_keccak» "cursor@2", val% «verify_keccak» "cursor@3", val% «verify_keccak» "cursor@4",
-    val% «verify_keccak» "cursor@5", val% «verify_keccak» "cursor@6", val% «verify_keccak» "cursor@7",
-    val% «verify_keccak» "cursor@8", val% «verify_keccak» "cursor@9", val% «verify_keccak» "cursor@10",
-    val% «verify_keccak» "cursor@11", val% «verify_keccak» "cursor@12", val% «verify_keccak» "cursor@13"]
+  [val% «verify_keccak» "cursor@2", val% «verify_keccak» "cursor@3", val% «verify_keccak»
+    "cursor@4", val% «verify_keccak» "cursor@5", val% «verify_keccak» "cursor@6", val%
+    «verify_keccak» "cursor@7", val% «verify_keccak» "cursor@8", val% «verify_keccak» "cursor@9",
+    val% «verify_keccak» "cursor@10", val% «verify_keccak» "cursor@11", val% «verify_keccak»
+    "cursor@12", val% «verify_keccak» "cursor@13", val% «verify_keccak» "cursor@14", val%
+    «verify_keccak» "cursor@15", val% «verify_keccak» "cursor@16", val% «verify_keccak» "cursor@17",
+    val% «verify_keccak» "cursor@18", val% «verify_keccak» "cursor@19", val% «verify_keccak»
+    "cursor@20", val% «verify_keccak» "cursor@21", val% «verify_keccak» "cursor@22", val%
+    «verify_keccak» "cursor@23", val% «verify_keccak» "cursor@24", val% «verify_keccak» "cursor@25"]
 
 /-- The order of `g`: exponents are taken modulo it. -/
 def gOrd : ℕ := 2 ^ 64 - 1
 
-/-- **`verify_keccak`'s values' exponents at `τ`**, `y = τ - 3`: `tau_g`, `g^-4` (modulo the
-order), `pack_g`, `y_g`, the pack rounds' step `g^(y / 8)` and remainder `g^(y % 8)`, and their bits' factors. -/
+/-- **`verify_keccak`'s values' exponents at `τ`**, `y = τ - 4`: `tau_g`, `g^-4` (modulo the
+order), `pack_g = y_g`, the pack rounds' step `g^(y / 8)` and remainder `g^(y % 8)`, and their bits' factors. -/
 def vkTab (τ : ℕ) : List (ℕ × ℕ) :=
   [(val% «verify_keccak» "tau_g", τ), (val% «verify_keccak» "pack_g~0", gOrd - 4), (val% «verify_keccak» "pack_g", τ - 4),
-    (val% «verify_keccak» "s5#1", τ - 3), (val% «verify_keccak» "step_g@2", (τ - 3) / 8), (val% «verify_keccak» "rem_g@3", (τ - 3) % 8),
-    (val% «verify_keccak» "step_g@1", (τ - 3) / 8 % 2), (val% «verify_keccak» "step_g@2~3", 2 * ((τ - 3) / 16 % 2)),
-    (val% «verify_keccak» "rem_g@1", (τ - 3) % 2), (val% «verify_keccak» "rem_g@2~3", 2 * ((τ - 3) / 2 % 2)),
-    (val% «verify_keccak» "rem_g@3~3", 4 * ((τ - 3) / 4 % 2))]
+    (val% «verify_keccak» "step_g@2", (τ - 4) / 8), (val% «verify_keccak» "rem_g@3", (τ - 4) % 8),
+    (val% «verify_keccak» "step_g@1", (τ - 4) / 8 % 2), (val% «verify_keccak» "step_g@2~3", 2 * ((τ - 4) / 16 % 2)),
+    (val% «verify_keccak» "rem_g@1", (τ - 4) % 2), (val% «verify_keccak» "rem_g@2", (τ - 4) % 4),
+    (val% «verify_keccak» "rem_g@2~3", 2 * ((τ - 4) / 2 % 2)), (val% «verify_keccak» "rem_g@3~3", 4 * ((τ - 4) / 4 % 2))]
 
 /-- A value's exponent at `τ` (`vkTab`). -/
 def vkE (τ v : ℕ) : Option ℕ := (vkTab τ).lookup v
@@ -71,13 +76,13 @@ def vkAt (τ : ℕ) : CRes → Bool
   | .under _ r => vkAt τ r
   | _ => false
 
-/-- **`verify_keccak`'s family** (`EndExec.vkQC_inst`): a read `c < (11 - s)·96 + 97` words past step `s`'s returned
+/-- **`verify_keccak`'s family** (`EndExec.vkQC_inst`): a read `c < (23 - s)·96 + 97` words past step `s`'s returned
 cursor (`vkCurs`), one of its stream's, parameter `stream`'s `[0, 8192)`; else a residual that holds at every `τ` of
 `[9, 28]` (`vkAt`); either under branch conditions. -/
 def vkQC (fn : Fn) : CRes → Bool
   | .sub c q => fn.id == fn_idx% «verify_keccak» && decide (q = ⟨⟨[(val% «verify_keccak» "stream", 1)], 0⟩, 1, .num 0, .num 8192⟩) &&
       match c.bases with
-      | [(x, 1)] => (List.range 12).any fun s ↦ Nat.beq (vkCurs.getD s 0) x && decide (c.off < (11 - s) * 96 + 97)
+      | [(x, 1)] => (List.range 24).any fun s ↦ Nat.beq (vkCurs.getD s 0) x && decide (c.off < (23 - s) * 96 + 97)
       | _ => false
   | .under _ r => vkQC fn r
   | r => fn.id == fn_idx% «verify_keccak» && (List.range 20).all fun i ↦ vkAt (9 + i) r

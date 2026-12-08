@@ -38,12 +38,12 @@ theorem mBlocks_straight : mPre.all Main.Stmt.straight = true ∧ mDa.all Main.S
     mLeaf.all Main.Stmt.straight = true ∧ mAgg.all Main.Stmt.straight = true ∧
     mPost.all Main.Stmt.straight = true := by decide +kernel
 
-theorem mBlocks_kind : mPre.all (mKind [54, 57, (val% «main» "s44#1"), (val% «main» "s45#1")]) = true ∧ mDa.all (mKind []) = true ∧
+theorem mBlocks_kind : mPre.all (mKind [(val% «main» "s40#1"), (val% «main» "s41#1"), (val% «main» "s44#1"), (val% «main» "s45#1")]) = true ∧ mDa.all (mKind []) = true ∧
     mDaZ.all (mKind []) = true ∧ mMid.all (mKind [(val% «main» "s54#1")]) = true ∧ mLeaf.all (mKind []) = true ∧
     mAgg.all (mKind []) = true ∧ mPost.all (mKind []) = true := by decide +kernel
 
 theorem mBlocks_allocs : mPre.filterMap Main.Stmt.allocSz = [(.n (val% «main» "lx_table"), .inr (.n (val% «main» "lx_table_size"))),
-      (.n (val% «main» "lean_sphincs_table"), .inr (.n (val% «main» "lean_sphincs_table_size"))), (.n (val% «main» "cover"), .inr (.n (val% «main» "n_total_g"))), (.n (val% «main» "byte_bits"), .inl 256),
+      (.n (val% «main» "lean_sphincs_table"), .inr (.n (val% «main» "lean_sphincs_table_size"))), (.n (val% «main» "byte_bits"), .inl 256), (.n (val% «main» "cover"), .inr (.n (val% «main» "n_total_g"))),
       (.n (val% «main» "da_digests"), .inr (.n (val% «main» "da_digests_size")))] ∧ mDa.filterMap Main.Stmt.allocSz = [] ∧
     mDaZ.filterMap Main.Stmt.allocSz = [] ∧
     mMid.filterMap Main.Stmt.allocSz = [(.n (val% «main» "child_pi"), .inr (.n (val% «main» "child_pi_size"))), (.n (val% «main» "child_fresh"), .inr (.n (val% «main» "child_fresh_size"))),
@@ -58,10 +58,10 @@ theorem mBlocks_addrs : mPre.filterMap Main.Stmt.addrS = [] ∧ mDa.filterMap Ma
 
 theorem mPre_calls : mPre.filterMap Main.Stmt.callS =
     [(none, fn_idx% «exponent_tables», [], [.n (val% «main» "g_squares")]),
-      (none, fn_idx% «claim_list_digest», [.n (val% «main» "lx_table"), .n (val% «main» "meta[0]")], [.n (val% «main» "xd_0"), .n (val% «main» "xd_1")]),
-      (none, fn_idx% «claim_list_digest», [.n (val% «main» "lean_sphincs_table"), .n (val% «main» "meta[3]")], [.n (val% «main» "sd_0"), .n (val% «main» "sd_1")]),
-      (some (.n (val% «main» "s38#1")), fn_idx% «main_loop0», [.n (val% «main» "s38#2"), .n (val% «main» "meta[1]"), .n (val% «main» "lx_table"), .n (val% «main» "meta[0]")], []),
-      (some (.n (val% «main» "s39#1")), fn_idx% «main_loop1», [.n (val% «main» "s39#2"), .n (val% «main» "meta[4]"), .n (val% «main» "lean_sphincs_table"), .n (val% «main» "meta[3]")], []),
+      (none, fn_idx% «claim_list_digest», [.n (val% «main» "lx_table"), .n (val% «main» "meta[0]"), .n (val% «main» "byte_bits")], [.n (val% «main» "xd_0"), .n (val% «main» "xd_1")]),
+      (none, fn_idx% «claim_list_digest», [.n (val% «main» "lean_sphincs_table"), .n (val% «main» "meta[3]"), .n (val% «main» "byte_bits")], [.n (val% «main» "sd_0"), .n (val% «main» "sd_1")]),
+      (some (.n (val% «main» "s40#1")), fn_idx% «main_loop0», [.n (val% «main» "s40#2"), .n (val% «main» "meta[1]"), .n (val% «main» "lx_table"), .n (val% «main» "meta[0]"), .n (val% «main» "byte_bits")], []),
+      (some (.n (val% «main» "s41#1")), fn_idx% «main_loop1», [.n (val% «main» "s41#2"), .n (val% «main» "meta[4]"), .n (val% «main» "lean_sphincs_table"), .n (val% «main» "meta[3]"), .n (val% «main» "byte_bits")], []),
       (some (.n (val% «main» "s44#1")), fn_idx% «main_loop2», [.n (val% «main» "s44#2"), .n (val% «main» "meta[2]"), .n (val% «main» "lx_slots_g"), .n (val% «main» "cover"), .n (val% «main» "lx_table")], []),
       (some (.n (val% «main» "s45#1")), fn_idx% «main_loop3», [.n (val% «main» "s45#2"), .n (val% «main» "meta[5]"), .n (val% «main» "lean_sphincs_slots_g"), .n (val% «main» "sp_cover"), .n (val% «main» "meta[2]"), .n (val% «main» "lean_sphincs_table"), .n (val% «main» "byte_bits")],
           [])] := by

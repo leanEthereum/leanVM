@@ -42,8 +42,8 @@ theorem heights_length6 (rowsN : List ℕ) (h : rowsN.length = 6) :
 /-- **The stack's total**, column by column. -/
 theorem stackTotal_eq (lm h0 h1 h2 h3 h4 h5 : ℕ) :
     Tables.stackTotal (columnKappas lm 19 [h0, h1, h2, h3, h4, h5]) =
-      3 * 2 ^ lm + 2 ^ 19 + 64 * 2 ^ h5 + 13 * 2 ^ h0 + 13 * 2 ^ h1 + 7 * 2 ^ h2 +
-        14 * 2 ^ h3 + 14 * 2 ^ h4 + 28 * 2 ^ h5 := by
+      3 * 2 ^ lm + 2 ^ 19 + 32 * 2 ^ h5 + 13 * 2 ^ h0 + 13 * 2 ^ h1 + 7 * 2 ^ h2 +
+        14 * 2 ^ h3 + 14 * 2 ^ h4 + 44 * 2 ^ h5 := by
   unfold Tables.stackTotal Tables.committedKappas
   rw [Tables.columnKappas_length]
   unfold Tables.committedCols

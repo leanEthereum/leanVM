@@ -2,7 +2,9 @@
 shape (`claim_list_digest`'s)."""
 from sigseed import cell, num, ex, run, sig
 
-CONTRACTS = {'claim_list_chain': sig(range(7), None, [7, 8], postR=[run(cell(0, [(2, 1)]), num(0), ex(3), 4, d) for d in range(4)])}
+# its byte table `byte_bits` (cell 7) read at a hinted byte's exponent below 256 (`claim_tails`)
+CONTRACTS = {'claim_list_chain': sig(range(8), None, [8, 9], preR=[run(cell(0, [(7, 1)]), num(0), num(256), 1, 0)],
+                                     postR=[run(cell(0, [(2, 1)]), num(0), ex(3), 6, d) for d in range(6)])}
 
 # ---- its counts (`scripts/count`)
 

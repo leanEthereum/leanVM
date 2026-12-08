@@ -21,13 +21,13 @@ A candidate's `q_keccak` column is read as `col : ℕ → K` (word `n`, `0` past
 * `inState col x`: the committed input at step `x`; `statesAt col d`: the states `24 - d` rounds
   into the permutation, as bits (depth `d`); `statesAt_round`: depth `d` is round `24 - d - 1` of
   depth `d + 1` (`afterRound`), so a layer's specification applies (`claimTrue_round`).
-* The statements: `outClaimsTrue` (the table's `34` output-word claims at `inst`, against the
+* The statements: `outClaimsTrue` (the table's `79` output-word claims at `inst`, against the
   output words of `keccakF1600` of the inputs); `slicesTrue`: the claims the reduction leaves on
   `q_keccak`.
 * `ZeroOn δ acc n`: the multilinear extension of the table `δ` on `n` bits, with its first
   `|acc|` coordinates bound to `acc`, is identically zero; `zeroOn_escape`: a coordinate drawn
   uniformly makes a nonzero partial extension zero with probability at most `1/|E|`. This is the
-  escape of the output-word challenges, which combine the `34` word claims.
+  escape of the output-word challenges, which combine the `79` word claims.
 -/
 
 namespace LeanVM.Protocol.KeccakGkr

@@ -1293,12 +1293,12 @@ theorem evaluate_jumpTerms (cp : List E) (hcp : 2 ≤ cp.length) (ev : List E) :
   ring
 
 /-- `KECCAK`'s batched constraints. -/
-theorem evaluate_keccakTerms (cp : List E) (hcp : 15 ≤ cp.length) (ev : List E) :
+theorem evaluate_keccakTerms (cp : List E) (hcp : 16 ≤ cp.length) (ev : List E) :
     (Form.mk (keccakTerms cp)).evaluate (ev.getD · 0) =
-      dot ((cp.drop 2).take 13) (keccakConstraints ev) := by
+      dot ((cp.drop 2).take 14) (keccakConstraints ev) := by
   rw [dot_eq_sum _ _ (by simp [keccakConstraints]; omega),
-    show ((cp.drop 2).take 13).length = 13 by simp; omega]
-  have hg : ∀ k ∈ Finset.range 13, ((cp.drop 2).take 13).getD k 0 = cp.getD (2 + k) 0 := by
+    show ((cp.drop 2).take 14).length = 14 by simp; omega]
+  have hg : ∀ k ∈ Finset.range 14, ((cp.drop 2).take 14).getD k 0 = cp.getD (2 + k) 0 := by
     intro k hk
     have := Finset.mem_range.mp hk
     simp [List.getD_eq_getElem?_getD, this]
@@ -1308,7 +1308,7 @@ theorem evaluate_keccakTerms (cp : List E) (hcp : 15 ≤ cp.length) (ev : List E
   ring
 
 /-- **A table's polynomial** is the verifier's constraints and forms. -/
-theorem evaluate_rowTerms (cp fp : List E) (hcp : 15 ≤ cp.length) (bus : BusResult) (t : Fin 6)
+theorem evaluate_rowTerms (cp fp : List E) (hcp : 16 ≤ cp.length) (bus : BusResult) (t : Fin 6)
     (ev : List E) :
     (Form.mk (rowTerms cp fp bus.forms t)).evaluate (ev.getD · 0) =
       consPart cp t ev + formPart fp bus t ev := by
@@ -1594,7 +1594,7 @@ variable {prog s q}
 
 /-- **The round's message** evaluates as the specification's running claim. -/
 theorem tableRound_eq {bus : BusResult} (hb : BusGood prog s q bus) (cp fp : List E)
-    (hcp : 15 ≤ cp.length) (logs : List ℕ) (hlogs : logs = tableLogs s)
+    (hcp : 16 ≤ cp.length) (logs : List ℕ) (hlogs : logs = tableLogs s)
     (terms : Array (List (List ℕ × E)))
     (hterms : ∀ t : Fin 6, terms.getD t [] = rowTerms cp fp bus.forms t) (sigma : Array E)
     (hsigma : ∀ t : Fin 6, s.τ t < nRounds s → sigma.getD t 0 = waitSum prog s q cp fp bus t)
@@ -1772,10 +1772,10 @@ theorem finalEvals_eq (bus : BusResult) (pre : List E) (st : TableState)
 
 /-! ### The phase -/
 
-/-- The constraint powers have the fifteen `JUMP` and `KECCAK` need. -/
-theorem fifteen_le_cpOf (xi : E) : 15 ≤ (cpOf xi).length := by
+/-- The constraint powers have the sixteen `JUMP` and `KECCAK` need. -/
+theorem sixteen_le_cpOf (xi : E) : 16 ≤ (cpOf xi).length := by
   simp only [cpOf, List.length_take, powers, length_powersFrom]
-  have : (tables.map Table.nConstraints).sum = 15 := rfl
+  have : (tables.map Table.nConstraints).sum = 16 := rfl
   omega
 
 /-- The tables' batched polynomials. -/
@@ -1801,7 +1801,7 @@ theorem tableSigmas_getD (cols : Array (Array K))
     omega
   refine sum_congr rfl fun y _ ↦ ?_
   rw [eqTable_getD (bus.point.take (s.τ t)) y (by rw [hlen]; exact y.isLt), hlen, eqEval_comm,
-    rowPart, ← evaluate_rowTerms (cpOf xi) (fpOf xi) (fifteen_le_cpOf xi) bus t]
+    rowPart, ← evaluate_rowTerms (cpOf xi) (fpOf xi) (sixteen_le_cpOf xi) bus t]
   refine congrArg (_ * ·) (congrArg (Form.evaluate _) (funext fun i ↦ ?_))
   by_cases hi : i < width (opIdx t)
   · have hrow : (rowEvals prog s q t y).getD i 0 = ofK (rowCell prog s q t y ⟨i, hi⟩) := by
@@ -1877,7 +1877,7 @@ theorem corr_tableFast (cols : Array (Array K))
       fun pre st hI hk ↦ ⟨length_tableRound _ _ _ _ _ (fun t ht term hterm ↦
         rowTerms_deg (cpOf xi) (fpOf xi) bus.forms t hb.forms_deg term
           (by rwa [tableTermsOf_getD xi bus ⟨t, ht⟩] at hterm)), fun x ↦ tableRound_eq hb (cpOf xi)
-        (fpOf xi) (fifteen_le_cpOf xi) (tableLogs s) rfl _ (tableTermsOf_getD xi bus) _
+        (fpOf xi) (sixteen_le_cpOf xi) (tableLogs s) rfl _ (tableTermsOf_getD xi bus) _
         (tableSigmas_getD cols hcols hb xi) pre st hI hk x⟩
     have hfold : ∀ pre st c, TInv prog s q bus pre st → pre.length < nRounds s →
         TInv prog s q bus (pre ++ [c]) (tableFold bus.point (tableLogs s) st c) :=

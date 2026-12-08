@@ -671,7 +671,7 @@ def cfun_c(k, j, frame):
     kernel's checks."""
     return (cfun_def(k, j, f'[], csigs, {dsp_arg(k)}, hcFlag, hcCallees, {callc.gl_lean(k)}'),
             thm(k, 'heap_okC', HSPEC, heap_spec(k, heap_proof(k))) +
-            checks(k, j, frame, '.c heap_okC rfl core_callsB rfl rfl', True,
+            checks(k, j, frame, '.c heap_okC rfl core_callsB rfl', True,
                    [('core_callsB', 'CoreMode.callsB cfun', 'CoreMode.callsBK cfun', 'CoreMode.callsB_of_K %s')]))
 
 
@@ -1395,4 +1395,6 @@ def main(check=False):
 
 
 if __name__ == '__main__':
+    # `constTS`'s bitset has a bit at each range check's bound, up to 2^16.
+    sys.set_int_max_str_digits(0)
     main('--check' in sys.argv)

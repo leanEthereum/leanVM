@@ -14,7 +14,9 @@ import LeanVM.Guest.Data.ValNames.main_loop2
 import LeanVM.Guest.Data.ValNames.main_loop3
 import LeanVM.Guest.Data.ValNames.main_loop4
 import LeanVM.Guest.B1.Digest.Lists
-public import LeanVM.Guest.B1.Sig.XmssSegT
+public import LeanVM.Guest.B1.Sig.XmssLinks
+public import LeanVM.Guest.B1.Main.Interface
+import LeanVM.Guest.CoreRef
 
 /-!
 # `main`'s loops
@@ -24,11 +26,11 @@ Each helper's body (`loopPre`) is checked by evaluation (`l3Ok`, `l4Ok`, `l5Ok`)
 `x·g` (`loop_stepF`).
 
 * `main_loop2`: a raw leanXMSS signature `i`: a slot `s` below the leanXMSS region,
-  `cover[g^s] = g^i`, the leanXMSS segment (`verify_lean_xmss(lx_table · g^(4s))`, inline) on the
-  signer `lx_table · g^(4s)`;
+  `cover[g^s] = g^i`, the leanXMSS check (`verify_lean_xmss(lx_table · g^(6s))`, inline, `Sig.xSeg`)
+  on the signer `lx_table · g^(6s)`;
 * `main_loop3`: a raw leanSPHINCS signature `j`: a slot `s` below the leanSPHINCS
   region, `sp_cover[g^s] = n_raw_x · g^j` (`sp_cover = cover · lx_slots`),
-  `verify_sig_lean_sphincs(ls_table · g^(4s), byte_bits)`;
+  `verify_sig_lean_sphincs(ls_table · g^(6s), byte_bits)`;
 * `main_loop4`: child `c`, its two counts addresses of the memory (`assert_gpow`), its
   DA digest hinted at `da_digests · c^2`.
 -/
@@ -83,17 +85,30 @@ theorem guard_sound {rd : Reader} {σ : Val} {P : List Stmt} {gc : V} {f : FnId}
 
 /-! ## `main_loop2`: raw leanXMSS signatures -/
 
-/-- `main_loop2` with the leanXMSS segment cut out (`Sig.loop2_split`): its prelude (the slot `s`
-hinted, range-checked below the region, `cover[g^s] = x`, the signer `lx_table · g^(4s)` at
-`s3#2`), then its counter's self-call. -/
-noncomputable def l2Fn : Fn := { fn% «main_loop2» with body := Sig.l2Pre ++ Sig.l2Post }
+/-- `main_loop2`'s statements before the leanXMSS check (`Sig.xSeg`): the slot `s` hinted,
+range-checked below the region, `cover[g^s] = x`, the signer `lx_table · g^(6s)` at `s3#3`. -/
+noncomputable def l2Pre : List Stmt := (fn% «main_loop2»).body.take Sig.xLo
+
+/-- `main_loop2`'s statements after the leanXMSS check: its counter's self-call. -/
+noncomputable def l2Post : List Stmt := ((fn% «main_loop2»).body.drop Sig.xLo).drop Sig.xLen
+
+/-- `main_loop2`'s body: the prelude, the leanXMSS check, the self-call. -/
+theorem loop2_split : (fn% «main_loop2»).body = l2Pre ++ (Sig.xSeg ++ l2Post) := by
+  unfold l2Pre l2Post Sig.xSeg
+  exact (List.take_append_drop Sig.xLo _).symm.trans
+    (congrArg (List.take Sig.xLo (fn% «main_loop2»).body ++ ·) (List.take_append_drop Sig.xLen _).symm)
+
+theorem l2Cut_eq : l2Cut = l2Pre ++ l2Post := rfl
+
+/-- `main_loop2` with the leanXMSS check cut out (`loop2_split`). -/
+noncomputable def l2Fn : Fn := { fn% «main_loop2» with body := l2Pre ++ l2Post }
 
 def l3Ok (fn : Fn) : Bool :=
   loopShapeF fn fn_idx% «main_loop2» && decide (fn.params.length = 5) &&
     rcBoundOk (atomsIn (loopPre fn)) (.n (val% «main_loop2» "idx")) (.n (val% «main_loop2» "lx_slots_g")) &&
     isMul (atomsIn (loopPre fn)) (.n (val% «main_loop2» "s2#0")) (.n (val% «main_loop2» "cover")) (.n (val% «main_loop2» "idx")) &&
     (atomsIn (loopPre fn)).any (isLoadAt (.n (val% «main_loop2» "xi")) (.n (val% «main_loop2» "s2#0")) 0) &&
-    monoIs (atomsIn (loopPre fn)) (.n (val% «main_loop2» "s3#2")) (.n (val% «main_loop2» "lx_table")) (.n (val% «main_loop2» "idx")) 4
+    monoIs (atomsIn (loopPre fn)) (.n (val% «main_loop2» "s3#3")) (.n (val% «main_loop2» "lx_table")) (.n (val% «main_loop2» "idx")) 6
 
 theorem l3_ok : l3Ok l2Fn = true := by decide +kernel
 
@@ -106,8 +121,8 @@ def l4Ok (fn : Fn) : Bool :=
     isMul (atomsIn (loopPre fn)) (.n (val% «main_loop3» "s2#0")) (.n (val% «main_loop3» "n_raw_x_g")) (.n (val% «main_loop3» "xj")) &&
     isMul (atomsIn (loopPre fn)) (.n (val% «main_loop3» "s2#1")) (.n (val% «main_loop3» "sp_cover")) (.n (val% «main_loop3» "off_hint")) &&
     (atomsIn (loopPre fn)).any (isLoadAt (.n (val% «main_loop3» "s2#0")) (.n (val% «main_loop3» "s2#1")) 0) &&
-    monoIs (atomsIn (loopPre fn)) (.n (val% «main_loop3» "s3#2")) (.n (val% «main_loop3» "lean_sphincs_table")) (.n (val% «main_loop3» "off_hint")) 4 &&
-    hasCall (loopPre fn) fn_idx% «verify_sig_lean_sphincs» [.n (val% «main_loop3» "s3#2"), .n (val% «main_loop3» "byte_bits")] []
+    monoIs (atomsIn (loopPre fn)) (.n (val% «main_loop3» "s3#3")) (.n (val% «main_loop3» "lean_sphincs_table")) (.n (val% «main_loop3» "off_hint")) 6 &&
+    hasCall (loopPre fn) fn_idx% «verify_sig_lean_sphincs» [.n (val% «main_loop3» "s3#3"), .n (val% «main_loop3» "byte_bits")] []
 
 theorem l4_ok : l4Ok (coreProgram.getD idx% «main_loop3» default) = true := by decide +kernel
 

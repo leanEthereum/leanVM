@@ -95,11 +95,19 @@ theorem encode_keccakOutputCells (c : KeccakOutputCells) : encode c = [c.ctorIdx
 @[simp] theorem encode_keccakMode_cells (i o : Bool) (n : KeccakOutputCells) :
     encode (KeccakMode.cells i o n) = 0 :: encode (i, o, n) := rfl
 
-@[simp] theorem encode_keccakMode_window (i : Bool) (k : Fin 8) :
-    encode (KeccakMode.window i k) = 1 :: encode (i, k) := rfl
+@[simp] theorem encode_keccakMode_window (i wd : Bool) (w : KeccakWindow) :
+    encode (KeccakMode.window i wd w) = 1 :: encode (i, wd, w) := rfl
 
-@[simp] theorem encode_keccakMode_place (k : Fin 8) :
-    encode (KeccakMode.place k) = 2 :: encode k := rfl
+@[simp] theorem encode_keccakMode_place (wd : Bool) (w : KeccakWindow) :
+    encode (KeccakMode.place wd w) = 2 :: encode (wd, w) := rfl
+
+/-! The windows: the tag, then the index. -/
+
+@[simp] theorem encode_keccakWindow_plain (k : Fin 8) :
+    encode (KeccakWindow.plain k) = 0 :: encode k := rfl
+
+@[simp] theorem encode_keccakWindow_padded (k : Fin 7) :
+    encode (KeccakWindow.padded k) = 1 :: encode k := rfl
 
 /-! ## The proof -/
 

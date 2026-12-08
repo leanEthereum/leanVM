@@ -145,32 +145,40 @@ example : derefPcI ≠ derefFpI := fun h ↦ by cases h
 #guard decode #v[Opcode.jump.busCode, addressOfIndex 2, addressOfIndex 3, addressOfIndex 4, 0, 0, 0,
     0, 0, 0, 1, 0, 0] = none
 -- `KECCAK`'s flag word, bit `k` flag `k` (`keccak_flags_are_valid`, `bytecode.rs`): the layouts, the
--- output flags `out_two`, `out_all`, place mode, then the window at byte `2k` at bit `5 + k`.
+-- output flags `out_two`, `out_all`, place mode, the window at byte `2k` at bit `5 + k`, then `pad`.
 #guard keccakFlagWord (.cells false false .one) = 0
 #guard keccakFlagWord (.cells true true .one) = K.ofBits 3
 #guard keccakFlagWord (.cells false false .two) = K.ofBits 4
 #guard keccakFlagWord (.cells false false .all) = K.ofBits 12
-#guard keccakFlagWord (.window false 3) = K.ofBits (4 + 2 ^ 8)
-#guard keccakFlagWord (.window true 0) = K.ofBits (1 + 4 + 2 ^ 5)
-#guard keccakFlagWord (.place 7) = K.ofBits (4 + 16 + 2 ^ 12)
-#guard keccakMode? (K.ofBits (4 + 16 + 2 ^ 6)) = some (.place 1)
-#guard keccakModes.length = 36
--- No mode: `out_all` without `out_two`, two windows, a window in the odd layout or writing all the
--- cells or none past the first, place mode without a window or in the odd layout, a bit past 12.
+#guard keccakFlagWord (.window false false (.plain 3)) = K.ofBits (4 + 2 ^ 8)
+#guard keccakFlagWord (.window true false (.plain 0)) = K.ofBits (1 + 4 + 2 ^ 5)
+#guard keccakFlagWord (.place false (.plain 7)) = K.ofBits (4 + 16 + 2 ^ 12)
+#guard keccakFlagWord (.window false true (.plain 2)) = K.ofBits (4 + 8 + 2 ^ 7)
+#guard keccakFlagWord (.window false false (.padded 3)) = K.ofBits (4 + 2 ^ 8 + 2 ^ 13)
+#guard keccakFlagWord (.place true (.padded 6)) = K.ofBits (4 + 8 + 16 + 2 ^ 11 + 2 ^ 13)
+#guard keccakMode? (K.ofBits (4 + 16 + 2 ^ 6)) = some (.place false (.plain 1))
+#guard keccakMode? (K.ofBits (4 + 8 + 2 ^ 5)) = some (.window false true (.plain 0))
+#guard keccakModes.length = 102
+-- No mode: `out_all` without `out_two`, two windows, a window in the odd layout or writing none
+-- past the first, place mode without a window or in the odd layout, the padding byte without a
+-- window or after the window at byte `14`, a bit past 13.
 #guard keccakMode? (K.ofBits 8) = none
 #guard keccakMode? (K.ofBits (4 + 2 ^ 5 + 2 ^ 6)) = none
 #guard keccakMode? (K.ofBits (2 + 4 + 2 ^ 5)) = none
-#guard keccakMode? (K.ofBits (4 + 8 + 2 ^ 5)) = none
+#guard keccakMode? (K.ofBits (8 + 2 ^ 5)) = none
 #guard keccakMode? (K.ofBits (2 ^ 5)) = none
 #guard keccakMode? (K.ofBits (4 + 16)) = none
 #guard keccakMode? (K.ofBits (1 + 4 + 16 + 2 ^ 5)) = none
+#guard keccakMode? (K.ofBits (4 + 2 ^ 13)) = none
+#guard keccakMode? (K.ofBits (4 + 2 ^ 12 + 2 ^ 13)) = none
 #guard keccakMode? (K.ofBits (2 ^ 13)) = none
-#guard decode (busEntry (.keccak (quad 1 g (addressOfIndex 2) (addressOfIndex 3)) (addressOfIndex 4) (addressOfIndex 8) (addressOfIndex 9) (addressOfIndex 13) (.window true 5))) =
+#guard keccakMode? (K.ofBits (4 + 2 ^ 5 + 2 ^ 14)) = none
+#guard decode (busEntry (.keccak (quad 1 g (addressOfIndex 2) (addressOfIndex 3)) (addressOfIndex 4) (addressOfIndex 8) (addressOfIndex 9) (addressOfIndex 13) (.window true false (.plain 5)))) =
   some (.keccak (quad 1 g (addressOfIndex 2) (addressOfIndex 3)) (addressOfIndex 4) (addressOfIndex 8)
-      (addressOfIndex 9) (addressOfIndex 13) (.window true 5))
-#guard decode (busEntry (.keccak (quad 1 g (addressOfIndex 2) (addressOfIndex 3)) (addressOfIndex 4) (addressOfIndex 8) (addressOfIndex 9) (addressOfIndex 13) (.place 2))) =
+      (addressOfIndex 9) (addressOfIndex 13) (.window true false (.plain 5)))
+#guard decode (busEntry (.keccak (quad 1 g (addressOfIndex 2) (addressOfIndex 3)) (addressOfIndex 4) (addressOfIndex 8) (addressOfIndex 9) (addressOfIndex 13) (.place true (.padded 2)))) =
   some (.keccak (quad 1 g (addressOfIndex 2) (addressOfIndex 3)) (addressOfIndex 4) (addressOfIndex 8)
-      (addressOfIndex 9) (addressOfIndex 13) (.place 2))
+      (addressOfIndex 9) (addressOfIndex 13) (.place true (.padded 2)))
 #guard decode (busEntry (.keccak (quad 1 g (addressOfIndex 2) (addressOfIndex 3)) (addressOfIndex 4) (addressOfIndex 8) (addressOfIndex 9) (addressOfIndex 13) (.cells true false .one))) =
   some (.keccak (quad 1 g (addressOfIndex 2) (addressOfIndex 3)) (addressOfIndex 4) (addressOfIndex 8)
       (addressOfIndex 9) (addressOfIndex 13) (.cells true false .one))

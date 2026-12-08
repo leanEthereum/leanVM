@@ -232,7 +232,7 @@ theorem follows_layers (col : ℕ → K) (cs : Commits) :
 /-- **The honest first claim holds**: on true output-word claims, the first claim is their
 combination at the word challenges. -/
 theorem first_true (col : ℕ → K) {inst wordPt output : List E}
-    (hi : inst.length = P + 4) (hl : wordPt.length = 6) (ho : output.length = keccakOutputWords)
+    (hi : inst.length = P + 4) (hl : wordPt.length = 7) (ho : output.length = keccakOutputWords)
     (hout : outClaimsTrue (P + 4) col inst output) :
     ClaimTrue (statesAt (P + 4) col 0) P (keccakFirstClaim inst wordPt output) := by
   rw [ClaimTrue, firstClaim_sum P col hi hl, firstClaim_value, ← ho,
@@ -320,7 +320,7 @@ theorem follows_input (col : ℕ → K) (claim : KeccakClaim) (hshape : ClaimSha
 
 /-- **The honest Keccak prover**, returning what the verifier returns. -/
 noncomputable def hKeccak (col : ℕ → K) (inst output : List E) : Script (List E × List E) :=
-  Script.sampleN 6 >>= fun wordPt ↦
+  Script.sampleN 7 >>= fun wordPt ↦
   hLayers P col (List.range' 0 24) (keccakFirstClaim inst wordPt output) >>= fun claim ↦
   hInput P col claim
 
@@ -332,9 +332,9 @@ theorem follows_keccak (col : ℕ → K) {inst output : List E} (hi : inst.lengt
     (cs : Commits) :
     Follows (fun cs' a res ↦ cs' = cs ∧ a = res ∧ slicesTrue (P + 4) col res.1 res.2)
       (hKeccak P col inst output) (verifyKeccak inst output) cs := by
-  rw [verifyKeccak_eq, gkrProg, show keccakOutputWordBits = 6 from rfl, List.range_eq_range']
+  rw [verifyKeccak_eq, gkrProg, show keccakOutputWordBits = 7 from rfl, List.range_eq_range']
   unfold hKeccak
-  refine Follows.bind_of (Follows.sampleN_sampleN cs 6) fun cs₁ wp wp' h₁ ↦ ?_
+  refine Follows.bind_of (Follows.sampleN_sampleN cs 7) fun cs₁ wp wp' h₁ ↦ ?_
   obtain ⟨rfl, rfl, hl⟩ := h₁
   refine Follows.bind_of (follows_layers P col cs₁ 24 0 rfl _ (firstClaim_shape _ _ hi)
     (first_true P col hi hl ho hout)) fun cs₂ claim claim' h₂ ↦ ?_

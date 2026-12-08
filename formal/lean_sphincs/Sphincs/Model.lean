@@ -10,7 +10,7 @@ import Common.SequenceFin
 /-!
 # The statement's leanSPHINCS and FORS's model: the maps and the verifier
 
-The proof of this project (`FORS`, leanVM's `formal/lean_sphincs` at `40f877dc`) is about
+The proof of this project (`FORS`, in this repository's `formal/lean_sphincs`) is about
 `FORS.Scheme.RandomOracle`, a model of leanSPHINCS generic in its shape (`FORS.Params`), the hash a random oracle
 (`FORS.HashSpec`). At the deployed configuration, `.layered 26 3 8 28 10 1182000000` (`params`), its
 verifier, its queries answered by Keccak-256 over `π` (`schemeHashOverPermutation`), is the

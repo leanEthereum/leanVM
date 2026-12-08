@@ -114,6 +114,32 @@ def hint (e : Expr) : R Hint := do
   | (``Hint.allocDyn, #[d, s]) => return .allocDyn (← val d) (← val s)
   | _ => bad "a hint" e
 
+def outCells (e : Expr) : R LeanVM.Semantics.KeccakOutputCells := do
+  match ← app e with
+  | (``LeanVM.Semantics.KeccakOutputCells.one, #[]) => return .one
+  | (``LeanVM.Semantics.KeccakOutputCells.two, #[]) => return .two
+  | (``LeanVM.Semantics.KeccakOutputCells.all, #[]) => return .all
+  | _ => bad "output cells" e
+
+def fin8 (e : Expr) : R (Fin 8) := do
+  let n ← nat e
+  if h : n < 8 then return ⟨n, h⟩ else bad "a window" e
+
+def kwin (e : Expr) : R LeanVM.Semantics.KeccakWindow := do
+  match ← app e with
+  | (``LeanVM.Semantics.KeccakWindow.plain, #[k]) => return .plain (← fin8 k)
+  | (``LeanVM.Semantics.KeccakWindow.padded, #[k]) =>
+      let n ← nat k
+      if h : n < 7 then return .padded ⟨n, h⟩ else bad "a padded window" k
+  | _ => bad "a window" e
+
+def kmode (e : Expr) : R LeanVM.Semantics.KeccakMode := do
+  match ← app e with
+  | (``LeanVM.Semantics.KeccakMode.cells, #[i, o, n]) => return .cells (← bool i) (← bool o) (← outCells n)
+  | (``LeanVM.Semantics.KeccakMode.window, #[i, w, k]) => return .window (← bool i) (← bool w) (← kwin k)
+  | (``LeanVM.Semantics.KeccakMode.place, #[w, k]) => return .place (← bool w) (← kwin k)
+  | _ => bad "a KECCAK mode" e
+
 def atom (e : Expr) : R Atom := do
   match ← app e with
   | (``Atom.const, #[d, c]) => return .const (← val d) (← word' c)
@@ -128,6 +154,7 @@ def atom (e : Expr) : R Atom := do
   | (``Atom.assertInK, #[a, b]) => return .assertInK (← val a) (← val b)
   | (``Atom.keccak, #[ins, outs, i, o]) =>
       return .keccak (← vals ins) (← vals outs) (← bool i) (← bool o)
+  | (``Atom.keccakMode, #[ins, outs, m]) => return .keccakMode (← vals ins) (← vals outs) (← kmode m)
   | (``Atom.frameAddr, #[p, r]) => return .frameAddr (← val p) (← vals r)
   | (``Atom.hint, #[h]) => return .hint (← hint h)
   | (``Atom.touch, #[t, p]) => return .touch (← val t) (← val p)
@@ -174,18 +201,23 @@ def atomsArms : List (List Core.Stmt) → List Core.Atom
   | a :: as => atomsList a ++ atomsArms as
 end
 
-/-- The `KECCAK` atoms of a core function: their read and written values and layouts. -/
-def keccakAtoms (f : Core.Fn) : List (List Core.V × List Core.V × Bool × Bool) :=
+/-- The `KECCAK` atoms of a core function: their read and written values, and the modes they
+admit (an atom writing cells, any count of them in its layouts). -/
+def keccakAtoms (f : Core.Fn) :
+    List (List Core.V × List Core.V × (LeanVM.Semantics.KeccakMode → Bool)) :=
   (atomsList f.body).filterMap fun
-    | .keccak ins outs i o => some (ins, outs, i, o)
+    | .keccak ins outs i o => some (ins, outs, fun
+      | .cells i' o' _ => i' == i && o' == o
+      | _ => false)
+    | .keccakMode ins outs m => some (ins, outs, (· == m))
     | _ => none
 
 /-- The `KECCAK` instructions of a compiled function: their read and written offsets and
-layouts. -/
-def keccakInstrs (c : CompiledFunction) : List (List Nat × List Nat × Bool × Bool) :=
+modes. -/
+def keccakInstrs (c : CompiledFunction) : List (List Nat × List Nat × LeanVM.Semantics.KeccakMode) :=
   c.chunks.flatten.filterMap fun
-    | .keccak m0 m1 m2 m3 tail b8 cap out i o oC =>
-        some (keccakIns m0 m1 m2 m3 tail b8 cap, keccakOuts out oC.cellCount, i, o)
+    | .keccak m0 m1 m2 m3 tail b8 cap out m =>
+        some (keccakIns m0 m1 m2 m3 tail b8 cap, keccakOuts out m.cellCount, m)
     | _ => none
 
 /-- Whether a core function's `KECCAK` atoms are a compiled function's `KECCAK` instructions. -/
@@ -194,8 +226,8 @@ def keccakAgree (f : Core.Fn) (c : CompiledFunction) : Bool := Id.run do
   let is := keccakInstrs c
   if as.length != is.length then return false
   let mut off : Std.HashMap Core.V Nat := {}
-  for ((ins, outs, i, o), (ci, co, i', o')) in as.zip is do
-    if i != i' || o != o' || ins.length != 13 || outs.length != co.length then return false
+  for ((ins, outs, ok), (ci, co, m)) in as.zip is do
+    if !ok m || ins.length != 13 || outs.length != co.length then return false
     for (v, k) in (ins ++ outs).zip (ci ++ co) do
       match off[v]? with
       | some k' => if k != k' then return false

@@ -2,7 +2,7 @@
   LeanVM.Guest.B1.Tables.VtC.ZBase
 
   The table sumcheck's honest rounds (from the transcript words, the capacity and the target), the
-  buffers they fill, and `verify_tables`' statements `g_zc_n ..< x@9` and `nxt[0]@42 ..< ret`.
+  buffers they fill, and `verify_tables`' statements `g_zc_n ..< x@9` and `rate[6]@45 ..< ret`.
 -/
 
 module
@@ -14,6 +14,7 @@ import LeanVM.Guest.B1.Common.Vc
 import LeanVM.Guest.B1.Common.Find
 public import LeanVM.Guest.B1.Tables.Vt.Loop10
 public import LeanVM.Guest.B1.Tables.Vt.Base
+public import LeanVM.Guest.B1.Bits.GrindT
 import LeanVM.Guest.B1.Sumcheck.Run
 import LeanVM.Guest.B1.Common.Run
 import LeanVM.Guest.Vc
@@ -119,8 +120,9 @@ open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.P
 
 /-! ## The statements -/
 
-/-- `verify_tables`' statements `g_zc_n ..< x@9` (G:2261-2315). -/
-noncomputable def zBlk : List Stmt := [
+/-- `verify_tables`' statements `g_zc_n ..< wins[0]`: the round count's checks, the grind's nonce
+and its permutation. -/
+noncomputable def zBlkA : List Stmt := [
     .atom (.hint (.witness "zc_tau_max" (.stack [.n (val% «verify_tables» "g_zc_n")]))),
     .atom (.const (.n (val% «verify_tables» "s57.u0.s1#0")) (word 4294967296 0)),
     .atom (.mul (.n (val% «verify_tables» "g_zc_n")) (.n (val% «verify_tables» "s57.u0.s1#1")) (.n (val% «verify_tables» "kb[2]"))),
@@ -156,21 +158,45 @@ noncomputable def zBlk : List Stmt := [
     .atom (.const (.n (val% «verify_tables» "s59#0")) (word 4294967296 0)),
     .atom (.mul (.n (val% «verify_tables» "g_bus_mu")) (.n (val% «verify_tables» "s59#1")) (.n (val% «verify_tables» "g_zc_n"))),
     .atom (.rangeCheck (.n (val% «verify_tables» "s59#1")) (.n (val% «verify_tables» "s59#2")) (.n (val% «verify_tables» "s59#3")) (.n (val% «verify_tables» "s59#4")) (.n (val% «verify_tables» "s59#0"))),
-    .atom (.const (.n (val% «verify_tables» "s60.i0:fs_grind_squeeze.s0.t.s0.i0:fs_perm.s2.t.s0#0")) (word 1 0)),
-    .atom (.const (.n (val% «verify_tables» "s60.i0:fs_grind_squeeze.s0.t.s0.i0:fs_perm.s2.t.s0#0[1]")) (word 0 0)),
-    .atom (.const (.n (val% «verify_tables» "s60.i0:fs_grind_squeeze.s0.t.s0.i0:fs_perm.s2.t.s0#0[2]")) (word 0 0)),
-    .atom (.const (.n (val% «verify_tables» "s60.i0:fs_grind_squeeze.s0.t.s0.i0:fs_perm.s2.t.s0#0[3]")) (word 0 0)),
-    .atom (.const (.n (val% «verify_tables» "s60.i0:fs_grind_squeeze.s0.t.s0.i0:fs_perm.s2.t.s0#0[4]")) (word 0 0)),
-    .atom (.keccak [.n (val% «verify_tables» "rate[0]@3"), .n (val% «verify_tables» "rate[1]@3"), .n (val% «verify_tables» "s60.i0:fs_grind_squeeze.s0.t.s0.i0:fs_perm.s2.t.s0#0[1]"), .n (val% «verify_tables» "s60.i0:fs_grind_squeeze.s0.t.s0.i0:fs_perm.s2.t.s0#0[1]"), .n (val% «verify_tables» "s60.i0:fs_grind_squeeze.s0.t.s0.i0:fs_perm.s2.t.s0#0[1]"), .n (val% «verify_tables» "s60.i0:fs_grind_squeeze.s0.t.s0.i0:fs_perm.s2.t.s0#0[2]"), .n (val% «verify_tables» "s60.i0:fs_grind_squeeze.s0.t.s0.i0:fs_perm.s2.t.s0#0[3]"), .n (val% «verify_tables» "s60.i0:fs_grind_squeeze.s0.t.s0.i0:fs_perm.s2.t.s0#0[4]"), .n (val% «verify_tables» "sp[0]@2"), .n (val% «verify_tables» "sp[1]@2"), .n (val% «verify_tables» "sp[2]@2"), .n (val% «verify_tables» "sp[3]@2"), .n (val% «verify_tables» "sp[4]@2")] [.n (val% «verify_tables» "nxt[0]@3"), .n (val% «verify_tables» "nxt[1]@3"), .n (val% «verify_tables» "nxt[2]@3"), .n (val% «verify_tables» "nxt[3]@3"), .n (val% «verify_tables» "nxt[4]@3"), .n (val% «verify_tables» "nxt[5]@3"), .n (val% «verify_tables» "nxt[6]@3"), .n (val% «verify_tables» "nxt[7]@3"), .n (val% «verify_tables» "nxt[8]@3"), .n (val% «verify_tables» "nxt[9]@3"), .n (val% «verify_tables» "nxt[10]@3"), .n (val% «verify_tables» "nxt[11]@3"), .n (val% «verify_tables» "nxt[12]@3")] false false),
+    .atom (.load (.n (val% «verify_tables» "s60.i0:fs_grind_squeeze.s0.e.s0.e.s0#0")) (.n (val% «verify_tables» "cursor@4")) 1),
+    .atom (.copy (.n (val% «verify_tables» "rate[2]@3")) (.n (val% «verify_tables» "s60.i0:fs_grind_squeeze.s0.e.s0.e.s0#0"))),
+    .atom (.const (.n (val% «verify_tables» "rate[3]@3")) (word 0 4)),
+    .atom (.const (.n (val% «verify_tables» "s60.i0:fs_grind_squeeze.s0.e.s0.e.s0.i1:fs_absorb_nonce.s1.i0:fs_perm.s3.t.s0#0")) (word 1 0)),
+    .atom (.const (.n (val% «verify_tables» "s60.i0:fs_grind_squeeze.s0.e.s0.e.s0.i1:fs_absorb_nonce.s1.i0:fs_perm.s3.t.s0#0[1]")) (word 0 0)),
+    .atom (.const (.n (val% «verify_tables» "s60.i0:fs_grind_squeeze.s0.e.s0.e.s0.i1:fs_absorb_nonce.s1.i0:fs_perm.s3.t.s0#0[2]")) (word 0 0)),
+    .atom (.const (.n (val% «verify_tables» "s60.i0:fs_grind_squeeze.s0.e.s0.e.s0.i1:fs_absorb_nonce.s1.i0:fs_perm.s3.t.s0#0[3]")) (word 0 0)),
+    .atom (.const (.n (val% «verify_tables» "s60.i0:fs_grind_squeeze.s0.e.s0.e.s0.i1:fs_absorb_nonce.s1.i0:fs_perm.s3.t.s0#0[4]")) (word 0 0)),
+    .atom (.keccak [.n (val% «verify_tables» "rate[0]@3"), .n (val% «verify_tables» "rate[1]@3"), .n (val% «verify_tables» "rate[2]@3"), .n (val% «verify_tables» "rate[3]@3"), .n (val% «verify_tables» "s60.i0:fs_grind_squeeze.s0.e.s0.e.s0.i1:fs_absorb_nonce.s1.i0:fs_perm.s3.t.s0#0[1]"), .n (val% «verify_tables» "s60.i0:fs_grind_squeeze.s0.e.s0.e.s0.i1:fs_absorb_nonce.s1.i0:fs_perm.s3.t.s0#0[2]"), .n (val% «verify_tables» "s60.i0:fs_grind_squeeze.s0.e.s0.e.s0.i1:fs_absorb_nonce.s1.i0:fs_perm.s3.t.s0#0[3]"), .n (val% «verify_tables» "s60.i0:fs_grind_squeeze.s0.e.s0.e.s0.i1:fs_absorb_nonce.s1.i0:fs_perm.s3.t.s0#0[4]"), .n (val% «verify_tables» "sp[0]@2"), .n (val% «verify_tables» "sp[1]@2"), .n (val% «verify_tables» "sp[2]@2"), .n (val% «verify_tables» "sp[3]@2"), .n (val% «verify_tables» "sp[4]@2")] [.n (val% «verify_tables» "nxt[0]@3"), .n (val% «verify_tables» "nxt[1]@3"), .n (val% «verify_tables» "nxt[2]@3"), .n (val% «verify_tables» "nxt[3]@3"), .n (val% «verify_tables» "nxt[4]@3"), .n (val% «verify_tables» "nxt[5]@3"), .n (val% «verify_tables» "nxt[6]@3"), .n (val% «verify_tables» "nxt[7]@3"), .n (val% «verify_tables» "nxt[8]@3"), .n (val% «verify_tables» "nxt[9]@3"), .n (val% «verify_tables» "nxt[10]@3"), .n (val% «verify_tables» "nxt[11]@3"), .n (val% «verify_tables» "nxt[12]@3")] false false)]
+
+/-- The grind's `grind_check`, inlined on the permutation's cell `1`. -/
+noncomputable def zGc : List Stmt :=
+  gcInlineT 2 (val% «verify_tables» "wins[0]") (.n (val% «verify_tables» "nxt[1]@3")) (.n (val% «verify_tables» "tabs"))
+
+/-- `verify_tables`' statements `zc_xi_pows[0] ..< x@9`: the batching challenge's powers, the
+target, the rounds and the equality prefix. -/
+noncomputable def zBlkC : List Stmt := [
     .atom (.const (.n (val% «verify_tables» "zc_xi_pows[0]")) (word 1 0)),
     .atom (.mul (.n (val% «verify_tables» "zc_xi_pows[1]")) (.n (val% «verify_tables» "zc_xi_pows[0]")) (.n (val% «verify_tables» "nxt[0]@3"))),
     .atom (.mul (.n (val% «verify_tables» "zc_xi_pows[2]")) (.n (val% «verify_tables» "zc_xi_pows[1]")) (.n (val% «verify_tables» "nxt[0]@3"))),
     .atom (.mul (.n (val% «verify_tables» "zc_xi_pows[3]")) (.n (val% «verify_tables» "zc_xi_pows[2]")) (.n (val% «verify_tables» "nxt[0]@3"))),
     .atom (.mul (.n (val% «verify_tables» "zc_xi_pows[4]")) (.n (val% «verify_tables» "zc_xi_pows[3]")) (.n (val% «verify_tables» "nxt[0]@3"))),
-    .atom (.mul (.n (val% «verify_tables» "bus_target@1")) (.n (val% «verify_tables» "zc_xi_pows[2]")) (.n (val% «verify_tables» "bus_table_total[0]"))),
-    .atom (.mul (.n (val% «verify_tables» "bus_target@2~0")) (.n (val% «verify_tables» "zc_xi_pows[3]")) (.n (val% «verify_tables» "bus_table_total[1]"))),
+    .atom (.mul (.n (val% «verify_tables» "zc_xi_pows[5]")) (.n (val% «verify_tables» "zc_xi_pows[4]")) (.n (val% «verify_tables» "nxt[0]@3"))),
+    .atom (.mul (.n (val% «verify_tables» "zc_xi_pows[6]")) (.n (val% «verify_tables» "zc_xi_pows[5]")) (.n (val% «verify_tables» "nxt[0]@3"))),
+    .atom (.mul (.n (val% «verify_tables» "zc_xi_pows[7]")) (.n (val% «verify_tables» "zc_xi_pows[6]")) (.n (val% «verify_tables» "nxt[0]@3"))),
+    .atom (.mul (.n (val% «verify_tables» "zc_xi_pows[8]")) (.n (val% «verify_tables» "zc_xi_pows[7]")) (.n (val% «verify_tables» "nxt[0]@3"))),
+    .atom (.mul (.n (val% «verify_tables» "zc_xi_pows[9]")) (.n (val% «verify_tables» "zc_xi_pows[8]")) (.n (val% «verify_tables» "nxt[0]@3"))),
+    .atom (.mul (.n (val% «verify_tables» "zc_xi_pows[10]")) (.n (val% «verify_tables» "zc_xi_pows[9]")) (.n (val% «verify_tables» "nxt[0]@3"))),
+    .atom (.mul (.n (val% «verify_tables» "zc_xi_pows[11]")) (.n (val% «verify_tables» "zc_xi_pows[10]")) (.n (val% «verify_tables» "nxt[0]@3"))),
+    .atom (.mul (.n (val% «verify_tables» "zc_xi_pows[12]")) (.n (val% «verify_tables» "zc_xi_pows[11]")) (.n (val% «verify_tables» "nxt[0]@3"))),
+    .atom (.mul (.n (val% «verify_tables» "zc_xi_pows[13]")) (.n (val% «verify_tables» "zc_xi_pows[12]")) (.n (val% «verify_tables» "nxt[0]@3"))),
+    .atom (.mul (.n (val% «verify_tables» "zc_xi_pows[14]")) (.n (val% «verify_tables» "zc_xi_pows[13]")) (.n (val% «verify_tables» "nxt[0]@3"))),
+    .atom (.mul (.n (val% «verify_tables» "zc_xi_pows[15]")) (.n (val% «verify_tables» "zc_xi_pows[14]")) (.n (val% «verify_tables» "nxt[0]@3"))),
+    .atom (.mul (.n (val% «verify_tables» "zc_xi_pows[16]")) (.n (val% «verify_tables» "zc_xi_pows[15]")) (.n (val% «verify_tables» "nxt[0]@3"))),
+    .atom (.mul (.n (val% «verify_tables» "zc_xi_pows[17]")) (.n (val% «verify_tables» "zc_xi_pows[16]")) (.n (val% «verify_tables» "nxt[0]@3"))),
+    .atom (.mul (.n (val% «verify_tables» "bus_target@1")) (.n (val% «verify_tables» "zc_xi_pows[15]")) (.n (val% «verify_tables» "bus_table_total[0]"))),
+    .atom (.mul (.n (val% «verify_tables» "bus_target@2~0")) (.n (val% «verify_tables» "zc_xi_pows[16]")) (.n (val% «verify_tables» "bus_table_total[1]"))),
     .atom (.add (.n (val% «verify_tables» "bus_target@2")) (.n (val% «verify_tables» "bus_target@1")) (.n (val% «verify_tables» "bus_target@2~0"))),
-    .atom (.mul (.n (val% «verify_tables» "bus_target@3~0")) (.n (val% «verify_tables» "zc_xi_pows[4]")) (.n (val% «verify_tables» "bus_table_total[2]"))),
+    .atom (.mul (.n (val% «verify_tables» "bus_target@3~0")) (.n (val% «verify_tables» "zc_xi_pows[17]")) (.n (val% «verify_tables» "bus_table_total[2]"))),
     .atom (.add (.n (val% «verify_tables» "bus_target@3")) (.n (val% «verify_tables» "bus_target@2")) (.n (val% «verify_tables» "bus_target@3~0"))),
     .atom (.hint (.alloc (.n (val% «verify_tables» "zc_rounds")) 245)),
     .atom (.hint (.alloc (.n (val% «verify_tables» "zc_cprod")) 35)),
@@ -179,7 +205,7 @@ noncomputable def zBlk : List Stmt := [
     .atom (.load (.n (val% «verify_tables» "nxt[10]@3")) (.n (val% «verify_tables» "zc_rounds")) 2),
     .atom (.load (.n (val% «verify_tables» "nxt[11]@3")) (.n (val% «verify_tables» "zc_rounds")) 3),
     .atom (.load (.n (val% «verify_tables» "nxt[12]@3")) (.n (val% «verify_tables» "zc_rounds")) 4),
-    .atom (.const (.n (val% «verify_tables» "s69#0")) (word 2 0)),
+    .atom (.const (.n (val% «verify_tables» "s69#0")) (word 4 0)),
     .atom (.mul (.n (val% «verify_tables» "s69#1")) (.n (val% «verify_tables» "cursor@4")) (.n (val% «verify_tables» "s69#0"))),
     .atom (.load (.n (val% «verify_tables» "s69#1")) (.n (val% «verify_tables» "zc_rounds")) 5),
     .atom (.load (.n (val% «verify_tables» "bus_target@3")) (.n (val% «verify_tables» "zc_rounds")) 6),
@@ -189,8 +215,7 @@ noncomputable def zBlk : List Stmt := [
     .atom (.const (.n (val% «verify_tables» "s73#0")) (word 1 0)),
     .atom (.add (.n (val% «verify_tables» "s73#1")) (.n (val% «verify_tables» "s73#0")) (.n (val% «verify_tables» "g_zc_n"))),
     .atom (.const (.n (val% «verify_tables» "s73#2")) (word 1 0)),
-    .callIf (.n (val% «verify_tables» "s73#1")) fn_idx% «verify_tables_loop0» [.n (val% «verify_tables» "s73#2"), .n (val% «verify_tables» "g_zc_n"), .n (val% «verify_tables» "zc_rounds"), .n (val% «verify_tables» "tabs"),
-        .n (val% «verify_tables» "zc_rk"), .n (val% «verify_tables» "zc_cprod")],
+    .callIf (.n (val% «verify_tables» "s73#1")) fn_idx% «verify_tables_loop0» [.n (val% «verify_tables» "s73#2"), .n (val% «verify_tables» "g_zc_n"), .n (val% «verify_tables» "zc_rounds"), .n (val% «verify_tables» "tabs"), .n (val% «verify_tables» "zc_rk"), .n (val% «verify_tables» "zc_cprod")],
     .atom (.mul (.n (val% «verify_tables» "zc_last~0")) (.n (val% «verify_tables» "g_zc_n")) (.n (val% «verify_tables» "g_zc_n"))),
     .atom (.mul (.n (val% «verify_tables» "zc_last~1")) (.n (val% «verify_tables» "zc_last~0")) (.n (val% «verify_tables» "g_zc_n"))),
     .atom (.mul (.n (val% «verify_tables» "zc_last~2")) (.n (val% «verify_tables» "zc_last~1")) (.n (val% «verify_tables» "zc_last~1"))),
@@ -206,9 +231,14 @@ noncomputable def zBlk : List Stmt := [
     .atom (.hint (.alloc (.n (val% «verify_tables» "zc_peq")) 35)),
     .call fn_idx% «eq_prefix_chain_rev» [.n (val% «verify_tables» "zc_peq"), .n (val% «verify_tables» "chi"), .n (val% «verify_tables» "zc_rk"), .n (val% «verify_tables» "zeta1"), .n (val% «verify_tables» "g_zc_n")] []]
 
-/-- `verify_tables`' statements `nxt[0]@42 ..< ret` (G:2412-2419). -/
+/-- `verify_tables`' statements `g_zc_n ..< x@9`. -/
+noncomputable def zBlk : List Stmt := zBlkA ++ zGc ++ zBlkC
+
+/-- `verify_tables`' statements `rate[6]@45 ..< ret`. -/
 noncomputable def zTail : List Stmt := [
-    .atom (.keccak [.n (val% «verify_tables» "rate[0]@42"), .n (val% «verify_tables» "rate[1]@42"), .n (val% «verify_tables» "s60.i0:fs_grind_squeeze.s0.t.s0.i0:fs_perm.s2.t.s0#0[1]"), .n (val% «verify_tables» "s60.i0:fs_grind_squeeze.s0.t.s0.i0:fs_perm.s2.t.s0#0[1]"), .n (val% «verify_tables» "s60.i0:fs_grind_squeeze.s0.t.s0.i0:fs_perm.s2.t.s0#0[1]"), .n (val% «verify_tables» "s60.i0:fs_grind_squeeze.s0.t.s0.i0:fs_perm.s2.t.s0#0[2]"), .n (val% «verify_tables» "s60.i0:fs_grind_squeeze.s0.t.s0.i0:fs_perm.s2.t.s0#0[3]"), .n (val% «verify_tables» "s60.i0:fs_grind_squeeze.s0.t.s0.i0:fs_perm.s2.t.s0#0[4]"), .n (val% «verify_tables» "nxt[8]@41"), .n (val% «verify_tables» "nxt[9]@41"), .n (val% «verify_tables» "nxt[10]@41"), .n (val% «verify_tables» "nxt[11]@41"), .n (val% «verify_tables» "nxt[12]@41")] [.n (val% «verify_tables» "nxt[0]@42"), .n (val% «verify_tables» "nxt[1]@42"), .n (val% «verify_tables» "nxt[2]@42"), .n (val% «verify_tables» "nxt[3]@42"), .n (val% «verify_tables» "nxt[4]@42"), .n (val% «verify_tables» "nxt[5]@42"), .n (val% «verify_tables» "nxt[6]@42"), .n (val% «verify_tables» "nxt[7]@42"), .n (val% «verify_tables» "nxt[8]@42"), .n (val% «verify_tables» "nxt[9]@42"), .n (val% «verify_tables» "nxt[10]@42"), .n (val% «verify_tables» "nxt[11]@42"), .n (val% «verify_tables» "nxt[12]@42")] false false),
+    .atom (.const (.n (val% «verify_tables» "rate[6]@45")) (word 0 0)),
+    .atom (.const (.n (val% «verify_tables» "rate[7]@45")) (word 0 0)),
+    .atom (.keccak [.n (val% «verify_tables» "rate[0]@46"), .n (val% «verify_tables» "rate[1]@46"), .n (val% «verify_tables» "rate[2]@46"), .n (val% «verify_tables» "rate[3]@46"), .n (val% «verify_tables» "rate[4]@45"), .n (val% «verify_tables» "rate[5]@45"), .n (val% «verify_tables» "rate[6]@45"), .n (val% «verify_tables» "rate[7]@45"), .n (val% «verify_tables» "nxt[8]@45"), .n (val% «verify_tables» "nxt[9]@45"), .n (val% «verify_tables» "nxt[10]@45"), .n (val% «verify_tables» "nxt[11]@45"), .n (val% «verify_tables» "nxt[12]@45")] [.n (val% «verify_tables» "nxt[0]@46"), .n (val% «verify_tables» "nxt[1]@46"), .n (val% «verify_tables» "nxt[2]@46"), .n (val% «verify_tables» "nxt[3]@46"), .n (val% «verify_tables» "nxt[4]@46"), .n (val% «verify_tables» "nxt[5]@46"), .n (val% «verify_tables» "nxt[6]@46"), .n (val% «verify_tables» "nxt[7]@46"), .n (val% «verify_tables» "nxt[8]@46"), .n (val% «verify_tables» "nxt[9]@46"), .n (val% «verify_tables» "nxt[10]@46"), .n (val% «verify_tables» "nxt[11]@46"), .n (val% «verify_tables» "nxt[12]@46")] false false),
     .atom (.hint (.limbs (.n (val% «verify_tables» "pi_0")) [.n (val% «verify_tables» "lo[0]@1")])),
     .atom (.add (.n (val% «verify_tables» "hi@1~0")) (.n (val% «verify_tables» "pi_0")) (.n (val% «verify_tables» "lo[0]@1"))),
     .atom (.const (.n (val% «verify_tables» "hi@1~1")) (word 2 1)),
@@ -220,30 +250,40 @@ noncomputable def zTail : List Stmt := [
     .atom (.mul (.n (val% «verify_tables» "hi@2")) (.n (val% «verify_tables» "hi@2~0")) (.n (val% «verify_tables» "hi@2~1"))),
     .atom (.assertInK (.n (val% «verify_tables» "lo[0]@2")) (.n (val% «verify_tables» "hi@2"))),
     .atom (.add (.n (val% «verify_tables» "s88#0")) (.n (val% «verify_tables» "lo[0]@1")) (.n (val% «verify_tables» "lo[0]@2"))),
-    .atom (.mul (.n (val% «verify_tables» "s88#1")) (.n (val% «verify_tables» "nxt[0]@42")) (.n (val% «verify_tables» "s88#0"))),
+    .atom (.mul (.n (val% «verify_tables» "s88#1")) (.n (val% «verify_tables» "nxt[0]@46")) (.n (val% «verify_tables» "s88#0"))),
     .atom (.add (.n (val% «verify_tables» "s88#2")) (.n (val% «verify_tables» "lo[0]@1")) (.n (val% «verify_tables» "s88#1"))),
-    .atom (.load (.n (val% «verify_tables» "s88#2")) (.n (val% «verify_tables» "claim_pool")) 157),
+    .atom (.load (.n (val% «verify_tables» "s88#2")) (.n (val% «verify_tables» "claim_pool")) 175),
     .atom (.add (.n (val% «verify_tables» "s90#0")) (.n (val% «verify_tables» "hi@1")) (.n (val% «verify_tables» "hi@2"))),
-    .atom (.mul (.n (val% «verify_tables» "s90#1")) (.n (val% «verify_tables» "nxt[0]@42")) (.n (val% «verify_tables» "s90#0"))),
+    .atom (.mul (.n (val% «verify_tables» "s90#1")) (.n (val% «verify_tables» "nxt[0]@46")) (.n (val% «verify_tables» "s90#0"))),
     .atom (.add (.n (val% «verify_tables» "s90#2")) (.n (val% «verify_tables» "hi@1")) (.n (val% «verify_tables» "s90#1"))),
-    .atom (.load (.n (val% «verify_tables» "s90#2")) (.n (val% «verify_tables» "claim_pool")) 158),
-    .atom (.copy (.n (val% «verify_tables» "s92#0")) (.n (val% «verify_tables» "nxt[8]@42"))),
-    .atom (.copy (.n (val% «verify_tables» "s92#0[1]")) (.n (val% «verify_tables» "nxt[9]@42"))),
-    .atom (.copy (.n (val% «verify_tables» "s92#0[2]")) (.n (val% «verify_tables» "nxt[10]@42"))),
-    .atom (.copy (.n (val% «verify_tables» "s92#0[3]")) (.n (val% «verify_tables» "nxt[11]@42"))),
-    .atom (.copy (.n (val% «verify_tables» "s92#0[4]")) (.n (val% «verify_tables» "nxt[12]@42"))),
-    .atom (.const (.n (val% «verify_tables» "s92#1")) (word 10905190400 0)),
+    .atom (.load (.n (val% «verify_tables» "s90#2")) (.n (val% «verify_tables» "claim_pool")) 176),
+    .atom (.copy (.n (val% «verify_tables» "s92#0")) (.n (val% «verify_tables» "nxt[8]@46"))),
+    .atom (.copy (.n (val% «verify_tables» "s92#0[1]")) (.n (val% «verify_tables» "nxt[9]@46"))),
+    .atom (.copy (.n (val% «verify_tables» "s92#0[2]")) (.n (val% «verify_tables» "nxt[10]@46"))),
+    .atom (.copy (.n (val% «verify_tables» "s92#0[3]")) (.n (val% «verify_tables» "nxt[11]@46"))),
+    .atom (.copy (.n (val% «verify_tables» "s92#0[4]")) (.n (val% «verify_tables» "nxt[12]@46"))),
+    .atom (.const (.n (val% «verify_tables» "s92#1")) (word 2858730232217600 0)),
     .atom (.mul (.n (val% «verify_tables» "s92#2")) (.n (val% «verify_tables» "cursor@5")) (.n (val% «verify_tables» "s92#1"))),
     .atom (.copy (.n (val% «verify_tables» "s92#0[5]")) (.n (val% «verify_tables» "s92#2"))),
     .atom (.copy (.n (val% «verify_tables» "s92#0[6]")) (.n (val% «verify_tables» "g_zc_n"))),
     .atom (.copy (.n (val% «verify_tables» "s92#0[7]")) (.n (val% «verify_tables» "x@8"))),
-    .atom (.copy (.n (val% «verify_tables» "s92#0[8]")) (.n (val% «verify_tables» "nxt[0]@42"))),
+    .atom (.copy (.n (val% «verify_tables» "s92#0[8]")) (.n (val% «verify_tables» "nxt[0]@46"))),
     .atom (.copy (.n (val% «verify_tables» "s92#0[9]")) (.n (val% «verify_tables» "cursor@5")))]
+
+theorem zBlkA_at : stmtsEqb zBlkA ((vtPre.drop (pos% «verify_tables» "g_zc_n")).take zBlkA.length) = true := by
+  simp only [vtPre_drop]; decide +kernel
+
+theorem zGc_at : stmtsEqb zGc ((vtPre.drop (pos% «verify_tables» "wins[0]")).take zGc.length) = true := by
+  simp only [vtPre_drop]; decide +kernel
+
+theorem zBlkC_at : stmtsEqb zBlkC ((vtPre.drop (pos% «verify_tables» "zc_xi_pows[0]")).take zBlkC.length) =
+    true := by
+  simp only [vtPre_drop]; decide +kernel
 
 theorem zBlk_at : stmtsEqb zBlk ((vtPre.drop (pos% «verify_tables» "g_zc_n")).take zBlk.length) = true := by
   simp only [vtPre_drop]; decide +kernel
 
-theorem zTail_at : stmtsEqb zTail ((vtPre.drop (pos% «verify_tables» "nxt[0]@42")).take zTail.length) = true := by
+theorem zTail_at : stmtsEqb zTail ((vtPre.drop (pos% «verify_tables» "rate[6]@45")).take zTail.length) = true := by
   simp only [vtPre_drop]; decide +kernel
 
 /-! ## The honest rounds -/

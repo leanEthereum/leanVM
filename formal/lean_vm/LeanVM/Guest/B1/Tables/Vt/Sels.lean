@@ -58,8 +58,8 @@ theorem vt_index_arm {rd : Reader} {σ : Val} {v r : ℕ} {point : List E} {κ :
 theorem vt_fw {rd : Reader} {σ : Val} (h : VtH rd σ) {point : List E}
     (hz : ReadsAt rd (σ (.n (val% «verify_tables» "zeta"))) point) {lm : ℕ} (hlm : lm ≤ point.length) (hlm34 : lm < 34)
     (h19 : 19 ≤ point.length) (hk1 : σ (.n (val% «verify_tables» "kb[1]")) = gen ^ lm) (hk2 : σ (.n (val% «verify_tables» "kappa_g@2")) = gen ^ 19) :
-    σ (.n (val% «verify_tables» "coord_val@1")) = indexMle (point.take lm) ∧ σ (.n (val% «verify_tables» "coord_vals[302]")) = σ (.n (val% «verify_tables» "coord_val@1")) ∧
-      σ (.n (val% «verify_tables» "coord_val@2")) = indexMle (point.take 19) ∧ σ (.n (val% «verify_tables» "coord_vals[307]")) = σ (.n (val% «verify_tables» "coord_val@2")) ∧
+    σ (.n (val% «verify_tables» "coord_val@1")) = indexMle (point.take lm) ∧ σ (.n (val% «verify_tables» "coord_vals[299]")) = σ (.n (val% «verify_tables» "coord_val@1")) ∧
+      σ (.n (val% «verify_tables» "coord_val@2")) = indexMle (point.take 19) ∧ σ (.n (val% «verify_tables» "coord_vals[304]")) = σ (.n (val% «verify_tables» "coord_val@2")) ∧
       σ (.n (val% «verify_tables» "coord_val@3")) = σ (.n (val% «verify_tables» "x@1")) ∧ σ (.n (val% «verify_tables» "coord_val@4")) = σ (.n (val% «verify_tables» "x@2")) ∧
       LoadHolds rd (σ (.n (val% «verify_tables» "claim_pool"))) 0 (σ (.n (val% «verify_tables» "x@1"))) ∧ LoadHolds rd (σ (.n (val% «verify_tables» "claim_pool"))) 1 (σ (.n (val% «verify_tables» "x@2"))) ∧
       LoadHolds rd (σ (.n (val% «verify_tables» "claim_pool"))) 2 (σ (.n (val% «verify_tables» "x@3"))) ∧ LoadHolds rd (σ (.n (val% «verify_tables» "claim_pool"))) 3 (σ (.n (val% «verify_tables» "x@4"))) := by
@@ -67,8 +67,8 @@ theorem vt_fw {rd : Reader} {σ : Val} (h : VtH rd σ) {point : List E}
   have d2 := h.dispatchAt 869 (.n (val% «verify_tables» "kappa_g@2")) vtImNames [.n (val% «verify_tables» "zeta")] [.n (val% «verify_tables» "coord_val@2")] (by decide +kernel)
   have s1 := h.atomAt 841 (.load (.n (val% «verify_tables» "coord_val@1")) (.n (val% «verify_tables» "block_index_mle")) 1) (by decide +kernel)
   have s2 := h.atomAt 871 (.load (.n (val% «verify_tables» "coord_val@2")) (.n (val% «verify_tables» "block_index_mle")) 2) (by decide +kernel)
-  have r1 := h.atomAt 1201 (.load (.n (val% «verify_tables» "coord_vals[302]")) (.n (val% «verify_tables» "block_index_mle")) 1) (by decide +kernel)
-  have r2 := h.atomAt 1216 (.load (.n (val% «verify_tables» "coord_vals[307]")) (.n (val% «verify_tables» "block_index_mle")) 2) (by decide +kernel)
+  have r1 := h.atomAt 1201 (.load (.n (val% «verify_tables» "coord_vals[299]")) (.n (val% «verify_tables» "block_index_mle")) 1) (by decide +kernel)
+  have r2 := h.atomAt 1216 (.load (.n (val% «verify_tables» "coord_vals[304]")) (.n (val% «verify_tables» "block_index_mle")) 2) (by decide +kernel)
   have p0 := h.atomAt 846 (.load (.n (val% «verify_tables» "x@1")) (.n (val% «verify_tables» "claim_pool")) 0) (by decide +kernel)
   have p1 := h.atomAt 851 (.load (.n (val% «verify_tables» "x@2")) (.n (val% «verify_tables» "claim_pool")) 1) (by decide +kernel)
   have p2 := h.atomAt 1205 (.load (.n (val% «verify_tables» "x@3")) (.n (val% «verify_tables» "claim_pool")) 2) (by decide +kernel)

@@ -20,7 +20,7 @@ On a stack of `L` coordinates at `x`:
 * `wOf_committed`: a claim on a column placed at `(κ, o)` weighs its point's weight against `x`'s
   first `κ` coordinates times the offset bits' weight `selProd o κ (L - κ) x`;
 * `wOf_lane`: a `q_keccak` lane's claim at `(τ, oq + s·2^τ)` weighs its point's weight, its slot's
-  six bits' and `oq`'s bits' above `τ + 6`;
+  five bits' and `oq`'s bits' above `τ + 5`;
 * `ringClaim_eq`: the ring switch's claim weighs `oq`'s bits above `κ` times the ring weight at
   `x`'s first `κ` coordinates.
 -/
@@ -50,13 +50,13 @@ theorem wOf_committed {layout : Layout} {x : List E} {c : ColumnClaim} {κ o : �
 /-- **A `q_keccak` lane's claim.** -/
 theorem wOf_lane {layout : Layout} {x : List E} {c : ColumnClaim} {τ oq s : ℕ}
     (hpl : layout.placement c.column = Placement.mk τ (oq + s * 2 ^ τ)) (hp : c.point.length = τ)
-    (hx : x.length = layout.stackLog) (hκ : τ + 6 ≤ layout.stackLog) (hq : 2 ^ (τ + 6) ∣ oq)
-    (hs : s < 64) :
+    (hx : x.length = layout.stackLog) (hκ : τ + 5 ≤ layout.stackLog) (hq : 2 ^ (τ + 5) ∣ oq)
+    (hs : s < 32) :
     wOf layout x c = eqEval c.point (x.take τ) *
-      ((∏ i ∈ range 6, bitF (s.testBit i) (x.getD (τ + i) 0)) *
-        selProd oq (τ + 6) (layout.stackLog - (τ + 6)) x) := by
+      ((∏ i ∈ range 5, bitF (s.testBit i) (x.getD (τ + i) 0)) *
+        selProd oq (τ + 5) (layout.stackLog - (τ + 5)) x) := by
   rw [wOf_committed hpl hp hx (by omega), selProd_lane hq hs (by omega),
-    show layout.stackLog - τ - 6 = layout.stackLog - (τ + 6) by omega]
+    show layout.stackLog - τ - 5 = layout.stackLog - (τ + 5) by omega]
 
 theorem selProd_shift (o κ n : ℕ) (x : List E) :
     selProd (o >>> κ) 0 n (x.drop κ) = selProd o κ n x := by
