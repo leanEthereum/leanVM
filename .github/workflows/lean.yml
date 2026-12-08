@@ -172,9 +172,9 @@ jobs:
           restore-keys: lake-xmss-${{ runner.os }}-${{ hashFiles('formal/lean_xmss/lean-toolchain', 'formal/lean_xmss/lake-manifest.json', 'formal/*/lakefile.*') }}-
       # Installs the toolchain from `lean_xmss/lean-toolchain`, fetches the
       # mathlib cache, and runs `lake build` on the default targets, which
-      # elaborate the root module and with it the `#guard_msgs` check, and
-      # `XmssSecurity.Tests.QueryBudget`. The checked-in manifest is used as
-      # is: no `lake update`.
+      # elaborate the root module and with it the `#guard_msgs` check,
+      # `XmssSecurity.Tests.QueryBudget` and `LeanXmss.Tests.PrunedKeys`.
+      # The checked-in manifest is used as is: no `lake update`.
       - uses: leanprover/lean-action@v1
         with:
           lake-package-directory: formal/lean_xmss
@@ -204,6 +204,7 @@ jobs:
             XmssSecurity.leanXmss_rom_adversary_bound XmssSecurity.leanXmss_rpm_security \
             XmssSecurity.leanXmssStronglyUnforgeable_iff_vcv \
             LeanXmss.Correctness.verifyWithKeccak_keygen_sign \
+            LeanXmss.Pruned.verifyWithKeccak_prunedKeygen_prunedSign \
             2>&1 | tee "$RUNNER_TEMP/axioms.txt"
       - uses: actions/upload-artifact@v4
         with:

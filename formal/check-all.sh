@@ -260,7 +260,7 @@ lean_xmss() {
   build lean_xmss '(LeanXmss|XmssSecurity)'
   axioms lean_xmss XmssSecurity XmssSecurity.leanXmss_rom_adversary_bound \
     XmssSecurity.leanXmss_rpm_security XmssSecurity.leanXmssStronglyUnforgeable_iff_vcv \
-    LeanXmss.Correctness.verifyWithKeccak_keygen_sign
+    LeanXmss.Correctness.verifyWithKeccak_keygen_sign LeanXmss.Pruned.verifyWithKeccak_prunedKeygen_prunedSign
 }
 
 lean_sphincs() {
@@ -293,6 +293,7 @@ RUNS=(node-vectors scheme-vectors guest-diff leanvm-verify leanvm-prove leanvm-e
 # builds on its own.
 TOGETHER=(LeanVM LeanVMTests "${EXES[@]}" @statement/Statement @common/Common
   @lean-xmss-security/LeanXmss @lean-xmss-security/XmssSecurity @lean-xmss-security/+XmssSecurity.Tests.QueryBudget
+  @lean-xmss-security/+LeanXmss.Tests.PrunedKeys
   @lean-sphincs-security/Sphincs @lean-sphincs-security/FORS @lean-da-security/LeanDa)
 together() {
   local p
