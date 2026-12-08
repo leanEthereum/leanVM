@@ -80,6 +80,7 @@ fn main() {
 
     let clang = env::var("CLANG").unwrap_or_else(|_| "clang".to_owned());
     let llvm_objcopy = find_llvm_tool("LLVM_OBJCOPY", "llvm-objcopy");
+    require_symbol_visibility(&llvm_objcopy);
     let llvm_ar = find_llvm_tool_or("LLVM_AR", "llvm-ar", "ar");
 
     for (src, obj, desc) in [
@@ -173,6 +174,21 @@ fn find_llvm_tool(env_name: &str, tool: &str) -> String {
     panic!(
         "{tool} not found: add the llvm-tools component to the Rust toolchain \
          (`rustup component add llvm-tools`), put {tool} on PATH, or set {env_name}"
+    );
+}
+
+/// Panics unless `objcopy` has `--set-symbol-visibility`, which `llvm-objcopy` gained in LLVM 19:
+/// an older one would fail later, after assembling, with a less clear message.
+fn require_symbol_visibility(objcopy: &str) {
+    let help = Command::new(objcopy)
+        .arg("--help")
+        .output()
+        .unwrap_or_else(|err| panic!("failed to run {objcopy} --help: {err}"));
+    assert!(
+        String::from_utf8_lossy(&help.stdout).contains("--set-symbol-visibility"),
+        "{objcopy} lacks --set-symbol-visibility: use llvm-objcopy from LLVM 19 or later, such as \
+         the Rust toolchain's llvm-tools component (`rustup component add llvm-tools`), or set \
+         LLVM_OBJCOPY"
     );
 }
 
