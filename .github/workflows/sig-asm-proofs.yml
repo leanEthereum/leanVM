@@ -12,6 +12,12 @@ on:
         description: Build from nothing, as `lean.yml`'s nightly run does
         type: boolean
         default: false
+      # `false` skips the job inside this workflow, so that its check keeps one name,
+      # `lean-sig-asm-formalization / proofs`, whether it runs or is skipped.
+      run:
+        description: Run the proofs (`lean.yml`'s job selection)
+        type: boolean
+        default: true
 
 permissions:
   contents: read
@@ -24,6 +30,7 @@ env:
 
 jobs:
   proofs:
+    if: inputs.run
     runs-on: ubuntu-latest
     timeout-minutes: 360
     env:

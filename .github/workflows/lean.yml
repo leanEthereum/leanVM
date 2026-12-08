@@ -502,10 +502,13 @@ jobs:
   # their build and every check of it, in their own workflow. The job id names the required check.
   lean-sig-asm-formalization:
     needs: changes
-    if: ${{ !cancelled() && needs.changes.outputs.sig_asm != 'false' }}
+    # Skipped inside the called workflow (`run`), not here: a skipped caller would report the check under another
+    # name than `lean-sig-asm-formalization / proofs`.
+    if: ${{ !cancelled() }}
     uses: ./.github/workflows/sig-asm-proofs.yml
     with:
       cold: ${{ inputs.cold == true }}
+      run: ${{ needs.changes.outputs.sig_asm != 'false' }}
 
   # A failed nightly run opens an issue, or comments on the open one.
   nightly-failure:
@@ -522,7 +525,7 @@ jobs:
           GH_REPO: ${{ github.repository }}
           RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
-          title="Nightly cold CI failed"
+          title="Nightly cold CI failed: $GITHUB_WORKFLOW"
           issue=$(gh issue list --state open --search "in:title \"$title\"" --json number,title \
             --jq "map(select(.title == \"$title\"))[0].number // empty")
           if [ -n "$issue" ]; then gh issue comment "$issue" --body "$GITHUB_WORKFLOW: $RUN"
