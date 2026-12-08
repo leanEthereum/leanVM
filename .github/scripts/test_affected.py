@@ -44,6 +44,7 @@ class LeanTests(unittest.TestCase):
         self.assertEqual(select("formal/lean_xmss/lakefile.toml"), {"lean_xmss", "lean_vm"} | SCANS)
         self.assertEqual(select("formal/lean_da/lake-manifest.json"), {"lean_da", "lean_vm"} | SCANS)
         self.assertEqual(select("formal/lean_vm/LeanVM/Arithmetization/Statement.lean"), {"lean_vm"} | SCANS)
+        self.assertEqual(select("formal/lean_vm/lakefile.lean"), {"lean_vm"} | SCANS)
 
     def test_the_rust_reads_these_lean_files(self):
         self.assertEqual(select("formal/Statement/LeanVmVerifier.lean"), LEAN | RUST)

@@ -1,20 +1,11 @@
-# Formal verification statement and trusted-boundary ownership.
-# Enforced in CI by `formal/tools/statement-scan.py --codeowners .github/CODEOWNERS formal`:
-# every file in the transitive local import closure of `formal/Statement/` and any
-# `formal/<pkg>/<Root>/Statement/` directory must match a rule with owners below.
+# Owners of the machine-code proofs of the signature verifiers (`formal/elf`, `formal/lean_sig_asm`) and their CI.
+# `formal/tools/statement-scan.py --codeowners .github/CODEOWNERS formal` checks that every file of those two
+# projects in the import closure of their statements, every root witness and every pinned assembly hash matches a
+# rule with owners below.
 
-# Guard infrastructure and CI workflows
-/.github/CODEOWNERS @codygunton @dhsorens
-/.github/workflows/lean.yml @codygunton @dhsorens
+# CI
 /.github/workflows/sig-asm-proofs.yml @codygunton @dhsorens
-/.github/workflows/bindings-ci.yml @codygunton @dhsorens
-/.github/workflows/bindings-release.yml @codygunton @dhsorens
 /.github/actions/proved-assembly/ @codygunton @dhsorens
-/formal/tools/ @codygunton @dhsorens
-
-# Core protocol statements and root witness
-/formal/Statement/ @codygunton @dhsorens
-/formal/lean_vm/LeanVM.lean @codygunton @dhsorens
 
 # Assembly-route statements, root witnesses, and transitive pure statement dependencies
 /formal/lean_sig_asm/Native/Bytes.lean @codygunton @dhsorens

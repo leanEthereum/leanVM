@@ -272,10 +272,10 @@ jobs:
       - name: Check formatting
         run: cargo fmt --all -- --check
 
+  # Not selected by `changes`: machete reads every Cargo manifest, `bindings/` and `formal/lean_vm/scripts/`
+  # included, which select no Rust job.
   machete:
     name: Unused dependencies
-    needs: changes
-    if: ${{ !cancelled() && needs.changes.outputs.rust != 'false' }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -301,7 +301,7 @@ jobs:
           GH_REPO: ${{ github.repository }}
           RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
-          title="Nightly cold CI failed"
+          title="Nightly cold CI failed: $GITHUB_WORKFLOW"
           issue=$(gh issue list --state open --search "in:title \"$title\"" --json number,title \
             --jq "map(select(.title == \"$title\"))[0].number // empty")
           if [ -n "$issue" ]; then gh issue comment "$issue" --body "$GITHUB_WORKFLOW: $RUN"
