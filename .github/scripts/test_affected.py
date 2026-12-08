@@ -11,13 +11,13 @@ import affected
 from affected import ALL, LEAN, NONE, RUST, SCANS
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-PROJECTS = affected.lean_groups(os.path.join(ROOT, "formal"))
+DEPENDENTS = affected.dependents(ROOT)
 READERS = RUST | {"statement", "lean_vm"}
 
 
 def select(*paths):
     with contextlib.redirect_stderr(io.StringIO()):
-        return affected.select(paths, PROJECTS)
+        return affected.select(paths, DEPENDENTS)
 
 
 class LeanTests(unittest.TestCase):
@@ -66,9 +66,9 @@ class LeanTests(unittest.TestCase):
                 os.mkdir(os.path.join(formal, project))
                 with open(os.path.join(formal, project, "lakefile.toml"), "w") as f:
                     f.write(require)
-            projects = affected.lean_groups(formal)
-        self.assertIsNone(affected.classify("formal/Statement/Theorems.lean", projects))
-        self.assertIsNone(affected.classify("formal/new/New.lean", projects))
+            maps = dict(DEPENDENTS, project=affected.lean_groups(formal))
+        self.assertIsNone(affected.classify("formal/Statement/Theorems.lean", maps))
+        self.assertIsNone(affected.classify("formal/new/New.lean", maps))
 
 
 class RustTests(unittest.TestCase):
@@ -80,8 +80,57 @@ class RustTests(unittest.TestCase):
         self.assertEqual(select("bench/src/main.rs"), RUST)
         self.assertEqual(select("scripts/tier-rustc"), RUST)
 
-    def test_the_assembly_check_selects_sig_asm(self):
+
+
+class WorkflowTests(unittest.TestCase):
+    def test_a_workflow_selects_its_own_jobs(self):
+        self.assertEqual(select(".github/workflows/rust.yml"), {"rust"})
+        self.assertEqual(select(".github/workflows/lean.yml"), LEAN)
+        self.assertEqual(select(".github/workflows/bench.yml"), {"bench"})
+
+    def test_what_a_job_calls_selects_that_job(self):
+        self.assertEqual(select(".github/workflows/sig-asm-proofs.yml"), {"sig_asm"})
         self.assertEqual(select(".github/actions/proved-assembly/action.yml"), {"sig_asm"})
+        self.assertEqual(select(".github/scripts/sde-host.py"), {"rust"})
+
+    def test_the_selection_selects_everything(self):
+        for path in (".github/scripts/affected.py", ".github/scripts/test_affected.py",
+                     ".github/workflows/changes.yml"):
+            self.assertEqual(select(path), ALL, path)
+
+    def test_every_group_that_a_workflow_reads_exists(self):
+        for path, groups in DEPENDENTS["github"].items():
+            self.assertLessEqual(groups, ALL, path)
+
+    def test_a_reusable_workflow_takes_the_groups_of_its_callers_only(self):
+        files = {
+            "workflows/caller.yml": "on: push\njobs:\n  changes:\n    uses: ./.github/workflows/changes.yml\n"
+                                    "  a:\n    if: needs.changes.outputs.rust != 'false'\n    runs-on: x\n"
+                                    "  b:\n    # needs.changes.outputs.bench\n"
+                                    "    if: needs.changes.outputs.lean_vm != 'false'\n"
+                                    "    uses: ./.github/workflows/called.yml\n",
+            "workflows/called.yml": "on: workflow_call\njobs:\n  c:\n    uses: ./.github/workflows/nested.yml\n",
+            "workflows/nested.yml": "on: workflow_call\njobs:\n  d:\n    steps:\n"
+                                    "      - uses: ./.github/actions/check\n"
+                                    "      - run: python3 .github/scripts/run.py\n",
+            "workflows/other.yml": "on: push\njobs:\n  e:\n    runs-on: x\n",
+            "actions/check/action.yml": "",
+            "scripts/run.py": "",
+        }
+        with tempfile.TemporaryDirectory() as github:
+            for name, text in files.items():
+                os.makedirs(os.path.dirname(os.path.join(github, name)), exist_ok=True)
+                with open(os.path.join(github, name), "w") as f:
+                    f.write(text)
+            groups = affected.github_groups(github)
+        self.assertEqual(groups, {
+            "workflows/caller.yml": {"rust", "lean_vm"},
+            "workflows/called.yml": {"lean_vm"},
+            "workflows/nested.yml": {"lean_vm"},
+            "workflows/other.yml": NONE,
+            "actions/check": {"lean_vm"},
+            "scripts/run.py": {"lean_vm"},
+        })
 
 
 class OtherTests(unittest.TestCase):
@@ -97,14 +146,8 @@ class OtherTests(unittest.TestCase):
         self.assertEqual(select("README.md", "newdir/file"), ALL)
         self.assertEqual(select("formal/newproject/New.lean"), ALL)
 
-    def test_the_gate_selects_everything(self):
-        for path in (".github/scripts/affected.py", ".github/scripts/test_affected.py",
-                     ".github/workflows/changes.yml", ".github/workflows/lean.yml", ".github/workflows/rust.yml",
-                     ".github/workflows/bench.yml", ".github/workflows/sig-asm-proofs.yml"):
-            self.assertEqual(select(path), ALL, path)
-
     def test_no_diff_selects_everything(self):
-        self.assertEqual(affected.select(None, PROJECTS), ALL)
+        self.assertEqual(affected.select(None, DEPENDENTS), ALL)
 
     def test_only_a_pull_request_is_filtered(self):
         environ = dict(os.environ, GITHUB_EVENT_NAME="push")
@@ -114,7 +157,7 @@ class OtherTests(unittest.TestCase):
     def test_every_tracked_file_has_a_rule(self):
         files = subprocess.run(["git", "ls-files", "-z"], cwd=ROOT, capture_output=True, check=True).stdout
         unknown = [path for path in files.decode().split("\0")
-                   if path and affected.classify(path, PROJECTS) is None]
+                   if path and affected.classify(path, DEPENDENTS) is None]
         self.assertEqual(unknown, [], "add a rule to .github/scripts/affected.py")
 
 
