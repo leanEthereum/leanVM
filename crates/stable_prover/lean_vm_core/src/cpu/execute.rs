@@ -29,6 +29,11 @@ impl Execution {
     pub fn rows(&self) -> [usize; crate::tables::N_TABLES] {
         self.trace.row_counts()
     }
+
+    /// The `KECCAK` rows' `(pc, fp)` in the table's order, which chains each continued state right after its writer.
+    pub fn keccak_rows(&self) -> Vec<(u32, u32)> {
+        self.trace.keccak.iter().map(|row| (row.pc, row.fp)).collect()
+    }
 }
 
 /// A cell's write state. A cell not `Written` holds zero; a `DEREF` between two

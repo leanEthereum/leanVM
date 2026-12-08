@@ -4608,8 +4608,9 @@ def statement_digest(iv_0, iv_1, xd_0, xd_1, sd_0, sd_1, da_0, da_1, defer):
 @inline
 def zero_state(chain):
     # No state yet: the next block is the hash's first. A record's first cell, which no KECCAK of a continued hash
-    # writes, is 0 before the first block and 1 after.
+    # writes, is 0 before the first block and 1 after. The token cell holds 0, so it is written on every path.
     chain[GEN ** 0] = 0
+    chain[GEN ** FS_TOKEN] = 0
     return
 
 
@@ -4617,10 +4618,11 @@ def zero_state(chain):
 def chain_blocks(blk, n: Const, nxt, st):
     # The block pairs of blk's first n cells, continuing the state `st`, or starting the hash if st holds none
     # (`zero_state`).
+    tok = st[GEN ** FS_TOKEN]
     if st[GEN ** 0] == 0:
         keccak_cells(blk[0:n], nxt[0:KECCAK_STATE], final=0)
     else:
-        keccak_cells(blk[0:n], nxt[0:KECCAK_STATE], state=st[0:KECCAK_STATE], final=0)
+        keccak_cells(blk[0:n], nxt[0:KECCAK_STATE], state=tok, final=0)
     nxt[GEN ** 0] = 1
     return
 
@@ -4628,10 +4630,11 @@ def chain_blocks(blk, n: Const, nxt, st):
 @inline
 def chain_last(blk, n: Const, digest, st):
     # The last blocks, blk's first n cells, continuing the state `st` or, if st holds none, the whole hash.
+    tok = st[GEN ** FS_TOKEN]
     if st[GEN ** 0] == 0:
         keccak_cells(blk[0:n], digest)
     else:
-        keccak_cells(blk[0:n], digest, state=st[0:KECCAK_STATE])
+        keccak_cells(blk[0:n], digest, state=tok)
     return
 
 
