@@ -8,6 +8,11 @@ from a built project. The launcher clears the project search path while Lean loa
 The checker takes the allowed declarations from the toolchain's `Init`. It then reads the
 project's compiled modules and follows the dependencies of each named declaration.
 
+A `DECLARATION` of the form `ROOT.*` names every declaration of every loaded module under the module
+name `ROOT` (the module `ROOT` and its submodules), an `axiom` declared there included: the check
+then covers what a module states without naming it, which a search of the source cannot promise.
+It prints one line per such argument, with the number of declarations and their axioms.
+
 The result is a footprint check on compiled objects: it reads each declaration's stored value
 and does not type-check it, so it is no kernel replay, and nothing in the gate replays the
 compiled modules. The kernel checks each declaration once, when the build adds it (`addDecl`),
@@ -72,25 +77,44 @@ def main (args : List String) : IO UInt32 := do
   let mut passed := true
   let mut walk : Walk := {}
   for text in declaration :: rest do
-    let name := text.toName
-    if (env.find? name).isNone then
-      IO.eprintln s!"error: {project}: unknown declaration '{name}'"
-      passed := false
-      continue
-    let ((axioms, _), walk') := (axiomsOf env 0 name).run walk
-    walk := walk'
-    if axioms.isEmpty then
-      IO.println s!"'{name}' does not depend on any axioms"
-    else
-      IO.println s!"'{name}' depends on axioms: {axioms.toList}"
-    for dependency in axioms do
-      match expected.lookup dependency, env.find? dependency with
-      | some standard, some (.axiomInfo found) =>
-        unless found.type == standard.type && found.levelParams == standard.levelParams &&
-            found.isUnsafe == standard.isUnsafe do
-          IO.eprintln s!"error: {project}: {name} uses a changed standard axiom '{dependency}'"
+    -- `ROOT.*`: the declarations of the loaded modules under `ROOT`.
+    let names : Array Name ← if text.endsWith ".*" then do
+        let root : Name := (text.dropEnd 2).toString.toName
+        let mut found : Array Name := #[]
+        let mut modules := 0
+        for (mod, data) in env.header.moduleNames.zip env.header.moduleData do
+          if root.isPrefixOf mod then
+            modules := modules + 1
+            found := found ++ data.constNames
+        if modules == 0 then
+          IO.eprintln s!"error: {project}: no loaded module under '{root}'"
           passed := false
-      | _, _ =>
-        IO.eprintln s!"error: {project}: {name} depends on more axioms: '{dependency}'"
+        pure found
+      else pure #[text.toName]
+    let mut all : Array Name := #[]
+    for name in names do
+      if (env.find? name).isNone then
+        IO.eprintln s!"error: {project}: unknown declaration '{name}'"
         passed := false
+        continue
+      let ((axioms, _), walk') := (axiomsOf env 0 name).run walk
+      walk := walk'
+      all := axioms.foldl (fun a n => if a.contains n then a else a.push n) all
+      if !text.endsWith ".*" then
+        if axioms.isEmpty then
+          IO.println s!"'{name}' does not depend on any axioms"
+        else
+          IO.println s!"'{name}' depends on axioms: {axioms.toList}"
+      for dependency in axioms do
+        match expected.lookup dependency, env.find? dependency with
+        | some standard, some (.axiomInfo found) =>
+          unless found.type == standard.type && found.levelParams == standard.levelParams &&
+              found.isUnsafe == standard.isUnsafe do
+            IO.eprintln s!"error: {project}: {name} uses a changed standard axiom '{dependency}'"
+            passed := false
+        | _, _ =>
+          IO.eprintln s!"error: {project}: {name} depends on more axioms: '{dependency}'"
+          passed := false
+    if text.endsWith ".*" then
+      IO.println s!"'{text}': {names.size} declarations, depending on axioms: {all.toList}"
   return if passed then 0 else 1
