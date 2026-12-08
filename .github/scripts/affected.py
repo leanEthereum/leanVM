@@ -116,10 +116,14 @@ def uncommented(text):
 
 
 def jobs(workflow):
-    """Each job of `workflow`, a workflow's text, as the groups that it reads and the files of `.github` that it names,
-    comments left out."""
-    for job in JOB.split(uncommented(workflow.partition("\njobs:\n")[2]))[1:]:
-        yield frozenset(OUTPUT.findall(job)), frozenset(GITHUB_FILE.findall(job))
+    """Each job of `workflow`, as its groups and the files of `.github` that it names, comments left out.
+
+    A job without an explicit group can depend on a gated job. Use the workflow's groups for its inputs.
+    """
+    body = uncommented(workflow.partition("\njobs:\n")[2])
+    groups = frozenset(OUTPUT.findall(body))
+    for job in JOB.split(body)[1:]:
+        yield frozenset(OUTPUT.findall(job)) or groups, frozenset(GITHUB_FILE.findall(job))
 
 
 def github_groups(github):

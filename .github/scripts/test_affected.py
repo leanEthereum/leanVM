@@ -116,7 +116,9 @@ class WorkflowTests(unittest.TestCase):
                                     "    steps:\n      - uses: ./.github/actions/composite\n"
                                     "  b:\n    # needs.changes.outputs.bench\n"
                                     "    if: needs.changes.outputs.lean_vm != 'false'\n"
-                                    "    uses: ./.github/workflows/called.yml\n",
+                                    "    uses: ./.github/workflows/called.yml\n"
+                                    "  summary:\n    needs: a\n    runs-on: x\n"
+                                    "    steps:\n      - run: sh .github/scripts/summary.sh\n",
             "workflows/called.yml": "on: workflow_call\njobs:\n  c:\n    uses: ./.github/workflows/nested.yml\n",
             "workflows/nested.yml": "on: workflow_call\njobs:\n  d:\n    steps:\n"
                                     "      - uses: ./.github/actions/check\n"
@@ -131,6 +133,7 @@ class WorkflowTests(unittest.TestCase):
             "scripts/deeper.sh": "",
             "scripts/run.py": "",
             "scripts/plain.sh": "",
+            "scripts/summary.sh": "",
             # Named by no workflow, or only in a comment: no file reaches it.
             "scripts/orphan.py": "",
             "scripts/commented.py": "",
@@ -153,6 +156,7 @@ class WorkflowTests(unittest.TestCase):
             "scripts/deeper.sh": {"rust"},
             "scripts/run.py": {"lean_vm"},
             "scripts/plain.sh": NONE,
+            "scripts/summary.sh": {"rust", "lean_vm"},
             "scripts/orphan.py": None,
             "scripts/commented.py": None,
             "scripts/mentions.py": None,
