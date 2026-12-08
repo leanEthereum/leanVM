@@ -106,11 +106,16 @@ theorem eval_rol_one [Labels] (env : Env) (x : Sym) :
     (Sym.bin .rol .W64 x (.lit 1)).eval env = (x.eval env).rotateLeft 1 := by
   simp (disch := decide) only [Sym.eval, BinOp.apply, low_W64, ext_W64, shiftCount_lit]
 
-macro "first_lane" hx:ident hm:ident hb:ident hregs:ident hslots:ident hpar:ident
-    hrc:ident kind:ident : tactic => do
-  let projection ← if kind.getId == `slot then
-    `(tactic| refine wordAt_of_eq (wordAt_write $hm $hb (by decide) rfl) ?_)
-    else `(tactic| refine (($hm).regs _ _ rfl).trans ?_)
+/-- `first_lane hx hm hregs hslots hpar [hs,*]` proves a lane of the first half held in a register;
+`... using hb` one held in the stack slot of the region `hb` names. `hs`: the facts about the round
+constant that the lane reads, if any. -/
+syntax "first_lane " ident ident ident ident ident " [" ident,* "]" (" using " ident)? : tactic
+
+macro_rules
+  | `(tactic| first_lane $hx $hm $hregs $hslots $hpar [$hs,*] $[using $hb]?) => do
+  let projection ← match hb with
+    | some hb => `(tactic| refine wordAt_of_eq (wordAt_write $hm $hb (by decide) rfl) ?_)
+    | none => `(tactic| refine (($hm).regs _ _ rfl).trans ?_)
   `(tactic| (
     rw [firstBody] at $hx:ident
     cases ($hx)
@@ -122,60 +127,55 @@ macro "first_lane" hx:ident hm:ident hb:ident hregs:ident hslots:ident hpar:iden
     clear $hm:ident
     simp +instances (disch := decide) only [Sym.eval, SBool.eval, BinOp.apply, UnOp.apply, TernOp.apply,
       CmpOp.apply, low_W64, ext_W64, bytesOf, shiftCount_lit, Width.bits]
-    simp only [h0, h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12, h13, h14, h15, h16, h17, h18, h19, h20, h21, h22, h23, h24, c0, c1, c2, c3, c4, ($hrc)]
+    simp only [h0, h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12, h13, h14, h15, h16, h17, h18, h19, h20, h21, h22, h23, h24, c0, c1, c2, c3, c4, $[$hs:ident],*]
     round_simp
     simp +instances only [Width.bits, BitVec.xor_comm, BitVec.and_comm]
     all_goals ac_rfl))
 
 theorem first_reg_rsi [Labels] {env : Env} {m : MachineData} {S : SState} {x : Exit}
     (hx : exec firstHalf startBody = some (S, x)) (hm : Match env S m)
-    {b : BitVec 64} (_hb : env.regions[0]? = some (b, 296)) {a c : Nat → UInt64} {rc : UInt64}
+    {a c : Nat → UInt64} {rc : UInt64}
     (hregs : AllOf (fun p : Reg64 × Nat => env.regs p.1 = (a p.2).toBitVec) laneRegs)
     (hslots : AllOf (fun p : Nat × Nat => env.load 0 p.1 8 = (a p.2).toBitVec) laneSlots)
-    (hpar : AllOf (fun p : Reg64 × Nat => env.regs p.1 = (c p.2).toBitVec) parRegs)
-    (_hrc : env.load 1 0 8 = rc.toBitVec) :
+    (hpar : AllOf (fun p : Reg64 × Nat => env.regs p.1 = (c p.2).toBitVec) parRegs) :
     m.regs.get64 .rsi = (roundCL a c rc 15).toBitVec := by
-  first_lane hx hm _hb hregs hslots hpar _hrc reg
+  first_lane hx hm hregs hslots hpar []
 
 theorem first_reg_rdi [Labels] {env : Env} {m : MachineData} {S : SState} {x : Exit}
     (hx : exec firstHalf startBody = some (S, x)) (hm : Match env S m)
-    {b : BitVec 64} (_hb : env.regions[0]? = some (b, 296)) {a c : Nat → UInt64} {rc : UInt64}
+    {a c : Nat → UInt64} {rc : UInt64}
     (hregs : AllOf (fun p : Reg64 × Nat => env.regs p.1 = (a p.2).toBitVec) laneRegs)
     (hslots : AllOf (fun p : Nat × Nat => env.load 0 p.1 8 = (a p.2).toBitVec) laneSlots)
-    (hpar : AllOf (fun p : Reg64 × Nat => env.regs p.1 = (c p.2).toBitVec) parRegs)
-    (_hrc : env.load 1 0 8 = rc.toBitVec) :
+    (hpar : AllOf (fun p : Reg64 × Nat => env.regs p.1 = (c p.2).toBitVec) parRegs) :
     m.regs.get64 .rdi = (roundCL a c rc 24).toBitVec := by
-  first_lane hx hm _hb hregs hslots hpar _hrc reg
+  first_lane hx hm hregs hslots hpar []
 
 theorem first_reg_rbp [Labels] {env : Env} {m : MachineData} {S : SState} {x : Exit}
     (hx : exec firstHalf startBody = some (S, x)) (hm : Match env S m)
-    {b : BitVec 64} (_hb : env.regions[0]? = some (b, 296)) {a c : Nat → UInt64} {rc : UInt64}
+    {a c : Nat → UInt64} {rc : UInt64}
     (hregs : AllOf (fun p : Reg64 × Nat => env.regs p.1 = (a p.2).toBitVec) laneRegs)
     (hslots : AllOf (fun p : Nat × Nat => env.load 0 p.1 8 = (a p.2).toBitVec) laneSlots)
-    (hpar : AllOf (fun p : Reg64 × Nat => env.regs p.1 = (c p.2).toBitVec) parRegs)
-    (_hrc : env.load 1 0 8 = rc.toBitVec) :
+    (hpar : AllOf (fun p : Reg64 × Nat => env.regs p.1 = (c p.2).toBitVec) parRegs) :
     m.regs.get64 .rbp = (roundCL a c rc 23).toBitVec := by
-  first_lane hx hm _hb hregs hslots hpar _hrc reg
+  first_lane hx hm hregs hslots hpar []
 
 theorem first_reg_r14 [Labels] {env : Env} {m : MachineData} {S : SState} {x : Exit}
     (hx : exec firstHalf startBody = some (S, x)) (hm : Match env S m)
-    {b : BitVec 64} (_hb : env.regions[0]? = some (b, 296)) {a c : Nat → UInt64} {rc : UInt64}
+    {a c : Nat → UInt64} {rc : UInt64}
     (hregs : AllOf (fun p : Reg64 × Nat => env.regs p.1 = (a p.2).toBitVec) laneRegs)
     (hslots : AllOf (fun p : Nat × Nat => env.load 0 p.1 8 = (a p.2).toBitVec) laneSlots)
-    (hpar : AllOf (fun p : Reg64 × Nat => env.regs p.1 = (c p.2).toBitVec) parRegs)
-    (_hrc : env.load 1 0 8 = rc.toBitVec) :
+    (hpar : AllOf (fun p : Reg64 × Nat => env.regs p.1 = (c p.2).toBitVec) parRegs) :
     m.regs.get64 .r14 = (roundCL a c rc 20).toBitVec := by
-  first_lane hx hm _hb hregs hslots hpar _hrc reg
+  first_lane hx hm hregs hslots hpar []
 
 theorem first_reg_r12 [Labels] {env : Env} {m : MachineData} {S : SState} {x : Exit}
     (hx : exec firstHalf startBody = some (S, x)) (hm : Match env S m)
-    {b : BitVec 64} (_hb : env.regions[0]? = some (b, 296)) {a c : Nat → UInt64} {rc : UInt64}
+    {a c : Nat → UInt64} {rc : UInt64}
     (hregs : AllOf (fun p : Reg64 × Nat => env.regs p.1 = (a p.2).toBitVec) laneRegs)
     (hslots : AllOf (fun p : Nat × Nat => env.load 0 p.1 8 = (a p.2).toBitVec) laneSlots)
-    (hpar : AllOf (fun p : Reg64 × Nat => env.regs p.1 = (c p.2).toBitVec) parRegs)
-    (_hrc : env.load 1 0 8 = rc.toBitVec) :
+    (hpar : AllOf (fun p : Reg64 × Nat => env.regs p.1 = (c p.2).toBitVec) parRegs) :
     m.regs.get64 .r12 = (roundCL a c rc 18).toBitVec := by
-  first_lane hx hm _hb hregs hslots hpar _hrc reg
+  first_lane hx hm hregs hslots hpar []
 
 theorem first_slot_232 [Labels] {env : Env} {m : MachineData} {S : SState} {x : Exit}
     (hx : exec firstHalf startBody = some (S, x)) (hm : Match env S m)
@@ -185,247 +185,224 @@ theorem first_slot_232 [Labels] {env : Env} {m : MachineData} {S : SState} {x : 
     (hpar : AllOf (fun p : Reg64 × Nat => env.regs p.1 = (c p.2).toBitVec) parRegs)
     (hrc : env.load 1 0 8 = rc.toBitVec) :
     WordAt m.dmem (b + BitVec.ofNat 64 232) (roundCL a c rc 0).toBitVec := by
-  first_lane hx hm hb hregs hslots hpar hrc slot
+  first_lane hx hm hregs hslots hpar [hrc] using hb
 
 theorem first_slot_184 [Labels] {env : Env} {m : MachineData} {S : SState} {x : Exit}
     (hx : exec firstHalf startBody = some (S, x)) (hm : Match env S m)
     {b : BitVec 64} (hb : env.regions[0]? = some (b, 296)) {a c : Nat → UInt64} {rc : UInt64}
     (hregs : AllOf (fun p : Reg64 × Nat => env.regs p.1 = (a p.2).toBitVec) laneRegs)
     (hslots : AllOf (fun p : Nat × Nat => env.load 0 p.1 8 = (a p.2).toBitVec) laneSlots)
-    (hpar : AllOf (fun p : Reg64 × Nat => env.regs p.1 = (c p.2).toBitVec) parRegs)
-    (_hrc : env.load 1 0 8 = rc.toBitVec) :
+    (hpar : AllOf (fun p : Reg64 × Nat => env.regs p.1 = (c p.2).toBitVec) parRegs) :
     WordAt m.dmem (b + BitVec.ofNat 64 184) (roundCL a c rc 1).toBitVec := by
-  first_lane hx hm hb hregs hslots hpar _hrc slot
+  first_lane hx hm hregs hslots hpar [] using hb
 
 theorem first_slot_208 [Labels] {env : Env} {m : MachineData} {S : SState} {x : Exit}
     (hx : exec firstHalf startBody = some (S, x)) (hm : Match env S m)
     {b : BitVec 64} (hb : env.regions[0]? = some (b, 296)) {a c : Nat → UInt64} {rc : UInt64}
     (hregs : AllOf (fun p : Reg64 × Nat => env.regs p.1 = (a p.2).toBitVec) laneRegs)
     (hslots : AllOf (fun p : Nat × Nat => env.load 0 p.1 8 = (a p.2).toBitVec) laneSlots)
-    (hpar : AllOf (fun p : Reg64 × Nat => env.regs p.1 = (c p.2).toBitVec) parRegs)
-    (_hrc : env.load 1 0 8 = rc.toBitVec) :
+    (hpar : AllOf (fun p : Reg64 × Nat => env.regs p.1 = (c p.2).toBitVec) parRegs) :
     WordAt m.dmem (b + BitVec.ofNat 64 208) (roundCL a c rc 2).toBitVec := by
-  first_lane hx hm hb hregs hslots hpar _hrc slot
+  first_lane hx hm hregs hslots hpar [] using hb
 
 theorem first_slot_16 [Labels] {env : Env} {m : MachineData} {S : SState} {x : Exit}
     (hx : exec firstHalf startBody = some (S, x)) (hm : Match env S m)
     {b : BitVec 64} (hb : env.regions[0]? = some (b, 296)) {a c : Nat → UInt64} {rc : UInt64}
     (hregs : AllOf (fun p : Reg64 × Nat => env.regs p.1 = (a p.2).toBitVec) laneRegs)
     (hslots : AllOf (fun p : Nat × Nat => env.load 0 p.1 8 = (a p.2).toBitVec) laneSlots)
-    (hpar : AllOf (fun p : Reg64 × Nat => env.regs p.1 = (c p.2).toBitVec) parRegs)
-    (_hrc : env.load 1 0 8 = rc.toBitVec) :
+    (hpar : AllOf (fun p : Reg64 × Nat => env.regs p.1 = (c p.2).toBitVec) parRegs) :
     WordAt m.dmem (b + BitVec.ofNat 64 16) (roundCL a c rc 3).toBitVec := by
-  first_lane hx hm hb hregs hslots hpar _hrc slot
+  first_lane hx hm hregs hslots hpar [] using hb
 
 theorem first_slot_128 [Labels] {env : Env} {m : MachineData} {S : SState} {x : Exit}
     (hx : exec firstHalf startBody = some (S, x)) (hm : Match env S m)
     {b : BitVec 64} (hb : env.regions[0]? = some (b, 296)) {a c : Nat → UInt64} {rc : UInt64}
     (hregs : AllOf (fun p : Reg64 × Nat => env.regs p.1 = (a p.2).toBitVec) laneRegs)
     (hslots : AllOf (fun p : Nat × Nat => env.load 0 p.1 8 = (a p.2).toBitVec) laneSlots)
-    (hpar : AllOf (fun p : Reg64 × Nat => env.regs p.1 = (c p.2).toBitVec) parRegs)
-    (_hrc : env.load 1 0 8 = rc.toBitVec) :
+    (hpar : AllOf (fun p : Reg64 × Nat => env.regs p.1 = (c p.2).toBitVec) parRegs) :
     WordAt m.dmem (b + BitVec.ofNat 64 128) (roundCL a c rc 4).toBitVec := by
-  first_lane hx hm hb hregs hslots hpar _hrc slot
+  first_lane hx hm hregs hslots hpar [] using hb
 
 theorem first_slot_48 [Labels] {env : Env} {m : MachineData} {S : SState} {x : Exit}
     (hx : exec firstHalf startBody = some (S, x)) (hm : Match env S m)
     {b : BitVec 64} (hb : env.regions[0]? = some (b, 296)) {a c : Nat → UInt64} {rc : UInt64}
     (hregs : AllOf (fun p : Reg64 × Nat => env.regs p.1 = (a p.2).toBitVec) laneRegs)
     (hslots : AllOf (fun p : Nat × Nat => env.load 0 p.1 8 = (a p.2).toBitVec) laneSlots)
-    (hpar : AllOf (fun p : Reg64 × Nat => env.regs p.1 = (c p.2).toBitVec) parRegs)
-    (_hrc : env.load 1 0 8 = rc.toBitVec) :
+    (hpar : AllOf (fun p : Reg64 × Nat => env.regs p.1 = (c p.2).toBitVec) parRegs) :
     WordAt m.dmem (b + BitVec.ofNat 64 48) (roundCL a c rc 5).toBitVec := by
-  first_lane hx hm hb hregs hslots hpar _hrc slot
+  first_lane hx hm hregs hslots hpar [] using hb
 
 theorem first_slot_24 [Labels] {env : Env} {m : MachineData} {S : SState} {x : Exit}
     (hx : exec firstHalf startBody = some (S, x)) (hm : Match env S m)
     {b : BitVec 64} (hb : env.regions[0]? = some (b, 296)) {a c : Nat → UInt64} {rc : UInt64}
     (hregs : AllOf (fun p : Reg64 × Nat => env.regs p.1 = (a p.2).toBitVec) laneRegs)
     (hslots : AllOf (fun p : Nat × Nat => env.load 0 p.1 8 = (a p.2).toBitVec) laneSlots)
-    (hpar : AllOf (fun p : Reg64 × Nat => env.regs p.1 = (c p.2).toBitVec) parRegs)
-    (_hrc : env.load 1 0 8 = rc.toBitVec) :
+    (hpar : AllOf (fun p : Reg64 × Nat => env.regs p.1 = (c p.2).toBitVec) parRegs) :
     WordAt m.dmem (b + BitVec.ofNat 64 24) (roundCL a c rc 6).toBitVec := by
-  first_lane hx hm hb hregs hslots hpar _hrc slot
+  first_lane hx hm hregs hslots hpar [] using hb
 
 theorem first_slot_192 [Labels] {env : Env} {m : MachineData} {S : SState} {x : Exit}
     (hx : exec firstHalf startBody = some (S, x)) (hm : Match env S m)
     {b : BitVec 64} (hb : env.regions[0]? = some (b, 296)) {a c : Nat → UInt64} {rc : UInt64}
     (hregs : AllOf (fun p : Reg64 × Nat => env.regs p.1 = (a p.2).toBitVec) laneRegs)
     (hslots : AllOf (fun p : Nat × Nat => env.load 0 p.1 8 = (a p.2).toBitVec) laneSlots)
-    (hpar : AllOf (fun p : Reg64 × Nat => env.regs p.1 = (c p.2).toBitVec) parRegs)
-    (_hrc : env.load 1 0 8 = rc.toBitVec) :
+    (hpar : AllOf (fun p : Reg64 × Nat => env.regs p.1 = (c p.2).toBitVec) parRegs) :
     WordAt m.dmem (b + BitVec.ofNat 64 192) (roundCL a c rc 7).toBitVec := by
-  first_lane hx hm hb hregs hslots hpar _hrc slot
+  first_lane hx hm hregs hslots hpar [] using hb
 
 theorem first_slot_200 [Labels] {env : Env} {m : MachineData} {S : SState} {x : Exit}
     (hx : exec firstHalf startBody = some (S, x)) (hm : Match env S m)
     {b : BitVec 64} (hb : env.regions[0]? = some (b, 296)) {a c : Nat → UInt64} {rc : UInt64}
     (hregs : AllOf (fun p : Reg64 × Nat => env.regs p.1 = (a p.2).toBitVec) laneRegs)
     (hslots : AllOf (fun p : Nat × Nat => env.load 0 p.1 8 = (a p.2).toBitVec) laneSlots)
-    (hpar : AllOf (fun p : Reg64 × Nat => env.regs p.1 = (c p.2).toBitVec) parRegs)
-    (_hrc : env.load 1 0 8 = rc.toBitVec) :
+    (hpar : AllOf (fun p : Reg64 × Nat => env.regs p.1 = (c p.2).toBitVec) parRegs) :
     WordAt m.dmem (b + BitVec.ofNat 64 200) (roundCL a c rc 8).toBitVec := by
-  first_lane hx hm hb hregs hslots hpar _hrc slot
+  first_lane hx hm hregs hslots hpar [] using hb
 
 theorem first_slot_152 [Labels] {env : Env} {m : MachineData} {S : SState} {x : Exit}
     (hx : exec firstHalf startBody = some (S, x)) (hm : Match env S m)
     {b : BitVec 64} (hb : env.regions[0]? = some (b, 296)) {a c : Nat → UInt64} {rc : UInt64}
     (hregs : AllOf (fun p : Reg64 × Nat => env.regs p.1 = (a p.2).toBitVec) laneRegs)
     (hslots : AllOf (fun p : Nat × Nat => env.load 0 p.1 8 = (a p.2).toBitVec) laneSlots)
-    (hpar : AllOf (fun p : Reg64 × Nat => env.regs p.1 = (c p.2).toBitVec) parRegs)
-    (_hrc : env.load 1 0 8 = rc.toBitVec) :
+    (hpar : AllOf (fun p : Reg64 × Nat => env.regs p.1 = (c p.2).toBitVec) parRegs) :
     WordAt m.dmem (b + BitVec.ofNat 64 152) (roundCL a c rc 9).toBitVec := by
-  first_lane hx hm hb hregs hslots hpar _hrc slot
+  first_lane hx hm hregs hslots hpar [] using hb
 
 theorem first_slot_32 [Labels] {env : Env} {m : MachineData} {S : SState} {x : Exit}
     (hx : exec firstHalf startBody = some (S, x)) (hm : Match env S m)
     {b : BitVec 64} (hb : env.regions[0]? = some (b, 296)) {a c : Nat → UInt64} {rc : UInt64}
     (hregs : AllOf (fun p : Reg64 × Nat => env.regs p.1 = (a p.2).toBitVec) laneRegs)
     (hslots : AllOf (fun p : Nat × Nat => env.load 0 p.1 8 = (a p.2).toBitVec) laneSlots)
-    (hpar : AllOf (fun p : Reg64 × Nat => env.regs p.1 = (c p.2).toBitVec) parRegs)
-    (_hrc : env.load 1 0 8 = rc.toBitVec) :
+    (hpar : AllOf (fun p : Reg64 × Nat => env.regs p.1 = (c p.2).toBitVec) parRegs) :
     WordAt m.dmem (b + BitVec.ofNat 64 32) (roundCL a c rc 10).toBitVec := by
-  first_lane hx hm hb hregs hslots hpar _hrc slot
+  first_lane hx hm hregs hslots hpar [] using hb
 
 theorem first_slot_0 [Labels] {env : Env} {m : MachineData} {S : SState} {x : Exit}
     (hx : exec firstHalf startBody = some (S, x)) (hm : Match env S m)
     {b : BitVec 64} (hb : env.regions[0]? = some (b, 296)) {a c : Nat → UInt64} {rc : UInt64}
     (hregs : AllOf (fun p : Reg64 × Nat => env.regs p.1 = (a p.2).toBitVec) laneRegs)
     (hslots : AllOf (fun p : Nat × Nat => env.load 0 p.1 8 = (a p.2).toBitVec) laneSlots)
-    (hpar : AllOf (fun p : Reg64 × Nat => env.regs p.1 = (c p.2).toBitVec) parRegs)
-    (_hrc : env.load 1 0 8 = rc.toBitVec) :
+    (hpar : AllOf (fun p : Reg64 × Nat => env.regs p.1 = (c p.2).toBitVec) parRegs) :
     WordAt m.dmem (b + BitVec.ofNat 64 0) (roundCL a c rc 11).toBitVec := by
-  first_lane hx hm hb hregs hslots hpar _hrc slot
+  first_lane hx hm hregs hslots hpar [] using hb
 
 theorem first_slot_120 [Labels] {env : Env} {m : MachineData} {S : SState} {x : Exit}
     (hx : exec firstHalf startBody = some (S, x)) (hm : Match env S m)
     {b : BitVec 64} (hb : env.regions[0]? = some (b, 296)) {a c : Nat → UInt64} {rc : UInt64}
     (hregs : AllOf (fun p : Reg64 × Nat => env.regs p.1 = (a p.2).toBitVec) laneRegs)
     (hslots : AllOf (fun p : Nat × Nat => env.load 0 p.1 8 = (a p.2).toBitVec) laneSlots)
-    (hpar : AllOf (fun p : Reg64 × Nat => env.regs p.1 = (c p.2).toBitVec) parRegs)
-    (_hrc : env.load 1 0 8 = rc.toBitVec) :
+    (hpar : AllOf (fun p : Reg64 × Nat => env.regs p.1 = (c p.2).toBitVec) parRegs) :
     WordAt m.dmem (b + BitVec.ofNat 64 120) (roundCL a c rc 12).toBitVec := by
-  first_lane hx hm hb hregs hslots hpar _hrc slot
+  first_lane hx hm hregs hslots hpar [] using hb
 
 theorem first_slot_40 [Labels] {env : Env} {m : MachineData} {S : SState} {x : Exit}
     (hx : exec firstHalf startBody = some (S, x)) (hm : Match env S m)
     {b : BitVec 64} (hb : env.regions[0]? = some (b, 296)) {a c : Nat → UInt64} {rc : UInt64}
     (hregs : AllOf (fun p : Reg64 × Nat => env.regs p.1 = (a p.2).toBitVec) laneRegs)
     (hslots : AllOf (fun p : Nat × Nat => env.load 0 p.1 8 = (a p.2).toBitVec) laneSlots)
-    (hpar : AllOf (fun p : Reg64 × Nat => env.regs p.1 = (c p.2).toBitVec) parRegs)
-    (_hrc : env.load 1 0 8 = rc.toBitVec) :
+    (hpar : AllOf (fun p : Reg64 × Nat => env.regs p.1 = (c p.2).toBitVec) parRegs) :
     WordAt m.dmem (b + BitVec.ofNat 64 40) (roundCL a c rc 13).toBitVec := by
-  first_lane hx hm hb hregs hslots hpar _hrc slot
+  first_lane hx hm hregs hslots hpar [] using hb
 
 theorem first_slot_88 [Labels] {env : Env} {m : MachineData} {S : SState} {x : Exit}
     (hx : exec firstHalf startBody = some (S, x)) (hm : Match env S m)
     {b : BitVec 64} (hb : env.regions[0]? = some (b, 296)) {a c : Nat → UInt64} {rc : UInt64}
     (hregs : AllOf (fun p : Reg64 × Nat => env.regs p.1 = (a p.2).toBitVec) laneRegs)
     (hslots : AllOf (fun p : Nat × Nat => env.load 0 p.1 8 = (a p.2).toBitVec) laneSlots)
-    (hpar : AllOf (fun p : Reg64 × Nat => env.regs p.1 = (c p.2).toBitVec) parRegs)
-    (_hrc : env.load 1 0 8 = rc.toBitVec) :
+    (hpar : AllOf (fun p : Reg64 × Nat => env.regs p.1 = (c p.2).toBitVec) parRegs) :
     WordAt m.dmem (b + BitVec.ofNat 64 88) (roundCL a c rc 14).toBitVec := by
-  first_lane hx hm hb hregs hslots hpar _hrc slot
+  first_lane hx hm hregs hslots hpar [] using hb
 
 theorem first_slot_96 [Labels] {env : Env} {m : MachineData} {S : SState} {x : Exit}
     (hx : exec firstHalf startBody = some (S, x)) (hm : Match env S m)
     {b : BitVec 64} (hb : env.regions[0]? = some (b, 296)) {a c : Nat → UInt64} {rc : UInt64}
     (hregs : AllOf (fun p : Reg64 × Nat => env.regs p.1 = (a p.2).toBitVec) laneRegs)
     (hslots : AllOf (fun p : Nat × Nat => env.load 0 p.1 8 = (a p.2).toBitVec) laneSlots)
-    (hpar : AllOf (fun p : Reg64 × Nat => env.regs p.1 = (c p.2).toBitVec) parRegs)
-    (_hrc : env.load 1 0 8 = rc.toBitVec) :
+    (hpar : AllOf (fun p : Reg64 × Nat => env.regs p.1 = (c p.2).toBitVec) parRegs) :
     WordAt m.dmem (b + BitVec.ofNat 64 96) (roundCL a c rc 15).toBitVec := by
-  first_lane hx hm hb hregs hslots hpar _hrc slot
+  first_lane hx hm hregs hslots hpar [] using hb
 
 theorem first_slot_80 [Labels] {env : Env} {m : MachineData} {S : SState} {x : Exit}
     (hx : exec firstHalf startBody = some (S, x)) (hm : Match env S m)
     {b : BitVec 64} (hb : env.regions[0]? = some (b, 296)) {a c : Nat → UInt64} {rc : UInt64}
     (hregs : AllOf (fun p : Reg64 × Nat => env.regs p.1 = (a p.2).toBitVec) laneRegs)
     (hslots : AllOf (fun p : Nat × Nat => env.load 0 p.1 8 = (a p.2).toBitVec) laneSlots)
-    (hpar : AllOf (fun p : Reg64 × Nat => env.regs p.1 = (c p.2).toBitVec) parRegs)
-    (_hrc : env.load 1 0 8 = rc.toBitVec) :
+    (hpar : AllOf (fun p : Reg64 × Nat => env.regs p.1 = (c p.2).toBitVec) parRegs) :
     WordAt m.dmem (b + BitVec.ofNat 64 80) (roundCL a c rc 16).toBitVec := by
-  first_lane hx hm hb hregs hslots hpar _hrc slot
+  first_lane hx hm hregs hslots hpar [] using hb
 
 theorem first_slot_56 [Labels] {env : Env} {m : MachineData} {S : SState} {x : Exit}
     (hx : exec firstHalf startBody = some (S, x)) (hm : Match env S m)
     {b : BitVec 64} (hb : env.regions[0]? = some (b, 296)) {a c : Nat → UInt64} {rc : UInt64}
     (hregs : AllOf (fun p : Reg64 × Nat => env.regs p.1 = (a p.2).toBitVec) laneRegs)
     (hslots : AllOf (fun p : Nat × Nat => env.load 0 p.1 8 = (a p.2).toBitVec) laneSlots)
-    (hpar : AllOf (fun p : Reg64 × Nat => env.regs p.1 = (c p.2).toBitVec) parRegs)
-    (_hrc : env.load 1 0 8 = rc.toBitVec) :
+    (hpar : AllOf (fun p : Reg64 × Nat => env.regs p.1 = (c p.2).toBitVec) parRegs) :
     WordAt m.dmem (b + BitVec.ofNat 64 56) (roundCL a c rc 17).toBitVec := by
-  first_lane hx hm hb hregs hslots hpar _hrc slot
+  first_lane hx hm hregs hslots hpar [] using hb
 
 theorem first_slot_8 [Labels] {env : Env} {m : MachineData} {S : SState} {x : Exit}
     (hx : exec firstHalf startBody = some (S, x)) (hm : Match env S m)
     {b : BitVec 64} (hb : env.regions[0]? = some (b, 296)) {a c : Nat → UInt64} {rc : UInt64}
     (hregs : AllOf (fun p : Reg64 × Nat => env.regs p.1 = (a p.2).toBitVec) laneRegs)
     (hslots : AllOf (fun p : Nat × Nat => env.load 0 p.1 8 = (a p.2).toBitVec) laneSlots)
-    (hpar : AllOf (fun p : Reg64 × Nat => env.regs p.1 = (c p.2).toBitVec) parRegs)
-    (_hrc : env.load 1 0 8 = rc.toBitVec) :
+    (hpar : AllOf (fun p : Reg64 × Nat => env.regs p.1 = (c p.2).toBitVec) parRegs) :
     WordAt m.dmem (b + BitVec.ofNat 64 8) (roundCL a c rc 19).toBitVec := by
-  first_lane hx hm hb hregs hslots hpar _hrc slot
+  first_lane hx hm hregs hslots hpar [] using hb
 
 theorem first_slot_136 [Labels] {env : Env} {m : MachineData} {S : SState} {x : Exit}
     (hx : exec firstHalf startBody = some (S, x)) (hm : Match env S m)
     {b : BitVec 64} (hb : env.regions[0]? = some (b, 296)) {a c : Nat → UInt64} {rc : UInt64}
     (hregs : AllOf (fun p : Reg64 × Nat => env.regs p.1 = (a p.2).toBitVec) laneRegs)
     (hslots : AllOf (fun p : Nat × Nat => env.load 0 p.1 8 = (a p.2).toBitVec) laneSlots)
-    (hpar : AllOf (fun p : Reg64 × Nat => env.regs p.1 = (c p.2).toBitVec) parRegs)
-    (_hrc : env.load 1 0 8 = rc.toBitVec) :
+    (hpar : AllOf (fun p : Reg64 × Nat => env.regs p.1 = (c p.2).toBitVec) parRegs) :
     WordAt m.dmem (b + BitVec.ofNat 64 136) (roundCL a c rc 20).toBitVec := by
-  first_lane hx hm hb hregs hslots hpar _hrc slot
+  first_lane hx hm hregs hslots hpar [] using hb
 
 theorem first_slot_144 [Labels] {env : Env} {m : MachineData} {S : SState} {x : Exit}
     (hx : exec firstHalf startBody = some (S, x)) (hm : Match env S m)
     {b : BitVec 64} (hb : env.regions[0]? = some (b, 296)) {a c : Nat → UInt64} {rc : UInt64}
     (hregs : AllOf (fun p : Reg64 × Nat => env.regs p.1 = (a p.2).toBitVec) laneRegs)
     (hslots : AllOf (fun p : Nat × Nat => env.load 0 p.1 8 = (a p.2).toBitVec) laneSlots)
-    (hpar : AllOf (fun p : Reg64 × Nat => env.regs p.1 = (c p.2).toBitVec) parRegs)
-    (_hrc : env.load 1 0 8 = rc.toBitVec) :
+    (hpar : AllOf (fun p : Reg64 × Nat => env.regs p.1 = (c p.2).toBitVec) parRegs) :
     WordAt m.dmem (b + BitVec.ofNat 64 144) (roundCL a c rc 21).toBitVec := by
-  first_lane hx hm hb hregs hslots hpar _hrc slot
+  first_lane hx hm hregs hslots hpar [] using hb
 
 theorem first_slot_72 [Labels] {env : Env} {m : MachineData} {S : SState} {x : Exit}
     (hx : exec firstHalf startBody = some (S, x)) (hm : Match env S m)
     {b : BitVec 64} (hb : env.regions[0]? = some (b, 296)) {a c : Nat → UInt64} {rc : UInt64}
     (hregs : AllOf (fun p : Reg64 × Nat => env.regs p.1 = (a p.2).toBitVec) laneRegs)
     (hslots : AllOf (fun p : Nat × Nat => env.load 0 p.1 8 = (a p.2).toBitVec) laneSlots)
-    (hpar : AllOf (fun p : Reg64 × Nat => env.regs p.1 = (c p.2).toBitVec) parRegs)
-    (_hrc : env.load 1 0 8 = rc.toBitVec) :
+    (hpar : AllOf (fun p : Reg64 × Nat => env.regs p.1 = (c p.2).toBitVec) parRegs) :
     WordAt m.dmem (b + BitVec.ofNat 64 72) (roundCL a c rc 23).toBitVec := by
-  first_lane hx hm hb hregs hslots hpar _hrc slot
+  first_lane hx hm hregs hslots hpar [] using hb
 
 theorem first_reg_rdx [Labels] {env : Env} {m : MachineData} {S : SState} {x : Exit}
     (hx : exec firstHalf startBody = some (S, x)) (hm : Match env S m)
-    {b : BitVec 64} (_hb : env.regions[0]? = some (b, 296)) {a c : Nat → UInt64} {rc : UInt64}
+    {a c : Nat → UInt64} {rc : UInt64}
     (hregs : AllOf (fun p : Reg64 × Nat => env.regs p.1 = (a p.2).toBitVec) laneRegs)
     (hslots : AllOf (fun p : Nat × Nat => env.load 0 p.1 8 = (a p.2).toBitVec) laneSlots)
-    (hpar : AllOf (fun p : Reg64 × Nat => env.regs p.1 = (c p.2).toBitVec) parRegs)
-    (_hrc : env.load 1 0 8 = rc.toBitVec) :
+    (hpar : AllOf (fun p : Reg64 × Nat => env.regs p.1 = (c p.2).toBitVec) parRegs) :
     m.regs.get64 .rdx = (roundCL a c rc 16).toBitVec := by
-  first_lane hx hm _hb hregs hslots hpar _hrc reg
+  first_lane hx hm hregs hslots hpar []
 
 theorem first_reg_r13 [Labels] {env : Env} {m : MachineData} {S : SState} {x : Exit}
     (hx : exec firstHalf startBody = some (S, x)) (hm : Match env S m)
-    {b : BitVec 64} (_hb : env.regions[0]? = some (b, 296)) {a c : Nat → UInt64} {rc : UInt64}
+    {a c : Nat → UInt64} {rc : UInt64}
     (hregs : AllOf (fun p : Reg64 × Nat => env.regs p.1 = (a p.2).toBitVec) laneRegs)
     (hslots : AllOf (fun p : Nat × Nat => env.load 0 p.1 8 = (a p.2).toBitVec) laneSlots)
-    (hpar : AllOf (fun p : Reg64 × Nat => env.regs p.1 = (c p.2).toBitVec) parRegs)
-    (_hrc : env.load 1 0 8 = rc.toBitVec) :
+    (hpar : AllOf (fun p : Reg64 × Nat => env.regs p.1 = (c p.2).toBitVec) parRegs) :
     m.regs.get64 .r13 = (roundCL a c rc 22).toBitVec := by
-  first_lane hx hm _hb hregs hslots hpar _hrc reg
+  first_lane hx hm hregs hslots hpar []
 
 theorem first_reg_rcx [Labels] {env : Env} {m : MachineData} {S : SState} {x : Exit}
     (hx : exec firstHalf startBody = some (S, x)) (hm : Match env S m)
-    {b : BitVec 64} (_hb : env.regions[0]? = some (b, 296)) {a c : Nat → UInt64} {rc : UInt64}
+    {a c : Nat → UInt64} {rc : UInt64}
     (hregs : AllOf (fun p : Reg64 × Nat => env.regs p.1 = (a p.2).toBitVec) laneRegs)
     (hslots : AllOf (fun p : Nat × Nat => env.load 0 p.1 8 = (a p.2).toBitVec) laneSlots)
     (hpar : AllOf (fun p : Reg64 × Nat => env.regs p.1 = (c p.2).toBitVec) parRegs)
     (hrc : env.load 1 0 8 = rc.toBitVec) :
     m.regs.get64 .rcx = (roundCL a c rc 0).toBitVec := by
-  first_lane hx hm _hb hregs hslots hpar hrc reg
+  first_lane hx hm hregs hslots hpar [hrc]
 
 theorem first_parity_rax [Labels] {env : Env} {m : MachineData} {S : SState} {x : Exit}
     (hx : exec firstHalf startBody = some (S, x)) (hm : Match env S m)
@@ -436,10 +413,10 @@ theorem first_parity_rax [Labels] {env : Env} {m : MachineData} {S : SState} {x 
     (hrc : env.load 1 0 8 = rc.toBitVec) :
     m.regs.get64 .rax = (newPar a c rc 0).toBitVec := by
   have h0 := first_slot_232 hx hm hb hregs hslots hpar hrc
-  have h5 := first_slot_48 hx hm hb hregs hslots hpar hrc
-  have h10 := first_slot_32 hx hm hb hregs hslots hpar hrc
-  have h15 := first_slot_96 hx hm hb hregs hslots hpar hrc
-  have h20 := first_slot_136 hx hm hb hregs hslots hpar hrc
+  have h5 := first_slot_48 (rc := rc) hx hm hb hregs hslots hpar
+  have h10 := first_slot_32 (rc := rc) hx hm hb hregs hslots hpar
+  have h15 := first_slot_96 (rc := rc) hx hm hb hregs hslots hpar
+  have h20 := first_slot_136 (rc := rc) hx hm hb hregs hslots hpar
   rw [firstBody] at hx
   cases hx
   have e0 := wordAt_eq (wordAt_write hm hb (o := 232) (by decide) rfl) h0
@@ -459,14 +436,13 @@ theorem first_parity_r10 [Labels] {env : Env} {m : MachineData} {S : SState} {x 
     {b : BitVec 64} (hb : env.regions[0]? = some (b, 296)) {a c : Nat → UInt64} {rc : UInt64}
     (hregs : AllOf (fun p : Reg64 × Nat => env.regs p.1 = (a p.2).toBitVec) laneRegs)
     (hslots : AllOf (fun p : Nat × Nat => env.load 0 p.1 8 = (a p.2).toBitVec) laneSlots)
-    (hpar : AllOf (fun p : Reg64 × Nat => env.regs p.1 = (c p.2).toBitVec) parRegs)
-    (hrc : env.load 1 0 8 = rc.toBitVec) :
+    (hpar : AllOf (fun p : Reg64 × Nat => env.regs p.1 = (c p.2).toBitVec) parRegs) :
     m.regs.get64 .r10 = (newPar a c rc 1).toBitVec := by
-  have h1 := first_slot_184 hx hm hb hregs hslots hpar hrc
-  have h6 := first_slot_24 hx hm hb hregs hslots hpar hrc
-  have h11 := first_slot_0 hx hm hb hregs hslots hpar hrc
-  have h16 := first_slot_80 hx hm hb hregs hslots hpar hrc
-  have h21 := first_slot_144 hx hm hb hregs hslots hpar hrc
+  have h1 := first_slot_184 (rc := rc) hx hm hb hregs hslots hpar
+  have h6 := first_slot_24 (rc := rc) hx hm hb hregs hslots hpar
+  have h11 := first_slot_0 (rc := rc) hx hm hb hregs hslots hpar
+  have h16 := first_slot_80 (rc := rc) hx hm hb hregs hslots hpar
+  have h21 := first_slot_144 (rc := rc) hx hm hb hregs hslots hpar
   rw [firstBody] at hx
   cases hx
   have e1 := wordAt_eq (wordAt_write hm hb (o := 184) (by decide) rfl) h1
@@ -486,14 +462,13 @@ theorem first_parity_rbx [Labels] {env : Env} {m : MachineData} {S : SState} {x 
     {b : BitVec 64} (hb : env.regions[0]? = some (b, 296)) {a c : Nat → UInt64} {rc : UInt64}
     (hregs : AllOf (fun p : Reg64 × Nat => env.regs p.1 = (a p.2).toBitVec) laneRegs)
     (hslots : AllOf (fun p : Nat × Nat => env.load 0 p.1 8 = (a p.2).toBitVec) laneSlots)
-    (hpar : AllOf (fun p : Reg64 × Nat => env.regs p.1 = (c p.2).toBitVec) parRegs)
-    (hrc : env.load 1 0 8 = rc.toBitVec) :
+    (hpar : AllOf (fun p : Reg64 × Nat => env.regs p.1 = (c p.2).toBitVec) parRegs) :
     m.regs.get64 .rbx = (newPar a c rc 2).toBitVec := by
-  have h2 := first_slot_208 hx hm hb hregs hslots hpar hrc
-  have h7 := first_slot_192 hx hm hb hregs hslots hpar hrc
-  have h12 := first_slot_120 hx hm hb hregs hslots hpar hrc
-  have h17 := first_slot_56 hx hm hb hregs hslots hpar hrc
-  have h22 := first_reg_r13 hx hm hb hregs hslots hpar hrc
+  have h2 := first_slot_208 (rc := rc) hx hm hb hregs hslots hpar
+  have h7 := first_slot_192 (rc := rc) hx hm hb hregs hslots hpar
+  have h12 := first_slot_120 (rc := rc) hx hm hb hregs hslots hpar
+  have h17 := first_slot_56 (rc := rc) hx hm hb hregs hslots hpar
+  have h22 := first_reg_r13 (rc := rc) hx hm hregs hslots hpar
   rw [firstBody] at hx
   cases hx
   have e2 := wordAt_eq (wordAt_write hm hb (o := 208) (by decide) rfl) h2
@@ -513,14 +488,13 @@ theorem first_parity_r8 [Labels] {env : Env} {m : MachineData} {S : SState} {x :
     {b : BitVec 64} (hb : env.regions[0]? = some (b, 296)) {a c : Nat → UInt64} {rc : UInt64}
     (hregs : AllOf (fun p : Reg64 × Nat => env.regs p.1 = (a p.2).toBitVec) laneRegs)
     (hslots : AllOf (fun p : Nat × Nat => env.load 0 p.1 8 = (a p.2).toBitVec) laneSlots)
-    (hpar : AllOf (fun p : Reg64 × Nat => env.regs p.1 = (c p.2).toBitVec) parRegs)
-    (hrc : env.load 1 0 8 = rc.toBitVec) :
+    (hpar : AllOf (fun p : Reg64 × Nat => env.regs p.1 = (c p.2).toBitVec) parRegs) :
     m.regs.get64 .r8 = (newPar a c rc 3).toBitVec := by
-  have h3 := first_slot_16 hx hm hb hregs hslots hpar hrc
-  have h8 := first_slot_200 hx hm hb hregs hslots hpar hrc
-  have h13 := first_slot_40 hx hm hb hregs hslots hpar hrc
-  have h18 := first_reg_r12 hx hm hb hregs hslots hpar hrc
-  have h23 := first_slot_72 hx hm hb hregs hslots hpar hrc
+  have h3 := first_slot_16 (rc := rc) hx hm hb hregs hslots hpar
+  have h8 := first_slot_200 (rc := rc) hx hm hb hregs hslots hpar
+  have h13 := first_slot_40 (rc := rc) hx hm hb hregs hslots hpar
+  have h18 := first_reg_r12 (rc := rc) hx hm hregs hslots hpar
+  have h23 := first_slot_72 (rc := rc) hx hm hb hregs hslots hpar
   rw [firstBody] at hx
   cases hx
   have e3 := wordAt_eq (wordAt_write hm hb (o := 16) (by decide) rfl) h3
@@ -540,14 +514,13 @@ theorem first_parity_r11 [Labels] {env : Env} {m : MachineData} {S : SState} {x 
     {b : BitVec 64} (hb : env.regions[0]? = some (b, 296)) {a c : Nat → UInt64} {rc : UInt64}
     (hregs : AllOf (fun p : Reg64 × Nat => env.regs p.1 = (a p.2).toBitVec) laneRegs)
     (hslots : AllOf (fun p : Nat × Nat => env.load 0 p.1 8 = (a p.2).toBitVec) laneSlots)
-    (hpar : AllOf (fun p : Reg64 × Nat => env.regs p.1 = (c p.2).toBitVec) parRegs)
-    (hrc : env.load 1 0 8 = rc.toBitVec) :
+    (hpar : AllOf (fun p : Reg64 × Nat => env.regs p.1 = (c p.2).toBitVec) parRegs) :
     m.regs.get64 .r11 = (newPar a c rc 4).toBitVec := by
-  have h4 := first_slot_128 hx hm hb hregs hslots hpar hrc
-  have h9 := first_slot_152 hx hm hb hregs hslots hpar hrc
-  have h14 := first_slot_88 hx hm hb hregs hslots hpar hrc
-  have h19 := first_slot_8 hx hm hb hregs hslots hpar hrc
-  have h24 := first_reg_rdi hx hm hb hregs hslots hpar hrc
+  have h4 := first_slot_128 (rc := rc) hx hm hb hregs hslots hpar
+  have h9 := first_slot_152 (rc := rc) hx hm hb hregs hslots hpar
+  have h14 := first_slot_88 (rc := rc) hx hm hb hregs hslots hpar
+  have h19 := first_slot_8 (rc := rc) hx hm hb hregs hslots hpar
+  have h24 := first_reg_rdi (rc := rc) hx hm hregs hslots hpar
   rw [firstBody] at hx
   cases hx
   have e4 := wordAt_eq (wordAt_write hm hb (o := 128) (by decide) rfl) h4
@@ -567,10 +540,9 @@ theorem first_rot_r9 [Labels] {env : Env} {m : MachineData} {S : SState} {x : Ex
     {b : BitVec 64} (hb : env.regions[0]? = some (b, 296)) {a c : Nat → UInt64} {rc : UInt64}
     (hregs : AllOf (fun p : Reg64 × Nat => env.regs p.1 = (a p.2).toBitVec) laneRegs)
     (hslots : AllOf (fun p : Nat × Nat => env.load 0 p.1 8 = (a p.2).toBitVec) laneSlots)
-    (hpar : AllOf (fun p : Reg64 × Nat => env.regs p.1 = (c p.2).toBitVec) parRegs)
-    (hrc : env.load 1 0 8 = rc.toBitVec) :
+    (hpar : AllOf (fun p : Reg64 × Nat => env.regs p.1 = (c p.2).toBitVec) parRegs) :
     m.regs.get64 .r9 = (newPar a c rc 3).toBitVec.rotateLeft 1 := by
-  have hc := first_parity_r8 hx hm hb hregs hslots hpar hrc
+  have hc := first_parity_r8 (rc := rc) hx hm hb hregs hslots hpar
   rw [firstBody] at hx
   cases hx
   rw [← hc, hm.regs .r9 _ rfl, hm.regs .r8 _ rfl]
@@ -578,20 +550,20 @@ theorem first_rot_r9 [Labels] {env : Env} {m : MachineData} {S : SState} {x : Ex
 
 theorem first_regs [Labels] {env : Env} {m : MachineData} {S : SState} {x : Exit}
     (hx : exec firstHalf startBody = some (S, x)) (hm : Match env S m)
-    {b : BitVec 64} (hb : env.regions[0]? = some (b, 296)) {a c : Nat → UInt64} {rc : UInt64}
+    {a c : Nat → UInt64} {rc : UInt64}
     (hregs : AllOf (fun p : Reg64 × Nat => env.regs p.1 = (a p.2).toBitVec) laneRegs)
     (hslots : AllOf (fun p : Nat × Nat => env.load 0 p.1 8 = (a p.2).toBitVec) laneSlots)
     (hpar : AllOf (fun p : Reg64 × Nat => env.regs p.1 = (c p.2).toBitVec) parRegs)
     (hrc : env.load 1 0 8 = rc.toBitVec) :
     AllOf (fun p : Reg64 × Nat => m.regs.get64 p.1 = (roundCL a c rc p.2).toBitVec) midLaneRegs :=
-  ⟨first_reg_rsi hx hm hb hregs hslots hpar hrc,
-    first_reg_rdx hx hm hb hregs hslots hpar hrc,
-    first_reg_r12 hx hm hb hregs hslots hpar hrc,
-    first_reg_r14 hx hm hb hregs hslots hpar hrc,
-    first_reg_r13 hx hm hb hregs hslots hpar hrc,
-    first_reg_rbp hx hm hb hregs hslots hpar hrc,
-    first_reg_rdi hx hm hb hregs hslots hpar hrc,
-    first_reg_rcx hx hm hb hregs hslots hpar hrc,
+  ⟨first_reg_rsi hx hm hregs hslots hpar,
+    first_reg_rdx hx hm hregs hslots hpar,
+    first_reg_r12 hx hm hregs hslots hpar,
+    first_reg_r14 hx hm hregs hslots hpar,
+    first_reg_r13 hx hm hregs hslots hpar,
+    first_reg_rbp hx hm hregs hslots hpar,
+    first_reg_rdi hx hm hregs hslots hpar,
+    first_reg_rcx hx hm hregs hslots hpar hrc,
     trivial⟩
 
 theorem first_slots [Labels] {env : Env} {m : MachineData} {S : SState} {x : Exit}
@@ -604,27 +576,27 @@ theorem first_slots [Labels] {env : Env} {m : MachineData} {S : SState} {x : Exi
     AllOf (fun p : Nat × Nat => WordAt m.dmem (b + BitVec.ofNat 64 p.1)
       (roundCL a c rc p.2).toBitVec) midLaneSlots :=
   ⟨first_slot_232 hx hm hb hregs hslots hpar hrc,
-    first_slot_184 hx hm hb hregs hslots hpar hrc,
-    first_slot_208 hx hm hb hregs hslots hpar hrc,
-    first_slot_16 hx hm hb hregs hslots hpar hrc,
-    first_slot_128 hx hm hb hregs hslots hpar hrc,
-    first_slot_48 hx hm hb hregs hslots hpar hrc,
-    first_slot_24 hx hm hb hregs hslots hpar hrc,
-    first_slot_192 hx hm hb hregs hslots hpar hrc,
-    first_slot_200 hx hm hb hregs hslots hpar hrc,
-    first_slot_152 hx hm hb hregs hslots hpar hrc,
-    first_slot_32 hx hm hb hregs hslots hpar hrc,
-    first_slot_0 hx hm hb hregs hslots hpar hrc,
-    first_slot_120 hx hm hb hregs hslots hpar hrc,
-    first_slot_40 hx hm hb hregs hslots hpar hrc,
-    first_slot_88 hx hm hb hregs hslots hpar hrc,
-    first_slot_96 hx hm hb hregs hslots hpar hrc,
-    first_slot_80 hx hm hb hregs hslots hpar hrc,
-    first_slot_56 hx hm hb hregs hslots hpar hrc,
-    first_slot_8 hx hm hb hregs hslots hpar hrc,
-    first_slot_136 hx hm hb hregs hslots hpar hrc,
-    first_slot_144 hx hm hb hregs hslots hpar hrc,
-    first_slot_72 hx hm hb hregs hslots hpar hrc,
+    first_slot_184 hx hm hb hregs hslots hpar,
+    first_slot_208 hx hm hb hregs hslots hpar,
+    first_slot_16 hx hm hb hregs hslots hpar,
+    first_slot_128 hx hm hb hregs hslots hpar,
+    first_slot_48 hx hm hb hregs hslots hpar,
+    first_slot_24 hx hm hb hregs hslots hpar,
+    first_slot_192 hx hm hb hregs hslots hpar,
+    first_slot_200 hx hm hb hregs hslots hpar,
+    first_slot_152 hx hm hb hregs hslots hpar,
+    first_slot_32 hx hm hb hregs hslots hpar,
+    first_slot_0 hx hm hb hregs hslots hpar,
+    first_slot_120 hx hm hb hregs hslots hpar,
+    first_slot_40 hx hm hb hregs hslots hpar,
+    first_slot_88 hx hm hb hregs hslots hpar,
+    first_slot_96 hx hm hb hregs hslots hpar,
+    first_slot_80 hx hm hb hregs hslots hpar,
+    first_slot_56 hx hm hb hregs hslots hpar,
+    first_slot_8 hx hm hb hregs hslots hpar,
+    first_slot_136 hx hm hb hregs hslots hpar,
+    first_slot_144 hx hm hb hregs hslots hpar,
+    first_slot_72 hx hm hb hregs hslots hpar,
     trivial⟩
 
 theorem first_par [Labels] {env : Env} {m : MachineData} {S : SState} {x : Exit}
@@ -636,18 +608,23 @@ theorem first_par [Labels] {env : Env} {m : MachineData} {S : SState} {x : Exit}
     (hrc : env.load 1 0 8 = rc.toBitVec) :
     AllOf (fun p : Reg64 × Nat => m.regs.get64 p.1 = (newPar a c rc p.2).toBitVec) midParRegs :=
   ⟨first_parity_rax hx hm hb hregs hslots hpar hrc,
-    first_parity_r10 hx hm hb hregs hslots hpar hrc,
-    first_parity_rbx hx hm hb hregs hslots hpar hrc,
-    first_parity_r8 hx hm hb hregs hslots hpar hrc,
-    first_parity_r11 hx hm hb hregs hslots hpar hrc,
+    first_parity_r10 hx hm hb hregs hslots hpar,
+    first_parity_rbx hx hm hb hregs hslots hpar,
+    first_parity_r8 hx hm hb hregs hslots hpar,
+    first_parity_r11 hx hm hb hregs hslots hpar,
     trivial⟩
 
 
-macro "second_lane" hx:ident hm:ident hb:ident hregs:ident hslots:ident hpar:ident
-    hrc:ident hrot:ident kind:ident : tactic => do
-  let projection ← if kind.getId == `slot then
-    `(tactic| refine wordAt_of_eq (wordAt_write $hm $hb (by decide) rfl) ?_)
-    else `(tactic| refine (($hm).regs _ _ rfl).trans ?_)
+/-- `second_lane hx hm hregs hslots hpar [hs,*]` proves a lane of the second half held in a
+register; `... using hb` one held in the stack slot of the region `hb` names. `hs`: the facts about
+the round constant and the rotated parity that the lane reads, if any. -/
+syntax "second_lane " ident ident ident ident ident " [" ident,* "]" (" using " ident)? : tactic
+
+macro_rules
+  | `(tactic| second_lane $hx $hm $hregs $hslots $hpar [$hs,*] $[using $hb]?) => do
+  let projection ← match hb with
+    | some hb => `(tactic| refine wordAt_of_eq (wordAt_write $hm $hb (by decide) rfl) ?_)
+    | none => `(tactic| refine (($hm).regs _ _ rfl).trans ?_)
   `(tactic| (
     rw [secondBody] at $hx:ident
     cases ($hx)
@@ -659,98 +636,88 @@ macro "second_lane" hx:ident hm:ident hb:ident hregs:ident hslots:ident hpar:ide
     clear $hm:ident
     simp +instances (disch := decide) only [Sym.eval, SBool.eval, BinOp.apply, UnOp.apply, TernOp.apply,
       CmpOp.apply, low_W64, ext_W64, bytesOf, shiftCount_lit, Width.bits]
-    simp only [h0, h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12, h13, h14, h15, h16, h17, h18, h19, h20, h21, h22, h23, h24, c0, c1, c2, c3, c4, ($hrc), ($hrot), h15r, h16r, h20r, h23r, h0r]
+    simp only [h0, h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12, h13, h14, h15, h16, h17, h18, h19, h20, h21, h22, h23, h24, c0, c1, c2, c3, c4, h15r, h16r, h20r, h23r, h0r, $[$hs:ident],*]
     round_simp
     simp +instances only [Width.bits, BitVec.xor_comm, BitVec.and_comm]
     all_goals ac_rfl))
 
 theorem second_reg_r13 [Labels] {env : Env} {m : MachineData} {S : SState} {x : Exit}
     (hx : exec secondHalf startMid = some (S, x)) (hm : Match env S m)
-    {b : BitVec 64} (_hb : env.regions[0]? = some (b, 296)) {a c : Nat → UInt64} {rc : UInt64}
+    {a c : Nat → UInt64} {rc : UInt64}
     (hregs : AllOf (fun p : Reg64 × Nat => env.regs p.1 = (a p.2).toBitVec) midLaneRegs)
     (hslots : AllOf (fun p : Nat × Nat => env.load 0 p.1 8 = (a p.2).toBitVec) midLaneSlots)
     (hpar : AllOf (fun p : Reg64 × Nat => env.regs p.1 = (c p.2).toBitVec) midParRegs)
     (hrc : env.load 1 8 8 = rc.toBitVec)
     (hrot : env.regs .r9 = (c 3).toBitVec.rotateLeft 1) :
     m.regs.get64 .r13 = (roundCL a c rc 0).toBitVec := by
-  second_lane hx hm _hb hregs hslots hpar hrc hrot reg
+  second_lane hx hm hregs hslots hpar [hrc, hrot]
 
 theorem second_reg_r10 [Labels] {env : Env} {m : MachineData} {S : SState} {x : Exit}
     (hx : exec secondHalf startMid = some (S, x)) (hm : Match env S m)
-    {b : BitVec 64} (_hb : env.regions[0]? = some (b, 296)) {a c : Nat → UInt64} {rc : UInt64}
+    {a c : Nat → UInt64} {rc : UInt64}
     (hregs : AllOf (fun p : Reg64 × Nat => env.regs p.1 = (a p.2).toBitVec) midLaneRegs)
     (hslots : AllOf (fun p : Nat × Nat => env.load 0 p.1 8 = (a p.2).toBitVec) midLaneSlots)
     (hpar : AllOf (fun p : Reg64 × Nat => env.regs p.1 = (c p.2).toBitVec) midParRegs)
-    (_hrc : env.load 1 8 8 = rc.toBitVec)
     (hrot : env.regs .r9 = (c 3).toBitVec.rotateLeft 1) :
     m.regs.get64 .r10 = (roundCL a c rc 1).toBitVec := by
-  second_lane hx hm _hb hregs hslots hpar _hrc hrot reg
+  second_lane hx hm hregs hslots hpar [hrot]
 
 theorem second_reg_r8 [Labels] {env : Env} {m : MachineData} {S : SState} {x : Exit}
     (hx : exec secondHalf startMid = some (S, x)) (hm : Match env S m)
-    {b : BitVec 64} (_hb : env.regions[0]? = some (b, 296)) {a c : Nat → UInt64} {rc : UInt64}
+    {a c : Nat → UInt64} {rc : UInt64}
     (hregs : AllOf (fun p : Reg64 × Nat => env.regs p.1 = (a p.2).toBitVec) midLaneRegs)
     (hslots : AllOf (fun p : Nat × Nat => env.load 0 p.1 8 = (a p.2).toBitVec) midLaneSlots)
-    (hpar : AllOf (fun p : Reg64 × Nat => env.regs p.1 = (c p.2).toBitVec) midParRegs)
-    (_hrc : env.load 1 8 8 = rc.toBitVec)
-    (_hrot : env.regs .r9 = (c 3).toBitVec.rotateLeft 1) :
+    (hpar : AllOf (fun p : Reg64 × Nat => env.regs p.1 = (c p.2).toBitVec) midParRegs) :
     m.regs.get64 .r8 = (roundCL a c rc 3).toBitVec := by
-  second_lane hx hm _hb hregs hslots hpar _hrc _hrot reg
+  second_lane hx hm hregs hslots hpar []
 
 theorem second_reg_rbx [Labels] {env : Env} {m : MachineData} {S : SState} {x : Exit}
     (hx : exec secondHalf startMid = some (S, x)) (hm : Match env S m)
-    {b : BitVec 64} (_hb : env.regions[0]? = some (b, 296)) {a c : Nat → UInt64} {rc : UInt64}
+    {a c : Nat → UInt64} {rc : UInt64}
     (hregs : AllOf (fun p : Reg64 × Nat => env.regs p.1 = (a p.2).toBitVec) midLaneRegs)
     (hslots : AllOf (fun p : Nat × Nat => env.load 0 p.1 8 = (a p.2).toBitVec) midLaneSlots)
-    (hpar : AllOf (fun p : Reg64 × Nat => env.regs p.1 = (c p.2).toBitVec) midParRegs)
-    (_hrc : env.load 1 8 8 = rc.toBitVec)
-    (_hrot : env.regs .r9 = (c 3).toBitVec.rotateLeft 1) :
+    (hpar : AllOf (fun p : Reg64 × Nat => env.regs p.1 = (c p.2).toBitVec) midParRegs) :
     m.regs.get64 .rbx = (roundCL a c rc 12).toBitVec := by
-  second_lane hx hm _hb hregs hslots hpar _hrc _hrot reg
+  second_lane hx hm hregs hslots hpar []
 
 theorem second_reg_rdx [Labels] {env : Env} {m : MachineData} {S : SState} {x : Exit}
     (hx : exec secondHalf startMid = some (S, x)) (hm : Match env S m)
-    {b : BitVec 64} (_hb : env.regions[0]? = some (b, 296)) {a c : Nat → UInt64} {rc : UInt64}
+    {a c : Nat → UInt64} {rc : UInt64}
     (hregs : AllOf (fun p : Reg64 × Nat => env.regs p.1 = (a p.2).toBitVec) midLaneRegs)
     (hslots : AllOf (fun p : Nat × Nat => env.load 0 p.1 8 = (a p.2).toBitVec) midLaneSlots)
     (hpar : AllOf (fun p : Reg64 × Nat => env.regs p.1 = (c p.2).toBitVec) midParRegs)
-    (_hrc : env.load 1 8 8 = rc.toBitVec)
     (hrot : env.regs .r9 = (c 3).toBitVec.rotateLeft 1) :
     m.regs.get64 .rdx = (roundCL a c rc 16).toBitVec := by
-  second_lane hx hm _hb hregs hslots hpar _hrc hrot reg
+  second_lane hx hm hregs hslots hpar [hrot]
 
 theorem second_reg_r12 [Labels] {env : Env} {m : MachineData} {S : SState} {x : Exit}
     (hx : exec secondHalf startMid = some (S, x)) (hm : Match env S m)
-    {b : BitVec 64} (_hb : env.regions[0]? = some (b, 296)) {a c : Nat → UInt64} {rc : UInt64}
+    {a c : Nat → UInt64} {rc : UInt64}
     (hregs : AllOf (fun p : Reg64 × Nat => env.regs p.1 = (a p.2).toBitVec) midLaneRegs)
     (hslots : AllOf (fun p : Nat × Nat => env.load 0 p.1 8 = (a p.2).toBitVec) midLaneSlots)
     (hpar : AllOf (fun p : Reg64 × Nat => env.regs p.1 = (c p.2).toBitVec) midParRegs)
-    (_hrc : env.load 1 8 8 = rc.toBitVec)
     (hrot : env.regs .r9 = (c 3).toBitVec.rotateLeft 1) :
     m.regs.get64 .r12 = (roundCL a c rc 18).toBitVec := by
-  second_lane hx hm _hb hregs hslots hpar _hrc hrot reg
+  second_lane hx hm hregs hslots hpar [hrot]
 
 theorem second_reg_r11 [Labels] {env : Env} {m : MachineData} {S : SState} {x : Exit}
     (hx : exec secondHalf startMid = some (S, x)) (hm : Match env S m)
-    {b : BitVec 64} (_hb : env.regions[0]? = some (b, 296)) {a c : Nat → UInt64} {rc : UInt64}
+    {a c : Nat → UInt64} {rc : UInt64}
     (hregs : AllOf (fun p : Reg64 × Nat => env.regs p.1 = (a p.2).toBitVec) midLaneRegs)
     (hslots : AllOf (fun p : Nat × Nat => env.load 0 p.1 8 = (a p.2).toBitVec) midLaneSlots)
-    (hpar : AllOf (fun p : Reg64 × Nat => env.regs p.1 = (c p.2).toBitVec) midParRegs)
-    (_hrc : env.load 1 8 8 = rc.toBitVec)
-    (_hrot : env.regs .r9 = (c 3).toBitVec.rotateLeft 1) :
+    (hpar : AllOf (fun p : Reg64 × Nat => env.regs p.1 = (c p.2).toBitVec) midParRegs) :
     m.regs.get64 .r11 = (roundCL a c rc 22).toBitVec := by
-  second_lane hx hm _hb hregs hslots hpar _hrc _hrot reg
+  second_lane hx hm hregs hslots hpar []
 
 theorem second_reg_r9 [Labels] {env : Env} {m : MachineData} {S : SState} {x : Exit}
     (hx : exec secondHalf startMid = some (S, x)) (hm : Match env S m)
-    {b : BitVec 64} (_hb : env.regions[0]? = some (b, 296)) {a c : Nat → UInt64} {rc : UInt64}
+    {a c : Nat → UInt64} {rc : UInt64}
     (hregs : AllOf (fun p : Reg64 × Nat => env.regs p.1 = (a p.2).toBitVec) midLaneRegs)
     (hslots : AllOf (fun p : Nat × Nat => env.load 0 p.1 8 = (a p.2).toBitVec) midLaneSlots)
     (hpar : AllOf (fun p : Reg64 × Nat => env.regs p.1 = (c p.2).toBitVec) midParRegs)
-    (_hrc : env.load 1 8 8 = rc.toBitVec)
     (hrot : env.regs .r9 = (c 3).toBitVec.rotateLeft 1) :
     m.regs.get64 .r9 = (roundCL a c rc 24).toBitVec := by
-  second_lane hx hm _hb hregs hslots hpar _hrc hrot reg
+  second_lane hx hm hregs hslots hpar [hrot]
 
 theorem second_slot_64 [Labels] {env : Env} {m : MachineData} {S : SState} {x : Exit}
     (hx : exec secondHalf startMid = some (S, x)) (hm : Match env S m)
@@ -758,43 +725,36 @@ theorem second_slot_64 [Labels] {env : Env} {m : MachineData} {S : SState} {x : 
     (hregs : AllOf (fun p : Reg64 × Nat => env.regs p.1 = (a p.2).toBitVec) midLaneRegs)
     (hslots : AllOf (fun p : Nat × Nat => env.load 0 p.1 8 = (a p.2).toBitVec) midLaneSlots)
     (hpar : AllOf (fun p : Reg64 × Nat => env.regs p.1 = (c p.2).toBitVec) midParRegs)
-    (_hrc : env.load 1 8 8 = rc.toBitVec)
     (hrot : env.regs .r9 = (c 3).toBitVec.rotateLeft 1) :
     WordAt m.dmem (b + BitVec.ofNat 64 64) (roundCL a c rc 2).toBitVec := by
-  second_lane hx hm hb hregs hslots hpar _hrc hrot slot
+  second_lane hx hm hregs hslots hpar [hrot] using hb
 
 theorem second_slot_160 [Labels] {env : Env} {m : MachineData} {S : SState} {x : Exit}
     (hx : exec secondHalf startMid = some (S, x)) (hm : Match env S m)
     {b : BitVec 64} (hb : env.regions[0]? = some (b, 296)) {a c : Nat → UInt64} {rc : UInt64}
     (hregs : AllOf (fun p : Reg64 × Nat => env.regs p.1 = (a p.2).toBitVec) midLaneRegs)
     (hslots : AllOf (fun p : Nat × Nat => env.load 0 p.1 8 = (a p.2).toBitVec) midLaneSlots)
-    (hpar : AllOf (fun p : Reg64 × Nat => env.regs p.1 = (c p.2).toBitVec) midParRegs)
-    (_hrc : env.load 1 8 8 = rc.toBitVec)
-    (_hrot : env.regs .r9 = (c 3).toBitVec.rotateLeft 1) :
+    (hpar : AllOf (fun p : Reg64 × Nat => env.regs p.1 = (c p.2).toBitVec) midParRegs) :
     WordAt m.dmem (b + BitVec.ofNat 64 160) (roundCL a c rc 4).toBitVec := by
-  second_lane hx hm hb hregs hslots hpar _hrc _hrot slot
+  second_lane hx hm hregs hslots hpar [] using hb
 
 theorem second_slot_80 [Labels] {env : Env} {m : MachineData} {S : SState} {x : Exit}
     (hx : exec secondHalf startMid = some (S, x)) (hm : Match env S m)
     {b : BitVec 64} (hb : env.regions[0]? = some (b, 296)) {a c : Nat → UInt64} {rc : UInt64}
     (hregs : AllOf (fun p : Reg64 × Nat => env.regs p.1 = (a p.2).toBitVec) midLaneRegs)
     (hslots : AllOf (fun p : Nat × Nat => env.load 0 p.1 8 = (a p.2).toBitVec) midLaneSlots)
-    (hpar : AllOf (fun p : Reg64 × Nat => env.regs p.1 = (c p.2).toBitVec) midParRegs)
-    (_hrc : env.load 1 8 8 = rc.toBitVec)
-    (_hrot : env.regs .r9 = (c 3).toBitVec.rotateLeft 1) :
+    (hpar : AllOf (fun p : Reg64 × Nat => env.regs p.1 = (c p.2).toBitVec) midParRegs) :
     WordAt m.dmem (b + BitVec.ofNat 64 80) (roundCL a c rc 5).toBitVec := by
-  second_lane hx hm hb hregs hslots hpar _hrc _hrot slot
+  second_lane hx hm hregs hslots hpar [] using hb
 
 theorem second_slot_16 [Labels] {env : Env} {m : MachineData} {S : SState} {x : Exit}
     (hx : exec secondHalf startMid = some (S, x)) (hm : Match env S m)
     {b : BitVec 64} (hb : env.regions[0]? = some (b, 296)) {a c : Nat → UInt64} {rc : UInt64}
     (hregs : AllOf (fun p : Reg64 × Nat => env.regs p.1 = (a p.2).toBitVec) midLaneRegs)
     (hslots : AllOf (fun p : Nat × Nat => env.load 0 p.1 8 = (a p.2).toBitVec) midLaneSlots)
-    (hpar : AllOf (fun p : Reg64 × Nat => env.regs p.1 = (c p.2).toBitVec) midParRegs)
-    (_hrc : env.load 1 8 8 = rc.toBitVec)
-    (_hrot : env.regs .r9 = (c 3).toBitVec.rotateLeft 1) :
+    (hpar : AllOf (fun p : Reg64 × Nat => env.regs p.1 = (c p.2).toBitVec) midParRegs) :
     WordAt m.dmem (b + BitVec.ofNat 64 16) (roundCL a c rc 6).toBitVec := by
-  second_lane hx hm hb hregs hslots hpar _hrc _hrot slot
+  second_lane hx hm hregs hslots hpar [] using hb
 
 theorem second_slot_32 [Labels] {env : Env} {m : MachineData} {S : SState} {x : Exit}
     (hx : exec secondHalf startMid = some (S, x)) (hm : Match env S m)
@@ -802,10 +762,9 @@ theorem second_slot_32 [Labels] {env : Env} {m : MachineData} {S : SState} {x : 
     (hregs : AllOf (fun p : Reg64 × Nat => env.regs p.1 = (a p.2).toBitVec) midLaneRegs)
     (hslots : AllOf (fun p : Nat × Nat => env.load 0 p.1 8 = (a p.2).toBitVec) midLaneSlots)
     (hpar : AllOf (fun p : Reg64 × Nat => env.regs p.1 = (c p.2).toBitVec) midParRegs)
-    (_hrc : env.load 1 8 8 = rc.toBitVec)
     (hrot : env.regs .r9 = (c 3).toBitVec.rotateLeft 1) :
     WordAt m.dmem (b + BitVec.ofNat 64 32) (roundCL a c rc 7).toBitVec := by
-  second_lane hx hm hb hregs hslots hpar _hrc hrot slot
+  second_lane hx hm hregs hslots hpar [hrot] using hb
 
 theorem second_slot_168 [Labels] {env : Env} {m : MachineData} {S : SState} {x : Exit}
     (hx : exec secondHalf startMid = some (S, x)) (hm : Match env S m)
@@ -813,10 +772,9 @@ theorem second_slot_168 [Labels] {env : Env} {m : MachineData} {S : SState} {x :
     (hregs : AllOf (fun p : Reg64 × Nat => env.regs p.1 = (a p.2).toBitVec) midLaneRegs)
     (hslots : AllOf (fun p : Nat × Nat => env.load 0 p.1 8 = (a p.2).toBitVec) midLaneSlots)
     (hpar : AllOf (fun p : Reg64 × Nat => env.regs p.1 = (c p.2).toBitVec) midParRegs)
-    (_hrc : env.load 1 8 8 = rc.toBitVec)
     (hrot : env.regs .r9 = (c 3).toBitVec.rotateLeft 1) :
     WordAt m.dmem (b + BitVec.ofNat 64 168) (roundCL a c rc 8).toBitVec := by
-  second_lane hx hm hb hregs hslots hpar _hrc hrot slot
+  second_lane hx hm hregs hslots hpar [hrot] using hb
 
 theorem second_slot_24 [Labels] {env : Env} {m : MachineData} {S : SState} {x : Exit}
     (hx : exec secondHalf startMid = some (S, x)) (hm : Match env S m)
@@ -824,10 +782,9 @@ theorem second_slot_24 [Labels] {env : Env} {m : MachineData} {S : SState} {x : 
     (hregs : AllOf (fun p : Reg64 × Nat => env.regs p.1 = (a p.2).toBitVec) midLaneRegs)
     (hslots : AllOf (fun p : Nat × Nat => env.load 0 p.1 8 = (a p.2).toBitVec) midLaneSlots)
     (hpar : AllOf (fun p : Reg64 × Nat => env.regs p.1 = (c p.2).toBitVec) midParRegs)
-    (_hrc : env.load 1 8 8 = rc.toBitVec)
     (hrot : env.regs .r9 = (c 3).toBitVec.rotateLeft 1) :
     WordAt m.dmem (b + BitVec.ofNat 64 24) (roundCL a c rc 9).toBitVec := by
-  second_lane hx hm hb hregs hslots hpar _hrc hrot slot
+  second_lane hx hm hregs hslots hpar [hrot] using hb
 
 theorem second_slot_48 [Labels] {env : Env} {m : MachineData} {S : SState} {x : Exit}
     (hx : exec secondHalf startMid = some (S, x)) (hm : Match env S m)
@@ -835,10 +792,9 @@ theorem second_slot_48 [Labels] {env : Env} {m : MachineData} {S : SState} {x : 
     (hregs : AllOf (fun p : Reg64 × Nat => env.regs p.1 = (a p.2).toBitVec) midLaneRegs)
     (hslots : AllOf (fun p : Nat × Nat => env.load 0 p.1 8 = (a p.2).toBitVec) midLaneSlots)
     (hpar : AllOf (fun p : Reg64 × Nat => env.regs p.1 = (c p.2).toBitVec) midParRegs)
-    (_hrc : env.load 1 8 8 = rc.toBitVec)
     (hrot : env.regs .r9 = (c 3).toBitVec.rotateLeft 1) :
     WordAt m.dmem (b + BitVec.ofNat 64 48) (roundCL a c rc 10).toBitVec := by
-  second_lane hx hm hb hregs hslots hpar _hrc hrot slot
+  second_lane hx hm hregs hslots hpar [hrot] using hb
 
 theorem second_slot_56 [Labels] {env : Env} {m : MachineData} {S : SState} {x : Exit}
     (hx : exec secondHalf startMid = some (S, x)) (hm : Match env S m)
@@ -846,21 +802,18 @@ theorem second_slot_56 [Labels] {env : Env} {m : MachineData} {S : SState} {x : 
     (hregs : AllOf (fun p : Reg64 × Nat => env.regs p.1 = (a p.2).toBitVec) midLaneRegs)
     (hslots : AllOf (fun p : Nat × Nat => env.load 0 p.1 8 = (a p.2).toBitVec) midLaneSlots)
     (hpar : AllOf (fun p : Reg64 × Nat => env.regs p.1 = (c p.2).toBitVec) midParRegs)
-    (_hrc : env.load 1 8 8 = rc.toBitVec)
     (hrot : env.regs .r9 = (c 3).toBitVec.rotateLeft 1) :
     WordAt m.dmem (b + BitVec.ofNat 64 56) (roundCL a c rc 11).toBitVec := by
-  second_lane hx hm hb hregs hslots hpar _hrc hrot slot
+  second_lane hx hm hregs hslots hpar [hrot] using hb
 
 theorem second_slot_40 [Labels] {env : Env} {m : MachineData} {S : SState} {x : Exit}
     (hx : exec secondHalf startMid = some (S, x)) (hm : Match env S m)
     {b : BitVec 64} (hb : env.regions[0]? = some (b, 296)) {a c : Nat → UInt64} {rc : UInt64}
     (hregs : AllOf (fun p : Reg64 × Nat => env.regs p.1 = (a p.2).toBitVec) midLaneRegs)
     (hslots : AllOf (fun p : Nat × Nat => env.load 0 p.1 8 = (a p.2).toBitVec) midLaneSlots)
-    (hpar : AllOf (fun p : Reg64 × Nat => env.regs p.1 = (c p.2).toBitVec) midParRegs)
-    (_hrc : env.load 1 8 8 = rc.toBitVec)
-    (_hrot : env.regs .r9 = (c 3).toBitVec.rotateLeft 1) :
+    (hpar : AllOf (fun p : Reg64 × Nat => env.regs p.1 = (c p.2).toBitVec) midParRegs) :
     WordAt m.dmem (b + BitVec.ofNat 64 40) (roundCL a c rc 13).toBitVec := by
-  second_lane hx hm hb hregs hslots hpar _hrc _hrot slot
+  second_lane hx hm hregs hslots hpar [] using hb
 
 theorem second_slot_112 [Labels] {env : Env} {m : MachineData} {S : SState} {x : Exit}
     (hx : exec secondHalf startMid = some (S, x)) (hm : Match env S m)
@@ -868,21 +821,18 @@ theorem second_slot_112 [Labels] {env : Env} {m : MachineData} {S : SState} {x :
     (hregs : AllOf (fun p : Reg64 × Nat => env.regs p.1 = (a p.2).toBitVec) midLaneRegs)
     (hslots : AllOf (fun p : Nat × Nat => env.load 0 p.1 8 = (a p.2).toBitVec) midLaneSlots)
     (hpar : AllOf (fun p : Reg64 × Nat => env.regs p.1 = (c p.2).toBitVec) midParRegs)
-    (_hrc : env.load 1 8 8 = rc.toBitVec)
     (hrot : env.regs .r9 = (c 3).toBitVec.rotateLeft 1) :
     WordAt m.dmem (b + BitVec.ofNat 64 112) (roundCL a c rc 14).toBitVec := by
-  second_lane hx hm hb hregs hslots hpar _hrc hrot slot
+  second_lane hx hm hregs hslots hpar [hrot] using hb
 
 theorem second_slot_72 [Labels] {env : Env} {m : MachineData} {S : SState} {x : Exit}
     (hx : exec secondHalf startMid = some (S, x)) (hm : Match env S m)
     {b : BitVec 64} (hb : env.regions[0]? = some (b, 296)) {a c : Nat → UInt64} {rc : UInt64}
     (hregs : AllOf (fun p : Reg64 × Nat => env.regs p.1 = (a p.2).toBitVec) midLaneRegs)
     (hslots : AllOf (fun p : Nat × Nat => env.load 0 p.1 8 = (a p.2).toBitVec) midLaneSlots)
-    (hpar : AllOf (fun p : Reg64 × Nat => env.regs p.1 = (c p.2).toBitVec) midParRegs)
-    (_hrc : env.load 1 8 8 = rc.toBitVec)
-    (_hrot : env.regs .r9 = (c 3).toBitVec.rotateLeft 1) :
+    (hpar : AllOf (fun p : Reg64 × Nat => env.regs p.1 = (c p.2).toBitVec) midParRegs) :
     WordAt m.dmem (b + BitVec.ofNat 64 72) (roundCL a c rc 15).toBitVec := by
-  second_lane hx hm hb hregs hslots hpar _hrc _hrot slot
+  second_lane hx hm hregs hslots hpar [] using hb
 
 theorem second_slot_8 [Labels] {env : Env} {m : MachineData} {S : SState} {x : Exit}
     (hx : exec secondHalf startMid = some (S, x)) (hm : Match env S m)
@@ -890,21 +840,18 @@ theorem second_slot_8 [Labels] {env : Env} {m : MachineData} {S : SState} {x : E
     (hregs : AllOf (fun p : Reg64 × Nat => env.regs p.1 = (a p.2).toBitVec) midLaneRegs)
     (hslots : AllOf (fun p : Nat × Nat => env.load 0 p.1 8 = (a p.2).toBitVec) midLaneSlots)
     (hpar : AllOf (fun p : Reg64 × Nat => env.regs p.1 = (c p.2).toBitVec) midParRegs)
-    (_hrc : env.load 1 8 8 = rc.toBitVec)
     (hrot : env.regs .r9 = (c 3).toBitVec.rotateLeft 1) :
     WordAt m.dmem (b + BitVec.ofNat 64 8) (roundCL a c rc 17).toBitVec := by
-  second_lane hx hm hb hregs hslots hpar _hrc hrot slot
+  second_lane hx hm hregs hslots hpar [hrot] using hb
 
 theorem second_slot_0 [Labels] {env : Env} {m : MachineData} {S : SState} {x : Exit}
     (hx : exec secondHalf startMid = some (S, x)) (hm : Match env S m)
     {b : BitVec 64} (hb : env.regions[0]? = some (b, 296)) {a c : Nat → UInt64} {rc : UInt64}
     (hregs : AllOf (fun p : Reg64 × Nat => env.regs p.1 = (a p.2).toBitVec) midLaneRegs)
     (hslots : AllOf (fun p : Nat × Nat => env.load 0 p.1 8 = (a p.2).toBitVec) midLaneSlots)
-    (hpar : AllOf (fun p : Reg64 × Nat => env.regs p.1 = (c p.2).toBitVec) midParRegs)
-    (_hrc : env.load 1 8 8 = rc.toBitVec)
-    (_hrot : env.regs .r9 = (c 3).toBitVec.rotateLeft 1) :
+    (hpar : AllOf (fun p : Reg64 × Nat => env.regs p.1 = (c p.2).toBitVec) midParRegs) :
     WordAt m.dmem (b + BitVec.ofNat 64 0) (roundCL a c rc 19).toBitVec := by
-  second_lane hx hm hb hregs hslots hpar _hrc _hrot slot
+  second_lane hx hm hregs hslots hpar [] using hb
 
 theorem second_slot_88 [Labels] {env : Env} {m : MachineData} {S : SState} {x : Exit}
     (hx : exec secondHalf startMid = some (S, x)) (hm : Match env S m)
@@ -912,21 +859,18 @@ theorem second_slot_88 [Labels] {env : Env} {m : MachineData} {S : SState} {x : 
     (hregs : AllOf (fun p : Reg64 × Nat => env.regs p.1 = (a p.2).toBitVec) midLaneRegs)
     (hslots : AllOf (fun p : Nat × Nat => env.load 0 p.1 8 = (a p.2).toBitVec) midLaneSlots)
     (hpar : AllOf (fun p : Reg64 × Nat => env.regs p.1 = (c p.2).toBitVec) midParRegs)
-    (_hrc : env.load 1 8 8 = rc.toBitVec)
     (hrot : env.regs .r9 = (c 3).toBitVec.rotateLeft 1) :
     WordAt m.dmem (b + BitVec.ofNat 64 88) (roundCL a c rc 20).toBitVec := by
-  second_lane hx hm hb hregs hslots hpar _hrc hrot slot
+  second_lane hx hm hregs hslots hpar [hrot] using hb
 
 theorem second_slot_104 [Labels] {env : Env} {m : MachineData} {S : SState} {x : Exit}
     (hx : exec secondHalf startMid = some (S, x)) (hm : Match env S m)
     {b : BitVec 64} (hb : env.regions[0]? = some (b, 296)) {a c : Nat → UInt64} {rc : UInt64}
     (hregs : AllOf (fun p : Reg64 × Nat => env.regs p.1 = (a p.2).toBitVec) midLaneRegs)
     (hslots : AllOf (fun p : Nat × Nat => env.load 0 p.1 8 = (a p.2).toBitVec) midLaneSlots)
-    (hpar : AllOf (fun p : Reg64 × Nat => env.regs p.1 = (c p.2).toBitVec) midParRegs)
-    (_hrc : env.load 1 8 8 = rc.toBitVec)
-    (_hrot : env.regs .r9 = (c 3).toBitVec.rotateLeft 1) :
+    (hpar : AllOf (fun p : Reg64 × Nat => env.regs p.1 = (c p.2).toBitVec) midParRegs) :
     WordAt m.dmem (b + BitVec.ofNat 64 104) (roundCL a c rc 21).toBitVec := by
-  second_lane hx hm hb hregs hslots hpar _hrc _hrot slot
+  second_lane hx hm hregs hslots hpar [] using hb
 
 theorem second_slot_96 [Labels] {env : Env} {m : MachineData} {S : SState} {x : Exit}
     (hx : exec secondHalf startMid = some (S, x)) (hm : Match env S m)
@@ -934,10 +878,9 @@ theorem second_slot_96 [Labels] {env : Env} {m : MachineData} {S : SState} {x : 
     (hregs : AllOf (fun p : Reg64 × Nat => env.regs p.1 = (a p.2).toBitVec) midLaneRegs)
     (hslots : AllOf (fun p : Nat × Nat => env.load 0 p.1 8 = (a p.2).toBitVec) midLaneSlots)
     (hpar : AllOf (fun p : Reg64 × Nat => env.regs p.1 = (c p.2).toBitVec) midParRegs)
-    (_hrc : env.load 1 8 8 = rc.toBitVec)
     (hrot : env.regs .r9 = (c 3).toBitVec.rotateLeft 1) :
     WordAt m.dmem (b + BitVec.ofNat 64 96) (roundCL a c rc 23).toBitVec := by
-  second_lane hx hm hb hregs hslots hpar _hrc hrot slot
+  second_lane hx hm hregs hslots hpar [hrot] using hb
 
 theorem second_parity_rax [Labels] {env : Env} {m : MachineData} {S : SState} {x : Exit}
     (hx : exec secondHalf startMid = some (S, x)) (hm : Match env S m)
@@ -948,11 +891,11 @@ theorem second_parity_rax [Labels] {env : Env} {m : MachineData} {S : SState} {x
     (hrc : env.load 1 8 8 = rc.toBitVec)
     (hrot : env.regs .r9 = (c 3).toBitVec.rotateLeft 1) :
     m.regs.get64 .rax = (newPar a c rc 0).toBitVec := by
-  have h0 := second_reg_r13 hx hm hb hregs hslots hpar hrc hrot
-  have h5 := second_slot_80 hx hm hb hregs hslots hpar hrc hrot
-  have h10 := second_slot_48 hx hm hb hregs hslots hpar hrc hrot
-  have h15 := second_slot_72 hx hm hb hregs hslots hpar hrc hrot
-  have h20 := second_slot_88 hx hm hb hregs hslots hpar hrc hrot
+  have h0 := second_reg_r13 hx hm hregs hslots hpar hrc hrot
+  have h5 := second_slot_80 (rc := rc) hx hm hb hregs hslots hpar
+  have h10 := second_slot_48 (rc := rc) hx hm hb hregs hslots hpar hrot
+  have h15 := second_slot_72 (rc := rc) hx hm hb hregs hslots hpar
+  have h20 := second_slot_88 (rc := rc) hx hm hb hregs hslots hpar hrot
   rw [secondBody] at hx
   cases hx
   have e0 := (hm.regs .r13 _ rfl).symm.trans h0
@@ -973,14 +916,13 @@ theorem second_parity_r14 [Labels] {env : Env} {m : MachineData} {S : SState} {x
     (hregs : AllOf (fun p : Reg64 × Nat => env.regs p.1 = (a p.2).toBitVec) midLaneRegs)
     (hslots : AllOf (fun p : Nat × Nat => env.load 0 p.1 8 = (a p.2).toBitVec) midLaneSlots)
     (hpar : AllOf (fun p : Reg64 × Nat => env.regs p.1 = (c p.2).toBitVec) midParRegs)
-    (hrc : env.load 1 8 8 = rc.toBitVec)
     (hrot : env.regs .r9 = (c 3).toBitVec.rotateLeft 1) :
     m.regs.get64 .r14 = (newPar a c rc 1).toBitVec := by
-  have h1 := second_reg_r10 hx hm hb hregs hslots hpar hrc hrot
-  have h6 := second_slot_16 hx hm hb hregs hslots hpar hrc hrot
-  have h11 := second_slot_56 hx hm hb hregs hslots hpar hrc hrot
-  have h16 := second_reg_rdx hx hm hb hregs hslots hpar hrc hrot
-  have h21 := second_slot_104 hx hm hb hregs hslots hpar hrc hrot
+  have h1 := second_reg_r10 (rc := rc) hx hm hregs hslots hpar hrot
+  have h6 := second_slot_16 (rc := rc) hx hm hb hregs hslots hpar
+  have h11 := second_slot_56 (rc := rc) hx hm hb hregs hslots hpar hrot
+  have h16 := second_reg_rdx (rc := rc) hx hm hregs hslots hpar hrot
+  have h21 := second_slot_104 (rc := rc) hx hm hb hregs hslots hpar
   rw [secondBody] at hx
   cases hx
   have e1 := (hm.regs .r10 _ rfl).symm.trans h1
@@ -1000,14 +942,13 @@ theorem second_parity_r15 [Labels] {env : Env} {m : MachineData} {S : SState} {x
     (hregs : AllOf (fun p : Reg64 × Nat => env.regs p.1 = (a p.2).toBitVec) midLaneRegs)
     (hslots : AllOf (fun p : Nat × Nat => env.load 0 p.1 8 = (a p.2).toBitVec) midLaneSlots)
     (hpar : AllOf (fun p : Reg64 × Nat => env.regs p.1 = (c p.2).toBitVec) midParRegs)
-    (hrc : env.load 1 8 8 = rc.toBitVec)
     (hrot : env.regs .r9 = (c 3).toBitVec.rotateLeft 1) :
     m.regs.get64 .r15 = (newPar a c rc 2).toBitVec := by
-  have h2 := second_slot_64 hx hm hb hregs hslots hpar hrc hrot
-  have h7 := second_slot_32 hx hm hb hregs hslots hpar hrc hrot
-  have h12 := second_reg_rbx hx hm hb hregs hslots hpar hrc hrot
-  have h17 := second_slot_8 hx hm hb hregs hslots hpar hrc hrot
-  have h22 := second_reg_r11 hx hm hb hregs hslots hpar hrc hrot
+  have h2 := second_slot_64 (rc := rc) hx hm hb hregs hslots hpar hrot
+  have h7 := second_slot_32 (rc := rc) hx hm hb hregs hslots hpar hrot
+  have h12 := second_reg_rbx (rc := rc) hx hm hregs hslots hpar
+  have h17 := second_slot_8 (rc := rc) hx hm hb hregs hslots hpar hrot
+  have h22 := second_reg_r11 (rc := rc) hx hm hregs hslots hpar
   rw [secondBody] at hx
   cases hx
   have e2 := wordAt_eq (wordAt_write hm hb (o := 64) (by decide) rfl) h2
@@ -1028,14 +969,13 @@ theorem second_parity_rbp [Labels] {env : Env} {m : MachineData} {S : SState} {x
     (hregs : AllOf (fun p : Reg64 × Nat => env.regs p.1 = (a p.2).toBitVec) midLaneRegs)
     (hslots : AllOf (fun p : Nat × Nat => env.load 0 p.1 8 = (a p.2).toBitVec) midLaneSlots)
     (hpar : AllOf (fun p : Reg64 × Nat => env.regs p.1 = (c p.2).toBitVec) midParRegs)
-    (hrc : env.load 1 8 8 = rc.toBitVec)
     (hrot : env.regs .r9 = (c 3).toBitVec.rotateLeft 1) :
     m.regs.get64 .rbp = (newPar a c rc 3).toBitVec := by
-  have h3 := second_reg_r8 hx hm hb hregs hslots hpar hrc hrot
-  have h8 := second_slot_168 hx hm hb hregs hslots hpar hrc hrot
-  have h13 := second_slot_40 hx hm hb hregs hslots hpar hrc hrot
-  have h18 := second_reg_r12 hx hm hb hregs hslots hpar hrc hrot
-  have h23 := second_slot_96 hx hm hb hregs hslots hpar hrc hrot
+  have h3 := second_reg_r8 (rc := rc) hx hm hregs hslots hpar
+  have h8 := second_slot_168 (rc := rc) hx hm hb hregs hslots hpar hrot
+  have h13 := second_slot_40 (rc := rc) hx hm hb hregs hslots hpar
+  have h18 := second_reg_r12 (rc := rc) hx hm hregs hslots hpar hrot
+  have h23 := second_slot_96 (rc := rc) hx hm hb hregs hslots hpar hrot
   rw [secondBody] at hx
   cases hx
   have e3 := (hm.regs .r8 _ rfl).symm.trans h3
@@ -1056,14 +996,13 @@ theorem second_parity_rcx [Labels] {env : Env} {m : MachineData} {S : SState} {x
     (hregs : AllOf (fun p : Reg64 × Nat => env.regs p.1 = (a p.2).toBitVec) midLaneRegs)
     (hslots : AllOf (fun p : Nat × Nat => env.load 0 p.1 8 = (a p.2).toBitVec) midLaneSlots)
     (hpar : AllOf (fun p : Reg64 × Nat => env.regs p.1 = (c p.2).toBitVec) midParRegs)
-    (hrc : env.load 1 8 8 = rc.toBitVec)
     (hrot : env.regs .r9 = (c 3).toBitVec.rotateLeft 1) :
     m.regs.get64 .rcx = (newPar a c rc 4).toBitVec := by
-  have h4 := second_slot_160 hx hm hb hregs hslots hpar hrc hrot
-  have h9 := second_slot_24 hx hm hb hregs hslots hpar hrc hrot
-  have h14 := second_slot_112 hx hm hb hregs hslots hpar hrc hrot
-  have h19 := second_slot_0 hx hm hb hregs hslots hpar hrc hrot
-  have h24 := second_reg_r9 hx hm hb hregs hslots hpar hrc hrot
+  have h4 := second_slot_160 (rc := rc) hx hm hb hregs hslots hpar
+  have h9 := second_slot_24 (rc := rc) hx hm hb hregs hslots hpar hrot
+  have h14 := second_slot_112 (rc := rc) hx hm hb hregs hslots hpar hrot
+  have h19 := second_slot_0 (rc := rc) hx hm hb hregs hslots hpar
+  have h24 := second_reg_r9 (rc := rc) hx hm hregs hslots hpar hrot
   rw [secondBody] at hx
   cases hx
   have e4 := wordAt_eq (wordAt_write hm hb (o := 160) (by decide) rfl) h4
@@ -1080,21 +1019,21 @@ theorem second_parity_rcx [Labels] {env : Env} {m : MachineData} {S : SState} {x
 
 theorem second_regs [Labels] {env : Env} {m : MachineData} {S : SState} {x : Exit}
     (hx : exec secondHalf startMid = some (S, x)) (hm : Match env S m)
-    {b : BitVec 64} (hb : env.regions[0]? = some (b, 296)) {a c : Nat → UInt64} {rc : UInt64}
+    {a c : Nat → UInt64} {rc : UInt64}
     (hregs : AllOf (fun p : Reg64 × Nat => env.regs p.1 = (a p.2).toBitVec) midLaneRegs)
     (hslots : AllOf (fun p : Nat × Nat => env.load 0 p.1 8 = (a p.2).toBitVec) midLaneSlots)
     (hpar : AllOf (fun p : Reg64 × Nat => env.regs p.1 = (c p.2).toBitVec) midParRegs)
     (hrc : env.load 1 8 8 = rc.toBitVec)
     (hrot : env.regs .r9 = (c 3).toBitVec.rotateLeft 1) :
     AllOf (fun p : Reg64 × Nat => m.regs.get64 p.1 = (roundCL a c rc p.2).toBitVec) laneRegs :=
-  ⟨second_reg_r13 hx hm hb hregs hslots hpar hrc hrot,
-    second_reg_r10 hx hm hb hregs hslots hpar hrc hrot,
-    second_reg_r8 hx hm hb hregs hslots hpar hrc hrot,
-    second_reg_rbx hx hm hb hregs hslots hpar hrc hrot,
-    second_reg_rdx hx hm hb hregs hslots hpar hrc hrot,
-    second_reg_r12 hx hm hb hregs hslots hpar hrc hrot,
-    second_reg_r11 hx hm hb hregs hslots hpar hrc hrot,
-    second_reg_r9 hx hm hb hregs hslots hpar hrc hrot,
+  ⟨second_reg_r13 hx hm hregs hslots hpar hrc hrot,
+    second_reg_r10 hx hm hregs hslots hpar hrot,
+    second_reg_r8 hx hm hregs hslots hpar,
+    second_reg_rbx hx hm hregs hslots hpar,
+    second_reg_rdx hx hm hregs hslots hpar hrot,
+    second_reg_r12 hx hm hregs hslots hpar hrot,
+    second_reg_r11 hx hm hregs hslots hpar,
+    second_reg_r9 hx hm hregs hslots hpar hrot,
     trivial⟩
 
 theorem second_slots [Labels] {env : Env} {m : MachineData} {S : SState} {x : Exit}
@@ -1103,27 +1042,26 @@ theorem second_slots [Labels] {env : Env} {m : MachineData} {S : SState} {x : Ex
     (hregs : AllOf (fun p : Reg64 × Nat => env.regs p.1 = (a p.2).toBitVec) midLaneRegs)
     (hslots : AllOf (fun p : Nat × Nat => env.load 0 p.1 8 = (a p.2).toBitVec) midLaneSlots)
     (hpar : AllOf (fun p : Reg64 × Nat => env.regs p.1 = (c p.2).toBitVec) midParRegs)
-    (hrc : env.load 1 8 8 = rc.toBitVec)
     (hrot : env.regs .r9 = (c 3).toBitVec.rotateLeft 1) :
     AllOf (fun p : Nat × Nat => WordAt m.dmem (b + BitVec.ofNat 64 p.1)
       (roundCL a c rc p.2).toBitVec) laneSlots :=
-  ⟨second_slot_64 hx hm hb hregs hslots hpar hrc hrot,
-    second_slot_160 hx hm hb hregs hslots hpar hrc hrot,
-    second_slot_80 hx hm hb hregs hslots hpar hrc hrot,
-    second_slot_16 hx hm hb hregs hslots hpar hrc hrot,
-    second_slot_32 hx hm hb hregs hslots hpar hrc hrot,
-    second_slot_168 hx hm hb hregs hslots hpar hrc hrot,
-    second_slot_24 hx hm hb hregs hslots hpar hrc hrot,
-    second_slot_48 hx hm hb hregs hslots hpar hrc hrot,
-    second_slot_56 hx hm hb hregs hslots hpar hrc hrot,
-    second_slot_40 hx hm hb hregs hslots hpar hrc hrot,
-    second_slot_112 hx hm hb hregs hslots hpar hrc hrot,
-    second_slot_72 hx hm hb hregs hslots hpar hrc hrot,
-    second_slot_8 hx hm hb hregs hslots hpar hrc hrot,
-    second_slot_0 hx hm hb hregs hslots hpar hrc hrot,
-    second_slot_88 hx hm hb hregs hslots hpar hrc hrot,
-    second_slot_104 hx hm hb hregs hslots hpar hrc hrot,
-    second_slot_96 hx hm hb hregs hslots hpar hrc hrot,
+  ⟨second_slot_64 hx hm hb hregs hslots hpar hrot,
+    second_slot_160 hx hm hb hregs hslots hpar,
+    second_slot_80 hx hm hb hregs hslots hpar,
+    second_slot_16 hx hm hb hregs hslots hpar,
+    second_slot_32 hx hm hb hregs hslots hpar hrot,
+    second_slot_168 hx hm hb hregs hslots hpar hrot,
+    second_slot_24 hx hm hb hregs hslots hpar hrot,
+    second_slot_48 hx hm hb hregs hslots hpar hrot,
+    second_slot_56 hx hm hb hregs hslots hpar hrot,
+    second_slot_40 hx hm hb hregs hslots hpar,
+    second_slot_112 hx hm hb hregs hslots hpar hrot,
+    second_slot_72 hx hm hb hregs hslots hpar,
+    second_slot_8 hx hm hb hregs hslots hpar hrot,
+    second_slot_0 hx hm hb hregs hslots hpar,
+    second_slot_88 hx hm hb hregs hslots hpar hrot,
+    second_slot_104 hx hm hb hregs hslots hpar,
+    second_slot_96 hx hm hb hregs hslots hpar hrot,
     trivial⟩
 
 theorem second_par [Labels] {env : Env} {m : MachineData} {S : SState} {x : Exit}
@@ -1136,10 +1074,10 @@ theorem second_par [Labels] {env : Env} {m : MachineData} {S : SState} {x : Exit
     (hrot : env.regs .r9 = (c 3).toBitVec.rotateLeft 1) :
     AllOf (fun p : Reg64 × Nat => m.regs.get64 p.1 = (newPar a c rc p.2).toBitVec) parRegs :=
   ⟨second_parity_rax hx hm hb hregs hslots hpar hrc hrot,
-    second_parity_r14 hx hm hb hregs hslots hpar hrc hrot,
-    second_parity_r15 hx hm hb hregs hslots hpar hrc hrot,
-    second_parity_rbp hx hm hb hregs hslots hpar hrc hrot,
-    second_parity_rcx hx hm hb hregs hslots hpar hrc hrot,
+    second_parity_r14 hx hm hb hregs hslots hpar hrot,
+    second_parity_r15 hx hm hb hregs hslots hpar hrot,
+    second_parity_rbp hx hm hb hregs hslots hpar hrot,
+    second_parity_rcx hx hm hb hregs hslots hpar hrot,
     trivial⟩
 
 
