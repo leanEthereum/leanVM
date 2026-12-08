@@ -62,10 +62,12 @@ jobs:
 
   # The statement: definitions and end statements only (`Statement/`), what every other job proves. It
   # requires no package and imports only `Std.Data.HashMap`, beside Lean's prelude.
+  # It and the other light jobs run on GitHub's runners, so that none waits behind `lean-vm-formalization` on the
+  # self-hosted runner, which runs one job at a time.
   statement:
     needs: changes
     if: ${{ !cancelled() && needs.changes.outputs.statement != 'false' }}
-    runs-on: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && 'lean-ax162' || 'ubuntu-latest' }}
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
@@ -141,7 +143,7 @@ jobs:
   common:
     needs: changes
     if: ${{ !cancelled() && needs.changes.outputs.common != 'false' }}
-    runs-on: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && 'lean-ax162' || 'ubuntu-latest' }}
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - name: Forbid proof escapes
@@ -194,7 +196,7 @@ jobs:
   lean-xmss-formalization:
     needs: changes
     if: ${{ !cancelled() && needs.changes.outputs.lean_xmss != 'false' }}
-    runs-on: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && 'lean-ax162' || 'ubuntu-latest' }}
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       # Cheap first pass: the axiom guard in `XmssSecurity.lean` catches a `sorry`
@@ -258,7 +260,7 @@ jobs:
   lean-sphincs-formalization:
     needs: changes
     if: ${{ !cancelled() && needs.changes.outputs.lean_sphincs != 'false' }}
-    runs-on: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && 'lean-ax162' || 'ubuntu-latest' }}
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - name: Forbid proof escapes
@@ -323,7 +325,7 @@ jobs:
   lean-da-formalization:
     needs: changes
     if: ${{ !cancelled() && needs.changes.outputs.lean_da != 'false' }}
-    runs-on: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && 'lean-ax162' || 'ubuntu-latest' }}
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - name: Forbid proof escapes

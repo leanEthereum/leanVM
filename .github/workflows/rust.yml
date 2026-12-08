@@ -17,10 +17,13 @@ on:
 permissions:
   contents: read
 
-# A cold run has its own group, so that a push to main does not cancel it.
+# A new push cancels a pull request's run, never main's: a pull request's SDE lanes skip the end-to-end suites on a
+# host that would emulate them, and main's runs are where those suites always run, so each must finish. On main, a
+# run still waiting is replaced by the next push's, which runs every job. A cold run has its own group, so that a push
+# to main does not cancel it.
 concurrency:
   group: rust-${{ github.ref }}${{ (github.event_name == 'schedule' || inputs.cold) && '-cold' || '' }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 env:
   CARGO_TERM_COLOR: always
@@ -29,7 +32,8 @@ env:
   # Haswell has no VPCLMULQDQ or AVX-512: the test job reaches the arms that need them only through the CPU tiers its
   # runner has, the `test-x86-lanes` job runs the stable prover's under emulation, and the `isa` job compiles the others.
   RUSTFLAGS: -C target-cpu=haswell
-  # A cold run restores and saves no cargo build (`Swatinem/rust-cache`); the crates are still downloaded.
+  # A cold run restores and saves no cargo build (`Swatinem/rust-cache`); the crates are still downloaded. Only `main`
+  # saves one (`save-if`): a pull request's cache serves only that pull request, and evicts main's.
   COLD: ${{ github.event_name == 'schedule' || inputs.cold }}
 
 jobs:
@@ -51,6 +55,8 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
         if: env.COLD != 'true'
+        with:
+          save-if: ${{ github.ref == 'refs/heads/main' }}
       - name: The CPU tiers are generate.sh's
         run: |
           sh crates/experimental_tiers/generate.sh
@@ -83,6 +89,8 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
         if: env.COLD != 'true'
+        with:
+          save-if: ${{ github.ref == 'refs/heads/main' }}
       - name: Test
         run: cargo testall
       # Built for the generic CPU, so that the AES and SHA3 tiers add to it.
@@ -98,7 +106,9 @@ jobs:
 
   # The stable prover's x86 lanes, which need VPCLMULQDQ: the test job's haswell selects the portable ones. Intel's
   # Software Development Emulator (SDE) runs the stable tree's tests on each chip, whatever CPU the runner has, and
-  # stops on an instruction the chip lacks. Intel chips only: a `znver` build may emit AMD's SSE4a.
+  # stops on an instruction the chip lacks. Intel chips only: a `znver` build may emit AMD's SSE4a. On a runner without an
+  # extension of the chip that the code uses (`sde-host.py`), SDE runs far slower: there, a pull request skips the two
+  # end-to-end suites, which every other run runs.
   test-x86-lanes:
     name: Test (stable lanes, ${{ matrix.name }})
     needs: changes
@@ -129,14 +139,33 @@ jobs:
         if: env.COLD != 'true'
         with:
           key: lanes-${{ matrix.name }}
+          save-if: ${{ github.ref == 'refs/heads/main' }}
       # Sets SDE_PATH.
       - uses: petarpetrovt/setup-sde@6d2773bc0ef3005fd52e0ae0bb91782321793aec # v6.0
+      - name: The runner's CPU and the chip's extensions it has
+        id: host
+        run: python3 -I .github/scripts/sde-host.py >> "$GITHUB_OUTPUT"
       # With an explicit `--target`, RUSTFLAGS and the runner reach only the target's code: build scripts run natively.
       - name: Test
+        env:
+          MISSING: ${{ steps.host.outputs.missing }}
         run: |
           export CARGO_TARGET_X86_64_UNKNOWN_LINUX_GNU_RUNNER="$SDE_PATH/sde64 ${{ matrix.chip }} --"
-          cargo test --release --target x86_64-unknown-linux-gnu \
-            -p stable_primitives -p stable_pcs -p stable_keccak_gkr -p stable_lean_vm_core
+          args=(--release --target x86_64-unknown-linux-gnu
+                -p stable_primitives -p stable_pcs -p stable_keccak_gkr -p stable_lean_vm_core)
+          skip=()
+          if [ "$GITHUB_EVENT_NAME" = pull_request ] && [ -n "$MISSING" ]; then
+            # The suites' tests by their exact names: without `--exact`, `--skip tests::` would also skip other crates'.
+            list=$(cargo test "${args[@]}" -- --list --format terse 2>&1) || { echo "$list"; exit 1; }
+            mapfile -t names < <(awk '
+              !/: test$/ && /Running/ { suite = /\/stable_keccak_gkr-/ ? "tests::" : /\/verifiers-/ ? "portable_verifier::" : "" }
+              suite != "" && index($0, suite) == 1 && sub(/: test$/, "")' <<< "$list")
+            if [ ${#names[@]} = 0 ]; then echo "::error::No test of the end-to-end suites to skip"; exit 1; fi
+            for name in "${names[@]}"; do skip+=(--skip "$name"); done
+            skip=(--exact "${skip[@]}")
+            echo "::notice::The runner lacks $MISSING, which SDE emulates: this pull request skips the ${#names[@]} end-to-end tests of stable_lean_vm_core's portable_verifier and stable_keccak_gkr's tests module. A push to main runs them."
+          fi
+          cargo test "${args[@]}" -- "${skip[@]}"
 
   clippy:
     name: Clippy
@@ -151,6 +180,8 @@ jobs:
           targets: riscv32im-unknown-none-elf
       - uses: Swatinem/rust-cache@v2
         if: env.COLD != 'true'
+        with:
+          save-if: ${{ github.ref == 'refs/heads/main' }}
       - name: Clippy
         run: cargo clippyall
       - name: Clippy (the API on the experimental prover)
@@ -243,6 +274,7 @@ jobs:
         if: env.COLD != 'true'
         with:
           key: ${{ matrix.name }}
+          save-if: ${{ github.ref == 'refs/heads/main' }}
       - name: Clippy
         run: cargo clippy --release --workspace --all-targets --target ${{ matrix.target }} -- -D warnings
 
@@ -256,6 +288,8 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
         if: env.COLD != 'true'
+        with:
+          save-if: ${{ github.ref == 'refs/heads/main' }}
       - name: Rustdoc
         run: cargo docall
 
