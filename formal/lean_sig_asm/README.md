@@ -34,7 +34,7 @@ A call meets the callee's precondition. Every precondition reads the arguments f
 | `FinalizePre` | `StackOk m finalizeStack`; `RcAt`; `HasherHolds` at `h`; `h` (344 bytes) and `out` (32 bytes) `Mapped`, `NoWrap`, `Apart` from each other and from the stack; `out` `Apart` from the round constants; `GotAt` for the GOT slots of `memcpy` and `memset`, apart from the stack, `out` and `h` | as on x86-64, without `GotAt` |
 
 - `memcpy`'s contract needs `dst` and `src` disjoint, so it does not cover `dst = src`.
-- The AArch64 `Spec` holds at step 0 when X30 already holds the entry, so an end theorem that should mean that the function ran also states `retOf m ≠ entry`.
+- The AArch64 `Spec` ends when the program counter reaches the return address in X30, so it holds before the function returns when X30 points into the function's own code: at step 0 when X30 is the entry, and after a few steps when it is a later instruction. An end theorem that should mean that the function ran also assumes that the return address lies outside the placed code; `retOf m ≠ entry` excludes only step 0.
 
 ## Checks
 
