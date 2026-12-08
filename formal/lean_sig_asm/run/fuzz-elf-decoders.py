@@ -9,21 +9,28 @@ Coverage:
 1. Exhaustive single-bit + prefix mutation sweep across EVERY proved instruction (all 8 x86-64
    functions = 3,112 instructions, ~168k mutations; all 8 AArch64 functions = 3,089 instructions,
    ~99k mutations). Any accepted mutation is independently disassembled and checked for semantic
-   equivalence.
+   equivalence. A mutation that disassembles differently is excused only where `spec.allowExt`
+   alone accepted it (the sweep tags it `ext`) and only for a reference to a dead panic stub with
+   the same mnemonic (`sweep_excused`).
 2. Independent x86-64 differential fuzzing on random + structured 15-byte sequences:
    - Asserts 0 invalid / SIMD / VEX / EVEX / x87 / length-mismatched accepts.
-   - Re-assembles 10,000 accepted non-RIP instructions from Kraken's printed AST via `clang` and
-     compares `llvm-objdump` (and `capstone`) disassembly against the original bytes.
+   - Re-assembles 10,000 accepted instructions without a direct target, RIP-relative ones included,
+     from Kraken's printed AST via `clang` and compares `llvm-objdump` (and `capstone`) disassembly
+     against the original bytes.
    - Compares the normalized target of every accepted direct branch and RIP-relative operand
      with `llvm-objdump` (and `capstone`), and reports how many it compared and how many indirect
-     branches it skipped for want of an encoded target.
+     branches it skipped for want of an encoded target. Re-assembles every direct branch at its
+     decoded offset and compares its mnemonic, and so its condition, and its target.
 3. Independent AArch64 differential fuzzing on random + structured 32-bit words:
    - Asserts 0 invalid / unallocated / UNPREDICTABLE / MTE / FP / NEON / SVE / system accepts.
    - Re-assembles 10,000 accepted non-branch instructions from Kraken's printed AST via `clang` and
      compares `llvm-objdump` (and `capstone`) disassembly against the original words.
    - Compares the normalized target of every accepted `b`, `bl`, `b.cond`, `cbz`, `cbnz`, `tbz`,
      `tbnz`, `adr` and `adrp` with `llvm-objdump` (and `capstone`), and reports how many it
-     compared and how many register-indirect branches it skipped.
+     compared and how many register-indirect branches it skipped. Re-assembles each of them at its
+     decoded offset, which must give the original word, its condition, register and bit included.
+4. A self-test plants a same-mnemonic mismatch outside an `allowExt` site, a condition read as its
+   negation and `cbz` read as `cbnz`, and checks that the comparisons above catch each.
 
 Both corpora depend only on the fixed RNG seeds and the proved instructions, not on the process's
 hash seed. `--corpus-digest` prints the SHA-256 of each corpus and exits, so two runs under
@@ -288,6 +295,34 @@ def arm_target(mnem: str, ops: str, va: int) -> int | None:
     return (int(m.group(1), 0) - base) & MASK64
 
 
+def sweep_excused(arch: str, site: str, m1: str, m2: str) -> bool:
+    """Whether the sweep excuses a proved instruction `m1` and an accepted mutation `m2` that
+    disassemble differently: only where `spec.allowExt` alone accepted the mutation (`site` is
+    `ext`, as the sweep tags it), with the mnemonic of a reference to a dead panic stub on both sides
+    (`callq` on x86-64; `adrp`, `add` or `bl` on AArch64)."""
+    stubs = ("callq",) if arch == "x86_64" else ("adrp", "add", "bl")
+    return site == "ext" and m1 == m2 and m1 in stubs
+
+
+def signed64(v: int) -> int:
+    return v - (1 << 64) if v >> 63 else v
+
+
+def x64_branch_mismatch(omnem: str, t: tuple[str, int], rmnem: str, rops: str, raddr: int) -> bool:
+    """Whether a direct branch that Kraken decoded with target `t` (`x64_att_target`) and
+    `llvm-objdump` disassembled as `omnem` disagrees with its reassembly (`<mnemonic> .+offset`),
+    which `llvm-objdump` disassembled at `raddr` as `rmnem rops`: another mnemonic (a condition
+    read as its negation, a call as a jump) or another target."""
+    return omnem != rmnem or x64_att_target(rmnem, rops, raddr) != t
+
+
+def arm_branch_source(lm: str, lops: str, t: int) -> str:
+    """Kraken's printed AArch64 branch, `adr` or `adrp` `lm lops` with its target replaced by the
+    offset `t` (`arm_target`), which the assembler encodes as is: reassembled, it must give the
+    original word, its condition, register and bit number included."""
+    return f"{lm} {ARM_TARGET_RE.sub(f'#{signed64(t)}', lops)}"
+
+
 def corpus_digest(lines: list[str]) -> str:
     return hashlib.sha256("\n".join(lines).encode()).hexdigest()
 
@@ -338,7 +373,7 @@ def run_sweep_check(arch: str, bin_path: Path, so_path: Path, llvm_objdump: str)
             summary = ln
         elif ln.startswith("ACCEPTED "):
             parts = ln.split()
-            accepted.append((parts[1], parts[2], parts[3], int(parts[4], 16), parts[5], parts[6], parts[7]))
+            accepted.append((parts[1], parts[2], parts[3], int(parts[4], 16), parts[5], parts[6], parts[7], " ".join(parts[8:])))
     print(f"  [sweep] {summary}")
     if not accepted:
         return
@@ -346,7 +381,7 @@ def run_sweep_check(arch: str, bin_path: Path, so_path: Path, llvm_objdump: str)
     # Batch-disassemble all (orig, mut) pairs with llvm-objdump!
     stride = 16 if arch == "x86_64" else 4
     slots: list[bytes] = []
-    for _, _, _, _, orig_h, mut_h, _ in accepted:
+    for _, _, _, _, orig_h, mut_h, _, _ in accepted:
         if arch == "x86_64":
             slots.append(bytes.fromhex(orig_h))
             slots.append(bytes.fromhex(mut_h))
@@ -364,7 +399,7 @@ def run_sweep_check(arch: str, bin_path: Path, so_path: Path, llvm_objdump: str)
         )
 
     bugs = []
-    for idx, (kind, fn, iidx, pc, orig_h, mut_h, meta) in enumerate(accepted):
+    for idx, (kind, fn, iidx, pc, orig_h, mut_h, site, meta) in enumerate(accepted):
         l1, m1, o1 = dis[2 * idx]
         l2, m2, o2 = dis[2 * idx + 1]
         if m2 in ("<unknown>", "<missing>", ".byte", ".word", ".long"):
@@ -375,16 +410,11 @@ def run_sweep_check(arch: str, bin_path: Path, so_path: Path, llvm_objdump: str)
                 bugs.append((kind, fn, iidx, orig_h, mut_h, meta, f"len={l1} {m1} {o1}", f"len={l2} {m2} {o2}"))
                 continue
             n1, n2 = norm_x64_att(m1, o1), norm_x64_att(m2, o2)
-            # Dead unreachable panic stubs allowed by `spec.allowExt` are `callq <rel32>`
-            if n1 != n2 and not (m1 == "callq" and m2 == "callq"):
-                bugs.append((kind, fn, iidx, orig_h, mut_h, meta, f"{m1} {o1}", f"{m2} {o2}"))
-                continue
         else:
             n1, n2 = norm_arm_asm(m1, o1), norm_arm_asm(m2, o2)
-            # Dead unreachable panic pointers/calls allowed by `spec.allowExt`: adrp/add/bl
-            if n1 != n2 and not (m1 == m2 and m1 in ("adrp", "add", "bl")):
-                bugs.append((kind, fn, iidx, orig_h, mut_h, meta, f"{m1} {o1}", f"{m2} {o2}"))
-                continue
+        if n1 != n2 and not sweep_excused(arch, site, m1, m2):
+            bugs.append((kind, fn, iidx, orig_h, mut_h, f"{site} {meta}", f"{m1} {o1}", f"{m2} {o2}"))
+            continue
         if md is not None:
             b2 = slots[2 * idx + 1]
             cins = list(md.disasm(b2, pc, count=1))
@@ -446,7 +476,11 @@ def run_x64_diff_fuzz(clang: str, llvm_objdump: str, llvm_objcopy: str, so_path:
     md = capstone.Cs(capstone.CS_ARCH_X86, capstone.CS_MODE_64) if capstone is not None else None
     forbidden_re = re.compile(r"\b(xmm|ymm|zmm|mm[0-7]|st\(|lock|rep|repz|repne|addr32|fs:|gs:|v[a-z]+[0-9])\b")
 
-    non_rip: list[tuple[bytes, int, str, str, str]] = []
+    # Each entry: the bytes, Kraken's printed instruction, its reassembly source, `llvm-objdump`'s
+    # disassembly of the bytes, and the target of a direct branch (`None` for any other instruction,
+    # whose reassembly must disassemble as the bytes do).
+    others: list[tuple[bytes, str, str, str, str, None]] = []
+    branches: list[tuple[bytes, str, str, str, str, tuple[str, int]]] = []
     compared = skipped = 0
     for idx, ((raw, llen, lean_asm), (olen, omnem, oops)) in enumerate(zip(checked, dis)):
         if omnem in ("<unknown>", "<missing>", ".byte", ".word", ".long"):
@@ -479,30 +513,34 @@ def run_x64_diff_fuzz(clang: str, llvm_objdump: str, llvm_objcopy: str, so_path:
                         f"x86-64 target mismatch on {raw[:llen].hex()}: Lean `{lean_asm}` {t_lean} vs Capstone `{cins[0].mnemonic} {cins[0].op_str}` {t_cs}"
                     )
             compared += 1
+            if t_lean[0] == "rel":
+                branches.append((raw[:llen], lean_asm, f"{lm} .{signed64(t_lean[1]):+d}", omnem, oops, t_lean))
+                continue
         elif lm.startswith("j") or lm in ("call", "callq"):
             skipped += 1
-        else:
-            non_rip.append((raw[:llen], llen, lean_asm, omnem, oops))
+        others.append((raw[:llen], lean_asm, lean_asm, omnem, oops, None))
     if compared == 0:
         raise AssertionError("x86-64 fuzz compared no branch or RIP-relative target")
 
-    # Re-assemble 10,000 accepted non-RIP instructions from Kraken's printed AST via clang and compare disassembly!
-    sample = non_rip[:10000]
+    # Reassemble 10,000 accepted instructions without a direct target, RIP-relative ones included,
+    # from Kraken's printed AST via clang and compare disassembly; reassemble every direct branch at
+    # its decoded offset and compare its mnemonic (its condition) and target.
+    sample = others[:10000] + branches
     with tempfile.TemporaryDirectory() as td:
         d = Path(td)
         asm_src = [".text"]
-        for i, (_, _, lean_asm, _, _) in enumerate(sample):
+        for i, (_, _, src, _, _, _) in enumerate(sample):
             asm_src.append(f".globl slot_{i}")
             asm_src.append(f"slot_{i}:")
-            asm_src.append(f"\t{lean_asm}")
+            asm_src.append(f"\t{src}")
         (d / "reasm.s").write_text("\n".join(asm_src) + "\n")
         subprocess.run([clang, "--target=x86_64-unknown-linux-musl", "-c", str(d / "reasm.s"), "-o", str(d / "reasm.o")], check=True)
         ro = subprocess.run([llvm_objdump, "-d", "--triple=x86_64-unknown-linux-gnu", "--x86-asm-syntax=att", str(d / "reasm.o")], capture_output=True, text=True, check=True)
 
-    reasm_dis: dict[int, tuple[str, str]] = {}
+    reasm_dis: dict[int, tuple[int, str, str]] = {}
     cur = -1
     sym_re = re.compile(r"^[0-9a-fA-F]+\s+<slot_(\d+)>:")
-    ins_re = re.compile(r"^\s*[0-9a-fA-F]+:\s+(?:[0-9a-fA-F]{2}\s+)+\s*(.*)$")
+    ins_re = re.compile(r"^\s*([0-9a-fA-F]+):\s+(?:[0-9a-fA-F]{2}\s+)+\s*(.*)$")
     for line in ro.stdout.splitlines():
         ms = sym_re.match(line)
         if ms:
@@ -511,21 +549,28 @@ def run_x64_diff_fuzz(clang: str, llvm_objdump: str, llvm_objcopy: str, so_path:
         if cur >= 0 and cur not in reasm_dis:
             mi = ins_re.match(line)
             if mi:
-                asm = mi.group(1).split("#")[0].strip()
+                asm = mi.group(2).split("#")[0].strip()
                 parts = asm.split(None, 1)
-                reasm_dis[cur] = (parts[0].lower(), re.sub(r"\s+", " ", parts[1]).strip() if len(parts) > 1 else "")
+                ops = re.sub(r"\s+", " ", parts[1]).strip() if len(parts) > 1 else ""
+                reasm_dis[cur] = (int(mi.group(1), 16), parts[0].lower(), ops)
 
     assert len(reasm_dis) == len(sample), f"reasm count mismatch: {len(reasm_dis)} != {len(sample)}"
-    for i, (raw, llen, lean_asm, omnem, oops) in enumerate(sample):
-        rmnem, rops = reasm_dis[i]
-        if norm_x64_att(omnem, oops) != norm_x64_att(rmnem, rops):
+    for i, (raw, lean_asm, _, omnem, oops, t) in enumerate(sample):
+        raddr, rmnem, rops = reasm_dis[i]
+        if t is not None:
+            if x64_branch_mismatch(omnem, t, rmnem, rops, raddr):
+                raise AssertionError(
+                    f"x86-64 branch mismatch on {raw.hex()}: Lean=`{lean_asm}`, orig=`{omnem} {oops}`, reasm=`{rmnem} {rops}`"
+                )
+        elif norm_x64_att(omnem, oops) != norm_x64_att(rmnem, rops):
             raise AssertionError(
                 f"x86-64 semantic round-trip mismatch on {raw.hex()}: Lean=`{lean_asm}`, orig=`{omnem} {oops}`, reasm=`{rmnem} {rops}`"
             )
     cs_note = " + Capstone" if md is not None else ""
     print(
         f"  PASS [fuzz]  x86_64: {len(cases)} inputs (corpus sha256 {corpus_digest(cases)}) -> {len(accepted)} accepted; "
-        f"verified {len(checked)} against llvm-objdump{cs_note} (0 invalid, 0 len mismatch, {len(sample)} clang round-trips)"
+        f"verified {len(checked)} against llvm-objdump{cs_note} (0 invalid, 0 len mismatch, "
+        f"{len(sample) - len(branches)} clang round-trips, {len(branches)} branch mnemonics and targets)"
     )
     print(
         f"  PASS [fuzz]  x86_64 targets: {compared} compared against llvm-objdump{cs_note}, "
@@ -573,7 +618,11 @@ def run_arm_diff_fuzz(clang: str, llvm_objdump: str, llvm_objcopy: str, so_path:
     md = capstone.Cs(capstone.CS_ARCH_ARM64, capstone.CS_MODE_ARM) if capstone is not None else None
     forbidden_re = re.compile(r"\b(v[0-9]|q[0-9]|d[0-9]|s[0-9]|h[0-9]|b[0-9]|z[0-9]|p[0-9]|addg|subg|irg|ldg|stg|mrs|msr|svc|hvc|smc)\b")
 
-    non_branch: list[tuple[int, str, str, str]] = []
+    # Each entry: the word, Kraken's printed instruction, its reassembly source, `llvm-objdump`'s
+    # disassembly of the word, and whether it has a target (whose reassembly at its offset must give
+    # the word itself).
+    non_branch: list[tuple[int, str, str, str, str, bool]] = []
+    branches: list[tuple[int, str, str, str, str, bool]] = []
     compared = skipped = 0
     for idx, ((w, lean_asm), (_, omnem, oops)) in enumerate(zip(checked, dis)):
         if omnem in ("<unknown>", "<missing>", ".word", ".long", "udf"):
@@ -604,45 +653,70 @@ def run_arm_diff_fuzz(clang: str, llvm_objdump: str, llvm_objcopy: str, so_path:
                         f"AArch64 target mismatch on {w:08x}: Lean `{lean_asm}` {t_lean} vs Capstone `{cins[0].mnemonic} {cins[0].op_str}` {t_cs}"
                     )
             compared += 1
+            branches.append((w, lean_asm, arm_branch_source(lm, lops.strip(), t_lean), omnem, oops, True))
         else:
             if lm in ("br", "blr", "ret"):
                 skipped += 1
-            non_branch.append((w, lean_asm, omnem, oops))
+            non_branch.append((w, lean_asm, lean_asm, omnem, oops, False))
     if compared == 0:
         raise AssertionError("AArch64 fuzz compared no branch or PC-relative target")
 
-    # Re-assemble 10,000 accepted non-branch instructions from Kraken's printed AST via clang!
-    sample = non_branch[:10000]
-    with tempfile.TemporaryDirectory() as td:
-        d = Path(td)
-        (d / "reasm.s").write_text(".text\n" + "\n".join(it[1] for it in sample) + "\n")
-        subprocess.run([clang, "--target=aarch64-unknown-linux-musl", "-c", str(d / "reasm.s"), "-o", str(d / "reasm.o")], check=True)
-        subprocess.run([llvm_objcopy, "-O", "binary", "-j", ".text", str(d / "reasm.o"), str(d / "reasm.bin")], check=True)
-        out_bytes = (d / "reasm.bin").read_bytes()
-    assert len(out_bytes) == 4 * len(sample)
-
-    reasm_words = [int.from_bytes(out_bytes[4 * i : 4 * i + 4], "little") for i in range(len(sample))]
-    diff_indices = [i for i, ((w, _, _, _), w2) in enumerate(zip(sample, reasm_words)) if w != w2]
+    # Reassemble 10,000 accepted instructions without a target from Kraken's printed AST via clang,
+    # and every branch, `adr` and `adrp` at its decoded offset, which must give the word itself.
+    sample = non_branch[:10000] + branches
+    reasm_words = assemble_arm_words(clang, llvm_objcopy, [it[2] for it in sample])
+    diff_indices = [i for i, (it, w2) in enumerate(zip(sample, reasm_words)) if it[0] != w2]
     if diff_indices:
         diff_dis = llvm_disasm_slots(
             llvm_objdump, "aarch64", [reasm_words[i].to_bytes(4, "little") for i in diff_indices], 4
         )
         for idx_pos, i in enumerate(diff_indices):
-            w, lean_asm, omnem, oops = sample[i]
+            w, lean_asm, _, omnem, oops, is_branch = sample[i]
             _, rmnem, rops = diff_dis[idx_pos]
-            if norm_arm_asm(omnem, oops) != norm_arm_asm(rmnem, rops):
+            if is_branch or norm_arm_asm(omnem, oops) != norm_arm_asm(rmnem, rops):
                 raise AssertionError(
                     f"AArch64 semantic round-trip mismatch on {w:08x} -> {reasm_words[i]:08x}: Lean=`{lean_asm}`, orig=`{omnem} {oops}`, reasm=`{rmnem} {rops}`"
                 )
     cs_note = " + Capstone" if md is not None else ""
     print(
         f"  PASS [fuzz]  aarch64: {len(words)} words (corpus sha256 {corpus_digest([f'{w:08x}' for w in words])}) -> {len(accepted)} accepted; "
-        f"verified {len(checked)} against llvm-objdump{cs_note} (0 invalid, {len(sample)} clang round-trips)"
+        f"verified {len(checked)} against llvm-objdump{cs_note} (0 invalid, {len(sample) - len(branches)} clang round-trips, "
+        f"{len(branches)} branches reassembled to their words)"
     )
     print(
         f"  PASS [fuzz]  aarch64 targets: {compared} compared against llvm-objdump{cs_note}, "
         f"{skipped} skipped (register-indirect branches, no encoded target)"
     )
+
+
+def assemble_arm_words(clang: str, llvm_objcopy: str, srcs: list[str]) -> list[int]:
+    """The words that `clang` assembles from one AArch64 instruction per line of `srcs`."""
+    with tempfile.TemporaryDirectory() as td:
+        d = Path(td)
+        (d / "reasm.s").write_text(".text\n" + "\n".join(srcs) + "\n")
+        subprocess.run([clang, "--target=aarch64-unknown-linux-musl", "-c", str(d / "reasm.s"), "-o", str(d / "reasm.o")], check=True)
+        subprocess.run([llvm_objcopy, "-O", "binary", "-j", ".text", str(d / "reasm.o"), str(d / "reasm.bin")], check=True)
+        out_bytes = (d / "reasm.bin").read_bytes()
+    assert len(out_bytes) == 4 * len(srcs)
+    return [int.from_bytes(out_bytes[4 * i : 4 * i + 4], "little") for i in range(len(srcs))]
+
+
+def self_test(clang: str, llvm_objcopy: str) -> None:
+    """Planted decoder bugs that the comparisons above must catch, beside their correct forms."""
+    # A matcher that accepts `add x0, x1, #5` for `add x2, x1, #5` at a site without `allowExt`.
+    assert not sweep_excused("aarch64", "own", "add", "add")
+    assert not sweep_excused("x86_64", "own", "callq", "callq")
+    assert sweep_excused("aarch64", "ext", "bl", "bl")
+    # A decoder that reads `jae` (`73 0e`) as `jb` with the right target and length: the
+    # reassembled `jb .+16` disassembles as `jb`.
+    assert x64_branch_mismatch("jae", ("rel", 16), "jb", "0x10 <slot_0+0x10>", 0)
+    assert x64_branch_mismatch("jb", ("rel", 16), "jb", "0x20 <slot_0+0x20>", 0)
+    assert not x64_branch_mismatch("jb", ("rel", 16), "jb", "0x10 <slot_0+0x10>", 0)
+    # A decoder that reads `cbz x0, #8` (`b4000040`) as `cbnz` with the right target.
+    pc = 0x100000
+    srcs = [arm_branch_source(m, f"x0, #{pc + 8}", 8) for m in ("cbnz", "cbz")]
+    assert assemble_arm_words(clang, llvm_objcopy, srcs) == [0xB5000040, 0xB4000040], srcs
+    print("  PASS [self-test] planted mnemonic, condition and allowExt mismatches are caught")
 
 
 def main() -> int:
@@ -668,6 +742,7 @@ def main() -> int:
             f"Running independent decoder differential fuzzing & 6,201-instruction sweep "
             f"(llvm-objdump={llvm_objdump}, capstone={'yes' if capstone else 'no'})"
         )
+        self_test(clang, llvm_objcopy)
         run_sweep_check("x86_64", BIN_X64, x64_so, llvm_objdump)
         run_sweep_check("aarch64", BIN_ARM, arm_so, llvm_objdump)
         run_x64_diff_fuzz(clang, llvm_objdump, llvm_objcopy, x64_so)

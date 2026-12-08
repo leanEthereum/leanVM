@@ -10,7 +10,8 @@ Subcommands:
 - `sweep <elfPath>`: verifies `<elfPath>` with `checkLinkedElfX64`, then sweeps EVERY single-bit
   flip across EVERY byte of EVERY proved instruction (all 8 functions), plus prefix injections
   (`0x66`, `0x67`, `0xF0`, `0xF2`, `0xF3`, `0xC4`, `0xC5`, `0x62`, `0x40..0x4F`), reporting any
-  mutation still accepted by `x64InstrMatches` (or `checkNopPadding` for `.nopalign`).
+  mutation still accepted by `x64InstrMatches` (or `checkNopPadding` for `.nopalign`), tagged `ext`
+  when only `spec.allowExt` accepts it and `own` otherwise.
 - `decode-batch`: reads lines of `<hex_pc> <hex_bytes>` from stdin, runs `decodeX64Instr`, and
   emits `OK <len> <att_asm>` or `ERR <reason>` for independent differential verification against
   `llvm-objdump` / `clang` / `capstone`.
@@ -111,34 +112,41 @@ def runSweep (elfPath : String) : IO UInt32 := do
           for bit in [:8] do
             totalMuts := totalMuts + 1
             let mutChunk := flipBit baseChunk byteIdx bit
-            let accepted : Bool :=
+            -- `some own` for an accepted mutation, `own` when it matches without `spec.allowExt`.
+            let verdict : Option Bool :=
               if isNopAlign then
-                checkNopPadding mutChunk 0 sz
+                if checkNopPadding mutChunk 0 sz then some true else none
               else
                 match decodeX64Instr mutChunk 0 pc with
                 | .ok (decoded, decLen) =>
-                  decLen == sz &&
-                    x64InstrMatches expected decoded pc (pc + decLen) lookupLabel lookupGot spec.allowExt
-                | .error _ => false
-            if accepted then
+                  if decLen == sz &&
+                      x64InstrMatches expected decoded pc (pc + decLen) lookupLabel lookupGot spec.allowExt then
+                    some (x64InstrMatches expected decoded pc (pc + decLen) lookupLabel lookupGot fun _ => false)
+                  else none
+                | .error _ => none
+            if let some own := verdict then
               acceptedCount := acceptedCount + 1
               let mutHex := bytesToHex mutChunk 0 sz
-              IO.println s!"ACCEPTED bit {fnName} {instrIdx} {hexNat pc} {origHex} {mutHex} byte={byteIdx} bit={bit}"
+              IO.println s!"ACCEPTED bit {fnName} {instrIdx} {hexNat pc} {origHex} {mutHex} \
+                {if own then "own" else "ext"} byte={byteIdx} bit={bit}"
         -- 2. Prefix-injection check (must never accept prepended forbidden/extra prefix with same length or longer)
         if !isNopAlign then
           let prefixes : List UInt8 := [0x66, 0x67, 0xF0, 0xF2, 0xF3, 0xC4, 0xC5, 0x62, 0x2E, 0x64, 0x65]
           for pfx in prefixes do
             totalMuts := totalMuts + 1
             let prefChunk := ByteArray.mk (#[pfx] ++ baseChunk.data)
-            let accepted : Bool :=
+            let verdict : Option Bool :=
               match decodeX64Instr prefChunk 0 pc with
               | .ok (decoded, decLen) =>
-                x64InstrMatches expected decoded pc (pc + decLen) lookupLabel lookupGot spec.allowExt
-              | .error _ => false
-            if accepted then
+                if x64InstrMatches expected decoded pc (pc + decLen) lookupLabel lookupGot spec.allowExt then
+                  some (x64InstrMatches expected decoded pc (pc + decLen) lookupLabel lookupGot fun _ => false)
+                else none
+              | .error _ => none
+            if let some own := verdict then
               acceptedCount := acceptedCount + 1
               let mutHex := bytesToHex prefChunk 0 (min (sz + 1) prefChunk.size)
-              IO.println s!"ACCEPTED pfx {fnName} {instrIdx} {hexNat pc} {origHex} {mutHex} pfx={hexNat pfx.toNat}"
+              IO.println s!"ACCEPTED pfx {fnName} {instrIdx} {hexNat pc} {origHex} {mutHex} \
+                {if own then "own" else "ext"} pfx={hexNat pfx.toNat}"
         off := off + sz
         instrIdx := instrIdx + 1
         totalInsns := totalInsns + 1

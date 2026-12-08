@@ -9,7 +9,8 @@ import SphincsAsm.Statement.BinaryArm
 Subcommands:
 - `sweep <elfPath>`: verifies `<elfPath>` with `checkLinkedElfArm`, then sweeps EVERY single-bit
   flip (`0..31`) across EVERY 32-bit instruction word of EVERY proved AArch64 function (all 8
-  functions), reporting any mutated word still accepted by `armInstrMatches`.
+  functions), reporting any mutated word still accepted by `armInstrMatches`, tagged `ext` when
+  only `spec.allowExt` accepts it and `own` otherwise.
 - `decode-batch`: reads lines of `<hex_pc> <hex_u32>` from stdin, runs `decodeArmWord`, and emits
   `OK <arm_asm>` or `ERR <reason>` for independent differential verification against
   `llvm-objdump` / `clang` / `capstone`.
@@ -82,13 +83,18 @@ def runSweep (elfPath : String) : IO UInt32 := do
         for bit in [:32] do
           totalMuts := totalMuts + 1
           let mutW : UInt32 := origW ^^^ (UInt32.ofNat (1 <<< bit))
-          let accepted : Bool :=
+          -- `some own` for an accepted word, `own` when it matches without `spec.allowExt`.
+          let verdict : Option Bool :=
             match decodeArmWord pc mutW with
-            | .ok decoded => armInstrMatches expected decoded pc lookupLabel spec.allowExt
-            | .error _ => false
-          if accepted then
+            | .ok decoded =>
+              if armInstrMatches expected decoded pc lookupLabel spec.allowExt then
+                some (armInstrMatches expected decoded pc lookupLabel fun _ => false)
+              else none
+            | .error _ => none
+          if let some own := verdict then
             acceptedCount := acceptedCount + 1
-            IO.println s!"ACCEPTED bit {fnName} {instrIdx} {hexNat pc} {u32ToHex8 origW} {u32ToHex8 mutW} bit={bit}"
+            IO.println s!"ACCEPTED bit {fnName} {instrIdx} {hexNat pc} {u32ToHex8 origW} {u32ToHex8 mutW} \
+              {if own then "own" else "ext"} bit={bit}"
         off := off + 4
         instrIdx := instrIdx + 1
         totalInsns := totalInsns + 1
