@@ -86,14 +86,13 @@ pub fn verify_bytes(
 ///
 /// # Safety
 /// When `pk_len == 32`, `msg_len == 32`, `sig_len == 7740`, and all three pointers are non-null,
-/// `pk`, `msg`, and `sig` must point to 32, 32, and 7740 readable bytes respectively, and on Linux
-/// the caller must provide at least `22,320` bytes of stack below the entry stack pointer on
-/// x86-64 (`22,208` bytes on `AArch64`; `16 + sphincsStackSize`). Otherwise the input pointers are
-/// never dereferenced.
+/// `pk`, `msg`, and `sig` must point to 32, 32, and 7740 readable bytes respectively, which stay
+/// unchanged until the call returns (no other thread writes them), on every target. Otherwise the
+/// input pointers are never dereferenced.
 ///
-/// The proof of the Linux verifier also assumes three premises, which the caller must uphold. Each
-/// of the three buffers:
-/// - stays unchanged until the call returns (no other thread writes it);
+/// On Linux the caller must also provide at least `22,320` bytes of stack below the entry stack
+/// pointer on x86-64 (`22,208` bytes on `AArch64`; `16 + sphincsStackSize`), and each of the three
+/// buffers, as the proof of the Linux verifier assumes besides their being unchanged:
 /// - does not wrap around the end of the address space;
 /// - does not overlap that stack region below the entry stack pointer.
 #[must_use]
@@ -109,8 +108,8 @@ pub unsafe fn verify_raw(
     {
         // SAFETY: `sphincs_verify_checked` dereferences the pointers only after its own null and
         // length checks pass; then the `# Safety` contract of this function makes them point to
-        // readable buffers of those lengths, provides the stack it needs and upholds the three
-        // premises of its proof.
+        // readable buffers of those lengths that stay unchanged, provides the stack it needs and
+        // upholds the two other premises of its proof.
         match unsafe { sphincs_verify_checked(pk, pk_len, msg, msg_len, sig, sig_len) } {
             0 => RawVerifyResult::Valid,
             1 => RawVerifyResult::InvalidSignature,
