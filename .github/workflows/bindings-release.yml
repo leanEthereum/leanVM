@@ -194,6 +194,7 @@ jobs:
   # The source distribution pip builds where no wheel fits.
   sdist:
     name: sdist
+    needs: elf-verifier
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -218,6 +219,17 @@ jobs:
           python3 -m venv "$RUNNER_TEMP/sdist"
           "$RUNNER_TEMP/sdist/bin/pip" install dist/py_lean_pq-*.tar.gz
           "$RUNNER_TEMP/sdist/bin/python" -c "import py_lean_pq"
+      - uses: actions/download-artifact@v4
+        with:
+          name: check-linked-elf-bins
+          path: ${{ runner.temp }}/elf-verifiers
+      # The extension that pip built from the sdist, as the wheels' are checked.
+      - name: Check proved leanSPHINCS ELF in the extension built from the sdist (pure Lean)
+        run: |
+          chmod +x "$RUNNER_TEMP/elf-verifiers/check-linked-elf-x64"
+          set -- "$RUNNER_TEMP"/sdist/lib/python3*/site-packages/py_lean_pq/*.so
+          [ "$#" -ge 1 ] && [ -f "$1" ]
+          for so in "$@"; do "$RUNNER_TEMP/elf-verifiers/check-linked-elf-x64" --wrappers bool "$so"; done
       - uses: actions/upload-artifact@v4
         with:
           name: wheels-sdist
