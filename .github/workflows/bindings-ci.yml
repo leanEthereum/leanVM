@@ -559,6 +559,14 @@ jobs:
         if: matrix.platform.target == 'x86_64-unknown-linux-gnu'
         run: sh scripts/check-tiers native/x86_64-linux-gnu/liblean_pq_native.a
 
+      # The comparison that the release runs on its archives (check-proved-objects.sh), and its test.
+      - name: Check proved leanSPHINCS object in Linux static archive
+        if: contains(matrix.platform.target, '-linux-')
+        run: |
+          arch=${{ startsWith(matrix.platform.target, 'aarch64') && 'aarch64' || 'x86_64' }}
+          sh bindings/native/scripts/test-check-proved-objects.sh "$arch"
+          sh bindings/native/scripts/check-proved-objects.sh native/${{ matrix.platform.bundle_dir }}/liblean_pq_native.a "$arch"
+
       - name: Check universal macOS archive slices
         if: matrix.platform.target == 'universal2-apple-darwin'
         run: lipo native/universal-macos/liblean_pq_native.a -verify_arch arm64 x86_64
