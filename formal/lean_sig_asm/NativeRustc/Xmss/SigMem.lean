@@ -9,7 +9,7 @@ public import NativeRustc.Xmss.Verify
 (16 bytes each), the 32 path nodes, the randomizer, the leaf index (`u32`, little-endian). For the
 signature parsed from raw signature bytes `sb`: chain value `i` at `16 i` (`sigMem_chain`), path
 node `j` at `1024 + 16 j` (`sigMem_node`), the randomizer at `1536` (`sigMem_randomizer`), the
-leaf index at `1552` (`sigMem_leafIndex`). The x86-64 proof's frame holds it at `2812`.
+leaf index at `1552` (`sigMem_leafIndex`). Each architecture's frame holds it whole.
 -/
 
 namespace NativeRustc.Xmss

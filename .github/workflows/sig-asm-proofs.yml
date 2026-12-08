@@ -1,8 +1,8 @@
 name: Signature assembly proofs
 
-# The proofs of rustc's machine code for the functions that the leanXMSS and leanSPHINCS verifiers share
-# (`formal/elf`, `formal/lean_sig_asm`), and their checks, in one job: the pinned assembly, the scanners and their
-# tests, the build, the ingestion's faithfulness, and the kernel replay. The replay adds every module of
+# The proofs of rustc's machine code for the functions that the leanXMSS and leanSPHINCS verifiers share and for
+# leanXMSS's verifier (`formal/elf`, `formal/lean_sig_asm`), and their checks, in one job: the pinned assembly, the
+# scanners and their tests, the build, leanXMSS's known answers, the ingestion's faithfulness, and the kernel replay. The replay adds every module of
 # `formal/elf` and `formal/lean_sig_asm`, and every Kraken module that their imports reach, again through the
 # kernel. It does not replay Mathlib or `Statement`. `lean.yml` calls it (job `lean-sig-asm-formalization`).
 on:

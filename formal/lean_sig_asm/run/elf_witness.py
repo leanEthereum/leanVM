@@ -2,7 +2,7 @@
 """Generate a concrete Lean 4 `Host` witness from a linked Linux ELF binary.
 
 Usage:
-  elf_witness.py --arch {x86_64,aarch64} [--scheme {sphincs,xmss}] --elf PATH --out PATH [options]
+  elf_witness.py --arch {x86_64,aarch64} [--scheme {sphincs,xmss}, default xmss] --elf PATH --out PATH [options]
 
 Verifies the linked ELF against the proved assembly of the scheme (reusing `check-linked-elf.py`),
 extracts exact virtual addresses, per-instruction byte sizes, `.rodata` addresses, and (on x86-64)
@@ -1572,7 +1572,7 @@ def load_kat_hex(path):
 def main():
     parser = argparse.ArgumentParser(description="Emit a concrete Lean Host witness for a linked ELF binary")
     parser.add_argument("--arch", required=True, choices=("x86_64", "aarch64"))
-    parser.add_argument("--scheme", default="sphincs", choices=sorted(SCHEMES), help="Verifier to witness")
+    parser.add_argument("--scheme", default="xmss", choices=sorted(SCHEMES), help="Verifier to witness")
     parser.add_argument("--elf", required=True, help="Path to linked Linux ELF binary")
     parser.add_argument("--out", help="Output Lean witness path")
     parser.add_argument("--asm", help="Reference assembly (default formal/lean_sig_asm/rustc/asm/signatures-{arch}.s)")

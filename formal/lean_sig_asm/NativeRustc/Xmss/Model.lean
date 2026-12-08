@@ -15,7 +15,8 @@ one-time leaf (`wotsLeaf`, its chain ends `chainEnds`, `wots.rs`), a Merkle node
 `NativeRustc.Keccak.pathFold`) and `verify` (`scheme.rs`); the parsing of the key and the signature
 (`PublicKey.fromBytes`, `Signature.fromBytes`) and `xmss_verify` on the three byte buffers
 (`xmssVerifyBytes`). `NativeRustc.Xmss.Verify` proves `xmssVerifyBytes` equal to
-`LeanXmss.verifyWithKeccak` of the decoded inputs.
+`verifyFieldsWithKeccak` of the decoded inputs (`verify_decode_bytes`), which is
+`LeanXmss.verifyWithKeccak` of the bytes (`Native.XmssVerifier.verifyWithKeccak_mk`).
 
 A digest, a randomizer, the public parameter and a chain value are 16 bytes, a message 32, the
 codeword 64 digits of a byte each; the integers are Rust's (`u8`, `u32`), a `usize` a `Nat`.
