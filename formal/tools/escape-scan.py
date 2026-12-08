@@ -22,7 +22,7 @@ and strings included, so that no lexer's reading of a file can hide one (a user 
   word a search finds. Each is allowed only in the files `ALLOWED` lists, with the reason it cannot
   skip the kernel there.
 * the ways to run code at elaboration time, which can do all of the above with none of their words
-  in the file (also `RESTRICTED`): `#eval`, `run_cmd`, `run_elab`, `run_meta`, `evalExpr`, `evalConst`,
+  in the file (also `RESTRICTED`, each also as the start of a longer name such as `elabCommandTopLevel`): `#eval`, `run_cmd`, `run_elab`, `run_meta`, `evalExpr`, `evalConst`,
   and `modifyScope`, `setBool` and `setOption`, which set an option (such as `debug.skipKernelTC`)
   from a name built from pieces.
 
@@ -34,8 +34,10 @@ comes before it (`private axiom`, `meta axiom`, `@[simp] axiom`, ...). Comments 
 the line, `/- ... -/` nested, docstrings included) are blanked for these words, keeping the lines.
 They are lexed as Lean's `whitespace` does: a `/-` that is not `/--` or `/-!` skips the character
 after it before it counts nesting (`/-/- x -/` is one comment). String, raw string and character
-literals and `«»` names are kept as code. A lexer that Lean's tokens desynchronize can only hide
-these words, which the footprint still reports.
+literals and `«»` names are kept as code. A lexer that Lean's tokens desynchronize can hide these
+words (`s!"{"/-"}"` opens a comment it does not see the end of); `axiom-footprint.sh`, which
+`check-all.sh` and the CI run, still reports a declaration that depends on one: every declaration of
+`elf` and `lean_sig_asm` (`ROOT.*` arguments), and the other projects' end theorems.
 
 Directories named `.lake` (Lake's fetched packages and build outputs) are not searched, and symbolic
 links to directories are not followed, but Lake builds a module through either like any other
@@ -55,10 +57,12 @@ RESTRICTED = ("addDecl|addAndCompile|withOptions|modifyEnv|setEnv|elabCommand|ru
 # Searched in the raw text, after no letter or `_` (a digit before one is a literal of its own).
 WORDS = ("native_decide|unsafe|implemented_by|extern|bv_decide|bv_check|addDeclCore|"
          "addDeclWithoutChecking|doCheck|ofReduceBool|trustCompiler|addConstAsync|commitConst|"
-         "Environment\\.add|axiomDecl|" + RESTRICTED)
+         "Environment\\.add|axiomDecl")
 START = r"(?<![^\W\d])"
 RAW_PATTERN = re.compile(
     START + r"(?:" + WORDS + r")\b"
+    # A restricted word also as the start of a longer name (`elabCommandTopLevel`).
+    r"|" + START + r"(?:" + RESTRICTED + r")"
     r"|skipKernel"
     r"|[\"`(]debug\b"
     r"|#exit\b"

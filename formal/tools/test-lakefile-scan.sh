@@ -324,7 +324,9 @@ for key in dynlibs moreServerOptions more_lean_args; do
   grep -F "key \`lean_lib[0].$key\`" "$work/arg_$key.out"
 done
 toml arg_package_level ''
-sed -i.bak '1a plugins = ["libx.so"]' "$work/arg_package_level/fast_fields/lakefile.toml"
+# A line after the first, portably (BSD `sed` has no one-line `a`).
+f="$work/arg_package_level/fast_fields/lakefile.toml"
+{ head -n 1 "$f"; echo 'plugins = ["libx.so"]'; tail -n +2 "$f"; } > "$f.new" && mv "$f.new" "$f"
 expect_status 1 arg_package_level
 grep -F 'key `plugins`' "$work/arg_package_level.out"
 
