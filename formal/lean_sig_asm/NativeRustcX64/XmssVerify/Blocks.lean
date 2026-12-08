@@ -349,6 +349,72 @@ theorem labelAt (r : Run) (hp : Placed Xmss.XmssVerify.code r.k) {b : List Direc
 
 end
 
+/-! ## Shared by the regions -/
+
+section
+
+open NativeRustc.Xmss
+
+/-- A hasher that has absorbed `x` at the frame's byte `a`. -/
+@[expose] public def HasherAt (r : Run) (m : MachineData) (a : Nat) (x : List UInt8) : Prop :=
+  ∃ h, BytesAt m.dmem (r.off a) h ∧ Keccak.HasherHolds h x
+
+public section
+
+/-- `Nat.ofBytes`, the number a load reads, is the little-endian `leNat`. -/
+theorem natOfBytes_eq_leNat : ∀ bs : List UInt8, Nat.ofBytes bs = leNat bs
+  | [] => rfl
+  | b :: bs => by
+    show Nat.ofBytes bs * 256 + b.toNat = b.toNat + 256 * leNat bs
+    rw [natOfBytes_eq_leNat bs]
+    omega
+
+/-- The signature's 1556 bytes. -/
+theorem length_sigMem (r : Run) : (sigMem r.sig).length = 1556 :=
+  SigMemBytes.length_sigMem r.sigB r.hsig
+
+/-- `P`, the public key's last 16 bytes. -/
+theorem length_pp (r : Run) : r.pp.length = 16 := by
+  simp [Run.pp, Run.pk, PublicKey.fromBytes, r.hpk]
+
+/-- A Keccak-256 digest's 32 bytes. -/
+theorem length_hashBytes (a : List UInt8) : (Keccak.hashBytes a).length = 32 := by
+  simp [Keccak.hashBytes, digestBytes, length_wordBytes]
+
+/-- A tweak's address: 16 bytes. -/
+theorem length_address (tw : Tweak) : (address tw).length = 16 := by
+  simp [address, length_u32Bytes]
+
+variable {r : Run}
+
+/-- The public parameter `P`, the key's bytes `16 .. 32`, at `96`. -/
+theorem pp_at {m : MachineData} (h : r.Inputs m) : BytesAt m.dmem (r.off 96) r.pp := by
+  have := BytesAt.slice h.1 16 16
+  rwa [Run.off_add, List.take_of_length_le (by simp [r.hpk])] at this
+
+/-- The hasher's 344 bytes, read, are a hasher that has absorbed `x`. -/
+theorem HasherAt.holds {m : MachineData} {a : Nat} {x : List UInt8} (h : HasherAt r m a x) :
+    Keccak.HasherHolds (bytesOf m.dmem (r.off a) 344) x := by
+  obtain ⟨b, hb, hh⟩ := h
+  rw [← Keccak.length_of_holds hh, bytesOf_of_bytesAt hb]
+  exact hh
+
+/-- The hasher's 344 bytes, read, are a hasher. -/
+theorem HasherAt.holds_some {m : MachineData} {a : Nat} {x : List UInt8} (h : HasherAt r m a x) :
+    ∃ y, Keccak.HasherHolds (bytesOf m.dmem (r.off a) 344) y :=
+  ⟨x, h.holds⟩
+
+/-- A hasher stays where its 344 bytes stay. -/
+theorem HasherAt.keep {m m' : MachineData} {a : Nat} {x : List UInt8} (h : HasherAt r m a x)
+    (k : ∀ bs : List UInt8, bs.length = 344 → BytesAt m.dmem (r.off a) bs →
+      BytesAt m'.dmem (r.off a) bs) : HasherAt r m' a x := by
+  obtain ⟨b, hb, hh⟩ := h
+  exact ⟨b, k b (Keccak.length_of_holds hh) hb, hh⟩
+
+end
+
+end
+
 /-- Closes the frame's offset arithmetic with the lengths of literal byte lists. -/
 macro "len_tac" : tactic =>
   `(tactic| ((try simp only [List.length_replicate, List.length_map, List.length_range,

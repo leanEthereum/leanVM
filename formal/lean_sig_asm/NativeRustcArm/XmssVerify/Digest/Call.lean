@@ -92,14 +92,6 @@ theorem HasherAt.keepB {S : SState} {m m₁ : MachineData} (hk : KB r S m m₁) 
   exact ⟨b, hk a b (by omega) (by rw [hl]; exact hn) hb, hh⟩
 
 omit [Labels] in
-theorem HasherAt.keepC {m₁ m₂ : MachineData} {a' n : Nat} (hk : KC r m₁ m₂ a' n)
-    {a : Nat} {x : List UInt8} (h : HasherAt r m₁ a x) (ha : a + 344 ≤ 4784)
-    (hd : a + 344 ≤ a' ∨ a' + n ≤ a) : HasherAt r m₂ a x := by
-  obtain ⟨b, hb, hh⟩ := h
-  have hl := Keccak.length_of_holds hh
-  exact ⟨b, hk a b (by omega) (by omega) hb, hh⟩
-
-omit [Labels] in
 /-- Mapped bytes are what `bytesOf` reads. -/
 theorem bytesAt_bytesOf {d : DataMem} {a : BitVec 64} {n : Nat} (h : Mapped d a n) :
     BytesAt d a (bytesOf d a n) := by

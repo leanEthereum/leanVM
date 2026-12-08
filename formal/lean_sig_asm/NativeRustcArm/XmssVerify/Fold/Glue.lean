@@ -11,8 +11,8 @@ The fold as the code runs it: path node `z` (`sib`), the children of the node ab
 
 What every state of a level keeps (`Keep`: the frame, the inputs, the callee-saved registers the
 loop reads) after a call (`Keep.of_call`) and after a block without writes (`Keep.of_same`); the
-bytes of a load (`bytes_load`, `wordBytes_ofBytes`), `P` at `32` (`pp_bytes`), path node `z` at
-`1084 + 16 z` (`sib_bytes`), the node's address (`address_node`).
+bytes of a word (`wordBytes_ofBytes`), path node `z` at `1084 + 16 z` (`sib_bytes`), the node's
+address (`address_node`, `u32Bytes_byteOf_ofNat`).
 -/
 
 namespace NativeRustcArm.XmssVerifyProof.Fold
@@ -62,23 +62,6 @@ end
 section
 variable {r : Run}
 
-theorem length_pkB : r.pkB.length = 32 := r.hpk
-
-theorem length_sigMem' : (sigMem r.sig).length = 1556 := SigMemBytes.length_sigMem r.sigB r.hsig
-
-/-- **The bytes of a load** of the frame's `n ≤ 8` bytes `bs` at `o`. -/
-theorem bytes_load {m : MachineData} {vars : Nat → BitVec 64} {o n : Nat} {bs : List UInt8}
-    (h : BytesAt m.dmem (r.off o) bs) (hl : bs.length = n) (hn : n ≤ 8) :
-    (List.range n).map (byteOf ((r.env m vars).load 0 o n)) = bs := by
-  subst hl
-  apply List.ext_getElem (by simp)
-  intro t h1 h2
-  rw [List.getElem_map, List.getElem_range, byteOf_load h2 hn]
-  show (m.dmem.get? (r.base + BitVec.ofNat 64 (o + t))).getD 0 = _
-  rw [show r.base + BitVec.ofNat 64 (o + t) = r.off o + BitVec.ofNat 64 t by
-    rw [Run.off_add]; rfl, h t h2]
-  rfl
-
 /-- The word of 8 bytes, as loaded, has those bytes. -/
 theorem wordBytes_ofBytes {bs : List UInt8} (h : bs.length = 8) :
     wordBytes (UInt64.ofBitVec (BitVec.ofInt 64 (Int.ofBytes bs))) = bs := by
@@ -92,13 +75,6 @@ theorem wordBytes_ofBytes {bs : List UInt8} (h : bs.length = 8) :
 /-- A register's bytes, from its value. -/
 theorem wordBytes_eq (x : UInt64) : (List.range 8).map (byteOf x.toBitVec) = wordBytes x :=
   (Hasher.wordBytes_ofBitVec x.toBitVec).symm
-
-/-- `P`: the key's last 16 bytes, at `32`. -/
-theorem pp_bytes {m : MachineData} (h : r.Inputs m) : bytesOf m.dmem (r.off 32) 16 = r.pp := by
-  have hs := BytesAt.slice h.1 16 16
-  rw [r.off_add, List.take_of_length_le (by rw [List.length_drop, length_pkB])] at hs
-  have := bytesOf_of_bytesAt hs
-  rwa [List.length_drop, length_pkB] at this
 
 theorem length_sib {z : Nat} (hz : z < 32) : (sib r z).length = 16 := by
   have hl : z < r.sig.path.length := by rw [length_path]; exact hz
@@ -114,10 +90,6 @@ theorem sib_bytes {m : MachineData} (h : r.Inputs m) {z : Nat} (hz : z < 32) :
     ← SigMemBytes.sigMem_node r.sigB r.hsig hz]
   exact hs
 
-theorem length_th (pp : List UInt8) (tw : Tweak) (payload : List UInt8) :
-    (th pp tw payload).length = 16 := by
-  simp [th, hashBytes, digestBytes, length_wordBytes]
-
 /-- The node's address: `j`, the level's three low bytes, `3`, 8 zero bytes. -/
 theorem address_node (lv j : UInt32) :
     address (tweak 3 lv j) = u32Bytes j ++ ((u32Bytes lv).take 3 ++ ([3] ++ List.replicate 8 0)) := by
@@ -125,7 +97,7 @@ theorem address_node (lv j : UInt32) :
   rfl
 
 /-- The four low bytes of a word: the `u32`'s of its value. -/
-theorem u32Bytes_byteOf (n : Nat) (hn : n < 2 ^ 64) :
+theorem u32Bytes_byteOf_ofNat (n : Nat) (hn : n < 2 ^ 64) :
     (List.range 4).map (byteOf (BitVec.ofNat 64 n)) = u32Bytes n.toUInt32 := by
   apply List.ext_getElem (by simp [length_u32Bytes])
   intro i h1 h2

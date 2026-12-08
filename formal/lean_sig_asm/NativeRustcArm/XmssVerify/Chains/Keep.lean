@@ -33,11 +33,6 @@ def Keep (r : Run) (x E : List UInt8) (m : MachineData) : Prop :=
 /-- The frame's scratch bytes `a .. a + n` the chains' calls change. -/
 def Scratch (a n : Nat) : Prop := (1616 ≤ a ∧ a + n ≤ 2640) ∨ (3728 ≤ a ∧ a + n ≤ 4688)
 
-theorem length_pkB (r : Run) : r.pkB.length = 32 := r.hpk
-
-theorem length_sigMem' (r : Run) : (sigMem r.sig).length = 1556 :=
-  SigMemBytes.length_sigMem r.sigB r.hsig
-
 section
 variable {r : Run} [Labels]
 

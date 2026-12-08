@@ -31,9 +31,6 @@ end
 
 public section
 
-theorem length_sigMem (r : Run) : (Xmss.sigMem r.sig).length = 1556 :=
-  Xmss.SigMemBytes.length_sigMem r.sigB r.hsig
-
 variable [Host]
 
 /-- **A turn of the loop**: turn `j` stores the digits `2 j`, `2 j + 1` and goes back to the

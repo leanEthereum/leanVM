@@ -25,7 +25,7 @@ theorem digest_spec : DigestSpec := by
   obtain ⟨hF, hI, h19, h20, h21, h22, h25, h26⟩ := hA
   have hK : Keep r m := ⟨hF, hI⟩
   have hR : Regs r m := ⟨h19, h20, h21, h22, h25, h26⟩
-  have hAl := length_address r.e
+  have hAl := length_address (tweak 12 0 r.e)
   -- b4: the address, hasher A cleared
   refine Run.memsetCall r hp hpre hc b4_in_code rfl run_b4 rfl (a := 2704) (n := 344) hK trivial rfl rfl rfl
     ⟨by decide, by decide⟩ fun m₁ hm₁ hK₁ _ m₂ hK₂ hS₂ hkc₂ hZ₂ ↦ ?_
@@ -42,7 +42,7 @@ theorem digest_spec : DigestSpec := by
   -- b5: `P`
   refine Run.updateCall r hp hpre hc b5_in_code rfl run_b5 rfl (a := 2704) (b := 32) (n := 16) hK₂ ⟨known_ptr hR.2.2.2.2.2, trivial⟩
     rfl rfl rfl ⟨by decide, by decide⟩ (by decide) (by decide) (length_pp r)
-    fun m₃ hm₃ hK₃ hkb₃ ↦ ⟨hH.keepB hkb₃ (by decide) rfl, pp_at hK₃, fun m₄ hK₄ hS₄ hkc₄ hH ↦ ?_⟩
+    fun m₃ hm₃ hK₃ hkb₃ ↦ ⟨hH.keepB hkb₃ (by decide) rfl, pp_at hK₃.2, fun m₄ hK₄ hS₄ hkc₄ hH ↦ ?_⟩
   have hR := (hR.of_block hm₃ rfl (.inl rfl) rfl rfl rfl (.inr rfl)).of_saved hS₄
   have hAd := hkc₄ 3800 _ (by rw [hAl]; omega) (by rw [hAl]; omega) (hkb₃ 3800 _ (by rw [hAl]; omega) (by rw [hAl]; rfl) hAd)
   -- b6: the address

@@ -18,9 +18,6 @@ open NativeRustcX64.InlineTh LeanVM.Protocol.KeccakHash
 
 public section
 
-theorem length_hashBytes (a : List UInt8) : (Keccak.hashBytes a).length = 32 := by
-  simp [Keccak.hashBytes, digestBytes, length_wordBytes]
-
 theorem length_th (pp : List UInt8) (tw : Tweak) (p : List UInt8) : (th pp tw p).length = 16 := by
   rw [th, List.length_take, length_hashBytes]
   rfl

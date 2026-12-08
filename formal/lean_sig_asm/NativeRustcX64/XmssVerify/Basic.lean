@@ -27,7 +27,7 @@ saved registers are at `base + 4728` (`savedBytes`: RBX, R12, R13, R14, R15, RBP
 address at `base + 4776`. A call pushes its return address at `base - 8`; the callees use
 `finalizeStack` bytes below it at most (`xmssStack`). The executor's frame: region 0 the frame
 with the return address (`frameRegion` bytes from `base`, RSP `ptr 0 0`), region 1 the 16 bytes
-below it. Offsets from `base` (`r.off`), the assembly's `N(%rsp)`:
+below it, regions 2 and 3 the GOT slots of `memcpy` and `memset` (`Run.frameRegs`). Offsets from `base` (`r.off`), the assembly's `N(%rsp)`:
 
 - `8`: the message pointer. `80`: the public key's 32 bytes (the root at `80`, the parameter at
   `96`; RBP holds `base + 96`). R13 holds the leaf index `e`, `128` a copy of it.

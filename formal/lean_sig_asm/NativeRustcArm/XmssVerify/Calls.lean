@@ -33,7 +33,6 @@ theorem SameOutside.mono {d d' : DataMem} {R R' : BitVec 64 → Prop} (h : SameO
 
 theorem getXReg_X0 (m : MachineData) : m.regs.getXReg .X0 = m.regs.X0 := rfl
 theorem getXReg_X1 (m : MachineData) : m.regs.getXReg .X1 = m.regs.X1 := rfl
-theorem getXReg_X2 (m : MachineData) : m.regs.getXReg .X2 = m.regs.X2 := rfl
 
 namespace Run
 

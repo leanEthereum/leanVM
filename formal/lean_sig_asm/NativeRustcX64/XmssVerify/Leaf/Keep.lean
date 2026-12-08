@@ -34,9 +34,6 @@ theorem address_leaf (e : UInt32) :
   simp only [address, tweak, List.append_assoc]
   rfl
 
-theorem length_address (tw : Tweak) : (address tw).length = 16 := by
-  simp [address, length_u32Bytes]
-
 /-- The low four bytes of a register holding the leaf index: its bytes. -/
 theorem bytes_e (r : Run) :
     (List.range 4).map (byteOf (UnOp.apply .trunc .W32 r.eReg)) = u32Bytes r.e := by
@@ -48,9 +45,6 @@ theorem bytes_e (r : Run) :
   refine List.map_congr_left fun i _ ↦ ?_
   rw [byteOf, h, pow_mul]
   rfl
-
-theorem length_hashBytes (a : List UInt8) : (hashBytes a).length = 32 := by
-  simp [hashBytes, digestBytes, length_wordBytes]
 
 /-- The key's bytes `16 .. 32`, at `96`: `P`. -/
 theorem bytesOf_pp {r : Run} {m : MachineData} (hI : r.Inputs m) :

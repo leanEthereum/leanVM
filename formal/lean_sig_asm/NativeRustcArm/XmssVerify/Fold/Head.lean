@@ -150,7 +150,7 @@ omit [Labels] in
 theorem level_bytes (hz : z < 32) :
     (u32Bytes (z + 1).toUInt32).take 3 =
       (List.range 2).map (byteOf (BitVec.ofNat 64 (z + 1))) ++ (List.range 1).map (byteOf 0) := by
-  rw [← u32Bytes_byteOf _ (by omega)]
+  rw [← u32Bytes_byteOf_ofNat _ (by omega)]
   apply List.ext_getElem (by simp)
   intro i h1 h2
   have : i < 3 := by simpa using h1
@@ -206,7 +206,7 @@ theorem head (hp : Placed code r.k) (hc : Callees) (hpre : r.Pre) {z : Nat} {cur
     refine BytesAt.cat (o' := 2644) (write_eval hm 4 (by decide)
       (.un (.ubfm 1 63) .W64 (.bin .lsrv .W64 (.reg .X24) (.var 0))) (by decide) (by
       rw [eval_index hz h24]
-      exact u32Bytes_byteOf _ (lt_of_le_of_lt (Nat.shiftRight_le _ _)
+      exact u32Bytes_byteOf_ofNat _ (lt_of_le_of_lt (Nat.shiftRight_le _ _)
         (lt_trans r.e.toNat_lt (by decide))))) ?_ (by simp [length_u32Bytes])
     refine BytesAt.cat (o' := 2646) (write_eval hm 2 (by decide) (.bin .add .W64 (.var 0) (.lit 1)) (by decide)
       (by rw [eval_next])) ?_

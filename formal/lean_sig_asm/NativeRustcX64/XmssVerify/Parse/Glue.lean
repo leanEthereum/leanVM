@@ -329,13 +329,6 @@ end
 
 /-! ## The leaf index -/
 
-theorem natOfBytes_eq_leNat : ∀ bs : List UInt8, Nat.ofBytes bs = leNat bs
-  | [] => rfl
-  | b :: bs => by
-    show Nat.ofBytes bs * 256 + b.toNat = b.toNat + 256 * leNat bs
-    rw [natOfBytes_eq_leNat bs]
-    omega
-
 /-- **The leaf index as `movl` loads it**: the 4 bytes' number is `u32Of`'s. -/
 theorem ofBytes_take4 {bs : List UInt8} (h : bs.length = 4) :
     BitVec.ofInt 64 (Int.ofBytes bs) = BitVec.ofNat 64 (u32Of bs).toNat := by

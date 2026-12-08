@@ -17,13 +17,6 @@ open NativeRustc NativeRustc.Keccak NativeRustc.Xmss NativeRustcArm.Sym Native.K
 
 public section
 
-theorem natOfBytes_eq_leNat : ∀ bs : List UInt8, Nat.ofBytes bs = leNat bs
-  | [] => rfl
-  | b :: bs => by
-    show Nat.ofBytes bs * 256 + b.toNat = b.toNat + 256 * leNat bs
-    rw [natOfBytes_eq_leNat bs]
-    omega
-
 /-- A loaded word's value: the little-endian number of its bytes. -/
 theorem toNat_ofInt_ofBytes_le {bs : List UInt8} (hn : bs.length ≤ 8) :
     (BitVec.ofInt 64 (Int.ofBytes bs)).toNat = leNat bs := by

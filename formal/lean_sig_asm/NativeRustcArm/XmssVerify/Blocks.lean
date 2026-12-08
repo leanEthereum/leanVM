@@ -370,6 +370,76 @@ end
 
 end
 
+/-! ## Shared by the regions -/
+
+public section
+
+/-- `Nat.ofBytes`, the number a load reads, is the little-endian `leNat`. -/
+theorem natOfBytes_eq_leNat : ∀ bs : List UInt8, Nat.ofBytes bs = leNat bs
+  | [] => rfl
+  | b :: bs => by
+    show Nat.ofBytes bs * 256 + b.toNat = b.toNat + 256 * leNat bs
+    rw [natOfBytes_eq_leNat bs]
+    omega
+
+/-- The public key's 32 bytes. -/
+theorem length_pkB (r : Run) : r.pkB.length = 32 := r.hpk
+
+/-- The signature's 1556 bytes. -/
+theorem length_sigMem' (r : Run) : (sigMem r.sig).length = 1556 :=
+  SigMemBytes.length_sigMem r.sigB r.hsig
+
+/-- `P`, the public key's last 16 bytes. -/
+theorem length_pp (r : Run) : r.pp.length = 16 := by
+  simp [Run.pp, Run.pk, PublicKey.fromBytes, r.hpk]
+
+/-- A Keccak-256 digest's 32 bytes. -/
+theorem length_hashBytes (a : List UInt8) : (Keccak.hashBytes a).length = 32 := by
+  simp [Keccak.hashBytes, digestBytes, length_wordBytes]
+
+/-- A tweak's address: 16 bytes. -/
+theorem length_address (tw : Tweak) : (address tw).length = 16 := by
+  simp [address, length_u32Bytes]
+
+/-- A tweakable hash's 16 bytes. -/
+theorem length_th (pp : List UInt8) (tw : Tweak) (v : List UInt8) : (th pp tw v).length = 16 := by
+  rw [th, List.length_take, length_hashBytes]
+  rfl
+
+/-- `e`'s four bytes, those of its word. -/
+theorem u32Bytes_byteOf (e : UInt32) :
+    (List.range 4).map (byteOf e.toUInt64.toBitVec) = u32Bytes e := by
+  simp only [u32Bytes, leBytes]
+  refine List.map_congr_left fun i _ ↦ ?_
+  simp only [byteOf, UInt64.toNat_toBitVec, UInt32.toNat_toUInt64, Nat.pow_mul]
+
+variable {r : Run}
+
+/-- **The bytes of a load** of the frame's `n ≤ 8` bytes `bs` at `o`. -/
+theorem bytes_load {m : MachineData} {vars : Nat → BitVec 64} {o n : Nat} {bs : List UInt8}
+    (h : BytesAt m.dmem (r.off o) bs) (hl : bs.length = n) (hn : n ≤ 8) :
+    (List.range n).map (byteOf ((r.env m vars).load 0 o n)) = bs := by
+  subst hl
+  apply List.ext_getElem (by simp)
+  intro t h1 h2
+  rw [List.getElem_map, List.getElem_range, byteOf_load h2 hn]
+  show (m.dmem.get? (r.base + BitVec.ofNat 64 (o + t))).getD 0 = _
+  rw [show r.base + BitVec.ofNat 64 (o + t) = r.off o + BitVec.ofNat 64 t by
+    rw [Run.off_add]; rfl, h t h2]
+  rfl
+
+/-- The public parameter `P`, the key's bytes `16 .. 32`, at `32`. -/
+theorem pp_at {m : MachineData} (h : r.Inputs m) : BytesAt m.dmem (r.off 32) r.pp := by
+  have := BytesAt.slice h.1 16 16
+  rwa [r.off_add, List.take_of_length_le (by simp [length_pkB])] at this
+
+/-- `P`, read: the key's last 16 bytes, at `32`. -/
+theorem pp_bytes {m : MachineData} (h : r.Inputs m) : bytesOf m.dmem (r.off 32) 16 = r.pp := by
+  have := bytesOf_of_bytesAt (pp_at h)
+  rwa [length_pp] at this
+
+end
+
 /-- Closes the frame's offset arithmetic with the lengths of literal byte lists. -/
 macro "len_tac" : tactic =>
   `(tactic| ((try simp only [List.length_replicate, List.length_map, List.length_range,

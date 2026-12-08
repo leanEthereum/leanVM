@@ -50,12 +50,6 @@ theorem Keep.rand {r : Run} {m : MachineData} (hK : Keep r m) :
     SigMemBytes.sigMem_randomizer r.sigB r.hsig
   rwa [Run.off_add, e] at this
 
-theorem length_pp (r : Run) : r.pp.length = 16 := by
-  simp [Run.pp, Run.pk, PublicKey.fromBytes, r.hpk]
-
-theorem length_address (tw : Tweak) : (address tw).length = 16 := by
-  simp [address, length_u32Bytes]
-
 /-- **Region 2, the digest** (x86-64). -/
 theorem spec [Host] : DigestSpec := by
   intro r hp hc hpre m hA

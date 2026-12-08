@@ -61,8 +61,6 @@ theorem length_sibling {z : Nat} (hz : z < 32) : (r.sibling z).length = 16 := by
   rw [Run.sibling, getD_eq_getElem' _ _ (by rw [length_path]; exact hz)]
   exact List.getElem_mem _
 
-theorem length_sigMem : (sigMem r.sig).length = 1556 := SigMemBytes.length_sigMem r.sigB r.hsig
-
 /-- The path's node `z` in the parsed signature. -/
 theorem sigMem_sibling {z : Nat} (hz : z < 32) :
     ((sigMem r.sig).drop (1024 + 16 * z)).take 16 = r.sibling z :=
@@ -77,19 +75,9 @@ theorem length_children {cur : List UInt8} {z : Nat} (hz : z < 32) (hc : cur.len
 theorem foldStep_eq (cur : List UInt8) (z : Nat) :
     r.foldStep cur z = (hashBytes (r.nodeIn cur z)).take 16 := rfl
 
-theorem length_foldStep (cur : List UInt8) (z : Nat) : (r.foldStep cur z).length = 16 := by
-  rw [foldStep_eq, List.length_take]
-  simp [hashBytes, digestBytes, length_wordBytes]
-
 theorem foldUpTo_succ (leaf : List UInt8) (z : Nat) :
     r.foldUpTo leaf (z + 1) = r.foldStep (r.foldUpTo leaf z) z := by
   simp only [Run.foldUpTo, List.range_succ, List.foldl_append, List.foldl_cons, List.foldl_nil]
-
-theorem length_foldUpTo {leaf : List UInt8} (hl : leaf.length = 16) (z : Nat) :
-    (r.foldUpTo leaf z).length = 16 := by
-  cases z with
-  | zero => exact hl
-  | succ z => rw [foldUpTo_succ]; exact length_foldStep r _ _
 
 /-- **The root** is the fold after the path's 32 levels. -/
 theorem root_eq (leaf : List UInt8) : root r.pp r.e r.sig.path leaf = r.foldUpTo leaf 32 := by

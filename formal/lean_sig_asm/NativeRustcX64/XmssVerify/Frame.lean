@@ -420,12 +420,6 @@ abbrev env (m : MachineData) (vars : Nat → BitVec 64 := fun _ ↦ 0) (ret : Bi
     Sym.Env :=
   Sym.Env.ofMachine m r.frameRegs vars ret
 
-theorem env_base0 (m : MachineData) (vars : Nat → BitVec 64) (ret : BitVec 64) :
-    (r.env m vars ret).base 0 = r.base := rfl
-
-theorem env_base1 (m : MachineData) (vars : Nat → BitVec 64) (ret : BitVec 64) :
-    (r.env m vars ret).base 1 = r.base - 16#64 := rfl
-
 /-- **The frame's environment is well formed**, in a state keeping the entry's mapped bytes. -/
 theorem frame_wf (hpre : r.Pre) {m : MachineData} (hk : Kept r.m0.dmem m.dmem)
     (vars : Nat → BitVec 64) (ret : BitVec 64) : (r.env m vars ret).WF := by

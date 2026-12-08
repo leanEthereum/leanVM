@@ -30,7 +30,7 @@ every byte outside its stack (`verify_correct`). `verify_confined` removes every
 outside the stated regions.
 
 `callees`: the callees' contracts for this program; the regions' statements are the regions'
-theorems (`NativeRustcArm.XmssVerify.*`), composed by `run_correct`.
+theorems (`NativeRustcArm.XmssVerify.*`), composed by `verify_correct_of`.
 -/
 
 namespace NativeRustcArm.XmssVerifier
@@ -160,10 +160,7 @@ theorem verify_correct
   have hPkLen : pkBytes.toList.length = pkSize := pkBytes.length_toList
   have hMsgLen : msgBytes.toList.length = msgSize := msgBytes.length_toList
   have hSigLen : sigBytes.toList.length = sigSize := sigBytes.length_toList
-  rw [Native.XmssVerifier.verifyWithKeccak_mk, ← NativeRustc.Xmss.verify_decode_bytes pkBytes.toList
-    msgBytes.toList sigBytes.toList hPkLen hMsgLen hSigLen]
-  have hl := hpVerify.label NativeRustcArm.Xmss.XmssVerify.entry_at
-  rw [hl, NativeRustcArm.Xmss.XmssVerify.entryOffset, Nat.add_zero]
+  rw [Native.XmssVerifier.verifyWithKeccak_mk]
   have hrc : RcAt initState xmssStack := by
     obtain ⟨hb, hw, ha⟩ := hRoundConsts
     exact RcAt.of_table hb hw ha
@@ -173,12 +170,9 @@ theorem verify_correct
   rw [hPkLen] at hpkw hpka
   rw [hMsgLen] at hmsgw hmsga
   rw [hSigLen] at hsigw hsiga
-  exact run_correct
-    ⟨initState, pkBytes.toList, msgBytes.toList, sigBytes.toList, hPkLen, hMsgLen, hSigLen,
-      kVerify⟩
-    hpVerify (callees hpMemcpy hpMemset hpKeccakF hpUpdate hpFinalize)
+  exact verify_correct_of hpVerify (callees hpMemcpy hpMemset hpKeccakF hpUpdate hpFinalize)
+    parse_spec digest_spec codeword_spec chains_spec leaf_spec fold_spec hPkLen hMsgLen hSigLen
     ⟨hStackOk, hrc, hpkb, hpkw, hpka, hmsgb, hmsgw, hmsga, hsigb, hsigw, hsiga⟩
-    parse_spec digest_spec codeword_spec chains_spec leaf_spec fold_spec
 
 /-- Correctness with every byte outside the contract, ABI and loader regions unmapped.
 Kraken gives `nonmem_load` the proposition `False`. -/

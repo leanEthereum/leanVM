@@ -15,8 +15,8 @@ A block run from the frame's symbolic state (`Run.frameState k`, the registers `
 bytes the block's literal state gives (`Run.memsetCall`, `Run.memcpyCall`, `Run.updateCall`,
 `Run.updateCallMsg`, `Run.finalizeCall`). The proof continues from the block's end with the
 frame's bytes the block did not write (`KB`), then from the return with what the digest keeps,
-the callee-saved registers and the bytes the callee did not change (`After`, `KC`). A hasher in
-the frame: `HasherAt`.
+the callee-saved registers and the bytes the callee did not change (`After`, `KC`). A hasher
+through a block: `HasherAt.keepB`.
 -/
 
 namespace NativeRustcX64.XmssVerifyProof.Digest
@@ -51,16 +51,9 @@ def KnownOK [Labels] (r : Run) (m : MachineData) (ret : BitVec 64) (k : List (Re
     Prop :=
   AllOf (fun p ↦ m.regs.get64 p.1 = p.2.eval (r.env m (fun _ ↦ 0) ret)) k
 
-/-- A hasher that has absorbed `x` at the frame's byte `a`. -/
-def HasherAt (r : Run) (m : MachineData) (a : Nat) (x : List UInt8) : Prop :=
-  ∃ h, BytesAt m.dmem (r.off a) h ∧ Keccak.HasherHolds h x
-
 end
 
 public section
-
-theorem length_sigMem' (r : Run) : (sigMem r.sig).length = 1556 :=
-  SigMemBytes.length_sigMem r.sigB r.hsig
 
 section
 variable {r : Run} [Labels]
@@ -77,7 +70,7 @@ theorem Keep.of_call (hpre : r.Pre) {m m' : MachineData} (hc : r.AtCall m) (hI :
       BytesAt m'.dmem (r.off o) bs := fun ho h ↦
     r.bytesAt_of_call hpre hc (by omega) hN hout (by omega) (by omega) h
   refine ⟨r.frame_of_call hpre hc hS hsp (by omega) hN hout, hk ?_ h1, hk ?_ h2⟩ <;>
-    simp only [r.hpk, length_sigMem'] <;> omega
+    simp only [r.hpk, length_sigMem] <;> omega
 
 /-- **A block whose writes miss the kept bytes** keeps the inputs. -/
 theorem inputs_of_block (hpre : r.Pre) {m m' : MachineData} {ret : BitVec 64} {S : SState}
@@ -86,7 +79,7 @@ theorem inputs_of_block (hpre : r.Pre) {m m' : MachineData} {ret : BitVec 64} {S
   simp only [keepOK, Bool.and_eq_true] at hok
   obtain ⟨⟨-, n1⟩, n2⟩ := hok
   exact ⟨r.bytesAt_kept hpre hm hwf (by rw [r.hpk]; decide) hI.1 (by rw [r.hpk]; exact n1),
-    r.bytesAt_kept hpre hm hwf (by rw [length_sigMem']; decide) hI.2 (by rw [length_sigMem']; exact n2)⟩
+    r.bytesAt_kept hpre hm hwf (by rw [length_sigMem]; decide) hI.2 (by rw [length_sigMem]; exact n2)⟩
 
 /-- RDX a literal `c < 2 ^ 64`: its value. -/
 theorem rdx_lit {env : Env} {m' : MachineData} {S : SState} (hm : Match env S m') {c : Nat}
@@ -99,24 +92,13 @@ theorem knownOK_ptr {m : MachineData} {ret : BitVec 64} {y : Reg64} {o : Nat}
   ⟨known_ptr h, hk⟩
 
 omit [Labels] in
-theorem HasherAt.keepB {S : SState} {m m₁ : MachineData} (hk : KB r S m m₁) {a : Nat}
+/-- A hasher stays through a block that does not write its 344 bytes. -/
+theorem _root_.NativeRustcX64.XmssVerifyProof.HasherAt.keepB {S : SState} {m m₁ : MachineData} (hk : KB r S m m₁) {a : Nat}
     {x : List UInt8} (h : HasherAt r m a x) (ha : a + 344 ≤ 4776)
     (hn : Run.noWriteIn S a 344 = true) : HasherAt r m₁ a x := by
   obtain ⟨b, hb, hh⟩ := h
   have hl := Keccak.length_of_holds hh
   exact ⟨b, hk a b (by omega) (by rw [hl]; exact hn) hb, hh⟩
-
-omit [Labels] in
-theorem HasherAt.holds {m : MachineData} {a : Nat} {x : List UInt8} (h : HasherAt r m a x) :
-    Keccak.HasherHolds (bytesOf m.dmem (r.off a) 344) x := by
-  obtain ⟨b, hb, hh⟩ := h
-  rw [← Keccak.length_of_holds hh, bytesOf_of_bytesAt hb]
-  exact hh
-
-omit [Labels] in
-theorem HasherAt.holds_some {m : MachineData} {a : Nat} {x : List UInt8} (h : HasherAt r m a x) :
-    ∃ y, Keccak.HasherHolds (bytesOf m.dmem (r.off a) 344) y :=
-  ⟨x, h.holds⟩
 
 end
 

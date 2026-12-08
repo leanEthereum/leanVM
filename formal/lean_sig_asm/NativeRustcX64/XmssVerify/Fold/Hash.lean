@@ -13,7 +13,7 @@ From `b63` (`AtHead`): hasher A (`1776`) updated with `P` (`b63`) and the node's
 copied to hasher B (`280`, `b65`), updated with the children (`b66`), finalized to `1776` (`b67`):
 the hash of `Run.nodeIn` there at `b68` (`hash`, to `AtTest`). Each block only sets a call's
 arguments, then calls (`hashCall`); a call changing scratch keeps the frame, the inputs and the
-level's registers (`base_of_call`). A hasher in the frame: `HasherAt`.
+level's registers (`base_of_call`).
 -/
 
 namespace NativeRustcX64.XmssVerifyProof.Fold
@@ -21,10 +21,6 @@ namespace NativeRustcX64.XmssVerifyProof.Fold
 open NativeRustc NativeRustcX64.Sym NativeRustcX64.Xmss.XmssVerify LeanVM.Protocol.KeccakHash
 
 @[expose] public section
-
-/-- A hasher that has absorbed `x` at the frame's byte `a`. -/
-def HasherAt (r : Run) (m : MachineData) (a : Nat) (x : List UInt8) : Prop :=
-  ∃ h, BytesAt m.dmem (r.off a) h ∧ Keccak.HasherHolds h x
 
 /-- **At the loop's test `b68`**: the frame, the inputs, the level's registers, the hash of the
 node's input from `cur` at `1776`. -/
@@ -36,15 +32,6 @@ end
 
 public section
 
-theorem length_pp (r : Run) : r.pp.length = 16 := by
-  show (r.pkB.drop 16).length = 16
-  rw [List.length_drop, r.hpk]
-
-/-- `P` in the frame, at `96`. -/
-theorem bytes_pp {r : Run} {m : MachineData} (hI : r.Inputs m) : BytesAt m.dmem (r.off 96) r.pp := by
-  have := BytesAt.slice hI.1 16 16
-  rwa [Run.off_add, List.take_of_length_le (by rw [List.length_drop, r.hpk])] at this
-
 /-- Mapped bytes are what `bytesOf` reads. -/
 theorem bytesAt_bytesOf {d : DataMem} {a : BitVec 64} {n : Nat} (h : Mapped d a n) :
     BytesAt d a (bytesOf d a n) := by
@@ -54,23 +41,6 @@ theorem bytesAt_bytesOf {d : DataMem} {a : BitVec 64} {n : Nat} (h : Mapped d a 
   obtain ⟨v, hv⟩ := Option.isSome_iff_exists.mp (h i hi)
   rw [hv]
   rfl
-
-theorem HasherAt.holds {r : Run} {m : MachineData} {a : Nat} {x : List UInt8}
-    (h : HasherAt r m a x) : Keccak.HasherHolds (bytesOf m.dmem (r.off a) 344) x := by
-  obtain ⟨b, hb, hh⟩ := h
-  rw [← Keccak.length_of_holds hh, bytesOf_of_bytesAt hb]
-  exact hh
-
-theorem HasherAt.holds_some {r : Run} {m : MachineData} {a : Nat} {x : List UInt8}
-    (h : HasherAt r m a x) : ∃ y, Keccak.HasherHolds (bytesOf m.dmem (r.off a) 344) y :=
-  ⟨x, h.holds⟩
-
-theorem HasherAt.keep {r : Run} {m m' : MachineData} {a : Nat} {x : List UInt8}
-    (h : HasherAt r m a x)
-    (k : ∀ bs : List UInt8, bs.length = 344 → BytesAt m.dmem (r.off a) bs →
-      BytesAt m'.dmem (r.off a) bs) : HasherAt r m' a x := by
-  obtain ⟨b, hb, hh⟩ := h
-  exact ⟨b, k b (Keccak.length_of_holds hh) hb, hh⟩
 
 section
 variable [Labels] {r : Run}
@@ -166,7 +136,7 @@ theorem hash (hp : Placed code r.k) (hc : Callees) (hpre : r.Pre) {z : Nat} {cur
   obtain ⟨hF₂, hI₂, g₂⟩ := base_of_call hpre hc₁ hI₁ g₁ hS hsp (by decide) (by decide)
     (by decide) hout
   have hA₂ : HasherAt r m₂ 1776 r.pp := by
-    simpa using hasherAt_of_update hpre hF₂ (by decide) hA₁ (bytes_pp hI₁) (length_pp r) hup
+    simpa using hasherAt_of_update hpre hF₂ (by decide) hA₁ (pp_at hI₁) (length_pp r) hup
   have kc₂ : ∀ {o : Nat} {bs : List UInt8}, o + bs.length ≤ 1776 → BytesAt m.dmem (r.off o) bs →
       BytesAt m₂.dmem (r.off o) bs := fun ho hb ↦
     r.bytesAt_of_call hpre hc₁ (by decide) (by decide) hout (by omega) (by omega)

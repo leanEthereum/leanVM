@@ -308,12 +308,6 @@ theorem toNat_lanes (x : BitVec 64) : x.toNat = lanes (byte x) 8 :=
 theorem const_lanes (c : Nat) : lanes (fun _ ↦ c) 8 =
     c * 0x0101010101010101 := by simp only [lanes]; omega
 
-/-- A lane function's value at lane `j` below 256. -/
-theorem lanes_toNat {f : Nat → Nat} (hf : ∀ j < 8, f j < 256) :
-    (BitVec.ofNat 64 (lanes f 8)).toNat = lanes f 8 := by
-  rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt]
-  exact lt_of_lt_of_le (lanes_lt hf) (by decide)
-
 /-- `fromNibbles` of lanes holding at most 4 in each nibble: the sum of the lanes' nibbles. -/
 theorem fromNibbles_toNat {s : BitVec 64} {f : Nat → Nat} (hs : s.toNat = lanes f 8)
     (hf : ∀ j < 8, f j % 16 ≤ 4 ∧ f j / 16 ≤ 4) :

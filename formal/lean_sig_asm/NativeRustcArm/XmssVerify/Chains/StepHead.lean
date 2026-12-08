@@ -24,31 +24,12 @@ theorem address_chain (e : UInt32) (pos : Nat) :
   simp only [address, tweak, Tweak.withStep, List.append_assoc]
   rfl
 
-/-- `e`'s four bytes, those of its word. -/
-theorem u32Bytes_byteOf (e : UInt32) :
-    (List.range 4).map (byteOf e.toUInt64.toBitVec) = u32Bytes e := by
-  simp only [u32Bytes, leBytes]
-  refine List.map_congr_left fun i _ ↦ ?_
-  simp only [byteOf, UInt64.toNat_toBitVec, UInt32.toNat_toUInt64, Nat.pow_mul]
-
 /-- The address's type byte: `1 | pos << 5`. -/
 theorem byte_type {pos : Nat} (hpos : pos ≤ 2) :
     (List.range 1).map (byteOf (BinOp.apply .orr .W32 (BitVec.ofNat 64 1)
       (UnOp.apply (.shift .LSL 5) .W32 (BitVec.ofNat 64 pos)))) = [(1 : UInt8) ||| pos.toUInt8 <<< 5] := by
   obtain rfl | rfl | rfl : pos = 0 ∨ pos = 1 ∨ pos = 2 := by omega
   all_goals rfl
-
-/-- The public parameter `P`, the key's bytes `16 .. 32`, at `32`. -/
-theorem pp_bytes {r : Run} {m : MachineData} (hI : r.Inputs m) : BytesAt m.dmem (r.off 32) r.pp := by
-  have := BytesAt.slice hI.1 16 16
-  rwa [r.off_add, List.take_of_length_le (by simp [length_pkB])] at this
-
-theorem length_pp (r : Run) : r.pp.length = 16 := by
-  show (r.pkB.drop 16).length = 16
-  simp [length_pkB]
-
-theorem length_address (tw : Tweak) : (address tw).length = 16 := by
-  simp [address, length_u32Bytes]
 
 theorem length_u128Bytes (i : Nat) : (u128Bytes i).length = 16 := by
   simp [u128Bytes, length_wordBytes]
@@ -87,7 +68,7 @@ theorem seg_b18 (hp : Placed Xmss.XmssVerify.code r.k) (hc : Callees) (hpre : r.
     fun st5 hm5 hpc5 ↦ ?_
   have hK5 := Keep.of_block hpre hx hE hK hm5 hwf (by decide +kernel)
   have hpp := frame_copy16 hm5 (o := 1816) (o' := 32) (by decide) (by decide +kernel)
-    (by decide +kernel) (bs := r.pp) (length_pp r) (pp_bytes hK.2.1)
+    (by decide +kernel) (bs := r.pp) (length_pp r) (pp_at hK.2.1)
   have hL16 := frame_write_lit hm5 (o := 1952) (n := 8) (c := 16) (by decide) (by decide +kernel)
   have hB0 : BytesAt m.dmem (r.off 1616) (List.replicate 200 0) := by
     have := take_of_bytesAt hBz 200

@@ -18,13 +18,6 @@ open LeanVM.Protocol.KeccakHash NativeRustcArm.InlineTh
 
 public section
 
-theorem length_hashBytes (a : List UInt8) : (Keccak.hashBytes a).length = 32 := by
-  simp [Keccak.hashBytes, digestBytes, length_wordBytes]
-
-theorem length_th (pp : List UInt8) (tw : Tweak) (v : List UInt8) : (th pp tw v).length = 16 := by
-  rw [th, List.length_take, length_hashBytes]
-  rfl
-
 /-- **`th` of a short input**: the first 16 bytes of `keccak_f` of the padded input XORed into
 the zero state. -/
 theorem th_short {pp : List UInt8} {tw : Tweak} {v : List UInt8}

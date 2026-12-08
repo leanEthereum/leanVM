@@ -5,8 +5,7 @@ public import NativeRustcArm.XmssVerify.Digest.Call
 /-!
 # The digest's inputs in the frame, and the registers it keeps
 
-The message address (type 12) as `b4` stores it at `3800` (`msgAddress_eq`), the public parameter at
-`32` (`pp_at`), the randomizer at `1596` (`rand_at`); the registers `AtDigest` gives and
+The message address (type 12) as `b4` stores it at `3800` (`msgAddress_eq`), the randomizer at `1596` (`rand_at`); the registers `AtDigest` gives and
 `AtCodeword` needs, through blocks and calls (`Regs`).
 -/
 
@@ -42,19 +41,8 @@ theorem msgAddress_eq (e : UInt32) : address (tweak 12 0 e) =
   simp only [tweak, List.append_assoc]
   congr 1
 
-theorem length_address (e : UInt32) : (address (tweak 12 0 e)).length = 16 := by
-  simp [address, length_u32Bytes]
-
-theorem length_pp (r : Run) : r.pp.length = 16 := by
-  simp [Run.pp, Run.pk, PublicKey.fromBytes, r.hpk]
-
 theorem length_rand (r : Run) : r.sig.randomizer.length = 16 :=
   SigMemBytes.length_randomizer r.sigB r.hsig
-
-/-- **The public parameter** at `32`. -/
-theorem pp_at {r : Run} {m : MachineData} (hK : Keep r m) : BytesAt m.dmem (r.off 32) r.pp := by
-  have h := BytesAt.slice hK.2.1 16 16
-  rwa [r.off_add, List.take_of_length_le (by simp [r.hpk])] at h
 
 /-- **The randomizer** at `1596`. -/
 theorem rand_at {r : Run} {m : MachineData} (hK : Keep r m) :

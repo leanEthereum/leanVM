@@ -29,15 +29,6 @@ end
 
 public section
 
-/-- `P`, the public key's last 16 bytes. -/
-theorem length_pp (r : Run) : r.pp.length = 16 := by
-  show (r.pkB.drop 16).length = 16
-  simp [r.hpk]
-
-theorem pp_at {r : Run} {m : MachineData} (h : r.Inputs m) : BytesAt m.dmem (r.off 96) r.pp := by
-  have := BytesAt.slice h.1 16 16
-  rwa [Run.off_add, List.take_of_length_le (by simp [r.hpk])] at this
-
 /-- The bytes of a zero. -/
 theorem bytes_zero (n : Nat) : (List.range n).map (byteOf (BitVec.ofNat 64 0)) = List.replicate n 0 := by
   apply List.ext_getElem (by simp)
