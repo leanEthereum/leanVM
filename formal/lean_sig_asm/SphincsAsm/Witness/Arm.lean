@@ -60,28 +60,30 @@ private def d4 : DataMem := storeBytes d3 pk.toBitVec pkV.toList
 private def d5 : DataMem := storeBytes d4 msg.toBitVec msgV.toList
 private def dm : DataMem := storeBytes d5 sig.toBitVec sigV.toList
 
-/-- A return address 4 bytes past `e`, so that a run from `e` cannot stop at step 0. -/
-private def retPast (e : Int64) : UInt64 := UInt64.ofBitVec (e.toBitVec + 4)
+/-- A return address after the program's last directive, outside the code of every function. -/
+private def retEnd : UInt64 :=
+  UInt64.ofBitVec (BitVec.ofInt 64 (NativeRustcArm.Host.addrOf NativeRustcArm.Host.prog.length).toInt)
 
-private theorem retOf_ne (s : MachineData) (e : Int64) (h : s.regs.X30 = retPast e) : retOf s ≠ e := by
-  intro hr
-  have h' := congrArg Int64.toBitVec hr
-  simp only [retOf, h, retPast, Int64.toBitVec_ofInt, BitVec.ofInt_toInt, UInt64.toBitVec_ofBitVec] at h'
-  bv_omega
+set_option maxRecDepth 100000 in
+/-- A state with the return address `retEnd` meets `RetOutside` for the six core functions and both
+wrappers, each of which ends in an instruction. -/
+private theorem retOutside (s : MachineData) (h : s.regs.X30 = retEnd) :
+    RetOutside s (Wrapper.Bool.code :: Wrapper.Checked.code :: verifyCodes) := by
+  refine SphincsAsm.Arm.retOutside_of_end (retOf_ofInt _ s h) ?_
+  simp only [List.forall_mem_cons, List.not_mem_nil, false_imp_iff, implies_true, and_true]
+  exact ⟨⟨_, rfl⟩, ⟨_, rfl⟩, ⟨_, rfl⟩, ⟨_, rfl⟩, ⟨_, rfl⟩, ⟨_, rfl⟩, ⟨_, rfl⟩, ⟨_, rfl⟩⟩
 
 /-- Entry state of `sphincs_verify`. -/
 private def sv : MachineData :=
-  { regs := { SP := sp, X0 := pk, X1 := msg, X2 := sig,
-              X30 := retPast (label Sphincs.SphincsVerify.entryLabel) },
+  { regs := { SP := sp, X0 := pk, X1 := msg, X2 := sig, X30 := retEnd },
     dmem := dm }
 /-- Entry state of `sphincs_verify_bool`. -/
 private def sb : MachineData :=
-  { regs := { SP := sp, X0 := pk, X1 := msg, X2 := sig, X30 := retPast (label Wrapper.Bool.entryLabel) },
+  { regs := { SP := sp, X0 := pk, X1 := msg, X2 := sig, X30 := retEnd },
     dmem := dm }
 /-- Entry state of `sphincs_verify_checked` with valid arguments. -/
 private def sc : MachineData :=
-  { regs := { SP := sp, X0 := pk, X1 := 32, X2 := msg, X3 := 32, X4 := sig, X5 := 7740,
-              X30 := retPast (label Wrapper.Checked.entryLabel) },
+  { regs := { SP := sp, X0 := pk, X1 := 32, X2 := msg, X3 := 32, X4 := sig, X5 := 7740, X30 := retEnd },
     dmem := dm }
 
 private theorem sv_dmem : sv.dmem = dm := by simp only [sv]
@@ -196,7 +198,7 @@ theorem hypotheses_hold_together :
       Placed Wrapper.Bool.code kB ∧ Placed Wrapper.Checked.code kC ∧
       (∃ (pkBytes : Vector UInt8 pkSize) (msgBytes : Vector UInt8 msgSize)
           (sigBytes : Vector UInt8 sigSize) (s : MachineData),
-        retOf s ≠ label Sphincs.SphincsVerify.entryLabel ∧ StackOk s sphincsStackSize ∧
+        RetOutside s verifyCodes ∧ StackOk s sphincsStackSize ∧
         ReadOnlyBuf s.dmem roundConstsAddr roundConstsBytes s sphincsStackSize ∧
         ReadOnlyBuf s.dmem layerHeightsAddr layerHeightsBytes s sphincsStackSize ∧
         ReadOnlyBuf s.dmem s.regs.X0.toBitVec pkBytes.toList s sphincsStackSize ∧
@@ -204,7 +206,7 @@ theorem hypotheses_hold_together :
         ReadOnlyBuf s.dmem s.regs.X2.toBitVec sigBytes.toList s sphincsStackSize) ∧
       (∃ (pkBytes : Vector UInt8 pkSize) (msgBytes : Vector UInt8 msgSize)
           (sigBytes : Vector UInt8 sigSize) (s : MachineData),
-        retOf s ≠ label Wrapper.Bool.entryLabel ∧ StackOk s wrapperStackSize ∧
+        RetOutside s (Wrapper.Bool.code :: verifyCodes) ∧ StackOk s wrapperStackSize ∧
         WrapperReadOnlyBuf s.dmem roundConstsAddr roundConstsBytes s ∧
         WrapperReadOnlyBuf s.dmem layerHeightsAddr layerHeightsBytes s ∧
         WrapperReadOnlyBuf s.dmem s.regs.X0.toBitVec pkBytes.toList s ∧
@@ -212,7 +214,7 @@ theorem hypotheses_hold_together :
         WrapperReadOnlyBuf s.dmem s.regs.X2.toBitVec sigBytes.toList s) ∧
       (∃ (pkBytes : Vector UInt8 pkSize) (msgBytes : Vector UInt8 msgSize)
           (sigBytes : Vector UInt8 sigSize) (s : MachineData),
-        retOf s ≠ label Wrapper.Checked.entryLabel ∧
+        RetOutside s (Wrapper.Checked.code :: verifyCodes) ∧
         Native.SphincsVerifier.checkedErrorCode s.regs.X0.toBitVec s.regs.X1.toBitVec
           s.regs.X2.toBitVec s.regs.X3.toBitVec s.regs.X4.toBitVec s.regs.X5.toBitVec = none ∧
         StackOk s wrapperStackSize ∧
@@ -239,9 +241,13 @@ theorem hypotheses_hold_together :
   have hlhN : (0x6afe8 : BitVec 64).toNat + layerHeightsBytes.length ≤ 2 ^ 64 := by rw [lhLen]; decide
   have hlhA : (0x6afe8 : BitVec 64).toNat + layerHeightsBytes.length ≤ 0x70000000 - 22208 ∨
       0x70000000 ≤ (0x6afe8 : BitVec 64).toNat := by rw [lhLen]; decide
-  have hretV : retOf sv ≠ _ := retOf_ne sv _ rfl
-  have hretB : retOf sb ≠ _ := retOf_ne sb _ rfl
-  have hretC : retOf sc ≠ _ := retOf_ne sc _ rfl
+  have hretV : RetOutside sv verifyCodes := fun F hF =>
+    retOutside sv rfl F (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ hF))
+  have hretB : RetOutside sb (Wrapper.Bool.code :: verifyCodes) := fun F hF =>
+    retOutside sb rfl F ((List.mem_cons.mp hF).elim (fun h => h ▸ List.mem_cons_self)
+      fun h => List.mem_cons_of_mem _ (List.mem_cons_of_mem _ h))
+  have hretC : RetOutside sc (Wrapper.Checked.code :: verifyCodes) := fun F hF =>
+    retOutside sc rfl F (List.mem_cons_of_mem _ hF)
   refine ⟨_, _, _, _, _, _, _, _, hV, hMc, hMs, hK, hU, hF, hB, hC, ?_, ?_, ?_⟩
   · refine ⟨pkV, msgV, sigV, sv, hretV, stackOk sv sv_dmem sv_sp _ (by decide), ?_, ?_, ?_, ?_, ?_⟩
     · rw [rcAddr]; exact rbuf sv sv_dmem sv_sp _ _ hrc hrcN hrcA

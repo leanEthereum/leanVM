@@ -11,8 +11,8 @@ GOT slot addresses, and emits a standalone Lean module that:
      sections separated by `.word` gap fillers (optionally shifted by a live ASLR `--load-bias`
      or `--snapshot` JSON).
   2. Discharges `addr_determines_offset` and all 6 `Placed` hypotheses.
-  3. Instantiates `SphincsVerifier.verify_correct` and `SphincsVerifier.verify_confined` on the
-     real linked ELF.
+  3. Instantiates the fields `verifyCorrect` and `verifyConfined` of `SphincsAsm.{X64,Arm}.theorems_hold`
+     on the real linked ELF.
   4. Exhibits concrete `MachineData` non-vacuity witnesses (from `--snapshot`, `--kat-hex`, or
      default synthetic state) and optional adversarial `--edge-layouts` witnesses (aliased buffers,
      exact `2^64` boundaries, zero-gap adjacency, and unaligned x86-64 stack).
@@ -549,7 +549,6 @@ def emit_arm64_case(
     rc_vaddr,
     lh_vaddr,
     sp_addr,
-    ret_addr,
     pk_addr,
     msg_addr,
     sig_addr,
@@ -651,14 +650,15 @@ private def {p}_pk : UInt64 := {pk_addr:#x}
 private def {p}_msg : UInt64 := {msg_addr:#x}
 private def {p}_sig : UInt64 := {sig_addr:#x}
 private def {p}_sp : UInt64 := {sp_addr:#x}
-private def {p}_ret : UInt64 := {ret_addr:#x}
+private def {p}_ret : UInt64 :=
+  UInt64.ofBitVec (BitVec.ofInt 64 (NativeRustcArm.Host.addrOf NativeRustcArm.Host.prog.length).toInt)
 {dmem_defs}
 private def {p}_state : MachineData :=
   {{ regs := {{ SP := {p}_sp, X0 := {p}_pk, X1 := {p}_msg, X2 := {p}_sig, X30 := {p}_ret }},
      dmem := {p}_dmem }}
 
 private theorem {p}_premises :
-    retOf {p}_state ≠ label NativeRustcArm.Sphincs.SphincsVerify.entryLabel ∧
+    SphincsAsm.Statement.Arm.RetOutside {p}_state SphincsAsm.Statement.Arm.verifyCodes ∧
     StackOk {p}_state sphincsStackSize ∧
     ReadOnlyBuf {p}_state.dmem roundConstsAddr roundConstsBytes {p}_state sphincsStackSize ∧
     ReadOnlyBuf {p}_state.dmem layerHeightsAddr layerHeightsBytes {p}_state sphincsStackSize ∧
@@ -696,12 +696,8 @@ private theorem {p}_premises :
     rw [hsp, hdmem]
     have hb := hstackLowB i (by simpa using hi)
     rw [hb]; rfl
-  have hRet : retOf {p}_state ≠ label NativeRustcArm.Sphincs.SphincsVerify.entryLabel := by
-    intro h
-    have h' := congrArg Int64.toBitVec h
-    rw [real_entryAddr] at h'
-    revert h'
-    decide
+  have hRet : SphincsAsm.Statement.Arm.RetOutside {p}_state SphincsAsm.Statement.Arm.verifyCodes :=
+    SphincsAsm.Arm.retOutside_of_end (retOf_ofInt _ _ rfl) real_codes_end
   refine ⟨hRet, hStackOk, ?_, ?_, ?_, ?_, ?_⟩
   · refine ⟨by rw [hdmem, real_rcAddr]; exact hrcB, by rw [real_rcAddr]; unfold NoWrap; omega,
       by rw [real_rcAddr]; unfold SphincsVerifier.Disjoint Apart stackBottomAddr stackBelow; rw [hsp]; omega⟩
@@ -1111,7 +1107,6 @@ def emit_arm64_lean(
     msg_bytes,
     sig_bytes,
     sp_addr=0x70000000,
-    ret_addr=0x12345678,
     pk_addr=0x10000000,
     msg_addr=0x10001000,
     sig_addr=0x10002000,
@@ -1128,8 +1123,6 @@ def emit_arm64_lean(
     rc_vaddr = rodata["rc"]
     lh_vaddr = rodata["lh"]
     sv_vaddr = funcs["sphincs_verify"][0]
-    if ret_addr == sv_vaddr:
-        raise SystemExit("the AArch64 return address is the entry of sphincs_verify")
     raw_secs = []
     for sym, lean_code in fn_order:
         vaddr, rsize = funcs[sym]
@@ -1161,7 +1154,7 @@ def emit_arm64_lean(
     primary_case = emit_arm64_case(
         "real_elf_primary",
         rc_vaddr, lh_vaddr,
-        sp_addr, ret_addr, pk_addr, msg_addr, sig_addr,
+        sp_addr, pk_addr, msg_addr, sig_addr,
         "wPkList", "wMsgList", "wSigList",
         "wPkList_len", "wMsgList_len", "wSigList_len",
         "wPkVec", "wMsgVec", "wSigVec",
@@ -1205,7 +1198,7 @@ private theorem edgeSubMsgVec_toList : edgeSubMsgVec.toList = edgeSubMsgList :=
         extra_blocks.append(emit_arm64_case(
             "real_elf_edge_aliased",
             rc_vaddr, lh_vaddr,
-            0x70000000, 0x12345678, 0x10002000, 0x10002000, 0x10002000,
+            0x70000000, 0x10002000, 0x10002000, 0x10002000,
             "edgeAliasPkList", "edgeAliasPkList", "wSigList",
             "edgeAliasPkList_len", "edgeAliasPkList_len", "wSigList_len",
             "edgeAliasPkVec", "edgeAliasPkVec", "wSigVec",
@@ -1215,7 +1208,7 @@ private theorem edgeSubMsgVec_toList : edgeSubMsgVec.toList = edgeSubMsgList :=
         extra_blocks.append(emit_arm64_case(
             "real_elf_edge_subslice_alias",
             rc_vaddr, lh_vaddr,
-            0x70000000, 0x12345678, 0x10002010, 0x10002030, 0x10002000,
+            0x70000000, 0x10002010, 0x10002030, 0x10002000,
             "edgeSubPkList", "edgeSubMsgList", "wSigList",
             "edgeSubPkList_len", "edgeSubMsgList_len", "wSigList_len",
             "edgeSubPkVec", "edgeSubMsgVec", "wSigVec",
@@ -1227,7 +1220,7 @@ private theorem edgeSubMsgVec_toList : edgeSubMsgVec.toList = edgeSubMsgList :=
         extra_blocks.append(emit_arm64_case(
             "real_elf_edge_high_stack",
             rc_vaddr, lh_vaddr,
-            high_sp, 0x12345678, high_stk_low - 32, high_stk_low - 64, high_stk_low - 64 - 7740,
+            high_sp, high_stk_low - 32, high_stk_low - 64, high_stk_low - 64 - 7740,
             "wPkList", "wMsgList", "wSigList",
             "wPkList_len", "wMsgList_len", "wSigList_len",
             "wPkVec", "wMsgVec", "wSigVec",
@@ -1238,7 +1231,7 @@ private theorem edgeSubMsgVec_toList : edgeSubMsgVec.toList = edgeSubMsgList :=
         extra_blocks.append(emit_arm64_case(
             "real_elf_edge_high_sig",
             rc_vaddr, lh_vaddr,
-            high_sp2, 0x12345678, high_sp2 - 22192 - 32, high_sp2 - 22192 - 64, high_sig,
+            high_sp2, high_sp2 - 22192 - 32, high_sp2 - 22192 - 64, high_sig,
             "wPkList", "wMsgList", "wSigList",
             "wPkList_len", "wMsgList_len", "wSigList_len",
             "wPkVec", "wMsgVec", "wSigVec",
@@ -1329,6 +1322,14 @@ theorem placed_update : Placed Common.Update.code (flatOffsetOf realSecs {idx_of
 theorem placed_finalize : Placed Common.Finalize.code (flatOffsetOf realSecs {idx_of['_RNvMCsndc0WgnAaH_9keccak256NtB2_6Hasher8finalize']}) :=
   placed_real (m := {idx_of['_RNvMCsndc0WgnAaH_9keccak256NtB2_6Hasher8finalize']}) (by decide)
 
+set_option maxRecDepth 100000 in
+/-- Each of the six functions ends in an instruction, so the address after the program's last
+directive, the return address of every case below, is outside their placed code. -/
+theorem real_codes_end :
+    ∀ F ∈ SphincsAsm.Statement.Arm.verifyCodes, ∃ i, F.getLast? = some (.instr i) := by
+  simp only [List.forall_mem_cons, List.not_mem_nil, false_imp_iff, implies_true, and_true]
+  exact ⟨⟨_, rfl⟩, ⟨_, rfl⟩, ⟨_, rfl⟩, ⟨_, rfl⟩, ⟨_, rfl⟩, ⟨_, rfl⟩⟩
+
 theorem real_rcAddr : roundConstsAddr = ({rc_vaddr:#x} : BitVec 64) := by
   have hp := placed_real (m := {idx_of['rc']}) (by decide)
   have hlab := hp.label (j := 0) (l := roundConstantsLabel) rfl
@@ -1362,7 +1363,7 @@ theorem real_entryAddr :
 theorem real_elf_verify_correct
     (pkBytes : Vector UInt8 pkSize) (msgBytes : Vector UInt8 msgSize) (sigBytes : Vector UInt8 sigSize)
     (initState : MachineData)
-    (hRet : retOf initState ≠ label NativeRustcArm.Sphincs.SphincsVerify.entryLabel)
+    (hRet : SphincsAsm.Statement.Arm.RetOutside initState SphincsAsm.Statement.Arm.verifyCodes)
     (hStackOk : StackOk initState sphincsStackSize)
     (hRoundConsts : ReadOnlyBuf initState.dmem roundConstsAddr roundConstsBytes initState sphincsStackSize)
     (hLayerHeights : ReadOnlyBuf initState.dmem layerHeightsAddr layerHeightsBytes initState sphincsStackSize)
@@ -1386,7 +1387,7 @@ theorem real_elf_verify_correct
 theorem real_elf_verify_confined
     (pkBytes : Vector UInt8 pkSize) (msgBytes : Vector UInt8 msgSize) (sigBytes : Vector UInt8 sigSize)
     (initState : MachineData)
-    (hRet : retOf initState ≠ label NativeRustcArm.Sphincs.SphincsVerify.entryLabel)
+    (hRet : SphincsAsm.Statement.Arm.RetOutside initState SphincsAsm.Statement.Arm.verifyCodes)
     (hStackOk : StackOk initState sphincsStackSize)
     (hRoundConsts : ReadOnlyBuf initState.dmem roundConstsAddr roundConstsBytes initState sphincsStackSize)
     (hLayerHeights : ReadOnlyBuf initState.dmem layerHeightsAddr layerHeightsBytes initState sphincsStackSize)
@@ -1492,7 +1493,6 @@ def main():
             pk_addr = int(regs["x0"])
             msg_addr = int(regs["x1"])
             sig_addr = int(regs["x2"])
-            ret_addr = int(regs["x30"])
 
     funcs, rodata, got_slots = shift_addresses(funcs, rodata, got_slots, load_bias)
 
@@ -1548,7 +1548,7 @@ def main():
             src = emit_arm64_lean(
                 args.elf, funcs, rodata,
                 pk_bytes, msg_bytes, sig_bytes,
-                sp_addr=rsp_addr, ret_addr=ret_addr,
+                sp_addr=rsp_addr,
                 pk_addr=pk_addr, msg_addr=msg_addr, sig_addr=sig_addr,
                 edge_layouts=args.edge_layouts,
             )

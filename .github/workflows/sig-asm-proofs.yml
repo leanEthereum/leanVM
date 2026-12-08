@@ -83,9 +83,11 @@ jobs:
           (cd formal/lean_sig_asm && lake build NativeRustcArm.SphincsVerify.Axioms)
           (cd formal/lean_sig_asm && lake build SphincsAsmWitness)
           (cd formal/lean_sig_asm && lake build check-sphincs-bytes-kat run-elf-x64 run-elf-arm fuzz-kraken-x64 check-linked-elf-x64 check-linked-elf-arm fuzz-decoder-x64 fuzz-decoder-arm lockstep-arm)
-      # Every declaration of every module of both projects (`ROOT.*`), and each theorem that the shared base states,
-      # depends on Lean's three standard axioms at most, as `check-all.sh` checks it. Kraken's x86-64 and AArch64
-      # modules cannot be loaded together, so each architecture has its own run.
+      # Every declaration of every module of the trees `Elf`, `RustcIngest`, `Native`, `NativeRustc` and
+      # `NativeRustc{X64,Arm}` (`ROOT.*`), and each theorem that the shared base states, depends on Lean's three
+      # standard axioms at most, as `check-all.sh` checks it. The modules of `SphincsAsm` are outside these trees: a
+      # later step checks their end theorems by name. Kraken's x86-64 and AArch64 modules cannot be loaded together,
+      # so each architecture has its own run.
       - name: Check the axiom footprint
         working-directory: formal
         run: |

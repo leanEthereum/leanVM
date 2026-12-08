@@ -228,6 +228,39 @@ theorem linkedElfVerifyConfined (mode : WrapperMode) : LinkedElfVerifyConfined m
       fun s e hr => theorems_hold.wrapperCheckedInvalid hChecked s hr e,
       theorems_hold.wrapperCheckedValidConfined hChecked hVerify hMemcpy hMemset hKeccakF hUpdate hFinalize⟩
 
+open NativeRustcArm SphincsAsm.Statement.Arm in
+variable [NativeRustcArm.Host] in
+/-- The address after the program's last directive is outside the placed code of every function
+that ends in an instruction: a state whose return address it is meets `RetOutside`. -/
+theorem retOutside_of_end {m : MachineData} {Fs : List (List Directive)}
+    (hm : retOf m = NativeRustcArm.Host.addrOf NativeRustcArm.Host.prog.length)
+    (hFs : ∀ F ∈ Fs, ∃ i, F.getLast? = some (.instr i)) : RetOutside m Fs := by
+  intro F hF k ⟨⟨t, ht⟩, _⟩ j hj heq
+  obtain ⟨i, hi⟩ := hFs F hF
+  rw [hm] at heq
+  -- Equal addresses are equal offsets, and the last instruction of `F` has a positive size.
+  have hsz := NativeRustcArm.Host.sizeBefore_eq_of_addrOf_eq heq
+  have hlen : k + F.length ≤ NativeRustcArm.Host.prog.length := by
+    have := congrArg List.length ht
+    simp only [List.length_drop, List.length_append] at this
+    omega
+  have hlast : NativeRustcArm.Host.prog[k + (F.length - 1)]? = some (.instr i) := by
+    have h : (NativeRustcArm.Host.prog.drop k)[F.length - 1]? = some (.instr i) := by
+      rw [← ht, List.getElem?_append_left (by omega), ← List.getLast?_eq_getElem?]
+      exact hi
+    simpa [List.getElem?_drop] using h
+  have hc := NativeRustcArm.Host.exe_getElem? (k + (F.length - 1))
+  rw [hlast] at hc
+  have hs := Kraken.Executable.sizeBefore_succ (e := NativeRustcArm.Host.exe) hc
+  have hpos : 0 < NativeRustcArm.Host.layout.size (.instr i) (k + (F.length - 1)) :=
+    NativeRustcArm.Host.layout.instrSize_pos _
+  have h1 := Kraken.Executable.sizeBefore_mono NativeRustcArm.Host.exe
+    (show k + j ≤ k + (F.length - 1) by omega)
+  have h2 := Kraken.Executable.sizeBefore_mono NativeRustcArm.Host.exe
+    (show k + (F.length - 1) + 1 ≤ NativeRustcArm.Host.prog.length by omega)
+  dsimp only at hs
+  omega
+
 end SphincsAsm.Arm
 
 /-- info: 'SphincsAsm.Arm.theorems_hold' depends on axioms: [propext, Classical.choice, Quot.sound] -/

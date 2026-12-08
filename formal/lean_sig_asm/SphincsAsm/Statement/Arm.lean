@@ -70,6 +70,19 @@ def ReadOnlyBuf (dmem : DataMem) (addr : BitVec 64) (bytes : List UInt8)
   BytesAt dmem addr bytes ∧ NoWrap addr bytes.length ∧
     Apart addr bytes.length (stackBottom initState sphincsStackSize) stackSpan
 
+/-- The return address of `m` (X30) is outside the placed code of every function of `Fs`: wherever
+the program holds one of them, none of its directives is at that address. The machine's program
+counter is at a directive of these functions until they return, so a run from an entry that
+reaches the return address has left them: it did not stop at the entry or at a later instruction
+of the function (`NativeRustcArm.Spec`). A caller's return address lies in the caller's own code. -/
+def RetOutside [NativeRustcArm.Host] (m : MachineData) (Fs : List (List Directive)) : Prop :=
+  ∀ F ∈ Fs, ∀ k, Placed F k → ∀ j < F.length, retOf m ≠ NativeRustcArm.Host.addrOf (k + j)
+
+/-- The code that a call of `sphincs_verify` runs: its own and its five callees'. -/
+abbrev verifyCodes : List (List Directive) :=
+  [Sphincs.SphincsVerify.code, Common.Memcpy.code, Common.Memset.code, Common.KeccakF.code,
+    Common.Update.code, Common.Finalize.code]
+
 /-- Functional correctness, write framing, and AAPCS64 ABI preservation of AArch64 `sphincs_verify`. -/
 def VerifyCorrect : Prop :=
   ∀ [NativeRustcArm.Host]
@@ -84,7 +97,7 @@ def VerifyCorrect : Prop :=
     (msgBytes : Vector UInt8 msgSize)
     (sigBytes : Vector UInt8 sigSize)
     (initState : MachineData)
-    (_hRet : retOf initState ≠ label NativeRustcArm.Sphincs.SphincsVerify.entryLabel)
+    (_hRet : RetOutside initState verifyCodes)
     (_hStackOk : StackOk initState sphincsStackSize)
     (_hRoundConsts : ReadOnlyBuf initState.dmem roundConstsAddr roundConstsBytes
       initState sphincsStackSize)
@@ -119,7 +132,7 @@ def VerifyConfined : Prop :=
     (msgBytes : Vector UInt8 msgSize)
     (sigBytes : Vector UInt8 sigSize)
     (initState : MachineData)
-    (_hRet : retOf initState ≠ label NativeRustcArm.Sphincs.SphincsVerify.entryLabel)
+    (_hRet : RetOutside initState verifyCodes)
     (_hStackOk : StackOk initState sphincsStackSize)
     (_hRoundConsts : ReadOnlyBuf initState.dmem roundConstsAddr roundConstsBytes
       initState sphincsStackSize)
@@ -170,7 +183,7 @@ def WrapperBoolConfined : Prop :=
     (_hpFinalize : Placed Common.Finalize.code kFinalize)
     (pkBytes : Vector UInt8 pkSize) (msgBytes : Vector UInt8 msgSize) (sigBytes : Vector UInt8 sigSize)
     (initState : MachineData)
-    (_hRet : retOf initState ≠ label NativeRustcArm.Wrapper.Bool.entryLabel)
+    (_hRet : RetOutside initState (NativeRustcArm.Wrapper.Bool.code :: verifyCodes))
     (_hStackOk : StackOk initState wrapperStackSize)
     (_hRoundConsts : WrapperReadOnlyBuf initState.dmem roundConstsAddr roundConstsBytes initState)
     (_hLayerHeights : WrapperReadOnlyBuf initState.dmem layerHeightsAddr layerHeightsBytes initState)
@@ -198,7 +211,7 @@ def WrapperCheckedInvalid : Prop :=
   ∀ [NativeRustcArm.Host]
     {kChk : Nat} (_hpChk : Placed NativeRustcArm.Wrapper.Checked.code kChk)
     (initState : MachineData)
-    (_hRet : retOf initState ≠ label NativeRustcArm.Wrapper.Checked.entryLabel)
+    (_hRet : RetOutside initState [NativeRustcArm.Wrapper.Checked.code])
     (errCode : Nat)
     (_hErr : Native.SphincsVerifier.checkedErrorCode initState.regs.X0.toBitVec initState.regs.X1.toBitVec
       initState.regs.X2.toBitVec initState.regs.X3.toBitVec
@@ -226,7 +239,7 @@ def WrapperCheckedValidConfined : Prop :=
     (_hpFinalize : Placed Common.Finalize.code kFinalize)
     (pkBytes : Vector UInt8 pkSize) (msgBytes : Vector UInt8 msgSize) (sigBytes : Vector UInt8 sigSize)
     (initState : MachineData)
-    (_hRet : retOf initState ≠ label NativeRustcArm.Wrapper.Checked.entryLabel)
+    (_hRet : RetOutside initState (NativeRustcArm.Wrapper.Checked.code :: verifyCodes))
     (_hValid : Native.SphincsVerifier.checkedErrorCode initState.regs.X0.toBitVec initState.regs.X1.toBitVec
       initState.regs.X2.toBitVec initState.regs.X3.toBitVec
       initState.regs.X4.toBitVec initState.regs.X5.toBitVec = none)
@@ -265,7 +278,7 @@ def WrapperBoolCorrect : Prop :=
     (_hpFinalize : Placed Common.Finalize.code kFinalize)
     (pkBytes : Vector UInt8 pkSize) (msgBytes : Vector UInt8 msgSize) (sigBytes : Vector UInt8 sigSize)
     (initState : MachineData)
-    (_hRet : retOf initState ≠ label NativeRustcArm.Wrapper.Bool.entryLabel)
+    (_hRet : RetOutside initState (NativeRustcArm.Wrapper.Bool.code :: verifyCodes))
     (_hStackOk : StackOk initState wrapperStackSize)
     (_hRoundConsts : WrapperReadOnlyBuf initState.dmem roundConstsAddr roundConstsBytes initState)
     (_hLayerHeights : WrapperReadOnlyBuf initState.dmem layerHeightsAddr layerHeightsBytes initState)
@@ -286,7 +299,7 @@ def WrapperCheckedInvalidCorrect : Prop :=
   ∀ [NativeRustcArm.Host]
     {kChk : Nat} (_hpChk : Placed NativeRustcArm.Wrapper.Checked.code kChk)
     (initState : MachineData)
-    (_hRet : retOf initState ≠ label NativeRustcArm.Wrapper.Checked.entryLabel)
+    (_hRet : RetOutside initState [NativeRustcArm.Wrapper.Checked.code])
     (errCode : Nat)
     (_hErr : Native.SphincsVerifier.checkedErrorCode initState.regs.X0.toBitVec initState.regs.X1.toBitVec
       initState.regs.X2.toBitVec initState.regs.X3.toBitVec
@@ -312,7 +325,7 @@ def WrapperCheckedValidCorrect : Prop :=
     (_hpFinalize : Placed Common.Finalize.code kFinalize)
     (pkBytes : Vector UInt8 pkSize) (msgBytes : Vector UInt8 msgSize) (sigBytes : Vector UInt8 sigSize)
     (initState : MachineData)
-    (_hRet : retOf initState ≠ label NativeRustcArm.Wrapper.Checked.entryLabel)
+    (_hRet : RetOutside initState (NativeRustcArm.Wrapper.Checked.code :: verifyCodes))
     (_hValid : Native.SphincsVerifier.checkedErrorCode initState.regs.X0.toBitVec initState.regs.X1.toBitVec
       initState.regs.X2.toBitVec initState.regs.X3.toBitVec
       initState.regs.X4.toBitVec initState.regs.X5.toBitVec = none)

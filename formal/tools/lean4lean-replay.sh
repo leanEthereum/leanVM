@@ -100,7 +100,7 @@ replay() {
   "$tool/lean4lean" --import "--config:lazyDelta=$LAZY_DELTA" "$work/$i.ndjson" > "$work/$i.log" 2>&1 || status=$?
   rm "$work/$i.ndjson"
   n=$(sed -n 's/^checked \([0-9]*\) declarations$/\1/p' "$work/$i.log")
-  if [ "$status" = 0 ] && [ -n "$n" ]; then
+  if [ "$status" = 0 ] && [ "${n:-0}" -gt 0 ]; then
     echo "$constant: accepted, $n declarations, export sha256 $sha" > "$work/$i.out"
   else
     { echo "error: $constant: Lean4Lean rejects the export (sha256 $sha), exit status $status:"; cat "$work/$i.log"; } \

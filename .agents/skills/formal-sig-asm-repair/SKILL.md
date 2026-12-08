@@ -7,7 +7,7 @@ description: Bring leanVM's machine-code proofs of the leanSPHINCS verifier (`fo
 
 The theorems in `formal/lean_sig_asm` are about the exact x86-64 and AArch64 assembly that the pinned `rustc` (`formal/lean_sig_asm/rustc/rust-toolchain.toml`) emits from `crates/keccak256`, `crates/lean_xmss`, `crates/lean_sphincs`, `rustc/signatures.rs` and `rustc/wrapper.rs`. `rustc/SHA256SUMS` pins that assembly. A change that alters a pinned file fails `rustc/build.sh --check` until the assembly, `SHA256SUMS`, the generated wrappers and the affected proofs change together.
 
-Never weaken a theorem in `SphincsAsm/Statement/` to make a proof pass. Never bypass `SHA256SUMS`, `escape-scan.py`, `lakefile-scan.py`, `statement-scan.py --codeowners .github/CODEOWNERS formal` or the kernel replay.
+Never weaken a theorem in `SphincsAsm/Statement/` to make a proof pass. Never bypass `SHA256SUMS`, `escape-scan.py`, `lakefile-scan.py`, `statement-scan.py --codeowners .github/CODEOWNERS formal`, the kernel replay or the Lean4Lean replay (`formal/tools/lean4lean-replay.sh`).
 
 **Done means:** every command of step 5 passes, and the axiom checks print only `[propext, Classical.choice, Quot.sound]`.
 
@@ -78,11 +78,13 @@ Repair order:
 4. The non-vacuity witnesses `SphincsAsm/Witness/{X64,Arm}.lean` (library `SphincsAsmWitness`, not a default target: build it with `lake build SphincsAsmWitness`). Their layouts `lay` are those of a real linked library; after a change of the assembly, take the new layout from `check-linked-elf-x64` on a fresh x86-64 `bindings/target/release/liblean_pq_native.so` and from `check-linked-elf-arm` on a fresh AArch64 build. On an x86-64 host, `cargo build` gives an x86-64 library only; build the AArch64 one with `cargo zigbuild` (needs `zig`, `cargo install cargo-zigbuild` and `rustup target add aarch64-unknown-linux-gnu`):
 
 ```bash
-(cd bindings && cargo zigbuild --release -p lean-pq-native --target aarch64-unknown-linux-gnu)
+(cd bindings && LEAN_PQ_LINK_RELAX=allow cargo zigbuild --release -p lean-pq-native --target aarch64-unknown-linux-gnu)
 (cd formal/lean_sig_asm && lake build check-linked-elf-x64 check-linked-elf-arm)
 formal/lean_sig_asm/.lake/build/bin/check-linked-elf-x64 bindings/target/release/liblean_pq_native.so
-formal/lean_sig_asm/.lake/build/bin/check-linked-elf-arm bindings/target/aarch64-unknown-linux-gnu/release/liblean_pq_native.so
+formal/lean_sig_asm/.lake/build/bin/check-linked-elf-arm --allow-aarch64-adrp-relax bindings/target/aarch64-unknown-linux-gnu/release/liblean_pq_native.so
 ```
+
+Zig rejects the `-Wl,--no-relax` that `bindings/native/build.rs` adds, so `LEAN_PQ_LINK_RELAX=allow` drops it, and Zig's linker may relax `adrp` pairs, which the checker accepts only with `--allow-aarch64-adrp-relax`.
 
 ## 4. Before you delete a declaration
 
@@ -100,6 +102,7 @@ formal/tools/test-statement-scan.sh
 bash formal/tools/test-lakefile-scan.sh
 bash formal/tools/test-axiom-footprint.sh
 formal/tools/test-kernel-replay.sh
+formal/tools/lean4lean-replay.sh -j 4 formal/lean_sig_asm SphincsAsm.X64.theorems_hold SphincsAsm.X64.linkedElfVerifyConfined SphincsAsm.Arm.theorems_hold SphincsAsm.Arm.linkedElfVerifyConfined
 (cd bindings && cargo build --release -p lean-pq-native)
 formal/lean_sig_asm/run/empirical-check.sh --callers native,go
 ```

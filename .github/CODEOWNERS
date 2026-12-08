@@ -32,6 +32,10 @@
 /formal/lean_sig_asm/NativeRustcX64/Wrapper/Code/ @codygunton @dhsorens
 /formal/lean_sig_asm/rustc/ @codygunton @dhsorens
 
+# The linked-ELF checkers, whose defaults are the release gate, and the empirical checks
+/formal/lean_sig_asm/cli/ @codygunton @dhsorens
+/formal/lean_sig_asm/run/ @codygunton @dhsorens
+
 # Build configuration of the assembly-route proofs: the dependencies they are checked against
 /formal/elf/lakefile.toml @codygunton @dhsorens
 /formal/elf/lake-manifest.json @codygunton @dhsorens
