@@ -48,20 +48,30 @@ jobs:
         with:
           # A pull request's merge commit and its first parent, the base.
           fetch-depth: 2
-      - name: Test the selection
-        run: python3 -I -m unittest discover -s .github/scripts -p test_affected.py
-      # The base's copy of the selection decides, so that a pull request cannot skip its own jobs by changing the
-      # selection: the base's rules select every job for a change to `affected.py`, its test or `changes.yml`. The
-      # test above checks the pull request's copy. Without a base copy (another event, or a base without the
-      # script), the checked-out one decides, and it selects every job on any event but a pull request.
+      # Only the base's copy of the selection decides, and it runs before any code of the pull request, so that a
+      # pull request cannot skip its own jobs; the base's rules select every job for a change to `affected.py`, its
+      # test or `changes.yml`. On any other event, or without a base copy, no output is set, and every job runs.
+      # `-I` keeps the pull request's files in `.github/scripts` off the module path.
       - id: affected
         name: Select the jobs
         shell: bash
         run: |
-          script=.github/scripts/affected.py
-          if [ "$GITHUB_EVENT_NAME" = pull_request ] &&
-            git show HEAD^1:.github/scripts/affected.py > .github/scripts/affected-base.py 2> /dev/null; then
-            script=.github/scripts/affected-base.py
+          if [ "$GITHUB_EVENT_NAME" != pull_request ]; then
+            echo "not a pull request: every job" >&2
+            exit 0
           fi
-          echo "selection: $script" >&2
-          python3 -I "$script" | tee -a "$GITHUB_OUTPUT"
+          base=.github/scripts/affected-base.py
+          if ! git show HEAD^1:.github/scripts/affected.py > "$base" 2> /dev/null; then
+            echo "no selection on the base: every job" >&2
+            exit 0
+          fi
+          python3 -I "$base" > "$RUNNER_TEMP/selection"
+          tee -a "$GITHUB_OUTPUT" < "$RUNNER_TEMP/selection"
+
+  # The pull request's copy of the selection, tested apart, so that its code cannot touch the decision above.
+  test:
+    name: Test the selection
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 -I -m unittest discover -s .github/scripts -p test_affected.py
