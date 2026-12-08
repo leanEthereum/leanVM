@@ -7,14 +7,20 @@ name: Signature assembly proofs
 # kernel. It does not replay Mathlib or `Statement`. `lean.yml` calls it (job `lean-sig-asm-formalization`).
 on:
   workflow_call:
+    inputs:
+      cold:
+        description: Build from nothing, as `lean.yml`'s nightly run does
+        type: boolean
+        default: false
 
 permissions:
   contents: read
 
-# As `lean.yml`, whose environment a called workflow does not inherit.
+# As `lean.yml`, whose environment a called workflow does not inherit (`COLD`: no Lake build restored or saved).
 env:
   RUSTFLAGS: -C target-cpu=haswell
   LEAN_ABORT_ON_PANIC: "1"
+  COLD: ${{ github.event_name == 'schedule' || inputs.cold }}
 
 jobs:
   proofs:
@@ -43,6 +49,7 @@ jobs:
           python3 -I formal/tools/lakefile-scan.py formal
           python3 -I formal/tools/statement-scan.py --codeowners .github/CODEOWNERS formal
       - name: Restore the Lake build
+        if: env.COLD != 'true'
         id: lake-cache
         uses: actions/cache/restore@v4
         with:
@@ -114,7 +121,7 @@ jobs:
           set -o pipefail
           formal/tools/kernel-replay.sh --jobs "$(nproc)" formal/elf formal/lean_sig_asm 2>&1 | tee "$RUNNER_TEMP/kernel_replay.txt"
       - name: Save the Lake build
-        if: github.ref == 'refs/heads/main' && steps.lake-cache.outputs.cache-hit != 'true'
+        if: github.ref == 'refs/heads/main' && steps.lake-cache.outputs.cache-hit != 'true' && env.COLD != 'true'
         uses: actions/cache/save@v4
         with:
           path: |

@@ -1,0 +1,56 @@
+name: Changes
+
+# The jobs that a pull request can affect, one output per group of `.github/scripts/affected.py`, which says which.
+# `lean.yml`, `rust.yml` and `bench.yml` call it and skip a job only when its output is `false`: if this job fails, they
+# run everything.
+on:
+  workflow_call:
+    outputs:
+      statement:
+        value: ${{ jobs.affected.outputs.statement }}
+      common:
+        value: ${{ jobs.affected.outputs.common }}
+      lean_xmss:
+        value: ${{ jobs.affected.outputs.lean_xmss }}
+      lean_sphincs:
+        value: ${{ jobs.affected.outputs.lean_sphincs }}
+      lean_da:
+        value: ${{ jobs.affected.outputs.lean_da }}
+      lean_vm:
+        value: ${{ jobs.affected.outputs.lean_vm }}
+      sig_asm:
+        value: ${{ jobs.affected.outputs.sig_asm }}
+      rust:
+        value: ${{ jobs.affected.outputs.rust }}
+      bench:
+        value: ${{ jobs.affected.outputs.bench }}
+
+permissions:
+  contents: read
+
+jobs:
+  affected:
+    name: Affected jobs
+    # Never on the self-hosted runner, so that it waits behind no Lean job.
+    runs-on: ubuntu-latest
+    outputs:
+      statement: ${{ steps.affected.outputs.statement }}
+      common: ${{ steps.affected.outputs.common }}
+      lean_xmss: ${{ steps.affected.outputs.lean_xmss }}
+      lean_sphincs: ${{ steps.affected.outputs.lean_sphincs }}
+      lean_da: ${{ steps.affected.outputs.lean_da }}
+      lean_vm: ${{ steps.affected.outputs.lean_vm }}
+      sig_asm: ${{ steps.affected.outputs.sig_asm }}
+      rust: ${{ steps.affected.outputs.rust }}
+      bench: ${{ steps.affected.outputs.bench }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # A pull request's merge commit and its first parent, the base.
+          fetch-depth: 2
+      - name: Test the selection
+        run: python3 -I -m unittest discover -s .github/scripts -p test_affected.py
+      - id: affected
+        name: Select the jobs
+        shell: bash
+        run: python3 -I .github/scripts/affected.py | tee -a "$GITHUB_OUTPUT"
