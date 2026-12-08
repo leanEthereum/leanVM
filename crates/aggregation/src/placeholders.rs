@@ -1,17 +1,16 @@
 //! The constants baked into the guest.
 
 use super::MAX_RECURSIONS;
-use super::cells::{VALUE_BYTES, pack_16_bytes};
 use super::child::{
     MU_CAP, QUERY_WINDOW_BITS, QUERY_WINDOWS_CAP, STREAM_CAP, block_groups, col_groups, merkle_cap_depth, whir_levels,
 };
 use super::claim_pool::{ClaimSite, claim_pool, coord_difference, coord_kind, coord_scale, push_coord_terms};
 use super::deferred::{BATCH_LAM_GRIND_BITS, RECURSION_AGG_LABEL};
-use super::hints::{DIGIT_GROUP, LX_WINDOW, SP_WINDOW};
-use super::statement::{BIG_GROUPS, CLAIM_CELLS, CLAIM_GROUP, STATEMENT_HEADER};
+use super::hints::{DIGIT_GROUP, LX_DIGIT_GROUP, LX_WINDOW};
+use super::statement::{BIG_GROUPS, CLAIM_GROUP, STATEMENT_HEADER};
 use super::{MAX_LOG_INV_RATE, MIN_LOG_INV_RATE};
 use fiat_shamir_prover::merkle::hash_to_scalars;
-use fiat_shamir_prover::{FiatShamirState, RATE_SCALARS, grinding_bits};
+use fiat_shamir_prover::{RATE_SCALARS, grinding_bits};
 use lean_da::{CELLS_PER_ROW, DA_MAX_ROWS, LOG_BLOB_SYMBOLS, LOG_CELL_SYMBOLS, LOG_CODEWORD_SYMBOLS};
 use lean_vm_core::constraints::xi_offsets;
 use lean_vm_core::cpu::{
@@ -19,16 +18,14 @@ use lean_vm_core::cpu::{
     xi_form_base,
 };
 use lean_vm_core::gkr::{ROUND_GRIND, y_grind};
+use lean_vm_core::keccak::{MIN_SHAPE as KECCAK_MIN_SHAPE, SLOT_LOG};
 use lean_vm_core::leaf::{self, Block, Coord};
 use pcs::ntt::AdditiveNttF64;
 use primitives::field::{F64, F128, g_pow};
 use std::collections::BTreeMap;
 use verifier::bus_grinding_bits;
-use verifier::keccak::{LANE_BITS, OUTPUT_WORD_BITS, OUTPUT_WORDS};
-use verifier::layout::BUS_BITS;
-use verifier::layout::{
-    GLOBAL_COLUMN_BASES, KECCAK_FLAGS, N_TABLES, OP_KECCAK, TABLE_LOG_FLOORS, TABLE_WIDTHS, tables,
-};
+use verifier::layout::{self, BUS_BITS};
+use verifier::layout::{GLOBAL_COLUMN_BASES, N_TABLES, TABLE_LOG_FLOORS, TABLE_WIDTHS, tables};
 use verifier::{BATCH_GRINDING_BITS, FOLD_GRINDING_BITS, OOD_GRINDING_BITS, QUERY_GRINDING_BITS};
 
 /// A value as the guest's literal for it: an integer in decimal, a field element as the integer its limbs spell, a
@@ -103,7 +100,7 @@ struct ClaimDescriptor {
 
 // The guest's `POINT_BUF_*`, the point a pooled claim is made at: the bus's `zeta`, the table
 // sumcheck's point, the public input's, that point on a slot of `q_keccak`, and none for an
-// output word's, which the Keccak reduction takes as its claim on the permutation's output and
+// output lane's, which the Keccak reduction takes as its claim on the permutation's output and
 // the opening never sees.
 const POINT_BUF_ZETA: usize = 0;
 const POINT_BUF_RHO: usize = 1;
@@ -228,6 +225,7 @@ fn constants(ph: &mut Placeholders) {
     // The F128 tower F64[Y]/(Y^2 + xY + 1): Y_TOWER embeds Y for AIR lane reassembly; Y_INV = Y + x splits a word
     // into its two K limbs.
     let y_tower = F128::new(0, 1);
+    let shape = KECCAK_MIN_SHAPE;
     let constants: &[(&str, &dyn Literal)] = &[
         // Buffer caps and memory bounds.
         ("STREAM_CAP", &STREAM_CAP),
@@ -248,10 +246,15 @@ fn constants(ph: &mut Placeholders) {
         ("ETA_OFFSET", &xi_offsets(tables().iter().map(|t| t.n_constraints()))),
         ("ETA_FORM_BASE", &xi_form_base()),
         ("N_ETA_POWS", &n_xi_powers()),
-        // KECCAK's flags, which its identities pin to bits: the local column of the first, then their count.
-        ("KECCAK_FLAG_COL", &keccak_flag_column()),
-        ("KECCAK_FLAGS", &KECCAK_FLAGS),
         ("N_TABLE_COLS", &TABLE_WIDTHS),
+        // KECCAK's identities: its flags are bits, and a fresh row's capacity lanes are zero, a continued one's the
+        // previous row's.
+        ("KECCAK_FLAG_COL", &layout::KECCAK_FLAG_COL),
+        ("KECCAK_FLAGS", &layout::KECCAK_FLAGS),
+        ("KECCAK_IN_COL", &layout::KECCAK_IN),
+        ("KECCAK_PREV_COL", &layout::KECCAK_PREV),
+        ("KECCAK_RATE_LANES", &layout::RATE_LANES),
+        ("RANGE_LOG", &layout::RANGE_LOG),
         ("TABLE_COL_BASE", &xi_offsets(TABLE_WIDTHS.iter().copied())),
         ("N_COL_EVALS", &TABLE_WIDTHS.iter().sum::<usize>()),
         ("TABLE_COLS_CAP", &(TABLE_WIDTHS.iter().max().unwrap() + 1)),
@@ -267,8 +270,8 @@ fn constants(ph: &mut Placeholders) {
         ("GKR_Y_GRIND_BITS", &y_grind(2, false)),
         ("GKR_Y_LAST_GRIND_BITS", &y_grind(2, true)),
         ("XI_GRIND_BITS", &grinding_bits(n_xi_powers() as u128 - 1)),
-        // The Keccak reduction's output word: `OUTPUT_WORDS` words in `OUTPUT_WORD_BITS` coordinates.
-        ("KECCAK_WORD_GRIND_BITS", &grinding_bits(OUTPUT_WORD_BITS as u128)),
+        // The Keccak segment then the lane, 25 lanes in five coordinates.
+        ("KECCAK_SEG_GRIND_BITS", &grinding_bits((shape.seg_log() + 5) as u128)),
         ("KECCAK_S_GRIND_BITS", &grinding_bits(PRODUCT_BITS as u128 - 1)),
         ("KECCAK_BETA_GRIND_BITS", &grinding_bits(2)),
         ("BATCH_LAM_GRIND_BITS", &BATCH_LAM_GRIND_BITS),
@@ -280,12 +283,17 @@ fn constants(ph: &mut Placeholders) {
         ("BC_LAM_WORDS", &nonces(BATCH_LAM_GRIND_BITS)),
         ("BC_ROUND_WORDS", &(2 + nonces(grinding_bits(2)))),
         // The Keccak reduction (`keccak_gkr`).
+        ("KECCAK_DEPTH", &shape.depth()),
+        ("KECCAK_SEGMENTS", &shape.segments()),
+        ("KECCAK_SEG_LOG", &shape.seg_log()),
         ("KECCAK_PACK", &PACK),
         ("KECCAK_EMBED_BITS", &EMBED_BITS),
         ("KECCAK_PROD_BITS", &PRODUCT_BITS),
         ("KECCAK_PI", &keccak256::PI),
         ("KECCAK_RHO", &keccak256::RHO),
         ("KECCAK_STATE", &isa::STATE_CELLS),
+        ("QKECCAK_SLOT_LOG", &SLOT_LOG),
+        ("QKECCAK_VARS_CAP", &(33 + SLOT_LOG)),
         // The stacked opening and the statement.
         ("N_COLUMN_LOGS", &(verifier::MAX_STACKED_LOG + 1)),
         ("PCS_MIN_MU", &verifier::MIN_STACKED_LOG),
@@ -299,14 +307,13 @@ fn constants(ph: &mut Placeholders) {
         ("DA_MAX_ROWS", &DA_MAX_ROWS),
         ("DA_LOG_MAX_ROWS", &DA_MAX_ROWS.ilog2()),
         // Both signature schemes (WOTS+C's chain length is both's) and the coverage caps.
-        ("VALUE_BYTES", &VALUE_BYTES),
         ("W", &lx::W),
         ("DIGIT_GROUP", &DIGIT_GROUP),
         ("LX_V", &lx::V),
         ("LX_TARGET_SUM", &lx::TARGET_SUM),
         ("LX_HEIGHT", &lean_xmss::LOG_LIFETIME),
         ("LX_WINDOW", &LX_WINDOW),
-        ("CLAIM_CELLS", &CLAIM_CELLS),
+        ("LX_DIGIT_GROUP", &LX_DIGIT_GROUP),
         ("CLAIM_GROUP", &CLAIM_GROUP),
         ("BIG_GROUPS", &BIG_GROUPS),
         ("MAX_RECURSIONS", &MAX_RECURSIONS),
@@ -315,7 +322,10 @@ fn constants(ph: &mut Placeholders) {
         ("SP_FORS_TREES", &sp::FORS_TREES),
         ("SP_FORS_HEIGHT", &sp::FORS_HEIGHT),
         ("SP_DIGEST_BYTES", &sp::DIGEST_BYTES),
-        ("SP_WINDOW", &SP_WINDOW),
+        ("SP_TREE_WINDOW", &sp::TREE_WINDOW),
+        ("SP_FORS_WINDOW", &sp::FORS_WINDOW),
+        ("SP_HMSG_LEN", &sp::HMSG_LEN),
+        ("SP_ENCODING_LEN", &(sp::PREFIX_LEN + sp::SLOT_LEN + sp::COUNTER_LEN)),
     ];
     for &(name, value) in constants {
         ph.set(name, value);
@@ -433,12 +443,6 @@ fn bus_placeholders(ph: &mut Placeholders, sides: &[Vec<Block>; 3], kbc: usize, 
     ph.list("INDEX_MLE_FACTORS", g_squarings.take(34).map(|g| F128::ONE + g));
 }
 
-/// The KECCAK table's first flag column, the layout read, whose bit leads the flag operand.
-fn keccak_flag_column() -> usize {
-    let columns = &tables()[OP_KECCAK].columns;
-    columns.iter().position(|c| c == "odd_in").expect("KECCAK's flags")
-}
-
 /// The claim pool's descriptors.
 fn claim_placeholders(ph: &mut Placeholders, pool: &[ClaimSite], kbc: usize) {
     // Each column's index among the committed ones.
@@ -455,7 +459,9 @@ fn claim_placeholders(ph: &mut Placeholders, pool: &[ClaimSite], kbc: usize) {
             ClaimSite::TableColumn { column, table } => match keccak_value(column) {
                 None => (POINT_BUF_RHO, compact_col(column), 0, (2 + table, 0)),
                 Some(KeccakLane::Slot(slot)) => (POINT_BUF_QKECCAK_RHO, qkeccak, slot, (2 + table, 0)),
-                Some(KeccakLane::Output(_)) => (POINT_BUF_KECCAK_OUT, qkeccak, 0, (2 + table, 0)),
+                Some(KeccakLane::Output(_) | KeccakLane::Prev(_) | KeccakLane::Index) => {
+                    (POINT_BUF_KECCAK_OUT, qkeccak, 0, (2 + table, 0))
+                }
             },
             ClaimSite::MemoryLimb { column } => (POINT_BUF_PI, compact_col(column), 0, (1, 0)),
         })
@@ -475,21 +481,23 @@ fn claim_placeholders(ph: &mut Placeholders, pool: &[ClaimSite], kbc: usize) {
         "CLAIM_QKECCAK_SLOT_BITS",
         claims
             .iter()
-            .flat_map(|c| (0..LANE_BITS).map(move |k| (c.qkeccak_slot >> k) & 1)),
+            .flat_map(|c| (0..SLOT_LOG).map(move |k| (c.qkeccak_slot >> k) & 1)),
     );
-    // The output words' claims, consecutive in the pool: the reduction's claim on the output.
+    // The output words' claims, then the previous row's lanes', then the index's, consecutive in the pool: the shift
+    // sumcheck's claims, and the verifier's own.
     let out_pool = claims
         .iter()
         .position(|c| c.buffer == POINT_BUF_KECCAK_OUT)
-        .expect("the output words' claims");
+        .expect("the output lanes' claims");
+    let virtual_words = layout::KECCAK_CNT - layout::KECCAK_OUT;
     assert!(
         (0..claims.len())
-            .all(|j| (claims[j].buffer == POINT_BUF_KECCAK_OUT) == (out_pool..out_pool + OUTPUT_WORDS).contains(&j))
+            .all(|j| (claims[j].buffer == POINT_BUF_KECCAK_OUT) == (out_pool..out_pool + virtual_words).contains(&j))
     );
     ph.set("KECCAK_OUT_POOL", out_pool);
-    // The stacked opening batches the ring-switched claim, the pool's on-stack claims and level 0's OOD claim; the
-    // batching is accounted for up to a cap.
-    let stacked = 1 + claims.iter().filter(|c| c.buffer != POINT_BUF_KECCAK_OUT).count() + 1;
+    // The stacked opening batches the ring-switched claim, the pool's on-stack claims and the
+    // Keccak reduction's claim on its output word and level 0's OOD claim; the batching is accounted for up to a cap.
+    let stacked = 2 + claims.iter().filter(|c| c.buffer != POINT_BUF_KECCAK_OUT).count() + 1;
     assert!(stacked <= verifier::MAX_STACKED_CLAIMS, "too many stacked claims");
     ph.set("QKECCAK_COMMITTED_COL", qkeccak);
 }
@@ -498,6 +506,8 @@ fn claim_placeholders(ph: &mut Placeholders, pool: &[ClaimSite], kbc: usize) {
 /// index lists the guest unrolls.
 fn keccak_placeholders(ph: &mut Placeholders) {
     use verifier::keccak::{EMBED_BITS, PACK, PRODUCT_BITS, RMFE_EMBED, RMFE_PROJECT};
+    let shape = KECCAK_MIN_SHAPE;
+    let (depth, segments) = (shape.depth(), shape.segments());
     // `starts[i]..starts[i + 1]` indexes row `i`'s entries of the flat list: each row's
     // offset, then the end.
     let mut lists = |starts: &str, entries: &str, rows: Vec<Vec<usize>>| {
@@ -505,6 +515,7 @@ fn keccak_placeholders(ph: &mut Placeholders) {
         ph.set(entries, rows.concat());
     };
     let bits = |word: u64, n: usize| (0..n).filter(|b| word >> b & 1 == 1).collect::<Vec<_>>();
+    assert!(segments > 1, "the guest opens a committed segment output");
     // Each unit vector's embedding is a product of small irreducible factors (the modulus's,
     // by the CRT): the factors' monomials, then a straight line of products over them.
     let factored: Vec<Vec<u64>> = RMFE_EMBED.iter().map(|&e| poly_factors(e as u64)).collect();
@@ -520,13 +531,13 @@ fn keccak_placeholders(ph: &mut Placeholders) {
         "KECCAK_FAC_IDX",
         factors.iter().map(|&f| bits(f, EMBED_BITS)).collect(),
     );
-    // The positions iota flips are `2^i - 1`; per layer, which `i`: layer `step` is on round `ROUNDS - step`.
+    // The positions iota flips are `2^i - 1`; per (layer, segment), which `i`.
     lists(
         "KECCAK_IOTA_START",
         "KECCAK_IOTA_IDX",
-        (0..keccak256::ROUNDS)
-            .map(|step| {
-                let round = keccak256::ROUNDS - step;
+        (0..depth * segments)
+            .map(|at| {
+                let round = shape.round(at % segments, at / segments);
                 (0..7)
                     .filter(|i| keccak256::positions::iota_bit(round, (1 << i) - 1))
                     .collect()
@@ -835,10 +846,11 @@ fn bytecode_placeholders(ph: &mut Placeholders, sides: &[Vec<Block>; 3], kbc: us
     let defer_size = kbc + BUS_BITS + 1;
     ph.set("DEFER_SIZE", defer_size);
     ph.set("BYTECODE_VARS", kbc + BUS_BITS);
-    let agg_seed = FiatShamirState::<F128>::from_label(RECURSION_AGG_LABEL).capacity_cells();
-    for (c, cell) in agg_seed.iter().enumerate() {
-        ph.set(&format!("AGG_SEED_{c}"), cell);
-    }
+    // The transcript's first permutation takes the label's hash as its rate, from the zero state
+    // (`FiatShamirState::from_label`): the guest runs it.
+    let (label_0, label_1) = verifier::Digest(keccak256::hash(RECURSION_AGG_LABEL)).halves();
+    ph.set("AGG_LABEL_0", lean_vm_core::cpu::from_scalar(label_0));
+    ph.set("AGG_LABEL_1", lean_vm_core::cpu::from_scalar(label_1));
     // A child's words: its statement's two, its fresh claim, and its carried claim's cells.
     let child_words = 2 + 2 * defer_size;
     ph.set(
@@ -884,197 +896,64 @@ fn da_placeholders(ph: &mut Placeholders) {
     );
 }
 
-// A leanSPHINCS chain step's address is WOTS_HASH's, the type the guest leaves zero.
-const _: () = assert!(lean_sphincs::internals::WOTS_HASH == 0);
-
-/// Cell `k` of a hash input that starts with `prefix`, zeros after it.
-fn prefix_cell(prefix: &[u8], k: usize) -> F128 {
-    let cell: [u8; 16] = std::array::from_fn(|j| prefix.get(16 * k + j).copied().unwrap_or(0));
-    pack_16_bytes(&cell)
-}
-
-/// The cell bit `byte`, a byte of a hash input, starts at in its cell: `2^(8 (byte % 16))`.
-fn byte_bit(byte: usize) -> F128 {
-    F128::from(1u128 << (8 * (byte % 16)))
-}
-
-/// The even byte offset from which whole groups of `group` digits, `per_byte` to a byte, fill each cell of a
-/// `bytes`-byte encoding digest's window.
-fn encoding_window(bytes: usize, per_byte: usize, group: usize) -> usize {
-    let fits = |at: usize| {
-        ((16 - at) * per_byte).is_multiple_of(group) && ((bytes + at - 16) * per_byte).is_multiple_of(group)
-    };
-    (0..=14)
-        .step_by(2)
-        .find(|&at| fits(at))
-        .expect("a window whose cells hold whole digit groups")
-}
-
 /// Both signature schemes' addresses and dispatch tables.
 fn signature_placeholders(ph: &mut Placeholders) {
-    use lean_sphincs::internals::{self as sp, Adrs};
+    use lean_sphincs::internals as sp;
     use lean_xmss::internals as lx;
-    // Both schemes' WOTS+C: the digit sums of a dispatched group, and the byte both
-    // schemes' encoding digests are written from, whole groups to each cell of the window.
+    // Both schemes' WOTS+C: the digit sums of a dispatched group.
+    let widest = LX_DIGIT_GROUP.max(DIGIT_GROUP);
     ph.list(
         "DIGIT_SUMS",
-        (0..lx::CHAIN_LEN.pow(DIGIT_GROUP as u32)).map(|k| {
-            (0..DIGIT_GROUP)
+        (0..lx::CHAIN_LEN.pow(widest as u32)).map(|k| {
+            (0..widest)
                 .map(|r| k / lx::CHAIN_LEN.pow(r as u32) % lx::CHAIN_LEN)
                 .sum::<usize>()
         }),
     );
-    const { assert!(lx::W == sp::W && 8 * VALUE_BYTES == lx::W * lx::V && lx::V == sp::V) };
-    ph.set("ENC_AT", encoding_window(VALUE_BYTES, 8 / lx::W, DIGIT_GROUP));
-
-    // leanXMSS: a hash input is P, the address, then the payload from byte 2 of a cell;
-    // the address's last two bytes are zero. Its addresses are derived per signature from
-    // the leaf index the signature carries: each field is its cell bit times its value,
-    // lo a lane's power of two, its 32 bits in the low lane.
-    let lx_prefix = |tw| [[0; lx::PUBLIC_PARAM_LEN].as_slice(), &lx::address(&tw)].concat();
-    let lx_cell = |tw| prefix_cell(&lx_prefix(tw), 1);
-    let any = lx::tweak(lx::TWEAK_NODE, (1 << 24) - 1, u32::MAX).step(7);
-    let prefix_len = lx_prefix(any).len();
-    assert!(prefix_len % 16 == 2 && prefix_cell(&lx_prefix(any), 2) == F128::ZERO);
-    let lo_mul = lx_cell(lx::tweak(0, 0, 1));
-    assert!(u128::from(lo_mul).is_power_of_two() && u128::from(lo_mul) <= 1 << 32);
-    place_placeholders(ph);
-    ph.set("LX_PREFIX", prefix_len);
-    ph.set("LX_LO_MUL", lo_mul);
-    ph.set("LX_HI_MUL", lx_cell(lx::tweak(0, 1, 0)));
-    ph.set("LX_STEP_MUL", lx_cell(lx::tweak(0, 0, 0).step(1)));
+    // leanXMSS: its hash types as a `KECCAK` immediate holds them, the address's last 8 bytes, the high limb of a hash
+    // input's second cell. Its addresses' other half is derived per signature from the leaf index it carries.
+    let immediate = |tw| {
+        let address = lx::address(&tw);
+        u64::from_le_bytes(address[lx::ADDRESS_LEN - 8..].try_into().unwrap())
+    };
+    const _: () = assert!(lx::ADDRESS_LEN + lean_xmss::internals::PUBLIC_PARAM_LEN == 32);
     for (name, tag) in [
         ("TW_CHAIN", lx::TWEAK_CHAIN),
         ("TW_LEAF", lx::TWEAK_LEAF),
         ("TW_NODE", lx::TWEAK_NODE),
         ("TW_MSG", lx::TWEAK_MSG),
     ] {
-        ph.set(name, lx_cell(lx::tweak(tag, 0, 0)));
+        ph.set(name, immediate(lx::tweak(tag, 0, 0)));
     }
+    assert_eq!(
+        immediate(lx::tweak(lx::TWEAK_CHAIN, 3, 0).step(2)),
+        immediate(lx::tweak(lx::TWEAK_CHAIN, 0, 0)) + 3 + (2 << 37)
+    );
+    assert_eq!(
+        immediate(lx::node_tweak(lx::TWEAK_NODE, 13, 0x1234_567d)),
+        immediate(lx::tweak(lx::TWEAK_NODE, 0, 0)) + 13 + ((0x1234_567du64 & 7) << 24)
+    );
+    assert_eq!(LX_WINDOW, lx::NODE_WINDOW);
 
-    // The leanSPHINCS instance: a hash input is PK.seed, FIPS 205's address, then the
-    // payload from byte 2 of a cell, which opens with the address's last two bytes. The
-    // cell bit each address field's low bytes start at, the layer and the tree's high
-    // byte in c1, its two low bytes, the key pair, the chain index and the type in c2,
-    // the hash address or tree index in the payload's first cell. The guest derives the
+    // leanSPHINCS: its hash types as the immediate holds them, and a FORS tree's step there. The guest derives the
     // rest of every address from the digest.
-    let sp_prefix = |adrs: Adrs| [[0; sp::N].as_slice(), adrs.as_bytes()].concat();
-    let sp_cell = |adrs: Adrs, k: usize| {
-        let prefix = sp_prefix(adrs);
-        let cells: Vec<F128> = (1..4).map(|j| prefix_cell(&prefix, j)).collect();
-        assert!(
-            cells.iter().enumerate().all(|(j, &c)| j + 1 == k || c == F128::ZERO),
-            "one cell holds the field"
-        );
-        cells[k - 1]
+    let sp_immediate = |adrs: sp::Adrs| {
+        let address = adrs.to_bytes();
+        u64::from_le_bytes(address[sp::ADDRESS_LEN - 8..].try_into().unwrap())
     };
-    assert_eq!(sp::PREFIX_LEN % 16, 2);
-    ph.set("SP_PREFIX", sp::PREFIX_LEN);
-    let at = Adrs::new(0, 0);
-    for (name, adrs, k) in [
-        ("SP_LAYER_MUL", Adrs::new(1, 0), 1),
-        ("SP_TREE_MUL_2", Adrs::new(0, 1 << 16), 1),
-        ("SP_TREE_MUL_1", Adrs::new(0, 1 << 8), 2),
-        ("SP_TREE_MUL_0", Adrs::new(0, 1), 2),
-        ("SP_KEY_MUL_1", at.with_key_pair(1 << 8), 2),
-        ("SP_KEY_MUL_0", at.with_key_pair(1), 2),
-        ("SP_WORD2_MUL", at.with_chain(1), 2),
-        ("SP_WORD3_MUL_1", at.with_tree_index(1 << 8), 3),
-        ("SP_WORD3_MUL_0", at.with_tree_index(1), 3),
+    for (name, t) in [
+        ("SP_TW_CHAIN", sp::WOTS_HASH),
+        ("SP_TW_PK", sp::WOTS_PK),
+        ("SP_TW_ENC", sp::WOTS_ENC),
+        ("SP_TW_TREE", sp::TREE),
+        ("SP_TW_FORS", sp::FORS_TREE),
+        ("SP_TW_ROOTS", sp::FORS_ROOTS),
     ] {
-        ph.set(name, sp_cell(adrs, k));
+        ph.set(name, sp_immediate(sp::Adrs::key(0, 0, t)));
     }
+    let tree_step = sp_immediate(sp::Adrs::fors_node(0, 1, 0, 0)) - sp_immediate(sp::Adrs::fors_node(0, 0, 0, 0));
+    ph.set("SP_FORS_TREE_IMM", tree_step);
     for (layer, height) in sp::LAYER_HEIGHTS.iter().enumerate() {
         ph.set(&format!("SP_HEIGHT_{layer}"), height);
     }
-    ph.set("SP_MAX_HEIGHT", sp::LAYER_HEIGHTS.iter().max().unwrap());
-    for (name, t) in [
-        ("SP_WOTS_PK", sp::WOTS_PK),
-        ("SP_TREE", sp::TREE),
-        ("SP_FORS_TREE", sp::FORS_TREE),
-        ("SP_FORS_ROOTS", sp::FORS_ROOTS),
-        ("SP_WOTS_ENC", sp::WOTS_ENC),
-    ] {
-        ph.set(name, sp_cell(at.with_type(t), 2));
-    }
-    // An encoding's counter follows the value it signs, H_msg's follows R, PK.seed,
-    // PK.root and the message: each BE_32 inside one cell.
-    let counter = sp::PREFIX_LEN + VALUE_BYTES;
-    let h_msg_counter = 3 * VALUE_BYTES + lean_sphincs::MESSAGE_LEN;
-    assert!(counter % 16 + sp::COUNTER_LEN <= 16 && h_msg_counter % 16 + 4 <= 16);
-    ph.set("SP_COUNTER_MUL", byte_bit(counter));
-    ph.set("SP_COUNTER_ONE", byte_bit(h_msg_counter + 3));
-}
-
-/// Where the guest's up-front places put each value (`place`): each schedule's rows, then the cell where each use
-/// reads a value's window.
-fn place_placeholders(ph: &mut Placeholders) {
-    use super::place::{PADDED, Schedule};
-    use lean_sphincs::internals as sp;
-    use lean_xmss::internals as lx;
-    let rows = |ph: &mut Placeholders, prefix: &str, s: &Schedule| {
-        ph.set(&format!("{prefix}_VALUES"), s.values);
-        ph.set(&format!("{prefix}_ROWS"), s.rows.len());
-        ph.list(&format!("{prefix}_ROW_FIRST"), s.rows.iter().map(|r| r.0));
-        ph.list(&format!("{prefix}_ROW_WINDOW"), s.rows.iter().map(|r| r.1));
-        ph.set(&format!("{prefix}_FILL_FIRST"), s.fill_first());
-    };
-
-    let s = super::place::lean_xmss();
-    rows(ph, "LX", &s);
-    for (name, segment) in [
-        ("P", "p"),
-        ("M0", "m0"),
-        ("M1", "m1"),
-        ("R", "r"),
-        ("STARTS", "starts"),
-        ("SIBS", "sibs"),
-    ] {
-        ph.set(&format!("LX_{name}_FIRST"), s.first(segment));
-    }
-    let (starts, sibs) = (s.first("starts"), s.first("sibs"));
-    ph.list("LX_END_VALUE", (0..lx::V).map(|i| s.end_value(i)));
-    ph.list("LX_START_AT", (0..lx::V).map(|i| s.at(starts + i, 2 + PADDED)));
-    ph.list("LX_TIP_AT", (0..lx::V).map(|i| s.end_at(i)));
-    ph.list("LX_SIB2_AT", (0..lean_xmss::LOG_LIFETIME).map(|z| s.at(sibs + z, 2)));
-    ph.list("LX_SIB4_AT", (0..lean_xmss::LOG_LIFETIME).map(|z| s.at(sibs + z, 4)));
-    ph.set("LX_P0_AT", s.at(s.first("p"), 0));
-    ph.set("LX_P2_AT", s.at(s.first("p"), 2 + PADDED));
-    ph.set("LX_M0_AT", s.at(s.first("m0"), 2));
-    ph.set("LX_M1_AT", s.at(s.first("m1"), 2));
-    ph.set("LX_R_AT", s.at(s.first("r"), 2 + PADDED));
-
-    let s = super::place::lean_sphincs();
-    rows(ph, "SP", &s);
-    let segments = [
-        ("R", "r"),
-        ("SEED", "seed"),
-        ("SECRETS", "secrets"),
-        ("ROOT", "root"),
-        ("SIBS", "sibs"),
-        ("M0", "m0"),
-        ("M1", "m1"),
-    ];
-    for (name, segment) in segments {
-        ph.set(&format!("SP_{name}_FIRST"), s.first(segment));
-    }
-    let (secrets, sibs) = (s.first("secrets"), s.first("sibs"));
-    let n_sibs = sp::FORS_TREES * sp::FORS_HEIGHT + sp::H;
-    ph.list("SP_SECRET_AT", (0..sp::FORS_TREES).map(|c| s.at(secrets + c, 2)));
-    ph.list("SP_SIB2_AT", (0..n_sibs).map(|z| s.at(sibs + z, 2)));
-    ph.list("SP_SIB4_AT", (0..n_sibs).map(|z| s.at(sibs + z, 4)));
-    ph.set("SP_R0_AT", s.at(s.first("r"), 0));
-    ph.set("SP_SEED0_AT", s.at(s.first("seed"), 0));
-    ph.set("SP_SEED2_AT", s.at(s.first("seed"), 2));
-    ph.set("SP_ROOT2_AT", s.at(s.first("root"), 2));
-    ph.set("SP_ROOT4_AT", s.at(s.first("root"), 4));
-    ph.set("SP_M0_AT", s.at(s.first("m0"), 6));
-    ph.set("SP_M1_AT", s.at(s.first("m1"), 6));
-
-    let s = super::place::lean_sphincs_wots();
-    rows(ph, "SPW", &s);
-    let starts = s.first("starts");
-    ph.list("SPW_END_VALUE", (0..sp::V).map(|i| s.end_value(i)));
-    ph.list("SPW_START_AT", (0..sp::V).map(|i| s.at(starts + i, 2)));
-    ph.list("SPW_TIP_AT", (0..sp::V).map(|i| s.end_at(i)));
 }

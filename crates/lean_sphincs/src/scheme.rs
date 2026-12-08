@@ -191,14 +191,10 @@ pub(crate) fn merkle_levels(
     levels
 }
 
-/// Node `j` at height `z` of the tree holding `key`, from its two children.
+/// Node `j` at height `z` of the tree holding `key`, from its two children: on its layer, the trees before it count.
 fn node(pk_seed: &PkSeed, key: &OtsKey, z: usize, j: usize, children: &[Digest; 2]) -> Digest {
-    let adrs = key
-        .tree_adrs()
-        .with_type(TREE)
-        .with_tree_height(z as u32)
-        .with_tree_index(j as u32);
-    th_digests(pk_seed, &adrs, children)
+    let j = (key.tree << (LAYER_HEIGHTS[key.layer] - z)) as u32 | j as u32;
+    th_digests(pk_seed, &Adrs::tree_node(key.layer, z, j), children)
 }
 
 /// The levels of the tree holding `key`, its leaves first and its root last.
@@ -274,9 +270,13 @@ pub fn sign(secret_key: &SecretKey, message: &Message) -> LeanSphincsSignature {
 
 /// `Tree.fold`: the root a key's leaf and its path reach.
 pub fn tree_fold(pk_seed: &PkSeed, key: &OtsKey, leaf: Digest, path: &[Digest]) -> Digest {
-    keccak256::path_fold(leaf, key.leaf as usize, path, |z, j, pair| {
-        node(pk_seed, key, z, j, pair)
-    })
+    keccak256::path_fold(
+        leaf,
+        key.leaf as usize,
+        path,
+        |_| {},
+        |z, j, pair| node(pk_seed, key, z, j, pair),
+    )
 }
 
 /// verifies a signature for a given message and public key

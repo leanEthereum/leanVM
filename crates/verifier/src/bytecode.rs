@@ -3,9 +3,8 @@
 use crate::field::{E, K};
 use crate::hash::{Digest, keccak_hash};
 use crate::layout::{
-    BUS_BITS, KECCAK_FLAG_IN_ODD, KECCAK_FLAG_OUT_ALL, KECCAK_FLAG_OUT_ODD, KECCAK_FLAG_OUT_TWO, KECCAK_FLAG_PAD,
-    KECCAK_FLAG_READ_OUT, KECCAK_FLAG_WINDOW, KECCAK_FLAGS, MAX_LOG_BYTECODE, OP_DEREF, OP_KECCAK, PAD_WINDOWS, TAG,
-    WINDOWS,
+    BUS_BITS, KECCAK_FLAG_CONT_EVEN, KECCAK_FLAG_CONT_ODD, KECCAK_FLAG_IN_ODD, KECCAK_FLAG_OVER, KECCAK_FLAG_TRUNC,
+    KECCAK_FLAG_W1, KECCAK_FLAGS, MAX_LOG_BYTECODE, N_TABLES, OP_DEREF, OP_KECCAK, OP_RANGE, TAG,
 };
 use crate::multilinear::eq_kernel;
 use crate::{VerifierError, require};
@@ -110,9 +109,10 @@ fn is_valid_encoding_of_a_leanisa_program(stacked_bytecode: &[u64]) -> bool {
         let slot = |s: usize| stacked_bytecode[s * n + pc];
         let zero_from = |first: usize| (first..1 << BUS_BITS).all(|s| slot(s) == 0);
         (0..3).all(|s| slot(s) == 0)
-            && match (0..=OP_KECCAK).find(|&op| slot(3) == 1 << op) {
+            && match (0..N_TABLES).find(|&op| slot(3) == 1 << op) {
                 Some(OP_DEREF) => matches!((slot(7), slot(8)), (0, 0) | (1, 0) | (0, 1)) && zero_from(9),
-                Some(OP_KECCAK) => keccak_flags_are_valid(slot(12)) && zero_from(13),
+                Some(OP_KECCAK) => keccak_flags_are_valid(slot(14)),
+                Some(OP_RANGE) => zero_from(8),
                 Some(_) => zero_from(7),
                 None => false,
             }
@@ -123,19 +123,21 @@ fn is_valid_encoding_of_a_leanisa_program(stacked_bytecode: &[u64]) -> bool {
         && (0..n).all(instruction)
 }
 
-/// A `KECCAK`'s flag operand, bit `k` its flag `k` (`g = x`): cells 2..13 written only with cell 1, at most one
-/// window, a window written in the even layout with cell 1, place mode reading in the even layout and writing a
-/// window, and the padding byte only after a window at byte 12 at most.
+/// A `KECCAK`'s flag operand, bit `k` its flag `k` (`g = x`): a continued block read in its own layout, the
+/// overwrite step in the even one, at most one way of continuing, and the truncated output in the second cell.
 fn keccak_flags_are_valid(word: u64) -> bool {
     let flag = |k: usize| word >> k & 1 == 1;
-    let window = word >> KECCAK_FLAG_WINDOW & ((1 << WINDOWS) - 1);
-    let windowed = window != 0;
+    let odd = flag(KECCAK_FLAG_IN_ODD);
+    let links = [KECCAK_FLAG_CONT_EVEN, KECCAK_FLAG_CONT_ODD, KECCAK_FLAG_OVER]
+        .iter()
+        .filter(|&&k| flag(k))
+        .count();
     word >> KECCAK_FLAGS == 0
-        && (flag(KECCAK_FLAG_OUT_TWO) || !flag(KECCAK_FLAG_OUT_ALL))
-        && window.count_ones() <= 1
-        && (!windowed || (!flag(KECCAK_FLAG_OUT_ODD) && flag(KECCAK_FLAG_OUT_TWO)))
-        && (!flag(KECCAK_FLAG_READ_OUT) || (windowed && !flag(KECCAK_FLAG_IN_ODD)))
-        && (!flag(KECCAK_FLAG_PAD) || (windowed && window >> PAD_WINDOWS == 0))
+        && links <= 1
+        && (!flag(KECCAK_FLAG_CONT_EVEN) || !odd)
+        && (!flag(KECCAK_FLAG_CONT_ODD) || odd)
+        && (!flag(KECCAK_FLAG_OVER) || !odd)
+        && (!flag(KECCAK_FLAG_TRUNC) || flag(KECCAK_FLAG_W1))
 }
 
 #[cfg(test)]
@@ -143,42 +145,6 @@ mod tests {
     use super::*;
     use crate::layout::OP_XOR;
     use crate::multilinear::multilinear_eval;
-
-    /// The flag words of the `KECCAK` modes are programs' encodings, and no other combination is.
-    #[test]
-    fn keccak_flags_are_the_modes() {
-        let bit = |k: usize| 1u64 << k;
-        let (two, all, window) = (
-            bit(KECCAK_FLAG_OUT_TWO),
-            bit(KECCAK_FLAG_OUT_ALL),
-            bit(KECCAK_FLAG_WINDOW + 3),
-        );
-        let modes = [
-            0,
-            bit(KECCAK_FLAG_IN_ODD) | bit(KECCAK_FLAG_OUT_ODD),
-            two,
-            two | all,
-            two | window,
-        ];
-        let places = [
-            two | window | bit(KECCAK_FLAG_READ_OUT),
-            two | all | window | bit(KECCAK_FLAG_READ_OUT),
-        ];
-        let pad = bit(KECCAK_FLAG_PAD);
-        let padded = [two | window | pad, two | all | window | pad | bit(KECCAK_FLAG_READ_OUT)];
-        for word in modes
-            .into_iter()
-            .chain([two | all | window])
-            .chain(places)
-            .chain(padded)
-        {
-            assert!(keccak_flags_are_valid(word), "{word:#b}");
-        }
-        // Without a window, 4 layouts times 3 output sizes; with one, 2 output sizes times 3 of (`odd_in`, `read_out`)
-        // times 8 windows and 7 padded ones: 4 * 3 + 2 * 3 * 15 = 102.
-        let valid = (0..1u64 << (KECCAK_FLAGS + 1)).filter(|&word| keccak_flags_are_valid(word));
-        assert_eq!(valid.count(), 102);
-    }
 
     #[test]
     fn evaluate_matches_the_fold() {

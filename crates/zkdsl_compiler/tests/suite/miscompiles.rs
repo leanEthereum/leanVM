@@ -103,58 +103,8 @@ fn ill_formed_calls_are_rejected_when_lowered() {
         ),
         // `cap=` absorbs with no padding, and ignored `pad_tail=1`.
         (
-            "def main():\n    s = StackBuf(13)\n    keccak([0, 0], [0, 0], s)\n    t = StackBuf(4)\n    o = StackBuf(13)\n    keccak([0, 0], [0, 0], o, tail=t, cap=s, pad_tail=1)\n    return\n",
-            "takes no len=, pad_tail= or padded=",
-        ),
-        // `padded=1` says the padding's first byte is in the message's last cell, so `len` cannot end a cell.
-        (
-            "def main():\n    o = StackBuf(2)\n    keccak([0, 0], [0, 0], o, len=48, padded=1)\n    return\n",
-            "keccak padded= is 0, or 1 with len= inside a cell",
-        ),
-        // `pad_tail=1` already puts the padding's first byte after the message.
-        (
-            "def main():\n    k = StackBuf(5)\n    o = StackBuf(2)\n    keccak([0, 0], [0, 0], o, tail=k[1:5], len=80, pad_tail=1, padded=1)\n    return\n",
-            "and no pad_tail=",
-        ),
-        // A window starts at an even byte below 16, in a 2-cell or a 13-cell `out`.
-        (
-            "def main():\n    o = StackBuf(2)\n    keccak([1, 2], [3, 4], o, window=3)\n    return\n",
-            "keccak window= is an even compile-time integer below 16",
-        ),
-        (
-            "def main():\n    o = StackBuf(1)\n    keccak_cells([1, 2], o, window=2)\n    return\n",
-            "a keccak window= is written to a 2-cell run (one value) or a 13-cell run (six)",
-        ),
-        // The padding byte follows a window's 18 bytes in its 32: a window, at byte 12 at most, and `pad=` is a flag.
-        (
-            "def main():\n    o = StackBuf(2)\n    keccak([1, 2], [3, 4], o, pad=1)\n    return\n",
-            "keccak pad=1 takes a window= at byte 12 at most",
-        ),
-        (
-            "def main():\n    o = StackBuf(13)\n    keccak_cells([1, 2], o, window=14, pad=1)\n    return\n",
-            "keccak pad=1 takes a window= at byte 12 at most",
-        ),
-        (
-            "def main():\n    o = StackBuf(2)\n    keccak_place([1, 2], o, window=2, pad=2)\n    return\n",
-            "keccak pad=1 takes a window= at byte 12 at most",
-        ),
-        // Place mode reads one state and writes a window.
-        (
-            "def main():\n    o = StackBuf(2)\n    keccak_place([1, 2], o)\n    return\n",
-            "keccak_place takes window=",
-        ),
-        (
-            "def main():\n    o = StackBuf(2)\n    keccak_place([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14], o, window=0)\n    return\n",
-            "keccak_place reads at most 13 cells, got 14",
-        ),
-        // The Keccak builtins write their `out` and return nothing.
-        (
-            "def main():\n    o = StackBuf(2)\n    x = keccak_place([1, 2], o, window=0)\n    return\n",
-            "keccak_place is a statement",
-        ),
-        (
-            "def main():\n    o = StackBuf(2)\n    a, b = match(log(GEN), range(0, 2), lambda j: keccak_place([1, 2], o, window=0))\n    return\n",
-            "keccak_place is a statement",
+            "def main():\n    s = StackBuf(3)\n    keccak_cells([0, 0], s, final=0)\n    t = StackBuf(4)\n    o = StackBuf(3)\n    keccak([0, 0], [0, 0], o, tail=t, cap=s, pad_tail=1)\n    return\n",
+            "takes no len=, pad_tail= or trunc=",
         ),
     ] {
         let ast = parse(src).unwrap();

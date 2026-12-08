@@ -77,7 +77,7 @@ def main():
     pair = StackBuf(17)
     for k in unroll(0, 17):
         pair[k] = const(k + 1)
-    st = StackBuf(13)
+    st = StackBuf(3)
     keccak_cells(pair, st, final=0)
     out = StackBuf(2)
     keccak_cells([18, 19], out, state=st)
@@ -190,7 +190,7 @@ def main():
 }
 
 /// A state carried through the heap, the shape a hash in a runtime loop has: the
-/// first block pair writes its 13-cell output to a heap run, the final block reads it
+/// first block pair writes its 3-cell output, the state's token last, to a heap run, and the final block reads it
 /// back as its `state`.
 #[test]
 fn keccak_state_through_the_heap() {
@@ -199,10 +199,10 @@ def main():
     pair = StackBuf(17)
     for k in unroll(0, 17):
         pair[k] = const(k + 1)
-    chain = HeapBuf(13)
-    keccak_cells(pair, chain[0:13], final=0)
+    chain = HeapBuf(3)
+    keccak_cells(pair, chain[0:3], final=0)
     out = StackBuf(2)
-    keccak_cells([18, 19], out, state=chain[0:13])
+    keccak_cells([18, 19], out, state=chain[0:3])
     p = 1
     p[1] = out[0]
     p[GEN] = out[1]
@@ -318,7 +318,7 @@ fn keccak_cells_non_final_len_is_rejected() {
 }
 
 #[test]
-#[should_panic(expected = "keccak_cells state= must be the 13-cell run a previous keccak wrote")]
+#[should_panic(expected = "a continued keccak's state is the 3-cell run a keccak wrote, or its token cell")]
 fn keccak_short_state_is_rejected() {
     let src =
         "def main():\n    st = [1, 2]\n    out = StackBuf(2)\n    keccak_cells([1, 2], out, state=st)\n    return\n";

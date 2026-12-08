@@ -29,28 +29,19 @@ impl ForsTreeOpening {
 
 pub(crate) type ForsOpening = [ForsTreeOpening; FORS_TREES];
 
-/// Instance `idx`'s address of type `t`: the bottom key's tree, and its leaf as
-/// the key pair.
-fn fors_adrs(idx: u64, t: u32) -> Adrs {
-    OtsKey::of_index(0, idx).adrs(t)
-}
-
-/// Node `j` at height `z` of tree `c`: its tree index counts across the trees.
+/// Node `j` at height `z` of tree `c`.
 fn fors_node_adrs(idx: u64, c: usize, z: usize, j: usize) -> Adrs {
-    fors_adrs(idx, FORS_TREE)
-        .with_tree_height(z as u32)
-        .with_tree_index(((c << (FORS_HEIGHT - z)) + j) as u32)
+    Adrs::fors_node(idx as u32, c, z, j as u32)
 }
 
 /// `fors_skGen`: the secret of leaf `s` of tree `c`.
 fn fors_secret(sk: &ExpandedKey, idx: u64, c: usize, s: usize) -> Digest {
-    let adrs = fors_adrs(idx, FORS_PRF).with_tree_index(((c << FORS_HEIGHT) + s) as u32);
-    prf(&sk.pk_seed, &sk.sk_seed, &adrs)
+    prf(&sk.pk_seed, &sk.sk_seed, &Adrs::fors_prf(idx as u32, c, s as u32))
 }
 
 /// Leaf `s` of tree `c`: `F` of its secret.
 fn fors_leaf(pk_seed: &PkSeed, idx: u64, c: usize, s: usize, secret: &Digest) -> Digest {
-    th(pk_seed, &fors_node_adrs(idx, c, 0, s), secret)
+    th_digests(pk_seed, &fors_node_adrs(idx, c, 0, s), &[*secret])
 }
 
 /// Node `j` at height `z` of tree `c`, from its two children.
@@ -60,7 +51,7 @@ fn fors_node(pk_seed: &PkSeed, idx: u64, c: usize, z: usize, j: usize, children:
 
 /// `T_k` over the roots: the FORS public key.
 fn fors_key(pk_seed: &PkSeed, idx: u64, roots: &[Digest; FORS_TREES]) -> Digest {
-    th_digests(pk_seed, &fors_adrs(idx, FORS_ROOTS), roots)
+    th_digests(pk_seed, &Adrs::fors_roots(idx as u32), roots)
 }
 
 /// `fors_sign` and the public key it opens, each tree being built once: the key
@@ -96,7 +87,13 @@ pub fn fors_recover(pk_seed: &PkSeed, idx: u64, leaves: &[usize; FORS_TREES], op
     let roots = core::array::from_fn(|c| {
         let (s, tree) = (leaves[c], &opening[c]);
         let leaf = fors_leaf(pk_seed, idx, c, s, &tree.secret);
-        keccak256::path_fold(leaf, s, &tree.path, |z, j, pair| fors_node(pk_seed, idx, c, z, j, pair))
+        keccak256::path_fold(
+            leaf,
+            s,
+            &tree.path,
+            |_| {},
+            |z, j, pair| fors_node(pk_seed, idx, c, z, j, pair),
+        )
     });
     fors_key(pk_seed, idx, &roots)
 }

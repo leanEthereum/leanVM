@@ -3,7 +3,7 @@
 
 use std::collections::HashMap;
 
-use super::super::execute::{Execution, execute_as};
+use super::super::execute::{Execution, Lanes, execute_as};
 use super::super::{DerefMode, ExecError, Op, Program, to_scalar};
 use super::{LOOPS, LOW};
 use isa::RHint;
@@ -147,7 +147,7 @@ fn plain(frame0: usize, iterations: &[Iteration], heap: bool) -> Run {
 }
 
 fn execute((program, witness): &Run, segments: bool) -> Result<Execution, ExecError> {
-    execute_as(program, witness, [F128::ZERO; 2], &mut Vec::new(), segments)
+    execute_as(program, witness, [F128::ZERO; 2], &mut |_: &Lanes| {}, segments)
 }
 
 /// How the run with segments differs from the serial one (memory image, counts, write states, rows, or error), if it

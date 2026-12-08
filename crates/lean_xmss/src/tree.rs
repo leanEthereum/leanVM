@@ -17,7 +17,7 @@ pub fn node(pp: &PublicParam, level: usize, j: u32, children: &[Digest; 2]) -> D
 
 /// The address of node `j` at `level`.
 fn node_tweak(level: usize, j: u32) -> Tweak {
-    tweak(TWEAK_NODE, level as u32, j)
+    crate::hash::node_tweak(TWEAK_NODE, level, j)
 }
 
 /// The index of the node of `level` above `leaf`.
@@ -37,7 +37,7 @@ fn node_or_surrogate(
 ) -> Digest {
     let real = j.checked_sub(above(first, level)).and_then(|k| nodes.get(k as usize));
     real.copied()
-        .unwrap_or_else(|| th(pp, &tweak(TWEAK_SURROGATE, level as u32, j), seed.as_bytes()))
+        .unwrap_or_else(|| th(pp, &crate::hash::node_tweak(TWEAK_SURROGATE, level, j), seed.as_bytes()))
 }
 
 /// The real nodes of levels `from..=to` above `leaves`, over `base`, those of level `from`.
@@ -58,21 +58,21 @@ fn levels(
         // As `node` computes them, one batch per level.
         let nodes = (above(first, level)..=above(last, level))
             .map(|j| (node_tweak(level, j), [child(2 * j), child(2 * j + 1)]));
-        levels.push(th_many(pp, Vec::from_iter(nodes).into_iter()));
+        levels.push(th_many_digests(pp, Vec::from_iter(nodes).into_iter()));
     }
     levels
 }
 
 /// The leaves of `leaves` under the node of [`CACHED_LEVEL`] above `leaf`.
 #[cfg(feature = "std")]
-fn subtree_leaves(leaves: &RangeInclusive<LeafIndex>, leaf: LeafIndex) -> RangeInclusive<LeafIndex> {
+pub(crate) fn subtree_leaves(leaves: &RangeInclusive<LeafIndex>, leaf: LeafIndex) -> RangeInclusive<LeafIndex> {
     let mask = (1 << CACHED_LEVEL) - 1;
     (leaf & !mask).max(*leaves.start())..=(leaf | mask).min(*leaves.end())
 }
 
 /// Levels `0..=CACHED_LEVEL` above `leaves`, which are under one node of [`CACHED_LEVEL`].
 #[cfg(feature = "std")]
-fn subtree(pp: &PublicParam, seed: &SchemeSeed, leaves: &RangeInclusive<LeafIndex>) -> Vec<Vec<Digest>> {
+pub(crate) fn subtree(pp: &PublicParam, seed: &SchemeSeed, leaves: &RangeInclusive<LeafIndex>) -> Vec<Vec<Digest>> {
     let base = wots_public_leaves(pp, seed, *leaves.start(), leaves.clone().count());
     levels(pp, seed, leaves, 0, CACHED_LEVEL, base)
 }

@@ -1,8 +1,8 @@
-//! Step 3's rounds after the skip, over the half and the block, on a table of field elements.
+//! Step 3's rounds after the skip, over the half, the block and the segment, on a table of field elements.
 //!
 //! At the skip's challenges, a group's packs fold to one field element per position: at `s` a pack is the sum of
 //! the instance weights of its set bits, so the group's value is a linear map of its 32 bytes at that position
-//! ([`PackFold`]). The table holds a row of positions per group and block, and each round folds it in
+//! ([`PackFold`]). The table holds a row of positions per group, block and segment, and each round folds it in
 //! half while summing the next round's values over the rows it writes ([`Summand::pair`]).
 
 use primitives::field::lanes::transpose_bytes;
@@ -17,18 +17,18 @@ use crate::protocol::Claim;
 use crate::skip::SKIP;
 use crate::witness::{BLOCK_WORDS, Shape};
 
-/// The table and the half it folds into, allocated once for every layer: row `half + 2 g` is group `half` of block
-/// `g`.
+/// The table and the half it folds into, allocated once for every layer: row `half + 2 (g + n_blocks segment)` is
+/// group `half` of block `g` of segment `segment`.
 pub(crate) struct Tables([Vec<F128>; 2]);
 
 impl Tables {
     pub fn new(shape: Shape) -> Self {
-        let len = 2 * BITS * shape.n_blocks();
+        let len = (2 * BITS * shape.n_blocks()) << shape.seg_log();
         Self([len, len / 2].map(|len| parallel::filled(len, F128::ZERO)))
     }
 }
 
-/// What the rounds over the half and block sum over positions: `weights[j] * (kappa T[j] + (kappa +
+/// What the rounds over the half, block and segment sum over positions: `weights[j] * (kappa T[j] + (kappa +
 /// T[j + 1]) T[j + 2])`. Moving each `kappa T[j]` two columns along, the sum is that of `B[j] * T[j + 2]` with
 /// `B[j] = weights[j] (kappa + T[j + 1]) + constant[j]` and `constant[j] = kappa * weights[j + 2]`.
 pub(crate) struct Summand {
@@ -101,7 +101,8 @@ impl PackFold {
 }
 
 /// Fill `tables` at the skip's challenges and return the first round's values, each pair of rows `p` weighted by
-/// `eq(point[SKIP + 1..], p)`. The padding blocks' rows are the padding block's, folded once.
+/// `eq(point[SKIP + 1..], p)`. The rows of segments that do not exist are zero, and the padding blocks' rows are
+/// the padding block's, folded once.
 pub(crate) fn fill(
     layer: &Layer,
     claim: &Claim,
@@ -117,22 +118,30 @@ pub(crate) fn fill(
         fold.rows(block, out);
         summand.pair(&out[..BITS], &out[BITS..])
     };
-    let padding = (written < n_blocks).then(|| {
+    let padding = |segment: usize| {
         let mut out = vec![F128::ZERO; 2 * BITS];
-        let values = rows(layer.state(written), &mut out);
+        let values = rows(layer.state(segment, written), &mut out);
         (out, values)
-    });
+    };
+    let padding: Vec<(Vec<F128>, (F128, F128))> = match written < n_blocks {
+        true => (0..layer.segments()).map(padding).collect(),
+        false => Vec::new(),
+    };
     let values = parallel::map_reduce_chunks_mut(
         [&mut tables.0[0][..]],
         [2 * BITS],
         || (F128Unreduced::ZERO, F128Unreduced::ZERO),
         |acc, p, [out]| {
-            let (zero, infinity) = match &padding {
-                Some((padded, values)) if p >= written => {
-                    out.copy_from_slice(padded);
-                    *values
-                }
-                _ => rows(layer.state(p), out),
+            let (segment, g) = (p / n_blocks, p % n_blocks);
+            if segment >= layer.segments() {
+                out.fill(F128::ZERO);
+                return;
+            }
+            let (zero, infinity) = if g < written {
+                rows(layer.state(segment, g), out)
+            } else {
+                out.copy_from_slice(&padding[segment].0);
+                padding[segment].1
             };
             acc.0 ^= zero.mul_unreduced(eq[p]);
             acc.1 ^= infinity.mul_unreduced(eq[p]);
@@ -143,7 +152,7 @@ pub(crate) fn fill(
 }
 
 /// Send the rounds after the skip, the first one's values being `values`, and return the table's last row: `T`, the
-/// state at the bound pack. Each round folds one table into the other.
+/// state at the bound pack and segment. Each round folds one table into the other.
 pub(crate) fn prove_rounds(
     ps: &mut ProverState,
     claim: &Claim,

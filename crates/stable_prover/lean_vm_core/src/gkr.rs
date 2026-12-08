@@ -72,7 +72,13 @@ pub(crate) fn prove_products(
         top
     });
     let roots: [F128; N_BUS_TREES] = tops.each_ref().map(|top| top.iter().copied().product());
-    assert_eq!(roots[0], roots[1], "push and pull products must agree");
+    #[cfg(test)]
+    let cheating = crate::cpu::cheating();
+    #[cfg(not(test))]
+    let cheating = false;
+    if !cheating {
+        assert_eq!(roots[0], roots[1], "push and pull products must agree");
+    }
     ps.add_scalar(roots[0]);
     ps.add_scalar(roots[2]);
     let (mut point, mut values) = (Vec::new(), roots);

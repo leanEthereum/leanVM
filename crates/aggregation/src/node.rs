@@ -152,8 +152,8 @@ pub fn aggregate<P: Prover>(
     );
     hints.push("fiat_shamir_iv", fiat_shamir_iv_scalars().to_vec());
     // Both lists in the guest's order, leanXMSS first: each one's split, its declared claims, then its duplicates.
-    let lean_xmss_cells: Vec<_> = cover.lean_xmss.signers.iter().map(lean_xmss_claim_cells).collect();
-    let lean_sphincs_cells: Vec<_> = cover
+    let lean_xmss_cells: Vec<[F128; 4]> = cover.lean_xmss.signers.iter().map(lean_xmss_claim_cells).collect();
+    let lean_sphincs_cells: Vec<[F128; 4]> = cover
         .lean_sphincs
         .signers
         .iter()

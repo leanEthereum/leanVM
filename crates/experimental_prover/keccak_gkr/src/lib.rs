@@ -4,27 +4,32 @@
 //!
 //! # Statement
 //!
-//! The prover commits the input of every instance of the batch, as lanes. The output is not
-//! committed: the caller holds a claim on it ([`OutputClaim`]), in the VM the memory bus's claim
-//! on the `KECCAK` table's output words (`verifier::keccak::output_words`). The proof is that every instance's output is the
-//! permutation of its committed input, as the caller's claim says.
+//! The prover commits a state every `depth` rounds, as lanes: the input of each of the
+//! `24 / depth` segments, for every instance of the batch. A segment's output is the next
+//! segment's committed input, except the last segment's, which is the permutation's output and is
+//! not committed: the caller holds a claim on it ([`OutputClaim`]), in the VM the memory bus's
+//! claim on the `KECCAK` table's output lanes. Nothing between two committed states is committed.
+//! The proof is that every segment of every instance follows the permutation, the last one ending
+//! where the caller's claim says.
 //!
 //! # Claims
 //!
-//! A claim (`protocol::Claim`) is a weighted sum of the bits of one state. An instance index
-//! splits into a pack (its high bits) and one of the pack's sixteen instances, and the weight of
-//! a bit is a product of three: `eq` of a point at the pack, a weight per bit position, and a
-//! weight per instance of the pack.
+//! A claim (`protocol::Claim`) is a weighted sum of the bits of one state per segment. An
+//! instance index splits into a pack (its high bits) and one of the pack's sixteen instances,
+//! and the weight of a bit is a product of four: `eq` of a point at the pack and segment, a
+//! weight per bit position, and a weight per instance of the pack.
 //!
-//! The first claim is on the output at the caller's instance point: a random combination of its
-//! words, its lanes and the pieces of its six values, bit `z` of a word weighing `x^z`. A lane's
-//! weights are a basis of the word field over the bits, so the combination vanishes on no nonzero
-//! difference of two bit tables. The caller's word values give its value. One layer per round turns the claim into one on the
-//! committed inputs, which ends as an opening of the commitment (`open`): the inputs as their 64
-//! bit slices at one point. The caller's instance point is a challenge drawn after the
-//! commitment, and the claim's word challenges after the caller's word values are bound, so a
-//! batch that breaks the permutation anywhere makes the first claim false of what the inputs
-//! imply, except with the probability a nonzero multilinear vanishes at a random point.
+//! The first claim is on every segment's output at the caller's instance point: a random
+//! combination of their lanes as words, bit `z` of a lane weighing `x^z`, at a random segment.
+//! Those weights are a basis of the word field over the bits, so the combination vanishes on no
+//! nonzero difference of two bit tables. Its value is the committed outputs' part, which the
+//! prover sends, plus the last segment's, which the caller's lane values give. `depth` layers turn
+//! the claim into one on the committed inputs, and both end as openings of the commitment
+//! (`open`): the committed outputs as words at one point, the inputs as their 64 bit slices at
+//! another. The caller's instance point is a challenge drawn after the commitment, and the
+//! claim's segment and lane challenges after the caller's lane values are bound, so a batch that breaks the permutation anywhere makes the first claim
+//! false of what the inputs imply, except with the probability a nonzero multilinear vanishes at
+//! a random point.
 //!
 //! # A layer
 //!
@@ -42,7 +47,7 @@
 //! 2. **Evaluation.** The verifier draws `s`. A wrong `U` differs from the true one at `s`, and
 //!    at `s` a pack is a single field element, so `U(s)` is a sum over packs and positions of
 //!    products of two field elements: a sumcheck claim.
-//! 3. **Packs.** A sumcheck binds the pack.
+//! 3. **Packs.** A sumcheck binds the pack and the segment.
 //! 4. **Positions.** A second sumcheck binds the position, the claim's position weights being
 //!    one more multilinear factor of its summand. It leaves `u` at the positions `0`, `1` and `2`
 //!    columns along from one point, and the weights at that point, which the verifier computes.
@@ -62,10 +67,11 @@
 //! # Soundness
 //!
 //! Every step loses at most a polynomial's degree over the field size: 46 for step 2, three per
-//! round of steps 3 and 4, two for step 5. The word challenges add one per variable, the opening
-//! two per round. With `n` instances, seven word variables and five slot variables, that is at most
-//! `7 + 24 (69 + 3 log n) + 2 (4 + 5)`, so `(72 log n + 1681) / 2^128`, next to the commitment
-//! scheme's own error (`doc/leanvm` Annex C, `keccak:soundness`).
+//! round of steps 3 and 4, two for step 5. The first claim's challenges add one per variable, the
+//! openings two per round. With `n` instances, `S` segment variables and `L` slot variables,
+//! that is at most `depth (69 + 3 S + 3 log n) + log n + S + 4 L + 13` over `2^128`, next to the
+//! commitment scheme's own error. At the VM's depth of 12 it is the `(37 log n + 902) / 2^128`
+//! derived in `doc/leanvm` Annex C (`keccak:soundness`).
 //!
 //! # Prover
 //!
@@ -94,11 +100,11 @@
 //! quadratic in that round's challenge, the round after, so the table is read once per two rounds (`prover`).
 
 use primitives::field::{F64, F128, F128Unreduced};
-use primitives::hash::{ROUNDS, STATE_LANES};
+use primitives::hash::STATE_LANES;
 use primitives::multilinear::eq_table;
 use primitives::transcript::ProverState;
-use protocol::{dot, first_claim};
-use verifier::keccak::{OUTPUT_WORD_BITS, OUTPUT_WORDS, output_words};
+use protocol::{Claim, dot, first_claim};
+use verifier::keccak::{LANE_BITS, OUTPUT_WORDS, PIECE_LANE, output_words};
 
 mod basis;
 #[cfg(all(target_arch = "x86_64", target_feature = "avx2", target_feature = "pclmulqdq"))]
@@ -127,17 +133,17 @@ pub mod witness;
 #[cfg(test)]
 mod tests;
 
-pub use open::Opening;
-pub use witness::{Shape, Witness, commit_inputs};
+pub use open::{Opening, Openings, WordOpening};
+pub use witness::{Shape, Witness};
 
-/// A claim on the permutation's output, from outside the reduction: `words[w]` is output word
-/// `w` (`verifier::keccak::output_words`) over the instances, evaluated at `instance` (an instance
-/// index's low four variables first). Both must be bound to the transcript before
-/// [`Witness::prove`] runs, the point being a challenge drawn after the commitment.
+/// A claim on the permutation's output, from outside the reduction: `lanes[w]` is output word `w`
+/// (`verifier::keccak::output_words`: the lanes, then the piece of bytes 16 and 17) over the instances,
+/// evaluated at `instance` (an instance index's low four variables first). Both must be bound to the
+/// transcript before [`Witness::prove`] runs, the point being a challenge drawn after the commitment.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct OutputClaim {
     pub instance: Vec<F128>,
-    pub words: [F128; OUTPUT_WORDS],
+    pub lanes: [F128; OUTPUT_WORDS],
 }
 
 impl OutputClaim {
@@ -147,16 +153,16 @@ impl OutputClaim {
     pub fn of_inputs(shape: Shape, inputs: &[[u64; STATE_LANES]], instance: Vec<F128>) -> Self {
         let permute = |mut state: [u64; STATE_LANES]| {
             primitives::hash::keccak_f(&mut state);
-            output_words(&state)
+            state
         };
         let padding = permute([0; STATE_LANES]);
         let eq = eq_table(&instance);
-        let words = parallel::fold_reduce(
+        let lanes = parallel::fold_reduce(
             shape.n(),
             || [F128Unreduced::ZERO; OUTPUT_WORDS],
             |acc, i| {
                 let output = inputs.get(i).map_or(padding, |&x| permute(x));
-                for (acc, word) in acc.iter_mut().zip(output) {
+                for (acc, word) in acc.iter_mut().zip(output_words(&output)) {
                     *acc ^= eq[i].mul_base_unreduced(F64(word));
                 }
             },
@@ -169,38 +175,86 @@ impl OutputClaim {
         );
         Self {
             instance,
-            words: words.map(F128Unreduced::reduce),
+            lanes: lanes.map(F128Unreduced::reduce),
         }
     }
 }
 
+/// The first claim, valued at the last segment's part only: the caller's lanes, at the claim's
+/// segment and lane weights.
+fn first(shape: Shape, output: &OutputClaim, segment: Vec<F128>, r_lane: &[F128]) -> Claim {
+    assert_eq!(output.instance.len(), shape.n_log);
+    let point = [&output.instance[4..], &segment[..]].concat();
+    let mut claim = first_claim(shape, &output.instance[..4], point, r_lane);
+    let last = eq_table(&segment)[shape.segments() - 1];
+    claim.value = last * dot(&eq_table(r_lane)[..OUTPUT_WORDS], &output.lanes);
+    claim
+}
+
+/// The piece of committed segment `m`'s input state (`m >= 1`), the low 16 bits of its lane [`PIECE_LANE`], as a
+/// word at `instance`.
+fn committed_piece(shape: Shape, committed: &[F64], instance: &[F128], m: usize) -> F128 {
+    let n = shape.n();
+    let lane = &committed[(STATE_LANES * m + PIECE_LANE) * n..][..n];
+    let eq = eq_table(instance);
+    let sum = parallel::fold_reduce(
+        n,
+        || F128Unreduced::ZERO,
+        |acc, i| *acc ^= eq[i].mul_base_unreduced(F64(lane[i].0 & 0xFFFF)),
+        |mut a, b| {
+            a ^= b;
+            a
+        },
+    );
+    sum.reduce()
+}
+
 impl Witness {
-    /// Reduce "the committed inputs permute to an output satisfying `output`" to an opening of
-    /// the commitment. `committed` is the WHOLE committed block, spare slots and all, not just
-    /// the inputs [`commit_inputs`] wrote: the opening it leaves is a claim on all of it, so it
-    /// folds whatever rides those slots (§cpu).
-    pub fn prove(&self, ps: &mut ProverState, committed: &[F64], output: &OutputClaim) -> Opening {
+    /// Reduce "the committed states follow Keccak-f, to an output satisfying `output`" to
+    /// openings of the commitment. `committed` is the WHOLE committed block, spare slots and
+    /// all, not just the states [`Witness::generate`] wrote: the openings it leaves are claims
+    /// on all of it, so they fold whatever rides those slots (§cpu).
+    pub fn prove(&self, ps: &mut ProverState, committed: &[F64], output: &OutputClaim) -> Openings {
         let shape = self.shape;
-        assert_eq!(output.instance.len(), shape.n_log);
         assert_eq!(
             committed.len(),
             1 << shape.stack_log(),
-            "the opening is a claim on the whole committed block"
+            "the openings are claims on the whole committed block"
         );
-        // The first claim is multilinear in the output word's coordinates.
-        ps.grind(fiat_shamir::grinding_bits(OUTPUT_WORD_BITS as u128));
-        let r_word = ps.sample_vec(OUTPUT_WORD_BITS);
         let instance = &output.instance;
-        let mut claim = first_claim(shape, &instance[..4], instance[4..].to_vec(), &r_word);
-        claim.value = dot(&eq_table(&r_word)[..OUTPUT_WORDS], &output.words);
+        // The committed segments' pieces, then one message: the first claim is multilinear in the segment and word
+        // coordinates.
+        let pieces: Vec<F128> = (1..shape.segments())
+            .map(|m| committed_piece(shape, committed, instance, m))
+            .collect();
+        ps.add_scalars(&pieces);
+        ps.grind(fiat_shamir::grinding_bits((shape.seg_log() + LANE_BITS) as u128));
+        let (segment, r_lane) = (ps.sample_vec(shape.seg_log()), ps.sample_vec(LANE_BITS));
+        // The committed outputs are opened on their lanes alone: their pieces are the ones sent above.
+        let lanes = first(shape, output, segment.clone(), &r_lane);
+        let (folded, committed_value) =
+            tracing::info_span!("Outputs").in_scope(|| open::output_claim(shape, committed, instance, &lanes));
+        if shape.segments() > 1 {
+            ps.add_scalar(committed_value);
+        }
+        let words = eq_table(&r_lane);
+        let segments = eq_table(&segment);
+        let mut first = lanes.clone();
+        for z in 0..16 {
+            first.weights[64 * PIECE_LANE + z] += words[STATE_LANES] * F128::new(1 << z, 0);
+        }
+        first.value += committed_value + words[STATE_LANES] * dot(&segments[..shape.segments() - 1], &pieces);
 
+        let mut claim = first.clone();
         let mut scratch = prover::Scratch::new(shape);
-        for step in 0..ROUNDS {
+        for step in 0..shape.depth {
             claim = tracing::info_span!("Layer", step)
                 .in_scope(|| prover::prove_layer(ps, self, &mut scratch, step, &claim));
         }
-        drop(scratch);
         let _span = tracing::info_span!("Openings").entered();
-        open::open_inputs(ps, self, committed, &claim)
+        let outputs =
+            (shape.segments() > 1).then(|| open::open_outputs(ps, shape, instance, &lanes, committed_value, folded));
+        let inputs = open::open_inputs(ps, self, committed, &claim);
+        Openings { outputs, inputs }
     }
 }

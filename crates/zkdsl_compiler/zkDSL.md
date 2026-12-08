@@ -2,7 +2,7 @@
 
 The zkDSL is a Python-syntax language that compiles to the leanVM ISA: six instructions (`XOR`, `MUL`, `SET`, `DEREF`, `JUMP`, `KECCAK`) over the binary field GF(2^128), with write-once memory and all indices carried "in the exponent" as powers of a fixed generator. For the underlying VM and proving system, see [`doc/leanvm/main.tex`](../../doc/leanvm/main.tex).
 
-Source files use the `.py` extension and are **Python-shaped**: they import the [`snark_lib`](snark_lib.py) stub, which defines `GEN`, `log`, `mul_range`, `HeapBuf`, `StackBuf`, `assert_in_k`, `keccak`, `keccak_cells` and `keccak_place`, so editors and linters resolve the intrinsic names. The compiler skips the import. Ordinary helpers such as `pack64x2` are defined in the single-file guest. A program that uses placeholders is not a runnable Python file: its `*_PLACEHOLDER` identifiers are undefined until the host fills them in, so importing it raises `NameError`.
+Source files use the `.py` extension and are **Python-shaped**: they import the [`snark_lib`](snark_lib.py) stub, which defines `GEN`, `log`, `mul_range`, `HeapBuf`, `StackBuf`, `assert_in_k`, `keccak`, `keccak_cells` and `range_check`, so editors and linters resolve the intrinsic names. The compiler skips the import. Ordinary helpers such as `pack64x2` are defined in the single-file guest. A program that uses placeholders is not a runnable Python file: its `*_PLACEHOLDER` identifiers are undefined until the host fills them in, so importing it raises `NameError`.
 
 Entry points: `zkdsl_compiler::parse` / `parse_with_replacements` → `zkdsl_compiler::compile`, a `CompiledProgram` (crate `isa`) → `isa::Program::from` → `cpu::prove` / `verify` in either prover tree.
 
@@ -249,7 +249,7 @@ A runtime index through such a pointer is unchecked, as on the heap, but it fail
 
 ### Slices: `buf[lo:hi]`
 
-`buf[lo:hi]` names a run of cells (`hi` exclusive). A `keccak` operand spans exactly the cells its position takes (two, four for `tail`, thirteen for a state, and one, two or thirteen for `out`); `hint_witness` accepts any supported literal length. Two forms:
+`buf[lo:hi]` names a run of cells (`hi` exclusive). A `keccak` operand spans exactly the cells its position takes (two, four for `tail`, three or one for a state, and one, two or three for `out`); `hint_witness` accepts any supported literal length. Two forms:
 
 - **compile-time bounds** (integers, as for stack indexes): frame cells `base+lo .. base+hi` of a `StackBuf`, or heap cells `ptr·g^lo .. ptr·g^hi` of a `HeapBuf`, so `hb[2:4]` is the pair `g^2, g^3`;
 - **runtime start, heap only**: `buf[i:i + k]` with a runtime g-power index `i` (e.g. a loop counter) and literal length `k` names the cells `buf·i`, `buf·i·g`, and so on; one `MUL` folds `i` into the pointer. The `hi` bound cannot be evaluated, only shape-checked: it must be syntactically `lo + k` (`buf[b * GEN ** 2 : b * GEN ** 2 + 2]` is fine). A `StackBuf` slice cannot have a runtime start: frame offsets are baked into the bytecode operands.
@@ -332,7 +332,7 @@ The one dispatch construct. It matches the **log** of a g-power scrutinee agains
 
 Arms produce VALUES: every arm writes its results into the same cells, which is sound under write-once because exactly one arm runs. A target may be a name, bound after the join, or a **`StackBuf` element**, which the arms write into directly and which costs one instruction less than a name plus a store. The ABI returns into cells the CALLER picks, the same reason `sb[i] = f(x)` never needed a temporary, so reach for the element form wherever a returned value's home is a buffer slot. A target index must be a compile-time integer inside the buffer, both errors naming the line; a `HeapBuf` element is not a target, its cells not being frame cells. Multiple targets take a multi-return call as the arm body.
 
-A branch body with statements in it goes in a function, and the arm calls it. A plain function fuses (below), so each taken arm still pays the shared frame's argument and return plumbing, and cannot take a `StackBuf`. An `@inline` one expands into the dispatching frame instead: no frame, no plumbing, and its `StackBuf` arguments alias, so an arm can hash or hint straight into the caller's buffers (`lx_group` in the recursion guest, whose arms hash straight into the caller's `tips`). The price is code size, a copy of every arm at each `match`.
+A branch body with statements in it goes in a function, and the arm calls it. A plain function fuses (below), so each taken arm still pays the shared frame's argument and return plumbing, and cannot take a `StackBuf`. An `@inline` one expands into the dispatching frame instead: no frame, no plumbing, and its `StackBuf` arguments alias, so an arm can hash or hint straight into the caller's buffers (`walk_group` in the recursion guest, whose arms hash straight into the caller's `walks`). The price is code size, a copy of every arm at each `match`.
 
 **Lowering** reads the arm's entry from a *jump table* in memory and jumps there: `DEREF` slot `x` of the match's table, then `JUMP`, so a dispatch costs 3 cycles (with the `SET` of the join), independent of the arm count, and the arms sit anywhere, unaligned and of any length. Every `match` has its table, one cell per arm, in `main`'s frame, which sits at a fixed address (`fp = g^0`): slot `j` of a table at offset `t` is the cell `g^(t+j)`, which is `x·g^t` for `x = g^j`, one `DEREF` with `t` as its immediate. The program begins, before `main` and in its frame, by writing every slot, one `SET` each, so a program pays once for each arm in its bytecode, however often its matches run.
 
@@ -429,64 +429,52 @@ The recursion transcript's challenge is the sponge's first two 64-bit lanes as o
 ## KECCAK
 
 ```python
-h = StackBuf(13)
-keccak(a, b, h)                       # the hash of the 64 bytes (a, b); h[0:2] is the digest
 d = StackBuf(2)
-keccak(a, b, d)                       # just the digest, written in place
+keccak(a, b, d)                       # the hash of the 64 bytes (a, b): the digest, written in place
 keccak(t[0:2], t[x:x + 2], t[4:6])    # slices of one large StackBuf
 keccak(h[0:2], hb[0:2], hb[2:4])      # HeapBuf slices, input and output
 keccak([tweak, pp], [word, 0], out, len=48)  # a 48-byte message, the padding in b's second cell
+keccak([p0, pa], [v0, v1], out, len=64, trunc=1, imm=c)  # an 18-byte digest as a slot, c added to cell 1
 
 keccak_cells(run, out)                # the hash of the whole run, however many blocks
 keccak_cells(run, out, len=292)       # run = StackBuf(19): the hash of its first 292 bytes
 keccak_cells([w[3 * k] for k in unroll(0, 20)], out)  # scattered words, read where they lie
 
-# A 304-byte hash in two calls: a block pair of seventeen cells, the state carried.
-st = StackBuf(13)
+# A 304-byte hash in two calls: a block pair of seventeen cells, the state carried by its token.
+st = StackBuf(3)
 keccak_cells(pair, st, final=0)       # pair = StackBuf(17), two blocks, no padding
 keccak_cells([18, 19], out, state=st)
 
 # A duplex step in overwrite mode (Fiat-Shamir): lanes 0..16 are the eight message cells
-# as given, lanes 16..25 (the transcript's capacity) the last five cells of the previous
-# output `st`.
+# as given, lanes 16..25 (the transcript's capacity) those of the state whose token `st` holds.
+nxt = StackBuf(3)
 keccak(rate[0:2], rate[2:4], nxt, tail=rate[4:8], cap=st)
 
-# 18-byte values: a window holds the digest's first 18 bytes from byte s on, zeros around them.
-keccak(a, b, w, window=0)             # w = StackBuf(2): an 18-byte digest, then 14 zero bytes
-keccak_cells(run, w, window=6)        # 6 zero bytes, the digest's first 18, then 8 zero bytes
-keccak_place(v, w, window=2)          # v = StackBuf(2): v's first 18 bytes moved to byte 2, the rest dropped
-keccak_place(vs, ws, window=2)        # vs, ws = StackBuf(13): six values at once, pair (0, 1) .. (11, 12) to the same pair
-run[0] = x[0]                         # x a value's window at 0, y the next value's at 2:
-run[1] = x[1] + y[0]                  # run = StackBuf(3) holds the 36 bytes x | y
-run[2] = y[1]
+range_check(t0, t1, t2, 0)            # each cell a word below 2^16
 ```
 
-The hash is Keccak-256 (`keccak256::hash`), Ethereum's. A block is 136 bytes, 8.5 cells: block `k` of a message in consecutive cells is the nine cells from `17k / 2`, starting halfway into the first when `k` is odd. The compiler XORs a block's nine cells into the previous output and emits one `KECCAK`, which reads the state in the cell layout of the block's parity and writes it in the next block's, so every XOR is of whole cells. The compiler also places the padding `0x01 ‖ 0^* ‖ 0x80`.
+The hash is Keccak-256 (`keccak256::hash`), Ethereum's. A block is 136 bytes, 8.5 cells: block `k` of a message in consecutive cells is the nine cells from `17k / 2`, starting halfway into the first when `k` is odd. Each block is one `KECCAK`, which reads the block's nine cells in the cell layout of its parity. A block after the first continues the state of the block before it: the earlier `KECCAK` writes a token cell, the later one reads it, and the instruction adds the earlier output to the message itself, so the program XORs nothing. A token is written once and continued once. The compiler places the padding `0x01 ‖ 0^* ‖ 0x80`.
 
-The three builtins are **statements**: `keccak` and `keccak_cells` write into `out` the first cells of the 13-cell sponge state it holds: the whole state for a 13-cell `out`, the digest (its first two cells) for a 2-cell one, its first cell for a 1-cell one, and `keccak_place` a window (below). A stack `out` is written in place; a heap one through a stack run of its own size, then copied.
+Both builtins are **statements**: they write into `out` the digest (a 2-cell `out`) or its first cell (a 1-cell one). `trunc=1` writes the digest's first 18 bytes as a slot instead: its first cell, then bytes 16 and 17 and zeros. A hash continued later writes a 3-cell `out`: the digest's two cells, then the state's token. A stack `out` is written in place; a heap one through a stack run of its own size, then copied.
 
-`keccak(a, b, out, tail=, len=)` is one instruction, the hash of at most 128 bytes: the cells `a ‖ b ‖ tail` (two, two and four; `tail` omitted is none), and the message their first `len` bytes (a compile-time integer, by default all of them: 64 bytes without `tail` and 128 with). The form every Merkle node and chain step uses. `cap=` is the Fiat-Shamir sponge's step instead: no padding, the eight message cells overwriting lanes 0..16, and lanes 16..25 the five cells a previous output ends with (`cap` that 13-cell output or those five cells). Keccak-256's rate is 17 lanes, 136 bytes, so lane 16 is rate to the hash; the transcript keeps it with the capacity, lanes 17..25, and calls lanes 16..25 its capacity.
+`keccak(a, b, out, tail=, len=, trunc=, imm=)` is one instruction, the hash of at most 128 bytes: the cells `a ‖ b ‖ tail` (two, two and four; `tail` omitted is none), and the message their first `len` bytes (a compile-time integer, by default all of them: 64 bytes without `tail` and 128 with). The form every Merkle node and chain step uses. `imm=`, a compile-time 64-bit word, is added to the high limb of message cell 1, so an address's constant half costs no cell. `cap=` is the Fiat-Shamir sponge's step instead: no padding, the eight message cells overwriting lanes 0..16, and lanes 16..25 those of the state whose token `cap` holds (a 3-cell output or its token cell). Keccak-256's rate is 17 lanes, 136 bytes, so lane 16 is rate to the hash; the transcript keeps it with the capacity, lanes 17..25, and calls lanes 16..25 its capacity.
 
-`keccak_cells(cells, out, state=, len=, final=)` hashes a message of any compile-time length: `cells` is a run (a `StackBuf`, or a slice with compile-time bounds), a list of words, or a list comprehension `[e for k in unroll(lo, hi)]` (its bounds compile-time integers once `Const` parameters are substituted, expanded into the list of `e` at each `k`, at most `2^20` words), and the message is their first `len` bytes (all of them by default, fewer than `2^32`). Words named in a list are read where they lie. `state=` continues a hash from a previous 13-cell output whose message so far is a whole number of block pairs, 272 bytes or 17 cells each, so that the cells start a block at a cell boundary: what a runtime loop absorbing a block pair a frame needs. `final=0` absorbs the cells zero-extended to whole blocks, with no padding: the start of a hash continued later, or a bare permutation.
+`keccak_cells(cells, out, state=, len=, final=, trunc=, imm=)` hashes a message of any compile-time length: `cells` is a run (a `StackBuf`, or a slice with compile-time bounds), a list of words, or a list comprehension `[e for k in unroll(lo, hi)]` (its bounds compile-time integers once `Const` parameters are substituted, expanded into the list of `e` at each `k`, at most `2^20` words), and the message is their first `len` bytes (all of them by default, fewer than `2^32`). Words named in a list are read where they lie. `state=` continues a hash from a previous state's token whose message so far is a whole number of block pairs, 272 bytes or 17 cells each, so that the cells start a block at a cell boundary: what a runtime loop absorbing a block pair a frame needs. `final=0` absorbs the cells zero-extended to whole blocks, with no padding, into a 3-cell `out`: the start of a hash continued later, or a bare permutation. `imm=` applies to the first block.
 
-The padding's first byte goes where the message ends and its last byte at the end of the last block: into a constant cell it folds, into a cell the program wrote it costs one `XOR`. A cell wholly past `len` must be a literal `0`, or the compiler rejects it; the bytes past `len` in the cell where the message ends must be zero, which the circuit does not enforce. The exception is `keccak`'s `pad_tail=1`: with `tail` a `StackBuf` slice and `len` ending one of its cells, the compiler sets the slice's cells from `len` on to the padding, so the message is read in place rather than copied, and the program leaves those cells unwritten, as `keccak([pp, a0], [at, kids[0]], out, tail=kids[1:5], len=80, pad_tail=1)` does with `kids = StackBuf(5)` and only `kids[0:2]` written. The compiler refuses `pad_tail=1` on any other tail, any other `len`, or an `a` or `b` reading a cell it sets. With `keccak`'s `padded=1`, `len` inside a cell, the message's last cell already holds the padding's first byte at `len`, as a `pad=1` window ending the message does (below), and the compiler adds no `XOR` for it: `keccak([pp, at], [w[0], w[1]], out, len=52, padded=1)` with `w` a value's window at byte 2 padded. The compiler refuses `padded=1` with `pad_tail=1`, `cap=` or a `len` that ends a cell.
+The padding's first byte goes where the message ends and its last byte at the end of the last block: into a constant cell it folds, into a cell the program wrote it costs one `XOR`. A cell wholly past `len` must be a literal `0`, or the compiler rejects it; the bytes past `len` in the cell where the message ends must be zero, which the circuit does not enforce. The exception is `keccak`'s `pad_tail=1`: with `tail` a `StackBuf` slice and `len` ending one of its cells, the compiler sets the slice's cells from `len` on to the padding, so the message is read in place rather than copied, and the program leaves those cells unwritten, as `keccak([pp, a0], [at, kids[0]], out, tail=kids[1:5], len=80, pad_tail=1)` does with `kids = StackBuf(5)` and only `kids[0:2]` written. The compiler refuses `pad_tail=1` on any other tail, any other `len`, or an `a` or `b` reading a cell it sets.
 
-Each `KECCAK` reads four independently addressed cells (`m`), a 4-cell run (`tail`), one cell (`b8`) and a 4-cell run (`cap`, the capacity), and writes the first 1, 2 or 13 cells of the output, as `out` holds them. A first block's cells are the state, with a zero capacity; a later block's are XORed into the previous output, one `XOR` a cell and none for a known zero. The zero `cap`, a zero `tail` and a 64-byte message's `tail` `[pad, 0, 0, 0]` come from one five-cell run `[pad, 0, 0, 0, 0]`, set once per runtime path of a function (reverted at a join like every lazily-set constant) and never left unwritten, since an unwritten cell is the prover's to choose.
+Each `KECCAK` reads six independently addressed cells (`m0` to `m5`), a 2-cell run (`run`), one cell (`b8`) and a token (`tok`, when it continues a state), and writes the cells its output asks for. A zero `run` and a padded `[pad, 0]` come from one three-cell run `[pad, 0, 0]`, set once per runtime path of a function (reverted at a join like every lazily-set constant) and never left unwritten, since an unwritten cell is the prover's to choose.
 
 Operands:
 
-- **words written as a list**, `keccak([a, b], [c, d], out)`, are named directly and allocate nothing: the opcode addresses `m` and `b8` independently, and a later block XORs every word wherever it is, so words that live in different places never have to be gathered into a consecutive run;
+- **words written as a list**, `keccak([a, b], [c, d], out)`, are named directly and allocate nothing: the opcode addresses `m0` to `m5` and `b8` independently, so words that live in different places never have to be gathered into a consecutive run;
 - **stack operands** are read in place, at zero copies; a self-hash `keccak(h, h, out)` names one 2-cell pair as both inputs;
-- `tail` is one opcode offset and so must be consecutive: cells that are not are copied into a fresh run, one instruction a cell;
-- **heap slices** are bridged through the stack: +1 `DEREF` per heap cell, a heap `state` and a 13-cell heap `out` included, which is what lets a loop frame carry a hash's state to the next through a heap chain.
+- a block's cells 6 and 7 are one opcode offset, `run`, and so must be consecutive: cells that are not are copied into a fresh run, one instruction a cell;
+- **heap slices** are bridged through the stack: +1 `DEREF` per heap cell, a heap `state` and a heap `out` included, which is what lets a loop frame carry a hash's state to the next through a heap chain.
 
 If `out` was already written, the statement *asserts* the result equals it, write-once turning the hash into a verification, which is exactly what a signature verifier wants.
 
-`window=s` (`s` even, 0 to 14, a compile-time integer) on `keccak` or `keccak_cells` writes a 2-cell `out` with the digest's first 18 bytes at byte `s` of its 32 bytes and zeros elsewhere: the last instruction's `OutCells::Window(s, pad)`. Two windows whose supports do not meet add into a concatenation, one `XOR` per cell they share, which is how a hash input of 18-byte values at even byte offsets is laid out in cells.
-
-`keccak_place(cells, out, window=s)` is one `KECCAK` in place mode: the thirteen cells it reads, `cells` (a run or a list of at most 13 words, zero-extended from the padding run), are a permutation's output, the prover supplies its input, and `out`, two cells, receives the first 18 bytes of the cells at byte `s`, zeros elsewhere. It pins a hinted 18-byte value: hint two cells, the second holding the value's last two bytes in its first two, and place them; the bytes past the first 18 are dropped. Each costs one permutation in the Keccak reduction, like any `KECCAK`.
-
-A 13-cell `out` makes any of the three builtins (`keccak`, `keccak_cells`, `keccak_place`) write six windows: the output's six 18-byte values, the first 18 bytes of each of its cell pairs `(0, 1)`, `(2, 3)`, `(4, 5)`, `(6, 7)`, `(9, 10)` and `(11, 12)` in the even layout, each go to the same pair of `out` at byte `s`, and `out[8]` holds the output's lane 16 (`OutCells::Wide(s, pad)`). `keccak_place(cells, out, window=s)` with `out = StackBuf(13)` so pins and moves six hinted values in one permutation: hint each as two cells at its pair of `cells` (cell 8 is not read as part of any value), and read value `v`'s window at `out[p]`, `out[p + 1]`, `p = 2 v + v // 4`. `pad=1`, with a `window=s` at 12 at most, on any of the three also writes `0x01`, Keccak-256's first padding byte, at byte `s + 18` of each window: the hash a value ends the message of then reads it with no `XOR` of its own (`keccak`'s `padded=1`). As for any `KECCAK`, cells 0 to 3 are read where they lie and cells 4 to 7 and 9 to 12 as runs, copied first when they are not consecutive; a pair no value uses may hold anything.
+`range_check(a, b, c, d)` is one `RANGE` instruction: each of its four cells, independently addressed, holds a word below `2^16`. A signature verifier checks with it that a hinted 18-byte value's second cell is a slot's: bytes 16 and 17, zeros above.
 
 The permutation is proven by a GKR over the Keccak rounds (each prover tree's `keccak_gkr`); one instruction is one permutation.
 
@@ -547,8 +535,8 @@ Five builtins have the prover compute the values at witness generation instead o
 | function call | ≈ `n_args + n_returns + 4` (0 when the callee is `@inline`) |
 | `mul_range` iteration | body + ≈ 1 `MUL` + 1 `XOR` + call overhead |
 | `unroll` iteration | body only (compile-time replication) |
-| `keccak(a, b, out, ...)` | 1; plus six `SET`s once per frame for the padding run (a fresh block), one `XOR` per nonzero message cell of a later block, one for a padding byte in a program cell, +1 `DEREF` per heap cell, +1 `MUL` per runtime slice start; `window=` costs nothing more |
-| `keccak_place(cells, out, window=s)` | 1 (one permutation); +1 `DEREF` per heap cell, the zero cells from the padding run |
+| `keccak(a, b, out, ...)` | 1 a block; plus three `SET`s once per frame for the padding run, one `XOR` for a padding byte in a program cell, +1 `DEREF` per heap cell, +1 `MUL` per runtime slice start |
+| `range_check(a, b, c, d)` | 1 |
 | `hint_witness(dest, "name")` | 0 (+1 `MUL` for a runtime slice start) |
 
 Every cost above is the FIRST occurrence. Two identical pure operations in one function share one cell and the second is free, so `hb[i]` twice, or `row[i]` where `row = hb * GEN ** 2`, costs one pointer `MUL` between them. The sharing stops at a branch: a cell whose instruction sits inside an `if` is not reused after the join, because the other path leaves it unwritten and therefore prover-chosen.

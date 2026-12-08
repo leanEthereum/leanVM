@@ -33,30 +33,30 @@ impl OtsKey {
         }
     }
 
-    /// The address of the key's tree, type `WOTS_HASH`.
-    pub fn tree_adrs(&self) -> Adrs {
-        Adrs::new(self.layer as u32, self.tree)
+    /// The key's index on its layer: its tree's, then its leaf's bits.
+    pub fn index(&self) -> u32 {
+        (self.tree << LAYER_HEIGHTS[self.layer] | u64::from(self.leaf)) as u32
     }
 
-    /// The key's address of type `t`: its tree's, with its leaf as the key pair.
-    pub fn adrs(&self, t: u32) -> Adrs {
-        self.tree_adrs().with_type(t).with_key_pair(self.leaf)
+    /// The key's address of type `t`.
+    pub fn adrs(&self, t: u8) -> Adrs {
+        Adrs::key(self.layer, self.index(), t)
     }
 }
 
 /// The starts of the `v` chains of a one-time key, one `PRF` each.
 fn wots_secrets(sk: &ExpandedKey, key: &OtsKey) -> [Digest; V] {
     let adrs = key.adrs(WOTS_PRF);
-    core::array::from_fn(|i| prf(&sk.pk_seed, &sk.sk_seed, &adrs.with_chain(i as u32)))
+    core::array::from_fn(|i| prf(&sk.pk_seed, &sk.sk_seed, &adrs.with_chain(i)))
 }
 
 /// `chain`: `steps` steps of chain `i` from position `start`; a step's hash
 /// address is the position it leaves.
 pub fn chain(pk_seed: &PkSeed, key: &OtsKey, i: usize, start: usize, steps: usize, value: Digest) -> Digest {
     debug_assert!(start + steps < CHAIN_LEN);
-    let adrs = key.adrs(WOTS_HASH).with_chain(i as u32);
+    let adrs = key.adrs(WOTS_HASH).with_chain(i);
     (start..start + steps).fold(value, |current, from| {
-        th(pk_seed, &adrs.with_hash(from as u32), &current)
+        th_digests(pk_seed, &adrs.with_step(from), &[current])
     })
 }
 
@@ -65,14 +65,14 @@ pub fn wots_leaf_hash(pk_seed: &PkSeed, key: &OtsKey, ends: &[Digest; V]) -> Dig
     th_digests(pk_seed, &key.adrs(WOTS_PK), ends)
 }
 
-/// The hash of `Enc(K, M, c)` before its counter: `PK.seed | ADRS_enc(K) | M`.
+/// The hash of `Enc(K, M, c)` before its counter: `PK.seed | ADRS_enc(K) | slot(M)`.
 pub fn encoder(pk_seed: &PkSeed, key: &OtsKey, message: &Digest) -> keccak256::Hasher {
     let mut hasher = hasher(pk_seed, &key.adrs(WOTS_ENC));
-    hasher.update(message);
+    hasher.update(&slot(message));
     hasher
 }
 
-/// `Enc(K, M, c)`: `Trunc_n(H(PK.seed | ADRS_enc(K) | M | BE_32(c)))` as a codeword,
+/// `Enc(K, M, c)`: `Trunc_n(H(PK.seed | ADRS_enc(K) | slot(M) | BE_32(c)))` as a codeword,
 /// or `None` if this counter's digest is not one.
 fn encode(encoder: &keccak256::Hasher, c: u32) -> Option<[u8; V]> {
     codeword(&keccak256::truncate(

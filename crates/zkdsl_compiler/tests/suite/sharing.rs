@@ -162,38 +162,26 @@ def main():
     verify(&program, &want, &proof).expect("untaken branch must not consume its witness");
 }
 
-/// A `keccak` state names a CONSECUTIVE RUN, so no cell of it may be folded into a
-/// canonical elsewhere: a substitution speaks for one cell, and redirecting the
-/// run's base silently redirects the rest of it too.
-///
-/// The two hashes here differ in nothing but their state, and their two state
-/// runs share every cell's source but the last. If either run is rewritten or
-/// dropped, the digests coincide and the inequality fails at witness generation.
+/// Two `keccak` states of the same message are two tokens, each continued once, so the compiler must keep both
+/// writing hashes: merged into one, the second continuation would read a token already used and the run would fault.
 #[test]
-fn a_sponge_state_run_is_neither_rewritten_nor_dropped() {
+fn equal_sponge_states_are_not_merged() {
     let src = "\
 def main():
-    hb = HeapBuf(4)
+    hb = HeapBuf(2)
     hb[1] = GEN ** 11
     hb[GEN] = GEN ** 22
-    hb[GEN ** 2] = GEN ** 33
-    hb[GEN ** 3] = GEN ** 44
     x = hb[1]
     y = hb[GEN]
-    z = hb[GEN ** 2]
-    w = hb[GEN ** 3]
-    t = StackBuf(13)
-    s = StackBuf(13)
-    for k in unroll(0, 12):
-        t[k] = x
-        s[k] = x
-    t[12] = z
-    s[12] = w
+    t = StackBuf(3)
+    keccak_cells([x, x, x, x, x, x, x, x, x, x, x, x, x, x, x, x, x], t, final=0)
+    s = StackBuf(3)
+    keccak_cells([x, x, x, x, x, x, x, x, x, x, x, x, x, x, x, x, x], s, final=0)
     o1 = StackBuf(2)
-    keccak_cells([y, y, y, y], o1, state=t)
+    keccak_cells([y, y], o1, state=t)
     o2 = StackBuf(2)
-    keccak_cells([y, y, y, y], o2, state=s)
-    assert o1[0] != o2[0]
+    keccak_cells([y, y], o2, state=s)
+    assert o1[0] == o2[0]
     p = 1
     p[1] = x
     p[GEN] = y
@@ -202,7 +190,7 @@ def main():
     let program = compile(&parse(src).expect("parse"));
     let want = [F128::from(g_pow(11)), F128::from(g_pow(22))];
     let (proof, _) = prove(&program, &[], want, lean_vm_core::pcs::TEST_LOG_INV_RATE).unwrap();
-    verify(&program, &want, &proof).expect("each hash absorbs into its own state");
+    verify(&program, &want, &proof).expect("each state continues once");
 }
 
 #[test]

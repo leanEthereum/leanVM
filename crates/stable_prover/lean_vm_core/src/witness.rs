@@ -9,7 +9,7 @@ use primitives::field::F64;
 /// Where a column sits in the stacked witness. A [`Placement::VIRTUAL`] column has no
 /// placement of its own: either its words are committed inside another column, and its
 /// evaluation claims settle there (the KECCAK columns `q_keccak` carries), or they are not
-/// committed at all and something else proves them (the KECCAK output words).
+/// committed at all and something else proves them (the KECCAK output lanes).
 #[derive(Clone, Copy, Debug)]
 pub struct Placement {
     pub n_vars: usize,

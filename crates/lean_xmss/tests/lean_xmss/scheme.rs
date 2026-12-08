@@ -95,10 +95,10 @@ fn pruned_keys_of_one_seed_have_their_own_parameters() {
 fn pruned_public_keys_match_the_specification() {
     let leaf_indices = [7..=7, 0..=2, 1020..=1030, u32::MAX - 2..=u32::MAX];
     let public_keys = [
-        "5a4c2a1f6647ed6327a18f126b51298b9c7c35e46fefcabfb7e691213ceec7a597d7ef82",
-        "2371da786c99fd2ae8e283a57f6fd77a9ebdd8490804c5299322ecac2bde31d5b9a8d09b",
-        "a0912940e4613a7921e1564276fc001606273d28f300dbe2848c4e4750c39e656f0da747",
-        "4ed7c1a404b0f176c6653e798399a2f0a00e132d475462e6b31c41a8c5c5db6b85155bef",
+        "5a48ef665f6d93399677c0f94700c108f92bcb1bfd56eea65f99021dfcdd099304b65d1f",
+        "5b326be67b2ef68377011b459ab5c40c12ae94076c89f3aa81a8731e74b7059428b95075",
+        "c9035f88f4f138692c4913af9daee3be81a759400543dcc4e78e4cd64049b55f5ca7ae6c",
+        "3e671c16281ed8587f2591617245d6c20e10ccc646120329be2aea458223326c0a79c45f",
     ];
     for (k, (leaf_indices, public_key)) in leaf_indices.into_iter().zip(public_keys).enumerate() {
         let hex = |bytes: [u8; PUB_KEY_SIZE]| bytes.map(|byte| format!("{byte:02x}")).concat();
@@ -154,16 +154,19 @@ fn cache_round_trip() {
     assert!(LeanXmssExpandedSecretKey::from_cache_bytes(&seed, &other_pk, &bytes).is_none());
 }
 
-/// The address layout, and `Th` as the leanVM hash of `P | A | M`.
+/// The address layout, `P | A` filling 32 bytes, and `Th` as the leanVM hash of `P | A | M`, a value in its slot.
 #[test]
 fn address_layout() {
     let tw = tweak(TWEAK_NODE, 0x12, 0x89abcdef).step(5);
-    assert_eq!(address(&tw)[..8], [0xef, 0xcd, 0xab, 0x89, 0x12, 0x00, 0x00, 0xa3]);
-    assert_eq!(address(&tw)[8..], [0; 8]);
+    assert_eq!(
+        address(&tw),
+        [0xef, 0xcd, 0xab, 0x89, 0, 0, 0x12, 0, 0, 0, 0xa3, 0, 0, 0]
+    );
     let pp: PublicParam = std::array::from_fn(|i| i as u8 + 1);
-    let payload = [9u8; N];
-    let input = [&pp[..], &address(&tw), &payload].concat();
-    assert_eq!(th(&pp, &tw, &payload)[..], keccak256::hash(&input)[..N]);
+    let value = [9u8; N];
+    let input = [&pp[..], &address(&tw), &value, &[0; SLOT_LEN - N]].concat();
+    assert_eq!(input.len(), 64);
+    assert_eq!(th(&pp, &tw, &slot(&value))[..], keccak256::hash(&input)[..N]);
 }
 
 /// Detect changes to the encoding predicate through its grinding cost.

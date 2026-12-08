@@ -1,6 +1,7 @@
-//! The recursion guest's Fiat-Shamir step, written as it is there: a scalar packed into
-//! the rate, a `keccak(.., cap=)` duplex step, and a challenge read off the output,
-//! against the duplex sponge of `fiat_shamir_prover::FiatShamirState`.
+//! The recursion guest's Fiat-Shamir step, written as it is there: a sponge started by a bare permutation
+//! (`keccak_cells(.., final=0)`), a scalar packed into the rate, a `keccak(.., cap=)` duplex step continuing the
+//! state through its token, and a challenge read off the output, against the duplex sponge of
+//! `fiat_shamir_prover::FiatShamirState`.
 
 use crate::common::compile;
 use crate::common::f128_literal;
@@ -25,13 +26,14 @@ def fs_pack(rate, k: Const, x, tag):
     return
 
 def main():
-    seed = [CAP_0, CAP_1, CAP_2, CAP_3, CAP_4]
+    seed = StackBuf(3)
+    keccak_cells([SEED_0, SEED_1, 0, 0], seed, final=0)
     rate = StackBuf(2)
     fs_pack(rate, 0, X_LIT, 1)
-    sp = StackBuf(13)
+    sp = StackBuf(3)
     keccak(rate[0:2], [0, 0], sp, cap=seed)
     first = challenge_from_state(sp)
-    nxt = StackBuf(13)
+    nxt = StackBuf(3)
     keccak([0, 0], [0, 0], nxt, cap=sp)
     second = challenge_from_state(nxt)
     p = GEN ** 0
@@ -51,18 +53,16 @@ fn duplex(state: &mut [u64; STATE_LANES], rate: &[u64]) -> F128 {
 
 #[test]
 fn guest_transcript_step_matches_the_native_duplex() {
-    let mut state: [u64; STATE_LANES] = std::array::from_fn(|i| 0x9e37_79b9_7f4a_7c15u64.wrapping_mul(i as u64 + 1));
+    // The sponge's first permutation takes the seed's four lanes, from the zero state.
+    let seed: [u64; 4] = std::array::from_fn(|i| 0x9e37_79b9_7f4a_7c15u64.wrapping_mul(i as u64 + 1));
+    let mut state = [0u64; STATE_LANES];
+    state[..4].copy_from_slice(&seed);
     keccak_f(&mut state);
-    // The capacity cells as the VM reads them: lane 16 alone, then lanes 17..25 two a cell.
-    let cap: [F128; 5] = std::array::from_fn(|c| match c {
-        0 => F128::new(state[16], 0),
-        _ => F128::new(state[15 + 2 * c], state[16 + 2 * c]),
-    });
     // A scalar rides its four lanes as `[c0, c1, 0, tag]`.
-    let mut src = SRC.replace("X_LIT", &f128_literal(F128::new(5, 6)));
-    for (c, x) in cap.into_iter().enumerate() {
-        src = src.replace(&format!("CAP_{c}"), &f128_literal(x));
-    }
+    let src = SRC
+        .replace("X_LIT", &f128_literal(F128::new(5, 6)))
+        .replace("SEED_0", &f128_literal(F128::new(seed[0], seed[1])))
+        .replace("SEED_1", &f128_literal(F128::new(seed[2], seed[3])));
     let first = duplex(&mut state, &[5, 6, 0, 1]);
     let second = duplex(&mut state, &[]);
 

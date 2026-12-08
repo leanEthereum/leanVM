@@ -28,6 +28,7 @@
 \newcommand{\rootnode}{\mathit{root}}
 \newcommand{\addr}{\mathsf{A}}
 \newcommand{\amax}{A_{\max}}
+\newcommand{\slot}{\mathsf{slot}}
 
 \newtheorem{theorem}{Theorem}
 
@@ -47,15 +48,15 @@ leanXMSS is a stateful hash-based signature scheme: XMSS~\cite{RFC8391} of heigh
   \item \textbf{Target: NIST security level~1}~\cite{NISTPQC}, with 143 bits of classical security proved in Lean, per hash call of the adversary itself (Section~\ref{sec:security}).
   \item \textbf{Public key: 36 bytes.}
   \item \textbf{Signature: 1894 bytes} ($4+18+1296+576$: the leaf index, the randomizer, the chain values and the path).
-  \item \textbf{Verification: 112 permutations} of Keccak-f.
+  \item \textbf{Verification: 120 permutations} of Keccak-f.
   \item \textbf{Grinding: $\approx2^{17.0}$ randomizer trials per signature} on average, one permutation each.
-  \item \textbf{Key generation: $299\cdot2^{32}\approx2^{40.2}$ permutations}: 80 minutes at $2^{28}$ permutations per second.
+  \item \textbf{Key generation: $307\cdot2^{32}\approx2^{40.3}$ permutations}: 82 minutes at $2^{28}$ permutations per second.
 \end{itemize}
 \end{abstract}
 
 \section{Overview}
 
-A key is a Merkle tree of height $h=32$, whose leaves are WOTS$^+$C one-time keys (Figure~\ref{fig:sig}). Its root is the public key. A leaf index $\idx<2^{32}$ names key $\idx$. Key generation computes all $2^{32}$ one-time keys and the tree above them, in about $299\cdot2^{32}\approx2^{40.2}$ permutations of Keccak-f: 80 minutes for a machine that computes $2^{28}$ permutations per second. A key pays this cost once.
+A key is a Merkle tree of height $h=32$, whose leaves are WOTS$^+$C one-time keys (Figure~\ref{fig:sig}). Its root is the public key. A leaf index $\idx<2^{32}$ names key $\idx$. Key generation computes all $2^{32}$ one-time keys and the tree above them, in about $307\cdot2^{32}\approx2^{40.3}$ permutations of Keccak-f: 82 minutes for a machine that computes $2^{28}$ permutations per second. A key pays this cost once.
 
 To sign a message $m$ at $\idx$, the signer signs $m$ with key $\idx$ and attaches the key's authentication path. The verifier recovers the key's leaf from $m$ and the signature, follows its path, and accepts if it reaches the public key. The scheme is stateful: a leaf index may sign only one message.
 
@@ -136,7 +137,7 @@ To sign a message $m$ at $\idx$, the signer signs $m$ with key $\idx$ and attach
 \node[stage] at (-1.95,2.35) {2};
 % The leaf: the hash of the chain ends.
 \draw[edge] (-0.6,3.75) -- (5.4,3.75);
-\node[dark,fill=fts!2,inner sep=1.5pt] (leafhash) at (2.4,4.12) {leaf $=\Th(P,\addr_{\mathrm{leaf}}(\idx),C_{0,3}\concat\cdots\concat C_{71,3})$};
+\node[dark,fill=fts!2,inner sep=1.5pt] (leafhash) at (2.9,4.12) {leaf $=\Th(P,\addr_{\mathrm{leaf}}(\idx),\slot(C_{0,3})\concat\cdots\concat\slot(C_{71,3}))$};
 \draw[edge] (2,3.75) -- (2,3.95);
 \node[stage] at (-0.95,4.12) {3};
 \draw[flow] (2,4.32) -- (2,5.84);
@@ -144,7 +145,7 @@ To sign a message $m$ at $\idx$, the signer signs $m$ with key $\idx$ and attach
 % The digest: its digits pick the revealed positions.
 \node[stage] at (-6.2,3.35) {1};
 \node[dark] (msg) at (-4.3,3.75) {message $m$, randomizer $\rho$};
-\node[dark] (dig) at (-4.3,2.95) {$D=\Th(P,\addr_{\mathrm{msg}}(\idx),m\concat\rho)$};
+\node[dark,align=center] (dig) at (-4.3,2.95) {$D=\Th(P,\addr_{\mathrm{msg}}(\idx),$\\$\slot(\rho)\concat m)$};
 \node[dark,align=center] (cw) at (-4.3,2.0) {a codeword: its 72 digits\\sum to $T=147$};
 \draw[flow] (msg) -- (dig);
 \draw[flow] (dig) -- (cw);
@@ -157,7 +158,7 @@ To sign a message $m$ at $\idx$, the signer signs $m$ with key $\idx$ and attach
 
 \section{Hashing and parameters}
 
-Write $\concat$ for concatenation, $0^r$ for $r$ zero bits, $\LE_r(z)$ for the $r$-bit little-endian encoding of an integer $z$, and $\LE^{-1}$ for its inverse. Let $\hash$ be Keccak-256~\cite{keccak}, Ethereum's hash, which is the $256$-bit hash of FIPS~202~\cite{fips202} but for its padding's first byte, $\mathtt{0x01}$ where the standard has $\mathtt{0x06}$. With an $n$-byte public parameter $P$ and a 16-byte address $\addr$ (Section~\ref{sec:addresses}), $\Th(P,\addr,M)$ is the first $n$ bytes of $\hash(P\concat\addr\concat M)$.
+Write $\concat$ for concatenation, $0^r$ for $r$ zero bits, $\LE_r(z)$ for the $r$-bit little-endian encoding of an integer $z$, and $\LE^{-1}$ for its inverse. Let $\hash$ be Keccak-256~\cite{keccak}, Ethereum's hash, which is the $256$-bit hash of FIPS~202~\cite{fips202} but for its padding's first byte, $\mathtt{0x01}$ where the standard has $\mathtt{0x06}$. With an $n$-byte public parameter $P$ and a 14-byte address $\addr$ (Section~\ref{sec:addresses}), $\Th(P,\addr,M)$ is the first $n$ bytes of $\hash(P\concat\addr\concat M)$. An $n$-byte value $X$ enters $M$ in its 32-byte \emph{slot} $\slot(X)=X\concat0^{112}$, its bytes then 14 zero bytes. So $P\concat\addr$ and every value are whole multiples of 16 bytes, the cells of the leanVM, which hashes them where they lie.
 
 \begin{center}
 \begin{tabular}{@{}lll@{}}
@@ -181,9 +182,9 @@ The secret key is a 32-byte seed $S_0$. Every secret derives from $S=\hash(\text
 A one-time key is $v$ hash chains of 4 positions. It signs an 18-byte digest that is a codeword, revealing each chain at the position its digit names. The chains of key $e$ are, for $i<v$ and $\mu<3$,
 \[
   C_{i,0}=\Th\bigl(P,\addr_{\mathrm{prf}}(e,i),S\bigr),\qquad
-  C_{i,\mu+1}=\Th\bigl(P,\addr_{\mathrm{chain}}(e,i,\mu),C_{i,\mu}\bigr),
+  C_{i,\mu+1}=\Th\bigl(P,\addr_{\mathrm{chain}}(e,i,\mu),\slot(C_{i,\mu})\bigr),
 \]
-and its leaf is $X_{0,e}=\Th(P,\addr_{\mathrm{leaf}}(e),C_{0,3}\concat\cdots\concat C_{v-1,3})$.
+and its leaf is $X_{0,e}=\Th(P,\addr_{\mathrm{leaf}}(e),\slot(C_{0,3})\concat\cdots\concat\slot(C_{v-1,3}))$.
 
 \paragraph{Codewords.} An 18-byte digest $D$ has the $v$ digits $x_i=\lfloor\LE^{-1}(D)/4^i\rfloor\bmod4$ for $i<v$, one per chain. It is a codeword when $\sum_{i<v}x_i=T$. Distinct codewords are incomparable, each having a digit smaller than the other's, so the chain values revealed for one codeword never sign another. This replaces the Winternitz checksum.
 
@@ -192,10 +193,10 @@ and its leaf is $X_{0,e}=\Th(P,\addr_{\mathrm{leaf}}(e),C_{0,3}\concat\cdots\con
 \begin{aligned}
   R_0&=\Th\bigl(P,\addr_{\mathrm{rnd}}(e),S\concat M\bigr),&
   \rho_c&=\LE_{144}\bigl((\LE^{-1}(R_0)+c)\bmod2^{144}\bigr),\\
-  D_c&=\Th\bigl(P,\addr_{\mathrm{msg}}(e),M\concat\rho_c\bigr),
+  D_c&=\Th\bigl(P,\addr_{\mathrm{msg}}(e),\slot(\rho_c)\concat M\bigr),
 \end{aligned}
 \]
-takes the least $c<\amax$ for which $D_c$ is a codeword $x$, and returns $\rho=\rho_c$ and the chain values $y_i=C_{i,x_i}$, or $\bot$ if no $c<\amax$ does. It is deterministic. The layout is chosen so that every trial costs exactly one permutation: $\rho_c$ is a sum rather than a hash, and the input is one block of 84 bytes.
+takes the least $c<\amax$ for which $D_c$ is a codeword $x$, and returns $\rho=\rho_c$ and the chain values $y_i=C_{i,x_i}$, or $\bot$ if no $c<\amax$ does. It is deterministic. The layout is chosen so that every trial costs exactly one permutation: $\rho_c$ is a sum rather than a hash, and the input is one block of 96 bytes.
 
 \paragraph{Recovering the leaf.} $\OtsLeaf(e,M,\rho,y)$ recomputes $D$, returns $\bot$ unless it is a codeword $x$, walks each $y_i$ from position $x_i$ to position $3$, and hashes the ends into the leaf.
 
@@ -204,11 +205,11 @@ takes the least $c<\amax$ for which $D_c$ is a codeword $x$, and returns $\rho=\
 
 The leaves of the tree are the $2^h$ one-time keys' leaves $X_{0,e}$. For $1\le\lambda\le h$ and $j<2^{h-\lambda}$,
 \[
-  X_{\lambda,j}=\Th\bigl(P,\addr_{\mathrm{node}}(\lambda,j),X_{\lambda-1,2j}\concat X_{\lambda-1,2j+1}\bigr),
+  X_{\lambda,j}=\Th\bigl(P,\addr_{\mathrm{node}}(\lambda,j),\slot(X_{\lambda-1,2j})\concat\slot(X_{\lambda-1,2j+1})\bigr),
 \]
 and the root is $X_{h,0}$ (Figure~\ref{fig:sig}).
 
-The path of key $e$ is $\pi=(\pi_0,\dots,\pi_{h-1})$ with $\pi_\lambda=X_{\lambda,\lfloor e/2^\lambda\rfloor\oplus1}$, where $\oplus1$ flips the low bit. $\Fold(e,X,\pi)$ starts from $V_0=X$ and sets $V_{\lambda+1}=\Th(P,\addr_{\mathrm{node}}(\lambda+1,\lfloor e/2^{\lambda+1}\rfloor),V_\lambda\concat\pi_\lambda)$, the two children swapped when bit $\lambda$ of $e$ is one. It returns $V_h$.
+The path of key $e$ is $\pi=(\pi_0,\dots,\pi_{h-1})$ with $\pi_\lambda=X_{\lambda,\lfloor e/2^\lambda\rfloor\oplus1}$, where $\oplus1$ flips the low bit. $\Fold(e,X,\pi)$ starts from $V_0=X$ and sets $V_{\lambda+1}=\Th(P,\addr_{\mathrm{node}}(\lambda+1,\lfloor e/2^{\lambda+1}\rfloor),\slot(V_\lambda)\concat\slot(\pi_\lambda))$, the two slots swapped when bit $\lambda$ of $e$ is one. It returns $V_h$.
 
 
 \section{The scheme}
@@ -223,7 +224,7 @@ The path of key $e$ is $\pi=(\pi_0,\dots,\pi_{h-1})$ with $\pi_\lambda=X_{\lambd
 \end{enumerate}
 \textbf{A leaf index must never sign two different messages}: their two codewords would reveal every chain at the smaller of their two positions.
 
-\paragraph{Serialization.} The public key is $\rootnode\concat P$. The signature is $\LE_{32}(\idx)\concat\rho\concat y_0\concat\cdots\concat y_{v-1}\concat\pi_0\concat\cdots\concat\pi_{h-1}$: $4+18(1+v+h)=1894$ bytes.
+\paragraph{Serialization.} The public key is $\rootnode\concat P$, 36 bytes, and its \emph{digest} is the 32 bytes $\hash(\slot(\rootnode)\concat\slot(P))$, which identifies the key in a leanVM aggregation claim. The signature is $\LE_{32}(\idx)\concat\rho\concat y_0\concat\cdots\concat y_{v-1}\concat\pi_0\concat\cdots\concat\pi_{h-1}$: $4+18(1+v+h)=1894$ bytes.
 
 \paragraph{Verification.} $\Ver((\rootnode,P),m,\sigma)$ rejects unless $\sigma$ is 1894 bytes, parses it as $(\idx,\rho,y,\pi)$, and computes
 \[
@@ -231,13 +232,13 @@ The path of key $e$ is $\pi=(\pi_0,\dots,\pi_{h-1})$ with $\pi_\lambda=X_{\lambd
 \]
 It accepts exactly when $\OtsLeaf$ does not fail and $X=\rootnode$.
 
-\paragraph{Verification cost.} A $k$-byte input costs $\lfloor k/136\rfloor+1$ permutations of Keccak-f[1600]. Verification costs 1 for the digest, $3v-T=69$ for the chains, 10 for the leaf and 32 for the path: 112 in all.
+\paragraph{Verification cost.} A $k$-byte input costs $\lfloor k/136\rfloor+1$ permutations of Keccak-f[1600]. Verification costs 1 for the digest, $3v-T=69$ for the chains, 18 for the leaf and 32 for the path: 120 in all.
 
-\paragraph{Signing cost.} Key generation builds the tree, in $299\cdot2^h+1\approx2^{40.2}$ permutations: 2 for $S$ and $P$, then per key 72 for the chain starts, $3v=216$ chain steps and 10 for the leaf, then $2^h-1$ nodes. A key pays this cost once: 80 minutes at $2^{28}$ permutations per second. A digest is a codeword with probability
+\paragraph{Signing cost.} Key generation builds the tree, in $307\cdot2^h+1\approx2^{40.3}$ permutations: 2 for $S$ and $P$, then per key 72 for the chain starts, $3v=216$ chain steps and 18 for the leaf, then $2^h-1$ nodes. A key pays this cost once: 82 minutes at $2^{28}$ permutations per second. A digest is a codeword with probability
 \[
   p=[z^{T}](1+z+z^2+z^3)^{v}/2^{144}\approx2^{-16.99},
 \]
-so a signature takes about $2^{17.0}$ trials on average, one permutation each, and all $\amax$ trials fail with probability below $\exp(-2^{15})$. A signer that keeps the nodes from level $c$ up recomputes the rest of a path from $2^c$ keys, in fewer than $299\cdot2^c$ permutations.
+so a signature takes about $2^{17.0}$ trials on average, one permutation each, and all $\amax$ trials fail with probability below $\exp(-2^{15})$. A signer that keeps the nodes from level $c$ up recomputes the rest of a path from $2^c$ keys, in fewer than $307\cdot2^c$ permutations.
 
 \section{Security}
 \label{sec:security}
@@ -277,22 +278,27 @@ Key generation and signing add a negligible number of calls, so
 \section{Address encoding}
 \label{sec:addresses}
 
-Addresses keep the hash inputs of a key distinct. An address is $\mathsf{enc}(\tau,\mu,\mathit{hi},\mathit{lo})=\LE_{32}(\mathit{lo})\concat\LE_{24}(\mathit{hi})\concat\LE_8(\tau+32\mu)\concat0^{64}$, with type $\tau<32$ and $\mu<8$.
+Addresses keep the hash inputs of a key distinct. An address is
+\[
+  \mathsf{enc}(\tau,\mu,\mathit{hi},\mathit{sub},\mathit{lo})=\LE_{32}(\mathit{lo})\concat0^{16}\concat\LE_{24}(\mathit{hi})\concat\LE_8(\mathit{sub})\concat\LE_8(\tau+32\mu)\concat0^{24},
+\]
+with type $\tau<32$ and $\mu<8$. A node's index $j$ at level $\lambda$ splits at the 8-level window the level is in: with $s=8\lceil\lambda/8\rceil-\lambda<8$, its address carries $\lfloor j/2^s\rfloor$, its index above the window, in $\mathit{lo}$, and $j\bmod2^s$, its bits inside the window, in $\mathit{sub}$. For a given level $s$ is fixed, so the split is injective.
 \begin{center}
 \begin{tabular}{@{}ll@{\qquad}ll@{}}
 \toprule
-$\addr_{\mathrm{prf}}(e,i)$ & $\mathsf{enc}(0,0,i,e)$ & $\addr_{\mathrm{param}}$ & $\mathsf{enc}(5,0,0,0)$\\
-$\addr_{\mathrm{chain}}(e,i,\mu)$ & $\mathsf{enc}(1,\mu,i,e)$ & $\addr_{\mathrm{rnd}}(e)$ & $\mathsf{enc}(7,0,0,e)$\\
-$\addr_{\mathrm{leaf}}(e)$ & $\mathsf{enc}(2,0,0,e)$ & $\addr_{\mathrm{msg}}(e)$ & $\mathsf{enc}(12,0,0,e)$\\
-$\addr_{\mathrm{node}}(\lambda,j)$ & $\mathsf{enc}(3,0,\lambda,j)$ & & \\
+$\addr_{\mathrm{prf}}(e,i)$ & $\mathsf{enc}(0,0,i,0,e)$ & $\addr_{\mathrm{param}}$ & $\mathsf{enc}(5,0,0,0,0)$\\
+$\addr_{\mathrm{chain}}(e,i,\mu)$ & $\mathsf{enc}(1,\mu,i,0,e)$ & $\addr_{\mathrm{sur}}(\lambda,j)$ & $\mathsf{enc}(6,0,\lambda,j\bmod2^s,\lfloor j/2^s\rfloor)$\\
+$\addr_{\mathrm{leaf}}(e)$ & $\mathsf{enc}(2,0,0,0,e)$ & $\addr_{\mathrm{rnd}}(e)$ & $\mathsf{enc}(7,0,0,0,e)$\\
+$\addr_{\mathrm{node}}(\lambda,j)$ & $\mathsf{enc}(3,0,\lambda,j\bmod2^s,\lfloor j/2^s\rfloor)$ & $\addr_{\mathrm{msg}}(e)$ & $\mathsf{enc}(12,0,0,0,e)$\\
 \bottomrule
 \end{tabular}
 \end{center}
+In a hash input, the address's first six bytes and $P$'s last two make one cell that depends on the signature alone, or on a window of its path, and its last eight bytes are fixed by the hash call's place in a verifier.
 
 \section{Pruned keys}
 \label{sec:pruned}
 
-An implementation may build a key over a range $[a,b]$ of leaf indices only, for testnets and custom setups such as distributed validators, whose operators hold the key by threshold and compute it in MPC, at a cost for each one-time key. It is the scheme's key but for two changes. Its public parameter is $P=\Th(0^{144},\addr_{\mathrm{param}},S\concat\LE_{32}(a)\concat\LE_{32}(b))$. A leaf or a node $X_{\lambda,j}$, $0\le\lambda<h$, above no key of the range, that is with $j<\lfloor a/2^\lambda\rfloor$ or $j>\lfloor b/2^\lambda\rfloor$, is a random surrogate node $\Th(P,\mathsf{enc}(6,0,\lambda,j),S)$, a hash of the seed that nobody can open, in place of the one-time key's leaf or of the hash of its two children. The key signs at the leaf indices of its range, and verification is unchanged. Past the derivation of $S$, it shares no hash input with the scheme's key of the same seed, unless the two public parameters collide.
+An implementation may build a key over a range $[a,b]$ of leaf indices only, for testnets and custom setups such as distributed validators, whose operators hold the key by threshold and compute it in MPC, at a cost for each one-time key. It is the scheme's key but for two changes. Its public parameter is $P=\Th(0^{144},\addr_{\mathrm{param}},S\concat\LE_{32}(a)\concat\LE_{32}(b))$. A leaf or a node $X_{\lambda,j}$, $0\le\lambda<h$, above no key of the range, that is with $j<\lfloor a/2^\lambda\rfloor$ or $j>\lfloor b/2^\lambda\rfloor$, is a random surrogate node $\Th(P,\addr_{\mathrm{sur}}(\lambda,j),S)$, a hash of the seed that nobody can open, in place of the one-time key's leaf or of the hash of its two children. The key signs at the leaf indices of its range, and verification is unchanged. Past the derivation of $S$, it shares no hash input with the scheme's key of the same seed, unless the two public parameters collide.
 
 \bibliographystyle{plain}
 \bibliography{refs}

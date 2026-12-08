@@ -4,10 +4,7 @@ use crate::{CompiledProgram, Op};
 use std::ops::Deref;
 use std::sync::OnceLock;
 use verifier::K;
-use verifier::layout::{
-    BUS_BITS, KECCAK_FLAG_IN_ODD, KECCAK_FLAG_OUT_ALL, KECCAK_FLAG_OUT_ODD, KECCAK_FLAG_OUT_TWO, KECCAK_FLAG_PAD,
-    KECCAK_FLAG_READ_OUT, KECCAK_FLAG_WINDOW, OP_DEREF, OP_JUMP, OP_KECCAK, OP_MUL, OP_SET, OP_XOR, WINDOWS,
-};
+use verifier::layout::{BUS_BITS, OP_DEREF, OP_JUMP, OP_KECCAK, OP_MUL, OP_RANGE, OP_SET, OP_XOR};
 
 /// Operand slots of a bytecode tuple, after the opcode.
 const BYTECODE_OPERANDS: usize = 12;
@@ -28,9 +25,7 @@ pub struct Program {
 
 /// # Panics
 ///
-/// If the bytecode is not a power of two long, or longer than `2^MAX_LOG_BYTECODE`, or if a `KECCAK` holds a mode the
-/// bytecode rejects: a window in the odd layout, past byte 14 or odd, a padded one past byte 12, or `read_out` without a
-/// window or with `in_odd`.
+/// If the bytecode is not a power of two long, or longer than `2^MAX_LOG_BYTECODE`.
 impl From<CompiledProgram> for Program {
     fn from(compiled: CompiledProgram) -> Self {
         let n = compiled.prog.len();
@@ -43,8 +38,7 @@ impl From<CompiledProgram> for Program {
         }
         Self {
             compiled,
-            bytecode: verifier::Bytecode::new(&stacked)
-                .expect("a program's bytecode is at most 2^MAX_LOG_BYTECODE long and its KECCAK modes are valid"),
+            bytecode: verifier::Bytecode::new(&stacked).expect("encode gives the encoding of a program"),
             stacked_bytecode: stacked,
         }
     }
@@ -71,8 +65,8 @@ impl Program {
 }
 
 /// An instruction's bytecode tuple after its pc: the opcode `g^op`, then the operand slots, offsets as g-powers, a
-/// `SET` immediate as its two limbs and the flags as 0 or 1, but `KECCAK`'s, which share one slot as `sum_k flag_k g^k`
-/// (`verifier::layout::KECCAK_FLAGS`). Unused slots are zero.
+/// `SET` immediate as its two limbs, a `DEREF`'s flags as 0 or 1 and a `KECCAK`'s as the bits of one word
+/// (`verifier::layout::KECCAK_FLAG_*`), then its immediate. Unused slots are zero.
 fn encode(op: &Op) -> [u64; 1 + BYTECODE_OPERANDS] {
     let flag = u64::from;
     let mut tuple = [0; 1 + BYTECODE_OPERANDS];
@@ -89,39 +83,19 @@ fn encode(op: &Op) -> [u64; 1 + BYTECODE_OPERANDS] {
         Op::Deref { o1, o2, o3, mode } => put(OP_DEREF, &[o1, o2, o3], &[flag(mode.f_pc()), flag(mode.f_fp())]),
         Op::Jump { oc, od, of } => put(OP_JUMP, &[oc, od, of], &[]),
         Op::Keccak {
-            m: [m0, m1, m2, m3],
-            tail,
+            m: [m0, m1, m2, m3, m4, m5],
+            run,
             b8,
-            cap,
+            tok,
             out,
-            in_odd,
-            out_odd,
-            out_cells,
-            read_out,
-        } => {
-            let (out_two, out_all) = out_cells.flags();
-            let bits = [
-                (KECCAK_FLAG_IN_ODD, in_odd),
-                (KECCAK_FLAG_OUT_ODD, out_odd),
-                (KECCAK_FLAG_OUT_TWO, out_two),
-                (KECCAK_FLAG_OUT_ALL, out_all),
-                (KECCAK_FLAG_READ_OUT, read_out),
-                (KECCAK_FLAG_PAD, out_cells.pad()),
-            ];
-            let window = out_cells.window().map_or(0, |s| {
-                assert!(
-                    s.is_multiple_of(2) && s < 2 * WINDOWS,
-                    "a window starts at an even byte below 16, not {s}"
-                );
-                assert!(
-                    !out_cells.pad() || s <= 12,
-                    "a padded window starts at byte 12 at most, not {s}"
-                );
-                1 << (KECCAK_FLAG_WINDOW + s / 2)
-            });
-            let flags = bits.iter().fold(window, |word, &(k, set)| word | flag(set) << k);
-            put(OP_KECCAK, &[m0, m1, m2, m3, tail, b8, cap, out], &[flags])
-        }
+            imm,
+            flags,
+        } => put(
+            OP_KECCAK,
+            &[m0, m1, m2, m3, m4, m5, run, b8, tok, out],
+            &[flags.word(), imm],
+        ),
+        Op::Range { o } => put(OP_RANGE, &o, &[]),
     }
     tuple
 }

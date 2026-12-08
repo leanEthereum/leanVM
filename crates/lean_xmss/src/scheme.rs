@@ -210,7 +210,7 @@ pub fn verify(pk: &LeanXmssPublicKey, message: &Message, signature: &LeanXmssSig
     let (pp, e) = (&pk.public_param, signature.leaf_index);
     wots_leaf(pp, e, message, &signature.randomizer, &signature.chain_values).is_some_and(|leaf| {
         let node = |level, j, children: &[Digest; 2]| node(pp, level, j as u32, children);
-        keccak256::path_fold(leaf, e as usize, &signature.path, node) == pk.merkle_root
+        keccak256::path_fold(leaf, e as usize, &signature.path, |_| {}, node) == pk.merkle_root
     })
 }
 
@@ -246,7 +246,7 @@ mod tests {
         };
         let leaf = wots_leaf_hash(pp, e, &core::array::from_fn(end));
         let node = |level, j, children: &[Digest; 2]| node(pp, level, j as u32, children);
-        (x, keccak256::path_fold(leaf, e as usize, &signature.path, node))
+        (x, keccak256::path_fold(leaf, e as usize, &signature.path, |_| {}, node))
     }
 
     /// The target-sum check alone rejects a signature: every chain opened at its digit, under the key's path, of a
@@ -277,9 +277,8 @@ mod tests {
     /// A known answer of the specification's key, byte for byte: the signature verifies, and the public parameter
     /// and the one-time signature are the seed's.
     ///
-    /// The fixture's tree was built once, in parallel, from this crate's code, and five of its nodes at
-    /// [`CACHED_LEVEL`] a second time, one key at a time. An independent implementation of the specification accepts
-    /// its signature. No test rebuilds the root, which hashes all `2^32` one-time keys.
+    /// The fixture's root is over a made-up level of the tree at [`CACHED_LEVEL`] ([`write_known_answers`]), so
+    /// no test hashes all `2^32` one-time keys; below that level it is the seed's.
     #[test]
     fn known_answer_verifies() {
         let (key_seed, message, pk, signature) = known_answer();
@@ -303,7 +302,7 @@ mod tests {
         let leaf = wots_leaf(pp, e, &message, &signature.randomizer, &signature.chain_values).unwrap();
         let node = |level, j, children: &[Digest; 2]| node(pp, level, j as u32, children);
         level[above(e, CACHED_LEVEL) as usize] =
-            keccak256::path_fold(leaf, e as usize, &signature.path[..CACHED_LEVEL], node);
+            keccak256::path_fold(leaf, e as usize, &signature.path[..CACHED_LEVEL], |_| {}, node);
         let cached = Some((&pk, level.as_flattened()));
         let sk = LeanXmssExpandedSecretKey::new(&key_seed, 0..=LeafIndex::MAX, cached).unwrap();
         let signed = sign(&sk, &message, e);
@@ -318,7 +317,7 @@ mod tests {
     /// key and path with every chain opened at the digit of a digest whose digits sum to one less or one more than
     /// the target, so the target-sum check alone rejects them.
     ///
-    /// The file was generated once from the known answer by this crate's code. `formal/`'s tests read it too.
+    /// The file was generated from the known answer by this crate's code ([`write_known_answers`]).
     #[test]
     fn known_answer_rejects() {
         let (_, message, pk, signature) = known_answer();
@@ -343,5 +342,83 @@ mod tests {
             }
         }
         assert_eq!(off_sums, [TARGET_SUM - 1, TARGET_SUM + 1]);
+    }
+
+    /// Writes the known-answer files: the specification's key of the known answer's seed, over a made-up level of
+    /// its tree at [`CACHED_LEVEL`] (node `j` holding `j`, but for the node above the known answer's leaf index,
+    /// the seed's), its signature at `0xA5C37E19`, and the reject cases. Run once with `--ignored`.
+    #[test]
+    #[ignore]
+    fn write_known_answers() {
+        use std::fmt::Write;
+        let key_seed: SecretKey = core::array::from_fn(|i| (37 * i + 11) as u8);
+        let message: Message = core::array::from_fn(|i| (7 * i + 3) as u8);
+        let e: LeafIndex = 0xA5C3_7E19;
+        let seed = scheme_seed(&key_seed);
+        let pp = public_param(&seed, &(0..=LeafIndex::MAX));
+        let mut level: Vec<Digest> = (0..1u32 << (LOG_LIFETIME - CACHED_LEVEL))
+            .map(|j| core::array::from_fn(|k| j.to_le_bytes().get(k).copied().unwrap_or(0)))
+            .collect();
+        let under = subtree_leaves(&(0..=LeafIndex::MAX), e);
+        level[above(e, CACHED_LEVEL) as usize] = subtree(&pp, &seed, &under)[CACHED_LEVEL][0];
+        let tree = Tree::load(&pp, &seed, 0..=LeafIndex::MAX, level.as_flattened()).unwrap();
+        let pk = LeanXmssPublicKey {
+            merkle_root: tree.root(),
+            public_param: pp,
+        };
+        let sk = LeanXmssExpandedSecretKey {
+            key_seed,
+            public_key: pk,
+            tree,
+        };
+        let signature = sign(&sk, &message, e);
+        assert!(verify(&pk, &message, &signature));
+        let hex = |bytes: &[u8]| {
+            bytes.iter().fold(String::new(), |mut s, b| {
+                write!(s, "{b:02x}").unwrap();
+                s
+            })
+        };
+        let dir = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/lean_xmss/");
+        let (pkb, sigb) = (pk.to_bytes(), signature.to_bytes());
+        std::fs::write(
+            format!("{dir}known_answer.hex"),
+            format!("{}\n{}\n", hex(&pkb), hex(&sigb)),
+        )
+        .unwrap();
+        let mut lines = String::new();
+        let mut case = |name: &str, pk: &[u8], message: &[u8], sig: &[u8]| {
+            writeln!(lines, "{name} {} {} {}", hex(pk), hex(message), hex(sig)).unwrap();
+        };
+        let flip = |bytes: &[u8], at: usize| {
+            let mut out = bytes.to_vec();
+            out[at] ^= 1;
+            out
+        };
+        let chains = LEAF_INDEX_SIZE + RANDOMIZER_LEN;
+        let path = SIG_SIZE - LOG_LIFETIME * N;
+        for (name, at) in [
+            ("leaf_index", 0),
+            ("randomizer", LEAF_INDEX_SIZE),
+            ("first_chain_value", chains),
+            ("last_chain_value", path - 1),
+            ("first_path_node", path),
+            ("last_path_node", SIG_SIZE - 1),
+        ] {
+            case(name, &pkb, &message, &flip(&sigb, at));
+        }
+        case("root", &flip(&pkb, 0), &message, &sigb);
+        case("public_param", &flip(&pkb, N), &message, &sigb);
+        case("message", &pkb, &flip(&message, 0), &sigb);
+        for target in [TARGET_SUM - 1, TARGET_SUM + 1] {
+            let (randomizer, x) = randomizer_of_sum(&pp, e, &message, target);
+            let forged = LeanXmssSignature {
+                randomizer,
+                chain_values: wots_open(&pp, &seed, e, &x),
+                ..signature.clone()
+            };
+            case(&format!("digit_sum_{target}"), &pkb, &message, &forged.to_bytes());
+        }
+        std::fs::write(format!("{dir}known_answer_rejects.hex"), lines).unwrap();
     }
 }

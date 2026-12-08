@@ -1,62 +1,37 @@
 //! Hint streams and the raw signatures' witnesses.
 
-use super::cells::{count, exponent_bytes, pack_16_bytes, value_cells};
+use super::cells::{count, pack_16_bytes};
 use super::error::AggregateError;
 use lean_sphincs::{LeanSphincsPublicKey, LeanSphincsSignature};
 use lean_vm_core::cpu::to_scalar;
 use lean_xmss::{LeanXmssPublicKey, LeanXmssSignature};
 use primitives::field::F128;
 
-// Both schemes' one-time keys go through the guest's WOTS+C walks: the same chain
-// length and DIGIT_GROUP digits dispatched at a time, a whole number of groups to each
-// cell of the encoding digest's window.
-pub(super) const DIGIT_GROUP: usize = 3;
-/// The guest's `LX_WINDOW`: the most path levels one dispatch walks.
-pub(super) const LX_WINDOW: usize = 7;
-/// The guest's `SP_WINDOW`, likewise for leanSPHINCS's paths. The guest dispatches a path's last window, of at most
-/// `SP_WINDOW + 1` levels, case by case for this value.
-pub(super) const SP_WINDOW: usize = 3;
-const _: () = assert!(
-    lean_xmss::internals::W == lean_sphincs::internals::W
-        && lean_xmss::internals::V.is_multiple_of(DIGIT_GROUP)
-        && lean_sphincs::internals::V.is_multiple_of(DIGIT_GROUP)
-);
-// A window dispatches on one more bit than its levels, below the guest's 16, its shift
-// among the leanXMSS walk's `powers`.
-const _: () = assert!(
-    LX_WINDOW < 16 && LX_WINDOW <= DIGIT_GROUP * (lean_xmss::internals::CHAIN_LEN - 1) && lean_xmss::LOG_LIFETIME == 32
-);
-// The guest reads the leanSPHINCS digest as this shape lays it out: the FORS leaves
-// fill the first call and the second's first bytes, each byte in at most two of them,
-// the tree index's three bytes follow, then the bottom leaf, in the second call's low
-// lane. It reads the layers' leaves off those bytes, and places a FORS tree index in two
-// bytes and a codeword's digits a whole number to a byte.
-const _: () = assert!(lean_sphincs::internals::LAYER_HEIGHTS[0] == 8 && lean_sphincs::internals::LAYER_HEIGHTS[1] == 8);
-const _: () = assert!(lean_sphincs::internals::LAYER_HEIGHTS[2] == 10 && lean_sphincs::internals::LAYERS == 3);
-const _: () = assert!(
-    lean_sphincs::internals::FORS_HEIGHT == 10
-        && lean_sphincs::internals::FORS_TREES << lean_sphincs::internals::FORS_HEIGHT <= 1 << 16
-);
-const _: () = assert!(lean_sphincs::internals::TREE_INDEX_BYTES == 3 && lean_sphincs::internals::LEAF_INDEX_BYTES == 1);
-const _: () = assert!(
-    lean_sphincs::internals::MD_BYTES > 32
-        && lean_sphincs::internals::FORS_TREES * lean_sphincs::internals::FORS_HEIGHT
-            == 8 * lean_sphincs::internals::MD_BYTES
-);
-const _: () = assert!(lean_sphincs::internals::DIGEST_CALLS == 2 && 8 % lean_sphincs::internals::W == 0);
-
-/// The first level of each of the guest's leanXMSS path windows: [`LX_WINDOW`] levels each, then the top, at most
-/// one more, which has no next level's bit to dispatch on.
-pub(super) fn lx_window_starts() -> impl Iterator<Item = usize> {
-    let windows = (lean_xmss::LOG_LIFETIME - 2) / LX_WINDOW + 1;
-    (0..windows).map(|w| w * LX_WINDOW)
-}
-
-/// The end of `H_msg`'s second call's low lane: its bytes past the digest are the
-/// guest's `SP_UNUSED_BYTES`, `8 - (DIGEST_BYTES - 32)`.
-pub(super) const SP_LANE_END: usize = 32 + 8;
+// Both schemes' one-time keys go through the guest's one WOTS+C chain walk: the same chain length and digits
+// dispatched a group at a time. leanSPHINCS groups DIGIT_GROUP digits, a byte of its encoding digest; leanXMSS
+// LX_DIGIT_GROUP.
+pub(super) const DIGIT_GROUP: usize = 4;
+/// The guest's `LX_DIGIT_GROUP`.
+pub(super) const LX_DIGIT_GROUP: usize = 4;
+/// The guest's `LX_WINDOW`: index bits a path dispatch covers.
+pub(super) const LX_WINDOW: usize = 8;
 const _: () =
-    assert!(lean_sphincs::internals::DIGEST_BYTES > 32 && lean_sphincs::internals::DIGEST_BYTES <= SP_LANE_END);
+    assert!(lean_sphincs::internals::W * DIGIT_GROUP == 8 && lean_sphincs::internals::V.is_multiple_of(DIGIT_GROUP));
+const _: () = assert!(
+    lean_xmss::internals::W == lean_sphincs::internals::W && lean_xmss::internals::V.is_multiple_of(LX_DIGIT_GROUP)
+);
+// The guest dispatches on a leaf index a window at a time.
+const _: () = assert!(lean_xmss::LOG_LIFETIME == 32 && lean_xmss::LOG_LIFETIME.is_multiple_of(LX_WINDOW));
+// The guest reads the leanSPHINCS digest as this shape lays it out: the FORS leaves, two windows each, fill the first
+// call's 32 bytes and the second call's first three, the tree index's three bytes follow, the first holding the top
+// leaf's two high bits, then the bottom leaf, a byte each layer below the top one, an unused byte and an unused lane.
+const _: () = {
+    use lean_sphincs::internals::*;
+    assert!(LAYERS == 3 && LAYER_HEIGHTS[0] == TREE_WINDOW && LAYER_HEIGHTS[1] == TREE_WINDOW);
+    assert!(LAYER_HEIGHTS[2] > TREE_WINDOW && LAYER_HEIGHTS[2] - TREE_WINDOW <= 8 && TREE_WINDOW == 8);
+    assert!(FORS_HEIGHT == 2 * FORS_WINDOW && FORS_TREES * FORS_HEIGHT == 280 && MD_BYTES == 35);
+    assert!(TREE_INDEX_BYTES == 3 && LEAF_INDEX_BYTES == 1 && DIGEST_BYTES == 39 && DIGEST_CALLS == 2);
+};
 
 /// Named hint entries for a single sub-proof, ordered within each stream.
 pub(super) type SubHints = Vec<(&'static str, Vec<F128>)>;
@@ -115,11 +90,6 @@ impl Hints {
     }
 }
 
-/// A 32-byte message as two cells.
-fn message_cells(message: &[u8; 32]) -> Vec<F128> {
-    vec![pack_16_bytes(&message[..16]), pack_16_bytes(&message[16..])]
-}
-
 /// The digits of a WOTS+C codeword as the guest dispatches on them: `size` at a
 /// time, then the rest, each group's index little endian in base `CHAIN_LEN`, in the
 /// exponent.
@@ -132,121 +102,137 @@ pub(super) fn digit_hints(codeword: &[u8], size: usize) -> impl Iterator<Item = 
     })
 }
 
-/// One leanXMSS signature's witness: its public parameter and message, which the guest hashes with the root the path
-/// reaches into the claim's digest, the randomizer, each chain's start and end, the sibling of every node on the path
-/// (each value as its two cells, [`value_cells`]), the zero fillers of the up-front places ([`super::place`]), then
-/// the leaf index shifted to each path window's first level and the codeword's digits.
+/// An 18-byte value as the guest reads it: its slot's two cells, its first 16 bytes, then its last two and zeros.
+pub(super) fn value_cells(value: &[u8; lean_xmss::internals::N]) -> Vec<F128> {
+    let mut tail = [0; 16];
+    tail[..2].copy_from_slice(&value[16..]);
+    vec![pack_16_bytes(value), pack_16_bytes(&tail)]
+}
+const _: () = assert!(lean_xmss::internals::N == 18);
+
+/// One leanXMSS signature's witness: the key's public parameter, its leaf index shifted by each multiple of
+/// `LX_WINDOW` and moved to bit 16 (where a hash input's second cell holds it) and those windows in the exponent,
+/// then the sibling of every node on the path, the randomizer, the codeword's digits and the chain values they start
+/// from, each value its slot's two cells.
 pub(super) fn lean_xmss_hints(
     pk: &LeanXmssPublicKey,
     sig: &LeanXmssSignature,
     message: &lean_xmss::Message,
 ) -> Result<SubHints, AggregateError> {
-    use lean_xmss::internals::{
-        CHAIN_LEN, chain, codeword, message_digest, pk_public_param, sig_chain_values, sig_path, sig_randomizer,
-    };
-    let pp = pk_public_param(pk);
+    use lean_xmss::internals::{codeword, message_digest, pk_public_param, sig_chain_values, sig_path, sig_randomizer};
     let index = u64::from(sig.leaf_index());
-    let shifted = lx_window_starts().map(|z| F128::new(index >> z, 0));
-    // The root is the one the path reaches, which the claim's digest binds: only the codeword is needed.
-    let digest = message_digest(pp, sig.leaf_index(), sig_randomizer(sig), message);
-    let codeword = codeword(&digest).ok_or(AggregateError::InvalidSignature)?;
-    let message = message_cells(message);
+    let windows = (0..lean_xmss::LOG_LIFETIME).step_by(LX_WINDOW).map(|s| index >> s);
     let mut hints: SubHints = vec![
-        ("lx_param", value_cells(pp)),
-        ("lx_message", vec![message[0]]),
-        ("lx_message", vec![message[1]]),
-        ("randomizer", value_cells(sig_randomizer(sig))),
+        ("lx_param", value_cells(pk_public_param(pk))),
+        ("lx_index", windows.clone().map(|x| F128::new(x << 16, 0)).collect()),
+        (
+            "lx_windows",
+            windows.map(|x| count((x % (1 << LX_WINDOW)) as usize)).collect(),
+        ),
     ];
-    let starts = sig_chain_values(sig);
-    for value in starts {
-        hints.push(("chain_starts", value_cells(value)));
-    }
+    // The root is the key's, which the guest checks against the claim through the key's digest: only the codeword
+    // is needed.
+    let digest = message_digest(pk_public_param(pk), sig.leaf_index(), sig_randomizer(sig), message);
+    let codeword = codeword(&digest).ok_or(AggregateError::InvalidSignature)?;
     for sibling in sig_path(sig) {
         hints.push(("lx_path", value_cells(sibling)));
     }
-    for (i, (start, &digit)) in starts.iter().zip(&codeword).enumerate() {
-        let end = chain(
-            pp,
-            sig.leaf_index(),
-            i,
-            digit.into(),
-            CHAIN_LEN - 1 - usize::from(digit),
-            *start,
-        );
-        hints.push(("chain_ends", value_cells(&end)));
+    hints.push(("randomizer", value_cells(sig_randomizer(sig))));
+    hints.push(("lx_digits", digit_hints(&codeword, LX_DIGIT_GROUP).flatten().collect()));
+    for value in sig_chain_values(sig) {
+        hints.push(("chain_starts", value_cells(value)));
     }
-    hints.push(("lx_fill", vec![F128::ZERO; super::place::lean_xmss().fill_cells()]));
-    hints.push(("lx_index", shifted.collect()));
-    hints.push(("lx_digits", digit_hints(&codeword, DIGIT_GROUP).flatten().collect()));
     Ok(hints)
 }
 
-/// One leanSPHINCS signature's witness: its message, `PK.seed` and `PK.root`, which the guest hashes into the claim's
-/// digest, the randomizer, the zero fillers of the up-front places ([`super::place`]), the bytes of `H_msg`'s second
-/// call's low lane past the digest, each FORS tree's secret and the sibling of every node on its climb, then per layer,
-/// bottom first, the encoding counter's bytes, the codeword digits (three at a time, in the exponent), each chain's
-/// start and end, the one-time key's fillers, and the sibling of every node on the key's path, each value as its two
-/// cells ([`value_cells`]). Bytes are in the exponent ([`exponent_bytes`]).
-///
-/// The guest derives the index and every FORS leaf from the digest itself, so nothing here carries them.
+/// One leanSPHINCS signature's witness, stream by stream: `PK.seed`, `PK.root` and the randomizer, each value its slot's
+/// two cells; the index without its low 8 v bits, moved to bit 16, and the digest's bytes that spell it, in the
+/// exponent; per FORS tree its secret and path, its leaf's two windows in the exponent and its leaf above the low window
+/// at bit 48; the layers' counters, each the two halves of its big-endian bytes, and their paths; per layer, bottom
+/// first, the encoding digest's bytes in the exponent and the chain values; then `H_msg`'s byte and lane past the
+/// digest.
 pub(super) fn lean_sphincs_hints(
     pk: &LeanSphincsPublicKey,
     sig: &LeanSphincsSignature,
     message: &lean_sphincs::Message,
 ) -> Result<SubHints, AggregateError> {
-    use lean_sphincs::internals::{sig_fors, sig_randomizer};
-    let pk_seed = lean_sphincs::internals::pk_seed(pk);
-    let halves = message_cells(message);
+    use lean_sphincs::internals::*;
+    let seed = pk_seed(pk);
+    let digest = h_msg(sig_randomizer(sig), seed, pk_root(pk), message);
+    let (idx, leaves) = digest_fields(&digest);
+    // The bottom leaf's byte, the tree index's three before it.
+    let index_byte = DIGEST_BYTES - 1;
     let mut hints: SubHints = vec![
-        ("sp_message", vec![halves[0]]),
-        ("sp_message", vec![halves[1]]),
-        ("sp_seed", value_cells(pk_seed)),
-        ("sp_root", value_cells(lean_sphincs::internals::pk_root(pk))),
+        ("sp_seed", value_cells(seed)),
+        ("sp_root", value_cells(pk_root(pk))),
         ("sp_rand", value_cells(sig_randomizer(sig))),
-        ("sp_fill", vec![F128::ZERO; super::place::lean_sphincs().fill_cells()]),
+        (
+            "sp_index",
+            (0..4).map(|v| F128::new((idx >> (8 * v)) << 16, 0)).collect(),
+        ),
+        (
+            "sp_index_windows",
+            (0..4).map(|v| count(digest[index_byte - v].into())).collect(),
+        ),
+        (
+            "sp_fors",
+            sig_fors(sig)
+                .iter()
+                .flat_map(|tree| [tree.secret()].into_iter().chain(tree.path()).flat_map(value_cells))
+                .collect(),
+        ),
+        (
+            "sp_fors_windows",
+            leaves
+                .iter()
+                .flat_map(|&s| [count(s % (1 << FORS_WINDOW)), count(s >> FORS_WINDOW)])
+                .collect(),
+        ),
+        (
+            "sp_fors_index",
+            leaves
+                .iter()
+                .map(|&s| F128::new(((s >> FORS_WINDOW) as u64) << 48, 0))
+                .collect(),
+        ),
+        (
+            "sp_counters",
+            sig_layers(sig)
+                .iter()
+                .flat_map(|layer| {
+                    let be = layer.counter().to_be_bytes();
+                    [u16::from_le_bytes([be[0], be[1]]), u16::from_le_bytes([be[2], be[3]])]
+                })
+                .map(|half| F128::new(half.into(), 0))
+                .collect(),
+        ),
+        (
+            "sp_path",
+            (0..LAYERS)
+                .flat_map(|layer| sig_path(sig, layer))
+                .flat_map(value_cells)
+                .collect(),
+        ),
     ];
-    let digest = lean_sphincs::internals::h_msg(
-        sig_randomizer(sig),
-        pk_seed,
-        lean_sphincs::internals::pk_root(pk),
-        message,
-    );
-    let (idx, leaves) = lean_sphincs::internals::digest_fields(&digest);
-    hints.push((
-        "sp_unused",
-        exponent_bytes(&digest[lean_sphincs::internals::DIGEST_BYTES..SP_LANE_END]),
-    ));
-    for tree in sig_fors(sig) {
-        hints.push(("sp_fors_secrets", value_cells(tree.secret())));
-    }
-    // The FORS siblings, tree by tree, each from its leaf up.
-    for tree in sig_fors(sig) {
-        hints.extend(tree.path().iter().map(|sibling| ("sp_path", value_cells(sibling))));
-    }
-    let mut signed = lean_sphincs::internals::fors_recover(pk_seed, idx, &leaves, sig_fors(sig));
-    for (layer, layer_sig) in lean_sphincs::internals::sig_layers(sig).iter().enumerate() {
-        let key = lean_sphincs::internals::OtsKey::of_index(layer, idx);
-        let (codeword, ends) =
-            lean_sphincs::internals::wots_ends(pk_seed, &key, &signed, layer_sig.counter(), layer_sig.wots())
-                .ok_or(AggregateError::InvalidSignature)?;
-        hints.push(("sp_counter", exponent_bytes(&layer_sig.counter().to_be_bytes())));
-        hints.extend(digit_hints(&codeword, DIGIT_GROUP).map(|entry| ("digits", entry)));
+    let mut signed = fors_recover(seed, idx, &leaves, sig_fors(sig));
+    for (layer, layer_sig) in sig_layers(sig).iter().enumerate() {
+        let key = OtsKey::of_index(layer, idx);
+        let (codeword, leaf) = wots_leaf(seed, &key, &signed, layer_sig.counter(), layer_sig.wots())
+            .ok_or(AggregateError::InvalidSignature)?;
+        let bytes = codeword.chunks(DIGIT_GROUP).map(|group| {
+            let byte = group
+                .iter()
+                .fold(0, |byte, &digit| byte * CHAIN_LEN + usize::from(digit));
+            count(byte)
+        });
+        hints.push(("sp_digits", bytes.collect()));
         for value in layer_sig.wots() {
             hints.push(("chain_starts", value_cells(value)));
         }
-        for end in &ends {
-            hints.push(("chain_ends", value_cells(end)));
-        }
-        hints.push((
-            "spw_fill",
-            vec![F128::ZERO; super::place::lean_sphincs_wots().fill_cells()],
-        ));
-        let path = lean_sphincs::internals::sig_path(sig, layer);
-        for sibling in path {
-            hints.push(("sp_path", value_cells(sibling)));
-        }
-        let leaf = lean_sphincs::internals::wots_leaf_hash(pk_seed, &key, &ends);
-        signed = lean_sphincs::internals::tree_fold(pk_seed, &key, leaf, path);
+        signed = tree_fold(seed, &key, leaf, sig_path(sig, layer));
     }
+    hints.push(("sp_unused", vec![count(digest[DIGEST_BYTES].into())]));
+    let high = u64::from_le_bytes(digest[DIGEST_BYTES + 1..][..8].try_into().unwrap());
+    hints.push(("sp_unused_high", vec![F128::new(high, 0)]));
     Ok(hints)
 }

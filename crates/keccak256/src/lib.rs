@@ -3,8 +3,7 @@
 //! tree.
 //!
 //! - [`keccak_f`], the Keccak-f\[1600\] permutation, which the VM's `KECCAK` opcode computes and `keccak_gkr`
-//!   proves, and [`keccak_f_many`], its batched form; [`first_nonce`], the provers' proof-of-work search over it;
-//!   [`keccak_f_inv`], its inverse.
+//!   proves, and [`keccak_f_many`], its batched form; [`first_nonce`], the provers' proof-of-work search over it.
 //! - [`hash`] / [`Hasher`], Keccak-256 over bytes, and [`hash_many`], its batched form over equal-length inputs.
 //! - [`positions`], the permutation one bit position at a time, as `keccak_gkr` proves it.
 //!
@@ -91,11 +90,8 @@ pub const PI: [usize; STATE_LANES] = {
 /// The padding's last bit as it sits in lane 16, the rate's last lane.
 pub const END_BIT: u64 = (PAD_LAST as u64) << 56;
 
-mod inverse;
 mod lanes;
 pub mod positions;
-
-pub use inverse::keccak_f_inv;
 
 pub use lanes::{
     VALUE_LANES, digest_lanes_from, first_nonce, hash_many, hash_many_from_state, hash_many_from_state_uninit,
@@ -209,12 +205,13 @@ pub fn truncate<const N: usize>(output: [u8; OUT_LEN]) -> [u8; N] {
     output[..N].try_into().unwrap()
 }
 
-/// The root that `leaf`, at index `e`, and its authentication `path` reach, `node(z, j, children)`
-/// hashing node `j` at height `z`.
+/// The root that `leaf`, at index `e`, and its authentication `path` reach, showing `visit` the two
+/// children of every node on the way up, `node(z, j, children)` hashing node `j` at height `z`.
 pub fn path_fold<const N: usize>(
     leaf: [u8; N],
     e: usize,
     path: &[[u8; N]],
+    mut visit: impl FnMut(&[[u8; N]; 2]),
     node: impl Fn(usize, usize, &[[u8; N]; 2]) -> [u8; N],
 ) -> [u8; N] {
     path.iter().enumerate().fold(leaf, |current, (z, &sibling)| {
@@ -224,6 +221,7 @@ pub fn path_fold<const N: usize>(
         } else {
             [sibling, current]
         };
+        visit(&children);
         // Two shifts: `z + 1` can be the width of `e`.
         node(z + 1, (e >> z) >> 1, &children)
     })
@@ -347,7 +345,7 @@ mod tests {
     /// remainder, the value aligned or not and next to the padding.
     #[test]
     fn digest_lanes_from_a_final_state_match_hashing() {
-        for (len, at, value_len) in [(80, 64, 16), (84, 66, 18), (64, 41, 23), (160, 144, 16)] {
+        for (len, at, value_len) in [(80, 64, 16), (84, 66, 18), (96, 32, 18), (64, 41, 23), (160, 144, 16)] {
             let mut input = pattern(len);
             input[at..at + value_len].fill(0);
             let template = final_state(&input);
@@ -430,7 +428,13 @@ mod tests {
     fn path_fold_ends_at_node_zero() {
         let path = [0usize.to_le_bytes(); usize::BITS as usize];
         // A node holds its own index.
-        let top = path_fold(usize::MAX.to_le_bytes(), usize::MAX, &path, |_, j, _| j.to_le_bytes());
+        let top = path_fold(
+            usize::MAX.to_le_bytes(),
+            usize::MAX,
+            &path,
+            |_| {},
+            |_, j, _| j.to_le_bytes(),
+        );
         assert_eq!(usize::from_le_bytes(top), 0);
     }
 }

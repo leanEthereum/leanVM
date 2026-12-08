@@ -35,6 +35,8 @@ pub enum Coord {
     Prod(usize, usize, u32),
     /// The index column `g^z` (§sec:idxcol), free via the factored MLE.
     Index,
+    /// The row as a word, `z` in binary: the `RANGE16` table's value column, whose MLE is linear.
+    Word,
     /// Column `s` of the stacked bytecode (§sec:e2e-bc, [`isa::Program::stacked_bytecode`]): public, not committed,
     /// both parties form its MLE.
     Public(usize),
@@ -125,6 +127,7 @@ enum Source {
     Col(usize),
     Prod(usize, usize),
     Index,
+    Word,
 }
 
 /// A non-constant coordinate as `(source, coefficient)`: its leaf contribution is
@@ -156,6 +159,7 @@ fn push_terms(c: &Coord, w: F128, public: usize, terms: &mut Vec<Term>, constant
         Coord::GCol(i, k) => add_term(terms, (Source::Col(i), g(k))),
         Coord::Prod(i, j, k) => add_term(terms, (Source::Prod(i, j), g(k))),
         Coord::Index => add_term(terms, (Source::Index, w)),
+        Coord::Word => add_term(terms, (Source::Word, w)),
         Coord::Public(s) => add_term(terms, (Source::Col(public + s), w)),
         Coord::Sum(ref cs) => {
             for c in cs {
@@ -208,6 +212,7 @@ impl LeafBlock {
                 Source::Col(i) => cols[i][z],
                 Source::Prod(i, j) => cols[i][z] * cols[j][z],
                 Source::Index => index,
+                Source::Word => F64(z as u64),
             });
         }
         self.const_part + acc.reduce()
@@ -268,6 +273,7 @@ impl LeafBlock {
                     Source::Col(i) => acc.add(c, load(cols[i], z)),
                     Source::Prod(i, j) => acc.add(c, load(cols[i], z) * load(cols[j], z)),
                     Source::Index => acc.add(c, index),
+                    Source::Word => acc.add(c, K::new(std::array::from_fn(|i| F64((z + i) as u64)))),
                 }
             }
             index = index * step;
@@ -588,7 +594,7 @@ fn accumulate_form(c: &Coord, w: F128, base: usize, form: &mut BusForm) {
                 accumulate_form(c, w, base, form);
             }
         }
-        Coord::Index | Coord::Public(_) => {
+        Coord::Index | Coord::Word | Coord::Public(_) => {
             unreachable!("a table's bus block carries no virtual coordinate")
         }
     }
@@ -819,6 +825,7 @@ mod tests {
             Coord::GCol(i, k) => g_pow(*k as usize) * cols[*i][z],
             Coord::Prod(i, j, k) => g_pow(*k as usize) * cols[*i][z] * cols[*j][z],
             Coord::Index => g_pow(z),
+            Coord::Word => F64(z as u64),
             Coord::Public(s) => public[*s][z],
             Coord::Sum(cs) => cs.iter().map(|c| coord_value(c, cols, public, z)).sum(),
         }

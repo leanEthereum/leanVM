@@ -5,13 +5,13 @@
 use crate::constraints;
 use crate::leaf::{self, Block, ColumnClaim, Coord};
 use crate::pcs;
-use crate::tables::{self, FillCtx, FlushBuilder, SEP_BYTECODE, SEP_MEM, SEP_STATE};
+use crate::tables::{self, FillCtx, FlushBuilder, SEP_BYTECODE, SEP_MEM, SEP_RANGE, SEP_STATE};
 use crate::witness;
 use primitives::field::{F64, F128, g_pow};
 use primitives::transcript::ProverState;
 use verifier::layout::{
     BYTECODE_FINAL_COUNTERS, GLOBAL_COLUMN_BASES, MEMORY_0, MEMORY_1, MEMORY_FINAL_COUNTERS, NUM_GLOBAL_COLUMNS,
-    TABLE_WIDTHS,
+    RANGE_FINAL_COUNTERS, RANGE_LOG, TABLE_WIDTHS,
 };
 
 mod execute;
@@ -19,10 +19,16 @@ mod hints;
 mod layout;
 mod trace;
 pub use execute::{ExecError, Execution, Fault, Memory, execute};
+
+/// Whether a test's cheating prover runs (`execute::cheat`): the prover then proves what does not balance.
+#[cfg(test)]
+pub(crate) fn cheating() -> bool {
+    execute::cheat::REUSE.with(std::cell::Cell::get) || execute::cheat::ORDER.with(|o| o.borrow().is_some())
+}
 use isa::Program;
-pub use isa::{DerefMode, Op, OutCells, Stats};
+pub use isa::{DerefMode, Op, Stats};
 pub use layout::*;
-pub(crate) use trace::{Drow, Jrow, Krow, Srow, Trace, Xrow};
+pub(crate) use trace::{Drow, Jrow, Krow, Rrow, Srow, Trace, Xrow};
 
 /// Announce the prover's sizes (`log_mem`, every table's row count, the PCS rate) in the proof, from which the
 /// verifier rebuilds the layout ([`layout::table_logs`]). The statement, the program and the public input, is not
@@ -115,14 +121,18 @@ pub fn n_xi_powers() -> usize {
     xi_form_base() + verifier::N_BUS_TREES
 }
 
-/// The KECCAK table's claims on its output words, which are the Keccak reduction's claim on the permutation's
+/// The KECCAK table's claims on its output lanes, which are the Keccak reduction's claim on the permutation's
 /// output: the table sumcheck claims every column of the table at one point.
-fn keccak_output_claim(table_claims: &[constraints::Claims]) -> keccak_gkr::OutputClaim {
+fn keccak_output_claim(
+    ps: &mut ProverState,
+    table_claims: &[constraints::Claims],
+    columns: &[&[F64]],
+) -> keccak_gkr::OutputClaim {
     let claims = &table_claims[verifier::layout::OP_KECCAK];
-    keccak_gkr::OutputClaim {
-        instance: claims.chi.clone(),
-        words: std::array::from_fn(|w| claims.evals[tables::keccakt::V_OUT + w]),
-    }
+    let base = GLOBAL_COLUMN_BASES[verifier::layout::OP_KECCAK] + tables::keccakt::V_OUT;
+    let out: Vec<&[F64]> = (0..verifier::keccak::OUTPUT_WORDS).map(|w| columns[base + w]).collect();
+    let (instance, lanes) = crate::shift::prove_shift(ps, &claims.chi, &out);
+    keccak_gkr::OutputClaim { instance, lanes }
 }
 
 /// Prove the program on `public_input` and `witness` ([`execute`]) at the PCS rate `2^-log_inv_rate`: run it, commit
@@ -188,32 +198,32 @@ pub fn prove(
         });
         (bus, table_claims)
     };
-    // The output words' last readers were the bus and the table sumcheck.
-    drop(std::mem::take(&mut w.virt));
-
     // The public input's binding (§sec:e2e-pi) sends nothing: its claims are lines in `r_pi` the verifier evaluates
     // itself, numerator one, so no grind.
     let r_pi = ps.sample();
-    let slots = finish_claims(&w.layout, bus.claims, &table_claims, r_pi);
+    let output = crate::stage!("Keccak shift", || {
+        keccak_output_claim(&mut ps, &table_claims, &w.columns())
+    });
+    // The output words' last reader was the shift sumcheck.
+    drop(std::mem::take(&mut w.virt));
+    let mut slots = finish_claims(&w.layout, bus.claims, &table_claims, r_pi);
 
-    // The Keccak reduction ends on a claim on `q_keccak`'s slices, ring-switched in the one opening.
+    // The Keccak reduction ends on two claims on `q_keccak`, which join the one opening: one ring-switched, one a
+    // point claim.
     let witness::Placement { offset, n_vars } = w.layout.placements[QKECCAK];
-    let output = keccak_output_claim(&table_claims);
-    let point = crate::stage!("Keccak reduction", || {
+    let openings = crate::stage!("Keccak reduction", || {
         w.keccak_reduction
             .prove(&mut ps, &w.q[offset..][..1 << n_vars], &output)
     });
-    let ring = pcs::RingSwitchOpen {
-        offset,
-        points: vec![point],
-    };
+    let (ring, outputs) = openings.into_pcs_claims(offset);
+    slots.extend(outputs);
     crate::stage!("PCS open", || pcs::open(&mut ps, committed, w.q, &slots, &ring));
     Ok((ps.into_proof(), stats))
 }
 
 /// Everything the PCS has to open, in the order that feeds the batch's weights:
 /// the bus's framework claims, then the table sumcheck's per-table column claims (less the
-/// `KECCAK` output words', which go to the reduction), then the two public-input limb
+/// `KECCAK` output lanes', which go to the reduction), then the two public-input limb
 /// claims, each located in its committed slot. Every verifier assembles the same list in
 /// the same order. The opening needs only each claim's column and point: the values were
 /// sent with the claims, or are the verifier's own.
@@ -227,7 +237,12 @@ fn finish_claims(
     let tables = (0..tables::N_TABLES).flat_map(|t| {
         (GLOBAL_COLUMN_BASES[t]..GLOBAL_COLUMN_BASES[t] + TABLE_WIDTHS[t])
             // the Keccak reduction's claim on the output (`keccak_output_claim`)
-            .filter(|&col| !matches!(keccak_value(col), Some(KeccakLane::Output(_))))
+            .filter(|&col| {
+                !matches!(
+                    keccak_value(col),
+                    Some(KeccakLane::Output(_) | KeccakLane::Prev(_) | KeccakLane::Index)
+                )
+            })
             .map(move |col| (col, table_claims[t].chi.clone()))
     });
     let pi = pi_point(r_pi, l);
@@ -317,236 +332,199 @@ mod tests {
         })
     }
 
-    /// A hand-built straight-line program with two KECCAK rows. The first reads, in the even
-    /// layout, two message cells (2, 3) twice as `m`, a four-cell `tail` (4..8), `b8` (8) and a
-    /// zero `cap` (9..13), and writes 13..26 in the odd layout; the second reads that output in
-    /// the odd layout and writes 26..39 in the even one. Two filler SETs step the pc to 15, whose
-    /// slot is the never-executed sentinel.
-    fn keccak_program(a: F128, b: F128, tail: [F128; 4], b8: F128) -> Program {
-        let mut prog = vec![set(2, a), set(3, b)];
-        for (i, &t) in tail.iter().enumerate() {
-            prog.push(set(4 + i as u32, t));
-        }
-        prog.push(set(8, b8));
-        for c in 0..4u32 {
-            prog.push(set(9 + c, F128::ZERO));
-        }
-        prog.push(Op::Keccak {
-            m: [2, 3, 2, 3],
-            tail: 4,
-            b8: 8,
-            cap: 9,
-            out: 13,
-            in_odd: false,
-            out_odd: true,
-            out_cells: OutCells::All,
-            read_out: false,
-        });
-        prog.push(Op::Keccak {
-            m: [13, 14, 15, 16],
-            tail: 17,
-            b8: 21,
-            cap: 22,
-            out: 26,
+    /// A two-block hash continued through a token, then the transcript's overwrite step continuing it, a `RANGE` row,
+    /// and, with `reuse`, a third row continuing the first state again. The message is 200 bytes in cells 2..19,
+    /// padded; the first block (fresh) writes its token at 22, an unrelated hash runs, the second block (odd,
+    /// continued) writes the digest at 23 and 24 and
+    /// a token at 25, the overwrite step reads cells 2..10 as its rate and writes 26..29.
+    fn chained_keccak_program(reuse: bool) -> (Program, Vec<u8>) {
+        use primitives::hash::{PAD_FIRST, PAD_LAST};
+        let msg: Vec<u8> = (0..200u32).map(|i| (i * 7 + 3) as u8).collect();
+        let mut padded = msg.clone();
+        padded.resize(272, 0);
+        padded[200] ^= PAD_FIRST;
+        padded[271] ^= PAD_LAST;
+        let cells: Vec<F128> = padded
+            .as_chunks::<16>()
+            .0
+            .iter()
+            .map(|c| {
+                let w = |k: usize| u64::from_le_bytes(c[8 * k..8 * k + 8].try_into().unwrap());
+                F128::new(w(0), w(1))
+            })
+            .collect();
+        let mut prog: Vec<Op> = cells.iter().enumerate().map(|(i, &c)| set(2 + i as u32, c)).collect();
+        prog.push(set(19, F128::ZERO));
+        let keccak = |m: [u32; 6], run, b8, tok, out, flags| Op::Keccak {
+            m,
+            run,
+            b8,
+            tok,
+            out,
+            imm: 0,
+            flags,
+        };
+        let flags = isa::KeccakFlags::default();
+        prog.push(keccak(
+            [2, 3, 4, 5, 6, 7],
+            8,
+            10,
+            0,
+            20,
+            isa::KeccakFlags { more: true, ..flags },
+        ));
+        // An unrelated hash between the two blocks: the table moves it after the chain.
+        prog.push(keccak(
+            [3, 3, 3, 3, 3, 3],
+            8,
+            10,
+            0,
+            34,
+            isa::KeccakFlags { w0: true, ..flags },
+        ));
+        let second = isa::KeccakFlags {
             in_odd: true,
-            out_odd: false,
-            out_cells: OutCells::All,
-            read_out: false,
-        });
-        for k in 0..2u32 {
-            prog.push(set(39 + k, F128::ONE));
-        }
-        prog.push(Op::Xor { a: 0, b: 0, c: 0 }); // sentinel
-        assert_eq!(prog.len(), 16);
-        from_bytecode(prog, 64)
-    }
-
-    /// Two KECCAK rows over one input that write only part of their output: the first its cell 0 at 13, the
-    /// second its cells 0 and 1 at 26. An XOR reads cells 13 and 27 into 40.
-    fn partial_keccak_program() -> Program {
-        let mut prog = vec![set(2, w(3)), set(3, w(4))];
-        for c in 4..13u32 {
-            prog.push(set(c, w(u64::from(c))));
-        }
-        for (out, out_cells) in [(13, OutCells::One), (26, OutCells::Two)] {
-            prog.push(Op::Keccak {
-                m: [2, 3, 2, 3],
-                tail: 4,
-                b8: 8,
-                cap: 9,
-                out,
-                in_odd: false,
-                out_odd: false,
-                out_cells,
-                read_out: false,
-            });
-        }
-        prog.push(Op::Xor { a: 13, b: 27, c: 40 });
-        prog.push(set(41, F128::ONE));
-        prog.push(Op::Xor { a: 0, b: 0, c: 0 }); // sentinel
-        assert_eq!(prog.len(), 16);
-        from_bytecode(prog, 64)
-    }
-
-    /// A KECCAK writes the output cells its bytecode requests and no other, and the proof verifies.
-    #[test]
-    fn keccak_writes_only_requested_cells() {
-        use crate::keccak::permute_cells;
-        let program = partial_keccak_program();
-        let pi = [w(7), w(11)];
-        let exec = execute(&program, &[], pi).unwrap();
-        let input = std::array::from_fn(|c| exec.mem.word(if c < 4 { 2 + c % 2 } else { c }));
-        let out = permute_cells(&input, false, false);
-        assert_eq!(exec.mem.word(13), out[0]);
-        assert_eq!([exec.mem.word(26), exec.mem.word(27)], [out[0], out[1]]);
-        assert!(
-            (14..26).chain(28..39).all(|c| exec.mem.word(c) == F128::ZERO),
-            "a cell not requested is not written"
-        );
-        let (proof, _) = prove(&program, &[], pi, crate::pcs::TEST_LOG_INV_RATE).unwrap();
-        verify(&program, &pi, &proof).expect("partial outputs verify");
-    }
-
-    /// A window holds the output's first 18 bytes from its offset on and zeros around them. In place mode those are
-    /// the first 18 bytes of the cells read, whose preimage is the step's input. Both prove.
-    #[test]
-    fn keccak_windows_and_place_mode() {
-        let a = F128::new(0x0123_4567_89ab_cdef, 0xfedc_ba98_7654_3210);
-        let b = F128::new(0xdead_beef_cafe_babe, 0x0bad_f00d_0bad_f00d);
-        let mut prog = vec![set(2, a), set(3, b)];
-        for c in 4..13u32 {
-            prog.push(set(c, F128::ZERO));
-        }
-        for (out, s, read_out) in [(13, 6, false), (15, 4, true)] {
-            prog.push(Op::Keccak {
-                m: [2, 3, 4, 5],
-                tail: 6,
-                b8: 10,
-                cap: 9,
-                out,
-                in_odd: false,
-                out_odd: false,
-                out_cells: OutCells::Window(s, false),
-                read_out,
-            });
-        }
-        prog.extend([set(17, F128::ONE), set(18, F128::ONE)]);
-        prog.push(Op::Xor { a: 0, b: 0, c: 0 }); // sentinel
-        let program = from_bytecode(prog, 64);
-        let pi = [w(7), w(11)];
-        let exec = execute(&program, &[], pi).unwrap();
-        let bytes = |at: usize| -> Vec<u8> {
-            [exec.mem.word(at), exec.mem.word(at + 1)]
-                .iter()
-                .flat_map(|c| [c.c0, c.c1])
-                .flat_map(u64::to_le_bytes)
-                .collect()
+            cont: true,
+            w0: true,
+            w1: true,
+            more: true,
+            ..flags
         };
-        let mut state = [0; primitives::hash::STATE_LANES];
-        state[..4].copy_from_slice(&[a.c0, a.c1, b.c0, b.c1]);
-        let mut permuted = state;
-        primitives::hash::keccak_f(&mut permuted);
-        let lane_bytes: Vec<u8> = permuted[..3].iter().flat_map(|l| l.to_le_bytes()).collect();
-        let window = |s: usize, value: &[u8]| -> Vec<u8> {
-            let mut w = vec![0; 32];
-            w[s..s + 18].copy_from_slice(&value[..18]);
-            w
+        prog.push(keccak([10, 11, 12, 13, 14, 15], 16, 18, 22, 23, flags_with(second)));
+        let over = isa::KeccakFlags {
+            over: true,
+            w0: true,
+            w1: true,
+            more: true,
+            ..flags
         };
-        assert_eq!(bytes(13), window(6, &lane_bytes));
-        let read: Vec<u8> = [a.c0, a.c1, b.c0].iter().flat_map(|l| l.to_le_bytes()).collect();
-        assert_eq!(bytes(15), window(4, &read));
-        let (proof, _) = prove(&program, &[], pi, crate::pcs::TEST_LOG_INV_RATE).unwrap();
-        verify(&program, &pi, &proof).expect("windows and place mode verify");
-    }
-
-    /// A window with all thirteen cells writes six: each value pair the window of its value, cell 8 the output's lane
-    /// 16. In place mode the values are the cells read, one permutation placing six. Both prove.
-    #[test]
-    fn keccak_wide_windows_and_place_mode() {
-        use verifier::keccak::{VALUE_OFFSETS, VALUES};
-        use verifier::layout::VALUE_CELLS;
-        let mut x = 0x9E37_79B9_7F4A_7C15u64;
-        let mut next = move || {
-            x ^= x << 13;
-            x ^= x >> 7;
-            x ^= x << 17;
-            x
-        };
-        let mut prog: Vec<Op> = (2..15u32).map(|c| set(c, F128::new(next(), next()))).collect();
-        for (out, s, read_out) in [(15, 4, true), (28, 10, false)] {
-            prog.push(Op::Keccak {
-                m: [2, 3, 4, 5],
-                tail: 6,
-                b8: 10,
-                cap: 11,
-                out,
-                in_odd: false,
-                out_odd: false,
-                out_cells: OutCells::Wide(s, false),
-                read_out,
-            });
+        prog.push(keccak([2, 3, 4, 5, 6, 7], 8, 19, 25, 26, over));
+        prog.push(set(30, w(0xFFFF)));
+        prog.push(set(31, w(7)));
+        prog.push(Op::Range { o: [30, 31, 19, 30] });
+        if reuse {
+            prog.push(keccak(
+                [2, 3, 4, 5, 6, 7],
+                8,
+                10,
+                22,
+                32,
+                isa::KeccakFlags {
+                    cont: true,
+                    w0: true,
+                    ..flags
+                },
+            ));
+        }
+        while prog.len() < 31 {
+            prog.push(set(40 + prog.len() as u32, F128::ONE));
         }
         prog.push(Op::Xor { a: 0, b: 0, c: 0 }); // sentinel
-        let program = from_bytecode(prog, 64);
-        let pi = [w(7), w(11)];
-        let exec = execute(&program, &[], pi).unwrap();
-        let read = crate::keccak::state_of_cells(false, |c| exec.mem.word(2 + c));
-        let mut permuted = read;
-        primitives::hash::keccak_f(&mut permuted);
-        for (out, s, state) in [(15, 4, read), (28, 10, permuted)] {
-            let bytes: Vec<u8> = state.iter().flat_map(|l| l.to_le_bytes()).collect();
-            for v in 0..VALUES {
-                let at = out + VALUE_CELLS[v];
-                let cells: Vec<u8> = [exec.mem.word(at), exec.mem.word(at + 1)]
-                    .iter()
-                    .flat_map(|c| [c.c0, c.c1])
-                    .flat_map(u64::to_le_bytes)
-                    .collect();
-                let mut window = vec![0; 32];
-                window[s..s + 18].copy_from_slice(&bytes[VALUE_OFFSETS[v]..VALUE_OFFSETS[v] + 18]);
-                assert_eq!(cells, window, "value {v}");
-            }
-            assert_eq!(exec.mem.word(out + 8), F128::new(state[16], 0));
-        }
-        let (proof, _) = prove(&program, &[], pi, crate::pcs::TEST_LOG_INV_RATE).unwrap();
-        verify(&program, &pi, &proof).expect("wide windows and wide place verify");
+        (from_bytecode(prog, 80), msg)
     }
 
-    /// The opcode's execution semantics: the output cells hold the permutation of the lanes the
-    /// input cells hold, each side in its layout, the two `m` pairs aliasing one another and
-    /// `b8`'s free high limb ignored. With a zero `cap` and the padding in `tail` and `b8`, the
-    /// first permutation's first four lanes are the hash of the 64 message bytes. Hand-assembled,
-    /// the program is provable all the same: its tables are not powers of two.
+    fn flags_with(flags: isa::KeccakFlags) -> isa::KeccakFlags {
+        flags
+    }
+
+    /// A message hashed over two blocks through a token is its Keccak-256, the transcript's overwrite step continues the
+    /// state, and the proof verifies. A token continued twice is refused.
     #[test]
-    fn keccak_permutes_in_both_layouts() {
-        use crate::keccak::{STATE_CELLS, permute_cells, state_of_cells};
-        let a = F128::new(0x0123_4567_89ab_cdef, 0xfedc_ba98_7654_3210);
-        let b = F128::new(0xdead_beef_cafe_babe, 0x0bad_f00d_0bad_f00d);
-        let pad = F128::new(primitives::hash::PAD_FIRST as u64, 0);
-        let end = F128::new(primitives::hash::END_BIT, 0x5555);
-        let program = keccak_program(a, b, [pad, F128::ZERO, F128::ZERO, F128::ZERO], end);
+    fn keccak_chains_through_tokens() {
         let pi = [w(7), w(11)];
+        let (program, msg) = chained_keccak_program(false);
         let exec = execute(&program, &[], pi).unwrap();
-
-        let mut input = [F128::ZERO; STATE_CELLS];
-        input[..9].copy_from_slice(&[a, b, a, b, pad, F128::ZERO, F128::ZERO, F128::ZERO, end]);
-        let out = permute_cells(&input, false, true);
-        let words = |at: usize| -> Vec<F128> { (at..at + STATE_CELLS).map(|i| exec.mem.word(i)).collect() };
-        assert_eq!(words(13), out);
-        assert_eq!(words(26), permute_cells(&out, true, false));
-
-        let bytes: Vec<u8> = [a, b, a, b]
+        let digest: Vec<u8> = [exec.mem.word(23), exec.mem.word(24)]
             .iter()
             .flat_map(|c| [c.c0, c.c1])
             .flat_map(u64::to_le_bytes)
             .collect();
-        assert_eq!(
-            primitives::hash::digest_of(&state_of_cells(true, |c| out[c])),
-            primitives::hash::hash(&bytes)
-        );
-
+        assert_eq!(digest, primitives::hash::hash(&msg).to_vec());
         let (proof, _) = prove(&program, &[], pi, crate::pcs::TEST_LOG_INV_RATE).unwrap();
-        verify(&program, &pi, &proof).expect("a hand-assembled program verifies");
+        verify(&program, &pi, &proof).expect("a chained hash verifies");
+        let refused = prove(&chained_keccak_program(true).0, &[], pi, crate::pcs::TEST_LOG_INV_RATE);
+        assert!(
+            matches!(refused, Err(ProveError::Execution(ref e)) if matches!(e.fault, Fault::NotAToken { .. })),
+            "{:?}",
+            refused.map(drop)
+        );
+    }
+
+    /// Two hashes of two blocks each, A of the 200-byte message in cells 2..19 and B of the same first block and
+    /// another second one (cells 50..59): A's first block writes its token at 22, B's at 42, A's second block its
+    /// digest at 23 and 24, B's at 43 and 44.
+    fn two_chains_program() -> Program {
+        let (prefix, _) = chained_keccak_program(false);
+        let mut prog: Vec<Op> = prefix.prog.iter().take(18).copied().collect();
+        for c in 0..10u32 {
+            prog.push(set(50 + c, w(u64::from(c) * 0x1234_5678_9abc + 1)));
+        }
+        let keccak = |m: [u32; 6], run, b8, tok, out, flags| Op::Keccak {
+            m,
+            run,
+            b8,
+            tok,
+            out,
+            imm: 0,
+            flags,
+        };
+        let fresh = isa::KeccakFlags {
+            more: true,
+            ..Default::default()
+        };
+        let second = isa::KeccakFlags {
+            in_odd: true,
+            cont: true,
+            w0: true,
+            w1: true,
+            ..Default::default()
+        };
+        prog.push(keccak([2, 3, 4, 5, 6, 7], 8, 10, 0, 20, fresh));
+        prog.push(keccak([2, 3, 4, 5, 6, 7], 8, 10, 0, 40, fresh));
+        prog.push(keccak([10, 11, 12, 13, 14, 15], 16, 18, 22, 23, second));
+        prog.push(keccak([50, 51, 52, 53, 54, 55], 56, 58, 42, 43, second));
+        while prog.len() < 63 {
+            prog.push(set(70 + prog.len() as u32, F128::ONE));
+        }
+        prog.push(Op::Xor { a: 0, b: 0, c: 0 }); // sentinel
+        from_bytecode(prog, 160)
+    }
+
+    /// A prover that lays the rows out in an order of its own, each continued row's input its message on its
+    /// predecessor's output there and every digest that row's output, is refused: B's second block spliced after A's
+    /// first, continuing A's state, and A's second after B's first. The same prover in the chains' own order is not.
+    #[test]
+    fn a_spliced_continuation_is_refused() {
+        let pi = [w(7), w(11)];
+        let program = two_chains_program();
+        let prove_in = |order: Vec<usize>| {
+            execute::cheat::ORDER.with(|o| *o.borrow_mut() = Some(order));
+            let proof = prove(&program, &[], pi, crate::pcs::TEST_LOG_INV_RATE).map(|(proof, _)| proof);
+            execute::cheat::ORDER.with(|o| *o.borrow_mut() = None);
+            proof
+        };
+        let honest = prove_in(vec![0, 2, 1, 3]).expect("the chains' order proves");
+        verify(&program, &pi, &honest).expect("the chains' order verifies");
+        let spliced = prove_in(vec![0, 3, 1, 2]).expect("a spliced order proves");
+        let refused = verify(&program, &pi, &spliced).expect_err("a spliced continuation verifies");
+        eprintln!("a spliced continuation: {refused}");
+    }
+
+    /// A prover that continues a state twice, the second row right after the first, is refused.
+    #[test]
+    fn a_token_continued_twice_is_refused() {
+        let pi = [w(7), w(11)];
+        let (program, _) = chained_keccak_program(true);
+        execute::cheat::REUSE.with(|r| r.set(true));
+        // The rows: A's first block, the unrelated hash, A's second block, the overwrite step, then a row continuing
+        // A's first block's state again, laid out after the overwrite step.
+        execute::cheat::ORDER.with(|o| *o.borrow_mut() = Some(vec![0, 2, 3, 4, 1]));
+        let proof = prove(&program, &[], pi, crate::pcs::TEST_LOG_INV_RATE).map(|(proof, _)| proof);
+        execute::cheat::ORDER.with(|o| *o.borrow_mut() = None);
+        execute::cheat::REUSE.with(|r| r.set(false));
+        let proof = proof.expect("a state continued twice proves");
+        let refused = verify(&program, &pi, &proof).expect_err("a state continued twice verifies");
+        eprintln!("a state continued twice: {refused}");
     }
 
     /// The last slot in a frame other than main's is an ordinary slot: the machine halts in the
@@ -576,7 +554,11 @@ mod tests {
         let jumping = program(Op::Jump { oc: 1, od: 2, of: 1 });
         let exec = execute(&jumping, &[], pi).expect("the run halts in the final state");
         assert_eq!(exec.cycles, 5, "three SETs and both JUMPs, the last slot's included");
-        assert_eq!(exec.rows(), [0, 0, 3, 0, 2, 0], "XOR, MUL, SET, DEREF, JUMP, KECCAK");
+        assert_eq!(
+            exec.rows(),
+            [0, 0, 3, 0, 2, 0, 0],
+            "XOR, MUL, SET, DEREF, JUMP, KECCAK, RANGE"
+        );
         let (proof, _) = prove(&jumping, &[], pi, crate::pcs::TEST_LOG_INV_RATE).unwrap();
         verify(&jumping, &pi, &proof).expect("the verifier accepts the run");
 

@@ -1,7 +1,7 @@
 //! The one-time signature, WOTS+C: `v` hash chains of `2^w - 1` steps, and a
 //! target-sum code in place of the Winternitz checksum.
 //!
-//! The message digest is `Th(P, A, M | R)`, read as `v` digits of `w` bits, little
+//! The message digest is `Th(P, A, slot(R) | M)`, read as `v` digits of `w` bits, little
 //! endian. It is a codeword when they sum to `T`. The signer grinds the randomizer
 //! `R` until it is, one permutation a trial.
 
@@ -18,7 +18,7 @@ pub(crate) fn wots_secrets(pp: &PublicParam, seed: &SchemeSeed, e: LeafIndex) ->
 /// chain and the position it leaves.
 pub fn chain(pp: &PublicParam, e: LeafIndex, i: usize, start: usize, steps: usize, value: Digest) -> Digest {
     debug_assert!(start + steps < CHAIN_LEN);
-    (start..start + steps).fold(value, |current, from| th(pp, &chain_tweak(e, i, from), &current))
+    (start..start + steps).fold(value, |current, from| th(pp, &chain_tweak(e, i, from), &slot(&current)))
 }
 
 /// The address of chain `i`'s secret of key `e`.
@@ -36,20 +36,23 @@ fn leaf_tweak(e: LeafIndex) -> Tweak {
     tweak(TWEAK_LEAF, 0, e)
 }
 
-/// The Merkle leaf of a one-time key: `Th` over its `v` chain ends.
+/// The Merkle leaf of a one-time key: `Th` over its `v` chain ends, each in its slot.
 pub(crate) fn wots_leaf_hash(pp: &PublicParam, e: LeafIndex, ends: &[Digest; V]) -> Digest {
     th_digests(pp, &leaf_tweak(e), ends)
 }
 
-/// The digest key `e` signs: `Th(P, A, M | R)`.
+/// The digest key `e` signs: `Th(P, A, slot(R) | M)`.
 pub fn message_digest(pp: &PublicParam, e: LeafIndex, randomizer: &Randomizer, message: &Message) -> Digest {
     keccak256::truncate(
         hasher(pp, &tweak(TWEAK_MSG, 0, e))
+            .update(&slot(randomizer))
             .update(message)
-            .update(randomizer)
             .finalize(),
     )
 }
+
+/// Where the randomizer sits in the message digest's input: after `P | A`.
+const RANDOMIZER_AT: usize = PUBLIC_PARAM_LEN + ADDRESS_LEN;
 
 /// The randomizer `base + c`, both little endian, modulo `2^(8 RANDOMIZER_LEN)`: a 128-bit word, then a 16-bit one.
 pub(crate) fn randomizer_plus(base: &Randomizer, c: u64) -> Randomizer {
@@ -94,12 +97,11 @@ fn is_codeword(lanes: &[u64; VALUE_LANES]) -> bool {
 /// Trials hashed at once.
 const GRIND_BATCH: usize = 64;
 
-/// The least `c` below `MAX_RANDOMIZER_TRIALS` whose randomizer `base + c`, as the last
-/// [`RANDOMIZER_LEN`] bytes of `input`, makes its digest a codeword: the least, which keeps one key to one
-/// codeword. Those bytes are zero in `input` and lie in [`VALUE_LANES`] lanes of its last block, so the blocks
-/// before are absorbed once and a trial costs one permutation.
-fn least_trial(input: &[u8], base: &Randomizer) -> Option<u64> {
-    let at = input.len() - RANDOMIZER_LEN;
+/// The least `c` below `MAX_RANDOMIZER_TRIALS` whose randomizer `base + c`, as the [`RANDOMIZER_LEN`] bytes of
+/// `input` from `at` on, makes its digest a codeword: the least, which keeps one key to one codeword. Those bytes
+/// are zero in `input` and lie in [`VALUE_LANES`] lanes of its last block, so the blocks before are absorbed once
+/// and a trial costs one permutation.
+fn least_trial(input: &[u8], at: usize, base: &Randomizer) -> Option<u64> {
     let (lane, shift) = (at % RATE / 8, at % 8);
     assert!(shift + RANDOMIZER_LEN <= 8 * VALUE_LANES && at / RATE == input.len() / RATE);
     let template = keccak256::final_state(input);
@@ -140,8 +142,8 @@ pub(crate) fn wots_sign(
 ) -> Option<(Randomizer, [Digest; V])> {
     let base = first_randomizer(pp, seed, e, message);
     let address = address(&tweak(TWEAK_MSG, 0, e));
-    let input = [pp.as_slice(), &address, message, &[0; RANDOMIZER_LEN]].concat();
-    let randomizer = randomizer_plus(&base, least_trial(&input, &base)?);
+    let input = [pp.as_slice(), &address, &[0; SLOT_LEN], message].concat();
+    let randomizer = randomizer_plus(&base, least_trial(&input, RANDOMIZER_AT, &base)?);
     let x = codeword(&message_digest(pp, e, &randomizer, message))?;
     Some((randomizer, wots_open(pp, seed, e, &x)))
 }
@@ -176,7 +178,7 @@ fn chain_ends(pp: &PublicParam, e: LeafIndex, x: &[u8; V], values: &[Digest; V])
     for from in 0..CHAIN_LEN - 1 {
         let running: Vec<usize> = (0..V).filter(|&i| usize::from(x[i]) <= from).collect();
         let steps = running.iter().map(|&i| (chain_tweak(e, i, from), [ends[i]]));
-        for (&i, end) in running.iter().zip(th_many(pp, steps)) {
+        for (&i, end) in running.iter().zip(th_many_digests(pp, steps)) {
             ends[i] = end;
         }
     }
@@ -195,10 +197,10 @@ pub(crate) fn wots_public_leaves(pp: &PublicParam, seed: &SchemeSeed, first: Lea
     let mut values = th_many(pp, prf);
     for from in 0..CHAIN_LEN - 1 {
         let steps = values.iter().enumerate();
-        values = th_many(pp, steps.map(|(k, &value)| (chain_tweak(key(k), k % V, from), [value])));
+        values = th_many_digests(pp, steps.map(|(k, &value)| (chain_tweak(key(k), k % V, from), [value])));
     }
     let ends = values.as_chunks::<V>().0.iter().enumerate();
-    th_many(pp, ends.map(|(k, &ends)| (leaf_tweak(first + k as u32), ends)))
+    th_many_digests(pp, ends.map(|(k, &ends)| (leaf_tweak(first + k as u32), ends)))
 }
 
 #[cfg(all(test, feature = "std"))]
@@ -233,7 +235,7 @@ pub(crate) mod tests {
         let seed = scheme_seed(&[7; 32]);
         let pp = public_param(&seed, &(0..=u32::MAX));
         let (e, mut message) = (5, [0; MESSAGE_LEN]);
-        message[..4].copy_from_slice(&2016u32.to_le_bytes());
+        message[..4].copy_from_slice(&414u32.to_le_bytes());
         let base = first_randomizer(&pp, &seed, e, &message);
         let randomizer = |c: u64| randomizer_plus(&base, c);
         let admissible = |c: &u64| codeword(&message_digest(&pp, e, &randomizer(*c), &message)).is_some();

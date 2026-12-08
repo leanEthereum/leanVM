@@ -231,6 +231,7 @@ pub fn verify_vrf_proof(root: &Hash, slot: u64, proof: &VrfProof) -> bool {
         leaf(&proof[0], slot),
         slot as usize,
         &proof[1..],
+        |_| {},
         |_, _, [left, right]| hash_pair(left, right),
     ) == *root
 }

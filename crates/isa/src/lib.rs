@@ -15,10 +15,11 @@ pub use prover::{Prover, Stats};
 use std::collections::HashMap;
 use verifier::{E, K};
 
-/// Cells a sponge state occupies.
-pub const STATE_CELLS: usize = 13;
-/// The rate cells of a state, the nine a block of a message laid out in cells covers.
+/// Cells a `KECCAK` reads: a message block's nine, the rate lanes 0..17 in a layout.
 pub const RATE_CELLS: usize = 9;
+/// Cells a continued hash's state takes in memory: the digest's two cells, then the token
+/// ([`Op::Keccak`]'s `out`), of which a row writes those its flags name.
+pub const STATE_CELLS: usize = 3;
 
 /// Frame-relative offset operand.
 pub type Off = u32;
@@ -95,97 +96,66 @@ pub enum Op {
         od: u32,
         of: u32,
     },
-    /// `KECCAK`: the Keccak-f\[1600\] permutation of a 25-lane state held in thirteen cells,
-    /// read in the layout `in_odd` names and written to consecutive cells from `out` in the layout
-    /// `out_odd` names (`verifier::layout::keccak_cell_lanes`): what `out_cells` names of the output, the other
-    /// output cells left untouched. The cells read are four
-    /// independently addressed cells `m`, four consecutive cells from `tail`, the cell `b8`, and
-    /// four consecutive cells from `cap` (the capacity lanes 17..25).
+    /// `KECCAK`: the Keccak-f\[1600\] permutation of a state whose rate lanes 0..17 nine message cells give, in the
+    /// layout `flags.in_odd` names (`verifier::layout::keccak_cell_lanes`): six independently addressed cells `m`,
+    /// two consecutive cells from `run`, and the cell `b8`. `imm` is added to cell 1's high limb.
     ///
-    /// With `read_out` (place mode) the cells read hold the permutation's output instead, in the even layout, and its
-    /// input is the prover's, the preimage of that output: `out_cells` must be a window, which writes the 18-byte
-    /// values of the cells read (one, or six with `Wide`), shifted.
+    /// The input state is the message, the capacity zero, unless the row continues a state: the one the token in
+    /// cell `tok` names, a token being what a row with `more` wrote. `cont` absorbs the message as a sponge block (the
+    /// message added to the state's rate lanes), `over` is the transcript's overwrite step (the eight first cells
+    /// replace lanes 0..16, lane 16 is the state's plus cell 8). A token is continued at most once.
     ///
-    /// A program absorbs a 136-byte block by XORing its nine message cells into the previous
-    /// output: block `k` of a message laid out in cells starts at cell `17k / 2`, halfway
-    /// through it when `k` is odd, and the odd layout pairs the lanes as such a block's cells
-    /// do. Each prover proves the relation by its Keccak reduction.
+    /// The output: the digest's first cell at `out` under `w0`, its second at `out + 1` under `w1` (under `trunc` the
+    /// output's bytes 16 and 17, then zeros), a token at `out + 2` under `more`. Each prover proves the relation by
+    /// its Keccak reduction.
     Keccak {
-        m: [u32; 4],
-        tail: u32,
+        m: [u32; 6],
+        run: u32,
         b8: u32,
-        cap: u32,
+        tok: u32,
         out: u32,
-        in_odd: bool,
-        out_odd: bool,
-        out_cells: OutCells,
-        read_out: bool,
+        imm: u64,
+        flags: KeccakFlags,
+    },
+    /// `RANGE`: each of the four cells `fp·o` holds a word below `2^16`.
+    Range {
+        o: [u32; 4],
     },
 }
 
-/// What a `KECCAK` writes from `out` on: the first of the thirteen output cells, the first two (a 256-bit digest), all
-/// thirteen (a state a later block reads), `Window(s, pad)`, two cells holding the output's first 18 bytes from byte
-/// `s` on (`s` even, at most 14) and zeros around them, in the even layout, or `Wide(s, pad)`, all thirteen in the even
-/// layout with each of the six value pairs (`verifier::layout::VALUE_CELLS`) the window at `s` of its value
-/// (`verifier::keccak::VALUE_OFFSETS`). With `pad` (`s` at most 12) each window also holds Keccak-256's first padding
-/// byte, `0x01`, at byte `s + 18` of its pair: the end of a message that ends with the value. Bytecode flags carry the
-/// choice, so the program fixes it, never the prover.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum OutCells {
-    One,
-    Two,
-    All,
-    Window(u8, bool),
-    Wide(u8, bool),
+/// A `KECCAK`'s flags, the bits of one bytecode word (`verifier::layout::KECCAK_FLAG_*`).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct KeccakFlags {
+    pub in_odd: bool,
+    pub w0: bool,
+    pub w1: bool,
+    pub trunc: bool,
+    pub more: bool,
+    pub cont: bool,
+    pub over: bool,
 }
 
-impl OutCells {
-    /// The cells written.
-    pub const fn cells(self) -> usize {
-        match self {
-            Self::One => 1,
-            Self::Two | Self::Window(..) => 2,
-            Self::All | Self::Wide(..) => STATE_CELLS,
-        }
+impl KeccakFlags {
+    /// The bytecode word: `cont` is the even layout's or the odd one's continuation, as `in_odd` says.
+    pub fn word(&self) -> u64 {
+        use verifier::layout::*;
+        let bits = [
+            (self.in_odd, KECCAK_FLAG_IN_ODD),
+            (self.w0, KECCAK_FLAG_W0),
+            (self.w1, KECCAK_FLAG_W1),
+            (self.trunc, KECCAK_FLAG_TRUNC),
+            (self.more, KECCAK_FLAG_MORE),
+            (self.cont && !self.in_odd, KECCAK_FLAG_CONT_EVEN),
+            (self.cont && self.in_odd, KECCAK_FLAG_CONT_ODD),
+            (self.over, KECCAK_FLAG_OVER),
+        ];
+        bits.iter().fold(0, |w, &(f, k)| w | u64::from(f) << k)
     }
 
-    /// The bytecode flags: whether output cell 1 is written, and whether cells `2..13` are.
-    pub const fn flags(self) -> (bool, bool) {
-        (!matches!(self, Self::One), matches!(self, Self::All | Self::Wide(..)))
+    /// Whether the row continues a state.
+    pub fn link(&self) -> bool {
+        self.cont || self.over
     }
-
-    /// A window's byte offset.
-    pub const fn window(self) -> Option<usize> {
-        match self {
-            Self::Window(s, _) | Self::Wide(s, _) => Some(s as usize),
-            _ => None,
-        }
-    }
-
-    /// Whether a window holds the padding's first byte after its value.
-    pub const fn pad(self) -> bool {
-        matches!(self, Self::Window(_, true) | Self::Wide(_, true))
-    }
-}
-
-/// The two cells of a window at byte offset `s` of value `v` (`OutCells::Window`, `OutCells::Wide`): the 18 bytes of
-/// the state `lanes` from byte `verifier::keccak::VALUE_OFFSETS[v]` on, its pieces, from byte `s` on, zeros elsewhere,
-/// as four little-endian limbs, and with `pad` the byte `0x01` at byte `s + 18`.
-///
-/// # Panics
-///
-/// If `s` is past 14, or past 12 with `pad`.
-pub fn window_limbs(s: usize, v: usize, lanes: &[u64], pad: bool) -> [u64; 4] {
-    const VALUE: usize = 2 * verifier::keccak::VALUE_PIECES;
-    let at = verifier::keccak::VALUE_OFFSETS[v];
-    let mut window = [0u8; 32];
-    for (i, byte) in window[s..s + VALUE].iter_mut().enumerate() {
-        *byte = (lanes[(at + i) / 8] >> (8 * ((at + i) % 8))) as u8;
-    }
-    if pad {
-        window[s + VALUE] = 0x01; // Keccak-256's first padding byte
-    }
-    std::array::from_fn(|limb| u64::from_le_bytes(window[8 * limb..8 * limb + 8].try_into().unwrap()))
 }
 
 /// The source `DEREF` stores at `mem[loc_o1·o2]`: a local cell, the return

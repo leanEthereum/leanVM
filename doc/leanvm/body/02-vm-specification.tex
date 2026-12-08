@@ -47,15 +47,16 @@ One way to construct this memory witness $\mem$ is to run the program with a mem
 
 \paragraph{Non determinism}
 
-For a given pair of bytecode and public input, there is in general more than one valid execution: the memory log-size $\kmem$ (with $1\le\kmem\le 30$) and the memory witness (except its first two words) are freely chosen. A program may use this freedom to receive non-deterministic advice: \emph{hints}.
+For a given pair of bytecode and public input, there is in general more than one valid execution: the memory log-size $\kmem$ (with $1\le\kmem\le 30$), the memory witness (except its first two words) and the numbering of the \texttt{KECCAK} executions (below) are freely chosen. A program may use this freedom to receive non-deterministic advice: \emph{hints}.
 
 \paragraph{Operands.} An instruction is an opcode followed by a list of $\K$-valued operands. An operand is either:
 \begin{itemize}
   \item an \emph{fp-relative reference} $o=\gen^{\,j}$, which names the word $\mem[\fp\cdot o]$, at offset $j$ in the current frame;
-  \item one $\K$-limb of an \emph{immediate} ($k_0,k_1$ in \texttt{SET\_CONSTANT}).
+  \item one $\K$-limb of an \emph{immediate} ($k_0,k_1$ in \texttt{SET\_CONSTANT}, $\mathit{imm}$ in \texttt{KECCAK});
+  \item \emph{flags}, bits that select a variant (\texttt{DEREF}'s mode, \texttt{KECCAK}'s $f$).
 \end{itemize}
 
-\paragraph{Instruction set.} The machine implements six instructions.
+\paragraph{Instruction set.} The machine implements seven instructions.
 \begin{center}
 \begin{tabularx}{\textwidth}{@{}llX@{}}
 \hline
@@ -66,7 +67,8 @@ Instruction & Operands & Semantics\\
 \texttt{SET\_CONSTANT} & $[o,k_0,k_1]$ & $\loc{o}=k_0+k_1y$\\
 \texttt{DEREF}         & $[o_1,o_2,o_3;\,\dmode]$ & $\mem[\loc{o_1}\cdot o_2]=\srcsel{\dmode}$ (see below)\\
 \texttt{JUMP}          & $[o_c,o_d,o_f]$ & conditional jump (see below)\\
-\texttt{KECCAK}           & $\begin{array}[t]{@{}l@{}}[o_{m_0},o_{m_1},o_{m_2},o_{m_3},\\ \;\:o_{\mathit{tail}},o_{\mathit{b8}},o_{\mathit{cap}},o_{\mathit{out}};\\ \;\:\mathit{odd}_{\mathit{in}},\mathit{odd}_{\mathit{out}},\\ \;\:\mathit{out}_{\mathit{two}},\mathit{out}_{\mathit{all}},\mathit{read}_{\mathit{out}},\\ \;\:\mathit{win}_0,\mathit{win}_2,\dots,\mathit{win}_{14},\mathit{pad}]\end{array}$ & one Keccak permutation (see below)\\
+\texttt{KECCAK}        & $\begin{array}[t]{@{}l@{}}[o_{m_0},\dots,o_{m_5},o_{\mathit{run}},\\ \;\:o_{\mathit{b8}},o_{\mathit{tok}},o_{\mathit{out}};\,f,\mathit{imm}]\end{array}$ & one Keccak permutation (see below)\\
+\texttt{RANGE}         & $[o_0,o_1,o_2,o_3]$ & each $\loc{o_k}$ is a word below $2^{16}$ (see below)\\
 \hline
 \end{tabularx}
 \end{center}
@@ -91,14 +93,23 @@ Additionally, it asserts $\loc{o_1} \in \K$. It reads $\loc{o_3}$ in every mode,
 
 \vspace{5mm}
 
-\texttt{KECCAK} applies the Keccak-$f[1600]$ permutation~\cite{keccak} to a state of $25$ lanes of $64$ bits held in thirteen cells, two lanes per cell, one per limb. It reads the cells $\loc{o_{m_0}},\dots,\loc{o_{m_3}}$, $\loc{\gen^k\cdot o_{\mathit{tail}}}$ ($k<4$), $\loc{o_{\mathit{b8}}}$ and $\loc{\gen^k\cdot o_{\mathit{cap}}}$ ($k<4$), in this order, and writes the result to the cells $\loc{\gen^k\cdot o_{\mathit{out}}}$ selected by $(\mathit{out}_{\mathit{two}},\mathit{out}_{\mathit{all}})\in\{(0,0),(1,0),(1,1)\}$ (the pair $(0,1)$ is invalid): $k=0$ always, $k=1$ when $\mathit{out}_{\mathit{two}}=1$, and $2\le k<13$ when $\mathit{out}_{\mathit{all}}=1$, leaving the others untouched. Cells are read in the layout $\mathit{odd}_{\mathit{in}}\in\{0,1\}$ and written in the layout $\mathit{odd}_{\mathit{out}}\in\{0,1\}$:
+\texttt{KECCAK} applies the Keccak-$f[1600]$ permutation~\cite{keccak} to a state of $25$ lanes of $64$ bits, lanes $0$ to $16$ its \emph{rate} and lanes $17$ to $24$ its \emph{capacity}. A state's bytes are its lanes' in little-endian order, lane $0$ first, and a cell's are its low limb's then its high limb's, byte $b$ of a limb being its bits $8b$ to $8b+7$ (the coefficients of $x^{8b},\dots,x^{8b+7}$). The flag operand $f=\sum_{k<8}\gen^{k}f_k$ holds eight bits, in this order: $\mathit{odd}_{\mathit{in}}$, $\mathit{w}_0$, $\mathit{w}_1$, $\mathit{trunc}$, $\mathit{more}$, $\mathit{cont}_{\mathrm{e}}$, $\mathit{cont}_{\mathrm{o}}$ and $\mathit{over}$; the last three are the \emph{link} flags, and $\mathit{imm}\in\K$ is an immediate.
+
+\emph{The message.} The instruction reads nine cells: $\loc{o_{m_c}}$ for $c<6$, $\loc{\gen^{c-6}\cdot o_{\mathit{run}}}$ for $c\in\{6,7\}$ and $\loc{o_{\mathit{b8}}}$ for $c=8$. It adds $\mathit{imm}$ to the high limb of cell $1$ and reads the nine cells as lanes $0$ to $16$, one lane a limb, in the layout $\mathit{odd}_{\mathit{in}}\in\{0,1\}$:
 \begin{itemize}
 \item even ($0$): cell $c<8$ holds lanes $(2c,2c+1)$, cell $8$ holds $(16,\cdot)$;
-\item odd ($1$): cell $0$ holds $(\cdot,0)$, cell $1\le c\le8$ holds $(2c-1,2c)$;
-\item both: cell $9\le c<13$ holds $(2c-1,2c)$.
+\item odd ($1$): cell $0$ holds $(\cdot,0)$, cell $1\le c\le8$ holds $(2c-1,2c)$.
 \end{itemize}
-The \emph{free} limb, marked $\cdot$ above (cell $8$ even, cell $0$ odd), is ignored on input and set to zero on output.
+The \emph{free} limb, marked $\cdot$ above (cell $8$ even, cell $0$ odd), is ignored. The \emph{message} $u$ is the state of these seventeen lanes and a zero capacity.
 
-A state's bytes are its lanes' in little-endian order, lane $0$ first, and a cell's are its low limb's then its high limb's, byte $b$ of a limb being its bits $8b$ to $8b+7$ (the coefficients of $x^{8b},\dots,x^{8b+7}$). The flags are bits, and at most one window flag $\mathit{win}_s$ ($s\in\{0,2,\dots,14\}$) is set. The output holds six \emph{values} of $18$ bytes, from its bytes $0$, $32$, $64$, $96$, $136$ and $168$ on: the first $18$ bytes of the even layout's cell pairs $(0,1)$, $(2,3)$, $(4,5)$, $(6,7)$, $(9,10)$ and $(11,12)$. With $\mathit{win}_s=1$ the instruction writes, as cells $0$ and $1$, the $32$ bytes that hold the first value from byte $s$ on and zeros elsewhere, the \emph{window at $s$}; with $\mathit{out}_{\mathit{all}}=1$ too it writes all thirteen cells, each pair the window at $s$ of its value and cell $8$ as in the even layout. A window requires $\mathit{odd}_{\mathit{out}}=0$ and $\mathit{out}_{\mathit{two}}=1$. With $\mathit{pad}=1$, which requires a window at $s\le12$, each window written also holds the byte $\mathtt{01}$ at byte $s+18$ of its pair: Keccak-256's first padding byte, for a hash whose message ends with the value. With $\mathit{read}_{\mathit{out}}=1$ (\emph{place mode}) the cells read hold the permutation's output instead of its input, in the even layout ($\mathit{odd}_{\mathit{in}}=0$), and its input is the state that permutes to it; place mode requires a window, so the instruction writes the first $18$ bytes of a pair of the cells read from byte $s$ on, of each of the six pairs with $\mathit{out}_{\mathit{all}}=1$. Two windows whose bytes do not meet add into the concatenation of their values, which is how a program lays out a hash input of $18$-byte values at even byte offsets (\S\ref{sec:prog-hashing}).
+\emph{The input.} With no link flag set, the permutation's input is $u$. With one set, the instruction continues a state $s$, named by a token (below): under $\mathit{cont}_{\mathrm{e}}$ or $\mathit{cont}_{\mathrm{o}}$ the input is $s+u$, lane by lane, which absorbs $u$ as a sponge block; under $\mathit{over}$ it is $u$ on lanes $0$ to $15$, $s_{16}+u_{16}$ on lane $16$ and $s$ on the capacity, which is the transcript's overwrite step (\S\ref{sec:e2e-fiat-shamir}).
 
+\emph{The output.} Let $h_0,\dots,h_{24}$ be the permutation's output lanes. Under $\mathit{w}_0$ the instruction writes $\loc{o_{\mathit{out}}}=h_0+h_1y$, and under $\mathit{w}_1$ it writes $\loc{\gen\cdot o_{\mathit{out}}}=h_2+h_3y$, the two cells being the output's first $32$ bytes: Keccak-256's digest, after a hash's last block. With $\mathit{trunc}=1$ the second cell is $h_2\bmod x^{16}$ instead, the output's bytes $16$ and $17$ then zeros, so that the two cells hold its first $18$ bytes in a zero-padded $32$-byte \emph{slot}. Under $\mathit{more}$ it writes a token at $\loc{\gen^{2}\cdot o_{\mathit{out}}}$.
 
+\emph{Tokens.} The \texttt{KECCAK} executions of a run are numbered $0,1,2,\dots$ in an order the prover chooses (the rows of the \texttt{KECCAK} table, \S\ref{sec:tab-keccak}). Execution $w$ with $\mathit{more}=1$ writes the token $\gen^{w+1}$. Execution $r$ with a link flag asserts $\loc{o_{\mathit{tok}}}=\gen^{r}$, and the state $s$ it continues is the output of execution $r-1$, or the zero state if $r=0$. A program reads as $o_{\mathit{tok}}$ the cell a $\mathit{more}$ execution $w$ wrote: memory being write-once, the cell holds $\gen^{w+1}$, so the reader is execution $w+1$ and continues $w$'s output. No two executions continue one token, their numbers being distinct, and none continues a token as execution $0$, since $\gen^{w+1}\neq1$. A cell holding any other value lets the prover choose the state continued.
+
+\emph{Valid flags.} Every valid program (\S\ref{sec:e2e-bc}) sets at most one link flag, $\mathit{cont}_{\mathrm{e}}$ and $\mathit{over}$ only with $\mathit{odd}_{\mathit{in}}=0$, $\mathit{cont}_{\mathrm{o}}$ only with $\mathit{odd}_{\mathit{in}}=1$, and $\mathit{trunc}$ only with $\mathit{w}_1$.
+
+\vspace{5mm}
+
+\texttt{RANGE}\ $[o_0,o_1,o_2,o_3]$ asserts, for each $k<4$, that $\loc{o_k}$ is a \emph{word below $2^{16}$}: an element of $\K$ of degree below $16$, so its bytes $2$ to $15$ are zero. A slot's second cell is such a word.

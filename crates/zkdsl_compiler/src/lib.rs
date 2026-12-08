@@ -31,7 +31,7 @@ use std::sync::Arc;
 
 use field::{Base, F64, F128, as_base, g_pow};
 use isa::pretty_integer;
-use isa::{BitsDest, CompiledProgram, DerefMode, Op, OutCells, RHint};
+use isa::{BitsDest, CompiledProgram, DerefMode, KeccakFlags, Op, RHint};
 
 mod ast;
 mod field;
@@ -275,33 +275,17 @@ pub fn disassemble(prog: &[Op]) -> String {
             }
             Op::Keccak {
                 m,
-                tail,
+                run,
                 b8,
-                cap,
+                tok,
                 out,
-                in_odd,
-                out_odd,
-                out_cells,
-                read_out,
-            } => {
-                let layout = |odd: bool| if odd { "odd" } else { "even" };
-                let written = match (*out_cells, out_cells.window()) {
-                    (OutCells::Wide(s, _), _) => format!("wide@{s}"),
-                    (_, Some(s)) => format!("window@{s}"),
-                    (_, None) => layout(*out_odd).to_string(),
-                };
-                let pad = if out_cells.pad() { "+pad" } else { "" };
-                format!(
-                    "KECCAK fp[{out}..+{}] {written}{pad} = {}(fp[{}],fp[{}],fp[{}],fp[{}], tail=fp[{tail}..+4], b8=fp[{b8}], cap=fp[{cap}..+4]) {}",
-                    out_cells.cells(),
-                    if *read_out { "place" } else { "keccak_f" },
-                    m[0],
-                    m[1],
-                    m[2],
-                    m[3],
-                    layout(*in_odd)
-                )
-            }
+                imm,
+                flags,
+            } => format!(
+                "KECCAK fp[{out}..+3] = keccak_f(fp[{}],fp[{}],fp[{}],fp[{}],fp[{}],fp[{}], run=fp[{run}..+2], b8=fp[{b8}], tok=fp[{tok}], imm={imm:#x}) {flags:?}",
+                m[0], m[1], m[2], m[3], m[4], m[5],
+            ),
+            Op::Range { o } => format!("RANGE  fp[{}], fp[{}], fp[{}], fp[{}] < 2^16", o[0], o[1], o[2], o[3]),
         };
         writeln!(out, "{:>6}  {line}", pretty_integer(pc)).unwrap();
     }
@@ -349,24 +333,21 @@ fn resolve(op: &LOp, entry: &HashMap<String, u32>, sentinel: u32, pc0: u32, fram
         },
         LOp::Keccak {
             m,
-            tail,
+            run,
             b8,
-            cap,
+            tok,
             c,
-            in_odd,
-            out_odd,
-            out_cells,
-            read_out,
+            imm,
+            flags,
         } => Op::Keccak {
             m: *m,
-            tail: *tail,
+            run: *run,
             b8: *b8,
-            cap: *cap,
+            tok: *tok,
             out: *c,
-            in_odd: *in_odd,
-            out_odd: *out_odd,
-            out_cells: *out_cells,
-            read_out: *read_out,
+            imm: *imm,
+            flags: *flags,
         },
+        LOp::Range { o } => Op::Range { o: *o },
     }
 }
