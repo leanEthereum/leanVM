@@ -276,6 +276,7 @@ cp "$tmp/arm_test" "$tmp/arm_stripped"
 "$native/.lake/build/bin/check-linked-elf-arm" --no-wrappers "$tmp/arm_test" "$tmp/arm_stripped"
 python3 "$here/test-check-linked-elf-lean.py"
 python3 "$here/fuzz-elf-decoders.py"
+python3 "$here/check-stack-budget.py"
 # The fuzz corpus does not depend on Python's hash seed. Each digest is assigned first, so that a failed run stops the
 # script: two empty digests would compare equal.
 digest1=$(PYTHONHASHSEED=1 python3 "$here/fuzz-elf-decoders.py" --corpus-digest)
