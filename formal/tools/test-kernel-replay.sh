@@ -96,6 +96,21 @@ actual=0
 grep -F "$work/clean: replayed 2 modules" "$work/both.out"
 grep -Fx "error: 2 of 5 modules fail the kernel replay" "$work/both.out"
 
+# `needs` requires a package named `Kraken`, so its replay must replay Kraken's modules: it fails when
+# `.lake/packages/Kraken` is missing, and when no module the project imports lies there.
+project kraken Kraken
+printf 'module\npublic theorem k : (0 : Nat) = 0 := rfl\n' > "$work/kraken/Kraken.lean"
+project needs Needs
+printf '\n[[require]]\nname = "Kraken"\npath = "../kraken"\n' >> "$work/needs/lakefile.toml"
+printf 'module\npublic theorem n : (2 : Nat) = 2 := rfl\n' > "$work/needs/Needs.lean"
+(cd "$work/needs" && lake build -q)
+grep -Eq '"name": *"Kraken"' "$work/needs/lake-manifest.json"
+expect 1 needs
+grep -F "needs/.lake/packages/Kraken/.lake/build/lib/lean does not exist" "$work/needs.out"
+mkdir -p "$work/needs/.lake/packages/Kraken/.lake/build/lib/lean"
+expect 1 needs
+grep -F "no module that the project imports lies in" "$work/needs.out"
+
 actual=0
 "$here/kernel-replay.sh" --jobs 0 "$work/clean" > "$work/usage.out" 2>&1 || actual=$?
 [ "$actual" = 2 ] || { cat "$work/usage.out"; echo "usage: expected exit 2, got $actual" >&2; exit 1; }

@@ -298,10 +298,16 @@ elf_checks() {
   axioms elf Elf.Arm.BinaryBridge NativeRustcArm.BinaryBridge.verifyArmElf_layout \
     NativeRustcArm.BinaryBridge.checkLinkedElfArm_verify
 }
+# The modules of project $1 below its source directories $3... whose names do not match $2, for a footprint that
+# loads them all: Kraken's x86-64 and AArch64 modules cannot be loaded together, so each architecture has its own run.
+modules_in() { (cd "$1" && local skip=$2 && shift 2 && find "$@" -name '*.lean' | sed 's/\.lean$//; s,/,.,g' | grep -v "$skip" | sort | paste -sd ' ' -); }
 elf() {
   no_escapes elf
   lakefiles
   build elf '(Elf|RustcIngest)'
+  axioms elf "Elf $(modules_in elf Arm Elf RustcIngest)" 'Elf.*' 'RustcIngest.*' \
+    NativeRustcX64.Eventually.lift_stripZmmsDf NativeRustcX64.Placed.toStripZmmsDf
+  axioms elf "Elf $(modules_in elf X64 Elf RustcIngest)" 'Elf.*' 'RustcIngest.*'
   if ! wants lean_sig_asm; then
     elf_checks
     replay elf
@@ -340,8 +346,21 @@ lean_sig_asm() {
   lean_sig_asm/rustc/ingest/wrappers.sh --check || fail "lean_sig_asm: a generated wrapper is stale (wrappers.sh)"
   lean_sig_asm/rustc/ingest/faithful.sh || fail "lean_sig_asm: an ingested program is not rustc's (faithful.sh)"
   if wants elf; then elf_checks; fi
-  axioms lean_sig_asm NativeRustcX64 NativeRustcX64.callees NativeRustcX64.Common.rc_data NativeRustcX64.RcAt.of_table
-  axioms lean_sig_asm NativeRustcArm NativeRustcArm.callees NativeRustcArm.Common.rc_data NativeRustcArm.RcAt.of_table
+  axioms lean_sig_asm "NativeRustcX64 $(modules_in lean_sig_asm Arm Native NativeRustc NativeRustcX64)" \
+    'Native.*' 'NativeRustc.*' 'NativeRustcX64.*' \
+    NativeRustcX64.callees NativeRustcX64.Common.rc_data NativeRustcX64.RcAt.of_table NativeRustcX64.rcTable_eq \
+    NativeRustcX64.Mem.Memcpy.memcpy_spec NativeRustcX64.Mem.Memset.memset_spec NativeRustcX64.keccakF_spec \
+    NativeRustcX64.Hasher.Update.update_spec NativeRustcX64.Hasher.Finalize.finalize_spec \
+    NativeRustcX64.Common.Memcpy.code_noZmmsDf NativeRustcX64.Common.Memset.code_noZmmsDf \
+    NativeRustcX64.Common.KeccakF.code_noZmmsDf NativeRustcX64.Common.Update.code_noZmmsDf \
+    NativeRustcX64.Common.Finalize.code_noZmmsDf NativeRustcX64.Eventually.lift_stripZmmsDf \
+    NativeRustcX64.Placed.toStripZmmsDf NativeRustcX64.Spec.keepZmmsDf NativeRustcX64.callees_stripZmmsDf \
+    NativeRustcX64.callees_keepZmmsDf
+  axioms lean_sig_asm "NativeRustcArm $(modules_in lean_sig_asm X64 Native NativeRustc NativeRustcArm)" \
+    'Native.*' 'NativeRustc.*' 'NativeRustcArm.*' \
+    NativeRustcArm.callees NativeRustcArm.Common.rc_data NativeRustcArm.RcAt.of_table NativeRustcArm.rcTable_eq \
+    NativeRustcArm.Mem.Memcpy.memcpy_spec NativeRustcArm.Mem.Memset.memset_spec NativeRustcArm.keccakF_spec \
+    NativeRustcArm.Hasher.Update.update_spec NativeRustcArm.Hasher.Finalize.finalize_spec
   axioms lean_sig_asm SphincsAsm.X64 SphincsAsm.X64.theorems_hold SphincsAsm.X64.linkedElfVerifyConfined \
     SphincsAsm.X64.verifyConfined_iff_verifyCorrect NativeRustcX64.SphincsVerifier.verify_correct \
     NativeRustcX64.SphincsVerifier.verify_confined

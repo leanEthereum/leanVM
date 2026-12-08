@@ -83,6 +83,35 @@ jobs:
           (cd formal/lean_sig_asm && lake build NativeRustcArm.SphincsVerify.Axioms)
           (cd formal/lean_sig_asm && lake build SphincsAsmWitness)
           (cd formal/lean_sig_asm && lake build check-sphincs-bytes-kat run-elf-x64 run-elf-arm fuzz-kraken-x64 check-linked-elf-x64 check-linked-elf-arm fuzz-decoder-x64 fuzz-decoder-arm lockstep-arm)
+      # Every declaration of every module of both projects (`ROOT.*`), and each theorem that the shared base states,
+      # depends on Lean's three standard axioms at most, as `check-all.sh` checks it. Kraken's x86-64 and AArch64
+      # modules cannot be loaded together, so each architecture has its own run.
+      - name: Check the axiom footprint
+        working-directory: formal
+        run: |
+          set -o pipefail
+          modules_in() { (cd "$1" && local skip=$2 && shift 2 && find "$@" -name '*.lean' | sed 's/\.lean$//; s,/,.,g' | grep -v "$skip" | sort | paste -sd ' ' -); }
+          footprint() { local dir=$1 modules=$2; shift 2; (cd "$dir" && lake env bash ../tools/axiom-footprint.sh "$dir" "$modules" "$@"); }
+          {
+            footprint elf "Elf $(modules_in elf Arm Elf RustcIngest)" 'Elf.*' 'RustcIngest.*' \
+              NativeRustcX64.Eventually.lift_stripZmmsDf NativeRustcX64.Placed.toStripZmmsDf
+            footprint elf "Elf $(modules_in elf X64 Elf RustcIngest)" 'Elf.*' 'RustcIngest.*'
+            footprint lean_sig_asm "NativeRustcX64 $(modules_in lean_sig_asm Arm Native NativeRustc NativeRustcX64)" \
+              'Native.*' 'NativeRustc.*' 'NativeRustcX64.*' \
+              NativeRustcX64.callees NativeRustcX64.Common.rc_data NativeRustcX64.RcAt.of_table NativeRustcX64.rcTable_eq \
+              NativeRustcX64.Mem.Memcpy.memcpy_spec NativeRustcX64.Mem.Memset.memset_spec NativeRustcX64.keccakF_spec \
+              NativeRustcX64.Hasher.Update.update_spec NativeRustcX64.Hasher.Finalize.finalize_spec \
+              NativeRustcX64.Common.Memcpy.code_noZmmsDf NativeRustcX64.Common.Memset.code_noZmmsDf \
+              NativeRustcX64.Common.KeccakF.code_noZmmsDf NativeRustcX64.Common.Update.code_noZmmsDf \
+              NativeRustcX64.Common.Finalize.code_noZmmsDf NativeRustcX64.Eventually.lift_stripZmmsDf \
+              NativeRustcX64.Placed.toStripZmmsDf NativeRustcX64.Spec.keepZmmsDf NativeRustcX64.callees_stripZmmsDf \
+              NativeRustcX64.callees_keepZmmsDf
+            footprint lean_sig_asm "NativeRustcArm $(modules_in lean_sig_asm X64 Native NativeRustc NativeRustcArm)" \
+              'Native.*' 'NativeRustc.*' 'NativeRustcArm.*' \
+              NativeRustcArm.callees NativeRustcArm.Common.rc_data NativeRustcArm.RcAt.of_table NativeRustcArm.rcTable_eq \
+              NativeRustcArm.Mem.Memcpy.memcpy_spec NativeRustcArm.Mem.Memset.memset_spec NativeRustcArm.keccakF_spec \
+              NativeRustcArm.Hasher.Update.update_spec NativeRustcArm.Hasher.Finalize.finalize_spec
+          } 2>&1 | tee "$RUNNER_TEMP/axioms.txt"
       # Again with the packages that the build fetched (Kraken's checkout among them).
       - name: Forbid kernel-skipping options in the fetched lakefiles
         run: python3 -I formal/tools/lakefile-scan.py formal
@@ -92,7 +121,7 @@ jobs:
           ./rustc/ingest/wrappers.sh --check
           ./rustc/ingest/faithful.sh
       # `linkedElfVerifyConfined` takes the wrapper mode as its argument, so one footprint covers every mode.
-      - name: Check the axiom footprint
+      - name: Check the axiom footprint of the leanSPHINCS end theorems
         working-directory: formal/lean_sig_asm
         run: |
           {

@@ -120,10 +120,10 @@ theorem first_step {k : Nat} (hp : Placed Common.KeccakF.code k) {m0 : MachineDa
   · have hslots₀ : AllOf (fun p : Nat × Nat =>
         env.load 0 p.1 8 = (Keccak.lane (stAfter m0 i) p.2).toBitVec) laneSlots :=
       allOf_imp (fun p _ h => load_of_wordAt (env := env) (r := 0) (off := p.1) h) hA.slots
-    have hregs := first_regs firstBody hm' hb0 hA.regs hslots₀ hA.par hrcl
+    have hregs := first_regs firstBody hm' hA.regs hslots₀ hA.par hrcl
     have hslots := first_slots firstBody hm' hb0 hA.regs hslots₀ hA.par hrcl
     have hpar := first_par firstBody hm' hb0 hA.regs hslots₀ hA.par hrcl
-    have hrot := first_rot_r9 firstBody hm' hb0 hA.regs hslots₀ hA.par hrcl
+    have hrot := first_rot_r9 (rc := keccakRC.getD i 0) firstBody hm' hb0 hA.regs hslots₀ hA.par
     have hl : ∀ p ∈ midLaneRegs, p.2 < 25 := by decide
     have hs : ∀ p ∈ midLaneSlots, p.2 < 25 := by decide
     have hc : ∀ p ∈ midParRegs, p.2 < 5 := by decide
@@ -187,8 +187,8 @@ theorem second_step {k : Nat} (hp : Placed Common.KeccakF.code k) {m0 : MachineD
   · have hslots₀ : AllOf (fun p : Nat × Nat =>
         env.load 0 p.1 8 = (Keccak.lane (stAfter m0 (i + 1)) p.2).toBitVec) midLaneSlots :=
       allOf_imp (fun p _ h => load_of_wordAt (env := env) (r := 0) (off := p.1) h) hA.slots
-    have hregs := second_regs secondBody hm' hb0 hA.regs hslots₀ hA.par hrcl hA.rot
-    have hslots := second_slots secondBody hm' hb0 hA.regs hslots₀ hA.par hrcl hA.rot
+    have hregs := second_regs secondBody hm' hA.regs hslots₀ hA.par hrcl hA.rot
+    have hslots := second_slots (rc := keccakRC.getD (i + 1) 0) secondBody hm' hb0 hA.regs hslots₀ hA.par hA.rot
     have hpar := second_par secondBody hm' hb0 hA.regs hslots₀ hA.par hrcl hA.rot
     have hl : ∀ p ∈ laneRegs, p.2 < 25 := by decide
     have hs : ∀ p ∈ laneSlots, p.2 < 25 := by decide

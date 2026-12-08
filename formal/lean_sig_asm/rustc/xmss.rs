@@ -7,13 +7,17 @@ use lean_xmss::{LeanXmssPublicKey, LeanXmssSignature, MESSAGE_LEN, PUB_KEY_SIZE,
 /// The input's first word in the context.
 const INPUT: usize = 1024 / 8;
 
+/// The input's words: the public key (4), the message (4), the leaf index (1), then the signature's other bytes.
+const WORDS: usize = 9 + (SIG_SIZE - 4) / 8;
+const _: () = assert!(PUB_KEY_SIZE == 4 * 8 && MESSAGE_LEN == 4 * 8 && (SIG_SIZE - 4) % 8 == 0);
+
 /// Verifies a leanXMSS signature read from the input words of the context at `ctx`: returns 1 when it verifies, else 0.
 ///
 /// # Safety
 /// `ctx` is non-null and 8-byte aligned. Pointer arithmetic from `ctx` through
-/// `ctx.add(128 + 309)` stays within one allocation, allowing its one-past end,
+/// `ctx.add(128 + WORDS)` (`WORDS` is 203) stays within one allocation, allowing its one-past end,
 /// and does not wrap.
-/// The 309 `u64` words starting 1024 bytes after `ctx` are initialized, readable,
+/// The `WORDS` `u64` words starting 1024 bytes after `ctx` are initialized, readable,
 /// and remain unchanged throughout the call. No other context bytes are read.
 /// Their contents are unrestricted; the leaf index uses only its low 32 bits.
 /// The input region is disjoint from the callee's stack.
@@ -21,9 +25,9 @@ const INPUT: usize = 1024 / 8;
 /// inputs from the caller's allocations or statics always satisfy this.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn xmss_verify(ctx: *const u64) -> u64 {
-    // SAFETY: the caller supplies 309 initialized, readable words from byte 1024 after `ctx`, 8-byte aligned, unchanged
-    // during the call, in one allocation that `ctx.add(INPUT + 309)` does not leave.
-    let words = unsafe { core::slice::from_raw_parts(ctx.add(INPUT), 309) };
+    // SAFETY: the caller supplies `WORDS` initialized, readable words from byte 1024 after `ctx`, 8-byte aligned,
+    // unchanged during the call, in one allocation that `ctx.add(INPUT + WORDS)` does not leave.
+    let words = unsafe { core::slice::from_raw_parts(ctx.add(INPUT), WORDS) };
     let mut pk = [0; PUB_KEY_SIZE];
     let mut message = [0; MESSAGE_LEN];
     let mut sig = [0; SIG_SIZE];

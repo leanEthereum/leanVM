@@ -8,6 +8,8 @@
 # metaprogram that writes the environment) fails here, though `#print axioms` lists no axiom for it.
 # The modules of a project `DIR` are those that `DIR` builds and has a source file for, and the
 # modules of their import closure in the `Kraken` package (`KernelReplay.lean`, mode `list`). A
+# project whose `lake-manifest.json` names `Kraken` fails unless `DIR/.lake/packages/Kraken` holds
+# built modules that its modules import. A
 # module is replayed by `leanchecker MODULE`, which also replays at once each module whose name
 # extends `MODULE` and crashes on such a module: `KernelReplay.lean`, mode `replay`, replays that
 # module alone. `--jobs N` (default: the number of processors) runs N replays at a time.
@@ -66,8 +68,12 @@ for dir in "$@"; do
   cd "$dir"
   export KERNEL_REPLAY_PATH
   KERNEL_REPLAY_PATH=$(lake env printenv LEAN_PATH)
-  LEAN_PATH= lean --run "$here/KernelReplay.lean" list "$KERNEL_REPLAY_PATH" "$dir" \
-    "$dir/.lake/packages/Kraken/.lake/build/lib/lean" > "$work/list"
+  packages=()
+  if [ -f lake-manifest.json ] && grep -Eq '"name": *"Kraken"' lake-manifest.json; then
+    packages+=("$dir/.lake/packages/Kraken/.lake/build/lib/lean")
+  fi
+  LEAN_PATH= lean --run "$here/KernelReplay.lean" list "$KERNEL_REPLAY_PATH" "$dir" ${packages[@]+"${packages[@]}"} \
+    > "$work/list"
   n=$(wc -l < "$work/list")
   alone=$(grep -c '^prefix ' "$work/list" || true)
   export KERNEL_REPLAY_OUT=$work/out

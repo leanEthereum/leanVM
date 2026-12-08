@@ -21,6 +21,10 @@ proved from its blocks run by the verified symbolic executor (`NativeRustcX64.Sy
 callees' contracts. The loader hypothesis `GotAt` gives the reached symbols' addresses in their
 ordinary-memory GOT slots, pairwise apart and apart from the stack and protected areas.
 The build fails if an axiom footprint grows beyond Lean's three standard axioms.
+
+The five shared functions meet their contracts wherever they are placed (`callees`), and keep the
+vector registers and the direction flag (`callees_keepZmmsDf`); the round constants in rustc's data
+are Keccak's (`Common.rc_data`, `RcAt.of_table`). Their axioms are pinned below.
 -/
 
 /-- info: 'NativeRustcX64.Mem.Memcpy.memcpy_spec' depends on axioms: [propext, Classical.choice, Quot.sound] -/
@@ -66,3 +70,7 @@ The build fails if an axiom footprint grows beyond Lean's three standard axioms.
 /-- info: 'NativeRustcX64.RcAt.of_table' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms NativeRustcX64.RcAt.of_table
+
+/-- info: 'NativeRustcX64.callees_keepZmmsDf' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms NativeRustcX64.callees_keepZmmsDf
