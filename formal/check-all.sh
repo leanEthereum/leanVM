@@ -259,7 +259,8 @@ lean_xmss() {
   cache_get lean_xmss
   build lean_xmss '(LeanXmss|XmssSecurity)'
   axioms lean_xmss XmssSecurity XmssSecurity.leanXmss_rom_adversary_bound \
-    XmssSecurity.leanXmss_rpm_security XmssSecurity.leanXmssStronglyUnforgeable_iff_vcv
+    XmssSecurity.leanXmss_rpm_security XmssSecurity.leanXmssStronglyUnforgeable_iff_vcv \
+    LeanXmss.Correctness.verifyWithKeccak_keygen_sign
 }
 
 lean_sphincs() {

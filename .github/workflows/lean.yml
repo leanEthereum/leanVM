@@ -203,6 +203,7 @@ jobs:
           lake env bash ../tools/axiom-footprint.sh lean_xmss XmssSecurity \
             XmssSecurity.leanXmss_rom_adversary_bound XmssSecurity.leanXmss_rpm_security \
             XmssSecurity.leanXmssStronglyUnforgeable_iff_vcv \
+            LeanXmss.Correctness.verifyWithKeccak_keygen_sign \
             2>&1 | tee "$RUNNER_TEMP/axioms.txt"
       - uses: actions/upload-artifact@v4
         with:

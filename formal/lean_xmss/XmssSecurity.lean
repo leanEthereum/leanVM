@@ -2,6 +2,7 @@ module
 
 public import XmssSecurity.EndRpm
 public import Common.WithHash
+public import LeanXmss.Correctness
 
 /-! # The end theorem of leanXMSS
 
@@ -49,5 +50,13 @@ example : Bridge.romAdversarySlack + 1 = LeanXmss.RandomPermutationModel.securit
 [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms leanXmssStronglyUnforgeable_iff_vcv
+
+/-! leanXMSS correctness, no end statement: over Keccak-f[1600], the public key verifies every
+signature signing returns. -/
+
+/-- info: 'LeanXmss.Correctness.verifyWithKeccak_keygen_sign' depends on axioms:
+[propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms LeanXmss.Correctness.verifyWithKeccak_keygen_sign
 
 end XmssSecurity
