@@ -11,9 +11,10 @@
 # - formal/lean_sig_asm/rustc/{SHA256SUMS,asm/signatures-*.s,asm/wrapper-*.s}:
 #   bindings/proved_sphincs/build.rs assembles and verifies the proved Linux leanSPHINCS
 #   assembly and its wrappers from these files.
-# - rust-toolchain.toml, a copy of bindings/python/rust-toolchain.toml: pip builds from the sdist's
-#   root, and build.rs takes llvm-objcopy from the toolchain's llvm-tools component, which this
-#   file makes rustup install.
+# - rust-toolchain.toml, with the channel of bindings/python/rust-toolchain.toml, rustup's minimal
+#   profile and only the llvm-tools component: pip builds from the sdist's root, and build.rs takes
+#   llvm-objcopy from llvm-tools, which this file makes rustup install, without the tools that only
+#   development uses (rustfmt, clippy).
 set -eu
 
 if [ "$#" -ne 1 ]; then
@@ -37,7 +38,10 @@ cp "$repo_dir/bindings/.cargo/config.toml" "$work/$name/.cargo/"
 for file in $(cd "$repo_dir" && find crates/experimental_tiers -name Cargo.toml); do
     cp "$repo_dir/$file" "$work/$name/$file"
 done
-cp "$repo_dir/bindings/python/rust-toolchain.toml" "$work/$name/"
+channel=$(sed -n 's/^channel = //p' "$repo_dir/bindings/python/rust-toolchain.toml")
+test -n "$channel"
+printf '[toolchain]\nchannel = %s\nprofile = "minimal"\ncomponents = ["llvm-tools"]\n' "$channel" \
+    > "$work/$name/rust-toolchain.toml"
 mkdir -p "$work/$name/formal/lean_sig_asm/rustc/asm"
 cp "$repo_dir/formal/lean_sig_asm/rustc/SHA256SUMS" "$work/$name/formal/lean_sig_asm/rustc/"
 cp "$repo_dir/formal/lean_sig_asm/rustc/asm/signatures-x86_64.s" \
