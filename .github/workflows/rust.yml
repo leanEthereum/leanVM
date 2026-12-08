@@ -272,10 +272,10 @@ jobs:
       - name: Check formatting
         run: cargo fmt --all -- --check
 
+  # Not selected by `changes`: machete reads every Cargo manifest, `bindings/` and `formal/lean_vm/scripts/`
+  # included, which select no Rust job.
   machete:
     name: Unused dependencies
-    needs: changes
-    if: ${{ !cancelled() && needs.changes.outputs.rust != 'false' }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4

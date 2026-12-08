@@ -50,7 +50,18 @@ jobs:
           fetch-depth: 2
       - name: Test the selection
         run: python3 -I -m unittest discover -s .github/scripts -p test_affected.py
+      # The base's copy of the selection decides, so that a pull request cannot skip its own jobs by changing the
+      # selection: the base's rules select every job for a change to `affected.py`, its test or `changes.yml`. The
+      # test above checks the pull request's copy. Without a base copy (another event, or a base without the
+      # script), the checked-out one decides, and it selects every job on any event but a pull request.
       - id: affected
         name: Select the jobs
         shell: bash
-        run: python3 -I .github/scripts/affected.py | tee -a "$GITHUB_OUTPUT"
+        run: |
+          script=.github/scripts/affected.py
+          if [ "$GITHUB_EVENT_NAME" = pull_request ] &&
+            git show HEAD^1:.github/scripts/affected.py > .github/scripts/affected-base.py 2> /dev/null; then
+            script=.github/scripts/affected-base.py
+          fi
+          echo "selection: $script" >&2
+          python3 -I "$script" | tee -a "$GITHUB_OUTPUT"

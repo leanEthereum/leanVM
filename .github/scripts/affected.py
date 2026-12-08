@@ -57,7 +57,8 @@ RULES = [
      LEAN, None),
     # `guest-export`, which the `statement` job runs.
     (r"formal/(?P<p>lean_vm)/scripts/(Cargo\.(toml|lock)|guest-export/.*)", {"statement"}, "p"),
-    (r"formal/(?P<p>[^/]+)/(lakefile\.toml|lake-manifest\.json|lean-toolchain)", SCANS, "p"),
+    # A `lakefile.lean` too, which Lake can read instead of a `lakefile.toml`.
+    (r"formal/(?P<p>[^/]+)/(lakefile\.(toml|lean)|lake-manifest\.json|lean-toolchain)", SCANS, "p"),
     (r"formal/(?P<p>[^/]+)/(.+/)?Statement(/.*|\.lean)", SCANS, "p"),
     (r"formal/(?P<p>[^/]+)/.*", NONE, "p"),
     # `formal/lean_sig_asm/rustc/build.sh` compiles them into the assembly that `lean_sig_asm` proves.

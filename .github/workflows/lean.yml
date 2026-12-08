@@ -41,6 +41,25 @@ jobs:
   changes:
     uses: ./.github/workflows/changes.yml
 
+  # The scans that read every project, on every run whatever the selection: no lakefile skips the kernel or loads
+  # native code (`lakefile-scan.py`), the statements' import fences and owners (`statement-scan.py`), and no proof
+  # escape in any project (`escape-scan.py`). A project's own job repeats its part.
+  lean-scans:
+    name: Lean scans
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Test the scanners
+        run: |
+          bash formal/tools/test-lakefile-scan.sh
+          bash formal/tools/test-statement-scan.sh
+          bash formal/tools/test-escape-scan.sh
+      - name: Scan every project
+        run: |
+          python3 -I formal/tools/lakefile-scan.py formal
+          python3 -I formal/tools/statement-scan.py --codeowners .github/CODEOWNERS formal
+          dirname formal/*/lakefile.toml | xargs python3 -I formal/tools/escape-scan.py
+
   # The statement: definitions and end statements only (`Statement/`), what every other job proves. It
   # requires no package and imports only `Std.Data.HashMap`, beside Lean's prelude.
   statement:
@@ -490,8 +509,8 @@ jobs:
 
   # A failed nightly run opens an issue, or comments on the open one.
   nightly-failure:
-    needs: [ changes, statement, common, lean-xmss-formalization, lean-sphincs-formalization, lean-da-formalization,
-             lean-vm-formalization, lean-sig-asm-formalization ]
+    needs: [ changes, lean-scans, statement, common, lean-xmss-formalization, lean-sphincs-formalization,
+             lean-da-formalization, lean-vm-formalization, lean-sig-asm-formalization ]
     if: failure() && github.event_name == 'schedule'
     runs-on: ubuntu-latest
     permissions:
