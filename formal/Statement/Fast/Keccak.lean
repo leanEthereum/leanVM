@@ -277,14 +277,13 @@ theorem keccakLoop_lanes (i : Nat) (a : KeccakState) :
   · rename_i h
     have : keccakRC.drop i = [] := List.drop_eq_nil_of_le (by simp [keccakRC]; omega)
     rw [this, List.foldl_nil]
-    apply Vector.ext
-    intro j hj
-    match j, hj with
-    | n + 25, h => exact absurd h (by omega)
-    | 0, _ | 1, _ | 2, _ | 3, _ | 4, _ | 5, _ | 6, _ | 7, _ | 8, _ | 9, _ | 10, _ | 11, _ | 12, _
-    | 13, _ | 14, _ | 15, _ | 16, _ | 17, _ | 18, _ | 19, _ | 20, _ | 21, _ | 22, _ | 23, _
-    | 24, _ =>
-      simp [Keccak.lane, Array.getD_eq_getD_getElem?]
+    apply Vector.toArray_inj.mp
+    change ((List.range 25).map (Keccak.lane a)).toArray = a.toArray
+    apply Array.ext
+    · simp
+    · intro j _ hj
+      simp only [List.getElem_toArray, List.getElem_map, List.getElem_range, Keccak.lane,
+        Array.getD_eq_getD_getElem?, getElem?_pos a.toArray j hj, Option.getD_some]
 termination_by 24 - i
 
 /-- Keccak-f[1600] on scalars. -/
