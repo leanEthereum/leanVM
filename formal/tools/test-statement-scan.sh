@@ -392,13 +392,13 @@ cat > "$TMP/co_repo/formal/lean_sig_asm/SphincsAsm/X64.lean" <<'EOF'
 module
 public import SphincsAsm.Statement.X64
 EOF
+# Only the files of `formal/elf` and `formal/lean_sig_asm` need owners: the statement's
+# `Statement.LeanSphincs`, in the closure, and the CODEOWNERS file itself have none here.
 cat > "$TMP/co_repo/.github/CODEOWNERS" <<'EOF'
-/.github/CODEOWNERS @owner
-/formal/Statement/ @owner
 /formal/lean_sig_asm/SphincsAsm/ @owner
 /formal/lean_sig_asm/Native/Sphincs/Layout.lean @owner
 EOF
-NAME="--codeowners: full transitive closure covered" \
+NAME="--codeowners: the assembly projects' closure covered, nothing else owned" \
   expect_accept statement-scan.py --codeowners "$TMP/co_repo/.github/CODEOWNERS" "$TMP/co_repo/formal"
 
 grep -v 'Layout.lean' "$TMP/co_repo/.github/CODEOWNERS" > "$TMP/co_repo/.github/CODEOWNERS.missing"
