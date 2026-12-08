@@ -56,7 +56,7 @@ pub(crate) struct Krow {
 pub(crate) struct Rrow {
     pub(crate) pc: u32,
     pub(crate) fp: u32,
-    pub(crate) r: [u32; 4],
+    pub(crate) r: [u32; verifier::layout::RANGE_CELLS],
     pub(crate) bytecode_read: u32,
 }
 
@@ -72,7 +72,7 @@ pub(crate) struct Trace {
     pub(crate) range: Vec<Rrow>,
     pub(crate) bytecode_count: Vec<u32>, // per-pc execution count; the column holds g^{A[pc]}
     /// Per `RANGE` row, the `RANGE16` read count of each cell, and per word of `RANGE16` its final count.
-    pub(crate) range_reads: Vec<[u32; 4]>,
+    pub(crate) range_reads: Vec<[u32; verifier::layout::RANGE_CELLS]>,
     pub(crate) range_count: Vec<u32>,
     /// One past the highest access count, of a cell, a pc or a `RANGE16` word: the `g`-powers a fill looks up.
     pub(crate) counts: usize,

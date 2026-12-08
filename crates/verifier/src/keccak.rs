@@ -32,15 +32,20 @@ pub const PIECE_LANE: usize = 2;
 pub const OUTPUT_WORDS: usize = STATE_LANES + 1;
 const _: () = assert!(OUTPUT_WORDS <= 1 << LANE_BITS);
 
-/// A step's output words, as field words: lane `l`, then the piece, the low 16 bits of lane [`PIECE_LANE`].
+/// A step's output words, as field words: lane `l`, then the [`piece`].
 pub fn output_words(output: &[u64; STATE_LANES]) -> [u64; OUTPUT_WORDS] {
     std::array::from_fn(|w| {
         if w < STATE_LANES {
             output[w]
         } else {
-            output[PIECE_LANE] & 0xFFFF
+            piece(output[PIECE_LANE])
         }
     })
+}
+
+/// A state's piece, its bytes 16 and 17, from its lane [`PIECE_LANE`]: that lane's low 16 bits.
+pub fn piece(lane: u64) -> u64 {
+    lane & 0xFFFF
 }
 
 /// Sixteen bits embed in a binary polynomial of degree at most 23, and a product of two embeddings projects to the

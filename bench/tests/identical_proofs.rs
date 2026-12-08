@@ -2,8 +2,8 @@
 //! statement, byte for byte: three leaves (leanXMSS signatures and blobs, leanSPHINCS signatures, both schemes and
 //! blobs, with enough signatures of each that experimental runs both signature loops as parallel segments), a recursion
 //! node over them, at the four rates, and a second-level node over that node, a leaf and a raw signature; the same
-//! refusal of a forged signature the native pre-check misses; every compiler test program, or the same refusal; and a
-//! hand-assembled `DEREF` past the cells its run used.
+//! refusal of a forged signature the native pre-check misses; every compiler test program, or the same refusal; a
+//! hand-assembled `DEREF` past the cells its run used; and the same refusal of a `KECCAK` token's misuse.
 //! Both trees' thread pools live in this one process, and libtest may run the tests at once: both pools can then be
 //! busy together, and either can take dispatches from several tests, which its dispatch lock serializes.
 
@@ -160,5 +160,34 @@ fn deref_offset_past_the_used_cells_proves_identically() {
     for tier in __tiers_here() {
         let experimental = __with_tier(tier, || prove::<ExperimentalProver>(&program, public_input, &[], 1));
         assert!(experimental == stable, "{tier:?}: the provers disagree");
+    }
+}
+
+/// A `KECCAK` token is only copied or continued: a token written to a written cell, or used as data, is refused, by
+/// both provers alike.
+#[test]
+fn token_misuse_is_refused_identically() {
+    let first = "st = StackBuf(3)\n    keccak_cells([1, 2], st, final=0)";
+    let cases = [
+        ("keccak_cells([1, 2], st, final=0)", "no token goes there"),
+        ("d = StackBuf(2)\n    keccak([st[2], 0], [0, 0], d)", "used as data"),
+        ("y = StackBuf(1)\n    y[0] = st[2] + 1", "used as data"),
+        ("y = StackBuf(1)\n    y[0] = st[2] * GEN", "used as data"),
+        ("p = GEN ** 0\n    p[1] = st[2]", "used as data"),
+    ];
+    let public_input = [E::new(0, 0); 2];
+    for (misuse, fault) in cases {
+        let src = format!("def main():\n    {first}\n    {misuse}\n    return\n");
+        let program = Program::from(zkdsl_compiler::compile(&zkdsl_compiler::parse(&src).unwrap()));
+        let stable = prove::<StableProver>(&program, public_input, &[], 1);
+        assert!(
+            stable.as_ref().is_err_and(|e| e.contains(fault)),
+            "{misuse}: {:?}",
+            stable.map(drop)
+        );
+        for tier in __tiers_here() {
+            let experimental = __with_tier(tier, || prove::<ExperimentalProver>(&program, public_input, &[], 1));
+            assert!(experimental == stable, "{tier:?}: {misuse}: the provers disagree");
+        }
     }
 }

@@ -79,7 +79,7 @@ fn visit(op: &mut LOp, f: &mut dyn FnMut(&mut Off, Role)) {
             if flags.link() {
                 f(tok, Role::Use);
             }
-            f(c, Role::OutRun(3));
+            f(c, Role::OutRun(isa::STATE_CELLS as u32));
         }
         LOp::Range { o } => {
             for x in o {

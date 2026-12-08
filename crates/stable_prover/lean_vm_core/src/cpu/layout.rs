@@ -13,7 +13,7 @@ pub use verifier::layout::QKECCAK;
 /// Every column, the shared ones then each table's, at [`GLOBAL_COLUMN_BASES`].
 pub(crate) const N_COLUMNS: usize = GLOBAL_COLUMN_BASES[tables::N_TABLES - 1] + TABLE_WIDTHS[tables::N_TABLES - 1];
 
-/// A KECCAK column that `q_keccak` carries. Both kinds are virtual, with no placement of their own.
+/// A KECCAK column with no placement of its own: one that `q_keccak` carries, or a virtual one.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum KeccakLane {
     /// A column whose words are `q_keccak`'s slot `s`, so a claim on it is a claim on that slot: an input lane
@@ -26,6 +26,13 @@ pub enum KeccakLane {
     Prev(usize),
     /// The row index `g^row`, whose claim the verifier evaluates.
     Index,
+}
+
+impl KeccakLane {
+    /// Whether the column has no words in the commitment: an output word, a previous lane or the index.
+    pub fn is_virtual(self) -> bool {
+        !matches!(self, Self::Slot(_))
+    }
 }
 
 /// What `q_keccak` holds for the global column `col`, if it holds anything: a value lane of
@@ -304,12 +311,7 @@ pub(crate) fn build(program: &Program, exec: &Execution, l: Layout) -> Witness {
     // An output lane is in neither the stack nor `q_keccak`, but the bus reads it: it has a buffer of its own.
     let steps = 1 << l.taus[verifier::layout::OP_KECCAK];
     let mut virt: Vec<(usize, Vec<F64>)> = (0..N_COLUMNS)
-        .filter(|&i| {
-            matches!(
-                keccak_value(i),
-                Some(KeccakLane::Output(_) | KeccakLane::Prev(_) | KeccakLane::Index)
-            )
-        })
+        .filter(|&i| keccak_value(i).is_some_and(KeccakLane::is_virtual))
         .map(|i| (i, vec![F64::ZERO; steps]))
         .collect();
     for (i, buf) in virt.iter_mut() {

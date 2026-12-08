@@ -221,8 +221,7 @@ def keccak(
     *,
     tail=None,
     len: Optional[int] = None,
-    cap=None,
-    pad_tail: Optional[int] = None,
+    state=None,
     trunc: Optional[int] = None,
     imm: Optional[int] = None,
 ) -> None:
@@ -238,16 +237,16 @@ def keccak(
     cell keeps bytes 16 and 17 and is zero above them. `imm=`, a compile-time
     64-bit word, is added to the high limb of message cell 1.
 
-    `cap=` makes it the Fiat-Shamir duplex step in overwrite mode, with no
+    `state=` makes it the Fiat-Shamir duplex step in overwrite mode, with no
     padding: the eight message cells overwrite lanes 0..16, and lanes 16..25,
-    the transcript's capacity, are those of the state whose token `cap` holds (a
-    3-cell run a keccak wrote, or its token cell). `out` is then a 3-cell run:
+    the transcript's capacity, are those of the state whose token `state` holds
+    (a 3-cell run a keccak wrote, or its token cell). `out` is then a 3-cell run:
     the digest, then the new state's token.
 
     Message and output operands are StackBufs or slices `buf[lo:hi]` of the right
     size, or lists of words (a literal `0` is known to be zero); heap runs are
     bridged through the stack, one DEREF per cell."""
-    _ = a, b, out, tail, len, cap, pad_tail, trunc, imm
+    _ = a, b, out, tail, len, state, trunc, imm
 
 
 def keccak_cells(

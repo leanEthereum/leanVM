@@ -36,8 +36,7 @@ pub fn schema() -> &'static Schema {
     })
 }
 
-/// A KECCAK column that `q_keccak` carries. Both kinds are VIRTUAL, with no placement of
-/// their own.
+/// A KECCAK column with no placement of its own: one that `q_keccak` carries, or a virtual one.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum KeccakLane {
     /// A column whose words ARE `q_keccak`'s slot `s`, so a claim on it is a claim on that
@@ -49,6 +48,13 @@ pub enum KeccakLane {
     Prev(usize),
     /// The row index `g^row`, whose claim the verifier evaluates.
     Index,
+}
+
+impl KeccakLane {
+    /// Whether the column has no words in the commitment: an output word, a previous lane or the index.
+    pub fn is_virtual(self) -> bool {
+        !matches!(self, Self::Slot(_))
+    }
 }
 
 /// Slots of `q_keccak` no committed state occupies: the lanes of the states a step commits,
@@ -149,9 +155,9 @@ pub struct Layout {
 /// announce it).
 pub(crate) struct Witness {
     pub(crate) q: Vec<F64>,
-    /// The KECCAK output lanes' values as `(global column index, values)`. They carry
-    /// data for the bus but are not committed, so they are not in `q`.
-    pub(crate) virt: Vec<(usize, Vec<F64>)>,
+    /// The KECCAK table's virtual columns, which the bus reads but nothing commits: each output word after a zero
+    /// word, so that the previous row's lane is its output lane one row up, then the row index.
+    pub(crate) virt: (Vec<Vec<F64>>, Vec<F64>),
     pub(crate) layout: Layout,
     pub(crate) log_mem: usize,
     /// What the Keccak reduction needs beside `q`, which holds the states it rebuilds its witness from.
@@ -176,9 +182,16 @@ impl Witness {
                 _ => &self.q[p.offset..][..1 << p.n_vars],
             })
             .collect();
-        for (i, buf) in &self.virt {
-            cols[*i] = buf;
+        use tables::keccakt::{IDX, V_OUT, V_PREV};
+        let base = schema().base[verifier::layout::OP_KECCAK];
+        let (words, index) = &self.virt;
+        for (w, word) in words.iter().enumerate() {
+            cols[base + V_OUT + w] = &word[1..];
+            if w < primitives::hash::STATE_LANES {
+                cols[base + V_PREV + w] = &word[..steps];
+            }
         }
+        cols[base + IDX] = index;
         cols
     }
 
@@ -382,7 +395,8 @@ pub(crate) fn build(program: &Program, exec: &Execution, l: Layout, keccak_block
     let sch = schema();
     // g^0..g^{span-1}, so a pc/frame/offset/count fill is a lookup: a frame base or a frame
     // offset is below the cells the run used (a DEREF's `o2` need not be, `FillCtx::g_at`).
-    let span = exec.mem_used.max(bytecode_size).max(tr.counts);
+    let steps = 1 << l.taus[verifier::layout::OP_KECCAK];
+    let span = exec.mem_used.max(bytecode_size).max(tr.counts).max(steps);
     let gpow = primitives::field::g_powers(span);
 
     // `l`, the public layout (flush/count blocks, placements, boundary, taus), is a pure
@@ -400,22 +414,19 @@ pub(crate) fn build(program: &Program, exec: &Execution, l: Layout, keccak_block
     // `fill_table` checks that each table wrote every window it was given, and the
     // shared columns below write theirs.
     let mut q = witness::alloc_stack(l.shape);
-    // An output lane is neither in the stack nor in `q_keccak`, so its values need
-    // storage of their own: it carries data for the bus. Every other column `q_keccak`
-    // carries ([`Witness::columns`]) is filled through the slot window handed out below.
-    let steps = 1 << l.taus[verifier::layout::OP_KECCAK];
-    let mut virt: Vec<(usize, Vec<MaybeUninit<F64>>)> = (0..sch.n)
-        .filter(|&i| {
-            matches!(
-                keccak_value(i),
-                Some(KeccakLane::Output(_) | KeccakLane::Prev(_) | KeccakLane::Index)
-            )
-        })
-        .map(|i| (i, primitives::uninit_vec::<F64>(steps)))
+    // An output word is neither in the stack nor in `q_keccak`, so its values need
+    // storage of their own: it carries data for the bus. Its buffer leads with a zero
+    // word, so the previous row's lane is a view of it ([`Witness::columns`]); the row
+    // index, `g^row`, has its own. Every other column `q_keccak` carries is filled
+    // through the slot window handed out below.
+    let mut words: Vec<Vec<MaybeUninit<F64>>> = (0..verifier::keccak::OUTPUT_WORDS)
+        .map(|_| primitives::uninit_vec::<F64>(steps + 1))
         .collect();
+    let index = gpow[..steps].to_vec();
     let mut windows = witness::split_stack(&mut q, &l.placements);
-    for (i, buf) in virt.iter_mut() {
-        windows[*i] = buf;
+    for (w, word) in words.iter_mut().enumerate() {
+        word[0] = MaybeUninit::new(F64::ZERO);
+        windows[sch.base[verifier::layout::OP_KECCAK] + tables::keccakt::V_OUT + w] = &mut word[1..];
     }
     // q_keccak's window is the committed states and then the spare slots, a slot per
     // KECCAK column riding them: hand each its slot, so its fill writes it where it
@@ -427,7 +438,7 @@ pub(crate) fn build(program: &Program, exec: &Execution, l: Layout, keccak_block
     // The committed states q_keccak, ALWAYS in this same stack: built from the executed KECCAK rows in the table's
     // order, first, since the KECCAK table's fill reads its input lanes there.
     let keccak_reduction = crate::stage!("Build q_keccak", || {
-        keccak_blocks.place(tr.keccak.len(), states, exec.keccak_order.as_deref())
+        keccak_blocks.place(tr.keccak.len(), states, tr.keccak_order.as_deref())
     });
     // SAFETY: `place` wrote every word of the states' window.
     let keccak_inputs: &[F64] = unsafe { states.assume_init_ref() };
@@ -511,15 +522,17 @@ pub(crate) fn build(program: &Program, exec: &Execution, l: Layout, keccak_block
 
     // (`execute` already asserts the run halts at the sentinel (pc, fp) =
     // (g^{B-1}, 0), exactly the boundary the public layout derives.)
-    drop(windows); // release the borrow of `q` and of the output lanes' buffers
-    // SAFETY: the windows tile `q` past the zeroed tail, and the output lanes' buffers are windows too: each table's
-    // fill wrote every window it was given (`fill_table` checks), the shared columns and `q_keccak` theirs above.
+    drop(windows); // release the borrow of `q` and of the virtual columns' buffers
+    // SAFETY: the windows tile `q` past the zeroed tail, and the output words' buffers past their leading zeros are
+    // windows too: each table's fill wrote every window it was given (`fill_table` checks), the shared columns and
+    // `q_keccak` theirs above.
     let (q, virt) = unsafe {
         (
             primitives::assume_init_vec(q),
-            virt.into_iter()
-                .map(|(i, v)| (i, primitives::assume_init_vec(v)))
-                .collect(),
+            (
+                words.into_iter().map(|w| primitives::assume_init_vec(w)).collect(),
+                index,
+            ),
         )
     };
     Witness {

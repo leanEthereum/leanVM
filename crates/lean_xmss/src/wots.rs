@@ -98,12 +98,12 @@ fn is_codeword(lanes: &[u64; VALUE_LANES]) -> bool {
 const GRIND_BATCH: usize = 64;
 
 /// The least `c` below `MAX_RANDOMIZER_TRIALS` whose randomizer `base + c`, as the [`RANDOMIZER_LEN`] bytes of
-/// `input` from `at` on, makes its digest a codeword: the least, which keeps one key to one codeword. Those bytes
-/// are zero in `input` and lie in [`VALUE_LANES`] lanes of its last block, so the blocks before are absorbed once
-/// and a trial costs one permutation.
-fn least_trial(input: &[u8], at: usize, base: &Randomizer) -> Option<u64> {
-    let (lane, shift) = (at % RATE / 8, at % 8);
-    assert!(shift + RANDOMIZER_LEN <= 8 * VALUE_LANES && at / RATE == input.len() / RATE);
+/// `input` from `RANDOMIZER_AT` on, makes its digest a codeword: the least, which keeps one key to one codeword. Those
+/// bytes are zero in `input` and lie in [`VALUE_LANES`] lanes of its last block, so the blocks before are absorbed
+/// once and a trial costs one permutation.
+fn least_trial(input: &[u8], base: &Randomizer) -> Option<u64> {
+    let (lane, shift) = (RANDOMIZER_AT % RATE / 8, RANDOMIZER_AT % 8);
+    assert!(shift + RANDOMIZER_LEN <= 8 * VALUE_LANES && RANDOMIZER_AT / RATE == input.len() / RATE);
     let template = keccak256::final_state(input);
     let (mut values, mut digests) = ([[0; VALUE_LANES]; GRIND_BATCH], [[0; VALUE_LANES]; GRIND_BATCH]);
     (0..MAX_RANDOMIZER_TRIALS).step_by(GRIND_BATCH).find_map(|first| {
@@ -143,7 +143,7 @@ pub(crate) fn wots_sign(
     let base = first_randomizer(pp, seed, e, message);
     let address = address(&tweak(TWEAK_MSG, 0, e));
     let input = [pp.as_slice(), &address, &[0; SLOT_LEN], message].concat();
-    let randomizer = randomizer_plus(&base, least_trial(&input, RANDOMIZER_AT, &base)?);
+    let randomizer = randomizer_plus(&base, least_trial(&input, &base)?);
     let x = codeword(&message_digest(pp, e, &randomizer, message))?;
     Some((randomizer, wots_open(pp, seed, e, &x)))
 }

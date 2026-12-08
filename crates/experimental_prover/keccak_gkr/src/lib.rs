@@ -196,17 +196,8 @@ fn first(shape: Shape, output: &OutputClaim, segment: Vec<F128>, r_lane: &[F128]
 fn committed_piece(shape: Shape, committed: &[F64], instance: &[F128], m: usize) -> F128 {
     let n = shape.n();
     let lane = &committed[(STATE_LANES * m + PIECE_LANE) * n..][..n];
-    let eq = eq_table(instance);
-    let sum = parallel::fold_reduce(
-        n,
-        || F128Unreduced::ZERO,
-        |acc, i| *acc ^= eq[i].mul_base_unreduced(F64(lane[i].0 & 0xFFFF)),
-        |mut a, b| {
-            a ^= b;
-            a
-        },
-    );
-    sum.reduce()
+    let pieces = parallel::map_collect(n, |i| F64(verifier::keccak::piece(lane[i].0)));
+    primitives::multilinear::mle_eval_par(&pieces, instance)
 }
 
 impl Witness {

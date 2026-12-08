@@ -288,7 +288,7 @@ $\Ver(\PK,M,\sigma)$ rejects a signature of the wrong length. Otherwise it parse
 \subsection{Serialization and cost}
 \label{sec:costs}
 
-The public key is $\pkseed\concat\pkroot$, 36 bytes, and the secret key $\skseed$, 32 bytes. A signature is $R$, then the FORS opening tree by tree, each tree's secret then its path from the leaf up, then the layers from the bottom up, each $\BE_{32}(c_l)$, then its $v$ chain values in chain order, then its path from the leaf up:
+The public key is $\pkseed\concat\pkroot$, 36 bytes, and its \emph{digest} is the 32 bytes $\keccak(\slot(\pkroot)\concat\slot(\pkseed))$, which identifies the key in a leanVM aggregation claim. The secret key is $\skseed$, 32 bytes. A signature is $R$, then the FORS opening tree by tree, each tree's secret then its path from the leaf up, then the layers from the bottom up, each $\BE_{32}(c_l)$, then its $v$ chain values in chain order, then its path from the leaf up:
 \[
   \underbrace{n}_{R}
   +\underbrace{k\,(1+a)\,n}_{\text{FORS}}
@@ -386,7 +386,7 @@ $\addr_{\mathrm{enc}}(K)$ & none & $\mathsf{enc}(7,E,l,0,0,0)$\\
 
 Every field fits its bytes ($E,\idx<2^{26}$, $s<2^a$, $i<v$, $z\leq a$, $\kappa<k$, $\mu<3$), so an address gives back its type and fields. For a fixed $z$ the split's width $\sigma$ is fixed, so $\mathsf{split}_W(z,\cdot)$ is injective. So the fields of each type give back the call: the layer, key, chain and position of a chain step, the layer, height and node of a tree node, and the instance, tree, height and node of a FORS node. Distinct addressed calls of one key therefore have distinct addresses.
 
-The windows are where a verifier dispatches on the index bits: a node's bits inside its window are a constant of the code that hashes it, and $\pkseed$'s last two bytes, $\mathit{lo}$ and $\mathit{mid}$ form one 16-byte word per key or window, the rest a constant per call.
+The windows are where a verifier dispatches on the index bits: a node's bits inside its window are a constant of the code that hashes it. In a hash input, $\pkseed$'s last two bytes and the address are one 16-byte word: its low eight bytes, $\pkseed$'s last two then $\mathit{lo}$ and $\mathit{mid}$, are one value per key or window, and its high eight, the rest of the address, a constant per call.
 
 \bibliographystyle{alphaurl}
 \bibliography{refs}

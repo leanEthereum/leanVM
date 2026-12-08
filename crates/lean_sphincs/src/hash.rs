@@ -32,14 +32,12 @@
 //! [`HMSG_LEN`] and 95 bytes, a length no [`th`] input has.
 
 use keccak256::Hasher;
+pub use keccak256::{ADDRESS_LEN, SLOT_LEN, slot};
 
 use crate::*;
 
 pub type PkSeed = [u8; N];
 
-pub const ADDRESS_LEN: usize = 14;
-/// Bytes of a value's slot in a hash input: the value, then zeros.
-pub const SLOT_LEN: usize = 32;
 /// The bytes before a payload: `PK.seed | ADRS`.
 pub const PREFIX_LEN: usize = N + ADDRESS_LEN;
 const _: () = assert!(PREFIX_LEN == SLOT_LEN && N <= SLOT_LEN);
@@ -138,24 +136,10 @@ impl Adrs {
         }
     }
 
-    /// `[lo:4 | mid:2 | hi:3 | sub:1 | t + 32 step:1 | 0:3]`, the fields little endian.
+    /// `[lo:4 | mid:2 | hi:3 | sub:1 | t + 32 step:1 | 0:3]`, the fields little endian ([`keccak256::address`]).
     pub fn to_bytes(&self) -> [u8; ADDRESS_LEN] {
-        debug_assert!(self.t < 32 && self.step < 8 && self.hi < 1 << 24);
-        let mut out = [0; ADDRESS_LEN];
-        out[..4].copy_from_slice(&self.lo.to_le_bytes());
-        out[4..6].copy_from_slice(&self.mid.to_le_bytes());
-        out[6..9].copy_from_slice(&self.hi.to_le_bytes()[..3]);
-        out[9] = self.sub;
-        out[10] = self.t | self.step << 5;
-        out
+        keccak256::address(self.lo, self.mid, self.hi, self.sub, self.t, self.step)
     }
-}
-
-/// A value's slot in a hash input: its `n` bytes, then zeros to [`SLOT_LEN`].
-pub fn slot(value: &Digest) -> [u8; SLOT_LEN] {
-    let mut out = [0; SLOT_LEN];
-    out[..N].copy_from_slice(value);
-    out
 }
 
 /// A hasher that has absorbed `PK.seed | ADRS`.

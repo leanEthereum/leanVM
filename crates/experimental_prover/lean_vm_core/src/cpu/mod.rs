@@ -269,7 +269,7 @@ pub fn prove(
             )
         });
         let table_claims = crate::stage!("Prove constraints", || {
-            // One sumcheck for all six tables (§constraints).
+            // One sumcheck for every table (§constraints).
             // The eq point is the bus GKR's ζ, not a fresh one: that is what lets the
             // batch settle the bus forms alongside the constraints.
             ps.grind(verifier::grinding_bits(n_xi_powers() as u128 - 1));
@@ -336,7 +336,7 @@ fn finish_claims(
     for (t, table) in tables::tables().iter().enumerate() {
         for c in 0..table.n_committed_columns() {
             let col = sch.base[t] + c;
-            if let Some(KeccakLane::Output(_) | KeccakLane::Prev(_) | KeccakLane::Index) = keccak_value(col) {
+            if keccak_value(col).is_some_and(KeccakLane::is_virtual) {
                 continue; // the shift sumcheck's (`keccak_output_claim`), or the verifier's own
             }
             claims.push(ColumnClaim {
@@ -456,8 +456,8 @@ mod tests {
     /// A two-block hash continued through a token, then the transcript's overwrite step continuing it, a `RANGE` row,
     /// and, with `reuse`, a third row continuing the first state again. The message is 200 bytes in cells 2..19,
     /// padded; the first block (fresh) writes its token at 22, an unrelated hash runs, the second block (odd,
-    /// continued) writes the digest at 23 and 24 and
-    /// a token at 25, the overwrite step reads cells 2..10 as its rate and writes 26..29.
+    /// continued) writes the digest at 23 and 24 and a token at 25, the overwrite step reads cells 2..10 as its rate
+    /// and writes 26..29.
     fn chained_keccak_program(reuse: bool) -> (Program, Vec<u8>) {
         use primitives::hash::{PAD_FIRST, PAD_LAST};
         let msg: Vec<u8> = (0..200u32).map(|i| (i * 7 + 3) as u8).collect();
@@ -465,16 +465,12 @@ mod tests {
         padded.resize(272, 0);
         padded[200] ^= PAD_FIRST;
         padded[271] ^= PAD_LAST;
-        let cells: Vec<F128> = padded
+        let cells = padded
             .as_chunks::<16>()
             .0
             .iter()
-            .map(|c| {
-                let w = |k: usize| u64::from_le_bytes(c[8 * k..8 * k + 8].try_into().unwrap());
-                F128::new(w(0), w(1))
-            })
-            .collect();
-        let mut prog: Vec<Op> = cells.iter().enumerate().map(|(i, &c)| set(2 + i as u32, c)).collect();
+            .map(|c| u128::from_le_bytes(*c).into());
+        let mut prog: Vec<Op> = cells.enumerate().map(|(i, c)| set(2 + i as u32, c)).collect();
         prog.push(set(19, F128::ZERO));
         let keccak = |m: [u32; 6], run, b8, tok, out, flags| Op::Keccak {
             m,
@@ -511,7 +507,7 @@ mod tests {
             more: true,
             ..flags
         };
-        prog.push(keccak([10, 11, 12, 13, 14, 15], 16, 18, 22, 23, flags_with(second)));
+        prog.push(keccak([10, 11, 12, 13, 14, 15], 16, 18, 22, 23, second));
         let over = isa::KeccakFlags {
             over: true,
             w0: true,
@@ -542,10 +538,6 @@ mod tests {
         }
         prog.push(Op::Xor { a: 0, b: 0, c: 0 }); // sentinel
         (from_bytecode(prog, 80), msg)
-    }
-
-    fn flags_with(flags: isa::KeccakFlags) -> isa::KeccakFlags {
-        flags
     }
 
     /// A message hashed over two blocks through a token is its Keccak-256, the transcript's overwrite step continues the

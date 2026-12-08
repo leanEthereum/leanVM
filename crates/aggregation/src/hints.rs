@@ -8,18 +8,14 @@ use lean_xmss::{LeanXmssPublicKey, LeanXmssSignature};
 use primitives::field::F128;
 
 // Both schemes' one-time keys go through the guest's one WOTS+C chain walk: the same chain length and digits
-// dispatched a group at a time. leanSPHINCS groups DIGIT_GROUP digits, a byte of its encoding digest; leanXMSS
-// LX_DIGIT_GROUP.
+// dispatched DIGIT_GROUP at a time, a byte of the digest.
 pub(super) const DIGIT_GROUP: usize = 4;
-/// The guest's `LX_DIGIT_GROUP`.
-pub(super) const LX_DIGIT_GROUP: usize = 4;
 /// The guest's `LX_WINDOW`: index bits a path dispatch covers.
 pub(super) const LX_WINDOW: usize = 8;
-const _: () =
-    assert!(lean_sphincs::internals::W * DIGIT_GROUP == 8 && lean_sphincs::internals::V.is_multiple_of(DIGIT_GROUP));
-const _: () = assert!(
-    lean_xmss::internals::W == lean_sphincs::internals::W && lean_xmss::internals::V.is_multiple_of(LX_DIGIT_GROUP)
-);
+const _: () = {
+    use {lean_sphincs::internals as sp, lean_xmss::internals as lx};
+    assert!(sp::W * DIGIT_GROUP == 8 && lx::W == sp::W && sp::V == lx::V && sp::V.is_multiple_of(DIGIT_GROUP));
+};
 // The guest dispatches on a leaf index a window at a time.
 const _: () = assert!(lean_xmss::LOG_LIFETIME == 32 && lean_xmss::LOG_LIFETIME.is_multiple_of(LX_WINDOW));
 // The guest reads the leanSPHINCS digest as this shape lays it out: the FORS leaves, two windows each, fill the first
@@ -90,16 +86,15 @@ impl Hints {
     }
 }
 
-/// The digits of a WOTS+C codeword as the guest dispatches on them: `size` at a
-/// time, then the rest, each group's index little endian in base `CHAIN_LEN`, in the
-/// exponent.
-pub(super) fn digit_hints(codeword: &[u8], size: usize) -> impl Iterator<Item = Vec<F128>> + '_ {
-    codeword.chunks(size).map(|group| {
-        let index = group.iter().rev().fold(0, |index, &digit| {
-            index * lean_xmss::internals::CHAIN_LEN + digit as usize
-        });
-        vec![count(index)]
-    })
+/// The digits of a WOTS+C codeword as the guest dispatches on them, [`DIGIT_GROUP`] at a time, each group's index in
+/// base `CHAIN_LEN` in the exponent: little endian, or most significant first if `msb_first` (leanSPHINCS's
+/// `base_2b`).
+pub(super) fn digit_hints(codeword: &[u8], msb_first: bool) -> Vec<F128> {
+    let index = |group: &[u8]| {
+        let digit = |j: usize| usize::from(group[if msb_first { j } else { group.len() - 1 - j }]);
+        (0..group.len()).fold(0, |index, j| index * lean_xmss::internals::CHAIN_LEN + digit(j))
+    };
+    codeword.chunks(DIGIT_GROUP).map(|group| count(index(group))).collect()
 }
 
 /// An 18-byte value as the guest reads it: its slot's two cells, its first 16 bytes, then its last two and zeros.
@@ -112,8 +107,8 @@ const _: () = assert!(lean_xmss::internals::N == 18);
 
 /// One leanXMSS signature's witness: the key's public parameter, its leaf index shifted by each multiple of
 /// `LX_WINDOW` and moved to bit 16 (where a hash input's second cell holds it) and those windows in the exponent,
-/// then the sibling of every node on the path, the randomizer, the codeword's digits and the chain values they start
-/// from, each value its slot's two cells.
+/// then the path's siblings a window at a time, the randomizer, the codeword's digits and the chain values they
+/// start from, each value its slot's two cells.
 pub(super) fn lean_xmss_hints(
     pk: &LeanXmssPublicKey,
     sig: &LeanXmssSignature,
@@ -134,11 +129,11 @@ pub(super) fn lean_xmss_hints(
     // is needed.
     let digest = message_digest(pk_public_param(pk), sig.leaf_index(), sig_randomizer(sig), message);
     let codeword = codeword(&digest).ok_or(AggregateError::InvalidSignature)?;
-    for sibling in sig_path(sig) {
-        hints.push(("lx_path", value_cells(sibling)));
+    for window in sig_path(sig).chunks(LX_WINDOW) {
+        hints.push(("lx_path", window.iter().flat_map(value_cells).collect()));
     }
     hints.push(("randomizer", value_cells(sig_randomizer(sig))));
-    hints.push(("lx_digits", digit_hints(&codeword, LX_DIGIT_GROUP).flatten().collect()));
+    hints.push(("lx_digits", digit_hints(&codeword, false)));
     for value in sig_chain_values(sig) {
         hints.push(("chain_starts", value_cells(value)));
     }
@@ -219,13 +214,7 @@ pub(super) fn lean_sphincs_hints(
         let key = OtsKey::of_index(layer, idx);
         let (codeword, leaf) = wots_leaf(seed, &key, &signed, layer_sig.counter(), layer_sig.wots())
             .ok_or(AggregateError::InvalidSignature)?;
-        let bytes = codeword.chunks(DIGIT_GROUP).map(|group| {
-            let byte = group
-                .iter()
-                .fold(0, |byte, &digit| byte * CHAIN_LEN + usize::from(digit));
-            count(byte)
-        });
-        hints.push(("sp_digits", bytes.collect()));
+        hints.push(("sp_digits", digit_hints(&codeword, true)));
         for value in layer_sig.wots() {
             hints.push(("chain_starts", value_cells(value)));
         }

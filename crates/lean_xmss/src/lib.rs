@@ -93,18 +93,10 @@ pub mod internals {
         &pk.public_param
     }
 
-    /// The public key's Merkle root.
-    pub fn pk_root(pk: &LeanXmssPublicKey) -> &Digest {
-        &pk.merkle_root
-    }
-
     /// The key's digest, `Keccak-256(slot(root) | slot(P))`, all 32 bytes: what an aggregation claim carries in
     /// place of the 36-byte key.
     pub fn key_digest(pk: &LeanXmssPublicKey) -> [u8; 32] {
-        keccak256::Hasher::new()
-            .update(&slot(&pk.merkle_root))
-            .update(&slot(&pk.public_param))
-            .finalize()
+        keccak256::key_digest(&pk.merkle_root, &pk.public_param)
     }
 
     /// The signature's randomizer.

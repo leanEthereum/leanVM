@@ -188,6 +188,22 @@ pub fn mle_eval_par(table: &[F64], point: &[F128]) -> F128 {
     parallel::map_reduce(table.len() >> low_vars, || F128::ZERO, eval, |a, b| a + b)
 }
 
+/// [`mle_eval_par`] of `N` whole tables at one point, in one pass with one `eq` table.
+pub fn mle_evals_par<const N: usize>(tables: [&[F64]; N], point: &[F128]) -> [F128; N] {
+    assert!(tables.iter().all(|table| table.len() == 1 << point.len()));
+    if point.len() < 3 {
+        return tables.map(|table| mle_eval(table, point));
+    }
+    let low_vars = point.len().min(MLE_LOW_VARS);
+    let low = packed_eq(&point[..low_vars]);
+    let high = eq_table(&point[low_vars..]);
+    let eval = |row: usize| {
+        tables.map(|table| high[row] * dot_base(&low, &table[row << low_vars..][..1 << low_vars]).reduce())
+    };
+    let sum = |a: [F128; N], b: [F128; N]| std::array::from_fn(|i| a[i] + b[i]);
+    parallel::map_reduce(1 << (point.len() - low_vars), || [F128::ZERO; N], eval, sum)
+}
+
 /// The variables of the L1-resident low `eq` table of an MLE evaluation.
 const MLE_LOW_VARS: usize = 10;
 

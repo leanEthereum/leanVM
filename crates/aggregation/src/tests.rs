@@ -3,7 +3,7 @@ use super::child::{QUERY_WINDOW_BITS, merkle_cap_depth, whir_levels};
 use super::deferred::{DeferredBytecodeClaim, bytecode_sums, bytecode_value, bytecode_vars};
 use super::error::AggregateError;
 use super::guest::{GUEST_SOURCE, compile_guest, unified_guest};
-use super::hints::{FORGE, Forgery, Hints, LX_DIGIT_GROUP, LX_WINDOW, REFUSAL, digit_hints, value_cells};
+use super::hints::{FORGE, Forgery, Hints, LX_WINDOW, REFUSAL, digit_hints, value_cells};
 use super::placeholders::placeholder_map;
 use super::proof::{AggregateProof, decode, encode};
 use super::statement::{CLAIM_GROUP, claim_list_digest, list_split, statement_digest};
@@ -224,9 +224,16 @@ fn protocol_version_pins_the_guest() {
         .collect();
     assert_eq!(
         (PROTOCOL_VERSION, iv.as_str()),
-        (14, "1adcb5663dc838cefb32affe9a4e39120749053a93e60acfd3572796a710a996"),
+        (6, "593fc8865691322ae8518ad5a60afad8db800d1ed622de3aabfe0eaf08204ec1"),
         "the guest changed: bump PROTOCOL_VERSION"
     );
+}
+
+/// A hash input's second cell, its value's last two bytes zero: an address after them.
+fn address_cell(address: [u8; keccak256::ADDRESS_LEN]) -> F128 {
+    let mut bytes = [0; 16];
+    bytes[16 - address.len()..].copy_from_slice(&address);
+    pack_16_bytes(&bytes)
 }
 
 /// The guest builds a leanXMSS hash input's second cell as P's tail plus `lo · 2^16` in its low limb, and the address's
@@ -234,12 +241,8 @@ fn protocol_version_pins_the_guest() {
 /// bytes after P's last two.
 #[test]
 fn guest_addresses_are_the_native_ones() {
-    use lean_xmss::internals::{ADDRESS_LEN, address, node_tweak, tweak};
-    let cell = |tw| {
-        let mut bytes = [0; 16];
-        bytes[16 - ADDRESS_LEN..].copy_from_slice(&address(&tw));
-        pack_16_bytes(&bytes)
-    };
+    use lean_xmss::internals::{address, node_tweak, tweak};
+    let cell = |tw| address_cell(address(&tw));
     for tag in [
         lean_xmss::internals::TWEAK_CHAIN,
         lean_xmss::internals::TWEAK_LEAF,
@@ -271,11 +274,7 @@ fn guest_addresses_are_the_native_ones() {
 #[test]
 fn guest_lean_sphincs_addresses_are_the_native_ones() {
     use lean_sphincs::internals::*;
-    let cell = |adrs: Adrs| {
-        let mut bytes = [0; 16];
-        bytes[16 - ADDRESS_LEN..].copy_from_slice(&adrs.to_bytes());
-        pack_16_bytes(&bytes)
-    };
+    let cell = |adrs: Adrs| address_cell(adrs.to_bytes());
     let guest = |t, lo: u32, mid: usize, hi: usize, sub: u32, step: u64| {
         let low = u64::from(lo) << 16 | (mid as u64) << 48;
         cell(Adrs::key(0, 0, t)) + F128::new(low, hi as u64 | u64::from(sub) << 24 | step << 37)
@@ -366,7 +365,6 @@ fn forged_lean_sphincs_hints_are_rejected() {
 /// limb, is refused by the range check, which comes before the hashes read them.
 #[test]
 fn junk_in_a_lean_sphincs_slot_tail_is_rejected() {
-    let signers = get_lean_sphincs_signers::<StableProver>(1);
     let cells = [
         ("sp_seed", 0, 1),
         ("sp_rand", 0, 1),
@@ -376,14 +374,28 @@ fn junk_in_a_lean_sphincs_slot_tail_is_rejected() {
         ("sp_fors", 0, 615),
         ("chain_starts", 100, 1),
     ];
-    for (stream, entry, cell) in cells {
+    assert_tail_junk_refused(&cells, &[], &get_lean_sphincs_signers::<StableProver>(1), None);
+}
+
+/// Junk past a slot's tail, in either limb, in each hinted cell `(stream, entry, cell)`, refuses the node: by the range
+/// check, but for stream `elsewhere`.
+fn assert_tail_junk_refused(
+    cells: &[(&'static str, usize, usize)],
+    raw: &[LeanXmssSigner],
+    sphincs: &[LeanSphincsSigner],
+    elsewhere: Option<&str>,
+) {
+    for &(stream, entry, cell) in cells {
         for junk in [F128::new(1 << 16, 0), F128::new(0, 1 << 40)] {
             let forgery: Forgery = Box::new(move |hints: &mut Hints| hints.entry_mut(stream, entry)[cell] += junk);
             let refused = refusal(
-                aggregate_forged(forgery, &[], vec![], signers.clone(), &[]),
+                aggregate_forged(forgery, &[], raw.to_vec(), sphincs.to_vec(), &[]),
                 &format!("junk in {stream} {entry}"),
             );
-            assert!(refused.contains("not a slot's tail"), "{stream} {entry}: {refused}");
+            assert!(
+                Some(stream) == elsewhere || refused.contains("not a word below 2^16"),
+                "{stream} {entry}: {refused}"
+            );
         }
     }
 }
@@ -429,7 +441,7 @@ impl CraftedKey {
                 slots(children).as_flattened(),
             )
         };
-        let root = keccak256::path_fold(leaf, folded as usize, &path, |_| {}, node);
+        let root = keccak256::path_fold(leaf, folded as usize, &path, node);
         let pk = LeanXmssPublicKey::from_bytes([root, Self::PP].as_flattened().try_into().unwrap());
         Self { e, starts, path, pk }
     }
@@ -480,7 +492,7 @@ fn forge_opening(opening: &LeanXmssSignature, x: [u8; lean_xmss::internals::V]) 
     let (randomizer, values) = (*sig_randomizer(opening), *sig_chain_values(opening));
     Box::new(move |hints: &mut Hints| {
         *hints.entry_mut("randomizer", 0) = value_cells(&randomizer);
-        *hints.entry_mut("lx_digits", 0) = digit_hints(&x, LX_DIGIT_GROUP).flatten().collect();
+        *hints.entry_mut("lx_digits", 0) = digit_hints(&x, false);
         for (i, value) in values.iter().enumerate() {
             *hints.entry_mut("chain_starts", i) = value_cells(value);
         }
@@ -576,26 +588,15 @@ fn junk_in_a_hinted_slot_tail_is_rejected() {
     let x = lean_xmss::internals::codeword(&digest).unwrap();
     let walked = x.iter().position(|&d| d < 3).unwrap();
     let at_end = x.iter().position(|&d| d == 3).unwrap();
-    let streams = [
-        ("lx_param", 0),
-        ("randomizer", 0),
-        ("lx_path", 5),
-        ("chain_starts", walked),
-        ("chain_starts", at_end),
+    // The path's sixth sibling, in its first window.
+    let cells = [
+        ("lx_param", 0, 1),
+        ("randomizer", 0, 1),
+        ("lx_path", 0, 11),
+        ("chain_starts", walked, 1),
+        ("chain_starts", at_end, 1),
     ];
-    for (stream, entry) in streams {
-        for junk in [F128::new(1 << 16, 0), F128::new(0, 1 << 40)] {
-            let forgery: Forgery = Box::new(move |hints: &mut Hints| hints.entry_mut(stream, entry)[1] += junk);
-            let refused = refusal(
-                aggregate_forged(forgery, &[], signers.clone(), vec![], &[]),
-                &format!("junk in {stream} {entry}"),
-            );
-            assert!(
-                stream == "lx_param" || refused.contains("not a slot's tail"),
-                "{stream} {entry}: {refused}"
-            );
-        }
-    }
+    assert_tail_junk_refused(&cells, &signers, &[], Some("lx_param"));
 }
 
 /// Signatures at the first and the last leaf index, and on both sides of the top path window's first boundary,

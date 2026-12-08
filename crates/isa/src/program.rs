@@ -25,22 +25,10 @@ pub struct Program {
 
 /// # Panics
 ///
-/// If the bytecode is not a power of two long, or longer than `2^MAX_LOG_BYTECODE`.
+/// If the program is no program the verifier accepts ([`Program::new`]).
 impl From<CompiledProgram> for Program {
     fn from(compiled: CompiledProgram) -> Self {
-        let n = compiled.prog.len();
-        assert!(n.is_power_of_two(), "the bytecode must be a power of two long, not {n}");
-        let mut stacked = vec![0; n << BUS_BITS];
-        for (pc, op) in compiled.prog.iter().enumerate() {
-            for (i, word) in encode(op).into_iter().enumerate() {
-                stacked[(OPCODE_SLOT + i) * n + pc] = word;
-            }
-        }
-        Self {
-            compiled,
-            bytecode: verifier::Bytecode::new(&stacked).expect("encode gives the encoding of a program"),
-            stacked_bytecode: stacked,
-        }
+        Self::new(compiled).expect("a program the verifier accepts")
     }
 }
 
@@ -53,6 +41,23 @@ impl Deref for Program {
 }
 
 impl Program {
+    /// The program, or why the verifier would refuse its bytecode: one not a power of two long, longer than
+    /// `2^MAX_LOG_BYTECODE`, or a `KECCAK` whose flags combine as no bytecode word may.
+    pub fn new(compiled: CompiledProgram) -> Result<Self, verifier::VerifierError> {
+        let n = compiled.prog.len();
+        let mut stacked = vec![0; n << BUS_BITS];
+        for (pc, op) in compiled.prog.iter().enumerate() {
+            for (i, word) in encode(op).into_iter().enumerate() {
+                stacked[(OPCODE_SLOT + i) * n + pc] = word;
+            }
+        }
+        Ok(Self {
+            compiled,
+            bytecode: verifier::Bytecode::new(&stacked)?,
+            stacked_bytecode: stacked,
+        })
+    }
+
     /// The stacked bytecode (§sec:e2e-bc).
     pub fn stacked_bytecode(&self) -> &[u64] {
         &self.stacked_bytecode

@@ -19,7 +19,7 @@ use crate::cpu::{Drow, Jrow, Krow, Memory, Op, Rrow, Srow, Trace};
 use crate::leaf::Coord::{self, Col, Const, GCol, Prod};
 use primitives::field::{F64, F128, mul_by_g};
 use std::ops::Range;
-use verifier::layout::TABLE_WIDTHS;
+use verifier::layout::{KECCAK_FLAGS, TABLE_WIDTHS};
 
 // ---- the identities ----------------------------------------------------------
 //
@@ -335,8 +335,8 @@ const _: () = assert!(crate::keccak::MIN_STEPS == 1 << TABLE_LOG_FLOORS[verifier
 const KECCAK_CELLS: [(usize, u32); isa::RATE_CELLS] =
     [(0, 0), (1, 0), (2, 0), (3, 0), (4, 0), (5, 0), (6, 0), (6, 1), (7, 0)];
 /// The offsets operand of the token read and of the output run.
-const KECCAK_TOK: usize = 8;
-const KECCAK_OUT: usize = 9;
+const OPERAND_TOK: usize = 8;
+const OPERAND_OUT: usize = 9;
 
 /// A `KECCAK` instruction: its ten offsets (the six `m`, `run`, `b8`, `tok`, `out`) in the order of their bytecode
 /// slots, its immediate and its flags.
@@ -380,11 +380,11 @@ impl KeccakOp {
     }
 
     pub(crate) fn tok(&self) -> u32 {
-        self.offsets[KECCAK_TOK]
+        self.offsets[OPERAND_TOK]
     }
 
     pub(crate) fn out(&self) -> u32 {
-        self.offsets[KECCAK_OUT]
+        self.offsets[OPERAND_OUT]
     }
 }
 
@@ -795,7 +795,7 @@ pub(crate) mod keccakt {
     pub const V_PREV: usize = PIECE + 1; // the previous row's 25 output lanes
     pub const IDX: usize = V_PREV + STATE_LANES; // g^row
     pub const R0: usize = IDX + 1; // one read count per cell, in flush order
-    pub const RBC: usize = R0 + 13;
+    pub const RBC: usize = R0 + crate::keccak::ROW_CELLS;
     pub const N: usize = RBC + 1;
 }
 
@@ -834,20 +834,20 @@ impl Table for KeccakTable {
         row
     }
     fn n_constraints(&self) -> usize {
-        8 + primitives::hash::STATE_LANES - verifier::layout::RATE_LANES
+        KECCAK_FLAGS + primitives::hash::STATE_LANES - verifier::layout::RATE_LANES
     }
     /// The flags are bits (the bytecode binds only `sum_k flag_k g^k`), and a fresh row's capacity is zero, a
     /// continued one's the previous row's.
     fn constraint(&self, pows: &[F128]) -> Form {
         use keccakt::*;
         let mut form = Form::new(N);
-        for k in 0..8 {
+        for k in 0..KECCAK_FLAGS {
             let f = FLAGS + k;
             form.prods.push((f, f, pows[k]));
             form.coeffs[f] += pows[k];
         }
         for (i, lane) in (verifier::layout::RATE_LANES..primitives::hash::STATE_LANES).enumerate() {
-            let pow = pows[8 + i];
+            let pow = pows[KECCAK_FLAGS + i];
             form.coeffs[V_IN + lane] += pow;
             for flag in [CONT_E, CONT_O, OVER] {
                 form.prods.push((flag, V_PREV + lane, pow));
@@ -861,7 +861,9 @@ impl Table for KeccakTable {
         f.state_step(PC, FP);
         // The ten offsets, the flags as one word, flag `k` at `g^k`, then the immediate.
         let mut operands: Vec<Coord> = (O_M0..FLAGS).map(Col).collect();
-        operands.push(Coord::Sum((0..8).map(|k| GCol(FLAGS + k, k as u32)).collect()));
+        operands.push(Coord::Sum(
+            (0..KECCAK_FLAGS).map(|k| GCol(FLAGS + k, k as u32)).collect(),
+        ));
         operands.push(Col(IMM));
         f.bytecode(PC, RBC, OP_KECCAK, &operands);
         let (even, odd) = (keccak_cell_lanes(false), keccak_cell_lanes(true));
@@ -887,19 +889,20 @@ impl Table for KeccakTable {
         }
         let link = [CONT_E, CONT_O, OVER];
         let token = Coord::Sum(link.iter().map(|&flag| Prod(flag, IDX, 0)).collect());
-        f.memory_coords_if_any(&link, Prod(FP, O_M0 + KECCAK_TOK, 0), R0 + 9, [token, Const(F64::ZERO)]);
-        let out = O_M0 + KECCAK_OUT;
+        let tok = R0 + isa::RATE_CELLS;
+        f.memory_coords_if_any(&link, Prod(FP, O_M0 + OPERAND_TOK, 0), tok, [token, Const(F64::ZERO)]);
+        let out = O_M0 + OPERAND_OUT;
         let low = V_OUT + verifier::keccak::PIECE_LANE;
-        f.memory_coords_if_any(&[W0], Prod(FP, out, 0), R0 + 10, [Col(V_OUT), Col(V_OUT + 1)]);
+        f.memory_coords_if_any(&[W0], Prod(FP, out, 0), tok + 1, [Col(V_OUT), Col(V_OUT + 1)]);
         let second = [
             Coord::Sum(vec![Col(low), Prod(TRUNC, low, 0), Prod(TRUNC, PIECE, 0)]),
             Coord::Sum(vec![Col(low + 1), Prod(TRUNC, low + 1, 0)]),
         ];
-        f.memory_coords_if_any(&[W1], Prod(FP, out, 1), R0 + 11, second);
+        f.memory_coords_if_any(&[W1], Prod(FP, out, 1), tok + 2, second);
         f.memory_coords_if_any(
             &[MORE],
             Prod(FP, out, 2),
-            R0 + 12,
+            tok + 3,
             [Prod(MORE, IDX, 1), Const(F64::ZERO)],
         );
     }
@@ -918,7 +921,7 @@ impl Table for KeccakTable {
             let mut v = [F64::ZERO; V_IN - O_M0];
             v[..FLAGS - O_M0].copy_from_slice(&k.offsets.map(|o| ctx.g_at(o)));
             let word = k.flags.word();
-            for b in 0..8 {
+            for b in 0..KECCAK_FLAGS {
                 v[FLAGS - O_M0 + b] = F64(word >> b & 1);
             }
             v[IMM - O_M0] = F64(k.imm);
@@ -959,10 +962,11 @@ mod rangt {
     pub const PC: usize = 0;
     pub const FP: usize = 1;
     pub const O0: usize = 2; // the four offsets' g-powers
-    pub const V0: usize = O0 + 4; // the four cells' low limbs
-    pub const R0: usize = V0 + 4; // their memory read counts
-    pub const RR0: usize = R0 + 4; // their RANGE16 read counts
-    pub const RBC: usize = RR0 + 4;
+    use verifier::layout::RANGE_CELLS;
+    pub const V0: usize = O0 + RANGE_CELLS; // the cells' low limbs
+    pub const R0: usize = V0 + RANGE_CELLS; // their memory read counts
+    pub const RR0: usize = R0 + RANGE_CELLS; // their RANGE16 read counts
+    pub const RBC: usize = RR0 + RANGE_CELLS;
     pub const N: usize = RBC + 1;
 }
 
@@ -976,9 +980,9 @@ impl Table for RangeTable {
     fn flushes(&self, f: &mut FlushBuilder) {
         use rangt::*;
         f.state_step(PC, FP);
-        let operands: Vec<Coord> = (O0..O0 + 4).map(Col).collect();
+        let operands: Vec<Coord> = (O0..V0).map(Col).collect();
         f.bytecode(PC, RBC, OP_RANGE, &operands);
-        for k in 0..4 {
+        for k in 0..verifier::layout::RANGE_CELLS {
             f.memory_k(Prod(FP, O0 + k, 0), R0 + k, V0 + k);
             f.range(V0 + k, RR0 + k);
         }

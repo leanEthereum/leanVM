@@ -1,5 +1,5 @@
 //! The recursion guest's Fiat-Shamir step, written as it is there: a sponge started by a bare permutation
-//! (`keccak_cells(.., final=0)`), a scalar packed into the rate, a `keccak(.., cap=)` duplex step continuing the
+//! (`keccak_cells(.., final=0)`), a scalar packed into the rate, a `keccak(.., state=)` duplex step continuing the
 //! state through its token, and a challenge read off the output, against the duplex sponge of
 //! `fiat_shamir_prover::FiatShamirState`.
 
@@ -31,10 +31,10 @@ def main():
     rate = StackBuf(2)
     fs_pack(rate, 0, X_LIT, 1)
     sp = StackBuf(3)
-    keccak(rate[0:2], [0, 0], sp, cap=seed)
+    keccak(rate[0:2], [0, 0], sp, state=seed)
     first = challenge_from_state(sp)
     nxt = StackBuf(3)
-    keccak([0, 0], [0, 0], nxt, cap=sp)
+    keccak([0, 0], [0, 0], nxt, state=sp)
     second = challenge_from_state(nxt)
     p = GEN ** 0
     p[1] = first

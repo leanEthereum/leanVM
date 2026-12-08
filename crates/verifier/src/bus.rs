@@ -1,14 +1,14 @@
 //! Bus balance and decomposition, then the table sumcheck.
 
 use crate::field::E;
-use crate::field::K;
 use crate::layout::{
     BUS_BITS, BYTECODE_FINAL_COUNTERS, BusBlock, Form, KECCAK_MIN_STEPS_LOG, Layout, MEMORY_0, MEMORY_1,
     MEMORY_FINAL_COUNTERS, RANGE_FINAL_COUNTERS, RANGE_LOG, SEP_BYTECODE, SEP_MEM, SEP_RANGE, SEP_STATE, Table,
     constant, gpow,
 };
 use crate::multilinear::{
-    Placement, dot, eq_eval, eq_kernel, index_mle, multilinear_eval, padding_weight, poly_eval, stack_offsets,
+    Placement, dot, eq_eval, eq_kernel, index_mle, multilinear_eval, padding_weight, poly_eval, range_mle,
+    stack_offsets,
 };
 use crate::transcript::{Transcript, grinding_bits, sumcheck};
 use crate::{StackClaim, VerifierError, require};
@@ -83,12 +83,6 @@ struct BusLayout {
 
 pub(crate) fn framework_log_rows(log_memory: usize, log_bytecode: usize) -> [usize; 4] {
     [0, log_memory, log_bytecode, RANGE_LOG] // state, memory, bytecode, RANGE16
-}
-
-/// The multilinear of the `RANGE16` words at `point`: row `v` holds the word whose bit `k` is bit `k` of `v`, linear in
-/// the row's bits.
-pub fn range_mle(point: &[E]) -> E {
-    point.iter().enumerate().map(|(k, &z)| z * K(1 << k)).sum()
 }
 
 pub(crate) fn bus_block_sizes(framework_log_rows: &[usize], blocks: &[BusBlock]) -> Vec<usize> {
@@ -270,10 +264,6 @@ pub fn verify_bus_balance(layout: &Layout, transcript: &mut Transcript) -> Resul
 
 /// A table's point, and its columns' evaluations there.
 pub type TableEvaluations = (Vec<E>, Vec<E>);
-
-/// A table sumcheck round is degree three and grinds for it. A challenge that is also a coordinate of the KECCAK
-/// table's point, at which the Keccak reduction pins the committed middle states, adds one: four, as many bits.
-const _: () = assert!(grinding_bits(3 + 1) == grinding_bits(3));
 
 pub fn table_sumcheck(
     tables: &[Table],

@@ -270,13 +270,9 @@ pub fn sign(secret_key: &SecretKey, message: &Message) -> LeanSphincsSignature {
 
 /// `Tree.fold`: the root a key's leaf and its path reach.
 pub fn tree_fold(pk_seed: &PkSeed, key: &OtsKey, leaf: Digest, path: &[Digest]) -> Digest {
-    keccak256::path_fold(
-        leaf,
-        key.leaf as usize,
-        path,
-        |_| {},
-        |z, j, pair| node(pk_seed, key, z, j, pair),
-    )
+    keccak256::path_fold(leaf, key.leaf as usize, path, |z, j, pair| {
+        node(pk_seed, key, z, j, pair)
+    })
 }
 
 /// verifies a signature for a given message and public key

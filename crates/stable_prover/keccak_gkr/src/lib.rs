@@ -75,7 +75,7 @@ impl Witness {
         let n = shape.n();
         for m in 1..shape.segments() {
             let lane = &committed[(STATE_LANES * m + PIECE_LANE) * n..][..n];
-            let pieces: Vec<F64> = lane.iter().map(|w| F64(w.0 & 0xFFFF)).collect();
+            let pieces: Vec<F64> = lane.iter().map(|w| F64(verifier::keccak::piece(w.0))).collect();
             ps.add_scalar(mle_eval(&pieces, &output.instance));
         }
         ps.grind(fiat_shamir::grinding_bits((shape.seg_log() + LANE_BITS) as u128));

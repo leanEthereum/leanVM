@@ -21,7 +21,8 @@
 use std::ops::Range;
 
 use super::execute::{
-    Cell, ExecError, FastMap as HashMap, Lanes, MAX_STEPS, Machine, Mem, PAGE, PAGE_LOG, Plan, Run, State, Stop, walk,
+    Cell, ExecError, FastMap as HashMap, Fault, Lanes, MAX_STEPS, Machine, Mem, PAGE, PAGE_LOG, Plan, Run, State, Stop,
+    walk,
 };
 use super::hints::{GPow, MAX_CELLS};
 use super::trace::Table;
@@ -323,6 +324,13 @@ fn dispatch(
             let mut lanes = Vec::new();
             let walked = walk(plan, &mut seg, &mut r, &mut |l: &Lanes| lanes.push(*l), pred.stop(b));
             // A state continued past its segment, or one from before it, sends the run back to a serial one.
+            let crossing = matches!(&walked, Err(e) if matches!(e.fault, Fault::NotAToken { .. }));
+            if crossing || !r.chains.is_empty() {
+                tracing::debug!(
+                    segment = c,
+                    "a KECCAK token crosses the segment's bounds: the run goes serial"
+                );
+            }
             (matches!(walked, Ok(true)) && !seg.abandoned && r.chains.is_empty()).then_some((r, seg, lanes))
         })
     });

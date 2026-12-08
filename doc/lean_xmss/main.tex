@@ -293,7 +293,7 @@ $\addr_{\mathrm{node}}(\lambda,j)$ & $\mathsf{enc}(3,0,\lambda,j\bmod2^s,\lfloor
 \bottomrule
 \end{tabular}
 \end{center}
-In a hash input, the address's first six bytes and $P$'s last two make one cell that depends on the signature alone, or on a window of its path, and its last eight bytes are fixed by the hash call's place in a verifier.
+In a hash input, $P$'s last two bytes and the address are one 16-byte word: its low eight bytes, $P$'s last two then the address's first six, depend on the signature alone, or on a window of its path, and its high eight, the address's last eight, are fixed by the hash call's place in a verifier.
 
 \section{Pruned keys}
 \label{sec:pruned}

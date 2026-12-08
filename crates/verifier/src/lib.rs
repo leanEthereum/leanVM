@@ -288,6 +288,8 @@ fn verify_shift(
     let half = 1 << (SHIFT_WORD_BITS - 1);
     let weights = eq_kernel(&transcript.samples(SHIFT_WORD_BITS));
     let claim = dot(&weights[..OUTPUT_WORDS], out) + dot(&weights[half..half + STATE_LANES], prev);
+    // A round's error is 3/|E|; `sumcheck` grinds for the round polynomial's degree, 2, which grinds as many bits.
+    const _: () = assert!(grinding_bits(3) == grinding_bits(2));
     let (point, value) = sumcheck(transcript, claim, 3, &vec![None; tau.len()])?;
     let words = transcript.next_scalars(OUTPUT_WORDS)?;
     if transcript.checked() {
@@ -333,7 +335,7 @@ fn walk(bytecode: &Bytecode, public_input: &[u8; 32], proof: &[u8], checked: boo
     // a degree-2 claim per tree.
     let bus = verify_bus_balance(&layout, &mut transcript)?;
 
-    // 4] One batched (back-loaded) "table sumcheck" over all six tables, at the bus point, proving the target the
+    // 4] One batched (back-loaded) "table sumcheck" over every table, at the bus point, proving the target the
     // trees' leaf claims derive and that constraints vanish. Every table takes a disjoint range of xi powers for its
     // constraints, then one power per bus tree, shared by every table. The batch is degree n_powers - 1 in xi.
     let n_constraints: usize = layout.tables.iter().map(|table| table.n_constraints()).sum();

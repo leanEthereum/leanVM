@@ -6,11 +6,12 @@ use super::child::{
 };
 use super::claim_pool::{ClaimSite, claim_pool, coord_difference, coord_kind, coord_scale, push_coord_terms};
 use super::deferred::{BATCH_LAM_GRIND_BITS, RECURSION_AGG_LABEL};
-use super::hints::{DIGIT_GROUP, LX_DIGIT_GROUP, LX_WINDOW};
+use super::hints::{DIGIT_GROUP, LX_WINDOW};
 use super::statement::{BIG_GROUPS, CLAIM_GROUP, STATEMENT_HEADER};
 use super::{MAX_LOG_INV_RATE, MIN_LOG_INV_RATE};
 use fiat_shamir_prover::merkle::hash_to_scalars;
 use fiat_shamir_prover::{RATE_SCALARS, grinding_bits};
+use keccak256::ADDRESS_LEN;
 use lean_da::{CELLS_PER_ROW, DA_MAX_ROWS, LOG_BLOB_SYMBOLS, LOG_CELL_SYMBOLS, LOG_CODEWORD_SYMBOLS};
 use lean_vm_core::constraints::xi_offsets;
 use lean_vm_core::cpu::{
@@ -251,6 +252,9 @@ fn constants(ph: &mut Placeholders) {
         // previous row's.
         ("KECCAK_FLAG_COL", &layout::KECCAK_FLAG_COL),
         ("KECCAK_FLAGS", &layout::KECCAK_FLAGS),
+        ("KECCAK_FLAG_CONT_EVEN", &layout::KECCAK_FLAG_CONT_EVEN),
+        ("KECCAK_FLAG_CONT_ODD", &layout::KECCAK_FLAG_CONT_ODD),
+        ("KECCAK_FLAG_OVER", &layout::KECCAK_FLAG_OVER),
         ("KECCAK_IN_COL", &layout::KECCAK_IN),
         ("KECCAK_PREV_COL", &layout::KECCAK_PREV),
         ("KECCAK_RATE_LANES", &layout::RATE_LANES),
@@ -292,6 +296,8 @@ fn constants(ph: &mut Placeholders) {
         ("KECCAK_PI", &keccak256::PI),
         ("KECCAK_RHO", &keccak256::RHO),
         ("KECCAK_STATE", &isa::STATE_CELLS),
+        ("KECCAK_PIECE_LANE", &verifier::keccak::PIECE_LANE),
+        ("SHIFT_WORD_BITS", &verifier::SHIFT_WORD_BITS),
         ("QKECCAK_SLOT_LOG", &SLOT_LOG),
         ("QKECCAK_VARS_CAP", &(33 + SLOT_LOG)),
         // The stacked opening and the statement.
@@ -309,15 +315,13 @@ fn constants(ph: &mut Placeholders) {
         // Both signature schemes (WOTS+C's chain length is both's) and the coverage caps.
         ("W", &lx::W),
         ("DIGIT_GROUP", &DIGIT_GROUP),
-        ("LX_V", &lx::V),
+        ("V", &lx::V),
         ("LX_TARGET_SUM", &lx::TARGET_SUM),
         ("LX_HEIGHT", &lean_xmss::LOG_LIFETIME),
         ("LX_WINDOW", &LX_WINDOW),
-        ("LX_DIGIT_GROUP", &LX_DIGIT_GROUP),
         ("CLAIM_GROUP", &CLAIM_GROUP),
         ("BIG_GROUPS", &BIG_GROUPS),
         ("MAX_RECURSIONS", &MAX_RECURSIONS),
-        ("SP_V", &sp::V),
         ("SP_TARGET_SUM", &sp::TARGET_SUM),
         ("SP_FORS_TREES", &sp::FORS_TREES),
         ("SP_FORS_HEIGHT", &sp::FORS_HEIGHT),
@@ -901,46 +905,56 @@ fn signature_placeholders(ph: &mut Placeholders) {
     use lean_sphincs::internals as sp;
     use lean_xmss::internals as lx;
     // Both schemes' WOTS+C: the digit sums of a dispatched group.
-    let widest = LX_DIGIT_GROUP.max(DIGIT_GROUP);
     ph.list(
         "DIGIT_SUMS",
-        (0..lx::CHAIN_LEN.pow(widest as u32)).map(|k| {
-            (0..widest)
+        (0..lx::CHAIN_LEN.pow(DIGIT_GROUP as u32)).map(|k| {
+            (0..DIGIT_GROUP)
                 .map(|r| k / lx::CHAIN_LEN.pow(r as u32) % lx::CHAIN_LEN)
                 .sum::<usize>()
         }),
     );
-    // leanXMSS: its hash types as a `KECCAK` immediate holds them, the address's last 8 bytes, the high limb of a hash
-    // input's second cell. Its addresses' other half is derived per signature from the leaf index it carries.
-    let immediate = |tw| {
-        let address = lx::address(&tw);
-        u64::from_le_bytes(address[lx::ADDRESS_LEN - 8..].try_into().unwrap())
+    // A hash type as a `KECCAK` immediate holds it: the address's last 8 bytes, the high limb of a hash input's second
+    // cell.
+    let immediate = |address: [u8; ADDRESS_LEN]| u64::from_le_bytes(*address.last_chunk().unwrap());
+    // leanXMSS: its addresses' other half is derived per signature from the leaf index it carries.
+    let immediate_lx = |tw| immediate(lx::address(&tw));
+    const _: () = assert!(ADDRESS_LEN + lx::PUBLIC_PARAM_LEN == 32);
+    // Where the second cell holds an address's fields: `lo` and `mid` in its low limb, after the value's last two
+    // bytes, and `sub` and the step in the immediate.
+    let low = |address: [u8; ADDRESS_LEN]| {
+        let mut bytes = [0; 8];
+        bytes[2..].copy_from_slice(&address[..6]);
+        u64::from_le_bytes(bytes)
     };
-    const _: () = assert!(lx::ADDRESS_LEN + lean_xmss::internals::PUBLIC_PARAM_LEN == 32);
+    let (imm_sub, imm_step) = (
+        immediate(keccak256::address(0, 0, 0, 1, 0, 0)),
+        immediate(keccak256::address(0, 0, 0, 0, 0, 1)),
+    );
+    ph.set("LO_SHIFT", low(keccak256::address(1, 0, 0, 0, 0, 0)));
+    ph.set("MID_SHIFT", low(keccak256::address(0, 1, 0, 0, 0, 0)));
+    ph.set("IMM_SUB", imm_sub);
+    ph.set("IMM_STEP", imm_step);
     for (name, tag) in [
         ("TW_CHAIN", lx::TWEAK_CHAIN),
         ("TW_LEAF", lx::TWEAK_LEAF),
         ("TW_NODE", lx::TWEAK_NODE),
         ("TW_MSG", lx::TWEAK_MSG),
     ] {
-        ph.set(name, immediate(lx::tweak(tag, 0, 0)));
+        ph.set(name, immediate_lx(lx::tweak(tag, 0, 0)));
     }
     assert_eq!(
-        immediate(lx::tweak(lx::TWEAK_CHAIN, 3, 0).step(2)),
-        immediate(lx::tweak(lx::TWEAK_CHAIN, 0, 0)) + 3 + (2 << 37)
+        immediate_lx(lx::tweak(lx::TWEAK_CHAIN, 3, 0).step(2)),
+        immediate_lx(lx::tweak(lx::TWEAK_CHAIN, 0, 0)) + 3 + 2 * imm_step
     );
     assert_eq!(
-        immediate(lx::node_tweak(lx::TWEAK_NODE, 13, 0x1234_567d)),
-        immediate(lx::tweak(lx::TWEAK_NODE, 0, 0)) + 13 + ((0x1234_567du64 & 7) << 24)
+        immediate_lx(lx::node_tweak(lx::TWEAK_NODE, 13, 0x1234_567d)),
+        immediate_lx(lx::tweak(lx::TWEAK_NODE, 0, 0)) + 13 + (0x1234_567d & 7) * imm_sub
     );
     assert_eq!(LX_WINDOW, lx::NODE_WINDOW);
 
-    // leanSPHINCS: its hash types as the immediate holds them, and a FORS tree's step there. The guest derives the
-    // rest of every address from the digest.
-    let sp_immediate = |adrs: sp::Adrs| {
-        let address = adrs.to_bytes();
-        u64::from_le_bytes(address[sp::ADDRESS_LEN - 8..].try_into().unwrap())
-    };
+    // leanSPHINCS: its hash types, and a FORS tree's step in the immediate. The guest derives the rest of every
+    // address from the digest.
+    let sp_immediate = |adrs: sp::Adrs| immediate(adrs.to_bytes());
     for (name, t) in [
         ("SP_TW_CHAIN", sp::WOTS_HASH),
         ("SP_TW_PK", sp::WOTS_PK),

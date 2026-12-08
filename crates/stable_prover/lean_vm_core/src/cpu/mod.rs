@@ -1,4 +1,4 @@
-//! The whole program: its run ([`execute`]), its public layout ([`layout_of`]), and [`prove`], which binds the six
+//! The whole program: its run ([`execute`]), its public layout ([`layout_of`]), and [`prove`], which binds the
 //! instruction tables to one commitment through the state, memory and bytecode buses (`doc/leanvm/main.tex`).
 //! [`verify`] wraps the `verifier` crate.
 
@@ -20,11 +20,6 @@ mod layout;
 mod trace;
 pub use execute::{ExecError, Execution, Fault, Memory, execute};
 
-/// Whether a test's cheating prover runs (`execute::cheat`): the prover then proves what does not balance.
-#[cfg(test)]
-pub(crate) fn cheating() -> bool {
-    execute::cheat::REUSE.with(std::cell::Cell::get) || execute::cheat::ORDER.with(|o| o.borrow().is_some())
-}
 use isa::Program;
 pub use isa::{DerefMode, Op, Stats};
 pub use layout::*;
@@ -150,6 +145,16 @@ pub fn prove(
     }
     let exec =
         crate::stage!("Execute program", || execute(program, witness, public_input)).map_err(ProveError::Execution)?;
+    prove_execution(program, exec, public_input, log_inv_rate)
+}
+
+/// [`prove`], from the program's run.
+fn prove_execution(
+    program: &Program,
+    exec: Execution,
+    public_input: [F128; 2],
+    log_inv_rate: usize,
+) -> Result<(Vec<u8>, Stats), ProveError> {
     // A value read before anything wrote it is the prover's to choose: the proof would be of a weaker statement than
     // the program's.
     if !exec.unconstrained_reads.is_empty() {
@@ -237,12 +242,7 @@ fn finish_claims(
     let tables = (0..tables::N_TABLES).flat_map(|t| {
         (GLOBAL_COLUMN_BASES[t]..GLOBAL_COLUMN_BASES[t] + TABLE_WIDTHS[t])
             // the Keccak reduction's claim on the output (`keccak_output_claim`)
-            .filter(|&col| {
-                !matches!(
-                    keccak_value(col),
-                    Some(KeccakLane::Output(_) | KeccakLane::Prev(_) | KeccakLane::Index)
-                )
-            })
+            .filter(|&col| !keccak_value(col).is_some_and(KeccakLane::is_virtual))
             .map(move |col| (col, table_claims[t].chi.clone()))
     });
     let pi = pi_point(r_pi, l);
@@ -332,30 +332,18 @@ mod tests {
         })
     }
 
-    /// A two-block hash continued through a token, then the transcript's overwrite step continuing it, a `RANGE` row,
-    /// and, with `reuse`, a third row continuing the first state again. The message is 200 bytes in cells 2..19,
-    /// padded; the first block (fresh) writes its token at 22, an unrelated hash runs, the second block (odd,
-    /// continued) writes the digest at 23 and 24 and
-    /// a token at 25, the overwrite step reads cells 2..10 as its rate and writes 26..29.
-    fn chained_keccak_program(reuse: bool) -> (Program, Vec<u8>) {
-        use primitives::hash::{PAD_FIRST, PAD_LAST};
-        let msg: Vec<u8> = (0..200u32).map(|i| (i * 7 + 3) as u8).collect();
-        let mut padded = msg.clone();
-        padded.resize(272, 0);
-        padded[200] ^= PAD_FIRST;
-        padded[271] ^= PAD_LAST;
-        let cells: Vec<F128> = padded
-            .as_chunks::<16>()
-            .0
-            .iter()
-            .map(|c| {
-                let w = |k: usize| u64::from_le_bytes(c[8 * k..8 * k + 8].try_into().unwrap());
-                F128::new(w(0), w(1))
-            })
-            .collect();
-        let mut prog: Vec<Op> = cells.iter().enumerate().map(|(i, &c)| set(2 + i as u32, c)).collect();
-        prog.push(set(19, F128::ZERO));
-        let keccak = |m: [u32; 6], run, b8, tok, out, flags| Op::Keccak {
+    /// A hand-assembled program with hints.
+    fn with_hints(prog: Vec<Op>, hints: Vec<(u32, isa::RHint)>, main_frame: u32) -> Program {
+        let mut compiled = (*from_bytecode(prog, main_frame)).clone();
+        for (pc, hint) in hints {
+            compiled.hints.entry(pc).or_default().push(hint);
+        }
+        Program::from(compiled)
+    }
+
+    /// A `KECCAK` without immediate.
+    fn keccak(m: [u32; 6], run: u32, b8: u32, tok: u32, out: u32, flags: isa::KeccakFlags) -> Op {
+        Op::Keccak {
             m,
             run,
             b8,
@@ -363,7 +351,27 @@ mod tests {
             out,
             imm: 0,
             flags,
-        };
+        }
+    }
+
+    /// A two-block hash continued through a token, then the transcript's overwrite step continuing it, a `RANGE` row,
+    /// then `tail`. The message is 200 bytes in cells 2..19, padded; the first block (fresh) writes its token at 22, an
+    /// unrelated hash runs, the second block (odd, continued) writes the digest at 23 and 24 and a token at 25, the
+    /// overwrite step reads cells 2..10 as its rate and writes 26..29. Cells 32..65 are free for `tail`.
+    fn chained_keccak_program(tail: &[Op]) -> (Vec<Op>, Vec<u8>) {
+        use primitives::hash::{PAD_FIRST, PAD_LAST};
+        let msg: Vec<u8> = (0..200u32).map(|i| (i * 7 + 3) as u8).collect();
+        let mut padded = msg.clone();
+        padded.resize(272, 0);
+        padded[200] ^= PAD_FIRST;
+        padded[271] ^= PAD_LAST;
+        let cells = padded
+            .as_chunks::<16>()
+            .0
+            .iter()
+            .map(|c| u128::from_le_bytes(*c).into());
+        let mut prog: Vec<Op> = cells.enumerate().map(|(i, c)| set(2 + i as u32, c)).collect();
+        prog.push(set(19, F128::ZERO));
         let flags = isa::KeccakFlags::default();
         prog.push(keccak(
             [2, 3, 4, 5, 6, 7],
@@ -390,7 +398,7 @@ mod tests {
             more: true,
             ..flags
         };
-        prog.push(keccak([10, 11, 12, 13, 14, 15], 16, 18, 22, 23, flags_with(second)));
+        prog.push(keccak([10, 11, 12, 13, 14, 15], 16, 18, 22, 23, second));
         let over = isa::KeccakFlags {
             over: true,
             w0: true,
@@ -402,29 +410,30 @@ mod tests {
         prog.push(set(30, w(0xFFFF)));
         prog.push(set(31, w(7)));
         prog.push(Op::Range { o: [30, 31, 19, 30] });
-        if reuse {
-            prog.push(keccak(
-                [2, 3, 4, 5, 6, 7],
-                8,
-                10,
-                22,
-                32,
-                isa::KeccakFlags {
-                    cont: true,
-                    w0: true,
-                    ..flags
-                },
-            ));
-        }
+        prog.extend_from_slice(tail);
         while prog.len() < 31 {
             prog.push(set(40 + prog.len() as u32, F128::ONE));
         }
         prog.push(Op::Xor { a: 0, b: 0, c: 0 }); // sentinel
-        (from_bytecode(prog, 80), msg)
+        (prog, msg)
     }
 
-    fn flags_with(flags: isa::KeccakFlags) -> isa::KeccakFlags {
-        flags
+    /// The first block's state hashed again (token at 42), then continued from the token in `tok`: from 42, or from
+    /// 22, which the second block continued already.
+    fn continue_again(tok: u32) -> [Op; 2] {
+        let fresh = isa::KeccakFlags {
+            more: true,
+            ..Default::default()
+        };
+        let cont = isa::KeccakFlags {
+            cont: true,
+            w0: true,
+            ..Default::default()
+        };
+        [
+            keccak([2, 3, 4, 5, 6, 7], 8, 10, 0, 40, fresh),
+            keccak([2, 3, 4, 5, 6, 7], 8, 10, tok, 32, cont),
+        ]
     }
 
     /// A message hashed over two blocks through a token is its Keccak-256, the transcript's overwrite step continues the
@@ -432,7 +441,8 @@ mod tests {
     #[test]
     fn keccak_chains_through_tokens() {
         let pi = [w(7), w(11)];
-        let (program, msg) = chained_keccak_program(false);
+        let (prog, msg) = chained_keccak_program(&[]);
+        let program = from_bytecode(prog, 80);
         let exec = execute(&program, &[], pi).unwrap();
         let digest: Vec<u8> = [exec.mem.word(23), exec.mem.word(24)]
             .iter()
@@ -442,7 +452,8 @@ mod tests {
         assert_eq!(digest, primitives::hash::hash(&msg).to_vec());
         let (proof, _) = prove(&program, &[], pi, crate::pcs::TEST_LOG_INV_RATE).unwrap();
         verify(&program, &pi, &proof).expect("a chained hash verifies");
-        let refused = prove(&chained_keccak_program(true).0, &[], pi, crate::pcs::TEST_LOG_INV_RATE);
+        let twice = from_bytecode(chained_keccak_program(&continue_again(22)).0, 80);
+        let refused = prove(&twice, &[], pi, crate::pcs::TEST_LOG_INV_RATE);
         assert!(
             matches!(refused, Err(ProveError::Execution(ref e)) if matches!(e.fault, Fault::NotAToken { .. })),
             "{:?}",
@@ -450,24 +461,81 @@ mod tests {
         );
     }
 
+    /// A hinted word shaped like a token of cell 22 under a tag fixed in advance is data like any other: the program
+    /// reads it, and its proof verifies.
+    #[test]
+    fn a_word_shaped_like_a_token_is_data() {
+        let pi = [w(7), w(11)];
+        let tail = [set(51, F128::ONE), Op::Xor { a: 50, b: 51, c: 52 }];
+        let (prog, _) = chained_keccak_program(&tail);
+        let hint = isa::RHint::WitnessStack {
+            name: "w".into(),
+            base: 50,
+            len: 1,
+        };
+        let program = with_hints(prog, vec![(0, hint)], 80);
+        let word = F128::new(22, 0x70ce_4e17_a5e5_7a7e);
+        let witness = [("w".to_string(), vec![vec![word]])];
+        let (proof, _) = prove(&program, &witness, pi, crate::pcs::TEST_LOG_INV_RATE).unwrap();
+        verify(&program, &pi, &proof).expect("the program verifies");
+    }
+
+    /// A program that uses a token as data, or writes a token to a written cell, is refused.
+    #[test]
+    fn a_token_is_only_copied_or_continued() {
+        let pi = [w(7), w(11)];
+        let refusal = |tail: &[Op]| {
+            let program = from_bytecode(chained_keccak_program(tail).0, 80);
+            execute(&program, &[], pi).err().map(|e| e.fault)
+        };
+        // A copy, `MUL` by one, and a write-once equality, `XOR` with zero into the copy, run.
+        assert_eq!(
+            refusal(&[
+                set(50, F128::ONE),
+                Op::Mul { a: 25, b: 50, c: 51 },
+                Op::Xor { a: 51, b: 19, c: 25 }
+            ]),
+            None
+        );
+        assert_eq!(
+            refusal(&[set(50, F128::ONE), Op::Xor { a: 25, b: 50, c: 51 }]),
+            Some(Fault::TokenAsData { cell: 25 })
+        );
+        assert_eq!(
+            refusal(&[set(50, w(2)), Op::Mul { a: 50, b: 25, c: 51 }]),
+            Some(Fault::TokenAsData { cell: 25 })
+        );
+        assert_eq!(
+            refusal(&[Op::Range { o: [19, 19, 25, 19] }]),
+            Some(Fault::TokenAsData { cell: 25 })
+        );
+        assert_eq!(refusal(&[set(25, F128::ONE)]), Some(Fault::TokenAsData { cell: 25 }));
+        let flags = isa::KeccakFlags {
+            w0: true,
+            ..Default::default()
+        };
+        assert_eq!(
+            refusal(&[keccak([2, 3, 4, 5, 6, 25], 8, 10, 0, 50, flags)]),
+            Some(Fault::TokenAsData { cell: 25 })
+        );
+        let more = isa::KeccakFlags {
+            more: true,
+            ..Default::default()
+        };
+        assert_eq!(
+            refusal(&[keccak([2, 3, 4, 5, 6, 7], 8, 10, 0, 20, more)]),
+            Some(Fault::TokenCellWritten { cell: 22 })
+        );
+    }
+
     /// Two hashes of two blocks each, A of the 200-byte message in cells 2..19 and B of the same first block and
     /// another second one (cells 50..59): A's first block writes its token at 22, B's at 42, A's second block its
     /// digest at 23 and 24, B's at 43 and 44.
     fn two_chains_program() -> Program {
-        let (prefix, _) = chained_keccak_program(false);
-        let mut prog: Vec<Op> = prefix.prog.iter().take(18).copied().collect();
+        let mut prog: Vec<Op> = chained_keccak_program(&[]).0[..18].to_vec();
         for c in 0..10u32 {
             prog.push(set(50 + c, w(u64::from(c) * 0x1234_5678_9abc + 1)));
         }
-        let keccak = |m: [u32; 6], run, b8, tok, out, flags| Op::Keccak {
-            m,
-            run,
-            b8,
-            tok,
-            out,
-            imm: 0,
-            flags,
-        };
         let fresh = isa::KeccakFlags {
             more: true,
             ..Default::default()
@@ -490,40 +558,55 @@ mod tests {
         from_bytecode(prog, 160)
     }
 
-    /// A prover that lays the rows out in an order of its own, each continued row's input its message on its
-    /// predecessor's output there and every digest that row's output, is refused: B's second block spliced after A's
-    /// first, continuing A's state, and A's second after B's first. The same prover in the chains' own order is not.
+    /// A prover that lays the rows out in an order of its own is refused: B's second block after A's first, continuing
+    /// A's state (which is B's first block's), and A's second after B's first, each token its writer's value. The run's
+    /// own order proves and verifies.
     #[test]
     fn a_spliced_continuation_is_refused() {
         let pi = [w(7), w(11)];
         let program = two_chains_program();
-        let prove_in = |order: Vec<usize>| {
-            execute::cheat::ORDER.with(|o| *o.borrow_mut() = Some(order));
-            let proof = prove(&program, &[], pi, crate::pcs::TEST_LOG_INV_RATE).map(|(proof, _)| proof);
-            execute::cheat::ORDER.with(|o| *o.borrow_mut() = None);
-            proof
+        let honest = execute(&program, &[], pi).unwrap();
+        let (proof, _) = prove_execution(&program, honest, pi, crate::pcs::TEST_LOG_INV_RATE).unwrap();
+        verify(&program, &pi, &proof).expect("the chains' order verifies");
+        // The table's rows are A's first and second blocks, then B's.
+        let mut exec = execute(&program, &[], pi).unwrap();
+        let (rows, inputs) = (exec.trace.keccak.clone(), exec.trace.keccak_inputs.clone());
+        let output = |input: &[u64; primitives::hash::STATE_LANES]| {
+            let mut state = *input;
+            primitives::hash::keccak_f(&mut state);
+            state
         };
-        let honest = prove_in(vec![0, 2, 1, 3]).expect("the chains' order proves");
-        verify(&program, &pi, &honest).expect("the chains' order verifies");
-        let spliced = prove_in(vec![0, 3, 1, 2]).expect("a spliced order proves");
+        for (p, j) in [0, 3, 2, 1].into_iter().enumerate() {
+            exec.trace.keccak[p] = rows[j];
+            let mut input = inputs[j];
+            if j % 2 == 1 {
+                let (was, now) = (output(&inputs[j - 1]), output(&exec.trace.keccak_inputs[p - 1]));
+                for l in 0..primitives::hash::STATE_LANES {
+                    input[l] ^= was[l] ^ now[l];
+                }
+            }
+            exec.trace.keccak_inputs[p] = input;
+        }
+        let (spliced, _) = prove_execution(&program, exec, pi, crate::pcs::TEST_LOG_INV_RATE).unwrap();
         let refused = verify(&program, &pi, &spliced).expect_err("a spliced continuation verifies");
         eprintln!("a spliced continuation: {refused}");
     }
 
-    /// A prover that continues a state twice, the second row right after the first, is refused.
+    /// A prover that continues a state twice is refused: the last row continues the token at 22, which the second block
+    /// continued, its input the honest run's from an equal state.
     #[test]
     fn a_token_continued_twice_is_refused() {
         let pi = [w(7), w(11)];
-        let (program, _) = chained_keccak_program(true);
-        execute::cheat::REUSE.with(|r| r.set(true));
-        // The rows: A's first block, the unrelated hash, A's second block, the overwrite step, then a row continuing
-        // A's first block's state again, laid out after the overwrite step.
-        execute::cheat::ORDER.with(|o| *o.borrow_mut() = Some(vec![0, 2, 3, 4, 1]));
-        let proof = prove(&program, &[], pi, crate::pcs::TEST_LOG_INV_RATE).map(|(proof, _)| proof);
-        execute::cheat::ORDER.with(|o| *o.borrow_mut() = None);
-        execute::cheat::REUSE.with(|r| r.set(false));
-        let proof = proof.expect("a state continued twice proves");
-        let refused = verify(&program, &pi, &proof).expect_err("a state continued twice verifies");
+        let honest = from_bytecode(chained_keccak_program(&continue_again(42)).0, 80);
+        let twice = from_bytecode(chained_keccak_program(&continue_again(22)).0, 80);
+        let mut exec = execute(&honest, &[], pi).unwrap();
+        // The last row reads its token at 22, not 42.
+        let row = exec.trace.keccak.last_mut().unwrap();
+        row.r[isa::RATE_CELLS] = exec.mem.cell(22).count;
+        exec.mem.cell_mut(22).count += 1;
+        exec.mem.cell_mut(42).count -= 1;
+        let (proof, _) = prove_execution(&twice, exec, pi, crate::pcs::TEST_LOG_INV_RATE).unwrap();
+        let refused = verify(&twice, &pi, &proof).expect_err("a state continued twice verifies");
         eprintln!("a state continued twice: {refused}");
     }
 

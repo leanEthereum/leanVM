@@ -6,7 +6,6 @@ use super::*;
 use isa::{pretty_f64, pretty_integer};
 use primitives::field::{F64, F128};
 use primitives::hash::STATE_LANES;
-use verifier::layout::RATE_LANES;
 
 /// A run of a program.
 pub struct Execution {
@@ -83,6 +82,12 @@ impl Memory {
         self.cell(i).word
     }
 
+    /// Cell `i`, to change, for a test's cheating trace.
+    #[cfg(test)]
+    pub(crate) fn cell_mut(&mut self, i: usize) -> &mut Cell {
+        &mut self.pages[i >> PAGE_LOG][i & ((1 << PAGE_LOG) - 1)]
+    }
+
     /// Cell `i`.
     pub(crate) fn cell(&self, i: usize) -> Cell {
         self.pages
@@ -133,9 +138,13 @@ pub enum Fault {
     /// Too many instructions: runaway recursion, or a loop that never ends.
     StepLimit,
     /// A `RANGE` cell holds more than 16 bits.
-    NotATail { cell: u32, value: F128 },
+    NotARangeWord { cell: u32, value: F128 },
     /// A continued `KECCAK` reads, in its token cell, no token, or one already continued.
-    NotAToken { cell: u32, value: F128 },
+    NotAToken { cell: u32 },
+    /// A token used as data, read as or compared with a word: a token is only copied or continued.
+    TokenAsData { cell: u32 },
+    /// A `KECCAK` writes a token to a cell already written.
+    TokenCellWritten { cell: u32 },
 }
 
 /// The longest run the interpreter executes, the longest a stack can commit: every step is a row
@@ -200,15 +209,20 @@ impl std::fmt::Display for Fault {
             ),
             Self::HaltOutsideMain { fp } => write!(f, "the halt pc reached in frame {fp}, not main's"),
             Self::StepLimit => write!(f, "step limit of {MAX_STEPS} exceeded (runaway recursion?)"),
-            Self::NotATail { cell, value } => {
-                write!(f, "RANGE: cell {cell} holds {}, not a slot's tail", word(*value))
+            Self::NotARangeWord { cell, value } => {
+                write!(f, "RANGE: cell {cell} holds {}, not a word below 2^16", word(*value))
             }
-            Self::NotAToken { cell, value } => {
+            Self::NotAToken { cell } => {
+                write!(f, "KECCAK: cell {cell} holds no token of a state not yet continued")
+            }
+            Self::TokenAsData { cell } => {
                 write!(
                     f,
-                    "KECCAK: cell {cell} holds {}, no token of a state not yet continued",
-                    word(*value)
+                    "cell {cell}: a KECCAK token used as data, where it is only copied or continued"
                 )
+            }
+            Self::TokenCellWritten { cell } => {
+                write!(f, "KECCAK: cell {cell} is written already, so no token goes there")
             }
         }
     }
@@ -291,6 +305,8 @@ struct Mem {
     links: QuickMap<u32, Vec<u32>>,
     /// Cells an instruction read before anything wrote them.
     unwritten_reads: Vec<u32>,
+    /// The high limb of a token while the run lasts ([`token_tag`]).
+    tag: u64,
 }
 
 impl Mem {
@@ -359,6 +375,9 @@ impl Mem {
         let state = c.state;
         if state == State::Written && c.word != v {
             let had = c.word;
+            if had.c1 == self.tag || v.c1 == self.tag {
+                return Err(Fault::TokenAsData { cell });
+            }
             return Err(Fault::Conflict {
                 cell,
                 had,
@@ -368,6 +387,19 @@ impl Mem {
         }
         (c.word, c.state) = (v, State::Written);
         Ok(state == State::Linked)
+    }
+
+    /// Whether `v` is a token while the run lasts.
+    fn is_token(&self, v: F128) -> bool {
+        v.c1 == self.tag
+    }
+
+    /// `Fault::TokenAsData` if cell `cell`, holding `v`, holds a token.
+    fn data(&self, cell: u32, v: F128) -> Result<F128, Fault> {
+        if self.is_token(v) {
+            return Err(Fault::TokenAsData { cell });
+        }
+        Ok(v)
     }
 
     fn link(&mut self, a: u32, b: u32) {
@@ -492,7 +524,10 @@ pub fn execute(
     }
     // `g^j` for the pcs, the return targets and the main frame, grown as the run reaches further.
     let mut g = GPow::new((program.prog.len() + 2).max(program.main_frame as usize));
-    let mut m = Mem::default();
+    let mut m = Mem {
+        tag: token_tag(),
+        ..Mem::default()
+    };
     m.ensure(program.main_frame.max(2) as usize - 1);
     let fail = |pc, fault| ExecError::new(program, pc, fault);
     m.put(0, public_input[0]).map_err(|f| fail(0, f))?;
@@ -525,7 +560,6 @@ pub fn execute(
     // Each KECCAK row's input lanes and the token it continues and writes, then the states written as tokens and not
     // yet continued, by token.
     let mut keccak_inputs = Vec::new();
-    let mut messages: Vec<([u64; STATE_LANES], isa::KeccakFlags, u32)> = Vec::new();
     let mut links: Vec<(Option<u32>, Option<u32>)> = Vec::new();
     let mut chains: std::collections::HashMap<u32, [u64; STATE_LANES]> = std::collections::HashMap::new();
     let mut range_count: Vec<u32> = vec![0; 1 << verifier::layout::RANGE_LOG];
@@ -587,7 +621,15 @@ pub fn execute(
                     }
                 }
                 let (va, vb) = (m.read(aa), m.read(ab));
-                m.put(ac, if is_xor { va + vb } else { va * vb }).map_err(fail)?;
+                let vc = if is_xor { va + vb } else { va * vb };
+                // A token only rides a copy: the other operand the identity.
+                let identity = if is_xor { F128::ZERO } else { F128::ONE };
+                if va != identity && vb != identity {
+                    for (cell, v) in [(aa, va), (ab, vb), (ac, vc)] {
+                        m.data(cell, v).map_err(fail)?;
+                    }
+                }
+                m.put(ac, vc).map_err(fail)?;
                 let row = Xrow {
                     pc,
                     fp,
@@ -618,6 +660,7 @@ pub fn execute(
             Op::Deref { o1, o2, o3, mode } => {
                 let a1 = at(fp, o1)?;
                 let p = m.read(a1);
+                m.data(a1, p).map_err(fail)?;
                 let p_addr = p.as_base().ok_or_else(|| fail(Fault::WildPointer { value: p }))?;
                 // The AIR reads the cell at the product `p·g^o2`, so `p` need be no address: the pointer's log when it
                 // has one in range (an allocation notes it), else the product's.
@@ -665,9 +708,13 @@ pub fn execute(
                 // The three cells are `K`-valued on every row, taken or not: the table commits one lane each
                 // and their memory flushes carry zeros above it (§sec:tab-jump). A guest branches on g-powers,
                 // and `assert a != b` takes an inverse hint instead (§sec:prog-div-ne).
-                let c = in_k("JUMP condition", m.read(ac)).map_err(fail)?;
-                let d = in_k("JUMP target", m.read(ad)).map_err(fail)?;
-                let f = in_k("JUMP fp", m.read(af)).map_err(fail)?;
+                let mut read = |what, cell| {
+                    let v = m.read(cell);
+                    in_k(what, m.data(cell, v)?)
+                };
+                let c = read("JUMP condition", ac).map_err(fail)?;
+                let d = read("JUMP target", ad).map_err(fail)?;
+                let f = read("JUMP fp", af).map_err(fail)?;
                 jump.push(Jrow {
                     pc,
                     fp,
@@ -687,41 +734,27 @@ pub fn execute(
             Op::Keccak { .. } => {
                 let k = crate::tables::KeccakOp::of(&op);
                 let flags = k.flags;
-                let mut cells: Vec<u32> = Vec::with_capacity(crate::keccak::ROW_CELLS);
+                // The message cells, then the token read.
+                let mut cells = [0; isa::RATE_CELLS + 1];
+                let mut input = [F128::ZERO; isa::RATE_CELLS];
                 for c in 0..isa::RATE_CELLS {
                     let (offset, step) = k.cell_parts(c);
-                    cells.push(at(at(fp, offset)?, step)?);
-                }
-                let mut input: [F128; crate::keccak::STATE_CELLS] = [F128::ZERO; crate::keccak::STATE_CELLS];
-                for (input, &cell) in input.iter_mut().zip(&cells) {
-                    *input = m.read(cell);
+                    cells[c] = at(at(fp, offset)?, step)?;
+                    let v = m.read(cells[c]);
+                    input[c] = m.data(cells[c], v).map_err(fail)?;
                 }
                 input[1].c1 ^= k.imm;
                 let mut lanes = crate::keccak::state_of_cells(flags.in_odd, |c| input[c]);
-                messages.push((lanes, flags, fp + k.out()));
                 let mut tok_in = None;
                 if flags.link() {
                     let cell = at(fp, k.tok())?;
-                    cells.push(cell);
+                    cells[isa::RATE_CELLS] = cell;
                     let token = m.read(cell);
-                    let continued = if cheat::reuse() {
-                        chains.get(&(token.c0 as u32)).copied()
-                    } else {
-                        chains.remove(&(token.c0 as u32))
-                    };
-                    let state = (token.c1 == TOKEN_TAG)
-                        .then_some(continued)
-                        .flatten()
-                        .ok_or_else(|| fail(Fault::NotAToken { cell, value: token }))?;
-                    tok_in = Some(token.c0 as u32);
-                    // A sponge block adds the message to the rate; the overwrite step keeps lane 16 (plus cell 8's
-                    // lane); the capacity is the state's.
-                    let rate = if flags.cont { RATE_LANES } else { RATE_LANES - 1 };
-                    for (l, lane) in lanes.iter_mut().enumerate() {
-                        if l >= rate || flags.cont {
-                            *lane ^= state[l];
-                        }
-                    }
+                    let tok = (m.is_token(token)).then(|| u32::try_from(token.c0).ok()).flatten();
+                    let state =
+                        (tok.and_then(|tok| chains.remove(&tok))).ok_or_else(|| fail(Fault::NotAToken { cell }))?;
+                    tok_in = tok;
+                    crate::keccak::continue_state(&mut lanes, flags, &state);
                 }
                 keccak_inputs.push(lanes);
                 // The Keccak reduction proves the output; the run computes it for the later reads.
@@ -734,7 +767,7 @@ pub fn execute(
                 }
                 if flags.w1 {
                     let second = if flags.trunc {
-                        F128::new(lanes[2] & 0xFFFF, 0)
+                        F128::new(verifier::keccak::piece(lanes[verifier::keccak::PIECE_LANE]), 0)
                     } else {
                         F128::new(lanes[2], lanes[3])
                     };
@@ -745,7 +778,10 @@ pub fn execute(
                 let mut tok_out = None;
                 if flags.more {
                     let cell = at(base, 2)?;
-                    m.put(cell, F128::new(u64::from(cell), TOKEN_TAG)).map_err(fail)?;
+                    if m.written(cell) {
+                        return Err(fail(Fault::TokenCellWritten { cell }));
+                    }
+                    m.put(cell, F128::new(u64::from(cell), m.tag)).map_err(fail)?;
                     chains.insert(cell, lanes);
                     written[2] = Some(cell);
                     tok_out = Some(cell);
@@ -774,13 +810,14 @@ pub fn execute(
                 pc += 1;
             }
             Op::Range { o } => {
-                let mut reads = [0; 4];
-                let mut cells = [0; 4];
+                let mut reads = [0; verifier::layout::RANGE_CELLS];
+                let mut cells = [0; verifier::layout::RANGE_CELLS];
                 for (k, &o) in o.iter().enumerate() {
                     let cell = at(fp, o)?;
                     let value = m.read(cell);
+                    m.data(cell, value).map_err(fail)?;
                     if value.c1 != 0 || value.c0 >> 16 != 0 {
-                        return Err(fail(Fault::NotATail { cell, value }));
+                        return Err(fail(Fault::NotARangeWord { cell, value }));
                     }
                     reads[k] = range_count[value.c0 as usize];
                     range_count[value.c0 as usize] += 1;
@@ -811,10 +848,7 @@ pub fn execute(
         .max(m.counts)
         .max(most_range) as usize
         + 1;
-    let (keccak, keccak_inputs) = match cheat::order() {
-        None => keccak_order(keccak, keccak_inputs, &links, &mut m),
-        Some(order) => cheat::spliced(keccak, &messages, &links, &order, &mut m),
-    };
+    let (keccak, keccak_inputs) = keccak_order(keccak, keccak_inputs, &links, &mut m);
     let trace = Trace {
         xor,
         mul,
@@ -844,8 +878,12 @@ pub fn execute(
 
 /// The high limb of a token while the run lasts, its low limb the token's cell: the run does not know yet where its
 /// writer's row lands, so the token's value, `g^(row + 1)`, is written once the run ends ([`keccak_order`]). A cell
-/// holding a copy of the token gets it too.
-const TOKEN_TAG: u64 = 0x70ce_4e17_a5e5_7a7e;
+/// holding a copy of the token gets it too, so a token may only be copied, never used as data. Drawn per run, so that
+/// no input holds a word shaped like a token.
+fn token_tag() -> u64 {
+    use std::hash::{BuildHasher, RandomState};
+    RandomState::new().hash_one(0u8).max(1)
+}
 
 /// The `KECCAK` rows in the table's order, every state continued right after the row that wrote it, chains whole and in
 /// the order their first rows ran, the rest in run order, with their inputs. Each token's cell, and every cell holding
@@ -880,9 +918,10 @@ fn keccak_order(
     let values: std::collections::HashMap<u32, u64> = (order.iter().enumerate())
         .filter_map(|(p, &j)| links[j].1.map(|tok| (tok, isa::g_pow(p as u32 + 1))))
         .collect();
+    let tag = m.tag;
     for page in &mut m.pages {
-        for cell in page.iter_mut().filter(|cell| cell.word.c1 == TOKEN_TAG) {
-            if let Some(&v) = values.get(&(cell.word.c0 as u32)) {
+        for cell in page.iter_mut().filter(|cell| cell.word.c1 == tag) {
+            if let Some(&v) = u32::try_from(cell.word.c0).ok().and_then(|tok| values.get(&tok)) {
                 cell.word = F128::new(v, 0);
             }
         }
@@ -891,82 +930,6 @@ fn keccak_order(
     let ordered = order.iter().map(|&j| rows[j].take().expect("each row once")).collect();
     let inputs = order.iter().map(|&j| inputs[j]).collect();
     (ordered, inputs)
-}
-
-/// A cheating prover, for the tests that show the proof refuses it: it lets a state be continued twice, or lays the
-/// `KECCAK` rows out in an order of its own, each continued row's input its message on its predecessor's output in
-/// that order, and every token its writer's value.
-pub(crate) mod cheat {
-    use super::*;
-
-    #[cfg(test)]
-    thread_local! {
-        pub(crate) static REUSE: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
-        pub(crate) static ORDER: std::cell::RefCell<Option<Vec<usize>>> = const { std::cell::RefCell::new(None) };
-    }
-
-    pub(super) fn reuse() -> bool {
-        #[cfg(test)]
-        return REUSE.with(std::cell::Cell::get);
-        #[cfg(not(test))]
-        false
-    }
-
-    pub(super) fn order() -> Option<Vec<usize>> {
-        #[cfg(test)]
-        return ORDER.with(|order| order.borrow().clone());
-        #[cfg(not(test))]
-        None
-    }
-
-    #[allow(clippy::type_complexity)]
-    pub(super) fn spliced(
-        rows: Vec<Krow>,
-        messages: &[([u64; STATE_LANES], isa::KeccakFlags, u32)],
-        links: &[(Option<u32>, Option<u32>)],
-        order: &[usize],
-        m: &mut Mem,
-    ) -> (Vec<Krow>, Vec<[u64; STATE_LANES]>) {
-        let mut inputs = Vec::with_capacity(order.len());
-        let mut previous = [0u64; STATE_LANES];
-        let mut write = |cell: u32, value: F128| {
-            m.pages[cell as usize >> PAGE_LOG][cell as usize & ((1 << PAGE_LOG) - 1)].word = value;
-        };
-        for &j in order {
-            let (mut lanes, flags, out) = messages[j];
-            if flags.link() {
-                let rate = if flags.cont { RATE_LANES } else { RATE_LANES - 1 };
-                for (l, lane) in lanes.iter_mut().enumerate() {
-                    if l >= rate || flags.cont {
-                        *lane ^= previous[l];
-                    }
-                }
-            }
-            inputs.push(lanes);
-            previous = lanes;
-            primitives::hash::keccak_f(&mut previous);
-            // The digest it writes is its output's, so that only the token tells the order.
-            if flags.w0 {
-                write(out, F128::new(previous[0], previous[1]));
-            }
-            if flags.w1 {
-                write(out + 1, F128::new(previous[2], previous[3]));
-            }
-        }
-        let values: std::collections::HashMap<u32, u64> = (order.iter().enumerate())
-            .filter_map(|(p, &j)| links[j].1.map(|tok| (tok, isa::g_pow(p as u32 + 1))))
-            .collect();
-        for page in &mut m.pages {
-            for cell in page.iter_mut().filter(|cell| cell.word.c1 == TOKEN_TAG) {
-                if let Some(&v) = values.get(&(cell.word.c0 as u32)) {
-                    cell.word = F128::new(v, 0);
-                }
-            }
-        }
-        let mut rows: Vec<Option<Krow>> = rows.into_iter().map(Some).collect();
-        let ordered = order.iter().map(|&j| rows[j].take().expect("each row once")).collect();
-        (ordered, inputs)
-    }
 }
 
 /// Apply a hint scheduled before an instruction at frame `fp`.

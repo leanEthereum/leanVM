@@ -11,6 +11,7 @@
 use core::ops::RangeInclusive;
 
 use keccak256::Hasher;
+pub use keccak256::{ADDRESS_LEN, SLOT_LEN, slot};
 
 use crate::*;
 
@@ -21,20 +22,17 @@ pub type Digest = [u8; N];
 pub const PUBLIC_PARAM_LEN: usize = N;
 pub type PublicParam = [u8; PUBLIC_PARAM_LEN];
 
-pub const ADDRESS_LEN: usize = 14;
-/// Bytes of a value's slot in a hash input: the value, then zeros.
-pub const SLOT_LEN: usize = 32;
 const _: () = assert!(PUBLIC_PARAM_LEN + ADDRESS_LEN == SLOT_LEN && N <= SLOT_LEN);
 
 // Hash types (the low five bits of the address's byte 10).
-pub const TWEAK_PRF: u8 = 0;
+pub(crate) const TWEAK_PRF: u8 = 0;
 pub const TWEAK_CHAIN: u8 = 1;
 pub const TWEAK_LEAF: u8 = 2;
 pub const TWEAK_NODE: u8 = 3;
-pub const TWEAK_PARAMETER: u8 = 5;
+pub(crate) const TWEAK_PARAMETER: u8 = 5;
 /// A pruned key's surrogate nodes: the specification's key, over every leaf, has none.
-pub const TWEAK_SURROGATE: u8 = 6;
-pub const TWEAK_RANDOMIZER: u8 = 7;
+pub(crate) const TWEAK_SURROGATE: u8 = 6;
+pub(crate) const TWEAK_RANDOMIZER: u8 = 7;
 pub const TWEAK_MSG: u8 = 12;
 
 /// Levels a node's address splits its index at: the bits of the index inside the window are a constant of the
@@ -63,8 +61,8 @@ pub fn tweak(t: u8, hi: u32, lo: u32) -> Tweak {
     }
 }
 
-/// The address of node `j` at `level >= 1` of type `t`: `lo` the index above the window `level` is in, `sub` its bits
-/// below, `level` in `hi`. Injective in `j` for a level, as `level` fixes the split.
+/// The address of node `j` at `level` of type `t`: `lo` the index above the window `level` is in (`j` itself at level
+/// 0), `sub` its bits below, `level` in `hi`. Injective in `j` for a level, as `level` fixes the split.
 pub fn node_tweak(t: u8, level: usize, j: u32) -> Tweak {
     let shift = NODE_WINDOW * level.div_ceil(NODE_WINDOW) - level;
     Tweak {
@@ -87,22 +85,9 @@ impl Tweak {
     }
 }
 
-/// The 14 bytes that follow `P` in a hash input: `[lo:4 | zero:2 | hi:3 | sub:1 | t + 32 step:1 | zero:3]`, the
-/// fields little endian.
+/// The 14 bytes that follow `P` in a hash input ([`keccak256::address`]), `mid` zero.
 pub fn address(tw: &Tweak) -> [u8; ADDRESS_LEN] {
-    let mut out = [0u8; ADDRESS_LEN];
-    out[..4].copy_from_slice(&tw.lo.to_le_bytes());
-    out[6..9].copy_from_slice(&tw.hi.to_le_bytes()[..3]);
-    out[9] = tw.sub;
-    out[10] = tw.t | tw.step << 5;
-    out
-}
-
-/// A value's slot in a hash input: its `n` bytes, then zeros to [`SLOT_LEN`].
-pub fn slot(value: &Digest) -> [u8; SLOT_LEN] {
-    let mut out = [0; SLOT_LEN];
-    out[..N].copy_from_slice(value);
-    out
+    keccak256::address(tw.lo, 0, tw.hi, tw.sub, tw.t, tw.step)
 }
 
 /// Values in their slots, concatenated.

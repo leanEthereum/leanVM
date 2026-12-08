@@ -19,36 +19,33 @@ impl FnLower<'_> {
     /// `tail` omitted is none), and the message is their first `len` bytes (by default all of
     /// them, 64 bytes without `tail` and 128 with). A cell wholly past `len` must be a literal
     /// zero; the bytes past `len` in the cell where the message ends must be zero, unchecked.
-    /// `pad_tail=1` is the exception: `tail` a `StackBuf` slice and `len` ending one of its
-    /// cells, the compiler sets the slice's cells from `len` on to the padding, so the message
-    /// is read in place; the program leaves those cells unwritten (`pad_tail_in_place`).
     /// `imm=`, a compile-time 64-bit word, is added to the high limb of message cell 1.
     ///
     /// A 2-cell `out` receives the digest and a 1-cell `out` its first cell (write-once: a pre-written `out` asserts
     /// it). `trunc=1` writes the digest's first 18 bytes as a slot.
     ///
-    /// `cap=` is the Fiat-Shamir duplex step in overwrite mode instead, with no padding: the
+    /// `state=` is the Fiat-Shamir duplex step in overwrite mode instead, with no padding: the
     /// eight message cells overwrite lanes `0..16`, and lanes `16..25`, the transcript's
-    /// capacity, are the state's whose token `cap` holds (its last cell, a 1-cell or a 3-cell run). `out` is a 3-cell
+    /// capacity, are the state's whose token `state` holds (its last cell, a 1-cell or a 3-cell run). `out` is a 3-cell
     /// run: the digest's two cells, then the new state's token.
     fn lower_keccak(&mut self, args: &[Expr]) {
         let kwargs = self.keccak_kwargs(
             args,
             "keccak",
             &["a", "b", "out"],
-            &["tail", "len", "cap", "pad_tail", "trunc", "imm"],
+            &["tail", "len", "state", "trunc", "imm"],
         );
         let mut cells = self.keccak_operand(&args[0], 2);
         cells.extend(self.keccak_operand(&args[1], 2));
         if let Some(tail) = kwargs.get("tail") {
             cells.extend(self.keccak_operand(tail, 4));
         }
-        let imm = self.keccak_flag(&kwargs, "imm", u128::from(u64::MAX)) as u64;
-        if let Some(cap) = kwargs.get("cap") {
-            if kwargs.contains_key("len") || kwargs.contains_key("pad_tail") || kwargs.contains_key("trunc") {
-                self.fail("keccak cap= is an overwrite duplex step: it takes no len=, pad_tail= or trunc=")
+        let imm = self.keccak_int(&kwargs, "imm", u128::from(u64::MAX)).unwrap_or(0) as u64;
+        if let Some(state) = kwargs.get("state") {
+            if kwargs.contains_key("len") || kwargs.contains_key("trunc") {
+                self.fail("keccak state= is an overwrite duplex step: it takes no len= or trunc=")
             }
-            let tok = self.token_of(cap);
+            let tok = self.token_of(state);
             cells.resize(8, SpongeCell::Zero);
             let out = self.keccak_out(&args[2], false, true);
             let m = [0, 1, 2, 3, 4, 5].map(|i| self.sponge_cell(cells[i]));
@@ -66,7 +63,7 @@ impl FnLower<'_> {
                 run,
                 b8,
                 tok,
-                c: out.state,
+                c: out.run,
                 imm,
                 flags,
             });
@@ -74,57 +71,22 @@ impl FnLower<'_> {
             return;
         }
         let len = self.keccak_len(&kwargs, cells.len());
-        let padded = kwargs.contains_key("pad_tail");
-        if padded {
-            self.pad_tail_in_place(&kwargs, &cells, len);
-        }
-        let trunc = self.keccak_flag(&kwargs, "trunc", 1) == 1;
+        let trunc = self.keccak_int(&kwargs, "trunc", 1) == Some(1);
         let out = self.keccak_out(&args[2], trunc, false);
-        self.emit_keccak_message(cells, Some(len), None, &out, padded, imm);
+        self.emit_keccak_message(cells, Some(len), None, &out, imm);
         self.keccak_finish(out);
     }
 
-    /// A compile-time integer keyword of at most `max`, 0 when absent.
-    fn keccak_flag(&self, kwargs: &HashMap<&str, &Expr>, key: &str, max: u128) -> u128 {
-        let Some(e) = kwargs.get(key) else { return 0 };
+    /// The compile-time integer keyword `key`, at most `max`, if given.
+    fn keccak_int(&self, kwargs: &HashMap<&str, &Expr>, key: &str, max: u128) -> Option<u128> {
+        let e = kwargs.get(key)?;
         let v = self
             .try_const_int(e)
             .unwrap_or_else(|| self.fail(format!("keccak `{key}` must be a compile-time integer, got `{e:?}`")));
         if v > max {
             self.fail(format!("keccak `{key}` is at most {max}, got {v}"))
         }
-        v
-    }
-
-    /// `pad_tail=1`: set the cells of the `tail` slice from `len` on to the padding (its first
-    /// byte, then zeros), so the message is read in place instead of copied into a padded run.
-    /// The slice must be a `StackBuf`'s, `len` must end one of its cells, and `a` and `b` must
-    /// not read the cells it sets.
-    fn pad_tail_in_place(&mut self, kwargs: &HashMap<&str, &Expr>, cells: &[SpongeCell], len: u32) {
-        const TAIL: usize = 4;
-        if kwargs.get("pad_tail").and_then(|e| self.try_const_int(e)) != Some(1) {
-            self.fail("keccak pad_tail= takes 1")
-        }
-        let base = match kwargs.get("tail").map(|tail| self.try_cell_run(tail)) {
-            Some(Ok(CellRun::Stack { base, .. })) => base,
-            _ => self.fail("keccak pad_tail=1 needs tail= a StackBuf slice"),
-        };
-        let past = len as usize / 16;
-        if !len.is_multiple_of(16) || !(TAIL..cells.len()).contains(&past) {
-            self.fail(format!(
-                "keccak pad_tail=1 needs len= ending a tail cell (64, 80, 96 or 112), got {len}"
-            ))
-        }
-        let set = base + (past - TAIL) as u32..base + (cells.len() - TAIL) as u32;
-        if cells[..TAIL]
-            .iter()
-            .any(|cell| matches!(cell, SpongeCell::Cell(o) if set.contains(o)))
-        {
-            self.fail("keccak pad_tail=1: a or b reads a cell past len, which the padding sets")
-        }
-        for (k, o) in set.enumerate() {
-            self.set_const(o, if k == 0 { keccak_pad_value() } else { F128::ZERO });
-        }
+        Some(v)
     }
 
     /// `keccak_cells(cells, out, state=, len=, final=, trunc=, imm=)`: the Keccak-256 of the message the
@@ -173,14 +135,7 @@ impl FnLower<'_> {
         if cells.is_empty() {
             self.fail("keccak_cells hashes at least one cell")
         }
-        let is_final = match kwargs.get("final") {
-            Some(e) => {
-                self.try_const_int(e)
-                    .unwrap_or_else(|| self.fail(format!("keccak `final` must be a compile-time integer, got `{e:?}`")))
-                    != 0
-            }
-            None => true,
-        };
+        let is_final = self.keccak_int(&kwargs, "final", u128::MAX).is_none_or(|v| v != 0);
         let final_len = if is_final {
             Some(self.keccak_len(&kwargs, cells.len()))
         } else {
@@ -190,22 +145,17 @@ impl FnLower<'_> {
             None
         };
         let state = kwargs.get("state").map(|state| self.token_of(state));
-        let trunc = self.keccak_flag(&kwargs, "trunc", 1) == 1;
-        let imm = self.keccak_flag(&kwargs, "imm", u128::from(u64::MAX)) as u64;
+        let trunc = self.keccak_int(&kwargs, "trunc", 1) == Some(1);
+        let imm = self.keccak_int(&kwargs, "imm", u128::from(u64::MAX)).unwrap_or(0) as u64;
         let out = self.keccak_out(&args[1], trunc, !is_final);
-        self.emit_keccak_message(cells, final_len, state, &out, false, imm);
+        self.emit_keccak_message(cells, final_len, state, &out, imm);
         self.keccak_finish(out);
     }
 
     /// The message length `len=` names, at most the `n` cells' bytes and all of them by default, and below `2^32`.
     fn keccak_len(&self, kwargs: &HashMap<&str, &Expr>, n: usize) -> u32 {
         let bytes = 16 * n as u128;
-        let len = match kwargs.get("len") {
-            None => bytes,
-            Some(e) => self
-                .try_const_int(e)
-                .unwrap_or_else(|| self.fail(format!("keccak `len` must be a compile-time integer, got `{e:?}`"))),
-        };
+        let len = self.keccak_int(kwargs, "len", u128::MAX).unwrap_or(bytes);
         if len > bytes {
             self.fail(format!("keccak len= {len} is past the {bytes} bytes of its {n} cells"))
         };
@@ -269,13 +219,13 @@ impl FnLower<'_> {
         };
         let out = match self.cell_run(e) {
             CellRun::Stack { base, len } if want(len) => KeccakOut {
-                state: base,
+                run: base,
                 cells: len,
                 heap: None,
                 trunc,
             },
             CellRun::Heap { ptr, lo, len } if want(len) => KeccakOut {
-                state: self.alloc_stack(len),
+                run: self.alloc_stack(len),
                 cells: len,
                 heap: Some((ptr, lo)),
                 trunc,
@@ -295,9 +245,9 @@ impl FnLower<'_> {
     fn keccak_finish(&mut self, out: KeccakOut) {
         if let Some((ptr, lo)) = out.heap {
             if out.cells == STATE_CELLS {
-                self.deref(ptr, lo + STATE_CELLS - 1, out.state + STATE_CELLS - 1, DerefMode::Cell);
+                self.deref(ptr, lo + STATE_CELLS - 1, out.run + STATE_CELLS - 1, DerefMode::Cell);
             } else {
-                self.deref_run(ptr, lo, out.cells, out.state);
+                self.deref_run(ptr, lo, out.cells, out.run);
             }
         }
     }
@@ -325,15 +275,13 @@ impl FnLower<'_> {
     /// Emit the `KECCAK` blocks absorbing `cells`, the first continuing the state whose token is `state` if given,
     /// each later one the block before it; the last writes its cells of `out`. With `final_len` the message is the
     /// cells' first `final_len` bytes, padded; without, the cells zero-extended to whole blocks, and the last block
-    /// writes the state's token. `padded`: the cells past `final_len` already hold the padding's first byte and zeros
-    /// (`pad_tail_in_place`). `imm` is added to the first block's cell 1.
+    /// writes the state's token. `imm` is added to the first block's cell 1.
     fn emit_keccak_message(
         &mut self,
         mut cells: Vec<SpongeCell>,
         final_len: Option<u32>,
         state: Option<Off>,
         out: &KeccakOut,
-        padded: bool,
         imm: u64,
     ) {
         let blocks = match final_len {
@@ -348,15 +296,13 @@ impl FnLower<'_> {
         if let Some(len) = final_len {
             // A cell wholly past the message would be absorbed (or, past the last block,
             // dropped) as if it were part of it.
-            if !padded {
-                let past = (len as usize).div_ceil(16);
-                if let Some(k) = (past..cells.len()).find(|&k| !matches!(cells[k], SpongeCell::Zero)) {
-                    self.fail(format!(
-                        "keccak len= {len} ends before message cell {k}, which is not a literal 0"
-                    ))
-                }
-                self.xor_byte(&mut cells, len as usize, keccak256::PAD_FIRST);
+            let past = (len as usize).div_ceil(16);
+            if let Some(k) = (past..cells.len()).find(|&k| !matches!(cells[k], SpongeCell::Zero)) {
+                self.fail(format!(
+                    "keccak len= {len} ends before message cell {k}, which is not a literal 0"
+                ))
             }
+            self.xor_byte(&mut cells, len as usize, keccak256::PAD_FIRST);
             self.xor_byte(&mut cells, blocks * RATE - 1, keccak256::PAD_LAST);
         }
         // The tokens between blocks: block `k < blocks - 1` writes at `tokens + k`, its token in the run's third
@@ -379,12 +325,12 @@ impl FnLower<'_> {
                 tokens.expect("a block after this one") + k as u32
             } else if final_len.is_none() {
                 flags.more = true;
-                out.state
+                out.run
             } else {
                 flags.w0 = true;
                 flags.w1 = out.cells == 2;
                 flags.trunc = out.trunc;
-                out.state
+                out.run
             };
             self.emit(LOp::Keccak {
                 m,
@@ -736,7 +682,8 @@ fn keccak_pad_value() -> F128 {
 /// Where a `keccak` writes: the stack run its instruction targets, the output cells it writes there, and a heap
 /// run to copy them to afterwards.
 struct KeccakOut {
-    state: Off,
+    /// The output run's first cell, where the instruction writes.
+    run: Off,
     /// The cells the destination holds: one or two of the digest's, or a continued state's three.
     cells: u32,
     /// The digest truncated to 18 bytes, as a slot: the destination's second cell holds its bytes 16 and 17.

@@ -101,10 +101,10 @@ fn ill_formed_calls_are_rejected_when_lowered() {
             "def main():\n    b = StackBuf(1)\n    hint_windows_exponent(b, GEN, 0, 1, 2, 4294967295)\n    return\n",
             "its StackBuf destination has 1",
         ),
-        // `cap=` absorbs with no padding, and ignored `pad_tail=1`.
+        // `state=` absorbs with no padding, and ignored `len=`.
         (
-            "def main():\n    s = StackBuf(3)\n    keccak_cells([0, 0], s, final=0)\n    t = StackBuf(4)\n    o = StackBuf(3)\n    keccak([0, 0], [0, 0], o, tail=t, cap=s, pad_tail=1)\n    return\n",
-            "takes no len=, pad_tail= or trunc=",
+            "def main():\n    s = StackBuf(3)\n    keccak_cells([0, 0], s, final=0)\n    t = StackBuf(4)\n    o = StackBuf(3)\n    keccak([0, 0], [0, 0], o, tail=t, state=s, len=64)\n    return\n",
+            "takes no len= or trunc=",
         ),
     ] {
         let ast = parse(src).unwrap();

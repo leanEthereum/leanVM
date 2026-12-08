@@ -16,7 +16,7 @@ use std::collections::HashMap;
 use verifier::{E, K};
 
 /// Cells a `KECCAK` reads: a message block's nine, the rate lanes 0..17 in a layout.
-pub const RATE_CELLS: usize = 9;
+pub const RATE_CELLS: usize = verifier::layout::KECCAK_READS;
 /// Cells a continued hash's state takes in memory: the digest's two cells, then the token
 /// ([`Op::Keccak`]'s `out`), of which a row writes those its flags name.
 pub const STATE_CELLS: usize = 3;
@@ -119,7 +119,7 @@ pub enum Op {
     },
     /// `RANGE`: each of the four cells `fp·o` holds a word below `2^16`.
     Range {
-        o: [u32; 4],
+        o: [u32; verifier::layout::RANGE_CELLS],
     },
 }
 

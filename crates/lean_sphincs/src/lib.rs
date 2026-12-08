@@ -148,10 +148,7 @@ pub mod internals {
     /// The key's digest, `Keccak-256(slot(PK.root) | slot(PK.seed))`, all 32 bytes: what an aggregation claim carries
     /// in place of the 36-byte key.
     pub fn key_digest(pk: &LeanSphincsPublicKey) -> [u8; 32] {
-        keccak256::Hasher::new()
-            .update(&slot(&pk.root))
-            .update(&slot(&pk.pk_seed))
-            .finalize()
+        keccak256::key_digest(&pk.root, &pk.pk_seed)
     }
 
     /// `R`.

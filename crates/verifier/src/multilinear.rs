@@ -1,6 +1,6 @@
 //! Multilinear and stacking helpers.
 
-use crate::field::{E, Scaled};
+use crate::field::{E, K, Scaled};
 use crate::{VerifierError, require};
 
 /// `eq(i, point)` for every index `i`, LSB-first, at one product per entry: `v * (1 + r) = v + v * r`.
@@ -92,6 +92,12 @@ pub fn padding_weight(point: &[E], n: u64) -> E {
         (E::ONE + bit(k)) * r + (E::ONE + bit(k) + r) * pad
     });
     (E::ONE + bit(point.len())) * low
+}
+
+/// The multilinear of the `RANGE16` words at `point`: row `v` holds the word whose bit `k` is bit `k` of `v`, linear in
+/// the row's bits.
+pub fn range_mle(point: &[E]) -> E {
+    point.iter().enumerate().map(|(k, &z)| z * K(1 << k)).sum()
 }
 
 /// MLE of `[1, g, g^2, ...]` at an LSB-first point.

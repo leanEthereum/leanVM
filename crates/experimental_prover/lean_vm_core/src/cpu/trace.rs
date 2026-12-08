@@ -71,13 +71,14 @@ pub(crate) struct Krow {
 /// A `KECCAK` row that continues no state, or writes no token.
 pub(crate) const NO_TOKEN: u32 = u32::MAX;
 
-/// `RANGE` row: its four cells' access counts.
+/// `RANGE` row: its cells' access counts and words, each below `2^16`.
 #[derive(Clone, Copy)]
 #[cfg_attr(test, derive(PartialEq))]
 pub(crate) struct Rrow {
     pub(crate) pc: u32,
     pub(crate) fp: u32,
-    pub(crate) r: [u32; 4],
+    pub(crate) r: [u32; verifier::layout::RANGE_CELLS],
+    pub(crate) v: [u16; verifier::layout::RANGE_CELLS],
     pub(crate) bytecode_read: u32,
 }
 
@@ -269,11 +270,13 @@ pub(crate) struct Trace {
     pub(crate) deref: Rows<Drow>,
     pub(crate) jump: Rows<Jrow>,
     pub(crate) keccak: Rows<Krow>,
+    /// The `KECCAK` table's row order when it is not the run's: table row `p` is `keccak[order[p]]`.
+    pub(crate) keccak_order: Option<Vec<u32>>,
     pub(crate) range: Rows<Rrow>,
     pub(crate) bytecode_count: Vec<u32>, // per-pc execution count; the column holds g^{A[pc]}
     /// Per `RANGE` row, the `RANGE16` read count of each of its cells, and per word of `RANGE16` its final count
     /// ([`Self::count_range_reads`]).
-    pub(crate) range_reads: Vec<[u32; 4]>,
+    pub(crate) range_reads: Vec<[u32; verifier::layout::RANGE_CELLS]>,
     pub(crate) range_count: Vec<u32>,
     /// One past the highest access count, of a cell, a pc or a `RANGE16` word: the `g`-powers a fill looks up.
     pub(crate) counts: usize,
@@ -297,6 +300,7 @@ impl Trace {
             deref,
             jump,
             keccak,
+            keccak_order: None,
             range,
             bytecode_count,
             range_reads: Vec::new(),
@@ -305,25 +309,25 @@ impl Trace {
         }
     }
 
-    /// The `RANGE16` reads of the `RANGE` rows, in row order: each cell's low limb, which the run checked is below
-    /// `2^16`, read from the final image.
-    pub(crate) fn count_range_reads(&mut self, prog: &[crate::cpu::Op], mem: &crate::cpu::Memory) {
+    /// The `RANGE16` reads of the `RANGE` rows, in row order.
+    pub(crate) fn count_range_reads(&mut self) {
         let mut reads = Vec::with_capacity(self.range.len());
         for i in 0..self.range.len() {
-            let r = *self.range.get(i);
-            let crate::cpu::Op::Range { o } = prog[r.pc as usize] else {
-                unreachable!("a RANGE row's pc holds a RANGE")
-            };
-            reads.push(o.map(|o| {
-                let v = mem.word((r.fp + o) as usize).c0 as usize;
-                let read = self.range_count[v];
-                self.range_count[v] += 1;
+            reads.push(self.range.get(i).v.map(|v| {
+                let read = self.range_count[v as usize];
+                self.range_count[v as usize] += 1;
                 read
             }));
         }
         self.range_reads = reads;
         let most = self.range_count.iter().copied().max().unwrap_or(0) as usize;
         self.counts = self.counts.max(most + 1);
+    }
+
+    /// Row `p` of the `KECCAK` table.
+    pub(crate) fn keccak_row(&self, p: usize) -> &Krow {
+        self.keccak
+            .get(self.keccak_order.as_ref().map_or(p, |order| order[p] as usize))
     }
 
     /// Rows per instruction table, in [`crate::cpu::Stats::TABLES`] order.

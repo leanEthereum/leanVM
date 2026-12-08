@@ -122,6 +122,22 @@ fn cols<const N: usize>(columns: &[&str], names: [&str; N]) -> [usize; N] {
     })
 }
 
+/// [`cols`] of one name, in a constant.
+const fn col_index(columns: &[&str], name: &str) -> usize {
+    let mut i = 0;
+    loop {
+        let (column, name) = (columns[i].as_bytes(), name.as_bytes());
+        let mut k = 0;
+        while k < column.len() && k < name.len() && column[k] == name[k] {
+            k += 1;
+        }
+        if k == column.len() && k == name.len() {
+            return i;
+        }
+        i += 1;
+    }
+}
+
 pub fn gpow(index: u64) -> E {
     E::GEN.pow(index)
 }
@@ -332,18 +348,15 @@ fn jump_constraints(columns: &[E]) -> Vec<E> {
     vec![flag + condition * inverse, condition * (flag + E::ONE)]
 }
 
-/// Cells a whole sponge state takes in a layout: the nine message cells, then four of capacity.
-pub const KECCAK_CELLS: usize = 13;
-
-/// The lanes each of a sponge state's thirteen cells holds, `(lo, hi)`, in the even layout or the odd one, `None`
-/// marking a limb that holds no lane: nine rate cells, lanes 0..16 two to a cell then lane 16 in a low limb (even), or
-/// lane 0 in a high limb then lanes 1..17 two to a cell (odd), then the capacity lanes 17..25.
-pub const fn keccak_cell_lanes(odd: bool) -> [(Option<usize>, Option<usize>); KECCAK_CELLS] {
-    let mut lanes = [(None, None); KECCAK_CELLS];
+/// The rate lanes each of a `KECCAK`'s nine message cells holds, `(lo, hi)`, in the even layout or the odd one, `None`
+/// marking a limb that holds no lane: lanes 0..16 two to a cell then lane 16 in a low limb (even), or lane 0 in a high
+/// limb then lanes 1..17 two to a cell (odd).
+pub const fn keccak_cell_lanes(odd: bool) -> [(Option<usize>, Option<usize>); KECCAK_READS] {
+    let mut lanes = [(None, None); KECCAK_READS];
     let mut cell = 0;
-    while cell < KECCAK_CELLS {
+    while cell < KECCAK_READS {
         lanes[cell] = match (odd, cell) {
-            (_, 9..) | (true, 1..) => (Some(2 * cell - 1), Some(2 * cell)),
+            (true, 1..) => (Some(2 * cell - 1), Some(2 * cell)),
             (true, _) => (None, Some(0)),
             (false, 8) => (Some(16), None),
             (false, _) => (Some(2 * cell), Some(2 * cell + 1)),
@@ -440,8 +453,8 @@ fn flushes_keccak() -> Flushes {
     let out = |lane: usize| col(KECCAK_OUT + lane, 0);
     let piece = KECCAK_OUT + STATE_LANES;
     let second = [
-        out(2) + prod(trunc, KECCAK_OUT + 2, 0) + prod(trunc, piece, 0),
-        out(3) + prod(trunc, KECCAK_OUT + 3, 0),
+        out(PIECE_LANE) + prod(trunc, KECCAK_OUT + PIECE_LANE, 0) + prod(trunc, piece, 0),
+        out(PIECE_LANE + 1) + prod(trunc, KECCAK_OUT + PIECE_LANE + 1, 0),
     ];
     let base = KECCAK_CNT + KECCAK_READS + 1;
     flushes.memory_if_any(&[w0], prod(fp, o_out, 0), base, &[out(0), out(1)]);
@@ -525,7 +538,7 @@ const KECCAK_HEAD: &[&str] = &[
 /// The message cells a `KECCAK` reads: a block's nine.
 pub const KECCAK_READS: usize = 9;
 /// The rate lanes, 0 to 16: a message block's.
-pub const RATE_LANES: usize = 17;
+pub const RATE_LANES: usize = crate::hash::RATE / 8;
 /// `KECCAK`'s flags, bit `k` of its flag operand `sum_k flag_k g^k`: the layout read, whether the digest's first and
 /// second cells are written, the truncated output, whether a token is written, whether the row continues the previous
 /// row's state as a sponge block in the even or the odd layout, or as the transcript's overwrite step.
@@ -538,7 +551,8 @@ pub const KECCAK_FLAG_CONT_EVEN: usize = 5;
 pub const KECCAK_FLAG_CONT_ODD: usize = 6;
 pub const KECCAK_FLAG_OVER: usize = 7;
 pub const KECCAK_FLAGS: usize = 8;
-pub const KECCAK_FLAG_COL: usize = 12;
+/// The column of the first flag, `odd_in`.
+pub const KECCAK_FLAG_COL: usize = col_index(KECCAK_HEAD, "odd_in");
 pub const KECCAK_IN: usize = KECCAK_HEAD.len();
 pub const KECCAK_OUT: usize = KECCAK_IN + STATE_LANES;
 pub const KECCAK_PREV: usize = KECCAK_OUT + OUTPUT_WORDS;
@@ -547,7 +561,6 @@ pub const KECCAK_CNT: usize = KECCAK_IDX + 1;
 /// Read counts: the message cells, the token read, the three writes.
 pub const KECCAK_COUNTS: usize = KECCAK_READS + 1 + 3;
 const KECCAK_CNT_BC: usize = KECCAK_CNT + KECCAK_COUNTS;
-const _: () = assert!(PIECE_LANE == 2);
 const _: () = assert!(KECCAK_HEAD.len() == KECCAK_FLAG_COL + KECCAK_FLAGS + 2);
 
 /// The local KECCAK column riding spare slot `k` (`cpu::keccak_value` in the prover): its
