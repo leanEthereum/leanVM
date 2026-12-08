@@ -22,9 +22,10 @@ and strings included, so that no lexer's reading of a file can hide one (a user 
   word a search finds. Each is allowed only in the files `ALLOWED` lists, with the reason it cannot
   skip the kernel there.
 * the ways to run code at elaboration time, which can do all of the above with none of their words
-  in the file (also `RESTRICTED`, each also as the start of a longer name such as `elabCommandTopLevel`): `#eval`, `run_cmd`, `run_elab`, `run_meta`, `evalExpr`, `evalConst`,
+  in the file (also `RESTRICTED`): `#eval`, `run_cmd`, `run_elab`, `run_meta`, `evalExpr`, `evalConst`,
   and `modifyScope`, `setBool` and `setOption`, which set an option (such as `debug.skipKernelTC`)
-  from a name built from pieces.
+  from a name built from pieces. Each restricted word also counts as the start of a longer name
+  (`elabCommandTopLevel`).
 
 A word glued after a digit (`1unsafe`) still counts: Lean reads the digit as a literal of its own.
 
