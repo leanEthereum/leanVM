@@ -28,8 +28,15 @@ env:
   ROUNDS: 5
 
 jobs:
+  # Whether a pull request can affect the bench (`.github/scripts/affected.py`). The job below runs unless the output
+  # is `false`, so it runs if this one fails.
+  changes:
+    uses: ./.github/workflows/changes.yml
+
   ab:
     name: ${{ matrix.benchmark }} (${{ matrix.testbed.name }})
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.bench != 'false' }}
     runs-on: ${{ matrix.testbed.runner }}
     timeout-minutes: 60
     strategy:
