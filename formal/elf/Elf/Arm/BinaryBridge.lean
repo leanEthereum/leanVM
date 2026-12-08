@@ -393,10 +393,10 @@ instructions, by `ldr xM, [xN, #imm]` and then, within as many again, by `blr xM
 (compilers schedule other instructions between them), whose slot value, as the loader leaves it, is
 `target` (`File.resolveGotSlot` with `R_AARCH64_RELATIVE`: the relocation addend, or the file
 content of a slot without a relocation in `ET_EXEC`), on a page that is read-only at run time (a
-segment without `PF_W`, or RELRO with 64 KiB pages in a file that a dynamic loader starts,
-`File.runsWithoutLoader`). The scan does not check that the instructions between keep `xN` and
-`xM`. This is an accident gate, not a proof: it shows that the binary holds such an edge, not that
-the edge ever runs. -/
+segment without `PF_W`, or RELRO with 64 KiB pages and `BIND_NOW` in a file that only a dynamic
+loader runs, `File.runsWithoutLoader`). The scan does not check that the instructions between keep
+`xN` and `xM`. This is an accident gate, not a proof: it shows that the binary holds such an edge,
+not that the edge ever runs. -/
 def armCallersOf (elf : File) (target : Nat) (excluded : List (Nat × Nat)) : List Nat := Id.run do
   let relSlots := elf.relas.filterMap fun r =>
     if r.rType == R_AARCH64_RELATIVE && r.addend.toInt == (target : Int) then some r.offset else none

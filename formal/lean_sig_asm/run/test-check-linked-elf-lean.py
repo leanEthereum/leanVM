@@ -9,31 +9,38 @@ Verifies:
   section-header-stripped (`e_shnum = 0`) versions of the shared libraries and of the x86-64
   `ld.bfd` and AArch64 static binaries (using only `--entry-hint` on the two wrappers so all
   callees, `.rodata` tables, and GOT slots are discovered purely by decoding).
-- GOT of an executable without `PT_INTERP`: musl's static startup (`crt1.o`, `rcrt1.o`) does not
-  apply `PT_GNU_RELRO`, so a static `ET_EXEC` or static PIE (`DF_1_PIE`) whose GOT slots lie in a
+- GOT of a file that may run without a dynamic loader (no `PT_INTERP`): musl's static startup
+  (`crt1.o`, `rcrt1.o`) does not apply `PT_GNU_RELRO`, so a static `ET_EXEC`, a static PIE
+  (`DF_1_PIE`) or a shared library with an entry point (`-e _start`) whose GOT slots lie in a
   writable segment MUST fail, covered by `PT_GNU_RELRO` (the linkers' default layout) or not
-  (`-z norelro`), while the same PIE with a `PT_INTERP` MUST pass. Without section headers, nothing
-  shows that a static binary has no `IRELATIVE` records, so one with a writable segment MUST fail.
+  (`-z norelro`), while the same PIE with a `PT_INTERP` MUST pass. An `ET_EXEC` without
+  `PT_INTERP` whose read-only GOT slot has a relocation, which nothing applies, MUST fail. Without
+  section headers, nothing shows that a static binary has no `IRELATIVE` records, so one with a
+  writable segment MUST fail.
+- Lazy binding: glibc writes `GOT[1]`, `GOT[2]` and the `DT_TLSDESC_GOT` word with no relocation
+  record, so a library linked with `-z lazy` MUST fail.
 - Relocation write widths: `R_X86_64_TLSDESC` (16 bytes) at a GOT slot or a `.rodata` table less
-  8, a relocation type outside the allow list, and a static `ET_EXEC` with an `IRELATIVE` record,
-  with and without section headers, MUST fail.
+  8, `R_AARCH64_TLSDESC` at a `.rodata` table less 8, a relocation type outside the allow list, and
+  a static `ET_EXEC` with an `IRELATIVE` record, in an allocated relocation section of another
+  name and without section headers, MUST fail.
 - Negative (35+ targeted mutations + 100 randomized `PT_DYNAMIC` fuzz cases, every targeted one
   MUST fail with non-zero exit and zero panics under `LEAN_ABORT_ON_PANIC=1`):
   1-18. Code/rodata flips, relaxed `GOTPCRELX`, GOT relocation tampering, writable `.rodata`,
         exec/absent `PT_GNU_STACK`, `.dynsym` export (with and without `e_shnum=0`), NEON word,
         relocations overlapping `.text`/`.rodata`, `R_X86_64_RELATIVE` `symIdx!=0` / `addend<0`.
   19.   Real GNU `ld.bfd` relaxed `GOTPCRELX` (`movq@GOTPCREL -> leaq`) when `--no-relax` omitted.
-  20-35. Targeted `PT_DYNAMIC` corruptions (`DT_TEXTREL`, `DF_TEXTREL`, `DT_REL`, `DT_RELR`,
-        `DT_PLTREL=DT_REL`, bad `DT_RELAENT`/`DT_SYMENT`, out-of-bounds `DT_SYMTAB`/`DT_STRTAB`/
-        `DT_RELA`/`DT_STRSZ`/`DT_HASH`/`DT_GNU_HASH`, `PT_DYNAMIC` past EOF / misaligned, missing
-        `PT_DYNAMIC` on `ET_DYN`, duplicate `PT_DYNAMIC`).
-  36.   100 deterministic randomized `PT_DYNAMIC` fuzz mutations asserting zero panics/crashes.
+  20-36. Targeted `PT_DYNAMIC` corruptions (`DT_TEXTREL`, `DF_TEXTREL`, `DT_REL`, `DT_RELR`,
+        `DT_PLTREL=DT_REL`, `DT_JMPREL` without `DT_PLTREL`, bad `DT_RELAENT`/`DT_SYMENT`,
+        out-of-bounds `DT_SYMTAB`/`DT_STRTAB`/`DT_RELA`/`DT_STRSZ`/`DT_HASH`/`DT_GNU_HASH`,
+        `PT_DYNAMIC` past EOF / misaligned, missing `PT_DYNAMIC` on `ET_DYN`, duplicate
+        `PT_DYNAMIC`).
+  37.   100 deterministic randomized `PT_DYNAMIC` fuzz mutations asserting zero panics/crashes.
 - Caller check and copies: every synthetic binary links an exported entry that calls both wrappers
   (`run/linked-elf-caller.c`); `run/linked-elf-evil.c`, an entry that never calls them, MUST fail
-  (and pass with `--no-require-caller`); a second, renamed copy of the proved objects MUST fail; a
-  caller that calls through the GOT MUST pass: on x86-64 `linked-elf-caller.c` compiled with
-  `-fno-plt`, on AArch64 an assembly caller (`adrp`, `ldr`, `blr`), as a compiler can emit direct
-  calls despite `-fno-plt`.
+  (and pass with `--no-require-caller`); a second, renamed copy of the proved objects (renamed with
+  `llvm-objcopy`, which the test requires) MUST fail; a caller that calls through the GOT MUST
+  pass: on x86-64 `linked-elf-caller.c` compiled with `-fno-plt`, on AArch64 an assembly caller
+  (`adrp`, `ldr`, `blr`), as a compiler can emit direct calls despite `-fno-plt`.
 """
 
 import glob
@@ -84,6 +91,21 @@ def find_clang() -> str:
         if cand.is_file():
             return str(cand)
     raise SystemExit("error: could not locate clang")
+
+
+def find_llvm_objcopy() -> str:
+    """`llvm-objcopy` from `PATH` or rustup's `llvm-tools`. GNU `objcopy` rewrites only the objects
+    of the architectures it was built for, so it cannot stand in for the AArch64 ones."""
+    cand = shutil.which("llvm-objcopy")
+    if cand:
+        return cand
+    for p in sorted(glob.glob(os.path.expanduser("~/.rustup/toolchains/*/lib/rustlib/*/bin/llvm-objcopy"))):
+        if os.path.isfile(p):
+            return p
+    raise SystemExit(
+        "error: could not locate llvm-objcopy (any LLVM version): put it on PATH or run "
+        "`rustup component add llvm-tools`; GNU objcopy cannot rewrite the AArch64 objects"
+    )
 
 
 def parse_elf_phdrs(buf: bytes):
@@ -186,19 +208,22 @@ def build_shared(
     caller: str = "caller",
     no_plt: bool = False,
     extra_objs: tuple[Path, ...] = (),
+    now: bool = True,
 ) -> Path:
+    """A shared library of the proved objects and a caller, linked with `-z now` unless `now` is off,
+    in which case `-z lazy` leaves it lazily bound."""
     target = f"{arch}-unknown-linux-musl"
     s1 = ASM_DIR / f"signatures-{arch}.s"
     s2 = ASM_DIR / f"wrapper-{arch}.s"
     o1 = d / f"sig-{arch}-{tag}-{'nr' if no_relax else 'rel'}.o"
     o2 = d / f"wrap-{arch}-{tag}-{'nr' if no_relax else 'rel'}.o"
-    kind = f"{caller}{'-noplt' if no_plt else ''}{'-extra' if extra_objs else ''}"
+    kind = f"{caller}{'-noplt' if no_plt else ''}{'-extra' if extra_objs else ''}{'' if now else '-lazy'}"
     out = d / f"sphincs-{arch}-{tag}-{kind}-{'hidden' if hide_all else 'exported'}-{'nr' if no_relax else 'rel'}.so"
     asm_extra = ["-Wa,-mrelax-relocations=no"] if (arch == "x86_64" and no_relax) else []
     subprocess.run([clang, f"--target={target}"] + asm_extra + ["-c", str(s1), "-o", str(o1)], check=True)
     subprocess.run([clang, f"--target={target}"] + asm_extra + ["-c", str(s2), "-o", str(o2)], check=True)
     o3 = compile_c(clang, arch, d, caller, no_plt)
-    cmd = [linker, "-shared", "-z", "noexecstack", "-z", "relro", "-z", "now"]
+    cmd = [linker, "-shared", "-z", "noexecstack", "-z", "relro", "-z", "now" if now else "lazy"]
     if no_relax:
         cmd.append("--no-relax")
     if hide_all:
@@ -332,10 +357,24 @@ def build_pie(clang: str, linker: str, arch: str, d: Path, static: bool) -> Path
     return out
 
 
-def dup_objects(clang: str, arch: str, d: Path) -> tuple[Path, Path]:
+def build_entry_shared(clang: str, linker: str, arch: str, d: Path) -> Path:
+    """A shared library with an entry point (`-e _start`, `-Bsymbolic`) of `exec_objects` with a
+    caller that calls through the GOT: no `PT_INTERP` and no `DF_1_PIE`, yet the kernel starts it as
+    a static PIE. Its GOT is writable and covered by `PT_GNU_RELRO`."""
+    out = d / f"sphincs-entry-{arch}.so"
+    vs = d / f"hide-entry-{arch}.ver"
+    vs.write_text("{ global: lpq_sphincs_verify; local: *; };\n")
+    subprocess.run(
+        [linker, "-shared", "-Bsymbolic", "-e", "_start", "-z", "noexecstack", "-z", "relro", "-z", "now",
+         "--no-relax", f"--version-script={vs}"] + page_flags(arch)
+        + [str(o) for o in exec_objects(clang, arch, d, "entry", no_plt=True)] + ["-o", str(out)],
+        check=True,
+    )
+    return out
+
+
+def dup_objects(clang: str, objcopy: str, arch: str, d: Path) -> tuple[Path, Path]:
     """A second copy of the proved objects, every symbol renamed `dup_<name>` so that it links."""
-    objcopy = shutil.which("llvm-objcopy") or shutil.which("objcopy")
-    assert objcopy, "llvm-objcopy or objcopy is required"
     target = f"{arch}-unknown-linux-musl"
     asm_extra = ["-Wa,-mrelax-relocations=no"] if arch == "x86_64" else []
     outs = []
@@ -443,7 +482,8 @@ def main() -> int:
         )
     clang = find_clang()
     lld = find_lld()
-    print(f"Testing pure Lean linked-ELF verifiers (clang={clang}, lld={lld})")
+    objcopy = find_llvm_objcopy()
+    print(f"Testing pure Lean linked-ELF verifiers (clang={clang}, lld={lld}, objcopy={objcopy})")
 
     with tempfile.TemporaryDirectory() as tmp:
         d = Path(tmp)
@@ -509,7 +549,7 @@ def main() -> int:
             evil = build_shared(clang, lld, arch, d, hide_all=True, caller="evil")
             expect_fail(f"{arch} evil.so: exported entry never calls the proved wrappers", binp, [str(evil)], msg)
             expect_ok(f"{arch} evil.so with --no-require-caller", binp, ["--no-require-caller", str(evil)])
-            dup1, dup2 = dup_objects(clang, arch, d)
+            dup1, dup2 = dup_objects(clang, objcopy, arch, d)
             dup = build_shared(clang, lld, arch, d, hide_all=True, extra_objs=(dup1, dup2))
             expect_fail(f"{arch} two copies of the proved code", binp, [str(dup)], "copies of proved function")
         x64_noplt = build_shared(clang, lld, "x86_64", d, hide_all=True, no_plt=True)
@@ -521,7 +561,9 @@ def main() -> int:
         # or not: on x86-64 the proved code's own GOT check rejects it first, on AArch64 (whose
         # proved code has no GOT slot) the caller check does. A static `ET_EXEC` holds the slot
         # values in the file; a static PIE (`DF_1_PIE`) has `R_*_RELATIVE` relocations for them. The
-        # same PIE with musl's dynamic loader as `PT_INTERP` MUST pass.
+        # same PIE with musl's dynamic loader as `PT_INTERP` MUST pass. A shared library with an
+        # entry point (`-e _start`) and neither `PT_INTERP` nor `DF_1_PIE` runs as a static PIE
+        # does, so it MUST fail too.
         for arch, binp, msg in (
             ("x86_64", BIN_X64, "executable without PT_INTERP is in a writable PT_LOAD segment"),
             ("aarch64", BIN_ARM, "no call outside"),
@@ -538,8 +580,20 @@ def main() -> int:
             spie = build_pie(clang, lld, arch, d, static=True)
             assert pie_shape(spie) == (True, False), f"expected DF_1_PIE and no PT_INTERP in {spie}"
             expect_fail(f"{arch} static PIE whose GOT slots are writable (covered by PT_GNU_RELRO)", binp, [str(spie)], msg)
+            entry_so = build_entry_shared(clang, lld, arch, d)
+            assert pie_shape(entry_so) == (False, False), f"expected neither DF_1_PIE nor PT_INTERP in {entry_so}"
+            expect_fail(
+                f"{arch} .so with an entry point whose GOT slots are writable (covered by PT_GNU_RELRO)",
+                binp,
+                [str(entry_so)],
+                msg,
+            )
+        # Under lazy binding, glibc writes `GOT[1]`, `GOT[2]` and the `DT_TLSDESC_GOT` word with no
+        # relocation record: a writable GOT slot of a library without `BIND_NOW` MUST fail.
+        lazy = build_shared(clang, lld, "x86_64", d, hide_all=True, now=False)
+        expect_fail("x86-64 .so without BIND_NOW (-z lazy)", BIN_X64, [str(lazy)], "without BIND_NOW")
         pos_extra_caller = 7
-        neg_extra_caller = 10
+        neg_extra_caller = 13
 
         # 2. Negative mutation tests (x86-64)
         x64_bytes = x64_so.read_bytes()
@@ -745,6 +799,23 @@ def main() -> int:
         p.write_bytes(b)
         expect_fail("x86-64 mut 18: R_X86_64_RELATIVE with negative addend", BIN_X64, [str(p)], "negative addend")
 
+        # An `ET_EXEC` without `PT_INTERP` (the `.so` retyped, its GOT segment made read-only) whose
+        # GOT slots keep their `R_X86_64_RELATIVE` records: nothing applies them, so a slot holds its
+        # file bytes, not the addend.
+        b = bytearray(x64_bytes)
+        struct.pack_into("<H", b, 16, 2)  # e_type = ET_EXEC
+        got_ph = [ph for ph in x64_phdrs if ph[1] == 1 and ph[4] <= memcpy_got < ph[4] + ph[6]]
+        assert len(got_ph) == 1 and got_ph[0][2] & 2, "expected the GOT in one writable PT_LOAD"
+        struct.pack_into("<I", b, got_ph[0][0] + 4, got_ph[0][2] & ~2)
+        p = d / "exec_ro_got_relocated.so"
+        p.write_bytes(b)
+        expect_fail(
+            "x86-64 ET_EXEC without PT_INTERP with a relocation on a read-only GOT slot",
+            BIN_X64,
+            [str(p)],
+            "which nothing applies",
+        )
+
         # 4. Additional linker matrix: GNU ld.bfd ET_DYN, static ET_EXEC (x86-64 ld.bfd & AArch64 ld.lld),
         #    and stripped (`e_shnum=0`) variants of each!
         ld_bfd = shutil.which("ld.bfd")
@@ -821,37 +892,48 @@ def main() -> int:
         pos_extra += 2
         neg_extra += 1
 
-        # Relocation write widths. A `.so` with one more relocation, `R_X86_64_64` on a data word,
-        # which each case rewrites.
-        extra = assemble(clang, "x86_64", d, "rel-extra", ".data\n.p2align 3\n.quad lpq_extra_target\n")
-        rel_so = build_shared(clang, lld, "x86_64", d, hide_all=True, tag="relw", extra_objs=(extra,))
-        rel_out = expect_ok(
-            "x86-64 .so with an R_X86_64_64 relocation outside the proved code", BIN_X64, [str(rel_so)]
-        )
-        _, rel_ro, rel_got = parse_summary_addrs(rel_out)
-        rel_bytes = rel_so.read_bytes()
-        rel_rec = next(r for r, _, info in rela_entries(rel_bytes) if info & 0xFFFFFFFF == 1)
+        # Relocation write widths. Per architecture, a `.so` with one more relocation, an absolute one
+        # (`R_X86_64_64`, `R_AARCH64_ABS64`) on a data word, which each case rewrites.
+        rel = {}
+        for arch, binp, abs_type in (("x86_64", BIN_X64, 1), ("aarch64", BIN_ARM, 257)):
+            extra = assemble(clang, arch, d, f"rel-extra-{arch}", ".data\n.p2align 3\n.quad lpq_extra_target\n")
+            so = build_shared(clang, lld, arch, d, hide_all=True, tag="relw", extra_objs=(extra,))
+            out = expect_ok(f"{arch} .so with an absolute relocation outside the proved code", binp, [str(so)])
+            buf = so.read_bytes()
+            rec = next(r for r, _, info in rela_entries(buf) if info & 0xFFFFFFFF == abs_type)
+            _, ro, got = parse_summary_addrs(out)
+            rel[arch] = (binp, buf, rec, ro, got)
 
-        def mutate_rela(name: str, r_offset: int, r_type: int, substr: str) -> None:
-            b = bytearray(rel_bytes)
-            r_info = struct.unpack_from("<Q", b, rel_rec + 8)[0]
-            struct.pack_into("<QQ", b, rel_rec, r_offset, (r_info & ~0xFFFFFFFF) | r_type)
-            p = d / f"rela-{r_type}-{r_offset:x}.so"
+        def mutate_rela(arch: str, name: str, r_offset: int, r_type: int, substr: str) -> None:
+            binp, buf, rec, _, _ = rel[arch]
+            b = bytearray(buf)
+            r_info = struct.unpack_from("<Q", b, rec + 8)[0]
+            struct.pack_into("<QQ", b, rec, r_offset, (r_info & ~0xFFFFFFFF) | r_type)
+            p = d / f"rela-{arch}-{r_type}-{r_offset:x}.so"
             p.write_bytes(b)
-            expect_fail(f"relocation {name}", BIN_X64, [str(p)], substr)
+            expect_fail(f"{arch} relocation {name}", binp, [str(p)], substr)
 
-        # `R_X86_64_TLSDESC` (36) writes 16 bytes: placed 8 bytes below a GOT slot, it writes the slot.
-        mutate_rela("TLSDESC at GOT slot - 8", min(rel_got.values()) - 8, 36, "multiple relocations touching")
+        # `*_TLSDESC` (`R_X86_64_TLSDESC` 36, `R_AARCH64_TLSDESC` 1031) writes 16 bytes: placed 8
+        # bytes below a GOT slot or a table, it writes the slot or the table.
+        _, x_buf, x_rec, x_ro, x_got = rel["x86_64"]
+        mutate_rela("x86_64", "TLSDESC at GOT slot - 8", min(x_got.values()) - 8, 36, "multiple relocations touching")
         mutate_rela(
+            "x86_64", "TLSDESC at keccakRC - 8", rodata_tables(x_buf, x_ro)[0] - 8, 36, "relocation overlaps verified rodata"
+        )
+        _, a_buf, _, a_ro, _ = rel["aarch64"]
+        mutate_rela(
+            "aarch64",
             "TLSDESC at keccakRC - 8",
-            rodata_tables(rel_bytes, rel_ro)[0] - 8,
-            36,
+            rodata_tables(a_buf, a_ro)[0] - 8,
+            1031,
             "relocation overlaps verified rodata",
         )
         # `R_X86_64_PC32` (2) is outside the allow list, wherever it points.
-        rel_offset = struct.unpack_from("<Q", rel_bytes, rel_rec)[0]
-        mutate_rela("type R_X86_64_PC32", rel_offset, 2, "unsupported dynamic relocation type")
-        # A static ET_EXEC with an `IRELATIVE` record (an ifunc), its section headers removed.
+        x_offset = struct.unpack_from("<Q", x_buf, x_rec)[0]
+        mutate_rela("x86_64", "type R_X86_64_PC32", x_offset, 2, "unsupported dynamic relocation type")
+        # A static ET_EXEC with an `IRELATIVE` record (an ifunc). Its relocation section, renamed so
+        # that only its `SHF_ALLOC` flag shows it is applied, MUST fail, and so must the binary with
+        # its section headers removed.
         ifunc = assemble(
             clang,
             "x86_64",
@@ -862,7 +944,21 @@ def main() -> int:
             ".data\n.p2align 3\n.quad lpq_ifunc\n",
         )
         ifunc_exec = build_static_exec(clang, lld, "x86_64", d, tag="lld", ro_got=False, extra_objs=(ifunc,))
-        expect_fail("x86-64 static ET_EXEC with an IRELATIVE record", BIN_X64, [str(ifunc_exec)], ".rela.dyn")
+        b = bytearray(ifunc_exec.read_bytes())
+        _, ifunc_shdrs = parse_elf_phdrs(bytes(b))
+        shstr_off = ifunc_shdrs[struct.unpack_from("<H", b, 62)[0]][6]
+        (rela_sec,) = [s for s in ifunc_shdrs if s[3] == 4 and s[7] > 0]  # SHT_RELA, non-empty
+        assert rela_sec[4] & 2, f"expected SHF_ALLOC on {rela_sec[0]}"
+        name_off = shstr_off + rela_sec[2]
+        b[name_off : name_off + len(rela_sec[0])] = b"x" * len(rela_sec[0])
+        p = d / "ifunc-static-renamed.elf"
+        p.write_bytes(b)
+        expect_fail(
+            "x86-64 static ET_EXEC with an IRELATIVE record in a renamed allocated section",
+            BIN_X64,
+            [str(p)],
+            "non-empty relocation section " + "x" * len(rela_sec[0]),
+        )
         ifunc_exec_s = d / "ifunc-static-stripped.elf"
         strip_shdrs(ifunc_exec, ifunc_exec_s)
         expect_fail(
@@ -871,10 +967,10 @@ def main() -> int:
             wrapper_hints(ifunc_exec) + [str(ifunc_exec_s)],
             "without section headers",
         )
-        pos_extra += 1
-        neg_extra += 5
+        pos_extra += 2
+        neg_extra += 6
 
-        # 5. Targeted & randomized PT_DYNAMIC header fuzzing (16 targeted corruptions + 100 fuzz cases)
+        # 5. Targeted & randomized PT_DYNAMIC header fuzzing (17 targeted corruptions + 100 fuzz cases)
         dyn_ph = [p for p in x64_phdrs if p[1] == 2][0]  # PT_DYNAMIC = 2
         dyn_ph_off, _, _, dyn_off, dyn_va, dyn_filesz, _ = dyn_ph
         # Parse existing Elf64_Dyn entries from `x64_bytes`
@@ -935,6 +1031,28 @@ def main() -> int:
         mutate_dyn("DT_STRSZ_oob", lambda es: replace_or_append(es, 10, 0x10000000), "DT_STRTAB", strip_sh=True)
         mutate_dyn("DT_HASH_oob", lambda es: replace_or_append(es, 4, 0xDEAD0000), "DT_HASH", strip_sh=True)
         mutate_dyn("DT_GNU_HASH_oob", lambda es: replace_or_append(es, 0x6FFFFEF5, 0xDEAD0000), "DT_GNU_HASH", strip_sh=True)
+
+        # The last `DT_RELA` record moved to `DT_JMPREL` (in the slots of `DT_RELACOUNT` and
+        # `DT_RELAENT`): without `DT_PLTREL`, glibc skips `DT_JMPREL` and musl takes the record size
+        # from it, so this MUST fail; with `DT_PLTREL = DT_RELA` (in the slot of `DT_HASH`) it MUST pass.
+        def split_plt(es, pltrel: bool):
+            tags = [t for t, _ in es]
+            rela, relasz = es[tags.index(7)][1], es[tags.index(8)][1]
+            es[tags.index(8)] = (8, relasz - 24)
+            es[tags.index(0x6FFFFFF9)] = (23, rela + relasz - 24)
+            es[tags.index(9)] = (2, 24)
+            if pltrel:
+                es[tags.index(4)] = (20, 7)
+            return es
+
+        mutate_dyn("DT_PLTRELSZ_without_DT_PLTREL", lambda es: split_plt(es, False), "without DT_PLTREL")
+        b = bytearray(x64_bytes)
+        for i, (t, v) in enumerate(split_plt(list(dyn_entries), True)):
+            struct.pack_into("<QQ", b, dyn_off + i * 16, t, v)
+        p = d / "dyn_DT_PLTREL_RELA.so"
+        p.write_bytes(b)
+        expect_ok("PT_DYNAMIC DT_JMPREL with DT_PLTREL = DT_RELA", BIN_X64, [str(p)])
+        pos_extra += 1
 
         # PT_DYNAMIC p_filesz extending past EOF
         b = bytearray(x64_bytes)
@@ -1091,7 +1209,7 @@ def main() -> int:
         print(f"  PASS [fuzz] PT_DYNAMIC: 100 randomized header mutations -> 0 panics/crashes ({fuzz_rejected} rejected)")
 
     total_pos = (1 if NATIVE_SO.is_file() else 0) + 7 + pos_extra + pos_extra_caller
-    total_neg = 19 + neg_extra + neg_extra_caller
+    total_neg = 20 + neg_extra + neg_extra_caller
     print(f"ALL PURE LEAN LINKED-ELF VERIFIER TESTS PASSED ({total_pos} positive, {total_neg} negative, 100 PT_DYNAMIC fuzz)")
     return 0
 

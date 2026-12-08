@@ -11,18 +11,18 @@ Provides:
 - Authoritative `PT_DYNAMIC` parsing (`DT_SYMTAB`, `DT_STRTAB`, `DT_STRSZ`, `DT_HASH`,
   `DT_GNU_HASH`, `DT_RELA`/`DT_RELASZ`, `DT_JMPREL`/`DT_PLTRELSZ`), matching Linux `ld.so` even
   when section headers are stripped (`e_shnum == 0`), while rejecting `DT_TEXTREL`, `DF_TEXTREL`,
-  `DT_REL`, `DT_RELR`, and non-RELA PLT relocations.
+  `DT_REL`, `DT_RELR`, and PLT relocations without `DT_PLTREL = DT_RELA`.
 - Optional section header parsing for `.symtab` discovery hints.
 - Virtual-address segment mapping (`vaddrToSlice`, `vaddrFlags`) with pairwise-disjoint `PT_LOAD`
   validation (`loadSegmentsDisjoint`).
 - Security checks for linked binaries: executable non-writable code (`PF_X && !PF_W`), read-only
   `.rodata` (`PF_R && !PF_W`), mandatory non-executable `PT_GNU_STACK`, absence of dynamic
   relocations overlapping verified code or `.rodata` ranges (`noRelasInRange`, each relocation
-  type taking its own write width, `relaWidth`), `PT_GNU_RELRO` coverage of writable GOT slots in
-  a file that a dynamic loader starts (read-only GOT slots in one that none starts,
-  `runsWithoutLoader`), absence of internal verifier symbols from `PT_DYNAMIC` `.dynsym`, and
-  hardened `R_X86_64_RELATIVE` (`symIdx == 0`, non-negative `addend`) or local static GOT slot
-  resolution.
+  type taking its own write width, `relaWidth`), `PT_GNU_RELRO` coverage and immediate binding
+  (`bindsNow`) of writable GOT slots in a file that a dynamic loader starts (read-only GOT slots
+  in one that may run without one, `runsWithoutLoader`), absence of internal verifier symbols from
+  `PT_DYNAMIC` `.dynsym`, and hardened `R_X86_64_RELATIVE` (`symIdx == 0`, non-negative `addend`)
+  or local static GOT slot resolution.
 - Rejection of dynamic relocation types outside a per-machine allow list, and of a static
   `ET_EXEC` whose relocation sections it cannot rule out.
 -/
@@ -79,12 +79,15 @@ def DT_RELSZ    : UInt64 := 18
 def DT_PLTREL   : UInt64 := 20
 def DT_TEXTREL  : UInt64 := 22
 def DT_JMPREL   : UInt64 := 23
+def DT_BIND_NOW : UInt64 := 24
 def DT_FLAGS    : UInt64 := 30
 def DT_RELRSZ   : UInt64 := 35
 def DT_RELR     : UInt64 := 36
 def DT_GNU_HASH : UInt64 := 0x6FFFFEF5
 def DT_FLAGS_1  : UInt64 := 0x6FFFFFFB
 def DF_TEXTREL  : UInt64 := 0x4
+def DF_BIND_NOW : UInt64 := 0x8
+def DF_1_NOW    : UInt64 := 0x1
 def DF_1_PIE    : UInt64 := 0x08000000
 
 -- Symbol constants
@@ -453,7 +456,9 @@ def parseGnuHashCount (bs : ByteArray) (phdrs : List Phdr) (gnuHashVa : Nat) : E
       scanGnuChainAux bs startOff (maxRemBytes / 4) maxBucket
 
 /-- Parse `.dynsym` and all dynamic `Rela` tables authoritatively from `PT_DYNAMIC` (matching Linux
-`ld.so`), rejecting `DT_TEXTREL`, `DF_TEXTREL`, `DT_REL`, `DT_RELR`, and non-RELA PLT entries. -/
+`ld.so`), rejecting `DT_TEXTREL`, `DF_TEXTREL`, `DT_REL`, `DT_RELR`, and PLT entries without
+`DT_PLTREL = DT_RELA` (glibc skips `DT_JMPREL` without `DT_PLTREL`, musl takes the record size
+from it). -/
 def parseDynamic (bs : ByteArray) (ehdr : Ehdr) (phdrs : List Phdr) (shdrs : List Shdr) :
     Except String (List Sym × List Rela) := do
   let dynPhdrs := phdrs.filter (fun p => p.pType == PT_DYNAMIC)
@@ -492,6 +497,7 @@ def parseDynamic (bs : ByteArray) (ehdr : Ehdr) (phdrs : List Phdr) (shdrs : Lis
     let mut dtRelasz : Nat := 0
     let mut dtJmprel : Option Nat := none
     let mut dtPltrelsz : Nat := 0
+    let mut pltrelRela := false
     let mut dtHash   : Option Nat := none
     let mut dtGnuHash : Option Nat := none
     for (tag, val) in entries do
@@ -505,6 +511,7 @@ def parseDynamic (bs : ByteArray) (ehdr : Ehdr) (phdrs : List Phdr) (shdrs : Lis
         throw "DT_RELR packed relocations are unsupported"
       else if tag == DT_PLTREL && val != DT_RELA then
         throw s!"non-RELA DT_PLTREL type {val}"
+      else if tag == DT_PLTREL then pltrelRela := true
       else if tag == DT_RELAENT && val != 24 then
         throw s!"unexpected DT_RELAENT {val} (expected 24)"
       else if tag == DT_SYMENT && val != 24 then
@@ -534,6 +541,8 @@ def parseDynamic (bs : ByteArray) (ehdr : Ehdr) (phdrs : List Phdr) (shdrs : Lis
       else do
         if dtPltrelsz % 24 != 0 then
           throw s!"DT_PLTRELSZ ({dtPltrelsz}) not a multiple of 24"
+        if !pltrelRela then
+          throw "DT_PLTRELSZ > 0 without DT_PLTREL = DT_RELA"
         let some va := dtJmprel | throw "DT_PLTRELSZ > 0 without DT_JMPREL"
         let some off := vaddrToFileOff bs phdrs va dtPltrelsz
           | throw s!"DT_JMPREL range [{hexNat va}, +{dtPltrelsz}) not in any PT_LOAD segment"
@@ -788,36 +797,67 @@ def validateRelativeRela (slotVaddr : Nat) (r : Rela) (relativeType : UInt32 := 
     throw s!"negative addend {r.addend} in R_X86_64_RELATIVE at GOT slot {hexNat slotVaddr}"
   pure r.addend.toBitVec.toNat
 
-/-- Whether no dynamic loader starts `f`: it has no `PT_INTERP` and is an executable, an `ET_EXEC`
-or a position-independent one (`DF_1_PIE` in `DT_FLAGS_1`, which a shared library does not set),
-such as a static PIE. Its own startup code alone can apply `PT_GNU_RELRO`: glibc's does, musl's
-(`crt1.o`, `rcrt1.o`) does not, and the file does not show which libc it holds. -/
-def File.runsWithoutLoader (f : File) : Bool :=
+/-- The `PT_DYNAMIC` entries of `f` up to `DT_NULL`, or `none` without a `PT_DYNAMIC` or when they
+do not parse. -/
+def File.dynEntries (f : File) : Option (List (UInt64 × UInt64)) :=
+  match f.phdrs.find? (·.pType == PT_DYNAMIC) with
+  | some p =>
+    match parseDynEntriesAux f.bytes p.pOffset (p.pFilesz / 16) 0 [] with
+    | .ok es => some es
+    | .error _ => none
+  | none => none
+
+/-- Whether the entry point `e_entry` lies on a `page`-sized page of an executable `PT_LOAD`
+segment, where a kernel that starts `f` runs its first instruction. -/
+def File.entryExecutable (f : File) (page : Nat := PAGE_SIZE) : Bool :=
+  let e := f.ehdr.eEntry.toNat
+  f.execSegments.any fun p =>
+    decide (pageAlignDown p.pVaddr page ≤ e) && decide (e < pageAlignUp (p.pVaddr + p.pMemsz) page)
+
+/-- Whether `f` may run without a dynamic loader: it has no `PT_INTERP`, and it is an `ET_EXEC`,
+its entry point lies on an executable page (`entryExecutable`), or `DT_FLAGS_1` marks it a
+position-independent executable (`DF_1_PIE`). The kernel starts such a file at its entry point, and
+its own startup code alone can apply `PT_GNU_RELRO`: glibc's does, musl's (`crt1.o`, `rcrt1.o`)
+does not, and the file does not show which libc it holds. A shared library that the linkers give
+`e_entry = 0` on a read-only first segment faults on its first instruction there, so only a
+dynamic loader runs its code. -/
+def File.runsWithoutLoader (f : File) (page : Nat := PAGE_SIZE) : Bool :=
   !f.phdrs.any (·.pType == PT_INTERP) &&
-    (f.ehdr.eType == ET_EXEC ||
-      match f.phdrs.find? (·.pType == PT_DYNAMIC) with
-      | some p =>
-        match parseDynEntriesAux f.bytes p.pOffset (p.pFilesz / 16) 0 [] with
-        | .ok es => es.any fun (tag, val) => tag == DT_FLAGS_1 && (val &&& DF_1_PIE) != 0
-        | .error _ => true
+    (f.ehdr.eType == ET_EXEC || f.entryExecutable page ||
+      match f.dynEntries with
+      | some es => es.any fun (tag, val) => tag == DT_FLAGS_1 && (val &&& DF_1_PIE) != 0
       | none => true)
 
+/-- Whether `f` asks the dynamic loader for immediate binding (`DT_BIND_NOW`, `DF_BIND_NOW` in
+`DT_FLAGS` or `DF_1_NOW` in `DT_FLAGS_1`). Under lazy binding, glibc's loader writes `GOT[1]` and
+`GOT[2]` at `DT_PLTGOT` and the `DT_TLSDESC_GOT` word with no relocation record. -/
+def File.bindsNow (f : File) : Bool :=
+  match f.dynEntries with
+  | some es => es.any fun (tag, val) =>
+    tag == DT_BIND_NOW || (tag == DT_FLAGS && (val &&& DF_BIND_NOW) != 0) ||
+      (tag == DT_FLAGS_1 && (val &&& DF_1_NOW) != 0)
+  | none => false
+
 /-- Resolve an 8-byte GOT slot at `slotVaddr` to the value the loader leaves in it, enforcing
-`PT_GNU_RELRO` (with `page`-sized pages) on writable segments and `relativeType`-only (`symIdx == 0`,
-`addend ≥ 0`) relocations: exactly one on `ET_DYN`, at most one on `ET_EXEC`, whose slot without a
-relocation holds its value in the file (never `GLOB_DAT` or `JUMP_SLOT`). In a file that no dynamic
-loader starts (`runsWithoutLoader`), whose startup code may not apply `PT_GNU_RELRO`, the slot must
-lie in a segment without `PF_W`. -/
+`PT_GNU_RELRO` (with `page`-sized pages) and immediate binding (`bindsNow`) on writable segments
+and `relativeType`-only (`symIdx == 0`, `addend ≥ 0`) relocations: exactly one on `ET_DYN`, at most
+one on `ET_EXEC`, whose slot without a relocation holds its value in the file (never `GLOB_DAT` or
+`JUMP_SLOT`). In a file that may run without a dynamic loader (`runsWithoutLoader`), whose startup
+code may not apply `PT_GNU_RELRO`, the slot must lie in a segment without `PF_W`, and on `ET_EXEC`,
+where nothing applies `DT_RELA`, no relocation may touch it. -/
 def File.resolveGotSlot (f : File) (slotVaddr : Nat) (relativeType : UInt32 := R_X86_64_RELATIVE)
     (page : Nat := PAGE_SIZE) : Except String Nat := do
   let some flags := f.vaddrFlags slotVaddr 8
     | throw s!"GOT slot {hexNat slotVaddr} not in any PT_LOAD segment"
   if (flags &&& PF_W) != 0 then
-    if f.runsWithoutLoader then
+    if f.runsWithoutLoader page then
       throw s!"GOT slot {hexNat slotVaddr} of an executable without PT_INTERP is in a writable \
         PT_LOAD segment"
     if !f.inRelro slotVaddr 8 page then
       throw s!"writable GOT slot {hexNat slotVaddr} is not covered by PT_GNU_RELRO"
+    if !f.bindsNow then
+      throw s!"writable GOT slot {hexNat slotVaddr} in a file without BIND_NOW, whose lazy binding \
+        writes GOT words with no relocation"
   let touching := f.relas.filter (f.relaTouches slotVaddr 8)
   if f.ehdr.eType == ET_DYN then
     match touching with
@@ -834,7 +874,11 @@ def File.resolveGotSlot (f : File) (slotVaddr : Nat) (relativeType : UInt32 := R
       let some val := readU64LE slice 0
         | throw s!"failed to decode GOT slot {hexNat slotVaddr}"
       pure val.toNat
-    | [r] => validateRelativeRela slotVaddr r relativeType
+    | [r] =>
+      if f.runsWithoutLoader page then
+        throw s!"relocation at GOT slot {hexNat slotVaddr} of an executable without PT_INTERP, \
+          which nothing applies"
+      validateRelativeRela slotVaddr r relativeType
     | _ =>
       throw s!"multiple relocations touching ET_EXEC GOT slot"
 
