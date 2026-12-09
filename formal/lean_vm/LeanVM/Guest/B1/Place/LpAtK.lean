@@ -8,6 +8,7 @@
 module
 
 public import LeanVM.Guest.B1.Place.LpKSpec
+public import LeanVM.Guest.B1.Place.LpPlain
 public import LeanVM.Guest.B1.Place.LpAtE
 import LeanVM.Guest.B1.Place.LpBound
 import LeanVM.Guest.B1.Bits.QueryWindowsAtAll
@@ -18,9 +19,9 @@ import LeanVM.Guest.B1.Bits.QueryWindowsAtAll
 `LpK S0 S t`: the tree's spec states on its rows from the parameter's state `S0` to row `S`'s, and its cover
 (`lp_kspec`). `CompleteAtPOT`: `CompleteAtPO` by a tree satisfying a predicate of the memory. `LpAtOK`: the
 helper's placed statement (`LpAtOE`) from any state `S0` whose squeezes' challenges are the words `w (1 + t)`, by
-a tree popping nothing, exact at every node and `LpK`. `level_positions_completeAtK` (no bound),
-`level_positions_completeAtBK` (every words bound of its trees): every entry of `lpTable`, by `lp_placedQ` at the
-node predicate `LpNQ`.
+a tree popping nothing, exact at every node, `LpK` and reading off its token cells (`LpPlain`).
+`level_positions_completeAtK` (no bound), `level_positions_completeAtBK` (every words bound of its trees): every
+entry of `lpTable`, by `lp_placedQ` at the node predicate `LpNQ` and `PlainNode`.
 -/
 
 namespace LeanVM.Guest.B1
@@ -56,7 +57,7 @@ theorem CompleteAtPOT.toPOE {fs : FnId → ℕ} {cert : FnId → V → ℕ} {k :
   ⟨n, Lown, hW, hD, hB, fun rd hl hm => let ⟨t, ht, hT'⟩ := hr rd hl hm; ⟨t, ht, hT rd t hT'⟩⟩
 
 /-- **`level_positions` placed at an optional words bound, decorated**: `LpAtOE` from any state `S0` whose
-squeezes' challenges are the words `w (1 + t)`, by a tree popping nothing, exact at every node, `LpK S0 S`. -/
+squeezes' challenges are the words `w (1 + t)`, by a tree popping nothing, exact at every node, `LpK S0 S`, `LpPlain`. -/
 def LpAtOK (fs : FnId → ℕ) (cert : FnId → V → ℕ) (κ : ℕ) (name loop : FnId) (S d cd : ℕ)
     (Bd : Option ℕ) : Prop :=
   ∀ (w : ℕ → E) (t0 : E) (eq : ℕ) (tabs : E) (Lin : ℕ → Layout) (S0 : KeccakState),
@@ -68,11 +69,12 @@ def LpAtOK (fs : FnId → ℕ) (cert : FnId → V → ℕ) (κ : ℕ) (name loop
       LpMem cert S d cd (lpDecPos fs name loop S d cd fp) w (ofK (addressOfIndex eq)) tabs rd) →
     CompleteAtPOT fs cert κ name Lin [w 0, t0, ofK (addressOfIndex eq), tabs, gen ^ S] [t0]
       (lpRuns fs cert name loop S d cd w) Bd
-      (fun rd t => (t.pops coreProgram rd = [] ∧ t.Every (ExactAt coreProgram rd)) ∧ LpK S0 S t)
+      (fun rd t => (t.pops coreProgram rd = [] ∧ t.Every (ExactAt coreProgram rd)) ∧ LpK S0 S t ∧ LpPlain S d t)
 
 theorem lp_names_ne : ∀ e ∈ lpTable, e.1 ≠ e.2.1 := by decide +kernel
 
-/-- **One entry placed at `fp`, decorated**: `lp_placedQ` at the node predicate `LpNQ`, then `lp_kspec`. -/
+/-- **One entry placed at `fp`, decorated**: `lp_placedQ` at the node predicate `LpNQ` and `PlainNode`, then
+`lp_kspec` and `lp_plain`. -/
 theorem lp_placedK (fs : FnId → ℕ) (cert : FnId → V → ℕ) (κ : ℕ) {e : FnId × FnId × ℕ × ℕ} (he : e ∈ lpTable)
     {S : ℕ} (hS : 1 ≤ S) (hSo : S < ordG) (hSB : S ≤ 64)
     (hdec : QwDecodeAtDE fs cert κ e.2.2.1 e.2.2.2 (dqwName e.2.2.1 e.2.2.2))
@@ -89,28 +91,37 @@ theorem lp_placedK (fs : FnId → ℕ) (cert : FnId → V → ℕ) (κ : ℕ) {e
       ∀ rd, LowDef κ rd → MemL rd (lpRuns fs cert e.1 e.2.1 S e.2.2.1 e.2.2.2 w fp ++ Lown ++ Lin) →
         RelAtInT coreProgram fs cert rd (RegionL Lin) (RegionL (lpRuns fs cert e.1 e.2.1 S e.2.2.1 e.2.2.2 w fp))
           fp (lpN fs e.1 e.2.1 S e.2.2.1 e.2.2.2) e.1 [w 0, t0, ofK (addressOfIndex eq), tabs, gen ^ S] [t0]
-          (fun t => (t.pops coreProgram rd = [] ∧ t.Every (ExactAt coreProgram rd)) ∧ LpK S0 S t) := by
+          (fun t => (t.pops coreProgram rd = [] ∧ t.Every (ExactAt coreProgram rd)) ∧ LpK S0 S t ∧
+            LpPlain S e.2.2.1 t) := by
   obtain ⟨hlp, hl⟩ := lpTable_ok e he
+  obtain ⟨fn0, hf0, -, hb0⟩ := id hlp
+  obtain ⟨fnL, hfL, -, hbL⟩ := id hl
+  have hnp := lpPlain_facts he
   obtain ⟨hpw, -⟩ := lpTable_facts e he
   have hne := lp_names_ne e he
   have hst := lpStatic he
   set qv : E := ofK (addressOfIndex eq) with hqv
   obtain ⟨Lown, hW, hD, hR⟩ := lp_placedQ fs cert κ hlp hl hS hSo hSB hpw hdec (t0 := t0) fp hreg hregt hmem
-    (fun rd ↦ LpNQ e S (fp + fs e.1) S0 (qv * gen ^ (lpLvP e.2.2.1 e.2.2.2).posOff) tabs rd)
+    (fun rd f σ ↦ LpNQ e S (fp + fs e.1) S0 (qv * gen ^ (lpLvP e.2.2.1 e.2.2.2).posOff) tabs rd f σ ∧
+      PlainNode (lpCellsV qv tabs S e.2.2.1) f σ)
     (fun t ↦ powCell (⟨lpR S0 t, []⟩ : Fs).perm)
-    (fun rd σ hO hX ↦ ⟨hX, fun h ↦ absurd h hne, fun _ ↦ hO⟩)
-    (fun rd t σ ht hF hX ↦ ⟨hX, fun _ ↦ ⟨t, ht, by rw [← hw t ht]; exact hF⟩, fun h ↦ absurd h.symm hne⟩)
-    (fun rd t args rets hn hv hE ↦ by
+    (fun rd σ hO hX ↦ ⟨⟨hX, fun h ↦ absurd h hne, fun _ ↦ hO⟩,
+      plainNode_of_body hf0 (hb0.trans (lpBody_split _ _ _)) (lpBodyA_straight _ _ _) hnp.1 _ σ⟩)
+    (fun rd t σ ht hF hX ↦ ⟨⟨hX, fun _ ↦ ⟨t, ht, by rw [← hw t ht]; exact hF⟩, fun h ↦ absurd h.symm hne⟩,
+      plainNode_of_body hfL (hbL.trans (sqLoopBody_pre _ _)) (sqLoopPre_straight _ _) hnp.2.1 _ σ⟩)
+    (fun rd t args rets hn hv hP hE ↦ by
       have hd := (lp_dec he hn hv).1
-      refine (hE.and hd).mono fun f σ ⟨hX, hT⟩ ↦ ⟨hX, fun h ↦ ?_, fun h ↦ ?_⟩
+      refine ((hE.and hd).and (dec_every he (fun i hi ↦ hi.2) hn hP)).mono
+        fun f σ ⟨⟨hX, hT⟩, hN⟩ ↦ ⟨⟨hX, fun h ↦ ?_, fun h ↦ ?_⟩, hN⟩
       · subst h; exact absurd (hT (.n 6)) (by rw [(lp_kinds e he).2.1]; decide)
       · subst h
         have hm : V.n 1 ∈ (osParams 5).filter (guestTk e.1) := by rw [hst.1]; exact List.mem_singleton_self _
         exact absurd (hT (.n 1)) (by rw [(List.mem_filter.mp hm).2]; decide))
   refine ⟨Lown, hW, hD, fun rd hl hm ↦ ?_⟩
   obtain ⟨t, ⟨hn, hv, hb, hrest⟩, hp, hE⟩ := hR rd hl hm
-  exact ⟨t, ⟨hn, hv, hb, hrest⟩, ⟨hp, hE.mono fun _ _ h ↦ h.1⟩,
-    lp_kspec he hS hSB hv hb hn hE⟩
+  obtain ⟨hks, hkc, hrows⟩ := lp_kspec he hS hSB hv hb hn (hE.mono fun _ _ h ↦ h.1)
+  exact ⟨t, ⟨hn, hv, hb, hrest⟩, ⟨hp, hE.mono fun _ _ h ↦ h.1.1⟩, ⟨hks, hkc⟩,
+    lp_plain he hS hSB hv hb hn (hE.mono fun _ _ h ↦ h.1) (hE.mono fun _ _ h ↦ h.2) hrows⟩
 
 /-- **`level_positions` is complete placed, exact and decorated at every specialization.** -/
 theorem level_positions_completeAtK (fs : FnId → ℕ) (cert : FnId → V → ℕ) (κ : ℕ)

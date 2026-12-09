@@ -1100,13 +1100,14 @@ theorem pot_toPBT {f : FnId} {Lin : ℕ → Layout} {args rets : List E} {Lout :
   let ⟨n, Lown, hW, hD, hn, hr⟩ := h fp
   ⟨n, Lown, hW, hD, hn B rfl, hr⟩
 
-/-- Level `l`'s `level_positions` tree: `armXT`, decorated from the level's squeezes' state (`LpK`). -/
+/-- Level `l`'s `level_positions` tree: `armXT`, decorated from the level's squeezes' state (`LpK`), reading off its
+token cells (`LpPlain`). -/
 abbrev armLpT {c : OsCfg} {args : List E} {cur tabs : E} {xs : List E} {tgt inn res : E} {pt pt1 : List E}
     (H : OsHonestA c args cur tabs xs tgt inn res pt pt1) (l : ℕ) (rd : Reader) (t : Tree) : Prop :=
-  armXT rd t ∧ LpK (H.D l).S (osLvA c l).squeezes t
+  armXT rd t ∧ LpK (H.D l).S (osLvA c l).squeezes t ∧ LpPlain (osLvA c l).squeezes (osLvA c l).depth t
 
 /-- **Level `l`'s `level_positions` frame is placed by a tree popping nothing, exact at every node, decorated from
-the level's squeezes' state**, at any `p`. -/
+the level's squeezes' state, reading off its token cells**, at any `p`. -/
 theorem arm_lp_ok {Bd : Option (FnId → ℕ)} {c : OsCfg} {args : List E} {cur tabs : E}
     {xs : List E} {tgt inn res : E} {pt pt1 : List E}
     (H : OsHonestA c args cur tabs xs tgt inn res pt pt1) {Lin : Layout}
@@ -1127,7 +1128,7 @@ theorem arm_lp_ok {Bd : Option (FnId → ℕ)} {c : OsCfg} {args : List E} {cur 
       ((lvK σ c l (osLvA c l) (osLvSt c l)).sq.args.map σ) ((lvK σ c l (osLvA c l) (osLvSt c l)).sq.rets.map σ)
       (runsS fs cert c H.D l) (Bd.map (· (lvK σ c l (osLvA c l) (osLvSt c l)).sq.f))
       (fun rd t ↦ (t.pops coreProgram rd = [] ∧ t.Every (ExactAt coreProgram rd)) ∧
-        LpK (H.D l).S (osLvA c l).squeezes t) := by
+        LpK (H.D l).S (osLvA c l).squeezes t ∧ LpPlain (osLvA c l).squeezes (osLvA c l).depth t) := by
   set Lk := osLkA c b0 H.own Lin with hLk
   have hlen : H.own.length = (osSizesL c).length := H.own_len.length_eq
   have hSL := osSizesL_length (c := c) hyr.le

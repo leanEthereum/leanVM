@@ -8,6 +8,7 @@ module
 
 public import LeanVM.Guest.B1.Place.SqAt
 public import LeanVM.Guest.B1.Main.RelAtInE
+public import LeanVM.Guest.Memory.PlacedIn
 import LeanVM.Guest.Exact.Free
 public import LeanVM.Guest.Memory.PopsNil
 import LeanVM.Guest.ValRef
@@ -25,7 +26,7 @@ The loop helper's body has no hint (`sqLoopPre_hints`), so its paths pop nothing
 decoders are exact by `QwDecodeAtDE`. `sqLoop_iterE`: one iteration from its decoder's and
 its tail's placed relations; `sqLoop_relAtInE`: the loop, by such trees. Both at any node predicate `Q` an
 iteration's exact node satisfies given its row `X`, its squeeze's second cell (`SqIterCD`: `d1`; iteration `t`'s
-`dv t`) and its decoder's arguments, and the decoders' exact trees satisfy (`hQd`); `ExactAt` the plain case.
+`dv t`) and its decoder's arguments, and the decoders' exact trees placed loading from their region `Rd` satisfy (`hQd`); `ExactAt` the plain case.
 -/
 
 namespace LeanVM.Guest.B1
@@ -111,6 +112,15 @@ theorem RelAtInPE.qmono {P : Core.Program} {fs : FnId → ℕ} {cert : FnId → 
     RelAtInPE P fs cert rd Q' R D fp n f args rets ps :=
   let ⟨t, ht, hp, hE⟩ := h
   ⟨t, ht, hp, hq t ht.1 ht.2.1 hE⟩
+
+/-- **`RelAtInPE.qmono` given the tree placed loading from `R`**, on a free reader. -/
+theorem RelAtInPE.qmonoIn {P : Core.Program} {fs : FnId → ℕ} {cert : FnId → V → ℕ} {rd : Reader}
+    {Q Q' : FnId → Val → Prop} {R D : ℕ → Prop} {fp n : ℕ} {f : FnId} {args rets : List E} {ps : List Pop}
+    (h : RelAtInPE P fs cert rd Q R D fp n f args rets ps) (hf : rd.free = true)
+    (hq : ∀ t : Tree, t.name = f → t.Valid P rd args rets → t.PlacedIn P fs cert R → t.Every Q → t.Every Q') :
+    RelAtInPE P fs cert rd Q' R D fp n f args rets ps :=
+  let ⟨t, ⟨hn, hv, hb, hpl, htot, hl, hd⟩, hp, hE⟩ := h
+  ⟨t, ⟨hn, hv, hb, hpl, htot, hl, hd⟩, hp, hq t hn hv ⟨_, rd, args, rets, hf, hv, hb, hpl, hl⟩ hE⟩
 
 /-- **One iteration of a squeeze loop, placed at `(fp, c)`, its nodes satisfying `Q`**: its decoder at `c`, its
 tail's frames at `fp + fs L` and the rest after the decoder (or skipped at the last), its loads through the row
@@ -212,8 +222,9 @@ theorem sqLoop_relAtInE (fs : FnId → ℕ) (cert : FnId → V → ℕ) (k : ℕ
     {e n : ℕ} (hen : e < n) (hn' : n < ordG) {sqz queries tabs : E} (w : ℕ → E) {Lin : Layout} (fp : ℕ)
     (hQ : ∀ rd t (σ : Val), t < n - e → SqIterF lv (gen ^ (e + t)) (gen ^ n) sqz queries tabs (w t) (dv t) σ →
       ExactAt coreProgram rd name σ → Q rd name σ)
+    {Rd : ℕ → Prop} (hRd : ∀ i, Rd i → RegionL Lin i)
     (hQd : ∀ rd (t : Tree) args rets, t.name = sqDecName lv → t.Valid coreProgram rd args rets →
-      t.Every (ExactAt coreProgram rd) → t.Every (Q rd))
+      t.PlacedIn coreProgram fs cert Rd → t.Every (ExactAt coreProgram rd) → t.Every (Q rd))
     (hmem : ∀ rd, LowDef k rd → MemL rd Lin → ∀ j, e ≤ j → j < n →
       ∃ t t', LoadHolds rd (sqz * gen ^ j) 0 t ∧ LoadHolds rd (sqz * gen ^ j) 1 t')
     (hdmem : ∀ rd, LowDef k rd → MemL rd Lin → WinTabs rd tabs ∧ ∀ t < n - e, ∀ i < 128 / lv.depth,
@@ -225,7 +236,7 @@ theorem sqLoop_relAtInE (fs : FnId → ℕ) (cert : FnId → V → ℕ) (k : ℕ
       (sqz * gen ^ j).limb 0 * Parameters.addressOfIndex o =
         Parameters.addressOfIndex i ∧ RegionL Lin i)
     (hregd : ∀ t < n - e, QwRegs lv.depth [w t,
-        queries * (gen ^ (e + t)) ^ (128 / lv.depth), tabs] (RegionL Lin)) :
+        queries * (gen ^ (e + t)) ^ (128 / lv.depth), tabs] Rd) :
     ∃ Lown : Layout,
       Within (sqRuns fs cert lv name (n - e) fp w 0 ++ Lown)
         fp (sqTot fs lv name (n - e) 0) ∧
@@ -245,11 +256,11 @@ theorem sqLoop_relAtInE (fs : FnId → ℕ) (cert : FnId → V → ℕ) (k : ℕ
       ∀ rd, LowDef k rd →
         MemL rd (qwRunL cert (sqDecName lv) (sqDecAt fs lv name m fp t) lv.depth lv.capDepth (w t) ++
           Lj ++ Lin) →
-        RelAtInPE coreProgram fs cert rd (ExactAt coreProgram rd) (RegionL Lin)
+        RelAtInPE coreProgram fs cert rd (ExactAt coreProgram rd) Rd
           (RegionL (qwRunL cert (sqDecName lv) (sqDecAt fs lv name m fp t) lv.depth lv.capDepth (w t)))
           (sqDecAt fs lv name m fp t) (fs (sqDecName lv)) (sqDecName lv)
           [w t, queries * (gen ^ (e + t)) ^ (128 / lv.depth), tabs] [] [] := fun t ht =>
-    hdec _ _ _ Lin _ (hregd t ht) fun rd hl hmm =>
+    hdec _ _ _ Lin Rd _ (hregd t ht) fun rd hl hmm =>
       ⟨(hdmem rd hl hmm).1, fun i hi => (hdmem rd hl hmm).2 t ht i hi⟩
   classical
   let Lj : ℕ → Layout := fun t => if h : t < m then Classical.choose (hdecj t h) else []
@@ -296,13 +307,13 @@ theorem sqLoop_relAtInE (fs : FnId → ℕ) (cert : FnId → V → ℕ) (k : ℕ
   obtain ⟨h12, hLin⟩ := Main.memL_append.mp hL
   obtain ⟨hR, hO⟩ := Main.memL_append.mp h12
   have hd := hmem rd hlow hLin
-  have hrel : ∀ t (ht : t < m), RelAtInPE coreProgram fs cert rd (Q rd) (RegionL Lin)
+  have hrel : ∀ t (ht : t < m), RelAtInPE coreProgram fs cert rd (Q rd) Rd
       (RegionL (qwRunL cert (sqDecName lv) (sqDecAt fs lv name m fp t) lv.depth lv.capDepth (w t)))
       (sqDecAt fs lv name m fp t) (fs (sqDecName lv)) (sqDecName lv)
       [w t, queries * (gen ^ (e + t)) ^ (128 / lv.depth), tabs] [] [] := fun t ht => by
-    refine RelAtInPE.qmono ((Classical.choose_spec (hdecj t ht)).2.2 rd hlow
-      (Main.memL_append.mpr ⟨Main.memL_append.mpr ⟨?_, ?_⟩, hLin⟩))
-      fun t hn hv hE => hQd rd t _ _ hn hv hE
+    refine RelAtInPE.qmonoIn ((Classical.choose_spec (hdecj t ht)).2.2 rd hlow
+      (Main.memL_append.mpr ⟨Main.memL_append.mpr ⟨?_, ?_⟩, hLin⟩)) hlow.free_eq
+      fun t hn hv hP hE => hQd rd t _ _ hn hv hP hE
     · intro q hq
       exact hR q (by
         simp only [sqRuns, List.mem_flatten, List.mem_map, List.mem_range]
@@ -330,7 +341,7 @@ theorem sqLoop_relAtInE (fs : FnId → ℕ) (cert : FnId → V → ℕ) (k : ℕ
         (Dt := fun _ => False) (N := gen ^ n) (sqz := sqz) (queries := queries) (tabs := tabs)
         (ch := w t) (d1 := dv t) (Q rd) (fun σ => hQ rd t σ (by omega)) (fp + t * fs name) (sqDecAt fs lv name m fp t)
         (Bt := fs (Memory.tailKey name)) (m := 0) hr0 hn0
-        (hrel t (by omega)) (fun i h => h) (hKj (e + t)) (by simp [h0])
+        (hrel t (by omega)) hRd (hKj (e + t)) (by simp [h0])
         (fun t' ht' => hreg (e + t) (by omega) (by omega) t' ht')
       rw [show (m - t) * fs name + fs (Memory.tailKey name) = fs name + fs (Memory.tailKey name) by
           rw [show m - t = 1 by omega]; ring,
@@ -356,7 +367,7 @@ theorem sqLoop_relAtInE (fs : FnId → ℕ) (cert : FnId → V → ℕ) (k : ℕ
         (sqDecAt fs lv name m fp t) (Bt := (m - (t + 1)) * fs name + fs (Memory.tailKey name))
         (m := (m - (t + 1)) * fs (sqDecName lv))
         hr0 hn0
-        (hrel t (by omega)) (fun i h => h) (hKj (e + t))
+        (hrel t (by omega)) hRd (hKj (e + t))
         (by
           split
           · rw [gen_pow_mul_gen]; exact ht'

@@ -120,6 +120,7 @@ public import LeanVM.Guest.B1.Gkr.VbgPlacedQ
 public import LeanVM.Guest.B1.Gkr.VbgKDefs
 public import LeanVM.Guest.B1.Main.VsDeployedK
 public import LeanVM.Guest.B1.Main.VsDeployedP
+public import LeanVM.Guest.B1.VerifySub.SubKPVbg
 public import LeanVM.Guest.B1.Gkr.VbgKSC
 public import LeanVM.Guest.B1.Place.ArmNamed
 public import LeanVM.Guest.B1.Whir.CHonNamed

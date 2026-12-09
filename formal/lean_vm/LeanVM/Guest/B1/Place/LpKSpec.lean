@@ -404,14 +404,15 @@ theorem accsOk_rows {r : ℕ → K} {N : ℕ} (hr : ∀ i j, i ≤ N → j ≤ N
 
 /-- **`level_positions`' tree, decorated and owning its rows**: a valid tree of the entry `e` on `S` squeezes, its
 words' buffers, every node `LpNQ` from the parameter's state `S0`: on its rows' states, from `ins 1 = S0` to
-`outs 0 = lpR S0 (S - 1)` (row `S`'s), and covered by itself as an owner. -/
+`outs 0 = lpR S0 (S - 1)` (row `S`'s), covered by itself as an owner, accessing only its rows `1 .. S`. -/
 theorem lp_kspec {e : FnId × FnId × ℕ × ℕ} (he : e ∈ lpTable) {S sqzE : ℕ} {S0 : KeccakState} {qv tabs w0 t0 : E}
     (hS1 : 1 ≤ S) (hS : S ≤ 64) {rd : Reader} {t : Tree} {rets : List E}
     (hv : t.Valid coreProgram rd [w0, t0, qv, tabs, gen ^ S] rets) (hb : t.BufsOk coreProgram)
     (hn : t.name = e.1)
     (hE : t.Every (LpNQ e S sqzE S0 (qv * gen ^ (lpLvP e.2.2.1 e.2.2.2).posOff) tabs rd)) :
     (∀ ins outs, ins 1 = S0 → outs 0 = lpR S0 (S - 1) → t.KSpecAcc coreProgram guestTk ins outs) ∧
-      t.TokCover coreProgram guestTk := by
+      t.TokCover coreProgram guestTk ∧
+      ∀ a ∈ t.accs coreProgram guestTk, ∃ i, 1 ≤ i ∧ i ≤ S ∧ a.2 = lpRow sqzE i := by
   obtain ⟨⟨fn0, hf0, hp0, hb0⟩, -⟩ := lpTable_ok e he
   obtain ⟨hpo, hsi, hfl, hld, hcp, h13, -⟩ := lpStatic he
   have hst := lpBodyA_straight e.2.2.1 e.2.2.2 e.2.1
@@ -544,7 +545,20 @@ theorem lp_kspec {e : FnId × FnId × ℕ × ℕ} (he : e ∈ lpTable) {S sqzE :
     have := gpow_eq_win (a := sqzE) (h : addressOfIndex (sqzE + i) = addressOfIndex (sqzE + j))
       ⟨by omega, by omega⟩ ⟨by omega, by omega⟩
     omega
-  refine ⟨fun ins outs hins houts => ⟨Hp, hsup, fun H hH => ?_⟩, ?_⟩
+  -- the accesses' rows
+  have hrows : ∀ a ∈ (Memory.Tree.node e.1 σ bufs [k0, k1]).accs coreProgram guestTk,
+      ∃ i, 1 ≤ i ∧ i ≤ S ∧ a.2 = lpRow sqzE i := by
+    intro a ha
+    rw [hacc] at ha
+    rcases List.mem_cons.mp ha with rfl | ha
+    · exact ⟨1, le_rfl, hS1, rfl⟩
+    rcases List.mem_append.mp ha with ha | ha
+    · obtain ⟨i, h1, h2, h3⟩ := mem_lpRun ha
+      exact ⟨i, h1, by omega, h3⟩
+    · rw [List.mem_singleton] at ha
+      subst ha
+      exact ⟨S, hS1, le_rfl, rfl⟩
+  refine ⟨fun ins outs hins houts => ⟨Hp, hsup, fun H hH => ?_⟩, ?_, hrows⟩
   · -- the decoration
     obtain ⟨-, hs1⟩ := hloop H (hHp H hH)
     have hH' := hHp H hH
@@ -599,16 +613,7 @@ theorem lp_kspec {e : FnId × FnId × ℕ × ℕ} (he : e ∈ lpTable) {S sqzE :
         have h := hb.1
         rw [Memory.events_node hf0 hw, (Main.straight_parts σ _ hst).2.1, lpBodyA_allocs] at h
         simpa [h6, logG_gen_pow (show S + 1 < 2 ^ 64 - 1 by omega)] using h
-      obtain ⟨i, hi1, hi2, hia⟩ : ∃ i, 1 ≤ i ∧ i ≤ S ∧ a.2 = lpRow sqzE i := by
-        rw [hacc] at ha
-        rcases List.mem_cons.mp ha with rfl | ha
-        · exact ⟨1, le_rfl, hS1, rfl⟩
-        rcases List.mem_append.mp ha with ha | ha
-        · obtain ⟨i, h1, h2, h3⟩ := mem_lpRun ha
-          exact ⟨i, h1, by omega, h3⟩
-        · rw [List.mem_singleton] at ha
-          subst ha
-          exact ⟨S, hS1, le_rfl, rfl⟩
+      obtain ⟨i, hi1, hi2, hia⟩ := hrows a ha
       refine bufAddrs_node.mpr (.inl ⟨(.n 7, S + 1), ?_, i, by omega, ?_⟩)
       · rw [Memory.events_node hf0 hw, (Main.straight_parts σ _ hst).1, lpBodyA_allocs, hb1]
         simp
