@@ -459,14 +459,13 @@ def main(argv):
     if '--only' in argv: only = argv[argv.index('--only') + 1:]
     if '--fns' in argv: fns_only = argv[argv.index('--fns') + 1:]
     global ROUTE
-    import route, heap
-    ROUTE = route.route_sub()
+    import heap
+    import infer as I
+    routed, ROUTE = I.route_names()
     gen_pack = {k: v[0] for k, v in heap.pack_of().items()}
-    fns = MG.code()['fns']
-    for n, f in fns.items():
-        # a function the compiler names apart from its stable name (a loop helper `__loopN_f`): on the route by the latter
+    for n, f in MG.code()['fns'].items():
+        # a loop helper `__loopN_f`, named apart from its stable name: in the latter's pack
         if f['ns'] != n and f['ns'] in ROUTE:
-            ROUTE[n] = ROUTE[f['ns']]
             gen_pack[n] = gen_pack[f['ns']]
     off = [n for p, names in MG.packs().items() if not only or p in only for n in names
            if n not in ROUTE and (not fns_only or n in fns_only)]
@@ -479,9 +478,8 @@ def main(argv):
     files = {}
     stats = collections.Counter()
     # the tokens, inferred over every function on the route at once
-    routed = sorted(n for p, names in MG.packs().items() for n in names if n in ROUTE)
     global INF
-    INF = tokens.of(tokens.infer(routed, ROUTE))
+    INF = tokens.of(tokens.infer())
     TSIGS.clear(); TSIGS.update(INF.tsigs())
     HTOK.clear(); HTOK.update(htok(D, routed))
     SIGT.clear(); SIGT.update(INF.sigsT(D['fsig']))

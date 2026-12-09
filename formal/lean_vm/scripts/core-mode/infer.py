@@ -2367,8 +2367,7 @@ def heap_kinds():
 
 def _heap_kinds():
     import tokens
-    names, R = route_names()
-    TV, TOK, extra = kinds_at(tokens.infer(names, R))
+    TV, TOK, extra = kinds_at(tokens.infer())
     if extra:
         raise SystemExit('heap_kinds: loads of a token outside the token reads (`tokens.infer` closes them): %s' %
                          sorted(extra)[:8])
@@ -2399,7 +2398,8 @@ def kinds_at(T):
 
 
 def route_names():
-    """The functions on the core route, by name, and the route keyed by name too (`tokens.infer`'s arguments)."""
+    """The functions on the core route, by name, and the route keyed by name too: a loop helper `__loopN_f`, which the
+    compiler names apart from its stable name, by the latter's entry."""
     import route
     import frame_data as FD
     R, D = route.route_sub(), FD.load()
@@ -2808,14 +2808,16 @@ class _Kinds:
         return {k: sorted(v, key=str) for k, v in out.items()}
 
 
-def repair(TV, TOK, CR, LCR, rounds=6):
+def repair(TV, TOK, CR, LCR):
     """The token entries the replay misses (a loop's tail or return guarantees, its runs over its iterations): a kinded
     certificate's word pass missing an own entry at a return or tail call marks it a token where the token pass then
     witnesses it, the certificate then solving (`kinded_one`)."""
     import callc
     EM = callc._em()
     TOK = {k: set(v) for k, v in TOK.items()}
-    for _ in range(rounds):
+    # to a fixpoint: a round only adds entries
+    new = True
+    while new:
         new = False
         for k in sorted(k for k in set(CR) | set(LCR) if callc.affected(k, TV, TOK)):
             if kinded_one(k, TV, TOK, k in LCR) is not None:
@@ -2833,8 +2835,6 @@ def repair(TV, TOK, CR, LCR, rounds=6):
                     new = True
                     break
                 TOK[k].discard(mk)
-        if not new:
-            break
     return {k: sorted(v, key=str) for k, v in TOK.items() if v}
 
 

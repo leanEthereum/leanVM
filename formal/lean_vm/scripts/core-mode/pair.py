@@ -362,16 +362,11 @@ def tokens_of(out):
     """Each function's token reads `OT` and stores `ST` (`tokens.py`), its stores `S` less `ST`; checked against its
     certificate's token values (`HCert.tv`, `infer.heap_kinds`): a `DEREF` of `OT` or `ST` consumes a `load` of a
     token's value, any other a word's."""
-    import route, tokens, infer
+    import tokens, infer
     import frame_data as FD
-    R, D = route.route_sub(), FD.load()
-    names = []
-    for n, g in D['fns'].items():
-        rt = R.get(n) or R.get(g['ns'])
-        if rt:
-            R[n] = rt
-            names.append(n)
-    T = tokens.infer(sorted(names), R)
+    D = FD.load()
+    names, _ = infer.route_names()
+    T = tokens.infer()
     TV, _ = infer.heap_kinds()
     for n in names:
         k = D['fns'][n]['ns']
