@@ -50,7 +50,7 @@ pub fn ring_weight(r: &[EW], r_prime: &[EW], coefficients: &[EW]) -> Option<EW> 
         let product = powers.iter().zip(r_prime).fold(c, |p, (&v, &ch)| p * (ONE + v + ch));
         total = total + product;
         for v in powers.iter_mut() {
-            *v = *v * *v;
+            *v = v.square();
         }
     }
     Some(total)

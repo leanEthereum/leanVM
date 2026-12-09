@@ -3,7 +3,7 @@
 
 use crate::buf::Buf;
 use crate::data::{QUERY_LEVELS, QUERY_TABLE};
-use crate::field::{EW, ONE, ZERO, eq_eval, kinv, kmul, multilinear_eval, powers};
+use crate::field::{EW, ONE, ZERO, eq_eval, kinv, kmul, ksquare, multilinear_eval, powers};
 use crate::keccak_gkr::KeccakOutW;
 use crate::layout::{LayoutW, MAX_LOG_STACK, MIN_LOG_STACK, QKECCAK};
 use crate::ring_switch::RingW;
@@ -164,7 +164,7 @@ fn subspace_table(mu: usize) -> Option<Buf<(u64, u64), ROOT_CAP>> {
     for _ in 0..mu {
         let rest = layer.get_mut(start..).unwrap_or(&mut []);
         for v in rest.iter_mut() {
-            *v = kmul(*v, *v) ^ kmul(last, *v);
+            *v = ksquare(*v) ^ kmul(last, *v);
         }
         match rest.first() {
             Some(&root) => {
@@ -185,7 +185,7 @@ fn subspace_at_table(table: &[(u64, u64)], x: u64) -> Buf<u64, ROOT_CAP> {
     let mut w = x;
     for (slot, &(root, inverse)) in what.items.iter_mut().zip(table) {
         *slot = kmul(w, inverse);
-        w = kmul(w, w) ^ kmul(root, w);
+        w = ksquare(w) ^ kmul(root, w);
     }
     what.len = table.len().min(ROOT_CAP);
     what
@@ -340,7 +340,7 @@ fn fold_round(t: &mut TState, s: &mut WhirStateW) -> Option<FoldRoundW> {
     t.grind(FOLD_GRINDING_BITS)?;
     let alpha = t.sample_challenge();
     let beta = t.sample_challenge();
-    s.claim = u0 + alpha * (u0 + s.claim) + alpha * alpha * w + beta * c0 + alpha * beta * (c0 + c1);
+    s.claim = u0 + alpha * (u0 + s.claim) + alpha.square() * w + beta * c0 + alpha * beta * (c0 + c1);
     s.alphas.push(alpha)?;
     Some(FoldRoundW { alpha, beta })
 }
@@ -465,7 +465,7 @@ fn glue_level(
     query_weights: &[EW],
     batched: EW,
 ) -> Option<()> {
-    s.claim = s.claim + lam * ood_value + lam * lam * batched;
+    s.claim = s.claim + lam * ood_value + lam.square() * batched;
     let fold_start = s.alphas.len;
     let g = s.glued.items.get_mut(s.glued.len)?;
     g.scalar = lam;
@@ -474,7 +474,7 @@ fn glue_level(
     g.p.set(ood_point)?;
     s.glued.len += 1;
     let g = s.glued.items.get_mut(s.glued.len)?;
-    g.scalar = lam * lam;
+    g.scalar = lam.square();
     g.fold_start = fold_start;
     g.kind = 1;
     g.mu = mu;

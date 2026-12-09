@@ -28,7 +28,7 @@ fn ring_psi(value: EW, g: &[EW]) -> EW {
     let (mut acc, mut power) = (ZERO, value);
     for &g_b in g {
         acc = acc + g_b * power;
-        power = power * power;
+        power = power.square();
     }
     acc
 }

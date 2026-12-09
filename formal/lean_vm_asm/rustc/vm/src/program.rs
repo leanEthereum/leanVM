@@ -10,7 +10,7 @@
 //! [`prepare`] writes them. The verifier trusts them as it trusts the bytecode: it reads no word
 //! outside them, and rejects where they end early or late.
 
-use crate::field::{EW, ZERO, bit_e, eq_eval_fn, eq_kernel};
+use crate::field::{EW, Scaled, ZERO, bit_e, eq_eval_fn, eq_kernel_scaled};
 use crate::transcript::require;
 
 /// How many low coordinates a block spans: their eq table stays in cache.
@@ -83,12 +83,12 @@ impl<'a> Program<'a> {
 
     /// The bytecode's multilinear extension at the LSB-first `point` (`Bytecode::evaluate`): the
     /// low coordinates' eq table, into `low`, weighs the values of a block, and the high
-    /// coordinates weigh the blocks.
+    /// coordinates weigh the blocks. `scaled` is working space.
     #[inline(never)]
-    pub fn evaluate(&self, point: &[EW], low: &mut [EW; 1 << BLOCK_LOG]) -> Option<EW> {
+    pub fn evaluate(&self, point: &[EW], low: &mut [EW; 1 << BLOCK_LOG], scaled: &mut Scaled) -> Option<EW> {
         require(point.len() < 64 && self.len() == 1u64 << point.len())?;
         let (low_point, high_point) = point.split_at_checked(point.len().min(BLOCK_LOG))?;
-        let size = eq_kernel(low_point, low)?;
+        let size = eq_kernel_scaled(low_point, low, scaled)?;
         let low = low.get(..size)?;
         let mut at = HEADER;
         let mut total = ZERO;

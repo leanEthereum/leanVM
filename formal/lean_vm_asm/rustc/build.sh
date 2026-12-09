@@ -3,8 +3,10 @@
 # `run/check.sh` links the output, byte for byte the same in every checkout.
 #
 # Usage, from anywhere:
-#   rustc/build.sh            # full vm/asm/*.s and SHA256SUMS
-#   rustc/build.sh --check    # rebuilds twice and checks hashes and committed assembly
+#   rustc/build.sh                  # full vm/asm/*.s and SHA256SUMS
+#   rustc/build.sh --check          # rebuilds twice and checks hashes and committed assembly
+#   rustc/build.sh --hw-clmul DIR   # with the crate's feature `hw-clmul` (the carry-less product by `pclmulqdq` or
+#                                   # `pmull`, `vm/Cargo.toml`), into DIR/vm/asm/*.s and DIR/SHA256SUMS
 #
 # Needs rustup with the toolchain of `rust-toolchain.toml` and the two targets below (`rustup target add`).
 #
@@ -15,6 +17,8 @@
 # `-C panic=abort` leaves out unwinding tables.
 #
 # No SIMD or floating-point registers: the no_std targets disable them. Kraken models general-purpose registers only.
+# `--hw-clmul` is the exception: its carry-less product is inline assembly on two named SIMD registers
+# (`vm/src/field.rs`), which the compiled code otherwise leaves alone, so its output is outside what Kraken models.
 # The crate defines `memcpy` and `memset` itself (`vm/src/mem.rs`), so the assembly holds every instruction a
 # verification runs. The raw assembly is the artifact (`run/check.sh` assembles it): rustc's own object is not emitted,
 # as rustc 1.99.1's object and assembly code generation differ under fat LTO.
@@ -30,9 +34,10 @@ unset RUSTC_BOOTSTRAP RUSTC_WRAPPER RUSTFLAGS
 # The sources, relative to the repository, copied into both reproducibility check trees.
 sources=formal/lean_vm_asm/rustc/vm/src
 
-# build SRC OUT: writes the complete assembly and its hashes.
+# build SRC OUT [RUSTC_FLAG...]: writes the complete assembly and its hashes.
 build() {
   local src=$1 out=$2 deps sysroot target arch cpu arch_flags
+  shift 2
   deps=$(mktemp -d)
   sysroot=$(rustc --print sysroot)
   mkdir -p "$out/vm/asm"
@@ -49,7 +54,7 @@ build() {
       rustc --edition 2024 --target "$target" -C target-cpu="$cpu" \
         -C opt-level=3 -C codegen-units=1 -C panic=abort -C debuginfo=0 -C debug-assertions=no -C overflow-checks=no \
         --remap-path-prefix="$src/=" --remap-path-prefix="$sysroot=/sysroot" --remap-path-prefix="$deps/=" \
-        --remap-path-prefix="$out/vm/asm/=" "${arch_flags[@]}" \
+        --remap-path-prefix="$out/vm/asm/=" "${arch_flags[@]}" "$@" \
         --crate-type staticlib --crate-name native_vm -C metadata=native_vm -C lto=fat \
         --emit "link=$deps/libnative_vm-$arch.a,asm=$out/vm/asm/vm-$arch.s" "$sources/lib.rs"
     )
@@ -65,6 +70,13 @@ case ${1:-} in
   "")
     build "$root" "$here"
     cat "$here/SHA256SUMS"
+    ;;
+  --hw-clmul)
+    [[ $# -eq 2 ]] || { echo "usage: $0 --hw-clmul DIR" >&2; exit 2; }
+    mkdir -p "$2"
+    out=$(cd "$2" && pwd)
+    build "$root" "$out" --cfg 'feature="hw-clmul"'
+    cat "$out/SHA256SUMS"
     ;;
   --check)
     scratch=$(mktemp -d)
@@ -89,7 +101,7 @@ case ${1:-} in
     exit $status
     ;;
   *)
-    echo "usage: $0 [--check]" >&2
+    echo "usage: $0 [--check | --hw-clmul DIR]" >&2
     exit 2
     ;;
 esac

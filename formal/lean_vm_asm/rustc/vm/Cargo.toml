@@ -12,6 +12,12 @@ publish = false
 name = "native_vm"
 path = "src/lib.rs"
 
+[features]
+# The carry-less 64x64 product by the processor's instruction (`pclmulqdq` on x86-64, `pmull` on
+# AArch64) instead of integer multiplication, chosen when compiling, with no check of the processor.
+# `cargo test --release --features hw-clmul`; `../build.sh --hw-clmul DIR` for its assembly.
+hw-clmul = []
+
 [dev-dependencies]
 # The deployed verifier, the reference the tests compare with.
 verifier = { path = "../../../../crates/verifier" }

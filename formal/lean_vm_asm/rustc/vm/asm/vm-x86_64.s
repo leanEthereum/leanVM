@@ -2779,44 +2779,76 @@ _RNvMNtCsemcRClSg8DH_9native_vm5fieldNtB2_2EW3mul:
 	.size	_RNvMNtCsemcRClSg8DH_9native_vm5fieldNtB2_2EW3mul, .Lfunc_end23-_RNvMNtCsemcRClSg8DH_9native_vm5fieldNtB2_2EW3mul
 	.cfi_endproc
 
+	.section	.text._RNvMNtCsemcRClSg8DH_9native_vm5fieldNtB2_2EW6square,"ax",@progbits
+	.p2align	4
+	.type	_RNvMNtCsemcRClSg8DH_9native_vm5fieldNtB2_2EW6square,@function
+_RNvMNtCsemcRClSg8DH_9native_vm5fieldNtB2_2EW6square:
+.Lfunc_begin24:
+	.cfi_startproc
+	pushq	%r14
+	.cfi_def_cfa_offset 16
+	pushq	%rbx
+	.cfi_def_cfa_offset 24
+	pushq	%rax
+	.cfi_def_cfa_offset 32
+	.cfi_offset %rbx, -24
+	.cfi_offset %r14, -16
+	movq	%rsi, %rbx
+	callq	_RNvNtCsemcRClSg8DH_9native_vm5field7ksquare
+	movq	%rax, %r14
+	movq	%rbx, %rdi
+	callq	_RNvNtCsemcRClSg8DH_9native_vm5field7ksquare
+	xorq	%rax, %r14
+	leaq	(%rax,%rax), %rdx
+	sarq	$63, %rax
+	andl	$27, %eax
+	xorq	%rax, %rdx
+	movq	%r14, %rax
+	addq	$8, %rsp
+	.cfi_def_cfa_offset 24
+	popq	%rbx
+	.cfi_def_cfa_offset 16
+	popq	%r14
+	.cfi_def_cfa_offset 8
+	retq
+.Lfunc_end24:
+	.size	_RNvMNtCsemcRClSg8DH_9native_vm5fieldNtB2_2EW6square, .Lfunc_end24-_RNvMNtCsemcRClSg8DH_9native_vm5fieldNtB2_2EW6square
+	.cfi_endproc
+
 	.section	.text._RNvMNtCsemcRClSg8DH_9native_vm5fieldNtB2_2EW7sq_iter,"ax",@progbits
 	.p2align	4
 	.type	_RNvMNtCsemcRClSg8DH_9native_vm5fieldNtB2_2EW7sq_iter,@function
 _RNvMNtCsemcRClSg8DH_9native_vm5fieldNtB2_2EW7sq_iter:
-.Lfunc_begin24:
+.Lfunc_begin25:
 	.cfi_startproc
-	movq	%rdx, %rcx
 	movq	%rsi, %rax
 	testq	%rdi, %rdi
-	je	.LBB24_4
+	je	.LBB25_4
 	pushq	%rbx
 	.cfi_def_cfa_offset 16
 	.cfi_offset %rbx, -16
 	movq	%rdi, %rbx
 	.p2align	4
-.LBB24_2:
+.LBB25_2:
 	movq	%rax, %rdi
-	movq	%rcx, %rsi
-	movq	%rax, %rdx
-	callq	_RNvMNtCsemcRClSg8DH_9native_vm5fieldNtB2_2EW3mul
-	movq	%rdx, %rcx
+	movq	%rdx, %rsi
+	callq	_RNvMNtCsemcRClSg8DH_9native_vm5fieldNtB2_2EW6square
 	decq	%rbx
-	jne	.LBB24_2
+	jne	.LBB25_2
 	popq	%rbx
 	.cfi_def_cfa_offset 8
 	.cfi_restore %rbx
-.LBB24_4:
-	movq	%rcx, %rdx
+.LBB25_4:
 	retq
-.Lfunc_end24:
-	.size	_RNvMNtCsemcRClSg8DH_9native_vm5fieldNtB2_2EW7sq_iter, .Lfunc_end24-_RNvMNtCsemcRClSg8DH_9native_vm5fieldNtB2_2EW7sq_iter
+.Lfunc_end25:
+	.size	_RNvMNtCsemcRClSg8DH_9native_vm5fieldNtB2_2EW7sq_iter, .Lfunc_end25-_RNvMNtCsemcRClSg8DH_9native_vm5fieldNtB2_2EW7sq_iter
 	.cfi_endproc
 
 	.section	.text._RNvMNtCsemcRClSg8DH_9native_vm7programNtB2_7Program11block_value,"ax",@progbits
 	.p2align	4
 	.type	_RNvMNtCsemcRClSg8DH_9native_vm7programNtB2_7Program11block_value,@function
 _RNvMNtCsemcRClSg8DH_9native_vm7programNtB2_7Program11block_value:
-.Lfunc_begin25:
+.Lfunc_begin26:
 	.cfi_startproc
 	pushq	%rbp
 	.cfi_def_cfa_offset 16
@@ -2840,36 +2872,36 @@ _RNvMNtCsemcRClSg8DH_9native_vm7programNtB2_7Program11block_value:
 	.cfi_offset %rbp, -16
 	movq	(%rcx), %r13
 	cmpq	%rdx, %r13
-	jae	.LBB25_6
+	jae	.LBB26_6
 	movq	(%rsi,%r13,8), %r10
 	incq	%r13
 	movq	%r13, (%rcx)
 	testq	%r10, %r10
-	je	.LBB25_2
+	je	.LBB26_2
 	movq	$0, 8(%rsp)
 	xorl	%r14d, %r14d
 	xorl	%r11d, %r11d
 	movq	%r10, 48(%rsp)
-.LBB25_5:
+.LBB26_5:
 	cmpq	%rdx, %r13
-	jae	.LBB25_6
+	jae	.LBB26_6
 	movq	(%rsi,%r13,8), %rbx
 	leaq	1(%r13), %rax
 	movq	%rax, (%rcx)
 	cmpq	%rdx, %rax
-	jae	.LBB25_6
+	jae	.LBB26_6
 	movq	%r14, 56(%rsp)
 	movq	%r11, 64(%rsp)
 	movq	8(%rsi,%r13,8), %r10
 	addq	$2, %r13
 	movq	%r13, (%rcx)
 	testq	%r10, %r10
-	je	.LBB25_10
+	je	.LBB26_10
 	xorl	%r14d, %r14d
 	xorl	%eax, %eax
-.LBB25_13:
+.LBB26_13:
 	cmpq	%rdx, %r13
-	je	.LBB25_6
+	je	.LBB26_6
 	movq	(%rsi,%r13,8), %r11
 	incq	%r13
 	movq	%r13, (%rcx)
@@ -2878,23 +2910,23 @@ _RNvMNtCsemcRClSg8DH_9native_vm7programNtB2_7Program11block_value:
 	cmovbq	%r10, %r12
 	movq	%r12, %rbp
 	.p2align	4
-.LBB25_15:
+.LBB26_15:
 	movzwl	%r11w, %r15d
 	cmpq	%r9, %r15
-	jae	.LBB25_6
+	jae	.LBB26_6
 	shll	$4, %r15d
 	xorq	(%r8,%r15), %rax
 	xorq	8(%r8,%r15), %r14
 	shrq	$16, %r11
 	decq	%rbp
-	jne	.LBB25_15
+	jne	.LBB26_15
 	subq	%r12, %r10
-	jne	.LBB25_13
-	jmp	.LBB25_11
-.LBB25_10:
+	jne	.LBB26_13
+	jmp	.LBB26_11
+.LBB26_10:
 	xorl	%eax, %eax
 	xorl	%r14d, %r14d
-.LBB25_11:
+.LBB26_11:
 	movq	8(%rsp), %rbp
 	incq	%rbp
 	movq	%rdi, 40(%rsp)
@@ -2923,11 +2955,11 @@ _RNvMNtCsemcRClSg8DH_9native_vm7programNtB2_7Program11block_value:
 	movq	48(%rsp), %r10
 	movq	%rbp, 8(%rsp)
 	cmpq	%r10, %rbp
-	jne	.LBB25_5
-	jmp	.LBB25_3
-.LBB25_6:
+	jne	.LBB26_5
+	jmp	.LBB26_3
+.LBB26_6:
 	xorl	%eax, %eax
-.LBB25_7:
+.LBB26_7:
 	movq	%rax, (%rdi)
 	addq	$72, %rsp
 	.cfi_def_cfa_offset 56
@@ -2944,24 +2976,24 @@ _RNvMNtCsemcRClSg8DH_9native_vm7programNtB2_7Program11block_value:
 	popq	%rbp
 	.cfi_def_cfa_offset 8
 	retq
-.LBB25_2:
+.LBB26_2:
 	.cfi_def_cfa_offset 128
 	xorl	%r11d, %r11d
 	xorl	%r14d, %r14d
-.LBB25_3:
+.LBB26_3:
 	movq	%r11, 8(%rdi)
 	movq	%r14, 16(%rdi)
 	movl	$1, %eax
-	jmp	.LBB25_7
-.Lfunc_end25:
-	.size	_RNvMNtCsemcRClSg8DH_9native_vm7programNtB2_7Program11block_value, .Lfunc_end25-_RNvMNtCsemcRClSg8DH_9native_vm7programNtB2_7Program11block_value
+	jmp	.LBB26_7
+.Lfunc_end26:
+	.size	_RNvMNtCsemcRClSg8DH_9native_vm7programNtB2_7Program11block_value, .Lfunc_end26-_RNvMNtCsemcRClSg8DH_9native_vm7programNtB2_7Program11block_value
 	.cfi_endproc
 
 	.section	.text._RNvMNtCsemcRClSg8DH_9native_vm7programNtB2_7Program8evaluate,"ax",@progbits
 	.p2align	4
 	.type	_RNvMNtCsemcRClSg8DH_9native_vm7programNtB2_7Program8evaluate,@function
 _RNvMNtCsemcRClSg8DH_9native_vm7programNtB2_7Program8evaluate:
-.Lfunc_begin26:
+.Lfunc_begin27:
 	.cfi_startproc
 	pushq	%rbp
 	.cfi_def_cfa_offset 16
@@ -2983,61 +3015,60 @@ _RNvMNtCsemcRClSg8DH_9native_vm7programNtB2_7Program8evaluate:
 	.cfi_offset %r14, -32
 	.cfi_offset %r15, -24
 	.cfi_offset %rbp, -16
+	movq	%r9, 24(%rsp)
 	movq	%rdx, 16(%rsp)
 	cmpq	$64, %r8
-	jae	.LBB26_1
-	movq	%rcx, %r15
+	jae	.LBB27_1
+	movq	%r8, %r15
+	movq	%rcx, %rbx
 	movl	$1, %eax
-	movl	%r8d, %ecx
+	movl	%r15d, %ecx
 	shlq	%cl, %rax
 	cmpq	%rax, 32(%rsi)
-	jne	.LBB26_1
-	movq	%rsi, %r12
+	jne	.LBB27_1
+	movq	%rsi, %r14
 	movq	%rdi, 8(%rsp)
-	cmpq	$14, %r8
+	movq	144(%rsp), %r8
+	cmpq	$14, %r15
 	movl	$14, %ebp
-	movq	%r8, %r14
-	cmovbq	%r8, %rbp
+	cmovbq	%r15, %rbp
 	movl	$16384, %ecx
-	movq	%r15, %rdi
+	movq	%rbx, %rdi
 	movq	%rbp, %rsi
-	movq	%r9, %rbx
-	movq	%r9, %rdx
-	callq	_RNvNtCsemcRClSg8DH_9native_vm5field9eq_kernel
+	movq	24(%rsp), %rdx
+	callq	_RNvNtCsemcRClSg8DH_9native_vm5field16eq_kernel_scaled
+	movq	%rdx, 56(%rsp)
 	testb	$1, %al
-	je	.LBB26_11
-	cmpq	$16385, %rdx
-	jae	.LBB26_11
-	movq	%rdx, 40(%rsp)
-	movq	%r12, 48(%rsp)
-	movq	%rbx, 56(%rsp)
+	je	.LBB27_5
+	movq	%r14, 48(%rsp)
 	movl	%ebp, %eax
 	shll	$4, %eax
-	addq	%rax, %r15
-	subq	%rbp, %r14
-	movq	$5, 24(%rsp)
+	addq	%rax, %rbx
+	subq	%rbp, %r15
+	movq	$5, 32(%rsp)
 	xorl	%ebp, %ebp
 	xorl	%r12d, %r12d
 	xorl	%r13d, %r13d
-	movq	%r15, 32(%rsp)
+	movq	%rbx, 40(%rsp)
 	.p2align	4
-.LBB26_7:
-	movq	%r14, %rdi
+.LBB27_7:
+	movq	%r15, %rdi
 	movq	%rbp, %rsi
-	movq	%r15, %rdx
-	movq	%r14, %rcx
+	movq	%rbx, %rdx
+	movq	%r15, %r14
+	movq	%r15, %rcx
 	callq	_RINvNtCsemcRClSg8DH_9native_vm5field10eq_eval_fnNCNvMNtB4_7programNtBP_7Program8evaluate0EB4_
 	movq	%rax, %r15
 	movq	%rdx, %rbx
 	leaq	64(%rsp), %rdi
 	movq	48(%rsp), %rsi
 	movq	16(%rsp), %rdx
-	leaq	24(%rsp), %rcx
-	movq	56(%rsp), %r8
-	movq	40(%rsp), %r9
+	leaq	32(%rsp), %rcx
+	movq	24(%rsp), %r8
+	movq	56(%rsp), %r9
 	callq	_RNvMNtCsemcRClSg8DH_9native_vm7programNtB2_7Program11block_value
 	cmpb	$0, 64(%rsp)
-	je	.LBB26_11
+	je	.LBB27_5
 	incq	%rbp
 	movq	72(%rsp), %rdx
 	movq	80(%rsp), %rcx
@@ -3047,26 +3078,27 @@ _RNvMNtCsemcRClSg8DH_9native_vm7programNtB2_7Program8evaluate:
 	xorq	%rax, %r13
 	xorq	%rdx, %r12
 	movq	%rbp, %rax
-	movl	%r14d, %ecx
+	movq	%r14, %r15
+	movl	%r15d, %ecx
 	shrq	%cl, %rax
 	testq	%rax, %rax
-	movq	32(%rsp), %r15
-	je	.LBB26_7
+	movq	40(%rsp), %rbx
+	je	.LBB27_7
 	movq	16(%rsp), %rax
-	cmpq	%rax, 24(%rsp)
-	jne	.LBB26_11
+	cmpq	%rax, 32(%rsp)
+	jne	.LBB27_5
 	movq	8(%rsp), %rax
 	movq	%r13, 8(%rax)
 	movq	%r12, 16(%rax)
 	movq	$1, (%rax)
-	jmp	.LBB26_2
-.LBB26_1:
+	jmp	.LBB27_2
+.LBB27_1:
 	movq	$0, (%rdi)
-	jmp	.LBB26_2
-.LBB26_11:
+	jmp	.LBB27_2
+.LBB27_5:
 	movq	8(%rsp), %rax
 	movq	$0, (%rax)
-.LBB26_2:
+.LBB27_2:
 	addq	$88, %rsp
 	.cfi_def_cfa_offset 56
 	popq	%rbx
@@ -3082,23 +3114,23 @@ _RNvMNtCsemcRClSg8DH_9native_vm7programNtB2_7Program8evaluate:
 	popq	%rbp
 	.cfi_def_cfa_offset 8
 	retq
-.Lfunc_end26:
-	.size	_RNvMNtCsemcRClSg8DH_9native_vm7programNtB2_7Program8evaluate, .Lfunc_end26-_RNvMNtCsemcRClSg8DH_9native_vm7programNtB2_7Program8evaluate
+.Lfunc_end27:
+	.size	_RNvMNtCsemcRClSg8DH_9native_vm7programNtB2_7Program8evaluate, .Lfunc_end27-_RNvMNtCsemcRClSg8DH_9native_vm7programNtB2_7Program8evaluate
 	.cfi_endproc
 
 	.section	.text._RNvMs0_NtCsemcRClSg8DH_9native_vm10transcriptNtB5_6TState11back_digest,"ax",@progbits
 	.p2align	4
 	.type	_RNvMs0_NtCsemcRClSg8DH_9native_vm10transcriptNtB5_6TState11back_digest,@function
 _RNvMs0_NtCsemcRClSg8DH_9native_vm10transcriptNtB5_6TState11back_digest:
-.Lfunc_begin27:
+.Lfunc_begin28:
 	.cfi_startproc
 	movq	336(%rsi), %rax
 	cmpq	$31, %rax
-	ja	.LBB27_3
+	ja	.LBB28_3
 	xorl	%eax, %eax
 	movq	%rax, (%rdi)
 	retq
-.LBB27_3:
+.LBB28_3:
 	movq	328(%rsi), %rcx
 	leaq	-32(%rax), %rdx
 	movq	%rdx, 336(%rsi)
@@ -3113,15 +3145,15 @@ _RNvMs0_NtCsemcRClSg8DH_9native_vm10transcriptNtB5_6TState11back_digest:
 	movl	$1, %eax
 	movq	%rax, (%rdi)
 	retq
-.Lfunc_end27:
-	.size	_RNvMs0_NtCsemcRClSg8DH_9native_vm10transcriptNtB5_6TState11back_digest, .Lfunc_end27-_RNvMs0_NtCsemcRClSg8DH_9native_vm10transcriptNtB5_6TState11back_digest
+.Lfunc_end28:
+	.size	_RNvMs0_NtCsemcRClSg8DH_9native_vm10transcriptNtB5_6TState11back_digest, .Lfunc_end28-_RNvMs0_NtCsemcRClSg8DH_9native_vm10transcriptNtB5_6TState11back_digest
 	.cfi_endproc
 
 	.section	.text._RNvMs0_NtCsemcRClSg8DH_9native_vm10transcriptNtB5_6TState11climb_level,"ax",@progbits
 	.p2align	4
 	.type	_RNvMs0_NtCsemcRClSg8DH_9native_vm10transcriptNtB5_6TState11climb_level,@function
 _RNvMs0_NtCsemcRClSg8DH_9native_vm10transcriptNtB5_6TState11climb_level:
-.Lfunc_begin28:
+.Lfunc_begin29:
 	.cfi_startproc
 	pushq	%rbp
 	.cfi_def_cfa_offset 16
@@ -3146,7 +3178,7 @@ _RNvMs0_NtCsemcRClSg8DH_9native_vm10transcriptNtB5_6TState11climb_level:
 	movq	%rdi, 40(%rsp)
 	movl	$1, %eax
 	testq	%rdx, %rdx
-	je	.LBB28_1
+	je	.LBB29_1
 	movq	%rcx, %r14
 	addq	$8, %r14
 	xorl	%r15d, %r15d
@@ -3154,19 +3186,19 @@ _RNvMs0_NtCsemcRClSg8DH_9native_vm10transcriptNtB5_6TState11climb_level:
 	movq	%rsi, 56(%rsp)
 	movq	%rdx, 48(%rsp)
 	.p2align	4
-.LBB28_3:
+.LBB29_3:
 	leaq	(%r15,%r15,4), %rax
 	leaq	(%rsi,%rax,8), %rbx
 	leaq	1(%r15), %rbp
 	cmpq	%rdx, %rbp
-	jae	.LBB28_5
+	jae	.LBB29_5
 	leaq	(,%rbp,4), %rax
 	addq	%rbp, %rax
 	movq	(%rbx), %r12
 	movq	(%rsi,%rax,8), %rcx
 	xorq	%r12, %rcx
 	cmpq	$1, %rcx
-	jne	.LBB28_5
+	jne	.LBB29_5
 	leaq	(%rsi,%rax,8), %rax
 	addq	$2, %r15
 	movq	32(%rax), %rcx
@@ -3180,22 +3212,22 @@ _RNvMs0_NtCsemcRClSg8DH_9native_vm10transcriptNtB5_6TState11climb_level:
 	addq	$8, %rbx
 	leaq	64(%rsp), %rdi
 	testb	$1, %r12b
-	je	.LBB28_11
-.LBB28_12:
+	je	.LBB29_11
+.LBB29_12:
 	leaq	8(%rsp), %rsi
 	movq	%rbx, %rdx
 	callq	_RNvNtCsemcRClSg8DH_9native_vm6keccak9hash_pair
 	cmpq	$230, %r13
 	movq	56(%rsp), %rsi
-	jne	.LBB28_14
-	jmp	.LBB28_7
+	jne	.LBB29_14
+	jmp	.LBB29_7
 	.p2align	4
-.LBB28_5:
+.LBB29_5:
 	leaq	96(%rsp), %rdi
 	movq	40(%rsp), %rsi
 	callq	_RNvMs0_NtCsemcRClSg8DH_9native_vm10transcriptNtB5_6TState11back_digest
 	cmpb	$0, 96(%rsp)
-	je	.LBB28_7
+	je	.LBB29_7
 	leaq	104(%rsp), %rcx
 	movq	24(%rcx), %rax
 	movq	%rax, 32(%rsp)
@@ -3210,15 +3242,15 @@ _RNvMs0_NtCsemcRClSg8DH_9native_vm10transcriptNtB5_6TState11climb_level:
 	addq	$8, %rbx
 	leaq	64(%rsp), %rdi
 	testb	$1, %r12b
-	jne	.LBB28_12
-.LBB28_11:
+	jne	.LBB29_12
+.LBB29_11:
 	movq	%rbx, %rsi
 	leaq	8(%rsp), %rdx
 	callq	_RNvNtCsemcRClSg8DH_9native_vm6keccak9hash_pair
 	cmpq	$230, %r13
 	movq	56(%rsp), %rsi
-	je	.LBB28_7
-.LBB28_14:
+	je	.LBB29_7
+.LBB29_14:
 	shrq	%r12
 	movq	%r12, -8(%r14)
 	movq	64(%rsp), %rax
@@ -3233,15 +3265,15 @@ _RNvMs0_NtCsemcRClSg8DH_9native_vm10transcriptNtB5_6TState11climb_level:
 	addq	$40, %r14
 	movq	48(%rsp), %rdx
 	cmpq	%rdx, %r15
-	jb	.LBB28_3
+	jb	.LBB29_3
 	movl	$1, %eax
-	jmp	.LBB28_8
-.LBB28_7:
+	jmp	.LBB29_8
+.LBB29_7:
 	xorl	%eax, %eax
-	jmp	.LBB28_8
-.LBB28_1:
+	jmp	.LBB29_8
+.LBB29_1:
 	xorl	%r13d, %r13d
-.LBB28_8:
+.LBB29_8:
 	movq	%r13, %rdx
 	addq	$136, %rsp
 	.cfi_def_cfa_offset 56
@@ -3258,21 +3290,21 @@ _RNvMs0_NtCsemcRClSg8DH_9native_vm10transcriptNtB5_6TState11climb_level:
 	popq	%rbp
 	.cfi_def_cfa_offset 8
 	retq
-.Lfunc_end28:
-	.size	_RNvMs0_NtCsemcRClSg8DH_9native_vm10transcriptNtB5_6TState11climb_level, .Lfunc_end28-_RNvMs0_NtCsemcRClSg8DH_9native_vm10transcriptNtB5_6TState11climb_level
+.Lfunc_end29:
+	.size	_RNvMs0_NtCsemcRClSg8DH_9native_vm10transcriptNtB5_6TState11climb_level, .Lfunc_end29-_RNvMs0_NtCsemcRClSg8DH_9native_vm10transcriptNtB5_6TState11climb_level
 	.cfi_endproc
 
 	.section	.text._RNvMs0_NtCsemcRClSg8DH_9native_vm10transcriptNtB5_6TState11next_scalar,"ax",@progbits
 	.p2align	4
 	.type	_RNvMs0_NtCsemcRClSg8DH_9native_vm10transcriptNtB5_6TState11next_scalar,@function
 _RNvMs0_NtCsemcRClSg8DH_9native_vm10transcriptNtB5_6TState11next_scalar:
-.Lfunc_begin29:
+.Lfunc_begin30:
 	.cfi_startproc
 	cmpb	$0, 304(%rsi)
-	jne	.LBB29_2
+	jne	.LBB30_2
 	movq	336(%rsi), %rax
 	cmpq	$16, %rax
-	jb	.LBB29_2
+	jb	.LBB30_2
 	movq	328(%rsi), %rcx
 	leaq	16(%rcx), %rdx
 	addq	$-16, %rax
@@ -3285,19 +3317,19 @@ _RNvMs0_NtCsemcRClSg8DH_9native_vm10transcriptNtB5_6TState11next_scalar:
 	movl	$1, %eax
 	movq	%rax, (%rdi)
 	retq
-.LBB29_2:
+.LBB30_2:
 	xorl	%eax, %eax
 	movq	%rax, (%rdi)
 	retq
-.Lfunc_end29:
-	.size	_RNvMs0_NtCsemcRClSg8DH_9native_vm10transcriptNtB5_6TState11next_scalar, .Lfunc_end29-_RNvMs0_NtCsemcRClSg8DH_9native_vm10transcriptNtB5_6TState11next_scalar
+.Lfunc_end30:
+	.size	_RNvMs0_NtCsemcRClSg8DH_9native_vm10transcriptNtB5_6TState11next_scalar, .Lfunc_end30-_RNvMs0_NtCsemcRClSg8DH_9native_vm10transcriptNtB5_6TState11next_scalar
 	.cfi_endproc
 
 	.section	.text._RNvMs0_NtCsemcRClSg8DH_9native_vm10transcriptNtB5_6TState11read_scalar,"ax",@progbits
 	.p2align	4
 	.type	_RNvMs0_NtCsemcRClSg8DH_9native_vm10transcriptNtB5_6TState11read_scalar,@function
 _RNvMs0_NtCsemcRClSg8DH_9native_vm10transcriptNtB5_6TState11read_scalar:
-.Lfunc_begin30:
+.Lfunc_begin31:
 	.cfi_startproc
 	pushq	%r15
 	.cfi_def_cfa_offset 16
@@ -3321,7 +3353,7 @@ _RNvMs0_NtCsemcRClSg8DH_9native_vm10transcriptNtB5_6TState11read_scalar:
 	leaq	8(%rsp), %rdi
 	callq	_RNvMs0_NtCsemcRClSg8DH_9native_vm10transcriptNtB5_6TState11next_scalar
 	cmpl	$1, 8(%rsp)
-	jne	.LBB30_2
+	jne	.LBB31_2
 	movq	16(%rsp), %r15
 	movq	24(%rsp), %r12
 	movl	$1, %r13d
@@ -3332,10 +3364,10 @@ _RNvMs0_NtCsemcRClSg8DH_9native_vm10transcriptNtB5_6TState11read_scalar:
 	callq	_RNvMNtCsemcRClSg8DH_9native_vm10transcriptNtB2_7SpongeW6absorb
 	movq	%r15, 8(%rbx)
 	movq	%r12, 16(%rbx)
-	jmp	.LBB30_3
-.LBB30_2:
+	jmp	.LBB31_3
+.LBB31_2:
 	xorl	%r13d, %r13d
-.LBB30_3:
+.LBB31_3:
 	movq	%r13, (%rbx)
 	addq	$32, %rsp
 	.cfi_def_cfa_offset 48
@@ -3350,15 +3382,15 @@ _RNvMs0_NtCsemcRClSg8DH_9native_vm10transcriptNtB5_6TState11read_scalar:
 	popq	%r15
 	.cfi_def_cfa_offset 8
 	retq
-.Lfunc_end30:
-	.size	_RNvMs0_NtCsemcRClSg8DH_9native_vm10transcriptNtB5_6TState11read_scalar, .Lfunc_end30-_RNvMs0_NtCsemcRClSg8DH_9native_vm10transcriptNtB5_6TState11read_scalar
+.Lfunc_end31:
+	.size	_RNvMs0_NtCsemcRClSg8DH_9native_vm10transcriptNtB5_6TState11read_scalar, .Lfunc_end31-_RNvMs0_NtCsemcRClSg8DH_9native_vm10transcriptNtB5_6TState11read_scalar
 	.cfi_endproc
 
 	.section	.text._RNvMs0_NtCsemcRClSg8DH_9native_vm10transcriptNtB5_6TState12read_scalars,"ax",@progbits
 	.p2align	4
 	.type	_RNvMs0_NtCsemcRClSg8DH_9native_vm10transcriptNtB5_6TState12read_scalars,@function
 _RNvMs0_NtCsemcRClSg8DH_9native_vm10transcriptNtB5_6TState12read_scalars:
-.Lfunc_begin31:
+.Lfunc_begin32:
 	.cfi_startproc
 	pushq	%r15
 	.cfi_def_cfa_offset 16
@@ -3379,7 +3411,7 @@ _RNvMs0_NtCsemcRClSg8DH_9native_vm10transcriptNtB5_6TState12read_scalars:
 	.cfi_offset %r15, -16
 	movb	$1, %bl
 	testq	%rdx, %rdx
-	je	.LBB31_5
+	je	.LBB32_5
 	movq	%rdx, %r14
 	movq	%rsi, %r15
 	movq	%rdi, %r12
@@ -3387,23 +3419,23 @@ _RNvMs0_NtCsemcRClSg8DH_9native_vm10transcriptNtB5_6TState12read_scalars:
 	addq	%rsi, %r14
 	leaq	8(%rsp), %r13
 	.p2align	4
-.LBB31_2:
+.LBB32_2:
 	movq	%r13, %rdi
 	movq	%r12, %rsi
 	callq	_RNvMs0_NtCsemcRClSg8DH_9native_vm10transcriptNtB5_6TState11read_scalar
 	cmpl	$1, 8(%rsp)
-	jne	.LBB31_4
+	jne	.LBB32_4
 	movq	16(%rsp), %rax
 	movq	24(%rsp), %rcx
 	movq	%rax, (%r15)
 	movq	%rcx, 8(%r15)
 	addq	$16, %r15
 	cmpq	%r14, %r15
-	jne	.LBB31_2
-	jmp	.LBB31_5
-.LBB31_4:
+	jne	.LBB32_2
+	jmp	.LBB32_5
+.LBB32_4:
 	xorl	%ebx, %ebx
-.LBB31_5:
+.LBB32_5:
 	movl	%ebx, %eax
 	addq	$32, %rsp
 	.cfi_def_cfa_offset 48
@@ -3418,15 +3450,15 @@ _RNvMs0_NtCsemcRClSg8DH_9native_vm10transcriptNtB5_6TState12read_scalars:
 	popq	%r15
 	.cfi_def_cfa_offset 8
 	retq
-.Lfunc_end31:
-	.size	_RNvMs0_NtCsemcRClSg8DH_9native_vm10transcriptNtB5_6TState12read_scalars, .Lfunc_end31-_RNvMs0_NtCsemcRClSg8DH_9native_vm10transcriptNtB5_6TState12read_scalars
+.Lfunc_end32:
+	.size	_RNvMs0_NtCsemcRClSg8DH_9native_vm10transcriptNtB5_6TState12read_scalars, .Lfunc_end32-_RNvMs0_NtCsemcRClSg8DH_9native_vm10transcriptNtB5_6TState12read_scalars
 	.cfi_endproc
 
 	.section	.text._RNvMs0_NtCsemcRClSg8DH_9native_vm10transcriptNtB5_6TState14query_openings,"ax",@progbits
 	.p2align	4
 	.type	_RNvMs0_NtCsemcRClSg8DH_9native_vm10transcriptNtB5_6TState14query_openings,@function
 _RNvMs0_NtCsemcRClSg8DH_9native_vm10transcriptNtB5_6TState14query_openings:
-.Lfunc_begin32:
+.Lfunc_begin33:
 	.cfi_startproc
 	pushq	%rbp
 	.cfi_def_cfa_offset 16
@@ -3455,15 +3487,15 @@ _RNvMs0_NtCsemcRClSg8DH_9native_vm10transcriptNtB5_6TState14query_openings:
 	cmpq	%rax, %rdx
 	setae	%al
 	orb	%cl, %al
-	jne	.LBB32_7
+	jne	.LBB33_7
 	imulq	$56, %rdx, %rax
 	movq	384(%rsi,%rax), %rbp
 	movq	392(%rsi,%rax), %rcx
 	movq	%rbp, %r14
 	subq	%rcx, %r14
-	jb	.LBB32_7
+	jb	.LBB33_7
 	cmpq	$65, %rbp
-	jae	.LBB32_7
+	jae	.LBB33_7
 	movq	%r9, %rbx
 	movq	%r8, %r15
 	movq	%rcx, 80(%rsp)
@@ -3480,23 +3512,23 @@ _RNvMs0_NtCsemcRClSg8DH_9native_vm10transcriptNtB5_6TState14query_openings:
 	movq	376(%rsi,%rax), %rax
 	movq	%rax, 72(%rsp)
 	testq	%r8, %r8
-	je	.LBB32_8
+	je	.LBB33_8
 	shlq	$3, %r15
 	xorl	%eax, %eax
 	xorl	%r13d, %r13d
 	.p2align	4
-.LBB32_5:
+.LBB33_5:
 	movq	(%r12,%r13), %rdx
 	movq	%rbx, %rdi
 	movq	%rax, %rsi
 	callq	_RNvNtCsemcRClSg8DH_9native_vm10transcript5ins_d
 	addq	$8, %r13
 	cmpq	%r13, %r15
-	jne	.LBB32_5
-	jmp	.LBB32_9
-.LBB32_7:
+	jne	.LBB33_5
+	jmp	.LBB33_9
+.LBB33_7:
 	movq	$0, (%rdi)
-.LBB32_22:
+.LBB33_22:
 	addq	$152, %rsp
 	.cfi_def_cfa_offset 56
 	popq	%rbx
@@ -3512,10 +3544,10 @@ _RNvMs0_NtCsemcRClSg8DH_9native_vm10transcriptNtB5_6TState14query_openings:
 	popq	%rbp
 	.cfi_def_cfa_offset 8
 	retq
-.LBB32_8:
+.LBB33_8:
 	.cfi_def_cfa_offset 208
 	xorl	%eax, %eax
-.LBB32_9:
+.LBB33_9:
 	movq	80(%rsp), %r9
 	leaq	(,%r9,8), %rcx
 	movq	%rax, %r15
@@ -3523,16 +3555,16 @@ _RNvMs0_NtCsemcRClSg8DH_9native_vm10transcriptNtB5_6TState14query_openings:
 	mulq	%r15
 	movq	8(%rsp), %rcx
 	movq	16(%rsp), %rdi
-	jo	.LBB32_21
+	jo	.LBB33_21
 	movq	336(%rdi), %rsi
 	cmpq	%rax, %rsi
-	jb	.LBB32_21
+	jb	.LBB33_21
 	movq	%r15, %rdx
 	movq	328(%rdi), %r8
 	subq	%rax, %rsi
 	movq	%rsi, 336(%rdi)
 	cmpq	$230, %r15
-	ja	.LBB32_21
+	ja	.LBB33_21
 	addq	%rsi, %r8
 	movq	%r8, 24(%rsp)
 	movq	%rax, 32(%rsp)
@@ -3541,11 +3573,11 @@ _RNvMs0_NtCsemcRClSg8DH_9native_vm10transcriptNtB5_6TState14query_openings:
 	movq	%r9, 56(%rsp)
 	movq	%r14, 64(%rsp)
 	testq	%rdx, %rdx
-	je	.LBB32_15
+	je	.LBB33_15
 	movl	$231, %r14d
 	xorl	%r8d, %r8d
 	.p2align	4
-.LBB32_14:
+.LBB33_14:
 	leaq	1(%r8), %r12
 	movq	(%rbx,%r8,8), %r13
 	leaq	120(%rsp), %rdi
@@ -3566,20 +3598,20 @@ _RNvMs0_NtCsemcRClSg8DH_9native_vm10transcriptNtB5_6TState14query_openings:
 	addq	$5, %r14
 	movq	%r12, %r8
 	cmpq	%r12, %r15
-	jne	.LBB32_14
-.LBB32_15:
+	jne	.LBB33_14
+.LBB33_15:
 	movq	72(%rsp), %r13
 	testq	%r13, %r13
-	je	.LBB32_23
+	je	.LBB33_23
 	leaq	1840(%rbx), %r14
 	leaq	11040(%rbx), %r15
 	xorl	%r12d, %r12d
 	movq	8(%rsp), %rcx
 	movq	16(%rsp), %rdi
 	.p2align	4
-.LBB32_17:
+.LBB33_17:
 	cmpq	$231, %rdx
-	jae	.LBB32_21
+	jae	.LBB33_21
 	testb	$1, %r12b
 	movq	%r15, %rsi
 	cmoveq	%r14, %rsi
@@ -3589,20 +3621,20 @@ _RNvMs0_NtCsemcRClSg8DH_9native_vm10transcriptNtB5_6TState14query_openings:
 	movq	16(%rsp), %rdi
 	movq	8(%rsp), %rcx
 	cmpq	$1, %rax
-	jne	.LBB32_21
+	jne	.LBB33_21
 	incq	%r12
 	cmpq	%r12, %r13
-	jne	.LBB32_17
+	jne	.LBB33_17
 	cmpq	$230, %rdx
-	jbe	.LBB32_24
-.LBB32_21:
+	jbe	.LBB33_24
+.LBB33_21:
 	movq	$0, (%rcx)
-	jmp	.LBB32_22
-.LBB32_23:
+	jmp	.LBB33_22
+.LBB33_23:
 	movq	8(%rsp), %rcx
-.LBB32_24:
+.LBB33_24:
 	testq	%rdx, %rdx
-	je	.LBB32_31
+	je	.LBB33_31
 	andl	$1, %r13d
 	shlq	$3, %rdx
 	leaq	(%rdx,%rdx,4), %rax
@@ -3610,23 +3642,23 @@ _RNvMs0_NtCsemcRClSg8DH_9native_vm10transcriptNtB5_6TState14query_openings:
 	addq	%rbx, %rdx
 	addq	$1872, %rdx
 	xorl	%esi, %esi
-.LBB32_26:
+.LBB33_26:
 	movq	112(%rsp), %rdi
 	cmpq	%rdi, -24(%rdx,%rsi)
-	jne	.LBB32_21
+	jne	.LBB33_21
 	movq	104(%rsp), %rdi
 	cmpq	%rdi, -16(%rdx,%rsi)
-	jne	.LBB32_21
+	jne	.LBB33_21
 	movq	96(%rsp), %rdi
 	cmpq	%rdi, -8(%rdx,%rsi)
-	jne	.LBB32_21
+	jne	.LBB33_21
 	movq	88(%rsp), %rdi
 	cmpq	%rdi, (%rdx,%rsi)
-	jne	.LBB32_21
+	jne	.LBB33_21
 	addq	$40, %rsi
 	cmpq	%rsi, %rax
-	jne	.LBB32_26
-.LBB32_31:
+	jne	.LBB33_26
+.LBB33_31:
 	movq	64(%rsp), %rax
 	movq	%rax, 40(%rcx)
 	movq	56(%rsp), %rax
@@ -3639,16 +3671,16 @@ _RNvMs0_NtCsemcRClSg8DH_9native_vm10transcriptNtB5_6TState14query_openings:
 	movq	32(%rsp), %rdx
 	movq	%rdx, 8(%rcx)
 	movq	%rax, (%rcx)
-	jmp	.LBB32_22
-.Lfunc_end32:
-	.size	_RNvMs0_NtCsemcRClSg8DH_9native_vm10transcriptNtB5_6TState14query_openings, .Lfunc_end32-_RNvMs0_NtCsemcRClSg8DH_9native_vm10transcriptNtB5_6TState14query_openings
+	jmp	.LBB33_22
+.Lfunc_end33:
+	.size	_RNvMs0_NtCsemcRClSg8DH_9native_vm10transcriptNtB5_6TState14query_openings, .Lfunc_end33-_RNvMs0_NtCsemcRClSg8DH_9native_vm10transcriptNtB5_6TState14query_openings
 	.cfi_endproc
 
 	.section	.text._RNvMs0_NtCsemcRClSg8DH_9native_vm10transcriptNtB5_6TState15read_commitment,"ax",@progbits
 	.p2align	4
 	.type	_RNvMs0_NtCsemcRClSg8DH_9native_vm10transcriptNtB5_6TState15read_commitment,@function
 _RNvMs0_NtCsemcRClSg8DH_9native_vm10transcriptNtB5_6TState15read_commitment:
-.Lfunc_begin33:
+.Lfunc_begin34:
 	.cfi_startproc
 	pushq	%rbp
 	.cfi_def_cfa_offset 16
@@ -3678,17 +3710,17 @@ _RNvMs0_NtCsemcRClSg8DH_9native_vm10transcriptNtB5_6TState15read_commitment:
 	movq	%r14, %rsi
 	callq	_RNvMs0_NtCsemcRClSg8DH_9native_vm10transcriptNtB5_6TState11read_scalar
 	cmpl	$1, (%rsp)
-	jne	.LBB33_5
+	jne	.LBB34_5
 	movq	8(%rsp), %r13
 	movq	16(%rsp), %rbp
 	movq	%rsp, %rdi
 	movq	%r14, %rsi
 	callq	_RNvMs0_NtCsemcRClSg8DH_9native_vm10transcriptNtB5_6TState11read_scalar
 	cmpb	$0, (%rsp)
-	je	.LBB33_5
+	je	.LBB34_5
 	movq	680(%r14), %rax
 	cmpq	$6, %rax
-	jae	.LBB33_5
+	jae	.LBB34_5
 	movq	8(%rsp), %rcx
 	movq	16(%rsp), %rdx
 	imulq	$56, %rax, %rax
@@ -3701,10 +3733,10 @@ _RNvMs0_NtCsemcRClSg8DH_9native_vm10transcriptNtB5_6TState15read_commitment:
 	movq	%rbx, 392(%r14,%rax)
 	incq	680(%r14)
 	movb	$1, %al
-	jmp	.LBB33_6
-.LBB33_5:
+	jmp	.LBB34_6
+.LBB34_5:
 	xorl	%eax, %eax
-.LBB33_6:
+.LBB34_6:
 	addq	$24, %rsp
 	.cfi_def_cfa_offset 56
 	popq	%rbx
@@ -3720,18 +3752,18 @@ _RNvMs0_NtCsemcRClSg8DH_9native_vm10transcriptNtB5_6TState15read_commitment:
 	popq	%rbp
 	.cfi_def_cfa_offset 8
 	retq
-.Lfunc_end33:
-	.size	_RNvMs0_NtCsemcRClSg8DH_9native_vm10transcriptNtB5_6TState15read_commitment, .Lfunc_end33-_RNvMs0_NtCsemcRClSg8DH_9native_vm10transcriptNtB5_6TState15read_commitment
+.Lfunc_end34:
+	.size	_RNvMs0_NtCsemcRClSg8DH_9native_vm10transcriptNtB5_6TState15read_commitment, .Lfunc_end34-_RNvMs0_NtCsemcRClSg8DH_9native_vm10transcriptNtB5_6TState15read_commitment
 	.cfi_endproc
 
 	.section	.text._RNvMs0_NtCsemcRClSg8DH_9native_vm10transcriptNtB5_6TState17sample_challenges,"ax",@progbits
 	.p2align	4
 	.type	_RNvMs0_NtCsemcRClSg8DH_9native_vm10transcriptNtB5_6TState17sample_challenges,@function
 _RNvMs0_NtCsemcRClSg8DH_9native_vm10transcriptNtB5_6TState17sample_challenges:
-.Lfunc_begin34:
+.Lfunc_begin35:
 	.cfi_startproc
 	testq	%rdx, %rdx
-	je	.LBB34_4
+	je	.LBB35_4
 	pushq	%r15
 	.cfi_def_cfa_offset 16
 	pushq	%r14
@@ -3747,14 +3779,14 @@ _RNvMs0_NtCsemcRClSg8DH_9native_vm10transcriptNtB5_6TState17sample_challenges:
 	shlq	$4, %rbx
 	addq	%rsi, %rbx
 	.p2align	4
-.LBB34_2:
+.LBB35_2:
 	movq	%r15, %rdi
 	callq	_RNvMNtCsemcRClSg8DH_9native_vm10transcriptNtB2_7SpongeW7squeeze
 	movq	%rax, (%r14)
 	movq	%rdx, 8(%r14)
 	addq	$16, %r14
 	cmpq	%rbx, %r14
-	jne	.LBB34_2
+	jne	.LBB35_2
 	popq	%rbx
 	.cfi_def_cfa_offset 24
 	popq	%r14
@@ -3764,17 +3796,17 @@ _RNvMs0_NtCsemcRClSg8DH_9native_vm10transcriptNtB5_6TState17sample_challenges:
 	.cfi_restore %rbx
 	.cfi_restore %r14
 	.cfi_restore %r15
-.LBB34_4:
+.LBB35_4:
 	retq
-.Lfunc_end34:
-	.size	_RNvMs0_NtCsemcRClSg8DH_9native_vm10transcriptNtB5_6TState17sample_challenges, .Lfunc_end34-_RNvMs0_NtCsemcRClSg8DH_9native_vm10transcriptNtB5_6TState17sample_challenges
+.Lfunc_end35:
+	.size	_RNvMs0_NtCsemcRClSg8DH_9native_vm10transcriptNtB5_6TState17sample_challenges, .Lfunc_end35-_RNvMs0_NtCsemcRClSg8DH_9native_vm10transcriptNtB5_6TState17sample_challenges
 	.cfi_endproc
 
 	.section	.text._RNvMs0_NtCsemcRClSg8DH_9native_vm10transcriptNtB5_6TState19sumcheck_round_poly,"ax",@progbits
 	.p2align	4
 	.type	_RNvMs0_NtCsemcRClSg8DH_9native_vm10transcriptNtB5_6TState19sumcheck_round_poly,@function
 _RNvMs0_NtCsemcRClSg8DH_9native_vm10transcriptNtB5_6TState19sumcheck_round_poly:
-.Lfunc_begin35:
+.Lfunc_begin36:
 	.cfi_startproc
 	pushq	%rbp
 	.cfi_def_cfa_offset 16
@@ -3801,7 +3833,7 @@ _RNvMs0_NtCsemcRClSg8DH_9native_vm10transcriptNtB5_6TState19sumcheck_round_poly:
 	movq	%rsi, %r13
 	movq	%rdi, %r12
 	cmpb	$0, (%r8)
-	je	.LBB35_4
+	je	.LBB36_4
 	movq	%r14, 8(%rsp)
 	movq	%rdx, (%rsp)
 	movq	8(%r8), %rax
@@ -3815,7 +3847,7 @@ _RNvMs0_NtCsemcRClSg8DH_9native_vm10transcriptNtB5_6TState19sumcheck_round_poly:
 	callq	_RNvMs0_NtCsemcRClSg8DH_9native_vm10transcriptNtB5_6TState12read_scalars
 	xorl	%ebp, %ebp
 	testb	%al, %al
-	je	.LBB35_9
+	je	.LBB36_9
 	movq	%r14, %rdi
 	movq	%r13, %rsi
 	callq	_RNvNtCsemcRClSg8DH_9native_vm5field5sum_e
@@ -3829,7 +3861,7 @@ _RNvMs0_NtCsemcRClSg8DH_9native_vm10transcriptNtB5_6TState19sumcheck_round_poly:
 	movl	%eax, %esi
 	callq	_RNvMs0_NtCsemcRClSg8DH_9native_vm10transcriptNtB5_6TState5grind
 	testb	%al, %al
-	je	.LBB35_9
+	je	.LBB36_9
 	movq	24(%rsp), %rdi
 	movq	%r15, %rsi
 	movq	%r14, %rdx
@@ -3840,14 +3872,14 @@ _RNvMs0_NtCsemcRClSg8DH_9native_vm10transcriptNtB5_6TState19sumcheck_round_poly:
 	movq	%rax, (%rbx)
 	movq	%rdx, 8(%rbx)
 	movb	$1, %bpl
-	jmp	.LBB35_9
-.LBB35_4:
+	jmp	.LBB36_9
+.LBB36_4:
 	movq	%rdx, %r15
 	leaq	32(%rsp), %rdi
 	movq	%r12, %rsi
 	callq	_RNvMs0_NtCsemcRClSg8DH_9native_vm10transcriptNtB5_6TState11read_scalar
 	cmpl	$1, 32(%rsp)
-	jne	.LBB35_8
+	jne	.LBB36_8
 	movq	%r14, 8(%rsp)
 	movq	40(%rsp), %rax
 	movq	48(%rsp), %rcx
@@ -3861,7 +3893,7 @@ _RNvMs0_NtCsemcRClSg8DH_9native_vm10transcriptNtB5_6TState19sumcheck_round_poly:
 	callq	_RNvMs0_NtCsemcRClSg8DH_9native_vm10transcriptNtB5_6TState12read_scalars
 	xorl	%ebp, %ebp
 	testb	%al, %al
-	je	.LBB35_9
+	je	.LBB36_9
 	movq	%r15, (%rsp)
 	movq	%r14, %rdi
 	movq	%r13, %rsi
@@ -3876,16 +3908,16 @@ _RNvMs0_NtCsemcRClSg8DH_9native_vm10transcriptNtB5_6TState19sumcheck_round_poly:
 	movl	%eax, %esi
 	callq	_RNvMs0_NtCsemcRClSg8DH_9native_vm10transcriptNtB5_6TState5grind
 	testb	%al, %al
-	je	.LBB35_9
+	je	.LBB36_9
 	xorq	8(%rsp), %r14
 	xorq	(%rsp), %r15
 	movq	%r15, 16(%rbx)
 	movq	%r14, 24(%rbx)
 	movb	$1, %bpl
-	jmp	.LBB35_9
-.LBB35_8:
+	jmp	.LBB36_9
+.LBB36_8:
 	xorl	%ebp, %ebp
-.LBB35_9:
+.LBB36_9:
 	movl	%ebp, %eax
 	addq	$56, %rsp
 	.cfi_def_cfa_offset 56
@@ -3902,18 +3934,18 @@ _RNvMs0_NtCsemcRClSg8DH_9native_vm10transcriptNtB5_6TState19sumcheck_round_poly:
 	popq	%rbp
 	.cfi_def_cfa_offset 8
 	retq
-.Lfunc_end35:
-	.size	_RNvMs0_NtCsemcRClSg8DH_9native_vm10transcriptNtB5_6TState19sumcheck_round_poly, .Lfunc_end35-_RNvMs0_NtCsemcRClSg8DH_9native_vm10transcriptNtB5_6TState19sumcheck_round_poly
+.Lfunc_end36:
+	.size	_RNvMs0_NtCsemcRClSg8DH_9native_vm10transcriptNtB5_6TState19sumcheck_round_poly, .Lfunc_end36-_RNvMs0_NtCsemcRClSg8DH_9native_vm10transcriptNtB5_6TState19sumcheck_round_poly
 	.cfi_endproc
 
 	.section	.text._RNvMs0_NtCsemcRClSg8DH_9native_vm10transcriptNtB5_6TState5grind,"ax",@progbits
 	.p2align	4
 	.type	_RNvMs0_NtCsemcRClSg8DH_9native_vm10transcriptNtB5_6TState5grind,@function
 _RNvMs0_NtCsemcRClSg8DH_9native_vm10transcriptNtB5_6TState5grind:
-.Lfunc_begin36:
+.Lfunc_begin37:
 	.cfi_startproc
 	testl	%esi, %esi
-	je	.LBB36_3
+	je	.LBB37_3
 	pushq	%r14
 	.cfi_def_cfa_offset 16
 	pushq	%rbx
@@ -3928,7 +3960,7 @@ _RNvMs0_NtCsemcRClSg8DH_9native_vm10transcriptNtB5_6TState5grind:
 	movq	%r14, %rsi
 	callq	_RNvMs0_NtCsemcRClSg8DH_9native_vm10transcriptNtB5_6TState11next_scalar
 	cmpb	$0, (%rsp)
-	je	.LBB36_4
+	je	.LBB37_4
 	movq	8(%rsp), %rsi
 	movq	16(%rsp), %rdx
 	movq	%r14, %rdi
@@ -3948,10 +3980,10 @@ _RNvMs0_NtCsemcRClSg8DH_9native_vm10transcriptNtB5_6TState5grind:
 	.cfi_restore %rbx
 	.cfi_restore %r14
 	retq
-.LBB36_3:
+.LBB37_3:
 	movb	$1, %al
 	retq
-.LBB36_4:
+.LBB37_4:
 	.cfi_def_cfa_offset 48
 	.cfi_offset %rbx, -24
 	.cfi_offset %r14, -16
@@ -3965,18 +3997,18 @@ _RNvMs0_NtCsemcRClSg8DH_9native_vm10transcriptNtB5_6TState5grind:
 	.cfi_restore %rbx
 	.cfi_restore %r14
 	retq
-.Lfunc_end36:
-	.size	_RNvMs0_NtCsemcRClSg8DH_9native_vm10transcriptNtB5_6TState5grind, .Lfunc_end36-_RNvMs0_NtCsemcRClSg8DH_9native_vm10transcriptNtB5_6TState5grind
+.Lfunc_end37:
+	.size	_RNvMs0_NtCsemcRClSg8DH_9native_vm10transcriptNtB5_6TState5grind, .Lfunc_end37-_RNvMs0_NtCsemcRClSg8DH_9native_vm10transcriptNtB5_6TState5grind
 	.cfi_endproc
 
 	.section	.text._RNvMs0_NtCsemcRClSg8DH_9native_vm6layoutNtB5_7FormBuf10add_scaled,"ax",@progbits
 	.p2align	4
 	.type	_RNvMs0_NtCsemcRClSg8DH_9native_vm6layoutNtB5_7FormBuf10add_scaled,@function
 _RNvMs0_NtCsemcRClSg8DH_9native_vm6layoutNtB5_7FormBuf10add_scaled:
-.Lfunc_begin37:
+.Lfunc_begin38:
 	.cfi_startproc
 	testq	%rdx, %rdx
-	je	.LBB37_1
+	je	.LBB38_1
 	pushq	%r15
 	.cfi_def_cfa_offset 16
 	pushq	%r14
@@ -4000,7 +4032,7 @@ _RNvMs0_NtCsemcRClSg8DH_9native_vm6layoutNtB5_7FormBuf10add_scaled:
 	leaq	(%rdx,%rdx,4), %r13
 	addq	$-40, %r13
 	.p2align	4
-.LBB37_4:
+.LBB38_4:
 	movq	24(%r15), %rdx
 	movq	32(%r15), %rcx
 	movq	%r14, %rdi
@@ -4012,12 +4044,12 @@ _RNvMs0_NtCsemcRClSg8DH_9native_vm6layoutNtB5_7FormBuf10add_scaled:
 	movq	%rax, %rdx
 	callq	_RNvMs0_NtCsemcRClSg8DH_9native_vm6layoutNtB5_7FormBuf8add_term
 	testb	%al, %al
-	je	.LBB37_6
+	je	.LBB38_6
 	addq	$40, %r15
 	testq	%r13, %r13
 	leaq	-40(%r13), %r13
-	jne	.LBB37_4
-.LBB37_6:
+	jne	.LBB38_4
+.LBB38_6:
 	popq	%rbx
 	.cfi_def_cfa_offset 40
 	popq	%r12
@@ -4034,22 +4066,22 @@ _RNvMs0_NtCsemcRClSg8DH_9native_vm6layoutNtB5_7FormBuf10add_scaled:
 	.cfi_restore %r14
 	.cfi_restore %r15
 	retq
-.LBB37_1:
+.LBB38_1:
 	movb	$1, %al
 	retq
-.Lfunc_end37:
-	.size	_RNvMs0_NtCsemcRClSg8DH_9native_vm6layoutNtB5_7FormBuf10add_scaled, .Lfunc_end37-_RNvMs0_NtCsemcRClSg8DH_9native_vm6layoutNtB5_7FormBuf10add_scaled
+.Lfunc_end38:
+	.size	_RNvMs0_NtCsemcRClSg8DH_9native_vm6layoutNtB5_7FormBuf10add_scaled, .Lfunc_end38-_RNvMs0_NtCsemcRClSg8DH_9native_vm6layoutNtB5_7FormBuf10add_scaled
 	.cfi_endproc
 
 	.section	.text._RNvMs0_NtCsemcRClSg8DH_9native_vm6layoutNtB5_7FormBuf8add_term,"ax",@progbits
 	.p2align	4
 	.type	_RNvMs0_NtCsemcRClSg8DH_9native_vm6layoutNtB5_7FormBuf8add_term,@function
 _RNvMs0_NtCsemcRClSg8DH_9native_vm6layoutNtB5_7FormBuf8add_term:
-.Lfunc_begin38:
+.Lfunc_begin39:
 	.cfi_startproc
 	movq	(%rdi), %rax
 	cmpq	$148, %rax
-	ja	.LBB38_1
+	ja	.LBB39_1
 	pushq	%r15
 	.cfi_def_cfa_offset 16
 	pushq	%r14
@@ -4070,7 +4102,7 @@ _RNvMs0_NtCsemcRClSg8DH_9native_vm6layoutNtB5_7FormBuf8add_term:
 	addq	$8, %r8
 	movq	(%rsi), %r9
 	testq	%rax, %rax
-	je	.LBB38_12
+	je	.LBB39_12
 	leaq	8(%rdi), %r10
 	leaq	8(%rsi), %r11
 	xorl	%ebx, %ebx
@@ -4078,29 +4110,29 @@ _RNvMs0_NtCsemcRClSg8DH_9native_vm6layoutNtB5_7FormBuf8add_term:
 	movl	$8, %r14d
 	cmovaeq	%r14, %r11
 	cmovbq	%r9, %rbx
-	jmp	.LBB38_5
+	jmp	.LBB39_5
 	.p2align	4
-.LBB38_9:
+.LBB39_9:
 	addq	$40, %r10
 	cmpq	%r8, %r10
-	je	.LBB38_10
-.LBB38_5:
+	je	.LBB39_10
+.LBB39_5:
 	cmpq	%r9, (%r10)
-	jne	.LBB38_9
+	jne	.LBB39_9
 	leaq	8(%r10), %r15
 	cmpq	$3, %r9
 	cmovaeq	%r14, %r15
 	xorl	%r12d, %r12d
 	.p2align	4
-.LBB38_7:
+.LBB39_7:
 	cmpq	%r12, %rbx
-	je	.LBB38_13
+	je	.LBB39_13
 	movq	(%r15,%r12,8), %r13
 	cmpq	(%r11,%r12,8), %r13
 	leaq	1(%r12), %r12
-	je	.LBB38_7
-	jmp	.LBB38_9
-.LBB38_1:
+	je	.LBB39_7
+	jmp	.LBB39_9
+.LBB39_1:
 	.cfi_def_cfa_offset 8
 	.cfi_restore %rbx
 	.cfi_restore %r12
@@ -4109,7 +4141,7 @@ _RNvMs0_NtCsemcRClSg8DH_9native_vm6layoutNtB5_7FormBuf8add_term:
 	.cfi_restore %r15
 	xorl	%eax, %eax
 	retq
-.LBB38_13:
+.LBB39_13:
 	.cfi_def_cfa_offset 48
 	.cfi_offset %rbx, -48
 	.cfi_offset %r12, -40
@@ -4118,13 +4150,13 @@ _RNvMs0_NtCsemcRClSg8DH_9native_vm6layoutNtB5_7FormBuf8add_term:
 	.cfi_offset %r15, -16
 	xorq	%rdx, 24(%r10)
 	xorq	%rcx, 32(%r10)
-	jmp	.LBB38_14
-.LBB38_10:
+	jmp	.LBB39_14
+.LBB39_10:
 	cmpq	$148, %rax
-	jne	.LBB38_12
+	jne	.LBB39_12
 	xorl	%eax, %eax
-	jmp	.LBB38_15
-.LBB38_12:
+	jmp	.LBB39_15
+.LBB39_12:
 	movq	%r9, (%r8)
 	movq	8(%rsi), %r9
 	movq	16(%rsi), %rsi
@@ -4134,9 +4166,9 @@ _RNvMs0_NtCsemcRClSg8DH_9native_vm6layoutNtB5_7FormBuf8add_term:
 	movq	%rcx, 32(%r8)
 	incq	%rax
 	movq	%rax, (%rdi)
-.LBB38_14:
+.LBB39_14:
 	movb	$1, %al
-.LBB38_15:
+.LBB39_15:
 	popq	%rbx
 	.cfi_def_cfa_offset 40
 	popq	%r12
@@ -4153,41 +4185,510 @@ _RNvMs0_NtCsemcRClSg8DH_9native_vm6layoutNtB5_7FormBuf8add_term:
 	.cfi_restore %r14
 	.cfi_restore %r15
 	retq
-.Lfunc_end38:
-	.size	_RNvMs0_NtCsemcRClSg8DH_9native_vm6layoutNtB5_7FormBuf8add_term, .Lfunc_end38-_RNvMs0_NtCsemcRClSg8DH_9native_vm6layoutNtB5_7FormBuf8add_term
+.Lfunc_end39:
+	.size	_RNvMs0_NtCsemcRClSg8DH_9native_vm6layoutNtB5_7FormBuf8add_term, .Lfunc_end39-_RNvMs0_NtCsemcRClSg8DH_9native_vm6layoutNtB5_7FormBuf8add_term
+	.cfi_endproc
+
+	.section	.text._RNvMs1_NtCsemcRClSg8DH_9native_vm5fieldNtB5_6Scaled3mul,"ax",@progbits
+	.p2align	4
+	.type	_RNvMs1_NtCsemcRClSg8DH_9native_vm5fieldNtB5_6Scaled3mul,@function
+_RNvMs1_NtCsemcRClSg8DH_9native_vm5fieldNtB5_6Scaled3mul:
+.Lfunc_begin40:
+	.cfi_startproc
+	movl	%edx, %r8d
+	andl	$63, %r8d
+	movl	%esi, %ecx
+	andl	$63, %ecx
+	shll	$4, %ecx
+	movq	(%rdi,%rcx), %rax
+	movq	8(%rdi,%rcx), %rcx
+	shll	$4, %r8d
+	xorq	11264(%rdi,%r8), %rax
+	xorq	11272(%rdi,%r8), %rcx
+	movl	%esi, %r8d
+	shrl	$2, %r8d
+	andl	$1008, %r8d
+	movl	%edx, %r9d
+	shrl	$2, %r9d
+	andl	$1008, %r9d
+	xorq	1024(%rdi,%r8), %rax
+	xorq	12288(%rdi,%r9), %rax
+	xorq	1032(%rdi,%r8), %rcx
+	xorq	12296(%rdi,%r9), %rcx
+	movl	%esi, %r8d
+	shrl	$8, %r8d
+	andl	$1008, %r8d
+	movl	%edx, %r9d
+	shrl	$8, %r9d
+	andl	$1008, %r9d
+	xorq	2048(%rdi,%r8), %rax
+	xorq	13312(%rdi,%r9), %rax
+	xorq	2056(%rdi,%r8), %rcx
+	xorq	13320(%rdi,%r9), %rcx
+	movl	%esi, %r8d
+	shrl	$14, %r8d
+	andl	$1008, %r8d
+	movl	%edx, %r9d
+	shrl	$14, %r9d
+	andl	$1008, %r9d
+	xorq	3072(%rdi,%r8), %rax
+	xorq	14336(%rdi,%r9), %rax
+	xorq	3080(%rdi,%r8), %rcx
+	xorq	14344(%rdi,%r9), %rcx
+	movl	%esi, %r8d
+	shrl	$20, %r8d
+	andl	$1008, %r8d
+	movl	%edx, %r9d
+	shrl	$20, %r9d
+	andl	$1008, %r9d
+	xorq	4096(%rdi,%r8), %rax
+	xorq	15360(%rdi,%r9), %rax
+	xorq	4104(%rdi,%r8), %rcx
+	xorq	15368(%rdi,%r9), %rcx
+	movq	%rdx, %r8
+	shrq	$30, %r8
+	andl	$63, %r8d
+	movq	%rsi, %r9
+	shrq	$30, %r9
+	andl	$63, %r9d
+	shll	$4, %r9d
+	shll	$4, %r8d
+	xorq	5120(%rdi,%r9), %rax
+	xorq	16384(%rdi,%r8), %rax
+	xorq	5128(%rdi,%r9), %rcx
+	xorq	16392(%rdi,%r8), %rcx
+	movq	%rdx, %r8
+	shrq	$36, %r8
+	andl	$63, %r8d
+	movq	%rsi, %r9
+	shrq	$36, %r9
+	andl	$63, %r9d
+	shll	$4, %r9d
+	shll	$4, %r8d
+	xorq	6144(%rdi,%r9), %rax
+	xorq	17408(%rdi,%r8), %rax
+	xorq	6152(%rdi,%r9), %rcx
+	xorq	17416(%rdi,%r8), %rcx
+	movq	%rdx, %r8
+	shrq	$42, %r8
+	andl	$63, %r8d
+	movq	%rsi, %r9
+	shrq	$42, %r9
+	andl	$63, %r9d
+	shll	$4, %r9d
+	shll	$4, %r8d
+	xorq	7168(%rdi,%r9), %rax
+	xorq	18432(%rdi,%r8), %rax
+	xorq	7176(%rdi,%r9), %rcx
+	xorq	18440(%rdi,%r8), %rcx
+	movq	%rdx, %r8
+	shrq	$48, %r8
+	andl	$63, %r8d
+	movq	%rsi, %r9
+	shrq	$48, %r9
+	andl	$63, %r9d
+	shll	$4, %r9d
+	shll	$4, %r8d
+	xorq	8192(%rdi,%r9), %rax
+	xorq	19456(%rdi,%r8), %rax
+	xorq	8200(%rdi,%r9), %rcx
+	xorq	19464(%rdi,%r8), %rcx
+	movq	%rdx, %r8
+	shrq	$54, %r8
+	andl	$63, %r8d
+	movq	%rsi, %r9
+	shrq	$54, %r9
+	andl	$63, %r9d
+	shll	$4, %r9d
+	shll	$4, %r8d
+	xorq	9216(%rdi,%r9), %rax
+	xorq	20480(%rdi,%r8), %rax
+	xorq	9224(%rdi,%r9), %rcx
+	xorq	20488(%rdi,%r8), %rcx
+	shrq	$60, %rdx
+	shrq	$60, %rsi
+	shll	$4, %esi
+	shll	$4, %edx
+	xorq	10240(%rdi,%rsi), %rax
+	xorq	21504(%rdi,%rdx), %rax
+	xorq	10248(%rdi,%rsi), %rcx
+	xorq	21512(%rdi,%rdx), %rcx
+	movq	%rcx, %rdx
+	retq
+.Lfunc_end40:
+	.size	_RNvMs1_NtCsemcRClSg8DH_9native_vm5fieldNtB5_6Scaled3mul, .Lfunc_end40-_RNvMs1_NtCsemcRClSg8DH_9native_vm5fieldNtB5_6Scaled3mul
+	.cfi_endproc
+
+	.section	.text._RNvMs1_NtCsemcRClSg8DH_9native_vm5fieldNtB5_6Scaled4fill,"ax",@progbits
+	.p2align	4
+	.type	_RNvMs1_NtCsemcRClSg8DH_9native_vm5fieldNtB5_6Scaled4fill,@function
+_RNvMs1_NtCsemcRClSg8DH_9native_vm5fieldNtB5_6Scaled4fill:
+.Lfunc_begin41:
+	.cfi_startproc
+	pushq	%rbp
+	.cfi_def_cfa_offset 16
+	pushq	%r15
+	.cfi_def_cfa_offset 24
+	pushq	%r14
+	.cfi_def_cfa_offset 32
+	pushq	%r13
+	.cfi_def_cfa_offset 40
+	pushq	%r12
+	.cfi_def_cfa_offset 48
+	pushq	%rbx
+	.cfi_def_cfa_offset 56
+	subq	$120, %rsp
+	.cfi_def_cfa_offset 176
+	.cfi_offset %rbx, -56
+	.cfi_offset %r12, -48
+	.cfi_offset %r13, -40
+	.cfi_offset %r14, -32
+	.cfi_offset %r15, -24
+	.cfi_offset %rbp, -16
+	movq	%rdx, 8(%rsp)
+	movq	%rsi, (%rsp)
+	movq	%rdi, 88(%rsp)
+	addq	$11264, %rdi
+	movq	$11, 96(%rsp)
+	movq	%rdi, 104(%rsp)
+	movq	$11, 112(%rsp)
+	xorl	%ecx, %ecx
+	xorl	%eax, %eax
+	jmp	.LBB41_1
+	.p2align	4
+.LBB41_6:
+	movq	8(%rsp), %rax
+	leaq	(%rax,%rax), %rcx
+	xorq	(%rsp), %rcx
+	movq	%rax, (%rsp)
+	sarq	$63, %rax
+	andl	$27, %eax
+	xorq	%rax, %rcx
+	movl	$1, %eax
+	movq	%rcx, 8(%rsp)
+	testb	$1, 16(%rsp)
+	movb	$1, %cl
+	jne	.LBB41_7
+.LBB41_1:
+	movq	%rcx, 16(%rsp)
+	shlq	$4, %rax
+	leaq	88(%rsp), %rcx
+	movq	8(%rcx,%rax), %rcx
+	testq	%rcx, %rcx
+	je	.LBB41_6
+	movq	%rcx, %rdx
+	leaq	88(%rsp), %rcx
+	movq	(%rcx,%rax), %r8
+	shlq	$10, %rdx
+	addq	%r8, %rdx
+	movq	%rdx, 24(%rsp)
+	leaq	24(%r8), %r15
+	movq	8(%rsp), %rdx
+	movq	(%rsp), %rsi
+	.p2align	4
+.LBB41_3:
+	movq	%r15, 64(%rsp)
+	movq	$0, (%r8)
+	movq	$0, 8(%r8)
+	movq	%rsi, 16(%r8)
+	movq	%rdx, 24(%r8)
+	leaq	(%rsi,%rsi), %r15
+	movq	%rsi, %r13
+	sarq	$63, %r13
+	andl	$27, %r13d
+	xorq	%r15, %r13
+	leaq	(%rdx,%rdx), %rbp
+	movq	%rdx, %r12
+	sarq	$63, %r12
+	andl	$27, %r12d
+	xorq	%rbp, %r12
+	movq	%r13, 32(%r8)
+	movq	%r12, 40(%r8)
+	movq	%rdx, %rcx
+	xorq	%r12, %rcx
+	movq	%rsi, %rax
+	xorq	%r13, %rax
+	movq	%rax, 48(%r8)
+	movq	%rcx, 56(%r8)
+	movq	%rcx, %r9
+	movq	%rcx, 32(%rsp)
+	leaq	(,%r13,2), %r11
+	sarq	$63, %r15
+	andl	$27, %r15d
+	xorq	%r11, %r15
+	leaq	(%r12,%r12), %r10
+	sarq	$63, %rbp
+	andl	$27, %ebp
+	xorq	%r10, %rbp
+	movq	%r15, 64(%r8)
+	movq	%rbp, 72(%r8)
+	movq	%rdx, %rdi
+	xorq	%rbp, %rdi
+	movq	%rdi, 48(%rsp)
+	movq	%rsi, %rcx
+	xorq	%r15, %rcx
+	movq	%rcx, 80(%r8)
+	movq	%rdi, 88(%r8)
+	movq	%r12, %rbx
+	xorq	%rbp, %rbx
+	movq	%rbx, 56(%rsp)
+	movq	%r13, %rdi
+	xorq	%r15, %rdi
+	movq	%rdi, 96(%r8)
+	movq	%rbx, 104(%r8)
+	movq	%r9, %rbx
+	xorq	%rbp, %rbx
+	movq	%rbx, 40(%rsp)
+	movq	%rax, %r9
+	xorq	%r15, %r9
+	movq	%r9, 112(%r8)
+	movq	%rbx, 120(%r8)
+	sarq	$63, %r11
+	andl	$27, %r11d
+	leaq	(%r15,%r15), %rbx
+	xorq	%rbx, %r11
+	sarq	$63, %r10
+	andl	$27, %r10d
+	leaq	(,%rbp,2), %r14
+	xorq	%r14, %r10
+	movq	%r11, 128(%r8)
+	movq	%r10, 136(%r8)
+	xorq	%r11, %rsi
+	movq	%rsi, 144(%r8)
+	xorq	%r10, %rdx
+	movq	%rdx, 152(%r8)
+	xorq	%r11, %r13
+	movq	%r13, 160(%r8)
+	xorq	%r10, %r12
+	movq	%r12, 168(%r8)
+	xorq	%r11, %rax
+	movq	%rax, 176(%r8)
+	movq	32(%rsp), %rax
+	xorq	%r10, %rax
+	movq	%rax, 184(%r8)
+	xorq	%r11, %r15
+	movq	%r15, 192(%r8)
+	movq	64(%rsp), %r15
+	xorq	%r10, %rbp
+	movq	%rbp, 200(%r8)
+	xorq	%r11, %rcx
+	movq	%rcx, 208(%r8)
+	movq	48(%rsp), %rax
+	xorq	%r10, %rax
+	movq	%rax, 216(%r8)
+	xorq	%r11, %rdi
+	movq	%rdi, 224(%r8)
+	movq	56(%rsp), %rax
+	xorq	%r10, %rax
+	movq	%rax, 232(%r8)
+	movq	40(%rsp), %rax
+	xorq	%r10, %rax
+	xorq	%r11, %r9
+	movq	%r9, 240(%r8)
+	movq	%rax, 248(%r8)
+	addq	%r11, %r11
+	sarq	$63, %rbx
+	andl	$27, %ebx
+	xorq	%r11, %rbx
+	addq	%r10, %r10
+	sarq	$63, %r14
+	andl	$27, %r14d
+	xorq	%r10, %r14
+	movq	8(%r8), %rax
+	xorq	%r14, %rax
+	movq	(%r8), %rcx
+	xorq	%rbx, %rcx
+	movq	%rcx, 256(%r8)
+	movq	%rax, 264(%r8)
+	movq	24(%r8), %rax
+	xorq	%r14, %rax
+	movq	16(%r8), %rcx
+	xorq	%rbx, %rcx
+	movq	%rcx, 272(%r8)
+	movq	%rax, 280(%r8)
+	movq	40(%r8), %rax
+	xorq	%r14, %rax
+	movq	32(%r8), %rcx
+	xorq	%rbx, %rcx
+	movq	%rcx, 288(%r8)
+	movq	%rax, 296(%r8)
+	movq	56(%r8), %rax
+	xorq	%r14, %rax
+	movq	48(%r8), %rcx
+	xorq	%rbx, %rcx
+	movq	%rcx, 304(%r8)
+	movq	%rax, 312(%r8)
+	movq	72(%r8), %rax
+	xorq	%r14, %rax
+	movq	64(%r8), %rcx
+	xorq	%rbx, %rcx
+	movq	%rcx, 320(%r8)
+	movq	%rax, 328(%r8)
+	movq	88(%r8), %rax
+	xorq	%r14, %rax
+	movq	80(%r8), %rcx
+	xorq	%rbx, %rcx
+	movq	%rcx, 336(%r8)
+	movq	%rax, 344(%r8)
+	movq	104(%r8), %rax
+	xorq	%r14, %rax
+	movq	96(%r8), %rcx
+	xorq	%rbx, %rcx
+	movq	%rcx, 352(%r8)
+	movq	%rax, 360(%r8)
+	movq	120(%r8), %rax
+	xorq	%r14, %rax
+	movq	112(%r8), %rcx
+	xorq	%rbx, %rcx
+	movq	%rcx, 368(%r8)
+	movq	%rax, 376(%r8)
+	movq	136(%r8), %rax
+	xorq	%r14, %rax
+	movq	128(%r8), %rcx
+	xorq	%rbx, %rcx
+	movq	%rcx, 384(%r8)
+	movq	%rax, 392(%r8)
+	movq	152(%r8), %rax
+	xorq	%r14, %rax
+	movq	144(%r8), %rcx
+	xorq	%rbx, %rcx
+	movq	%rcx, 400(%r8)
+	movq	%rax, 408(%r8)
+	movq	168(%r8), %rax
+	xorq	%r14, %rax
+	movq	160(%r8), %rcx
+	xorq	%rbx, %rcx
+	movq	%rcx, 416(%r8)
+	movq	%rax, 424(%r8)
+	movq	184(%r8), %rax
+	xorq	%r14, %rax
+	movq	176(%r8), %rcx
+	xorq	%rbx, %rcx
+	movq	%rcx, 432(%r8)
+	movq	%rax, 440(%r8)
+	movq	200(%r8), %rax
+	xorq	%r14, %rax
+	movq	192(%r8), %rcx
+	xorq	%rbx, %rcx
+	movq	%rcx, 448(%r8)
+	movq	%rax, 456(%r8)
+	movq	216(%r8), %rax
+	xorq	%r14, %rax
+	movq	208(%r8), %rcx
+	xorq	%rbx, %rcx
+	movq	%rcx, 464(%r8)
+	movq	%rax, 472(%r8)
+	movq	232(%r8), %rax
+	xorq	%r14, %rax
+	movq	224(%r8), %rcx
+	xorq	%rbx, %rcx
+	movq	%rcx, 480(%r8)
+	movq	%rax, 488(%r8)
+	movq	248(%r8), %rax
+	xorq	%r14, %rax
+	movq	240(%r8), %rcx
+	xorq	%rbx, %rcx
+	movq	%rcx, 496(%r8)
+	movq	%rax, 504(%r8)
+	addq	%rbx, %rbx
+	sarq	$63, %r11
+	andl	$27, %r11d
+	xorq	%rbx, %r11
+	addq	%r14, %r14
+	sarq	$63, %r10
+	andl	$27, %r10d
+	xorq	%r14, %r10
+	movq	%r15, %rax
+	xorl	%ecx, %ecx
+	.p2align	4
+.LBB41_4:
+	movq	-16(%rax), %rdx
+	xorq	%r10, %rdx
+	movq	-24(%rax), %rsi
+	xorq	%r11, %rsi
+	movq	%rcx, %rdi
+	shlq	$4, %rdi
+	movq	%rdi, %r9
+	orq	$512, %r9
+	movq	%rsi, (%r8,%r9)
+	movq	%rdx, 8(%r8,%r9)
+	addq	$2, %rcx
+	movq	(%rax), %rdx
+	xorq	%r10, %rdx
+	movq	-8(%rax), %rsi
+	xorq	%r11, %rsi
+	orq	$528, %rdi
+	movq	%rsi, (%r8,%rdi)
+	movq	%rdx, 8(%r8,%rdi)
+	addq	$32, %rax
+	cmpq	$32, %rcx
+	jne	.LBB41_4
+	addq	%r11, %r11
+	sarq	$63, %rbx
+	andl	$27, %ebx
+	xorq	%r11, %rbx
+	addq	%r10, %r10
+	sarq	$63, %r14
+	andl	$27, %r14d
+	xorq	%r10, %r14
+	addq	$1024, %r8
+	addq	$1024, %r15
+	movq	%r14, %rdx
+	movq	%rbx, %rsi
+	cmpq	24(%rsp), %r8
+	jne	.LBB41_3
+	jmp	.LBB41_6
+.LBB41_7:
+	addq	$120, %rsp
+	.cfi_def_cfa_offset 56
+	popq	%rbx
+	.cfi_def_cfa_offset 48
+	popq	%r12
+	.cfi_def_cfa_offset 40
+	popq	%r13
+	.cfi_def_cfa_offset 32
+	popq	%r14
+	.cfi_def_cfa_offset 24
+	popq	%r15
+	.cfi_def_cfa_offset 16
+	popq	%rbp
+	.cfi_def_cfa_offset 8
+	retq
+.Lfunc_end41:
+	.size	_RNvMs1_NtCsemcRClSg8DH_9native_vm5fieldNtB5_6Scaled4fill, .Lfunc_end41-_RNvMs1_NtCsemcRClSg8DH_9native_vm5fieldNtB5_6Scaled4fill
 	.cfi_endproc
 
 	.section	.text._RNvMs2_NtCsemcRClSg8DH_9native_vm6layoutNtB5_7LayoutW9placement,"ax",@progbits
 	.p2align	4
 	.type	_RNvMs2_NtCsemcRClSg8DH_9native_vm6layoutNtB5_7LayoutW9placement,@function
 _RNvMs2_NtCsemcRClSg8DH_9native_vm6layoutNtB5_7LayoutW9placement:
-.Lfunc_begin39:
+.Lfunc_begin42:
 	.cfi_startproc
 	leaq	(%rsi,%rsi,2), %rax
 	cmpq	$0, 128(%rdi,%rax,8)
-	je	.LBB39_1
+	je	.LBB42_1
 	leaq	(%rdi,%rax,8), %rcx
 	addq	$128, %rcx
 	movq	8(%rcx), %rax
 	movq	16(%rcx), %rdx
 	retq
-.LBB39_1:
+.LBB42_1:
 	xorl	%edx, %edx
 	xorl	%eax, %eax
 	retq
-.Lfunc_end39:
-	.size	_RNvMs2_NtCsemcRClSg8DH_9native_vm6layoutNtB5_7LayoutW9placement, .Lfunc_end39-_RNvMs2_NtCsemcRClSg8DH_9native_vm6layoutNtB5_7LayoutW9placement
+.Lfunc_end42:
+	.size	_RNvMs2_NtCsemcRClSg8DH_9native_vm6layoutNtB5_7LayoutW9placement, .Lfunc_end42-_RNvMs2_NtCsemcRClSg8DH_9native_vm6layoutNtB5_7LayoutW9placement
 	.cfi_endproc
 
 	.section	.text._RNvMs_NtCsemcRClSg8DH_9native_vm10transcriptNtB4_4Rows4leaf,"ax",@progbits
 	.p2align	4
 	.type	_RNvMs_NtCsemcRClSg8DH_9native_vm10transcriptNtB4_4Rows4leaf,@function
 _RNvMs_NtCsemcRClSg8DH_9native_vm10transcriptNtB4_4Rows4leaf:
-.Lfunc_begin40:
+.Lfunc_begin43:
 	.cfi_startproc
 	movq	24(%rdi), %rcx
 	testq	%rcx, %rcx
-	je	.LBB40_5
+	je	.LBB43_5
 	pushq	%r15
 	.cfi_def_cfa_offset 16
 	pushq	%r14
@@ -4208,14 +4709,14 @@ _RNvMs_NtCsemcRClSg8DH_9native_vm10transcriptNtB4_4Rows4leaf:
 	xorl	%eax, %eax
 	xorl	%r8d, %r8d
 	.p2align	4
-.LBB40_2:
+.LBB43_2:
 	cmpq	%rsi, (%r9,%r8,8)
-	je	.LBB40_6
+	je	.LBB43_6
 	incq	%r8
 	addq	$-8, %rcx
-	jne	.LBB40_2
-	jmp	.LBB40_41
-.LBB40_5:
+	jne	.LBB43_2
+	jmp	.LBB43_41
+.LBB43_5:
 	.cfi_def_cfa_offset 8
 	.cfi_restore %rbx
 	.cfi_restore %r12
@@ -4225,7 +4726,7 @@ _RNvMs_NtCsemcRClSg8DH_9native_vm10transcriptNtB4_4Rows4leaf:
 	xorl	%eax, %eax
 	movq	%rcx, %rdx
 	retq
-.LBB40_6:
+.LBB43_6:
 	.cfi_def_cfa_offset 48
 	.cfi_offset %rbx, -48
 	.cfi_offset %r12, -40
@@ -4236,10 +4737,10 @@ _RNvMs_NtCsemcRClSg8DH_9native_vm10transcriptNtB4_4Rows4leaf:
 	movq	40(%rdi), %r10
 	leaq	(%r9,%r10), %rcx
 	cmpq	$64, %rcx
-	ja	.LBB40_13
+	ja	.LBB43_13
 	movl	$1, %eax
 	testq	%rcx, %rcx
-	je	.LBB40_14
+	je	.LBB43_14
 	leaq	(,%rcx,8), %rsi
 	movq	%rdx, %r12
 	leaq	(%rdx,%rcx,8), %rbx
@@ -4253,24 +4754,24 @@ _RNvMs_NtCsemcRClSg8DH_9native_vm10transcriptNtB4_4Rows4leaf:
 	orb	%dl, %al
 	addq	$-8, %rsi
 	cmpb	$1, %al
-	jne	.LBB40_15
+	jne	.LBB43_15
 	movl	%esi, %edx
 	shrl	$3, %edx
 	incl	%edx
 	movl	$1, %eax
 	andl	$7, %edx
-	je	.LBB40_11
+	je	.LBB43_11
 	.p2align	4
-.LBB40_10:
+.LBB43_10:
 	movq	$0, (%r12)
 	addq	$8, %r12
 	decq	%rdx
-	jne	.LBB40_10
-.LBB40_11:
+	jne	.LBB43_10
+.LBB43_11:
 	cmpq	$56, %rsi
-	jb	.LBB40_41
+	jb	.LBB43_41
 	.p2align	4
-.LBB40_12:
+.LBB43_12:
 	movq	$0, (%r12)
 	movq	$0, 8(%r12)
 	movq	$0, 16(%r12)
@@ -4281,34 +4782,34 @@ _RNvMs_NtCsemcRClSg8DH_9native_vm10transcriptNtB4_4Rows4leaf:
 	movq	$0, 56(%r12)
 	addq	$64, %r12
 	cmpq	%rbx, %r12
-	jne	.LBB40_12
-	jmp	.LBB40_41
-.LBB40_13:
+	jne	.LBB43_12
+	jmp	.LBB43_41
+.LBB43_13:
 	xorl	%eax, %eax
-	jmp	.LBB40_41
-.LBB40_14:
+	jmp	.LBB43_41
+.LBB43_14:
 	xorl	%ecx, %ecx
-	jmp	.LBB40_41
-.LBB40_15:
+	jmp	.LBB43_41
+.LBB43_15:
 	movq	%rsi, %r8
 	shrq	$3, %r8
 	incq	%r8
 	cmpq	%r9, %r11
-	jae	.LBB40_20
+	jae	.LBB43_20
 	andq	$7, %r8
 	movl	$1, %eax
-	je	.LBB40_18
+	je	.LBB43_18
 	.p2align	4
-.LBB40_17:
+.LBB43_17:
 	movq	$0, (%r12)
 	addq	$8, %r12
 	decq	%r8
-	jne	.LBB40_17
-.LBB40_18:
+	jne	.LBB43_17
+.LBB43_18:
 	cmpq	$56, %rsi
-	jb	.LBB40_41
+	jb	.LBB43_41
 	.p2align	4
-.LBB40_19:
+.LBB43_19:
 	movq	$0, (%r12)
 	movq	$0, 8(%r12)
 	movq	$0, 16(%r12)
@@ -4319,13 +4820,13 @@ _RNvMs_NtCsemcRClSg8DH_9native_vm10transcriptNtB4_4Rows4leaf:
 	movq	$0, 56(%r12)
 	addq	$64, %r12
 	cmpq	%rbx, %r12
-	jne	.LBB40_19
-	jmp	.LBB40_41
-.LBB40_20:
+	jne	.LBB43_19
+	jmp	.LBB43_41
+.LBB43_20:
 	movq	(%rdi), %rdx
 	testq	%rsi, %rsi
 	movl	$1, %eax
-	je	.LBB40_34
+	je	.LBB43_34
 	andq	$-2, %r8
 	leaq	(,%r10,8), %rbx
 	movq	%r11, %rdi
@@ -4335,67 +4836,67 @@ _RNvMs_NtCsemcRClSg8DH_9native_vm10transcriptNtB4_4Rows4leaf:
 	addq	$8, %r15
 	negq	%rbx
 	xorl	%r13d, %r13d
-	jmp	.LBB40_24
+	jmp	.LBB43_24
 	.p2align	4
-.LBB40_22:
+.LBB43_22:
 	xorl	%r12d, %r12d
-.LBB40_23:
+.LBB43_23:
 	movq	%r12, 8(%r14)
 	addq	$16, %rbx
 	incq	%r13
 	leaq	16(%r14), %r12
 	cmpq	%r8, %r13
-	je	.LBB40_32
-.LBB40_24:
+	je	.LBB43_32
+.LBB43_24:
 	movq	%r12, %r14
 	movq	%r13, %rdi
 	cmpq	%r10, %r13
-	jb	.LBB40_25
+	jb	.LBB43_25
 	cmpq	%rbx, %r9
-	jbe	.LBB40_25
+	jbe	.LBB43_25
 	movq	-8(%r15,%rdi,8), %r12
 	movq	%r12, (%r14)
 	leaq	1(%rdi), %r13
 	cmpq	%r10, %r13
-	jb	.LBB40_22
-	jmp	.LBB40_29
+	jb	.LBB43_22
+	jmp	.LBB43_29
 	.p2align	4
-.LBB40_25:
+.LBB43_25:
 	xorl	%r12d, %r12d
 	movq	%r12, (%r14)
 	leaq	1(%rdi), %r13
 	cmpq	%r10, %r13
-	jb	.LBB40_22
-.LBB40_29:
+	jb	.LBB43_22
+.LBB43_29:
 	leaq	8(%rbx), %r12
 	cmpq	%r12, %r9
-	jbe	.LBB40_22
+	jbe	.LBB43_22
 	movq	(%r15,%rdi,8), %r12
-	jmp	.LBB40_23
-.LBB40_32:
+	jmp	.LBB43_23
+.LBB43_32:
 	testb	$8, %sil
-	jne	.LBB40_41
+	jne	.LBB43_41
 	addq	$16, %r14
 	addq	$2, %rdi
 	movq	%r14, %r12
-	jmp	.LBB40_35
-.LBB40_34:
+	jmp	.LBB43_35
+.LBB43_34:
 	xorl	%edi, %edi
-.LBB40_35:
+.LBB43_35:
 	subq	%r10, %rdi
-	jb	.LBB40_39
+	jb	.LBB43_39
 	shlq	$3, %rdi
 	cmpq	%rdi, %r9
-	jbe	.LBB40_39
+	jbe	.LBB43_39
 	subq	%r9, %r11
 	addq	%r11, %rdx
 	movq	(%rdx,%rdi), %rdx
-	jmp	.LBB40_40
-.LBB40_39:
+	jmp	.LBB43_40
+.LBB43_39:
 	xorl	%edx, %edx
-.LBB40_40:
+.LBB43_40:
 	movq	%rdx, (%r12)
-.LBB40_41:
+.LBB43_41:
 	popq	%rbx
 	.cfi_def_cfa_offset 40
 	popq	%r12
@@ -4413,15 +4914,15 @@ _RNvMs_NtCsemcRClSg8DH_9native_vm10transcriptNtB4_4Rows4leaf:
 	.cfi_restore %r15
 	movq	%rcx, %rdx
 	retq
-.Lfunc_end40:
-	.size	_RNvMs_NtCsemcRClSg8DH_9native_vm10transcriptNtB4_4Rows4leaf, .Lfunc_end40-_RNvMs_NtCsemcRClSg8DH_9native_vm10transcriptNtB4_4Rows4leaf
+.Lfunc_end43:
+	.size	_RNvMs_NtCsemcRClSg8DH_9native_vm10transcriptNtB4_4Rows4leaf, .Lfunc_end43-_RNvMs_NtCsemcRClSg8DH_9native_vm10transcriptNtB4_4Rows4leaf
 	.cfi_endproc
 
 	.section	.text._RNvNtCsemcRClSg8DH_9native_vm10keccak_gkr11first_claim,"ax",@progbits
 	.p2align	4
 	.type	_RNvNtCsemcRClSg8DH_9native_vm10keccak_gkr11first_claim,@function
 _RNvNtCsemcRClSg8DH_9native_vm10keccak_gkr11first_claim:
-.Lfunc_begin41:
+.Lfunc_begin44:
 	.cfi_startproc
 	pushq	%rbp
 	.cfi_def_cfa_offset 16
@@ -4518,7 +5019,7 @@ _RNvNtCsemcRClSg8DH_9native_vm10keccak_gkr11first_claim:
 	movq	%r8, %rdi
 	callq	_RNvNtCsemcRClSg8DH_9native_vm5field9eq_kernel
 	cmpq	$1, %rax
-	jne	.LBB41_8
+	jne	.LBB44_8
 	movq	%r12, 8(%rsp)
 	movq	%r15, 16(%rsp)
 	movq	%rbx, %r15
@@ -4527,7 +5028,7 @@ _RNvNtCsemcRClSg8DH_9native_vm10keccak_gkr11first_claim:
 	movl	$8, %ebp
 	xorl	%ecx, %ecx
 	.p2align	4
-.LBB41_2:
+.LBB44_2:
 	leaq	1(%rcx), %r12
 	movl	%ecx, %eax
 	shrl	$2, %eax
@@ -4543,7 +5044,7 @@ _RNvNtCsemcRClSg8DH_9native_vm10keccak_gkr11first_claim:
 	addq	$16, %rbp
 	movq	%r12, %rcx
 	cmpq	$25608, %rbp
-	jne	.LBB41_2
+	jne	.LBB44_2
 	movq	$0, 24(%rsp)
 	movq	$0, 32(%rsp)
 	movq	$0, 40(%rsp)
@@ -4555,7 +5056,7 @@ _RNvNtCsemcRClSg8DH_9native_vm10keccak_gkr11first_claim:
 	movq	%rbx, %rdi
 	callq	_RNvNtCsemcRClSg8DH_9native_vm5field9eq_kernel
 	testb	$1, %al
-	je	.LBB41_9
+	je	.LBB44_9
 	movq	40(%rsp), %rbp
 	movq	48(%rsp), %r14
 	leaq	320(%rsp), %rdi
@@ -4613,7 +5114,7 @@ _RNvNtCsemcRClSg8DH_9native_vm10keccak_gkr11first_claim:
 	movq	%r14, %rdi
 	callq	_RNvNtCsemcRClSg8DH_9native_vm5field9eq_kernel
 	testb	$1, %al
-	je	.LBB41_9
+	je	.LBB44_9
 	movq	%rdx, 56(%rsp)
 	movq	$0, 840(%rsp)
 	movq	$0, 848(%rsp)
@@ -4685,13 +5186,13 @@ _RNvNtCsemcRClSg8DH_9native_vm10keccak_gkr11first_claim:
 	leaq	832(%rsp), %rdi
 	callq	_RNvMNtCsemcRClSg8DH_9native_vm3bufINtB2_3BufNtNtB4_5field2EWKj1e_E6extendB4_
 	testb	%al, %al
-	je	.LBB41_9
+	je	.LBB44_9
 	leaq	832(%rsp), %rdi
 	movl	$1, %edx
 	movq	%r12, %rsi
 	callq	_RNvMNtCsemcRClSg8DH_9native_vm3bufINtB2_3BufNtNtB4_5field2EWKj1e_E6extendB4_
 	testb	%al, %al
-	je	.LBB41_9
+	je	.LBB44_9
 	xorq	1376(%rsp), %r13
 	xorq	1384(%rsp), %rbp
 	leaq	24(%r15), %rdi
@@ -4706,13 +5207,13 @@ _RNvNtCsemcRClSg8DH_9native_vm10keccak_gkr11first_claim:
 	movq	%r13, 8(%r15)
 	movq	%rbp, 16(%r15)
 	movq	$1, (%r15)
-	jmp	.LBB41_10
-.LBB41_8:
+	jmp	.LBB44_10
+.LBB44_8:
 	movq	$0, (%rbx)
-	jmp	.LBB41_10
-.LBB41_9:
+	jmp	.LBB44_10
+.LBB44_9:
 	movq	$0, (%r15)
-.LBB41_10:
+.LBB44_10:
 	addq	$1320, %rsp
 	.cfi_def_cfa_offset 56
 	popq	%rbx
@@ -4728,15 +5229,15 @@ _RNvNtCsemcRClSg8DH_9native_vm10keccak_gkr11first_claim:
 	popq	%rbp
 	.cfi_def_cfa_offset 8
 	retq
-.Lfunc_end41:
-	.size	_RNvNtCsemcRClSg8DH_9native_vm10keccak_gkr11first_claim, .Lfunc_end41-_RNvNtCsemcRClSg8DH_9native_vm10keccak_gkr11first_claim
+.Lfunc_end44:
+	.size	_RNvNtCsemcRClSg8DH_9native_vm10keccak_gkr11first_claim, .Lfunc_end44-_RNvNtCsemcRClSg8DH_9native_vm10keccak_gkr11first_claim
 	.cfi_endproc
 
 	.section	.text._RNvNtCsemcRClSg8DH_9native_vm10keccak_gkr11keccak_open,"ax",@progbits
 	.p2align	4
 	.type	_RNvNtCsemcRClSg8DH_9native_vm10keccak_gkr11keccak_open,@function
 _RNvNtCsemcRClSg8DH_9native_vm10keccak_gkr11keccak_open:
-.Lfunc_begin42:
+.Lfunc_begin45:
 	.cfi_startproc
 	pushq	%rbp
 	.cfi_def_cfa_offset 16
@@ -4750,586 +5251,588 @@ _RNvNtCsemcRClSg8DH_9native_vm10keccak_gkr11keccak_open:
 	.cfi_def_cfa_offset 48
 	pushq	%rbx
 	.cfi_def_cfa_offset 56
-	subq	$2152, %rsp
-	.cfi_def_cfa_offset 2208
+	subq	$2136, %rsp
+	.cfi_def_cfa_offset 2192
 	.cfi_offset %rbx, -56
 	.cfi_offset %r12, -48
 	.cfi_offset %r13, -40
 	.cfi_offset %r14, -32
 	.cfi_offset %r15, -24
 	.cfi_offset %rbp, -16
-	movq	%r9, %r14
-	movq	%r8, %r12
-	movq	%rcx, %r13
-	movq	%rdx, %rbp
+	movq	%r9, %r13
+	movq	%r8, %rbp
+	movq	%rcx, %r15
+	movq	%rdx, %r12
 	movq	%rdi, %rbx
-	movq	2240(%rsp), %r9
-	movq	2224(%rsp), %rdx
-	movq	2232(%rsp), %rcx
-	movq	$6, (%rsp)
-	leaq	80(%rsp), %rdi
+	movq	2224(%rsp), %r9
+	movq	2208(%rsp), %rdx
+	movq	2216(%rsp), %rcx
+	subq	$8, %rsp
+	.cfi_adjust_cfa_offset 8
+	leaq	72(%rsp), %rdi
 	movl	$3, %r8d
+	pushq	$6
+	.cfi_adjust_cfa_offset 8
 	callq	_RINvMs0_NtCsemcRClSg8DH_9native_vm10transcriptNtB6_6TState8sumcheckNCNvB2_14sumcheck_plain0EB8_
-	cmpl	$1, 80(%rsp)
-	jne	.LBB42_2
-	movq	2248(%rsp), %r15
-	movq	2216(%rsp), %r9
-	movq	2208(%rsp), %r8
-	movq	88(%rsp), %rax
-	movq	%rax, 72(%rsp)
-	movq	96(%rsp), %rax
-	movq	%rax, 64(%rsp)
-	movq	%r15, (%rsp)
-	movq	%rbp, %rdi
-	movq	%r13, %rsi
-	movq	%r12, %rdx
-	movq	%r14, %rcx
+	addq	$16, %rsp
+	.cfi_adjust_cfa_offset -16
+	cmpl	$1, 64(%rsp)
+	jne	.LBB45_2
+	movq	2240(%rsp), %r14
+	movq	2232(%rsp), %rax
+	movq	2200(%rsp), %r9
+	movq	2192(%rsp), %r8
+	movq	72(%rsp), %rcx
+	movq	%rcx, 56(%rsp)
+	movq	80(%rsp), %rcx
+	movq	%rcx, 48(%rsp)
+	movq	%r12, %rdi
+	movq	%r15, %rsi
+	movq	%rbp, %rdx
+	movq	%rax, %rbp
+	movq	%r13, %rcx
+	pushq	%r14
+	.cfi_adjust_cfa_offset 8
+	pushq	%rax
+	.cfi_adjust_cfa_offset 8
 	callq	_RNvNtCsemcRClSg8DH_9native_vm10keccak_gkr12slot_weights
+	addq	$16, %rsp
+	.cfi_adjust_cfa_offset -16
 	testb	%al, %al
-	je	.LBB42_2
-	movq	%rbx, 56(%rsp)
-	movq	2240(%rsp), %rax
-	movq	(%rax), %r12
-	movq	8(%rax), %r13
-	xorl	%ebx, %ebx
-	movq	%r15, %r14
+	je	.LBB45_2
+	movq	%rbx, 40(%rsp)
+	movq	2224(%rsp), %rax
+	movq	(%rax), %rsi
+	movq	8(%rax), %rdx
+	movq	%r14, %rdi
+	callq	_RNvMs1_NtCsemcRClSg8DH_9native_vm5fieldNtB5_6Scaled4fill
+	xorl	%r12d, %r12d
+	movq	%rbp, %r15
 	.p2align	4
-.LBB42_41:
-	movq	%rbx, 8(%rsp)
+.LBB45_41:
+	movq	%r12, %rbx
 	shlq	$11, %rbx
-	movq	2248(%rsp), %r15
-	leaq	(%r15,%rbx), %rsi
+	leaq	(%rbx,%rbp), %rsi
 	movl	$1024, %edx
-	leaq	104(%rsp), %rdi
-	movq	memcpy@GOTPCREL(%rip), %rbp
-	callq	*%rbp
-	leaq	(%r15,%rbx), %rsi
+	leaq	88(%rsp), %rdi
+	movq	memcpy@GOTPCREL(%rip), %r13
+	callq	*%r13
+	leaq	(%rbx,%rbp), %rsi
 	addq	$1024, %rsi
 	movl	$1024, %edx
-	leaq	1128(%rsp), %rdi
-	callq	*%rbp
-	movl	$8, %ebx
+	leaq	1112(%rsp), %rdi
+	callq	*%r13
+	movl	$8, %r13d
 	.p2align	4
-.LBB42_42:
-	movq	96(%rsp,%rbx), %rbp
-	movq	104(%rsp,%rbx), %r15
-	movq	1120(%rsp,%rbx), %rdx
+.LBB45_42:
+	movq	80(%rsp,%r13), %rbx
+	movq	88(%rsp,%r13), %rbp
+	movq	1104(%rsp,%r13), %rsi
+	xorq	%rbx, %rsi
+	movq	1112(%rsp,%r13), %rdx
 	xorq	%rbp, %rdx
-	movq	1128(%rsp,%rbx), %rcx
-	xorq	%r15, %rcx
-	movq	%r12, %rdi
-	movq	%r13, %rsi
-	callq	_RNvMNtCsemcRClSg8DH_9native_vm5fieldNtB2_2EW3mul
-	xorq	%rbp, %rax
-	xorq	%r15, %rdx
-	movq	%rax, -8(%r14,%rbx)
-	movq	%rdx, (%r14,%rbx)
-	addq	$16, %rbx
-	cmpq	$1032, %rbx
-	jne	.LBB42_42
-	movq	8(%rsp), %rbx
-	incq	%rbx
-	addq	$1024, %r14
-	cmpq	$32, %rbx
-	jne	.LBB42_41
-	movq	2240(%rsp), %rax
-	movq	16(%rax), %r12
-	movq	24(%rax), %r13
-	xorl	%ebp, %ebp
-	movq	2248(%rsp), %rbx
+	movq	%r14, %rdi
+	callq	_RNvMs1_NtCsemcRClSg8DH_9native_vm5fieldNtB5_6Scaled3mul
+	xorq	%rbx, %rax
+	xorq	%rbp, %rdx
+	movq	%rax, -8(%r15,%r13)
+	movq	%rdx, (%r15,%r13)
+	addq	$16, %r13
+	cmpq	$1032, %r13
+	jne	.LBB45_42
+	incq	%r12
+	addq	$1024, %r15
+	cmpq	$32, %r12
+	movq	2232(%rsp), %rbp
+	jne	.LBB45_41
+	movq	2224(%rsp), %rax
+	movq	16(%rax), %rsi
+	movq	24(%rax), %rdx
+	movq	%r14, %rdi
+	callq	_RNvMs1_NtCsemcRClSg8DH_9native_vm5fieldNtB5_6Scaled4fill
+	xorl	%r12d, %r12d
+	movq	%rbp, %r15
 	.p2align	4
-.LBB42_5:
-	movq	%rbp, 8(%rsp)
-	shlq	$11, %rbp
-	movq	2248(%rsp), %r14
-	leaq	(%r14,%rbp), %rsi
+.LBB45_5:
+	movq	%r12, %r13
+	shlq	$11, %r13
+	movq	%rbp, %rsi
+	addq	%r13, %rsi
 	movl	$1024, %edx
-	leaq	104(%rsp), %rdi
-	movq	memcpy@GOTPCREL(%rip), %r15
-	callq	*%r15
-	leaq	(%r14,%rbp), %rsi
-	addq	$1024, %rsi
-	movl	$1024, %edx
-	leaq	1128(%rsp), %rdi
-	callq	*%r15
-	movl	$8, %ebp
-	.p2align	4
-.LBB42_6:
-	movq	96(%rsp,%rbp), %r14
-	movq	104(%rsp,%rbp), %r15
-	movq	1120(%rsp,%rbp), %rdx
-	xorq	%r14, %rdx
-	movq	1128(%rsp,%rbp), %rcx
-	xorq	%r15, %rcx
-	movq	%r12, %rdi
-	movq	%r13, %rsi
-	callq	_RNvMNtCsemcRClSg8DH_9native_vm5fieldNtB2_2EW3mul
-	xorq	%r14, %rax
-	xorq	%r15, %rdx
-	movq	%rax, -8(%rbx,%rbp)
-	movq	%rdx, (%rbx,%rbp)
-	addq	$16, %rbp
-	cmpq	$1032, %rbp
-	jne	.LBB42_6
-	movq	8(%rsp), %rbp
-	incq	%rbp
-	addq	$1024, %rbx
-	cmpq	$16, %rbp
-	jne	.LBB42_5
-	movq	2240(%rsp), %rax
-	movq	32(%rax), %rbp
-	movq	40(%rax), %r12
-	leaq	104(%rsp), %rdi
-	movl	$1024, %edx
-	movq	2248(%rsp), %r13
-	movq	%r13, %rsi
+	leaq	88(%rsp), %rdi
 	movq	memcpy@GOTPCREL(%rip), %rbx
 	callq	*%rbx
-	leaq	1024(%r13), %rsi
-	leaq	1128(%rsp), %rdi
+	leaq	1024(,%r13), %rsi
+	addq	%rbp, %rsi
+	movl	$1024, %edx
+	leaq	1112(%rsp), %rdi
+	callq	*%rbx
+	movl	$8, %r13d
+	.p2align	4
+.LBB45_6:
+	movq	80(%rsp,%r13), %rbp
+	movq	88(%rsp,%r13), %rbx
+	movq	1104(%rsp,%r13), %rsi
+	xorq	%rbp, %rsi
+	movq	1112(%rsp,%r13), %rdx
+	xorq	%rbx, %rdx
+	movq	%r14, %rdi
+	callq	_RNvMs1_NtCsemcRClSg8DH_9native_vm5fieldNtB5_6Scaled3mul
+	xorq	%rbp, %rax
+	xorq	%rbx, %rdx
+	movq	%rax, -8(%r15,%r13)
+	movq	%rdx, (%r15,%r13)
+	addq	$16, %r13
+	cmpq	$1032, %r13
+	jne	.LBB45_6
+	incq	%r12
+	addq	$1024, %r15
+	cmpq	$16, %r12
+	movq	2232(%rsp), %rbp
+	jne	.LBB45_5
+	movq	2224(%rsp), %rax
+	movq	32(%rax), %rsi
+	movq	40(%rax), %rdx
+	movq	%r14, %rdi
+	callq	_RNvMs1_NtCsemcRClSg8DH_9native_vm5fieldNtB5_6Scaled4fill
+	leaq	88(%rsp), %rdi
+	movl	$1024, %edx
+	movq	%rbp, %rsi
+	movq	memcpy@GOTPCREL(%rip), %rbx
+	callq	*%rbx
+	leaq	1024(%rbp), %rsi
+	leaq	1112(%rsp), %rdi
+	movl	$1024, %edx
+	movq	%rsi, %r13
+	callq	*%rbx
+	movl	$8, %r15d
+	.p2align	4
+.LBB45_9:
+	movq	80(%rsp,%r15), %rbx
+	movq	88(%rsp,%r15), %r12
+	movq	1104(%rsp,%r15), %rsi
+	xorq	%rbx, %rsi
+	movq	1112(%rsp,%r15), %rdx
+	xorq	%r12, %rdx
+	movq	%r14, %rdi
+	callq	_RNvMs1_NtCsemcRClSg8DH_9native_vm5fieldNtB5_6Scaled3mul
+	xorq	%rbx, %rax
+	xorq	%r12, %rdx
+	movq	%rax, -8(%rbp,%r15)
+	movq	%rdx, (%rbp,%r15)
+	addq	$16, %r15
+	cmpq	$1032, %r15
+	jne	.LBB45_9
+	leaq	2048(%rbp), %rsi
+	leaq	88(%rsp), %rdi
+	movl	$1024, %edx
+	movq	%rsi, 16(%rsp)
+	movq	memcpy@GOTPCREL(%rip), %rbx
+	callq	*%rbx
+	leaq	3072(%rbp), %rsi
+	leaq	1112(%rsp), %rdi
 	movl	$1024, %edx
 	movq	%rsi, 8(%rsp)
 	callq	*%rbx
-	movl	$8, %ebx
+	movl	$1032, %r15d
 	.p2align	4
-.LBB42_9:
-	movq	96(%rsp,%rbx), %r14
-	movq	104(%rsp,%rbx), %r15
-	movq	1120(%rsp,%rbx), %rdx
-	xorq	%r14, %rdx
-	movq	1128(%rsp,%rbx), %rcx
-	xorq	%r15, %rcx
-	movq	%rbp, %rdi
-	movq	%r12, %rsi
-	callq	_RNvMNtCsemcRClSg8DH_9native_vm5fieldNtB2_2EW3mul
-	xorq	%r14, %rax
-	xorq	%r15, %rdx
-	movq	%rax, -8(%r13,%rbx)
-	movq	%rdx, (%r13,%rbx)
-	addq	$16, %rbx
-	cmpq	$1032, %rbx
-	jne	.LBB42_9
-	leaq	2048(%r13), %rsi
-	leaq	104(%rsp), %rdi
-	movl	$1024, %edx
-	movq	%rsi, 24(%rsp)
-	movq	memcpy@GOTPCREL(%rip), %rbx
-	callq	*%rbx
-	leaq	3072(%r13), %rsi
-	leaq	1128(%rsp), %rdi
-	movl	$1024, %edx
-	movq	%rsi, 16(%rsp)
-	callq	*%rbx
-	movl	$1032, %ebx
-	.p2align	4
-.LBB42_11:
-	movq	-928(%rsp,%rbx), %r14
-	movq	-920(%rsp,%rbx), %r15
-	movq	96(%rsp,%rbx), %rdx
-	xorq	%r14, %rdx
-	movq	104(%rsp,%rbx), %rcx
-	xorq	%r15, %rcx
-	movq	%rbp, %rdi
-	movq	%r12, %rsi
-	callq	_RNvMNtCsemcRClSg8DH_9native_vm5fieldNtB2_2EW3mul
-	xorq	%r14, %rax
-	xorq	%r15, %rdx
-	movq	%rax, -8(%r13,%rbx)
-	movq	%rdx, (%r13,%rbx)
-	addq	$16, %rbx
-	cmpq	$2056, %rbx
-	jne	.LBB42_11
-	leaq	4096(%r13), %rsi
-	leaq	104(%rsp), %rdi
-	movl	$1024, %edx
-	movq	%rsi, 48(%rsp)
-	movq	memcpy@GOTPCREL(%rip), %rbx
-	callq	*%rbx
-	leaq	5120(%r13), %rsi
-	leaq	1128(%rsp), %rdi
-	movl	$1024, %edx
-	movq	%rsi, 40(%rsp)
-	callq	*%rbx
-	movl	$2048, %ebx
-	.p2align	4
-.LBB42_13:
-	movq	-1944(%rsp,%rbx), %r14
-	movq	-1936(%rsp,%rbx), %r15
-	movq	-920(%rsp,%rbx), %rdx
-	xorq	%r14, %rdx
-	movq	-912(%rsp,%rbx), %rcx
-	xorq	%r15, %rcx
-	movq	%rbp, %rdi
-	movq	%r12, %rsi
-	callq	_RNvMNtCsemcRClSg8DH_9native_vm5fieldNtB2_2EW3mul
-	xorq	%r14, %rax
-	xorq	%r15, %rdx
-	movq	%rax, (%r13,%rbx)
-	movq	%rdx, 8(%r13,%rbx)
-	addq	$16, %rbx
-	cmpq	$3072, %rbx
-	jne	.LBB42_13
-	leaq	6144(%r13), %rsi
-	leaq	104(%rsp), %rdi
+.LBB45_11:
+	movq	-944(%rsp,%r15), %rbx
+	movq	-936(%rsp,%r15), %r12
+	movq	80(%rsp,%r15), %rsi
+	xorq	%rbx, %rsi
+	movq	88(%rsp,%r15), %rdx
+	xorq	%r12, %rdx
+	movq	%r14, %rdi
+	callq	_RNvMs1_NtCsemcRClSg8DH_9native_vm5fieldNtB5_6Scaled3mul
+	xorq	%rbx, %rax
+	xorq	%r12, %rdx
+	movq	%rax, -8(%rbp,%r15)
+	movq	%rdx, (%rbp,%r15)
+	addq	$16, %r15
+	cmpq	$2056, %r15
+	jne	.LBB45_11
+	leaq	4096(%rbp), %rsi
+	leaq	88(%rsp), %rdi
 	movl	$1024, %edx
 	movq	%rsi, 32(%rsp)
 	movq	memcpy@GOTPCREL(%rip), %rbx
 	callq	*%rbx
-	leaq	7168(%r13), %rsi
-	leaq	1128(%rsp), %rdi
+	leaq	5120(%rbp), %rsi
+	leaq	1112(%rsp), %rdi
 	movl	$1024, %edx
+	movq	%rsi, 24(%rsp)
 	callq	*%rbx
-	movl	$3072, %ebx
+	movl	$2048, %r15d
 	.p2align	4
-.LBB42_15:
-	movq	-2968(%rsp,%rbx), %r14
-	movq	-2960(%rsp,%rbx), %r15
-	movq	-1944(%rsp,%rbx), %rdx
-	xorq	%r14, %rdx
-	movq	-1936(%rsp,%rbx), %rcx
-	xorq	%r15, %rcx
-	movq	%rbp, %rdi
-	movq	%r12, %rsi
-	callq	_RNvMNtCsemcRClSg8DH_9native_vm5fieldNtB2_2EW3mul
-	xorq	%r14, %rax
-	xorq	%r15, %rdx
-	movq	%rax, (%r13,%rbx)
-	movq	%rdx, 8(%r13,%rbx)
-	addq	$16, %rbx
-	cmpq	$4096, %rbx
-	jne	.LBB42_15
-	leaq	8192(%r13), %rsi
-	leaq	104(%rsp), %rdi
+.LBB45_13:
+	movq	-1960(%rsp,%r15), %rbx
+	movq	-1952(%rsp,%r15), %r12
+	movq	-936(%rsp,%r15), %rsi
+	xorq	%rbx, %rsi
+	movq	-928(%rsp,%r15), %rdx
+	xorq	%r12, %rdx
+	movq	%r14, %rdi
+	callq	_RNvMs1_NtCsemcRClSg8DH_9native_vm5fieldNtB5_6Scaled3mul
+	xorq	%rbx, %rax
+	xorq	%r12, %rdx
+	movq	%rax, (%rbp,%r15)
+	movq	%rdx, 8(%rbp,%r15)
+	addq	$16, %r15
+	cmpq	$3072, %r15
+	jne	.LBB45_13
+	leaq	6144(%rbp), %rsi
+	leaq	88(%rsp), %rdi
 	movl	$1024, %edx
 	movq	memcpy@GOTPCREL(%rip), %rbx
 	callq	*%rbx
-	leaq	9216(%r13), %rsi
-	leaq	1128(%rsp), %rdi
+	leaq	7168(%rbp), %rsi
+	leaq	1112(%rsp), %rdi
 	movl	$1024, %edx
 	callq	*%rbx
-	movl	$4096, %ebx
+	movl	$3072, %r15d
 	.p2align	4
-.LBB42_17:
-	movq	-3992(%rsp,%rbx), %r14
-	movq	-3984(%rsp,%rbx), %r15
-	movq	-2968(%rsp,%rbx), %rdx
-	xorq	%r14, %rdx
-	movq	-2960(%rsp,%rbx), %rcx
-	xorq	%r15, %rcx
-	movq	%rbp, %rdi
-	movq	%r12, %rsi
-	callq	_RNvMNtCsemcRClSg8DH_9native_vm5fieldNtB2_2EW3mul
-	xorq	%r14, %rax
-	xorq	%r15, %rdx
-	movq	%rax, (%r13,%rbx)
-	movq	%rdx, 8(%r13,%rbx)
-	addq	$16, %rbx
-	cmpq	$5120, %rbx
-	jne	.LBB42_17
-	leaq	10240(%r13), %rsi
-	leaq	104(%rsp), %rdi
+.LBB45_15:
+	movq	-2984(%rsp,%r15), %rbx
+	movq	-2976(%rsp,%r15), %r12
+	movq	-1960(%rsp,%r15), %rsi
+	xorq	%rbx, %rsi
+	movq	-1952(%rsp,%r15), %rdx
+	xorq	%r12, %rdx
+	movq	%r14, %rdi
+	callq	_RNvMs1_NtCsemcRClSg8DH_9native_vm5fieldNtB5_6Scaled3mul
+	xorq	%rbx, %rax
+	xorq	%r12, %rdx
+	movq	%rax, (%rbp,%r15)
+	movq	%rdx, 8(%rbp,%r15)
+	addq	$16, %r15
+	cmpq	$4096, %r15
+	jne	.LBB45_15
+	leaq	8192(%rbp), %rsi
+	leaq	88(%rsp), %rdi
 	movl	$1024, %edx
 	movq	memcpy@GOTPCREL(%rip), %rbx
 	callq	*%rbx
-	leaq	11264(%r13), %rsi
-	leaq	1128(%rsp), %rdi
+	leaq	9216(%rbp), %rsi
+	leaq	1112(%rsp), %rdi
 	movl	$1024, %edx
 	callq	*%rbx
-	movl	$5128, %ebx
+	movl	$4096, %r15d
 	.p2align	4
-.LBB42_19:
-	movq	-5024(%rsp,%rbx), %r14
-	movq	-5016(%rsp,%rbx), %r15
-	movq	-4000(%rsp,%rbx), %rdx
-	xorq	%r14, %rdx
-	movq	-3992(%rsp,%rbx), %rcx
-	xorq	%r15, %rcx
-	movq	%rbp, %rdi
-	movq	%r12, %rsi
-	callq	_RNvMNtCsemcRClSg8DH_9native_vm5fieldNtB2_2EW3mul
-	xorq	%r14, %rax
-	xorq	%r15, %rdx
-	movq	%rax, -8(%r13,%rbx)
-	movq	%rdx, (%r13,%rbx)
-	addq	$16, %rbx
-	cmpq	$6152, %rbx
-	jne	.LBB42_19
-	leaq	12288(%r13), %rsi
-	leaq	104(%rsp), %rdi
+.LBB45_17:
+	movq	-4008(%rsp,%r15), %rbx
+	movq	-4000(%rsp,%r15), %r12
+	movq	-2984(%rsp,%r15), %rsi
+	xorq	%rbx, %rsi
+	movq	-2976(%rsp,%r15), %rdx
+	xorq	%r12, %rdx
+	movq	%r14, %rdi
+	callq	_RNvMs1_NtCsemcRClSg8DH_9native_vm5fieldNtB5_6Scaled3mul
+	xorq	%rbx, %rax
+	xorq	%r12, %rdx
+	movq	%rax, (%rbp,%r15)
+	movq	%rdx, 8(%rbp,%r15)
+	addq	$16, %r15
+	cmpq	$5120, %r15
+	jne	.LBB45_17
+	leaq	10240(%rbp), %rsi
+	leaq	88(%rsp), %rdi
 	movl	$1024, %edx
 	movq	memcpy@GOTPCREL(%rip), %rbx
 	callq	*%rbx
-	leaq	13312(%r13), %rsi
-	leaq	1128(%rsp), %rdi
+	leaq	11264(%rbp), %rsi
+	leaq	1112(%rsp), %rdi
 	movl	$1024, %edx
 	callq	*%rbx
-	movl	$6152, %ebx
+	movl	$5128, %r15d
 	.p2align	4
-.LBB42_21:
-	movq	-6048(%rsp,%rbx), %r14
-	movq	-6040(%rsp,%rbx), %r15
-	movq	-5024(%rsp,%rbx), %rdx
-	xorq	%r14, %rdx
-	movq	-5016(%rsp,%rbx), %rcx
-	xorq	%r15, %rcx
-	movq	%rbp, %rdi
-	movq	%r12, %rsi
-	callq	_RNvMNtCsemcRClSg8DH_9native_vm5fieldNtB2_2EW3mul
-	xorq	%r14, %rax
-	xorq	%r15, %rdx
-	movq	%rax, -8(%r13,%rbx)
-	movq	%rdx, (%r13,%rbx)
-	addq	$16, %rbx
-	cmpq	$7176, %rbx
-	jne	.LBB42_21
-	leaq	14336(%r13), %rsi
-	leaq	104(%rsp), %rdi
+.LBB45_19:
+	movq	-5040(%rsp,%r15), %rbx
+	movq	-5032(%rsp,%r15), %r12
+	movq	-4016(%rsp,%r15), %rsi
+	xorq	%rbx, %rsi
+	movq	-4008(%rsp,%r15), %rdx
+	xorq	%r12, %rdx
+	movq	%r14, %rdi
+	callq	_RNvMs1_NtCsemcRClSg8DH_9native_vm5fieldNtB5_6Scaled3mul
+	xorq	%rbx, %rax
+	xorq	%r12, %rdx
+	movq	%rax, -8(%rbp,%r15)
+	movq	%rdx, (%rbp,%r15)
+	addq	$16, %r15
+	cmpq	$6152, %r15
+	jne	.LBB45_19
+	leaq	12288(%rbp), %rsi
+	leaq	88(%rsp), %rdi
 	movl	$1024, %edx
 	movq	memcpy@GOTPCREL(%rip), %rbx
 	callq	*%rbx
-	leaq	15360(%r13), %rsi
-	leaq	1128(%rsp), %rdi
+	leaq	13312(%rbp), %rsi
+	leaq	1112(%rsp), %rdi
 	movl	$1024, %edx
 	callq	*%rbx
-	movl	$7168, %ebx
+	movl	$6152, %r15d
 	.p2align	4
-.LBB42_23:
-	movq	-7064(%rsp,%rbx), %r14
-	movq	-7056(%rsp,%rbx), %r15
-	movq	-6040(%rsp,%rbx), %rdx
-	xorq	%r14, %rdx
-	movq	-6032(%rsp,%rbx), %rcx
-	xorq	%r15, %rcx
-	movq	%rbp, %rdi
-	movq	%r12, %rsi
-	callq	_RNvMNtCsemcRClSg8DH_9native_vm5fieldNtB2_2EW3mul
-	xorq	%r14, %rax
-	xorq	%r15, %rdx
-	movq	%rax, (%r13,%rbx)
-	movq	%rdx, 8(%r13,%rbx)
-	addq	$16, %rbx
-	cmpq	$8192, %rbx
-	jne	.LBB42_23
-	movq	2240(%rsp), %rax
-	movq	48(%rax), %r12
-	movq	56(%rax), %rbp
-	leaq	104(%rsp), %rdi
+.LBB45_21:
+	movq	-6064(%rsp,%r15), %rbx
+	movq	-6056(%rsp,%r15), %r12
+	movq	-5040(%rsp,%r15), %rsi
+	xorq	%rbx, %rsi
+	movq	-5032(%rsp,%r15), %rdx
+	xorq	%r12, %rdx
+	movq	%r14, %rdi
+	callq	_RNvMs1_NtCsemcRClSg8DH_9native_vm5fieldNtB5_6Scaled3mul
+	xorq	%rbx, %rax
+	xorq	%r12, %rdx
+	movq	%rax, -8(%rbp,%r15)
+	movq	%rdx, (%rbp,%r15)
+	addq	$16, %r15
+	cmpq	$7176, %r15
+	jne	.LBB45_21
+	leaq	14336(%rbp), %rsi
+	leaq	88(%rsp), %rdi
+	movl	$1024, %edx
+	movq	memcpy@GOTPCREL(%rip), %rbx
+	callq	*%rbx
+	leaq	15360(%rbp), %rsi
+	leaq	1112(%rsp), %rdi
+	movl	$1024, %edx
+	callq	*%rbx
+	movl	$7168, %r15d
+	.p2align	4
+.LBB45_23:
+	movq	-7080(%rsp,%r15), %rbx
+	movq	-7072(%rsp,%r15), %r12
+	movq	-6056(%rsp,%r15), %rsi
+	xorq	%rbx, %rsi
+	movq	-6048(%rsp,%r15), %rdx
+	xorq	%r12, %rdx
+	movq	%r14, %rdi
+	callq	_RNvMs1_NtCsemcRClSg8DH_9native_vm5fieldNtB5_6Scaled3mul
+	xorq	%rbx, %rax
+	xorq	%r12, %rdx
+	movq	%rax, (%rbp,%r15)
+	movq	%rdx, 8(%rbp,%r15)
+	addq	$16, %r15
+	cmpq	$8192, %r15
+	jne	.LBB45_23
+	movq	2224(%rsp), %rax
+	movq	48(%rax), %rsi
+	movq	56(%rax), %rdx
+	movq	%r14, %rdi
+	callq	_RNvMs1_NtCsemcRClSg8DH_9native_vm5fieldNtB5_6Scaled4fill
+	leaq	88(%rsp), %rdi
+	movl	$1024, %edx
+	movq	%rbp, %rsi
+	movq	memcpy@GOTPCREL(%rip), %rbx
+	callq	*%rbx
+	leaq	1112(%rsp), %rdi
 	movl	$1024, %edx
 	movq	%r13, %rsi
+	callq	*%rbx
+	movl	$8, %r15d
+	.p2align	4
+.LBB45_25:
+	movq	80(%rsp,%r15), %rbx
+	movq	88(%rsp,%r15), %r12
+	movq	1104(%rsp,%r15), %rsi
+	xorq	%rbx, %rsi
+	movq	1112(%rsp,%r15), %rdx
+	xorq	%r12, %rdx
+	movq	%r14, %rdi
+	callq	_RNvMs1_NtCsemcRClSg8DH_9native_vm5fieldNtB5_6Scaled3mul
+	xorq	%rbx, %rax
+	xorq	%r12, %rdx
+	movq	%rax, -8(%rbp,%r15)
+	movq	%rdx, (%rbp,%r15)
+	addq	$16, %r15
+	cmpq	$1032, %r15
+	jne	.LBB45_25
+	leaq	88(%rsp), %rdi
+	movl	$1024, %edx
+	movq	16(%rsp), %rsi
 	movq	memcpy@GOTPCREL(%rip), %rbx
 	callq	*%rbx
-	leaq	1128(%rsp), %rdi
+	leaq	1112(%rsp), %rdi
 	movl	$1024, %edx
 	movq	8(%rsp), %rsi
 	callq	*%rbx
-	movl	$8, %ebx
+	movl	$1032, %r15d
 	.p2align	4
-.LBB42_25:
-	movq	96(%rsp,%rbx), %r14
-	movq	104(%rsp,%rbx), %r15
-	movq	1120(%rsp,%rbx), %rdx
-	xorq	%r14, %rdx
-	movq	1128(%rsp,%rbx), %rcx
-	xorq	%r15, %rcx
-	movq	%r12, %rdi
-	movq	%rbp, %rsi
-	callq	_RNvMNtCsemcRClSg8DH_9native_vm5fieldNtB2_2EW3mul
-	xorq	%r14, %rax
-	xorq	%r15, %rdx
-	movq	%rax, -8(%r13,%rbx)
-	movq	%rdx, (%r13,%rbx)
-	addq	$16, %rbx
-	cmpq	$1032, %rbx
-	jne	.LBB42_25
-	leaq	104(%rsp), %rdi
-	movl	$1024, %edx
-	movq	24(%rsp), %rsi
-	movq	memcpy@GOTPCREL(%rip), %rbx
-	callq	*%rbx
-	leaq	1128(%rsp), %rdi
-	movl	$1024, %edx
-	movq	16(%rsp), %rsi
-	callq	*%rbx
-	movl	$1032, %ebx
-	.p2align	4
-.LBB42_27:
-	movq	-928(%rsp,%rbx), %r14
-	movq	-920(%rsp,%rbx), %r15
-	movq	96(%rsp,%rbx), %rdx
-	xorq	%r14, %rdx
-	movq	104(%rsp,%rbx), %rcx
-	xorq	%r15, %rcx
-	movq	%r12, %rdi
-	movq	%rbp, %rsi
-	callq	_RNvMNtCsemcRClSg8DH_9native_vm5fieldNtB2_2EW3mul
-	xorq	%r14, %rax
-	xorq	%r15, %rdx
-	movq	%rax, -8(%r13,%rbx)
-	movq	%rdx, (%r13,%rbx)
-	addq	$16, %rbx
-	cmpq	$2056, %rbx
-	jne	.LBB42_27
-	leaq	104(%rsp), %rdi
-	movl	$1024, %edx
-	movq	48(%rsp), %rsi
-	movq	memcpy@GOTPCREL(%rip), %rbx
-	callq	*%rbx
-	leaq	1128(%rsp), %rdi
-	movl	$1024, %edx
-	movq	40(%rsp), %rsi
-	callq	*%rbx
-	movl	$2048, %ebx
-	.p2align	4
-.LBB42_29:
-	movq	-1944(%rsp,%rbx), %r14
-	movq	-1936(%rsp,%rbx), %r15
-	movq	-920(%rsp,%rbx), %rdx
-	xorq	%r14, %rdx
-	movq	-912(%rsp,%rbx), %rcx
-	xorq	%r15, %rcx
-	movq	%r12, %rdi
-	movq	%rbp, %rsi
-	callq	_RNvMNtCsemcRClSg8DH_9native_vm5fieldNtB2_2EW3mul
-	xorq	%r14, %rax
-	xorq	%r15, %rdx
-	movq	%rax, (%r13,%rbx)
-	movq	%rdx, 8(%r13,%rbx)
-	addq	$16, %rbx
-	cmpq	$3072, %rbx
-	jne	.LBB42_29
-	leaq	104(%rsp), %rdi
+.LBB45_27:
+	movq	-944(%rsp,%r15), %rbx
+	movq	-936(%rsp,%r15), %r12
+	movq	80(%rsp,%r15), %rsi
+	xorq	%rbx, %rsi
+	movq	88(%rsp,%r15), %rdx
+	xorq	%r12, %rdx
+	movq	%r14, %rdi
+	callq	_RNvMs1_NtCsemcRClSg8DH_9native_vm5fieldNtB5_6Scaled3mul
+	xorq	%rbx, %rax
+	xorq	%r12, %rdx
+	movq	%rax, -8(%rbp,%r15)
+	movq	%rdx, (%rbp,%r15)
+	addq	$16, %r15
+	cmpq	$2056, %r15
+	jne	.LBB45_27
+	leaq	88(%rsp), %rdi
 	movl	$1024, %edx
 	movq	32(%rsp), %rsi
 	movq	memcpy@GOTPCREL(%rip), %rbx
 	callq	*%rbx
-	leaq	1128(%rsp), %rdi
-	movl	$1024, %edx
-	leaq	7168(%r13), %rsi
-	callq	*%rbx
-	movl	$3072, %ebx
-	.p2align	4
-.LBB42_31:
-	movq	-2968(%rsp,%rbx), %r14
-	movq	-2960(%rsp,%rbx), %r15
-	movq	-1944(%rsp,%rbx), %rdx
-	xorq	%r14, %rdx
-	movq	-1936(%rsp,%rbx), %rcx
-	xorq	%r15, %rcx
-	movq	%r12, %rdi
-	movq	%rbp, %rsi
-	callq	_RNvMNtCsemcRClSg8DH_9native_vm5fieldNtB2_2EW3mul
-	xorq	%r14, %rax
-	xorq	%r15, %rdx
-	movq	%rax, (%r13,%rbx)
-	movq	%rdx, 8(%r13,%rbx)
-	addq	$16, %rbx
-	cmpq	$4096, %rbx
-	jne	.LBB42_31
-	movq	2240(%rsp), %rax
-	movq	64(%rax), %r12
-	movq	%r13, %rbp
-	movq	72(%rax), %r13
-	leaq	104(%rsp), %rdi
-	movl	$1024, %edx
-	movq	%rbp, %rsi
-	movq	memcpy@GOTPCREL(%rip), %rbx
-	callq	*%rbx
-	leaq	1128(%rsp), %rdi
-	movl	$1024, %edx
-	movq	8(%rsp), %rsi
-	callq	*%rbx
-	movl	$8, %ebx
-	.p2align	4
-.LBB42_33:
-	movq	96(%rsp,%rbx), %r14
-	movq	104(%rsp,%rbx), %r15
-	movq	1120(%rsp,%rbx), %rdx
-	xorq	%r14, %rdx
-	movq	1128(%rsp,%rbx), %rcx
-	xorq	%r15, %rcx
-	movq	%r12, %rdi
-	movq	%r13, %rsi
-	callq	_RNvMNtCsemcRClSg8DH_9native_vm5fieldNtB2_2EW3mul
-	xorq	%r14, %rax
-	xorq	%r15, %rdx
-	movq	%rax, -8(%rbp,%rbx)
-	movq	%rdx, (%rbp,%rbx)
-	addq	$16, %rbx
-	cmpq	$1032, %rbx
-	jne	.LBB42_33
-	leaq	104(%rsp), %rdi
+	leaq	1112(%rsp), %rdi
 	movl	$1024, %edx
 	movq	24(%rsp), %rsi
+	callq	*%rbx
+	movl	$2048, %r15d
+	.p2align	4
+.LBB45_29:
+	movq	-1960(%rsp,%r15), %rbx
+	movq	-1952(%rsp,%r15), %r12
+	movq	-936(%rsp,%r15), %rsi
+	xorq	%rbx, %rsi
+	movq	-928(%rsp,%r15), %rdx
+	xorq	%r12, %rdx
+	movq	%r14, %rdi
+	callq	_RNvMs1_NtCsemcRClSg8DH_9native_vm5fieldNtB5_6Scaled3mul
+	xorq	%rbx, %rax
+	xorq	%r12, %rdx
+	movq	%rax, (%rbp,%r15)
+	movq	%rdx, 8(%rbp,%r15)
+	addq	$16, %r15
+	cmpq	$3072, %r15
+	jne	.LBB45_29
+	leaq	88(%rsp), %rdi
+	movl	$1024, %edx
+	leaq	6144(%rbp), %rsi
 	movq	memcpy@GOTPCREL(%rip), %rbx
 	callq	*%rbx
-	leaq	1128(%rsp), %rdi
+	leaq	1112(%rsp), %rdi
 	movl	$1024, %edx
-	movq	16(%rsp), %rsi
+	leaq	7168(%rbp), %rsi
 	callq	*%rbx
-	movl	$1032, %ebx
+	movl	$3072, %r15d
 	.p2align	4
-.LBB42_35:
-	movq	-928(%rsp,%rbx), %r14
-	movq	-920(%rsp,%rbx), %r15
-	movq	96(%rsp,%rbx), %rdx
-	xorq	%r14, %rdx
-	movq	104(%rsp,%rbx), %rcx
-	xorq	%r15, %rcx
-	movq	%r12, %rdi
-	movq	%r13, %rsi
-	callq	_RNvMNtCsemcRClSg8DH_9native_vm5fieldNtB2_2EW3mul
-	xorq	%r14, %rax
-	xorq	%r15, %rdx
-	movq	%rax, -8(%rbp,%rbx)
-	movq	%rdx, (%rbp,%rbx)
-	addq	$16, %rbx
-	cmpq	$2056, %rbx
-	jne	.LBB42_35
-	movq	2240(%rsp), %rax
-	movq	80(%rax), %r14
-	movq	88(%rax), %r15
-	leaq	104(%rsp), %rdi
+.LBB45_31:
+	movq	-2984(%rsp,%r15), %rbx
+	movq	-2976(%rsp,%r15), %r12
+	movq	-1960(%rsp,%r15), %rsi
+	xorq	%rbx, %rsi
+	movq	-1952(%rsp,%r15), %rdx
+	xorq	%r12, %rdx
+	movq	%r14, %rdi
+	callq	_RNvMs1_NtCsemcRClSg8DH_9native_vm5fieldNtB5_6Scaled3mul
+	xorq	%rbx, %rax
+	xorq	%r12, %rdx
+	movq	%rax, (%rbp,%r15)
+	movq	%rdx, 8(%rbp,%r15)
+	addq	$16, %r15
+	cmpq	$4096, %r15
+	jne	.LBB45_31
+	movq	2224(%rsp), %rax
+	movq	64(%rax), %rsi
+	movq	72(%rax), %rdx
+	movq	%r14, %rdi
+	callq	_RNvMs1_NtCsemcRClSg8DH_9native_vm5fieldNtB5_6Scaled4fill
+	leaq	88(%rsp), %rdi
 	movl	$1024, %edx
 	movq	%rbp, %rsi
 	movq	memcpy@GOTPCREL(%rip), %rbx
 	callq	*%rbx
-	leaq	1128(%rsp), %rdi
+	leaq	1112(%rsp), %rdi
+	movl	$1024, %edx
+	movq	%r13, %rsi
+	callq	*%rbx
+	movl	$8, %r15d
+	.p2align	4
+.LBB45_33:
+	movq	80(%rsp,%r15), %rbx
+	movq	88(%rsp,%r15), %r12
+	movq	1104(%rsp,%r15), %rsi
+	xorq	%rbx, %rsi
+	movq	1112(%rsp,%r15), %rdx
+	xorq	%r12, %rdx
+	movq	%r14, %rdi
+	callq	_RNvMs1_NtCsemcRClSg8DH_9native_vm5fieldNtB5_6Scaled3mul
+	xorq	%rbx, %rax
+	xorq	%r12, %rdx
+	movq	%rax, -8(%rbp,%r15)
+	movq	%rdx, (%rbp,%r15)
+	addq	$16, %r15
+	cmpq	$1032, %r15
+	jne	.LBB45_33
+	leaq	88(%rsp), %rdi
+	movl	$1024, %edx
+	movq	16(%rsp), %rsi
+	movq	memcpy@GOTPCREL(%rip), %rbx
+	callq	*%rbx
+	leaq	1112(%rsp), %rdi
 	movl	$1024, %edx
 	movq	8(%rsp), %rsi
 	callq	*%rbx
-	xorl	%ebx, %ebx
+	movl	$1032, %r15d
 	.p2align	4
-.LBB42_37:
-	leaq	16(%rbx), %r12
-	movq	104(%rsp,%rbx), %r13
-	movq	112(%rsp,%rbx), %rbp
-	movq	1128(%rsp,%rbx), %rdx
-	xorq	%r13, %rdx
-	movq	1136(%rsp,%rbx), %rcx
-	xorq	%rbp, %rcx
+.LBB45_35:
+	movq	-944(%rsp,%r15), %rbx
+	movq	-936(%rsp,%r15), %r12
+	movq	80(%rsp,%r15), %rsi
+	xorq	%rbx, %rsi
+	movq	88(%rsp,%r15), %rdx
+	xorq	%r12, %rdx
 	movq	%r14, %rdi
-	movq	%r15, %rsi
-	callq	_RNvMNtCsemcRClSg8DH_9native_vm5fieldNtB2_2EW3mul
-	xorq	%r13, %rax
-	movq	2248(%rsp), %rcx
-	xorq	%rbp, %rdx
-	movq	%rax, (%rcx,%rbx)
-	movq	%rdx, 8(%rcx,%rbx)
-	movq	%r12, %rbx
-	cmpq	$1024, %r12
-	jne	.LBB42_37
-	movq	56(%rsp), %rbx
-	movq	72(%rsp), %rax
+	callq	_RNvMs1_NtCsemcRClSg8DH_9native_vm5fieldNtB5_6Scaled3mul
+	xorq	%rbx, %rax
+	xorq	%r12, %rdx
+	movq	%rax, -8(%rbp,%r15)
+	movq	%rdx, (%rbp,%r15)
+	addq	$16, %r15
+	cmpq	$2056, %r15
+	jne	.LBB45_35
+	movq	2224(%rsp), %rax
+	movq	80(%rax), %rsi
+	movq	88(%rax), %rdx
+	movq	%r14, %rdi
+	callq	_RNvMs1_NtCsemcRClSg8DH_9native_vm5fieldNtB5_6Scaled4fill
+	leaq	88(%rsp), %rdi
+	movl	$1024, %edx
+	movq	%rbp, %rsi
+	movq	memcpy@GOTPCREL(%rip), %rbx
+	callq	*%rbx
+	leaq	1112(%rsp), %rdi
+	movl	$1024, %edx
+	movq	%r13, %rsi
+	callq	*%rbx
+	xorl	%r15d, %r15d
+	.p2align	4
+.LBB45_37:
+	leaq	16(%r15), %rbx
+	movq	88(%rsp,%r15), %r12
+	movq	96(%rsp,%r15), %r13
+	movq	1112(%rsp,%r15), %rsi
+	xorq	%r12, %rsi
+	movq	1120(%rsp,%r15), %rdx
+	xorq	%r13, %rdx
+	movq	%r14, %rdi
+	callq	_RNvMs1_NtCsemcRClSg8DH_9native_vm5fieldNtB5_6Scaled3mul
+	xorq	%r12, %rax
+	xorq	%r13, %rdx
+	movq	%rax, (%rbp,%r15)
+	movq	%rdx, 8(%rbp,%r15)
+	movq	%rbx, %r15
+	cmpq	$1024, %rbx
+	jne	.LBB45_37
+	movq	40(%rsp), %rbx
+	movq	56(%rsp), %rax
 	movq	%rax, 8(%rbx)
-	movq	64(%rsp), %rax
+	movq	48(%rsp), %rax
 	movq	%rax, 16(%rbx)
 	movl	$1, %eax
-	jmp	.LBB42_3
-.LBB42_2:
+	jmp	.LBB45_3
+.LBB45_2:
 	xorl	%eax, %eax
-.LBB42_3:
+.LBB45_3:
 	movq	%rax, (%rbx)
-	addq	$2152, %rsp
+	addq	$2136, %rsp
 	.cfi_def_cfa_offset 56
 	popq	%rbx
 	.cfi_def_cfa_offset 48
@@ -5344,15 +5847,15 @@ _RNvNtCsemcRClSg8DH_9native_vm10keccak_gkr11keccak_open:
 	popq	%rbp
 	.cfi_def_cfa_offset 8
 	retq
-.Lfunc_end42:
-	.size	_RNvNtCsemcRClSg8DH_9native_vm10keccak_gkr11keccak_open, .Lfunc_end42-_RNvNtCsemcRClSg8DH_9native_vm10keccak_gkr11keccak_open
+.Lfunc_end45:
+	.size	_RNvNtCsemcRClSg8DH_9native_vm10keccak_gkr11keccak_open, .Lfunc_end45-_RNvNtCsemcRClSg8DH_9native_vm10keccak_gkr11keccak_open
 	.cfi_endproc
 
 	.section	.text._RNvNtCsemcRClSg8DH_9native_vm10keccak_gkr12keccak_phase,"ax",@progbits
 	.p2align	4
 	.type	_RNvNtCsemcRClSg8DH_9native_vm10keccak_gkr12keccak_phase,@function
 _RNvNtCsemcRClSg8DH_9native_vm10keccak_gkr12keccak_phase:
-.Lfunc_begin43:
+.Lfunc_begin46:
 	.cfi_startproc
 	pushq	%rbp
 	.cfi_def_cfa_offset 16
@@ -5437,7 +5940,7 @@ _RNvNtCsemcRClSg8DH_9native_vm10keccak_gkr12keccak_phase:
 	cmovbq	%r10, %r15
 	leaq	40(%r15), %r10
 	cmpq	%rbx, %r10
-	ja	.LBB43_2
+	ja	.LBB46_2
 	leaq	10336(%rdx), %rax
 	cmpq	$93, %r11
 	movq	%rcx, %r14
@@ -5462,19 +5965,23 @@ _RNvNtCsemcRClSg8DH_9native_vm10keccak_gkr12keccak_phase:
 	movl	$8, %edx
 	cmovaeq	%rdx, %rbx
 	cmovbq	%rax, %rcx
+	subq	$8, %rsp
+	.cfi_adjust_cfa_offset 8
 	movq	%r13, %rdi
 	movq	%rbp, %rsi
 	movq	%rbx, %rdx
-	leaq	8(%rsp), %r8
+	leaq	16(%rsp), %r8
 	movq	%r14, %r9
+	pushq	472(%rsp)
+	.cfi_adjust_cfa_offset 8
 	pushq	%r12
 	.cfi_adjust_cfa_offset 8
 	pushq	%r15
 	.cfi_adjust_cfa_offset 8
 	callq	_RNvNtCsemcRClSg8DH_9native_vm10keccak_gkr13verify_keccak
-	addq	$16, %rsp
-	.cfi_adjust_cfa_offset -16
-.LBB43_2:
+	addq	$32, %rsp
+	.cfi_adjust_cfa_offset -32
+.LBB46_2:
 	addq	$408, %rsp
 	.cfi_def_cfa_offset 56
 	popq	%rbx
@@ -5490,15 +5997,15 @@ _RNvNtCsemcRClSg8DH_9native_vm10keccak_gkr12keccak_phase:
 	popq	%rbp
 	.cfi_def_cfa_offset 8
 	retq
-.Lfunc_end43:
-	.size	_RNvNtCsemcRClSg8DH_9native_vm10keccak_gkr12keccak_phase, .Lfunc_end43-_RNvNtCsemcRClSg8DH_9native_vm10keccak_gkr12keccak_phase
+.Lfunc_end46:
+	.size	_RNvNtCsemcRClSg8DH_9native_vm10keccak_gkr12keccak_phase, .Lfunc_end46-_RNvNtCsemcRClSg8DH_9native_vm10keccak_gkr12keccak_phase
 	.cfi_endproc
 
 	.section	.text._RNvNtCsemcRClSg8DH_9native_vm10keccak_gkr12slot_weights,"ax",@progbits
 	.p2align	4
 	.type	_RNvNtCsemcRClSg8DH_9native_vm10keccak_gkr12slot_weights,@function
 _RNvNtCsemcRClSg8DH_9native_vm10keccak_gkr12slot_weights:
-.Lfunc_begin44:
+.Lfunc_begin47:
 	.cfi_startproc
 	pushq	%rbp
 	.cfi_def_cfa_offset 16
@@ -5512,8 +6019,8 @@ _RNvNtCsemcRClSg8DH_9native_vm10keccak_gkr12slot_weights:
 	.cfi_def_cfa_offset 48
 	pushq	%rbx
 	.cfi_def_cfa_offset 56
-	subq	$104, %rsp
-	.cfi_def_cfa_offset 160
+	subq	$88, %rsp
+	.cfi_def_cfa_offset 144
 	.cfi_offset %rbx, -56
 	.cfi_offset %r12, -48
 	.cfi_offset %r13, -40
@@ -5522,15 +6029,15 @@ _RNvNtCsemcRClSg8DH_9native_vm10keccak_gkr12slot_weights:
 	.cfi_offset %rbp, -16
 	movq	%r9, 16(%rsp)
 	movq	%r8, 8(%rsp)
-	movq	%rcx, 32(%rsp)
+	movq	%rcx, %r15
+	movq	$0, 24(%rsp)
+	movq	$0, 32(%rsp)
 	movq	$0, 40(%rsp)
 	movq	$0, 48(%rsp)
 	movq	$0, 56(%rsp)
 	movq	$0, 64(%rsp)
 	movq	$0, 72(%rsp)
 	movq	$0, 80(%rsp)
-	movq	$0, 88(%rsp)
-	movq	$0, 96(%rsp)
 	xorl	%eax, %eax
 	subq	$4, %rdi
 	cmovbq	%rax, %rdi
@@ -5541,21 +6048,21 @@ _RNvNtCsemcRClSg8DH_9native_vm10keccak_gkr12slot_weights:
 	movl	$8, %edi
 	cmovaeq	%rcx, %rdi
 	cmovaeq	%rdx, %rax
-	leaq	40(%rsp), %rdx
+	leaq	24(%rsp), %rdx
 	movl	$4, %ecx
 	movq	%rax, %rsi
 	callq	_RNvNtCsemcRClSg8DH_9native_vm5field9eq_kernel
 	movq	%rax, (%rsp)
 	cmpq	$1, %rax
-	jne	.LBB44_11
-	movq	160(%rsp), %rax
+	jne	.LBB47_11
+	movq	144(%rsp), %rax
 	addq	$56, %rax
 	xorl	%ecx, %ecx
 	.p2align	4
-.LBB44_2:
+.LBB47_2:
 	xorl	%edx, %edx
 	.p2align	4
-.LBB44_3:
+.LBB47_3:
 	movq	$0, -56(%rax,%rdx)
 	movq	$0, -48(%rax,%rdx)
 	movq	$0, -40(%rax,%rdx)
@@ -5566,62 +6073,60 @@ _RNvNtCsemcRClSg8DH_9native_vm10keccak_gkr12slot_weights:
 	movq	$0, (%rax,%rdx)
 	addq	$64, %rdx
 	cmpq	$1024, %rdx
-	jne	.LBB44_3
+	jne	.LBB47_3
 	addq	$1024, %rcx
 	addq	$1024, %rax
 	cmpq	$65536, %rcx
-	jne	.LBB44_2
-	xorl	%ecx, %ecx
-	jmp	.LBB44_7
+	jne	.LBB47_2
+	xorl	%r12d, %r12d
+	jmp	.LBB47_7
 	.p2align	4
-.LBB44_6:
-	movq	24(%rsp), %rcx
-	incq	%rcx
-	cmpq	16(%rsp), %rcx
-	je	.LBB44_11
-.LBB44_7:
-	movq	%rcx, %rax
+.LBB47_6:
+	incq	%r12
+	cmpq	16(%rsp), %r12
+	je	.LBB47_11
+.LBB47_7:
+	movq	%r12, %rax
 	shlq	$4, %rax
-	movq	40(%rsp,%rax), %r13
-	movq	48(%rsp,%rax), %rbp
+	movq	24(%rsp,%rax), %rsi
+	movq	32(%rsp,%rax), %rdx
+	movq	152(%rsp), %rdi
+	callq	_RNvMs1_NtCsemcRClSg8DH_9native_vm5fieldNtB5_6Scaled4fill
 	movq	8(%rsp), %rax
-	movq	%rcx, 24(%rsp)
-	addq	%rcx, %rax
+	addq	%r12, %rax
 	leaq	(%rax,%rax,4), %rax
-	leaq	(%rax,%rax,4), %r14
-	xorl	%r15d, %r15d
-	xorl	%ebx, %ebx
-	jmp	.LBB44_8
+	leaq	(%rax,%rax,4), %rbx
+	xorl	%r13d, %r13d
+	xorl	%ebp, %ebp
+	jmp	.LBB47_8
 	.p2align	4
-.LBB44_10:
-	addq	$16, %rbx
-	incq	%r15
-	cmpq	$25600, %rbx
-	je	.LBB44_6
-.LBB44_8:
-	movq	%r15, %r12
-	shrq	$6, %r12
-	addq	%r14, %r12
-	cmpq	$63, %r12
-	ja	.LBB44_10
-	movq	32(%rsp), %rax
-	movq	(%rax,%rbx), %rdx
-	movq	8(%rax,%rbx), %rcx
-	movq	%r13, %rdi
-	movq	%rbp, %rsi
-	callq	_RNvMNtCsemcRClSg8DH_9native_vm5fieldNtB2_2EW3mul
-	movl	%r15d, %ecx
+.LBB47_10:
+	addq	$16, %rbp
+	incq	%r13
+	cmpq	$25600, %rbp
+	je	.LBB47_6
+.LBB47_8:
+	movq	%r13, %r14
+	shrq	$6, %r14
+	addq	%rbx, %r14
+	cmpq	$63, %r14
+	ja	.LBB47_10
+	movq	(%r15,%rbp), %rsi
+	movq	8(%r15,%rbp), %rdx
+	movq	152(%rsp), %rdi
+	callq	_RNvMs1_NtCsemcRClSg8DH_9native_vm5fieldNtB5_6Scaled3mul
+	movl	%r13d, %ecx
 	andl	$63, %ecx
-	shlq	$10, %r12
-	addq	160(%rsp), %r12
+	shlq	$10, %r14
+	addq	144(%rsp), %r14
 	shll	$4, %ecx
-	movq	%rax, (%rcx,%r12)
-	movq	%rdx, 8(%rcx,%r12)
-	jmp	.LBB44_10
-.LBB44_11:
+	movq	%rax, (%rcx,%r14)
+	movq	%rdx, 8(%rcx,%r14)
+	jmp	.LBB47_10
+.LBB47_11:
 	movq	(%rsp), %rax
 	andb	$1, %al
-	addq	$104, %rsp
+	addq	$88, %rsp
 	.cfi_def_cfa_offset 56
 	popq	%rbx
 	.cfi_def_cfa_offset 48
@@ -5636,15 +6141,15 @@ _RNvNtCsemcRClSg8DH_9native_vm10keccak_gkr12slot_weights:
 	popq	%rbp
 	.cfi_def_cfa_offset 8
 	retq
-.Lfunc_end44:
-	.size	_RNvNtCsemcRClSg8DH_9native_vm10keccak_gkr12slot_weights, .Lfunc_end44-_RNvNtCsemcRClSg8DH_9native_vm10keccak_gkr12slot_weights
+.Lfunc_end47:
+	.size	_RNvNtCsemcRClSg8DH_9native_vm10keccak_gkr12slot_weights, .Lfunc_end47-_RNvNtCsemcRClSg8DH_9native_vm10keccak_gkr12slot_weights
 	.cfi_endproc
 
 	.section	.text._RNvNtCsemcRClSg8DH_9native_vm10keccak_gkr12verify_layer,"ax",@progbits
 	.p2align	4
 	.type	_RNvNtCsemcRClSg8DH_9native_vm10keccak_gkr12verify_layer,@function
 _RNvNtCsemcRClSg8DH_9native_vm10keccak_gkr12verify_layer:
-.Lfunc_begin45:
+.Lfunc_begin48:
 	.cfi_startproc
 	pushq	%rbp
 	.cfi_def_cfa_offset 16
@@ -5666,10 +6171,11 @@ _RNvNtCsemcRClSg8DH_9native_vm10keccak_gkr12verify_layer:
 	.cfi_offset %r14, -32
 	.cfi_offset %r15, -24
 	.cfi_offset %rbp, -16
-	movq	%r8, %r15
-	movq	%rcx, %r14
-	movq	%rdx, %r13
-	movq	%rdi, %r12
+	movq	%r9, %r15
+	movq	%r8, %r14
+	movq	%rcx, %rbx
+	movq	%rdx, %rbp
+	movq	%rdi, %r13
 	movq	$0, 448(%rsp)
 	movq	$0, 456(%rsp)
 	movq	$0, 464(%rsp)
@@ -5764,118 +6270,119 @@ _RNvNtCsemcRClSg8DH_9native_vm10keccak_gkr12verify_layer:
 	movq	$0, 1176(%rsp)
 	movq	$0, 1184(%rsp)
 	movq	$0, 1192(%rsp)
-	xorl	%ebx, %ebx
+	xorl	%r12d, %r12d
 	subq	$4, %rsi
-	movl	$0, %ebp
-	cmovaeq	%rsi, %rbp
+	movl	$0, %eax
+	cmovaeq	%rsi, %rax
+	movq	%rax, 16(%rsp)
 	leaq	448(%rsp), %rsi
 	movl	$47, %edx
 	callq	_RNvMs0_NtCsemcRClSg8DH_9native_vm10transcriptNtB5_6TState12read_scalars
 	testb	%al, %al
-	je	.LBB45_50
-	movq	%rbp, 8(%rsp)
-	movq	%r13, 40(%rsp)
-	movq	%r12, 32(%rsp)
-	movq	%r15, 56(%rsp)
-	movq	16(%r14), %rbx
-	leaq	24(%r14), %rcx
+	je	.LBB48_50
+	movq	%rbp, 64(%rsp)
+	movq	%r13, 48(%rsp)
+	movq	%r15, 80(%rsp)
+	movq	%r14, 56(%rsp)
+	movq	16(%rbx), %r12
+	leaq	24(%rbx), %rcx
 	xorl	%eax, %eax
-	cmpq	$17, %rbx
+	cmpq	$17, %r12
 	movl	$8, %edx
 	cmovbq	%rcx, %rdx
-	cmovaeq	%rax, %rbx
-	movq	%r14, 72(%rsp)
-	leaq	16(%r14), %rcx
+	cmovaeq	%rax, %r12
+	movq	%rbx, 88(%rsp)
+	leaq	16(%rbx), %rcx
 	movq	%rcx, 200(%rsp)
-	movq	%rbx, 16(%rsp)
-	andl	$30, %ebx
-	movq	%rdx, 48(%rsp)
+	movq	%r12, 8(%rsp)
+	andl	$30, %r12d
+	movq	%rdx, 24(%rsp)
 	leaq	24(%rdx), %rcx
-	movq	%rcx, 24(%rsp)
-	leaq	.Lanon.a75d6d9e6a8990b4224ef13f18552af8.0(%rip), %r13
-	xorl	%r14d, %r14d
-	xorl	%r12d, %r12d
+	movq	%rcx, 72(%rsp)
+	leaq	.Lanon.a75d6d9e6a8990b4224ef13f18552af8.0(%rip), %rbx
 	xorl	%ebp, %ebp
-	jmp	.LBB45_4
+	xorl	%r13d, %r13d
+	xorl	%r14d, %r14d
+	jmp	.LBB48_4
 	.p2align	4
-.LBB45_2:
+.LBB48_2:
 	xorq	%r8, %rdi
 	xorq	%rdx, %rsi
-.LBB45_3:
+.LBB48_3:
 	leaq	16(%rax), %r15
-	incq	%r12
+	incq	%r13
 	movq	448(%rsp,%rax), %rdx
 	movq	456(%rsp,%rax), %rcx
 	callq	_RNvMNtCsemcRClSg8DH_9native_vm5fieldNtB2_2EW3mul
-	xorq	%rax, %rbp
-	xorq	%rdx, %r14
+	xorq	%rax, %r14
+	xorq	%rdx, %rbp
 	movq	%r15, %rax
 	cmpq	$752, %r15
-	je	.LBB45_17
-.LBB45_4:
-	movq	16(%rsp), %rsi
+	je	.LBB48_17
+.LBB48_4:
+	movq	8(%rsp), %rsi
 	testq	%rsi, %rsi
-	je	.LBB45_7
+	je	.LBB48_7
 	movl	$1, %edx
-	movl	%r12d, %ecx
+	movl	%r13d, %ecx
 	shlq	%cl, %rdx
 	cmpq	$1, %rsi
-	jne	.LBB45_8
+	jne	.LBB48_8
 	xorl	%edi, %edi
 	xorl	%esi, %esi
 	xorl	%ecx, %ecx
-	jmp	.LBB45_15
+	jmp	.LBB48_15
 	.p2align	4
-.LBB45_7:
+.LBB48_7:
 	xorl	%esi, %esi
 	xorl	%edi, %edi
-	jmp	.LBB45_3
+	jmp	.LBB48_3
 	.p2align	4
-.LBB45_8:
-	movq	24(%rsp), %r8
+.LBB48_8:
+	movq	72(%rsp), %r8
 	xorl	%edi, %edi
 	xorl	%esi, %esi
 	xorl	%ecx, %ecx
-	jmp	.LBB45_10
+	jmp	.LBB48_10
 	.p2align	4
-.LBB45_9:
+.LBB48_9:
 	xorq	%r9, %rsi
 	xorq	%r11, %rsi
 	xorq	%r10, %rdi
 	xorq	%r15, %rdi
 	addq	$2, %rcx
 	addq	$32, %r8
-	cmpq	%rcx, %rbx
-	je	.LBB45_14
-.LBB45_10:
-	movq	(%r13,%rcx,8), %r9
+	cmpq	%rcx, %r12
+	je	.LBB48_14
+.LBB48_10:
+	movq	(%rbx,%rcx,8), %r9
 	andq	%rdx, %r9
 	movq	%r9, %r10
-	je	.LBB45_12
+	je	.LBB48_12
 	movq	-16(%r8), %r9
 	movq	-24(%r8), %r10
-.LBB45_12:
-	movq	8(%r13,%rcx,8), %r11
+.LBB48_12:
+	movq	8(%rbx,%rcx,8), %r11
 	andq	%rdx, %r11
 	movq	%r11, %r15
-	je	.LBB45_9
+	je	.LBB48_9
 	movq	(%r8), %r11
 	movq	-8(%r8), %r15
-	jmp	.LBB45_9
+	jmp	.LBB48_9
 	.p2align	4
-.LBB45_14:
-	testb	$1, 16(%rsp)
-	je	.LBB45_3
-.LBB45_15:
-	andq	(%r13,%rcx,8), %rdx
+.LBB48_14:
+	testb	$1, 8(%rsp)
+	je	.LBB48_3
+.LBB48_15:
+	andq	(%rbx,%rcx,8), %rdx
 	movq	%rdx, %r8
-	je	.LBB45_2
+	je	.LBB48_2
 	shlq	$4, %rcx
-	movq	48(%rsp), %r8
+	movq	24(%rsp), %r8
 	movq	8(%r8,%rcx), %rdx
 	movq	(%r8,%rcx), %r8
-	jmp	.LBB45_2
-.LBB45_17:
+	jmp	.LBB48_2
+.LBB48_17:
 	movq	$0, 208(%rsp)
 	movq	$0, 216(%rsp)
 	movq	$0, 224(%rsp)
@@ -5883,38 +6390,37 @@ _RNvNtCsemcRClSg8DH_9native_vm10keccak_gkr12verify_layer:
 	movq	$0, 240(%rsp)
 	movq	$0, 248(%rsp)
 	movq	$0, 256(%rsp)
-	movq	72(%rsp), %r15
-	leaq	288(%r15), %rcx
-	movq	280(%r15), %r13
-	xorl	%ebx, %ebx
-	cmpq	$31, %r13
+	movq	88(%rsp), %rbx
+	leaq	288(%rbx), %r13
+	movq	280(%rbx), %rsi
+	xorl	%r12d, %r12d
+	cmpq	$31, %rsi
 	movl	$8, %eax
-	cmovaeq	%rax, %rcx
+	cmovaeq	%rax, %r13
 	movq	$0, 264(%rsp)
-	cmovaeq	%rbx, %r13
-	movq	8(%rsp), %rdx
-	movq	%rdx, %rdi
+	cmovaeq	%r12, %rsi
+	movq	16(%rsp), %rcx
+	movq	%rcx, %rdi
 	shlq	$4, %rdi
-	movq	%rcx, 24(%rsp)
-	addq	%rcx, %rdi
-	movq	%r13, %rsi
-	subq	%rdx, %rsi
+	addq	%r13, %rdi
+	movq	%rsi, 72(%rsp)
+	subq	%rcx, %rsi
 	cmovbq	%rax, %rdi
-	cmovbq	%rbx, %rsi
+	cmovbq	%r12, %rsi
 	leaq	208(%rsp), %rdx
 	movl	$4, %ecx
 	callq	_RNvNtCsemcRClSg8DH_9native_vm5field9eq_kernel
 	testb	$1, %al
-	je	.LBB45_50
-	leaq	280(%r15), %rax
+	je	.LBB48_50
+	leaq	280(%rbx), %rax
 	movq	%rax, 192(%rsp)
 	movq	56(%rsp), %r12
 	leaq	25600(%r12), %rax
-	movq	%rax, 88(%rsp)
+	movq	%rax, 96(%rsp)
 	movq	208(%rsp), %rdi
 	movq	216(%rsp), %rsi
 	movl	$11, %eax
-	subl	40(%rsp), %eax
+	subl	64(%rsp), %eax
 	shll	$3, %eax
 	leaq	.Lanon.a75d6d9e6a8990b4224ef13f18552af8.1(%rip), %r8
 	movq	(%rax,%r8), %r9
@@ -5922,12 +6428,12 @@ _RNvNtCsemcRClSg8DH_9native_vm10keccak_gkr12verify_layer:
 	xorl	%ecx, %ecx
 	xorl	%eax, %eax
 	xorl	%edx, %edx
-	jmp	.LBB45_21
+	jmp	.LBB48_21
 	.p2align	4
-.LBB45_19:
+.LBB48_19:
 	movq	-16(%r10), %r11
 	movq	-24(%r10), %rbx
-.LBB45_20:
+.LBB48_20:
 	movq	%rdx, %r15
 	xorq	%rbx, %r15
 	movq	%rax, %rbx
@@ -5944,97 +6450,97 @@ _RNvNtCsemcRClSg8DH_9native_vm10keccak_gkr12verify_layer:
 	addq	$2, %rcx
 	addq	$32, %r10
 	cmpq	$64, %rcx
-	je	.LBB45_23
-.LBB45_21:
+	je	.LBB48_23
+.LBB48_21:
 	btq	%rcx, %r9
-	jb	.LBB45_19
+	jb	.LBB48_19
 	xorl	%r11d, %r11d
 	xorl	%ebx, %ebx
-	jmp	.LBB45_20
-.LBB45_23:
-	movq	%r13, 96(%rsp)
+	jmp	.LBB48_20
+.LBB48_23:
+	movq	%r13, 32(%rsp)
 	movq	224(%rsp), %rcx
-	movq	%rcx, 8(%rsp)
+	movq	%rcx, 16(%rsp)
 	movq	232(%rsp), %rcx
-	movq	%rcx, 64(%rsp)
+	movq	%rcx, 40(%rsp)
 	movl	$23, %ecx
-	subl	40(%rsp), %ecx
+	subl	64(%rsp), %ecx
 	shll	$3, %ecx
 	movq	(%rcx,%r8), %r8
 	leaq	25624(%r12), %r9
 	xorl	%ecx, %ecx
-	xorl	%r13d, %r13d
+	xorl	%r12d, %r12d
 	xorl	%ebx, %ebx
-	jmp	.LBB45_26
+	jmp	.LBB48_26
 	.p2align	4
-.LBB45_24:
+.LBB48_24:
 	movq	-16(%r9), %r10
 	movq	-24(%r9), %r11
-.LBB45_25:
+.LBB48_25:
 	movq	%rbx, %r15
 	xorq	%r11, %r15
-	movq	%r13, %r11
+	movq	%r12, %r11
 	movq	%r8, %rbx
 	shrq	%cl, %rbx
 	xorq	%r10, %r11
 	shlq	$62, %rbx
 	sarq	$63, %rbx
-	movq	(%r9), %r13
-	andq	%rbx, %r13
-	xorq	%r11, %r13
+	movq	(%r9), %r12
+	andq	%rbx, %r12
+	xorq	%r11, %r12
 	andq	-8(%r9), %rbx
 	xorq	%r15, %rbx
 	addq	$2, %rcx
 	addq	$32, %r9
 	cmpq	$64, %rcx
-	je	.LBB45_28
-.LBB45_26:
+	je	.LBB48_28
+.LBB48_26:
 	btq	%rcx, %r8
-	jb	.LBB45_24
+	jb	.LBB48_24
 	xorl	%r10d, %r10d
 	xorl	%r11d, %r11d
-	jmp	.LBB45_25
-.LBB45_28:
+	jmp	.LBB48_25
+.LBB48_28:
 	movq	%rax, %rcx
 	callq	_RNvMNtCsemcRClSg8DH_9native_vm5fieldNtB2_2EW3mul
 	movq	%rax, %r15
-	movq	%rdx, %r12
-	movq	8(%rsp), %rdi
-	movq	64(%rsp), %rsi
+	movq	%rdx, %r13
+	movq	16(%rsp), %rdi
+	movq	40(%rsp), %rsi
 	movq	%rbx, %rdx
-	movq	%r13, %rcx
+	movq	%r12, %rcx
 	callq	_RNvMNtCsemcRClSg8DH_9native_vm5fieldNtB2_2EW3mul
-	xorq	%rdx, %r12
+	xorq	%rdx, %r13
 	xorq	%rax, %r15
-	movq	48(%rsp), %rdi
-	movq	16(%rsp), %rsi
+	movq	24(%rsp), %rdi
+	movq	8(%rsp), %rsi
 	callq	_RNvNtCsemcRClSg8DH_9native_vm5field5sum_e
 	movq	%rdx, %rcx
 	movq	%r15, %rdi
-	movq	%r12, %rsi
+	movq	%r13, %rsi
 	movq	%rax, %rdx
 	callq	_RNvMNtCsemcRClSg8DH_9native_vm5fieldNtB2_2EW3mul
-	xorq	%rbp, %rax
-	xorl	%ebx, %ebx
-	movq	72(%rsp), %rcx
+	xorq	%r14, %rax
+	xorl	%r12d, %r12d
+	movq	88(%rsp), %rcx
 	cmpq	(%rcx), %rax
-	jne	.LBB45_50
-	xorq	%r14, %rdx
+	jne	.LBB48_50
+	xorq	%rbp, %rdx
 	cmpq	8(%rcx), %rdx
-	movq	96(%rsp), %r13
-	jne	.LBB45_50
+	movq	32(%rsp), %rbx
+	jne	.LBB48_50
 	movl	$45, %edi
 	callq	_RNvNtCsemcRClSg8DH_9native_vm5field10bit_length
-	xorl	%ebx, %ebx
+	xorl	%r12d, %r12d
 	subl	$3, %eax
-	cmovbl	%ebx, %eax
-	movq	32(%rsp), %rdi
+	cmovbl	%r12d, %eax
+	movq	48(%rsp), %rdi
 	movl	%eax, %esi
 	callq	_RNvMs0_NtCsemcRClSg8DH_9native_vm10transcriptNtB5_6TState5grind
 	testb	%al, %al
-	je	.LBB45_50
-	movq	32(%rsp), %r12
-	movq	%r12, %rdi
+	je	.LBB48_50
+	movq	48(%rsp), %r13
+	movq	%r13, %rdi
 	callq	_RNvMNtCsemcRClSg8DH_9native_vm10transcriptNtB2_7SpongeW7squeeze
 	movq	%rax, %r14
 	movq	%rdx, %r15
@@ -6049,8 +6555,8 @@ _RNvNtCsemcRClSg8DH_9native_vm10keccak_gkr12verify_layer:
 	cmovbq	%rcx, %rdi
 	cmovbq	%rax, %rsi
 	callq	_RNvNtCsemcRClSg8DH_9native_vm5field5sum_e
-	movq	%rax, %rbx
-	movq	%rdx, %rbp
+	movq	%rax, %rbp
+	movq	%rdx, %r12
 	movq	$0, 1200(%rsp)
 	movq	$0, 1208(%rsp)
 	movq	$0, 1216(%rsp)
@@ -6119,11 +6625,11 @@ _RNvNtCsemcRClSg8DH_9native_vm10keccak_gkr12verify_layer:
 	movq	%rdx, %rcx
 	leaq	1200(%rsp), %r10
 	leaq	272(%rsp), %rdi
-	movq	%r12, %rsi
+	movq	%r13, %rsi
 	movq	%rax, %rdx
-	movq	24(%rsp), %r8
-	movq	%r13, %r9
-	pushq	%r13
+	movq	%rbx, %r8
+	movq	72(%rsp), %r9
+	pushq	%r9
 	.cfi_adjust_cfa_offset 8
 	pushq	%r10
 	.cfi_adjust_cfa_offset 8
@@ -6131,7 +6637,7 @@ _RNvNtCsemcRClSg8DH_9native_vm10keccak_gkr12verify_layer:
 	addq	$16, %rsp
 	.cfi_adjust_cfa_offset -16
 	cmpl	$1, 272(%rsp)
-	jne	.LBB45_49
+	jne	.LBB48_49
 	movq	280(%rsp), %rdx
 	movq	288(%rsp), %rcx
 	movq	$0, 272(%rsp)
@@ -6161,16 +6667,16 @@ _RNvNtCsemcRClSg8DH_9native_vm10keccak_gkr12verify_layer:
 	leaq	112(%rsp), %rdi
 	leaq	280(%rsp), %r9
 	movl	$4, %r8d
-	movq	%r12, %rsi
+	movq	%r13, %rsi
 	pushq	$11
 	.cfi_adjust_cfa_offset 8
 	callq	_RINvMs0_NtCsemcRClSg8DH_9native_vm10transcriptNtB6_6TState8sumcheckNCNvB2_14sumcheck_plain0EB8_
 	addq	$16, %rsp
 	.cfi_adjust_cfa_offset -16
 	cmpb	$0, 104(%rsp)
-	je	.LBB45_49
-	movq	112(%rsp), %r15
-	movq	120(%rsp), %r14
+	je	.LBB48_49
+	movq	112(%rsp), %r14
+	movq	120(%rsp), %rbx
 	movq	$0, 104(%rsp)
 	movq	$0, 112(%rsp)
 	movq	$0, 120(%rsp)
@@ -6179,67 +6685,68 @@ _RNvNtCsemcRClSg8DH_9native_vm10keccak_gkr12verify_layer:
 	movq	$0, 144(%rsp)
 	leaq	104(%rsp), %rsi
 	movl	$3, %edx
-	movq	%r12, %rdi
+	movq	%r13, %rdi
 	callq	_RNvMs0_NtCsemcRClSg8DH_9native_vm10transcriptNtB5_6TState12read_scalars
 	testb	%al, %al
-	je	.LBB45_49
+	je	.LBB48_49
 	movq	56(%rsp), %rax
 	leaq	107520(%rax), %rdx
 	leaq	272(%rsp), %rdi
 	movl	$11, %esi
 	movl	$2048, %ecx
-	movq	%rdx, 40(%rsp)
-	callq	_RNvNtCsemcRClSg8DH_9native_vm5field9eq_kernel
+	movq	%rdx, 24(%rsp)
+	movq	80(%rsp), %r8
+	callq	_RNvNtCsemcRClSg8DH_9native_vm5field16eq_kernel_scaled
 	testb	$1, %al
-	je	.LBB45_49
-	movq	104(%rsp), %r13
-	movq	112(%rsp), %r12
-	movq	%r15, 24(%rsp)
+	je	.LBB48_49
+	movq	%rbx, 8(%rsp)
+	movq	104(%rsp), %rbx
+	movq	112(%rsp), %r13
 	movq	120(%rsp), %r15
-	movq	%r14, 16(%rsp)
+	movq	%r14, 40(%rsp)
 	movq	128(%rsp), %r14
 	movq	136(%rsp), %rax
-	movq	%rax, 64(%rsp)
+	movq	%rax, 16(%rsp)
 	movq	144(%rsp), %rax
-	movq	%rax, 80(%rsp)
+	movq	%rax, 64(%rsp)
 	movl	$1600, %esi
 	movl	$1600, %ecx
-	movq	40(%rsp), %rdi
-	movq	88(%rsp), %rdx
+	movq	24(%rsp), %rdi
+	movq	96(%rsp), %rdx
 	callq	_RNvNtCsemcRClSg8DH_9native_vm5field3dot
-	movq	%rax, 48(%rsp)
-	movq	%rdx, 8(%rsp)
-	movq	%rbx, %rdi
-	movq	%rbp, %rsi
+	movq	%rax, 32(%rsp)
+	movq	%rdx, 184(%rsp)
+	movq	%rbp, %rdi
+	movq	%r12, %rsi
+	movq	%rbx, 168(%rsp)
+	movq	%rbx, %rdx
 	movq	%r13, 176(%rsp)
-	movq	%r13, %rdx
-	movq	%r12, 184(%rsp)
-	movq	%r12, %rcx
-	callq	_RNvMNtCsemcRClSg8DH_9native_vm5fieldNtB2_2EW3mul
-	movq	%rax, %r12
-	movq	%rdx, %r13
-	movq	%r15, 168(%rsp)
-	xorq	%r15, %rbx
-	movq	%r14, 160(%rsp)
-	xorq	%r14, %rbp
-	movq	16(%rsp), %r14
-	movq	%rbx, %rdi
-	movq	%rbp, %rsi
-	movq	64(%rsp), %rdx
-	movq	80(%rsp), %rcx
-	callq	_RNvMNtCsemcRClSg8DH_9native_vm5fieldNtB2_2EW3mul
-	xorq	%rax, %r12
-	xorq	%rdx, %r13
-	movq	48(%rsp), %rdi
-	movq	8(%rsp), %rsi
-	movq	%r12, %rdx
-	movq	32(%rsp), %r15
 	movq	%r13, %rcx
 	callq	_RNvMNtCsemcRClSg8DH_9native_vm5fieldNtB2_2EW3mul
-	cmpq	24(%rsp), %rax
-	jne	.LBB45_49
-	cmpq	%r14, %rdx
-	jne	.LBB45_49
+	movq	%rax, %rbx
+	movq	%rdx, %r13
+	movq	%r15, 160(%rsp)
+	xorq	%r15, %rbp
+	movq	%r14, 152(%rsp)
+	xorq	%r14, %r12
+	movq	%rbp, %rdi
+	movq	%r12, %rsi
+	movq	16(%rsp), %rdx
+	movq	64(%rsp), %rcx
+	callq	_RNvMNtCsemcRClSg8DH_9native_vm5fieldNtB2_2EW3mul
+	xorq	%rax, %rbx
+	xorq	%rdx, %r13
+	movq	32(%rsp), %rdi
+	movq	184(%rsp), %rsi
+	movq	%rbx, %rdx
+	movq	8(%rsp), %rbx
+	movq	48(%rsp), %r15
+	movq	%r13, %rcx
+	callq	_RNvMNtCsemcRClSg8DH_9native_vm5fieldNtB2_2EW3mul
+	cmpq	40(%rsp), %rax
+	jne	.LBB48_49
+	cmpq	%rbx, %rdx
+	jne	.LBB48_49
 	movl	$1, %edi
 	callq	_RNvNtCsemcRClSg8DH_9native_vm5field10bit_length
 	xorl	%esi, %esi
@@ -6248,123 +6755,120 @@ _RNvNtCsemcRClSg8DH_9native_vm10keccak_gkr12verify_layer:
 	movq	%r15, %rdi
 	callq	_RNvMs0_NtCsemcRClSg8DH_9native_vm10transcriptNtB5_6TState5grind
 	testb	%al, %al
-	je	.LBB45_49
-	movabsq	$288230376151711742, %rbx
+	je	.LBB48_49
+	movabsq	$288230376151711742, %r14
 	movq	%r15, %rdi
 	callq	_RNvMNtCsemcRClSg8DH_9native_vm10transcriptNtB2_7SpongeW7squeeze
-	movq	%rax, 8(%rsp)
-	movq	%rdx, 32(%rsp)
-	movq	56(%rsp), %rax
-	addq	$51200, %rax
-	movq	%rax, 152(%rsp)
-	xorl	%r12d, %r12d
-	xorl	%r14d, %r14d
-	movq	56(%rsp), %rbp
-	movq	8(%rsp), %r15
-	jmp	.LBB45_42
-.LBB45_40:
-	shlq	$4, %rax
-	addq	40(%rsp), %rax
-	shll	$4, %esi
-	movq	(%rsi,%rax), %rdx
-	movq	8(%rsi,%rax), %rcx
-.LBB45_41:
-	movq	107520(%rbp,%r14), %rax
+	movq	80(%rsp), %rdi
 	movq	%rax, 48(%rsp)
-	movq	107528(%rbp,%r14), %rax
-	movq	%rax, 24(%rsp)
-	movq	%r15, %rdi
-	movq	32(%rsp), %rbx
+	movq	%rax, %rsi
+	movq	%rdx, 40(%rsp)
+	callq	_RNvMs1_NtCsemcRClSg8DH_9native_vm5fieldNtB5_6Scaled4fill
+	movq	56(%rsp), %r8
+	leaq	51200(%r8), %rax
+	movq	%rax, 32(%rsp)
+	xorl	%r15d, %r15d
+	xorl	%r12d, %r12d
+	jmp	.LBB48_42
+.LBB48_40:
+	shlq	$4, %rax
+	addq	24(%rsp), %rax
+	shll	$4, %edi
+	movq	(%rdi,%rax), %rsi
+	movq	8(%rdi,%rax), %rdx
+.LBB48_41:
+	movq	107520(%r8,%r12), %rbp
+	movq	56(%rsp), %rax
+	movq	107528(%rax,%r12), %r13
+	movq	80(%rsp), %r14
+	movq	%r14, %rdi
+	callq	_RNvMs1_NtCsemcRClSg8DH_9native_vm5fieldNtB5_6Scaled3mul
+	xorq	%rax, %rbx
+	xorq	8(%rsp), %rdx
+	movq	%r14, %rdi
 	movq	%rbx, %rsi
-	callq	_RNvMNtCsemcRClSg8DH_9native_vm5fieldNtB2_2EW3mul
-	movq	16(%rsp), %rcx
-	xorq	%rax, %rcx
-	xorq	%rdx, %r13
-	movq	%r15, %rdi
-	movq	%rbx, %rsi
-	movq	%rcx, %rdx
-	movq	%r13, %rcx
-	callq	_RNvMNtCsemcRClSg8DH_9native_vm5fieldNtB2_2EW3mul
-	xorq	48(%rsp), %rax
-	xorq	24(%rsp), %rdx
-	movq	%rax, 51200(%rbp,%r14)
-	movq	%rdx, 51208(%rbp,%r14)
-	addq	$16, %r14
-	incq	%r12
-	cmpq	$25600, %r14
-	movabsq	$288230376151711742, %rbx
-	je	.LBB45_47
-.LBB45_42:
-	movq	%r12, %rcx
+	callq	_RNvMs1_NtCsemcRClSg8DH_9native_vm5fieldNtB5_6Scaled3mul
+	xorq	%rbp, %rax
+	xorq	%r13, %rdx
+	movq	56(%rsp), %r8
+	movq	%rax, 51200(%r8,%r12)
+	movq	%rdx, 51208(%r8,%r12)
+	addq	$16, %r12
+	incq	%r15
+	cmpq	$25600, %r12
+	movabsq	$288230376151711742, %r14
+	je	.LBB48_47
+.LBB48_42:
+	movq	%r15, %rcx
 	shrq	$6, %rcx
-	movl	%r12d, %esi
+	movl	%r15d, %edi
 	movq	%rcx, %rax
 	movabsq	$3689348814741910324, %rdx
 	mulq	%rdx
-	andl	$63, %esi
+	andl	$63, %edi
 	leaq	(%rdx,%rdx,4), %rax
 	subq	%rax, %rcx
-	leaq	1(%rbx,%rcx), %rdi
+	leaq	1(%r14,%rcx), %rsi
 	movl	$4, %eax
-	cmoveq	%rax, %rdi
-	movq	%r12, %rax
+	cmoveq	%rax, %rsi
+	movq	%r15, %rax
 	movabsq	$-3689348814741910323, %rdx
 	mulq	%rdx
 	shrq	$8, %rdx
 	leaq	(%rdx,%rdx,4), %rax
-	addq	%rax, %rdi
-	shlq	$6, %rdi
-	cmpq	$2047, %rdi
-	ja	.LBB45_44
-	shlq	$4, %rdi
-	addq	40(%rsp), %rdi
-	movl	%esi, %edx
+	addq	%rax, %rsi
+	shlq	$6, %rsi
+	cmpq	$2047, %rsi
+	ja	.LBB48_44
+	shlq	$4, %rsi
+	addq	24(%rsp), %rsi
+	movl	%edi, %edx
 	shll	$4, %edx
-	movq	(%rdx,%rdi), %r8
-	movq	%r8, 16(%rsp)
-	movq	8(%rdx,%rdi), %r13
-	jmp	.LBB45_45
-.LBB45_44:
-	movq	$0, 16(%rsp)
-	xorl	%r13d, %r13d
-.LBB45_45:
+	movq	(%rdx,%rsi), %rbx
+	movq	8(%rdx,%rsi), %rdx
+	movq	%rdx, 8(%rsp)
+	jmp	.LBB48_45
+.LBB48_44:
+	xorl	%ebx, %ebx
+	movq	$0, 8(%rsp)
+.LBB48_45:
 	cmpq	$2, %rcx
-	movq	%rbx, %rdx
-	movl	$3, %edi
-	cmovbq	%rdi, %rdx
+	movq	%r14, %rdx
+	movl	$3, %esi
+	cmovbq	%rsi, %rdx
 	addq	%rcx, %rax
 	addq	%rdx, %rax
 	shlq	$6, %rax
 	cmpq	$2047, %rax
-	jbe	.LBB45_40
+	jbe	.LBB48_40
+	xorl	%esi, %esi
 	xorl	%edx, %edx
-	xorl	%ecx, %ecx
-	jmp	.LBB45_41
-.LBB45_47:
-	movq	56(%rsp), %rdx
-	leaq	76800(%rdx), %rsi
-	addq	$102400, %rdx
-	movq	152(%rsp), %rdi
-	movq	88(%rsp), %rcx
+	jmp	.LBB48_41
+.LBB48_47:
+	leaq	76800(%r8), %rsi
+	addq	$102400, %r8
+	movq	32(%rsp), %rdi
+	movq	%r8, %rdx
+	movq	96(%rsp), %rcx
 	callq	_RNvNtCsemcRClSg8DH_9native_vm10keccak_gkr16linear_transpose
-	movq	8(%rsp), %rbx
+	movq	48(%rsp), %rbx
 	movq	%rbx, %rdi
-	movq	32(%rsp), %r14
+	movq	40(%rsp), %r14
 	movq	%r14, %rsi
-	movq	64(%rsp), %rdx
-	movq	80(%rsp), %rcx
+	movq	16(%rsp), %rdx
+	movq	64(%rsp), %rcx
 	callq	_RNvMNtCsemcRClSg8DH_9native_vm5fieldNtB2_2EW3mul
-	movq	168(%rsp), %r8
+	movq	160(%rsp), %r8
 	xorq	%rax, %r8
-	movq	160(%rsp), %rcx
+	movq	152(%rsp), %rcx
 	xorq	%rdx, %rcx
 	movq	%rbx, %rdi
 	movq	%r14, %rsi
 	movq	%r8, %rdx
 	callq	_RNvMNtCsemcRClSg8DH_9native_vm5fieldNtB2_2EW3mul
-	xorq	176(%rsp), %rax
-	xorq	184(%rsp), %rdx
-	movq	72(%rsp), %rbx
+	xorq	168(%rsp), %rax
+	xorq	176(%rsp), %rdx
+	movq	88(%rsp), %rbx
 	movq	%rax, (%rbx)
 	movq	%rdx, 8(%rbx)
 	leaq	1680(%rsp), %rsi
@@ -6374,16 +6878,16 @@ _RNvNtCsemcRClSg8DH_9native_vm10keccak_gkr12verify_layer:
 	movq	$0, 280(%rbx)
 	leaq	1200(%rsp), %rsi
 	movq	192(%rsp), %rdi
-	movq	96(%rsp), %rdx
+	movq	72(%rsp), %rdx
 	callq	_RNvMNtCsemcRClSg8DH_9native_vm3bufINtB2_3BufNtNtB4_5field2EWKj1e_E6extendB4_
 	testb	%al, %al
-	je	.LBB45_49
-	movb	$1, %bl
-	jmp	.LBB45_50
-.LBB45_49:
-	xorl	%ebx, %ebx
-.LBB45_50:
-	movl	%ebx, %eax
+	je	.LBB48_49
+	movb	$1, %r12b
+	jmp	.LBB48_50
+.LBB48_49:
+	xorl	%r12d, %r12d
+.LBB48_50:
+	movl	%r12d, %eax
 	addq	$1944, %rsp
 	.cfi_def_cfa_offset 56
 	popq	%rbx
@@ -6399,15 +6903,15 @@ _RNvNtCsemcRClSg8DH_9native_vm10keccak_gkr12verify_layer:
 	popq	%rbp
 	.cfi_def_cfa_offset 8
 	retq
-.Lfunc_end45:
-	.size	_RNvNtCsemcRClSg8DH_9native_vm10keccak_gkr12verify_layer, .Lfunc_end45-_RNvNtCsemcRClSg8DH_9native_vm10keccak_gkr12verify_layer
+.Lfunc_end48:
+	.size	_RNvNtCsemcRClSg8DH_9native_vm10keccak_gkr12verify_layer, .Lfunc_end48-_RNvNtCsemcRClSg8DH_9native_vm10keccak_gkr12verify_layer
 	.cfi_endproc
 
 	.section	.text._RNvNtCsemcRClSg8DH_9native_vm10keccak_gkr13verify_keccak,"ax",@progbits
 	.p2align	4
 	.type	_RNvNtCsemcRClSg8DH_9native_vm10keccak_gkr13verify_keccak,@function
 _RNvNtCsemcRClSg8DH_9native_vm10keccak_gkr13verify_keccak:
-.Lfunc_begin46:
+.Lfunc_begin49:
 	.cfi_startproc
 	pushq	%rbp
 	.cfi_def_cfa_offset 16
@@ -6421,51 +6925,49 @@ _RNvNtCsemcRClSg8DH_9native_vm10keccak_gkr13verify_keccak:
 	.cfi_def_cfa_offset 48
 	pushq	%rbx
 	.cfi_def_cfa_offset 56
-	subq	$3240, %rsp
-	.cfi_def_cfa_offset 3296
+	subq	$3256, %rsp
+	.cfi_def_cfa_offset 3312
 	.cfi_offset %rbx, -56
 	.cfi_offset %r12, -48
 	.cfi_offset %r13, -40
 	.cfi_offset %r14, -32
 	.cfi_offset %r15, -24
 	.cfi_offset %rbp, -16
-	movq	%r9, (%rsp)
+	movq	%r9, 8(%rsp)
 	movq	%r8, %r14
 	movq	%rcx, %r15
 	movq	%rsi, %rbx
-	xorl	%r13d, %r13d
-	movq	%rsi, 16(%rsp)
+	xorl	%ebp, %ebp
+	movq	%rsi, 24(%rsp)
 	subq	$4, %rbx
-	cmovbq	%r13, %rbx
-	movq	%rdi, %rbp
-	movq	%rcx, %r12
-	subq	$4, %r12
+	cmovbq	%rbp, %rbx
+	movq	%rdi, %r12
+	movq	%rcx, %r13
+	subq	$4, %r13
 	movl	$4, %eax
 	cmovbq	%rcx, %rax
-	movq	%rax, 88(%rsp)
-	cmovbq	%r13, %r12
-	movq	%rdx, 24(%rsp)
+	movq	%rax, 104(%rsp)
+	cmovbq	%rbp, %r13
+	movq	%rdx, 32(%rsp)
 	leaq	64(%rdx), %rax
 	movl	$8, %ecx
 	cmovaeq	%rax, %rcx
-	movq	%rcx, 80(%rsp)
+	movq	%rcx, 96(%rsp)
 	movl	$5, %edi
 	callq	_RNvNtCsemcRClSg8DH_9native_vm5field10bit_length
 	subl	$3, %eax
-	cmovbl	%r13d, %eax
-	movq	%rbp, %rdi
+	cmovbl	%ebp, %eax
+	movq	%r12, %rdi
 	movl	%eax, %esi
 	callq	_RNvMs0_NtCsemcRClSg8DH_9native_vm10transcriptNtB5_6TState5grind
 	testb	%al, %al
-	je	.LBB46_32
-	movq	$0, 96(%rsp)
-	movq	$0, 104(%rsp)
-	leaq	96(%rsp), %rsi
+	je	.LBB49_32
+	movq	$0, 112(%rsp)
+	movq	$0, 120(%rsp)
+	leaq	112(%rsp), %rsi
 	movl	$1, %edx
-	movq	%rbp, %rdi
+	movq	%r12, %rdi
 	callq	_RNvMs0_NtCsemcRClSg8DH_9native_vm10transcriptNtB5_6TState17sample_challenges
-	movq	$0, 272(%rsp)
-	movq	$0, 280(%rsp)
 	movq	$0, 288(%rsp)
 	movq	$0, 296(%rsp)
 	movq	$0, 304(%rsp)
@@ -6474,177 +6976,190 @@ _RNvNtCsemcRClSg8DH_9native_vm10keccak_gkr13verify_keccak:
 	movq	$0, 328(%rsp)
 	movq	$0, 336(%rsp)
 	movq	$0, 344(%rsp)
-	leaq	272(%rsp), %rsi
+	movq	$0, 352(%rsp)
+	movq	$0, 360(%rsp)
+	leaq	288(%rsp), %rsi
 	movl	$5, %edx
-	movq	%rbp, %rdi
+	movq	%r12, %rdi
 	callq	_RNvMs0_NtCsemcRClSg8DH_9native_vm10transcriptNtB5_6TState17sample_challenges
-	leaq	936(%rsp), %rdi
-	movq	%rbp, %rsi
+	leaq	952(%rsp), %rdi
+	movq	%r12, %rsi
 	callq	_RNvMs0_NtCsemcRClSg8DH_9native_vm10transcriptNtB5_6TState11read_scalar
-	cmpl	$1, 936(%rsp)
-	jne	.LBB46_31
-	movq	944(%rsp), %r13
-	movq	952(%rsp), %rax
+	cmpl	$1, 952(%rsp)
+	jne	.LBB49_31
+	movq	960(%rsp), %rbp
+	movq	968(%rsp), %rax
 	subq	$8, %rsp
 	.cfi_adjust_cfa_offset 8
-	leaq	944(%rsp), %rdi
-	leaq	104(%rsp), %rcx
-	leaq	280(%rsp), %r8
-	movq	32(%rsp), %rsi
+	leaq	960(%rsp), %rdi
+	leaq	120(%rsp), %rcx
+	leaq	296(%rsp), %r8
+	movq	40(%rsp), %rsi
 	movq	%r15, %rdx
 	movq	%r14, %r9
-	pushq	8(%rsp)
+	pushq	16(%rsp)
 	.cfi_adjust_cfa_offset 8
-	movq	%rax, 48(%rsp)
+	movq	%rax, 56(%rsp)
 	pushq	%rax
 	.cfi_adjust_cfa_offset 8
-	pushq	%r13
+	pushq	%rbp
 	.cfi_adjust_cfa_offset 8
 	callq	_RNvNtCsemcRClSg8DH_9native_vm10keccak_gkr11first_claim
 	addq	$32, %rsp
 	.cfi_adjust_cfa_offset -32
-	cmpb	$0, 936(%rsp)
-	je	.LBB46_31
-	movq	%r13, 72(%rsp)
-	leaq	944(%rsp), %rsi
-	leaq	2480(%rsp), %r14
-	movq	%rbp, 8(%rsp)
-	movq	memcpy@GOTPCREL(%rip), %r13
+	cmpb	$0, 952(%rsp)
+	je	.LBB49_31
+	movq	%rbp, 88(%rsp)
+	leaq	960(%rsp), %rsi
+	leaq	2496(%rsp), %r14
+	movq	%r12, 16(%rsp)
+	movq	memcpy@GOTPCREL(%rip), %rbp
 	movl	$280, %edx
 	movq	%r14, %rdi
-	callq	*%r13
-	movq	1224(%rsp), %rbp
-	leaq	1232(%rsp), %rsi
-	leaq	2760(%rsp), %r15
+	callq	*%rbp
+	movq	1240(%rsp), %r12
+	leaq	1248(%rsp), %rsi
+	leaq	2776(%rsp), %r15
 	movl	$480, %edx
 	movq	%r15, %rdi
-	callq	*%r13
-	leaq	1712(%rsp), %rdi
+	callq	*%rbp
+	leaq	1728(%rsp), %rdi
 	movl	$280, %edx
 	movq	%r14, %rsi
-	callq	*%r13
-	movq	%rbp, 1992(%rsp)
-	leaq	2000(%rsp), %rdi
+	callq	*%rbp
+	movq	%r12, 2008(%rsp)
+	leaq	2016(%rsp), %rdi
 	movl	$480, %edx
 	movq	%r15, %rsi
-	callq	*%r13
-	leaq	936(%rsp), %rdi
+	callq	*%rbp
+	leaq	952(%rsp), %rdi
 	movl	$280, %edx
 	movq	%r14, %rsi
-	callq	*%r13
-	movq	%rbp, 64(%rsp)
-	movq	%rbp, 1216(%rsp)
-	leaq	1224(%rsp), %rdi
+	callq	*%rbp
+	movq	%r12, 80(%rsp)
+	movq	%r12, 1232(%rsp)
+	movq	3312(%rsp), %r12
+	leaq	1240(%rsp), %rdi
 	movl	$480, %edx
 	movq	%r15, %rsi
-	callq	*%r13
-	movq	(%rsp), %rax
-	leaq	25600(%rax), %rbp
+	callq	*%rbp
+	movq	8(%rsp), %rax
+	leaq	25600(%rax), %rdi
 	movl	$25600, %edx
-	movq	%rbp, %rdi
-	movq	(%rsp), %rsi
-	callq	*%r13
-	movq	(%rsp), %r13
-	movq	8(%rsp), %r14
+	movq	%rdi, 72(%rsp)
+	movq	8(%rsp), %rsi
+	callq	*%rbp
+	movq	8(%rsp), %rbp
+	movq	16(%rsp), %r14
 	movq	%r14, %rdi
-	movq	16(%rsp), %r15
+	movq	24(%rsp), %r15
 	movq	%r15, %rsi
 	xorl	%edx, %edx
-	leaq	936(%rsp), %rcx
-	movq	%r13, %r8
+	leaq	952(%rsp), %rcx
+	movq	%rbp, %r8
+	movq	%r12, %r9
 	callq	_RNvNtCsemcRClSg8DH_9native_vm10keccak_gkr12verify_layer
 	testb	%al, %al
-	je	.LBB46_31
-	leaq	936(%rsp), %rcx
+	je	.LBB49_31
+	leaq	952(%rsp), %rcx
 	movl	$1, %edx
 	movq	%r14, %rdi
 	movq	%r15, %rsi
-	movq	%r13, %r8
+	movq	%rbp, %r8
+	movq	%r12, %r9
 	callq	_RNvNtCsemcRClSg8DH_9native_vm10keccak_gkr12verify_layer
 	testb	%al, %al
-	je	.LBB46_31
-	leaq	936(%rsp), %rcx
+	je	.LBB49_31
+	leaq	952(%rsp), %rcx
 	movl	$2, %edx
 	movq	%r14, %rdi
 	movq	%r15, %rsi
-	movq	%r13, %r8
+	movq	%rbp, %r8
+	movq	%r12, %r9
 	callq	_RNvNtCsemcRClSg8DH_9native_vm10keccak_gkr12verify_layer
 	testb	%al, %al
-	je	.LBB46_31
-	leaq	936(%rsp), %rcx
+	je	.LBB49_31
+	leaq	952(%rsp), %rcx
 	movl	$3, %edx
 	movq	%r14, %rdi
 	movq	%r15, %rsi
-	movq	%r13, %r8
+	movq	%rbp, %r8
+	movq	%r12, %r9
 	callq	_RNvNtCsemcRClSg8DH_9native_vm10keccak_gkr12verify_layer
 	testb	%al, %al
-	je	.LBB46_31
-	leaq	936(%rsp), %rcx
+	je	.LBB49_31
+	leaq	952(%rsp), %rcx
 	movl	$4, %edx
 	movq	%r14, %rdi
 	movq	%r15, %rsi
-	movq	%r13, %r8
+	movq	%rbp, %r8
+	movq	%r12, %r9
 	callq	_RNvNtCsemcRClSg8DH_9native_vm10keccak_gkr12verify_layer
 	testb	%al, %al
-	je	.LBB46_31
-	leaq	936(%rsp), %rcx
+	je	.LBB49_31
+	leaq	952(%rsp), %rcx
 	movl	$5, %edx
 	movq	%r14, %rdi
 	movq	%r15, %rsi
-	movq	%r13, %r8
+	movq	%rbp, %r8
+	movq	%r12, %r9
 	callq	_RNvNtCsemcRClSg8DH_9native_vm10keccak_gkr12verify_layer
 	testb	%al, %al
-	je	.LBB46_31
-	leaq	936(%rsp), %rcx
+	je	.LBB49_31
+	leaq	952(%rsp), %rcx
 	movl	$6, %edx
 	movq	%r14, %rdi
 	movq	%r15, %rsi
-	movq	%r13, %r8
+	movq	%rbp, %r8
+	movq	%r12, %r9
 	callq	_RNvNtCsemcRClSg8DH_9native_vm10keccak_gkr12verify_layer
 	testb	%al, %al
-	je	.LBB46_31
-	leaq	936(%rsp), %rcx
+	je	.LBB49_31
+	leaq	952(%rsp), %rcx
 	movl	$7, %edx
 	movq	%r14, %rdi
 	movq	%r15, %rsi
-	movq	%r13, %r8
+	movq	%rbp, %r8
+	movq	%r12, %r9
 	callq	_RNvNtCsemcRClSg8DH_9native_vm10keccak_gkr12verify_layer
 	testb	%al, %al
-	je	.LBB46_31
-	leaq	936(%rsp), %rcx
+	je	.LBB49_31
+	leaq	952(%rsp), %rcx
 	movl	$8, %edx
 	movq	%r14, %rdi
 	movq	%r15, %rsi
-	movq	%r13, %r8
+	movq	%rbp, %r8
+	movq	%r12, %r9
 	callq	_RNvNtCsemcRClSg8DH_9native_vm10keccak_gkr12verify_layer
 	testb	%al, %al
-	je	.LBB46_31
-	leaq	936(%rsp), %rcx
+	je	.LBB49_31
+	leaq	952(%rsp), %rcx
 	movl	$9, %edx
 	movq	%r14, %rdi
 	movq	%r15, %rsi
-	movq	%r13, %r8
+	movq	%rbp, %r8
+	movq	%r12, %r9
 	callq	_RNvNtCsemcRClSg8DH_9native_vm10keccak_gkr12verify_layer
 	testb	%al, %al
-	je	.LBB46_31
-	leaq	936(%rsp), %rcx
+	je	.LBB49_31
+	leaq	952(%rsp), %rcx
 	movl	$10, %edx
 	movq	%r14, %rdi
 	movq	%r15, %rsi
-	movq	%r13, %r8
+	movq	%rbp, %r8
+	movq	%r12, %r9
 	callq	_RNvNtCsemcRClSg8DH_9native_vm10keccak_gkr12verify_layer
 	testb	%al, %al
-	je	.LBB46_31
-	leaq	936(%rsp), %rcx
+	je	.LBB49_31
+	leaq	952(%rsp), %rcx
 	movl	$11, %edx
 	movq	%r14, %rdi
 	movq	%r15, %rsi
-	movq	%r13, %r8
+	movq	%rbp, %r8
+	movq	%r12, %r9
 	callq	_RNvNtCsemcRClSg8DH_9native_vm10keccak_gkr12verify_layer
 	testb	%al, %al
-	je	.LBB46_31
-	movq	$0, 176(%rsp)
-	movq	$0, 184(%rsp)
+	je	.LBB49_31
 	movq	$0, 192(%rsp)
 	movq	$0, 200(%rsp)
 	movq	$0, 208(%rsp)
@@ -6654,59 +7169,64 @@ _RNvNtCsemcRClSg8DH_9native_vm10keccak_gkr13verify_keccak:
 	movq	$0, 240(%rsp)
 	movq	$0, 248(%rsp)
 	movq	$0, 256(%rsp)
+	movq	$0, 264(%rsp)
+	movq	$0, 272(%rsp)
 	xorl	%r8d, %r8d
-	movq	64(%rsp), %rax
+	movq	80(%rsp), %rax
 	cmpq	$31, %rax
 	movl	$8, %ecx
-	leaq	2000(%rsp), %rdx
+	leaq	2016(%rsp), %rdx
 	cmovbq	%rdx, %rcx
-	movq	$0, 264(%rsp)
+	movq	$0, 280(%rsp)
 	cmovbq	%rax, %r8
-	leaq	140288(%r13), %r10
-	leaq	176(%rsp), %rax
-	leaq	352(%rsp), %rdi
+	leaq	140288(%rbp), %r10
+	subq	$8, %rsp
+	.cfi_adjust_cfa_offset 8
+	leaq	200(%rsp), %rax
+	leaq	376(%rsp), %rdi
 	movq	%r14, %rsi
 	movq	%r15, %rdx
-	movq	%r13, %r9
-	movq	%r10, %r13
+	movq	%rbp, %r9
+	movq	%r12, %rbp
+	pushq	%r12
+	.cfi_adjust_cfa_offset 8
+	movq	%r10, %r12
 	pushq	%r10
 	.cfi_adjust_cfa_offset 8
 	pushq	%rax
 	.cfi_adjust_cfa_offset 8
-	pushq	48(%rsp)
+	pushq	72(%rsp)
 	.cfi_adjust_cfa_offset 8
-	pushq	96(%rsp)
+	pushq	128(%rsp)
 	.cfi_adjust_cfa_offset 8
 	pushq	$1
 	.cfi_adjust_cfa_offset 8
 	pushq	$1
 	.cfi_adjust_cfa_offset 8
 	callq	_RNvNtCsemcRClSg8DH_9native_vm10keccak_gkr11keccak_open
-	addq	$48, %rsp
-	.cfi_adjust_cfa_offset -48
-	cmpl	$1, 352(%rsp)
-	jne	.LBB46_31
-	movq	360(%rsp), %r15
-	movq	368(%rsp), %r14
-	leaq	352(%rsp), %rdi
-	movq	8(%rsp), %rsi
+	addq	$64, %rsp
+	.cfi_adjust_cfa_offset -64
+	cmpl	$1, 368(%rsp)
+	jne	.LBB49_31
+	movq	376(%rsp), %r15
+	movq	384(%rsp), %r14
+	leaq	368(%rsp), %rdi
+	movq	16(%rsp), %rsi
 	callq	_RNvMs0_NtCsemcRClSg8DH_9native_vm10transcriptNtB5_6TState11read_scalar
-	cmpb	$0, 352(%rsp)
-	je	.LBB46_31
-	movq	360(%rsp), %rdx
-	movq	368(%rsp), %rcx
-	movq	(%rsp), %rax
+	cmpb	$0, 368(%rsp)
+	je	.LBB49_31
+	movq	376(%rsp), %rdx
+	movq	384(%rsp), %rcx
+	movq	8(%rsp), %rax
 	movq	140288(%rax), %rdi
 	movq	140296(%rax), %rsi
-	movq	%rdx, (%rsp)
-	movq	%rcx, 32(%rsp)
+	movq	%rdx, 8(%rsp)
+	movq	%rcx, 40(%rsp)
 	callq	_RNvMNtCsemcRClSg8DH_9native_vm5fieldNtB2_2EW3mul
 	cmpq	%r15, %rax
-	jne	.LBB46_31
+	jne	.LBB49_31
 	cmpq	%r14, %rdx
-	jne	.LBB46_31
-	movq	$0, 360(%rsp)
-	movq	$0, 368(%rsp)
+	jne	.LBB49_31
 	movq	$0, 376(%rsp)
 	movq	$0, 384(%rsp)
 	movq	$0, 392(%rsp)
@@ -6777,158 +7297,164 @@ _RNvNtCsemcRClSg8DH_9native_vm10keccak_gkr13verify_keccak:
 	movq	$0, 912(%rsp)
 	movq	$0, 920(%rsp)
 	movq	$0, 928(%rsp)
-	movq	$0, 352(%rsp)
-	leaq	352(%rsp), %rdi
-	movq	24(%rsp), %rsi
-	movq	88(%rsp), %rdx
+	movq	$0, 936(%rsp)
+	movq	$0, 944(%rsp)
+	movq	$0, 368(%rsp)
+	leaq	368(%rsp), %rdi
+	movq	32(%rsp), %rsi
+	movq	104(%rsp), %rdx
 	callq	_RNvMNtCsemcRClSg8DH_9native_vm3bufINtB2_3BufNtNtB4_5field2EWKj24_E6extendB4_
 	testb	%al, %al
-	je	.LBB46_31
-	leaq	352(%rsp), %rdi
-	movq	80(%rsp), %rsi
-	movq	%r12, %rdx
+	je	.LBB49_31
+	leaq	368(%rsp), %rdi
+	movq	96(%rsp), %rsi
+	movq	%r13, %rdx
 	callq	_RNvMNtCsemcRClSg8DH_9native_vm3bufINtB2_3BufNtNtB4_5field2EWKj24_E6extendB4_
 	testb	%al, %al
-	je	.LBB46_31
-	leaq	352(%rsp), %rdi
-	leaq	176(%rsp), %r12
+	je	.LBB49_31
+	leaq	368(%rsp), %rdi
+	leaq	192(%rsp), %r13
 	movl	$6, %edx
-	movq	%r12, %rsi
+	movq	%r13, %rsi
 	callq	_RNvMNtCsemcRClSg8DH_9native_vm3bufINtB2_3BufNtNtB4_5field2EWKj24_E6extendB4_
 	testb	%al, %al
-	je	.LBB46_31
-	movq	3296(%rsp), %rdi
-	leaq	360(%rsp), %rax
-	movq	352(%rsp), %rsi
+	je	.LBB49_31
+	movq	3320(%rsp), %rdi
+	leaq	376(%rsp), %rax
+	movq	368(%rsp), %rsi
 	xorl	%ecx, %ecx
 	cmpq	$37, %rsi
 	movl	$8, %edx
 	cmovbq	%rax, %rdx
 	cmovbq	%rsi, %rcx
 	movl	$4, %esi
-	movq	(%rsp), %r8
-	movq	32(%rsp), %r9
+	movq	8(%rsp), %r8
+	movq	40(%rsp), %r9
 	callq	_RNvNtCsemcRClSg8DH_9native_vm5stack10push_claim
 	testb	%al, %al
-	je	.LBB46_31
-	movq	$0, 112(%rsp)
-	movq	$0, 120(%rsp)
+	je	.LBB49_31
 	movq	$0, 128(%rsp)
 	movq	$0, 136(%rsp)
 	movq	$0, 144(%rsp)
 	movq	$0, 152(%rsp)
 	movq	$0, 160(%rsp)
 	movq	$0, 168(%rsp)
-	movq	936(%rsp), %rdx
-	movq	944(%rsp), %rcx
+	movq	$0, 176(%rsp)
+	movq	$0, 184(%rsp)
+	movq	952(%rsp), %rdx
+	movq	960(%rsp), %rcx
 	subq	$8, %rsp
 	.cfi_adjust_cfa_offset 8
-	leaq	48(%rsp), %rdi
-	leaq	120(%rsp), %r9
+	leaq	56(%rsp), %rdi
+	leaq	136(%rsp), %r9
 	movl	$3, %r8d
-	movq	16(%rsp), %rsi
+	movq	24(%rsp), %rsi
 	pushq	$4
 	.cfi_adjust_cfa_offset 8
 	callq	_RINvMs0_NtCsemcRClSg8DH_9native_vm10transcriptNtB6_6TState8sumcheckNCNvB2_14sumcheck_plain0EB8_
 	addq	$16, %rsp
 	.cfi_adjust_cfa_offset -16
-	cmpl	$1, 40(%rsp)
-	jne	.LBB46_31
-	movq	1216(%rsp), %rax
+	cmpl	$1, 48(%rsp)
+	jne	.LBB49_31
+	movq	1232(%rsp), %rax
 	xorl	%r14d, %r14d
 	cmpq	$31, %rax
 	movl	$8, %r15d
-	leaq	1224(%rsp), %rcx
+	leaq	1240(%rsp), %rcx
 	cmovbq	%rcx, %r15
 	cmovbq	%rax, %r14
-	leaq	40(%rsp), %rdi
-	movq	8(%rsp), %rsi
-	movq	16(%rsp), %rdx
+	subq	$8, %rsp
+	.cfi_adjust_cfa_offset 8
+	leaq	56(%rsp), %rdi
+	movq	24(%rsp), %rsi
+	movq	32(%rsp), %rdx
 	movq	%r15, %rcx
 	movq	%r14, %r8
-	movq	%rbp, %r9
-	pushq	%r13
+	movq	80(%rsp), %r9
+	pushq	%rbp
 	.cfi_adjust_cfa_offset 8
 	pushq	%r12
 	.cfi_adjust_cfa_offset 8
-	pushq	72(%rsp)
+	pushq	%r13
 	.cfi_adjust_cfa_offset 8
-	pushq	72(%rsp)
+	pushq	96(%rsp)
+	.cfi_adjust_cfa_offset 8
+	pushq	96(%rsp)
 	.cfi_adjust_cfa_offset 8
 	pushq	$2
 	.cfi_adjust_cfa_offset 8
 	pushq	$0
 	.cfi_adjust_cfa_offset 8
 	callq	_RNvNtCsemcRClSg8DH_9native_vm10keccak_gkr11keccak_open
-	addq	$48, %rsp
-	.cfi_adjust_cfa_offset -48
-	cmpb	$0, 40(%rsp)
-	je	.LBB46_31
-	movq	3304(%rsp), %rax
-	movq	48(%rsp), %rcx
-	movq	%rcx, (%rsp)
+	addq	$64, %rsp
+	.cfi_adjust_cfa_offset -64
+	cmpb	$0, 48(%rsp)
+	je	.LBB49_31
+	movq	3328(%rsp), %rax
 	movq	56(%rsp), %rcx
-	movq	%rcx, 16(%rsp)
+	movq	%rcx, 8(%rsp)
+	movq	64(%rsp), %rcx
+	movq	%rcx, 24(%rsp)
 	leaq	584(%rax), %rsi
 	movl	$64, %edx
-	movq	8(%rsp), %rdi
-	movq	%rsi, 24(%rsp)
+	movq	16(%rsp), %rdi
+	movq	%rsi, 32(%rsp)
 	callq	_RNvMs0_NtCsemcRClSg8DH_9native_vm10transcriptNtB5_6TState12read_scalars
 	testb	%al, %al
-	je	.LBB46_31
-	movq	952(%rsp), %rax
+	je	.LBB49_31
+	movq	968(%rsp), %rax
 	xorl	%edi, %edi
 	cmpq	$17, %rax
-	leaq	960(%rsp), %rcx
+	leaq	976(%rsp), %rcx
 	movl	$8, %esi
 	cmovbq	%rcx, %rsi
 	cmovbq	%rax, %rdi
-	leaq	112(%rsp), %rcx
+	leaq	128(%rsp), %rcx
 	movl	$4, %r8d
 	movq	%rdi, %rdx
 	callq	_RINvNtCsemcRClSg8DH_9native_vm5field19multilinear_eval_byNCNvB2_16multilinear_eval0EB4_
-	movq	%rax, %r12
+	movq	%rax, %r13
 	movq	%rdx, %rbp
 	movl	$64, %esi
 	movl	$64, %ecx
-	movq	%r13, %rdi
-	movq	24(%rsp), %rdx
+	movq	%r12, %rdi
+	movq	32(%rsp), %rdx
 	callq	_RNvNtCsemcRClSg8DH_9native_vm5field3dot
 	movq	%rdx, %rcx
-	movq	%r12, %rdi
+	movq	%r13, %rdi
 	movq	%rbp, %rsi
 	movq	%rax, %rdx
 	callq	_RNvMNtCsemcRClSg8DH_9native_vm5fieldNtB2_2EW3mul
-	cmpq	(%rsp), %rax
-	jne	.LBB46_31
-	cmpq	16(%rsp), %rdx
-	jne	.LBB46_31
-	movq	3304(%rsp), %rdi
+	cmpq	8(%rsp), %rax
+	jne	.LBB49_31
+	cmpq	24(%rsp), %rdx
+	jne	.LBB49_31
+	movq	3328(%rsp), %rdi
 	movq	$0, (%rdi)
-	leaq	112(%rsp), %rsi
+	leaq	128(%rsp), %rsi
 	movl	$4, %edx
 	callq	_RNvMNtCsemcRClSg8DH_9native_vm3bufINtB2_3BufNtNtB4_5field2EWKj24_E6extendB4_
 	testb	%al, %al
-	je	.LBB46_31
+	je	.LBB49_31
 	cmpq	%r14, %rbx
 	cmovbq	%rbx, %r14
-	movq	3304(%rsp), %rdi
+	movq	3328(%rsp), %rdi
 	movq	%r15, %rsi
 	movq	%r14, %rdx
 	callq	_RNvMNtCsemcRClSg8DH_9native_vm3bufINtB2_3BufNtNtB4_5field2EWKj24_E6extendB4_
 	testb	%al, %al
-	je	.LBB46_31
-	leaq	176(%rsp), %rsi
+	je	.LBB49_31
+	leaq	192(%rsp), %rsi
 	movl	$6, %edx
-	movq	3304(%rsp), %rdi
+	movq	3328(%rsp), %rdi
 	callq	_RNvMNtCsemcRClSg8DH_9native_vm3bufINtB2_3BufNtNtB4_5field2EWKj24_E6extendB4_
-	movl	%eax, %r13d
-	jmp	.LBB46_32
-.LBB46_31:
-	xorl	%r13d, %r13d
-.LBB46_32:
-	movl	%r13d, %eax
-	addq	$3240, %rsp
+	movl	%eax, %ebp
+	jmp	.LBB49_32
+.LBB49_31:
+	xorl	%ebp, %ebp
+.LBB49_32:
+	movl	%ebp, %eax
+	addq	$3256, %rsp
 	.cfi_def_cfa_offset 56
 	popq	%rbx
 	.cfi_def_cfa_offset 48
@@ -6943,15 +7469,15 @@ _RNvNtCsemcRClSg8DH_9native_vm10keccak_gkr13verify_keccak:
 	popq	%rbp
 	.cfi_def_cfa_offset 8
 	retq
-.Lfunc_end46:
-	.size	_RNvNtCsemcRClSg8DH_9native_vm10keccak_gkr13verify_keccak, .Lfunc_end46-_RNvNtCsemcRClSg8DH_9native_vm10keccak_gkr13verify_keccak
+.Lfunc_end49:
+	.size	_RNvNtCsemcRClSg8DH_9native_vm10keccak_gkr13verify_keccak, .Lfunc_end49-_RNvNtCsemcRClSg8DH_9native_vm10keccak_gkr13verify_keccak
 	.cfi_endproc
 
 	.section	.text._RNvNtCsemcRClSg8DH_9native_vm10keccak_gkr16instance_weights,"ax",@progbits
 	.p2align	4
 	.type	_RNvNtCsemcRClSg8DH_9native_vm10keccak_gkr16instance_weights,@function
 _RNvNtCsemcRClSg8DH_9native_vm10keccak_gkr16instance_weights:
-.Lfunc_begin47:
+.Lfunc_begin50:
 	.cfi_startproc
 	pushq	%rbp
 	.cfi_def_cfa_offset 16
@@ -7173,7 +7699,7 @@ _RNvNtCsemcRClSg8DH_9native_vm10keccak_gkr16instance_weights:
 	movq	%rax, 480(%rsp)
 	movl	$1, %edx
 	.p2align	4
-.LBB47_1:
+.LBB50_1:
 	movl	$15624, %eax
 	btq	%rdx, %rax
 	movl	$0, %eax
@@ -7353,7 +7879,7 @@ _RNvNtCsemcRClSg8DH_9native_vm10keccak_gkr16instance_weights:
 	incq	%rdx
 	addq	$16, %r9
 	cmpq	$15, %rdx
-	jne	.LBB47_1
+	jne	.LBB50_1
 	xorq	480(%rsp), %r13
 	xorq	80(%rsp), %r13
 	xorq	24(%rsp), %r13
@@ -7389,15 +7915,15 @@ _RNvNtCsemcRClSg8DH_9native_vm10keccak_gkr16instance_weights:
 	popq	%rbp
 	.cfi_def_cfa_offset 8
 	retq
-.Lfunc_end47:
-	.size	_RNvNtCsemcRClSg8DH_9native_vm10keccak_gkr16instance_weights, .Lfunc_end47-_RNvNtCsemcRClSg8DH_9native_vm10keccak_gkr16instance_weights
+.Lfunc_end50:
+	.size	_RNvNtCsemcRClSg8DH_9native_vm10keccak_gkr16instance_weights, .Lfunc_end50-_RNvNtCsemcRClSg8DH_9native_vm10keccak_gkr16instance_weights
 	.cfi_endproc
 
 	.section	.text._RNvNtCsemcRClSg8DH_9native_vm10keccak_gkr16linear_transpose,"ax",@progbits
 	.p2align	4
 	.type	_RNvNtCsemcRClSg8DH_9native_vm10keccak_gkr16linear_transpose,@function
 _RNvNtCsemcRClSg8DH_9native_vm10keccak_gkr16linear_transpose:
-.Lfunc_begin48:
+.Lfunc_begin51:
 	.cfi_startproc
 	pushq	%rbp
 	.cfi_def_cfa_offset 16
@@ -7426,7 +7952,7 @@ _RNvNtCsemcRClSg8DH_9native_vm10keccak_gkr16linear_transpose:
 	leaq	24(%rsi), %rbp
 	xorl	%r13d, %r13d
 	.p2align	4
-.LBB48_1:
+.LBB51_1:
 	movq	%r13, %rdi
 	callq	_RNvNtCsemcRClSg8DH_9native_vm10keccak_gkr9keccak_pi
 	leaq	.Lanon.a75d6d9e6a8990b4224ef13f18552af8.2(%rip), %rcx
@@ -7435,7 +7961,7 @@ _RNvNtCsemcRClSg8DH_9native_vm10keccak_gkr16linear_transpose:
 	addq	%r12, %rax
 	xorl	%edx, %edx
 	.p2align	4
-.LBB48_2:
+.LBB51_2:
 	movl	%ecx, %esi
 	andl	$63, %esi
 	shll	$4, %esi
@@ -7453,14 +7979,14 @@ _RNvNtCsemcRClSg8DH_9native_vm10keccak_gkr16linear_transpose:
 	addq	$32, %rdx
 	addq	$2, %rcx
 	cmpq	$1024, %rdx
-	jne	.LBB48_2
+	jne	.LBB51_2
 	incq	%r13
 	addq	$1024, %rbp
 	cmpq	$25, %r13
-	jne	.LBB48_1
+	jne	.LBB51_1
 	xorl	%eax, %eax
 	.p2align	4
-.LBB48_5:
+.LBB51_5:
 	movq	5120(%r15,%rax), %rcx
 	movq	5128(%r15,%rax), %rdx
 	xorq	(%r15,%rax), %rcx
@@ -7475,10 +8001,10 @@ _RNvNtCsemcRClSg8DH_9native_vm10keccak_gkr16linear_transpose:
 	movq	%rdx, 8(%r14,%rax)
 	addq	$16, %rax
 	cmpq	$1024, %rax
-	jne	.LBB48_5
+	jne	.LBB51_5
 	xorl	%eax, %eax
 	.p2align	4
-.LBB48_7:
+.LBB51_7:
 	movq	6144(%r15,%rax), %rcx
 	movq	6152(%r15,%rax), %rdx
 	xorq	1024(%r15,%rax), %rcx
@@ -7493,10 +8019,10 @@ _RNvNtCsemcRClSg8DH_9native_vm10keccak_gkr16linear_transpose:
 	movq	%rdx, 1032(%r14,%rax)
 	addq	$16, %rax
 	cmpq	$1024, %rax
-	jne	.LBB48_7
+	jne	.LBB51_7
 	xorl	%eax, %eax
 	.p2align	4
-.LBB48_9:
+.LBB51_9:
 	movq	7168(%r15,%rax), %rcx
 	movq	7176(%r15,%rax), %rdx
 	xorq	2048(%r15,%rax), %rcx
@@ -7511,10 +8037,10 @@ _RNvNtCsemcRClSg8DH_9native_vm10keccak_gkr16linear_transpose:
 	movq	%rdx, 2056(%r14,%rax)
 	addq	$16, %rax
 	cmpq	$1024, %rax
-	jne	.LBB48_9
+	jne	.LBB51_9
 	xorl	%eax, %eax
 	.p2align	4
-.LBB48_11:
+.LBB51_11:
 	movq	8192(%r15,%rax), %rcx
 	movq	8200(%r15,%rax), %rdx
 	xorq	3072(%r15,%rax), %rcx
@@ -7529,10 +8055,10 @@ _RNvNtCsemcRClSg8DH_9native_vm10keccak_gkr16linear_transpose:
 	movq	%rdx, 3080(%r14,%rax)
 	addq	$16, %rax
 	cmpq	$1024, %rax
-	jne	.LBB48_11
+	jne	.LBB51_11
 	xorl	%eax, %eax
 	.p2align	4
-.LBB48_13:
+.LBB51_13:
 	movq	9216(%r15,%rax), %rcx
 	movq	9224(%r15,%rax), %rdx
 	xorq	4096(%r15,%rax), %rcx
@@ -7547,7 +8073,7 @@ _RNvNtCsemcRClSg8DH_9native_vm10keccak_gkr16linear_transpose:
 	movq	%rdx, 4104(%r14,%rax)
 	addq	$16, %rax
 	cmpq	$1024, %rax
-	jne	.LBB48_13
+	jne	.LBB51_13
 	leaq	8(%r14), %rsi
 	addq	$8, %rbx
 	addq	$8, %r15
@@ -7556,7 +8082,7 @@ _RNvNtCsemcRClSg8DH_9native_vm10keccak_gkr16linear_transpose:
 	movl	$4096, %r9d
 	xorl	%ecx, %ecx
 	.p2align	4
-.LBB48_16:
+.LBB51_16:
 	movq	%rcx, %rax
 	mulq	%r8
 	shrq	$2, %rdx
@@ -7581,7 +8107,7 @@ _RNvNtCsemcRClSg8DH_9native_vm10keccak_gkr16linear_transpose:
 	movl	$1, %r10d
 	xorl	%r11d, %r11d
 	.p2align	4
-.LBB48_17:
+.LBB51_17:
 	movq	(%rax,%r11), %r12
 	xorq	(%r15,%r11), %r12
 	movq	-8(%rax,%r11), %r13
@@ -7596,12 +8122,12 @@ _RNvNtCsemcRClSg8DH_9native_vm10keccak_gkr16linear_transpose:
 	addq	$16, %r11
 	incq	%r10
 	cmpq	$1024, %r11
-	jne	.LBB48_17
+	jne	.LBB51_17
 	incq	%rcx
 	addq	$1024, %rbx
 	addq	$1024, %r15
 	cmpq	$25, %rcx
-	jne	.LBB48_16
+	jne	.LBB51_16
 	addq	$8, %rsp
 	.cfi_def_cfa_offset 56
 	popq	%rbx
@@ -7617,15 +8143,15 @@ _RNvNtCsemcRClSg8DH_9native_vm10keccak_gkr16linear_transpose:
 	popq	%rbp
 	.cfi_def_cfa_offset 8
 	retq
-.Lfunc_end48:
-	.size	_RNvNtCsemcRClSg8DH_9native_vm10keccak_gkr16linear_transpose, .Lfunc_end48-_RNvNtCsemcRClSg8DH_9native_vm10keccak_gkr16linear_transpose
+.Lfunc_end51:
+	.size	_RNvNtCsemcRClSg8DH_9native_vm10keccak_gkr16linear_transpose, .Lfunc_end51-_RNvNtCsemcRClSg8DH_9native_vm10keccak_gkr16linear_transpose
 	.cfi_endproc
 
 	.section	.text._RNvNtCsemcRClSg8DH_9native_vm10keccak_gkr9keccak_pi,"ax",@progbits
 	.p2align	4
 	.type	_RNvNtCsemcRClSg8DH_9native_vm10keccak_gkr9keccak_pi,@function
 _RNvNtCsemcRClSg8DH_9native_vm10keccak_gkr9keccak_pi:
-.Lfunc_begin49:
+.Lfunc_begin52:
 	.cfi_startproc
 	imull	$205, %edi, %eax
 	movzwl	%ax, %esi
@@ -7644,15 +8170,15 @@ _RNvNtCsemcRClSg8DH_9native_vm10keccak_gkr9keccak_pi:
 	leaq	(%rcx,%rcx,4), %rax
 	addq	%rsi, %rax
 	retq
-.Lfunc_end49:
-	.size	_RNvNtCsemcRClSg8DH_9native_vm10keccak_gkr9keccak_pi, .Lfunc_end49-_RNvNtCsemcRClSg8DH_9native_vm10keccak_gkr9keccak_pi
+.Lfunc_end52:
+	.size	_RNvNtCsemcRClSg8DH_9native_vm10keccak_gkr9keccak_pi, .Lfunc_end52-_RNvNtCsemcRClSg8DH_9native_vm10keccak_gkr9keccak_pi
 	.cfi_endproc
 
 	.section	.text._RNvNtCsemcRClSg8DH_9native_vm10transcript5ins_d,"ax",@progbits
 	.p2align	4
 	.type	_RNvNtCsemcRClSg8DH_9native_vm10transcript5ins_d,@function
 _RNvNtCsemcRClSg8DH_9native_vm10transcript5ins_d:
-.Lfunc_begin50:
+.Lfunc_begin53:
 	.cfi_startproc
 	pushq	%rbp
 	.cfi_def_cfa_offset 16
@@ -7676,9 +8202,9 @@ _RNvNtCsemcRClSg8DH_9native_vm10transcript5ins_d:
 	movabsq	$2566503523298720225, %r9
 	xorl	%r8d, %r8d
 	testq	%rsi, %rsi
-	je	.LBB50_1
+	je	.LBB53_1
 	.p2align	4
-.LBB50_7:
+.LBB53_7:
 	movq	%r8, %rax
 	shrq	%rax
 	mulq	%r9
@@ -7686,26 +8212,26 @@ _RNvNtCsemcRClSg8DH_9native_vm10transcript5ins_d:
 	imulq	$-1840, %rdx, %rax
 	addq	%rdi, %rax
 	cmpq	%rcx, (%rax,%r8,8)
-	jae	.LBB50_11
+	jae	.LBB53_11
 	incq	%r8
 	cmpq	%r8, %rsi
-	jne	.LBB50_7
+	jne	.LBB53_7
 	movq	%rsi, %r8
-	jmp	.LBB50_10
-.LBB50_11:
-	je	.LBB50_12
-.LBB50_1:
+	jmp	.LBB53_10
+.LBB53_11:
+	je	.LBB53_12
+.LBB53_1:
 	cmpq	$229, %rsi
 	movl	$229, %r11d
 	cmovbq	%rsi, %r11
 	cmpq	%r8, %r11
-	jbe	.LBB50_10
+	jbe	.LBB53_10
 	movl	%r11d, %eax
 	subl	%r8d, %eax
 	leaq	1(%r8), %rbx
 	movq	%r11, %r10
 	testb	$1, %al
-	je	.LBB50_4
+	je	.LBB53_4
 	leaq	-1(%r11), %r10
 	movq	%r10, %rax
 	shrq	%rax
@@ -7716,9 +8242,9 @@ _RNvNtCsemcRClSg8DH_9native_vm10transcript5ins_d:
 	subl	%eax, %edx
 	movq	(%rdi,%rdx,8), %rax
 	movq	%rax, (%rdi,%r11,8)
-.LBB50_4:
+.LBB53_4:
 	cmpq	%rbx, %r11
-	je	.LBB50_10
+	je	.LBB53_10
 	leaq	-2(%r10), %rbx
 	leaq	(%rdi,%r10,8), %r15
 	addq	$-8, %r15
@@ -7726,7 +8252,7 @@ _RNvNtCsemcRClSg8DH_9native_vm10transcript5ins_d:
 	xorl	%r13d, %r13d
 	movq	%r10, %rbp
 	.p2align	4
-.LBB50_6:
+.LBB53_6:
 	movq	%rbx, %rax
 	shrq	%rax
 	mulq	%r9
@@ -7759,8 +8285,8 @@ _RNvNtCsemcRClSg8DH_9native_vm10transcript5ins_d:
 	addq	$-2, %rbx
 	addq	$-2, %r12
 	cmpq	%r8, %rax
-	ja	.LBB50_6
-.LBB50_10:
+	ja	.LBB53_6
+.LBB53_10:
 	movq	%r8, %rax
 	shrq	%rax
 	mulq	%r9
@@ -7769,7 +8295,7 @@ _RNvNtCsemcRClSg8DH_9native_vm10transcript5ins_d:
 	subl	%eax, %r8d
 	movq	%rcx, (%rdi,%r8,8)
 	incq	%rsi
-.LBB50_12:
+.LBB53_12:
 	movq	%rsi, %rax
 	popq	%rbx
 	.cfi_def_cfa_offset 48
@@ -7784,15 +8310,15 @@ _RNvNtCsemcRClSg8DH_9native_vm10transcript5ins_d:
 	popq	%rbp
 	.cfi_def_cfa_offset 8
 	retq
-.Lfunc_end50:
-	.size	_RNvNtCsemcRClSg8DH_9native_vm10transcript5ins_d, .Lfunc_end50-_RNvNtCsemcRClSg8DH_9native_vm10transcript5ins_d
+.Lfunc_end53:
+	.size	_RNvNtCsemcRClSg8DH_9native_vm10transcript5ins_d, .Lfunc_end53-_RNvNtCsemcRClSg8DH_9native_vm10transcript5ins_d
 	.cfi_endproc
 
 	.section	.text._RNvNtCsemcRClSg8DH_9native_vm11ring_switch11ring_switch,"ax",@progbits
 	.p2align	4
 	.type	_RNvNtCsemcRClSg8DH_9native_vm11ring_switch11ring_switch,@function
 _RNvNtCsemcRClSg8DH_9native_vm11ring_switch11ring_switch:
-.Lfunc_begin51:
+.Lfunc_begin54:
 	.cfi_startproc
 	pushq	%rbp
 	.cfi_def_cfa_offset 16
@@ -7817,7 +8343,7 @@ _RNvNtCsemcRClSg8DH_9native_vm11ring_switch11ring_switch:
 	movl	$13, %esi
 	callq	_RNvMs0_NtCsemcRClSg8DH_9native_vm10transcriptNtB5_6TState5grind
 	testb	%al, %al
-	je	.LBB51_2
+	je	.LBB54_2
 	movq	$0, (%rsp)
 	movq	$0, 8(%rsp)
 	movq	$0, 16(%rsp)
@@ -7901,7 +8427,7 @@ _RNvNtCsemcRClSg8DH_9native_vm11ring_switch11ring_switch:
 	movl	%ebp, %eax
 	movq	%rcx, (%rbx)
 	movq	%rdx, 8(%rbx)
-.LBB51_2:
+.LBB54_2:
 	addq	$384, %rsp
 	.cfi_def_cfa_offset 48
 	popq	%rbx
@@ -7915,15 +8441,15 @@ _RNvNtCsemcRClSg8DH_9native_vm11ring_switch11ring_switch:
 	popq	%rbp
 	.cfi_def_cfa_offset 8
 	retq
-.Lfunc_end51:
-	.size	_RNvNtCsemcRClSg8DH_9native_vm11ring_switch11ring_switch, .Lfunc_end51-_RNvNtCsemcRClSg8DH_9native_vm11ring_switch11ring_switch
+.Lfunc_end54:
+	.size	_RNvNtCsemcRClSg8DH_9native_vm11ring_switch11ring_switch, .Lfunc_end54-_RNvNtCsemcRClSg8DH_9native_vm11ring_switch11ring_switch
 	.cfi_endproc
 
 	.section	.text._RNvNtCsemcRClSg8DH_9native_vm11ring_switch11ring_target,"ax",@progbits
 	.p2align	4
 	.type	_RNvNtCsemcRClSg8DH_9native_vm11ring_switch11ring_target,@function
 _RNvNtCsemcRClSg8DH_9native_vm11ring_switch11ring_target:
-.Lfunc_begin52:
+.Lfunc_begin55:
 	.cfi_startproc
 	pushq	%rbp
 	.cfi_def_cfa_offset 16
@@ -7950,7 +8476,7 @@ _RNvNtCsemcRClSg8DH_9native_vm11ring_switch11ring_target:
 	movq	%rdi, %r14
 	movl	$8, %r15d
 	.p2align	4
-.LBB52_1:
+.LBB55_1:
 	movq	-8(%r14,%r15), %rdi
 	movq	(%r14,%r15), %rsi
 	movq	%rbx, %rdx
@@ -7959,7 +8485,7 @@ _RNvNtCsemcRClSg8DH_9native_vm11ring_switch11ring_target:
 	movq	%rdx, 248(%rsp,%r15)
 	addq	$16, %r15
 	cmpq	$1032, %r15
-	jne	.LBB52_1
+	jne	.LBB55_1
 	leaq	1272(%rsp), %r15
 	leaq	248(%rsp), %rsi
 	movl	$1024, %edx
@@ -8205,15 +8731,15 @@ _RNvNtCsemcRClSg8DH_9native_vm11ring_switch11ring_target:
 	popq	%rbp
 	.cfi_def_cfa_offset 8
 	retq
-.Lfunc_end52:
-	.size	_RNvNtCsemcRClSg8DH_9native_vm11ring_switch11ring_target, .Lfunc_end52-_RNvNtCsemcRClSg8DH_9native_vm11ring_switch11ring_target
+.Lfunc_end55:
+	.size	_RNvNtCsemcRClSg8DH_9native_vm11ring_switch11ring_target, .Lfunc_end55-_RNvNtCsemcRClSg8DH_9native_vm11ring_switch11ring_target
 	.cfi_endproc
 
 	.section	.text._RNvNtCsemcRClSg8DH_9native_vm11ring_switch17ring_coefficients,"ax",@progbits
 	.p2align	4
 	.type	_RNvNtCsemcRClSg8DH_9native_vm11ring_switch17ring_coefficients,@function
 _RNvNtCsemcRClSg8DH_9native_vm11ring_switch17ring_coefficients:
-.Lfunc_begin53:
+.Lfunc_begin56:
 	.cfi_startproc
 	pushq	%rbp
 	.cfi_def_cfa_offset 16
@@ -8267,7 +8793,7 @@ _RNvNtCsemcRClSg8DH_9native_vm11ring_switch17ring_coefficients:
 	movq	%rcx, 16(%rsp)
 	xorl	%ebp, %ebp
 	.p2align	4
-.LBB53_1:
+.LBB56_1:
 	movq	%rdx, 96(%rsp)
 	movq	%rax, 104(%rsp)
 	movq	112(%rsp), %rax
@@ -8377,7 +8903,7 @@ _RNvNtCsemcRClSg8DH_9native_vm11ring_switch17ring_coefficients:
 	callq	_RNvMNtCsemcRClSg8DH_9native_vm5fieldNtB2_2EW7sq_iter
 	addq	$16, %rbp
 	cmpq	$128, %rbp
-	jne	.LBB53_1
+	jne	.LBB56_1
 	addq	$120, %rsp
 	.cfi_def_cfa_offset 56
 	popq	%rbx
@@ -8393,15 +8919,15 @@ _RNvNtCsemcRClSg8DH_9native_vm11ring_switch17ring_coefficients:
 	popq	%rbp
 	.cfi_def_cfa_offset 8
 	retq
-.Lfunc_end53:
-	.size	_RNvNtCsemcRClSg8DH_9native_vm11ring_switch17ring_coefficients, .Lfunc_end53-_RNvNtCsemcRClSg8DH_9native_vm11ring_switch17ring_coefficients
+.Lfunc_end56:
+	.size	_RNvNtCsemcRClSg8DH_9native_vm11ring_switch17ring_coefficients, .Lfunc_end56-_RNvNtCsemcRClSg8DH_9native_vm11ring_switch17ring_coefficients
 	.cfi_endproc
 
 	.section	.text._RNvNtCsemcRClSg8DH_9native_vm11ring_switch8ring_psi,"ax",@progbits
 	.p2align	4
 	.type	_RNvNtCsemcRClSg8DH_9native_vm11ring_switch8ring_psi,@function
 _RNvNtCsemcRClSg8DH_9native_vm11ring_switch8ring_psi:
-.Lfunc_begin54:
+.Lfunc_begin57:
 	.cfi_startproc
 	pushq	%rbp
 	.cfi_def_cfa_offset 16
@@ -8435,9 +8961,7 @@ _RNvNtCsemcRClSg8DH_9native_vm11ring_switch8ring_psi:
 	movq	%rdx, %r12
 	movq	%r15, %rdi
 	movq	%r14, %rsi
-	movq	%r15, %rdx
-	movq	%r14, %rcx
-	callq	_RNvMNtCsemcRClSg8DH_9native_vm5fieldNtB2_2EW3mul
+	callq	_RNvMNtCsemcRClSg8DH_9native_vm5fieldNtB2_2EW6square
 	movq	%rax, %r14
 	movq	%rdx, %r15
 	movq	16(%rbx), %rdi
@@ -8451,9 +8975,7 @@ _RNvNtCsemcRClSg8DH_9native_vm11ring_switch8ring_psi:
 	movq	%rdx, 16(%rsp)
 	movq	%r14, %rdi
 	movq	%r15, %rsi
-	movq	%r14, %rdx
-	movq	%r15, %rcx
-	callq	_RNvMNtCsemcRClSg8DH_9native_vm5fieldNtB2_2EW3mul
+	callq	_RNvMNtCsemcRClSg8DH_9native_vm5fieldNtB2_2EW6square
 	movq	%rax, %r14
 	movq	%rdx, %r15
 	movq	32(%rbx), %rdi
@@ -8465,9 +8987,7 @@ _RNvNtCsemcRClSg8DH_9native_vm11ring_switch8ring_psi:
 	movq	%rdx, (%rsp)
 	movq	%r14, %rdi
 	movq	%r15, %rsi
-	movq	%r14, %rdx
-	movq	%r15, %rcx
-	callq	_RNvMNtCsemcRClSg8DH_9native_vm5fieldNtB2_2EW3mul
+	callq	_RNvMNtCsemcRClSg8DH_9native_vm5fieldNtB2_2EW6square
 	movq	%rax, %rbp
 	movq	%rdx, %r12
 	movq	48(%rbx), %rdi
@@ -8483,9 +9003,7 @@ _RNvNtCsemcRClSg8DH_9native_vm11ring_switch8ring_psi:
 	movq	%rdx, 16(%rsp)
 	movq	%rbp, %rdi
 	movq	%r12, %rsi
-	movq	%rbp, %rdx
-	movq	%r12, %rcx
-	callq	_RNvMNtCsemcRClSg8DH_9native_vm5fieldNtB2_2EW3mul
+	callq	_RNvMNtCsemcRClSg8DH_9native_vm5fieldNtB2_2EW6square
 	movq	%rax, %r12
 	movq	%rdx, %r13
 	movq	64(%rbx), %rdi
@@ -8493,13 +9011,11 @@ _RNvNtCsemcRClSg8DH_9native_vm11ring_switch8ring_psi:
 	movq	%rax, %rdx
 	movq	%r13, %rcx
 	callq	_RNvMNtCsemcRClSg8DH_9native_vm5fieldNtB2_2EW3mul
-	movq	%rax, %r15
-	movq	%rdx, %r14
+	movq	%rax, (%rsp)
+	movq	%rdx, %r15
 	movq	%r12, %rdi
 	movq	%r13, %rsi
-	movq	%r12, %rdx
-	movq	%r13, %rcx
-	callq	_RNvMNtCsemcRClSg8DH_9native_vm5fieldNtB2_2EW3mul
+	callq	_RNvMNtCsemcRClSg8DH_9native_vm5fieldNtB2_2EW6square
 	movq	%rax, %r12
 	movq	%rdx, %r13
 	movq	80(%rbx), %rdi
@@ -8508,38 +9024,34 @@ _RNvNtCsemcRClSg8DH_9native_vm11ring_switch8ring_psi:
 	movq	%r13, %rcx
 	callq	_RNvMNtCsemcRClSg8DH_9native_vm5fieldNtB2_2EW3mul
 	movq	%rax, %rbp
-	xorq	%r15, %rbp
-	xorq	%r14, %rdx
-	movq	%rdx, (%rsp)
+	movq	%rdx, %r14
+	xorq	(%rsp), %rbp
+	xorq	%r15, %r14
 	movq	%r12, %rdi
 	movq	%r13, %rsi
-	movq	%r12, %rdx
-	movq	%r13, %rcx
-	callq	_RNvMNtCsemcRClSg8DH_9native_vm5fieldNtB2_2EW3mul
-	movq	%rax, %r15
-	movq	%rdx, %r14
+	callq	_RNvMNtCsemcRClSg8DH_9native_vm5fieldNtB2_2EW6square
+	movq	%rax, (%rsp)
+	movq	%rdx, %r13
 	movq	96(%rbx), %rdi
 	movq	104(%rbx), %rsi
 	movq	%rax, %rdx
-	movq	%r14, %rcx
+	movq	%r13, %rcx
 	callq	_RNvMNtCsemcRClSg8DH_9native_vm5fieldNtB2_2EW3mul
-	movq	%rax, %r13
+	movq	%rax, %r15
 	movq	%rdx, %r12
-	xorq	%rbp, %r13
-	xorq	8(%rsp), %r13
-	xorq	(%rsp), %r12
+	xorq	%rbp, %r15
+	xorq	8(%rsp), %r15
+	xorq	%r14, %r12
 	xorq	16(%rsp), %r12
-	movq	%r15, %rdi
-	movq	%r14, %rsi
-	movq	%r15, %rdx
-	movq	%r14, %rcx
-	callq	_RNvMNtCsemcRClSg8DH_9native_vm5fieldNtB2_2EW3mul
+	movq	(%rsp), %rdi
+	movq	%r13, %rsi
+	callq	_RNvMNtCsemcRClSg8DH_9native_vm5fieldNtB2_2EW6square
 	movq	%rdx, %rcx
 	movq	112(%rbx), %rdi
 	movq	120(%rbx), %rsi
 	movq	%rax, %rdx
 	callq	_RNvMNtCsemcRClSg8DH_9native_vm5fieldNtB2_2EW3mul
-	xorq	%r13, %rax
+	xorq	%r15, %rax
 	xorq	%r12, %rdx
 	addq	$24, %rsp
 	.cfi_def_cfa_offset 56
@@ -8556,15 +9068,15 @@ _RNvNtCsemcRClSg8DH_9native_vm11ring_switch8ring_psi:
 	popq	%rbp
 	.cfi_def_cfa_offset 8
 	retq
-.Lfunc_end54:
-	.size	_RNvNtCsemcRClSg8DH_9native_vm11ring_switch8ring_psi, .Lfunc_end54-_RNvNtCsemcRClSg8DH_9native_vm11ring_switch8ring_psi
+.Lfunc_end57:
+	.size	_RNvNtCsemcRClSg8DH_9native_vm11ring_switch8ring_psi, .Lfunc_end57-_RNvNtCsemcRClSg8DH_9native_vm11ring_switch8ring_psi
 	.cfi_endproc
 
 	.section	.text._RNvNtCsemcRClSg8DH_9native_vm3bus10block_form,"ax",@progbits
 	.p2align	4
 	.type	_RNvNtCsemcRClSg8DH_9native_vm3bus10block_form,@function
 _RNvNtCsemcRClSg8DH_9native_vm3bus10block_form:
-.Lfunc_begin55:
+.Lfunc_begin58:
 	.cfi_startproc
 	pushq	%rbp
 	.cfi_def_cfa_offset 16
@@ -8596,48 +9108,48 @@ _RNvNtCsemcRClSg8DH_9native_vm3bus10block_form:
 	movq	%r8, 40(%r9)
 	movq	$1, (%r9)
 	cmpq	$146, %rdi
-	ja	.LBB55_1
+	ja	.LBB58_1
 	shlq	$4, %rdi
 	leaq	.Lanon.a75d6d9e6a8990b4224ef13f18552af8.3(%rip), %rax
 	movq	(%rdi,%rax), %rbp
 	movq	8(%rdi,%rax), %r14
 	addq	%rbp, %r14
-	jmp	.LBB55_3
-.LBB55_1:
+	jmp	.LBB58_3
+.LBB58_1:
 	xorl	%r14d, %r14d
 	xorl	%ebp, %ebp
-.LBB55_3:
+.LBB58_3:
 	xorl	%r13d, %r13d
 	movq	%r14, 8(%rsp)
 	subq	%rbp, %r14
 	cmovbq	%r13, %r14
 	addq	$8, %r15
-	jmp	.LBB55_4
+	jmp	.LBB58_4
 	.p2align	4
-.LBB55_7:
+.LBB58_7:
 	movq	-8(%r15), %rcx
 	movq	(%r15), %r8
-.LBB55_8:
+.LBB58_8:
 	movq	%rbx, %rdi
 	movq	%rax, %rsi
 	callq	_RNvMs0_NtCsemcRClSg8DH_9native_vm6layoutNtB5_7FormBuf10add_scaled
 	addq	$16, %r15
 	incq	%r13
 	testb	%al, %al
-	je	.LBB55_9
-.LBB55_4:
+	je	.LBB58_9
+.LBB58_4:
 	movq	%rbp, %r12
 	addq	%r13, %r12
 	cmpq	%r13, %r14
-	je	.LBB55_9
+	je	.LBB58_9
 	movq	%r12, %rdi
 	callq	_RNvNtCsemcRClSg8DH_9native_vm6layout10form_terms
 	cmpq	16(%rsp), %r13
-	jb	.LBB55_7
+	jb	.LBB58_7
 	xorl	%r8d, %r8d
 	xorl	%ecx, %ecx
-	jmp	.LBB55_8
-.LBB55_9:
+	jmp	.LBB58_8
+.LBB58_9:
 	cmpq	8(%rsp), %r12
 	setae	%al
 	addq	$24, %rsp
@@ -8655,15 +9167,15 @@ _RNvNtCsemcRClSg8DH_9native_vm3bus10block_form:
 	popq	%rbp
 	.cfi_def_cfa_offset 8
 	retq
-.Lfunc_end55:
-	.size	_RNvNtCsemcRClSg8DH_9native_vm3bus10block_form, .Lfunc_end55-_RNvNtCsemcRClSg8DH_9native_vm3bus10block_form
+.Lfunc_end58:
+	.size	_RNvNtCsemcRClSg8DH_9native_vm3bus10block_form, .Lfunc_end58-_RNvNtCsemcRClSg8DH_9native_vm3bus10block_form
 	.cfi_endproc
 
 	.section	.text._RNvNtCsemcRClSg8DH_9native_vm3bus10bus_layout,"ax",@progbits
 	.p2align	4
 	.type	_RNvNtCsemcRClSg8DH_9native_vm3bus10bus_layout,@function
 _RNvNtCsemcRClSg8DH_9native_vm3bus10bus_layout:
-.Lfunc_begin56:
+.Lfunc_begin59:
 	.cfi_startproc
 	pushq	%rbp
 	.cfi_def_cfa_offset 16
@@ -8696,18 +9208,18 @@ _RNvNtCsemcRClSg8DH_9native_vm3bus10bus_layout:
 	xorl	%esi, %esi
 	callq	*memset@GOTPCREL(%rip)
 	testq	%r14, %r14
-	je	.LBB56_4
+	je	.LBB59_4
 	movq	(%r15), %rax
 	movq	%rax, 888(%rsp)
 	cmpq	$1, %r14
-	je	.LBB56_4
+	je	.LBB59_4
 	movq	8(%r15), %rax
 	movq	%rax, 896(%rsp)
 	cmpq	$2, %r14
-	je	.LBB56_4
+	je	.LBB59_4
 	movq	16(%r15), %rax
 	movq	%rax, 904(%rsp)
-.LBB56_4:
+.LBB59_4:
 	leaq	(%r14,%rbp), %r15
 	leaq	(%rsp,%r14,8), %rax
 	addq	$888, %rax
@@ -8715,51 +9227,51 @@ _RNvNtCsemcRClSg8DH_9native_vm3bus10bus_layout:
 	andl	$62, %edx
 	leaq	16(%r13), %rsi
 	xorl	%ecx, %ecx
-	jmp	.LBB56_7
+	jmp	.LBB59_7
 	.p2align	4
-.LBB56_5:
+.LBB59_5:
 	movq	32(%r12,%rdi,8), %rdi
-.LBB56_6:
+.LBB59_6:
 	movq	%rdi, 8(%rax,%rcx,8)
 	addq	$2, %rcx
 	addq	$32, %rsi
 	cmpq	%rcx, %rdx
-	je	.LBB56_11
-.LBB56_7:
+	je	.LBB59_11
+.LBB59_7:
 	movq	-16(%rsi), %rdi
 	cmpq	$5, %rdi
-	ja	.LBB56_9
+	ja	.LBB59_9
 	movq	32(%r12,%rdi,8), %rdi
 	movq	%rdi, (%rax,%rcx,8)
 	movq	(%rsi), %rdi
 	cmpq	$5, %rdi
-	jbe	.LBB56_5
-	jmp	.LBB56_10
+	jbe	.LBB59_5
+	jmp	.LBB59_10
 	.p2align	4
-.LBB56_9:
+.LBB59_9:
 	xorl	%edi, %edi
 	movq	%rdi, (%rax,%rcx,8)
 	movq	(%rsi), %rdi
 	cmpq	$5, %rdi
-	jbe	.LBB56_5
-.LBB56_10:
+	jbe	.LBB59_5
+.LBB59_10:
 	xorl	%edi, %edi
-	jmp	.LBB56_6
-.LBB56_11:
+	jmp	.LBB59_6
+.LBB59_11:
 	testb	$1, %bpl
-	je	.LBB56_16
+	je	.LBB59_16
 	movq	%rcx, %rdx
 	shlq	$4, %rdx
 	movq	(%r13,%rdx), %rdx
 	cmpq	$5, %rdx
-	ja	.LBB56_14
+	ja	.LBB59_14
 	movq	32(%r12,%rdx,8), %rdx
-	jmp	.LBB56_15
-.LBB56_14:
+	jmp	.LBB59_15
+.LBB59_14:
 	xorl	%edx, %edx
-.LBB56_15:
+.LBB59_15:
 	movq	%rdx, (%rax,%rcx,8)
-.LBB56_16:
+.LBB59_16:
 	leaq	1320(%rsp), %r12
 	movl	$432, %edx
 	movq	%r12, %rdi
@@ -8771,7 +9283,7 @@ _RNvNtCsemcRClSg8DH_9native_vm3bus10bus_layout:
 	movq	%r12, %rdx
 	callq	_RNvNtCsemcRClSg8DH_9native_vm6layout13stack_offsets
 	cmpq	$1, %rax
-	jne	.LBB56_25
+	jne	.LBB59_25
 	movq	%rdx, (%rsp)
 	movq	$0, 8(%rsp)
 	leaq	16(%rsp), %rax
@@ -8886,48 +9398,48 @@ _RNvNtCsemcRClSg8DH_9native_vm3bus10bus_layout:
 	movq	$0, 880(%rsp)
 	xorl	%ecx, %ecx
 	movq	8(%rsp), %rdx
-	jmp	.LBB56_19
+	jmp	.LBB59_19
 	.p2align	4
-.LBB56_18:
+.LBB59_18:
 	incq	%rcx
 	cmpq	%rcx, %r15
-	je	.LBB56_26
-.LBB56_19:
+	je	.LBB59_26
+.LBB59_19:
 	movq	888(%rsp,%rcx,8), %rdi
 	movq	1320(%rsp,%rcx,8), %rsi
 	cmpq	%r14, %rcx
-	jae	.LBB56_22
+	jae	.LBB59_22
 	cmpq	$3, %rdx
-	jae	.LBB56_25
+	jae	.LBB59_25
 	movq	%rdx, %r8
 	shlq	$4, %r8
 	movq	%rdi, (%rax,%r8)
 	movq	%rsi, 8(%rax,%r8)
 	incq	%rdx
-	jmp	.LBB56_18
+	jmp	.LBB59_18
 	.p2align	4
-.LBB56_22:
+.LBB59_22:
 	movq	64(%rsp), %r8
 	cmpq	$51, %r8
-	jae	.LBB56_25
+	jae	.LBB59_25
 	movq	%r8, %r9
 	shlq	$4, %r9
 	movq	%rdi, 56(%rax,%r9)
 	movq	%rsi, 64(%rax,%r9)
 	incq	%r8
 	movq	%r8, 64(%rsp)
-	jmp	.LBB56_18
-.LBB56_25:
+	jmp	.LBB59_18
+.LBB59_25:
 	movq	$0, (%rbx)
-	jmp	.LBB56_27
-.LBB56_26:
+	jmp	.LBB59_27
+.LBB59_26:
 	movq	%rdx, 8(%rsp)
 	leaq	8(%rbx), %rdi
 	movq	%rsp, %rsi
 	movl	$888, %edx
 	callq	*memcpy@GOTPCREL(%rip)
 	movq	$1, (%rbx)
-.LBB56_27:
+.LBB59_27:
 	addq	$1752, %rsp
 	.cfi_def_cfa_offset 56
 	popq	%rbx
@@ -8943,15 +9455,15 @@ _RNvNtCsemcRClSg8DH_9native_vm3bus10bus_layout:
 	popq	%rbp
 	.cfi_def_cfa_offset 8
 	retq
-.Lfunc_end56:
-	.size	_RNvNtCsemcRClSg8DH_9native_vm3bus10bus_layout, .Lfunc_end56-_RNvNtCsemcRClSg8DH_9native_vm3bus10bus_layout
+.Lfunc_end59:
+	.size	_RNvNtCsemcRClSg8DH_9native_vm3bus10bus_layout, .Lfunc_end59-_RNvNtCsemcRClSg8DH_9native_vm3bus10bus_layout
 	.cfi_endproc
 
 	.section	.text._RNvNtCsemcRClSg8DH_9native_vm3bus12fingerprints,"ax",@progbits
 	.p2align	4
 	.type	_RNvNtCsemcRClSg8DH_9native_vm3bus12fingerprints,@function
 _RNvNtCsemcRClSg8DH_9native_vm3bus12fingerprints:
-.Lfunc_begin57:
+.Lfunc_begin60:
 	.cfi_startproc
 	pushq	%rbp
 	.cfi_def_cfa_offset 16
@@ -9064,15 +9576,15 @@ _RNvNtCsemcRClSg8DH_9native_vm3bus12fingerprints:
 	popq	%rbp
 	.cfi_def_cfa_offset 8
 	retq
-.Lfunc_end57:
-	.size	_RNvNtCsemcRClSg8DH_9native_vm3bus12fingerprints, .Lfunc_end57-_RNvNtCsemcRClSg8DH_9native_vm3bus12fingerprints
+.Lfunc_end60:
+	.size	_RNvNtCsemcRClSg8DH_9native_vm3bus12fingerprints, .Lfunc_end60-_RNvNtCsemcRClSg8DH_9native_vm3bus12fingerprints
 	.cfi_endproc
 
 	.section	.text._RNvNtCsemcRClSg8DH_9native_vm3bus14bytecode_share,"ax",@progbits
 	.p2align	4
 	.type	_RNvNtCsemcRClSg8DH_9native_vm3bus14bytecode_share,@function
 _RNvNtCsemcRClSg8DH_9native_vm3bus14bytecode_share:
-.Lfunc_begin58:
+.Lfunc_begin61:
 	.cfi_startproc
 	pushq	%rbp
 	.cfi_def_cfa_offset 16
@@ -9103,7 +9615,7 @@ _RNvNtCsemcRClSg8DH_9native_vm3bus14bytecode_share:
 	leaq	120(%rsp), %rdi
 	callq	_RNvMs0_NtCsemcRClSg8DH_9native_vm10transcriptNtB5_6TState11read_scalar
 	cmpl	$1, 120(%rsp)
-	jne	.LBB58_14
+	jne	.LBB61_14
 	movq	128(%rsp), %rdx
 	movq	136(%rsp), %rcx
 	movq	$0, 24(%rsp)
@@ -9123,7 +9635,7 @@ _RNvNtCsemcRClSg8DH_9native_vm3bus14bytecode_share:
 	movq	%rcx, 104(%rsp)
 	callq	_RINvMs0_NtCsemcRClSg8DH_9native_vm10transcriptNtB6_6TState8sumcheckNCNvB2_14sumcheck_plain0EB8_
 	cmpb	$0, 120(%rsp)
-	je	.LBB58_14
+	je	.LBB61_14
 	movq	128(%rsp), %rax
 	movq	%rax, 96(%rsp)
 	movq	136(%rsp), %rax
@@ -9132,7 +9644,7 @@ _RNvNtCsemcRClSg8DH_9native_vm3bus14bytecode_share:
 	movq	%r15, %rsi
 	callq	_RNvMs0_NtCsemcRClSg8DH_9native_vm10transcriptNtB5_6TState11read_scalar
 	cmpb	$0, 120(%rsp)
-	je	.LBB58_14
+	je	.LBB61_14
 	movq	128(%rsp), %r15
 	movq	136(%rsp), %rax
 	movq	%rax, 16(%rsp)
@@ -9174,7 +9686,7 @@ _RNvNtCsemcRClSg8DH_9native_vm3bus14bytecode_share:
 	movl	$16, %ecx
 	callq	_RNvNtCsemcRClSg8DH_9native_vm5field9eq_kernel
 	testb	$1, %al
-	je	.LBB58_14
+	je	.LBB61_14
 	leaq	120(%rsp), %rdi
 	movl	$16, %esi
 	movl	$16, %ecx
@@ -9186,22 +9698,22 @@ _RNvNtCsemcRClSg8DH_9native_vm3bus14bytecode_share:
 	movq	16(%rsp), %rcx
 	callq	_RNvMNtCsemcRClSg8DH_9native_vm5fieldNtB2_2EW3mul
 	cmpq	%rax, 96(%rsp)
-	jne	.LBB58_14
+	jne	.LBB61_14
 	cmpq	%rdx, 88(%rsp)
-	jne	.LBB58_14
+	jne	.LBB61_14
 	leaq	4(%rbp), %rax
 	movq	%rbp, %rcx
 	shlq	$4, %rcx
 	addq	%r12, %rcx
 	testq	%rbp, %rbp
-	je	.LBB58_11
+	je	.LBB61_11
 	cmpq	$1, %rbp
-	jne	.LBB58_12
+	jne	.LBB61_12
 	xorl	%edx, %edx
-	jmp	.LBB58_10
-.LBB58_14:
+	jmp	.LBB61_10
+.LBB61_14:
 	movq	$0, (%rbx)
-.LBB58_15:
+.LBB61_15:
 	addq	$376, %rsp
 	.cfi_def_cfa_offset 56
 	popq	%rbx
@@ -9217,14 +9729,14 @@ _RNvNtCsemcRClSg8DH_9native_vm3bus14bytecode_share:
 	popq	%rbp
 	.cfi_def_cfa_offset 8
 	retq
-.LBB58_12:
+.LBB61_12:
 	.cfi_def_cfa_offset 432
 	movl	%ebp, %esi
 	andl	$62, %esi
 	movl	$24, %edi
 	xorl	%edx, %edx
 	.p2align	4
-.LBB58_13:
+.LBB61_13:
 	movq	-24(%r13,%rdi), %r8
 	movq	-16(%r13,%rdi), %r9
 	movq	%r8, -24(%r12,%rdi)
@@ -9236,16 +9748,16 @@ _RNvNtCsemcRClSg8DH_9native_vm3bus14bytecode_share:
 	movq	%r9, (%r12,%rdi)
 	addq	$32, %rdi
 	cmpq	%rdx, %rsi
-	jne	.LBB58_13
+	jne	.LBB61_13
 	testb	$1, %bpl
-	je	.LBB58_11
-.LBB58_10:
+	je	.LBB61_11
+.LBB61_10:
 	shlq	$4, %rdx
 	movq	(%r13,%rdx), %rsi
 	movq	8(%r13,%rdx), %rdi
 	movq	%rsi, (%r12,%rdx)
 	movq	%rdi, 8(%r12,%rdx)
-.LBB58_11:
+.LBB61_11:
 	movq	24(%rsp), %rdx
 	movq	32(%rsp), %rsi
 	movq	%rdx, (%rcx)
@@ -9271,16 +9783,16 @@ _RNvNtCsemcRClSg8DH_9native_vm3bus14bytecode_share:
 	movq	16(%rsp), %rax
 	movq	%rax, 40(%rbx)
 	movq	$1, (%rbx)
-	jmp	.LBB58_15
-.Lfunc_end58:
-	.size	_RNvNtCsemcRClSg8DH_9native_vm3bus14bytecode_share, .Lfunc_end58-_RNvNtCsemcRClSg8DH_9native_vm3bus14bytecode_share
+	jmp	.LBB61_15
+.Lfunc_end61:
+	.size	_RNvNtCsemcRClSg8DH_9native_vm3bus14bytecode_share, .Lfunc_end61-_RNvNtCsemcRClSg8DH_9native_vm3bus14bytecode_share
 	.cfi_endproc
 
 	.section	.text._RNvNtCsemcRClSg8DH_9native_vm3bus15accumulate_side,"ax",@progbits
 	.p2align	4
 	.type	_RNvNtCsemcRClSg8DH_9native_vm3bus15accumulate_side,@function
 _RNvNtCsemcRClSg8DH_9native_vm3bus15accumulate_side:
-.Lfunc_begin59:
+.Lfunc_begin62:
 	.cfi_startproc
 	pushq	%rbp
 	.cfi_def_cfa_offset 16
@@ -9335,14 +9847,14 @@ _RNvNtCsemcRClSg8DH_9native_vm3bus15accumulate_side:
 	movq	12072(%rsp), %rax
 	movq	%rdx, 16(%rsp)
 	testq	%rdx, %rdx
-	je	.LBB59_4
+	je	.LBB62_4
 	movq	%r13, 48(%rsp)
 	shlq	$4, 16(%rsp)
 	xorl	%ebp, %ebp
 	xorl	%r13d, %r13d
 	xorl	%r15d, %r15d
 	.p2align	4
-.LBB59_2:
+.LBB62_2:
 	movq	(%r12,%rbp), %rcx
 	movq	8(%r12,%rbp), %rsi
 	movq	%rcx, %rdx
@@ -9376,21 +9888,21 @@ _RNvNtCsemcRClSg8DH_9native_vm3bus15accumulate_side:
 	xorq	%rdx, %r13
 	addq	$16, %rbp
 	cmpq	%rbp, 16(%rsp)
-	jne	.LBB59_2
+	jne	.LBB62_2
 	xorq	%r15, 56(%rsp)
 	xorq	%r13, 64(%rsp)
 	movq	12096(%rsp), %rbp
 	movq	48(%rsp), %r13
-.LBB59_4:
+.LBB62_4:
 	testq	%r13, %r13
-	je	.LBB59_5
+	je	.LBB62_5
 	shlq	$4, %r13
 	addq	%r12, %r13
 	movl	$1, %r14d
 	xorl	%ebx, %ebx
 	xorl	%r15d, %r15d
 	.p2align	4
-.LBB59_7:
+.LBB62_7:
 	movq	(%r12), %rcx
 	movq	8(%r12), %rsi
 	movq	%rcx, %rdx
@@ -9411,15 +9923,15 @@ _RNvNtCsemcRClSg8DH_9native_vm3bus15accumulate_side:
 	xorq	%rdx, %r15
 	addq	$16, %r12
 	cmpq	%r13, %r12
-	jne	.LBB59_7
-	jmp	.LBB59_8
-.LBB59_5:
+	jne	.LBB62_7
+	jmp	.LBB62_8
+.LBB62_5:
 	movl	$1, %r14d
 	xorl	%r15d, %r15d
-.LBB59_8:
+.LBB62_8:
 	movl	$72, %eax
 	.p2align	4
-.LBB59_9:
+.LBB62_9:
 	movq	$0, 56(%rsp,%rax)
 	movq	$0, 64(%rsp,%rax)
 	movq	$0, 72(%rsp,%rax)
@@ -9432,7 +9944,7 @@ _RNvNtCsemcRClSg8DH_9native_vm3bus15accumulate_side:
 	movq	$0, 128(%rsp,%rax)
 	addq	$80, %rax
 	cmpq	$5992, %rax
-	jne	.LBB59_9
+	jne	.LBB62_9
 	leaq	6056(%rsp), %rdi
 	leaq	128(%rsp), %rsi
 	movl	$5920, %edx
@@ -9444,7 +9956,7 @@ _RNvNtCsemcRClSg8DH_9native_vm3bus15accumulate_side:
 	cmovaeq	%rax, %rcx
 	decq	%rax
 	cmpq	$50, %rax
-	ja	.LBB59_11
+	ja	.LBB62_11
 	imulq	$5928, 8(%rsp), %rax
 	addq	%rax, 80(%rsp)
 	shlq	$4, %rcx
@@ -9457,7 +9969,7 @@ _RNvNtCsemcRClSg8DH_9native_vm3bus15accumulate_side:
 	movq	%rcx, 32(%rsp)
 	movq	%r8, 24(%rsp)
 	.p2align	4
-.LBB59_15:
+.LBB62_15:
 	movq	%rdx, 120(%rsp)
 	movq	%rsi, 48(%rsp)
 	movq	12032(%rsp), %rax
@@ -9487,11 +9999,11 @@ _RNvNtCsemcRClSg8DH_9native_vm3bus15accumulate_side:
 	leaq	6048(%rsp), %r9
 	callq	_RNvNtCsemcRClSg8DH_9native_vm3bus10block_form
 	testb	%al, %al
-	je	.LBB59_13
+	je	.LBB62_13
 	movq	88(%rsp), %rax
 	movq	(%rax,%r12), %rsi
 	cmpq	$5, %rsi
-	ja	.LBB59_17
+	ja	.LBB62_17
 	movq	%rbp, %r9
 	movq	%r13, %r8
 	leaq	(%rsi,%rsi,4), %rax
@@ -9518,7 +10030,7 @@ _RNvNtCsemcRClSg8DH_9native_vm3bus15accumulate_side:
 	movq	%r9, 8(%rsp)
 	callq	_RNvMs0_NtCsemcRClSg8DH_9native_vm6layoutNtB5_7FormBuf10add_scaled
 	testb	%al, %al
-	je	.LBB59_13
+	je	.LBB62_13
 	movq	%rbx, 104(%rsp)
 	xorq	%rbx, %r14
 	xorq	8(%rsp), %r15
@@ -9577,12 +10089,12 @@ _RNvNtCsemcRClSg8DH_9native_vm3bus15accumulate_side:
 	movq	32(%rsp), %rcx
 	cmpq	%r12, %rcx
 	movl	$0, %r8d
-	jne	.LBB59_15
-	jmp	.LBB59_12
-.LBB59_11:
+	jne	.LBB62_15
+	jmp	.LBB62_12
+.LBB62_11:
 	xorl	%esi, %esi
 	xorl	%edx, %edx
-.LBB59_12:
+.LBB62_12:
 	movq	64(%rsp), %rcx
 	xorq	%r15, %rcx
 	xorq	%rdx, %rcx
@@ -9594,7 +10106,7 @@ _RNvNtCsemcRClSg8DH_9native_vm3bus15accumulate_side:
 	movq	%rcx, 16(%rax)
 	movl	$1, %eax
 	movq	%rax, 24(%rsp)
-.LBB59_13:
+.LBB62_13:
 	movq	72(%rsp), %rax
 	movq	24(%rsp), %rcx
 	movq	%rcx, (%rax)
@@ -9613,19 +10125,19 @@ _RNvNtCsemcRClSg8DH_9native_vm3bus15accumulate_side:
 	popq	%rbp
 	.cfi_def_cfa_offset 8
 	retq
-.LBB59_17:
+.LBB62_17:
 	.cfi_def_cfa_offset 12032
 	movq	$0, 24(%rsp)
-	jmp	.LBB59_13
-.Lfunc_end59:
-	.size	_RNvNtCsemcRClSg8DH_9native_vm3bus15accumulate_side, .Lfunc_end59-_RNvNtCsemcRClSg8DH_9native_vm3bus15accumulate_side
+	jmp	.LBB62_13
+.Lfunc_end62:
+	.size	_RNvNtCsemcRClSg8DH_9native_vm3bus15accumulate_side, .Lfunc_end62-_RNvNtCsemcRClSg8DH_9native_vm3bus15accumulate_side
 	.cfi_endproc
 
 	.section	.text._RNvNtCsemcRClSg8DH_9native_vm3bus18verify_bus_balance,"ax",@progbits
 	.p2align	4
 	.type	_RNvNtCsemcRClSg8DH_9native_vm3bus18verify_bus_balance,@function
 _RNvNtCsemcRClSg8DH_9native_vm3bus18verify_bus_balance:
-.Lfunc_begin60:
+.Lfunc_begin63:
 	.cfi_startproc
 	pushq	%rbp
 	.cfi_def_cfa_offset 16
@@ -9667,7 +10179,7 @@ _RNvNtCsemcRClSg8DH_9native_vm3bus18verify_bus_balance:
 	movq	%r14, %r9
 	callq	_RNvNtCsemcRClSg8DH_9native_vm3bus10bus_layout
 	cmpl	$1, 568(%rsp)
-	jne	.LBB60_27
+	jne	.LBB63_27
 	movq	%rbx, 8(%rsp)
 	movq	576(%rsp), %rbx
 	leaq	584(%rsp), %rsi
@@ -9683,7 +10195,7 @@ _RNvNtCsemcRClSg8DH_9native_vm3bus18verify_bus_balance:
 	movq	%r14, %r9
 	callq	_RNvNtCsemcRClSg8DH_9native_vm3bus10bus_layout
 	cmpb	$0, 568(%rsp)
-	je	.LBB60_27
+	je	.LBB63_27
 	leaq	576(%rsp), %rsi
 	leaq	3592(%rsp), %rdi
 	movl	$888, %edx
@@ -9696,13 +10208,13 @@ _RNvNtCsemcRClSg8DH_9native_vm3bus18verify_bus_balance:
 	movq	%r14, %r9
 	callq	_RNvNtCsemcRClSg8DH_9native_vm3bus10bus_layout
 	cmpb	$0, 568(%rsp)
-	je	.LBB60_27
+	je	.LBB63_27
 	leaq	576(%rsp), %rsi
 	leaq	4480(%rsp), %rdi
 	movl	$888, %edx
 	callq	*memcpy@GOTPCREL(%rip)
 	cmpq	$64, %rbx
-	jae	.LBB60_27
+	jae	.LBB63_27
 	movq	$-1, %rdi
 	movl	%ebx, %ecx
 	shlq	%cl, %rdi
@@ -9714,7 +10226,7 @@ _RNvNtCsemcRClSg8DH_9native_vm3bus18verify_bus_balance:
 	movq	%r15, %rdi
 	callq	_RNvMs0_NtCsemcRClSg8DH_9native_vm10transcriptNtB5_6TState5grind
 	testb	%al, %al
-	je	.LBB60_27
+	je	.LBB63_27
 	movq	$0, 264(%rsp)
 	movq	$0, 272(%rsp)
 	movq	$0, 280(%rsp)
@@ -9757,7 +10269,7 @@ _RNvNtCsemcRClSg8DH_9native_vm3bus18verify_bus_balance:
 	movq	%rdx, 64(%rsp)
 	movl	$40, %eax
 	.p2align	4
-.LBB60_6:
+.LBB63_6:
 	movq	$0, 528(%rsp,%rax)
 	movq	$0, 536(%rsp,%rax)
 	movq	$0, 544(%rsp,%rax)
@@ -9766,7 +10278,7 @@ _RNvNtCsemcRClSg8DH_9native_vm3bus18verify_bus_balance:
 	movq	$0, 568(%rsp,%rax)
 	addq	$48, %rax
 	cmpq	$1048, %rax
-	jne	.LBB60_6
+	jne	.LBB63_6
 	leaq	1696(%rsp), %rdi
 	leaq	568(%rsp), %rsi
 	movl	$1008, %edx
@@ -9784,10 +10296,10 @@ _RNvNtCsemcRClSg8DH_9native_vm3bus18verify_bus_balance:
 	movq	%rbx, %rdx
 	callq	_RNvNtCsemcRClSg8DH_9native_vm3gkr25verify_gkr_grand_products
 	cmpl	$1, 568(%rsp)
-	jne	.LBB60_27
+	jne	.LBB63_27
 	movq	584(%rsp), %rax
 	orq	576(%rsp), %rax
-	je	.LBB60_27
+	je	.LBB63_27
 	movq	1688(%rsp), %rax
 	movq	$0, 104(%rsp)
 	movq	$0, 112(%rsp)
@@ -9810,12 +10322,12 @@ _RNvNtCsemcRClSg8DH_9native_vm3bus18verify_bus_balance:
 	movq	%r15, %rdi
 	callq	_RNvMs0_NtCsemcRClSg8DH_9native_vm10transcriptNtB5_6TState12read_scalars
 	testb	%al, %al
-	je	.LBB60_27
+	je	.LBB63_27
 	leaq	568(%rsp), %rdi
 	movq	%r15, %rsi
 	callq	_RNvMs0_NtCsemcRClSg8DH_9native_vm10transcriptNtB5_6TState11read_scalar
 	cmpb	$0, 568(%rsp)
-	je	.LBB60_27
+	je	.LBB63_27
 	movq	576(%rsp), %rax
 	movq	%rax, 56(%rsp)
 	movq	584(%rsp), %rax
@@ -9824,7 +10336,7 @@ _RNvNtCsemcRClSg8DH_9native_vm3bus18verify_bus_balance:
 	movq	%r15, %rsi
 	callq	_RNvMs0_NtCsemcRClSg8DH_9native_vm10transcriptNtB5_6TState11read_scalar
 	cmpb	$0, 568(%rsp)
-	je	.LBB60_27
+	je	.LBB63_27
 	movq	576(%rsp), %rax
 	movq	%rax, 40(%rsp)
 	movq	584(%rsp), %rax
@@ -9838,7 +10350,7 @@ _RNvNtCsemcRClSg8DH_9native_vm3bus18verify_bus_balance:
 	movq	%rbp, %rcx
 	callq	_RNvNtCsemcRClSg8DH_9native_vm5stack10push_claim
 	testb	%al, %al
-	je	.LBB60_27
+	je	.LBB63_27
 	movq	120(%rsp), %r8
 	movq	128(%rsp), %r9
 	movl	$1, %esi
@@ -9847,7 +10359,7 @@ _RNvNtCsemcRClSg8DH_9native_vm3bus18verify_bus_balance:
 	movq	%rbp, %rcx
 	callq	_RNvNtCsemcRClSg8DH_9native_vm5stack10push_claim
 	testb	%al, %al
-	je	.LBB60_27
+	je	.LBB63_27
 	movl	$2, %esi
 	movq	%r12, %rdi
 	movq	(%rsp), %rdx
@@ -9856,7 +10368,7 @@ _RNvNtCsemcRClSg8DH_9native_vm3bus18verify_bus_balance:
 	movq	48(%rsp), %r9
 	callq	_RNvNtCsemcRClSg8DH_9native_vm5stack10push_claim
 	testb	%al, %al
-	je	.LBB60_27
+	je	.LBB63_27
 	movl	$3, %esi
 	movq	%r12, %rdi
 	movq	(%rsp), %rdx
@@ -9865,9 +10377,9 @@ _RNvNtCsemcRClSg8DH_9native_vm3bus18verify_bus_balance:
 	movq	32(%rsp), %r9
 	callq	_RNvNtCsemcRClSg8DH_9native_vm5stack10push_claim
 	testb	%al, %al
-	je	.LBB60_27
+	je	.LBB63_27
 	movl	$56, %eax
-.LBB60_17:
+.LBB63_17:
 	movq	$0, 512(%rsp,%rax)
 	movq	$0, 520(%rsp,%rax)
 	movq	$0, 528(%rsp,%rax)
@@ -9875,12 +10387,12 @@ _RNvNtCsemcRClSg8DH_9native_vm3bus18verify_bus_balance:
 	movq	$0, 544(%rsp,%rax)
 	movq	$0, 552(%rsp,%rax)
 	cmpq	$1080, %rax
-	je	.LBB60_19
+	je	.LBB63_19
 	movq	$0, 560(%rsp,%rax)
 	movq	$0, 568(%rsp,%rax)
 	addq	$64, %rax
-	jmp	.LBB60_17
-.LBB60_19:
+	jmp	.LBB63_17
+.LBB63_19:
 	leaq	136(%rsp), %rdi
 	leaq	264(%rsp), %rdx
 	leaq	568(%rsp), %r9
@@ -9889,7 +10401,7 @@ _RNvNtCsemcRClSg8DH_9native_vm3bus18verify_bus_balance:
 	movq	%rbx, %r8
 	callq	_RNvNtCsemcRClSg8DH_9native_vm3bus14bytecode_share
 	cmpl	$1, 136(%rsp)
-	jne	.LBB60_27
+	jne	.LBB63_27
 	movq	144(%rsp), %rax
 	movq	152(%rsp), %rcx
 	movq	160(%rsp), %rdx
@@ -9899,14 +10411,14 @@ _RNvNtCsemcRClSg8DH_9native_vm3bus18verify_bus_balance:
 	movq	%rax, 248(%rsp)
 	movq	%rcx, 256(%rsp)
 	cmpq	$68, %rdx
-	jae	.LBB60_27
+	jae	.LBB63_27
 	movq	8(%rsp), %rax
 	leaq	107768(%rax), %rdi
 	movq	$0, 107768(%rax)
 	leaq	568(%rsp), %rsi
 	callq	_RNvMNtCsemcRClSg8DH_9native_vm3bufINtB2_3BufNtNtB4_5field2EWKj43_E6extendB4_
 	testb	%al, %al
-	je	.LBB60_27
+	je	.LBB63_27
 	movq	8(%rsp), %r15
 	movq	24(%rsp), %rax
 	movq	%rax, 108848(%r15)
@@ -10006,7 +10518,7 @@ _RNvNtCsemcRClSg8DH_9native_vm3bus18verify_bus_balance:
 	addq	$96, %rsp
 	.cfi_adjust_cfa_offset -96
 	cmpl	$1, 80(%rsp)
-	jne	.LBB60_27
+	jne	.LBB63_27
 	movq	88(%rsp), %r13
 	movq	96(%rsp), %rbp
 	subq	$8, %rsp
@@ -10056,7 +10568,7 @@ _RNvNtCsemcRClSg8DH_9native_vm3bus18verify_bus_balance:
 	addq	$96, %rsp
 	.cfi_adjust_cfa_offset -96
 	cmpb	$0, 80(%rsp)
-	je	.LBB60_27
+	je	.LBB63_27
 	movq	88(%rsp), %rbx
 	movq	96(%rsp), %r15
 	subq	$8, %rsp
@@ -10095,7 +10607,7 @@ _RNvNtCsemcRClSg8DH_9native_vm3bus18verify_bus_balance:
 	addq	$96, %rsp
 	.cfi_adjust_cfa_offset -96
 	cmpb	$0, 520(%rsp)
-	je	.LBB60_27
+	je	.LBB63_27
 	movq	8(%rsp), %rax
 	leaq	106704(%rax), %rdi
 	movq	528(%rsp), %r14
@@ -10105,7 +10617,7 @@ _RNvNtCsemcRClSg8DH_9native_vm3bus18verify_bus_balance:
 	movq	16(%rsp), %rdx
 	callq	_RNvMNtCsemcRClSg8DH_9native_vm3bufINtB2_3BufNtNtB4_5field2EWKj3f_E6extendB4_
 	testb	%al, %al
-	je	.LBB60_27
+	je	.LBB63_27
 	movq	8(%rsp), %rax
 	movq	%r13, 107720(%rax)
 	movq	%rbp, 107728(%rax)
@@ -10114,10 +10626,10 @@ _RNvNtCsemcRClSg8DH_9native_vm3bus18verify_bus_balance:
 	movq	%r14, 107752(%rax)
 	movq	%r12, 107760(%rax)
 	movb	$1, %al
-	jmp	.LBB60_28
-.LBB60_27:
+	jmp	.LBB63_28
+.LBB63_27:
 	xorl	%eax, %eax
-.LBB60_28:
+.LBB63_28:
 	addq	$5368, %rsp
 	.cfi_def_cfa_offset 56
 	popq	%rbx
@@ -10133,15 +10645,15 @@ _RNvNtCsemcRClSg8DH_9native_vm3bus18verify_bus_balance:
 	popq	%rbp
 	.cfi_def_cfa_offset 8
 	retq
-.Lfunc_end60:
-	.size	_RNvNtCsemcRClSg8DH_9native_vm3bus18verify_bus_balance, .Lfunc_end60-_RNvNtCsemcRClSg8DH_9native_vm3bus18verify_bus_balance
+.Lfunc_end63:
+	.size	_RNvNtCsemcRClSg8DH_9native_vm3bus18verify_bus_balance, .Lfunc_end63-_RNvNtCsemcRClSg8DH_9native_vm3bus18verify_bus_balance
 	.cfi_endproc
 
 	.section	.text._RNvNtCsemcRClSg8DH_9native_vm3gkr10gkr_layers,"ax",@progbits
 	.p2align	4
 	.type	_RNvNtCsemcRClSg8DH_9native_vm3gkr10gkr_layers,@function
 _RNvNtCsemcRClSg8DH_9native_vm3gkr10gkr_layers:
-.Lfunc_begin61:
+.Lfunc_begin64:
 	.cfi_startproc
 	pushq	%r15
 	.cfi_def_cfa_offset 16
@@ -10159,13 +10671,13 @@ _RNvNtCsemcRClSg8DH_9native_vm3gkr10gkr_layers:
 	.cfi_offset %r15, -16
 	movb	$1, %bl
 	testq	%rsi, %rsi
-	je	.LBB61_11
+	je	.LBB64_11
 	movq	%rdx, %r14
 	movq	%rsi, %r12
 	movq	%rdi, %r15
-	jmp	.LBB61_4
+	jmp	.LBB64_4
 	.p2align	4
-.LBB61_2:
+.LBB64_2:
 	xorl	%edx, %edx
 	addq	$-2, %r12
 	sete	%dl
@@ -10174,26 +10686,26 @@ _RNvNtCsemcRClSg8DH_9native_vm3gkr10gkr_layers:
 	movq	%r14, %rcx
 	callq	_RNvNtCsemcRClSg8DH_9native_vm3gkr8gkr_step
 	testb	%al, %al
-	je	.LBB61_10
+	je	.LBB64_10
 	testq	%r12, %r12
-	je	.LBB61_11
-.LBB61_4:
+	je	.LBB64_11
+.LBB64_4:
 	cmpq	$1, %r12
-	je	.LBB61_8
+	je	.LBB64_8
 	testb	$1, %r12b
-	je	.LBB61_2
+	je	.LBB64_2
 	movl	$1, %esi
 	movq	%r15, %rdi
 	xorl	%edx, %edx
 	movq	%r14, %rcx
 	callq	_RNvNtCsemcRClSg8DH_9native_vm3gkr8gkr_step
 	testb	%al, %al
-	je	.LBB61_10
+	je	.LBB64_10
 	decq	%r12
 	testq	%r12, %r12
-	jne	.LBB61_4
-	jmp	.LBB61_11
-.LBB61_8:
+	jne	.LBB64_4
+	jmp	.LBB64_11
+.LBB64_8:
 	movl	$1, %esi
 	movq	%r15, %rdi
 	movl	$1, %edx
@@ -10209,10 +10721,10 @@ _RNvNtCsemcRClSg8DH_9native_vm3gkr10gkr_layers:
 	popq	%r15
 	.cfi_def_cfa_offset 8
 	jmp	_RNvNtCsemcRClSg8DH_9native_vm3gkr8gkr_step
-.LBB61_10:
+.LBB64_10:
 	.cfi_def_cfa_offset 48
 	xorl	%ebx, %ebx
-.LBB61_11:
+.LBB64_11:
 	movl	%ebx, %eax
 	addq	$8, %rsp
 	.cfi_def_cfa_offset 40
@@ -10225,15 +10737,15 @@ _RNvNtCsemcRClSg8DH_9native_vm3gkr10gkr_layers:
 	popq	%r15
 	.cfi_def_cfa_offset 8
 	retq
-.Lfunc_end61:
-	.size	_RNvNtCsemcRClSg8DH_9native_vm3gkr10gkr_layers, .Lfunc_end61-_RNvNtCsemcRClSg8DH_9native_vm3gkr10gkr_layers
+.Lfunc_end64:
+	.size	_RNvNtCsemcRClSg8DH_9native_vm3gkr10gkr_layers, .Lfunc_end64-_RNvNtCsemcRClSg8DH_9native_vm3gkr10gkr_layers
 	.cfi_endproc
 
 	.section	.text._RNvNtCsemcRClSg8DH_9native_vm3gkr25verify_gkr_grand_products,"ax",@progbits
 	.p2align	4
 	.type	_RNvNtCsemcRClSg8DH_9native_vm3gkr25verify_gkr_grand_products,@function
 _RNvNtCsemcRClSg8DH_9native_vm3gkr25verify_gkr_grand_products:
-.Lfunc_begin62:
+.Lfunc_begin65:
 	.cfi_startproc
 	pushq	%rbp
 	.cfi_def_cfa_offset 16
@@ -10262,14 +10774,14 @@ _RNvNtCsemcRClSg8DH_9native_vm3gkr25verify_gkr_grand_products:
 	movq	%rsp, %rdi
 	callq	_RNvMs0_NtCsemcRClSg8DH_9native_vm10transcriptNtB5_6TState11read_scalar
 	cmpl	$1, (%rsp)
-	jne	.LBB62_5
+	jne	.LBB65_5
 	movq	8(%rsp), %r13
 	movq	16(%rsp), %rbp
 	movq	%rsp, %rdi
 	movq	%r12, %rsi
 	callq	_RNvMs0_NtCsemcRClSg8DH_9native_vm10transcriptNtB5_6TState11read_scalar
 	cmpb	$0, (%rsp)
-	je	.LBB62_5
+	je	.LBB65_5
 	movq	8(%rsp), %rax
 	movq	16(%rsp), %rcx
 	movq	%r13, (%r14)
@@ -10286,14 +10798,14 @@ _RNvNtCsemcRClSg8DH_9native_vm3gkr25verify_gkr_grand_products:
 	movq	%r14, %rdx
 	callq	_RNvNtCsemcRClSg8DH_9native_vm3gkr10gkr_layers
 	testb	%al, %al
-	je	.LBB62_5
+	je	.LBB65_5
 	movq	%r13, 8(%rbx)
 	movq	%rbp, 16(%rbx)
 	movl	$1, %eax
-	jmp	.LBB62_6
-.LBB62_5:
+	jmp	.LBB65_6
+.LBB65_5:
 	xorl	%eax, %eax
-.LBB62_6:
+.LBB65_6:
 	movq	%rax, (%rbx)
 	addq	$24, %rsp
 	.cfi_def_cfa_offset 56
@@ -10310,15 +10822,15 @@ _RNvNtCsemcRClSg8DH_9native_vm3gkr25verify_gkr_grand_products:
 	popq	%rbp
 	.cfi_def_cfa_offset 8
 	retq
-.Lfunc_end62:
-	.size	_RNvNtCsemcRClSg8DH_9native_vm3gkr25verify_gkr_grand_products, .Lfunc_end62-_RNvNtCsemcRClSg8DH_9native_vm3gkr25verify_gkr_grand_products
+.Lfunc_end65:
+	.size	_RNvNtCsemcRClSg8DH_9native_vm3gkr25verify_gkr_grand_products, .Lfunc_end65-_RNvNtCsemcRClSg8DH_9native_vm3gkr25verify_gkr_grand_products
 	.cfi_endproc
 
 	.section	.text._RNvNtCsemcRClSg8DH_9native_vm3gkr8gkr_step,"ax",@progbits
 	.p2align	4
 	.type	_RNvNtCsemcRClSg8DH_9native_vm3gkr8gkr_step,@function
 _RNvNtCsemcRClSg8DH_9native_vm3gkr8gkr_step:
-.Lfunc_begin63:
+.Lfunc_begin66:
 	.cfi_startproc
 	pushq	%rbp
 	.cfi_def_cfa_offset 16
@@ -10353,7 +10865,7 @@ _RNvNtCsemcRClSg8DH_9native_vm3gkr8gkr_step:
 	movl	%eax, %esi
 	callq	_RNvMs0_NtCsemcRClSg8DH_9native_vm10transcriptNtB5_6TState5grind
 	testb	%al, %al
-	je	.LBB63_18
+	je	.LBB66_18
 	movl	%r12d, 4(%rsp)
 	movq	%r15, %rdi
 	callq	_RNvMNtCsemcRClSg8DH_9native_vm10transcriptNtB2_7SpongeW7squeeze
@@ -10367,7 +10879,7 @@ _RNvNtCsemcRClSg8DH_9native_vm3gkr8gkr_step:
 	movq	%rdx, %r10
 	movl	$40, %ecx
 	.p2align	4
-.LBB63_2:
+.LBB66_2:
 	movq	$0, 272(%rsp,%rcx)
 	movq	$0, 280(%rsp,%rcx)
 	movq	$0, 288(%rsp,%rcx)
@@ -10376,7 +10888,7 @@ _RNvNtCsemcRClSg8DH_9native_vm3gkr8gkr_step:
 	movq	$0, 312(%rsp,%rcx)
 	addq	$48, %rcx
 	cmpq	$1048, %rcx
-	jne	.LBB63_2
+	jne	.LBB66_2
 	leaq	56(%r14), %rdx
 	movq	48(%r14), %rcx
 	xorl	%r13d, %r13d
@@ -10407,7 +10919,7 @@ _RNvNtCsemcRClSg8DH_9native_vm3gkr8gkr_step:
 	addq	$32, %rsp
 	.cfi_adjust_cfa_offset -32
 	cmpl	$1, 72(%rsp)
-	jne	.LBB63_17
+	jne	.LBB66_17
 	movq	80(%rsp), %rax
 	movq	%rax, 48(%rsp)
 	movq	88(%rsp), %rax
@@ -10441,19 +10953,19 @@ _RNvNtCsemcRClSg8DH_9native_vm3gkr8gkr_step:
 	movq	%r12, %rdx
 	callq	_RNvMs0_NtCsemcRClSg8DH_9native_vm10transcriptNtB5_6TState12read_scalars
 	testb	%al, %al
-	je	.LBB63_17
+	je	.LBB66_17
 	leaq	136(%rsp), %rsi
 	movq	%r15, %rdi
 	movq	%r12, %rdx
 	callq	_RNvMs0_NtCsemcRClSg8DH_9native_vm10transcriptNtB5_6TState12read_scalars
 	testb	%al, %al
-	je	.LBB63_17
+	je	.LBB66_17
 	leaq	200(%rsp), %rsi
 	movq	%r15, %rdi
 	movq	%r12, %rdx
 	callq	_RNvMs0_NtCsemcRClSg8DH_9native_vm10transcriptNtB5_6TState12read_scalars
 	testb	%al, %al
-	je	.LBB63_17
+	je	.LBB66_17
 	leaq	72(%rsp), %rdi
 	movq	%r12, %rsi
 	callq	_RNvNtCsemcRClSg8DH_9native_vm5field6prod_e
@@ -10475,9 +10987,9 @@ _RNvNtCsemcRClSg8DH_9native_vm3gkr8gkr_step:
 	movq	%rbp, %rcx
 	callq	_RNvNtCsemcRClSg8DH_9native_vm5field9poly_eval
 	cmpq	%rax, 48(%rsp)
-	jne	.LBB63_17
+	jne	.LBB66_17
 	cmpq	%rdx, 40(%rsp)
-	jne	.LBB63_17
+	jne	.LBB66_17
 	movq	%rbx, %rdi
 	movl	4(%rsp), %ecx
 	shlq	%cl, %rdi
@@ -10489,7 +11001,7 @@ _RNvNtCsemcRClSg8DH_9native_vm3gkr8gkr_step:
 	movq	%r15, %rdi
 	callq	_RNvMs0_NtCsemcRClSg8DH_9native_vm10transcriptNtB5_6TState5grind
 	testb	%al, %al
-	je	.LBB63_17
+	je	.LBB66_17
 	movq	$0, 8(%rsp)
 	movq	$0, 16(%rsp)
 	movq	$0, 24(%rsp)
@@ -10525,29 +11037,29 @@ _RNvNtCsemcRClSg8DH_9native_vm3gkr8gkr_step:
 	movq	%rdx, 40(%r14)
 	leaq	(%rbx,%r13), %rax
 	cmpq	$63, %rax
-	ja	.LBB63_17
+	ja	.LBB66_17
 	movq	%rax, 48(%r14)
 	movq	8(%rsp), %rax
 	movq	16(%rsp), %rcx
 	movq	%rax, 56(%r14)
 	movq	%rcx, 64(%r14)
 	cmpq	$1, %rbx
-	je	.LBB63_13
+	je	.LBB66_13
 	movq	24(%rsp), %rax
 	movq	32(%rsp), %rcx
 	movq	%rax, 72(%r14)
 	movq	%rcx, 80(%r14)
-.LBB63_13:
+.LBB66_13:
 	testq	%r13, %r13
-	je	.LBB63_23
+	je	.LBB66_23
 	shlq	$4, %rbx
 	cmpq	$1, %r13
-	jne	.LBB63_19
+	jne	.LBB66_19
 	xorl	%eax, %eax
-	jmp	.LBB63_22
-.LBB63_17:
+	jmp	.LBB66_22
+.LBB66_17:
 	xorl	%ebp, %ebp
-.LBB63_18:
+.LBB66_18:
 	movl	%ebp, %eax
 	addq	$1320, %rsp
 	.cfi_def_cfa_offset 56
@@ -10564,14 +11076,14 @@ _RNvNtCsemcRClSg8DH_9native_vm3gkr8gkr_step:
 	popq	%rbp
 	.cfi_def_cfa_offset 8
 	retq
-.LBB63_19:
+.LBB66_19:
 	.cfi_def_cfa_offset 1376
 	movl	%r13d, %ecx
 	andl	$62, %ecx
 	addq	%rbx, %r14
 	movl	$56, %edx
 	xorl	%eax, %eax
-.LBB63_20:
+.LBB66_20:
 	movq	256(%rsp,%rdx), %rsi
 	movq	264(%rsp,%rdx), %rdi
 	movq	%rsi, (%r14,%rdx)
@@ -10583,10 +11095,10 @@ _RNvNtCsemcRClSg8DH_9native_vm3gkr8gkr_step:
 	movq	%rdi, 24(%r14,%rdx)
 	addq	$32, %rdx
 	cmpq	%rax, %rcx
-	jne	.LBB63_20
+	jne	.LBB66_20
 	testb	$1, %r13b
-	je	.LBB63_23
-.LBB63_22:
+	je	.LBB66_23
+.LBB66_22:
 	movq	56(%rsp), %rsi
 	addq	%rbx, %rsi
 	shlq	$4, %rax
@@ -10594,18 +11106,18 @@ _RNvNtCsemcRClSg8DH_9native_vm3gkr8gkr_step:
 	movq	320(%rsp,%rax), %rdx
 	movq	%rcx, (%rsi,%rax)
 	movq	%rdx, 8(%rsi,%rax)
-.LBB63_23:
+.LBB66_23:
 	movb	$1, %bpl
-	jmp	.LBB63_18
-.Lfunc_end63:
-	.size	_RNvNtCsemcRClSg8DH_9native_vm3gkr8gkr_step, .Lfunc_end63-_RNvNtCsemcRClSg8DH_9native_vm3gkr8gkr_step
+	jmp	.LBB66_18
+.Lfunc_end66:
+	.size	_RNvNtCsemcRClSg8DH_9native_vm3gkr8gkr_step, .Lfunc_end66-_RNvNtCsemcRClSg8DH_9native_vm3gkr8gkr_step
 	.cfi_endproc
 
 	.section	.text._RNvNtCsemcRClSg8DH_9native_vm4whir10fold_round,"ax",@progbits
 	.p2align	4
 	.type	_RNvNtCsemcRClSg8DH_9native_vm4whir10fold_round,@function
 _RNvNtCsemcRClSg8DH_9native_vm4whir10fold_round:
-.Lfunc_begin64:
+.Lfunc_begin67:
 	.cfi_startproc
 	pushq	%rbp
 	.cfi_def_cfa_offset 16
@@ -10633,14 +11145,14 @@ _RNvNtCsemcRClSg8DH_9native_vm4whir10fold_round:
 	movq	%rsp, %rdi
 	callq	_RNvMs0_NtCsemcRClSg8DH_9native_vm10transcriptNtB5_6TState11read_scalar
 	cmpl	$1, (%rsp)
-	jne	.LBB64_7
+	jne	.LBB67_7
 	movq	8(%rsp), %r12
 	movq	16(%rsp), %rbp
 	movq	%rsp, %rdi
 	movq	%r13, %rsi
 	callq	_RNvMs0_NtCsemcRClSg8DH_9native_vm10transcriptNtB5_6TState11read_scalar
 	cmpb	$0, (%rsp)
-	je	.LBB64_7
+	je	.LBB67_7
 	movq	8(%rsp), %r15
 	movq	16(%rsp), %rax
 	movq	%rax, 56(%rsp)
@@ -10648,16 +11160,16 @@ _RNvNtCsemcRClSg8DH_9native_vm4whir10fold_round:
 	movq	%r13, %rsi
 	callq	_RNvMs0_NtCsemcRClSg8DH_9native_vm10transcriptNtB5_6TState11read_scalar
 	cmpb	$0, (%rsp)
-	je	.LBB64_7
+	je	.LBB67_7
 	movq	8(%rsp), %rax
-	movq	%rax, 64(%rsp)
-	movq	16(%rsp), %rax
 	movq	%rax, 72(%rsp)
+	movq	16(%rsp), %rax
+	movq	%rax, 80(%rsp)
 	movq	%rsp, %rdi
 	movq	%r13, %rsi
 	callq	_RNvMs0_NtCsemcRClSg8DH_9native_vm10transcriptNtB5_6TState11read_scalar
 	cmpb	$0, (%rsp)
-	je	.LBB64_7
+	je	.LBB67_7
 	movq	8(%rsp), %rax
 	movq	%rax, 112(%rsp)
 	movq	16(%rsp), %rax
@@ -10666,11 +11178,12 @@ _RNvNtCsemcRClSg8DH_9native_vm4whir10fold_round:
 	movl	$7, %esi
 	callq	_RNvMs0_NtCsemcRClSg8DH_9native_vm10transcriptNtB5_6TState5grind
 	testb	%al, %al
-	je	.LBB64_7
+	je	.LBB67_7
 	movq	%r13, %rdi
 	callq	_RNvMNtCsemcRClSg8DH_9native_vm10transcriptNtB2_7SpongeW7squeeze
 	movq	%rax, 48(%rsp)
-	movq	%rdx, 24(%rsp)
+	movq	%r15, 24(%rsp)
+	movq	%rdx, %r15
 	movq	%r13, %rdi
 	callq	_RNvMNtCsemcRClSg8DH_9native_vm10transcriptNtB2_7SpongeW7squeeze
 	movq	%rax, 40(%rsp)
@@ -10681,43 +11194,42 @@ _RNvNtCsemcRClSg8DH_9native_vm4whir10fold_round:
 	xorq	%rbp, %rcx
 	movq	48(%rsp), %r13
 	movq	%r13, %rdi
-	movq	24(%rsp), %rsi
+	movq	%r15, 64(%rsp)
+	movq	%r15, %rsi
 	callq	_RNvMNtCsemcRClSg8DH_9native_vm5fieldNtB2_2EW3mul
 	movq	%rax, 88(%rsp)
 	movq	%rdx, 96(%rsp)
 	movq	%r13, %rdi
-	movq	24(%rsp), %rcx
-	movq	%rcx, %rsi
-	movq	%r13, %rdx
-	callq	_RNvMNtCsemcRClSg8DH_9native_vm5fieldNtB2_2EW3mul
+	movq	%r15, %rsi
+	callq	_RNvMNtCsemcRClSg8DH_9native_vm5fieldNtB2_2EW6square
 	movq	%rax, %rdi
 	movq	%rdx, %rsi
-	movq	%r15, %rdx
+	movq	24(%rsp), %rdx
 	movq	56(%rsp), %rcx
 	callq	_RNvMNtCsemcRClSg8DH_9native_vm5fieldNtB2_2EW3mul
-	movq	%rax, 80(%rsp)
+	movq	%rax, 24(%rsp)
 	movq	%rdx, 56(%rsp)
 	movq	40(%rsp), %rdi
 	movq	32(%rsp), %rsi
-	movq	64(%rsp), %rdx
-	movq	72(%rsp), %rcx
+	movq	72(%rsp), %rdx
+	movq	80(%rsp), %rcx
 	callq	_RNvMNtCsemcRClSg8DH_9native_vm5fieldNtB2_2EW3mul
 	movq	%rax, %r15
 	movq	%rdx, %r13
 	movq	48(%rsp), %rdi
-	movq	24(%rsp), %rsi
+	movq	64(%rsp), %rsi
 	movq	40(%rsp), %rdx
 	movq	32(%rsp), %rcx
 	callq	_RNvMNtCsemcRClSg8DH_9native_vm5fieldNtB2_2EW3mul
 	movq	112(%rsp), %r8
-	xorq	64(%rsp), %r8
+	xorq	72(%rsp), %r8
 	movq	104(%rsp), %rcx
-	xorq	72(%rsp), %rcx
+	xorq	80(%rsp), %rcx
 	movq	%rax, %rdi
 	movq	%rdx, %rsi
 	movq	%r8, %rdx
 	callq	_RNvMNtCsemcRClSg8DH_9native_vm5fieldNtB2_2EW3mul
-	xorq	80(%rsp), %r15
+	xorq	24(%rsp), %r15
 	xorq	88(%rsp), %r15
 	xorq	%r12, %rax
 	xorq	%r15, %rax
@@ -10729,12 +11241,12 @@ _RNvNtCsemcRClSg8DH_9native_vm4whir10fold_round:
 	movq	%rdx, 8(%r14)
 	movq	16(%r14), %rax
 	cmpq	$29, %rax
-	ja	.LBB64_7
+	ja	.LBB67_7
 	movq	%rax, %rcx
 	shlq	$4, %rcx
 	movq	48(%rsp), %rdx
 	movq	%rdx, 24(%r14,%rcx)
-	movq	24(%rsp), %rsi
+	movq	64(%rsp), %rsi
 	movq	%rsi, 32(%r14,%rcx)
 	incq	%rax
 	movq	%rax, 16(%r14)
@@ -10745,10 +11257,10 @@ _RNvNtCsemcRClSg8DH_9native_vm4whir10fold_round:
 	movq	32(%rsp), %rax
 	movq	%rax, 32(%rbx)
 	movl	$1, %eax
-	jmp	.LBB64_8
-.LBB64_7:
+	jmp	.LBB67_8
+.LBB67_7:
 	xorl	%eax, %eax
-.LBB64_8:
+.LBB67_8:
 	movq	%rax, (%rbx)
 	addq	$120, %rsp
 	.cfi_def_cfa_offset 56
@@ -10765,15 +11277,15 @@ _RNvNtCsemcRClSg8DH_9native_vm4whir10fold_round:
 	popq	%rbp
 	.cfi_def_cfa_offset 8
 	retq
-.Lfunc_end64:
-	.size	_RNvNtCsemcRClSg8DH_9native_vm4whir10fold_round, .Lfunc_end64-_RNvNtCsemcRClSg8DH_9native_vm4whir10fold_round
+.Lfunc_end67:
+	.size	_RNvNtCsemcRClSg8DH_9native_vm4whir10fold_round, .Lfunc_end67-_RNvNtCsemcRClSg8DH_9native_vm4whir10fold_round
 	.cfi_endproc
 
 	.section	.text._RNvNtCsemcRClSg8DH_9native_vm4whir10glue_level,"ax",@progbits
 	.p2align	4
 	.type	_RNvNtCsemcRClSg8DH_9native_vm4whir10glue_level,@function
 _RNvNtCsemcRClSg8DH_9native_vm4whir10glue_level:
-.Lfunc_begin65:
+.Lfunc_begin68:
 	.cfi_startproc
 	pushq	%rbp
 	.cfi_def_cfa_offset 16
@@ -10799,45 +11311,44 @@ _RNvNtCsemcRClSg8DH_9native_vm4whir10glue_level:
 	movq	%r8, 24(%rsp)
 	movq	%rcx, 16(%rsp)
 	movq	%rdx, %rbp
-	movq	%rsi, %r14
+	movq	%rsi, %r12
 	movq	%rdi, %rbx
 	movq	96(%rsp), %rdx
 	movq	104(%rsp), %rcx
-	movq	(%rdi), %r12
+	movq	(%rdi), %r15
 	movq	8(%rdi), %rax
 	movq	%rax, 8(%rsp)
 	movq	%rsi, %rdi
 	movq	%rbp, %rsi
 	callq	_RNvMNtCsemcRClSg8DH_9native_vm5fieldNtB2_2EW3mul
 	movq	%rax, %r13
-	movq	%rdx, %r15
-	xorq	%r12, %r13
-	xorq	8(%rsp), %r15
-	movq	%r14, %rdi
+	movq	%rdx, %r14
+	xorq	%r15, %r13
+	xorq	8(%rsp), %r14
+	movq	%r12, %r15
+	movq	%r12, %rdi
 	movq	%rbp, %rsi
-	movq	%r14, %rdx
-	movq	%rbp, %rcx
-	callq	_RNvMNtCsemcRClSg8DH_9native_vm5fieldNtB2_2EW3mul
-	movq	%rdx, %r12
-	movq	%rax, 8(%rsp)
+	callq	_RNvMNtCsemcRClSg8DH_9native_vm5fieldNtB2_2EW6square
+	movq	%rax, %r12
 	movq	%rax, %rdi
+	movq	%rdx, 8(%rsp)
 	movq	%rdx, %rsi
 	movq	144(%rsp), %rdx
 	movq	152(%rsp), %rcx
 	callq	_RNvMNtCsemcRClSg8DH_9native_vm5fieldNtB2_2EW3mul
 	xorq	%r13, %rax
-	xorq	%r15, %rdx
+	xorq	%r14, %rdx
 	movq	%rax, (%rbx)
 	movq	%rdx, 8(%rbx)
 	movq	504(%rbx), %rax
 	cmpq	$9, %rax
-	ja	.LBB65_10
-	movq	16(%rbx), %r15
+	ja	.LBB68_10
+	movq	16(%rbx), %r14
 	leaq	512(%rbx), %r13
 	imulq	$6064, %rax, %rax
-	movq	%r14, (%r13,%rax)
+	movq	%r15, (%r13,%rax)
 	movq	%rbp, 8(%r13,%rax)
-	movq	%r15, 16(%r13,%rax)
+	movq	%r14, 16(%r13,%rax)
 	movq	$0, 24(%r13,%rax)
 	leaq	40(%r13,%rax), %rdi
 	movq	$0, 40(%r13,%rax)
@@ -10845,43 +11356,44 @@ _RNvNtCsemcRClSg8DH_9native_vm4whir10glue_level:
 	movq	32(%rsp), %rdx
 	callq	_RNvMNtCsemcRClSg8DH_9native_vm3bufINtB2_3BufNtNtB4_5field2EWKj1e_E6extendB4_
 	testb	%al, %al
-	je	.LBB65_10
+	je	.LBB68_10
 	movq	504(%rbx), %rax
 	incq	%rax
 	movq	%rax, 504(%rbx)
 	cmpq	$9, %rax
-	ja	.LBB65_10
+	ja	.LBB68_10
 	movq	120(%rsp), %rdx
 	movq	112(%rsp), %rsi
-	imulq	$6064, %rax, %r14
+	movq	%r12, %rcx
+	imulq	$6064, %rax, %r12
+	movq	%rcx, (%r13,%r12)
 	movq	8(%rsp), %rax
-	movq	%rax, (%r13,%r14)
-	movq	%r12, 8(%r13,%r14)
-	movq	%r15, 16(%r13,%r14)
-	movq	$1, 24(%r13,%r14)
+	movq	%rax, 8(%r13,%r12)
+	movq	%r14, 16(%r13,%r12)
+	movq	$1, 24(%r13,%r12)
 	movq	16(%rsp), %rax
-	movq	%rax, 32(%r13,%r14)
-	leaq	(%r14,%r13), %rdi
+	movq	%rax, 32(%r13,%r12)
+	leaq	(%r12,%r13), %rdi
 	addq	$528, %rdi
-	movq	$0, 528(%r13,%r14)
+	movq	$0, 528(%r13,%r12)
 	callq	_RNvMNtCsemcRClSg8DH_9native_vm3bufINtB2_3BufyKje6_E6extendB4_
 	testb	%al, %al
-	je	.LBB65_10
+	je	.LBB68_10
 	movq	136(%rsp), %rdx
 	movq	128(%rsp), %rsi
-	addq	%r14, %r13
+	addq	%r12, %r13
 	movq	$0, 2376(%r13)
 	addq	$2376, %r13
 	movq	%r13, %rdi
 	callq	_RNvMNtCsemcRClSg8DH_9native_vm3bufINtB2_3BufNtNtB4_5field2EWKje6_E6extendB4_
 	testb	%al, %al
-	je	.LBB65_10
+	je	.LBB68_10
 	incq	504(%rbx)
 	movb	$1, %al
-	jmp	.LBB65_11
-.LBB65_10:
+	jmp	.LBB68_11
+.LBB68_10:
 	xorl	%eax, %eax
-.LBB65_11:
+.LBB68_11:
 	addq	$40, %rsp
 	.cfi_def_cfa_offset 56
 	popq	%rbx
@@ -10897,15 +11409,15 @@ _RNvNtCsemcRClSg8DH_9native_vm4whir10glue_level:
 	popq	%rbp
 	.cfi_def_cfa_offset 8
 	retq
-.Lfunc_end65:
-	.size	_RNvNtCsemcRClSg8DH_9native_vm4whir10glue_level, .Lfunc_end65-_RNvNtCsemcRClSg8DH_9native_vm4whir10glue_level
+.Lfunc_end68:
+	.size	_RNvNtCsemcRClSg8DH_9native_vm4whir10glue_level, .Lfunc_end68-_RNvNtCsemcRClSg8DH_9native_vm4whir10glue_level
 	.cfi_endproc
 
 	.section	.text._RNvNtCsemcRClSg8DH_9native_vm4whir10glued_eval,"ax",@progbits
 	.p2align	4
 	.type	_RNvNtCsemcRClSg8DH_9native_vm4whir10glued_eval,@function
 _RNvNtCsemcRClSg8DH_9native_vm4whir10glued_eval:
-.Lfunc_begin66:
+.Lfunc_begin69:
 	.cfi_startproc
 	pushq	%rbx
 	.cfi_def_cfa_offset 16
@@ -10914,7 +11426,7 @@ _RNvNtCsemcRClSg8DH_9native_vm4whir10glued_eval:
 	movq	%rdx, %rax
 	movq	%rsi, %r8
 	cmpq	$0, 24(%rsi)
-	je	.LBB66_1
+	je	.LBB69_1
 	movq	528(%r8), %rcx
 	xorl	%r9d, %r9d
 	cmpq	$231, %rcx
@@ -10938,7 +11450,7 @@ _RNvNtCsemcRClSg8DH_9native_vm4whir10glued_eval:
 	popq	%rbx
 	.cfi_def_cfa_offset 8
 	retq
-.LBB66_1:
+.LBB69_1:
 	.cfi_def_cfa_offset 16
 	movq	40(%r8), %rcx
 	addq	$48, %r8
@@ -10958,15 +11470,15 @@ _RNvNtCsemcRClSg8DH_9native_vm4whir10glued_eval:
 	popq	%rbx
 	.cfi_def_cfa_offset 8
 	retq
-.Lfunc_end66:
-	.size	_RNvNtCsemcRClSg8DH_9native_vm4whir10glued_eval, .Lfunc_end66-_RNvNtCsemcRClSg8DH_9native_vm4whir10glued_eval
+.Lfunc_end69:
+	.size	_RNvNtCsemcRClSg8DH_9native_vm4whir10glued_eval, .Lfunc_end69-_RNvNtCsemcRClSg8DH_9native_vm4whir10glued_eval
 	.cfi_endproc
 
 	.section	.text._RNvNtCsemcRClSg8DH_9native_vm4whir10next_level,"ax",@progbits
 	.p2align	4
 	.type	_RNvNtCsemcRClSg8DH_9native_vm4whir10next_level,@function
 _RNvNtCsemcRClSg8DH_9native_vm4whir10next_level:
-.Lfunc_begin67:
+.Lfunc_begin70:
 	.cfi_startproc
 	pushq	%rbp
 	.cfi_def_cfa_offset 16
@@ -11009,7 +11521,7 @@ _RNvNtCsemcRClSg8DH_9native_vm4whir10next_level:
 	movq	%rdx, %rcx
 	callq	_RNvMs0_NtCsemcRClSg8DH_9native_vm10transcriptNtB5_6TState15read_commitment
 	testb	%al, %al
-	je	.LBB67_14
+	je	.LBB70_14
 	movq	$0, 72(%rsp)
 	movq	$0, 80(%rsp)
 	movq	$0, 88(%rsp)
@@ -11024,18 +11536,18 @@ _RNvNtCsemcRClSg8DH_9native_vm4whir10next_level:
 	movq	$0, 160(%rsp)
 	movq	(%r13), %r12
 	cmpq	$6, %r12
-	ja	.LBB67_13
+	ja	.LBB70_13
 	leaq	72(%rsp), %rsi
 	movq	%r15, %rdi
 	movq	%r12, %rdx
 	callq	_RNvMs0_NtCsemcRClSg8DH_9native_vm10transcriptNtB5_6TState12read_scalars
 	testb	%al, %al
-	je	.LBB67_13
+	je	.LBB70_13
 	movq	%r15, %rdi
 	movl	$15, %esi
 	callq	_RNvMs0_NtCsemcRClSg8DH_9native_vm10transcriptNtB5_6TState5grind
 	testb	%al, %al
-	je	.LBB67_13
+	je	.LBB70_13
 	movq	$0, 216(%rsp)
 	movq	$0, 224(%rsp)
 	movq	$0, 232(%rsp)
@@ -11098,7 +11610,7 @@ _RNvNtCsemcRClSg8DH_9native_vm4whir10next_level:
 	movq	$0, 688(%rsp)
 	movq	$0, 696(%rsp)
 	cmpq	$30, %rbx
-	ja	.LBB67_13
+	ja	.LBB70_13
 	leaq	224(%rsp), %rsi
 	movq	%rbx, 216(%rsp)
 	movq	%r15, %rdi
@@ -11108,7 +11620,7 @@ _RNvNtCsemcRClSg8DH_9native_vm4whir10next_level:
 	movq	%r15, %rsi
 	callq	_RNvMs0_NtCsemcRClSg8DH_9native_vm10transcriptNtB5_6TState11read_scalar
 	cmpl	$1, 4384(%rsp)
-	jne	.LBB67_13
+	jne	.LBB70_13
 	movq	4392(%rsp), %rax
 	movq	%rax, 64(%rsp)
 	movq	4400(%rsp), %rax
@@ -11117,7 +11629,7 @@ _RNvNtCsemcRClSg8DH_9native_vm4whir10next_level:
 	movl	$17, %esi
 	callq	_RNvMs0_NtCsemcRClSg8DH_9native_vm10transcriptNtB5_6TState5grind
 	testb	%al, %al
-	je	.LBB67_13
+	je	.LBB70_13
 	movq	8128(%rsp), %rax
 	movq	16(%r13), %rdx
 	leaq	61352(%rax), %r13
@@ -11126,14 +11638,14 @@ _RNvNtCsemcRClSg8DH_9native_vm4whir10next_level:
 	movq	%r13, %rcx
 	callq	_RNvNtCsemcRClSg8DH_9native_vm4whir14sample_queries
 	testb	%al, %al
-	je	.LBB67_13
+	je	.LBB70_13
 	movq	%r15, %rdi
 	callq	_RNvMNtCsemcRClSg8DH_9native_vm10transcriptNtB2_7SpongeW7squeeze
 	movq	%rax, 16(%rsp)
 	movq	%rdx, 8(%rsp)
 	movq	(%r13), %rax
 	movl	$72, %ecx
-.LBB67_9:
+.LBB70_9:
 	movq	$0, 632(%rsp,%rcx)
 	movq	$0, 640(%rsp,%rcx)
 	movq	$0, 648(%rsp,%rcx)
@@ -11146,7 +11658,7 @@ _RNvNtCsemcRClSg8DH_9native_vm4whir10next_level:
 	movq	$0, 704(%rsp,%rcx)
 	addq	$80, %rcx
 	cmpq	$3752, %rcx
-	jne	.LBB67_9
+	jne	.LBB70_9
 	movq	8128(%rsp), %rcx
 	leaq	61360(%rcx), %r13
 	xorl	%ebp, %ebp
@@ -11174,7 +11686,7 @@ _RNvNtCsemcRClSg8DH_9native_vm4whir10next_level:
 	movq	%rbp, %r8
 	callq	_RNvMs0_NtCsemcRClSg8DH_9native_vm10transcriptNtB5_6TState14query_openings
 	cmpq	$0, 704(%rsp)
-	je	.LBB67_13
+	je	.LBB70_13
 	movq	744(%rsp), %rax
 	movq	%rax, 208(%rsp)
 	movq	736(%rsp), %rax
@@ -11226,7 +11738,7 @@ _RNvNtCsemcRClSg8DH_9native_vm4whir10next_level:
 	addq	$16, %rsp
 	.cfi_adjust_cfa_offset -16
 	testb	%al, %al
-	je	.LBB67_13
+	je	.LBB70_13
 	movq	216(%rsp), %rax
 	xorl	%r9d, %r9d
 	cmpq	$31, %rax
@@ -11258,10 +11770,10 @@ _RNvNtCsemcRClSg8DH_9native_vm4whir10next_level:
 	addq	$64, %rsp
 	.cfi_adjust_cfa_offset -64
 	movl	%eax, %r12d
-	jmp	.LBB67_14
-.LBB67_13:
+	jmp	.LBB70_14
+.LBB70_13:
 	xorl	%r12d, %r12d
-.LBB67_14:
+.LBB70_14:
 	movl	%r12d, %eax
 	addq	$8072, %rsp
 	.cfi_def_cfa_offset 56
@@ -11278,15 +11790,15 @@ _RNvNtCsemcRClSg8DH_9native_vm4whir10next_level:
 	popq	%rbp
 	.cfi_def_cfa_offset 8
 	retq
-.Lfunc_end67:
-	.size	_RNvNtCsemcRClSg8DH_9native_vm4whir10next_level, .Lfunc_end67-_RNvNtCsemcRClSg8DH_9native_vm4whir10next_level
+.Lfunc_end70:
+	.size	_RNvNtCsemcRClSg8DH_9native_vm4whir10next_level, .Lfunc_end70-_RNvNtCsemcRClSg8DH_9native_vm4whir10next_level
 	.cfi_endproc
 
 	.section	.text._RNvNtCsemcRClSg8DH_9native_vm4whir10novel_eval,"ax",@progbits
 	.p2align	4
 	.type	_RNvNtCsemcRClSg8DH_9native_vm4whir10novel_eval,@function
 _RNvNtCsemcRClSg8DH_9native_vm4whir10novel_eval:
-.Lfunc_begin68:
+.Lfunc_begin71:
 	.cfi_startproc
 	pushq	%rbp
 	.cfi_def_cfa_offset 16
@@ -11319,49 +11831,49 @@ _RNvNtCsemcRClSg8DH_9native_vm4whir10novel_eval:
 	xorl	%esi, %esi
 	callq	*memset@GOTPCREL(%rip)
 	cmpq	$64, %r14
-	ja	.LBB68_12
+	ja	.LBB71_12
 	movq	%rbp, 16(%rsp)
 	movq	%r15, 8(%rsp)
 	movq	$1, 24(%rsp)
 	movl	$1, %ebp
 	cmpq	$2, %r14
-	jb	.LBB68_7
+	jb	.LBB71_7
 	leaq	(%r12,%r13,8), %rax
 	movq	%rax, (%rsp)
 	.p2align	4
-.LBB68_3:
+.LBB71_3:
 	cmpq	(%rsp), %r12
-	je	.LBB68_7
+	je	.LBB71_7
 	movq	%r14, %rbx
 	movq	(%r12), %r13
 	movq	%rbp, %r15
 	leaq	24(%rsp), %r14
 	.p2align	4
-.LBB68_5:
+.LBB71_5:
 	movq	(%r14), %rdi
 	movq	%r13, %rsi
 	callq	_RNvNtCsemcRClSg8DH_9native_vm5field4kmul
 	movq	%rax, (%r14,%rbp,8)
 	addq	$8, %r14
 	decq	%r15
-	jne	.LBB68_5
+	jne	.LBB71_5
 	addq	$8, %r12
 	addq	%rbp, %rbp
 	movq	%rbx, %r14
 	cmpq	%rbp, %rbx
-	ja	.LBB68_3
-.LBB68_7:
+	ja	.LBB71_3
+.LBB71_7:
 	cmpq	%r14, %rbp
 	cmovbq	%rbp, %r14
 	testq	%r14, %r14
-	je	.LBB68_8
+	je	.LBB71_8
 	shlq	$3, %r14
 	movq	%r14, (%rsp)
 	xorl	%r14d, %r14d
 	xorl	%r15d, %r15d
 	xorl	%ebx, %ebx
 	.p2align	4
-.LBB68_10:
+.LBB71_10:
 	movq	16(%rsp), %rax
 	movq	(%rax,%r15,2), %rsi
 	movq	8(%rax,%r15,2), %r12
@@ -11376,17 +11888,17 @@ _RNvNtCsemcRClSg8DH_9native_vm4whir10novel_eval:
 	xorq	%rax, %rbx
 	addq	$8, %r15
 	cmpq	%r15, (%rsp)
-	jne	.LBB68_10
-	jmp	.LBB68_11
-.LBB68_8:
+	jne	.LBB71_10
+	jmp	.LBB71_11
+.LBB71_8:
 	xorl	%ebx, %ebx
 	xorl	%r14d, %r14d
-.LBB68_11:
+.LBB71_11:
 	movq	8(%rsp), %r15
 	movq	%r14, 8(%r15)
 	movq	%rbx, 16(%r15)
 	movl	$1, %ebx
-.LBB68_12:
+.LBB71_12:
 	movq	%rbx, (%r15)
 	addq	$1048, %rsp
 	.cfi_def_cfa_offset 56
@@ -11403,34 +11915,34 @@ _RNvNtCsemcRClSg8DH_9native_vm4whir10novel_eval:
 	popq	%rbp
 	.cfi_def_cfa_offset 8
 	retq
-.Lfunc_end68:
-	.size	_RNvNtCsemcRClSg8DH_9native_vm4whir10novel_eval, .Lfunc_end68-_RNvNtCsemcRClSg8DH_9native_vm4whir10novel_eval
+.Lfunc_end71:
+	.size	_RNvNtCsemcRClSg8DH_9native_vm4whir10novel_eval, .Lfunc_end71-_RNvNtCsemcRClSg8DH_9native_vm4whir10novel_eval
 	.cfi_endproc
 
 	.section	.text._RNvNtCsemcRClSg8DH_9native_vm4whir10query_bits,"ax",@progbits
 	.p2align	4
 	.type	_RNvNtCsemcRClSg8DH_9native_vm4whir10query_bits,@function
 _RNvNtCsemcRClSg8DH_9native_vm4whir10query_bits:
-.Lfunc_begin69:
+.Lfunc_begin72:
 	.cfi_startproc
 	movq	%rcx, %r8
 	testq	%rdx, %rdx
-	je	.LBB69_6
+	je	.LBB72_6
 	cmpq	$64, %rdx
-	jae	.LBB69_2
+	jae	.LBB72_2
 	movl	%edx, %ecx
 	shrdq	%cl, %rsi, %rdi
-	jmp	.LBB69_6
-.LBB69_2:
+	jmp	.LBB72_6
+.LBB72_2:
 	cmpq	$128, %rdx
-	jae	.LBB69_3
+	jae	.LBB72_3
 	movl	%edx, %ecx
 	shrq	%cl, %rsi
 	movq	%rsi, %rdi
-	jmp	.LBB69_6
-.LBB69_3:
+	jmp	.LBB72_6
+.LBB72_3:
 	xorl	%edi, %edi
-.LBB69_6:
+.LBB72_6:
 	movq	$-1, %rax
 	movl	%r8d, %ecx
 	shlq	%cl, %rax
@@ -11440,15 +11952,15 @@ _RNvNtCsemcRClSg8DH_9native_vm4whir10query_bits:
 	cmovaeq	%rcx, %rax
 	andq	%rdi, %rax
 	retq
-.Lfunc_end69:
-	.size	_RNvNtCsemcRClSg8DH_9native_vm4whir10query_bits, .Lfunc_end69-_RNvNtCsemcRClSg8DH_9native_vm4whir10query_bits
+.Lfunc_end72:
+	.size	_RNvNtCsemcRClSg8DH_9native_vm4whir10query_bits, .Lfunc_end72-_RNvNtCsemcRClSg8DH_9native_vm4whir10query_bits
 	.cfi_endproc
 
 	.section	.text._RNvNtCsemcRClSg8DH_9native_vm4whir11final_level,"ax",@progbits
 	.p2align	4
 	.type	_RNvNtCsemcRClSg8DH_9native_vm4whir11final_level,@function
 _RNvNtCsemcRClSg8DH_9native_vm4whir11final_level:
-.Lfunc_begin70:
+.Lfunc_begin73:
 	.cfi_startproc
 	pushq	%rbp
 	.cfi_def_cfa_offset 16
@@ -11475,7 +11987,7 @@ _RNvNtCsemcRClSg8DH_9native_vm4whir11final_level:
 	movq	8(%rdx), %rbx
 	movl	$56, %eax
 	.p2align	4
-.LBB70_1:
+.LBB73_1:
 	movq	$0, 1520(%rsp,%rax)
 	movq	$0, 1528(%rsp,%rax)
 	movq	$0, 1536(%rsp,%rax)
@@ -11486,9 +11998,9 @@ _RNvNtCsemcRClSg8DH_9native_vm4whir11final_level:
 	movq	$0, 1576(%rsp,%rax)
 	addq	$64, %rax
 	cmpq	$1080, %rax
-	jne	.LBB70_1
+	jne	.LBB73_1
 	cmpq	$63, %rcx
-	ja	.LBB70_5
+	ja	.LBB73_5
 	movl	$1, %r14d
 	movq	%rcx, 8(%rsp)
 	shlq	%cl, %r14
@@ -11499,7 +12011,7 @@ _RNvNtCsemcRClSg8DH_9native_vm4whir11final_level:
 	cmpq	$65, %r13
 	setae	%cl
 	orb	%al, %cl
-	jne	.LBB70_5
+	jne	.LBB73_5
 	movq	%rsi, %r15
 	movq	%r8, 16(%rsp)
 	movq	%r9, 24(%rsp)
@@ -11508,12 +12020,12 @@ _RNvNtCsemcRClSg8DH_9native_vm4whir11final_level:
 	movq	%r13, %rdx
 	callq	_RNvMs0_NtCsemcRClSg8DH_9native_vm10transcriptNtB5_6TState12read_scalars
 	testb	%al, %al
-	je	.LBB70_5
+	je	.LBB73_5
 	movq	(%rsp), %rdi
 	movl	$17, %esi
 	callq	_RNvMs0_NtCsemcRClSg8DH_9native_vm10transcriptNtB5_6TState5grind
 	testb	%al, %al
-	je	.LBB70_5
+	je	.LBB73_5
 	addq	8(%rsp), %rbx
 	movq	16(%rbp), %rdx
 	leaq	61352(%r12), %rcx
@@ -11521,7 +12033,7 @@ _RNvNtCsemcRClSg8DH_9native_vm4whir11final_level:
 	movq	%rbx, %rsi
 	callq	_RNvNtCsemcRClSg8DH_9native_vm4whir14sample_queries
 	testb	%al, %al
-	je	.LBB70_5
+	je	.LBB73_5
 	movq	61352(%r12), %rax
 	leaq	61360(%r12), %rbp
 	xorl	%ebx, %ebx
@@ -11537,7 +12049,7 @@ _RNvNtCsemcRClSg8DH_9native_vm4whir11final_level:
 	movq	%rbx, %r8
 	callq	_RNvMs0_NtCsemcRClSg8DH_9native_vm10transcriptNtB5_6TState14query_openings
 	cmpq	$0, 72(%rsp)
-	je	.LBB70_5
+	je	.LBB73_5
 	movq	112(%rsp), %rax
 	movq	%rax, 600(%rsp)
 	movq	104(%rsp), %rax
@@ -11577,7 +12089,7 @@ _RNvNtCsemcRClSg8DH_9native_vm4whir11final_level:
 	movl	%eax, %ecx
 	xorl	%eax, %eax
 	testb	%cl, %cl
-	je	.LBB70_6
+	je	.LBB73_6
 	movq	$0, 1096(%rsp)
 	movq	$0, 1104(%rsp)
 	movq	$0, 1112(%rsp)
@@ -11640,7 +12152,7 @@ _RNvNtCsemcRClSg8DH_9native_vm4whir11final_level:
 	movq	$0, 1568(%rsp)
 	movq	8(%rsp), %rax
 	cmpq	$30, %rax
-	ja	.LBB70_5
+	ja	.LBB73_5
 	movq	(%r12), %rdx
 	movq	8(%r12), %rcx
 	subq	$8, %rsp
@@ -11655,7 +12167,7 @@ _RNvNtCsemcRClSg8DH_9native_vm4whir11final_level:
 	addq	$16, %rsp
 	.cfi_adjust_cfa_offset -16
 	cmpl	$1, 72(%rsp)
-	jne	.LBB70_5
+	jne	.LBB73_5
 	movq	80(%rsp), %r15
 	movq	88(%rsp), %rbx
 	movq	$0, 616(%rsp)
@@ -11729,13 +12241,13 @@ _RNvNtCsemcRClSg8DH_9native_vm4whir11final_level:
 	leaq	608(%rsp), %rdi
 	callq	_RNvMNtCsemcRClSg8DH_9native_vm3bufINtB2_3BufNtNtB4_5field2EWKj1e_E6extendB4_
 	testb	%al, %al
-	je	.LBB70_5
+	je	.LBB73_5
 	leaq	608(%rsp), %rdi
 	leaq	1096(%rsp), %rsi
 	movq	8(%rsp), %rdx
 	callq	_RNvMNtCsemcRClSg8DH_9native_vm3bufINtB2_3BufNtNtB4_5field2EWKj1e_E6extendB4_
 	testb	%al, %al
-	je	.LBB70_5
+	je	.LBB73_5
 	leaq	616(%rsp), %r13
 	movq	608(%rsp), %rbp
 	xorl	%eax, %eax
@@ -11815,7 +12327,7 @@ _RNvNtCsemcRClSg8DH_9native_vm4whir11final_level:
 	leaq	72(%rsp), %rdi
 	callq	_RNvMNtCsemcRClSg8DH_9native_vm3bufINtB2_3BufNtNtB4_5field2EWKj1e_E6extendB4_
 	testb	%al, %al
-	je	.LBB70_5
+	je	.LBB73_5
 	movq	16(%rsp), %rdx
 	cmpq	%rdx, %rbp
 	cmovbq	%rbp, %rdx
@@ -11823,7 +12335,7 @@ _RNvNtCsemcRClSg8DH_9native_vm4whir11final_level:
 	movq	%r13, %rsi
 	callq	_RNvMNtCsemcRClSg8DH_9native_vm3bufINtB2_3BufNtNtB4_5field2EWKj1e_E6extendB4_
 	testb	%al, %al
-	je	.LBB70_5
+	je	.LBB73_5
 	movq	%rbp, 16(%rsp)
 	movq	%r13, (%rsp)
 	movq	%r15, 64(%rsp)
@@ -11838,7 +12350,7 @@ _RNvNtCsemcRClSg8DH_9native_vm4whir11final_level:
 	movq	24(%rsp), %rsi
 	callq	_RNvMNtCsemcRClSg8DH_9native_vm4whirNtB2_6BasisW4eval
 	cmpl	$1, 32(%rsp)
-	jne	.LBB70_5
+	jne	.LBB73_5
 	movq	%rbx, 56(%rsp)
 	movq	40(%rsp), %r15
 	movq	504(%r12), %rax
@@ -11850,10 +12362,10 @@ _RNvNtCsemcRClSg8DH_9native_vm4whir11final_level:
 	movq	48(%rsp), %rbp
 	cmovbq	%rcx, %rdx
 	testq	%rdx, %rdx
-	je	.LBB70_23
+	je	.LBB73_23
 	addq	%r13, %rdx
 	movq	%rdx, 24(%rsp)
-.LBB70_21:
+.LBB73_21:
 	movq	(%r13), %rbx
 	movq	8(%r13), %r12
 	movq	16(%r13), %rax
@@ -11870,7 +12382,7 @@ _RNvNtCsemcRClSg8DH_9native_vm4whir11final_level:
 	movq	%r13, %rsi
 	callq	_RNvNtCsemcRClSg8DH_9native_vm4whir10glued_eval
 	cmpl	$1, 32(%rsp)
-	jne	.LBB70_5
+	jne	.LBB73_5
 	movq	40(%rsp), %rdx
 	movq	48(%rsp), %rcx
 	movq	%rbx, %rdi
@@ -11880,8 +12392,8 @@ _RNvNtCsemcRClSg8DH_9native_vm4whir11final_level:
 	xorq	%rdx, %rbp
 	addq	$6064, %r13
 	cmpq	24(%rsp), %r13
-	jne	.LBB70_21
-.LBB70_23:
+	jne	.LBB73_21
+.LBB73_23:
 	leaq	1576(%rsp), %rsi
 	leaq	1096(%rsp), %rcx
 	movq	%r14, %rdi
@@ -11897,10 +12409,10 @@ _RNvNtCsemcRClSg8DH_9native_vm4whir11final_level:
 	xorq	56(%rsp), %rdx
 	orq	%rax, %rdx
 	sete	%al
-	jmp	.LBB70_6
-.LBB70_5:
+	jmp	.LBB73_6
+.LBB73_5:
 	xorl	%eax, %eax
-.LBB70_6:
+.LBB73_6:
 	addq	$2600, %rsp
 	.cfi_def_cfa_offset 56
 	popq	%rbx
@@ -11916,15 +12428,15 @@ _RNvNtCsemcRClSg8DH_9native_vm4whir11final_level:
 	popq	%rbp
 	.cfi_def_cfa_offset 8
 	retq
-.Lfunc_end70:
-	.size	_RNvNtCsemcRClSg8DH_9native_vm4whir11final_level, .Lfunc_end70-_RNvNtCsemcRClSg8DH_9native_vm4whir11final_level
+.Lfunc_end73:
+	.size	_RNvNtCsemcRClSg8DH_9native_vm4whir11final_level, .Lfunc_end73-_RNvNtCsemcRClSg8DH_9native_vm4whir11final_level
 	.cfi_endproc
 
 	.section	.text._RNvNtCsemcRClSg8DH_9native_vm4whir11fold_rounds,"ax",@progbits
 	.p2align	4
 	.type	_RNvNtCsemcRClSg8DH_9native_vm4whir11fold_rounds,@function
 _RNvNtCsemcRClSg8DH_9native_vm4whir11fold_rounds:
-.Lfunc_begin71:
+.Lfunc_begin74:
 	.cfi_startproc
 	pushq	%rbp
 	.cfi_def_cfa_offset 16
@@ -11949,7 +12461,7 @@ _RNvNtCsemcRClSg8DH_9native_vm4whir11fold_rounds:
 	movq	$0, (%rcx)
 	movb	$1, %bl
 	testq	%rsi, %rsi
-	je	.LBB71_3
+	je	.LBB74_3
 	movq	%rcx, %r12
 	movq	%rdx, %r14
 	movq	%rsi, %r13
@@ -11958,7 +12470,7 @@ _RNvNtCsemcRClSg8DH_9native_vm4whir11fold_rounds:
 	movq	%r15, %rsi
 	callq	_RNvNtCsemcRClSg8DH_9native_vm4whir10fold_round
 	cmpb	$0, 32(%rsp)
-	je	.LBB71_2
+	je	.LBB74_2
 	leaq	40(%rsp), %rbp
 	movq	24(%rbp), %rax
 	movq	16(%rbp), %rcx
@@ -11974,13 +12486,13 @@ _RNvNtCsemcRClSg8DH_9native_vm4whir11fold_rounds:
 	movq	%rdx, 8(%r12)
 	movq	$1, (%r12)
 	cmpq	$1, %r13
-	je	.LBB71_3
+	je	.LBB74_3
 	leaq	32(%rsp), %rdi
 	movq	%r15, %rsi
 	movq	%r14, %rdx
 	callq	_RNvNtCsemcRClSg8DH_9native_vm4whir10fold_round
 	cmpl	$1, 32(%rsp)
-	jne	.LBB71_2
+	jne	.LBB74_2
 	movq	24(%rbp), %rax
 	movq	16(%rbp), %rcx
 	movq	(%rbp), %rdx
@@ -11995,13 +12507,13 @@ _RNvNtCsemcRClSg8DH_9native_vm4whir11fold_rounds:
 	movq	%rdx, 40(%r12)
 	movq	$2, (%r12)
 	cmpq	$2, %r13
-	je	.LBB71_3
+	je	.LBB74_3
 	leaq	32(%rsp), %rdi
 	movq	%r15, %rsi
 	movq	%r14, %rdx
 	callq	_RNvNtCsemcRClSg8DH_9native_vm4whir10fold_round
 	cmpl	$1, 32(%rsp)
-	jne	.LBB71_2
+	jne	.LBB74_2
 	movq	24(%rbp), %rax
 	movq	16(%rbp), %rcx
 	movq	(%rbp), %rdx
@@ -12016,13 +12528,13 @@ _RNvNtCsemcRClSg8DH_9native_vm4whir11fold_rounds:
 	movq	%rdx, 72(%r12)
 	movq	$3, (%r12)
 	cmpq	$3, %r13
-	je	.LBB71_3
+	je	.LBB74_3
 	leaq	32(%rsp), %rdi
 	movq	%r15, %rsi
 	movq	%r14, %rdx
 	callq	_RNvNtCsemcRClSg8DH_9native_vm4whir10fold_round
 	cmpl	$1, 32(%rsp)
-	jne	.LBB71_2
+	jne	.LBB74_2
 	movq	24(%rbp), %rax
 	movq	16(%rbp), %rcx
 	movq	(%rbp), %rdx
@@ -12037,13 +12549,13 @@ _RNvNtCsemcRClSg8DH_9native_vm4whir11fold_rounds:
 	movq	%rdx, 104(%r12)
 	movq	$4, (%r12)
 	cmpq	$4, %r13
-	je	.LBB71_3
+	je	.LBB74_3
 	leaq	32(%rsp), %rdi
 	movq	%r15, %rsi
 	movq	%r14, %rdx
 	callq	_RNvNtCsemcRClSg8DH_9native_vm4whir10fold_round
 	cmpl	$1, 32(%rsp)
-	jne	.LBB71_2
+	jne	.LBB74_2
 	movq	24(%rbp), %rax
 	movq	16(%rbp), %rcx
 	movq	(%rbp), %rdx
@@ -12058,13 +12570,13 @@ _RNvNtCsemcRClSg8DH_9native_vm4whir11fold_rounds:
 	movq	%rdx, 136(%r12)
 	movq	$5, (%r12)
 	cmpq	$5, %r13
-	je	.LBB71_3
+	je	.LBB74_3
 	leaq	32(%rsp), %rdi
 	movq	%r15, %rsi
 	movq	%r14, %rdx
 	callq	_RNvNtCsemcRClSg8DH_9native_vm4whir10fold_round
 	cmpl	$1, 32(%rsp)
-	jne	.LBB71_2
+	jne	.LBB74_2
 	movq	24(%rbp), %rax
 	movq	16(%rbp), %rcx
 	movq	(%rbp), %rdx
@@ -12079,14 +12591,14 @@ _RNvNtCsemcRClSg8DH_9native_vm4whir11fold_rounds:
 	movq	%rdx, 168(%r12)
 	movq	$6, (%r12)
 	cmpq	$6, %r13
-	je	.LBB71_3
+	je	.LBB74_3
 	leaq	32(%rsp), %rdi
 	movq	%r15, %rsi
 	movq	%r14, %rdx
 	callq	_RNvNtCsemcRClSg8DH_9native_vm4whir10fold_round
-.LBB71_2:
+.LBB74_2:
 	xorl	%ebx, %ebx
-.LBB71_3:
+.LBB74_3:
 	movl	%ebx, %eax
 	addq	$104, %rsp
 	.cfi_def_cfa_offset 56
@@ -12103,15 +12615,15 @@ _RNvNtCsemcRClSg8DH_9native_vm4whir11fold_rounds:
 	popq	%rbp
 	.cfi_def_cfa_offset 8
 	retq
-.Lfunc_end71:
-	.size	_RNvNtCsemcRClSg8DH_9native_vm4whir11fold_rounds, .Lfunc_end71-_RNvNtCsemcRClSg8DH_9native_vm4whir11fold_rounds
+.Lfunc_end74:
+	.size	_RNvNtCsemcRClSg8DH_9native_vm4whir11fold_rounds, .Lfunc_end74-_RNvNtCsemcRClSg8DH_9native_vm4whir11fold_rounds
 	.cfi_endproc
 
 	.section	.text._RNvNtCsemcRClSg8DH_9native_vm4whir11whir_levels,"ax",@progbits
 	.p2align	4
 	.type	_RNvNtCsemcRClSg8DH_9native_vm4whir11whir_levels,@function
 _RNvNtCsemcRClSg8DH_9native_vm4whir11whir_levels:
-.Lfunc_begin72:
+.Lfunc_begin75:
 	.cfi_startproc
 	pushq	%rbp
 	.cfi_def_cfa_offset 16
@@ -12152,16 +12664,16 @@ _RNvNtCsemcRClSg8DH_9native_vm4whir11whir_levels:
 	leaq	(%r9,%r9,2), %r12
 	movq	$-1, %r13
 	.p2align	4
-.LBB72_1:
+.LBB75_1:
 	testq	%r12, %r12
-	je	.LBB72_5
+	je	.LBB75_5
 	movq	(%rbx), %rsi
 	movq	%r15, %rdi
 	movq	%rbp, %rdx
 	leaq	61152(%rbp), %rcx
 	callq	_RNvNtCsemcRClSg8DH_9native_vm4whir11fold_rounds
 	testb	%al, %al
-	je	.LBB72_5
+	je	.LBB75_5
 	movq	40(%rsp), %rax
 	addq	%r13, %rax
 	movq	48(%rsp), %rcx
@@ -12169,7 +12681,7 @@ _RNvNtCsemcRClSg8DH_9native_vm4whir11whir_levels:
 	movl	$0, %r9d
 	cmovaeq	%rcx, %r9
 	cmpq	$-1, %rax
-	je	.LBB72_6
+	je	.LBB75_6
 	leaq	24(%rbx), %r14
 	movq	24(%rbx), %rcx
 	movq	32(%rbx), %r8
@@ -12182,8 +12694,8 @@ _RNvNtCsemcRClSg8DH_9native_vm4whir11whir_levels:
 	callq	_RNvNtCsemcRClSg8DH_9native_vm4whir10next_level
 	movq	%r14, %rbx
 	testb	%al, %al
-	jne	.LBB72_1
-.LBB72_5:
+	jne	.LBB75_1
+.LBB75_5:
 	xorl	%eax, %eax
 	addq	$56, %rsp
 	.cfi_def_cfa_offset 56
@@ -12200,7 +12712,7 @@ _RNvNtCsemcRClSg8DH_9native_vm4whir11whir_levels:
 	popq	%rbp
 	.cfi_def_cfa_offset 8
 	retq
-.LBB72_6:
+.LBB75_6:
 	.cfi_def_cfa_offset 112
 	movq	%r15, %rdi
 	movq	16(%rsp), %rsi
@@ -12223,15 +12735,15 @@ _RNvNtCsemcRClSg8DH_9native_vm4whir11whir_levels:
 	popq	%rbp
 	.cfi_def_cfa_offset 8
 	jmp	_RNvNtCsemcRClSg8DH_9native_vm4whir11final_level
-.Lfunc_end72:
-	.size	_RNvNtCsemcRClSg8DH_9native_vm4whir11whir_levels, .Lfunc_end72-_RNvNtCsemcRClSg8DH_9native_vm4whir11whir_levels
+.Lfunc_end75:
+	.size	_RNvNtCsemcRClSg8DH_9native_vm4whir11whir_levels, .Lfunc_end75-_RNvNtCsemcRClSg8DH_9native_vm4whir11whir_levels
 	.cfi_endproc
 
 	.section	.text._RNvNtCsemcRClSg8DH_9native_vm4whir14induced_weight,"ax",@progbits
 	.p2align	4
 	.type	_RNvNtCsemcRClSg8DH_9native_vm4whir14induced_weight,@function
 _RNvNtCsemcRClSg8DH_9native_vm4whir14induced_weight:
-.Lfunc_begin73:
+.Lfunc_begin76:
 	.cfi_startproc
 	pushq	%rbp
 	.cfi_def_cfa_offset 16
@@ -12261,7 +12773,7 @@ _RNvNtCsemcRClSg8DH_9native_vm4whir14induced_weight:
 	leaq	96(%rsp), %rdi
 	callq	_RNvNtCsemcRClSg8DH_9native_vm4whir14subspace_table
 	cmpl	$1, 96(%rsp)
-	jne	.LBB73_3
+	jne	.LBB76_3
 	movq	%r14, 16(%rsp)
 	movq	104(%rsp), %r14
 	leaq	112(%rsp), %rsi
@@ -12273,7 +12785,7 @@ _RNvNtCsemcRClSg8DH_9native_vm4whir14induced_weight:
 	cmpq	%r15, %rbx
 	cmovbq	%rbx, %r15
 	testq	%r15, %r15
-	je	.LBB73_2
+	je	.LBB76_2
 	movq	%r14, %rdx
 	xorl	%eax, %eax
 	cmpq	$32, %r14
@@ -12286,9 +12798,9 @@ _RNvNtCsemcRClSg8DH_9native_vm4whir14induced_weight:
 	xorl	%esi, %esi
 	movq	%r15, 40(%rsp)
 	movq	%rdx, 32(%rsp)
-	jmp	.LBB73_6
+	jmp	.LBB76_6
 	.p2align	4
-.LBB73_9:
+.LBB76_9:
 	movq	80(%rsp), %rax
 	xorq	%r12, %rax
 	movq	72(%rsp), %rcx
@@ -12298,8 +12810,8 @@ _RNvNtCsemcRClSg8DH_9native_vm4whir14induced_weight:
 	movq	40(%rsp), %r15
 	cmpq	%r15, %rsi
 	movq	32(%rsp), %rdx
-	je	.LBB73_10
-.LBB73_6:
+	je	.LBB76_10
+.LBB76_6:
 	movq	%rcx, 72(%rsp)
 	movq	%rax, 80(%rsp)
 	movq	%rsi, %rax
@@ -12323,11 +12835,11 @@ _RNvNtCsemcRClSg8DH_9native_vm4whir14induced_weight:
 	testq	%rdx, %rdx
 	sete	%cl
 	orb	%al, %cl
-	jne	.LBB73_9
+	jne	.LBB76_9
 	shlq	$3, 8(%rsp)
 	xorl	%r15d, %r15d
 	.p2align	4
-.LBB73_8:
+.LBB76_8:
 	movq	%r12, 88(%rsp)
 	movq	(%r14,%r15,2), %rsi
 	movq	%rbx, %r12
@@ -12350,20 +12862,20 @@ _RNvNtCsemcRClSg8DH_9native_vm4whir14induced_weight:
 	movq	%rdx, %r12
 	addq	$8, %r15
 	cmpq	%r15, 8(%rsp)
-	jne	.LBB73_8
-	jmp	.LBB73_9
-.LBB73_3:
+	jne	.LBB76_8
+	jmp	.LBB76_9
+.LBB76_3:
 	xorl	%eax, %eax
-	jmp	.LBB73_4
-.LBB73_2:
+	jmp	.LBB76_4
+.LBB76_2:
 	xorl	%ecx, %ecx
 	xorl	%eax, %eax
-.LBB73_10:
+.LBB76_10:
 	movq	16(%rsp), %r14
 	movq	%rcx, 8(%r14)
 	movq	%rax, 16(%r14)
 	movl	$1, %eax
-.LBB73_4:
+.LBB76_4:
 	movq	%rax, (%r14)
 	addq	$1112, %rsp
 	.cfi_def_cfa_offset 56
@@ -12380,15 +12892,15 @@ _RNvNtCsemcRClSg8DH_9native_vm4whir14induced_weight:
 	popq	%rbp
 	.cfi_def_cfa_offset 8
 	retq
-.Lfunc_end73:
-	.size	_RNvNtCsemcRClSg8DH_9native_vm4whir14induced_weight, .Lfunc_end73-_RNvNtCsemcRClSg8DH_9native_vm4whir14induced_weight
+.Lfunc_end76:
+	.size	_RNvNtCsemcRClSg8DH_9native_vm4whir14induced_weight, .Lfunc_end76-_RNvNtCsemcRClSg8DH_9native_vm4whir14induced_weight
 	.cfi_endproc
 
 	.section	.text._RNvNtCsemcRClSg8DH_9native_vm4whir14sample_queries,"ax",@progbits
 	.p2align	4
 	.type	_RNvNtCsemcRClSg8DH_9native_vm4whir14sample_queries,@function
 _RNvNtCsemcRClSg8DH_9native_vm4whir14sample_queries:
-.Lfunc_begin74:
+.Lfunc_begin77:
 	.cfi_startproc
 	pushq	%rbp
 	.cfi_def_cfa_offset 16
@@ -12414,42 +12926,42 @@ _RNvNtCsemcRClSg8DH_9native_vm4whir14sample_queries:
 	movq	$0, (%rcx)
 	movb	$1, %al
 	testq	%rdx, %rdx
-	je	.LBB74_13
+	je	.LBB77_13
 	movq	%rdx, %r14
 	movq	%rsi, %r13
 	movq	%rdi, %rbx
 	cmpq	$129, %rsi
-	jae	.LBB74_11
+	jae	.LBB77_11
 	xorl	%r15d, %r15d
 	leaq	.Lanon.a75d6d9e6a8990b4224ef13f18552af8.10(%rip), %r12
 	movq	%r14, %rax
 	xorl	%ebp, %ebp
 	movq	%rbx, 16(%rsp)
-	jmp	.LBB74_3
+	jmp	.LBB77_3
 	.p2align	4
-.LBB74_11:
+.LBB77_11:
 	movq	%rbx, %rdi
 	callq	_RNvMNtCsemcRClSg8DH_9native_vm10transcriptNtB2_7SpongeW7squeeze
 	decq	%r14
-	jne	.LBB74_11
-.LBB74_12:
+	jne	.LBB77_11
+.LBB77_12:
 	movb	$1, %al
-	jmp	.LBB74_13
+	jmp	.LBB77_13
 	.p2align	4
-.LBB74_9:
+.LBB77_9:
 	decq	%rbp
 	movq	16(%rsp), %rbx
 	movq	24(%rsp), %r15
 	leaq	.Lanon.a75d6d9e6a8990b4224ef13f18552af8.10(%rip), %r12
 	movq	8(%rsp), %rax
-.LBB74_10:
+.LBB77_10:
 	incq	%r15
 	subq	%rcx, %rax
 	cmpq	%r14, %r15
-	je	.LBB74_12
-.LBB74_3:
+	je	.LBB77_12
+.LBB77_3:
 	testq	%rax, %rax
-	je	.LBB74_12
+	je	.LBB77_12
 	movq	%rbx, %rdi
 	movq	%rax, 8(%rsp)
 	callq	_RNvMNtCsemcRClSg8DH_9native_vm10transcriptNtB2_7SpongeW7squeeze
@@ -12460,7 +12972,7 @@ _RNvNtCsemcRClSg8DH_9native_vm4whir14sample_queries:
 	cmpq	%rcx, %rax
 	cmovbq	%rax, %rcx
 	testq	%r13, %r13
-	je	.LBB74_10
+	je	.LBB77_10
 	movq	%r15, 24(%rsp)
 	cmpq	$1, %rcx
 	movq	%rcx, %rax
@@ -12477,9 +12989,9 @@ _RNvNtCsemcRClSg8DH_9native_vm4whir14sample_queries:
 	xorl	%r15d, %r15d
 	xorl	%r12d, %r12d
 	.p2align	4
-.LBB74_6:
+.LBB77_6:
 	cmpq	%r12, 40(%rsp)
-	je	.LBB74_7
+	je	.LBB77_7
 	movq	56(%rsp), %rdi
 	movq	48(%rsp), %rsi
 	movq	%r15, %rdx
@@ -12495,11 +13007,11 @@ _RNvNtCsemcRClSg8DH_9native_vm4whir14sample_queries:
 	incq	%rbp
 	movq	32(%rsp), %rax
 	addq	%r12, %rax
-	jne	.LBB74_6
-	jmp	.LBB74_9
-.LBB74_7:
+	jne	.LBB77_6
+	jmp	.LBB77_9
+.LBB77_7:
 	xorl	%eax, %eax
-.LBB74_13:
+.LBB77_13:
 	addq	$72, %rsp
 	.cfi_def_cfa_offset 56
 	popq	%rbx
@@ -12515,15 +13027,15 @@ _RNvNtCsemcRClSg8DH_9native_vm4whir14sample_queries:
 	popq	%rbp
 	.cfi_def_cfa_offset 8
 	retq
-.Lfunc_end74:
-	.size	_RNvNtCsemcRClSg8DH_9native_vm4whir14sample_queries, .Lfunc_end74-_RNvNtCsemcRClSg8DH_9native_vm4whir14sample_queries
+.Lfunc_end77:
+	.size	_RNvNtCsemcRClSg8DH_9native_vm4whir14sample_queries, .Lfunc_end77-_RNvNtCsemcRClSg8DH_9native_vm4whir14sample_queries
 	.cfi_endproc
 
 	.section	.text._RNvNtCsemcRClSg8DH_9native_vm4whir14subspace_table,"ax",@progbits
 	.p2align	4
 	.type	_RNvNtCsemcRClSg8DH_9native_vm4whir14subspace_table,@function
 _RNvNtCsemcRClSg8DH_9native_vm4whir14subspace_table:
-.Lfunc_begin75:
+.Lfunc_begin78:
 	.cfi_startproc
 	pushq	%rbp
 	.cfi_def_cfa_offset 16
@@ -12553,10 +13065,10 @@ _RNvNtCsemcRClSg8DH_9native_vm4whir14subspace_table:
 	xorl	%esi, %esi
 	callq	*memset@GOTPCREL(%rip)
 	cmpq	$32, %r14
-	jae	.LBB75_1
+	jae	.LBB78_1
 	movq	%rbx, (%rsp)
 	testq	%r14, %r14
-	je	.LBB75_11
+	je	.LBB78_11
 	leaq	-1(%r14), %rax
 	movabsq	$2305843009213693951, %rcx
 	andq	%rax, %rcx
@@ -12564,18 +13076,18 @@ _RNvNtCsemcRClSg8DH_9native_vm4whir14subspace_table:
 	movl	%esi, %eax
 	andl	$7, %eax
 	cmpq	$7, %rcx
-	jae	.LBB75_6
+	jae	.LBB78_6
 	xorl	%edx, %edx
-	jmp	.LBB75_9
-.LBB75_1:
+	jmp	.LBB78_9
+.LBB78_1:
 	movq	$0, (%rbx)
-	jmp	.LBB75_2
-.LBB75_6:
+	jmp	.LBB78_2
+.LBB78_6:
 	andq	$-8, %rsi
 	leaq	544(%rsp), %r15
 	xorl	%edx, %edx
 	.p2align	4
-.LBB75_7:
+.LBB78_7:
 	movl	%edx, %ecx
 	movl	$2, %edi
 	shlq	%cl, %rdi
@@ -12604,21 +13116,21 @@ _RNvNtCsemcRClSg8DH_9native_vm4whir14subspace_table:
 	movq	%rdi, 56(%r15)
 	addq	$64, %r15
 	cmpq	%rdx, %rsi
-	jne	.LBB75_7
+	jne	.LBB78_7
 	testq	%rax, %rax
-	je	.LBB75_11
-.LBB75_9:
+	je	.LBB78_11
+.LBB78_9:
 	xorl	%esi, %esi
 	.p2align	4
-.LBB75_10:
+.LBB78_10:
 	leal	(%rdx,%rsi), %ecx
 	movl	$2, %edi
 	shlq	%cl, %rdi
 	movq	%rdi, (%r15,%rsi,8)
 	incq	%rsi
 	cmpq	%rsi, %rax
-	jne	.LBB75_10
-.LBB75_11:
+	jne	.LBB78_10
+.LBB78_11:
 	movq	$0, 40(%rsp)
 	movq	$0, 64(%rsp)
 	movq	$0, 72(%rsp)
@@ -12686,7 +13198,7 @@ _RNvNtCsemcRClSg8DH_9native_vm4whir14subspace_table:
 	movq	$1, 48(%rsp)
 	movq	%rax, 56(%rsp)
 	testq	%r14, %r14
-	je	.LBB75_18
+	je	.LBB78_18
 	leaq	(,%r14,8), %rax
 	movq	%rax, 16(%rsp)
 	movl	$1, %r15d
@@ -12695,7 +13207,7 @@ _RNvNtCsemcRClSg8DH_9native_vm4whir14subspace_table:
 	movl	$1, %r12d
 	movq	%r14, 8(%rsp)
 	.p2align	4
-.LBB75_13:
+.LBB78_13:
 	movq	%r12, 24(%rsp)
 	cmpq	%r13, %r14
 	movq	%r13, 32(%rsp)
@@ -12706,11 +13218,10 @@ _RNvNtCsemcRClSg8DH_9native_vm4whir14subspace_table:
 	subq	%rax, %rbp
 	xorl	%r14d, %r14d
 	.p2align	4
-.LBB75_14:
+.LBB78_14:
 	movq	(%rbx,%r14), %r12
 	movq	%r12, %rdi
-	movq	%r12, %rsi
-	callq	_RNvNtCsemcRClSg8DH_9native_vm5field4kmul
+	callq	_RNvNtCsemcRClSg8DH_9native_vm5field7ksquare
 	movq	%rax, %r13
 	movq	%r15, %rdi
 	movq	%r12, %rsi
@@ -12719,13 +13230,13 @@ _RNvNtCsemcRClSg8DH_9native_vm4whir14subspace_table:
 	movq	%rax, (%rbx,%r14)
 	addq	$8, %r14
 	cmpq	%r14, %rbp
-	jne	.LBB75_14
+	jne	.LBB78_14
 	movq	32(%rsp), %r13
 	movq	544(%rsp,%r13,8), %r15
 	movq	%r15, %rdi
 	callq	_RNvNtCsemcRClSg8DH_9native_vm5field4kinv
 	cmpq	$30, %r13
-	je	.LBB75_16
+	je	.LBB78_16
 	incq	%r13
 	movq	24(%rsp), %r12
 	movq	%r12, %rcx
@@ -12737,8 +13248,8 @@ _RNvNtCsemcRClSg8DH_9native_vm4whir14subspace_table:
 	addq	$8, %rbx
 	movq	8(%rsp), %r14
 	cmpq	%r14, %r13
-	jne	.LBB75_13
-.LBB75_18:
+	jne	.LBB78_13
+.LBB78_18:
 	movq	%r12, 40(%rsp)
 	movq	(%rsp), %rbx
 	leaq	8(%rbx), %rdi
@@ -12746,11 +13257,11 @@ _RNvNtCsemcRClSg8DH_9native_vm4whir14subspace_table:
 	movl	$504, %edx
 	callq	*memcpy@GOTPCREL(%rip)
 	movq	$1, (%rbx)
-	jmp	.LBB75_2
-.LBB75_16:
+	jmp	.LBB78_2
+.LBB78_16:
 	movq	(%rsp), %rax
 	movq	$0, (%rax)
-.LBB75_2:
+.LBB78_2:
 	addq	$792, %rsp
 	.cfi_def_cfa_offset 56
 	popq	%rbx
@@ -12766,15 +13277,15 @@ _RNvNtCsemcRClSg8DH_9native_vm4whir14subspace_table:
 	popq	%rbp
 	.cfi_def_cfa_offset 8
 	retq
-.Lfunc_end75:
-	.size	_RNvNtCsemcRClSg8DH_9native_vm4whir14subspace_table, .Lfunc_end75-_RNvNtCsemcRClSg8DH_9native_vm4whir14subspace_table
+.Lfunc_end78:
+	.size	_RNvNtCsemcRClSg8DH_9native_vm4whir14subspace_table, .Lfunc_end78-_RNvNtCsemcRClSg8DH_9native_vm4whir14subspace_table
 	.cfi_endproc
 
 	.section	.text._RNvNtCsemcRClSg8DH_9native_vm4whir17subspace_at_table,"ax",@progbits
 	.p2align	4
 	.type	_RNvNtCsemcRClSg8DH_9native_vm4whir17subspace_at_table,@function
 _RNvNtCsemcRClSg8DH_9native_vm4whir17subspace_at_table:
-.Lfunc_begin76:
+.Lfunc_begin79:
 	.cfi_startproc
 	pushq	%rbp
 	.cfi_def_cfa_offset 16
@@ -12806,20 +13317,19 @@ _RNvNtCsemcRClSg8DH_9native_vm4whir17subspace_at_table:
 	callq	*memset@GOTPCREL(%rip)
 	movq	%rbx, 8(%rsp)
 	testq	%rbx, %rbx
-	je	.LBB76_3
+	je	.LBB79_3
 	movq	8(%rsp), %rax
 	leaq	(,%rax,8), %rbx
 	xorl	%r14d, %r14d
 	.p2align	4
-.LBB76_2:
+.LBB79_2:
 	movq	(%r15,%r14,2), %r13
 	movq	8(%r15,%r14,2), %rsi
 	movq	%r12, %rdi
 	callq	_RNvNtCsemcRClSg8DH_9native_vm5field4kmul
 	movq	%rax, 32(%rsp,%r14)
 	movq	%r12, %rdi
-	movq	%r12, %rsi
-	callq	_RNvNtCsemcRClSg8DH_9native_vm5field4kmul
+	callq	_RNvNtCsemcRClSg8DH_9native_vm5field7ksquare
 	movq	%rax, %rbp
 	movq	%r13, %rdi
 	movq	%r12, %rsi
@@ -12828,8 +13338,8 @@ _RNvNtCsemcRClSg8DH_9native_vm4whir17subspace_at_table:
 	xorq	%rbp, %r12
 	addq	$8, %r14
 	cmpq	%r14, %rbx
-	jne	.LBB76_2
-.LBB76_3:
+	jne	.LBB79_2
+.LBB79_3:
 	movq	8(%rsp), %rax
 	movq	%rax, 24(%rsp)
 	leaq	24(%rsp), %rsi
@@ -12851,15 +13361,15 @@ _RNvNtCsemcRClSg8DH_9native_vm4whir17subspace_at_table:
 	popq	%rbp
 	.cfi_def_cfa_offset 8
 	retq
-.Lfunc_end76:
-	.size	_RNvNtCsemcRClSg8DH_9native_vm4whir17subspace_at_table, .Lfunc_end76-_RNvNtCsemcRClSg8DH_9native_vm4whir17subspace_at_table
+.Lfunc_end79:
+	.size	_RNvNtCsemcRClSg8DH_9native_vm4whir17subspace_at_table, .Lfunc_end79-_RNvNtCsemcRClSg8DH_9native_vm4whir17subspace_at_table
 	.cfi_endproc
 
 	.section	.text._RNvNtCsemcRClSg8DH_9native_vm4whir22verify_stacked_opening,"ax",@progbits
 	.p2align	4
 	.type	_RNvNtCsemcRClSg8DH_9native_vm4whir22verify_stacked_opening,@function
 _RNvNtCsemcRClSg8DH_9native_vm4whir22verify_stacked_opening:
-.Lfunc_begin77:
+.Lfunc_begin80:
 	.cfi_startproc
 	pushq	%rbp
 	.cfi_def_cfa_offset 16
@@ -12893,91 +13403,91 @@ _RNvNtCsemcRClSg8DH_9native_vm4whir22verify_stacked_opening:
 	movl	$8, %r13d
 	cmovbq	%rcx, %r13
 	testq	%r15, %r15
-	je	.LBB77_3
+	je	.LBB80_3
 	leaq	128(%rbp), %rax
 	cmpq	$1, %r15
-	jne	.LBB77_4
+	jne	.LBB80_4
 	xorl	%ecx, %ecx
 	xorl	%ebx, %ebx
-	jmp	.LBB77_12
-.LBB77_3:
+	jmp	.LBB80_12
+.LBB80_3:
 	movq	%r8, 48(%rsp)
 	movq	%r12, 32(%rsp)
 	movq	%r14, 40(%rsp)
 	movq	%rdi, 16(%rsp)
 	callq	_RNvMNtCsemcRClSg8DH_9native_vm10transcriptNtB2_7SpongeW7squeeze
 	movl	$2, %ebx
-	jmp	.LBB77_19
-.LBB77_4:
+	jmp	.LBB80_19
+.LBB80_4:
 	movl	%r15d, %edx
 	andl	$254, %edx
 	xorl	%ecx, %ecx
 	movq	%r13, %rsi
 	xorl	%ebx, %ebx
-	jmp	.LBB77_7
+	jmp	.LBB80_7
 	.p2align	4
-.LBB77_5:
+.LBB80_5:
 	leaq	(%r9,%r9,2), %r10
 	xorl	%r9d, %r9d
 	cmpq	$0, (%rax,%r10,8)
 	setne	%r9b
-.LBB77_6:
+.LBB80_6:
 	addq	%r11, %rbx
 	addq	%r9, %rbx
 	addq	$2, %rcx
 	addq	$1216, %rsi
 	cmpq	%rcx, %rdx
-	je	.LBB77_11
-.LBB77_7:
+	je	.LBB80_11
+.LBB80_7:
 	movq	(%rsi), %r9
 	cmpq	$157, %r9
-	ja	.LBB77_9
+	ja	.LBB80_9
 	leaq	(%r9,%r9,2), %r9
 	xorl	%r11d, %r11d
 	cmpq	$0, (%rax,%r9,8)
 	setne	%r11b
 	movq	608(%rsi), %r9
 	cmpq	$157, %r9
-	jbe	.LBB77_5
-	jmp	.LBB77_10
+	jbe	.LBB80_5
+	jmp	.LBB80_10
 	.p2align	4
-.LBB77_9:
+.LBB80_9:
 	xorl	%r11d, %r11d
 	movq	608(%rsi), %r9
 	cmpq	$157, %r9
-	jbe	.LBB77_5
-.LBB77_10:
+	jbe	.LBB80_5
+.LBB80_10:
 	xorl	%r9d, %r9d
-	jmp	.LBB77_6
-.LBB77_11:
+	jmp	.LBB80_6
+.LBB80_11:
 	testb	$1, %r15b
-	je	.LBB77_16
-.LBB77_12:
+	je	.LBB80_16
+.LBB80_12:
 	imulq	$608, %rcx, %rcx
 	movq	(%r13,%rcx), %rcx
 	cmpq	$157, %rcx
-	ja	.LBB77_14
+	ja	.LBB80_14
 	leaq	(%rcx,%rcx,2), %rdx
 	xorl	%ecx, %ecx
 	cmpq	$0, (%rax,%rdx,8)
 	setne	%cl
-	jmp	.LBB77_15
-.LBB77_14:
+	jmp	.LBB80_15
+.LBB80_14:
 	xorl	%ecx, %ecx
-.LBB77_15:
+.LBB80_15:
 	addq	%rcx, %rbx
-.LBB77_16:
+.LBB80_16:
 	addq	$2, %rbx
 	cmpq	$512, %rbx
-	ja	.LBB77_40
+	ja	.LBB80_40
 	movq	%r8, 48(%rsp)
 	movq	%rdi, 16(%rsp)
 	callq	_RNvMNtCsemcRClSg8DH_9native_vm10transcriptNtB2_7SpongeW7squeeze
 	cmpq	$162, %rbx
-	ja	.LBB77_40
+	ja	.LBB80_40
 	movq	%r12, 32(%rsp)
 	movq	%r14, 40(%rsp)
-.LBB77_19:
+.LBB80_19:
 	movq	520(%rsp), %r14
 	leaq	8(%r14), %r12
 	movq	%rbx, (%r14)
@@ -12998,11 +13508,11 @@ _RNvNtCsemcRClSg8DH_9native_vm4whir22verify_stacked_opening:
 	movl	$0, %edi
 	movq	%rax, 80(%rsp)
 	testq	%rax, %rax
-	je	.LBB77_21
+	je	.LBB80_21
 	leaq	16(%rcx), %r14
 	movq	(%rcx), %rdi
 	movq	8(%rcx), %rsi
-.LBB77_21:
+.LBB80_21:
 	movq	%rcx, 72(%rsp)
 	addq	%rcx, %r12
 	movq	56(%rsp), %rax
@@ -13013,50 +13523,50 @@ _RNvNtCsemcRClSg8DH_9native_vm4whir22verify_stacked_opening:
 	movq	%rdx, 64(%rsp)
 	testq	%r15, %r15
 	movq	%rbp, 24(%rsp)
-	je	.LBB77_30
+	je	.LBB80_30
 	imulq	$608, %r15, %r15
 	leaq	128(%rbp), %rax
 	movq	%rax, 88(%rsp)
 	xorl	%ebp, %ebp
-	jmp	.LBB77_26
-.LBB77_23:
+	jmp	.LBB80_26
+.LBB80_23:
 	xorl	%esi, %esi
 	xorl	%edi, %edi
-.LBB77_24:
+.LBB80_24:
 	movq	592(%r13,%rbp), %rdx
 	movq	600(%r13,%rbp), %rcx
 	callq	_RNvMNtCsemcRClSg8DH_9native_vm5fieldNtB2_2EW3mul
 	xorq	%rax, %rbx
 	xorq	%rdx, 64(%rsp)
-.LBB77_25:
+.LBB80_25:
 	addq	$608, %rbp
 	cmpq	%rbp, %r15
-	je	.LBB77_30
-.LBB77_26:
+	je	.LBB80_30
+.LBB80_26:
 	movq	(%r13,%rbp), %rax
 	cmpq	$157, %rax
-	ja	.LBB77_25
+	ja	.LBB80_25
 	leaq	(%rax,%rax,2), %rax
 	movq	88(%rsp), %rcx
 	cmpq	$0, (%rcx,%rax,8)
-	je	.LBB77_25
+	je	.LBB80_25
 	cmpq	%r12, %r14
-	je	.LBB77_23
+	je	.LBB80_23
 	movq	(%r14), %rdi
 	movq	8(%r14), %rsi
 	addq	$16, %r14
-	jmp	.LBB77_24
-.LBB77_30:
+	jmp	.LBB80_24
+.LBB80_30:
 	movq	512(%rsp), %r15
 	cmpq	%r12, %r14
-	je	.LBB77_33
+	je	.LBB80_33
 	movq	(%r14), %rdi
 	movq	8(%r14), %rsi
-	jmp	.LBB77_34
-.LBB77_33:
+	jmp	.LBB80_34
+.LBB80_33:
 	xorl	%esi, %esi
 	xorl	%edi, %edi
-.LBB77_34:
+.LBB80_34:
 	movq	24(%rsp), %r14
 	movq	488(%r15), %rdx
 	movq	496(%r15), %rcx
@@ -13081,22 +13591,22 @@ _RNvNtCsemcRClSg8DH_9native_vm4whir22verify_stacked_opening:
 	movq	40(%rsp), %rdx
 	callq	_RNvNtCsemcRClSg8DH_9native_vm4whir6ladder
 	cmpb	$0, 152(%rsp)
-	je	.LBB77_40
+	je	.LBB80_40
 	leaq	160(%rsp), %rsi
 	leaq	312(%rsp), %rdi
 	movl	$144, %edx
 	callq	*memcpy@GOTPCREL(%rip)
 	movq	304(%rsp), %r9
 	cmpq	$7, %r9
-	jae	.LBB77_40
+	jae	.LBB80_40
 	movq	528(%rsp), %rax
 	xorq	%rbx, %r12
 	xorq	64(%rsp), %r13
 	movq	%r9, %rdx
 	testq	%r9, %r9
-	je	.LBB77_38
+	je	.LBB80_38
 	movq	312(%rsp), %rdx
-.LBB77_38:
+.LBB80_38:
 	movq	%r12, (%rax)
 	movq	%r13, 8(%rax)
 	movq	$0, 16(%rax)
@@ -13107,10 +13617,10 @@ _RNvNtCsemcRClSg8DH_9native_vm4whir22verify_stacked_opening:
 	movq	16(%rsp), %rdi
 	movq	%r14, %rsi
 	callq	_RNvNtCsemcRClSg8DH_9native_vm4whir11whir_levels
-	jmp	.LBB77_41
-.LBB77_40:
+	jmp	.LBB80_41
+.LBB80_40:
 	xorl	%eax, %eax
-.LBB77_41:
+.LBB80_41:
 	addq	$456, %rsp
 	.cfi_def_cfa_offset 56
 	popq	%rbx
@@ -13126,15 +13636,15 @@ _RNvNtCsemcRClSg8DH_9native_vm4whir22verify_stacked_opening:
 	popq	%rbp
 	.cfi_def_cfa_offset 8
 	retq
-.Lfunc_end77:
-	.size	_RNvNtCsemcRClSg8DH_9native_vm4whir22verify_stacked_opening, .Lfunc_end77-_RNvNtCsemcRClSg8DH_9native_vm4whir22verify_stacked_opening
+.Lfunc_end80:
+	.size	_RNvNtCsemcRClSg8DH_9native_vm4whir22verify_stacked_opening, .Lfunc_end80-_RNvNtCsemcRClSg8DH_9native_vm4whir22verify_stacked_opening
 	.cfi_endproc
 
 	.section	.text._RNvNtCsemcRClSg8DH_9native_vm4whir6ladder,"ax",@progbits
 	.p2align	4
 	.type	_RNvNtCsemcRClSg8DH_9native_vm4whir6ladder,@function
 _RNvNtCsemcRClSg8DH_9native_vm4whir6ladder:
-.Lfunc_begin78:
+.Lfunc_begin81:
 	.cfi_startproc
 	pushq	%rbp
 	.cfi_def_cfa_offset 16
@@ -13163,9 +13673,9 @@ _RNvNtCsemcRClSg8DH_9native_vm4whir6ladder:
 	cmpq	$4, %r15
 	setb	%cl
 	testb	%cl, %al
-	je	.LBB78_11
+	je	.LBB81_11
 	cmpq	$20, %rsi
-	jge	.LBB78_3
+	jge	.LBB81_3
 	movl	$3, %ecx
 	xorl	%r9d, %r9d
 	xorl	%r12d, %r12d
@@ -13173,40 +13683,40 @@ _RNvNtCsemcRClSg8DH_9native_vm4whir6ladder:
 	xorl	%r10d, %r10d
 	xorl	%r11d, %r11d
 	xorl	%ebx, %ebx
-	jmp	.LBB78_8
-.LBB78_3:
+	jmp	.LBB81_8
+.LBB81_3:
 	leaq	9(%rdx), %r9
 	cmpq	$24, %rsi
-	jge	.LBB78_5
+	jge	.LBB81_5
 	movl	$4, %r12d
 	xorl	%r13d, %r13d
 	xorl	%r10d, %r10d
 	xorl	%r11d, %r11d
 	xorl	%ebx, %ebx
 	movl	$4, %ecx
-	jmp	.LBB78_8
-.LBB78_5:
+	jmp	.LBB81_8
+.LBB81_5:
 	leaq	12(%rdx), %r10
 	cmpq	$28, %rsi
-	jge	.LBB78_7
+	jge	.LBB81_7
 	movl	$5, %ecx
 	movl	$4, %r12d
 	xorl	%r11d, %r11d
 	movl	$4, %r13d
 	xorl	%ebx, %ebx
-	jmp	.LBB78_8
-.LBB78_7:
+	jmp	.LBB81_8
+.LBB81_7:
 	leaq	15(%rdx), %rbx
 	movl	$6, %ecx
 	movl	$4, %r12d
 	movl	$4, %r13d
 	movl	$4, %r11d
-.LBB78_8:
+.LBB81_8:
 	imulq	$120, %r15, %rax
 	leaq	.Lanon.a75d6d9e6a8990b4224ef13f18552af8.12(%rip), %r8
 	addq	%rax, %r8
 	cmpq	%rcx, -128(%r8,%rsi,8)
-	jne	.LBB78_11
+	jne	.LBB81_11
 	movq	%r13, (%rsp)
 	movq	%r12, 8(%rsp)
 	movq	%r10, 16(%rsp)
@@ -13224,21 +13734,21 @@ _RNvNtCsemcRClSg8DH_9native_vm4whir6ladder:
 	movq	8(%r8), %r15
 	movq	16(%r8), %r14
 	cmpq	$2, %r9
-	jne	.LBB78_12
+	jne	.LBB81_12
 	xorl	%r13d, %r13d
-	jmp	.LBB78_13
-.LBB78_11:
+	jmp	.LBB81_13
+.LBB81_11:
 	xorl	%eax, %eax
-	jmp	.LBB78_16
-.LBB78_12:
+	jmp	.LBB81_16
+.LBB81_12:
 	movq	24(%r8), %r13
 	cmpl	$3, %r9d
-	jne	.LBB78_17
-.LBB78_13:
+	jne	.LBB81_17
+.LBB81_13:
 	xorl	%eax, %eax
-.LBB78_14:
+.LBB81_14:
 	xorl	%r8d, %r8d
-.LBB78_15:
+.LBB81_15:
 	movq	$6, 8(%rdi)
 	movq	%rdx, 16(%rdi)
 	movq	%rbp, 24(%rdi)
@@ -13262,7 +13772,7 @@ _RNvNtCsemcRClSg8DH_9native_vm4whir6ladder:
 	movq	%r8, 144(%rdi)
 	movq	%rcx, 152(%rdi)
 	movl	$1, %eax
-.LBB78_16:
+.LBB81_16:
 	movq	%rax, (%rdi)
 	addq	$24, %rsp
 	.cfi_def_cfa_offset 56
@@ -13279,22 +13789,22 @@ _RNvNtCsemcRClSg8DH_9native_vm4whir6ladder:
 	popq	%rbp
 	.cfi_def_cfa_offset 8
 	retq
-.LBB78_17:
+.LBB81_17:
 	.cfi_def_cfa_offset 80
 	movq	32(%r8), %rax
 	cmpl	$4, %r9d
-	je	.LBB78_14
+	je	.LBB81_14
 	movq	40(%r8), %r8
-	jmp	.LBB78_15
-.Lfunc_end78:
-	.size	_RNvNtCsemcRClSg8DH_9native_vm4whir6ladder, .Lfunc_end78-_RNvNtCsemcRClSg8DH_9native_vm4whir6ladder
+	jmp	.LBB81_15
+.Lfunc_end81:
+	.size	_RNvNtCsemcRClSg8DH_9native_vm4whir6ladder, .Lfunc_end81-_RNvNtCsemcRClSg8DH_9native_vm4whir6ladder
 	.cfi_endproc
 
 	.section	.text._RNvNtCsemcRClSg8DH_9native_vm4whir8fold_row,"ax",@progbits
 	.p2align	4
 	.type	_RNvNtCsemcRClSg8DH_9native_vm4whir8fold_row,@function
 _RNvNtCsemcRClSg8DH_9native_vm4whir8fold_row:
-.Lfunc_begin79:
+.Lfunc_begin82:
 	.cfi_startproc
 	pushq	%rbp
 	.cfi_def_cfa_offset 16
@@ -13320,20 +13830,20 @@ _RNvNtCsemcRClSg8DH_9native_vm4whir8fold_row:
 	movq	%rsi, %r12
 	movq	%rdi, %r14
 	testq	%r8, %r8
-	je	.LBB79_6
+	je	.LBB82_6
 	shlq	$5, %r8
 	addq	%rcx, %r8
 	movq	%r8, 16(%rsp)
-	jmp	.LBB79_3
+	jmp	.LBB82_3
 	.p2align	4
-.LBB79_2:
+.LBB82_2:
 	movq	32(%rsp), %rcx
 	addq	$32, %rcx
 	movq	16(%rsp), %r8
 	cmpq	%r8, %rcx
 	movq	(%rsp), %r12
-	je	.LBB79_6
-.LBB79_3:
+	je	.LBB82_6
+.LBB82_3:
 	movq	(%rcx), %r13
 	movq	8(%rcx), %rbx
 	movq	16(%rcx), %rsi
@@ -13348,7 +13858,7 @@ _RNvNtCsemcRClSg8DH_9native_vm4whir8fold_row:
 	callq	_RNvNtCsemcRClSg8DH_9native_vm5field4kmul
 	shrq	%r12
 	movq	%r12, (%rsp)
-	je	.LBB79_2
+	je	.LBB82_2
 	movq	%rax, %r15
 	xorq	%r13, 8(%rsp)
 	xorq	%rbx, %r15
@@ -13356,7 +13866,7 @@ _RNvNtCsemcRClSg8DH_9native_vm4whir8fold_row:
 	shlq	$4, %rbx
 	xorl	%r13d, %r13d
 	.p2align	4
-.LBB79_5:
+.LBB82_5:
 	movq	(%r14,%r13,2), %rdx
 	movq	8(%r14,%r13,2), %rcx
 	movq	16(%r14,%r13,2), %r12
@@ -13370,15 +13880,15 @@ _RNvNtCsemcRClSg8DH_9native_vm4whir8fold_row:
 	movq	%rdx, 8(%r14,%r13)
 	addq	$16, %r13
 	cmpq	%r13, %rbx
-	jne	.LBB79_5
-	jmp	.LBB79_2
-.LBB79_6:
+	jne	.LBB82_5
+	jmp	.LBB82_2
+.LBB82_6:
 	movq	%r12, %rax
 	testq	%r12, %r12
-	je	.LBB79_8
+	je	.LBB82_8
 	movq	8(%r14), %r12
 	movq	(%r14), %rax
-.LBB79_8:
+.LBB82_8:
 	movq	%r12, %rdx
 	addq	$40, %rsp
 	.cfi_def_cfa_offset 56
@@ -13395,53 +13905,53 @@ _RNvNtCsemcRClSg8DH_9native_vm4whir8fold_row:
 	popq	%rbp
 	.cfi_def_cfa_offset 8
 	retq
-.Lfunc_end79:
-	.size	_RNvNtCsemcRClSg8DH_9native_vm4whir8fold_row, .Lfunc_end79-_RNvNtCsemcRClSg8DH_9native_vm4whir8fold_row
+.Lfunc_end82:
+	.size	_RNvNtCsemcRClSg8DH_9native_vm4whir8fold_row, .Lfunc_end82-_RNvNtCsemcRClSg8DH_9native_vm4whir8fold_row
 	.cfi_endproc
 
 	.section	.text._RNvNtCsemcRClSg8DH_9native_vm4whir8lanes_of,"ax",@progbits
 	.p2align	4
 	.type	_RNvNtCsemcRClSg8DH_9native_vm4whir8lanes_of,@function
 _RNvNtCsemcRClSg8DH_9native_vm4whir8lanes_of:
-.Lfunc_begin80:
+.Lfunc_begin83:
 	.cfi_startproc
 	testq	%rdi, %rdi
-	je	.LBB80_4
+	je	.LBB83_4
 	movq	%rdx, %rax
 	shrq	%rax
-	je	.LBB80_13
+	je	.LBB83_13
 	cmpq	$1, %rax
-	jne	.LBB80_9
+	jne	.LBB83_9
 	xorl	%edi, %edi
-	jmp	.LBB80_12
-.LBB80_4:
+	jmp	.LBB83_12
+.LBB83_4:
 	testq	%rdx, %rdx
-	je	.LBB80_14
+	je	.LBB83_14
 	movq	%rdx, %rax
 	shlq	$4, %rax
 	addq	%rcx, %rax
 	leaq	-8(,%rdx,8), %rdi
 	.p2align	4
-.LBB80_6:
+.LBB83_6:
 	movq	(%rsi,%rdi), %r8
 	movq	%r8, (%rcx)
 	movq	$0, 8(%rcx)
 	addq	$16, %rcx
 	cmpq	%rax, %rcx
-	je	.LBB80_15
+	je	.LBB83_15
 	testq	%rdi, %rdi
 	leaq	-8(%rdi), %rdi
-	jne	.LBB80_6
-.LBB80_15:
+	jne	.LBB83_6
+.LBB83_15:
 	movq	%rdx, %rax
 	retq
-.LBB80_9:
+.LBB83_9:
 	movl	%eax, %r8d
 	andl	$62, %r8d
 	movl	$24, %r9d
 	xorl	%edi, %edi
 	.p2align	4
-.LBB80_10:
+.LBB83_10:
 	movq	-24(%rsi,%r9), %r10
 	movq	-16(%rsi,%r9), %r11
 	movq	%r10, -24(%rcx,%r9)
@@ -13453,29 +13963,29 @@ _RNvNtCsemcRClSg8DH_9native_vm4whir8lanes_of:
 	movq	%r11, (%rcx,%r9)
 	addq	$32, %r9
 	cmpq	%rdi, %r8
-	jne	.LBB80_10
+	jne	.LBB83_10
 	testb	$2, %dl
-	je	.LBB80_13
-.LBB80_12:
+	je	.LBB83_13
+.LBB83_12:
 	shlq	$4, %rdi
 	movq	(%rsi,%rdi), %rdx
 	movq	8(%rsi,%rdi), %rsi
 	movq	%rdx, (%rcx,%rdi)
 	movq	%rsi, 8(%rcx,%rdi)
-.LBB80_13:
+.LBB83_13:
 	retq
-.LBB80_14:
+.LBB83_14:
 	xorl	%eax, %eax
 	retq
-.Lfunc_end80:
-	.size	_RNvNtCsemcRClSg8DH_9native_vm4whir8lanes_of, .Lfunc_end80-_RNvNtCsemcRClSg8DH_9native_vm4whir8lanes_of
+.Lfunc_end83:
+	.size	_RNvNtCsemcRClSg8DH_9native_vm4whir8lanes_of, .Lfunc_end83-_RNvNtCsemcRClSg8DH_9native_vm4whir8lanes_of
 	.cfi_endproc
 
 	.section	.text._RNvNtCsemcRClSg8DH_9native_vm5field10bit_length,"ax",@progbits
 	.p2align	4
 	.type	_RNvNtCsemcRClSg8DH_9native_vm5field10bit_length,@function
 _RNvNtCsemcRClSg8DH_9native_vm5field10bit_length:
-.Lfunc_begin81:
+.Lfunc_begin84:
 	.cfi_startproc
 	xorl	%eax, %eax
 	movq	%rdi, %rcx
@@ -13515,15 +14025,15 @@ _RNvNtCsemcRClSg8DH_9native_vm5field10bit_length:
 	cmpq	$1, %rdx
 	sbbq	$-1, %rax
 	retq
-.Lfunc_end81:
-	.size	_RNvNtCsemcRClSg8DH_9native_vm5field10bit_length, .Lfunc_end81-_RNvNtCsemcRClSg8DH_9native_vm5field10bit_length
+.Lfunc_end84:
+	.size	_RNvNtCsemcRClSg8DH_9native_vm5field10bit_length, .Lfunc_end84-_RNvNtCsemcRClSg8DH_9native_vm5field10bit_length
 	.cfi_endproc
 
 	.section	.text._RNvNtCsemcRClSg8DH_9native_vm5field14index_mle_from,"ax",@progbits
 	.p2align	4
 	.type	_RNvNtCsemcRClSg8DH_9native_vm5field14index_mle_from,@function
 _RNvNtCsemcRClSg8DH_9native_vm5field14index_mle_from:
-.Lfunc_begin82:
+.Lfunc_begin85:
 	.cfi_startproc
 	pushq	%rbp
 	.cfi_def_cfa_offset 16
@@ -13546,7 +14056,7 @@ _RNvNtCsemcRClSg8DH_9native_vm5field14index_mle_from:
 	.cfi_offset %r15, -24
 	.cfi_offset %rbp, -16
 	testq	%rsi, %rsi
-	je	.LBB82_1
+	je	.LBB85_1
 	movq	%rsi, %rbx
 	movq	%rdi, %r14
 	shlq	$4, %rbx
@@ -13556,7 +14066,7 @@ _RNvNtCsemcRClSg8DH_9native_vm5field14index_mle_from:
 	xorl	%ebp, %ebp
 	xorl	%r12d, %r12d
 	.p2align	4
-.LBB82_3:
+.LBB85_3:
 	movq	(%r14), %rdi
 	movq	8(%r14), %rsi
 	movq	%r13, %rdx
@@ -13573,19 +14083,17 @@ _RNvNtCsemcRClSg8DH_9native_vm5field14index_mle_from:
 	movq	%rdx, %r12
 	movq	%r13, %rdi
 	movq	%rbp, %rsi
-	movq	%r13, %rdx
-	movq	%rbp, %rcx
-	callq	_RNvMNtCsemcRClSg8DH_9native_vm5fieldNtB2_2EW3mul
+	callq	_RNvMNtCsemcRClSg8DH_9native_vm5fieldNtB2_2EW6square
 	movq	%rax, %r13
 	movq	%rdx, %rbp
 	addq	$16, %r14
 	cmpq	%rbx, %r14
-	jne	.LBB82_3
-	jmp	.LBB82_4
-.LBB82_1:
+	jne	.LBB85_3
+	jmp	.LBB85_4
+.LBB85_1:
 	movl	$1, %r15d
 	xorl	%r12d, %r12d
-.LBB82_4:
+.LBB85_4:
 	movq	%r15, %rax
 	movq	%r12, %rdx
 	addq	$8, %rsp
@@ -13603,15 +14111,15 @@ _RNvNtCsemcRClSg8DH_9native_vm5field14index_mle_from:
 	popq	%rbp
 	.cfi_def_cfa_offset 8
 	retq
-.Lfunc_end82:
-	.size	_RNvNtCsemcRClSg8DH_9native_vm5field14index_mle_from, .Lfunc_end82-_RNvNtCsemcRClSg8DH_9native_vm5field14index_mle_from
+.Lfunc_end85:
+	.size	_RNvNtCsemcRClSg8DH_9native_vm5field14index_mle_from, .Lfunc_end85-_RNvNtCsemcRClSg8DH_9native_vm5field14index_mle_from
 	.cfi_endproc
 
 	.section	.text._RNvNtCsemcRClSg8DH_9native_vm5field14padding_weight,"ax",@progbits
 	.p2align	4
 	.type	_RNvNtCsemcRClSg8DH_9native_vm5field14padding_weight,@function
 _RNvNtCsemcRClSg8DH_9native_vm5field14padding_weight:
-.Lfunc_begin83:
+.Lfunc_begin86:
 	.cfi_startproc
 	pushq	%rbp
 	.cfi_def_cfa_offset 16
@@ -13636,7 +14144,7 @@ _RNvNtCsemcRClSg8DH_9native_vm5field14padding_weight:
 	movq	%rdx, %rbp
 	testq	%rsi, %rsi
 	movq	%rsi, 8(%rsp)
-	je	.LBB83_1
+	je	.LBB86_1
 	movq	%rdi, %r13
 	shlq	$4, %rsi
 	addq	%rdi, %rsi
@@ -13646,7 +14154,7 @@ _RNvNtCsemcRClSg8DH_9native_vm5field14padding_weight:
 	xorl	%r12d, %r12d
 	movq	%rbp, 24(%rsp)
 	.p2align	4
-.LBB83_3:
+.LBB86_3:
 	leaq	1(%rcx), %rax
 	movq	%rax, 48(%rsp)
 	shrq	%cl, %rbp
@@ -13675,12 +14183,12 @@ _RNvNtCsemcRClSg8DH_9native_vm5field14padding_weight:
 	addq	$16, %r13
 	movq	48(%rsp), %rcx
 	cmpq	16(%rsp), %r13
-	jne	.LBB83_3
-	jmp	.LBB83_4
-.LBB83_1:
+	jne	.LBB86_3
+	jmp	.LBB86_4
+.LBB86_1:
 	movl	$1, %r15d
 	xorl	%r12d, %r12d
-.LBB83_4:
+.LBB86_4:
 	movq	8(%rsp), %rcx
 	shrq	%cl, %rbp
 	notl	%ebp
@@ -13704,28 +14212,28 @@ _RNvNtCsemcRClSg8DH_9native_vm5field14padding_weight:
 	popq	%rbp
 	.cfi_def_cfa_offset 8
 	jmp	_RNvMNtCsemcRClSg8DH_9native_vm5fieldNtB2_2EW3mul
-.Lfunc_end83:
-	.size	_RNvNtCsemcRClSg8DH_9native_vm5field14padding_weight, .Lfunc_end83-_RNvNtCsemcRClSg8DH_9native_vm5field14padding_weight
+.Lfunc_end86:
+	.size	_RNvNtCsemcRClSg8DH_9native_vm5field14padding_weight, .Lfunc_end86-_RNvNtCsemcRClSg8DH_9native_vm5field14padding_weight
 	.cfi_endproc
 
 	.section	.text._RNvNtCsemcRClSg8DH_9native_vm5field14selector_point,"ax",@progbits
 	.p2align	4
 	.type	_RNvNtCsemcRClSg8DH_9native_vm5field14selector_point,@function
 _RNvNtCsemcRClSg8DH_9native_vm5field14selector_point:
-.Lfunc_begin84:
+.Lfunc_begin87:
 	.cfi_startproc
 	testq	%rdx, %rdx
-	je	.LBB84_8
+	je	.LBB87_8
 	movabsq	$1152921504606846975, %rax
 	addq	%rax, %rdx
 	andq	%rdx, %rax
-	je	.LBB84_2
+	je	.LBB87_2
 	incq	%rax
 	andq	$-2, %rax
 	xorl	%ecx, %ecx
 	xorl	%r8d, %r8d
 	.p2align	4
-.LBB84_4:
+.LBB87_4:
 	xorl	%r9d, %r9d
 	btq	%r8, %rdi
 	setb	%r9b
@@ -13744,32 +14252,157 @@ _RNvNtCsemcRClSg8DH_9native_vm5field14selector_point:
 	addq	$32, %rsi
 	addq	$2, %r8
 	cmpq	%rax, %r8
-	jne	.LBB84_4
+	jne	.LBB87_4
 	testb	$1, %dl
-	jne	.LBB84_8
+	jne	.LBB87_8
 	xorl	%eax, %eax
 	btq	%r8, %rdi
 	setb	%al
 	xorl	%edi, %edi
 	cmpq	$64, %r8
 	cmovbq	%rax, %rdi
-	jmp	.LBB84_7
-.LBB84_2:
+	jmp	.LBB87_7
+.LBB87_2:
 	andl	$1, %edi
-.LBB84_7:
+.LBB87_7:
 	movq	%rdi, (%rsi)
 	movq	$0, 8(%rsi)
-.LBB84_8:
+.LBB87_8:
 	retq
-.Lfunc_end84:
-	.size	_RNvNtCsemcRClSg8DH_9native_vm5field14selector_point, .Lfunc_end84-_RNvNtCsemcRClSg8DH_9native_vm5field14selector_point
+.Lfunc_end87:
+	.size	_RNvNtCsemcRClSg8DH_9native_vm5field14selector_point, .Lfunc_end87-_RNvNtCsemcRClSg8DH_9native_vm5field14selector_point
+	.cfi_endproc
+
+	.section	.text._RNvNtCsemcRClSg8DH_9native_vm5field16eq_kernel_scaled,"ax",@progbits
+	.p2align	4
+	.type	_RNvNtCsemcRClSg8DH_9native_vm5field16eq_kernel_scaled,@function
+_RNvNtCsemcRClSg8DH_9native_vm5field16eq_kernel_scaled:
+.Lfunc_begin88:
+	.cfi_startproc
+	pushq	%rbp
+	.cfi_def_cfa_offset 16
+	pushq	%r15
+	.cfi_def_cfa_offset 24
+	pushq	%r14
+	.cfi_def_cfa_offset 32
+	pushq	%r13
+	.cfi_def_cfa_offset 40
+	pushq	%r12
+	.cfi_def_cfa_offset 48
+	pushq	%rbx
+	.cfi_def_cfa_offset 56
+	subq	$40, %rsp
+	.cfi_def_cfa_offset 96
+	.cfi_offset %rbx, -56
+	.cfi_offset %r12, -48
+	.cfi_offset %r13, -40
+	.cfi_offset %r14, -32
+	.cfi_offset %r15, -24
+	.cfi_offset %rbp, -16
+	movq	%r8, %rbx
+	movq	%rcx, %r12
+	movq	%rsi, %r13
+	movq	%rdi, %r15
+	cmpq	$8, %rsi
+	movl	$8, %ebp
+	cmovbq	%rsi, %rbp
+	movq	%rbp, %rsi
+	movq	%rdx, 16(%rsp)
+	callq	_RNvNtCsemcRClSg8DH_9native_vm5field9eq_kernel
+	cmpq	$1, %rax
+	jne	.LBB88_1
+	movq	%rdx, %r14
+	movl	$1, %eax
+	movl	$1, %edx
+	movl	%r13d, %ecx
+	shlq	%cl, %rdx
+	cmpq	%rdx, %r12
+	jae	.LBB88_3
+.LBB88_1:
+	xorl	%eax, %eax
+.LBB88_13:
+	addq	$40, %rsp
+	.cfi_def_cfa_offset 56
+	popq	%rbx
+	.cfi_def_cfa_offset 48
+	popq	%r12
+	.cfi_def_cfa_offset 40
+	popq	%r13
+	.cfi_def_cfa_offset 32
+	popq	%r14
+	.cfi_def_cfa_offset 24
+	popq	%r15
+	.cfi_def_cfa_offset 16
+	popq	%rbp
+	.cfi_def_cfa_offset 8
+	retq
+.LBB88_3:
+	.cfi_def_cfa_offset 96
+	cmpq	$9, %r13
+	jb	.LBB88_13
+	movq	%rdx, 8(%rsp)
+	shlq	$4, %r13
+	addq	%r15, %r13
+	shlq	$4, %rbp
+	addq	%r15, %rbp
+	addq	$8, 16(%rsp)
+	movq	%r12, 32(%rsp)
+	movq	%r13, 24(%rsp)
+	jmp	.LBB88_5
+	.p2align	4
+.LBB88_10:
+	addq	$16, %rbp
+	addq	%r14, %r14
+	movq	24(%rsp), %r13
+	cmpq	%r13, %rbp
+	movq	32(%rsp), %r12
+	je	.LBB88_11
+.LBB88_5:
+	movq	(%rbp), %rsi
+	movq	8(%rbp), %rdx
+	movq	%rbx, %rdi
+	callq	_RNvMs1_NtCsemcRClSg8DH_9native_vm5fieldNtB5_6Scaled4fill
+	movq	%r12, %r15
+	subq	%r14, %r15
+	jb	.LBB88_6
+	cmpq	%r14, %r15
+	cmovaeq	%r14, %r15
+	testq	%r15, %r15
+	je	.LBB88_10
+	movq	%r14, %r12
+	shlq	$4, %r12
+	movq	16(%rsp), %r13
+	.p2align	4
+.LBB88_9:
+	movq	-8(%r13), %rsi
+	movq	(%r13), %rdx
+	movq	%rbx, %rdi
+	callq	_RNvMs1_NtCsemcRClSg8DH_9native_vm5fieldNtB5_6Scaled3mul
+	movq	%rax, -8(%r13,%r12)
+	movq	%rdx, (%r13,%r12)
+	xorq	%rax, -8(%r13)
+	xorq	%rdx, (%r13)
+	addq	$16, %r13
+	decq	%r15
+	jne	.LBB88_9
+	jmp	.LBB88_10
+.LBB88_6:
+	xorl	%eax, %eax
+	jmp	.LBB88_12
+.LBB88_11:
+	movl	$1, %eax
+.LBB88_12:
+	movq	8(%rsp), %rdx
+	jmp	.LBB88_13
+.Lfunc_end88:
+	.size	_RNvNtCsemcRClSg8DH_9native_vm5field16eq_kernel_scaled, .Lfunc_end88-_RNvNtCsemcRClSg8DH_9native_vm5field16eq_kernel_scaled
 	.cfi_endproc
 
 	.section	.text._RNvNtCsemcRClSg8DH_9native_vm5field3dot,"ax",@progbits
 	.p2align	4
 	.type	_RNvNtCsemcRClSg8DH_9native_vm5field3dot,@function
 _RNvNtCsemcRClSg8DH_9native_vm5field3dot:
-.Lfunc_begin85:
+.Lfunc_begin89:
 	.cfi_startproc
 	pushq	%rbp
 	.cfi_def_cfa_offset 16
@@ -13795,7 +14428,7 @@ _RNvNtCsemcRClSg8DH_9native_vm5field3dot:
 	cmpq	%rsi, %rcx
 	cmovbq	%rcx, %r14
 	testq	%r14, %r14
-	je	.LBB85_1
+	je	.LBB89_1
 	movq	%rdx, %rbx
 	movq	%rdi, %r15
 	shlq	$4, %r14
@@ -13803,7 +14436,7 @@ _RNvNtCsemcRClSg8DH_9native_vm5field3dot:
 	xorl	%ebp, %ebp
 	xorl	%r12d, %r12d
 	.p2align	4
-.LBB85_3:
+.LBB89_3:
 	movq	(%r15,%rbp), %rdi
 	movq	8(%r15,%rbp), %rsi
 	movq	(%rbx,%rbp), %rdx
@@ -13813,12 +14446,12 @@ _RNvNtCsemcRClSg8DH_9native_vm5field3dot:
 	xorq	%rdx, %r12
 	addq	$16, %rbp
 	cmpq	%rbp, %r14
-	jne	.LBB85_3
-	jmp	.LBB85_4
-.LBB85_1:
+	jne	.LBB89_3
+	jmp	.LBB89_4
+.LBB89_1:
 	xorl	%r12d, %r12d
 	xorl	%r13d, %r13d
-.LBB85_4:
+.LBB89_4:
 	movq	%r13, %rax
 	movq	%r12, %rdx
 	addq	$8, %rsp
@@ -13836,15 +14469,15 @@ _RNvNtCsemcRClSg8DH_9native_vm5field3dot:
 	popq	%rbp
 	.cfi_def_cfa_offset 8
 	retq
-.Lfunc_end85:
-	.size	_RNvNtCsemcRClSg8DH_9native_vm5field3dot, .Lfunc_end85-_RNvNtCsemcRClSg8DH_9native_vm5field3dot
+.Lfunc_end89:
+	.size	_RNvNtCsemcRClSg8DH_9native_vm5field3dot, .Lfunc_end89-_RNvNtCsemcRClSg8DH_9native_vm5field3dot
 	.cfi_endproc
 
 	.section	.text._RNvNtCsemcRClSg8DH_9native_vm5field4kinv,"ax",@progbits
 	.p2align	4
 	.type	_RNvNtCsemcRClSg8DH_9native_vm5field4kinv,@function
 _RNvNtCsemcRClSg8DH_9native_vm5field4kinv:
-.Lfunc_begin86:
+.Lfunc_begin90:
 	.cfi_startproc
 	pushq	%r15
 	.cfi_def_cfa_offset 16
@@ -13916,15 +14549,15 @@ _RNvNtCsemcRClSg8DH_9native_vm5field4kinv:
 	popq	%r15
 	.cfi_def_cfa_offset 8
 	jmp	_RNvNvNtCsemcRClSg8DH_9native_vm5field4kinv2sq
-.Lfunc_end86:
-	.size	_RNvNtCsemcRClSg8DH_9native_vm5field4kinv, .Lfunc_end86-_RNvNtCsemcRClSg8DH_9native_vm5field4kinv
+.Lfunc_end90:
+	.size	_RNvNtCsemcRClSg8DH_9native_vm5field4kinv, .Lfunc_end90-_RNvNtCsemcRClSg8DH_9native_vm5field4kinv
 	.cfi_endproc
 
 	.section	.text._RNvNtCsemcRClSg8DH_9native_vm5field4kmul,"ax",@progbits
 	.p2align	4
 	.type	_RNvNtCsemcRClSg8DH_9native_vm5field4kmul,@function
 _RNvNtCsemcRClSg8DH_9native_vm5field4kmul:
-.Lfunc_begin87:
+.Lfunc_begin91:
 	.cfi_startproc
 	pushq	%rbp
 	.cfi_def_cfa_offset 16
@@ -14166,15 +14799,15 @@ _RNvNtCsemcRClSg8DH_9native_vm5field4kmul:
 	popq	%rbp
 	.cfi_def_cfa_offset 8
 	retq
-.Lfunc_end87:
-	.size	_RNvNtCsemcRClSg8DH_9native_vm5field4kmul, .Lfunc_end87-_RNvNtCsemcRClSg8DH_9native_vm5field4kmul
+.Lfunc_end91:
+	.size	_RNvNtCsemcRClSg8DH_9native_vm5field4kmul, .Lfunc_end91-_RNvNtCsemcRClSg8DH_9native_vm5field4kmul
 	.cfi_endproc
 
 	.section	.text._RNvNtCsemcRClSg8DH_9native_vm5field4kpow,"ax",@progbits
 	.p2align	4
 	.type	_RNvNtCsemcRClSg8DH_9native_vm5field4kpow,@function
 _RNvNtCsemcRClSg8DH_9native_vm5field4kpow:
-.Lfunc_begin88:
+.Lfunc_begin92:
 	.cfi_startproc
 	pushq	%r15
 	.cfi_def_cfa_offset 16
@@ -14186,30 +14819,29 @@ _RNvNtCsemcRClSg8DH_9native_vm5field4kpow:
 	.cfi_offset %r14, -24
 	.cfi_offset %r15, -16
 	testq	%rdi, %rdi
-	je	.LBB88_1
+	je	.LBB92_1
 	movq	%rdi, %rbx
 	movl	$1, %r14d
 	movl	$2, %r15d
-	jmp	.LBB88_4
+	jmp	.LBB92_4
 	.p2align	4
-.LBB88_6:
+.LBB92_6:
 	movq	%r15, %rdi
-	movq	%r15, %rsi
-	callq	_RNvNtCsemcRClSg8DH_9native_vm5field4kmul
+	callq	_RNvNtCsemcRClSg8DH_9native_vm5field7ksquare
 	movq	%rax, %r15
 	shrq	%rbx
-	je	.LBB88_2
-.LBB88_4:
+	je	.LBB92_2
+.LBB92_4:
 	testb	$1, %bl
-	je	.LBB88_6
+	je	.LBB92_6
 	movq	%r14, %rdi
 	movq	%r15, %rsi
 	callq	_RNvNtCsemcRClSg8DH_9native_vm5field4kmul
 	movq	%rax, %r14
-	jmp	.LBB88_6
-.LBB88_1:
+	jmp	.LBB92_6
+.LBB92_1:
 	movl	$1, %r14d
-.LBB88_2:
+.LBB92_2:
 	movq	%r14, %rax
 	popq	%rbx
 	.cfi_def_cfa_offset 24
@@ -14218,38 +14850,38 @@ _RNvNtCsemcRClSg8DH_9native_vm5field4kpow:
 	popq	%r15
 	.cfi_def_cfa_offset 8
 	retq
-.Lfunc_end88:
-	.size	_RNvNtCsemcRClSg8DH_9native_vm5field4kpow, .Lfunc_end88-_RNvNtCsemcRClSg8DH_9native_vm5field4kpow
+.Lfunc_end92:
+	.size	_RNvNtCsemcRClSg8DH_9native_vm5field4kpow, .Lfunc_end92-_RNvNtCsemcRClSg8DH_9native_vm5field4kpow
 	.cfi_endproc
 
 	.section	.text._RNvNtCsemcRClSg8DH_9native_vm5field5sum_e,"ax",@progbits
 	.p2align	4
 	.type	_RNvNtCsemcRClSg8DH_9native_vm5field5sum_e,@function
 _RNvNtCsemcRClSg8DH_9native_vm5field5sum_e:
-.Lfunc_begin89:
+.Lfunc_begin93:
 	.cfi_startproc
 	testq	%rsi, %rsi
-	je	.LBB89_1
+	je	.LBB93_1
 	movl	%esi, %ecx
 	andl	$3, %ecx
 	cmpq	$4, %rsi
-	jae	.LBB89_4
+	jae	.LBB93_4
 	xorl	%r8d, %r8d
 	xorl	%edx, %edx
 	xorl	%eax, %eax
-	jmp	.LBB89_7
-.LBB89_1:
+	jmp	.LBB93_7
+.LBB93_1:
 	xorl	%edx, %edx
 	xorl	%eax, %eax
 	retq
-.LBB89_4:
+.LBB93_4:
 	andl	$28, %esi
 	leaq	56(%rdi), %r9
 	xorl	%r8d, %r8d
 	xorl	%edx, %edx
 	xorl	%eax, %eax
 	.p2align	4
-.LBB89_5:
+.LBB93_5:
 	xorq	-56(%r9), %rax
 	xorq	-48(%r9), %rdx
 	xorq	-40(%r9), %rax
@@ -14261,36 +14893,36 @@ _RNvNtCsemcRClSg8DH_9native_vm5field5sum_e:
 	addq	$4, %r8
 	addq	$64, %r9
 	cmpq	%r8, %rsi
-	jne	.LBB89_5
+	jne	.LBB93_5
 	testq	%rcx, %rcx
-	je	.LBB89_9
-.LBB89_7:
+	je	.LBB93_9
+.LBB93_7:
 	shlq	$4, %r8
 	leaq	(%r8,%rdi), %rsi
 	addq	$8, %rsi
 	shll	$4, %ecx
 	xorl	%edi, %edi
 	.p2align	4
-.LBB89_8:
+.LBB93_8:
 	xorq	-8(%rsi,%rdi), %rax
 	xorq	(%rsi,%rdi), %rdx
 	addq	$16, %rdi
 	cmpq	%rdi, %rcx
-	jne	.LBB89_8
-.LBB89_9:
+	jne	.LBB93_8
+.LBB93_9:
 	retq
-.Lfunc_end89:
-	.size	_RNvNtCsemcRClSg8DH_9native_vm5field5sum_e, .Lfunc_end89-_RNvNtCsemcRClSg8DH_9native_vm5field5sum_e
+.Lfunc_end93:
+	.size	_RNvNtCsemcRClSg8DH_9native_vm5field5sum_e, .Lfunc_end93-_RNvNtCsemcRClSg8DH_9native_vm5field5sum_e
 	.cfi_endproc
 
 	.section	.text._RNvNtCsemcRClSg8DH_9native_vm5field6powers,"ax",@progbits
 	.p2align	4
 	.type	_RNvNtCsemcRClSg8DH_9native_vm5field6powers,@function
 _RNvNtCsemcRClSg8DH_9native_vm5field6powers:
-.Lfunc_begin90:
+.Lfunc_begin94:
 	.cfi_startproc
 	testq	%rcx, %rcx
-	je	.LBB90_4
+	je	.LBB94_4
 	pushq	%r15
 	.cfi_def_cfa_offset 16
 	pushq	%r14
@@ -14314,7 +14946,7 @@ _RNvNtCsemcRClSg8DH_9native_vm5field6powers:
 	movl	$1, %eax
 	xorl	%edx, %edx
 	.p2align	4
-.LBB90_2:
+.LBB94_2:
 	movq	%rax, (%r14)
 	movq	%rdx, 8(%r14)
 	movq	%rax, %rdi
@@ -14324,7 +14956,7 @@ _RNvNtCsemcRClSg8DH_9native_vm5field6powers:
 	callq	_RNvMNtCsemcRClSg8DH_9native_vm5fieldNtB2_2EW3mul
 	addq	$16, %r14
 	cmpq	%rbx, %r14
-	jne	.LBB90_2
+	jne	.LBB94_2
 	addq	$8, %rsp
 	.cfi_def_cfa_offset 40
 	popq	%rbx
@@ -14339,17 +14971,17 @@ _RNvNtCsemcRClSg8DH_9native_vm5field6powers:
 	.cfi_restore %r12
 	.cfi_restore %r14
 	.cfi_restore %r15
-.LBB90_4:
+.LBB94_4:
 	retq
-.Lfunc_end90:
-	.size	_RNvNtCsemcRClSg8DH_9native_vm5field6powers, .Lfunc_end90-_RNvNtCsemcRClSg8DH_9native_vm5field6powers
+.Lfunc_end94:
+	.size	_RNvNtCsemcRClSg8DH_9native_vm5field6powers, .Lfunc_end94-_RNvNtCsemcRClSg8DH_9native_vm5field6powers
 	.cfi_endproc
 
 	.section	.text._RNvNtCsemcRClSg8DH_9native_vm5field6prod_e,"ax",@progbits
 	.p2align	4
 	.type	_RNvNtCsemcRClSg8DH_9native_vm5field6prod_e,@function
 _RNvNtCsemcRClSg8DH_9native_vm5field6prod_e:
-.Lfunc_begin91:
+.Lfunc_begin95:
 	.cfi_startproc
 	pushq	%r15
 	.cfi_def_cfa_offset 16
@@ -14367,7 +14999,7 @@ _RNvNtCsemcRClSg8DH_9native_vm5field6prod_e:
 	xorl	%edx, %edx
 	xorl	%r15d, %r15d
 	.p2align	4
-.LBB91_1:
+.LBB95_1:
 	movq	(%r14,%r15), %r8
 	movq	8(%r14,%r15), %rcx
 	movq	%rax, %rdi
@@ -14376,7 +15008,7 @@ _RNvNtCsemcRClSg8DH_9native_vm5field6prod_e:
 	callq	_RNvMNtCsemcRClSg8DH_9native_vm5fieldNtB2_2EW3mul
 	addq	$16, %r15
 	cmpq	%r15, %rbx
-	jne	.LBB91_1
+	jne	.LBB95_1
 	popq	%rbx
 	.cfi_def_cfa_offset 24
 	popq	%r14
@@ -14384,15 +15016,15 @@ _RNvNtCsemcRClSg8DH_9native_vm5field6prod_e:
 	popq	%r15
 	.cfi_def_cfa_offset 8
 	retq
-.Lfunc_end91:
-	.size	_RNvNtCsemcRClSg8DH_9native_vm5field6prod_e, .Lfunc_end91-_RNvNtCsemcRClSg8DH_9native_vm5field6prod_e
+.Lfunc_end95:
+	.size	_RNvNtCsemcRClSg8DH_9native_vm5field6prod_e, .Lfunc_end95-_RNvNtCsemcRClSg8DH_9native_vm5field6prod_e
 	.cfi_endproc
 
 	.section	.text._RNvNtCsemcRClSg8DH_9native_vm5field7eq_eval,"ax",@progbits
 	.p2align	4
 	.type	_RNvNtCsemcRClSg8DH_9native_vm5field7eq_eval,@function
 _RNvNtCsemcRClSg8DH_9native_vm5field7eq_eval:
-.Lfunc_begin92:
+.Lfunc_begin96:
 	.cfi_startproc
 	pushq	%r15
 	.cfi_def_cfa_offset 16
@@ -14412,7 +15044,7 @@ _RNvNtCsemcRClSg8DH_9native_vm5field7eq_eval:
 	cmpq	%rsi, %rcx
 	cmovbq	%rcx, %r14
 	testq	%r14, %r14
-	je	.LBB92_1
+	je	.LBB96_1
 	movq	%rdx, %rbx
 	movq	%rdi, %r15
 	shlq	$4, %r14
@@ -14420,7 +15052,7 @@ _RNvNtCsemcRClSg8DH_9native_vm5field7eq_eval:
 	xorl	%edx, %edx
 	xorl	%r12d, %r12d
 	.p2align	4
-.LBB92_3:
+.LBB96_3:
 	movq	(%r15,%r12), %r8
 	xorq	(%rbx,%r12), %r8
 	movq	8(%rbx,%r12), %rcx
@@ -14432,12 +15064,12 @@ _RNvNtCsemcRClSg8DH_9native_vm5field7eq_eval:
 	callq	_RNvMNtCsemcRClSg8DH_9native_vm5fieldNtB2_2EW3mul
 	addq	$16, %r12
 	cmpq	%r12, %r14
-	jne	.LBB92_3
-	jmp	.LBB92_4
-.LBB92_1:
+	jne	.LBB96_3
+	jmp	.LBB96_4
+.LBB96_1:
 	movl	$1, %eax
 	xorl	%edx, %edx
-.LBB92_4:
+.LBB96_4:
 	addq	$8, %rsp
 	.cfi_def_cfa_offset 40
 	popq	%rbx
@@ -14449,15 +15081,82 @@ _RNvNtCsemcRClSg8DH_9native_vm5field7eq_eval:
 	popq	%r15
 	.cfi_def_cfa_offset 8
 	retq
-.Lfunc_end92:
-	.size	_RNvNtCsemcRClSg8DH_9native_vm5field7eq_eval, .Lfunc_end92-_RNvNtCsemcRClSg8DH_9native_vm5field7eq_eval
+.Lfunc_end96:
+	.size	_RNvNtCsemcRClSg8DH_9native_vm5field7eq_eval, .Lfunc_end96-_RNvNtCsemcRClSg8DH_9native_vm5field7eq_eval
+	.cfi_endproc
+
+	.section	.text._RNvNtCsemcRClSg8DH_9native_vm5field7ksquare,"ax",@progbits
+	.p2align	4
+	.type	_RNvNtCsemcRClSg8DH_9native_vm5field7ksquare,@function
+_RNvNtCsemcRClSg8DH_9native_vm5field7ksquare:
+.Lfunc_begin97:
+	.cfi_startproc
+	movzwl	%di, %eax
+	movq	%rdi, %rcx
+	shlq	$16, %rcx
+	orq	%rax, %rcx
+	movabsq	$281470681808895, %rdx
+	andq	%rdx, %rcx
+	movq	%rcx, %rax
+	shlq	$8, %rax
+	orq	%rcx, %rax
+	movabsq	$71777214294589695, %rsi
+	andq	%rsi, %rax
+	movq	%rax, %rcx
+	shlq	$4, %rcx
+	orq	%rax, %rcx
+	movabsq	$1085102592571150095, %r8
+	andq	%r8, %rcx
+	leaq	(,%rcx,4), %r10
+	orq	%rcx, %r10
+	movabsq	$3689348814741910323, %r9
+	andq	%r9, %r10
+	leaq	(%r10,%r10), %rax
+	orq	%r10, %rax
+	movabsq	$6148914691236517205, %rcx
+	andq	%rcx, %rax
+	shrq	$32, %rdi
+	movq	%rdi, %r10
+	shlq	$16, %r10
+	orq	%rdi, %r10
+	andq	%rdx, %r10
+	movq	%r10, %rdx
+	shlq	$8, %rdx
+	orq	%r10, %rdx
+	andq	%rsi, %rdx
+	movq	%rdx, %rsi
+	shlq	$4, %rsi
+	orq	%rdx, %rsi
+	andq	%r8, %rsi
+	leaq	(,%rsi,4), %rdx
+	orq	%rsi, %rdx
+	andq	%r9, %rdx
+	leaq	(%rdx,%rdx), %rsi
+	orq	%rdx, %rsi
+	andq	%rsi, %rcx
+	shrq	$62, %rsi
+	movq	%rcx, %rdx
+	shrq	$60, %rdx
+	leaq	(%rdx,%rsi,2), %rdx
+	xorq	%rcx, %rdx
+	leaq	(%rdx,%rdx), %rcx
+	xorq	%rax, %rcx
+	leaq	(,%rdx,8), %rsi
+	movq	%rdx, %rax
+	shlq	$4, %rax
+	xorq	%rsi, %rax
+	xorq	%rcx, %rax
+	xorq	%rdx, %rax
+	retq
+.Lfunc_end97:
+	.size	_RNvNtCsemcRClSg8DH_9native_vm5field7ksquare, .Lfunc_end97-_RNvNtCsemcRClSg8DH_9native_vm5field7ksquare
 	.cfi_endproc
 
 	.section	.text._RNvNtCsemcRClSg8DH_9native_vm5field9eq_kernel,"ax",@progbits
 	.p2align	4
 	.type	_RNvNtCsemcRClSg8DH_9native_vm5field9eq_kernel,@function
 _RNvNtCsemcRClSg8DH_9native_vm5field9eq_kernel:
-.Lfunc_begin93:
+.Lfunc_begin98:
 	.cfi_startproc
 	pushq	%rbp
 	.cfi_def_cfa_offset 16
@@ -14487,14 +15186,14 @@ _RNvNtCsemcRClSg8DH_9native_vm5field9eq_kernel:
 	movl	$1, %edx
 	shlq	%cl, %rdx
 	cmpq	%rdx, %r8
-	jae	.LBB93_2
+	jae	.LBB98_2
 	xorl	%eax, %eax
-	jmp	.LBB93_11
-.LBB93_2:
+	jmp	.LBB98_11
+.LBB98_2:
 	movq	$1, (%r15)
 	movq	$0, 8(%r15)
 	testq	%rcx, %rcx
-	je	.LBB93_11
+	je	.LBB98_11
 	movq	%rdx, 8(%rsp)
 	shlq	$4, %rcx
 	addq	(%rsp), %rcx
@@ -14502,9 +15201,9 @@ _RNvNtCsemcRClSg8DH_9native_vm5field9eq_kernel:
 	movl	$1, %edx
 	movq	%r8, 32(%rsp)
 	movq	%rcx, 24(%rsp)
-	jmp	.LBB93_4
+	jmp	.LBB98_4
 	.p2align	4
-.LBB93_9:
+.LBB98_9:
 	movq	(%rsp), %rax
 	addq	$16, %rax
 	movq	16(%rsp), %rdx
@@ -14513,16 +15212,16 @@ _RNvNtCsemcRClSg8DH_9native_vm5field9eq_kernel:
 	movq	%rax, (%rsp)
 	cmpq	%rcx, %rax
 	movq	32(%rsp), %r8
-	je	.LBB93_10
-.LBB93_4:
+	je	.LBB98_10
+.LBB98_4:
 	movq	%r8, %rbp
 	subq	%rdx, %rbp
-	jb	.LBB93_5
+	jb	.LBB98_5
 	cmpq	%rdx, %rbp
 	cmovaeq	%rdx, %rbp
 	movq	%rdx, 16(%rsp)
 	cmpq	%rdx, %r8
-	je	.LBB93_9
+	je	.LBB98_9
 	movq	(%rsp), %rax
 	movq	(%rax), %rcx
 	movq	%rcx, 48(%rsp)
@@ -14534,7 +15233,7 @@ _RNvNtCsemcRClSg8DH_9native_vm5field9eq_kernel:
 	shlq	$4, %rbp
 	xorl	%ebx, %ebx
 	.p2align	4
-.LBB93_8:
+.LBB98_8:
 	movq	-8(%r15,%rbx), %r13
 	movq	(%r15,%rbx), %r14
 	movq	%r13, %rdi
@@ -14550,16 +15249,16 @@ _RNvNtCsemcRClSg8DH_9native_vm5field9eq_kernel:
 	movq	%r14, (%r15,%rbx)
 	addq	$16, %rbx
 	cmpq	%rbx, %rbp
-	jne	.LBB93_8
-	jmp	.LBB93_9
-.LBB93_5:
+	jne	.LBB98_8
+	jmp	.LBB98_9
+.LBB98_5:
 	movq	8(%rsp), %rdx
 	xorl	%eax, %eax
-	jmp	.LBB93_11
-.LBB93_10:
+	jmp	.LBB98_11
+.LBB98_10:
 	movl	$1, %eax
 	movq	8(%rsp), %rdx
-.LBB93_11:
+.LBB98_11:
 	addq	$56, %rsp
 	.cfi_def_cfa_offset 56
 	popq	%rbx
@@ -14575,15 +15274,15 @@ _RNvNtCsemcRClSg8DH_9native_vm5field9eq_kernel:
 	popq	%rbp
 	.cfi_def_cfa_offset 8
 	retq
-.Lfunc_end93:
-	.size	_RNvNtCsemcRClSg8DH_9native_vm5field9eq_kernel, .Lfunc_end93-_RNvNtCsemcRClSg8DH_9native_vm5field9eq_kernel
+.Lfunc_end98:
+	.size	_RNvNtCsemcRClSg8DH_9native_vm5field9eq_kernel, .Lfunc_end98-_RNvNtCsemcRClSg8DH_9native_vm5field9eq_kernel
 	.cfi_endproc
 
 	.section	.text._RNvNtCsemcRClSg8DH_9native_vm5field9poly_eval,"ax",@progbits
 	.p2align	4
 	.type	_RNvNtCsemcRClSg8DH_9native_vm5field9poly_eval,@function
 _RNvNtCsemcRClSg8DH_9native_vm5field9poly_eval:
-.Lfunc_begin94:
+.Lfunc_begin99:
 	.cfi_startproc
 	pushq	%rbp
 	.cfi_def_cfa_offset 16
@@ -14613,7 +15312,7 @@ _RNvNtCsemcRClSg8DH_9native_vm5field9poly_eval:
 	xorl	%eax, %eax
 	xorl	%edx, %edx
 	.p2align	4
-.LBB94_1:
+.LBB99_1:
 	movq	-16(%r12,%r15), %r13
 	movq	-8(%r12,%r15), %rbp
 	movq	%rax, %rdi
@@ -14624,7 +15323,7 @@ _RNvNtCsemcRClSg8DH_9native_vm5field9poly_eval:
 	xorq	%r13, %rax
 	xorq	%rbp, %rdx
 	addq	$-16, %r15
-	jne	.LBB94_1
+	jne	.LBB99_1
 	addq	$8, %rsp
 	.cfi_def_cfa_offset 56
 	popq	%rbx
@@ -14640,19 +15339,19 @@ _RNvNtCsemcRClSg8DH_9native_vm5field9poly_eval:
 	popq	%rbp
 	.cfi_def_cfa_offset 8
 	retq
-.Lfunc_end94:
-	.size	_RNvNtCsemcRClSg8DH_9native_vm5field9poly_eval, .Lfunc_end94-_RNvNtCsemcRClSg8DH_9native_vm5field9poly_eval
+.Lfunc_end99:
+	.size	_RNvNtCsemcRClSg8DH_9native_vm5field9poly_eval, .Lfunc_end99-_RNvNtCsemcRClSg8DH_9native_vm5field9poly_eval
 	.cfi_endproc
 
 	.section	.text._RNvNtCsemcRClSg8DH_9native_vm5stack10push_claim,"ax",@progbits
 	.p2align	4
 	.type	_RNvNtCsemcRClSg8DH_9native_vm5stack10push_claim,@function
 _RNvNtCsemcRClSg8DH_9native_vm5stack10push_claim:
-.Lfunc_begin95:
+.Lfunc_begin100:
 	.cfi_startproc
 	movq	(%rdi), %rax
 	cmpq	$159, %rax
-	ja	.LBB95_1
+	ja	.LBB100_1
 	pushq	%r15
 	.cfi_def_cfa_offset 16
 	pushq	%r14
@@ -14679,15 +15378,15 @@ _RNvNtCsemcRClSg8DH_9native_vm5stack10push_claim:
 	movq	%rcx, %rdx
 	callq	_RNvMNtCsemcRClSg8DH_9native_vm3bufINtB2_3BufNtNtB4_5field2EWKj24_E6extendB4_
 	testb	%al, %al
-	je	.LBB95_4
+	je	.LBB100_4
 	leaq	(%r15,%r12), %rax
 	addq	$8, %rax
 	movq	%r14, 592(%rax)
 	movq	%rbx, 600(%rax)
 	incq	(%r15)
 	movb	$1, %al
-	jmp	.LBB95_6
-.LBB95_1:
+	jmp	.LBB100_6
+.LBB100_1:
 	.cfi_def_cfa_offset 8
 	.cfi_restore %rbx
 	.cfi_restore %r12
@@ -14695,14 +15394,14 @@ _RNvNtCsemcRClSg8DH_9native_vm5stack10push_claim:
 	.cfi_restore %r15
 	xorl	%eax, %eax
 	retq
-.LBB95_4:
+.LBB100_4:
 	.cfi_def_cfa_offset 48
 	.cfi_offset %rbx, -40
 	.cfi_offset %r12, -32
 	.cfi_offset %r14, -24
 	.cfi_offset %r15, -16
 	xorl	%eax, %eax
-.LBB95_6:
+.LBB100_6:
 	addq	$8, %rsp
 	.cfi_def_cfa_offset 40
 	popq	%rbx
@@ -14718,15 +15417,15 @@ _RNvNtCsemcRClSg8DH_9native_vm5stack10push_claim:
 	.cfi_restore %r14
 	.cfi_restore %r15
 	retq
-.Lfunc_end95:
-	.size	_RNvNtCsemcRClSg8DH_9native_vm5stack10push_claim, .Lfunc_end95-_RNvNtCsemcRClSg8DH_9native_vm5stack10push_claim
+.Lfunc_end100:
+	.size	_RNvNtCsemcRClSg8DH_9native_vm5stack10push_claim, .Lfunc_end100-_RNvNtCsemcRClSg8DH_9native_vm5stack10push_claim
 	.cfi_endproc
 
 	.section	.text._RNvNtCsemcRClSg8DH_9native_vm5stack11ring_weight,"ax",@progbits
 	.p2align	4
 	.type	_RNvNtCsemcRClSg8DH_9native_vm5stack11ring_weight,@function
 _RNvNtCsemcRClSg8DH_9native_vm5stack11ring_weight:
-.Lfunc_begin96:
+.Lfunc_begin101:
 	.cfi_startproc
 	pushq	%rbp
 	.cfi_def_cfa_offset 16
@@ -14822,21 +15521,21 @@ _RNvNtCsemcRClSg8DH_9native_vm5stack11ring_weight:
 	movq	$0, 608(%rsp)
 	testq	%rdx, %rdx
 	movq	%rdi, 16(%rsp)
-	je	.LBB96_1
+	je	.LBB101_1
 	movq	%rcx, %r15
 	movq	%rdx, %r12
 	movq	%rdx, %rax
 	shlq	$4, %rax
 	cmpq	$1, %rdx
-	jne	.LBB96_14
+	jne	.LBB101_14
 	xorl	%ecx, %ecx
-	jmp	.LBB96_6
-.LBB96_1:
+	jmp	.LBB101_6
+.LBB101_1:
 	xorl	%r13d, %r13d
 	xorl	%ebp, %ebp
 	xorl	%eax, %eax
 	.p2align	4
-.LBB96_2:
+.LBB101_2:
 	xorq	(%r9,%rax), %rbp
 	xorq	8(%r9,%rax), %r13
 	xorq	16(%r9,%rax), %rbp
@@ -14847,15 +15546,15 @@ _RNvNtCsemcRClSg8DH_9native_vm5stack11ring_weight:
 	xorq	56(%r9,%rax), %r13
 	addq	$64, %rax
 	cmpq	$1024, %rax
-	jne	.LBB96_2
-	jmp	.LBB96_13
-.LBB96_14:
+	jne	.LBB101_2
+	jmp	.LBB101_13
+.LBB101_14:
 	movl	%r12d, %edx
 	andl	$62, %edx
 	movl	$24, %edi
 	xorl	%ecx, %ecx
 	.p2align	4
-.LBB96_15:
+.LBB101_15:
 	movq	-24(%rsi,%rdi), %r11
 	movq	-16(%rsi,%rdi), %r10
 	movq	%r11, 16(%rsp,%rdi)
@@ -14867,35 +15566,35 @@ _RNvNtCsemcRClSg8DH_9native_vm5stack11ring_weight:
 	movq	%r10, 40(%rsp,%rdi)
 	addq	$32, %rdi
 	cmpq	%rcx, %rdx
-	jne	.LBB96_15
+	jne	.LBB101_15
 	testb	$1, %r12b
-	je	.LBB96_7
-.LBB96_6:
+	je	.LBB101_7
+.LBB101_6:
 	shlq	$4, %rcx
 	movq	(%rsi,%rcx), %rdx
 	movq	8(%rsi,%rcx), %rsi
 	movq	%rdx, 40(%rsp,%rcx)
 	movq	%rsi, 48(%rsp,%rcx)
-.LBB96_7:
+.LBB101_7:
 	leaq	(%rsp,%rax), %rbx
 	addq	$40, %rbx
 	cmpq	%r12, %r8
 	cmovbq	%r8, %r12
 	testq	%r8, %r8
 	movq	%r9, 8(%rsp)
-	je	.LBB96_9
+	je	.LBB101_9
 	shlq	$4, %r12
 	xorl	%r13d, %r13d
 	xorl	%ebp, %ebp
 	xorl	%ecx, %ecx
 	.p2align	4
-.LBB96_17:
+.LBB101_17:
 	movq	(%r9,%rcx), %rax
 	movq	%rcx, 24(%rsp)
 	movq	8(%r9,%rcx), %rdx
 	xorl	%r14d, %r14d
 	.p2align	4
-.LBB96_18:
+.LBB101_18:
 	movq	40(%rsp,%r14), %r8
 	xorq	(%r15,%r14), %r8
 	movq	8(%r15,%r14), %rcx
@@ -14907,59 +15606,55 @@ _RNvNtCsemcRClSg8DH_9native_vm5stack11ring_weight:
 	callq	_RNvMNtCsemcRClSg8DH_9native_vm5fieldNtB2_2EW3mul
 	addq	$16, %r14
 	cmpq	%r14, %r12
-	jne	.LBB96_18
+	jne	.LBB101_18
 	movq	%rax, 32(%rsp)
 	movq	%rdx, (%rsp)
 	leaq	40(%rsp), %r14
 	.p2align	4
-.LBB96_20:
+.LBB101_20:
 	movq	(%r14), %rdi
-	movq	8(%r14), %rcx
-	movq	%rcx, %rsi
-	movq	%rdi, %rdx
-	callq	_RNvMNtCsemcRClSg8DH_9native_vm5fieldNtB2_2EW3mul
+	movq	8(%r14), %rsi
+	callq	_RNvMNtCsemcRClSg8DH_9native_vm5fieldNtB2_2EW6square
 	movq	%rax, (%r14)
 	movq	%rdx, 8(%r14)
 	addq	$16, %r14
 	cmpq	%rbx, %r14
-	jne	.LBB96_20
+	jne	.LBB101_20
 	movq	24(%rsp), %rcx
 	addq	$16, %rcx
 	xorq	32(%rsp), %rbp
 	xorq	(%rsp), %r13
 	cmpq	$1024, %rcx
 	movq	8(%rsp), %r9
-	jne	.LBB96_17
-	jmp	.LBB96_13
-.LBB96_9:
+	jne	.LBB101_17
+	jmp	.LBB101_13
+.LBB101_9:
 	xorl	%r13d, %r13d
 	xorl	%ebp, %ebp
 	xorl	%r15d, %r15d
 	.p2align	4
-.LBB96_10:
+.LBB101_10:
 	movq	(%r9,%r15), %r14
 	movq	8(%r9,%r15), %rax
 	movq	%rax, (%rsp)
 	leaq	40(%rsp), %r12
 	.p2align	4
-.LBB96_11:
+.LBB101_11:
 	movq	(%r12), %rdi
-	movq	8(%r12), %rcx
-	movq	%rcx, %rsi
-	movq	%rdi, %rdx
-	callq	_RNvMNtCsemcRClSg8DH_9native_vm5fieldNtB2_2EW3mul
+	movq	8(%r12), %rsi
+	callq	_RNvMNtCsemcRClSg8DH_9native_vm5fieldNtB2_2EW6square
 	movq	%rax, (%r12)
 	movq	%rdx, 8(%r12)
 	addq	$16, %r12
 	cmpq	%rbx, %r12
-	jne	.LBB96_11
+	jne	.LBB101_11
 	addq	$16, %r15
 	xorq	%r14, %rbp
 	xorq	(%rsp), %r13
 	cmpq	$1024, %r15
 	movq	8(%rsp), %r9
-	jne	.LBB96_10
-.LBB96_13:
+	jne	.LBB101_10
+.LBB101_13:
 	movq	16(%rsp), %rax
 	movq	%rbp, 8(%rax)
 	movq	%r13, 16(%rax)
@@ -14979,15 +15674,15 @@ _RNvNtCsemcRClSg8DH_9native_vm5stack11ring_weight:
 	popq	%rbp
 	.cfi_def_cfa_offset 8
 	retq
-.Lfunc_end96:
-	.size	_RNvNtCsemcRClSg8DH_9native_vm5stack11ring_weight, .Lfunc_end96-_RNvNtCsemcRClSg8DH_9native_vm5stack11ring_weight
+.Lfunc_end101:
+	.size	_RNvNtCsemcRClSg8DH_9native_vm5stack11ring_weight, .Lfunc_end101-_RNvNtCsemcRClSg8DH_9native_vm5stack11ring_weight
 	.cfi_endproc
 
 	.section	.text._RNvNtCsemcRClSg8DH_9native_vm5stack12commit_stack,"ax",@progbits
 	.p2align	4
 	.type	_RNvNtCsemcRClSg8DH_9native_vm5stack12commit_stack,@function
 _RNvNtCsemcRClSg8DH_9native_vm5stack12commit_stack:
-.Lfunc_begin97:
+.Lfunc_begin102:
 	.cfi_startproc
 	pushq	%r15
 	.cfi_def_cfa_offset 16
@@ -15007,12 +15702,12 @@ _RNvNtCsemcRClSg8DH_9native_vm5stack12commit_stack:
 	movq	%rcx, %rdx
 	callq	_RNvNtCsemcRClSg8DH_9native_vm4whir6ladder
 	cmpl	$1, (%rsp)
-	jne	.LBB97_2
+	jne	.LBB102_2
 	movq	152(%rsp), %rax
 	addq	$-7, %rax
 	cmpq	$-6, %rax
-	jae	.LBB97_3
-.LBB97_2:
+	jae	.LBB102_3
+.LBB102_2:
 	xorl	%eax, %eax
 	addq	$160, %rsp
 	.cfi_def_cfa_offset 32
@@ -15023,7 +15718,7 @@ _RNvNtCsemcRClSg8DH_9native_vm5stack12commit_stack:
 	popq	%r15
 	.cfi_def_cfa_offset 8
 	retq
-.LBB97_3:
+.LBB102_3:
 	.cfi_def_cfa_offset 192
 	movq	8(%rsp), %rcx
 	movl	$1, %edx
@@ -15043,15 +15738,15 @@ _RNvNtCsemcRClSg8DH_9native_vm5stack12commit_stack:
 	popq	%r15
 	.cfi_def_cfa_offset 8
 	jmp	_RNvMs0_NtCsemcRClSg8DH_9native_vm10transcriptNtB5_6TState15read_commitment
-.Lfunc_end97:
-	.size	_RNvNtCsemcRClSg8DH_9native_vm5stack12commit_stack, .Lfunc_end97-_RNvNtCsemcRClSg8DH_9native_vm5stack12commit_stack
+.Lfunc_end102:
+	.size	_RNvNtCsemcRClSg8DH_9native_vm5stack12commit_stack, .Lfunc_end102-_RNvNtCsemcRClSg8DH_9native_vm5stack12commit_stack
 	.cfi_endproc
 
 	.section	.text._RNvNtCsemcRClSg8DH_9native_vm5stack13column_weight,"ax",@progbits
 	.p2align	4
 	.type	_RNvNtCsemcRClSg8DH_9native_vm5stack13column_weight,@function
 _RNvNtCsemcRClSg8DH_9native_vm5stack13column_weight:
-.Lfunc_begin98:
+.Lfunc_begin103:
 	.cfi_startproc
 	pushq	%r15
 	.cfi_def_cfa_offset 16
@@ -15070,7 +15765,7 @@ _RNvNtCsemcRClSg8DH_9native_vm5stack13column_weight:
 	movq	1088(%rsp), %r15
 	movl	$40, %edi
 	.p2align	4
-.LBB98_1:
+.LBB103_1:
 	movq	$0, -40(%rsp,%rdi)
 	movq	$0, -32(%rsp,%rdi)
 	movq	$0, -24(%rsp,%rdi)
@@ -15079,7 +15774,7 @@ _RNvNtCsemcRClSg8DH_9native_vm5stack13column_weight:
 	movq	$0, (%rsp,%rdi)
 	addq	$48, %rdi
 	cmpq	$1096, %rdi
-	jne	.LBB98_1
+	jne	.LBB103_1
 	movq	%rsp, %r9
 	movq	%rsi, %rdi
 	movq	%rdx, %rsi
@@ -15088,7 +15783,7 @@ _RNvNtCsemcRClSg8DH_9native_vm5stack13column_weight:
 	movq	%rax, %r8
 	callq	_RNvNtCsemcRClSg8DH_9native_vm6layout11stack_point
 	cmpq	$1, %rax
-	jne	.LBB98_3
+	jne	.LBB103_3
 	movq	%rsp, %rdi
 	movq	%rdx, %rsi
 	movq	%r15, %rdx
@@ -15097,10 +15792,10 @@ _RNvNtCsemcRClSg8DH_9native_vm5stack13column_weight:
 	movq	%rax, 8(%rbx)
 	movq	%rdx, 16(%rbx)
 	movl	$1, %eax
-	jmp	.LBB98_5
-.LBB98_3:
+	jmp	.LBB103_5
+.LBB103_3:
 	xorl	%eax, %eax
-.LBB98_5:
+.LBB103_5:
 	movq	%rax, (%rbx)
 	addq	$1056, %rsp
 	.cfi_def_cfa_offset 32
@@ -15111,15 +15806,15 @@ _RNvNtCsemcRClSg8DH_9native_vm5stack13column_weight:
 	popq	%r15
 	.cfi_def_cfa_offset 8
 	retq
-.Lfunc_end98:
-	.size	_RNvNtCsemcRClSg8DH_9native_vm5stack13column_weight, .Lfunc_end98-_RNvNtCsemcRClSg8DH_9native_vm5stack13column_weight
+.Lfunc_end103:
+	.size	_RNvNtCsemcRClSg8DH_9native_vm5stack13column_weight, .Lfunc_end103-_RNvNtCsemcRClSg8DH_9native_vm5stack13column_weight
 	.cfi_endproc
 
 	.section	.text._RNvNtCsemcRClSg8DH_9native_vm5stack17ring_claim_weight,"ax",@progbits
 	.p2align	4
 	.type	_RNvNtCsemcRClSg8DH_9native_vm5stack17ring_claim_weight,@function
 _RNvNtCsemcRClSg8DH_9native_vm5stack17ring_claim_weight:
-.Lfunc_begin99:
+.Lfunc_begin104:
 	.cfi_startproc
 	pushq	%rbp
 	.cfi_def_cfa_offset 16
@@ -15174,7 +15869,7 @@ _RNvNtCsemcRClSg8DH_9native_vm5stack17ring_claim_weight:
 	movq	8(%rsp), %r9
 	callq	_RNvNtCsemcRClSg8DH_9native_vm5stack11ring_weight
 	cmpl	$1, 16(%rsp)
-	jne	.LBB99_2
+	jne	.LBB104_2
 	movq	24(%rsp), %rdx
 	movq	32(%rsp), %rcx
 	movq	%r13, %rdi
@@ -15183,10 +15878,10 @@ _RNvNtCsemcRClSg8DH_9native_vm5stack17ring_claim_weight:
 	movq	%rax, 8(%rbx)
 	movq	%rdx, 16(%rbx)
 	movl	$1, %eax
-	jmp	.LBB99_3
-.LBB99_2:
+	jmp	.LBB104_3
+.LBB104_2:
 	xorl	%eax, %eax
-.LBB99_3:
+.LBB104_3:
 	movq	%rax, (%rbx)
 	addq	$40, %rsp
 	.cfi_def_cfa_offset 56
@@ -15203,15 +15898,15 @@ _RNvNtCsemcRClSg8DH_9native_vm5stack17ring_claim_weight:
 	popq	%rbp
 	.cfi_def_cfa_offset 8
 	retq
-.Lfunc_end99:
-	.size	_RNvNtCsemcRClSg8DH_9native_vm5stack17ring_claim_weight, .Lfunc_end99-_RNvNtCsemcRClSg8DH_9native_vm5stack17ring_claim_weight
+.Lfunc_end104:
+	.size	_RNvNtCsemcRClSg8DH_9native_vm5stack17ring_claim_weight, .Lfunc_end104-_RNvNtCsemcRClSg8DH_9native_vm5stack17ring_claim_weight
 	.cfi_endproc
 
 	.section	.text._RNvNtCsemcRClSg8DH_9native_vm5stack8read_ood,"ax",@progbits
 	.p2align	4
 	.type	_RNvNtCsemcRClSg8DH_9native_vm5stack8read_ood,@function
 _RNvNtCsemcRClSg8DH_9native_vm5stack8read_ood:
-.Lfunc_begin100:
+.Lfunc_begin105:
 	.cfi_startproc
 	pushq	%r15
 	.cfi_def_cfa_offset 16
@@ -15232,9 +15927,9 @@ _RNvNtCsemcRClSg8DH_9native_vm5stack8read_ood:
 	movl	%eax, %ecx
 	xorl	%eax, %eax
 	cmpq	$30, %r15
-	ja	.LBB100_5
+	ja	.LBB105_5
 	testb	%cl, %cl
-	je	.LBB100_5
+	je	.LBB105_5
 	leaq	8(%rbx), %rsi
 	movq	%r15, (%rbx)
 	movq	%r14, %rdi
@@ -15244,16 +15939,16 @@ _RNvNtCsemcRClSg8DH_9native_vm5stack8read_ood:
 	movq	%r14, %rsi
 	callq	_RNvMs0_NtCsemcRClSg8DH_9native_vm10transcriptNtB5_6TState11read_scalar
 	cmpl	$1, 8(%rsp)
-	jne	.LBB100_4
+	jne	.LBB105_4
 	movq	16(%rsp), %rax
 	movq	24(%rsp), %rcx
 	movq	%rax, 488(%rbx)
 	movq	%rcx, 496(%rbx)
 	movb	$1, %al
-	jmp	.LBB100_5
-.LBB100_4:
+	jmp	.LBB105_5
+.LBB105_4:
 	xorl	%eax, %eax
-.LBB100_5:
+.LBB105_5:
 	addq	$32, %rsp
 	.cfi_def_cfa_offset 32
 	popq	%rbx
@@ -15263,15 +15958,15 @@ _RNvNtCsemcRClSg8DH_9native_vm5stack8read_ood:
 	popq	%r15
 	.cfi_def_cfa_offset 8
 	retq
-.Lfunc_end100:
-	.size	_RNvNtCsemcRClSg8DH_9native_vm5stack8read_ood, .Lfunc_end100-_RNvNtCsemcRClSg8DH_9native_vm5stack8read_ood
+.Lfunc_end105:
+	.size	_RNvNtCsemcRClSg8DH_9native_vm5stack8read_ood, .Lfunc_end105-_RNvNtCsemcRClSg8DH_9native_vm5stack8read_ood
 	.cfi_endproc
 
 	.section	.text._RNvNtCsemcRClSg8DH_9native_vm6keccak8keccak_f,"ax",@progbits
 	.p2align	4
 	.type	_RNvNtCsemcRClSg8DH_9native_vm6keccak8keccak_f,@function
 _RNvNtCsemcRClSg8DH_9native_vm6keccak8keccak_f:
-.Lfunc_begin101:
+.Lfunc_begin106:
 	.cfi_startproc
 	pushq	%rbp
 	.cfi_def_cfa_offset 16
@@ -15340,7 +16035,7 @@ _RNvNtCsemcRClSg8DH_9native_vm6keccak8keccak_f:
 	movq	%rax, 112(%rsp)
 	movl	$2, %eax
 	.p2align	4
-.LBB101_1:
+.LBB106_1:
 	movq	%rsi, 56(%rsp)
 	movq	%r11, 168(%rsp)
 	movq	%rax, 208(%rsp)
@@ -15598,7 +16293,7 @@ _RNvNtCsemcRClSg8DH_9native_vm6keccak8keccak_f:
 	movq	%rcx, 32(%rsp)
 	incq	%rax
 	cmpq	$26, %rax
-	jne	.LBB101_1
+	jne	.LBB106_1
 	movq	176(%rsp), %rax
 	movq	%r13, 64(%rax)
 	movq	40(%rsp), %rdx
@@ -15654,15 +16349,15 @@ _RNvNtCsemcRClSg8DH_9native_vm6keccak8keccak_f:
 	popq	%rbp
 	.cfi_def_cfa_offset 8
 	retq
-.Lfunc_end101:
-	.size	_RNvNtCsemcRClSg8DH_9native_vm6keccak8keccak_f, .Lfunc_end101-_RNvNtCsemcRClSg8DH_9native_vm6keccak8keccak_f
+.Lfunc_end106:
+	.size	_RNvNtCsemcRClSg8DH_9native_vm6keccak8keccak_f, .Lfunc_end106-_RNvNtCsemcRClSg8DH_9native_vm6keccak8keccak_f
 	.cfi_endproc
 
 	.section	.text._RNvNtCsemcRClSg8DH_9native_vm6keccak9hash_pair,"ax",@progbits
 	.p2align	4
 	.type	_RNvNtCsemcRClSg8DH_9native_vm6keccak9hash_pair,@function
 _RNvNtCsemcRClSg8DH_9native_vm6keccak9hash_pair:
-.Lfunc_begin102:
+.Lfunc_begin107:
 	.cfi_startproc
 	subq	$72, %rsp
 	.cfi_def_cfa_offset 80
@@ -15687,18 +16382,18 @@ _RNvNtCsemcRClSg8DH_9native_vm6keccak9hash_pair:
 	addq	$72, %rsp
 	.cfi_def_cfa_offset 8
 	retq
-.Lfunc_end102:
-	.size	_RNvNtCsemcRClSg8DH_9native_vm6keccak9hash_pair, .Lfunc_end102-_RNvNtCsemcRClSg8DH_9native_vm6keccak9hash_pair
+.Lfunc_end107:
+	.size	_RNvNtCsemcRClSg8DH_9native_vm6keccak9hash_pair, .Lfunc_end107-_RNvNtCsemcRClSg8DH_9native_vm6keccak9hash_pair
 	.cfi_endproc
 
 	.section	.text._RNvNtCsemcRClSg8DH_9native_vm6layout10form_terms,"ax",@progbits
 	.p2align	4
 	.type	_RNvNtCsemcRClSg8DH_9native_vm6layout10form_terms,@function
 _RNvNtCsemcRClSg8DH_9native_vm6layout10form_terms:
-.Lfunc_begin103:
+.Lfunc_begin108:
 	.cfi_startproc
 	cmpq	$592, %rdi
-	ja	.LBB103_1
+	ja	.LBB108_1
 	shlq	$4, %rdi
 	leaq	.Lanon.a75d6d9e6a8990b4224ef13f18552af8.13(%rip), %rax
 	movq	(%rdi,%rax), %rcx
@@ -15717,19 +16412,19 @@ _RNvNtCsemcRClSg8DH_9native_vm6layout10form_terms:
 	movl	$8, %eax
 	cmovneq	%rcx, %rax
 	retq
-.LBB103_1:
+.LBB108_1:
 	movl	$8, %eax
 	xorl	%edx, %edx
 	retq
-.Lfunc_end103:
-	.size	_RNvNtCsemcRClSg8DH_9native_vm6layout10form_terms, .Lfunc_end103-_RNvNtCsemcRClSg8DH_9native_vm6layout10form_terms
+.Lfunc_end108:
+	.size	_RNvNtCsemcRClSg8DH_9native_vm6layout10form_terms, .Lfunc_end108-_RNvNtCsemcRClSg8DH_9native_vm6layout10form_terms
 	.cfi_endproc
 
 	.section	.text._RNvNtCsemcRClSg8DH_9native_vm6layout11stack_point,"ax",@progbits
 	.p2align	4
 	.type	_RNvNtCsemcRClSg8DH_9native_vm6layout11stack_point,@function
 _RNvNtCsemcRClSg8DH_9native_vm6layout11stack_point:
-.Lfunc_begin104:
+.Lfunc_begin109:
 	.cfi_startproc
 	pushq	%r15
 	.cfi_def_cfa_offset 16
@@ -15754,23 +16449,23 @@ _RNvNtCsemcRClSg8DH_9native_vm6layout11stack_point:
 	cmpq	$67, %rbx
 	setae	%r11b
 	orb	%r10b, %r11b
-	jne	.LBB104_9
+	jne	.LBB109_9
 	movq	%rcx, %rax
 	shlq	$4, %rax
 	addq	%r9, %rax
 	testq	%rcx, %rcx
-	je	.LBB104_8
+	je	.LBB109_8
 	cmpq	$1, %rcx
-	jne	.LBB104_4
+	jne	.LBB109_4
 	xorl	%r10d, %r10d
-	jmp	.LBB104_7
-.LBB104_4:
+	jmp	.LBB109_7
+.LBB109_4:
 	movl	%ecx, %r11d
 	andl	$62, %r11d
 	movl	$24, %r14d
 	xorl	%r10d, %r10d
 	.p2align	4
-.LBB104_5:
+.LBB109_5:
 	movq	-24(%rdx,%r14), %r15
 	movq	-16(%rdx,%r14), %r12
 	movq	%r15, -24(%r9,%r14)
@@ -15782,16 +16477,16 @@ _RNvNtCsemcRClSg8DH_9native_vm6layout11stack_point:
 	movq	%r12, (%r9,%r14)
 	addq	$32, %r14
 	cmpq	%r10, %r11
-	jne	.LBB104_5
+	jne	.LBB109_5
 	testb	$1, %cl
-	je	.LBB104_8
-.LBB104_7:
+	je	.LBB109_8
+.LBB109_7:
 	shlq	$4, %r10
 	movq	(%rdx,%r10), %rcx
 	movq	8(%rdx,%r10), %rdx
 	movq	%rcx, (%r9,%r10)
 	movq	%rdx, 8(%r9,%r10)
-.LBB104_8:
+.LBB109_8:
 	movl	%edi, %ecx
 	shrq	%cl, %rsi
 	xorl	%ecx, %ecx
@@ -15802,7 +16497,7 @@ _RNvNtCsemcRClSg8DH_9native_vm6layout11stack_point:
 	movq	%r8, %rdx
 	callq	_RNvNtCsemcRClSg8DH_9native_vm5field14selector_point
 	movl	$1, %eax
-.LBB104_9:
+.LBB109_9:
 	movq	%rbx, %rdx
 	addq	$8, %rsp
 	.cfi_def_cfa_offset 40
@@ -15815,15 +16510,15 @@ _RNvNtCsemcRClSg8DH_9native_vm6layout11stack_point:
 	popq	%r15
 	.cfi_def_cfa_offset 8
 	retq
-.Lfunc_end104:
-	.size	_RNvNtCsemcRClSg8DH_9native_vm6layout11stack_point, .Lfunc_end104-_RNvNtCsemcRClSg8DH_9native_vm6layout11stack_point
+.Lfunc_end109:
+	.size	_RNvNtCsemcRClSg8DH_9native_vm6layout11stack_point, .Lfunc_end109-_RNvNtCsemcRClSg8DH_9native_vm6layout11stack_point
 	.cfi_endproc
 
 	.section	.text._RNvNtCsemcRClSg8DH_9native_vm6layout12build_layout,"ax",@progbits
 	.p2align	4
 	.type	_RNvNtCsemcRClSg8DH_9native_vm6layout12build_layout,@function
 _RNvNtCsemcRClSg8DH_9native_vm6layout12build_layout:
-.Lfunc_begin105:
+.Lfunc_begin110:
 	.cfi_startproc
 	pushq	%rbp
 	.cfi_def_cfa_offset 16
@@ -15850,7 +16545,7 @@ _RNvNtCsemcRClSg8DH_9native_vm6layout12build_layout:
 	movq	%rdi, %rdx
 	xorq	%rax, %rdx
 	cmpq	%rax, %rdx
-	jbe	.LBB105_17
+	jbe	.LBB110_17
 	movq	%rsi, %rbx
 	movq	%rcx, %r13
 	callq	_RNvNtCsemcRClSg8DH_9native_vm5field10bit_length
@@ -15861,29 +16556,29 @@ _RNvNtCsemcRClSg8DH_9native_vm6layout12build_layout:
 	cmpq	$30, %rdx
 	setae	%dl
 	orb	%cl, %dl
-	jne	.LBB105_17
+	jne	.LBB110_17
 	movq	(%r14), %r12
 	cmpq	$1073741824, %r12
-	ja	.LBB105_17
+	ja	.LBB110_17
 	movq	8(%r14), %rbp
 	cmpq	$1073741824, %rbp
-	ja	.LBB105_17
+	ja	.LBB110_17
 	movq	16(%r14), %r15
 	cmpq	$1073741824, %r15
-	ja	.LBB105_17
+	ja	.LBB110_17
 	movq	24(%r14), %r8
 	cmpq	$1073741824, %r8
-	ja	.LBB105_17
+	ja	.LBB110_17
 	movq	32(%r14), %rdi
 	cmpq	$1073741824, %rdi
-	ja	.LBB105_17
+	ja	.LBB110_17
 	movq	40(%r14), %rsi
 	cmpq	$1073741825, %rsi
 	setae	%cl
 	cmpl	$31, %eax
 	setae	%dl
 	orb	%cl, %dl
-	jne	.LBB105_17
+	jne	.LBB110_17
 	movq	%rbx, (%r13)
 	movq	%rax, 8(%r13)
 	xorl	%ecx, %ecx
@@ -15948,15 +16643,15 @@ _RNvNtCsemcRClSg8DH_9native_vm6layout12build_layout:
 	callq	_RNvNtCsemcRClSg8DH_9native_vm6layout13placements_of
 	movq	32(%rsp), %rax
 	cmpq	$1, %rax
-	jne	.LBB105_18
+	jne	.LBB110_18
 	movq	40(%rsp), %rcx
 	movq	48(%rsp), %rdx
 	movq	%rcx, 16(%r13)
 	movq	%rdx, 24(%r13)
-	jmp	.LBB105_18
-.LBB105_17:
+	jmp	.LBB110_18
+.LBB110_17:
 	xorl	%eax, %eax
-.LBB105_18:
+.LBB110_18:
 	addq	$1320, %rsp
 	.cfi_def_cfa_offset 56
 	popq	%rbx
@@ -15972,15 +16667,15 @@ _RNvNtCsemcRClSg8DH_9native_vm6layout12build_layout:
 	popq	%rbp
 	.cfi_def_cfa_offset 8
 	retq
-.Lfunc_end105:
-	.size	_RNvNtCsemcRClSg8DH_9native_vm6layout12build_layout, .Lfunc_end105-_RNvNtCsemcRClSg8DH_9native_vm6layout12build_layout
+.Lfunc_end110:
+	.size	_RNvNtCsemcRClSg8DH_9native_vm6layout12build_layout, .Lfunc_end110-_RNvNtCsemcRClSg8DH_9native_vm6layout12build_layout
 	.cfi_endproc
 
 	.section	.text._RNvNtCsemcRClSg8DH_9native_vm6layout13column_kappas,"ax",@progbits
 	.p2align	4
 	.type	_RNvNtCsemcRClSg8DH_9native_vm6layout13column_kappas,@function
 _RNvNtCsemcRClSg8DH_9native_vm6layout13column_kappas:
-.Lfunc_begin106:
+.Lfunc_begin111:
 	.cfi_startproc
 	pushq	%rbx
 	.cfi_def_cfa_offset 16
@@ -16153,18 +16848,18 @@ _RNvNtCsemcRClSg8DH_9native_vm6layout13column_kappas:
 	popq	%rbx
 	.cfi_def_cfa_offset 8
 	retq
-.Lfunc_end106:
-	.size	_RNvNtCsemcRClSg8DH_9native_vm6layout13column_kappas, .Lfunc_end106-_RNvNtCsemcRClSg8DH_9native_vm6layout13column_kappas
+.Lfunc_end111:
+	.size	_RNvNtCsemcRClSg8DH_9native_vm6layout13column_kappas, .Lfunc_end111-_RNvNtCsemcRClSg8DH_9native_vm6layout13column_kappas
 	.cfi_endproc
 
 	.section	.text._RNvNtCsemcRClSg8DH_9native_vm6layout13constraints_w,"ax",@progbits
 	.p2align	4
 	.type	_RNvNtCsemcRClSg8DH_9native_vm6layout13constraints_w,@function
 _RNvNtCsemcRClSg8DH_9native_vm6layout13constraints_w:
-.Lfunc_begin107:
+.Lfunc_begin112:
 	.cfi_startproc
 	cmpq	$4, %rdi
-	jne	.LBB107_1
+	jne	.LBB112_1
 	pushq	%r15
 	.cfi_def_cfa_offset 16
 	pushq	%r14
@@ -16182,18 +16877,18 @@ _RNvNtCsemcRClSg8DH_9native_vm6layout13constraints_w:
 	.cfi_offset %r15, -16
 	movq	%rcx, %rbx
 	cmpq	$6, %rdx
-	jb	.LBB107_3
+	jb	.LBB112_3
 	movq	80(%rsi), %r15
 	movq	88(%rsi), %r14
 	cmpq	$13, %rdx
-	jb	.LBB107_5
+	jb	.LBB112_5
 	movq	192(%rsi), %rdx
 	movq	200(%rsi), %rcx
-	je	.LBB107_7
+	je	.LBB112_7
 	movq	208(%rsi), %r13
 	movq	216(%rsi), %r12
-	jmp	.LBB107_9
-.LBB107_1:
+	jmp	.LBB112_9
+.LBB112_1:
 	.cfi_def_cfa_offset 8
 	.cfi_restore %rbx
 	.cfi_restore %r12
@@ -16202,7 +16897,7 @@ _RNvNtCsemcRClSg8DH_9native_vm6layout13constraints_w:
 	.cfi_restore %r15
 	xorl	%eax, %eax
 	retq
-.LBB107_3:
+.LBB112_3:
 	.cfi_def_cfa_offset 48
 	.cfi_offset %rbx, -48
 	.cfi_offset %r12, -40
@@ -16213,14 +16908,14 @@ _RNvNtCsemcRClSg8DH_9native_vm6layout13constraints_w:
 	xorl	%ecx, %ecx
 	xorl	%r14d, %r14d
 	xorl	%r15d, %r15d
-	jmp	.LBB107_7
-.LBB107_5:
+	jmp	.LBB112_7
+.LBB112_5:
 	xorl	%edx, %edx
 	xorl	%ecx, %ecx
-.LBB107_7:
+.LBB112_7:
 	xorl	%r12d, %r12d
 	xorl	%r13d, %r13d
-.LBB107_9:
+.LBB112_9:
 	movq	%r15, %rdi
 	movq	%r14, %rsi
 	callq	_RNvMNtCsemcRClSg8DH_9native_vm5fieldNtB2_2EW3mul
@@ -16253,15 +16948,15 @@ _RNvNtCsemcRClSg8DH_9native_vm6layout13constraints_w:
 	.cfi_restore %r14
 	.cfi_restore %r15
 	retq
-.Lfunc_end107:
-	.size	_RNvNtCsemcRClSg8DH_9native_vm6layout13constraints_w, .Lfunc_end107-_RNvNtCsemcRClSg8DH_9native_vm6layout13constraints_w
+.Lfunc_end112:
+	.size	_RNvNtCsemcRClSg8DH_9native_vm6layout13constraints_w, .Lfunc_end112-_RNvNtCsemcRClSg8DH_9native_vm6layout13constraints_w
 	.cfi_endproc
 
 	.section	.text._RNvNtCsemcRClSg8DH_9native_vm6layout13placements_of,"ax",@progbits
 	.p2align	4
 	.type	_RNvNtCsemcRClSg8DH_9native_vm6layout13placements_of,@function
 _RNvNtCsemcRClSg8DH_9native_vm6layout13placements_of:
-.Lfunc_begin108:
+.Lfunc_begin113:
 	.cfi_startproc
 	pushq	%rbp
 	.cfi_def_cfa_offset 16
@@ -16303,38 +16998,38 @@ _RNvNtCsemcRClSg8DH_9native_vm6layout13placements_of:
 	leaq	.Lanon.a75d6d9e6a8990b4224ef13f18552af8.15(%rip), %rbp
 	leaq	.Lanon.a75d6d9e6a8990b4224ef13f18552af8.16(%rip), %r13
 	xorl	%eax, %eax
-	jmp	.LBB108_1
+	jmp	.LBB113_1
 	.p2align	4
-.LBB108_3:
+.LBB113_3:
 	incq	%rax
 	addq	$-8, %rbx
-	je	.LBB108_4
-.LBB108_1:
+	je	.LBB113_4
+.LBB113_1:
 	cmpb	$-1, (%rax,%rbp)
-	jne	.LBB108_3
+	jne	.LBB113_3
 	cmpb	$1, (%rax,%r13)
-	je	.LBB108_3
+	je	.LBB113_3
 	cmpq	$158, %r14
-	jae	.LBB108_16
+	jae	.LBB113_16
 	movq	(%r12,%rax,8), %rcx
 	movq	%rax, 2552(%rsp,%r14,8)
 	movq	%rcx, 24(%rsp,%r14,8)
 	incq	%r14
-	jmp	.LBB108_3
-.LBB108_4:
+	jmp	.LBB113_3
+.LBB113_4:
 	leaq	3816(%rsp), %rdi
 	movl	$1264, %edx
 	xorl	%esi, %esi
 	callq	*memset@GOTPCREL(%rip)
 	cmpq	$159, %r14
-	jae	.LBB108_16
+	jae	.LBB113_16
 	leaq	24(%rsp), %rdi
 	leaq	3816(%rsp), %rdx
 	movl	$158, %ecx
 	movq	%r14, %rsi
 	callq	_RNvNtCsemcRClSg8DH_9native_vm6layout13stack_offsets
 	cmpq	$1, %rax
-	jne	.LBB108_16
+	jne	.LBB113_16
 	movq	%rdx, 16(%rsp)
 	leaq	1288(%rsp), %rdi
 	xorl	%ebx, %ebx
@@ -16342,56 +17037,56 @@ _RNvNtCsemcRClSg8DH_9native_vm6layout13placements_of:
 	xorl	%esi, %esi
 	callq	*memset@GOTPCREL(%rip)
 	testq	%r14, %r14
-	je	.LBB108_11
+	je	.LBB113_11
 	xorl	%eax, %eax
 	.p2align	4
-.LBB108_8:
+.LBB113_8:
 	movq	2552(%rsp,%rax,8), %rcx
 	cmpq	$158, %rcx
-	jae	.LBB108_16
+	jae	.LBB113_16
 	movq	3816(%rsp,%rax,8), %rdx
 	incq	%rax
 	movq	%rdx, 1288(%rsp,%rcx,8)
 	cmpq	%rax, %r14
-	jne	.LBB108_8
+	jne	.LBB113_8
 	movq	1320(%rsp), %rbx
-.LBB108_11:
+.LBB113_11:
 	addq	$16, %r15
 	xorl	%eax, %eax
-	jmp	.LBB108_12
-.LBB108_26:
+	jmp	.LBB113_12
+.LBB113_26:
 	movq	1288(%rsp,%rax,8), %rdx
 	movl	$1, %esi
 	.p2align	4
-.LBB108_27:
+.LBB113_27:
 	incq	%rax
 	movq	%rsi, -16(%r15)
 	movq	%rcx, -8(%r15)
 	movq	%rdx, (%r15)
 	addq	$24, %r15
 	cmpq	$158, %rax
-	je	.LBB108_18
-.LBB108_12:
+	je	.LBB113_18
+.LBB113_12:
 	movq	(%r12,%rax,8), %rcx
 	movzbl	(%rax,%rbp), %edx
 	cmpq	$255, %rdx
-	je	.LBB108_13
+	je	.LBB113_13
 	cmpq	$64, %rcx
-	jae	.LBB108_16
+	jae	.LBB113_16
 	shlq	%cl, %rdx
 	movl	$1, %esi
 	addq	%rbx, %rdx
-	jae	.LBB108_27
-	jmp	.LBB108_16
+	jae	.LBB113_27
+	jmp	.LBB113_16
 	.p2align	4
-.LBB108_13:
+.LBB113_13:
 	cmpb	$0, (%rax,%r13)
-	je	.LBB108_26
+	je	.LBB113_26
 	xorl	%esi, %esi
 	xorl	%ecx, %ecx
 	xorl	%edx, %edx
-	jmp	.LBB108_27
-.LBB108_18:
+	jmp	.LBB113_27
+.LBB113_18:
 	movq	16(%rsp), %rcx
 	cmpq	$17, %rcx
 	movl	$16, %eax
@@ -16400,37 +17095,37 @@ _RNvNtCsemcRClSg8DH_9native_vm6layout13placements_of:
 	xorl	%edx, %edx
 	xorl	%esi, %esi
 	.p2align	4
-.LBB108_19:
+.LBB113_19:
 	cmpq	%rsi, %r14
-	je	.LBB108_22
+	je	.LBB113_22
 	movq	24(%rsp,%rsi), %rcx
 	cmpq	$64, %rcx
-	jae	.LBB108_16
+	jae	.LBB113_16
 	movl	$1, %edi
 	shlq	%cl, %rdi
 	addq	$8, %rsi
 	addq	%rdi, %rdx
-	jae	.LBB108_19
-	jmp	.LBB108_16
-.LBB108_22:
+	jae	.LBB113_19
+	jmp	.LBB113_16
+.LBB113_22:
 	leaq	-6(%rax), %rcx
 	cmpq	$64, %rcx
-	jae	.LBB108_16
+	jae	.LBB113_16
 	movq	$-1, %rsi
 	shlq	%cl, %rsi
 	notq	%rsi
 	addq	%rsi, %rdx
-	jb	.LBB108_16
+	jb	.LBB113_16
 	shrq	%cl, %rdx
 	movq	8(%rsp), %rcx
 	movq	%rax, 8(%rcx)
 	movq	%rdx, 16(%rcx)
 	movq	$1, (%rcx)
-	jmp	.LBB108_25
-.LBB108_16:
+	jmp	.LBB113_25
+.LBB113_16:
 	movq	8(%rsp), %rax
 	movq	$0, (%rax)
-.LBB108_25:
+.LBB113_25:
 	addq	$5080, %rsp
 	.cfi_def_cfa_offset 56
 	popq	%rbx
@@ -16446,21 +17141,21 @@ _RNvNtCsemcRClSg8DH_9native_vm6layout13placements_of:
 	popq	%rbp
 	.cfi_def_cfa_offset 8
 	retq
-.Lfunc_end108:
-	.size	_RNvNtCsemcRClSg8DH_9native_vm6layout13placements_of, .Lfunc_end108-_RNvNtCsemcRClSg8DH_9native_vm6layout13placements_of
+.Lfunc_end113:
+	.size	_RNvNtCsemcRClSg8DH_9native_vm6layout13placements_of, .Lfunc_end113-_RNvNtCsemcRClSg8DH_9native_vm6layout13placements_of
 	.cfi_endproc
 
 	.section	.text._RNvNtCsemcRClSg8DH_9native_vm6layout13stack_offsets,"ax",@progbits
 	.p2align	4
 	.type	_RNvNtCsemcRClSg8DH_9native_vm6layout13stack_offsets,@function
 _RNvNtCsemcRClSg8DH_9native_vm6layout13stack_offsets:
-.Lfunc_begin109:
+.Lfunc_begin114:
 	.cfi_startproc
 	cmpq	%rsi, %rcx
-	jae	.LBB109_3
+	jae	.LBB114_3
 	xorl	%eax, %eax
 	retq
-.LBB109_3:
+.LBB114_3:
 	pushq	%rbp
 	.cfi_def_cfa_offset 16
 	pushq	%r15
@@ -16492,7 +17187,7 @@ _RNvNtCsemcRClSg8DH_9native_vm6layout13stack_offsets:
 	callq	*memset@GOTPCREL(%rip)
 	leaq	(,%r15,8), %rbp
 	testq	%r15, %r15
-	je	.LBB109_6
+	je	.LBB114_6
 	leaq	-8(%rbp), %rcx
 	movq	%rcx, %rdx
 	shrq	$3, %rdx
@@ -16500,21 +17195,21 @@ _RNvNtCsemcRClSg8DH_9native_vm6layout13stack_offsets:
 	movl	%edx, %eax
 	andl	$7, %eax
 	cmpq	$56, %rcx
-	jae	.LBB109_7
+	jae	.LBB114_7
 	xorl	%ecx, %ecx
-	jmp	.LBB109_10
-.LBB109_6:
+	jmp	.LBB114_10
+.LBB114_6:
 	leaq	8(%rsp), %rdi
 	xorl	%esi, %esi
 	movq	%r12, %rdx
 	xorl	%ecx, %ecx
-	jmp	.LBB109_13
-.LBB109_7:
+	jmp	.LBB114_13
+.LBB114_7:
 	andq	$-8, %rdx
 	leaq	8(%rsp), %r13
 	xorl	%ecx, %ecx
 	.p2align	4
-.LBB109_8:
+.LBB114_8:
 	movq	%rcx, %rsi
 	movq	%rcx, (%r13)
 	incq	%rcx
@@ -16534,60 +17229,60 @@ _RNvNtCsemcRClSg8DH_9native_vm6layout13stack_offsets:
 	movq	%rsi, 56(%r13)
 	addq	$64, %r13
 	cmpq	%rdx, %rcx
-	jne	.LBB109_8
+	jne	.LBB114_8
 	testq	%rax, %rax
-	je	.LBB109_12
-.LBB109_10:
+	je	.LBB114_12
+.LBB114_10:
 	xorl	%edx, %edx
 	.p2align	4
-.LBB109_11:
+.LBB114_11:
 	leaq	(%rcx,%rdx), %rsi
 	movq	%rsi, (%r13,%rdx,8)
 	incq	%rdx
 	cmpq	%rdx, %rax
-	jne	.LBB109_11
-.LBB109_12:
+	jne	.LBB114_11
+.LBB114_12:
 	leaq	8(%rsp), %rdi
 	movq	%r15, %rsi
 	movq	%r12, %rdx
 	movq	%r15, %rcx
-.LBB109_13:
+.LBB114_13:
 	callq	_RINvNtCsemcRClSg8DH_9native_vm6layout14insertion_sortNCNvB2_13stack_offsetss_0EB4_
 	xorl	%eax, %eax
 	xorl	%esi, %esi
 	xorl	%edx, %edx
-	jmp	.LBB109_14
+	jmp	.LBB114_14
 	.p2align	4
-.LBB109_17:
+.LBB114_17:
 	xorl	%ecx, %ecx
-.LBB109_19:
+.LBB114_19:
 	movl	$1, %edi
 	shlq	%cl, %rdi
 	addq	$8, %rsi
 	addq	%rdi, %rdx
-	jb	.LBB109_20
-.LBB109_14:
+	jb	.LBB114_20
+.LBB114_14:
 	cmpq	%rsi, %rbp
-	je	.LBB109_22
+	je	.LBB114_22
 	movq	8(%rsp,%rsi), %rcx
 	cmpq	%rbx, %rcx
-	jae	.LBB109_20
+	jae	.LBB114_20
 	movq	%rdx, (%r14,%rcx,8)
 	cmpq	%r15, %rcx
-	jae	.LBB109_17
+	jae	.LBB114_17
 	movq	(%r12,%rcx,8), %rcx
 	cmpq	$63, %rcx
-	jbe	.LBB109_19
-.LBB109_20:
-	jmp	.LBB109_21
-.LBB109_22:
+	jbe	.LBB114_19
+.LBB114_20:
+	jmp	.LBB114_21
+.LBB114_22:
 	xorl	%edi, %edi
 	subq	$1, %rdx
 	cmovaeq	%rdx, %rdi
 	callq	_RNvNtCsemcRClSg8DH_9native_vm5field10bit_length
 	movq	%rax, %rdx
 	movl	$1, %eax
-.LBB109_21:
+.LBB114_21:
 	addq	$1272, %rsp
 	.cfi_def_cfa_offset 56
 	popq	%rbx
@@ -16609,15 +17304,15 @@ _RNvNtCsemcRClSg8DH_9native_vm6layout13stack_offsets:
 	.cfi_restore %r15
 	.cfi_restore %rbp
 	retq
-.Lfunc_end109:
-	.size	_RNvNtCsemcRClSg8DH_9native_vm6layout13stack_offsets, .Lfunc_end109-_RNvNtCsemcRClSg8DH_9native_vm6layout13stack_offsets
+.Lfunc_end114:
+	.size	_RNvNtCsemcRClSg8DH_9native_vm6layout13stack_offsets, .Lfunc_end114-_RNvNtCsemcRClSg8DH_9native_vm6layout13stack_offsets
 	.cfi_endproc
 
 	.section	.text._RNvNtCsemcRClSg8DH_9native_vm6layout20read_announced_sizes,"ax",@progbits
 	.p2align	4
 	.type	_RNvNtCsemcRClSg8DH_9native_vm6layout20read_announced_sizes,@function
 _RNvNtCsemcRClSg8DH_9native_vm6layout20read_announced_sizes:
-.Lfunc_begin110:
+.Lfunc_begin115:
 	.cfi_startproc
 	pushq	%r15
 	.cfi_def_cfa_offset 16
@@ -16654,23 +17349,23 @@ _RNvNtCsemcRClSg8DH_9native_vm6layout20read_announced_sizes:
 	movl	%eax, %ecx
 	xorl	%eax, %eax
 	testb	%cl, %cl
-	je	.LBB110_21
+	je	.LBB115_21
 	cmpq	$0, 8(%rsp)
-	jne	.LBB110_21
+	jne	.LBB115_21
 	cmpq	$0, 24(%rsp)
-	jne	.LBB110_21
+	jne	.LBB115_21
 	cmpq	$0, 40(%rsp)
-	jne	.LBB110_21
+	jne	.LBB115_21
 	cmpq	$0, 56(%rsp)
-	jne	.LBB110_21
+	jne	.LBB115_21
 	cmpq	$0, 72(%rsp)
-	jne	.LBB110_21
+	jne	.LBB115_21
 	cmpq	$0, 88(%rsp)
-	jne	.LBB110_21
+	jne	.LBB115_21
 	cmpq	$0, 104(%rsp)
-	jne	.LBB110_21
+	jne	.LBB115_21
 	cmpq	$0, 120(%rsp)
-	jne	.LBB110_22
+	jne	.LBB115_22
 	movq	(%rsp), %rsi
 	movq	16(%rsp), %rax
 	movq	32(%rsp), %rcx
@@ -16687,24 +17382,24 @@ _RNvNtCsemcRClSg8DH_9native_vm6layout20read_announced_sizes:
 	movq	112(%rsp), %r15
 	leaq	-1(%r15), %rax
 	cmpq	$3, %rax
-	ja	.LBB110_13
+	ja	.LBB115_13
 	leaq	128(%rsp), %rdx
 	movq	%r14, %rdi
 	movq	%rbx, %rcx
 	callq	_RNvNtCsemcRClSg8DH_9native_vm6layout12build_layout
 	testb	%al, %al
-	je	.LBB110_13
+	je	.LBB115_13
 	movq	16(%rbx), %rcx
 	addq	$-16, %rcx
 	xorl	%eax, %eax
 	cmpq	$15, %rcx
 	setb	%al
-	jmp	.LBB110_22
-.LBB110_13:
+	jmp	.LBB115_22
+.LBB115_13:
 	xorl	%eax, %eax
-	jmp	.LBB110_22
-.LBB110_21:
-.LBB110_22:
+	jmp	.LBB115_22
+.LBB115_21:
+.LBB115_22:
 	movq	%r15, %rdx
 	addq	$176, %rsp
 	.cfi_def_cfa_offset 32
@@ -16715,15 +17410,15 @@ _RNvNtCsemcRClSg8DH_9native_vm6layout20read_announced_sizes:
 	popq	%r15
 	.cfi_def_cfa_offset 8
 	retq
-.Lfunc_end110:
-	.size	_RNvNtCsemcRClSg8DH_9native_vm6layout20read_announced_sizes, .Lfunc_end110-_RNvNtCsemcRClSg8DH_9native_vm6layout20read_announced_sizes
+.Lfunc_end115:
+	.size	_RNvNtCsemcRClSg8DH_9native_vm6layout20read_announced_sizes, .Lfunc_end115-_RNvNtCsemcRClSg8DH_9native_vm6layout20read_announced_sizes
 	.cfi_endproc
 
 	.section	.text._RNvNtCsemcRClSg8DH_9native_vm6layout8evaluate,"ax",@progbits
 	.p2align	4
 	.type	_RNvNtCsemcRClSg8DH_9native_vm6layout8evaluate,@function
 _RNvNtCsemcRClSg8DH_9native_vm6layout8evaluate:
-.Lfunc_begin111:
+.Lfunc_begin116:
 	.cfi_startproc
 	pushq	%rbp
 	.cfi_def_cfa_offset 16
@@ -16748,15 +17443,15 @@ _RNvNtCsemcRClSg8DH_9native_vm6layout8evaluate:
 	movq	%rdi, 8(%rsp)
 	movq	%rsi, 16(%rsp)
 	testq	%rsi, %rsi
-	je	.LBB111_1
+	je	.LBB116_1
 	movq	%rcx, %r14
 	movq	%rdx, %r15
 	xorl	%edx, %edx
 	xorl	%r12d, %r12d
 	xorl	%eax, %eax
-	jmp	.LBB111_3
+	jmp	.LBB116_3
 	.p2align	4
-.LBB111_9:
+.LBB116_9:
 	movq	32(%rsp), %rcx
 	xorq	%rdx, %rcx
 	movq	%rcx, %rdx
@@ -16765,8 +17460,8 @@ _RNvNtCsemcRClSg8DH_9native_vm6layout8evaluate:
 	movq	%rcx, %rax
 	incq	%r12
 	cmpq	16(%rsp), %r12
-	je	.LBB111_10
-.LBB111_3:
+	je	.LBB116_10
+.LBB116_3:
 	movq	%rax, 24(%rsp)
 	movq	%rdx, 32(%rsp)
 	leaq	(%r12,%r12,4), %rcx
@@ -16780,33 +17475,33 @@ _RNvNtCsemcRClSg8DH_9native_vm6layout8evaluate:
 	cmovaeq	%rdi, %rbx
 	movq	32(%rdx,%rcx,8), %rdx
 	cmpq	$-2, %rsi
-	jb	.LBB111_9
+	jb	.LBB116_9
 	xorl	%ebp, %ebp
-	jmp	.LBB111_5
+	jmp	.LBB116_5
 	.p2align	4
-.LBB111_7:
+.LBB116_7:
 	shlq	$4, %rcx
 	movq	(%r15,%rcx), %r8
 	movq	8(%r15,%rcx), %rcx
-.LBB111_8:
+.LBB116_8:
 	movq	%rax, %rdi
 	movq	%rdx, %rsi
 	movq	%r8, %rdx
 	callq	_RNvMNtCsemcRClSg8DH_9native_vm5fieldNtB2_2EW3mul
 	incq	%rbp
 	cmpq	%rbp, %r13
-	je	.LBB111_9
-.LBB111_5:
+	je	.LBB116_9
+.LBB116_5:
 	movq	(%rbx,%rbp,8), %rcx
 	cmpq	%r14, %rcx
-	jb	.LBB111_7
+	jb	.LBB116_7
 	xorl	%ecx, %ecx
 	xorl	%r8d, %r8d
-	jmp	.LBB111_8
-.LBB111_1:
+	jmp	.LBB116_8
+.LBB116_1:
 	xorl	%edx, %edx
 	xorl	%eax, %eax
-.LBB111_10:
+.LBB116_10:
 	addq	$40, %rsp
 	.cfi_def_cfa_offset 56
 	popq	%rbx
@@ -16822,15 +17517,15 @@ _RNvNtCsemcRClSg8DH_9native_vm6layout8evaluate:
 	popq	%rbp
 	.cfi_def_cfa_offset 8
 	retq
-.Lfunc_end111:
-	.size	_RNvNtCsemcRClSg8DH_9native_vm6layout8evaluate, .Lfunc_end111-_RNvNtCsemcRClSg8DH_9native_vm6layout8evaluate
+.Lfunc_end116:
+	.size	_RNvNtCsemcRClSg8DH_9native_vm6layout8evaluate, .Lfunc_end116-_RNvNtCsemcRClSg8DH_9native_vm6layout8evaluate
 	.cfi_endproc
 
 	.section	.text._RNvNtCsemcRClSg8DH_9native_vm6tables11table_phase,"ax",@progbits
 	.p2align	4
 	.type	_RNvNtCsemcRClSg8DH_9native_vm6tables11table_phase,@function
 _RNvNtCsemcRClSg8DH_9native_vm6tables11table_phase:
-.Lfunc_begin112:
+.Lfunc_begin117:
 	.cfi_startproc
 	pushq	%rbp
 	.cfi_def_cfa_offset 16
@@ -16865,7 +17560,7 @@ _RNvNtCsemcRClSg8DH_9native_vm6tables11table_phase:
 	movl	%eax, %esi
 	callq	_RNvMs0_NtCsemcRClSg8DH_9native_vm10transcriptNtB5_6TState5grind
 	testb	%al, %al
-	je	.LBB112_2
+	je	.LBB117_2
 	movq	%r12, %rdi
 	callq	_RNvMNtCsemcRClSg8DH_9native_vm10transcriptNtB2_7SpongeW7squeeze
 	movq	$0, 8(%rsp)
@@ -16906,7 +17601,7 @@ _RNvNtCsemcRClSg8DH_9native_vm6tables11table_phase:
 	addq	$16, %rsp
 	.cfi_adjust_cfa_offset -16
 	movl	%eax, %ebp
-.LBB112_2:
+.LBB117_2:
 	movl	%ebp, %eax
 	addq	$88, %rsp
 	.cfi_def_cfa_offset 56
@@ -16923,15 +17618,15 @@ _RNvNtCsemcRClSg8DH_9native_vm6tables11table_phase:
 	popq	%rbp
 	.cfi_def_cfa_offset 8
 	retq
-.Lfunc_end112:
-	.size	_RNvNtCsemcRClSg8DH_9native_vm6tables11table_phase, .Lfunc_end112-_RNvNtCsemcRClSg8DH_9native_vm6tables11table_phase
+.Lfunc_end117:
+	.size	_RNvNtCsemcRClSg8DH_9native_vm6tables11table_phase, .Lfunc_end117-_RNvNtCsemcRClSg8DH_9native_vm6tables11table_phase
 	.cfi_endproc
 
 	.section	.text._RNvNtCsemcRClSg8DH_9native_vm6tables11table_terms,"ax",@progbits
 	.p2align	4
 	.type	_RNvNtCsemcRClSg8DH_9native_vm6tables11table_terms,@function
 _RNvNtCsemcRClSg8DH_9native_vm6tables11table_terms:
-.Lfunc_begin113:
+.Lfunc_begin118:
 	.cfi_startproc
 	pushq	%rbp
 	.cfi_def_cfa_offset 16
@@ -16970,10 +17665,10 @@ _RNvNtCsemcRClSg8DH_9native_vm6tables11table_terms:
 	xorl	%ecx, %ecx
 	xorl	%edx, %edx
 	.p2align	4
-.LBB113_1:
+.LBB118_1:
 	movq	-8(%r14,%rbp), %r12
 	cmpq	$93, %r12
-	jae	.LBB113_6
+	jae	.LBB118_6
 	movq	%rdx, 112(%rsp)
 	movq	%rcx, 120(%rsp)
 	movq	%rax, 128(%rsp)
@@ -16985,7 +17680,7 @@ _RNvNtCsemcRClSg8DH_9native_vm6tables11table_terms:
 	movq	%r12, %rdx
 	callq	_RNvMs0_NtCsemcRClSg8DH_9native_vm10transcriptNtB5_6TState12read_scalars
 	testb	%al, %al
-	je	.LBB113_6
+	je	.LBB118_6
 	movq	$0, 136(%rsp)
 	movq	$0, 144(%rsp)
 	movq	$0, 152(%rsp)
@@ -17074,7 +17769,7 @@ _RNvNtCsemcRClSg8DH_9native_vm6tables11table_terms:
 	movq	32(%rsp), %rsi
 	callq	_RNvMNtCsemcRClSg8DH_9native_vm3bufINtB2_3BufNtNtB4_5field2EWKj1e_E6extendB4_
 	testb	%al, %al
-	je	.LBB113_6
+	je	.LBB118_6
 	xorq	72(%rsp), %r14
 	xorq	80(%rsp), %r13
 	movq	64(%rsp), %rdi
@@ -17099,16 +17794,16 @@ _RNvNtCsemcRClSg8DH_9native_vm6tables11table_terms:
 	leaq	.Lanon.a75d6d9e6a8990b4224ef13f18552af8.4(%rip), %rbp
 	movq	%r12, %rax
 	movq	%rsi, %r15
-	jne	.LBB113_1
+	jne	.LBB118_1
 	movq	(%rsp), %rax
 	movq	%rdx, 8(%rax)
 	movq	%rcx, 16(%rax)
 	movq	$1, (%rax)
-	jmp	.LBB113_7
-.LBB113_6:
+	jmp	.LBB118_7
+.LBB118_6:
 	movq	(%rsp), %rax
 	movq	$0, (%rax)
-.LBB113_7:
+.LBB118_7:
 	addq	$216, %rsp
 	.cfi_def_cfa_offset 56
 	popq	%rbx
@@ -17124,15 +17819,15 @@ _RNvNtCsemcRClSg8DH_9native_vm6tables11table_terms:
 	popq	%rbp
 	.cfi_def_cfa_offset 8
 	retq
-.Lfunc_end113:
-	.size	_RNvNtCsemcRClSg8DH_9native_vm6tables11table_terms, .Lfunc_end113-_RNvNtCsemcRClSg8DH_9native_vm6tables11table_terms
+.Lfunc_end118:
+	.size	_RNvNtCsemcRClSg8DH_9native_vm6tables11table_terms, .Lfunc_end118-_RNvNtCsemcRClSg8DH_9native_vm6tables11table_terms
 	.cfi_endproc
 
 	.section	.text._RNvNtCsemcRClSg8DH_9native_vm6tables13table_weights,"ax",@progbits
 	.p2align	4
 	.type	_RNvNtCsemcRClSg8DH_9native_vm6tables13table_weights,@function
 _RNvNtCsemcRClSg8DH_9native_vm6tables13table_weights:
-.Lfunc_begin114:
+.Lfunc_begin119:
 	.cfi_startproc
 	pushq	%rbp
 	.cfi_def_cfa_offset 16
@@ -17158,7 +17853,7 @@ _RNvNtCsemcRClSg8DH_9native_vm6tables13table_weights:
 	movq	%rdx, 96(%rsp)
 	movq	%rdi, 88(%rsp)
 	testq	%r9, %r9
-	je	.LBB114_1
+	je	.LBB119_1
 	shlq	$4, %r9
 	addq	%r8, %r9
 	movq	(%rsi), %rax
@@ -17190,9 +17885,9 @@ _RNvNtCsemcRClSg8DH_9native_vm6tables13table_weights:
 	xorl	%ebx, %ebx
 	movq	%r9, 160(%rsp)
 	movq	%r8, 152(%rsp)
-	jmp	.LBB114_3
+	jmp	.LBB119_3
 	.p2align	4
-.LBB114_5:
+.LBB119_5:
 	leaq	(%r8,%rbp), %rax
 	movq	%rax, 176(%rsp)
 	movq	(%r8,%rbp), %r12
@@ -17268,22 +17963,22 @@ _RNvNtCsemcRClSg8DH_9native_vm6tables13table_weights:
 	incq	%rbx
 	movq	160(%rsp), %r9
 	cmpq	%r9, %rcx
-	je	.LBB114_6
-.LBB114_3:
+	je	.LBB119_6
+.LBB119_3:
 	movq	%rdx, 184(%rsp)
 	movq	%rax, 192(%rsp)
 	movq	8(%r8,%rbp), %r14
 	movl	$1, %r15d
 	movq	%r14, %r13
 	cmpq	168(%rsp), %rbx
-	jae	.LBB114_5
+	jae	.LBB119_5
 	movq	96(%rsp), %rax
 	movq	(%rax,%rbp), %r15
 	xorq	$1, %r15
 	movq	8(%rax,%rbp), %r13
 	xorq	%r14, %r13
-	jmp	.LBB114_5
-.LBB114_1:
+	jmp	.LBB119_5
+.LBB119_1:
 	movl	$1, %eax
 	xorl	%edx, %edx
 	movq	$0, 72(%rsp)
@@ -17297,7 +17992,7 @@ _RNvNtCsemcRClSg8DH_9native_vm6tables13table_weights:
 	movq	%rcx, 24(%rsp)
 	movq	$0, 16(%rsp)
 	movq	%rcx, 8(%rsp)
-.LBB114_6:
+.LBB119_6:
 	movq	88(%rsp), %rcx
 	movq	8(%rsp), %rsi
 	movq	%rsi, (%rcx)
@@ -17336,15 +18031,15 @@ _RNvNtCsemcRClSg8DH_9native_vm6tables13table_weights:
 	popq	%rbp
 	.cfi_def_cfa_offset 8
 	retq
-.Lfunc_end114:
-	.size	_RNvNtCsemcRClSg8DH_9native_vm6tables13table_weights, .Lfunc_end114-_RNvNtCsemcRClSg8DH_9native_vm6tables13table_weights
+.Lfunc_end119:
+	.size	_RNvNtCsemcRClSg8DH_9native_vm6tables13table_weights, .Lfunc_end119-_RNvNtCsemcRClSg8DH_9native_vm6tables13table_weights
 	.cfi_endproc
 
 	.section	.text._RNvNtCsemcRClSg8DH_9native_vm6tables14table_sumcheck,"ax",@progbits
 	.p2align	4
 	.type	_RNvNtCsemcRClSg8DH_9native_vm6tables14table_sumcheck,@function
 _RNvNtCsemcRClSg8DH_9native_vm6tables14table_sumcheck:
-.Lfunc_begin115:
+.Lfunc_begin120:
 	.cfi_startproc
 	pushq	%rbp
 	.cfi_def_cfa_offset 16
@@ -17447,7 +18142,7 @@ _RNvNtCsemcRClSg8DH_9native_vm6tables14table_sumcheck:
 	cmpq	%r13, %rax
 	cmovaq	%rax, %r13
 	cmpq	$30, %r13
-	ja	.LBB115_11
+	ja	.LBB120_11
 	movq	%r8, %r12
 	movq	704(%rsp), %rcx
 	subq	$8, %rsp
@@ -17465,29 +18160,29 @@ _RNvNtCsemcRClSg8DH_9native_vm6tables14table_sumcheck:
 	addq	$16, %rsp
 	.cfi_adjust_cfa_offset -16
 	cmpl	$1, 552(%rsp)
-	jne	.LBB115_11
+	jne	.LBB120_11
 	movq	%rbp, 16(%rsp)
 	movq	%r12, 24(%rsp)
 	movq	%r14, 32(%rsp)
 	movq	%r13, %rdx
 	shrq	%rdx
-	je	.LBB115_9
+	je	.LBB120_9
 	movq	%r13, %rcx
 	shlq	$4, %rcx
 	leaq	(%rsp,%rcx), %rax
 	addq	$72, %rax
 	cmpq	$1, %rdx
-	jne	.LBB115_5
+	jne	.LBB120_5
 	xorl	%ecx, %ecx
-	jmp	.LBB115_8
-.LBB115_5:
+	jmp	.LBB120_8
+.LBB120_5:
 	andl	$14, %edx
 	leaq	(%rcx,%r15), %rsi
 	addq	$-16, %rsi
 	xorl	%ecx, %ecx
 	movabsq	$1152921504606846974, %rdi
 	.p2align	4
-.LBB115_6:
+.LBB120_6:
 	movq	(%r15), %r8
 	movq	8(%r15), %r9
 	movq	(%rsi), %r10
@@ -17511,10 +18206,10 @@ _RNvNtCsemcRClSg8DH_9native_vm6tables14table_sumcheck:
 	addq	$32, %r15
 	addq	$-32, %rsi
 	cmpq	%rcx, %rdx
-	jne	.LBB115_6
+	jne	.LBB120_6
 	testb	$2, %r13b
-	je	.LBB115_9
-.LBB115_8:
+	je	.LBB120_9
+.LBB120_8:
 	movq	%rcx, %rdx
 	notq	%rdx
 	shlq	$4, %rcx
@@ -17527,7 +18222,7 @@ _RNvNtCsemcRClSg8DH_9native_vm6tables14table_sumcheck:
 	movq	%r8, 72(%rsp,%rcx)
 	movq	%rsi, (%rax,%rdx)
 	movq	%rdi, 8(%rax,%rdx)
-.LBB115_9:
+.LBB120_9:
 	movq	560(%rsp), %rax
 	movq	%rax, 8(%rsp)
 	movq	568(%rsp), %r14
@@ -17564,16 +18259,16 @@ _RNvNtCsemcRClSg8DH_9native_vm6tables14table_sumcheck:
 	addq	$32, %rsp
 	.cfi_adjust_cfa_offset -32
 	cmpb	$0, 48(%rsp)
-	je	.LBB115_11
+	je	.LBB120_11
 	movq	8(%rsp), %rax
 	xorq	56(%rsp), %rax
 	xorq	64(%rsp), %r14
 	orq	%rax, %r14
 	sete	%al
-	jmp	.LBB115_12
-.LBB115_11:
+	jmp	.LBB120_12
+.LBB120_11:
 	xorl	%eax, %eax
-.LBB115_12:
+.LBB120_12:
 	addq	$648, %rsp
 	.cfi_def_cfa_offset 56
 	popq	%rbx
@@ -17589,15 +18284,15 @@ _RNvNtCsemcRClSg8DH_9native_vm6tables14table_sumcheck:
 	popq	%rbp
 	.cfi_def_cfa_offset 8
 	retq
-.Lfunc_end115:
-	.size	_RNvNtCsemcRClSg8DH_9native_vm6tables14table_sumcheck, .Lfunc_end115-_RNvNtCsemcRClSg8DH_9native_vm6tables14table_sumcheck
+.Lfunc_end120:
+	.size	_RNvNtCsemcRClSg8DH_9native_vm6tables14table_sumcheck, .Lfunc_end120-_RNvNtCsemcRClSg8DH_9native_vm6tables14table_sumcheck
 	.cfi_endproc
 
 	.section	.text._RNvNtCsemcRClSg8DH_9native_vm6tables18public_input_phase,"ax",@progbits
 	.p2align	4
 	.type	_RNvNtCsemcRClSg8DH_9native_vm6tables18public_input_phase,@function
 _RNvNtCsemcRClSg8DH_9native_vm6tables18public_input_phase:
-.Lfunc_begin116:
+.Lfunc_begin121:
 	.cfi_startproc
 	pushq	%rbp
 	.cfi_def_cfa_offset 16
@@ -17695,7 +18390,7 @@ _RNvNtCsemcRClSg8DH_9native_vm6tables18public_input_phase:
 	movq	%rax, %r13
 	adcq	$0, %r13
 	cmpq	$31, %rax
-	ja	.LBB116_3
+	ja	.LBB121_3
 	movq	%r15, 56(%rsp)
 	movq	%r12, 64(%rsp)
 	movq	(%r14), %rax
@@ -17721,7 +18416,7 @@ _RNvNtCsemcRClSg8DH_9native_vm6tables18public_input_phase:
 	movq	%rax, %r8
 	callq	_RNvNtCsemcRClSg8DH_9native_vm5stack10push_claim
 	testb	%al, %al
-	je	.LBB116_3
+	je	.LBB121_3
 	movq	8(%r14), %rax
 	movq	24(%r14), %rcx
 	movq	%rax, 24(%rsp)
@@ -17744,7 +18439,7 @@ _RNvNtCsemcRClSg8DH_9native_vm6tables18public_input_phase:
 	movq	%rax, %r8
 	callq	_RNvNtCsemcRClSg8DH_9native_vm5stack10push_claim
 	movl	%eax, %ebp
-.LBB116_3:
+.LBB121_3:
 	movl	%ebp, %eax
 	addq	$552, %rsp
 	.cfi_def_cfa_offset 56
@@ -17761,15 +18456,15 @@ _RNvNtCsemcRClSg8DH_9native_vm6tables18public_input_phase:
 	popq	%rbp
 	.cfi_def_cfa_offset 8
 	retq
-.Lfunc_end116:
-	.size	_RNvNtCsemcRClSg8DH_9native_vm6tables18public_input_phase, .Lfunc_end116-_RNvNtCsemcRClSg8DH_9native_vm6tables18public_input_phase
+.Lfunc_end121:
+	.size	_RNvNtCsemcRClSg8DH_9native_vm6tables18public_input_phase, .Lfunc_end121-_RNvNtCsemcRClSg8DH_9native_vm6tables18public_input_phase
 	.cfi_endproc
 
 	.section	.text._RNvNtCsemcRClSg8DH_9native_vm6tables19table_column_claims,"ax",@progbits
 	.p2align	4
 	.type	_RNvNtCsemcRClSg8DH_9native_vm6tables19table_column_claims,@function
 _RNvNtCsemcRClSg8DH_9native_vm6tables19table_column_claims:
-.Lfunc_begin117:
+.Lfunc_begin122:
 	.cfi_startproc
 	pushq	%rbp
 	.cfi_def_cfa_offset 16
@@ -17808,9 +18503,9 @@ _RNvNtCsemcRClSg8DH_9native_vm6tables19table_column_claims:
 	shlq	$4, %rbp
 	movl	$4, %r13d
 	.p2align	4
-.LBB117_1:
+.LBB122_1:
 	testq	%rbp, %rbp
-	je	.LBB117_2
+	je	.LBB122_2
 	leaq	16(%rcx), %r14
 	movq	(%rcx), %r8
 	movq	8(%rcx), %r9
@@ -17823,9 +18518,9 @@ _RNvNtCsemcRClSg8DH_9native_vm6tables19table_column_claims:
 	callq	_RNvNtCsemcRClSg8DH_9native_vm5stack10push_claim
 	movq	%r14, %rcx
 	testb	%al, %al
-	jne	.LBB117_1
-	jmp	.LBB117_19
-.LBB117_2:
+	jne	.LBB122_1
+	jmp	.LBB122_19
+.LBB122_2:
 	movq	(%rsp), %rsi
 	movq	1968(%rsi), %rax
 	movq	2456(%rsi), %rbp
@@ -17842,9 +18537,9 @@ _RNvNtCsemcRClSg8DH_9native_vm6tables19table_column_claims:
 	shlq	$4, %rbp
 	movl	$17, %r13d
 	.p2align	4
-.LBB117_3:
+.LBB122_3:
 	testq	%rbp, %rbp
-	je	.LBB117_5
+	je	.LBB122_5
 	leaq	16(%rcx), %r14
 	movq	(%rcx), %r8
 	movq	8(%rcx), %r9
@@ -17857,9 +18552,9 @@ _RNvNtCsemcRClSg8DH_9native_vm6tables19table_column_claims:
 	callq	_RNvNtCsemcRClSg8DH_9native_vm5stack10push_claim
 	movq	%r14, %rcx
 	testb	%al, %al
-	jne	.LBB117_3
-	jmp	.LBB117_19
-.LBB117_5:
+	jne	.LBB122_3
+	jmp	.LBB122_19
+.LBB122_5:
 	movq	(%rsp), %rsi
 	movq	3936(%rsi), %rax
 	movq	4424(%rsi), %rbp
@@ -17876,9 +18571,9 @@ _RNvNtCsemcRClSg8DH_9native_vm6tables19table_column_claims:
 	shlq	$4, %rbp
 	movl	$30, %r13d
 	.p2align	4
-.LBB117_6:
+.LBB122_6:
 	testq	%rbp, %rbp
-	je	.LBB117_8
+	je	.LBB122_8
 	leaq	16(%rcx), %r14
 	movq	(%rcx), %r8
 	movq	8(%rcx), %r9
@@ -17891,9 +18586,9 @@ _RNvNtCsemcRClSg8DH_9native_vm6tables19table_column_claims:
 	callq	_RNvNtCsemcRClSg8DH_9native_vm5stack10push_claim
 	movq	%r14, %rcx
 	testb	%al, %al
-	jne	.LBB117_6
-	jmp	.LBB117_19
-.LBB117_8:
+	jne	.LBB122_6
+	jmp	.LBB122_19
+.LBB122_8:
 	movq	(%rsp), %rsi
 	movq	5904(%rsi), %rax
 	movq	6392(%rsi), %rbp
@@ -17910,9 +18605,9 @@ _RNvNtCsemcRClSg8DH_9native_vm6tables19table_column_claims:
 	shlq	$4, %rbp
 	movl	$37, %r13d
 	.p2align	4
-.LBB117_9:
+.LBB122_9:
 	testq	%rbp, %rbp
-	je	.LBB117_11
+	je	.LBB122_11
 	leaq	16(%rcx), %r14
 	movq	(%rcx), %r8
 	movq	8(%rcx), %r9
@@ -17925,9 +18620,9 @@ _RNvNtCsemcRClSg8DH_9native_vm6tables19table_column_claims:
 	callq	_RNvNtCsemcRClSg8DH_9native_vm5stack10push_claim
 	movq	%r14, %rcx
 	testb	%al, %al
-	jne	.LBB117_9
-	jmp	.LBB117_19
-.LBB117_11:
+	jne	.LBB122_9
+	jmp	.LBB122_19
+.LBB122_11:
 	movq	(%rsp), %rsi
 	movq	7872(%rsi), %rax
 	movq	8360(%rsi), %rbp
@@ -17944,9 +18639,9 @@ _RNvNtCsemcRClSg8DH_9native_vm6tables19table_column_claims:
 	shlq	$4, %rbp
 	movl	$51, %r13d
 	.p2align	4
-.LBB117_12:
+.LBB122_12:
 	testq	%rbp, %rbp
-	je	.LBB117_14
+	je	.LBB122_14
 	leaq	16(%rcx), %r14
 	movq	(%rcx), %r8
 	movq	8(%rcx), %r9
@@ -17959,10 +18654,10 @@ _RNvNtCsemcRClSg8DH_9native_vm6tables19table_column_claims:
 	callq	_RNvNtCsemcRClSg8DH_9native_vm5stack10push_claim
 	movq	%r14, %rcx
 	testb	%al, %al
-	jne	.LBB117_12
-.LBB117_19:
+	jne	.LBB122_12
+.LBB122_19:
 	xorl	%eax, %eax
-.LBB117_20:
+.LBB122_20:
 	addq	$8, %rsp
 	.cfi_def_cfa_offset 56
 	popq	%rbx
@@ -17978,7 +18673,7 @@ _RNvNtCsemcRClSg8DH_9native_vm6tables19table_column_claims:
 	popq	%rbp
 	.cfi_def_cfa_offset 8
 	retq
-.LBB117_14:
+.LBB122_14:
 	.cfi_def_cfa_offset 64
 	movq	(%rsp), %rbp
 	movq	9840(%rbp), %rax
@@ -17996,9 +18691,9 @@ _RNvNtCsemcRClSg8DH_9native_vm6tables19table_column_claims:
 	shlq	$4, %r13
 	movl	$65, %r12d
 	.p2align	4
-.LBB117_15:
+.LBB122_15:
 	testq	%r13, %r13
-	je	.LBB117_16
+	je	.LBB122_16
 	leaq	16(%rdx), %r14
 	movq	(%rdx), %r8
 	movq	8(%rdx), %r9
@@ -18013,20 +18708,20 @@ _RNvNtCsemcRClSg8DH_9native_vm6tables19table_column_claims:
 	xorl	%eax, %eax
 	movq	%r14, %rdx
 	testb	%cl, %cl
-	jne	.LBB117_15
-	jmp	.LBB117_20
-.LBB117_16:
+	jne	.LBB122_15
+	jmp	.LBB122_20
+.LBB122_16:
 	movb	$1, %al
-	jmp	.LBB117_20
-.Lfunc_end117:
-	.size	_RNvNtCsemcRClSg8DH_9native_vm6tables19table_column_claims, .Lfunc_end117-_RNvNtCsemcRClSg8DH_9native_vm6tables19table_column_claims
+	jmp	.LBB122_20
+.Lfunc_end122:
+	.size	_RNvNtCsemcRClSg8DH_9native_vm6tables19table_column_claims, .Lfunc_end122-_RNvNtCsemcRClSg8DH_9native_vm6tables19table_column_claims
 	.cfi_endproc
 
 	.section	.text._RNvNtCsemcRClSg8DH_9native_vm6verify16verify_execution,"ax",@progbits
 	.p2align	4
 	.type	_RNvNtCsemcRClSg8DH_9native_vm6verify16verify_execution,@function
 _RNvNtCsemcRClSg8DH_9native_vm6verify16verify_execution:
-.Lfunc_begin118:
+.Lfunc_begin123:
 	.cfi_startproc
 	pushq	%rbp
 	.cfi_def_cfa_offset 16
@@ -18040,8 +18735,8 @@ _RNvNtCsemcRClSg8DH_9native_vm6verify16verify_execution:
 	.cfi_def_cfa_offset 48
 	pushq	%rbx
 	.cfi_def_cfa_offset 56
-	subq	$40, %rsp
-	.cfi_def_cfa_offset 96
+	subq	$56, %rsp
+	.cfi_def_cfa_offset 112
 	.cfi_offset %rbx, -56
 	.cfi_offset %r12, -48
 	.cfi_offset %r13, -40
@@ -18057,9 +18752,9 @@ _RNvNtCsemcRClSg8DH_9native_vm6verify16verify_execution:
 	movq	%r8, %rdx
 	callq	_RNvNtCsemcRClSg8DH_9native_vm6layout20read_announced_sizes
 	cmpq	$1, %rax
-	jne	.LBB118_12
+	jne	.LBB123_12
 	movq	%rdx, %r13
-	movq	%r14, 8(%rsp)
+	movq	%r14, 24(%rsp)
 	movq	16(%rbx), %r14
 	movq	24(%rbx), %rdx
 	movq	%r12, %rdi
@@ -18067,13 +18762,13 @@ _RNvNtCsemcRClSg8DH_9native_vm6verify16verify_execution:
 	movq	%r13, %rcx
 	callq	_RNvNtCsemcRClSg8DH_9native_vm5stack12commit_stack
 	testb	%al, %al
-	je	.LBB118_12
+	je	.LBB123_12
 	leaq	3920(%rbx), %rdx
 	movq	%r12, %rdi
 	movq	%r14, %rsi
 	callq	_RNvNtCsemcRClSg8DH_9native_vm5stack8read_ood
 	testb	%al, %al
-	je	.LBB118_12
+	je	.LBB123_12
 	leaq	4424(%rbx), %r14
 	leaq	125096(%rbx), %rcx
 	movq	%r12, %rdi
@@ -18081,7 +18776,7 @@ _RNvNtCsemcRClSg8DH_9native_vm6verify16verify_execution:
 	movq	%r14, %rdx
 	callq	_RNvNtCsemcRClSg8DH_9native_vm3bus18verify_bus_balance
 	testb	%al, %al
-	je	.LBB118_12
+	je	.LBB123_12
 	movq	%r14, %rdx
 	leaq	113288(%rbx), %r14
 	movq	%r12, %rdi
@@ -18089,59 +18784,53 @@ _RNvNtCsemcRClSg8DH_9native_vm6verify16verify_execution:
 	movq	%r14, %rcx
 	callq	_RNvNtCsemcRClSg8DH_9native_vm6tables11table_phase
 	testb	%al, %al
-	je	.LBB118_12
+	je	.LBB123_12
 	movq	%r14, %rdi
 	leaq	125096(%rbx), %r14
 	movq	%r14, %rsi
 	callq	_RNvNtCsemcRClSg8DH_9native_vm6tables19table_column_claims
 	testb	%al, %al
-	je	.LBB118_12
+	je	.LBB123_12
 	movq	%r12, %rdi
 	movq	%rbx, %rsi
 	movq	%rbp, %rdx
 	movq	%r14, %rcx
 	callq	_RNvNtCsemcRClSg8DH_9native_vm6tables18public_input_phase
 	testb	%al, %al
-	je	.LBB118_12
+	je	.LBB123_12
 	leaq	311072(%rbx), %rcx
+	leaq	779040(%rbx), %r8
 	leaq	222384(%rbx), %rbp
 	movq	72(%rbx), %rsi
+	movq	%rbp, (%rsp)
 	movq	%r12, %rdi
 	leaq	113288(%rbx), %rdx
-	movq	%r14, %r8
-	movq	%rbp, %r9
+	movq	%r14, %r9
 	callq	_RNvNtCsemcRClSg8DH_9native_vm10keccak_gkr12keccak_phase
 	testb	%al, %al
-	je	.LBB118_12
+	je	.LBB123_12
 	leaq	222968(%rbx), %rsi
 	leaq	223992(%rbx), %r14
 	movq	%r12, %rdi
 	movq	%r14, %rdx
 	callq	_RNvNtCsemcRClSg8DH_9native_vm11ring_switch11ring_switch
 	testb	%al, %al
-	je	.LBB118_12
+	je	.LBB123_12
 	leaq	225032(%rbx), %rax
-	leaq	227632(%rbx), %r10
-	subq	$8, %rsp
-	.cfi_adjust_cfa_offset 8
+	leaq	227632(%rbx), %rcx
+	movq	%rcx, 16(%rsp)
+	movq	%rax, 8(%rsp)
+	leaq	3920(%rbx), %rax
+	movq	%rax, (%rsp)
 	movq	%r12, %rdi
 	movq	%rbx, %rsi
 	movq	%r13, %rdx
 	movq	%r14, %rcx
 	movq	%rbp, %r8
 	leaq	125096(%rbx), %r9
-	pushq	%r10
-	.cfi_adjust_cfa_offset 8
-	pushq	%rax
-	.cfi_adjust_cfa_offset 8
-	leaq	3920(%rbx), %rax
-	pushq	%rax
-	.cfi_adjust_cfa_offset 8
 	callq	_RNvNtCsemcRClSg8DH_9native_vm4whir22verify_stacked_opening
-	addq	$32, %rsp
-	.cfi_adjust_cfa_offset -32
 	testb	%al, %al
-	je	.LBB118_12
+	je	.LBB123_12
 	movq	112192(%rbx), %rax
 	leaq	112200(%rbx), %rdx
 	xorl	%r8d, %r8d
@@ -18150,23 +18839,25 @@ _RNvNtCsemcRClSg8DH_9native_vm6verify16verify_execution:
 	movl	$8, %ecx
 	cmovbq	%rdx, %rcx
 	leaq	516896(%rbx), %r9
-	leaq	16(%rsp), %rdi
+	leaq	779040(%rbx), %rax
+	movq	%rax, (%rsp)
+	leaq	32(%rsp), %rdi
 	movq	%r15, %rsi
-	movq	8(%rsp), %rdx
+	movq	24(%rsp), %rdx
 	callq	_RNvMNtCsemcRClSg8DH_9native_vm7programNtB2_7Program8evaluate
-	cmpl	$1, 16(%rsp)
-	jne	.LBB118_12
-	movq	24(%rsp), %rax
+	cmpl	$1, 32(%rsp)
+	jne	.LBB123_12
+	movq	40(%rsp), %rax
 	movq	113280(%rbx), %rcx
 	xorq	113272(%rbx), %rax
-	xorq	32(%rsp), %rcx
+	xorq	48(%rsp), %rcx
 	orq	%rax, %rcx
 	sete	%al
-	jmp	.LBB118_13
-.LBB118_12:
+	jmp	.LBB123_13
+.LBB123_12:
 	xorl	%eax, %eax
-.LBB118_13:
-	addq	$40, %rsp
+.LBB123_13:
+	addq	$56, %rsp
 	.cfi_def_cfa_offset 56
 	popq	%rbx
 	.cfi_def_cfa_offset 48
@@ -18181,15 +18872,15 @@ _RNvNtCsemcRClSg8DH_9native_vm6verify16verify_execution:
 	popq	%rbp
 	.cfi_def_cfa_offset 8
 	retq
-.Lfunc_end118:
-	.size	_RNvNtCsemcRClSg8DH_9native_vm6verify16verify_execution, .Lfunc_end118-_RNvNtCsemcRClSg8DH_9native_vm6verify16verify_execution
+.Lfunc_end123:
+	.size	_RNvNtCsemcRClSg8DH_9native_vm6verify16verify_execution, .Lfunc_end123-_RNvNtCsemcRClSg8DH_9native_vm6verify16verify_execution
 	.cfi_endproc
 
 	.section	.text._RNvNtCsemcRClSg8DH_9native_vm6verify4seed,"ax",@progbits
 	.p2align	4
 	.type	_RNvNtCsemcRClSg8DH_9native_vm6verify4seed,@function
 _RNvNtCsemcRClSg8DH_9native_vm6verify4seed:
-.Lfunc_begin119:
+.Lfunc_begin124:
 	.cfi_startproc
 	pushq	%r14
 	.cfi_def_cfa_offset 16
@@ -18235,15 +18926,15 @@ _RNvNtCsemcRClSg8DH_9native_vm6verify4seed:
 	popq	%r14
 	.cfi_def_cfa_offset 8
 	retq
-.Lfunc_end119:
-	.size	_RNvNtCsemcRClSg8DH_9native_vm6verify4seed, .Lfunc_end119-_RNvNtCsemcRClSg8DH_9native_vm6verify4seed
+.Lfunc_end124:
+	.size	_RNvNtCsemcRClSg8DH_9native_vm6verify4seed, .Lfunc_end124-_RNvNtCsemcRClSg8DH_9native_vm6verify4seed
 	.cfi_endproc
 
 	.section	.text._RNvNtCsemcRClSg8DH_9native_vm6verify6verify,"ax",@progbits
 	.p2align	4
 	.type	_RNvNtCsemcRClSg8DH_9native_vm6verify6verify,@function
 _RNvNtCsemcRClSg8DH_9native_vm6verify6verify:
-.Lfunc_begin120:
+.Lfunc_begin125:
 	.cfi_startproc
 	pushq	%rbp
 	.cfi_def_cfa_offset 16
@@ -18366,15 +19057,15 @@ _RNvNtCsemcRClSg8DH_9native_vm6verify6verify:
 	popq	%rbp
 	.cfi_def_cfa_offset 8
 	retq
-.Lfunc_end120:
-	.size	_RNvNtCsemcRClSg8DH_9native_vm6verify6verify, .Lfunc_end120-_RNvNtCsemcRClSg8DH_9native_vm6verify6verify
+.Lfunc_end125:
+	.size	_RNvNtCsemcRClSg8DH_9native_vm6verify6verify, .Lfunc_end125-_RNvNtCsemcRClSg8DH_9native_vm6verify6verify
 	.cfi_endproc
 
 	.section	.text._RNvNvNtCsemcRClSg8DH_9native_vm5field4kinv2sq,"ax",@progbits
 	.p2align	4
 	.type	_RNvNvNtCsemcRClSg8DH_9native_vm5field4kinv2sq,@function
 _RNvNvNtCsemcRClSg8DH_9native_vm5field4kinv2sq:
-.Lfunc_begin121:
+.Lfunc_begin126:
 	.cfi_startproc
 	pushq	%rbx
 	.cfi_def_cfa_offset 16
@@ -18382,17 +19073,16 @@ _RNvNvNtCsemcRClSg8DH_9native_vm5field4kinv2sq:
 	movl	%esi, %ebx
 	movq	%rdi, %rax
 	.p2align	4
-.LBB121_1:
+.LBB126_1:
 	movq	%rax, %rdi
-	movq	%rax, %rsi
-	callq	_RNvNtCsemcRClSg8DH_9native_vm5field4kmul
+	callq	_RNvNtCsemcRClSg8DH_9native_vm5field7ksquare
 	decl	%ebx
-	jne	.LBB121_1
+	jne	.LBB126_1
 	popq	%rbx
 	.cfi_def_cfa_offset 8
 	retq
-.Lfunc_end121:
-	.size	_RNvNvNtCsemcRClSg8DH_9native_vm5field4kinv2sq, .Lfunc_end121-_RNvNvNtCsemcRClSg8DH_9native_vm5field4kinv2sq
+.Lfunc_end126:
+	.size	_RNvNvNtCsemcRClSg8DH_9native_vm5field4kinv2sq, .Lfunc_end126-_RNvNvNtCsemcRClSg8DH_9native_vm5field4kinv2sq
 	.cfi_endproc
 
 	.section	.text.leanvm_verify,"ax",@progbits
@@ -18400,7 +19090,7 @@ _RNvNvNtCsemcRClSg8DH_9native_vm5field4kinv2sq:
 	.p2align	4
 	.type	leanvm_verify,@function
 leanvm_verify:
-.Lfunc_begin122:
+.Lfunc_begin127:
 	.cfi_startproc
 	movq	8(%rdi), %r8
 	movq	24(%rdi), %rsi
@@ -18408,23 +19098,23 @@ leanvm_verify:
 	orq	%r8, %rcx
 	xorl	%eax, %eax
 	shrq	$32, %rcx
-	jne	.LBB122_4
-	cmpq	$97380, 72(%rdi)
-	jb	.LBB122_4
+	jne	.LBB127_4
+	cmpq	$100196, 72(%rdi)
+	jb	.LBB127_4
 	movq	64(%rdi), %r9
 	testq	%r9, %r9
 	sete	%al
 	testb	$7, %r9b
 	setne	%cl
 	orb	%al, %cl
-	jne	.LBB122_3
+	jne	.LBB127_3
 	movq	16(%rdi), %rax
 	testq	%rax, %rax
 	sete	%cl
 	testb	$7, %al
 	setne	%dl
 	orb	%cl, %dl
-	jne	.LBB122_3
+	jne	.LBB127_3
 	pushq	%rbx
 	.cfi_def_cfa_offset 16
 	subq	$32, %rsp
@@ -18435,10 +19125,10 @@ leanvm_verify:
 	movq	48(%rdi), %r11
 	movq	56(%rdi), %rbx
 	testq	%r8, %r8
-	je	.LBB122_7
+	je	.LBB127_7
 	movq	(%rdi), %rcx
 	testq	%rcx, %rcx
-	jne	.LBB122_8
+	jne	.LBB127_8
 	xorl	%eax, %eax
 	addq	$32, %rsp
 	.cfi_def_cfa_offset 16
@@ -18446,17 +19136,17 @@ leanvm_verify:
 	.cfi_def_cfa_offset 8
 	.cfi_restore %rbx
 	retq
-.LBB122_3:
+.LBB127_3:
 	xorl	%eax, %eax
-.LBB122_4:
+.LBB127_4:
 	retq
-.LBB122_7:
+.LBB127_7:
 	.cfi_def_cfa_offset 48
 	.cfi_offset %rbx, -16
 	movl	$1, %ecx
-.LBB122_8:
+.LBB127_8:
 	cmpq	$5, %rsi
-	jae	.LBB122_12
+	jae	.LBB127_12
 	xorl	%eax, %eax
 	addq	$32, %rsp
 	.cfi_def_cfa_offset 16
@@ -18464,7 +19154,7 @@ leanvm_verify:
 	.cfi_def_cfa_offset 8
 	.cfi_restore %rbx
 	retq
-.LBB122_12:
+.LBB127_12:
 	.cfi_def_cfa_offset 48
 	.cfi_offset %rbx, -16
 	movq	%rdx, (%rsp)
@@ -18481,8 +19171,8 @@ leanvm_verify:
 	.cfi_def_cfa_offset 8
 	.cfi_restore %rbx
 	retq
-.Lfunc_end122:
-	.size	leanvm_verify, .Lfunc_end122-leanvm_verify
+.Lfunc_end127:
+	.size	leanvm_verify, .Lfunc_end127-leanvm_verify
 	.cfi_endproc
 
 	.section	.text.memcpy,"ax",@progbits
@@ -18490,7 +19180,7 @@ leanvm_verify:
 	.p2align	4
 	.type	memcpy,@function
 memcpy:
-.Lfunc_begin123:
+.Lfunc_begin128:
 	.cfi_startproc
 	movq	%rdi, %rax
 	movl	%esi, %ecx
@@ -18498,37 +19188,37 @@ memcpy:
 	movl	%edx, %edi
 	orl	%ecx, %edi
 	testb	$7, %dil
-	je	.LBB123_4
+	je	.LBB128_4
 	testq	%rdx, %rdx
-	je	.LBB123_7
+	je	.LBB128_7
 	xorl	%ecx, %ecx
 	.p2align	4
-.LBB123_3:
+.LBB128_3:
 	movzbl	(%rsi,%rcx), %edi
 	movb	%dil, (%rax,%rcx)
 	incq	%rcx
 	#APP
 	#NO_APP
 	cmpq	%rcx, %rdx
-	jne	.LBB123_3
-	jmp	.LBB123_7
-.LBB123_4:
+	jne	.LBB128_3
+	jmp	.LBB128_7
+.LBB128_4:
 	testq	%rdx, %rdx
-	je	.LBB123_7
+	je	.LBB128_7
 	xorl	%ecx, %ecx
 	.p2align	4
-.LBB123_6:
+.LBB128_6:
 	movq	(%rsi,%rcx), %rdi
 	movq	%rdi, (%rax,%rcx)
 	addq	$8, %rcx
 	#APP
 	#NO_APP
 	cmpq	%rdx, %rcx
-	jb	.LBB123_6
-.LBB123_7:
+	jb	.LBB128_6
+.LBB128_7:
 	retq
-.Lfunc_end123:
-	.size	memcpy, .Lfunc_end123-memcpy
+.Lfunc_end128:
+	.size	memcpy, .Lfunc_end128-memcpy
 	.cfi_endproc
 
 	.section	.text.memset,"ax",@progbits
@@ -18536,44 +19226,44 @@ memcpy:
 	.p2align	4
 	.type	memset,@function
 memset:
-.Lfunc_begin124:
+.Lfunc_begin129:
 	.cfi_startproc
 	movq	%rdi, %rax
 	movl	%edx, %ecx
 	orl	%eax, %ecx
 	testb	$7, %cl
-	je	.LBB124_4
+	je	.LBB129_4
 	testq	%rdx, %rdx
-	je	.LBB124_7
+	je	.LBB129_7
 	xorl	%ecx, %ecx
 	.p2align	4
-.LBB124_3:
+.LBB129_3:
 	movb	%sil, (%rax,%rcx)
 	incq	%rcx
 	#APP
 	#NO_APP
 	cmpq	%rcx, %rdx
-	jne	.LBB124_3
-	jmp	.LBB124_7
-.LBB124_4:
+	jne	.LBB129_3
+	jmp	.LBB129_7
+.LBB129_4:
 	testq	%rdx, %rdx
-	je	.LBB124_7
+	je	.LBB129_7
 	movzbl	%sil, %esi
 	movabsq	$72340172838076673, %rcx
 	imulq	%rsi, %rcx
 	xorl	%esi, %esi
 	.p2align	4
-.LBB124_6:
+.LBB129_6:
 	movq	%rcx, (%rax,%rsi)
 	addq	$8, %rsi
 	#APP
 	#NO_APP
 	cmpq	%rdx, %rsi
-	jb	.LBB124_6
-.LBB124_7:
+	jb	.LBB129_6
+.LBB129_7:
 	retq
-.Lfunc_end124:
-	.size	memset, .Lfunc_end124-memset
+.Lfunc_end129:
+	.size	memset, .Lfunc_end129-memset
 	.cfi_endproc
 
 	.type	.Lanon.a75d6d9e6a8990b4224ef13f18552af8.0,@object

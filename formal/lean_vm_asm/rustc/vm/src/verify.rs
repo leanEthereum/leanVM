@@ -2,7 +2,7 @@
 
 use crate::buf::Buf;
 use crate::bus::{BusW, verify_bus_balance};
-use crate::field::EW;
+use crate::field::{EW, Scaled};
 use crate::keccak::{State, keccak_f};
 use crate::keccak_gkr::{KeccakOutW, KeccakScratch, keccak_phase};
 use crate::layout::{LayoutW, N_TABLES, read_announced_sizes};
@@ -24,7 +24,8 @@ pub fn seed(iv: &[u64; 4], public_input: &[u64; 4]) -> State {
 }
 
 /// The working area's regions (`NativeVm/Code/Data.lean`'s, but the transcript's, which lives on
-/// the stack, and `rowsR`: the opened rows are read in place in the proof).
+/// the stack, and `rowsR`: the opened rows are read in place in the proof), and `scaled`, the
+/// table of the products by one scalar.
 #[repr(C)]
 pub struct Work {
     pub layout: LayoutW,
@@ -39,6 +40,8 @@ pub struct Work {
     pub scratch: KeccakScratch,
     /// The eq table of the bytecode point's low coordinates.
     pub low: [EW; 1 << BLOCK_LOG],
+    /// Refilled wherever one scalar multiplies many values.
+    pub scaled: Scaled,
 }
 
 /// **The walk** (`verifyExecution`).
@@ -58,12 +61,12 @@ fn verify_execution(t: &mut TState, program: Program, public_input: &[u64; 4], w
     // 5] the public input
     public_input_phase(t, layout, public_input, &mut w.claims)?;
     // 6] KECCAK validity, by GKR over the rounds
-    keccak_phase(t, layout, &w.evals, &mut w.scratch, &mut w.claims, &mut w.keccak)?;
+    keccak_phase(t, layout, &w.evals, &mut w.scratch, &mut w.scaled, &mut w.claims, &mut w.keccak)?;
     // 7] ring switching, then one opening of the stack for every claim with a placement
     ring_switch(t, &w.keccak.slices, &mut w.ring)?;
     verify_stacked_opening(t, layout, log_inverse_rate, &w.ring, &w.keccak, &w.claims, &w.ood, &mut w.scales, &mut w.whir)?;
     // 8] the bus's bytecode claim, last: a pass over the bytecode
-    require(program.evaluate(w.bus.bytecode_point.as_slice(), &mut w.low)? == w.bus.bytecode_value)
+    require(program.evaluate(w.bus.bytecode_point.as_slice(), &mut w.low, &mut w.scaled)? == w.bus.bytecode_value)
 }
 
 /// **The verifier** (`verify`): the walk from the seed, accepting when it ends with the cursors
