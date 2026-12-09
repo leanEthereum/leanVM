@@ -5,9 +5,10 @@ public import Native.Keccak.LittleEndian
 /-!
 # Bytes, words and the schemes' hash
 
-The schemes' byte strings as words: a digest is two words, low first (`digestLo`, `digestHi`), a
-message four (`word256`), and `H` over Keccak-f[1600] is `keccak256`'s four lanes
-(`keccakHash_keccakF`, `truncate_keccakHash`).
+The schemes' byte strings as words: a 128-bit value is two words, low first (`digestLo`,
+`digestHi`), a message four (`word256`), and `H` over Keccak-f[1600] is `keccak256`'s four lanes
+(`keccakHash_keccakF`), its truncation the first two and the low 16 bits of the third
+(`truncate_keccakHash`).
 -/
 
 @[expose] public section
@@ -67,10 +68,11 @@ theorem keccakHash_keccakF (input : HashInput) :
   rw [← Proof.foldr_digestBytes, keccakHash, Id.run_map]
   rfl
 
-/-- `Truncate_16(H(input))` is `keccak256`'s first two lanes. -/
+/-- `Truncate_18(H(input))` is `keccak256`'s first two lanes and the low 16 bits of its third. -/
 theorem truncate_keccakHash (input : HashInput) :
     truncateHash (Id.run (keccakHash (m := Id) LeanVM.Semantics.keccakF1600 input)) =
-      ofWords (keccak256 input)[0] (keccak256 input)[1] := by
+      BitVec.ofNat 144 ((keccak256 input)[0].toNat + 2 ^ 64 * (keccak256 input)[1].toNat +
+        2 ^ 128 * (keccak256 input)[2].toNat) := by
   rw [keccakHash_keccakF]
   exact Proof.truncateHash_sum _
 

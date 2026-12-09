@@ -93,19 +93,20 @@ theorem foldr_digestBytes (D : LeanVM.Protocol.Digest256) :
     simp
     ring
 
-/-- The low 128 bits of the little-endian number of a digest's words are its first two words. -/
+/-- The low 144 bits of the little-endian number of a digest's words are its first two words and
+the low 16 bits of its third. -/
 theorem truncateHash_sum (D : LeanVM.Protocol.Digest256) :
     truncateHash (BitVec.ofNat 256 (∑ i : Fin 4, D[i].toNat * 2 ^ (64 * i.val))) =
-      BitVec.ofNat 128 (D[0].toNat + 2 ^ 64 * D[1].toNat) := by
+      BitVec.ofNat 144 (D[0].toNat + 2 ^ 64 * D[1].toNat + 2 ^ 128 * D[2].toNat) := by
   apply BitVec.eq_of_toNat_eq
   rw [Fin.sum_univ_four]
   have h0 := D[0].toNat_lt
   have h1 := D[1].toNat_lt
   have h2 := D[2].toNat_lt
   have h3 := D[3].toNat_lt
-  show (BitVec.extractLsb' 0 128 (BitVec.ofNat 256 (D[0].toNat * 2 ^ (64 * 0) +
+  show (BitVec.extractLsb' 0 144 (BitVec.ofNat 256 (D[0].toNat * 2 ^ (64 * 0) +
     D[1].toNat * 2 ^ (64 * 1) + D[2].toNat * 2 ^ (64 * 2) + D[3].toNat * 2 ^ (64 * 3)))).toNat =
-    (BitVec.ofNat 128 (D[0].toNat + 2 ^ 64 * D[1].toNat)).toNat
+    (BitVec.ofNat 144 (D[0].toNat + 2 ^ 64 * D[1].toNat + 2 ^ 128 * D[2].toNat)).toNat
   rw [BitVec.extractLsb'_toNat, BitVec.toNat_ofNat, BitVec.toNat_ofNat, Nat.shiftRight_zero]
   generalize D[0].toNat = a at *
   generalize D[1].toNat = b at *

@@ -35,8 +35,8 @@ for spec in "xmss:xmss_verify:signatures" "common::signatures"; do
     entries=(--entry "$entry")
     if [ "$mode" = common ]; then
       mapfile -t names < <("$printer" common-entries)
-      if [ "${#names[@]}" -ne 5 ]; then
-        echo "error: print-rustc-code-$arch common-entries: ${#names[@]} entries, not 5" >&2
+      if [ "${#names[@]}" -ne 6 ]; then
+        echo "error: print-rustc-code-$arch common-entries: ${#names[@]} entries, not 6" >&2
         exit 1
       fi
       entries=()

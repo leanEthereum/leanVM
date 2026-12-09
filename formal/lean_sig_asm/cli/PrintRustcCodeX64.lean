@@ -37,7 +37,8 @@ def asmFile (code rodata : Program) (dataAlign : String → Nat) : Except String
 public def main (args : List String) : IO UInt32 := do
   if args == ["common-entries"] then
     for l in [NativeRustcX64.Common.Memcpy.entryLabel, NativeRustcX64.Common.Memset.entryLabel,
-        NativeRustcX64.Common.KeccakF.entryLabel, NativeRustcX64.Common.Update.entryLabel,
+        NativeRustcX64.Common.KeccakF.entryLabel, NativeRustcX64.Common.Hash.entryLabel,
+        NativeRustcX64.Common.Update.entryLabel,
         NativeRustcX64.Common.Finalize.entryLabel] do
       IO.println l
     return 0
