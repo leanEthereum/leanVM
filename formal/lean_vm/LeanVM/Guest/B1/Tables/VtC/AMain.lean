@@ -822,6 +822,400 @@ theorem vt_bcHyp (h : H.Ok) (hf : rd.free = true) (mCur : ReadsAt rd (ofK (addre
 
 end
 
+/-! ## `verify_tables`, completely -/
+
+set_option maxRecDepth 20000 in
+/-- **`verify_tables` is complete at the `Rel` level**, with `kappa_base` and the shared lengths: on a free
+reader of a memory defined below `2^14` holding the caller's and the own buffers, on the honest oracle. -/
+theorem vt_rel_completeF {H : VtHonest} (h : H.Ok) (hs : VtShape H) (B : VtBases) {rd : Reader}
+    (hlow : LowDef 14 rd) (hm : MemLay rd (H.linL B ++ H.ownL B)) :
+    ((∀ s ∈ vtPre, VSH (coreProgram.Rel rd) rd (vtσ rd (vtW H B) (H.args B)) s) ∧
+      LoadsInBuf (vtσ rd (vtW H B) (H.args B)) (H.bufs B) vtPre ∧
+      (vtPre.filterMap LeanVM.Guest.Memory.Stmt.allocSz).map
+        (fun x ↦ x.2.elim id fun s ↦ LeanVM.Guest.Memory.logG (vtσ rd (vtW H B) (H.args B) s)) = H.sizes ∧
+      ((vtPre.filterMap LeanVM.Guest.Memory.Stmt.allocSz).map Prod.fst).map (vtσ rd (vtW H B) (H.args B)) =
+        (H.ownB B).map (fun b ↦ ofK (addressOfIndex b)) ∧
+      vtRets.map (vtσ rd (vtW H B) (H.args B)) = H.retsH B) ∧ VtKbSh H (vtσ rd (vtW H B) (H.args B)) := by
+  obtain ⟨hlm, hlmμ, h19, hμ33, hr, hτ31, hτμ, hwl, hll, hfitP, hfitC, hbc⟩ := hs
+  have hf : rd.free = true := hlow.free_eq
+  have hτ33 : ∀ t < 6, vtHt H.rows t < 33 := fun t ht ↦ by have := hτ31 t ht; omega
+  have hnμ : H.n ≤ H.point.length := by
+    obtain ⟨t, ht, e⟩ := vt_n_ex (H := H) hr; rw [← e]; exact hτμ t ht
+  have hn34 : H.n ≤ 34 := by omega
+  have hl : (H.args B).length = 18 := rfl
+  have hx4 := h.hx4
+  have hbcW := h.hbcW
+  -- the caller's buffers
+  have mCur : ReadsAt rd (ofK (addressOfIndex B.cur)) H.curW :=
+    vt_lin_reads (q := (B.cur, H.curW)) hm (by simp [VtHonest.linL])
+  have mZeta : ReadsAt rd (ofK (addressOfIndex B.zeta)) H.point :=
+    vt_lin_reads (q := (B.zeta, H.point)) hm (by simp [VtHonest.linL])
+  have mDims : ReadsAt rd (ofK (addressOfIndex B.dims)) H.dimsW :=
+    vt_lin_reads (q := (B.dims, H.dimsW)) hm (by simp [VtHonest.linL])
+  have mRows : ReadsAt rd (ofK (addressOfIndex B.rows)) (H.rows.map eOfNat) :=
+    vt_lin_reads (q := (B.rows, H.rows.map eOfNat)) hm (by simp [VtHonest.linL])
+  have mSq : ReadsAt rd (ofK (addressOfIndex B.sq)) expTableWordsW :=
+    vt_lin_reads (q := (B.sq, expTableWordsW)) hm (by simp [VtHonest.linL])
+  have mFpw : ReadsAt rd (ofK (addressOfIndex B.fpw)) H.weights :=
+    vt_lin_reads (q := (B.fpw, H.weights)) hm (by simp [VtHonest.linL])
+  have mPool : ReadsAt rd (ofK (addressOfIndex B.pool)) H.poolW :=
+    vt_lin_reads (q := (B.pool, H.poolW)) hm (by simp [VtHonest.linL])
+  have mChi : ReadsAt rd (ofK (addressOfIndex B.chi)) H.chiW :=
+    vt_lin_reads (q := (B.chi, H.chiW)) hm (by simp [VtHonest.linL])
+  have mIdxc : ReadsAt rd (ofK (addressOfIndex B.idxc)) vtIdxcW :=
+    vt_lin_reads (q := (B.idxc, vtIdxcW)) hm (by simp [VtHonest.linL])
+  have mLeaves : ReadsAt rd (ofK (addressOfIndex B.leaves)) H.values :=
+    vt_lin_reads (q := (B.leaves, H.values)) hm (by simp [VtHonest.linL])
+  have mBcp : ReadsAt rd (ofK (addressOfIndex B.bcp)) H.slots :=
+    vt_lin_reads (q := (B.bcp, H.slots)) hm (by simp [VtHonest.linL])
+  -- the stream
+  have mW := mCur
+  rw [VtHonest.curW, VtHonest.words, tbReadsAt_append, tbReadsAt_append, tbReadsAt_append,
+    tbReadsAt_append] at mW
+  obtain ⟨⟨⟨⟨mX4, mBc⟩, mNc⟩, mXR⟩, mSent⟩ := mW
+  simp only [List.length_append, hx4, hbcW, h.hxR, List.length_cons, List.length_nil] at mBc mNc mXR mSent
+  -- the bytecode share and the oracle
+  obtain ⟨bPt, bT1, bT2, bT3, bAcc, bC4, bX8⟩ := vt_bcHyp (B := B) h hf mCur mBcp
+  have wPad := fun t (ht : t < 6) ↦ vtW_pad H B ht
+  obtain ⟨w704, wgn, wI1, wI2⟩ := vtW_misc H B
+  have wF := fun b (hb : b < 3) ↦ vtW_fw H B hb
+  have wP := fun i (hi : i < 38) ↦ vtW_push H B hi
+  have wC := fun i (hi : i < 32) ↦ vtW_count H B hi
+  obtain ⟨wxi, wrm⟩ := vtW_chal H B
+  obtain ⟨wcell, widx, wwin⟩ := vtW_grind H B
+  have wpow := vtW_pow H B h
+  obtain ⟨wtok3, wtok58⟩ := vtW_tok H B
+  have hd := fun j (hj : j < 4) ↦ ownW_getD_head H B hj
+  have hdm := fun k (hk : k < 2) ↦ ownW_getD_mid H B hk
+  obtain ⟨a0, a1, a2, a3, a16, a17⟩ := vtAllocVars_head
+  generalize hw : vtW H B = w at *
+  have p : ∀ i < 18, (vtσ rd w (H.args B)) (.n i) = (H.args B).getD i 0 := fun i hi ↦ vt_param hl hi
+  -- the own buffers
+  have own : ∀ {j v : ℕ}, j < 95 → vtAllocVars.getD j 0 = v → ∀ {ws : List E}, (H.ownW B).getD j [] = ws →
+      ReadsAt rd (w v) ws := fun hj hv _ he ↦ hw ▸ vt_own_reads' hm hj hv he
+  have o0 : ReadsAt rd (w (val% «verify_tables» "group_key")) (vtGKeyW H.lm H.τ) := own (j := 0) (by norm_num) a0 (hd 0 (by norm_num))
+  have o1 : ReadsAt rd (w (val% «verify_tables» "group_size")) (vtGSizeW H.lm H.τ) := own (j := 1) (by norm_num) a1 (hd 1 (by norm_num))
+  have o2 : ReadsAt rd (w (val% «verify_tables» "group_base")) (vtGBaseW H.lm H.τ) := own (j := 2) (by norm_num) a2 (hd 2 (by norm_num))
+  have o3 : ReadsAt rd (w (val% «verify_tables» "group_order")) (vtGOrdW H.lm H.τ) := own (j := 3) (by norm_num) a3 (hd 3 (by norm_num))
+  have oZ1 : ReadsAt rd (w (val% «verify_tables» "zeta1")) (H.point.map (1 + ·)) := own (j := 16) (by norm_num) a16 (hdm 0 (by norm_num))
+  have oIdx : ReadsAt rd (w (val% «verify_tables» "block_index_mle")) (vtIdxBufW H.point H.lm) :=
+    own (j := 17) (by norm_num) a17 (hdm 1 (by norm_num))
+  have oSh : ∀ t < 6, ReadsAt rd (w (vtShV t + 11)) (vtShEqW H.point H.τ t) ∧
+      ReadsAt rd (w (vtShV t + 15)) (vtShGW H.point H.τ t) := fun t ht ↦
+    ⟨own (j := 4 + 2 * t) (by omega) (vtAllocVars_Sh t ht).1 (ownW_getD_sh H B ht).1,
+      own (j := 5 + 2 * t) (by omega) (vtAllocVars_Sh t ht).2 (ownW_getD_sh H B ht).2⟩
+  have oF : ∀ b < 3, ReadsAt rd (w (vtFwW b + 6)) (offBits (H.offP.getD b 0)) := fun b hb ↦
+    own (j := 18 + b) (by omega) (vtAllocVars_F b hb) (ownW_getD_F H B hb)
+  have oP : ∀ i < 38, ReadsAt rd (w (vtPushSel.getD i default).2.2.1)
+      (offDigits (H.offP.getD (3 + i) 0) (H.τ (vtPushSel.getD i default).2.2.2.1)) := fun i hi ↦
+    own (j := 21 + i) (by omega) (vtAllocVars_P i hi) (ownW_getD_P H B hi)
+  have oC : ∀ i < 32, ReadsAt rd (w (vtCountSel.getD i default).2.2.1)
+      (offDigits (H.offC.getD i 0) (H.τ (vtCountSel.getD i default).2.2.2.1)) := fun i hi ↦
+    own (j := 59 + i) (by omega) (vtAllocVars_C i hi) (ownW_getD_C H B hi)
+  obtain ⟨z91, z92, z93, z94⟩ := vtAllocVars_Z
+  have oR : ReadsAt rd (w (val% «verify_tables» "zc_rounds")) (zcRoundsW (fun _ ↦ 0) H.Sz H.target (vtCurZ B) H.xsR H.n) := by
+    have := own (j := 91) (by norm_num) z91 (ownW_getD_Z H B (k := 0) (by norm_num))
+    simp only [List.getD_cons_zero] at this
+    exact tbReads_unpad this (by rw [zcRoundsW_len]; omega)
+  have oCp : ReadsAt rd (w (val% «verify_tables» "zc_cprod")) (zcCprodW H.Sz H.target H.xsR H.n) := by
+    have := own (j := 92) (by norm_num) z92 (ownW_getD_Z H B (k := 1) (by norm_num))
+    simp only [List.getD_cons_zero, List.getD_cons_succ] at this
+    exact tbReads_unpad this (by simp [zcCprodW]; omega)
+  have oRk : ReadsAt rd (w (val% «verify_tables» "zc_rk")) (zcRkW H.Sz H.target H.xsR H.n) := by
+    have := own (j := 93) (by norm_num) z93 (ownW_getD_Z H B (k := 2) (by norm_num))
+    simp only [List.getD_cons_zero, List.getD_cons_succ] at this
+    exact tbReads_unpad this (by simp [zcRkW]; omega)
+  have oPe : ReadsAt rd (w (val% «verify_tables» "zc_peq"))
+      ((List.range (H.n + 1)).map (prefixProd 1 H.chiW ((H.point.map (1 + ·)).take H.n))) := by
+    have := own (j := 94) (by norm_num) z94 (ownW_getD_Z H B (k := 3) (by norm_num))
+    simp only [List.getD_cons_zero, List.getD_cons_succ] at this
+    exact tbReads_unpad this (by simp; omega)
+  have hrows : ∀ t < 6, LoadHolds rd ((vtσ rd w (H.args B)) (.n (val% «verify_tables» "table_rows"))) t (eOfNat (vtRw H.rows t)) := by
+    intro t ht
+    rw [p 7 (by norm_num)]
+    have := tb_load_of mRows (k := t) (by simp [hr]; omega)
+    rwa [List.getD_eq_getElem _ _ (by simp [hr]; omega), List.getElem_map,
+      ← List.getD_eq_getElem _ 0 (by omega)] at this
+  have hrun : ∀ t < 6, RunTables rd (w (vtShV t + 11)) (w (vtShV t + 15))
+      (H.point.length - H.τ t) (H.point.drop (H.τ t)) ((H.point.map (1 + ·)).drop (H.τ t))
+      ((gSquaresList.drop (H.τ t)).take (H.point.length - H.τ t)) :=
+    fun t ht ↦ vt_runTables hμ33 (oSh t ht).1 (oSh t ht).2
+  have hpad : ∀ t < 6, RunPads rd (w (vtShV t + 11)) (w (vtShV t + 15))
+      (H.point.length - H.τ t) (H.point.drop (H.τ t)) :=
+    fun t ht ↦ vt_runPads hμ33 (oSh t ht).1 (oSh t ht).2
+  -- statements `0 ..< block_index_mle`
+  obtain ⟨sV, skb, sGrp, sP, sC, sPad, sSh, s699, sSz, sSp⟩ :=
+    vtS_complete (rd := rd) (w := w) (args := H.args B) hl hlow.low hlm H.point hμ33 H.τ (vtRw H.rows)
+      (fun t ht ↦ vtHt_eq hr ht) hτ31 hτμ (by rw [p 4 (by norm_num)]; exact mZeta)
+      (p 5 (by norm_num)) (by rw [p 6 (by norm_num)]; exact mDims) hrows
+      (by rw [p 8 (by norm_num)]; exact vt_expTablesAt mSq) o0 o1 o2 o3 oZ1 hrun hpad wPad w704
+  rw [vt_sizesP_eq] at sP
+  rw [vt_sizesC_eq] at sC
+  have hkbt : ∀ t < 6, (vtσ rd w (H.args B)) (.n ((val% «verify_tables» "kb[2]") + t)) = gen ^ H.τ t := by
+    intro t ht
+    have := skb (2 + t) (by omega)
+    rw [show val% «verify_tables» "kb[0]" + (2 + t) = val% «verify_tables» "kb[2]" + t by omega] at this
+    rw [this, show 2 + t = t + 1 + 1 by omega]
+    simp only [List.cons_append, List.nil_append, List.getD_cons_succ]
+    rw [vtTauList_getD ht]
+  -- statements `block_index_mle ..< g_zc_n`
+  have hpool4 : ∀ i < 4, LoadHolds rd ((H.args B).getD 11 0) i (H.xs4.getD i 0) := by
+    intro i hi
+    have := tb_load_of mPool (k := i) (by simp [VtHonest.poolW, VtHonest.pcW, hx4]; omega)
+    rwa [VtHonest.poolW, List.append_assoc, List.getD_append _ _ _ _ (by omega)] at this
+  have HB : VtBHyp rd w (H.args B) ⟨H.point, H.lm, H.rows, H.weights, H.xs4, H.bcW, H.values, H.bc⟩ :=
+    { hl := hl, hlow := hlow.low, hml := hμ33, hlmμ := hlmμ, h19 := h19, hr := hr, hτμ := hτμ,
+      hmu := rfl, hz := mZeta, hwl := hwl, hW := mFpw, hxl := hx4, hbl := hbcW,
+      hcur := tbReadsAt_append.mpr ⟨mX4, by rw [hx4]; exact mBc⟩,
+      hpool := hpool4, hll := hll, hleaves := mLeaves, hidxc := mIdxc, hpt := bPt,
+      ekb := skb, eoP := sP, eoC := sC, eSh := sSh, e699 := s699, eSp := sSp, hpw := sPad,
+      hz1 := oZ1, hrun := hrun, hidxB := oIdx, hfitP := hfitP, hfitC := hfitC, hbitsF := oF,
+      hdigP := oP, hdigC := oC, hwF := wF, hwP := wP, hwC := wC, hwI := ⟨wI1, wI2⟩,
+      hT1 := bT1, hT2 := bT2, hT3 := bT3, hacc := bAcc, hc4 := bC4, hf := hf, hbc := hbc }
+  obtain ⟨bV, bLd, bXs, b5, -, bT0, bT1', bT2', -, -, -, -, -, -, bP, bC⟩ := vtB_complete HB
+  have h4 : (vtσ rd w (H.args B)) (.n (val% «verify_tables» "cursor@4")) = ofK (addressOfIndex B.cur) * gen ^ 13 := bC4
+  have hXs := bXs
+  rw [list4_eq hx4] at hXs
+  simp only [List.cons.injEq, and_true] at hXs
+  obtain ⟨ex1, ex2, ex3, ex4⟩ := hXs
+  have hzt : zTarget (vtσ rd w (H.args B)) (w (val% «verify_tables» "nxt[0]@3")) = H.target := by
+    unfold zTarget
+    refine vt_target_eq H _ _ _ _ ?_ ?_ ?_ wxi
+    · rw [bT0]; simp only [VtHonest.busH, vtBus, List.getD_cons_zero, take2_eq hx4]; rfl
+    · rw [bT1']; simp only [VtHonest.busH, vtBus, List.getD_cons_succ, List.getD_cons_zero, take2_eq hx4]; rfl
+    · rw [bT2']; simp only [VtHonest.busH, vtBus, List.getD_cons_succ, List.getD_cons_zero, take2_eq hx4]; rfl
+  -- statements `g_zc_n ..< x@9`
+  have hnc : LoadHolds rd ((vtσ rd w (H.args B)) (.n (val% «verify_tables» "cursor@4"))) 1 H.nc := by
+    rw [h4, loadHolds_mul_gen_pow]
+    have := mNc 0 (by simp)
+    rwa [loadHolds_mul_gen_pow] at this
+  have hxs : ReadsAt rd ((vtσ rd w (H.args B)) (.n (val% «verify_tables» "cursor@4")) * gen ^ 2) H.xsR := by
+    rw [h4, mul_assoc, ← pow_add]; exact mXR
+  obtain ⟨zV, zOut⟩ := vtZ_complete (rd := rd) hf (w := w) hl (m := H.point.length) (n := H.n)
+    (τ := H.τ) (fun t ht ↦ vt_n_ge hr ht) (vt_n_ex hr) hnμ (by omega) (p 5 (by norm_num)) hkbt
+    (fun i hi ↦ hlow.low i (by norm_num; omega)) wgn hnc (gcRc_of_lowDef (by norm_num) hlow)
+    (by rw [p 15 (by norm_num)]; exact (vt_expTablesAt mSq).2.2.2) (by rw [wcell]; exact wwin) wpow (S0 := H.Sz)
+    (tr := fun _ ↦ 0) wtok3.symm h.hxR hxs
+    (by rw [hzt, h4]; exact oR) (by rw [hzt]; exact oCp) (by rw [hzt]; exact oRk)
+    (by rw [hzt, p 12 (by norm_num)]; exact mChi)
+    (zs1 := H.point.map (1 + ·)) (by rw [s699]; exact oZ1) (by simpa using hnμ) (by rw [hzt]; exact oPe)
+  obtain ⟨zgn, zxi, -, -, -, zCp, -, zPe, -, zc5, zcl⟩ := zOut
+  rw [hzt] at zcl
+  -- statements `x@9 ..< nxt[0]@58`
+  have hsentL : H.sentW.length = vtNEv :=
+    vt_sent_length (vt_rowsT_fst hr) (vt_evsT_shape h hr).1 (vt_evsT_shape h hr).2
+  have hevC : ReadsAt rd ((vtσ rd w (H.args B)) (.n (val% «verify_tables» "cursor@5"))) H.sentW := by
+    rw [zc5, h4, mul_assoc, mul_assoc, ← pow_add, ← pow_add,
+      show 13 + (2 + 3 * H.n) = 4 + 10 + (0 + 1) + 3 * H.n by omega]; exact mSent
+  have hevs : vtEvs (vtσ rd w (H.args B)) = H.sentW := by
+    apply List.ext_getElem (by rw [vtEvs_length, hsentL])
+    intro k h1 _
+    have hk : k < vtNEv := by simpa [vtEvs] using h1
+    rw [← List.getD_eq_getElem _ 0 h1, vtEvs_getD _ hk, (vtF_evRead (w := w) hl hevC (by omega) hk).2,
+      List.getD_eq_getElem _ _ (by omega)]
+  have hidxσ : (vtσ rd w (H.args B)) (.n (val% «verify_tables» "col_evals[105]")) = indexMle (H.pts.reverse.take (vtHt H.rows 5)) := by
+    have hm5 : Stmt.dispatch (.n (vtTauV 5)) vtImNames [.n (val% «verify_tables» "chi")] [.n (val% «verify_tables» "col_evals[105]")] ∈ vtPre :=
+      vtF_mem (List.mem_of_mem_filter (by
+        rw [stmtsEqb_sound vtF_cover]
+        exact List.mem_flatMap.mpr ⟨(4, 5), by decide +kernel, by simp [vtFTagT]⟩))
+    have g := vt_goodS (rd := rd) (w := w) hl hm5
+    simp only [GoodS, fixNe] at g
+    exact (g _ (by simp)).trans widx
+  have hevsT := vt_evsT_eq h hr hevs hidxσ
+  obtain ⟨eL0, eL1, eL2⟩ := vt_leaves_good (rd := rd) (w := w) hl hll mLeaves
+  have z1 : ReadsAt rd ((vtσ rd w (H.args B)) (.n (val% «verify_tables» "zeta1"))) (H.point.map (1 + ·)) := by rw [s699]; exact oZ1
+  have hpts : H.pts.length = H.n := by simp [VtHonest.pts]
+  obtain ⟨fV, -, -, -⟩ := vtF_complete (rd := rd) (w := w) hf hl H.bc hbc hr hkbt bP bC
+    (vt_pull_good hl) z1 (vt_xi_good hl) hwl (by rw [p 9 (by norm_num)]; exact mFpw)
+    zgn (fun t ht ↦ vt_n_ge hr ht) hnμ hpts
+    (by
+      intro j hj
+      rw [zCp]
+      have := tb_load_of oCp (k := j) (by simp [zcCprodW]; omega)
+      rw [zcCprodW, List.getD_eq_getElem _ _ (by simp; omega)] at this
+      simpa [VtHonest.pts, ← List.map_take, List.take_range, min_eq_left hj] using this)
+    (by
+      refine ⟨H.chiW, (H.point.map (1 + ·)).take H.n, by simp [VtHonest.chiW, zcChis, zcRkW],
+        by simp; omega, by rw [p 12 (by norm_num)]; exact mChi, tbReadsAt_take z1 _, fun j hj ↦ ?_⟩
+      rw [zPe]
+      have := tb_load_of oPe (k := j) (by simp; omega)
+      simpa [List.getD_eq_getElem?_getD, Nat.lt_succ_of_le hj] using this)
+    (by
+      intro i hi
+      rw [p 12 (by norm_num)]
+      show LoadHolds rd (ofK (addressOfIndex B.chi)) _ _
+      have := tb_load_of mChi (k := H.n - 1 - i) (by simp [VtHonest.chiW, zcChis, zcRkW]; omega)
+      simpa [VtHonest.chiW, zcChis, zcRkW, VtHonest.pts, List.getD_eq_getElem?_getD, List.getElem?_reverse,
+        hi, show H.n - 1 - (H.n - 1 - i) = i by omega, show H.n - 1 - i < H.n by omega] using this)
+    (by have := hτ31 5 (by norm_num); omega) widx hsentL hevC
+    (by
+      rw [zxi, wxi, hevsT, zcl, p 10 (by norm_num), ex1, ex2, ex3, ex4, b5, eL0, eL1, eL2, ← take2_eq hx4]
+      have hf' := (vt_spec h).2.2.1
+      unfold VtHonest.terms VtHonest.nC at hf'
+      rw [vt_nConstraints] at hf'
+      exact hf')
+  -- statements `nxt[0]@58 ..< ret`
+  have hnce : nColEvals = 219 := by decide
+  have hpc : ∀ i < 2, LoadHolds rd (ofK (addressOfIndex B.pool)) (223 + i) (H.pcW.getD i 0) := by
+    intro i hi
+    have := tb_load_of mPool (k := 223 + i)
+      (by simp [VtHonest.poolW, VtHonest.pcW, hx4, hnce]; omega)
+    rw [VtHonest.poolW, List.getD_append_right _ _ _ _ (by simp [hx4, hnce])] at this
+    simp only [List.length_append, hx4, List.length_replicate] at this
+    rwa [show 223 + i - (4 + nColEvals) = i by rw [hnce]; omega] at this
+  obtain ⟨tV, tOut⟩ := vtZt_complete (rd := rd) hf (w := w) hl
+    (by rw [p 11 (by norm_num), p 2 (by norm_num), p 3 (by norm_num), wrm]; exact hpc 0 (by norm_num))
+    (by rw [p 11 (by norm_num), p 2 (by norm_num), p 3 (by norm_num), wrm]; exact hpc 1 (by norm_num))
+  obtain ⟨-, t0, t1, t2, t3, t4, t5⟩ := tOut
+  refine ⟨⟨forall_vtPre sV bV zV fV tV, ?_, ?_, ?_, ?_⟩, skb, sSh⟩
+  rotate_left
+  · -- the sizes
+    have hm1 : (vtPre.filterMap LeanVM.Guest.Memory.Stmt.allocSz).map
+        (fun x ↦ x.2.elim id fun s ↦ LeanVM.Guest.Memory.logG ((vtσ rd w (H.args B)) s)) =
+        ((vtPre.filterMap LeanVM.Guest.Memory.Stmt.allocSz).map (fun x ↦ x.2)).map
+          (fun y ↦ y.elim id fun s ↦ LeanVM.Guest.Memory.logG ((vtσ rd w (H.args B)) s)) := by
+      rw [List.map_map]; rfl
+    rw [hm1, vt_allocSz]
+    obtain ⟨c1', c2', c3'⟩ := vt_bits_consts
+    have hb : ∀ (v n : ℕ), stmtsEqb [.atom (.const (.n v) (word 17179869184 0))]
+        ((vtPre.drop n).take 1) = true → LeanVM.Guest.Memory.logG ((vtσ rd w (H.args B)) (.n v)) = 34 := by
+      intro v n hc
+      have g := (vt_goodL (rd := rd) (w := w) hl _ _ hc).1
+      simp only [GoodS, fixNe, Good] at g
+      rw [g, word_g34, logG_gen_pow (by norm_num)]
+    have hsh : ((List.range 6).flatMap fun t ↦ [(Sum.inr (V.n (vtShV t + 10)) : ℕ ⊕ V),
+        Sum.inr (V.n (vtShV t + 14))]).map (fun y ↦ y.elim id fun s ↦
+          LeanVM.Guest.Memory.logG ((vtσ rd w (H.args B)) s)) = H.shSizes := by
+      rw [List.map_flatMap, VtHonest.shSizes]
+      refine List.flatMap_congr fun t ht ↦ ?_
+      have ht6 := List.mem_range.mp ht
+      obtain ⟨e1, e2⟩ := sSz t ht6
+      have h1 := hτμ t ht6
+      simp only [List.map_cons, List.map_nil, Sum.elim_inr]
+      rw [e1, e2, logG_gen_pow (by omega), logG_gen_pow (by omega)]
+      rfl
+    simp only [List.map_append, hsh, List.map_cons, List.map_nil, List.map_replicate, Sum.elim_inl,
+      Sum.elim_inr, id]
+    rw [hb _ _ c1', hb _ _ c2', hb _ _ c3', p 5 (by norm_num)]
+    simp only [VtHonest.args, List.getD_cons_succ, List.getD_cons_zero]
+    rw [logG_gen_pow (e := H.μ) (by unfold VtHonest.μ; omega)]
+    rfl
+  · -- the allocations' pointers
+    rw [show (vtPre.filterMap LeanVM.Guest.Memory.Stmt.allocSz).map Prod.fst =
+      vtAllocVars.map V.n from vt_allocs]
+    apply List.ext_getElem (by simp [vtAllocVars_length, ownB_length])
+    intro j h1 h2
+    have hj : j < 95 := by simpa [vtAllocVars_length] using h1
+    simp only [List.getElem_map]
+    rw [vt_alloc_var hl (List.getElem_mem _), ← List.getD_eq_getElem _ 0 (by
+      simpa [vtAllocVars_length] using h1), ← hw, vtW_alloc H B hj, List.getD_eq_getElem _ _ (by
+      rw [ownB_length]; exact hj)]
+  · -- the returns
+    rw [VtHonest.retsH]
+    simp only [vtRets, List.map_cons, List.map_nil]
+    rw [t0, wtok58, t1, zc5, h4, t2, zgn, t3, bX8, t4, wrm, t5, zc5, h4]
+    rfl
+  · -- the loads
+    have mem : ∀ q ∈ H.linL B ++ H.ownL B, (ofK (addressOfIndex q.1), q.2.length) ∈ H.bufs B :=
+      fun q hq ↦ List.mem_map.mpr ⟨q, hq, rfl⟩
+    have lin : ∀ q ∈ H.linL B, (ofK (addressOfIndex q.1), q.2.length) ∈ H.bufs B :=
+      fun q hq ↦ mem q (List.mem_append_left _ hq)
+    have ownb : ∀ j < 95, ∀ v, vtAllocVars.getD j 0 = v → ∀ ws, (H.ownW B).getD j [] = ws →
+        (w v, ws.length) ∈ H.bufs B := by
+      intro j hj v e ws e'
+      rw [← e, ← e', ← hw, vtW_alloc H B hj]
+      exact mem _ (List.mem_append_right _ (vt_own_mem hj))
+    have conv : ∀ {blk : List Stmt}, LoadsInBuf (vtσ rd w (H.args B)) (H.bufs B) blk →
+        ∀ s ∈ blk, ∀ d p' off, s = .atom (.load d p' off) → InBuf (vtσ rd w (H.args B)) (H.bufs B) p' off :=
+      fun h s hs d p' off e ↦ h d p' off (e ▸ hs)
+    have lCu : H.curW.length = 15 + 3 * H.n + vtNEv := by
+      simp only [VtHonest.curW, VtHonest.words, List.length_append, hx4, hbcW, h.hxR, hsentL,
+        List.length_cons, List.length_nil]
+    have mD := lin (B.dims, H.dimsW) (by simp [VtHonest.linL])
+    have mR := lin (B.rows, H.rows.map eOfNat) (by simp [VtHonest.linL])
+    have mS := lin (B.sq, expTableWordsW) (by simp [VtHonest.linL])
+    have mF := lin (B.fpw, H.weights) (by simp [VtHonest.linL])
+    have mP := lin (B.pool, H.poolW) (by simp [VtHonest.linL])
+    have mCu := lin (B.cur, H.curW) (by simp [VtHonest.linL])
+    have mL := lin (B.leaves, H.values) (by simp [VtHonest.linL])
+    have mB := lin (B.bcp, H.slots) (by simp [VtHonest.linL])
+    have lP : H.poolW.length = 225 := by simp [VtHonest.poolW, VtHonest.pcW, hx4, hnce]
+    have lS : expTableWordsW.length = winTabAt + 2 ^ winTabBits := length_expTableWordsW
+    simp only [lP, lS, lCu, hwl, hll] at mP mS mCu mF mL
+    have lD : H.dimsW.length = 7 := by simp [VtHonest.dimsW, vtTauList]
+    have lR : (H.rows.map eOfNat).length = 6 := by simp [hr]
+    have lB : H.slots.length = 4 := by simp [VtHonest.slots, bcSlots, busBits]
+    rw [lD] at mD; rw [lR] at mR; rw [lB] at mB
+    have gb : ∀ i < 4, ((vtσ rd w (H.args B)) (.n ((val% «verify_tables» "group_key") + i)), 24) ∈ H.bufs B := by
+      intro i hi
+      have e : vtAllocVars.getD i 0 = val% «verify_tables» "group_key" + i := by interval_cases i <;> rfl
+      have hlen : ((H.ownW B).getD i []).length = 24 := by
+        rw [hd i hi]; interval_cases i <;> simp [vtGKeyW, vtGSizeW, vtGBaseW, vtGOrdW]
+      rw [sGrp i hi, ← hlen]; exact ownb i (by omega) _ e _ rfl
+    have hdimsS : ReadsAt rd ((vtσ rd w (H.args B)) (.n (val% «verify_tables» "dims_g"))) (gen ^ H.lm :: (vtTauList H.τ).map (gen ^ ·)) := by
+      rw [p 6 (by norm_num)]; exact mDims
+    have hordS : ReadsAt rd ((vtσ rd w (H.args B)) (.n (val% «verify_tables» "group_order"))) (vtGOrdW H.lm H.τ) := by
+      have e := sGrp 3 (by norm_num)
+      rw [show val% «verify_tables» "group_key" + 3 = val% «verify_tables» "group_order" from rfl] at e
+      rw [e]; exact o3
+    have LS0 : LoadsInBuf (vtσ rd w (H.args B))
+        (vtBufsSIdx.map fun q ↦ ((vtσ rd w (H.args B)) (.n q.1), q.2)) ((vtPre.drop 0).take (pos% «verify_tables» "block_index_mle")) :=
+      vtS_loads sV (fun q hq ↦ List.mem_map_of_mem hq) hlm hτ33 hdimsS hordS
+    have LS : LoadsInBuf (vtσ rd w (H.args B)) (H.bufs B) ((vtPre.drop 0).take (pos% «verify_tables» "block_index_mle")) := by
+      refine loadsInBuf_mono (fun q hq ↦ ?_) LS0
+      simp only [vtBufsSIdx, List.map_cons, List.map_nil, List.mem_cons, List.not_mem_nil,
+        or_false] at hq
+      rcases hq with rfl | rfl | rfl | rfl | rfl | rfl | rfl
+      · exact ⟨_, mD, by simp only [p 6 (by norm_num)]; rfl, le_rfl⟩
+      · exact ⟨_, mR, by simp only [p 7 (by norm_num)]; rfl, le_rfl⟩
+      · exact ⟨_, mS, by simp only [p 8 (by norm_num)]; rfl, by simp only; decide⟩
+      · exact ⟨_, gb 0 (by norm_num), rfl, le_rfl⟩
+      · exact ⟨_, gb 1 (by norm_num), rfl, le_rfl⟩
+      · exact ⟨_, gb 2 (by norm_num), rfl, le_rfl⟩
+      · exact ⟨_, gb 3 (by norm_num), rfl, le_rfl⟩
+    have LB : LoadsInBuf (vtσ rd w (H.args B)) (H.bufs B) ((vtPre.drop (pos% «verify_tables» "block_index_mle")).take
+        (span% «verify_tables» "block_index_mle" "g_zc_n")) := by
+      refine loadsInBuf_mono (fun q hq ↦ ?_) bLd
+      simp only [vtBufsB, vtBufsBIdx, List.map_cons, List.map_nil, List.mem_cons, List.not_mem_nil,
+        or_false] at hq
+      rcases hq with rfl | rfl | rfl | rfl | rfl | rfl
+      · exact ⟨_, mCu, by simp only [p 1 (by norm_num)]; rfl, by simp only; omega⟩
+      · exact ⟨_, mF, by simp only [p 9 (by norm_num)]; rfl, le_rfl⟩
+      · exact ⟨_, mP, by simp only [p 11 (by norm_num)]; rfl, by simp only; omega⟩
+      · refine ⟨_, ownb 17 (by norm_num) _ a17 _ (hdm 1 (by norm_num)), ?_, by simp [vtIdxBufW]⟩
+        simp only [vt_alloc_var hl (v := val% «verify_tables» "block_index_mle") (by unfold vtAllocVars; simp)]
+      · exact ⟨_, mL, by simp only [p 14 (by norm_num)]; rfl, le_rfl⟩
+      · exact ⟨_, mB, by simp only [p 16 (by norm_num)]; rfl, le_rfl⟩
+    have mR91 : (w (val% «verify_tables» "zc_rounds"), 105) ∈ H.bufs B := by
+      have := ownb 91 (by norm_num) _ z91 _ (ownW_getD_Z H B (k := 0) (by norm_num))
+      have e : min 105 (3 * (H.n + 1)) + (105 - 3 * (H.n + 1)) = 105 := by omega
+      simpa [zcRoundsW_len, List.length_take, e] using this
+    have mR92 : (w (val% «verify_tables» "zc_cprod"), 35) ∈ H.bufs B := by
+      have := ownb 92 (by norm_num) _ z92 _ (ownW_getD_Z H B (k := 1) (by norm_num))
+      have e : min 35 (H.n + 1) + (34 - H.n) = 35 := by omega
+      simpa [zcCprodW, List.length_take, e] using this
+    have mR94 : (w (val% «verify_tables» "zc_peq"), 35) ∈ H.bufs B := by
+      have := ownb 94 (by norm_num) _ z94 _ (ownW_getD_Z H B (k := 3) (by norm_num))
+      have e : min 35 (H.n + 1) + (34 - H.n) = 35 := by omega
+      simpa [List.length_take, e] using this
+    have LZ := vtZ_inBuf (rd := rd) hl wgn hn34 (bufs := H.bufs B) mR91 mR92
+      ⟨_, mCu, 13, by rw [h4], by omega⟩
+      ⟨_, mS, winTabAt, by rw [p 15 (by norm_num)]; rfl, by simp only; decide⟩
+      (gcRc_of_lowDef (by norm_num) hlow) (by rw [p 15 (by norm_num)]; exact (vt_expTablesAt mSq).2.2.2) (by rw [wcell]; exact wwin)
+    have LF := vtF_loadsInBuf (rd := rd) (w := w) hl (bufs := H.bufs B)
+      ⟨_, mF, 0, by rw [p 9 (by norm_num), pow_zero, mul_one]; rfl, by omega⟩
+      ⟨_, mCu, 15 + 3 * H.n, by
+        rw [zc5, h4, mul_assoc, mul_assoc, ← pow_add, ← pow_add, show 13 + (2 + 3 * H.n) = 15 + 3 * H.n by omega],
+        by omega⟩
+      hkbt zgn (fun t ht ↦ vt_n_ge hr ht)
+      ⟨_, mR92, 0, by rw [zCp]; simp, by omega⟩ ⟨_, mR94, 0, by rw [zPe]; simp, by omega⟩
+    have LT := vtZt_inBuf (rd := rd) (w := w) (args := H.args B) (bufs := H.bufs B)
+      (by rw [p 11 (by norm_num)]; exact mP)
+    intro d p' off hs
+    exact forall_vtPre (P := fun s ↦ ∀ d p' off, s = .atom (.load d p' off) →
+      InBuf (vtσ rd w (H.args B)) (H.bufs B) p' off) (conv LS) (conv LB) (conv LZ) (conv LF)
+      (conv LT) _ hs d p' off rfl
+
 end
 
 end LeanVM.Guest.B1.Tables
