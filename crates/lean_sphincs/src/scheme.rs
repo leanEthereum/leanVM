@@ -238,15 +238,10 @@ pub fn sign(secret_key: &SecretKey, message: &Message) -> LeanSphincsSignature {
     let r = prf_msg(&sk.sk_prf, &sk.pk_seed, message);
     let (idx, leaves) = index_and_leaves(&pk, &r, message);
     let (mut signed, fors) = fors_open(sk, &OtsKey::of_index(0, idx), &leaves);
-    let mut layers = [LayerSignature {
-        counter: 0,
-        wots: [[0; N]; V],
-    }; LAYERS];
     let mut paths = [[0; N]; H];
-    for (layer, signature) in layers.iter_mut().enumerate() {
+    let layers = core::array::from_fn(|layer| {
         let key = OtsKey::of_index(layer, idx);
         let (counter, wots) = wots_sign(sk, &key, &signed).expect("a codeword within C_max counters (see `sign`)");
-        *signature = LayerSignature { counter, wots };
         let levels = if layer == LAYERS - 1 {
             core::mem::take(&mut top)
         } else {
@@ -256,7 +251,8 @@ pub fn sign(secret_key: &SecretKey, message: &Message) -> LeanSphincsSignature {
             *node = levels[z][(key.leaf as usize >> z) ^ 1];
         }
         signed = levels[LAYER_HEIGHTS[layer]][0];
-    }
+        LayerSignature { counter, wots }
+    });
     LeanSphincsSignature {
         randomizer: r,
         fors,
@@ -315,45 +311,25 @@ mod tests {
         (known_message(), pk, signature)
     }
 
-    /// What each layer signs: the FORS public key, then the lower layers' roots.
-    fn signed_by_layer(
-        pk: &LeanSphincsPublicKey,
-        message: &Message,
-        signature: &LeanSphincsSignature,
-    ) -> [Digest; LAYERS] {
-        let (pk_seed, (idx, leaves)) = (&pk.pk_seed, index_and_leaves(pk, &signature.randomizer, message));
-        let mut signed = fors_recover(pk_seed, &OtsKey::of_index(0, idx), &leaves, &signature.fors);
-        core::array::from_fn(|layer| {
-            let (key, layer_sig) = (OtsKey::of_index(layer, idx), &signature.layers[layer]);
-            let (_, leaf) = wots_leaf(pk_seed, &key, &signed, layer_sig.counter, &layer_sig.wots).unwrap();
-            let this = signed;
-            signed = tree_fold(pk_seed, &key, leaf, signature.path(layer));
-            this
-        })
-    }
-
-    /// `verify` without the target-sum check: the root a signature reaches, and each layer's digit sum.
+    /// `verify` without the target-sum check: what each layer signs (the FORS public key, then the lower layers'
+    /// roots) and its digit sum, then the root the signature reaches.
     fn root_of_any_sum(
         pk: &LeanSphincsPublicKey,
         message: &Message,
         signature: &LeanSphincsSignature,
-    ) -> (Digest, Vec<usize>) {
+    ) -> ([(Digest, usize); LAYERS], Digest) {
         let pk_seed = &pk.pk_seed;
         let (idx, leaves) = index_and_leaves(pk, &signature.randomizer, message);
         let mut signed = fors_recover(pk_seed, &OtsKey::of_index(0, idx), &leaves, &signature.fors);
-        let mut sums = Vec::new();
-        for (layer, layer_sig) in signature.layers.iter().enumerate() {
-            let key = OtsKey::of_index(layer, idx);
+        let layers = core::array::from_fn(|layer| {
+            let (key, layer_sig) = (OtsKey::of_index(layer, idx), &signature.layers[layer]);
             let x = digits(&encoding(pk_seed, &key, &signed, layer_sig.counter));
-            sums.push(x.iter().map(|&digit| usize::from(digit)).sum());
-            let end = |i: usize| {
-                let at = usize::from(x[i]);
-                chain(pk_seed, &key, i, at, CHAIN_LEN - 1 - at, layer_sig.wots[i])
-            };
-            let leaf = wots_pk(pk_seed, &key, &core::array::from_fn(end));
+            let leaf = wots_pk(pk_seed, &key, &chain_ends(pk_seed, &key, &x, &layer_sig.wots));
+            let this = (signed, x.iter().map(|&digit| usize::from(digit)).sum());
             signed = tree_fold(pk_seed, &key, leaf, signature.path(layer));
-        }
-        (signed, sums)
+            this
+        });
+        (layers, signed)
     }
 
     /// Where each part of a signature starts: the FORS openings, then each layer's counter, chain values and path.
@@ -385,9 +361,9 @@ mod tests {
             let case_signature = LeanSphincsSignature::from_bytes(case_signature.try_into().unwrap());
             assert!(!verify(&case_pk, case_message, &case_signature), "{name}");
             if name.starts_with("digit_sum") {
-                let (root, sums) = root_of_any_sum(&pk, &message, &case_signature);
+                let (layers, root) = root_of_any_sum(&pk, &message, &case_signature);
                 assert_eq!((case_pk, *case_message, root), (pk, message, pk.root), "{name}");
-                off_sums.push(sums);
+                off_sums.push(layers.map(|(_, sum)| sum));
             } else {
                 let diff: Vec<u8> = case
                     .iter()
@@ -407,7 +383,7 @@ mod tests {
             [t, t, low],
             [t, t, high],
         ];
-        assert_eq!(off_sums, want.map(Vec::from));
+        assert_eq!(off_sums, want);
     }
 
     /// Writes the known-answer files from the known seed and message. Run once with `--ignored`.
@@ -473,9 +449,9 @@ mod tests {
             );
         }
         let sk = ExpandedKey::new(&seed);
-        let signed = signed_by_layer(&pk, &message, &signature);
+        let (layers, _) = root_of_any_sum(&pk, &message, &signature);
         let (idx, _) = index_and_leaves(&pk, &signature.randomizer, &message);
-        for (layer, signed) in signed.iter().enumerate() {
+        for (layer, (signed, _)) in layers.iter().enumerate() {
             let key = OtsKey::of_index(layer, idx);
             for target in [TARGET_SUM - 1, TARGET_SUM + 1] {
                 let (counter, x) = (0..)

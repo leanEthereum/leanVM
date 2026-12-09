@@ -106,9 +106,7 @@ pub(crate) fn wots_sign(sk: &ExpandedKey, key: &OtsKey, message: &Digest) -> Opt
         input[PREFIX_LEN + N..].copy_from_slice(&c.to_be_bytes());
         codeword(&keccak256::hash(&input)).map(|x| (c, x))
     })?;
-    let secrets = wots_secrets(sk, key);
-    let signature = core::array::from_fn(|i| chain(pk_seed, key, i, 0, x[i] as usize, secrets[i]));
-    Some((c, signature))
+    Some((c, wots_open(sk, key, &x)))
 }
 
 /// `Wots.leaf`: the one-time public key a claimed signature recovers, and the codeword it opens at, or `None` if its
@@ -121,11 +119,15 @@ pub fn wots_leaf(
     signature: &[Digest; V],
 ) -> Option<([u8; V], Digest)> {
     let x = codeword(&encoding(pk_seed, key, message, c))?;
-    let ends = core::array::from_fn(|i| {
+    Some((x, wots_pk(pk_seed, key, &chain_ends(pk_seed, key, &x, signature))))
+}
+
+/// Each chain's end, from the value at its digit's position.
+pub(crate) fn chain_ends(pk_seed: &PkSeed, key: &OtsKey, x: &[u8; V], values: &[Digest; V]) -> [Digest; V] {
+    core::array::from_fn(|i| {
         let start = x[i] as usize;
-        chain(pk_seed, key, i, start, CHAIN_LEN - 1 - start, signature[i])
-    });
-    Some((x, wots_pk(pk_seed, key, &ends)))
+        chain(pk_seed, key, i, start, CHAIN_LEN - 1 - start, values[i])
+    })
 }
 
 /// `wots_pkGen`: the leaf of a one-time key, from the secret key, what building a
@@ -136,8 +138,7 @@ pub(crate) fn wots_public_leaf(sk: &ExpandedKey, key: &OtsKey) -> Digest {
     wots_pk(&sk.pk_seed, key, &ends)
 }
 
-/// The chain values that open `x`, for tests.
-#[cfg(test)]
+/// The value of each chain at its digit's position.
 pub(crate) fn wots_open(sk: &ExpandedKey, key: &OtsKey, x: &[u8; V]) -> [Digest; V] {
     let secrets = wots_secrets(sk, key);
     core::array::from_fn(|i| chain(&sk.pk_seed, key, i, 0, x[i] as usize, secrets[i]))
