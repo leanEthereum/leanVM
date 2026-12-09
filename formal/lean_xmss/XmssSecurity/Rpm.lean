@@ -4350,9 +4350,7 @@ namespace XmssSecurity
 /-- The model's constant: the verification's calls in each lane and lane 1's forgery probes. -/
 def ownModelSlack : Nat := 2 * verifyHashCalls + CappedChain.forgeryProbeCount
 
-theorem ownModelSlack_eq : ownModelSlack = 572 := by
-  simp [ownModelSlack, verifyHashCalls, CappedChain.forgeryProbeCount, numChains, chainLength,
-    winternitzBits, treeHeight]
+theorem ownModelSlack_eq : ownModelSlack = 278 := by decide
 
 /-- **The model at the adversary's own count.** -/
 theorem concreteScheme_security (q : Nat) (adversary : Adversary) (hown : OwnHashBound adversary q)
@@ -4463,7 +4461,7 @@ theorem modelAdversary_own (adversary : Adversary1) (q : Nat) (hadv : OwnBound1 
 /-- The constant of the bound at the adversary's own count: half the model's (the verification's
 calls in each lane and lane 1's forgery probes) plus the guesses of the secret key `S` and of
 `SK.prf`, each at most `2^31 + 1` units `2^-144` (`guesses_le`). -/
-def romAdversaryConstant : Nat := 2 ^ 31 + 287
+def romAdversaryConstant : Nat := 2 ^ 31 + 140
 
 theorem romAdversaryConstant_eq : 2 * romAdversaryConstant = ownModelSlack + 2 * (2 ^ 31 + 1) := by
   rw [ownModelSlack_eq]; rfl
@@ -4507,12 +4505,15 @@ theorem final_arithmetic (q Q : Nat) (hq : q < 2 ^ 143) (hQ : Q ≤ 2 ^ 143 + 2 
 abbrev Adversary2 := LeanXmss.PublicKeyFields → OracleComp (Common.TwoHash.World HashSig.HashOutput
   LeanXmss.ShakeOutput + LeanXmss.SigningOracleSpecFields) LeanXmss.ForgeryFields
 
-theorem leanXmss_security_lt (q : Nat) (hq : q < 2 ^ 143) (main : Adversary2)
+/-- The two seed-guess losses at the caller's actual budget, before rounding. -/
+theorem leanXmss_security_terms (q : Nat) (hq : q < 2 ^ 143) (main : Adversary2)
     (hadv : ∀ pk, IsQueryBoundP (main pk) OwnQuery2 q)
     (hsign : ∀ pk, IsQueryBoundP (main pk) Request2 LeanXmss.lifetime) :
     Pr{let r ← Common.TwoHash.romExperiment LeanXmss.cut
         LeanXmss.RandomPermutationModel.schemeWithHash main}[r.1 = true] ≤
-      ((q + romAdversaryConstant : Nat) : ℝ≥0∞) / ((2 ^ 143 : Nat) : ℝ≥0∞) := by
+      ((2 * q + ownModelSlack : Nat) : ℝ≥0∞) / ((2 ^ 144 : Nat) : ℝ≥0∞) +
+        ((realGameCalls q - keygenQueries : Nat) : ℝ≥0∞) / ((2 ^ 256 : Nat) : ℝ≥0∞) +
+        (q : ℝ≥0∞) / ((2 ^ 256 : Nat) : ℝ≥0∞) := by
   have hQ := realGameCalls_le q hq
   set Q := realGameCalls q
   have hown := adv1_own main q hadv
@@ -4543,9 +4544,17 @@ theorem leanXmss_security_lt (q : Nat) (hq : q < 2 ^ 143) (main : Adversary2)
         ((Q - keygenQueries : Nat) : ℝ≥0∞) / ((2 ^ 256 : Nat) : ℝ≥0∞) +
           ((q : Nat) : ℝ≥0∞) / ((2 ^ 256 : Nat) : ℝ≥0∞) :=
       add_le_add (add_le_add hlanes le_rfl) le_rfl
-    _ ≤ _ := final_arithmetic q Q hq hQ
 
-/-- The published slack, `2^32 - 1`: room above the proof's `2^31 + 287`, so that the slack plus the
+theorem leanXmss_security_lt (q : Nat) (hq : q < 2 ^ 143) (main : Adversary2)
+    (hadv : ∀ pk, IsQueryBoundP (main pk) OwnQuery2 q)
+    (hsign : ∀ pk, IsQueryBoundP (main pk) Request2 LeanXmss.lifetime) :
+    Pr{let r ← Common.TwoHash.romExperiment LeanXmss.cut
+        LeanXmss.RandomPermutationModel.schemeWithHash main}[r.1 = true] ≤
+      ((q + romAdversaryConstant : Nat) : ℝ≥0∞) / ((2 ^ 143 : Nat) : ℝ≥0∞) := by
+  exact (leanXmss_security_terms q hq main hadv hsign).trans
+    (final_arithmetic q _ hq (realGameCalls_le q hq))
+
+/-- The published slack, `2^32 - 1`: room above the proof's `2^31 + 140`, so that the slack plus the
 sponge's one unit in the random-permutation model is `2^32` (`LeanXmss.RandomPermutationModel.securitySlack`). -/
 def romAdversarySlack : Nat := 2 ^ 32 - 1
 
@@ -4607,10 +4616,14 @@ theorem win_eq (log : QueryLog SigningOracleSpecFields) (forgery : Forgery) :
 /-- **leanXMSS in the random-permutation model, from the two-hash scheme over `π`**: the
 statement's game is the two-hash scheme's against the adversary read through the codecs, which
 makes the same queries. -/
-theorem leanXmssStronglyUnforgeable_of_overPermutation
-    (h : StronglyUnforgeable schemeOverPermutation lifetime securitySlack 143) :
-    LeanXmssStronglyUnforgeableVcv := by
-  intro q main hq hn
+theorem forgery_probability_le_of_fields (q : Nat) (bound : ℝ≥0∞)
+    (h : ∀ main, (∀ pk, QueryCostAtMost (main pk) adversaryPermutationCost q) →
+      (∀ pk, QueryCostAtMost (main pk) signingRequestCost lifetime) →
+      Pr{let r ← runWithRandomPermutation (forgeryGame schemeOverPermutation main)}[r = true] ≤ bound)
+    (main : PublicKey → OracleComp (RandomPermutationOracles + SigningOracleSpec) Forgery)
+    (hq : ∀ pk, QueryCostAtMost (main pk) adversaryPermutationCost q)
+    (hn : ∀ pk, QueryCostAtMost (main pk) signingRequestCost lifetime) :
+    Pr{let r ← runWithRandomPermutation (forgeryGame sufCmaSchemeVcv main)}[r = true] ≤ bound := by
   have hgame := Transport.forgeryGame_eq_of_scheme schemeOverPermutation sufCmaSchemeVcv id
     LeanXmss.PublicKeyFields.toPublicKey id (Option.map SignatureFields.toSignature)
     Forgery.fields (id_map _).symm
@@ -4625,13 +4638,19 @@ theorem leanXmssStronglyUnforgeable_of_overPermutation
       forgery.message forgery.signature).trans
       (overPermutation_verify publicKey forgery.fields).symm)
     win_eq main
-  have key := h q
+  have key := h
     (Transport.mapAdversary LeanXmss.PublicKeyFields.toPublicKey
       (Option.map SignatureFields.toSignature) Forgery.fields main)
     (fun pk ↦ Transport.mapAdversary_cost _ _ Forgery.fields main _ pk (hq _))
     (fun pk ↦ Transport.mapAdversary_cost _ _ Forgery.fields main _ pk (hn _))
   rw [← hgame] at key
   exact key
+
+theorem leanXmssStronglyUnforgeable_of_overPermutation
+    (h : StronglyUnforgeable schemeOverPermutation lifetime securitySlack 143) :
+    LeanXmssStronglyUnforgeableVcv := by
+  intro q main hq hn
+  exact forgery_probability_le_of_fields q _ (h q) main hq hn
 
 end RandomPermutationModel
 
