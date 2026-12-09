@@ -110,7 +110,7 @@ A change of the scheme itself (a hash input, an address layout, a size) starts e
 
 The callee contracts are shared with leanSPHINCS. On AArch64 `keccak256::hash`'s contract holds for inputs shorter than 135 bytes (`HashPre`); a change that makes `xmss_verify` call it on a longer input needs a new proof of `hash`, not a wider hypothesis.
 
-After the build, `formal/lean_sig_asm/run/xmss-check.sh` links `xmss_verify` into a static ELF for each architecture and checks a generated witness of the two end theorems on its layout. It needs `clang` with the two musl targets, `rust-lld` and `llvm-objcopy`, and it is not part of `check-all.sh`: run it by hand.
+After the build, `formal/lean_sig_asm/run/xmss-check.sh` links `xmss_verify` into a static ELF for each architecture, checks a generated witness of the two end theorems on its layout, and runs the compiled checker of `LinkedElfVerifyConfined` (`check-linked-elf-xmss-{x64,arm}`) on it. It needs `clang` with the two musl targets, `rust-lld` and `llvm-objcopy`; `check-all.sh lean_sig_asm` and `sig-asm-proofs.yml` run it. It skips an architecture's witness and checker when a placed function has a `.p2align` that pads zero bytes, and says which directives. If the layout it prints for AArch64 differs from `lay` in `XmssAsm/Witness/Arm.lean` after a re-pin, copy the new addresses there and rebuild `XmssAsmWitness`.
 
 ## 4. Before you delete a declaration
 

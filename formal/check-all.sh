@@ -353,6 +353,8 @@ lean_sig_asm() {
   lean_sig_asm/rustc/ingest/faithful.sh || fail "lean_sig_asm: an ingested program is not rustc's (faithful.sh)"
   step "lean_sig_asm: the leanXMSS gates fail on a real change (test-gates-mutation-xmss.sh)"
   lean_sig_asm/run/test-gates-mutation-xmss.sh >&2 || fail "lean_sig_asm: a leanXMSS gate accepts a mutant"
+  step "lean_sig_asm: leanXMSS on a linked ELF of the pinned assembly (xmss-check.sh)"
+  lean_sig_asm/run/xmss-check.sh >&2 || fail "lean_sig_asm: leanXMSS's linked-ELF checks"
   if wants elf; then elf_checks; fi
   axioms lean_sig_asm "NativeRustcX64 $(modules_in lean_sig_asm Arm Native NativeRustc NativeRustcX64)" \
     'Native.*' 'NativeRustc.*' 'NativeRustcX64.*' \

@@ -6,10 +6,13 @@
 #      `XmssVerifier.verify_correct` / `verify_confined` on it with the valid known answer and the
 #      adversarial edge layouts (`elf_witness.py`), and check that witness with Lean, requiring every
 #      `#print axioms` line to be `[propext, Classical.choice, Quot.sound]`.
+#      Then the compiled checker of `XmssAsm.Statement.Binary{X64,Arm}.LinkedElfVerifyConfined`
+#      (`check-linked-elf-xmss-{x64,arm}`) must accept the file: its decoded bytes are the proved
+#      programs at a layout that `verify{X64,Arm}Elf` accepts, and `_start` calls `xmss_verify`.
 #      A function with a `.p2align` that pads zero bytes cannot be placed by Kraken's layout, which
 #      gives every directive a positive size: `elf_witness.py` then exits 3 and names the
-#      directives, and this script skips that architecture's witness with that reason. In the
-#      current pin, x86-64 `xmss_verify` has two such pads.
+#      directives, and this script skips that architecture's witness and compiled checker with
+#      that reason. In the current pin, x86-64 `xmss_verify` has two such pads.
 #
 # Usage: formal/lean_sig_asm/run/xmss-check.sh
 # `LAKE_BUILD` overrides the build command (default `lake build`), run from `formal/lean_sig_asm`.
@@ -39,7 +42,8 @@ if [[ "$(tail -n 1 "$tmp/kat.log")" != "$expected" ]]; then
 fi
 
 echo "=== 2. Build the end theorems ==="
-(cd "$native" && "${lake_build[@]}" NativeRustcX64.Xmss NativeRustcArm.Xmss)
+(cd "$native" && "${lake_build[@]}" NativeRustcX64.Xmss NativeRustcArm.Xmss \
+  check-linked-elf-xmss-x64 check-linked-elf-xmss-arm)
 
 # `xmss_verify` kept global (hidden) and called from a stub `_start`.
 link_xmss_elf() {
@@ -66,7 +70,7 @@ check_witness_axioms() {
 
 skipped=()
 for arch in aarch64 x86_64; do
-  echo "=== 3. $arch: link, check-linked-elf.py, elf_witness.py, Lean witness ==="
+  echo "=== 3. $arch: link, check-linked-elf.py, elf_witness.py, Lean witness, check-linked-elf-xmss ==="
   if [[ $arch == x86_64 ]]; then
     link_xmss_elf "$arch" -Wa,-mrelax-relocations=no
   else
@@ -77,17 +81,19 @@ for arch in aarch64 x86_64; do
   python3 "$here/elf_witness.py" --scheme xmss --arch "$arch" --elf "$tmp/xmss_$arch" \
     --kat-hex "$kat" --edge-layouts --out "$tmp/w_xmss_$arch.lean" || status=$?
   if [[ $status -eq 3 ]]; then
-    echo "SKIPPED: $arch Lean witness: a placed function has .p2align pads of zero bytes (named above), which Kraken's layout cannot place"
+    echo "SKIPPED: $arch Lean witness and compiled checker: a placed function has .p2align pads of zero bytes (named above), which Kraken's layout cannot place"
     skipped+=("$arch")
     continue
   elif [[ $status -ne 0 ]]; then
     exit "$status"
   fi
   check_witness_axioms "$tmp/w_xmss_$arch.lean" "$tmp/w_xmss_$arch.log"
+  if [[ $arch == x86_64 ]]; then checker=check-linked-elf-xmss-x64; else checker=check-linked-elf-xmss-arm; fi
+  "$native/.lake/build/bin/$checker" "$tmp/xmss_$arch"
 done
 
 if [[ ${#skipped[@]} -gt 0 ]]; then
-  echo "=== leanXMSS linked-ELF checks passed; Lean witness skipped on: ${skipped[*]} ==="
+  echo "=== leanXMSS linked-ELF checks passed; Lean witness and compiled checker skipped on: ${skipped[*]} ==="
 else
   echo "=== leanXMSS linked-ELF checks passed ==="
 fi
