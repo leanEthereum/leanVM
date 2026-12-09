@@ -2,6 +2,7 @@
 
 use super::cells::{count, pack_16_bytes};
 use super::error::AggregateError;
+use super::statement::{lean_sphincs_packed_cells, lean_xmss_claim_input};
 use lean_sphincs::{LeanSphincsPublicKey, LeanSphincsSignature};
 use lean_vm_core::cpu::to_scalar;
 use lean_xmss::{LeanXmssPublicKey, LeanXmssSignature};
@@ -18,15 +19,17 @@ const _: () = {
 };
 // The guest dispatches on a leaf index a window at a time.
 const _: () = assert!(lean_xmss::LOG_LIFETIME == 32 && lean_xmss::LOG_LIFETIME.is_multiple_of(LX_WINDOW));
-// The guest reads the leanSPHINCS digest as this shape lays it out: the FORS leaves, two windows each, fill the first
-// call's 32 bytes and the second call's first three, the tree index's three bytes follow, the first holding the top
-// leaf's two high bits, then the bottom leaf, a byte each layer below the top one, an unused byte and an unused lane.
+// The guest reads the leanSPHINCS digest as this shape lays it out: each FORS leaf index two halves of 5 bits, the
+// 280 bits filling the first call's 32 bytes and the second call's first three, then the tree index's three bytes, the
+// first holding the top leaf's two high bits, then the bottom leaf: a byte of index per layer below the top one, whose
+// tree has 10 levels. An encoding's input is one block, and the FORS key's fills four, its padding a fifth.
 const _: () = {
     use lean_sphincs::internals::*;
-    assert!(LAYERS == 3 && LAYER_HEIGHTS[0] == TREE_WINDOW && LAYER_HEIGHTS[1] == TREE_WINDOW);
-    assert!(LAYER_HEIGHTS[2] > TREE_WINDOW && LAYER_HEIGHTS[2] - TREE_WINDOW <= 8 && TREE_WINDOW == 8);
-    assert!(FORS_HEIGHT == 2 * FORS_WINDOW && FORS_TREES * FORS_HEIGHT == 280 && MD_BYTES == 35);
-    assert!(TREE_INDEX_BYTES == 3 && LEAF_INDEX_BYTES == 1 && DIGEST_BYTES == 39 && DIGEST_CALLS == 2);
+    assert!(LAYERS == 3 && LAYER_HEIGHTS[0] == 8 && LAYER_HEIGHTS[1] == 8 && LAYER_HEIGHTS[2] == 10);
+    assert!(FORS_HEIGHT == 10 && FORS_TREES == 28 && MD_BYTES == 35);
+    assert!(TREE_INDEX_BYTES == 3 && LEAF_INDEX_BYTES == 1 && DIGEST_BYTES == 39);
+    assert!(ENCODING_INPUT_LEN == 62 && COUNTER_LEN == 4 && PREFIX_LEN == 40);
+    assert!(PREFIX_LEN + FORS_TREES * N == 4 * keccak256::RATE);
 };
 
 /// Named hint entries for a single sub-proof, ordered within each stream.
@@ -97,7 +100,8 @@ pub(super) fn digit_hints(codeword: &[u8], msb_first: bool) -> Vec<F128> {
     codeword.chunks(DIGIT_GROUP).map(|group| count(index(group))).collect()
 }
 
-/// An 18-byte value as the guest reads it: its slot's two cells, its first 16 bytes, then its last two and zeros.
+/// An 18-byte value as the guest reads it: its slot's two cells, its first 16 bytes, then its last two and zeros (a
+/// `KeccakFree` entry too).
 pub(super) fn value_cells(value: &[u8; lean_xmss::internals::N]) -> Vec<F128> {
     let mut tail = [0; 16];
     tail[..2].copy_from_slice(&value[16..]);
@@ -105,123 +109,156 @@ pub(super) fn value_cells(value: &[u8; lean_xmss::internals::N]) -> Vec<F128> {
 }
 const _: () = assert!(lean_xmss::internals::N == 18);
 
-/// One leanXMSS signature's witness: the key's public parameter, its leaf index shifted by each multiple of
-/// `LX_WINDOW` and moved to bit 16 (where a hash input's second cell holds it) and those windows in the exponent,
-/// then the path's siblings a window at a time, the randomizer, the codeword's digits and the chain values they
-/// start from, each value its slot's two cells.
+/// One leanXMSS signature's witness: the cells its claim is the hash of, the leaf index shifted by each multiple of
+/// `LX_WINDOW` and those windows in the exponent, the one-time public key's input ([`wots_stream`]), the digest's bytes in the exponent, and the
+/// `KeccakFree` values: the randomizer, the start of each chain the guest walks, the path's siblings from the leaf up.
 pub(super) fn lean_xmss_hints(
     pk: &LeanXmssPublicKey,
     sig: &LeanXmssSignature,
     message: &lean_xmss::Message,
 ) -> Result<SubHints, AggregateError> {
-    use lean_xmss::internals::{codeword, message_digest, pk_public_param, sig_chain_values, sig_path, sig_randomizer};
-    let index = u64::from(sig.leaf_index());
+    use lean_xmss::internals::*;
+    let (pp, e) = (pk_public_param(pk), sig.leaf_index());
+    let index = u64::from(e);
     let windows = (0..lean_xmss::LOG_LIFETIME).step_by(LX_WINDOW).map(|s| index >> s);
+    let digest = message_digest(sig_randomizer(sig), pp, pk_root(pk), message);
+    let x = codeword(&digest).ok_or(AggregateError::InvalidSignature)?;
+    let values = sig_chain_values(sig);
+    let ends: [Digest; V] = std::array::from_fn(|i| {
+        let start = usize::from(x[i]);
+        chain(pp, e, i, start, CHAIN_LEN - 1 - start, values[i])
+    });
     let mut hints: SubHints = vec![
-        ("lx_param", value_cells(pk_public_param(pk))),
-        ("lx_index", windows.clone().map(|x| F128::new(x << 16, 0)).collect()),
+        ("lx_claim", lean_xmss_claim_input(&(*pk, *message)).to_vec()),
+        ("lx_index", windows.clone().map(|x| F128::new(x, 0)).collect()),
         (
             "lx_windows",
             windows.map(|x| count((x % (1 << LX_WINDOW)) as usize)).collect(),
         ),
+        ("lx_stream", wots_stream(&ends)),
+        ("lx_rand", value_cells(sig_randomizer(sig))),
+        ("lx_digits", digit_hints(&x, true)),
     ];
-    // The root is the key's, which the guest checks against the claim through the key's digest: only the codeword
-    // is needed.
-    let digest = message_digest(pk_public_param(pk), sig.leaf_index(), sig_randomizer(sig), message);
-    let codeword = codeword(&digest).ok_or(AggregateError::InvalidSignature)?;
-    for window in sig_path(sig).chunks(LX_WINDOW) {
-        hints.push(("lx_path", window.iter().flat_map(value_cells).collect()));
+    // Every chain's value, in order: a walked chain's start, an unwalked one's popped for no row (`free_skip`).
+    for i in 0..V {
+        hints.push(("lx_chain", value_cells(&values[i])));
     }
-    hints.push(("randomizer", value_cells(sig_randomizer(sig))));
-    hints.push(("lx_digits", digit_hints(&codeword, false)));
-    for value in sig_chain_values(sig) {
-        hints.push(("chain_starts", value_cells(value)));
+    for sibling in sig_path(sig) {
+        hints.push(("lx_sib", value_cells(sibling)));
     }
     Ok(hints)
 }
 
-/// One leanSPHINCS signature's witness, stream by stream: `PK.seed`, `PK.root` and the randomizer, each value its slot's
-/// two cells; the index without its low 8 v bits, moved to bit 16, and the digest's bytes that spell it, in the
-/// exponent; per FORS tree its secret and path, its leaf's two windows in the exponent and its leaf above the low window
-/// at bit 48; the layers' counters, each the two halves of its big-endian bytes, and their paths; per layer, bottom
-/// first, the encoding digest's bytes in the exponent and the chain values; then `H_msg`'s byte and lane past the
-/// digest.
+/// Blocks of the one-time public key's input `P | ADRSc | ends`.
+pub(super) const LX_LEAF_BLOCKS: usize = 10;
+const _: () = {
+    use lean_xmss::internals::*;
+    assert!(keccak256::permutations(PREFIX_LEN + V * N) == LX_LEAF_BLOCKS && PREFIX_LEN == 40);
+};
+
+/// Grid cells 3 to `last` of a hash input `P | ADRSc | values` padded to `blocks` blocks: cell `m` its lanes `2m - 1`
+/// and `2m`, zero past the last. The prefix's 40 bytes are in none of them.
+fn packed_stream(values: &[u8], blocks: usize, last: usize) -> Vec<F128> {
+    let mut bytes = [&[0; 40][..], values].concat();
+    let len = bytes.len();
+    bytes.resize(blocks * keccak256::RATE + 8, 0);
+    bytes[len] ^= keccak256::PAD_FIRST;
+    bytes[blocks * keccak256::RATE - 1] ^= keccak256::PAD_LAST;
+    let lane = |l: usize| u64::from_le_bytes(bytes[8 * l..][..8].try_into().unwrap());
+    (3..=last).map(|m| F128::new(lane(2 * m - 1), lane(2 * m))).collect()
+}
+
+/// A one-time public key's input `P | ADRSc | ends`, either scheme's, as the guest's grid cells 3 to 85.
+pub(super) fn wots_stream(ends: &[lean_xmss::internals::Digest; lean_xmss::internals::V]) -> Vec<F128> {
+    packed_stream(ends.as_flattened(), LX_LEAF_BLOCKS, 85)
+}
+
+/// One leanSPHINCS signature's witness: its claim's packed cells, the index's pieces and the bytes that spell it in the exponent; `R`, a cell and
+/// its last two bytes in the exponent; each FORS leaf index's halves in the exponent and its high half; the FORS key's
+/// stream of the roots; `H_msg`'s unused byte in the exponent and its unused lane; then per layer, bottom first, the
+/// key's stream and its codeword's bytes in the exponent; and the `KeccakFree` values: each FORS tree's secret and
+/// path, each layer's counter, the starts of the chains the guest walks and the path.
 pub(super) fn lean_sphincs_hints(
     pk: &LeanSphincsPublicKey,
     sig: &LeanSphincsSignature,
     message: &lean_sphincs::Message,
 ) -> Result<SubHints, AggregateError> {
     use lean_sphincs::internals::*;
-    let seed = pk_seed(pk);
-    let digest = h_msg(sig_randomizer(sig), seed, pk_root(pk), message);
+    let (seed, r) = (pk_seed(pk), sig_randomizer(sig));
+    let input = digest_input(r, seed, pk_root(pk), message);
+    let digest = message_digest(r, seed, pk_root(pk), message);
+    let second = keccak256::hash(&[&input[..], &[1]].concat());
     let (idx, leaves) = digest_fields(&digest);
-    // The bottom leaf's byte, the tree index's three before it.
-    let index_byte = DIGEST_BYTES - 1;
+    let (t0, t1) = (idx >> 8, idx >> 16);
+    let pieces = [t1 >> 8, t1, t0, t1 << 40 | (t0 & 0xff), t0 << 40 | (idx & 0xff)];
+    let half = 1 << (FORS_HEIGHT / 2);
     let mut hints: SubHints = vec![
-        ("sp_seed", value_cells(seed)),
-        ("sp_root", value_cells(pk_root(pk))),
-        ("sp_rand", value_cells(sig_randomizer(sig))),
-        (
-            "sp_index",
-            (0..4).map(|v| F128::new((idx >> (8 * v)) << 16, 0)).collect(),
-        ),
+        ("sp_claim", lean_sphincs_packed_cells(&(*pk, *message)).to_vec()),
+        ("sp_index", pieces.map(|v| F128::new(v, 0)).to_vec()),
         (
             "sp_index_windows",
-            (0..4).map(|v| count(digest[index_byte - v].into())).collect(),
+            [38, 37, 36, 35].map(|b| count(digest[b].into())).to_vec(),
         ),
-        (
-            "sp_fors",
-            sig_fors(sig)
-                .iter()
-                .flat_map(|tree| [tree.secret()].into_iter().chain(tree.path()).flat_map(value_cells))
-                .collect(),
-        ),
+        ("sp_rand", vec![pack_16_bytes(r)]),
+        ("sp_rand_tail", vec![count(r[16].into()), count(r[17].into())]),
         (
             "sp_fors_windows",
             leaves
                 .iter()
-                .flat_map(|&s| [count(s % (1 << FORS_WINDOW)), count(s >> FORS_WINDOW)])
+                .flat_map(|&s| [count(s % half), count(s / half)])
                 .collect(),
         ),
         (
             "sp_fors_index",
-            leaves
-                .iter()
-                .map(|&s| F128::new(((s >> FORS_WINDOW) as u64) << 48, 0))
-                .collect(),
+            leaves.iter().map(|&s| F128::new((s / half) as u64, 0)).collect(),
         ),
         (
-            "sp_counters",
-            sig_layers(sig)
-                .iter()
-                .flat_map(|layer| {
-                    let be = layer.counter().to_be_bytes();
-                    [u16::from_le_bytes([be[0], be[1]]), u16::from_le_bytes([be[2], be[3]])]
-                })
-                .map(|half| F128::new(half.into(), 0))
-                .collect(),
-        ),
-        (
-            "sp_path",
-            (0..LAYERS)
-                .flat_map(|layer| sig_path(sig, layer))
-                .flat_map(value_cells)
-                .collect(),
+            "sp_junk",
+            vec![
+                count(second[7].into()),
+                F128::new(u64::from_le_bytes(second[8..16].try_into().unwrap()), 0),
+            ],
         ),
     ];
-    let mut signed = fors_recover(seed, idx, &leaves, sig_fors(sig));
+    let key = OtsKey::of_index(0, idx);
+    let mut roots = [[0; N]; FORS_TREES];
+    for (c, (tree, root)) in sig_fors(sig).iter().zip(&mut roots).enumerate() {
+        hints.push(("sp_fors", value_cells(tree.secret())));
+        for sibling in tree.path() {
+            hints.push(("sp_fors", value_cells(sibling)));
+        }
+        let leaf = fors_leaf(seed, &key, c, leaves[c] as u32, tree.secret());
+        *root = keccak256::path_fold(leaf, leaves[c], tree.path(), |z, i, pair| {
+            fors_node(seed, &key, c, z, i as u32, pair)
+        });
+    }
+    hints.push(("sp_roots", packed_stream(roots.as_flattened(), 5, 34)));
+    let mut signed = fors_pk(seed, &key, &roots);
     for (layer, layer_sig) in sig_layers(sig).iter().enumerate() {
         let key = OtsKey::of_index(layer, idx);
-        let (codeword, leaf) = wots_leaf(seed, &key, &signed, layer_sig.counter(), layer_sig.wots())
+        let (x, leaf) = wots_leaf(seed, &key, &signed, layer_sig.counter(), layer_sig.wots())
             .ok_or(AggregateError::InvalidSignature)?;
-        hints.push(("sp_digits", digit_hints(&codeword, true)));
-        for value in layer_sig.wots() {
-            hints.push(("chain_starts", value_cells(value)));
+        let mut counter = [0; N];
+        counter[..COUNTER_LEN].copy_from_slice(&layer_sig.counter().to_be_bytes());
+        hints.push(("sp_ctr", value_cells(&counter)));
+        let values = layer_sig.wots();
+        let ends: [Digest; V] = std::array::from_fn(|i| {
+            let start = usize::from(x[i]);
+            chain(seed, &key, i, start, CHAIN_LEN - 1 - start, values[i])
+        });
+        hints.push(("sp_stream", wots_stream(&ends)));
+        hints.push(("sp_digits", digit_hints(&x, true)));
+        // Every chain's value, an unwalked one's popped for no row (`free_skip`).
+        for value in values {
+            hints.push(("lx_chain", value_cells(value)));
+        }
+        for sibling in sig_path(sig, layer) {
+            hints.push(("sp_sib", value_cells(sibling)));
         }
         signed = tree_fold(seed, &key, leaf, sig_path(sig, layer));
     }
-    hints.push(("sp_unused", vec![count(digest[DIGEST_BYTES].into())]));
-    let high = u64::from_le_bytes(digest[DIGEST_BYTES + 1..][..8].try_into().unwrap());
-    hints.push(("sp_unused_high", vec![F128::new(high, 0)]));
+    if signed != *pk_root(pk) {
+        return Err(AggregateError::InvalidSignature);
+    }
     Ok(hints)
 }

@@ -29,7 +29,7 @@ const std = @import("std");
 const lpq = @import("lean_pq");
 
 pub fn main() !void {
-    const message: lpq.Message = [_]u8{0x42} ** 32;
+    const message: lpq.Message = [_]u8{0x42} ** 36;
 
     // A testnet key: fromSeed(seed) is the specification's.
     var xmss_key = try lpq.XmssSecretKey.fromSeedPruned([_]u8{0x01} ** 32, 0, 1023);

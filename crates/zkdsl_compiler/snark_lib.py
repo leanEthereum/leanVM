@@ -235,7 +235,7 @@ def keccak(
     (write-once: if `out` was already written, this asserts it equals the
     result). `trunc=1` writes the digest's first 18 bytes as a slot: the second
     cell keeps bytes 16 and 17 and is zero above them. `imm=`, a compile-time
-    64-bit word, is added to the high limb of message cell 1.
+    64-bit word, is added to the high limb of message cell 2.
 
     `state=` makes it the Fiat-Shamir duplex step, with no padding: the eight
     message cells are added to lanes 0..16 of the state whose token `state`
@@ -272,7 +272,17 @@ def keccak_cells(
     _ = cells, out, state, len, final, trunc, imm
 
 
-def range_check(a, b, c, d) -> None:
-    """One `RANGE` instruction: each of the four cells holds a word below 2^16
-    (its high limb zero). A literal 0 names a shared zero cell."""
-    _ = a, b, c, d
+def free_skip(*, free: str) -> None:
+    """Pop the hint stream `free`'s next entry for no `KECCAK`: it keeps a loop's
+    pops per iteration constant."""
+
+
+def keccak_row(cells, out, *, tok=None, imm: Optional[int] = None, free: Optional[str] = None, **flags) -> None:
+    """One `KECCAK` with every operand named and no padding added: `cells` the
+    nine message cells (a list; a literal 0 the shared zero cell, the 7th and
+    8th read as a run), `out` the stack run the flags write (`out`, `out + 1`,
+    the token at `out + 2`), `tok` a linked row's token, `free` the hint stream
+    of the hinted value. `flags` are `isa::KeccakFlags`'s: `odd`, `w0`, `w1`,
+    `trunc`, `more`, `cont`, `kp`, `start`, `chain`, `node_l`, `node_r`, `dig`,
+    `enc` (0 or 1), `shift` and `sw` (0 to 7)."""
+    _ = cells, out, tok, imm, free, flags

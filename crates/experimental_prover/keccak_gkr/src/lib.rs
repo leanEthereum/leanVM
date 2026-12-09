@@ -104,7 +104,7 @@ use primitives::hash::STATE_LANES;
 use primitives::multilinear::eq_table;
 use primitives::transcript::ProverState;
 use protocol::{Claim, dot, first_claim};
-use verifier::keccak::{LANE_BITS, OUTPUT_WORDS, PIECE_LANE, output_words};
+use verifier::keccak::{OUTPUT_WORDS, WORD_BITS, output_words};
 
 mod basis;
 #[cfg(all(target_arch = "x86_64", target_feature = "avx2", target_feature = "pclmulqdq"))]
@@ -144,6 +144,8 @@ pub use witness::{Shape, Witness};
 pub struct OutputClaim {
     pub instance: Vec<F128>,
     pub lanes: [F128; OUTPUT_WORDS],
+    /// The input words (`verifier::keccak::input_words`) at `instance`, if the caller claims them.
+    pub input_values: Vec<F128>,
 }
 
 impl OutputClaim {
@@ -176,6 +178,7 @@ impl OutputClaim {
         Self {
             instance,
             lanes: lanes.map(F128Unreduced::reduce),
+            input_values: Vec::new(),
         }
     }
 }
@@ -191,15 +194,6 @@ fn first(shape: Shape, output: &OutputClaim, segment: Vec<F128>, r_lane: &[F128]
     claim
 }
 
-/// The piece of committed segment `m`'s input state (`m >= 1`), the low 16 bits of its lane [`PIECE_LANE`], as a
-/// word at `instance`.
-fn committed_piece(shape: Shape, committed: &[F64], instance: &[F128], m: usize) -> F128 {
-    let n = shape.n();
-    let lane = &committed[(STATE_LANES * m + PIECE_LANE) * n..][..n];
-    let pieces = parallel::map_collect(n, |i| F64(verifier::keccak::piece(lane[i].0)));
-    primitives::multilinear::mle_eval_par(&pieces, instance)
-}
-
 impl Witness {
     /// Reduce "the committed states follow Keccak-f, to an output satisfying `output`" to
     /// openings of the commitment. `committed` is the WHOLE committed block, spare slots and
@@ -213,28 +207,16 @@ impl Witness {
             "the openings are claims on the whole committed block"
         );
         let instance = &output.instance;
-        // The committed segments' pieces, then one message: the first claim is multilinear in the segment and word
-        // coordinates.
-        let pieces: Vec<F128> = (1..shape.segments())
-            .map(|m| committed_piece(shape, committed, instance, m))
-            .collect();
-        ps.add_scalars(&pieces);
-        ps.grind(fiat_shamir::grinding_bits((shape.seg_log() + LANE_BITS) as u128));
-        let (segment, r_lane) = (ps.sample_vec(shape.seg_log()), ps.sample_vec(LANE_BITS));
-        // The committed outputs are opened on their lanes alone: their pieces are the ones sent above.
-        let lanes = first(shape, output, segment.clone(), &r_lane);
-        let (folded, committed_value) =
-            tracing::info_span!("Outputs").in_scope(|| open::output_claim(shape, committed, instance, &lanes));
-        if shape.segments() > 1 {
-            ps.add_scalar(committed_value);
-        }
-        let words = eq_table(&r_lane);
-        let segments = eq_table(&segment);
-        let mut first = lanes.clone();
-        for z in 0..16 {
-            first.weights[64 * PIECE_LANE + z] += words[STATE_LANES] * F128::new(1 << z, 0);
-        }
-        first.value += committed_value + words[STATE_LANES] * dot(&segments[..shape.segments() - 1], &pieces);
+        // One message: the first claim is multilinear in the segment and word coordinates.
+        ps.grind(fiat_shamir::grinding_bits((shape.seg_log() + WORD_BITS) as u128));
+        let (segment, r_word) = (ps.sample_vec(shape.seg_log()), ps.sample_vec(WORD_BITS));
+        let mut first = first(shape, output, segment, &r_word);
+        // Every slot's slices at the instance point: the committed outputs' part of the first claim, then their
+        // opening with the input words.
+        let slices = tracing::info_span!("Slot slices").in_scope(|| open::slot_slices(shape, committed, instance));
+        let committed_value = dot(&slices, &open::slot_weights(shape, &first, 1, shape.segments() - 1));
+        ps.add_scalar(committed_value);
+        first.value += committed_value;
 
         let mut claim = first.clone();
         let mut scratch = prover::Scratch::new(shape);
@@ -243,9 +225,16 @@ impl Witness {
                 .in_scope(|| prover::prove_layer(ps, self, &mut scratch, step, &claim));
         }
         let _span = tracing::info_span!("Openings").entered();
-        let outputs =
-            (shape.segments() > 1).then(|| open::open_outputs(ps, shape, instance, &lanes, committed_value, folded));
+        let values = open::open_values(
+            ps,
+            shape,
+            instance,
+            &first,
+            committed_value,
+            &output.input_values,
+            slices,
+        );
         let inputs = open::open_inputs(ps, self, committed, &claim);
-        Openings { outputs, inputs }
+        Openings { inputs, values }
     }
 }

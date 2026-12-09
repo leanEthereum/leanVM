@@ -6,7 +6,7 @@
  * Handles are opaque and must be destroyed exactly once with their matching destroy function.
  * Buffers returned through lpq_buffer must be released with lpq_buffer_free exactly once.
  *
- * Public keys are 36 bytes and messages 32 bytes. Secret keys in both schemes are their 32-byte seed.
+ * Public keys and messages are 36 bytes. Secret keys in both schemes are their 32-byte seed.
  * leanXMSS signatures are 1894 bytes and leanSPHINCS signatures are 9930 bytes.
  *
  * A VRF key is a 32-byte seed and slots [start, end), end <= 2^31. VRF roots are 32 bytes and
@@ -73,8 +73,8 @@ void lpq_sphincs_secret_key_destroy(lpq_sphincs_secret_key *key);
 int32_t lpq_sphincs_verify(const uint8_t *public_key, size_t public_key_len, const uint8_t *message, size_t message_len, const uint8_t *signature, size_t signature_len);
 
 /*
- * Raw signatures are concatenated fixed-width records of public key (36) | message (32) |
- * signature: 1962-byte records for leanXMSS and 9998-byte records for leanSPHINCS. Children are
+ * Raw signatures are concatenated fixed-width records of public key (36) | message (36) |
+ * signature: 1966-byte records for leanXMSS and 10002-byte records for leanSPHINCS. Children are
  * at most 16 aggregates; the call neither consumes nor retains them.
  */
 int32_t lpq_aggregate_create(lpq_aggregate *const *children, size_t child_count, const uint8_t *xmss, size_t xmss_count, const uint8_t *sphincs, size_t sphincs_count, lpq_aggregate **out);
@@ -84,14 +84,14 @@ int32_t lpq_aggregate_create(lpq_aggregate *const *children, size_t child_count,
  */
 int32_t lpq_aggregate_create_only(lpq_aggregate *const *children, size_t child_count, const uint8_t *xmss, size_t xmss_count, const uint8_t *sphincs, size_t sphincs_count, const uint8_t *xmss_claims, size_t xmss_claim_count, const uint8_t *sphincs_claims, size_t sphincs_claim_count, lpq_aggregate **out);
 /*
- * Verifies that a proof proves exactly these claims, given as concatenated 68-byte public key (36)
- * | message (32) records in any order; a repeated claim counts once. A returned handle is always a
+ * Verifies that a proof proves exactly these claims, given as concatenated 72-byte public key (36)
+ * | message (36) records in any order; a repeated claim counts once. A returned handle is always a
  * verified aggregate.
  */
 int32_t lpq_aggregate_from_bytes(const uint8_t *data, size_t len, const uint8_t *xmss_claims, size_t xmss_count, const uint8_t *sphincs_claims, size_t sphincs_count, lpq_aggregate **out);
 /* The proof alone, without its claims. */
 int32_t lpq_aggregate_to_bytes(lpq_aggregate *aggregate, lpq_buffer *out);
-/* Claims are concatenated 68-byte public key (36) | message (32) records, strictly sorted. */
+/* Claims are concatenated 72-byte public key (36) | message (36) records, strictly sorted. */
 int32_t lpq_aggregate_xmss_claims(lpq_aggregate *aggregate, lpq_buffer *out);
 int32_t lpq_aggregate_sphincs_claims(lpq_aggregate *aggregate, lpq_buffer *out);
 void lpq_aggregate_destroy(lpq_aggregate *aggregate);

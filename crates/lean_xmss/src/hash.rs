@@ -1,17 +1,9 @@
-//! The tweakable hash `Th(P, A, M) = Truncate_n(H(P | A | M))`, `H` the leanVM hash
-//! ([`keccak256::hash`], Keccak-256), its address and the address types. `P | A` is 32 bytes,
-//! and every `n`-byte value in `M` sits in a 32-byte slot ([`slot`]): its bytes, then zeros.
-//!
-//! An address's `lo` is the leaf index, or for a node at `level` its index above the
-//! [`NODE_WINDOW`]-level window it is in, the level then in `hi` and the index's bits inside the
-//! window in `sub`. A secret's and a chain step's `hi` is the chain index. The address's first
-//! 6 bytes hold `lo` alone: they and `P`'s last two bytes are one cell per signature or window, the
-//! other 8 bytes a constant of the hash.
+//! The tweakable hash `Th(P, A, x) = Truncate_n(H(P | A | x))`, `H` Keccak-256 ([`keccak256::hash`]), `A` FIPS 205's
+//! 22-byte compressed address and `x` the values concatenated, no padding: value `k` of `x` starts at byte `40 + n k`.
 
 use core::ops::RangeInclusive;
 
 use keccak256::Hasher;
-pub use keccak256::{ADDRESS_LEN, SLOT_LEN, slot};
 
 use crate::*;
 
@@ -22,125 +14,69 @@ pub type Digest = [u8; N];
 pub const PUBLIC_PARAM_LEN: usize = N;
 pub type PublicParam = [u8; PUBLIC_PARAM_LEN];
 
-const _: () = assert!(PUBLIC_PARAM_LEN + ADDRESS_LEN == SLOT_LEN && N <= SLOT_LEN);
+/// Bytes of a compressed address `ADRSc`.
+pub const ADRS_LEN: usize = 22;
+pub type Adrs = [u8; ADRS_LEN];
+/// Bytes of `P | A`, where the values start.
+pub const PREFIX_LEN: usize = PUBLIC_PARAM_LEN + ADRS_LEN;
 
-// Hash types (the low five bits of the address's byte 10).
-pub(crate) const TWEAK_PRF: u8 = 0;
-pub const TWEAK_CHAIN: u8 = 1;
-pub const TWEAK_LEAF: u8 = 2;
-pub const TWEAK_NODE: u8 = 3;
-pub(crate) const TWEAK_PARAMETER: u8 = 5;
+// Address types, FIPS 205's numbering.
+pub const ADRS_CHAIN: u8 = 0;
+pub const ADRS_WOTS_PK: u8 = 1;
+pub const ADRS_TREE: u8 = 2;
+/// A chain's secret start.
+pub const ADRS_WOTS_PRF: u8 = 5;
 /// A pruned key's surrogate nodes: the specification's key, over every leaf, has none.
-pub(crate) const TWEAK_SURROGATE: u8 = 6;
-pub(crate) const TWEAK_RANDOMIZER: u8 = 7;
-pub const TWEAK_MSG: u8 = 12;
+pub const ADRS_SURROGATE: u8 = 8;
+/// The public parameter (`word2 = 0`) and a signature's first randomizer (`word2 = 1`).
+pub const ADRS_KEYS: u8 = 9;
 
-/// Levels a node's address splits its index at: the bits of the index inside the window are a constant of the
-/// verifier's code, those above it one cell per window.
-pub const NODE_WINDOW: usize = 8;
-
-/// The address of a hash call: its type, a chain step, and three fields, `hi < 2^24`,
-/// `sub < 2^8` and `lo`.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
-pub struct Tweak {
-    t: u8,
-    step: u8,
-    hi: u32,
-    sub: u8,
-    lo: u32,
+/// `ADRSc = layer (1) | tree (8) | type (1) | keypair (4) | word2 (4) | word3 (4)`, big endian, at layer 0 and tree 0.
+pub fn adrs(typ: u8, keypair: u32, word2: u32, word3: u32) -> Adrs {
+    let mut out = [0; ADRS_LEN];
+    out[9] = typ;
+    out[10..14].copy_from_slice(&keypair.to_be_bytes());
+    out[14..18].copy_from_slice(&word2.to_be_bytes());
+    out[18..22].copy_from_slice(&word3.to_be_bytes());
+    out
 }
 
-pub fn tweak(t: u8, hi: u32, lo: u32) -> Tweak {
-    debug_assert!(t < 32 && hi < 1 << 24);
-    Tweak {
-        t,
-        step: 0,
-        hi,
-        sub: 0,
-        lo,
-    }
-}
-
-/// The address of node `j` at `level` of type `t`: `lo` the index above the window `level` is in (`j` itself at level
-/// 0), `sub` its bits below, `level` in `hi`. Injective in `j` for a level, as `level` fixes the split.
-pub fn node_tweak(t: u8, level: usize, j: u32) -> Tweak {
-    let shift = NODE_WINDOW * level.div_ceil(NODE_WINDOW) - level;
-    Tweak {
-        t,
-        step: 0,
-        hi: level as u32,
-        sub: (j & ((1 << shift) - 1)) as u8,
-        lo: j >> shift,
-    }
-}
-
-impl Tweak {
-    /// The same address at chain step `step < 8`.
-    pub fn step(self, step: usize) -> Self {
-        debug_assert!(step < 8);
-        Self {
-            step: step as u8,
-            ..self
-        }
-    }
-}
-
-/// The 14 bytes that follow `P` in a hash input ([`keccak256::address`]), `mid` zero.
-pub fn address(tw: &Tweak) -> [u8; ADDRESS_LEN] {
-    keccak256::address(tw.lo, 0, tw.hi, tw.sub, tw.t, tw.step)
-}
-
-/// Values in their slots, concatenated.
-pub fn slots<const K: usize>(values: &[Digest; K]) -> [[u8; SLOT_LEN]; K] {
-    values.each_ref().map(slot)
-}
-
-/// Permutations the leanVM hash spends on a hash input whose payload is
-/// `payload` bytes: one per 136-byte block, the last holding the padding.
+/// Permutations Keccak-256 spends on `Th` of a `payload`-byte `x`.
 pub const fn blocks(payload: usize) -> usize {
-    keccak256::permutations(PUBLIC_PARAM_LEN + ADDRESS_LEN + payload)
+    keccak256::permutations(PREFIX_LEN + payload)
 }
 
 /// A hasher that has absorbed `P | A`.
-pub fn hasher(pp: &PublicParam, tw: &Tweak) -> Hasher {
-    keccak256::prefixed_hasher(pp, &address(tw))
+pub fn hasher(pp: &PublicParam, a: &Adrs) -> Hasher {
+    keccak256::prefixed_hasher(pp, a)
 }
 
 /// `Th` over a byte payload.
-pub fn th(pp: &PublicParam, tw: &Tweak, payload: &[u8]) -> Digest {
-    keccak256::truncate(hasher(pp, tw).update(payload).finalize())
+pub fn th(pp: &PublicParam, a: &Adrs, payload: &[u8]) -> Digest {
+    keccak256::truncate(hasher(pp, a).update(payload).finalize())
 }
 
-/// `Th` over a concatenation of values, each in its slot: a Merkle node or a leaf.
-pub(crate) fn th_digests<const K: usize>(pp: &PublicParam, tw: &Tweak, values: &[Digest; K]) -> Digest {
-    th(pp, tw, slots(values).as_flattened())
+/// `Th` over `K` values, concatenated.
+pub fn th_digests<const K: usize>(pp: &PublicParam, a: &Adrs, values: &[Digest; K]) -> Digest {
+    th(pp, a, values.as_flattened())
 }
 
 /// [`th`] of many inputs at once, through the batched hash, each payload `K` fields of `L` bytes: in order.
 #[cfg(feature = "std")]
 pub(crate) fn th_many<const L: usize, const K: usize>(
     pp: &PublicParam,
-    inputs: impl ExactSizeIterator<Item = (Tweak, [[u8; L]; K])>,
+    inputs: impl ExactSizeIterator<Item = (Adrs, [[u8; L]; K])>,
 ) -> Vec<Digest> {
-    let len = PUBLIC_PARAM_LEN + ADDRESS_LEN + K * L;
+    let len = PREFIX_LEN + K * L;
     let mut data = Vec::with_capacity(inputs.len() * len);
-    for (tw, payload) in inputs {
+    for (a, values) in inputs {
         data.extend_from_slice(pp);
-        data.extend_from_slice(&address(&tw));
-        data.extend_from_slice(payload.as_flattened());
+        data.extend_from_slice(&a);
+        data.extend_from_slice(values.as_flattened());
     }
     let mut out = vec![[0; keccak256::OUT_LEN]; data.len() / len];
     keccak256::hash_many(&data, len, out.as_flattened_mut());
     out.into_iter().map(keccak256::truncate).collect()
-}
-
-/// [`th_digests`] of many inputs at once, in order.
-#[cfg(feature = "std")]
-pub(crate) fn th_many_digests<const K: usize>(
-    pp: &PublicParam,
-    inputs: impl ExactSizeIterator<Item = (Tweak, [Digest; K])>,
-) -> Vec<Digest> {
-    th_many(pp, inputs.map(|(tw, values)| (tw, slots(&values))))
 }
 
 /// The seed the scheme derives every secret from, [`scheme_seed`] of a key's seed:
@@ -160,11 +96,11 @@ pub fn scheme_seed(seed: &SecretKey) -> SchemeSeed {
     SchemeSeed(Hasher::new().update(SEED_TAG).update(seed).finalize())
 }
 
-/// The public parameter of the key of `seed` over `leaves`, `Th(0, A, S | LE_32(first) | LE_32(last))`:
-/// keys of one seed over different ranges share no input of `Th`, unless their public parameters collide.
+/// The public parameter of the key of `seed` over `leaves`, `Th(0, ADRSc(KEYS, 0, 0, 0), S | LE_32(first) |
+/// LE_32(last))`: keys of one seed over different ranges share no input of `Th`, unless their public parameters collide.
 pub fn public_param(seed: &SchemeSeed, leaves: &RangeInclusive<LeafIndex>) -> PublicParam {
     keccak256::truncate(
-        hasher(&[0; PUBLIC_PARAM_LEN], &tweak(TWEAK_PARAMETER, 0, 0))
+        hasher(&[0; PUBLIC_PARAM_LEN], &adrs(ADRS_KEYS, 0, 0, 0))
             .update(seed.as_bytes())
             .update(&leaves.start().to_le_bytes())
             .update(&leaves.end().to_le_bytes())

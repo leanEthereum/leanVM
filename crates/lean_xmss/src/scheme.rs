@@ -125,8 +125,12 @@ pub fn sign(sk: &LeanXmssExpandedSecretKey, message: &Message, leaf_index: LeafI
         sk.tree.leaves.contains(&leaf_index),
         "leaf index {leaf_index} is outside the pruned key's range"
     );
-    let (pp, seed) = (&sk.public_key.public_param, scheme_seed(&sk.key_seed));
-    let (randomizer, chain_values) = wots_sign(pp, &seed, leaf_index, message).expect("an admissible encoding");
+    let (pp, root, seed) = (
+        &sk.public_key.public_param,
+        &sk.public_key.merkle_root,
+        scheme_seed(&sk.key_seed),
+    );
+    let (randomizer, chain_values) = wots_sign(pp, root, &seed, leaf_index, message).expect("an admissible encoding");
     LeanXmssSignature {
         leaf_index,
         randomizer,
@@ -207,10 +211,10 @@ impl LeanXmssExpandedSecretKey {
 
 /// verifies a signature for a given message and public key
 pub fn verify(pk: &LeanXmssPublicKey, message: &Message, signature: &LeanXmssSignature) -> bool {
-    let (pp, e) = (&pk.public_param, signature.leaf_index);
-    wots_leaf(pp, e, message, &signature.randomizer, &signature.chain_values).is_some_and(|leaf| {
+    let (pp, root, e) = (&pk.public_param, &pk.merkle_root, signature.leaf_index);
+    wots_leaf(pp, root, e, message, &signature.randomizer, &signature.chain_values).is_some_and(|leaf| {
         let node = |level, j, children: &[Digest; 2]| node(pp, level, j as u32, children);
-        keccak256::path_fold(leaf, e as usize, &signature.path, node) == pk.merkle_root
+        keccak256::path_fold(leaf, e as usize, &signature.path, node) == *root
     })
 }
 
@@ -244,14 +248,19 @@ mod tests {
 
     /// The digits of the signature's digest, codeword or not, and the root it folds to under them: `verify`
     /// without the target-sum check.
-    fn root_of_any_sum(pp: &PublicParam, message: &Message, signature: &LeanXmssSignature) -> ([u8; V], Digest) {
+    fn root_of_any_sum(
+        pp: &PublicParam,
+        root: &Digest,
+        message: &Message,
+        signature: &LeanXmssSignature,
+    ) -> ([u8; V], Digest) {
         let e = signature.leaf_index;
-        let x = digits(&message_digest(pp, e, &signature.randomizer, message));
+        let x = digits(&message_digest(&signature.randomizer, pp, root, message));
         let end = |i| {
             let at = x[i] as usize;
             chain(pp, e, i, at, CHAIN_LEN - 1 - at, signature.chain_values[i])
         };
-        let leaf = wots_leaf_hash(pp, e, &core::array::from_fn(end));
+        let leaf = wots_pk(pp, e, &core::array::from_fn(end));
         let node = |level, j, children: &[Digest; 2]| node(pp, level, j as u32, children);
         (x, keccak256::path_fold(leaf, e as usize, &signature.path, node))
     }
@@ -266,13 +275,16 @@ mod tests {
         let pp = &pk.public_param;
         let signed = sign(&sk, &message, e);
         for target in [TARGET_SUM - 1, TARGET_SUM, TARGET_SUM + 1] {
-            let (randomizer, x) = randomizer_of_sum(pp, e, &message, target);
+            let (randomizer, x) = randomizer_of_sum(pp, &pk.merkle_root, &message, target);
             let signature = LeanXmssSignature {
                 randomizer,
                 chain_values: wots_open(pp, &seed, e, &x),
                 ..signed.clone()
             };
-            assert_eq!(root_of_any_sum(pp, &message, &signature), (x, pk.merkle_root));
+            assert_eq!(
+                root_of_any_sum(pp, &pk.merkle_root, &message, &signature),
+                (x, pk.merkle_root)
+            );
             assert_eq!(
                 verify(&pk, &message, &signature),
                 target == TARGET_SUM,
@@ -292,7 +304,7 @@ mod tests {
         let seed = scheme_seed(&key_seed);
         assert!(verify(&pk, &message, &signature));
         assert_eq!(pk.public_param, public_param(&seed, &(0..=LeafIndex::MAX)));
-        let one_time = wots_sign(&pk.public_param, &seed, signature.leaf_index, &message).unwrap();
+        let one_time = wots_sign(&pk.public_param, &pk.merkle_root, &seed, signature.leaf_index, &message).unwrap();
         assert_eq!(one_time, (signature.randomizer, signature.chain_values));
     }
 
@@ -304,7 +316,15 @@ mod tests {
         let (key_seed, message, pk, signature) = known_answer();
         let (pp, e) = (&pk.public_param, signature.leaf_index);
         let mut level = made_up_level();
-        let leaf = wots_leaf(pp, e, &message, &signature.randomizer, &signature.chain_values).unwrap();
+        let leaf = wots_leaf(
+            pp,
+            &pk.merkle_root,
+            e,
+            &message,
+            &signature.randomizer,
+            &signature.chain_values,
+        )
+        .unwrap();
         let node = |level, j, children: &[Digest; 2]| node(pp, level, j as u32, children);
         level[above(e, CACHED_LEVEL) as usize] =
             keccak256::path_fold(leaf, e as usize, &signature.path[..CACHED_LEVEL], node);
@@ -339,7 +359,7 @@ mod tests {
             let case_signature = LeanXmssSignature::from_bytes(case_signature.try_into().unwrap());
             assert!(!verify(&case_pk, case_message, &case_signature), "{name}");
             if name.starts_with("digit_sum") {
-                let (x, root) = root_of_any_sum(&pk.public_param, &message, &case_signature);
+                let (x, root) = root_of_any_sum(&pk.public_param, &pk.merkle_root, &message, &case_signature);
                 assert_eq!((case_pk, *case_message, root), (pk, message, pk.merkle_root), "{name}");
                 off_sums.push(x.iter().map(|&digit| usize::from(digit)).sum());
             } else {
@@ -414,7 +434,7 @@ mod tests {
         case("public_param", &flip(&pkb, N), &message, &sigb);
         case("message", &pkb, &flip(&message, 0), &sigb);
         for target in [TARGET_SUM - 1, TARGET_SUM + 1] {
-            let (randomizer, x) = randomizer_of_sum(&pp, e, &message, target);
+            let (randomizer, x) = randomizer_of_sum(&pp, &pk.merkle_root, &message, target);
             let forged = LeanXmssSignature {
                 randomizer,
                 chain_values: wots_open(&pp, &seed, e, &x),

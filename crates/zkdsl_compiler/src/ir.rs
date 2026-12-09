@@ -97,10 +97,6 @@ pub(crate) enum LOp {
         imm: u64,
         flags: KeccakFlags,
     },
-    /// `RANGE`: four cells, each below `2^16`.
-    Range {
-        o: [Off; 4],
-    },
 }
 
 /// A prover hint attached to an instruction. Most are already the runtime's own

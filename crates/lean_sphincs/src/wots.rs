@@ -33,63 +33,62 @@ impl OtsKey {
         }
     }
 
-    /// The key's index on its layer: its tree's, then its leaf's bits.
-    pub fn index(&self) -> u32 {
-        (self.tree << LAYER_HEIGHTS[self.layer] | u64::from(self.leaf)) as u32
-    }
-
-    /// The key's address of type `t`.
-    pub fn adrs(&self, t: u8) -> Adrs {
-        Adrs::key(self.layer, self.index(), t)
+    /// `ADRSc(layer, tree, typ, leaf, word2, word3)`.
+    pub fn adrs(&self, typ: u8, word2: u32, word3: u32) -> Adrs {
+        adrs(self.layer, self.tree, typ, self.leaf, word2, word3)
     }
 }
 
 /// The starts of the `v` chains of a one-time key, one `PRF` each.
 fn wots_secrets(sk: &ExpandedKey, key: &OtsKey) -> [Digest; V] {
-    let adrs = key.adrs(WOTS_PRF);
-    core::array::from_fn(|i| prf(&sk.pk_seed, &sk.sk_seed, &adrs.with_chain(i)))
+    core::array::from_fn(|i| prf(&sk.pk_seed, &sk.sk_seed, &key.adrs(ADRS_WOTS_PRF, i as u32, 0)))
 }
 
-/// `chain`: `steps` steps of chain `i` from position `start`; a step's hash
-/// address is the position it leaves.
+/// One step of chain `i`, from position `j` to `j + 1`: `Th(P, ADRSc(layer, tree, CHAIN, leaf, i, j), value)`.
+pub fn chain_step(pk_seed: &PkSeed, key: &OtsKey, i: usize, j: usize, value: &Digest) -> Digest {
+    th(pk_seed, &key.adrs(ADRS_CHAIN, i as u32, j as u32), value)
+}
+
+/// `steps` steps of chain `i` from position `start`.
 pub fn chain(pk_seed: &PkSeed, key: &OtsKey, i: usize, start: usize, steps: usize, value: Digest) -> Digest {
     debug_assert!(start + steps < CHAIN_LEN);
-    let adrs = key.adrs(WOTS_HASH).with_chain(i);
-    (start..start + steps).fold(value, |current, from| {
-        th_digests(pk_seed, &adrs.with_step(from), &[current])
-    })
+    (start..start + steps).fold(value, |current, j| chain_step(pk_seed, key, i, j, &current))
 }
 
-/// The Merkle leaf of a one-time key, its public key: `T_v` over its chain ends.
-pub fn wots_leaf_hash(pk_seed: &PkSeed, key: &OtsKey, ends: &[Digest; V]) -> Digest {
-    th_digests(pk_seed, &key.adrs(WOTS_PK), ends)
+/// The one-time public key, the Merkle leaf: `Th(P, ADRSc(layer, tree, WOTS_PK, leaf), e_0 | ... | e_{v-1})`.
+pub fn wots_pk(pk_seed: &PkSeed, key: &OtsKey, ends: &[Digest; V]) -> Digest {
+    th_digests(pk_seed, &key.adrs(ADRS_WOTS_PK, 0, 0), ends)
 }
 
-/// The hash of `Enc(K, M, c)` before its counter: `PK.seed | ADRS_enc(K) | slot(M)`.
-pub fn encoder(pk_seed: &PkSeed, key: &OtsKey, message: &Digest) -> keccak256::Hasher {
-    let mut hasher = hasher(pk_seed, &key.adrs(WOTS_ENC));
-    hasher.update(&slot(message));
-    hasher
+/// Bytes of the encoding's input `P | ADRSc(layer, tree, ENCODING, leaf) | M | counter`.
+pub const ENCODING_INPUT_LEN: usize = PREFIX_LEN + N + COUNTER_LEN;
+const _: () = assert!(ENCODING_INPUT_LEN == 62);
+
+/// The encoding's input, the counter big endian.
+pub fn encoding_input(pk_seed: &PkSeed, key: &OtsKey, message: &Digest, counter: u32) -> [u8; ENCODING_INPUT_LEN] {
+    let mut out = [0; ENCODING_INPUT_LEN];
+    out[..N].copy_from_slice(pk_seed);
+    out[N..PREFIX_LEN].copy_from_slice(&key.adrs(ADRS_ENCODING, 0, 0));
+    out[PREFIX_LEN..PREFIX_LEN + N].copy_from_slice(message);
+    out[PREFIX_LEN + N..].copy_from_slice(&counter.to_be_bytes());
+    out
 }
 
-/// `Enc(K, M, c)`: `Trunc_n(H(PK.seed | ADRS_enc(K) | slot(M) | BE_32(c)))` as a codeword,
-/// or `None` if this counter's digest is not one.
-fn encode(encoder: &keccak256::Hasher, c: u32) -> Option<[u8; V]> {
-    codeword(&keccak256::truncate(
-        encoder.clone().update(&c.to_be_bytes()).finalize(),
-    ))
+/// The encoding, `Keccak-256` of [`encoding_input`], all 32 bytes.
+pub fn encoding(pk_seed: &PkSeed, key: &OtsKey, message: &Digest, counter: u32) -> keccak256::Hash {
+    keccak256::hash(&encoding_input(pk_seed, key, message, counter))
 }
 
-/// `base_2b(D, w, v)` (FIPS 205 Algorithm 4): the digest as `v` chunks of `w` bits,
-/// most significant first.
-pub fn digits(digest: &Digest) -> [u8; V] {
-    core::array::from_fn(|i| (digest[W * i / 8] >> (8 - W - W * i % 8)) & (CHAIN_LEN as u8 - 1))
+/// The `v` digits of the first `n` bytes, codeword or not: digit `4 b + k` is `(byte_b >> (6 - 2 k)) & 3`.
+pub fn digits(encoding: &keccak256::Hash) -> [u8; V] {
+    const _: () = assert!(W == 2 && 4 * N == V);
+    core::array::from_fn(|i| (encoding[i / 4] >> (6 - 2 * (i % 4))) & 3)
 }
 
-/// The digest's digits, a codeword if they sum to `T`.
-fn codeword(digest: &Digest) -> Option<[u8; V]> {
-    let x = digits(digest);
-    (x.iter().map(|&chunk| chunk as usize).sum::<usize>() == TARGET_SUM).then_some(x)
+/// The digits, if they sum to `T`.
+pub fn codeword(encoding: &keccak256::Hash) -> Option<[u8; V]> {
+    let x = digits(encoding);
+    (x.iter().map(|&d| usize::from(d)).sum::<usize>() == TARGET_SUM).then_some(x)
 }
 
 /// `Wots.sign`: the LEAST admissible counter, and the chain value each chunk
@@ -98,15 +97,19 @@ fn codeword(digest: &Digest) -> Option<[u8; V]> {
 /// incomparable codewords.
 pub(crate) fn wots_sign(sk: &ExpandedKey, key: &OtsKey, message: &Digest) -> Option<(u32, [Digest; V])> {
     let pk_seed = &sk.pk_seed;
-    let encoder = encoder(pk_seed, key, message);
-    let (c, x) = (0..MAX_ENCODING_ATTEMPTS).find_map(|c| encode(&encoder, c as u32).map(|x| (c as u32, x)))?;
+    let mut input = encoding_input(pk_seed, key, message, 0);
+    let (c, x) = (0..MAX_ENCODING_ATTEMPTS).find_map(|c| {
+        let c = c as u32;
+        input[PREFIX_LEN + N..].copy_from_slice(&c.to_be_bytes());
+        codeword(&keccak256::hash(&input)).map(|x| (c, x))
+    })?;
     let secrets = wots_secrets(sk, key);
     let signature = core::array::from_fn(|i| chain(pk_seed, key, i, 0, x[i] as usize, secrets[i]));
     Some((c, signature))
 }
 
-/// `Wots.leaf`: the leaf a claimed signature recovers, and the codeword it opens
-/// at, or `None` if its counter is not admissible for the message.
+/// `Wots.leaf`: the one-time public key a claimed signature recovers, and the codeword it opens at, or `None` if its
+/// counter is not admissible for the message.
 pub fn wots_leaf(
     pk_seed: &PkSeed,
     key: &OtsKey,
@@ -114,25 +117,12 @@ pub fn wots_leaf(
     c: u32,
     signature: &[Digest; V],
 ) -> Option<([u8; V], Digest)> {
-    let (x, ends) = wots_ends(pk_seed, key, message, c, signature)?;
-    Some((x, wots_leaf_hash(pk_seed, key, &ends)))
-}
-
-/// The codeword a one-time signature opens at and its chains' ends, or `None` if its counter is not admissible for
-/// the message.
-pub fn wots_ends(
-    pk_seed: &PkSeed,
-    key: &OtsKey,
-    message: &Digest,
-    c: u32,
-    signature: &[Digest; V],
-) -> Option<([u8; V], [Digest; V])> {
-    let x = encode(&encoder(pk_seed, key, message), c)?;
+    let x = codeword(&encoding(pk_seed, key, message, c))?;
     let ends = core::array::from_fn(|i| {
         let start = x[i] as usize;
         chain(pk_seed, key, i, start, CHAIN_LEN - 1 - start, signature[i])
     });
-    Some((x, ends))
+    Some((x, wots_pk(pk_seed, key, &ends)))
 }
 
 /// `wots_pkGen`: the leaf of a one-time key, from the secret key, what building a
@@ -140,5 +130,12 @@ pub fn wots_ends(
 pub(crate) fn wots_public_leaf(sk: &ExpandedKey, key: &OtsKey) -> Digest {
     let secrets = wots_secrets(sk, key);
     let ends = core::array::from_fn(|i| chain(&sk.pk_seed, key, i, 0, CHAIN_LEN - 1, secrets[i]));
-    wots_leaf_hash(&sk.pk_seed, key, &ends)
+    wots_pk(&sk.pk_seed, key, &ends)
+}
+
+/// The chain values that open `x`, for tests.
+#[cfg(test)]
+pub(crate) fn wots_open(sk: &ExpandedKey, key: &OtsKey, x: &[u8; V]) -> [Digest; V] {
+    let secrets = wots_secrets(sk, key);
+    core::array::from_fn(|i| chain(&sk.pk_seed, key, i, 0, x[i] as usize, secrets[i]))
 }

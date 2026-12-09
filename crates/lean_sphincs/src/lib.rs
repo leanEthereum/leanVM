@@ -4,22 +4,18 @@
 //! picks a FORS instance, and one leaf in each of its 28 trees. The FORS
 //! signature signs the message, and a hypertree of three layers of WOTS+C keys,
 //! of heights 8, 8 and 10 from the bottom, signs the FORS public key up to the
-//! public key. A public key is 36 bytes, a signature 9930, and a verification 622
+//! public key. A public key is 36 bytes, a signature 9930, and a verification 596
 //! permutations.
 //!
-//! The hashes follow FIPS 205's SHAKE instances, Keccak-256 standing in for
-//! SHAKE256 and its output truncated to `n = 18` bytes: `F`, `H`, `T_l` and `PRF`
-//! hash `PK.seed | ADRS | M` with a 14-byte address in place of FIPS 205's 32 bytes,
-//! so that `PK.seed | ADRS` is 32 bytes, and each 18-byte value of `M` in a 32-byte slot,
-//! its bytes then zeros. `PRF_msg` hashes `SK.prf | opt_rand | M'`, `M'` being pure
-//! SLH-DSA's framing of the message under a fixed context. `H_msg`, which needs more
-//! bytes than one call gives, is two calls on `R`, `PK.seed` and `PK.root` in slots,
-//! the 32-byte message unframed, and a counter, and WOTS+C's encoding hash has an
-//! address type of its own (the `hash` module).
+//! `F`, `H`, `T_l` and `PRF` are `Th(P, A, x) = Trunc_n(Keccak-256(P | A | x))`, `n = 18`, `P` = `PK.seed`, `A`
+//! FIPS 205's 22-byte compressed address and `x` the values concatenated. `H_msg` is two calls on
+//! `R | P | PK.root | FRAME | M`, `FRAME` pure SLH-DSA's framing of a fixed context, and `PRF_msg` hashes
+//! `SK.prf | opt_rand | FRAME | M`. WOTS+C's encoding hashes `P | A | M | counter` under an address type of its own
+//! (the `hash` and `wots` modules).
 //!
 //! The secret key is `SK.seed`, 32 bytes and the only secret: two hashes of it under
-//! the scheme's tag give `PK.seed` and a 32-byte `SK.prf` (at the start of [`key_gen`] and [`sign`]). Key
-//! generation builds the top tree, and signing builds it again for `PK.root`, then
+//! the scheme's tag and the `KEYS` address give `PK.seed` and a 32-byte `SK.prf` (at the start of [`key_gen`] and
+//! [`sign`]). Key generation builds the top tree, and signing builds it again for `PK.root`, then
 //! the FORS instance and the two trees below it.
 //!
 //! The default `std` feature provides [`key_gen`] and [`sign`]. Verification works without std.
@@ -58,7 +54,7 @@ pub type SecretKey = [u8; SECRET_KEY_LEN];
 pub(crate) const SEED_TAG: &[u8] = b"leanSPHINCS";
 
 /// number of bytes in a message
-pub const MESSAGE_LEN: usize = 32;
+pub const MESSAGE_LEN: usize = 36;
 /// message = [`MESSAGE_LEN`] bytes
 pub type Message = [u8; MESSAGE_LEN];
 
@@ -80,7 +76,7 @@ pub const SIG_SIZE: usize = N
 pub mod internals {
     pub use crate::fors::*;
     pub use crate::hash::*;
-    pub use crate::scheme::{LayerSignature, digest_fields, tree_fold};
+    pub use crate::scheme::{LayerSignature, digest_fields, tree_fold, tree_node};
     pub use crate::wots::*;
     use crate::{LeanSphincsPublicKey, LeanSphincsSignature};
 
@@ -123,8 +119,6 @@ pub mod internals {
     pub const LEAF_INDEX_BYTES: usize = LAYER_HEIGHTS[0].div_ceil(8);
     /// `m`: the bytes `H_msg` outputs.
     pub const DIGEST_BYTES: usize = MD_BYTES + TREE_INDEX_BYTES + LEAF_INDEX_BYTES;
-    /// The `H_msg` calls that give them.
-    pub const DIGEST_CALLS: usize = DIGEST_BYTES.div_ceil(32);
 
     /// One FORS tree's opening: the secret, then the path.
     pub const FORS_OPENING_SIZE: usize = N + FORS_HEIGHT * N;
@@ -143,12 +137,6 @@ pub mod internals {
     /// `PK.root`.
     pub fn pk_root(pk: &LeanSphincsPublicKey) -> &Digest {
         &pk.root
-    }
-
-    /// The key's digest, `Keccak-256(slot(PK.root) | slot(PK.seed))`, all 32 bytes: what an aggregation claim carries
-    /// in place of the 36-byte key.
-    pub fn key_digest(pk: &LeanSphincsPublicKey) -> [u8; 32] {
-        keccak256::key_digest(&pk.root, &pk.pk_seed)
     }
 
     /// `R`.
@@ -173,16 +161,16 @@ pub mod internals {
 
 /// Permutations of one verification: `H_msg`, the FORS leaves and nodes, the
 /// FORS key, the encodings, the chains, the one-time keys and the paths.
-pub(crate) const VERIFY_PERMUTATIONS: usize = DIGEST_CALLS * permutations(HMSG_LEN)
-    + FORS_TREES * (permutations(PREFIX_LEN + SLOT_LEN) + FORS_HEIGHT * permutations(PREFIX_LEN + 2 * SLOT_LEN))
-    + permutations(PREFIX_LEN + FORS_TREES * SLOT_LEN)
-    + LAYERS * permutations(PREFIX_LEN + SLOT_LEN + COUNTER_LEN)
-    + LAYERS * (V * (CHAIN_LEN - 1) - TARGET_SUM + permutations(PREFIX_LEN + V * SLOT_LEN))
-    + H * permutations(PREFIX_LEN + 2 * SLOT_LEN);
+pub(crate) const VERIFY_PERMUTATIONS: usize = 2 * permutations(DIGEST_INPUT_LEN)
+    + FORS_TREES * (permutations(PREFIX_LEN + N) + FORS_HEIGHT * permutations(PREFIX_LEN + 2 * N))
+    + permutations(PREFIX_LEN + FORS_TREES * N)
+    + LAYERS * permutations(ENCODING_INPUT_LEN)
+    + LAYERS * (V * (CHAIN_LEN - 1) - TARGET_SUM + permutations(PREFIX_LEN + V * N))
+    + H * permutations(PREFIX_LEN + 2 * N);
 
 const _: () = assert!(W * V == 8 * N && 8 % W == 0);
 const _: () = assert!(TARGET_SUM < V * (CHAIN_LEN - 1));
-const _: () = assert!(H == 26 && DIGEST_BYTES == 39 && DIGEST_CALLS == 2);
+const _: () = assert!(H == 26 && DIGEST_BYTES == 39 && MESSAGE_LEN == 36);
 const _: () = assert!(PUB_KEY_SIZE == 36);
 const _: () = assert!(SIG_SIZE == 9930);
-const _: () = assert!(VERIFY_PERMUTATIONS == 622);
+const _: () = assert!(VERIFY_PERMUTATIONS == 596);

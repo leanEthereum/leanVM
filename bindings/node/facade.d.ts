@@ -1,10 +1,10 @@
-/** A `(publicKey, message)` pair an aggregate proves. A public key is 36 bytes and a message 32. */
+/** A `(publicKey, message)` pair an aggregate proves. A public key and a message are 36 bytes each. */
 export interface Claim {
   publicKey: Buffer
   message: Buffer
 }
 
-/** A raw signature to aggregate: a 36-byte public key, a 32-byte message, and its signature. */
+/** A raw signature to aggregate: a 36-byte public key, a 36-byte message, and its signature. */
 export interface SignedMessage {
   publicKey: Buffer
   message: Buffer

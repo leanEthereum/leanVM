@@ -7,7 +7,7 @@ The Rust facade that the Python, Node.js, Java, Go, Zig and Nim bindings wrap: l
 ```rust
 use lean_pq::{sphincs, xmss};
 
-let message = [0x42; 32];
+let message = [0x42; 36];
 
 let xmss_key = xmss::SecretKey::pruned([0x01; 32], 0..=1023)?; // a testnet key: from_seed(seed) is the specification's
 let signature = xmss_key.sign(&message, 7)?;
@@ -19,7 +19,7 @@ sphincs_key.public_key().verify(&message, &signature)?;
 # Ok::<(), lean_pq::Error>(())
 ```
 
-- Public keys are 36 bytes; messages and secret keys (a seed) are 32.
+- Public keys and messages are 36 bytes; secret keys (a seed) are 32.
 - leanXMSS is stateful: a key has `2^32` leaf indices and must never sign two messages at the same one. Persist a high-water leaf index next to the key and advance it before publishing a signature.
 - Building a leanXMSS key (`generate`, `from_seed`, `from_bytes`) hashes all `2^32` one-time keys, which takes hours on one core: build it once and keep its cache (below). The build runs on one thread and can be neither interrupted nor resumed; building the cache in parts, on several threads and with checkpoints, is a coming addition.
 - `xmss::SecretKey::pruned(seed, first..=last)` builds a key over those leaf indices only, for testnets and custom setups as in the example: its public key is not the specification's, so keep the range with the seed. An empty range and a leaf index outside the range are errors.
@@ -49,7 +49,7 @@ Aggregation is the default `aggregation` feature; without it the crate only sign
 ```rust,no_run
 use lean_pq::{aggregate, sphincs, xmss, Aggregate};
 
-let message = [0x42; 32];
+let message = [0x42; 36];
 let xmss_key = xmss::SecretKey::pruned([0x01; 32], 0..=1023)?;
 let sphincs_key = sphincs::SecretKey::from_seed([0x02; 32]);
 

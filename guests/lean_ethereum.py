@@ -106,7 +106,6 @@ COORD_KIND_GCOL = 2
 COORD_KIND_INDEX = 3
 COORD_KIND_PUBLIC = 4
 COORD_KIND_PROD = 5
-COORD_KIND_WORD = 7  # the row as a word, z in binary: RANGE16's value column, linear in the row's bits
 NO_TABLE = NO_TABLE_PLACEHOLDER
 SIDE_BLOCK_START = SIDE_BLOCK_START_PLACEHOLDER
 N_BLOCKS = N_BLOCKS_PLACEHOLDER
@@ -162,7 +161,7 @@ N_TUPLE_SLOTS = 16
 BYTECODE_COLS = BYTECODE_COLS_PLACEHOLDER
 LOG2_BYTECODE_COLS = LOG2_BYTECODE_COLS_PLACEHOLDER
 
-# ------------------------------------------------------------- the seven tables
+# ------------------------------------------------------------- the six tables
 # The table sumcheck's batch carries EVERY column of a table, because its bus forms
 # read the flushed ones and its constraint the rest; TABLE_COLS_CAP caps the
 # evaluation frame. The prover sends N_TABLE_EVALS[t] of them, of local columns
@@ -184,18 +183,18 @@ TABLE_COLS_CAP = TABLE_COLS_CAP_PLACEHOLDER
 ETA_OFFSET = ETA_OFFSET_PLACEHOLDER
 ETA_FORM_BASE = ETA_FORM_BASE_PLACEHOLDER
 N_ETA_POWS = N_ETA_POWS_PLACEHOLDER
-# KECCAK's flags, from local column KECCAK_FLAG_COL on, each pinned to a bit by an identity; its input lanes from
-# KECCAK_IN_COL and the previous row's output lanes from KECCAK_PREV_COL, whose capacity lanes an identity ties; its
-# row index g^row at KECCAK_IDX_COL.
-KECCAK_FLAG_COL = KECCAK_FLAG_COL_PLACEHOLDER
-KECCAK_FLAGS = KECCAK_FLAGS_PLACEHOLDER
+# KECCAK's input words from local column KECCAK_INW_COL on, its flags first (flag k is bit k of the flag word); its
+# input lanes from KECCAK_IN_COL and the previous row's words from KECCAK_PREV_COL (its lanes, then the piece), whose
+# capacity lanes an identity ties; its row index g^row at KECCAK_IDX_COL.
+KECCAK_INW_COL = KECCAK_INW_COL_PLACEHOLDER
 KECCAK_FLAG_CONT_EVEN = KECCAK_FLAG_CONT_EVEN_PLACEHOLDER
 KECCAK_FLAG_CONT_ODD = KECCAK_FLAG_CONT_ODD_PLACEHOLDER
+KECCAK_FLAG_NODE_L = KECCAK_FLAG_NODE_L_PLACEHOLDER
+KECCAK_IW_LO16_7 = KECCAK_IW_LO16_7_PLACEHOLDER
 KECCAK_IN_COL = KECCAK_IN_COL_PLACEHOLDER
 KECCAK_PREV_COL = KECCAK_PREV_COL_PLACEHOLDER
 KECCAK_IDX_COL = KECCAK_IDX_COL_PLACEHOLDER
 KECCAK_RATE_LANES = KECCAK_RATE_LANES_PLACEHOLDER
-RANGE_LOG = RANGE_LOG_PLACEHOLDER
 
 # ------------------------------------------------- Keccak, by GKR over its rounds
 # q_keccak holds a step's state every KECCAK_DEPTH rounds but its output, a lane per
@@ -229,16 +228,39 @@ KECCAK_SHIFT_USED = KECCAK_SHIFT_USED_PLACEHOLDER
 KECCAK_LANES = 25
 KECCAK_Z_BITS = 6      # a bit position is z + 64 * lane
 KECCAK_LANE_BITS = 5
-# The output's words (verifier::keccak::output_words): its lanes, then the piece of its bytes 16 and 17, the low 16
-# bits of lane KECCAK_PIECE_LANE, which a truncated output writes. KECCAK_LANE_BITS coordinates index them.
-KECCAK_PIECE_LANE = KECCAK_PIECE_LANE_PLACEHOLDER
-KECCAK_WORDS = KECCAK_LANES + 1
-# The shift sumcheck (verify_shift): its word challenge's variables, where the previous lanes' weights start, and
-# the output words it leaves waiting in the rate. A round's record is a sumcheck round's (ROUND_*), then the eq,
-# below and successor multilinears at chi so far.
+# The output's words (verifier::keccak::output_words): its lanes, then value windows over lanes 0 to 2, each output
+# window KECCAK_OWIN_* a word's run of a lane's bits [FROM, END), weighing x^z times SCALE on bit z. The input words
+# (verifier::keccak::input_words): the KECCAK_N_FLAGS flags, bits of q_keccak's slot KECCAK_FLAG_SLOT, then byte runs
+# of slots, the input windows KECCAK_IWIN_* grouped by their run and SCALE. KECCAK_WORD_BITS coordinates index either.
+KECCAK_WORD_BITS = KECCAK_WORD_BITS_PLACEHOLDER
+KECCAK_OUT_WORDS = KECCAK_OUT_WORDS_PLACEHOLDER
+KECCAK_IN_WORDS = KECCAK_IN_WORDS_PLACEHOLDER
+KECCAK_N_FLAGS = KECCAK_N_FLAGS_PLACEHOLDER
+KECCAK_FLAG_SLOT = KECCAK_FLAG_SLOT_PLACEHOLDER
+KECCAK_OWIN_WORD = KECCAK_OWIN_WORD_PLACEHOLDER
+KECCAK_OWIN_LANE = KECCAK_OWIN_LANE_PLACEHOLDER
+KECCAK_OWIN_FROM = KECCAK_OWIN_FROM_PLACEHOLDER
+KECCAK_OWIN_END = KECCAK_OWIN_END_PLACEHOLDER
+KECCAK_OWIN_SCALE = KECCAK_OWIN_SCALE_PLACEHOLDER
+KECCAK_IWIN_START = KECCAK_IWIN_START_PLACEHOLDER
+KECCAK_IWIN_FROM = KECCAK_IWIN_FROM_PLACEHOLDER
+KECCAK_IWIN_END = KECCAK_IWIN_END_PLACEHOLDER
+KECCAK_IWIN_SCALE = KECCAK_IWIN_SCALE_PLACEHOLDER
+KECCAK_IWIN_WORD = KECCAK_IWIN_WORD_PLACEHOLDER
+KECCAK_IWIN_SLOT = KECCAK_IWIN_SLOT_PLACEHOLDER
+# The shift sumcheck (verify_shift): its word challenge's variables, where the input words' and the previous words'
+# weights start, each previous word's output word, and how many of the words it reads last wait in the rate. A
+# round's record is a sumcheck round's (ROUND_*), then the eq, below and successor multilinears at chi so far.
 SHIFT_WORD_BITS = SHIFT_WORD_BITS_PLACEHOLDER
-SHIFT_HALF = 2 ** (SHIFT_WORD_BITS - 1)
-SHIFT_PENDING = KECCAK_WORDS % 4
+SHIFT_INPUT_BASE = SHIFT_INPUT_BASE_PLACEHOLDER
+SHIFT_PREV_BASE = SHIFT_PREV_BASE_PLACEHOLDER
+KECCAK_PREV_WORDS = KECCAK_PREV_WORDS_PLACEHOLDER
+KECCAK_N_PREV = KECCAK_N_PREV_PLACEHOLDER
+SHIFT_WORDS = KECCAK_OUT_WORDS + KECCAK_IN_WORDS
+SHIFT_PENDING = (SHIFT_WORDS - 1) % 4 + 1
+SHIFT_LOW_BITS = SHIFT_WORD_BITS - 2  # the word index's challenges in its eq table, the top two weighing quarters
+SHIFT_QUARTER = 2 ** SHIFT_LOW_BITS
+SHIFT_LOW_OFF = 2 ** SHIFT_LOW_BITS - 2
 SHIFT_EQ = ROUND_SLOTS
 SHIFT_BELOW = SHIFT_EQ + 1
 SHIFT_NEXT = SHIFT_BELOW + 1
@@ -247,6 +269,8 @@ KECCAK_LOCAL_BITS = KECCAK_Z_BITS + KECCAK_LANE_BITS
 LANE_OFF = 2 ** KECCAK_LANE_BITS - 2  # where a frame eqtree's last level starts
 KECCAK_IOTA_BITS = 7   # iota flips slices 2^i - 1 of lane 0 only
 QKECCAK_SLOT_LOG = QKECCAK_SLOT_LOG_PLACEHOLDER
+SLOT_OFF = 2 ** QKECCAK_SLOT_LOG - 2  # where a frame eqtree's last level starts
+KECCAK_SLOTS_USED = KECCAK_SLOTS_USED_PLACEHOLDER  # the slots the committed outputs and the input words read
 # A claim's record: its value, the sum of its instance weights, pointers to its
 # point, its lane table, the local point whose slice coordinates' eq is its slice
 # table, and its weight on each position iota can flip (slice 2^i - 1 of lane 0),
@@ -327,6 +351,7 @@ GKR_Y_GRIND_BITS = GKR_Y_GRIND_BITS_PLACEHOLDER
 GKR_Y_LAST_GRIND_BITS = GKR_Y_LAST_GRIND_BITS_PLACEHOLDER
 XI_GRIND_BITS = XI_GRIND_BITS_PLACEHOLDER
 KECCAK_SEG_GRIND_BITS = KECCAK_SEG_GRIND_BITS_PLACEHOLDER
+KECCAK_RHO_GRIND_BITS = KECCAK_RHO_GRIND_BITS_PLACEHOLDER
 KECCAK_S_GRIND_BITS = KECCAK_S_GRIND_BITS_PLACEHOLDER
 KECCAK_BETA_GRIND_BITS = KECCAK_BETA_GRIND_BITS_PLACEHOLDER
 BATCH_LAM_GRIND_BITS = BATCH_LAM_GRIND_BITS_PLACEHOLDER
@@ -387,8 +412,8 @@ LIG_MIN_SHIFT_INV = LIG_MIN_SHIFT_INV_PLACEHOLDER
 # committed column it must open (a virtual KECCAK value claim maps to QKECCAK),
 # CLAIM_QKECCAK_SLOT_BITS holds the bits of the q_keccak slot a virtual claim reads
 # (zero for a non-virtual one), and QKECCAK_COMMITTED_COL is the ring-switch target.
-# A KECCAK virtual column's claim is POINT_BUF_KECCAK_OUT: never opened, the 51 of them (the output words, the
-# previous row's output lanes), from KECCAK_OUT_POOL on, go to the shift sumcheck (`verify_shift`).
+# A KECCAK virtual column's claim is POINT_BUF_KECCAK_OUT: never opened, they (the output words, the previous row's
+# words, the input words), from KECCAK_OUT_POOL on, go to the shift sumcheck (`verify_shift`).
 POINT_BUF_ZETA = 0
 POINT_BUF_RHO = 1
 POINT_BUF_PI = 2
@@ -438,7 +463,7 @@ STMT_CELLS = STMT_DEFER_OFF + DEFER_STMT_CELLS
 KECCAK_STATE = KECCAK_STATE_PLACEHOLDER
 # A continued output's token, its last cell: a carried sponge.
 FS_TOKEN = KECCAK_STATE - 1
-# Claims a declared claim list absorbs a loop frame: 68 cells, four block pairs. The
+# Claims a declared claim list absorbs a loop frame: 34 cells, two block pairs. The
 # list's bulk goes CLAIM_BIG claims a frame, BIG_GROUPS of those groups, so that the
 # sponge state's trip through the heap is paid once per CLAIM_BIG claims; the rest
 # CLAIM_GROUP a frame, then a `match` on the last group's count.
@@ -460,75 +485,76 @@ DIGIT_GROUPS = CHAIN_LENGTH ** DIGIT_GROUP
 CELL_GROUPS = 128 // (W * DIGIT_GROUP)
 # The digit sum of group k, at k.
 DIGIT_SUMS = DIGIT_SUMS_PLACEHOLDER
-# A hash input's second cell: P's tail, then from bit 16 the address's lo and from bit 48 its mid; its high limb, the
-# KECCAK immediate, holds hi, sub from IMM_SUB and the type plus 32 times the step from bit 32.
-LO_SHIFT = LO_SHIFT_PLACEHOLDER
-MID_SHIFT = MID_SHIFT_PLACEHOLDER
-IMM_SUB = IMM_SUB_PLACEHOLDER
-IMM_STEP = IMM_STEP_PLACEHOLDER
 
 # ----------------------------------------------------- leanXMSS (host-supplied)
-# One tree of height LX_HEIGHT over keys of V chains, one per digit of the digest,
-# which is a codeword when they sum to LX_TARGET_SUM. A value is 18 bytes, two cells in a
-# hash input, its slot: its first 16 bytes, then its last two and zeros. Every hash input
-# starts with P | A, two cells: P's first 16 bytes, then P's last two and the 14-byte
-# address, lo:32 from bit 16 on, then in the high limb hi:24 | sub:8 | type:5 | step:3.
-TW_CHAIN = TW_CHAIN_PLACEHOLDER
-TW_LEAF = TW_LEAF_PLACEHOLDER
-TW_NODE = TW_NODE_PLACEHOLDER
-TW_MSG = TW_MSG_PLACEHOLDER
+# One tree of height LX_HEIGHT over keys of V chains, one per digit of the digest, which is a codeword when they sum to
+# LX_TARGET_SUM. A value is 18 bytes, packed: every hash input is P | ADRSc | values, a KECCAK row's lanes in the odd
+# layout (`keccak_row`), P in the claim's cells QP0 = (0, P[0..8]) and QP1 = (P[8..16], P[16..18]).
 LX_TARGET_SUM = LX_TARGET_SUM_PLACEHOLDER
 LX_HEIGHT = LX_HEIGHT_PLACEHOLDER
 # The path is dispatched LX_WINDOW index bits at a time (`lx_window`).
 LX_WINDOW = LX_WINDOW_PLACEHOLDER
 LX_WINDOWS = LX_HEIGHT // LX_WINDOW
 LX_WINDOW_ARMS = 2 ** LX_WINDOW
+# A claim is two cells, the Keccak-256 of its LX_INPUT hash-ready cells: QP0, QP1, then the digest input's lanes 2
+# (without R's two bytes) to 7 and 12 to 16, two a cell. LX_INPUT_PAD is their hash's padding, lane 16 in the even
+# layout's last cell.
+LX_CLAIM = 2
+LX_INPUT = 8
+LX_INPUT_PAD = 2 ** 63 + 1
+# The widest claim sizes a child list's buffers.
+CLAIM_MAX = 2
+# FRAME's lanes 8 to 11 of the digest input, two cells.
+LX_FRAME_0 = LX_FRAME_0_PLACEHOLDER
+LX_FRAME_1 = LX_FRAME_1_PLACEHOLDER
+# The one-time public key's packed stream, 10 blocks: grid cells 3 to 85 (cell m lanes 2m - 1 and 2m), cell m at m - 3.
+LX_STREAM = 83
+LX_LEAF_BLOCKS = 10
+# The padding past a chain step's value (lane 7) and a node's children (lane 9), and lane 16's closing byte.
+LX_PAD_CHAIN = 2 ** 16
+LX_PAD_NODE = 2 ** 32
+LX_PAD_LAST = 2 ** 127
+# A node's lane 3, type TREE at its byte 3, and the leaf's type WOTS_PK as the big-endian word reads it.
+LX_NODE_TYPE = 2 ** 25
+LX_LEAF_TYPE = 2 ** 32
 
 # -------------------------------------------------- leanSPHINCS (host-supplied)
 # The scheme's own letters, prefixed SP_: under each bottom leaf a FORS instance of SP_FORS_TREES trees of height
-# SP_FORS_HEIGHT, and above them three layers of trees over WOTS+C keys of V chains, of heights SP_HEIGHT_0,
-# SP_HEIGHT_1 and SP_HEIGHT_2 from the bottom. A hash input is PK.seed | A | M as leanXMSS's, the address's mid the
-# key's layer, or in FORS a node's index above its window. SP_TW_* are the types as the immediate holds them, a
-# FORS tree's index SP_FORS_TREE_IMM apart.
+# SP_FORS_HEIGHT, and above them three layers of trees over WOTS+C keys of V chains, of heights 8, 8 and 10 from the
+# bottom. Every hash input is P | ADRSc | values, packed as leanXMSS's: P in the claim's cells QP0 and QP1, the layer
+# at QP1's bit 80, the address's lane 3 read big endian (`kp`), x^32 (x^8 tree + type) + keypair, from a cell holding
+# the key's tree at bit 40 and its leaf, plus the type's SP_*_TYPE, and lane 4 the immediate or a node's window cell
+# under a shift. A claim is SP_CLAIM cells, the Keccak-256 of LX_INPUT cells as leanXMSS's claim, its digest input's
+# FRAME the scheme's.
+SP_CLAIM = 2
 SP_TARGET_SUM = SP_TARGET_SUM_PLACEHOLDER
-SP_HEIGHT_0 = SP_HEIGHT_0_PLACEHOLDER
-SP_HEIGHT_1 = SP_HEIGHT_1_PLACEHOLDER
-SP_HEIGHT_2 = SP_HEIGHT_2_PLACEHOLDER
-SP_H = SP_HEIGHT_0 + SP_HEIGHT_1 + SP_HEIGHT_2
 SP_FORS_TREES = SP_FORS_TREES_PLACEHOLDER
 SP_FORS_HEIGHT = SP_FORS_HEIGHT_PLACEHOLDER
-SP_TW_CHAIN = SP_TW_CHAIN_PLACEHOLDER
-SP_TW_PK = SP_TW_PK_PLACEHOLDER
-SP_TW_ENC = SP_TW_ENC_PLACEHOLDER
-SP_TW_TREE = SP_TW_TREE_PLACEHOLDER
-SP_TW_FORS = SP_TW_FORS_PLACEHOLDER
-SP_TW_ROOTS = SP_TW_ROOTS_PLACEHOLDER
-SP_FORS_TREE_IMM = SP_FORS_TREE_IMM_PLACEHOLDER
-# A tree node's address splits its index at SP_TREE_WINDOW levels, a FORS node's at SP_FORS_WINDOW, the path dispatched
-# a window at a time: a layer's first SP_TREE_WINDOW levels, the top layer's SP_TOP_BITS after them, and each FORS
-# tree's two halves.
-SP_TREE_WINDOW = SP_TREE_WINDOW_PLACEHOLDER
-SP_TREE_ARMS = 2 ** SP_TREE_WINDOW
-SP_TOP_BITS = SP_HEIGHT_2 - SP_TREE_WINDOW
-SP_FORS_WINDOW = SP_FORS_WINDOW_PLACEHOLDER
-SP_FORS_ARMS = 2 ** SP_FORS_WINDOW
-# A FORS tree's opening: its secret's slot, then its path's.
-SP_FORS_OPENING = 2 + 2 * SP_FORS_HEIGHT
-# H_msg's input, R, PK.seed and PK.root in slots then M, eight cells, then the counter BE_32(i) in a ninth: for i = 1
-# its byte 3. The digest is the first call's two cells, the FORS leaves most significant first (base_2b), then the
-# second call's first cell: the FORS leaves' last bytes, the tree index's three bytes big endian, whose first holds the
-# top leaf's high bits, then the bottom leaf, an unused byte at SP_UNUSED_BIT, and the high limb, unused.
-SP_HMSG_LEN = SP_HMSG_LEN_PLACEHOLDER
-SP_COUNTER_ONE = 2 ** 24
+# A FORS leaf index is dispatched SP_FORS_HALF bits at a time, the low half first.
+SP_FORS_HALF = SP_FORS_HEIGHT // 2
+SP_FORS_ARMS = 2 ** SP_FORS_HALF
+SP_FRAME_0 = SP_FRAME_0_PLACEHOLDER
+SP_FRAME_1 = SP_FRAME_1_PLACEHOLDER
+SP_PK_TYPE = SP_PK_TYPE_PLACEHOLDER
+SP_TREE_TYPE = SP_TREE_TYPE_PLACEHOLDER
+SP_FORS_TYPE = SP_FORS_TYPE_PLACEHOLDER
+SP_ROOTS_TYPE = SP_ROOTS_TYPE_PLACEHOLDER
+SP_ENC_TYPE = SP_ENC_TYPE_PLACEHOLDER
+# The encoding's padding past its counter, lane 7's byte 6.
+SP_ENC_PAD = 2 ** 48
+# The FORS key's input: grid cells 3 to 34 of its five blocks hold the roots (the last one's lane 68 unread), the
+# fifth block from lane 68 is padding alone.
+SP_ROOTS = 32
 SP_CELL_BITS = 128
-SP_DIGEST_BYTES = SP_DIGEST_BYTES_PLACEHOLDER
-SP_INDEX_BIT = 8 * (SP_DIGEST_BYTES - 32 - 1)  # the bottom leaf's byte in the last cell
-SP_UNUSED_BIT = SP_INDEX_BIT + 8
-# An encoding's input: PK.seed | A, the slot of the value it signs, then the counter BE_32(c), its cell the two
-# halves of its low 32 bits, each range checked.
-SP_ENCODING_LEN = SP_ENCODING_LEN_PLACEHOLDER
-# Values bounded a byte at a time: each byte hinted in the exponent, range checked, and read off a table of the
-# SP_BYTE_VALUES bytes (`da_verify`, H_msg's unused byte).
+# The index's hinted pieces: the top layer's leaf above its window, the middle layer's tree (the top layer's leaf),
+# the bottom layer's tree, then the middle and bottom layers' chain cells, tree x^40 + leaf.
+SP_H3 = 0
+SP_T1 = 1
+SP_T0 = 2
+SP_K1 = 3
+SP_K0 = 4
+# Values bounded a byte at a time: each byte hinted in the exponent, its bound asserted, and read off a table of the
+# SP_BYTE_VALUES bytes (`da_verify`, R's last two bytes, H_msg's unused byte).
 SP_BYTE_VALUES = 256
 
 # --------------------------------------------------------------- node capacities
@@ -2556,7 +2582,7 @@ def padding_weight(rows, zeta, tau: Const):
 
 
 def verify_tables(fs0, cursor, pi_0, pi_1, zeta, g_bus_mu, dims_g, table_rows, g_squares, fp_w, beta, claim_pool, chi, idxc_tab, gkr_leaves, tabs, bc_point, stream):
-    # Settle the bus against the seven tables, in four steps: certify each side's
+    # Settle the bus against the six tables, in four steps: certify each side's
     # leaf-cube tiling, decompose the sides' GKR leaf values over it, run the ONE
     # table sumcheck they all reduce to, and bind the public input. Pooled claims land
     # in claim_pool, the reduced point in `chi` and the bytecode sumcheck's in
@@ -2668,10 +2694,6 @@ def verify_tables(fs0, cursor, pi_0, pi_1, zeta, g_bus_mu, dims_g, table_rows, g
     for t in unroll(0, N_TABLES):
         tau_g = kb[2 + t]
         shared_selector_tables(shared_eq[t], shared_g[t], zeta * tau_g, zeta1 * tau_g, g_squares * tau_g, shared_len[t])
-    # RANGE16's word column at zeta[..RANGE_LOG]: row v holds v in binary, so its multilinear is sum_k zeta_k x^k.
-    range_word = 0
-    for k in unroll(0, RANGE_LOG):
-        range_word += zeta[GEN ** k] * GEN ** k
     block_eq_hi = StackBuf(N_BLOCKS)         # every block's eq_hi, reused below
     block_index_mle = HeapBuf(N_BLOCKS)      # per push block with an Index coord
     # A framework coordinate's value at zeta, and a table coordinate's at the table
@@ -2761,8 +2783,6 @@ def verify_tables(fs0, cursor, pi_0, pi_1, zeta, g_bus_mu, dims_g, table_rows, g
                             coord_vals[ci] = coord_val
                             if s == PUSH_SIDE:
                                 block_index_mle[GEN ** b] = coord_val
-                    if COORD_TYPE[ci] == COORD_KIND_WORD:
-                        coord_vals[ci] = range_word
                     if COORD_TYPE[ci] == COORD_KIND_PUBLIC:
                         # The public slots carry no value of their own here: their
                         # weighted sum IS bc_share, added once per block below
@@ -2869,7 +2889,7 @@ def verify_tables(fs0, cursor, pi_0, pi_1, zeta, g_bus_mu, dims_g, table_rows, g
         bus_table_total[s] = acc + gkr_leaves[GEN ** s]
     claim_idx = N_BUS_CLAIMS  # the table and public-input claims follow the deduped bus claims
 
-    # ---- ONE table sumcheck for all seven tables ----
+    # ---- ONE table sumcheck for all six tables ----
     # Mirrors crates/verifier's table_sumcheck. zc_xi ONCE, each table folding its own
     # identities with a DISJOINT range of its powers (ETA_OFFSET[t]); one shared
     # point zeta (the bus GKR's); n = max_t tau_t rounds. Rounds bind the HIGHEST
@@ -2959,7 +2979,7 @@ def verify_tables(fs0, cursor, pi_0, pi_1, zeta, g_bus_mu, dims_g, table_rows, g
         # The table's AIR constraint at the final point (col_evals is indexed by
         # local column index; the formulas mirror tables.rs Table::constraint). Every
         # value relation now rides the bus as a degree-2 coordinate, so only JUMP's
-        # is-nonzero indicator and KECCAK's flag bits and capacity lanes have identities of their own.
+        # is-nonzero indicator and KECCAK's capacity lanes and left nodes have identities of their own.
         constraint_eval = 0
         if t == TABLE_JUMP:
             # `b = c*w` and `c*(b+1) = 0`. The condition is K-valued, its memory read
@@ -2971,16 +2991,15 @@ def verify_tables(fs0, cursor, pi_0, pi_1, zeta, g_bus_mu, dims_g, table_rows, g
             constraint_eval = zc_xi_pows[ETA_OFFSET[t] + 0] * (b + c * col_evals[12])
             constraint_eval += zc_xi_pows[ETA_OFFSET[t] + 1] * (c * (b + 1))
         if t == TABLE_KECCAK:
-            # Each flag is a bit, `f (f + 1)` (tables.rs KeccakTable::constraint): the bytecode binds their one
-            # combination sum_k g^k flag_k. Then a fresh row's capacity lane is zero, a continued one's the previous
-            # row's: `in_l + (cont_e + cont_o) prev_l`.
-            for k in unroll(0, KECCAK_FLAGS):
-                f = col_evals[KECCAK_FLAG_COL + k]
-                constraint_eval += zc_xi_pows[ETA_OFFSET[t] + k] * (f * (f + 1))
-            link = col_evals[KECCAK_FLAG_COL + KECCAK_FLAG_CONT_EVEN] + col_evals[KECCAK_FLAG_COL + KECCAK_FLAG_CONT_ODD]
+            # A fresh row's capacity lane is zero, a continued one's the previous row's: `in_l + (cont_e + cont_o)
+            # prev_l` (verifier::layout::keccak_constraints). Then a left node's lane 7 carries its child's last two
+            # bytes: `nodeL (lo16(in_7) + prev_piece)`.
+            link = col_evals[KECCAK_INW_COL + KECCAK_FLAG_CONT_EVEN] + col_evals[KECCAK_INW_COL + KECCAK_FLAG_CONT_ODD]
             for l in unroll(KECCAK_RATE_LANES, KECCAK_LANES):
                 lane = col_evals[KECCAK_IN_COL + l] + link * col_evals[KECCAK_PREV_COL + l]
-                constraint_eval += zc_xi_pows[ETA_OFFSET[t] + KECCAK_FLAGS + l - KECCAK_RATE_LANES] * lane
+                constraint_eval += zc_xi_pows[ETA_OFFSET[t] + l - KECCAK_RATE_LANES] * lane
+            node = col_evals[KECCAK_INW_COL + KECCAK_FLAG_NODE_L] * (col_evals[KECCAK_INW_COL + KECCAK_IW_LO16_7] + col_evals[KECCAK_PREV_COL + KECCAK_LANES])
+            constraint_eval += zc_xi_pows[ETA_OFFSET[t] + KECCAK_LANES - KECCAK_RATE_LANES] * node
         # The table's bus coordinates, evaluated at the SAME column evaluations, each
         # the sum of its terms over this table's column evaluations (a product term, an
         # address or an arithmetic result, is degree 2, which the batch's round
@@ -3348,20 +3367,40 @@ def keccak_layer(fs0, p0, p1, cursor, y_g, step_g, rem_g, claim, out, iota, tabs
     prev_lanes = claim[GEN ** KC_LANES]
     weight_at_local = StackBuf(1)
     if first == 1:
-        # The first claim weighs the output words: bit z of lane l by its weight times x^z, and bit z < 16 of lane
-        # KECCAK_PIECE_LANE again by the piece's times x^z. The low four slice coordinates' factor is common; the
-        # piece's top two are zero.
-        lanes_eq = 0
-        for lane in unroll(0, KECCAK_LANES):
-            lanes_eq += f_lanes[LANE_OFF + lane] * prev_lanes[GEN ** lane]
+        # The first claim weighs the output words (verifier::keccak::output_weights): bit z of lane l by the lane's
+        # weight times x^z, and bit z of an output window by its word's weight times SCALE x^z. Bit z = u + 16 h: its
+        # eq factors as the low four slice coordinates' against u, `low`, times the top two's against h, B_h, so the
+        # bits [16 a, 16 b) weigh low (Q_b + Q_a), Q_k = sum_(h < k) x^(16 h) B_h.
         low = 1
         for t in unroll(0, 4):
             low *= 1 + local[GEN ** t] * (1 + GEN ** (2 ** t))
         z4 = local[GEN ** 4]
         z5 = local[GEN ** 5]
-        piece_eq = f_lanes[LANE_OFF + KECCAK_PIECE_LANE] * prev_lanes[GEN ** KECCAK_LANES] * ((1 + z4) * (1 + z5))
-        lanes_eq *= (1 + z4 * (1 + GEN ** 16)) * (1 + z5 * (1 + GEN ** 32))
-        weight_at_local[0] = low * (lanes_eq + piece_eq)
+        z41 = 1 + z4
+        z51 = 1 + z5
+        blocks = StackBuf(5)  # Q_k, Q_0 = 0 never read
+        blocks[1] = z41 * z51
+        blocks[2] = blocks[1] + GEN ** 16 * (z4 * z51)
+        blocks[3] = blocks[2] + GEN ** 32 * (z41 * z5)
+        blocks[4] = blocks[3] + GEN ** 48 * (z4 * z5)
+        lanes_eq = 0
+        for lane in unroll(0, KECCAK_LANES):
+            lanes_eq += f_lanes[LANE_OFF + lane] * prev_lanes[GEN ** lane]
+        total = lanes_eq * blocks[4]
+        for lane in unroll(0, KECCAK_LANES):
+            used = 0
+            win = 0
+            for k in unroll(0, len(KECCAK_OWIN_WORD)):
+                if const(KECCAK_OWIN_LANE[k] == lane):
+                    used = 1
+                    if const(KECCAK_OWIN_FROM[k] == 0):
+                        run = blocks[KECCAK_OWIN_END[k] // 16]
+                    else:
+                        run = blocks[KECCAK_OWIN_END[k] // 16] + blocks[KECCAK_OWIN_FROM[k] // 16]
+                    win += (prev_lanes[GEN ** KECCAK_OWIN_WORD[k]] * KECCAK_OWIN_SCALE[k]) * run
+            if const(used == 1):
+                total += f_lanes[LANE_OFF + lane] * win
+        weight_at_local[0] = low * total
     else:
         shifts = StackBuf(64)
         keccak_shifts_eq(claim[GEN ** KC_LOCAL], local, shifts)
@@ -3459,24 +3498,46 @@ def shift_round(rd, chi_k, rho, xk, tabs):
 
 
 def verify_shift(fs0, cursor, tau_g, chi, words, rho, out_words, tabs):
-    # The KECCAK table's claims at chi on its output words and on the previous row's output lanes (verifier
-    # verify_shift): one claim on the output words at rho, which the Keccak reduction takes. `words` are the table's
-    # column evaluations from its output words on: the output words, then the previous lanes. The last
-    # SHIFT_PENDING output words stay in the rate, which verify_keccak goes on filling.
+    # The KECCAK table's claims at chi on its output words, its previous row's words and its input words (verifier
+    # verify_shift): claims on the output and input words at rho, which the Keccak reduction takes. `words` are the
+    # table's column evaluations from its output words on: the output words, the previous words, the input words.
+    # The prover then sends the output words and the input words, into `out_words` in that order, the last
+    # SHIFT_PENDING of them waiting in the rate, which verify_keccak goes on filling.
     sp = fs0
     no_rate = StackBuf(8)
     r_w = HeapBuf(SHIFT_WORD_BITS)
     for i in unroll(0, SHIFT_WORD_BITS):
         sp, r = squeeze(sp, no_rate, 0)
         r_w[GEN ** i] = r
-    w_tree = HeapBuf(2 ** (SHIFT_WORD_BITS + 1) - 2)
-    eqtree(r_w, w_tree, SHIFT_WORD_BITS)
-    w = w_tree * GEN ** (2 ** SHIFT_WORD_BITS - 2)
+    # The weight of word index i is eq(r_w, i): the eq table of the low SHIFT_LOW_BITS challenges, times the
+    # top two's quarter weight, which multiplies a quarter's sum once.
+    lows = StackBuf(2 ** (SHIFT_LOW_BITS + 1) - 2)
+    eqtree_frame(r_w, lows, SHIFT_LOW_BITS, 2 ** SHIFT_LOW_BITS)
+    r_a = r_w[GEN ** SHIFT_LOW_BITS]
+    r_b = r_w[GEN ** (SHIFT_LOW_BITS + 1)]
+    quarters = StackBuf(4)
+    quarters[0] = (1 + r_a) * (1 + r_b)
+    quarters[1] = r_a * (1 + r_b)
+    quarters[2] = (1 + r_a) * r_b
+    quarters[3] = r_a * r_b
     claim = 0
-    for i in unroll(0, KECCAK_WORDS):
-        claim += w[GEN ** i] * words[GEN ** i]
-    for l in unroll(0, KECCAK_LANES):
-        claim += w[GEN ** (SHIFT_HALF + l)] * words[GEN ** (KECCAK_WORDS + l)]
+    for q in unroll(0, 4):
+        part = 0
+        used = 0
+        for i in unroll(0, KECCAK_OUT_WORDS):
+            if const(i // SHIFT_QUARTER == q):
+                used = 1
+                part += lows[SHIFT_LOW_OFF + i % SHIFT_QUARTER] * words[GEN ** i]
+        for p in unroll(0, KECCAK_N_PREV):
+            if const((SHIFT_PREV_BASE + p) // SHIFT_QUARTER == q):
+                used = 1
+                part += lows[SHIFT_LOW_OFF + (SHIFT_PREV_BASE + p) % SHIFT_QUARTER] * words[GEN ** (KECCAK_OUT_WORDS + p)]
+        for v in unroll(0, KECCAK_IN_WORDS):
+            if const((SHIFT_INPUT_BASE + v) // SHIFT_QUARTER == q):
+                used = 1
+                part += lows[SHIFT_LOW_OFF + (SHIFT_INPUT_BASE + v) % SHIFT_QUARTER] * words[GEN ** (KECCAK_OUT_WORDS + KECCAK_N_PREV + v)]
+        if const(used == 1):
+            claim += quarters[q] * part
     rounds = HeapBuf((tau_g * GEN) ** SHIFT_SLOTS)
     rounds[GEN ** ROUND_FS] = sp[FS_TOKEN]
     rounds[GEN ** ROUND_CURSOR] = cursor
@@ -3490,31 +3551,50 @@ def verify_shift(fs0, cursor, tau_g, chi, words, rho, out_words, tabs):
     sp = last[GEN ** ROUND_FS]
     cursor = last[GEN ** ROUND_CURSOR]
     rate = StackBuf(8)
-    own = 0
-    previous = 0
-    for pos in unroll(0, KECCAK_WORDS):
+    for pos in unroll(0, SHIFT_WORDS):
         if pos % 4 == 0:
             if pos != 0:
                 sp = fs_perm(sp, rate, 4)
                 rate = StackBuf(8)
         x, cursor = fs_next(rate, pos % 4, cursor)
         out_words[GEN ** pos] = x
-        own += w[GEN ** pos] * x
-        if const(pos != KECCAK_LANES):
-            previous += w[GEN ** (SHIFT_HALF + pos)] * x
+    # The output and input words at their indices, then the previous words, each an output word of the row before.
+    own = 0
+    previous = 0
+    for q in unroll(0, 4):
+        part = 0
+        used = 0
+        for i in unroll(0, KECCAK_OUT_WORDS):
+            if const(i // SHIFT_QUARTER == q):
+                used = 1
+                part += lows[SHIFT_LOW_OFF + i % SHIFT_QUARTER] * out_words[GEN ** i]
+        for v in unroll(0, KECCAK_IN_WORDS):
+            if const((SHIFT_INPUT_BASE + v) // SHIFT_QUARTER == q):
+                used = 1
+                part += lows[SHIFT_LOW_OFF + (SHIFT_INPUT_BASE + v) % SHIFT_QUARTER] * out_words[GEN ** (KECCAK_OUT_WORDS + v)]
+        if const(used == 1):
+            own += quarters[q] * part
+        part = 0
+        used = 0
+        for p in unroll(0, KECCAK_N_PREV):
+            if const((SHIFT_PREV_BASE + p) // SHIFT_QUARTER == q):
+                used = 1
+                part += lows[SHIFT_LOW_OFF + (SHIFT_PREV_BASE + p) % SHIFT_QUARTER] * out_words[GEN ** KECCAK_PREV_WORDS[p]]
+        if const(used == 1):
+            previous += quarters[q] * part
     assert last[GEN ** SHIFT_EQ] * own + last[GEN ** SHIFT_NEXT] * previous == last[GEN ** ROUND_CLAIM]
     return sp[FS_TOKEN], cursor
 
 
-def verify_keccak(fs0, cursor, tau_g, rho, output_words, z_vals, slices, tabs, stream):
+def verify_keccak(fs0, cursor, tau_g, rho, shift_words, z_vals, slices, val_slices, tabs, stream):
     # KECCAK validity (verifier::keccak::verify_keccak): a random claim on every segment's output,
     # KECCAK_DEPTH layers down to the committed inputs, every segment at once. The
     # last segment's output is the permutation's: the table's claims on its output
-    # words, `output_words`, at the shift sumcheck's point rho[..tau] (`verify_shift`), give that part of the
-    # claim, and the prover sends the committed outputs' part, their pieces first. It leaves two
-    # openings of q_keccak, at the two points written to `z_vals` (tau +
-    # QKECCAK_SLOT_LOG coordinates each, QKECCAK_VARS_CAP apart): the committed
-    # outputs as words at the first, returned, and the 64 `slices` at the second.
+    # words, `shift_words`' first KECCAK_OUT_WORDS, at the shift sumcheck's point rho[..tau] (`verify_shift`), give
+    # that part of the claim, and the prover sends the committed outputs' part. It leaves two openings of q_keccak as
+    # 64 slices each, at the two points written to `z_vals` (tau + QKECCAK_SLOT_LOG coordinates each,
+    # QKECCAK_VARS_CAP apart): the committed outputs with the input words (`shift_words`' last KECCAK_IN_WORDS, at
+    # rho) as `val_slices` at the first, the inputs as `slices` at the second.
     # tau >= FLOORS[TABLE_KECCAK] is certified, so the pack count is a real count.
     # The ring-switching map's challenges are drawn after it, by the caller, under
     # the batch grind.
@@ -3545,32 +3625,27 @@ def verify_keccak(fs0, cursor, tau_g, rho, output_words, z_vals, slices, tabs, s
     rho_pack = rho * GEN ** KECCAK_PACK_LOG
     for xt in mul_range(1, pack_g):
         point[xt] = rho_pack[xt]
-    # The committed outputs' pieces, then one message, the segment then the word, after its grind: the first claim
-    # is multilinear in them.
-    # The shift sumcheck's last output words still wait in the rate (`verify_shift`).
-    piece_rate = StackBuf(8)
-    for w in unroll(0, SHIFT_PENDING):
-        fs_pack(piece_rate, w, output_words[GEN ** (KECCAK_WORDS - SHIFT_PENDING + w)], DS_OBSERVE)
-    pieces = StackBuf(KECCAK_SEGMENTS - 1)
-    for m in unroll(0, KECCAK_SEGMENTS - 1):
-        piece, cursor = fs_next(piece_rate, SHIFT_PENDING + m, cursor)
-        pieces[m] = piece
+    # One message, the segment then the word, after its grind: the first claim is multilinear in them. The shift
+    # sumcheck's last words still wait in the rate (`verify_shift`).
+    pending = StackBuf(8)
+    for k in unroll(0, SHIFT_PENDING):
+        fs_pack(pending, k, shift_words[GEN ** (SHIFT_WORDS - SHIFT_PENDING + k)], DS_OBSERVE)
     segment = point * pack_g
-    sp, r, cursor = fs_grind_squeeze(sp, piece_rate, SHIFT_PENDING + KECCAK_SEGMENTS - 1, cursor, tabs, KECCAK_SEG_GRIND_BITS)
+    sp, r, cursor = fs_grind_squeeze(sp, pending, SHIFT_PENDING, cursor, tabs, KECCAK_SEG_GRIND_BITS)
     segment[GEN ** 0] = r
     for i in unroll(1, KECCAK_SEG_LOG):
         sp, r = squeeze(sp, no_rate, 0)
         segment[GEN ** i] = r
-    r_lane = HeapBuf(KECCAK_LANE_BITS)
-    for i in unroll(0, KECCAK_LANE_BITS):
+    r_word = HeapBuf(KECCAK_WORD_BITS)
+    for i in unroll(0, KECCAK_WORD_BITS):
         sp, r = squeeze(sp, no_rate, 0)
-        r_lane[GEN ** i] = r
+        r_word[GEN ** i] = r
     # The committed outputs' value waits in the sponge until the first layer's words.
     value_rate = StackBuf(8)
     value, cursor = fs_next(value_rate, 0, cursor)
     fs0 = sp[FS_TOKEN]
 
-    # The first claim combines the output words: instance weights eq(rho_low), position weights eq(r_lane) on the word
+    # The first claim combines the output words: instance weights eq(rho_low), position weights eq(r_word) on the word
     # times x^z on the bit.
     claims = HeapBuf((KECCAK_DEPTH + 1) * KC_SIZE)
     claims[GEN ** KC_KAPPA] = 1
@@ -3579,21 +3654,17 @@ def verify_keccak(fs0, cursor, tau_g, rho, output_words, z_vals, slices, tabs, s
     eqtree(out_point, mu_tree, KECCAK_PACK_LOG)
     for i in unroll(0, KECCAK_PACK):
         claims[GEN ** (KC_MU + i)] = mu_tree[GEN ** (2 ** KECCAK_PACK_LOG - 2 + i)]
-    lane_tree = HeapBuf(2 ** (KECCAK_LANE_BITS + 1) - 2)
-    eqtree(r_lane, lane_tree, KECCAK_LANE_BITS)
-    first_lanes = lane_tree * GEN ** (2 ** KECCAK_LANE_BITS - 2)
-    claims[GEN ** KC_LANES] = first_lanes
+    word_tree = HeapBuf(2 ** (KECCAK_WORD_BITS + 1) - 2)
+    eqtree(r_word, word_tree, KECCAK_WORD_BITS)
+    first_words = word_tree * GEN ** (2 ** KECCAK_WORD_BITS - 2)
+    claims[GEN ** KC_LANES] = first_words
     # `value` is the committed outputs' part; the last segment's is the table's.
     segment_tree = HeapBuf(2 ** (KECCAK_SEG_LOG + 1) - 2)
     eqtree(segment, segment_tree, KECCAK_SEG_LOG)
     output = 0
-    for word in unroll(0, KECCAK_WORDS):
-        output += first_lanes[GEN ** word] * output_words[GEN ** word]
-    committed_pieces = 0
-    for m in unroll(0, KECCAK_SEGMENTS - 1):
-        committed_pieces += segment_tree[GEN ** (2 ** KECCAK_SEG_LOG - 2 + m)] * pieces[m]
-    output_value = segment_tree[GEN ** (2 ** KECCAK_SEG_LOG - 2 + KECCAK_SEGMENTS - 1)] * output
-    claims[GEN ** KC_VALUE] = value + first_lanes[GEN ** KECCAK_LANES] * committed_pieces + output_value
+    for word in unroll(0, KECCAK_OUT_WORDS):
+        output += first_words[GEN ** word] * shift_words[GEN ** word]
+    claims[GEN ** KC_VALUE] = value + segment_tree[GEN ** (2 ** KECCAK_SEG_LOG - 2 + KECCAK_SEGMENTS - 1)] * output
 
     for step in unroll(0, KECCAK_DEPTH):
         claim = claims * GEN ** (step * KC_SIZE)
@@ -3602,9 +3673,9 @@ def verify_keccak(fs0, cursor, tau_g, rho, output_words, z_vals, slices, tabs, s
         segment_tree = StackBuf(2 ** (KECCAK_SEG_LOG + 1) - 2)
         eqtree_frame(claim_point * pack_g, segment_tree, KECCAK_SEG_LOG, 2 ** KECCAK_SEG_LOG)
         # The claim's weights where iota can flip, slice 2^i - 1 of lane 0, for the
-        # i this step's round constants set: the first claim's are a word's,
-        # x^(2^i - 1) on lane 0; a later claim's come from its lane and slice
-        # weights through the linear layer's transpose.
+        # i this step's round constants set: the first claim's are x^(2^i - 1) times lane 0's word weight and the
+        # scaled weights of the output windows holding the bit (FROM <= z < END); a later claim's come from its lane
+        # and slice weights through the linear layer's transpose.
         flips = StackBuf(KECCAK_IOTA_BITS)
         for i in unroll(0, KECCAK_IOTA_BITS):
             used = 0
@@ -3613,7 +3684,13 @@ def verify_keccak(fs0, cursor, tau_g, rho, output_words, z_vals, slices, tabs, s
                     used = 1
             if const(used == 1):
                 if step == 0:
-                    flips[i] = first_lanes[GEN ** 0] * GEN ** (2 ** i - 1)
+                    bit_weight = first_words[GEN ** 0]
+                    for k in unroll(0, len(KECCAK_OWIN_WORD)):
+                        if const(KECCAK_OWIN_LANE[k] == 0):
+                            if const(KECCAK_OWIN_FROM[k] // 2 ** i == 0):
+                                if const((2 ** i - 1) // KECCAK_OWIN_END[k] == 0):
+                                    bit_weight += first_words[GEN ** KECCAK_OWIN_WORD[k]] * KECCAK_OWIN_SCALE[k]
+                    flips[i] = bit_weight * GEN ** (2 ** i - 1)
                 else:
                     claim_flips = claim[GEN ** KC_FLIPS]
                     flips[i] = claim_flips[GEN ** i]
@@ -3628,26 +3705,97 @@ def verify_keccak(fs0, cursor, tau_g, rho, output_words, z_vals, slices, tabs, s
         else:
             fs0, cursor = keccak_layer(fs0, 0, 0, cursor, y_g, step_g, rem_g, claim, claim * GEN ** KC_SIZE, iota, tabs, stream, 0)
 
-    # ---- the outputs, whose instance weights are an eq already ----
-    # Their position weights are a word's, so the 64 slices are only needed as
-    # the word they add up to: q_keccak itself at the point.
+    # ---- the committed outputs and the input words, whose instance weights are an eq already ----
+    # A grind, then rho over the input words and lambda: one sumcheck over the slot on `committed + lambda sum_v
+    # rho_v in_v`, then the 64 slices there.
+    sp, r, cursor = fs_grind_squeeze(fs0, no_rate, 0, cursor, tabs, KECCAK_RHO_GRIND_BITS)
+    r_in = HeapBuf(KECCAK_WORD_BITS)
+    r_in[GEN ** 0] = r
+    for i in unroll(1, KECCAK_WORD_BITS):
+        sp, r = squeeze(sp, no_rate, 0)
+        r_in[GEN ** i] = r
+    sp, lam = squeeze(sp, no_rate, 0)
+    in_tree = HeapBuf(2 ** (KECCAK_WORD_BITS + 1) - 2)
+    eqtree(r_in, in_tree, KECCAK_WORD_BITS)
+    in_rho = in_tree * GEN ** (2 ** KECCAK_WORD_BITS - 2)
+    in_words = shift_words * GEN ** KECCAK_OUT_WORDS
+    in_sum = 0
+    for v in unroll(0, KECCAK_IN_WORDS):
+        in_sum += in_rho[GEN ** v] * in_words[GEN ** v]
     out_slot = out_point * tau_g
-    fs0, cursor, out_value = keccak_plain_rounds(fs0, 0, 0, cursor, value, out_slot, tabs, QKECCAK_SLOT_LOG, 0)
-    word_rate = StackBuf(8)
-    word, cursor = fs_next(word_rate, 0, cursor)
+    fs0, cursor, out_value = keccak_plain_rounds(sp[FS_TOKEN], 0, 0, cursor, value + lam * in_sum, out_slot, tabs, QKECCAK_SLOT_LOG, 0)
+    sp = fs0
+    rate = StackBuf(8)
+    for z in unroll(0, BASE_FIELD_BITS):
+        if z % 4 == 0:
+            if z != 0:
+                sp = fs_perm(sp, rate, 4)
+                rate = StackBuf(8)
+        w, cursor = fs_next(rate, z % 4, cursor)
+        val_slices[GEN ** z] = w
+    sp = fs_perm(sp, rate, 4)
+    fs0 = sp[FS_TOKEN]
+    # A run of bits [8 a, 8 b) of the slices weighing x^z on slice z is prefix[b] + prefix[a], prefix[k] = sum_(z <
+    # 8 k) x^z s_z, a byte at a time by Horner (prefix[0] = 0 never read).
+    prefix = StackBuf(9)
+    for j in unroll(0, 8):
+        byte = val_slices[GEN ** (8 * j + 7)]
+        for u in unroll(1, 8):
+            byte = byte * GEN + val_slices[GEN ** (8 * j + 7 - u)]
+        if j == 0:
+            prefix[1] = byte
+        else:
+            prefix[j + 1] = prefix[j] + GEN ** (8 * j) * byte
+    slot_tree = StackBuf(2 ** (QKECCAK_SLOT_LOG + 1) - 2)
+    eqtree_frame(out_slot, slot_tree, QKECCAK_SLOT_LOG, KECCAK_SLOTS_USED)
+    seg_tree = StackBuf(2 ** (KECCAK_SEG_LOG + 1) - 2)
+    eqtree_frame(point * pack_g, seg_tree, KECCAK_SEG_LOG, 2 ** KECCAK_SEG_LOG)
+    # The committed outputs, state m + 1 at slots KECCAK_LANES (1 + m) on: each lane's word, then the output windows.
     out_lanes = StackBuf(KECCAK_LANES)
-    keccak_slot_lanes(out_slot, point * pack_g, out_lanes, 1, KECCAK_SEGMENTS - 1)
-    lanes_sum = 0
+    lane_words = 0
     for lane in unroll(0, KECCAK_LANES):
-        lanes_sum += out_lanes[lane] * first_lanes[GEN ** lane]
-    assert lanes_sum * word == out_value
+        lane_acc = 0
+        for m in unroll(0, KECCAK_SEGMENTS - 1):
+            lane_acc += seg_tree[2 ** KECCAK_SEG_LOG - 2 + m] * slot_tree[SLOT_OFF + KECCAK_LANES * (1 + m) + lane]
+        out_lanes[lane] = lane_acc
+        lane_words += lane_acc * first_words[GEN ** lane]
+    total = lane_words * prefix[8]
+    for lane in unroll(0, KECCAK_LANES):
+        used = 0
+        win = 0
+        for k in unroll(0, len(KECCAK_OWIN_WORD)):
+            if const(KECCAK_OWIN_LANE[k] == lane):
+                used = 1
+                if const(KECCAK_OWIN_FROM[k] == 0):
+                    run = prefix[KECCAK_OWIN_END[k] // 8]
+                else:
+                    run = prefix[KECCAK_OWIN_END[k] // 8] + prefix[KECCAK_OWIN_FROM[k] // 8]
+                win += (first_words[GEN ** KECCAK_OWIN_WORD[k]] * KECCAK_OWIN_SCALE[k]) * run
+        if const(used == 1):
+            total += out_lanes[lane] * win
+    # The input words (verifier::keccak::input_slice_weights): the flags, bit v of slot KECCAK_FLAG_SLOT at bit 0,
+    # then each group of input windows, its words' rho times their slots' weights.
+    flags = 0
+    for v in unroll(0, KECCAK_N_FLAGS):
+        flags += in_rho[GEN ** v] * val_slices[GEN ** v]
+    inputs = slot_tree[SLOT_OFF + KECCAK_FLAG_SLOT] * flags
+    for g in unroll(0, len(KECCAK_IWIN_FROM)):
+        coef = 0
+        for e in unroll(KECCAK_IWIN_START[g], KECCAK_IWIN_START[g + 1]):
+            coef += in_rho[GEN ** KECCAK_IWIN_WORD[e]] * slot_tree[SLOT_OFF + KECCAK_IWIN_SLOT[e]]
+        if const(KECCAK_IWIN_FROM[g] == 0):
+            run = prefix[KECCAK_IWIN_END[g] // 8]
+        else:
+            run = prefix[KECCAK_IWIN_END[g] // 8] + prefix[KECCAK_IWIN_FROM[g] // 8]
+        inputs += (coef * KECCAK_IWIN_SCALE[g]) * run
+    assert total + lam * inputs == out_value
     out_pack = out_point * GEN ** KECCAK_PACK_LOG
     for xt in mul_range(1, pack_g):
         out_pack[xt] = point[xt]
 
     # ---- the inputs: the instances of a pack first, then the slot ----
     last = claims * GEN ** (KECCAK_DEPTH * KC_SIZE)
-    fs0, cursor, low_value = keccak_plain_rounds(fs0, word_rate[0], word_rate[1], cursor, last[GEN ** KC_VALUE], in_point, tabs, KECCAK_PACK_LOG, 1)
+    fs0, cursor, low_value = keccak_plain_rounds(fs0, 0, 0, cursor, last[GEN ** KC_VALUE], in_point, tabs, KECCAK_PACK_LOG, 0)
     low_tree = HeapBuf(2 ** (KECCAK_PACK_LOG + 1) - 2)
     eqtree(in_point, low_tree, KECCAK_PACK_LOG)
     mu_at_low = 0
@@ -3684,7 +3832,7 @@ def verify_keccak(fs0, cursor, tau_g, rho, output_words, z_vals, slices, tabs, s
     in_pack = in_point * GEN ** KECCAK_PACK_LOG
     for xt in mul_range(1, pack_g):
         in_pack[xt] = last_point[xt]
-    return sp[FS_TOKEN], cursor, word
+    return sp[FS_TOKEN], cursor
 
 
 @inline
@@ -3872,7 +4020,7 @@ def check_opening_terminal(g_squares, zeta, chi, rm, g_bus_mu, g_zc_n, g_log_mem
         selectors[c] = match(log(kappa_g), range(0, N_COLUMN_LOGS), lambda kappa: column_selector(offset, sel_eq, sel_g, kappa))
 
     inner_sum = inner_total
-    lam_pow = lam_cl  # the pool's powers, as verify_sub batched it
+    lam_pow = lam_cl * lam_cl  # the pool's powers, as verify_sub batched it
     for j in unroll(0, N_CLAIMS):
         if CLAIM_POINT_BUF[j] != POINT_BUF_KECCAK_OUT:
             col = CLAIM_COMMITTED_COL[j]
@@ -3910,8 +4058,8 @@ def check_opening_terminal(g_squares, zeta, chi, rm, g_bus_mu, g_zc_n, g_log_mem
             lam_pow *= lam_cl
     lam_out = lam_pow
 
-    # The Keccak reduction's two claims on q_keccak, each over the whole column:
-    # the ring-switched one leads the batch at lam_cl^0, the plain one closes it.
+    # The Keccak reduction's two claims on q_keccak, each over the whole column and
+    # ring-switched: they lead the batch at lam_cl^0 (the inputs') and lam_cl^1.
     # A lane claim's low point is tau_keccak long, the kappa check above holding it
     # to this column.
     qkeccakv_g = tau_keccak_g * GEN ** QKECCAK_SLOT_LOG
@@ -3920,13 +4068,12 @@ def check_opening_terminal(g_squares, zeta, chi, rm, g_bus_mu, g_zc_n, g_log_mem
     else:
         if const(COL_KAPPA_ADJ[QKECCAK_COMMITTED_COL] != QKECCAK_SLOT_LOG):
             assert qkeccakv_g == kb[COL_KAPPA_SRC[QKECCAK_COMMITTED_COL]] * GEN ** COL_KAPPA_ADJ[QKECCAK_COMMITTED_COL]
-    out_eq_chain = HeapBuf(SIZE_BITS + QKECCAK_SLOT_LOG + 1)
-    eq_prefix_chain(out_eq_chain, 1, z_vals, point1, qkeccakv_g)
     rs_weight = ring_switch_weight(z_vals * GEN ** QKECCAK_VARS_CAP, point1, c_table, qkeccakv_g)
-    inner_sum += (rs_weight + lam_out * out_eq_chain[qkeccakv_g]) * selectors[QKECCAK_COMMITTED_COL]
-    # The OOD sample's claim, after the output word's: eq(z, .) over the stack's m variables.
+    rs_val_weight = ring_switch_weight(z_vals, point1, c_table, qkeccakv_g)
+    inner_sum += (rs_weight + lam_cl * rs_val_weight) * selectors[QKECCAK_COMMITTED_COL]
+    # The OOD sample's claim, after the pool's: eq(z, .) over the stack's m variables.
     ood_chain = HeapBuf(MAX_STACK_LOG + 1)
-    eq_prefix_chain(ood_chain, lam_out * lam_cl, ood_z, point1, gmv)
+    eq_prefix_chain(ood_chain, lam_out, ood_z, point1, gmv)
     assert (inner_sum + ood_chain[gmv]) * yr_at_tail == sumcheck_target
 
 
@@ -4069,14 +4216,15 @@ def verify_sub(pi_0, pi_1, iv_0, iv_1, g_squares, defer_out):
     tau_keccak_g = dims_g[GEN ** (TABLE_KECCAK + 1)]  # the KECCAK table's certified tau
     z_vals = HeapBuf(2 * QKECCAK_VARS_CAP)
     slices = HeapBuf(BASE_FIELD_BITS)
+    val_slices = HeapBuf(BASE_FIELD_BITS)
     rho = HeapBuf(SIZE_BITS)
-    shift_words = HeapBuf(KECCAK_WORDS)
+    shift_words = HeapBuf(SHIFT_WORDS)
     fs0, cursor = verify_shift(fs0, cursor, tau_keccak_g, chi, col_eval_words * GEN ** (KECCAK_OUT_POOL - N_BUS_CLAIMS), rho, shift_words, tabs)
-    fs0, cursor, keccak_word = verify_keccak(fs0, cursor, tau_keccak_g, rho, shift_words, z_vals, slices, tabs, stream)
+    fs0, cursor = verify_keccak(fs0, cursor, tau_keccak_g, rho, shift_words, z_vals, slices, val_slices, tabs, stream)
     sp = fs0
 
     # ---- stacked mixed opening: ring-switch front + claim combination ----
-    # The input opening's slices were read and bound above; this block only binds
+    # The two openings' slices were read and bound above; this block only binds
     # them to the commitment. Phi(v) = sum_p f_p Psi(v)^(2^(8p)), Psi(v) = sum_b g_b v^(2^b):
     # its expansion has all 64 Frobenius terms soundness needs.
     # One grind covers the map's challenges and the batching challenge lam_cl, drawn
@@ -4101,17 +4249,19 @@ def verify_sub(pi_0, pi_1, iv_0, iv_1, g_squares, defer_out):
                 for t in unroll(0, RING_MAP_WIDTH):
                     power = power * power
     target_in = ring_switch_target(slices, map_challenges)
+    target_val = ring_switch_target(val_slices, map_challenges)
     # ONE batching challenge for the whole pool: N_CLAIMS - 1 fewer Fiat-Shamir
     # hashes than a challenge per claim, and none for the values themselves,
     # `fs_next` having bound every one it read and the public-input ones deriving
     # from the seeded statement and rm, so `lam_cl` already depends on all of
     # them. Disjoint power ranges, as for the zc_xi-powers above:
-    # the ring-switch claim takes lam_cl^0, the pool lam_cl^1 onward (bar the output
-    # lanes' claims, which the Keccak reduction consumed), and the Keccak reduction's
-    # claim on its committed outputs the power after the pool's last.
+    # the ring-switch claims take lam_cl^0 (the inputs') and lam_cl^1 (the committed
+    # outputs' and input words'), the pool lam_cl^2 onward (bar the KECCAK virtual
+    # columns' claims, which the shift sumcheck consumed), and the OOD claim the power
+    # after the pool's last.
     sp, lam_cl = squeeze(sp, rate, 0)
-    target = target_in
-    lam_pow = lam_cl
+    target = target_in + lam_cl * target_val
+    lam_pow = lam_cl * lam_cl
     for j in unroll(0, N_CLAIMS):
         if CLAIM_POINT_BUF[j] != POINT_BUF_KECCAK_OUT:
             if const(j // N_BUS_CLAIMS == 0):
@@ -4122,9 +4272,8 @@ def verify_sub(pi_0, pi_1, iv_0, iv_1, g_squares, defer_out):
                 else:
                     target += lam_pow * claim_pool[GEN ** j]
             lam_pow *= lam_cl
-    target += lam_pow * keccak_word
     # The OOD sample's claim closes the batch.
-    target += lam_pow * lam_cl * ood_value[1]
+    target += lam_pow * ood_value[1]
     # One arm per size, the rate passed on. Both are transcript-bound and range-checked
     # above, so a single compiled guest dispatches independently for every inner proof
     # in a mixed-rate batch.
@@ -4145,243 +4294,189 @@ def verify_sub(pi_0, pi_1, iv_0, iv_1, g_squares, defer_out):
     return
 
 
-# =============================== WOTS+C, both schemes ===============================
-# Every hash input is P | A | M, P | A two cells: P's first 16 bytes, then P's last two and the 14-byte address,
-# whose low limb the signature's index gives and whose high limb is the KECCAK immediate, a constant of the code.
-# Every 18-byte value of M is a slot of two cells, its first 16 bytes, then its last two and zeros, and the tail of
-# every hinted one is range checked (`range_check`, four a row). A chain's steps land in `walks`: the tips first,
-# chain i's at walks[2i:2i + 2] whatever its digit, so the leaf reads them as one run, then the other steps, chain
-# i's step s at 2 v + 2 ((CHAIN_STEPS - 1) i + s) for a key of v chains.
-
-
-@inline
-def wots_walk(pa, p0, walks, i: Const, k: Const, v: Const, tw: Const):
-    # Walk chain i from position k to its end. A step hashes P | A | slot(value), A's constant half its immediate: the
-    # chain type tw, i and the step. Returns the hinted start's tail cell.
-    if const(k == CHAIN_STEPS):
-        hint_witness(walks[2 * i:2 * i + 2], "chain_starts")
-        tail = walks[2 * i + 1]
-    else:
-        value = StackBuf(2)
-        hint_witness(value, "chain_starts")
-        tail = value[1]
-        v0 = value[0]
-        v1 = value[1]
-        for s in unroll(k, CHAIN_STEPS):
-            if const(s == CHAIN_STEPS - 1):
-                keccak([p0, pa], [v0, v1], walks[2 * i:2 * i + 2], len=64, trunc=1, imm=tw + i + s * IMM_STEP)
-            else:
-                o = 2 * v + 2 * ((CHAIN_STEPS - 1) * i + s)
-                keccak([p0, pa], [v0, v1], walks[o:o + 2], len=64, trunc=1, imm=tw + i + s * IMM_STEP)
-                v0 = walks[o]
-                v1 = walks[o + 1]
-    return tail
-
-
-@inline
-def leaf_word(p0, pa, run, j: Const):
-    # Word j of a hash of P | A and a run of slots: a one-time leaf's tips, or the FORS roots.
-    w = p0
-    if const(j == 1):
-        w = pa
-    if const(j != 0):
-        if const(j != 1):
-            w = run[j - 2]
-    return w
-
-
-@inline
-def walk_group(pa, p0, walks, g: Const, k: Const, powers, product, encoded, tw: Const, msb: Const):
-    # The DIGIT_GROUP chains of group g, byte g of the digest, at the digits of byte value k, one dispatch for all of
-    # them, their hinted starts' tails range checked: little endian, or most significant first if `msb` (base_2b).
-    # Folds the digits' sum into `product`, in the exponent, and k into `encoded` where the digest holds byte g.
-    t0 = wots_walk(pa, p0, walks, DIGIT_GROUP * g, k // CHAIN_LENGTH ** (msb * 3) % CHAIN_LENGTH, V, tw)
-    t1 = wots_walk(pa, p0, walks, DIGIT_GROUP * g + 1, k // CHAIN_LENGTH ** (1 + msb) % CHAIN_LENGTH, V, tw)
-    t2 = wots_walk(pa, p0, walks, DIGIT_GROUP * g + 2, k // CHAIN_LENGTH ** (2 - msb) % CHAIN_LENGTH, V, tw)
-    t3 = wots_walk(pa, p0, walks, DIGIT_GROUP * g + 3, k // CHAIN_LENGTH ** (3 - 3 * msb) % CHAIN_LENGTH, V, tw)
-    range_check(t0, t1, t2, t3)
-    return product * powers[DIGIT_SUMS[k]], encoded + const(k * 2 ** (8 * (g % CELL_GROUPS)))
-
-
-@inline
-def wots_leaf(p0, pa, digest, groups, powers, target: Const, tw: Const, leaf_tw: Const, msb: Const):
-    # The leaf of the one-time key whose cell is pa, its digest's V digits a group at a time (`walk_group`), each
-    # group hinted in `groups`, in the exponent, range checked and dispatched once, the arm walking its chains'
-    # remaining steps: the digits' sums into a product that must be the target sum, and the groups, stored where
-    # the digest already is.
-    for g in unroll(0, V // DIGIT_GROUP):
-        assert log(groups[g]) < DIGIT_GROUPS
-    walks = StackBuf(2 * V * CHAIN_STEPS)
-    digit_product = 1
-    encoded_lo = 0
-    encoded_hi = 0
-    # Back to back, each arm entering the next dispatch.
-    for g in unroll(0, CELL_GROUPS):
-        digit_product, encoded_lo = match(log(groups[g]), range(0, DIGIT_GROUPS), lambda k: walk_group(pa, p0, walks, g, k, powers, digit_product, encoded_lo, tw, msb))
-    for g in unroll(CELL_GROUPS, V // DIGIT_GROUP):
-        digit_product, encoded_hi = match(log(groups[g]), range(0, DIGIT_GROUPS), lambda k: walk_group(pa, p0, walks, g, k, powers, digit_product, encoded_hi, tw, msb))
-    digest[0] = encoded_lo
-    digest[1] = encoded_hi
-    assert digit_product == GEN ** target
-    leaf = StackBuf(2)
-    keccak_cells([leaf_word(p0, pa, walks, j) for j in unroll(0, 2 + 2 * V)], leaf, trunc=1, imm=leaf_tw)
-    return leaf
-
-
-@inline
-def range_check_tails(run, n: Const):
-    # The tails of the n slots from run[0], four a row.
-    for q in unroll(0, n // 4):
-        range_check(run[8 * q + 1], run[8 * q + 3], run[8 * q + 5], run[8 * q + 7])
-    if const(n % 4 == 1):
-        range_check(run[2 * n - 1], 0, 0, 0)
-    if const(n % 4 == 2):
-        range_check(run[2 * n - 3], run[2 * n - 1], 0, 0)
-    if const(n % 4 == 3):
-        range_check(run[2 * n - 5], run[2 * n - 3], run[2 * n - 1], 0)
-    return
-
-
-@inline
-def path_node(cur, sibs, p0, cell, out, s: Const, o: Const, imm: Const, right: Const):
-    # The parent of cur and its sibling sibs[s:s + 2], cur the right child if `right`, into out[o:o + 2].
-    if const(right == 0):
-        keccak([p0, cell], [cur[0], cur[1]], out[o:o + 2], tail=[sibs[s], sibs[s + 1], 0, 0], len=96, trunc=1, imm=imm)
-    else:
-        keccak([p0, cell], [sibs[s], sibs[s + 1]], out[o:o + 2], tail=[cur[0], cur[1], 0, 0], len=96, trunc=1, imm=imm)
-    return
-
-
-@inline
-def path_climb(cur, p0, cell, sibs, out, so: Const, oo: Const, tw: Const, z0: Const, n: Const, k: Const):
-    # n levels up from the node at height z0 in cur into out[oo:oo + 2], the siblings at sibs[so:so + 2n]. k is the
-    # index's n bits from z0: they order each node against its sibling, and those above a parent's height are its
-    # `sub`, its immediate tw plus its height.
-    for r in unroll(0, n):
-        if const(r + 1 == n):
-            path_node(cur, sibs, p0, cell, out, so + 2 * r, oo, tw + z0 + r + 1 + k // 2 ** (r + 1) * IMM_SUB, k // 2 ** r % 2)
-        else:
-            parent = StackBuf(2)
-            path_node(cur, sibs, p0, cell, parent, so + 2 * r, 0, tw + z0 + r + 1 + k // 2 ** (r + 1) * IMM_SUB, k // 2 ** r % 2)
-            cur = parent
-    return
-
-
-@inline
-def check_key_digest(root, seed0, seed1, signer):
-    # The key's digest over its root and its parameter, Keccak-256(slot(root) | slot(seed)), is the claim's.
-    key = StackBuf(2)
-    keccak([root[0], root[1]], [seed0, seed1], key, len=64)
-    assert key[0] == signer[1]
-    assert key[1] == signer[GEN]
-    return
-
-
 # ========================= leanXMSS signature verification ========================
-# A hash input's second cell is P's tail plus the address's dynamic half, one cell a signature (P_tail + leaf index)
-# or a path window; the address's constant half is the KECCAK's immediate.
+# Every hash is one KECCAK row over the packed input P | ADRSc | values (`keccak_row`): P from the claim's cells QP0
+# and QP1, ADRSc from a cell holding the leaf index, read through the byte-swap word (`kp`), or a node's window cell,
+# read under a shift, and the immediate. A chain step or a Merkle node takes the previous row's output through its
+# token and hints its other value (`free=`). The one-time public key hashes the packed stream of the chain ends, its
+# grid cells hinted once (`LX_STREAM`): each walked chain's last step writes its end where the stream holds it (`sw`),
+# and a chain at digit CHAIN_STEPS is its own end.
 
 
 @inline
-def lx_levels(cur, p0, pa, out, w: Const, k: Const):
-    # The LX_WINDOW path levels from LX_WINDOW * w, whose index bits are k's, from the slot `cur` into out
-    # (`path_climb`), a parent's cell `pa` (P's tail plus the leaf index above the window). The hinted siblings' tails
-    # are range checked.
-    sibs = StackBuf(2 * LX_WINDOW)
-    hint_witness(sibs, "lx_path")
-    path_climb(cur, p0, pa, sibs, out, 0, 0, TW_NODE, LX_WINDOW * w, LX_WINDOW, k)
-    range_check_tails(sibs, LX_WINDOW)
+def lx_chain(c, k, his0, stream, toks, t: Const, i: Const, d: Const):
+    # Chain i from digit d to its end: step j hashes (CHAIN, leaf, i, j) and the value, the first the hinted start,
+    # each later one the previous row's output. The last writes the end at byte 40 + 18 i of the stream, in grid
+    # cells m and m + 1. A step that continues writes its token at toks[t + 2 + its index]: its `out` run overlaps the
+    # tokens before it, which it does not write.
+    if const(d == CHAIN_STEPS):
+        # No row: its hinted value is popped all the same, so every signature pops V of them.
+        free_skip(free="lx_chain")
+    if const(d != CHAIN_STEPS):
+        m = (48 + 18 * i) // 16 - 3
+        if const(d + 1 == CHAIN_STEPS):
+            keccak_row([c[0], c[1], his0, k[0], k[2], k[0], k[0], k[1], k[3]], stream[m:m + 2], odd=1, kp=1, start=1, w0=1, w1=1, sw=i % 8, imm=const(i * 2 ** 24 + d * 2 ** 56), free="lx_chain")
+        else:
+            keccak_row([c[0], c[1], his0, k[0], k[2], k[0], k[0], k[1], k[3]], toks[t:t + 3], odd=1, kp=1, start=1, more=1, imm=const(i * 2 ** 24 + d * 2 ** 56), free="lx_chain")
+            for j in unroll(d + 1, CHAIN_STEPS):
+                u = t + j - d - 1
+                if const(j + 1 == CHAIN_STEPS):
+                    keccak_row([c[0], c[1], his0, k[0], k[2], k[0], k[0], k[1], k[3]], stream[m:m + 2], odd=1, kp=1, chain=1, tok=toks[u + 2:u + 3], w0=1, w1=1, sw=i % 8, imm=const(i * 2 ** 24 + j * 2 ** 56))
+                else:
+                    keccak_row([c[0], c[1], his0, k[0], k[2], k[0], k[0], k[1], k[3]], toks[u + 1:u + 4], odd=1, kp=1, chain=1, tok=toks[u + 2:u + 3], more=1, imm=const(i * 2 ** 24 + j * 2 ** 56))
     return
 
 
 @inline
-def lx_window(cur, p0, ptail, powers, his, out, w: Const, k: Const):
-    # Window w of the path (`lx_levels`). Returns his[w] as his[w + 1] and k spell it,
-    # which the dispatch writes where the hinted his[w] already is: so the index the
-    # signature's addresses use is the one its path takes.
-    lx_levels(cur, p0, ptail + his[w + 1], out, w, k)
-    return his[w + 1] * powers[LX_WINDOW] + const(k * LO_SHIFT)
+def lx_group(c, k, his0, stream, powers, product, encoded, g: Const, v: Const):
+    # The four chains of byte g of the digest at the digits of its value v, most significant first, their tokens one
+    # run (a chain at digit d writes 18 // (7 d + 9) of them: 2, 1, 0, 0). Folds the digits' sum into `product`, in the exponent,
+    # and v into `encoded` where the digest holds byte g.
+    toks = StackBuf(2 * DIGIT_GROUP + 2)
+    lx_chain(c, k, his0, stream, toks, const(0), const(4 * g), const((v // 64 % 4)))
+    lx_chain(c, k, his0, stream, toks, const(18 // (7 * (v // 64 % 4) + 9)), const(4 * g + 1), const((v // 16 % 4)))
+    lx_chain(c, k, his0, stream, toks, const(18 // (7 * (v // 64 % 4) + 9) + 18 // (7 * (v // 16 % 4) + 9)), const(4 * g + 2), const((v // 4 % 4)))
+    lx_chain(c, k, his0, stream, toks, const(18 // (7 * (v // 64 % 4) + 9) + 18 // (7 * (v // 16 % 4) + 9) + 18 // (7 * (v // 4 % 4) + 9)), const(4 * g + 3), const((v // 1 % 4)))
+    return product * powers[DIGIT_SUMS[v]], encoded + const(v * 2 ** (8 * (g % CELL_GROUPS)))
 
 
 @inline
-def lx_top_window(cur, p0, ptail, powers, his, out, w: Const, k: Const):
-    # The top window, nothing above it: his[w] is k alone.
-    lx_levels(cur, p0, ptail, out, w, k)
-    return const(k * LO_SHIFT)
+def lx_nodes(c, k, cell, toks, w: Const, b: Const, top: Const):
+    # The LX_WINDOW nodes of window w, whose index bits are b's: node z the parent of the previous row's output and
+    # the hinted sibling, its address the window cell (TREE, x^8 his[w + 1]) read under the shift s, the immediate
+    # x^(8 - s) (z x^32 + sub) leaving (TREE, 0, z, leaf >> z). Node z reads the token at toks[LX_LEAF_BLOCKS + z]
+    # and writes the next one after it, the top one the root into the claim's digest input.
+    for r in unroll(0, LX_WINDOW):
+        t = LX_LEAF_BLOCKS + LX_WINDOW * w + r + 1
+        if const(r + 1 == LX_WINDOW):
+            if const(top == 1):
+                keccak_row([c[0], c[1], cell, k[0], k[0], k[4], k[0], k[1], k[3]], c[3:5], odd=1, node_l=1 - b // 2 ** r % 2, node_r=b // 2 ** r % 2, shift=LX_WINDOW - 1 - r, imm=GEN ** (r + 1) * const((LX_WINDOW * w + r + 1) * 2 ** 32 + b // 2 ** (r + 1)), tok=toks[t:t + 1], free="lx_sib", w0=1, w1=1, sw=2)
+            else:
+                keccak_row([c[0], c[1], cell, k[0], k[0], k[4], k[0], k[1], k[3]], toks[t - 1:t + 2], odd=1, node_l=1 - b // 2 ** r % 2, node_r=b // 2 ** r % 2, shift=LX_WINDOW - 1 - r, imm=GEN ** (r + 1) * const((LX_WINDOW * w + r + 1) * 2 ** 32 + b // 2 ** (r + 1)), tok=toks[t:t + 1], free="lx_sib", more=1)
+        else:
+            keccak_row([c[0], c[1], cell, k[0], k[0], k[4], k[0], k[1], k[3]], toks[t - 1:t + 2], odd=1, node_l=1 - b // 2 ** r % 2, node_r=b // 2 ** r % 2, shift=LX_WINDOW - 1 - r, imm=GEN ** (r + 1) * const((LX_WINDOW * w + r + 1) * 2 ** 32 + b // 2 ** (r + 1)), tok=toks[t:t + 1], free="lx_sib", more=1)
+    return
+
+
+@inline
+def lx_window(c, k, cell, toks, his, w: Const, b: Const):
+    # Window w of the path (`lx_nodes`). Returns his[w] as his[w + 1] and b spell it, which the dispatch writes where
+    # the hinted his[w] already is: so the index the addresses use is the one the path takes.
+    lx_nodes(c, k, cell, toks, w, b, 0)
+    return his[w + 1] * GEN ** LX_WINDOW + b
+
+
+@inline
+def lx_top_window(c, k, toks, w: Const, b: Const):
+    # The top window, nothing above it: its cell is (TREE, 0) and his[w] is b alone.
+    lx_nodes(c, k, LX_NODE_TYPE, toks, w, b, 1)
+    return const(b)
 
 
 @inline
 def verify_lean_xmss(signer):
-    # `signer` is one 4-cell entry of the leanXMSS coverage table: the key's digest,
-    # Keccak-256(slot(root) | slot(P)), then the message that key signed.
+    # `signer` is one LX_CLAIM-cell entry of the leanXMSS coverage table, the hash of the claim's hinted cells: P as
+    # QP0, QP1, then the digest input's cells D1, D2, D3, M0, M1, M2, built from the key and the message. D2 and D3
+    # hold the root, which the path's top node writes, so the signature is the key's.
+    claim = StackBuf(LX_CLAIM)
+    claim[0] = signer[GEN ** 0]
+    claim[1] = signer[GEN]
+    c = StackBuf(LX_INPUT)
+    hint_witness(c, "lx_claim")
+    keccak_row([c[0], c[1], c[2], c[3], c[4], c[5], c[6], c[7], LX_INPUT_PAD], claim, w0=1, w1=1)
+    # The constant message cells every arm reads: two zeros (a run), then the padding past a chain step's value, lane
+    # 16's closing byte and the padding past a node's children.
+    k = StackBuf(5)
+    k[0] = 0
+    k[1] = 0
+    k[2] = LX_PAD_CHAIN
+    k[3] = LX_PAD_LAST
+    k[4] = LX_PAD_NODE
 
-    # The public parameter, hinted: its tail is range checked with R's.
-    param = StackBuf(2)
-    hint_witness(param, "lx_param")
-    p0 = param[0]
-
-    # The leaf index rides the signature, so every address is derived here from it. It
-    # is advice: his[v] is `leaf_index >> (LX_WINDOW * v)` shifted to bit 16, a field's
-    # value, and each window of LX_WINDOW bits is hinted again in the exponent, range
-    # checked and dispatched on by the path (`lx_window`). Each arm pins his[w] to
-    # his[w + 1] and its own bits, and the top one has nothing above it, so his[0] is the
-    # index the windows spell. Any index is one some signature may carry; the digest and
-    # the root this signature must reach bind it.
+    # The leaf index rides the signature: his[w] is `leaf_index >> (LX_WINDOW * w)`, a field's value, and each window
+    # of LX_WINDOW bits is hinted again in the exponent, range checked and dispatched on by the path (`lx_window`).
+    # Each arm pins his[w] to his[w + 1] and its own bits, and the top one has nothing above it, so his[0] is the
+    # index the windows spell, which the chains and the leaf hash.
     his = StackBuf(LX_WINDOWS)
     hint_witness(his, "lx_index")
     windows = StackBuf(LX_WINDOWS)
     hint_witness(windows, "lx_windows")
+    his0 = his[0]
+    stream = StackBuf(LX_STREAM)
+    hint_witness(stream, "lx_stream")
+    # The padding's cells: lane 167's 0x01 and lane 169's 0x80, the other limb of its cell zero.
+    stream[LX_STREAM - 2] = 1
+    stream[LX_STREAM - 1] = 2 ** 63
+
+    # The digest Keccak-256(R | P | root | FRAME | M), one even row: R hinted, the claim's cells, FRAME's constants.
+    digest = StackBuf(2)
+    keccak_row([0, c[2], c[3], c[4], LX_FRAME_0, LX_FRAME_1, c[5], c[6], c[7]], digest, dig=1, w0=1, w1=1, trunc=1, free="lx_rand")
+
+    # The codeword: its digits a byte at a time, each byte hinted in the exponent, range checked and dispatched on, the
+    # arm walking its chains' remaining steps; the digits' sum must be the target, and the bytes the digest's.
+    groups = StackBuf(V // DIGIT_GROUP)
+    hint_witness(groups, "lx_digits")
+    for g in unroll(0, V // DIGIT_GROUP):
+        assert log(groups[g]) < DIGIT_GROUPS
     powers = StackBuf(DIGIT_GROUP * CHAIN_STEPS + 1)
     for s in unroll(0, DIGIT_GROUP * CHAIN_STEPS + 1):
         powers[s] = GEN ** s
-    # P's tail, then the leaf index from bit 16: cell 1 of every hash input but the path's.
-    ptail = param[1]
-    pa = ptail + his[0]
-    # D = Th(P, A, slot(R) | M), one block of 96 bytes.
-    rho = StackBuf(2)
-    hint_witness(rho, "randomizer")
-    range_check(rho[1], ptail, 0, 0)
-    digest = StackBuf(2)
-    keccak([p0, pa], [rho[0], rho[1]], digest, tail=[signer[GEN ** 2], signer[GEN ** 3], 0, 0], len=96, trunc=1, imm=TW_MSG)
+    digit_product = 1
+    encoded_lo = 0
+    encoded_hi = 0
+    for g in unroll(0, CELL_GROUPS):
+        digit_product, encoded_lo = match(log(groups[g]), range(0, DIGIT_GROUPS), lambda v: lx_group(c, k, his0, stream, powers, digit_product, encoded_lo, g, v))
+    for g in unroll(CELL_GROUPS, V // DIGIT_GROUP):
+        digit_product, encoded_hi = match(log(groups[g]), range(0, DIGIT_GROUPS), lambda v: lx_group(c, k, his0, stream, powers, digit_product, encoded_hi, g, v))
+    digest[0] = encoded_lo
+    digest[1] = encoded_hi
+    assert digit_product == GEN ** LX_TARGET_SUM
 
-    # The codeword, its digits little endian, and the one-time leaf (`wots_leaf`), then the path to the root, a window
-    # at a time.
-    groups = StackBuf(V // DIGIT_GROUP)
-    hint_witness(groups, "lx_digits")
-    cur = wots_leaf(p0, pa, digest, groups, powers, LX_TARGET_SUM, TW_CHAIN, TW_LEAF, 0)
+    # The one-time public key, Th(P, (WOTS_PK, leaf, 0, 0), ends): LX_LEAF_BLOCKS rows over the stream, block b reading
+    # its grid cells from (17 b + 1) // 2 in the layout of its parity, the shared half cell through the limb with no
+    # lane, each continuing the one before it.
+    # The tokens of the leaf's blocks and the path's nodes, one run: block b writes toks[b + 2], node z reads
+    # toks[LX_LEAF_BLOCKS + z] and writes the one after it. A row's `out` run overlaps the tokens before its own.
+    toks = StackBuf(LX_LEAF_BLOCKS + LX_HEIGHT + 1)
+    keccak_row([c[0], c[1], his0 + LX_LEAF_TYPE, stream[0], stream[1], stream[2], stream[3], stream[4], stream[5]], toks[0:3], odd=1, kp=1, more=1)
+    for b in unroll(1, LX_LEAF_BLOCKS):
+        m = (17 * b + 1) // 2 - 3
+        keccak_row([stream[m], stream[m + 1], stream[m + 2], stream[m + 3], stream[m + 4], stream[m + 5], stream[m + 6], stream[m + 7], stream[m + 8]], toks[b:b + 3], odd=1 - b % 2, cont=1, tok=toks[b + 1:b + 2], more=1)
+
+    # The path, a window at a time, from the leaf the last block left.
     for w in unroll(0, LX_WINDOWS):
-        out = StackBuf(2)
         assert log(windows[w]) < LX_WINDOW_ARMS
         if const(w + 1 == LX_WINDOWS):
-            his[w] = match(log(windows[w]), range(0, LX_WINDOW_ARMS), lambda k: lx_top_window(cur, p0, ptail, powers, his, out, w, k))
+            his[w] = match(log(windows[w]), range(0, LX_WINDOW_ARMS), lambda b: lx_top_window(c, k, toks, w, b))
         else:
-            his[w] = match(log(windows[w]), range(0, LX_WINDOW_ARMS), lambda k: lx_window(cur, p0, ptail, powers, his, out, w, k))
-        cur = out
-    check_key_digest(cur, p0, ptail, signer)
+            cell = LX_NODE_TYPE + Y_TOWER * GEN ** LX_WINDOW * his[w + 1]
+            his[w] = match(log(windows[w]), range(0, LX_WINDOW_ARMS), lambda b: lx_window(c, k, cell, toks, his, w, b))
     return
 
 
 # ======================== leanSPHINCS signature verification ======================
-# The address's low limb holds lo then mid: a key's index and its layer, a tree node's index above its window and its
-# layer, or the FORS instance and a FORS node's index above its window. The immediate holds the type, a chain and its
-# step, a height and FORS tree, and a node's index bits inside its window. The index and every FORS leaf are the
-# message digest's: each window of them is hinted in the exponent, range checked and dispatched on, the arm hashing
-# its levels in order, and folding its bits into the digest's cell where H_msg's output holds them.
+# One KECCAK row a hash, as leanXMSS's (`keccak_row`). The message digest H_msg is two rows over the claim's cells and
+# R, hinted in cells. Its bits name each FORS leaf and the hypertree's index: each window of them is hinted in the
+# exponent and dispatched on, the arm hashing its levels, and its bits folded into the digest's cells where H_msg's
+# output holds them. A FORS tree is its leaf, a `start` row over the hinted secret, then its nodes, each the parent
+# of the previous row's output and a hinted sibling; its top node writes its root into the FORS key's packed stream
+# (`sw`). Each layer's key signs the previous row's output, the FORS key or the root below: the encoding chains from
+# it with a hinted counter, its digits are dispatched as leanXMSS's, and the key's rows and its tree's path follow.
 
 
 @inline
-def sp_md_bits(acc, c: Const, w: Const, k: Const, q: Const):
-    # acc plus the bits digest cell q holds of FORS leaf c's window w at value k. A leaf's bits run most significant
-    # first from digest bit SP_FORS_HEIGHT c (base_2b), so the window's lowest is digest bit p and the others below
-    # it: in p's byte from bit 7 - p % 8 up, then in the byte before from bit 0 up.
-    p = const(SP_FORS_HEIGHT * c + SP_FORS_HEIGHT - 1 - SP_FORS_WINDOW * w)
+def sp_md_bits(acc, ch: Const, w: Const, k: Const, q: Const):
+    # acc plus the bits digest cell q holds of FORS leaf ch's half w (0 the low one) at value k. A leaf's bits run most
+    # significant first from digest bit SP_FORS_HEIGHT ch (base_2b), so the half's lowest is digest bit p and the
+    # others below it: in p's byte from bit 7 - p % 8 up, then in the byte before from bit 0 up.
+    p = const(SP_FORS_HEIGHT * ch + SP_FORS_HEIGHT - 1 - SP_FORS_HALF * w)
     n = const(p % 8 + 1)
     v = 0
-    if const(n // SP_FORS_WINDOW != 0):
-        if const(p // 128 == q):
+    if const(n // SP_FORS_HALF != 0):
+        if const(p // SP_CELL_BITS == q):
             v = const(k * 2 ** (8 * (p // 8 % 16) + 7 - p % 8))
     else:
-        if const(p // 128 == q):
+        if const(p // SP_CELL_BITS == q):
             v = const(k % 2 ** n * 2 ** (8 * (p // 8 % 16) + 7 - p % 8))
         if const((p // 8 - 1) // 16 == q):
             v = const(v + k // 2 ** n * 2 ** (8 * ((p // 8 - 1) % 16)))
@@ -4389,182 +4484,220 @@ def sp_md_bits(acc, c: Const, w: Const, k: Const, q: Const):
 
 
 @inline
-def sp_fors_low(p0, cell, sibs, node, c: Const, k: Const):
-    # FORS tree c's leaf, hashed from its secret, and the SP_FORS_WINDOW levels above it into node: k is the leaf's
-    # index bits inside the window, its address's `sub`, and `cell` holds those above it.
-    at = SP_FORS_OPENING * c
-    leaf = StackBuf(2)
-    keccak([p0, cell], [sibs[at], sibs[at + 1]], leaf, len=64, trunc=1, imm=SP_TW_FORS + c * SP_FORS_TREE_IMM + k * IMM_SUB)
-    path_climb(leaf, p0, cell, sibs, node, at + 2, 0, SP_TW_FORS + c * SP_FORS_TREE_IMM, 0, SP_FORS_WINDOW, k)
+def sp_fors_low(c, k, cell, toks, b: Const):
+    # A FORS tree's leaf, the start row over its hinted secret, and the SP_FORS_HALF levels above it: b is the leaf
+    # index's low half, and the window cell holds the index above it, so node z's address reads it under the shift
+    # SP_FORS_HALF - z, the immediate x^(8 - s) (z x^32 + (b >> z)). The tree's tokens are one run: the leaf writes
+    # toks[2], node z reads toks[z + 1] and writes toks[z + 2], its `out` run overlapping the tokens before it.
+    keccak_row([c[0], c[1], cell, k[0], k[2], k[0], k[0], k[1], k[3]], toks[0:3], odd=1, kp=1, start=1, shift=SP_FORS_HALF, imm=GEN ** (8 - SP_FORS_HALF) * const(b), free="sp_fors", more=1)
+    for z in unroll(1, SP_FORS_HALF + 1):
+        keccak_row([c[0], c[1], cell, k[0], k[0], k[4], k[0], k[1], k[3]], toks[z:z + 3], odd=1, kp=1, node_l=1 - b // 2 ** (z - 1) % 2, node_r=b // 2 ** (z - 1) % 2, shift=SP_FORS_HALF - z, imm=GEN ** (8 - SP_FORS_HALF + z) * const(z * 2 ** 32 + b // 2 ** z), tok=toks[z + 1:z + 2], free="sp_fors", more=1)
     return
 
 
 @inline
-def sp_fors_low1(p0, cell, sibs, node, acc, c: Const, k: Const, q: Const):
+def sp_fors_low1(c, k, cell, toks, acc, ch: Const, b: Const, q: Const):
     # `sp_fors_low`, its bits folded into acc, digest cell q's.
-    sp_fors_low(p0, cell, sibs, node, c, k)
-    return sp_md_bits(acc, c, 0, k, q)
+    sp_fors_low(c, k, cell, toks, b)
+    return sp_md_bits(acc, ch, 0, b, q)
 
 
 @inline
-def sp_fors_low2(p0, cell, sibs, node, acc, acc_next, c: Const, k: Const, q: Const):
-    # `sp_fors_low` for a window across digest cells q and q + 1.
-    sp_fors_low(p0, cell, sibs, node, c, k)
-    return sp_md_bits(acc, c, 0, k, q), sp_md_bits(acc_next, c, 0, k, q + 1)
+def sp_fors_low2(c, k, cell, toks, acc, acc_next, ch: Const, b: Const, q: Const):
+    # `sp_fors_low` for a half across digest cells q and q + 1.
+    sp_fors_low(c, k, cell, toks, b)
+    return sp_md_bits(acc, ch, 0, b, q), sp_md_bits(acc_next, ch, 0, b, q + 1)
 
 
 @inline
-def sp_fors_high(p0, k0, node, sibs, roots, acc, c: Const, k: Const, q: Const):
-    # FORS tree c's top SP_FORS_WINDOW levels from node into roots[2c:2c + 2], k the leaf's index bits above the
-    # window: nothing is above them, so the cell is the instance's, k0. Returns k as the cell below holds it, and acc
-    # with k's bits.
-    path_climb(node, p0, k0, sibs, roots, SP_FORS_OPENING * c + 2 + 2 * SP_FORS_WINDOW, 2 * c, SP_TW_FORS + c * SP_FORS_TREE_IMM, SP_FORS_WINDOW, SP_FORS_WINDOW, k)
-    return const(k * MID_SHIFT), sp_md_bits(acc, c, 1, k, q)
+def sp_fors_high(c, k, cell, toks, roots, acc, ch: Const, h: Const, q: Const):
+    # FORS tree ch's top SP_FORS_HALF levels, node z reading toks[z + 1]: h is the leaf index's high half, and the cell
+    # holds the tree, the index above it, so node z's shift is SP_FORS_HEIGHT - z. The top node writes the root where
+    # the FORS key's stream holds it, byte 40 + 18 ch. Returns h, which pins the low half's cell, and acc with its bits.
+    for z in unroll(SP_FORS_HALF + 1, SP_FORS_HEIGHT + 1):
+        if const(z == SP_FORS_HEIGHT):
+            m = (48 + 18 * ch) // 16 - 3
+            keccak_row([c[0], c[1], cell, k[0], k[0], k[4], k[0], k[1], k[3]], roots[m:m + 2], odd=1, kp=1, node_l=1 - h // 2 ** (z - 1 - SP_FORS_HALF) % 2, node_r=h // 2 ** (z - 1 - SP_FORS_HALF) % 2, shift=0, imm=GEN ** 8 * const(z * 2 ** 32), tok=toks[z + 1:z + 2], free="sp_fors", w0=1, w1=1, sw=ch % 8)
+        else:
+            keccak_row([c[0], c[1], cell, k[0], k[0], k[4], k[0], k[1], k[3]], toks[z:z + 3], odd=1, kp=1, node_l=1 - h // 2 ** (z - 1 - SP_FORS_HALF) % 2, node_r=h // 2 ** (z - 1 - SP_FORS_HALF) % 2, shift=SP_FORS_HEIGHT - z, imm=GEN ** (z + 8 - SP_FORS_HEIGHT) * const(z * 2 ** 32 + h // 2 ** (z - SP_FORS_HALF)), tok=toks[z + 1:z + 2], free="sp_fors", more=1)
+    return const(h), sp_md_bits(acc, ch, 1, h, q)
 
 
 @inline
-def sp_fors_tree(p0, k0, sibs, wins, his, roots, acc, acc_next, c: Const):
-    # FORS tree c, its leaf's two windows dispatched in turn. his[c] is the leaf's index above the low window as `mid`
-    # holds it, hinted and pinned by the high window's arm. The leaf's bits are digest cell acc's, the low window's
-    # reaching into acc_next's for one tree a cell.
-    cell = k0 + his[c]
-    node = StackBuf(2)
-    if const((SP_FORS_HEIGHT * c + SP_FORS_HEIGHT - 1) // SP_CELL_BITS == SP_FORS_HEIGHT * c // SP_CELL_BITS):
-        acc = match(log(wins[2 * c]), range(0, SP_FORS_ARMS), lambda k: sp_fors_low1(p0, cell, sibs, node, acc, c, k, SP_FORS_HEIGHT * c // SP_CELL_BITS))
+def sp_fors_tree(c, k, base, fw, fh, roots, acc, acc_next, ch: Const):
+    # FORS tree ch, its leaf index's two halves dispatched in turn. fh[ch] is the high half, hinted for the low half's
+    # window cell and pinned by the high half's arm. The leaf's bits are digest cell acc's, the low half's reaching
+    # into acc_next's for one tree a cell.
+    cell = base + Y_TOWER * GEN ** 8 * (fh[ch] + const(SP_FORS_ARMS * ch))
+    toks = StackBuf(SP_FORS_HEIGHT + 2)
+    if const((SP_FORS_HEIGHT * ch + SP_FORS_HEIGHT - 1) // SP_CELL_BITS == SP_FORS_HEIGHT * ch // SP_CELL_BITS):
+        acc = match(log(fw[2 * ch]), range(0, SP_FORS_ARMS), lambda b: sp_fors_low1(c, k, cell, toks, acc, ch, b, SP_FORS_HEIGHT * ch // SP_CELL_BITS))
     else:
-        acc, acc_next = match(log(wins[2 * c]), range(0, SP_FORS_ARMS), lambda k: sp_fors_low2(p0, cell, sibs, node, acc, acc_next, c, k, SP_FORS_HEIGHT * c // SP_CELL_BITS))
-    his[c], acc = match(log(wins[2 * c + 1]), range(0, SP_FORS_ARMS), lambda k: sp_fors_high(p0, k0, node, sibs, roots, acc, c, k, SP_FORS_HEIGHT * c // SP_CELL_BITS))
+        acc, acc_next = match(log(fw[2 * ch]), range(0, SP_FORS_ARMS), lambda b: sp_fors_low2(c, k, cell, toks, acc, acc_next, ch, b, SP_FORS_HEIGHT * ch // SP_CELL_BITS))
+    top = base + Y_TOWER * GEN ** 8 * const(ch)
+    fh[ch], acc = match(log(fw[2 * ch + 1]), range(0, SP_FORS_ARMS), lambda h: sp_fors_high(c, k, top, toks, roots, acc, ch, h, SP_FORS_HEIGHT * ch // SP_CELL_BITS))
     return acc, acc_next
 
 
-def sp_wots(p0, pa, m0, m1, ctr):
-    # The leaf of the one-time key whose cell is pa (P's tail, the key's index and its layer) signing the slot
-    # (m0, m1) under the counter cell ctr: the encoding digest, then its codeword, its digits most significant first
-    # (base_2b), and the leaf (`wots_leaf`). One function for the three layers.
+@inline
+def sp_nodes(c, k, cell, toks, b: Const):
+    # The 8 levels above a key's leaf, whose token is toks[LX_LEAF_BLOCKS + 1]: b is the leaf index's low byte, the
+    # window cell holds the tree and the index above the byte, so node z's shift is 8 - z, its immediate
+    # x^z (z x^32 + (b >> z)). Node z reads toks[LX_LEAF_BLOCKS + z] and writes the token after it.
+    for z in unroll(1, 9):
+        keccak_row([c[0], c[1], cell, k[0], k[0], k[4], k[0], k[1], k[3]], toks[LX_LEAF_BLOCKS + z - 1:LX_LEAF_BLOCKS + z + 2], odd=1, kp=1, node_l=1 - b // 2 ** (z - 1) % 2, node_r=b // 2 ** (z - 1) % 2, shift=8 - z, imm=GEN ** z * const(z * 2 ** 32 + b // 2 ** z), tok=toks[LX_LEAF_BLOCKS + z:LX_LEAF_BLOCKS + z + 1], free="sp_sib", more=1)
+    return const(b)
+
+
+def sp_layer(c0, c1, kc, cell, tok, win):
+    # One layer: its key, whose chain cell is kc and whose QP cells are c0 and c1, signs the previous row's output
+    # (tok); then its tree's first 8 levels, their window cell `cell`, dispatched on the hinted byte win. The encoding
+    # chains from tok with its counter hinted; its digits are dispatched a byte at a time (`lx_group`), their sum the
+    # target and their bytes its output's; the key hashes the packed stream of the chain ends (`LX_STREAM`), each
+    # walked chain's last step writing its end. Returns the last node's token and the window's byte.
+    c = StackBuf(2)
+    c[0] = c0
+    c[1] = c1
+    k = StackBuf(6)
+    k[0] = 0
+    k[1] = 0
+    k[2] = LX_PAD_CHAIN
+    k[3] = LX_PAD_LAST
+    k[4] = LX_PAD_NODE
+    k[5] = SP_ENC_PAD
     enc = StackBuf(2)
-    keccak([p0, pa], [m0, m1], enc, tail=[ctr, 0, 0, 0], len=SP_ENCODING_LEN, trunc=1, imm=SP_TW_ENC)
+    keccak_row([c[0], c[1], kc + SP_ENC_TYPE, k[0], k[5], k[0], k[0], k[1], k[3]], enc, odd=1, kp=1, chain=1, enc=1, tok=tok, free="sp_ctr", w0=1, w1=1, trunc=1)
+    stream = StackBuf(LX_STREAM)
+    hint_witness(stream, "sp_stream")
+    stream[LX_STREAM - 2] = 1
+    stream[LX_STREAM - 1] = 2 ** 63
+    groups = StackBuf(V // DIGIT_GROUP)
+    hint_witness(groups, "sp_digits")
+    for g in unroll(0, V // DIGIT_GROUP):
+        assert log(groups[g]) < DIGIT_GROUPS
     powers = StackBuf(DIGIT_GROUP * CHAIN_STEPS + 1)
     for s in unroll(0, DIGIT_GROUP * CHAIN_STEPS + 1):
         powers[s] = GEN ** s
-    groups = StackBuf(V // DIGIT_GROUP)
-    hint_witness(groups, "sp_digits")
-    leaf = wots_leaf(p0, pa, enc, groups, powers, SP_TARGET_SUM, SP_TW_CHAIN, SP_TW_PK, 1)
-    return leaf
+    digit_product = 1
+    encoded_lo = 0
+    encoded_hi = 0
+    for g in unroll(0, CELL_GROUPS):
+        digit_product, encoded_lo = match(log(groups[g]), range(0, DIGIT_GROUPS), lambda v: lx_group(c, k, kc, stream, powers, digit_product, encoded_lo, g, v))
+    for g in unroll(CELL_GROUPS, V // DIGIT_GROUP):
+        digit_product, encoded_hi = match(log(groups[g]), range(0, DIGIT_GROUPS), lambda v: lx_group(c, k, kc, stream, powers, digit_product, encoded_hi, g, v))
+    enc[0] = encoded_lo
+    enc[1] = encoded_hi
+    assert digit_product == GEN ** SP_TARGET_SUM
+    # The key's blocks and the path's nodes write their tokens into one run, block b at toks[b + 2].
+    toks = StackBuf(LX_LEAF_BLOCKS + 10)
+    keccak_row([c[0], c[1], kc + SP_PK_TYPE, stream[0], stream[1], stream[2], stream[3], stream[4], stream[5]], toks[0:3], odd=1, kp=1, more=1)
+    for b in unroll(1, LX_LEAF_BLOCKS):
+        m = (17 * b + 1) // 2 - 3
+        keccak_row([stream[m], stream[m + 1], stream[m + 2], stream[m + 3], stream[m + 4], stream[m + 5], stream[m + 6], stream[m + 7], stream[m + 8]], toks[b:b + 3], odd=1 - b % 2, cont=1, tok=toks[b + 1:b + 2], more=1)
+    byte = match(log(win), range(0, 256), lambda b: sp_nodes(c, k, cell, toks, b))
+    return toks[LX_LEAF_BLOCKS + 9], byte
 
 
 @inline
-def sp_window(cur, p0, cell, sibs, out, up, acc, layer: Const, k: Const):
-    # Layer `layer`'s first SP_TREE_WINDOW levels from its key's leaf cur into out, k the key's index bits inside the
-    # window, the cell holding those above it and the layer. Returns the index above the window as the cell below
-    # holds it, from `up`, its own above it, and k, and acc with k where the digest holds the index's byte.
-    path_climb(cur, p0, cell, sibs, out, 2 * SP_TREE_WINDOW * layer, 0, SP_TW_TREE, 0, SP_TREE_WINDOW, k)
-    return up * GEN ** SP_TREE_WINDOW + const(k * LO_SHIFT), acc + const(k * 2 ** (SP_INDEX_BIT - 8 * layer))
-
-
-@inline
-def sp_top_window(cur, p0, cell, sibs, out, acc, k: Const):
-    # The top layer's last SP_TOP_BITS levels into out, nothing above them: k is the tree index's first byte, whose
-    # low SP_TOP_BITS bits they take. Returns them as the cell below holds them, and acc with k.
-    path_climb(cur, p0, cell, sibs, out, 2 * (SP_H - SP_TOP_BITS), 0, SP_TW_TREE, SP_TREE_WINDOW, SP_TOP_BITS, k % 2 ** SP_TOP_BITS)
-    return const(k % 2 ** SP_TOP_BITS * LO_SHIFT), acc + const(k * 2 ** (SP_INDEX_BIT - 24))
+def sp_top(c, c2, k, tok, acc, h: Const):
+    # The top layer's last two levels, nothing above them, into the claim's root, c2 its QP1: h is the tree index's
+    # first byte, whose low two bits they take, the rest unused. Returns those two bits, which pin the low window's
+    # cell, and acc with h where the digest holds it.
+    t = StackBuf(3)
+    keccak_row([c[0], c2, SP_TREE_TYPE, k[0], k[0], k[4], k[0], k[1], k[3]], t, odd=1, kp=1, node_l=1 - h % 2, node_r=h % 2, shift=1, imm=GEN ** 7 * const(9 * 2 ** 32 + h // 2 % 2), tok=tok, free="sp_sib", more=1)
+    keccak_row([c[0], c2, SP_TREE_TYPE, k[0], k[0], k[4], k[0], k[1], k[3]], c[3:5], odd=1, kp=1, node_l=1 - h // 2 % 2, node_r=h // 2 % 2, shift=0, imm=GEN ** 8 * const(10 * 2 ** 32), tok=t, free="sp_sib", w0=1, w1=1, sw=2)
+    return const(h % 4), acc + const(h * 2 ** 24)
 
 
 @inline
 def verify_lean_sphincs(signer, byte_bits):
-    # `signer` is one 4-cell entry of the leanSPHINCS coverage table: the key's digest,
-    # Keccak-256(slot(PK.root) | slot(PK.seed)), then the message that key signed.
-    seed = StackBuf(2)
-    hint_witness(seed, "sp_seed")
-    root = StackBuf(2)
-    hint_witness(root, "sp_root")
-    rho = StackBuf(2)
-    hint_witness(rho, "sp_rand")
-    p0 = seed[0]
-    ptail = seed[1]
-    # The layers' counters, each the two halves of its low 32 bits, and their paths' siblings.
-    ctrs = StackBuf(6)
-    hint_witness(ctrs, "sp_counters")
-    psibs = StackBuf(2 * SP_H)
-    hint_witness(psibs, "sp_path")
-    # FORS: each tree's secret and path.
-    fsibs = StackBuf(SP_FORS_OPENING * SP_FORS_TREES)
-    hint_witness(fsibs, "sp_fors")
-    # The hinted slots' tails, the counters' halves with them: R's, PK.seed's, the paths'.
-    range_check(rho[1], ptail, ctrs[0], ctrs[1])
-    range_check(ctrs[2], ctrs[3], ctrs[4], ctrs[5])
-    range_check_tails(psibs, SP_H)
-    range_check_tails(fsibs, SP_FORS_OPENING * SP_FORS_TREES // 2)
-    check_key_digest(root, p0, ptail, signer)
+    # `signer` is one SP_CLAIM-cell entry of the leanSPHINCS coverage table: the Keccak-256 of the LX_INPUT cells c,
+    # hinted and laid out as a leanXMSS claim's: PK.seed as QP0, QP1, then H_msg's input cells D1, D2, D3, M0, M1, M2
+    # with R zero. D2 and D3 hold PK.root, which the top node writes, so the signature is the key's.
+    c = StackBuf(LX_INPUT)
+    hint_witness(c, "sp_claim")
+    claim = StackBuf(2)
+    claim[0] = signer[1]
+    claim[1] = signer[GEN]
+    keccak_cells(c, claim)
+    k = StackBuf(5)
+    k[0] = 0
+    k[1] = 0
+    k[2] = LX_PAD_CHAIN
+    k[3] = LX_PAD_LAST
+    k[4] = LX_PAD_NODE
 
-    # H_msg's two calls, the message the claim's two cells.
-    m0 = signer[GEN ** 2]
-    m1 = signer[GEN ** 3]
-    d0 = StackBuf(2)
-    keccak_cells([rho[0], rho[1], p0, ptail, root[0], root[1], m0, m1, 0], d0, len=SP_HMSG_LEN)
-    d1 = StackBuf(1)
-    keccak_cells([rho[0], rho[1], p0, ptail, root[0], root[1], m0, m1, SP_COUNTER_ONE], d1, len=SP_HMSG_LEN)
-
-    # The index, a byte of the digest at a time: his[v] is the index without its low 8 v bits, at bit 16, where the
-    # cells of the keys and nodes above them hold it. Each is hinted and pinned by the arm of the window below it,
-    # so his[0] is the index the windows spell, and their bytes are the digest's.
-    his = StackBuf(4)
-    hint_witness(his, "sp_index")
+    # The index's pieces (SP_H3 ...), and its bytes in the exponent: the bottom leaf, the middle leaf, the top leaf's
+    # low byte, the tree index's first byte. Each piece is pinned by the arm of the window above it.
+    hx = StackBuf(5)
+    hint_witness(hx, "sp_index")
     wins = StackBuf(4)
     hint_witness(wins, "sp_index_windows")
     for v in unroll(0, 4):
-        assert log(wins[v]) < SP_TREE_ARMS
-    k0 = ptail + his[0]
+        assert log(wins[v]) < 256
 
-    # FORS: each tree's opening climbed to its root, its leaf's bits folded into the digest's cells, then the roots'
-    # hash.
-    fwins = StackBuf(2 * SP_FORS_TREES)
-    hint_witness(fwins, "sp_fors_windows")
+    # H_msg, two even rows on R | claim | FRAME, the second's message X | 0x01. R is a cell and its last two bytes, each
+    # read off the byte table, so both rows read the same R.
+    r0 = hint_witness("sp_rand")
+    rt = StackBuf(2)
+    hint_witness(rt, "sp_rand_tail")
+    assert log(rt[0]) < SP_BYTE_VALUES
+    assert log(rt[1]) < SP_BYTE_VALUES
+    d1c = c[2] + byte_bits[rt[0]] + byte_bits[rt[1]] * GEN ** 8
+    d0 = StackBuf(2)
+    keccak_row([r0, d1c, c[3], c[4], SP_FRAME_0, SP_FRAME_1, c[5], c[6], c[7]], d0, w0=1, w1=1)
+    d1 = StackBuf(1)
+    keccak_row([r0, d1c, c[3], c[4], SP_FRAME_0, SP_FRAME_1, c[5], c[6], c[7] + GEN ** 40], d1, w0=1)
+
+    # FORS: each tree from its leaf to its root, the roots into the FORS key's stream, then its five rows.
+    fw = StackBuf(2 * SP_FORS_TREES)
+    hint_witness(fw, "sp_fors_windows")
     for i in unroll(0, 2 * SP_FORS_TREES):
-        assert log(fwins[i]) < SP_FORS_ARMS
-    fhis = StackBuf(SP_FORS_TREES)
-    hint_witness(fhis, "sp_fors_index")
-    roots = StackBuf(2 * SP_FORS_TREES)
+        assert log(fw[i]) < SP_FORS_ARMS
+    fh = StackBuf(SP_FORS_TREES)
+    hint_witness(fh, "sp_fors_index")
+    roots = StackBuf(SP_ROOTS)
+    hint_witness(roots, "sp_roots")
+    base = hx[SP_K0] + SP_FORS_TYPE
     acc0 = 0
     acc1 = 0
     acc2 = 0
-    for c in unroll(0, SP_FORS_TREES):
-        if const(SP_FORS_HEIGHT * c // SP_CELL_BITS == 0):
-            acc0, acc1 = sp_fors_tree(p0, k0, fsibs, fwins, fhis, roots, acc0, acc1, c)
-        if const(SP_FORS_HEIGHT * c // SP_CELL_BITS == 1):
-            acc1, acc2 = sp_fors_tree(p0, k0, fsibs, fwins, fhis, roots, acc1, acc2, c)
-        if const(SP_FORS_HEIGHT * c // SP_CELL_BITS == 2):
-            acc2, none = sp_fors_tree(p0, k0, fsibs, fwins, fhis, roots, acc2, 0, c)
-    fors_pk = StackBuf(2)
-    keccak_cells([leaf_word(p0, k0, roots, j) for j in unroll(0, 2 + 2 * SP_FORS_TREES)], fors_pk, trunc=1, imm=SP_TW_ROOTS)
+    for ch in unroll(0, SP_FORS_TREES):
+        if const(SP_FORS_HEIGHT * ch // SP_CELL_BITS == 0):
+            acc0, acc1 = sp_fors_tree(c, k, base, fw, fh, roots, acc0, acc1, ch)
+        if const(SP_FORS_HEIGHT * ch // SP_CELL_BITS == 1):
+            acc1, acc2 = sp_fors_tree(c, k, base, fw, fh, roots, acc1, acc2, ch)
+        if const(SP_FORS_HEIGHT * ch // SP_CELL_BITS == 2):
+            acc2, none = sp_fors_tree(c, k, base, fw, fh, roots, acc2, 0, ch)
+    fk = StackBuf(7)
+    keccak_row([c[0], c[1], hx[SP_K0] + SP_ROOTS_TYPE, roots[0], roots[1], roots[2], roots[3], roots[4], roots[5]], fk[0:3], odd=1, kp=1, more=1)
+    for b in unroll(1, 4):
+        m = (17 * b + 1) // 2 - 3
+        keccak_row([roots[m], roots[m + 1], roots[m + 2], roots[m + 3], roots[m + 4], roots[m + 5], roots[m + 6], roots[m + 7], roots[m + 8]], fk[b:b + 3], odd=1 - b % 2, cont=1, tok=fk[b + 1:b + 2], more=1)
+    keccak_row([Y_TOWER, 0, 0, 0, 0, 0, k[0], k[1], k[3]], fk[4:7], odd=1, cont=1, tok=fk[5:6], more=1)
 
-    # The hypertree, each layer's key signing what the layer below gives, then the path a window at a time. A key's
-    # cell is its index and layer, a node's its index above the window and the layer.
-    leaf0 = sp_wots(p0, k0, fors_pk[0], fors_pk[1], ctrs[0] + ctrs[1] * GEN ** 16)
-    k1 = ptail + his[1]
-    root0 = StackBuf(2)
-    his[0], acc2 = match(log(wins[0]), range(0, SP_TREE_ARMS), lambda k: sp_window(leaf0, p0, k1, psibs, root0, his[1], acc2, 0, k))
-    leaf1 = sp_wots(p0, k1 + MID_SHIFT, root0[0], root0[1], ctrs[2] + ctrs[3] * GEN ** 16)
-    k2 = ptail + his[2]
-    cell1 = k2 + MID_SHIFT
-    root1 = StackBuf(2)
-    his[1], acc2 = match(log(wins[1]), range(0, SP_TREE_ARMS), lambda k: sp_window(leaf1, p0, cell1, psibs, root1, his[2], acc2, 1, k))
-    leaf2 = sp_wots(p0, k2 + const(2 * MID_SHIFT), root1[0], root1[1], ctrs[4] + ctrs[5] * GEN ** 16)
-    cell2 = ptail + his[3] + const(2 * MID_SHIFT)
-    top = StackBuf(2)
-    his[2], acc2 = match(log(wins[2]), range(0, SP_TREE_ARMS), lambda k: sp_window(leaf2, p0, cell2, psibs, top, his[3], acc2, 2, k))
-    cell3 = ptail + const(2 * MID_SHIFT)
-    # The top window's last hash is PK.root's, which the key's digest bound.
-    his[3], acc2 = match(log(wins[3]), range(0, SP_TREE_ARMS), lambda k: sp_top_window(top, p0, cell3, psibs, root, acc2, k))
+    # The hypertree, bottom up, each layer's key signing what the layer below gives (`sp_layer`).
+    t0, b0 = sp_layer(c[0], c[1], hx[SP_K0], hx[SP_T0] * GEN ** 40 + SP_TREE_TYPE, fk[6], wins[0])
+    hx[SP_K0] = hx[SP_T0] * GEN ** 40 + b0
+    c1 = c[1] + Y_TOWER * GEN ** 16
+    t1, b1 = sp_layer(c[0], c1, hx[SP_K1], hx[SP_T1] * GEN ** 40 + SP_TREE_TYPE, t0, wins[1])
+    hx[SP_K1] = hx[SP_T1] * GEN ** 40 + b1
+    hx[SP_T0] = hx[SP_T1] * GEN ** 8 + b1
+    c2 = c[1] + Y_TOWER * GEN ** 17
+    t2, b2 = sp_layer(c[0], c2, hx[SP_T1], SP_TREE_TYPE + Y_TOWER * GEN ** 8 * hx[SP_H3], t1, wins[2])
+    hx[SP_T1] = hx[SP_H3] * GEN ** 8 + b2
+    acc2 = acc2 + b0 * GEN ** 48 + b1 * GEN ** 40 + b2 * GEN ** 32
+    hx[SP_H3], acc2 = match(log(wins[3]), range(0, 256), lambda h: sp_top(c, c2, k, t2, acc2, h))
 
-    # The digest: what the windows spell, H_msg's unused byte, hinted, and the high limb, hinted in K.
-    unused = hint_witness("sp_unused")
-    assert log(unused) < SP_BYTE_VALUES
-    unused_bits = byte_bits[unused]
-    high = hint_witness("sp_unused_high")
-    assert_in_k(high, unused_bits)
+    # The digest: what the windows spell, H_msg's unused byte, hinted, and its unused lane, hinted in K.
+    junk = StackBuf(2)
+    hint_witness(junk, "sp_junk")
+    assert log(junk[0]) < SP_BYTE_VALUES
+    unused = byte_bits[junk[0]]
+    assert_in_k(junk[1], unused)
     d0[0] = acc0
     d0[1] = acc1
-    d1[0] = acc2 + unused_bits * const(2 ** SP_UNUSED_BIT) + high * Y_TOWER
+    d1[0] = acc2 + unused * GEN ** 56 + junk[1] * Y_TOWER
     return
 
 
@@ -4598,8 +4731,8 @@ def statement_digest(iv_0, iv_1, xd_0, xd_1, sd_0, sd_1, da_0, da_1, defer):
     return st[0], st[1]
 
 
-# A declared claim list is hashed CLAIM_GROUP claims a loop frame: a claim is 64 bytes,
-# four cells, so a group is 68 cells, four block pairs, and the sponge state is carried
+# A declared claim list is hashed CLAIM_GROUP claims a loop frame: a claim is 32 bytes,
+# two cells, so a group is 34 cells, two block pairs, and the sponge state is carried
 # between frames through a heap chain of KECCAK_STATE cells a step, from the zero state.
 # Only the claims after the last whole group depend on the length: a `match` on their
 # count.
@@ -4656,16 +4789,16 @@ def list_split(n_g):
     return bigs, groups, rest
 
 
-def claim_list_digest(entries_ptr, n_g):
-    # The hash of one scheme's declared claims: 64 bytes a claim, the key's digest
-    # then the message it signed. An empty list hashes the empty string, and the
+def claim_list_digest(entries_ptr, n_g, cw: Const):
+    # The hash of one scheme's declared claims: cw cells a claim (LX_CLAIM or SP_CLAIM). An
+    # empty list hashes the empty string, and the
     # padding binds the length.
     digest = StackBuf(2)
     if n_g == 1:
         keccak([0, 0], [0, 0], digest, len=0)
     else:
         bigs, groups, rest = list_split(n_g)
-        d0, d1 = claim_list_chain(entries_ptr, n_g, bigs, groups, rest)
+        d0, d1 = claim_list_chain(entries_ptr, n_g, bigs, groups, rest, cw)
         digest[0] = d0
         digest[1] = d1
     # n_g a g-power below the memory size: the bound of the claims' cells written above. claim_list_chain checks it
@@ -4674,28 +4807,28 @@ def claim_list_digest(entries_ptr, n_g):
     return digest[0], digest[1]
 
 
-def claim_list_chain(entries_ptr, n_g, bigs, groups, rest):
+def claim_list_chain(entries_ptr, n_g, bigs, groups, rest, cw: Const):
     # A non-empty list's hash, in a function of its own so that its buffer precedes its first call.
     chain = HeapBuf((bigs * groups * GEN) ** KECCAK_STATE)
     zero_state(chain)
     for xq in mul_range(1, bigs):
         st = chain * xq ** KECCAK_STATE
         nxt = st * GEN ** KECCAK_STATE
-        blk = entries_ptr * xq ** (4 * CLAIM_BIG)
+        blk = entries_ptr * xq ** (cw * CLAIM_BIG)
         for j in unroll(0, CLAIM_BIG):
-            hint_witness(blk[4 * j:4 * j + 4], "claims")
-        chain_blocks(blk, 4 * CLAIM_BIG, nxt, st)
+            hint_witness(blk[cw * j:cw * j + cw], "claims")
+        chain_blocks(blk, cw * CLAIM_BIG, nxt, st)
     mid = chain * bigs ** KECCAK_STATE
-    mid_entries = entries_ptr * bigs ** (4 * CLAIM_BIG)
+    mid_entries = entries_ptr * bigs ** (cw * CLAIM_BIG)
     for xq in mul_range(1, groups):
         st = mid * xq ** KECCAK_STATE
         nxt = st * GEN ** KECCAK_STATE
-        blk = mid_entries * xq ** (4 * CLAIM_GROUP)
+        blk = mid_entries * xq ** (cw * CLAIM_GROUP)
         for j in unroll(0, CLAIM_GROUP):
-            hint_witness(blk[4 * j:4 * j + 4], "claims")
-        chain_blocks(blk, 4 * CLAIM_GROUP, nxt, st)
+            hint_witness(blk[cw * j:cw * j + cw], "claims")
+        chain_blocks(blk, cw * CLAIM_GROUP, nxt, st)
     last = mid * groups ** KECCAK_STATE
-    d0, d1 = claim_list_tail(last, mid_entries * groups ** (4 * CLAIM_GROUP), rest)
+    d0, d1 = claim_list_tail(last, mid_entries * groups ** (cw * CLAIM_GROUP), rest, cw)
     # list_split's split checked again here, where the claims' cells are written: bigs, groups and
     # rest g-powers below the memory size, and its identity, so those cells tile [0, n).
     assert_gpow(bigs)
@@ -4707,25 +4840,26 @@ def claim_list_chain(entries_ptr, n_g, bigs, groups, rest):
     return d0, d1
 
 
-def claim_list_tail(state, blk, rest):
+def claim_list_tail(state, blk, rest, cw: Const):
     # The last block's hash: the dispatch on the rest, at the top of a body.
-    d0, d1 = match(log(rest), range(0, CLAIM_GROUP), lambda k: claim_list_last(state, blk, k))
+    d0, d1 = match(log(rest), range(0, CLAIM_GROUP), lambda k: claim_list_last(state, blk, cw, k))
     return d0, d1
 
 
-def claim_list_last(state, blk, k: Const):
+def claim_list_last(state, blk, cw: Const, k: Const):
     digest = StackBuf(2)
     if const(k == 0):
         keccak_cells([0], digest, state=state[0:KECCAK_STATE], len=0)
     else:
         for j in unroll(0, k):
-            hint_witness(blk[4 * j:4 * j + 4], "claims")
-        chain_last(blk, 4 * k, digest, state)
+            hint_witness(blk[cw * j:cw * j + cw], "claims")
+        chain_last(blk, cw * k, digest, state)
     return digest[0], digest[1]
 
 
 @inline
-def child_claims(entries_ptr, region, marks, last_g, blk, n: Const):
+def child_claims(entries_ptr, region, marks, last_g, blk, cw: Const, n: Const):
+    # blk holds CLAIM_MAX cells a claim, of which a claim takes cw.
     # n of a child's claims, each read at a hinted index into THIS node's table and
     # marked in the coverage table. The index is an offset into the scheme's region
     # (`region`, the coverage table from the scheme's origin) and bounded by that
@@ -4735,14 +4869,14 @@ def child_claims(entries_ptr, region, marks, last_g, blk, n: Const):
         off_hint = hint_witness("child_claim_index")
         assert log(off_hint) < log(last_g * GEN)  # precondition as in the raw loops
         region[off_hint] = marks * (GEN ** j)
-        entry = entries_ptr * (off_hint ** 4)
-        for c in unroll(0, 4):
-            blk[4 * j + c] = entry[GEN ** c]
+        entry = entries_ptr * (off_hint ** cw)
+        for c in unroll(0, cw):
+            blk[cw * j + c] = entry[GEN ** c]
     return
 
 
-def child_claim_list_digest(entries_ptr, region, base, limit_g, n_g):
-    # The hash of one of a child's declared claim lists, over the same 64n bytes the
+def child_claim_list_digest(entries_ptr, region, base, limit_g, n_g, cw: Const):
+    # The hash of one of a child's declared claim lists, over the same cw n cells the
     # child hashed (`claim_list_digest`), so the digest it rebuilds is the one the
     # child's statement carries. The coverage marks lie in [base, base + n): the claims'
     # running count, or `base` alone along a strictly increasing gap walk.
@@ -4755,36 +4889,36 @@ def child_claim_list_digest(entries_ptr, region, base, limit_g, n_g):
         bigs, groups, rest = list_split(n_g)
         mono = hint_witness("child_mono")
         if mono == GEN:
-            d0, d1 = child_claim_list_mono(entries_ptr, region, base, limit_g, bigs, groups, rest)
+            d0, d1 = child_claim_list_mono(entries_ptr, region, base, limit_g, bigs, groups, rest, cw)
             digest[0] = d0
             digest[1] = d1
         else:
-            d0, d1 = child_claim_list_any(entries_ptr, region, base, limit_g, bigs, groups, rest)
+            d0, d1 = child_claim_list_any(entries_ptr, region, base, limit_g, bigs, groups, rest, cw)
             digest[0] = d0
             digest[1] = d1
     return digest[0], digest[1]
 
 
-def child_claim_list_any(entries_ptr, region, base, limit_g, bigs, groups, rest):
+def child_claim_list_any(entries_ptr, region, base, limit_g, bigs, groups, rest, cw: Const):
     last_g = limit_g / GEN
     chain = HeapBuf((bigs * groups * GEN) ** KECCAK_STATE)
     zero_state(chain)
     for xq in mul_range(1, bigs):
         st = chain * xq ** KECCAK_STATE
         nxt = st * GEN ** KECCAK_STATE
-        blk = StackBuf(4 * CLAIM_BIG)
-        child_claims(entries_ptr, region, base * xq ** CLAIM_BIG, last_g, blk, CLAIM_BIG)
-        chain_blocks(blk, 4 * CLAIM_BIG, nxt, st)
+        blk = StackBuf(CLAIM_MAX * CLAIM_BIG)
+        child_claims(entries_ptr, region, base * xq ** CLAIM_BIG, last_g, blk, cw, CLAIM_BIG)
+        chain_blocks(blk, cw * CLAIM_BIG, nxt, st)
     mid = chain * bigs ** KECCAK_STATE
     mid_base = base * bigs ** CLAIM_BIG
     for xq in mul_range(1, groups):
         st = mid * xq ** KECCAK_STATE
         nxt = st * GEN ** KECCAK_STATE
-        blk = StackBuf(4 * CLAIM_GROUP)
-        child_claims(entries_ptr, region, mid_base * xq ** CLAIM_GROUP, last_g, blk, CLAIM_GROUP)
-        chain_blocks(blk, 4 * CLAIM_GROUP, nxt, st)
+        blk = StackBuf(CLAIM_MAX * CLAIM_GROUP)
+        child_claims(entries_ptr, region, mid_base * xq ** CLAIM_GROUP, last_g, blk, cw, CLAIM_GROUP)
+        chain_blocks(blk, cw * CLAIM_GROUP, nxt, st)
     last = mid * groups ** KECCAK_STATE
-    d0, d1 = match(log(rest), range(0, CLAIM_GROUP), lambda k: child_claim_list_last(last, entries_ptr, region, mid_base * groups ** CLAIM_GROUP, last_g, k))
+    d0, d1 = match(log(rest), range(0, CLAIM_GROUP), lambda k: child_claim_list_last(last, entries_ptr, region, mid_base * groups ** CLAIM_GROUP, last_g, cw, k))
     # list_split's bounds on bigs and groups, checked again here, where their exponents are formed.
     assert_gpow(bigs)
     assert_gpow(groups)
@@ -4792,7 +4926,7 @@ def child_claim_list_any(entries_ptr, region, base, limit_g, bigs, groups, rest)
 
 
 @inline
-def child_claims_mono(cov, ent, mark, blk, out, n: Const):
+def child_claims_mono(cov, ent, mark, blk, out, cw: Const, n: Const):
     # n of a child's claims at strictly increasing offsets into THIS node's table: each
     # hinted gap g^e, e >= 0 by the DEREF through it, moves the offset on by e + 1.
     # cov and ent are the coverage slot and the table entry the next claim takes at
@@ -4803,17 +4937,16 @@ def child_claims_mono(cov, ent, mark, blk, out, n: Const):
         gap = hint_witness("child_claim_gap")
         assert_gpow(gap)
         cov = cov * gap
-        gap2 = gap * gap
-        ent = ent * (gap2 * gap2)
+        ent = ent * gap ** cw
         cov[GEN ** j] = mark
-        for c in unroll(0, 4):
-            blk[4 * j + c] = ent[GEN ** (4 * j + c)]
+        for c in unroll(0, cw):
+            blk[cw * j + c] = ent[GEN ** (cw * j + c)]
     out[0] = cov * GEN ** n
-    out[1] = ent * GEN ** (4 * n)
+    out[1] = ent * GEN ** (cw * n)
     return
 
 
-def child_claim_list_mono(entries_ptr, region, base, limit_g, bigs, groups, rest):
+def child_claim_list_mono(entries_ptr, region, base, limit_g, bigs, groups, rest, cw: Const):
     # The walk of a list at strictly increasing offsets o_j = e_0 + ... + e_j + j, every
     # e_j in [0, 2^h): its first offset is at least zero, and the count of claims, a
     # memory address (`assert_gpow`, below 2^30), keeps the sum below 2^60, short
@@ -4827,54 +4960,54 @@ def child_claim_list_mono(entries_ptr, region, base, limit_g, bigs, groups, rest
     for xq in mul_range(1, bigs):
         rec = chain * xq ** MONO_REC
         nxt = rec * GEN ** MONO_REC
-        blk = StackBuf(4 * CLAIM_BIG)
+        blk = StackBuf(CLAIM_MAX * CLAIM_BIG)
         walk = StackBuf(2)
-        child_claims_mono(rec[GEN ** KECCAK_STATE], rec[GEN ** (KECCAK_STATE + 1)], base, blk, walk, CLAIM_BIG)
+        child_claims_mono(rec[GEN ** KECCAK_STATE], rec[GEN ** (KECCAK_STATE + 1)], base, blk, walk, cw, CLAIM_BIG)
         nxt[GEN ** KECCAK_STATE] = walk[0]
         nxt[GEN ** (KECCAK_STATE + 1)] = walk[1]
-        chain_blocks(blk, 4 * CLAIM_BIG, nxt, rec)
+        chain_blocks(blk, cw * CLAIM_BIG, nxt, rec)
     mid = chain * bigs ** MONO_REC
     for xq in mul_range(1, groups):
         rec = mid * xq ** MONO_REC
         nxt = rec * GEN ** MONO_REC
-        blk = StackBuf(4 * CLAIM_GROUP)
+        blk = StackBuf(CLAIM_MAX * CLAIM_GROUP)
         walk = StackBuf(2)
-        child_claims_mono(rec[GEN ** KECCAK_STATE], rec[GEN ** (KECCAK_STATE + 1)], base, blk, walk, CLAIM_GROUP)
+        child_claims_mono(rec[GEN ** KECCAK_STATE], rec[GEN ** (KECCAK_STATE + 1)], base, blk, walk, cw, CLAIM_GROUP)
         nxt[GEN ** KECCAK_STATE] = walk[0]
         nxt[GEN ** (KECCAK_STATE + 1)] = walk[1]
-        chain_blocks(blk, 4 * CLAIM_GROUP, nxt, rec)
+        chain_blocks(blk, cw * CLAIM_GROUP, nxt, rec)
     last = mid * groups ** MONO_REC
-    d0, d1 = match(log(rest), range(0, CLAIM_GROUP), lambda k: child_claim_list_mono_last(last, region, base, limit_g, k))
+    d0, d1 = match(log(rest), range(0, CLAIM_GROUP), lambda k: child_claim_list_mono_last(last, region, base, limit_g, cw, k))
     # list_split's bounds on bigs and groups, checked again here, where their exponents are formed.
     assert_gpow(bigs)
     assert_gpow(groups)
     return d0, d1
 
 
-def child_claim_list_mono_last(rec, region, mark, limit_g, k: Const):
+def child_claim_list_mono_last(rec, region, mark, limit_g, cw: Const, k: Const):
     digest = StackBuf(2)
     if const(k == 0):
         keccak_cells([0], digest, state=rec[0:KECCAK_STATE], len=0)
         cov_end = rec[GEN ** KECCAK_STATE]
     else:
-        blk = StackBuf(4 * CLAIM_GROUP)
+        blk = StackBuf(CLAIM_MAX * CLAIM_GROUP)
         walk = StackBuf(2)
-        child_claims_mono(rec[GEN ** KECCAK_STATE], rec[GEN ** (KECCAK_STATE + 1)], mark, blk, walk, k)
-        chain_last(blk, 4 * k, digest, rec)
+        child_claims_mono(rec[GEN ** KECCAK_STATE], rec[GEN ** (KECCAK_STATE + 1)], mark, blk, walk, cw, k)
+        chain_last(blk, cw * k, digest, rec)
         cov_end = walk[0]
     # The offset after the last claim is at most the region's size.
     assert log(cov_end / region) < log(limit_g * GEN)
     return digest[0], digest[1]
 
 
-def child_claim_list_last(state, entries_ptr, region, marks, last_g, k: Const):
+def child_claim_list_last(state, entries_ptr, region, marks, last_g, cw: Const, k: Const):
     digest = StackBuf(2)
     if const(k == 0):
         keccak_cells([0], digest, state=state[0:KECCAK_STATE], len=0)
     else:
-        blk = StackBuf(4 * CLAIM_GROUP)
-        child_claims(entries_ptr, region, marks, last_g, blk, k)
-        chain_last(blk, 4 * k, digest, state)
+        blk = StackBuf(CLAIM_MAX * CLAIM_GROUP)
+        child_claims(entries_ptr, region, marks, last_g, blk, cw, k)
+        chain_last(blk, cw * k, digest, state)
     return digest[0], digest[1]
 
 
@@ -5064,7 +5197,8 @@ def main():
     #
     # so one range check per write keeps each writer inside its own region: that is
     # what makes the statement's split mean which scheme verified which claim. A
-    # slot is four cells, a key's digest and the message that key signed.
+    # leanXMSS slot is LX_CLAIM cells built from the key and the message, a leanSPHINCS
+    # slot SP_CLAIM cells, the digest of such cells.
     meta = StackBuf(8)
     hint_witness(meta, "meta")  # every count in the exponent
     n_lx_g = meta[0]
@@ -5101,8 +5235,8 @@ def main():
     iv_1 = fiat_shamir_iv[1]
 
     # Every HeapBuf's size is computed before the first call (zkDSL.md, where a buffer is reserved).
-    lx_table_size = lx_slots_g ** 4
-    lean_sphincs_table_size = lean_sphincs_slots_g ** 4
+    lx_table_size = lx_slots_g ** LX_CLAIM
+    lean_sphincs_table_size = lean_sphincs_slots_g ** SP_CLAIM
     da_digests_size = (n_children_g * GEN) ** 2
     child_pi_size = n_children_g * n_children_g
     child_fresh_size = n_children_g ** DEFER_SIZE
@@ -5116,19 +5250,19 @@ def main():
     # verifier, which holds it) followed by its own duplicate slots. The coverage
     # indices below run over one space: leanXMSS, then leanSPHINCS.
     #
-    # Each list's digest is a plain hash of its claims, 64 bytes a claim, its padding
+    # Each list's digest is a plain hash of its claims, 32 bytes a claim, its padding
     # binding its length; the statement carries the two digests side by side.
     lx_table = HeapBuf(lx_table_size)
     lean_sphincs_table = HeapBuf(lean_sphincs_table_size)
-    xd_0, xd_1 = claim_list_digest(lx_table, n_lx_g)
-    sd_0, sd_1 = claim_list_digest(lean_sphincs_table, n_lean_sphincs_g)
+    xd_0, xd_1 = claim_list_digest(lx_table, n_lx_g, LX_CLAIM)
+    sd_0, sd_1 = claim_list_digest(lean_sphincs_table, n_lean_sphincs_g, SP_CLAIM)
     # The duplicate slots ride the same tables but outside the hashed prefixes.
     for xd in mul_range(1, n_xdup_g):
-        dup = lx_table * ((n_lx_g * xd) ** 4)
-        hint_witness(dup[0:4], "dup_claims")
+        dup = lx_table * ((n_lx_g * xd) ** LX_CLAIM)
+        hint_witness(dup[0:LX_CLAIM], "dup_claims")
     for xd in mul_range(1, n_sdup_g):
-        dup = lean_sphincs_table * ((n_lean_sphincs_g * xd) ** 4)
-        hint_witness(dup[0:4], "dup_claims")
+        dup = lean_sphincs_table * ((n_lean_sphincs_g * xd) ** SP_CLAIM)
+        hint_witness(dup[0:SP_CLAIM], "dup_claims")
 
     # ---- coverage ----
     # Every one of the n_total slots is written exactly once: write-once memory
@@ -5151,12 +5285,12 @@ def main():
         # leanXMSS region, so a raw leanXMSS signature covers no leanSPHINCS claim.
         assert log(idx) < log(lx_slots_g)
         cover[idx] = xi
-        verify_lean_xmss(lx_table * (idx ** 4))
+        verify_lean_xmss(lx_table * (idx ** LX_CLAIM))
     for xj in mul_range(1, n_raw_s_g):
         off_hint = hint_witness("sp_raw_index")
         assert log(off_hint) < log(lean_sphincs_slots_g)
         sp_cover[off_hint] = n_raw_x_g * xj
-        verify_lean_sphincs(lean_sphincs_table * (off_hint ** 4), byte_bits)
+        verify_lean_sphincs(lean_sphincs_table * (off_hint ** SP_CLAIM), byte_bits)
 
     # ---- data availability ----
     # One DA digest per child, read off its statement below, then the node's own:
@@ -5189,8 +5323,8 @@ def main():
         assert_gpow(nsub_x_g)
         assert_gpow(nsub_s_g)
         nsub_g = nsub_x_g * nsub_s_g
-        cx_0, cx_1 = child_claim_list_digest(lx_table, cover, base, lx_slots_g, nsub_x_g)
-        cs_0, cs_1 = child_claim_list_digest(lean_sphincs_table, sp_cover, base * nsub_x_g, lean_sphincs_slots_g, nsub_s_g)
+        cx_0, cx_1 = child_claim_list_digest(lx_table, cover, base, lx_slots_g, nsub_x_g, LX_CLAIM)
+        cs_0, cs_1 = child_claim_list_digest(lean_sphincs_table, sp_cover, base * nsub_x_g, lean_sphincs_slots_g, nsub_s_g, SP_CLAIM)
         carried = child_carried * xc ** DEFER_STMT_CELLS
         hint_witness(carried[0:DEFER_STMT_CELLS], "child_defer")
         child_da = da_digests * xc ** 2

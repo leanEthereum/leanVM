@@ -5,7 +5,7 @@
 ## - **leanSPHINCS** is stateless: a key signs at most `2^30` messages; signing is deterministic.
 ## - **VRF** builds the consensus `pq` tree from the seed by default. `initPruned` takes an explicit testnet range.
 ##
-## Public keys are 36 bytes and messages 32 bytes; signatures are fixed-size byte arrays. Fallible calls
+## Public keys and messages are 36 bytes; signatures are fixed-size byte arrays. Fallible calls
 ## return `Result[T, string]` and never raise; verification returns `bool`.
 ##
 ## `XmssSecretKey`, `SphincsSecretKey`, `VrfKey` and `LeanPqAggregate` are
@@ -22,7 +22,7 @@ import
 export results
 
 const
-  LeanPqMessageLen* = 32
+  LeanPqMessageLen* = 36
   LeanPqPublicKeyLen* = 36
   LeanPqSeedLen* = 32
   XmssSecretKeyLen* = 32
@@ -88,9 +88,9 @@ type
 
 # The native records are these objects' bytes, so slices of them pass to the bridge as they are.
 static:
-  doAssert sizeof(XmssSignedMessage) == 1962
-  doAssert sizeof(SphincsSignedMessage) == 9998
-  doAssert sizeof(LeanPqClaim) == 68
+  doAssert sizeof(XmssSignedMessage) == 1966
+  doAssert sizeof(SphincsSignedMessage) == 10002
+  doAssert sizeof(LeanPqClaim) == 72
 
 # The `var` parameter is the hook signature both `--mm:refc` and `--mm:orc` accept.
 proc `=destroy`(key: var XmssSecretKeyObj) =

@@ -17,10 +17,14 @@ pub use aggregate::{
 };
 pub use error::{Encoding, Error};
 
-/// Byte length of a message, the 256-bit digest both schemes sign.
+/// Byte length of a message both schemes sign.
 ///
-/// Hash a longer message to 32 bytes before signing it.
-pub const MESSAGE_LEN: usize = 32;
+/// Hash a longer message to fit before signing it.
+pub const MESSAGE_LEN: usize = 36;
+
+// Both schemes sign messages of that length.
+const _: () =
+    assert!(MESSAGE_LEN == lean_xmss::MESSAGE_LEN && MESSAGE_LEN == lean_sphincs::MESSAGE_LEN);
 
 /// Byte length of a public key in both schemes.
 ///

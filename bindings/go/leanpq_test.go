@@ -14,14 +14,14 @@ func TestEncodingLengths(t *testing.T) {
 	if got := len(SphincsSignature{}); got != 9930 {
 		t.Fatalf("leanSPHINCS signature length = %d, want 9930", got)
 	}
-	if sphincsRecordLen != 9998 {
-		t.Fatalf("leanSPHINCS record length = %d, want 9998", sphincsRecordLen)
+	if sphincsRecordLen != 10002 {
+		t.Fatalf("leanSPHINCS record length = %d, want 10002", sphincsRecordLen)
 	}
 	if got := len(XmssSignature{}); got != 1894 {
 		t.Fatalf("leanXMSS signature length = %d, want 1894", got)
 	}
-	if xmssRecordLen != 1962 {
-		t.Fatalf("leanXMSS record length = %d, want 1962", xmssRecordLen)
+	if xmssRecordLen != 1966 {
+		t.Fatalf("leanXMSS record length = %d, want 1966", xmssRecordLen)
 	}
 	if got := len(VrfProof{}); got != 1024 {
 		t.Fatalf("VRF proof length = %d, want 1024", got)
@@ -29,8 +29,8 @@ func TestEncodingLengths(t *testing.T) {
 }
 
 func TestSignAndVerify(t *testing.T) {
-	message := bytes32(0x42)
-	other := bytes32(0x43)
+	message := bytes36(0x42)
+	other := bytes36(0x43)
 
 	xmssKey := mustXmssKey(t, bytes32(1))
 	xmssPublicKey := mustXmssPublicKey(t, xmssKey)
@@ -71,7 +71,7 @@ func TestSignAndVerify(t *testing.T) {
 }
 
 func TestXmssSignsAcrossItsRangeOnly(t *testing.T) {
-	message := bytes32(0x42)
+	message := bytes36(0x42)
 	const last = 1<<32 - 1
 
 	// The last two leaf indices: the key signs at the last one, and not below its first.
@@ -101,7 +101,7 @@ func TestXmssSignsAcrossItsRangeOnly(t *testing.T) {
 }
 
 func TestXmssKeyLoadsFromItsTreeCache(t *testing.T) {
-	message := bytes32(7)
+	message := bytes36(7)
 	seed := bytes32(8)
 
 	key := mustXmssKey(t, seed)
@@ -150,7 +150,7 @@ func TestXmssKeyLoadsFromItsTreeCache(t *testing.T) {
 }
 
 func TestSecretKeysRoundTripThroughBytes(t *testing.T) {
-	message := bytes32(7)
+	message := bytes36(7)
 
 	xmssKey := mustXmssKey(t, bytes32(3))
 	encoded, err := xmssKey.Bytes()
@@ -256,7 +256,7 @@ func TestVrf(t *testing.T) {
 }
 
 func TestKeyCopiesShareTheNativeKey(t *testing.T) {
-	message := bytes32(0x42)
+	message := bytes36(0x42)
 	xmssKey := mustXmssKey(t, bytes32(1))
 	sphincsKey := mustSphincsKey(t, bytes32(2))
 	vrfKey, err := VrfKeyFromSeedPruned(bytes32(9), 100, 200)
@@ -328,8 +328,8 @@ func TestVrfKeyLoadsFromItsCache(t *testing.T) {
 }
 
 func TestAggregateRecursively(t *testing.T) {
-	first := bytes32(0x11)
-	second := bytes32(0x22)
+	first := bytes36(0x11)
+	second := bytes36(0x22)
 	xmssKey := mustXmssKey(t, bytes32(5))
 	xmssPublicKey := mustXmssPublicKey(t, xmssKey)
 	sphincsKey := mustSphincsKey(t, bytes32(6))
@@ -443,7 +443,7 @@ func TestAggregateRecursively(t *testing.T) {
 	if !reflect.DeepEqual(onlyXmss, expectedXmss[:1]) || len(onlySphincs) != 0 {
 		t.Fatalf("claims = %x and %x, want %x and none", onlyXmss, onlySphincs, expectedXmss[:1])
 	}
-	if wrong, err := AggregateSignaturesOnly([]*Aggregate{root}, nil, nil, []Claim{{xmssPublicKey, bytes32(0x33)}}, nil); err == nil || !strings.Contains(err.Error(), "not covered by the inputs") {
+	if wrong, err := AggregateSignaturesOnly([]*Aggregate{root}, nil, nil, []Claim{{xmssPublicKey, bytes36(0x33)}}, nil); err == nil || !strings.Contains(err.Error(), "not covered by the inputs") {
 		wrong.Close()
 		t.Fatalf("a claim the inputs do not cover must be rejected, got %v", err)
 	}
@@ -455,7 +455,7 @@ func TestAggregateRecursively(t *testing.T) {
 	}{
 		{"one leanXMSS claim short", expectedXmss[:1], expectedSphincs},
 		{"no leanSPHINCS claim", expectedXmss, nil},
-		{"another leanXMSS message", []Claim{{xmssPublicKey, first}, {xmssPublicKey, bytes32(0x33)}}, expectedSphincs},
+		{"another leanXMSS message", []Claim{{xmssPublicKey, first}, {xmssPublicKey, bytes36(0x33)}}, expectedSphincs},
 		{"an extra leanSPHINCS claim", expectedXmss, []Claim{{sphincsPublicKey, first}, {sphincsPublicKey, second}}},
 		{"claims of the wrong scheme", expectedSphincs, expectedXmss},
 	}
@@ -584,6 +584,14 @@ func mustSphincsPublicKey(t *testing.T, key *SphincsSecretKey) [36]byte {
 
 func bytes32(value byte) [32]byte {
 	var result [32]byte
+	for index := range result {
+		result[index] = value
+	}
+	return result
+}
+
+func bytes36(value byte) [36]byte {
+	var result [36]byte
 	for index := range result {
 		result[index] = value
 	}

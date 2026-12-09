@@ -32,8 +32,6 @@ pub enum Coord {
     Prod(usize, usize, u32),
     /// The index column `g^z` (§sec:idxcol), free via the factored MLE.
     Index,
-    /// The row as a word, `z` in binary: the `RANGE16` table's value column, whose MLE is linear.
-    Word,
     /// Column `s` of the stacked bytecode (§sec:e2e-bc, [`isa::Program::stacked_bytecode`]): public, not committed,
     /// both parties form its MLE.
     Public(usize),
@@ -77,7 +75,7 @@ pub(crate) fn coord_at(c: &Coord, row: &[F64]) -> F64 {
         Coord::GCol(i, k) => g_pow(*k as usize) * row[*i],
         Coord::Prod(i, j, k) => g_pow(*k as usize) * row[*i] * row[*j],
         Coord::Sum(cs) => cs.iter().map(|c| coord_at(c, row)).sum(),
-        Coord::Index | Coord::Word | Coord::Public(_) => {
+        Coord::Index | Coord::Public(_) => {
             unreachable!("a table's bus block carries no virtual coordinate")
         }
     }
@@ -197,7 +195,6 @@ enum Term<'a> {
     Col(usize),
     Prod(usize, usize),
     Index,
-    Word,
     Public(&'a [F64]),
 }
 
@@ -241,7 +238,6 @@ impl<'a> Formula<'a> {
                 }
             }
             Coord::Index => terms.push((Term::Index, w)),
-            Coord::Word => terms.push((Term::Word, w)),
             Coord::Public(s) => terms.push((Term::Public(public[*s]), w)),
             Coord::Sum(cs) => {
                 for c in cs {
@@ -264,7 +260,6 @@ impl<'a> Formula<'a> {
                 Term::Col(i) => load(cols[i]),
                 Term::Prod(i, j) => load(cols[i]) * load(cols[j]),
                 Term::Index => F64x8::splat(F64(isa::g_pow(z as u32))) * F64x8::from_array(&G_POWERS),
-                Term::Word => F64x8::from_array(&std::array::from_fn(|i| F64((z + i) as u64))),
                 Term::Public(vals) => load(vals),
             })
         });
@@ -386,7 +381,7 @@ fn add_to_form(c: &Coord, w: F128, base: usize, form: &mut Form) {
                 add_to_form(c, w, base, form);
             }
         }
-        Coord::Index | Coord::Word | Coord::Public(_) => {
+        Coord::Index | Coord::Public(_) => {
             unreachable!("a table's bus block carries no virtual coordinate")
         }
     }
@@ -441,7 +436,6 @@ mod tests {
             Coord::GCol(i, k) => g_pow(*k as usize) * cols[*i][z],
             Coord::Prod(i, j, k) => g_pow(*k as usize) * cols[*i][z] * cols[*j][z],
             Coord::Index => g_pow(z),
-            Coord::Word => F64(z as u64),
             Coord::Public(s) => public[*s][z],
             Coord::Sum(cs) => cs.iter().map(|c| coord_value(c, cols, public, z)).sum(),
         }

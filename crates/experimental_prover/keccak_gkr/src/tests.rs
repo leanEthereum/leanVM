@@ -5,7 +5,7 @@ use primitives::hash::STATE_LANES;
 use primitives::multilinear::eq_table;
 use primitives::transcript::ProverState;
 use rand::{Rng, SeedableRng, rngs::StdRng};
-use verifier::keccak::{BITS, LANE_BITS, LOCAL_BITS};
+use verifier::keccak::{BITS, LOCAL_BITS, WORD_BITS};
 use verifier::{MIN_LOG_INV_RATE, VerifierError, WhirConfig};
 
 use crate::Openings;
@@ -131,8 +131,8 @@ fn open_commitment(
     openings: Openings,
     ood: StackClaim,
 ) {
-    let (ring, outputs) = openings.into_pcs_claims(0);
-    let points: Vec<_> = outputs.into_iter().chain([ood]).collect();
+    let ring = openings.into_pcs_claims(0);
+    let points = vec![ood];
     pcs::stack_open::open_batch_mixed_whir_stacked(ps, shape.stack_log(), stack, prover_data, config, &points, &ring);
 }
 
@@ -163,14 +163,8 @@ fn prove(
         // Each opening is what the commitment scheme means by it.
         let mut stack = committed.to_vec();
         stack.resize(1 << shape.stack_log(), primitives::field::F64(0));
-        assert_eq!(openings.outputs.is_some(), shape.segments() > 1);
-        if let Some(outputs) = &openings.outputs {
-            assert_eq!(
-                outputs.value,
-                primitives::multilinear::mle_eval(&stack, &outputs.point),
-                "outputs"
-            );
-        }
+        let values = pcs::ring_switch::fold_1b_rows(&stack, &eq_table(&openings.values.point));
+        assert!(openings.values.slices == values, "values");
         let slices = pcs::ring_switch::fold_1b_rows(&stack, &eq_table(&openings.inputs.point));
         assert!(openings.inputs.slices == slices, "inputs");
     }
@@ -185,19 +179,18 @@ fn prove(
 /// openings. A round is its scalars and its nonce, and a grind of zero bits sends none.
 fn keccak_checks(shape: Shape) -> (usize, impl Fn(usize) -> Option<VerifierError>) {
     let nonce = |numerator: usize| usize::from(fiat_shamir::grinding_bits(numerator as u128) > 0);
-    let committed = usize::from(shape.segments() > 1);
     // A sumcheck round of degree 2 or 3 sends two scalars; the bit position's, of degree 3 with no eq factor, three.
     let (round2, round3) = (2 + nonce(2), 2 + nonce(3));
     let layer =
         PRODUCT_BITS + nonce(PRODUCT_BITS - 1) + round3 * shape.y_vars() + (round3 + 1) * LOCAL_BITS + 3 + nonce(2);
     let ood = usize::from(verifier::OOD_GRINDING_BITS > 0);
-    // The output words, then the committed segments' pieces.
-    let first = 2 + ood + 1 + nonce(shape.n_log()) + verifier::keccak::OUTPUT_WORDS + shape.segments() - 1
-        + nonce(shape.seg_log() + LANE_BITS);
-    let layers = first + committed;
+    // The output words, then the committed outputs' value.
+    let first =
+        2 + ood + 1 + nonce(shape.n_log()) + verifier::keccak::OUTPUT_WORDS + nonce(shape.seg_log() + WORD_BITS);
+    let layers = first + 1;
     let outputs = layers + shape.depth() * layer;
-    let word = outputs + committed * round2 * shape.slot_log();
-    let inputs = word + committed;
+    let word = outputs + nonce(WORD_BITS + 1) + round2 * shape.slot_log();
+    let inputs = word + 64;
     let slices = inputs + round2 * (4 + shape.slot_log());
     let check = move |at: usize| {
         let in_layer = at.wrapping_sub(layers) % layer;
@@ -207,7 +200,7 @@ fn keccak_checks(shape: Shape) -> (usize, impl Fn(usize) -> Option<VerifierError
             _ if (layers..outputs).contains(&at) && (layer - 3 - nonce(2)..layer - nonce(2)).contains(&in_layer) => {
                 VerifierError::KeccakLayer
             }
-            _ if (word..inputs).contains(&at) => VerifierError::KeccakOutputOpening,
+            _ if shape.segments() > 1 && (word..inputs).contains(&at) => VerifierError::KeccakOutputOpening,
             _ if (slices..slices + 64).contains(&at) => VerifierError::KeccakInputOpening,
             _ => return None,
         })

@@ -25,7 +25,7 @@ import java.util.Objects;
 /** All FFM interaction is confined here; public binding classes never expose native addresses. */
 final class Native {
     static final int PUBLIC_KEY_LENGTH = 36;
-    static final int MESSAGE_LENGTH = 32;
+    static final int MESSAGE_LENGTH = 36;
     static final int CLAIM_LENGTH = PUBLIC_KEY_LENGTH + MESSAGE_LENGTH;
     static final int SEED_LENGTH = 32;
     static final int XMSS_SIGNATURE_LENGTH = 1894;
@@ -243,7 +243,7 @@ final class Native {
         }
     }
 
-    /** Claims are concatenated 68-byte {@code pk|msg} records. */
+    /** Claims are concatenated 72-byte {@code pk|msg} records. */
     static MemorySegment aggregateFromBytes(byte[] bytes, byte[] xmssClaims, long xmssCount, byte[] sphincsClaims, long sphincsCount) {
         try (Arena arena = Arena.ofConfined()) {
             return handle(AGGREGATE_FROM_BYTES,
@@ -257,12 +257,12 @@ final class Native {
         return buffer(AGGREGATE_TO_BYTES, aggregate);
     }
 
-    /** Returns concatenated 68-byte {@code pk|msg} records. */
+    /** Returns concatenated 72-byte {@code pk|msg} records. */
     static byte[] xmssClaims(MemorySegment aggregate) {
         return buffer(AGGREGATE_XMSS_CLAIMS, aggregate);
     }
 
-    /** Returns concatenated 68-byte {@code pk|msg} records. */
+    /** Returns concatenated 72-byte {@code pk|msg} records. */
     static byte[] sphincsClaims(MemorySegment aggregate) {
         return buffer(AGGREGATE_SPHINCS_CLAIMS, aggregate);
     }

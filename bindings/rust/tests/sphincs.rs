@@ -8,7 +8,7 @@ use proptest::prelude::*;
 #[test]
 fn signs_verifies_and_rejects_another_message() {
     let key = SecretKey::from_seed([1; 32]);
-    let message = [0x42; 32];
+    let message = [0x42; 36];
     let signature = key.sign(&message);
     key.public_key().verify(&message, &signature).unwrap();
 
@@ -18,7 +18,7 @@ fn signs_verifies_and_rejects_another_message() {
     // Mutation: verify the same signature against another message.
     let error = key
         .public_key()
-        .verify(&[0x43; 32], &signature)
+        .verify(&[0x43; 36], &signature)
         .unwrap_err();
     assert_eq!(error, Error::SphincsVerify);
 }
@@ -32,7 +32,7 @@ fn secret_key_encodes_as_its_seed() {
     // Decoding regenerates the same key, and signs as it does.
     let restored = SecretKey::from_bytes(&key.to_bytes()).unwrap();
     assert_eq!(restored.public_key(), key.public_key());
-    let message = [7; 32];
+    let message = [7; 36];
     assert_eq!(restored.sign(&message), key.sign(&message));
 }
 

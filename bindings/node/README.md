@@ -17,7 +17,7 @@ Node.js 18.17 or newer. Prebuilt for Linux x64 and arm64 (glibc 2.17+, musl), ma
 ```js
 const lpq = require('@kevaundray/lean-pq')
 
-const message = Buffer.alloc(32, 0x42)
+const message = Buffer.alloc(36, 0x42)
 
 // A testnet key: XmssSecretKey.fromSeed(seed) and XmssSecretKey.generate() are the specification's.
 const xmssKey = await lpq.XmssSecretKey.fromSeedPruned(Buffer.alloc(32, 1), 0, 1023)
@@ -29,7 +29,7 @@ const sphincsSig = await sphincsKey.sign(message)
 lpq.sphincsVerify(sphincsKey.publicKey, message, sphincsSig)
 ```
 
-- Public keys are 36-byte and messages 32-byte `Buffer`s; signatures are 1894 (leanXMSS) or 9930 (leanSPHINCS) bytes.
+- Public keys and messages are 36-byte `Buffer`s; signatures are 1894 (leanXMSS) or 9930 (leanSPHINCS) bytes.
 - Creating a key, `sign`, `setup`, `aggregate` and `Aggregate.fromBytes` return Promises and run off the event loop; `xmssVerify` and `sphincsVerify` are synchronous.
 - If the operating system cannot supply randomness, `XmssSecretKey.generate()` and `SphincsSecretKey.generate()` reject their Promises.
 - leanXMSS is stateful: a key has `2^32` leaf indices, and must never sign two messages at the same one. Persist a high-water leaf index next to the key and advance it before publishing a signature.

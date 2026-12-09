@@ -1,6 +1,6 @@
 //! leanXMSS over Keccak-256: one XMSS tree of height 32 over WOTS+C keys, as
 //! specified in the [leanXMSS specification], so a key signs at `2^32` leaf indices.
-//! A public key is 36 bytes, a signature 1894, and a verification 120 permutations.
+//! A public key is 36 bytes, a signature 1894, and a verification 112 permutations.
 //!
 //! [`key_gen`] builds the specification's key, hashing every one of its `2^32`
 //! one-time keys. [`LeanXmssExpandedSecretKey::pruned`] builds a key over a range of
@@ -9,9 +9,9 @@
 //! of one seed over different ranges share the seed and, unless their `P` collide, no input
 //! of `Th`.
 //!
-//! `Th(P, A, M) = H(P | A | M)` truncated to 18 bytes, `H` the leanVM hash, with
-//! an 18-byte public parameter `P` and a 14-byte address `A`, so `P | A` is 32 bytes. In `M`
-//! every 18-byte value sits in a 32-byte slot, its bytes then 14 zeros (the `hash` module).
+//! `Th(P, A, x) = H(P | A | x)` truncated to 18 bytes, `H` Keccak-256, with an 18-byte public parameter `P`, FIPS
+//! 205's 22-byte compressed address `A` and `x` the 18-byte values concatenated (the `hash` module). The message
+//! digest is `H(R | P | root | FRAME | M)`, FIPS 205's pure framing of a fixed context (the `wots` module).
 //!
 //! The default `std` feature provides the signing API. Verification works without std.
 //!
@@ -43,10 +43,11 @@ pub type SecretKey = [u8; SECRET_KEY_LEN];
 /// Hashed before the seed, so no other scheme derives from the same bytes.
 pub(crate) const SEED_TAG: &[u8] = b"leanXMSS";
 
-pub(crate) type Randomizer = [u8; RANDOMIZER_LEN];
+/// The randomizer of a signature's message digest.
+pub type Randomizer = [u8; RANDOMIZER_LEN];
 
 /// How many bytes in a [`Message`].
-pub const MESSAGE_LEN: usize = 32;
+pub const MESSAGE_LEN: usize = 36;
 /// The message to be signed
 pub type Message = [u8; MESSAGE_LEN];
 
@@ -71,6 +72,7 @@ pub const SIG_SIZE: usize = LEAF_INDEX_SIZE + RANDOMIZER_LEN + V * N + LOG_LIFET
 /// Not the API: that is the crate root.
 pub mod internals {
     pub use crate::hash::*;
+    pub use crate::tree::{node, node_adrs};
     pub use crate::wots::*;
     use crate::{LOG_LIFETIME, LeanXmssPublicKey, LeanXmssSignature, Randomizer};
 
@@ -93,10 +95,9 @@ pub mod internals {
         &pk.public_param
     }
 
-    /// The key's digest, `Keccak-256(slot(root) | slot(P))`, all 32 bytes: what an aggregation claim carries in
-    /// place of the 36-byte key.
-    pub fn key_digest(pk: &LeanXmssPublicKey) -> [u8; 32] {
-        keccak256::key_digest(&pk.merkle_root, &pk.public_param)
+    /// The public key's Merkle root.
+    pub fn pk_root(pk: &LeanXmssPublicKey) -> &Digest {
+        &pk.merkle_root
     }
 
     /// The signature's randomizer.
@@ -117,13 +118,11 @@ pub mod internals {
 
 /// Permutations of one verification: the message digest, the chains, the one-time
 /// leaf and the path.
-pub(crate) const VERIFY_PERMUTATIONS: usize = blocks(SLOT_LEN + MESSAGE_LEN)
-    + CHAIN_HASHES * blocks(SLOT_LEN)
-    + blocks(V * SLOT_LEN)
-    + LOG_LIFETIME * blocks(2 * SLOT_LEN);
+pub(crate) const VERIFY_PERMUTATIONS: usize =
+    keccak256::permutations(DIGEST_INPUT_LEN) + CHAIN_HASHES * blocks(N) + blocks(V * N) + LOG_LIFETIME * blocks(2 * N);
 
 const _: () = assert!(V == 72 && TARGET_SUM < V * (CHAIN_LEN - 1));
 const _: () = assert!(PUB_KEY_SIZE == 36 && SIG_SIZE == 1894);
-const _: () = assert!(VERIFY_PERMUTATIONS == 120);
+const _: () = assert!(VERIFY_PERMUTATIONS == 112);
 // A leaf index is a leaf of the tree.
 const _: () = assert!(LOG_LIFETIME == 8 * LEAF_INDEX_SIZE);

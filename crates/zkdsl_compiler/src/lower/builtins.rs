@@ -19,7 +19,7 @@ impl FnLower<'_> {
     /// `tail` omitted is none), and the message is their first `len` bytes (by default all of
     /// them, 64 bytes without `tail` and 128 with). A cell wholly past `len` must be a literal
     /// zero; the bytes past `len` in the cell where the message ends must be zero, unchecked.
-    /// `imm=`, a compile-time 64-bit word, is added to the high limb of message cell 1.
+    /// `imm=`, a compile-time 64-bit word, is added to the high limb of message cell 2.
     ///
     /// A 2-cell `out` receives the digest and a 1-cell `out` its first cell (write-once: a pre-written `out` asserts
     /// it). `trunc=1` writes the digest's first 18 bytes as a slot.
@@ -74,6 +74,83 @@ impl FnLower<'_> {
         let out = self.keccak_out(&args[2], trunc, false);
         self.emit_keccak_message(cells, Some(len), None, &out, imm);
         self.keccak_finish(out);
+    }
+
+    /// `keccak_row(cells, out, tok=, imm=, free=, <flags>)`: one `KECCAK` with every operand named, no padding added.
+    /// `cells` is a list of the nine message cells (a literal `0` the shared zero cell), the 7th and 8th read as a run;
+    /// `out` the stack run whose cells the flags write (`out`, `out + 1`, the token at `out + 2`); `tok` the token of a
+    /// linked row (a 3-cell run a row wrote, or its token cell); `imm` a compile-time element of K, in the field's
+    /// arithmetic; `free="name"` the stream of the hinted value
+    /// (`RHint::KeccakFree`). The flags are `isa::KeccakFlags`'s, compile-time keywords: `odd`, `w0`, `w1`, `trunc`,
+    /// `more`, `cont`, `kp`, `start`, `chain`, `node_l`, `node_r`, `dig`, `enc` (0 or 1), `shift=s` and `sw=c` (0 to 7).
+    fn lower_keccak_row(&mut self, args: &[Expr]) {
+        const BITS: [&str; 13] = [
+            "odd", "w0", "w1", "trunc", "more", "cont", "kp", "start", "chain", "node_l", "node_r", "dig", "enc",
+        ];
+        let allowed: Vec<&str> = ["tok", "imm", "free", "shift", "sw"].into_iter().chain(BITS).collect();
+        let kwargs = self.keccak_kwargs(args, "keccak_row", &["cells", "out"], &allowed);
+        let bit = |key: &str| self.keccak_int(&kwargs, key, 1) == Some(1);
+        let small = |key: &str| self.keccak_int(&kwargs, key, 7).map(|v| v as u8);
+        let flags = KeccakFlags {
+            in_odd: bit("odd"),
+            w0: bit("w0"),
+            w1: bit("w1"),
+            trunc: bit("trunc"),
+            more: bit("more"),
+            cont: bit("cont"),
+            kp: bit("kp"),
+            start: bit("start"),
+            chain: bit("chain"),
+            node_l: bit("node_l"),
+            node_r: bit("node_r"),
+            shift: small("shift"),
+            dig: bit("dig"),
+            sw: small("sw"),
+            enc: bit("enc"),
+        };
+        // A compile-time element of K, in the field's arithmetic (`+` XOR, `*` the product).
+        let imm = kwargs.get("imm").map_or(0, |e| match self.try_field_const(e) {
+            Some(v) if v.c1 == 0 => v.c0,
+            _ => self.fail(format!("keccak_row imm= is a compile-time element of K, got `{e:?}`")),
+        });
+        let free = kwargs.get("free").map(|e| match e {
+            Expr::Call(name, _) if name.starts_with("__stream:") => name["__stream:".len()..].to_string(),
+            _ => self.fail("keccak_row free= is a stream name, a string literal"),
+        });
+        if free.is_some() != flags.free() {
+            self.fail("keccak_row takes free= exactly when a flag hints a value (start, node_l, node_r, dig, enc)")
+        }
+        if kwargs.contains_key("tok") != flags.linked() {
+            self.fail("keccak_row takes tok= exactly when the row is linked (cont, chain, node_l, node_r)")
+        }
+        let cells = self.sponge_cells(&args[0]);
+        if cells.len() != BLOCK_CELLS as usize {
+            self.fail(format!(
+                "keccak_row reads {BLOCK_CELLS} message cells, got {}",
+                cells.len()
+            ))
+        }
+        let m = [0, 1, 2, 3, 4, 5].map(|i| self.sponge_cell(cells[i]));
+        let run = self.sponge_run(&cells[6..8]);
+        let b8 = self.sponge_cell(cells[8]);
+        let tok = kwargs.get("tok").map(|e| self.token_of(e));
+        let c = match self.cell_run(&args[1]) {
+            CellRun::Stack { base, .. } => base,
+            CellRun::Heap { .. } => self.fail("keccak_row writes a stack run"),
+        };
+        // The hint fires right before the instruction, after any cell the operands needed.
+        if let Some(name) = free {
+            self.pending.push(Hint::Resolved(RHint::KeccakFree { name }));
+        }
+        self.emit(LOp::Keccak {
+            m,
+            run,
+            b8,
+            tok: tok.unwrap_or(b8),
+            c,
+            imm,
+            flags,
+        });
     }
 
     /// The compile-time integer keyword `key`, at most `max`, if given.
@@ -391,19 +468,6 @@ impl FnLower<'_> {
         t
     }
 
-    /// `range_check(a, b, c, d)`: one `RANGE`, each of the four cells a word below `2^16` (a literal `0` a shared
-    /// zero cell).
-    fn lower_range_check(&mut self, args: &[Expr]) {
-        if args.len() != 4 {
-            self.fail("range_check takes four cells")
-        }
-        let o = [0, 1, 2, 3].map(|k| match self.try_const_int(&args[k]) {
-            Some(0) => self.zero(),
-            _ => self.expr(&args[k]),
-        });
-        self.emit(LOp::Range { o });
-    }
-
     /// The statement-position builtins, `true` if `f` was one of them (else the
     /// caller emits an ordinary call). The `hint_*` ones queue prover-side
     /// advice, re-checked in-circuit by their caller: `hint_decompose_bits`
@@ -496,7 +560,17 @@ impl FnLower<'_> {
             }
             "keccak" => self.lower_keccak(args),
             "keccak_cells" => self.lower_keccak_cells(args),
-            "range_check" => self.lower_range_check(args),
+            "keccak_row" => self.lower_keccak_row(args),
+            "free_skip" => {
+                // Pop the stream's next entry for no row: an iteration whose hinted values are not all used keeps its
+                // stream's pops per iteration constant.
+                let kwargs = self.keccak_kwargs(args, "free_skip", &[], &["free"]);
+                let name = match kwargs.get("free") {
+                    Some(Expr::Call(name, _)) if name.starts_with("__stream:") => name["__stream:".len()..].to_string(),
+                    _ => self.fail("free_skip(free=\"name\") takes a stream name"),
+                };
+                self.pending.push(Hint::Resolved(RHint::KeccakFree { name }));
+            }
             "assert_in_k" => {
                 if args.len() != 2 {
                     self.fail("assert_in_k(a, b) takes two scalar cells")

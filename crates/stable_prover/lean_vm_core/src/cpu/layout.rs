@@ -22,14 +22,18 @@ pub enum KeccakLane {
     /// Output word `l` (`verifier::keccak::output_words`), whose claim is the Keccak reduction's claim on the
     /// permutation's output.
     Output(usize),
-    /// The previous row's output lane `l`, whose claim the shift sumcheck takes to one on the output.
+    /// The previous row's word `p` (`verifier::keccak::PREV_WORDS`), whose claim the shift sumcheck takes to one on
+    /// the output.
     Prev(usize),
+    /// Input word `v` (`verifier::keccak::input_words`), whose claim the shift sumcheck takes to the bit-level
+    /// opening.
+    Input(usize),
     /// The row index `g^row`, whose claim the verifier evaluates.
     Index,
 }
 
 impl KeccakLane {
-    /// Whether the column has no words in the commitment: an output word, a previous lane or the index.
+    /// Whether the column has no words in the commitment: an output, previous or input word, or the index.
     pub fn is_virtual(self) -> bool {
         !matches!(self, Self::Slot(_))
     }
@@ -41,13 +45,14 @@ pub fn keccak_value(col: usize) -> Option<KeccakLane> {
     if let Some(slot) = verifier::layout::qkeccak_slot(col) {
         return Some(KeccakLane::Slot(slot));
     }
-    use tables::keccakt::{IDX, V_OUT, V_PREV};
+    use verifier::layout::{KECCAK_CNT, KECCAK_IDX, KECCAK_INW, KECCAK_OUT, KECCAK_PREV};
     let local = col.checked_sub(GLOBAL_COLUMN_BASES[verifier::layout::OP_KECCAK])?;
     match local {
-        _ if local < V_OUT => None,
-        _ if local < V_PREV => Some(KeccakLane::Output(local - V_OUT)),
-        _ if local < IDX => Some(KeccakLane::Prev(local - V_PREV)),
-        IDX => Some(KeccakLane::Index),
+        _ if local < KECCAK_OUT => None,
+        _ if local < KECCAK_PREV => Some(KeccakLane::Output(local - KECCAK_OUT)),
+        _ if local < KECCAK_IDX => Some(KeccakLane::Prev(local - KECCAK_PREV)),
+        KECCAK_IDX => Some(KeccakLane::Index),
+        _ if local < KECCAK_CNT => Some(KeccakLane::Input(local - KECCAK_INW)),
         _ => None,
     }
 }
@@ -150,7 +155,6 @@ pub fn col_kappa_sources(log_bytecode: usize) -> Vec<Option<(usize, usize)>> {
     k[MEMORY_1] = Some((1, 0));
     k[MEMORY_FINAL_COUNTERS] = Some((1, 0));
     k[BYTECODE_FINAL_COUNTERS] = Some((0, log_bytecode));
-    k[RANGE_FINAL_COUNTERS] = Some((0, RANGE_LOG));
     // `q_keccak` is `2^(SLOT_LOG + n_steps_log)` words, and the KECCAK table is `2^n_steps_log` rows.
     k[QKECCAK] = Some((2 + verifier::layout::OP_KECCAK, crate::keccak::SLOT_LOG));
     for t in 0..tables::N_TABLES {
@@ -170,8 +174,8 @@ pub fn col_kappa_sources(log_bytecode: usize) -> Vec<Option<(usize, usize)>> {
 /// The bus blocks' kappa sources, as [`col_kappa_sources`] numbers them, flattened in side order (push, pull,
 /// count) as [`layout_of`] builds the blocks: for the recursion guest's in-circuit pin of every hinted block kappa.
 pub fn block_kappa_sources(log_bytecode: usize) -> Vec<(usize, usize)> {
-    let mut push = vec![(0, 0), (1, 0), (0, log_bytecode), (0, RANGE_LOG)];
-    let mut pull = vec![(0, 0), (1, 0), (0, log_bytecode), (0, RANGE_LOG)];
+    let mut push = vec![(0, 0), (1, 0), (0, log_bytecode)];
+    let mut pull = vec![(0, 0), (1, 0), (0, log_bytecode)];
     let mut count = Vec::new();
     for (t, table) in tables::tables().iter().enumerate() {
         let mut fb = tables::FlushBuilder::new();
@@ -249,12 +253,6 @@ pub fn layout_of(log_bytecode: usize, log_mem: usize, rows: [usize; tables::N_TA
     };
     push.push(bytecode_block(Const(one)));
     pull.push(bytecode_block(Col(BYTECODE_FINAL_COUNTERS)));
-    // RANGE16 seed + finalize: row `v` holds the word `v`, read at count one, finalized at its committed count.
-    push.push(Block::full(RANGE_LOG, vec![Const(SEP_RANGE), Coord::Word, Const(one)]));
-    pull.push(Block::full(
-        RANGE_LOG,
-        vec![Const(SEP_RANGE), Coord::Word, Col(RANGE_FINAL_COUNTERS)],
-    ));
 
     // Per-table blocks: each table declares its flushes and read-count columns in
     // local indices; offset them to the table's global columns.
@@ -332,7 +330,7 @@ pub(crate) fn build(program: &Program, exec: &Execution, l: Layout) -> Witness {
         }
         // The shared columns, from one pass over the image: each cell's two limbs and final count `g^{A[i]}`, then each
         // pc's final count.
-        const _: () = assert!(NUM_GLOBAL_COLUMNS == 6, "a new shared column needs a fill here");
+        const _: () = assert!(NUM_GLOBAL_COLUMNS == 5, "a new shared column needs a fill here");
         const CHUNK: usize = 1 << 12;
         let [lo, hi, count] = windows
             .get_disjoint_mut([MEMORY_0, MEMORY_1, MEMORY_FINAL_COUNTERS])
@@ -356,8 +354,6 @@ pub(crate) fn build(program: &Program, exec: &Execution, l: Layout) -> Witness {
         parallel::fill(windows[BYTECODE_FINAL_COUNTERS], |i| {
             gpow[tr.bytecode_count[i] as usize]
         });
-        // Each RANGE16 word at its final read count.
-        parallel::fill(windows[RANGE_FINAL_COUNTERS], |v| gpow[tr.range_count[v] as usize]);
     });
     // The committed Keccak states, step `j` the `j`-th KECCAK row, its input the run's.
     let keccak_reduction = crate::stage!("Build q_keccak", || {

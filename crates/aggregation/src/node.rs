@@ -152,24 +152,37 @@ pub fn aggregate<P: Prover>(
     );
     hints.push("fiat_shamir_iv", fiat_shamir_iv_scalars().to_vec());
     // Both lists in the guest's order, leanXMSS first: each one's split, its declared claims, then its duplicates.
-    let lean_xmss_cells: Vec<[F128; 4]> = cover.lean_xmss.signers.iter().map(lean_xmss_claim_cells).collect();
-    let lean_sphincs_cells: Vec<[F128; 4]> = cover
-        .lean_sphincs
-        .signers
-        .iter()
-        .map(lean_sphincs_claim_cells)
-        .collect();
-    for cells in [&lean_xmss_cells, &lean_sphincs_cells] {
+    let lists: [Vec<Vec<F128>>; 2] = [
+        cover
+            .lean_xmss
+            .signers
+            .iter()
+            .map(|c| lean_xmss_claim_cells(c).to_vec())
+            .collect(),
+        cover
+            .lean_sphincs
+            .signers
+            .iter()
+            .map(|c| lean_sphincs_claim_cells(c).to_vec())
+            .collect(),
+    ];
+    for cells in lists {
         if !cells.is_empty() {
             hints.push("signers_split", list_split(cells.len()));
         }
         for claim in cells {
-            hints.push("claims", claim.to_vec());
+            hints.push("claims", claim);
         }
     }
-    let dups = cover.lean_xmss.dups.iter().map(lean_xmss_claim_cells);
-    for claim in dups.chain(cover.lean_sphincs.dups.iter().map(lean_sphincs_claim_cells)) {
-        hints.push("dup_claims", claim.to_vec());
+    let dups = cover.lean_xmss.dups.iter().map(|c| lean_xmss_claim_cells(c).to_vec());
+    for claim in dups.chain(
+        cover
+            .lean_sphincs
+            .dups
+            .iter()
+            .map(|c| lean_sphincs_claim_cells(c).to_vec()),
+    ) {
+        hints.push("dup_claims", claim);
     }
     // Each slot is hinted as an offset into its scheme's region, which is how one range check keeps a scheme's
     // writers off the other's claims.
@@ -301,7 +314,7 @@ pub fn aggregate<P: Prover>(
 
 /// Sort raw signatures on their claims and drop repeats: on the whole (pubkey, message) pair, so a signer may appear
 /// once per message, and one claim needs one signature, whatever leaf index a leanXMSS one carries. Returns the claims.
-fn sorted_claims<K: Ord + Copy, S>(raw: &mut Vec<(K, [u8; 32], S)>) -> Vec<(K, [u8; 32])> {
+fn sorted_claims<K: Ord + Copy, S, const M: usize>(raw: &mut Vec<(K, [u8; M], S)>) -> Vec<(K, [u8; M])> {
     raw.sort_by_key(|(pk, message, _)| (*pk, *message));
     raw.dedup_by_key(|(pk, message, _)| (*pk, *message));
     raw.iter().map(|(pk, message, _)| (*pk, *message)).collect()

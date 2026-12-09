@@ -44,8 +44,11 @@ pub enum KeccakLane {
     Slot(usize),
     /// Output word `w`, whose claim is the Keccak reduction's claim on the permutation's output.
     Output(usize),
-    /// The previous row's output lane `l`, whose claim the shift sumcheck takes to one on the output.
+    /// The previous row's word `p` (`verifier::keccak::PREV_WORDS`), whose claim the shift sumcheck takes to one on the
+    /// output.
     Prev(usize),
+    /// Input word `v` (`verifier::keccak::input_words`), whose claim the shift sumcheck takes to the bit-level opening.
+    Input(usize),
     /// The row index `g^row`, whose claim the verifier evaluates.
     Index,
 }
@@ -100,13 +103,14 @@ pub fn keccak_value(col: usize) -> Option<KeccakLane> {
     if let Some(k) = (0..QKECCAK_SPARE).find(|&k| spare_local(k) == local) {
         return Some(KeccakLane::Slot(crate::keccak::SLOTS + k));
     }
-    use tables::keccakt::{IDX, V_IN, V_OUT, V_PREV};
+    use tables::keccakt::{IDX, R0, V_IN, V_INW, V_OUT, V_PREV};
     match local {
         _ if local < V_IN => None,
         _ if local < V_OUT => Some(KeccakLane::Slot(local - V_IN)),
         _ if local < V_PREV => Some(KeccakLane::Output(local - V_OUT)),
         _ if local < IDX => Some(KeccakLane::Prev(local - V_PREV)),
         IDX => Some(KeccakLane::Index),
+        _ if (V_INW..R0).contains(&local) => Some(KeccakLane::Input(local - V_INW)),
         _ => None,
     }
 }
@@ -156,8 +160,8 @@ pub struct Layout {
 pub(crate) struct Witness {
     pub(crate) q: Vec<F64>,
     /// The KECCAK table's virtual columns, which the bus reads but nothing commits: each output word after a zero
-    /// word, so that the previous row's lane is its output lane one row up, then the row index.
-    pub(crate) virt: (Vec<Vec<F64>>, Vec<F64>),
+    /// word, so that the previous row's word is its output word one row up, the row index, then the input words.
+    pub(crate) virt: (Vec<Vec<F64>>, Vec<F64>, Vec<Vec<F64>>),
     pub(crate) layout: Layout,
     pub(crate) log_mem: usize,
     /// What the Keccak reduction needs beside `q`, which holds the states it rebuilds its witness from.
@@ -182,16 +186,19 @@ impl Witness {
                 _ => &self.q[p.offset..][..1 << p.n_vars],
             })
             .collect();
-        use tables::keccakt::{IDX, V_OUT, V_PREV};
+        use tables::keccakt::{IDX, V_INW, V_OUT, V_PREV};
         let base = schema().base[verifier::layout::OP_KECCAK];
-        let (words, index) = &self.virt;
+        let (words, index, inputs) = &self.virt;
         for (w, word) in words.iter().enumerate() {
             cols[base + V_OUT + w] = &word[1..];
-            if w < primitives::hash::STATE_LANES {
-                cols[base + V_PREV + w] = &word[..steps];
-            }
+        }
+        for (p, &w) in verifier::keccak::PREV_WORDS.iter().enumerate() {
+            cols[base + V_PREV + p] = &words[w][..steps];
         }
         cols[base + IDX] = index;
+        for (v, word) in inputs.iter().enumerate() {
+            cols[base + V_INW + v] = word;
+        }
         cols
     }
 
@@ -221,7 +228,6 @@ pub fn col_kappa_sources(log_bytecode: usize) -> Vec<Option<(usize, usize)>> {
     k[MEMORY_1] = Some((1, 0));
     k[MEMORY_FINAL_COUNTERS] = Some((1, 0));
     k[BYTECODE_FINAL_COUNTERS] = Some((0, log_bytecode));
-    k[RANGE_FINAL_COUNTERS] = Some((0, RANGE_LOG));
     // q_keccak is `2^(SLOT_LOG + n_steps_log)` F64 words, and tau_5 IS
     // n_steps_log (the announced-size certification uses the same floor), so this
     // reproduces `qkeccak_kappa`.
@@ -251,8 +257,8 @@ pub fn col_kappa_sources(log_bytecode: usize) -> Vec<Option<(usize, usize)>> {
 /// of every hinted block kappa. Keep in lockstep with the block
 /// construction in `layout_of`.
 pub fn block_kappa_sources(log_bytecode: usize) -> Vec<(usize, usize)> {
-    let mut push = vec![(0, 0), (1, 0), (0, log_bytecode), (0, RANGE_LOG)];
-    let mut pull = vec![(0, 0), (1, 0), (0, log_bytecode), (0, RANGE_LOG)];
+    let mut push = vec![(0, 0), (1, 0), (0, log_bytecode)];
+    let mut pull = vec![(0, 0), (1, 0), (0, log_bytecode)];
     let mut count = Vec::new();
     for (t, table) in tables::tables().iter().enumerate() {
         let mut fb = tables::FlushBuilder::new();
@@ -334,12 +340,6 @@ pub(crate) fn layout_of(log_bytecode: usize, log_mem: usize, rows: [usize; table
     };
     push.push(bytecode_block(Const(one)));
     pull.push(bytecode_block(Col(BYTECODE_FINAL_COUNTERS)));
-    // RANGE16 seed + finalize: row `v` holds the word `v`, read at count one, finalized at its committed count.
-    push.push(Block::full(RANGE_LOG, vec![Const(SEP_RANGE), Coord::Word, Const(one)]));
-    pull.push(Block::full(
-        RANGE_LOG,
-        vec![Const(SEP_RANGE), Coord::Word, Col(RANGE_FINAL_COUNTERS)],
-    ));
 
     // Per-table blocks: each table declares its flushes and read-count columns in
     // local indices; offset them to the table's global columns.
@@ -423,10 +423,16 @@ pub(crate) fn build(program: &Program, exec: &Execution, l: Layout, keccak_block
         .map(|_| primitives::uninit_vec::<F64>(steps + 1))
         .collect();
     let index = gpow[..steps].to_vec();
+    let mut inputs: Vec<Vec<MaybeUninit<F64>>> = (0..verifier::keccak::INPUT_WORDS)
+        .map(|_| primitives::uninit_vec::<F64>(steps))
+        .collect();
     let mut windows = witness::split_stack(&mut q, &l.placements);
     for (w, word) in words.iter_mut().enumerate() {
         word[0] = MaybeUninit::new(F64::ZERO);
         windows[sch.base[verifier::layout::OP_KECCAK] + tables::keccakt::V_OUT + w] = &mut word[1..];
+    }
+    for (v, word) in inputs.iter_mut().enumerate() {
+        windows[sch.base[verifier::layout::OP_KECCAK] + tables::keccakt::V_INW + v] = &mut word[..];
     }
     // q_keccak's window is the committed states and then the spare slots, a slot per
     // KECCAK column riding them: hand each its slot, so its fill writes it where it
@@ -463,7 +469,7 @@ pub(crate) fn build(program: &Program, exec: &Execution, l: Layout, keccak_block
         // These four plus `QKECCAK` below are every shared column, and each has to
         // be written: the stack is uninitialized, so one left out would be read
         // as indeterminate bytes rather than caught by a length mismatch.
-        const _: () = assert!(NUM_GLOBAL_COLUMNS == 6, "a new shared column needs a fill here");
+        const _: () = assert!(NUM_GLOBAL_COLUMNS == 5, "a new shared column needs a fill here");
         // One pass over the image fills all three of its columns, streamed out a
         // cache line of each at a time: nothing reads them before the commitment.
         const LINE: usize = 8;
@@ -515,9 +521,6 @@ pub(crate) fn build(program: &Program, exec: &Execution, l: Layout, keccak_block
         parallel::fill(windows[BYTECODE_FINAL_COUNTERS], |i| {
             MaybeUninit::new(gpow[tr.bytecode_count[i] as usize])
         }); // … at g^{A[pc]}
-        parallel::fill(windows[RANGE_FINAL_COUNTERS], |v| {
-            MaybeUninit::new(gpow[tr.range_count[v] as usize])
-        }); // … and each RANGE16 word at its read count
     });
 
     // (`execute` already asserts the run halts at the sentinel (pc, fp) =
@@ -532,6 +535,7 @@ pub(crate) fn build(program: &Program, exec: &Execution, l: Layout, keccak_block
             (
                 words.into_iter().map(|w| primitives::assume_init_vec(w)).collect(),
                 index,
+                inputs.into_iter().map(|w| primitives::assume_init_vec(w)).collect(),
             ),
         )
     };

@@ -44,9 +44,10 @@ pub use whir::{Subspace, WhirConfig, derive_config, subspace_roots};
 use bus::{ColumnClaim, N_TREES, table_sumcheck, verify_bus_balance};
 use field::powers;
 use hash::{ROUNDS, STATE_LANES};
-use keccak::{KeccakShape, OUTPUT_WORDS, verify_keccak};
+use keccak::{INPUT_WORDS, KeccakShape, OUTPUT_WORDS, PREV_WORDS, verify_keccak};
 use layout::{
-    GLOBAL_COLUMN_BASES, KECCAK_OUT, KECCAK_PREV, MEMORY_0, MEMORY_1, N_TABLES, OP_KECCAK, QKECCAK, build_layout,
+    GLOBAL_COLUMN_BASES, KECCAK_INW, KECCAK_OUT, KECCAK_PREV, MEMORY_0, MEMORY_1, N_TABLES, OP_KECCAK, QKECCAK,
+    build_layout,
 };
 use multilinear::{dot, eq_eval, eq_kernel, multilinear_eval, next_eval};
 use ring_switch::ring_switch;
@@ -248,13 +249,11 @@ pub fn verify_keccak_batch(
     transcript.grind_check(grinding_bits(log_steps as u128))?;
     let instance = transcript.samples(log_steps);
     let output = transcript.next_scalars(OUTPUT_WORDS)?;
-    let openings = verify_keccak(&mut transcript, shape, &instance, &output)?;
-    let (point, slices) = openings.inputs;
-    let (target, weight) = ring_switch(point, &slices, &mut transcript)?;
-    let mut claims: Vec<StackClaim> = vec![(Box::new(weight), target)];
-    if let Some((point, word)) = openings.outputs {
-        claims.push((Box::new(move |x| eq_eval(&point, x)), word));
-    }
+    let openings = verify_keccak(&mut transcript, shape, &instance, &output, &[])?;
+    let mut claims: Vec<StackClaim> = ring_switch(vec![openings.inputs, openings.values], &mut transcript)?
+        .into_iter()
+        .map(|(target, weight)| -> StackClaim { (weight, target) })
+        .collect();
     claims.push(ood);
     // The commitment encodes the lanes the states fill, as an execution proof's does.
     let states = (STATE_LANES * shape.segments()) as u64;
@@ -263,41 +262,51 @@ pub fn verify_keccak_batch(
     transcript.finish().map(drop)
 }
 
-/// Variables of the word index the shift sumcheck batches its claims with: the output words, then from
-/// `2^(SHIFT_WORD_BITS - 1)` on the previous row's output lanes.
-pub const SHIFT_WORD_BITS: usize = 6;
-const _: () = assert!(OUTPUT_WORDS <= 1 << (SHIFT_WORD_BITS - 1));
+/// Variables of the word index the shift sumcheck batches its claims with: the output words at 0, the input words
+/// from [`SHIFT_INPUT_BASE`], the previous row's words from [`SHIFT_PREV_BASE`].
+pub const SHIFT_WORD_BITS: usize = 7;
+pub const SHIFT_INPUT_BASE: usize = 48;
+pub const SHIFT_PREV_BASE: usize = 96;
+const _: () = assert!(
+    OUTPUT_WORDS <= SHIFT_INPUT_BASE
+        && SHIFT_INPUT_BASE + INPUT_WORDS <= SHIFT_PREV_BASE
+        && SHIFT_PREV_BASE + PREV_WORDS.len() <= 1 << SHIFT_WORD_BITS
+);
 
-/// The KECCAK table's claims at its point `tau` on the output words, `out`, and on the previous row's output lanes,
-/// `prev`, become one claim on the output words at a fresh point: what the Keccak reduction takes.
+/// The KECCAK table's claims at its point `tau` on the output words, `out`, the input words, `input`, and the previous
+/// row's words, `prev`, become claims on the output and input words at a fresh point: what the Keccak reduction takes.
 ///
 /// `prev(r) = out(r - 1)`, zero at row 0, so `prev(tau) = sum_r next(r, tau) out(r)`, `next` the successor multilinear.
-/// An `eq` table over [`SHIFT_WORD_BITS`] challenges batches the claims, degree 6 in them. A sumcheck over the row binds
+/// An `eq` table over [`SHIFT_WORD_BITS`] challenges batches the claims, degree 7 in them. A sumcheck over the row binds
 /// `sum_r eq(tau, r) O(r) + next(r, tau) P(r)`, `O` and `P` the two weighted sums of words, degree 2 a round and one
-/// more for the committed middle states the reduction pins at its end point. The prover then sends the output words
-/// there.
+/// more for the committed states the reduction pins at its end point. The prover then sends the output words and the
+/// input words there.
+#[allow(clippy::type_complexity)]
 fn verify_shift(
     transcript: &mut Transcript,
     tau: &[E],
     out: &[E],
+    input: &[E],
     prev: &[E],
-) -> Result<(Vec<E>, Vec<E>), VerifierError> {
-    let half = 1 << (SHIFT_WORD_BITS - 1);
+) -> Result<(Vec<E>, Vec<E>, Vec<E>), VerifierError> {
     let weights = eq_kernel(&transcript.samples(SHIFT_WORD_BITS));
-    let claim = dot(&weights[..OUTPUT_WORDS], out) + dot(&weights[half..half + STATE_LANES], prev);
+    let (w_in, w_prev) = (&weights[SHIFT_INPUT_BASE..], &weights[SHIFT_PREV_BASE..]);
+    let claim =
+        dot(&weights[..OUTPUT_WORDS], out) + dot(&w_in[..INPUT_WORDS], input) + dot(&w_prev[..PREV_WORDS.len()], prev);
     // A round's error is 3/|E|; `sumcheck` grinds for the round polynomial's degree, 2, which grinds as many bits.
     const _: () = assert!(grinding_bits(3) == grinding_bits(2));
     let (point, value) = sumcheck(transcript, claim, 3, &vec![None; tau.len()])?;
     let words = transcript.next_scalars(OUTPUT_WORDS)?;
+    let inputs = transcript.next_scalars(INPUT_WORDS)?;
     if transcript.checked() {
-        let own = dot(&weights[..OUTPUT_WORDS], &words);
-        let previous = dot(&weights[half..half + STATE_LANES], &words[..STATE_LANES]);
+        let own = dot(&weights[..OUTPUT_WORDS], &words) + dot(&w_in[..INPUT_WORDS], &inputs);
+        let previous = PREV_WORDS.iter().zip(w_prev).map(|(&w, &e)| e * words[w]).sum::<E>();
         require(
             eq_eval(tau, &point) * own + next_eval(&point, tau) * previous == value,
             VerifierError::KeccakShift,
         )?;
     }
-    Ok((point, words))
+    Ok((point, words, inputs))
 }
 
 fn walk(bytecode: &Bytecode, public_input: &[u8; 32], proof: &[u8], checked: bool) -> Result<Summary, VerifierError> {
@@ -381,33 +390,29 @@ fn walk(bytecode: &Bytecode, public_input: &[u8; 32], proof: &[u8], checked: boo
     // claim on the permutation's output: they leave the batch, their columns having no placement.
     let (point, values) = &evaluations[OP_KECCAK];
     let keccak_start = transcript.scalars_read();
-    let (instance, output) = verify_shift(
+    let (instance, output, input) = verify_shift(
         &mut transcript,
         point,
         &values[KECCAK_OUT..KECCAK_OUT + OUTPUT_WORDS],
-        &values[KECCAK_PREV..KECCAK_PREV + STATE_LANES],
+        &values[KECCAK_INW..KECCAK_INW + INPUT_WORDS],
+        &values[KECCAK_PREV..KECCAK_PREV + PREV_WORDS.len()],
     )?;
-    let openings = verify_keccak(&mut transcript, layout.keccak, &instance, &output)?;
+    let openings = verify_keccak(&mut transcript, layout.keccak, &instance, &output, &input)?;
     let keccak_scalars = keccak_start..transcript.scalars_read();
-    if let Some((point, value)) = openings.outputs {
-        claims.push(ColumnClaim {
-            column: QKECCAK,
-            point,
-            value,
-        });
-    }
 
-    // 7] Ring-switching
-    let (point, slices) = openings.inputs;
-    let (ringswitch_target, ringswitch_weight) = ring_switch(point, &slices, &mut transcript)?;
-    // That claim is supported on q_keccak's region of the stack, so its weight carries the
-    // placement's selector, and it leads the batch, taking the first power.
+    // 7] Ring-switching: the inputs' slices, then the committed states' and input words'. Those claims are supported
+    // on q_keccak's region of the stack, so their weights carry the placement's selector, and they lead the batch,
+    // taking the first powers.
     let qkeccak = layout.placements[QKECCAK].expect("q_keccak is committed");
-    let ringswitch: StackClaim = (
-        Box::new(move |x| qkeccak.eq_above(x) * ringswitch_weight(&x[..qkeccak.variables])),
-        ringswitch_target,
-    );
-    let mut stack_claims = vec![ringswitch];
+    let mut stack_claims: Vec<StackClaim> = ring_switch(vec![openings.inputs, openings.values], &mut transcript)?
+        .into_iter()
+        .map(|(target, weight)| -> StackClaim {
+            (
+                Box::new(move |x| qkeccak.eq_above(x) * weight(&x[..qkeccak.variables])),
+                target,
+            )
+        })
+        .collect();
     stack_claims.extend(claims.iter().filter_map(|claim| claim.on_stack(&layout)));
     stack_claims.push(ood);
     verify_stacked_opening(

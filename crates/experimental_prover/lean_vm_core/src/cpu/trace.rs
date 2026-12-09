@@ -66,21 +66,12 @@ pub(crate) struct Krow {
     pub(crate) bytecode_read: u32,
     pub(crate) tok_in: u32,
     pub(crate) tok_out: u32,
+    /// `fill0` and `fill1`: the no-lane limb, or a stream write's other bytes.
+    pub(crate) fill: [u64; 2],
 }
 
 /// A `KECCAK` row that continues no state, or writes no token.
 pub(crate) const NO_TOKEN: u32 = u32::MAX;
-
-/// `RANGE` row: its cells' access counts and words, each below `2^16`.
-#[derive(Clone, Copy)]
-#[cfg_attr(test, derive(PartialEq))]
-pub(crate) struct Rrow {
-    pub(crate) pc: u32,
-    pub(crate) fp: u32,
-    pub(crate) r: [u32; verifier::layout::RANGE_CELLS],
-    pub(crate) v: [u16; verifier::layout::RANGE_CELLS],
-    pub(crate) bytecode_read: u32,
-}
 
 /// A row's place in the bus: its pc, how often that pc ran before it, and the access counts it read, in order.
 pub(crate) trait Row: Copy + Send + Sync {
@@ -119,7 +110,6 @@ row!(Jrow, |r, i| [&mut r.rc, &mut r.rd, &mut r.rf]
     .nth(i)
     .unwrap());
 row!(Krow, |r, i| &mut r.r[i]);
-row!(Rrow, |r, i| &mut r.r[i]);
 
 /// An instruction table.
 #[derive(Clone, Copy)]
@@ -130,7 +120,6 @@ pub(crate) enum Table {
     Deref,
     Jump,
     Keccak,
-    Range,
 }
 
 /// Rows in fixed-size chunks, so the trace grows without ever moving what it holds:
@@ -221,7 +210,6 @@ pub(crate) struct RowSet {
     pub(crate) deref: Rows<Drow>,
     pub(crate) jump: Rows<Jrow>,
     pub(crate) keccak: Rows<Krow>,
-    pub(crate) range: Rows<Rrow>,
 }
 
 impl RowSet {
@@ -233,7 +221,6 @@ impl RowSet {
             deref: Rows::new(),
             jump: Rows::new(),
             keccak: Rows::new(),
-            range: Rows::new(),
         }
     }
 
@@ -246,7 +233,6 @@ impl RowSet {
             Table::Deref => self.deref.get_mut(row).count(i),
             Table::Jump => self.jump.get_mut(row).count(i),
             Table::Keccak => self.keccak.get_mut(row).count(i),
-            Table::Range => self.range.get_mut(row).count(i),
         }
     }
 
@@ -258,7 +244,6 @@ impl RowSet {
         self.deref.append(parts, |p| &p.deref);
         self.jump.append(parts, |p| &p.jump);
         self.keccak.append(parts, |p| &p.keccak);
-        self.range.append(parts, |p| &p.range);
     }
 }
 
@@ -272,13 +257,8 @@ pub(crate) struct Trace {
     pub(crate) keccak: Rows<Krow>,
     /// The `KECCAK` table's row order when it is not the run's: table row `p` is `keccak[order[p]]`.
     pub(crate) keccak_order: Option<Vec<u32>>,
-    pub(crate) range: Rows<Rrow>,
     pub(crate) bytecode_count: Vec<u32>, // per-pc execution count; the column holds g^{A[pc]}
-    /// Per `RANGE` row, the `RANGE16` read count of each of its cells, and per word of `RANGE16` its final count
-    /// ([`Self::count_range_reads`]).
-    pub(crate) range_reads: Vec<[u32; verifier::layout::RANGE_CELLS]>,
-    pub(crate) range_count: Vec<u32>,
-    /// One past the highest access count, of a cell, a pc or a `RANGE16` word: the `g`-powers a fill looks up.
+    /// One past the highest access count, of a cell or a pc: the `g`-powers a fill looks up.
     pub(crate) counts: usize,
 }
 
@@ -291,7 +271,6 @@ impl Trace {
             deref,
             jump,
             keccak,
-            range,
         } = rows;
         Self {
             xor,
@@ -301,27 +280,9 @@ impl Trace {
             jump,
             keccak,
             keccak_order: None,
-            range,
             bytecode_count,
-            range_reads: Vec::new(),
-            range_count: vec![0; 1 << verifier::layout::RANGE_LOG],
             counts,
         }
-    }
-
-    /// The `RANGE16` reads of the `RANGE` rows, in row order.
-    pub(crate) fn count_range_reads(&mut self) {
-        let mut reads = Vec::with_capacity(self.range.len());
-        for i in 0..self.range.len() {
-            reads.push(self.range.get(i).v.map(|v| {
-                let read = self.range_count[v as usize];
-                self.range_count[v as usize] += 1;
-                read
-            }));
-        }
-        self.range_reads = reads;
-        let most = self.range_count.iter().copied().max().unwrap_or(0) as usize;
-        self.counts = self.counts.max(most + 1);
     }
 
     /// Row `p` of the `KECCAK` table.
@@ -339,7 +300,6 @@ impl Trace {
             self.deref.len(),
             self.jump.len(),
             self.keccak.len(),
-            self.range.len(),
         ]
     }
 }

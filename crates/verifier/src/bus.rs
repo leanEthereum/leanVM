@@ -3,12 +3,10 @@
 use crate::field::E;
 use crate::layout::{
     BUS_BITS, BYTECODE_FINAL_COUNTERS, BusBlock, Form, KECCAK_MIN_STEPS_LOG, Layout, MEMORY_0, MEMORY_1,
-    MEMORY_FINAL_COUNTERS, RANGE_FINAL_COUNTERS, RANGE_LOG, SEP_BYTECODE, SEP_MEM, SEP_RANGE, SEP_STATE, Table,
-    constant, gpow, sent,
+    MEMORY_FINAL_COUNTERS, SEP_BYTECODE, SEP_MEM, SEP_STATE, Table, constant, gpow, sent,
 };
 use crate::multilinear::{
-    Placement, dot, eq_eval, eq_kernel, index_mle, multilinear_eval, padding_weight, poly_eval, range_mle,
-    stack_offsets,
+    Placement, dot, eq_eval, eq_kernel, index_mle, multilinear_eval, padding_weight, poly_eval, stack_offsets,
 };
 use crate::transcript::{Transcript, grinding_bits, sumcheck};
 use crate::{StackClaim, VerifierError, require};
@@ -77,12 +75,12 @@ fn verify_gkr_grand_products(depth: usize, transcript: &mut Transcript) -> Resul
 /// public, so the verifier evaluates their fingerprints outright, while a table's stay symbolic until its sumcheck.
 struct BusLayout {
     depth: usize,              // log2 of the padded cube, so how many layers the side's GKR walks
-    framework: Vec<Placement>, // the blocks no table owns, stacked first: boundary state, memory, bytecode, RANGE16 (none on the count side)
+    framework: Vec<Placement>, // the blocks no table owns, stacked first: boundary state, memory, bytecode (none on the count side)
     tables: Vec<Placement>,    // one per block a table owns, in the side's own block order
 }
 
-pub(crate) fn framework_log_rows(log_memory: usize, log_bytecode: usize) -> [usize; 4] {
-    [0, log_memory, log_bytecode, RANGE_LOG] // state, memory, bytecode, RANGE16
+pub(crate) fn framework_log_rows(log_memory: usize, log_bytecode: usize) -> [usize; 3] {
+    [0, log_memory, log_bytecode] // state, memory, bytecode
 }
 
 pub(crate) fn bus_block_sizes(framework_log_rows: &[usize], blocks: &[BusBlock]) -> Vec<usize> {
@@ -160,7 +158,6 @@ pub fn verify_bus_balance(layout: &Layout, transcript: &mut Transcript) -> Resul
     let memory = transcript.next_scalars(2)?;
     let memory_final = transcript.next_scalar()?;
     let bytecode_final = transcript.next_scalar()?;
-    let range_final = transcript.next_scalar()?;
     let claim = |column: usize, point: &[E], value: E| ColumnClaim {
         column,
         point: point.to_vec(),
@@ -171,9 +168,6 @@ pub fn verify_bus_balance(layout: &Layout, transcript: &mut Transcript) -> Resul
         .into();
     claims.push(claim(MEMORY_FINAL_COUNTERS, memory_low, memory_final));
     claims.push(claim(BYTECODE_FINAL_COUNTERS, bytecode_low, bytecode_final));
-    let range_low = &point[..RANGE_LOG];
-    claims.push(claim(RANGE_FINAL_COUNTERS, range_low, range_final));
-    let range_words = range_mle(range_low);
     let memory_index = index_mle(memory_low);
     let bytecode_index = index_mle(bytecode_low);
 
@@ -191,10 +185,10 @@ pub fn verify_bus_balance(layout: &Layout, transcript: &mut Transcript) -> Resul
         )?;
     }
 
-    // The four framework tuples, each its coordinates weighted by the slots' weights; slots past the ones
+    // The three framework tuples, each its coordinates weighted by the slots' weights; slots past the ones
     // named are zero. A side differs only here: push seeds each array at count one, pull finalizes it
     // with the committed final count and ends at the last pc. Both boundaries sit in frame 0.
-    let framework = |pc: E, memory_count: E, bytecode_count: E, range_count: E| {
+    let framework = |pc: E, memory_count: E, bytecode_count: E| {
         vec![
             dot(&weights[..3], &[SEP_STATE, pc, gpow(0)]),
             dot(
@@ -202,7 +196,6 @@ pub fn verify_bus_balance(layout: &Layout, transcript: &mut Transcript) -> Resul
                 &[SEP_MEM, memory_index, memory_count, memory[0], memory[1]],
             ),
             dot(&weights[..3], &[SEP_BYTECODE, bytecode_index, bytecode_count]) + bytecode_share,
-            dot(&weights[..3], &[SEP_RANGE, range_words, range_count]),
         ]
     };
 
@@ -211,14 +204,14 @@ pub fn verify_bus_balance(layout: &Layout, transcript: &mut Transcript) -> Resul
         (
             &layout.push,
             &push_layout,
-            framework(gpow(0), E::ONE, E::ONE, E::ONE),
+            framework(gpow(0), E::ONE, E::ONE),
             &weights,
             beta,
         ),
         (
             &layout.pull,
             &pull_layout,
-            framework(final_pc, memory_final, bytecode_final, range_final),
+            framework(final_pc, memory_final, bytecode_final),
             &weights,
             beta,
         ),

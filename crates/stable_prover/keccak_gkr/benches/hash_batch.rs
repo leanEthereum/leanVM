@@ -52,9 +52,9 @@ fn main() {
         // The output is not committed: a claim on it is bound in the transcript, as the VM's memory bus does.
         ps.add_scalars(&output.lanes);
         let openings = witness.prove(&mut ps, &committed, &output);
-        let (ring, outputs) = openings.into_pcs_claims(0);
+        let ring = openings.into_pcs_claims(0);
         committed.truncate(held);
-        pcs::open(&mut ps, commitment, committed, outputs.as_slice(), &ring);
+        pcs::open(&mut ps, commitment, committed, &[], &ring);
         ps.into_proof()
     });
 
@@ -117,5 +117,6 @@ fn output_claim(ps: &mut ProverState, shape: Shape, inputs: &[[u64; STATE_LANES]
     OutputClaim {
         instance,
         lanes: lanes.map(F128Unreduced::reduce),
+        input_values: Vec::new(),
     }
 }

@@ -6,7 +6,7 @@ use primitives::transcript::ProverState;
 use rand::{Rng, SeedableRng, rngs::StdRng};
 use verifier::MIN_LOG_INV_RATE;
 use verifier::VerifierError;
-use verifier::keccak::{LANE_BITS, LOCAL_BITS, PRODUCT_BITS};
+use verifier::keccak::{LOCAL_BITS, PRODUCT_BITS, WORD_BITS};
 
 use crate::witness::{BLOCK, Shape, Witness, commit_states, run_block};
 use crate::{Openings, OutputClaim};
@@ -46,14 +46,17 @@ fn output_claim(ps: &mut ProverState, shape: Shape, inputs: &[[u64; STATE_LANES]
             *lane += eq.mul_base(F64(word));
         }
     }
-    OutputClaim { instance, lanes }
+    OutputClaim {
+        instance,
+        lanes,
+        input_values: Vec::new(),
+    }
 }
 
 /// Discharge the reduction's openings and the OOD sample's claim, after them, against the commitment to `stack`, the
 /// committed block's held words: its claims sit at offset 0.
 fn open_commitment(ps: &mut ProverState, committed: Committed, stack: Vec<F64>, openings: Openings) {
-    let (ring, outputs) = openings.into_pcs_claims(0);
-    pcs::open(ps, committed, stack, outputs.as_slice(), &ring);
+    pcs::open(ps, committed, stack, &[], &openings.into_pcs_claims(0));
 }
 
 fn verify(shape: Shape, proof: &[u8]) -> Result<(), VerifierError> {
@@ -78,12 +81,11 @@ fn prove(shape: Shape, inputs: &[[u64; STATE_LANES]], committed: &[F64], lane_er
 
 /// The scalars the reduction sends, and the Keccak check that rejects a change to scalar `at`, if one meets it before
 /// any grind does (a grind of few bits may still pass a changed transcript, so what catches those is left open). After
-/// the root, the OOD sample's nonce and value and the instance's nonce come the output lanes, the segment and lane
+/// the root, the OOD sample's nonce and value and the instance's nonce come the output words, the segment and word
 /// nonce, the committed outputs' value, which the first layer's product check meets, then the layers, then the two
 /// openings. A round is its scalars and its nonce, and a grind of zero bits sends none.
 fn keccak_checks(shape: Shape) -> (usize, impl Fn(usize) -> Option<VerifierError>) {
     let nonce = |numerator: usize| usize::from(fiat_shamir::grinding_bits(numerator as u128) > 0);
-    let committed = usize::from(shape.segments() > 1);
     // A sumcheck round of degree 2 or 3 sends two scalars; the bit position's, of degree 3 with no eq factor, three.
     let (round2, round3) = (2 + nonce(2), 2 + nonce(3));
     let layer = PRODUCT_BITS
@@ -93,13 +95,12 @@ fn keccak_checks(shape: Shape) -> (usize, impl Fn(usize) -> Option<VerifierError
         + 3
         + nonce(2);
     let ood = usize::from(verifier::OOD_GRINDING_BITS > 0);
-    // The output words, then the committed segments' pieces.
-    let first = 2 + ood + 1 + nonce(shape.n_log()) + verifier::keccak::OUTPUT_WORDS + shape.segments() - 1
-        + nonce(shape.seg_log() + LANE_BITS);
-    let layers = first + committed;
+    let first =
+        2 + ood + 1 + nonce(shape.n_log()) + verifier::keccak::OUTPUT_WORDS + nonce(shape.seg_log() + WORD_BITS);
+    let layers = first + 1;
     let outputs = layers + shape.depth() * layer;
-    let word = outputs + committed * round2 * shape.slot_log();
-    let inputs = word + committed;
+    let values = outputs + nonce(WORD_BITS + 1) + round2 * shape.slot_log();
+    let inputs = values + 64;
     let slices = inputs + round2 * (4 + shape.slot_log());
     let check = move |at: usize| {
         let in_layer = at.wrapping_sub(layers) % layer;
@@ -109,7 +110,8 @@ fn keccak_checks(shape: Shape) -> (usize, impl Fn(usize) -> Option<VerifierError
             _ if (layers..outputs).contains(&at) && (layer - 3 - nonce(2)..layer - nonce(2)).contains(&in_layer) => {
                 VerifierError::KeccakLayer
             }
-            _ if (word..inputs).contains(&at) => VerifierError::KeccakOutputOpening,
+            // With one segment nothing weighs the values' slices: only the commitment checks them.
+            _ if shape.segments() > 1 && (values..inputs).contains(&at) => VerifierError::KeccakOutputOpening,
             _ if (slices..slices + 64).contains(&at) => VerifierError::KeccakInputOpening,
             _ => return None,
         })

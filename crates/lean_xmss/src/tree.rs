@@ -10,14 +10,14 @@ use crate::*;
 /// The lowest level a [`Tree`] stores, whose nodes each have `2^10` leaves under them.
 pub(crate) const CACHED_LEVEL: usize = 10;
 
-/// The Merkle parent at `level` and index `j`.
+/// The Merkle node at height `level` and index `j`: `Th(P, ADRSc(TREE, 0, level, j), left | right)`.
 pub fn node(pp: &PublicParam, level: usize, j: u32, children: &[Digest; 2]) -> Digest {
-    th_digests(pp, &node_tweak(level, j), children)
+    th_digests(pp, &node_adrs(level, j), children)
 }
 
 /// The address of node `j` at `level`.
-fn node_tweak(level: usize, j: u32) -> Tweak {
-    crate::hash::node_tweak(TWEAK_NODE, level, j)
+pub fn node_adrs(level: usize, j: u32) -> Adrs {
+    adrs(ADRS_TREE, 0, level as u32, j)
 }
 
 /// The index of the node of `level` above `leaf`.
@@ -37,7 +37,7 @@ fn node_or_surrogate(
 ) -> Digest {
     let real = j.checked_sub(above(first, level)).and_then(|k| nodes.get(k as usize));
     real.copied()
-        .unwrap_or_else(|| th(pp, &crate::hash::node_tweak(TWEAK_SURROGATE, level, j), seed.as_bytes()))
+        .unwrap_or_else(|| th(pp, &adrs(ADRS_SURROGATE, 0, level as u32, j), seed.as_bytes()))
 }
 
 /// The real nodes of levels `from..=to` above `leaves`, over `base`, those of level `from`.
@@ -56,9 +56,9 @@ fn levels(
         let below = levels.last().unwrap();
         let child = |c| node_or_surrogate(pp, seed, below, first, level - 1, c);
         // As `node` computes them, one batch per level.
-        let nodes = (above(first, level)..=above(last, level))
-            .map(|j| (node_tweak(level, j), [child(2 * j), child(2 * j + 1)]));
-        levels.push(th_many_digests(pp, Vec::from_iter(nodes).into_iter()));
+        let nodes =
+            (above(first, level)..=above(last, level)).map(|j| (node_adrs(level, j), [child(2 * j), child(2 * j + 1)]));
+        levels.push(th_many(pp, Vec::from_iter(nodes).into_iter()));
     }
     levels
 }

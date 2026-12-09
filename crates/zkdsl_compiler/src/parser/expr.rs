@@ -150,6 +150,15 @@ pub(super) fn parse_expr(s: &str) -> Result<Expr, String> {
                         if key.is_empty() || !key.chars().all(|c| c.is_ascii_alphanumeric() || c == '_') {
                             return Err(format!("invalid keyword argument `{key}`"));
                         }
+                        // `free="name"`: `keccak_row`'s hint stream, carried as the name of a call never lowered.
+                        if key == "free"
+                            && let Some(name) = string_lit(value.trim())
+                        {
+                            return Ok(Expr::Call(
+                                format!("__kw_{key}"),
+                                vec![Expr::Call(format!("__stream:{name}"), vec![])],
+                            ));
+                        }
                         Ok(Expr::Call(format!("__kw_{key}"), vec![parse_expr(value)?]))
                     } else {
                         parse_expr(a)

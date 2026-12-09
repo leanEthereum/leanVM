@@ -21,13 +21,21 @@ pub struct Claim {
 }
 
 /// The first claim's weights: on the outputs at the caller's `instance` point, a random combination
-/// of the lanes as words, bit `z` of a word weighing `x^z`, at a random segment.
-pub fn first_claim(instance: &[F128], segment: &[F128], r_lane: &[F128]) -> Claim {
-    let lanes = eq_table(r_lane);
+/// of the output words (`verifier::keccak::output_word_windows`), bit `z` of a word weighing `x^z`, at a random segment.
+pub fn first_claim(instance: &[F128], segment: &[F128], r_word: &[F128]) -> Claim {
+    let words = eq_table(r_word);
+    let mut weights = vec![F128::ZERO; BITS];
+    for (w, &weight) in words.iter().enumerate().take(verifier::keccak::OUTPUT_WORDS) {
+        for win in verifier::keccak::output_word_windows(w) {
+            for z in 0..win.len {
+                weights[64 * win.slot + win.from + z] += weight * F128::new(1 << (win.to + z), 0);
+            }
+        }
+    }
     Claim {
         mu: eq_table(&instance[..4]).try_into().expect("four low variables"),
         point: [&instance[4..], segment].concat(),
-        weights: (0..BITS).map(|j| lanes[j / 64] * F128::new(1 << (j % 64), 0)).collect(),
+        weights,
     }
 }
 

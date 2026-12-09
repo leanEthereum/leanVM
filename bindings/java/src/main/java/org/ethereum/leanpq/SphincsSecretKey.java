@@ -43,7 +43,7 @@ public final class SphincsSecretKey implements AutoCloseable {
         }
     }
 
-    /** Signs a 32-byte message, returning a 9930-byte signature. */
+    /** Signs a 36-byte message, returning a 9930-byte signature. */
     public byte[] sign(byte[] message) {
         Native.requireLength(message, Native.MESSAGE_LENGTH, "message");
         try (NativeHandle.Borrow borrowed = handle.borrow()) {

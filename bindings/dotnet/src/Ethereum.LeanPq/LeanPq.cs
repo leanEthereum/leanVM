@@ -7,7 +7,7 @@ public static unsafe class LeanPq
     public const int PublicKeyLength = 36;
 
     /// <summary>The length of a signed message, in bytes.</summary>
-    public const int MessageLength = 32;
+    public const int MessageLength = 36;
 
     /// <summary>The length of a secret key's seed, in bytes.</summary>
     public const int SeedLength = 32;
@@ -48,7 +48,7 @@ public static unsafe class LeanPq
     public static uint ProtocolVersion => Native.ProtocolVersion();
 
     /// <summary>Returns whether the 1894-byte leanXMSS signature is valid for the public key and message.</summary>
-    /// <exception cref="ArgumentException">The public key is not 36 bytes or the message is not 32 bytes.</exception>
+    /// <exception cref="ArgumentException">The public key is not 36 bytes or the message is not 36 bytes.</exception>
     public static bool XmssVerify(ReadOnlySpan<byte> publicKey, ReadOnlySpan<byte> message, ReadOnlySpan<byte> signature)
     {
         Native.RequireLength(publicKey, PublicKeyLength, nameof(publicKey));
@@ -65,7 +65,7 @@ public static unsafe class LeanPq
     }
 
     /// <summary>Returns whether the 9930-byte leanSPHINCS signature is valid for the public key and message.</summary>
-    /// <exception cref="ArgumentException">The public key is not 36 bytes or the message is not 32 bytes.</exception>
+    /// <exception cref="ArgumentException">The public key is not 36 bytes or the message is not 36 bytes.</exception>
     public static bool SphincsVerify(ReadOnlySpan<byte> publicKey, ReadOnlySpan<byte> message, ReadOnlySpan<byte> signature)
     {
         Native.RequireLength(publicKey, PublicKeyLength, nameof(publicKey));

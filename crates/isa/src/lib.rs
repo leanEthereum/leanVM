@@ -98,7 +98,7 @@ pub enum Op {
     },
     /// `KECCAK`: the Keccak-f\[1600\] permutation of a state whose rate lanes 0..17 nine message cells give, in the
     /// layout `flags.in_odd` names (`verifier::layout::keccak_cell_lanes`): six independently addressed cells `m`,
-    /// two consecutive cells from `run`, and the cell `b8`. `imm` is added to cell 1's high limb.
+    /// two consecutive cells from `run`, and the cell `b8`. `imm` is added to cell 2's high limb.
     ///
     /// The input state is the message, the capacity zero, unless the row continues a state under `cont`: the one the
     /// token in cell `tok` names, a token being what a row with `more` wrote, with the message added to its rate lanes
@@ -116,10 +116,6 @@ pub enum Op {
         imm: u64,
         flags: KeccakFlags,
     },
-    /// `RANGE`: each of the four cells `fp·o` holds a word below `2^16`.
-    Range {
-        o: [u32; verifier::layout::RANGE_CELLS],
-    },
 }
 
 /// A `KECCAK`'s flags, the bits of one bytecode word (`verifier::layout::KECCAK_FLAG_*`).
@@ -131,6 +127,24 @@ pub struct KeccakFlags {
     pub trunc: bool,
     pub more: bool,
     pub cont: bool,
+    /// Lane 3 is read big endian (an address word).
+    pub kp: bool,
+    /// Lanes 5, 6 and bits 0..15 of lane 7 are a hinted value (`RHint::KeccakFree`).
+    pub start: bool,
+    /// The value at byte 40 is the previous row's output (through the token).
+    pub chain: bool,
+    /// A Merkle parent whose current child, the previous row's output, is the left one; the sibling is hinted.
+    pub node_l: bool,
+    /// The same, the current child the right one.
+    pub node_r: bool,
+    /// A node address at shift `s`: port 2's high limb reads `x^(8 - s)` times lane 4 read big endian.
+    pub shift: Option<u8>,
+    /// The message digest: lanes 0, 1 and bits 0..15 of lane 2 are hinted.
+    pub dig: bool,
+    /// A stream write at byte offset `2 c` (`c < 8`): `out` and `out + 1` take the output's 18 bytes there.
+    pub sw: Option<u8>,
+    /// An encoding: bits 16..48 of lane 7 are the hinted counter (`RHint::KeccakFree`, its first four bytes).
+    pub enc: bool,
 }
 
 impl KeccakFlags {
@@ -145,8 +159,28 @@ impl KeccakFlags {
             (self.more, KECCAK_FLAG_MORE),
             (self.cont && !self.in_odd, KECCAK_FLAG_CONT_EVEN),
             (self.cont && self.in_odd, KECCAK_FLAG_CONT_ODD),
+            (self.kp, KECCAK_FLAG_KP),
+            (self.start, KECCAK_FLAG_START),
+            (self.chain, KECCAK_FLAG_CHAIN),
+            (self.node_l, KECCAK_FLAG_NODE_L),
+            (self.node_r, KECCAK_FLAG_NODE_R),
+            (self.dig, KECCAK_FLAG_DIG),
+            (self.enc, KECCAK_FLAG_ENC),
         ];
-        bits.iter().fold(0, |w, &(f, k)| w | u64::from(f) << k)
+        let word = bits.iter().fold(0, |w, &(f, k)| w | u64::from(f) << k);
+        let shift = self.shift.map_or(0, |s| 1 << (KECCAK_FLAG_SH + s as usize));
+        let sw = self.sw.map_or(0, |c| 1 << (KECCAK_FLAG_SW + c as usize));
+        word | shift | sw
+    }
+
+    /// Whether the row reads the previous row's output through a token.
+    pub fn linked(&self) -> bool {
+        self.cont || self.chain || self.node_l || self.node_r
+    }
+
+    /// Whether the row takes a hinted value (`RHint::KeccakFree`).
+    pub fn free(&self) -> bool {
+        self.start || self.node_l || self.node_r || self.dig || self.enc
     }
 }
 
@@ -249,6 +283,9 @@ pub enum RHint {
     /// Write the first `len` K-coordinate limbs of `m[fp+value]` to
     /// `m[fp+base..]`. Computed advice; callers constrain the result.
     FieldLimbs { value: Off, base: Off, len: u32 },
+    /// The next `KECCAK`'s hinted value: stream `name`'s next entry, two cells (an 18-byte value as its first 16
+    /// bytes, then its last two and zeros).
+    KeccakFree { name: String },
     /// Write `m[fp+value]⁻¹` to `m[fp+dst]`, or `0` when the value is zero.
     /// Untrusted: `assert a != b` multiplies the two back together and asserts
     /// `1`, which a zero value cannot satisfy (`FnLower::lower_assert_ne`).

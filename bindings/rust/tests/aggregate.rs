@@ -22,8 +22,8 @@ static SIGNERS: LazyLock<Signers> = LazyLock::new(|| Signers {
 static LEAF: LazyLock<Aggregate> =
     LazyLock::new(|| aggregate(&[], &[xmss_input(FIRST, 0)], &[]).unwrap());
 
-const FIRST: Message = [0x11; 32];
-const SECOND: Message = [0x22; 32];
+const FIRST: Message = [0x11; 36];
+const SECOND: Message = [0x22; 36];
 
 /// Claim lists as `Aggregate::from_bytes` takes them.
 type XmssClaims<'a> = &'a [(xmss::PublicKey, Message)];

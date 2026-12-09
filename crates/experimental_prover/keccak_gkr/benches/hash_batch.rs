@@ -79,8 +79,8 @@ fn main() {
 
         // The reduction's openings, then the OOD sample's claim.
         let t = Instant::now();
-        let (ring, outputs) = openings.into_pcs_claims(0);
-        let points: Vec<_> = outputs.into_iter().chain([ood]).collect();
+        let ring = openings.into_pcs_claims(0);
+        let points = [ood];
         committed.truncate(held);
         pcs::stack_open::open_batch_mixed_whir_stacked(&mut ps, mu, committed, prover_data, &config, &points, &ring);
         let open_s = t.elapsed().as_secs_f64();

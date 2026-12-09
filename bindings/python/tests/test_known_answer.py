@@ -8,7 +8,7 @@ ROOT = Path(__file__).resolve().parents[3]
 KNOWN_ANSWER = ROOT / "crates" / "lean_sphincs" / "tests" / "lean_sphincs" / "known_answer.hex"
 
 SEED = bytes((37 * i + 11) % 256 for i in range(32))
-MESSAGE = bytes((7 * i + 3) % 256 for i in range(32))
+MESSAGE = bytes((7 * i + 3) % 256 for i in range(36))
 
 
 def fixture(path: Path) -> tuple[bytes, bytes]:

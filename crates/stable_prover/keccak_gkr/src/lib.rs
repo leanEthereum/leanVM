@@ -26,12 +26,10 @@
 //! Step 4 runs on tables of the 1600 positions. The blocks past the last input all equal the padding block, which
 //! every pass walks once, at their summed weight.
 
-use primitives::field::{F64, F128};
-use primitives::hash::STATE_LANES;
-use primitives::multilinear::{eq_table, mle_eval};
+use primitives::field::{F64, F128, dot};
 use primitives::transcript::ProverState;
 use protocol::first_claim;
-use verifier::keccak::{LANE_BITS, OUTPUT_WORDS, PIECE_LANE};
+use verifier::keccak::{OUTPUT_WORDS, WORD_BITS};
 
 mod kernels;
 mod layer;
@@ -49,12 +47,15 @@ pub use open::Openings;
 pub use witness::{Shape, Witness, commit_states};
 
 /// A claim on the permutation's output, from outside the reduction: `lanes[w]` is output word `w`
-/// (`verifier::keccak::output_words`: the lanes, then the piece of bytes 16 and 17), over the instances, evaluated at `instance` (an instance index's low four variables first). Both must be
-/// bound to the transcript before [`Witness::prove`] runs, the point being a challenge drawn after the commitment.
+/// (`verifier::keccak::output_words`), over the instances, evaluated at `instance` (an instance index's low four
+/// variables first), and `input_values[v]` input word `v` (`verifier::keccak::input_words`) there, if the caller
+/// claims them. All must be bound to the transcript before [`Witness::prove`] runs, the point being a challenge drawn
+/// after the commitment.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct OutputClaim {
     pub instance: Vec<F128>,
     pub lanes: [F128; OUTPUT_WORDS],
+    pub input_values: Vec<F128>,
 }
 
 impl Witness {
@@ -70,31 +71,17 @@ impl Witness {
             1 << shape.stack_log(),
             "the openings are claims on the whole committed block"
         );
-        // The committed segments' pieces, the low 16 bits of lane PIECE_LANE of each committed state as a word at the
-        // instance, then one message, the segment then the word: the first claim is multilinear in them.
-        let n = shape.n();
-        for m in 1..shape.segments() {
-            let lane = &committed[(STATE_LANES * m + PIECE_LANE) * n..][..n];
-            let pieces: Vec<F64> = lane.iter().map(|w| F64(verifier::keccak::piece(w.0))).collect();
-            ps.add_scalar(mle_eval(&pieces, &output.instance));
-        }
-        ps.grind(fiat_shamir::grinding_bits((shape.seg_log() + LANE_BITS) as u128));
+        // One message, the segment then the word: the first claim is multilinear in them.
+        ps.grind(fiat_shamir::grinding_bits((shape.seg_log() + WORD_BITS) as u128));
         let segment = ps.sample_vec(shape.seg_log());
-        let r_lane = ps.sample_vec(LANE_BITS);
-        // The committed outputs are opened on their lanes alone: their pieces are the ones sent above.
-        let lanes = first_claim(&output.instance, &segment, &r_lane);
-        // The last segment's output is the caller's, and the prover sends the committed ones' part.
-        let (words, committed_value) =
-            tracing::info_span!("Outputs").in_scope(|| open::output_words(shape, committed, &output.instance, &lanes));
-        if shape.segments() > 1 {
-            ps.add_scalar(committed_value);
-        }
-        // The layers weigh the piece's bits too.
-        let mut first = lanes.clone();
-        let piece = eq_table(&r_lane)[STATE_LANES];
-        for z in 0..16 {
-            first.weights[64 * PIECE_LANE + z] += piece * F128::new(1 << z, 0);
-        }
+        let r_word = ps.sample_vec(WORD_BITS);
+        let first = first_claim(&output.instance, &segment, &r_word);
+        // Every slot's slices at the instance: the committed outputs' part of the first claim, sent, then their
+        // opening with the input words.
+        let slices =
+            tracing::info_span!("Slot slices").in_scope(|| open::slot_slices(shape, committed, &output.instance));
+        let committed_value = dot(&slices, &open::slot_weights(shape, &first, 1, shape.segments() - 1));
+        ps.add_scalar(committed_value);
 
         let mut tables = table::Tables::new(shape);
         let mut claim = first.clone();
@@ -105,8 +92,8 @@ impl Witness {
         drop(tables);
 
         let _span = tracing::info_span!("Openings").entered();
-        let outputs = (shape.segments() > 1).then(|| open::open_outputs(ps, shape, &output.instance, &lanes, words));
+        let values = open::open_values(ps, shape, &output.instance, &first, &output.input_values, slices);
         let inputs = open::open_inputs(ps, shape, committed, &claim);
-        Openings { outputs, inputs }
+        Openings { inputs, values }
     }
 }

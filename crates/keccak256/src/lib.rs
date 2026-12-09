@@ -200,37 +200,6 @@ pub fn prefixed_hasher<const N: usize>(prefix: &[u8; N], address: &[u8]) -> Hash
     hasher
 }
 
-/// Bytes of a value's slot in a scheme's hash input: the value, then zeros.
-pub const SLOT_LEN: usize = 32;
-
-/// A value's slot in a scheme's hash input: its `N` bytes, then zeros to [`SLOT_LEN`].
-pub fn slot<const N: usize>(value: &[u8; N]) -> [u8; SLOT_LEN] {
-    let mut out = [0; SLOT_LEN];
-    out[..N].copy_from_slice(value);
-    out
-}
-
-/// Bytes of a scheme's address.
-pub const ADDRESS_LEN: usize = 14;
-
-/// A scheme's address, `[lo:4 | mid:2 | hi:3 | sub:1 | t + 32 step:1 | 0:3]`, the fields little endian.
-pub fn address(lo: u32, mid: u16, hi: u32, sub: u8, t: u8, step: u8) -> [u8; ADDRESS_LEN] {
-    debug_assert!(t < 32 && step < 8 && hi < 1 << 24);
-    let mut out = [0; ADDRESS_LEN];
-    out[..4].copy_from_slice(&lo.to_le_bytes());
-    out[4..6].copy_from_slice(&mid.to_le_bytes());
-    out[6..9].copy_from_slice(&hi.to_le_bytes()[..3]);
-    out[9] = sub;
-    out[10] = t | step << 5;
-    out
-}
-
-/// A scheme's key digest, `Keccak-256(slot(root) | slot(seed))`: what an aggregation claim carries in place of the
-/// key.
-pub fn key_digest<const N: usize>(root: &[u8; N], seed: &[u8; N]) -> Hash {
-    hash_pair(&slot(root), &slot(seed))
-}
-
 /// `Truncate_N`: an `N`-byte hash value from a Keccak-256 output.
 pub fn truncate<const N: usize>(output: [u8; OUT_LEN]) -> [u8; N] {
     output[..N].try_into().unwrap()

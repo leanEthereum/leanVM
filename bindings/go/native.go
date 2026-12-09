@@ -40,21 +40,21 @@ type VrfProof [1024]byte
 // XmssSignedMessage is a leanXMSS signature over Message by PublicKey, as input to aggregation.
 type XmssSignedMessage struct {
 	PublicKey [36]byte
-	Message   [32]byte
+	Message   [36]byte
 	Signature XmssSignature
 }
 
 // SphincsSignedMessage is a leanSPHINCS signature over Message by PublicKey, as input to aggregation.
 type SphincsSignedMessage struct {
 	PublicKey [36]byte
-	Message   [32]byte
+	Message   [36]byte
 	Signature SphincsSignature
 }
 
 // Claim states that PublicKey signed Message.
 type Claim struct {
 	PublicKey [36]byte
-	Message   [32]byte
+	Message   [36]byte
 }
 
 // XmssSecretKey owns a stateful leanXMSS secret key in the native bridge. Never sign two different
@@ -256,7 +256,7 @@ func (key *XmssSecretKey) LeafIndices() (first, last uint32, err error) {
 }
 
 // Sign signs message at leafIndex. It fails if leafIndex is outside the key's range.
-func (key *XmssSecretKey) Sign(message [32]byte, leafIndex uint32) (XmssSignature, error) {
+func (key *XmssSecretKey) Sign(message [36]byte, leafIndex uint32) (XmssSignature, error) {
 	var signature XmssSignature
 	handle, release, err := key.state.acquire("leanXMSS secret key")
 	if err != nil {
@@ -278,7 +278,7 @@ func (key *XmssSecretKey) Close() {
 }
 
 // XmssVerify returns nil when signature is a valid leanXMSS signature over message by publicKey.
-func XmssVerify(publicKey [36]byte, message [32]byte, signature XmssSignature) error {
+func XmssVerify(publicKey [36]byte, message [36]byte, signature XmssSignature) error {
 	return call(func() C.int32_t {
 		return C.lpq_xmss_verify(
 			arrayPointer(&publicKey), C.size_t(len(publicKey)),
@@ -346,7 +346,7 @@ func (key *SphincsSecretKey) PublicKey() ([36]byte, error) {
 }
 
 // Sign signs message.
-func (key *SphincsSecretKey) Sign(message [32]byte) (SphincsSignature, error) {
+func (key *SphincsSecretKey) Sign(message [36]byte) (SphincsSignature, error) {
 	var signature SphincsSignature
 	handle, release, err := key.state.acquire("leanSPHINCS secret key")
 	if err != nil {
@@ -369,7 +369,7 @@ func (key *SphincsSecretKey) Close() {
 
 // SphincsVerify returns nil when signature is a valid leanSPHINCS signature over message by
 // publicKey.
-func SphincsVerify(publicKey [36]byte, message [32]byte, signature SphincsSignature) error {
+func SphincsVerify(publicKey [36]byte, message [36]byte, signature SphincsSignature) error {
 	return call(func() C.int32_t {
 		return C.lpq_sphincs_verify(
 			arrayPointer(&publicKey), C.size_t(len(publicKey)),
@@ -611,7 +611,7 @@ func (aggregate *Aggregate) claims(f func(*C.lpq_aggregate, *C.lpq_buffer) C.int
 	return claims, nil
 }
 
-// claimRecords packs claims into the native bridge's 68-byte public key | message records.
+// claimRecords packs claims into the native bridge's 72-byte public key | message records.
 func claimRecords(claims []Claim) []byte {
 	records := make([]byte, 0, len(claims)*claimRecordLen)
 	for index := range claims {

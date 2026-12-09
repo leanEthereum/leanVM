@@ -4,7 +4,7 @@ use crate::{CompiledProgram, Op};
 use std::ops::Deref;
 use std::sync::OnceLock;
 use verifier::K;
-use verifier::layout::{BUS_BITS, OP_DEREF, OP_JUMP, OP_KECCAK, OP_MUL, OP_RANGE, OP_SET, OP_XOR};
+use verifier::layout::{BUS_BITS, OP_DEREF, OP_JUMP, OP_KECCAK, OP_MUL, OP_SET, OP_XOR};
 
 /// Operand slots of a bytecode tuple, after the opcode.
 const BYTECODE_OPERANDS: usize = 12;
@@ -100,7 +100,6 @@ fn encode(op: &Op) -> [u64; 1 + BYTECODE_OPERANDS] {
             &[m0, m1, m2, m3, m4, m5, run, b8, tok, out],
             &[flags.word(), imm],
         ),
-        Op::Range { o } => put(OP_RANGE, &o, &[]),
     }
     tuple
 }

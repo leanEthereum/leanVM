@@ -72,10 +72,10 @@ using Ethereum.PostQuantum;
 
 Check(Environment.GetEnvironmentVariable("LEAN_PQ_NATIVE_PATH") is null, "LEAN_PQ_NATIVE_PATH must not be set");
 
-byte[] message = Filled(0x42);
-byte[] other = Filled(0x43);
-using (XmssSecretKey xmss = XmssSecretKey.FromSeedPruned(Filled(1), 0, 15))
-using (SphincsSecretKey sphincs = SphincsSecretKey.FromSeed(Filled(2)))
+byte[] message = Filled(LeanPq.MessageLength, 0x42);
+byte[] other = Filled(LeanPq.MessageLength, 0x43);
+using (XmssSecretKey xmss = XmssSecretKey.FromSeedPruned(Filled(LeanPq.SeedLength, 1), 0, 15))
+using (SphincsSecretKey sphincs = SphincsSecretKey.FromSeed(Filled(LeanPq.SeedLength, 2)))
 {
     byte[] xmssSignature = xmss.Sign(message, 0);
     Check(LeanPq.XmssVerify(xmss.GetPublicKey(), message, xmssSignature), "leanXMSS signature must verify");
@@ -104,9 +104,9 @@ if (File.Exists("/proc/self/maps"))
 }
 Console.WriteLine("signed and verified with leanXMSS and leanSPHINCS, aggregated both");
 
-static byte[] Filled(byte value)
+static byte[] Filled(int length, byte value)
 {
-    byte[] bytes = new byte[32];
+    byte[] bytes = new byte[length];
     Array.Fill(bytes, value);
     return bytes;
 }

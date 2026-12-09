@@ -25,7 +25,6 @@ def main():
     h[1] = 7
     d = StackBuf(2)
     keccak(h, h, d)
-    range_check(h[0], h[1], 0, 0)
     packed = pack64x2(5, 7)
     p = 1
     p[1] = buff[GEN ** 4] + packed
@@ -43,7 +42,7 @@ def main():
     let text = disassemble(&program.prog);
     print!("{text}");
 
-    for mnemonic in ["SET", "XOR", "MUL", "DEREF", "JUMP", "KECCAK", "RANGE"] {
+    for mnemonic in ["SET", "XOR", "MUL", "DEREF", "JUMP", "KECCAK"] {
         assert!(text.contains(mnemonic), "disassembly is missing {mnemonic}");
     }
 }

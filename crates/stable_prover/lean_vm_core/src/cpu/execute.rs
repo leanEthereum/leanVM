@@ -142,14 +142,14 @@ pub enum Fault {
     HaltOutsideMain { fp: u32 },
     /// Too many instructions: runaway recursion, or a loop that never ends.
     StepLimit,
-    /// A `RANGE` cell holds more than 16 bits.
-    NotARangeWord { cell: u32, value: F128 },
     /// A continued `KECCAK` reads, in its token cell, no token, or one already continued.
     NotAToken { cell: u32 },
     /// A token used as data, read as or compared with a word: a token is only copied or continued.
     TokenAsData { cell: u32 },
     /// A `KECCAK` writes a token to a cell already written.
     TokenCellWritten { cell: u32 },
+    /// A `KECCAK` cell holds bits its read form pins otherwise.
+    KeccakInput { cell: u32 },
 }
 
 /// The longest run the interpreter executes, the longest a stack can commit: every step is a row
@@ -214,9 +214,6 @@ impl std::fmt::Display for Fault {
             ),
             Self::HaltOutsideMain { fp } => write!(f, "the halt pc reached in frame {fp}, not main's"),
             Self::StepLimit => write!(f, "step limit of {MAX_STEPS} exceeded (runaway recursion?)"),
-            Self::NotARangeWord { cell, value } => {
-                write!(f, "RANGE: cell {cell} holds {}, not a word below 2^16", word(*value))
-            }
             Self::NotAToken { cell } => {
                 write!(f, "KECCAK: cell {cell} holds no token of a state not yet continued")
             }
@@ -229,6 +226,7 @@ impl std::fmt::Display for Fault {
             Self::TokenCellWritten { cell } => {
                 write!(f, "KECCAK: cell {cell} is written already, so no token goes there")
             }
+            Self::KeccakInput { cell } => write!(f, "KECCAK: cell {cell} holds bits its form pins otherwise"),
         }
     }
 }
@@ -432,6 +430,8 @@ struct Advice<'a> {
     next_free: u32,
     witness: &'a [(String, Vec<Vec<F128>>)],
     streams: QuickMap<&'a str, Stream<'a>>,
+    /// The next `KECCAK`'s hinted value, from its `KeccakFree` hint.
+    keccak_free: Option<[F128; 2]>,
 }
 
 impl<'a> Advice<'a> {
@@ -507,6 +507,7 @@ fn hint_name(h: &RHint) -> &'static str {
         RHint::FieldLimbs { .. } => "FieldLimbs",
         RHint::Inverse { .. } => "Inverse",
         RHint::Print { .. } => "Print",
+        RHint::KeccakFree { .. } => "KeccakFree",
     }
 }
 
@@ -541,6 +542,7 @@ pub fn execute(
         next_free: program.main_frame,
         witness,
         streams: QuickMap::default(),
+        keccak_free: None,
     };
     // Each pc's hints, indexed by pc: a map lookup on every step costs more than most steps.
     let mut hints: Vec<&[RHint]> = vec![&[]; program.prog.len()];
@@ -553,22 +555,13 @@ pub fn execute(
         .then(|| vec![0u64; program.prog.len()]);
 
     let mut bytecode_count: Vec<u32> = vec![0; program.prog.len()];
-    let (mut xor, mut mul, mut set, mut deref, mut jump, mut keccak, mut range) = (
-        Vec::new(),
-        Vec::new(),
-        Vec::new(),
-        Vec::new(),
-        Vec::new(),
-        Vec::new(),
-        Vec::new(),
-    );
+    let (mut xor, mut mul, mut set, mut deref, mut jump, mut keccak) =
+        (Vec::new(), Vec::new(), Vec::new(), Vec::new(), Vec::new(), Vec::new());
     // Each KECCAK row's input lanes and the token it continues and writes, then the states written as tokens and not
     // yet continued, by token.
     let mut keccak_inputs = Vec::new();
     let mut links: Vec<(Option<u32>, Option<u32>)> = Vec::new();
     let mut chains: std::collections::HashMap<u32, [u64; STATE_LANES]> = std::collections::HashMap::new();
-    let mut range_count: Vec<u32> = vec![0; 1 << verifier::layout::RANGE_LOG];
-    let mut range_reads = Vec::new();
     let (mut pc, mut fp) = (0u32, 0u32);
     let mut steps = 0usize;
     loop {
@@ -737,21 +730,55 @@ pub fn execute(
                 }
             }
             Op::Keccak { .. } => {
+                use verifier::keccak::{PIECE_LANE, output_words, window_word};
                 let k = crate::tables::KeccakOp::of(&op);
-                let flags = k.flags;
-                // The message cells, then the token read.
+                let fl = k.flags;
+                let bad = |cell| fail(Fault::KeccakInput { cell });
+                // The message cells, then the token read. A port a flag leaves unaccessed is not read.
+                let gated =
+                    |c: usize| (c == 0 && fl.dig) || (c == 3 && (fl.start || fl.node_r)) || (c == 4 && fl.node_l);
                 let mut cells = [0; isa::RATE_CELLS + 1];
                 let mut input = [F128::ZERO; isa::RATE_CELLS];
                 for c in 0..isa::RATE_CELLS {
                     let (offset, step) = k.cell_parts(c);
                     cells[c] = at(at(fp, offset)?, step)?;
-                    let v = m.read(cells[c]);
-                    input[c] = m.data(cells[c], v).map_err(fail)?;
+                    if !gated(c) {
+                        let v = m.read(cells[c]);
+                        input[c] = m.data(cells[c], v).map_err(fail)?;
+                    }
                 }
-                input[1].c1 ^= k.imm;
-                let mut lanes = crate::keccak::state_of_cells(flags.in_odd, |c| input[c]);
+                // The limb that holds no lane, before any flag changes the cells.
+                let mut fill = [0u64; 2];
+                fill[0] = if fl.in_odd {
+                    input[0].c0
+                } else {
+                    input[isa::RATE_CELLS - 1].c1
+                };
+                let mem2_hi = input[2].c1;
+                input[2].c1 ^= k.imm;
+                let mut lanes = crate::keccak::state_of_cells(fl.in_odd, |c| input[c]);
+                // An address word is its lane read big endian.
+                let unswap = |w: u64| w.swap_bytes();
+                if fl.kp {
+                    lanes[3] = unswap(input[2].c0);
+                }
+                if let Some(sh) = fl.shift {
+                    let scale = primitives::field::g_pow(8 - sh as usize).inv();
+                    lanes[4] = unswap((F64(mem2_hi ^ k.imm) * scale).0);
+                }
+                // A hinted value's three words: bytes 0..8, 8..16, 16..18.
+                let free = if fl.free() {
+                    let [a, b] = advice
+                        .keccak_free
+                        .take()
+                        .ok_or_else(|| fail(Fault::Witness("a KECCAK with no hinted value".into())))?;
+                    Some([a.c0, a.c1, b.c0 & 0xffff])
+                } else {
+                    None
+                };
                 let mut tok_in = None;
-                if flags.cont {
+                let mut prev = None;
+                if fl.linked() {
                     let cell = at(fp, k.tok())?;
                     cells[isa::RATE_CELLS] = cell;
                     let token = m.read(cell);
@@ -759,29 +786,121 @@ pub fn execute(
                     let state =
                         (tok.and_then(|tok| chains.remove(&tok))).ok_or_else(|| fail(Fault::NotAToken { cell }))?;
                     tok_in = tok;
-                    crate::keccak::continue_state(&mut lanes, &state);
+                    prev = Some(state);
+                }
+                if fl.cont {
+                    crate::keccak::continue_state(&mut lanes, prev.as_ref().expect("a continued row is linked"));
+                }
+                let low16 = |w: u64| w & 0xffff;
+                if fl.chain || fl.node_l {
+                    let p = output_words(prev.as_ref().expect("linked"));
+                    lanes[5] ^= p[0];
+                    lanes[6] ^= p[1];
+                    if fl.chain {
+                        lanes[7] ^= p[STATE_LANES];
+                        if fl.enc {
+                            // The counter's bits must be free in the cell.
+                            if lanes[7] >> 16 & 0xffff_ffff != 0 {
+                                return Err(bad(cells[4]));
+                            }
+                            lanes[7] |= (free.expect("hinted")[0] & 0xffff_ffff) << 16;
+                        }
+                    } else {
+                        let w = |s: isize| value_window(free.as_ref().expect("hinted"), s);
+                        // Lane 7: the current child's last two bytes, then the sibling's first six.
+                        lanes[7] = p[STATE_LANES] | w(-2);
+                        lanes[8] = w(6);
+                        if input[5].c0 & 0xffff_ffff != 0 {
+                            return Err(bad(cells[5]));
+                        }
+                        lanes[9] = input[5].c0 ^ w(14);
+                    }
+                }
+                if fl.start {
+                    let v = free.expect("hinted");
+                    if low16(lanes[7]) != 0 {
+                        return Err(bad(cells[4]));
+                    }
+                    lanes[5] = v[0];
+                    lanes[6] = v[1];
+                    lanes[7] |= v[2];
+                }
+                if fl.node_r {
+                    let p = output_words(prev.as_ref().expect("linked"));
+                    let v = free.expect("hinted");
+                    lanes[5] = v[0];
+                    lanes[6] = v[1];
+                    let rest = lanes[7] ^ p[window_word(-2)];
+                    if low16(rest) != 0 {
+                        return Err(bad(cells[4]));
+                    }
+                    lanes[7] = rest | v[2];
+                    lanes[8] ^= p[window_word(6)];
+                    lanes[9] ^= p[window_word(14)];
+                }
+                if fl.dig {
+                    let v = free.expect("hinted");
+                    if low16(lanes[2]) != 0 {
+                        return Err(bad(cells[1]));
+                    }
+                    lanes[0] = v[0];
+                    lanes[1] = v[1];
+                    lanes[2] |= v[2];
                 }
                 keccak_inputs.push(lanes);
                 // The Keccak reduction proves the output; the run computes it for the later reads.
                 primitives::hash::keccak_f(&mut lanes);
                 let base = at(fp, k.out())?;
                 let mut written = [None; 3];
-                if flags.w0 {
-                    m.put(base, F128::new(lanes[0], lanes[1])).map_err(fail)?;
-                    written[0] = Some(base);
-                }
-                if flags.w1 {
-                    let second = if flags.trunc {
-                        F128::new(verifier::keccak::piece(lanes[verifier::keccak::PIECE_LANE]), 0)
-                    } else {
-                        F128::new(lanes[2], lanes[3])
+                if let Some(c) = fl.sw {
+                    if input[0].c0 != 0 {
+                        return Err(bad(cells[0]));
+                    }
+                    // The output's 18 bytes at byte 2c of the two cells, the other bytes the cells' own.
+                    let out = output_words(&lanes);
+                    let (a, b) = (base, at(base, 1)?);
+                    let (ca, cb) = (m.get(a), m.get(b));
+                    let mut limbs = [ca.c0, ca.c1, cb.c0, cb.c1];
+                    let o = 2 * (c as usize % 4);
+                    let first = usize::from(c >= 4);
+                    let mask = |lo: usize, hi: usize| -> u64 {
+                        let bits = |b: usize| if b >= 8 { u64::MAX } else { (1u64 << (8 * b)) - 1 };
+                        bits(hi) & !bits(lo)
                     };
-                    let cell = at(base, 1)?;
-                    m.put(cell, second).map_err(fail)?;
-                    written[1] = Some(cell);
+                    let own = [
+                        (out[window_word(-(o as isize))], mask(o, 8)),
+                        (out[window_word(8 - o as isize)], u64::MAX),
+                        (out[window_word(16 - o as isize)], mask(0, o + 2)),
+                    ];
+                    let fill_lo = limbs[first] & mask(0, o);
+                    let fill_hi = limbs[first + 2] & mask(o + 2, 8);
+                    fill = [limbs[if c >= 4 { 0 } else { 3 }], fill_lo | fill_hi];
+                    for (j, (word, own)) in own.into_iter().enumerate() {
+                        let limb = &mut limbs[first + j];
+                        *limb = (*limb & !own) | (word & own);
+                    }
+                    m.put(a, F128::new(limbs[0], limbs[1])).map_err(fail)?;
+                    m.put(b, F128::new(limbs[2], limbs[3])).map_err(fail)?;
+                    written[0] = Some(a);
+                    written[1] = Some(b);
+                } else {
+                    if fl.w0 {
+                        m.put(base, F128::new(lanes[0], lanes[1])).map_err(fail)?;
+                        written[0] = Some(base);
+                    }
+                    if fl.w1 {
+                        let second = if fl.trunc {
+                            F128::new(verifier::keccak::piece(lanes[PIECE_LANE]), 0)
+                        } else {
+                            F128::new(lanes[2], lanes[3])
+                        };
+                        let cell = at(base, 1)?;
+                        m.put(cell, second).map_err(fail)?;
+                        written[1] = Some(cell);
+                    }
                 }
                 let mut tok_out = None;
-                if flags.more {
+                if fl.more {
                     let cell = at(base, 2)?;
                     if m.written(cell) {
                         return Err(fail(Fault::TokenCellWritten { cell }));
@@ -794,10 +913,10 @@ pub fn execute(
                 // In flush order, so a cell two operands alias pairs each access with its own count. A cell not
                 // accessed keeps count 0.
                 let mut r = [0; crate::keccak::ROW_CELLS];
-                for c in 0..isa::RATE_CELLS {
+                for c in (0..isa::RATE_CELLS).filter(|&c| !gated(c)) {
                     r[c] = m.bump_access_count(cells[c]);
                 }
-                if flags.cont {
+                if fl.linked() {
                     r[isa::RATE_CELLS] = m.bump_access_count(cells[isa::RATE_CELLS]);
                 }
                 for (w, cell) in written.iter().enumerate() {
@@ -811,29 +930,7 @@ pub fn execute(
                     fp,
                     r,
                     bytecode_read,
-                });
-                pc += 1;
-            }
-            Op::Range { o } => {
-                let mut reads = [0; verifier::layout::RANGE_CELLS];
-                let mut cells = [0; verifier::layout::RANGE_CELLS];
-                for (k, &o) in o.iter().enumerate() {
-                    let cell = at(fp, o)?;
-                    let value = m.read(cell);
-                    m.data(cell, value).map_err(fail)?;
-                    if value.c1 != 0 || value.c0 >> 16 != 0 {
-                        return Err(fail(Fault::NotARangeWord { cell, value }));
-                    }
-                    reads[k] = range_count[value.c0 as usize];
-                    range_count[value.c0 as usize] += 1;
-                    cells[k] = cell;
-                }
-                range_reads.push(reads);
-                range.push(Rrow {
-                    pc,
-                    fp,
-                    r: cells.map(|cell| m.bump_access_count(cell)),
-                    bytecode_read,
+                    fill,
                 });
                 pc += 1;
             }
@@ -844,15 +941,7 @@ pub fn execute(
     if let Some(p) = &prof {
         report_profile(program, p, steps);
     }
-    let most_range = range_count.iter().copied().max().unwrap_or(0);
-    let counts = bytecode_count
-        .iter()
-        .copied()
-        .max()
-        .unwrap_or(0)
-        .max(m.counts)
-        .max(most_range) as usize
-        + 1;
+    let counts = bytecode_count.iter().copied().max().unwrap_or(0).max(m.counts) as usize + 1;
     let (keccak, keccak_inputs) = keccak_order(keccak, keccak_inputs, &links, &mut m);
     let trace = Trace {
         xor,
@@ -862,10 +951,7 @@ pub fn execute(
         jump,
         keccak,
         keccak_inputs,
-        range,
         bytecode_count,
-        range_reads,
-        range_count,
         counts,
     };
     // The memory announced: the least power of two covering every cell the run touched.
@@ -984,6 +1070,10 @@ fn apply_hint<'a>(h: &'a RHint, fp: u32, m: &mut Mem, g: &mut GPow, advice: &mut
             alloc(m, g, &mut advice.next_free, cell_at(fp, ptr)?, cells)?;
         }
         RHint::Print { ref label, cell } => print(label, m, cell_at(fp, cell)?),
+        RHint::KeccakFree { ref name } => {
+            let values = advice.stream(name).pop(2)?;
+            advice.keccak_free = Some([values[0], values[1]]);
+        }
         RHint::WitnessStack { ref name, base, len } => {
             let base = run_at(fp, base, len)?;
             for (k, &value) in advice.stream(name).pop(len)?.iter().enumerate() {
@@ -1132,4 +1222,16 @@ fn report_profile(program: &Program, p: &[u64], steps: usize) {
             pretty_f64(100.0 * *c as f64 / steps as f64)
         );
     }
+}
+
+/// A hinted value's window `W_s`: its bytes `[s, s + 8)` at the same bytes of a word, bytes outside `0..18` zero.
+fn value_window(v: &[u64; 3], s: isize) -> u64 {
+    let byte = |i: isize| -> u64 {
+        if !(0..18).contains(&i) {
+            return 0;
+        }
+        let i = i as usize;
+        v[i / 8] >> (8 * (i % 8)) & 0xff
+    };
+    (0..8).fold(0, |acc, t| acc | byte(s + t as isize) << (8 * t))
 }

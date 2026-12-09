@@ -285,7 +285,6 @@ pub fn disassemble(prog: &[Op]) -> String {
                 "KECCAK fp[{out}..+3] = keccak_f(fp[{}],fp[{}],fp[{}],fp[{}],fp[{}],fp[{}], run=fp[{run}..+2], b8=fp[{b8}], tok=fp[{tok}], imm={imm:#x}) {flags:?}",
                 m[0], m[1], m[2], m[3], m[4], m[5],
             ),
-            Op::Range { o } => format!("RANGE  fp[{}], fp[{}], fp[{}], fp[{}] < 2^16", o[0], o[1], o[2], o[3]),
         };
         writeln!(out, "{:>6}  {line}", pretty_integer(pc)).unwrap();
     }
@@ -348,6 +347,5 @@ fn resolve(op: &LOp, entry: &HashMap<String, u32>, sentinel: u32, pc0: u32, fram
             imm: *imm,
             flags: *flags,
         },
-        LOp::Range { o } => Op::Range { o: *o },
     }
 }
