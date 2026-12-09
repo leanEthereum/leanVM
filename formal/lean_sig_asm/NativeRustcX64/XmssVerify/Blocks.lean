@@ -9,9 +9,9 @@ public import NativeRustcX64.XmssVerify.Epilogue
 What every region's proof reads its blocks with. `BytesAt` of concatenations and slices
 (`BytesAt.append`, `BytesAt.slice`, `BytesAt.cat`, `take_of_bytesAt`); the bytes a block's write
 leaves (`covers`): of a load (`bytesAt_write_load`, `frame_write_load`), of a value
-(`bytesAt_write_val`, `frame_write_val`, `frame_write_word`), bytes copied by loads and stores
-(`copy16`, `frame_copy16`; of any widths, `movzwl`/`movw` included: `copiesLoads`,
-`bytesAt_copiesLoads`, `frame_copiesLoads`); a slice of a `memcpy`'s copy
+(`bytesAt_write_val`, `frame_write_val`, `frame_write_word`), bytes copied by loads and stores of
+any widths, `movzwl`/`movw` included (`copiesLoads`, `bytesAt_copiesLoads`, `frame_copiesLoads`);
+a slice of a `memcpy`'s copy
 (`copy_slice`); a symbolic state that also holds a write the memory already has
 (`Match.withWrite`, `match_withLit`); a frame word loaded (`load_word`). The running of a block of
 the function (`blk`), its exits' pcs (`pc_cond`, `pc_true`, `pc_false`, `pc_at`), its labels
@@ -119,24 +119,6 @@ theorem bytesAt_write_val {env : Env} {S : SState} {m : MachineData} (hm : Match
     (hle : o + n ≤ sz) {v : Sym} (hw : covers S.mem r o n v = true) :
     BytesAt m.dmem (b + BitVec.ofNat 64 o) ((List.range n).map (byteOf (v.eval env))) :=
   hm.bytesAt_write hb hle (findWrite_of_covers hw)
-
-/-- **16 bytes copied** between regions by two 8-byte loads and stores. -/
-theorem copy16 {env : Env} {S : SState} {m' : MachineData} (hm : Match env S m')
-    {k : Nat} {b : BitVec 64} {sz : Nat} (hb : env.regions[k]? = some (b, sz)) {o : Nat}
-    (ho : o + 16 ≤ sz) {k' o' : Nat} (hw1 : covers S.mem k o 8 (.load k' o' 8) = true)
-    (hw2 : covers S.mem k (o + 8) 8 (.load k' (o' + 8) 8) = true) {bs : List UInt8}
-    (hlen : bs.length = 16) (h : BytesAt env.mem0 (env.base k' + BitVec.ofNat 64 o') bs) :
-    BytesAt m'.dmem (b + BitVec.ofNat 64 o) bs := by
-  rw [← List.take_append_drop 8 bs]
-  have h1 := bytesAt_write_load hm hb (by omega) hw1 (bs := bs.take 8) (by simp [hlen])
-    (by decide) (by simpa using BytesAt.slice h 0 8)
-  have h2 := bytesAt_write_load hm hb (by omega) hw2 (bs := bs.drop 8) (by simp [hlen])
-    (by decide) (by
-      have := BytesAt.slice h 8 8
-      rwa [addr_add_add, List.take_of_length_le (by simp [hlen])] at this)
-  refine BytesAt.append h1 ?_
-  rw [List.length_take, Nat.min_eq_left (by omega), addr_add_add]
-  exact h2
 
 /-- The load a stored value is: a load, or a 2-byte load through `movzwl` and `movw`. -/
 @[expose] def storedLoad : Sym → Option (Nat × Nat × Nat)
@@ -346,14 +328,6 @@ theorem frame_write_word {m m' : MachineData} {vars : Nat → BitVec 64} {ret : 
     (hv : v.eval (r.env m vars ret) = w.toBitVec) : BytesAt m'.dmem (r.off o) (wordBytes w) := by
   have := frame_write_val hm ho hw
   rwa [hv, ← Hasher.wordBytes_ofBitVec] at this
-
-/-- **16 bytes copied** in the frame. -/
-theorem frame_copy16 {m m' : MachineData} {vars : Nat → BitVec 64} {ret : BitVec 64}
-    {S : SState} (hm : Match (r.env m vars ret) S m') {o o' : Nat} (ho : o + 16 ≤ frameRegion)
-    (hw1 : covers S.mem 0 o 8 (.load 0 o' 8) = true)
-    (hw2 : covers S.mem 0 (o + 8) 8 (.load 0 (o' + 8) 8) = true) {bs : List UInt8}
-    (hlen : bs.length = 16) (h : BytesAt m.dmem (r.off o') bs) : BytesAt m'.dmem (r.off o) bs :=
-  copy16 hm (b := r.base) (sz := frameRegion) rfl ho hw1 hw2 hlen h
 
 /-- **Bytes copied by loads and stores** in the frame (`copiesLoads`). -/
 theorem frame_copiesLoads {m m' : MachineData} {vars : Nat → BitVec 64} {ret : BitVec 64}
