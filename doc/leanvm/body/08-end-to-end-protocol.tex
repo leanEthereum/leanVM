@@ -95,7 +95,7 @@ The Keccak reduction starts from the two claims at $\rho$ (\S\ref{keccak:stateme
 
 \subsection{Fiat-Shamir instantiation}\label{sec:e2e-fiat-shamir}
 
-The transcript is a duplex sponge~\cite{BDPV11}, after Plonky3's duplex challenger~\cite{Plonky3}, over Keccak-$f[1600]$ (\S\ref{sec:vm}). The \emph{rate} is lanes $0,\dots,15$ and the \emph{capacity} lanes $16,\dots,24$, $576$ bits.
+The transcript is a duplex sponge~\cite{BDPV11}, after Plonky3's duplex challenger~\cite{Plonky3}, over Keccak-$f[1600]$ (\S\ref{sec:vm}). Its \emph{duplex rate} is lanes $0,\dots,15$ and its \emph{duplex capacity} lanes $16,\dots,24$, $576$ bits: one lane fewer than the hash's rate of \S\ref{sec:vm}.
 
 \paragraph{Seed.} The first permutation takes, from the zero state, the $256$-bit IV in lanes $0,\dots,3$ and the $256$-bit public input in lanes $4,\dots,7$. The IV is the hash of a fixed tag naming the proof system's version, \texttt{leanvm-v1}, followed by the bytecode: the tag has a fixed length and comes first, and the padding binds the preimage's length, so no length field is needed. The statement is bound before any challenge is drawn.
 
