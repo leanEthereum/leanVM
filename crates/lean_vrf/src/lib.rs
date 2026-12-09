@@ -25,9 +25,10 @@
 //! A proof of slot `i` reveals secret `i`; its branch holds only leaves and nodes, which reveal no
 //! other secret.
 //!
-//! A [`VrfKey`] caches one layer of about `sqrt(R)` nodes for a range of `R` slots: building it
-//! hashes the range once. A proof then costs about `3 sqrt(R)` permutations, rebuilding the slot's
-//! cached subtree, plus at most 272 for each secret batch of that subtree.
+//! A [`VrfKey`] caches one layer of about `sqrt(R)` nodes for a range of `R` slots, and keeps the
+//! levels above it: building it hashes the range once. A proof then costs about `2 sqrt(R)`
+//! permutations, rebuilding the slot's cached subtree, plus at most 272 for each secret batch of
+//! that subtree.
 
 use std::ops::{Range, RangeInclusive};
 
@@ -71,7 +72,7 @@ const SHAKE_PAD_FIRST: u8 = 0x1F;
 /// States [`shake36_each`] permutes at once: a multiple of every backend's lanes, few enough to stay in cache.
 const SHAKE_GROUP: usize = 64;
 
-/// A seed, its range of slots (every slot unless [`pruned`](Self::pruned)), and one cached layer of its tree.
+/// A seed, its range of slots (every slot unless [`pruned`](Self::pruned)), and its tree from one cached layer up.
 #[derive(Clone)]
 pub struct VrfKey {
     seed: [u8; 32],
@@ -79,9 +80,8 @@ pub struct VrfKey {
     slots: Range<u64>,
     /// Height of the cached layer.
     level: usize,
-    /// The layer's nodes that hold a slot of the range, left to right.
-    cache: Vec<VrfValue>,
-    root: VrfValue,
+    /// The levels from the cached layer up to the root, each its nodes that hold a slot of the range, left to right.
+    upper: Vec<Vec<VrfValue>>,
 }
 
 /// Prints the range only: the seed is secret.
@@ -140,7 +140,7 @@ impl VrfKey {
             key.proof(slot)
                 .is_some_and(|proof| verify_vrf_proof(root, slot.into(), &proof))
         };
-        (key.root == *root && opens(first_slot) && opens(last_slot)).then_some(key)
+        (key.root() == *root && opens(first_slot) && opens(last_slot)).then_some(key)
     }
 
     /// Encodes the cache: the range's first and last slot (4 little-endian bytes each), then the
@@ -149,14 +149,14 @@ impl VrfKey {
         [
             &(self.slots.start as u32).to_le_bytes(),
             &((self.slots.end - 1) as u32).to_le_bytes(),
-            self.cache.as_flattened(),
+            self.upper[0].as_flattened(),
         ]
         .concat()
     }
 
     /// The root of the key's tree.
     pub fn root(&self) -> VrfValue {
-        self.root
+        self.upper[VRF_TREE_DEPTH - self.level][0]
     }
 
     /// The proof of `slot`. `None` outside the range.
@@ -181,16 +181,21 @@ impl VrfKey {
         Some(proof)
     }
 
-    /// The key with `cache`, the nodes at height `level` that hold a slot of `slots`.
+    /// The key with `cache`, the nodes at height `level` that hold a slot of `slots`, and the levels above it, each
+    /// hashed in one batch.
     fn cached(seed: [u8; 32], slots: Range<u64>, level: usize, cache: Vec<VrfValue>) -> Self {
         let mut key = Self {
             seed,
             slots,
             level,
-            cache,
-            root: [0; VRF_VALUE_LEN],
+            upper: vec![cache],
         };
-        key.root = key.node(VRF_TREE_DEPTH, 0);
+        for z in level + 1..=VRF_TREE_DEPTH {
+            let pairs = (key.slots.start >> z..=(key.slots.end - 1) >> z)
+                .map(|j| concat::<NODE_INPUT_LEN>(&[&key.node(z - 1, 2 * j), &key.node(z - 1, 2 * j + 1)]))
+                .collect::<Vec<_>>();
+            key.upper.push(shake36_each(&pairs));
+        }
         key
     }
 
@@ -199,11 +204,7 @@ impl VrfKey {
         if outside(&self.slots, level, index) {
             return surrogate(&self.seed, level, index);
         }
-        if level == self.level {
-            return self.cache[(index - (self.slots.start >> level)) as usize];
-        }
-        let (left, right) = (self.node(level - 1, 2 * index), self.node(level - 1, 2 * index + 1));
-        shake36(&[&left, &right])
+        self.upper[level - self.level][(index - (self.slots.start >> level)) as usize]
     }
 }
 
