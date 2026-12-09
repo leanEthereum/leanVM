@@ -213,13 +213,13 @@ impl PyVrfKey {
         _cls: &Bound<'_, PyType>,
         py: Python<'_>,
         seed: &[u8],
-        start: vrf::Slot,
-        end: vrf::Slot,
+        first: vrf::Slot,
+        last: vrf::Slot,
     ) -> PyResult<Self> {
         let seed = fixed(seed, "seed")?;
         Ok(Self {
             inner: py
-                .detach(move || vrf::Key::pruned(seed, start..end))
+                .detach(move || vrf::Key::pruned(seed, first..=last))
                 .map_err(api_error)?,
         })
     }

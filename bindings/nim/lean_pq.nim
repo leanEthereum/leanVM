@@ -30,8 +30,8 @@ const
   SphincsSecretKeyLen* = 32
   SphincsSignatureLen* = 9930
   VrfRootLen* = 36
-  VrfProofLen* = 1152
-    ## The slot's 36-byte secret, then its leaf's 31 36-byte siblings.
+  VrfProofLen* = 1188
+    ## The slot's 36-byte secret, then its leaf's 32 36-byte siblings.
   MaxAggregateChildren* = 16
     ## The most child aggregates one `LeanPqAggregate.init` call accepts.
 
@@ -376,7 +376,7 @@ proc sphincsVerify*(
 ##############################################################
 
 proc init*(T: type VrfKey, seed: LeanPqSeed): Result[VrfKey, string] =
-  ## Builds the key over the full tree. It hashes all `2^31` slots, which
+  ## Builds the key over the full tree. It hashes all `2^32` slots, which
   ## is slow: keep its cache (`cacheToBytes`) to rebuild it with `fromCacheBytes`.
   var handle: ptr LpqVrfKey
   ? check(lpqVrfKeyFromSeed(addr seed[0], csize_t(seed.len), addr handle))
@@ -384,12 +384,12 @@ proc init*(T: type VrfKey, seed: LeanPqSeed): Result[VrfKey, string] =
     return err("native VRF key is null")
   ok(VrfKey(handle: handle))
 
-proc initPruned*(T: type VrfKey, seed: LeanPqSeed, start, stop: uint32): Result[VrfKey, string] =
-  ## Builds a key over the slots `start ..< stop` only, for testnets: its root is not the full
-  ## tree's, so keep the range with the seed. Hashes every slot of the range. Fails if
-  ## the range is empty or ends past `2^31`.
+proc initPruned*(T: type VrfKey, seed: LeanPqSeed, first, last: uint32): Result[VrfKey, string] =
+  ## Builds a key over the slots `first .. last` only, both included, for testnets: its root is not
+  ## the full tree's, so keep the range with the seed. Hashes every slot of the range. Fails if
+  ## the range is empty.
   var handle: ptr LpqVrfKey
-  ? check(lpqVrfKeyFromSeedPruned(addr seed[0], csize_t(seed.len), start, stop, addr handle))
+  ? check(lpqVrfKeyFromSeedPruned(addr seed[0], csize_t(seed.len), first, last, addr handle))
   if handle.isNil:
     return err("native VRF key is null")
   ok(VrfKey(handle: handle))

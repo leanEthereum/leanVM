@@ -408,7 +408,7 @@ impl Task for SphincsSignTask {
 
 pub enum VrfKeySource {
     Whole,
-    Range { start: f64, end: f64 },
+    Range { first: f64, last: f64 },
     Cache { cache: Vec<u8>, root: Vec<u8> },
 }
 
@@ -425,8 +425,8 @@ impl Task for VrfKeyTask {
         let seed = array(&self.seed, "seed")?;
         match &self.source {
             VrfKeySource::Whole => Ok(vrf::Key::new(seed)),
-            VrfKeySource::Range { start, end } => {
-                let slots = uint32(*start, "start")?..uint32(*end, "end")?;
+            VrfKeySource::Range { first, last } => {
+                let slots = uint32(*first, "first")?..=uint32(*last, "last")?;
                 vrf::Key::pruned(seed, slots).map_err(api_error)
             }
             VrfKeySource::Cache { cache, root } => {
@@ -723,14 +723,14 @@ pub fn vrf_key_from_seed(env: &Env, seed: Buffer) -> Result<Object<'_>> {
 pub fn vrf_key_from_seed_pruned(
     env: &Env,
     seed: Buffer,
-    start: f64,
-    end: f64,
+    first: f64,
+    last: f64,
 ) -> Result<Object<'_>> {
     on_own_thread(
         env,
         VrfKeyTask {
             seed: seed.to_vec(),
-            source: VrfKeySource::Range { start, end },
+            source: VrfKeySource::Range { first, last },
         },
     )
 }

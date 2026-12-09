@@ -49,9 +49,9 @@ type XmssSignature [1894]byte
 // SphincsSignature is an encoded leanSPHINCS signature.
 type SphincsSignature [9930]byte
 
-// VrfProof is a VRF proof: the 36-byte secret of a slot, then its leaf's 31 36-byte siblings,
+// VrfProof is a VRF proof: the 36-byte secret of a slot, then its leaf's 32 36-byte siblings,
 // bottom-up.
-type VrfProof [1152]byte
+type VrfProof [1188]byte
 
 // XmssSignedMessage is a leanXMSS signature over Message by PublicKey, as input to aggregation.
 type XmssSignedMessage struct {
@@ -405,7 +405,7 @@ func SphincsVerify(publicKey [36]byte, message [36]byte, signature SphincsSignat
 	})
 }
 
-// VrfKeyFromSeed builds the key over the full tree. It hashes all 2^31
+// VrfKeyFromSeed builds the key over the full tree. It hashes all 2^32
 // slots, which is slow: keep its cache (CacheBytes) to rebuild it with VrfKeyFromCacheBytes.
 func VrfKeyFromSeed(seed [32]byte) (*VrfKey, error) {
 	var handle *C.lpq_vrf_key
@@ -417,13 +417,13 @@ func VrfKeyFromSeed(seed [32]byte) (*VrfKey, error) {
 	return &VrfKey{state: newOwned(handle)}, nil
 }
 
-// VrfKeyFromSeedPruned builds a key over the slots [start, end) only, for testnets: its root is not
-// the full tree's, so keep the range with the seed. It hashes every slot of the range, and
-// fails if the range is empty or ends past 2^31.
-func VrfKeyFromSeedPruned(seed [32]byte, start, end uint32) (*VrfKey, error) {
+// VrfKeyFromSeedPruned builds a key over the slots first to last only, both included, for testnets:
+// its root is not the full tree's, so keep the range with the seed. It hashes every slot of the
+// range, and fails if the range is empty.
+func VrfKeyFromSeedPruned(seed [32]byte, first, last uint32) (*VrfKey, error) {
 	var handle *C.lpq_vrf_key
 	if err := call(func() C.int32_t {
-		return C.lpq_vrf_key_from_seed_pruned(arrayPointer(&seed), C.size_t(len(seed)), C.uint32_t(start), C.uint32_t(end), &handle)
+		return C.lpq_vrf_key_from_seed_pruned(arrayPointer(&seed), C.size_t(len(seed)), C.uint32_t(first), C.uint32_t(last), &handle)
 	}); err != nil {
 		return nil, err
 	}

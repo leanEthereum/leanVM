@@ -713,14 +713,14 @@ pub unsafe extern "C" fn lpq_vrf_key_from_seed(
 pub unsafe extern "C" fn lpq_vrf_key_from_seed_pruned(
     seed: *const u8,
     seed_len: usize,
-    start: u32,
-    end: u32,
+    first: u32,
+    last: u32,
     out: *mut *mut VrfKeyHandle,
 ) -> c_int {
     ffi(|| {
         let out = handle_slot(out, "VRF key")?;
         let seed = array(seed, seed_len, "seed")?;
-        let key = vrf::Key::pruned(seed, start..end).map_err(|e| e.to_string())?;
+        let key = vrf::Key::pruned(seed, first..=last).map_err(|e| e.to_string())?;
         put_handle(out, VrfKeyHandle(key));
         Ok(())
     })

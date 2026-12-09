@@ -54,13 +54,13 @@ pub enum Error {
     #[error("leanSPHINCS signature does not verify")]
     SphincsVerify,
 
-    /// A VRF range is empty or ends past `2^31`.
-    #[error("VRF range {start}..{end} is empty or ends past 2^31")]
+    /// A pruned VRF key was asked for over an empty range of slots.
+    #[error("VRF slot range from {first} to {last} is empty")]
     InvalidVrfRange {
         /// The range's first slot.
-        start: Slot,
-        /// One past the range's last slot.
-        end: Slot,
+        first: Slot,
+        /// The range's last slot.
+        last: Slot,
     },
 
     /// Bytes handed to [`Key::from_cache_bytes`](crate::vrf::Key::from_cache_bytes) are not this

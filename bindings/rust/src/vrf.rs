@@ -1,6 +1,6 @@
-//! leanVRF, a Merkle tree of depth 31 over SHAKE256 with one leaf per slot.
+//! leanVRF, a Merkle tree of depth 32 over SHAKE256 with one leaf per slot.
 //!
-//! [`Key::new`] builds the full tree, every one of its `2^31` slots: its root is fixed by the seed
+//! [`Key::new`] builds the full tree, every one of its `2^32` slots: its root is fixed by the seed
 //! alone. [`Key::pruned`] builds it over a range of slots only, for testnets: each subtree with no
 //! slot of the range is a surrogate, so the root depends on the range too and is not the full
 //! tree's.
@@ -17,7 +17,7 @@
 //!                      index j, with no slot of the range; nobody can open it
 //! ```
 
-use std::ops::Range;
+use std::ops::RangeInclusive;
 
 use lean_vrf::{verify_vrf_proof, VrfKey, VrfProof, VRF_TREE_DEPTH, VRF_VALUE_LEN};
 
@@ -26,8 +26,8 @@ use crate::Error;
 /// Byte length of a seed, the whole secret of a key.
 pub const SEED_LEN: usize = 32;
 
-/// Depth of the tree: `2^TREE_DEPTH` slots.
-pub const TREE_DEPTH: usize = 31;
+/// Depth of the tree: `2^TREE_DEPTH` slots, every [`Slot`].
+pub const TREE_DEPTH: usize = 32;
 
 /// Byte length of a [`Value`].
 pub const VALUE_LEN: usize = 36;
@@ -47,7 +47,7 @@ pub type Value = [u8; VALUE_LEN];
 /// A tree's root.
 pub type Root = Value;
 
-/// A slot's secret, then its leaf's 31 siblings.
+/// A slot's secret, then its leaf's 32 siblings.
 pub type Proof = [Value; TREE_DEPTH + 1];
 
 // The sizes and types above are `lean_vrf`'s.
@@ -60,24 +60,24 @@ const _: fn(VrfProof) -> Proof = |proof| proof;
 pub struct Key(VrfKey);
 
 impl Key {
-    /// The key over the full tree. Building it hashes all `2^31` slots, which is slow: keep its
+    /// The key over the full tree. Building it hashes all `2^32` slots, which is slow: keep its
     /// cache ([`Self::cache_to_bytes`]) to rebuild it with [`Self::from_cache_bytes`].
     #[must_use]
     pub fn new(seed: Seed) -> Self {
         Self(VrfKey::new(seed))
     }
 
-    /// A key over `slots` only, for testnets: its root is not the full tree's, so keep the range with
-    /// the seed. Building it hashes every slot of the range once.
+    /// A key over `slots` only, both ends included, for testnets: its root is not the full tree's,
+    /// so keep the range with the seed. Building it hashes every slot of the range once.
     ///
     /// # Errors
     ///
-    /// Fails if the range is empty or ends past `2^31`.
-    pub fn pruned(seed: Seed, slots: Range<Slot>) -> Result<Self, Error> {
-        let (start, end) = (slots.start, slots.end);
+    /// Fails if the range is empty.
+    pub fn pruned(seed: Seed, slots: RangeInclusive<Slot>) -> Result<Self, Error> {
+        let (first, last) = (*slots.start(), *slots.end());
         VrfKey::pruned(seed, slots)
             .map(Self)
-            .ok_or(Error::InvalidVrfRange { start, end })
+            .ok_or(Error::InvalidVrfRange { first, last })
     }
 
     /// Rebuilds a key from its seed, its root and a cache from [`Self::cache_to_bytes`], without

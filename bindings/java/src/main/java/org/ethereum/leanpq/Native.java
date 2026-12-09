@@ -282,11 +282,11 @@ final class Native {
         }
     }
 
-    static MemorySegment vrfKeyFromSeedPruned(byte[] seed, long start, long end) {
-        int first = u32(start, "start");
-        int last = u32(end, "end");
+    static MemorySegment vrfKeyFromSeedPruned(byte[] seed, long first, long last) {
+        int firstSlot = u32(first, "first");
+        int lastSlot = u32(last, "last");
         try (Arena arena = Arena.ofConfined()) {
-            return handle(VRF_KEY_FROM_SEED_PRUNED, copy(arena, seed), (long) seed.length, first, last);
+            return handle(VRF_KEY_FROM_SEED_PRUNED, copy(arena, seed), (long) seed.length, firstSlot, lastSlot);
         }
     }
 

@@ -427,11 +427,11 @@ fn native_abi_reveals_and_verifies_vrf_proofs() {
         // The whole tree is the default; its seed is checked before any hashing.
         assert_eq!(lpq_vrf_key_from_seed(seed.as_ptr(), 31, &mut key), ERROR);
         assert_eq!(
-            lpq_vrf_key_from_seed_pruned(seed.as_ptr(), 32, 5, 5, &mut key),
+            lpq_vrf_key_from_seed_pruned(seed.as_ptr(), 32, 5, 4, &mut key),
             ERROR
         );
         assert_eq!(
-            lpq_vrf_key_from_seed_pruned(seed.as_ptr(), 32, 100, 200, &mut key),
+            lpq_vrf_key_from_seed_pruned(seed.as_ptr(), 32, 100, 199, &mut key),
             OK
         );
 

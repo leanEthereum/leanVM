@@ -22,7 +22,7 @@ public static unsafe class LeanPq
     public const int VrfRootLength = 36;
 
     /// <summary>The length of a VRF proof, in bytes.</summary>
-    public const int VrfProofLength = 1152;
+    public const int VrfProofLength = 1188;
 
     /// <summary>The most children one aggregation takes.</summary>
     public const int MaxChildren = 16;
@@ -95,7 +95,7 @@ public static unsafe class LeanPq
     }
 
     /// <summary>
-    /// Returns whether a 1152-byte VRF proof opens the slot under a 36-byte root.
+    /// Returns whether a 1188-byte VRF proof opens the slot under a 36-byte root.
     /// </summary>
     /// <exception cref="ArgumentException">The root is not 36 bytes.</exception>
     public static bool VrfVerify(ReadOnlySpan<byte> root, ulong slot, ReadOnlySpan<byte> proof)

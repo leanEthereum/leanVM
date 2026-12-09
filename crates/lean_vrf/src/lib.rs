@@ -1,7 +1,7 @@
-//! leanVRF, a Merkle tree of depth 31 over SHAKE256 with one leaf per slot, specified in
+//! leanVRF, a Merkle tree of depth 32 over SHAKE256 with one leaf per slot, specified in
 //! `doc/lean_vrf/main.tex`.
 //!
-//! [`VrfKey::new`] builds the full tree, every one of its `2^31` slots: its root is fixed by the seed
+//! [`VrfKey::new`] builds the full tree, every one of its `2^32` slots: its root is fixed by the seed
 //! alone. [`VrfKey::pruned`] builds it over a range of slots only, for testnets: each subtree with no
 //! slot of the range is a surrogate, so the root depends on the range too and is not the full tree's.
 //!
@@ -29,12 +29,12 @@
 //! hashes the range once. A proof then costs about `3 sqrt(R)` permutations, rebuilding the slot's
 //! cached subtree, plus at most 272 for each secret batch of that subtree.
 
-use std::ops::Range;
+use std::ops::{Range, RangeInclusive};
 
 use keccak256::{PAD_LAST, RATE, STATE_LANES};
 
-/// Depth of the tree: `2^31` slots.
-pub const VRF_TREE_DEPTH: usize = 31;
+/// Depth of the tree: `2^32` slots, every `u32`.
+pub const VRF_TREE_DEPTH: usize = 32;
 
 /// Byte length of a [`VrfValue`].
 pub const VRF_VALUE_LEN: usize = 36;
@@ -42,7 +42,7 @@ pub const VRF_VALUE_LEN: usize = 36;
 /// A secret, a leaf, a node or a surrogate of the tree.
 pub type VrfValue = [u8; VRF_VALUE_LEN];
 
-/// A slot's secret, then its leaf's 31 siblings.
+/// A slot's secret, then its leaf's 32 siblings.
 pub type VrfProof = [VrfValue; VRF_TREE_DEPTH + 1];
 
 const VRF_SECRET_DOMAIN: &[u8] = b"VRF_SECRET";
@@ -72,7 +72,8 @@ const SHAKE_PAD_FIRST: u8 = 0x1F;
 #[derive(Clone)]
 pub struct VrfKey {
     seed: [u8; 32],
-    slots: Range<u32>,
+    /// The range, its end exclusive.
+    slots: Range<u64>,
     /// Height of the cached layer.
     level: usize,
     /// The layer's nodes that hold a slot of the range, left to right.
@@ -84,23 +85,24 @@ pub struct VrfKey {
 impl std::fmt::Debug for VrfKey {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.debug_struct("VrfKey")
-            .field("slots", &self.slots)
+            .field("slots", &(self.slots.start..=self.slots.end - 1))
             .finish_non_exhaustive()
     }
 }
 
 impl VrfKey {
-    /// The key over the full tree. Building it hashes all `2^31` slots, which is slow: keep its
+    /// The key over the full tree. Building it hashes all `2^32` slots, which is slow: keep its
     /// cache ([`Self::cache_to_bytes`]) to rebuild it with [`Self::from_cache_bytes`].
     pub fn new(seed: [u8; 32]) -> Self {
-        Self::pruned(seed, 0..1 << VRF_TREE_DEPTH).expect("the whole tree is a valid range")
+        Self::pruned(seed, 0..=u32::MAX).expect("the whole tree is a valid range")
     }
 
-    /// A key over `slots` only, for testnets: its root is not the full tree's. Building it hashes every
-    /// slot of the range once. `None` if the range is empty or ends past `2^31`.
-    pub fn pruned(seed: [u8; 32], slots: Range<u32>) -> Option<Self> {
-        let (level, first, last) = layer(&slots)?;
-        let (first, end) = (u64::from(first), u64::from(last) + 1);
+    /// A key over `slots` only, both ends included, for testnets: its root is not the full tree's.
+    /// Building it hashes every slot of the range once. `None` if the range is empty.
+    pub fn pruned(seed: [u8; 32], slots: RangeInclusive<u32>) -> Option<Self> {
+        let slots = span(&slots)?;
+        let (level, first, last) = layer(&slots);
+        let end = last + 1;
         // A chunk of cached nodes at a time, so that every batched hash fills the permutation's lanes.
         let chunk = (1 << CHUNK_LOG >> level).max(1);
         let cache = (first..end)
@@ -117,10 +119,11 @@ impl VrfKey {
     /// Rebuilds a key from its seed, its root and a cache from [`Self::cache_to_bytes`], without
     /// hashing the range. `None` if the cache is malformed or does not lead to `root`.
     pub fn from_cache_bytes(seed: [u8; 32], root: &VrfValue, bytes: &[u8]) -> Option<Self> {
-        let (start, rest) = bytes.split_first_chunk::<4>()?;
-        let (end, nodes) = rest.split_first_chunk::<4>()?;
-        let slots = u32::from_le_bytes(*start)..u32::from_le_bytes(*end);
-        let (level, first, last) = layer(&slots)?;
+        let (first, rest) = bytes.split_first_chunk::<4>()?;
+        let (last, nodes) = rest.split_first_chunk::<4>()?;
+        let (first_slot, last_slot) = (u32::from_le_bytes(*first), u32::from_le_bytes(*last));
+        let slots = span(&(first_slot..=last_slot))?;
+        let (level, first, last) = layer(&slots);
         let (nodes, []) = nodes.as_chunks::<VRF_VALUE_LEN>() else {
             return None;
         };
@@ -134,15 +137,15 @@ impl VrfKey {
             key.proof(slot)
                 .is_some_and(|proof| verify_vrf_proof(root, slot.into(), &proof))
         };
-        (key.root == *root && opens(key.slots.start) && opens(key.slots.end - 1)).then_some(key)
+        (key.root == *root && opens(first_slot) && opens(last_slot)).then_some(key)
     }
 
-    /// Encodes the cache: `start` and `end` (4 little-endian bytes each), then the cached layer. It
-    /// holds no secret.
+    /// Encodes the cache: the range's first and last slot (4 little-endian bytes each), then the
+    /// cached layer. It holds no secret.
     pub fn cache_to_bytes(&self) -> Vec<u8> {
         [
-            &self.slots.start.to_le_bytes(),
-            &self.slots.end.to_le_bytes(),
+            &(self.slots.start as u32).to_le_bytes(),
+            &((self.slots.end - 1) as u32).to_le_bytes(),
             self.cache.as_flattened(),
         ]
         .concat()
@@ -155,7 +158,7 @@ impl VrfKey {
 
     /// The proof of `slot`. `None` outside the range.
     pub fn proof(&self, slot: u32) -> Option<VrfProof> {
-        if !self.slots.contains(&slot) {
+        if !self.slots.contains(&u64::from(slot)) {
             return None;
         }
         let (slot, level) = (u64::from(slot), self.level);
@@ -176,7 +179,7 @@ impl VrfKey {
     }
 
     /// The key with `cache`, the nodes at height `level` that hold a slot of `slots`.
-    fn cached(seed: [u8; 32], slots: Range<u32>, level: usize, cache: Vec<VrfValue>) -> Self {
+    fn cached(seed: [u8; 32], slots: Range<u64>, level: usize, cache: Vec<VrfValue>) -> Self {
         let mut key = Self {
             seed,
             slots,
@@ -194,7 +197,7 @@ impl VrfKey {
             return surrogate(&self.seed, level, index);
         }
         if level == self.level {
-            return self.cache[(index - (u64::from(self.slots.start) >> level)) as usize];
+            return self.cache[(index - (self.slots.start >> level)) as usize];
         }
         let (left, right) = (self.node(level - 1, 2 * index), self.node(level - 1, 2 * index + 1));
         shake36(&[&left, &right])
@@ -205,7 +208,7 @@ impl VrfKey {
 /// the leaves up, each level hashed in one batch. A node above no slot of `range` is its surrogate.
 fn subtrees(
     seed: &[u8; 32],
-    range: &Range<u32>,
+    range: &Range<u64>,
     below: Range<u64>,
     height: usize,
 ) -> (Vec<VrfValue>, Vec<Vec<VrfValue>>) {
@@ -232,9 +235,9 @@ fn subtrees(
 }
 
 /// Whether the subtree at height `level` and index `index` holds no slot of `range`.
-fn outside(range: &Range<u32>, level: usize, index: u64) -> bool {
+fn outside(range: &Range<u64>, level: usize, index: u64) -> bool {
     let below = index << level..(index + 1) << level;
-    below.end <= u64::from(range.start) || below.start >= u64::from(range.end)
+    below.end <= range.start || below.start >= range.end
 }
 
 fn surrogate(seed: &[u8; 32], level: usize, index: u64) -> VrfValue {
@@ -329,20 +332,21 @@ fn concat<const N: usize>(parts: &[&[u8]]) -> [u8; N] {
     out
 }
 
-/// The cached layer's height and its first and last node index. `None` if the range is empty or
-/// ends past `2^31`.
+/// `slots` with its end exclusive. `None` if it is empty.
+fn span(slots: &RangeInclusive<u32>) -> Option<Range<u64>> {
+    (!slots.is_empty()).then(|| u64::from(*slots.start())..u64::from(*slots.end()) + 1)
+}
+
+/// The cached layer's height and its first and last node index, for a range that is not empty.
 ///
 /// The height is half that of the range's subtree.
-fn layer(slots: &Range<u32>) -> Option<(usize, u32, u32)> {
-    if slots.is_empty() || slots.end > 1 << VRF_TREE_DEPTH {
-        return None;
-    }
-    let level = slots.len().next_power_of_two().ilog2().div_ceil(2) as usize;
-    Some((level, slots.start >> level, (slots.end - 1) >> level))
+fn layer(slots: &Range<u64>) -> (usize, u64, u64) {
+    let level = (slots.end - slots.start).next_power_of_two().ilog2().div_ceil(2) as usize;
+    (level, slots.start >> level, (slots.end - 1) >> level)
 }
 
 /// Whether `proof` reveals the secret of `slot` under `root`: the leaf commits to all of `slot`, and
-/// its 31 low bits choose the path.
+/// its 32 low bits choose the path.
 pub fn verify_vrf_proof(root: &VrfValue, slot: u64, proof: &VrfProof) -> bool {
     let leaf = shake36(&[VRF_LEAF_DOMAIN, &proof[0], &slot.to_le_bytes()]);
     keccak256::path_fold(leaf, slot as usize, &proof[1..], |_, _, [left, right]| {

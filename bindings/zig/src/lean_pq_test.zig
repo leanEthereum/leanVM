@@ -90,10 +90,10 @@ test "secret keys round trip through bytes" {
 
 test "VRF key opens its slots" {
     const seed: lpq.Seed = [_]u8{9} ** 32;
-    var key = try lpq.VrfKey.initPruned(seed, 100, 200);
+    var key = try lpq.VrfKey.initPruned(seed, 100, 199);
     defer key.deinit();
     var expected_root: lpq.VrfRoot = undefined;
-    _ = try std.fmt.hexToBytes(&expected_root, "300feb78ce982db1f7d08cbe9f8a998f5a3e417eebaac481df860d34ccf65fa92c4c709d");
+    _ = try std.fmt.hexToBytes(&expected_root, "3f3f2837e2e503f3f7b29d1e4a4bae1ff527f0e296b949544bb6fec9f958b7598d1266b8");
 
     const root = try key.root();
     try std.testing.expectEqual(expected_root, root);
@@ -106,20 +106,19 @@ test "VRF key opens its slots" {
 
     try std.testing.expectError(error.NativeFailure, key.proof(99));
     try std.testing.expectError(error.NativeFailure, key.proof(200));
-    try std.testing.expectError(error.NativeFailure, lpq.VrfKey.initPruned(seed, 5, 5));
-    try std.testing.expectError(error.NativeFailure, lpq.VrfKey.initPruned(seed, 0, (1 << 31) + 1));
+    try std.testing.expectError(error.NativeFailure, lpq.VrfKey.initPruned(seed, 5, 4));
 }
 
 test "VRF key loads from its cache" {
     const allocator = std.testing.allocator;
     const seed: lpq.Seed = [_]u8{9} ** 32;
-    var key = try lpq.VrfKey.initPruned(seed, 100, 200);
+    var key = try lpq.VrfKey.initPruned(seed, 100, 199);
     defer key.deinit();
     const cache = try key.cacheToBytes(allocator);
     defer allocator.free(cache);
 
     var root: lpq.VrfRoot = undefined;
-    _ = try std.fmt.hexToBytes(&root, "300feb78ce982db1f7d08cbe9f8a998f5a3e417eebaac481df860d34ccf65fa92c4c709d");
+    _ = try std.fmt.hexToBytes(&root, "3f3f2837e2e503f3f7b29d1e4a4bae1ff527f0e296b949544bb6fec9f958b7598d1266b8");
     var loaded = try lpq.VrfKey.fromCacheBytes(seed, root, cache);
     defer loaded.deinit();
     const reencoded = try loaded.cacheToBytes(allocator);
