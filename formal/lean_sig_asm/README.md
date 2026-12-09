@@ -1,10 +1,18 @@
 # Machine-code proofs of the leanSPHINCS verifier
 
-`formal/lean_sig_asm` proves that the x86-64 and AArch64 assembly that the pinned `rustc` emits for `lean_sphincs::verify` (`sphincs_verify`), and for the two bindings wrappers `sphincs_verify_bool` and `sphincs_verify_checked`, returns the verdict of `Sphincs.verifyWithKeccak` (`formal/Statement/LeanSphincs.lean`) on raw wire bytes. The proofs are over the instruction semantics of [Kraken](https://github.com/kevaundray/kraken) and the `Host` infrastructure of `formal/elf`.
+`formal/lean_sig_asm` proves, for the x86-64 and AArch64 assembly that the pinned `rustc` emits for the signature verifiers, the contracts of the functions that `lean_sphincs::verify` and `lean_xmss::verify` share: `memcpy`, `memset`, `keccak_f`, `Hasher::update`, `Hasher::finalize` and `keccak256::hash` (below). The proofs are over the instruction semantics of [Kraken](https://github.com/kevaundray/kraken) and the `Host` infrastructure of `formal/elf`.
 
-[`TCB.md`](TCB.md) says what the theorems prove, what is checked, what is trusted, and which shipped artifact holds the proved bytes.
+## Status of the leanSPHINCS verifier's proof
 
-## Statements
+The machine-code proof of the leanSPHINCS verifier itself (`sphincs_verify` and the two bindings wrappers, with the statements and theorems described below under "Statements" and "Theorems") is about the previous Rust, the 128-bit leanSPHINCS. It is not current for this branch, and it is not built or checked: its sources stay in the tree (`SphincsAsm/`, `Native/Sphincs/`, `NativeRustc/Sphincs/`, `NativeRustc{Arm,X64}/{Sphincs,SphincsVerify,LayerRead,Wrapper}`, the executables under `cli/` that import them), `lakefile.toml` builds none of them and `formal/check-all.sh` checks none of them.
+
+- The Linux bindings link the assembly pinned here (`rustc/asm/*.s`), which is compiled from the 144-bit Rust. Its machine code is not proved until the proof of the verifier is redone for it.
+- What is proved and checked is the shared functions below, the ingestion of the assembly (`wrappers.sh --check`, `faithful.sh`) and the reproducibility of the pinned assembly (`build.sh --check`).
+- Everything below that speaks of the theorems of `SphincsAsm` or of the linked-ELF checkers describes that previous proof.
+
+[`TCB.md`](TCB.md) says what the theorems prove, what is checked, what is trusted, and which shipped artifact holds the proved bytes, for the same previous proof.
+
+## Statements (the previous verifier, not built)
 
 The statement files are in `SphincsAsm/Statement/`. They import no proof (`formal/tools/statement-scan.py` checks it), and `.github/CODEOWNERS` names the owners of each file in their local import closure.
 
@@ -16,7 +24,7 @@ The statement files are in `SphincsAsm/Statement/`. They import no proof (`forma
 
 Their local import closure includes `Elf.{X64,Arm}.{Basic,Data,Restrict,Spec.*}`, `Elf.Arm.Host`, `Elf.{X64,Arm}.BinaryBridge`, `Elf.Binary.*`, `Elf.ElfWitness`, `Native.Sphincs.Layout` (`checkedErrorCode`), `NativeRustc{X64,Arm}.Rodata.Names` (the `.rodata` labels and `deadLabels`), and the ingested programs `NativeRustc{X64,Arm}.{Code,Wrapper.Code}.*`.
 
-## Theorems
+## Theorems (the previous verifier, not built)
 
 | Theorem | Module | States |
 | --- | --- | --- |
@@ -38,8 +46,9 @@ Each function meets its contract (`Spec entry Pre Post`) wherever its code is pl
 | `keccak_f` | `keccakF_spec` | `keccakF_spec` |
 | `Hasher::update` | `Hasher.Update.update_spec` | `Hasher.Update.update_spec` |
 | `Hasher::finalize` | `Hasher.Finalize.finalize_spec` | `Hasher.Finalize.finalize_spec` |
+| `keccak256::hash` | `Hasher.Hash.hash_spec` | `Hasher.Hash.hash_spec` |
 
-`update_spec` takes the contracts of `memcpy` and `keccak_f` as hypotheses, and `finalize_spec` takes those and, on x86-64, the contract of `memset`. `callees` (`Callees.lean`) closes them: from the five `Placed` facts alone, it gives `Callees`, the five contracts each at its function's entry.
+`update_spec` takes the contracts of `memcpy` and `keccak_f` as hypotheses, `finalize_spec` takes those and, on x86-64, the contract of `memset`, and `hash_spec` takes all three. `callees` (`Callees.lean`) closes them: from the six `Placed` facts alone, it gives `Callees`, the six contracts each at its function's entry. `hash_spec` says that the 32 bytes at the output become `Keccak.hashBytes`, the statement's Keccak-256 (`keccak256`) of the input. rustc compiles `keccak256::hash` for its callers' lengths, all shorter than a block: one padded block, right for lengths below 135 on AArch64 (it reads both pad bytes before it writes either) and below 136 on x86-64, which `HashPre` asks.
 
 - `Common.rc_data` (`Rodata.lean`): the table at `roundConstantsLabel` in the data of the shared functions' program (`Common.rodata`, ingested from rustc's assembly) is Keccak's round constants (`rcBytes`), checked by the kernel. `RcAt.of_table` derives `RcAt` from that table (`rcTable`) at its label, so a loader that places rustc's data meets it.
 - `Common.<Fn>.code_noZmmsDf` (x86-64): no shared function writes the vector registers or the direction flag, which the contracts do not mention; `Eventually.lift_stripZmmsDf` (`Elf.X64.Frame`) turns this into their preservation.
@@ -48,7 +57,7 @@ The root modules `NativeRustcX64.lean` and `NativeRustcArm.lean` pin the axioms 
 
 ## The shared functions: what a caller establishes
 
-A call meets the callee's precondition. Every precondition reads the arguments from the registers at entry. `Mapped` says that the bytes are data memory, `NoWrap` that they do not wrap around the address space, and `Apart` that two ranges are disjoint. The stack budgets are the constants `keccakFStack`, `updateStack` and `finalizeStack` of `Spec/Keccak.lean`. `RcAt` says that the 192 bytes of the round constants are at their label and apart from the stack. `HasherHolds` says that the 344 bytes at `h` are a hasher that has absorbed some input.
+A call meets the callee's precondition. Every precondition reads the arguments from the registers at entry. `Mapped` says that the bytes are data memory, `NoWrap` that they do not wrap around the address space, and `Apart` that two ranges are disjoint. The stack budgets are the constants `keccakFStack`, `updateStack`, `finalizeStack` and `hashStack` of `Spec/Keccak.lean`. `RcAt` says that the 192 bytes of the round constants are at their label and apart from the stack. `HasherHolds` says that the 344 bytes at `h` are a hasher that has absorbed some input.
 
 | contract | x86-64 (`Elf/X64/Spec/Mem.lean`, `NativeRustcX64/Spec/Keccak.lean`) | AArch64 (`Elf/Arm/Spec/Mem.lean`, `NativeRustcArm/Spec/Keccak.lean`) |
 | --- | --- | --- |
@@ -57,8 +66,10 @@ A call meets the callee's precondition. Every precondition reads the arguments f
 | `KeccakFPre` | `StackOk m keccakFStack`; `RcAt`; the 200-byte state `Mapped`, `NoWrap`, `Apart` from the stack and from the round constants | `StackOk m keccakFStack` (SP 16-byte aligned); `RcAt`; the state as on x86-64 |
 | `UpdatePre` | `StackOk m updateStack`; `RcAt`; `HasherHolds` at `h`; `h` (344 bytes) and `data` (`n` bytes) `Mapped`, `NoWrap`, `Apart` from each other and from the stack; `h` `Apart` from the round constants; `GotAt` for `memcpy`'s GOT slot, apart from the stack and `h` | as on x86-64, without `GotAt` |
 | `FinalizePre` | `StackOk m finalizeStack`; `RcAt`; `HasherHolds` at `h`; `h` (344 bytes) and `out` (32 bytes) `Mapped`, `NoWrap`, `Apart` from each other and from the stack; `out` `Apart` from the round constants; `GotAt` for the GOT slots of `memcpy` and `memset`, apart from the stack, `out` and `h` | as on x86-64, without `GotAt` |
+| `HashPre` | the length `n` below 136; `StackOk m hashStack`; `RcAt`; `data` (`n` bytes) and `out` (32 bytes) `Mapped`, `NoWrap`, `Apart` from the stack; `GotAt` for the GOT slots of `memcpy` and `memset`, apart from the stack | `n` below 135; the rest as on x86-64, without `GotAt` |
 
 - `memcpy`'s contract needs `dst` and `src` disjoint, so it does not cover `dst = src`.
+- `HashPre` does not separate `out` from `data` or the round constants: `keccak256::hash` writes the output after its last read of both.
 - The AArch64 `Spec` ends when the program counter reaches the return address in X30, so it holds before the function returns when X30 points into the function's own code: at step 0 when X30 is the entry, and after a few steps when it is a later instruction. An end theorem that should mean that the function ran also assumes that the return address lies outside the placed code; `retOf m ≠ entry` excludes only step 0.
 
 ## Trusted parts
@@ -108,17 +119,15 @@ From the repository root:
 
 ```sh
 formal/check-all.sh elf lean_sig_asm
-(cd bindings && cargo build --release -p lean-pq-native)
-formal/lean_sig_asm/run/empirical-check.sh --callers native,go
 ```
 
-- `formal/check-all.sh elf lean_sig_asm` runs the scanners, `rustc/build.sh --check`, the builds of `formal/elf` and `formal/lean_sig_asm` with the witnesses, `rustc/ingest/wrappers.sh --check`, `rustc/ingest/faithful.sh`, the axiom checks, and `formal/tools/kernel-replay.sh` on both projects. It needs `rustup` and `clang`.
+- `formal/check-all.sh elf lean_sig_asm` runs the scanners, `rustc/build.sh --check`, the builds of `formal/elf` and `formal/lean_sig_asm`, `rustc/ingest/wrappers.sh --check`, `rustc/ingest/faithful.sh`, the axiom checks, and `formal/tools/kernel-replay.sh` on both projects. It needs `rustup` and `clang`.
 - `formal/tools/kernel-replay.sh formal/elf formal/lean_sig_asm` runs the kernel replay alone, after a build: `leanchecker` adds every module of both projects, and of their Kraken closure, again through the kernel.
-- `run/empirical-check.sh` runs the checks on concrete inputs and binaries: the known-answer vectors, live snapshots and kernel-checked witnesses, the x86-64 CPU comparisons, the AArch64 lockstep against Unicorn, the linked-ELF checkers and their tests, the gate mutation tests, and Kraken's own tests. It needs `clang`, `llvm`, `gdb`, Go, and Python's `unicorn` package; `--callers python,node` also needs the Python and Node.js bindings built.
+- `run/` holds the empirical checks of the previous leanSPHINCS proof (`empirical-check.sh` and the scripts it calls, which build the executables that `lakefile.toml` no longer defines). Nothing runs them now.
 
-`.github/workflows/sig-asm-proofs.yml` runs all three, and the scanner tests, in one job.
+`.github/workflows/sig-asm-proofs.yml` runs the gate and the scanner tests in one job.
 
-## What the theorems do not cover
+## What the previous verifier's theorems do not cover
 
 - **Non-Linux targets**: macOS, Windows and other architectures compile the Rust crate (`proved_sphincs::USING_PROVED_ASM` is `false`).
 - **Vectorized or `std` builds**: workspace Cargo builds (`target-cpu=native` in `.cargo/config.toml`) and the crates' `std` feature are not the proved assembly.

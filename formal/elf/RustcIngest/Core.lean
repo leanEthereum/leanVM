@@ -346,6 +346,7 @@ def isPanic (sym : String) : Bool := panicSuffixes.any fun p => sym.endsWith p
 def shortName (sym : String) : Option String :=
   if sym == "memcpy" then some "Memcpy"
   else if sym == "memset" then some "Memset"
+  else if sym == "bcmp" then some "Bcmp"
   else if sym.endsWith "9panicking9panic_fmt" then some "PanicFmt"
   else if sym.endsWith "5index16slice_index_fail" then some "SliceIndexFail"
   else if sym.endsWith "6option13unwrap_failed" then some "UnwrapFailed"
@@ -354,8 +355,9 @@ def shortName (sym : String) : Option String :=
   else if sym.endsWith "9keccak2568keccak_f" then some "KeccakF"
   else if sym.endsWith "6Hasher6update" then some "Update"
   else if sym.endsWith "6Hasher8finalize" then some "Finalize"
+  else if sym.endsWith "9keccak2564hash" then some "Hash"
   else if sym.endsWith "4wots9wots_leaf" then some "WotsLeaf"
-  else if sym.endsWith "14LayerSignature4read" then some "LayerRead"
+  else if sym.endsWith "6scheme9tree_fold" then some "TreeFold"
   else none
 
 /-- A scheme's entry: `<scheme>_verify`. -/

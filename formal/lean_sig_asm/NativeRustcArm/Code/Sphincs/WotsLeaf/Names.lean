@@ -1,13 +1,12 @@
 module
 
-public import Kraken.AArch64.Syntax
 public meta import RustcIngest.Arm
 
 /-!
-# Ingested rustc code: `NativeRustcArm/Code/Sphincs/SphincsVerify/Part4.lean`
+# Ingested rustc code: `NativeRustcArm/Code/Sphincs/WotsLeaf/Names.lean`
 
 Written by `rustc/ingest/wrappers.sh`. `ingest_arm` elaborates this module's declarations from
 committed rustc assembly. `wrappers.sh --check` fails when this file is stale.
 -/
 
-ingest_arm "NativeRustcArm" "NativeRustcArm/Code/Sphincs/SphincsVerify/Part4.lean"
+ingest_arm "NativeRustcArm" "NativeRustcArm/Code/Sphincs/WotsLeaf/Names.lean"

@@ -1,8 +1,6 @@
 name = "lean-sig-asm"
 version = "0.1.0"
 defaultTargets = [
-  "SphincsAsmStatement",
-  "SphincsAsm",
   "Native",
   "NativeRustc",
   "NativeRustcArm",
@@ -54,26 +52,18 @@ name = "rustcX64WrapperInputs"
 path = "rustc/asm/wrapper-x86_64.s"
 
 # Statement-only definitions and end-theorem records (importing no proofs or Sym).
-[[lean_lib]]
-name = "SphincsAsmStatement"
-globs = ["SphincsAsm.Statement.+"]
-
 # Root theorem witnesses pinning `SphincsAsm.Statement.{X64,Arm}.Theorems` to Lean's three axioms.
-[[lean_lib]]
-name = "SphincsAsm"
-roots = ["SphincsAsm.X64", "SphincsAsm.Arm"]
-
 # Shared byte, codec, and Keccak model facts (scheme-independent).
 [[lean_lib]]
 name = "Native"
-globs = ["Native.+"]
+globs = ["Native.Bytes", "Native.Codec", "Native.Keccak.+"]
 
 [[lean_lib]]
 name = "NativeRustc"
-globs = ["NativeRustc.+"]
+globs = ["NativeRustc.Bytes", "NativeRustc.Digest", "NativeRustc.Keccak.+"]
 
 # Shared x86-64 and AArch64 callee proofs (`memcpy`, `memset`, `keccak_f`, `Hasher::update`,
-# `Hasher::finalize`) and short-input Keccak helpers, built on `formal/elf`. No roots: a root
+# `Hasher::finalize`, `keccak256::hash`) and short-input Keccak helpers, built on `formal/elf`. No roots: a root
 # would claim every module below it, the `Code` modules too, which belong to the `*Code` libraries
 # (their `needs` make the assembly an input of each `Code` module's trace).
 [[lean_lib]]
@@ -84,12 +74,7 @@ globs = [
   "NativeRustcArm.Callees",
   "NativeRustcArm.Hasher.+",
   "NativeRustcArm.InlineTh.+",
-  "NativeRustcArm.LayerRead.Glue",
   "NativeRustcArm.Rodata",
-  "NativeRustcArm.Sphincs",
-  "NativeRustcArm.SphincsVerify.+",
-  "NativeRustcArm.Wrapper.Exec",
-  "NativeRustcArm.Wrapper.Proof",
   "NativeRustcArm.KeccakF.+",
   "NativeRustcArm.Mem.+",
   "NativeRustcArm.Rodata",
@@ -106,12 +91,7 @@ globs = [
   "NativeRustcX64.Callees",
   "NativeRustcX64.Hasher.+",
   "NativeRustcX64.InlineTh.+",
-  "NativeRustcX64.LayerRead.Glue",
   "NativeRustcX64.Rodata",
-  "NativeRustcX64.Sphincs",
-  "NativeRustcX64.SphincsVerify.+",
-  "NativeRustcX64.Wrapper.Exec",
-  "NativeRustcX64.Wrapper.Proof",
   "NativeRustcX64.KeccakF.+",
   "NativeRustcX64.Mem.+",
   "NativeRustcX64.Mem",
@@ -143,52 +123,4 @@ name = "print-rustc-code-x64"
 root = "PrintRustcCodeX64"
 srcDir = "cli"
 
-[[lean_exe]]
-name = "check-sphincs-bytes-kat"
-root = "CheckSphincsBytesKat"
-srcDir = "cli"
-
-[[lean_exe]]
-name = "run-elf-x64"
-root = "RunElfX64"
-srcDir = "cli"
-
-[[lean_exe]]
-name = "run-elf-arm"
-root = "RunElfArm"
-srcDir = "cli"
-
-[[lean_exe]]
-name = "fuzz-kraken-x64"
-root = "FuzzKrakenX64"
-srcDir = "cli"
-
-[[lean_exe]]
-name = "check-linked-elf-x64"
-root = "CheckLinkedElfX64"
-srcDir = "cli"
-
-[[lean_exe]]
-name = "check-linked-elf-arm"
-root = "CheckLinkedElfArm"
-srcDir = "cli"
-
-[[lean_exe]]
-name = "fuzz-decoder-x64"
-root = "FuzzDecoderX64"
-srcDir = "cli"
-
-[[lean_exe]]
-name = "fuzz-decoder-arm"
-root = "FuzzDecoderArm"
-srcDir = "cli"
-
 # Non-vacuity witnesses of the linked-ELF statements on layouts of real linked ELFs (not a default target).
-[[lean_lib]]
-name = "SphincsAsmWitness"
-globs = ["SphincsAsm.Witness.+"]
-
-[[lean_exe]]
-name = "lockstep-arm"
-root = "LockstepArm"
-srcDir = "cli"

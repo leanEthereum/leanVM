@@ -1,5 +1,7 @@
 # What the leanSPHINCS machine-code proofs trust
 
+**Status.** This page describes the machine-code proof of the previous leanSPHINCS verifier, the 128-bit one. That proof is not current for this branch: its sources are in the tree, but `lakefile.toml` does not build them and `check-all.sh` does not check them. The Linux bindings link the assembly pinned in `rustc/asm`, compiled from the 144-bit Rust, whose machine code is not proved until the proof of the verifier is redone for it. Only the shared functions' contracts (`Hasher::update`, `Hasher::finalize`, `keccak256::hash`, `keccak_f`, `memcpy`, `memset`, [`README.md`](README.md)) and the ingestion of the assembly are proved and checked now. Read the rest of this page as the account of the previous proof.
+
 This page lists what stands between the Lean theorems of `formal/lean_sig_asm` and a verdict that a language binding returns on Linux. Each claim has one of three labels. **Proved**: a Lean theorem whose axioms are `propext`, `Classical.choice` and `Quot.sound`. **Checked**: a script, a test or an executable check that runs on concrete inputs or artifacts, and can miss a case. **Trusted**: no proof and no check. [`README.md`](README.md) says which build is proved, lists the statement files, and says how to run the gates.
 
 ## What is proved
