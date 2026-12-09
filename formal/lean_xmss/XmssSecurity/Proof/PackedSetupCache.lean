@@ -92,6 +92,20 @@ private theorem canonical_of_read (h : Hash) (p : PublicParameter) (u : Position
     · next lt => exact ⟨.node ⟨n,lt⟩ j,only_tweak h p (.merkle ⟨n,lt⟩ j) _ x atNode⟩
     · simp [Read] at atNode
 
+/-- Every entry in a supported setup cache came from evaluating the canonical tree. -/
+theorem canonical_of_entry (p : PublicParameter) (u : Position → Digest) (ends : Ends)
+    (root : Digest) (c : QueryCache HashSpec)
+    (run : (root,c) ∈ support ((simulateQ randomOracle (endpointNode p ends treeHeight Concrete.rootNode)).run ∅))
+    (x : HashInput) (w : HashOutput) (stored : c x = some w) :
+    ∃ s, x = canonicalInput (Concrete.replayHash c) p u ends s := by
+  have world : (root,c) ∈ support ((simulateQ HashSpec.romImpl
+      (liftM (endpointNode p ends treeHeight Concrete.rootNode) : OracleComp OracleWorld Digest)).run ∅) := by
+    rw [show HashSpec.romImpl = romImpl from rfl, simulate_lift_hash]
+    exact run
+  have read := read_of_insert (Concrete.replayHash c) _ ∅ world
+    (fun y v entry => by change c y = some v at entry; simp [Concrete.replayHash,entry]) x w rfl stored
+  exact canonical_of_read _ p u ends _ _ x read
+
 /-- At the start of the packed adversary's run, setup has inserted no noncanonical
 input at any structural site. This holds for every assignment of target digests. -/
 theorem packed_setup_clean (p : PublicParameter) (u : Position → Digest) (ends : Ends)
@@ -100,13 +114,7 @@ theorem packed_setup_clean (p : PublicParameter) (u : Position → Digest) (ends
     (targets : StructuralSite → Digest) :
     ¬ CacheHit p (canonicalInput (Concrete.replayHash c) p u ends) targets c := by
   rintro ⟨x,s,w,site,ne,stored,_⟩
-  have world : (root,c) ∈ support ((simulateQ HashSpec.romImpl
-      (liftM (endpointNode p ends treeHeight Concrete.rootNode) : OracleComp OracleWorld Digest)).run ∅) := by
-    rw [show HashSpec.romImpl = romImpl from rfl, simulate_lift_hash]
-    exact run
-  have read := read_of_insert (Concrete.replayHash c) _ ∅ world
-    (fun y v entry => by change c y = some v at entry; simp [Concrete.replayHash,entry]) x w rfl stored
-  obtain ⟨s',eq⟩ := canonical_of_read _ p u ends _ _ x read
+  obtain ⟨s',eq⟩ := canonical_of_entry p u ends root c run x w stored
   have loc := canonicalInput_atSite (Concrete.replayHash c) p u ends s'
   rw [← eq] at loc
   exact ne (eq.trans (congrArg _ (structuralSite_unique loc site)))
