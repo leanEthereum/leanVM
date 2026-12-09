@@ -40,6 +40,8 @@ structure Theorems
   /-- The batching of `NodeRelation`, over the model's `π`, is sound (`LeanVmGuest.lean`). -/
   batchingSound : LeanVM.Guest.Batch.BatchingSound
 
+  /-- Every successful full-key leanXMSS signature verifies. -/
+  leanXmssCorrect : LeanXmss.LeanXmssCorrect
   /-- leanXMSS is strongly unforgeable, for one key (`LeanXmss.lean`). -/
   leanXmssStronglyUnforgeable : LeanXmss.RandomPermutationModel.LeanXmssStronglyUnforgeable
   /-- leanSPHINCS is strongly unforgeable, for one key (`LeanSphincs.lean`). -/

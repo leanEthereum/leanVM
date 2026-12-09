@@ -12,7 +12,7 @@ What the end statements (`Statement/Theorems.lean`) do not prove.
 - Classical adversaries only, no quantum security.
 - leanXMSS's theorem is about the specification's key, one tree over all `2^32` one-time keys. A pruned key (a range of leaf indices, the subtrees outside it replaced by random surrogate nodes) is not the statement's scheme.
 - Each signature scheme's unforgeability game has one key (`Statement/SufCma.lean`, `forgeryGame`). Several keys of one seed, as pruned leanXMSS keys allow, are not covered.
-- Correctness is not proved for leanXMSS or leanSPHINCS: no end statement says that an honest signature verifies.
+- The leanXMSS correctness theorem covers every signature returned by the full-key signer. Correctness of honest leanSPHINCS signatures remains open.
 - A statement's digest binds the statement only up to a Keccak-256 collision.
 - A declared signature claim names a key and a message only up to a Keccak-256 collision: the guest hashes a signature's hinted claim cells without checking they are a claim's, so the witness may hold a claim by other cells with the same digest (`SignatureClaimsHeld`).
 - The Rust verifier and prover are tested against the Lean, not proved equal to it.
