@@ -200,10 +200,10 @@ fn hash_layout() {
     let message: Message = std::array::from_fn(|i| i as u8);
     let mut context = b"leanXMSS:n18:h32:w4v72T147".to_vec();
     context.resize(40, 0);
-    let input = [&r[..], &pp, &root, &[0x00, 0x28], &context, &message].concat();
-    assert_eq!(input.len(), 132);
+    let input = [&r[..], &pp, &root, &[0x00, 0x28], &context, &message, &e.to_be_bytes()].concat();
+    assert_eq!(input.len(), 136);
     let digest = keccak256::hash(&input);
-    assert_eq!(message_digest(&r, &pp, &root, &message), digest);
+    assert_eq!(message_digest(&r, &pp, &root, e, &message), digest);
     let msb_first: Vec<u8> = digest[..N]
         .iter()
         .flat_map(|b| [b >> 6, (b >> 4) & 3, (b >> 2) & 3, b & 3])
@@ -228,7 +228,17 @@ fn hash_layout() {
     };
     assert_eq!(bytes[..4], leaf_index.to_le_bytes());
     let r = &bytes[4..4 + N];
-    let digest = keccak256::hash(&[r, pp, root, &[0x00, 0x28], &context, &test_message()].concat());
+    let input = [
+        r,
+        pp,
+        root,
+        &[0x00, 0x28],
+        &context,
+        &test_message(),
+        &leaf_index.to_be_bytes(),
+    ]
+    .concat();
+    let digest = keccak256::hash(&input);
     let x: Vec<u32> = digest[..N]
         .iter()
         .flat_map(|b| [b >> 6, (b >> 4) & 3, (b >> 2) & 3, b & 3])

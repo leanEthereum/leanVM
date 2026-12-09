@@ -1,6 +1,6 @@
 //! leanXMSS over Keccak-256: one XMSS tree of height 32 over WOTS+C keys, as
 //! specified in the [leanXMSS specification], so a key signs at `2^32` leaf indices.
-//! A public key is 36 bytes, a signature 1894, and a verification 112 permutations.
+//! A public key is 36 bytes, a signature 1894, and a verification 113 permutations.
 //!
 //! [`key_gen`] builds the specification's key, hashing every one of its `2^32`
 //! one-time keys. [`LeanXmssExpandedSecretKey::pruned`] builds a key over a range of
@@ -11,7 +11,8 @@
 //!
 //! `Th(P, A, x) = H(P | A | x)` truncated to 18 bytes, `H` Keccak-256, with an 18-byte public parameter `P`, FIPS
 //! 205's 22-byte compressed address `A` and `x` the 18-byte values concatenated (the `hash` module). The message
-//! digest is `H(R | P | root | FRAME | M)`, FIPS 205's pure framing of a fixed context (the `wots` module).
+//! digest is `H(R | P | root | FRAME | M | BE32(leaf index))`, FIPS 205's pure framing of a fixed context, then the
+//! leaf index (the `wots` module).
 //!
 //! The default `std` feature provides the signing API. Verification works without std.
 //!
@@ -123,6 +124,6 @@ pub(crate) const VERIFY_PERMUTATIONS: usize =
 
 const _: () = assert!(V == 72 && TARGET_SUM < V * (CHAIN_LEN - 1));
 const _: () = assert!(PUB_KEY_SIZE == 36 && SIG_SIZE == 1894);
-const _: () = assert!(VERIFY_PERMUTATIONS == 112);
+const _: () = assert!(VERIFY_PERMUTATIONS == 113);
 // A leaf index is a leaf of the tree.
 const _: () = assert!(LOG_LIFETIME == 8 * LEAF_INDEX_SIZE);

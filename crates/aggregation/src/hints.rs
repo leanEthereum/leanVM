@@ -17,8 +17,8 @@ const _: () = {
     use {lean_sphincs::internals as sp, lean_xmss::internals as lx};
     assert!(sp::W * DIGIT_GROUP == 8 && lx::W == sp::W && sp::V == lx::V && sp::V.is_multiple_of(DIGIT_GROUP));
 };
-// The guest dispatches on a leaf index a window at a time.
-const _: () = assert!(lean_xmss::LOG_LIFETIME == 32 && lean_xmss::LOG_LIFETIME.is_multiple_of(LX_WINDOW));
+// The guest dispatches on a leaf index a window at a time, and its digest reads the index's bytes off the windows.
+const _: () = assert!(lean_xmss::LOG_LIFETIME == 32 && LX_WINDOW == 8);
 // The guest reads the leanSPHINCS digest as this shape lays it out: each FORS leaf index two halves of 5 bits, the
 // 280 bits filling the first call's 32 bytes and the second call's first three, then the tree index's three bytes, the
 // first holding the top leaf's two high bits, then the bottom leaf: a byte of index per layer below the top one, whose
@@ -121,7 +121,7 @@ pub(super) fn lean_xmss_hints(
     let (pp, e) = (pk_public_param(pk), sig.leaf_index());
     let index = u64::from(e);
     let windows = (0..lean_xmss::LOG_LIFETIME).step_by(LX_WINDOW).map(|s| index >> s);
-    let digest = message_digest(sig_randomizer(sig), pp, pk_root(pk), message);
+    let digest = message_digest(sig_randomizer(sig), pp, pk_root(pk), e, message);
     let x = codeword(&digest).ok_or(AggregateError::InvalidSignature)?;
     let values = sig_chain_values(sig);
     let ends: [Digest; V] = std::array::from_fn(|i| {

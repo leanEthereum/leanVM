@@ -255,7 +255,7 @@ mod tests {
         signature: &LeanXmssSignature,
     ) -> ([u8; V], Digest) {
         let e = signature.leaf_index;
-        let x = digits(&message_digest(&signature.randomizer, pp, root, message));
+        let x = digits(&message_digest(&signature.randomizer, pp, root, e, message));
         let end = |i| {
             let at = x[i] as usize;
             chain(pp, e, i, at, CHAIN_LEN - 1 - at, signature.chain_values[i])
@@ -275,7 +275,7 @@ mod tests {
         let pp = &pk.public_param;
         let signed = sign(&sk, &message, e);
         for target in [TARGET_SUM - 1, TARGET_SUM, TARGET_SUM + 1] {
-            let (randomizer, x) = randomizer_of_sum(pp, &pk.merkle_root, &message, target);
+            let (randomizer, x) = randomizer_of_sum(pp, &pk.merkle_root, e, &message, target);
             let signature = LeanXmssSignature {
                 randomizer,
                 chain_values: wots_open(pp, &seed, e, &x),
@@ -291,6 +291,34 @@ mod tests {
                 "digit sum {target}"
             );
         }
+    }
+
+    /// The digest binds the leaf index: a signature moved to the key's other leaf index, with the same randomizer and
+    /// message and that index's chains opened at the same codeword, does not verify, though its chains and its path
+    /// reach the root under that codeword.
+    #[test]
+    fn verify_binds_the_leaf_index() {
+        let (key_seed, message) = ([3; SECRET_KEY_LEN], [9; MESSAGE_LEN]);
+        let sk = LeanXmssExpandedSecretKey::pruned(&key_seed, 5..=6).unwrap();
+        let (pk, seed) = (sk.public_key, scheme_seed(&key_seed));
+        let (pp, root) = (&pk.public_param, &pk.merkle_root);
+        let signed = sign(&sk, &message, 5);
+        let x = codeword(&message_digest(&signed.randomizer, pp, root, 5, &message)).unwrap();
+        let moved = LeanXmssSignature {
+            leaf_index: 6,
+            randomizer: signed.randomizer,
+            chain_values: wots_open(pp, &seed, 6, &x),
+            path: sk.tree.path(pp, &seed, 6),
+        };
+        let end = |i: usize| {
+            let at = x[i] as usize;
+            chain(pp, 6, i, at, CHAIN_LEN - 1 - at, moved.chain_values[i])
+        };
+        let node = |level, j, children: &[Digest; 2]| node(pp, level, j as u32, children);
+        let leaf = wots_pk(pp, 6, &core::array::from_fn(end));
+        assert_eq!(keccak256::path_fold(leaf, 6, &moved.path, node), *root);
+        assert!(verify(&pk, &message, &signed));
+        assert!(!verify(&pk, &message, &moved));
     }
 
     /// A known answer of the specification's key, byte for byte: the signature verifies, and the public parameter
@@ -434,7 +462,7 @@ mod tests {
         case("public_param", &flip(&pkb, N), &message, &sigb);
         case("message", &pkb, &flip(&message, 0), &sigb);
         for target in [TARGET_SUM - 1, TARGET_SUM + 1] {
-            let (randomizer, x) = randomizer_of_sum(&pp, &pk.merkle_root, &message, target);
+            let (randomizer, x) = randomizer_of_sum(&pp, &pk.merkle_root, e, &message, target);
             let forged = LeanXmssSignature {
                 randomizer,
                 chain_values: wots_open(&pp, &seed, e, &x),

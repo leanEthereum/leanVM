@@ -499,61 +499,6 @@ fn hash_group<S: Lane>(inputs: &[u8], len: usize, state: &[u64; STATE_LANES], ou
     S::digests(&st, out);
 }
 
-/// Lanes a value of [`digest_lanes_from`] covers, and lanes of the digest it returns.
-pub const VALUE_LANES: usize = 3;
-
-/// The first [`VALUE_LANES`] lanes of the digest of `template`'s input with `values[i]` XORed into its lanes
-/// `at..at + VALUE_LANES`, into `out[i]`. `template` is that input's [`final_state`](crate::final_state) with the
-/// bytes the values cover zero, so a value costs one permutation.
-pub fn digest_lanes_from(
-    template: &[u64; STATE_LANES],
-    at: usize,
-    values: &[[u64; VALUE_LANES]],
-    out: &mut [[u64; VALUE_LANES]],
-) {
-    // The final block ends in padding, so the value stops before its last lane.
-    assert!(at + VALUE_LANES < RATE_LANES && values.len() == out.len());
-    dispatch!(
-        digest_lanes_with(
-            template: &[u64; STATE_LANES],
-            at: usize,
-            values: &[[u64; VALUE_LANES]],
-            out: &mut [[u64; VALUE_LANES]],
-        )
-    )
-}
-
-/// [`digest_lanes_from`] on backend `S`, [`Lane::WIDTH`] values at a time and the remainder one at a time.
-#[inline(always)]
-fn digest_lanes_with<S: Lane>(
-    template: &[u64; STATE_LANES],
-    at: usize,
-    values: &[[u64; VALUE_LANES]],
-    out: &mut [[u64; VALUE_LANES]],
-) {
-    let groups = values.chunks_exact(S::WIDTH);
-    let rest = groups.remainder();
-    for (values, out) in groups.zip(out.chunks_exact_mut(S::WIDTH)) {
-        let mut st = splat_all::<S>(template);
-        for j in 0..VALUE_LANES {
-            st[at + j] = st[at + j].xor(gather(|l| values[l][j]));
-        }
-        permute_first_row(&mut st);
-        let lanes: [_; VALUE_LANES] = core::array::from_fn(|j| scatter(st[j]));
-        for (l, out) in out.iter_mut().enumerate() {
-            *out = core::array::from_fn(|j| lanes[j][l]);
-        }
-    }
-    for (value, out) in rest.iter().zip(&mut out[values.len() - rest.len()..]) {
-        let mut state = *template;
-        for (lane, word) in state[at..].iter_mut().zip(value) {
-            *lane ^= word;
-        }
-        keccak_f(&mut state);
-        *out = *state.first_chunk().unwrap();
-    }
-}
-
 /// The x86 backends. Their methods run only once `cpu_has!` has found their feature: inlined into the function
 /// `dispatch!` compiles with it, or out of line in tests.
 #[cfg(all(target_arch = "x86_64", target_feature = "sse2"))]
@@ -881,17 +826,6 @@ mod tests {
             let (got, want) = unsafe { (got.assume_init_ref(), want.assume_init_ref()) };
             assert_eq!(got, want, "{name} hash_many {len}");
         }
-
-        let values: Vec<[u64; VALUE_LANES]> = (1..4 * w + 4)
-            .map(|i| core::array::from_fn(|j| (i << j).wrapping_mul(0x9E37_79B9_7F4A_7C15)))
-            .collect();
-        let (mut got, mut want) = (
-            vec![[0; VALUE_LANES]; values.len()],
-            vec![[0; VALUE_LANES]; values.len()],
-        );
-        digest_lanes_with::<S>(&template, 3, &values, &mut got);
-        digest_lanes_with::<u64>(&template, 3, &values, &mut want);
-        assert_eq!(got, want, "{name} digest_lanes_from");
     }
 
     /// The entry points pick the widest backend the CPU runs, not a narrower one.

@@ -36,10 +36,11 @@ pub(super) fn claim_list_digest<const W: usize>(claims: impl IntoIterator<Item =
 }
 
 /// A claim's cells, either scheme's: `P` as `QP0 = (0, P[0..8])` and `QP1 = (P[8..16], P[16..18])`, the lanes a hash
-/// input's odd layout reads it in, then the message digest's input `R | P | root | FRAME | M` padded to its one block,
+/// input's odd layout reads it in, then the first block of the message digest's input, leanSPHINCS's
+/// `R | P | root | FRAME | M` padded or leanXMSS's `R | P | root | FRAME | M | BE32(leaf index)` with the index zero,
 /// `R` zero, as its lanes 2 to 7 and 12 to 16 two a cell (`M2` the last lane and zero). The guest reads FRAME's lanes 8
-/// to 11 as constants ([`frame_cells`]) and hints `R`.
-fn packed_claim_cells(p: &[u8; 18], input: &[u8; DIGEST_INPUT_LEN]) -> [F128; LX_INPUT] {
+/// to 11 as constants ([`frame_cells`]), hints `R` and adds the leaf index to lane 16.
+fn packed_claim_cells(p: &[u8; 18], input: &[u8]) -> [F128; LX_INPUT] {
     let lanes = digest_lanes(input);
     let lane = |bytes: &[u8]| {
         let mut out = [0; 8];
@@ -63,20 +64,19 @@ fn packed_claim_cells(p: &[u8; 18], input: &[u8; DIGEST_INPUT_LEN]) -> [F128; LX
 pub(super) const LX_CLAIM: usize = 2;
 pub(super) const LX_INPUT: usize = 8;
 
-/// The message digest's input, both schemes': `R` 18 bytes, `P` and the root, FRAME, `M`.
-const DIGEST_INPUT_LEN: usize = 132;
-
-/// The rate lanes of the message digest's one block.
-fn digest_lanes(input: &[u8; DIGEST_INPUT_LEN]) -> [u64; 17] {
+/// The rate lanes of the message digest's first block, its input of at most a block, padded if shorter.
+fn digest_lanes(input: &[u8]) -> [u64; 17] {
     let mut block = [0; keccak256::RATE];
     block[..input.len()].copy_from_slice(input);
-    block[input.len()] ^= keccak256::PAD_FIRST;
-    block[keccak256::RATE - 1] ^= keccak256::PAD_LAST;
+    if input.len() < keccak256::RATE {
+        block[input.len()] ^= keccak256::PAD_FIRST;
+        block[keccak256::RATE - 1] ^= keccak256::PAD_LAST;
+    }
     std::array::from_fn(|l| u64::from_le_bytes(block[8 * l..][..8].try_into().unwrap()))
 }
 
 /// FRAME's lanes 8 to 11 of a message digest's block, two cells, the same for every claim of a scheme.
-fn frame_cells(input: &[u8; DIGEST_INPUT_LEN]) -> [F128; 2] {
+fn frame_cells(input: &[u8]) -> [F128; 2] {
     let lanes = digest_lanes(input);
     [F128::new(lanes[8], lanes[9]), F128::new(lanes[10], lanes[11])]
 }
@@ -87,11 +87,11 @@ pub(super) fn lean_xmss_claim_cells(claim: &LeanXmssClaim) -> [F128; LX_CLAIM] {
     cell_hash(lean_xmss_claim_input(claim))
 }
 
-/// The cells a leanXMSS claim is the hash of ([`packed_claim_cells`]).
+/// The cells a leanXMSS claim is the hash of ([`packed_claim_cells`]): a claim holds no leaf index.
 pub(super) fn lean_xmss_claim_input((pk, message): &LeanXmssClaim) -> [F128; LX_INPUT] {
     use lean_xmss::internals::{RANDOMIZER_LEN, digest_input, pk_public_param, pk_root};
     let p = pk_public_param(pk);
-    packed_claim_cells(p, &digest_input(&[0; RANDOMIZER_LEN], p, pk_root(pk), message))
+    packed_claim_cells(p, &digest_input(&[0; RANDOMIZER_LEN], p, pk_root(pk), 0, message))
 }
 
 /// leanXMSS's FRAME cells.
@@ -101,15 +101,16 @@ pub(super) fn lean_xmss_frame_cells() -> [F128; 2] {
         &[0; 18],
         &[0; 18],
         &[0; 18],
+        0,
         &[0; lean_xmss::MESSAGE_LEN],
     ))
 }
 const _: () = {
     use lean_xmss::internals::*;
-    // R, P and the root end in lane 6, FRAME fills lanes 6 to 11 and M starts at lane 12, its end and the padding in
-    // lane 16.
+    // R, P and the root end in lane 6, FRAME fills lanes 6 to 11 and M starts at lane 12, its end and the leaf index in
+    // lane 16, the padding a second block.
     assert!(RANDOMIZER_LEN + PUBLIC_PARAM_LEN + N == 54 && FRAME.len() == 42 && lean_xmss::MESSAGE_LEN == 36);
-    assert!(DIGEST_INPUT_LEN == 132 && keccak256::RATE == 136);
+    assert!(DIGEST_INPUT_LEN == 136 && keccak256::RATE == 136);
 };
 
 /// A leanSPHINCS claim's [`packed_claim_cells`], `P` being `PK.seed`: what the guest hints and hashes.

@@ -47,8 +47,8 @@ leanXMSS is a stateful hash-based signature scheme: XMSS~\cite{RFC8391} of heigh
   \item \textbf{Target: NIST security level~1}~\cite{NISTPQC}, with 143 bits of classical security proved in Lean, per hash call of the adversary itself (Section~\ref{sec:security}).
   \item \textbf{Public key: 36 bytes.}
   \item \textbf{Signature: 1894 bytes} ($4+18+1296+576$: the leaf index, the randomizer, the chain values and the path).
-  \item \textbf{Verification: 112 permutations} of Keccak-f.
-  \item \textbf{Grinding: $\approx2^{17.0}$ randomizer trials per signature} on average, one permutation each.
+  \item \textbf{Verification: 113 permutations} of Keccak-f.
+  \item \textbf{Grinding: $\approx2^{17.0}$ randomizer trials per signature} on average, two permutations each.
   \item \textbf{Key generation: $299\cdot2^{32}\approx2^{40.2}$ permutations}: 80 minutes at $2^{28}$ permutations per second.
 \end{itemize}
 \end{abstract}
@@ -142,16 +142,16 @@ To sign a message $m$ at $\idx$, the signer signs $m$ with key $\idx$ and attach
 \draw[flow] (2,4.32) -- (2,5.84);
 \node[note,anchor=west] at (2.08,5.6) {$\idx$};
 % The digest: its digits pick the revealed positions.
-\node[stage] at (-6.2,3.35) {1};
+\node[stage] at (-6.2,3.75) {1};
 \node[dark] (msg) at (-4.3,3.75) {message $m$, randomizer $\rho$};
-\node[dark,align=center] (dig) at (-4.3,2.95) {$D$, $18$ bytes of\\$\hash(\rho\concat P\concat\rootnode\concat\mathsf{F}\concat m)$};
+\node[dark,align=center] (dig) at (-4.3,2.95) {$D$, $18$ bytes of $\hash(\rho\concat P\concat\rootnode$\\$\concat\,\mathsf{F}\concat m\concat\mathsf{BE}_{32}(\idx))$};
 \node[dark,align=center] (cw) at (-4.3,2.0) {a codeword: its 72 digits\\sum to $T=147$};
 \draw[flow] (msg) -- (dig);
 \draw[flow] (dig) -- (cw);
 \draw[flow] (cw.south) -- (-4.3,0.82) -- (-1.2,0.82);
 \node[note,align=center] at (0,0.2) {the signature holds $y_i=C_{i,x_i}$, the value of chain $i$ at position $x_i$\\the verifier walks each chain to position 3: $3v-T=69$ hash steps in all};
 \end{tikzpicture}
-\caption{Verifying a signature at leaf index $\idx$, from bottom to top. (1)~The digest of the randomizer, the key and the message must be a codeword. (2)~Its digit $x_i$ names a position of chain $i$ of key $\idx$: the signature holds the chain's value there, and the verifier walks it to the chain's end. The positions before it, down to the start, which derives from the seed, are never revealed. (3)~The 72 ends hash to the key's leaf. (4)~The verifier folds the leaf with the 32 siblings $\pi_0,\dots,\pi_{31}$ of the signature, the middle levels dotted, and accepts if it reaches the public key.}
+\caption{Verifying a signature at leaf index $\idx$, from bottom to top. (1)~The digest of the randomizer, the key, the message and the leaf index must be a codeword. (2)~Its digit $x_i$ names a position of chain $i$ of key $\idx$: the signature holds the chain's value there, and the verifier walks it to the chain's end. The positions before it, down to the start, which derives from the seed, are never revealed. (3)~The 72 ends hash to the key's leaf. (4)~The verifier folds the leaf with the 32 siblings $\pi_0,\dots,\pi_{31}$ of the signature, the middle levels dotted, and accepts if it reaches the public key.}
 \label{fig:sig}
 \end{figure}
 
@@ -193,18 +193,18 @@ and its leaf is $X_{0,e}=\Th(P,\addr_{\mathrm{leaf}}(e),C_{0,3}\concat\cdots\con
 \]
 one per chain, a byte's four digits most significant first, as FIPS~205's WOTS$^+$ reads a message. It is a codeword when $\sum_{i<v}x_i=T$. Distinct codewords are incomparable, each having a digit smaller than the other's, so the chain values revealed for one codeword never sign another. This replaces the Winternitz checksum.
 
-\paragraph{The message digest.} Under the randomizer $\rho$, the digest of $m$ is the first $n$ bytes of
+\paragraph{The message digest.} Under the randomizer $\rho$, the digest of $m$ at key $e$ is the first $n$ bytes of
 \[
-  \hash\bigl(\rho\concat P\concat\rootnode\concat\mathsf{F}\concat m\bigr),
+  \hash\bigl(\rho\concat P\concat\rootnode\concat\mathsf{F}\concat m\concat\mathsf{BE}_{32}(e)\bigr),
 \]
-a 132-byte input, one block of Keccak-256, $\rootnode$ the public key's root.
+a 136-byte input, one block of Keccak-256 and a second for the padding, $\rootnode$ the public key's root. With the leaf index in the input, a forger's search over randomizers targets the codeword of one key, not those of all $2^{32}$ keys.
 
 \paragraph{Signing.} $\OtsSign(e,m)$ computes
 \[
   R_0=\Th\bigl(P,\addr_{\mathrm{rnd}}(e),S\concat m\bigr),\qquad
   \rho_c=\LE_{144}\bigl((\LE^{-1}(R_0)+c)\bmod2^{144}\bigr),
 \]
-takes the least $c<\amax$ for which the digest $D_c$ of $m$ under $\rho_c$ is a codeword $x$, and returns $\rho=\rho_c$ and the chain values $y_i=C_{i,x_i}$, or $\bot$ if no $c<\amax$ does. It is deterministic. The layout is chosen so that every trial costs exactly one permutation: $\rho_c$ is a sum rather than a hash, and the digest's input is one block.
+takes the least $c<\amax$ for which the digest $D_c$ of $m$ under $\rho_c$ is a codeword $x$, and returns $\rho=\rho_c$ and the chain values $y_i=C_{i,x_i}$, or $\bot$ if no $c<\amax$ does. It is deterministic. The layout is chosen so that every trial costs exactly two permutations: $\rho_c$ is a sum rather than a hash, and the digest's input fills one block, the padding a second.
 
 \paragraph{Recovering the leaf.} $\OtsLeaf(e,m,\rho,y)$ recomputes $D$, returns $\bot$ unless it is a codeword $x$, walks each $y_i$ from position $x_i$ to position $3$, and hashes the ends into the leaf.
 
@@ -240,13 +240,13 @@ The path of key $e$ is $\pi=(\pi_0,\dots,\pi_{h-1})$ with $\pi_\lambda=X_{\lambd
 \]
 It accepts exactly when $\OtsLeaf$ does not fail and $X=\rootnode$.
 
-\paragraph{Verification cost.} A $k$-byte input costs $\lfloor k/136\rfloor+1$ permutations of Keccak-f[1600]. Verification costs 1 for the digest (132 bytes), $3v-T=69$ for the chains (58 bytes each), 10 for the leaf (1336 bytes) and 32 for the path (76 bytes each): 112 in all.
+\paragraph{Verification cost.} A $k$-byte input costs $\lfloor k/136\rfloor+1$ permutations of Keccak-f[1600]. Verification costs 2 for the digest (136 bytes), $3v-T=69$ for the chains (58 bytes each), 10 for the leaf (1336 bytes) and 32 for the path (76 bytes each): 113 in all.
 
 \paragraph{Signing cost.} Key generation builds the tree, in $299\cdot2^h+1\approx2^{40.2}$ permutations: 2 for $S$ and $P$, then per key 72 for the chain starts, $3v=216$ chain steps and 10 for the leaf, then $2^h-1$ nodes. A key pays this cost once: 80 minutes at $2^{28}$ permutations per second. A digest is a codeword with probability
 \[
   p=[z^{T}](1+z+z^2+z^3)^{v}/2^{144}\approx2^{-16.99},
 \]
-so a signature takes about $2^{17.0}$ trials on average, one permutation each, and all $\amax$ trials fail with probability below $\exp(-2^{15})$. A signer that keeps the nodes from level $c$ up recomputes the rest of a path from $2^c$ keys, in fewer than $299\cdot2^c$ permutations.
+so a signature takes about $2^{17.0}$ trials on average, two permutations each, and all $\amax$ trials fail with probability below $\exp(-2^{15})$. A signer that keeps the nodes from level $c$ up recomputes the rest of a path from $2^c$ keys, in fewer than $299\cdot2^c$ permutations.
 
 \section{Security}
 \label{sec:security}
@@ -301,7 +301,7 @@ $\addr_{\mathrm{node}}(\lambda,j)$ & $\mathsf{enc}(2,0,\lambda,j)$ & $\addr_{\ma
 \bottomrule
 \end{tabular}
 \end{center}
-Each type's fields give back the call: the key, chain and position of a chain step or start, the key of a leaf, the level and index of a node or a surrogate node, and the key of a first randomizer. The message digest has no address: its input is the only one of 132 bytes, an addressed input being 58, 72, 76, 80, 108 or 1336 bytes. In a hash input the address is bytes 18 to 39: the key pair is bytes 28 to 31, and the two words, which a verifier's call site fixes but for a node's index, bytes 32 to 39.
+Each type's fields give back the call: the key, chain and position of a chain step or start, the key of a leaf, the level and index of a node or a surrogate node, and the key of a first randomizer. The message digest has no address: its input is the only one of 136 bytes, an addressed input being 58, 72, 76, 80, 108 or 1336 bytes. In a hash input the address is bytes 18 to 39: the key pair is bytes 28 to 31, and the two words, which a verifier's call site fixes but for a node's index, bytes 32 to 39.
 
 \section{Pruned keys}
 \label{sec:pruned}

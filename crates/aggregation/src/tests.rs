@@ -230,14 +230,14 @@ fn protocol_version_pins_the_guest() {
         .collect();
     assert_eq!(
         (PROTOCOL_VERSION, iv.as_str()),
-        (6, "b543d51600636b6fb99498084d73b9c46fdec0a9a952976ca35cc3c80db8cfb3"),
+        (6, "11547e39f2e8e58dbbca7f43ffafa8450a04cd5a4a3f17159233c735f866e33c"),
         "the guest changed: bump PROTOCOL_VERSION"
     );
 }
 
 /// A leanXMSS claim's cells and a signature's witness are the native verification's inputs as the guest's rows read
-/// them: the claim the hash of its hinted cells, which with the hinted randomizer and FRAME's cells spell the digest's
-/// block, their first two `P`,
+/// them: the claim the hash of its hinted cells, which with the hinted randomizer, FRAME's cells and the leaf index
+/// spell the digest's first block, their first two `P`,
 /// the stream the one-time key's input with every end where its chain's last step writes it, and the guest's padding
 /// cells.
 #[test]
@@ -275,9 +275,12 @@ fn lean_xmss_witness_is_the_native_verification() {
     }
     block.extend(&bytes(&cells[7])[..8]);
     assert_eq!(bytes(&cells[7])[8..], [0; 8]);
-    let digest = message_digest(sig_randomizer(&sig), pk_public_param(&pk), pk_root(&pk), &message);
-    assert_eq!(keccak256::hash(&block[..DIGEST_INPUT_LEN]), digest);
-    assert_eq!(block[DIGEST_INPUT_LEN..], [1, 0, 0, 0x80]);
+    // The block's last four bytes, the leaf index's, are zero in the claim: the guest adds them.
+    let e = sig.leaf_index();
+    assert_eq!(block[DIGEST_INPUT_LEN - 4..], [0; 4]);
+    block[DIGEST_INPUT_LEN - 4..].copy_from_slice(&e.to_be_bytes());
+    let digest = message_digest(sig_randomizer(&sig), pk_public_param(&pk), pk_root(&pk), e, &message);
+    assert_eq!(keccak256::hash(&block), digest);
     // The stream: grid cell m at m - 3, end i at byte 40 + 18 i, the padding's two cells as the guest pins them.
     let grid = &stream("lx_stream")[0];
     assert_eq!(grid.len(), 83);
@@ -530,10 +533,11 @@ impl CraftedKey {
         Self { e, starts, path, pk }
     }
 
-    /// The first randomizer, counting up from zero, under which the digits of the key's digest of [`message`] sum
-    /// to `sum`, and those digits.
+    /// The first randomizer, counting up from zero, under which the digits of the key's digest of [`message`] at leaf
+    /// index `e` sum to `sum`, and those digits.
     fn randomizer(
         &self,
+        e: u32,
         sum: usize,
     ) -> (
         [u8; lean_xmss::internals::RANDOMIZER_LEN],
@@ -546,7 +550,7 @@ impl CraftedKey {
             r
         });
         let root = pk_root(&self.pk);
-        let mut trials = trials.map(|r| (r, digits(&message_digest(&r, &Self::PP, root, &message()))));
+        let mut trials = trials.map(|r| (r, digits(&message_digest(&r, &Self::PP, root, e, &message()))));
         trials
             .find(|(_, x)| x.iter().map(|&d| usize::from(d)).sum::<usize>() == sum)
             .unwrap()
@@ -607,6 +611,7 @@ fn forge_path_index(e: u32) -> Forgery {
 /// chain starts the test holds:
 /// - the target sum: an opening consistent but for its digit sum, one less or one more;
 /// - the digits: digits other than the digest's, of the target sum, with the chain values they open;
+/// - the digest's index: the codeword of another leaf index's digest under the same randomizer, opened at this one;
 /// - the index: a one-time key at one leaf index under a path folded as another's, the path's index hinted;
 /// - the root: the same key, with honest hints.
 ///
@@ -617,7 +622,7 @@ fn forged_lean_xmss_signatures_are_rejected() {
     let message = message();
     let (e, other) = (0xB2D0_5EFF, 0x4D2F_A100);
     let (key, split) = (CraftedKey::new(e, e), CraftedKey::new(e, other));
-    let (randomizer, x) = key.randomizer(TARGET_SUM);
+    let (randomizer, x) = key.randomizer(e, TARGET_SUM);
     let signed = key.signature(&randomizer, &x);
     assert!(lean_xmss::verify(&key.pk, &message, &signed));
     let (opening, index) = (forge_opening(&key, &signed, x), forge_path_index(e));
@@ -630,7 +635,7 @@ fn forged_lean_xmss_signatures_are_rejected() {
 
     let mut cases: Vec<(String, &CraftedKey, &LeanXmssSignature, LeanXmssSignature, Forgery)> = Vec::new();
     for sum in [TARGET_SUM - 1, TARGET_SUM + 1] {
-        let (randomizer, x) = key.randomizer(sum);
+        let (randomizer, x) = key.randomizer(e, sum);
         let forged = key.signature(&randomizer, &x);
         let forgery = forge_opening(&key, &forged, x);
         cases.push((format!("digit sum {sum}"), &key, &signed, forged, forgery));
@@ -642,8 +647,12 @@ fn forged_lean_xmss_signatures_are_rejected() {
     let forged = key.signature(&randomizer, &moved);
     let forgery = forge_opening(&key, &forged, moved);
     cases.push(("digits not the digest's".into(), &key, &signed, forged, forgery));
+    let (other_randomizer, other_x) = key.randomizer(other, TARGET_SUM);
+    let forged = key.signature(&other_randomizer, &other_x);
+    let forgery = forge_opening(&key, &forged, other_x);
+    cases.push(("digest at another index".into(), &key, &signed, forged, forgery));
     // The digest binds the root, so the split key signs under its own randomizer.
-    let (split_randomizer, split_x) = split.randomizer(TARGET_SUM);
+    let (split_randomizer, split_x) = split.randomizer(e, TARGET_SUM);
     let at_key = split.signature(&split_randomizer, &split_x);
     let (forgery, none): (_, Forgery) = (forge_path_index(other), Box::new(|_| {}));
     cases.push(("index not the path's".into(), &split, &at_key, at_key.clone(), forgery));
@@ -2091,6 +2100,7 @@ fn malformed_raw_signatures_are_errors() {
                 r,
                 lean_xmss::internals::pk_public_param(&pk),
                 lean_xmss::internals::pk_root(&pk),
+                0,
                 &message,
             );
             lean_xmss::internals::codeword(&digest).is_none()

@@ -11,7 +11,7 @@
 //!     one-time     WOTS+C: w = 2, v = 72 chains, digit sum T = 147
 //!     tree         one XMSS tree of height 32, each leaf signing one message
 //!     lifetime     2^32 leaf indices
-//!     verify       112 Keccak permutations
+//!     verify       113 Keccak permutations
 //! ```
 //!
 //! A leaf index plays the paper's epoch.

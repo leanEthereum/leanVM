@@ -497,8 +497,8 @@ LX_WINDOW = LX_WINDOW_PLACEHOLDER
 LX_WINDOWS = LX_HEIGHT // LX_WINDOW
 LX_WINDOW_ARMS = 2 ** LX_WINDOW
 # A claim is two cells, the Keccak-256 of its LX_INPUT hash-ready cells: QP0, QP1, then the digest input's lanes 2
-# (without R's two bytes) to 7 and 12 to 16, two a cell. LX_INPUT_PAD is their hash's padding, lane 16 in the even
-# layout's last cell.
+# (without R's two bytes) to 7 and 12 to 16, two a cell, the leaf index zero in lane 16. LX_INPUT_PAD is their hash's
+# padding, lane 16 in the even layout's last cell.
 LX_CLAIM = 2
 LX_INPUT = 8
 LX_INPUT_PAD = 2 ** 63 + 1
@@ -4408,9 +4408,16 @@ def verify_lean_xmss(signer):
     stream[LX_STREAM - 2] = 1
     stream[LX_STREAM - 1] = 2 ** 63
 
-    # The digest Keccak-256(R | P | root | FRAME | M), one even row: R hinted, the claim's cells, FRAME's constants.
+    # The digest Keccak-256(R | P | root | FRAME | M | BE32(leaf)), two even rows. The first: R hinted, the claim's
+    # cells, FRAME's constants, and lane 16 the claim's with the leaf index's bytes at bytes 4 to 7, most significant
+    # first, byte w of the index being his[w] + x^8 his[w + 1] (a window is a byte). The second: the padding.
+    lane16 = c[7] + his[LX_WINDOWS - 1] * GEN ** 32
+    for w in unroll(0, LX_WINDOWS - 1):
+        lane16 = lane16 + (his[w] + his[w + 1] * GEN ** 8) * GEN ** (56 - 8 * w)
+    dt = StackBuf(3)
+    keccak_row([0, c[2], c[3], c[4], LX_FRAME_0, LX_FRAME_1, c[5], c[6], lane16], dt, dig=1, more=1, free="lx_rand")
     digest = StackBuf(2)
-    keccak_row([0, c[2], c[3], c[4], LX_FRAME_0, LX_FRAME_1, c[5], c[6], c[7]], digest, dig=1, w0=1, w1=1, trunc=1, free="lx_rand")
+    keccak_row([1, 0, 0, 0, 0, 0, k[0], k[1], 2 ** 63], digest, cont=1, tok=dt, w0=1, w1=1, trunc=1)
 
     # The codeword: its digits a byte at a time, each byte hinted in the exponent, range checked and dispatched on, the
     # arm walking its chains' remaining steps; the digits' sum must be the target, and the bytes the digest's.
