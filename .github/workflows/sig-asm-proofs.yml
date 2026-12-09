@@ -1,0 +1,139 @@
+name: Signature assembly proofs
+
+# The proofs of rustc's machine code for the functions that the leanXMSS and leanSPHINCS verifiers share
+# (`formal/elf`, `formal/lean_sig_asm`), and their checks, in one job: the pinned assembly, the scanners and their
+# tests, the build, the ingestion's faithfulness, and the kernel replay. The replay adds every module of
+# `formal/elf` and `formal/lean_sig_asm`, and every Kraken module that their imports reach, again through the
+# kernel. It does not replay Mathlib or `Statement`. `lean.yml` calls it (job `lean-sig-asm-formalization`).
+on:
+  workflow_call:
+    inputs:
+      cold:
+        description: Build from nothing, as `lean.yml`'s nightly run does
+        type: boolean
+        default: false
+      # `false` skips the job inside this workflow, so that its check keeps one name,
+      # `lean-sig-asm-formalization / proofs`, whether it runs or is skipped.
+      run:
+        description: Run the proofs (`lean.yml`'s job selection)
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+# As `lean.yml`, whose environment a called workflow does not inherit (`COLD`: no Lake build restored or saved).
+env:
+  RUSTFLAGS: -C target-cpu=haswell
+  LEAN_ABORT_ON_PANIC: "1"
+  COLD: ${{ github.event_name == 'schedule' || inputs.cold }}
+
+jobs:
+  proofs:
+    if: inputs.run
+    runs-on: ubuntu-latest
+    timeout-minutes: 360
+    env:
+      # The kernel replay on a pull request: `full` replays every module, as a push to `main`, a manual run and a
+      # release always do; any other value leaves the replay to those runs.
+      PULL_REQUEST_KERNEL_REPLAY: full
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Install clang
+        run: sudo apt-get update && sudo apt-get install -y clang
+      - name: Check proved assembly reproducibility
+        uses: ./.github/actions/proved-assembly
+        with:
+          check: "true"
+      - name: Test the scanners
+        run: |
+          formal/tools/test-statement-scan.sh
+          bash formal/tools/test-lakefile-scan.sh
+      - name: Forbid proof escapes and enforce statement/layering boundaries
+        run: |
+          python3 -I formal/tools/escape-scan.py formal/elf formal/lean_sig_asm
+          python3 -I formal/tools/lakefile-scan.py formal
+          python3 -I formal/tools/statement-scan.py --codeowners .github/CODEOWNERS formal
+      - name: Restore the Lake build
+        if: env.COLD != 'true'
+        id: lake-cache
+        uses: actions/cache/restore@v4
+        with:
+          path: |
+            formal/elf/.lake
+            formal/lean_sig_asm/.lake
+            !formal/lean_sig_asm/.lake/packages/mathlib/.lake
+            formal/Statement/.lake/build
+          key: lake-sig-asm-${{ runner.os }}-${{ hashFiles('formal/elf/lean-toolchain', 'formal/elf/lake-manifest.json', 'formal/elf/lakefile.toml', 'formal/lean_sig_asm/lean-toolchain', 'formal/lean_sig_asm/lake-manifest.json', 'formal/lean_sig_asm/lakefile.toml', 'formal/Statement/lakefile.toml') }}-${{ hashFiles('formal/elf/**/*.lean', 'formal/lean_sig_asm/**/*.lean', 'formal/lean_sig_asm/rustc/asm/**', 'formal/Statement/**/*.lean') }}
+          restore-keys: lake-sig-asm-${{ runner.os }}-${{ hashFiles('formal/elf/lean-toolchain', 'formal/elf/lake-manifest.json', 'formal/elf/lakefile.toml', 'formal/lean_sig_asm/lean-toolchain', 'formal/lean_sig_asm/lake-manifest.json', 'formal/lean_sig_asm/lakefile.toml', 'formal/Statement/lakefile.toml') }}-
+      - uses: leanprover/lean-action@v1
+        with:
+          lake-package-directory: formal/lean_sig_asm
+          use-github-cache: false
+          build: false
+      # They build small Lean projects, so they need the toolchain that `lean-action` installs.
+      - name: Test the axiom footprint checker and the kernel replay
+        run: |
+          bash formal/tools/test-axiom-footprint.sh
+          formal/tools/test-kernel-replay.sh
+      - name: Build the ELF package and the shared functions' proofs
+        run: |
+          (cd formal/elf && lake build)
+          (cd formal/lean_sig_asm && lake build)
+      # Every declaration of every module of both projects (`ROOT.*`), and each theorem that the shared base states,
+      # depends on Lean's three standard axioms at most, as `check-all.sh` checks it. Kraken's x86-64 and AArch64
+      # modules cannot be loaded together, so each architecture has its own run.
+      - name: Check the axiom footprint
+        working-directory: formal
+        run: |
+          set -o pipefail
+          modules_in() { (cd "$1" && local skip=$2 && shift 2 && find "$@" -name '*.lean' | sed 's/\.lean$//; s,/,.,g' | grep -v "$skip" | sort | paste -sd ' ' -); }
+          footprint() { local dir=$1 modules=$2; shift 2; (cd "$dir" && lake env bash ../tools/axiom-footprint.sh "$dir" "$modules" "$@"); }
+          {
+            footprint elf "Elf $(modules_in elf Arm Elf RustcIngest)" 'Elf.*' 'RustcIngest.*' \
+              NativeRustcX64.Eventually.lift_stripZmmsDf NativeRustcX64.Placed.toStripZmmsDf
+            footprint elf "Elf $(modules_in elf X64 Elf RustcIngest)" 'Elf.*' 'RustcIngest.*'
+            footprint lean_sig_asm "NativeRustcX64 $(modules_in lean_sig_asm Arm Native NativeRustc NativeRustcX64)" \
+              'Native.*' 'NativeRustc.*' 'NativeRustcX64.*' \
+              NativeRustcX64.callees NativeRustcX64.Common.rc_data NativeRustcX64.RcAt.of_table NativeRustcX64.rcTable_eq \
+              NativeRustcX64.Mem.Memcpy.memcpy_spec NativeRustcX64.Mem.Memset.memset_spec NativeRustcX64.keccakF_spec \
+              NativeRustcX64.Hasher.Update.update_spec NativeRustcX64.Hasher.Finalize.finalize_spec \
+              NativeRustcX64.Common.Memcpy.code_noZmmsDf NativeRustcX64.Common.Memset.code_noZmmsDf \
+              NativeRustcX64.Common.KeccakF.code_noZmmsDf NativeRustcX64.Common.Update.code_noZmmsDf \
+              NativeRustcX64.Common.Finalize.code_noZmmsDf NativeRustcX64.Eventually.lift_stripZmmsDf \
+              NativeRustcX64.Placed.toStripZmmsDf NativeRustcX64.Spec.keepZmmsDf NativeRustcX64.callees_stripZmmsDf \
+              NativeRustcX64.callees_keepZmmsDf
+            footprint lean_sig_asm "NativeRustcArm $(modules_in lean_sig_asm X64 Native NativeRustc NativeRustcArm)" \
+              'Native.*' 'NativeRustc.*' 'NativeRustcArm.*' \
+              NativeRustcArm.callees NativeRustcArm.Common.rc_data NativeRustcArm.RcAt.of_table NativeRustcArm.rcTable_eq \
+              NativeRustcArm.Mem.Memcpy.memcpy_spec NativeRustcArm.Mem.Memset.memset_spec NativeRustcArm.keccakF_spec \
+              NativeRustcArm.Hasher.Update.update_spec NativeRustcArm.Hasher.Finalize.finalize_spec
+          } 2>&1 | tee "$RUNNER_TEMP/axioms.txt"
+      # Again with the packages that the build fetched (Kraken's checkout among them).
+      - name: Forbid kernel-skipping options in the fetched lakefiles
+        run: python3 -I formal/tools/lakefile-scan.py formal
+      - name: Check ingestion wrappers and assembly faithfulness
+        working-directory: formal/lean_sig_asm
+        run: |
+          ./rustc/ingest/wrappers.sh --check
+          ./rustc/ingest/faithful.sh
+      # Every module that the two projects build, and those of their Kraken closure, added again through the kernel:
+      # a declaration that the build added without the kernel fails here, though `#print axioms` lists no axiom
+      # for it.
+      - name: Replay every module through the kernel
+        if: github.event_name != 'pull_request' || env.PULL_REQUEST_KERNEL_REPLAY == 'full'
+        timeout-minutes: 120
+        run: |
+          set -o pipefail
+          formal/tools/kernel-replay.sh --jobs "$(nproc)" formal/elf formal/lean_sig_asm 2>&1 | tee "$RUNNER_TEMP/kernel_replay.txt"
+      - name: Save the Lake build
+        if: github.ref == 'refs/heads/main' && steps.lake-cache.outputs.cache-hit != 'true' && env.COLD != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            formal/elf/.lake
+            formal/lean_sig_asm/.lake
+            !formal/lean_sig_asm/.lake/packages/mathlib/.lake
+            formal/Statement/.lake/build
+          key: ${{ steps.lake-cache.outputs.cache-primary-key }}

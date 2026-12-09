@@ -7,8 +7,9 @@ Fails, listing each hit as `file:line: text`, on any of these, searched in the r
 and strings included, so that no lexer's reading of a file can hide one (a user token such as
 `macro "go--"`, an interpolated string or `!'"'` fools any lexer written here):
 
-* `native_decide`, `+native`, `native := true`, `bv_decide`, `bv_check`, `unsafe`, `implemented_by`,
-  `extern` (in an attribute or `attribute [...]` however it spans lines) and `#exit`;
+* `native_decide`, `+native`, `native :=` (also `«native» :=`, whatever the value), `bv_decide`,
+  `bv_check`, `unsafe`, `implemented_by`, `extern` (in an attribute or `attribute [...]` however it
+  spans lines) and `#exit`;
 * the ways to skip the kernel that `#print axioms` cannot see: `skipKernelTC` and any `skipKernel`
   option, a quoted `debug` option name, `addDeclCore`, `addDeclWithoutChecking`, `doCheck`,
   `ofReduceBool`, `trustCompiler`, adding to the environment past `addDecl` (`addConstAsync`,
@@ -20,6 +21,11 @@ and strings included, so that no lexer's reading of a file can hide one (a user 
   `debug.skipKernelTC` is set, and an option name spelled from pieces (`"skip" ++ "KernelTC"`) is no
   word a search finds. Each is allowed only in the files `ALLOWED` lists, with the reason it cannot
   skip the kernel there.
+* the ways to run code at elaboration time, which can do all of the above with none of their words
+  in the file (also `RESTRICTED`): `#eval`, `run_cmd`, `run_elab`, `run_meta`, `evalExpr`, `evalConst`,
+  and `modifyScope`, `setBool` and `setOption`, which set an option (such as `debug.skipKernelTC`)
+  from a name built from pieces. Each restricted word also counts as the start of a longer name
+  (`elabCommandTopLevel`).
 
 A word glued after a digit (`1unsafe`) still counts: Lean reads the digit as a literal of its own.
 
@@ -29,8 +35,10 @@ comes before it (`private axiom`, `meta axiom`, `@[simp] axiom`, ...). Comments 
 the line, `/- ... -/` nested, docstrings included) are blanked for these words, keeping the lines.
 They are lexed as Lean's `whitespace` does: a `/-` that is not `/--` or `/-!` skips the character
 after it before it counts nesting (`/-/- x -/` is one comment). String, raw string and character
-literals and `«»` names are kept as code. A lexer that Lean's tokens desynchronize can only hide
-these words, which the footprint still reports.
+literals and `«»` names are kept as code. A lexer that Lean's tokens desynchronize can hide these
+words (`s!"{"/-"}"` opens a comment it does not see the end of); `axiom-footprint.sh`, which
+`check-all.sh` and the CI run, still reports a declaration that depends on one: every declaration of
+`elf` and `lean_sig_asm` (`ROOT.*` arguments), and the other projects' end theorems.
 
 Directories named `.lake` (Lake's fetched packages and build outputs) are not searched, and symbolic
 links to directories are not followed, but Lake builds a module through either like any other
@@ -45,20 +53,24 @@ import subprocess
 import sys
 
 # Allowed only in the files `ALLOWED` lists.
-RESTRICTED = "addDecl|addAndCompile|withOptions|modifyEnv|setEnv|elabCommand|runParserCategory|evalTactic"
+RESTRICTED = ("addDecl|addAndCompile|withOptions|modifyEnv|setEnv|elabCommand|runParserCategory|evalTactic|"
+              "run_cmd|run_elab|run_meta|evalExpr|evalConst|modifyScope|setBool|setOption")
 # Searched in the raw text, after no letter or `_` (a digit before one is a literal of its own).
 WORDS = ("native_decide|unsafe|implemented_by|extern|bv_decide|bv_check|addDeclCore|"
          "addDeclWithoutChecking|doCheck|ofReduceBool|trustCompiler|addConstAsync|commitConst|"
-         "Environment\\.add|axiomDecl|" + RESTRICTED)
+         "Environment\\.add|axiomDecl")
 START = r"(?<![^\W\d])"
 RAW_PATTERN = re.compile(
     START + r"(?:" + WORDS + r")\b"
+    # A restricted word also as the start of a longer name (`elabCommandTopLevel`).
+    r"|" + START + r"(?:" + RESTRICTED + r")"
     r"|skipKernel"
     r"|[\"`(]debug\b"
     r"|#exit\b"
+    r"|#eval\b"
     r"|\bopen\s+private\b"
     r"|\+native\b"
-    r"|\bnative\s*:=\s*true\b")
+    r"|(?:\bnative\b|«native»)\s*:=")
 
 # Searched outside comments: the axiom footprint reports them wherever they hide.
 CODE_PATTERN = re.compile(START + r"(?:sorry|sorryAx|admit|admitGoal)\b|(?<![.«`'])" + START + r"axiom\b(?!['?!])")
@@ -66,7 +78,8 @@ CODE_PATTERN = re.compile(START + r"(?:sorry|sorryAx|admit|admitGoal)\b|(?<![.«
 # The benign uses of the restricted words, by file (its path in the repository) and word, with the reason. None of
 # these files sets an option but `Elab.async`, so every `addDecl` here runs under the options of the
 # command that called it, which the searches above see; and none elaborates text or syntax it did not
-# build from its own quotations, but `DataLit.lean`'s literals.
+# build from its own quotations, but `DataLit.lean`'s literals, `sym_block`'s own term and the
+# modules that `RustcIngest.Core` writes from the pinned assembly.
 ALLOWED = {
     ("formal/lean_vm/LeanVM/KernelRfl.lean", "withOptions"):
         "`kernel_rfl` sets `Elab.async` to false, so that `mkAuxLemma` adds its lemma, checked by the "
@@ -114,6 +127,52 @@ ALLOWED = {
         "runs tactics from its own quotations (`omega`, `generalize`, `have`, `cases`)",
     ("formal/lean_vm/tests/LeanVMTests/Guest/Vc.lean", "evalTactic"):
         "a test's tactic runs `subst_vars; exact Iff.rfl` from its own quotation",
+    ("formal/lean_vm/tests/LeanVMTests/Guest/Vc.lean", "run_meta"):
+        "a test that walks the constants a definition reaches and logs them; it adds nothing",
+    ("formal/lean_vm/tests/LeanVMTests/Guest/Vc.lean", "#eval"):
+        "prints compiled programs",
+    ("formal/lean_vm/scripts/decoder-tables-entries.lean", "#eval"):
+        "a script that prints the decoder tables' entries",
+    ("formal/lean_vm/scripts/decoder-tables-inputs.lean", "#eval"):
+        "a script that prints the decoder tables' inputs",
+    ("formal/lean_vm/LeanVM/Guest/B1/FnFirewall.lean", "#eval"):
+        "a firewall: reads the imported modules' headers and fails the build when one reaches a forbidden module",
+    ("formal/lean_vm/LeanVM/Guest/B2C/CertFirewall.lean", "#eval"):
+        "a firewall, as `FnFirewall.lean`",
+    ("formal/lean_vm/LeanVM/Guest/B2C/CertFirewallVerifier.lean", "#eval"):
+        "a firewall, as `FnFirewall.lean`",
+    ("formal/lean_vm/LeanVM/Guest/DecoderTables/Firewall.lean", "#eval"):
+        "a firewall, as `FnFirewall.lean`",
+    ("formal/lean_vm/LeanVM/Guest/Bridge/Firewall.lean", "#eval"):
+        "a firewall, as `FnFirewall.lean`",
+    ("formal/lean_vm/LeanVM/Guest/Fast/Firewall.lean", "#eval"):
+        "a firewall, as `FnFirewall.lean`",
+    ("formal/lean_vm/LeanVM/Guest/GenericFirewall.lean", "#eval"):
+        "a firewall, as `FnFirewall.lean`",
+    ("formal/lean_vm/LeanVM/Guest/Mode/Firewall.lean", "#eval"):
+        "a firewall, as `FnFirewall.lean`",
+    ("formal/lean_vm/LeanVM/Guest/ViewFirewall.lean", "#eval"):
+        "a firewall, as `FnFirewall.lean`",
+    ("formal/lean_vm/LeanVM/Parameters/PohligHellmanFirewall.lean", "#eval"):
+        "a firewall, as `FnFirewall.lean`",
+    ("formal/lean_sphincs/FORS/Axioms.lean", "run_cmd"):
+        "reads the axioms of each `FORS` declaration (`collectAxioms`) and fails on one beyond the three "
+        "standard ones; it adds nothing",
+    ("formal/elf/Elf/X64/Sym/Tactic.lean", "#eval"):
+        "`sym_block` expands to an `#eval` of `addBlockThm`, from its own quotation",
+    ("formal/elf/Elf/X64/Sym/Tactic.lean", "runParserCategory"):
+        "parses `sym_block`'s own term, reprinted, as a term: never a command or an option",
+    ("formal/elf/Elf/X64/Sym/Tactic.lean", "addDecl"):
+        "`sym_block` adds a theorem by `Eq.refl`, checked by the kernel",
+    ("formal/elf/Elf/Arm/Sym/Tactic.lean", "#eval"):
+        "as `Elf/X64/Sym/Tactic.lean`",
+    ("formal/elf/Elf/Arm/Sym/Tactic.lean", "runParserCategory"):
+        "as `Elf/X64/Sym/Tactic.lean`",
+    ("formal/elf/Elf/Arm/Sym/Tactic.lean", "addDecl"):
+        "as `Elf/X64/Sym/Tactic.lean`",
+    ("formal/elf/RustcIngest/Command.lean", "elabCommand"):
+        "elaborates the modules that `RustcIngest.Core` writes from the pinned assembly, whose only option "
+        "is `Elab.async`",
 }
 
 RAW = re.compile(r'r(#*)"')

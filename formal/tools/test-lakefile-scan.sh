@@ -317,4 +317,82 @@ echo 'evil/lean4:v4.36.0' > "$work/toolchain_fork/lean-toolchain"
 echo 'evil/lean4:v4.36.0' > "$work/toolchain_fork/Statement/lean-toolchain"
 expect_status 1 toolchain_fork
 
+# Keys that pass arguments to `lean` or load native code into it, whatever they hold, in any spelling.
+for key in dynlibs moreServerOptions more_lean_args; do
+  toml "arg_$key" "$key = [\"x\"]"
+  expect_status 1 "arg_$key"
+  grep -F "key \`lean_lib[0].$key\`" "$work/arg_$key.out"
+done
+toml arg_package_level ''
+# A line after the first, portably (BSD `sed` has no one-line `a`).
+f="$work/arg_package_level/fast_fields/lakefile.toml"
+{ head -n 1 "$f"; echo 'plugins = ["libx.so"]'; tail -n +2 "$f"; } > "$f.new" && mv "$f.new" "$f"
+expect_status 1 arg_package_level
+grep -F 'key `plugins`' "$work/arg_package_level.out"
+
+# Dependencies: a git commit hash or release tag pins the source; a branch does not. `requires` writes
+# the requirements ($2) after the library, with a manifest of no package.
+requires() {
+  toml "$1" "
+$2"
+  printf '{"version": "1.3.0", "packagesDir": ".lake/packages", "packages": [], "name": "fast_fields", "lakeDir": ".lake", "fixedToolchain": false}\n' \
+    > "$work/$1/fast_fields/lake-manifest.json"
+}
+requires pinned '[[require]]
+name = "b"
+git = "https://example.com/b"
+rev = "6930e39c710ac5e5307612e985f97520858023ab"
+
+[[require]]
+name = "c"
+git = "https://example.com/c"
+rev = "v4.36.0"'
+expect_status 0 pinned
+requires branch_rev '[[require]]
+name = "b"
+git = "https://example.com/b"
+rev = "main"'
+expect_status 1 branch_rev
+grep -F "\`require\` 'b' has \`rev\` 'main', neither a 40-digit commit hash nor a release tag" "$work/branch_rev.out"
+requires short_rev '[[require]]
+name = "b"
+git = "https://example.com/b"
+rev = "6930e39c"'
+expect_status 1 short_rev
+requires no_rev '[[require]]
+name = "b"
+git = "https://example.com/b"'
+expect_status 1 no_rev
+requires reservoir '[[require]]
+name = "b"
+scope = "someone"'
+expect_status 1 reservoir
+grep -F 'by neither a `path` nor a `git` repository' "$work/reservoir.out"
+
+# The fetched checkout of a package in `SCANNED_PACKAGES` is read by a project lakefile's rules.
+KRAKEN='[[require]]
+name = "Kraken"
+git = "https://example.com/kraken"
+rev = "6930e39c710ac5e5307612e985f97520858023ab"'
+kraken() {
+  requires "$1" "$KRAKEN"
+  mkdir -p "$work/$1/fast_fields/.lake/packages/Kraken"
+}
+kraken kraken_clean
+printf 'name = "Kraken"\n[[lean_lib]]\nname = "Kraken"\n' > "$work/kraken_clean/fast_fields/.lake/packages/Kraken/lakefile.toml"
+expect_status 0 kraken_clean
+kraken kraken_plugin
+printf 'name = "Kraken"\n[[lean_lib]]\nname = "Kraken"\nmoreLeanArgs = ["-Dx"]\n' \
+  > "$work/kraken_plugin/fast_fields/.lake/packages/Kraken/lakefile.toml"
+expect_status 1 kraken_plugin
+grep -F '/fast_fields/.lake/packages/Kraken/lakefile.toml: key `lean_lib[0].moreLeanArgs`' "$work/kraken_plugin.out"
+kraken kraken_branch
+printf 'name = "Kraken"\n[[require]]\nname = "d"\ngit = "https://example.com/d"\nrev = "main"\n' \
+  > "$work/kraken_branch/fast_fields/.lake/packages/Kraken/lakefile.toml"
+expect_status 1 kraken_branch
+kraken kraken_lean
+printf 'import Lake\n' > "$work/kraken_lean/fast_fields/.lake/packages/Kraken/lakefile.lean"
+expect_status 1 kraken_lean
+grep -F "a scanned package's lakefile is TOML, not Lean" "$work/kraken_lean.out"
+
 echo "lakefile-scan: all cases behave"

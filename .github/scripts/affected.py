@@ -1,0 +1,235 @@
+#!/usr/bin/env python3
+"""Prints the CI jobs that a pull request can affect, as `group=true` or `group=false` lines for `$GITHUB_OUTPUT`.
+
+  python3 -I .github/scripts/affected.py             # in CI: the merge commit against its first parent
+  python3 -I .github/scripts/affected.py BASE HEAD   # the files changed from BASE to HEAD
+
+`changes.yml` runs it for `lean.yml`, `rust.yml` and `bench.yml`, which skip a job only when its group is `false`. It
+selects every group on any event but a pull request, when the diff cannot be computed, for a file that no rule below
+recognizes, and for a change to itself, its test or `changes.yml`. A workflow, a local action or a script of `.github`
+selects the groups of the jobs that it holds or that use it, through reusable workflows, composite actions and scripts
+(`github_groups`), and every group if no workflow reaches it. A push to `main` runs everything: a run
+replaced in the queue (`concurrency`) may have held a change that the next push's diff does not show.
+"""
+
+import os
+import re
+import subprocess
+import sys
+import tomllib
+
+# One group per gated job: `lean.yml`'s Lean jobs (`sig_asm` is `lean-sig-asm-formalization`), every job of
+# `rust.yml`, and `bench.yml`'s.
+LEAN = frozenset({"statement", "common", "lean_xmss", "lean_sphincs", "lean_da", "lean_vm", "sig_asm"})
+GROUPS = ("statement", "common", "lean_xmss", "lean_sphincs", "lean_da", "lean_vm", "sig_asm", "rust", "bench")
+ALL = frozenset(GROUPS)
+NONE = frozenset()
+
+# The group of each Lean project, a directory of `formal/` with a `lakefile.toml`.
+PROJECT_GROUP = {
+    "Statement": "statement",
+    "common": "common",
+    "lean_xmss": "lean_xmss",
+    "lean_sphincs": "lean_sphincs",
+    "lean_da": "lean_da",
+    "lean_vm": "lean_vm",
+    "elf": "sig_asm",
+    "lean_sig_asm": "sig_asm",
+}
+
+RUST = frozenset({"rust", "bench"})
+# The jobs that read the Rust workspace: `statement` and `lean_vm` run `guest-export`, which writes `Statement/Data`
+# from it (no other project imports that data), and `lean_vm` checks its transcriptions against the Rust.
+RUST_READERS = RUST | {"statement", "lean_vm"}
+# `lakefile-scan.py` and `statement-scan.py` read every project: the `statement` and `sig_asm` jobs run them.
+SCANS = frozenset({"statement", "sig_asm"})
+
+# First match wins: (path pattern, groups, the name of the pattern's group whose match the map of that name in
+# `dependents` takes to the groups it adds).
+RULES = [
+    (r"\.github/scripts/(test_)?affected\.py|\.github/workflows/changes\.yml", ALL, None),
+    (r"\.github/CODEOWNERS", SCANS, None),
+    # The groups of the jobs that hold or use it: none for the other workflows, which have their own triggers, and for
+    # `pr_comment.py`, which `bench-comment.yml` runs from the default branch.
+    (r"\.github/(?P<github>(workflows|actions|scripts)/[^/]+)(/.*)?", NONE, "github"),
+    (r"\.github/.*", NONE, None),
+    # Read by `crates/verifier`'s test `whir_table`.
+    (r"formal/(?P<project>Statement)/LeanVmVerifier\.lean", RUST, "project"),
+    (r"formal/(?P<project>lean_vm)/LeanVM/Protocol/ToArkLib/Whir/AffineCombinerDeployedTable\.lean", RUST, "project"),
+    (r"formal/.*\.md", NONE, None),
+    (r"formal/(tools/.*|check-all\.sh|lake-build\.py|lakefile\.lean|lake-manifest\.json|lean-toolchain|\.gitignore)",
+     LEAN, None),
+    # `guest-export`, which the `statement` job runs.
+    (r"formal/(?P<project>lean_vm)/scripts/(Cargo\.(toml|lock)|guest-export/.*)", {"statement"}, "project"),
+    # A `lakefile.lean` too, which Lake can read instead of a `lakefile.toml`.
+    (r"formal/(?P<project>[^/]+)/(lakefile\.(toml|lean)|lake-manifest\.json|lean-toolchain)", SCANS, "project"),
+    (r"formal/(?P<project>[^/]+)/(.+/)?Statement(/.*|\.lean)", SCANS, "project"),
+    (r"formal/(?P<project>[^/]+)/.*", NONE, "project"),
+    # `formal/lean_sig_asm/rustc/build.sh` compiles them into the assembly that `lean_sig_asm` proves.
+    (r"crates/(keccak256|lean_xmss|lean_sphincs)/src/.*", RUST_READERS | {"sig_asm"}, None),
+    (r"(crates|guests)/.*|Cargo\.(toml|lock)|\.cargo/config\.toml", RUST_READERS, None),
+    (r"bench/.*|scripts/.*|rustfmt\.toml", RUST, None),
+    # `rust.yml` and `lean_vm` check that their generators wrote only ignored files.
+    (r"\.gitignore", RUST | {"lean_vm"}, None),
+    (r"bindings/.*|docs?/.*|\.agents/.*|\.claude/.*|.*\.md|LICENSE-[A-Z]+|\.release-please-manifest\.json"
+     r"|release-please-config\.json|pyrightconfig\.json", NONE, None),
+]
+RULES = [(re.compile(pattern), frozenset(groups), name) for pattern, groups, name in RULES]
+
+# A job of a workflow, its `jobs:` key indented by two spaces; the group of `changes.yml` that its `if:` reads; a file
+# of `.github` that it calls, runs or names.
+JOB = re.compile(r"^  [A-Za-z_][\w-]*:", re.M)
+OUTPUT = re.compile(r"needs\.changes\.outputs\.(\w+)")
+GITHUB_FILE = re.compile(r"\.github/((?:workflows|actions|scripts)/[\w.-]+)")
+
+
+def lean_groups(formal):
+    """Maps each Lean project to the groups of the projects that require it (`[[require]] path`), directly or not,
+    itself included, or to `None` if one of them has no group."""
+    requires = {}
+    for name in os.listdir(formal):
+        lakefile = os.path.join(formal, name, "lakefile.toml")
+        if os.path.isfile(lakefile):
+            with open(lakefile, "rb") as f:
+                requires[name] = {os.path.basename(os.path.normpath(r["path"]))
+                                  for r in tomllib.load(f).get("require", []) if "path" in r}
+
+    def closure(project):
+        seen, todo = set(), [project]
+        while todo:
+            for dependency in requires.get(todo.pop(), ()):
+                if dependency not in seen:
+                    seen.add(dependency)
+                    todo.append(dependency)
+        return seen
+
+    groups = {}
+    for project in requires:
+        users = {user for user in requires if project in closure(user)} | {project}
+        selected = {PROJECT_GROUP.get(user) for user in users}
+        groups[project] = None if None in selected else frozenset(selected)
+    return groups
+
+
+def uncommented(text):
+    return "\n".join(line for line in text.splitlines() if not line.lstrip().startswith("#"))
+
+
+def jobs(workflow):
+    """Each job of `workflow`, as its groups and the files of `.github` that it names, comments left out.
+
+    A job without an explicit group can depend on a gated job. Use the workflow's groups for its inputs.
+    """
+    body = uncommented(workflow.partition("\njobs:\n")[2])
+    groups = frozenset(OUTPUT.findall(body))
+    for job in JOB.split(body)[1:]:
+        yield frozenset(OUTPUT.findall(job)) or groups, frozenset(GITHUB_FILE.findall(job))
+
+
+def github_groups(github):
+    """Maps each workflow, local action and script of `github` (`workflows/lean.yml`) to the groups of the jobs that it
+    holds or that call, run or name it, or to `None` if no workflow reaches it. A file reaches what it names: a workflow
+    through its jobs, a reusable workflow, a composite action (its `action.yml`) or a script through its text, each
+    passing on the groups of the jobs that reach it."""
+    files = [f"{kind}/{name}" for kind in ("workflows", "actions", "scripts")
+             for name in os.listdir(os.path.join(github, kind)) if not name.startswith("__")]
+    # What each file names: each job's groups and files for a workflow, its files for an action or a script.
+    uses = {}
+    for name in files:
+        path = os.path.join(github, name)
+        if name.startswith("actions/"):
+            path = next((os.path.join(path, f) for f in ("action.yml", "action.yaml")
+                         if os.path.isfile(os.path.join(path, f))), None)
+        text = ""
+        if path is not None:
+            with open(path, encoding="utf-8", errors="replace") as f:
+                text = f.read()
+        if name.startswith("workflows/"):
+            uses[name] = list(jobs(text))
+        else:
+            uses[name] = [(NONE, frozenset(GITHUB_FILE.findall(uncommented(text))))]
+    # Every workflow is reached; the groups of the jobs that reach each file, through any chain of files.
+    reached = {name for name in files if name.startswith("workflows/")}
+    callers = {name: set() for name in files}
+    grew = True
+    while grew:
+        grew = False
+        for name in sorted(reached):
+            for read, named in uses.get(name, ()):
+                for used in named - {name}:
+                    added = (read | callers[name]) - callers.setdefault(used, set())
+                    callers[used] |= added
+                    grew = grew or bool(added) or used not in reached
+                    reached.add(used)
+    return {name: frozenset(callers[name].union(*(read for read, _ in uses[name])))
+            if name in reached else None for name in files}
+
+
+def dependents(root):
+    """The maps that `RULES` name: `project` is `lean_groups`', `github` is `github_groups`'."""
+    return {"project": lean_groups(os.path.join(root, "formal")),
+            "github": github_groups(os.path.join(root, ".github"))}
+
+
+def classify(path, maps):
+    """The groups that a change to `path` can affect, or `None` if no rule recognizes it. `maps` is `dependents`'."""
+    for pattern, groups, name in RULES:
+        match = pattern.fullmatch(path)
+        if match:
+            if name is None:
+                return groups
+            added = maps[name].get(match[name])
+            return None if added is None else groups | added
+    return None
+
+
+def select(paths, maps):
+    """The groups that a change to `paths` can affect, every one if `paths` is `None` or holds a path that no rule
+    recognizes."""
+    if paths is None:
+        return ALL
+    selected = set()
+    for path in paths:
+        groups = classify(path, maps)
+        print(f"{path}: {' '.join(sorted(groups)) if groups is not None else 'no rule, so every group'}",
+              file=sys.stderr)
+        if groups is None:
+            return ALL
+        selected |= groups
+    return frozenset(selected)
+
+
+def git(*args):
+    result = subprocess.run(["git", *args], capture_output=True)
+    return result.stdout.decode() if result.returncode == 0 else None
+
+
+def changed(argv):
+    """The files changed, both names of a renamed one, or `None` if the diff cannot be computed or the event is not a
+    pull request."""
+    if len(argv) == 2:
+        base, head = argv
+    elif os.environ.get("GITHUB_EVENT_NAME") != "pull_request":
+        print("not a pull request: every group", file=sys.stderr)
+        return None
+    elif git("rev-parse", "--verify", "--quiet", "HEAD^2") is None:
+        print("HEAD is not a merge commit: every group", file=sys.stderr)
+        return None
+    else:
+        base, head = "HEAD^1", "HEAD"
+    diff = git("diff", "--name-only", "--no-renames", "-z", base, head)
+    if diff is None:
+        print(f"no diff from {base} to {head}: every group", file=sys.stderr)
+        return None
+    return [path for path in diff.split("\0") if path]
+
+
+def main(argv):
+    root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+    selected = select(changed(argv), dependents(root))
+    for group in GROUPS:
+        print(f"{group}={'true' if group in selected else 'false'}")
+
+
+if __name__ == "__main__":
+    main(sys.argv[1:])
