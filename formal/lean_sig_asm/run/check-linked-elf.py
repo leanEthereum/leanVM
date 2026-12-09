@@ -113,7 +113,7 @@ PANIC_SUFFIXES = (
 # Per scheme: the entry symbol, and how many non-panic functions are reachable from it.
 SCHEMES = {
     "sphincs": dict(entry="sphincs_verify", expected_count=6),
-    "xmss": dict(entry="xmss_verify", expected_count=6),
+    "xmss": dict(entry="xmss_verify", expected_count=7),
 }
 
 

@@ -8,9 +8,9 @@ Verifies the linked ELF against the proved assembly of the scheme (reusing `chec
 extracts exact virtual addresses, per-instruction byte sizes, `.rodata` addresses, and (on x86-64)
 GOT slot addresses, and emits a standalone Lean module that:
   1. Constructs a concrete Kraken `Host` instance from the real linked ELF's address-sorted
-     sections separated by `.word` gap fillers (8 for leanSPHINCS, 7 for leanXMSS,
-     optionally shifted by a live ASLR `--load-bias` or `--snapshot` JSON).
-  2. Discharges `addr_determines_offset` and the six `Placed` hypotheses.
+     sections (one per function and per `.rodata` table) separated by `.word` gap fillers
+     (optionally shifted by a live ASLR `--load-bias` or `--snapshot` JSON).
+  2. Discharges `addr_determines_offset` and the end theorem's `Placed` hypotheses.
   3. Instantiates `SphincsVerifier.verify_correct` and `SphincsVerifier.verify_confined`
      (`XmssVerifier.` with `--scheme xmss`) on the real linked ELF.
   4. Exhibits concrete `MachineData` non-vacuity witnesses (from `--snapshot`, `--kat-hex`,
@@ -106,15 +106,18 @@ def inspect_elf(cle, arch, asm_path, elf_path, clang, objdump, scheme="sphincs")
         entry_vaddr = entry_syms[0]["value"]
         ref_fns = ref.ref_functions()
 
+        tables = SCHEMES[scheme]["tables"][arch]
         rc_shndx = None
-        lh_shndx = None
+        table_of = {}
         for idx, s in enumerate(ref.secs):
-            if len(s["data"]) == 24 and struct.unpack("<3Q", s["data"]) == (8, 8, 10):
-                lh_shndx = idx
+            for t in tables:
+                if t["matches"](s["data"]):
+                    table_of[idx] = t["key"]
             if len(s["data"]) == 192 and struct.unpack_from("<Q", s["data"], 0)[0] == 1:
                 rc_shndx = idx
-        if rc_shndx is None or (SCHEMES[scheme]["layer_heights"] and lh_shndx is None):
-            raise SystemExit("failed to identify roundConstants / layerHeights rodata sections in ref.o")
+        missing = [t["key"] for t in tables if t["key"] not in table_of.values()]
+        if rc_shndx is None or missing:
+            raise SystemExit(f"failed to identify the rodata sections of rc {' '.join(missing)} in ref.o")
 
         funcs = {}
         rodata = {}
@@ -155,8 +158,8 @@ def inspect_elf(cle, arch, asm_path, elf_path, clang, objdump, scheme="sphincs")
                             base_vaddr = target_vaddr - (sec_off_plus_a + 4)
                             if ref_shndx == rc_shndx:
                                 rodata["rc"] = base_vaddr
-                            elif ref_shndx == lh_shndx:
-                                rodata["lh"] = base_vaddr
+                            elif ref_shndx in table_of:
+                                rodata[table_of[ref_shndx]] = base_vaddr
             else:
                 adrp_pages = {}
                 for off in range(0, len(lbytes), 4):
@@ -185,12 +188,15 @@ def inspect_elf(cle, arch, asm_path, elf_path, clang, objdump, scheme="sphincs")
                             base_vaddr = target_vaddr - target_info[2]
                             if target_info[1] == rc_shndx:
                                 rodata["rc"] = base_vaddr
-                            elif target_info[1] == lh_shndx:
-                                rodata["lh"] = base_vaddr
+                            elif target_info[1] in table_of:
+                                rodata[table_of[target_info[1]]] = base_vaddr
                         elif target_info[0] == "func":
                             visit_func(target_info[1], target_vaddr)
 
         visit_func(checked["entry"], entry_vaddr)
+        unreferenced = [k for k in ["rc"] + [t["key"] for t in tables] if k not in rodata]
+        if unreferenced:
+            raise SystemExit(f"{elf_path}: no reference to the rodata sections {unreferenced} from {checked['entry']}")
 
         fn_sizes = {}
         if arch == "x86_64":
@@ -428,13 +434,45 @@ KECCAK_FNS = [
     ("_RNvCsndc0WgnAaH_9keccak2568keccak_f", "Common.KeccakF.code", "keccakF"),
     ("_RNvMCsndc0WgnAaH_9keccak256NtB2_6Hasher6update", "Common.Update.code", "update"),
     ("_RNvMCsndc0WgnAaH_9keccak256NtB2_6Hasher8finalize", "Common.Finalize.code", "finalize"),
+    ("_RNvCsndc0WgnAaH_9keccak2564hash", "Common.Hash.code", "hash"),
 ]
 MEM_FNS = [("memcpy", "Common.Memcpy.code", "memcpy"), ("memset", "Common.Memset.code", "memset")]
 
+# A `.rodata` table past the round constants that an end theorem takes a hypothesis on: how to
+# find its section in the reference object (`matches` on the section's bytes), the label and
+# bytes of its witness section, and the end theorem's names for its address, bytes, size, the
+# proof of the bytes' length and the hypothesis.
+LAYER_HEIGHTS = dict(
+    key="lh",
+    matches=lambda data: len(data) == 24 and struct.unpack("<3Q", data) == (8, 8, 10),
+    label="layerHeightsLabel",
+    data="SphincsVerifier.layerHeightsBytes",
+    size=24,
+    addr="layerHeightsAddr",
+    bytes="layerHeightsBytes",
+    size_name="layerHeightsSize",
+    length="layerHeightsBytes_length",
+    hyp="hLayerHeights",
+)
+# leanXMSS's `FRAME` (`0 | 26 | CONTEXT`), which rustc keeps in `.rodata` on AArch64 only.
+FRAMED_CONTEXT = dict(
+    key="fc",
+    matches=lambda data: data == b"\x00\x1a" + b"leanXMSS:n18:h32:w4v72T147",
+    label="NativeRustcArm.XmssVerifyProof.framedContextLabel",
+    data="NativeRustc.Xmss.frame",
+    size=28,
+    addr="framedContextAddr'",
+    bytes="framedContextBytes",
+    size_name="framedContextSize",
+    length="rfl",
+    hyp="hFramedContext",
+)
+
 # Per-scheme facts of the end theorems in `NativeRustc{X64,Arm}/{Sphincs,Xmss}.lean`; `lean_sizes`
 # adds the sizes those files state. A function is (linked symbol, Lean program, name of its
-# `placed_*` theorem); `callees` are those the scheme adds to the five common ones, in the order
-# the end theorem binds them (after the verifier).
+# `placed_*` theorem); `callees` are those the scheme adds to the six common ones, in the order
+# the end theorem binds them (after the verifier). `tables` are the `.rodata` tables past the
+# round constants per architecture, in the order the end theorem binds their hypotheses.
 SCHEMES = {
     "sphincs": dict(
         module="Sphincs",
@@ -443,7 +481,7 @@ SCHEMES = {
         entry_label="Sphincs.SphincsVerify.entryLabel",
         callees=[],
         stack="sphincsStackSize",
-        layer_heights=True,
+        tables={"x86_64": [LAYER_HEIGHTS], "aarch64": [LAYER_HEIGHTS]},
         verify="_root_.Sphincs.verifyWithKeccak",
         disjoint={"x86_64": "SphincsVerifier.Disjoint", "aarch64": "SphincsVerifier.Disjoint"},
         arm_open="open NativeRustcArm NativeRustcArm.SphincsVerifier",
@@ -455,7 +493,7 @@ SCHEMES = {
         entry_label="Xmss.XmssVerify.entryLabel",
         callees=[],
         stack="xmssStackSize",
-        layer_heights=False,
+        tables={"x86_64": [], "aarch64": [FRAMED_CONTEXT]},
         verify="_root_.LeanXmss.verifyWithKeccak",
         disjoint={"x86_64": "XmssVerifier.Disjoint", "aarch64": "XmssVerifier.Disjoint"},
         arm_open="open NativeRustcArm NativeRustcArm.XmssVerifier",
@@ -464,7 +502,7 @@ SCHEMES = {
 
 
 def lean_sizes(S, arch):
-    """The scheme's stack and signature sizes, read from the file that states its end theorem."""
+    """The scheme's stack and input sizes, read from the file that states its end theorem."""
     lib = {"x86_64": "NativeRustcX64", "aarch64": "NativeRustcArm"}[arch]
     lean = pathlib.Path(__file__).resolve().parents[1] / lib / f"{S['module']}.lean"
     text = lean.read_text()
@@ -477,6 +515,8 @@ def lean_sizes(S, arch):
 
     return dict(
         stack_size=nat(rf"^theorem {S['stack']}_eq : {S['stack']} = (\d+) := rfl$"),
+        pk_size=nat(r"^abbrev pkSize : Nat := (\d+)$"),
+        msg_size=nat(r"^abbrev msgSize : Nat := (\d+)$"),
         sig_size=nat(r"^abbrev sigSize : Nat := (\d+)$"),
     )
 
@@ -542,11 +582,52 @@ def subslice_proof(p, hyp, reg, expr, off, size):
 """
 
 
+def table_section(t, vaddr, arch):
+    """The witness section holding `.rodata` table `t` at `vaddr`."""
+    dir_sizes = "[1, 1]" if arch == "x86_64" else "[]"
+    return (
+        f"  {{ vaddr := {vaddr:#x}, prog := [.label {t['label']}, .byteArray ⟨{t['data']}.toArray⟩], "
+        f"dirSizes := {dir_sizes}, byteLen := {t['size']} }}"
+    )
+
+
+def table_addr_theorem(t, vaddr, m):
+    """`real_<key>Addr`: the address the end theorem names for table `t` is `vaddr`, the start of
+    section `m`."""
+    return f"""theorem real_{t['key']}Addr : {t['addr']} = ({vaddr:#x} : BitVec 64) := by
+  have hp := placed_real (m := {m}) (by decide)
+  have hlab := hp.label (j := 0) (l := {t['label']}) rfl
+  have haddr := flatSecsOk_addrOf realLayout (ConstExpr.int64 0) realSecs rfl realSecs_ok (m := {m}) (by decide)
+  change (Labels.label {t['label']}).toBitVec = _
+  rw [hlab, Nat.add_zero]
+  change ((Kraken.Layout.apply realLayout (flattenProg (ConstExpr.int64 0) realSecs)).addrOf (flatOffsetOf realSecs {m})).toBitVec = _
+  rw [haddr]
+  decide
+
+"""
+
+
+def case_tables(p, tables, span, hsp, dis):
+    """A witness case's facts on the `.rodata` tables past the round constants: their stores, the
+    premises, the length and address facts, and the proofs of the premises."""
+    stores = [st(f"h{t['key']}B", f"({v:#x} : BitVec 64) {t['bytes']}") for t, v in tables]
+    prem = "".join(f"    ReadOnlyBuf {p}_state.dmem {t['addr']} {t['bytes']} {p}_state {span} ∧\n" for t, _ in tables)
+    lens = "".join(f"  have h{t['key']}Len : {t['bytes']}.length = {t['size']} := {t['length']}\n" for t, _ in tables)
+    nats = "".join(f"  have h{t['key']}ToNat : ({v:#x} : BitVec 64).toNat = {v:#x} := rfl\n" for t, v in tables)
+    goals = "".join(
+        f"""  · refine ⟨by rw [hdmem, real_{t['key']}Addr]; exact h{t['key']}B, by rw [real_{t['key']}Addr]; unfold NoWrap; omega,
+      by rw [real_{t['key']}Addr]; unfold {dis} Apart stackBottomAddr stackBelow; rw [{hsp}]; omega⟩
+"""
+        for t, _ in tables
+    )
+    return stores, prem, lens, nats, goals
+
+
 def emit_x64_case(
     S,
     case_name,
     rc_vaddr,
-    lh_vaddr,
+    tables,
     got_memcpy,
     got_memset,
     rsp_addr,
@@ -571,16 +652,16 @@ def emit_x64_case(
     """Emit a self-contained concrete `MachineData` witness theorem block for x86-64."""
     p = case_name
     stk, stk_size, sig_size = S["stack"], S["stack_size"], S["sig_size"]
+    pk_size, msg_size = S["pk_size"], S["msg_size"]
     dis = S["disjoint"]["x86_64"]
-    lh = lh_vaddr is not None
+    tbl_stores, tbl_prem, tbl_len, tbl_nat, tbl_goal = case_tables(
+        p, tables, f"({stk} + retAddrSize)", "hrsp", dis)
     stk_low = rsp_addr - stk_size
     stk_lo = f"({p}_rsp.toBitVec - BitVec.ofNat 64 {stk})"
     stack = st("hstackLowB", f"{stk_lo} {stk}", f"{stk_lo}\n      (List.replicate {stk} 0)", fn="storeZeros",
                pre=f"    have hlen : (List.replicate {stk} (0 : UInt8)).length = {stk} := List.length_replicate\n")
     ret = st("hretB", f"{p}_rsp.toBitVec (wordBytes (UInt64.ofBitVec {p}_ret.toBitVec))", mid=f"{p}_rsp.toBitVec _")
-    tables = [st("hrcB", f"({rc_vaddr:#x} : BitVec 64) roundConstsBytes")]
-    if lh:
-        tables.append(st("hlhB", f"({lh_vaddr:#x} : BitVec 64) layerHeightsBytes"))
+    table_stores = [st("hrcB", f"({rc_vaddr:#x} : BitVec 64) roundConstsBytes")] + tbl_stores
     pk = st("hpkB", f"{p}_pk.toBitVec {pk_expr}")
     msg = st("hmsgB", f"{p}_msg.toBitVec {msg_expr}")
     sig = st("hsigB", f"{p}_sig.toBitVec {sig_expr}")
@@ -593,23 +674,16 @@ def emit_x64_case(
     ]
     if aliased_mode is None:
         inputs = [pk, msg, sig]
-        dmem_defs, proofs = store_chain(p, [stack, ret] + tables + inputs + gots)
+        dmem_defs, proofs = store_chain(p, [stack, ret] + table_stores + inputs + gots)
     else:
         pk_off, msg_off = aliased_mode
         inputs = [sig, pk, msg]
-        dmem_defs, proofs = store_chain(p, [stack, ret] + tables + [sig] + gots)
+        dmem_defs, proofs = store_chain(p, [stack, ret] + table_stores + [sig] + gots)
         proofs["hpkB"] = subslice_proof(p, "hpkB", "pk", pk_expr, pk_off, "pkSize")
         proofs["hmsgB"] = subslice_proof(p, "hmsgB", "msg", msg_expr, msg_off, "msgSize")
-    buf_proofs = "\n" + "".join(proofs[s[0]] for s in [ret, stack] + tables + inputs + gots)
-    span = f"({stk} + retAddrSize)"
-    lh_prem = f"    ReadOnlyBuf {p}_state.dmem layerHeightsAddr layerHeightsBytes {p}_state {span} ∧\n" if lh else ""
-    lh_len = "  have hlhLen : layerHeightsBytes.length = 24 := layerHeightsBytes_length\n" if lh else ""
-    lh_nat = f"  have hlhToNat : ({lh_vaddr:#x} : BitVec 64).toNat = {lh_vaddr:#x} := rfl\n" if lh else ""
-    lh_goal = f"""  · refine ⟨by rw [hdmem, real_lhAddr]; exact hlhB, by rw [real_lhAddr]; unfold NoWrap; omega,
-      by rw [real_lhAddr]; unfold {dis} Apart stackBottomAddr stackBelow; rw [hrsp]; omega⟩
-""" if lh else ""
-    lh_region = "\n      (layerHeightsAddr, layerHeightsSize)," if lh else ""
-    hs = [f"h{i}" for i in range(1, 9 if lh else 8)]
+    buf_proofs = "\n" + "".join(proofs[s[0]] for s in [ret, stack] + table_stores + inputs + gots)
+    tbl_region = "".join(f"\n      ({t['addr']}, {t['size_name']})," for t, _ in tables)
+    hs = [f"h{i}" for i in range(1, 8 + len(tables))]
     holes = ", ".join(["?_"] * (len(hs) - 2))
     return f"""
 private def {p}_pk : UInt64 := {pk_addr:#x}
@@ -626,12 +700,12 @@ private theorem {p}_premises :
     StackOk {p}_state {stk} ∧
     BytesAt {p}_state.dmem (rspOf {p}_state) (wordBytes (UInt64.ofBitVec {p}_ret.toBitVec)) ∧
     ReadOnlyBuf {p}_state.dmem roundConstsAddr roundConstsBytes {p}_state ({stk} + retAddrSize) ∧
-{lh_prem}    ReadOnlyBuf {p}_state.dmem (reg {p}_state .rdi) {pk_vec_expr}.toList {p}_state ({stk} + retAddrSize) ∧
+{tbl_prem}    ReadOnlyBuf {p}_state.dmem (reg {p}_state .rdi) {pk_vec_expr}.toList {p}_state ({stk} + retAddrSize) ∧
     ReadOnlyBuf {p}_state.dmem (reg {p}_state .rsi) {msg_vec_expr}.toList {p}_state ({stk} + retAddrSize) ∧
     ReadOnlyBuf {p}_state.dmem (reg {p}_state .rdx) {sig_vec_expr}.toList {p}_state ({stk} + retAddrSize) ∧
     GotSlotsOk {p}_state {stk} ["memcpy", "memset"] := by
   have hrcLen : roundConstsBytes.length = 192 := roundConstsSize_eq
-{lh_len}  have hgot1Len : (Int.toBytes 8 (Labels.label "memcpy").toBitVec.toInt).length = 8 := Int.toBytes_length _ _
+{tbl_len}  have hgot1Len : (Int.toBytes 8 (Labels.label "memcpy").toBitVec.toInt).length = 8 := Int.toBytes_length _ _
   have hgot2Len : (Int.toBytes 8 (Labels.label "memset").toBitVec.toInt).length = 8 := Int.toBytes_length _ _
   have hretLen : (wordBytes (UInt64.ofBitVec {p}_ret.toBitVec)).length = 8 := by decide
   have hpkListLen : {pk_expr}.length = pkSize := {pk_len_thm}
@@ -652,12 +726,12 @@ private theorem {p}_premises :
   have hmsgToNat : {p}_msg.toBitVec.toNat = {msg_addr:#x} := rfl
   have hsigToNat : {p}_sig.toBitVec.toNat = {sig_addr:#x} := rfl
   have hrcToNat : ({rc_vaddr:#x} : BitVec 64).toNat = {rc_vaddr:#x} := rfl
-{lh_nat}  have hgot1ToNat : ({got_memcpy:#x} : BitVec 64).toNat = {got_memcpy:#x} := rfl
+{tbl_nat}  have hgot1ToNat : ({got_memcpy:#x} : BitVec 64).toNat = {got_memcpy:#x} := rfl
   have hgot2ToNat : ({got_memset:#x} : BitVec 64).toNat = {got_memset:#x} := rfl
   have hstkSz : {stk} = {stk_size} := {stk}_eq
   have hretSz : retAddrSize = 8 := rfl
-  have hpkSz : pkSize = 32 := rfl
-  have hmsgSz : msgSize = 32 := rfl
+  have hpkSz : pkSize = {pk_size} := rfl
+  have hmsgSz : msgSize = {msg_size} := rfl
   have hsigSz : sigSize = {sig_size} := rfl
 {buf_proofs}
   have hStackOk : StackOk {p}_state {stk} := by
@@ -677,7 +751,7 @@ private theorem {p}_premises :
   refine ⟨hStackOk, by rw [hdmem, hrsp]; exact hretB, {holes}⟩
   · refine ⟨by rw [hdmem, real_rcAddr]; exact hrcB, by rw [real_rcAddr]; unfold NoWrap; omega,
       by rw [real_rcAddr]; unfold {dis} Apart stackBottomAddr stackBelow; rw [hrsp]; omega⟩
-{lh_goal}  · refine ⟨by rw [hdmem, hrdi, hpkVecEq]; exact hpkB, by rw [hrdi, hpkVecEq]; unfold NoWrap; omega,
+{tbl_goal}  · refine ⟨by rw [hdmem, hrdi, hpkVecEq]; exact hpkB, by rw [hrdi, hpkVecEq]; unfold NoWrap; omega,
       by rw [hrdi, hpkVecEq]; unfold {dis} Apart stackBottomAddr stackBelow; rw [hrsp]; omega⟩
   · refine ⟨by rw [hdmem, hrsi, hmsgVecEq]; exact hmsgB, by rw [hrsi, hmsgVecEq]; unfold NoWrap; omega,
       by rw [hrsi, hmsgVecEq]; unfold {dis} Apart stackBottomAddr stackBelow; rw [hrsp]; omega⟩
@@ -720,7 +794,7 @@ theorem {p}_confined :
     let allowedRegions := [
       (stackBottomAddr {p}_state {stk}, {stk} + retAddrSize),
       (reg {p}_state .rdi, pkSize), (reg {p}_state .rsi, msgSize), (reg {p}_state .rdx, sigSize),
-      (roundConstsAddr, roundConstsSize),{lh_region}
+      (roundConstsAddr, roundConstsSize),{tbl_region}
       (gotAddr "memcpy", gotSlotSize), (gotAddr "memset", gotSlotSize)]
     let confinedState := {{ {p}_state with dmem := restrictMemory {p}_state.dmem allowedRegions }}
     (∀ addr, ¬ InRegions allowedRegions addr → confinedState.dmem.get? addr = none) ∧
@@ -745,7 +819,7 @@ def emit_arm64_case(
     S,
     case_name,
     rc_vaddr,
-    lh_vaddr,
+    tables,
     sp_addr,
     ret_addr,
     pk_addr,
@@ -768,39 +842,32 @@ def emit_arm64_case(
     """Emit a self-contained concrete `MachineData` witness theorem block for AArch64."""
     p = case_name
     stk, stk_size, sig_size = S["stack"], S["stack_size"], S["sig_size"]
+    pk_size, msg_size = S["pk_size"], S["msg_size"]
     dis = S["disjoint"]["aarch64"]
-    lh = lh_vaddr is not None
+    tbl_stores, tbl_prem, tbl_len, tbl_nat, tbl_goal = case_tables(p, tables, stk, "hsp", dis)
     stk_low = sp_addr - stk_size
     stk_lo = f"({p}_sp.toBitVec - BitVec.ofNat 64 {stk})"
     stack = st("hstackLowB", f"{stk_lo} {stk}", f"{stk_lo}\n      (List.replicate {stk} 0)", fn="storeZeros",
                pre=f"    have hlen : (List.replicate {stk} (0 : UInt8)).length = {stk} := List.length_replicate\n")
-    tables = [st("hrcB", f"({rc_vaddr:#x} : BitVec 64) roundConstsBytes")]
-    if lh:
-        tables.append(st("hlhB", f"({lh_vaddr:#x} : BitVec 64) layerHeightsBytes"))
+    table_stores = [st("hrcB", f"({rc_vaddr:#x} : BitVec 64) roundConstsBytes")] + tbl_stores
     sig = st("hsigB", f"{p}_sig.toBitVec {sig_expr}")
     msg = st("hmsgB", f"{p}_msg.toBitVec {msg_expr}")
     pk = st("hpkB", f"{p}_pk.toBitVec {pk_expr}")
     if aliased_mode is None:
-        order = [stack] + tables + [sig, msg, pk]
+        order = [stack] + table_stores + [sig, msg, pk]
         dmem_defs, proofs = store_chain(p, order)
     else:
         pk_off, msg_off = aliased_mode
         # The signature goes before the last table: `{p}_state.dmem = {p}_dmem := rfl` unfolds
         # the outermost store, and exceeds the recursion depth if that is the whole signature.
-        order = [stack] + tables[:-1] + [sig] + tables[-1:]
+        order = [stack] + table_stores[:-1] + [sig] + table_stores[-1:]
         dmem_defs, proofs = store_chain(p, order)
         proofs["hpkB"] = subslice_proof(p, "hpkB", "pk", pk_expr, pk_off, "pkSize")
         proofs["hmsgB"] = subslice_proof(p, "hmsgB", "msg", msg_expr, msg_off, "msgSize")
         order = order + [pk, msg]
     buf_proofs = "\n" + "".join(proofs[s[0]] for s in order)
-    lh_prem = f"    ReadOnlyBuf {p}_state.dmem layerHeightsAddr layerHeightsBytes {p}_state {stk} ∧\n" if lh else ""
-    lh_len = "  have hlhLen : layerHeightsBytes.length = 24 := layerHeightsBytes_length\n" if lh else ""
-    lh_nat = f"  have hlhToNat : ({lh_vaddr:#x} : BitVec 64).toNat = {lh_vaddr:#x} := rfl\n" if lh else ""
-    lh_goal = f"""  · refine ⟨by rw [hdmem, real_lhAddr]; exact hlhB, by rw [real_lhAddr]; unfold NoWrap; omega,
-      by rw [real_lhAddr]; unfold {dis} Apart stackBottomAddr stackBelow; rw [hsp]; omega⟩
-""" if lh else ""
-    lh_region = ",\n      (layerHeightsAddr, layerHeightsSize)" if lh else ""
-    hs = [f"h{i}" for i in range(1, 8 if lh else 7)]
+    tbl_region = "".join(f",\n      ({t['addr']}, {t['size_name']})" for t, _ in tables)
+    hs = [f"h{i}" for i in range(1, 7 + len(tables))]
     holes = ", ".join(["?_"] * (len(hs) - 2))
     return f"""
 private def {p}_pk : UInt64 := {pk_addr:#x}
@@ -817,11 +884,11 @@ private theorem {p}_premises :
     retOf {p}_state ≠ label NativeRustcArm.{S['entry_label']} ∧
     StackOk {p}_state {stk} ∧
     ReadOnlyBuf {p}_state.dmem roundConstsAddr roundConstsBytes {p}_state {stk} ∧
-{lh_prem}    ReadOnlyBuf {p}_state.dmem {p}_state.regs.X0.toBitVec {pk_vec_expr}.toList {p}_state {stk} ∧
+{tbl_prem}    ReadOnlyBuf {p}_state.dmem {p}_state.regs.X0.toBitVec {pk_vec_expr}.toList {p}_state {stk} ∧
     ReadOnlyBuf {p}_state.dmem {p}_state.regs.X1.toBitVec {msg_vec_expr}.toList {p}_state {stk} ∧
     ReadOnlyBuf {p}_state.dmem {p}_state.regs.X2.toBitVec {sig_vec_expr}.toList {p}_state {stk} := by
   have hrcLen : roundConstsBytes.length = 192 := roundConstsSize_eq
-{lh_len}  have hpkListLen : {pk_expr}.length = pkSize := {pk_len_thm}
+{tbl_len}  have hpkListLen : {pk_expr}.length = pkSize := {pk_len_thm}
   have hmsgListLen : {msg_expr}.length = msgSize := {msg_len_thm}
   have hsigListLen : {sig_expr}.length = sigSize := {sig_len_thm}
   have hpkVecEq : {pk_vec_expr}.toList = {pk_expr} := {pk_vec_eq}
@@ -839,9 +906,9 @@ private theorem {p}_premises :
   have hmsgToNat : {p}_msg.toBitVec.toNat = {msg_addr:#x} := rfl
   have hsigToNat : {p}_sig.toBitVec.toNat = {sig_addr:#x} := rfl
   have hrcToNat : ({rc_vaddr:#x} : BitVec 64).toNat = {rc_vaddr:#x} := rfl
-{lh_nat}  have hstkSz : {stk} = {stk_size} := {stk}_eq
-  have hpkSz : pkSize = 32 := rfl
-  have hmsgSz : msgSize = 32 := rfl
+{tbl_nat}  have hstkSz : {stk} = {stk_size} := {stk}_eq
+  have hpkSz : pkSize = {pk_size} := rfl
+  have hmsgSz : msgSize = {msg_size} := rfl
   have hsigSz : sigSize = {sig_size} := rfl
 {buf_proofs}
   have hStackOk : StackOk {p}_state {stk} := by
@@ -858,7 +925,7 @@ private theorem {p}_premises :
   refine ⟨hRet, hStackOk, {holes}⟩
   · refine ⟨by rw [hdmem, real_rcAddr]; exact hrcB, by rw [real_rcAddr]; unfold NoWrap; omega,
       by rw [real_rcAddr]; unfold {dis} Apart stackBottomAddr stackBelow; rw [hsp]; omega⟩
-{lh_goal}  · refine ⟨by rw [hdmem, hx0, hpkVecEq]; exact hpkB, by rw [hx0, hpkVecEq]; unfold NoWrap; omega,
+{tbl_goal}  · refine ⟨by rw [hdmem, hx0, hpkVecEq]; exact hpkB, by rw [hx0, hpkVecEq]; unfold NoWrap; omega,
       by rw [hx0, hpkVecEq]; unfold {dis} Apart stackBottomAddr stackBelow; rw [hsp]; omega⟩
   · refine ⟨by rw [hdmem, hx1, hmsgVecEq]; exact hmsgB, by rw [hx1, hmsgVecEq]; unfold NoWrap; omega,
       by rw [hx1, hmsgVecEq]; unfold {dis} Apart stackBottomAddr stackBelow; rw [hsp]; omega⟩
@@ -883,7 +950,7 @@ theorem {p}_confined :
       (stackBottomAddr {p}_state {stk}, {stk}),
       ({p}_state.regs.X0.toBitVec, pkSize), ({p}_state.regs.X1.toBitVec, msgSize),
       ({p}_state.regs.X2.toBitVec, sigSize),
-      (roundConstsAddr, roundConstsSize){lh_region}]
+      (roundConstsAddr, roundConstsSize){tbl_region}]
     let confinedState := {{ {p}_state with dmem := restrictMemory {p}_state.dmem allowedRegions }}
     (∀ addr, ¬ InRegions allowedRegions addr → confinedState.dmem.get? addr = none) ∧
     Eventually (step1 NativeRustcArm.Host.exe)
@@ -919,12 +986,12 @@ def emit_x64_lean(
 ):
     fns = section_fns(S)
     stk, stk_size, sig_size = S["stack"], S["stack_size"], S["sig_size"]
-    lh = S["layer_heights"]
+    pk_size, msg_size = S["pk_size"], S["msg_size"]
+    tables = [(t, rodata[t["key"]]) for t in S["tables"]["x86_64"]]
     def fmt_list(xs):
         return "[" + ", ".join(str(x) for x in xs) + "]"
 
     rc_vaddr = rodata["rc"]
-    lh_vaddr = rodata["lh"] if lh else None
     got_memcpy = got_slots["memcpy"]
     got_memset = got_slots["memset"]
 
@@ -946,25 +1013,21 @@ def emit_x64_lean(
         "rc",
         f"  {{ vaddr := {rc_vaddr:#x}, prog := [.label roundConstantsLabel, .byteArray ⟨rcBytes.toArray⟩], dirSizes := [1, 1], byteLen := 192 }}",
     ))
-    if lh:
-        raw_secs.append((
-            lh_vaddr,
-            "lh",
-            f"  {{ vaddr := {lh_vaddr:#x}, prog := [.label layerHeightsLabel, .byteArray ⟨SphincsVerifier.layerHeightsBytes.toArray⟩], dirSizes := [1, 1], byteLen := 24 }}",
-        ))
+    for t, v in tables:
+        raw_secs.append((v, t["key"], table_section(t, v, "x86_64")))
     raw_secs.sort(key=lambda t: t[0])
     idx_of = {key: i for i, (_, key, _) in enumerate(raw_secs)}
     sec_entries = [entry for _, _, entry in raw_secs]
 
     byte_defs = (
-        format_byte_defs("wPk", pk_bytes, 32)
-        + format_byte_defs("wMsg", msg_bytes, 32)
+        format_byte_defs("wPk", pk_bytes, pk_size)
+        + format_byte_defs("wMsg", msg_bytes, msg_size)
         + format_byte_defs("wSig", sig_bytes, sig_size)
     )
 
     primary_case = emit_x64_case(
         S, "real_elf_primary",
-        rc_vaddr, lh_vaddr, got_memcpy, got_memset,
+        rc_vaddr, tables, got_memcpy, got_memset,
         rsp_addr, ret_addr, pk_addr, msg_addr, sig_addr,
         "wPkList", "wMsgList", "wSigList",
         "wPkList_len", "wMsgList_len", "wSigList_len",
@@ -981,7 +1044,7 @@ def emit_x64_lean(
     ]
 
     if edge_layouts:
-        # 1. Aliased read-only inputs: pk == msg == sig[0..32] AND subslice pk == sig[16..48], msg == sig[48..80]
+        # 1. Aliased read-only inputs: pk == msg == sig[0..pk_size], and pk and msg subslices of sig from byte 16
         extra_blocks.append("""
 private def edgeAliasPkList : List UInt8 := (wSigList.drop 0).take pkSize
 private theorem edgeAliasPkList_len : edgeAliasPkList.length = pkSize := by
@@ -999,7 +1062,7 @@ private def edgeSubPkVec : Vector UInt8 pkSize :=
 private theorem edgeSubPkVec_toList : edgeSubPkVec.toList = edgeSubPkList :=
   List.toList_toArray
 
-private def edgeSubMsgList : List UInt8 := (wSigList.drop 48).take msgSize
+private def edgeSubMsgList : List UInt8 := (wSigList.drop (16 + pkSize)).take msgSize
 private theorem edgeSubMsgList_len : edgeSubMsgList.length = msgSize := by
   simp only [edgeSubMsgList, List.length_take, List.length_drop, wSigList_len]; decide
 private def edgeSubMsgVec : Vector UInt8 msgSize :=
@@ -1009,7 +1072,7 @@ private theorem edgeSubMsgVec_toList : edgeSubMsgVec.toList = edgeSubMsgList :=
 """)
         extra_blocks.append(emit_x64_case(
             S, "real_elf_edge_aliased",
-            rc_vaddr, lh_vaddr, got_memcpy, got_memset,
+            rc_vaddr, tables, got_memcpy, got_memset,
             0x70000000, 0x12345678, 0x10002000, 0x10002000, 0x10002000,
             "edgeAliasPkList", "edgeAliasPkList", "wSigList",
             "edgeAliasPkList_len", "edgeAliasPkList_len", "wSigList_len",
@@ -1019,21 +1082,21 @@ private theorem edgeSubMsgVec_toList : edgeSubMsgVec.toList = edgeSubMsgList :=
         ))
         extra_blocks.append(emit_x64_case(
             S, "real_elf_edge_subslice_alias",
-            rc_vaddr, lh_vaddr, got_memcpy, got_memset,
-            0x70000000, 0x12345678, 0x10002010, 0x10002030, 0x10002000,
+            rc_vaddr, tables, got_memcpy, got_memset,
+            0x70000000, 0x12345678, 0x10002010, 0x10002010 + pk_size, 0x10002000,
             "edgeSubPkList", "edgeSubMsgList", "wSigList",
             "edgeSubPkList_len", "edgeSubMsgList_len", "wSigList_len",
             "edgeSubPkVec", "edgeSubMsgVec", "wSigVec",
             "edgeSubPkVec_toList", "edgeSubMsgVec_toList", "wSigVec_toList",
-            aliased_mode=(16, 48),
+            aliased_mode=(16, 16 + pk_size),
         ))
         # 2. Exact 2^64 upper boundary for stack (rsp + 8 == 2^64) + zero-gap pk/msg/sig directly below stackBottom
         high_rsp = (1 << 64) - 8
         high_stk_low = high_rsp - stk_size
         extra_blocks.append(emit_x64_case(
             S, "real_elf_edge_high_stack",
-            rc_vaddr, lh_vaddr, got_memcpy, got_memset,
-            high_rsp, 0x12345678, high_stk_low - 32, high_stk_low - 64, high_stk_low - 64 - sig_size,
+            rc_vaddr, tables, got_memcpy, got_memset,
+            high_rsp, 0x12345678, high_stk_low - pk_size, high_stk_low - pk_size - msg_size, high_stk_low - pk_size - msg_size - sig_size,
             "wPkList", "wMsgList", "wSigList",
             "wPkList_len", "wMsgList_len", "wSigList_len",
             "wPkVec", "wMsgVec", "wSigVec",
@@ -1043,8 +1106,8 @@ private theorem edgeSubMsgVec_toList : edgeSubMsgVec.toList = edgeSubMsgList :=
         high_sig = (1 << 64) - sig_size
         extra_blocks.append(emit_x64_case(
             S, "real_elf_edge_high_sig",
-            rc_vaddr, lh_vaddr, got_memcpy, got_memset,
-            high_sig - 8, 0x12345678, high_sig - 8 - stk_size - 32, high_sig - 8 - stk_size - 64, high_sig,
+            rc_vaddr, tables, got_memcpy, got_memset,
+            high_sig - 8, 0x12345678, high_sig - 8 - stk_size - pk_size, high_sig - 8 - stk_size - pk_size - msg_size, high_sig,
             "wPkList", "wMsgList", "wSigList",
             "wPkList_len", "wMsgList_len", "wSigList_len",
             "wPkVec", "wMsgVec", "wSigVec",
@@ -1054,8 +1117,8 @@ private theorem edgeSubMsgVec_toList : edgeSubMsgVec.toList = edgeSubMsgList :=
         unaligned_rsp = 0x70000001
         extra_blocks.append(emit_x64_case(
             S, "real_elf_edge_unaligned_stack",
-            rc_vaddr, lh_vaddr, got_memcpy, got_memset,
-            unaligned_rsp, 0x12345678, unaligned_rsp - stk_size - 32, unaligned_rsp + 8, unaligned_rsp + 8 + 32,
+            rc_vaddr, tables, got_memcpy, got_memset,
+            unaligned_rsp, 0x12345678, unaligned_rsp - stk_size - pk_size, unaligned_rsp + 8, unaligned_rsp + 8 + msg_size,
             "wPkList", "wMsgList", "wSigList",
             "wPkList_len", "wMsgList_len", "wSigList_len",
             "wPkVec", "wMsgVec", "wSigVec",
@@ -1071,23 +1134,13 @@ private theorem edgeSubMsgVec_toList : edgeSubMsgVec.toList = edgeSubMsgList :=
             extra_axioms.append(f"#print axioms {name}_correct")
             extra_axioms.append(f"#print axioms {name}_confined")
 
-    lh_addr_thm = f"""theorem real_lhAddr : layerHeightsAddr = ({lh_vaddr:#x} : BitVec 64) := by
-  have hp := placed_real (m := {idx_of['lh']}) (by decide)
-  have hlab := hp.label (j := 0) (l := layerHeightsLabel) rfl
-  have haddr := flatSecsOk_addrOf realLayout (ConstExpr.int64 0) realSecs rfl realSecs_ok (m := {idx_of['lh']}) (by decide)
-  change (Labels.label layerHeightsLabel).toBitVec = _
-  rw [hlab, Nat.add_zero]
-  change ((Kraken.Layout.apply realLayout (flattenProg (ConstExpr.int64 0) realSecs)).addrOf (flatOffsetOf realSecs {idx_of['lh']})).toBitVec = _
-  rw [haddr]
-  decide
-
-""" if lh else ""
-    lh_hyp = (
-        f"    (hLayerHeights : ReadOnlyBuf initState.dmem layerHeightsAddr layerHeightsBytes initState ({stk} + retAddrSize))\n"
-        if lh else ""
+    tbl_addr_thms = "".join(table_addr_theorem(t, v, idx_of[t["key"]]) for t, v in tables)
+    tbl_hyp = "".join(
+        f"    ({t['hyp']} : ReadOnlyBuf initState.dmem {t['addr']} {t['bytes']} initState ({stk} + retAddrSize))\n"
+        for t, _ in tables
     )
-    lh_region = "\n      (layerHeightsAddr, layerHeightsSize)," if lh else ""
-    lh_arg = " hLayerHeights" if lh else ""
+    tbl_region = "".join(f"\n      ({t['addr']}, {t['size_name']})," for t, _ in tables)
+    tbl_arg = "".join(f" {t['hyp']}" for t, _ in tables)
     args = [f"_ {thm}" for thm in placement_theorems(S)]
     placed = "\n".join("    " + " ".join(args[i : i + 3]) for i in range(0, len(args), 3))
 
@@ -1181,13 +1234,13 @@ theorem real_rcAddr : roundConstsAddr = ({rc_vaddr:#x} : BitVec 64) := by
   rw [haddr]
   decide
 
-{lh_addr_thm}theorem real_elf_verify_correct
+{tbl_addr_thms}theorem real_elf_verify_correct
     (pkBytes : Vector UInt8 pkSize) (msgBytes : Vector UInt8 msgSize) (sigBytes : Vector UInt8 sigSize)
     (initState : MachineData) (retAddr : Int64)
     (hStackOk : StackOk initState {stk})
     (hRetAddr : BytesAt initState.dmem (rspOf initState) (wordBytes (UInt64.ofBitVec retAddr.toBitVec)))
     (hRoundConsts : ReadOnlyBuf initState.dmem roundConstsAddr roundConstsBytes initState ({stk} + retAddrSize))
-{lh_hyp}    (hPkBuf : ReadOnlyBuf initState.dmem (reg initState .rdi) pkBytes.toList initState ({stk} + retAddrSize))
+{tbl_hyp}    (hPkBuf : ReadOnlyBuf initState.dmem (reg initState .rdi) pkBytes.toList initState ({stk} + retAddrSize))
     (hMsgBuf : ReadOnlyBuf initState.dmem (reg initState .rsi) msgBytes.toList initState ({stk} + retAddrSize))
     (hSigBuf : ReadOnlyBuf initState.dmem (reg initState .rdx) sigBytes.toList initState ({stk} + retAddrSize))
     (hGotSlots : GotSlotsOk initState {stk} ["memcpy", "memset"]) :
@@ -1205,7 +1258,7 @@ theorem real_rcAddr : roundConstsAddr = ({rc_vaddr:#x} : BitVec 64) := by
   @{S['ns']}.verify_correct realHost
 {placed}
     pkBytes msgBytes sigBytes initState retAddr hStackOk hRetAddr
-    hRoundConsts{lh_arg} hPkBuf hMsgBuf hSigBuf hGotSlots
+    hRoundConsts{tbl_arg} hPkBuf hMsgBuf hSigBuf hGotSlots
 
 theorem real_elf_verify_confined
     (pkBytes : Vector UInt8 pkSize) (msgBytes : Vector UInt8 msgSize) (sigBytes : Vector UInt8 sigSize)
@@ -1213,14 +1266,14 @@ theorem real_elf_verify_confined
     (hStackOk : StackOk initState {stk})
     (hRetAddr : BytesAt initState.dmem (rspOf initState) (wordBytes (UInt64.ofBitVec retAddr.toBitVec)))
     (hRoundConsts : ReadOnlyBuf initState.dmem roundConstsAddr roundConstsBytes initState ({stk} + retAddrSize))
-{lh_hyp}    (hPkBuf : ReadOnlyBuf initState.dmem (reg initState .rdi) pkBytes.toList initState ({stk} + retAddrSize))
+{tbl_hyp}    (hPkBuf : ReadOnlyBuf initState.dmem (reg initState .rdi) pkBytes.toList initState ({stk} + retAddrSize))
     (hMsgBuf : ReadOnlyBuf initState.dmem (reg initState .rsi) msgBytes.toList initState ({stk} + retAddrSize))
     (hSigBuf : ReadOnlyBuf initState.dmem (reg initState .rdx) sigBytes.toList initState ({stk} + retAddrSize))
     (hGotSlots : GotSlotsOk initState {stk} ["memcpy", "memset"]) :
     let allowedRegions := [
       (stackBottomAddr initState {stk}, {stk} + retAddrSize),
       (reg initState .rdi, pkSize), (reg initState .rsi, msgSize), (reg initState .rdx, sigSize),
-      (roundConstsAddr, roundConstsSize),{lh_region}
+      (roundConstsAddr, roundConstsSize),{tbl_region}
       (gotAddr "memcpy", gotSlotSize), (gotAddr "memset", gotSlotSize)]
     let confinedState := {{ initState with dmem := restrictMemory initState.dmem allowedRegions }}
     (∀ addr, ¬ InRegions allowedRegions addr → confinedState.dmem.get? addr = none) ∧
@@ -1238,7 +1291,7 @@ theorem real_elf_verify_confined
   @{S['ns']}.verify_confined realHost
 {placed}
     pkBytes msgBytes sigBytes initState retAddr hStackOk hRetAddr
-    hRoundConsts{lh_arg} hPkBuf hMsgBuf hSigBuf hGotSlots
+    hRoundConsts{tbl_arg} hPkBuf hMsgBuf hSigBuf hGotSlots
 
 {COMMON_STORE_HELPERS}
 {byte_defs}
@@ -1267,9 +1320,9 @@ def emit_arm64_lean(
 ):
     fns = section_fns(S)
     stk, stk_size, sig_size = S["stack"], S["stack_size"], S["sig_size"]
-    lh = S["layer_heights"]
+    pk_size, msg_size = S["pk_size"], S["msg_size"]
     rc_vaddr = rodata["rc"]
-    lh_vaddr = rodata["lh"] if lh else None
+    tables = [(t, rodata[t["key"]]) for t in S["tables"]["aarch64"]]
     entry_vaddr = funcs[S["entry"][0]][0]
     raw_secs = []
     for sym, lean_code, _ in fns:
@@ -1284,25 +1337,21 @@ def emit_arm64_lean(
         "rc",
         f"  {{ vaddr := {rc_vaddr:#x}, prog := [.label roundConstantsLabel, .byteArray ⟨rcBytes.toArray⟩], dirSizes := [], byteLen := 192 }}",
     ))
-    if lh:
-        raw_secs.append((
-            lh_vaddr,
-            "lh",
-            f"  {{ vaddr := {lh_vaddr:#x}, prog := [.label layerHeightsLabel, .byteArray ⟨SphincsVerifier.layerHeightsBytes.toArray⟩], dirSizes := [], byteLen := 24 }}",
-        ))
+    for t, v in tables:
+        raw_secs.append((v, t["key"], table_section(t, v, "aarch64")))
     raw_secs.sort(key=lambda t: t[0])
     idx_of = {key: i for i, (_, key, _) in enumerate(raw_secs)}
     sec_entries = [entry for _, _, entry in raw_secs]
 
     byte_defs = (
-        format_byte_defs("wPk", pk_bytes, 32)
-        + format_byte_defs("wMsg", msg_bytes, 32)
+        format_byte_defs("wPk", pk_bytes, pk_size)
+        + format_byte_defs("wMsg", msg_bytes, msg_size)
         + format_byte_defs("wSig", sig_bytes, sig_size)
     )
 
     primary_case = emit_arm64_case(
         S, "real_elf_primary",
-        rc_vaddr, lh_vaddr,
+        rc_vaddr, tables,
         sp_addr, ret_addr, pk_addr, msg_addr, sig_addr,
         "wPkList", "wMsgList", "wSigList",
         "wPkList_len", "wMsgList_len", "wSigList_len",
@@ -1336,7 +1385,7 @@ private def edgeSubPkVec : Vector UInt8 pkSize :=
 private theorem edgeSubPkVec_toList : edgeSubPkVec.toList = edgeSubPkList :=
   List.toList_toArray
 
-private def edgeSubMsgList : List UInt8 := (wSigList.drop 48).take msgSize
+private def edgeSubMsgList : List UInt8 := (wSigList.drop (16 + pkSize)).take msgSize
 private theorem edgeSubMsgList_len : edgeSubMsgList.length = msgSize := by
   simp only [edgeSubMsgList, List.length_take, List.length_drop, wSigList_len]; decide
 private def edgeSubMsgVec : Vector UInt8 msgSize :=
@@ -1346,7 +1395,7 @@ private theorem edgeSubMsgVec_toList : edgeSubMsgVec.toList = edgeSubMsgList :=
 """)
         extra_blocks.append(emit_arm64_case(
             S, "real_elf_edge_aliased",
-            rc_vaddr, lh_vaddr,
+            rc_vaddr, tables,
             0x70000000, 0x12345678, 0x10002000, 0x10002000, 0x10002000,
             "edgeAliasPkList", "edgeAliasPkList", "wSigList",
             "edgeAliasPkList_len", "edgeAliasPkList_len", "wSigList_len",
@@ -1356,20 +1405,20 @@ private theorem edgeSubMsgVec_toList : edgeSubMsgVec.toList = edgeSubMsgList :=
         ))
         extra_blocks.append(emit_arm64_case(
             S, "real_elf_edge_subslice_alias",
-            rc_vaddr, lh_vaddr,
-            0x70000000, 0x12345678, 0x10002010, 0x10002030, 0x10002000,
+            rc_vaddr, tables,
+            0x70000000, 0x12345678, 0x10002010, 0x10002010 + pk_size, 0x10002000,
             "edgeSubPkList", "edgeSubMsgList", "wSigList",
             "edgeSubPkList_len", "edgeSubMsgList_len", "wSigList_len",
             "edgeSubPkVec", "edgeSubMsgVec", "wSigVec",
             "edgeSubPkVec_toList", "edgeSubMsgVec_toList", "wSigVec_toList",
-            aliased_mode=(16, 48),
+            aliased_mode=(16, 16 + pk_size),
         ))
         high_sp = (1 << 64) - 16
         high_stk_low = high_sp - stk_size
         extra_blocks.append(emit_arm64_case(
             S, "real_elf_edge_high_stack",
-            rc_vaddr, lh_vaddr,
-            high_sp, 0x12345678, high_stk_low - 32, high_stk_low - 64, high_stk_low - 64 - sig_size,
+            rc_vaddr, tables,
+            high_sp, 0x12345678, high_stk_low - pk_size, high_stk_low - pk_size - msg_size, high_stk_low - pk_size - msg_size - sig_size,
             "wPkList", "wMsgList", "wSigList",
             "wPkList_len", "wMsgList_len", "wSigList_len",
             "wPkVec", "wMsgVec", "wSigVec",
@@ -1379,8 +1428,8 @@ private theorem edgeSubMsgVec_toList : edgeSubMsgVec.toList = edgeSubMsgList :=
         high_sp2 = (high_sig // 16) * 16
         extra_blocks.append(emit_arm64_case(
             S, "real_elf_edge_high_sig",
-            rc_vaddr, lh_vaddr,
-            high_sp2, 0x12345678, high_sp2 - stk_size - 32, high_sp2 - stk_size - 64, high_sig,
+            rc_vaddr, tables,
+            high_sp2, 0x12345678, high_sp2 - stk_size - pk_size, high_sp2 - stk_size - pk_size - msg_size, high_sig,
             "wPkList", "wMsgList", "wSigList",
             "wPkList_len", "wMsgList_len", "wSigList_len",
             "wPkVec", "wMsgVec", "wSigVec",
@@ -1395,23 +1444,13 @@ private theorem edgeSubMsgVec_toList : edgeSubMsgVec.toList = edgeSubMsgList :=
             extra_axioms.append(f"#print axioms {name}_correct")
             extra_axioms.append(f"#print axioms {name}_confined")
 
-    lh_addr_thm = f"""theorem real_lhAddr : layerHeightsAddr = ({lh_vaddr:#x} : BitVec 64) := by
-  have hp := placed_real (m := {idx_of['lh']}) (by decide)
-  have hlab := hp.label (j := 0) (l := layerHeightsLabel) rfl
-  have haddr := flatSecsOk_addrOf realLayout (ConstExpr.int64 0) realSecs rfl realSecs_ok (m := {idx_of['lh']}) (by decide)
-  change (Labels.label layerHeightsLabel).toBitVec = _
-  rw [hlab, Nat.add_zero]
-  change ((Kraken.Layout.apply realLayout (flattenProg (ConstExpr.int64 0) realSecs)).addrOf (flatOffsetOf realSecs {idx_of['lh']})).toBitVec = _
-  rw [haddr]
-  decide
-
-""" if lh else ""
-    lh_hyp = (
-        f"    (hLayerHeights : ReadOnlyBuf initState.dmem layerHeightsAddr layerHeightsBytes initState {stk})\n"
-        if lh else ""
+    tbl_addr_thms = "".join(table_addr_theorem(t, v, idx_of[t["key"]]) for t, v in tables)
+    tbl_hyp = "".join(
+        f"    ({t['hyp']} : ReadOnlyBuf initState.dmem {t['addr']} {t['bytes']} initState {stk})\n"
+        for t, _ in tables
     )
-    lh_region = ",\n      (layerHeightsAddr, layerHeightsSize)" if lh else ""
-    lh_arg = " hLayerHeights" if lh else ""
+    tbl_region = "".join(f",\n      ({t['addr']}, {t['size_name']})" for t, _ in tables)
+    tbl_arg = "".join(f" {t['hyp']}" for t, _ in tables)
     thms = placement_theorems(S)
     placed = "    " + " ".join("_" for _ in thms) + "\n    " + " ".join(thms)
 
@@ -1488,7 +1527,7 @@ theorem real_rcAddr : roundConstsAddr = ({rc_vaddr:#x} : BitVec 64) := by
   rw [haddr]
   decide
 
-{lh_addr_thm}theorem real_entryAddr :
+{tbl_addr_thms}theorem real_entryAddr :
     (label NativeRustcArm.{S['entry_label']}).toBitVec = ({entry_vaddr:#x} : BitVec 64) := by
   have hlab := placed_{S['entry'][2]}.label (j := 0) (l := {S['entry_label']}) {S['entry_label'].rsplit('.', 1)[0]}.entry_at
   have haddr := flatSecsOk_addrOf realLayout (ConstExpr.int64 0) realSecs rfl realSecs_ok (m := {idx_of[S['entry'][0]]}) (by decide)
@@ -1504,7 +1543,7 @@ theorem real_elf_verify_correct
     (hRet : retOf initState ≠ label NativeRustcArm.{S['entry_label']})
     (hStackOk : StackOk initState {stk})
     (hRoundConsts : ReadOnlyBuf initState.dmem roundConstsAddr roundConstsBytes initState {stk})
-{lh_hyp}    (hPkBuf : ReadOnlyBuf initState.dmem initState.regs.X0.toBitVec pkBytes.toList initState {stk})
+{tbl_hyp}    (hPkBuf : ReadOnlyBuf initState.dmem initState.regs.X0.toBitVec pkBytes.toList initState {stk})
     (hMsgBuf : ReadOnlyBuf initState.dmem initState.regs.X1.toBitVec msgBytes.toList initState {stk})
     (hSigBuf : ReadOnlyBuf initState.dmem initState.regs.X2.toBitVec sigBytes.toList initState {stk}) :
     Eventually (step1 NativeRustcArm.Host.exe)
@@ -1518,7 +1557,7 @@ theorem real_elf_verify_correct
   @{S['ns']}.verify_correct realHost
 {placed}
     pkBytes msgBytes sigBytes initState hRet hStackOk
-    hRoundConsts{lh_arg} hPkBuf hMsgBuf hSigBuf
+    hRoundConsts{tbl_arg} hPkBuf hMsgBuf hSigBuf
 
 theorem real_elf_verify_confined
     (pkBytes : Vector UInt8 pkSize) (msgBytes : Vector UInt8 msgSize) (sigBytes : Vector UInt8 sigSize)
@@ -1526,14 +1565,14 @@ theorem real_elf_verify_confined
     (hRet : retOf initState ≠ label NativeRustcArm.{S['entry_label']})
     (hStackOk : StackOk initState {stk})
     (hRoundConsts : ReadOnlyBuf initState.dmem roundConstsAddr roundConstsBytes initState {stk})
-{lh_hyp}    (hPkBuf : ReadOnlyBuf initState.dmem initState.regs.X0.toBitVec pkBytes.toList initState {stk})
+{tbl_hyp}    (hPkBuf : ReadOnlyBuf initState.dmem initState.regs.X0.toBitVec pkBytes.toList initState {stk})
     (hMsgBuf : ReadOnlyBuf initState.dmem initState.regs.X1.toBitVec msgBytes.toList initState {stk})
     (hSigBuf : ReadOnlyBuf initState.dmem initState.regs.X2.toBitVec sigBytes.toList initState {stk}) :
     let allowedRegions := [
       (stackBottomAddr initState {stk}, {stk}),
       (initState.regs.X0.toBitVec, pkSize), (initState.regs.X1.toBitVec, msgSize),
       (initState.regs.X2.toBitVec, sigSize),
-      (roundConstsAddr, roundConstsSize){lh_region}]
+      (roundConstsAddr, roundConstsSize){tbl_region}]
     let confinedState := {{ initState with dmem := restrictMemory initState.dmem allowedRegions }}
     (∀ addr, ¬ InRegions allowedRegions addr → confinedState.dmem.get? addr = none) ∧
     Eventually (step1 NativeRustcArm.Host.exe)
@@ -1547,7 +1586,7 @@ theorem real_elf_verify_confined
   @{S['ns']}.verify_confined realHost
 {placed}
     pkBytes msgBytes sigBytes initState hRet hStackOk
-    hRoundConsts{lh_arg} hPkBuf hMsgBuf hSigBuf
+    hRoundConsts{tbl_arg} hPkBuf hMsgBuf hSigBuf
 
 {COMMON_STORE_HELPERS}
 {byte_defs}
@@ -1565,7 +1604,7 @@ def load_kat_hex(path):
         raise SystemExit(f"expected at least 2 hex lines in {path}")
     pk = bytes.fromhex(lines[0])
     sig = bytes.fromhex(lines[1])
-    msg = bytes((7 * i + 3) % 256 for i in range(32))
+    msg = bytes((7 * i + 3) % 256 for i in range(36))
     return pk, msg, sig
 
 
@@ -1602,8 +1641,8 @@ def main():
     )
 
     load_bias = int(args.load_bias, 0)
-    pk_bytes = b"\x00" * 32
-    msg_bytes = b"\x00" * 32
+    pk_bytes = b"\x00" * S["pk_size"]
+    msg_bytes = b"\x00" * S["msg_size"]
     sig_bytes = b"\x00" * S["sig_size"]
     rsp_addr = 0x70000000
     ret_addr = 0x12345678
@@ -1640,7 +1679,7 @@ def main():
 
     if args.snapshot and args.arch == "x86_64":
         snap = json.loads(pathlib.Path(args.snapshot).read_text())
-        if any(snap["live_rodata"][k] != rodata[k] for k in (("rc", "lh") if S["layer_heights"] else ("rc",))):
+        if any(snap["live_rodata"][k] != rodata[k] for k in ["rc"] + [t["key"] for t in S["tables"]["x86_64"]]):
             raise SystemExit("snapshot live_rodata addresses disagree with shifted ELF layout")
         for sym in ("memcpy", "memset"):
             if snap["live_got_addrs"][sym] != got_slots[sym]:
