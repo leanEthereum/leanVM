@@ -255,7 +255,7 @@ theorem vs_kidsDepBPRE {bytecode : List K} (hbl : bytecode.length = 2 ^ 23) {iv 
   · have hl : log2Ceil (Tables.stackTotal S.kappas) ≤ 30 := log2Ceil_le_iff.mpr hst
     exact ⟨fun _ ↦ (log2_L16_completeAtBE κ (by omega) _ sqE (lt_of_le_of_lt hst (by norm_num)) (by omega)).mono
       le_rfl fun _ _ h => ⟨trivial, h⟩, fun h ↦ by cases h⟩
-  · exact ⟨fun _ ↦ ((S.spf_kid κ W bs (tk 0)).monoOut fun r L h ↦ by rw [h.1]; rfl).toDTB.toR.andEvery
+  · exact ⟨fun _ ↦ ((S.spf_kid κ W bs (tk 0) (tk 0)).monoOut fun r L h ↦ by rw [h.1]; rfl).toDTB.toR.andEvery
       (everyOn_exactOk (.free (squeeze_exactFree _ (squeezeName_mem hμ1 hμ2)))), fun h ↦ by cases h⟩
   · exact ⟨fun _ ↦ ((S.om_kid κ W bs _ 0).monoOut fun r L h ↦ by
       rw [h.1]; exact ⟨rfl, rfl, rfl, rfl⟩).toDTB.toR.andEvery (everyOn_exactOk (.free om_exactFree)),

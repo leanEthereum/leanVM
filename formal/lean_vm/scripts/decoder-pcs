@@ -18,6 +18,13 @@ The layout's constants are written too; `Fast/DecoderPcs.lean` proves the decode
 Each table's paths are written with it, entry by entry: the `KECCAK` atom `(f, t, a, i)` (`Located.AtomPath` in compiled
 function `f`) whose instruction the entry is, `none` where no row runs.
 
+It also writes the check that each entry is its path's `Located.pcAt`, by windows (`Located/AtomPc.lean`): each function's
+top-level statements cut into windows of at most `WIN` statement nodes (a larger statement alone), each window with its
+first statement, the `KECCAK` atoms before it and the offset of the first of its own (its code's start, `0` for the
+first), its offsets dealt out by statement, arm and atom, and its entries' check (`Data/DecoderPcsW/X{w}.lean`,
+`S{w}.lean`, one window each); the entries' windows in runs and the functions (`Defs.lean`); each table's windows and
+their checks together, and the functions' links to the program (`Checked/Link*`), in `All.lean`.
+
 `python3 -I scripts/decoder-pcs [--check]`, from any directory; `--check` fails when the file differs.
 """
 import os
@@ -32,7 +39,10 @@ import emit as E  # noqa: E402
 import gen as G  # noqa: E402
 
 OUT = 'LeanVM/Guest/Data/DecoderPcs.lean'
+WDIR = 'LeanVM/Guest/Data/DecoderPcsW'
 PART = 512  # entries per part of a long list literal: a longer one exceeds the elaborator's recursion depth
+WIN = 12000  # a window's statement nodes, at most: its kernel check's cost is about linear in them
+CHUNK = 2048  # a compiled function's chunk (`chunkSize`)
 
 
 def blocks(body, path=()):
@@ -286,6 +296,228 @@ def path_list(name, doc, ps):
         f'{name}{i}' for i in range(len(parts))) + '\n'
 
 
+def is_keccak(s):
+    return s[0] == 'a' and s[1][0] == 'keccak'
+
+
+def nks(s):
+    """A statement's `KECCAK` atoms (`Located.nKS`)."""
+    if s[0] == 'match':
+        return sum(nkl(a) for a in s[2])
+    if s[0] == 'ite':
+        return nkl(s[2]) + nkl(s[3])
+    return 1 if is_keccak(s) else 0
+
+
+def nkl(ss):
+    return sum(nks(s) for s in ss)
+
+
+def nodes(s):
+    if s[0] == 'match':
+        return 1 + sum(nodes(x) for a in s[2] for x in a)
+    if s[0] == 'ite':
+        return 1 + sum(nodes(x) for x in s[2] + s[3])
+    return 1
+
+
+def rec_l(ss, ks):
+    """The offsets `ks` dealt out to `ss` by statement, arm and atom (`Located.recL`)."""
+    def kat(s, q):
+        return ks[q] if is_keccak(s) and q < len(ks) else 0
+    out, p = [], 0
+    for s in ss:
+        if s[0] == 'match':
+            arms, q = [], p
+            for a in s[2]:
+                b, r = [], q
+                for x in a:
+                    b.append(kat(x, r))
+                    r += nks(x)
+                arms.append(b)
+                q += nkl(a)
+            out.append(arms)
+        else:
+            out.append([[kat(s, p)]])
+        p += nks(s)
+    return out
+
+
+def fn_windows(prog, key):
+    """Function `key`'s windows: start and end `(t, m, o)` and offsets dealt out, each at most `WIN` nodes."""
+    body = prog.D['core'][key][1]
+    code = prog.D['comp'][key]['code']
+    kpos = [i for i, ins in enumerate(code) if ins[0] == 'keccak']
+    assert len(kpos) == nkl(body), (key, 'as many KECCAK atoms as KECCAKs')
+    cuts, acc = [0], 0
+    for t, s in enumerate(body):
+        if acc and acc + nodes(s) > WIN:
+            cuts.append(t)
+            acc = 0
+        acc += nodes(s)
+    cuts.append(len(body))
+    heads = []
+    for w, t in enumerate(cuts):
+        m = nkl(body[:t])
+        heads.append((t, m, 0 if w == 0 else kpos[m] if m < len(kpos) else len(code)))
+    return [(h, h2, rec_l(body[h[0]:h2[0]], kpos[h[1]:h2[1]])) for h, h2 in zip(heads, heads[1:])]
+
+
+def table_windows(prog, keys, pcs, paths):
+    """A table's windows `(k, start, end, offsets)` over its functions `keys`, and its entries' windows in runs
+    `(length, window)`; each entry is checked to be its window's offset."""
+    fids = [fn_index(prog, k) for k in keys]
+    wins = []
+    for k, key in enumerate(keys):
+        wins += [(k, h, h2, R) for h, h2, R in fn_windows(prog, key)]
+    tags = []
+    for pc, q in zip(pcs, paths):
+        if q is None:
+            tags.append(None)
+            continue
+        f, t, a, i = q
+        k = fids.index(f)
+        w = next(w for w, (k2, h, h2, _) in enumerate(wins) if k2 == k and h[0] <= t < h2[0])
+        entry = prog.D['comp'][keys[k]]['entry']
+        assert pc == entry + wins[w][3][t - wins[w][1][0]][a][i], ('decoder-pcs: an entry is not its window\'s', q)
+        tags.append(w)
+    first = next(x for x in tags if x is not None)
+    runs = []
+    for x in tags:
+        x = first if x is None and not runs else runs[-1][1] if x is None else x
+        if runs and runs[-1][1] == x:
+            runs[-1][0] += 1
+        else:
+            runs.append([1, x])
+    return wins, runs
+
+
+def hdr(h):
+    t, m, o = h
+    return '⟨%d, %d, (%d, %d), %d⟩' % (t, m, o // CHUNK, o % CHUNK, o)
+
+
+def nested(R):
+    return '[\n    ' + ',\n    '.join('[' + ', '.join('[' + ', '.join(map(str, b)) + ']' for b in arms) + ']'
+                                     for arms in R) + ']'
+
+
+def win_files(prog, xp, sp, xs, ss):
+    head = genfiles.header('decoder-pcs')
+    tables = [('xmss', 'X', 'leanXMSS', ['main_loop2'], xs, xp), ('sphincs', 'S', 'leanSPHINCS',
+              ['main_loop3', 'sp_layer'], ss, sp)]
+    files, defs, alls = {}, [], []
+    mods = []
+    for name, L, scheme, keys, pcs, paths in tables:
+        wins, runs = table_windows(prog, keys, pcs, paths)
+        np = (len(pcs) + PART - 1) // PART
+        pl = ', '.join(f'{name}PcsList{i}' for i in range(np))
+        ql = ', '.join(f'{name}Paths{i}' for i in range(np))
+        defs.append(f'/-- {scheme}\'s positions, in parts. -/\n'
+                    f'noncomputable def {name}PcsParts : List (List ℕ) := [{pl}]\n\n'
+                    f'/-- {scheme}\'s paths, in parts. -/\n'
+                    f'noncomputable def {name}PathsParts : List (List (Option Located.Path4)) := [{ql}]\n\n'
+                    f'theorem {name}Pcs_parts : {name}PcsList = {name}PcsParts.flatten := by\n'
+                    f'  simp only [{name}PcsList, {name}PcsParts, List.flatten_cons, List.flatten_nil, List.append_nil,\n'
+                    f'    List.append_assoc]\n\n'
+                    f'theorem {name}Paths_parts : {name}Paths = {name}PathsParts.flatten := by\n'
+                    f'  simp only [{name}Paths, {name}PathsParts, List.flatten_cons, List.flatten_nil, List.append_nil,\n'
+                    f'    List.append_assoc]\n\n')
+        defs.append(f'/-- {scheme}\'s table\'s functions. -/\n'
+                    f'noncomputable def {name}Fns : List Located.FnW := [{", ".join(fn_w(k) for k in keys)}]\n\n'
+                    f'/-- {scheme}\'s entries\' windows, in runs: lengths and windows. -/\n'
+                    f'def {name}Runs : List (ℕ × ℕ) := [{", ".join("(%d, %d)" % (n, w) for n, w in runs)}]\n')
+        for w, (k, h, h2, R) in enumerate(wins):
+            mod = f'{L}{w}'
+            mods.append(mod)
+            files[f'{WDIR}/{mod}.lean'] = head(
+                f'LeanVM.Guest.Data.DecoderPcsW.{mod}',
+                f'{scheme}\'s positions: window {w}, `{keys[k]}`\'s statements {h[0]} to {h2[0]}.') + f'''public import LeanVM.Guest.Data.DecoderPcsW.Defs
+meta import LeanVM.Guest.DataLit
+
+namespace LeanVM.Guest.Data.DecoderPcsW
+
+@[expose] public section
+
+/-- {scheme}\'s window {w}: its `KECCAK` offsets, by statement, arm and atom. -/
+noncomputable def {L.lower()}R{w} : List (List (List ℕ)) := data% {nested(R)}
+
+set_option maxRecDepth 100000
+
+set_option Elab.async false
+
+/-- {scheme}\'s window {w} and its entries, checked. -/
+theorem {L.lower()}_win{w} : Located.winOk ({name}Fns.getD {k} default) {hdr(h)} {hdr(h2)} {L.lower()}R{w} {w}
+    {name}Runs {PART} {name}PcsParts {name}PathsParts = true := by
+  decide +kernel
+
+end
+end LeanVM.Guest.Data.DecoderPcsW
+'''
+        n = len(wins)
+        cases = ''.join(f'  | {w}, _ => {L.lower()}_win{w}\n' for w in range(n))
+        alls.append(f'/-- {scheme}\'s windows. -/\n'
+                    f'noncomputable def {name}Wins : List Located.Win := [\n  ' +
+                    ',\n  '.join(f'({k}, {hdr(h)}, {hdr(h2)}, {L.lower()}R{w})' for w, (k, h, h2, _) in enumerate(wins)) +
+                    ']\n\n'
+                    f'/-- {scheme}\'s windows and their entries, checked. -/\n'
+                    f'theorem {name}_wins : ∀ w < {name}Wins.length,\n'
+                    f'    Located.winAt {name}Fns {name}Wins {name}Runs {PART} {name}PcsParts {name}PathsParts w = true\n' +
+                    cases + f'  | _ + {n}, h => by simp only [{name}Wins, List.length_cons, List.length_nil] at h; omega\n\n'
+                    f'/-- {scheme}\'s windows cover its table. -/\n'
+                    f'theorem {name}_cover : Located.coverOk {name}Fns {name}Wins {name}Runs {PART} {name}PcsParts\n'
+                    f'    {name}PathsParts = true := by\n  decide +kernel\n')
+    imports = sorted({f'public import LeanVM.Guest.Pack.«{k}».{m}' for k in ('main_loop2', 'main_loop3', 'sp_layer')
+                      for m in ('Core', 'Bundle')})
+    files[f'{WDIR}/Defs.lean'] = head('LeanVM.Guest.Data.DecoderPcsW.Defs',
+                                      'The signature checks\' tables\' functions and entries\' windows.') + \
+        'public import LeanVM.Guest.Located.AtomPc\npublic import LeanVM.Guest.Data.DecoderPcs\n' + \
+        '\n'.join(imports) + '\n\nnamespace LeanVM.Guest.Data.DecoderPcsW\n\n@[expose] public section\n\n' + \
+        '\n'.join(fn_def(prog, k) for k in ('main_loop2', 'main_loop3', 'sp_layer')) + '\n' + '\n'.join(defs) + \
+        '\nend\nend LeanVM.Guest.Data.DecoderPcsW\n'
+    keys = ('main_loop2', 'main_loop3', 'sp_layer')
+    links = sorted({link_module(fn_index(prog, k)) for k in keys})
+    cases = ''.join(f'  · exact ⟨by rw [show {FN_W[k]}.f = {fn_index(prog, k)} from rfl, Checked.core{fn_index(prog, k)}]; rfl,\n'
+                    f'      by rw [show {FN_W[k]}.f = {fn_index(prog, k)} from rfl, Checked.code{fn_index(prog, k)}]; rfl,\n'
+                    f'      by rw [show {FN_W[k]}.f = {fn_index(prog, k)} from rfl, Checked.code{fn_index(prog, k)}]; rfl⟩\n'
+                    for k in keys)
+    alls.append('/-- The tables\' functions are the program\'s. -/\n'
+                'theorem fns_link : ∀ F ∈ xmssFns ++ sphincsFns, Located.FnLink F := by\n'
+                '  simp only [xmssFns, sphincsFns, List.cons_append, List.nil_append, List.mem_cons, List.not_mem_nil,\n'
+                '    or_false]\n'
+                '  rintro F (rfl | rfl | rfl)\n' + cases)
+    files[f'{WDIR}/All.lean'] = head('LeanVM.Guest.Data.DecoderPcsW.All',
+                                     'The signature checks\' tables\' windows, checked.') + \
+        ''.join(f'public import LeanVM.Guest.Data.DecoderPcsW.{m}\n' for m in mods) + \
+        ''.join(f'import LeanVM.Guest.Checked.{m}\n' for m in links) + \
+        '\nset_option maxRecDepth 100000\n\nset_option Elab.async false\n' + \
+        '\nnamespace LeanVM.Guest.Data.DecoderPcsW\n\n@[expose] public section\n\n' + '\n'.join(alls) + \
+        '\nend\nend LeanVM.Guest.Data.DecoderPcsW\n'
+    return files
+
+
+def link_module(j):
+    """The module of `Checked/` that links function `j` to the program (`Checked.core{j}`)."""
+    d = 'LeanVM/Guest/Checked'
+    for f in sorted(os.listdir(d)):
+        if f.startswith('Link') and f'kernel_rfl core{j} :' in open(os.path.join(d, f), encoding='utf-8').read():
+            return f[:-5]
+    raise SystemExit(f'decoder-pcs: no link of function {j} in {d}')
+
+
+FN_W = {'main_loop2': 'mainLoop2W', 'main_loop3': 'mainLoop3W', 'sp_layer': 'spLayerW'}
+
+
+def fn_w(key):
+    return FN_W[key]
+
+
+def fn_def(prog, key):
+    return (f'/-- `{key}`, as the windows read it. -/\n'
+            f'noncomputable def {FN_W[key]} : Located.FnW :=\n'
+            f'  ⟨{fn_index(prog, key)}, Fn.«{key}».core.body, Fn.«{key}».code.chunks, Fn.«{key}».code.entryPc⟩\n')
+
+
 def main():
     check = '--check' in sys.argv[1:]
     os.chdir(HERE.parent)
@@ -324,7 +556,10 @@ namespace LeanVM.Guest.Data
 end
 end LeanVM.Guest.Data
 '''
-    stale = genfiles.sync({OUT: text}, (), check)
+    files = {OUT: text}
+    files.update(win_files(prog, xp, sp, xs, ss))
+    existing = [f'{WDIR}/{n}' for n in os.listdir(WDIR)] if os.path.isdir(WDIR) else []
+    stale = genfiles.sync(files, existing, check)
     print(f'decoder-pcs: leanXMSS {len(xs)} entries ({sum(1 for x in xs if x)} set), '
           f'leanSPHINCS {len(ss)} ({sum(1 for x in ss if x)} set)')
     genfiles.fail_if_stale(stale, check)

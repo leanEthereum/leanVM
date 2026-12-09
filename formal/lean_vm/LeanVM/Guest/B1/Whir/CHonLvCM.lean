@@ -190,7 +190,7 @@ theorem midC_of {h : OsHD} {b : ℕ} {cur tabs : E} {xs : List E} {l : ℕ}
     have hz := h.ood_rows hS hm hl hz0
     rw [← hE.z0] at hz hz0
     rw [hE.S1, p9]
-    refine osH_named hH hk (spf_pre hfr (by simp only [List.length_cons] at hz0; beta_reduce; omega) hz) ?_
+    refine osH_named hH hk (spf_pre hfr _ (fun _ ↦ rfl) hz) ?_
     intro q hq
     simp only [OsKind.spec, spfSpec, List.mem_cons, List.not_mem_nil, or_false] at hq
     subst hq

@@ -11,6 +11,7 @@ public import LeanVM.Guest.B1.Place.OsMean
 public import LeanVM.Guest.B1.Whir.CTail
 import Mathlib.Data.List.GetD
 import LeanVM.Guest.B1.Whir.CAtoms
+import LeanVM.Guest.B1.Fs.SqueezesW
 
 /-!
 # The named callees, honestly
@@ -98,10 +99,12 @@ theorem omN_pre (hf : rd.free = true) (S : KeccakState) {ms : List E} {t p out n
     MeaningOpeningMessage n 1 rd [t, p, out] (omRets S ms (some nn) p (n + 1)) :=
   ⟨ms, hl, hr, ho, nn, fun _ ↦ hn, _, _, _, MsgR.free hf _ _ _ _ _, rfl⟩
 
-/-- `squeeze_point_from` on a free reader, the token returned the one given. -/
-theorem spf_pre (hf : rd.free = true) {n : ℕ} {t first p : E} {rs : List E} (hl : rs.length = n - 1)
-    (hr : ReadsAt rd p (first :: rs)) : MeaningSqueezePointFrom n rd [t, first, p] [t] :=
-  ⟨rs, t, hl ▸ SqueezesR.free hf rs t t fun _ ↦ rfl, hr, rfl⟩
+/-- `squeeze_point_from` on a free reader from the Spec's sponge state `S`: its permutations write their sponges'
+words, the token returned any word past the first squeeze. -/
+theorem spf_pre (hf : rd.free = true) (S : KeccakState) {n : ℕ} {t t' first p : E} (ht : n - 1 = 0 → t' = t)
+    (hr : ReadsAt rd p (first :: ((⟨S, []⟩ : Fs).squeezeN (n - 1)).1)) :
+    MeaningSqueezePointFrom n rd [t, first, p] [t'] :=
+  ⟨_, t', (SqueezesW.free hf (n - 1) S t t' ht).toR, hr, rfl⟩
 
 /-- `opening_tail_round` on a free reader, at the Spec's sponge state `S`. -/
 theorem tail_pre (hf : rd.free = true) (S : KeccakState) {t p cl x : E} {pr : E × E}

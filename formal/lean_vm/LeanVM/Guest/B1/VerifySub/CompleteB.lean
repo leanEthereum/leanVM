@@ -18,15 +18,16 @@ import LeanVM.Guest.B1.Fs.MessageComplete
 import LeanVM.Guest.B1.Fs.SqueezePoint
 import LeanVM.Guest.Lift.OsCallees
 import LeanVM.Guest.B1.Whir.CAtoms
+import LeanVM.Guest.B1.Fs.SqueezesW
 
 /-!
 # `verify_sub`'s callees within their bounds
 
 The names of `verify_sub`'s callees at the child's shape (`squeezeName_eq`, `busGrindName_eq`, `squeezeName_mem`);
 what a callee returns read through a weaker `Out` (`CompleteAtB.monoOut`, `CompleteAtDTBR.monoOut`); the static
-callees within their bounds: `squeeze_point_from`'s arm (`spf_kid`, the token given back) and
-`opening_message__L1_L1` (`om_kid`, any token), on the free reader where their permutations are any words
-(`MsgR.free`, `SqueezesR.free`).
+callees within their bounds: `squeeze_point_from`'s arm (`spf_kid`, any token returned, its permutations writing
+their sponges' words: `SqueezesW.free`) and `opening_message__L1_L1` (`om_kid`, any token), on the free reader where
+the message's permutations are any words (`MsgR.free`).
 -/
 
 namespace LeanVM.Guest.B1.VerifySub
@@ -99,22 +100,25 @@ theorem om_kidB (κ : ℕ) {B : ℕ} (hT : TotalLe coreProgram fs fn_idx% «open
       exact ⟨[v].getD j 0, fun rd ⟨_, ha, _, _, ho⟩ ↦ by
         subst ha; rw [List.getD_eq_getElem _ _ hjl]; exact ho j hjl⟩
 
-/-- **`squeeze_point_from__L{n}`**: the first challenge and `n - 1` more stored at `b`; on the free reader its
-permutations are any words and it gives the token back. -/
+/-- **`squeeze_point_from__L{n}`**: the first challenge and the Spec's `n - 1` squeezes from `S` stored at `b`; on
+the free reader its permutations write their sponges' words and it returns any token past the first squeeze. -/
 theorem spf_kidB {n : ℕ} (hn : n ∈ spfDeployed) (κ : ℕ) {B : ℕ}
-    (hT : TotalLe coreProgram fs (spfName n) fun _ ↦ B) (t z : E) (rs : List E) (hl : rs.length = n - 1)
+    (hT : TotalLe coreProgram fs (spfName n) fun _ ↦ B) (S : KeccakState) (t t' z : E) (ht : n - 1 = 0 → t' = t)
     (b : ℕ) :
-    CompleteAtB fs cert κ (spfName n) [(b, z :: rs)] [t, z, ptr b] (Returns [t]) B := by
+    CompleteAtB fs cert κ (spfName n) [(b, z :: ((⟨S, []⟩ : Fs).squeezeN (n - 1)).1)] [t, z, ptr b]
+      (Returns [t']) B := by
+  set rs := ((⟨S, []⟩ : Fs).squeezeN (n - 1)).1 with hrs
   refine completeRelB_of_leaf (M := MeaningSqueezePointFrom n)
-    (Pre := fun rd a r ↦ rd.free = true ∧ a = [t, z, ptr b] ∧ r = [t] ∧ ReadsAt rd (ptr b) (z :: rs))
+    (Pre := fun rd a r ↦ rd.free = true ∧ a = [t, z, ptr b] ∧ r = [t'] ∧ ReadsAt rd (ptr b) (z :: rs))
     (leafSpecOk_allP spf_leafSpec n hn) (squeeze_point_from_holds n hn)
     (fun rd a r ⟨hf, ha, hr, hp⟩ ↦ ?_) (fun a r q hq j hj ↦ ?_) κ hT _ _ _ fun rd hl hL ↦
       ⟨hl.free_eq, rfl, rfl, hL (_, _) List.mem_cons_self⟩
   · subst ha hr
-    exact ⟨rs, t, hl ▸ Whir.SqueezesR.free hf rs t t fun _ ↦ rfl, hp, rfl⟩
+    exact ⟨rs, t', (SqueezesW.free hf (n - 1) S t t' ht).toR, hp, rfl⟩
   · simp only [spfSpec, List.mem_cons, List.not_mem_nil, or_false] at hq
     subst hq
-    have hjl : j < (z :: rs).length := by simp only [List.length_cons, hl]; simp at hj; omega
+    have hjl : j < (z :: rs).length := by
+      simp only [List.length_cons, hrs, squeezeN_length]; simp at hj; omega
     exact ⟨(z :: rs).getD j 0, fun rd ⟨_, ha, _, hp⟩ ↦ by
       subst ha; rw [List.getD_eq_getElem _ _ hjl]; exact hp j hjl⟩
 
@@ -133,10 +137,10 @@ theorem om_kid (κ : ℕ) (W : VsWordsOs fs) (bs : List ℕ) (t t' : E) :
   rw [e]
   exact om_kidB κ (W.hst _ mem_stOm) t S.oodV S.busN _ _ t' (vb bs 1) (vb bs 7)
 
-/-- `squeeze_point_from` on the honest child, at its stack log's arm. -/
-theorem spf_kid (κ : ℕ) (W : VsWordsOs fs) (bs : List ℕ) (t : E) :
+/-- `squeeze_point_from` on the honest child, at its stack log's arm, returning any token. -/
+theorem spf_kid (κ : ℕ) (W : VsWordsOs fs) (bs : List ℕ) (t t' : E) :
     CompleteAtB fs cert κ (squeezeNames.getD (S.μs - 20) 0) [(vb bs 6, S.oodZ)]
-      [t, challengeOf S.oodSt, ptr (vb bs 6)] (Returns [t]) (armMax W.Kst squeezeNames) := by
+      [t, challengeOf S.oodSt, ptr (vb bs 6)] (Returns [t']) (armMax W.Kst squeezeNames) := by
   have hμ1 : 20 ≤ S.μs := S.hmu20
   have hμ2 : S.μs ≤ 30 := S.hmu30
   have hm := squeezeName_mem hμ1 hμ2
@@ -144,8 +148,7 @@ theorem spf_kid (κ : ℕ) (W : VsWordsOs fs) (bs : List ℕ) (t : E) :
   have hT : TotalLe coreProgram fs (spfName S.μs) fun _ ↦ W.Kst (squeezeNames.getD (S.μs - 20) 0) := by
     rw [← e]; exact W.hst _ (List.mem_append_left _ (List.mem_append_right _ hm))
   have h := spf_kidB (cert := cert) (n := S.μs) (List.mem_map.2 ⟨S.μs - 6, List.mem_range.2 (by omega), by omega⟩)
-    κ hT t (challengeOf S.oodSt) ((⟨S.oodSt, []⟩ : Fs).squeezeN (S.μs - 1)).1 (by have := S.oodZ_length; simp only [ChildSegs.oodZ, List.length_cons] at this; omega)
-    (vb bs 6)
+    κ hT S.oodSt t t' (challengeOf S.oodSt) (fun h ↦ absurd h (by omega)) (vb bs 6)
   rw [← e] at h
   exact h.mono le_rfl (le_armMax W.Kst hm)
 

@@ -20,6 +20,9 @@ public import LeanVM.Guest.CoreMode.Fam.RefValid
 public import LeanVM.Guest.B1.Digest.StatementKeccak
 public import LeanVM.Guest.CoreMode.Fam.RefKeccakShapes
 public import LeanVM.Guest.CoreMode.Fam.RefTable
+public import LeanVM.Guest.CoreMode.Fam.RefRetok
+public import LeanVM.Guest.B1.Fs.SpecWords
+public import LeanVM.Guest.B1.Sig.DecoderObl
 public import XmssSecurity.EndRpm
 public import Sphincs.Security
 public import LeanDa.End

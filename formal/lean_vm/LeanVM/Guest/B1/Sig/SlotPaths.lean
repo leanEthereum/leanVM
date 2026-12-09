@@ -199,7 +199,7 @@ noncomputable abbrev T3 : ℕ := 9 + sphSeg.length
 counter's entry, each layer node's and chain's arms. -/
 noncomputable def spPathsOk (paths : List (Option (FnId × Located.AtomPath))) : Bool :=
   Located.topOkL ((coreOf fn_idx% «main_loop3»).body.take T3) &&
-    Located.topOkL ((coreOf fn_idx% «sp_layer»).body.take Fn.«sp_layer».core.body.length) &&
+    Located.topOkL ((coreOf fn_idx% «sp_layer»).body.take (Fn.«sp_layer».core.body.length - 1)) &&
     (List.range spTrees).all (fun ch =>
       famOk sphSeg 9 (3 + (2 * ch + 0)) spArms (fun _ => some 0) w3 (seg paths (spArms * ch) spArms) &&
       decide (9 + nthPos stmtKey sphSeg (3 + (2 * ch + 0)) ≤ T3) &&
@@ -213,12 +213,12 @@ noncomputable def spPathsOk (paths : List (Option (FnId × Located.AtomPath))) :
     (List.range 2).all (fun z =>
       famOk sphSeg 9 (3 + 2 * spTrees + 8) 256 (fun _ => some z) w3 (seg paths (spTopBase + 256 * z) 256)) &&
     topOk Fn.«sp_layer».core.body 0 0 wl paths[spTopBase + 512]? &&
-    decide (0 + nthPos stmtKey Fn.«sp_layer».core.body 0 ≤ Fn.«sp_layer».core.body.length) &&
-    decide (0 + nthPos stmtKey Fn.«sp_layer».core.body 29 ≤ Fn.«sp_layer».core.body.length) &&
+    decide (0 + nthPos stmtKey Fn.«sp_layer».core.body 0 ≤ Fn.«sp_layer».core.body.length - 1) &&
+    decide (0 + nthPos stmtKey Fn.«sp_layer».core.body 29 ≤ Fn.«sp_layer».core.body.length - 1) &&
     (List.range 8).all (fun z =>
       famOk Fn.«sp_layer».core.body 0 29 256 (fun _ => some z) wl (seg paths (spTopBase + 513 + 256 * z) 256)) &&
     (List.range 72).all (fun i =>
-      decide (0 + nthPos stmtKey Fn.«sp_layer».core.body (1 + i / 4) ≤ Fn.«sp_layer».core.body.length) &&
+      decide (0 + nthPos stmtKey Fn.«sp_layer».core.body (1 + i / 4) ≤ Fn.«sp_layer».core.body.length - 1) &&
       famOk Fn.«sp_layer».core.body 0 (1 + i / 4) 256
         (fun k => if byteDigit k (i % 4) = 3 then none else some (xChainN k (i % 4))) wl
         (seg paths (spTopBase + 2561 + 256 * i) 256))

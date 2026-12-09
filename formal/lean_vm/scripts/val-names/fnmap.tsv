@@ -430,7 +430,6 @@ LeanVM/Guest/B1/Gkr/GlsWords.lean@gl_totalLeOn gkr_layer__L
 LeanVM/Guest/B1/Gkr/GlsWords.lean@glLast_totalLeOn gkr_last_layers__L
 LeanVM/Guest/B1/Gkr/GlsWords.lean@glsl_total gkr_layers__L_loop0
 LeanVM/Guest/B1/KeccakGkr/PackLoop.lean@pkZs keccak_layer__L_loop0
-LeanVM/Guest/Exact/SphincsPinned.lean@sBitsAtoms verify_sig_lean_sphincs
 LeanVM/Guest/Lift/XmssLeaf.lean@segLoad main_loop2
 LeanVM/Guest/Fast/Main.lean main
 LeanVM/Guest/SoundFacts.lean main
