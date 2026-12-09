@@ -29,10 +29,10 @@ pub const ADRS_ENCODING: u8 = 7;
 pub use keccak256::ADRS_KEYS;
 
 /// `b`: the height of the top tree a key keeps, all of it.
-pub const KEPT_HEIGHT: u8 = LAYER_HEIGHTS[LAYERS - 1] as u8;
+pub(crate) const KEPT_HEIGHT: u8 = LAYER_HEIGHTS[LAYERS - 1] as u8;
 
 /// The key derivation's first `n` bytes, where `P` sits in [`th`]: the scheme's name, zeros, then [`KEPT_HEIGHT`].
-pub const KEYS_PREFIX: [u8; N] = {
+pub(crate) const KEYS_PREFIX: [u8; N] = {
     let mut out = [0; N];
     let mut k = 0;
     while k < SEED_TAG.len() {

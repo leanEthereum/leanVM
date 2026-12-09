@@ -739,10 +739,10 @@ fn forged_lean_xmss_signatures_are_rejected() {
     }
 }
 
-/// A leanSPHINCS key whose secrets the test holds, derived as the scheme derives them: it signs at any index with any
-/// FORS leaves, each layer opened at the digits of a counter whose digits have any sum.
+/// A leanSPHINCS key that signs as the scheme does, but at any index with any FORS leaves, each layer opened at the
+/// digits of a counter whose digits have any sum.
 struct SphincsKey {
-    seed: [u8; lean_sphincs::SECRET_KEY_LEN],
+    sk: lean_sphincs::internals::ExpandedKey,
     p: lean_sphincs::internals::PkSeed,
     pk: lean_sphincs::LeanSphincsPublicKey,
     /// The trees [`Self::levels`] built, by layer and tree.
@@ -754,91 +754,22 @@ type Levels = Vec<Vec<lean_sphincs::internals::Digest>>;
 
 impl SphincsKey {
     fn new(seed: [u8; lean_sphincs::SECRET_KEY_LEN]) -> Self {
-        use lean_sphincs::internals::*;
-        let mut out = [0u8; N + 32];
-        keccak256::shake256(
-            &[&KEYS_PREFIX, &keccak256::adrs(0, 0, ADRS_KEYS, 0, 0, 0), &seed],
-            &mut out,
-        );
-        let p: PkSeed = out[..N].try_into().unwrap();
         let pk = lean_sphincs::key_gen(&seed);
-        assert_eq!(pk_seed(&pk), &p);
         Self {
-            seed,
-            p,
+            sk: lean_sphincs::internals::expand_key(&seed),
+            p: *lean_sphincs::internals::pk_seed(&pk),
             pk,
             trees: Default::default(),
         }
     }
 
-    /// The chains' starts of the one-time key `key`.
-    fn starts(
-        &self,
-        key: &lean_sphincs::internals::OtsKey,
-    ) -> [lean_sphincs::internals::Digest; lean_sphincs::internals::V] {
-        use lean_sphincs::internals::*;
-        let mut out = [[0; N]; V];
-        keccak256::shake256(
-            &[&self.p, &key.adrs(ADRS_WOTS_PRF, 0, 0), &self.seed],
-            out.as_flattened_mut(),
-        );
-        out
-    }
-
     /// The levels of the tree of `key`'s layer, its leaves first.
     fn levels(&self, key: &lean_sphincs::internals::OtsKey) -> Levels {
-        use lean_sphincs::internals::*;
-        if let Some(levels) = self.trees.borrow().get(&(key.layer, key.tree)) {
-            return levels.clone();
-        }
-        let leaf = |e: u32| {
-            let k = OtsKey { leaf: e, ..*key };
-            let s = self.starts(&k);
-            wots_pk(
-                &self.p,
-                &k,
-                &std::array::from_fn(|i| chain(&self.p, &k, i, 0, CHAIN_LEN - 1, s[i])),
-            )
-        };
-        let mut levels = vec![(0..1u32 << LAYER_HEIGHTS[key.layer]).map(leaf).collect::<Vec<_>>()];
-        for z in 1..=LAYER_HEIGHTS[key.layer] {
-            let pairs = levels[z - 1].as_chunks().0.iter().enumerate();
-            levels.push(
-                pairs
-                    .map(|(j, pair)| tree_node(&self.p, key, z, j as u32, pair))
-                    .collect(),
-            );
-        }
-        self.trees.borrow_mut().insert((key.layer, key.tree), levels.clone());
+        let mut trees = self.trees.borrow_mut();
+        let levels = trees.entry((key.layer, key.tree));
         levels
-    }
-
-    /// FORS tree `c` of the instance under `key`: its root, and its opening at leaf `s`.
-    fn fors(
-        &self,
-        key: &lean_sphincs::internals::OtsKey,
-        c: usize,
-        s: usize,
-    ) -> (lean_sphincs::internals::Digest, Vec<u8>) {
-        use lean_sphincs::internals::*;
-        let mut secrets = vec![[0u8; N]; 1 << FORS_HEIGHT];
-        let a = key.adrs(ADRS_FORS_PRF, 0, (c as u32) << FORS_HEIGHT);
-        keccak256::shake256(&[&self.p, &a, &self.seed], secrets.as_flattened_mut());
-        let leaves = (secrets.iter().enumerate()).map(|(i, x)| fors_leaf(&self.p, key, c, i as u32, x));
-        let mut levels: Vec<Vec<Digest>> = vec![leaves.collect()];
-        for z in 1..=FORS_HEIGHT {
-            let pairs = levels[z - 1].as_chunks().0.iter().enumerate();
-            levels.push(
-                pairs
-                    .map(|(j, pair)| fors_node(&self.p, key, c, z, j as u32, pair))
-                    .collect(),
-            );
-        }
-        let mut opening = secrets[s].to_vec();
-        for (z, level) in levels[..FORS_HEIGHT].iter().enumerate() {
-            opening.extend(level[(s >> z) ^ 1]);
-        }
-        (levels[FORS_HEIGHT][0], opening)
+            .or_insert_with(|| lean_sphincs::internals::tree_levels(&self.sk, key))
+            .clone()
     }
 
     /// The signature with randomizer `r` at index `idx` and FORS leaves `leaves`, layer `l` opened at the digits of
@@ -852,14 +783,12 @@ impl SphincsKey {
         skip: [usize; 3],
     ) -> LeanSphincsSignature {
         use lean_sphincs::internals::*;
-        let key = OtsKey::of_index(0, idx);
+        let (mut signed, fors) = fors_open(&self.sk, &OtsKey::of_index(0, idx), leaves);
         let mut bytes = r.to_vec();
-        let mut roots = [[0; N]; FORS_TREES];
-        for (c, root) in roots.iter_mut().enumerate() {
-            let (fors_root, opening) = self.fors(&key, c, leaves[c]);
-            (*root, bytes) = (fors_root, [bytes, opening].concat());
+        for tree in &fors {
+            bytes.extend(tree.secret());
+            bytes.extend(tree.path().as_flattened());
         }
-        let mut signed = fors_pk(&self.p, &key, &roots);
         for layer in 0..LAYERS {
             let key = OtsKey::of_index(layer, idx);
             let (counter, x) = (0u32..)
@@ -867,11 +796,8 @@ impl SphincsKey {
                 .filter(|(_, x)| x.iter().map(|&d| usize::from(d)).sum::<usize>() == sums[layer])
                 .nth(skip[layer])
                 .unwrap();
-            let starts = self.starts(&key);
             bytes.extend(counter.to_be_bytes());
-            for i in 0..V {
-                bytes.extend(chain(&self.p, &key, i, 0, usize::from(x[i]), starts[i]));
-            }
+            bytes.extend(wots_open(&self.sk, &key, &x).as_flattened());
             let levels = self.levels(&key);
             for (z, level) in levels[..LAYER_HEIGHTS[layer]].iter().enumerate() {
                 bytes.extend(level[(key.leaf as usize >> z) ^ 1]);
