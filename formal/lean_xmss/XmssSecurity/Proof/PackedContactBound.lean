@@ -28,7 +28,7 @@ private def fee {S : Type} : (Nat ⊕ HashInput) ⊕ S → Nat
   | _ => 0
 
 private theorem direct_cost (a : Adversary1) (p : PublicKey) (q : Nat) (bound : OwnBound1 a q) :
-    QueryCostAtMost ((toModelAdversary a).main p) (chainCalls p.parameter) q := by
+    QueryCostAtMost ((toModelAdversary a).main p) fee q := by
   have h : QueryCostAtMost (a (toRealPk p)) fee q := by
     apply (isQueryBound_congr (fun t b => ?_) (fun t b => ?_)).mp (bound (toRealPk p))
     · rcases t with (_|_)|_ <;> simp [fee]; omega
@@ -37,13 +37,13 @@ private theorem direct_cost (a : Adversary1) (p : PublicKey) (q : Nat) (bound : 
   apply isWeightBound_map
   apply isWeightBound_simulateQ adversaryImpl fee _ _ h
   rintro ((n|x)|req)
-  · exact isWeightBound_query (chainCalls p.parameter) (.inl (.inl n))
-  · exact (isWeightBound_query (chainCalls p.parameter) (.inl (.inr x))).mono (chainFee_le ..)
-  · exact isWeightBound_map _ (isWeightBound_query (chainCalls p.parameter) (.inr (toModelReq req)))
+  · exact isWeightBound_query fee (.inl (.inl n))
+  · exact isWeightBound_query fee (.inl (.inr x))
+  · exact isWeightBound_map _ (isWeightBound_query fee (.inr (toModelReq req)))
 
-private theorem world_cost (p : PublicParameter) {α : Type} (x : OracleComp HashSpec α) (q : Nat)
-    (hx : QueryCostAtMost x (chainFee p) q) :
-    QueryCostAtMost (simulateQ forwardQuery (liftM x : OracleComp OracleWorld α)) (chainCalls p) q := by
+private theorem world_cost (weight : (OracleWorld + SigningSpec).Domain → Nat) {α : Type} (x : OracleComp HashSpec α) (q : Nat)
+    (hx : QueryCostAtMost x (fun t => weight (.inl (.inr t))) q) :
+    QueryCostAtMost (simulateQ forwardQuery (liftM x : OracleComp OracleWorld α)) weight q := by
   induction x using OracleComp.inductionOn generalizing q with
   | pure v => simp only [liftM_pure,simulateQ_pure]; trivial
   | query_bind t k ih =>
@@ -61,7 +61,12 @@ signing is free, and the verifier's decoded digits leave exactly 69 possible cha
 theorem checkedClient_cost (a : Adversary1) (pk : PublicKey) (q : Nat) (bound : OwnBound1 a q) :
     QueryCostAtMost (checkedClient (toModelAdversary a) pk) (chainCalls pk.parameter) (q+69) := by
   unfold checkedClient
-  apply (direct_cost a pk q bound).bind
+  have direct := (direct_cost a pk q bound).mono_weight (w := chainCalls pk.parameter) (by
+    rintro ((n|t)|req)
+    · exact le_rfl
+    · exact chainFee_le ..
+    · exact le_rfl)
+  apply direct.bind
   intro f
   apply QueryCostAtMost.bind (a := 69) (b := 0)
   · apply world_cost
