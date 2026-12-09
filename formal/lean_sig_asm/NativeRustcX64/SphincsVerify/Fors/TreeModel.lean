@@ -2,9 +2,9 @@ module
 
 public import NativeRustcX64.SphincsVerify.Fors.TreeSpec
 public import NativeRustcX64.SphincsVerify.Fors.TreeGlue
+public import NativeRustcX64.SphincsVerify.ForsLoop.Model
 public import NativeRustcX64.InlineTh.Model
 public import NativeRustc.Sphincs.SigMem
-public import NativeRustc.Sphincs.Address
 
 /-!
 # One FORS tree's model facts (x86-64)
@@ -12,7 +12,7 @@ public import NativeRustc.Sphincs.Address
 Tree `c`'s leaf index (`leafOf`, below `2 ^ 10`), opening (`openingOf`), a level's step (`forsStep`:
 `th` of the node's address and the children, the bit `z` of the leaf index saying which is left),
 the value after `z` steps (`forsUpTo`) and the root (`forsRoot_eq`: after 10); the lengths of the
-signature's pieces in memory (`length_sigImage`), tree `c`'s path nodes and secret in the image
+signature's pieces in memory (`Run.length_sig`), tree `c`'s path nodes and secret in the image
 (`Inputs.pathNode`, `Inputs.secret`); `th` of a short input (`th_short`); a node's address in its
 pieces (`nodeAdrs_eq`, `leafAdrs_eq`).
 -/
@@ -55,10 +55,6 @@ def nodeAdrsOf (r : Run) (c z : Nat) : List UInt8 :=
 /-- The pointer to tree `c`'s opening in the frame, as a word. -/
 def addr (r : Run) (o : Nat) : UInt64 := UInt64.ofBitVec (r.off o)
 
-/-- The first `c` roots in memory. -/
-theorem forsRoots_succ (r : Run) (c : Nat) : r.forsRoots (c + 1) = r.forsRoots c ++ r.forsRoot c := by
-  simp [Run.forsRoots, List.range_succ]
-
 theorem forsStep_eq (r : Run) (c z : Nat) :
     forsStep r c (forsUpTo r c z) z = th r.seed (nodeAdrsOf r c z) (childrenOf r c z) := by
   unfold forsStep childrenOf nodeAdrsOf pathNode forsNode
@@ -74,44 +70,31 @@ theorem length_seed (r : Run) : r.seed.length = 18 := by
   show (r.pkB.take 18).length = 18
   simp [r.hpk]
 
-theorem length_th (seed adrs m : List UInt8) : (th seed adrs m).length = 18 := by
-  rw [th, List.length_take, length_hashBytes]
-  rfl
-
 theorem length_forsUpTo (r : Run) (c z : Nat) : (forsUpTo r c z).length = 18 := by
   induction z with
-  | zero => exact length_th _ _ _
-  | succ z ih => rw [forsUpTo_succ]; exact length_th _ _ _
+  | zero => exact ForsLoop.length_th _ _ _
+  | succ z ih => rw [forsUpTo_succ]; exact ForsLoop.length_th _ _ _
 
-theorem length_pathNode (r : Run) {c z : Nat} (hc : c < 28) (hz : z < 10) :
+theorem length_pathNode (r : Run) {c z : Nat} (hc : c < 16) (hz : z < 10) :
     (pathNode r c z).length = 18 :=
   SigMemBytes.length_forsPath_getD r.sigB r.hsig hc hz
 
-theorem length_secret (r : Run) {c : Nat} (hc : c < 28) : (openingOf r c).secret.length = 18 :=
+theorem length_secret (r : Run) {c : Nat} (hc : c < 16) : (openingOf r c).secret.length = 18 :=
   SigMemBytes.length_forsSecret r.sigB r.hsig hc
 
-theorem length_childrenOf (r : Run) {c z : Nat} (hc : c < 28) (hz : z < 10) :
+theorem length_childrenOf (r : Run) {c z : Nat} (hc : c < 16) (hz : z < 10) :
     (childrenOf r c z).length = 36 := by
   unfold childrenOf
   split <;> simp [length_forsUpTo, length_pathNode r hc hz]
 
-theorem length_path (r : Run) {c : Nat} (hc : c < 28) : (openingOf r c).path.length = 10 :=
+theorem length_path (r : Run) {c : Nat} (hc : c < 16) : (openingOf r c).path.length = 10 :=
   SigMemBytes.length_forsPath r.sigB hc
 
 /-- **The root** is the value after the path's 10 steps. -/
-theorem forsRoot_eq (r : Run) {c : Nat} (hc : c < 28) : r.forsRoot c = forsUpTo r c 10 := by
+theorem forsRoot_eq (r : Run) {c : Nat} (hc : c < 16) : r.forsRoot c = forsUpTo r c 10 := by
   unfold Run.forsRoot forsUpTo leafOf openingOf pathFold
   rw [show (r.sig.fors.getD c ⟨[], []⟩).path.length = 10 from length_path r hc]
   rfl
-
-theorem length_forsRoot (r : Run) {c : Nat} (hc : c < 28) : (r.forsRoot c).length = 18 := by
-  rw [forsRoot_eq r hc]; exact length_forsUpTo r c 10
-
-theorem length_forsRoots (r : Run) : ∀ {c : Nat}, c ≤ 28 → (r.forsRoots c).length = 18 * c
-  | 0, _ => rfl
-  | c + 1, h => by
-    rw [forsRoots_succ, List.length_append, length_forsRoots r (by omega), length_forsRoot r (by omega)]
-    omega
 
 /-- A bit of the digest. -/
 theorem digestBit_le (d : List UInt8) (p : Nat) : digestBit d p ≤ 1 := by
@@ -135,14 +118,14 @@ theorem foldl_bits_lt (g : Nat → Nat) (hg : ∀ j, g j ≤ 1) :
     rw [Nat.shiftLeft_eq, Nat.pow_succ]
     omega
 
-/-- The 28 leaves. -/
-theorem length_leaves (r : Run) : r.leaves.length = 28 := by
-  show (digestFields _).2.length = 28
+/-- The 16 leaves. -/
+theorem length_leaves (r : Run) : r.leaves.length = 16 := by
+  show (digestFields _).2.length = 16
   simp [digestFields]
 
 /-- **A leaf index is ten bits.** -/
-theorem leafOf_lt (r : Run) {c : Nat} (hc : c < 28) : leafOf r c < 1024 := by
-  have h : r.leaves = (List.range 28).map fun c ↦
+theorem leafOf_lt (r : Run) {c : Nat} (hc : c < 16) : leafOf r c < 1024 := by
+  have h : r.leaves = (List.range 16).map fun c ↦
       (List.range 10).foldl (fun v j ↦ v <<< 1 ||| digestBit (hMsg r.sig.randomizer r.pk.pkSeed r.pk.root r.msgB) (10 * c + j)) 0 := rfl
   unfold leafOf
   rw [h, List.getD_eq_getElem?_getD, List.getElem?_map, List.getElem?_range hc,
@@ -152,41 +135,24 @@ theorem leafOf_lt (r : Run) {c : Nat} (hc : c < 28) : leafOf r c < 1024 := by
 
 /-! ## The signature's image -/
 
-theorem length_sigImage (r : Run) : (sigImage r.sig).length = 9930 := by
-  have h1 := SigMemBytes.length_forsMem r.sigB r.hsig
-  have h2 := SigMemBytes.length_layersMem r.sigB r.hsig
-  have h3 := SigMemBytes.length_pathsMem r.sigB r.hsig
-  have h4 := SigMemBytes.length_randomizer r.sigB r.hsig
-  change (((sigOfBytes r.sigB).fors.map openingMem).flatten ++
-    (((sigOfBytes r.sigB).layers.map layerMem).flatten ++
-      ((sigOfBytes r.sigB).paths.flatten ++ (sigOfBytes r.sigB).randomizer))).length = 9930
-  simp only [List.length_append]
-  omega
-
-/-- The openings' bytes of the image are the layout `sigMem` shares. -/
-theorem sigImage_prefix (r : Run) {k m : Nat} (h : k + m ≤ 5544) :
-    ((sigImage r.sig).drop k).take m = ((sigMem (sigOfBytes r.sigB)).drop k).take m := by
-  have h1 := SigMemBytes.length_forsMem r.sigB r.hsig
-  change (((((sigOfBytes r.sigB).fors.map openingMem).flatten ++
-    (((sigOfBytes r.sigB).layers.map layerMem).flatten ++
-      ((sigOfBytes r.sigB).paths.flatten ++ (sigOfBytes r.sigB).randomizer))).drop k).take m) = _
-  rw [sigMem, drop_take_append_left _ _ (by omega), drop_take_append_left _ _ (by omega)]
+/-- The image is `sigMem` of the signature parsed from the raw bytes. -/
+theorem sigImage_eq (r : Run) : sigImage r.sig = sigMem (sigOfBytes r.sigB) := rfl
 
 /-- **Tree `c`'s path node `z`** in the signature's image. -/
 theorem Inputs.pathNode [Labels] {r : Run} {m : MachineData} (h : r.Inputs m) {c z : Nat}
-    (hc : c < 28) (hz : z < 10) :
-    BytesAt m.dmem (r.off (14508 + 198 * c + 18 * z)) (pathNode r c z) := by
+    (hc : c < 16) (hz : z < 10) :
+    BytesAt m.dmem (r.off (8696 + 198 * c + 18 * z)) (pathNode r c z) := by
   have := BytesAt.slice h.2 (198 * c + 18 * z) 18
-  rw [Run.off_add, show 14508 + (198 * c + 18 * z) = 14508 + 198 * c + 18 * z by omega,
-    sigImage_prefix r (by omega), SigMemBytes.sigMem_path r.sigB r.hsig hc hz] at this
+  rw [Run.off_add, show 8696 + (198 * c + 18 * z) = 8696 + 198 * c + 18 * z by omega,
+    sigImage_eq, SigMemBytes.sigMem_path r.sigB r.hsig hc hz] at this
   exact this
 
 /-- **Tree `c`'s secret** in the signature's image. -/
 theorem Inputs.secret [Labels] {r : Run} {m : MachineData} (h : r.Inputs m) {c : Nat}
-    (hc : c < 28) : BytesAt m.dmem (r.off (14688 + 198 * c)) (openingOf r c).secret := by
+    (hc : c < 16) : BytesAt m.dmem (r.off (8876 + 198 * c)) (openingOf r c).secret := by
   have := BytesAt.slice h.2 (198 * c + 180) 18
-  rw [Run.off_add, show 14508 + (198 * c + 180) = 14688 + 198 * c by omega,
-    sigImage_prefix r (by omega), SigMemBytes.sigMem_secret r.sigB r.hsig hc] at this
+  rw [Run.off_add, show 8696 + (198 * c + 180) = 8876 + 198 * c by omega,
+    sigImage_eq, SigMemBytes.sigMem_secret r.sigB r.hsig hc] at this
   exact this
 
 /-! ## `th` of a short input -/

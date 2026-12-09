@@ -1,15 +1,17 @@
 module
 
 public import NativeRustcX64.SphincsVerify.Digest.Fields
-public import NativeRustcX64.SphincsVerify.Digest.IndexValue
+public import NativeRustcX64.SphincsVerify.Digest.Copy
+public import NativeRustcX64.SphincsVerify.Digest.Exec
+public import NativeRustcX64.SphincsVerify.Spec
+import Mathlib.Tactic.IntervalCases
 
 /-!
-# `digest_fields`' index and the FORS loop's registers (x86-64)
+# `digest_fields`' index and the copy of the leaves (x86-64)
 
-`b42` computes the index from the digest's bytes `35 .. 38` (`idxSym`), stores it at `10112` and
-the word `wordSym` at `136`, and copies the 28 leaves' words to `10120` (`memcpy`): `Indexed` at
-`b43`. `b43` stores the index's words (`160`, `152`, `144`, `168`, `132`) and sets the FORS loop's
-registers: `AtFors` at `b44`.
+`b31` stores the index's words (`808`, `792`, `800`, `816`, `780`, `8048`), copies the 16 leaves
+from `2000` to `8056` (`rep movsq`) and sets the FORS loop's registers: `AtFors` at `b32`
+(`copy_step`).
 -/
 
 namespace NativeRustcX64.SphincsVerifyProof.Digest
@@ -17,26 +19,30 @@ namespace NativeRustcX64.SphincsVerifyProof.Digest
 open NativeRustc NativeRustc.Sphincs NativeRustcX64.Sym NativeRustcX64.Sphincs.SphincsVerify
   LeanVM.Protocol.KeccakHash Native.Keccak
 
-@[expose] public section
-
-/-- **At `b43`**: `RBX` the tree's word shifted, `R14` the leaf's byte, `R15` hasher A, the words
-at `136` and `10112`, the leaves at `10120`. -/
-def Indexed (r : Run) [Labels] (m : MachineData) : Prop :=
-  Keep r m ∧ reg m .rbx = ((r.idx >>> (8 : UInt64)) <<< (8 : UInt64)).toBitVec ∧
-    reg m .r14 = (r.idx &&& (255 : UInt64)).toBitVec ∧ Run.RegIs m .r15 (r.off 3272) ∧
-    (∃ w : UInt64, r.WordAt m 136 w ∧
-      (w >>> (16 : UInt64)) &&& (1023 : UInt64) = (r.idx >>> (16 : UInt64)) &&& (1023 : UInt64)) ∧
-    r.WordAt m 10112 r.idx ∧
-    BytesAt m.dmem (r.off 10120) (wordsBytes (r.leaves.map Nat.toUInt64))
-
-end
-
 public section
 
-/-- A byte of the frame, loaded. -/
-theorem frame_load_byte [Labels] {r : Run} {m : MachineData} {ret : BitVec 64} {o : Nat}
-    {H : List UInt8} (h : BytesAt m.dmem (r.off o) H) {k o' : Nat} (hk : k < H.length)
-    (ho : o + k = o') :
+theorem ofBytes_two (a b : UInt8) : BitVec.ofInt 64 (Int.ofBytes [a, b]) =
+    BitVec.setWidth 64 a.toBitVec ||| BitVec.setWidth 64 b.toBitVec <<< 8 := by
+  have h : Int.ofBytes [a, b] = ((b.toNat * 256 + a.toNat : Nat) : Int) := by
+    simp [Int.ofBytes]
+  rw [h, BitVec.ofInt_natCast]
+  apply BitVec.eq_of_toNat_eq
+  have ha := a.toNat_lt
+  have hb := b.toNat_lt
+  simp only [BitVec.toNat_ofNat, BitVec.toNat_or, BitVec.toNat_setWidth, BitVec.toNat_shiftLeft,
+    UInt8.toNat_toBitVec, Nat.shiftLeft_eq]
+  rw [Nat.mod_eq_of_lt (by omega : a.toNat < 2 ^ 64), Nat.mod_eq_of_lt (by omega : b.toNat < 2 ^ 64),
+    Nat.mod_eq_of_lt (by omega : b.toNat * 2 ^ 8 < 2 ^ 64),
+    Nat.mod_eq_of_lt (by omega : b.toNat * 256 + a.toNat < 2 ^ 64), Nat.or_comm,
+    ← Nat.shiftLeft_eq, ← Nat.shiftLeft_add_eq_or_of_lt ha]
+  simp [Nat.shiftLeft_eq]
+
+section
+variable [Labels] {r : Run} {m : MachineData} {ret : BitVec 64} {H : List UInt8}
+
+/-- A byte of the digest at `1352`, loaded. -/
+theorem digest_load_byte (h : BytesAt m.dmem (r.off 1352) H) {k o' : Nat} (hk : k < H.length)
+    (ho : 1352 + k = o') :
     (r.env m (fun _ ↦ 0) ret).load 0 o' 1 = BitVec.setWidth 64 (H.getD k 0).toBitVec := by
   subst ho
   rw [Env.load_of_bytesAt (n := 1) (bs := [H.getD k 0]) rfl ?_]
@@ -49,54 +55,181 @@ theorem frame_load_byte [Labels] {r : Run} {m : MachineData} {ret : BitVec 64} {
     rw [Run.off_add] at this
     simpa [Run.off, List.getD_eq_getElem?_getD, hk] using this
 
+/-- Two bytes of the digest at `1372`, loaded. -/
+theorem digest_load_two (h : BytesAt m.dmem (r.off 1352) H) (hk : 22 ≤ H.length) :
+    (r.env m (fun _ ↦ 0) ret).load 0 1372 2 =
+      BitVec.setWidth 64 (H.getD 20 0).toBitVec ||| BitVec.setWidth 64 (H.getD 21 0).toBitVec <<< 8 := by
+  rw [Env.load_of_bytesAt (n := 2) (bs := [H.getD 20 0, H.getD 21 0]) rfl ?_, ofBytes_two]
+  intro i hi
+  simp only [List.length_cons, List.length_nil] at hi
+  interval_cases i
+  · have h20 := h 20 (by omega)
+    have e : r.base + 1372#64 + 0#64 = r.off 1352 + BitVec.ofNat 64 20 := by
+      simp only [Run.off]
+      bv_omega
+    show m.dmem.get? (r.base + 1372#64 + 0#64) = some (H.getD 20 0)
+    rw [e, h20]
+    simp [List.getD_eq_getElem?_getD, show 20 < H.length by omega]
+  · have h21 := h 21 (by omega)
+    have e : r.base + 1372#64 + 1#64 = r.off 1352 + BitVec.ofNat 64 21 := by
+      simp only [Run.off]
+      bv_omega
+    show m.dmem.get? (r.base + 1372#64 + 1#64) = some (H.getD 21 0)
+    rw [e, h21]
+    simp [List.getD_eq_getElem?_getD, show 21 < H.length by omega]
+
+/-- **`AtFors`** from the state after `b31`: the registers, the index's words and the copy of the
+leaves, all read off the literal state (`run_b31Post`). -/
+theorem atFors_of_match (r : Run) (hpre : r.Pre) {m m3 : MachineData} (hK : Keep r m)
+    (hD : BytesAt m.dmem (r.off 1352) (hdigest r))
+    (hLv : BytesAt m.dmem (r.off 2000) (leavesBytes (hdigest r) 16))
+    (hwf : (r.env m (fun _ ↦ 0) 0).WF) {S3 : SState}
+    (hS : exec (b31.drop 20) s31m = some (S3, .fall))
+    (hm3 : Match (r.env m (fun _ ↦ 0) 0) S3 m3) : r.AtFors m3 := by
+  obtain rfl := (Prod.mk.inj (Option.some.inj (run_b31Post.symm.trans hS))).1
+  have hl := length_hdigest r
+  have lA := digest_load_two (r := r) (m := m) (ret := 0) hD (by omega)
+  have lC := digest_load_byte (r := r) (m := m) (ret := 0) hD (k := 22) (o' := 1374) (by omega) rfl
+  have lD := digest_load_byte (r := r) (m := m) (ret := 0) hD (k := 23) (o' := 1375) (by omega) rfl
+  have ht := tree_eval _ _ _ _ lA lC
+  have hl5 := leaf31_eval _ _ lD
+  have hidx := idx_eval _ _ _ _ _ lA lC lD
+  have hI := idx_eq r
+  have hshr := idx_shr ((hdigest r).getD 20 0) ((hdigest r).getD 21 0) ((hdigest r).getD 22 0)
+    ((hdigest r).getD 23 0)
+  have hand := idx_and ((hdigest r).getD 20 0) ((hdigest r).getD 21 0) ((hdigest r).getD 22 0)
+    ((hdigest r).getD 23 0)
+  rw [← hI] at hshr hand
+  have hts : treeSym.eval (r.env m (fun _ ↦ 0) 0) = UnOp.apply .bswap .W64
+      (digestInt [(hdigest r).getD 20 0, (hdigest r).getD 21 0, (hdigest r).getD 22 0] 23).toBitVec := by
+    rw [← ht, bswap_bswap]
+  have hy : (digestInt [(hdigest r).getD 23 0] 5).toBitVec.toNat < 256 := by
+    have := digestInt_leaf_lt ((hdigest r).getD 23 0)
+    simp only [UInt64.toNat_toBitVec]
+    omega
+  have hv : ((r.key 0).leaf).toNat = (digestInt [(hdigest r).getD 23 0] 5).toBitVec.toNat := by
+    rw [Run.key, key0_leaf, hand, UInt64.toNat_toUInt32]
+    have := digestInt_leaf_lt ((hdigest r).getD 23 0)
+    simp only [UInt64.toNat_toBitVec]
+    omega
+  have htree : (r.key 0).tree = r.idx >>> (5 : UInt64) := by rw [Run.key, key0_tree]
+  have w816 : BytesAt m3.dmem (r.off 816) (be64 (r.key 0).tree) := by
+    have := hm3.bytesAt_write (r := 0) (o := 816) (n := 8) (b := r.base) (sz := frameRegion) rfl
+      (by decide) (v := treeSym) (by decide)
+    rw [hts, bytes_bswap64, UInt64.ofBitVec_toBitVec, ← hshr, ← htree] at this
+    exact this
+  have w780 : BytesAt m3.dmem (r.off 780) (be32 (r.key 0).leaf) := by
+    have := hm3.bytesAt_write (r := 0) (o := 780) (n := 4) (b := r.base) (sz := frameRegion) rfl
+      (by decide) (v := .bin .shl .W32 leafSym31 (.lit 24)) (by decide)
+    simp only [Sym.eval] at this
+    rw [hl5, bytes_leafWord4 _ _ hy hv] at this
+    exact this
+  have w8048 : r.WordAt m3 8048 r.idx := by
+    have := hm3.bytesAt_write (r := 0) (o := 8048) (n := 8) (b := r.base) (sz := frameRegion) rfl
+      (by decide) (v := idxSym) (by decide)
+    rw [hidx, bytes_word, UInt64.ofBitVec_toBitVec, ← hI] at this
+    exact this
+  have w808 : r.WordAt m3 808 (r.idx >>> (5 : UInt64)) := by
+    have := hm3.bytesAt_write (r := 0) (o := 808) (n := 8) (b := r.base) (sz := frameRegion) rfl
+      (by decide) (v := .un .bswap .W64 treeSym) (by decide)
+    simp only [Sym.eval] at this
+    rw [ht, bytes_word, UInt64.ofBitVec_toBitVec, ← hshr] at this
+    exact this
+  have w800 : r.WordAt m3 800 (r.idx &&& (31 : UInt64)) := by
+    have := hm3.bytesAt_write (r := 0) (o := 800) (n := 8) (b := r.base) (sz := frameRegion) rfl
+      (by decide) (v := leafSym31) (by decide)
+    rw [hl5, bytes_word, UInt64.ofBitVec_toBitVec, ← hand] at this
+    exact this
+  have w792 : r.WordAt m3 792 ((r.idx >>> (5 : UInt64)) <<< (5 : UInt64)) := by
+    have := hm3.bytesAt_write (r := 0) (o := 792) (n := 8) (b := r.base) (sz := frameRegion) rfl
+      (by decide) (v := .bin .shl .W32 (.un .bswap .W64 treeSym) (.lit 5)) (by decide)
+    simp only [Sym.eval] at this
+    rw [ht, shl5_eval, bytes_word, UInt64.ofBitVec_toBitVec, ← hshr] at this
+    exact this
+  have wl : BytesAt m3.dmem (r.off 8056) (leavesBytes (hdigest r) 16) := by
+    have hlen : (leavesBytes (hdigest r) 16).length = 128 := length_leavesBytes _ _
+    exact copy hm3 (r := 0) (o := 8056) (r' := 0) (o' := 2000) (n := 128) (B := r.base)
+      (sz := frameRegion) rfl (by decide) (by decide) hlen hLv
+  refine ⟨Run.Frame.of_match r hpre hK.1 hm3 hwf rfl (by decide),
+    inputs_of_block hpre hm3 hwf (by decide) hK.2, regIs_lit hm3 (y := .rdi) (c := 0) rfl,
+    regIs_ptr hm3 (y := .r13) (o := 2000) rfl, regIs_ptr hm3 (y := .r15) (o := 2200) rfl,
+    hm3.regs .r14 _ rfl, hm3.regs .r12 _ rfl, ?_, ?_, w816, w780, w8048, ?_, w808, w800, w792⟩
+  · have h : reg m3 .rbx = treeSym.eval (r.env m (fun _ ↦ 0) 0) := hm3.regs .rbx treeSym rfl
+    show wordBytes (UInt64.ofBitVec (reg m3 .rbx)) = _
+    rw [h, hts, ← bytes_word, bytes_bswap64, UInt64.ofBitVec_toBitVec, ← hshr, ← htree]
+  · have h := hm3.regs .rbp (.bin .shl .W32 leafSym31 (.lit 24)) rfl
+    simp only [Sym.eval] at h
+    change reg m3 .rbp = _ at h
+    show wordBytes (UInt64.ofBitVec (reg m3 .rbp)) = _
+    rw [h, hl5, bytes_leafWord _ _ hy hv]
+  · rw [leaves_bytes]
+    exact wl
+
+end
+
+theorem b31_lengths :
+    (b31.take 19).length = 19 ∧ (b31.drop 20).length = 9 ∧ b31.length = 29 := by decide +kernel
+
+/-- `b31`'s directives before the `rep movsq`, the `rep movsq`, and the rest, in the code. -/
+theorem b31_parts : (b31.take 19).IsInfixAt Sphincs.SphincsVerify.code b31Offset ∧
+    [repMovsq].IsInfixAt Sphincs.SphincsVerify.code (b31Offset + 19) ∧
+    (b31.drop 20).IsInfixAt Sphincs.SphincsVerify.code (b31Offset + 20) := by
+  have h := b31_in_code
+  rw [b31_split] at h
+  obtain ⟨hA, hB⟩ := List.IsInfixAt.append h
+  rw [b31_lengths.1] at hB
+  obtain ⟨hB, hC⟩ := List.IsInfixAt.append (a := [repMovsq]) hB
+  exact ⟨hA, hB, hC⟩
+
+/-- **The `rep movsq` of `b31`'s state** is `s31m`. -/
+theorem s31m_eq {S1 : SState} {x : Exit} (h : exec (b31.take 19) (Run.frameState []) = some (S1, x)) :
+    S1.repMovsq = some s31m := by
+  have hsome : S1.repMovsq.isSome = true := by
+    rw [run_b31Pre] at h
+    obtain ⟨rfl, -⟩ := Prod.mk.inj (Option.some.inj h)
+    decide +kernel
+  obtain ⟨X, hX⟩ := Option.isSome_iff_exists.mp hsome
+  rw [hX]
+  unfold s31m
+  rw [h]
+  simp [hX]
+
 variable [Host]
 
-/-- **`b42`**: the index and the leaves copied. -/
-theorem idx_spec (r : Run) (hp : Placed Sphincs.SphincsVerify.code r.k) (hc : Callees)
-    (hpre : r.Pre) {m : MachineData} (hA : AfterLoop r (hDigest r) m) :
-    Eventually (step1 Host.exe) (fun st ↦ st.pc = r.pc b43Offset ∧ Indexed r st.data)
-      ⟨m, r.pc b42Offset⟩ := by
-  obtain ⟨hK, hH, hL⟩ := hA
-  have hl := length_hDigest r
-  have hLl : (leavesBytes (hDigest r) 28).length = 224 := by rw [length_leavesBytes]
-  refine Run.memcpyCall r hp hpre hc b42_in_code (j' := b43Offset) (by decide) run_b42 (by decide)
-    (by decide) (a := 10120) (b := 3272) (n := 224) hK (knownOK_nil m _) rfl rfl rfl
-    (by unfold Scratch; omega) (by omega) (by omega) hLl
-    fun m₁ hm₁ hkb₁ ↦ ⟨hkb₁ 3272 _ (by omega) (by rw [hLl]; decide) hL, fun m₂ hK₂ hS₂ hkc₂ hB₂ ↦ ?_⟩
-  have ret := (r.pc b43Offset).toBitVec
-  have l35 := frame_load_byte (r := r) (m := m) (ret := (r.pc b43Offset).toBitVec) hH (k := 35)
-    (o' := 715) (by omega) rfl
-  have l36 := frame_load_byte (r := r) (m := m) (ret := (r.pc b43Offset).toBitVec) hH (k := 36)
-    (o' := 716) (by omega) rfl
-  have l37 := frame_load_byte (r := r) (m := m) (ret := (r.pc b43Offset).toBitVec) hH (k := 37)
-    (o' := 717) (by omega) rfl
-  have l38 := frame_load_byte (r := r) (m := m) (ret := (r.pc b43Offset).toBitVec) hH (k := 38)
-    (o' := 718) (by omega) rfl
-  have hrbx : reg m₁ .rbx = ((r.idx >>> (8 : UInt64)) <<< (8 : UInt64)).toBitVec := by
-    rw [show reg m₁ .rbx = ebxSym.eval _ from hm₁.regs .rbx ebxSym rfl, ebx_eval _ _ _ _ l35 l36 l37,
-      idx_eq r, tree_eq]
-  have hr14 : reg m₁ .r14 = (r.idx &&& (255 : UInt64)).toBitVec := by
-    have e : reg m₁ .r14 = (zb 718).eval _ := hm₁.regs .r14 (zb 718) rfl
-    simp only [Sym.eval] at e
-    rw [e, l38, zext_byte, idx_eq r, low_eq]
-  have w136 : BytesAt m₁.dmem (r.off 136) (wordBytes (UInt64.ofBitVec (wordSym.eval
-      (r.env m (fun _ ↦ 0) (r.pc b43Offset).toBitVec)))) := by
-    rw [← bytes_word]
-    exact hm₁.bytesAt_write (r := 0) (o := 136) (n := 8) (b := r.base) (sz := frameRegion) rfl
-      (by decide) (v := wordSym) (by decide)
-  have w10112 : BytesAt m₁.dmem (r.off 10112) (wordBytes r.idx) := by
-    have := hm₁.bytesAt_write (r := 0) (o := 10112) (n := 8) (b := r.base) (sz := frameRegion) rfl
-      (by decide) (v := idxSym) (by decide)
-    rw [idxSym_eval _ _ _ _ _ l35 l36 l37 l38, bytes_word, UInt64.ofBitVec_toBitVec,
-      ← idx_eq r] at this
-    exact this
-  refine .done _ ⟨rfl, hK₂, (hS₂.1 .rbx rfl).trans hrbx, (hS₂.1 .r14 rfl).trans hr14,
-    regIs_of_saved hS₂ rfl (regIs_ptr hm₁ (y := .r15) (o := 3272) rfl),
-    ⟨_, hkc₂ 136 _ (by rw [NativeRustc.length_wordBytes]; omega)
-      (by rw [NativeRustc.length_wordBytes]; omega) w136, ?_⟩,
-    hkc₂ 10112 _ (by rw [NativeRustc.length_wordBytes]; omega)
-      (by rw [NativeRustc.length_wordBytes]; omega) w10112, by rw [leaves_bytes]; exact hB₂⟩
-  rw [word_eval _ _ _ _ _ l35 l36 l37, idx_eq r]
+/-- **`b31`**: the index's words, the leaves copied, the FORS loop's registers. -/
+theorem copy_step (r : Run) (hp : Placed Sphincs.SphincsVerify.code r.k) (hpre : r.Pre)
+    (hdfk : DfKept) {m : MachineData} (hL : AfterLoop r (hdigest r) m) (hdf : m.df = false) :
+    Eventually (step1 Host.exe) (fun st ↦ st.pc = r.pc b32Offset ∧ r.AtFors st.data)
+      ⟨m, r.pc b31Offset⟩ := by
+  obtain ⟨hK, hD, hLv⟩ := hL
+  have hwf := r.frame_wf hpre hK.1.2.2.2 (fun _ ↦ 0) 0
+  have hm0 := Run.frame_match r hpre hK.1 (knownOK_nil m 0)
+  obtain ⟨hA, hM, hP⟩ := b31_parts
+  have hA' := hA.trans hp.1 (by decide)
+  have hM' := hM.trans hp.1 (by decide)
+  have hP' := hP.trans hp.1 (by decide)
+  have h1 := Eventually.dfKept hdfk
+    (exec_sound hA' run_b31Pre hwf (fun _ h ↦ nomatch h) hm0)
+  refine eventually_trans _ _ _ _ h1 fun st1 ⟨⟨hm1, hpc1⟩, hdf1⟩ ↦ ?_
+  obtain ⟨m1, pc1⟩ := st1
+  simp only [PcOk, b31_lengths.1] at hpc1
+  simp only at hdf1
+  subst hpc1
+  rw [hdf] at hdf1
+  refine eventually_trans _ _ _ _ (step1_rep_movsq hM' (S' := s31m) (s31m_eq run_b31Pre) hwf.toWFRo hm1 hdf1)
+    fun st2 ⟨hm2, hpc2, _⟩ ↦ ?_
+  obtain ⟨m2, pc2⟩ := st2
+  simp only at hpc2
+  rw [show r.k + b31Offset + 19 + 1 = r.k + (b31Offset + 20) by omega] at hpc2
+  subst hpc2
+  refine exec_then hP' run_b31Post hwf (fun _ h ↦ nomatch h) hm2 fun st3 hm3 hpc3 ↦ ?_
+  obtain ⟨m3, pc3⟩ := st3
+  simp only [PcOk, b31_lengths.2.1] at hpc3
+  refine .done _ ⟨?_, atFors_of_match r hpre hK hD hLv hwf run_b31Post hm3⟩
+  rw [hpc3, Run.pc, show r.k + (b31Offset + 20) + 9 = r.k + b32Offset by
+    have := b31_next
+    have := b31_lengths.2.2
+    omega]
 
 end
 

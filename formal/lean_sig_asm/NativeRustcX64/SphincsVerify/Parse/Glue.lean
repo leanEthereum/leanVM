@@ -38,19 +38,19 @@ def noW0 (S : SState) (o n : Nat) : Bool :=
 
 /-- The facts are in the frame and no write of region 0 touches them. -/
 def factsOK (S : SState) (L : List (Nat × Nat × List UInt8)) : Bool :=
-  L.all fun p => decide (p.1 + p.2.1 ≤ 25784) && noW0 S p.1 p.2.1
+  L.all fun p => decide (p.1 + p.2.1 ≤ 14392) && noW0 S p.1 p.2.1
 
 /-- The facts are in the frame and apart from the bytes `a .. a + n`. -/
 def factsApart (L : List (Nat × Nat × List UInt8)) (a n : Nat) : Bool :=
-  L.all fun p => decide (p.1 + p.2.1 ≤ 25784) && (decide (p.1 + p.2.1 ≤ a) || decide (a + n ≤ p.1))
+  L.all fun p => decide (p.1 + p.2.1 ≤ 14392) && (decide (p.1 + p.2.1 ≤ a) || decide (a + n ≤ p.1))
 
 /-- The facts' layout is in the frame and no write of region 0 touches it. -/
 def layoutOK (S : SState) (L : List (Nat × Nat)) : Bool :=
-  L.all fun p => decide (p.1 + p.2 ≤ 25784) && noW0 S p.1 p.2
+  L.all fun p => decide (p.1 + p.2 ≤ 14392) && noW0 S p.1 p.2
 
 /-- The facts' layout is in the frame and apart from the bytes `a .. a + n`. -/
 def layoutApart (L : List (Nat × Nat)) (a n : Nat) : Bool :=
-  L.all fun p => decide (p.1 + p.2 ≤ 25784) && (decide (p.1 + p.2 ≤ a) || decide (a + n ≤ p.1))
+  L.all fun p => decide (p.1 + p.2 ≤ 14392) && (decide (p.1 + p.2 ≤ a) || decide (a + n ≤ p.1))
 
 /-- The writes of a state in region `ri`, between `lo` and `hi`. -/
 def writesIn (S : SState) (ri lo hi : Nat) : Bool :=
@@ -82,6 +82,13 @@ def holdsLow (ws : List Write) (r o : Nat) (v : Sym) : Bool :=
 
 /-- The low 4 bytes of `v` are `bs`. -/
 def Low4 (v : BitVec 64) (bs : List UInt8) : Prop := bs.length = 4 ∧ ∀ t < 4, byteOf v t = bs.getD t 0
+
+/-- The bytes `bs` at `o` of region `r` are those of literals the writes stored. -/
+def litBytes (ws : List Write) (r o : Nat) (bs : List UInt8) : Bool :=
+  (List.range bs.length).all fun i =>
+    match findWrite r (o + i) ws with
+    | some (.lit v, u) => byteOf (BitVec.ofNat 64 v) u == bs.getD i 0
+    | _ => false
 
 end
 
@@ -146,7 +153,7 @@ variable (r : Run) [Labels]
 /-- **Facts kept by a block** of an environment whose region 0 is the frame, which does not
 write them. -/
 theorem Facts.of_block {m m' : MachineData} {env : Env}
-    (hb : env.regions[0]? = some (r.base, 25792))
+    (hb : env.regions[0]? = some (r.base, 14400))
     {S' : SState} (hm' : Match env S' m') :
     ∀ {L : List (Nat × Nat × List UInt8)}, Facts r m.dmem L → factsOK S' L = true →
       (hmem : env.mem0 = m.dmem := by rfl) → Facts r m'.dmem L
@@ -155,14 +162,14 @@ theorem Facts.of_block {m m' : MachineData} {env : Env}
     simp only [factsOK, List.all_cons, Bool.and_eq_true, decide_eq_true_eq] at hok
     refine ⟨⟨hl, fun i hi ↦ ?_⟩, Facts.of_block hb hm' h hok.2 hmem⟩
     obtain ⟨⟨ho, hn⟩, -⟩ := hok
-    rw [off_add, Run.off, hm'.mem 0 r.base 25792 hb (o + i) (by omega)]
+    rw [off_add, Run.off, hm'.mem 0 r.base 14400 hb (o + i) (by omega)]
     unfold memByte
     rw [findWrite_none hn (by omega), hmem]
     have := hb' i hi
     rwa [off_add, Run.off] at this
 
 /-- **Facts kept by a change** of the frame's bytes apart from them. -/
-theorem Facts.keep (hpre : r.Pre) {d d' : DataMem} {a n : Nat} (ha : a + n ≤ 25784)
+theorem Facts.keep (hpre : r.Pre) {d d' : DataMem} {a n : Nat} (ha : a + n ≤ 14392)
     (hs : SameOutside d d' (InRange (r.off a) n)) :
     ∀ {L : List (Nat × Nat × List UInt8)}, Facts r d L → factsApart L a n = true → Facts r d' L
   | [], _, _ => trivial
@@ -175,7 +182,7 @@ theorem Facts.keep (hpre : r.Pre) {d d' : DataMem} {a n : Nat} (ha : a + n ≤ 2
 
 /-- **Facts kept by a call** changing the frame's bytes `a .. a + n` and its stack. -/
 theorem Facts.of_call (hpre : r.Pre) {m m' : MachineData} (hc : r.AtCall m) {a n N : Nat}
-    (ha : a + n ≤ 25784) (hN : N ≤ wotsLeafStack)
+    (ha : a + n ≤ 14392) (hN : N ≤ wotsLeafStack)
     (hout : SameOutside m.dmem m'.dmem (r.CallOut m a n N)) :
     ∀ {L : List (Nat × Nat × List UInt8)}, Facts r m.dmem L → factsApart L a n = true →
       Facts r m'.dmem L
@@ -293,6 +300,23 @@ theorem bytesAt_low (hm : Match env S m) {r o : Nat} {B : BitVec 64} {sz : Nat}
   simp only [Option.some.injEq]
   rw [hv.2 i hi4, List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hi]
   rfl
+
+/-- **Bytes stored from literals**. -/
+theorem bytesAt_lit (hm : Match env S m) {r o : Nat} {B : BitVec 64} {sz : Nat}
+    (hb : env.regions[r]? = some (B, sz)) {bs : List UInt8} (hle : o + bs.length ≤ sz)
+    (hc : litBytes S.mem r o bs = true) : BytesAt m.dmem (B + BitVec.ofNat 64 o) bs := by
+  intro i hi
+  have hc := List.all_eq_true.mp hc i (List.mem_range.mpr hi)
+  rw [addr_add, hm.mem r B sz hb (o + i) (by omega)]
+  unfold memByte
+  split at hc
+  · rename_i v u hf
+    simp only [beq_iff_eq] at hc
+    rw [hf]
+    simp only [Sym.eval, Option.some.injEq]
+    rw [hc, List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hi]
+    rfl
+  · cases hc
 
 end
 
@@ -432,7 +456,7 @@ variable (r : Run) [Labels]
 /-- **Frame bytes kept** by a change in another range of the frame. -/
 theorem fact_keep (hpre : r.Pre) {d d' : DataMem} {o a n L : Nat} {bs : List UInt8}
     (h : BytesAt d (r.off o) bs) (hs : SameOutside d d' (InRange (r.off a) n)) (hl : bs.length = L)
-    (hd : o + L ≤ a ∨ a + n ≤ o) (ho : o + L ≤ 25784) (ha : a + n ≤ 25784) :
+    (hd : o + L ≤ a ∨ a + n ≤ o) (ho : o + L ≤ 14392) (ha : a + n ≤ 14392) :
     BytesAt d' (r.off o) bs :=
   bytesAt_of_sameOutside h hs fun i hi ↦ by
     rw [off_add]
@@ -442,7 +466,7 @@ theorem fact_keep (hpre : r.Pre) {d d' : DataMem} {o a n L : Nat} {bs : List UIn
 (region `ri` the frame from `d`) below the saved registers, RSP the base. -/
 theorem frame_of_hull (hpre : r.Pre) {m m' : MachineData} (hF : r.Frame m)
     {regions : List (BitVec 64 × Nat)} {vars : Nat → BitVec 64} {ret : BitVec 64} {ri d n lo hi : Nat}
-    (hb : regions[ri]? = some (r.off d, n)) (hn : hi ≤ n) (hlo : lo ≤ hi) (hhi : d + hi ≤ 25736)
+    (hb : regions[ri]? = some (r.off d, n)) (hn : hi ≤ n) (hlo : lo ≤ hi) (hhi : d + hi ≤ 14344)
     {S' : SState} (hm' : Match (Env.ofMachine m regions vars ret) S' m')
     (hwf : (Env.ofMachine m regions vars ret).WF) (hw : writesIn S' ri lo hi = true)
     (hsp : rspOf m' = r.base) :

@@ -1,84 +1,106 @@
 module
 
-public import NativeRustcX64.SphincsVerify.Layers.Eval
+public import NativeRustcX64.SphincsVerify.Layers.Blocks
 
 /-!
-# The numbers of layers 1 and 2's keys
+# The numbers of the layers' keys
 
-The 32-bit operations the blocks apply to the index's words give the keys' fields
-(`tree1_val`, `leaf1_low`, `tree2_zero`, `leaf2_low`), for an index below `2 ^ 26`.
+The 32-bit operations the blocks apply to the index's words give the keys' fields (`tree1_val`,
+`leaf1_low`, `tree2_zero`, `leaf2_low`), for an index below `2 ^ 28`; a word loaded from its bytes
+(`load_word_eq`) and the low bytes of a truncated word (`low4_trunc_load`).
 -/
 
 namespace NativeRustcX64.SphincsVerifyProof.Layers
 
-open NativeRustc NativeRustc.Sphincs NativeRustcX64.Sym NativeRustcX64.SphincsVerifyProof.Parse
+open NativeRustc NativeRustc.Sphincs NativeRustcX64.Sym LeanVM.Protocol.KeccakHash
 
 public section
 
-theorem toNat_shr (a : UInt64) (k : Nat) (hk : k < 64) : (a >>> (k.toUInt64)).toNat = a.toNat / 2 ^ k := by
+theorem toNat_shr5 (a : UInt64) : (a >>> (5 : UInt64)).toNat = a.toNat / 2 ^ 5 := by
   rw [UInt64.toNat_shiftRight, Nat.shiftRight_eq_div_pow]
-  simp [Nat.toUInt64_eq, UInt64.toNat_ofNat', Nat.mod_eq_of_lt hk]
+  rfl
 
-theorem tree1_val (idx : UInt64) (h : idx.toNat < 2 ^ 26) (x : BitVec 64)
-    (hx : x = ((idx >>> 8) <<< 8).toBitVec) :
-    BinOp.apply .shr .W32 x (BitVec.ofNat 64 16) = ((idx >>> 8) >>> 8).toBitVec := by
+theorem toNat_shr10 (a : UInt64) : (a >>> (10 : UInt64)).toNat = a.toNat / 2 ^ 10 := by
+  rw [UInt64.toNat_shiftRight, Nat.shiftRight_eq_div_pow]
+  rfl
+
+theorem toNat_shr18 (a : UInt64) : (a >>> (18 : UInt64)).toNat = a.toNat / 2 ^ 18 := by
+  rw [UInt64.toNat_shiftRight, Nat.shiftRight_eq_div_pow]
+  rfl
+
+theorem toNat_and31 (a : UInt64) : (a &&& 31).toNat = a.toNat % 32 := by
+  rw [UInt64.toNat_and]
+  exact Nat.and_two_pow_sub_one_eq_mod a.toNat 5
+
+theorem toNat_and262143 (a : UInt64) : (a &&& 262143).toNat = a.toNat % 262144 := by
+  rw [UInt64.toNat_and]
+  exact Nat.and_two_pow_sub_one_eq_mod a.toNat 18
+
+/-- A word loaded from its bytes. -/
+theorem load_word_eq [Labels] (env : Env) {r o : Nat} {w : UInt64}
+    (h : BytesAt env.mem0 (env.base r + BitVec.ofNat 64 o) (wordBytes w)) :
+    env.load r o 8 = w.toBitVec := by
+  rw [Sym.Env.load_of_bytesAt (length_wordBytes w) h]
+  exact ofInt_ofBytes_wordBytes w
+
+/-- The low bytes of a truncated loaded word. -/
+theorem low4_trunc_load [Labels] (env : Env) {r o : Nat} {w : UInt64}
+    (h : env.load r o 8 = w.toBitVec) :
+    Low4 ((Sym.un .trunc .W32 (.load r o 8)).eval env) (le32 w.toUInt32) := by
+  refine low4_of_toNat _ _ ?_
+  show w.toUInt32.toNat = (UnOp.apply .trunc .W32 (env.load r o 8)).toNat % 2 ^ 32
+  rw [h, trunc32_toNat, UInt64.toNat_toUInt32]
+  simp [UInt64.toNat_toBitVec]
+
+/-- Layer 1's tree word: the 32-bit shift of the low half of the loaded word. -/
+theorem tree1_val (idx : UInt64) (h : idx.toNat < 2 ^ 28) (x : BitVec 64)
+    (hx : x = (idx >>> (5 : UInt64)).toBitVec) :
+    BinOp.apply .shr .W32 (UnOp.apply .trunc .W32 x) (BitVec.ofNat 64 5) =
+      ((idx >>> (5 : UInt64)) >>> (5 : UInt64)).toBitVec := by
   apply BitVec.eq_of_toNat_eq
-  rw [shr16_toNat, hx]
-  have e1 : ((idx >>> 8) <<< 8).toBitVec.toNat = idx.toNat / 256 * 256 := by
-    have := toNat_shr idx 8 (by omega)
-    have h2 := UInt64.toNat_shiftLeft (idx >>> 8) 8
-    simp only [UInt64.toNat_toBitVec]
-    rw [h2]
-    simp only [show (8 : UInt64).toNat = 8 from rfl, Nat.reduceMod, Nat.shiftLeft_eq]
-    rw [show (idx >>> 8).toNat = idx.toNat / 256 from this]
-    omega
-  have e2 : ((idx >>> 8) >>> 8).toBitVec.toNat = idx.toNat / 256 / 256 := by
-    have := toNat_shr idx 8 (by omega)
-    have h3 := toNat_shr (idx >>> 8) 8 (by omega)
-    simp only [UInt64.toNat_toBitVec]
-    rw [show (idx >>> 8) >>> 8 = (idx >>> 8) >>> (8 : Nat).toUInt64 from rfl, h3]
-    rw [show (idx >>> 8).toNat = idx.toNat / 256 from this]
-    norm_num
+  rw [shr5_toNat, trunc32_toNat, hx]
+  have e1 : (idx >>> (5 : UInt64)).toBitVec.toNat = idx.toNat / 2 ^ 5 := toNat_shr5 idx
+  have e2 : ((idx >>> (5 : UInt64)) >>> (5 : UInt64)).toBitVec.toNat = idx.toNat / 2 ^ 5 / 2 ^ 5 := by
+    rw [UInt64.toNat_toBitVec, toNat_shr5, toNat_shr5]
   rw [e1, e2]
   omega
 
-theorem toNat_and255 (a : UInt64) : (a &&& 255).toNat = a.toNat % 256 := by
-  rw [UInt64.toNat_and]
-  exact Nat.and_two_pow_sub_one_eq_mod a.toNat 8
-
-theorem toNat_and1023 (a : UInt64) : (a &&& 1023).toNat = a.toNat % 1024 := by
-  rw [UInt64.toNat_and]
-  exact Nat.and_two_pow_sub_one_eq_mod a.toNat 10
-
-theorem leaf1_low (idx : UInt64) (x : BitVec 64) (hx : x = (idx >>> 8).toBitVec) :
-    Low4 (UnOp.apply (.zext .W8) .W32 x) (leWord32 (((idx >>> 8) &&& 255).toUInt32)) := by
+/-- Layer 1's leaf: the low bytes of the masked half word. -/
+theorem leaf1_low (idx : UInt64) (h : idx.toNat < 2 ^ 28) (x : BitVec 64)
+    (hx : x = (idx >>> (5 : UInt64)).toBitVec) :
+    Low4 (BinOp.apply .and .W32 x (BitVec.ofNat 64 31))
+      (le32 (((idx >>> (5 : UInt64)) &&& 31).toUInt32)) := by
   refine low4_of_toNat _ _ ?_
-  rw [zext8_toNat, hx, UInt64.toNat_toUInt32, toNat_and255]
-  rfl
+  rw [and31_toNat, hx, UInt64.toNat_toUInt32, toNat_and31, toNat_shr5]
+  simp only [UInt64.toNat_toBitVec, toNat_shr5]
+  omega
 
-theorem tree2_zero (idx : UInt64) (h : idx.toNat < 2 ^ 26) : (idx >>> 16) >>> 10 = 0 := by
+theorem tree2_zero (idx : UInt64) (h : idx.toNat < 2 ^ 28) :
+    (idx >>> (10 : UInt64)) >>> (18 : UInt64) = 0 := by
   apply UInt64.toNat_inj.mp
-  have h1 := toNat_shr idx 16 (by omega)
-  have h2 := toNat_shr (idx >>> 16) 10 (by omega)
-  rw [show (idx >>> 16) >>> 10 = (idx >>> 16) >>> (10 : Nat).toUInt64 from rfl, h2]
-  rw [show (idx >>> 16) = idx >>> (16 : Nat).toUInt64 from rfl] at *
-  rw [h1]
-  simp
+  rw [toNat_shr18, toNat_shr10]
+  simp only [UInt64.toNat_zero]
   omega
 
-theorem leaf2_low (idx w : UInt64) (hbits : (w >>> (16 : UInt64)) &&& (1023 : UInt64) =
-    (idx >>> (16 : UInt64)) &&& (1023 : UInt64)) (x : BitVec 64) (hx : x = w.toBitVec) :
-    Low4 (BinOp.apply .and .W32 (BinOp.apply .shr .W32 x (BitVec.ofNat 64 16)) (BitVec.ofNat 64 1023))
-      (leWord32 (((idx >>> (16 : UInt64)) &&& (1023 : UInt64)).toUInt32)) := by
+/-- Layer 2's leaf: the 32-bit shift of the loaded word `(idx >> 5) << 5`. -/
+theorem leaf2_low (idx : UInt64) (h : idx.toNat < 2 ^ 28) (x : BitVec 64)
+    (hx : x = ((idx >>> (5 : UInt64)) <<< (5 : UInt64)).toBitVec) :
+    Low4 (BinOp.apply .shr .W32 x (BitVec.ofNat 64 10))
+      (le32 (((idx >>> (10 : UInt64)) &&& 262143).toUInt32)) := by
   refine low4_of_toNat _ _ ?_
-  have hb := congrArg UInt64.toNat hbits
-  rw [toNat_and1023, toNat_and1023] at hb
-  have e1 : (w >>> (16 : UInt64)).toNat = w.toNat / 2 ^ 16 := toNat_shr w 16 (by omega)
-  have e2 : (idx >>> (16 : UInt64)).toNat = idx.toNat / 2 ^ 16 := toNat_shr idx 16 (by omega)
-  rw [e1, e2] at hb
-  rw [and1023_toNat, shr16_toNat, hx, UInt64.toNat_toUInt32, toNat_and1023, e2]
-  simp only [UInt64.toNat_toBitVec]
+  rw [shr10_toNat, hx, UInt64.toNat_toUInt32, toNat_and262143, toNat_shr10]
+  simp only [UInt64.toNat_toBitVec, UInt64.toNat_shiftLeft, toNat_shr5,
+    show (5 : UInt64).toNat = 5 from rfl, Nat.shiftLeft_eq, Nat.reduceMod, Nat.reducePow]
   omega
+
+/-- **A key's bytes** from its three fields. -/
+theorem bytesAt_keyBytes (r : Run) {d : DataMem} {k : OtsKey}
+    (h0 : BytesAt d (r.off 120) (wordBytes k.layer.toUInt64))
+    (h1 : BytesAt d (r.off 128) (wordBytes k.tree)) (h2 : BytesAt d (r.off 136) (le32 k.leaf)) :
+    BytesAt d (r.off 120) (keyBytes k) :=
+  BytesAt.append h0 (by
+    rw [length_wordBytes, Run.off_add]
+    exact BytesAt.append h1 (by rw [length_wordBytes, Run.off_add]; exact h2))
 
 end
 

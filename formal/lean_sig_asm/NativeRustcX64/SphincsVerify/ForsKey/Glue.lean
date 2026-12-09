@@ -70,34 +70,34 @@ theorem rdx_lit {env : Env} {m' : MachineData} {S : SState} (hm : Match env S m'
 
 /-- The byte of a literal store. -/
 theorem bytesAt_lit1 {m m₁ : MachineData} {ret : BitVec 64} {S : SState}
-    (hm : Match (r.env m (fun _ ↦ 0) ret) S m₁) {o v : Nat} (ho : o + 1 ≤ 25792)
+    (hm : Match (r.env m (fun _ ↦ 0) ret) S m₁) {o v : Nat} (ho : o + 1 ≤ 14400)
     (hw : ∀ i < 1, findWrite 0 (o + i) S.mem = some (.lit v, i)) {bs : List UInt8}
     (hb : (List.range 1).map (byteOf (BitVec.ofNat 64 v)) = bs) : BytesAt m₁.dmem (r.off o) bs := by
-  have := hm.bytesAt_write (r := 0) (o := o) (n := 1) (b := r.base) (sz := 25792) rfl ho hw
+  have := hm.bytesAt_write (r := 0) (o := o) (n := 1) (b := r.base) (sz := 14400) rfl ho hw
   rwa [show Sym.eval (r.env m (fun _ ↦ 0) ret) (.lit v) = BitVec.ofNat 64 v from rfl, hb] at this
 
 /-- The 8 bytes of a literal store. -/
 theorem bytesAt_lit8 {m m₁ : MachineData} {ret : BitVec 64} {S : SState}
-    (hm : Match (r.env m (fun _ ↦ 0) ret) S m₁) {o v : Nat} (ho : o + 8 ≤ 25792)
+    (hm : Match (r.env m (fun _ ↦ 0) ret) S m₁) {o v : Nat} (ho : o + 8 ≤ 14400)
     (hw : ∀ i < 8, findWrite 0 (o + i) S.mem = some (.lit v, i)) {bs : List UInt8}
     (hb : (List.range 8).map (byteOf (BitVec.ofNat 64 v)) = bs) : BytesAt m₁.dmem (r.off o) bs := by
-  have := hm.bytesAt_write (r := 0) (o := o) (n := 8) (b := r.base) (sz := 25792) rfl ho hw
+  have := hm.bytesAt_write (r := 0) (o := o) (n := 8) (b := r.base) (sz := 14400) rfl ho hw
   rwa [show Sym.eval (r.env m (fun _ ↦ 0) ret) (.lit v) = BitVec.ofNat 64 v from rfl, hb] at this
 
 /-- The 4 bytes of a literal store. -/
 theorem bytesAt_lit4 {m m₁ : MachineData} {ret : BitVec 64} {S : SState}
-    (hm : Match (r.env m (fun _ ↦ 0) ret) S m₁) {o v : Nat} (ho : o + 4 ≤ 25792)
+    (hm : Match (r.env m (fun _ ↦ 0) ret) S m₁) {o v : Nat} (ho : o + 4 ≤ 14400)
     (hw : ∀ i < 4, findWrite 0 (o + i) S.mem = some (.lit v, i)) {bs : List UInt8}
     (hb : (List.range 4).map (byteOf (BitVec.ofNat 64 v)) = bs) : BytesAt m₁.dmem (r.off o) bs := by
-  have := hm.bytesAt_write (r := 0) (o := o) (n := 4) (b := r.base) (sz := 25792) rfl ho hw
+  have := hm.bytesAt_write (r := 0) (o := o) (n := 4) (b := r.base) (sz := 14400) rfl ho hw
   rwa [show Sym.eval (r.env m (fun _ ↦ 0) ret) (.lit v) = BitVec.ofNat 64 v from rfl, hb] at this
 
 /-- A register's 8 bytes stored. -/
 theorem bytesAt_reg8 {m m₁ : MachineData} {ret : BitVec 64} {S : SState}
-    (hm : Match (r.env m (fun _ ↦ 0) ret) S m₁) {o : Nat} {y : Reg64} (ho : o + 8 ≤ 25792)
+    (hm : Match (r.env m (fun _ ↦ 0) ret) S m₁) {o : Nat} {y : Reg64} (ho : o + 8 ≤ 14400)
     (hw : ∀ i < 8, findWrite 0 (o + i) S.mem = some (.reg y, i)) :
     BytesAt m₁.dmem (r.off o) (wordBytes (UInt64.ofBitVec (reg m y))) := by
-  have := hm.bytesAt_write (r := 0) (o := o) (n := 8) (b := r.base) (sz := 25792) rfl ho hw
+  have := hm.bytesAt_write (r := 0) (o := o) (n := 8) (b := r.base) (sz := 14400) rfl ho hw
   rwa [bytes_word] at this
 
 end
@@ -120,10 +120,10 @@ variable {r : Run} [Labels]
 
 /-- A register's low 4 bytes stored (`movl`). -/
 theorem bytesAt_trunc4 {m m₁ : MachineData} {ret : BitVec 64} {S : SState}
-    (hm : Match (r.env m (fun _ ↦ 0) ret) S m₁) {o : Nat} {y : Reg64} (ho : o + 4 ≤ 25792)
+    (hm : Match (r.env m (fun _ ↦ 0) ret) S m₁) {o : Nat} {y : Reg64} (ho : o + 4 ≤ 14400)
     (hw : ∀ i < 4, findWrite 0 (o + i) S.mem = some (.un .trunc .W32 (.reg y), i)) :
     BytesAt m₁.dmem (r.off o) ((wordBytes (UInt64.ofBitVec (reg m y))).take 4) := by
-  have := hm.bytesAt_write (r := 0) (o := o) (n := 4) (b := r.base) (sz := 25792) rfl ho hw
+  have := hm.bytesAt_write (r := 0) (o := o) (n := 4) (b := r.base) (sz := 14400) rfl ho hw
   rwa [show Sym.eval (r.env m (fun _ ↦ 0) ret) (.un .trunc .W32 (.reg y)) =
     UnOp.apply .trunc .W32 (reg m y) from rfl, bytes_trunc32] at this
 

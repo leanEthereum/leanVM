@@ -5,12 +5,12 @@ public meta import NativeRustcX64.Code.Sphincs.SphincsVerify
 public meta import NativeRustcX64.SphincsVerify.Parse.State
 
 /-!
-# The parse's blocks run by the executor (`b0` to `b33`, x86-64)
+# The parse's blocks run by the executor (`b0` to `b27`, x86-64)
 
-`b0` the prologue, `b1` to `b4` one turn of the 28-opening loop, `b5` to `b13` layer 0, `b14` to
-`b21` layer 1, `b22` to `b28` layer 2, `b29` to `b33` the assembly of the parsed signature.
-Blocks that read from `sigPtr` (R15) run in `fSig`, pure frame blocks in `fS`, and the three layers'
-chain-value copy loops (`b7`, `b15`, `b23`) in `sigTurnS`.
+`b0` the prologue, `b1` to `b4` one turn of the 16-opening loop, `b5` the scratch's `memset`, `b6` to
+`b11` layer 0, `b12` to `b17` layer 1, `b18` to `b22` layer 2, `b23` to `b27` the assembly of the
+parsed signature and the `H_msg` input. Blocks that read from `sigPtr` (RBP) run in `fSig`, the
+last (`b27`) in `fMsg`, pure frame blocks in `fS`.
 -/
 
 namespace NativeRustcX64.SphincsVerifyProof.Parse
@@ -22,37 +22,31 @@ set_option Elab.async false
 
 sym_block run_b0 := exec b0 entryS
 sym_block run_b1 := exec b1 openS
-sym_block run_b2 := exec b2 (fS [(.r12, .ptr 0 10112), (.rbp, .ptr 0 14508), (.rbx, .label "memcpy")])
-sym_block run_b3 := exec b3 (fS [(.r12, .ptr 0 10112), (.rbx, .label "memcpy")])
+sym_block run_b2 := exec b2 (fS [(.r14, .ptr 0 120), (.r12, .ptr 0 8696), (.rbx, .label "memcpy")])
+sym_block run_b3 := exec b3 (fS [(.r14, .ptr 0 120), (.rbx, .label "memcpy")])
 sym_block run_b4 := exec b4 (init [])
 sym_block run_b5 := exec b5 (fS [])
 sym_block run_b6 := exec b6 (fSig [])
-sym_block run_b7 := exec b7 (sigTurnS .r14 5566)
-sym_block run_b8 := exec b8 (fS [])
-sym_block run_b9 := exec b9 (fSig [(.r12, .ptr 0 10112), (.r14, .label "memcpy")])
-sym_block run_b10 := exec b10 (fS [(.r13, .ptr 0 1976), (.r14, .label "memcpy")])
-sym_block run_b11 := exec b11 (fS [(.r12, .ptr 0 24440), (.r14, .label "memcpy")])
-sym_block run_b12 := exec b12 (fS [(.r13, .ptr 0 13208), (.r14, .label "memcpy")])
-sym_block run_b13 := exec b13 (fS [(.r12, .ptr 0 680), (.r14, .label "memcpy")])
-sym_block run_b14 := exec b14 (fSig [])
-sym_block run_b15 := exec b15 (sigTurnS .rax 7010)
-sym_block run_b16 := exec b16 (fS [(.r14, .label "memcpy")])
-sym_block run_b17 := exec b17 (fSig [(.rbx, .ptr 0 352), (.r12, .ptr 0 10112), (.r14, .label "memcpy")])
-sym_block run_b18 := exec b18 (fS [(.rbx, .ptr 0 1976), (.r14, .label "memcpy")])
-sym_block run_b19 := exec b19 (fS [(.r12, .ptr 0 24440), (.r14, .label "memcpy")])
-sym_block run_b20 := exec b20 (fS [(.rbx, .ptr 0 13208), (.r14, .label "memcpy")])
-sym_block run_b21 := exec b21 (fS [(.r12, .ptr 0 680), (.r14, .label "memcpy")])
-sym_block run_b22 := exec b22 (fSig [])
-sym_block run_b23 := exec b23 (sigTurnS .rax 8454)
-sym_block run_b24 := exec b24 (fS [(.r14, .label "memcpy")])
-sym_block run_b25 := exec b25 (fSig [(.rbx, .ptr 0 10112), (.r14, .label "memcpy")])
-sym_block run_b26 := exec b26 (fS [(.r12, .ptr 0 1976), (.r14, .label "memcpy")])
-sym_block run_b27 := exec b27 (fS [(.rbx, .ptr 0 24440), (.r14, .label "memcpy")])
-sym_block run_b28 := exec b28 (fS [(.r12, .ptr 0 13208), (.r14, .label "memcpy")])
-sym_block run_b29 := exec b29 (fSig [(.r14, .label "memcpy")])
-sym_block run_b30 := exec b30 (fS [(.r14, .label "memcpy")])
-sym_block run_b31 := exec b31 (fS [(.r14, .label "memcpy")])
-sym_block run_b32 := exec b32 (fS [(.rbx, .ptr 0 680), (.r14, .label "memcpy")])
-sym_block run_b33 := exec b33 (fS [(.r14, .label "memcpy")])
+sym_block run_b7 := exec b7 (fSig [(.rbx, .ptr 0 1352), (.r15, .label "memcpy")])
+sym_block run_b8 := exec b8 (fS [(.r13, .ptr 0 7400), (.r15, .label "memcpy")])
+sym_block run_b9 := exec b9 (fS [(.rbx, .ptr 0 6752), (.r15, .label "memcpy")])
+sym_block run_b10 := exec b10 (fS [(.r14, .ptr 0 5168), (.r15, .label "memcpy")])
+sym_block run_b11 := exec b11 (fS [(.rbx, .ptr 0 8048), (.r15, .label "memcpy")])
+sym_block run_b12 := exec b12 (fSig [(.r15, .label "memcpy")])
+sym_block run_b13 := exec b13 (fSig [(.r13, .ptr 0 7400), (.r14, .ptr 0 1352), (.r15, .label "memcpy")])
+sym_block run_b14 := exec b14 (fS [(.r13, .ptr 0 7400), (.r15, .label "memcpy")])
+sym_block run_b15 := exec b15 (fS [(.r14, .ptr 0 6752), (.r15, .label "memcpy")])
+sym_block run_b16 := exec b16 (fS [(.rbx, .ptr 0 8048), (.r13, .ptr 0 5168), (.r15, .label "memcpy")])
+sym_block run_b17 := exec b17 (fS [(.rbx, .ptr 0 8048), (.r15, .label "memcpy")])
+sym_block run_b18 := exec b18 (fSig [(.r15, .label "memcpy")])
+sym_block run_b19 := exec b19 (fSig [(.rbx, .ptr 0 1352), (.r15, .label "memcpy")])
+sym_block run_b20 := exec b20 (fS [(.r13, .ptr 0 7400), (.r15, .label "memcpy")])
+sym_block run_b21 := exec b21 (fS [(.rbx, .ptr 0 6752), (.r15, .label "memcpy")])
+sym_block run_b22 := exec b22 (fS [(.r13, .ptr 0 5168), (.r15, .label "memcpy")])
+sym_block run_b23 := exec b23 (fSig [(.r15, .label "memcpy")])
+sym_block run_b24 := exec b24 (fS [(.r15, .label "memcpy")])
+sym_block run_b25 := exec b25 (fS [(.r15, .label "memcpy")])
+sym_block run_b26 := exec b26 (fS [(.r15, .label "memcpy")])
+sym_block run_b27 := exec b27 (fMsg [(.r15, .label "memcpy")])
 
 end NativeRustcX64.SphincsVerifyProof.Parse

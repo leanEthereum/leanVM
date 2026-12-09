@@ -1,17 +1,20 @@
 module
 
-public import NativeRustcX64.SphincsVerify.Digest.Call
-public import NativeRustcX64.SphincsVerify.Digest.State
+public import NativeRustcX64.SphincsVerify.Frame
 public import Elf.X64.Sym
+public import Elf.X64.RepMovs
+public import NativeRustcX64.Code.Sphincs.SphincsVerify
 public meta import NativeRustcX64.Code.Sphincs.SphincsVerify
-public meta import NativeRustcX64.SphincsVerify.Digest.State
+public meta import NativeRustcX64.SphincsVerify.Frame
+public import NativeRustcX64.SphincsVerify.Digest.MovState
+public meta import NativeRustcX64.SphincsVerify.Digest.MovState
 
 /-!
-# The digest's blocks, run by the symbolic executor (x86-64)
+# The digest's other blocks, run by the symbolic executor (x86-64)
 
-The blocks `b35` to `b40`, `b42` and `b43` run in the frame (`Run.frameState`: region 0 the frame,
-RSP its base, region 1 the slots below it), from the registers each reads (`run_b<k>`); `b34`
-also reads the raw signature and the message (`s34`).
+`b28` (the call of `keccak256::hash`), `b29` (alignment), and `b31` in three parts (`b31_split`): the
+directives before the `rep movsq` from the frame's state (`Run.frameState`), the `rep movsq`
+(`s31m`), the rest from there.
 -/
 
 namespace NativeRustcX64.SphincsVerifyProof.Digest
@@ -21,14 +24,16 @@ open NativeRustcX64.Sym NativeRustcX64.Sphincs.SphincsVerify
 -- One declaration at a time, to bound the memory of this module's kernel checks, as the generated modules do (`RustcIngest.Core.sequential`).
 set_option Elab.async false
 
-sym_block run_b34 := exec b34 s34
-sym_block run_b35 := exec b35 (Run.frameState [(.r14, .ptr 0 10112)])
-sym_block run_b36 := exec b36 (Run.frameState [(.rbx, .ptr 0 3272), (.r14, .ptr 0 10112)])
-sym_block run_b37 := exec b37 (Run.frameState [(.rbx, .ptr 0 3272)])
-sym_block run_b38 := exec b38 (Run.frameState [(.rbx, .ptr 0 3272)])
-sym_block run_b39 := exec b39 (Run.frameState [(.rbx, .ptr 0 3272)])
-sym_block run_b40 := exec b40 (Run.frameState [])
-sym_block run_b42 := exec b42 (Run.frameState [])
-sym_block run_b43 := exec b43 (Run.frameState [])
+@[expose] public section
+
+/-- `b31` is its directives before the `rep movsq`, the `rep movsq`, and the rest. -/
+theorem b31_split : b31 = b31.take 19 ++ (repMovsq :: b31.drop 20) := by decide +kernel
+
+end
+
+sym_block run_b28 := exec b28 (Run.frameState [(.rbx, .ptr 0 120)])
+sym_block run_b29 := exec b29 (Run.frameState [])
+sym_block run_b31Pre := exec (b31.take 19) (Run.frameState [])
+sym_block run_b31Post := exec (b31.drop 20) s31m
 
 end NativeRustcX64.SphincsVerifyProof.Digest

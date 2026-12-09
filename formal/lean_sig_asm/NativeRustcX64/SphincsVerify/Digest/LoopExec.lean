@@ -7,9 +7,9 @@ public meta import NativeRustcX64.SphincsVerify.Digest.LoopState
 public meta import NativeRustcX64.Code.Sphincs.SphincsVerify
 
 /-!
-# The digest's bit loop `b41`, run by the symbolic executor (x86-64)
+# The digest's bit loop `b30`, run by the symbolic executor (x86-64)
 
-`run_b41`: one turn from `s41`; `leafSym`, the leaf's value it stores at `RBX`.
+`run_b30`: one turn from `s30`; `leafSym`, the leaf's value it stores at `R14`.
 -/
 
 namespace NativeRustcX64.SphincsVerifyProof.Digest
@@ -19,12 +19,12 @@ open NativeRustcX64.Sym NativeRustcX64.Sphincs.SphincsVerify
 -- One declaration at a time, to bound the memory of this module's kernel checks, as the generated modules do (`RustcIngest.Core.sequential`).
 set_option Elab.async false
 
-sym_block run_b41 := exec b41 s41
+sym_block run_b30 := exec b30 s30
 
 @[expose] public section
 
-/-- The leaf's value a turn stores (the newest write of `run_b41`'s state). -/
-def leafSym : Sym := match exec b41 s41 with
+/-- The leaf's value a turn stores (the newest write of `run_b30`'s state). -/
+def leafSym : Sym := match exec b30 s30 with
   | some (S, _) => (S.mem.headD ⟨0, 0, 0, .lit 0⟩).v
   | none => .lit 0
 

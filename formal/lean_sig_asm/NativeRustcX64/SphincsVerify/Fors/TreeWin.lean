@@ -62,7 +62,7 @@ variable [Labels] (r : Run)
 
 /-- **The environment with a window is well formed.** -/
 theorem wfW (hpre : r.Pre) {m : MachineData} (hk : Kept r.m0.dmem m.dmem) {n0 o2 : Nat}
-    (h0 : n0 ≤ o2) (h2 : o2 + 18 ≤ 25784) (vars : Nat → BitVec 64) (ret : BitVec 64) :
+    (h0 : n0 ≤ o2) (h2 : o2 + 18 ≤ 14392) (vars : Nat → BitVec 64) (ret : BitVec 64) :
     (envW r n0 o2 m vars ret).WF := by
   have hb := r.base_toNat hpre
   have hlo : (r.base - 16#64).toNat = r.base.toNat - 16 := toNat_sub_ofNat (by omega)
@@ -113,13 +113,13 @@ theorem matchW {m : MachineData} (hF : r.Frame m) {n0 o2 : Nat} {vars : Nat → 
 
 /-- The places a block's writes (`winWrites`) cover are in the stack area off the saved
 registers. -/
-theorem written_areaW (hpre : r.Pre) {m : MachineData} {n0 o2 : Nat} (hn0 : n0 ≤ 25736)
-    (ho2 : o2 + 18 ≤ 25736) {vars : Nat → BitVec 64} {ret : BitVec 64} {S : Sym.SState}
+theorem written_areaW (hpre : r.Pre) {m : MachineData} {n0 o2 : Nat} (hn0 : n0 ≤ 14344)
+    (ho2 : o2 + 18 ≤ 14344) {vars : Nat → BitVec 64} {ret : BitVec 64} {S : Sym.SState}
     (hw : winWrites S n0 = true) :
     ∀ p, Sym.Written (envW r n0 o2 m vars ret) S p →
-      r.StackArea p ∧ ¬InRange (r.off 25736) 48 p := by
+      r.StackArea p ∧ ¬InRange (r.off 14344) 48 p := by
   have hb := r.base_toNat hpre
-  have hs := r.off_toNat hpre (a := 25736) (by decide)
+  have hs := r.off_toNat hpre (a := 14344) (by decide)
   have hlo : (r.base - 16#64).toNat = r.base.toNat - 16 := toNat_sub_ofNat (by omega)
   have h2 := r.off_toNat hpre (a := o2) (by omega)
   rintro p ⟨w, hwm, b, sz, hr, h1, h2'⟩
@@ -148,7 +148,7 @@ theorem rsp_base_of {m' : MachineData} {env : Sym.Env} {S : Sym.SState}
 
 /-- **The invariant after a block with a window**: RSP the base, the writes in the regions. -/
 theorem frame_of_matchW (hpre : r.Pre) {m m' : MachineData} (hF : r.Frame m) {n0 o2 : Nat}
-    (hn0 : n0 ≤ 25736) (ho2 : o2 + 18 ≤ 25736) {vars : Nat → BitVec 64} {ret : BitVec 64}
+    (hn0 : n0 ≤ 14344) (ho2 : o2 + 18 ≤ 14344) {vars : Nat → BitVec 64} {ret : BitVec 64}
     {S : Sym.SState} (hm : Sym.Match (envW r n0 o2 m vars ret) S m')
     (hwf : (envW r n0 o2 m vars ret).WF) (hsp : S.reg .rsp = some (.ptr 0 0))
     (hw : winWrites S n0 = true) : r.Frame m' :=
@@ -157,7 +157,7 @@ theorem frame_of_matchW (hpre : r.Pre) {m m' : MachineData} (hF : r.Frame m) {n0
 
 /-- **At a call after a block with a window**: RSP 8 below the base. -/
 theorem atCall_of_matchW (hpre : r.Pre) {m m' : MachineData} (hF : r.Frame m) {n0 o2 : Nat}
-    (hn0 : n0 ≤ 25736) (ho2 : o2 + 18 ≤ 25736) {vars : Nat → BitVec 64} {ret : BitVec 64}
+    (hn0 : n0 ≤ 14344) (ho2 : o2 + 18 ≤ 14344) {vars : Nat → BitVec 64} {ret : BitVec 64}
     {S : Sym.SState} (hm : Sym.Match (envW r n0 o2 m vars ret) S m')
     (hwf : (envW r n0 o2 m vars ret).WF) (hsp : S.reg .rsp = some (.ptr 0 (-8)))
     (hw : winWrites S n0 = true) : r.AtCall m' := by
@@ -171,10 +171,10 @@ theorem atCall_of_matchW (hpre : r.Pre) {m m' : MachineData} (hF : r.Frame m) {n
 
 /-- **Bytes a block with a window does not write are kept**: the frame's bytes at `o`, where no
 write of region 0 reaches, apart from the window. -/
-theorem bytesAt_keptW (hpre : r.Pre) {m m' : MachineData} {n0 o2 : Nat} (ho2 : o2 + 18 ≤ 25784)
+theorem bytesAt_keptW (hpre : r.Pre) {m m' : MachineData} {n0 o2 : Nat} (ho2 : o2 + 18 ≤ 14392)
     {vars : Nat → BitVec 64} {ret : BitVec 64} {S : Sym.SState}
     (hm : Sym.Match (envW r n0 o2 m vars ret) S m') (hwf : (envW r n0 o2 m vars ret).WF)
-    {o : Nat} {bs : List UInt8} (ho : o + bs.length ≤ 25784)
+    {o : Nat} {bs : List UInt8} (ho : o + bs.length ≤ 14392)
     (hd : o + bs.length ≤ o2 ∨ o2 + 18 ≤ o) (h : BytesAt m.dmem (r.off o) bs)
     (hn : noWriteW S o bs.length = true) : BytesAt m'.dmem (r.off o) bs := by
   have hb := r.base_toNat hpre
@@ -203,7 +203,7 @@ window nor the frame's bytes at `o` (`noWriteIn`). -/
 theorem bytesAt_keptW' (hpre : r.Pre) {m m' : MachineData} {n0 o2 : Nat}
     {vars : Nat → BitVec 64} {ret : BitVec 64} {S : Sym.SState}
     (hm : Sym.Match (envW r n0 o2 m vars ret) S m') (hwf : (envW r n0 o2 m vars ret).WF)
-    {o : Nat} {bs : List UInt8} (ho : o + bs.length ≤ 25784) (h : BytesAt m.dmem (r.off o) bs)
+    {o : Nat} {bs : List UInt8} (ho : o + bs.length ≤ 14392) (h : BytesAt m.dmem (r.off o) bs)
     (hn : Run.noWriteIn S o bs.length = true) : BytesAt m'.dmem (r.off o) bs := by
   have hb := r.base_toNat hpre
   have hoff := r.off_toNat hpre (a := o) (by omega)
