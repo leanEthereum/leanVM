@@ -33,10 +33,10 @@ partial def hexBytes (s : String) : Option (List UInt8) :=
     | [_] => none
   go s.toList
 
-/-- `LeanXmss.verifyWithKeccak` of a 32-byte key, a 32-byte message and a 1556-byte signature. -/
+/-- `LeanXmss.verifyWithKeccak` of a 36-byte key, a 36-byte message and a 1894-byte signature. -/
 def statementVerify (pk msg sig : List UInt8) : Option Bool :=
-  if hpk : pk.toArray.size = 32 then
-    if hmsg : msg.toArray.size = 32 then
+  if hpk : pk.toArray.size = 36 then
+    if hmsg : msg.toArray.size = 36 then
       if hsig : sig.toArray.size = LeanXmss.signatureByteCount then
         some (LeanXmss.verifyWithKeccak ⟨⟨pk.toArray, hpk⟩⟩ ⟨⟨msg.toArray, hmsg⟩⟩
           ⟨⟨sig.toArray, hsig⟩⟩)
@@ -46,7 +46,7 @@ def statementVerify (pk msg sig : List UInt8) : Option Bool :=
 
 def checkVector (label : String) (pk msg sig : List UInt8) (expected : Bool) : IO Bool := do
   let some gotSpec := statementVerify pk msg sig
-    | do IO.eprintln s!"{label}: not a 32-byte key, a 32-byte message and a 1556-byte signature"
+    | do IO.eprintln s!"{label}: not a 36-byte key, a 36-byte message and a 1894-byte signature"
          return false
   let gotModel := NativeRustc.Xmss.xmssVerifyBytes pk msg sig
   let ok := gotSpec == expected && gotModel == expected
@@ -57,9 +57,9 @@ def checkVector (label : String) (pk msg sig : List UInt8) (expected : Bool) : I
 either file that changes the count changes this. -/
 def expectedVectors : Nat := 12
 
-/-- The reason the input lengths are not 32, 32 and 1556, if they are not. -/
+/-- The reason the input lengths are not 36, 36 and 1894, if they are not. -/
 def badLengths (pk msg sig : List UInt8) : Option String :=
-  if pk.length != 32 || msg.length != 32 || sig.length != 1556 then
+  if pk.length != 36 || msg.length != 36 || sig.length != 1894 then
     some s!"pk={pk.length}, msg={msg.length}, sig={sig.length}"
   else none
 
@@ -87,7 +87,7 @@ public def main (args : List String) : IO UInt32 := do
     return 2
   let some pk := hexBytes kaLines[0]! | do IO.eprintln "malformed known_answer pk"; return 2
   let some sig := hexBytes kaLines[1]! | do IO.eprintln "malformed known_answer sig"; return 2
-  let msg : List UInt8 := (List.range 32).map fun i => UInt8.ofNat (7 * i + 3)
+  let msg : List UInt8 := (List.range 36).map fun i => UInt8.ofNat (7 * i + 3)
   if let some reason := badLengths pk msg sig then
     IO.eprintln s!"unexpected known_answer lengths: {reason}"
     return 2

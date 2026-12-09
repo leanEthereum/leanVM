@@ -35,14 +35,14 @@ private theorem ofLittleEndianBytes_eq (n : Nat) (l : List UInt8) :
     ofLittleEndianBytes n l = BitVec.ofNat (8 * n) (leNatBytes l) := rfl
 
 /-- The statement's reader of a public key is `decodePk`. -/
-theorem fields_publicKey (pk : Vector UInt8 32) : (PublicKey.mk pk).fields = decodePk pk.toList := by
-  have hd : (pk.toList.drop 16).take 16 = pk.toList.drop 16 :=
+theorem fields_publicKey (pk : Vector UInt8 36) : (PublicKey.mk pk).fields = decodePk pk.toList := by
+  have hd : (pk.toList.drop 18).take 18 = pk.toList.drop 18 :=
     List.take_of_length_le (by simp)
   simp only [PublicKey.fields, decodePk, sliceBytes, List.drop_zero, hd]
   rfl
 
 /-- The bytes of a message are `decodeMsg`'s. -/
-theorem decodeMsg_toList (msg : Vector UInt8 32) : decodeMsg msg.toList = ⟨msg⟩ := by
+theorem decodeMsg_toList (msg : Vector UInt8 36) : decodeMsg msg.toList = ⟨msg⟩ := by
   rw [decodeMsg]
   apply congrArg Message.mk
   apply Vector.ext
@@ -50,12 +50,12 @@ theorem decodeMsg_toList (msg : Vector UInt8 32) : decodeMsg msg.toList = ⟨msg
   simp
 
 /-- The statement's reader of a signature is `decodeSig`. -/
-theorem fields_signature (sig : Vector UInt8 1556) :
+theorem fields_signature (sig : Vector UInt8 1894) :
     (Signature.mk sig).fields = decodeSig sig.toList := by
   simp only [Signature.fields, decodeSig, chainCount]
   congr 1
   · funext i
-    have hi : i.val < 64 := i.isLt
+    have hi : i.val < 72 := i.isLt
     simp only [digestsOfPayload, ofLittleEndianBytes_eq, sliceBytes, List.take_take, List.drop_take,
       List.drop_drop]
     exact congrArg _ (congrArg _ (take_drop_congr _ (by omega) (by omega)))
@@ -64,7 +64,7 @@ theorem fields_signature (sig : Vector UInt8 1556) :
     exact congrArg _ (congrArg _ (take_drop_congr _ rfl (by omega)))
 
 /-- **`verifyWithKeccak` on bytes** is `verifyFieldsWithKeccak` on the decoded inputs. -/
-theorem verifyWithKeccak_mk (pk msg : Vector UInt8 32) (sig : Vector UInt8 1556) :
+theorem verifyWithKeccak_mk (pk msg : Vector UInt8 36) (sig : Vector UInt8 1894) :
     verifyWithKeccak ⟨pk⟩ ⟨msg⟩ ⟨sig⟩ =
       verifyFieldsWithKeccak (decodePk pk.toList) (decodeMsg msg.toList) (decodeSig sig.toList) := by
   rw [decodeMsg_toList, ← fields_publicKey, ← fields_signature]

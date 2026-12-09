@@ -7,11 +7,11 @@ public import Native.Xmss.Fields
 # The Rust functions are the statement's
 
 Each function of `NativeRustc.Xmss.Model` on the bytes of the statement's values (a digest `d` as
-`le16 d`, the public parameter `P` as `littleEndianBytes 16 P`) is the statement's function of
+`le18 d`, the public parameter `P` as `littleEndianBytes 18 P`) is the statement's function of
 `LeanXmss.Verification` over Keccak-f[1600]: the address (`address_eq`), `th` (`th_eq`,
-`th_tweak`, and its streaming form through the `Hasher`, `th_hasher`), a chain (`chain_eq`), the
-message digest (`messageDigest_eq`, `messageDigest_hasher`), the one-time leaf (`wotsLeaf_eq`),
-the fold up the path (`root_eq`, by the generic `pathFold_eq`) and verification (`verify_spec`).
+`th_adrs`, and its streaming form through the `Hasher`, `th_hasher`), a chain (`chain_eq`), the
+message digest's first 18 bytes (`messageDigest_eq`), the one-time leaf (`wotsLeaf_eq`), the fold
+up the path (`root_eq`, by the generic `pathFold_eq`) and verification (`verify_spec`).
 -/
 
 @[expose] public section
@@ -21,109 +21,86 @@ namespace NativeRustc.Xmss
 open HashSig HashSig.OverPermutation LeanXmss LeanXmss.Verification LeanVM.Semantics
   LeanVM.Protocol.KeccakHash Native Native.Keccak NativeRustc.Keccak
 
-/-! ## Bytes -/
+/-! ## The hash and the address -/
 
-/-- `(i as u128).to_le_bytes()`. -/
-theorem u128Bytes_eq (i : Nat) (hi : i < 2 ^ 64) : u128Bytes i = le16 (BitVec.ofNat 128 i) := by
-  have hlo : digestLo (BitVec.ofNat 128 i) = i.toUInt64 := by
-    rw [digestLo, BitVec.toNat_ofNat, Nat.toUInt64_eq, Nat.mod_eq_of_lt (by omega)]
-  have hhi : digestHi (BitVec.ofNat 128 i) = 0 := by
-    rw [digestHi, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega), Nat.div_eq_of_lt hi]
-    rfl
-  show _ = littleEndianBytes 16 (BitVec.ofNat 128 i)
-  rw [littleEndianBytes_16, hlo, hhi]
-  rfl
+/-- **`Truncate_18` of `H` over Keccak-f[1600]** is the first 18 bytes of `keccak256::hash`. -/
+theorem le18_truncate_keccakHash (input : HashInput) :
+    le18 (truncateHash (Id.run (keccakHash (m := Id) keccakF1600 input))) =
+      (hashBytes input).take 18 := by
+  rw [keccakHash, Id.run_map]
+  exact le18_truncateHash (digestBytes (keccak256 input)) (by simp [digestBytes, wordBytes])
 
-/-! ## The address and the tweakable hash -/
+/-- `u32::to_be_bytes` is the reversed little-endian bytes. -/
+theorem be32_eq (x : UInt32) {n : Nat} (hx : x.toNat = n) :
+    be32 x = (littleEndianBytes 4 (BitVec.ofNat 32 n)).reverse := by
+  subst hx
+  rw [be32, u32Bytes, littleEndianBytes_eq_leBytes, BitVec.toNat_ofNat,
+    Nat.mod_eq_of_lt x.toNat_lt]
 
-/-- **`address` is `addressBytes`** of the fields as numbers. -/
-theorem address_eq (tw : Tweak) (ht : tw.t.toNat < 32) (hs : tw.step.toNat < 8)
-    (hh : tw.hi.toNat < 2 ^ 24) :
-    address tw = addressBytes (tweakFields tw.t.toNat tw.step.toNat tw.hi.toNat tw.lo.toNat) := by
-  have hb : (BitVec.ofNat 3 tw.step.toNat ++ BitVec.ofNat 5 tw.t.toNat).toNat =
-      tw.t.toNat + 32 * tw.step.toNat := by
-    rw [BitVec.toNat_append, ← Nat.shiftLeft_add_eq_or_of_lt (BitVec.isLt _), Nat.shiftLeft_eq,
-      BitVec.toNat_ofNat, BitVec.toNat_ofNat]
-    omega
-  have hbyte : tw.t ||| tw.step <<< 5 = UInt8.ofNat (tw.t.toNat + 32 * tw.step.toNat) := by
+/-- **`adrs` is `addressBytes`** of the fields as numbers. -/
+theorem address_eq (typ : UInt8) (k w2 w3 : UInt32) {t kn n2 n3 : Nat} (ht : typ.toNat = t)
+    (hk : k.toNat = kn) (h2 : w2.toNat = n2) (h3 : w3.toNat = n3) :
+    adrs typ k w2 w3 = addressBytes (address t kn n2 n3) := by
+  have hty : UInt8.ofBitVec (BitVec.ofNat 8 t) = typ := by
+    subst ht
     apply UInt8.toNat_inj.mp
-    rw [UInt8.toNat_or, UInt8.toNat_shiftLeft, UInt8.toNat_ofNat']
-    simp only [UInt8.reduceToNat, Nat.reduceMod, Nat.shiftLeft_eq]
-    rw [Nat.mod_eq_of_lt (by omega), lor_eq_add (n := 5) (by omega) (Dvd.intro_left _ rfl)]
-    omega
-  have hhi : (u32Bytes tw.hi).take 3 = leBytes tw.hi.toNat 3 := by
-    rw [u32Bytes, leBytes, leBytes, ← List.map_take, List.take_range]
-    rfl
-  have h1 : leBytes (tw.t.toNat + 32 * tw.step.toNat) 1 =
-      [UInt8.ofNat (tw.t.toNat + 32 * tw.step.toNat)] := by
-    simp [leBytes]
-  simp only [addressBytes, tweakFields, littleEndianBytes_eq_leBytes, hb, BitVec.toNat_ofNat]
-  rw [Nat.mod_eq_of_lt tw.lo.toNat_lt, Nat.mod_eq_of_lt hh, address, hhi, hbyte, u32Bytes, h1]
+    rw [UInt8.toNat_ofBitVec, BitVec.toNat_ofNat, Nat.mod_eq_of_lt typ.toNat_lt]
+  rw [adrs, addressBytes, address, be32_eq k hk, be32_eq w2 h2, be32_eq w3 h3]
+  dsimp only
+  rw [hty]
+
+/-- **`th` is the statement's `Th`** on the parameter's bytes, at the address `a` holds. -/
+theorem th_eq (P : PublicParameter) (a : List UInt8) (A : Address) (payload : HashInput)
+    (ha : a = addressBytes A) :
+    th (littleEndianBytes 18 P) a payload =
+      le18 (Id.run (LeanXmss.th (m := Id) keccakF1600 P A payload)) := by
+  rw [LeanXmss.th, Id.run_bind, Id.run_pure, le18_truncate_keccakHash, th, ha]
   rfl
 
-/-- **`th` is the statement's `Th`** on the parameter's bytes, at the address of the fields. -/
-theorem th_eq (P : PublicParameter) (tw : Tweak) (fields : TweakFields) (payload : HashInput)
-    (ha : address tw = addressBytes fields) :
-    th (littleEndianBytes 16 P) tw payload =
-      le16 (Id.run (LeanXmss.th (m := Id) keccakF1600 P fields payload)) := by
-  rw [LeanXmss.th, Id.run_bind, Id.run_pure, truncate_keccakHash, le16_ofWords, th, hashBytes, ha,
-    take16_digestBytes]
-  rfl
-
-/-- `th` at a tweak whose fields are the numbers `tag`, `step`, `hi`, `lo`. -/
-theorem th_tweak (P : PublicParameter) (tw : Tweak) (payload : HashInput) {tag step hi lo : Nat}
-    (ht : tw.t.toNat = tag) (htag : tag < 32) (hs : tw.step.toNat = step) (hstep : step < 8)
-    (hh : tw.hi.toNat = hi) (hhi : hi < 2 ^ 24) (hl : tw.lo.toNat = lo) :
-    th (littleEndianBytes 16 P) tw payload =
-      le16 (Id.run (LeanXmss.th (m := Id) keccakF1600 P (tweakFields tag step hi lo) payload)) := by
-  subst ht hs hh hl
-  exact th_eq P tw _ payload (address_eq tw htag hstep hhi)
+/-- `th` at the address of the numbers `t`, `kn`, `n2`, `n3`. -/
+theorem th_adrs (P : PublicParameter) (typ : UInt8) (k w2 w3 : UInt32) (payload : HashInput)
+    {t kn n2 n3 : Nat} (ht : typ.toNat = t) (hk : k.toNat = kn) (h2 : w2.toNat = n2)
+    (h3 : w3.toNat = n3) :
+    th (littleEndianBytes 18 P) (adrs typ k w2 w3) payload =
+      le18 (Id.run (LeanXmss.th (m := Id) keccakF1600 P (address t kn n2 n3) payload)) :=
+  th_eq P _ _ payload (address_eq typ k w2 w3 ht hk h2 h3)
 
 /-- **`th` through the `Hasher`**: new, updated with `P`, the address and the payload,
 finalized, truncated. -/
-theorem th_hasher (pp : List UInt8) (tw : Tweak) (payload : List UInt8) :
-    th pp tw payload = (finalize (update (update (update new pp) (address tw)) payload)).take 16 := by
+theorem th_hasher (pp a payload : List UInt8) :
+    th pp a payload = (finalize (update (update (update new pp) a) payload)).take 18 := by
   rw [finalize_eq (holds_update (holds_update (holds_update holds_new pp) _) payload), th, hashBytes,
-    List.nil_append]
+    List.nil_append, List.append_assoc]
 
-/-- **`message_digest` through the `Hasher`**: new, updated with `P`, the address, the message
-and the randomizer. -/
-theorem messageDigest_hasher (pp : List UInt8) (e : UInt32) (randomizer message : List UInt8) :
-    messageDigest pp e randomizer message =
-      (finalize (update (update (update (update new pp) (address (tweak 12 0 e))) message)
-        randomizer)).take 16 := by
-  rw [finalize_eq (holds_update (holds_update (holds_update (holds_update holds_new pp) _) _) _),
-    messageDigest, hashBytes, List.nil_append]
+/-- A small number as a `u32`. -/
+theorem toNat_toUInt32 {n : Nat} (h : n < 2 ^ 32) : n.toUInt32.toNat = n := by
+  rw [Nat.toUInt32_eq, UInt32.toNat_ofNat', Nat.mod_eq_of_lt h]
 
 /-! ## WOTS+C -/
 
 /-- **`chain` is the statement's chain walk.** -/
 theorem chain_eq (P : PublicParameter) (key : LeafIndex) (i : ChainIndex) {e : UInt32}
     (he : e.toNat = key.val) (start : Nat) : ∀ steps, start + steps ≤ 3 → ∀ v : Digest,
-      chain (littleEndianBytes 16 P) e i.val start steps (le16 v) =
-        le16 (Id.run (chainWalk (m := Id) keccakF1600 P key i start steps v))
+      chain (littleEndianBytes 18 P) e i.val start steps (le18 v) =
+        le18 (Id.run (chainWalk (m := Id) keccakF1600 P key i start steps v))
   | 0, _, _ => rfl
   | steps + 1, hs, v => by
     have ih := chain_eq P key i he start steps (by omega) v
     rw [chain, List.range'_concat, List.foldl_append, List.foldl_cons, List.foldl_nil, ← chain, ih]
     unfold chainWalk
     rw [walkChain, Id.run_bind, dite_eq_left (by unfold chainLength winternitzBits; omega)]
-    have hi : i.val < 64 := i.isLt
-    have hstep : (start + 1 * steps).toUInt8.toNat = start + steps := by
-      rw [Nat.toUInt8_eq, UInt8.toNat_ofNat']
-      omega
-    rw [u128Bytes_eq _ (by omega), th_tweak P _ _ (tag := 1) (hi := 0) rfl (by decide) hstep
-      (by omega) rfl (by decide) he]
+    have hi : i.val < 72 := i.isLt
+    rw [th_adrs P _ _ _ _ _ (t := 0) (n3 := start + steps) rfl he (toNat_toUInt32 (by omega))
+      (by rw [toNat_toUInt32 (by omega)]; omega)]
     rfl
 
-/-- **`message_digest` is the statement's.** -/
-theorem messageDigest_eq (P : PublicParameter) (key : LeafIndex) {e : UInt32} (he : e.toNat = key.val)
-    (R : Randomizer) (message : Message) :
-    messageDigest (littleEndianBytes 16 P) e (le16 R) message.bytes.toList =
-      le16 (Id.run (Verification.messageDigest (m := Id) keccakF1600 P key message R)) := by
-  rw [messageDigest, List.append_assoc _ message.bytes.toList, ← th,
-    th_tweak P _ _ (tag := 12) (step := 0) (hi := 0) rfl (by decide) rfl (by decide) rfl (by decide)
-      he]
+/-- **`message_digest`'s first 18 bytes are the statement's digest.** -/
+theorem messageDigest_eq (P : PublicParameter) (root : Digest) (key : LeafIndex) {e : UInt32}
+    (he : e.toNat = key.val) (R : Randomizer) (message : Message) :
+    (messageDigest (le18 R) (littleEndianBytes 18 P) (le18 root) e message.bytes.toList).take 18 =
+      le18 (Id.run (Verification.messageDigest (m := Id) keccakF1600 P root key message R)) := by
+  rw [Verification.messageDigest, Id.run_bind, Id.run_pure, le18_truncate_keccakHash,
+    messageDigest, digestInput, be32_eq e he]
   rfl
 
 /-- `sequenceFin` in `Id` runs each computation. -/
@@ -139,38 +116,42 @@ private theorem sequenceFin_id {α : Type} : ∀ {n : Nat} (f : Fin n → Id α)
     | succ j => exact congrFun ih j
 
 /-- **`wots_leaf` is the statement's one-time leaf.** -/
-theorem wotsLeaf_eq (P : PublicParameter) (key : LeafIndex) {e : UInt32} (he : e.toNat = key.val)
-    (message : Message) (R : Randomizer) (values : ChainIndex → Digest) :
-    wotsLeaf (littleEndianBytes 16 P) e message.bytes.toList (le16 R) (List.ofFn fun i ↦ le16 (values i)) =
-      (Id.run (otsLeaf (m := Id) keccakF1600 P key message R values)).map le16 := by
+theorem wotsLeaf_eq (P : PublicParameter) (root : Digest) (key : LeafIndex) {e : UInt32}
+    (he : e.toNat = key.val) (message : Message) (R : Randomizer) (values : ChainIndex → Digest) :
+    wotsLeaf (littleEndianBytes 18 P) (le18 root) e message.bytes.toList (le18 R)
+        (List.ofFn fun i ↦ le18 (values i)) =
+      (Id.run (otsLeaf (m := Id) keccakF1600 P root key message R values)).map le18 := by
   unfold wotsLeaf otsLeaf
-  rw [messageDigest_eq P key he R message, Id.run_bind]
-  generalize Id.run (Verification.messageDigest (m := Id) keccakF1600 P key message R) = D
-  rw [codeword_eq]
+  rw [Id.run_bind]
+  have hD := messageDigest_eq P root key he R message
+  generalize messageDigest (le18 R) (littleEndianBytes 18 P) (le18 root) e message.bytes.toList =
+    bytes at hD ⊢
+  generalize Id.run (Verification.messageDigest (m := Id) keccakF1600 P root key message R) = D
+    at hD ⊢
+  rw [codeword_eq hD]
   unfold Codeword.decode
   by_cases hc : Codeword.Valid D
   · rw [ite_eq_left hc, ite_eq_left hc]
-    have hends : chainEnds (littleEndianBytes 16 P) e (digits D.toNat)
-        (List.ofFn fun i ↦ le16 (values i)) =
-        List.ofFn fun i : ChainIndex ↦ le16 (Id.run (recoverChain (m := Id) keccakF1600 P key i
+    have hends : chainEnds (littleEndianBytes 18 P) e (digits bytes)
+        (List.ofFn fun i ↦ le18 (values i)) =
+        List.ofFn fun i : ChainIndex ↦ le18 (Id.run (recoverChain (m := Id) keccakF1600 P key i
           (digestDigits D i) (values i))) := by
       apply List.ext_getElem
         (by simp only [chainEnds, List.length_map, List.length_range, List.length_ofFn]; rfl)
       intro i h1 h2
-      have hi : i < 64 := by simpa [chainEnds] using h1
+      have hi : i < 72 := by simpa [chainEnds] using h1
       simp only [chainEnds, List.getElem_map, List.getElem_range, List.getElem_ofFn]
-      have hv : (List.ofFn fun i ↦ le16 (values i)).getD i [] = le16 (values ⟨i, hi⟩) := by
+      have hv : (List.ofFn fun i ↦ le18 (values i)).getD i [] = le18 (values ⟨i, hi⟩) := by
         rw [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem (by rw [List.length_ofFn]; exact hi),
           Option.getD_some, List.getElem_ofFn]
       have hd3 : (digestDigits (n := chainCount) D ⟨i, hi⟩).val ≤ 3 :=
         Nat.le_of_lt_succ (digestDigits (n := chainCount) D ⟨i, hi⟩).isLt
-      rw [hv, getD_digits D hi]
+      rw [hv, getD_digits hD hi]
       exact chain_eq P key ⟨i, hi⟩ he _ _ (by omega) _
     rw [Option.map_some, hends, Id.run_bind, sequenceFin_id, Id.run_bind, Id.run_pure,
       Option.map_some]
     unfold leafHash wotsLeafHash
-    rw [th_tweak P _ _ (tag := 2) (step := 0) (hi := 0) rfl (by decide) rfl (by decide) rfl
-      (by decide) he, flatten_ofFn]
+    rw [th_adrs P _ _ _ _ _ (t := 1) (n2 := 0) (n3 := 0) rfl he rfl rfl, flatten_ofFn]
     rfl
   · rw [ite_eq_right hc, ite_eq_right hc]
     rfl
@@ -186,17 +167,17 @@ theorem and_one_iff {key j : Nat} : key >>> j &&& 1 = 0 ↔ key.testBit j = fals
 /-- **`path_fold` is `foldPath`** when each node is the statement's on the children's bytes. -/
 theorem pathFold_eq {n : Nat} (nodeB : Nat → Nat → List UInt8 → List UInt8)
     (nodeS : Nat → Nat → HashInput → Id Digest) (e : Nat) (path : Fin n → Digest) (leaf : Digest)
-    (hnode : ∀ l < n, ∀ a b : Digest, nodeB (l + 1) (e >>> (l + 1)) (le16 a ++ le16 b) =
-      le16 (Id.run (nodeS l (e / 2 ^ (l + 1)) (nodePayload a b)))) :
-    pathFold (le16 leaf) e (List.ofFn fun j ↦ le16 (path j)) nodeB =
-      le16 (Id.run (foldPath nodeS e (fun l ↦ if h : l < n then path ⟨l, h⟩ else 0) n leaf)) := by
+    (hnode : ∀ l < n, ∀ a b : Digest, nodeB (l + 1) (e >>> (l + 1)) (le18 a ++ le18 b) =
+      le18 (Id.run (nodeS l (e / 2 ^ (l + 1)) (nodePayload a b)))) :
+    pathFold (le18 leaf) e (List.ofFn fun j ↦ le18 (path j)) nodeB =
+      le18 (Id.run (foldPath nodeS e (fun l ↦ if h : l < n then path ⟨l, h⟩ else 0) n leaf)) := by
   suffices key : ∀ j, j ≤ n →
       (List.range j).foldl (fun current z ↦
         nodeB (z + 1) (e >>> (z + 1))
           (if e >>> z &&& 1 = 0
-            then current ++ (List.ofFn fun j ↦ le16 (path j)).getD z []
-            else (List.ofFn fun j ↦ le16 (path j)).getD z [] ++ current)) (le16 leaf) =
-      le16 (Id.run (foldPath nodeS e (fun l ↦ if h : l < n then path ⟨l, h⟩ else 0) j leaf)) by
+            then current ++ (List.ofFn fun j ↦ le18 (path j)).getD z []
+            else (List.ofFn fun j ↦ le18 (path j)).getD z [] ++ current)) (le18 leaf) =
+      le18 (Id.run (foldPath nodeS e (fun l ↦ if h : l < n then path ⟨l, h⟩ else 0) j leaf)) by
     rw [pathFold, List.length_ofFn]
     exact key n le_rfl
   intro j hj
@@ -206,7 +187,7 @@ theorem pathFold_eq {n : Nat} (nodeB : Nat → Nat → List UInt8 → List UInt8
     rw [List.range_succ, List.foldl_append, List.foldl_cons, List.foldl_nil, ih (by omega),
       foldPath, Id.run_bind]
     have hjn : j < n := by omega
-    have hsib : (List.ofFn fun j ↦ le16 (path j)).getD j [] = le16 (path ⟨j, hjn⟩) := by
+    have hsib : (List.ofFn fun j ↦ le18 (path j)).getD j [] = le18 (path ⟨j, hjn⟩) := by
       rw [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem (by rw [List.length_ofFn]; exact hjn),
         Option.getD_some, List.getElem_ofFn]
     rw [hsib, dite_eq_left hjn]
@@ -220,19 +201,15 @@ theorem pathFold_eq {n : Nat} (nodeB : Nat → Nat → List UInt8 → List UInt8
 /-- **The root `path_fold` reaches is the statement's fold up the tree.** -/
 theorem root_eq (P : PublicParameter) (key : LeafIndex) {e : UInt32} (he : e.toNat = key.val)
     (path : Fin logLifetime → Digest) (leaf : Digest) :
-    root (littleEndianBytes 16 P) e (List.ofFn fun j ↦ le16 (path j)) (le16 leaf) =
-      le16 (Id.run (treeFold (m := Id) keccakF1600 P key path logLifetime leaf)) := by
+    root (littleEndianBytes 18 P) e (List.ofFn fun j ↦ le18 (path j)) (le18 leaf) =
+      le18 (Id.run (treeFold (m := Id) keccakF1600 P key path logLifetime leaf)) := by
   have hk : key.val < 2 ^ 32 := key.isLt
   rw [root, he]
   refine pathFold_eq _ _ _ _ _ fun l hl a b ↦ ?_
   have hl32 : l < 32 := hl
-  have hj1 : (l + 1).toUInt32.toNat = l + 1 := by
-    rw [Nat.toUInt32_eq, UInt32.toNat_ofNat']
-    omega
   have hlo : (key.val >>> (l + 1)).toUInt32.toNat = key.val / 2 ^ (l + 1) := by
-    rw [Nat.toUInt32_eq, UInt32.toNat_ofNat', Nat.shiftRight_eq_div_pow,
-      Nat.mod_eq_of_lt (lt_of_le_of_lt (Nat.div_le_self _ _) hk)]
-  rw [node, th_tweak P _ _ (tag := 3) (step := 0) rfl (by decide) rfl (by decide) hj1 (by omega) hlo]
+    rw [toNat_toUInt32 (lt_of_le_of_lt (Nat.shiftRight_le _ _) hk), Nat.shiftRight_eq_div_pow]
+  rw [node, th_adrs P _ _ _ _ _ (t := 2) (kn := 0) rfl rfl (toNat_toUInt32 (by omega)) hlo]
   rfl
 
 /-! ## Verification -/
@@ -240,21 +217,21 @@ theorem root_eq (P : PublicParameter) (key : LeafIndex) {e : UInt32} (he : e.toN
 /-- **`verify` is leanXMSS verification on the fields** when the parsed signature holds the bytes
 of the statement signature's fields. -/
 theorem verify_spec (pk : PublicKeyFields) (msg : Message) (sig : SignatureFields) (sigB : Signature)
-    (hE : sigB.leafIndex.toNat = sig.leafIndex.val) (hR : sigB.randomizer = le16 sig.randomizer)
-    (hC : sigB.chainValues = List.ofFn fun i ↦ le16 (sig.chainValues i))
-    (hP : sigB.path = List.ofFn fun j ↦ le16 (sig.authenticationPath j)) :
-    verify ⟨le16 pk.root, littleEndianBytes 16 pk.parameter⟩ msg.bytes.toList sigB =
+    (hE : sigB.leafIndex.toNat = sig.leafIndex.val) (hR : sigB.randomizer = le18 sig.randomizer)
+    (hC : sigB.chainValues = List.ofFn fun i ↦ le18 (sig.chainValues i))
+    (hP : sigB.path = List.ofFn fun j ↦ le18 (sig.authenticationPath j)) :
+    verify ⟨le18 pk.root, littleEndianBytes 18 pk.parameter⟩ msg.bytes.toList sigB =
       Native.XmssVerifier.verifyFieldsWithKeccak pk msg sig := by
   unfold verify Native.XmssVerifier.verifyFieldsWithKeccak Verification.verifyFields
   dsimp only
-  rw [hR, hC, hP, wotsLeaf_eq pk.parameter sig.leafIndex hE msg sig.randomizer sig.chainValues,
-    Id.run_bind]
-  cases Id.run (otsLeaf (m := Id) keccakF1600 pk.parameter sig.leafIndex msg sig.randomizer
-    sig.chainValues) with
+  rw [hR, hC, hP, wotsLeaf_eq pk.parameter pk.root sig.leafIndex hE msg sig.randomizer
+    sig.chainValues, Id.run_bind]
+  cases Id.run (otsLeaf (m := Id) keccakF1600 pk.parameter pk.root sig.leafIndex msg
+    sig.randomizer sig.chainValues) with
   | none => rfl
   | some leaf =>
     dsimp only [Option.map_some]
     rw [root_eq pk.parameter sig.leafIndex hE, Id.run_bind, Id.run_pure, Bool.eq_iff_iff, beq_iff_eq,
-      decide_eq_true_iff, le16_inj]
+      decide_eq_true_iff, le18_inj]
 
 end NativeRustc.Xmss
