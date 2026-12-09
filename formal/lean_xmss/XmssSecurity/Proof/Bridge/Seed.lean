@@ -1778,7 +1778,8 @@ variable {prf : PrfKey} {d : Derivations}
   {result : Digest × QueryLog HashSpec}
   {cache : QueryCache HashSpec}
 
-theorem tree_res (h : Prepared prf d result cache) (m : Nat) (hm : m ≤ 32) (j : Nat)
+/-- A cache that resolves key generation resolves each subtree reached from its root. -/
+theorem subtree_of_root (root : Res cache (honestRun d)) (m : Nat) (hm : m ≤ 32) (j : Nat)
     (hj : j < 2 ^ m) :
     Res cache (Concrete.treeNode d.parameter d.secret (32 - m) (Concrete.merkleNodeOfNat j) :
       OracleComp HashSpec Digest) := by
@@ -1786,7 +1787,7 @@ theorem tree_res (h : Prepared prf d result cache) (m : Nat) (hm : m ≤ 32) (j 
   | zero =>
       have hj0 : j = 0 := by simpa using hj
       subst hj0
-      exact ⟨_, h.resolves⟩
+      exact root
   | succ m ih =>
       have hparent := ih (by omega) (j / 2) (Nat.div_lt_of_lt_mul (by
         rw [pow_succ] at hj
@@ -1794,6 +1795,12 @@ theorem tree_res (h : Prepared prf d result cache) (m : Nat) (hm : m ≤ 32) (j 
       rw [show 32 - m = 32 - (m + 1) + 1 by omega] at hparent
       rw [merkleNodeOfNat_child j]
       exact treeNode_children hparent _
+
+theorem tree_res (h : Prepared prf d result cache) (m : Nat) (hm : m ≤ 32) (j : Nat)
+    (hj : j < 2 ^ m) :
+    Res cache (Concrete.treeNode d.parameter d.secret (32 - m) (Concrete.merkleNodeOfNat j) :
+      OracleComp HashSpec Digest) :=
+  subtree_of_root ⟨_,h.resolves⟩ m hm j hj
 
 /-! ## Values -/
 
@@ -1809,6 +1816,25 @@ theorem tree (h : Prepared prf d result cache) (level : Nat) (hlevel : level ≤
   rw [hval]
   exact hv
 
+/-- Resolving an honest leaf covers every prefix of each chain below it. -/
+theorem prefix_of_leaf {parameter : PublicParameter} {secret : LeafIndex → ChainIndex → Digest}
+    (index : LeafIndex) (chain : ChainIndex) (digit : Digit)
+    (leaf : Res cache (Concrete.leafAt parameter secret index : OracleComp HashSpec Digest)) :
+    Res cache (Concrete.chainWalk parameter index chain 0 digit.val (secret index chain)) := by
+  obtain ⟨_, hleaf⟩ := leaf
+  obtain ⟨endpoints, hendpoints, -⟩ := hleaf.of_bind
+  have hfull := hendpoints.of_sequenceFin chain
+  have hsplit := chainWalk_split parameter index chain 0 digit.val (chainLength - 1 - digit.val)
+    (secret index chain)
+  have hd : digit.val + (chainLength - 1 - digit.val) = chainLength - 1 := by
+    have := digit.isLt
+    simp only [chainLength, winternitzBits] at this ⊢
+    omega
+  rw [hd] at hsplit
+  rw [hsplit] at hfull
+  obtain ⟨v, hv, -⟩ := hfull.of_bind
+  exact ⟨v,hv⟩
+
 theorem chain (h : Prepared prf d result cache) (index : LeafIndex) (chain : ChainIndex) (digit : Digit) :
     Resolves cache (Concrete.chainWalk d.parameter index chain 0 digit.val (d.secret index chain))
       ((modelSecretKey d result).chainValue index chain digit) := by
@@ -1817,17 +1843,7 @@ theorem chain (h : Prepared prf d result cache) (index : LeafIndex) (chain : Cha
     apply Fin.ext
     simp [Concrete.merkleNodeOfNat, Nat.mod_eq_of_lt index.isLt]
   rw [hnode, Concrete.treeNode_zero_eq] at hleaf
-  obtain ⟨endpoints, hendpoints, -⟩ := hleaf.of_bind
-  have hfull := hendpoints.of_sequenceFin chain
-  have hsplit := chainWalk_split d.parameter index chain 0 digit.val (chainLength - 1 - digit.val)
-    (d.secret index chain)
-  have hd : digit.val + (chainLength - 1 - digit.val) = chainLength - 1 := by
-    have := digit.isLt
-    simp only [chainLength, winternitzBits] at this ⊢
-    omega
-  rw [hd] at hsplit
-  rw [hsplit] at hfull
-  obtain ⟨v, hv, -⟩ := hfull.of_bind
+  obtain ⟨v, hv⟩ := prefix_of_leaf index chain digit ⟨_,hleaf⟩
   have hval := h.replay_eq (chainWalk_tweakable _ _ _ _ _ _) hv
   simp only [modelSecretKey, Concrete.precomputedSecretKey]
   rw [hval]
