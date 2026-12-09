@@ -31,9 +31,8 @@ import Mathlib.Tactic.IntervalCases
   the placed words, `completeAt_flatGBE`'s obligation holds for `verify_keccak`: the callees'
   words in memory and in the regions it holds, the honest valuation (`VkData.val`) its
   parameters, its body holding (`vk_holds_of`), its buffers' sizes and bases, its calls (the
-  layers' and the plain rounds' returns the oracle's) and its loads (`vk_loadsIn_of`).
-* `verify_keccak_completeAtBE_of`: `VkCompleteAtBKE` at `B2C.fs` and `vkBound`, given the sections'
-  facts on every honest run (`completeAt_flatGBE`, the callees by `kids_complete`).
+  layers' and the plain rounds' returns the oracle's) and its loads (`vk_loadsIn_of`), the honest
+  valuation meeting a predicate `Q` it is given.
 -/
 
 namespace LeanVM.Guest.B1.VerifySub
@@ -388,13 +387,15 @@ theorem vk_allocs : vkPre.filterMap Main.Stmt.allocSz =
   decide +kernel
 
 /-- **`completeAt_flatGBE`'s obligation for `verify_keccak`, placed at `P`**, on an honest run
-whose sections' facts hold once the memory holds the placed words. -/
+whose sections' facts hold once the memory holds the placed words, the honest valuation meeting
+`Q` there. -/
 theorem vk_oblP (h : D.Ok) (P : VkPlace) (outs : List (List E × Main.Layout))
     (hfl : P.fps.length = (D.kidsP P).length)
     (hout : OutsOk (atAllG [] (D.kidsP P) P.fps) outs) (rd : Reader) (hf : rd.free = true)
     (hB : MemL rd (D.bufs P)) (hLin : MemL rd (D.lin P.curE P.rhoE P.wtsE P.zvE P.slE P.tbE))
     (hto : MemL rd (takenOuts (atAllG [] (D.kidsP P) P.fps) outs))
-    (hS : MemL rd (D.VL P) → D.SecsOk P rd) :
+    (hS : MemL rd (D.VL P) → D.SecsOk P rd) {Q : Val → Prop}
+    (hQ : MemL rd (D.VL P) → D.SecsOk P rd → Q (D.val P rd)) :
     MemL rd (Kid.lins (atAllG [] (D.kidsP P) P.fps)) ∧
     RegionsOk (fun i ↦ RegionL (D.lin P.curE P.rhoE P.wtsE P.zvE P.slE P.tbE) i ∨
         RegionL (D.bufs P) i) (fun _ ↦ False) (atAllG [] (D.kidsP P) P.fps) outs ∧
@@ -406,10 +407,10 @@ theorem vk_oblP (h : D.Ok) (P : VkPlace) (outs : List (List E × Main.Layout))
         (bases P.OB D.sizes).map (fun b ↦ ofK (addressOfIndex b)) ∧
       CallsMatch σ ((vkPre.filterMap (Stmt.callSF σ)).map (Main.mkCall σ))
         (atAllG [] (D.kidsP P) P.fps) outs ∧
-      ∀ q ∈ vkPre.filterMap Stmt.loadS, ∃ i, (σ q.1).limb 0 * addressOfIndex q.2 =
+      (∀ q ∈ vkPre.filterMap Stmt.loadS, ∃ i, (σ q.1).limb 0 * addressOfIndex q.2 =
           addressOfIndex i ∧
         (RegionL (D.lin P.curE P.rhoE P.wtsE P.zvE P.slE P.tbE) i ∨ RegionL (D.bufs P) i ∨
-          outRegion (atAllG [] (D.kidsP P) P.fps) outs i) := by
+          outRegion (atAllG [] (D.kidsP P) P.fps) outs i)) ∧ Q σ := by
   have hτ1 := h.1
   have hτ2 := h.2.1
   have hkl : (D.kidsP P).length = 15 := kidsP_length
@@ -442,7 +443,7 @@ theorem vk_oblP (h : D.Ok) (P : VkPlace) (outs : List (List E × Main.Layout))
   obtain ⟨hd, fi, st, op, sl, fo⟩ := hS hVL
   have hL := loadsOk_pre D P rd hd fi st op sl fo
   refine ⟨memL_lins_of fun i hi ↦ ?_, regionsOk_ofI fun i hi ht x hx ↦ ?_, D.val P rd, ?_,
-    vkPre_disp _, ?_, ?_, ?_, ?_, ?_⟩
+    vkPre_disp _, ?_, ?_, ?_, ?_, ?_, hQ hVL ⟨hd, fi, st, op, sl, fo⟩⟩
   · rw [hkI i hi]
     exact fun q hq ↦ (kid_in h hfl' i (by omega) q hq).reads hVL
   · rw [hkI i hi] at hx
@@ -540,9 +541,10 @@ theorem vk_oblP (h : D.Ok) (P : VkPlace) (outs : List (List E × Main.Layout))
 
 /-- **`completeAt_flatGBE`'s obligation for `verify_keccak`**: its buffers at
 `fp + fs verify_keccak`, its callees at `fps`, on an honest run whose sections' facts hold on every
-free reader holding the placed words. -/
+free reader holding the placed words, the honest valuation meeting `Q` there. -/
 theorem vk_obl (h : D.Ok) (fs : FnId → ℕ) (curE rhoE wtsE zvE slE tbE : ℕ) (fs0 stream tok : E)
     (hS : ∀ (P : VkPlace) (rd : Reader), rd.free = true → MemL rd (D.VL P) → D.SecsOk P rd)
+    {Q : Val → Prop} (hQ : ∀ (P : VkPlace) (rd : Reader), MemL rd (D.VL P) → D.SecsOk P rd → Q (D.val P rd))
     {κ : ℕ} (fp : ℕ) (fps : List ℕ) (outs : List (List E × Main.Layout))
     (hlen : fps.length =
       (D.kids fs (fp + fs fn_idx% «verify_keccak») curE rhoE wtsE zvE slE tbE stream).length)
@@ -569,18 +571,18 @@ theorem vk_obl (h : D.Ok) (fs : FnId → ℕ) (curE rhoE wtsE zvE slE tbE : ℕ)
       CallsMatch σ ((vkPre.filterMap (Stmt.callSF σ)).map (Main.mkCall σ))
         (atAllG [] (D.kids fs (fp + fs fn_idx% «verify_keccak») curE rhoE wtsE zvE slE tbE stream)
           fps) outs ∧
-      ∀ q ∈ vkPre.filterMap Stmt.loadS, ∃ i, (σ q.1).limb 0 * addressOfIndex q.2 =
+      (∀ q ∈ vkPre.filterMap Stmt.loadS, ∃ i, (σ q.1).limb 0 * addressOfIndex q.2 =
           addressOfIndex i ∧
         (RegionL (D.lin curE rhoE wtsE zvE slE tbE) i ∨
           RegionL (bufL (fp + fs fn_idx% «verify_keccak») D.sizes (D.own fs curE rhoE wtsE fps)) i ∨
           outRegion (atAllG [] (D.kids fs (fp + fs fn_idx% «verify_keccak») curE rhoE wtsE zvE slE
-            tbE stream) fps) outs i) :=
+            tbE stream) fps) outs i)) ∧ Q σ :=
   vk_oblP h ⟨fs, fp + fs fn_idx% «verify_keccak», curE, rhoE, wtsE, zvE, slE, tbE, fs0, stream,
-    tok, fps⟩ outs hlen hout rd hlow.free_eq hB hLin hto (hS _ rd hlow.free_eq)
+    tok, fps⟩ outs hlen hout rd hlow.free_eq hB hLin hto (hS _ rd hlow.free_eq) (hQ _ rd)
 
 end VkData
 
-/-! ## `verify_keccak`, exact, from its sections -/
+/-! ## The body's facts, the callees' bounds -/
 
 theorem find_vkO : coreProgram.find? fn_idx% «verify_keccak» = some fn% «verify_keccak» :=
   coreProgram_find?_at (j := idx% «verify_keccak») rfl
@@ -603,47 +605,6 @@ theorem vkKidsB_le (τ : ℕ) : (vkKidsB LeanVM.Guest.B2C.fs τ 148 40 50 62 86)
     List.map_cons, List.map_nil, List.sum_append, List.sum_cons, List.sum_nil, layerWords, firstOf,
     packLoopName, remLoopName, layerName, vkKidsW, layerW]
   simp only [↓reduceIte, OfNat.ofNat_ne_zero, one_ne_zero]
-  omega
-
-variable {cert : FnId → V → ℕ}
-
-open VkData in
-/-- **`verify_keccak` is complete, placed, within `vkBound` words at `B2C.fs`, by a tree exact at
-every node**, given its sections' facts on every honest run. -/
-theorem verify_keccak_completeAtBE_of {κ : ℕ} (hκ : 11 ≤ κ)
-    (hS : ∀ D : VkData, D.Ok → ∀ (P : VkPlace) (rd : Reader), rd.free = true →
-      MemL rd (D.VL P) → D.SecsOk P rd) :
-    VkCompleteAtBKE LeanVM.Guest.B2C.fs cert κ vkBound := by
-  intro τ S chis cs es xs pt slices outv inv fs0 tok stream s' curE rhoE wtsE zvE slE tbE hτ1 hτ2
-    hchis hcs hes hc hrun
-  obtain ⟨D, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, h, rfl, rfl, rfl⟩ :=
-    vkData_of_run hτ1 hτ2 hchis hcs hes hc hrun
-  have hP : ∀ first < 2, TotalLeOn coreProgram LeanVM.Guest.B2C.fs (packLoopName first) LoopPre
-      fun a ↦ logG (a.getD 1 0) * 148 + LeanVM.Guest.B2C.fs (packLoopName first) := fun first hf ↦
-    (packLoop_totalLeOn_fs _ (by interval_cases first <;> simp [packLoopName])).1
-  have hR : ∀ first < 2, TotalLeOn coreProgram LeanVM.Guest.B2C.fs (remLoopName first) LoopPre
-      fun a ↦ logG (a.getD 1 0) * 40 + LeanVM.Guest.B2C.fs (remLoopName first) := fun first hf ↦
-    (remLoop_totalLeOn_fs _ (by interval_cases first <;> simp [remLoopName])).1
-  refine (completeAt_flatGBE (fs := LeanVM.Guest.B2C.fs) (cert := cert) find_vkO vk_loopF
-    vk_pathExact κ (D.lin curE rhoE wtsE zvE slE tbE) (D.args fs0 stream curE rhoE wtsE zvE slE tbE)
-    [tok, ptr curE * gen ^ D.xs.length] (vk_body.trans vkT_pre) vkPre_flat.1 vkPre_addrs
-    vkPre_noLoadIte D.sizes (fun _ fps ↦ D.own LeanVM.Guest.B2C.fs curE rhoE wtsE fps)
-    (fun _ fps ↦ own_fit D h _ _ _ _ fps)
-    (fun fp ↦ D.kids LeanVM.Guest.B2C.fs (fp + LeanVM.Guest.B2C.fs fn_idx% «verify_keccak») curE rhoE
-      wtsE zvE slE tbE stream)
-    (vkKidsB LeanVM.Guest.B2C.fs D.τ 148 40 50 62 86)
-    (vkKidsB LeanVM.Guest.B2C.fs D.τ 148 40 50 62 86).sum
-    (fun _ ↦ kids_complete h hκ hP hR vkLoop_totalLeOn_fs plain4_totalLe_fs plain6_totalLe_fs
-      LeanVM.Guest.B2C.fs_tailKey_le _ curE rhoE wtsE zvE slE tbE stream)
-    (fun _ ↦ kids_bound _ _ curE rhoE wtsE zvE slE tbE stream 148 40 50 62 86)
-    (fun fp fps outs hlen _ hout rd hlow hB hLin hto ↦
-      vk_obl h LeanVM.Guest.B2C.fs curE rhoE wtsE zvE slE tbE fs0 stream tok (hS D h) fp fps outs hlen
-        hout rd hlow hB hLin hto)).mono ?_ fun _ _ h ↦ h
-  have h1 := vkKidsB_le D.τ
-  have h2 := vkWords_le h.1 h.2.1
-  rw [sizes_sum D]
-  unfold vkBound
-  unfold vkBufW at h2
   omega
 
 end

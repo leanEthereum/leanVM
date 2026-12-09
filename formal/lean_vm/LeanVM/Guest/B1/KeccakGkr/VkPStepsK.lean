@@ -66,7 +66,7 @@ theorem steps_idx : ∀ s < 12, 151 ≤ stB s ∧ stB s + 6 ≤ stepTailB s ∧ 
     (s < 11 → stTok (s + 1) = curRets.getD s 0 - 1 ∧ stCur (s + 1) = curRets.getD s 0 ∧
       stPn (s + 1) = pnV s ∧ stCb (s + 1) = if s = 0 then 69 else pnV (s - 1)) ∧
     ¬(15 ≤ curRets.getD s 0 - 1 ∧ curRets.getD s 0 - 1 < 20) ∧
-    curRets.getD s 0 - 1 ∉ [54, 63, 69, 73, 144, 636, 645, 646, 688, 689, 929] ∧
+    curRets.getD s 0 - 1 ∉ orcIdx ∧
     curRets.getD s 0 - 1 ∉ curRets := by
   decide +kernel
 

@@ -28,7 +28,9 @@ On an honest run `D`:
 
 * `orc`: the oracle: the bits of `y = τ - 3`, the buffers' bases, the segment and `γ`, the
   layers' cursors (`curRet`: layer `k` returns the cursor past its words, `lcur (k + 1)`; every
-  token `0`), the plain rounds' results, the returned token at `929`; every other word `0`.
+  token `0`), the plain rounds' results, the returned token at `929`, the words of the permutations
+  no later statement reads (the second cells and the slices' permutations' challenges, the Spec's:
+  `slSt g` the state before the slices' group `g`); every other word `0`.
 * `val rd`: the valuation `vkσ` of the oracle and the arguments `args'`.
 * `VL`: the words placed: the caller's (`lin`), the buffers (`bufL`), the layers' buffers
   (`layBufs`). `LdAt σ p off v`: `σ p·g^off` is word `j + off` of a placed entry `(b, ws)` at
@@ -76,6 +78,13 @@ variable (D : VkData) (P : VkPlace)
 /-- The claims' records' base. -/
 def recB : ℕ := P.OB + 5 * (D.τ - 3)
 
+/-- The slices' group `g`, waiting: slices `4g .. 4g + 3`, each with the tag `DS_OBSERVE`. -/
+def slGrp (g : ℕ) : List (E × ℕ) := (List.range 4).map fun j ↦ (D.slices.getD (4 * g + j) 0, dsObserve)
+
+/-- The state before the slices' group `g`: the opening's sponge's, then each group's permutation. -/
+def slSt : ℕ → KeccakState
+  | 0 => D.P.2.2.state
+  | g + 1 => (⟨slSt g, D.slGrp g⟩ : Fs).perm
 
 /-- **The oracle.** -/
 noncomputable def orc (i : ℕ) : E :=
@@ -92,6 +101,10 @@ noncomputable def orc (i : ℕ) : E :=
   else if i = 688 then ptr (P.curE + D.lcur 12 + 8 + 2 * (D.τ - 4)) * gen ^ 12
   else if i = 689 then D.P.2.1
   else if i = 929 then P.tok
+  else if i = 64 then powCell D.q.2.state
+  else if i = 637 then powCell D.g.2.state
+  else if i < 930 ∧ (i - 690) % 15 = 12 then challengeOf (D.slSt ((i - 690) / 15 + 1))
+  else if i < 930 ∧ (i - 690) % 15 = 13 then powCell (D.slSt ((i - 690) / 15 + 1))
   else 0
 
 /-- The arguments. -/
@@ -146,12 +159,27 @@ theorem orc_curRet {k : ℕ} (hk : k < 12) :
     D.orc P (curRets.getD k 0) = ptr (P.curE + D.lcur (k + 1)) := by
   interval_cases k <;> simp [orc, curRets]
 
+/-- The values the oracle gives a word, beyond the bits and the layers' cursors. -/
+def orcIdx : List ℕ :=
+  [54, 63, 64, 69, 73, 144, 636, 637, 645, 646, 688, 689, 929] ++
+    (List.range 16).flatMap fun g ↦ [slP 690 g, slP 690 g + 1]
+
 /-- The oracle's other words are `0`: the tokens, the permutations' other outputs. -/
-theorem orc_zero {i : ℕ} (h1 : ¬(15 ≤ i ∧ i < 20)) (h2 : i ∉ [54, 63, 69, 73, 144, 636, 645, 646,
-    688, 689, 929]) (h3 : i ∉ curRets) : D.orc P i = 0 := by
-  simp only [List.mem_cons, List.not_mem_nil, or_false, not_or] at h2
-  obtain ⟨h54, h63, h69, h73, h144, h636, h645, h646, h688, h689, h929⟩ := h2
-  simp [orc, h1, h54, h63, h69, h73, h144, h3, h636, h645, h646, h688, h689, h929]
+theorem orc_zero {i : ℕ} (h1 : ¬(15 ≤ i ∧ i < 20)) (h2 : i ∉ orcIdx) (h3 : i ∉ curRets) :
+    D.orc P i = 0 := by
+  have hs : ∀ r, r = 12 ∨ r = 13 → ¬(i < 930 ∧ (i - 690) % 15 = r) := by
+    rintro r hr ⟨hi, he⟩
+    refine h2 (List.mem_append_right _ (List.mem_flatMap.mpr ⟨(i - 690) / 15,
+      List.mem_range.mpr (by omega), ?_⟩))
+    rcases hr with rfl | rfl
+    · exact List.mem_cons.mpr (Or.inl (by simp only [slP]; omega))
+    · exact List.mem_cons_of_mem _ (List.mem_singleton.mpr (by simp only [slP]; omega))
+  have h2' : i ∉ [54, 63, 64, 69, 73, 144, 636, 637, 645, 646, 688, 689, 929] :=
+    fun h ↦ h2 (List.mem_append_left _ h)
+  simp only [List.mem_cons, List.not_mem_nil, or_false, not_or] at h2'
+  obtain ⟨h54, h63, h64, h69, h73, h144, h636, h637, h645, h646, h688, h689, h929⟩ := h2'
+  simp [orc, h1, h54, h63, h64, h69, h73, h144, h3, h636, h637, h645, h646, h688, h689, h929,
+    hs 12 (Or.inl rfl), hs 13 (Or.inr rfl)]
 
 /-! ## The arguments -/
 

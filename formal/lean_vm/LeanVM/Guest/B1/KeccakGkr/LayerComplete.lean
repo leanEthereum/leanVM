@@ -31,6 +31,8 @@ import Mathlib.Data.List.GetD
 (which passes `s`'s grind on a free reader), the record-`0` token `tr 0`, the inlined
 `grind_check`'s windows of `0`, the buffers `pt`, `rec`, `lc`, `lan`, `fl` the function allocates,
 the local point's coordinates, `β` and the returned token `t'`; every other word `0`.
+`LayerOrcOk`: the words of an oracle the body reads, the grind's word any `g` passing the grind;
+`layer_holdsW`: the body holds on any such oracle, and absorbs the data's words (`LayerVals`).
 
 `layer_complete`: for a layer's honest data `D` (`D.Ok`: the sizes, the projection check, the final
 check), on a free reader whose memory holds the claim's record, the stream words `D.xs` at the
@@ -91,10 +93,42 @@ noncomputable def orc (D : LayerData) (first : ℕ) (tr : ℕ → E) (t' pt rec 
 
 end LayerData
 
+/-- **The oracle words a layer's body reads**: `s`, the grind's word `g` and its windows, the record-`0` token
+`t0`, the buffers, the local point, `β`, the returned token. -/
+structure LayerOrcOk (D : LayerData) (first : ℕ) (w : ℕ → E) (g t0 pt rec lc t' lan fl : E) : Prop where
+  hsv : w (layOff first + 416) = D.sv first
+  hg : w (layOff first + 417) = g
+  ht0 : w (layOff first + 418) = t0
+  hwin : ∀ j ≤ 5, w (layOff first + 419 + j) = gcWin 3 g j
+  hpt : w (layOff first + 657) = pt
+  hrec : w (layOff first + 658) = rec
+  hlc : w (layOff first + 680) = lc
+  hloc : ∀ i < 11, w (layOff first + 690 + 20 * i) = (D.locPt first).getD i 0
+  hbeta : w (weightEnd first (layOff first) + 5) = D.beta first
+  ht' : w (weightEnd first (layOff first) + 7) = t'
+  hlan : w (weightEnd first (layOff first) + 12) = lan
+  hfl : w (topV (weightEnd first (layOff first)) + 3) = fl
+
+/-- **The words a layer's body absorbs**: the product, the nonce, the position rounds' messages, `t`. -/
+structure LayerVals (D : LayerData) (first : ℕ) (σ : Val) : Prop where
+  prod : (prodTab first).map (fun p ↦ σ (.n p.a)) = D.product
+  nonce : σ (.n (nonceV first)) = D.nonce
+  loc : ((List.range 11).map fun i ↦ (σ (.n (layOff first + 681 + 20 * i)),
+    σ (.n (layOff first + 681 + 20 * i + 3)), σ (.n (layOff first + 681 + 20 * i + 6)))) = D.localMsgs
+  t : (σ (.n (layOff first + 901)), σ (.n (layOff first + 904)), σ (.n (layOff first + 907))) = D.t
+
 theorem layer_nums {first : ℕ} (hf : first < 2) :
     layOff first ≤ 5 ∧ layOff first + 910 < weightEnd first (layOff first) ∧
       weightEnd first (layOff first) + 12 < topV (weightEnd first (layOff first)) := by
   interval_cases first <;> decide +kernel
+
+/-- The honest oracle gives the words the body reads, the grind's word `0`. -/
+theorem LayerData.orc_ok {D : LayerData} {first : ℕ} (hf : first < 2) (tr : ℕ → E) (t' pt rec lc lan fl : E) :
+    LayerOrcOk D first (D.orc first tr t' pt rec lc lan fl) 0 (tr 0) pt rec lc t' lan fl := by
+  obtain ⟨-, hoW, hWt⟩ := layer_nums hf
+  obtain ⟨h416, h417, h418, hwin, h657, h658, h680, hloc, h5, h7, h12, hfl⟩ :=
+    LayerData.orcG_vals (w := D.orc first tr t' pt rec lc lan fl) hoW hWt rfl
+  exact ⟨h416, h417, h418, hwin, h657, h658, h680, hloc, h5, h7, h12, hfl⟩
 
 theorem gcW_three : gcW 3 = 5 := by decide
 
@@ -189,9 +223,10 @@ end
 /-! ## A layer -/
 
 /-- **A layer's body holds on its honest valuation**: on a free reader, for a layer's honest data
-and a memory holding its words, `layerσ` of the oracle `D.orc` takes the arguments as its parameters
-and makes `layerT first` hold, returning the token and the cursor past the words it reads. -/
-theorem layer_holds {rd : Reader} (hf : rd.free = true) {first : ℕ} (hfirst : first < 2)
+and a memory holding its words, `layerσ` of an oracle giving the words the body reads (the grind's
+word `g` passing its grind) takes the arguments as its parameters and makes `layerT first` hold,
+returning the token and the cursor past the words it reads; the words it absorbs are the data's. -/
+theorem layer_holdsW {rd : Reader} (hf : rd.free = true) {first : ℕ} (hfirst : first < 2)
     (D : LayerData) {iota : E} (hD : D.Ok first iota) (tr : ℕ → E)
     {p0 p1 cur claim out tabs pt rec lc lan fl : E} {cw : List E}
     (hcr : ClaimRec rd (first = 1) claim D.c D.y) (hcw : ReadsAt rd claim cw)
@@ -201,21 +236,24 @@ theorem layer_holds {rd : Reader} (hf : rd.free = true) {first : ℕ} (hfirst : 
     (hout : ReadsAt rd out (D.outW first pt lan lc fl))
     (hrc : ∀ v ≤ 11, ∀ e < 2 ^ v, ∃ y t1 t2 : E, LoadHolds rd (gen ^ e) 0 t1 ∧
       wBound v = gen ^ e * y ∧ LoadHolds rd y 0 t2)
-    (htabs : WinTabs rd tabs) (fs0 stream t' : E) :
-    (List.range 12).map (layerσ rd (D.orc first tr t' pt rec lc lan fl)
+    (htabs : WinTabs rd tabs) (fs0 stream t' : E) (w : ℕ → E) {g : E}
+    (hw : LayerOrcOk D first w g (tr 0) pt rec lc t' lan fl) (hgl : (g.limb 0).lane.toNat % 2 ^ 3 = 0) :
+    (List.range 12).map (layerσ rd w
         [fs0, p0, p1, cur, gen ^ D.y, gen ^ (D.y / 8), gen ^ (D.y % 8), claim, out, iota, tabs, stream]
         first ∘ V.n) =
       [fs0, p0, p1, cur, gen ^ D.y, gen ^ (D.y / 8), gen ^ (D.y % 8), claim, out, iota, tabs, stream] ∧
-    Stmt.HoldsList (coreProgram.Rel rd) rd (layerσ rd (D.orc first tr t' pt rec lc lan fl)
+    Stmt.HoldsList (coreProgram.Rel rd) rd (layerσ rd w
         [fs0, p0, p1, cur, gen ^ D.y, gen ^ (D.y / 8), gen ^ (D.y % 8), claim, out, iota, tabs, stream]
-        first) (layerT first) False (fun r ↦ r = [t', cur * gen ^ D.xs.length]) := by
+        first) (layerT first) False (fun r ↦ r = [t', cur * gen ^ D.xs.length]) ∧
+    LayerVals D first (layerσ rd w
+        [fs0, p0, p1, cur, gen ^ D.y, gen ^ (D.y / 8), gen ^ (D.y % 8), claim, out, iota, tabs, stream]
+        first) := by
   obtain ⟨hy1, hy32, hpl, hpm, hlm, hproj, hfin⟩ := hD
   obtain ⟨ho5, hoW, hWt⟩ := layer_nums hfirst
   have ho := layOff_ok' hfirst
   set args : List E := [fs0, p0, p1, cur, gen ^ D.y, gen ^ (D.y / 8), gen ^ (D.y % 8), claim, out,
     iota, tabs, stream] with hargs
   have hl : args.length = 12 := rfl
-  set w := D.orc first tr t' pt rec lc lan fl with hw
   set σ := layerσ rd w args first with hσdef
   have hG := layer_good (rd := rd) (w := w) hfirst hl
   have hpar := fun i (hi : i < 12) ↦ layer_param (rd := rd) (w := w) hfirst hl hi
@@ -243,10 +281,7 @@ theorem layer_holds {rd : Reader} (hf : rd.free = true) {first : ℕ} (hfirst : 
   have a9 : σ (.n (valf% «keccak_layer» "iota")) = iota := hpar 9 (by norm_num)
   have a10 : σ (.n (valf% «keccak_layer» "tabs")) = tabs := hpar 10 (by norm_num)
   -- the oracle
-  obtain ⟨w416, w417, w418, wwin, w657, w658, w680, wloc, w5, w7, w12, wfl⟩ :=
-    LayerData.orcG_vals (o := layOff first) (sv := D.sv first) (t0 := tr 0) (pt := pt) (rec := rec)
-      (lc := lc) (loc := D.locPt first) (beta := D.beta first) (t' := t') (lan := lan) (fl := fl)
-      hoW hWt hw
+  obtain ⟨w416, w417, w418, wwin, w657, w658, w680, wloc, w5, w7, w12, wfl⟩ := hw
   rw [← gcW_three] at wwin
   -- the claim, the stream, the stores
   obtain ⟨hmuL, hptL, hval, hkap, hmus, ⟨pp, hpp, hppR⟩, lp, lanes, hlp, hlanesR, hwts⟩ := id hcr
@@ -262,11 +297,11 @@ theorem layer_holds {rd : Reader} (hf : rd.free = true) {first : ℕ} (hfirst : 
   rw [w416] at e416
   rw [w417] at e417
   rw [w418] at e418
-  obtain ⟨-, hprodE, HA⟩ := layerA_free (C := coreProgram.Rel rd) hf hfirst hσ gA hS3 hS7
+  obtain ⟨hnonceE, hprodE, HA⟩ := layerA_free (C := coreProgram.Rel rd) hf hfirst hσ gA hS3 hS7
     (c := D.c) hmuL (by rw [a7]; exact hval) (by rw [a7]; exact hkap)
     (fun i hi ↦ by rw [a7]; exact hmus i hi) hpl (by rw [a3]; exact hxP) (by rw [a9]; exact hproj)
     (by rw [a3]; exact hxN) hrc (by rw [a10]; exact htabs) (layerSt_noGrind hfirst)
-    (by rw [e417]; rfl) (fun j hj ↦ by rw [e417]; exact wwin j hj)
+    (by rw [e417]; exact hgl) (fun j hj ↦ by rw [e417]; exact wwin j hj)
   -- the instance weights
   have HR : ∀ {next : Prop} {kret : List E → Prop}, next →
       Stmt.HoldsList (coreProgram.Rel rd) rd σ (rmfeBlockT (layOff first)) next kret :=
@@ -465,10 +500,34 @@ theorem layer_holds {rd : Reader} (hf : rd.free = true) {first : ℕ} (hfirst : 
     (by rw [tfl, t5]; exact hfl)
     (next := False) (kret := fun rs ↦ rs = [t', cur * gen ^ D.xs.length]) (by
       rw [t7, e678, LayerData.xs_length hpl hpm hlm, mul_assoc, ← pow_add])
+  refine ⟨?_, hprodE, hnonceE, hmsgs, by rw [et0, et1, et2]⟩
   rw [holdsList_append (secA1 first ++ secA2 first), holdsList_append (rmfeBlockT _),
     holdsList_append (hornerS first), holdsList_append (packSetupT _ _), holdsList_append (lastT _),
     holdsList_append (locS first), holdsList_append (weightT _ _)]
   exact HA (HR (HH (HP (HL (HLoc (HW HT))))))
+
+/-- **A layer's body holds on its honest valuation**: `layer_holdsW` at the oracle `D.orc`. -/
+theorem layer_holds {rd : Reader} (hf : rd.free = true) {first : ℕ} (hfirst : first < 2)
+    (D : LayerData) {iota : E} (hD : D.Ok first iota) (tr : ℕ → E)
+    {p0 p1 cur claim out tabs pt rec lc lan fl : E} {cw : List E}
+    (hcr : ClaimRec rd (first = 1) claim D.c D.y) (hcw : ReadsAt rd claim cw)
+    (hcwl : 22 ≤ cw.length) (hxs : ReadsAt rd cur D.xs) (hpt : ReadsAt rd pt (D.chs first))
+    (hrec : ReadsAt rd rec (D.recWords first cur tr)) (hlc : ReadsAt rd lc (D.locPt first))
+    (hlan : ReadsAt rd lan (D.lanes first)) (hfl : ReadsAt rd fl (D.flips first))
+    (hout : ReadsAt rd out (D.outW first pt lan lc fl))
+    (hrc : ∀ v ≤ 11, ∀ e < 2 ^ v, ∃ y t1 t2 : E, LoadHolds rd (gen ^ e) 0 t1 ∧
+      wBound v = gen ^ e * y ∧ LoadHolds rd y 0 t2)
+    (htabs : WinTabs rd tabs) (fs0 stream t' : E) :
+    (List.range 12).map (layerσ rd (D.orc first tr t' pt rec lc lan fl)
+        [fs0, p0, p1, cur, gen ^ D.y, gen ^ (D.y / 8), gen ^ (D.y % 8), claim, out, iota, tabs, stream]
+        first ∘ V.n) =
+      [fs0, p0, p1, cur, gen ^ D.y, gen ^ (D.y / 8), gen ^ (D.y % 8), claim, out, iota, tabs, stream] ∧
+    Stmt.HoldsList (coreProgram.Rel rd) rd (layerσ rd (D.orc first tr t' pt rec lc lan fl)
+        [fs0, p0, p1, cur, gen ^ D.y, gen ^ (D.y / 8), gen ^ (D.y % 8), claim, out, iota, tabs, stream]
+        first) (layerT first) False (fun r ↦ r = [t', cur * gen ^ D.xs.length]) :=
+  let h := layer_holdsW hf hfirst D hD tr hcr hcw hcwl hxs hpt hrec hlc hlan hfl hout hrc htabs fs0 stream t' _
+    (LayerData.orc_ok hfirst tr t' pt rec lc lan fl) rfl (p0 := p0) (p1 := p1)
+  ⟨h.1, h.2.1⟩
 
 
 /-- **A layer, completely**: on a free reader, for a layer's honest data and a memory holding its

@@ -45,7 +45,8 @@ import Mathlib.Tactic.IntervalCases
 * `layer_obl`: the honest valuation (`layerσ` of the oracle `D.orc` with the buffers' bases, any
   returned token `t'`) meets `completeAt_flatOutFBE`'s obligation: its body holds
   (`layer_holds`), its buffers, calls and loads are where the layout says, its path is exact (the
-  inlined `grind_check`'s windows those of the grind's word `0`).
+  inlined `grind_check`'s windows those of the grind's word `0`); `layer_oblW` at any oracle giving the
+  words the body reads (`LayerOrcOk`).
 * `layer_completeAtFBE`: the layer complete and placed within `layerWords`, by a tree exact at every
   node.
 -/
@@ -347,14 +348,17 @@ noncomputable def layerOrc (D : LayerData) (first : ℕ) (t' : E) (b : ℕ) : �
 set_option linter.constructorNameAsVariable false in
 /-- **The layer's honest valuation, placed from `b`**: the obligation `completeAt_flatOutFBE`
 asks of the body, on a memory holding the caller's words and the buffers, for any returned
-token `t'`. -/
-theorem layer_obl {first : ℕ} (hf : first < 2) {κ : ℕ} (hκ : 11 ≤ κ) (D : LayerData)
+token `t'`, at an oracle giving the words the body reads (the grind's word `g` passing its grind);
+the valuation is the oracle's at every statement, the words it absorbs the data's. -/
+theorem layer_oblW {first : ℕ} (hf : first < 2) {κ : ℕ} (hκ : 11 ≤ κ) (D : LayerData)
     (CL : ClaimLay) (bcur bout tbE : ℕ) {fs0 p0 p1 iota st t' : E}
     (hD : D.Ok first iota) (hCL : CL.Ok first D.c D.y) (b : ℕ)
     (outs : List (List E × Main.Layout))
     (hout : OutsOk (layerKids D first CL bcur bout tbE b) outs) (rd : Reader) (hlow : LowDef κ rd)
     (hB : MemL rd (layerBufs D first (ptr bcur) b))
-    (hLin : MemL rd (layerLin D first CL bcur bout tbE b)) :
+    (hLin : MemL rd (layerLin D first CL bcur bout tbE b)) (w : ℕ → E) {g : E}
+    (hw : LayerOrcOk D first w g 0 (ptr b) (ptr (b + D.y)) (ptr (b + D.y + 33)) t' (ptr (b + D.y + 44))
+      (ptr (b + D.y + 69))) (hgl : (g.limb 0).lane.toNat % 2 ^ 3 = 0) :
     ∃ σ : Val, ((List.range 12).map V.n).map σ = [fs0, p0, p1, ptr bcur, gen ^ D.y,
         gen ^ (D.y / 8), gen ^ (D.y % 8), ptr CL.bclaim, ptr bout, iota, ptr tbE, st] ∧
       (∀ s ∈ layerPre first, DispOk σ s) ∧
@@ -370,7 +374,8 @@ theorem layer_obl {first : ℕ} (hf : first < 2) {κ : ℕ} (hκ : 11 ≤ κ) (D
           Parameters.addressOfIndex q.2 = Parameters.addressOfIndex i ∧
         (RegionL (layerLin D first CL bcur bout tbE b) i ∨
           RegionL (layerBufs D first (ptr bcur) b) i)) ∧
-      ∀ e ∈ (layerPre first).flatMap (flEvs σ), e.Exact rd σ := by
+      (∀ e ∈ (layerPre first).flatMap (flEvs σ), e.Exact rd σ) ∧
+      (∀ s ∈ layerT first, GoodS rd (layerSt first) w σ s) ∧ LayerVals D first σ := by
   have hy32 := hD.y_lt
   have hpl := hD.product_len
   have hpm := hD.pack_len
@@ -394,28 +399,28 @@ theorem layer_obl {first : ℕ} (hf : first < 2) {κ : ℕ} (hκ : 11 ≤ κ) (D
     mB (by simp [layerBufs_eq])
   have hrc := gcRc_of_lowDef hκ hlow
   have htabs : WinTabs rd (ptr tbE) := winTabs_of_memL hm (List.mem_append_left _ tabs_mem)
-  obtain ⟨hp, hH⟩ := layer_holds hlow.free_eq hf D hD (fun _ ↦ 0) (p0 := p0) (p1 := p1)
+  obtain ⟨hp, hH, hV⟩ := layer_holdsW hlow.free_eq hf D hD (fun _ ↦ 0) (p0 := p0) (p1 := p1)
     (cur := ptr bcur) (claim := ptr CL.bclaim) (out := ptr bout) (tabs := ptr tbE) (pt := ptr b)
     (rec := ptr (b + D.y)) (lc := ptr (b + D.y + 33)) (lan := ptr (b + D.y + 44))
     (fl := ptr (b + D.y + 69)) hcr hcw (by omega) hxs (mB (by simp [layerBufs_eq])) hrec
     (mB (by simp [layerBufs_eq])) (mB (by simp [layerBufs_eq])) (mB (by simp [layerBufs_eq]))
-    (mL (by simp [layerLin])) hrc htabs fs0 st t'
+    (mL (by simp [layerLin])) hrc htabs fs0 st t' w hw hgl
   -- the valuation's equations
   set args : List E := [fs0, p0, p1, ptr bcur, gen ^ D.y, gen ^ (D.y / 8), gen ^ (D.y % 8),
     ptr CL.bclaim, ptr bout, iota, ptr tbE, st] with hargs
   have hl : args.length = 12 := rfl
-  have hG := layer_good (rd := rd) (w := layerOrc D first t' b) hf hl
-  have hpar := fun i (hi : i < 12) ↦ layer_param (rd := rd) (w := layerOrc D first t' b) hf hl hi
-  obtain ⟨-, w417, -, wwin, w657, w658, w680, -, -, -, w12, wfl⟩ :=
-    LayerData.orcG_vals (w := layerOrc D first t' b) hoW hWt rfl
+  have hG := layer_good (rd := rd) (w := w) hf hl
+  have hpar := fun i (hi : i < 12) ↦ layer_param (rd := rd) (w := w) hf hl hi
+  obtain ⟨-, w417, -, wwin, w657, w658, w680, -, -, -, w12, wfl⟩ := hw
   have hGi := hG
-  change Stmt.HoldsList (coreProgram.Rel rd) rd (layerσ rd (layerOrc D first t' b) args first)
+  change Stmt.HoldsList (coreProgram.Rel rd) rd (layerσ rd w args first)
     (layerT first) False _ at hH
-  change (List.range 12).map (layerσ rd (layerOrc D first t' b) args first ∘ V.n) = args at hp
-  have hσ : ∀ v, layerσ rd (layerOrc D first t' b) args first v =
-      layerσ rd (layerOrc D first t' b) args first (.n v.idx) := fun v ↦ layerσ_idx v
-  generalize layerσ rd (layerOrc D first t' b) args first = σ at hG hGi hpar hH hp hσ ⊢
-  have hGpre : ∀ s ∈ layerPre first, GoodS rd (layerSt first) (layerOrc D first t' b) σ s :=
+  change (List.range 12).map (layerσ rd w args first ∘ V.n) = args at hp
+  change LayerVals D first (layerσ rd w args first) at hV
+  have hσ : ∀ v, layerσ rd w args first v =
+      layerσ rd w args first (.n v.idx) := fun v ↦ layerσ_idx v
+  generalize layerσ rd w args first = σ at hG hGi hpar hH hp hσ hV ⊢
+  have hGpre : ∀ s ∈ layerPre first, GoodS rd (layerSt first) w σ s :=
     fun s hs ↦ hG s (by rw [layerT_pre]; exact List.mem_append_left _ hs)
   have ga := allocSz_good hGpre
   rw [halloc] at ga
@@ -445,16 +450,16 @@ theorem layer_obl {first : ℕ} (hf : first < 2) {κ : ℕ} (hκ : 11 ≤ κ) (D
   have hS7 := notVia hf (p := .n (valf% «keccak_layer» "claim")) (by simp)
   have hS676 := notVia hf (p := .n (layOff first + 676)) (by simp)
   -- the grind's word, its windows
-  have gA2 : ∀ s ∈ secA2 first, GoodS rd (layerSt first) (layerOrc D first t' b) σ s :=
+  have gA2 : ∀ s ∈ secA2 first, GoodS rd (layerSt first) w σ s :=
     fun s hs ↦ gA s (List.mem_append_right _ hs)
   rw [secA2] at gA2
   obtain ⟨-, e417, -⟩ := sq_orc hf (List.forall_mem_append.mp gA2).2
   rw [w417] at e417
   rw [← gcW_three] at wwin
-  have hwin : ∀ j ≤ gcW 3, layerOrc D first t' b (layOff first + 419 + j) =
+  have hwin : ∀ j ≤ gcW 3, w (layOff first + 419 + j) =
       gcWin 3 (σ (.n (layOff first + 417))) j := fun j hj ↦ by rw [e417]; exact wwin j hj
   have hgc : ∀ s ∈ gcInlineT 3 (layOff first + 419) (.n (layOff first + 417))
-      (.n (valf% «keccak_layer» "tabs")), GoodS rd (layerSt first) (layerOrc D first t' b) σ s :=
+      (.n (valf% «keccak_layer» "tabs")), GoodS rd (layerSt first) w σ s :=
     fun s hs ↦ hGi s (gcInline_mem_layerT hf s hs)
   have hwo : (V.n (layOff first + 417)).idx < layOff first + 419 := by
     show layOff first + 417 < layOff first + 419; omega
@@ -469,11 +474,11 @@ theorem layer_obl {first : ℕ} (hf : first < 2) {κ : ℕ} (hκ : 11 ≤ κ) (D
   -- the setup's and the last record's values
   obtain ⟨e662, e663, e664, e668, e672, e674, e675⟩ := packSetup_vals (layOff_ok' hf) gP
   have e656 : σ (.n (layOff first + 656)) = ptr CL.bpp := by
-    have g : GoodS rd (layerSt first) (layerOrc D first t' b) σ
+    have g : GoodS rd (layerSt first) w σ
         (.atom (.load (.n (layOff first + 656)) (.n (valf% «keccak_layer» "claim")) 2)) :=
       gP _ List.mem_cons_self
     rw [← h2]
-    exact load_val (w := layerOrc D first t' b) g (hS7 _ _)
+    exact load_val (w := w) g (hS7 _ _)
       (by rw [a7]; exact ClaimLay.getD_load hcw (by omega))
   have hkL : D.recK (D.y / 8 + D.y % 8) = D.y := by unfold LayerData.recK; split <;> omega
   have rL := LayerData.recWords_rec hrec (j := D.y / 8 + D.y % 8) (by omega)
@@ -482,13 +487,13 @@ theorem layer_obl {first : ℕ} (hf : first < 2) {κ : ℕ} (hκ : 11 ≤ κ) (D
     rw [e664, a658, a5, a6, mul_assoc, ← pow_add]
     exact rL)
   have e979 : σ (.n (layOff first + 979)) = ptr CL.blp := by
-    have g : GoodS rd (layerSt first) (layerOrc D first t' b) σ
+    have g : GoodS rd (layerSt first) w σ
         (.atom (.load (.n (layOff first + 979)) (.n (valf% «keccak_layer» "claim")) 3)) :=
       gW _ (by unfold weightT; split <;> simp)
     rw [← h3]
-    exact load_val (w := layerOrc D first t' b) g (hS7 _ _)
+    exact load_val (w := w) g (hS7 _ _)
       (by rw [a7]; exact ClaimLay.getD_load hcw (by omega))
-  refine ⟨σ, ?_, layerPre_disp hf σ, hH, ?_, ?_, ?_, ?_, ?_⟩
+  refine ⟨σ, ?_, layerPre_disp hf σ, hH, ?_, ?_, ?_, ?_, ?_, hGi, hV⟩
   · -- the parameters
     rw [List.map_map]; exact hp
   · -- the sizes
@@ -586,10 +591,10 @@ theorem layer_obl {first : ℕ} (hf : first < 2) {κ : ℕ} (hκ : 11 ≤ κ) (D
         subst hgm
         rw [ite_eq_right hf1] at hwt
         obtain ⟨-, h4, -, hlcl, -⟩ := hwt
-        have g : GoodS rd (layerSt first) (layerOrc D first t' b) σ
+        have g : GoodS rd (layerSt first) w σ
             (.atom (.load (.n (layOff first + 980)) (.n (valf% «keccak_layer» "claim")) 4)) :=
           gW _ (by unfold weightT; simp [hf1])
-        rw [load_val (w := layerOrc D first t' b) g (hS7 _ _)
+        rw [load_val (w := w) g (hS7 _ _)
           (by rw [a7]; exact ClaimLay.getD_load hcw (by omega)), h4]
         exact fin0 (bb := CL.blc) (ws := CL.locC) (by simp [layerLin, ClaimLay.L, hf1])
           (by simp only at hg2; rw [hlcl]; simp only [keccakLocalBits]; omega)
@@ -612,6 +617,37 @@ theorem layer_obl {first : ℕ} (hf : first < 2) {κ : ℕ} (hκ : 11 ≤ κ) (D
         exact GX a' hs
       · exact absurd hsa (by simp)
     all_goals exact absurd hsa (by simp)
+
+-- The linter puts each named binder's type in weak head normal form: here the layer's body.
+set_option linter.constructorNameAsVariable false in
+/-- **The layer's honest valuation, placed from `b`**: `layer_oblW` at the oracle `layerOrc`. -/
+theorem layer_obl {first : ℕ} (hf : first < 2) {κ : ℕ} (hκ : 11 ≤ κ) (D : LayerData)
+    (CL : ClaimLay) (bcur bout tbE : ℕ) {fs0 p0 p1 iota st t' : E}
+    (hD : D.Ok first iota) (hCL : CL.Ok first D.c D.y) (b : ℕ)
+    (outs : List (List E × Main.Layout))
+    (hout : OutsOk (layerKids D first CL bcur bout tbE b) outs) (rd : Reader) (hlow : LowDef κ rd)
+    (hB : MemL rd (layerBufs D first (ptr bcur) b))
+    (hLin : MemL rd (layerLin D first CL bcur bout tbE b)) :
+    ∃ σ : Val, ((List.range 12).map V.n).map σ = [fs0, p0, p1, ptr bcur, gen ^ D.y,
+        gen ^ (D.y / 8), gen ^ (D.y % 8), ptr CL.bclaim, ptr bout, iota, ptr tbE, st] ∧
+      (∀ s ∈ layerPre first, DispOk σ s) ∧
+      Stmt.HoldsList (coreProgram.Rel rd) rd σ (layerT first) False
+        (fun r => r = [t', ptr bcur * gen ^ D.xs.length]) ∧
+      ((layerPre first).filterMap Main.Stmt.allocSz).map
+        (fun x => x.2.elim id fun s => logG (σ s)) = layerSizes D ∧
+      (((layerPre first).filterMap Main.Stmt.allocSz).map Prod.fst).map σ =
+        (bases b (layerSizes D)).map (fun b => ofK (Parameters.addressOfIndex b)) ∧
+      CallsMatch σ (((layerPre first).filterMap (Stmt.callSF σ)).map (Main.mkCall σ))
+        (layerKids D first CL bcur bout tbE b) outs ∧
+      (∀ q ∈ (layerPre first).filterMap Stmt.loadS, ∃ i, (σ q.1).limb 0 *
+          Parameters.addressOfIndex q.2 = Parameters.addressOfIndex i ∧
+        (RegionL (layerLin D first CL bcur bout tbE b) i ∨
+          RegionL (layerBufs D first (ptr bcur) b) i)) ∧
+      ∀ e ∈ (layerPre first).flatMap (flEvs σ), e.Exact rd σ :=
+  let ⟨σ, h1, h2, h3, h4, h5, h6, h7, h8, _⟩ := layer_oblW hf hκ D CL bcur bout tbE (fs0 := fs0) (p0 := p0)
+    (p1 := p1) (st := st) hD hCL b outs hout rd hlow hB hLin (layerOrc D first t' b)
+    (LayerData.orc_ok hf (fun _ ↦ 0) t' _ _ _ _ _) rfl
+  ⟨σ, h1, h2, h3, h4, h5, h6, h7, h8⟩
 
 /-! ## The layer, placed within a bound -/
 
