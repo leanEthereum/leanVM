@@ -66,8 +66,8 @@ fn slices(shape: Shape, committed: &[F64], point: &[F128]) -> Vec<F128> {
     slots.concat()
 }
 
-/// Every slot of the committed block as its 64 bit slices at an instance point: entry `64 * slot + z`, [`slices`] at the
-/// pack point folded over the pack's instances.
+/// Every slot of the committed block as its 64 bit slices at an instance point: entry `64 * slot + z`, [`slices`] at
+/// the pack point folded over the pack's instances.
 pub fn slot_slices(shape: Shape, committed: &[F64], instance: &[F128]) -> Vec<F128> {
     let folded = slices(shape, committed, &instance[4..]);
     let low = eq_table(&instance[..4]);

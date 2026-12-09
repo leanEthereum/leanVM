@@ -75,9 +75,7 @@ pub(crate) fn coord_at(c: &Coord, row: &[F64]) -> F64 {
         Coord::GCol(i, k) => g_pow(*k as usize) * row[*i],
         Coord::Prod(i, j, k) => g_pow(*k as usize) * row[*i] * row[*j],
         Coord::Sum(cs) => cs.iter().map(|c| coord_at(c, row)).sum(),
-        Coord::Index | Coord::Public(_) => {
-            unreachable!("a table's bus block carries no virtual coordinate")
-        }
+        Coord::Index | Coord::Public(_) => unreachable!("a table's bus block carries no virtual coordinate"),
     }
 }
 
@@ -381,9 +379,7 @@ fn add_to_form(c: &Coord, w: F128, base: usize, form: &mut Form) {
                 add_to_form(c, w, base, form);
             }
         }
-        Coord::Index | Coord::Public(_) => {
-            unreachable!("a table's bus block carries no virtual coordinate")
-        }
+        Coord::Index | Coord::Public(_) => unreachable!("a table's bus block carries no virtual coordinate"),
     }
 }
 

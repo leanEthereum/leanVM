@@ -3,8 +3,8 @@
 //! blobs, with enough signatures of each that experimental runs both signature loops as parallel segments), a recursion
 //! node over them, at the four rates, and a second-level node over that node, a leaf and a raw signature; the same
 //! refusal of a forged signature the native pre-check misses; every compiler test program, or the same refusal; a
-//! hand-assembled `DEREF` past the cells its run used; the same refusal of a `KECCAK` token's misuse; and the same proof
-//! or the same fault of hand-assembled `KECCAK` rows.
+//! hand-assembled `DEREF` past the cells its run used; the same refusal of a `KECCAK` token's misuse; and the same
+//! proof or the same fault of hand-assembled `KECCAK` rows.
 //! Both trees' thread pools live in this one process, and libtest may run the tests at once: both pools can then be
 //! busy together, and either can take dispatches from several tests, which its dispatch lock serializes.
 

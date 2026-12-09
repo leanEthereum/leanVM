@@ -119,14 +119,15 @@ impl FlushBuilder {
         self.memory_pushing(GCol(count, 1), addr, count, vals);
     }
 
-    /// [`Self::memory_coords`] when one of the columns `flags`, at most one of which is 1, is. The push's counter is
-    /// `count·(1 + flag·(g + 1))`: `g·count` at 1, and the pull's `count` at 0, so the pair cancels and touches no cell.
+    /// [`Self::memory_coords`] when one of the columns `flags`, at most one of which is 1, is. The push's counter
+    /// is `count·(1 + flag·(g + 1))`: `g·count` at 1, and the pull's `count` at 0, so the pair cancels and touches
+    /// no cell.
     pub(crate) fn memory_coords_if_any(&mut self, flags: &[usize], addr: Coord, count: usize, vals: [Coord; 2]) {
         self.memory_toggled(Col(count), flags, addr, count, vals);
     }
 
-    /// [`Self::memory_coords`] unless one of the columns `gates`, at most one of which is 1, is: then the push's counter
-    /// is the pull's and the pair cancels.
+    /// [`Self::memory_coords`] unless one of the columns `gates`, at most one of which is 1, is: then the push's
+    /// counter is the pull's and the pair cancels.
     pub(crate) fn memory_coords_unless(&mut self, gates: &[usize], addr: Coord, count: usize, vals: [Coord; 2]) {
         self.memory_toggled(GCol(count, 1), gates, addr, count, vals);
     }
@@ -742,12 +743,12 @@ impl Table for JumpTable {
 
 // ---- KECCAK ---------------------------------------------------------------------
 
-/// `KECCAK`: the Keccak-f\[1600\] permutation of a state whose rate lanes nine message cells give, the six `m` cells and
-/// `b8` addressed independently, the `run` cells consecutive, in the layout `IN_ODD` names. A continued row's state is
-/// the previous row's output, its message cells the input lanes plus the previous row's output lanes (`V_PREV`), and
-/// it reads the token `IDX` the previous row wrote as `g·IDX`. The input lanes are `q_keccak`'s slots, the output and
-/// previous lanes' claims go to the shift sumcheck, and the verifier evaluates `IDX` itself
-/// ([`crate::cpu::keccak_value`]).
+/// `KECCAK`: the Keccak-f\[1600\] permutation of a state whose rate lanes nine message cells give, the six `m` cells
+/// and `b8` addressed independently, the `run` cells consecutive, in the layout the flag `in_odd` names. A continued
+/// row's state is the previous row's output, its message cells the input lanes plus the previous row's output lanes
+/// (`V_PREV`), and it reads the token `IDX` the previous row wrote as `g·IDX`. The input lanes are `q_keccak`'s
+/// slots, the output, previous and input words' claims go to the shift sumcheck, and the verifier evaluates `IDX`
+/// itself ([`crate::cpu::keccak_value`]).
 struct KeccakTable;
 
 pub(crate) mod keccakt {
