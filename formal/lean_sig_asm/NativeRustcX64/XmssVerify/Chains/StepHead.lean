@@ -3,11 +3,12 @@ module
 public import NativeRustcX64.XmssVerify.Chains.StepMid
 
 /-!
-# A chain's step on x86-64, its head: the address, the payload, `P` and the address absorbed
+# A chain's step on x86-64, its head: the payload, the address, `P` and the address absorbed
 
-`b19` builds the step's address at `144` and its payload (the value and the chain index) at
-`1304`, then `memset`s hasher B (`seg_b19`); `b20` to `b28` write `P` into B's buffer, count
-`buf_len` to 16, spill the next position at `40` and copy the address after `P` (`seg_b20`).
+`b14` copies the chain's value to `2000`, builds the step's address `adrs 0 e i j` at `186` and
+`memset`s the hasher at `704` (`seg_b14`); `b15` to `b23` write `P` into its buffer (`904`), count
+`buf_len` to 18, spill the next position at `48` and copy the address after `P` (`seg_b15`);
+`b24`, `b20`, `b28` count `buf_len` to 40 and clone the hasher to `360` (`seg_b24`).
 -/
 
 namespace NativeRustcX64.XmssVerifyProof.Chains
@@ -15,209 +16,220 @@ namespace NativeRustcX64.XmssVerifyProof.Chains
 open NativeRustc NativeRustc.Xmss NativeRustcX64.Sym NativeRustcX64.Xmss.XmssVerify
 open LeanVM.Protocol.KeccakHash
 
-@[expose] public section
-
-/-- The address's byte `t | pos << 5` as `b19` computes it from R14 (`shlb $5`, `incb`). -/
-def stepByteSym : Sym :=
-  .un .trunc .W8 (.bin .merge .W8
-    (.bin .merge .W8 (.un .trunc .W32 (.reg .r14)) (.bin .shl .W8 (.un .trunc .W32 (.reg .r14)) (.lit 5)))
-    (.bin .add .W8
-      (.bin .merge .W8 (.un .trunc .W32 (.reg .r14)) (.bin .shl .W8 (.un .trunc .W32 (.reg .r14)) (.lit 5)))
-      (.lit 1)))
-
-end
-
 public section
 
-/-- The bytes of a zero. -/
-theorem bytes_zero (n : Nat) : (List.range n).map (byteOf (BitVec.ofNat 64 0)) = List.replicate n 0 := by
-  apply List.ext_getElem (by simp)
-  intro t _ _
-  simp [byteOf]
-
-/-- The low 4 bytes of a `u32` in a register. -/
-theorem bytes_trunc32 (e : UInt32) :
-    (List.range 4).map (byteOf (UnOp.apply .trunc .W32 (BitVec.ofNat 64 e.toNat))) = u32Bytes e := by
-  have h : (UnOp.apply .trunc .W32 (BitVec.ofNat 64 e.toNat)).toNat = e.toNat := by
-    have := e.toNat_lt
-    show (((BitVec.ofNat 64 e.toNat).setWidth 32).setWidth 64).toNat = e.toNat
-    simp only [BitVec.toNat_setWidth, BitVec.toNat_ofNat]
-    omega
-  apply List.ext_getElem (by simp [u32Bytes, leBytes])
-  intro t _ _
-  simp [byteOf, h, u32Bytes, leBytes, Nat.pow_mul]
-
-/-- The address's step byte. -/
-theorem bytes_stepByte [Labels] {env : Env} {pos : Nat} (hpos : pos ≤ 2)
-    (h : env.regs .r14 = BitVec.ofNat 64 pos) :
-    (List.range 1).map (byteOf (stepByteSym.eval env)) = [(1 : UInt8) ||| pos.toUInt8 <<< 5] := by
-  simp only [stepByteSym, Sym.eval, h]
-  obtain rfl | rfl | rfl : pos = 0 ∨ pos = 1 ∨ pos = 2 := by omega
-  all_goals decide
-
-/-- Step `pos`'s address of chain steps for the leaf index `e`. -/
-theorem address_step (e : UInt32) (pos : Nat) :
-    address ((tweak 1 0 e).withStep pos) =
-      u32Bytes e ++ (([0, 0] : List UInt8) ++ (([0] : List UInt8) ++
-        ([(1 : UInt8) ||| pos.toUInt8 <<< 5] ++ List.replicate 8 0))) := by
-  simp only [address, tweak, Tweak.withStep, List.append_assoc]
+/-- A chain step's address, as `b14` writes it: a zero, eight zeros, the type zero, the three
+words. -/
+theorem adrs_chain (e a b : UInt32) :
+    adrs 0 e a b = List.replicate 1 0 ++ (List.replicate 8 0 ++ (List.replicate 1 0 ++
+      (be32 e ++ (be32 a ++ be32 b)))) := by
+  simp only [adrs, List.append_assoc]
   rfl
 
 variable [Host] {r : Run}
 
-/-- **`b20` to `b28`**: `P` written into hasher B's buffer, `buf_len` 16, the next position
-spilled at `40`, the address copied after `P`; then `b29`. -/
-theorem seg_b20 (hp : Placed Xmss.XmssVerify.code r.k) (hc : Callees) (hpre : r.Pre)
-    {x E : List UInt8} (hx : x.length = 64) (hE : E.length ≤ 1024) {i pos : Nat}
-    (hpos : pos ≤ 2) {adr pl : List UInt8} (hadr : adr.length = 16) (hpl : pl.length = 32)
-    {R : MachineState → Prop} {m : MachineData} (hK : Keep r x E i m)
-    (h14 : Run.RegIs m .r14 (BitVec.ofNat 64 pos)) (h15 : Run.RegIs m .r15 (r.off 280))
-    (hbp : Run.RegIs m .rbp (r.off 96))
-    (h12 : Run.RegIs m .r12 (Labels.label "memcpy").toBitVec)
-    (hB616 : BytesAt m.dmem (r.off 616) ((List.range 8).map (byteOf (BitVec.ofNat 64 0))))
-    (hB0 : BytesAt m.dmem (r.off 280) (List.replicate 200 0))
-    (hA : BytesAt m.dmem (r.off 144) adr) (hP : BytesAt m.dmem (r.off 1304) pl)
-    (cont : StepCont r x E i pos (r.pp ++ adr ++ pl) R) :
-    Eventually (step1 Host.exe) R ⟨m, r.pc b20Offset⟩ := by
+/-- **`b24`, `b20`, `b28`**: the hasher's `buf_len` 40, the hasher cloned to `360`; then `b29`. -/
+theorem seg_b24 (hp : Placed Xmss.XmssVerify.code r.k) (hc : Callees) (hpre : r.Pre)
+    {x E : List UInt8} (hx : x.length = 72) (hE : E.length ≤ 1296) {i j : Nat} (hj : j ≤ 2)
+    {PA V : List UInt8} (hPA : PA.length = 40) (hV : V.length = 18) {R : MachineState → Prop}
+    {m : MachineData} (hK : Keep r x E i m) (h48 : r.WordAt m 48 (j + 1).toUInt64)
+    (hbx : Run.RegIs m .rbx (BitVec.ofNat 64 22)) (h15 : Run.RegIs m .r15 (BitVec.ofNat 64 22))
+    (h12 : Run.RegIs m .r12 (r.off 704))
+    (h13 : Run.RegIs m .r13 (Labels.label "memcpy").toBitVec)
+    (h1040 : BytesAt m.dmem (r.off 1040) ((List.range 8).map (byteOf (BitVec.ofNat 64 18))))
+    (hZ : BytesAt m.dmem (r.off 704) (List.replicate 200 0))
+    (hBpa : BytesAt m.dmem (r.off 904) PA) (hval : BytesAt m.dmem (r.off 2000) V)
+    (cont : StepCont r x E i j (PA ++ V) R) :
+    Eventually (step1 Host.exe) R ⟨m, r.pc b24Offset⟩ := by
   have hwf := r.frame_wf hpre hK.1.2.2.2 (fun _ ↦ 0) (r.pc b29Offset).toBitVec
   have hm := match_withLit (match_frameS hpre hK.1 (ret := (r.pc b29Offset).toBitVec)
-    (k := [(.rbp, .ptr 0 96), (.r12, .label "memcpy")]) ⟨known_ptr hbp, h12, trivial⟩) rfl hB616
-  refine blk r hp b20_in_code (List.cons_ne_nil _ _) run_b20 hwf (fun _ h ↦ nomatch h) hm
+    (k := [(.rbx, .lit 22), (.r15, .lit 22), (.r12, .ptr 0 704), (.r13, .label "memcpy")])
+    ⟨known_lit hbx, known_lit h15, known_ptr h12, h13, trivial⟩) rfl h1040
+  refine blk r hp b24_in_code (List.cons_ne_nil _ _) run_b24 hwf (fun _ h ↦ nomatch h) hm
     fun st hm1 hpc ↦ ?_
-  refine pc_at (a := r.pc b23Offset) ((pc_true hpc).trans (labelAt r hp b23_in_code rfl)) ?_
-  refine blk r hp b23_in_code (List.cons_ne_nil _ _) (exec_after run_b20 run_b23) hwf
+  refine pc_at (a := r.pc b20Offset) ((pc_true hpc).trans (labelAt r hp b20_in_code rfl)) ?_
+  refine blk r hp b20_in_code (List.cons_ne_nil _ _) (exec_after run_b24 run_b20) hwf
     (fun _ h ↦ nomatch h) hm1 fun st2 hm2 hpc2 ↦ ?_
-  refine pc_at (a := r.pc b26Offset) (hpc2.trans (labelAt r hp b26_in_code rfl)) ?_
-  refine blk r hp b26_in_code (List.cons_ne_nil _ _) (exec_after run_b23 run_b26) hwf
+  refine pc_at (a := r.pc b28Offset) ((pc_true hpc2).trans (labelAt r hp b28_in_code rfl)) ?_
+  refine blk r hp b28_in_code (List.cons_ne_nil _ _) (exec_after run_b20 run_b28) hwf
+    (fun _ _ ↦ rfl) hm2 fun st3 hm3 hpc3 ↦ ?_
+  have hK3 := KeepC.of_block hpre hx hE hK hm3 hwf (by decide +kernel) rfl
+  have kept := fun {o : Nat} {bs : List UInt8} (ho : o + bs.length ≤ 5688)
+      (h : BytesAt m.dmem (r.off o) bs) (hn : Run.noWriteIn _ o bs.length = true) ↦
+    r.bytesAt_kept hpre hm3 hwf ho h hn
+  have h40 := bytesAt_write_val hm3 (r := 0) (b := r.base) (sz := frameRegion) rfl (o := 1040)
+    (n := 8) (v := .lit 40) (by decide) (by decide +kernel)
+  have hZ' := kept (by len_tac) hZ (by decide +kernel)
+  have hBpa' := kept (by omega) hBpa (by rw [hPA]; decide +kernel)
+  have hval' := kept (by omega) hval (by rw [hV]; decide +kernel)
+  have h48' := kept (by simp [NativeRustc.length_wordBytes]) h48
+    (by rw [NativeRustc.length_wordBytes]; decide +kernel)
+  have h0 : Run.RegIs st3.data .rdi (r.off 360) := regIs_ptr hm3 rfl
+  have h1 : Run.RegIs st3.data .rsi (r.off 704) := regIs_ptr hm3 rfl
+  have h2 := toNat_of_lit hm3 (y := .rdx) (c := 344) rfl (by decide)
+  refine call_then hpc3 hc.1 (r.memcpy_pre hpre hK3.1 h0 h1 h2 (by decide) (by decide)
+    (by decide)) fun st4 hpc4 hrsp4 hpost ↦ ?_
+  obtain ⟨hc4, hout, hS⟩ := r.memcpy_out h0 h1 h2 hpost
+  have hK4 := Keep.of_call hpre hx hE hK3 hS hrsp4 (a := 360) (n := 344)
+    (by unfold Scratch; omega) (by decide) hout
+  have kept2 := fun {o : Nat} {bs : List UInt8} (ho : o + bs.length ≤ 5688)
+      (hd : o + bs.length ≤ 360 ∨ 704 ≤ o) (h : BytesAt st3.data.dmem (r.off o) bs) ↦
+    kept_of_call hpre hK3.1 (a := 360) (n := 344) (by unfold Scratch; omega) (by decide) hout
+      ho hd h
+  exact pc_at (a := r.pc b29Offset) (by rw [hpc4]; rfl)
+    (seg_b29 hp hc hpre hx hE hj hPA hV hK4
+      (kept2 (by simp [NativeRustc.length_wordBytes]) (by simp [NativeRustc.length_wordBytes]) h48')
+      (RegIs.of_saved hS rfl (regIs_label (y := .r13) hm3 rfl))
+      (copy_slice (c := 336) hc4 (by len_tac) h40) (copy_slice (c := 0) hc4 (by len_tac) hZ')
+      (copy_slice (c := 200) hc4 (by omega) hBpa') (kept2 (by omega) (by omega) hval') cont)
+
+/-- **`b15` to `b23`**: `P` written into the hasher's buffer, `buf_len` 18, the next position
+spilled at `48`, the address copied after `P`; then `b24`. -/
+theorem seg_b15 (hp : Placed Xmss.XmssVerify.code r.k) (hc : Callees) (hpre : r.Pre)
+    {x E : List UInt8} (hx : x.length = 72) (hE : E.length ≤ 1296) {i j : Nat} (hj : j ≤ 2)
+    {A V : List UInt8} (hA : A.length = 22) (hV : V.length = 18) {R : MachineState → Prop}
+    {m : MachineData} (hK : Keep r x E i m) (hbx : Run.RegIs m .rbx (BitVec.ofNat 64 j))
+    (h15 : Run.RegIs m .r15 (r.off 90)) (h12 : Run.RegIs m .r12 (r.off 704))
+    (h13 : Run.RegIs m .r13 (Labels.label "memcpy").toBitVec)
+    (hZ : BytesAt m.dmem (r.off 704) (List.replicate 344 0))
+    (hadr : BytesAt m.dmem (r.off 186) A) (hval : BytesAt m.dmem (r.off 2000) V)
+    (cont : StepCont r x E i j (r.pp ++ A ++ V) R) :
+    Eventually (step1 Host.exe) R ⟨m, r.pc b15Offset⟩ := by
+  have h1040 : BytesAt m.dmem (r.off 1040) ((List.range 8).map (byteOf (BitVec.ofNat 64 0))) := by
+    rw [bytes_zero]
+    have := BytesAt.slice hZ 336 8
+    rwa [Run.off_add, List.drop_replicate, List.take_replicate] at this
+  have hwf := r.frame_wf hpre hK.1.2.2.2 (fun _ ↦ 0) (r.pc b24Offset).toBitVec
+  have hm := match_withLit (match_frameS hpre hK.1 (ret := (r.pc b24Offset).toBitVec)
+    (k := [(.r15, .ptr 0 90), (.r13, .label "memcpy")]) ⟨known_ptr h15, h13, trivial⟩) rfl h1040
+  refine blk r hp b15_in_code (List.cons_ne_nil _ _) run_b15 hwf (fun _ h ↦ nomatch h) hm
+    fun st hm1 hpc ↦ ?_
+  refine pc_at (a := r.pc b18Offset) ((pc_true hpc).trans (labelAt r hp b18_in_code rfl)) ?_
+  refine blk r hp b18_in_code (List.cons_ne_nil _ _) (exec_after run_b15 run_b18) hwf
+    (fun _ h ↦ nomatch h) hm1 fun st2 hm2 hpc2 ↦ ?_
+  refine pc_at (a := r.pc b21Offset) (hpc2.trans (labelAt r hp b21_in_code rfl)) ?_
+  refine blk r hp b21_in_code (List.cons_ne_nil _ _) (exec_after run_b18 run_b21) hwf
     (fun _ h ↦ nomatch h) hm2 fun st3 hm3 hpc3 ↦ ?_
-  refine pc_at (a := r.pc b27Offset) ((pc_false hpc3).trans rfl) ?_
-  refine blk r hp b27_in_code (List.cons_ne_nil _ _) (exec_after run_b26 run_b27) hwf
+  refine pc_at (a := r.pc b22Offset) ((pc_false hpc3).trans rfl) ?_
+  refine blk r hp b22_in_code (List.cons_ne_nil _ _) (exec_after run_b21 run_b22) hwf
     (fun _ h ↦ nomatch h) hm3 fun st4 hm4 hpc4 ↦ ?_
-  refine pc_at (a := r.pc b28Offset) ((pc_false hpc4).trans rfl) ?_
-  refine blk r hp b28_in_code (List.cons_ne_nil _ _) (exec_after run_b27 run_b28) hwf
+  refine pc_at (a := r.pc b23Offset) ((pc_false hpc4).trans rfl) ?_
+  refine blk r hp b23_in_code (List.cons_ne_nil _ _) (exec_after run_b22 run_b23) hwf
     (fun _ _ ↦ rfl) hm4 fun st5 hm5 hpc5 ↦ ?_
   have hK5 := KeepC.of_block hpre hx hE hK hm5 hwf (by decide +kernel) rfl
-  have kept := fun {o : Nat} {bs : List UInt8} (ho : o + bs.length ≤ 4776)
+  have kept := fun {o : Nat} {bs : List UInt8} (ho : o + bs.length ≤ 5688)
       (h : BytesAt m.dmem (r.off o) bs) (hn : Run.noWriteIn _ o bs.length = true) ↦
     r.bytesAt_kept hpre hm5 hwf ho h hn
-  have hpp := frame_copy16 hm5 (o := 480) (o' := 96) (by decide) (by decide +kernel)
-    (by decide +kernel) (bs := r.pp) (length_pp r) (pp_at hK.2.1.1)
-  have hB16 := bytesAt_write_val hm5 (r := 0) (b := r.base) (sz := frameRegion) rfl (o := 616)
-    (n := 8) (v := .lit 16) (by decide) (by decide +kernel)
-  have h40 := frame_write_word hm5 (o := 40) (v := .bin .add .W64 (.reg .r14) (.lit 1))
-    (w := (pos + 1).toUInt64) (by decide) (by decide +kernel) (by
-      have hl : (r.env m (fun _ ↦ 0) (r.pc b29Offset).toBitVec).regs .r14 = BitVec.ofNat 64 pos :=
-        h14
+  have hpp := frame_copiesLoads hm5 (o := 904) (o' := 90) (n := 18) (by decide)
+    (by decide +kernel) (length_pp r) (pp_at hK.2.1.1)
+  have h18 := bytesAt_write_val hm5 (r := 0) (b := r.base) (sz := frameRegion) rfl (o := 1040)
+    (n := 8) (v := .lit 18) (by decide) (by decide +kernel)
+  have h48 := frame_write_word hm5 (o := 48) (v := .bin .add .W64 (.reg .rbx) (.lit 1))
+    (w := (j + 1).toUInt64) (by decide) (by decide +kernel) (by
+      have hl : (r.env m (fun _ ↦ 0) (r.pc b24Offset).toBitVec).regs .rbx =
+          BitVec.ofNat 64 j := hbx
       sym_simp
       rw [hl, toBitVec_toUInt64, BitVec.ofNat_add])
-  have hB0' := kept (by len_tac) hB0 (by decide +kernel)
-  have hA' := kept (by omega) hA (by rw [hadr]; decide +kernel)
-  have hP' := kept (by omega) hP (by rw [hpl]; decide +kernel)
-  have h0 : Run.RegIs st5.data .rdi (r.off 496) := regIs_ptr hm5 rfl
-  have h1 : Run.RegIs st5.data .rsi (r.off 144) := regIs_ptr hm5 rfl
-  have h2 := toNat_of_lit hm5 (y := .rdx) (c := 16) rfl (by decide)
+  have hZ200 : BytesAt m.dmem (r.off 704) (List.replicate 200 0) := by
+    have := take_of_bytesAt hZ 200
+    rwa [List.take_replicate, show min 200 344 = 200 from rfl] at this
+  have hZ' := kept (by len_tac) hZ200 (by decide +kernel)
+  have hadr' := kept (by omega) hadr (by rw [hA]; decide +kernel)
+  have hval' := kept (by omega) hval (by rw [hV]; decide +kernel)
+  have h0 : Run.RegIs st5.data .rdi (r.off 922) := regIs_ptr hm5 rfl
+  have h1 : Run.RegIs st5.data .rsi (r.off 186) := regIs_ptr hm5 rfl
+  have h2 := toNat_of_lit hm5 (y := .rdx) (c := 22) rfl (by decide)
   refine call_then hpc5 hc.1 (r.memcpy_pre hpre hK5.1 h0 h1 h2 (by decide) (by decide)
     (by decide)) fun st6 hpc6 hrsp6 hpost ↦ ?_
   obtain ⟨hc6, hout, hS⟩ := r.memcpy_out h0 h1 h2 hpost
-  have hK6 := Keep.of_call hpre hx hE hK5 hS hrsp6 (a := 496) (n := 16)
+  have hK6 := Keep.of_call hpre hx hE hK5 hS hrsp6 (a := 922) (n := 22)
     (by unfold Scratch; omega) (by decide) hout
-  have kept2 := fun {o : Nat} {bs : List UInt8} (ho : o + bs.length ≤ 4776)
-      (hd : o + bs.length ≤ 496 ∨ 512 ≤ o) (h : BytesAt st5.data.dmem (r.off o) bs) ↦
-    kept_of_call hpre hK5.1 (a := 496) (n := 16) (by unfold Scratch; omega) (by decide) hout
+  have kept2 := fun {o : Nat} {bs : List UInt8} (ho : o + bs.length ≤ 5688)
+      (hd : o + bs.length ≤ 922 ∨ 944 ≤ o) (h : BytesAt st5.data.dmem (r.off o) bs) ↦
+    kept_of_call hpre hK5.1 (a := 922) (n := 22) (by unfold Scratch; omega) (by decide) hout
       ho hd h
-  have hA6 : BytesAt st6.data.dmem (r.off 496) adr := copy_slice (c := 0) hc6 (by omega) hA'
-  exact pc_at (a := r.pc b29Offset) (by rw [hpc6]; rfl)
-    (seg_b29 hp hc hpre hx hE hpos (SA := r.pp ++ adr) (by simp [length_pp, hadr]) hpl hK6
-      (RegIs.of_saved hS rfl (regIs_lit (y := .r14) hm5 rfl))
+  have hA6 : BytesAt st6.data.dmem (r.off 922) A := copy_slice (c := 0) hc6 (by omega) hadr'
+  exact pc_at (a := r.pc b24Offset) (by rw [hpc6]; rfl)
+    (seg_b24 hp hc hpre hx hE hj (PA := r.pp ++ A) (by simp [length_pp, hA]) hV hK6
+      (kept2 (by simp [NativeRustc.length_wordBytes]) (by simp [NativeRustc.length_wordBytes]) h48)
       (RegIs.of_saved hS rfl (regIs_lit (y := .rbx) hm5 rfl))
-      (RegIs.of_saved hS rfl (regIs_ptr (y := .r13) hm5 rfl))
-      (RegIs.of_saved hS rfl (regIs_reg hm5 rfl h15))
-      (RegIs.of_saved hS rfl (regIs_label (y := .r12) hm5 rfl))
-      (kept2 (by simp [NativeRustc.length_wordBytes]) (by simp [NativeRustc.length_wordBytes]) h40)
-      (kept2 (by len_tac) (by len_tac) hB16) (kept2 (by len_tac) (by len_tac) hB0')
+      (RegIs.of_saved hS rfl (regIs_lit (y := .r15) hm5 rfl))
+      (RegIs.of_saved hS rfl (regIs_reg hm5 rfl h12))
+      (RegIs.of_saved hS rfl (regIs_label (y := .r13) hm5 rfl))
+      (kept2 (by len_tac) (by len_tac) h18) (kept2 (by len_tac) (by len_tac) hZ')
       (BytesAt.cat (kept2 (by rw [length_pp]; omega) (by rw [length_pp]; omega) hpp) hA6
         (by rw [length_pp]))
-      (kept2 (by omega) (by omega) hP') cont)
+      (kept2 (by omega) (by omega) hval') cont)
 
-/-- **`b19`**: step `pos`'s address at `144`, the payload (the value `v`, the chain index) at
-`1304`, `memset` of hasher B; then `b20`. -/
-theorem seg_b19 (hp : Placed Xmss.XmssVerify.code r.k) (hc : Callees) (hpre : r.Pre)
-    {x E : List UInt8} (hx : x.length = 64) (hE : E.length ≤ 1024) {i pos : Nat}
-    (hpos : pos ≤ 2) {v : List UInt8} (hv : v.length = 16) {R : MachineState → Prop}
-    {m : MachineData} (hK : Keep r x E i m) (hR : Regs r m i pos)
-    (hval : BytesAt m.dmem (r.off 64) v)
-    (cont : StepCont r x E i pos
-      (r.pp ++ address ((tweak 1 0 r.e).withStep pos) ++ (v ++ u128Bytes i)) R) :
-    Eventually (step1 Host.exe) R ⟨m, r.pc b19Offset⟩ := by
-  obtain ⟨⟨h15, hbx, h12, h13, hbp⟩, hdx, h14⟩ := hR
-  have hwf := r.frame_wf hpre hK.1.2.2.2 (fun _ ↦ 0) (r.pc b20Offset).toBitVec
-  have hm := match_frameS hpre hK.1 (ret := (r.pc b20Offset).toBitVec)
-    (k := [(.r15, .ptr 0 280), (.rbx, .label "memset")]) ⟨known_ptr h15, hbx, trivial⟩
-  refine blk r hp b19_in_code (List.cons_ne_nil _ _) run_b19 hwf (fun _ _ ↦ rfl) hm
+/-- **`b14`**: the value `v` copied to `2000`, step `j`'s address `adrs 0 e i j` at `186`, `memset`
+of the hasher; then `b15`. -/
+theorem seg_b14 (hp : Placed Xmss.XmssVerify.code r.k) (hc : Callees) (hpre : r.Pre)
+    {x E : List UInt8} (hx : x.length = 72) (hE : E.length ≤ 1296) {i j : Nat} (hj : j ≤ 2)
+    {v : List UInt8} (hv : v.length = 18) {R : MachineState → Prop} {m : MachineData}
+    (hK : Keep r x E i m) (hR : Regs r m j) (hval : BytesAt m.dmem (r.off 112) v)
+    (cont : StepCont r x E i j (r.pp ++ adrs 0 r.e i.toUInt32 j.toUInt32 ++ v) R) :
+    Eventually (step1 Host.exe) R ⟨m, r.pc b14Offset⟩ := by
+  obtain ⟨hbx, h12, h13, h14, h15⟩ := hR
+  have hwf := r.frame_wf hpre hK.1.2.2.2 (fun _ ↦ 0) (r.pc b15Offset).toBitVec
+  have hm := match_frameS hpre hK.1 (ret := (r.pc b15Offset).toBitVec)
+    (k := [(.r12, .ptr 0 704), (.r14, .label "memset")]) ⟨known_ptr h12, h14, trivial⟩
+  refine blk r hp b14_in_code (List.cons_ne_nil _ _) run_b14 hwf (fun _ _ ↦ rfl) hm
     fun st hm1 hpc ↦ ?_
   have hK1 := KeepC.of_block hpre hx hE hK hm1 hwf (by decide +kernel) rfl
-  -- the payload: the value, then `i` as a `u128`
-  have q1 := frame_copy16 hm1 (o := 1304) (o' := 64) (by decide) (by decide +kernel)
+  -- the payload: the value
+  have hpl := frame_copiesLoads hm1 (o := 2000) (o' := 112) (n := 18) (by decide)
     (by decide +kernel) hv hval
-  have q2 := frame_write_word hm1 (o := 1320) (v := .reg .rdx) (w := i.toUInt64) (by decide)
-    (by decide +kernel) hdx
-  have q3 := frame_write_val hm1 (o := 1328) (n := 8) (v := .lit 0) (by decide) (by decide +kernel)
-  rw [show (Sym.lit 0).eval (r.env m (fun _ ↦ 0) (r.pc b20Offset).toBitVec) = BitVec.ofNat 64 0
-    from rfl, bytes_zero] at q3
-  have hpl : BytesAt st.data.dmem (r.off 1304) (v ++ u128Bytes i) :=
-    BytesAt.cat q1 (BytesAt.cat q2 q3 (by simp [NativeRustc.length_wordBytes])) (by rw [hv])
   -- the address
-  have p1 := frame_write_val hm1 (o := 144) (n := 4) (v := .un .trunc .W32 (.reg .r13)) (by decide)
+  have p1 := frame_write_val hm1 (o := 186) (n := 1) (v := .lit 0) (by decide) (by decide +kernel)
+  have p2 := frame_write_val hm1 (o := 187) (n := 8) (v := .lit 0) (by decide) (by decide +kernel)
+  have p3 := frame_write_val hm1 (o := 195) (n := 1) (v := .lit 0) (by decide) (by decide +kernel)
+  have p4 := frame_copiesLoads hm1 (o := 196) (o' := 68) (n := 4) (by decide) (by decide +kernel)
+    (length_be32 r.e) hK.2.1.2.2.2.1
+  have p5 := frame_copiesLoads hm1 (o := 200) (o' := 172) (n := 4) (by decide) (by decide +kernel)
+    (length_be32 _) hK.2.2.2
+  have p6 := frame_write_val hm1 (o := 204) (n := 4)
+    (v := .un .trunc .W32 (.un .bswap .W32 (.un .trunc .W32 (.reg .rbx)))) (by decide)
     (by decide +kernel)
-  have p2 := frame_write_val hm1 (o := 148) (n := 2) (v := .lit 0) (by decide) (by decide +kernel)
-  have p3 := frame_write_val hm1 (o := 150) (n := 1) (v := .lit 0) (by decide) (by decide +kernel)
-  have p4 := frame_write_val hm1 (o := 151) (n := 1) (v := stepByteSym) (by decide)
-    (by decide +kernel)
-  have p5 := frame_write_val hm1 (o := 152) (n := 8) (v := .lit 0) (by decide) (by decide +kernel)
-  have e1 : (Sym.un .trunc .W32 (.reg .r13)).eval (r.env m (fun _ ↦ 0) (r.pc b20Offset).toBitVec) =
-      UnOp.apply .trunc .W32 (BitVec.ofNat 64 r.e.toNat) := by
-    show UnOp.apply .trunc .W32 (m.regs.get64 .r13) = _
-    rw [show m.regs.get64 .r13 = r.eReg from h13]
-    rfl
-  have e0 : (Sym.lit 0).eval (r.env m (fun _ ↦ 0) (r.pc b20Offset).toBitVec) = BitVec.ofNat 64 0 :=
-    rfl
-  rw [e1, bytes_trunc32] at p1
-  rw [e0, bytes_zero] at p2 p3 p5
-  rw [bytes_stepByte (env := r.env m (fun _ ↦ 0) (r.pc b20Offset).toBitVec) hpos h14] at p4
-  have hadr : BytesAt st.data.dmem (r.off 144) (address ((tweak 1 0 r.e).withStep pos)) := by
-    rw [address_step]
-    exact BytesAt.cat p1 (BytesAt.cat p2 (BytesAt.cat p3 (BytesAt.cat p4 p5 rfl) rfl) rfl) rfl
-  have h0 : Run.RegIs st.data .rdi (r.off 280) := regIs_ptr hm1 rfl
+  have e0 : (Sym.lit 0).eval (r.env m (fun _ ↦ 0) (r.pc b15Offset).toBitVec) =
+      BitVec.ofNat 64 0 := rfl
+  rw [e0, bytes_zero] at p1 p2 p3
+  have ht : (UnOp.apply .trunc .W32 (BitVec.ofNat 64 j)).toNat = j := by
+    simp only [UnOp.apply, ext, Sym.low, BitVec.toNat_setWidth, BitVec.toNat_ofNat,
+      show Width.W32.bits = 32 from rfl]
+    omega
+  have e6 : (List.range 4).map (byteOf ((Sym.un .trunc .W32 (.un .bswap .W32
+      (.un .trunc .W32 (.reg .rbx)))).eval (r.env m (fun _ ↦ 0) (r.pc b15Offset).toBitVec))) =
+      be32 j.toUInt32 := by
+    show (List.range 4).map (byteOf (UnOp.apply .trunc .W32 (UnOp.apply .bswap .W32
+      (UnOp.apply .trunc .W32 (m.regs.get64 .rbx))))) = _
+    rw [show m.regs.get64 .rbx = BitVec.ofNat 64 j from hbx, bytes_bswap32 (by omega), ht]
+  rw [e6] at p6
+  have hadr : BytesAt st.data.dmem (r.off 186) (adrs 0 r.e i.toUInt32 j.toUInt32) := by
+    rw [adrs_chain]
+    exact BytesAt.cat p1 (BytesAt.cat p2 (BytesAt.cat p3 (BytesAt.cat p4 (BytesAt.cat p5 p6
+      rfl) rfl) rfl) rfl) rfl
+  have h0 : Run.RegIs st.data .rdi (r.off 704) := regIs_ptr hm1 rfl
   have h1 := toNat_of_lit hm1 (y := .rsi) (c := 0) rfl (by decide)
   have h2 := toNat_of_lit hm1 (y := .rdx) (c := 344) rfl (by decide)
   refine call_then hpc hc.2.1 (r.memset_pre hpre hK1.1 h0 h2 (by decide))
     fun st2 hpc2 hrsp2 hpost ↦ ?_
   obtain ⟨hz, hout, hS⟩ := r.memset_out h0 h2 hpost
   rw [h1] at hz
-  have hK2 := Keep.of_call hpre hx hE hK1 hS hrsp2 (a := 280) (n := 344)
+  have hK2 := Keep.of_call hpre hx hE hK1 hS hrsp2 (a := 704) (n := 344)
     (by unfold Scratch; omega) (by decide) hout
-  have kept2 := fun {o : Nat} {bs : List UInt8} (ho : o + bs.length ≤ 4776)
-      (hd : o + bs.length ≤ 280 ∨ 624 ≤ o) (h : BytesAt st.data.dmem (r.off o) bs) ↦
-    kept_of_call hpre hK1.1 (a := 280) (n := 344) (by unfold Scratch; omega) (by decide) hout
+  have kept2 := fun {o : Nat} {bs : List UInt8} (ho : o + bs.length ≤ 5688)
+      (hd : o + bs.length ≤ 704 ∨ 1048 ≤ o) (h : BytesAt st.data.dmem (r.off o) bs) ↦
+    kept_of_call hpre hK1.1 (a := 704) (n := 344) (by unfold Scratch; omega) (by decide) hout
       ho hd h
-  have hz0 : BytesAt st2.data.dmem (r.off 280) (List.replicate 200 0) := by
-    have := take_of_bytesAt hz 200
-    rwa [List.take_replicate, show min 200 344 = 200 from rfl] at this
-  have hz616 : BytesAt st2.data.dmem (r.off 616) ((List.range 8).map (byteOf (BitVec.ofNat 64 0))) := by
-    rw [bytes_zero]
-    have := BytesAt.slice hz 336 8
-    rw [Run.off_add, List.drop_replicate, List.take_replicate] at this
-    exact this
-  have hlenA : (address ((tweak 1 0 r.e).withStep pos)).length = 16 := by
-    simp [address_step, length_u32Bytes]
-  have hlenP : (v ++ u128Bytes i).length = 32 := by
-    simp [hv, u128Bytes, NativeRustc.length_wordBytes]
-  exact pc_at (a := r.pc b20Offset) (by rw [hpc2]; rfl)
-    (seg_b20 hp hc hpre hx hE hpos hlenA hlenP hK2
-      (RegIs.of_saved hS rfl (regIs_reg hm1 rfl h14)) (RegIs.of_saved hS rfl (regIs_ptr hm1 rfl))
-      (RegIs.of_saved hS rfl (regIs_reg hm1 rfl hbp)) (RegIs.of_saved hS rfl (regIs_reg hm1 rfl h12))
-      hz616 hz0 (kept2 (by rw [hlenA]; decide) (by rw [hlenA]; decide) hadr)
-      (kept2 (by rw [hlenP]; decide) (by rw [hlenP]; decide) hpl) cont)
+  have hlenA := length_adrs 0 r.e i.toUInt32 j.toUInt32
+  exact pc_at (a := r.pc b15Offset) (by rw [hpc2]; rfl)
+    (seg_b15 hp hc hpre hx hE hj hlenA hv hK2
+      (RegIs.of_saved hS rfl (regIs_reg hm1 rfl hbx))
+      (RegIs.of_saved hS rfl (regIs_reg hm1 rfl h15))
+      (RegIs.of_saved hS rfl (regIs_ptr hm1 rfl))
+      (RegIs.of_saved hS rfl (regIs_reg hm1 rfl h13)) hz
+      (kept2 (by rw [hlenA]; decide) (by rw [hlenA]; decide) hadr)
+      (kept2 (by rw [hv]; decide) (by rw [hv]; decide) hpl) cont)
 
 end
 
