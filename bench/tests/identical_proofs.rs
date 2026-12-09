@@ -304,3 +304,63 @@ fn keccak_rows_run_identically() {
     assert_eq!(kp_cont.word(), None);
     assert!(keccak_program([3, 4, 5, 6, 7, 8], kp_cont, E::new(0, 0), vec![]).is_err());
 }
+
+/// A `KECCAK`'s hinted value popped by a `KeccakFree` hint on an earlier instruction, with a long stream popped in
+/// between, where experimental's walk may stop: both provers carry the value to the `KECCAK` and prove alike.
+#[test]
+fn a_hinted_value_crosses_a_walk_stop() {
+    let mut prog: Vec<Op> = (2..14)
+        .map(|o| Op::Set {
+            o,
+            k: E::new(if o == 3 { 1 << 16 } else { u64::from(o) }, 0),
+        })
+        .collect();
+    let dig = KeccakFlags {
+        dig: true,
+        w0: true,
+        ..Default::default()
+    };
+    prog.push(Op::Keccak {
+        m: [2, 3, 4, 5, 6, 7],
+        run: 8,
+        b8: 10,
+        tok: 0,
+        out: 20,
+        imm: 0,
+        flags: dig,
+    });
+    while prog.len() < 16 {
+        prog.push(Op::Set { o: 12, k: E::new(12, 0) });
+    }
+    let hints = [
+        (10, vec![RHint::KeccakFree { name: "v".into() }]),
+        (
+            11,
+            vec![RHint::WitnessStack {
+                name: "w".into(),
+                base: 14,
+                len: 1,
+            }],
+        ),
+    ];
+    let program = Program::new(CompiledProgram {
+        prog,
+        hints: hints.into(),
+        main_frame: 32,
+        fn_ranges: Vec::new(),
+        src_lines: Vec::new(),
+    })
+    .unwrap();
+    let witness = vec![
+        ("v".to_string(), vec![vec![E::new(1, 2), E::new(3, 0)]]),
+        ("w".to_string(), (0..40).map(|i| vec![E::new(i, 0)]).collect()),
+    ];
+    let public_input = [E::new(7, 0), E::new(9, 0)];
+    let stable = prove::<StableProver>(&program, public_input, &witness, 1);
+    let statement = verifier::Digest::from_halves(public_input[0], public_input[1]).0;
+    verifier::verify_execution(program.bytecode(), &statement, stable.as_ref().unwrap()).unwrap();
+    for tier in __tiers_here() {
+        let experimental = __with_tier(tier, || prove::<ExperimentalProver>(&program, public_input, &witness, 1));
+        assert!(experimental == stable, "{tier:?}: the provers disagree");
+    }
+}
