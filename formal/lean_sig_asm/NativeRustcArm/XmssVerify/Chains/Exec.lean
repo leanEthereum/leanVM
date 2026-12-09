@@ -8,16 +8,17 @@ public meta import NativeRustcArm.Code.Xmss.XmssVerify
 
 The symbolic states the chains' proof starts blocks from and the executor's results
 (`run_b<k>`). A step's blocks run in the frame (region 0, SP its base, `frameS`) with X29, X19,
-X23, X25, X28 known (`keptK`); where the proof knows a hasher's `buf_len`, the start state holds it
-as a literal write, so the executor folds the branches: the full-buffer blocks `b19`, `b27`, `b36`
-and the `slice_index_fail` branches are never reached. Two blocks index the frame by the chain
-`i` in X27:
-- `b16` (`.LXmssVerify_7`) reads the digit at `2640 + i` and the chain value at `60 + 16 i` into
-  `3752`: region 0 the 64 digits (SP `ptr 0 (-2640)`, X27 below 64), region 1 the chain value
-  (the alias of `SP + 60 + (X27 << 4)`), region 2 the 16 bytes at `3752`;
-- `b15` (`.LXmssVerify_6`) stores the chain's end, the 16 bytes at `3752`, at `2704 + 16 i`:
-  region 0 the bytes `3744 .. 3776` (SP `ptr 0 (-3744)`), region 1 the end (the alias of
-  `SP + 2704 + (X27 << 4)`).
+X23, X24, X26 known (`keptK`); where the proof knows a hasher's `buf_len`, the start state holds it
+as a literal write, so the executor folds the branches: the full-buffer blocks `b14`, `b22`, `b31`
+and the `slice_index_fail` blocks `b39`, `b40`, `b76` are never reached. Two blocks index the
+frame by the chain `i` in X27, `X27 * 18` plus a pointer (`maddSym`):
+- `b10` (`.LXmssVerify_7`) reads the digit at `3256 + i` and the chain value at `640 + 18 i` into
+  `5000`: region 0 the bytes `4992 .. 5024` (SP `ptr 0 (-4992)`), region 1 the chain values'
+  address at `8`, region 2 the 72 digits (X10, X27 below 72), region 3 the chain value (the alias
+  of `X27 * 18` plus the address at `8`);
+- `b9` (`.LXmssVerify_6`) stores the chain's end, the 18 bytes at `5000`, at `3328 + 18 i` and at
+  `1960`: region 0 the bytes `4992 .. 5024`, region 1 the bytes `1960 .. 1978`, region 2 the end
+  (the alias of `X27 * 18` plus `SP + 3328`).
 
 `after ds S` is the state `exec ds S` ends in.
 -/
@@ -40,78 +41,80 @@ theorem exec_after {ds ds' : List Directive} {S S₁ : SState} {x : Exit}
   rw [after, h] at h'
   exact h'
 
-/-- The registers the chains keep: X29 the saved registers, hasher B's buffer X28, its clone's
-X19, `136` in X23, the step's address X25. -/
+/-- The registers the chains keep: X29 the saved registers, hasher A's buffer X26, its clone's
+X19, the step's address X23, `136` in X24. -/
 def keptK : List (XReg × Sym) :=
-  [(.X29, .ptr 0 4688), (.X19, .ptr 0 4000), (.X23, .lit 136), (.X25, .ptr 0 4528),
-    (.X28, .ptr 0 1816)]
+  [(.X29, .ptr 0 5568), (.X19, .ptr 0 5280), (.X23, .ptr 0 5056), (.X24, .lit 136),
+    (.X26, .ptr 0 2160)]
 
 /-- The frame (region 0), SP its base, the registers `k` and `keptK`. -/
-def frameS (k : List (XReg × Sym)) : SState := init [(4784, true)] (.ptr 0 0) (k ++ keptK)
+def frameS (k : List (XReg × Sym)) : SState := init [(5664, true)] (.ptr 0 0) (k ++ keptK)
 
 /-- A literal 64-bit word in the frame. -/
 def litW (off v : Nat) : Write := ⟨0, off, 8, .lit v⟩
 
-/-- `s << 4`. -/
-def sh4Sym (s : Sym) : Sym := .un (.shift .LSL 4) .W64 s
+/-- `X27 * 18 + p`, chain `i`'s 18 bytes from `p`. -/
+def maddSym (p : Sym) : Sym := .bin .add .W64 (.bin .mul .W64 (.reg .X27) (.lit 18)) p
 
-/-- At `b15`: the bytes `3744 .. 3776`, the chain's end. -/
-def s15 : SState :=
-  init [(32, true), (16, false)] (.ptr 0 (-3744)) [] [] []
-    [(.bin .add .W64 (.ptr 0 (-1040)) (sh4Sym (.reg .X27)), 1, 0)]
+/-- At `b10`: the bytes `4992 .. 5024`, the chain values' address, the digits, the chain value;
+X10 the digits, X12 `18`, X27 below 72. -/
+def s10 : SState :=
+  init [(32, true), (8, false), (72, false), (18, false)] (.ptr 0 (-4992))
+    [(.X10, .ptr 2 0), (.X12, .lit 18)] [] [(.reg .X27, 72)]
+    [(.ptr 0 (-4984), 1, 0), (maddSym (.load 1 0 8), 3, 0)]
 
-/-- At `b16`: the digits, the chain value, the 16 bytes at `3752`; X10 the digits, X27 below 64. -/
-def s16 : SState :=
-  init [(64, true), (16, false), (16, false)] (.ptr 0 (-2640)) [(.X10, .ptr 0 0)] []
-    [(.reg .X27, 64)]
-    [(.bin .add .W64 (.ptr 0 (-2580)) (sh4Sym (.reg .X27)), 1, 0), (.ptr 0 1112, 2, 0),
-      (.ptr 0 1120, 2, 8)]
+/-- At `b9`: the bytes `4992 .. 5024`, the bytes `1960 .. 1978`, the chain's end. -/
+def s9 : SState :=
+  init [(32, true), (18, false), (18, false)] (.ptr 0 (-4992)) [] [] []
+    [(.ptr 0 (-3032), 1, 0), (.ptr 0 (-3024), 1, 8), (.ptr 0 (-3016), 1, 16),
+      (maddSym (.ptr 0 (-1664)), 2, 0)]
 
-/-- At `b18`, after `memset` of hasher B: X26 the key, B's `buf_len` zero. -/
-def s18 : SState := { frameS [(.X26, .ptr 0 16)] with mem := [litW 1952 0] }
+/-- At `b12`: X28 the digits. -/
+def s12 : SState := frameS [(.X28, .ptr 0 3256)]
 
-/-- After the address's `memcpy`: X20, X21, X22 the loop's, B's `buf_len` 16. -/
-def s26 : SState :=
-  { frameS [(.X20, .ptr 0 4528), (.X21, .lit 16), (.X22, .lit 16)] with mem := [litW 1952 16] }
+/-- After `memset` of hasher A: its `buf_len` zero. -/
+def s13 : SState := { frameS [] with mem := [litW 2296 0] }
 
-/-- After the clone: the clone's `buf_len` 32. -/
-def s30 : SState := { frameS [] with mem := [litW 4136 32] }
+/-- After the address's `memcpy`: X21, X22 the loop's, A's `buf_len` 18. -/
+def s21 : SState := { frameS [(.X21, .lit 22), (.X22, .lit 22)] with mem := [litW 2296 18] }
 
-/-- After the payload's `memcpy`: X20, X21, X22, X26 the loop's, the clone's `buf_len` 32. -/
-def s35 : SState :=
-  { frameS [(.X20, .ptr 0 3768), (.X21, .lit 32), (.X22, .lit 32), (.X26, .lit 32)] with
-    mem := [litW 4136 32] }
+/-- After the clone: the clone's `buf_len` 40. -/
+def s25 : SState := { frameS [] with mem := [litW 5416 40] }
 
-/-- From the state's copy back on: X22 the clone's `buf_len`, 64. -/
-def s39 : SState := frameS [(.X22, .lit 64)]
+/-- After the payload's `memcpy`: X21, X28 the loop's, the clone's `buf_len` 40. -/
+def s30 : SState := { frameS [(.X21, .lit 18), (.X28, .lit 18)] with mem := [litW 5416 40] }
+
+/-- From the state's copy back on: X22 the clone's `buf_len`, 58. -/
+def s34 : SState := frameS [(.X22, .lit 58)]
 
 end
 
 -- One declaration at a time, to bound the memory of this module's kernel checks, as the generated modules do (`RustcIngest.Core.sequential`).
 set_option Elab.async false
 
-sym_block run_b15 := exec b15 s15
-sym_block run_b16 := exec b16 s16
-sym_block run_b17 := exec b17 (frameS [])
-sym_block run_b18 := exec b18 s18
-sym_block run_b21 := exec b21 (after b18 s18)
-sym_block run_b23 := exec b23 (after b21 (after b18 s18))
-sym_block run_b24 := exec b24 (after b23 (after b21 (after b18 s18)))
-sym_block run_b25 := exec b25 (after b24 (after b23 (after b21 (after b18 s18))))
-sym_block run_b26 := exec b26 s26
-sym_block run_b22 := exec b22 (after b26 s26)
-sym_block run_b29 := exec b29 (after b22 (after b26 s26))
+sym_block run_b10 := exec b10 s10
+sym_block run_b9 := exec b9 s9
+sym_block run_b11 := exec b11 (frameS [])
+sym_block run_b12 := exec b12 s12
+sym_block run_b13 := exec b13 s13
+sym_block run_b16 := exec b16 (after b13 s13)
+sym_block run_b18 := exec b18 (after b16 (after b13 s13))
+sym_block run_b19 := exec b19 (after b18 (after b16 (after b13 s13)))
+sym_block run_b20 := exec b20 (after b19 (after b18 (after b16 (after b13 s13))))
+sym_block run_b21 := exec b21 s21
+sym_block run_b17 := exec b17 (after b21 s21)
+sym_block run_b24 := exec b24 (after b17 (after b21 s21))
+sym_block run_b25 := exec b25 s25
+sym_block run_b27 := exec b27 (after b25 s25)
+sym_block run_b28 := exec b28 (after b27 (after b25 s25))
+sym_block run_b29 := exec b29 (after b28 (after b27 (after b25 s25)))
 sym_block run_b30 := exec b30 s30
-sym_block run_b32 := exec b32 (after b30 s30)
-sym_block run_b33 := exec b33 (after b32 (after b30 s30))
-sym_block run_b34 := exec b34 (after b33 (after b32 (after b30 s30)))
-sym_block run_b35 := exec b35 s35
-sym_block run_b31 := exec b31 (after b35 s35)
-sym_block run_b38 := exec b38 (after b31 (after b35 s35))
-sym_block run_b39 := exec b39 s39
-sym_block run_b40 := exec b40 (after b39 s39)
-sym_block run_b41 := exec b41 s39
-sym_block run_b42 := exec b42 (frameS [])
-sym_block run_b43 := exec b43 (frameS [])
+sym_block run_b26 := exec b26 (after b30 s30)
+sym_block run_b33 := exec b33 (after b26 (after b30 s30))
+sym_block run_b34 := exec b34 s34
+sym_block run_b35 := exec b35 (after b34 s34)
+sym_block run_b36 := exec b36 s34
+sym_block run_b37 := exec b37 (frameS [])
+sym_block run_b38 := exec b38 (frameS [])
 
 end NativeRustcArm.XmssVerifyProof.Chains
