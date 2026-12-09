@@ -16,11 +16,11 @@ The symbolic states its proof starts blocks from and the executor's results (`ru
 - `entryS`, at the entry (`b0`, ending in an indirect `memcpy` call): region 0 the frame
   (RSP at 384), region 1 the hasher, region 2 the loader's `memcpy` slot;
 - `copyS`, after the first `memcpy` (`b1`, `b2`, `b3`, ending in an indirect `memset` call):
-  region 0 the frame, region 1 the hasher (R15), region 2 the loader's `memset` slot;
+  region 0 the frame, region 1 the hasher (R14), region 2 the loader's `memset` slot;
 - `setS`, after `memset` (`b4`, ending in an indirect `memcpy` call): likewise with the
-  `memcpy` slot, R15 the hasher's buffer;
+  `memcpy` slot, R14 the hasher's buffer;
 - `padS`, after the second `memcpy` (`b5`'s first instruction, `b5a`: `PAD_FIRST` XORed into the
-  byte after the buffered ones): region 0 that byte, at RSP + R14 + 8;
+  byte after the buffered ones): region 0 that byte, at RSP + R15 + 8;
 - `xorS`, after it (the rest of `b5`, `b5b`: `PAD_LAST`, the block's lanes XORed into the state's,
   ending in `callq keccak_f`; its writes `finMem`, `findWrite_finMem`): region 0 the frame;
 - `outS`, after `keccak_f` (`b6`: the digest copied out, the epilogue, `retq`): region 0 the frame,
@@ -64,18 +64,18 @@ def entryS : SState :=
 
 /-- After the first `memcpy`. -/
 def copyS : SState :=
-  (init [392, 344, 8] [(.rsp, .ptr 0 8), (.r15, .ptr 1 0)]
+  (init [392, 344, 8] [(.rsp, .ptr 0 8), (.r14, .ptr 1 0)]
     (aliases := [(.gotSlot "memset", 2, 0)])).withKnownBytes 2 0 8 (.label "memset")
 
 /-- After `memset`. -/
 def setS : SState :=
-  (init [392, 344, 8] [(.rsp, .ptr 0 8), (.r12, .ptr 0 16), (.r15, .ptr 1 200)]
+  (init [392, 344, 8] [(.rsp, .ptr 0 8), (.r12, .ptr 0 16), (.r14, .ptr 1 200)]
     (aliases := [(.gotSlot "memcpy", 2, 0)])).withKnownBytes 2 0 8 (.label "memcpy")
 
-/-- The address `8(%rsp,%r14)`. -/
-def padAddr : Sym := .bin .add .W64 (.bin .add .W64 (.reg .rsp) (.reg .r14)) (.lit 8)
+/-- The address `8(%rsp,%r15)`. -/
+def padAddr : Sym := .bin .add .W64 (.bin .add .W64 (.reg .rsp) (.reg .r15)) (.lit 8)
 
-/-- After the second `memcpy`: the byte at `8(%rsp,%r14)` (region 0). -/
+/-- After the second `memcpy`: the byte at `8(%rsp,%r15)` (region 0). -/
 def padS : SState := init [1] [] (aliases := [(padAddr, (0, 0))])
 
 /-- After `PAD_FIRST`. -/
