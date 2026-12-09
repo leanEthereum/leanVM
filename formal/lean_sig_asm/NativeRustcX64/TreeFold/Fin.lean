@@ -189,7 +189,7 @@ theorem b6_spec (hp : Placed code k) {m0 m : MachineData} (hpre : TreeFoldPre m0
     q40 (addr_eq (a := fr m0) (c := 24) (d := 16) (e := 40) (by decide))
   have hn : env.load 0 80 8 = reg m0 .r9 :=
     load_of_wordAt (by rw [hbase0, hmem]; exact hinv.nP)
-  have hn10 := g.n10
+  have hnLe := g.nLe
   have hnW : (reg m0 .r9).toNat = nOf m0 := rfl
   have hoff : b6Offset + b6.length = b7Offset := by decide +kernel
   have hc : (SBool.not (SBool.cmp CmpOp.eq Width.W64 (Sym.load 0 80 8) (Sym.reg Reg64.r13))).eval env =
