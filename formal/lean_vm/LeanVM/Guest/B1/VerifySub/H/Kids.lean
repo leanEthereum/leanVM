@@ -45,8 +45,9 @@ On the own buffers' first words `bs` (allocation order, `vb bs i`) and the expon
 14. `check_opening_terminal`.
 
 Token words are free (option T): a token the caller makes is `tk i`, a callee's comes from its
-results (`pv`). `verify_tables`', `open_stacked`'s and the terminal's callees are the slots of
-`VsKidSlots`, which their completeness statements fill.
+results (`pv`); every other argument is the honest value, which the callees' `Out`s pin.
+`verify_tables`', `open_stacked`'s and the terminal's callees are the slots of `VsKidSlots`
+(`H/Slots`' `honQ` on an honest child).
 -/
 
 namespace LeanVM.Guest.B1.VerifySub
@@ -117,6 +118,11 @@ def oodZ : List E := challengeOf S.oodSt :: ((⟨S.oodSt, []⟩ : Fs).squeezeN (
 /-- The batching challenge. -/
 def lam : E := S.s7.squeeze.1
 
+/-- The ring map's grind's nonce, permutation and challenges. -/
+def ringN : E := S.xsR.getD 0 0
+def ringSt : KeccakState := S.s6.nonceState S.ringN
+def rchs : List E := challengeOf S.ringSt :: ((⟨S.ringSt, []⟩ : Fs).squeezeN 15).1
+
 /-! ## The cursors -/
 
 variable (bs : List ℕ)
@@ -171,30 +177,30 @@ noncomputable def kids (sqE : ℕ) (tk : ℕ → E) (Q : VsKidSlots) : List KidD
       [(vb bs 1 + 11, [S.oodV, S.busN]), (vb bs 7, [S.oodV])], fun rets _ ↦ rets.length = 4 ∧
         rets.getD 0 0 = challengeOf (S.s2.nonceState S.busN) ∧ rets.getD 1 0 = powCell (S.s2.nonceState S.busN) ∧
         rets.getD 3 0 = ptr (cG bs)⟩,
-    fun pv ↦ ⟨busGrindNames.getD (S.d - 20) 0, true,
-      [(pv.getD 6 ([], [])).1.getD 1 0, ptr sqE * gen ^ winTabAt], vsExpLin sqE, Returns [0]⟩,
+    fun _ ↦ ⟨busGrindNames.getD (S.d - 20) 0, true,
+      [powCell (S.s2.nonceState S.busN), ptr sqE * gen ^ winTabAt], vsExpLin sqE, Returns [0]⟩,
     fun _ ↦ ⟨fn_idx% «verify_bus_gkr», true,
       [tk 1, ptr (cG bs), gen ^ S.d, ptr (vb bs 5), ptr sqE * gen ^ winTabAt, ptr (vb bs 1)],
       [(cG bs, S.xsG), (vb bs 5, S.rG.2.1)],
       Tables.VbgOut (tk 2) (ptr (cG bs) * gen ^ S.xsG.length) S.rG.2.2⟩,
     Q.vt,
     fun pv ↦ ⟨fn_idx% «verify_shift», true,
-      [(vtRes pv).getD 0 0, (vtRes pv).getD 1 0, gen ^ S.τ, ptr (vb bs 9), ptr (S.cL bs),
+      [(vtRes pv).getD 0 0, ptr (S.cSh bs), gen ^ S.τ, ptr (vb bs 9), ptr (S.cL bs),
         ptr (vb bs 14), ptr (vb bs 15), ptr sqE * gen ^ winTabAt],
       [(S.cSh bs, S.xsSh), (vb bs 9, (shiftIn S.claims).1),
         (S.cL bs, (shiftIn S.claims).2.1 ++ (shiftIn S.claims).2.2.2 ++ (shiftIn S.claims).2.2.1),
         (vb bs 14, S.sh.1), (vb bs 15, vshWts S.s5.state (shiftIn S.claims).1 S.sh.1)],
       Returns [tk 3, ptr (S.cSh bs) * gen ^ S.xsSh.length, S.sh.2.2.2, S.sh.2.1.2]⟩,
     fun pv ↦ ⟨fn_idx% «verify_keccak», true,
-      [(shRes pv).getD 0 0, (shRes pv).getD 1 0, gen ^ S.τ, ptr (vb bs 14), ptr (vb bs 15),
-        (shRes pv).getD 2 0, (shRes pv).getD 3 0, ptr (vb bs 12), ptr (vb bs 13),
+      [(shRes pv).getD 0 0, ptr (S.cK bs), gen ^ S.τ, ptr (vb bs 14), ptr (vb bs 15),
+        S.sh.2.2.2, S.sh.2.1.2, ptr (vb bs 12), ptr (vb bs 13),
         ptr (sqE + winTabAt), ptr (vb bs 1)],
       [(S.cK bs, S.xsKk), (vb bs 14, S.sh.1 ++ ((⟨S.sSh.state, [(S.sh.2.2.2, dsObserve)]⟩ : Fs).squeezeN 1).1),
         (vb bs 15, vshWts S.s5.state (shiftIn S.claims).1 S.sh.1), (vb bs 12, S.kc.2.1),
         (vb bs 13, S.kc.2.2), (sqE + winTabAt, winTabWords)],
       Returns [tk 4, ptr (S.cK bs) * gen ^ S.xsKk.length]⟩,
     fun _ ↦ ⟨fn_idx% «ring_switch_target», true, [ptr (vb bs 13), ptr (vb bs 16)],
-      [(vb bs 13, S.kc.2.2)], fun rets _ ↦ rets = [S.rs.1]⟩,
+      [(vb bs 13, S.kc.2.2), (vb bs 16, S.rchs)], fun rets _ ↦ rets = [S.rs.1]⟩,
     Q.os,
     Q.term]
 

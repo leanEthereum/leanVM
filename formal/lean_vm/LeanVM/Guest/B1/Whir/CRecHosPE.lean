@@ -7,7 +7,7 @@
 
 module
 
-public import LeanVM.Guest.B1.Whir.CRecHosOs
+public import LeanVM.Guest.B1.Whir.CRecHosK
 import LeanVM.Guest.B1.Place.ArmPops
 import LeanVM.Guest.B1.Place.ArmWithin
 import LeanVM.Guest.B1.Place.ArmExactAll
@@ -21,6 +21,8 @@ public import LeanVM.Guest.B1.Whir.CHonest
 public import LeanVM.Guest.B1.Place.ArmLift
 import LeanVM.Guest.B1.VerifySub.ChildPopsHon
 import LeanVM.Guest.B1.VerifySub.GroupOrderCol
+import LeanVM.Guest.B1.VerifySub.CompleteBP
+import LeanVM.Guest.B1.VerifySub.CompletePops
 import LeanVM.Guest.B1.VerifySub.H.KidsB
 import LeanVM.Guest.B1.VerifySub.H.TermCtx
 import LeanVM.Guest.B1.Whir.Sound
@@ -29,8 +31,7 @@ import LeanVM.Facts.Layout
 /-!
 # `verify_sub`, popping its hints, every node exact
 
-`vs_hos_ofE`: from `open_stacked_completeAtBPE_Spec` (`Whir/CRecHosOs`), on segments whose query steps are
-the child's, the `hos` `verify_sub_completeBTPE` takes. `VsKidsExact`: `verify_keccak`
+`vs_hos_ofE` (`Whir/CRecHosK`) gives the `hos` `verify_sub_completeBTPE` takes. `VsKidsExact`: `verify_keccak`
 (`VkCompleteAtBKE`), `verify_shift` (`VshKidExact`) and `open_stacked` by trees exact on the memory, and
 `verify_tables`' own computed hints exact at its honest valuation (`VtOwnExact`; its callees are `vt_callees_ok`, the
 terminal `ChildSegs.term_kidBWE`); `vs_kids_exact_of_vk`: from `verify_keccak`'s and `verify_shift`'s alone.
@@ -47,62 +48,6 @@ open LeanVM.Node LeanVM.Guest.Memory
 @[expose] public section
 
 variable {fs : FnId → ℕ} {cert : FnId → V → ℕ}
-
-/-- **The exponent tables hold the split tables.** -/
-theorem splitTabs_vsExp {rd : Reader} {sqE : ℕ} (h : Main.MemL rd (vsExpLin sqE)) :
-    SplitTabs rd (ptr sqE * gen ^ winTabAt) := by
-  have hr : ∀ o < 3052, LoadHolds rd (ptr sqE) o (expTabWord o) := by
-    intro o ho
-    have := h _ List.mem_cons_self o (by rw [length_expTabAllWords]; exact ho)
-    simpa [expTabAllWords] using this
-  exact splitTabs_of_expSplitTab ((expTabAll_iff rd _).2 hr).2.2
-
-/-- **`verify_sub_completeBTPE`'s `hos`**, from `open_stacked_completeAtBPE_Spec`. -/
-theorem vs_hos_ofE (hP : open_stacked_completeAtBPE_Spec) {bytecode : List K}
-    (hbl : bytecode.length = 2 ^ 23) {iv : Digest256} {c : Child}
-    (S : ChildSegs bytecode iv c) (hS : SegSteps S)
-    (hvd : verifyDeferred bytecode iv (Node.statementDigest iv c.statement)
-      c.freshClaim c.proof = true)
-    {κ : ℕ} (hκ : 11 ≤ κ) (hrf : Lift.RunsFit fs cert) (hcons : RunsConsec cert) (hinj : RunsInj cert)
-    (W : VsWordsOs fs) (bs : List ℕ) (sqE : ℕ) (pv : List (List E × Main.Layout)) :
-    CompleteAtDTBR fs cert κ (Whir.openName S.μs) ((S.kids bs sqE).getD 13 noKid pv).Lin
-      ((S.kids bs sqE).getD 13 noKid pv).args ((S.kids bs sqE).getD 13 noKid pv).Out
-      (fun rd t => (vsPos bytecode iv c S.layout.stackLanes rd t ∧
-        OsWithin fs W.Bnd (S.μs - Whir.minOpenLog) t) ∧ t.Every (ExactAt coreProgram rd))
-      (osBosAt fs W.Bnd S.μs) := by
-  have hlanes := S.stackLanes_placed hbl
-  have hexp : ∀ q ∈ vsExpLin sqE, q ∈ [(S.cW bs, S.xsW), (sqE, expTabAllWords)] := fun q hq ↦ by
-    simp only [vsExpLin, List.mem_singleton] at hq
-    simp [hq]
-  have h : CompleteAtDTBR fs cert κ (B1.Whir.openName S.μs) [(S.cW bs, S.xsW), (sqE, expTabAllWords)]
-      (B1.Whir.rateSel S.rate :: capOf S.s7.perm ++ [S.target, (digestHalves S.root).1,
-        (digestHalves S.root).2, gen ^ Tables.stackTotal S.kappas, ptr (S.cW bs),
-        ptr sqE * gen ^ winTabAt, ptr sqE]) (vsOsOut S.μs S.w)
-      (fun rd t => (OsPopsT S.μs S.rate (committedLanes (Tables.stackTotal S.kappas) S.μs) S.target S.s7.perm
-        S.root S.xsW (Coverage.childOpenings bytecode iv c) S.w rd t ∧
-        OsWithin fs W.Bnd (S.μs - Whir.minOpenLog) t) ∧
-        t.Every (ExactAt coreProgram rd)) (osBosAt fs W.Bnd S.μs) :=
-    hP S.μs S.rate (Tables.stackTotal S.kappas) S.hmu20 S.hmu30 S.hr1 S.hr4 (S.placed_bounds hbl).1
-      (S.placed_bounds hbl).2 fs cert κ W.Bnd hrf hcons hinj hκ W.hleaf W.hlq W.hfs W.htl
-      S.s7.perm S.root S.target (ptr (S.cW bs))
-      (ptr sqE * gen ^ winTabAt) sqE S.xsW (Coverage.childOpenings bytecode iv c) S.w S.s' S.roots'
-      (hlanes ▸ S.runW) (hlanes ▸ S.agreeW) _
-      (fun _ _ hL ↦ ⟨hL (S.cW bs, _) List.mem_cons_self, winTabs_vsExp fun q hq ↦ hL q (hexp q hq)⟩)
-      (sqE + winTabAt)
-      ⟨ofK_addr_mul_gen_pow sqE winTabAt, fun _ _ hL ↦ splitTabs_vsExp fun q hq ↦ hL q (hexp q hq),
-        fun e he ↦ ⟨(sqE, expTabAllWords), by simp, by simp only; omega, by
-          simp only [length_expTabAllWords, winTabAt, splitTab, splitTabLen] at he ⊢; omega⟩⟩
-      (fun rd hL q hq ↦ by
-        simp only [log2Lin, List.mem_singleton] at hq
-        subst hq
-        exact subOf_memL hL (subOf_expTableWords hexp))
-      (fun i ⟨q, hq, h1, h2⟩ ↦ by
-        simp only [log2Lin, List.mem_singleton] at hq
-        subst hq
-        exact subOf_region (subOf_expTableWords hexp) h1 h2)
-  refine h.mono le_rfl fun rd t ⟨⟨⟨cfg, Ls, hR, hst, hss⟩, hW⟩, hE⟩ ↦ ⟨⟨?_, hW⟩, hE⟩
-  rw [← hlanes] at hR hst hss
-  exact hss.trans (child_merkle_sameStreams S hS hvd hR rfl hst)
 
 /-- **What `verify_sub`'s exactness still needs**: the certificates' frame runs holding one value a cell
 (`RunsInj`, which `opening_queries` takes), `verify_keccak` within `Bvk`, `verify_shift` within `W.Bsh`
@@ -129,8 +74,8 @@ theorem verify_sub_completeBTPE {bytecode : List K} (hbl : bytecode.length = 2 ^
     (S : ChildSegs bytecode iv c) (sqE outE : ℕ) (Lin : Main.Layout)
     (hst : (Coverage.childStream bytecode iv c).length ≤ Coverage.childStreamCap)
     (hexp : ∀ q ∈ vsExpLin sqE, q ∈ Lin) (hout : (outE, BytecodeClaim.toWords c.freshClaim) ∈ Lin)
-    (hos : ∀ bs pv, CompleteAtDTBR fs cert κ (Whir.openName S.μs) ((S.kids bs sqE).getD 13 noKid pv).Lin
-      ((S.kids bs sqE).getD 13 noKid pv).args ((S.kids bs sqE).getD 13 noKid pv).Out
+    (hos : ∀ bs pv, CompleteAtDTBR fs cert κ (Whir.openName S.μs) ((S.honQ bs sqE S.tkH).os pv).Lin
+      ((S.honQ bs sqE S.tkH).os pv).args ((S.honQ bs sqE S.tkH).os pv).Out
       (fun rd t => (vsPos bytecode iv c S.layout.stackLanes rd t ∧
         OsWithin fs W.Bnd (S.μs - Whir.minOpenLog) t) ∧ t.Every (ExactAt coreProgram rd))
       (osBosAt fs W.Bnd S.μs)) :
@@ -140,8 +85,8 @@ theorem verify_sub_completeBTPE {bytecode : List K} (hbl : bytecode.length = 2 ^
         t.Every (ExactAt coreProgram rd))
       (vsBoundAt W Bvk S.μs S.rate) := by
   refine CompleteAtDTBR.monoV (verify_sub_completeBTGE hbl W hκ hK.vk hK.vsh S sqE outE Lin hst hexp hout
-    (fun _ _ ↦ S.cp_kidBP hbl (by omega) _ _) (fun B => S.vt_kidBWPE hbl (by omega) W hK.vt B) hos (fun _ _ h ↦ h.2)
-    (fun bs pv => S.term_kidBWE hbl (by omega) W bs sqE pv)) le_rfl
+    (fun _ _ ↦ S.cp_kidBP hbl (by omega) _ _) (fun bs pv => S.vt_kidBWPE hbl (by omega) W hK.vt bs sqE S.tkH pv) hos (fun _ _ h ↦ h.2)
+    (fun bs pv => S.term_kidBWE hbl (by omega) W bs sqE S.tkH pv)) le_rfl
     fun rd t rets hv ⟨⟨hT, σ, ks, e, hQn, hKq⟩, hE⟩ ↦ ?_
   subst e
   obtain ⟨b, outs, rfl, hB⟩ := hQn
@@ -156,16 +101,27 @@ theorem verify_sub_completeBTPE {bytecode : List K} (hbl : bytecode.length = 2 ^
     exact hKq t hm ⟨a, r, hvt'⟩
   refine ⟨⟨hT, ?_⟩, hE⟩
   have hlay : S.layout = Tables.layoutOf bytecode S.logMem S.rowsN := S.hlayout
-  refine himpl ?_ ?_ ((hQ tos (by simp)).2.2 nos).1
-  · rw [(hQ tcp (by simp)).1 ncp, hlay, colGroupOrder_layoutOf hbl S.logMem S.hrowsL]
+  have hos' := ((hQ tos (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ List.mem_cons_self))).2.2 nos).1
+  have hcp' := (hQ tcp List.mem_cons_self).1 ncp
+  have hvt' := (hQ tvt (List.mem_cons_of_mem _ List.mem_cons_self)).2.1 nvt
+  have h1 : tcp.pops coreProgram rd = [("col_group_order", Hints.colGroupOrder S.layout)] := by
+    rw [hcp', hlay, colGroupOrder_layoutOf hbl S.logMem S.hrowsL]
     rfl
-  · have hn : S.H.n < 2 ^ 64 := by
+  have h2 : tvt.pops coreProgram rd = [("block_group_order", Hints.blockGroupOrder S.layout),
+      ("zc_tau_max", [Hints.count (S.layout.tableLogHeights.foldl max 0)])] := by
+    have hn : S.H.n < 2 ^ 64 := by
       have := S.nT_le hbl
       have e : S.H.n = S.nT := rfl
       omega
-    rw [(hQ tvt (by simp)).2.1 nvt, hlay, blockGroupOrder_eq hbl S.logMem S.hrowsL, count_eq_gen (by
+    rw [hvt', hlay, blockGroupOrder_eq hbl S.logMem S.hrowsL, count_eq_gen (by
       show S.H.n < 2 ^ 64; exact hn)]
     rfl
+  -- the node's pops abstracted, so that applying `himpl` does not unfold its walk
+  revert himpl hos' h1 h2
+  generalize Memory.Tree.pops coreProgram rd (Memory.Tree.node fn_idx% «verify_sub»
+    (vsσ rd (vsW S.kw (bases b vsSizes) outs) (vsArgs iv c sqE outE)) vsSizes ks) = P
+  intro himpl hos' h1 h2
+  exact himpl h1 h2 hos'
 
 /-- **`verify_sub` is complete on an honest child within its own bound by a node popping `childHints` and exact at
 every node**, on segments whose query steps are the child's. -/
@@ -183,7 +139,7 @@ theorem verify_sub_completeBTSE {bytecode : List K} (hbl : bytecode.length = 2 ^
         t.Every (ExactAt coreProgram rd))
       (vsBoundAt W Bvk S.μs S.rate) :=
   verify_sub_completeBTPE hbl W hκ hK S sqE outE Lin hst hexp hout
-    fun bs pv ↦ vs_hos_ofE hK.os hbl S hS hvd (by omega) hrf hcons hK.inj W bs sqE pv
+    fun bs pv ↦ vs_hos_ofE hK.os hbl S hS hvd (by omega) hrf hcons hK.inj W bs sqE S.tkH pv
 
 end
 end LeanVM.Guest.B1.VerifySub

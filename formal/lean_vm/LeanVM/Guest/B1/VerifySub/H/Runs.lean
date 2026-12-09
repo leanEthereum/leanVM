@@ -341,11 +341,6 @@ def sZ : Fs := ((⟨S.oodSt, []⟩ : Fs).squeezeN (S.μs - 1)).2
 /-- The bus grind's permutation. -/
 def busSt : KeccakState := S.s2.nonceState S.busN
 
-/-- The ring map's grind's nonce, permutation and challenges. -/
-def ringN : E := S.xsR.getD 0 0
-def ringSt : KeccakState := S.s6.nonceState S.ringN
-def rchs : List E := challengeOf S.ringSt :: ((⟨S.ringSt, []⟩ : Fs).squeezeN 15).1
-
 /-- **The out-of-domain sample, read back.** -/
 theorem ood_inv : S.xsO = [S.oodN, S.oodV] ∧ S.sR.GrindOk Whir.oodGrindingBits S.oodN ∧
     S.ood = (fun x ↦ eqEval S.oodZ x, S.oodV) ∧ S.s2 = S.sZ.absorb S.oodV dsObserve := by

@@ -63,8 +63,8 @@ structure VsWordsOs (fs : FnId → ℕ) extends VsWords fs where
   /-- A skipped call's tail frame within its frame. -/
   htl : ∀ f, fs (Memory.tailKey f) ≤ fs f
 
-/-- `verify_sub`'s own buffers: `8713` words. -/
-abbrev vsOwnBufs : ℕ := 8713
+/-- `verify_sub`'s own buffers' words, `vsSizes`' sum. -/
+abbrev vsOwnBufs : ℕ := 8883
 
 /-- The buffers `verify_sub` hands `ring_switch_target`, beside its frame. -/
 abbrev rstBufs : ℕ := 72

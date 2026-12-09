@@ -390,6 +390,8 @@ structure ChildSegs (bytecode : List K) (iv : Digest256) (c : Node.Child) : Type
   kc : List ColumnClaim × List E × List E
   s6 : Fs
   runK : RunsTo (keccakPhaseClaims layout claims) s5 xsK kc s6
+  /-- The claims the reduction keeps: the non-virtual ones. -/
+  hkc1 : kc.1 = claims.filter fun c ↦ c.column ∉ keccakVirtualColumns
   /-- The same segment cut in two: the shift's run, then the reduction's. -/
   xsSh : List E
   sh : List E × (List E × E) × (List E × E)
@@ -599,7 +601,7 @@ theorem child_segments {bytecode : List K} (hbl : bytecode.length = 2 ^ 23) (iv 
   refine ⟨⟨logMem, rowsN, r, L, hL, hlm1, h30, hrowsL, hrows30, hr1, hr4, hmu20, hst30,
     Tables.fsOfT st1.sponge, runS, x0, x1, _, rfl, xsO, ood, Tables.fsOfT st3.sponge,
     hc2 ▸ runO, hdepth, xsB, wb, _, runB, xsG, rG, _, runG, xsT, bus, claims, _,
-    RunsTo.tablesSeg_claimed runT hclaim, xsK, kc, _, runK, xsSh, _, _, runSh, xsKk, runKk, hxsK2, xsR, rs, s7, runR, hcl, stream8, w, _, _,
+    RunsTo.tablesSeg_claimed runT hclaim, xsK, kc, _, runK, by rw [hkc], xsSh, _, _, runSh, xsKk, runKk, hxsK2, xsR, rs, s7, runR, hcl, stream8, w, _, _,
     runW,
     agreeW, hacc, ?_, hann, childRead_isSome hvd⟩⟩
   have h0 : Coverage.childStream bytecode iv c =

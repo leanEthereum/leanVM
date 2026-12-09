@@ -10,6 +10,8 @@ module
 public import LeanVM.Guest.B1.VerifySub.CSig
 public import LeanVM.Guest.Data.NameStrings
 public import LeanVM.Guest.B1.VerifySub.BoundsB
+public import LeanVM.Guest.B1.VerifySub.H.Slots
+public import LeanVM.Guest.B1.Exact.FlatShape
 
 /-!
 # `verify_sub` by its callees' trees
@@ -30,8 +32,9 @@ open LeanVM.Node LeanVM.Guest.Memory
 @[expose] public section
 
 theorem vs_names {bytecode : List K} {iv : Digest256} {c : Child} (S : ChildSegs bytecode iv c)
-    (bs : List ℕ) (sqE : ℕ) :
-    List.Forall₂ (fun k n ↦ ∀ pv, (k pv).f = n) (S.kids bs sqE) (vsNames S.μs S.rate (S.d - 20)) :=
+    (bs : List ℕ) (sqE : ℕ) (tk : ℕ → E) :
+    List.Forall₂ (fun k n ↦ ∀ pv, (k pv).f = n) (S.kids bs sqE tk (S.honQ bs sqE tk))
+      (vsNames S.μs S.rate (S.d - 20)) :=
   .cons (fun _ ↦ rfl) (.cons (fun _ ↦ rfl) (.cons (fun _ ↦ rfl) (.cons (fun _ ↦ rfl)
     (.cons (fun _ ↦ rfl) (.cons (fun _ ↦ rfl) (.cons (fun _ ↦ rfl) (.cons (fun _ ↦ rfl)
       (.cons (fun _ ↦ rfl) (.cons (fun _ ↦ rfl) (.cons (fun _ ↦ rfl) (.cons (fun _ ↦ rfl)
@@ -66,21 +69,6 @@ theorem namedP_imp {fs : FnId → ℕ} {Q : Tree → Prop} : ∀ (ns : List FnId
   | [], _, _, _, _, hT, _, _ => by simp [namedP] at hT
   | _ :: _, [], _, _, _, hT, _, _ => by simp [namedP] at hT
   | _ :: _, _ :: _, [], _, _, hT, _, _ => by simp [namedP] at hT
-
-theorem kidsT_mono' : ∀ (cs : List Call) (Ts Ts' : List (Tree → Prop)) (ks : List Tree),
-    List.Forall₂ (fun T T' => ∀ t, T t → T' t) Ts Ts' → KidsT cs Ts ks → KidsT cs Ts' ks
-  | _ :: cs, _ :: Ts, _ :: Ts', k :: ks, .cons h hs, ⟨h1, h2⟩ =>
-    ⟨fun ht => h k (h1 ht), kidsT_mono' cs Ts Ts' ks hs h2⟩
-  | [], _, _, _, _, _ => trivial
-  | _ :: _, [], [], _, _, _ => trivial
-  | _ :: _, _ :: _, _ :: _, [], _, _ => trivial
-
-theorem flatShape_mono {f : FnId} {Ts Ts' : List (Tree → Prop)} {t : Tree}
-    (h : Budget.FlatShape coreProgram f Ts t) (hT : List.Forall₂ (fun T T' => ∀ t, T t → T' t) Ts Ts') :
-    Budget.FlatShape coreProgram f Ts' t := by
-  obtain ⟨σ, bufs, ks, rfl, hw⟩ := h
-  exact ⟨σ, bufs, ks, rfl, fun fn es vs hf hw' => ⟨by rw [← hT.length_eq]; exact (hw fn es vs hf hw').1,
-    kidsT_mono' _ _ _ _ hT (hw fn es vs hf hw').2⟩⟩
 
 theorem namedP_mono {fs : FnId → ℕ} : ∀ (ns : List FnId) (Bs : List ℕ) (Ps Ps' : List (Tree → Prop)),
     List.Forall₂ (fun P P' => ∀ t, P t → P' t) Ps Ps' →
@@ -188,7 +176,7 @@ theorem kidsDepBPR_of {κ : ℕ} : ∀ (ks : List KidD) (Bs : List ℕ) (Ps : Li
 /-- The honest valuation, its own buffers held. -/
 def vsQn {bytecode : List K} {iv : Digest256} {c : Child} (S : ChildSegs bytecode iv c) (sqE outE : ℕ)
     (rd : Reader) (σ : Val) : Prop :=
-  ∃ b outs, σ = vsσ rd (vsW S.gw (bases b (vsSizes)) outs) (vsArgs iv c sqE outE) ∧
+  ∃ b outs, σ = vsσ rd (vsW S.kw (bases b (vsSizes)) outs) (vsArgs iv c sqE outE) ∧
     Main.MemL rd (bufL b (vsSizes) S.ownW)
 
 end

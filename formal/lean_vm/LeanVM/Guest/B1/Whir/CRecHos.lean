@@ -286,7 +286,7 @@ theorem child_segments_steps {bytecode : List K} (hbl : bytecode.length = 2 ^ 23
   refine ⟨⟨logMem, rowsN, r, L, hL, hlm1, h30, hrowsL, hrows30, hr1, hr4, hmu20, hst30,
     Tables.fsOfT st1.sponge, runS, x0, x1, _, rfl, xsO, ood, Tables.fsOfT st3.sponge,
     hc2 ▸ runO, hdepth, xsB, wb, _, runB, xsG, rG, _, runG, xsT, bus, claims, _,
-    RunsTo.tablesSeg_claimed runT hclaim, xsK, kc, _, runK, xsSh, _, _, runSh, xsKk, runKk, hxsK2, xsR, rs, s7,
+    RunsTo.tablesSeg_claimed runT hclaim, xsK, kc, _, runK, by rw [hkc], xsSh, _, _, runSh, xsKk, runKk, hxsK2, xsR, rs, s7,
     runR, hcl, stream8, w, _, _,
     runW,
     agreeW, hacc, ?_, hann, childRead_isSome hvd⟩, hsteps⟩
