@@ -233,3 +233,7 @@ globs = ["SphincsAsm.Witness.+"]
 name = "lockstep-arm"
 root = "LockstepArm"
 srcDir = "cli"
+
+[[lean_lib]]
+name = "XmssAsmWitness"
+globs = ["XmssAsm.Witness.+"]

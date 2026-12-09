@@ -212,12 +212,12 @@ fi
 # ------------------------------------------------------------------------------
 # 3. The proofs of `XmssAsm.Statement.{X64,Arm}.Theorems` must fail on a changed statement: the
 #    verdict swapped, the result in another register, a smaller stack. Each mutant is the statement
-#    module and its witness module in one file, checked by Lean against the built proofs; the
+#    modules and their witness module in one file, checked by Lean against the built proofs; the
 #    unchanged pair is the control.
 # ------------------------------------------------------------------------------
 
-# joined ARCH OUT [OLD NEW]: OUT is `XmssAsm/Statement/ARCH.lean` followed by `XmssAsm/ARCH.lean`,
-# as one module, with every occurrence of OLD in the statement replaced by NEW.
+# joined ARCH OUT [OLD NEW]: OUT is `XmssAsm/Statement/ARCH.lean`, `XmssAsm/Statement/BinaryARCH.lean`
+# and `XmssAsm/ARCH.lean`, in that order as one module, with every occurrence of OLD in the statement replaced by NEW.
 joined() {
   python3 - "$pkg" "$@" <<'PY'
 import sys
@@ -230,15 +230,21 @@ def split(path):
     last = max(i for i, l in enumerate(lines) if l.startswith("public import "))
     return imports, "\n".join(lines[last + 1:])
 stmt_imports, stmt = split(f"{pkg}/XmssAsm/Statement/{arch}.lean")
+bin_imports, binary = split(f"{pkg}/XmssAsm/Statement/Binary{arch}.lean")
 wit_imports, wit = split(f"{pkg}/XmssAsm/{arch}.lean")
 if edit:
     old, new = edit
     assert stmt.count(old) >= 1, f"{old!r} is not in the {arch} statement"
     stmt = stmt.replace(old, new)
-own = f"public import XmssAsm.Statement.{arch}"
-assert own in wit_imports, wit_imports
-imports = stmt_imports + [l for l in wit_imports if l != own and l not in stmt_imports]
-open(out, "w", encoding="utf-8").write("module\n\n" + "\n".join(imports) + "\n" + stmt + "\n" + wit)
+own = [f"public import XmssAsm.Statement.{arch}", f"public import XmssAsm.Statement.Binary{arch}"]
+assert own[0] in bin_imports, bin_imports
+assert all(l in wit_imports for l in own), wit_imports
+imports = list(stmt_imports)
+for l in bin_imports + wit_imports:
+    if l not in own and l not in imports:
+        imports.append(l)
+open(out, "w", encoding="utf-8").write(
+    "module\n\n" + "\n".join(imports) + "\n" + stmt + "\n" + binary + "\n" + wit)
 PY
 }
 

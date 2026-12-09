@@ -104,7 +104,7 @@ PREFIXES = {
     "lean_vm": ("LeanVM", "LeanVMTests"),
     "elf": ("Elf", "RustcIngest"),
     "lean_sig_asm": ("Native", "NativeRustc", "NativeRustcArm", "NativeRustcX64", "SphincsAsm",
-                     "SphincsAsmStatement", "SphincsAsmWitness", "XmssAsm", "XmssAsmStatement"),
+                     "SphincsAsmStatement", "SphincsAsmWitness", "XmssAsm", "XmssAsmStatement", "XmssAsmWitness"),
 }
 GLOB = re.compile(r"Statement(\.\w+)+(\.\+)?", re.ASCII)
 MODULE = re.compile(r"[A-Za-z_][A-Za-z0-9_']*(\.[A-Za-z_][A-Za-z0-9_']*)*")

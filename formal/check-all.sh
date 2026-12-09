@@ -340,6 +340,8 @@ lean_sig_asm() {
   build lean_sig_asm '(SphincsAsm|XmssAsm|Native)'
   step "lean_sig_asm: the linked-ELF witnesses"
   python3 -I lake-build.py lean_sig_asm SphincsAsmWitness
+  step "lean_sig_asm: leanXMSS's linked-ELF statement is not vacuous on a linked ELF's layout (XmssAsmWitness)"
+  (cd lean_sig_asm && lake build XmssAsmWitness) >&2 || fail "lean_sig_asm: leanXMSS's non-vacuity witness"
   step "lean_sig_asm: leanXMSS's byte model and statement on its known answers (check-xmss-bytes-kat)"
   (cd lean_sig_asm && lake build check-xmss-bytes-kat && capped .lake/build/bin/check-xmss-bytes-kat ../../crates) ||
     fail "lean_sig_asm: leanXMSS's known answers"
@@ -379,8 +381,9 @@ lean_sig_asm() {
     NativeRustcArm.SphincsVerifier.verify_confined
   axioms lean_sig_asm SphincsAsm.Witness.X64 SphincsAsm.Witness.X64.hypotheses_hold_together
   axioms lean_sig_asm SphincsAsm.Witness.Arm SphincsAsm.Witness.Arm.hypotheses_hold_together
-  axioms lean_sig_asm XmssAsm.X64 XmssAsm.X64.theorems_hold
-  axioms lean_sig_asm XmssAsm.Arm XmssAsm.Arm.theorems_hold
+  axioms lean_sig_asm XmssAsm.X64 XmssAsm.X64.theorems_hold XmssAsm.X64.linkedElfVerifyConfined
+  axioms lean_sig_asm XmssAsm.Arm XmssAsm.Arm.theorems_hold XmssAsm.Arm.linkedElfVerifyConfined
+  axioms lean_sig_asm XmssAsm.Witness.Arm XmssAsm.Witness.Arm.hypotheses_hold_together
   if wants elf; then replay elf lean_sig_asm; else replay lean_sig_asm; fi
 }
 
