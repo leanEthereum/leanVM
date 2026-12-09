@@ -938,7 +938,8 @@ impl Table for KeccakTable {
         let pow = pows[STATE_LANES - RATE_LANES];
         let node_l = V_INW + KECCAK_FLAG_NODE_L;
         form.prods.push((node_l, V_INW + verifier::keccak::IW_LO16_7, pow));
-        form.prods.push((node_l, V_PREV + STATE_LANES, pow));
+        form.prods
+            .push((node_l, V_PREV + verifier::keccak::prev_word(STATE_LANES), pow));
         form
     }
     fn flushes(&self, f: &mut FlushBuilder) {
@@ -969,12 +970,8 @@ impl Table for KeccakTable {
         let sw: [usize; 8] = std::array::from_fn(|c| flag(KECCAK_FLAG_SW + c));
         let iw = |v: usize| V_INW + v;
         let prev = |p: usize| V_PREV + p;
-        let (prev_piece, prev_wm2, prev_w6, prev_w14) = (
-            prev(STATE_LANES),
-            prev(STATE_LANES + 1),
-            prev(STATE_LANES + 2),
-            prev(STATE_LANES + 3),
-        );
+        let [prev_piece, prev_wm2, prev_w6, prev_w14] =
+            [STATE_LANES, window_word(-2), window_word(6), window_word(14)].map(|w| prev(prev_word(w)));
         f.state_step(PC, FP);
         let mut operands: Vec<Coord> = (O_M0..IMM).map(Col).collect();
         operands.push(Col(FLAG_WORD));

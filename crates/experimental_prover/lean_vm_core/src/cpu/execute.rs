@@ -231,7 +231,7 @@ pub struct ExecError {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Fault {
     /// A second value for a written cell: a failed `assert`, two writes that disagree,
-    /// or a write to a cell an instruction already read, unwritten, as ZERO. `hint`
+    /// or a write to a cell an instruction already read, unwritten, as zero. `hint`
     /// names the hint that wrote it, if one did.
     Conflict {
         cell: u32,
@@ -329,7 +329,7 @@ impl std::fmt::Display for Fault {
             ),
             Self::HaltOutsideMain { fp } => write!(f, "the halt pc reached in frame {fp}, not main's"),
             Self::StepLimit => write!(f, "step limit of {MAX_STEPS} exceeded (runaway recursion?)"),
-            Self::KeccakInput { cell } => write!(f, "KECCAK cell {cell} holds bits its form pins otherwise"),
+            Self::KeccakInput { cell } => write!(f, "KECCAK: cell {cell} holds bits its form pins otherwise"),
             Self::NotAToken { cell } => {
                 write!(f, "KECCAK: cell {cell} holds no token of a state not yet continued")
             }
@@ -1536,13 +1536,14 @@ pub(super) fn walk<M: Machine>(
                 let mut input = [F128::ZERO; isa::RATE_CELLS];
                 let mut cells = [0u32; isa::RATE_CELLS];
                 for (c, input) in input.iter_mut().enumerate() {
-                    let (offset, step) = k.cell_parts(c);
-                    let cell = at(at(fp, offset)?, step)?;
-                    cells[c] = cell;
+                    // A port a flag leaves unaccessed is not read.
                     let gated = (c == 0 && fl.dig) || (c == 3 && (fl.start || fl.node_r)) || (c == 4 && fl.node_l);
                     if gated {
                         continue;
                     }
+                    let (offset, step) = k.cell_parts(c);
+                    let cell = at(at(fp, offset)?, step)?;
+                    cells[c] = cell;
                     let v;
                     (v, r[c]) = m.read(cell);
                     *input = data(cell, v).map_err(fail)?;
@@ -1558,20 +1559,25 @@ pub(super) fn walk<M: Machine>(
                 input[2].c1 ^= k.imm;
                 let mut lanes = crate::keccak::state_of_cells(fl.in_odd, |c| input[c]);
                 // An address word is its lane read big endian.
-                let unswap = |w: u64| w.swap_bytes();
                 if fl.kp {
-                    lanes[3] = unswap(input[2].c0);
+                    lanes[3] = input[2].c0.swap_bytes();
                 }
                 if let Some(sh) = fl.shift {
                     let scale = primitives::field::g_pow(8 - sh as usize).inv();
-                    lanes[4] = unswap((F64(mem2_hi ^ k.imm) * scale).0);
+                    lanes[4] = (F64(mem2_hi ^ k.imm) * scale).0.swap_bytes();
                 }
-                let free = if fl.free() {
-                    Some(
-                        free_value
-                            .take()
-                            .ok_or_else(|| fail(Fault::Witness("a KECCAK with no free value".into())))?,
-                    )
+                // A hinted value is 18 bytes, an encoding's counter 4.
+                let fv = if fl.free() {
+                    let entry = free_value
+                        .take()
+                        .ok_or_else(|| fail(Fault::Witness("a KECCAK with no hinted value".into())))?;
+                    let bytes = if fl.enc { 4 } else { 18 };
+                    let value = crate::keccak::hinted_value(entry, bytes).ok_or_else(|| {
+                        fail(Fault::Witness(format!(
+                            "a KECCAK's hinted value sets a bit past its {bytes} bytes"
+                        )))
+                    })?;
+                    Some(value)
                 } else {
                     None
                 };
@@ -1591,8 +1597,6 @@ pub(super) fn walk<M: Machine>(
                 if fl.cont {
                     crate::keccak::continue_state(&mut lanes, prev.as_ref().expect("a continued row is linked"));
                 }
-                // A free value's three words: bytes 0..8, 8..16, 16..18.
-                let fv = free.map(|[a, b]| [a.c0, a.c1, b.c0 & 0xffff]);
                 let low16 = |w: u64| w & 0xffff;
                 if fl.chain || fl.node_l {
                     let p = words(prev.as_ref().expect("linked"));
@@ -1605,11 +1609,11 @@ pub(super) fn walk<M: Machine>(
                             if lanes[7] >> 16 & 0xffff_ffff != 0 {
                                 return Err(bad(cells[4]));
                             }
-                            lanes[7] |= (fv.expect("free")[0] & 0xffff_ffff) << 16;
+                            lanes[7] |= fv.expect("free")[0] << 16;
                         }
                     } else {
                         let sib = fv.expect("free");
-                        let w = |s: isize| sib_window(&sib, s);
+                        let w = |s: isize| verifier::keccak::value_window(&sib, s);
                         // Lane 7: the current child's last two bytes, then the sibling's first six.
                         lanes[7] = p[primitives::hash::STATE_LANES] | w(-2);
                         lanes[8] = w(6);
@@ -1652,7 +1656,6 @@ pub(super) fn walk<M: Machine>(
                 }
                 keccak_step.step(&lanes);
                 primitives::hash::keccak_f(&mut lanes);
-                let out = words(&lanes);
                 let base = at(fp, k.out())?;
                 // The written cells' counts follow the message cells' and the token read's.
                 let writes = isa::RATE_CELLS + 1;
@@ -1661,6 +1664,7 @@ pub(super) fn walk<M: Machine>(
                         return Err(bad(cells[0]));
                     }
                     // The output's 18 bytes at byte 2c of the two cells, the others the cells' own.
+                    let out = words(&lanes);
                     let (a, b) = (base, at(base, 1)?);
                     let (ca, cb) = (m.get(a), m.get(b));
                     let mut limbs = [ca.c0, ca.c1, cb.c0, cb.c1];
@@ -1734,16 +1738,4 @@ pub(super) fn walk<M: Machine>(
         keccak,
     };
     Ok(stopped)
-}
-
-/// The free value's window `W_s`: its bytes `[s, s + 8)` at the same bytes of a word, bytes outside `0..18` zero.
-fn sib_window(v: &[u64; 3], s: isize) -> u64 {
-    let byte = |i: isize| -> u64 {
-        if !(0..18).contains(&i) {
-            return 0;
-        }
-        let i = i as usize;
-        v[i / 8] >> (8 * (i % 8)) & 0xff
-    };
-    (0..8).fold(0, |acc, t| acc | byte(s + t as isize) << (8 * t))
 }

@@ -3,13 +3,14 @@
 //! blobs, with enough signatures of each that experimental runs both signature loops as parallel segments), a recursion
 //! node over them, at the four rates, and a second-level node over that node, a leaf and a raw signature; the same
 //! refusal of a forged signature the native pre-check misses; every compiler test program, or the same refusal; a
-//! hand-assembled `DEREF` past the cells its run used; and the same refusal of a `KECCAK` token's misuse.
+//! hand-assembled `DEREF` past the cells its run used; the same refusal of a `KECCAK` token's misuse; and the same proof
+//! or the same fault of hand-assembled `KECCAK` rows.
 //! Both trees' thread pools live in this one process, and libtest may run the tests at once: both pools can then be
 //! busy together, and either can take dispatches from several tests, which its dispatch lock serializes.
 
 use aggregation::{AggregateClaims, AggregateError, AggregateProof, OutputClaims, signers_cache};
 use experimental_dispatch::{__tiers_here, __with_tier, ExperimentalProver};
-use isa::{CompiledProgram, DerefMode, Op, Program, Prover};
+use isa::{CompiledProgram, DerefMode, KeccakFlags, Op, Program, Prover, RHint};
 use stable_lean_vm_core::StableProver;
 use verifier::E;
 
@@ -190,4 +191,116 @@ fn token_misuse_is_refused_identically() {
             assert!(experimental == stable, "{tier:?}: {misuse}: the provers disagree");
         }
     }
+}
+
+/// A program of one `KECCAK` with `flags` at pc 8 reading cells `m`, 8, 9 and 10 and writing from cell 11, after `SET`s
+/// of cells 3 to 10 (cell 3 to `cell3`), its hints at pc 8 `hints`.
+fn keccak_program(
+    m: [u32; 6],
+    flags: KeccakFlags,
+    cell3: E,
+    hints: Vec<RHint>,
+) -> Result<Program, verifier::VerifierError> {
+    let mut prog: Vec<Op> = (3..11)
+        .map(|o| Op::Set {
+            o,
+            k: if o == 3 { cell3 } else { E::new(u64::from(o), 0) },
+        })
+        .collect();
+    let (run, b8, tok, out, imm) = (8, 10, 0, 11, 0);
+    prog.push(Op::Keccak {
+        m,
+        run,
+        b8,
+        tok,
+        out,
+        imm,
+        flags,
+    });
+    while prog.len() < 16 {
+        prog.push(Op::Set {
+            o: 4 + prog.len() as u32,
+            k: E::new(1, 0),
+        });
+    }
+    Program::new(CompiledProgram {
+        prog,
+        hints: [(8, hints)].into(),
+        main_frame: 32,
+        fn_ranges: Vec::new(),
+        src_lines: Vec::new(),
+    })
+}
+
+/// A `KECCAK` row both provers run alike: a message digest, which reads no port 0, so its address may lie past any
+/// memory, proves and verifies; one with a set bit its form pins, with no hinted value, or with a hinted value that
+/// sets bits past its 18 bytes faults, with the same text. A `KECCAK` whose flag word no verifier accepts, the key
+/// pair word with the odd layout's continuation, is no program.
+#[test]
+fn keccak_rows_run_identically() {
+    let dig = KeccakFlags {
+        dig: true,
+        w0: true,
+        ..Default::default()
+    };
+    let m = [1 << 31, 3, 4, 5, 6, 7];
+    let hint = || vec![RHint::KeccakFree { name: "v".into() }];
+    let entry = |tail: E| vec![("v".to_string(), vec![vec![E::new(1, 2), tail]])];
+    let cases = [
+        (E::new(1 << 16, 5), hint(), entry(E::new(3, 0)), None),
+        (
+            E::new(1, 5),
+            hint(),
+            entry(E::new(3, 0)),
+            Some("KECCAK: cell 3 holds bits its form pins otherwise"),
+        ),
+        (
+            E::new(1 << 16, 5),
+            vec![],
+            vec![],
+            Some("a KECCAK with no hinted value"),
+        ),
+        (
+            E::new(1 << 16, 5),
+            hint(),
+            entry(E::new(1 << 16, 0)),
+            Some("sets a bit past its 18 bytes"),
+        ),
+        (
+            E::new(1 << 16, 5),
+            hint(),
+            entry(E::new(3, 1)),
+            Some("sets a bit past its 18 bytes"),
+        ),
+    ];
+    let public_input = [E::new(7, 0), E::new(9, 0)];
+    for (cell3, hints, witness, fault) in cases {
+        let program = keccak_program(m, dig, cell3, hints).unwrap();
+        let stable = prove::<StableProver>(&program, public_input, &witness, 1);
+        match fault {
+            None => {
+                let statement = verifier::Digest::from_halves(public_input[0], public_input[1]).0;
+                verifier::verify_execution(program.bytecode(), &statement, stable.as_ref().unwrap()).unwrap();
+            }
+            Some(fault) => assert!(
+                stable.as_ref().is_err_and(|e| e.contains(fault)),
+                "{fault}: {:?}",
+                stable.as_ref().map(Vec::len)
+            ),
+        }
+        for tier in __tiers_here() {
+            let experimental = __with_tier(tier, || {
+                prove::<ExperimentalProver>(&program, public_input, &witness, 1)
+            });
+            assert!(experimental == stable, "{tier:?}: {fault:?}: the provers disagree");
+        }
+    }
+    let kp_cont = KeccakFlags {
+        in_odd: true,
+        cont: true,
+        kp: true,
+        ..Default::default()
+    };
+    assert_eq!(kp_cont.word(), 0xC1);
+    assert!(keccak_program([3, 4, 5, 6, 7, 8], kp_cont, E::new(0, 0), vec![]).is_err());
 }

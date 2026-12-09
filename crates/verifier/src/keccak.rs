@@ -11,7 +11,7 @@ use std::ops::{Add, AddAssign};
 
 use crate::field::{E, K};
 use crate::hash::{KECCAK_PI, KECCAK_RC, KECCAK_RHO, ROUNDS, STATE_LANES};
-use crate::layout::K_BITS;
+use crate::layout::{K_BITS, KECCAK_FILL1_COL, KECCAK_FLAG_COL, KECCAK_FLAGS, QKECCAK_SLOTS};
 use crate::multilinear::{dot, eq_kernel, log2_ceil, multilinear_eval, poly_eval};
 use crate::transcript::{Transcript, grinding_bits, sumcheck};
 use crate::{VerifierError, require};
@@ -24,8 +24,6 @@ pub const PRODUCT_BITS: usize = 2 * EMBED_BITS - 1;
 pub const BITS: usize = 64 * STATE_LANES;
 /// The variables of the cube a bit position embeds in, `z` low, then the lane.
 pub const LOCAL_BITS: usize = 11;
-/// The variables of a lane's index, and of an output word's.
-pub const LANE_BITS: usize = 5;
 /// The lane holding the output's bytes 16 and 17, the piece of `KECCAK`'s truncated output: its low 16 bits.
 pub const PIECE_LANE: usize = 2;
 /// The variables of an output word's index, and of an input word's.
@@ -92,23 +90,61 @@ pub const fn window_word(s: isize) -> usize {
     }
 }
 
-/// Output word `w`'s windows over the output's lanes.
-pub fn output_word_windows(w: usize) -> Vec<Window> {
-    if w < STATE_LANES {
-        vec![window(w, 0, 64, 0)]
-    } else if w == STATE_LANES {
-        vec![window(PIECE_LANE, 0, 16, 0)]
-    } else {
-        value_windows(WINDOW_OFFSETS[w - STATE_LANES - 1])
-            .into_iter()
-            .flatten()
-            .collect()
+/// `N` words as runs of at most `M` windows each: word `w`'s are `windows[w][..len[w]]`.
+struct WordWindows<const N: usize, const M: usize> {
+    windows: [[Window; M]; N],
+    len: [usize; N],
+}
+
+impl<const N: usize, const M: usize> WordWindows<N, M> {
+    const fn new() -> Self {
+        Self {
+            windows: [[window(0, 0, 0, 0); M]; N],
+            len: [0; N],
+        }
+    }
+
+    const fn push(&mut self, w: usize, win: Window) {
+        self.windows[w][self.len[w]] = win;
+        self.len[w] += 1;
+    }
+
+    fn get(&self, w: usize) -> &[Window] {
+        &self.windows[w][..self.len[w]]
     }
 }
 
+static OUTPUT_WINDOWS: WordWindows<OUTPUT_WORDS, 2> = {
+    let mut t = WordWindows::new();
+    let mut w = 0;
+    while w < OUTPUT_WORDS {
+        if w < STATE_LANES {
+            t.push(w, window(w, 0, 64, 0));
+        } else if w == STATE_LANES {
+            t.push(w, window(PIECE_LANE, 0, 16, 0));
+        } else {
+            let wins = value_windows(WINDOW_OFFSETS[w - STATE_LANES - 1]);
+            let mut k = 0;
+            while k < wins.len() {
+                if let Some(win) = wins[k] {
+                    t.push(w, win);
+                }
+                k += 1;
+            }
+        }
+        w += 1;
+    }
+    t
+};
+
+/// Output word `w`'s windows over the output's lanes.
+pub fn output_word_windows(w: usize) -> &'static [Window] {
+    OUTPUT_WINDOWS.get(w)
+}
+
 /// The value of a word of windows over `slots`.
-pub fn word_of(windows: &[Window], slots: impl Fn(usize) -> u64) -> u64 {
-    windows.iter().fold(0, |acc, w| {
+pub fn word_of<'a>(windows: impl IntoIterator<Item = &'a Window>, slots: impl Fn(usize) -> u64) -> u64 {
+    windows.into_iter().fold(0, |acc, w| {
         let bits = slots(w.slot) >> w.from;
         let bits = if w.len < 64 { bits & ((1 << w.len) - 1) } else { bits };
         acc ^ bits << w.to
@@ -117,7 +153,13 @@ pub fn word_of(windows: &[Window], slots: impl Fn(usize) -> u64) -> u64 {
 
 /// A step's output words, as field words.
 pub fn output_words(output: &[u64; STATE_LANES]) -> [u64; OUTPUT_WORDS] {
-    std::array::from_fn(|w| word_of(&output_word_windows(w), |l| output[l]))
+    std::array::from_fn(|w| word_of(output_word_windows(w), |l| output[l]))
+}
+
+/// A value's window `W_s`, its bytes `[s, s + 8)` at the same bytes of a word, bytes outside `0..18` zero, from the
+/// value's words: bytes 0..8, 8..16, then 16..18.
+pub fn value_window(value: &[u64; 3], s: isize) -> u64 {
+    word_of(value_windows(s).iter().flatten(), |l| value[l])
 }
 
 /// A state's piece, its bytes 16 and 17, from its lane [`PIECE_LANE`]: that lane's low 16 bits.
@@ -140,11 +182,21 @@ pub const PREV_WORDS: [usize; STATE_LANES + 4] = {
     words
 };
 
-/// q_keccak's slot holding the KECCAK flag word `F`, and the one holding the fill limb `fill1`.
-pub const FLAG_SLOT: usize = 52;
-pub const FILL_SLOT: usize = 53;
+/// The index in [`PREV_WORDS`] of output word `w`.
+pub const fn prev_word(w: usize) -> usize {
+    let mut p = 0;
+    while PREV_WORDS[p] != w {
+        p += 1;
+    }
+    p
+}
+
+/// q_keccak's slot holding the KECCAK flag word `F`, and the one holding the fill limb `fill1`: the spare slots carry
+/// the table's head columns in order.
+pub const FLAG_SLOT: usize = QKECCAK_SLOTS + KECCAK_FLAG_COL;
+pub const FILL_SLOT: usize = QKECCAK_SLOTS + KECCAK_FILL1_COL;
 /// The flags, each a bit of `F`.
-pub const N_FLAGS: usize = 30;
+pub const N_FLAGS: usize = KECCAK_FLAGS;
 /// The input words: the flags, then `lo16(in_2)`, `lo16(in_7)`, `lo32(in_9)`, `Usw(in_3)`, `Vsw(in_4)`, `lo16`, `lo32`
 /// and `lo48` of `fill1`, then bits 16..48 of `in_7`. `Usw` and `Vsw` are the lane read big endian (its bytes reversed):
 /// an address lane's two fields as integers, the first in the high half.
@@ -160,22 +212,35 @@ pub const IW_FILL_LO: usize = N_FLAGS + 5;
 /// Bits 16..48 of `in_7`, in place: an encoding's counter.
 pub const IW_MID_7: usize = N_FLAGS + 8;
 
-fn swap_windows(slot: usize) -> Vec<Window> {
-    (0..8).map(|k| window(slot, 8 * k, 8, 8 * (7 - k))).collect()
-}
+static INPUT_WINDOWS: WordWindows<INPUT_WORDS, 8> = {
+    let mut t = WordWindows::new();
+    let mut v = 0;
+    while v < INPUT_WORDS {
+        match v {
+            _ if v < N_FLAGS => t.push(v, window(FLAG_SLOT, v, 1, 0)),
+            IW_LO16_2 => t.push(v, window(2, 0, 16, 0)),
+            IW_LO16_7 => t.push(v, window(7, 0, 16, 0)),
+            IW_LO32_9 => t.push(v, window(9, 0, 32, 0)),
+            // The lane read big endian: its bytes reversed.
+            IW_USW_3 | IW_VSW_4 => {
+                let slot = if v == IW_USW_3 { 3 } else { 4 };
+                let mut k = 0;
+                while k < 8 {
+                    t.push(v, window(slot, 8 * k, 8, 8 * (7 - k)));
+                    k += 1;
+                }
+            }
+            IW_MID_7 => t.push(v, window(7, 16, 32, 16)),
+            _ => t.push(v, window(FILL_SLOT, 0, 16 * (v - IW_FILL_LO + 1), 0)),
+        }
+        v += 1;
+    }
+    t
+};
 
 /// Input word `v`'s windows over q_keccak's slots.
-pub fn input_word_windows(v: usize) -> Vec<Window> {
-    match v {
-        _ if v < N_FLAGS => vec![window(FLAG_SLOT, v, 1, 0)],
-        IW_LO16_2 => vec![window(2, 0, 16, 0)],
-        IW_LO16_7 => vec![window(7, 0, 16, 0)],
-        IW_LO32_9 => vec![window(9, 0, 32, 0)],
-        IW_USW_3 => swap_windows(3),
-        IW_VSW_4 => swap_windows(4),
-        IW_MID_7 => vec![window(7, 16, 32, 16)],
-        _ => vec![window(FILL_SLOT, 0, 16 * (v - IW_FILL_LO + 1), 0)],
-    }
+pub fn input_word_windows(v: usize) -> &'static [Window] {
+    INPUT_WINDOWS.get(v)
 }
 
 /// A row's input words, from its input lanes, its flag word and `fill1`.
@@ -185,7 +250,7 @@ pub fn input_words(lanes: &[u64; STATE_LANES], flags: u64, fill1: u64) -> [u64; 
         FILL_SLOT => fill1,
         _ => lanes[s],
     };
-    std::array::from_fn(|v| word_of(&input_word_windows(v), slot))
+    std::array::from_fn(|v| word_of(input_word_windows(v), slot))
 }
 
 /// Sixteen bits embed in a binary polynomial of degree at most 23, and a product of two embeddings projects to the

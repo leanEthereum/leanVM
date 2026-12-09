@@ -72,6 +72,20 @@ pub(crate) fn state_of_cells(odd: bool, cell: impl Fn(usize) -> F128) -> [u64; S
     if odd { read::<true>(cell) } else { read::<false>(cell) }
 }
 
+/// A `KeccakFree` entry's value as three words, bytes 0..8, 8..16 and 16..18, or `None` if the entry sets a bit past
+/// the value's `bytes` bytes.
+pub(crate) fn hinted_value([a, b]: [F128; 2], bytes: usize) -> Option<[u64; 3]> {
+    let fits = |(i, &limb): (usize, &u64)| {
+        let kept = bytes.saturating_sub(8 * i);
+        kept >= 8 || limb >> (8 * kept) == 0
+    };
+    [a.c0, a.c1, b.c0, b.c1]
+        .iter()
+        .enumerate()
+        .all(fits)
+        .then_some([a.c0, a.c1, b.c0])
+}
+
 /// A continued row's input, from its message's lanes and the state `prev` it continues: the message added to the
 /// state, a sponge block.
 pub(crate) fn continue_state(lanes: &mut [u64; STATE_LANES], prev: &[u64; STATE_LANES]) {

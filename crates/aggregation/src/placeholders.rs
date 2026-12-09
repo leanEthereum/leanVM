@@ -628,7 +628,7 @@ fn keccak_window_placeholders(ph: &mut Placeholders, segments: usize) {
     };
     assert!((0..STATE_LANES).all(|w| output_word_windows(w) == [whole(w)]));
     let output: Vec<(usize, Window)> = (STATE_LANES..OUTPUT_WORDS)
-        .flat_map(|w| output_word_windows(w).into_iter().map(move |win| (w, win)))
+        .flat_map(|w| output_word_windows(w).iter().map(move |&win| (w, win)))
         .collect();
     assert!(output.iter().all(|(_, w)| w.from % 16 == 0 && w.len % 16 == 0));
     ph.list("KECCAK_OWIN_WORD", output.iter().map(|(w, _)| *w));

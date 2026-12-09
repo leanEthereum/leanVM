@@ -862,13 +862,19 @@ impl Table for KeccakTable {
         let pow = pows[primitives::hash::STATE_LANES - RATE_LANES];
         let node_l = V_INW + KECCAK_FLAG_NODE_L;
         form.prods.push((node_l, V_INW + verifier::keccak::IW_LO16_7, pow));
-        form.prods.push((node_l, V_PREV + primitives::hash::STATE_LANES, pow));
+        form.prods.push((
+            node_l,
+            V_PREV + verifier::keccak::prev_word(primitives::hash::STATE_LANES),
+            pow,
+        ));
         form
     }
     fn flushes(&self, f: &mut FlushBuilder) {
         use keccakt::*;
         use primitives::hash::STATE_LANES;
-        use verifier::keccak::{IW_LO16_2, IW_LO16_7, IW_LO32_9, IW_MID_7, IW_USW_3, IW_VSW_4, PIECE_LANE};
+        use verifier::keccak::{
+            IW_LO16_2, IW_LO16_7, IW_LO32_9, IW_MID_7, IW_USW_3, IW_VSW_4, PIECE_LANE, prev_word, window_word,
+        };
         use verifier::layout::{
             KECCAK_FLAG_CHAIN, KECCAK_FLAG_CONT_EVEN, KECCAK_FLAG_CONT_ODD, KECCAK_FLAG_DIG, KECCAK_FLAG_ENC,
             KECCAK_FLAG_IN_ODD, KECCAK_FLAG_KP, KECCAK_FLAG_MORE, KECCAK_FLAG_NODE_L, KECCAK_FLAG_NODE_R,
@@ -895,7 +901,8 @@ impl Table for KeccakTable {
         let iw = |v: usize| V_INW + v;
         let prev = |p: usize| V_PREV + p;
         // The previous row's words past its lanes: the piece, W_-2, W_6, W_14.
-        let [prev_piece, prev_wm2, prev_w6, prev_w14] = std::array::from_fn(|k| prev(STATE_LANES + k));
+        let [prev_piece, prev_wm2, prev_w6, prev_w14] =
+            [STATE_LANES, window_word(-2), window_word(6), window_word(14)].map(|w| prev(prev_word(w)));
         f.state_step(PC, FP);
         // The ten offsets, the flag word, then the immediate.
         let mut operands: Vec<Coord> = (O_M0..IMM).map(Col).collect();

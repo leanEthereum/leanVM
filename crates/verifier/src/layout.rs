@@ -5,7 +5,7 @@ use crate::field::E;
 use crate::hash::{STATE_LANES, keccak_f};
 use crate::keccak::{
     INPUT_WORDS, IW_FILL_LO, IW_LO16_2, IW_LO16_7, IW_LO32_9, IW_MID_7, IW_USW_3, IW_VSW_4, KeccakShape, OUTPUT_WORDS,
-    PIECE_LANE, PREV_WORDS, output_words, window_word,
+    PIECE_LANE, PREV_WORDS, output_words, prev_word, window_word,
 };
 use crate::multilinear::{Placement, log2_ceil, log2_strict, stack_offsets};
 use crate::whir::INITIAL_FOLDING_FACTOR;
@@ -444,13 +444,9 @@ fn flushes_keccak() -> Flushes {
     // lane plus the previous row's output lane. A limb with no lane is `fill0`, but on a stream write's odd row (port
     // 0's low limb), where it is zero. The flags then change single limbs.
     let (even, odd) = (keccak_cell_lanes(false), keccak_cell_lanes(true));
-    // The previous row's words by index: its lanes, the piece, W_-2, W_6, W_14.
-    let (prev_piece, prev_wm2, prev_w6, prev_w14) = (
-        prev(STATE_LANES),
-        prev(STATE_LANES + 1),
-        prev(STATE_LANES + 2),
-        prev(STATE_LANES + 3),
-    );
+    // The previous row's words past its lanes: the piece, W_-2, W_6, W_14.
+    let [prev_piece, prev_wm2, prev_w6, prev_w14] =
+        [STATE_LANES, window_word(-2), window_word(6), window_word(14)].map(|w| prev(prev_word(w)));
     for cell in 0..KECCAK_READS {
         let limb = |e: Option<usize>, o: Option<usize>, high: bool| {
             let lane = |lane: Option<usize>| lane.map(input);
@@ -585,7 +581,8 @@ fn keccak_constraints(columns: &[E]) -> Vec<E> {
     let flag = |k: usize| columns[KECCAK_INW + k];
     let link = flag(KECCAK_FLAG_CONT_EVEN) + flag(KECCAK_FLAG_CONT_ODD);
     let capacity = (RATE_LANES..STATE_LANES).map(|lane| columns[KECCAK_IN + lane] + link * columns[KECCAK_PREV + lane]);
-    let node = flag(KECCAK_FLAG_NODE_L) * (columns[KECCAK_INW + IW_LO16_7] + columns[KECCAK_PREV + STATE_LANES]);
+    let node =
+        flag(KECCAK_FLAG_NODE_L) * (columns[KECCAK_INW + IW_LO16_7] + columns[KECCAK_PREV + prev_word(STATE_LANES)]);
     capacity.chain([node]).collect()
 }
 
@@ -641,13 +638,9 @@ pub const KECCAK_FLAG_SW: usize = 21;
 /// An encoding: bits 16..48 of lane 7 are the hinted counter.
 pub const KECCAK_FLAG_ENC: usize = 29;
 pub const KECCAK_FLAGS: usize = 30;
-const _: () = assert!(KECCAK_FLAGS == crate::keccak::N_FLAGS);
-const _: () = assert!(
-    QKECCAK_SLOTS + KECCAK_FLAG_COL == crate::keccak::FLAG_SLOT
-        && QKECCAK_SLOTS + KECCAK_FLAG_COL + 1 == crate::keccak::FILL_SLOT
-);
-/// The column of the flag word.
+/// The columns of the flag word and of `fill1`.
 pub const KECCAK_FLAG_COL: usize = col_index(KECCAK_HEAD, "F");
+pub const KECCAK_FILL1_COL: usize = col_index(KECCAK_HEAD, "fill1");
 pub const KECCAK_IN: usize = KECCAK_HEAD.len();
 pub const KECCAK_OUT: usize = KECCAK_IN + STATE_LANES;
 pub const KECCAK_PREV: usize = KECCAK_OUT + OUTPUT_WORDS;

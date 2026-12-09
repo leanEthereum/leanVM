@@ -730,7 +730,7 @@ pub fn execute(
                 }
             }
             Op::Keccak { .. } => {
-                use verifier::keccak::{PIECE_LANE, output_words, window_word};
+                use verifier::keccak::{PIECE_LANE, output_words, value_window, window_word};
                 let k = crate::tables::KeccakOp::of(&op);
                 let fl = k.flags;
                 let bad = |cell| fail(Fault::KeccakInput { cell });
@@ -739,13 +739,11 @@ pub fn execute(
                     |c: usize| (c == 0 && fl.dig) || (c == 3 && (fl.start || fl.node_r)) || (c == 4 && fl.node_l);
                 let mut cells = [0; isa::RATE_CELLS + 1];
                 let mut input = [F128::ZERO; isa::RATE_CELLS];
-                for c in 0..isa::RATE_CELLS {
+                for c in (0..isa::RATE_CELLS).filter(|&c| !gated(c)) {
                     let (offset, step) = k.cell_parts(c);
                     cells[c] = at(at(fp, offset)?, step)?;
-                    if !gated(c) {
-                        let v = m.read(cells[c]);
-                        input[c] = m.data(cells[c], v).map_err(fail)?;
-                    }
+                    let v = m.read(cells[c]);
+                    input[c] = m.data(cells[c], v).map_err(fail)?;
                 }
                 // The limb that holds no lane, before any flag changes the cells.
                 let mut fill = [0u64; 2];
@@ -758,21 +756,26 @@ pub fn execute(
                 input[2].c1 ^= k.imm;
                 let mut lanes = crate::keccak::state_of_cells(fl.in_odd, |c| input[c]);
                 // An address word is its lane read big endian.
-                let unswap = |w: u64| w.swap_bytes();
                 if fl.kp {
-                    lanes[3] = unswap(input[2].c0);
+                    lanes[3] = input[2].c0.swap_bytes();
                 }
                 if let Some(sh) = fl.shift {
                     let scale = primitives::field::g_pow(8 - sh as usize).inv();
-                    lanes[4] = unswap((F64(mem2_hi ^ k.imm) * scale).0);
+                    lanes[4] = (F64(mem2_hi ^ k.imm) * scale).0.swap_bytes();
                 }
-                // A hinted value's three words: bytes 0..8, 8..16, 16..18.
+                // A hinted value is 18 bytes, an encoding's counter 4.
                 let free = if fl.free() {
-                    let [a, b] = advice
+                    let entry = advice
                         .keccak_free
                         .take()
                         .ok_or_else(|| fail(Fault::Witness("a KECCAK with no hinted value".into())))?;
-                    Some([a.c0, a.c1, b.c0 & 0xffff])
+                    let bytes = if fl.enc { 4 } else { 18 };
+                    let value = crate::keccak::hinted_value(entry, bytes).ok_or_else(|| {
+                        fail(Fault::Witness(format!(
+                            "a KECCAK's hinted value sets a bit past its {bytes} bytes"
+                        )))
+                    })?;
+                    Some(value)
                 } else {
                     None
                 };
@@ -803,7 +806,7 @@ pub fn execute(
                             if lanes[7] >> 16 & 0xffff_ffff != 0 {
                                 return Err(bad(cells[4]));
                             }
-                            lanes[7] |= (free.expect("hinted")[0] & 0xffff_ffff) << 16;
+                            lanes[7] |= free.expect("hinted")[0] << 16;
                         }
                     } else {
                         let w = |s: isize| value_window(free.as_ref().expect("hinted"), s);
@@ -1222,16 +1225,4 @@ fn report_profile(program: &Program, p: &[u64], steps: usize) {
             pretty_f64(100.0 * *c as f64 / steps as f64)
         );
     }
-}
-
-/// A hinted value's window `W_s`: its bytes `[s, s + 8)` at the same bytes of a word, bytes outside `0..18` zero.
-fn value_window(v: &[u64; 3], s: isize) -> u64 {
-    let byte = |i: isize| -> u64 {
-        if !(0..18).contains(&i) {
-            return 0;
-        }
-        let i = i as usize;
-        v[i / 8] >> (8 * (i % 8)) & 0xff
-    };
-    (0..8).fold(0, |acc, t| acc | byte(s + t as isize) << (8 * t))
 }
