@@ -227,10 +227,14 @@ jobs:
       matrix:
         os: [ubuntu-latest, macos-15]
         python: ["3.11", "3.12", "3.13", "3.14"]
-        # One Windows row keeps CI affordable; the release workflow tests every Windows wheel.
+        # One row per Windows architecture keeps CI affordable; the release workflow tests every Windows wheel.
         include:
           - os: windows-latest
             python: "3.14"
+            python_arch: x64
+          - os: windows-11-arm
+            python: "3.14"
+            python_arch: arm64
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
@@ -242,6 +246,7 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: ${{ matrix.python }}
+          architecture: ${{ matrix.python_arch }}
 
       - uses: astral-sh/setup-uv@v7
 
