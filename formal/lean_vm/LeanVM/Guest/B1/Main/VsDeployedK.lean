@@ -13,6 +13,10 @@ public import LeanVM.Guest.B1.Exact.VerifyTablesKS
 public import LeanVM.Guest.Budget.ClosedPEKL5
 public import LeanVM.Guest.Budget.ClosedN
 import LeanVM.Guest.ChildShape
+import LeanVM.Guest.B1.Whir.CRecHosK
+import LeanVM.Guest.B2C.RunsFit
+import LeanVM.Guest.B2C.RunsInj
+import LeanVM.Guest.B2C.RunsConsec
 import LeanVM.Guest.B1.Exact.Terminal
 import LeanVM.Guest.Start
 
@@ -26,7 +30,9 @@ by a node popping `childHints`, exact at every node and `Main.KO` (`verify_sub_c
 `vt_kidBWPEKS`, then `verify_sub_completeBTPEKX`). `vs_completeRK`: on a child `VsChildOk` holds of, at its announced
 stack log and rate. `verifySubGoalsTBR_deployedEK`: each child's call at the deployed instance
 (`verifySubGoalsTBR_deployedX`). `vsKidsK_fs`: `VsKidsK` at the deployed instance from `open_stacked`'s decoration
-alone (the others by `SubKOKids`); `Budget.vsKHyp_of`: `Budget.VsKHyp` from it.
+alone (the others by `SubKOKids`); `Budget.vsKHyp_of`: `Budget.VsKHyp` from it. `Budget.vsOsK_fs`: `VsOsK` at the
+deployed instance (`vs_hos_ofEK` on `open_stacked_completeAtBPE`, its bound below the order of `g`:
+`Main.osBosAt_deployed_le`), so `Budget.vsKHyp_fs : Budget.VsKHyp`.
 -/
 
 namespace LeanVM.Guest.B1.VerifySub
@@ -134,6 +140,13 @@ theorem vsBound_deployed_lt (μ r : ℕ) (h1 : 20 ≤ μ) (h2 : μ ≤ 30) (h3 :
   unfold Budget.deployedBvMax
   norm_num
 
+/-- `open_stacked`'s bound at the deployed instance is below the order of `g`. -/
+theorem osBosAt_deployed_le {bytecode : List K} {iv : Digest256} {c : Child} (S : VerifySub.ChildSegs bytecode iv c) :
+    osBosAt LeanVM.Guest.B2C.fs LeanVM.Guest.Count.vsWordsOs.Bnd S.μs ≤ 2 ^ 64 - 1 := by
+  refine le_trans ?_ (vsBound_deployed_lt S.μs S.rate S.hmu20 S.hmu30 S.hr1 S.hr4)
+  unfold vsBoundAt VerifySub.vsBsAt
+  exact le_trans (List.le_sum_of_mem (by simp [VerifySub.vsBsWith])) (Nat.le_add_left _ _)
+
 /-- **Each child's `verify_sub` call at the deployed instance, exact at every node, its tree `KO`**, within
 `vsBoundAt Count.vsWordsOs vkBound` at its announced stack log and rate, by a tree of `deployedVsT` popping its hints,
 given `VsKidsK` at `B2C.fs`. -/
@@ -158,6 +171,16 @@ namespace LeanVM.Guest.Budget
 /-- **`VsKHyp` from `open_stacked`'s decoration** at the deployed instance. -/
 theorem vsKHyp_of (hos : B1.VerifySub.VsOsK B2C.fs B2C.cert 16 Count.vsWordsOs) : VsKHyp :=
   fun _ _ _ hr hok => B1.Main.verifySubGoalsTBR_deployedEK (B1.VerifySub.vsKidsK_fs hos) hr hok
+
+/-- **`open_stacked` in `verify_sub` at the deployed instance**, decorated from the third chain's end. -/
+theorem vsOsK_fs : B1.VerifySub.VsOsK B2C.fs B2C.cert 16 Count.vsWordsOs := by
+  intro _ hbl _ _ S hS hvd bs sqE pv
+  exact (B1.VerifySub.vs_hos_ofEK B1.VerifySub.open_stacked_completeAtBPE hbl S hS hvd (by norm_num) B2C.runsFit
+    B2C.runsConsec B2C.runsInj Count.vsWordsOs bs sqE S.tkH pv).mono le_rfl
+    fun _ _ h => ⟨h.1, h.2 (B1.Main.osBosAt_deployed_le S)⟩
+
+/-- **`VsKHyp` at the deployed instance.** -/
+theorem vsKHyp_fs : VsKHyp := vsKHyp_of vsOsK_fs
 
 end
 end LeanVM.Guest.Budget

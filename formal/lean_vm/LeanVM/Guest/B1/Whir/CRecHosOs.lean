@@ -2,7 +2,8 @@
   LeanVM.Guest.B1.Whir.CRecHosOs
 
   `open_stacked` complete placed within its bound by a tree popping its levels' `level_queries` entries, exact at
-  every node, its node `KNode` on every decoration naming the run's sponges.
+  every node, its node `KNode` on every decoration naming the run's sponges, decorated from its incoming state and
+  covered by owners.
 -/
 
 module
@@ -18,6 +19,9 @@ import LeanVM.Guest.B1.Place.ArmExactAll
 public import LeanVM.Guest.B1.Whir.CHonest
 public import LeanVM.Guest.B1.Place.ArmLift
 public import LeanVM.Guest.B1.Whir.OsKNodeG
+public import LeanVM.Guest.B1.Whir.OsKSpec
+import LeanVM.Guest.B1.Whir.OsKSpecArm
+import LeanVM.Guest.B1.Whir.CHonRunK
 import LeanVM.Guest.B1.VerifySub.SubKeccakT
 import LeanVM.Guest.Memory.CalleeIdx
 import LeanVM.Guest.CoreIds
@@ -28,11 +32,12 @@ import LeanVM.Facts.Layout
 
 `open_stacked_completeAtBPE_Spec`: `open_stacked` complete within its bound by trees popping its levels' entries
 (`OsPopsT`), their callees within their bounds (`OsWithin`), exact at every node, its node `KNode` at the guest's
-token values on every decoration naming the run's sponges (`Whir.OsKNodeT`); `open_stacked_completeAtBPE` proves it
-(the arm's node of
-`Arm.open_stacked_completeAtOT_of`, exact at every node by `Arm.flatNodeT_every`, its callees' trees satisfying
-`armXT`: `Arm.armTs_xt`, its window hints the honest valuation's: `Arm.winHint_exact_of_winEx`, `KNode` by
-`Whir.open_stacked_knodeG` at its permutations' data words). The sponge enters as its token word `tok`.
+token values on every decoration naming the run's sponges (`Whir.OsKNodeT`), and, its bound below the order of `g`,
+decorated from the incoming state with its token accesses covered by owners (`Whir.OsKSpecT`);
+`open_stacked_completeAtBPE` proves it (the arm's node of `Arm.open_stacked_completeAtOT_of`, exact at every node by
+`Arm.flatNodeT_every`, its callees' trees satisfying `armXT`: `Arm.armTs_xt`, its window hints the honest valuation's:
+`Arm.winHint_exact_of_winEx`, `KNode` by `Whir.open_stacked_knodeG` at its permutations' data words, decorated by
+`Whir.osKSpecT_of_arm` on the run's sponges `HonRun.osRunK`). The sponge enters as its token word `tok`.
 
 `osBelow`: the functions below the arms (their callees' closure), among those below `verify_sub` (covered,
 `vs_cover`), listing only callees below the arms, none of them an arm, the arms' callees among them (`os_below`): no
@@ -84,7 +89,8 @@ private theorem os_everyKids {μ : ℕ} (hm : μ - Whir.minOpenLog < 11) {fn : F
 @[expose] public section
 
 /-- **`open_stacked` complete placed within its bound by a tree popping its levels' `level_queries` entries, exact at
-every node on the memory, its node `KNode` on every decoration naming the run's sponges.** -/
+every node on the memory, its node `KNode` on every decoration naming the run's sponges, and, its bound below the
+order of `g`, decorated from the incoming state and covered by owners.** -/
 def open_stacked_completeAtBPE_Spec : Prop :=
   ∀ (μ r placed : ℕ), Whir.minOpenLog ≤ μ → μ ≤ 30 → 1 ≤ r → r ≤ 4 →
     2 ^ (μ - 1) < placed → placed ≤ 2 ^ μ →
@@ -105,11 +111,13 @@ def open_stacked_completeAtBPE_Spec : Prop :=
               gen ^ placed, cur, tabs, ofK (addressOfIndex sqE)]
             (OsOut μ w) (fun rd t => ((OsPopsT μ r (committedLanes placed μ) target S root xs os w rd t ∧
               OsWithin fs Bnd (μ - Whir.minOpenLog) t) ∧ t.Every (ExactAt coreProgram rd)) ∧
-              Whir.OsKNodeT μ r (committedLanes placed μ) target S root xs os w t)
+              (Whir.OsKNodeT μ r (committedLanes placed μ) target S root xs os w t ∧
+                (osBosAt fs Bnd μ ≤ 2 ^ 64 - 1 → Whir.OsKSpecT S t)))
             (osBosAt fs Bnd μ)
 
 /-- **`open_stacked` is complete placed within its bound by a tree popping its levels' `level_queries` entries,
-exact at every node, its node `KNode` on every decoration naming the run's sponges.** -/
+exact at every node, its node `KNode` on every decoration naming the run's sponges, decorated from the incoming
+state.** -/
 theorem open_stacked_completeAtBPE : open_stacked_completeAtBPE_Spec := by
   intro μ r placed h1 h2 h3 h4 hlo hhi fs cert κ Bnd hrf hcons hinj hκ hleaf hlq hfs htl S root tok target cur tabs sqE
     xs os w s' roots' hrun hcaps Lin hLin etabs hTabs hLsq hRsq
@@ -139,7 +147,18 @@ theorem open_stacked_completeAtBPE : open_stacked_completeAtBPE_Spec := by
     Arm.flatNodeT_every hm hf hT ht.2.1 (fun σ _ _ hQ hw ↦ Arm.winHint_exact_of_winEx
         (hbody.trans (Whir.osBody_eq _)) (Whir.osBodyA_flat _) hQ.2.1 hw rd) ?hlen
       fun σ c T hc _ hx t' hn' _ hT' ↦ Arm.armTs_xt _ σ rd T (List.of_mem_zip hc).2 t' hT' (by rw [hn']; exact hx)⟩,
-    cfg, Ls, hR, ?hK⟩
+    ⟨cfg, Ls, hR, ?hK⟩, ?hKS⟩
+  case hKS =>
+    -- decorated from the incoming state: the arm's callees at the run's sponges, the bound below the order of `g`
+    intro hB
+    obtain ⟨σ, bufs, ks, es, vs, rfl, hw', hcs, hQ, hKs⟩ := hT
+    have hA0 := (hR.osHonest_keccak (tok := tok) (cur := cur) (tabs := tabs) (sq := ofK (addressOfIndex sqE)) h1 hlo
+      hhi rfl).1
+    have hk := Whir.osKSpecT_of_arm hm (show r - 1 < 4 by omega) _
+      (hR.osRunK (tok := tok) (cur := cur) (tabs := tabs) (sq := ofK (addressOfIndex sqE)) h1 hlo hhi rfl)
+      hf0 hw' hcs hKs ht.2.1 ht.2.2.1 ht.2.2.2.1 le_rfl
+      ((le_of_eq ht.2.2.2.2.1).trans (((hn _ rfl).trans hB).trans (Nat.le_add_right _ _))) hQ.2.2.2
+    rwa [hA0] at hk
   case hK =>
     -- the node `KNode` at its permutations' data words; its callees have no node of it
     have hv := ht.2.1

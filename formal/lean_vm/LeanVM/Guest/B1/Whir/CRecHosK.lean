@@ -2,7 +2,7 @@
   LeanVM.Guest.B1.Whir.CRecHosK
 
   `verify_sub`'s `open_stacked` slot complete on an honest child by trees popping the child's Merkle hints, exact at
-  every node.
+  every node, decorated from the third chain's end.
 -/
 
 module
@@ -23,7 +23,8 @@ import LeanVM.Guest.Memory.LowDef
 `vsPos`: an `open_stacked` tree pops the child's Merkle hints. `vs_hos_ofE`: from
 `open_stacked_completeAtBPE_Spec` (`Whir/CRecHosOs`), on segments whose query steps are the child's,
 `open_stacked`'s slot `(S.honQ bs sqE tk).os` (its token `tk 5`) complete by such trees, within its callees' bounds,
-exact at every node.
+exact at every node; `vs_hos_ofEK`: the same, each tree, the bound below the order of `g`, decorated from the
+third chain's end `S.s7.perm` (`Whir.OsKSpecT`).
 -/
 
 namespace LeanVM.Guest.B1.VerifySub
@@ -79,8 +80,9 @@ private theorem stackLanes_placed {bytecode : List K} {iv : Digest256} {c : Chil
   exact stackLanes_eq hbl _ _
 
 /-- **`open_stacked`'s slot on an honest child**, from `open_stacked_completeAtBPE_Spec`: complete by trees popping
-the child's Merkle hints, within its callees' bounds, exact at every node. -/
-theorem vs_hos_ofE (hP : open_stacked_completeAtBPE_Spec) {bytecode : List K}
+the child's Merkle hints, within its callees' bounds, exact at every node, and, the bound below the order of `g`,
+decorated from the third chain's end. -/
+theorem vs_hos_ofEK (hP : open_stacked_completeAtBPE_Spec) {bytecode : List K}
     (hbl : bytecode.length = 2 ^ 23) {iv : Digest256} {c : Child}
     (S : ChildSegs bytecode iv c) (hS : SegSteps S)
     (hvd : verifyDeferred bytecode iv (Node.statementDigest iv c.statement)
@@ -89,8 +91,9 @@ theorem vs_hos_ofE (hP : open_stacked_completeAtBPE_Spec) {bytecode : List K}
     (W : VsWordsOs fs) (bs : List ℕ) (sqE : ℕ) (tk : ℕ → E) (pv : List (List E × Main.Layout)) :
     CompleteAtDTBR fs cert κ (Whir.openName S.μs) ((S.honQ bs sqE tk).os pv).Lin
       ((S.honQ bs sqE tk).os pv).args ((S.honQ bs sqE tk).os pv).Out
-      (fun rd t => (vsPos bytecode iv c S.layout.stackLanes rd t ∧
-        OsWithin fs W.Bnd (S.μs - Whir.minOpenLog) t) ∧ t.Every (ExactAt coreProgram rd))
+      (fun rd t => ((vsPos bytecode iv c S.layout.stackLanes rd t ∧
+        OsWithin fs W.Bnd (S.μs - Whir.minOpenLog) t) ∧ t.Every (ExactAt coreProgram rd)) ∧
+        (osBosAt fs W.Bnd S.μs ≤ 2 ^ 64 - 1 → Whir.OsKSpecT S.s7.perm t))
       (osBosAt fs W.Bnd S.μs) := by
   have hlanes := stackLanes_placed S hbl
   have hpl := placed_bounds S hbl
@@ -114,9 +117,25 @@ theorem vs_hos_ofE (hP : open_stacked_completeAtBPE_Spec) {bytecode : List K}
       simp only [log2Lin, List.mem_singleton] at hq
       subst hq
       exact subOf_region (subOf_expTableWords hexp) h1 h2)
-  refine h.mono le_rfl fun rd t ⟨⟨⟨⟨cfg, Ls, hR, hst, hss⟩, hW⟩, hE⟩, _⟩ ↦ ⟨⟨?_, hW⟩, hE⟩
+  refine h.mono le_rfl fun rd t ⟨⟨⟨⟨cfg, Ls, hR, hst, hss⟩, hW⟩, hE⟩, _, hK⟩ ↦ ⟨⟨⟨?_, hW⟩, hE⟩, hK⟩
   rw [← hlanes] at hR hst hss
   exact hss.trans (child_merkle_sameStreams S hS hvd hR rfl hst)
+
+/-- **`open_stacked`'s slot on an honest child**, from `open_stacked_completeAtBPE_Spec`: complete by trees popping
+the child's Merkle hints, within its callees' bounds, exact at every node. -/
+theorem vs_hos_ofE (hP : open_stacked_completeAtBPE_Spec) {bytecode : List K}
+    (hbl : bytecode.length = 2 ^ 23) {iv : Digest256} {c : Child}
+    (S : ChildSegs bytecode iv c) (hS : SegSteps S)
+    (hvd : verifyDeferred bytecode iv (Node.statementDigest iv c.statement)
+      c.freshClaim c.proof = true)
+    {κ : ℕ} (hκ : 11 ≤ κ) (hrf : Lift.RunsFit fs cert) (hcons : RunsConsec cert) (hinj : RunsInj cert)
+    (W : VsWordsOs fs) (bs : List ℕ) (sqE : ℕ) (tk : ℕ → E) (pv : List (List E × Main.Layout)) :
+    CompleteAtDTBR fs cert κ (Whir.openName S.μs) ((S.honQ bs sqE tk).os pv).Lin
+      ((S.honQ bs sqE tk).os pv).args ((S.honQ bs sqE tk).os pv).Out
+      (fun rd t => (vsPos bytecode iv c S.layout.stackLanes rd t ∧
+        OsWithin fs W.Bnd (S.μs - Whir.minOpenLog) t) ∧ t.Every (ExactAt coreProgram rd))
+      (osBosAt fs W.Bnd S.μs) :=
+  (vs_hos_ofEK hP hbl S hS hvd hκ hrf hcons hinj W bs sqE tk pv).mono le_rfl fun _ _ h => h.1
 
 end
 end LeanVM.Guest.B1.VerifySub
