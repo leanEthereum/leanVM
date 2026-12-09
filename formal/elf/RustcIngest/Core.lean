@@ -341,6 +341,9 @@ structure Arch (I C : Type) where
   comment : String
   /-- A directive line inside a function: dropped (`none`), or kept as the given line. -/
   bodyDirective : String → Except String (Option String)
+  /-- An instruction line in the form Kraken's parser reads: rustc's spelling of an instruction that
+  Kraken writes otherwise, rewritten. -/
+  instrLine : String → Except String String := pure
   /-- Per function symbol, the number of its body `.p2align` directives and the indices of those that pad
   zero bytes in the assembler's layout (`rustc/ingest/zero_aligns.py`). Kraken's layout gives every directive
   a positive size, so a directive that pads nothing has no place in a program: it is dropped, which leaves
@@ -423,7 +426,7 @@ def cleanLines (arch : Arch I C) (f : AsmFn) (short : String) : Except String (A
       | some l' => kept := kept.push l'
       | none => pure ()
       continue
-    kept := kept.push l
+    kept := kept.push (← arch.instrLine l)
   if let some table := arch.zeroAligns then
     if let some (count, _) := table[f.name]? then
       if count != aligns then

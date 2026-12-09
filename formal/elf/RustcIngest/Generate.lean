@@ -17,9 +17,8 @@ tables and its dead labels.
 
 A block (`blockStarts`) whose last directive refers to a panic entry is a panic path. A data label
 that the core functions refer to only from panic paths is dead, and so is each panic entry. The data
-labels referred to outside panic paths are the tables: the round constants (192 bytes), the one-byte
-constant (the byte `1`) and, if there is a third, the framed context (`Sphincs.frame`). Any other
-set of tables is an error. -/
+labels referred to outside panic paths are the tables: the round constants (192 bytes) and, if there
+is a second, the framed context (`Sphincs.frame`). Any other set of tables is an error. -/
 meta def rodataNamesSource {I C : Type} [ToExpr I] [ToExpr C] [BEq I] [BEq C]
     (arch : Arch I C) (s : Scheme I C) : Except String String := do
   let dataLabels := s.rodata.map (·.1)
@@ -46,12 +45,9 @@ meta def rodataNamesSource {I C : Type} [ToExpr I] [ToExpr C] [BEq I] [BEq C]
     | none, none => throw s!"{l}: neither a panic entry nor data"
   let tables := s.rodata.filter fun (l, _) => live.contains l
   let byteOf (items : Array Datum) := datumBytes items
-  let (rcs, rest) := tables.toList.partition fun (_, items) => (byteOf items).map List.length == some 192
-  let (ones, others) := rest.partition fun (_, items) => byteOf items == some [1]
+  let (rcs, others) := tables.toList.partition fun (_, items) => (byteOf items).map List.length == some 192
   let [(rc, _)] := rcs
     | throw s!"{s.name}: expected one 192-byte table outside panic paths, the round constants, found {rcs.map (·.1)}"
-  let [(one, _)] := ones
-    | throw s!"{s.name}: expected one table of the byte 1 outside panic paths, found {ones.map (·.1)}"
   let frame? ← match others with
     | [] => pure none
     | [(f, _)] => pure (some f)
@@ -69,8 +65,6 @@ meta def rodataNamesSource {I C : Type} [ToExpr I] [ToExpr C] [BEq I] [BEq C]
     s!"namespace {arch.ns}\n\n" ++
     s!"/-- The label of the Keccak round constants in rustc's assembly. `Common.rc_data` checks that the table at it holds them. -/\n" ++
     s!"@[expose] public def roundConstantsLabel : String := {← symbol rc}\n\n" ++
-    s!"/-- The label of the one-byte constant, the byte `1`, in rustc's assembly. -/\n" ++
-    s!"@[expose] public def oneByteLabel : String := {← symbol one}\n\n" ++
     frameSrc ++
     "/-- The labels the proved code refers to outside its functions and the tables above: the panic\n\
       entries it calls, and the data that only its panic paths (blocks ending in a call to a panic\n\
