@@ -7,16 +7,16 @@
 //! public key. A public key is 36 bytes, a signature 9930, and a verification 596
 //! permutations.
 //!
-//! `F`, `H`, `T_l` and `PRF` are `Th(P, A, x) = Trunc_n(Keccak-256(P | A | x))`, `n = 18`, `P` = `PK.seed`, `A`
+//! `F`, `H` and `T_l` are `Th(P, A, x) = Trunc_n(Keccak-256(P | A | x))`, `n = 18`, `P` = `PK.seed`, `A`
 //! FIPS 205's 22-byte compressed address and `x` the values concatenated. `H_msg` is two calls on
 //! `R | P | PK.root | FRAME | M`, `FRAME` pure SLH-DSA's framing of a fixed context, and `PRF_msg` hashes
 //! `SK.prf | opt_rand | FRAME | M`. WOTS+C's encoding hashes `P | A | M | counter` under an address type of its own
 //! (the `hash` and `wots` modules).
 //!
-//! The secret key is `SK.seed`, 32 bytes and the only secret: two hashes of it under
-//! the scheme's tag and the `KEYS` address give `PK.seed` and a 32-byte `SK.prf` (at the start of [`key_gen`] and
-//! [`sign`]). Key generation builds the top tree, and signing builds it again for `PK.root`, then
-//! the FORS instance and the two trees below it.
+//! The secret key is `SK.seed`, 32 bytes and the only secret: one SHAKE256 call on it, under the scheme's tag and the
+//! `KEYS` address, gives `PK.seed` and a 32-byte `SK.prf` (at the start of [`key_gen`] and [`sign`]), and one call per
+//! one-time key and per FORS tree gives their secrets. Key generation builds the top tree, and signing builds it again
+//! for `PK.root`, then the FORS instance and the two trees below it.
 //!
 //! The default `std` feature provides [`key_gen`] and [`sign`]. Verification works without std.
 
@@ -50,7 +50,7 @@ pub const SECRET_KEY_LEN: usize = 32;
 /// secret key = [`SECRET_KEY_LEN`] bytes
 pub type SecretKey = [u8; SECRET_KEY_LEN];
 
-/// Hashed before `SK.seed`, so no other scheme derives from the same bytes.
+/// The start of the key derivation's input ([`KEYS_PREFIX`]), so no other scheme derives from the same bytes.
 pub(crate) const SEED_TAG: &[u8] = b"leanSPHINCS";
 
 /// number of bytes in a message

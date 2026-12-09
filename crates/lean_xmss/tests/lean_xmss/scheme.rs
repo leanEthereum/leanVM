@@ -82,7 +82,7 @@ fn pruned_keys_of_one_seed_have_their_own_parameters() {
     let params = [
         *pk_public_param(&pk),
         *pk_public_param(&other_pk),
-        public_param(&scheme_seed(&seed), &(0..=LeafIndex::MAX)),
+        key_values(&seed, &(0..=LeafIndex::MAX)).0,
     ];
     assert!(params[0] != params[1] && params[0] != params[2] && params[1] != params[2]);
     assert_ne!(pk.to_bytes()[..N], other_pk.to_bytes()[..N]);
@@ -96,10 +96,10 @@ fn pruned_keys_of_one_seed_have_their_own_parameters() {
 fn pruned_public_keys_are_pinned() {
     let leaf_indices = [7..=7, 0..=2, 1020..=1030, u32::MAX - 2..=u32::MAX];
     let public_keys = [
-        "cd04d1f460eff02659ed7a844d51db9594db0c18422ee0d22e2a07fdd0e916ebc4364dbc",
-        "d098709340bad106a4dc6a73794a9acf75c84a7b5a9e335c02d4e349353557f284209d3c",
-        "6fc86ab476173d89671c50e44003ccf0316e7a703694ad74e31dceed4ecb775319476dac",
-        "4ed13f135d6ffd44d3b539d69b953b0812de171b4ac9c59a68d0ee2d4e5b60647e70fcc7",
+        "38fb406952fa2455d940d0727ddde3bcbef3b6f5d60a127d710276b6893d9e81bd8e0bc3",
+        "f5ce96923fef829eb70517bcc4d115311f25e33c16a3d89397e8260294f609ce1fac7562",
+        "9dc856154ef3b9e617facb0cdf6f3417fdb24ff89e2f937f77e207861a3bb513f2e0a8ae",
+        "f116a42a6db9608d4eca851e31cd1fcc3a42b808797a84d801f326557a535698bbd5476a",
     ];
     for (k, (leaf_indices, public_key)) in leaf_indices.into_iter().zip(public_keys).enumerate() {
         let hex = |bytes: [u8; PUB_KEY_SIZE]| bytes.map(|byte| format!("{byte:02x}")).concat();
@@ -156,7 +156,8 @@ fn cache_round_trip() {
 }
 
 /// The hash inputs byte by byte, from the layout alone, through `keccak256` directly: a chain step, a tree node, a
-/// one-time public key and the message digest with its digits, then a whole verification of a signature.
+/// one-time public key and the message digest with its digits, then a whole verification of a signature, with the
+/// key's derivation, the first randomizer and the revealed chain starts.
 #[test]
 fn hash_layout() {
     let pp: PublicParam = std::array::from_fn(|i| i as u8 + 1);
@@ -210,8 +211,9 @@ fn hash_layout() {
         .collect();
     assert_eq!(digits(&digest).to_vec(), msb_first);
 
-    // A whole verification by the layout.
-    let sk = pruned(&[6; SECRET_KEY_LEN], 0..=3);
+    // A whole verification by the layout, with the key's derivation, its first randomizer and its revealed secrets.
+    let seed = [6; SECRET_KEY_LEN];
+    let sk = pruned(&seed, 0..=3);
     let (pk, leaf_index) = (sk.public_key().to_bytes(), 2u32);
     let bytes = sign(&sk, &test_message(), leaf_index).to_bytes();
     let (root, pp) = (&pk[..N], &pk[N..]);
@@ -227,7 +229,22 @@ fn hash_layout() {
         .concat()
     };
     assert_eq!(bytes[..4], leaf_index.to_le_bytes());
+    let shake = |parts: &[&[u8]], len: usize| {
+        let mut out = vec![0; len];
+        keccak256::shake256(parts, &mut out);
+        out
+    };
+    // `P | SK.prf`: SHAKE256 of `"leanXMSS" | 0^2 | BE32(first) | BE32(last)`, the `KEYS` address, then the seed.
+    let block = [&b"leanXMSS"[..], &[0, 0], &0u32.to_be_bytes(), &3u32.to_be_bytes()].concat();
+    let keys = shake(&[&block, &prefix(9, 0, 0, 0)[N..], &seed], N + 32);
+    assert_eq!(keys[..N], *pp);
+    // `R = R_0 + i`, big endian, `R_0` the first `n` bytes of Keccak-256(SK.prf | P | FRAME | M), `i < 2^32`.
+    let r_0 = keccak256::hash(&[&keys[N..], pp, &[0x00, 0x28], &context, &test_message()].concat());
     let r = &bytes[4..4 + N];
+    let int = |bytes: &[u8]| bytes.iter().fold(0u128, |v, &b| v << 8 | u128::from(b));
+    assert_eq!(r[..2], r_0[..2]);
+    assert!(int(&r[2..]).wrapping_sub(int(&r_0[2..N])) < 1 << 32);
+    let starts = shake(&[&prefix(5, leaf_index, 0, 0), &seed], V * N);
     let input = [
         r,
         pp,
@@ -246,6 +263,10 @@ fn hash_layout() {
         .collect();
     assert_eq!(x.iter().sum::<u32>(), 147);
     let values = bytes[4 + N..].chunks(N);
+    // A chain opened at digit 0 reveals its start.
+    for (i, value) in values.clone().take(V).enumerate().filter(|&(i, _)| x[i] == 0) {
+        assert_eq!(value, &starts[i * N..][..N]);
+    }
     let ends: Vec<u8> = (0..V as u32)
         .zip(values.clone())
         .flat_map(|(i, value)| {

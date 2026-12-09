@@ -101,7 +101,7 @@ pub const XmssSecretKey = struct {
     handle: *c.lpq_xmss_secret_key,
 
     /// A fresh key from the operating system's randomness. Hashes all `2^32` one-time keys, about
-    /// `299 * 2^32` Keccak permutations: keep its cache (`cacheToBytes`) to load it with
+    /// `237 * 2^32` Keccak permutations: keep its cache (`cacheToBytes`) to load it with
     /// `fromCacheBytes`.
     pub fn generate() Error!XmssSecretKey {
         var output: ?*c.lpq_xmss_secret_key = null;

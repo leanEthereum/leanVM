@@ -445,6 +445,17 @@ fn aggregate_mixed_leaf() {
 #[test]
 fn forged_lean_sphincs_hints_are_rejected() {
     let signers = get_lean_sphincs_signers::<StableProver>(1);
+    // The first chain of the bottom layer the guest walks: a chain at its last digit is its own end, its value unread.
+    let walked = {
+        use lean_sphincs::internals::*;
+        let (pk, message, sig) = &signers[0];
+        let digest = message_digest(sig_randomizer(sig), pk_seed(pk), pk_root(pk), message);
+        let (idx, leaves) = digest_fields(&digest);
+        let key = OtsKey::of_index(0, idx);
+        let signed = fors_recover(pk_seed(pk), &key, &leaves, sig_fors(sig));
+        let x = codeword(&encoding(pk_seed(pk), &key, &signed, sig_layers(sig)[0].counter())).unwrap();
+        x.iter().position(|&digit| usize::from(digit) < CHAIN_LEN - 1).unwrap()
+    };
     let forgeries: [Forgery; 19] = [
         Box::new(|hints: &mut Hints| hints.entry_mut("sp_index", 0)[0] += F128::ONE),
         Box::new(|hints: &mut Hints| hints.entry_mut("sp_index", 0)[2] += F128::new(1 << 9, 0)),
@@ -460,7 +471,7 @@ fn forged_lean_sphincs_hints_are_rejected() {
         Box::new(|hints: &mut Hints| hints.entry_mut("sp_fors", 0)[0] += F128::ONE),
         Box::new(|hints: &mut Hints| hints.entry_mut("sp_fors", 13)[1] += F128::ONE),
         Box::new(|hints: &mut Hints| hints.entry_mut("sp_ctr", 1)[0] += F128::ONE),
-        Box::new(|hints: &mut Hints| hints.entry_mut("wots_chain", 0)[1] += F128::ONE),
+        Box::new(move |hints: &mut Hints| hints.entry_mut("wots_chain", walked)[1] += F128::ONE),
         Box::new(|hints: &mut Hints| hints.entry_mut("sp_sib", 3)[0] += F128::new(0, 1 << 60)),
         Box::new(|hints: &mut Hints| hints.entry_mut("sp_roots", 0)[7] += F128::ONE),
         Box::new(|hints: &mut Hints| hints.entry_mut("sp_stream", 2)[10] += F128::ONE),

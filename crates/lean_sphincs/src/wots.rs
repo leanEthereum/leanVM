@@ -39,9 +39,12 @@ impl OtsKey {
     }
 }
 
-/// The starts of the `v` chains of a one-time key, one `PRF` each.
+/// The starts of the `v` chains of a one-time key: SHAKE256 of `P | ADRSc(layer, tree, WOTS_PRF, leaf) | SK.seed`,
+/// read to `v n` bytes.
 fn wots_secrets(sk: &ExpandedKey, key: &OtsKey) -> [Digest; V] {
-    core::array::from_fn(|i| prf(&sk.pk_seed, &sk.sk_seed, &key.adrs(ADRS_WOTS_PRF, i as u32, 0)))
+    let mut out = [[0; N]; V];
+    secrets(&sk.pk_seed, &sk.sk_seed, &key.adrs(ADRS_WOTS_PRF, 0, 0), &mut out);
+    out
 }
 
 /// One step of chain `i`, from position `j` to `j + 1`: `Th(P, ADRSc(layer, tree, CHAIN, leaf, i, j), value)`.

@@ -5,6 +5,7 @@
 //! - [`keccak_f`], the Keccak-f\[1600\] permutation, which the VM's `KECCAK` opcode computes and `keccak_gkr`
 //!   proves, and [`keccak_f_many`], its batched form; [`first_nonce`], the provers' proof-of-work search over it.
 //! - [`hash`] / [`Hasher`], Keccak-256 over bytes, and [`hash_many`], its batched form over equal-length inputs.
+//! - [`shake256`], FIPS 202's SHAKE256, with which the signature schemes derive their secrets.
 //! - [`positions`], the permutation one bit position at a time, as `keccak_gkr` proves it.
 //! - [`th`], the tweakable hash of leanXMSS and leanSPHINCS, keyed by FIPS 205's compressed address [`adrs`], and
 //!   [`frame`], FIPS 205's pure framing of a context.
@@ -89,6 +90,9 @@ pub const PI: [usize; STATE_LANES] = {
     p
 };
 
+/// SHAKE256's domain bits `1111` and the padding's first bit, as the byte XORed right after the message.
+const SHAKE_PAD_FIRST: u8 = 0x1F;
+
 /// The padding's last bit as it sits in lane 16, the rate's last lane.
 pub const END_BIT: u64 = (PAD_LAST as u64) << 56;
 
@@ -124,13 +128,14 @@ fn block_of(bytes: &[u8; RATE]) -> [u64; RATE_LANES] {
     core::array::from_fn(|i| u64::from_le_bytes(bytes[8 * i..8 * i + 8].try_into().unwrap()))
 }
 
-/// The final block: the last `tail.len() < RATE` message bytes, then the padding, as rate lanes.
+/// The final block: the last `tail.len() < RATE` message bytes, then the padding starting with `first`, as rate
+/// lanes.
 #[inline]
-fn final_block(tail: &[u8]) -> [u64; RATE_LANES] {
+fn final_block(tail: &[u8], first: u8) -> [u64; RATE_LANES] {
     assert!(tail.len() < RATE, "a final block holds fewer than RATE message bytes");
     let mut bytes = [0u8; RATE];
     bytes[..tail.len()].copy_from_slice(tail);
-    bytes[tail.len()] ^= PAD_FIRST;
+    bytes[tail.len()] ^= first;
     bytes[RATE - 1] ^= PAD_LAST;
     block_of(&bytes)
 }
@@ -179,8 +184,29 @@ impl Hasher {
 
     pub fn finalize(&self) -> [u8; OUT_LEN] {
         let mut state = self.state;
-        absorb(&mut state, &final_block(&self.buf[..self.buf_len]));
+        absorb(&mut state, &final_block(&self.buf[..self.buf_len], PAD_FIRST));
         digest_of(&state)
+    }
+}
+
+/// SHAKE256 (FIPS 202) of `parts` concatenated, read to `out.len()` bytes: the sponge over Keccak-f\[1600\] at rate
+/// [`RATE`], the byte XORed right after the message `0x1F` in place of Keccak-256's [`PAD_FIRST`].
+pub fn shake256(parts: &[&[u8]], out: &mut [u8]) {
+    let mut hasher = Hasher::new();
+    for part in parts {
+        hasher.update(part);
+    }
+    let mut state = hasher.state;
+    absorb(&mut state, &final_block(&hasher.buf[..hasher.buf_len], SHAKE_PAD_FIRST));
+    let mut blocks = out.chunks_mut(RATE).peekable();
+    while let Some(block) = blocks.next() {
+        let lanes = state.iter().flat_map(|lane| lane.to_le_bytes());
+        for (byte, from) in block.iter_mut().zip(lanes) {
+            *byte = from;
+        }
+        if blocks.peek().is_some() {
+            keccak_f(&mut state);
+        }
     }
 }
 
@@ -307,7 +333,7 @@ fn hash_from_state(data: &[u8], state: &[u64; STATE_LANES]) -> [u8; OUT_LEN] {
     for block in blocks {
         absorb(&mut state, &block_of(block));
     }
-    absorb(&mut state, &final_block(tail));
+    absorb(&mut state, &final_block(tail, PAD_FIRST));
     digest_of(&state)
 }
 
@@ -335,6 +361,26 @@ mod tests {
                     h.update(chunk);
                 });
                 assert_eq!(&h.finalize()[..], &want[..], "{n} bytes in {split}-byte updates");
+            }
+        }
+    }
+
+    /// SHAKE256 as an independent implementation computes it, across both sides of every input block boundary up to
+    /// three blocks, read to lengths around the output's block boundaries, from one part and from several.
+    #[test]
+    fn matches_shake256() {
+        use sha3::digest::ExtendableOutput;
+        for n in (0..420).chain([1023, 1024, 1025]) {
+            let data = pattern(n);
+            for len in [0, 1, 18, 50, 135, 136, 137, 272, 1296, 18432] {
+                let mut want = vec![0; len];
+                sha3::Shake256::digest_xof(&data, &mut want);
+                let mut got = vec![0; len];
+                shake256(&[&data], &mut got);
+                assert_eq!(got, want, "{n} bytes to {len}");
+                let (a, b) = data.split_at(n / 3);
+                shake256(&[a, &[], b], &mut got);
+                assert_eq!(got, want, "{n} bytes in parts to {len}");
             }
         }
     }

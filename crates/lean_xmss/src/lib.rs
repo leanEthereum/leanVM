@@ -5,9 +5,9 @@
 //! [`key_gen`] builds the specification's key, hashing every one of its `2^32`
 //! one-time keys. [`LeanXmssExpandedSecretKey::pruned`] builds a key over a range of
 //! leaf indices only, for testnets and custom setups: its public key is not the
-//! specification's. A key's public parameter `P` is a hash of its seed and its range: keys
-//! of one seed over different ranges share the seed and, unless their `P` collide, no input
-//! of `Th`.
+//! specification's. A key's public parameter `P` and its randomizer's secret `SK.prf` are
+//! SHAKE256 of its seed and its range: keys of one seed over different ranges share the seed
+//! and, unless their `P` collide, no hash input.
 //!
 //! `Th(P, A, x) = H(P | A | x)` truncated to 18 bytes, `H` Keccak-256, with an 18-byte public parameter `P`, FIPS
 //! 205's 22-byte compressed address `A` and `x` the 18-byte values concatenated (the `hash` module). The message
@@ -41,7 +41,7 @@ pub const SECRET_KEY_LEN: usize = 32;
 /// The secret key
 pub type SecretKey = [u8; SECRET_KEY_LEN];
 
-/// Hashed before the seed, so no other scheme derives from the same bytes.
+/// The start of the key derivation's input ([`key_values`]), so no other scheme derives from the same bytes.
 pub(crate) const SEED_TAG: &[u8] = b"leanXMSS";
 
 /// The randomizer of a signature's message digest.

@@ -84,6 +84,7 @@ impl LeanXmssSignature {
 #[cfg(feature = "std")]
 pub struct LeanXmssExpandedSecretKey {
     key_seed: SecretKey,
+    sk_prf: SkPrf,
     public_key: LeanXmssPublicKey,
     tree: Tree,
 }
@@ -125,17 +126,14 @@ pub fn sign(sk: &LeanXmssExpandedSecretKey, message: &Message, leaf_index: LeafI
         sk.tree.leaves.contains(&leaf_index),
         "leaf index {leaf_index} is outside the pruned key's range"
     );
-    let (pp, root, seed) = (
-        &sk.public_key.public_param,
-        &sk.public_key.merkle_root,
-        scheme_seed(&sk.key_seed),
-    );
-    let (randomizer, chain_values) = wots_sign(pp, root, &seed, leaf_index, message).expect("an admissible encoding");
+    let (pp, root, seed) = (&sk.public_key.public_param, &sk.public_key.merkle_root, &sk.key_seed);
+    let (randomizer, chain_values) =
+        wots_sign(pp, root, seed, &sk.sk_prf, leaf_index, message).expect("an admissible encoding");
     LeanXmssSignature {
         leaf_index,
         randomizer,
         chain_values,
-        path: sk.tree.path(pp, &seed, leaf_index),
+        path: sk.tree.path(pp, seed, leaf_index),
     }
 }
 
@@ -152,16 +150,16 @@ impl LeanXmssExpandedSecretKey {
         if leaves.is_empty() {
             return None;
         }
-        let seed = scheme_seed(key_seed);
-        let public_param = public_param(&seed, &leaves);
+        let (public_param, sk_prf) = key_values(key_seed, &leaves);
         let tree = match cached {
-            None => Tree::build(&public_param, &seed, leaves),
+            None => Tree::build(&public_param, key_seed, leaves),
             // The public parameter first: another seed or range is refused before the level is hashed.
             Some((public_key, _)) if public_key.public_param != public_param => return None,
-            Some((_, cached)) => Tree::load(&public_param, &seed, leaves, cached)?,
+            Some((_, cached)) => Tree::load(&public_param, key_seed, leaves, cached)?,
         };
         Some(Self {
             key_seed: *key_seed,
+            sk_prf,
             public_key: LeanXmssPublicKey {
                 merkle_root: tree.root(),
                 public_param,
@@ -269,9 +267,9 @@ mod tests {
     /// digest whose digits sum to one less or one more than the target. One built the same way at the target verifies.
     #[test]
     fn verify_rejects_a_digit_sum_off_by_one() {
-        let (key_seed, message, e) = ([3; SECRET_KEY_LEN], [9; MESSAGE_LEN], 5);
-        let sk = LeanXmssExpandedSecretKey::pruned(&key_seed, 5..=6).unwrap();
-        let (pk, seed) = (sk.public_key, scheme_seed(&key_seed));
+        let (seed, message, e) = ([3; SECRET_KEY_LEN], [9; MESSAGE_LEN], 5);
+        let sk = LeanXmssExpandedSecretKey::pruned(&seed, 5..=6).unwrap();
+        let pk = sk.public_key;
         let pp = &pk.public_param;
         let signed = sign(&sk, &message, e);
         for target in [TARGET_SUM - 1, TARGET_SUM, TARGET_SUM + 1] {
@@ -298,9 +296,9 @@ mod tests {
     /// reach the root under that codeword.
     #[test]
     fn verify_binds_the_leaf_index() {
-        let (key_seed, message) = ([3; SECRET_KEY_LEN], [9; MESSAGE_LEN]);
-        let sk = LeanXmssExpandedSecretKey::pruned(&key_seed, 5..=6).unwrap();
-        let (pk, seed) = (sk.public_key, scheme_seed(&key_seed));
+        let (seed, message) = ([3; SECRET_KEY_LEN], [9; MESSAGE_LEN]);
+        let sk = LeanXmssExpandedSecretKey::pruned(&seed, 5..=6).unwrap();
+        let pk = sk.public_key;
         let (pp, root) = (&pk.public_param, &pk.merkle_root);
         let signed = sign(&sk, &message, 5);
         let x = codeword(&message_digest(&signed.randomizer, pp, root, 5, &message)).unwrap();
@@ -328,11 +326,11 @@ mod tests {
     /// no test hashes all `2^32` one-time keys; below that level it is the seed's.
     #[test]
     fn known_answer_verifies() {
-        let (key_seed, message, pk, signature) = known_answer();
-        let seed = scheme_seed(&key_seed);
+        let (seed, message, pk, signature) = known_answer();
         assert!(verify(&pk, &message, &signature));
-        assert_eq!(pk.public_param, public_param(&seed, &(0..=LeafIndex::MAX)));
-        let one_time = wots_sign(&pk.public_param, &pk.merkle_root, &seed, signature.leaf_index, &message).unwrap();
+        let (pp, sk_prf) = key_values(&seed, &(0..=LeafIndex::MAX));
+        assert_eq!(pk.public_param, pp);
+        let one_time = wots_sign(&pp, &pk.merkle_root, &seed, &sk_prf, signature.leaf_index, &message).unwrap();
         assert_eq!(one_time, (signature.randomizer, signature.chain_values));
     }
 
@@ -404,11 +402,10 @@ mod tests {
     #[ignore]
     fn write_known_answers() {
         use std::fmt::Write;
-        let key_seed: SecretKey = core::array::from_fn(|i| (37 * i + 11) as u8);
+        let seed: SecretKey = core::array::from_fn(|i| (37 * i + 11) as u8);
         let message: Message = core::array::from_fn(|i| (7 * i + 3) as u8);
         let e: LeafIndex = 0xA5C3_7E19;
-        let seed = scheme_seed(&key_seed);
-        let pp = public_param(&seed, &(0..=LeafIndex::MAX));
+        let (pp, sk_prf) = key_values(&seed, &(0..=LeafIndex::MAX));
         let mut level = made_up_level();
         let under = subtree_leaves(&(0..=LeafIndex::MAX), e);
         level[above(e, CACHED_LEVEL) as usize] = subtree(&pp, &seed, &under)[CACHED_LEVEL][0];
@@ -418,7 +415,8 @@ mod tests {
             public_param: pp,
         };
         let sk = LeanXmssExpandedSecretKey {
-            key_seed,
+            key_seed: seed,
+            sk_prf,
             public_key: pk,
             tree,
         };

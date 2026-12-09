@@ -1,10 +1,15 @@
 //! The tweakable hash [`th`], `Th(P, A, x) = Truncate_n(H(P | A | x))`, `H` Keccak-256 ([`keccak256::hash`]), `A`
 //! FIPS 205's 22-byte compressed address at layer 0 and tree 0 ([`adrs`]) and `x` the values concatenated, no padding:
 //! value `k` of `x` starts at byte `40 + n k`.
+//!
+//! The secrets are SHAKE256, a function other than Keccak-256, of `P | A | S`, `S` the key's seed: one call per
+//! one-time key (type `WOTS_PRF`) and per surrogate node (type `SURROGATE`); the key derivation's call has type `KEYS`.
+//! Distinct Keccak-256 calls of one key have distinct addresses, and with `P` first, distinct inputs; the first
+//! randomizer's input (`SK.prf | P | FRAME | M`, 128 bytes) and the message digest's (136 bytes) have lengths no `Th`
+//! input has.
 
 use core::ops::RangeInclusive;
 
-use keccak256::Hasher;
 pub use keccak256::{ADRS_CHAIN, ADRS_LEN, ADRS_TREE, ADRS_WOTS_PK, ADRS_WOTS_PRF, Adrs, th, th_digests};
 
 use crate::*;
@@ -21,7 +26,7 @@ pub const PREFIX_LEN: usize = PUBLIC_PARAM_LEN + ADRS_LEN;
 
 /// A pruned key's surrogate nodes: the specification's key, over every leaf, has none.
 pub const ADRS_SURROGATE: u8 = 8;
-/// The public parameter (`word2 = 0`) and a signature's first randomizer (`word2 = 1`).
+/// The public parameter and `SK.prf`.
 pub use keccak256::ADRS_KEYS;
 
 /// [`keccak256::adrs`] at layer 0 and tree 0.
@@ -52,31 +57,40 @@ pub(crate) fn th_many<const L: usize, const K: usize>(
     out.into_iter().map(keccak256::truncate).collect()
 }
 
-/// The seed the scheme derives every secret from, [`scheme_seed`] of a key's seed:
-/// its own type, so that a key's seed cannot stand in for it.
-#[derive(Clone, Copy)]
-pub struct SchemeSeed(pub(crate) [u8; 32]);
+/// The randomizer's secret.
+pub type SkPrf = [u8; 32];
 
-impl SchemeSeed {
-    pub fn as_bytes(&self) -> &[u8; 32] {
-        &self.0
-    }
+/// The public parameter and `SK.prf` of the key of `seed` over `leaves`: `P | SK.prf = SHAKE256("leanXMSS" | 0^2 |
+/// BE32(first) | BE32(last) | ADRSc(KEYS) | S)`, read to `n + 32` bytes, the address otherwise zero. The first `n`
+/// bytes sit where `P` sits in [`th`]. Keys of one seed over different ranges share no input of `Th` or of the
+/// secrets' SHAKE256, unless their public parameters collide.
+pub fn key_values(seed: &SecretKey, leaves: &RangeInclusive<LeafIndex>) -> (PublicParam, SkPrf) {
+    let mut prefix = [0; PUBLIC_PARAM_LEN];
+    prefix[..SEED_TAG.len()].copy_from_slice(SEED_TAG);
+    prefix[10..14].copy_from_slice(&leaves.start().to_be_bytes());
+    prefix[14..].copy_from_slice(&leaves.end().to_be_bytes());
+    let mut out = [0; PUBLIC_PARAM_LEN + 32];
+    keccak256::shake256(&[&prefix, &adrs(ADRS_KEYS, 0, 0, 0), seed], &mut out);
+    let (pp, sk_prf) = out.split_first_chunk().unwrap();
+    (*pp, sk_prf.try_into().unwrap())
+}
+const _: () = assert!(SEED_TAG.len() + 2 == 10 && PUBLIC_PARAM_LEN == 18);
+
+/// One SHAKE256 call on `P | A | S`, read to `out`.
+pub(crate) fn secrets(pp: &PublicParam, seed: &SecretKey, a: &Adrs, out: &mut [Digest]) {
+    keccak256::shake256(&[pp, a, seed], out.as_flattened_mut());
 }
 
-/// The seed the scheme derives from: the hash of `SEED_TAG` then the key's seed,
-/// so no other scheme derives from the same bytes.
-pub fn scheme_seed(seed: &SecretKey) -> SchemeSeed {
-    SchemeSeed(Hasher::new().update(SEED_TAG).update(seed).finalize())
-}
-
-/// The public parameter of the key of `seed` over `leaves`, `Th(0, ADRSc(KEYS, 0, 0, 0), S | LE_32(first) |
-/// LE_32(last))`: keys of one seed over different ranges share no input of `Th`, unless their public parameters collide.
-pub fn public_param(seed: &SchemeSeed, leaves: &RangeInclusive<LeafIndex>) -> PublicParam {
+/// `PRF_msg`: the first randomizer of a signature of `message`, `Trunc_n(Keccak-256(SK.prf | P | FRAME | M))`.
+pub(crate) fn first_randomizer(sk_prf: &SkPrf, pp: &PublicParam, message: &Message) -> Randomizer {
+    let mut hasher = keccak256::Hasher::new();
     keccak256::truncate(
-        keccak256::th_hasher(&[0; PUBLIC_PARAM_LEN], &adrs(ADRS_KEYS, 0, 0, 0))
-            .update(seed.as_bytes())
-            .update(&leaves.start().to_le_bytes())
-            .update(&leaves.end().to_le_bytes())
+        hasher
+            .update(sk_prf)
+            .update(pp)
+            .update(&FRAME)
+            .update(message)
             .finalize(),
     )
 }
+const _: () = assert!(32 + PUBLIC_PARAM_LEN + FRAME.len() + MESSAGE_LEN == 128);

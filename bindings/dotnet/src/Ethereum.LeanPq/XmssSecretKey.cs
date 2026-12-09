@@ -11,7 +11,7 @@ public sealed unsafe class XmssSecretKey : IDisposable
     private XmssSecretKey(XmssKeyHandle handle) => _handle = handle;
 
     /// <summary>
-    /// Generates a key from fresh randomness. Hashes all 2^32 one-time keys, about 299 * 2^32 Keccak
+    /// Generates a key from fresh randomness. Hashes all 2^32 one-time keys, about 237 * 2^32 Keccak
     /// permutations: keep its cache (<see cref="CacheToBytes"/>) to load it with <see cref="FromCacheBytes"/>.
     /// </summary>
     public static XmssSecretKey Generate() =>

@@ -7,7 +7,6 @@
 //! tree's root, and the top tree's root is `PK.root`.
 
 use crate::*;
-use keccak256::Hasher;
 
 /// A leanSPHINCS public key: `PK.seed` and `PK.root`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
@@ -33,9 +32,8 @@ impl LeanSphincsPublicKey {
     }
 }
 
-/// A [`SecretKey`] with what `slh_keygen_internal` derives from it, re-derived by each call:
-/// `PK.seed = Trunc_n(H(tag | ADRSc(KEYS, word2 = 0) | SK.seed))` and `SK.prf = H(tag | ADRSc(KEYS, word2 = 1) |
-/// SK.seed)`, 32 bytes, `tag` the scheme's name and the address otherwise zero.
+/// A [`SecretKey`] with what `slh_keygen_internal` derives from it, re-derived by each call: `PK.seed | SK.prf =
+/// SHAKE256(KEYS_PREFIX | ADRSc(KEYS) | SK.seed)`, read to `n + 32` bytes, the address otherwise zero.
 pub(crate) struct ExpandedKey {
     pub(crate) sk_seed: SecretKey,
     pub(crate) sk_prf: [u8; 32],
@@ -44,17 +42,13 @@ pub(crate) struct ExpandedKey {
 
 impl ExpandedKey {
     pub(crate) fn new(sk_seed: &SecretKey) -> Self {
-        let derive = |domain: u32| {
-            Hasher::new()
-                .update(SEED_TAG)
-                .update(&adrs(0, 0, ADRS_KEYS, 0, domain, 0))
-                .update(sk_seed)
-                .finalize()
-        };
+        let mut out = [0; N + 32];
+        keccak256::shake256(&[&KEYS_PREFIX, &adrs(0, 0, ADRS_KEYS, 0, 0, 0), sk_seed], &mut out);
+        let (pk_seed, sk_prf) = out.split_first_chunk().unwrap();
         Self {
             sk_seed: *sk_seed,
-            sk_prf: derive(1),
-            pk_seed: keccak256::truncate(derive(0)),
+            sk_prf: sk_prf.try_into().unwrap(),
+            pk_seed: *pk_seed,
         }
     }
 }

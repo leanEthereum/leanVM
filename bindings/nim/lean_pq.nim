@@ -204,7 +204,7 @@ func nativeHandle(aggregate: LeanPqAggregate): Result[ptr LpqAggregate, string] 
 
 proc generate*(T: type XmssSecretKey): Result[XmssSecretKey, string] =
   ## A fresh key from the operating system's randomness. Hashes all `2^32` one-time keys, about
-  ## `299 * 2^32` Keccak permutations: keep its cache (`cacheToBytes`) to load it with
+  ## `237 * 2^32` Keccak permutations: keep its cache (`cacheToBytes`) to load it with
   ## `fromCacheBytes`.
   var handle: ptr LpqXmssSecretKey
   ? check(lpqXmssSecretKeyGenerate(addr handle))

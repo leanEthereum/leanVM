@@ -143,7 +143,7 @@ func ProtocolVersion() uint32 {
 }
 
 // GenerateXmssSecretKey creates a random leanXMSS key. It hashes all 2^32 one-time keys, about
-// 299 * 2^32 Keccak permutations: keep the key's cache (CacheBytes) to load it with
+// 237 * 2^32 Keccak permutations: keep the key's cache (CacheBytes) to load it with
 // XmssSecretKeyFromCacheBytes.
 func GenerateXmssSecretKey() (*XmssSecretKey, error) {
 	var handle *C.lpq_xmss_secret_key

@@ -31,7 +31,7 @@ export declare class XmssSecretKey {
   private constructor()
   /**
    * Builds the specification's key, as `fromSeed` and `fromBytes` do. It hashes all `2^32` one-time
-   * keys, about `299 * 2^32` Keccak permutations: keep its cache (`cacheToBytes`) to load it with
+   * keys, about `237 * 2^32` Keccak permutations: keep its cache (`cacheToBytes`) to load it with
    * `fromCacheBytes`.
    */
   static generate(): Promise<XmssSecretKey>

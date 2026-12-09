@@ -132,7 +132,7 @@ pub struct SecretKey {
 impl SecretKey {
     /// Generates a key from the operating system's randomness.
     ///
-    /// It hashes all `2^32` one-time keys, about `299 * 2^32` Keccak permutations: keep the key's
+    /// It hashes all `2^32` one-time keys, about `237 * 2^32` Keccak permutations: keep the key's
     /// cache ([`Self::cache_to_bytes`]), which [`Self::from_cache_bytes`] loads in place of
     /// building it.
     ///

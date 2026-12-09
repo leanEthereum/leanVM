@@ -5,22 +5,29 @@ fn seed(x: u8) -> SecretKey {
     std::array::from_fn(|i| x.wrapping_mul(31).wrapping_add(i as u8))
 }
 
+/// `PK.seed | SK.prf`, by the layout: SHAKE256 of the 18-byte block `"leanSPHINCS" | 0^6 | b` (`b = 10`, the whole top
+/// tree), the `KEYS` address (type 9, the rest zero), then `SK.seed`, read to 50 bytes.
+fn keys(sk: &SecretKey) -> [u8; N + 32] {
+    let input = [
+        b"leanSPHINCS".as_slice(),
+        &[0; 6],
+        &[10],
+        &adrs_bytes(0, 0, 9, 0, 0, 0),
+        sk,
+    ]
+    .concat();
+    assert_eq!(input.len(), 72);
+    let mut out = [0; N + 32];
+    keccak256::shake256(&[&input], &mut out);
+    out
+}
+
 #[test]
 fn signatures_verify_and_tampered_ones_do_not() {
     let sk = seed(3);
     let pk = key_gen(&sk);
-    // The seed is SK.seed, and PK.seed = H("leanSPHINCS" | ADRSc(KEYS, word2 = 0) | SK.seed) cut to N bytes.
-    let derive = |domain: u32| {
-        keccak256::hash(
-            &[
-                b"leanSPHINCS".as_slice(),
-                &adrs(0, 0, ADRS_KEYS, 0, domain, 0),
-                &seed(3),
-            ]
-            .concat(),
-        )
-    };
-    assert_eq!(lean_sphincs::internals::pk_seed(&pk)[..], derive(0)[..N]);
+    // The seed is SK.seed, and PK.seed the first N bytes of SHAKE256("leanSPHINCS" | 0^6 | 10 | ADRSc(KEYS) | SK.seed).
+    assert_eq!(lean_sphincs::internals::pk_seed(&pk)[..], keys(&seed(3))[..N]);
     let message: Message = std::array::from_fn(|i| (3 + i) as u8);
     let signature = sign(&sk, &message);
     assert!(verify(&pk, &message, &signature));
@@ -70,9 +77,9 @@ fn known_answer() {
     let signature = sign(&sk, &message);
     assert_eq!(signature.to_bytes()[..], sig_bytes[..]);
     // R = PRF_msg(SK.prf, PK.seed, M), deterministic, over the framed message.
-    let sk_prf = keccak256::hash(&[b"leanSPHINCS".as_slice(), &adrs(0, 0, ADRS_KEYS, 0, 1, 0), &sk].concat());
+    let sk_prf = &keys(&sk)[N..];
     let randomizer =
-        |context: &[u8; 40]| keccak256::hash(&[&sk_prf[..], &pk_bytes[..N], &[0, 40], context, &message].concat());
+        |context: &[u8; 40]| keccak256::hash(&[sk_prf, &pk_bytes[..N], &[0, 40], context, &message].concat());
     assert_eq!(
         randomizer(b"leanSPHINCS:n18:h8.8.10:k28a10:w4v72T142")[..N],
         sig_bytes[..N]
@@ -113,7 +120,7 @@ fn msb_digits(bytes: &[u8]) -> Vec<u32> {
 
 /// The hash inputs byte by byte, from the layout alone, through `keccak256` directly: the address, a chain step, a
 /// chain, a one-time public key, the encoding and its digits, a tree node, a FORS leaf, node and public key, the
-/// message digest and its index fields, then a whole verification of a signature.
+/// message digest and its index fields, then a whole verification of a signature, with its revealed secrets.
 #[test]
 fn hash_layout() {
     let p: PkSeed = std::array::from_fn(|i| i as u8 + 1);
@@ -216,6 +223,12 @@ fn hash_layout() {
     let (p, root) = (&pk[..N], &pk[N..]);
     let pre =
         |layer, tree, typ, keypair, word2, word3| [p, &adrs_bytes(layer, tree, typ, keypair, word2, word3)].concat();
+    // `count` secrets of one SHAKE256 call on `P | A | SK.seed`, the address's `word2` zero.
+    let secrets = |layer, tree, typ, keypair, word3, count: usize| {
+        let mut out = vec![0; count * N];
+        keccak256::shake256(&[&pre(layer, tree, typ, keypair, 0, word3), &seed], &mut out);
+        out
+    };
     let x = [&sig[..N], p, root, &[0x00, 0x28], context, &message].concat();
     let digest = [keccak256::hash(&x), keccak256::hash(&[&x[..], &[1]].concat())].concat();
     let tree = u64::from_be_bytes([0, 0, 0, 0, 0, digest[35], digest[36], digest[37]]) & ((1 << 18) - 1);
@@ -225,6 +238,8 @@ fn hash_layout() {
         .flat_map(|c| {
             let s = (0..10).fold(0u32, |v, j| v << 1 | bit(&digest, 10 * c as usize + j));
             let opening = &fors[11 * c as usize..11 * c as usize + 11];
+            let tree_secrets = secrets(0, tree, 6, leaf, c << 10, 1 << 10);
+            assert_eq!(opening[0], &tree_secrets[s as usize * N..][..N]);
             let start = th(&[pre(0, tree, 3, leaf, 0, c << 10 | s), opening[0].to_vec()].concat());
             (1..=10u32).zip(&opening[1..]).fold(start, |current, (z, &sibling)| {
                 let i = s >> (z - 1);
@@ -249,6 +264,11 @@ fn hash_layout() {
         let x = msb_digits(&enc);
         assert_eq!(x.iter().sum::<u32>(), 142);
         let values = sig[at + 4..].chunks(N);
+        // A chain opened at digit 0 reveals its start.
+        let starts = secrets(layer as u8, tree, 5, leaf, 0, 72);
+        for (i, value) in values.clone().take(72).enumerate().filter(|&(i, _)| x[i] == 0) {
+            assert_eq!(value, &starts[i * N..][..N]);
+        }
         let ends: Vec<u8> = (0..72u32)
             .zip(values.clone())
             .flat_map(|(i, value)| {

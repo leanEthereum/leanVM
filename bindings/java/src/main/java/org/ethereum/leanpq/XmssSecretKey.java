@@ -15,7 +15,7 @@ public final class XmssSecretKey implements AutoCloseable {
     }
 
     /**
-     * Generates a key from fresh randomness. Hashes all 2^32 one-time keys, about 299 * 2^32 Keccak
+     * Generates a key from fresh randomness. Hashes all 2^32 one-time keys, about 237 * 2^32 Keccak
      * permutations: keep its cache ({@link #cacheToBytes()}) to load it with {@link #fromCacheBytes}.
      */
     public static XmssSecretKey generate() {

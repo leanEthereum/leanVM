@@ -34,10 +34,18 @@ pub fn fors_adrs(key: &OtsKey, c: usize, z: usize, i: u32) -> Adrs {
     key.adrs(ADRS_FORS_TREE, z as u32, ((c as u32) << (FORS_HEIGHT - z)) | i)
 }
 
-/// `fors_skGen`: the secret of leaf `i` of tree `c`, `PRF` at `ADRSc(0, tree, FORS_PRF, leaf, 0, c 2^a + i)`.
-fn fors_secret(sk: &ExpandedKey, key: &OtsKey, c: usize, i: u32) -> Digest {
-    let a = key.adrs(ADRS_FORS_PRF, 0, ((c as u32) << FORS_HEIGHT) | i);
-    prf(&sk.pk_seed, &sk.sk_seed, &a)
+/// `fors_skGen`: the `2^a` leaf secrets of tree `c`, SHAKE256 of `P | ADRSc(0, tree, FORS_PRF, leaf, 0, c 2^a) |
+/// SK.seed`, read to `2^a n` bytes.
+#[cfg(feature = "std")]
+fn fors_secrets(sk: &ExpandedKey, key: &OtsKey, c: usize) -> Vec<Digest> {
+    let mut out = vec![[0; N]; 1 << FORS_HEIGHT];
+    secrets(
+        &sk.pk_seed,
+        &sk.sk_seed,
+        &key.adrs(ADRS_FORS_PRF, 0, (c as u32) << FORS_HEIGHT),
+        &mut out,
+    );
+    out
 }
 
 /// Leaf `i` of tree `c`: `Th` of its secret.
@@ -62,7 +70,7 @@ pub(crate) fn fors_open(sk: &ExpandedKey, key: &OtsKey, leaves: &[usize; FORS_TR
     let pk_seed = &sk.pk_seed;
     let trees: Vec<_> = (0..FORS_TREES)
         .map(|c| {
-            let secrets: Vec<Digest> = (0..1 << FORS_HEIGHT).map(|i| fors_secret(sk, key, c, i)).collect();
+            let secrets = fors_secrets(sk, key, c);
             let leaf_hashes = secrets
                 .iter()
                 .enumerate()
