@@ -40,8 +40,8 @@ pub(crate) fn prove_shift(
         let previous: F128 = (0..OUTPUT_WORDS).map(|w| prev_weights[w].mul_base(out[w][r])).sum();
         [own, previous]
     });
-    // The rows' factors end at `eq(tau, point)` and `next(point, tau)`, the sums at `O` and `P` there.
-    let (factors, sums, point) = product_sumcheck(ps, a.into_flattened(), b.into_flattened(), 2, F128::ONE);
+    // The rows' factors end at `eq(tau, point)` and `next(point, tau)`.
+    let (factors, _, point) = product_sumcheck(ps, a.into_flattened(), b.into_flattened(), 2, F128::ONE);
     let input_value: F128 = (0..INPUT_WORDS)
         .map(|v| input_weights[v] * mle_eval_par(inputs[v], &point))
         .sum();
@@ -55,8 +55,6 @@ pub(crate) fn prove_shift(
             .into_iter()
             .map(from_scalar)
             .collect(),
-        // The output words' part: the first sum less the input words' share.
-        value: factors[0] * (sums[0] + input_value) + factors[1] * sums[1],
         block_weights: block_weights(input_weights),
     }
 }

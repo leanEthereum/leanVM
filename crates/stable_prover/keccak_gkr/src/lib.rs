@@ -48,23 +48,28 @@ mod tests;
 pub use witness::{Shape, Witness, commit_states};
 
 /// A claim on the permutation's output, from outside the reduction, at `instance` (an instance index's low four
-/// variables first): `weights` weighs the output's bits, bit `j` being bit `j % 64` of lane `j / 64`, and `value` is
+/// variables first): `weights` weighs the output's bits, bit `j` being bit `j % 64` of lane `j / 64`, its value being
 /// the weighted sum of their multilinears there. With it, the caller's claim on the committed block at `instance`:
-/// `block_weights` weighs bit `z` of slot `s` at `64 s + z`, all zero if the caller claims nothing. Both claims' values
-/// are bound to the transcript before [`Witness::prove`] runs, the point being a challenge drawn after the commitment.
+/// `block_weights` weighs bit `z` of slot `s` at `64 s + z`, all zero if the caller claims nothing. The caller binds
+/// both claims' values to the transcript before [`Witness::prove`] runs, the point being a challenge drawn after the
+/// commitment.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct OutputClaim {
     pub instance: Vec<F128>,
     pub weights: Vec<F128>,
-    pub value: F128,
     pub block_weights: Vec<F128>,
 }
 
 impl OutputClaim {
-    /// The true claim at `instance` on the batch of `inputs`, padded with all-zero inputs, by running the permutation,
-    /// its lanes combined by the `eq` table of `lane_point`, bit `z` of a lane weighing `x^z`, and nothing claimed on
-    /// the block: what a caller without a claim of its own (a test, a benchmark) binds and passes.
-    pub fn of_inputs(shape: Shape, inputs: &[[u64; STATE_LANES]], instance: Vec<F128>, lane_point: &[F128]) -> Self {
+    /// The true claim at `instance` on the batch of `inputs`, padded with all-zero inputs, and its value, by running the
+    /// permutation, its lanes combined by the `eq` table of `lane_point`, bit `z` of a lane weighing `x^z`, and nothing
+    /// claimed on the block: what a caller without a claim of its own (a test, a benchmark) binds and passes.
+    pub fn of_inputs(
+        shape: Shape,
+        inputs: &[[u64; STATE_LANES]],
+        instance: Vec<F128>,
+        lane_point: &[F128],
+    ) -> (Self, F128) {
         let lanes = eq_table(lane_point);
         let permute = |mut state: [u64; STATE_LANES]| {
             primitives::hash::keccak_f(&mut state);
@@ -82,12 +87,12 @@ impl OutputClaim {
             },
             |a, b| a + b,
         );
-        Self {
+        let claim = Self {
             instance,
             weights: (0..BITS).map(|j| lanes[j / 64] * F128::new(1 << (j % 64), 0)).collect(),
-            value,
             block_weights: vec![F128::ZERO; 64 << shape.slot_log()],
-        }
+        };
+        (claim, value)
     }
 }
 
