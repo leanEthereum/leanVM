@@ -445,6 +445,18 @@ def sign (secretKey : SecretKey) (leafIndex : LeafIndex) (message : Message) :
 
 end KeyGenerationAndSigning
 
+open LeanVM.Semantics (KeccakState) in
+/-- **leanXMSS is correct**: for every function `π` on Keccak states, Keccak-f[1600] among them,
+every signature the signer returns for a secret key, a leaf index and a message verifies for that
+message under the public key that key generation gives for the same secret key. The signer may
+return `none`, when all its randomizer trials miss a codeword. -/
+abbrev LeanXmssCorrect : Prop :=
+  ∀ (π : KeccakState → KeccakState) (secretKey : SecretKey) (leafIndex : LeafIndex)
+    (message : Message) (signature : Signature),
+    KeyGenerationAndSigning.sign (m := Id) π secretKey leafIndex message = some signature →
+      Verification.verify (m := Id) π (KeyGenerationAndSigning.keygen (m := Id) π secretKey)
+        message signature = true
+
 /-! ## Signing requests, forgeries and transcripts -/
 
 structure SigningRequest where
