@@ -1,15 +1,14 @@
-//! From the two claims the layers leave to openings of the commitment.
+//! From the claims the layers leave to one opening of the commitment.
 //!
 //! A claim weighs every bit of the committed states it speaks of. The commitment holds those
 //! bits as lanes, 64 positions to a word, so an opening is the 64 partial evaluations along `z`
-//! at one point of the word index, an instance then a slot. A short sumcheck over the slot (and,
-//! for a claim whose instance weights are not an `eq`, over the instances of a pack) gets there.
-//! The committed outputs' part of the first claim and the caller's input words both have instance weights
-//! `eq(instance, .)`, so they open together, batched, at one point.
+//! at one point of the word index, a step then a slot. Three claims meet there: the inputs' the
+//! layers leave, and at the caller's instance point the committed outputs' part of the first
+//! claim and the caller's own claim on the block. Batched, one sumcheck over the step and then
+//! the slot takes them to one point.
 
-use pcs::RingSwitchOpen;
 use primitives::bit_fold::BitFold;
-use primitives::field::{F64, F128, dot};
+use primitives::field::{F64, F128};
 use primitives::hash::STATE_LANES;
 use primitives::multilinear::{eq_table, product_sumcheck};
 use primitives::transcript::ProverState;
@@ -17,25 +16,6 @@ use verifier::keccak::BITS;
 
 use crate::protocol::Claim;
 use crate::witness::{Shape, transpose64};
-
-/// What the reduction leaves for the commitment to answer, both sent: the inputs' 64 slices (bit `z` of every word, as
-/// a multilinear) at the point `inputs`, and the committed outputs' with the input words' at the point `values`.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Openings {
-    pub inputs: Vec<F128>,
-    pub values: Vec<F128>,
-}
-
-impl Openings {
-    /// The openings as ring-switched claims on the committed states, placed at `offset` of the stack: the inputs',
-    /// then the values'.
-    pub fn into_pcs_claims(self, offset: usize) -> RingSwitchOpen {
-        RingSwitchOpen {
-            offset,
-            points: vec![self.inputs, self.values],
-        }
-    }
-}
 
 /// The weight a claim puts on each `(slot, z)`: its position weights, on the slots of the states
 /// it speaks of, scaled by the segment. `first` is the state segment 0 claims, and only the first
@@ -102,59 +82,76 @@ pub fn slot_slices(shape: Shape, committed: &[F64], instance: &[F128]) -> Vec<F1
     out
 }
 
-/// Open the committed outputs' part of the first claim and the input words `input_values` at the instance point,
-/// batched by `lambda` after `rho` combines the words: one sumcheck over the slot of the bit-weighted sum of
-/// [`slot_slices`], `slices`. Returns the opening's point.
-pub fn open_values(
-    ps: &mut ProverState,
-    shape: Shape,
-    instance: &[F128],
-    first: &Claim,
-    input_values: &[F128],
-    slices: Vec<F128>,
-) -> Vec<F128> {
-    ps.grind(fiat_shamir::grinding_bits((verifier::keccak::WORD_BITS + 1) as u128));
-    // The words past the claimed ones weigh nothing.
-    let rho = eq_table(&ps.sample_vec(verifier::keccak::WORD_BITS));
-    let lambda = ps.sample();
-    let mut weights = slot_weights(shape, first, 1, shape.segments() - 1);
-    for (v, &r) in rho.iter().enumerate().take(input_values.len()) {
-        for win in verifier::keccak::input_word_windows(v) {
-            for z in 0..win.len {
-                weights[64 * win.slot + win.from + z] += lambda * r * F128::new(1 << (win.to + z), 0);
-            }
-        }
-    }
-    let (slices, _, slot) = product_sumcheck(ps, slices, weights, 64, F128::ONE);
-    ps.add_scalars(&slices);
-    [instance, &slot].concat()
+/// Each step's sum of the committed block's bits under `weights`, which weighs bit `z` of slot `s` at `64 s + z`.
+pub fn step_sums(shape: Shape, committed: &[F64], weights: &[F128]) -> Vec<F128> {
+    let n = shape.n();
+    let slots: Vec<(usize, BitFold)> = (0..1 << shape.slot_log())
+        .filter(|&slot| weights[64 * slot..][..64].iter().any(|&w| w != F128::ZERO))
+        .map(|slot| (slot, BitFold::new(&weights[64 * slot..][..64])))
+        .collect();
+    parallel::map_collect(n, |step| {
+        slots
+            .iter()
+            .map(|(slot, fold)| fold.fold_row(&committed[slot * n + step].0.to_le_bytes()))
+            .sum()
+    })
 }
 
-/// Open the claim on the inputs: the instances of a pack first, then the slot. Returns the opening's point.
-pub fn open_inputs(ps: &mut ProverState, shape: Shape, committed: &[F64], claim: &Claim) -> Vec<F128> {
-    let pack = &claim.point[..shape.pack_vars()];
-    let folded = slices(shape, committed, pack);
-    let weights = slot_weights(shape, claim, 0, shape.segments());
-    // Per instance of a pack, the weighted sum over slots and positions.
-    let per_instance: Vec<F128> = (0..16)
-        .map(|i| {
-            (0..1usize << shape.slot_log())
-                .map(|slot| dot(&folded[(i + 16 * slot) * 64..][..64], &weights[slot * 64..][..64]))
-                .sum()
-        })
-        .collect();
-    let (_, mu, low) = product_sumcheck(ps, per_instance, claim.mu.to_vec(), 1, F128::ONE);
-    // The slots of the stack at that instance: entry `(i + 16 * slot) * 64 + z` folds over `i`.
-    let mut at_instance = vec![F128::ZERO; 64 << shape.slot_log()];
-    let low_eq = eq_table(&low);
-    for (slot, out) in at_instance.as_chunks_mut::<64>().0.iter_mut().enumerate() {
-        for i in 0..16 {
-            for z in 0..64 {
-                out[z] += low_eq[i] * folded[(i + 16 * slot) * 64 + z];
-            }
+/// The two claims at the instance point, per step: the committed outputs' part of the first claim and the caller's
+/// claim on the block, each with its weights on the block's bits.
+pub struct AtInstance {
+    pub committed: Vec<F128>,
+    committed_weights: Vec<F128>,
+    block: Vec<F128>,
+    block_weights: Vec<F128>,
+}
+
+impl AtInstance {
+    pub fn new(shape: Shape, committed: &[F64], first: &Claim, block_weights: &[F128]) -> Self {
+        let committed_weights = slot_weights(shape, first, 1, shape.segments() - 1);
+        Self {
+            committed: step_sums(shape, committed, &committed_weights),
+            committed_weights,
+            block: step_sums(shape, committed, block_weights),
+            block_weights: block_weights.to_vec(),
         }
     }
-    let (slices, _, slot) = product_sumcheck(ps, at_instance, weights, 64, mu[0]);
+}
+
+/// Open the claim on the inputs, `claim`, with the two at the instance point, whose `eq` table is `eq`: batched by the
+/// powers of `gamma`, a sumcheck over the step, then over the slot of the slices there. Returns the opening's point.
+pub fn open(
+    ps: &mut ProverState,
+    shape: Shape,
+    committed: &[F64],
+    claim: &Claim,
+    eq: Vec<F128>,
+    at_instance: AtInstance,
+) -> Vec<F128> {
+    ps.grind(fiat_shamir::grinding_bits(2));
+    let gamma = ps.sample();
+    let inputs = slot_weights(shape, claim, 0, shape.segments());
+    let input_sums = step_sums(shape, committed, &inputs);
+    let AtInstance {
+        committed: committed_sums,
+        committed_weights,
+        block,
+        block_weights,
+    } = at_instance;
+    // Rows of two per step: the inputs' step weight and the instance's, against each one's sum.
+    let pack = eq_table(&claim.point[..shape.pack_vars()]);
+    let weights = (0..shape.n())
+        .flat_map(|step| [claim.mu[step % 16] * pack[step / 16], eq[step]])
+        .collect();
+    let sums = (0..shape.n())
+        .flat_map(|step| [input_sums[step], gamma * (committed_sums[step] + gamma * block[step])])
+        .collect();
+    let (at_step, _, step) = product_sumcheck(ps, weights, sums, 2, F128::ONE);
+    let slices = slot_slices(shape, committed, &step);
+    let weights = (0..inputs.len())
+        .map(|k| at_step[0] * inputs[k] + at_step[1] * gamma * (committed_weights[k] + gamma * block_weights[k]))
+        .collect();
+    let (slices, _, slot) = product_sumcheck(ps, slices, weights, 64, F128::ONE);
     ps.add_scalars(&slices);
-    [&low, pack, &slot].concat()
+    [step, slot].concat()
 }

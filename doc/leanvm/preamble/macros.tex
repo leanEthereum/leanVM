@@ -53,15 +53,13 @@
 \newcommand{\aout}{a_{\mathrm{out}}}           % and those leaving it
 \newcommand{\kin}[1]{\mathsf{in}_{#1}}        % the KECCAK table's input lane #1, slot #1 of \qkeccak
 \newcommand{\kout}[1]{\mathsf{out}_{#1}}      % the KECCAK table's output word #1 (lane #1, the piece at 25, a value window above), a virtual column
-\newcommand{\koutv}[1]{\mathsf{out}^{*}_{#1}} % the claimed value on it the reduction starts from [output]
 \newcommand{\kprev}[1]{\mathsf{prev}_{#1}}    % the previous row's word #1, a virtual column [KECCAK_PREV]
 \newcommand{\kinw}[1]{\mathsf{iw}_{#1}}       % the KECCAK table's input word #1, a virtual column [KECCAK_INW]
-\newcommand{\kinwv}[1]{\mathsf{iw}^{*}_{#1}}  % the claimed value on it the reduction opens [input_values]
 \newcommand{\kwin}[1]{\mathsf{W}_{#1}}        % a value window: bytes #1 to #1 + 7 of an 18-byte value [window_word]
 \newcommand{\kpiece}{\mathsf{piece}}          % a state's bytes 16 and 17, the low 16 bits of its lane 2 [piece]
 \newcommand{\bswap}{\mathsf{bswap}}           % a 64-bit word's bytes reversed: an address lane read big endian [Usw, Vsw]
 \newcommand{\kflag}[1]{\mathit{#1}}           % a KECCAK flag, a bit of the flag word F
-\newcommand{\kmix}{\gamma}                    % the combiner of the middle states' and the input words' claims [lambda]
+\newcommand{\kmix}{\gamma}                    % the batching challenge of the reduction's opening [gamma]
 \newcommand{\kmid}[1]{\mathsf{mid}_{#1}}      % segment 0's output lane #1, as a word (the middle state)
 \newcommand{\ksucc}{\mathsf{next}}            % the successor multilinear [next_eval]
 

@@ -67,33 +67,24 @@ fn ring_weight(r: &[E], r_prime: &[E], coefficients: &[E]) -> E {
     total
 }
 
-/// Each claim's 64 values `s[i] = z(i, point)` become one dense claim `sum_u W(u) qkeccak(u) = target`.
+/// The 64 claims s\[i\] = z(i, point) become the one dense claim `sum_u W(u) qkeccak(u) = target`.
 ///
-/// Draw Phi once they are fixed, then take each claim's target `T = sum_i x^i Phi(s_i)` against the
-/// MLE-friendly weight `W(u) = Phi(eq(point, u))`: one map for every claim. Returns the targets and weights, in order.
+/// Draw Phi once they are fixed, then take the target `T = sum_i x^i Phi(s_i)` against the
+/// MLE-friendly weight `W(u) = Phi(eq(point, u))`. Returns the target and W as a closure.
 ///
 /// One grind covers the map's challenges and the stacked opening's batching challenge, drawn next.
 pub fn ring_switch(
-    claims: Vec<(Vec<E>, Vec<E>)>,
+    point: Vec<E>,
+    s: &[E],
     transcript: &mut Transcript,
-) -> Result<Vec<(E, RingWeight)>, VerifierError> {
+) -> Result<(E, impl Fn(&[E]) -> E + use<>), VerifierError> {
     transcript.grind_check(BATCH_GRINDING_BITS)?;
     let challenges = transcript.samples(2 * RING_MAP_WIDTH);
     let (f, g) = challenges.split_at(RING_MAP_WIDTH);
     let coefficients = ring_coefficients(f, g);
-    Ok(claims
-        .into_iter()
-        .map(|(point, s)| {
-            let target = ring_target(&s, f, g);
-            let coefficients = coefficients.clone();
-            let weight: RingWeight = Box::new(move |r_prime: &[E]| ring_weight(&point, r_prime, &coefficients));
-            (target, weight)
-        })
-        .collect())
+    let target = ring_target(s, f, g);
+    Ok((target, move |r_prime: &[E]| ring_weight(&point, r_prime, &coefficients)))
 }
-
-/// A ring-switched claim's weight, at a point of the committed column.
-pub type RingWeight = Box<dyn Fn(&[E]) -> E>;
 
 #[cfg(test)]
 mod tests {

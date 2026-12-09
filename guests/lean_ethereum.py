@@ -231,8 +231,7 @@ KECCAK_LANE_BITS = 5
 # The output's words (verifier::keccak::output_words): its lanes, then value windows over lanes 0 to 2, each output
 # window KECCAK_OWIN_* a word's run of a lane's bits [FROM, END), weighing x^z times SCALE on bit z. The input words
 # (verifier::keccak::input_words): the KECCAK_N_FLAGS flags, bits of q_keccak's slot KECCAK_FLAG_SLOT, then byte runs
-# of slots, the input windows KECCAK_IWIN_* grouped by their run and SCALE. KECCAK_WORD_BITS coordinates index either.
-KECCAK_WORD_BITS = KECCAK_WORD_BITS_PLACEHOLDER
+# of slots, the input windows KECCAK_IWIN_* grouped by their run and SCALE.
 KECCAK_OUT_WORDS = KECCAK_OUT_WORDS_PLACEHOLDER
 KECCAK_IN_WORDS = KECCAK_IN_WORDS_PLACEHOLDER
 KECCAK_N_FLAGS = KECCAK_N_FLAGS_PLACEHOLDER
@@ -249,15 +248,13 @@ KECCAK_IWIN_SCALE = KECCAK_IWIN_SCALE_PLACEHOLDER
 KECCAK_IWIN_WORD = KECCAK_IWIN_WORD_PLACEHOLDER
 KECCAK_IWIN_SLOT = KECCAK_IWIN_SLOT_PLACEHOLDER
 # The shift sumcheck (verify_shift): its word challenge's variables, where the input words' and the previous words'
-# weights start, each previous word's output word, and how many of the words it reads last wait in the rate. A
-# round's record is a sumcheck round's (ROUND_*), then the eq, below and successor multilinears at chi so far.
+# weights start, and each previous word's output word. A round's record is a sumcheck round's (ROUND_*), then the eq,
+# below and successor multilinears at chi so far.
 SHIFT_WORD_BITS = SHIFT_WORD_BITS_PLACEHOLDER
 SHIFT_INPUT_BASE = SHIFT_INPUT_BASE_PLACEHOLDER
 SHIFT_PREV_BASE = SHIFT_PREV_BASE_PLACEHOLDER
 KECCAK_PREV_WORDS = KECCAK_PREV_WORDS_PLACEHOLDER
 KECCAK_N_PREV = KECCAK_N_PREV_PLACEHOLDER
-SHIFT_WORDS = KECCAK_OUT_WORDS + KECCAK_IN_WORDS
-SHIFT_PENDING = (SHIFT_WORDS - 1) % 4 + 1
 SHIFT_LOW_BITS = SHIFT_WORD_BITS - 2  # the word index's challenges in its eq table, the top two weighing quarters
 SHIFT_QUARTER = 2 ** SHIFT_LOW_BITS
 SHIFT_LOW_OFF = 2 ** SHIFT_LOW_BITS - 2
@@ -270,7 +267,12 @@ LANE_OFF = 2 ** KECCAK_LANE_BITS - 2  # where a frame eqtree's last level starts
 KECCAK_IOTA_BITS = 7   # iota flips slices 2^i - 1 of lane 0 only
 QKECCAK_SLOT_LOG = QKECCAK_SLOT_LOG_PLACEHOLDER
 SLOT_OFF = 2 ** QKECCAK_SLOT_LOG - 2  # where a frame eqtree's last level starts
-KECCAK_SLOTS_USED = KECCAK_SLOTS_USED_PLACEHOLDER  # the slots the committed outputs and the input words read
+KECCAK_SLOTS_USED = KECCAK_SLOTS_USED_PLACEHOLDER  # the slots the opening reads
+# The opening's round over a pack coordinate: a sumcheck round's record (ROUND_*), then eq(P, step) and eq(rho, step)
+# so far, P the last claim's pack point and rho the instance.
+OPEN_EQ_PACK = ROUND_SLOTS
+OPEN_EQ_INST = OPEN_EQ_PACK + 1
+OPEN_SLOTS = OPEN_EQ_INST + 1
 # A claim's record: its value, the sum of its instance weights, pointers to its
 # point, its lane table, the local point whose slice coordinates' eq is its slice
 # table, and its weight on each position iota can flip (slice 2^i - 1 of lane 0),
@@ -351,7 +353,6 @@ GKR_Y_GRIND_BITS = GKR_Y_GRIND_BITS_PLACEHOLDER
 GKR_Y_LAST_GRIND_BITS = GKR_Y_LAST_GRIND_BITS_PLACEHOLDER
 XI_GRIND_BITS = XI_GRIND_BITS_PLACEHOLDER
 KECCAK_SEG_GRIND_BITS = KECCAK_SEG_GRIND_BITS_PLACEHOLDER
-KECCAK_RHO_GRIND_BITS = KECCAK_RHO_GRIND_BITS_PLACEHOLDER
 KECCAK_S_GRIND_BITS = KECCAK_S_GRIND_BITS_PLACEHOLDER
 KECCAK_BETA_GRIND_BITS = KECCAK_BETA_GRIND_BITS_PLACEHOLDER
 BATCH_LAM_GRIND_BITS = BATCH_LAM_GRIND_BITS_PLACEHOLDER
@@ -426,7 +427,7 @@ CLAIM_KAPPA_SRC = CLAIM_KAPPA_SRC_PLACEHOLDER  # a claim's low dimension, as a k
 CLAIM_KAPPA_ADJ = CLAIM_KAPPA_ADJ_PLACEHOLDER
 CLAIM_QKECCAK_SLOT_BITS = CLAIM_QKECCAK_SLOT_BITS_PLACEHOLDER
 QKECCAK_COMMITTED_COL = QKECCAK_COMMITTED_COL_PLACEHOLDER
-QKECCAK_VARS_CAP = QKECCAK_VARS_CAP_PLACEHOLDER
+QKECCAK_VARS_CAP = COUNT_BITS + QKECCAK_SLOT_LOG  # the Keccak opening's point: the step, then the slot
 
 # ------------------------------------------------------ statements and deferral
 # A node defers one claim on the stacked bytecode. DEFER_SIZE is the region one
@@ -3432,49 +3433,18 @@ def keccak_layer(fs0, p0, p1, cursor, y_g, step_g, rem_g, claim, out, iota, tabs
     return sp[FS_TOKEN], cursor
 
 
-def keccak_plain_rounds(fs0, p0, p1, cursor, value, point, tabs, n: Const, k0: Const):
-    # n rounds of a degree-2 sumcheck with no equality factor, each grinding for its
-    # degree. With k0 = 1 one scalar already waits in the sponge, rate cells p0 and p1,
-    # and the first round's words join it.
+def keccak_plain_rounds(fs0, cursor, value, point, tabs, n: Const):
+    # n rounds of a degree-2 sumcheck with no equality factor, each grinding for its degree.
     sp = fs0
     for i in unroll(0, n):
         rate = StackBuf(8)
-        if i == 0:
-            if k0 == 1:
-                rate[0] = p0
-                rate[1] = p1
-                c0, cursor = fs_next(rate, 1, cursor)
-                c2, cursor = fs_next(rate, 2, cursor)
-                sp, challenge, cursor = fs_grind_squeeze(sp, rate, 3, cursor, tabs, ROUND2_GRIND_BITS)
-            else:
-                c0, cursor = fs_next(rate, 0, cursor)
-                c2, cursor = fs_next(rate, 1, cursor)
-                sp, challenge, cursor = fs_grind_squeeze(sp, rate, 2, cursor, tabs, ROUND2_GRIND_BITS)
-        else:
-            c0, cursor = fs_next(rate, 0, cursor)
-            c2, cursor = fs_next(rate, 1, cursor)
-            sp, challenge, cursor = fs_grind_squeeze(sp, rate, 2, cursor, tabs, ROUND2_GRIND_BITS)
+        c0, cursor = fs_next(rate, 0, cursor)
+        c2, cursor = fs_next(rate, 1, cursor)
+        sp, challenge, cursor = fs_grind_squeeze(sp, rate, 2, cursor, tabs, ROUND2_GRIND_BITS)
         c1 = value + c2
         point[GEN ** i] = challenge
         value = c0 + challenge * (c1 + challenge * c2)
     return sp[FS_TOKEN], cursor, value
-
-
-@inline
-def keccak_slot_lanes(slot, segment_point, out, first: Const, count: Const):
-    # The weight an opening's slot point puts on each lane, into the frame cells
-    # out[0..25): the states it speaks of start at `first`, one per segment, for the
-    # first `count` segments.
-    slot_weights = StackBuf(2 ** (QKECCAK_SLOT_LOG + 1) - 2)
-    eqtree_frame(slot, slot_weights, QKECCAK_SLOT_LOG, KECCAK_LANES * KECCAK_SEGMENTS)
-    seg_weights = StackBuf(2 ** (KECCAK_SEG_LOG + 1) - 2)
-    eqtree_frame(segment_point, seg_weights, KECCAK_SEG_LOG, 2 ** KECCAK_SEG_LOG)
-    for lane in unroll(0, KECCAK_LANES):
-        lane_acc = 0
-        for m in unroll(0, count):
-            lane_acc += seg_weights[2 ** KECCAK_SEG_LOG - 2 + m] * slot_weights[2 ** QKECCAK_SLOT_LOG - 2 + KECCAK_LANES * (first + m) + lane]
-        out[lane] = lane_acc
-    return
 
 
 def shift_round(rd, chi_k, rho, xk, tabs):
@@ -3494,19 +3464,20 @@ def shift_round(rd, chi_k, rho, xk, tabs):
     return
 
 
-def verify_shift(fs0, cursor, tau_g, chi, words, rho, out_words, tabs):
+def verify_shift(fs0, cursor, tau_g, chi, words, rho, weights, tabs):
     # The KECCAK table's claims at chi on its output words, its previous row's words and its input words (verifier
-    # verify_shift): claims on the output and input words at rho, which the Keccak reduction takes. `words` are the
-    # table's column evaluations from its output words on: the output words, the previous words, the input words.
-    # The prover then sends the output words and the input words, into `out_words` in that order, the last
-    # SHIFT_PENDING of them waiting in the rate, which verify_keccak goes on filling.
+    # verify_shift): a claim on the output words and one on the input words at rho, which the Keccak reduction takes.
+    # `words` are the table's column evaluations from its output words on: the output words, the previous words, the
+    # input words. The prover then sends I, the input words' weighted sum at rho, which waits in the rate for
+    # verify_keccak. Writes the output words' weights c into `weights`, then the input words' e from KECCAK_OUT_WORDS
+    # on, and returns the sponge, the cursor, I, and X, what the output words weighed by c sum to at rho.
     sp = fs0
     no_rate = StackBuf(8)
     r_w = HeapBuf(SHIFT_WORD_BITS)
     for i in unroll(0, SHIFT_WORD_BITS):
         sp, r = squeeze(sp, no_rate, 0)
         r_w[GEN ** i] = r
-    # The weight of word index i is eq(r_w, i): the eq table of the low SHIFT_LOW_BITS challenges, times the
+    # The weight of word index i is e_i = eq(r_w, i): the eq table of the low SHIFT_LOW_BITS challenges, times the
     # top two's quarter weight, which multiplies a quarter's sum once.
     lows = StackBuf(2 ** (SHIFT_LOW_BITS + 1) - 2)
     eqtree_frame(r_w, lows, SHIFT_LOW_BITS, 2 ** SHIFT_LOW_BITS)
@@ -3545,53 +3516,46 @@ def verify_shift(fs0, cursor, tau_g, chi, words, rho, out_words, tabs):
     for xk in mul_range(1, tau_g):
         shift_round(rounds * xk ** SHIFT_SLOTS, chi[xk], rho, xk, tabs)
     last = rounds * tau_g ** SHIFT_SLOTS
-    sp = last[GEN ** ROUND_FS]
-    cursor = last[GEN ** ROUND_CURSOR]
     rate = StackBuf(8)
-    for pos in unroll(0, SHIFT_WORDS):
-        if pos % 4 == 0:
-            if pos != 0:
-                sp = fs_perm(sp, rate, 4)
-                rate = StackBuf(8)
-        x, cursor = fs_next(rate, pos % 4, cursor)
-        out_words[GEN ** pos] = x
-    # The output and input words at their indices, then the previous words, each an output word of the row before.
-    own = 0
-    previous = 0
+    in_value, cursor = fs_next(rate, 0, last[GEN ** ROUND_CURSOR])
+    # The rounds end on eq(chi, rho) (sum_w e_w out_w + I) + next(rho, chi) sum_p e_p out_(w(p)) at rho, linear in the
+    # output words: c_w = eq e_w + next sum_(p : PREV_WORDS[p] = w) e_p.
+    eq = last[GEN ** SHIFT_EQ]
+    nxt = last[GEN ** SHIFT_NEXT]
+    eq_q = StackBuf(4)
+    next_q = StackBuf(4)
     for q in unroll(0, 4):
-        part = 0
         used = 0
         for i in unroll(0, KECCAK_OUT_WORDS):
             if const(i // SHIFT_QUARTER == q):
                 used = 1
-                part += lows[SHIFT_LOW_OFF + i % SHIFT_QUARTER] * out_words[GEN ** i]
-        for v in unroll(0, KECCAK_IN_WORDS):
-            if const((SHIFT_INPUT_BASE + v) // SHIFT_QUARTER == q):
-                used = 1
-                part += lows[SHIFT_LOW_OFF + (SHIFT_INPUT_BASE + v) % SHIFT_QUARTER] * out_words[GEN ** (KECCAK_OUT_WORDS + v)]
         if const(used == 1):
-            own += quarters[q] * part
-        part = 0
+            eq_q[q] = eq * quarters[q]
         used = 0
         for p in unroll(0, KECCAK_N_PREV):
             if const((SHIFT_PREV_BASE + p) // SHIFT_QUARTER == q):
                 used = 1
-                part += lows[SHIFT_LOW_OFF + (SHIFT_PREV_BASE + p) % SHIFT_QUARTER] * out_words[GEN ** KECCAK_PREV_WORDS[p]]
         if const(used == 1):
-            previous += quarters[q] * part
-    assert last[GEN ** SHIFT_EQ] * own + last[GEN ** SHIFT_NEXT] * previous == last[GEN ** ROUND_CLAIM]
-    return sp[FS_TOKEN], cursor
+            next_q[q] = nxt * quarters[q]
+    for w in unroll(0, KECCAK_OUT_WORDS):
+        c = eq_q[w // SHIFT_QUARTER] * lows[SHIFT_LOW_OFF + w % SHIFT_QUARTER]
+        for p in unroll(0, KECCAK_N_PREV):
+            if const(KECCAK_PREV_WORDS[p] == w):
+                c += next_q[(SHIFT_PREV_BASE + p) // SHIFT_QUARTER] * lows[SHIFT_LOW_OFF + (SHIFT_PREV_BASE + p) % SHIFT_QUARTER]
+        weights[GEN ** w] = c
+    for v in unroll(0, KECCAK_IN_WORDS):
+        weights[GEN ** (KECCAK_OUT_WORDS + v)] = quarters[(SHIFT_INPUT_BASE + v) // SHIFT_QUARTER] * lows[SHIFT_LOW_OFF + (SHIFT_INPUT_BASE + v) % SHIFT_QUARTER]
+    return last[GEN ** ROUND_FS], cursor, in_value, last[GEN ** ROUND_CLAIM] + eq * in_value
 
 
-def verify_keccak(fs0, cursor, tau_g, rho, shift_words, z_vals, slices, val_slices, tabs, stream):
-    # KECCAK validity (verifier::keccak::verify_keccak): a random claim on every segment's output,
-    # KECCAK_DEPTH layers down to the committed inputs, every segment at once. The
-    # last segment's output is the permutation's: the table's claims on its output
-    # words, `shift_words`' first KECCAK_OUT_WORDS, at the shift sumcheck's point rho[..tau] (`verify_shift`), give
-    # that part of the claim, and the prover sends the committed outputs' part. It leaves two openings of q_keccak as
-    # 64 slices each, at the two points written to `z_vals` (tau + QKECCAK_SLOT_LOG coordinates each,
-    # QKECCAK_VARS_CAP apart): the committed outputs with the input words (`shift_words`' last KECCAK_IN_WORDS, at
-    # rho) as `val_slices` at the first, the inputs as `slices` at the second.
+def verify_keccak(fs0, cursor, tau_g, rho, weights, in_value, out_value, z_vals, slices, tabs, stream):
+    # KECCAK validity (verifier::keccak::verify_keccak): a claim on every segment's output, KECCAK_DEPTH layers down
+    # to the committed states, every segment at once, then one opening of them. The last segment's output is the
+    # permutation's: the shift sumcheck's claim on it at rho[..tau] (`verify_shift`) weighs its words by `weights`'
+    # first KECCAK_OUT_WORDS, c, and sums to out_value, and the prover sends the committed outputs' part. Its claim on
+    # the input words, weighed by e from KECCAK_OUT_WORDS on and summing to in_value at rho, is opened with them. The
+    # opening leaves 64 slices of q_keccak, `slices`, at the point written to `z_vals`: the step, tau coordinates,
+    # then the slot.
     # tau >= FLOORS[TABLE_KECCAK] is certified, so the pack count is a real count.
     # The ring-switching map's challenges are drawn after it, by the caller, under
     # the batch grind.
@@ -3613,55 +3577,38 @@ def verify_keccak(fs0, cursor, tau_g, rho, shift_words, z_vals, slices, val_slic
     for j in unroll(0, KR_STEP_LOG):
         rem_g *= 1 + y_bits[j] * (1 + GEN ** (2 ** j))
     assert step_g ** KR_STEP * rem_g == y_g
-    out_point = z_vals
-    in_point = z_vals * GEN ** QKECCAK_VARS_CAP
-    for i in unroll(0, KECCAK_PACK_LOG):
-        out_point[GEN ** i] = rho[GEN ** i]
-    # The claim's point: rho's pack coordinates, then a fresh segment.
-    point = HeapBuf(y_g)
-    rho_pack = rho * GEN ** KECCAK_PACK_LOG
-    for xt in mul_range(1, pack_g):
-        point[xt] = rho_pack[xt]
-    # One message, the segment then the word, after its grind: the first claim is multilinear in them. The shift
-    # sumcheck's last words still wait in the rate (`verify_shift`).
+    rounds = HeapBuf((pack_g * GEN) ** OPEN_SLOTS)  # the opening's, sized before the first call
+    # The claim's point: rho's pack coordinates, then a fresh segment, which `rho` has room for.
+    point = rho * GEN ** KECCAK_PACK_LOG
+    # The segment, after its grind: the first claim is multilinear in it. I still waits in the rate (`verify_shift`).
     pending = StackBuf(8)
-    for k in unroll(0, SHIFT_PENDING):
-        fs_pack(pending, k, shift_words[GEN ** (SHIFT_WORDS - SHIFT_PENDING + k)], DS_OBSERVE)
+    fs_pack(pending, 0, in_value, DS_OBSERVE)
     segment = point * pack_g
-    sp, r, cursor = fs_grind_squeeze(sp, pending, SHIFT_PENDING, cursor, tabs, KECCAK_SEG_GRIND_BITS)
+    sp, r, cursor = fs_grind_squeeze(sp, pending, 1, cursor, tabs, KECCAK_SEG_GRIND_BITS)
     segment[GEN ** 0] = r
     for i in unroll(1, KECCAK_SEG_LOG):
         sp, r = squeeze(sp, no_rate, 0)
         segment[GEN ** i] = r
-    r_word = HeapBuf(KECCAK_WORD_BITS)
-    for i in unroll(0, KECCAK_WORD_BITS):
-        sp, r = squeeze(sp, no_rate, 0)
-        r_word[GEN ** i] = r
     # The committed outputs' value waits in the sponge until the first layer's words.
     value_rate = StackBuf(8)
-    value, cursor = fs_next(value_rate, 0, cursor)
+    committed, cursor = fs_next(value_rate, 0, cursor)
     fs0 = sp[FS_TOKEN]
 
-    # The first claim combines the output words: instance weights eq(rho_low), position weights eq(r_word) on the word
-    # times x^z on the bit.
+    # The first claim combines the output words: instance weights eq(rho_low), position weights c on the word times
+    # x^z on the bit.
     claims = HeapBuf((KECCAK_DEPTH + 1) * KC_SIZE)
     claims[GEN ** KC_KAPPA] = 1
     claims[GEN ** KC_POINT] = point
     mu_tree = HeapBuf(2 ** (KECCAK_PACK_LOG + 1) - 2)
-    eqtree(out_point, mu_tree, KECCAK_PACK_LOG)
+    eqtree(rho, mu_tree, KECCAK_PACK_LOG)
     for i in unroll(0, KECCAK_PACK):
         claims[GEN ** (KC_MU + i)] = mu_tree[GEN ** (2 ** KECCAK_PACK_LOG - 2 + i)]
-    word_tree = HeapBuf(2 ** (KECCAK_WORD_BITS + 1) - 2)
-    eqtree(r_word, word_tree, KECCAK_WORD_BITS)
-    first_words = word_tree * GEN ** (2 ** KECCAK_WORD_BITS - 2)
+    first_words = weights
     claims[GEN ** KC_LANES] = first_words
-    # `value` is the committed outputs' part; the last segment's is the table's.
+    # `committed` is the committed outputs' part; the last segment's is the table's.
     segment_tree = HeapBuf(2 ** (KECCAK_SEG_LOG + 1) - 2)
     eqtree(segment, segment_tree, KECCAK_SEG_LOG)
-    output = 0
-    for word in unroll(0, KECCAK_OUT_WORDS):
-        output += first_words[GEN ** word] * shift_words[GEN ** word]
-    claims[GEN ** KC_VALUE] = value + segment_tree[GEN ** (2 ** KECCAK_SEG_LOG - 2 + KECCAK_SEGMENTS - 1)] * output
+    claims[GEN ** KC_VALUE] = committed + segment_tree[GEN ** (2 ** KECCAK_SEG_LOG - 2 + KECCAK_SEGMENTS - 1)] * out_value
 
     for step in unroll(0, KECCAK_DEPTH):
         claim = claims * GEN ** (step * KC_SIZE)
@@ -3702,25 +3649,44 @@ def verify_keccak(fs0, cursor, tau_g, rho, shift_words, z_vals, slices, val_slic
         else:
             fs0, cursor = keccak_layer(fs0, 0, 0, cursor, y_g, step_g, rem_g, claim, claim * GEN ** KC_SIZE, iota, tabs, stream, 0)
 
-    # ---- the committed outputs and the input words, whose instance weights are an eq already ----
-    # A grind, then rho over the input words and lambda: one sumcheck over the slot on `committed + lambda sum_v
-    # rho_v in_v`, then the 64 slices there.
-    sp, r, cursor = fs_grind_squeeze(fs0, no_rate, 0, cursor, tabs, KECCAK_RHO_GRIND_BITS)
-    r_in = HeapBuf(KECCAK_WORD_BITS)
-    r_in[GEN ** 0] = r
-    for i in unroll(1, KECCAK_WORD_BITS):
-        sp, r = squeeze(sp, no_rate, 0)
-        r_in[GEN ** i] = r
-    sp, lam = squeeze(sp, no_rate, 0)
-    in_tree = HeapBuf(2 ** (KECCAK_WORD_BITS + 1) - 2)
-    eqtree(r_in, in_tree, KECCAK_WORD_BITS)
-    in_rho = in_tree * GEN ** (2 ** KECCAK_WORD_BITS - 2)
-    in_words = shift_words * GEN ** KECCAK_OUT_WORDS
-    in_sum = 0
-    for v in unroll(0, KECCAK_IN_WORDS):
-        in_sum += in_rho[GEN ** v] * in_words[GEN ** v]
-    out_slot = out_point * tau_g
-    fs0, cursor, out_value = keccak_plain_rounds(sp[FS_TOKEN], 0, 0, cursor, value + lam * in_sum, out_slot, tabs, QKECCAK_SLOT_LOG, 0)
+    # ---- the opening: the inputs the layers leave, and at rho the committed outputs and the input words ----
+    # Batched by the powers of gamma (grinding_bits(2), as beta's): one sumcheck over the step, a pack's instances
+    # first, then over the slot, then the 64 slices there.
+    last = claims * GEN ** (KECCAK_DEPTH * KC_SIZE)
+    sp, gamma, cursor = fs_grind_squeeze(fs0, no_rate, 0, cursor, tabs, KECCAK_BETA_GRIND_BITS)
+    value = last[GEN ** KC_VALUE] + gamma * (committed + gamma * in_value)
+    fs0, cursor, value = keccak_plain_rounds(sp[FS_TOKEN], cursor, value, z_vals, tabs, KECCAK_PACK_LOG)
+    eq_low = 1 + rho[GEN ** 0] + z_vals[GEN ** 0]
+    for i in unroll(1, KECCAK_PACK_LOG):
+        eq_low *= 1 + rho[GEN ** i] + z_vals[GEN ** i]
+    # The pack coordinates, a runtime number of rounds, each record carrying eq(P, step) and eq(rho, step) so far, P
+    # the last claim's pack point.
+    last_point = last[GEN ** KC_POINT]
+    z_pack = z_vals * GEN ** KECCAK_PACK_LOG
+    rounds[GEN ** ROUND_FS] = fs0
+    rounds[GEN ** ROUND_CURSOR] = cursor
+    rounds[GEN ** ROUND_CLAIM] = value
+    rounds[GEN ** OPEN_EQ_PACK] = 1
+    rounds[GEN ** OPEN_EQ_INST] = eq_low
+    for xt in mul_range(1, pack_g):
+        rd = rounds * xt ** OPEN_SLOTS
+        round_sp = rd[GEN ** ROUND_FS]
+        cur = rd[GEN ** ROUND_CURSOR]
+        rate = StackBuf(8)
+        c0, cur = fs_next(rate, 0, cur)
+        c2, cur = fs_next(rate, 1, cur)
+        round_sp, challenge, cur = fs_grind_squeeze(round_sp, rate, 2, cur, tabs, ROUND2_GRIND_BITS)
+        z_pack[xt] = challenge
+        challenge1 = 1 + challenge
+        rd_next = rd * GEN ** OPEN_SLOTS
+        rd_next[GEN ** ROUND_FS] = round_sp[FS_TOKEN]
+        rd_next[GEN ** ROUND_CURSOR] = cur
+        rd_next[GEN ** ROUND_CLAIM] = c0 + challenge * (rd[GEN ** ROUND_CLAIM] + challenge1 * c2)
+        rd_next[GEN ** OPEN_EQ_PACK] = rd[GEN ** OPEN_EQ_PACK] * (challenge1 + last_point[xt])
+        rd_next[GEN ** OPEN_EQ_INST] = rd[GEN ** OPEN_EQ_INST] * (challenge1 + point[xt])
+    opened = rounds * pack_g ** OPEN_SLOTS
+    slot = z_vals * tau_g
+    fs0, cursor, value = keccak_plain_rounds(opened[GEN ** ROUND_FS], opened[GEN ** ROUND_CURSOR], opened[GEN ** ROUND_CLAIM], slot, tabs, QKECCAK_SLOT_LOG)
     sp = fs0
     rate = StackBuf(8)
     for z in unroll(0, BASE_FIELD_BITS):
@@ -3729,24 +3695,51 @@ def verify_keccak(fs0, cursor, tau_g, rho, shift_words, z_vals, slices, val_slic
                 sp = fs_perm(sp, rate, 4)
                 rate = StackBuf(8)
         w, cursor = fs_next(rate, z % 4, cursor)
-        val_slices[GEN ** z] = w
+        slices[GEN ** z] = w
     sp = fs_perm(sp, rate, 4)
-    fs0 = sp[FS_TOKEN]
+    # The check: the slices weigh mu~(step_lo) eq(P, step_hi) on the inputs' weights and eq(rho, step) gamma on the
+    # committed outputs' plus gamma times the input words', each a row of 64 at the slot point.
+    slot_tree = StackBuf(2 ** (QKECCAK_SLOT_LOG + 1) - 2)
+    eqtree_frame(slot, slot_tree, QKECCAK_SLOT_LOG, KECCAK_SLOTS_USED)
+    # The inputs, state m at slots KECCAK_LANES m on: each lane's weight, and the last claim's weights on the slices
+    # through shifts[r] = sum_z slices[z] eq(a, z + r), a the last layer's slice point, folded a bit at a time for
+    # every r at once.
+    last_seg = StackBuf(2 ** (KECCAK_SEG_LOG + 1) - 2)
+    eqtree_frame(last_point * pack_g, last_seg, KECCAK_SEG_LOG, 2 ** KECCAK_SEG_LOG)
+    in_lanes = StackBuf(KECCAK_LANES)
+    for lane in unroll(0, KECCAK_LANES):
+        lane_acc = 0
+        for m in unroll(0, KECCAK_SEGMENTS):
+            lane_acc += last_seg[2 ** KECCAK_SEG_LOG - 2 + m] * slot_tree[SLOT_OFF + KECCAK_LANES * m + lane]
+        in_lanes[lane] = lane_acc
+    last_local = last[GEN ** KC_LOCAL]
+    level = StackBuf(64)
+    for z in unroll(0, BASE_FIELD_BITS):
+        level[z] = slices[GEN ** z]
+    for t in unroll(0, KECCAK_Z_BITS):
+        folded = StackBuf(64)
+        fold_shifts(level, folded, last_local[GEN ** t], t)
+        level = folded
+    shifts = level
+    low_tree = StackBuf(2 ** (KECCAK_PACK_LOG + 1) - 2)
+    eqtree_frame(z_vals, low_tree, KECCAK_PACK_LOG, KECCAK_PACK)
+    mu_at_low = 0
+    for i in unroll(0, KECCAK_PACK):
+        mu_at_low += low_tree[2 ** KECCAK_PACK_LOG - 2 + i] * last[GEN ** (KC_MU + i)]
+    on_inputs = mu_at_low * opened[GEN ** OPEN_EQ_PACK] * keccak_form(last[GEN ** KC_LANES], shifts, in_lanes, 0)
     # A run of bits [8 a, 8 b) of the slices weighing x^z on slice z is prefix[b] + prefix[a], prefix[k] = sum_(z <
     # 8 k) x^z s_z, a byte at a time by Horner (prefix[0] = 0 never read).
     prefix = StackBuf(9)
     for j in unroll(0, 8):
-        byte = val_slices[GEN ** (8 * j + 7)]
+        byte = slices[GEN ** (8 * j + 7)]
         for u in unroll(1, 8):
-            byte = byte * GEN + val_slices[GEN ** (8 * j + 7 - u)]
+            byte = byte * GEN + slices[GEN ** (8 * j + 7 - u)]
         if j == 0:
             prefix[1] = byte
         else:
             prefix[j + 1] = prefix[j] + GEN ** (8 * j) * byte
-    slot_tree = StackBuf(2 ** (QKECCAK_SLOT_LOG + 1) - 2)
-    eqtree_frame(out_slot, slot_tree, QKECCAK_SLOT_LOG, KECCAK_SLOTS_USED)
     seg_tree = StackBuf(2 ** (KECCAK_SEG_LOG + 1) - 2)
-    eqtree_frame(point * pack_g, seg_tree, KECCAK_SEG_LOG, 2 ** KECCAK_SEG_LOG)
+    eqtree_frame(segment, seg_tree, KECCAK_SEG_LOG, 2 ** KECCAK_SEG_LOG)
     # The committed outputs, state m + 1 at slots KECCAK_LANES (1 + m) on: each lane's word, then the output windows.
     out_lanes = StackBuf(KECCAK_LANES)
     lane_words = 0
@@ -3771,64 +3764,22 @@ def verify_keccak(fs0, cursor, tau_g, rho, shift_words, z_vals, slices, val_slic
         if const(used == 1):
             total += out_lanes[lane] * win
     # The input words (verifier::keccak::input_slice_weights): the flags, bit v of slot KECCAK_FLAG_SLOT at bit 0,
-    # then each group of input windows, its words' rho times their slots' weights.
+    # then each group of input windows, its words' weights e times their slots' weights.
+    in_weights = weights * GEN ** KECCAK_OUT_WORDS
     flags = 0
     for v in unroll(0, KECCAK_N_FLAGS):
-        flags += in_rho[GEN ** v] * val_slices[GEN ** v]
+        flags += in_weights[GEN ** v] * slices[GEN ** v]
     inputs = slot_tree[SLOT_OFF + KECCAK_FLAG_SLOT] * flags
     for g in unroll(0, len(KECCAK_IWIN_FROM)):
         coef = 0
         for e in unroll(KECCAK_IWIN_START[g], KECCAK_IWIN_START[g + 1]):
-            coef += in_rho[GEN ** KECCAK_IWIN_WORD[e]] * slot_tree[SLOT_OFF + KECCAK_IWIN_SLOT[e]]
+            coef += in_weights[GEN ** KECCAK_IWIN_WORD[e]] * slot_tree[SLOT_OFF + KECCAK_IWIN_SLOT[e]]
         if const(KECCAK_IWIN_FROM[g] == 0):
             run = prefix[KECCAK_IWIN_END[g] // 8]
         else:
             run = prefix[KECCAK_IWIN_END[g] // 8] + prefix[KECCAK_IWIN_FROM[g] // 8]
         inputs += (coef * KECCAK_IWIN_SCALE[g]) * run
-    assert total + lam * inputs == out_value
-    out_pack = out_point * GEN ** KECCAK_PACK_LOG
-    for xt in mul_range(1, pack_g):
-        out_pack[xt] = point[xt]
-
-    # ---- the inputs: the instances of a pack first, then the slot ----
-    last = claims * GEN ** (KECCAK_DEPTH * KC_SIZE)
-    fs0, cursor, low_value = keccak_plain_rounds(fs0, 0, 0, cursor, last[GEN ** KC_VALUE], in_point, tabs, KECCAK_PACK_LOG, 0)
-    low_tree = HeapBuf(2 ** (KECCAK_PACK_LOG + 1) - 2)
-    eqtree(in_point, low_tree, KECCAK_PACK_LOG)
-    mu_at_low = 0
-    for i in unroll(0, KECCAK_PACK):
-        mu_at_low += low_tree[GEN ** (2 ** KECCAK_PACK_LOG - 2 + i)] * last[GEN ** (KC_MU + i)]
-    in_slot = in_point * tau_g
-    fs0, cursor, in_value = keccak_plain_rounds(fs0, 0, 0, cursor, low_value, in_slot, tabs, QKECCAK_SLOT_LOG, 0)
-    sp = fs0
-    rate = StackBuf(8)
-    for z in unroll(0, BASE_FIELD_BITS):
-        if z % 4 == 0:
-            if z != 0:
-                sp = fs_perm(sp, rate, 4)
-                rate = StackBuf(8)
-        w, cursor = fs_next(rate, z % 4, cursor)
-        slices[GEN ** z] = w
-    sp = fs_perm(sp, rate, 4)
-    last_point = last[GEN ** KC_POINT]
-    in_lanes = StackBuf(KECCAK_LANES)
-    keccak_slot_lanes(in_slot, last_point * pack_g, in_lanes, 0, KECCAK_SEGMENTS)
-    # shifts[r] = sum_z slices[z] eq(a, z + r), a the last layer's slice point:
-    # folded a bit at a time for every r at once.
-    last_local = last[GEN ** KC_LOCAL]
-    level = StackBuf(64)
-    for z in unroll(0, BASE_FIELD_BITS):
-        level[z] = slices[GEN ** z]
-    for t in unroll(0, KECCAK_Z_BITS):
-        folded = StackBuf(64)
-        fold_shifts(level, folded, last_local[GEN ** t], t)
-        level = folded
-    shifts = level
-    last_lanes = last[GEN ** KC_LANES]
-    assert mu_at_low * keccak_form(last_lanes, shifts, in_lanes, 0) == in_value
-    in_pack = in_point * GEN ** KECCAK_PACK_LOG
-    for xt in mul_range(1, pack_g):
-        in_pack[xt] = last_point[xt]
+    assert on_inputs + opened[GEN ** OPEN_EQ_INST] * gamma * (total + gamma * inputs) == value
     return sp[FS_TOKEN], cursor
 
 
@@ -4017,7 +3968,7 @@ def check_opening_terminal(g_squares, zeta, chi, rm, g_bus_mu, g_zc_n, g_log_mem
         selectors[c] = match(log(kappa_g), range(0, N_COLUMN_LOGS), lambda kappa: column_selector(offset, sel_eq, sel_g, kappa))
 
     inner_sum = inner_total
-    lam_pow = lam_cl * lam_cl  # the pool's powers, as verify_sub batched it
+    lam_pow = lam_cl  # the pool's powers, as verify_sub batched it
     for j in unroll(0, N_CLAIMS):
         if CLAIM_POINT_BUF[j] != POINT_BUF_KECCAK_OUT:
             col = CLAIM_COMMITTED_COL[j]
@@ -4055,8 +4006,8 @@ def check_opening_terminal(g_squares, zeta, chi, rm, g_bus_mu, g_zc_n, g_log_mem
             lam_pow *= lam_cl
     lam_out = lam_pow
 
-    # The Keccak reduction's two claims on q_keccak, each over the whole column and
-    # ring-switched: they lead the batch at lam_cl^0 (the inputs') and lam_cl^1.
+    # The Keccak reduction's claim on q_keccak, over the whole column and
+    # ring-switched: it leads the batch at lam_cl^0.
     # A lane claim's low point is tau_keccak long, the kappa check above holding it
     # to this column.
     qkeccakv_g = tau_keccak_g * GEN ** QKECCAK_SLOT_LOG
@@ -4065,9 +4016,7 @@ def check_opening_terminal(g_squares, zeta, chi, rm, g_bus_mu, g_zc_n, g_log_mem
     else:
         if const(COL_KAPPA_ADJ[QKECCAK_COMMITTED_COL] != QKECCAK_SLOT_LOG):
             assert qkeccakv_g == kb[COL_KAPPA_SRC[QKECCAK_COMMITTED_COL]] * GEN ** COL_KAPPA_ADJ[QKECCAK_COMMITTED_COL]
-    rs_weight = ring_switch_weight(z_vals * GEN ** QKECCAK_VARS_CAP, point1, c_table, qkeccakv_g)
-    rs_val_weight = ring_switch_weight(z_vals, point1, c_table, qkeccakv_g)
-    inner_sum += (rs_weight + lam_cl * rs_val_weight) * selectors[QKECCAK_COMMITTED_COL]
+    inner_sum += ring_switch_weight(z_vals, point1, c_table, qkeccakv_g) * selectors[QKECCAK_COMMITTED_COL]
     # The OOD sample's claim, after the pool's: eq(z, .) over the stack's m variables.
     ood_chain = HeapBuf(MAX_STACK_LOG + 1)
     eq_prefix_chain(ood_chain, lam_out, ood_z, point1, gmv)
@@ -4211,17 +4160,16 @@ def verify_sub(pi_0, pi_1, iv_0, iv_1, g_squares, defer_out):
 
     # ---- KECCAK validity, by GKR over the rounds ----
     tau_keccak_g = dims_g[GEN ** (TABLE_KECCAK + 1)]  # the KECCAK table's certified tau
-    z_vals = HeapBuf(2 * QKECCAK_VARS_CAP)
+    z_vals = HeapBuf(QKECCAK_VARS_CAP)
     slices = HeapBuf(BASE_FIELD_BITS)
-    val_slices = HeapBuf(BASE_FIELD_BITS)
-    rho = HeapBuf(SIZE_BITS)
-    shift_words = HeapBuf(SHIFT_WORDS)
-    fs0, cursor = verify_shift(fs0, cursor, tau_keccak_g, chi, col_eval_words * GEN ** (KECCAK_OUT_POOL - N_BUS_CLAIMS), rho, shift_words, tabs)
-    fs0, cursor = verify_keccak(fs0, cursor, tau_keccak_g, rho, shift_words, z_vals, slices, val_slices, tabs, stream)
+    rho = HeapBuf(SIZE_BITS + KECCAK_SEG_LOG)  # then the Keccak reduction's segment
+    shift_weights = HeapBuf(KECCAK_OUT_WORDS + KECCAK_IN_WORDS)
+    fs0, cursor, in_value, out_value = verify_shift(fs0, cursor, tau_keccak_g, chi, col_eval_words * GEN ** (KECCAK_OUT_POOL - N_BUS_CLAIMS), rho, shift_weights, tabs)
+    fs0, cursor = verify_keccak(fs0, cursor, tau_keccak_g, rho, shift_weights, in_value, out_value, z_vals, slices, tabs, stream)
     sp = fs0
 
     # ---- stacked mixed opening: ring-switch front + claim combination ----
-    # The two openings' slices were read and bound above; this block only binds
+    # The opening's slices were read and bound above; this block only binds
     # them to the commitment. Phi(v) = sum_p f_p Psi(v)^(2^(8p)), Psi(v) = sum_b g_b v^(2^b):
     # its expansion has all 64 Frobenius terms soundness needs.
     # One grind covers the map's challenges and the batching challenge lam_cl, drawn
@@ -4245,20 +4193,17 @@ def verify_sub(pi_0, pi_1, iv_0, iv_1, g_squares, defer_out):
             if const(p + 1 != RING_MAP_WIDTH):
                 for t in unroll(0, RING_MAP_WIDTH):
                     power = power * power
-    target_in = ring_switch_target(slices, map_challenges)
-    target_val = ring_switch_target(val_slices, map_challenges)
+    target = ring_switch_target(slices, map_challenges)
     # ONE batching challenge for the whole pool: N_CLAIMS - 1 fewer Fiat-Shamir
     # hashes than a challenge per claim, and none for the values themselves,
     # `fs_next` having bound every one it read and the public-input ones deriving
     # from the seeded statement and rm, so `lam_cl` already depends on all of
     # them. Disjoint power ranges, as for the zc_xi-powers above:
-    # the ring-switch claims take lam_cl^0 (the inputs') and lam_cl^1 (the committed
-    # outputs' and input words'), the pool lam_cl^2 onward (bar the KECCAK virtual
-    # columns' claims, which the shift sumcheck consumed), and the OOD claim the power
-    # after the pool's last.
+    # the ring-switch claim takes lam_cl^0, the pool lam_cl^1 onward (bar the KECCAK
+    # virtual columns' claims, which the shift sumcheck consumed), and the OOD claim
+    # the power after the pool's last.
     sp, lam_cl = squeeze(sp, rate, 0)
-    target = target_in + lam_cl * target_val
-    lam_pow = lam_cl * lam_cl
+    lam_pow = lam_cl
     for j in unroll(0, N_CLAIMS):
         if CLAIM_POINT_BUF[j] != POINT_BUF_KECCAK_OUT:
             if const(j // N_BUS_CLAIMS == 0):

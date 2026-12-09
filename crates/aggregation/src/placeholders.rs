@@ -279,12 +279,8 @@ fn constants(ph: &mut Placeholders) {
         ("GKR_Y_GRIND_BITS", &y_grind(2, false)),
         ("GKR_Y_LAST_GRIND_BITS", &y_grind(2, true)),
         ("XI_GRIND_BITS", &grinding_bits(n_xi_powers() as u128 - 1)),
-        // The Keccak segment then the output word; the input words' rho with lambda.
-        (
-            "KECCAK_SEG_GRIND_BITS",
-            &grinding_bits((shape.seg_log() + keccak::WORD_BITS) as u128),
-        ),
-        ("KECCAK_RHO_GRIND_BITS", &grinding_bits((keccak::WORD_BITS + 1) as u128)),
+        // The Keccak segment; a layer's s and beta, then the opening's gamma, which grinds as beta does.
+        ("KECCAK_SEG_GRIND_BITS", &grinding_bits(shape.seg_log() as u128)),
         ("KECCAK_S_GRIND_BITS", &grinding_bits(PRODUCT_BITS as u128 - 1)),
         ("KECCAK_BETA_GRIND_BITS", &grinding_bits(2)),
         ("BATCH_LAM_GRIND_BITS", &BATCH_LAM_GRIND_BITS),
@@ -305,7 +301,6 @@ fn constants(ph: &mut Placeholders) {
         ("KECCAK_PI", &keccak256::PI),
         ("KECCAK_RHO", &keccak256::RHO),
         ("KECCAK_STATE", &isa::STATE_CELLS),
-        ("KECCAK_WORD_BITS", &keccak::WORD_BITS),
         ("KECCAK_OUT_WORDS", &keccak::OUTPUT_WORDS),
         ("KECCAK_IN_WORDS", &keccak::INPUT_WORDS),
         ("KECCAK_N_FLAGS", &keccak::N_FLAGS),
@@ -316,7 +311,6 @@ fn constants(ph: &mut Placeholders) {
         ("SHIFT_INPUT_BASE", &verifier::SHIFT_INPUT_BASE),
         ("SHIFT_PREV_BASE", &verifier::SHIFT_PREV_BASE),
         ("QKECCAK_SLOT_LOG", &SLOT_LOG),
-        ("QKECCAK_VARS_CAP", &(33 + SLOT_LOG)),
         // The stacked opening and the statement.
         ("N_COLUMN_LOGS", &(verifier::MAX_STACKED_LOG + 1)),
         ("PCS_MIN_MU", &verifier::MIN_STACKED_LOG),
@@ -524,9 +518,9 @@ fn claim_placeholders(ph: &mut Placeholders, pool: &[ClaimSite], kbc: usize) {
             .all(|j| (claims[j].buffer == POINT_BUF_KECCAK_OUT) == (out_pool..out_pool + virtual_words).contains(&j))
     );
     ph.set("KECCAK_OUT_POOL", out_pool);
-    // The stacked opening batches the two ring-switched claims, the pool's on-stack claims and level 0's OOD claim;
-    // the batching is accounted for up to a cap.
-    let stacked = 2 + claims.iter().filter(|c| c.buffer != POINT_BUF_KECCAK_OUT).count() + 1;
+    // The stacked opening batches the ring-switched claim, the pool's on-stack claims and level 0's OOD claim; the
+    // batching is accounted for up to a cap.
+    let stacked = 1 + claims.iter().filter(|c| c.buffer != POINT_BUF_KECCAK_OUT).count() + 1;
     assert!(stacked <= verifier::MAX_STACKED_CLAIMS, "too many stacked claims");
     ph.set("QKECCAK_COMMITTED_COL", qkeccak);
 }
@@ -669,7 +663,7 @@ fn keccak_window_placeholders(ph: &mut Placeholders, segments: usize) {
     );
     ph.list("KECCAK_IWIN_WORD", groups.values().flatten().map(|e| e.0));
     ph.list("KECCAK_IWIN_SLOT", groups.values().flatten().map(|e| e.1));
-    // The slots the values' opening weighs: the committed outputs', the flags' and the input words'.
+    // The slots the opening weighs: the states', the flags' and the input words'.
     let slots = groups.values().flatten().map(|e| e.1);
     let used = slots.chain([FLAG_SLOT, STATE_LANES * segments - 1]).max().unwrap() + 1;
     assert!(2 * used > 1 << SLOT_LOG && used <= 1 << SLOT_LOG);

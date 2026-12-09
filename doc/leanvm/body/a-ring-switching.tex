@@ -25,7 +25,7 @@ What arrives is not of that shape. It is $64$ claimed values $s_i\in\E$, one per
 s_i \qeq \mle{Q_i}(r)=\sum_{u\in\cube{\nkeccak}}\eq(r,u)\,Q_i(u),\qquad 0\le i<64.
 \]
 
-Ring switching~\cite{DP24} turns those $64$ claims into a single statement the opening can prove. The Keccak reduction leaves two such sets, each at its own point (Annex~\ref{annex:keccak}): \S\ref{rs:two} switches both with one map.
+Ring switching~\cite{DP24} turns those $64$ claims into a single statement the opening can prove.
 
 \subsection{The reduction}\label{rs:reduction}
 
@@ -122,10 +122,6 @@ The Frobenius permutes $\E$, so the $g_b^{2^{8p}}$ are uniform and independent, 
 
 Two stages of eight take sixteen challenges instead of sixty-four, and the target shares the outer Frobenius powers across the $64$ slices (\S\ref{rs:cost}).
 
-\subsection{Two sets of claims}\label{rs:two}
-
-The Keccak reduction leaves the inputs' slices $s_i$ at a point $r$ and the middle states' and input words' slices $\bar s_i$ at a point $\bar r$. The verifier draws one map $\Phi$ once both sets are fixed, and each set becomes its own claim under it: the targets $T=\sum_ix^i\Phi(s_i)$ and $\bar T=\sum_ix^i\Phi(\bar s_i)$ against the weights $\Phi(\eq(r,\cdot))$ and $\Phi(\eq(\bar r,\cdot))$. Both are weighted claims on $\qkeccak$, which the stacked opening batches with the others (\S\ref{sec:stacking}). If a set is wrong, the analysis above applies to it alone: its target is wrong, and its claim false, but with probability at most $2/|\E|$ over the map, whatever the other set is. The coefficients $c_k$ serve both weights.
-
 \subsection{Evaluating the weight}\label{rs:weight}
 
 An opening reduces $\sum_{u\in\cube{\nkeccak}}W(u)\,\qkeccak(u)=T$ to a claim about $\qkeccak$ at a random point $r'\in\E^{\nkeccak}$, and the verifier must evaluate the multilinear extension of $W$ at $r'$, written $\mle{W}(r')$, by itself. One fact turns that into a short formula.
@@ -165,13 +161,13 @@ One application of $\Psi$ takes $7$ squarings and $8$ multiplications. The verif
 & squarings & multiplications\\[2pt]
 \hline
 one application of $\Psi$ & $7$ & $8$\\
-a target, $64$ applications and $8$ sums & $672$ & $520$\\
+the target $T$, $64$ applications and $8$ sums & $672$ & $520$\\
 the coefficients $c_k$, once & $448$ & $64$\\
-a weight $\mle{W}(r')$ & $63\nkeccak$ & $64\nkeccak$\\
+the weight $\mle{W}(r')$ & $63\nkeccak$ & $64\nkeccak$\\
 \end{tabular}
 \end{center}
 
-The two sets of \S\ref{rs:two} take a target and a weight each. Everything above is in $\E$. The $504$ Horner steps in the target are left out: each multiplies by a constant $z_p$ of $\K$, which is cheaper.
+Everything above is in $\E$. The $504$ Horner steps in the target are left out: each multiplies by a constant $z_p$ of $\K$, which is cheaper.
 
 \subsection{Credits}\label{rs:credits}
 

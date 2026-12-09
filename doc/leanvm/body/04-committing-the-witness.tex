@@ -31,4 +31,4 @@ via the PCS (Annex~\ref{annex:pcs}).
 
 \subsection{Committing to booleans via Ring-Switching}\label{sec:ringswitch}
 
-The Keccak GKR (Annex~\ref{annex:keccak}) terminates with two claims at the bit-level: one about the inputs, and one about the intermediate layer and the input words. Those bits are committed packed (each $64$ consecutive bits as one $\K$-element), as the $\K$-valued multilinear $\qkeccak$ in $\nkeccak$ variables, which occupies one region of the stack in \S\ref{sec:stacking}. Ring switching~\cite{DP24} turns each set of $64$ bit-level evaluation claims into a single claim on $\qkeccak$, both under one map (Annex~\ref{annex:rs}).
+The Keccak GKR (Annex~\ref{annex:keccak}) terminates with a claim at the bit-level, on the inputs, the intermediate layer and the input words at one point. Those bits are committed packed (each $64$ consecutive bits as one $\K$-element), as the $\K$-valued multilinear $\qkeccak$ in $\nkeccak$ variables, which occupies one region of the stack in \S\ref{sec:stacking}. Ring switching~\cite{DP24} turns $64$ bit-level evaluation claims into a single claim on $\qkeccak$ (Annex~\ref{annex:rs}).

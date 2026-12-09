@@ -4,11 +4,10 @@
 //! witness (§sec:stacking), a lane per slot and a word per step, with no separate commitment:
 //! the input and the state after every `KECCAK_DEPTH` rounds before the output. The output is not
 //! committed. The VM's `KECCAK` table commits no value column of its own: a claim on an input lane is
-//! a claim on its slot of that column, and the claims on the output lanes are the reduction's
+//! a claim on its slot of that column, and the claims on the output words are the reduction's
 //! claim on the permutation's output ([`keccak_gkr::OutputClaim`]). The GKR reduction proves the
-//! rounds between, and its openings join the batch-mixed opening ([`::pcs::stack_open`]): the
-//! column's bit slices as the ring-switched claim, the committed states after the input as a
-//! point claim.
+//! rounds between, and its opening joins the batch-mixed opening ([`::pcs::stack_open`]): the
+//! column's bit slices at one point, as a ring-switched claim.
 //!
 //! ## The mapping
 //!
@@ -18,7 +17,7 @@
 
 use crate::transcript::ProverState;
 use keccak_gkr::witness::{BLOCK, block_lanes};
-use keccak_gkr::{Openings, OutputClaim, Shape, Witness};
+use keccak_gkr::{Opening, OutputClaim, Shape, Witness};
 use primitives::field::{F64, F128};
 use primitives::hash::STATE_LANES;
 use std::mem::MaybeUninit;
@@ -105,7 +104,7 @@ pub(crate) struct Reduction {
 
 impl Reduction {
     /// Rebuild the witness from `q_keccak`, the whole committed block, and run the reduction.
-    pub(crate) fn prove(self, ps: &mut ProverState, q_keccak: &[F64], output: &OutputClaim) -> Openings {
+    pub(crate) fn prove(self, ps: &mut ProverState, q_keccak: &[F64], output: &OutputClaim) -> Opening {
         let witness =
             tracing::info_span!("Witness").in_scope(|| Witness::from_committed(self.shape, self.steps, q_keccak));
         witness.prove(ps, q_keccak, output)
@@ -308,10 +307,13 @@ mod tests {
             let witness = blocks.place(n, unsafe { primitives::as_uninit_mut(&mut q_keccak[..states]) }, None);
             assert_eq!(q_keccak[..states], expected[..states], "{n} steps");
             // What the columns riding the spare slots left there is none of the reduction's
-            // business, but both openings fold it, so the two runs have to see the same.
+            // business, but the opening folds it, so the two runs have to see the same.
             q_keccak[states..].fill(f(0x5151_5151));
             let point = (0..n_steps_log(n)).map(|i| F128::new(3 + i as u64, 5)).collect();
-            let output = OutputClaim::of_inputs(shape(n), &instances, point);
+            let lanes: Vec<F128> = (0..verifier::keccak::LANE_BITS)
+                .map(|i| F128::new(7 + i as u64, 2))
+                .collect();
+            let output = OutputClaim::of_inputs(shape(n), &instances, point, &lanes);
             let mut ps = ProverState::from_label(b"blocks");
             let deferred = (witness.prove(&mut ps, &q_keccak, &output), ps.into_proof());
             let mut ps = ProverState::from_label(b"blocks");

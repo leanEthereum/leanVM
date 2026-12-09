@@ -51,19 +51,14 @@ fn tampers_fail_their_check() {
     // for it, a degree-3 one sending two scalars.
     let nonce = |numerator: u128| usize::from(grinding_bits(numerator) > 0);
     let round = 2 + nonce(2);
-    // The reduction's stream: the shift sumcheck (a round per row variable, then the output and input words), a grind
-    // and the committed outputs' claim, then each layer opening on its product polynomial and ending on three
-    // evaluations and the grind before beta. The values' opening follows (a grind, a slot sumcheck, then the slices),
-    // then the input opening (a sumcheck over a pack's instances, one over the slot, then the slices).
-    const SEGMENT_AND_WORD_BITS: u128 = 1 + 6; // two segments, 6 word bits
+    // The reduction's stream: the shift sumcheck (a round per row variable, then the input words' share), a grind and
+    // the committed outputs' claim, then each layer opening on its product polynomial and ending on three evaluations
+    // and the grind before beta. The opening follows: a grind, a sumcheck over the step and the slot, then the slices.
+    const SEGMENT_BITS: u128 = 1; // two segments
     const PRODUCT_COEFFICIENTS: usize = 47; // a product of two degree-23 embeddings
-    const PACK_BITS: usize = 4; // sixteen instances a pack
     const SLOT_BITS: usize = 6; // 25 lanes of the 2 segments' states
     const SLICES: usize = 64;
     let keccak = fixture.summary.keccak_scalars.clone();
-    let input_opening = round * (PACK_BITS + SLOT_BITS) + SLICES;
-    let output_opening = nonce(7) + round * SLOT_BITS + SLICES;
-    let last_layer = keccak.end - input_opening - output_opening - nonce(2);
     // The WHIR opening ends the stream. Its final level, after its `k` rounds of four scalars and a nonce: the
     // `2^mu + k` coefficients of the folded lane, the query nonce, then the tail rounds. The level before ends on its
     // high part, the OOD nonce, the OOD value and the query nonce.
@@ -75,7 +70,9 @@ fn tampers_fail_their_check() {
     )
     .unwrap();
     let stack_log = layout.stack_log;
-    let shift = round * layout.keccak.log_steps + verifier::keccak::OUTPUT_WORDS + verifier::keccak::INPUT_WORDS;
+    let shift = round * layout.keccak.log_steps + 1;
+    let opening = nonce(2) + round * (layout.keccak.log_steps + SLOT_BITS) + SLICES;
+    let last_layer = keccak.end - opening - nonce(2);
     let (mut mu, mut k) = (stack_log - 6, 6); // the ladder: 6 lane variables, then 4 a level while over 5 remain
     while mu > 5 {
         k = mu.min(4);
@@ -108,12 +105,12 @@ fn tampers_fail_their_check() {
         (end - tail - 1, VerifierError::GrindingNonce),
         (end - nonce(2) - 1, VerifierError::WhirTerminal),
         (
-            keccak.start + shift + nonce(SEGMENT_AND_WORD_BITS) + PRODUCT_COEFFICIENTS,
+            keccak.start + shift + nonce(SEGMENT_BITS) + PRODUCT_COEFFICIENTS,
             VerifierError::KeccakProduct,
         ),
         (last_layer - 1, VerifierError::KeccakLayer),
-        (keccak.end - input_opening - 1, VerifierError::KeccakOutputOpening),
-        (keccak.end - 1, VerifierError::KeccakInputOpening),
+        (keccak.end - SLICES, VerifierError::KeccakOpening),
+        (keccak.end - 1, VerifierError::KeccakOpening),
     ];
     // The scalars come first, 16 bytes each, the openings after them.
     for (position, error) in cases {

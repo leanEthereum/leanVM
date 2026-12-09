@@ -5,10 +5,10 @@
 //! (`continue_state`). The committed column `q_keccak` holds every step's input lanes and its state every
 //! [`KECCAK_DEPTH`] rounds before the output, a slot per lane and a word per step; the output is not committed. The
 //! `KECCAK` table commits no lane of its own: a claim on an input lane is a claim on its slot of `q_keccak`, and the
-//! claims on the output lanes are the reduction's claim on the permutation's output ([`keccak_gkr::OutputClaim`]).
-//! The reduction proves the rounds between, and its two claims on `q_keccak` join the one opening.
+//! claims on the output words are the reduction's claim on the permutation's output ([`keccak_gkr::OutputClaim`]).
+//! The reduction proves the rounds between, and its claim on `q_keccak` joins the one opening.
 
-use keccak_gkr::{Openings, OutputClaim, Shape, Witness};
+use keccak_gkr::{Opening, OutputClaim, Shape, Witness};
 use primitives::field::{F64, F128};
 use primitives::hash::STATE_LANES;
 use primitives::transcript::ProverState;
@@ -85,7 +85,7 @@ pub(crate) struct Reduction {
 
 impl Reduction {
     /// Rebuild the witness from `q_keccak`, the whole committed column, and run the reduction.
-    pub(crate) fn prove(self, ps: &mut ProverState, q_keccak: &[F64], output: &OutputClaim) -> Openings {
+    pub(crate) fn prove(self, ps: &mut ProverState, q_keccak: &[F64], output: &OutputClaim) -> Opening {
         let witness =
             tracing::info_span!("Witness").in_scope(|| Witness::from_committed(self.shape, self.steps, q_keccak));
         witness.prove(ps, q_keccak, output)

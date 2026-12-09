@@ -1,8 +1,8 @@
-//! Keccak, by GKR over its rounds: a claim on the permutation's output, `depth` layers down to openings of the
+//! Keccak, by GKR over its rounds: a claim on the permutation's output, `depth` layers down to one opening of the
 //! committed states.
 //!
-//! The claim on the output weighs its words ([`output_words`]): the 25 lanes, then the piece of its bytes 16 and 17 that
-//! `KECCAK`'s truncated output writes.
+//! The claim on the output weighs its bits. The VM's weighs its words ([`output_words`]): the 25 lanes, the piece of
+//! its bytes 16 and 17 that `KECCAK`'s truncated output writes, then the value windows.
 //!
 //! A claim is a weighted sum of the bits of one state per segment: the weight of bit `j` of instance `i` of pack `y`
 //! in segment `m` is `eq(point, (y, m)) * weights[j] * mu[i]`. A pack is sixteen consecutive steps.
@@ -12,7 +12,7 @@ use std::ops::{Add, AddAssign};
 use crate::field::{E, K};
 use crate::hash::{KECCAK_PI, KECCAK_RC, KECCAK_RHO, ROUNDS, STATE_LANES};
 use crate::layout::{K_BITS, KECCAK_FILL1_COL, KECCAK_FLAG_COL, KECCAK_FLAGS, QKECCAK_SLOTS};
-use crate::multilinear::{dot, eq_kernel, log2_ceil, multilinear_eval, poly_eval};
+use crate::multilinear::{dot, eq_eval, eq_kernel, log2_ceil, multilinear_eval, poly_eval};
 use crate::transcript::{Transcript, grinding_bits, sumcheck};
 use crate::{VerifierError, require};
 
@@ -24,10 +24,10 @@ pub const PRODUCT_BITS: usize = 2 * EMBED_BITS - 1;
 pub const BITS: usize = 64 * STATE_LANES;
 /// The variables of the cube a bit position embeds in, `z` low, then the lane.
 pub const LOCAL_BITS: usize = 11;
+/// The variables of a lane's index.
+pub const LANE_BITS: usize = 5;
 /// The lane holding the output's bytes 16 and 17, the piece of `KECCAK`'s truncated output: its low 16 bits.
 pub const PIECE_LANE: usize = 2;
-/// The variables of an output word's index, and of an input word's.
-pub const WORD_BITS: usize = 6;
 
 /// A word's run of bits: `len` bits of `slot` (a lane, or a committed slot of q_keccak) from bit `from`, placed at bit
 /// `to` of the word.
@@ -73,7 +73,6 @@ const fn value_windows(s: isize) -> [Option<Window>; 2] {
 pub const WINDOW_OFFSETS: [isize; 9] = [-6, -4, -2, 2, 4, 6, 10, 12, 14];
 /// The words a claim on the output weighs: its 25 lanes, the piece (its bytes 16 and 17), then the value windows.
 pub const OUTPUT_WORDS: usize = STATE_LANES + 1 + WINDOW_OFFSETS.len();
-const _: () = assert!(OUTPUT_WORDS <= 1 << WORD_BITS);
 /// The output word of value window `s` (`W_s`): `W_0` is lane 0, `W_8` lane 1, `W_16` the piece.
 pub const fn window_word(s: isize) -> usize {
     match s {
@@ -201,7 +200,6 @@ pub const N_FLAGS: usize = KECCAK_FLAGS;
 /// and `lo48` of `fill1`, then bits 16..48 of `in_7`. `Usw` and `Vsw` are the lane read big endian (its bytes reversed):
 /// an address lane's two fields as integers, the first in the high half.
 pub const INPUT_WORDS: usize = N_FLAGS + 9;
-const _: () = assert!(INPUT_WORDS <= 1 << WORD_BITS);
 pub const IW_LO16_2: usize = N_FLAGS;
 pub const IW_LO16_7: usize = N_FLAGS + 1;
 pub const IW_LO32_9: usize = N_FLAGS + 2;
@@ -432,21 +430,11 @@ fn verify_layer(
     })
 }
 
-/// A sumcheck over the slot: the point it ends on, the weight the claim puts on each slice there, and what is left to match.
-fn open(
-    transcript: &mut Transcript,
-    shape: KeccakShape,
-    claim: &Claim,
-    first: usize,
-    count: usize,
-    value: E,
-) -> Result<(Vec<E>, [E; 64], E), VerifierError> {
-    let (slot, value) = sumcheck(transcript, value, 3, &vec![None; shape.slot_bits()])?;
-    // The weight on `(slot, z)` is the segment's eq times the claim's position weight, on the slots of the states
-    // the claim speaks of: segment `m` holds lane `l` at slot `STATE_LANES * (first + m) + l`.
-    // At the slot challenges, each slot's row of 64 scales by `eq(slot, s)`.
+/// The weight a claim puts on each slice at the slot point whose eq table is `slots`: the segment's eq times the
+/// claim's position weight, on the slots of the states the claim speaks of. Segment `m` holds lane `l` at slot
+/// `STATE_LANES * (first + m) + l`, for the first `count` segments.
+fn slot_row(shape: KeccakShape, claim: &Claim, first: usize, count: usize, slots: &[E]) -> [E; 64] {
     let segments = eq_kernel(&claim.point[shape.pack_bits()..]);
-    let slots = eq_kernel(&slot);
     let mut row = [E::ZERO; 64];
     for segment in 0..count {
         for (lane, weights) in claim.weights.chunks(64).enumerate() {
@@ -456,7 +444,7 @@ fn open(
             }
         }
     }
-    Ok((slot, row, value))
+    row
 }
 
 /// The bit weights of a claim combining the output words by `words`: bit `z` of a word weighs `x^z`.
@@ -487,85 +475,67 @@ pub fn input_slice_weights(rho: &[E], slots: &[E]) -> [E; 64] {
     row
 }
 
-/// What the reduction leaves: two sets of the column's 64 slices, each at a point of q_keccak: the inputs', and the
-/// committed middle states' with the input words'.
-pub(crate) struct KeccakOpenings {
-    pub inputs: (Vec<E>, Vec<E>),
-    pub values: (Vec<E>, Vec<E>),
-}
-
-/// The reduction: a random claim on every segment's output at `instance`, `depth` layers down to the committed inputs.
-/// The last segment's output is the permutation's, its words ([`output_words`]) claimed by `output` at `instance`; the
-/// others are committed. `input_values` claims the input words ([`input_words`]) at `instance`, opened at bit level
-/// with the committed outputs.
+/// The reduction: a claim on every segment's output at `instance`, `depth` layers down to the committed states, then
+/// one opening of them. The last segment's output is the permutation's: `output` weighs its bits (bit `j` is bit
+/// `j % 64` of lane `j / 64`) and `output_value` claims the weighted sum at `instance`. The other segments' outputs are
+/// committed. `inputs` weighs the input words ([`input_words`]) and `input_value` claims their weighted sum at
+/// `instance`, opened at bit level with the committed states. Returns the opening's point and its 64 slices, the bits
+/// of `q_keccak` there.
 pub(crate) fn verify_keccak(
     transcript: &mut Transcript,
     shape: KeccakShape,
     instance: &[E],
-    output: &[E],
-    input_values: &[E],
-) -> Result<KeccakOpenings, VerifierError> {
+    (output, output_value): (&[E], E),
+    (inputs, input_value): (&[E], E),
+) -> Result<(Vec<E>, Vec<E>), VerifierError> {
     // `replay_unchecked` reaches this with a child's announced shape, where the contract is an error and
     // never a panic. The pack bound is what keeps `pack_bits` below from underflowing.
     require(
         instance.len() == shape.log_steps
-            && output.len() == OUTPUT_WORDS
-            && input_values.len() <= INPUT_WORDS
+            && output.len() == BITS
+            && inputs.len() <= INPUT_WORDS
             && shape.log_steps >= PACK_BITS,
         VerifierError::AnnouncedTableSizes,
     )?;
-    // One message, the segment then the word: the first claim is multilinear in them.
+    // The first claim, at a random segment, is multilinear in it.
     let segment_bits = log2_ceil(shape.segments() as u64);
-    transcript.grind_check(grinding_bits((segment_bits + WORD_BITS) as u128))?;
+    transcript.grind_check(grinding_bits(segment_bits as u128))?;
     let segment = transcript.samples(segment_bits);
     let point = [&instance[PACK_BITS..], &segment[..]].concat();
-    let words = eq_kernel(&transcript.samples(WORD_BITS));
-    let segments = eq_kernel(&segment);
-    let last = segments[shape.segments() - 1] * dot(&words[..OUTPUT_WORDS], output);
     let committed = transcript.next_scalar()?;
     let first = Claim {
-        value: committed + last,
+        value: committed + eq_kernel(&segment)[shape.segments() - 1] * output_value,
         mu: eq_kernel(&instance[..PACK_BITS]),
         point,
-        weights: output_weights(&words[..OUTPUT_WORDS]),
+        weights: output.to_vec(),
     };
     let mut claim = verify_layer(transcript, shape, 0, &first)?;
     for step in 1..shape.depth {
         claim = verify_layer(transcript, shape, step, &claim)?;
     }
 
-    // The committed outputs and the input words, whose instance weights are an eq already, batched: one sumcheck over
-    // the slot, then the slices there.
-    transcript.grind_check(grinding_bits((WORD_BITS + 1) as u128))?;
-    let mut rho = eq_kernel(&transcript.samples(WORD_BITS));
-    rho[input_values.len()..].fill(E::ZERO);
-    let lambda = transcript.sample();
-    let value = committed + lambda * dot(&rho[..input_values.len()], input_values);
-    let (slot, mut weights, value) = open(transcript, shape, &first, 1, shape.segments() - 1, value)?;
+    // Three claims on q_keccak: the inputs' the layers leave, and at `instance` the committed outputs' and the input
+    // words'. Batched by the powers of gamma, one sumcheck over the step then the slot, then the 64 slices there.
+    transcript.grind_check(grinding_bits(2))?;
+    let gamma = transcript.sample();
+    let value = claim.value + gamma * (committed + gamma * input_value);
+    let (at, value) = sumcheck(transcript, value, 3, &vec![None; shape.log_steps + shape.slot_bits()])?;
     let slices = transcript.next_scalars(K_BITS)?;
     if transcript.checked() {
-        let input = input_slice_weights(&rho[..input_values.len()], &eq_kernel(&slot));
-        for (out, &w) in weights.iter_mut().zip(&input) {
-            *out += lambda * w;
-        }
-        require(dot(&weights, &slices) == value, VerifierError::KeccakOutputOpening)?;
+        let (step, slot) = at.split_at(shape.log_steps);
+        let slots = eq_kernel(slot);
+        let (low, pack) = step.split_at(PACK_BITS);
+        let on_inputs = multilinear_eval(&claim.mu, low)? * eq_eval(&claim.point[..shape.pack_bits()], pack);
+        let on_instance = eq_eval(instance, step);
+        let inputs_row = slot_row(shape, &claim, 0, shape.segments(), &slots);
+        let committed_row = slot_row(shape, &first, 1, shape.segments() - 1, &slots);
+        let words_row = input_slice_weights(inputs, &slots);
+        let weights: Vec<E> = (0..K_BITS)
+            .map(|z| on_inputs * inputs_row[z] + on_instance * gamma * (committed_row[z] + gamma * words_row[z]))
+            .collect();
+        require(dot(&weights, &slices) == value, VerifierError::KeccakOpening)?;
     }
-    let values = ([instance, &slot].concat(), slices);
-    // The inputs: the instances of a pack first, then the slot.
-    let (low, value) = sumcheck(transcript, claim.value, 3, &[None; PACK_BITS])?;
-    let (slot, weights, value) = open(transcript, shape, &claim, 0, shape.segments(), value)?;
-    let slices = transcript.next_scalars(K_BITS)?;
-    if transcript.checked() {
-        require(
-            multilinear_eval(&claim.mu, &low)? * dot(&weights, &slices) == value,
-            VerifierError::KeccakInputOpening,
-        )?;
-    }
-    let point = [&low, &claim.point[..shape.pack_bits()], &slot].concat();
-    Ok(KeccakOpenings {
-        inputs: (point, slices),
-        values,
-    })
+    Ok((at, slices))
 }
 
 #[cfg(test)]

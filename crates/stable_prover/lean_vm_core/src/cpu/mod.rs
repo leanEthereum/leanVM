@@ -116,8 +116,9 @@ pub fn n_xi_powers() -> usize {
     xi_form_base() + verifier::N_BUS_TREES
 }
 
-/// The KECCAK table's claims on its output lanes, which are the Keccak reduction's claim on the permutation's
-/// output: the table sumcheck claims every column of the table at one point.
+/// The KECCAK table's claims on its output, input and previous words, which the shift sumcheck makes the Keccak
+/// reduction's claims on the permutation's output and on the committed block: the table sumcheck claims every column
+/// of the table at one point.
 fn keccak_output_claim(
     ps: &mut ProverState,
     table_claims: &[constraints::Claims],
@@ -131,12 +132,7 @@ fn keccak_output_claim(
     let inputs: Vec<&[F64]> = (0..verifier::keccak::INPUT_WORDS)
         .map(|v| columns[base + tables::keccakt::V_INW + v])
         .collect();
-    let (instance, lanes, input_values) = crate::shift::prove_shift(ps, &claims.chi, &out, &inputs);
-    keccak_gkr::OutputClaim {
-        instance,
-        lanes: lanes.try_into().expect("the output words"),
-        input_values,
-    }
+    crate::shift::prove_shift(ps, &claims.chi, &out, &inputs)
 }
 
 /// Prove the program on `public_input` and `witness` ([`execute`]) at the PCS rate `2^-log_inv_rate`: run it, commit
@@ -222,13 +218,13 @@ fn prove_execution(
     drop(std::mem::take(&mut w.virt));
     let slots = finish_claims(&w.layout, bus.claims, &table_claims, r_pi);
 
-    // The Keccak reduction ends on two ring-switched claims on `q_keccak`, which join the one opening.
+    // The Keccak reduction ends on a ring-switched claim on `q_keccak`, which joins the one opening.
     let witness::Placement { offset, n_vars } = w.layout.placements[QKECCAK];
-    let openings = crate::stage!("Keccak reduction", || {
+    let opening = crate::stage!("Keccak reduction", || {
         w.keccak_reduction
             .prove(&mut ps, &w.q[offset..][..1 << n_vars], &output)
     });
-    let ring = openings.into_pcs_claims(offset);
+    let ring = opening.into_pcs_claims(offset);
     crate::stage!("PCS open", || pcs::open(&mut ps, committed, w.q, &slots, &ring));
     Ok((ps.into_proof(), stats))
 }

@@ -169,8 +169,9 @@ pub fn n_xi_powers() -> usize {
     xi_form_base() + verifier::N_BUS_TREES
 }
 
-/// The KECCAK table's claims on its output words and on the previous row's output lanes, which the shift sumcheck
-/// takes to the Keccak reduction's claim on the permutation's output.
+/// The KECCAK table's claims on its output, input and previous words, which the shift sumcheck makes the Keccak
+/// reduction's claims on the permutation's output and on the committed block: the table sumcheck claims every column
+/// of the table at one point.
 fn keccak_output_claim(
     ps: &mut ProverState,
     table_claims: &[constraints::Claims],
@@ -184,12 +185,7 @@ fn keccak_output_claim(
     let inputs: Vec<&[F64]> = (0..verifier::keccak::INPUT_WORDS)
         .map(|v| columns[base + tables::keccakt::V_INW + v])
         .collect();
-    let (instance, lanes, input_values) = crate::shift::prove_shift(ps, &claims.chi, &out, &inputs);
-    keccak_gkr::OutputClaim {
-        instance,
-        lanes: lanes.try_into().expect("the output words"),
-        input_values,
-    }
+    crate::shift::prove_shift(ps, &claims.chi, &out, &inputs)
 }
 
 /// Prove the program on the given public input and witness ([`execute`]): run it (witness generation),
@@ -302,16 +298,15 @@ pub fn prove(
     let slots = finish_claims(l, bus.claims, &table_claims, r_pi);
 
     // Run the Keccak reduction over the witness rebuilt from q_keccak's input
-    // states; it returns two claims on the committed `q_keccak`, discharged by the
-    // PCS below in the SAME WHIR as every leanVM point claim: one ring-switched,
-    // one appended to the point claims.
+    // states; it ends on a ring-switched claim on the committed `q_keccak`,
+    // discharged by the PCS below in the SAME WHIR as every leanVM point claim.
     let keccak_reduction = w.keccak_reduction;
     let witness::Placement { offset, n_vars } = w.layout.placements[QKECCAK];
     let q_keccak = &w.q[offset..][..1 << n_vars];
-    let openings = crate::stage!("Keccak reduction", || {
+    let opening = crate::stage!("Keccak reduction", || {
         keccak_reduction.prove(&mut ps, q_keccak, &output)
     });
-    let ring = openings.into_pcs_claims(offset);
+    let ring = opening.into_pcs_claims(offset);
     crate::stage!("PCS open", || { pcs::open(&mut ps, committed, w.q, &slots, &ring) });
     Ok((
         ps.into_proof(),

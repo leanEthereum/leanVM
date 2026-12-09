@@ -12,12 +12,13 @@ extern crate stable_keccak_gkr as keccak_gkr;
 use bench_harness::{Plan, env_usize};
 use isa::pretty_integer;
 use keccak_gkr::{OutputClaim, Shape, Witness, commit_states};
-use primitives::field::{F64, F128Unreduced};
+use primitives::field::{F64, F128, F128Unreduced};
 use primitives::hash::STATE_LANES;
 use primitives::multilinear::eq_table;
 use primitives::transcript::ProverState;
 use rand::{Rng, SeedableRng, rngs::StdRng};
 use verifier::MIN_LOG_INV_RATE;
+use verifier::keccak::LANE_BITS;
 
 #[global_allocator]
 static ALLOCATOR: allocator::Jemalloc = allocator::Jemalloc;
@@ -49,10 +50,10 @@ fn main() {
         let held = shape.committed_len();
         let commitment = pcs::commit(&mut ps, &committed[..held], shape.stack_log(), log_inv_rate);
         let output = tracing::info_span!("Output claim").in_scope(|| output_claim(&mut ps, shape, &inputs));
-        // The output is not committed: a claim on it is bound in the transcript, as the VM's memory bus does.
-        ps.add_scalars(&output.lanes);
-        let openings = witness.prove(&mut ps, &committed, &output);
-        let ring = openings.into_pcs_claims(0);
+        // The output is not committed: a claim on it is bound in the transcript, as the VM's shift sumcheck does.
+        ps.add_scalar(output.value);
+        let opening = witness.prove(&mut ps, &committed, &output);
+        let ring = opening.into_pcs_claims(0);
         committed.truncate(held);
         pcs::open(&mut ps, commitment, committed, &[], &ring);
         ps.into_proof()
@@ -87,36 +88,36 @@ fn main() {
     println!("  {:<32}: {:>11.1} KiB", "proof size", proof.len() as f64 / 1024.0);
 }
 
-/// The true claim on the batch of `inputs`, padded with all-zero inputs, at the instance drawn after its grind: the
-/// point pins the committed middle states, a multilinear identity of degree `n_log` in it.
+/// The true claim on the batch of `inputs`, padded with all-zero inputs, at the instance and the lanes' weights drawn
+/// after their grind: they pin the committed middle states, a polynomial identity of degree `n_log + LANE_BITS` in
+/// them.
 fn output_claim(ps: &mut ProverState, shape: Shape, inputs: &[[u64; STATE_LANES]]) -> OutputClaim {
-    ps.grind(fiat_shamir::grinding_bits(shape.n_log() as u128));
+    ps.grind(fiat_shamir::grinding_bits((shape.n_log() + LANE_BITS) as u128));
     let instance = ps.sample_vec(shape.n_log());
+    let lanes = eq_table(&ps.sample_vec(LANE_BITS));
     let permute = |mut state: [u64; STATE_LANES]| {
         primitives::hash::keccak_f(&mut state);
         state
     };
     let padding = permute([0; STATE_LANES]);
     let eq = eq_table(&instance);
-    let lanes = parallel::fold_reduce(
+    let value = parallel::fold_reduce(
         shape.n(),
-        || [F128Unreduced::ZERO; verifier::keccak::OUTPUT_WORDS],
+        || F128Unreduced::ZERO,
         |acc, i| {
             let output = inputs.get(i).map_or(padding, |&x| permute(x));
-            for (acc, word) in acc.iter_mut().zip(verifier::keccak::output_words(&output)) {
-                *acc ^= eq[i].mul_base_unreduced(F64(word));
-            }
+            let word: F128 = lanes.iter().zip(&output).map(|(lane, &w)| lane.mul_base(F64(w))).sum();
+            *acc ^= eq[i].mul_unreduced(word);
         },
-        |mut a, b| {
-            for (a, b) in a.iter_mut().zip(b) {
-                *a ^= b;
-            }
-            a
-        },
+        |a, b| a ^ b,
     );
     OutputClaim {
         instance,
-        lanes: lanes.map(F128Unreduced::reduce),
-        input_values: Vec::new(),
+        weights: (0..verifier::keccak::BITS)
+            .map(|j| lanes[j / 64] * F128::new(1 << (j % 64), 0))
+            .collect(),
+        value: value.reduce(),
+        block_weights: vec![F128::ZERO; 64 << shape.slot_log()],
+        block_value: F128::ZERO,
     }
 }
