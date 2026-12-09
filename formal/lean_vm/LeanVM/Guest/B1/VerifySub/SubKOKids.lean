@@ -26,8 +26,9 @@ challenges' end (`S.s3`) to the tables' start (`S.H.S`) (`verify_bus_gkr_complet
 its token accesses by `Tree.KSpecOnIO.toAccs`).
 
 `vsh_st`: an accepting shift run ends at the sponge after its rounds (`vshSt`), its last word waiting.
-`ChildSegs.vsh_kidK`, `vsKidK_vsh_fs`: `verify_shift` on the honest child by trees exact and `KSlot` from the
-tables' end (`S.H.S'`) to the shift's (`S.sSh`) (`verify_shift_completeAtBEKS_tr`). `ChildSegs.vk_kidK`,
+`ChildSegs.vsh_kidKP`: `verify_shift` on the honest child by trees exact and `KSlot` from the tables' end (`S.H.S'`)
+to the shift's (`S.sSh`), reading in its words or off its token cells (`verify_shift_completeAtBEKS_tr`);
+`ChildSegs.vsh_kidK`, `vsKidK_vsh_fs`: without the reads. `ChildSegs.vk_kidK`,
 `vsKidK_vk_fs`: `verify_keccak` from there to the third chain's start (`verify_keccak_completeAtBKT_fs`).
 -/
 
@@ -58,12 +59,15 @@ variable {bytecode : List K} {iv : Digest256} {c : Child} (S : ChildSegs bytecod
 
 variable {cert : FnId → V → ℕ}
 
-/-- **`verify_shift` on the honest child at `B2C.fs`, exact and decorated** from the tables' end to the shift's. -/
-theorem vsh_kidK (hbl : bytecode.length = 2 ^ 23) (κ : ℕ) (bs : List ℕ) (sqE : ℕ) (tk : ℕ → E) (Q : VsKidSlots)
+/-- **`verify_shift` on the honest child at `B2C.fs`, exact, decorated, reading in its words or off its token
+cells** from the tables' end to the shift's. -/
+theorem vsh_kidKP (hbl : bytecode.length = 2 ^ 23) (κ : ℕ) (bs : List ℕ) (sqE : ℕ) (tk : ℕ → E) (Q : VsKidSlots)
     (pv : List (List E × Main.Layout)) :
     CompleteAtDTBR LeanVM.Guest.B2C.fs cert κ fn_idx% «verify_shift» ((S.kids bs sqE tk Q).getD 10 noKid pv).Lin
       ((S.kids bs sqE tk Q).getD 10 noKid pv).args ((S.kids bs sqE tk Q).getD 10 noKid pv).Out
-      (fun rd t => t.Every (ExactAt coreProgram rd) ∧ KSlot (S.vsIO.getD 10 fun _ _ => True) t) 3069 := by
+      (fun rd t => (t.Every (ExactAt coreProgram rd) ∧ KSlot (S.vsIO.getD 10 fun _ _ => True) t) ∧
+        t.PlainIn coreProgram EndExec.guestTk (Main.RegionL ((S.kids bs sqE tk Q).getD 10 noKid pv).Lin) ∧ True)
+      3069 := by
   obtain ⟨h9, h24⟩ := S.shift_tau_bounds hbl
   have hcl := S.shiftIn_point_length hbl
   have hst := vsh_st (S.runSh' hbl)
@@ -73,8 +77,16 @@ theorem vsh_kidK (hbl : bytecode.length = 2 ^ 23) (κ : ℕ) (bs : List ℕ) (sq
     (by omega) (by omega) (by simp [shiftIn]) (by simp [shiftIn]) (by simp [shiftIn]) (S.runSh' hbl)
     ((vtRes pv).getD 0 0)
   rw [List.take_of_length_le (by omega), ← ofK_addr_mul_gen_pow] at h
-  exact h.mono le_rfl fun _ _ ht => ⟨ht.1, ht.2.1.mono (fun _ h => h)
-    fun _ _ hio => ⟨hio.1, hio.2.trans hst⟩, tokCover_of_tokOwn ht.2.2⟩
+  exact h.mono le_rfl fun _ _ ht => ⟨⟨ht.1, ht.2.1.mono (fun _ h => h)
+    fun _ _ hio => ⟨hio.1, hio.2.trans hst⟩, tokCover_of_tokOwn ht.2.2.1⟩, ht.2.2.2, trivial⟩
+
+/-- **`verify_shift` on the honest child at `B2C.fs`, exact and decorated** from the tables' end to the shift's. -/
+theorem vsh_kidK (hbl : bytecode.length = 2 ^ 23) (κ : ℕ) (bs : List ℕ) (sqE : ℕ) (tk : ℕ → E) (Q : VsKidSlots)
+    (pv : List (List E × Main.Layout)) :
+    CompleteAtDTBR LeanVM.Guest.B2C.fs cert κ fn_idx% «verify_shift» ((S.kids bs sqE tk Q).getD 10 noKid pv).Lin
+      ((S.kids bs sqE tk Q).getD 10 noKid pv).args ((S.kids bs sqE tk Q).getD 10 noKid pv).Out
+      (fun rd t => t.Every (ExactAt coreProgram rd) ∧ KSlot (S.vsIO.getD 10 fun _ _ => True) t) 3069 :=
+  (S.vsh_kidKP hbl κ bs sqE tk Q pv).mono le_rfl fun _ _ ht => ht.1
 
 /-- **`verify_bus_gkr` on the honest child, exact and decorated** from the bus challenges' end to the tables'
 start. -/

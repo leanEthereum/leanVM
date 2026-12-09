@@ -7,6 +7,7 @@
 module
 
 public import LeanVM.Guest.B1.Shift.ShiftAccs
+public import LeanVM.Guest.B1.Shift.ShiftPlain
 public import LeanVM.Guest.B1.Common.KSpecBridge
 import LeanVM.Guest.B1.Tables.FlatAtT
 import LeanVM.Guest.B1.Common.Find
@@ -22,7 +23,9 @@ states on `t`'s token accesses decorating it, its token parameter of state `S`, 
 (`recHp` on its round records, which its accesses read: `vsh_accs`).
 
 `verify_shift_completeAtBEKS_tr`: `verify_shift_completeAtBE_tr`'s conclusion by trees re-chosen at `vshU`,
-decorated (`VshKS`) at the state after the rounds (`vshSt`), owning their token accesses (`Tree.TokOwn`).
+decorated (`VshKS`) at the state after the rounds (`vshSt`), owning their token accesses (`Tree.TokOwn`), reading but
+by their token loads only in the caller's words or off their records' token cells (`Tree.PlainIn`,
+`vsh_tree_plainIn`).
 -/
 
 namespace LeanVM.Guest.B1
@@ -75,11 +78,12 @@ def VshKS (S S' : KeccakState) (t : Memory.Tree) : Prop :=
   t.KSpecOnIO coreProgram guestTk (fun A ↦ ∃ b, (b, A) ∈ t.accs coreProgram guestTk)
     (fun ins outs ↦ ins 0 = S ∧ outs 0 = S')
 
-/-- **`verify_shift`'s valuation's buffers**: `r_w` at `g^eW`, the records at `g^eR`, holding `vshLay`'s words. -/
+/-- **`verify_shift`'s valuation's buffers**: `r_w` at `g^eW`, the records after it at `g^(eW + 7)`, holding
+`vshLay`'s words. -/
 def VshQ (S : KeccakState) (xs chis out input prev : List E) (τ : ℕ) (cur : E) (tr : ℕ → E) (rd : Reader)
     (σ : Val) : Prop :=
-  ∃ eW eR, σ (.n 8) = ofK (addressOfIndex eW) ∧ σ (.n 440) = ofK (addressOfIndex eR) ∧
-    MemLay rd (vshLay S xs chis out input prev τ cur tr eW eR)
+  ∃ eW, σ (.n 8) = ofK (addressOfIndex eW) ∧ σ (.n 440) = ofK (addressOfIndex (eW + 7)) ∧
+    MemLay rd (vshLay S xs chis out input prev τ cur tr eW (eW + 7))
 
 section Placed
 
@@ -87,7 +91,7 @@ variable {cert : FnId → V → ℕ} {τ : ℕ} {S : KeccakState} {chis out inpu
   {oc ic : List E × E} {s' : Fs} {tr : ℕ → E} {curE chiE wdE rhoE owE tbE : ℕ}
 
 /-- **`verify_shift_completeAtBE_tr` by trees re-chosen at `vshU`, decorated on their round records**, owning their
-token accesses. -/
+token accesses, reading in the caller's words or off their token cells. -/
 theorem verify_shift_completeAtBEKS_tr (κ : ℕ) (tr : ℕ → E) (h0 : 0 < τ) (h28 : τ ≤ 28)
     (hchl : τ ≤ chis.length) (hol : out.length = keccakOutputWords) (hil : input.length = keccakInputWords)
     (hpl : prev.length = keccakPrevWords.length)
@@ -98,7 +102,9 @@ theorem verify_shift_completeAtBEKS_tr (κ : ℕ) (tr : ℕ → E) (h0 : 0 < τ)
         ofK (addressOfIndex rhoE), ofK (addressOfIndex owE), ofK (addressOfIndex tbE)]
       (Returns [tr τ, ofK (addressOfIndex curE) * gen ^ xs.length, ic.2, oc.2])
       (fun rd t ↦ t.Every (ExactAt coreProgram rd) ∧ VshKS S (vshSt S xs out input prev τ) t ∧
-        t.TokOwn coreProgram guestTk) 3069 := by
+        t.TokOwn coreProgram guestTk ∧ t.PlainIn coreProgram guestTk
+          (RegionL (vshLin xs chis out input prev point (vshWts S (chis.take τ) point) curE chiE wdE rhoE owE)))
+      3069 := by
   have h := completeAt_flatDTBR (fs := B2C.fs) (cert := cert) vsh_find vsh_not_loop κ _ _ _ vsh_body vsh_flat
     vsh_addrs (vshSizes τ) (fun _ ↦ vshOwn S xs chis out input prev τ (ofK (addressOfIndex curE)) tr)
     (fun _ ↦ vsh_own_fit ..)
@@ -123,7 +129,7 @@ theorem verify_shift_completeAtBEKS_tr (κ : ℕ) (tr : ℕ → E) (h0 : 0 < τ)
       refine ⟨σ, hp, hdo, hh, hsz, hbs, hcm, hld, ?_⟩
       rw [vsh_allocs] at hbs
       simp only [List.map_cons, List.map_nil, vshSizes, bases, List.cons.injEq, and_true] at hbs
-      exact ⟨_, _, hbs.1, hbs.2, (vsh_reads hL hB).2.2.2.2.2⟩)
+      exact ⟨_, hbs.1, hbs.2, (vsh_reads hL hB).2.2.2.2.2⟩)
   refine (h.monoV ?_ fun _ _ _ _ h => h).reout vshU_outOnly
     (ν := vshNu S xs out input prev τ (ofK (addressOfIndex curE))) fun rd t rets hlow hL hn hv hT => ?_
   · obtain ⟨h1, h2⟩ := vsh_words
@@ -131,17 +137,18 @@ theorem verify_shift_completeAtBEKS_tr (κ : ℕ) (tr : ℕ → E) (h0 : 0 < τ)
     simp only [vshSizes, vshLoopB, List.sum_cons, List.sum_nil]
     generalize τ * Count.wSKt fn_idx% «verify_shift_loop0» = m at this ⊢
     omega
-  obtain ⟨σ, ks, rfl, ⟨eW, eR, h8, h440, hm⟩, -⟩ := hT
+  obtain ⟨σ, ks, rfl, ⟨eW, h8, h440, hm⟩, -⟩ := hT
   have hfree := hlow.free_eq
   have hv' := valid_reout (ν := vshNu S xs out input prev τ (ofK (addressOfIndex curE))) vshU_outOnly hfree _ hv
-  refine ⟨every_exact_of_free vsh_exactFree hv' (by rw [name_reout]; rfl) rd, ?_, vsh_tokOwn h0 h28 hv h440⟩
+  refine ⟨every_exact_of_free vsh_exactFree hv' (by rw [name_reout]; rfl) rd, ?_, vsh_tokOwn h0 h28 hv h440,
+    vsh_tree_plainIn hfree h0 h28 hrun hchl hol hil hpl hm hv h8 h440 _⟩
   have hx : ReadsAt rd (ofK (addressOfIndex curE)) xs := hL (curE, xs) (by simp [vshLin])
   have hrho : ReadsAt rd (ofK (addressOfIndex rhoE)) point := hL (rhoE, point) (by simp [vshLin])
-  have hR0 : (ofK (addressOfIndex eR)).limb 0 ≠ 0 := by rw [limb_ofK]; exact pow_ne_zero _ g_ne_zero
-  refine ⟨recHp (vshSt S xs out input prev) τ (ofK (addressOfIndex eR)) 6, fun A hA => ?_, fun Hx hHx => ?_⟩
+  have hR0 : (ofK (addressOfIndex (eW + 7))).limb 0 ≠ 0 := by rw [limb_ofK]; exact pow_ne_zero _ g_ne_zero
+  refine ⟨recHp (vshSt S xs out input prev) τ (ofK (addressOfIndex (eW + 7))) 6, fun A hA => ?_, fun Hx hHx => ?_⟩
   · obtain ⟨j, hj, rfl⟩ := recHp_support hA
     rw [vsh_accs h0 h28 hv h440]
-    exact ⟨false, chainAccs_read (a := fun i => recCell (ofK (addressOfIndex eR)) (6 * i)) hj⟩
+    exact ⟨false, chainAccs_read (a := fun i => recCell (ofK (addressOfIndex (eW + 7))) (6 * i)) hj⟩
   · exact vsh_kspec hfree h0 h28 hrun hchl hx hrho hm hv h8 h440 (recHp_ext (by norm_num) hR0 (by omega) hHx)
 
 end Placed

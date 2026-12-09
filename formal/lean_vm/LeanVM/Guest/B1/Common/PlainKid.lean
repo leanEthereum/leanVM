@@ -1,16 +1,13 @@
 /-
   LeanVM.Guest.B1.Common.PlainKid
 
-  A completeness lemma of a function making no token access, its trees reading only in its input region or their
-  own data.
+  Trees making no token access read only in their region or their own data.
 -/
 
 module
 
 public import LeanVM.Guest.Memory.RetokPlain
 public import LeanVM.Guest.Memory.GuestHints
-public import LeanVM.Guest.Budget.Bounded
-public import LeanVM.Guest.B1.Main.NodeHonestAt
 public import LeanVM.Guest.Memory.PlacedIn
 public import LeanVM.Guest.Memory.RetokShape
 import LeanVM.Guest.Memory.HonestRead
@@ -24,14 +21,12 @@ hint's heap word or a cell of its run (`Ev.PlainShaped`); `plainShapedAll`: the 
 
 `plainIn_of_placed`: a placed tree loading from `R` and making no token access reads only in `R` or its data
 (`Tree.PlainIn`); so does a tree placed somewhere loading from `R` (`Tree.PlacedIn.plainIn`), the predicate a caller
-keeps of its callees' trees. `RelAtInT.plainIn`, `CompleteAtDTB.plainIn`, `CompleteAtDTBR.plainIn`: a completeness
-lemma of a function whose trees make no token access gains `t.PlainIn P tk (RegionL Lin)`.
+keeps of its callees' trees; `Tree.PlacedIn.readsIn`: one of functions placing nothing reads only in `R`.
 -/
 
 namespace LeanVM.Guest.B1
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Memory
-open LeanVM.Guest.B1.Main (Layout MemL RegionL)
 
 @[expose] public section
 
@@ -98,38 +93,6 @@ theorem _root_.LeanVM.Guest.Memory.Tree.PlacedIn.readsIn {S : List FnId} (hS : c
       (hintsQ_of_closed coreProgram_hintsClosed R t p hv hb hp hH)) (plainShapedAll tk rd t args rets hv) A hA
   · exact (not_data_of_pure hS t hv hb hn p i hi).elim
   · exact ⟨i, rfl, hi⟩
-
-/-- **`RelAtInT` by trees reading only in the region or their data**, the function's trees making no token
-access. -/
-theorem _root_.LeanVM.Guest.Memory.RelAtInT.plainIn {rd : Reader} {R D : ℕ → Prop} {fp n : ℕ} {f : FnId}
-    {args rets : List E} {T : Memory.Tree → Prop} (hS : HintsS f)
-    (hacc : ∀ t : Memory.Tree, t.name = f → t.Valid coreProgram rd args rets → t.accs coreProgram tk = [])
-    (h : RelAtInT coreProgram fs cert rd R D fp n f args rets T) :
-    RelAtInT coreProgram fs cert rd R D fp n f args rets (fun t => T t ∧ t.PlainIn coreProgram tk R) :=
-  let ⟨t, ⟨hn, hv, hb, hp, ht, hl, hd⟩, hT⟩ := h
-  ⟨t, ⟨hn, hv, hb, hp, ht, hl, hd⟩, hT, plainIn_of_placed hv hb hp hl (hn ▸ hS) (hacc t hn hv)⟩
-
-/-- **A completeness lemma by trees reading only in the input region or their data**, the function's trees
-making no token access. -/
-theorem CompleteAtDTB.plainIn {κ : ℕ} {f : FnId} {Lin : Layout} {args : List E}
-    {Out : List E → Layout → Prop} {T : Memory.Tree → Prop} {B : ℕ} (hS : HintsS f)
-    (hacc : ∀ (rd : Reader) (t : Memory.Tree) (rets : List E), t.name = f → t.Valid coreProgram rd args rets →
-      t.accs coreProgram tk = [])
-    (h : CompleteAtDTB fs cert κ f Lin args Out T B) :
-    CompleteAtDTB fs cert κ f Lin args Out (fun t => T t ∧ t.PlainIn coreProgram tk (RegionL Lin)) B := fun fp =>
-  let ⟨n, Lown, rets, Lout, hn, ho, hw, hd, hr⟩ := h fp
-  ⟨n, Lown, rets, Lout, hn, ho, hw, hd, fun rd hl hm => RelAtInT.plainIn hS (fun t => hacc rd t rets) (hr rd hl hm)⟩
-
-/-- **`CompleteAtDTB.plainIn` with a predicate of the memory.** -/
-theorem CompleteAtDTBR.plainIn {κ : ℕ} {f : FnId} {Lin : Layout} {args : List E}
-    {Out : List E → Layout → Prop} {T : Reader → Memory.Tree → Prop} {B : ℕ} (hS : HintsS f)
-    (hacc : ∀ (rd : Reader) (t : Memory.Tree) (rets : List E), t.name = f → t.Valid coreProgram rd args rets →
-      t.accs coreProgram tk = [])
-    (h : CompleteAtDTBR fs cert κ f Lin args Out T B) :
-    CompleteAtDTBR fs cert κ f Lin args Out
-      (fun rd t => T rd t ∧ t.PlainIn coreProgram tk (RegionL Lin)) B := fun fp =>
-  let ⟨n, Lown, rets, Lout, hn, ho, hw, hd, hr⟩ := h fp
-  ⟨n, Lown, rets, Lout, hn, ho, hw, hd, fun rd hl hm => RelAtInT.plainIn hS (fun t => hacc rd t rets) (hr rd hl hm)⟩
 
 end
 
