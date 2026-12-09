@@ -5,7 +5,7 @@ A minimal VM and recursive SNARK, not zero knowledge. It aggregates leanXMSS and
 Every contribution follows [`CONTRIBUTING.md`](CONTRIBUTING.md), which also gives the pull request titles and when to bump `PROTOCOL_VERSION`. Prefer the smallest and simplest solution: a change that removes code or simplifies is welcome.
 
 - Fields: `K = GF(2)[x]/(x^64 + x^4 + x^3 + x + 1)`, `E = K[y]/(y^2 + x*y + 1)` (`primitives::field::F128`). A VM word is one `E` element.
-- Hash: Ethereum's Keccak-256 (crate `keccak256`). The `KECCAK` opcode is one permutation of nine message cells, a multi-block hash continuing the previous state through a token, proven by `keccak_gkr` (Annex C).
+- Hash: Ethereum's Keccak-256 (crate `keccak256`). The `KECCAK` opcode is one permutation of nine message cells, proven by `keccak_gkr` (Annex C). A multi-block hash continues the previous block's state through a token.
 
 ## Layout
 

@@ -88,7 +88,8 @@ Each step is marked FIPS~205 or not, up to Keccak-256 in place of SHAKE256 and t
 where $x$ is the $n$-byte values hashed, concatenated, and FIPS~205's compressed address $\mathit{ADRS}^c$ is 22 bytes, its fields $0$ when omitted:
 \[
   \A(l,\tau,t,e,w_2,w_3)=\BE_8(l)\cat\BE_{64}(\tau)\cat\BE_8(t)\cat\BE_{32}(e)\cat\BE_{32}(w_2)\cat\BE_{32}(w_3).
-\] Value $k$ of $x$ starts at byte $40+nk$ of the input.
+\]
+Value $k$ of $x$ starts at byte $40+nk$ of the input.
 
 \begin{table}[H]
 \centering\small
@@ -189,7 +190,7 @@ so a signature grinds $1/p\approx129\,958$ randomizers on average, and all $2^{3
 \label{sec:security}
 Model Keccak-f[1600] as a random permutation that the adversary queries forward and inverse: Keccak-256 and SHAKE256 are two sponges over it, separated by their padding. The challenger generates a key pair and gives the public key to a classical adversary, which may adaptively query the permutation and request signatures on messages at leaf indices of its choice, never the same leaf index twice. It returns $(M^*,\sigma^*)$ and wins exactly when $\sigma^*$ verifies on $M^*$ and no request for $M^*$ returned $\sigma^*$: strong unforgeability. A budget $q$ bounds the adversary's own calls of the permutation and its inverse in every run of the game. Key generation, the signer and the final verification are not charged to it.
 
-\paragraph{The bound.} For every $q$ and every adversary with budget $q$, the adversary wins with probability at most $(q+2^{32})\cdot2^{-143}$. Lean~4 proves it, with only Lean's three standard axioms, in the end statement \texttt{LeanXmssStronglyUnforgeable} of \texttt{formal/Statement/LeanXmss.lean}, from the bound $(q+2^{32}-1)/2^{143}$ with Keccak-256 a random oracle in \texttt{formal/lean\_xmss/} (\texttt{XmssSecurity.leanXmss\_rom\_adversary\_bound}), for a model of this scheme that lays out its bytes and derives its secrets otherwise than this document does: the proof is being ported to this document's layout. The signer's grinding, up to $2^{32}$ trials per signature, costs the adversary nothing, so the bound holds for any number of signatures, up to one per leaf index. The constant pays for guesses of the seed, the final verification's calls and the proof's lower-order terms. The game has one key.
+\paragraph{The bound.} For every $q$ and every adversary with budget $q$, the adversary wins with probability at most $(q+2^{32})\cdot2^{-143}$. Lean~4 proves it, with only Lean's three standard axioms, in the end statement \texttt{LeanXmssStronglyUnforgeable} of \texttt{formal/Statement/LeanXmss.lean}, from the bound $(q+2^{32}-1)/2^{143}$ with Keccak-256 a random oracle in \texttt{formal/lean\_xmss/} (\texttt{XmssSecurity.leanXmss\_rom\_adversary\_bound}), for a model of this scheme that lays out its bytes and derives its secrets otherwise than this document does. The signer's grinding, up to $2^{32}$ trials per signature, costs the adversary nothing, so the bound holds for any number of signatures, up to one per leaf index. The constant pays for guesses of the seed, the final verification's calls and the proof's lower-order terms. The game has one key.
 
 \paragraph{Using a key.} The bound covers a signer that uses each leaf index at most once, which the signer's state must enforce. The game counts no run that repeats a leaf index as a win, so the bound does not cover such a signer, even on the same message.
 
