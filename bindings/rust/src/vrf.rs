@@ -19,18 +19,13 @@
 
 use std::ops::RangeInclusive;
 
-use lean_vrf::{verify_vrf_proof, VrfKey, VrfProof, VRF_TREE_DEPTH, VRF_VALUE_LEN};
+use lean_vrf::{verify_vrf_proof, VrfKey, VrfProof};
+pub use lean_vrf::{VRF_TREE_DEPTH as TREE_DEPTH, VRF_VALUE_LEN as VALUE_LEN};
 
 use crate::Error;
 
 /// Byte length of a seed, the whole secret of a key.
 pub const SEED_LEN: usize = 32;
-
-/// Depth of the tree: `2^TREE_DEPTH` slots, every [`Slot`].
-pub const TREE_DEPTH: usize = 32;
-
-/// Byte length of a [`Value`].
-pub const VALUE_LEN: usize = 36;
 
 /// Byte length of a [`Proof`].
 pub const PROOF_LEN: usize = VALUE_LEN * (TREE_DEPTH + 1);
@@ -50,8 +45,7 @@ pub type Root = Value;
 /// A slot's secret, then its leaf's 32 siblings.
 pub type Proof = [Value; TREE_DEPTH + 1];
 
-// The sizes and types above are `lean_vrf`'s.
-const _: () = assert!(TREE_DEPTH == VRF_TREE_DEPTH && VALUE_LEN == VRF_VALUE_LEN);
+// The proof is `lean_vrf`'s.
 const _: fn(VrfProof) -> Proof = |proof| proof;
 
 /// A seed, its range of slots (every slot unless [`pruned`](Self::pruned)), and one cached layer of its

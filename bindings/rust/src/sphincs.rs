@@ -31,7 +31,7 @@ use lean_sphincs::{
 use crate::{Encoding, Error, Message, PUBLIC_KEY_LEN};
 
 /// Byte length of a seed, which derives `PK.seed`, `SK.prf` and every secret.
-pub const SEED_LEN: usize = 32;
+pub const SEED_LEN: usize = UPSTREAM_SECRET_KEY_LEN;
 
 /// Byte length of an encoded secret key, which is its seed.
 pub const SECRET_KEY_LEN: usize = SEED_LEN;
@@ -46,14 +46,12 @@ pub const SECRET_KEY_LEN: usize = SEED_LEN;
 ///     top layer       1480 = counter 4 + 72 chain values * 18 + 10 path nodes * 18
 ///     total           9930
 /// ```
-pub const SIGNATURE_LEN: usize = 9930;
+pub const SIGNATURE_LEN: usize = SIG_SIZE;
 
 /// The seed a key is derived from.
 pub type Seed = [u8; SEED_LEN];
 
-// The sizes and types above are `lean_sphincs`'s.
-const _: () = assert!(SEED_LEN == UPSTREAM_SECRET_KEY_LEN);
-const _: () = assert!(SIGNATURE_LEN == SIG_SIZE);
+// The public key's size and the seed's type are `lean_sphincs`'s.
 const _: () = assert!(PUBLIC_KEY_LEN == PUB_KEY_SIZE);
 const _: fn(UpstreamSecretKey) -> Seed = |seed| seed;
 
