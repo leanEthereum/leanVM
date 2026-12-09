@@ -99,7 +99,7 @@ end
 public section
 
 /-- The generated ELF witnesses (`run/elf_witness.py`) use this. -/
-theorem xmssStackSize_eq : xmssStackSize = 6256 := rfl
+theorem xmssStackSize_eq : xmssStackSize = 5776 := rfl
 theorem length_framedContextBytes : framedContextBytes.length = framedContextSize := rfl
 theorem roundConstsSize_eq : roundConstsSize = 192 := by
   show rcTable.length = 192
