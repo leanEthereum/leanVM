@@ -17,11 +17,11 @@ top tree. Every value is a byte string (`Bytes`) and every hash is Keccak-256 (`
   28 bits, and names one WOTS+C key on every layer (`position`). FORS has 16 trees of height 10.
   WOTS+C has 36 chains of 16 positions, a codeword's 4-bit digits summing to 340, and a 4-byte
   counter.
-* A secret key is the 32-byte seed `S` (`SecretKey`). Key generation for a profile (`Profile`)
-  derives `P ‖ SK.prf`, `18 + 32` bytes of SHAKE256, and builds the first `2^b` leaves of the top
-  tree with their levels (`b = keptHeight`); the `18 - b` nodes above them are surrogates,
-  secrets of `S`, which the root folds in. The public key is `P ‖ root`, 36 bytes, and the signing
-  key keeps what signing reads (`SigningKey`).
+* A secret key is the 32-byte seed `S` (`SecretKey`). Key generation derives `P ‖ SK.prf`,
+  `18 + 32` bytes of SHAKE256, and builds the first `2^b` leaves of the top tree with their levels,
+  `b = 10` (`keptHeight`, hypertree pruning); the `18 - b` nodes above them are surrogates, secrets
+  of `S`, which the root folds in. The public key is `P ‖ root`, 36 bytes; what signing reads of
+  key generation is a `SigningKey`.
 * A message `m` has 36 bytes and is framed as pure SLH-DSA frames it under the 40-byte context
   `leanSPHINCS:n18:h5.5.18:k16a10w16v36T340` (`messageFrame`). The digest of `m` under the
   randomizer `R` is one Keccak-256 call on `R ‖ P ‖ root ‖ M'`, 132 bytes (`messageDigest`): its
@@ -31,15 +31,16 @@ top tree. Every value is a byte string (`Bytes`) and every hash is Keccak-256 (`
 * A signature, 5646 bytes (`signatureByteCount`), is `R`, then per FORS tree its leaf's secret and
   path, then per layer from the bottom up the WOTS+C counter, the 36 chain values and the path.
 
-**The signer** makes the deployed signer's hash calls, call for call, from a signing key key
-generation built once (`keygen`, `sign`): the randomizer search, the digest, each FORS tree in tree
-order (its SHAKE256 secrets, its leaves, its levels), the FORS key, then per layer from the bottom up
-the counter search, the chain starts, the chains, and for the two lower layers the tree rebuilt
-(its leaves' keys in leaf order, then its levels); the top layer's path is read from the kept levels
-and the surrogates. The deployed signer may compute independent calls in parallel: here they run in
-that order, with the same calls and inputs.
+**The signer** makes the deployed signer's hash calls, call for call, from the secret key at each
+signature (`sign`): key generation (`keygen`: the key derivation, the kept part of the top tree, the
+surrogates), then the randomizer search, the digest, each FORS tree in tree order (its SHAKE256
+secrets, its leaves, its levels), the FORS key, then per layer from the bottom up the counter search,
+the chain starts, the chains, and for the two lower layers the tree rebuilt (its leaves' keys in leaf
+order, then its levels); the top layer's path is read from the kept levels and the surrogates. The
+deployed signer may compute independent calls in parallel: here they run in that order, with the
+same calls and inputs.
 
-Then the SUF-CMA game of `Statement/SufCma.lean` for each profile, and the end statement
+Then the SUF-CMA game of `Statement/SufCma.lean`, and the end statement
 `Sphincs.LeanSphincsStronglyUnforgeable`, proved by `Sphincs.leanSphincsStronglyUnforgeable`
 (`lean_sphincs`).
 -/
@@ -81,24 +82,12 @@ def signatureByteCount : Nat :=
 WOTS+C signatures. -/
 def attemptLimit : Nat := 2 ^ 32
 
-/-- **A pruning profile**: the signer keeps the first `2^b` leaves of the top tree (hypertree
-pruning). -/
-inductive Profile where
-  /-- `b = 10`, up to 340,000 signatures. -/
-  | standard
-  /-- `b = 18`, the whole top tree, up to 32,610,000 signatures. -/
-  | automated
-deriving DecidableEq
+/-- `b`, the height of the kept part of the top tree: the signer keeps its first `2^b = 1024` leaves
+(hypertree pruning). -/
+def keptHeight : Nat := 10
 
-/-- `b`, the height of the kept part of the top tree. -/
-def Profile.keptHeight : Profile → Nat
-  | .standard => 10
-  | .automated => 18
-
-/-- The signatures a key makes at most: the end statement's limit on the signing requests. -/
-def Profile.signatureLimit : Profile → Nat
-  | .standard => 340000
-  | .automated => 32610000
+/-- `N`, the signatures a key makes at most: the end statement's limit on the signing requests. -/
+def signatureLimit : Nat := 340000
 
 /-- The scheme's tag, the 11 ASCII bytes of `leanSPHINCS`. -/
 def schemeTag : Bytes := [0x6c, 0x65, 0x61, 0x6e, 0x53, 0x50, 0x48, 0x49, 0x4e, 0x43, 0x53]
@@ -390,9 +379,9 @@ def keygenBytes (S : Bytes) (b : Nat) : m (Bytes × SigningKey) := do
     ((kept.getD b []).getD 0 [])
   pure (P ++ root, ⟨S, P, prf, root, b, kept, surrogates⟩)
 
-/-- **`Gen`**: the public key and the signing key of a secret key, for a profile. -/
-def keygen (secretKey : SecretKey) (profile : Profile) : m (PublicKey × SigningKey) := do
-  let (publicKey, signingKey) ← keygenBytes π secretKey.bytes.toList profile.keptHeight
+/-- **`Gen`**: the public key of a secret key, with what signing reads. -/
+def keygen (secretKey : SecretKey) : m (PublicKey × SigningKey) := do
+  let (publicKey, signingKey) ← keygenBytes π secretKey.bytes.toList keptHeight
   pure (PublicKey.ofBytes publicKey, signingKey)
 
 /-- The first randomizer from `R` on (big-endian, modulo `2^(8 n)`) whose index lands in the kept
@@ -437,9 +426,15 @@ def signBytes (key : SigningKey) (message : Bytes) : m (Option Bytes) := do
     let some (sig2, _) ← signLayer π key index 2 M | pure none
     pure (some (R ++ fors ++ sig0 ++ sig1 ++ sig2))
 
-/-- **`Sign`**: the signature is the signer's bytes, `signatureByteCount` of them. -/
-def sign (key : SigningKey) (message : Message) : m (Option Signature) :=
+/-- Signing with what key generation built: the signature is the signer's bytes,
+`signatureByteCount` of them. -/
+def signWithKey (key : SigningKey) (message : Message) : m (Option Signature) :=
   Option.map Signature.ofBytes <$> signBytes π key message.bytes.toList
+
+/-- **`Sign`**: key generation from the secret key, then signing with what it built. -/
+def sign (secretKey : SecretKey) (message : Message) : m (Option Signature) := do
+  let (_, key) ← keygen π secretKey
+  signWithKey π key message
 
 /-- One layer of the verifier: the root that the layer's signature `sig` reaches from `M`. -/
 def verifyLayer (P : Bytes) (index layer : Nat) (M sig : Bytes) : m (Option Bytes) := do
@@ -494,14 +489,13 @@ namespace RandomPermutationModel
 
 open Rpm Rpm.SufCma
 
-/-- leanSPHINCS with a profile in the generic SUF-CMA game, over `π` (`queryPermutation`): a uniform
-secret key, key generation for the profile, the signer, the verifier, and the winning condition: a
-forgery the signer did not return (`SignerReturnedForgery`). -/
-def sufCmaScheme (profile : Profile) :
-    Scheme SecretKey PublicKey SigningKey Message (Option Signature) Forgery where
+/-- leanSPHINCS in the generic SUF-CMA game, over `π` (`queryPermutation`): a uniform secret key, its
+public key, the signer from the secret key, the verifier, and the winning condition: a forgery the
+signer did not return (`SignerReturnedForgery`). -/
+def sufCmaScheme : Scheme SecretKey PublicKey SecretKey Message (Option Signature) Forgery where
   sampleSeed := sampleSecretKey
-  generateKeys secretKey := keygen queryPermutation secretKey profile
-  sign key message := sign queryPermutation key message
+  generateKeys secretKey := (fun keys ↦ (keys.1, secretKey)) <$> keygen queryPermutation secretKey
+  sign secretKey message := sign queryPermutation secretKey message
   verify pk forgery := verify queryPermutation pk forgery.message forgery.signature
   winningCondition log forgery :=
     decide (¬SignerReturnedForgery id log forgery.message forgery.signature)
@@ -518,17 +512,16 @@ open Rpm.SufCma
 that a verification makes. -/
 def securitySlack : Nat := 815
 
-/-- **leanSPHINCS in the random-permutation model**, for a profile: an adversary that itself makes at
-most `q` calls of `π` and `π⁻¹` and at most the profile's limit of signing requests (340,000 for
-`standard`, 32,610,000 for `automated`) forges with probability at most `(q + 815) / 2^143`
-(`StronglyUnforgeable` at 143 bits). Key generation, the signer's hashing, its searches included, and
-the forgery's verification are not charged to `q`. Keys, messages and signatures are bytes, the
-secret key uniform: a forgery may be any `signatureByteCount = 5646` bytes the signer did not return
-for its message. Proved by `Sphincs.leanSphincsStronglyUnforgeable`. A key past its profile's limit,
-which the signer does not count, is not covered: keeping within it is the key holder's duty. -/
-abbrev LeanSphincsStronglyUnforgeable (profile : Profile) : Prop :=
-  StronglyUnforgeable (RandomPermutationModel.sufCmaScheme profile) profile.signatureLimit
-    securitySlack 143
+/-- **leanSPHINCS in the random-permutation model**: an adversary that itself makes at most `q`
+calls of `π` and `π⁻¹` and at most `N = 340,000` signing requests forges with probability at most
+`(q + 815) / 2^143` (`StronglyUnforgeable` at 143 bits). Key generation, the signer's hashing, its
+searches included, and the forgery's verification are not charged to `q`. Keys, messages and
+signatures are bytes, the secret key uniform: a forgery may be any `signatureByteCount = 5646` bytes
+the signer did not return for its message. Proved by `Sphincs.leanSphincsStronglyUnforgeable`. A key
+past its signature limit, which the signer does not count, is not covered: keeping within it is the
+key holder's duty. -/
+abbrev LeanSphincsStronglyUnforgeable : Prop :=
+  StronglyUnforgeable RandomPermutationModel.sufCmaScheme signatureLimit securitySlack 143
 
 end EndStatement
 
