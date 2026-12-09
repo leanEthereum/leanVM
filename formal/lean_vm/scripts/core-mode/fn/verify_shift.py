@@ -33,18 +33,18 @@ CONTRACTS = {
 
 # ---- its counts (`scripts/count`)
 
+# `τ` at most `vshTauMax` at every honest instance (`EndExec.VshQ`, `verify_keccak`'s bound on the table's height)
+TAU_MAX = fnrules.lean_def('verify_shift', 'Fam', 'vshTauMax')
+
 # counted within a ratio of these words (`verify_sub`'s `vsCountT`) and its ratio checked (`Count/RatioV`): order,
-# Lean name. Its words at `τ <= 28` (`verify_keccak`'s bound on the table's height), its words certificate's
-# `633 + 87τ` (`Count/Fn/verify_shift`)
-RATIO_WORDS = {'verify_shift': 3069}
+# Lean name. Its words at `TAU_MAX`, its words certificate's `633 + 87τ` (`Count/Fn/verify_shift`)
+RATIO_WORDS = {'verify_shift': 633 + 87 * TAU_MAX}
 RATIOV = {'verify_shift': (5, 'Vsh')}
 
 # ---- its family (`CoreMode.vshQC`, `CoreMode/Fn/verify_shift/Fam.lean`)
 
-# its output words' reads at its last record's cursor, which is `cursor·tau_g^2` (`B1`); `τ` at most `vshTauMax` at
-# every honest instance (`EndExec.VshQ`)
+# its output words' reads at its last record's cursor, which is `cursor·tau_g^2` (`B1`)
 _CUR, _LAST, _TAU = val('verify_shift', 'cursor'), val('verify_shift', 's25#0'), val('verify_shift', 'tau_g')
-TAU_MAX = fnrules.lean_def('verify_shift', 'Fam', 'vshTauMax')
 
 
 def sub(k, c):
