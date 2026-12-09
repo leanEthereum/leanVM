@@ -36,27 +36,27 @@ pub(super) fn claim_list_digest(claims: impl IntoIterator<Item = [F128; CLAIM_CE
 }
 
 /// A claim's cells, either scheme's: `P` as `QP0 = (0, P[0..8])` and `QP1 = (P[8..16], P[16..18])`, the lanes a hash
-/// input's odd layout reads it in, then the first block of the message digest's input, leanSPHINCS's
-/// `R | P | root | FRAME | M` padded or leanXMSS's `R | P | root | FRAME | M | BE32(leaf index)` with the index zero,
-/// `R` zero, as its lanes 2 to 7 and 12 to 16 two a cell (`M2` the last lane and zero). The guest reads FRAME's lanes 8
-/// to 11 as constants ([`frame_cells`]), hints `R` and adds the leaf index to lane 16.
-fn packed_claim_cells(p: &[u8; 18], input: &[u8]) -> [F128; CLAIM_INPUT] {
+/// input's odd layout reads it in, then six cells of the message digest's padded block, `R` zero: cell `k` lanes
+/// `first[k]` and `first[k] + 1`, the second zero past lane 16. The guest hints `R` and reads the block's other lanes,
+/// the same for every claim of a scheme, as constants.
+fn packed_claim_cells(p: &[u8; 18], input: &[u8], first: [usize; 6]) -> [F128; CLAIM_INPUT] {
     let lanes = digest_lanes(input);
     let lane = |bytes: &[u8]| {
         let mut out = [0; 8];
         out[..bytes.len()].copy_from_slice(bytes);
         u64::from_le_bytes(out)
     };
-    let cell = |a: usize, b: Option<usize>| F128::new(lanes[a], b.map_or(0, |b| lanes[b]));
+    let cell = |a: usize| F128::new(lanes[a], lanes.get(a + 1).copied().unwrap_or(0));
+    let [d1, d2, d3, m0, m1, m2] = first.map(cell);
     [
         F128::new(0, lane(&p[..8])),
         F128::new(lane(&p[8..16]), lane(&p[16..])),
-        cell(2, Some(3)),
-        cell(4, Some(5)),
-        cell(6, Some(7)),
-        cell(12, Some(13)),
-        cell(14, Some(15)),
-        cell(16, None),
+        d1,
+        d2,
+        d3,
+        m0,
+        m1,
+        m2,
     ]
 }
 
@@ -64,21 +64,25 @@ fn packed_claim_cells(p: &[u8; 18], input: &[u8]) -> [F128; CLAIM_INPUT] {
 pub(super) const CLAIM_CELLS: usize = 2;
 pub(super) const CLAIM_INPUT: usize = 8;
 
-/// The rate lanes of the message digest's first block, its input of at most a block, padded if shorter.
+/// The rate lanes of the message digest's one block, its input padded.
 fn digest_lanes(input: &[u8]) -> [u64; 17] {
     let mut block = [0; keccak256::RATE];
     block[..input.len()].copy_from_slice(input);
-    if input.len() < keccak256::RATE {
-        block[input.len()] ^= keccak256::PAD_FIRST;
-        block[keccak256::RATE - 1] ^= keccak256::PAD_LAST;
-    }
+    block[input.len()] ^= keccak256::PAD_FIRST;
+    block[keccak256::RATE - 1] ^= keccak256::PAD_LAST;
     std::array::from_fn(|l| u64::from_le_bytes(block[8 * l..][..8].try_into().unwrap()))
 }
 
-/// A scheme's FRAME as the message digest's block holds it after `R | P | root`, its lanes 8 to 11: two cells, the
-/// same for every claim of the scheme.
+/// leanSPHINCS's FRAME as the message digest's block holds it after `R | P | root`, its lanes 8 to 11: two cells, the
+/// same for every claim.
 pub(super) fn frame_cells(frame: &[u8; 42]) -> [F128; 2] {
     [pack_16_bytes(&frame[10..]), pack_16_bytes(&frame[26..])]
+}
+
+/// leanXMSS's FRAME as the message digest's block holds it after `R | P | root`, its lanes 8 and 9: one cell, the same
+/// for every claim.
+pub(super) fn lean_xmss_frame_cell() -> F128 {
+    pack_16_bytes(&lean_xmss::internals::FRAME[10..])
 }
 
 /// A leanXMSS claim's cells: the hash of its [`lean_xmss_claim_input`].
@@ -86,19 +90,21 @@ pub(super) fn lean_xmss_claim_cells(claim: &LeanXmssClaim) -> [F128; CLAIM_CELLS
     cell_hash(lean_xmss_claim_input(claim))
 }
 
-/// The cells a leanXMSS claim is the hash of ([`packed_claim_cells`]), what the guest hints and hashes: a claim holds
-/// no leaf index.
+/// The cells a leanXMSS claim is the hash of ([`packed_claim_cells`]), what the guest hints and hashes: lanes 2 to 7
+/// and 10 to 15 of the message digest's block, the leaf index zero, as a claim holds none. The guest reads lanes 8 and
+/// 9 ([`lean_xmss_frame_cell`]) and 16, the padding's last byte, as constants and adds the leaf index to the last cell.
 pub(super) fn lean_xmss_claim_input((pk, message): &LeanXmssClaim) -> [F128; CLAIM_INPUT] {
     use lean_xmss::internals::{RANDOMIZER_LEN, digest_input, pk_public_param, pk_root};
     let p = pk_public_param(pk);
-    packed_claim_cells(p, &digest_input(&[0; RANDOMIZER_LEN], p, pk_root(pk), 0, message))
+    let input = digest_input(&[0; RANDOMIZER_LEN], p, pk_root(pk), 0, message);
+    packed_claim_cells(p, &input, [2, 4, 6, 10, 12, 14])
 }
 const _: () = {
     use lean_xmss::internals::*;
-    // R, P and the root end in lane 6, FRAME fills lanes 6 to 11 and M starts at lane 12, its end and the leaf index in
-    // lane 16, the padding a second block.
-    assert!(RANDOMIZER_LEN + PUBLIC_PARAM_LEN + N == 54 && FRAME.len() == 42 && lean_xmss::MESSAGE_LEN == 36);
-    assert!(DIGEST_INPUT_LEN == 136 && keccak256::RATE == 136);
+    // R, P and the root end in lane 6, FRAME fills lanes 6 to 10 and M lanes 10 to 14, the leaf index bytes 118 to 121,
+    // in lanes 14 and 15, and the padding's first byte lane 15.
+    assert!(RANDOMIZER_LEN + PUBLIC_PARAM_LEN + N == 54 && FRAME.len() == 28 && lean_xmss::MESSAGE_LEN == 36);
+    assert!(DIGEST_INPUT_LEN == 122 && keccak256::RATE == 136);
 };
 
 /// A leanSPHINCS claim's cells: the hash of its [`lean_sphincs_claim_input`].
@@ -107,11 +113,13 @@ pub(super) fn lean_sphincs_claim_cells(claim: &LeanSphincsClaim) -> [F128; CLAIM
 }
 
 /// The cells a leanSPHINCS claim is the hash of ([`packed_claim_cells`]), `P` being `PK.seed`, what the guest hints
-/// and hashes.
+/// and hashes: lanes 2 to 7 and 12 to 16 of the message digest's block, FRAME's lanes 8 to 11 the guest's constants
+/// ([`frame_cells`]).
 pub(super) fn lean_sphincs_claim_input((pk, message): &LeanSphincsClaim) -> [F128; CLAIM_INPUT] {
     use lean_sphincs::internals::{N, digest_input, pk_root, pk_seed};
     let p = pk_seed(pk);
-    packed_claim_cells(p, &digest_input(&[0; N], p, pk_root(pk), message))
+    let input = digest_input(&[0; N], p, pk_root(pk), message);
+    packed_claim_cells(p, &input, [2, 4, 6, 12, 14, 16])
 }
 const _: () = {
     use lean_sphincs::internals::*;

@@ -7,7 +7,9 @@ use super::child::{
 use super::claim_pool::{ClaimSite, claim_pool, coord_difference, coord_kind, coord_scale, push_coord_terms};
 use super::deferred::{BATCH_LAM_GRIND_BITS, RECURSION_AGG_LABEL};
 use super::hints::{DIGIT_GROUP, LX_WINDOW, SP_ROOTS, WOTS_BLOCKS, WOTS_STREAM};
-use super::statement::{BIG_GROUPS, CLAIM_CELLS, CLAIM_GROUP, CLAIM_INPUT, STATEMENT_HEADER, frame_cells};
+use super::statement::{
+    BIG_GROUPS, CLAIM_CELLS, CLAIM_GROUP, CLAIM_INPUT, STATEMENT_HEADER, frame_cells, lean_xmss_frame_cell,
+};
 use super::{MAX_LOG_INV_RATE, MIN_LOG_INV_RATE};
 use fiat_shamir_prover::merkle::hash_to_scalars;
 use fiat_shamir_prover::{RATE_SCALARS, grinding_bits};
@@ -994,11 +996,9 @@ fn signature_placeholders(ph: &mut Placeholders) {
                 .sum::<usize>()
         }),
     );
-    // leanXMSS: FRAME's lanes of the message digest's block, the cells no claim carries, a node's type at its lane
-    // 3's byte 3, and the leaf's as the big-endian lane 3 reads it, at x^32.
-    let [frame_0, frame_1] = frame_cells(&lx::FRAME);
-    ph.set("LX_FRAME_0", frame_0);
-    ph.set("LX_FRAME_1", frame_1);
+    // leanXMSS: FRAME's lanes 8 and 9 of the message digest's block, the cell no claim carries, a node's type at its
+    // lane 3's byte 3, and the leaf's as the big-endian lane 3 reads it, at x^32.
+    ph.set("LX_FRAME", lean_xmss_frame_cell());
     ph.set("LX_NODE_TYPE", u64::from(lx::ADRS_TREE) << 24);
     ph.set("LX_LEAF_TYPE", u64::from(lx::ADRS_WOTS_PK) << 32);
 

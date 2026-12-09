@@ -5,8 +5,8 @@
 //! The secrets are SHAKE256, a function other than Keccak-256, of `P | A | S`, `S` the key's seed: one call per
 //! one-time key (type `WOTS_PRF`) and per surrogate node (type `SURROGATE`); the key derivation's call has type `KEYS`.
 //! Distinct Keccak-256 calls of one key have distinct addresses, and with `P` first, distinct inputs; the first
-//! randomizer's input (`SK.prf | P | FRAME | M | BE32(e)`, 132 bytes) and the message digest's (136 bytes) have lengths no `Th`
-//! input has.
+//! randomizer's input (`SK.prf | P | FRAME | M | BE32(e)`, 118 bytes) and the message digest's (122 bytes) have lengths
+//! no `Th` input has (58, 76 or 1336 bytes).
 
 use core::ops::RangeInclusive;
 
@@ -81,8 +81,9 @@ pub(crate) fn secrets(pp: &PublicParam, seed: &SecretKey, a: &Adrs, out: &mut [D
     keccak256::shake256(&[pp, a, seed], out.as_flattened_mut());
 }
 
-/// `PRF_msg`: the first randomizer of a signature of `message` at leaf index `e`, `Trunc_n(Keccak-256(SK.prf | P | FRAME
-/// | M | BE32(e)))`. The leaf index makes it unpredictable from a signature of the same message at another leaf index.
+/// `PRF_msg`: the first randomizer of a signature of `message` at leaf index `e`,
+/// `Trunc_n(Keccak-256(SK.prf | P | FRAME | M | BE32(e)))`. The leaf index makes it unpredictable from a signature of
+/// the same message at another leaf index.
 pub(crate) fn first_randomizer(sk_prf: &SkPrf, pp: &PublicParam, e: LeafIndex, message: &Message) -> Randomizer {
     let mut hasher = keccak256::Hasher::new();
     keccak256::truncate(
@@ -95,4 +96,4 @@ pub(crate) fn first_randomizer(sk_prf: &SkPrf, pp: &PublicParam, e: LeafIndex, m
             .finalize(),
     )
 }
-const _: () = assert!(32 + PUBLIC_PARAM_LEN + FRAME.len() + MESSAGE_LEN + LEAF_INDEX_SIZE == 132);
+const _: () = assert!(32 + PUBLIC_PARAM_LEN + FRAME.len() + MESSAGE_LEN + LEAF_INDEX_SIZE == 118);

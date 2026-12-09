@@ -489,8 +489,9 @@ DIGIT_GROUPS = CHAIN_LENGTH ** DIGIT_GROUP
 CELL_GROUPS = 128 // (W * DIGIT_GROUP)
 # The digit sum of group k, at k.
 DIGIT_SUMS = DIGIT_SUMS_PLACEHOLDER
-# A claim of either scheme is the Keccak-256 of its CLAIM_INPUT hash-ready cells: QP0, QP1, then the message digest
-# input's lanes 2 (without R's two bytes) to 7 and 12 to 16, two a cell, leanXMSS's leaf index zero in lane 16.
+# A claim of either scheme is the Keccak-256 of its CLAIM_INPUT hash-ready cells: QP0, QP1, then six cells of the
+# message digest's padded block, R's two bytes in the first zero: leanXMSS's lanes 2 to 7 and 10 to 15, its leaf
+# index zero, leanSPHINCS's lanes 2 to 7 and 12 to 16.
 CLAIM_INPUT = CLAIM_INPUT_PLACEHOLDER
 # The one-time public key's packed stream, WOTS_BLOCKS blocks: grid cells 3 to WOTS_STREAM + 2 (cell m lanes 2m - 1
 # and 2m), cell m at m - 3.
@@ -511,9 +512,8 @@ LX_HEIGHT = LX_HEIGHT_PLACEHOLDER
 LX_WINDOW = LX_WINDOW_PLACEHOLDER
 LX_WINDOWS = LX_HEIGHT // LX_WINDOW
 LX_WINDOW_ARMS = 2 ** LX_WINDOW
-# FRAME's lanes 8 to 11 of the digest input, two cells.
-LX_FRAME_0 = LX_FRAME_0_PLACEHOLDER
-LX_FRAME_1 = LX_FRAME_1_PLACEHOLDER
+# FRAME's lanes 8 and 9 of the digest input, one cell.
+LX_FRAME = LX_FRAME_PLACEHOLDER
 # A node's lane 3, type TREE at its byte 3, and the leaf's type WOTS_PK as the big-endian word reads it.
 LX_NODE_TYPE = LX_NODE_TYPE_PLACEHOLDER
 LX_LEAF_TYPE = LX_LEAF_TYPE_PLACEHOLDER
@@ -524,7 +524,7 @@ LX_LEAF_TYPE = LX_LEAF_TYPE_PLACEHOLDER
 # bottom. Every hash input is P | ADRSc | values, packed as leanXMSS's: P in the claim's cells QP0 and QP1, the layer
 # at QP1's bit 80, the address's lane 3 read big endian (`kp`), x^32 (x^8 tree + type) + keypair, from a cell holding
 # the key's tree at bit 40 and its leaf, plus the type's SP_*_TYPE, and lane 4 the immediate or a node's window cell
-# under a shift. A claim's CLAIM_INPUT cells are laid out as leanXMSS's, its digest input's FRAME the scheme's.
+# under a shift. A claim's CLAIM_INPUT cells hold its digest's block but for FRAME's lanes 8 to 11.
 SP_TARGET_SUM = SP_TARGET_SUM_PLACEHOLDER
 SP_FORS_TREES = SP_FORS_TREES_PLACEHOLDER
 SP_FORS_HEIGHT = SP_FORS_HEIGHT_PLACEHOLDER
@@ -4350,16 +4350,14 @@ def verify_lean_xmss(signer):
     stream[WOTS_STREAM - 2] = 1
     stream[WOTS_STREAM - 1] = 2 ** 63
 
-    # The digest Keccak-256(R | P | root | FRAME | M | BE32(leaf)), two even rows. The first: R hinted, the claim's
-    # cells, FRAME's constants, and lane 16 the claim's with the leaf index's bytes at bytes 4 to 7, most significant
-    # first, byte w of the index being his[w] + x^8 his[w + 1] (a window is a byte). The second: the padding.
-    lane16 = c[7] + his[LX_WINDOWS - 1] * GEN ** 32
-    for w in unroll(0, LX_WINDOWS - 1):
-        lane16 = lane16 + (his[w] + his[w + 1] * GEN ** 8) * GEN ** (56 - 8 * w)
-    dt = StackBuf(3)
-    keccak_row([0, c[2], c[3], c[4], LX_FRAME_0, LX_FRAME_1, c[5], c[6], lane16], dt, dig=1, more=1, free="lx_rand")
+    # The digest Keccak-256(R | P | root | FRAME | M | BE32(leaf)), one even row: R hinted, the claim's cells, FRAME's
+    # constant and the padding's last byte, lane 16. The leaf index's bytes, most significant first, are the input's
+    # bytes 118 to 121, lane 14's top two and lane 15's bottom two, the claim's last cell: byte w of the index is
+    # his[w] + x^8 his[w + 1] (a window is a byte), at byte 121 - w.
+    leaf_bytes = his[3] * GEN ** 48 + (his[2] + his[3] * GEN ** 8) * GEN ** 56
+    leaf_bytes = leaf_bytes + Y_TOWER * (his[1] + his[2] * GEN ** 8 + (his[0] + his[1] * GEN ** 8) * GEN ** 8)
     digest = StackBuf(2)
-    keccak_row([1, 0, 0, 0, 0, 0, k[0], k[1], 2 ** 63], digest, cont=1, tok=dt, w0=1, w1=1, trunc=1)
+    keccak_row([0, c[2], c[3], c[4], LX_FRAME, c[5], c[6], c[7] + leaf_bytes, 2 ** 63], digest, dig=1, w0=1, w1=1, trunc=1, free="lx_rand")
 
     # The codeword: its digits a byte at a time, each byte hinted in the exponent, range checked and dispatched on, the
     # arm walking its chains' remaining steps; the digits' sum must be the target, and the bytes the digest's.

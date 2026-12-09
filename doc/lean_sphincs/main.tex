@@ -108,8 +108,8 @@ Pure SLH-DSA's framing (FIPS~205 Algorithms~22 and~24) under a fixed 40-byte con
   M'=\BE_8(0)\cat\BE_8(40)\cat\mathit{ctx}\cat M,\qquad\mathit{ctx}=\texttt{leanSPHINCS:n18:h8.8.10:k28a10:w4v72T142}.
 \]
 
-\step{3. Randomizer}{$R_0$ \isfips, search \nofips}
-$R_0$ is $\mathsf{PRF}_{\mathrm{msg}}$ with $\mathit{opt\_rand}=P$, a 128-byte input. The randomizer is $R_0$ plus the least $i$ whose digest (step~4) selects a leaf of the kept top tree, both read as 144-bit big-endian integers:
+\step{3. Randomizer}{\nofips}
+$R_0$ is $\mathsf{PRF}_{\mathrm{msg}}$ with $\mathit{opt\_rand}=P$ and a 32-byte $\skprf$, where FIPS~205's has $n$ bytes, a 128-byte input. The randomizer is $R_0$ plus the least $i$ whose digest (step~4) selects a leaf of the kept top tree, both read as 144-bit big-endian integers:
 \[
   R_0=\trunc{\Keccak(\skprf\cat P\cat M')}{n},\qquad R=\BE_{144}\bigl((\BE^{-1}(R_0)+i)\bmod2^{144}\bigr).
 \]
@@ -192,7 +192,7 @@ with $1/p\approx15\,768$ encoding attempts per layer (Section~\ref{sec:security}
 
 \section{Security}
 \label{sec:security}
-Model $\Keccak$ as one random oracle. In the strong-unforgeability game, a classical adversary gets the public key, queries the oracle and adaptively requests signatures on at most $q_s$ messages of its choice, then returns $(M^*,\sigma^*)$. It wins exactly when $\sigma^*$ verifies on $M^*$ and no request for $M^*$ returned $\sigma^*$. A budget $q$ bounds the adversary's own oracle calls on every path of the game. Key generation, the signer and the final verification are not charged to it. The target is a winning probability of at most $(q+c)/2^{143}$ for $q_s=2^{30}$, with $c$ independent of the adversary.
+Model Keccak-f[1600] as a random permutation that the adversary queries forward and inverse: Keccak-256 and SHAKE256 are two sponges over it, separated by their padding. In the strong-unforgeability game, a classical adversary gets the public key, queries the permutation and adaptively requests signatures on at most $q_s$ messages of its choice, then returns $(M^*,\sigma^*)$. It wins exactly when $\sigma^*$ verifies on $M^*$ and no request for $M^*$ returned $\sigma^*$. A budget $q$ bounds the adversary's own calls of the permutation and its inverse on every path of the game. Key generation, the signer and the final verification are not charged to it. The target is a winning probability of at most $(q+c)/2^{143}$ for $q_s=2^{30}$, with $c$ independent of the adversary.
 
 \paragraph{The FORS term.} A digest selects an instance, uniform among the $2^{26}$, and a leaf in each of its 28 trees. The $q_s$ signatures select theirs the same way and reveal one secret per tree, so a query selects only revealed leaves with probability at most
 \[
@@ -200,7 +200,7 @@ Model $\Keccak$ as one random oracle. In the strong-unforgeability game, a class
 \]
 about $2^{-146.9}$ for $q_s=1\,182\,000\,000\approx2^{30.14}$.
 
-\paragraph{The Lean proof.} Lean~4 proves this bound for $q_s=1\,182\,000\,000$ and $c=297\,956$, the $296\,961$ calls of key generation plus at most $995$ of the verification, in the theorem \texttt{FORS.Lifetimes.h26\_layered\_adversary} of \texttt{formal/lean\_sphincs/}. Its model of this scheme lays out its bytes otherwise than this document does: the proof is being ported to this document's layout. It is a step of the proof: the end statement, \texttt{LeanSphincsStronglyUnforgeable} in \texttt{formal/Statement/LeanSphincs.lean}, is for that model's signer, with Keccak-f[1600] a random permutation that the adversary queries forward and inverse, and bounds the winning probability by $(q+2^{19})\cdot2^{-143}$ for an adversary making $q$ calls of the permutation and its inverse itself. The signer's search, up to $2^{32}$ encoding attempts per layer, costs the adversary nothing, so the bound holds for any number of signatures up to $q_s$. The game has one key, and two keys share $P$ with probability $2^{-144}$. About 72 bits in the quantum random-oracle model is a target only: no quantum bound is proved.
+\paragraph{The Lean proof.} Lean~4 proves this bound with $\Keccak$ a random oracle, for $q_s=1\,182\,000\,000$ and $c=297\,956$, the $296\,961$ calls of key generation plus at most $995$ of the verification, in the theorem \texttt{FORS.Lifetimes.h26\_layered\_adversary} of \texttt{formal/lean\_sphincs/}. Its model of this scheme lays out its bytes and derives its secrets otherwise than this document does: the proof is being ported to this document's layout. It is a step of the proof: the end statement, \texttt{LeanSphincsStronglyUnforgeable} in \texttt{formal/Statement/LeanSphincs.lean}, is for that model's signer, in the random-permutation model above, and bounds the winning probability by $(q+2^{19})\cdot2^{-143}$ for an adversary making $q$ calls of the permutation and its inverse itself. The signer's search, up to $2^{32}$ encoding attempts per layer, costs the adversary nothing, so the bound holds for any number of signatures up to $q_s$. The game has one key, and two keys share $P$ with probability $2^{-144}$. About 72 bits in the quantum random-oracle model is a target only: no quantum bound is proved.
 
 \paragraph{Completeness.} Signing fails only if all $2^{32}$ counters of a layer fail, and verification accepts every signature it returns. A uniform 144-bit string is a codeword with probability
 \[

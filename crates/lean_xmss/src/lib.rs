@@ -1,6 +1,6 @@
 //! leanXMSS over Keccak-256: one XMSS tree of height 32 over WOTS+C keys, as
 //! specified in the [leanXMSS specification], so a key signs at `2^32` leaf indices.
-//! A public key is 36 bytes, a signature 1894, and a verification 113 permutations.
+//! A public key is 36 bytes, a signature 1894, and a verification 112 permutations.
 //!
 //! [`key_gen`] builds the specification's key, hashing every one of its `2^32`
 //! one-time keys. [`LeanXmssExpandedSecretKey::pruned`] builds a key over a range of
@@ -124,6 +124,6 @@ pub(crate) const VERIFY_PERMUTATIONS: usize =
 
 const _: () = assert!(V == 72 && TARGET_SUM < V * (CHAIN_LEN - 1));
 const _: () = assert!(PUB_KEY_SIZE == 36 && SIG_SIZE == 1894);
-const _: () = assert!(VERIFY_PERMUTATIONS == 113);
+const _: () = assert!(VERIFY_PERMUTATIONS == 112);
 // A leaf index is a leaf of the tree.
 const _: () = assert!(LOG_LIFETIME == 8 * LEAF_INDEX_SIZE);

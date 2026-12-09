@@ -3,28 +3,19 @@
 //!
 //! The message digest of key `e` is `H(R | P | root | FRAME | M | BE32(e))`, its first `n` bytes read as `v` digits of
 //! `w` bits, most significant first within a byte. It is a codeword when they sum to `T`. The signer grinds the
-//! randomizer `R` until it is, two permutations a trial.
+//! randomizer `R` until it is, one permutation a trial.
 
 use keccak256::{OUT_LEN, RATE};
 
 use crate::*;
 
-/// The signed context: `leanXMSS:n18:h32:w4v72T147`, then zeros.
-pub const CONTEXT: [u8; 40] = {
-    let tag = b"leanXMSS:n18:h32:w4v72T147";
-    let mut out = [0; 40];
-    let mut k = 0;
-    while k < tag.len() {
-        out[k] = tag[k];
-        k += 1;
-    }
-    out
-};
+/// The signed context.
+pub const CONTEXT: [u8; 26] = *b"leanXMSS:n18:h32:w4v72T147";
 /// FIPS 205's pure framing, `0 | len(CONTEXT) | CONTEXT`.
 pub const FRAME: [u8; CONTEXT.len() + 2] = keccak256::frame(&CONTEXT);
-/// Bytes of the message digest's input `R | P | root | FRAME | M | BE32(e)`: one block, the padding a second.
+/// Bytes of the message digest's input `R | P | root | FRAME | M | BE32(e)`: one block.
 pub const DIGEST_INPUT_LEN: usize = RANDOMIZER_LEN + PUBLIC_PARAM_LEN + N + FRAME.len() + MESSAGE_LEN + LEAF_INDEX_SIZE;
-const _: () = assert!(DIGEST_INPUT_LEN == 136 && DIGEST_INPUT_LEN == RATE);
+const _: () = assert!(DIGEST_INPUT_LEN == 122 && DIGEST_INPUT_LEN < RATE);
 
 /// The starts of the `v` chains of key `e`: SHAKE256 of `P | ADRSc(WOTS_PRF, e) | S`, read to `v n` bytes.
 pub(crate) fn wots_secrets(pp: &PublicParam, seed: &SecretKey, e: LeafIndex) -> [Digest; V] {
@@ -139,7 +130,7 @@ const GRIND_BATCH: usize = 64;
 
 /// The least `c` below `MAX_RANDOMIZER_TRIALS` whose randomizer `base + c`, as the first [`RANDOMIZER_LEN`] bytes of
 /// `input`, makes its digest a codeword, and that codeword: the least, which keeps one key to one codeword. A trial
-/// costs two permutations, the input's block and the padding's.
+/// costs one permutation, the input being one block.
 fn least_trial(input: &[u8; DIGEST_INPUT_LEN], base: &Randomizer) -> Option<(u64, [u8; V])> {
     let (mut inputs, mut digests) = ([*input; GRIND_BATCH], [[0; OUT_LEN]; GRIND_BATCH]);
     (0..MAX_RANDOMIZER_TRIALS).step_by(GRIND_BATCH).find_map(|first| {
@@ -310,9 +301,10 @@ pub(crate) mod tests {
     }
 
     /// The fixture of [`sign_takes_the_least_trial`].
-    const LEAST_TRIAL_MESSAGE: u32 = 6892;
+    const LEAST_TRIAL_MESSAGE: u32 = 2571;
 
-    /// The first randomizer binds the leaf index: one key's first randomizers of one message at two leaf indices differ.
+    /// The first randomizer binds the leaf index: one key's first randomizers of one message at two leaf indices
+    /// differ.
     #[test]
     fn first_randomizer_binds_the_leaf_index() {
         let (sk_prf, pp, _, e) = least_trial_key();

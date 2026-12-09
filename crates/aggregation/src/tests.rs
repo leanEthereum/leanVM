@@ -11,7 +11,7 @@ use super::placeholders::placeholder_map;
 use super::proof::{AggregateProof, decode, encode};
 use super::statement::{
     BIG_GROUPS, CLAIM_GROUP, claim_list_digest, frame_cells, lean_sphincs_claim_cells, lean_xmss_claim_cells,
-    lean_xmss_claim_input, list_split, statement_digest,
+    lean_xmss_claim_input, lean_xmss_frame_cell, list_split, statement_digest,
 };
 use super::*;
 use fiat_shamir_prover::merkle::{hash_to_scalars, hash_words};
@@ -230,14 +230,14 @@ fn protocol_version_pins_the_guest() {
         .collect();
     assert_eq!(
         (PROTOCOL_VERSION, iv.as_str()),
-        (6, "2c09c60a06eb32dc0879659fc12302963bdd40c33a1235d8239d57d2d870a1a9"),
+        (6, "fb3ebf88616be1124f4fdebebe3c04ca83a7892c9dc41a3ed23e198d1b0e2d1d"),
         "the guest changed: bump PROTOCOL_VERSION"
     );
 }
 
 /// A leanXMSS claim's cells and a signature's witness are the native verification's inputs as the guest's rows read
-/// them: the claim the hash of its hinted cells, which with the hinted randomizer, FRAME's cells and the leaf index
-/// spell the digest's first block, their first two `P`,
+/// them: the claim the hash of its hinted cells, which with the hinted randomizer, FRAME's cell, the padding's last
+/// byte and the leaf index spell the digest's block, their first two `P`,
 /// the stream the one-time key's input with every end where its chain's last step writes it, and the guest's padding
 /// cells.
 #[test]
@@ -267,20 +267,23 @@ fn lean_xmss_witness_is_the_native_verification() {
     assert_eq!(bytes(&cells[0])[..8], [0; 8]);
     // The digest's block.
     let rand = &stream("lx_rand")[0];
-    let [frame_0, frame_1] = frame_cells(&FRAME);
     let mut block = [&bytes(&rand[0])[..], &bytes(&rand[1])[..2]].concat();
     block.extend(&bytes(&cells[2])[2..]);
-    for c in [cells[3], cells[4], frame_0, frame_1, cells[5], cells[6]] {
+    for c in [cells[3], cells[4], lean_xmss_frame_cell(), cells[5], cells[6], cells[7]] {
         block.extend(bytes(&c));
     }
-    block.extend(&bytes(&cells[7])[..8]);
-    assert_eq!(bytes(&cells[7])[8..], [0; 8]);
-    // The block's last four bytes, the leaf index's, are zero in the claim: the guest adds them.
-    let e = sig.leaf_index();
-    assert_eq!(block[DIGEST_INPUT_LEN - 4..], [0; 4]);
-    block[DIGEST_INPUT_LEN - 4..].copy_from_slice(&e.to_be_bytes());
+    // Lane 16, the guest's constant: the padding's last byte.
+    block.extend((1u64 << 63).to_le_bytes());
+    // The input's last four bytes, the leaf index's, are zero in the claim: the guest adds them. Then the padding.
+    let (e, at) = (sig.leaf_index(), DIGEST_INPUT_LEN - 4);
+    assert_eq!(block[at..DIGEST_INPUT_LEN], [0; 4]);
+    block[at..DIGEST_INPUT_LEN].copy_from_slice(&e.to_be_bytes());
     let digest = message_digest(sig_randomizer(&sig), pk_public_param(&pk), pk_root(&pk), e, &message);
-    assert_eq!(keccak256::hash(&block), digest);
+    assert_eq!(keccak256::hash(&block[..DIGEST_INPUT_LEN]), digest);
+    let mut padding = [0; keccak256::RATE - DIGEST_INPUT_LEN];
+    padding[0] = 1;
+    padding[padding.len() - 1] = 0x80;
+    assert_eq!(block[DIGEST_INPUT_LEN..], padding);
     // The stream: grid cell m at m - 3, end i at byte 40 + 18 i, the padding's two cells as the guest pins them.
     let grid = &stream("lx_stream")[0];
     assert_eq!(grid.len(), 83);
@@ -488,12 +491,20 @@ fn forged_lean_sphincs_hints_are_rejected() {
 #[test]
 fn forged_lean_xmss_hints_are_rejected() {
     let signers = get_signers::<StableProver>(1);
+    // The first chain the guest walks: a chain at its last digit is its own end, its value unread.
+    let walked = {
+        use lean_xmss::internals::*;
+        let (pk, message, sig) = &signers[0];
+        let (p, e) = (pk_public_param(pk), sig.leaf_index());
+        let x = codeword(&message_digest(sig_randomizer(sig), p, pk_root(pk), e, message)).unwrap();
+        x.iter().position(|&digit| usize::from(digit) < CHAIN_LEN - 1).unwrap()
+    };
     let forgeries: [Forgery; 9] = [
         Box::new(|hints: &mut Hints| hints.entry_mut("lx_index", 0)[0] += F128::ONE),
         Box::new(|hints: &mut Hints| hints.entry_mut("lx_windows", 0)[0] *= count(1)),
         Box::new(|hints: &mut Hints| hints.entry_mut("lx_digits", 0)[0] *= count(1)),
         Box::new(|hints: &mut Hints| hints.entry_mut("lx_rand", 0)[0] += F128::ONE),
-        Box::new(|hints: &mut Hints| hints.entry_mut("wots_chain", 0)[1] += F128::ONE),
+        Box::new(move |hints: &mut Hints| hints.entry_mut("wots_chain", walked)[1] += F128::ONE),
         Box::new(|hints: &mut Hints| hints.entry_mut("lx_sib", 5)[0] += F128::new(0, 1 << 60)),
         Box::new(|hints: &mut Hints| hints.entry_mut("lx_stream", 0)[0] += F128::ONE),
         Box::new(|hints: &mut Hints| hints.entry_mut("lx_stream", 0)[40] += F128::new(0, 1 << 60)),
