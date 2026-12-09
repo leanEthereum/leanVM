@@ -121,10 +121,10 @@ Pure SLH-DSA's framing (FIPS~205 Algorithms~22 and~24) under a fixed 40-byte con
 \]
 where $\mathit{ctx}$ is the 26 ASCII bytes \texttt{leanXMSS:n18:h32:w4v72T147} followed by 14 zero bytes.
 
-\step{3. Randomizer}{$R_0$ \isfips, search \nofips}
-$R_0$ is $\mathsf{PRF}_{\mathrm{msg}}$ with $\mathit{opt\_rand}=P$, a 128-byte input. The randomizer is $R_0$ plus the least $i<2^{32}$ for which the digest of step~4 is a codeword, both read as 144-bit big-endian integers:
+\step{3. Randomizer}{\nofips}
+$R_0$ is $\mathsf{PRF}_{\mathrm{msg}}$ with $\mathit{opt\_rand}=P$ and the leaf index appended, a 132-byte input: without $e$, a signature of $M$ at one leaf index would predict the randomizer at another, and a search against the predicted digests of many signed messages would forge with probability about $q/2^{113}$. The randomizer is $R_0$ plus the least $i<2^{32}$ for which the digest of step~4 is a codeword, both read as 144-bit big-endian integers:
 \[
-  R_0=\trunc{\Keccak(\skprf\cat P\cat M')}{n},\qquad R=\BE_{144}\bigl((\BE^{-1}(R_0)+i)\bmod2^{144}\bigr).
+  R_0=\trunc{\Keccak(\skprf\cat P\cat M'\cat\BE_{32}(e))}{n},\qquad R=\BE_{144}\bigl((\BE^{-1}(R_0)+i)\bmod2^{144}\bigr).
 \]
 Taking the least $i$ makes signing deterministic: signing a message again at the same leaf index gives the same signature. A trial costs two permutations, as the digest's input fills one block and its padding a second.
 
@@ -183,7 +183,7 @@ The verifier computes $D$ (step~4), rejects unless it is a codeword, recomputes 
 \]
 so a signature grinds $1/p\approx129\,958$ randomizers on average, and all $2^{32}$ trials fail with probability below $\exp(-2^{15})$. Signing then costs 1 for the keys, 1 for $R_0$, 10 for the chain starts and 147 chain steps. A signer that keeps the nodes from level 10 up recomputes the rest of a path from $2^{10}$ one-time keys, in $237\cdot2^{10}-1$ permutations.
 
-\paragraph{Domain separation.} Keccak-256 and SHAKE256 are different functions. Calls of one function differ by their address type and fields: those of SHAKE256 have types 5, 8 and 9, and an addressed Keccak-256 input is $P$, then an address whose type names the call and whose fields name its position. The randomizer and digest calls have no address but lengths no other call has: 128 and 136 bytes, an addressed Keccak-256 input having 58, 76 or 1336. The secret $S$ enters only SHAKE256, and $\skprf$ only the randomizer, which the verifier never computes.
+\paragraph{Domain separation.} Keccak-256 and SHAKE256 are different functions. Calls of one function differ by their address type and fields: those of SHAKE256 have types 5, 8 and 9, and an addressed Keccak-256 input is $P$, then an address whose type names the call and whose fields name its position. The randomizer and digest calls have no address but lengths no other call has: 132 and 136 bytes, an addressed Keccak-256 input having 58, 76 or 1336. The secret $S$ enters only SHAKE256, and $\skprf$ only the randomizer, which the verifier never computes.
 
 \section{Security}
 \label{sec:security}
