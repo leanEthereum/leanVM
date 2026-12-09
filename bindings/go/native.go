@@ -3,10 +3,10 @@
 // Package leanpq provides Go bindings for leanXMSS and leanSPHINCS signatures, their recursive
 // aggregation, and the consensus VRF.
 //
-// On Linux amd64 and arm64, leanSPHINCS verification runs the pinned 144-bit assembly, whose
-// machine-code proof is being redone, and the final link must keep its instructions as they are.
-// cgo does not allow -Wl,--no-relax in #cgo LDFLAGS, so set it for every go build, go test and go
-// install that links this package:
+// On Linux amd64 and arm64, leanSPHINCS verification runs machine code whose instructions are
+// proved in Lean, and the final link must keep them as they are. cgo does not allow
+// -Wl,--no-relax in #cgo LDFLAGS, so set it for every go build, go test and go install that links
+// this package:
 //
 //	CGO_LDFLAGS=-Wl,--no-relax go build ./...
 //
@@ -15,7 +15,8 @@
 //	go build -ldflags='-linkmode=external -extldflags=-Wl,--no-relax' ./...
 //
 // Without the flag, a plain go build on amd64 with GNU ld gives a binary that works but does not
-// hold the pinned code:
+// hold the proved code. Check a binary with check-linked-elf-x64 --wrappers checked
+// (check-linked-elf-arm on arm64), built in formal/lean_sig_asm:
 // https://github.com/leanEthereum/leanVM/tree/main/bindings#verified-leansphincs-notes-linux
 package leanpq
 

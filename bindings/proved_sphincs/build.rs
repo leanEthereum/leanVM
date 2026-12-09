@@ -1,12 +1,11 @@
-//! Build script that checks against `SHA256SUMS`, assembles, and localizes the pinned 144-bit
-//! leanSPHINCS assembly on Linux. The assembly is reproducible from the Rust
-//! (`formal/lean_sig_asm/rustc/build.sh --check`); its machine-code proof is being redone.
+//! Build script that verifies, assembles, and localizes the proved leanSPHINCS assembly on Linux.
 //!
 //! Platform notes for Linux `AArch64` consumers:
 //! - `signatures-aarch64.s` does not emit `bti c` landing pads or `GNU_PROPERTY_AARCH64_FEATURE_1_BTI`
 //!   notes. Direct `bl` calls from Rust wrappers work; indirect calls under enforced BTI require care.
 //! - Statically linked `AArch64` executables whose `.text` exceeds 128 MiB may cause the linker to
-//!   insert branch veneers (clobbering `x16`/`x17`), which change the pinned bytes.
+//!   insert branch veneers (clobbering `x16`/`x17`). Run `check-linked-elf-arm` (built in
+//!   `formal/lean_sig_asm`) on final statically linked binaries to verify exact proved bytes.
 
 use std::env;
 use std::fs;
@@ -95,7 +94,7 @@ fn main() {
         let mut clang_cmd = Command::new(&clang);
         clang_cmd.arg(format!("--target={clang_target}"));
         if target_arch == "x86_64" {
-            // Emit R_X86_64_GOTPCREL instead of GOTPCRELX so lld never rewrites pinned GOT
+            // Emit R_X86_64_GOTPCREL instead of GOTPCRELX so lld never rewrites proved GOT
             // loads/calls into `lea` or `addr32 call`. Note: GNU ld.bfd can still relax
             // R_X86_64_GOTPCREL on local or hidden symbols in both executables and `-shared` links
             // unless `-Wl,--no-relax` is passed at link time.

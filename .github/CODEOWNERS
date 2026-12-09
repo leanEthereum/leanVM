@@ -5,6 +5,7 @@
 
 # CI
 /.github/workflows/sig-asm-proofs.yml @codygunton @dhsorens
+/.github/workflows/linked-elf-checkers-aarch64.yml @codygunton @dhsorens
 /.github/actions/proved-assembly/ @codygunton @dhsorens
 
 # Assembly-route statements, root witnesses, and transitive pure statement dependencies
@@ -66,6 +67,7 @@
 /formal/lean_sig_asm/NativeRustcArm/KeccakF/Spec.lean @codygunton @dhsorens
 /formal/lean_sig_asm/NativeRustcArm/Hasher/Update.lean @codygunton @dhsorens
 /formal/lean_sig_asm/NativeRustcArm/Hasher/Finalize.lean @codygunton @dhsorens
+/formal/lean_sig_asm/NativeRustcArm/Hasher/Hash.lean @codygunton @dhsorens
 /formal/lean_sig_asm/NativeRustcX64.lean @codygunton @dhsorens
 /formal/lean_sig_asm/NativeRustcX64/Callees.lean @codygunton @dhsorens
 /formal/lean_sig_asm/NativeRustcX64/Rodata.lean @codygunton @dhsorens
@@ -75,3 +77,4 @@
 /formal/lean_sig_asm/NativeRustcX64/KeccakF/Spec.lean @codygunton @dhsorens
 /formal/lean_sig_asm/NativeRustcX64/Hasher/Update.lean @codygunton @dhsorens
 /formal/lean_sig_asm/NativeRustcX64/Hasher/Finalize.lean @codygunton @dhsorens
+/formal/lean_sig_asm/NativeRustcX64/Hasher/Hash.lean @codygunton @dhsorens

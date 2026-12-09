@@ -78,14 +78,12 @@ void lpq_sphincs_secret_key_destroy(lpq_sphincs_secret_key *key);
  * Returns 0 when the signature verifies; 1, with lpq_last_error set, when it does not or when an
  * input is null or of the wrong length; and 2 when Rust caught a panic.
  *
- * On Linux x86-64 and AArch64 the call runs the pinned 144-bit leanSPHINCS assembly
- * (formal/lean_sig_asm/rustc, reproducible from the Rust), whose machine-code proof is being
- * redone. The caller must uphold three premises of that proof. Each of the three input buffers
- * stays unchanged until the call returns (no other thread writes it), does not wrap around the end
- * of the address space, and does not overlap the stack that the call uses below the caller's stack
- * pointer.
+ * On Linux x86-64 and AArch64 the call runs the proved leanSPHINCS verifier, whose proof assumes
+ * three premises that the caller must uphold. Each of the three input buffers stays unchanged until
+ * the call returns (no other thread writes it), does not wrap around the end of the address space,
+ * and does not overlap the stack that the call uses below the caller's stack pointer.
  *
- * There the wrapper uses wrapperStackSize bytes of stack below its entry stack pointer:
+ * There the proved wrapper uses wrapperStackSize bytes of stack below its entry stack pointer:
  * 30176 on x86-64 and 30032 on AArch64 (formal/lean_sig_asm/SphincsAsm/Statement/{X64,Arm}.lean).
  * A caller on a custom stack reserves that, plus on x86-64 the 8-byte return address slot, plus
  * headroom for its own frames and this library's Rust frames between the call and the wrapper.

@@ -9,7 +9,7 @@
 # - crates/experimental_tiers' manifests, whose [lib] sections maturin drops: their sources lie
 #   outside them.
 # - formal/lean_sig_asm/rustc/{SHA256SUMS,asm/signatures-*.s,asm/wrapper-*.s}:
-#   bindings/proved_sphincs/build.rs checks and assembles the pinned Linux leanSPHINCS
+#   bindings/proved_sphincs/build.rs assembles and verifies the proved Linux leanSPHINCS
 #   assembly and its wrappers from these files.
 # - rust-toolchain.toml, with the channel of bindings/python/rust-toolchain.toml, rustup's minimal
 #   profile and only the llvm-tools component: pip builds from the sdist's root, and build.rs takes

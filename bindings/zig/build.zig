@@ -42,7 +42,7 @@ pub fn build(b: *std.Build) void {
             .imports = &.{.{ .name = "lean_pq", .module = lean_pq }},
         }),
     });
-    // On Linux aarch64, `lld` rewrites the pinned leanSPHINCS `adrp` and `add` pairs to `nop` and
+    // On Linux aarch64, `lld` rewrites the proved leanSPHINCS `adrp` and `add` pairs to `nop` and
     // `adr`, and Zig rejects `-Wl,--no-relax`. Zig's own linker keeps them.
     if (target.result.os.tag == .linux and target.result.cpu.arch == .aarch64) tests.use_lld = false;
     const run_tests = b.addRunArtifact(tests);
