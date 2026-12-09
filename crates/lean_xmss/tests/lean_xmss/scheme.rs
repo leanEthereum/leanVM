@@ -238,8 +238,18 @@ fn hash_layout() {
     let block = [&b"leanXMSS"[..], &[0, 0], &0u32.to_be_bytes(), &3u32.to_be_bytes()].concat();
     let keys = shake(&[&block, &prefix(9, 0, 0, 0)[N..], &seed], N + 32);
     assert_eq!(keys[..N], *pp);
-    // `R = R_0 + i`, big endian, `R_0` the first `n` bytes of Keccak-256(SK.prf | P | FRAME | M), `i < 2^32`.
-    let r_0 = keccak256::hash(&[&keys[N..], pp, &[0x00, 0x28], &context, &test_message()].concat());
+    // `R = R_0 + i`, big endian, `R_0` the first `n` bytes of Keccak-256(SK.prf | P | FRAME | M | BE32(e)), `i < 2^32`.
+    let r_0 = [
+        &keys[N..],
+        pp,
+        &[0x00, 0x28],
+        &context,
+        &test_message(),
+        &leaf_index.to_be_bytes(),
+    ]
+    .concat();
+    assert_eq!(r_0.len(), 132);
+    let r_0 = keccak256::hash(&r_0);
     let r = &bytes[4..4 + N];
     let int = |bytes: &[u8]| bytes.iter().fold(0u128, |v, &b| v << 8 | u128::from(b));
     assert_eq!(r[..2], r_0[..2]);

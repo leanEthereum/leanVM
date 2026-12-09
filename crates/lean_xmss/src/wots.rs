@@ -172,7 +172,7 @@ pub(crate) fn wots_sign(
     e: LeafIndex,
     message: &Message,
 ) -> Option<(Randomizer, [Digest; V])> {
-    let base = first_randomizer(sk_prf, pp, message);
+    let base = first_randomizer(sk_prf, pp, e, message);
     let input = digest_input(&[0; RANDOMIZER_LEN], pp, root, e, message);
     let (c, x) = least_trial(&input, &base)?;
     Some((randomizer_plus(&base, c), wots_open(pp, seed, e, &x)))
@@ -264,7 +264,7 @@ pub(crate) mod tests {
     /// the end of its batch.
     fn admissible_in_first_batch(message: &Message) -> (u64, Vec<u64>) {
         let (sk_prf, pp, root, e) = least_trial_key();
-        let base = first_randomizer(&sk_prf, &pp, message);
+        let base = first_randomizer(&sk_prf, &pp, e, message);
         let admissible =
             |c: &u64| codeword(&message_digest(&randomizer_plus(&base, *c), &pp, &root, e, message)).is_some();
         let (least, x) = least_trial(&digest_input(&[0; RANDOMIZER_LEN], &pp, &root, e, message), &base).unwrap();
@@ -298,7 +298,7 @@ pub(crate) mod tests {
             "two codewords in one batch"
         );
         let (sk_prf, pp, root, e) = least_trial_key();
-        let base = first_randomizer(&sk_prf, &pp, &message);
+        let base = first_randomizer(&sk_prf, &pp, e, &message);
         assert_eq!(
             wots_sign(&pp, &root, &[7; 32], &sk_prf, e, &message).unwrap().0,
             randomizer_plus(&base, least)
@@ -310,7 +310,18 @@ pub(crate) mod tests {
     }
 
     /// The fixture of [`sign_takes_the_least_trial`].
-    const LEAST_TRIAL_MESSAGE: u32 = 7753;
+    const LEAST_TRIAL_MESSAGE: u32 = 6892;
+
+    /// The first randomizer binds the leaf index: one key's first randomizers of one message at two leaf indices differ.
+    #[test]
+    fn first_randomizer_binds_the_leaf_index() {
+        let (sk_prf, pp, _, e) = least_trial_key();
+        let message = least_trial_message(0);
+        assert_ne!(
+            first_randomizer(&sk_prf, &pp, e, &message),
+            first_randomizer(&sk_prf, &pp, e + 1, &message)
+        );
+    }
 
     /// A trial's randomizer carries across its 128-bit word and wraps at `2^144`.
     #[test]
