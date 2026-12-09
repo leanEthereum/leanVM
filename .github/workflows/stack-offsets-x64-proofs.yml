@@ -1,0 +1,80 @@
+name: Stack offsets x86-64 proofs
+
+# The proofs of the x86-64 `stack_offsets` fixture over upstream Kraken (`formal/stack_offsets_x64`), and their checks,
+# in one job: the scanners, the build, the replay that checks the body's instruction encodings against GNU binutils,
+# the axiom footprint, and the kernel replay of every module of the project and of its Kraken closure. `lean.yml` calls it (job `lean-stack-offsets-x64-formalization`).
+on:
+  workflow_call:
+    inputs:
+      cold:
+        description: Build from nothing, as `lean.yml`'s nightly run does
+        type: boolean
+        default: false
+      # `false` skips the job inside this workflow, so that its check keeps one name,
+      # `lean-stack-offsets-x64-formalization / proofs`, whether it runs or is skipped.
+      run:
+        description: Run the proofs (`lean.yml`'s job selection)
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+# As `lean.yml`, whose environment a called workflow does not inherit (`COLD`: no Lake build restored or saved).
+env:
+  LEAN_ABORT_ON_PANIC: "1"
+  COLD: ${{ github.event_name == 'schedule' || inputs.cold }}
+
+jobs:
+  proofs:
+    if: inputs.run
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - name: Forbid proof escapes and kernel-skipping options
+        run: |
+          python3 -I formal/tools/escape-scan.py formal/stack_offsets_x64
+          python3 -I formal/tools/lakefile-scan.py formal
+      - name: Restore the Lake build
+        if: env.COLD != 'true'
+        id: lake-cache
+        uses: actions/cache/restore@v4
+        with:
+          path: formal/stack_offsets_x64/.lake
+          key: lake-stack-offsets-x64-${{ runner.os }}-${{ hashFiles('formal/stack_offsets_x64/lean-toolchain', 'formal/stack_offsets_x64/lake-manifest.json', 'formal/stack_offsets_x64/lakefile.toml') }}-${{ hashFiles('formal/stack_offsets_x64/**/*.lean') }}
+          restore-keys: lake-stack-offsets-x64-${{ runner.os }}-${{ hashFiles('formal/stack_offsets_x64/lean-toolchain', 'formal/stack_offsets_x64/lake-manifest.json', 'formal/stack_offsets_x64/lakefile.toml') }}-
+      - uses: leanprover/lean-action@v1
+        with:
+          lake-package-directory: formal/stack_offsets_x64
+          use-github-cache: false
+          build: false
+      - name: Build the proofs
+        run: (cd formal/stack_offsets_x64 && lake build)
+      # Again with the packages that the build fetched (Kraken's checkout among them).
+      - name: Forbid kernel-skipping options in the fetched lakefiles
+        run: python3 -I formal/tools/lakefile-scan.py formal
+      # The encoding replay assembles with the runner's GNU as; the README names the version that passes it.
+      - name: Log the binutils versions
+        run: |
+          as --version | head -n 1
+          ld --version | head -n 1
+      - name: Replay the encodings
+        run: formal/stack_offsets_x64/replay/replay-body.sh
+      # Every declaration of the project (`StackOffsetsX64.*`) depends on Lean's three standard axioms at most, and
+      # each result that its README presents exists, as `check-all.sh` checks it.
+      - name: Check the axiom footprint
+        working-directory: formal/stack_offsets_x64
+        run: |
+          modules=$(find StackOffsetsX64 -name '*.lean' | sed 's/\.lean$//; s,/,.,g' | sort | paste -sd ' ' -)
+          lake env bash ../tools/axiom-footprint.sh stack_offsets_x64 "StackOffsetsX64 $modules" 'StackOffsetsX64.*' \
+            StackOffsetsX64.Body.bodyTextAt StackOffsetsX64.Body.bodyStep StackOffsetsX64.Body.bodyBranchTargets \
+            StackOffsetsX64.Body.bodyCallTargets StackOffsetsX64.Body.bodyBsrNonzero StackOffsetsX64.Body.bodyBsrZero
+      - name: Replay every module through the kernel
+        run: formal/tools/kernel-replay.sh --jobs "$(nproc)" formal/stack_offsets_x64
+      - name: Save the Lake build
+        if: github.ref == 'refs/heads/main' && steps.lake-cache.outputs.cache-hit != 'true' && env.COLD != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: formal/stack_offsets_x64/.lake
+          key: ${{ steps.lake-cache.outputs.cache-primary-key }}

@@ -510,10 +510,22 @@ jobs:
       cold: ${{ inputs.cold == true }}
       run: ${{ needs.changes.outputs.sig_asm != 'false' }}
 
+  # The proofs of the x86-64 `stack_offsets` fixture over upstream Kraken (`formal/stack_offsets_x64`): their build and
+  # every check of it, in their own workflow. The job id names the required check, skipped as
+  # `lean-sig-asm-formalization` is.
+  lean-stack-offsets-x64-formalization:
+    needs: changes
+    if: ${{ !cancelled() }}
+    uses: ./.github/workflows/stack-offsets-x64-proofs.yml
+    with:
+      cold: ${{ inputs.cold == true }}
+      run: ${{ needs.changes.outputs.stack_offsets_x64 != 'false' }}
+
   # A failed nightly run opens an issue, or comments on the open one.
   nightly-failure:
     needs: [ changes, lean-scans, statement, common, lean-xmss-formalization, lean-sphincs-formalization,
-             lean-da-formalization, lean-vm-formalization, lean-sig-asm-formalization ]
+             lean-da-formalization, lean-vm-formalization, lean-sig-asm-formalization,
+             lean-stack-offsets-x64-formalization ]
     if: failure() && github.event_name == 'schedule'
     runs-on: ubuntu-latest
     permissions:
