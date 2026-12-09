@@ -79,6 +79,15 @@ theorem flatSphincsClaim_c0_le (c : LeanSphincsClaim) (tail : List ℕ) :
   simp only [flatSphincsClaim, Vector.length_toList] at h1 h2 ⊢
   dl_omega
 
+/-- A key's digest's bytes and a message's, `32` each. -/
+theorem flatClaim_c0_le (c : Claim) (tail : List ℕ) :
+    flatClaim.c0.price c tail + 500 + 600 * tail.length ≤ 600 * (flatClaim c tail).length := by
+  obtain ⟨h1, -⟩ := flatBytes_c0_le c.2.bytes.toList tail
+  obtain ⟨h2, -⟩ := flatBytes_c0_le c.1.toList (flatBytes c.2.bytes.toList tail)
+  rw [flatClaim.c0.price_eq]
+  simp only [flatClaim, Vector.length_toList] at h1 h2 ⊢
+  dl_omega
+
 /-! ## Walks over lists -/
 
 /-- A walk's element written: its price within its share but `150`, at least one number. -/
@@ -95,34 +104,18 @@ theorem flatEs_c0_le : ∀ (l : List E) (tail : List ℕ),
     simp only [flatEs, flatE, List.length_cons, Nat.lt_add_one, ↓reduceIte] at h3 ⊢
     constructor <;> dl_omega
 
-theorem flatXmssClaims_c0_le : ∀ (l : List LeanXmssClaim) (tail : List ℕ),
-    flatXmssClaims.c0.price l tail + 150 * l.length + 600 * tail.length ≤
-        600 * (flatXmssClaims l tail).length + 54 ∧
-      l.length + tail.length ≤ (flatXmssClaims l tail).length
+theorem flatClaims_c0_le : ∀ (l : List Claim) (tail : List ℕ),
+    flatClaims.c0.price l tail + 150 * l.length + 600 * tail.length ≤
+        600 * (flatClaims l tail).length + 54 ∧
+      l.length + tail.length ≤ (flatClaims l tail).length
   | [], tail => by
-    rw [flatXmssClaims.c0.price_eq]; simp only [flatXmssClaims, List.length_nil]
+    rw [flatClaims.c0.price_eq]; simp only [flatClaims, List.length_nil]
     constructor <;> dl_omega
   | x :: l, tail => by
-    obtain ⟨h1, h2⟩ := flatXmssClaims_c0_le l tail
-    have h3 := flatXmssClaim_c0_le x (flatXmssClaims l tail)
-    rw [flatXmssClaims.c0.price_eq]
-    simp only [flatXmssClaims, flatXmssClaim, List.length_cons, Nat.lt_add_one,
-      ↓reduceIte] at h3 ⊢
-    constructor <;> dl_omega
-
-theorem flatSphincsClaims_c0_le : ∀ (l : List LeanSphincsClaim) (tail : List ℕ),
-    flatSphincsClaims.c0.price l tail + 150 * l.length + 600 * tail.length ≤
-        600 * (flatSphincsClaims l tail).length + 54 ∧
-      l.length + tail.length ≤ (flatSphincsClaims l tail).length
-  | [], tail => by
-    rw [flatSphincsClaims.c0.price_eq]; simp only [flatSphincsClaims, List.length_nil]
-    constructor <;> dl_omega
-  | x :: l, tail => by
-    obtain ⟨h1, h2⟩ := flatSphincsClaims_c0_le l tail
-    have h3 := flatSphincsClaim_c0_le x (flatSphincsClaims l tail)
-    rw [flatSphincsClaims.c0.price_eq]
-    simp only [flatSphincsClaims, flatSphincsClaim, List.length_cons, Nat.lt_add_one,
-      ↓reduceIte] at h3 ⊢
+    obtain ⟨h1, h2⟩ := flatClaims_c0_le l tail
+    have h3 := flatClaim_c0_le x (flatClaims l tail)
+    rw [flatClaims.c0.price_eq]
+    simp only [flatClaims, flatClaim, List.length_cons, Nat.lt_add_one, ↓reduceIte] at h3 ⊢
     constructor <;> dl_omega
 
 theorem flatEPairs_c0_le : ∀ (l : List (E × E)) (tail : List ℕ),
@@ -166,10 +159,10 @@ theorem flatStatement_c0_le (s : NodeStatement) (tail : List ℕ)
   obtain ⟨h1, h2⟩ := flatEs_c0_le s.deferredClaim.bytecodePoint
     (flatE s.deferredClaim.bytecodeValue tail)
   have hD := flatDigest_c0_le s.claims.daDigest (flatBytecodeClaim s.deferredClaim tail)
-  obtain ⟨h3, h4⟩ := flatSphincsClaims_c0_le s.claims.sphincs
+  obtain ⟨h3, h4⟩ := flatClaims_c0_le s.claims.sphincs
     (flatDigest s.claims.daDigest (flatBytecodeClaim s.deferredClaim tail))
-  obtain ⟨h5, h6⟩ := flatXmssClaims_c0_le s.claims.xmss (s.claims.sphincs.length ::
-    flatSphincsClaims s.claims.sphincs
+  obtain ⟨h5, h6⟩ := flatClaims_c0_le s.claims.xmss (s.claims.sphincs.length ::
+    flatClaims s.claims.sphincs
       (flatDigest s.claims.daDigest (flatBytecodeClaim s.deferredClaim tail)))
   simp only [flatBytecodeClaim, flatDigest, flatE, List.length_cons] at *
   have l1 := length_c0_le s.claims.xmss (by omega)
@@ -230,7 +223,7 @@ theorem flatXmssRaws_c0_le : ∀ (l : List (LeanXmssClaim × LeanXmss.Signature)
     rw [flatXmssRaws.c0.price_eq]; simp only [flatXmssRaws, List.length_nil]
     constructor <;> dl_omega
   | x :: l, tail => by
-    have hn : LeanXmss.signatureByteCount = 1894 := rfl
+    have hn : LeanXmss.signatureByteCount = 1556 := rfl
     obtain ⟨h1, h2⟩ := flatXmssRaws_c0_le l tail
     obtain ⟨h3, h3'⟩ := flatBytes_c0_le x.2.bytes.toList (flatXmssRaws l tail)
     have h4 := flatXmssClaim_c0_le x.1 (flatBytes x.2.bytes.toList (flatXmssRaws l tail))
@@ -248,7 +241,7 @@ theorem flatSphincsRaws_c0_le : ∀ (l : List (LeanSphincsClaim × Sphincs.Signa
     rw [flatSphincsRaws.c0.price_eq]; simp only [flatSphincsRaws, List.length_nil]
     constructor <;> dl_omega
   | x :: l, tail => by
-    have hn : Sphincs.signatureByteCount = 9930 := rfl
+    have hn : Sphincs.signatureByteCount = 7740 := rfl
     obtain ⟨h1, h2⟩ := flatSphincsRaws_c0_le l tail
     obtain ⟨h3, h3'⟩ := flatBytes_c0_le x.2.bytes.toList (flatSphincsRaws l tail)
     have h4 := flatSphincsClaim_c0_le x.1 (flatBytes x.2.bytes.toList (flatSphincsRaws l tail))

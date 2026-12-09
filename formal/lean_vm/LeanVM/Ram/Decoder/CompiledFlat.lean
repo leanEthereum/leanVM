@@ -23,6 +23,10 @@ open LeanVM.Parameters LeanVM.Semantics
 
 open LeanVM.Ram.Lang.Flat
 
+-- The `KECCAK` rows' loop, by its count: the compiler would otherwise try the earlier parameters'
+-- measures first.
+ram_measure readRows := fun _ n _ ↦ n
+
 ram_compile readDecoderInputC := readDecoderInput
 
 ram_given layerAtC := layerAt_ramRuns
@@ -30,12 +34,6 @@ ram_given layerAtC := layerAt_ramRuns
 ram_compile flatDecodingC := flatDecoding
 
 ram_compile bytesOntoC measure fun k _ _ ↦ k := bytesOnto
-
-ram_compile cellPairBytesC := cellPairBytes
-
-ram_compile valueBytesOntoC := valueBytesOnto
-
-ram_compile keyBytesC := keyBytes
 
 ram_compile xmssSigBytesC := xmssSigBytes
 

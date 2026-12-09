@@ -5,6 +5,7 @@ public import LeanVM.Guest.B1.Sig.Bytes
 import LeanVM.Ram.Lang.Flat.Read
 import LeanVM.ToMathlib.List
 public import LeanVM.Guest.DecodeR.Cells
+public import LeanVM.Ram.Lang.Encoding
 import LeanVM.Ram.Compiler
 import LeanVM.Guest.Fast.GLanesCheck
 import LeanVM.Ram.Rules.Flat
@@ -18,7 +19,7 @@ The encodings of the fast decoder's types, its tables as literals of the program
 the preconditions, `open_stacked`'s tables, the sites' cells, the queries' shapes), the forms the
 compiler reads (the entry map's constants and `osMaxCalls` as numbers, a query shape from its
 table, a cell's bits as their number), and the measures of the recursions the compiler cannot
-find, and keys, messages and signatures as the bytes `Ram/Decoder/Bytes.lean` writes. It extends
+find, and signatures as the bytes `Ram/Decoder/Bytes.lean` writes. It extends
 the extractor's chain (`Ram/Extractor/CompiledEntry.lean`): the decoder's
 functions follow the extractor's, share its compiled library and its rewrites, and their chains'
 names (`f.c<k>`) do not collide with its.
@@ -37,6 +38,11 @@ ram_enc LeanVM.Guest.Fast.WhirTabs
 ram_enc LeanVM.Guest.B1.Oq
 ram_enc LeanVM.Guest.B1.OqShape
 ram_enc LeanVM.Guest.DecodeR.CellTabs
+ram_enc LeanVM.Guest.End.DecoderPcs
+ram_enc LeanVM.Guest.B1.Sig.XSlot
+ram_enc LeanVM.Guest.B1.Sig.SpSlot
+ram_enc LeanVM.Guest.B1.Sig.XName
+ram_enc LeanVM.Guest.B1.Sig.SphName
 ram_enc LeanVM.Protocol.Compile.Read
 
 /-! ## The tables, literals of the program
@@ -57,11 +63,35 @@ theorem preTable_enc :
   encodeValue_array _
 
 open Sites in
-ram_literal preTable_enc Fast.gLanes Fast.osWordsTab Fast.osCallsTab mainRowCells xmssWordsCells
-  xmssStartsCells xmssSibsCells sphincsWordsCells forsSecretsCells forsSibsCells layerSibsCells
-  wotsGroupsCells wotsStartsCells daWordsCells aggWordsCells verifySubWordsCells
+ram_literal preTable_enc Fast.gLanes Fast.osWordsTab Fast.osCallsTab mainRowCells xmssFrameCells
+  sphincsFrameCells layerFrameCells daWordsCells aggWordsCells verifySubWordsCells
   osWord9Cells osCallWordsCells lqWordsCells oqFnOddCells oqFnSibsCells oqFnArgsCells
   oqLoopL0Cells oqLoopHeadsCells oqLoopRowsCells oqLoopSibsCells l0RowCellsCells l0RowsCellsCells
+
+/-! ## The signature checks' tables
+
+The positions of their `KECCAK` instructions (`Fast.xmssPcs`, `Fast.sphincsPcs`), literals; the
+lengths of their owner tables, numbers. -/
+
+theorem xmssPcs_enc :
+    encodeValue Data.xmssPcs = .array (Data.xmssPcs.toList.map encodeValue).toArray :=
+  encodeValue_array _
+
+theorem sphincsPcs_enc :
+    encodeValue Data.sphincsPcs = .array (Data.sphincsPcs.toList.map encodeValue).toArray :=
+  encodeValue_array _
+
+ram_literal xmssPcs_enc sphincsPcs_enc
+
+theorem xmssWordsList_length : Fast.xmssWordsList.length = 111 := rfl
+
+theorem spWordsList_length : Fast.spWordsList.length = 83 := rfl
+
+theorem spLayerWordsList_length : Fast.spLayerWordsList.length = 100 := rfl
+
+ram_rewrite xmssWordsList_length
+ram_rewrite spWordsList_length
+ram_rewrite spLayerWordsList_length
 
 /-! ## The powers of `g`, off two tables
 
@@ -146,13 +176,14 @@ ram_rewrite oqShapeAt_eq
 ram_measure LeanVM.Extraction.Fast.mergeNewer := fun _ _ _ a b ↦ a.length + b.length
 ram_measure LeanVM.Guest.Fast.lowerBound := fun _ _ lo hi ↦ hi - lo
 ram_measure LeanVM.Extraction.Fast.findLane := fun _ _ lo hi ↦ hi - lo
-ram_measure digestsBytesFrom := fun n _ _ i _ ↦ n - i
+ram_measure digestsBytesFrom := fun n _ i _ ↦ n - i
+ram_measure spDigestsBytesFrom := fun n _ i _ ↦ n - i
 ram_measure forsBytesFrom := fun _ i _ ↦ Sphincs.forsTreeCount - i
 ram_measure layersBytesFrom := fun _ i _ ↦ Sphincs.layerCount - i
 
 ram_rewrite LeanVM.Ram.Lang.Flat.layers_eq_layerAt
 
-/-! ## A cell's bits, a value's, as their number -/
+/-! ## A cell's bits, as their number -/
 
 /-- A cell's `128` bits, as their number. -/
 theorem cellVal_eq (c : E) :
@@ -168,21 +199,47 @@ theorem cellPairVal_eq (lo hi : E) : B1.Sig.cellPairVal lo hi =
     Nat.shiftLeft_eq, mul_comm, Value.two_pow_mul_or (B1.Sig.cellNat_lt lo)]
   simp only [BitVec.toNat_ofFin]; omega
 
-/-- An 18-byte value of two cells (`B1.Sig.valueOf`), as its number. -/
-theorem valueOf_eq (lo tail : E) : B1.Sig.valueOf lo tail =
-    BitVec.ofFin ⟨B1.Sig.cellNat lo + 2 ^ 128 * (B1.Sig.cellNat tail % 2 ^ 16), by
-      have := B1.Sig.cellNat_lt lo; have := Nat.mod_lt (B1.Sig.cellNat tail) (by norm_num : 0 < 2 ^ 16)
-      omega⟩ :=
-  BitVec.eq_of_toNat_eq (by rw [B1.Sig.toNat_valueOf]; rfl)
-
 ram_rewrite cellVal_eq
 ram_rewrite cellPairVal_eq
-ram_rewrite valueOf_eq
 
-/-! ## Keys, messages and signatures as bytes (`Ram/Decoder/Bytes.lean`) -/
+/-! ## Signatures as bytes (`Ram/Decoder/Bytes.lean`) -/
 
-ram_rewrite xmssClaimOf_eq
-ram_rewrite sphincsClaimOf_eq
+/-- Bytes' number, little-endian (`HashSig.ofLittleEndianBytes`'s fold). -/
+def leNum : List UInt8 → ℕ
+  | [] => 0
+  | b :: bs => b.toNat + 256 * leNum bs
+
+theorem foldr_leNum (bs : List UInt8) :
+    bs.foldr (fun byte acc ↦ byte.toNat + 256 * acc) 0 = leNum bs := by
+  induction bs with
+  | nil => rfl
+  | cons b bs ih => rw [List.foldr_cons, ih, leNum]
+
+/-- **A digest of its bytes**, as its number below `2^(8n)`. -/
+theorem ofLittleEndianBytes_eq (n : ℕ) (bs : List UInt8) :
+    HashSig.ofLittleEndianBytes n bs =
+      BitVec.ofFin ⟨leNum bs % 2 ^ (8 * n), Nat.mod_lt _ (Nat.two_pow_pos _)⟩ := by
+  apply BitVec.eq_of_toNat_eq
+  rw [HashSig.ofLittleEndianBytes, BitVec.toNat_ofNat, foldr_leNum, BitVec.toNat_ofFin]
+
+ram_rewrite ofLittleEndianBytes_eq
+ram_measure leNum := fun bs ↦ bs.length
+
+/-- A cell's bytes, off its number (`bytesOnto`). -/
+theorem toBytes_eq (x : E) : x.toBytes = bytesOnto 16 (B1.Sig.cellNat x) [] := by
+  rw [bytesOnto_cell, List.append_nil]
+  rfl
+
+ram_rewrite toBytes_eq
+
+/-- A stream window's bytes, off the two cells' numbers (`bytesOnto`). -/
+theorem streamWindow_eq (c : Fin 8) (a b : E) :
+    streamWindow c a b = ((bytesOnto 16 (B1.Sig.cellNat a) (bytesOnto 16 (B1.Sig.cellNat b) [])).drop
+      (2 * c.val)).take 18 := by
+  rw [bytesOnto_cell, bytesOnto_cell, List.append_nil]
+  rfl
+
+ram_rewrite streamWindow_eq
 ram_rewrite xmssToSignature_eq
 ram_rewrite sphincsToSignature_eq
 

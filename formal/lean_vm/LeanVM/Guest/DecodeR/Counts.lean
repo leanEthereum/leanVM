@@ -124,7 +124,7 @@ theorem written_mono (hv : ValidExecution guestProgram input t) {c : ℕ}
     (by have := hv.1.2.1; unfold maxLogMem at this; omega), t.memory, rfl⟩
   have MF := mainFacts_valid hv
   generalize End.mainValWith t.memory.read = σ at MF hc ⊢
-  obtain ⟨Kr, hK⟩ : ∃ Kr : ℕ → KidRec, ∀ c < lg σ 6, KidOk (Located.RLg t.memory)
+  obtain ⟨Kr, hK⟩ : ∃ Kr : ℕ → KidRec, ∀ c < lg σ 6, KidOk (Located.RLg t.memory t.keccakRows)
       t.memory.read σ c (Kr c) := by
     choose! Kr hK using kid_rec hm MF
     exact ⟨Kr, hK⟩

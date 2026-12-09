@@ -23,7 +23,8 @@ import LeanDa.EndRpm
 # The end theorems at the compiled programs
 
 `theorems_hold_of`: `Statement.Theorems` at the compiled extractor and decoder, `compile PE` and
-`compile PD`, from their facts (`ExtractorFacts`, `DecoderFacts` for `decode`) and the stack's
+`compile PD`, from their facts (`ExtractorFacts`, `DecoderFacts` for `decode` at the deployed
+positions, whose obligations `DecoderObligations` hold) and the stack's
 (`StackFacts`), the end statements of the random-permutation model from their VCVio forms
 (`Protocol/ExperimentRpm.lean`, `Guest/Batch/End.lean`, the schemes' and LeanDA's).
 `LeanVM.theorems_hold` is this at the compiled programs. `LeanVM.theorems_iff_vcv`:
@@ -36,13 +37,14 @@ open LeanVM.Ram.Lang (MachineProgram)
 
 /-- **Every end theorem** at the compiled extractor `PE` and decoder `PD`, from their facts. -/
 public theorem theorems_hold_of {PE PD : MachineProgram} (FE : ExtractorFacts PE)
-    (hS : StackFacts) (FD : DecoderFacts PD fun t ↦ Guest.End.decode t.memory) :
+    (hS : StackFacts) (hD : Guest.End.DecoderObligations Guest.End.decoderPcs)
+    (FD : DecoderFacts PD fun t ↦ Guest.End.decode Guest.End.decoderPcs t.memory t.keccakRows) :
     Statement.Theorems (leanVmKnowledgeExtractor := compile PE)
       (guestWitnessDecoder := compile PD) where
   leanVmKnowledgeSoundness :=
     LeanVM.knowledgeSoundness_extractorComputedBy (knowledgeSoundness_of_facts FE hS)
   leanVmCompleteness := LeanVM.completeness_of_vcv LeanVM.completeness_holds_vcv
-  guestKnowledgeSoundness := guestKnowledge_of_decode FD
+  guestKnowledgeSoundness := guestKnowledge_of_decode hD FD
   statementDigestBinds := LeanVM.Guest.Binding.digest_binds
   guestExecutionComplete := LeanVM.Guest.EndExec.guestExecution_complete_holds
   batchingSound := LeanVM.Guest.Batch.batchingSound_holds

@@ -413,6 +413,115 @@ theorem pcsOK_fillPcs {d : Dict} (hd : Fresh d tagEntries) : PcsOK (fillPcs d 0 
 theorem PcsOK.set {d : Dict} (hd : PcsOK d) (k : CallKey) (v : ℕ) : PcsOK (d.set (callAddr k) v) :=
   fun l hl ↦ by rw [Dict.get_set_of_ne _ _ (pcKey_ne_callAddr hl k), hd l hl]
 
+
+/-! ## The rows index -/
+
+/-- The rows index's tag. -/
+abbrev tagRows : ℕ := 2
+
+/-- The rows index's key of the registers `(pc, fp)`: their lanes, `pc`'s the low digit. -/
+def rowKey (pc fp : K) : ℕ := tagKey tagRows (laneCode pc + 2 ^ 64 * laneCode fp)
+
+theorem rowKey_inj {pc fp pc' fp' : K} (h : rowKey pc fp = rowKey pc' fp') : pc = pc' ∧ fp = fp' := by
+  have h := ((tagKey_inj (by decide) (by decide)).mp h).2
+  have h1 : laneCode pc < 2 ^ 64 := UInt64.toNat_lt_size _
+  have h2 : laneCode pc' < 2 ^ 64 := UInt64.toNat_lt_size _
+  have hp : laneCode pc = laneCode pc' := by omega
+  have hf : laneCode fp = laneCode fp' := by omega
+  exact ⟨laneCode_injective hp, laneCode_injective hf⟩
+
+theorem rowKey_ne_tag {t : ℕ} (ht : t < 256) (h : t ≠ tagRows) (pc fp : K) (k : ℕ) :
+    rowKey pc fp ≠ tagKey t k := fun hk ↦ h ((tagKey_inj (by decide) ht).mp hk).1.symm
+
+/-- A row's value packed: its bytes in base `256`, the first the lowest digit, a top digit `1`
+closing them (`packDigits`), so never `0`. -/
+def packRow (v : Vector UInt8 18) : ℕ := packDigits 256 (v.toList.map UInt8.toNat)
+
+/-- **The rows index**: each row's value packed at its registers' key, the first row's where
+several rows share their registers. -/
+def fileRows : Dict → List (Registers K × Vector UInt8 18) → Dict
+  | d, [] => d
+  | d, (r, v) :: R =>
+    fileRows (if d.get (rowKey r.pc r.fp) = 0 then d.set (rowKey r.pc r.fp) (packRow v) else d) R
+
+/-- `n` bytes of `c`, the lowest digit first. -/
+def unpackBytes : ℕ → ℕ → List UInt8
+  | 0, _ => []
+  | n + 1, c => UInt8.ofNat (c % 256) :: unpackBytes n (c / 256)
+
+/-- **The value of the row at `(pc, fp)`**, off the index: eighteen zeros if none. -/
+def rowValR (d : Dict) (pc fp : K) : List UInt8 :=
+  if d.get (rowKey pc fp) = 0 then List.replicate 18 0 else unpackBytes 18 (d.get (rowKey pc fp))
+
+theorem unpackBytes_packDigits : ∀ bs : List UInt8,
+    unpackBytes bs.length (packDigits 256 (bs.map UInt8.toNat)) = bs
+  | [] => rfl
+  | b :: bs => by
+    have hb : b.toNat < 256 := b.toNat_lt
+    rw [List.map_cons, packDigits, List.length_cons, unpackBytes,
+      show (b.toNat + 256 * packDigits 256 (bs.map UInt8.toNat)) % 256 = b.toNat by omega,
+      show (b.toNat + 256 * packDigits 256 (bs.map UInt8.toNat)) / 256 =
+        packDigits 256 (bs.map UInt8.toNat) by omega, unpackBytes_packDigits bs, UInt8.ofNat_toNat]
+
+theorem packRow_ne_zero (v : Vector UInt8 18) : packRow v ≠ 0 :=
+  Nat.pos_iff_ne_zero.mp (packDigits_pos (by decide) _)
+
+theorem unpackBytes_packRow (v : Vector UInt8 18) : unpackBytes 18 (packRow v) = v.toList := by
+  have h := unpackBytes_packDigits v.toList
+  rwa [Vector.length_toList] at h
+
+/-- The packed value of the first row at `(pc, fp)`, `0` if none. -/
+def firstRow (R : List (Registers K × Vector UInt8 18)) (pc fp : K) : ℕ :=
+  match R.find? (fun r ↦ decide (r.1 = ⟨pc, fp⟩)) with
+  | some r => packRow r.2
+  | none => 0
+
+/-- **The index files the first row**: where `d` held nothing, the first row's packed value. -/
+theorem get_fileRows : ∀ (R : List (Registers K × Vector UInt8 18)) (d : Dict) (pc fp : K),
+    (fileRows d R).get (rowKey pc fp) =
+      if d.get (rowKey pc fp) = 0 then firstRow R pc fp else d.get (rowKey pc fp)
+  | [], d, pc, fp => by simp [fileRows, firstRow]
+  | (r, v) :: R, d, pc, fp => by
+    rw [fileRows, get_fileRows R]
+    by_cases hr : r = ⟨pc, fp⟩
+    · subst hr
+      have hf : firstRow ((⟨pc, fp⟩, v) :: R) pc fp = packRow v := by simp [firstRow]
+      rw [hf]
+      by_cases h0 : d.get (rowKey pc fp) = 0
+      · simp [h0, packRow_ne_zero]
+      · simp [h0]
+    · have hk : rowKey r.pc r.fp ≠ rowKey pc fp := fun h ↦ hr (by
+        obtain ⟨h1, h2⟩ := rowKey_inj h
+        cases r
+        simp_all)
+      have hf : firstRow ((r, v) :: R) pc fp = firstRow R pc fp := by simp [firstRow, hr]
+      rw [hf]
+      split <;> simp [Dict.get_set_of_ne _ _ hk.symm]
+
+/-- The index leaves every other table. -/
+theorem get_fileRows_of_ne {t : ℕ} (ht : t < 256) (h : t ≠ tagRows) (k : ℕ) :
+    ∀ (R : List (Registers K × Vector UInt8 18)) (d : Dict),
+      (fileRows d R).get (tagKey t k) = d.get (tagKey t k)
+  | [], _ => rfl
+  | (r, v) :: R, d => by
+    rw [fileRows, get_fileRows_of_ne ht h k R]
+    split
+    · exact Dict.get_set_of_ne _ _ (rowKey_ne_tag ht h _ _ k).symm
+    · rfl
+
+/-- **Off a fresh index, the value read is the first row's.** -/
+theorem rowValR_fileRows {d : Dict} (hd : Fresh d tagRows) (R : List (Registers K × Vector UInt8 18))
+    (pc fp : K) : rowValR (fileRows d R) pc fp =
+      match R.find? (fun r ↦ decide (r.1 = ⟨pc, fp⟩)) with
+      | some r => r.2.toList
+      | none => List.replicate 18 0 := by
+  have h0 : d.get (rowKey pc fp) = 0 := hd _
+  rw [rowValR, get_fileRows, h0, ite_eq_left rfl]
+  unfold firstRow
+  split
+  · rw [ite_eq_right (packRow_ne_zero _), unpackBytes_packRow]
+  · rfl
+
 end
 
 end LeanVM.Guest.DecodeR

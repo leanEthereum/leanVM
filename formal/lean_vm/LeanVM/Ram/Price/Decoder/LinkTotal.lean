@@ -125,8 +125,9 @@ end LeanVM.Ram.Price.Dec
 
 The decoder's input (the program, then the execution, `Ram/Lang/Flat/Read.lean`'s
 `readDecoderInput`) read off an honest encoding in place: the memory `913` a number
-(`readMemory_c0_le`), the execution (`readExecution_c0_le`), **the input** at most `1100` a number
-(`readDecoderInputC_le`, the program's read `readProgram_price`).
+(`readMemory_c0_le`), the `KECCAK` rows `1000` (`readRows_price`), the execution
+(`readExecution_c0_le`), **the input** at most `1100` a number and `23100` a `KECCAK` instruction
+of the program (`readDecoderInputC_le`, the program's read `readProgram_price`).
 -/
 
 namespace LeanVM.Ram.Price.Dec
@@ -172,49 +173,93 @@ theorem readMemory_c0_le {κ : ℕ} {f : MemoryImage κ} {i : ℕ} (h : At A i (
   have : arrOfList (2 ^ κ) = 25 * 2 ^ κ + 34 := by simp only [arrOfList, LeanVM.Ram.A]
   dl_ops; dl_omega
 
-/-- **An execution read**: `913` a number. -/
-theorem readExecution_c0_le {prog : LeanIsaProgram} {t : Execution prog} {i : ℕ}
-    (h : At A i (CostMachine.encode t)) (hA : A.size < 2 ^ 190) (hκ : t.logMemorySize < 64) :
-    LeanVM.Ram.Lang.Flat.readExecution.c0.price prog A i ≤
-      913 * (CostMachine.encode t).length + 1000 := by
-  obtain ⟨κ, m, st⟩ := t
+/-- **A `KECCAK` row read**: at most `18000`. -/
+theorem readRow_price {i : ℕ} {x : Registers K × Vector UInt8 18}
+    (h : At A i (CostMachine.encode x)) (hA : A.size < 2 ^ 190) :
+    LeanVM.Ram.Lang.Flat.readRow.c0.price A i ≤ 18000 := by
+  obtain ⟨⟨pc, fp⟩, v⟩ := x
+  change At A i ((CostMachine.encode pc ++ CostMachine.encode fp) ++ CostMachine.encode v) at h
+  rw [CostMachine.encode_vector] at h
+  have hl : (v.toList.flatMap CostMachine.encode).length = 18 := by simp [List.length_flatMap]
   have hs := at_le_size h
-  change At A i ((κ :: CostMachine.encode m) ++ [st]) at h
-  change i + ((κ :: CostMachine.encode m) ++ [st]).length ≤ A.size at hs
-  change _ ≤ 913 * ((κ :: CostMachine.encode m) ++ [st]).length + 1000
-  rw [At.append, At.cons] at h
-  obtain ⟨⟨h0, h1⟩, h2⟩ := h
-  have hm := readMemory_c0_le h1 hA hκ
-  simp only [List.length_cons, List.length_append, List.length_nil] at h2 hs ⊢
-  have hlt : i < A.size := by omega
-  have hlt2 : i + 1 + (CostMachine.encode m).length < A.size := by omega
-  have hg := get_at (l := []) (show At A (i + 1 + (CostMachine.encode m).length) [st] by
-    rw [show i + 1 + (CostMachine.encode m).length = i + ((CostMachine.encode m).length + 1) by omega]
-    exact h2)
-  rw [readExecution.c0.price_eq]
-  simp only [hlt, ↓reduceIte, h0, readMemory_at h1, hlt2, hg]
+  simp only [List.length_append, len_k, hl] at hs
+  simp only [At.append, List.length_append, len_k, Nat.reduceAdd] at h
+  have hr := readBytes_at h.2
+  have hc := readBytes_price hA _ _ h.2
+  rw [Vector.length_toList] at hr hc
+  have c1 := readK_price h.1.1 hA
+  have c2 := readK_price h.1.2 hA
+  have : arrOfList 18 = 25 * 18 + 34 := by simp only [arrOfList, LeanVM.Ram.A]
+  rw [readRow.c0.price_eq]
+  simp only [readK_at h.1.1, len_k, readK_at h.1.2, Nat.add_assoc, Nat.reduceAdd, hr,
+    List.size_toArray, Vector.length_toList, ↓reduceDIte]
   ops3
   kit_omega [read_atoms]
 
-/-- **The decoder's input read**: `1100` a number. -/
+/-- **`KECCAK` rows read**: `1000` a number. -/
+theorem readRows_price (hA : A.size < 2 ^ 190) :
+    ∀ (l : List (Registers K × Vector UInt8 18)) i, At A i (l.flatMap CostMachine.encode) →
+      readRows.c0.price A l.length i ≤ 1000 * (l.flatMap CostMachine.encode).length + 200 :=
+  loop_price (fun n i ↦ readRows.c0.price A n i) 1000 200
+    (fun i ↦ by rw [readRows.c0.price_eq]; loop_zero) fun x xs i h ↦ by
+      have hs := at_le_size h
+      have hl := length_le_flatMap (fun x : Registers K × Vector UInt8 18 ↦ by
+        rw [len_row]; omega) xs
+      rw [At.append, len_row] at h
+      simp only [List.length_append, len_row] at hs
+      rw [readRows.c0.price_eq, len_row]
+      simp only [Nat.lt_add_one, ↓reduceIte, readRow_at h.1, len_row, readRows_at h.2]
+      have := readRow_price h.1 hA
+      ops3
+      kit_omega [read_atoms]
+
+/-- **An execution read**: `1000` a number. -/
+theorem readExecution_c0_le {prog : LeanIsaProgram} {t : Execution prog} {i : ℕ}
+    (h : At A i (CostMachine.encode t)) (hA : A.size < 2 ^ 190) (hκ : t.logMemorySize < 64) :
+    LeanVM.Ram.Lang.Flat.readExecution.c0.price prog A i ≤
+      1000 * (CostMachine.encode t).length + 1000 := by
+  obtain ⟨κ, m, st, rows⟩ := t
+  have hs := at_le_size h
+  rw [encode_execution] at h hs ⊢
+  simp only [At.append, At.cons, List.length_cons] at h
+  obtain ⟨⟨h0, h1⟩, h2, h3, h4⟩ := h
+  have h2' : A[i + 1 + (CostMachine.encode m).length]? = some st := by
+    simpa only [Nat.add_assoc, Nat.add_comm, Nat.add_left_comm] using h2
+  have h3' : A[i + 1 + (CostMachine.encode m).length + 1]? = some rows.length := by
+    simpa only [Nat.add_assoc, Nat.add_comm, Nat.add_left_comm] using h3
+  have h4' : At A (i + 1 + (CostMachine.encode m).length + 2)
+      (rows.flatMap CostMachine.encode) := by
+    have h4' : At A (i + 1 + (CostMachine.encode m).length + 1 + 1)
+        (rows.flatMap CostMachine.encode) := by
+      simpa only [Nat.add_assoc, Nat.add_comm, Nat.add_left_comm] using h4
+    exact h4'
+  have hm := readMemory_c0_le h1 hA hκ
+  have hr := readRows_price hA rows _ h4'
+  simp only [List.length_append, List.length_cons] at hs ⊢
+  have hlt : i < A.size := by omega
+  have hlt2 : i + 1 + (CostMachine.encode m).length < A.size := by omega
+  have hlt3 : i + 1 + (CostMachine.encode m).length + 1 < A.size := by omega
+  rw [readExecution.c0.price_eq]
+  simp only [hlt, ↓reduceIte, h0, readMemory_at h1, hlt2, h2', hlt3, h3', readRows_at h4']
+  ops3
+  kit_omega [read_atoms]
+
+/-- **The decoder's input read**: `1100` a number, `23100` a `KECCAK` instruction of the program. -/
 theorem readDecoderInputC_le (prog : LeanIsaProgram) (t : Execution prog)
     (hA : (CostMachine.encodeGuestWitnessDecoderInput prog t).length < 2 ^ 190)
     (hκ : t.logMemorySize < 64) :
     readDecoderInputC.price (CostMachine.encodeGuestWitnessDecoderInput prog t).toArray ≤
-      1100 * (CostMachine.encodeGuestWitnessDecoderInput prog t).length + 2000 := by
-  have h := at_whole (CostMachine.encodeGuestWitnessDecoderInput prog t)
-  have hA' : (CostMachine.encodeGuestWitnessDecoderInput prog t).toArray.size < 2 ^ 190 := by
+      1100 * (CostMachine.encodeGuestWitnessDecoderInput prog t).length +
+        23100 * keccakCount (List.ofFn prog.instructions) + 2000 := by
+  rw [encodeGuestWitnessDecoderInput_eq] at hA ⊢
+  have h := at_whole (CostMachine.encode prog ++ CostMachine.encode t)
+  have hA' : (CostMachine.encode prog ++ CostMachine.encode t).toArray.size < 2 ^ 190 := by
     simpa using hA
-  change At _ 0 (CostMachine.encode prog ++ CostMachine.encode t) at h
   rw [At.append, Nat.zero_add] at h
   have c1 := readProgram_price h.1 hA'
   have c2 := readExecution_c0_le h.2 hA' hκ
-  have hl : (CostMachine.encodeGuestWitnessDecoderInput prog t).length =
-      (CostMachine.encode prog).length + (CostMachine.encode t).length := by
-    simp [CostMachine.encodeGuestWitnessDecoderInput]
   rw [readDecoderInputC.price_eq]
-  simp only [readProgram_at h.1, Nat.zero_add, readExecution_at h.2]
-  rw [hl]
+  simp only [readProgram_at h.1, Nat.zero_add, readExecution_at h.2, List.length_append]
   kit_omega [read_atoms]
 
 end
@@ -229,7 +274,8 @@ an input of `n` numbers and an output of `o`, the decoder's function `0` costs a
 
   `1100·n + 600·o + 217700·S + (698 + readersWord)·2^κ + decConst`:
 
-the input read (`1100` a number), the baby-step tables (`2^33`, once), the powers table, the lane
+the input read (`1100` a number, `23100` each of the guest's at most `2^17` `KECCAK` instructions,
+`keccakCount_guest_le`), the baby-step tables (`2^33`, once), the powers table, the lane
 table (`698` a power, `2^max(κ, 19)` of them) and the pc table, the replay (`217700` a step, every
 bound off the lane table), the sites' cells, the readers and the children's walks (`readers_le`,
 `60` fallback logarithms of `dlB` each), the decoding flattened (`600` a number,
@@ -243,8 +289,9 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.DecodeR LeanVM
 
 @[expose] public section
 
-/-- The decoder's constant price: the baby-step tables, the readers', the rest. -/
-def decConst : ℕ := 2 ^ 33 + readersConst + 60 * dlB + 381600000
+/-- The decoder's constant price: the baby-step tables, the readers', the program's `KECCAK`
+instructions read, the rest. -/
+def decConst : ℕ := 2 ^ 33 + readersConst + 60 * dlB + 23100 * 2 ^ 17 + 381600000
 
 /-- **The decoder's price** on a valid execution of the guest. -/
 theorem decoderPrice_le {input : PublicInput} {t : Execution guestProgram}
@@ -258,8 +305,10 @@ theorem decoderPrice_le {input : PublicInput} {t : Execution guestProgram}
   have hℓ : guestProgram.logSize = 19 := guest_logSize
   have hm : max t.logMemorySize guestProgram.logSize < 64 := by omega
   have hn := LeanVM.Guest.End.decoderInput_length_le t
+  have hrows : t.keccakRows.length ≤ 2 ^ 30 := hv.2.2.2.1
   have hp30 : 2 ^ t.logMemorySize ≤ 2 ^ 30 := Nat.pow_le_pow_right (by omega) hκ
   have c1 := readDecoderInputC_le guestProgram t (by omega) (by omega)
+  have c0 : keccakCount (List.ofFn guestProgram.instructions) ≤ 131072 := keccakCount_guest_le
   have c2 := discreteLogTablesC_le
   have c3 := genPows_c0_le
   have c4 := tablesRC_le (d := Dict.empty) (fresh_empty tagEntries) hm

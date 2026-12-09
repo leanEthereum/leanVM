@@ -268,6 +268,21 @@ theorem logGTR_le (h : ReadOK d L dl₀ pdl₀ cW cL) (x : E) {b : ℕ} (hb : b 
     | succ k => simp only []; bound_ops; dl_omega
   · dl_omega
 
+/-- `logGTR` of each word of a list. -/
+theorem logGTList_le (h : ReadOK d L dl₀ pdl₀ cW cL) {b : ℕ} (hb : b < 2 ^ 64) :
+    ∀ l : List E, Auto.LeanVM.Guest.DecodeR.logGTList.c0.price d b l ≤ l.length * 700 + 60
+  | [] => by
+    rw [Auto.LeanVM.Guest.DecodeR.logGTList.c0.price_eq]
+    link_norm
+    omega
+  | x :: l => by
+    have := logGTR_le h x hb
+    have := logGTList_le h hb l
+    rw [Auto.LeanVM.Guest.DecodeR.logGTList.c0.price_eq]
+    simp only [List.length_cons, Nat.lt_add_one, ↓reduceIte]
+    link_norm
+    omega
+
 /-- The deferred claim off its cells. -/
 theorem deferOfCells_le (cs : List E) :
     Auto.LeanVM.Guest.B1.Main.deferOfCells.c0.price cs ≤ 22000 := by

@@ -206,12 +206,12 @@ theorem rawXmss_le (h : Reads d κ dl₀ pdl₀ Dl) {T : CellTabs} (hT : TabsSma
     have ih := rawXmss_le h hT L hx hla lx n (x * gen) (j + 1) (by omega)
     have hs := slotIn_lt hx j
     have := slotIn_le hx.marks tx.2 (e := j) (by omega)
-    have := cellPow_le (c := 6 * LeanVM.Guest.Fast.slotIn tx.1 tx.2 j) (k := 43) (by omega)
+    have := cellPow_le (c := 4 * LeanVM.Guest.Fast.slotIn tx.1 tx.2 j) (k := 42) (by omega)
       (by omega)
-    have := xmssAt_le h L (lx * addressOfIndex (6 * LeanVM.Guest.Fast.slotIn tx.1 tx.2 j))
+    have := xmssAt_le h L (lx * addressOfIndex (4 * LeanVM.Guest.Fast.slotIn tx.1 tx.2 j))
     have := fr_le (h L) (fn_idx% main_loop2) (x :: la) [] (w := 5) (by simp [hla]) (by omega)
     have := xmssSig_le h hT L (frR d (fn_idx% main_loop2) (x :: la) [])
-    have hn : LeanXmss.signatureByteCount = 1894 := rfl
+    have hn : LeanXmss.signatureByteCount = 1556 := rfl
     rw [rawXmssR.c0.price_eq]
     simp only [Nat.lt_add_one, ↓reduceIte, length_xmssSigBytes]
     bound_by [xmssSigBytes_le]
@@ -226,7 +226,7 @@ theorem rawSphincs_le (h : Reads d κ dl₀ pdl₀ Dl) {T : CellTabs} (hT : Tabs
     (L : MemoryImage κ)
     {ts : Array ℕ × Array ℕ} (hs : Region ts) (ls bb : E) {m : ℕ} (hm : m < 2 ^ 62) :
     ∀ (n j : ℕ), j + n < 2 ^ 62 →
-      rawSphincsR.c0.price T d L ts ls bb m n j ≤ n * 8100000 + 76
+      rawSphincsR.c0.price T d L ts ls bb m n j ≤ n * 6200000 + 76
   | 0, j, _ => by
     rw [rawSphincsR.c0.price_eq]
     simp only [Nat.rec_zero]
@@ -237,17 +237,17 @@ theorem rawSphincs_le (h : Reads d κ dl₀ pdl₀ Dl) {T : CellTabs} (hT : Tabs
     have ih := rawSphincs_le h hT L hs ls bb hm n (j + 1) (by omega)
     have hs' := slotIn_lt hs (m + j)
     have := slotIn_le hs.marks ts.2 (e := m + j) (by omega)
-    have := cellPow_le (c := 6 * LeanVM.Guest.Fast.slotIn ts.1 ts.2 (m + j)) (k := 43)
+    have := cellPow_le (c := 4 * LeanVM.Guest.Fast.slotIn ts.1 ts.2 (m + j)) (k := 42)
       (by omega) (by omega)
     have := sphincsAt_le h L
-      (ls.limb 0 * addressOfIndex (6 * LeanVM.Guest.Fast.slotIn ts.1 ts.2 (m + j)))
+      (ls.limb 0 * addressOfIndex (4 * LeanVM.Guest.Fast.slotIn ts.1 ts.2 (m + j)))
     have := fr_le (h L) (fn_idx% verify_sig_lean_sphincs)
-      [ls * ofK (addressOfIndex (6 * LeanVM.Guest.Fast.slotIn ts.1 ts.2 (m + j))), bb] []
+      [ls * ofK (addressOfIndex (4 * LeanVM.Guest.Fast.slotIn ts.1 ts.2 (m + j))), bb] []
       (w := 2) rfl (by omega)
     have := sphincsSig_le h hT L
-      (frR d (fn_idx% verify_sig_lean_sphincs) [ls * ofK (addressOfIndex (6 * LeanVM.Guest.Fast.slotIn ts.1 ts.2 (m + j))), bb]
+      (frR d (fn_idx% verify_sig_lean_sphincs) [ls * ofK (addressOfIndex (4 * LeanVM.Guest.Fast.slotIn ts.1 ts.2 (m + j))), bb]
         [])
-    have hn : Sphincs.signatureByteCount = 9930 := rfl
+    have hn : Sphincs.signatureByteCount = 7740 := rfl
     rw [rawSphincsR.c0.price_eq]
     simp only [Nat.lt_add_one, ↓reduceIte, length_sphincsSigBytes]
     bound_by [sphincsSigBytes_le]
@@ -265,9 +265,9 @@ theorem daOpt_le (h : Reads d κ dl₀ pdl₀ Dl) {T : CellTabs} (hT : TabsSmall
   have hmw : ∀ k, k < 2 ^ 64 → mwC.price T d L k ≤ 1074 + 1400 := fun k hk ↦ mw_le (h L) hT.main hk
   have := gLogR_le (h L) (mw T d L 7)
   have := gLogR_lt d dl₀ (mw T d L 7)
-  have := fr_le (h L) (fn_idx% da_verify) [mw T d L (val% «main» "byte_bits")] [mw T d L (val% «main» "root_0"), mw T d L (val% «main» "root_1"), mw T d L (val% «main» "z")] (w := 4) rfl
+  have := fr_le (h L) (fn_idx% da_verify) [mw T d L 61] [mw T d L (val% «main» "root_0"), mw T d L (val% «main» "root_1"), mw T d L (val% «main» "z")] (w := 4) rfl
     (by omega)
-  have := dvWit_le h hT L (frR d (fn_idx% da_verify) [mw T d L (val% «main» "byte_bits")] [mw T d L (val% «main» "root_0"), mw T d L (val% «main» "root_1"), mw T d L (val% «main» "z")])
+  have := dvWit_le h hT L (frR d (fn_idx% da_verify) [mw T d L 61] [mw T d L (val% «main» "root_0"), mw T d L (val% «main» "root_1"), mw T d L (val% «main» "z")])
   have := digestOfCells_le (mw T d L (val% «main» "root_0")) (mw T d L (val% «main» "root_1"))
   have := Ext.op_le_word (o := .equal) (a := gLogR d dl₀ (mw T d L 7)) (b := 1) (by omega)
     (by omega) (by decide)
@@ -401,10 +401,9 @@ theorem decWit_le (h : Reads d κ dl₀ pdl₀ Dl) {T : CellTabs} (hT : TabsSmal
   have h2 := gLogR_lt d dl₀ (mw T d L 2)
   have h5 := gLogR_lt d dl₀ (mw T d L 5)
   have := kids_le h hT L hrx hrs (pdl₀ := pdl₀) outs 0 (by omega)
-  have := rawXmss_le h hT L hrx (length_l2ArgsR (d := d) T L) ((mw T d L (val% «main» "lx_table")).limb 0)
+  have := rawXmss_le h hT L hrx (length_l2ArgsR (d := d) T L) ((mw T d L 47).limb 0)
     (gLogR d dl₀ (mw T d L 2)) 1 0 (by omega)
-  have := rawSphincs_le h hT L hrs (mw T d L (val% «main» "lean_sphincs_table"))
-    (mw T d L (val% «main» "byte_bits")) (m := gLogR d dl₀ (mw T d L 2))
+  have := rawSphincs_le h hT L hrs (mw T d L 48) (mw T d L 61) (m := gLogR d dl₀ (mw T d L 2))
     (by omega) (gLogR d dl₀ (mw T d L 5)) 0 (by omega)
   have := daOpt_le h hT L
   have := l2Args_le h hT L

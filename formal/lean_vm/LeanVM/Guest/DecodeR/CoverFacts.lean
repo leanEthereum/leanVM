@@ -62,7 +62,7 @@ variable {input : PublicInput} {t : Execution guestProgram}
 
 /-- **`main`'s facts on a valid execution**, at its valuation (`fp = 1`, `main`'s certificate). -/
 theorem mainFacts_valid (hv : ValidExecution guestProgram input t) :
-    MainFacts (Located.RLg t.memory) t.memory.read (End.mainValWith t.memory.read) := by
+    MainFacts (Located.RLg t.memory t.keccakRows) t.memory.read (End.mainValWith t.memory.read) := by
   have hm : MemOk t.memory.read := ⟨t.logMemorySize, hv.1.1,
     (by have := hv.1.2.1; unfold maxLogMem at this; omega), t.memory, rfl⟩
   have hU := unfolds_of_V (Located.unfoldsV_replay (End.b2SoundL End.endPending_proved) hv)

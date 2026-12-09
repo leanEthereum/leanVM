@@ -9,9 +9,9 @@ import LeanVM.Ram.Decoder.CompiledReplay
 /-!
 # The fast decoder compiled: the signatures, the DA matrix, the hints
 
-`Guest/DecodeR/Main.lean`, `Sphincs.lean`, `Da.lean`: a leanXMSS and a leanSPHINCS
-signature off their frames (`xmssSigR`, `sphincsSigR`), the direct DA check's matrix (`dvWitR`),
-the batching's hints (`aggHintsR`).
+`Guest/DecodeR/Main.lean`, `Sphincs.lean`, `Da.lean`: a raw leanXMSS and leanSPHINCS check off
+their frames and the rows index (`xmssCheckR`, `sphincsCheckR`), the direct DA check's matrix
+(`dvWitR`), the batching's hints (`aggHintsR`).
 -/
 
 namespace LeanVM.Ram.Decoder
@@ -22,16 +22,21 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.DecodeR LeanVM.Guest.Locate
 
 -- The recursions compiled on demand here, by the parameter they decrease: the compiler would
 -- otherwise try the earlier parameters' measures first, compiling the body and its callees for each.
-ram_measure LeanVM.Guest.DecodeR.wotsStartsFrom := fun _ _ _ _ _ _ _ n ↦ n
-ram_measure LeanVM.Guest.DecodeR.xmssStartsFrom := fun _ _ _ _ _ _ _ n ↦ n
-ram_measure LeanVM.Guest.DecodeR.wotsLogs := fun _ xs ↦ xs.length
-ram_measure LeanVM.Guest.DecodeR.fwSitesFrom := fun _ _ _ _ _ _ n ↦ n
+ram_measure LeanVM.Guest.DecodeR.logGTList := fun _ _ xs ↦ xs.length
+ram_measure LeanVM.Guest.DecodeR.xChainsR := fun _ _ _ _ n _ ↦ n
+ram_measure LeanVM.Guest.DecodeR.xSibsR := fun _ _ _ _ n _ ↦ n
+ram_measure LeanVM.Guest.DecodeR.forsSecretsR := fun _ _ _ _ n _ ↦ n
+ram_measure LeanVM.Guest.DecodeR.forsSibsR := fun _ _ _ _ _ n _ ↦ n
+ram_measure LeanVM.Guest.DecodeR.forsPathsR := fun _ _ _ _ n _ ↦ n
+ram_measure LeanVM.Guest.DecodeR.spChainsR := fun _ _ _ _ _ _ n _ ↦ n
+ram_measure LeanVM.Guest.DecodeR.spSibsR := fun _ _ _ _ _ _ _ n _ ↦ n
+ram_measure LeanVM.Guest.DecodeR.layersR := fun _ _ _ _ _ _ _ n _ ↦ n
 ram_measure dvRowR := fun _ _ _ _ _ _ _ _ n ↦ n
 ram_measure dvRowsR := fun _ _ _ _ _ _ _ n ↦ n
 
-ram_compile xmssSigRC := @xmssSigR
+ram_compile xmssCheckRC := @xmssCheckR
 
-ram_compile sphincsSigRC := @sphincsSigR
+ram_compile sphincsCheckRC := @sphincsCheckR
 
 ram_compile dvWitRC := @dvWitR
 
