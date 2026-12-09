@@ -91,7 +91,7 @@ type
 # The native records are these objects' bytes, so slices of them pass to the bridge as they are.
 static:
   doAssert sizeof(XmssSignedMessage) == 1966
-  doAssert sizeof(SphincsSignedMessage) == 10002
+  doAssert sizeof(SphincsSignedMessage) == 5718
   doAssert sizeof(LeanPqClaim) == 72
 
 # The `var` parameter is the hook signature both `--mm:refc` and `--mm:orc` accept.

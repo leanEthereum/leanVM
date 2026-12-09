@@ -69,7 +69,7 @@ pub const Claim = extern struct {
 
 comptime {
     std.debug.assert(@sizeOf(XmssSignedMessage) == 1966);
-    std.debug.assert(@sizeOf(SphincsSignedMessage) == 10002);
+    std.debug.assert(@sizeOf(SphincsSignedMessage) == 5718);
     std.debug.assert(@sizeOf(Claim) == 72);
 }
 

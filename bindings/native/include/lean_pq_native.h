@@ -92,7 +92,7 @@ int32_t lpq_sphincs_verify(const uint8_t *public_key, size_t public_key_len, con
 
 /*
  * Raw signatures are concatenated fixed-width records of public key (36) | message (36) |
- * signature: 1966-byte records for leanXMSS and 10002-byte records for leanSPHINCS. Children are
+ * signature: 1966-byte records for leanXMSS and 5718-byte records for leanSPHINCS. Children are
  * at most 16 aggregates; the call neither consumes nor retains them.
  */
 int32_t lpq_aggregate_create(lpq_aggregate *const *children, size_t child_count, const uint8_t *xmss, size_t xmss_count, const uint8_t *sphincs, size_t sphincs_count, lpq_aggregate **out);

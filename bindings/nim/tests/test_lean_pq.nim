@@ -36,7 +36,7 @@ suite "lean_pq":
   test "native record layouts":
     check:
       sizeof(XmssSignedMessage) == 1966
-      sizeof(SphincsSignedMessage) == 10002
+      sizeof(SphincsSignedMessage) == 5718
       sizeof(LeanPqClaim) == 72
 
   test "leanXMSS signs and verifies":
