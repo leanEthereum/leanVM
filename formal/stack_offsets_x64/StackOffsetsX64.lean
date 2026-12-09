@@ -7,15 +7,15 @@ public import StackOffsetsX64.Body
 # An x86-64 test image of `stack_offsets`, over Kraken
 
 Under the host-call premise, the entry loads of `argc`, `argv[1]` and the selector byte, `StockEntryImage`, and a
-file slice that `stockStubOfSlice` accepts, every run of the entry stub of a linked x86-64 image fails, rejects
-the selected case's length, or reaches
-leanVM's `verifier::multilinear::stack_offsets` at `0x400120` with RDI `0x405008`, RSI the case's input
-pointer, RDX its length, RSP `0x10010ff8` and the return address `0x400449` at RSP
-(`StackOffsetsX64.Admission.stockStubFileEntryOutcome`, `StackOffsetsX64.Admission.stockFixtureEntryAbi`).
-That `stack_offsets` reads its result's address from RDI comes from the pinned build's disassembly, not from
-these proofs, which state nothing about the direction flag or the buffer at `0x405008`. The linked
-`stack_offsets` body is laid out as Kraken directives (`StackOffsetsX64.Body`). The bytes of each directive rest
-on the encoding replays: `README.md` says what is proved, assumed and not proved.
+file slice that `stockStubOfSlice` accepts, every run of the entry stub of a linked x86-64 image reaches the stub's
+`fail` label at `0x40050f`, reaches the rejection address for the selected case's length (`0x4004fa` or
+`0x400501`), or reaches leanVM's `verifier::multilinear::stack_offsets` at `0x400120` with RDI `0x405008`, RSI the
+case's input pointer, RDX its length, RSP `0x10010ff8` and the return address `0x400449` at RSP
+(`StackOffsetsX64.Admission.stockStubFileEntryOutcome`, `StackOffsetsX64.Admission.stockFixtureEntryAbi`). That
+`stack_offsets` reads its result's address from RDI comes from the pinned build's disassembly, not from these
+proofs, which state nothing about the direction flag or the buffer at `0x405008`. The linked `stack_offsets` body
+is laid out as Kraken directives (`StackOffsetsX64.Body`). The bytes of each directive rest on the encoding
+replays: `README.md` says what is proved, assumed and not proved.
 
 The results that `README.md` presents are pinned below, and `check-all.sh` names each of them in its axiom
 footprint check, which also checks that every `StackOffsetsX64` declaration depends on Lean's three standard axioms
