@@ -75,7 +75,8 @@ RULES = [
     (r"\.gitignore", RUST | {"lean_vm"}, None),
     # `sig_asm` builds `lean-pq-native` and the Go bindings, runs them on the proved code and checks the stack budget's
     # copies (`formal/lean_sig_asm/run/empirical-check.sh`).
-    (r"bindings/(Cargo\.(toml|lock)|README\.md|(native|proved_sphincs|rust|go)/.*|(nim|zig)/include/.*)",
+    (r"bindings/(Cargo\.(toml|lock)|\.cargo/config\.toml|README\.md|(native|proved_sphincs|rust|go)/.*"
+     r"|(nim|zig)/include/.*)",
      {"sig_asm"}, None),
     (r"bindings/.*|docs?/.*|\.agents/.*|\.claude/.*|.*\.md|LICENSE-[A-Z]+|\.release-please-manifest\.json"
      r"|release-please-config\.json|pyrightconfig\.json", NONE, None),
