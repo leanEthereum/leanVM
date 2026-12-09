@@ -3,117 +3,58 @@ module
 public import NativeRustc.Sphincs.Spec
 
 /-!
-# `verify` is leanSPHINCS verification
+# A layer of `verify`'s loop is the statement's `verifyLayer`
 
-On a signature whose bytes are the statement signature's (`randomizer`, FORS openings, each layer's
-counter, chain values and path: the hypotheses of `verify_spec`), a layer of `verify`'s loop is the
-statement's `layerRoot` (`layersFrom_cons`), the loop is the statement's three layers
-(`layersFrom_three`), and `verify` is `verifyFieldsWithKeccak` (`verify_spec`).
+On a layer's bytes `s` (`wotsLeaf` of its counter and chain values, then `tree_fold` up its path),
+the statement's `verifyLayer` is `verify`'s step (`verifyLayer_eq`); on the layer of a signature
+parsed from raw bytes, the fields are slices of the signature (`verifyLayer_fromBytes`).
 -/
 
 @[expose] public section
 
 namespace NativeRustc.Sphincs
 
-open _root_.Sphincs LeanVM.Protocol.KeccakHash NativeRustc.Keccak Native.Keccak
+open NativeRustc.Keccak Native.Keccak
 
-/-- What a parsed signature holds for layer `l`: the statement's counter, chain values and path, as
-bytes. -/
-def LayerHolds (sig : _root_.Sphincs.SignatureFields) (sigB : Signature) (l : Layer) : Prop :=
-  (sigB.layers.getD l.val ⟨0, []⟩).counter.toNat = (sig.layers l).counter.toNat ∧
-    (sigB.layers.getD l.val ⟨0, []⟩).wots = List.ofFn (fun i ↦ le18s ((sig.layers l).chainValues i)) ∧
-    sigB.path l.val = List.ofFn (fun j ↦ le18s ((sig.layers l).authenticationPath j))
+theorem slice_take (s : List UInt8) (n a m : Nat) (h : a + m ≤ n) :
+    slice (s.take n) a m = slice s a m := by
+  simp only [slice, List.drop_take, List.take_take]
+  congr 1
+  omega
 
-theorem layerHeight_le (l : Layer) : layerHeight l ≤ 10 := by
-  unfold layerHeight; split <;> omega
-
-/-- **A layer of `verify`'s loop** is the statement's `layerRoot`, then the rest of the loop. -/
-theorem layersFrom_cons (seed : PublicParameter) (sig : _root_.Sphincs.SignatureFields) (sigB : Signature)
-    {idx : UInt64} {index : Index} (h : idx.toNat = index.val) (l : Layer)
-    (hl : LayerHolds sig sigB l) (rest : List Nat) (d : Digest) :
-    layersFrom (le18s seed) idx sigB (l.val :: rest) (le18s d) =
-      (Native.SphincsVerifier.layerRoot seed index sig l d).bind fun r ↦
-        layersFrom (le18s seed) idx sigB rest (le18s r) := by
-  obtain ⟨hc, hw, hp⟩ := hl
-  have hl0 : (OtsKey.ofIndex l.val idx).layer = l.val := ofIndex_layer _ _
-  have ht0 := ofIndex_tree l h
-  have hf0 := ofIndex_leaf l h
-  have hwl := wotsLeaf_eq seed l (treeOfIndex l index) (leafOfIndex l index)
-    (key := OtsKey.ofIndex l.val idx) hl0 ht0 hf0 d hc (sig.layers l).chainValues
-  rw [← hw] at hwl
-  rw [layersFrom]
-  unfold Native.SphincsVerifier.layerRoot
-  revert hwl
-  generalize wotsLeaf (le18s seed) (OtsKey.ofIndex l.val idx) (le18s d)
-    (sigB.layers.getD l.val ⟨0, []⟩).counter (sigB.layers.getD l.val ⟨0, []⟩).wots = r
-  generalize Id.run (Verification.otsLeaf (m := Id) LeanVM.Semantics.keccakF1600 seed l
-    (treeOfIndex l index) (leafOfIndex l index) d (sig.layers l).counter
-    (sig.layers l).chainValues) = s
-  intro hwl
-  cases r with
-  | none =>
-    cases s with
-    | none => rfl
-    | some _ => simp at hwl
-  | some p =>
-    obtain ⟨x, leaf⟩ := p
-    cases s with
-    | none => simp at hwl
-    | some leafS =>
-      simp only [Option.map_some, Option.some.injEq] at hwl
-      subst hwl
-      simp only [Option.bind_some, Option.map_some]
-      rw [hp, treeFold_eq seed l (treeOfIndex l index) (leafOfIndex l index) (key := OtsKey.ofIndex l.val idx)
-        hl0 ht0 hf0 (layerHeight_le l)]
-      rfl
-
-/-- **`verify`'s loop is the statement's three layers.** -/
-theorem layersFrom_three (seed : PublicParameter) (sig : _root_.Sphincs.SignatureFields)
-    (sigB : Signature) {idx : UInt64} {index : Index} (h : idx.toNat = index.val)
-    (hL : ∀ l, LayerHolds sig sigB l) (d : Digest) :
-    layersFrom (le18s seed) idx sigB [0, 1, 2] (le18s d) =
-      (((Native.SphincsVerifier.layerRoot seed index sig 0 d).bind
-        (Native.SphincsVerifier.layerRoot seed index sig 1)).bind
-        (Native.SphincsVerifier.layerRoot seed index sig 2)).map le18s := by
-  show layersFrom (le18s seed) idx sigB
-    [(0 : Layer).val, (1 : Layer).val, (2 : Layer).val] (le18s d) = _
-  rw [layersFrom_cons seed sig sigB h 0 (hL 0)]
-  cases Native.SphincsVerifier.layerRoot seed index sig 0 d with
+/-- **The statement's `verifyLayer`** on a layer's `652 + 18 h` bytes is `verify`'s step: the
+one-time leaf of the counter and the chain values, folded up the path. -/
+theorem verifyLayer_eq (P : List UInt8) {idx : UInt64} {index : Nat} (h : idx.toNat = index)
+    {l : Nat} (hl : l < 3) (M s : List UInt8) (hs : s.length = 652 + 18 * layerHeights.getD l 0) :
+    Id.run (_root_.Sphincs.verifyLayer (m := Id) LeanVM.Semantics.keccakF1600 P index l M s) =
+      (wotsLeaf P (OtsKey.ofIndex l idx) M (be32Of (s.take 4))
+        ((List.range 36).map fun i ↦ slice s (4 + 18 * i) 18)).map fun lf ↦
+        treeFold P (OtsKey.ofIndex l idx) lf.2
+          ((List.range (layerHeights.getD l 0)).map fun z ↦ slice s (652 + 18 * z) 18) := by
+  have hk := isKey_ofIndex hl h
+  have h652 : (s.take 652).length = 652 := by simp; omega
+  have hw := wotsLeaf_eq P hk M (s.take 652) h652
+  have hs4 : (s.take 652).take 4 = s.take 4 := by simp [List.take_take]
+  have hws : ((List.range 36).map fun i ↦ slice (s.take 652) (4 + 18 * i) 18) =
+      (List.range 36).map fun i ↦ slice s (4 + 18 * i) 18 := by
+    refine List.map_congr_left fun i hi ↦ ?_
+    rw [List.mem_range] at hi
+    exact slice_take s 652 _ _ (by omega)
+  have hc : 4 + _root_.Sphincs.chainCount * _root_.Sphincs.valueBytes = 652 := rfl
+  have hv : _root_.Sphincs.valueBytes = 18 := rfl
+  have hpath : _root_.Sphincs.chunks (List.drop 652 s) 18 =
+      (List.range (layerHeights.getD l 0)).map fun z ↦ slice s (652 + 18 * z) 18 := by
+    rw [chunks_eq _ (n := layerHeights.getD l 0) (by omega) (by rw [List.length_drop]; omega)]
+    refine List.map_congr_left fun z _ ↦ ?_
+    simp only [slice, List.drop_drop]
+  unfold _root_.Sphincs.verifyLayer
+  simp only [Id.run_bind]
+  rw [hc, hv, hw, hs4, hws]
+  cases hl' : wotsLeaf P (OtsKey.ofIndex l idx) M (be32Of (s.take 4))
+      ((List.range 36).map fun i ↦ slice s (4 + 18 * i) 18) with
   | none => rfl
-  | some r0 =>
-    rw [Option.bind_some, Option.bind_some, layersFrom_cons seed sig sigB h 1 (hL 1)]
-    cases Native.SphincsVerifier.layerRoot seed index sig 1 r0 with
-    | none => rfl
-    | some r1 =>
-      rw [Option.bind_some, Option.bind_some, layersFrom_cons seed sig sigB h 2 (hL 2)]
-      cases Native.SphincsVerifier.layerRoot seed index sig 2 r1 with
-      | none => rfl
-      | some r2 => rfl
-
-/-- **`verify` is `verifyFieldsWithKeccak`** on the bytes of the key and the message and a
-signature whose bytes are the statement signature's. -/
-theorem verify_spec (pk : _root_.Sphincs.PublicKeyFields) (msg : HashSig.Message) (sig : _root_.Sphincs.SignatureFields)
-    (sigB : Signature) (hR : sigB.randomizer = le18s sig.randomizer)
-    (hF : sigB.fors = List.ofFn fun c ↦
-      ⟨le18s (sig.forsOpening c).secret, List.ofFn fun z ↦ le18s ((sig.forsOpening c).path z)⟩)
-    (hL : ∀ l, LayerHolds sig sigB l) :
-    verify ⟨le18s pk.publicSeed, le18s pk.root⟩ msg.bytes.toList sigB =
-      Native.SphincsVerifier.verifyFieldsWithKeccak pk msg sig := by
-  rw [Native.SphincsVerifier.verifyFieldsWithKeccak_eq]
-  have hi := digestFields_index pk sig.randomizer msg
-  have hlv := digestFields_leaves pk sig.randomizer msg
-  unfold verify messageDigest
-  dsimp only
-  rw [hR, hlv, hF, forsRecover_eq pk.publicSeed hi, layersFrom_three pk.publicSeed sig sigB hi hL]
-  generalize (((Native.SphincsVerifier.layerRoot pk.publicSeed _ sig 0 _).bind
-    (Native.SphincsVerifier.layerRoot pk.publicSeed _ sig 1)).bind
-    (Native.SphincsVerifier.layerRoot pk.publicSeed _ sig 2)) = o
-  cases o with
-  | none => rfl
-  | some r =>
-    rw [Option.map_some]
-    exact Bool.eq_iff_iff.mpr (by
-      show (le18s r == le18s pk.root) = true ↔ decide (r = pk.root) = true
-      rw [beq_iff_eq, decide_eq_true_iff, le18s_inj])
+  | some lf =>
+    simp only [Option.map_some, Id.run_map]
+    rw [treeFold_eq P hk, hpath]
 
 end NativeRustc.Sphincs
