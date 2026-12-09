@@ -2,6 +2,37 @@
 
 This page lists what stands between the Lean theorems of `formal/lean_sig_asm` and a verdict that a language binding returns on Linux. Each claim has one of three labels. **Proved**: a Lean theorem whose axioms are `propext`, `Classical.choice` and `Quot.sound`. **Checked**: a script, a test or an executable check that runs on concrete inputs or artifacts, and can miss a case. **Trusted**: no proof and no check. [`README.md`](README.md) says which build is proved, lists the statement files, and says how to run the gates.
 
+## leanXMSS: what is proved now, and what it trusts
+
+The machine-code proof of the leanXMSS verifier `xmss_verify` is current: it is about the pinned 144-bit assembly, and it is built and checked. This section is its account. The sections after it describe the previous leanSPHINCS proof; where one of them applies to leanXMSS as it stands, this section says so.
+
+**Proved.** `XmssAsm.X64.theorems_hold` and `XmssAsm.Arm.theorems_hold` prove the records `XmssAsm.Statement.X64.Theorems` and `XmssAsm.Statement.Arm.Theorems`, whose fields are `VerifyCorrect` and `VerifyConfined`. `VerifyCorrect` states the following for one architecture. Take any Kraken `Host` in which the seven programs `xmss_verify`, `memcpy`, `memset`, `keccak_f`, `Hasher::update`, `Hasher::finalize` and `keccak256::hash` are `Placed`. Take any entry state that meets the hypotheses: `StackOk` for a stack of `xmssStackSize` bytes (5872 on x86-64, 5776 on AArch64), `ReadOnlyBuf` for the 36-byte public key, the 36-byte message, the 1894-byte signature and the round constants (`roundConstsBytes`, the bytes rustc's assembly holds at their label), on x86-64 the return address at `rsp` and the `GotAt` slots of `memcpy` and `memset`, and on AArch64 `ReadOnlyBuf` for the 28-byte framed context (`framedContextBytes`) and a return address in `X30` other than the entry of `xmss_verify`. Then every execution from the entry of `xmss_verify` reaches a state in which:
+
+- the program counter is the return address: on x86-64 the one at `rsp` at entry, with `rsp` 8 bytes higher; on AArch64 the value of `X30` at entry;
+- `rax` (AArch64: `X0`) is `1` if `LeanXmss.verifyWithKeccak` accepts the buffers' bytes as a key, a message and a signature, and `0` otherwise;
+- every byte outside the stack frame below the entry stack pointer holds its entry value;
+- the callee-saved registers hold their entry values, with `zmms` and `df` on x86-64 and `SP` on AArch64.
+
+`VerifyConfined` is the same conclusion with all memory outside the declared stack, input, `.rodata` and (x86-64) GOT regions removed. The statements are in `XmssAsm/Statement/{Sizes,X64,Arm}.lean`, modules of definitions that import no proof (`formal/tools/statement-scan.py`); `LeanXmss.verifyWithKeccak` is the trusted statement's, `formal/Statement/LeanXmss.lean`.
+
+**Not proved for leanXMSS.** What the leanSPHINCS proof had and this one does not:
+
+- No binding links the proved `xmss_verify`: the bindings' leanXMSS verification is the Rust crate compiled with the binding. The theorems are about code that does not ship.
+- No wrapper: there is no `xmss_verify_bool` or `xmss_verify_checked`, so no theorem covers null pointers or lengths. `xmss_verify` assumes three readable buffers of the fixed lengths.
+- No linked-binary statement and no compiled checker: nothing like `LinkedElfVerifyConfined` or `check-linked-elf-{x64,arm}` exists for leanXMSS. `run/xmss-check.sh` links `xmss_verify` into a static ELF for each architecture, generates a Lean witness that instantiates the two theorems on that file's layout (`run/xmss_witness.py`) and checks it with Lean. It runs by hand, not in a workflow or `check-all.sh`, and its witnesses are not committed, so no checked theorem shows that the hypotheses hold together.
+- No `verifyConfined_iff_verifyCorrect`: the two fields are proved separately.
+- AArch64 assumes only that `X30` is not the entry of `xmss_verify`, a weaker premise than the `RetOutside` of the leanSPHINCS statement and one that leaves the same question open: the `Spec` ends when the program counter first reaches the address in `X30`, which is before the return when `X30` points into code the call runs. A caller's return address is outside the function it calls; the statement does not say so.
+
+**Checked.** For leanXMSS these run in `sig-asm-proofs.yml` and `formal/check-all.sh elf lean_sig_asm`: `rustc/build.sh --check` (the pinned assembly is this commit's Rust under the pinned compiler); `rustc/ingest/wrappers.sh --check` and `rustc/ingest/faithful.sh`, whose `xmss` and `common` modes compare the ingested `xmss_verify` and shared functions with rustc's assembly; the three scanners; the axiom footprint of `XmssAsm.{X64,Arm}.theorems_hold` and of `NativeRustc{X64,Arm}.XmssVerifier.{verify_correct,verify_confined}`; and `check-xmss-bytes-kat`, which runs the byte model and `LeanXmss.verifyWithKeccak` on the known answers of `crates/lean_xmss/tests/lean_xmss`. None of the evidence about the machine model in `run/empirical-check.sh` (CPU comparison, fuzzers, lockstep, live snapshots) runs on `xmss_verify`; the shared functions are the ones it exercised for leanSPHINCS.
+
+**Trusted.** Kraken's instruction semantics and parsers, the assembler, and the items of "Assumptions outside the model" below, which apply to `xmss_verify` with these differences:
+
+- *AArch64 `x18`.* `xmss_verify` writes `x18` too.
+- *Page permissions and faults.* The caller provides readable buffers of 36, 36 and 1894 bytes.
+- *AArch64 `keccak256::hash`.* Its contract holds for inputs shorter than 135 bytes (`HashPre`, `NativeRustcArm/Spec/Keccak.lean`): the compiled function loads the two bytes it pads before it stores either, which is wrong for a 135-byte input. `xmss_verify` calls it on shorter inputs only, and the proof of each call shows it. The x86-64 contract has no such bound.
+- *AArch64 framed context.* The digest's input copies the first bytes of the framed context from `.rodata`, so the AArch64 statement has a hypothesis for it and the x86-64 one, where the constant is immediate operands, does not.
+- The items on relocations, the caller check, `assert-proved-entry.sh`, veneers and the decoders' SIMD check describe the linked-ELF checkers, which do not run on leanXMSS.
+
 ## What is proved
 
 `SphincsAsm.X64.theorems_hold` and `SphincsAsm.Arm.theorems_hold` prove the records `SphincsAsm.Statement.X64.Theorems` and `SphincsAsm.Statement.Arm.Theorems`. Their main field, `VerifyCorrect`, states the following for one architecture. Take any Kraken `Host` in which the nine programs `sphincs_verify`, `wots_leaf`, `tree_fold`, `memcpy`, `memset`, `keccak_f`, `Hasher::update`, `Hasher::finalize` and `keccak256::hash` are `Placed`. Take any entry state that meets the hypotheses: `StackOk` for the stack, `ReadOnlyBuf` for the 36-byte public key, the 36-byte message, the 9930-byte signature and the program's read-only data (the bytes rustc's assembly holds at their labels: `roundConstsBytes`, `oneByteBytes` and, on AArch64, `frameBytes`), on x86-64 the return address at `rsp` and the `GotAt` slots of `memcpy` and `memset`, and on AArch64 a return address in `X30` outside the placed code of the nine programs (`RetOutside`). Then every execution from the entry of `sphincs_verify` under Kraken's `step1` reaches a state in which:
