@@ -21,6 +21,8 @@ Verifies:
   record, so a library linked with `-z lazy` whose `DT_PLTGOT` or `DT_TLSDESC_GOT` puts such a word
   on a proved GOT slot MUST fail, while the same library unchanged, or linked with `-z now`, MUST
   pass.
+- `PT_DYNAMIC`: glibc's loader writes it with no relocation record (`DT_DEBUG`, for one), so a
+  library whose `PT_DYNAMIC` covers a proved GOT slot MUST fail.
 - Relocation write widths: `R_X86_64_TLSDESC` (16 bytes) at a GOT slot or a `.rodata` table less
   8, `R_AARCH64_TLSDESC` at a `.rodata` table less 8, a relocation type outside the allow list, and
   a static `ET_EXEC` with an `IRELATIVE` record, in an allocated relocation section of another
@@ -612,8 +614,24 @@ def main() -> int:
                     expect_ok(label, BIN_X64, [str(p)])
                 else:
                     expect_fail(label, BIN_X64, [str(p)], "which lazy binding writes")
-        pos_extra_caller = 11
-        neg_extra_caller = 14
+        # glibc's loader writes `PT_DYNAMIC` with no relocation record (`DT_DEBUG`, for one), so a
+        # GOT slot inside it MUST fail: the segment, grown over the `.got` that follows it, reaches
+        # the `memcpy` slot.
+        so = build_shared(clang, lld, "x86_64", d, hide_all=True)
+        slot = parse_summary_addrs(expect_ok("x86-64 .so", BIN_X64, [str(so)]))[2]["memcpy"]
+        b = bytearray(so.read_bytes())
+        ph, _ = parse_elf_phdrs(bytes(b))
+        (dyn,) = [p for p in ph if p[1] == 2]
+        assert dyn[4] < slot, f"expected .got after .dynamic in {so}"
+        size = (slot + 8 - dyn[4] + 15) // 16 * 16
+        struct.pack_into("<QQ", b, dyn[0] + 32, size, size)
+        p = d / "got-in-dynamic.so"
+        p.write_bytes(b)
+        expect_fail(
+            "x86-64 .so whose PT_DYNAMIC covers the memcpy GOT slot", BIN_X64, [str(p)], "overlaps PT_DYNAMIC"
+        )
+        pos_extra_caller = 12
+        neg_extra_caller = 15
 
         # 2. Negative mutation tests (x86-64)
         x64_bytes = x64_so.read_bytes()
