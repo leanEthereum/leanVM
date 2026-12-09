@@ -2,7 +2,7 @@
   LeanVM.Guest.Budget.ClosedPEKL5P
 
   `main`'s children loop at the deployed instance with its tree reading in `main`'s words or off its token cells,
-  given each child's `verify_sub` call's trees and claim lists' trees so.
+  given each child's `verify_sub` call's trees so; each child's claim lists' trees read so.
 -/
 
 module
@@ -10,6 +10,7 @@ module
 public import LeanVM.Guest.Budget.ClosedPEKL5
 public import LeanVM.Guest.B1.Main.PlainKids
 import LeanVM.Guest.B1.Main.L5Plain
+import LeanVM.Guest.B1.Main.ChildPlain
 import LeanVM.Guest.CoreMode.Fam.RefPlain
 import LeanVM.Guest.Count.Instances
 import LeanVM.Guest.Start
@@ -19,8 +20,8 @@ import LeanVM.Guest.B2C.RunsFit
 # The children loop's plain reads at the deployed instance
 
 * `VsKPHyp`: `VsKHyp`, each `verify_sub` call's tree also reading in `main`'s words or off its token cells.
-* `ChildPlainHyp`: each child's two claim lists' trees of honest shape read in `main`'s words or off their token
-  cells (`PlainOn`).
+* `ChildPlainHyp`, `childPlainHyp`: each child's two claim lists' trees of honest shape, popping their slots'
+  pushes, read in `main`'s words or off their token cells (`PlainOn`).
 * `mainKHyp_l5SP`: `mainKHyp_l5S`'s children loop, its tree also reading so.
 -/
 
@@ -49,20 +50,24 @@ def VsKPHyp : Prop :=
 theorem VsKPHyp.toK (h : VsKPHyp) : VsKHyp := fun iv s w hr hok c hc =>
   (h iv s w hr hok c hc).mono le_rfl fun _ _ h => h.1
 
-/-- **Each child's claim lists' trees of honest shape read in `main`'s words or off their token cells.** -/
+/-- **Each child's claim lists' trees of honest shape, popping their slots' pushes, read in `main`'s words or off
+their token cells.** -/
 def ChildPlainHyp : Prop :=
-  ∀ iv s w, NodeRelation bytecode iv s w → GuestLimits s w → ChildrenOk bytecode iv w →
-    ∀ c, c < w.children.length →
-      PlainOn B2C.fs B2C.cert fn_idx% «child_claim_list_digest» (hLmain B2C.fs 0 iv s w)
-        [(hm B2C.fs 0 iv s w).a77, (hm B2C.fs 0 iv s w).a117, (hKid s w c).base,
-          gen ^ ((hm B2C.fs 0 iv s w).nlx + (hm B2C.fs 0 iv s w).nxd), gen ^ (hKid s w c).ex]
-        (fun _ t => ccHonest (hKid s w c).ex (hMonoX s w c) t) ∧
-      PlainOn B2C.fs B2C.cert fn_idx% «child_claim_list_digest» (hLmain B2C.fs 0 iv s w)
-        [(hm B2C.fs 0 iv s w).a80,
-          (hm B2C.fs 0 iv s w).a117 * gen ^ ((hm B2C.fs 0 iv s w).nlx + (hm B2C.fs 0 iv s w).nxd),
-          (hKid s w c).base * gen ^ (hKid s w c).ex,
-          gen ^ ((hm B2C.fs 0 iv s w).nls + (hm B2C.fs 0 iv s w).nsd), gen ^ (hKid s w c).es]
-        (fun _ t => ccHonest (hKid s w c).es (hMonoS s w c) t)
+  ∀ iv s w, GuestLimits s w → ∀ c, c < w.children.length →
+    PlainOn B2C.fs B2C.cert fn_idx% «child_claim_list_digest» (hLmain B2C.fs 0 iv s w)
+      [(hm B2C.fs 0 iv s w).a77, (hm B2C.fs 0 iv s w).a117, (hKid s w c).base,
+        gen ^ ((hm B2C.fs 0 iv s w).nlx + (hm B2C.fs 0 iv s w).nxd), gen ^ (hKid s w c).ex]
+      (fun rd t => ccHonest (hKid s w c).ex (hMonoX s w c) t ∧
+        t.pops coreProgram rd = Hints.childSlotPushes ((B1.Main.xPlan s w).childSlots.getD c [])) ∧
+    PlainOn B2C.fs B2C.cert fn_idx% «child_claim_list_digest» (hLmain B2C.fs 0 iv s w)
+      [(hm B2C.fs 0 iv s w).a80,
+        (hm B2C.fs 0 iv s w).a117 * gen ^ ((hm B2C.fs 0 iv s w).nlx + (hm B2C.fs 0 iv s w).nxd),
+        (hKid s w c).base * gen ^ (hKid s w c).ex,
+        gen ^ ((hm B2C.fs 0 iv s w).nls + (hm B2C.fs 0 iv s w).nsd), gen ^ (hKid s w c).es]
+      (fun rd t => ccHonest (hKid s w c).es (hMonoS s w c) t ∧
+        t.pops coreProgram rd = Hints.childSlotPushes ((B1.Main.sPlan s w).childSlots.getD c []))
+
+theorem childPlainHyp : ChildPlainHyp := fun _ _ _ hl _ hc => ⟨B1.Main.childPlainX hl hc, B1.Main.childPlainS hl hc⟩
 
 /-- `PlainOn` for a stronger predicate. -/
 theorem plainOn_mono {fs : FnId → ℕ} {cert : FnId → V → ℕ} {f : FnId} {Lin : B1.Main.Layout} {args : List E}
@@ -71,8 +76,8 @@ theorem plainOn_mono {fs : FnId → ℕ} {cert : FnId → V → ℕ} {f : FnId} 
   fun rd t rets fp hn hv hb hp hl hT' => h rd t rets fp hn hv hb hp hl (hT rd t hT')
 
 /-- **`MainKHypL5S` with the loop's tree reading in `main`'s words or off its token cells**, given `verify_sub`'s
-and the claim lists' trees so. -/
-theorem mainKHyp_l5SP (hV : VsKPHyp) (hC : ChildPlainHyp) :
+trees so. -/
+theorem mainKHyp_l5SP (hV : VsKPHyp) :
     ∀ iv s w, NodeRelation bytecode iv s w → GuestLimits s w → ChildrenOk bytecode iv w →
       (deployedBudget (vsBoundAt Count.vsWordsOs vkBound)).size (work s w) ≤ 2 ^ 30 →
       (hm B2C.fs 0 iv s w).nc ≠ 0 →
@@ -88,8 +93,8 @@ theorem mainKHyp_l5SP (hV : VsKPHyp) (hC : ChildPlainHyp) :
       (childDigestMonoX_ko _ _) hl Count.mainStatics.cl.ls
     B1.Main.mainGoalsRR_l5EKP (every_runsFitAt B2C.runsFit) bytecode_length hr hl Count.mainStatics sd_ko
       (hV iv s w hr hok)
-      (fun c hc => ⟨(hX c hc).1.andPlainOn (plainOn_mono (hC iv s w hr hl hok c hc).1 fun _ _ h => h.1.1),
-        (hX c hc).2.andPlainOn (plainOn_mono (hC iv s w hr hl hok c hc).2 fun _ _ h => h.1.1)⟩)
+      (fun c hc => ⟨(hX c hc).1.andPlainOn (plainOn_mono (childPlainHyp iv s w hl c hc).1 fun _ _ h => h.1),
+        (hX c hc).2.andPlainOn (plainOn_mono (childPlainHyp iv s w hl c hc).2 fun _ _ h => h.1)⟩)
       (fun _ => rfl) (l5Words_of_size hr hl hs)
 
 end

@@ -114,10 +114,12 @@ public import LeanVM.Guest.CoreMode.Fam.RefPlain
 public import LeanVM.Guest.Memory.RetokShape
 public import LeanVM.Guest.B1.Exact.VerifyTablesKS
 public import LeanVM.Guest.Memory.RetokWin
+public import LeanVM.Guest.Memory.RetokPlainOwnerWin
 public import LeanVM.Guest.B1.VerifySub.SubKSpec
 public import LeanVM.Guest.B1.Gkr.VbgPlacedQ
 public import LeanVM.Guest.B1.Gkr.VbgKDefs
 public import LeanVM.Guest.B1.Main.VsDeployedK
+public import LeanVM.Guest.B1.Main.VsDeployedP
 public import LeanVM.Guest.B1.Gkr.VbgKSC
 public import LeanVM.Guest.B1.Place.ArmNamed
 public import LeanVM.Guest.B1.Whir.CHonNamed
