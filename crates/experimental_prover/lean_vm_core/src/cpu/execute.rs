@@ -410,6 +410,21 @@ pub(super) struct Plan<'a> {
 
 const NO_MARK: u32 = u32::MAX;
 
+/// `x^-(8 - s)` for a `KECCAK` node address at shift `s`.
+const SHIFT_SCALES: [F64; 8] = {
+    let mut scales = [F64::ONE; 8];
+    let mut s = 0;
+    while s < 8 {
+        let mut k = s;
+        while k < 8 {
+            scales[s] = primitives::field::div_by_g(scales[s]);
+            k += 1;
+        }
+        s += 1;
+    }
+    scales
+};
+
 impl<'a> Plan<'a> {
     /// The plan, and the witness streams it indexes, resolved by name once so a pop indexes one.
     fn new(program: &'a Program, witness: &'a [(String, Vec<Vec<F128>>)]) -> (Self, Vec<Stream<'a>>) {
@@ -1563,8 +1578,7 @@ pub(super) fn walk<M: Machine>(
                     lanes[3] = input[2].c0.swap_bytes();
                 }
                 if let Some(sh) = fl.shift {
-                    let scale = primitives::field::g_pow(8 - sh as usize).inv();
-                    lanes[4] = (F64(mem2_hi ^ k.imm) * scale).0.swap_bytes();
+                    lanes[4] = (F64(mem2_hi ^ k.imm) * SHIFT_SCALES[sh as usize]).0.swap_bytes();
                 }
                 // A hinted value is 18 bytes, an encoding's counter 4.
                 let fv = if fl.free() {
