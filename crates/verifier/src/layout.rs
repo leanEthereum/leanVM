@@ -1133,23 +1133,25 @@ mod tests {
         let lo32 = |x: u64| x & 0xffff_ffff;
         let mid = |x: u64| x & 0x0000_ffff_ffff_0000;
         let mut free = Vec::new();
-        let mut ride = |lane: usize, bits: std::ops::Range<usize>| free.extend(bits.map(|b| (lane, b)));
+        let mut ride = |bits: &[(usize, std::ops::Range<usize>)]| {
+            free.extend(bits.iter().flat_map(|(lane, bits)| bits.clone().map(|b| (*lane, b))))
+        };
         if fl.start || fl.node_r {
             (a[5], a[6], a[7]) = (le(&hinted[..8]), le(&hinted[8..16]), a[7] & !0xffff | le(&hinted[16..]));
-            (ride(5, 0..64), ride(6, 0..64), ride(7, 0..16));
+            ride(&[(5, 0..64), (6, 0..64), (7, 0..16)]);
         }
         if fl.node_l {
             a[7] = le(&pv[16..]) | le(&hinted[..6]) << 16;
             (a[8], a[9]) = (le(&hinted[6..14]), a[9] & !0xffff_ffff | le(&hinted[14..]));
-            (ride(7, 16..64), ride(8, 0..64), ride(9, 0..32));
+            ride(&[(7, 16..64), (8, 0..64), (9, 0..32)]);
         }
         if fl.enc {
             a[7] = a[7] & !mid(u64::MAX) | le(&hinted[..4]) << 16;
-            ride(7, 16..48);
+            ride(&[(7, 16..48)]);
         }
         if fl.dig {
             (a[0], a[1], a[2]) = (le(&hinted[..8]), le(&hinted[8..16]), a[2] & !0xffff | le(&hinted[16..]));
-            (ride(0, 0..64), ride(1, 0..64), ride(2, 0..16));
+            ride(&[(0, 0..64), (1, 0..64), (2, 0..16)]);
         }
         let (imm, fill0) = (rng.next(), rng.next());
         let fill1 = if fl.sw.is_some() { rng.next() } else { 0 };

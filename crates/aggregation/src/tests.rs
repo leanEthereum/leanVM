@@ -755,8 +755,11 @@ struct SphincsKey {
     p: lean_sphincs::internals::PkSeed,
     pk: lean_sphincs::LeanSphincsPublicKey,
     /// The trees [`Self::levels`] built, by layer and tree.
-    trees: std::cell::RefCell<std::collections::HashMap<(usize, u64), Vec<Vec<lean_sphincs::internals::Digest>>>>,
+    trees: std::cell::RefCell<std::collections::HashMap<(usize, u64), Levels>>,
 }
+
+/// A tree's levels, its leaves first.
+type Levels = Vec<Vec<lean_sphincs::internals::Digest>>;
 
 impl SphincsKey {
     fn new(seed: [u8; lean_sphincs::SECRET_KEY_LEN]) -> Self {
@@ -792,7 +795,7 @@ impl SphincsKey {
     }
 
     /// The levels of the tree of `key`'s layer, its leaves first.
-    fn levels(&self, key: &lean_sphincs::internals::OtsKey) -> Vec<Vec<lean_sphincs::internals::Digest>> {
+    fn levels(&self, key: &lean_sphincs::internals::OtsKey) -> Levels {
         use lean_sphincs::internals::*;
         if let Some(levels) = self.trees.borrow().get(&(key.layer, key.tree)) {
             return levels.clone();

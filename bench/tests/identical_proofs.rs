@@ -574,12 +574,15 @@ fn valid_flags() -> Vec<KeccakFlags> {
     out
 }
 
+/// A program's witness streams, by name.
+type Witness = Vec<(String, Vec<Vec<E>>)>;
+
 /// An offset past any memory: a port the row does not read sits there, so reading it would fault.
 const WILD: u32 = 1 << 31;
 
 /// A program running `cases`, case `i`'s cells from `64 + 32 i`, each linked row's anchor right before it or all
 /// anchors first, and the witness of their hinted values.
-fn spec_program(cases: &[Case], anchors_first: bool) -> (Program, Vec<(String, Vec<Vec<E>>)>) {
+fn spec_program(cases: &[Case], anchors_first: bool) -> (Program, Witness) {
     let mut prog = Vec::new();
     let mut hints: std::collections::BTreeMap<u32, Vec<RHint>> = Default::default();
     let mut entries = Vec::new();
@@ -715,6 +718,9 @@ fn keccak_tables_at_height_boundaries_prove_identically() {
     }
 }
 
+/// A block's nine message cells.
+type Block = [(u64, u64); 9];
+
 /// Chains of one to five blocks, in either layout, interleaved in run order and some tokens read through a copy: both
 /// provers prove them, the proof verifies, and each chain's digest is the reference sponge's.
 #[test]
@@ -722,7 +728,8 @@ fn interleaved_keccak_chains_prove_identically() {
     let mut rng = Rng(0x5555_aaaa_1234_9876);
     for round in 0..6 {
         let n_chains = 3 + round * 7;
-        let chains: Vec<Vec<(bool, [(u64, u64); 9])>> = (0..n_chains)
+        // Each chain's blocks: the layout, odd or not, and the message.
+        let chains: Vec<Vec<(bool, Block)>> = (0..n_chains)
             .map(|_| {
                 let blocks = 1 + rng.next() % 5;
                 (0..blocks)
