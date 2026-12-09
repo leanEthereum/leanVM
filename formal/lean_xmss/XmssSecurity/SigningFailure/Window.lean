@@ -71,6 +71,14 @@ private theorem card_fst_image {A B C : Type} (e : A ≃ B × C) (P : B → Prop
   rw [Nat.card_congr ((e.subtypeEquiv (p := fun a ↦ P (e a).1) (q := fun w ↦ P w.1)
     fun _ ↦ Iff.rfl).trans (Equiv.prodSubtypeFstEquivSubtypeProd (p := P))), Nat.card_prod]
 
+/-- Each accepted digest has exactly `2^112` preimages among raw Keccak-256 outputs. -/
+theorem card_codewordOutput :
+    Nat.card {y : HashOutput // Codeword.Valid (y.extractLsb' 0 144)} =
+      Nat.card {d : Digest // Codeword.Valid d} * 2 ^ 112 := by
+  rw [show (fun y : HashOutput => Codeword.Valid (y.extractLsb' 0 144)) =
+      (fun y => Codeword.Valid (splitOutput y).1) from rfl, card_fst_image,
+    Nat.card_eq_fintype_card (α := BitVec 112), Fintype.card_bitVec]
+
 /-- Each accepted digest has exactly `2^1456` preimages among the 1600-bit states. -/
 theorem card_codewordState :
     Nat.card {y : KeccakState // IsCodewordState y} =
