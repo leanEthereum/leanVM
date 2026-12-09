@@ -55,7 +55,7 @@ when leanPqNativeDir.len == 0 and not fileExists(nativeArchive):
 {.passl: quoteShell(nativeArchive).}
 
 # The libraries the Rust standard library links against (`--print native-static-libs`).
-# Disable linker relaxation on Linux so GNU ld.bfd / lld preserves the exact proved leanSPHINCS
+# Disable linker relaxation on Linux so GNU ld.bfd / lld preserves the exact pinned leanSPHINCS
 # machine instructions (`GOTPCREL` on x86_64, `ADRP+ADD` on aarch64).
 when defined(linux):
   {.passl: "-Wl,--no-relax -lgcc_s -lutil -lrt -lpthread -lm -ldl".}

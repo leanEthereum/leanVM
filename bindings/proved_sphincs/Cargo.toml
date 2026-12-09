@@ -4,7 +4,7 @@ name = "proved-sphincs"
 version = "0.0.0"
 edition = "2021"
 publish = false
-description = "Internal bridge to the formally verified leanSPHINCS assembly"
+description = "Internal bridge to the pinned leanSPHINCS assembly"
 license = "MIT OR Apache-2.0"
 
 [dependencies]

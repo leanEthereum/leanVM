@@ -5,7 +5,6 @@
 
 # CI
 /.github/workflows/sig-asm-proofs.yml @codygunton @dhsorens
-/.github/workflows/linked-elf-checkers-aarch64.yml @codygunton @dhsorens
 /.github/actions/proved-assembly/ @codygunton @dhsorens
 
 # Assembly-route statements, root witnesses, and transitive pure statement dependencies

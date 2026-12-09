@@ -1,5 +1,5 @@
 #!/bin/sh
-# Check that a Linux static bridge archive holds the proved leanSPHINCS objects that
+# Check that a Linux static bridge archive holds the pinned leanSPHINCS objects that
 # bindings/proved_sphincs/build.rs makes from formal/lean_sig_asm/rustc/asm/: assemble the
 # reference objects the same way, then compare each archive member with its reference outside the
 # debug sections (code, data, relocations and symbols, byte for byte). The assembler records its

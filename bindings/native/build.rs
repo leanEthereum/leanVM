@@ -1,10 +1,10 @@
-//! Links the shared library on Linux with `-Wl,--no-relax`, so that the linker keeps the proved
+//! Links the shared library on Linux with `-Wl,--no-relax`, so that the linker keeps the pinned
 //! leanSPHINCS instructions as they are: GNU `ld` otherwise rewrites the x86-64 GOT loads to `lea`,
 //! and `lld` rewrites AArch64 `adrp` and `add` pairs to `nop` and `adr`. The flag applies to the
 //! `cdylib` only. A program that links the static library must pass the flag itself.
 //!
 //! `LEAN_PQ_LINK_RELAX=allow` leaves the flag out, for a linker that rejects it. The library that
-//! linker writes does not hold the proved bytes when it relaxes them.
+//! linker writes does not hold the pinned bytes when it relaxes them.
 
 use std::env;
 
