@@ -2,6 +2,7 @@ module
 
 public import NativeRustcArm.XmssVerify.Calls
 public import NativeRustcArm.Hasher.Bytes
+import Std.Tactic.BVDecide.Bitblast.BVExpr.Basic
 
 /-!
 # Running the function's blocks in the frame
@@ -16,7 +17,8 @@ the memory holds put into the symbolic state (`match_withLit`, `Match.withWrite`
 `BytesAt.cat`, `copy_slice`), and the frame's bytes a block writes: of a load (`bytesAt_write_load`,
 `frame_write_load`), a literal (`bytesAt_write_lit`, `frame_write_lit`), a value
 (`bytesAt_write_val`, `frame_write_val`), zeros (`frame_write_zero`), 16 bytes copied
-(`frame_copy16`); no write in a part of bytes no write reaches (`noWriteIn_mono`).
+(`frame_copy16`); no write in a part of bytes no write reaches (`noWriteIn_mono`). The bytes of
+`REV` of a word, `be32` of it (`rev_bytes`).
 -/
 
 namespace NativeRustcArm.XmssVerifyProof
@@ -417,6 +419,44 @@ theorem u32Bytes_byteOf (e : UInt32) :
   simp only [u32Bytes, leBytes]
   refine List.map_congr_left fun i _ ↦ ?_
   simp only [byteOf, UInt64.toNat_toBitVec, UInt32.toNat_toUInt64, Nat.pow_mul]
+
+/-- Byte `t` of a value is its bits `8 t .. 8 t + 8`. -/
+theorem byteOf_eq_extract (x : BitVec 64) (t : Nat) :
+    byteOf x t = UInt8.ofBitVec (x.extractLsb' (8 * t) 8) := by
+  apply UInt8.toNat_inj.mp
+  simp [byteOf, BitVec.extractLsb'_toNat, Nat.shiftRight_eq_div_pow, UInt8.toNat_ofNat']
+
+/-- `REV` on 32 bits: byte `i` of the result is byte `3 - i` of the word. -/
+theorem rev_extract (x : BitVec 64) :
+    (UnOp.apply .rev .W32 x).extractLsb' 0 8 = x.extractLsb' 24 8 ∧
+    (UnOp.apply .rev .W32 x).extractLsb' 8 8 = x.extractLsb' 16 8 ∧
+    (UnOp.apply .rev .W32 x).extractLsb' 16 8 = x.extractLsb' 8 8 ∧
+    (UnOp.apply .rev .W32 x).extractLsb' 24 8 = x.extractLsb' 0 8 := by
+  have hext : ∀ v : BitVec 32, NativeRustcArm.Sym.ext RegWidth.W32 v = v.zeroExtend 64 :=
+    fun _ ↦ rfl
+  simp only [UnOp.apply, NativeRustcArm.Sym.low, revW, hext, BitVec.take]
+  bv_decide
+
+/-- **`REV` of a word**: its four low bytes in reverse, `be32` of its low 32 bits. -/
+theorem rev_bytes (x : BitVec 64) :
+    (List.range 4).map (byteOf (UnOp.apply .rev .W32 x)) = be32 (UInt32.ofNat x.toNat) := by
+  have e : ∀ i, i < 4 → (UnOp.apply .rev .W32 x).extractLsb' (8 * i) 8 =
+      x.extractLsb' (8 * (3 - i)) 8 := by
+    intro i hi
+    obtain ⟨h0, h1, h2, h3⟩ := rev_extract x
+    interval_cases i
+    exacts [h0, h1, h2, h3]
+  have hb : ∀ i, i < 4 → byteOf (UnOp.apply .rev .W32 x) i =
+      UInt8.ofNat (x.toNat % 2 ^ 32 / 256 ^ (3 - i)) := by
+    intro i hi
+    rw [byteOf_eq_extract, e i hi]
+    apply UInt8.toNat_inj.mp
+    simp only [UInt8.toNat_ofBitVec, BitVec.extractLsb'_toNat, Nat.shiftRight_eq_div_pow,
+      UInt8.toNat_ofNat']
+    interval_cases i <;> omega
+  simp only [be32, u32Bytes, leBytes, UInt32.toNat_ofNat', List.range_succ, List.range_zero,
+    List.map, List.nil_append, List.cons_append, List.reverse_cons, List.reverse_nil]
+  rw [hb 0 (by decide), hb 1 (by decide), hb 2 (by decide), hb 3 (by decide)]
 
 variable {r : Run}
 
