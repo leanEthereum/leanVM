@@ -117,14 +117,21 @@ theorem sum_word_pow (k n B : Nat) :
   rw [Finset.sum_congr rfl (fun x hx => by rw [(Finset.mem_filter.mp hx).2]),
     Finset.sum_const, codeCount, smul_eq_mul]
 
-/-- **The count is a digit of a power**: with `k^n < 2^129`, `codeCount k n s` is digit `s` of
-`(∑_d base^d)^n` in base `base`. -/
-theorem codeCount_eq_digit {k n : Nat} (hkn : k ^ n < base) (s : Nat) (hs : s ≤ (k - 1) * n) :
-    codeCount k n s = (∑ d : Fin k, base ^ d.val) ^ n / base ^ s % base := by
-  have hlt (s : Nat) : codeCount k n s < base := by
+/-- **The count is a digit of a power**: with `k^n < B`, `codeCount k n s` is digit `s` of
+`(∑_d B^d)^n` in base `B`. -/
+theorem codeCount_eq_digit_of_lt {B k n : Nat} (hB : 0 < B) (hkn : k ^ n < B) (s : Nat)
+    (hs : s ≤ (k - 1) * n) :
+    codeCount k n s = (∑ d : Fin k, B ^ d.val) ^ n / B ^ s % B := by
+  have hlt (s : Nat) : codeCount k n s < B := by
     refine lt_of_le_of_lt (Finset.card_filter_le _ _) ?_
     simpa only [Finset.card_univ, Fintype.card_fun, Fintype.card_fin] using hkn
   rw [weight_pow, sum_word_pow]
-  exact (digit_of_sum base (by decide) (codeCount k n) hlt _ s (by omega)).symm
+  exact (digit_of_sum B hB (codeCount k n) hlt _ s (by omega)).symm
+
+/-- **The count is a digit of a power**: with `k^n < 2^129`, `codeCount k n s` is digit `s` of
+`(∑_d base^d)^n` in base `base`. -/
+theorem codeCount_eq_digit {k n : Nat} (hkn : k ^ n < base) (s : Nat) (hs : s ≤ (k - 1) * n) :
+    codeCount k n s = (∑ d : Fin k, base ^ d.val) ^ n / base ^ s % base :=
+  codeCount_eq_digit_of_lt (by decide) hkn s hs
 
 end Common.Codeword

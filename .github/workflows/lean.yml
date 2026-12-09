@@ -261,7 +261,8 @@ jobs:
         run: |
           set -o pipefail
           lake env bash ../tools/axiom-footprint.sh lean_xmss XmssSecurity \
-            XmssSecurity.leanXmss_rom_adversary_bound XmssSecurity.leanXmss_rpm_security \
+            LeanXmss.Correctness.verify_of_sign LeanXmss.ProgrammedChains.romBound_143 LeanXmss.ProgrammedChains.forgery_probability_le_143 \
+            LeanXmss.ProgrammedChains.forgery_probability_le_143_with_keygen XmssSecurity.leanXmss_rpm_security \
             XmssSecurity.leanXmssStronglyUnforgeable_iff_vcv \
             2>&1 | tee "$RUNNER_TEMP/axioms.txt"
       - name: Replay every module through the kernel

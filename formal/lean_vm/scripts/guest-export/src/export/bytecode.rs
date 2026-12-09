@@ -81,6 +81,7 @@ pub fn lean_op(op: &Op) -> String {
             let out_cells = match out_cells {
                 OutCells::One => "one",
                 OutCells::Two => "two",
+                OutCells::Digest144 => "digest144",
                 OutCells::All => "all",
             };
             format!(

@@ -35,7 +35,7 @@ theorem sequenceFin_cost {α : Type} (b : ℕ) :
     rw [Nat.succ_mul]
     omega
 
-theorem walkChain_cost {S : ℕ} (step : Fin S → HashSig.Digest → OracleComp spec HashSig.Digest)
+theorem walkChain_cost {bits S : ℕ} (step : Fin S → BitVec bits → OracleComp spec (BitVec bits))
     (b : ℕ) (h : ∀ t v, QueryCostAtMost (step t v) w b) :
     ∀ start steps v, QueryCostAtMost (HashSig.OverPermutation.walkChain step start steps v) w (steps * b)
   | _, 0, v => by
@@ -49,33 +49,41 @@ theorem walkChain_cost {S : ℕ} (step : Fin S → HashSig.Digest → OracleComp
     · exact h _ _
     · exact (isWeightBound_pure _ _ _).mono (Nat.zero_le _)
 
-theorem foldPath_cost (node : ℕ → ℕ → HashSig.HashInput → OracleComp spec HashSig.Digest)
-    (b : ℕ) (h : ∀ l j left right, QueryCostAtMost (node l j (HashSig.OverPermutation.nodePayload left right)) w b)
-    (leafIndex : ℕ) (sibling : ℕ → HashSig.Digest) :
-    ∀ levels v, QueryCostAtMost (HashSig.OverPermutation.foldPath node leafIndex sibling levels v) w (levels * b)
+/-- Structural query bound for a Merkle path fold with a supplied pair encoding. -/
+theorem foldPathWith_cost {α : Type} (pair : α → α → HashSig.HashInput) (node : ℕ → ℕ → HashSig.HashInput → OracleComp spec α)
+    (b : ℕ) (h : ∀ l j left right, QueryCostAtMost (node l j (pair left right)) w b)
+    (leafIndex : ℕ) (sibling : ℕ → α) :
+    ∀ levels v, QueryCostAtMost (HashSig.OverPermutation.foldPathWith pair node leafIndex sibling levels v) w (levels * b)
   | 0, v => by
-    simp only [HashSig.OverPermutation.foldPath]
+    simp only [HashSig.OverPermutation.foldPathWith]
     exact isWeightBound_pure _ _ _
   | l + 1, v => by
-    simp only [HashSig.OverPermutation.foldPath]
-    refine ((foldPath_cost node b h leafIndex sibling l v).bind fun _ ↦ ?_).mono
+    simp only [HashSig.OverPermutation.foldPathWith]
+    refine ((foldPathWith_cost pair node b h leafIndex sibling l v).bind fun _ ↦ ?_).mono
       (by rw [Nat.succ_mul])
     split
     · exact h _ _ _ _
     · exact h _ _ _ _
 
-theorem buildTree_cost (leaf : ℕ → OracleComp spec HashSig.Digest)
-    (node : ℕ → ℕ → HashSig.HashInput → OracleComp spec HashSig.Digest) (a b : ℕ)
+theorem foldPath_cost (node : ℕ → ℕ → HashSig.HashInput → OracleComp spec HashSig.Digest)
+    (b : ℕ) (h : ∀ l j left right, QueryCostAtMost (node l j (HashSig.OverPermutation.nodePayload left right)) w b)
+    (leafIndex : ℕ) (sibling : ℕ → HashSig.Digest) :
+    ∀ levels v, QueryCostAtMost (HashSig.OverPermutation.foldPath node leafIndex sibling levels v) w (levels * b) :=
+  foldPathWith_cost HashSig.OverPermutation.nodePayload node b h leafIndex sibling
+
+/-- Structural query bound for a Merkle tree with a supplied pair encoding. -/
+theorem buildTreeWith_cost {α : Type} (pair : α → α → HashSig.HashInput) (leaf : ℕ → OracleComp spec α)
+    (node : ℕ → ℕ → HashSig.HashInput → OracleComp spec α) (a b : ℕ)
     (hl : ∀ i, QueryCostAtMost (leaf i) w a)
-    (hn : ∀ l j left right, QueryCostAtMost (node l j (HashSig.OverPermutation.nodePayload left right)) w b) :
-    ∀ l j, QueryCostAtMost (HashSig.OverPermutation.buildTree leaf node l j) w (2 ^ l * a + (2 ^ l - 1) * b)
+    (hn : ∀ l j left right, QueryCostAtMost (node l j (pair left right)) w b) :
+    ∀ l j, QueryCostAtMost (HashSig.OverPermutation.buildTreeWith pair leaf node l j) w (2 ^ l * a + (2 ^ l - 1) * b)
   | 0, j => by
-    simp only [HashSig.OverPermutation.buildTree]
+    simp only [HashSig.OverPermutation.buildTreeWith]
     simpa using hl j
   | l + 1, j => by
-    simp only [HashSig.OverPermutation.buildTree]
-    refine ((buildTree_cost leaf node a b hl hn l (2 * j)).bind fun _ ↦
-      (buildTree_cost leaf node a b hl hn l (2 * j + 1)).bind fun _ ↦ hn l j _ _).mono ?_
+    simp only [HashSig.OverPermutation.buildTreeWith]
+    refine ((buildTreeWith_cost pair leaf node a b hl hn l (2 * j)).bind fun _ ↦
+      (buildTreeWith_cost pair leaf node a b hl hn l (2 * j + 1)).bind fun _ ↦ hn l j _ _).mono ?_
     have hp : 1 ≤ 2 ^ l := Nat.one_le_two_pow
     rw [pow_succ]
     have e1 : (2 ^ l * 2 - 1) * b = (2 ^ l - 1) * b + (2 ^ l - 1) * b + b := by
@@ -85,6 +93,13 @@ theorem buildTree_cost (leaf : ℕ → OracleComp spec HashSig.Digest)
     rw [e1]
     ring_nf
     omega
+
+theorem buildTree_cost (leaf : ℕ → OracleComp spec HashSig.Digest)
+    (node : ℕ → ℕ → HashSig.HashInput → OracleComp spec HashSig.Digest) (a b : ℕ)
+    (hl : ∀ i, QueryCostAtMost (leaf i) w a)
+    (hn : ∀ l j left right, QueryCostAtMost (node l j (HashSig.OverPermutation.nodePayload left right)) w b) :
+    ∀ l j, QueryCostAtMost (HashSig.OverPermutation.buildTree leaf node l j) w (2 ^ l * a + (2 ^ l - 1) * b) :=
+  buildTreeWith_cost HashSig.OverPermutation.nodePayload leaf node a b hl hn
 
 /-- Weight bounds add along a bind whose continuation is bounded on the support. -/
 theorem QueryCostAtMost.bind_of_support {α β : Type} {oa : OracleComp spec α}

@@ -12,9 +12,9 @@ public import Common.WithHash
 The scheme of `crates/lean_xmss/src`, specified in `doc/lean_xmss`: one Merkle tree of height 32
 over the `2^32` WOTS+C one-time keys. A leaf index `idx < 2^32` signs with key `idx`.
 
-* WOTS+C: 64 chains of 4 positions. A 16-byte digest is read as 64 base-4 digits, little endian,
-  one per chain; it is a codeword when they sum to 133.
-* Every hash input is `P || A || payload`: the 16-byte public parameter, the 16-byte address
+* WOTS+C: 72 chains of 4 positions. An 18-byte digest is read as 72 base-4 digits, little endian,
+  one per chain; it is a codeword when they sum to 147.
+* Every hash input is `P || A || payload`: the 18-byte public parameter padded to 32 bytes, the 16-byte address
   `lo (4 bytes) || hi (3 bytes) || (type + 32 step) || 0^64`, then the payload. A chain step's
   address carries the step but not the chain, whose index follows the value in the payload.
 * `H` is the leanVM hash, Keccak-256, modeled as a random oracle on the bytes
@@ -79,9 +79,9 @@ theorem treeFold_eq_succ (path : Fin logLifetime → Digest) (levels : Nat) (val
       let sibling := if hlevel : levels < logLifetime then path ⟨levels, hlevel⟩ else 0
       let nodeIdx := key.val / 2 ^ (levels + 1)
       if key.val.testBit levels then
-        tweakableHashWithHash parameter (.node (levels + 1) nodeIdx) (nodePayload sibling current)
+        tweakableHashWithHash parameter (.node (levels + 1) nodeIdx) (LeanXmss.nodePayload sibling current)
       else
-        tweakableHashWithHash parameter (.node (levels + 1) nodeIdx) (nodePayload current sibling)) := by
+        tweakableHashWithHash parameter (.node (levels + 1) nodeIdx) (LeanXmss.nodePayload current sibling)) := by
   show _ >>= _ = _ >>= _
   congr 1
   funext current
@@ -105,7 +105,7 @@ theorem treeNode_eq_succ (level nodeIdx : Nat) :
       let left ← treeNodeWithHash parameter seed level (2 * nodeIdx)
       let right ← treeNodeWithHash parameter seed level (2 * nodeIdx + 1)
       Verification.tweakableHashWithHash parameter (.node (level + 1) nodeIdx)
-        (OverPermutation.nodePayload left right)) := rfl
+        (LeanXmss.nodePayload left right)) := rfl
 
 end KeyGenerationAndSigning
 

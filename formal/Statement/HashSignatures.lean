@@ -6,22 +6,19 @@ public import Statement.Fast.Keccak
 /-!
 # Hash-based signatures: what leanXMSS and leanSPHINCS share
 
-The sizes and types both schemes use, messages (`Message`, 32 bytes) among them; their byte
-encodings and decodings (`littleEndianBytes`, `ofLittleEndianBytes`, `digestsPayload`,
-`digestsOfPayload`); their tweakable hash's input and truncation (`hasherInput`, `truncateHash`),
-each scheme laying out its own address; and, over a permutation `π` in any monad (namespace
-`HashSig.OverPermutation`), the hash `H` (`keccakHash`), the hash chains and Merkle paths every
-chain and path of both schemes instantiates (`walkChain`, `foldPath`), and leanXMSS's Merkle trees
-(`buildTree`); and uniform bytes from coins (`uniformBytes`), both schemes' secret keys.
+The two schemes share 32-byte messages, byte encodings, the Keccak-256 hash over a permutation,
+hash-chain traversal, and Merkle path folding. The 16-byte digest and its encodings serve
+leanSPHINCS. leanXMSS supplies its 18-byte digest and the padded encoding of its Merkle children
+to the same traversals.
 -/
 
 @[expose] public section
 
 namespace HashSig
 
-/-! ## The sizes and types both schemes share -/
+/-! ## Signature types and 16-byte digests -/
 
-/-- `n`: a digest's bits (`128`, `16` bytes, in both schemes). -/
+/-- `n`: a 16-byte digest's width in bits. -/
 def digestBits : Nat := 128
 /-- `w`: the bits of a Winternitz digit (`2`). -/
 def winternitzBits : Nat := 2
@@ -73,9 +70,8 @@ def digestDigits {n : Nat} (digest : Digest) (i : Fin n) : WinternitzDigit :=
 def digitSum {n : Nat} (word : Fin n → WinternitzDigit) : Nat :=
   (List.ofFn fun i ↦ (word i).val).sum
 
-/-- `prefix || address || payload`: the input of both schemes' tweakable hash
-`Truncate_16(H(prefix || address || payload))`. The prefix is a scheme's 16-byte public value
-(leanXMSS's public parameter `P`), the address each scheme's own. -/
+/-- `prefix || address || payload`: the input of the 16-byte-prefix tweakable hash
+`Truncate_16(H(prefix || address || payload))`. The address and payload are supplied by the calling scheme. -/
 def hasherInput (hashPrefix : PublicParameter) (address payload : HashInput) : HashInput :=
   littleEndianBytes 16 hashPrefix ++ address ++ payload
 
@@ -100,9 +96,9 @@ def sequenceFin {m : Type → Type} [Monad m] {α : Type} {n : Nat}
 
 /-- `steps` steps of a hash chain from position `start`: the step leaving position
 `t < stepFunctionCount` is `step t`, and a walk past position `stepFunctionCount` gives `0`. -/
-def walkChain {m : Type → Type} [Monad m] {stepFunctionCount : Nat}
-    (step : Fin stepFunctionCount → Digest → m Digest) :
-    Nat → Nat → Digest → m Digest
+def walkChain {m : Type → Type} [Monad m] {bits stepFunctionCount : Nat}
+    (step : Fin stepFunctionCount → BitVec bits → m (BitVec bits)) :
+    Nat → Nat → BitVec bits → m (BitVec bits)
   | _, 0, value => pure value
   | start, steps + 1, value => do
       let previous ← walkChain step start steps value
@@ -115,24 +111,35 @@ def nodePayload (left right : Digest) : HashInput :=
 `siblingAtLevel l`, up `levels` levels: the node at level `l + 1` is
 `node l (leafIndex / 2^(l + 1))` of its children in index order. Both schemes' Merkle paths fold
 this way. -/
-def foldPath {m : Type → Type} [Monad m] (node : Nat → Nat → HashInput → m Digest)
-    (leafIndex : Nat) (siblingAtLevel : Nat → Digest) : Nat → Digest → m Digest
+def foldPathWith {α : Type} {m : Type → Type} [Monad m] (pair : α → α → HashInput)
+    (node : Nat → Nat → HashInput → m α)
+    (leafIndex : Nat) (siblingAtLevel : Nat → α) : Nat → α → m α
   | 0, value => pure value
   | l + 1, value => do
-      let current ← foldPath node leafIndex siblingAtLevel l value
+      let current ← foldPathWith pair node leafIndex siblingAtLevel l value
       node l (leafIndex / 2 ^ (l + 1))
-        (if leafIndex.testBit l then nodePayload (siblingAtLevel l) current
-          else nodePayload current (siblingAtLevel l))
+        (if leafIndex.testBit l then pair (siblingAtLevel l) current
+          else pair current (siblingAtLevel l))
+
+/-- Fold a path whose children are encoded as two 16-byte digests. -/
+abbrev foldPath {m : Type → Type} [Monad m] (node : Nat → Nat → HashInput → m Digest) :=
+  foldPathWith nodePayload node
 
 /-- Node `index` at level `level` of the Merkle tree over the leaves `leaf i`: the node at level
 `l + 1` is `node l index` of its two children. -/
-def buildTree {m : Type → Type} [Monad m] (leaf : Nat → m Digest)
-    (node : Nat → Nat → HashInput → m Digest) : Nat → Nat → m Digest
+def buildTreeWith {α : Type} {m : Type → Type} [Monad m] (pair : α → α → HashInput)
+    (leaf : Nat → m α)
+    (node : Nat → Nat → HashInput → m α) : Nat → Nat → m α
   | 0, index => leaf index
   | l + 1, index => do
-      let left ← buildTree leaf node l (2 * index)
-      let right ← buildTree leaf node l (2 * index + 1)
-      node l index (nodePayload left right)
+      let left ← buildTreeWith pair leaf node l (2 * index)
+      let right ← buildTreeWith pair leaf node l (2 * index + 1)
+      node l index (pair left right)
+
+/-- Build a tree whose children are encoded as two 16-byte digests. -/
+abbrev buildTree {m : Type → Type} [Monad m] (leaf : Nat → m Digest)
+    (node : Nat → Nat → HashInput → m Digest) :=
+  buildTreeWith nodePayload leaf node
 
 variable {m : Type → Type} [Monad m] (π : KeccakState → m KeccakState)
 

@@ -7,6 +7,7 @@
 
 use leanvm_guest_export::lean_export;
 use std::collections::BTreeSet;
+use std::io::{BufWriter, Write};
 use std::path::Path;
 
 fn main() {
@@ -28,6 +29,18 @@ fn main() {
         guest.fn_ranges.len(),
         t.elapsed()
     );
+    // The disassembler prints two cells for both 144- and 256-bit output.
+    if let Some(mut path) = std::env::var_os("DBG_DISASM") {
+        path.push(".keccak-flags");
+        let mut flags = BufWriter::new(std::fs::File::create(path).unwrap());
+        for (pc, op) in guest.prog.iter().enumerate() {
+            if let isa::Op::Keccak { out_cells, .. } = op {
+                let (two, all) = out_cells.flags();
+                writeln!(flags, "{pc} {} {}", u8::from(two), u8::from(all)).unwrap();
+            }
+        }
+        flags.flush().unwrap();
+    }
     let files = lean_export::all_files();
 
     // The chunk modules of an earlier export that this one does not write (it has fewer chunks).

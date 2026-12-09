@@ -97,18 +97,18 @@ inductive DerefMode
   | fp
   deriving DecidableEq
 
-/-- How many of a `KECCAK`'s thirteen output cells it writes, from the first on: the first, the
-first two (a 256-bit digest), or all thirteen (a state a later block reads). The program fixes
-it, never the prover. -/
+/-- The output selected by a `KECCAK` instruction: one cell, two full cells, an 18-byte
+digest zero-padded to two cells in even layout, or the full state. -/
 inductive KeccakOutputCells
   | one
   | two
+  | digest144
   | all
   deriving DecidableEq
 
 def KeccakOutputCells.cellCount : KeccakOutputCells → Nat
   | .one => 1
-  | .two => 2
+  | .two | .digest144 => 2
   | .all => 13
 
 /-- The four values `a, b, c, d` on `Fin 4`: a `KECCAK` instruction's offsets. -/
@@ -192,13 +192,17 @@ def cellsOfState (s : KeccakState) (odd : Bool) (c : Fin 13) : E :=
     | none => 0
   E.ofLimbs (limb (cellLanes odd c).1) (limb (cellLanes odd c).2)
 
-/-- What `KECCAK` checks: the first `outCells.cellCount` cells written are those cells, in the
-layout `outOdd`, of Keccak-f[1600] of the state the cells read hold in the layout `inOdd`; nothing
-is asked of a cell past them, which the instruction does not write. -/
+/-- The selected output cells of Keccak-f[1600]. In 144-bit mode the output layout is even:
+cell zero carries lanes zero and one, and cell one carries the low 16 bits of lane two with
+all its remaining bits zero. Cells beyond the selected output are unconstrained. -/
 def KeccakCellsRelation (input : Fin 13 → E) (inOdd : Bool) (output : Fin 13 → E) (outOdd : Bool)
     (outCells : KeccakOutputCells) : Prop :=
-  ∀ c : Fin 13, c.val < outCells.cellCount →
-      output c = cellsOfState (keccakF1600 (stateOfCells input inOdd)) outOdd c
+  let state := keccakF1600 (stateOfCells input inOdd)
+  (outCells = .digest144 → outOdd = false) ∧
+    ∀ c : Fin 13, c.val < outCells.cellCount →
+      output c = if outCells = .digest144 ∧ c.val = 1 then
+        E.ofLimbs (K.ofLane (Keccak.lane state 2 &&& 0xffff)) 0
+      else cellsOfState state outOdd c
 
 instance {input : Fin 13 → E} {inOdd : Bool} {output : Fin 13 → E} {outOdd : Bool}
     {outCells : KeccakOutputCells} :
@@ -377,10 +381,13 @@ def derefFlags : DerefMode → K × K
 
 def layoutFlagWord (b : Bool) : K := if b then 1 else 0
 
-/-- `KECCAK`'s output flags `(out_two, out_all)`: whether output cell `1` is written, and whether
-cells `2` to `12` are: `one ↦ (0, 0)`, `two ↦ (1, 0)`, `all ↦ (1, 1)`. -/
-def keccakOutputFlags (outCells : KeccakOutputCells) : K × K :=
-  (layoutFlagWord (outCells != .one), layoutFlagWord (outCells == .all))
+/-- The two bytecode flags select one cell, two full cells, a padded 144-bit digest, or
+all thirteen cells. -/
+def keccakOutputFlags : KeccakOutputCells → K × K
+  | .one => (0, 0)
+  | .two => (1, 0)
+  | .digest144 => (0, 1)
+  | .all => (1, 1)
 
 /-- The bus entry of an instruction, `(opcode, op₁, …, op₁₂)`: slots 3 to 15 of specification
 §8.1, the thirteen public columns: offsets as g-powers, a `SET` immediate as its two limbs, the

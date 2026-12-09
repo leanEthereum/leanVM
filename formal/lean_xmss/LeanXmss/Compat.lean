@@ -6,8 +6,7 @@ public import Common.WithHash
 /-!
 # The hash inputs by name
 
-`Statement/LeanXmss.lean` states leanXMSS's tweakable hash (`thInput`, `th`, `thPair`,
-`schemeSeedOf`, as `lean_xmss/hash.rs` does). The proofs name the inputs of leanXMSS's calls:
+`Statement/LeanXmss.lean` states leanXMSS's tweakable hash (`thInput`, `th`, and `schemeSeedOf`). The proofs name the inputs of leanXMSS's calls:
 `P || A || payload` at a hash domain's address, the seed derivations' and the randomizer's, the
 scheme seed's; and the derivations themselves.
 -/
@@ -25,7 +24,7 @@ def tweakBytes (domain : HashDomain) : HashInput :=
 /-- The hash input `P || A || payload` of every tweakable hash call. -/
 def tweakableHashInput (parameter : PublicParameter) (domain : HashDomain)
     (payload : HashInput) : HashInput :=
-  littleEndianBytes 16 parameter ++ tweakBytes domain ++ payload
+  paddedDigest parameter ++ tweakBytes domain ++ payload
 
 /-- `"leanXMSS" || S_0`, the 40-byte input of the scheme's seed `S`. -/
 def seedHashInput (secretKey : SecretKey) : HashInput :=
@@ -34,7 +33,7 @@ def seedHashInput (secretKey : SecretKey) : HashInput :=
 /-- `P || A || S`. -/
 def keygenHashInput (parameter : PublicParameter) (domain : KeygenDomain)
     (seed : HashOutput) : HashInput :=
-  littleEndianBytes 16 parameter ++ addressBytes (keygenDomainFields domain) ++ littleEndianBytes
+  paddedDigest parameter ++ addressBytes (keygenDomainFields domain) ++ littleEndianBytes
       32 seed
 
 /-- `P || A_rnd(e) || S || M` (`TWEAK_RANDOMIZER = 7`): the randomizer base of a message. -/
@@ -45,12 +44,12 @@ def randomizerHashInput (parameter : PublicParameter) (key : LeafIndex) (seed : 
 
 variable {m : Type → Type} [Monad m] [HasQuery HashSpec m]
 
-/-- One seed derivation, first 16 bytes. -/
+/-- One seed derivation, first 18 bytes. -/
 abbrev deriveKey (parameter : PublicParameter) (domain : KeygenDomain) (seed : HashOutput) :
     m Digest :=
   Verification.thWithHash parameter (keygenDomainFields domain) (littleEndianBytes 32 seed)
 
-/-- `R0`, the randomizer base of a message, first 16 bytes. -/
+/-- `R0`, the randomizer base of a message, first 18 bytes. -/
 abbrev deriveRandomizer (parameter : PublicParameter) (key : LeafIndex) (seed : HashOutput)
     (message : Message) : m Randomizer :=
   Verification.thWithHash parameter (tweakFields 7 0 0 key)

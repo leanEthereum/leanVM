@@ -59,7 +59,7 @@ def digitGroup : Nat := 3
 def lxDigitGroup : Nat := 4
 
 /-- The guest's `LX_WINDOW`: the leaf index bits a leanXMSS path dispatch covers. -/
-def lxWindow : Nat := 8
+def lxWindow : Nat := 4
 
 /-- The guest's `STREAM_CAP`: the scalars a child's proof sends are zero-padded to it. -/
 def streamCap : Nat := 8192
@@ -80,6 +80,9 @@ def cellsOfBytes (b : List UInt8) : List E :=
   (List.range (b.length / 16)).map fun i ↦ cellOfBytes (b.drop (16 * i))
 
 def cell128 (v : BitVec 128) : E := cellOfBytes (HashSig.littleEndianBytes 16 v)
+
+/-- A 144-bit signature value occupies two cells with fourteen zero high bytes. -/
+def xmssDigestCells (value : LeanXmss.Digest) : Entry := cellsOfBytes (LeanXmss.paddedDigest value)
 
 def exponentBytes (bytes : List UInt8) : Entry :=
   bytes.map fun b ↦ count b.toNat
@@ -164,14 +167,14 @@ def xmssHints (pk : LeanXmss.PublicKeyFields) (message : HashSig.Message)
   let digest := Id.run (LeanXmss.Verification.messageDigest (m := Id) keccakF1600 pk.parameter index
     message σ.randomizer)
   let siblings := (List.finRange LeanXmss.logLifetime).map fun l ↦
-    ("lx_path", [cell128 (σ.authenticationPath l)])
+    ("lx_path", xmssDigestCells (σ.authenticationPath l))
   let digits := (List.finRange LeanXmss.chainCount).map fun i ↦
-    (HashSig.digestDigits digest i).val
+    (LeanXmss.Codeword.digestDigits digest i).val
   let starts := (List.finRange LeanXmss.chainCount).map fun i ↦
-    ("chain_starts", [cell128 (σ.chainValues i)])
+    ("chain_starts", xmssDigestCells (σ.chainValues i))
   ("lx_index", shifts.map fun x ↦ E.ofLimbs (K.ofBits x) (K.ofBits 0)) ::
     ("lx_windows", shifts.map fun x ↦ count (x % 2 ^ lxWindow)) :: siblings ++
-    [("randomizer", [cell128 σ.randomizer]),
+    [("randomizer", xmssDigestCells σ.randomizer),
       ("lx_digits", (digitHints lxDigitGroup digits).flatten)] ++ starts
 
 /-! ## A leanSPHINCS signature -/
@@ -471,7 +474,7 @@ def honestPushes (bytecode : List K) (iv : Digest256) (s : NodeStatement) (w : N
   let xr := coveragePlan s.claims.xmss (rawX.map (·.1)) (w.children.map (·.statement.claims.xmss))
   let sr := coveragePlan s.claims.sphincs (rawS.map (·.1))
     (w.children.map (·.statement.claims.sphincs))
-  let xCells := fun (c : LeanXmssClaim) ↦ cellsOfBytes (claimBytes LeanXmss.PublicKey.bytes c)
+  let xCells := fun (c : LeanXmssClaim) ↦ cellsOfBytes (claimBytes xmssClaimKey c)
   let sCells := fun (c : LeanSphincsClaim) ↦ cellsOfBytes (claimBytes Sphincs.PublicKey.bytes c)
   [("meta", [count s.claims.xmss.length, count xr.duplicates.length, count rawX.length,
       count s.claims.sphincs.length, count sr.duplicates.length, count rawS.length,

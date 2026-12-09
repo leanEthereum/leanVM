@@ -43,8 +43,8 @@ theorem sequenceFin_natural {α : Type} :
 
 omit [LawfulMonad m] [LawfulMonad n] in
 include hpure hbind in
-theorem walkChain_natural {top : Nat} (step : Fin top → Digest → m Digest) :
-    ∀ (start steps : Nat) (value : Digest),
+theorem walkChain_natural {bits top : Nat} (step : Fin top → BitVec bits → m (BitVec bits)) :
+    ∀ (start steps : Nat) (value : BitVec bits),
       φ (walkChain step start steps value) =
         walkChain (fun t v ↦ φ (step t v)) start steps value
   | _, 0, _ => by simp only [walkChain, hpure]
@@ -55,24 +55,42 @@ theorem walkChain_natural {top : Nat} (step : Fin top → Digest → m Digest) :
 
 omit [LawfulMonad m] [LawfulMonad n] in
 include hpure hbind in
+theorem foldPathWith_natural {α : Type} (pair : α → α → HashInput)
+    (node : Nat → Nat → HashInput → m α) (index : Nat) (path : Nat → α) :
+    ∀ (levels : Nat) (value : α),
+      φ (foldPathWith pair node index path levels value) =
+        foldPathWith pair (fun l i x ↦ φ (node l i x)) index path levels value
+  | 0, _ => by simp only [foldPathWith, hpure]
+  | l + 1, value => by
+    simp only [foldPathWith, hbind, foldPathWith_natural pair node index path l]
+
+omit [LawfulMonad m] [LawfulMonad n] in
+include hpure hbind in
 theorem foldPath_natural (node : Nat → Nat → HashInput → m Digest) (index : Nat)
     (path : Nat → Digest) :
     ∀ (levels : Nat) (value : Digest),
       φ (foldPath node index path levels value) =
-        foldPath (fun l i x ↦ φ (node l i x)) index path levels value
-  | 0, _ => by simp only [foldPath, hpure]
-  | l + 1, value => by
-    simp only [foldPath, hbind, foldPath_natural node index path l]
+        foldPath (fun l i x ↦ φ (node l i x)) index path levels value :=
+  foldPathWith_natural φ hpure hbind nodePayload node index path
+
+omit [LawfulMonad m] [LawfulMonad n] in
+include hbind in
+theorem buildTreeWith_natural {α : Type} (pair : α → α → HashInput) (leaf : Nat → m α)
+    (node : Nat → Nat → HashInput → m α) :
+    ∀ (level index : Nat),
+      φ (buildTreeWith pair leaf node level index) =
+        buildTreeWith pair (fun i ↦ φ (leaf i)) (fun l i x ↦ φ (node l i x)) level index
+  | 0, _ => rfl
+  | l + 1, index => by
+    simp only [buildTreeWith, hbind, buildTreeWith_natural pair leaf node l]
 
 omit [LawfulMonad m] [LawfulMonad n] in
 include hbind in
 theorem buildTree_natural (leaf : Nat → m Digest) (node : Nat → Nat → HashInput → m Digest) :
     ∀ (level index : Nat),
       φ (buildTree leaf node level index) =
-        buildTree (fun i ↦ φ (leaf i)) (fun l i x ↦ φ (node l i x)) level index
-  | 0, _ => rfl
-  | l + 1, index => by
-    simp only [buildTree, hbind, buildTree_natural leaf node l]
+        buildTree (fun i ↦ φ (leaf i)) (fun l i x ↦ φ (node l i x)) level index :=
+  buildTreeWith_natural φ hbind nodePayload leaf node
 
 end Natural
 

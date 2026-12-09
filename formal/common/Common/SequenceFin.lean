@@ -30,6 +30,20 @@ theorem sequenceFin_succ {m : Type → Type} [Monad m] {α : Type} {n : ℕ}
   congr 1; funext head; congr 1; funext tail; congr 1; funext i
   induction i using Fin.cases <;> simp
 
+theorem bind_id {α β : Type} (x : Id α) (f : α → Id β) : (x >>= f) = f x := rfl
+theorem pure_id {α : Type} (x : α) : (pure x : Id α) = x := rfl
+
+theorem sequence_id {α : Type} {n : Nat} (f : Fin n → Id α) :
+    sequenceFin f = f := by
+  induction n with
+  | zero => funext i; exact Fin.elim0 i
+  | succ n ih =>
+    funext i
+    refine Fin.cases ?_ (fun j => ?_) i
+    · rfl
+    · simp only [sequenceFin, bind_id, pure_id, ih]
+      rfl
+
 /-- A value and a tuple of `count` values are a tuple of `count + 1` values. -/
 def finHeadTailEquiv (α : Type) (count : Nat) : (α × (Fin count → α)) ≃ (Fin (count + 1) → α) where
   toFun pair := Fin.cases pair.1 pair.2

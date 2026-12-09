@@ -1,20 +1,22 @@
 module
 
-public import XmssSecurity.Rpm
 public import XmssSecurity.Natural
+import XmssSecurity.Proof.JointProbeBudget
 
-@[expose] public section
+/-!
+# Security of the byte-level leanXMSS end statement
+
+The direct-query bound for arbitrary signing histories implies the specified
+lifetime-capped guarantee in the shared lazy-permutation game.
+-/
 
 namespace XmssSecurity
 
-/-- **leanXMSS in the random-permutation model** (`LeanXmssStronglyUnforgeable`): an adversary that
-itself makes at most `q` calls of `π` and `π⁻¹` and at most `lifetime` signing requests forges with
-probability at most `(q + 2^10) / 2^127`. `leanXmss_rpm_security_vcv` carried to the statement's
-model by `Rpm.SufCma.stronglyUnforgeable_iff_vcv`: read in VCVio, the statement's algorithms are
-VCVio's and its secret key VCVio's uniform one (`XmssSecurity/Natural.lean`). -/
-theorem leanXmss_rpm_security : LeanXmss.RandomPermutationModel.LeanXmssStronglyUnforgeable :=
-  leanXmssStronglyUnforgeable_iff_vcv.mpr leanXmss_rpm_security_vcv
+/-- The trusted end statement for the 144-bit byte scheme at its specified
+lifetime, direct-query budget, and security slack. -/
+public theorem leanXmss_rpm_security : LeanXmss.RandomPermutationModel.LeanXmssStronglyUnforgeable :=
+  LeanXmss.DerivationTable.endStatement_of_shared
+    (LeanXmss.DerivationTable.stronglyUnforgeable_of_meanHashWin
+      (fun q _ ↦ LeanXmss.ProgrammedChains.romBound_143 q) LeanXmss.lifetime)
 
 end XmssSecurity
-
-end

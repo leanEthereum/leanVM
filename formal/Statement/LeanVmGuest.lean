@@ -69,20 +69,25 @@ structure NodeStatement where
 Each digest is Keccak-256 of its preimage; the preimages are also the inputs of the candidate
 collisions (`collisionCandidates`, below). -/
 
-/-- A claim as the `64` bytes its list hashes: the key's bytes (`publicKeyBytes`), then the
-message's. -/
-def claimBytes {PublicKey : Type} (publicKeyBytes : PublicKey → Vector UInt8 32)
+/-- The three key cells of a leanXMSS claim: the low 16 bytes of the root, the low
+16 bytes of the parameter, then both two-byte high parts followed by twelve zero bytes. -/
+def xmssClaimKey (pk : LeanXmss.PublicKey) : Vector UInt8 48 :=
+  let b := pk.bytes
+  b.extract 0 16 ++ b.extract 18 34 ++ b.extract 16 18 ++ b.extract 34 36 ++ Vector.replicate 12 (0 : UInt8)
+
+/-- A claim's commitment encoding: its scheme-specific key cells followed by the message. -/
+def claimBytes {n : Nat} {PublicKey : Type} (publicKeyBytes : PublicKey → Vector UInt8 n)
     (claim : PublicKey × HashSig.Message) : List UInt8 :=
   (publicKeyBytes claim.1).toList ++ claim.2.bytes.toList
 
-def claimListPreimage {PublicKey : Type} (publicKeyBytes : PublicKey → Vector UInt8 32)
+def claimListPreimage {n : Nat} {PublicKey : Type} (publicKeyBytes : PublicKey → Vector UInt8 n)
     (claims : List (PublicKey × HashSig.Message)) : List UInt8 :=
   claims.flatMap (claimBytes publicKeyBytes)
 
-/-- The digest of a list of leanXMSS claims (`publicKeyBytes = LeanXmss.PublicKey.bytes`) or of
+/-- The digest of a list of leanXMSS claims (`publicKeyBytes = xmssClaimKey`) or of
 leanSPHINCS claims (`Sphincs.PublicKey.bytes`) (the guest program's `claim_list_digest`,
 `lean_ethereum.py`). -/
-def claimListDigest {PublicKey : Type} (publicKeyBytes : PublicKey → Vector UInt8 32)
+def claimListDigest {n : Nat} {PublicKey : Type} (publicKeyBytes : PublicKey → Vector UInt8 n)
     (claims : List (PublicKey × HashSig.Message)) : Digest256 :=
   keccak256 (claimListPreimage publicKeyBytes claims)
 
@@ -101,7 +106,7 @@ claims' digests, the DA digest, then the deferred claim's words (`BytecodeClaim.
 as its two lanes. Each list's digest binds its length through Keccak's padding. -/
 def statementPreimage (iv : Digest256) (statement : NodeStatement) : List UInt8 :=
   digestBytes iv ++
-    digestBytes (claimListDigest LeanXmss.PublicKey.bytes statement.claims.xmss) ++
+    digestBytes (claimListDigest xmssClaimKey statement.claims.xmss) ++
     digestBytes (claimListDigest Sphincs.PublicKey.bytes statement.claims.sphincs) ++
     digestBytes statement.claims.daDigest ++
     statement.deferredClaim.toWords.flatMap E.toBytes
@@ -248,8 +253,8 @@ preimage as it is. -/
 def collisionCandidates (iv : Digest256) (statement : NodeStatement) (iv' : Digest256)
     (statement' : NodeStatement) : List (List UInt8 × List UInt8) :=
   [(statementPreimage iv statement, statementPreimage iv' statement'),
-    (claimListPreimage LeanXmss.PublicKey.bytes statement.claims.xmss,
-      claimListPreimage LeanXmss.PublicKey.bytes statement'.claims.xmss),
+    (claimListPreimage xmssClaimKey statement.claims.xmss,
+      claimListPreimage xmssClaimKey statement'.claims.xmss),
     (claimListPreimage Sphincs.PublicKey.bytes statement.claims.sphincs,
       claimListPreimage Sphincs.PublicKey.bytes statement'.claims.sphincs)]
 

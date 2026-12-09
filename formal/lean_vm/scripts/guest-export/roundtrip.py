@@ -7,7 +7,7 @@ Parses `Statement/Data/Bytecode*.lean` (every block, and the statement's `blocks
 `LeanVM/Guest/Data/Functions.lean` (the function table over them), checks that the statement's blocks are
 the functions' in layout order, reassembles the padded program, renders it in `zkdsl_compiler::disassemble`'s format (g-powers of `K`,
 `x^64 = x^4 + x^3 + x + 1`) and compares line by line with the `DBG_DISASM` dump the Rust
-`compile_guest` wrote, function boundaries included. Independent of the exporter's own code.
+`compile_guest` wrote, function boundaries included. The companion .keccak-flags file records OutCells::flags() from each compiled Keccak instruction.
 """
 
 import re
@@ -92,11 +92,17 @@ def render(op):
     if k == ".keccak":
         m0, m1, m2, m3, tail, b8, cap, out = t[1:9]
         lay = lambda b: {"true": "odd", "false": "even"}[b]
-        cells = {".one": 1, ".two": 2, ".all": 13}[t[11]]
+        cells = {".one": 1, ".two": 2, ".digest144": 2, ".all": 13}[t[11]]
         return (f"KECCAK fp[{out}..+{cells}] {lay(t[10])} = keccak_f(fp[{m0}],fp[{m1}],fp[{m2}],fp[{m3}], "
                 f"tail=fp[{tail}..+4], b8=fp[{b8}], cap=fp[{cap}..+4]) {lay(t[9])}")
     raise ValueError(op)
 
+
+modes = {".one": (0, 0), ".two": (1, 0), ".digest144": (0, 1), ".all": (1, 1)}
+lean_flags = [(pc, *modes[op.split()[-1]]) for pc, op in enumerate(prog) if op.startswith(".keccak ")]
+rust_flags = [tuple(map(int, line.split())) for line in Path(str(disasm) + ".keccak-flags").read_text().splitlines()]
+if lean_flags != rust_flags:
+    raise SystemExit("Keccak output flags differ from the compiled program")
 
 rust_fns, rust_ops = [], []
 for line in disasm.read_text().splitlines():

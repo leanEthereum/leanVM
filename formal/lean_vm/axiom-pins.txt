@@ -54,3 +54,4 @@ LeanVM.Ram.End.extractorProgram_size
 LeanVM.Ram.End.decoder_total_le
 LeanVM.Ram.Price.Dec.decoderPrice_le
 LeanVM.Guest.DecodeR.counts_valid
+LeanXmss.Correctness.verify_of_sign

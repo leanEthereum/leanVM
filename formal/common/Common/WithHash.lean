@@ -165,13 +165,7 @@ def oracleHashWithHash (input : HashInput) : m HashOutput :=
 /-- `Th(P, A, M) = Truncate_n(H(P || A || M))` (`th`, `lean_xmss/hash.rs`). -/
 def thWithHash (parameter : PublicParameter) (fields : TweakFields) (payload : HashInput) :
     m Digest := do
-  return truncateHash (← oracleHashWithHash (thInput parameter fields payload))
-
-/-- `H(P || A || M)`, untruncated: two secrets for one hash (`th_pair`,
-`lean_xmss/hash.rs`). -/
-def thPairWithHash (parameter : PublicParameter) (fields : TweakFields) (payload : HashInput) :
-    m HashOutput :=
-  oracleHashWithHash (thInput parameter fields payload)
+  return (← oracleHashWithHash (thInput parameter fields payload)).extractLsb' 0 144
 
 /-- `S = H(leanXMSS || S_0)`, all 32 bytes: the scheme seed of the secret key (`scheme_seed`). -/
 def schemeSeedWithHash (secretKey : SecretKey) : m HashOutput :=
@@ -197,13 +191,13 @@ def recoverChainWithHash (parameter : PublicParameter) (key : LeafIndex) (chainI
 /-- The one-time leaf: the hash of the `v` chain ends (`wots_leaf_hash`). -/
 def leafHashWithHash (parameter : PublicParameter) (key : LeafIndex)
     (endpoints : ChainIndex → Digest) : m Digest :=
-  tweakableHashWithHash parameter (.leaf key) (digestsPayload endpoints)
+  tweakableHashWithHash parameter (.leaf key) ((List.ofFn endpoints).flatMap paddedDigest)
 
 /-- `D = Th(P, A_msg(e), M || rho)` (`message_digest`). -/
 def messageDigestWithHash (parameter : PublicParameter) (key : LeafIndex) (message : Message)
     (randomness : Randomizer) : m Digest :=
   tweakableHashWithHash parameter (.message key)
-    (message.bytes.toList ++ littleEndianBytes 16 randomness)
+    (message.bytes.toList ++ paddedDigest randomness)
 
 /-- `Ots.leaf` (`wots_leaf`): the leaf a claimed one-time signature recovers, or nothing if its
 digest is not a codeword. -/
@@ -219,7 +213,7 @@ def otsLeafWithHash (parameter : PublicParameter) (key : LeafIndex) (message : M
 /-- `Tree.fold`: fold a key's leaf and path into the root. -/
 def treeFoldWithHash (parameter : PublicParameter) (key : LeafIndex)
     (path : Fin logLifetime → Digest) : Nat → Digest → m Digest :=
-  foldPath (fun level nodeIdx ↦ tweakableHashWithHash parameter (.node (level + 1) nodeIdx))
+  foldPathWith LeanXmss.nodePayload (fun level nodeIdx ↦ tweakableHashWithHash parameter (.node (level + 1) nodeIdx))
     key.val
     fun level ↦ if h : level < logLifetime then path ⟨level, h⟩ else 0
 
@@ -243,14 +237,11 @@ open Verification HashSig.OverPermutation
 variable {m : Type → Type} [Monad m] [HasQuery HashSpec m]
 
 
-/-- `wots_secrets`: the starts of the `v` chains of a one-time key, from 32 seed derivations.
-Chains `2t` and `2t + 1` start at the two halves of derivation `t`. -/
+/-- Each chain starts at a separate addressed hash of the scheme seed. -/
 def otsSecretsWithHash (parameter : PublicParameter) (key : LeafIndex) (seed : HashOutput) :
-    m (ChainIndex → Digest) := do
-  let outputs ← sequenceFin fun pair : ChainPairIndex =>
-    thPairWithHash parameter (keygenDomainFields (.oneTimeChainPair key pair))
-        (littleEndianBytes 32 seed)
-  return fun chainIdx => hashHalfForChain chainIdx.val (outputs (chainPair chainIdx))
+    m (ChainIndex → Digest) :=
+  sequenceFin fun i ↦ thWithHash parameter (keygenDomainFields (.oneTimeChain key i))
+    (littleEndianBytes 32 seed)
 
 /-- The chain ends of a one-time key. -/
 def oneTimePublicKeyWithHash (parameter : PublicParameter) (key : LeafIndex) (seed : HashOutput) :
@@ -261,19 +252,14 @@ def oneTimePublicKeyWithHash (parameter : PublicParameter) (key : LeafIndex) (se
 
 /-- The randomizer trials `R0 + c, R0 + c + 1, ...`, stopping at the first codeword. -/
 def otsSignFromWithHash (parameter : PublicParameter) (key : LeafIndex) (seed : HashOutput)
-    (message : Message) (base : Randomizer) :
-    Nat → Nat → m (Option (Randomizer × (ChainIndex → Digest)))
-  | 0, _ => pure none
-  | attempts + 1, trial => do
-      let randomness := base + BitVec.ofNat digestBits trial
-      let digest ← messageDigestWithHash parameter key message randomness
-      match Codeword.decode digest with
-      | some encoding => do
-          let secrets ← otsSecretsWithHash parameter key seed
-          let values ← sequenceFin fun chainIdx =>
-            chainWalkWithHash parameter key chainIdx 0 (encoding chainIdx).val (secrets chainIdx)
-          return some (randomness, values)
-      | none => otsSignFromWithHash parameter key seed message base attempts (trial + 1)
+    (message : Message) (base : Randomizer)
+    (attempts trial : Nat) : m (Option (Randomizer × (ChainIndex → Digest))) := do
+  let some (r, digits) ← searchRandomizers
+      (fun r ↦ Codeword.decode <$> messageDigestWithHash parameter key message r)
+      base attempts trial | return none
+  let secrets ← otsSecretsWithHash parameter key seed
+  let values ← sequenceFin fun i ↦ chainWalkWithHash parameter key i 0 (digits i).val (secrets i)
+  return some (r, values)
 
 /-- `wots_sign`: derive `R0`, take the least admissible trial, then open the chains. -/
 def otsSignWithHash (parameter : PublicParameter) (key : LeafIndex) (seed : HashOutput)
@@ -293,7 +279,7 @@ def parameterPayload (seed : HashOutput) : HashInput :=
 `level` is above the leaf indices `idx` with `idx / 2^level = j`. -/
 def treeNodeWithHash (parameter : PublicParameter) (seed : HashOutput) :
     Nat → Nat → m Digest :=
-  buildTree (fun nodeIdx ↦ do
+  buildTreeWith LeanXmss.nodePayload (fun nodeIdx ↦ do
       let key : LeafIndex := ⟨nodeIdx % lifetime, Nat.mod_lt _ (by decide)⟩
       leafHashWithHash parameter key (← oneTimePublicKeyWithHash parameter key seed))
     fun level nodeIdx ↦ tweakableHashWithHash parameter (.node (level + 1) nodeIdx)

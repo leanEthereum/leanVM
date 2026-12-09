@@ -85,17 +85,17 @@ theorem simulateQ_walkChain {top : ℕ} (step : Fin top → Digest → OracleCom
 
 theorem simulateQ_foldPath (node : ℕ → ℕ → HashInput → OracleComp spec Digest) (idx : ℕ)
     (path : ℕ → Digest) (levels : ℕ) (value : Digest) :
-    simulateQ impl (foldPath node idx path levels value) =
-      foldPath (fun l i x ↦ simulateQ impl (node l i x)) idx path levels value :=
-  foldPath_natural (fun x ↦ simulateQ impl x) (fun _ ↦ simulateQ_pure ..)
-    (fun _ _ ↦ simulateQ_bind ..) node idx path levels value
+    simulateQ impl (foldPathWith LeanXmss.nodePayload node idx path levels value) =
+      foldPathWith LeanXmss.nodePayload (fun l i x ↦ simulateQ impl (node l i x)) idx path levels value :=
+  foldPathWith_natural (fun x ↦ simulateQ impl x) (fun _ ↦ simulateQ_pure ..)
+    (fun _ _ ↦ simulateQ_bind ..) LeanXmss.nodePayload node idx path levels value
 
 theorem simulateQ_buildTree (leaf : ℕ → OracleComp spec Digest)
     (node : ℕ → ℕ → HashInput → OracleComp spec Digest) (level index : ℕ) :
-    simulateQ impl (buildTree leaf node level index) =
-      buildTree (fun i ↦ simulateQ impl (leaf i)) (fun l i x ↦ simulateQ impl (node l i x))
+    simulateQ impl (buildTreeWith LeanXmss.nodePayload leaf node level index) =
+      buildTreeWith LeanXmss.nodePayload (fun i ↦ simulateQ impl (leaf i)) (fun l i x ↦ simulateQ impl (node l i x))
         level index :=
-  buildTree_natural (fun x ↦ simulateQ impl x) (fun _ _ ↦ simulateQ_bind ..) leaf node level
+  buildTreeWith_natural (fun x ↦ simulateQ impl x) (fun _ _ ↦ simulateQ_bind ..) LeanXmss.nodePayload leaf node level
     index
 
 end Combinators
@@ -126,12 +126,6 @@ theorem simulateQ_thWithHash (parameter : PublicParameter) (fields : TweakFields
     simulateQ σ (thWithHash (m := OracleComp HashSpec) parameter fields payload) =
       th queryPermutation parameter fields payload := by
   simp only [thWithHash, th, simulateQ_bind, simulateQ_pure, simulateQ_oracleHashWithHash]
-
-theorem simulateQ_thPairWithHash (parameter : PublicParameter) (fields : TweakFields)
-    (payload : HashInput) :
-    simulateQ σ (thPairWithHash (m := OracleComp HashSpec) parameter fields payload) =
-      thPair queryPermutation parameter fields payload := by
-  simp only [thPairWithHash, thPair, simulateQ_oracleHashWithHash]
 
 theorem simulateQ_schemeSeedWithHash (secretKey : SecretKey) :
     simulateQ σ (schemeSeedWithHash (m := OracleComp HashSpec) secretKey) =
@@ -205,8 +199,7 @@ theorem simulateQ_otsSecretsWithHash (parameter : PublicParameter) (key : LeafIn
     (seed : HashOutput) :
     simulateQ σ (otsSecretsWithHash (m := OracleComp HashSpec) parameter key seed) =
       otsSecrets queryPermutation parameter key seed := by
-  simp only [otsSecretsWithHash, otsSecrets, simulateQ_bind, simulateQ_pure, simulateQ_sequenceFin,
-    simulateQ_thPairWithHash]
+  simp only [otsSecretsWithHash, otsSecrets, simulateQ_sequenceFin, simulateQ_thWithHash]
 
 theorem simulateQ_oneTimePublicKeyWithHash (parameter : PublicParameter) (key : LeafIndex)
     (seed : HashOutput) :
@@ -215,20 +208,26 @@ theorem simulateQ_oneTimePublicKeyWithHash (parameter : PublicParameter) (key : 
   simp only [oneTimePublicKeyWithHash, oneTimePublicKey, simulateQ_bind, simulateQ_sequenceFin,
     simulateQ_otsSecretsWithHash, simulateQ_chainWalkWithHash]
 
+/-- Simulating a bounded randomizer search simulates each candidate check. -/
+theorem simulateQ_searchRandomizers (check : Randomizer → OracleComp HashSpec (Option Encoding))
+    (base : Randomizer) : ∀ n i,
+      simulateQ σ (searchRandomizers check base n i) =
+        searchRandomizers (fun r ↦ simulateQ σ (check r)) base n i
+  | 0, _ => by simp only [searchRandomizers, simulateQ_pure]
+  | n+1, i => by
+    simp only [searchRandomizers, simulateQ_bind]
+    congr 1; funext v
+    cases v <;> simp only [simulateQ_pure, simulateQ_searchRandomizers check base n (i+1)]
+
 theorem simulateQ_otsSignFromWithHash (parameter : PublicParameter) (key : LeafIndex)
-    (seed : HashOutput) (message : Message) (base : Randomizer) :
-    ∀ attempts trial : ℕ,
-      simulateQ σ (otsSignFromWithHash (m := OracleComp HashSpec) parameter key seed message
-        base attempts trial) =
-        otsSignFrom queryPermutation parameter key seed message base attempts trial
-  | 0, _ => by simp [otsSignFromWithHash, otsSignFrom]
-  | attempts + 1, trial => by
-    simp only [otsSignFromWithHash, otsSignFrom, simulateQ_bind, simulateQ_messageDigestWithHash]
-    congr 1; funext digest
-    rcases Codeword.decode digest with _ | encoding
-    · exact simulateQ_otsSignFromWithHash parameter key seed message base attempts _
-    · simp only [simulateQ_bind, simulateQ_pure, simulateQ_otsSecretsWithHash,
-        simulateQ_sequenceFin, simulateQ_chainWalkWithHash]
+    (seed : HashOutput) (message : Message) (base : Randomizer) (attempts trial : Nat) :
+    simulateQ σ (otsSignFromWithHash (m := OracleComp HashSpec) parameter key seed message
+      base attempts trial) = otsSignFrom queryPermutation parameter key seed message base attempts trial := by
+  simp only [otsSignFromWithHash, otsSignFrom, simulateQ_bind, simulateQ_searchRandomizers,
+    simulateQ_map, simulateQ_messageDigestWithHash]
+  congr 1; funext v
+  cases v <;> simp only [simulateQ_pure, simulateQ_bind, simulateQ_otsSecretsWithHash,
+    simulateQ_sequenceFin, simulateQ_chainWalkWithHash]
 
 theorem simulateQ_otsSignWithHash (parameter : PublicParameter) (key : LeafIndex)
     (seed : HashOutput) (message : Message) :
@@ -605,6 +604,34 @@ theorem add_sq_le_succ {q slack Q bits : ℕ} (hQ : Q ≤ 2 ^ 129) (hb : bits �
         push_cast
         ring
 
+/-- Comparing a scheme over the permutation with its hash-query game costs at most
+`Q² / 2^509` when the entire permutation experiment makes at most `Q` primitive calls.
+The translated adversary depends only on the supplied adversary. -/
+theorem forgeryGame_le_romExperiment (S : SchemeWithHash Seed PK SK Req Resp F)
+    (main : PK → OracleComp (RandomPermutationOracles + (Req →ₒ Resp)) F) (Q : ℕ)
+    (hQ : QueryCostAtMost (forgeryGame S.overPermutation main) permutationCallCost Q) :
+    Pr{let b ← runWithRandomPermutation (forgeryGame S.overPermutation main)}[b = true] ≤
+      Pr{let r ← romExperiment S (romAdvOf digestBytesEquivBitVec main)}[r.1 = true] +
+        (Q : ℝ≥0∞)^2 / 2^509 := by
+  let mainH : PK → OracleComp (KSpecH + (Req →ₒ Resp)) F := fun pk ↦ simulateQ embedS (main pk)
+  let mainB : PK → OracleComp (KSpecB + (Req →ₒ Resp)) F :=
+    fun pk ↦ simulateQ relabelS (mainH pk)
+  have hQH : QueryCostAtMost (rpmGameH S mainH) permCallsH Q := by
+    have h := hQ
+    rw [forgeryGame_overPermutation, rpmGame_eq_expand, isWeightBound_expand_iff] at h
+    exact h
+  have hQB : QueryCostAtMost (rpmGameB digestBytesEquivBitVec S mainB) permCallsB Q := by
+    have h := isWeightBound_relabel hQH
+    rwa [rpmGame_relabel] at h
+  have hprob : Pr{let b ← runWithRandomPermutation (forgeryGame S.overPermutation main)}[b = true]
+      = Pr{let b ← rpmExperimentB digestBytesEquivBitVec S mainB}[b = true] := by
+    rw [forgeryGame_overPermutation, rpmGame_eq_expand, runK_expand]
+    exact (rpmExperiment_relabel S mainH).prEvent_eq _
+  obtain ⟨h1, -⟩ := rpm_le_romB digestBytesEquivBitVec S mainB Q Q
+    (hQB.mono_weight oracleCallsB_le_permCallsB) hQB
+  rw [hprob]
+  exact h1
+
 /-- **SUF-CMA security at the adversary's own count, from the random-oracle bound.** A scheme with
 the hash a query whose ROM experiment is won with probability at most `(q + slack) / 2^bits` by
 every adversary making `q` hash calls itself and `maxRequests` signing requests, and whose key
@@ -628,28 +655,10 @@ theorem stronglyUnforgeable_of_romBoundAdv (S : SchemeWithHash Seed PK SK Req Re
     have hQle : Q ≤ 2 ^ 129 := by
       have : s * maxRequests = maxRequests * s := Nat.mul_comm _ _
       omega
-    -- the game with the hash oracle, then on bytes
-    let mainH : PK → OracleComp (KSpecH + (Req →ₒ Resp)) F := fun pk ↦ simulateQ embedS (main pk)
-    let mainB : PK → OracleComp (KSpecB + (Req →ₒ Resp)) F :=
-      fun pk ↦ simulateQ relabelS (mainH pk)
-    have hQH : QueryCostAtMost (rpmGameH S mainH) permCallsH Q := by
-      have h := hQ
-      rw [forgeryGame_overPermutation, rpmGame_eq_expand, isWeightBound_expand_iff] at h
-      exact h
-    have hQB : QueryCostAtMost (rpmGameB digestBytesEquivBitVec S mainB) permCallsB Q := by
-      have h := isWeightBound_relabel hQH
-      rwa [rpmGame_relabel] at h
-    have hprob : Pr{let b ← runWithRandomPermutation (forgeryGame S.overPermutation main)}[b = true]
-        = Pr{let b ← rpmExperimentB digestBytesEquivBitVec S mainB}[b = true] := by
-      rw [forgeryGame_overPermutation, rpmGame_eq_expand, runK_expand]
-      exact (rpmExperiment_relabel S mainH).prEvent_eq _
-    obtain ⟨h1, -⟩ := rpm_le_romB digestBytesEquivBitVec S mainB Q Q
-      (hQB.mono_weight oracleCallsB_le_permCallsB) hQB
     have hrom' := hrom q (romAdvOf digestBytesEquivBitVec main)
       (fun pk ↦ romAdvOf_advHashCalls _ main q pk (hq pk))
       (fun pk ↦ romAdvOf_requestCalls _ main maxRequests pk (hn pk))
-    rw [hprob]
-    refine (h1.trans (add_le_add hrom' le_rfl)).trans ?_
+    refine ((forgeryGame_le_romExperiment S main Q hQ).trans (add_le_add hrom' le_rfl)).trans ?_
     exact add_sq_le_succ hQle hbits
   · have := Common.le_succ_mul_inv_two_pow_of_lt (p :=
       Pr{let b ← runWithRandomPermutation (forgeryGame S.overPermutation main)}[b = true])

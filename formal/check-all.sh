@@ -259,8 +259,10 @@ lean_xmss() {
   no_escapes lean_xmss
   cache_get lean_xmss
   build lean_xmss '(LeanXmss|XmssSecurity)'
-  axioms lean_xmss XmssSecurity XmssSecurity.leanXmss_rom_adversary_bound \
-    XmssSecurity.leanXmss_rpm_security XmssSecurity.leanXmssStronglyUnforgeable_iff_vcv
+  axioms lean_xmss XmssSecurity LeanXmss.ProgrammedChains.romBound_143 LeanXmss.ProgrammedChains.forgery_probability_le_143 \
+    LeanXmss.ProgrammedChains.forgery_probability_le_143_with_keygen \
+    XmssSecurity.leanXmss_rpm_security XmssSecurity.leanXmssStronglyUnforgeable_iff_vcv \
+    LeanXmss.Correctness.verify_of_sign
 }
 
 lean_sphincs() {

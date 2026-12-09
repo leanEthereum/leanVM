@@ -176,30 +176,46 @@ fn export(
     let iv = fiat_shamir_iv_scalars();
     out.bytes(&cell_bytes(iv));
     out.tag("log_memory");
-    out.n(u64::from_le_bytes(node.proof[..8].try_into().unwrap()) as usize);
+    out.n(node.proof.stream[0].c0 as usize);
     out.tag("public_input");
-    out.es(&statement_digest(&claims, &node.defer));
+    let defer = DeferredBytecodeClaim::recompute(node.bytecode_point.clone());
+    out.es(&statement_digest(&claims, &defer));
     out.tag("statement");
-    out.statement(&claims, &node.defer);
+    out.statement(&claims, &defer);
 
     out.tag("children");
     out.n(children.len());
     let bytecode = unified_guest().bytecode();
     for (child_claims, child) in &children {
         out.tag("child");
-        out.statement(child_claims, &child.defer);
-        let pi = statement_digest(child_claims, &child.defer);
+        let defer = DeferredBytecodeClaim::recompute(child.bytecode_point.clone());
+        out.statement(child_claims, &defer);
+        let pi = statement_digest(child_claims, &defer);
+        let scalar = child.proof.clone();
         let summary =
-            verifier::replay_unchecked(bytecode, &public_input_bytes(&pi), &child.proof).expect("the child replays");
+            verifier::replay_unchecked(bytecode, &public_input_bytes(&pi), &scalar).expect("the child replays");
         // The fresh claim's value, which the caller evaluates (`aggregate` off its batch's sums).
         let fresh_value = from_scalar(unified_guest().bytecode().evaluate(&summary.bytecode_point).unwrap());
-        gen_verify(kbc(), &summary).expect("the child fits");
+        gen_verify(kbc(), &child.proof, &summary).expect("the child fits");
         out.tag("fresh");
         let point: Vec<F128> = summary.bytecode_point.iter().copied().map(from_scalar).collect();
         out.es(&point);
         out.e(fresh_value);
         out.tag("proof");
-        out.bytes(&child.proof);
+        out.es(&child.proof.stream.iter().copied().map(from_scalar).collect::<Vec<_>>());
+        // Every phase's paths (`Proof::merkle_openings`), each its leaf index, leaf and siblings.
+        out.n(scalar.merkle_openings.len());
+        for phase in &scalar.merkle_openings {
+            out.n(phase.len());
+            for path in phase {
+                out.n(path.leaf_index as usize);
+                out.n(path.leaf.len());
+                for w in &path.leaf {
+                    write!(out.0, "{:x} ", w.0).unwrap();
+                }
+                out.digests(&path.siblings);
+            }
+        }
     }
 
     // The raw signatures with their claims, as `aggregate` uses them: sorted on the claim,
@@ -263,7 +279,7 @@ fn export(
     std::fs::create_dir_all(dir).unwrap();
     std::fs::write(dir.join(format!("{name}.txt")), out.0).unwrap();
     if let Some(exec_dir) = std::env::var_os("LEANVM_GUEST_EXEC") {
-        let public_input = statement_digest(&claims, &node.defer);
+        let public_input = statement_digest(&claims, &defer);
         export_execution(&std::path::Path::new(&exec_dir).join(name), &streams, public_input);
     }
     (claims, node)
