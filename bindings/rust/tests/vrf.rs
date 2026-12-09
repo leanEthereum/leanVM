@@ -30,7 +30,7 @@ fn shared_vector() {
     });
     assert_eq!(
         root,
-        "c7e3eaa5a1af5e528e56beb589b4d1c579f5fb8939ddd7f6b1ce2141bc096b45"
+        "300feb78ce982db1f7d08cbe9f8a998f5a3e417eebaac481df860d34ccf65fa92c4c709d"
     );
 }
 
@@ -55,5 +55,5 @@ fn loads_from_its_cache() {
         Key::from_cache_bytes([9; 32], &key.root(), &cache[1..]).unwrap_err(),
         Error::InvalidVrfCache
     );
-    assert!(Key::from_cache_bytes([9; 32], &[0; 32], &cache).is_err());
+    assert!(Key::from_cache_bytes([9; 32], &[0; 36], &cache).is_err());
 }

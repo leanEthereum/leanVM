@@ -65,9 +65,9 @@ try (VrfKey key = VrfKey.fromSeedPruned(seed32, 1000, 2000)) {
 }
 ```
 
-A key is a 32-byte seed. `VrfKey.fromSeed(seed)` builds the `pq` specification's key, whose root, `compute_vrf_root(seed)`, depends on the seed alone; it hashes all `2^31` slots, which is slow, so keep its cache (below). `VrfKey.fromSeedPruned(seed, start, end)` builds a key over the slots `[start, end)` only, for testnets as in the example: its root is not the specification's, so keep the range with the seed. A proof costs about `3 sqrt(R)` hashes for `R` slots. A proof is 1024 bytes: the slot's secret, then its leaf's 31 siblings, which reveal no other secret. Range endpoints and slots passed to `proof` must fit an unsigned 32-bit integer; other integer values throw `IllegalArgumentException`. Within that domain, an empty range, a range past `2^31` and a slot outside the range throw `LeanPqException`.
+A key is a 32-byte seed. `VrfKey.fromSeed(seed)` builds the key over the full tree, whose root depends on the seed alone; it hashes all `2^31` slots, which is slow, so keep its cache (below). `VrfKey.fromSeedPruned(seed, start, end)` builds a key over the slots `[start, end)` only, for testnets as in the example: its root is not the full tree's, so keep the range with the seed. A proof costs about `3 sqrt(R)` hashes for `R` slots. A proof is 1152 bytes: the slot's 36-byte secret, then its leaf's 31 36-byte siblings, which reveal no other secret. Range endpoints and slots passed to `proof` must fit an unsigned 32-bit integer; other integer values throw `IllegalArgumentException`. Within that domain, an empty range, a range past `2^31` and a slot outside the range throw `LeanPqException`.
 
-`cacheToBytes()` encodes the key's cache, its range and cached layer (about `32 sqrt(R)` bytes, no secret), and `VrfKey.fromCacheBytes(seed, root, cache)` rebuilds the key from its seed and that cache without hashing the range, failing if the cache does not lead to `root`.
+`cacheToBytes()` encodes the key's cache, its range and cached layer (about `36 sqrt(R)` bytes, no secret), and `VrfKey.fromCacheBytes(seed, root, cache)` rebuilds the key from its seed and that cache without hashing the range, failing if the cache does not lead to `root`.
 
 ## Aggregate
 

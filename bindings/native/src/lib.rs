@@ -797,8 +797,8 @@ pub unsafe extern "C" fn lpq_vrf_verify(
                 vrf::PROOF_LEN
             ));
         }
-        let (nodes, _) = proof.as_chunks::<32>();
-        let proof: vrf::Proof = nodes.try_into().expect("proof has 32 nodes");
+        let (values, _) = proof.as_chunks::<{ vrf::VALUE_LEN }>();
+        let proof: vrf::Proof = values.try_into().expect("a proof is 32 values");
         vrf::verify(&root, slot, &proof).map_err(|e| e.to_string())
     })
 }

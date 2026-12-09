@@ -9,8 +9,8 @@
  * Public keys and messages are 36 bytes. Secret keys in both schemes are their 32-byte seed.
  * leanXMSS signatures are 1894 bytes and leanSPHINCS signatures are 9930 bytes.
  *
- * A VRF key is a 32-byte seed and slots [start, end), end <= 2^31. VRF roots are 32 bytes and
- * proofs 1024: the slot's secret, then its leaf's 31 siblings.
+ * A VRF key is a 32-byte seed and slots [start, end), end <= 2^31. VRF roots are 36 bytes and
+ * proofs 1152: the slot's 36-byte secret, then its leaf's 31 36-byte siblings.
  */
 #ifndef LEAN_PQ_NATIVE_H
 #define LEAN_PQ_NATIVE_H
@@ -116,9 +116,9 @@ int32_t lpq_aggregate_xmss_claims(lpq_aggregate *aggregate, lpq_buffer *out);
 int32_t lpq_aggregate_sphincs_claims(lpq_aggregate *aggregate, lpq_buffer *out);
 void lpq_aggregate_destroy(lpq_aggregate *aggregate);
 
-/* The specification's key, over the whole tree. Slow: it hashes all 2^31 slots, so keep its cache. */
+/* The key over the full tree. Slow: it hashes all 2^31 slots, so keep its cache. */
 int32_t lpq_vrf_key_from_seed(const uint8_t *seed, size_t seed_len, lpq_vrf_key **out);
-/* A key over the slots [start, end) only, for testnets: its root is not the specification's. Hashes every slot of the range. */
+/* A key over the slots [start, end) only, for testnets: its root is not the full tree's. Hashes every slot of the range. */
 int32_t lpq_vrf_key_from_seed_pruned(const uint8_t *seed, size_t seed_len, uint32_t start, uint32_t end, lpq_vrf_key **out);
 /* Rebuilds a key from its seed and a cache from lpq_vrf_key_cache_to_bytes. Fails if the cache does not lead to root. */
 int32_t lpq_vrf_key_from_cache_bytes(const uint8_t *seed, size_t seed_len, const uint8_t *root, size_t root_len, const uint8_t *cache, size_t cache_len, lpq_vrf_key **out);

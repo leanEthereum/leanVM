@@ -19,9 +19,9 @@ pub const xmss_secret_key_len = 32;
 pub const xmss_signature_len = 1894;
 pub const sphincs_secret_key_len = 32;
 pub const sphincs_signature_len = 9930;
-pub const vrf_root_len = 32;
-/// The slot's secret, then its leaf's 31 siblings.
-pub const vrf_proof_len = 1024;
+pub const vrf_root_len = 36;
+/// The slot's 36-byte secret, then its leaf's 31 36-byte siblings.
+pub const vrf_proof_len = 1152;
 /// The most child aggregates one `Aggregate.create` call accepts.
 pub const max_children = 16;
 
@@ -253,7 +253,7 @@ pub fn sphincsVerify(public_key: PublicKey, message: Message, signature: *const 
 pub const VrfKey = struct {
     handle: *c.lpq_vrf_key,
 
-    /// Builds the `pq` specification's key, over the whole tree. It hashes all `2^31` slots, which
+    /// Builds the key over the full tree. It hashes all `2^31` slots, which
     /// is slow: keep its cache (`cacheToBytes`) to rebuild it with `fromCacheBytes`.
     pub fn init(seed: Seed) Error!VrfKey {
         var output: ?*c.lpq_vrf_key = null;
@@ -261,8 +261,8 @@ pub const VrfKey = struct {
         return .{ .handle = output orelse return error.InvalidNativeEncoding };
     }
 
-    /// Builds a key over the slots `[start, end)` only, for testnets: its root is not the `pq`
-    /// specification's, so keep the range with the seed. Hashes every slot of the range.
+    /// Builds a key over the slots `[start, end)` only, for testnets: its root is not the full
+    /// tree's, so keep the range with the seed. Hashes every slot of the range.
     /// `error.NativeFailure` if the range is empty or ends past `2^31`.
     pub fn initPruned(seed: Seed, start: u32, end: u32) Error!VrfKey {
         var output: ?*c.lpq_vrf_key = null;

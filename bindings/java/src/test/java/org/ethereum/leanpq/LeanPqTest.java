@@ -107,11 +107,11 @@ class LeanPqTest {
 
     @Test
     void vrfMatchesThePinnedVector() {
-        byte[] root = HexFormat.of().parseHex("c7e3eaa5a1af5e528e56beb589b4d1c579f5fb8939ddd7f6b1ce2141bc096b45");
+        byte[] root = HexFormat.of().parseHex("300feb78ce982db1f7d08cbe9f8a998f5a3e417eebaac481df860d34ccf65fa92c4c709d");
         try (VrfKey key = VrfKey.fromSeedPruned(bytes(9), 100, 200)) {
             assertArrayEquals(root, key.root());
             byte[] proof = key.proof(150);
-            assertEquals(1024, proof.length);
+            assertEquals(1152, proof.length);
             assertTrue(LeanPq.vrfVerify(root, 150, proof));
             assertFalse(LeanPq.vrfVerify(root, 151, proof));
             assertFalse(LeanPq.vrfVerify(root, 150, Arrays.copyOf(proof, proof.length - 1)));
@@ -123,7 +123,7 @@ class LeanPqTest {
 
     @Test
     void vrfKeyLoadsFromItsCache() {
-        byte[] root = HexFormat.of().parseHex("c7e3eaa5a1af5e528e56beb589b4d1c579f5fb8939ddd7f6b1ce2141bc096b45");
+        byte[] root = HexFormat.of().parseHex("300feb78ce982db1f7d08cbe9f8a998f5a3e417eebaac481df860d34ccf65fa92c4c709d");
         try (VrfKey key = VrfKey.fromSeedPruned(bytes(9), 100, 200)) {
             byte[] cache = key.cacheToBytes();
             try (VrfKey loaded = VrfKey.fromCacheBytes(bytes(9), root, cache)) {
@@ -132,7 +132,8 @@ class LeanPqTest {
             }
             byte[] truncated = Arrays.copyOf(cache, cache.length - 1);
             assertThrows(LeanPqException.class, () -> VrfKey.fromCacheBytes(bytes(9), root, truncated));
-            assertThrows(LeanPqException.class, () -> VrfKey.fromCacheBytes(bytes(9), new byte[32], cache));
+            assertThrows(LeanPqException.class, () -> VrfKey.fromCacheBytes(bytes(9), new byte[36], cache));
+            assertThrows(IllegalArgumentException.class, () -> VrfKey.fromCacheBytes(bytes(9), new byte[32], cache));
             assertThrows(IllegalArgumentException.class, () -> VrfKey.fromCacheBytes(new byte[31], root, cache));
         }
     }

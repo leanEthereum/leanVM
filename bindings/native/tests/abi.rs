@@ -438,6 +438,7 @@ fn native_abi_reveals_and_verifies_vrf_proofs() {
         let mut buffer = LpqBuffer::default();
         assert_eq!(lpq_vrf_key_root(key, &mut buffer), OK);
         let root = take(buffer);
+        assert_eq!(root.len(), lean_pq::vrf::VALUE_LEN);
         let mut buffer = LpqBuffer::default();
         assert_eq!(lpq_vrf_key_proof(key, 99, &mut buffer), ERROR);
         assert_eq!(lpq_vrf_key_proof(key, 150, &mut buffer), OK);
@@ -453,8 +454,8 @@ fn native_abi_reveals_and_verifies_vrf_proofs() {
             lpq_vrf_key_from_cache_bytes(
                 seed.as_ptr(),
                 32,
-                [0; 32].as_ptr(),
-                32,
+                [0; 36].as_ptr(),
+                36,
                 cache.as_ptr(),
                 cache.len(),
                 &mut key
@@ -466,7 +467,7 @@ fn native_abi_reveals_and_verifies_vrf_proofs() {
                 seed.as_ptr(),
                 32,
                 root.as_ptr(),
-                32,
+                36,
                 cache.as_ptr(),
                 cache.len(),
                 &mut key
@@ -479,15 +480,15 @@ fn native_abi_reveals_and_verifies_vrf_proofs() {
         lpq_vrf_key_destroy(key);
 
         assert_eq!(
-            lpq_vrf_verify(root.as_ptr(), 32, 150, proof.as_ptr(), proof.len()),
+            lpq_vrf_verify(root.as_ptr(), 36, 150, proof.as_ptr(), proof.len()),
             OK
         );
         assert_eq!(
-            lpq_vrf_verify(root.as_ptr(), 32, 151, proof.as_ptr(), proof.len()),
+            lpq_vrf_verify(root.as_ptr(), 36, 151, proof.as_ptr(), proof.len()),
             ERROR
         );
         assert_eq!(
-            lpq_vrf_verify(root.as_ptr(), 32, 150, proof.as_ptr(), 32),
+            lpq_vrf_verify(root.as_ptr(), 36, 150, proof.as_ptr(), 36),
             ERROR
         );
     }

@@ -4,7 +4,7 @@ namespace Ethereum.PostQuantum.Tests;
 
 public class LeanPqTests
 {
-    private static readonly byte[] VrfRoot = Convert.FromHexString("c7e3eaa5a1af5e528e56beb589b4d1c579f5fb8939ddd7f6b1ce2141bc096b45");
+    private static readonly byte[] VrfRoot = Convert.FromHexString("300feb78ce982db1f7d08cbe9f8a998f5a3e417eebaac481df860d34ccf65fa92c4c709d");
 
     [Test]
     public void SignsVerifiesAndRejectsAnotherMessage()
@@ -128,7 +128,8 @@ public class LeanPqTests
             Assert.That(LeanPq.VrfVerify(VrfRoot, 150, loaded.GetProof(150)), Is.True);
         }
         Assert.Throws<LeanPqException>(() => VrfKey.FromCacheBytes(Bytes(9), VrfRoot, cache.AsSpan(..^1)));
-        Assert.Throws<LeanPqException>(() => VrfKey.FromCacheBytes(Bytes(9), new byte[32], cache));
+        Assert.Throws<LeanPqException>(() => VrfKey.FromCacheBytes(Bytes(9), new byte[36], cache));
+        Assert.Throws<ArgumentException>(() => VrfKey.FromCacheBytes(Bytes(9), new byte[32], cache));
         Assert.Throws<ArgumentException>(() => VrfKey.FromCacheBytes(new byte[31], VrfRoot, cache));
     }
 

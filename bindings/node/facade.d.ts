@@ -98,12 +98,12 @@ export declare function sphincsVerify(publicKey: Buffer, message: Buffer, signat
 export declare class VrfKey {
   private constructor()
   /**
-   * Builds the `pq` specification's key, over the whole tree. It hashes all `2^31` slots, which is slow: keep its
+   * Builds the key over the full tree. It hashes all `2^31` slots, which is slow: keep its
    * cache (`cacheToBytes()`) to rebuild it with `fromCacheBytes`. Rejects a bad seed or a range.
    */
   static fromSeed(seed: Buffer): Promise<VrfKey>
   /**
-   * Builds a key over the slots `[start, end)` only, for testnets: its root is not the `pq` specification's, so
+   * Builds a key over the slots `[start, end)` only, for testnets: its root is not the full tree's, so
    * keep the range with the seed. Hashes every slot of the range. Rejects a bad seed, an empty range or one past
    * `2^31`.
    */
@@ -113,11 +113,14 @@ export declare class VrfKey {
    * Rejects a malformed cache or one that does not lead to `root`.
    */
   static fromCacheBytes(seed: Buffer, root: Buffer, cache: Buffer): Promise<VrfKey>
-  /** The 32-byte root, which the validator registers. */
+  /** The 36-byte root of the key's tree. */
   root(): Buffer
   /** Encodes the key's cache: its range and cached layer, no secret. */
   cacheToBytes(): Buffer
-  /** The 1024-byte proof of `slot`: its secret, then its leaf's 31 siblings. Throws outside the range. */
+  /**
+   * The 1152-byte proof of `slot`: its 36-byte secret, then its leaf's 31 36-byte siblings. Throws outside the
+   * range.
+   */
   proof(slot: number): Buffer
 }
 

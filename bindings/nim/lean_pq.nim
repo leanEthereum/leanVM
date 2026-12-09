@@ -3,7 +3,7 @@
 ## - **leanXMSS** is stateful: a key signs at `2^32` leaf indices, and must never sign two
 ##   different messages at the same leaf index.
 ## - **leanSPHINCS** is stateless: a key signs at most `2^30` messages; signing is deterministic.
-## - **VRF** builds the consensus `pq` tree from the seed by default. `initPruned` takes an explicit testnet range.
+## - **VRF** builds the full tree from the seed by default. `initPruned` takes an explicit testnet range.
 ##
 ## Public keys and messages are 36 bytes; signatures are fixed-size byte arrays. Fallible calls
 ## return `Result[T, string]` and never raise; verification returns `bool`.
@@ -29,9 +29,9 @@ const
   XmssSignatureLen* = 1894
   SphincsSecretKeyLen* = 32
   SphincsSignatureLen* = 9930
-  VrfRootLen* = 32
-  VrfProofLen* = 1024
-    ## The slot's secret, then its leaf's 31 siblings.
+  VrfRootLen* = 36
+  VrfProofLen* = 1152
+    ## The slot's 36-byte secret, then its leaf's 31 36-byte siblings.
   MaxAggregateChildren* = 16
     ## The most child aggregates one `LeanPqAggregate.init` call accepts.
 
@@ -376,7 +376,7 @@ proc sphincsVerify*(
 ##############################################################
 
 proc init*(T: type VrfKey, seed: LeanPqSeed): Result[VrfKey, string] =
-  ## Builds the `pq` specification's key, over the whole tree. It hashes all `2^31` slots, which
+  ## Builds the key over the full tree. It hashes all `2^31` slots, which
   ## is slow: keep its cache (`cacheToBytes`) to rebuild it with `fromCacheBytes`.
   var handle: ptr LpqVrfKey
   ? check(lpqVrfKeyFromSeed(addr seed[0], csize_t(seed.len), addr handle))
@@ -385,8 +385,8 @@ proc init*(T: type VrfKey, seed: LeanPqSeed): Result[VrfKey, string] =
   ok(VrfKey(handle: handle))
 
 proc initPruned*(T: type VrfKey, seed: LeanPqSeed, start, stop: uint32): Result[VrfKey, string] =
-  ## Builds a key over the slots `start ..< stop` only, for testnets: its root is not the `pq`
-  ## specification's, so keep the range with the seed. Hashes every slot of the range. Fails if
+  ## Builds a key over the slots `start ..< stop` only, for testnets: its root is not the full
+  ## tree's, so keep the range with the seed. Hashes every slot of the range. Fails if
   ## the range is empty or ends past `2^31`.
   var handle: ptr LpqVrfKey
   ? check(lpqVrfKeyFromSeedPruned(addr seed[0], csize_t(seed.len), start, stop, addr handle))

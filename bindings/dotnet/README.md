@@ -39,7 +39,7 @@ bool sphincsValid = LeanPq.SphincsVerify(sphincs.GetPublicKey(), message36, sphi
 - leanSPHINCS is stateless and deterministic; a key signs at most `2^30` messages.
 - `ToBytes()` is the key's 32-byte seed, which is secret, so `FromBytes` rebuilds the specification's key. Restore a pruned leanXMSS key with `FromSeedPruned` and its range, or from its cache.
 - `CacheToBytes()` returns a leanXMSS key's cache, which is not secret: its range and the lowest level of its tree the key stores (72 MiB for the specification's key). `XmssSecretKey.FromCacheBytes(seed, publicKey, cache)` loads the key, pruned or not, from it instead of building the tree again, checking it against the public key.
-- A public key or message that is not 36 bytes, or a seed or root that is not 32, throws `ArgumentException`. A signature of the wrong length makes standalone verification return `false`, but `Aggregate` and `AggregateOnly` throw `ArgumentException` when packing it. A correctly sized signature that does not verify makes aggregation throw `LeanPqException`. Malformed encoded keys, invalid key caches and other invalid input, such as aggregate bytes that do not prove the given claims or an invalid VRF range, throw `LeanPqException`; a malformed VRF proof makes `VrfVerify` return `false`.
+- A public key, message or VRF root that is not 36 bytes, or a seed that is not 32, throws `ArgumentException`. A signature of the wrong length makes standalone verification return `false`, but `Aggregate` and `AggregateOnly` throw `ArgumentException` when packing it. A correctly sized signature that does not verify makes aggregation throw `LeanPqException`. Malformed encoded keys, invalid key caches and other invalid input, such as aggregate bytes that do not prove the given claims or an invalid VRF range, throw `LeanPqException`; a malformed VRF proof makes `VrfVerify` return `false`.
 
 ## VRF
 
@@ -52,9 +52,9 @@ byte[] root = key.GetRoot();
 bool valid = LeanPq.VrfVerify(root, 1500, key.GetProof(1500));
 ```
 
-A key is a 32-byte seed. `VrfKey.FromSeed(seed)` builds the `pq` specification's key, whose root, `compute_vrf_root(seed)`, depends on the seed alone; it hashes all `2^31` slots, which is slow, so keep its cache (below). `VrfKey.FromSeedPruned(seed, start, end)` builds a key over the slots `[start, end)` only, for testnets as in the example: its root is not the specification's, so keep the range with the seed. A proof costs about `3 sqrt(R)` hashes for `R` slots. A proof is 1024 bytes: the slot's secret, then its leaf's 31 siblings, which reveal no other secret. An empty range, a range past `2^31` and a slot outside the range throw `LeanPqException`.
+A key is a 32-byte seed. `VrfKey.FromSeed(seed)` builds the key over the full tree, whose root depends on the seed alone; it hashes all `2^31` slots, which is slow, so keep its cache (below). `VrfKey.FromSeedPruned(seed, start, end)` builds a key over the slots `[start, end)` only, for testnets as in the example: its root is not the full tree's, so keep the range with the seed. A proof costs about `3 sqrt(R)` hashes for `R` slots. A proof is 1152 bytes: the slot's 36-byte secret, then its leaf's 31 36-byte siblings, which reveal no other secret. An empty range, a range past `2^31` and a slot outside the range throw `LeanPqException`.
 
-`CacheToBytes()` encodes the key's cache, its range and cached layer (about `32 sqrt(R)` bytes, no secret), and `VrfKey.FromCacheBytes(seed, root, cache)` rebuilds the key from its seed and that cache without hashing the range, failing if the cache does not lead to `root`.
+`CacheToBytes()` encodes the key's cache, its range and cached layer (about `36 sqrt(R)` bytes, no secret), and `VrfKey.FromCacheBytes(seed, root, cache)` rebuilds the key from its seed and that cache without hashing the range, failing if the cache does not lead to `root`.
 
 ## Aggregate
 

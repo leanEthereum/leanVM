@@ -93,7 +93,7 @@ test "VRF key opens its slots" {
     var key = try lpq.VrfKey.initPruned(seed, 100, 200);
     defer key.deinit();
     var expected_root: lpq.VrfRoot = undefined;
-    _ = try std.fmt.hexToBytes(&expected_root, "c7e3eaa5a1af5e528e56beb589b4d1c579f5fb8939ddd7f6b1ce2141bc096b45");
+    _ = try std.fmt.hexToBytes(&expected_root, "300feb78ce982db1f7d08cbe9f8a998f5a3e417eebaac481df860d34ccf65fa92c4c709d");
 
     const root = try key.root();
     try std.testing.expectEqual(expected_root, root);
@@ -119,7 +119,7 @@ test "VRF key loads from its cache" {
     defer allocator.free(cache);
 
     var root: lpq.VrfRoot = undefined;
-    _ = try std.fmt.hexToBytes(&root, "c7e3eaa5a1af5e528e56beb589b4d1c579f5fb8939ddd7f6b1ce2141bc096b45");
+    _ = try std.fmt.hexToBytes(&root, "300feb78ce982db1f7d08cbe9f8a998f5a3e417eebaac481df860d34ccf65fa92c4c709d");
     var loaded = try lpq.VrfKey.fromCacheBytes(seed, root, cache);
     defer loaded.deinit();
     const reencoded = try loaded.cacheToBytes(allocator);
@@ -128,7 +128,7 @@ test "VRF key loads from its cache" {
     try lpq.vrfVerify(root, 150, &try loaded.proof(150));
 
     try std.testing.expectError(error.NativeFailure, lpq.VrfKey.fromCacheBytes(seed, root, cache[0 .. cache.len - 1]));
-    try std.testing.expectError(error.NativeFailure, lpq.VrfKey.fromCacheBytes(seed, [_]u8{0} ** 32, cache));
+    try std.testing.expectError(error.NativeFailure, lpq.VrfKey.fromCacheBytes(seed, [_]u8{0} ** 36, cache));
 }
 
 test "aggregates recursively and round trips through bytes" {

@@ -88,9 +88,9 @@ pub mod lean_sphincs {
     };
 }
 
-/// The VRF tree of the consensus `pq` feature.
+/// leanVRF, a Merkle tree over SHAKE256 with one leaf per slot.
 pub mod lean_vrf {
-    pub use lean_vrf::{VRF_TREE_DEPTH, VrfKey, VrfProof, verify_vrf_proof};
+    pub use lean_vrf::{VRF_TREE_DEPTH, VRF_VALUE_LEN, VrfKey, VrfProof, VrfValue, verify_vrf_proof};
 }
 
 /// LeanDA blobs: their encoding, their commitment, and the check of one cell against it.

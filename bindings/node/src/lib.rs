@@ -761,8 +761,8 @@ pub fn vrf_verify(root: Buffer, slot: f64, proof: Buffer) -> Result<()> {
             proof.len()
         ))
     })?;
-    let (nodes, _) = proof.as_chunks::<32>();
-    let proof: vrf::Proof = nodes.try_into().expect("a proof is 32 nodes");
+    let (values, _) = proof.as_chunks::<{ vrf::VALUE_LEN }>();
+    let proof: vrf::Proof = values.try_into().expect("a proof is 32 values");
     vrf::verify(&root, slot, &proof).map_err(api_error)
 }
 

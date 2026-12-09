@@ -4,7 +4,7 @@ import py_lean_pq as lpq
 import pytest
 
 SEED = b"\x09" * 32
-ROOT = bytes.fromhex("c7e3eaa5a1af5e528e56beb589b4d1c579f5fb8939ddd7f6b1ce2141bc096b45")
+ROOT = bytes.fromhex("300feb78ce982db1f7d08cbe9f8a998f5a3e417eebaac481df860d34ccf65fa92c4c709d")
 
 
 def test_reproduces_the_known_root():
@@ -12,7 +12,7 @@ def test_reproduces_the_known_root():
     assert key.root() == ROOT
 
     proof = key.proof(150)
-    assert len(proof) == 1024
+    assert len(proof) == 1152
     assert lpq.vrf_verify(ROOT, 150, proof) is None
     with pytest.raises(lpq.LeanPqError, match="slot 151"):
         lpq.vrf_verify(ROOT, 151, proof)
@@ -30,9 +30,11 @@ def test_loads_a_key_from_its_cache():
     with pytest.raises(ValueError, match="not this VRF key's cache"):
         lpq.VrfKey.from_cache_bytes(SEED, ROOT, cache[:-1])
     with pytest.raises(ValueError, match="not this VRF key's cache"):
-        lpq.VrfKey.from_cache_bytes(SEED, bytes(32), cache)
+        lpq.VrfKey.from_cache_bytes(SEED, bytes(36), cache)
     with pytest.raises(ValueError, match="seed must be exactly 32 bytes"):
         lpq.VrfKey.from_cache_bytes(SEED[:31], ROOT, cache)
+    with pytest.raises(ValueError, match="root must be exactly 36 bytes"):
+        lpq.VrfKey.from_cache_bytes(SEED, ROOT[:32], cache)
 
 
 def test_rejects_bad_ranges_slots_and_lengths():
@@ -49,5 +51,5 @@ def test_rejects_bad_ranges_slots_and_lengths():
     for slot in (99, 200):
         with pytest.raises(lpq.LeanPqError, match="outside the key's range"):
             key.proof(slot)
-    with pytest.raises(ValueError, match="proof must be exactly 1024 bytes"):
+    with pytest.raises(ValueError, match="proof must be exactly 1152 bytes"):
         lpq.vrf_verify(ROOT, 150, key.proof(150)[:-1])

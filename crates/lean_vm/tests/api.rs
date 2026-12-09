@@ -121,5 +121,7 @@ fn public_api_end_to_end() {
 #[test]
 fn vrf_reveal() {
     let key = lean_vrf::VrfKey::pruned([7; 32], 100..200).unwrap();
-    assert!(lean_vrf::verify_vrf_proof(&key.root(), 150, &key.proof(150).unwrap()));
+    let root: lean_vrf::VrfValue = key.root();
+    assert_eq!(root.len(), lean_vrf::VRF_VALUE_LEN);
+    assert!(lean_vrf::verify_vrf_proof(&root, 150, &key.proof(150).unwrap()));
 }

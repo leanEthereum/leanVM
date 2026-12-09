@@ -10,7 +10,7 @@ public sealed unsafe class VrfKey : IDisposable
     private VrfKey(VrfKeyHandle handle) => _handle = handle;
 
     /// <summary>
-    /// Builds the <c>pq</c> specification's key, over the whole tree. It hashes all 2^31 slots, which is slow:
+    /// Builds the key over the full tree. It hashes all 2^31 slots, which is slow:
     /// keep its cache (<see cref="CacheToBytes"/>) to rebuild it with <see cref="FromCacheBytes"/>.
     /// </summary>
     /// <exception cref="ArgumentException">The seed is not 32 bytes.</exception>
@@ -24,8 +24,8 @@ public sealed unsafe class VrfKey : IDisposable
     }
 
     /// <summary>
-    /// Builds a key over the slots <c>[start, end)</c> only, for testnets: its root is not the <c>pq</c>
-    /// specification's, so keep the range with the seed. Hashes every slot of the range, which must be nonempty
+    /// Builds a key over the slots <c>[start, end)</c> only, for testnets: its root is not the full
+    /// tree's, so keep the range with the seed. Hashes every slot of the range, which must be nonempty
     /// and end by 2^31.
     /// </summary>
     /// <exception cref="ArgumentException">The seed is not 32 bytes.</exception>
@@ -43,7 +43,7 @@ public sealed unsafe class VrfKey : IDisposable
     /// Rebuilds a key from its seed, its root and a cache from <see cref="CacheToBytes"/>, without
     /// hashing the range.
     /// </summary>
-    /// <exception cref="ArgumentException">The seed or root is not 32 bytes.</exception>
+    /// <exception cref="ArgumentException">The seed is not 32 bytes or the root not 36.</exception>
     /// <exception cref="LeanPqException">The cache is malformed or does not lead to the root.</exception>
     public static VrfKey FromCacheBytes(ReadOnlySpan<byte> seed, ReadOnlySpan<byte> root, ReadOnlySpan<byte> cache)
     {
@@ -65,10 +65,12 @@ public sealed unsafe class VrfKey : IDisposable
     /// <summary>Encodes the key's cache: its range and cached layer, no secret.</summary>
     public byte[] CacheToBytes() => Native.Take(Native.VrfKeyCacheToBytes(_handle, out Native.Buffer buffer), buffer);
 
-    /// <summary>Returns the 32-byte root, which the validator registers.</summary>
+    /// <summary>Returns the 36-byte root of the key's tree.</summary>
     public byte[] GetRoot() => Native.Take(Native.VrfKeyRoot(_handle, out Native.Buffer buffer), buffer);
 
-    /// <summary>Returns the 1024-byte proof of a slot of the range: its secret, then its leaf's 31 siblings.</summary>
+    /// <summary>
+    /// Returns the 1152-byte proof of a slot of the range: its 36-byte secret, then its leaf's 31 36-byte siblings.
+    /// </summary>
     /// <exception cref="LeanPqException">The slot is outside the range.</exception>
     public byte[] GetProof(uint slot) => Native.Take(Native.VrfKeyProof(_handle, slot, out Native.Buffer buffer), buffer);
 
