@@ -73,11 +73,12 @@ pub fn set_low_memory(on: bool) {
     lean_vm::set_low_memory(on);
 }
 
-/// Prepares `bytes` of memory so that the next aggregation runs faster. Call [`setup`] first. Does nothing on Windows.
+/// Prepares `bytes` of memory so that the next aggregation runs faster. The memory stays in use until that aggregation
+/// ends. Call [`setup`] first to choose the thread count. Does nothing on Windows.
 ///
 /// # Errors
 ///
-/// Fails when the memory cannot be allocated, or in a process forked after the prover started.
+/// Fails when `bytes` is too large to reserve, or in a process forked after the prover started.
 pub fn warm_memory(bytes: usize) -> Result<(), Error> {
     if cfg!(not(unix)) {
         return Ok(());

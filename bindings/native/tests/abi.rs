@@ -4,7 +4,7 @@ use std::ptr;
 const OK: i32 = 0;
 const ERROR: i32 = 1;
 
-/// Much more than an aggregation here keeps after it ends.
+/// More than twice what stays resident after an aggregation here, so that the release shows.
 const WARM: usize = 512 << 20;
 
 /// Resident memory in bytes, on Linux.
@@ -239,7 +239,8 @@ fn native_abi_signs_verifies_and_aggregates() {
             let aggregate_bytes = take(buffer);
             lpq_aggregate_destroy(aggregate);
 
-            // Warming waits for the aggregation's release. The warmed memory stays until the next aggregation ends.
+            // Warming waits for the aggregation's release. The warmed memory stays until the next
+            // aggregation ends.
             assert_eq!(lpq_warm_memory(0), OK);
             let before = resident();
             assert_eq!(lpq_warm_memory(WARM), OK);

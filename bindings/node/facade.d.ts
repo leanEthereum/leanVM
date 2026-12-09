@@ -24,8 +24,9 @@ export declare function setup(threads?: number): Promise<void>
 export declare function setLowMemory(on: boolean): void
 
 /**
- * Prepares `bytes` of memory so that the next aggregation runs faster. Call `setup` first. Does
- * nothing on Windows.
+ * Prepares `bytes` of memory so that the next aggregation runs faster. The memory stays in use
+ * until that aggregation ends. Call `setup` first to choose the thread count. Does nothing on
+ * Windows.
  */
 export declare function warmMemory(bytes: number): Promise<void>
 

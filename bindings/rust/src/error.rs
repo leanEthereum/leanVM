@@ -134,7 +134,7 @@ pub enum Error {
         reason: String,
     },
 
-    /// [`warm_memory`](crate::warm_memory) could not allocate the memory.
+    /// `warm_memory` could not reserve the memory.
     #[error("cannot allocate {bytes} bytes to warm memory")]
     WarmMemory {
         /// The bytes asked for.

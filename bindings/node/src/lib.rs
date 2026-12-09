@@ -593,8 +593,9 @@ pub fn set_low_memory(on: bool) {
     lean_pq::set_low_memory(on);
 }
 
-/// Prepares `bytes` of memory so that the next aggregation runs faster. Call `setup` first. Does
-/// nothing on Windows.
+/// Prepares `bytes` of memory so that the next aggregation runs faster. The memory stays in use
+/// until that aggregation ends. Call `setup` first to choose the thread count. Does nothing on
+/// Windows.
 #[napi(ts_return_type = "Promise<void>")]
 pub fn warm_memory(env: &Env, bytes: f64) -> Result<Object<'_>> {
     on_own_thread(env, WarmMemoryTask { bytes })

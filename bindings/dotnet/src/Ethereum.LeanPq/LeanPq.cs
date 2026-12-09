@@ -45,11 +45,11 @@ public static unsafe class LeanPq
     public static void SetLowMemory(bool on) => Native.SetLowMemory(on ? 1 : 0);
 
     /// <summary>
-    /// Prepares <paramref name="bytes"/> of memory so that the next aggregation runs faster. Call
-    /// <see cref="Setup"/> first. Does nothing on Windows.
+    /// Prepares <paramref name="bytes"/> of memory so that the next aggregation runs faster. The memory stays in use
+    /// until that aggregation ends. Call <see cref="Setup"/> first to choose the thread count. Does nothing on Windows.
     /// </summary>
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="bytes"/> is negative.</exception>
-    /// <exception cref="LeanPqException">The memory cannot be allocated.</exception>
+    /// <exception cref="LeanPqException"><paramref name="bytes"/> is too large to reserve.</exception>
     public static void WarmMemory(long bytes)
     {
         ArgumentOutOfRangeException.ThrowIfNegative(bytes);
