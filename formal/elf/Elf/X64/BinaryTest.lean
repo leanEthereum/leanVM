@@ -183,6 +183,16 @@ theorem decodeX64_mov16_store_imm_negative :
     decodesTo [0x66, 0xc7, 0x44, 0x24, 0x08, 0x00, 0x80] ⸨instr| movw $-32768, 8(%rsp) ⸩ 7 = true := by
   decide +kernel
 
+/-- `rep movsq`, `rep movsl` and `rep movsb` decode to the instructions Kraken parses from their
+text; every other `0xF3` form stays rejected. -/
+theorem decodeX64_rep_movs :
+    decodesTo [0xf3, 0x48, 0xa5] ⸨instr| rep movsq ⸩ 3 = true ∧
+    decodesTo [0xf3, 0xa5] ⸨instr| rep movsl ⸩ 2 = true ∧
+    decodesTo [0xf3, 0xa4] ⸨instr| rep movsb ⸩ 2 = true ∧
+    (NativeRustc.Binary.X64.decodeX64Instr (ByteArray.mk #[0xF3, 0x48, 0xAB]) 0 0x1000).isOk = false ∧
+    (NativeRustc.Binary.X64.decodeX64Instr (ByteArray.mk #[0xF3, 0x0F, 0xB8, 0xC0]) 0 0x1000).isOk = false := by
+  decide +kernel
+
 /-- Negative kernel regression: every other `0x66`-prefixed form stays rejected: with `REX.W`, the
 load `mov r16, r/m16`, a repeated prefix, `add r/m16, r16`, and a register destination (the
 third-last test shows the memory `mov m16, imm16` accepted). -/
