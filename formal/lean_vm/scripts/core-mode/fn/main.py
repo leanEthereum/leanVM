@@ -149,8 +149,10 @@ def _deployed(W):
             + 2 * (v('clC') + fs('claim_list_digest')) + fs(lp[0]) + fs(lp[1]) + fs(lp[2]) + fs(lp[3])
             + (v('l5A0') + fs(lp[4])) + (v('agA0') + fs('aggregate_claims'))
             + SB('statement_digest') + fs('statement_digest'))
+    # a coverage slot's words: its claim's cells and its coverage mark
+    slot = fnrules.guest_const('CLAIM_CELLS') + 1
     # its own loops at `B1.Main.iterK`, their runs' phantoms in the base
-    words = [base, v('clS'), 5 + SKt(lp[0]) + SKt(lp[1]), SKt(lp[2]), SKt(lp[3]), v('dvC') + fs('da_verify'),
+    words = [base, v('clS'), slot + SKt(lp[0]) + SKt(lp[1]), SKt(lp[2]), SKt(lp[3]), v('dvC') + fs('da_verify'),
              v('dvS'), v('dvP'), 53 + v('l5A1') + v('agA1'), v('l5A2')]
     R = fnrules.MODS
     instrs = {}

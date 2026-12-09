@@ -652,8 +652,8 @@ def checks(k, j, frame, heap, split=False, pre=()):
 
 
 def dsp_arg(k):
-    """`CFun.dsp`: callc's `dsp` for a body with a dispatch, else none."""
-    return 'dsp' if any(s[0] == 'dispatch' for s in heap.CORE[k][1]) else '[]'
+    """`CFun.dsp`: callc's `dsp` for a body with a dispatch, nested ones included, else none."""
+    return 'dsp' if any(s[0] == 'dispatch' for s in callc.I.stmts(heap.CORE[k][1])) else '[]'
 
 
 def sem_fields(k):

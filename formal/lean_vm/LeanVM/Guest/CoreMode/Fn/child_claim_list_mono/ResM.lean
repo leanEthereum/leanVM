@@ -283,7 +283,7 @@ theorem monoQ_step (hO : MonoOk) (hr : r.Ok) :
     obtain ⟨args, rets, hvI⟩ := inst_valid' hr hI hIt
     have hT := inst_total hr I hI
     rw [hIt] at hT
-    obtain ⟨es', vs', ch, a, bb, L, hw', hA, hB, hab, hL', hL, hrec, hreg, hcalls⟩ :=
+    obtain ⟨es', vs', ch, a, bb, L, hw', -, hA, hB, hab, hL', hL, hrec, hreg, hcalls⟩ :=
       Res.mono_replay (ref_memOk hr) hvI hT hsites
     rw [hw] at hw'
     obtain ⟨rfl, -⟩ := Out.ret.inj hw'
@@ -457,6 +457,53 @@ theorem nzVal_ml0 (hO : MonoOk) :
       (by decide +kernel),
     nzVal_ml_of hO (coreProgram_find?_at (j := idx% «child_claim_list_mono_last__L0_L1») rfl) (by decide)
       (by decide +kernel)⟩
+
+/-- **`child_claim_list_mono` at every honest instance**, by its own valuation's replay (`Res.mono_replay`): the chain
+`ch` its value `chain`, `bigs = g^a`, `groups = g^b`, `limit_g = g^L`, every record `1 ≤ q ≤ a + b` holding the walk's
+slot and entry at an offset at most `L`, the region nonzero on a nonempty list. -/
+theorem mono_inst (hO : MonoOk) (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts coreProgram B2C.fs B2C.H r.hdr r.T)
+    {σ : Core.Val} {bufs : List ℕ} {kids : List Tree} (ht : I.t = .node fn_idx% «child_claim_list_mono» σ bufs kids) :
+    ∃ (ch : E) (a bb L : ℕ), σ (.n (val% «child_claim_list_mono» "chain")) = ch ∧
+      σ (.n (val% «child_claim_list_mono» "bigs")) = gen ^ a ∧
+      σ (.n (val% «child_claim_list_mono» "groups")) = gen ^ bb ∧ L < 2 ^ 33 ∧
+      σ (.n (val% «child_claim_list_mono» "limit_g")) = gen ^ L ∧
+      (∀ q, 1 ≤ q → q ≤ a + bb → ∃ O ≤ L, RecOk r.rd0 (monoRecAt ch q)
+        (σ (.n (val% «child_claim_list_mono» "region"))) (σ (.n (val% «child_claim_list_mono» "entries_ptr"))) O) ∧
+      (σ (.n (val% «child_claim_list_mono» "bigs")) ≠ 1 ∨ σ (.n (val% «child_claim_list_mono» "groups")) ≠ 1 ∨
+        σ (.n (val% «child_claim_list_mono» "rest")) ≠ 1 → σ (.n (val% «child_claim_list_mono» "region")) ≠ 0) := by
+  have hfm : coreProgram.find? fn_idx% «child_claim_list_mono» = some fn% «child_claim_list_mono» :=
+    coreProgram_find?_at (j := idx% «child_claim_list_mono») rfl
+  have hmono : coreOf fn_idx% «child_claim_list_mono» = fn% «child_claim_list_mono» := by
+    obtain ⟨i', -, hi', -, hf', hc', -⟩ := fn_of_idx hO.idx
+    rw [hc']; exact Option.some.inj (hf'.symm.trans hfm)
+  have hO' := hO.origin
+  simp only [Res.monoOriginB, hmono, Bool.and_eq_true] at hO'
+  obtain ⟨args, rets, hvI⟩ := inst_valid' hr hI ht
+  have hT := inst_total hr I hI
+  rw [ht] at hT
+  obtain ⟨es, vs, ch, a, bb, L, -, hch, hA, hB, -, hL, hlim, hrec, hreg, -⟩ :=
+    Res.mono_replay (ref_memOk hr) hvI hT hO'.2
+  exact ⟨ch, a, bb, L, hch, hA, hB, hL, hlim, hrec, hreg⟩
+
+/-- **The walk's last record at every honest instance** of `child_claim_list_mono` whose counts are not both `g^0`: the
+record `a + b` at `chain·bigs^MONO_REC·groups^MONO_REC` holds the walk's slot and entry at an offset `O` (`RecOk`). -/
+theorem monoLast_rec (hO : MonoOk) (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts coreProgram B2C.fs B2C.H r.hdr r.T)
+    {σ : Core.Val} {bufs : List ℕ} {kids : List Tree} (ht : I.t = .node fn_idx% «child_claim_list_mono» σ bufs kids)
+    (hne : σ (.n (val% «child_claim_list_mono» "bigs")) ≠ 1 ∨ σ (.n (val% «child_claim_list_mono» "groups")) ≠ 1) :
+    ∃ O, RecOk r.rd0 (σ (.n (val% «child_claim_list_mono» "chain")) * σ (.n (val% «child_claim_list_mono» "bigs")) ^
+      B1.Digest.monoRec * σ (.n (val% «child_claim_list_mono» "groups")) ^ B1.Digest.monoRec)
+      (σ (.n (val% «child_claim_list_mono» "region"))) (σ (.n (val% «child_claim_list_mono» "entries_ptr"))) O := by
+  obtain ⟨ch, a, bb, L, hch, hA, hB, -, -, hrec, -⟩ := mono_inst hO hr hI ht
+  have h1 : 1 ≤ a + bb := by
+    rcases hne with h | h
+    · have : a ≠ 0 := by rintro rfl; exact h (by rw [hA, pow_zero])
+      omega
+    · have : bb ≠ 0 := by rintro rfl; exact h (by rw [hB, pow_zero])
+      omega
+  obtain ⟨O, -, hRO⟩ := hrec _ h1 le_rfl
+  have hrecA : ch * (gen ^ a) ^ B1.Digest.monoRec * (gen ^ bb) ^ B1.Digest.monoRec = monoRecAt ch (a + bb) := by
+    rw [← B1.Digest.monoRecAt_add]; rfl
+  exact ⟨O, by rw [hch, hA, hB, hrecA]; exact hRO⟩
 
 end
 

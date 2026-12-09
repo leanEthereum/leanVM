@@ -16,7 +16,10 @@ public import LeanVM.Prover.ExecuteCompleteX
 public import LeanVM.Guest.HonestChildren
 public import LeanVM.Guest.EndExecHonest
 public import LeanVM.Guest.EndExecFinal
-public import LeanVM.Guest.CoreMode.Fam.RefOpen
+public import LeanVM.Guest.CoreMode.Fam.RefValid
+public import LeanVM.Guest.B1.Digest.StatementKeccak
+public import LeanVM.Guest.CoreMode.Fam.RefKeccakShapes
+public import LeanVM.Guest.CoreMode.Fam.RefTable
 public import XmssSecurity.EndRpm
 public import Sphincs.Security
 public import LeanDa.End

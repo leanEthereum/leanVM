@@ -429,7 +429,7 @@ theorem allocReady_alignA (hD : DynPow) (hF : FrameReady alignA) : AllocReady al
         ⟨d, nv, rfl, rfl, hcn⟩
       · simp only [allocPtr, Option.some.injEq] at hpp
         subst hpp
-        exact ⟨⟨by rw [hsxfp]; exact hfpp, hbound, by rw [hsxfp, hptr, hnfx]⟩, hboundK⟩
+        exact ⟨⟨by rw [hsxfp]; exact hfpp, hbound, ⟨by rw [hsxfp, hptr, hnfx], by simp only [Mode.HintTok] at htk ⊢; simpa only [hsxfp] using htk⟩⟩, hboundK⟩
       · simp only [allocPtr, Option.some.injEq] at hpp
         subst hpp
         have hval := cellRef hr htr hj ⟨_, hev, by simp [atomUses, hintUses]⟩ hcn
@@ -439,7 +439,7 @@ theorem allocReady_alignA (hD : DynPow) (hF : FrameReady alignA) : AllocReady al
         have hsz : allocSizeOf e.σ (.allocDyn d nv) = n' := by
           simp only [allocSizeOf]; rw [hw', logG_spec (by omega)]
         rw [hsz] at hbound hboundK
-        exact ⟨⟨by rw [hsxfp]; exact hfpp, hbound, by rw [hsxfp, hptr, hnfx]⟩, hboundK⟩
+        exact ⟨⟨by rw [hsxfp]; exact hfpp, hbound, ⟨by rw [hsxfp, hptr, hnfx], by simp only [Mode.HintTok] at htk ⊢; simpa only [hsxfp] using htk⟩⟩, hboundK⟩
       · simp only [allocPtr, Option.some.injEq] at hpp
         subst hpp
         have hval := cellRef hr htr hj ⟨_, hev, by simp [atomUses, hintUses]⟩ hcn
@@ -454,7 +454,7 @@ theorem allocReady_alignA (hD : DynPow) (hF : FrameReady alignA) : AllocReady al
           rw [hv, Option.getD_some, ← hMv, hsxfp, hval.2]
           exact hpow
         exact ⟨⟨allocSizeOf e.σ (.allocDyn d nv), hpt, ⟨by rw [hsxfp]; exact hfpp, hbound,
-          by rw [hsxfp, hptr, hnfx]⟩⟩, allocB_dyn hpt hboundK⟩
+          ⟨by rw [hsxfp, hptr, hnfx], by simp only [Mode.HintTok] at htk ⊢; simpa only [hsxfp] using htk⟩⟩⟩, allocB_dyn hpt hboundK⟩
   · cases h <;> simp only [isAllocHint, allocPtr, Option.isSome_some, Option.isSome_none, Bool.false_eq_true,
       not_false_eq_true, not_true_eq_false] at halloc hp
     all_goals refine ⟨?_, trivial⟩
@@ -521,9 +521,10 @@ theorem allocReady_alignA (hD : DynPow) (hF : FrameReady alignA) : AllocReady al
         simp only [cellIn, Bool.and_eq_true, Nat.ble_eq, Nat.blt_eq] at hb
         have hrd := hFH.stat _ hsm hb.1.1 hb.1.2
         obtain ⟨hq, hv⟩ := refRd_img hκ r.img _ _ (by omega) hrd
-        refine ⟨by rw [hsxfp]; unfold maxCells; omega, by rw [hsxfp]; exact hq, ?_⟩
-        rw [hsxfp, hv]
-        rfl
+        refine ⟨by rw [hsxfp]; unfold maxCells; omega, by rw [hsxfp]; exact hq, ?_, ?_⟩
+        · rw [hsxfp, hv]
+          rfl
+        · simp only [Mode.HintTok] at htk ⊢; simpa only [hsxfp] using htk
       · cases hst
 
 /-! ## The words each hint reserves -/

@@ -147,7 +147,7 @@ theorem runOp_nextFree {C : Ctx} {s s' : St} {op : Op} (e : runOp C s op = .ok s
   cases op with
   | xor a b c =>
     simp only [runOp, bind_ok, pure_ok] at e
-    obtain ⟨_, -, _, -, _, -, _, -, _, -, s1, h1, rfl⟩ := e
+    obtain ⟨_, -, _, -, _, -, s1, h1, rfl⟩ := e
     exact (withMem_nextFree h1).1
   | mul a b c =>
     simp only [runOp, bind_ok, pure_ok] at e
@@ -248,7 +248,7 @@ theorem refTrack_mainA {A : FnId → FnAl} (hP : ProgAl guestProgram coreProgram
 
 /-- **Each step keeps the bump pointer's track**, from `SizesAt` and `CurArith`. -/
 theorem keepY_alloc {A : FnId → FnAl} (hP : ProgAl guestProgram coreProgram A)
-    (hmain : entOf A fn_idx% «main» = mainEntry) (hJ : JumpCellsAt A) (hL : AlLayout A) (hAd : AdvAl A)
+    (hmain : entOf A fn_idx% «main» = mainEntry) (hL : AlLayout A) (hAd : AdvAl A)
     (hS : SizesAt A) (hCA : CurArith A) {Y : Ref → St → Prop} (hY : ∀ r s, Y r s → YAlloc A r s) :
     ∀ r, r.Ok → ∀ C, Ctx.of guestProgram r.adv = .ok C → ∀ s op s1 s', OnRun (XOf Y) r s →
       C.ops[s.pc]? = some op → ((C.hints[s.pc]?).getD []).foldlM (runHint C) s = .ok s1 →
@@ -428,7 +428,7 @@ theorem hintAlloc_of {A : FnId → FnAl} (hP : ProgAl guestProgram coreProgram A
 
 /-- **Each step keeps `YAlloc alignA`**, from `SizesAt` and `CurArith` on the deployed alignment. -/
 theorem keepY_allocA (hS : SizesAt alignA) (hCA : CurArith alignA) : KeepY (YAlloc alignA) :=
-  keepY_alloc progAl alignA_main jumpCells_at alLayout_alignA advAl_alignA hS hCA fun _ _ h ↦ h
+  keepY_alloc progAl alignA_main alLayout_alignA advAl_alignA hS hCA fun _ _ h ↦ h
 
 /-- **`hintAlloc` on the deployed alignment**, from `SizesAt` and `AllocReady`. -/
 theorem hintAlloc_alignA (hS : SizesAt alignA) (hR : AllocReady alignA) {Y : Ref → St → Prop}

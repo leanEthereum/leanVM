@@ -230,7 +230,7 @@ theorem execGaps (hH : TokHeap allCerts (XOf YFin)) :
     (hintComputed_alignA extraRef_alignA)
     h.2.2.1 h.2.2.2 Bridge.progAl Bridge.alignA_main alLayout_alignA jumpCells_at h.2.1
     (derefPow_all _)
-    (hintsUsed_alignA sizesAt_guest allocReady_guest (witCells_alignA witPtrRes_guest) fun _ _ h ↦ ⟨h.1, h.2.1⟩)
+    (hintsUsed_alignA sizesAt_guest allocReady_guest (witCells_alignA witPtrRes_guest) fun _ _ h ↦ h)
     opFacts_ref
     (KeepY.and (keepY_alignA fun _ _ h ↦ h) (KeepY.and keepY_allocA_guest keepY_tok))
     (InitY.and (initY_cur alignA) (InitY.and (initY_alloc alignA) initY_tok))

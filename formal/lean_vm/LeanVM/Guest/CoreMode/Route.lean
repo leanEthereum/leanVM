@@ -162,6 +162,15 @@ def onceAfter (B ss : List Stmt) : Bool :=
     | .atom b => onceB B b
     | _ => false
 
+/-- A dispatch on a parameter of `ps` at its cell (`ok`). -/
+def dspP (ok : V → Bool) (ps : List V) : Stmt → Bool
+  | .dispatch x .. => ok x && ps.contains x
+  | _ => true
+
+/-- **The dispatches nested in a top-level `ite`'s branches**: each on a parameter of `ps` at its cell (`ok`). -/
+def nestSel (ok : V → Bool) (ps : List V) (z n : List Stmt) : Bool :=
+  (Bridge.stmtsOf z ++ Bridge.stmtsOf n).all (dspP ok ps)
+
 /-- **The `match`es of a branch of a top-level `ite`**, `B` the body: at the branch's top level, each on a
 selector at its cell used by a top-level atom before it (`seen`, the body's then the branch's, each atom remembered
 by `up`), no `match` in its arms, and a top-level atom after it in the branch once in `B` (a path through the other
@@ -181,14 +190,15 @@ def selBrK (ok : V → Bool) (B : List Stmt) (up : Atom → List Atom → List A
 /-- **Each `match` and `dispatch` of a body at its top level, or a `match` at the top level of a top-level
 `ite`'s branch** (`selBrK`), `B` the body: its selector a parameter of `ps` or used by a top-level atom before it
 (`seen`, each atom remembered by `up`; a branch's `match`, the latter) and at its cell (`ok`); no other `match`
-nested, none past a `ret`. -/
+nested, none past a `ret`; a dispatch nested in a branch on a parameter at its cell (`nestSel`). -/
 def selGoK (ok : V → Bool) (ps : List V) (B : List Stmt) (up : Atom → List Atom → List Atom) :
     List Atom → List Stmt → Bool
   | _, [] => true
   | seen, .atom a :: ss => selGoK ok ps B up (up a seen) ss
   | seen, .match_ x arms :: ss => ok x && (ps.contains x || seen.any fun a ↦ decide (x ∈ Memory.atomUses a)) &&
       noMatch (Bridge.stmtsArms arms) && selGoK ok ps B up seen ss
-  | seen, .ite _ z n :: ss => selBrK ok B up seen z && selBrK ok B up seen n && selGoK ok ps B up seen ss
+  | seen, .ite _ z n :: ss => selBrK ok B up seen z && (selBrK ok B up seen n && nestSel ok ps z n) &&
+      selGoK ok ps B up seen ss
   | _, .ret _ :: ss => noMatch (Bridge.stmtsOf ss) && noDsp (Bridge.stmtsOf ss)
   | seen, .call .. :: ss => selGoK ok ps B up seen ss
   | seen, .callIf .. :: ss => selGoK ok ps B up seen ss
@@ -220,12 +230,25 @@ noncomputable def selBrF (ok : V → Bool) (B : List Stmt) (up : Atom → List A
         onceAfter B ss && r seen)
       (fun _ _ _ ↦ r seen) (fun _ _ _ ↦ r seen) (fun _ _ _ _ ↦ r seen) (fun _ ↦ r seen)) l seen
 
+/-- A dispatch on a parameter of `ps` at its cell (`ok`), by the recursor. -/
+noncomputable def dspPK (ok : V → Bool) (ps : List V) (s : Stmt) : Bool :=
+  Stmt.casesOn (motive_1 := fun _ ↦ Bool) s (fun _ ↦ true) (fun _ _ _ ↦ true) (fun _ _ ↦ true) (fun _ _ _ ↦ true)
+    (fun _ _ _ ↦ true) (fun x _ _ _ ↦ ok x && ps.contains x) (fun _ ↦ true)
+
+/-- **`nestSel` for the kernel** (`nestSelF_eq`). -/
+noncomputable def nestSelF (ok : V → Bool) (ps : List V) (z n : List Stmt) : Bool :=
+  stmtsAll (dspPK ok ps) z && stmtsAll (dspPK ok ps) n
+
+theorem nestSelF_eq (ok : V → Bool) (ps : List V) (z n : List Stmt) : nestSelF ok ps z n = nestSel ok ps z n := by
+  have h : dspPK ok ps = dspP ok ps := funext fun s ↦ by cases s <;> rfl
+  rw [nestSelF, nestSel, h, stmtsAll_eq, stmtsAll_eq, List.all_append]
+
 /-- **`selGoK` for the kernel** (`selGoK_eq_F`), as `selBrF`. -/
 noncomputable def selGoF (ok : V → Bool) (ps : List V) (B : List Stmt) (up : Atom → List Atom → List Atom)
     (seen : List Atom) (l : List Stmt) : Bool :=
   List.rec (motive := fun _ ↦ List Atom → Bool) (fun _ ↦ true) (fun s ss r seen ↦
     Stmt.casesOn (motive_1 := fun _ ↦ Bool) s (fun a ↦ r (up a seen))
-      (fun _ z n ↦ selBrF ok B up seen z && selBrF ok B up seen n && r seen)
+      (fun _ z n ↦ selBrF ok B up seen z && (selBrF ok B up seen n && nestSelF ok ps z n) && r seen)
       (fun x arms ↦ ok x && (ps.contains x || seen.any fun a ↦ decide (x ∈ Memory.atomUses a)) &&
         armsAll notMatchK arms && r seen)
       (fun _ _ _ ↦ r seen) (fun _ _ _ ↦ r seen)
@@ -244,7 +267,8 @@ theorem selBrF_cons (ok : V → Bool) (B : List Stmt) (up : Atom → List Atom �
 theorem selGoF_cons (ok : V → Bool) (ps : List V) (B : List Stmt) (up : Atom → List Atom → List Atom)
     (seen : List Atom) (s : Stmt) (ss : List Stmt) : selGoF ok ps B up seen (s :: ss) =
       Stmt.casesOn (motive_1 := fun _ ↦ Bool) s (fun a ↦ selGoF ok ps B up (up a seen) ss)
-      (fun _ z n ↦ selBrF ok B up seen z && selBrF ok B up seen n && selGoF ok ps B up seen ss)
+      (fun _ z n ↦ selBrF ok B up seen z && (selBrF ok B up seen n && nestSelF ok ps z n) &&
+        selGoF ok ps B up seen ss)
       (fun x arms ↦ ok x && (ps.contains x || seen.any fun a ↦ decide (x ∈ Memory.atomUses a)) &&
         armsAll notMatchK arms && selGoF ok ps B up seen ss)
       (fun _ _ _ ↦ selGoF ok ps B up seen ss) (fun _ _ _ ↦ selGoF ok ps B up seen ss)
@@ -267,7 +291,7 @@ theorem selGoK_eq_F (ok : V → Bool) (ps : List V) (B : List Stmt) (up : Atom �
     have ih := fun seen' ↦ selGoK_eq_F ok ps B up seen' ss
     rw [selGoF_cons]
     cases s <;> simp only [selGoK, armsAll_eq, stmtsAll_eq, noMatch, noDsp, notMatchK_eq, notDspK_eq, selBrK_eq_F,
-      ih]
+      nestSelF_eq, ih]
 
 /-- `selBrK` remembering every top-level atom. -/
 noncomputable abbrev selBr (j : ℕ) (B : List Stmt) : List Atom → List Stmt → Bool := selBrK (cellB j) B List.cons
@@ -375,7 +399,7 @@ theorem selGo_of_up {ok : V → Bool} {ps : List V} {B : List Stmt} {up : Atom �
       exact ⟨⟨⟨h.1.1.1, h.1.1.2.imp id (any_mono hs)⟩, h.1.2⟩, selGo_of_up hu ss _ _ hs h.2⟩
     | ite c z n =>
       simp only [selGoK, Bool.and_eq_true] at h ⊢
-      exact ⟨⟨selBr_of_up hu z _ _ hs h.1.1, selBr_of_up hu n _ _ hs h.1.2⟩, selGo_of_up hu ss _ _ hs h.2⟩
+      exact ⟨⟨selBr_of_up hu z _ _ hs h.1.1, selBr_of_up hu n _ _ hs h.1.2.1, h.1.2.2⟩, selGo_of_up hu ss _ _ hs h.2⟩
     | ret _ => simp only [selGoK] at h ⊢; exact h
     | call f a r => simp only [selGoK] at h ⊢; exact selGo_of_up hu ss _ _ hs h
     | callIf c f a => simp only [selGoK] at h ⊢; exact selGo_of_up hu ss _ _ hs h

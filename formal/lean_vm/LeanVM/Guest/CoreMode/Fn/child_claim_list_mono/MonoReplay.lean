@@ -8,7 +8,7 @@
 module
 
 public import LeanVM.Guest.CoreMode.Fam.MonoChain
-public import LeanVM.Guest.CoreMode.Fn.child_claim_list_mono.Path
+public import LeanVM.Guest.CoreMode.Fam.Path
 public import LeanVM.Guest.CoreMode.Fn.child_claim_list_mono.MonoDefs
 public import LeanVM.Guest.B1.Digest.MonoWalk
 public import LeanVM.Guest.Data.NameStrings
@@ -294,7 +294,7 @@ theorem count_of_loop {rd : Reader} {T : ℕ} (hT : T ≤ 2 ^ 28) {f : FnId}
 end
 
 /-- **`child_claim_list_mono` at a valid node's own valuation**, its tree within `2^28` words: `bigs = g^a`,
-`groups = g^b`, `limit = g^L`; every record `1 ≤ q ≤ a + b` of the chain `ch` at an offset at most `L`; the
+`groups = g^b`, `limit = g^L`, the chain `ch` its value `chain`; every record `1 ≤ q ≤ a + b` of the chain `ch` at an offset at most `L`; the
 region nonzero on a nonempty list; and each taken call of the path on the arguments of its branch: the big
 frames' loop from `g` to `g^a`, the groups' loop from `1` on `mid = ch·g^(MONO_REC a)` or from `g` on `ch`,
 the last claims from record `a + b`, at an offset at most `L`. -/
@@ -304,7 +304,7 @@ theorem mono_replay {rd : Reader} (hm : MemOk rd) {σ : Val} {bufs : List ℕ} {
     (hT : (Memory.Tree.node fn_idx% «child_claim_list_mono» σ bufs kids).total B2C.fs ≤ 2 ^ 28)
     (hs : sitesB (monoSiteB fn_idx% «child_claim_list_mono») (fn% «child_claim_list_mono»).body = true) :
     ∃ (es : List Ev) (vs : List V) (ch : E) (a bb L : ℕ),
-      walk σ (fn% «child_claim_list_mono»).body = .ret es vs ∧
+      walk σ (fn% «child_claim_list_mono»).body = .ret es vs ∧ σ (.n (val% «child_claim_list_mono» "chain")) = ch ∧
       σ (.n (val% «child_claim_list_mono» "bigs")) = gen ^ a ∧
       σ (.n (val% «child_claim_list_mono» "groups")) = gen ^ bb ∧ a + bb < 2 ^ 26 ∧ L < 2 ^ 33 ∧
       σ (.n (val% «child_claim_list_mono» "limit_g")) = gen ^ L ∧
@@ -409,7 +409,10 @@ theorem mono_replay {rd : Reader} (hm : MemOk rd) {σ : Val} {bufs : List ℕ} {
       obtain ⟨O', hO', hr⟩ := hrec q' h1 h2
       have hpos : 0 < os.length := by rw [hlen]; simp only [claimBig, claimGroup]; omega
       exact ⟨O', le_trans hO' (hOL hpos), hr⟩
-  refine ⟨es, vs, ch, a, bb, e + e', hw, hbv, hgv, by omega, by omega, hk, hrec', fun hne => hreg ?_,
+  have hch : σ (.n (val% «child_claim_list_mono» "chain")) = ch :=
+    (Map.rho_owner hd σ (k := val% «child_claim_list_mono» "chain")
+      (ownsName_iff.mp (by decide +kernel))).symm
+  refine ⟨es, vs, ch, a, bb, e + e', hw, hch, hbv, hgv, by omega, by omega, hk, hrec', fun hne => hreg ?_,
     fun c' hc' ht => ?_⟩
   · rw [hlen]
     rcases hne with h | h | h

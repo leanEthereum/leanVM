@@ -373,13 +373,17 @@ theorem selGo_selD {j : ℕ} {ps : List V} {B : List Stmt} {σ : Val} : ∀ (see
   | seen, s :: ss, es, vs, h, ht, hw, x, fs, args, rets, hm => by
     simp only [List.all_cons, Bool.and_eq_true] at ht
     rw [stmtsOf, List.mem_cons, List.mem_append] at hm
-    -- a nested dispatch: none (`topOk`)
-    have hsub : Stmt.dispatch x fs args rets ∉ stmtsSub s := fun hs ↦ by
+    -- a nested dispatch: in a branch, on a parameter at its cell (`nestSel`); none in a `match` (`topOk`)
+    have hsub : Stmt.dispatch x fs args rets ∈ stmtsSub s → CoreMode.cellB j x = true ∧ x ∈ ps := fun hs ↦ by
       have h1 := ht.1
       cases s with
       | ret _ | call _ _ _ | dispatch _ _ _ _ | atom _ | callIf _ _ _ => simp [stmtsSub] at hs
-      | _ =>
-        simpa [CoreMode.isDsp] using CoreMode.noDsp_of_topOk h1 _ hs
+      | ite c z n =>
+        simp only [CoreMode.selGo, CoreMode.selGoK, Bool.and_eq_true] at h
+        have h2 := List.all_eq_true.mp h.1.2.2 _ (by rwa [stmtsSub] at hs)
+        simpa [CoreMode.dspP, List.contains_iff_mem] using h2
+      | match_ y arms =>
+        simpa [CoreMode.isDsp] using CoreMode.noDsp_of_topOk h1 (fun _ _ _ he ↦ by cases he) _ hs
     rcases hm with hm | hm | hm
     · -- the head
       subst hm
@@ -389,7 +393,8 @@ theorem selGo_selD {j : ℕ} {ps : List V} {B : List Stmt} {σ : Val} : ∀ (see
       rcases hsel with hp | ⟨a, ha, hu⟩
       · exact ⟨hc, Or.inl hp⟩
       · exact ⟨hc, Or.inr ⟨a, Or.inl ha, hu⟩⟩
-    · exact absurd hm hsub
+    · obtain ⟨hc, hp⟩ := hsub hm
+      exact ⟨hc, Or.inl hp⟩
     · -- the tail
       cases s with
       | atom b =>
@@ -758,7 +763,7 @@ theorem coreHonAll_X {Ks : List Mode.Cert} {Km : Mode.Cert} {E0 : Mode.Env} {A :
         obtain ⟨hxpre, hxpost, hfa, hreq, hwo⟩ := hCfO.semX hsf
         exact CoreMode.FnReg.semFns_ok _ (CoreMode.lookup_memL hsf) hr e.I hI e.σ bufs kids
           (by rw [Program.id_of_find? hfind]; exact hIt) Cf (by rw [Program.id_of_find? hfind]; exact hfind) hsm0 hxpre hxpost hfa
-          (by rw [Program.id_of_find? hfind]; exact hreq) hwo σ'
+          (by simpa [Program.id_of_find? hfind] using hreq) hwo σ'
           hag hvg
           (by rw [hfpL]; exact hB')
       | none =>
@@ -977,7 +982,11 @@ theorem coreHonAll_X {Ks : List Mode.Cert} {Km : Mode.Cert} {E0 : Mode.Env} {A :
   · -- its returned values after its parameters
     rw [hfn, hw, Memory.Out.ret.injEq] at hw0
     obtain ⟨rfl, rfl⟩ := hw0
-    obtain ⟨args, rets, hv⟩ := inst_valid' hr hI hIt
+    obtain ⟨args, rets, hv⟩ : ∃ args rets, e.I.t.Valid coreProgram { rd with read := r.img.read } args rets := by
+      rcases insts_good (P := coreProgram) _ _ _ (hXh.covers.valid hH.toHonest) e.I hI with h | ⟨_, _, hph⟩
+      · exact h
+      · rw [hIt] at hph; cases hph
+    rw [hIt] at hv
     have hv' := hv
     obtain ⟨fn', hfind, hargs, es', vs', hw', hrets, -, -⟩ := hv'
     have hfe : fn' = e.fn := Option.some.inj (hfind.symm.trans hE.find)
@@ -1076,7 +1085,7 @@ theorem coreHonAll_X {Ks : List Mode.Cert} {Km : Mode.Cert} {E0 : Mode.Env} {A :
       subst hfind
       rw [hw, Memory.Out.ret.injEq] at hw'
       obtain ⟨rfl, -⟩ := hw'
-      exact hh' e0 he0
+      exact Ev.Holds.toFree (hh' e0 he0)
     · rw [hIt] at hph; cases hph
   · -- a loop's tail call, its next frame
     rw [hfn, hw, Memory.Out.ret.injEq] at hw0

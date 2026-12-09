@@ -93,6 +93,9 @@ theorem all_topOk_of_cellWinK {c : V → ℕ} {D : FnV} {Cf : CFun} {l : List St
   | ret => rfl
   | call => rfl
   | dispatch => rfl
+  | ite c z n =>
+    simp only [topOk, subAll_eq, List.all_eq_true]
+    exact fun x hx ↦ ((Bool.and_eq_true _ _).mp (hsub x hx)).1
   | _ => simpa only [topOk, subAll_eq, List.all_eq_true] using hsub
 
 /-- `cellsWinL` with the cells `c` (`valCell_cellJ`), each statement's tests in one dispatch by the recursors

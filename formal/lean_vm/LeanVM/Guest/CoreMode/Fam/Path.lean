@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.CoreMode.Fn.child_claim_list_mono.Path
+  LeanVM.Guest.CoreMode.Fam.Path
 
   A block's path down nested branches: the atoms it passes, and the branches a call forces.
 -/
@@ -8,6 +8,8 @@ module
 
 public import LeanVM.Guest.Memory.SizeTotal
 public import LeanVM.Guest.Memory.Static
+public import LeanVM.Guest.CoreMode.Fam.PathDefs
+public import LeanVM.Guest.CoreMode.HeapCSig
 public import LeanVM.Guest.CoreMode.Fam.Down
 import LeanVM.Guest.Memory.StaticSound
 
@@ -29,33 +31,6 @@ open LeanVM.Guest.Core LeanVM.Guest.Memory
 
 @[expose] public section
 
-/-- A block's top-level atoms. -/
-def blockAtoms (ss : List Stmt) : List Atom := ss.filterMap fun | .atom a => some a | _ => none
-
-/-- An `ite` on `x`. -/
-def isIteOn (x : V) : Stmt → Bool
-  | .ite c _ _ => decide (c = x)
-  | _ => false
-
-/-- The `ite` at `i`, after statements that do not return. -/
-def pathFindAt (ss : List Stmt) (i : ℕ) : Option (List Stmt × List Stmt × List Stmt × List Stmt) :=
-  match ss[i]? with
-  | some (.ite _ z n) => if Stmt.noRetListS (ss.take i) then some (ss.take i, z, n, ss.drop (i + 1)) else none
-  | _ => none
-
-/-- **The first `ite` on `x`**, after statements that do not return: those statements, its branches, and
-the statements after it. -/
-def pathFind (ss : List Stmt) (x : V) : Option (List Stmt × List Stmt × List Stmt × List Stmt) :=
-  pathFindAt ss (ss.findIdx (isIteOn x))
-
-/-- **The atoms a path passes**: before each step's `ite`, and at the last level before the first
-statement that may return. -/
-def pathAtoms : List Stmt → List (V × Bool) → List Atom
-  | ss, [] => blockAtoms (ss.takeWhile Stmt.noRet)
-  | ss, (x, br) :: p => match pathFind ss x with
-    | some (pre, z, n, _) => blockAtoms pre ++ pathAtoms (if br then n else z) p
-    | none => []
-
 /-- **Calls `P` holds of are made only down the path**: at each level at no site but in the step's `ite`,
 and not in its other branch. -/
 noncomputable def onlyPath (P : FnId → List V → Bool) : List Stmt → List (V × Bool) → Bool
@@ -64,16 +39,6 @@ noncomputable def onlyPath (P : FnId → List V → Bool) : List Stmt → List (
     | some (pre, z, n, post) => sitesB (fun g a _ => !P g a) pre && sitesB (fun g a _ => !P g a) post &&
         sitesB (fun g a _ => !P g a) (if br then z else n) && onlyPath P (if br then n else z) p
     | none => false
-
-/-- The block a path ends in. -/
-def pathEnd : List Stmt → List (V × Bool) → List Stmt
-  | ss, [] => ss
-  | ss, (x, br) :: p => match pathFind ss x with
-    | some (_, z, n, _) => pathEnd (if br then n else z) p
-    | none => []
-
-/-- The branches a path names are taken: `x ≠ 0` exactly at `true`. -/
-def Taken (σ : Val) (p : List (V × Bool)) : Prop := ∀ s ∈ p, (σ s.1 ≠ 0 ↔ s.2 = true)
 
 variable {σ : Val}
 
@@ -341,3 +306,39 @@ theorem call_head_evs {f : FnId} {args rets : List V} {rest : List Stmt}
 end
 
 end LeanVM.Guest.Res
+
+namespace LeanVM.Guest.CoreMode
+
+open LeanVM.Guest.Core LeanVM.Guest.Memory
+
+public section
+
+/-- The branch conditions hold, so the branches of the path they name are taken. -/
+theorem condPath_taken {σ : Val} : ∀ {g : List CCond} {q : List (V × Bool)}, condPath g = some q →
+    (∀ c ∈ g, c.Holds σ) → Res.Taken σ q
+  | [], q, h, _ => by
+    simp only [condPath, Option.some.injEq] at h
+    subst h
+    intro s hs
+    simp at hs
+  | .zero c :: g, q, h, hg => by
+    simp only [condPath, Option.map_eq_some_iff] at h
+    obtain ⟨q', hq', rfl⟩ := h
+    have h0 : σ (V.n c) = 0 := hg _ List.mem_cons_self
+    intro s hs
+    rcases List.mem_cons.mp hs with rfl | hs
+    · simp [h0]
+    · exact condPath_taken hq' (fun c' hc' ↦ hg c' (List.mem_cons_of_mem _ hc')) s hs
+  | .nonzero c :: g, q, h, hg => by
+    simp only [condPath, Option.map_eq_some_iff] at h
+    obtain ⟨q', hq', rfl⟩ := h
+    have h0 : σ (V.n c) ≠ 0 := hg _ List.mem_cons_self
+    intro s hs
+    rcases List.mem_cons.mp hs with rfl | hs
+    · simp [h0]
+    · exact condPath_taken hq' (fun c' hc' ↦ hg c' (List.mem_cons_of_mem _ hc')) s hs
+  | .arm _ _ :: _, _, h, _ => by simp [condPath] at h
+
+end
+
+end LeanVM.Guest.CoreMode

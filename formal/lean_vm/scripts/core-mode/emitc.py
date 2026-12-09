@@ -1390,6 +1390,12 @@ class Solver:
                     self.stats['hv'] += 1
         if w is None:
             w = self.pt(st, c)
+        if w is None and 'der' in I.F:
+            # the cell in a run made up from its pieces in scope (`der_back`), as for a call's precondition
+            s0 = self.snap()
+            w = self.der_back(st, c)
+            if w is None:
+                self.restore(s0)
         if w is None:
             self.miss.append(('read', key, c))
         self.H.reads[key] = w if w is not None else ('fail',)

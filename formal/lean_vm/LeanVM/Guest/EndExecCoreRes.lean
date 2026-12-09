@@ -15,6 +15,7 @@ public import LeanVM.Guest.EndExecCoreSplit
 import LeanVM.Guest.CoreMode.Fam.ResExp
 import LeanVM.Guest.EndExecW
 import LeanVM.Guest.CoreMode.HeapCRun
+import LeanVM.Guest.CoreMode.Fam.Path
 import LeanVM.Guest.B1.Sig.Decide
 import Clean.Circuit.Basic
 import Mathlib.RingTheory.SimpleRing.Principal
@@ -33,6 +34,9 @@ its arms (`topSels_sound`).
 dereferences, has `e < 2^28`.
 
 `EndExecCoreSplit`'s `splitRes_sound`: a split `g`-power's residuals from its bits on the instance's path.
+
+`pathRc_sound` (`path`): a range check among the atoms of the path the branch conditions name, from those atoms
+being the path's events (`Res.pathAtoms_evs`).
 
 `resFam_inst`: at an honest instance (a `node` of the honest tree), in a frame holding its parameters
 whose entry runs' exponent cells are powers, every residual of a family holds at its valuation; `resOk_inst`: every residual of a heap certificate whose residuals are of families
@@ -869,6 +873,69 @@ theorem negFam_sound {μ : ℕ} (hμ : μ ≤ 28) (Lm : MemoryImage μ) {fn : Fn
   | .lt (.mono _) (.mono _), h | .nz _, h | .sub _ _, h | .subR _ _, h | .subP _ _, h | .under _ _, h => by
     simp [CoreMode.negFam] at h
 
+/-- **`rcGen` holds** of atoms that hold on a memory of at most `2^28` words: `x = g^i`, the check's other factor
+`g^j`, so `p = g^(i + j + 1)`. -/
+theorem rcGen_sound {μ : ℕ} (hμ : μ ≤ 28) (Lm : MemoryImage μ) {σ : Val} {as : List Atom}
+    (hall : ∀ a ∈ as, a.Holds (Reader.freeOf Lm.read) σ) {x p : ℕ} (h : CoreMode.rcGen as x p = true) :
+    (CRes.lt (.val x) (.val p)).Holds σ := by
+  simp only [CoreMode.rcGen, List.any_eq_true] at h
+  obtain ⟨a, ha, hm⟩ := h
+  cases a with
+  | rangeCheck x' y t1 t2 k =>
+    simp only [Bool.and_eq_true, decide_eq_true_eq, List.any_eq_true] at hm
+    obtain ⟨rfl, b, hb, hbm⟩ := hm
+    obtain ⟨⟨hxK, hxr⟩, hk, ⟨hyK, hyr⟩⟩ := hall _ ha
+    obtain ⟨i, hi, hσx⟩ := Exec.deref0_addr (by omega) hxK hxr
+    obtain ⟨j, hj, hσy⟩ := Exec.deref0_addr (by omega) hyK hyr
+    have h28 : (2 : ℕ) ^ μ ≤ 2 ^ 28 := Nat.pow_le_pow_right (by norm_num) hμ
+    have hcap : (2 : ℕ) ^ 28 + 2 ^ 28 + 1 < capE := by unfold capE; norm_num
+    cases b with
+    | mul p' k' w =>
+      simp only [Bool.and_eq_true, decide_eq_true_eq] at hbm
+      obtain ⟨⟨rfl, rfl⟩, hw'⟩ := hbm
+      split at hw'
+      · rename_i w' hc
+        simp only [decide_eq_true_eq] at hw'
+        subst hw'
+        have hσw : σ w = ofK (addressOfIndex 1) := hall _ (EndExec.constOf_sound hc)
+        have hmul : σ (V.n p) = σ k' * σ w := hall _ hb
+        have hσp : σ (V.n p) = ofK (addressOfIndex (i + j + 1)) := by
+          rw [hmul, hk, hσx, hσy, hσw, ← ofK_mul, ← ofK_mul]
+          congr 1
+          simp only [addressOfIndex, ← pow_add]
+        refine ⟨i, i + j + 1, ?_, ?_, by omega⟩
+        · simp only [idxC, CoreMode.valW_baseC, vw, hσx]
+          exact rep_of (by omega)
+        · simp only [idxC, CoreMode.valW_baseC, vw, hσp]
+          exact rep_of (by omega)
+      · cases hw'
+    | _ => simp at hbm
+  | _ => simp at hm
+
+/-- **The `path` family holds** where its branch conditions do (`CoreMode.pathRc`): along a returning path whose events
+hold on a memory of at most `2^28` words, the atoms of the path the conditions name are among its events. -/
+theorem pathRc_sound {μ : ℕ} (hμ : μ ≤ 28) (Lm : MemoryImage μ) {fn : Fn} {σ : Val} {es : List Ev} {vs : List V}
+    (hw : walk σ fn.body = .ret es vs) (hh : ∀ e ∈ es, e.Holds (Reader.freeOf Lm.read) σ) {cs : List CoreMode.CCond}
+    (hcs : ∀ c ∈ cs, c.Holds σ) : ∀ {r : CRes}, CoreMode.pathRc fn cs r = true → r.Holds σ
+  | .lt (.val x) (.val p), h => by
+    simp only [CoreMode.pathRc, List.any_eq_true, List.mem_cons, List.not_mem_nil, or_false] at h
+    obtain ⟨g, hg, hq⟩ := h
+    split at hq
+    · rename_i q hc
+      have hg' : ∀ c ∈ g, c.Holds σ := by
+        rcases hg with rfl | rfl
+        · exact hcs
+        · exact fun c hc' ↦ hcs c (List.mem_reverse.mp hc')
+      have hns : walk σ fn.body ≠ .stuck := by rw [hw]; simp
+      have hall : ∀ a ∈ Res.pathAtoms fn.body q, a.Holds (Reader.freeOf Lm.read) σ := fun a ha ↦ by
+        have := Res.pathAtoms_evs _ _ hns (CoreMode.condPath_taken hc hg') a ha
+        rw [hw] at this
+        exact hh _ this
+      exact rcGen_sound hμ Lm hall hq
+    · cases hq
+  | .lt (.val _) (.num _), h | .lt (.val _) (.mono _), h | .lt (.num _) _, h | .lt (.mono _) _, h | .nz _, h
+  | .sub _ _, h | .subR _ _, h | .under _ _, h | .subP _ _, h => by simp [CoreMode.pathRc] at h
+
 /-- **A residual of a family holds** at an honest instance's valuation, in a frame `fp` holding its
 parameters whose entry runs' exponent cells are powers of `g` (`ExpW`). -/
 theorem resFam_inst {r : Ref} (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts coreProgram B2C.fs B2C.H r.hdr r.T)
@@ -894,11 +961,14 @@ theorem resFam_inst {r : Ref} (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts cor
     exact resSelN_sound hw h
   | .under cs r', h => fun hcs ↦ by
     simp only [resFam, Bool.or_eq_true] at h
-    rcases h with h | h
+    rcases h with (h | h) | h
     · exact resFam_inst hr hI ht hf hx hpar r' h
     · obtain ⟨args, rets, fn', hf', -, es, vs, hw, -, hh, -⟩ := inst_valid' hr hI ht
       obtain rfl : fn = fn' := Option.some.inj (hf.symm.trans hf')
       exact negFam_sound (logMemorySize_le_28 (e := r.exec) hr.size) r.img hw hh hcs h
+    · obtain ⟨args, rets, fn', hf', -, es, vs, hw, -, hh, -⟩ := inst_valid' hr hI ht
+      obtain rfl : fn = fn' := Option.some.inj (hf.symm.trans hf')
+      exact pathRc_sound (logMemorySize_le_28 (e := r.exec) hr.size) r.img hw hh hcs h
   | .subR q r', h => by
     simp only [resFam, Bool.or_eq_true] at h
     rcases h with h | h

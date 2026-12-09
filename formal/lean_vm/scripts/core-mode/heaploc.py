@@ -55,6 +55,8 @@ HEAPC = {
     'verify_bus_gkr': 'kind 18 `lv = 1` with `Q` inside `R` by coverage bounds (as kind 6), not only by a `subR`',
     'claim_list_chain': "a run needed among the last cells of a run made up below a strided run's bound (`ptsIn`), "
                         'residues split at a constant (`runOkC`), a cell of a made-up run at a call (`der`)',
+    'child_claim_list_any': 'a cell of a made-up run at a call (`der`)',
+    'child_claim_list_mono': 'a cell of a made-up run at a load (`der`)',
 }
 
 import fnrules  # noqa: E402

@@ -14,6 +14,7 @@ public import LeanVM.Guest.CoreMode.LoopLink
 public import LeanVM.Guest.CoreMode.Fam.SelDefs
 public import LeanVM.Guest.CoreMode.Fam.TermDefs
 public import LeanVM.Guest.CoreMode.Gen.FnData
+public import LeanVM.Guest.CoreMode.Fam.PathDefs
 import LeanVM.Guest.GuestConst
 import LeanVM.Guest.Data.Consts
 import LeanVM.Guest.CoreMode.HeapCRun
@@ -52,6 +53,8 @@ function's own code whose soundness at its honest instances is proved once, in `
   checked there against a constant `g^Mᵢ` (`Res.rcBound`) or `Mᵢ` a bound `expM` reads off that arm's atoms (a `DEREF`
   through `xᵢ`, `assert_gpow`), `Σ aᵢ·Mᵢ + off < n`; and `g^j` below `Π xᵢ^aᵢ·g^off`, `j ≤ off`, `k = x + 1` among the
   atoms the conditions give (`condAtoms`, so `x ≠ 1`), `x` one of the `xᵢ`, the product bounded by `topProd` (`nzLo`).
+* `path` (`pathRc`): under branch conditions naming a path down nested branches (`condPath`), `e(x) < e(p)`, `x` range
+  checked against `k`, `p = k·g`, among the atoms the path passes (`Res.pathAtoms`, `rcGen`).
 
 These name no ghost value (`CRes.vals`, below `GB`), so they hold at an honest valuation whatever its
 ghost words (`CRes.holds_congr`). One family names a ghost:
@@ -249,6 +252,25 @@ noncomputable def negFam (fn : Fn) (cs : List CCond) : CRes → Bool
       | _ => false
   | _ => false
 
+/-- **`e(x) < e(p)` from atoms**: `x` range checked against `k`, `p = k·w`, `w` the constant `g`. -/
+def rcGen (as : List Atom) (x p : ℕ) : Bool :=
+  as.any fun
+    | .rangeCheck x' _ _ _ k => decide (x' = V.n x) && as.any fun
+        | .mul p' k' w => decide (p' = V.n p) && decide (k' = k) &&
+            (match Res.constOf as w with
+            | some w' => decide (w' = ofK (addressOfIndex 1))
+            | none => false)
+        | _ => false
+    | _ => false
+
+/-- **The `path` family**, under branch conditions `cs`: `e(x) < e(p)`, `x` range checked against `p·g⁻¹` among the
+atoms of the path the conditions name, in their order or reversed (`rcGen`). -/
+def pathRc (fn : Fn) (cs : List CCond) : CRes → Bool
+  | .lt (.val x) (.val p) => [cs, cs.reverse].any fun g ↦ match condPath g with
+      | some q => rcGen (Res.pathAtoms fn.body q) x p
+      | none => false
+  | _ => false
+
 /-- **A residual of a family**, read off the function's code and the frame cells `xc` known to hold powers of `g` (`CFun.xc`), of `np`
 parameters: an exponent bound of a value range checked (`rc`) or a selector (`sel`, also of its word times a
 constant power of `g`) on every
@@ -288,7 +310,7 @@ noncomputable def resFam (fn : Fn) (xc : List ℕ) : CRes → Bool
         (Res.topSels fn.body).any fun p ↦ decide (p.1 = V.n x) && decide (p.2 + c.off < capE)
     | _ => false
   | .subR q r => subRC q r || subRCm q r
-  | .under cs r => resFam fn xc r || negFam fn cs r
+  | .under cs r => resFam fn xc r || negFam fn cs r || pathRc fn cs r
   | _ => false
 
 /-! ## The values a residual names -/

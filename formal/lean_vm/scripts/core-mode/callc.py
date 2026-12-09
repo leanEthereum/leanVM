@@ -31,24 +31,31 @@ def kinds(body, acc):
 
 
 def top_ok(s):
-    """A top-level statement `CoreMode.topOk` takes: a branch or `match` with no `ret` and no dispatch in it."""
+    """A top-level statement `CoreMode.topOk` takes: a branch with no `ret` in it, or a `match` with no `ret` and no
+    dispatch in it."""
     if s[0] not in ('ite', 'match'):
         return True
     acc = collections.Counter()
     for blk in (s[2], s[3]) if s[0] == 'ite' else s[2]:
         kinds(blk, acc)
-    return not acc['ret'] and not acc['dispatch']
+    return not acc['ret'] and (s[0] == 'ite' or not acc['dispatch'])
+
+
+def nest_sel(params, s):
+    """`CoreMode.nestSel` but for the selectors' cells: each dispatch nested in the branch `s` on a parameter."""
+    return s[0] != 'ite' or all(x[1] in params for b in (s[2], s[3]) for x in I.stmts(b) if x[0] == 'dispatch')
 
 
 def candidates():
     """Bodies of atoms, branches, `match`es, calls and conditional calls (at least one) and one final `ret`, the
-    branches with no `ret` or dispatch in them, not loop helpers."""
+    branches with no `ret` in them, the dispatches nested in them on parameters, the `match`es with no `ret` or
+    dispatch in them, not loop helpers."""
     out = []
     for k, (params, body) in sorted(CORE.items()):
         acc = kinds(body, collections.Counter())
         if set(acc) <= {'a', 'ret', 'call', 'callIf', 'dispatch', 'ite', 'match'} and \
                 (acc['call'] or acc['callIf'] or acc['dispatch']) and acc['ret'] == 1 and \
-                body[-1][0] == 'ret' and all(top_ok(s) for s in body) and k not in I.IS_LOOP:
+                body[-1][0] == 'ret' and all(top_ok(s) and nest_sel(params, s) for s in body) and k not in I.IS_LOOP:
             out.append(k)
     return out
 
@@ -1050,7 +1057,7 @@ def has_fa(body):
 def dsp_of(k, body):
     """`CFun.dsp`: each dispatch's callees by its call site's callee frame cell (`callsB`: every site of a dispatch's
     arguments and returns lists that dispatch's callees)."""
-    ds = [s for s in body if s[0] == 'dispatch']
+    ds = [s for s in I.stmts(body) if s[0] == 'dispatch']
     if not ds:
         return []
     import align

@@ -478,6 +478,57 @@ def neg_fam(k, conds, r):
                for c in conds)
 
 
+def path_atoms(ss, p):
+    """`Res.pathAtoms`: the atoms before each step's `ite` on `x` (the first, after statements that do not return), the
+    branch `br` names taken, and at the last level those before the first statement that may return."""
+    if not p:
+        out = []
+        for s in ss:
+            if has_ret(s):
+                break
+            if s[0] == 'a':
+                out.append(s[1])
+        return out
+    (x, br), rest = p[0], p[1:]
+    i = next((i for i, s in enumerate(ss) if s[0] == 'ite' and s[1] == x), None)
+    if i is None or any(has_ret(s) for s in ss[:i]):
+        return []
+    return [s[1] for s in ss[:i] if s[0] == 'a'] + path_atoms(ss[i][3] if br else ss[i][2], rest)
+
+
+def cond_path(g):
+    """`CoreMode.condPath`: the path branch conditions name, `x = 0` the first branch."""
+    out = []
+    for c in g:
+        if c[0] not in ('zero', 'nonzero'):
+            return None
+        out.append((c[1], c[0] == 'nonzero'))
+    return out
+
+
+def rc_gen(atoms, x, p):
+    """`CoreMode.rcGen`: `x` range checked against `k`, `p = k·w`, `w` the constant `g` (its value's first `const`)."""
+    consts = {}
+    for a in atoms:
+        if a[0] == 'const' and a[1] not in consts:
+            consts[a[1]] = a[2]
+    ks = {a[5] for a in atoms if a[0] == 'rangeCheck' and a[1] == x}
+    return any(a[0] == 'mul' and a[1] == p and a[2] in ks and consts.get(a[3]) == (2, 0) for a in atoms)
+
+
+def path_rc(k, conds, r):
+    """`CoreMode.pathRc`: under branch conditions, `e(x) < e(p)`, `x` range checked against `p·g⁻¹` on the path the
+    conditions name, in their order or reversed."""
+    if not (r[0] == 'lt' and r[1][0] == 'val' and r[2][0] == 'val'):
+        return False
+    body = I.CORE[k][1]
+    for g in (list(conds), list(reversed(conds))):
+        p = cond_path(g)
+        if p is not None and rc_gen(path_atoms(body, p), r[1][1], r[2][1]):
+            return True
+    return False
+
+
 def res_fam(k, r, G):
     """`CoreMode.resFam` at the mode signature `G`: an exponent bound of a range checked value (`rc`), of a parameter an
     entry run bounds and the quotient of two dereferenced addresses (`exp`), `column_selector`'s lowest digit in its
@@ -487,7 +538,7 @@ def res_fam(k, r, G):
     import callc
     params, body = I.CORE[k]
     if r[0] == 'under':
-        return res_fam(k, r[2], G) or neg_fam(k, r[1], r[2])
+        return res_fam(k, r[2], G) or neg_fam(k, r[1], r[2]) or path_rc(k, r[1], r[2])
     if r[0] == 'lt' and r[1][0] == 'val' and r[2][0] == 'num':
         x, n = r[1][1], r[2][1]
         if not n < CAPE:

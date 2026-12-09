@@ -612,7 +612,7 @@ theorem ref_rd (hr : r.Ok) : ∀ a w, r.img.read a = some w → a ≠ 0 := fun a
 
 /-- **The reference memory is as the nonzero facts' check asks**: of at most `2^28` words, so a range
 check bounds an exponent (`B1.Tables.tb_rc_sound'`). -/
-theorem ref_memNz (hr : r.Ok) : MemNz r.img.read := by
+theorem ref_memNz (hr : r.Ok) : MemNz r.rd0 := by
   refine ⟨ref_rd hr, fun {x y t1 t2 m} hm h1 h2 h3 ↦ ?_⟩
   have hκ : r.κ ≤ 28 := logMemorySize_le_28 (e := r.exec) hr.size
   obtain ⟨e, he, hx⟩ := B1.Tables.tb_rc_sound' (by omega) r.img (K := m + 1) (k := ofK (addressOfIndex m))

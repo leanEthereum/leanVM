@@ -1342,12 +1342,14 @@ def retS : Stmt → Bool
   | .ret _ => true
   | _ => false
 
-/-- A top-level statement: a return, a call, or one with no `ret` and no dispatch in it (calls and
-conditional calls may sit in its branches), one walk of its nested statements (`noRet_of_topOk`). -/
+/-- A top-level statement: a return, a call, a branch with no `ret` in it, or one with no `ret` and no dispatch in it
+(calls and conditional calls may sit in its branches, dispatches in a branch's), one walk of its nested statements
+(`noRet_of_topOk`). -/
 noncomputable def topOk : Stmt → Bool
   | .ret _ => true
   | .call .. => true
   | .dispatch .. => true
+  | .ite c z n => subAll (fun x ↦ !retS x) (.ite c z n)
   | s => subAll (fun x ↦ !retS x && !isDsp x) s
 
 /-- `Core.Stmt.noRet` by the nested statements. -/
@@ -1372,16 +1374,22 @@ theorem noRet_of_topOk {s : Stmt} (h : topOk s = true) (hr : ∀ vs, s ≠ .ret 
   | ret vs => exact absurd rfl (hr vs)
   | call => simp [Core.Stmt.noRet]
   | dispatch => simp [Core.Stmt.noRet]
+  | ite c z n =>
+    simp only [topOk, subAll_eq, List.all_eq_true, Bool.not_eq_true'] at h
+    rw [noRet_sub, Bool.and_eq_true, List.all_eq_true]
+    exact ⟨rfl, fun x hx ↦ by simp [h x hx]⟩
   | _ =>
     simp only [topOk, subAll_eq, List.all_eq_true, Bool.and_eq_true, Bool.not_eq_true'] at h
     rw [noRet_sub, Bool.and_eq_true, List.all_eq_true]
     exact ⟨rfl, fun x hx ↦ by simp [(h x hx).1]⟩
 
-/-- A top-level statement has no `dispatch` nested in it. -/
-theorem noDsp_of_topOk {s : Stmt} (h : topOk s = true) : ∀ x ∈ Bridge.stmtsSub s, isDsp x = false := by
+/-- A top-level statement but a branch has no `dispatch` nested in it. -/
+theorem noDsp_of_topOk {s : Stmt} (h : topOk s = true) (hi : ∀ c z n, s ≠ .ite c z n) :
+    ∀ x ∈ Bridge.stmtsSub s, isDsp x = false := by
   cases s with
   | ret | call | dispatch | atom | callIf => simp [Bridge.stmtsSub]
-  | _ =>
+  | ite c z n => exact absurd rfl (hi c z n)
+  | match_ =>
     simp only [topOk, subAll_eq, List.all_eq_true, Bool.and_eq_true, Bool.not_eq_true'] at h
     exact fun x hx ↦ (h x hx).2
 
@@ -1646,9 +1654,14 @@ noncomputable def noRDK (s : Stmt) : Bool :=
   Stmt.casesOn (motive_1 := fun _ ↦ Bool) s (fun _ ↦ true) (fun _ _ _ ↦ true) (fun _ _ ↦ true) (fun _ _ _ ↦ true)
     (fun _ _ _ ↦ true) (fun _ _ _ _ ↦ false) (fun _ ↦ false)
 
+/-- `!retS s` by the recursor. -/
+noncomputable def noRK (s : Stmt) : Bool :=
+  Stmt.casesOn (motive_1 := fun _ ↦ Bool) s (fun _ ↦ true) (fun _ _ _ ↦ true) (fun _ _ ↦ true) (fun _ _ _ ↦ true)
+    (fun _ _ _ ↦ true) (fun _ _ _ _ ↦ true) (fun _ ↦ false)
+
 /-- `topOk` by the recursors: one dispatch, the nested statements walked by `stmtsAll` and `armsAll`. -/
 noncomputable def topOkK (s : Stmt) : Bool :=
-  Stmt.casesOn (motive_1 := fun _ ↦ Bool) s (fun _ ↦ true) (fun _ z n ↦ stmtsAll noRDK z && stmtsAll noRDK n)
+  Stmt.casesOn (motive_1 := fun _ ↦ Bool) s (fun _ ↦ true) (fun _ z n ↦ stmtsAll noRK z && stmtsAll noRK n)
     (fun _ arms ↦ armsAll noRDK arms) (fun _ _ _ ↦ true) (fun _ _ _ ↦ true) (fun _ _ _ _ ↦ true) (fun _ ↦ true)
 
 /-- `body.all topOk` by the recursors (`allTopK_eq`). -/
@@ -1657,9 +1670,10 @@ noncomputable def allTopK (body : List Stmt) : Bool :=
 
 theorem allTopK_eq (body : List Stmt) : allTopK body = body.all topOk := by
   have hn : noRDK = fun x ↦ !retS x && !isDsp x := funext fun x ↦ by cases x <;> rfl
+  have hr : noRK = fun x ↦ !retS x := funext fun x ↦ by cases x <;> rfl
   have ht : ∀ s, topOkK s = topOk s := fun s ↦ by
     cases s with
-    | ite c z n => simp only [topOkK, topOk, subAll_eq, hn, stmtsAll_eq, Bridge.stmtsSub, List.all_append]
+    | ite c z n => simp only [topOkK, topOk, subAll_eq, hr, stmtsAll_eq, Bridge.stmtsSub, List.all_append]
     | match_ x arms => simp only [topOkK, topOk, subAll_eq, hn, armsAll_eq, Bridge.stmtsSub]
     | _ => rfl
   induction body with
