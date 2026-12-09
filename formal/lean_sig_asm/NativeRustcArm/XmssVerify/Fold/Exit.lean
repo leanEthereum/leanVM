@@ -6,13 +6,13 @@ public import NativeRustcArm.XmssVerify.Fold.Hash
 /-!
 # The fold's loop test and the root's comparison
 
-At `b54` with the node at `3328` (`AtNode`): the node loaded byte by byte into `nodeRegs`, X22 to
-the next path node, the level tested. Below level 31 the loop goes back to `b48` at the next level
-(`next`); at level 31 it falls into the comparison at `b55` (`last`, to `Cmp 0`).
+At `b51` with the node at `4944` (`AtNode`): the node loaded byte by byte into `nodeRegs`, X24 to
+the next path node, the level tested. Below level 31 the loop goes back to `b46` at the next level
+(`next`); at level 31 it falls into the comparison at `b52` (`last`, to `Cmp 0`).
 
-The comparison: block `k` of `b55` to `b72` (`cmpBlock k`, at `b55 + 3 k`) loads the key's root
-byte `k` and branches to `b74` if the node's byte `k` differs (`cmp_step`, each block checked by
-`cmpOk`); `b73` returns `1`, `b74` returns `0` (`cmp_from`).
+The comparison: block `k` of `b52` to `b69` (`cmpBlock k`, at `b52 + 3 k`) loads the key's root
+byte `k` and branches to `b71` if the node's byte `k` differs (`cmp_step`, each block checked by
+`cmpOk`); `b70` returns `1`, `b71` returns `0` (`cmp_from`).
 -/
 
 namespace NativeRustcArm.XmssVerifyProof.Fold
@@ -24,21 +24,21 @@ public section
 
 /-! ## The comparison's blocks -/
 
-/-- Block `k` of the comparison, `b55` to `b72`. -/
+/-- Block `k` of the comparison, `b52` to `b69`. -/
 @[expose] def cmpBlock : Nat → List Directive
-  | 0 => b55 | 1 => b56 | 2 => b57 | 3 => b58 | 4 => b59 | 5 => b60 | 6 => b61 | 7 => b62
-  | 8 => b63 | 9 => b64 | 10 => b65 | 11 => b66 | 12 => b67 | 13 => b68 | 14 => b69
-  | 15 => b70 | 16 => b71 | 17 => b72 | _ => []
+  | 0 => b52 | 1 => b53 | 2 => b54 | 3 => b55 | 4 => b56 | 5 => b57 | 6 => b58 | 7 => b59
+  | 8 => b60 | 9 => b61 | 10 => b62 | 11 => b63 | 12 => b64 | 13 => b65 | 14 => b66
+  | 15 => b67 | 16 => b68 | 17 => b69 | _ => []
 
 /-- Block `k` of the comparison, run from `cmpS`: it compares the node's byte `k` (register `k` of
-`nodeRegs`) with the frame's byte `24 + k`, branches to `b74` if they differ, writes nothing, and
+`nodeRegs`) with the frame's byte `32 + k`, branches to `b71` if they differ, writes nothing, and
 keeps SP, X29 and the registers of the node's bytes after `k`. -/
 @[expose] def cmpOk (k : Nat) : Bool :=
   match exec (cmpBlock k) cmpS with
   | some (S', .cond c l) =>
-    c == (SBool.cmp .eq .W32 (.reg (nodeRegs.getD k .X0)) (.load 0 (24 + k) 1)).not &&
-      l == ".LXmssVerify_48" && S'.mem.isEmpty && S'.sp == .ptr 0 0 &&
-      S'.reg .X29 == some (.ptr 0 5568) &&
+    c == (SBool.cmp .eq .W32 (.reg (nodeRegs.getD k .X0)) (.load 0 (32 + k) 1)).not &&
+      l == ".LXmssVerify_47" && S'.mem.isEmpty && S'.sp == .ptr 0 0 &&
+      S'.reg .X29 == some (.ptr 0 5088) &&
       (List.range 18).all fun i ↦
         decide (i ≤ k) || S'.reg (nodeRegs.getD i .X0) == some (.reg (nodeRegs.getD i .X0))
   | _ => false
@@ -47,9 +47,12 @@ theorem cmp_ok : ∀ k < 18, cmpOk k = true := by decide +kernel
 
 theorem cmp_length : ∀ k < 18, (cmpBlock k).length = 3 := by decide +kernel
 
-theorem cmp_in_code : ∀ k < 18, (cmpBlock k).IsInfixAt code (b55Offset + 3 * k) := by
+theorem cmp_in_code : ∀ k < 18, (cmpBlock k).IsInfixAt code (b52Offset + 3 * k) := by
   intro k hk
   interval_cases k
+  · exact b52_in_code
+  · exact b53_in_code
+  · exact b54_in_code
   · exact b55_in_code
   · exact b56_in_code
   · exact b57_in_code
@@ -65,11 +68,8 @@ theorem cmp_in_code : ∀ k < 18, (cmpBlock k).IsInfixAt code (b55Offset + 3 * k
   · exact b67_in_code
   · exact b68_in_code
   · exact b69_in_code
-  · exact b70_in_code
-  · exact b71_in_code
-  · exact b72_in_code
 
-theorem b73Offset_eq : b73Offset = b55Offset + 3 * 18 := by decide
+theorem b70Offset_eq : b70Offset = b52Offset + 3 * 18 := by decide
 
 /-! ## Bytes -/
 
@@ -125,24 +125,24 @@ theorem beq_of_getD {v w : List UInt8} (hv : v.length = 18) (hw : w.length = 18)
 
 variable [NativeRustcArm.Host] {r : Run}
 
-/-- **The loop test**: from `b54` at level `z` with the node `v`, back at `b48` at level `z + 1`
-below level 31, else at `b55` with the node in its registers. -/
+/-- **The loop test**: from `b51` at level `z` with the node `v`, back at `b46` at level `z + 1`
+below level 31, else at `b52` with the node in its registers. -/
 theorem next (hp : Placed code r.k) (hpre : r.Pre) {z : Nat} {v : List UInt8}
     (hv : v.length = 18) {m : MachineData} (h : AtNode r z v m) :
     Eventually (step1 NativeRustcArm.Host.exe)
-      (fun st ↦ (z + 1 < 32 ∧ st.pc = r.pc b48Offset ∧ r.AtFold (z + 1) v st.data) ∨
-        (z = 31 ∧ st.pc = r.pc (b55Offset + 3 * 0) ∧ Cmp r 0 v st.data)) ⟨m, r.pc b54Offset⟩ := by
+      (fun st ↦ (z + 1 < 32 ∧ st.pc = r.pc b46Offset ∧ r.AtFold (z + 1) v st.data) ∨
+        (z = 31 ∧ st.pc = r.pc (b52Offset + 3 * 0) ∧ Cmp r 0 v st.data)) ⟨m, r.pc b51Offset⟩ := by
   obtain ⟨hz, hK, hV⟩ := h
   have hwf := r.frame_wf hpre hK.frame (fun _ ↦ 0)
-  refine blk r hp b54_in_code (List.cons_ne_nil _ _) run_b54 hwf (post_match hpre hK)
+  refine blk r hp b51_in_code (List.cons_ne_nil _ _) run_b51 hwf (post_match hpre hK)
     fun st hm hpc ↦ .done _ ?_
   have hd := hm.dmem_eq hwf rfl
   have hF := Run.Frame.of_match r hpre hK.frame hm hwf rfl rfl (by decide)
   have hI : r.Inputs st.data := ⟨hd ▸ hK.inputs.1, hd ▸ hK.inputs.2⟩
-  have hregs := regs_load hm (o := 3328) (by decide) hv hV
-  have hc : (SBool.cmp .eq .W64 (.reg .X20) (.lit 32)).not.eval (r.env m) = decide (z + 1 ≠ 32) := by
+  have hregs := regs_load hm (o := 4944) (by decide) hv hV
+  have hc : (SBool.cmp .eq .W64 (.reg .X22) (.lit 32)).not.eval (r.env m) = decide (z + 1 ≠ 32) := by
     simp only [SBool.eval, CmpOp.apply, low_W64, Sym.eval, Env.ofMachine_regs]
-    rw [hK.x20]
+    rw [hK.x22]
     by_cases hz' : z + 1 = 32
     · rw [hz']
       rfl
@@ -154,35 +154,35 @@ theorem next (hp : Placed code r.k) (hpre : r.Pre) {z : Nat} {v : List UInt8}
       omega
   rw [pc_cond hpc, hc]
   by_cases hz' : z + 1 < 32
-  · refine .inl ⟨hz', ?_, hz', hF, hI, hregs, regIs_reg hm rfl hK.x20, regIs_reg hm rfl hK.x27,
-      ?_, regIs_reg hm rfl hK.x19, regIs_reg hm rfl hK.x25, regIs_reg hm rfl hK.x21,
-      regIs_reg hm rfl hK.x23, regIs_reg hm rfl hK.x24, regIs_ptr hm rfl, regIs_reg hm rfl hK.x28⟩
+  · refine .inl ⟨hz', ?_, hz', hF, hI, hregs, regIs_reg hm rfl hK.x22, regIs_reg hm rfl hK.x27,
+      ?_, regIs_reg hm rfl hK.x20, regIs_reg hm rfl hK.x25, regIs_reg hm rfl hK.x19,
+      regIs_reg hm rfl hK.x21, regIs_ptr hm rfl, regIs_ptr hm rfl, regIs_reg hm rfl hK.x28⟩
     · rw [decide_eq_true (by omega : z + 1 ≠ 32)]
       simp only [↓reduceIte]
-      exact labelAt r hp b48_in_code rfl
+      exact labelAt r hp b46_in_code rfl
     · unfold Run.RegIs
-      rw [hm.regs .X22 _ rfl]
+      rw [hm.regs .X24 _ rfl]
       simp only [Sym.eval, BinOp.apply, low_W64, ext_W64, Env.ofMachine_regs]
-      rw [hK.x22, show 64 + 18 * (z + 1) = 64 + 18 * z + 18 by omega]
+      rw [hK.x24, show 72 + 18 * (z + 1) = 72 + 18 * z + 18 by omega]
       exact r.off_add _ 18
   · refine .inr ⟨by omega, ?_, cmp_zero hv hF hI hregs⟩
     rw [decide_eq_false (by omega : ¬(z + 1 ≠ 32))]
     simp only [Bool.false_eq_true, ↓reduceIte]
-    rw [b54_next]
+    rw [b51_next]
     rfl
 
 /-! ## The comparison -/
 
-/-- **Block `k` of the comparison**: to `b74` if the node's byte `k` is not the root's, else to
+/-- **Block `k` of the comparison**: to `b71` if the node's byte `k` is not the root's, else to
 block `k + 1`. -/
 theorem cmp_step (hp : Placed code r.k) (hpre : r.Pre) {k : Nat} (hk : k < 18) {v : List UInt8}
     {m : MachineData} (h : Cmp r k v m) :
     Eventually (step1 NativeRustcArm.Host.exe)
-      (fun st ↦ (v.getD k 0 ≠ r.pk.merkleRoot.getD k 0 ∧ st.pc = r.pc b74Offset ∧
+      (fun st ↦ (v.getD k 0 ≠ r.pk.merkleRoot.getD k 0 ∧ st.pc = r.pc b71Offset ∧
           r.Frame st.data) ∨
-        (v.getD k 0 = r.pk.merkleRoot.getD k 0 ∧ st.pc = r.pc (b55Offset + 3 * (k + 1)) ∧
+        (v.getD k 0 = r.pk.merkleRoot.getD k 0 ∧ st.pc = r.pc (b52Offset + 3 * (k + 1)) ∧
           Cmp r (k + 1) v st.data))
-      ⟨m, r.pc (b55Offset + 3 * k)⟩ := by
+      ⟨m, r.pc (b52Offset + 3 * k)⟩ := by
   obtain ⟨hv, hF, hI, hR⟩ := h
   have hok := cmp_ok k hk
   unfold cmpOk at hok
@@ -209,19 +209,19 @@ theorem cmp_step (hp : Placed code r.k) (hpre : r.Pre) {k : Nat} (hk : k < 18) {
   have hkr : k < r.pk.merkleRoot.length := by rw [length_root]; exact hk
   rw [r.off_add, List.take_one, List.drop_eq_getElem_cons hkr, List.head?_cons,
     Option.toList_some] at hb
-  have hload : (r.env m).load 0 (24 + k) 1 = (r.pk.merkleRoot.getD k 0).toUInt64.toBitVec := by
-    rw [Env.load_of_bytesAt (env := r.env m) (r := 0) (off := 24 + k) (n := 1)
+  have hload : (r.env m).load 0 (32 + k) 1 = (r.pk.merkleRoot.getD k 0).toUInt64.toBitVec := by
+    rw [Env.load_of_bytesAt (env := r.env m) (r := 0) (off := 32 + k) (n := 1)
       (bs := [r.pk.merkleRoot[k]]) rfl hb, ofInt_ofBytes_single, List.getD_eq_getElem?_getD,
       List.getElem?_eq_getElem hkr, Option.getD_some]
-  have hc : (SBool.cmp .eq .W32 (.reg (nodeRegs.getD k .X0)) (.load 0 (24 + k) 1)).not.eval
+  have hc : (SBool.cmp .eq .W32 (.reg (nodeRegs.getD k .X0)) (.load 0 (32 + k) 1)).not.eval
       (r.env m) = !(v.getD k 0 == r.pk.merkleRoot.getD k 0) := by
     simp only [SBool.eval, CmpOp.apply, Sym.eval, Env.ofMachine_regs]
     rw [hR k le_rfl hk, hload, low_beq]
-  rw [pc_cond hpc, hc, labelAt r hp b74_in_code rfl, cmp_length k hk]
+  rw [pc_cond hpc, hc, labelAt r hp b71_in_code rfl, cmp_length k hk]
   by_cases he : v.getD k 0 = r.pk.merkleRoot.getD k 0
   · refine .inr ⟨he, ?_, hv, hF', ⟨hd ▸ hI.1, hd ▸ hI.2⟩, fun i hi1 hi2 ↦ ?_⟩
     · simp only [he, beq_self_eq_true, Bool.not_true, Bool.false_eq_true, ↓reduceIte]
-      rw [show b55Offset + 3 * k + 3 = b55Offset + 3 * (k + 1) by omega]
+      rw [show b52Offset + 3 * k + 3 = b52Offset + 3 * (k + 1) by omega]
     · have hs := (hregs i hi2).resolve_left (by omega)
       apply UInt64.toBitVec_inj.mp
       rw [hm.regs _ _ hs]
@@ -237,7 +237,7 @@ theorem cmp_from (hp : Placed code r.k) (hpre : r.Pre) (v : List UInt8) :
     ∀ n k, k + n = 18 → ∀ m, Cmp r k v m →
       (∀ i < k, v.getD i 0 = r.pk.merkleRoot.getD i 0) →
       Eventually (step1 NativeRustcArm.Host.exe) (r.Done (v == r.pk.merkleRoot))
-        ⟨m, r.pc (b55Offset + 3 * k)⟩ := by
+        ⟨m, r.pc (b52Offset + 3 * k)⟩ := by
   intro n
   induction n with
   | zero =>
@@ -245,12 +245,12 @@ theorem cmp_from (hp : Placed code r.k) (hpre : r.Pre) (v : List UInt8) :
     obtain rfl : k = 18 := by omega
     obtain ⟨hv, hF, -, -⟩ := h
     have heq : (v == r.pk.merkleRoot) = true := beq_of_getD hv length_root hpre'
-    rw [heq, ← b73Offset_eq]
+    rw [heq, ← b70Offset_eq]
     have hwf := r.frame_wf hpre hF (fun _ ↦ 0)
     have hm0 : Match (r.env m) cmpS m :=
       r.match_frame hpre hF ⟨known_ptr hF.2.1, trivial⟩ trivial trivial trivial
-    refine blk r hp b73_in_code (List.cons_ne_nil _ _) run_b73 hwf hm0 fun st hm hpc ↦
-      pc_at ((show st.pc = _ from hpc).trans (labelAt r hp b75_in_code rfl))
+    refine blk r hp b70_in_code (List.cons_ne_nil _ _) run_b70 hwf hm0 fun st hm hpc ↦
+      pc_at ((show st.pc = _ from hpc).trans (labelAt r hp b72_in_code rfl))
         (done_of_epilogue r hp hpre st.data (Run.Frame.of_match r hpre hF hm hwf rfl rfl
           (by decide)) ?_)
     exact UInt64.toBitVec_inj.mp (hm.regs .X0 _ rfl)

@@ -9,7 +9,7 @@ The fold as the code runs it: path node `z` (`sib`), the children of the node ab
 (`children`), that node (`foldStep`, `NativeRustc.Xmss.node`) and the value after `z` levels
 (`foldUpTo`), whose 32 levels are the root `path_fold` reaches (`root_eq_foldUpTo`).
 
-Bytes: path node `z` at `64 + 18 z` (`sib_bytes`), the key's root at `24` (`root_bytes`), the
+Bytes: path node `z` at `72 + 18 z` (`sib_bytes`), the key's root at `32` (`root_bytes`), the
 node's bytes written from `nodeRegs` (`bytesAt_regs`) and loaded into them (`regs_load`), the bytes
 of a symbolic load of a block's own writes (`bytes_loadSym`).
 
@@ -73,18 +73,18 @@ theorem length_sib {z : Nat} (hz : z < 32) : (sib r z).length = 18 := by
   rw [sib, getD_eq_getElem' _ _ hl]
   exact SigMemBytes.length_path_mem r.sigB r.hsig _ (List.getElem_mem hl)
 
-/-- **Path node `z`** at `64 + 18 z`. -/
+/-- **Path node `z`** at `72 + 18 z`. -/
 theorem sib_bytes {m : MachineData} (h : r.Inputs m) {z : Nat} (hz : z < 32) :
-    BytesAt m.dmem (r.off (64 + 18 * z)) (sib r z) := by
+    BytesAt m.dmem (r.off (72 + 18 * z)) (sib r z) := by
   have hs := BytesAt.slice h.2 (18 * z) 18
   rw [r.off_add] at hs
   rw [sib, show r.sig = Signature.fromBytes r.sigB from rfl,
     ← SigMemBytes.sigMem_node r.sigB r.hsig hz]
   exact hs
 
-/-- The key's root, its first 18 bytes, at `24`. -/
+/-- The key's root, its first 18 bytes, at `32`. -/
 theorem root_bytes {m : MachineData} (h : r.Inputs m) :
-    BytesAt m.dmem (r.off 24) r.pk.merkleRoot := by
+    BytesAt m.dmem (r.off 32) r.pk.merkleRoot := by
   have := h.1
   rw [← List.take_append_drop 18 r.pkB] at this
   exact BytesAt.left this
@@ -110,7 +110,7 @@ theorem ofInt_ofBytes_single (b : UInt8) :
 
 /-- **The node's bytes written from `nodeRegs`** at `o`. -/
 theorem bytesAt_regs [Labels] {m m' : MachineData} {vars : Nat → BitVec 64} {S : SState}
-    (hm : Match (r.env m vars) S m') {o : Nat} (ho : o + 18 ≤ 5664) (hw : regsAt S.mem o = true)
+    (hm : Match (r.env m vars) S m') {o : Nat} (ho : o + 18 ≤ 5184) (hw : regsAt S.mem o = true)
     {v : List UInt8} (hv : v.length = 18) (hr : nodeRegs.map m.regs.getXReg = v.map UInt8.toUInt64) :
     BytesAt m'.dmem (r.off o) v := by
   intro i hi
@@ -123,7 +123,7 @@ theorem bytesAt_regs [Labels] {m m' : MachineData} {vars : Nat → BitVec 64} {S
     rw [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hi', Option.getD_some]
     exact this
   show m'.dmem.get? (r.base + BitVec.ofNat 64 o + BitVec.ofNat 64 i) = _
-  rw [addr_add, hm.mem 0 r.base 5664 rfl (o + i) (by omega)]
+  rw [addr_add, hm.mem 0 r.base 5184 rfl (o + i) (by omega)]
   unfold memByte
   rw [hw i (by omega)]
   simp only [Sym.eval, Env.ofMachine_regs]
@@ -158,36 +158,37 @@ theorem regs_load [Labels] {m m' : MachineData} {vars : Nat → BitVec 64} {S : 
 /-- **A symbolic load of a block's own writes**: its bytes are those the block leaves. -/
 theorem bytes_loadSym [Labels] (hpre : r.Pre) {m m' : MachineData} (hF : r.Frame m)
     {vars : Nat → BitVec 64} {S : SState} (hm : Match (r.env m vars) S m') {o n : Nat}
-    (ho : o + n ≤ 5664) (hn : n ≤ 8) :
+    (ho : o + n ≤ 5184) (hn : n ≤ 8) :
     (List.range n).map (byteOf ((Sym.loadSym S.mem 0 o n).eval (r.env m vars))) =
       bytesOf m'.dmem (r.off o) n := by
   have hwf := r.frame_wf hpre hF vars
-  rw [Run.off, hm.bytesOf hwf (r := 0) (b := r.base) (sz := 5664) rfl ho]
+  rw [Run.off, hm.bytesOf hwf (r := 0) (b := r.base) (sz := 5184) rfl ho]
   apply List.map_congr_left
   intro t ht
   rw [List.mem_range] at ht
-  exact hm.byteOf_loadSym hwf (r := 0) (b := r.base) (sz := 5664) rfl ho hn ht
+  exact hm.byteOf_loadSym hwf (r := 0) (b := r.base) (sz := 5184) rfl ho hn ht
 
 end
 
 /-! ## What a level keeps -/
 
-/-- **What every state of level `z` keeps** after the loop head: the frame, the inputs, X19 `1`,
-X20 the next level, X21 the children `base + 5424`, X22 path node `z`, X23 `base + 5056`, X24 the
-node `base + 5080`, X25 `2`, X26 the key, X27 the leaf index, X28 the address `base + 3256`. -/
+/-- **What every state of level `z` keeps** after the loop head: the frame, the inputs, X19 the
+node `base + 1968`, X20 `1`, X21 the children `base + 4744`, X22 the next level, X23
+`base + 4720`, X24 path node `z`, X25 `2`, X26 the key, X27 the leaf index, X28 the address
+`base + 3264`. -/
 structure Keep (r : Run) (z : Nat) (m : MachineData) : Prop where
   frame : r.Frame m
   inputs : r.Inputs m
-  x19 : Run.RegIs m .X19 1
-  x20 : Run.RegIs m .X20 (BitVec.ofNat 64 (z + 1))
-  x21 : Run.RegIs m .X21 (r.off 5424)
-  x22 : Run.RegIs m .X22 (r.off (64 + 18 * z))
-  x23 : Run.RegIs m .X23 (r.off 5056)
-  x24 : Run.RegIs m .X24 (r.off 5080)
+  x19 : Run.RegIs m .X19 (r.off 1968)
+  x20 : Run.RegIs m .X20 1
+  x21 : Run.RegIs m .X21 (r.off 4744)
+  x22 : Run.RegIs m .X22 (BitVec.ofNat 64 (z + 1))
+  x23 : Run.RegIs m .X23 (r.off 4720)
+  x24 : Run.RegIs m .X24 (r.off (72 + 18 * z))
   x25 : Run.RegIs m .X25 2
-  x26 : Run.RegIs m .X26 (r.off 24)
+  x26 : Run.RegIs m .X26 (r.off 32)
   x27 : Run.RegIs m .X27 r.e.toUInt64.toBitVec
-  x28 : Run.RegIs m .X28 (r.off 3256)
+  x28 : Run.RegIs m .X28 (r.off 3264)
 
 section
 variable {r : Run}
@@ -210,7 +211,7 @@ variable [Labels]
 
 /-- **`Keep` after a call** changing the frame's bytes `a .. a + n`, above the inputs. -/
 theorem Keep.of_call (hpre : r.Pre) {z : Nat} {m m' : MachineData} (h : Keep r z m)
-    (hS : Saved m m') {a n N : Nat} (ha : 1958 ≤ a) (han : a + n ≤ 5568) (hN : N ≤ hashStack)
+    (hS : Saved m m') {a n N : Nat} (ha : 1966 ≤ a) (han : a + n ≤ 5088) (hN : N ≤ hashStack)
     (hout : SameOutside m.dmem m'.dmem (r.CallOut m a n N)) : Keep r z m' :=
   h.of_saved hS (r.frame_of_call hpre h.frame hS han hN hout)
     ⟨r.bytesAt_of_call hpre h.frame (by omega) hN hout (by rw [length_pkB]; omega)
