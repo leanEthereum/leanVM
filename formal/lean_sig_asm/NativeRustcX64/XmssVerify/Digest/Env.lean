@@ -86,10 +86,10 @@ theorem wfIn (hpre : r.Pre) {m : MachineData} (hF : r.Frame m) (ret : BitVec 64)
     | assumption
 
 /-- **A state of the frame at `b4`** in the frame's and the input buffers' environment: R12 the
-key, RBX the signature, R13 `memcpy`, the message's address at `8`. -/
+key, R13 the signature, RBX `memcpy`, the message's address at `8`. -/
 theorem match_in (hpre : r.Pre) {m : MachineData} (hF : r.Frame m) (ret : BitVec 64)
-    (h12 : Run.RegIs m .r12 r.pkPtr) (hbx : Run.RegIs m .rbx r.sigPtr)
-    (h13 : Run.RegIs m .r13 (Labels.label "memcpy").toBitVec)
+    (h12 : Run.RegIs m .r12 r.pkPtr) (h13 : Run.RegIs m .r13 r.sigPtr)
+    (hbx : Run.RegIs m .rbx (Labels.label "memcpy").toBitVec)
     (hmp : r.WordAt m 8 (UInt64.ofBitVec r.msgPtr)) : Match (envIn r m ret) inS m := by
   have got : ∀ {l : Label}, l ∈ ["memcpy", "memset"] → ∀ {k : Nat},
       (envIn r m ret).base k = gotAddr l → ∀ i < 8, (envIn r m ret).mem0.get?
@@ -101,14 +101,14 @@ theorem match_in (hpre : r.Pre) {m : MachineData} (hF : r.Frame m) (ret : BitVec
   apply Match.withKnownBytes _ (got (by simp) rfl)
   apply Match.withKnownBytes _ (got (by simp) rfl)
   refine match_ofMachine_ro ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, trivial⟩
-    ⟨?_, ?_, ?_, h13, trivial⟩ trivial trivial ⟨r.alias8, ?_, ?_, ?_, ?_, trivial⟩
+    ⟨?_, ?_, ?_, hbx, trivial⟩ trivial trivial ⟨r.alias8, ?_, ?_, ?_, ?_, trivial⟩
   · show rspOf m = r.base + BitVec.ofInt 64 0
     simpa only [BitVec.ofInt_ofNat, BitVec.add_zero] using hF.1
   · show reg m .r12 = r.pkPtr + BitVec.ofInt 64 0
     rw [show reg m .r12 = r.pkPtr from h12]
     simp
-  · show reg m .rbx = r.sigPtr + BitVec.ofInt 64 0
-    rw [show reg m .rbx = r.sigPtr from hbx]
+  · show reg m .r13 = r.sigPtr + BitVec.ofInt 64 0
+    rw [show reg m .r13 = r.sigPtr from h13]
     simp
   · show r.base + BitVec.ofInt 64 (-16) = (r.base - 16#64) + BitVec.ofInt 64 0
     rw [show BitVec.ofInt 64 (-16) = -16#64 by decide, show BitVec.ofInt 64 0 = 0#64 by decide]
@@ -138,12 +138,12 @@ theorem regIs_in {m m' : MachineData} {ret : BitVec 64} {S : SState}
 registers. -/
 theorem written_in (hpre : r.Pre) {m : MachineData} {ret : BitVec 64} {S : SState}
     (hw : Run.frameWrites S = true) :
-    ∀ p, Sym.Written (envIn r m ret) S p → r.StackArea p ∧ ¬InRange (r.off 5640) 48 p := by
+    ∀ p, Sym.Written (envIn r m ret) S p → r.StackArea p ∧ ¬InRange (r.off 5144) 48 p := by
   have hb := r.base_toNat hpre
   rintro p ⟨w, hwm, b, sz, hr, h1', h2⟩
   simp only [Run.frameWrites, List.all_eq_true, Bool.or_eq_true, Bool.and_eq_true, beq_iff_eq,
     decide_eq_true_eq] at hw
-  have hs := r.off_toNat hpre (a := 5640) (by decide)
+  have hs := r.off_toNat hpre (a := 5144) (by decide)
   rw [r.stackArea_iff hpre, Sym.inRange_iff (by rw [hs]; omega), hs]
   rcases hw w hwm with ⟨hw0, hwn⟩ | ⟨hw1, hwn⟩
   · rw [hw0, show (envIn r m ret).regions[0]? = some (r.base, frameRegion) from rfl] at hr
@@ -171,7 +171,7 @@ theorem atCall_in (hpre : r.Pre) {m m' : MachineData} (hF : r.Frame m) {ret : Bi
 /-- **Frame bytes `b4` does not write** (`Run.noWriteIn`) are kept. -/
 theorem bytesAt_in (hpre : r.Pre) {m m' : MachineData} {ret : BitVec 64} {S : SState}
     (hm : Match (envIn r m ret) S m') (hwf : (envIn r m ret).WFRo) {o : Nat} {bs : List UInt8}
-    (ho : o + bs.length ≤ 5688) (h : BytesAt m.dmem (r.off o) bs)
+    (ho : o + bs.length ≤ 5192) (h : BytesAt m.dmem (r.off o) bs)
     (hn : Run.noWriteIn S o bs.length = true) : BytesAt m'.dmem (r.off o) bs := by
   have hb := r.base_toNat hpre
   have hoff := r.off_toNat hpre (a := o) (by omega)
@@ -194,7 +194,7 @@ end
 
 /-! ## Bytes stored -/
 
-/-- **The framed context**: the bytes of `b4`'s four immediates at `758`, `766`, `774`, `782`. -/
+/-- **The framed context**: the bytes of `b4`'s four immediates at `406`, `414`, `422`, `430`. -/
 theorem frame_lits :
     (List.range 8).map (byteOf (BitVec.ofNat 64 5573325903463455232)) ++
         (List.range 8).map (byteOf (BitVec.ofNat 64 7510377113547592531)) ++
