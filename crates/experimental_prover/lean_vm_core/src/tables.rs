@@ -212,7 +212,7 @@ pub(crate) fn fill_table(table: &dyn Table, ctx: &FillCtx, out: &mut [ColumnOut]
 
 // ---- the trait ---------------------------------------------------------------
 
-/// One instruction table, its bus interactions the verifier's ([`flushes`]). Indices in
+/// One instruction table, its bus interactions the verifier's (`flushes`). Indices in
 /// [`count_columns`](Table::count_columns) are local to this table.
 pub trait Table: Sync {
     /// Number of committed columns (local indices `0..n_committed_columns`).

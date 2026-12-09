@@ -611,7 +611,8 @@ fn keccak_rows_of_every_flag_word_follow_the_specification() {
 #[test]
 fn keccak_rows_with_pinned_bits_set_are_refused_identically() {
     // Per flag, the message cell whose low limb holds bits the row pins to zero, and one of those bits.
-    let pinned: [(fn(&KeccakFlags) -> bool, usize, u32); 6] = [
+    type Flag = fn(&KeccakFlags) -> bool;
+    let pinned: [(Flag, usize, u32); 6] = [
         (|f| f.start, 4, 0),
         (|f| f.node_r, 4, 0),
         (|f| f.node_l, 5, 0),
