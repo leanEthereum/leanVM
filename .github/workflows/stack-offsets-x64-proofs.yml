@@ -2,7 +2,8 @@ name: Stack offsets x86-64 proofs
 
 # The proofs of the x86-64 `stack_offsets` fixture over upstream Kraken (`formal/stack_offsets_x64`), and their checks,
 # in one job: the scanners, the build, the replay that checks the body's instruction encodings against GNU binutils,
-# the axiom footprint, and the kernel replay of every module of the project and of its Kraken closure. `lean.yml` calls it (job `lean-stack-offsets-x64-formalization`).
+# the axiom footprint, and the kernel replay of every module of the project and of its Kraken closure. `lean.yml`
+# calls it (job `lean-stack-offsets-x64-formalization`).
 on:
   workflow_call:
     inputs:
