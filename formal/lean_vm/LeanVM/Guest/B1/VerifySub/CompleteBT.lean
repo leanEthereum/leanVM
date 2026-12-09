@@ -173,11 +173,12 @@ theorem kidsDepBPR_of {κ : ℕ} : ∀ (ks : List KidD) (Bs : List ℕ) (Ps : Li
 
 /-! ## `verify_sub` -/
 
-/-- The honest valuation, its own buffers held. -/
+/-- The honest valuation, its own buffers held, `verify_keccak`'s returned cursor the reduction's end. -/
 def vsQn {bytecode : List K} {iv : Digest256} {c : Child} (S : ChildSegs bytecode iv c) (sqE outE : ℕ)
     (rd : Reader) (σ : Val) : Prop :=
   ∃ b outs, σ = vsσ rd (vsW S.kw (bases b (vsSizes)) outs) (vsArgs iv c sqE outE) ∧
-    Main.MemL rd (bufL b (vsSizes) S.ownW)
+    Main.MemL rd (bufL b (vsSizes) S.ownW) ∧
+    (outs.getD 11 ([], [])).1.getD 1 0 = ptr (S.cK (bases b (vsSizes))) * gen ^ S.xsKk.length
 
 end
 end LeanVM.Guest.B1.VerifySub

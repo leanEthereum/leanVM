@@ -21,7 +21,7 @@ public import LeanVM.Guest.B2C.RunsConsec
 (`verify_keccak_completeAtBE_fs`), `verify_shift`'s (`vshKidExact_fs`), `verify_tables`' own hints (`vtOwnExact`) and
 `open_stacked`'s (`open_stacked_completeAtBPE`) completeness. `verify_sub_completeBTSE_fs`: `verify_sub` on an honest
 child, its segments' query steps the child's, complete within `vsBoundAt` by a node popping `childHints` and exact at
-every node.
+every node; `verify_sub_completeBTSEK_fs` also its `KECCAK`s exact on a table naming its tokens.
 -/
 
 namespace LeanVM.Guest.B1.VerifySub
@@ -36,6 +36,23 @@ open LeanVM.Node LeanVM.Guest.Memory
 theorem vs_kids_exact_fs :
     VsKidsExact LeanVM.Guest.B2C.fs LeanVM.Guest.B2C.cert 16 LeanVM.Guest.Count.vsWordsOs vkBound :=
   vs_kids_exact_of_vk LeanVM.Guest.B2C.runsInj (verify_keccak_completeAtBE_fs (by norm_num)) vshKidExact_fs
+
+/-- **`verify_sub_completeBTSE_fs` with its `KECCAK`s exact given its tokens** (`ChildSegs.VsTok`). -/
+theorem verify_sub_completeBTSEK_fs {bytecode : List K} (hbl : bytecode.length = 2 ^ 23) {iv : Digest256}
+    {c : Child} (S : ChildSegs bytecode iv c) (hS : SegSteps S)
+    (hvd : verifyDeferred bytecode iv (Node.statementDigest iv c.statement) c.freshClaim c.proof = true)
+    (sqE outE : ℕ) (Lin : Main.Layout)
+    (hst : (Coverage.childStream bytecode iv c).length ≤ Coverage.childStreamCap)
+    (hexp : ∀ q ∈ vsExpLin sqE, q ∈ Lin) (hout : (outE, BytecodeClaim.toWords c.freshClaim) ∈ Lin) :
+    CompleteAtDTBR LeanVM.Guest.B2C.fs LeanVM.Guest.B2C.cert 16 fn_idx% «verify_sub» Lin (vsArgs iv c sqE outE)
+      (Returns [])
+      (fun rd t ↦ ((vsTsAny LeanVM.Guest.B2C.fs LeanVM.Guest.Count.vsWordsOs vkBound S.μs S.rate t ∧
+        SameStreams (t.pops coreProgram rd) (Hints.childHints bytecode iv c)) ∧
+        t.Every (ExactAt coreProgram rd)) ∧ KeccakTokFn S.VsTok t fn_idx% «verify_sub» ∧
+        KeccakTokFn S.H.VtTok t fn_idx% «verify_tables» ∧ KeccakTokFn S.H.LTok t fn_idx% «verify_tables_loop0»)
+      (vsBoundAt LeanVM.Guest.Count.vsWordsOs vkBound S.μs S.rate) :=
+  verify_sub_completeBTSEK hbl LeanVM.Guest.B2C.runsFit LeanVM.Guest.B2C.runsConsec LeanVM.Guest.Count.vsWordsOs
+    le_rfl vs_kids_exact_fs S hS hvd sqE outE Lin hst hexp hout
 
 /-- **`verify_sub` is complete on an honest child at the deployed instance** within `vsBoundAt` at its stack log and
 rate, by a node popping `childHints` and exact at every node, on segments whose query steps are the child's. -/

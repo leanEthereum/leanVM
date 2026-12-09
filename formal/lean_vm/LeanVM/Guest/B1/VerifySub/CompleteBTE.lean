@@ -363,7 +363,8 @@ theorem verify_sub_completeBTGE {bytecode : List K} (hbl : bytecode.length = 2 ^
     (fun fp ↦ vs_kidsDepBPRE hbl S hκ W hvk hsh _ sqE S.tkH (hcp _ _) (hvt _) (hos _) (hterm _))
     hkr hkm fun fp outs hlen ho rd hlow hB hL hLo =>
       let ⟨σ, e, h⟩ := hσ fp outs hlen ho rd hlow hB hL hLo
-      ⟨σ, ⟨⟨_, outs, e, hB⟩, vs_allocs_events h.2.1 h.2.2.2.1, by
+      ⟨σ, ⟨⟨_, outs, e, hB, (vs_outs S _ sqE S.tkH _ outs (by rw [hlen]; rfl) (S.honQ_vt hbl _ sqE S.tkH) ho).o11⟩,
+        vs_allocs_events h.2.1 h.2.2.2.1, by
         obtain ⟨D⟩ := vs_sig hbl S _ sqE outE hexp hout (vs_outs S _ sqE S.tkH _ outs (by rw [hlen]; rfl)
           (S.honQ_vt hbl _ sqE S.tkH) ho)
           (by omega) hlow hB hL

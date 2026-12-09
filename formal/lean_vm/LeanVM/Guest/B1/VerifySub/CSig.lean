@@ -24,7 +24,7 @@ bases `bs`, the caller's words `Lin` (the exponent tables at `sqE`, the deferred
 at `outE`) and the callees' results `outs` (`VsOuts`) in memory, the oracle `vsW S.kw bs outs`
 gives `VsSecData` (`vs_sig`). `ChildSegs.kw`: the honest `KECCAK` outputs the body's checks and
 callees read (the out-of-domain grind's challenge and cell, `fp_w`'s words and `β`, the ring map
-grind's cell and challenges, `λ`); the others, tokens among them, are free, `0`.
+grind's cell and challenges, `λ`); the cells nothing reads, the sponge's states' (`kw5`); tokens `0`.
 -/
 
 namespace LeanVM.Guest.B1.VerifySub
@@ -39,18 +39,35 @@ open LeanVM.Node LeanVM.Guest.Memory
 def vsFpwL : List ℕ := (List.range 16).map vsFpwV
 def vsChL : List ℕ := (List.range 16).map vsChW
 
+/-- The second cells of `fp_w`'s fifteen squeezes, and of the ring map's. -/
+def vsFpwDL : List ℕ := (List.range 15).map (292 + 3 * ·)
+def vsChDL : List ℕ := (List.range 15).map (468 + 4 * ·)
+
 namespace ChildSegs
 
 variable {bytecode : List K} {iv : Digest256} {c : Child} (S : ChildSegs bytecode iv c)
 
+/-- The state of the `k`-th of the squeezes from `St`. -/
+def vsSq (St : KeccakState) (k : ℕ) : KeccakState := ((⟨St, []⟩ : Fs).squeezeN (k + 1)).2.state
+
+/-- **The `KECCAK` outputs nothing reads**: the announced words' two permutations' challenge and second cells
+(`27`, `28`, `194`, `195`), the second cells of `fp_w`'s squeezes (`292 + 3k`) and `β`'s (`337`), of the ring
+map's squeezes (`468 + 4k`) and `λ`'s (`1043`): the cells of the sponge's states; any other `0`. -/
+noncomputable def kw5 (n : ℕ) : E :=
+  if n = 27 then challengeOf S.s1.state else if n = 28 then powCell S.s1.state
+  else if n = 194 then challengeOf S.sR.state else if n = 195 then powCell S.sR.state
+  else if n = 337 then powCell (vsSq S.busSt 15) else if n = 1043 then powCell (vsSq S.ringSt 15)
+  else if n ∈ vsFpwDL then powCell (vsSq S.busSt (vsFpwDL.idxOf n))
+  else if n ∈ vsChDL then powCell (vsSq S.ringSt (vsChDL.idxOf n)) else 0
+
 /-- **The honest `KECCAK` outputs**: the out-of-domain grind's challenge (`215`) and cell (`216`),
 `β` (`336`), the ring map grind's cell (`410`), `λ` (`1042`), `fp_w`'s words but the first (a
-return), the ring map's challenges; any other `0`. -/
+return), the ring map's challenges; the others the sponge's (`kw5`), tokens `0`. -/
 noncomputable def kw (n : ℕ) : E :=
   if n = 215 then challengeOf S.oodSt else if n = 216 then powCell S.oodSt
   else if n = 336 then S.wb.2 else if n = 410 then powCell S.ringSt else if n = 1042 then S.lam
   else if n ∈ vsFpwL then S.wb.1.getD (vsFpwL.idxOf n) 0
-  else if n ∈ vsChL then S.rchs.getD (vsChL.idxOf n) 0 else 0
+  else if n ∈ vsChL then S.rchs.getD (vsChL.idxOf n) 0 else S.kw5 n
 
 end ChildSegs
 

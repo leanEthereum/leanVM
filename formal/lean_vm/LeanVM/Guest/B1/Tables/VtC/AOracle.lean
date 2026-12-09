@@ -9,6 +9,8 @@ module
 public import LeanVM.Guest.B1.Tables.VtC.ADefs
 public import LeanVM.Guest.B1.Fs.Templates
 public import LeanVM.Guest.B1.Bits.GrindFwd
+public import LeanVM.Guest.B1.Fs.SpecWords
+public import LeanVM.Guest.B1.KeccakExact.Vt
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.«verify_tables»
 
@@ -19,13 +21,15 @@ import LeanVM.Guest.Data.ValNames.«verify_tables»
 `g^n`, the framework's index MLEs, the selectors' returns, the challenges, the grind's cell and windows,
 the bytecode share's slot point, cursors and claims), each at its position (`vtWKeys_all`, by the
 kernel). `vtWVals H B`: their honest words, aligned. `vtW H B`: the oracle, the word of a value's position
-in the table.
+in the table; elsewhere `vtPermW H`, the challenge and second cells of the Fiat-Shamir permutations (`vtChains`):
+chain `k` absorbs `H.vtMsg k` from `H.vtS k` in blocks of four (`msgSponges`), each permutation writing its
+sponge's output's cells; `0` past them.
 -/
 
 namespace LeanVM.Guest.B1.Tables
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
-open LeanVM.Protocol LeanVM.Protocol.Verifier
+open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 open LeanVM.Protocol.EndToEnd.Complete (blockSel)
 
 @[expose] public section
@@ -98,9 +102,44 @@ noncomputable def vtWVals (H : VtHonest) (B : VtBases) : List E :=
       gen ^ H.offC.getD i 0]) ++ [H.ξ, H.rm, H.gcell, indexMle (H.pts.reverse.take (H.τ 5))] ++
     (List.range (gcW vtXiBits + 1)).map (gcWin vtXiBits H.gcell) ++ vtBcVals H B
 
-/-- **The honest oracle.** -/
+/-- The states `verify_tables`' chains start from: the one its token parameter names, the one after the slot
+sumcheck's last round (which the last `opening_tail_round` returns), the one after the table sumcheck's rounds
+(which its last round record holds). -/
+noncomputable def VtHonest.vtS (H : VtHonest) : ℕ → KeccakState
+  | 0 => H.S
+  | 1 => (bcRec (bcS0 H.s1 H.bcW) H.share (bcWs H.bcW) busBits).1.state
+  | _ => H.s2.state
+
+/-- The scalars each chain absorbs, with their tags: the four framework words and the share's first three; the
+bytecode's value and `ξ`'s grind's nonce; the evaluations the proof sends. -/
+noncomputable def VtHonest.vtMsg (H : VtHonest) : ℕ → List (E × ℕ)
+  | 0 => (H.xs4 ++ H.bcW.take 3).map (·, dsObserve)
+  | 1 => [(H.bv, dsObserve), (H.nc, dsPowNonce)]
+  | _ => H.sentW.map (·, dsObserve)
+
+/-- Permutation `m` of chains of the lengths `ls`, in order: its chain and its index there. -/
+def chainIdx : List ℕ → ℕ → ℕ × ℕ
+  | [], m => (0, m)
+  | l :: ls, m => if m < l then (0, m) else ((chainIdx ls (m - l)).1 + 1, (chainIdx ls (m - l)).2)
+
+/-- The sponge permutation `m` of `vtChains` permutes. -/
+noncomputable def VtHonest.vtSp (H : VtHonest) (m : ℕ) : Fs :=
+  let r := chainIdx (vtChains.map List.length) m
+  (msgSponges (H.vtS r.1) (H.vtMsg r.1)).getD r.2 ⟨H.vtS r.1, []⟩
+
+/-- The permutations' challenge and second cells, in order. -/
+noncomputable def vtPermKeys : List ℕ := vtChains.flatten.flatMap fun p ↦ [p.c.idx, p.d.idx]
+
+/-- Their honest words: each sponge's output's cells. -/
+noncomputable def vtPermVals (H : VtHonest) : List E :=
+  (List.range vtChains.flatten.length).flatMap fun m ↦ [challengeOf (H.vtSp m).perm, powCell (H.vtSp m).perm]
+
+/-- **The permutations' words**: at a challenge or second cell its honest word, `0` elsewhere. -/
+noncomputable def vtPermW (H : VtHonest) (i : ℕ) : E := (vtPermVals H).getD (vtPermKeys.idxOf i) 0
+
+/-- **The honest oracle**: the table's word, or the permutations'. -/
 noncomputable def vtW (H : VtHonest) (B : VtBases) (i : ℕ) : E :=
-  (vtWVals H B).getD (vtWKeys.idxOf i) 0
+  (vtWVals H B).getD (vtWKeys.idxOf i) (vtPermW H i)
 
 theorem getD_flatMap_const' {α : Type} {S : ℕ} (d : α) (f : ℕ → List α)
     (hf : ∀ i, (f i).length = S) :
@@ -181,10 +220,29 @@ private theorem vtWKeys_bc :
 theorem ownB_map_length : ((H.ownB B).map (fun b ↦ ofK (addressOfIndex b))).length = 95 := by
   simp [VtHonest.ownB, VtHonest.sizes, VtHonest.shSizes, LeanVM.Guest.Memory.length_bases]
 
+/-- The oracle's table's length. -/
+private theorem vtWVals_length : (vtWVals H B).length = 268 + gcW vtXiBits + 10 := by
+  rw [vtWVals_split]
+  simp only [List.length_append, ownB_map_length H B, List.length_cons, List.length_nil, List.length_map,
+    List.length_range, vtBcVals]
+  rw [flatMap_len (S := 3) 6 _ (by intro; rfl), flatMap_len (S := 2) 3 _ (by intro; rfl),
+    flatMap_len (S := 2) 38 _ (by intro; rfl), flatMap_len (S := 2) 32 _ (by intro; rfl)]
+  omega
+
+/-- The oracle at a key at position `N` of the table. -/
+theorem vtW_key {i N : ℕ} (hi : vtWKeys.idxOf i = N) (hN : N < 268 + gcW vtXiBits + 10 := by omega) :
+    vtW H B i = (vtWVals H B).getD N 0 := by
+  rw [vtW, hi, List.getD_eq_getElem _ _ (by rw [vtWVals_length]; exact hN),
+    List.getD_eq_getElem _ _ (by rw [vtWVals_length]; exact hN)]
+
+/-- **The oracle past the keys**: the permutations' words. -/
+theorem vtW_perm {i : ℕ} (hi : 268 + gcW vtXiBits + 10 ≤ vtWKeys.idxOf i) : vtW H B i = vtPermW H i := by
+  rw [vtW, List.getD_eq_default _ _ (by rw [vtWVals_length]; exact hi)]
+
 /-- The oracle at an allocation: the allocator's pointer. -/
 theorem vtW_alloc {j : ℕ} (hj : j < 95) :
     vtW H B (vtAllocVars.getD j 0) = ofK (addressOfIndex ((H.ownB B).getD j 0)) := by
-  rw [vtW, vtWKeys_all.1 j hj, vtWVals_split, List.getD_append _ _ _ _
+  rw [vtW_key H B (vtWKeys_all.1 j hj), vtWVals_split, List.getD_append _ _ _ _
     (by rw [ownB_map_length]; exact hj), List.getD_eq_getElem _ _ (by rw [ownB_map_length]; exact hj),
     List.getD_eq_getElem _ _ (by
       simp [VtHonest.ownB, VtHonest.sizes, VtHonest.shSizes, LeanVM.Guest.Memory.length_bases]; omega)]
@@ -203,9 +261,9 @@ theorem vtW_pad {t : ℕ} (ht : t < 6) :
       List.getD_append _ _ _ _ (by rw [flatMap_len (S := 3) _ _ (fun _ ↦ rfl)]; omega)]
     exact getD_flatMap_const' (S := 3) 0 _ (fun _ ↦ rfl) 6 t c ht hc
   refine ⟨?_, ?_, ?_⟩
-  · rw [vtW, k0]; simpa using e 0 (by norm_num)
-  · rw [vtW, k1]; simpa using e 1 (by norm_num)
-  · rw [vtW, k2]; simpa using e 2 (by norm_num)
+  · rw [vtW_key H B k0]; simpa using e 0 (by norm_num)
+  · rw [vtW_key H B k1]; simpa using e 1 (by norm_num)
+  · rw [vtW_key H B k2]; simpa using e 2 (by norm_num)
 
 /-- The oracle at `zeta1_done`, `g_zc_n` and the framework's index MLEs. -/
 theorem vtW_misc :
@@ -219,10 +277,10 @@ theorem vtW_misc :
       getD_append_len (flatMap_len (S := 3) _ _ (fun _ ↦ rfl)),
       List.getD_append _ _ _ _ (by simp; omega)]
   refine ⟨?_, ?_, ?_, ?_⟩
-  · rw [vtW, k0]; simpa using e 0 (by norm_num)
-  · rw [vtW, k1]; simpa using e 1 (by norm_num)
-  · rw [vtW, k2]; simpa using e 2 (by norm_num)
-  · rw [vtW, k3]; simpa using e 3 (by norm_num)
+  · rw [vtW_key H B k0]; simpa using e 0 (by norm_num)
+  · rw [vtW_key H B k1]; simpa using e 1 (by norm_num)
+  · rw [vtW_key H B k2]; simpa using e 2 (by norm_num)
+  · rw [vtW_key H B k3]; simpa using e 3 (by norm_num)
 
 /-- The oracle at a framework selector's returns. -/
 theorem vtW_fw {b : ℕ} (hb : b < 3) :
@@ -235,8 +293,8 @@ theorem vtW_fw {b : ℕ} (hb : b < 3) :
       getD_append_len (flatMap_len (S := 3) _ _ (fun _ ↦ rfl)), getD_append_len (by rfl),
       List.getD_append _ _ _ _ (by rw [flatMap_len (S := 2) _ _ (fun _ ↦ rfl)]; omega)]
     exact getD_flatMap_const' (S := 2) 0 _ (fun _ ↦ rfl) 3 b c hb hc
-  exact ⟨by rw [vtW, k0, show 117 + 2 * b = 95 + (18 + (4 + (2 * b + 0))) by omega, e 0 (by norm_num)]; rfl,
-    by rw [vtW, k1, show 117 + (2 * b + 1) = 95 + (18 + (4 + (2 * b + 1))) by omega, e 1 (by norm_num)]; rfl⟩
+  exact ⟨by rw [vtW_key H B k0, show 117 + 2 * b = 95 + (18 + (4 + (2 * b + 0))) by omega, e 0 (by norm_num)]; rfl,
+    by rw [vtW_key H B k1, show 117 + (2 * b + 1) = 95 + (18 + (4 + (2 * b + 1))) by omega, e 1 (by norm_num)]; rfl⟩
 
 /-- The oracle at a push selector's returns. -/
 theorem vtW_push {i : ℕ} (hi : i < 38) :
@@ -251,8 +309,8 @@ theorem vtW_push {i : ℕ} (hi : i < 38) :
       getD_append_len (flatMap_len (S := 2) _ _ (fun _ ↦ rfl)),
       List.getD_append _ _ _ _ (by rw [flatMap_len (S := 2) _ _ (fun _ ↦ rfl)]; omega)]
     exact getD_flatMap_const' (S := 2) 0 _ (fun _ ↦ rfl) 38 i c hi hc
-  exact ⟨by rw [vtW, k0, show 123 + 2 * i = 95 + (18 + (4 + (6 + (2 * i + 0)))) by omega, e 0 (by norm_num)]; rfl,
-    by rw [vtW, k1, show 123 + (2 * i + 1) = 95 + (18 + (4 + (6 + (2 * i + 1)))) by omega, e 1 (by norm_num)]; rfl⟩
+  exact ⟨by rw [vtW_key H B k0, show 123 + 2 * i = 95 + (18 + (4 + (6 + (2 * i + 0)))) by omega, e 0 (by norm_num)]; rfl,
+    by rw [vtW_key H B k1, show 123 + (2 * i + 1) = 95 + (18 + (4 + (6 + (2 * i + 1)))) by omega, e 1 (by norm_num)]; rfl⟩
 
 /-- The oracle at a count selector's returns. -/
 theorem vtW_count {i : ℕ} (hi : i < 32) :
@@ -267,8 +325,8 @@ theorem vtW_count {i : ℕ} (hi : i < 32) :
       getD_append_len (flatMap_len (S := 2) _ _ (fun _ ↦ rfl)),
       List.getD_append _ _ _ _ (by rw [flatMap_len (S := 2) _ _ (fun _ ↦ rfl)]; omega)]
     exact getD_flatMap_const' (S := 2) 0 _ (fun _ ↦ rfl) 32 i c hi hc
-  exact ⟨by rw [vtW, k0, show 199 + 2 * i = 95 + (18 + (4 + (6 + (76 + (2 * i + 0))))) by omega, e 0 (by norm_num)]; rfl,
-    by rw [vtW, k1, show 199 + (2 * i + 1) = 95 + (18 + (4 + (6 + (76 + (2 * i + 1))))) by omega,
+  exact ⟨by rw [vtW_key H B k0, show 199 + 2 * i = 95 + (18 + (4 + (6 + (76 + (2 * i + 0))))) by omega, e 0 (by norm_num)]; rfl,
+    by rw [vtW_key H B k1, show 199 + (2 * i + 1) = 95 + (18 + (4 + (6 + (76 + (2 * i + 1))))) by omega,
       e 1 (by norm_num)]; rfl⟩
 
 /-- The oracle's tail block: the challenges, the grind's cell, `KECCAK`'s row index and the grind's windows. -/
@@ -285,7 +343,7 @@ private theorem vtW_tail (c : ℕ) : (vtWVals H B).getD (95 + (18 + (4 + (6 + (7
 theorem vtW_chal :
     vtW H B (val% «verify_tables» "nxt[0]@3") = H.ξ ∧ vtW H B (val% «verify_tables» "nxt[0]@58") = H.rm := by
   obtain ⟨k0, k1, -⟩ := vtWKeys_all.2.2.2.2.2.2
-  exact ⟨by rw [vtW, k0, vtW_tail H B 0]; rfl, by rw [vtW, k1, vtW_tail H B 1]; rfl⟩
+  exact ⟨by rw [vtW_key H B k0, vtW_tail H B 0]; rfl, by rw [vtW_key H B k1, vtW_tail H B 1]; rfl⟩
 
 /-- The oracle at the `ξ` grind's second cell, at `KECCAK`'s row index and at the grind's windows. -/
 theorem vtW_grind :
@@ -293,8 +351,8 @@ theorem vtW_grind :
     vtW H B (val% «verify_tables» "col_evals[105]") = indexMle (H.pts.reverse.take (H.τ 5)) ∧
     ∀ j ≤ gcW vtXiBits, vtW H B ((val% «verify_tables» "wins[0]") + j) = gcWin vtXiBits H.gcell j := by
   obtain ⟨-, -, k2, k3, kw⟩ := vtWKeys_all.2.2.2.2.2.2
-  refine ⟨by rw [vtW, k2, vtW_tail H B 2]; rfl, by rw [vtW, k3, vtW_tail H B 3]; rfl, fun j hj ↦ ?_⟩
-  rw [vtW, kw j hj, show 267 + j = 95 + (18 + (4 + (6 + (76 + (64 + (4 + j)))))) by omega, vtW_tail H B (4 + j),
+  refine ⟨by rw [vtW_key H B k2, vtW_tail H B 2]; rfl, by rw [vtW_key H B k3, vtW_tail H B 3]; rfl, fun j hj ↦ ?_⟩
+  rw [vtW_key H B (kw j hj), show 267 + j = 95 + (18 + (4 + (6 + (76 + (64 + (4 + j)))))) by omega, vtW_tail H B (4 + j),
     List.getD_append_right _ _ _ _ (by simp), List.getD_append _ _ _ _ (by simp; omega)]
   simp only [List.length_cons, List.length_nil, show 4 + j - (0 + 1 + 1 + 1 + 1) = j by omega,
     List.getD_eq_getElem?_getD, List.getElem?_map, List.getElem?_range (by omega : j < gcW vtXiBits + 1),
@@ -326,30 +384,34 @@ theorem vtW_bc :
     vtW H B (val% «verify_tables» "bc_claim@4") = (bcRec (bcS0 H.s1 H.bcW) (H.bcW.getD 0 0) (bcWs H.bcW) 4).2 ∧
     vtW H B (val% «verify_tables» "bc_r@3") = H.slots.getD 3 0 := by
   obtain ⟨k0, k1, k2, k3, k4, k5, k6, k7, k8, k9⟩ := vtWKeys_bc
-  exact ⟨by rw [vtW, k0, vtW_bcAt]; simp [vtBcVals], by rw [vtW, k1, vtW_bcAt]; simp [vtBcVals], by rw [vtW, k2, vtW_bcAt]; simp [vtBcVals],
-    by rw [vtW, k3, vtW_bcAt]; simp [vtBcVals], by rw [vtW, k4, vtW_bcAt]; simp [vtBcVals], by rw [vtW, k5, vtW_bcAt]; simp [vtBcVals],
-    by rw [vtW, k6, vtW_bcAt]; simp [vtBcVals], by rw [vtW, k7, vtW_bcAt]; simp [vtBcVals], by rw [vtW, k8, vtW_bcAt]; simp [vtBcVals],
-    by rw [vtW, k9, vtW_bcAt]; simp [vtBcVals]⟩
-
-/-- The oracle's table's length. -/
-private theorem vtWVals_length : (vtWVals H B).length = 268 + gcW vtXiBits + 10 := by
-  rw [vtWVals_split]
-  simp only [List.length_append, ownB_map_length H B, List.length_cons, List.length_nil, List.length_map,
-    List.length_range, vtBcVals]
-  rw [flatMap_len (S := 3) 6 _ (by intro; rfl), flatMap_len (S := 2) 3 _ (by intro; rfl),
-    flatMap_len (S := 2) 38 _ (by intro; rfl), flatMap_len (S := 2) 32 _ (by intro; rfl)]
-  omega
+  exact ⟨by rw [vtW_key H B k0, vtW_bcAt]; simp [vtBcVals], by rw [vtW_key H B k1, vtW_bcAt]; simp [vtBcVals], by rw [vtW_key H B k2, vtW_bcAt]; simp [vtBcVals],
+    by rw [vtW_key H B k3, vtW_bcAt]; simp [vtBcVals], by rw [vtW_key H B k4, vtW_bcAt]; simp [vtBcVals], by rw [vtW_key H B k5, vtW_bcAt]; simp [vtBcVals],
+    by rw [vtW_key H B k6, vtW_bcAt]; simp [vtBcVals], by rw [vtW_key H B k7, vtW_bcAt]; simp [vtBcVals], by rw [vtW_key H B k8, vtW_bcAt]; simp [vtBcVals],
+    by rw [vtW_key H B k9, vtW_bcAt]; simp [vtBcVals]⟩
 
 private theorem vtWKeys_tok :
     vtWKeys.idxOf (val% «verify_tables» "nxt[2]@3") = 268 + gcW vtXiBits + 10 ∧
     vtWKeys.idxOf (val% «verify_tables» "nxt[2]@58") = 268 + gcW vtXiBits + 10 := by
   simp only [← idxOfR_eq]; decide +kernel
 
-/-- **The oracle's tokens**: `ξ`'s and `rm`'s permutations' token cells are not in the table, so `0`. -/
+theorem vtPermVals_length : (vtPermVals H).length = 2 * vtChains.flatten.length := by
+  rw [vtPermVals, flatMap_len (S := 2) _ _ (fun _ ↦ rfl)]
+
+/-- The permutations' words past their cells: `0`. -/
+theorem vtPermW_past {i : ℕ} (h : 2 * vtChains.flatten.length ≤ vtPermKeys.idxOf i) : vtPermW H i = 0 := by
+  rw [vtPermW, List.getD_eq_default _ _ (by rw [vtPermVals_length]; exact h)]
+
+private theorem vtPermKeys_tok :
+    2 * vtChains.flatten.length ≤ vtPermKeys.idxOf (val% «verify_tables» "nxt[2]@3") ∧
+    2 * vtChains.flatten.length ≤ vtPermKeys.idxOf (val% «verify_tables» "nxt[2]@58") := by
+  simp only [← idxOfR_eq]; decide +kernel
+
+/-- **The oracle's tokens**: `ξ`'s and `rm`'s permutations' token cells are neither in the table nor the
+permutations' cells, so `0`. -/
 theorem vtW_tok : vtW H B (val% «verify_tables» "nxt[2]@3") = 0 ∧ vtW H B (val% «verify_tables» "nxt[2]@58") = 0 := by
   obtain ⟨k0, k1⟩ := vtWKeys_tok
-  exact ⟨by rw [vtW, k0, List.getD_eq_default _ _ (by rw [vtWVals_length])],
-    by rw [vtW, k1, List.getD_eq_default _ _ (by rw [vtWVals_length])]⟩
+  exact ⟨by rw [vtW_perm H B k0.symm.le, vtPermW_past H vtPermKeys_tok.1],
+    by rw [vtW_perm H B k1.symm.le, vtPermW_past H vtPermKeys_tok.2]⟩
 
 end
 
