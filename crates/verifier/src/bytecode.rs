@@ -119,11 +119,11 @@ fn is_valid_encoding_of_a_leanisa_program(stacked_bytecode: &[u64]) -> bool {
         && (0..n).all(instruction)
 }
 
-/// A `KECCAK`'s flag operand, bit `k` its flag `k` (`g = x`): a continued block read in its own layout, which leaves
-/// at most one way of continuing, and the truncated output in the second cell. At most one value
-/// source (`start`, `chain`, `nodeL`, `nodeR`), each a fresh odd row; a node shift only on a node; at most one stream
-/// write, which writes both cells and nothing else; the key pair word on a fresh odd row; the digest a fresh even row;
-/// an encoding's counter on a chained row.
+/// A `KECCAK`'s flag operand, bit `k` its flag `k` (`g = x`): a continued block read in its own layout, which leaves at
+/// most one way of continuing, and the truncated output in the second cell. At most one value source (`start`, `chain`,
+/// `nodeL`, `nodeR`), each a fresh odd row; a shift only on a node or a start; at most one stream write, which writes
+/// both cells and nothing else; the key pair word on a fresh odd row; the digest a fresh even row; an encoding's
+/// counter on a chained row.
 pub fn keccak_flags_are_valid(word: u64) -> bool {
     let flag = |k: usize| word >> k & 1 == 1;
     let odd = flag(KECCAK_FLAG_IN_ODD);
