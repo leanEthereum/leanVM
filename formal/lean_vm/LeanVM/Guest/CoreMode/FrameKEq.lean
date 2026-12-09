@@ -840,12 +840,19 @@ oracle the trie of the walk's list. -/
 theorem oracleChk_of_sub {Fn : FFun} {Lo : List ℕ} (hO : Fn.O = offsT Lo) (hOT : Fn.OT = offsT Fn.OTl)
     (h : oraclesK Fn Lo = true) : oracleChk Fn = true := by
   simp only [oraclesK, Bool.and_eq_true] at h
-  obtain ⟨⟨hk, hsub⟩, hkt⟩ := h
-  simp only [oracleChk, Bool.and_eq_true, List.all_eq_true]
-  refine ⟨fun j hj ↦ ?_, fun j hj ↦ ?_⟩
+  obtain ⟨⟨⟨hk, hsub⟩, hkt⟩, hdis⟩ := h
+  simp only [oracleChk, Bool.and_eq_true, List.all_eq_true, Bool.not_eq_true']
+  refine ⟨fun j hj ↦ ⟨?_, ?_⟩, fun j hj ↦ ?_⟩
   · rw [hO, has_offsT hk]
     rw [ofNatsR_eq, ofNatsR_eq] at hsub
     exact Bits.has_of_sub hsub (has_ofNats_of_mem hj)
+  · rw [hOT, has_offsT hkt]
+    rw [ofNatsR_eq, ofNatsR_eq] at hdis
+    have h1 := has_ofNats_of_mem (l := Fn.Ol) hj
+    have h0 := congrArg (Nat.testBit · j) (Nat.eq_of_beq_eq_true hdis)
+    simp only [Nat.testBit_and, Nat.zero_testBit] at h0
+    unfold Bits.has at h1 ⊢
+    simpa [h1] using h0
   · rw [hOT, has_offsT hkt]
     exact has_ofNats_of_mem hj
 

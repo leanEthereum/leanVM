@@ -141,7 +141,7 @@ noncomputable def spSigOf (ρ : SphName → E) (vals : SpSlot → List UInt8) : 
 
 /-- **`verify_lean_sphincs(signer, byte_bits)` is sound, inline in its loop as the statements
 `seg`**: at a table reader of a small memory (`SigReader`, which the range checks of `R`'s tail and
-`H_msg`'s unused byte need), its calls `sp_layer`'s reference function, the byte table at
+`H_msg`'s unused byte need), its calls of `sp_layer` in its reference function's relation, the byte table at
 `σ bb`, whenever `seg` holds of `σ` before `rest`, `rest` holds, the claim at the pointer `σ signer`
 is the Keccak-256 of the eight cells `csOf σ`, and when those cells are a key's and a message's
 (`Node.LeanSphincsClaim.cells`), every signature the check's rows fit (`Fits`) verifies the message
@@ -150,7 +150,7 @@ def verify_lean_sphincs_sound_Spec (seg : List Stmt) (signer bb : V) (csOf : Val
     (Fits : Reader → Val → (SpSlot → List UInt8) → Prop)
     (sigOf : Val → (SpSlot → List UInt8) → Sphincs.SignatureFields) : Prop :=
   ∀ (C : CallRel) (rd : Reader), SigReader rd →
-    (∀ args rets, C fn_idx% «sp_layer» args rets ↔ spLayerR rd args rets) →
+    (∀ args rets, C fn_idx% «sp_layer» args rets → spLayerR rd args rets) →
     ∀ (σ : Val) (rest : List Stmt) (next : Prop) (kret : List E → Prop), ByteBits rd.read (σ bb) →
       Stmt.HoldsList C rd σ (seg ++ rest) next kret →
       Stmt.HoldsList C rd σ rest next kret ∧ ClaimAt rd.read (σ signer) (Node.cellsDigest (csOf σ)) ∧

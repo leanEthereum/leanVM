@@ -36,7 +36,7 @@ signature of raw leanXMSS iteration `j` read off `main_loop2`'s frame at its arg
 `Sig.verify_lean_sphincs_sound_Spec`, the latter on a signature check's reader `Sig.SigReader`, which
 a table's reader of a memory image is, `sigReader_of`), the claim lists' statements and
 `verify_sub`'s (`SubSoundW`), a run of `main`'s body at a run whose hinted values fit (`XFitsAt`,
-`SFitsAt`) and whose `sp_layer` calls are its relation (`LayerAt`) gives the statement of the
+`SFitsAt`) and whose `sp_layer` calls are in its relation (`LayerAt`) gives the statement of the
 public input's digest, held by the decoded witness.
 -/
 
@@ -296,9 +296,9 @@ def SFitsAt (Fits : Reader → Val → (Sig.SpSlot → List UInt8) → Prop)
     (V : FrameMap) : Prop :=
   ∀ args, C fn_idx% «main_loop3» args [] → Fits rd (V fn_idx% «main_loop3» args []) (svals rd V args)
 
-/-- **`sp_layer`'s calls of `C` are its relation** on the reader `rd` (`Sig.spLayerR`). -/
+/-- **`sp_layer`'s calls of `C` are in its relation** on the reader `rd` (`Sig.spLayerR`). -/
 def LayerAt (C : CallRel) (rd : Reader) : Prop :=
-  ∀ args rets, C fn_idx% «sp_layer» args rets ↔ Sig.spLayerR rd args rets
+  ∀ args rets, C fn_idx% «sp_layer» args rets → Sig.spLayerR rd args rets
 
 /-- A table's reader of a memory image is a signature check's reader. -/
 theorem sigReader_of {rd : Reader} (hm : MemOk rd) (hf : rd.free = false) (hrows : rd.rows ≤ 2 ^ 30) :
@@ -388,7 +388,7 @@ theorem kids_of_sub {Q : Reader → Val → FrameMap → Prop}
 
 /-- **`main` is sound, its witness decoded from the frame map** (`decWitVX`), given the leanXMSS
 and leanSPHINCS checks' statements, the claim lists' and `verify_sub`'s with its proof named, at a
-run whose hinted values fit (`XFitsAt`, `SFitsAt`) and whose `sp_layer` calls are its relation
+run whose hinted values fit (`XFitsAt`, `SFitsAt`) and whose `sp_layer` calls are in its relation
 (`LayerAt`). -/
 theorem main_sound_VX {bytecode : List K} {piOf : Reader → Val → FrameMap → Proof}
     (hx : Sig.verify_lean_xmss_sound_Spec l2Seg (.n (val% «main_loop2» "s3#1")) csOf Fits sigOf)

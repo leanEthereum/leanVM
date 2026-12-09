@@ -22,7 +22,8 @@ under a call relation `C`, the rest holds, and the names' words (`Map.rho σ` of
 its owner's word) satisfy `sphincsRef` with each call of `sp_layer` read as `C`'s
 (`Cmd.SatListC`), the starting names (`spPreNames`) taking their values' words (`sphPre`).
 `sphincs_fwd_layer`: where `C` relates `sp_layer`'s words as `spLayerR` does, they satisfy
-`sphincsRef` itself (`Cmd.SatList`). `sphincs_bwd`, `sphincs_bwd_layer`: names satisfying the
+`sphincsRef` itself (`Cmd.SatList`); `sphincs_fwd_le`: so do they where `C`'s calls of `sp_layer` are
+in `spLayerR`. `sphincs_bwd`, `sphincs_bwd_layer`: names satisfying the
 commands make the statements hold of their values' words (`Map.sig`).
 -/
 
@@ -163,6 +164,26 @@ theorem sphincs_fwd_layer (hC : ∀ args rets, C fn_idx% «sp_layer» args rets 
       ∀ p ∈ sphPreOwners, sphMap.rho σ p.2 = σ (.n p.1) := by
   obtain ⟨h1, h2, h3⟩ := sphincs_fwd hb
   exact ⟨h1, (Cmd.satListC_iff _ (sphincs_callsOk hC)).mp h2, h3⟩
+
+/-- **`sphincs_fwd_layer` where `C`'s calls of `sp_layer` are in `spLayerR`**: `C` with `sp_layer`'s
+relation widened to `spLayerR` relates it as `spLayerR` does. -/
+theorem sphincs_fwd_le (hC : ∀ args rets, C fn_idx% «sp_layer» args rets → spLayerR rd args rets)
+    {σ : Val} {rest : List Stmt} {next : Prop} {kret : List E → Prop}
+    (hb : Stmt.HoldsList C rd σ (sphSeg ++ rest) next kret) :
+    Stmt.HoldsList C rd σ rest next kret ∧ Cmd.SatList rd (sphMap.rho σ) sphincsRef ∧
+      ∀ p ∈ sphPreOwners, sphMap.rho σ p.2 = σ (.n p.1) := by
+  let C' : CallRel := fun f args rets => if f = fn_idx% «sp_layer» then spLayerR rd args rets else C f args rets
+  have hle : CallRel.Le C C' := fun f args rets h => by
+    show ite _ _ _
+    split
+    · rename_i e
+      subst e
+      exact hC args rets h
+    · exact h
+  have hC' : ∀ args rets, C' fn_idx% «sp_layer» args rets ↔ spLayerR rd args rets := fun _ _ => by
+    simp only [C', ↓reduceIte]
+  obtain ⟨-, h2, h3⟩ := sphincs_fwd_layer hC' (holdsList_mono hle _ id (fun _ h => h) hb)
+  exact ⟨(sphincs_fwd hb).1, h2, h3⟩
 
 /-- **`sphincs_bwd`, `sp_layer` read as its reference function**. -/
 theorem sphincs_bwd_layer (hC : ∀ args rets, C fn_idx% «sp_layer» args rets ↔ spLayerR rd args rets)

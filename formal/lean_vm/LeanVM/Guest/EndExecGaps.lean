@@ -9,6 +9,7 @@ module
 
 public import LeanVM.Guest.EndExecDefs
 public import LeanVM.Guest.Budget.ClosedDefs
+public import LeanVM.Guest.Budget.DeployedBudget
 
 namespace LeanVM.Guest.EndExec
 
@@ -22,6 +23,13 @@ open scoped ENNReal
 
 @[expose] public section
 
+/-- **Every node within the budget has a reference run** (`Ref.Ok`): its run on the honest memory valid with its
+`KECCAK` table, and its token map. Assumed by the executor's completeness until its construction is proved. -/
+def RefRunExists : Prop :=
+  ∀ iv s w, NodeRelation bytecode iv s w → GuestLimits s w → ChildrenOk bytecode iv w →
+    (Budget.deployedBudget (vsBoundAt Count.vsWordsOs vkBound)).size (work s w) ≤ 2 ^ 30 →
+      ∃ r : Ref, r.iv = iv ∧ r.s = s ∧ r.w = w ∧ r.Ok
+
 /-- **What the executor's completeness on the guest rests on**, every field proved by `execGaps`
 (`EndExecFinal.lean`), for the certificates `Ks` (`main`'s `Km`, their program `E0`), the other tracks' invariant `X` and the
 prologue's states `Pro`, each read at a node's reference run `r` (`Ref.Ok`) and the executor's
@@ -34,6 +42,8 @@ structure ExecGaps (Ks : List Mode.Cert) (Km : Mode.Cert) (E0 : Mode.Env) (X Pro
   /-- The children's loop, `main_loop2` and `main_loop3` complete by trees exact on the memory
   (the exactness track: `Budget.mainExactHyp_of_l5`, the children's loop's E form). -/
   mainExact : Budget.MainExactHyp
+  /-- Every node within the budget has a reference run (`RefRunExists`): assumed until proved. -/
+  refRun : RefRunExists
   /-- Each allocation hint's needs once its inputs are written, after the pc's hints before it: a
   reservation at the bump pointer, below `maxCells`, of the size the tree allocates there (the
   allocation track: `YAlloc` in `X`, the compiler's reservation order). -/
@@ -85,8 +95,7 @@ structure ExecGaps (Ks : List Mode.Cert) (Km : Mode.Cert) (E0 : Mode.Env) (X Pro
   /-- `X` keeps the cells the run touches within the reference's `2^κ`. -/
   used : ∀ r, r.Ok → ∀ s, X r s → s.mem.used ≤ 2 ^ r.κ
   /-- The tokens' part of each instruction of a function on the core route, at each state of its run
-  (`CoreMode.TokAt`: the cells its hints and its instruction write, its token reads and stores; the token
-  invariant of the run). -/
+  (`CoreMode.TokAt`: the cells its hints and its instruction write; the token invariant of the run). -/
   tok : TokAll Ks X
   /-- Each frame of a function on the core route has an honest valuation, at each state of its
   run (the tree track's frame-to-instance map, `X`, and what the completeness check reads of the

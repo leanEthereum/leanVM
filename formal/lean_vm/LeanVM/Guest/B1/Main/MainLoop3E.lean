@@ -123,7 +123,7 @@ theorem mainGoalsRE_l4 (hn : NodeRelation bytecode iv s w) (hl : GuestLimits s w
       [1, gen ^ (hm fs fp iv s w).nrs, gen ^ ((hm fs fp iv s w).nls + (hm fs fp iv s w).nsd),
         (hm fs fp iv s w).a117 * gen ^ ((hm fs fp iv s w).nlx + (hm fs fp iv s w).nxd),
         gen ^ (hm fs fp iv s w).nrx, (hm fs fp iv s w).a80, (hm fs fp iv s w).a119] (Returns [])
-      (mainPredsHP fs SB SK Bv Pvs s w q).withExact.P3
+      (mainPredsHP fs SB SK Bv Pvs iv s w q).withExact.P3
       ((hm fs fp iv s w).nrs * iterK fs SK fn_idx% «main_loop3» + fs fn_idx% «main_loop3») := fun h0 =>
   (mainGoalL4RE hn hl hS.l4 h0).mono le_rfl fun rd t h => ⟨h.1.trans (by
     rw [hq, sRawPops_eq ((hRawS s w)[0]'(Nat.pos_of_ne_zero h0))]

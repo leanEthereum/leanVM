@@ -77,14 +77,14 @@ theorem loop2Out_of_body {C : CallRel} {rd : Reader} {csOf : Val → List E} {Fi
 -- `l3Post` drops 539 statements, over the default depth 512.
 set_option maxRecDepth 2000 in
 /-- **`main_loop3`'s run gives `Loop3Out`**, from the check's statement (`l3Seg`), on a signature
-check's reader with `sp_layer`'s calls its relation: when the byte table holds, the check hands the
+check's reader with `sp_layer`'s calls in its relation: when the byte table holds, the check hands the
 epilogue on, with its cells `csOf σ` and its signature at hinted values that fit. -/
 theorem loop3Out_of_body {C : CallRel} {rd : Reader} {csOf : Val → List E}
     {Fits : Reader → Val → (Sig.SpSlot → List UInt8) → Prop}
     {sigOf : Val → (Sig.SpSlot → List UInt8) → Sphincs.SignatureFields}
     (hs : Sig.verify_lean_sphincs_sound_Spec l3Seg (.n (val% «main_loop3» "s3#1"))
       (.n (val% «main_loop3» "byte_bits")) csOf Fits sigOf)
-    (hsr : Sig.SigReader rd) (hlay : ∀ args rets, C fn_idx% «sp_layer» args rets ↔ Sig.spLayerR rd args rets)
+    (hsr : Sig.SigReader rd) (hlay : ∀ args rets, C fn_idx% «sp_layer» args rets → Sig.spLayerR rd args rets)
     {σ : Val} {args : List E} (hp : (fn% «main_loop3»).params.map σ = args)
     (hb : Stmt.HoldsList C rd σ (fn% «main_loop3»).body False (fun rs => rs = []))
     {vals : Sig.SpSlot → List UInt8} (hv : Fits rd σ vals) :

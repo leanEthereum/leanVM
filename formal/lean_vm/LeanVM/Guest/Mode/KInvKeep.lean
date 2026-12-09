@@ -581,8 +581,8 @@ theorem KAlign.init {prog : LeanIsaProgram} {C : Ctx} {κ : ℕ} {img : MemoryIm
 theorem KAlign.step {κ n : ℕ} {prog : LeanIsaProgram} {adv : Advice} {C : Ctx} {img : MemoryImage κ}
     {τ : ℕ → Option ℕ} {S : ℕ → KeccakState} {s s' : St} {op : Op} (hC : Ctx.of prog adv = .ok C)
     (hon : OnRef prog img n s) (hop : C.ops[s.pc]? = some op) (hL : KInvLive C τ S s)
-    (ha : KAlign prog C img τ s) (e : LeanVM.Prover.Exec.runOp C s op = .ok s') (hst : s'.steps = s.steps) :
-    KAlign prog C img τ { s' with steps := s'.steps + 1 } := by
+    (ha : KAlign prog C img τ s) (e : LeanVM.Prover.Exec.runOp C s op = .ok s') (hst : s'.steps = s.steps)
+    (hfp : s.fp < maxCells) : KAlign prog C img τ { s' with steps := s'.steps + 1 } := by
   have hk := kIdx_succ hC hon hop
   cases op with
   | keccak ins tok out imm flags =>
@@ -593,7 +593,7 @@ theorem KAlign.step {κ n : ℕ} {prog : LeanIsaProgram} {adv : Advice} {C : Ctx
     split_ifs at h with hi
     · rcases hprev with ⟨hl, -, w0, htw, -, hc, -⟩ | ⟨-, -, hc, -⟩
       · rw [hc] at h; cases h
-        exact ⟨s.steps, by omega, s.pc, s.fp, ins, tok, out, imm, flags, hon.fromInitial, hop, hl,
+        exact ⟨s.steps, by omega, s.pc, s.fp, ins, tok, out, imm, flags, hfp, hon.fromInitial, hop, hl,
           (hL.tok _ _ htw).2.2⟩
       · rw [hc] at h; cases h
     · obtain ⟨k, hk', hc⟩ := ha.cont i w h

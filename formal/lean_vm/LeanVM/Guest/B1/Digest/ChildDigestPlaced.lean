@@ -161,6 +161,12 @@ theorem ccσ (ρ : CcdName → E) :
     by kernel_rfl, by kernel_rfl, by kernel_rfl, by kernel_rfl, by kernel_rfl, by kernel_rfl, by kernel_rfl,
     by kernel_rfl⟩
 
+/-- The returned words are the digest's names. -/
+theorem ccσ_rets (ρ : CcdName → E) :
+    ccdMap.sig ρ (.n (val% «child_claim_list_digest» "s2#0")) = ρ .d0 ∧
+    ccdMap.sig ρ (.n (val% «child_claim_list_digest» "s2#0[1]")) = ρ .d1 :=
+  ⟨by kernel_rfl, by kernel_rfl⟩
+
 theorem ccd_callsOk (rd : Reader) : Cmd.CallsOk (coreProgram.Rel rd) rd ccdRef.body :=
   ⟨⟨Cmd.callsOk_of_noCalls _ (by decide +kernel), fun _ _ => Iff.rfl,
     ⟨⟨fun _ _ => Iff.rfl, trivial, trivial, trivial⟩, ⟨fun _ _ => Iff.rfl, trivial, trivial, trivial⟩⟩,
@@ -213,19 +219,24 @@ theorem ccHint_ne (mono : Bool) : ccHint mono + word 2 0 = 0 ↔ mono = true := 
   · simp only [Bool.false_eq_true, iff_false]; exact Main.ccHint_any.1
   · simp only [Main.ccHint, ↓reduceIte, word_gen, iff_true]; exact e_add_eq_zero_iff.mpr rfl
 
-/-- **`child_claim_list_digest` is complete, placed, on the walk `mono`, by a tree of honest shape popping the
-split, the hint and the walk's entries `ws`**, given the walk complete with its pops `ws` and its relation on
-the memory. -/
-theorem cc_completeAt (mono : Bool) {κ : ℕ} (hκ : 23 ≤ κ) {Lin : Layout} {eP rg L n : ℕ} {base : E}
+/-- **`cc_completeAt` by a tree satisfying `Every Q`**, `Q` holding at the node, on `list_split`'s valid trees and
+the walk's. -/
+theorem cc_completeAtQ (mono : Bool) {κ : ℕ} (hκ : 23 ≤ κ) {Lin : Layout} {eP rg L n : ℕ} {base : E}
     {ws : List Pop} {WB : ℕ} {SB : FnId → ℕ} (hn : n < 2 ^ 23)
     (hLS : TotalLe coreProgram fs fn_idx% «list_split» (fun _ => SB fn_idx% «list_split»)) (d0 d1 : E)
+    (hd : n = 0 → [d0, d1] = Protocol.KeccakHash.digestCells (Protocol.KeccakHash.keccak256 []))
+    {Q : Reader → FnId → Val → Prop} (hQcc : ∀ rd σ, Q rd fn_idx% «child_claim_list_digest» σ)
+    (hQs : ∀ rd (t : Tree) args rets, t.name = fn_idx% «list_split» → t.Valid coreProgram rd args rets →
+      t.Every (Q rd))
     (hW : n ≠ 0 → CompleteAtDTBR fs cert κ (walkF mono) Lin
       [gen ^ eP, gen ^ rg, base, gen ^ L, gen ^ bigsOf n, gen ^ groupsOf n, gen ^ (n % claimGroup)]
-      (Returns [d0, d1]) (fun rd t => (if mono then monoHonest n else anyHonest n) t ∧ t.pops coreProgram rd = ws)
+      (Returns [d0, d1])
+      (fun rd t => ((if mono then monoHonest n else anyHonest n) t ∧ t.pops coreProgram rd = ws) ∧ t.Every (Q rd))
       WB) :
     CompleteAtDTBR fs cert κ fn_idx% «child_claim_list_digest» Lin [gen ^ eP, gen ^ rg, base, gen ^ L, gen ^ n]
       (Returns [d0, d1])
-      (fun rd t => ccHonestH n mono (ccHint mono) t ∧ t.pops coreProgram rd = ccPopsW n (ccHint mono) ws)
+      (fun rd t => (ccHonestH n mono (ccHint mono) t ∧ t.pops coreProgram rd = ccPopsW n (ccHint mono) ws) ∧
+        t.Every (Q rd))
       (if n = 0 then fs fn_idx% «child_claim_list_digest» else
         fs fn_idx% «child_claim_list_digest» + (SB fn_idx% «list_split» + (WB + 0))) := by
   have hn' : n = claimBig * bigsOf n + claimGroup * groupsOf n + n % claimGroup := by
@@ -238,8 +249,9 @@ theorem cc_completeAt (mono : Bool) {κ : ℕ} (hκ : 23 ≤ κ) {Lin : Layout} 
     exacts [⟨f0, a0, b0, l0, o0, n0⟩, ⟨fM, aM, bM, lM, oM, nM⟩, ⟨fA, aA, bA, lA, oA, nA⟩]
   obtain ⟨hst, haddrs, hall, hnl, hlds, hnd⟩ := hparts
   let Ts : Reader → List (Tree → Prop) := fun rd => if n = 0 then [] else
-    [fun t => t.pops coreProgram rd = [("signers_split", [gen ^ bigsOf n, gen ^ groupsOf n, gen ^ (n % claimGroup)])],
-      fun t => (if mono then monoHonest n else anyHonest n) t ∧ t.pops coreProgram rd = ws]
+    [fun t => t.pops coreProgram rd = [("signers_split", [gen ^ bigsOf n, gen ^ groupsOf n, gen ^ (n % claimGroup)])] ∧
+        t.Every (Q rd),
+      fun t => ((if mono then monoHonest n else anyHonest n) t ∧ t.pops coreProgram rd = ws) ∧ t.Every (Q rd)]
   have key := completeAt_selDTBRK (fs := fs) (cert := cert) cc_find cc_not_loop κ Lin
     [gen ^ eP, gen ^ rg, base, gen ^ L, gen ^ n] [d0, d1] (pre := ccSelOf mono n)
     (vs := [.n (val% «child_claim_list_digest» "s2#0"), .n (val% «child_claim_list_digest» "s2#0[1]")])
@@ -257,7 +269,7 @@ theorem cc_completeAt (mono : Bool) {κ : ℕ} (hκ : 23 ≤ κ) {Lin : Layout} 
         rw [← hn'] at this
         exact completeAtDTBR_nameValid (B1.CompleteAtDTB.toR this) fun rd t rets Lout ho hnm hv _ => by
           obtain ⟨rfl, -⟩ := ho
-          exact list_split_pops hnm hv)
+          exact ⟨list_split_pops hnm hv, hQs rd t _ _ hnm hv⟩)
     (fun _ => le_rfl) (fun _ rd => by unfold ccKids; simp only [Ts]; split_ifs <;> simp)
     (fun _ k hk _ i hi => by
       unfold ccKids at hk; split_ifs at hk
@@ -297,7 +309,11 @@ theorem cc_completeAt (mono : Bool) {κ : ℕ} (hκ : 23 ≤ κ) {Lin : Layout} 
       rw [Tree.pops_node cc_find hw, hsel, splice_flatND _ hnd, hsk]
       by_cases h0 : n = 0
       · simp only [ccCallsM, h0, ↓reduceIte] at hk hkT hlen
-        refine ⟨⟨σ, ks, rfl, hQa, fun fn es' vs' hf hw'' => (hcs fn es' vs' hf hw'').trans hfc, ?_, ?_⟩, ?_⟩
+        obtain rfl : ks = [] := by
+          match ks, hk with
+          | [], _ => rfl
+        refine ⟨⟨⟨σ, [], rfl, hQa, fun fn es' vs' hf hw'' => (hcs fn es' vs' hf hw'').trans hfc, ?_, ?_⟩, ?_⟩,
+          Tree.every_node.mpr ⟨hQcc rd σ, by rw [Tree.EveryKids]; trivial⟩⟩
         · simp [ccCallsM, h0]
         · rw [show ccCallsM mono n σ = [] by simp [ccCallsM, h0]]; trivial
         · simp [ccPopsW, h0]
@@ -307,14 +323,15 @@ theorem cc_completeAt (mono : Bool) {κ : ℕ} (hκ : 23 ≤ κ) {Lin : Layout} 
           | [k1, k2], _ => exact ⟨k1, k2, rfl⟩
         simp only [Ts, h0, ↓reduceIte] at hkT
         obtain ⟨hk1, hk2, -⟩ := hkT
-        have p1 := hk1 rfl
-        obtain ⟨hwt, p2⟩ := hk2 (by unfold ccWalkCall; split_ifs <;> rfl)
-        refine ⟨⟨σ, [k1, k2], rfl, hQa, fun fn es' vs' hf hw'' => (hcs fn es' vs' hf hw'').trans hfc,
-          by simp [ccCallsM, h0, ccTsM], ?_⟩, ?_⟩
+        obtain ⟨p1, e1⟩ := hk1 rfl
+        obtain ⟨⟨hwt, p2⟩, e2⟩ := hk2 (by unfold ccWalkCall; split_ifs <;> rfl)
+        refine ⟨⟨⟨σ, [k1, k2], rfl, hQa, fun fn es' vs' hf hw'' => (hcs fn es' vs' hf hw'').trans hfc,
+          by simp [ccCallsM, h0, ccTsM], ?_⟩, ?_⟩, Tree.every_node.mpr ⟨hQcc rd σ, ?_⟩⟩
         · simp only [ccCallsM, h0, ↓reduceIte, ccTsM]
           exact ⟨fun _ => trivial, fun _ => by cases mono <;> simpa using hwt, trivial⟩
         · simp only [Tree.popsKids, h0, ↓reduceIte, List.headD_cons, List.tail_cons, p1, p2, ccPopsW,
             List.cons_append, List.nil_append]
+        · exact ⟨e1, e2, trivial⟩
     · by_cases h0 : n = 0 <;> simp [ccKids, kidsBoundL, h0]
   intro fp outs ho rd hlow _ hLin hKF
   have hf := hlow.free_eq
@@ -333,7 +350,8 @@ theorem cc_completeAt (mono : Bool) {κ : ℕ} (hκ : 23 ≤ κ) {Lin : Layout} 
     · exact ⟨fun _ => 0, _, _, _, fun h => absurd h h0, fun _ => ⟨rfl, rfl, rfl⟩, fun h => absurd h h0⟩
   set ρ := ccRho (gen ^ eP) (gen ^ rg) base (gen ^ L) (gen ^ n) b g r (ccHint mono) d0 d1 run with hρ
   obtain ⟨s0, s1, s2, s3, s4, sC, s5, s6, s7, sm, sC2, r1, r1', r2, r2'⟩ := ccσ ρ
-  simp only [hρ, ccRho] at s0 s1 s2 s3 s4 sC s5 s6 s7 sm sC2 r1 r1' r2 r2'
+  obtain ⟨rq0, rq1⟩ := ccσ_rets ρ
+  simp only [hρ, ccRho] at s0 s1 s2 s3 s4 sC s5 s6 s7 sm sC2 r1 r1' r2 r2' rq0 rq1
   set σ := ccdMap.sig ρ with hσ
   have hC : σ ccC = 0 ↔ n = 0 := by rw [sC, word_one]; exact gen_add_one_eq_zero (by omega)
   have hC2 : σ ccC2 = 0 ↔ mono = true := by rw [sC2]; exact ccHint_ne mono
@@ -412,7 +430,7 @@ theorem cc_completeAt (mono : Bool) {κ : ℕ} (hκ : 23 ≤ κ) {Lin : Layout} 
           exact ⟨hR, rfl, rfl, trivial⟩
   obtain ⟨hp, -, hh⟩ := Map.checkC_bwd_at (m := ccdMap) (pos := []) (kret := fun x => x = [d0, d1])
     ccd_linked rfl hsat rfl (ccd_callsOk rd)
-  refine ⟨σ, hp, ?_, hh, by simp [hall], by simp [hall, bases], hcm, ?_, ⟨s4, fun h => ?_⟩, hfc, hC,
+  refine ⟨σ, hp, ?_, hh, by simp [hall], by simp [hall, bases], hcm, ?_, ⟨s4, fun h => ?_, fun h1 => ?_⟩, hfc, hC,
     fun _ => hC2, fun ks => ?_⟩
   · rw [cc_walk]
     unfold ccSelOf
@@ -425,25 +443,57 @@ theorem cc_completeAt (mono : Bool) {κ : ℕ} (hκ : 23 ≤ κ) {Lin : Layout} 
   · rw [B1.flatMap_loadsEv σ _ hnl, hlds]; simp
   · obtain ⟨hb, hg, hr⟩ := hnz h
     exact ⟨s5.trans hb, s6.trans hg, s7.trans hr, sm⟩
+  · have h0 : n = 0 := by
+      rw [s4, ← pow_zero gen] at h1
+      exact gen_pow_inj (lt_trans hn (by decide)) (by decide) h1
+    rw [rq0, rq1]
+    exact hd h0
   · unfold ccSelOf
     split_ifs with h0 hm
     · rw [q0]; rfl
     · rw [qM]; simp [spliceS, Dest.words, sm]
     · rw [qA]; simp [spliceS, Dest.words, sm]
 
+/-- **`child_claim_list_digest` is complete, placed, on the walk `mono`, by a tree of honest shape popping the
+split, the hint and the walk's entries `ws`**, given the walk complete with its pops `ws` and its relation on
+the memory. -/
+theorem cc_completeAt (mono : Bool) {κ : ℕ} (hκ : 23 ≤ κ) {Lin : Layout} {eP rg L n : ℕ} {base : E}
+    {ws : List Pop} {WB : ℕ} {SB : FnId → ℕ} (hn : n < 2 ^ 23)
+    (hLS : TotalLe coreProgram fs fn_idx% «list_split» (fun _ => SB fn_idx% «list_split»)) (d0 d1 : E)
+    (hd : n = 0 → [d0, d1] = Protocol.KeccakHash.digestCells (Protocol.KeccakHash.keccak256 []))
+    (hW : n ≠ 0 → CompleteAtDTBR fs cert κ (walkF mono) Lin
+      [gen ^ eP, gen ^ rg, base, gen ^ L, gen ^ bigsOf n, gen ^ groupsOf n, gen ^ (n % claimGroup)]
+      (Returns [d0, d1]) (fun rd t => (if mono then monoHonest n else anyHonest n) t ∧ t.pops coreProgram rd = ws)
+      WB) :
+    CompleteAtDTBR fs cert κ fn_idx% «child_claim_list_digest» Lin [gen ^ eP, gen ^ rg, base, gen ^ L, gen ^ n]
+      (Returns [d0, d1])
+      (fun rd t => ccHonestH n mono (ccHint mono) t ∧ t.pops coreProgram rd = ccPopsW n (ccHint mono) ws)
+      (if n = 0 then fs fn_idx% «child_claim_list_digest» else
+        fs fn_idx% «child_claim_list_digest» + (SB fn_idx% «list_split» + (WB + 0))) :=
+  (cc_completeAtQ mono hκ hn hLS d0 d1 hd (Q := fun _ _ _ => True) (fun _ _ => trivial)
+    (fun _ t _ _ _ _ => Tree.every_true t)
+    fun h0 => (hW h0).mono le_rfl fun _ t h => ⟨h, Tree.every_true t⟩).mono le_rfl fun _ _ h => h.1
+
 /-! ## The walk by hinted indices -/
+
+/-- The empty list's digest is the empty string's. -/
+theorem cc_empty {n : ℕ} {cells : List E} {d0 d1 : E} (hl : cells.length = claimCells * n)
+    (hd : [d0, d1] = Protocol.KeccakHash.digestCells (Protocol.KeccakHash.keccak256 (Keccak.cellsBytes cells))) :
+    n = 0 → [d0, d1] = Protocol.KeccakHash.digestCells (Protocol.KeccakHash.keccak256 []) := fun h0 => by
+  rw [hd, List.eq_nil_of_length_eq_zero (by rw [hl, h0, Nat.mul_zero] : cells.length = 0)]
+  rfl
 
 /-- **`child_claim_list_digest` is complete on the walk by hinted indices.** -/
 theorem childDigestAny_ok (fs : FnId → ℕ) (cert : FnId → V → ℕ) : ChildDigestAny fs cert := by
-  intro κ Lin eP rg L n base o cells SB hκ hn hl hL hmem hR2 hR3 hLS d0 d1
-  exact cc_completeAt false hκ hn hLS d0 d1
+  intro κ Lin eP rg L n base o cells SB hκ hn hl hL hmem hR2 hR3 hLS d0 d1 hd
+  exact cc_completeAt false hκ hn hLS d0 d1 (cc_empty hl hd)
     (fun h0 => completeAtDTBR_lowMono (child_claim_list_any_completeAtTB fs cert (Nat.pos_of_ne_zero h0) hn hL hmem
       hR2 hR3 d0 d1) hκ)
 
 /-- **`child_claim_list_digest` is complete on the gap walk.** -/
 theorem childDigestMono_ok (fs : FnId → ℕ) (cert : FnId → V → ℕ) : ChildDigestMono fs cert := by
-  intro κ Lin eP rg L n base o cells SB hκ hn hl hL hinc hend hmem hR2 hR3 hLS d0 d1
-  exact cc_completeAt true hκ hn hLS d0 d1
+  intro κ Lin eP rg L n base o cells SB hκ hn hl hL hinc hend hmem hR2 hR3 hLS d0 d1 hd
+  exact cc_completeAt true hκ hn hLS d0 d1 (cc_empty hl hd)
     (fun h0 => completeAtDTBR_lowMono (child_claim_list_mono_completeAtTB fs cert (Nat.pos_of_ne_zero h0) hn hL hmem
       hinc hend hR2 hR3 d0 d1) hκ)
 

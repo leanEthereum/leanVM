@@ -210,9 +210,9 @@ open LeanVM.Guest.B1 (LowDef DisjL Within CompleteAtDTB CompleteAtDTBR Returns)
 @[expose] public section
 
 /-- **`main`'s callees' predicates for the budget, with their pops.** -/
-def mainPredsHP (fs : FnId → ℕ) (SB SK : FnId → ℕ) (Bv : ℕ → ℕ) (Pvs : ℕ → Tree → Prop) (s : NodeStatement)
-    (w : NodeWitness) (q : MainPops) : MainPredsR :=
-  ((mainPredsH s w (hDvNH w) Pvs).withTotal fs (mainBsH fs SB SK Bv s w)).withPops q
+def mainPredsHP (fs : FnId → ℕ) (SB SK : FnId → ℕ) (Bv : ℕ → ℕ) (Pvs : ℕ → Tree → Prop) (iv : Digest256)
+    (s : NodeStatement) (w : NodeWitness) (q : MainPops) : MainPredsR :=
+  ((mainPredsH iv s w (hDvNH w) Pvs).withTotal fs (mainBsH fs SB SK Bv s w)).withPops q
 
 variable (fs : FnId → ℕ) (cert : FnId → V → ℕ) (fp : ℕ) (iv : Digest256) (s : NodeStatement)
   (w : NodeWitness)

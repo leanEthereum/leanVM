@@ -18,8 +18,8 @@ atoms (`atomKeep`: loads, `HeapBuf`s, constants) before it on the path (`Γ`) or
 and calls right after it (`runAtoms`): a `HeapBuf` before it of at least `off + len` words at its
 pointer (`allocCovers`; a dynamic one's size a constant `g^e`), or loads after it of each of its
 words, in order (`loadsSeq`). `quickR` (a block without heap hints whose callees pass a test) and `calleesR` (its
-callees pass it) walk a block by the recursors, which the kernel reduces faster than structural
-recursion.
+callees pass it, its atoms reading no heap word but by a `load`: no `log2Ceil` of heap bits) walk a block by the
+recursors, which the kernel reduces faster than structural recursion.
 -/
 
 namespace LeanVM.Guest.Memory
@@ -131,11 +131,11 @@ end
 /-- A destination other than the heap, by the recursor. -/
 noncomputable def destNoHeap (d : Dest) : Bool := Dest.rec (fun _ => true) (fun _ _ _ => false) d
 
-/-- A hint without a heap destination, by the recursor. -/
+/-- A hint with neither a heap destination nor heap bits it reads, by the recursor. -/
 noncomputable def hintNoHeap (h : Hint) : Bool :=
   Hint.rec (fun _ d => destNoHeap d) (fun _ _ _ d => destNoHeap d) (fun _ _ d => destNoHeap d)
     (fun _ _ _ _ _ _ d => destNoHeap d) (fun _ _ _ _ d => destNoHeap d) (fun _ _ => true)
-    (fun _ _ _ _ => true) (fun _ _ => true) (fun _ _ => true) (fun _ _ => true) (fun _ => true) h
+    (fun b _ _ _ => destNoHeap b) (fun _ _ => true) (fun _ _ => true) (fun _ _ => true) (fun _ => true) h
 
 /-- An atom without a heap hint, by the recursor. -/
 noncomputable def atomNoHeap (a : Atom) : Bool :=
@@ -143,6 +143,19 @@ noncomputable def atomNoHeap (a : Atom) : Bool :=
     (fun _ _ _ => true) (fun _ _ => true) (fun _ _ _ => true) (fun _ _ _ _ _ => true)
     (fun _ _ => true) (fun _ _ _ _ _ => true) (fun _ _ => true)
     (fun h => hintNoHeap h) (fun _ _ => true) a
+
+/-- A hint reading no heap word: no `log2Ceil` of heap bits, by the recursor. -/
+noncomputable def hintNoRead (h : Hint) : Bool :=
+  Hint.rec (fun _ _ => true) (fun _ _ _ _ => true) (fun _ _ _ => true) (fun _ _ _ _ _ _ _ => true)
+    (fun _ _ _ _ _ => true) (fun _ _ => true) (fun b _ _ _ => destNoHeap b) (fun _ _ => true) (fun _ _ => true)
+    (fun _ _ => true) (fun _ => true) h
+
+/-- An atom reading no heap word but by a `load` (`hintNoRead`), by the recursor. -/
+noncomputable def atomNoRead (a : Atom) : Bool :=
+  Atom.rec (fun _ _ => true) (fun _ _ _ => true) (fun _ _ _ => true) (fun _ _ => true)
+    (fun _ _ _ => true) (fun _ _ => true) (fun _ _ _ => true) (fun _ _ _ _ _ => true)
+    (fun _ _ => true) (fun _ _ _ _ _ => true) (fun _ _ => true)
+    (fun h => hintNoRead h) (fun _ _ => true) a
 
 /-- **A statement without heap hints whose callees pass `p`**, by the recursors. -/
 noncomputable def quickS (p : FnId → Bool) (s : Stmt) : Bool :=
@@ -165,24 +178,25 @@ noncomputable def quickA (p : FnId → Bool) (as : List (List Stmt)) : Bool :=
     (fun f _ _ => p f) (fun _ f _ => p f) (fun _ fs _ _ => fs.all p) (fun _ => true)
     true (fun _ _ b bs => b && bs) true (fun _ _ b bs => b && bs) as
 
-/-- **A statement's callees pass `p`**, by the recursors. -/
+/-- **A statement's callees pass `p`**, its atoms reading no heap word but by a `load` (`atomNoRead`), by
+the recursors. -/
 noncomputable def calleesS (p : FnId → Bool) (s : Stmt) : Bool :=
   Stmt.rec (motive_1 := fun _ => Bool) (motive_2 := fun _ => Bool) (motive_3 := fun _ => Bool)
-    (fun _ => true) (fun _ _ _ bz bn => bz && bn) (fun _ _ ba => ba)
+    (fun a => atomNoRead a) (fun _ _ _ bz bn => bz && bn) (fun _ _ ba => ba)
     (fun f _ _ => p f) (fun _ f _ => p f) (fun _ fs _ _ => fs.all p) (fun _ => true)
     true (fun _ _ b bs => b && bs) true (fun _ _ b bs => b && bs) s
 
-/-- **A block's callees pass `p`**, by the recursors. -/
+/-- **A block's callees pass `p`**, its atoms reading no heap word but by a `load`, by the recursors. -/
 noncomputable def calleesR (p : FnId → Bool) (ss : List Stmt) : Bool :=
   Stmt.rec_1 (motive_1 := fun _ => Bool) (motive_2 := fun _ => Bool) (motive_3 := fun _ => Bool)
-    (fun _ => true) (fun _ _ _ bz bn => bz && bn) (fun _ _ ba => ba)
+    (fun a => atomNoRead a) (fun _ _ _ bz bn => bz && bn) (fun _ _ ba => ba)
     (fun f _ _ => p f) (fun _ f _ => p f) (fun _ fs _ _ => fs.all p) (fun _ => true)
     true (fun _ _ b bs => b && bs) true (fun _ _ b bs => b && bs) ss
 
-/-- Arms' callees pass `p`, by the recursors. -/
+/-- Arms' callees pass `p`, their atoms reading no heap word but by a `load`, by the recursors. -/
 noncomputable def calleesA (p : FnId → Bool) (as : List (List Stmt)) : Bool :=
   Stmt.rec_2 (motive_1 := fun _ => Bool) (motive_2 := fun _ => Bool) (motive_3 := fun _ => Bool)
-    (fun _ => true) (fun _ _ _ bz bn => bz && bn) (fun _ _ ba => ba)
+    (fun a => atomNoRead a) (fun _ _ _ bz bn => bz && bn) (fun _ _ ba => ba)
     (fun f _ _ => p f) (fun _ f _ => p f) (fun _ fs _ _ => fs.all p) (fun _ => true)
     true (fun _ _ b bs => b && bs) true (fun _ _ b bs => b && bs) as
 

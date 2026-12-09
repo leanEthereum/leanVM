@@ -252,39 +252,33 @@ theorem validOfTok : ValidOfTok := by
     obtain ⟨k, hkn, hk, hkj, hkf⟩ := keccakStepsInRun_get r.n Registers.initial hrun j hj
     have hkj' : kIdx guestProgram r.img k = j := hkj
     rw [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hj, Option.getD_some]
-    obtain ⟨pc, fp, op, hrg, hop, himgk⟩ := himg k hkn _ hk hkf
+    obtain ⟨pc, fp, op, hfpM, hrg, hop, himgk⟩ := himg k hkn _ hk hkf
     rw [hrg] at hk hkf ⊢
     obtain ⟨ins, tok, out, imm, f, rfl⟩ := op_keccak hC hop hkf
-    have hty := hR.typed k hkn pc fp _ hk hop
-    have hx := hR.exact k hkn pc fp ins tok out imm f hk hop
+    have hty := hR.typed k hkn pc fp _ hfpM hk hop
+    have hx := hR.exact k hkn pc fp ins tok out imm f hfpM hk hop
     rw [hkj'] at hty hx
-    obtain ⟨hcl, htl, hol, hko, hsw0, hwr⟩ := hx
+    obtain ⟨hcl, -, hol, hko, hsw0, hwr⟩ := hx
     obtain ⟨-, -, -, hmoreT, hlinkT⟩ := hty
     obtain ⟨imsg, -, iwr, imore⟩ := himgk
     rw [kFree_ksRef hj]
     have hcont : ∀ w, f.linked = true → τ (fp + tok) = some w → kPred ks j = some w := by
       intro w hl hw
       have hex : ∃ k w, ContAt guestProgram C r.img τ k w ∧ kIdx guestProgram r.img k = j :=
-        ⟨k, w, ⟨pc, fp, ins, tok, out, imm, f, hk, hop, hl, hw⟩, hkj'⟩
+        ⟨k, w, ⟨pc, fp, ins, tok, out, imm, f, hfpM, hk, hop, hl, hw⟩, hkj'⟩
       have hsel : contRef guestProgram C r.img τ j = some hex.choose_spec.choose := by
         rw [contRef]
         split_ifs
         rfl
       obtain ⟨k0, hc0, hk0⟩ := contRef_spec hsel
-      obtain ⟨pc0, fp0, ins0, tok0, out0, imm0, f0, hr0, hop0, -, hw0⟩ := hc0
-      have hk0n : k0 < r.n := by
-        by_contra hge
-        have := kIdx_lt (lt_of_lt_of_le hkn (Nat.le_of_not_lt hge)) hk (fetch_keccak hC hop) hr0
-        omega
+      obtain ⟨pc0, fp0, ins0, tok0, out0, imm0, f0, hfp0M, hr0, hop0, -, hw0⟩ := hc0
       obtain rfl : k0 = k := kIdx_inj hr0 (fetch_keccak hC hop0) hk (fetch_keccak hC hop) (hk0.trans hkj'.symm)
       rw [hk] at hr0
       obtain ⟨hpc0, hfp0⟩ := Registers.mk.inj (Option.some.inj hr0)
       obtain rfl : pc = pc0 := gpow_inj (pc_lt hC hop) (pc_lt hC hop0) hpc0
       rw [hop] at hop0
       cases hop0
-      have hx0 := hR.exact k0 hk0n pc fp0 ins tok out imm f (by rw [hk, hfp0]) hop
-      obtain rfl : fp = fp0 := gpow_inj (by unfold maxCells at htl; omega)
-        (by have := hx0.2.1; unfold maxCells at this; omega) hfp0
+      obtain rfl : fp = fp0 := gpow_inj (by unfold maxCells at hfpM; omega) (by unfold maxCells at hfp0M; omega) hfp0
       rw [hw] at hw0
       have hct : contRef guestProgram C r.img τ j = some w := by rw [hsel, ← hw0]
       rw [hks, kPred_ksRef_eq hj]

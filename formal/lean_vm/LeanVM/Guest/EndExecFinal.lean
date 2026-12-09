@@ -30,7 +30,7 @@ public import LeanVM.Guest.EndExec
 import LeanVM.Guest.EndExecYWit
 import LeanVM.Guest.EndExecYAl
 import LeanVM.Guest.EndExecYKeep
-import LeanVM.Guest.EndExecTok
+public import LeanVM.Guest.EndExecTok
 import LeanVM.Guest.EndExecJumpCells
 import LeanVM.Guest.Bridge.ProgAl
 import LeanVM.Guest.Bridge.WitSound
@@ -171,7 +171,7 @@ the cells the hints use (`hintsUsed_alignA`), a `KECCAK`'s cells in the referenc
 tracks' invariant `YFin` (the witness streams' cursor `YCur`, the bump pointer `YAlloc` and the tokens `YTok`,
 kept, `keepY_alignA`, `keepY_allocA_guest`, `keepY_tok`, and started, `initY_cur`, `initY_alloc`, `initY_tok`,
 each given the others' premises by `KeepY.and`, `InitY.and`), each frame an honest instance (`coreHonAll_X`),
-and the tokens' part of each instruction from `YTok` (`tokAll_of`), but for the heap's (`TokHeap`).
+and the tokens' part of each instruction from `YTok` (`tokAll_of`).
 From it `honestAdvice_complete`, and `guestExecution_complete_holds` is `Statement/`'s
 `GuestExecutionComplete`, the statement's witness generation (`guestExecution`) being `guestRun honestAdvice`
 (`prover_guestExecution_eq`).
@@ -220,11 +220,11 @@ theorem assembled :
       ResTop allCerts alignA ∧ TermNode allCerts :=
   assemble (A := alignA) CoreMode.coreFacts
 
-/-- **`ExecGaps`**, every proved part wired in, the heap's part of the tokens (`TokHeap`) given. -/
-theorem execGaps (hH : TokHeap allCerts (XOf YFin)) :
+/-- **`ExecGaps`**, every proved part wired in, the reference run's `KECCAK` table and token map given. -/
+theorem execGaps (hT : RefRunExists) :
     ExecGaps allCerts Fn.«main».modeCert Mode.guestE0 (XOf YFin) (fun _ ↦ ProAt) :=
   have h := assembled
-  ExecGaps.ofR (A := alignA) h.1 CoreMode.mainOk_core Budget.mainExactHyp
+  ExecGaps.ofR (A := alignA) h.1 CoreMode.mainOk_core Budget.mainExactHyp hT
     (hintAlloc_alignA sizesAt_guest allocReady_guest fun _ _ h ↦ h.2.1)
     (hintWitness_alignA (witCells_alignA witPtrRes_guest) pushShape fun _ _ h ↦ h.1)
     (hintComputed_alignA extraRef_alignA)
@@ -236,12 +236,11 @@ theorem execGaps (hH : TokHeap allCerts (XOf YFin)) :
     (InitY.and (initY_cur alignA) (InitY.and (initY_alloc alignA) initY_tok))
     (coreHonAll_X h.1 h.2.1 Bridge.progAl Bridge.alignA_main
       jumpCells_at alLayout_alignA (fun _ _ h ↦ by rw [Bridge.alignA_of h]; rfl) anyLink_ok)
-    (tokAll_of h.1 (fun _ _ h ↦ h.2.2) hH)
+    (tokAll_of h.1 (fun _ _ h ↦ h.2.2))
 
 /-- **The executor runs the guest program to completion on the guest's advice.** -/
-theorem honestAdvice_complete (hH : TokHeap allCerts (XOf YFin)) :
-    AdviceComplete honestAdvice :=
-  honestExecution_complete_on_accepted_children (execGaps hH)
+theorem honestAdvice_complete (hT : RefRunExists) : AdviceComplete honestAdvice :=
+  honestExecution_complete_on_accepted_children (execGaps hT)
 
 /-! ## The statement's witness generation -/
 
@@ -252,7 +251,6 @@ theorem prover_guestAdvice_eq {bytecode : List K} (h : bytecode.length = 2 ^ 23)
   rw [guestAdvice, honestAdvice, guestStreams, ProverGuest.honestPushes_eq,
     Hints.honestStreams,
     honestPushes_len (b' := bytecodeShape) (by rw [h, bytecodeShape, List.length_replicate])]
-  rfl
 
 /-- **The statement's execution of the guest is `guestRun honestAdvice`.** -/
 theorem prover_guestExecution_eq (s : NodeStatement) (w : NodeWitness) :
@@ -261,11 +259,11 @@ theorem prover_guestExecution_eq (s : NodeStatement) (w : NodeWitness) :
   rw [prover_guestAdvice_eq (bytecode := bytecodeWords guestProgram) End.bytecode_length]
 
 /-- **The executor runs the guest program to completion on the statement's advice**: `Statement/`'s
-`GuestExecutionComplete`, the field `guestExecutionComplete` of `Statement.Theorems`. -/
-theorem guestExecution_complete_holds (hH : TokHeap allCerts (XOf YFin)) :
-    Completeness.GuestExecutionComplete :=
+`GuestExecutionComplete`, the field `guestExecutionComplete` of `Statement.Theorems`, given the reference run's
+`KECCAK` table and token map (`RefRunExists`). -/
+theorem guestExecution_complete_holds (hT : RefRunExists) : Completeness.GuestExecutionComplete :=
   fun s w hrel hlim ↦
-    let ⟨t, he, hv, hkx, hsz⟩ := honestAdvice_complete hH s w hrel hlim
+    let ⟨t, he, hv, hkx, hsz⟩ := honestAdvice_complete hT s w hrel hlim
     ⟨t, (prover_guestExecution_eq s w).trans he, hv, hkx, hsz⟩
 
 end LeanVM.Guest.EndExec

@@ -456,7 +456,8 @@ theorem semFns_ok : ∀ c ∈ semFns, SemFnOk c := by
       hag hB.holds
   · intro r hr I hI σ bufs kids hIt Cf hfind hsm hxpre hxpost _ _ hwo σ' hag hvg hB
     exact lrpLoop_semAt hr (lmQ_all hr I hI) hIt hfind (by rw [hsm]; exact hs.2)
-      (by rw [CoreMode.vgK, Program.id_of_find? hfind]; rfl) hxpre hxpost hwo hag hvg hB.holds
+      (by rw [CoreMode.vgK, Program.id_of_find? hfind]; rfl) hxpre hxpost
+      (hwo (FnReg.semWo_of_level_repeats _ (by simp [semWo]))) hag hvg hB.holds
 
 end
 

@@ -164,7 +164,7 @@ noncomputable def replayFp {κ : ℕ} (L : MemoryImage κ) (f : ℕ) (args rets 
 /-- **What the decoder takes from the schemes and the claim lists**: on every valid execution, at
 its located relation along the replayed frame map, the hinted values read at the positions `P` fit
 the leanXMSS and leanSPHINCS checks' rows (`B1.Main.XFitsV`, `B1.Main.SFitsV`) and `sp_layer`'s
-calls are its relation (`B1.Main.LayerAt`); the leanSPHINCS check's statement
+calls are in its relation (`B1.Main.LayerAt`); the leanSPHINCS check's statement
 (`B1.Main.SphincsSoundV`) and the claim lists'. -/
 structure DecoderObligations (P : DecoderPcs) : Prop where
   xmss : ∀ input (t : Execution guestProgram), ValidExecution guestProgram input t →

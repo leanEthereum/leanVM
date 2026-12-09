@@ -10,6 +10,7 @@ module
 public import LeanVM.Guest.B1.Digest.AnyBody
 public import LeanVM.Guest.B1.Digest.AnyLoopPlaced
 public import LeanVM.Guest.B1.Digest.ListWords
+public import LeanVM.Guest.B1.Digest.KidsEvery
 import LeanVM.Guest.B1.Digest.CompleteSmall
 import LeanVM.Guest.B1.Digest.Range
 import LeanVM.Guest.B1.Da.AtBase
@@ -596,18 +597,20 @@ theorem an_kidsPopsOk (o : ℕ → ℕ) (n : ℕ) (σ : Val) : KidsPopsOk (anyCa
     · simp only [decide_eq_false_iff_not, not_not] at h
       rw [h]; rfl
 
-/-- **`child_claim_list_any` is complete, placed, by a tree of honest shape popping its claims' indices,
-within `anyB`**: a child's `0 < n < 2^23` claims at slots `o j < L < 2^23` of the caller's table at `g^eP`,
-their coverage slots at `g^rg` marked `base · g^j` (`ChildMem`), among the caller's words; any digest (a
-free reader). -/
-theorem child_claim_list_any_completeAtTB (fs : FnId → ℕ) (cert : FnId → V → ℕ) {Lin : Layout}
+/-- **`child_claim_list_any_completeAtTB` by a tree satisfying `Every Q`**, `Q` holding at the node and its callees'
+trees satisfying it (`hK`). -/
+theorem child_claim_list_any_completeAtTBQ (fs : FnId → ℕ) (cert : FnId → V → ℕ) {Lin : Layout}
     {eP rg L n : ℕ} {o : ℕ → ℕ} {cells : List E} {base : E} (hn0 : 0 < n) (hn : n < 2 ^ 23) (hL : L < 2 ^ 23)
     (hmem : ∀ rd, MemL rd Lin → ChildMem rd rg eP L n o cells (fun j => base * gen ^ j))
     (hR2 : ∀ j < n, RegionL Lin (rg + o j))
-    (hR3 : ∀ j < n, ∀ c < claimCells, RegionL Lin (eP + claimCells * o j + c)) (d0 d1 : E) :
+    (hR3 : ∀ j < n, ∀ c < claimCells, RegionL Lin (eP + claimCells * o j + c)) (d0 d1 : E)
+    {Q : Reader → FnId → Val → Prop} (hQf : ∀ rd σ, Q rd fn_idx% «child_claim_list_any» σ)
+    (hK : ∀ c0, KidsDTBR fs cert 23 (anKids Lin eP rg L n c0 base d0 d1)
+      (fun rd => (anPss o n).map fun p t => t.pops coreProgram rd = p ∧ t.Every (Q rd)) (anBs fs n)) :
     CompleteAtDTBR fs cert 23 fn_idx% «child_claim_list_any» Lin
       [gen ^ eP, gen ^ rg, base, gen ^ L, gen ^ bigsOf n, gen ^ groupsOf n, gen ^ (n % claimGroup)]
-      (Returns [d0, d1]) (fun rd t => anyHonest n t ∧ t.pops coreProgram rd = idxPops o 0 n) (anyB fs n) := by
+      (Returns [d0, d1])
+      (fun rd t => (anyHonest n t ∧ t.pops coreProgram rd = idxPops o 0 n) ∧ t.Every (Q rd)) (anyB fs n) := by
   obtain ⟨hst, haddrs, hall, hnl, hnd⟩ := anSelOf_parts n
   have hbufL : ∀ c0, bufL c0 [keccakState * frames n] [List.replicate (keccakState * frames n) (0 : E)] =
       [(c0, List.replicate (keccakState * frames n) 0)] := fun _ => rfl
@@ -619,9 +622,9 @@ theorem child_claim_list_any_completeAtTB (fs : FnId → ℕ) (cert : FnId → V
     (vs := [.n (val% «child_claim_list_any» "s10#0"), .n (val% «child_claim_list_any» "s10#0[1]")]) hst haddrs
     [keccakState * frames n] (fun _ => [List.replicate (keccakState * frames n) 0]) (fun _ => by simp)
     (fun fp => anKids Lin eP rg L n (fp + fs fn_idx% «child_claim_list_any») base d0 d1) (AnQ o n)
-    (fun rd => (anPss o n).map fun p t => t.pops coreProgram rd = p) (anBs fs n)
+    (fun rd => (anPss o n).map fun p t => t.pops coreProgram rd = p ∧ t.Every (Q rd)) (anBs fs n)
     (kidsBoundL fs (anKids Lin eP rg L n 0 base d0 d1) (anBs fs n))
-    (fun fp => an_kidsDTBR fs cert hn hL hmem hR2 hR3 d0 d1) (fun fp => (hKB _).le)
+    (fun fp => hK _) (fun fp => (hKB _).le)
     (fun fp rd => by unfold anKids anPss; split_ifs <;> simp)
     (fun fp k hk _ i hi => by
       rw [anKids_lin k hk] at hi
@@ -642,8 +645,15 @@ theorem child_claim_list_any_completeAtTB (fs : FnId → ℕ) (cert : FnId → V
   obtain ⟨σ, ks, rfl, hQ, hcs, hlen, hkT⟩ := hH
   obtain ⟨hQa, hCa, hC2a, hfc, hsk⟩ := hQ
   have hr17 : n % claimGroup < 17 := Nat.mod_lt _ (by decide)
-  refine ⟨⟨σ, ks, rfl, hQa, fun fn es vs hf hw => (hcs fn es vs hf hw).trans hfc,
-    by rw [← hfc]; exact hlen.trans (by unfold anPss; split_ifs <;> simp [anyTs]), ?_⟩, ?_⟩
+  have hkv := hv
+  obtain ⟨fn0, hf0, -, es0, vs0, hw0, -, -, hk0⟩ := hkv
+  rw [an_find] at hf0
+  obtain rfl := Option.some.inj hf0
+  rw [hcs _ es0 vs0 an_find hw0, hfc] at hk0
+  refine ⟨⟨⟨σ, ks, rfl, hQa, fun fn es vs hf hw => (hcs fn es vs hf hw).trans hfc,
+    by rw [← hfc]; exact hlen.trans (by unfold anPss; split_ifs <;> simp [anyTs]), ?_⟩, ?_⟩,
+    Tree.every_node.mpr ⟨hQf rd σ, everyKids_of_kidsT_and _ _ ks hk0 (by rw [hfc] at hkT; exact hkT)
+      (by rw [← hfc]; exact hlen.trans (by simp))⟩⟩
   · refine kidsT_true fun T hT t => ?_
     simp only [anyTs, List.mem_cons, List.not_mem_nil, or_false] at hT
     rcases hT with rfl | rfl | rfl <;> trivial
@@ -669,8 +679,25 @@ theorem child_claim_list_any_completeAtTB (fs : FnId → ℕ) (cert : FnId → V
         · rw [ite_eq_left (hC2.mpr h1), ite_eq_left h1]
         · rw [ite_eq_right (fun h => h1 (hC2.mp h)), ite_eq_right h1]
       · rw [ite_eq_right (fun h => h0 (hC1.mp h)), ite_eq_right h0]
-    rw [hsel, splice_flatND _ hnd, hsk, popsKids_of_kidsT hk hkT (an_kidsPopsOk o n σ)]
+    rw [hsel, splice_flatND _ hnd, hsk, popsKids_of_kidsT hk (kidsT_map_left hkT) (an_kidsPopsOk o n σ)]
     exact an_pops o
+
+/-- **`child_claim_list_any` is complete, placed, by a tree of honest shape popping its claims' indices,
+within `anyB`**: a child's `0 < n < 2^23` claims at slots `o j < L < 2^23` of the caller's table at `g^eP`,
+their coverage slots at `g^rg` marked `base · g^j` (`ChildMem`), among the caller's words; any digest (a
+free reader). -/
+theorem child_claim_list_any_completeAtTB (fs : FnId → ℕ) (cert : FnId → V → ℕ) {Lin : Layout}
+    {eP rg L n : ℕ} {o : ℕ → ℕ} {cells : List E} {base : E} (hn0 : 0 < n) (hn : n < 2 ^ 23) (hL : L < 2 ^ 23)
+    (hmem : ∀ rd, MemL rd Lin → ChildMem rd rg eP L n o cells (fun j => base * gen ^ j))
+    (hR2 : ∀ j < n, RegionL Lin (rg + o j))
+    (hR3 : ∀ j < n, ∀ c < claimCells, RegionL Lin (eP + claimCells * o j + c)) (d0 d1 : E) :
+    CompleteAtDTBR fs cert 23 fn_idx% «child_claim_list_any» Lin
+      [gen ^ eP, gen ^ rg, base, gen ^ L, gen ^ bigsOf n, gen ^ groupsOf n, gen ^ (n % claimGroup)]
+      (Returns [d0, d1]) (fun rd t => anyHonest n t ∧ t.pops coreProgram rd = idxPops o 0 n) (anyB fs n) :=
+  (child_claim_list_any_completeAtTBQ fs cert hn0 hn hL hmem hR2 hR3 d0 d1 (Q := fun _ _ _ => True)
+    (fun _ _ => trivial) fun _ => kidsDTBR_monoV _ _ _ _ (an_kidsDTBR fs cert hn hL hmem hR2 hR3 d0 d1)
+      fun i _ _ _ _ t _ _ _ _ _ _ _ h => getD_map_imp (fun _ hp => ⟨hp, Tree.every_true t⟩) i h).mono le_rfl
+    fun _ _ h => h.1
 
 end Placed
 

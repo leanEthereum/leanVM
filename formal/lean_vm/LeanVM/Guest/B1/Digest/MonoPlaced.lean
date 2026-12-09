@@ -11,6 +11,7 @@ public import LeanVM.Guest.B1.Digest.MonoSel
 public import LeanVM.Guest.B1.Digest.MonoHonest
 public import LeanVM.Guest.B1.Digest.MonoLastPlaced
 public import LeanVM.Guest.B1.Digest.ListWords
+public import LeanVM.Guest.B1.Digest.KidsEvery
 import LeanVM.Guest.B1.Digest.ChainKids
 import LeanVM.Guest.B1.Da.AtBase
 import LeanVM.Guest.B1.Common.Find
@@ -277,18 +278,20 @@ theorem loadHolds_eq {rd : Reader} {p : E} {off : ℕ} {v w : E} (h1 : LoadHolds
     (h2 : LoadHolds rd p off w) : v = w :=
   Option.some.inj (h1.2.symm.trans h2.2)
 
-/-- **`child_claim_list_mono` is complete, placed, by a tree of honest shape popping its claims' gaps, within
-`monoB`**: `0 < n < 2^23` claims of a child's list held by the caller's words at increasing slots `o j` below `L`
-(`ChildMem`, marks `base`), their slots and cells among the caller's words, any digest `[d0, d1]` (a free
-reader). -/
-theorem child_claim_list_mono_completeAtTB (fs : FnId → ℕ) (cert : FnId → V → ℕ) {Lin : Layout}
+/-- **`child_claim_list_mono_completeAtTB` by a tree satisfying `Every Q`**, `Q` holding at the node and its callees'
+trees satisfying it (`hK`). -/
+theorem child_claim_list_mono_completeAtTBQ (fs : FnId → ℕ) (cert : FnId → V → ℕ) {Lin : Layout}
     {eP rg L n : ℕ} {o : ℕ → ℕ} {cells : List E} {base : E} (hn0 : 0 < n) (hn : n < 2 ^ 23) (hL : L < 2 ^ 23)
     (hmem : ∀ rd, MemL rd Lin → ChildMem rd rg eP L n o cells (fun _ => base))
     (hinc : ∀ j < n, mStart o j ≤ o j) (hend : mStart o n ≤ L) (hR2 : ∀ j < n, RegionL Lin (rg + o j))
-    (hR3 : ∀ j < n, ∀ c < claimCells, RegionL Lin (eP + claimCells * o j + c)) (d0 d1 : E) :
+    (hR3 : ∀ j < n, ∀ c < claimCells, RegionL Lin (eP + claimCells * o j + c)) (d0 d1 : E)
+    {Q : Reader → FnId → Val → Prop} (hQf : ∀ rd σ, Q rd fn_idx% «child_claim_list_mono» σ)
+    (hK : ∀ c0, KidsDTBR fs cert 23 (monoKids Lin eP rg L n c0 o base d0 d1)
+      (fun rd => (monoPss o n).map fun p t => t.pops coreProgram rd = p ∧ t.Every (Q rd)) (monoBs fs n)) :
     CompleteAtDTBR fs cert 23 fn_idx% «child_claim_list_mono» Lin
       [gen ^ eP, gen ^ rg, base, gen ^ L, gen ^ bigsOf n, gen ^ groupsOf n, gen ^ (n % claimGroup)]
-      (Returns [d0, d1]) (fun rd t => monoHonest n t ∧ t.pops coreProgram rd = gapPops o 0 n) (monoB fs n) := by
+      (Returns [d0, d1])
+      (fun rd t => (monoHonest n t ∧ t.pops coreProgram rd = gapPops o 0 n) ∧ t.Every (Q rd)) (monoB fs n) := by
   have hn' := split_eq n
   have hc17 : n % claimGroup < claimGroup := Nat.mod_lt _ (by decide)
   have ha23 : bigsOf n < 2 ^ 23 := by simp only [bigsOf]; omega
@@ -305,9 +308,10 @@ theorem child_claim_list_mono_completeAtTB (fs : FnId → ℕ) (cert : FnId → 
     (vs := [.n (val% «child_claim_list_mono» "s7#0"), .n (val% «child_claim_list_mono» "s7#0[1]")]) hst haddrs
     [monoRec * frames n] (fun _ => [monoBuf n o rg eP]) (fun _ => by simp [monoBuf_length])
     (fun fp => monoKids Lin eP rg L n (fp + fs fn_idx% «child_claim_list_mono») o base d0 d1)
-    (fun _ σ => monoQR n o σ) (fun rd => (monoPss o n).map fun p t => t.pops coreProgram rd = p) (monoBs fs n)
+    (fun _ σ => monoQR n o σ)
+    (fun rd => (monoPss o n).map fun p t => t.pops coreProgram rd = p ∧ t.Every (Q rd)) (monoBs fs n)
     (kidsBoundL fs (monoKids Lin eP rg L n 0 o base d0 d1) (monoBs fs n))
-    (fun fp => monoKids_complete fs cert hL hn hmem hinc hend hR2 hR3 d0 d1) (fun fp => (hKB _).le)
+    (fun fp => hK _) (fun fp => (hKB _).le)
     (fun fp rd => by unfold monoKids monoPss; split_ifs <;> simp)
     (fun fp k hk _ i hi => by
       rw [monoKids_lin k hk] at hi
@@ -321,8 +325,15 @@ theorem child_claim_list_mono_completeAtTB (fs : FnId → ℕ) (cert : FnId → 
   · refine key.monoV (by rw [mono_kidsBound]) fun rd t rets hv hT => ?_
     obtain ⟨σ, ks, rfl, ⟨hQ, hcalls, hwalk, ρ, hσ, hg⟩, hcs, hlen, hkT⟩ := hT
     have hpl : (monoPss o n).length ≤ 3 := by unfold monoPss; split_ifs <;> simp
-    refine ⟨⟨σ, ks, rfl, hQ, fun fn es vs hf hw => (hcs fn es vs hf hw).trans hcalls,
-      by rw [← hcalls]; exact hlen.trans (by simp only [List.length_map]; exact hpl), kidsT_all fun T hT t => ?_⟩, ?_⟩
+    have hk0 : Tree.KidsValid coreProgram rd σ (monoCalls n σ) ks := by
+      obtain ⟨fn0, hf0, -, es0, vs0, hw0, -, -, hk0⟩ := hv
+      rw [mb_find, Option.some.injEq] at hf0
+      subst hf0
+      rwa [hcs _ es0 vs0 mb_find hw0, hcalls] at hk0
+    refine ⟨⟨⟨σ, ks, rfl, hQ, fun fn es vs hf hw => (hcs fn es vs hf hw).trans hcalls,
+      by rw [← hcalls]; exact hlen.trans (by simp only [List.length_map]; exact hpl), kidsT_all fun T hT t => ?_⟩, ?_⟩,
+      Tree.every_node.mpr ⟨hQf rd σ, everyKids_of_kidsT_and _ _ ks hk0 (by rw [hcalls] at hkT; exact hkT)
+        (by rw [← hcalls]; exact hlen.trans (by simp))⟩⟩
     · simp only [monoTs, List.mem_cons, List.not_mem_nil, or_false] at hT
       rcases hT with rfl | rfl | rfl <;> trivial
     obtain ⟨fn', hf', -, es, vs, hw, -, -, hkv⟩ := hv
@@ -347,7 +358,7 @@ theorem child_claim_list_mono_completeAtTB (fs : FnId → ℕ) (cert : FnId → 
           rw [h]; rfl
         · simp only [decide_eq_false_iff_not, not_not] at h
           rw [h]; rfl
-    rw [popsKids_of_kidsT hkv hkT hok]
+    rw [popsKids_of_kidsT hkv (kidsT_map_left hkT) hok]
     subst hσ
     obtain ⟨p0, p1, p2⟩ := mbSel_pops
     unfold mbSelOf monoPss
@@ -574,6 +585,23 @@ theorem child_claim_list_mono_completeAtTB (fs : FnId → ℕ) (cert : FnId → 
         rw [h1', h2]
         exact hplace 1 claimBig (fun j => by show (gapsW o 0 (gOf n)).getD j 0 = _; rw [gOf, ite_eq_right ha])
           (by simp only [claimGroup, claimBig] at hn' ⊢; omega) (by omega) e he
+
+/-- **`child_claim_list_mono` is complete, placed, by a tree of honest shape popping its claims' gaps, within
+`monoB`**: `0 < n < 2^23` claims of a child's list held by the caller's words at increasing slots `o j` below `L`
+(`ChildMem`, marks `base`), their slots and cells among the caller's words, any digest `[d0, d1]` (a free
+reader). -/
+theorem child_claim_list_mono_completeAtTB (fs : FnId → ℕ) (cert : FnId → V → ℕ) {Lin : Layout}
+    {eP rg L n : ℕ} {o : ℕ → ℕ} {cells : List E} {base : E} (hn0 : 0 < n) (hn : n < 2 ^ 23) (hL : L < 2 ^ 23)
+    (hmem : ∀ rd, MemL rd Lin → ChildMem rd rg eP L n o cells (fun _ => base))
+    (hinc : ∀ j < n, mStart o j ≤ o j) (hend : mStart o n ≤ L) (hR2 : ∀ j < n, RegionL Lin (rg + o j))
+    (hR3 : ∀ j < n, ∀ c < claimCells, RegionL Lin (eP + claimCells * o j + c)) (d0 d1 : E) :
+    CompleteAtDTBR fs cert 23 fn_idx% «child_claim_list_mono» Lin
+      [gen ^ eP, gen ^ rg, base, gen ^ L, gen ^ bigsOf n, gen ^ groupsOf n, gen ^ (n % claimGroup)]
+      (Returns [d0, d1]) (fun rd t => monoHonest n t ∧ t.pops coreProgram rd = gapPops o 0 n) (monoB fs n) :=
+  (child_claim_list_mono_completeAtTBQ fs cert hn0 hn hL hmem hinc hend hR2 hR3 d0 d1 (Q := fun _ _ _ => True)
+    (fun _ _ => trivial) fun _ => kidsDTBR_monoV _ _ _ _ (monoKids_complete fs cert hL hn hmem hinc hend hR2 hR3 d0 d1)
+      fun i _ _ _ _ t _ _ _ _ _ _ _ h => getD_map_imp (fun _ hp => ⟨hp, Tree.every_true t⟩) i h).mono le_rfl
+    fun _ _ h => h.1
 
 end Placed
 

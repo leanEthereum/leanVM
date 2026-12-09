@@ -135,6 +135,22 @@ theorem ccPops_any_eq {os : List ℕ} (hinc : Hints.increasing os = false) (hn :
   simp only [idxPops, List.getElem_map, List.getElem_range, Nat.zero_add]
   rw [List.getD_eq_getElem _ _ hj, gen_pow_count (by have := hb j hj; rw [List.getD_eq_getElem _ _ hj] at this; omega)]
 
+/-- Child `c`'s leanXMSS list digest is its claims' cells'. -/
+theorem hKid_cx_cells {c : ℕ} (hc : c < w.children.length) :
+    [(hKid s w c).cx.1, (hKid s w c).cx.2] = digestCells (Protocol.KeccakHash.keccak256
+      (Value.Keccak.cellsBytes (w.children[c].statement.claims.xmss.flatMap digestCells))) := by
+  rw [show (hKid s w c).cx = digestHalves (claimListDigest w.children[c].statement.claims.xmss) from
+    getD_map_lt _ _ _ hc, claimList_cells]
+  rfl
+
+/-- Child `c`'s leanSPHINCS list digest is its claims' cells'. -/
+theorem hKid_cs_cells {c : ℕ} (hc : c < w.children.length) :
+    [(hKid s w c).cs.1, (hKid s w c).cs.2] = digestCells (Protocol.KeccakHash.keccak256
+      (Value.Keccak.cellsBytes (w.children[c].statement.claims.sphincs.flatMap digestCells))) := by
+  rw [show (hKid s w c).cs = digestHalves (claimListDigest w.children[c].statement.claims.sphincs) from
+    getD_map_lt _ _ _ hc, claimList_cells]
+  rfl
+
 /-- **Child `c`'s leanXMSS list is complete**, on the walk the honest prover takes, by a tree popping its slots' pushes. -/
 theorem kidTB_hXP (cert : FnId → V → ℕ) (hA : ChildDigestAny fs cert) (hMo : ChildDigestMono fs cert)
     (hl : GuestLimits s w) {c : ℕ} (hc : c < w.children.length) {SB : FnId → ℕ}
@@ -238,7 +254,7 @@ theorem kidTB_hXP (cert : FnId → V → ℕ) (hA : ChildDigestAny fs cert) (hMo
         simp only [hmono, Bool.false_eq_true, ↓reduceIte] at this
         rw [loadHolds_mul_gen_pow, Nat.add_zero] at this
         rw [loadHolds_mul_gen_pow, Nat.add_zero]
-        exact this, hcl rd hM j hj⟩) hR2 hR3 hLS (hKid s w c).cx.1 (hKid s w c).cx.2
+        exact this, hcl rd hM j hj⟩) hR2 hR3 hLS (hKid s w c).cx.1 (hKid s w c).cx.2 (hKid_cx_cells hc)
     refine this.mono le_rfl fun _ _ h => ⟨h.1, h.2.trans ?_⟩
     rw [← hlenO]
     exact ccPops_any_eq (by rw [← hmono]; rfl) hn63 hbnd
@@ -256,7 +272,7 @@ theorem kidTB_hXP (cert : FnId → V → ℕ) (hA : ChildDigestAny fs cert) (hMo
       (fun rd hM j hj => ⟨hlt j hj, by
         have := hmk rd hM j hj
         simp only [hmono, ↓reduceIte, pow_zero, mul_one] at this
-        exact this, hcl rd hM j hj⟩) hR2 hR3 hLS (hKid s w c).cx.1 (hKid s w c).cx.2
+        exact this, hcl rd hM j hj⟩) hR2 hR3 hLS (hKid s w c).cx.1 (hKid s w c).cx.2 (hKid_cx_cells hc)
     refine this.mono le_rfl fun _ _ h => ⟨h.1, h.2.trans ?_⟩
     rw [← hlenO]
     exact ccPops_mono_eq (by rw [← hmono]; rfl) hn63 hbnd
@@ -373,7 +389,7 @@ theorem kidTB_hSP (cert : FnId → V → ℕ) (hA : ChildDigestAny fs cert) (hMo
         simp only [hmono, Bool.false_eq_true, ↓reduceIte] at this
         rw [loadHolds_mul_gen_pow, Nat.add_zero] at this
         rw [loadHolds_mul_gen_pow, Nat.add_zero]
-        exact this, hcl rd hM j hj⟩) hR2 hR3 hLS (hKid s w c).cs.1 (hKid s w c).cs.2
+        exact this, hcl rd hM j hj⟩) hR2 hR3 hLS (hKid s w c).cs.1 (hKid s w c).cs.2 (hKid_cs_cells hc)
     refine this.mono le_rfl fun _ _ h => ⟨h.1, h.2.trans ?_⟩
     rw [← hlenO]
     exact ccPops_any_eq (by rw [← hmono]; rfl) hn63 hbnd
@@ -391,7 +407,7 @@ theorem kidTB_hSP (cert : FnId → V → ℕ) (hA : ChildDigestAny fs cert) (hMo
       (fun rd hM j hj => ⟨hlt j hj, by
         have := hmk rd hM j hj
         simp only [hmono, ↓reduceIte, pow_zero, mul_one] at this
-        exact this, hcl rd hM j hj⟩) hR2 hR3 hLS (hKid s w c).cs.1 (hKid s w c).cs.2
+        exact this, hcl rd hM j hj⟩) hR2 hR3 hLS (hKid s w c).cs.1 (hKid s w c).cs.2 (hKid_cs_cells hc)
     refine this.mono le_rfl fun _ _ h => ⟨h.1, h.2.trans ?_⟩
     rw [← hlenO]
     exact ccPops_mono_eq (by rw [← hmono]; rfl) hn63 hbnd

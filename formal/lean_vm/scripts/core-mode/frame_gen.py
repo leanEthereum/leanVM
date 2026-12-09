@@ -164,9 +164,10 @@ def fnData(D, n, cuts):
     """The function's `FFun` literal, its callees' packs, and the walk (with its cut states)."""
     f = D['fns'][n]
     rt = ROUTE[n]
-    O_, S_ = set(rt['O']), set(rt['S'])
     OT = set(INF.ot.get(n, ()))
     tk = dict(tsig=INF.tsig(f['entry']), tsigs=TSIGS, OT=OT, ST=set(rt.get('ST') or ()) | set(INF.st.get(n, ())))
+    # the word stores (`pairS`, the pairing's less its token stores)
+    O_, S_ = set(rt['O']), set(rt['S']) - tk['ST']
     F, entry, ln, _, tgt, nzr = RUN.inputs(D, n, RUN.own_nz(D, n, O_ - OT, S_, sigT=SIGT, **tk))
     w = FR.Walk(F, entry, ln, SIGT[entry], SIGT, f['hints'], nzr, tgt, O_ - OT, D['halt'], S=S_, **tk)
     w.cutAt = set(cuts)
@@ -216,7 +217,7 @@ def fnData(D, n, cuts):
     callsT = dat(MG.trie({k: names[('frameCallee', k)] for k in tcalls}, lambda x: x))
     # its tokens (`Fn.«k».tsig`), every function's (`CoreMode.tsigAll`, `Pack/Tokens.lean`), its oracle's data loads and
     # token oracle
-    tsigOwn = entry in TSIGS
+    tsigOwn = entry in TSIGS or entry in HTOK
     olT = '(offs_list%% %s)' % O if not OT else '(data%% %s)' % lst(sorted(O_ - OT))
     if cutT == '.nil':
         # one `frame_fn%` (`CoreMode/FrameLit.lean`): the clauses that are not the defaults
@@ -372,7 +373,7 @@ def csigNames():
 
 
 def pairSTWritten():
-    """Whether the pairing's modules define the token stores (`Fn.«k».pairST`, `pair.py`)."""
+    """Whether the pairing's modules define the token reads and stores (`Fn.«k».pairOT`, `pairST`, `pair.py`)."""
     for d in ('Gen', 'GenPair'):
         for f in glob.glob(os.path.join(FD.ROOT, 'CoreMode', d, '**', '*.lean'), recursive=True):
             if '.pairST' in open(f, encoding='utf-8').read(): return True
@@ -385,26 +386,40 @@ def tokensModule(D, routed):
     byentry = {}
     for n, f in sorted(D['fns'].items()): byentry.setdefault(f['entry'], f['ns'])
     out = []
-    for pc, (tin, tout) in sorted(TSIGS.items()):
-        out.append('/-- `%s`: its entry cells passed a token and return cells returning one. -/\n'
-                   'noncomputable def Fn.«%s».tsig : CoreMode.TSig := ⟨%s, %s⟩\n\n' % (byentry[pc], byentry[pc], lst(tin), lst(tout)))
+    for pc in sorted(set(TSIGS) | set(HTOK)):
+        k = byentry[pc]
+        tin, tout = TSIGS.get(pc, ((), ()))
+        fs = ['tin := %s' % lst(tin), 'tout := %s' % lst(tout)]
+        if pc in HTOK:
+            h, defs, np_, nr = HTOK[pc]
+            out.extend(defs)
+            # `lsig`'s instance on its own lines, its fields aligned
+            fs += ['h :=%s' % h, 'np := %d' % np_, 'nr := %d' % nr]
+        out.append('/-- `%s`: its entry cells passed a token and return cells returning one, its heap cells holding one. '
+                   '-/\nnoncomputable def Fn.«%s».tsig : CoreMode.TSig :=\n  { %s }\n\n' % (k, k, ', '.join(fs)))
     seen = set()
-    for n, ot in sorted(INF.ot.items()):
+    for n, ot in sorted(INF.ot.items()) if not pairSTWritten() else ():
+        # the token oracle, the walk's, until the pairing names it (`pair.py`)
         k = D['fns'][n]['ns']
         if not ot or k in seen: continue
         seen.add(k)
         out.append('/-- `%s`: the reads of its pairing\'s oracle that load a token. -/\n'
                    'noncomputable def Fn.«%s».pairOT : Exec.Trie Unit := CoreMode.offsT %s\n\n' % (k, k, lst(sorted(ot))))
-    # each function's signature less its token cells, which `TSig` lists apart
-    tsigK = {byentry[pc]: pc for pc in TSIGS}
+    # each function's signature less its token cells, which `TSig` lists apart: its frame cells (`sigLess`), its heap
+    # cells (`sigLessH`)
+    tsigK = {byentry[pc]: pc for pc in set(TSIGS) | set(HTOK)}
     for k in csigNames():
         if k in tsigK:
+            G = 'Fn.«%s».csig' % k
+            if tsigK[k] in TSIGS: G = 'CoreMode.sigLess %s Fn.«%s».tsig' % (G, k)
+            if tsigK[k] in HTOK: G = 'CoreMode.sigLessH (%s) Fn.«%s».tsig.h' % (G, k) if ' ' in G else \
+                'CoreMode.sigLessH %s Fn.«%s».tsig.h' % (G, k)
             out.append('/-- `%s`: its signature less its token cells. -/\nnoncomputable def Fn.«%s».csigT : Mode.Sig :=\n'
-                       '  CoreMode.sigLess Fn.«%s».csig Fn.«%s».tsig\n\n' % ((k,) * 4))
+                       '  %s\n\n' % (k, k, G))
         else:
             out.append('noncomputable def Fn.«%s».csigT : Mode.Sig := Fn.«%s».csig\n' % (k, k))
     if not pairSTWritten():
-        # the token stores, the walk's (`tokens.py`), until the pairing names them; they stay among its stores
+        # the token stores, the walk's (`tokens.py`), until the pairing names them
         seen = set()
         for n in routed:
             k = D['fns'][n]['ns']
@@ -416,12 +431,44 @@ def tokensModule(D, routed):
                'noncomputable def CoreMode.tsigAll : Trie CoreMode.TSig :=\n  CoreMode.tsigTrie %s\n\n'
                '/-- A function\'s tokens, by its entry pc. -/\n'
                'noncomputable def CoreMode.tsigAt (pc : Nat) : CoreMode.TSig := CoreMode.tsigOf CoreMode.tsigAll pc\n\n'
-               % lst(sorted(TSIGS), lambda pc: '(%d, Fn.«%s».tsig)' % (pc, byentry[pc])))
+               % lst(sorted(set(TSIGS) | set(HTOK)), lambda pc: '(%d, Fn.«%s».tsig)' % (pc, byentry[pc])))
     return (header('LeanVM.Guest.CoreMode.Pack.Tokens', 'The functions\' tokens and token oracles (`tokens.py`).') +
-            'public import LeanVM.Guest.CoreMode.Frame\npublic import LeanVM.Guest.CoreMode.PairDefs\n' +
+            'public import LeanVM.Guest.CoreMode.Core\npublic import LeanVM.Guest.CoreMode.Frame\n'
+            'public import LeanVM.Guest.CoreMode.PairDefs\n' +
             ''.join('public import LeanVM.Guest.CoreMode.Sig.«%s»\n' % g for g in sigModules()) + '\n'
             'namespace LeanVM.Guest\n\nopen LeanVM.Guest.Exec\n\n@[expose] public section\n\n' + ''.join(out) +
             'end\n\nend LeanVM.Guest\n')
+
+
+# the functions' heap cells holding a token (`TSig.h`), by entry pc: the token view's sets of the heap signature
+# (`HSig.view true`, `HSig.tset`) as Lean with its auxiliary declarations, the parameter and returned word counts
+HTOK = {}
+SET_FIELDS = ('pre', 'preR', 'preP', 'prePR', 'post', 'postR', 'postP', 'postPR', 'postQ')
+
+
+def htok(D, routed):
+    """`HTOK` of the functions `routed` whose certificate has a token view naming a cell (`callc.py`, `loopcc.py`)."""
+    import callc, loopcc, heapc, emitc
+    import infer as I
+    certs = {}
+    for R in (callc.results()[0], loopcc.results()[0]):
+        certs.update((k, r['cert']) for k, r in R.items())
+    out = {}
+    for n in routed:
+        f = D['fns'][n]
+        k = f['ns']
+        if k not in certs or f['entry'] in out:
+            continue
+        V = heapc.view(certs[k].sig, True)
+        if not any(getattr(V, x) for x in SET_FIELDS):
+            continue
+        G = heapc.HSig(**{x: getattr(V, x) for x in SET_FIELDS})
+        ax = emitc.Aux()
+        rn = lambda s: re.sub(r'\bsig_(\w+)', 'Fn.«%s».tsig_\\1' % k, s)
+        params, body = I.CORE[k]
+        nr = next((len(s[1]) for s in body if s[0] == 'ret'), 0)
+        out[f['entry']] = (rn(emitc.lsig(G, ax)), ['noncomputable ' + rn(d) + '\n' for d in ax.defs], len(params), nr)
+    return out
 
 
 def funDef(D, n, lit, defs):
@@ -462,6 +509,7 @@ def main(argv):
     global INF
     INF = tokens.of(tokens.infer(routed, ROUTE))
     TSIGS.clear(); TSIGS.update(INF.tsigs())
+    HTOK.clear(); HTOK.update(htok(D, routed))
     SIGT.clear(); SIGT.update(INF.sigsT(D['fsig']))
     files[TOKENS] = tokensModule(D, routed)
     def one_pack(item):

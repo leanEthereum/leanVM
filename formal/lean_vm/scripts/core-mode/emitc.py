@@ -1800,8 +1800,23 @@ class Solver:
 
 # ---- one function
 
-# the values holding a token (`HCert.tv`), by function (`tokens.py`'s token loads and stores, `tokvals.py`)
+# the values holding a token (`HCert.tv`) and the heap entries holding one (`HSig.tk`), by function (`infer.heap_kinds`)
 TV = {}
+TOK = {}
+# a kinded solve's misses by pass (word, token), by function: the last solve's (`infer.heap_kinds`' repair)
+MISS = {}
+
+
+def marks(name, G):
+    """`HSig.tk` of signature `G` (`name`'s own or a caller's copy of it): its entries `TOK[name]` marks, a cell
+    `('cell', c)` among `pre` and `post`, a run `('run', r, _)` among `preR` and `postR`."""
+    tk = set()
+    for m in TOK.get(name, ()):
+        if m[0] == 'cell':
+            tk |= {(f, i) for f, l in ((0, G.pre), (3, G.post)) for i, c in enumerate(l) if c == m[1]}
+        elif m[0] == 'run':
+            tk |= {(f, i) for f, l in ((1, G.preR), (4, G.postR)) for i, r in enumerate(l) if r == m[1]}
+    return sorted(tk)
 
 
 def kinded(k, sigs):
@@ -1816,6 +1831,9 @@ def solve(k, P, sigs, sigOf, fa_extra=()):
     (`kinded`), the word pass at the signatures' word views, then the token pass at their token views
     (`HCert.atK`), the reads, residuals and loaded words shared."""
     params, body = I.CORE[k][0], I.arm_body(k)
+    if TOK:
+        for g, G in sigs.items():
+            G.tk = marks(g, G)
     H = C.HCert(sigs[k])
     H.fas = C.fa_pairs(I.CORE[k][1]) + list(fa_extra)
     H.dups = sorted(getattr(P, 'dups', ()))
@@ -1832,7 +1850,9 @@ def solve(k, P, sigs, sigOf, fa_extra=()):
     S = Solver(k, P, None, sigs)
     S.miss = []
     pas = None
+    MISS[k] = {}
     for kappa in (False, True):
+        nm = len(S.miss)
         Hk = C.atK(H, kappa)
         if kappa:
             # the token pass's witnesses into `H.callsT`, `H.retsT`
@@ -1842,6 +1862,7 @@ def solve(k, P, sigs, sigOf, fa_extra=()):
         X_ = C.X(dict(I.POWS), Hk, C.sigK(kappa, sigOf), params, S)
         S.X = X_
         p = run_pass(X_, params, body)
+        MISS[k][kappa] = S.miss[nm:]
         if pas is None:
             pas = p
         else:

@@ -213,7 +213,7 @@ theorem run_retok {κ' : ℕ} {r : Ref} {C : Ctx} {τ : ℕ → Option ℕ} {img
 /-- **`RunRetok`.** -/
 theorem runRetok : RunRetok := by
   intro r C τ κ' img' hC hty hκ hrun hfr hag htk
-  exact run_retok hC (fun k hk pc fp op _ ↦ hty k hk pc fp op) hκ hrun hfr hag htk
+  exact run_retok hC hty hκ hrun hfr hag htk
 
 end
 

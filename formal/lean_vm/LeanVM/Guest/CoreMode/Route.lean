@@ -460,13 +460,14 @@ theorem selGo_cell {j : ℕ} {c : V → ℕ} {D : FnV} (h : valCell (B2C.cellJ j
 
 /-- **A function's part in the semantic contracts**, its callees `en`: `main` has none, nor tokens; and it is one whose
 obligations are proved by hand (`FnReg.semFns`), its runs exempt from the static checks among those its entry allows,
-the runs those proofs take as written at entry (`FnReg.semReqOf`) among its heap signature's,
-the frame run cells a contract may name guaranteed at return but in a loop (`faNeedK`), or neither it nor a callee has one and no run of it is exempt. -/
+the runs those proofs take as written at entry (`FnReg.semReqOf`) among its heap signature's, its certificate a word's
+pass with no token value if those proofs ask it (`FnReg.semWo`), the frame run cells a contract may name guaranteed at return but in a loop (`faNeedK`), or neither it nor a callee has one and no run of it is exempt. -/
 noncomputable def semB (en : List (FnId × ℕ)) (Cf : CFun) : Bool :=
   (!Cf.X.main || ((FnReg.semOf Cf.fn.id).isNone && Cf.frame.tsig.none)) &&
     match FnReg.semFns.lookup Cf.fn.id with
     | some x => Cf.xpre.all x.1 && Cf.xpost.all x.2 && (Cf.fn.loop || !faTail Cf || faNeedK Cf) &&
-        ((FnReg.semReqOf Cf.fn.id).all fun q ↦ Cf.H.sig.preR.any q.eqK) && Cf.H.wordOnly
+        ((FnReg.semReqOf Cf.fn.id).all fun q ↦ Cf.H.sig.preR.any q.eqK) &&
+        (!FnReg.semWo.contains Cf.fn.id || Cf.H.wordOnly)
     | none => Cf.xpre.isEmpty && Cf.xpost.isEmpty && (FnReg.semOf Cf.fn.id).isNone &&
         en.all fun p ↦ (FnReg.semOf p.1).isNone
 
@@ -572,15 +573,19 @@ theorem CfOk.semNone {Cf : CFun} (h : CfOk Cf) (hn : FnReg.semFns.lookup Cf.fn.i
 
 /-- **The exempt runs of a function on the hand-proved list** are among those its entry allows, but in a loop
 frame run cells its semantic contract may name are guaranteed at return (`faNeed`), the runs its proofs take as
-written at entry are its heap signature's, and its certificate is a word's pass with no token value. -/
+written at entry are its heap signature's, and its certificate is a word's pass with no token value if its proofs ask
+it. -/
 theorem CfOk.semX {Cf : CFun} (h : CfOk Cf) {x : (CRun → Bool) × (CRun → Bool)}
     (hx : FnReg.semFns.lookup Cf.fn.id = some x) :
     (∀ q ∈ Cf.xpre, x.1 q = true) ∧ (∀ q ∈ Cf.xpost, x.2 q = true) ∧
       (Cf.fn.loop || !faTail Cf || faNeed Cf) = true ∧ (∀ q ∈ FnReg.semReqOf Cf.fn.id, q ∈ Cf.H.sig.preR) ∧
-      Cf.H.wordOnly = true := by
+      (Cf.fn.id ∈ FnReg.semWo → Cf.H.wordOnly = true) := by
   obtain ⟨j, -, -, -, -, -, -, hsb⟩ := h
   simp only [semB, hx, Bool.and_eq_true, List.all_eq_true, faNeedK_eq] at hsb
-  refine ⟨hsb.2.1.1.1.1, hsb.2.1.1.1.2, hsb.2.1.1.2, fun q hq ↦ ?_, hsb.2.2⟩
+  refine ⟨hsb.2.1.1.1.1, hsb.2.1.1.1.2, hsb.2.1.1.2, fun q hq ↦ ?_, fun hw ↦ ?_⟩
+  swap
+  · have h2 := hsb.2.2
+    rwa [List.contains_iff_mem.mpr hw, Bool.not_true, Bool.false_or] at h2
   obtain ⟨q', hq', he⟩ := List.any_eq_true.mp (hsb.2.1.2 q hq)
   rwa [CRun.eqK_iff.mp he]
 

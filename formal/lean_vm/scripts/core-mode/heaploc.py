@@ -59,6 +59,19 @@ HEAPC = {
     'child_claim_list_mono': 'a cell of a made-up run at a load (`der`)',
 }
 
+
+
+def in_heapc(k):
+    """Whether `k`'s heap check is `heapOkC`'s: one of `HEAPC`, or a certificate with a token pass (`callc.affected`),
+    which the items do not check."""
+    if k in HEAPC:
+        return True
+    import callc
+    import infer as I_
+    TV, TOK = I_.heap_kinds()
+    return callc.affected(k, TV, TOK)
+
+
 import fnrules  # noqa: E402
 # (`opening_first`'s specializations)
 HEAPC.update({k: "a pointer run's needed offsets not from `0` (`rngOf`): its stored run's windows"
@@ -2555,7 +2568,7 @@ def functions(only=None):
     import callc
     for R, loop in results():
         for k in sorted(R):
-            if only and k not in only or k in HEAPC:
+            if only and k not in only or in_heapc(k):
                 continue
             H = R[k]['cert']
             sigs = {I.callee(f): h for f, h in R[k]['cs'].items()}
@@ -2656,7 +2669,7 @@ def collect(only=None):
     """The functions every certificate of which the encoding covers, as `Text`s; the others' reasons. Each function on
     its own, in worker processes (`pmap.py`), the longest bodies first."""
     from pmap import pmap
-    ks = {k for R, _ in results() for k in R if (not only or k in only) and k not in HEAPC}
+    ks = {k for R, _ in results() for k in R if (not only or k in only) and not in_heapc(k)}
     ks = sorted(ks, key=lambda k: -len(I.CORE[k][1]))
     fns, why = [], {}
     import heap

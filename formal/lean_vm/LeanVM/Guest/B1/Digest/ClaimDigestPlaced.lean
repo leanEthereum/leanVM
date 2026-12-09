@@ -25,7 +25,8 @@ The body is a straight run, a branch on `n_g + 1` (the empty message's hash, or 
 `claim_list_chain`) and a straight run (`cd_body`); under a valuation it runs `cdSel0` (no claim)
 or `cdSel1` (`cd_walk`). `claim_list_digest_completeAtTB`: `completeAt_selDTBR` at the valuation of
 `cdRef`'s names (`cdRho`) that the memory's relation gives, the chain by
-`claim_list_chain_completeAtTB`, `list_split` within its static bound.
+`claim_list_chain_completeAtTB`, `list_split` within its static bound; the digest `[d0, d1]` is the cells', so
+the empty list's node returns the empty string's digest (`clQ`).
 -/
 
 namespace LeanVM.Guest.B1.Digest
@@ -120,6 +121,12 @@ theorem cdσ (ρ : CdName → E) :
   ⟨by kernel_rfl, by kernel_rfl, by kernel_rfl, by kernel_rfl, by kernel_rfl, by kernel_rfl, by kernel_rfl,
     by kernel_rfl⟩
 
+/-- The returned words are the digest's names. -/
+theorem cdσ_rets (ρ : CdName → E) :
+    cdMap.sig ρ (.n (val% «claim_list_digest» "s3#0")) = ρ .d0 ∧
+    cdMap.sig ρ (.n (val% «claim_list_digest» "s3#0[1]")) = ρ .d1 :=
+  ⟨by kernel_rfl, by kernel_rfl⟩
+
 private theorem cd_callsOk (rd : Reader) : Cmd.CallsOk (coreProgram.Rel rd) rd cdRef.body :=
   ⟨⟨Cmd.callsOk_of_noCalls _ (by decide +kernel), fun _ _ => Iff.rfl, fun _ _ => Iff.rfl, trivial, trivial,
     trivial⟩, trivial, trivial⟩
@@ -134,7 +141,7 @@ noncomputable def cdKids (Lin : Layout) (eP n : ℕ) (d0 d1 : E) : List Kid :=
         Lin, Returns [d0, d1]⟩]
 
 /-- **`claim_list_digest` is complete, placed, by a tree of honest shape, within `clB`**: `n < 2^23`
-claims' cells at `g^eP` among the caller's words, any digest `[d0, d1]` (a free reader). -/
+claims' cells at `g^eP` among the caller's words, their digest `[d0, d1]`. -/
 theorem claim_list_digest_completeAtTB (fs : FnId → ℕ) (cert : FnId → V → ℕ) {Lin : Layout} {eP n : ℕ}
     {cells : List E} (hn : n < 2 ^ 23) (hl : cells.length = claimCells * n)
     (hLe : ∀ rd, MemL rd Lin → ReadsAt rd (gen ^ eP) cells) (hRe : ∀ i < cells.length, RegionL Lin (eP + i))
@@ -148,7 +155,8 @@ theorem claim_list_digest_completeAtTB (fs : FnId → ℕ) (cert : FnId → V �
       iterK fs SK fn_idx% «claim_list_chain_loop2» + fs fn_idx% «claim_list_chain_loop2»))
     (hT0 : TotalLe coreProgram fs fn_idx% «claim_list_tail__L0» (fun _ => SB fn_idx% «claim_list_tail__L0»))
     (hT1 : TotalLe coreProgram fs fn_idx% «claim_list_tail__L1» (fun _ => SB fn_idx% «claim_list_tail__L1»))
-    (d0 d1 : E) :
+    {d0 d1 : E}
+    (hd : [d0, d1] = Protocol.KeccakHash.digestCells (Protocol.KeccakHash.keccak256 (Keccak.cellsBytes cells))) :
     CompleteAtDTB fs cert 23 fn_idx% «claim_list_digest» Lin [gen ^ eP, gen ^ n] (Returns [d0, d1])
       (Budget.NodeHonest coreProgram fn_idx% «claim_list_digest» (clQ n) (clCalls n) (clBufs n) (clTs n))
       (clB fs SB SK n) := by
@@ -225,7 +233,8 @@ theorem claim_list_digest_completeAtTB (fs : FnId → ℕ) (cert : FnId → V �
   obtain ⟨hp, -, hh⟩ := Map.checkC_bwd_at (m := cdMap) (pos := []) (kret := fun x => x = [d0, d1])
     (cd_linked : cdMap.checkC Fn.«claim_list_digest».core cdRef = true) rfl hsat rfl (cd_callsOk rd)
   obtain ⟨s0, s1, s3, s10, s11, s12, s13, s14⟩ := cdσ (cdRho (gen ^ eP) (gen ^ n) b g r d0 d1 tn run)
-  simp only [cdRho] at s0 s1 s3 s10 s11 s12 s13 s14
+  obtain ⟨r0, r1⟩ := cdσ_rets (cdRho (gen ^ eP) (gen ^ n) b g r d0 d1 tn run)
+  simp only [cdRho] at s0 s1 s3 s10 s11 s12 s13 s14 r0 r1
   set σ := cdMap.sig (cdRho (gen ^ eP) (gen ^ n) b g r d0 d1 tn run)
   have hC : σ cdC = 0 ↔ n = 0 := by rw [s3, word_one]; exact gen_add_one_eq_zero (by omega)
   obtain ⟨-, -, -, -, -, d0', d1'⟩ := cd_shape
@@ -235,7 +244,7 @@ theorem claim_list_digest_completeAtTB (fs : FnId → ℕ) (cert : FnId → V �
     · rw [filterMap_callSF _ d0', c0']; rfl
     · rw [filterMap_callSF _ d1', c1']; rfl
   refine ⟨σ, hp, by rw [cd_walk, hsel σ hC], hh, by split_ifs <;> simp [b0, b1],
-    by split_ifs <;> simp [b0, b1, bases], ?_, ?_, ⟨⟨s1, fun h => ?_⟩, hfc⟩⟩
+    by split_ifs <;> simp [b0, b1, bases], ?_, ?_, ⟨⟨s1, fun h => ?_, fun h => ?_⟩, hfc⟩⟩
   · rw [hfc]
     by_cases h0 : n = 0
     · simp only [cdKids, clCalls, h0, ↓reduceIte] at ho ⊢
@@ -253,6 +262,11 @@ theorem claim_list_digest_completeAtTB (fs : FnId → ℕ) (cert : FnId → V �
     split_ifs <;> simp [o0, o1]
   · obtain ⟨hb, hg, hr⟩ := hnz h
     exact ⟨s10.trans hb, s11.trans hg, s12.trans hr⟩
+  · have h0 : n = 0 := by
+      rw [s1, ← pow_zero gen] at h
+      exact gen_pow_inj (lt_trans hn (by decide)) (by decide) h
+    rw [r0, r1, hd, List.eq_nil_of_length_eq_zero (by rw [hl, h0, Nat.mul_zero] : cells.length = 0)]
+    rfl
 
 end
 end LeanVM.Guest.B1.Digest

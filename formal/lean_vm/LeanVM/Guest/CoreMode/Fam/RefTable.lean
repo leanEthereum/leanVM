@@ -134,19 +134,26 @@ theorem prev_of_retok {r : Ref} {τ : ℕ → Option ℕ} (hret : RetokOk r τ k
 
 Stated, no theorem assumes them. -/
 
-/-- **The reference run typed by `τ`** (`Mode.RefTok.typed`): each instruction of its first `n` steps reads or
+/-- **The reference run typed by `τ`** (`Mode.RefTok.typed`): each instruction of its first `n` steps, at its frame
+below `maxCells`, reads or
 writes as a word only cells `τ` gives no token, a copy's two cells one token or none (`Mode.OpTyped`). The core
 route's "token slots hold only tokens" typing is to give it. -/
 def RunTyped (r : Ref) (C : Ctx) (τ : ℕ → Option ℕ) : Prop :=
-  ∀ k < r.n, ∀ pc fp op, run guestProgram r.img k Registers.initial = some ⟨g ^ pc, g ^ fp⟩ →
-    C.ops[pc]? = some op → Mode.OpTyped τ (LeanVM.Prover.Exec.refMem r.img) fp (Mode.kIdx guestProgram r.img k) op
+  ∀ k < r.n, ∀ pc fp op, fp < LeanVM.Prover.Exec.maxCells →
+    run guestProgram r.img k Registers.initial = some ⟨g ^ pc, g ^ fp⟩ → C.ops[pc]? = some op → Mode.OpTyped τ (LeanVM.Prover.Exec.refMem r.img) fp (Mode.kIdx guestProgram r.img k) op
 
 /-- **A run typed by `τ` reads no token word**: an image agreeing with the reference's off the cells `τ` gives a
-token, holding one word at the cells of each token, runs as the reference does. Generic in the image: the ISA's
-`KECCAK` step reads nothing, every other read of a token cell is a copy's. -/
+token, holding one word at the cells of each token, runs as the reference does, on a reference of at most `2^28`
+words whose run takes its `n` steps at frames below `maxCells`. Generic in the image: the ISA's `KECCAK` step reads
+nothing, every other read of a token cell is a copy's. The run must take its steps: a failed step's guard can read
+two words of one token. The frames must be the executor's: a `DEREF` whose pointer cell lies past `2^64 - 1` at
+every exponent of its frame reads `0` on `refMem`, so `Mode.OpTyped` says nothing of the cell it reads. -/
 def RunRetok : Prop :=
   ∀ (r : Ref) (C : Ctx) (τ : ℕ → Option ℕ) {κ' : ℕ} (img' : MemoryImage κ'),
-    Ctx.of guestProgram r.adv = .ok C → RunTyped r C τ →
+    Ctx.of guestProgram r.adv = .ok C → RunTyped r C τ → r.κ ≤ 28 →
+    run guestProgram r.img r.n Registers.initial ≠ none →
+    (∀ k < r.n, ∀ rg : Registers K, run guestProgram r.img k Registers.initial = some rg →
+      ∃ fp < LeanVM.Prover.Exec.maxCells, rg.fp = g ^ fp) →
     (∀ c, τ c = none → img'.read (addressOfIndex c) = r.img.read (addressOfIndex c)) →
     (∀ c c' w, τ c = some w → τ c' = some w →
       (img'.read (addressOfIndex c)).isSome ∧ img'.read (addressOfIndex c) = img'.read (addressOfIndex c')) →
@@ -182,6 +189,7 @@ hold with every token word replaced by its creator's. -/
 def RetokExists : Prop :=
   ∀ (r : Ref) (C : Ctx) (τ : ℕ → Option ℕ) (Vh : ℕ → Vector UInt8 18),
     Ctx.of guestProgram r.adv = .ok C → RunTyped r C τ → r.OkPre →
+    run guestProgram r.img r.n Registers.initial ≠ none →
     ∃ r' : Ref, r'.iv = r.iv ∧ r'.s = r.s ∧ r'.w = r.w ∧ r'.n = r.n ∧ r'.κ = r.κ ∧
       (∀ c, τ c = none → r'.img.read (addressOfIndex c) = r.img.read (addressOfIndex c)) ∧
       (∀ k ≤ r.n, run guestProgram r'.img k Registers.initial = run guestProgram r.img k Registers.initial) ∧

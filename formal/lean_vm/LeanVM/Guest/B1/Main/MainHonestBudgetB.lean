@@ -27,7 +27,7 @@ import LeanVM.Guest.Value.Bits
 /-!
 # `main` on an honest run, for the budget
 
-`mainPredsH w Pd Pvs`: `main`'s callees' predicates, of honest shape on its claim lists' digests,
+`mainPredsH iv s w Pd Pvs`: `main`'s callees' predicates, of honest shape on its claim lists' digests,
 each child's and `aggregate_claims`; `Pd` on `da_verify`'s, `Pvs c` on child `c`'s
 `verify_sub`'s.
 -/
@@ -40,10 +40,15 @@ open LeanVM.Guest.B1 (LowDef DisjL Within CompleteAtDT Returns)
 
 @[expose] public section
 
+/-- The children's claims as `aggregate_claims` batches them. -/
+abbrev hKids (iv : Digest256) (w : NodeWitness) : List ChildClaims :=
+  w.children.map fun c ↦ ⟨statementDigest iv c.statement, c.freshClaim, c.statement.deferredClaim⟩
+
 /-- **`main`'s callees' predicates for the budget.** -/
-def mainPredsH (s : NodeStatement) (w : NodeWitness) (Pd : Tree → Prop) (Pvs : ℕ → Tree → Prop) :
+def mainPredsH (iv : Digest256) (s : NodeStatement) (w : NodeWitness) (Pd : Tree → Prop) (Pvs : ℕ → Tree → Prop) :
     MainPreds :=
-  ⟨clHonest s.claims.xmss.length, clHonest s.claims.sphincs.length, Pd, aggHonest w.children.length w.batchingHints,
+  ⟨clHonest s.claims.xmss.length, clHonest s.claims.sphincs.length, Pd,
+    aggHonest w.children.length (hKids iv w) w.batchingHints,
     L5Hinted w (fun c => ccHonest (hKid s w c).ex (hMonoX s w c))
       (fun c => ccHonest (hKid s w c).es (hMonoS s w c)) Pvs⟩
 
@@ -70,10 +75,6 @@ open LeanVM.Guest.B1 (CompleteAtD Returns bufL)
 @[expose] public section
 
 variable (fs : FnId → ℕ) (fp : ℕ) {iv : Digest256} {s : NodeStatement} {w : NodeWitness}
-
-/-- The children's claims as `aggregate_claims` batches them. -/
-abbrev hKids (iv : Digest256) (w : NodeWitness) : List ChildClaims :=
-  w.children.map fun c ↦ ⟨statementDigest iv c.statement, c.freshClaim, c.statement.deferredClaim⟩
 
 /-- **`main`'s words hold every child's words** where `aggregate_claims` reads them. -/
 theorem hkids_words {bytecode : List K} (hbl : bytecode.length = 2 ^ bytecodeVars)
@@ -166,7 +167,7 @@ theorem mainGoalAgTBRE (cert : FnId → V → ℕ) (SB SK : FnId → ℕ)
         [gen ^ (hm fs fp iv s w).nc, (hm fs fp iv s w).a394, (hm fs fp iv s w).a400,
           (hm fs fp iv s w).a406, (hm fs fp iv s w).a417,
           (hm fs fp iv s w).et * word 133823759239872512 0] (Returns [])
-        (fun rd t => (aggHonest (hm fs fp iv s w).nc w.batchingHints t ∧
+        (fun rd t => (aggHonest (hm fs fp iv s w).nc (hKids iv w) w.batchingHints t ∧
           t.pops coreProgram rd = Hints.batchPushes w.batchingHints) ∧ t.Every (ExactAt coreProgram rd))
         (aggB fs SB SK (hm fs fp iv s w).nc) := by
   intro hnc
@@ -243,9 +244,9 @@ structure ClStatics (fs : FnId → ℕ) (SB SK : FnId → ℕ) : Prop where
 tree of honest shape, within `clB`.** -/
 theorem mainGoalClTB {i : ℕ} (hi : i < 2) {L : List Claim} {dups : List Claim}
     (he : (hOwn iv s w).getD i [] = L.flatMap digestCells ++ dups.flatMap digestCells) (hn : L.length < 2 ^ 23)
-    {SB SK : FnId → ℕ} (hS : ClStatics fs SB SK) (d : Digest256) :
+    {SB SK : FnId → ℕ} (hS : ClStatics fs SB SK) :
     CompleteAtDTB fs cert 23 fn_idx% «claim_list_digest» (hLmain fs fp iv s w)
-      [gen ^ mfB fs fp iv s w i, gen ^ L.length] (Returns (digestCells d)) (clHonest L.length)
+      [gen ^ mfB fs fp iv s w i, gen ^ L.length] (Returns (digestCells (claimListDigest L))) (clHonest L.length)
       (clB fs SB SK L.length) := by
   have hl : (L.flatMap digestCells).length = claimCells * L.length :=
     mf_length_flatMap digestCells (fun _ => rfl) L
@@ -256,7 +257,7 @@ theorem mainGoalClTB {i : ℕ} (hi : i < 2) {L : List Claim} {dups : List Claim}
       exact (readsAt_append'.mp h1).1)
     (fun k hk => B1.Da.regionL_of_mem (List.mem_append_left _ (mf_mem fs fp iv s w (i := i) (by omega)))
       (by rw [he, List.length_append]; omega))
-    hS.ls hS.l0 hS.l1 hS.l2 hS.t0 hS.t1 _ _
+    hS.ls hS.l0 hS.l1 hS.l2 hS.t0 hS.t1 (by rw [claimList_cells]; rfl)
 
 /-- **`claim_list_digest` on the leanXMSS table's declared claims.** -/
 theorem mainGoalClXTB (hL : GuestLimits s w) {SB SK : FnId → ℕ} (hS : ClStatics fs SB SK) :
@@ -266,7 +267,7 @@ theorem mainGoalClXTB (hL : GuestLimits s w) {SB SK : FnId → ℕ} (hS : ClStat
     simp only [Coverage.planSlots] at this
     omega
   exact mainGoalClTB fs cert fp iv s w (i := 0) (by omega) (dups := (xPlan s w).duplicates)
-    (by rw [← List.flatMap_append]; rfl) hn hS _
+    (by rw [← List.flatMap_append]; rfl) hn hS
 
 /-- **`claim_list_digest` on the leanSPHINCS table's declared claims.** -/
 theorem mainGoalClSTB (hL : GuestLimits s w) {SB SK : FnId → ℕ} (hS : ClStatics fs SB SK) :
@@ -276,7 +277,7 @@ theorem mainGoalClSTB (hL : GuestLimits s w) {SB SK : FnId → ℕ} (hS : ClStat
     simp only [Coverage.planSlots] at this
     omega
   exact mainGoalClTB fs cert fp iv s w (i := 1) (by omega) (dups := (sPlan s w).duplicates)
-    (by rw [← List.flatMap_append]; rfl) hn hS _
+    (by rw [← List.flatMap_append]; rfl) hn hS
 
 end
 end LeanVM.Guest.B1.Main

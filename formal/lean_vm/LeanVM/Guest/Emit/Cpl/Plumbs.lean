@@ -34,6 +34,7 @@ open LeanVM.Guest.B2C LeanVM.Guest.Core LeanVM.Guest.Memory LeanVM.Guest.Emit.Cp
 section
 
 variable {κ : ℕ} {X : Ctx} {L : MemoryImage κ} {fp : ℕ} {E : List EInstr} {code : List OffsetInstruction}
+  {P : Registers K → Prop}
 
 /-- The fixed cells hold their words. -/
 def StatOk (q : Q) (L : MemoryImage κ) (fp : ℕ) : Prop :=
@@ -90,7 +91,7 @@ theorem gp_mul (a b : ℕ) : ofK (addressOfIndex a) * ofK (addressOfIndex b) = o
 theorem seg_plumb1 (hc : CodeOk X E code) {fin : St} (hfin : Sfx E fin) (hnf : NoFail fin)
     {q : Q} (hS : StatOk q L fp) (hhd : ∃ v, L.read (addressOfIndex (fp + 0)) = some v)
     {p : Plumb} (hpk : plumbOk1 X q p = true) {st : St} (hg : Grows (plumb1 X p st) fin) :
-    Seg X L fp st (plumb1 X p st) 0 := by
+    Seg X L fp P st (plumb1 X p st) 0 := by
   cases p with
   | const c k0 k1 =>
       simp only [plumb1, setConst, fileUnless, Bool.cond_false] at hg ⊢
@@ -110,20 +111,20 @@ theorem seg_plumb1 (hc : CodeOk X E code) {fin : St} (hfin : Sfx E fin) (hnf : N
       rw [Nat.add_zero] at ho
       obtain ⟨v0, hv0⟩ := hhd
       have hg' := Grows.congr hg rfl rfl
-      have h1 : Seg X L fp st (freshW q st) 0 := Seg.keeps (keeps_freshW q st) fun h ↦ by rw [freshW_sc]; exact h
-      have h2 : Seg X L fp (freshW q st) (put (.deref q 0 0 .fp) (freshW q st)) 0 :=
+      have h1 : Seg X L fp P st (freshW q st) 0 := Seg.keeps (keeps_freshW q st) fun h ↦ by rw [freshW_sc]; exact h
+      have h2 : Seg X L fp P (freshW q st) (put (.deref q 0 0 .fp) (freshW q st)) 0 :=
         seg_put hc (sfx_of (grows_put _ _) hg' hfin) noJump_deref fun _ ↦
           ⟨_, _, by rw [rd_add]; exact hq, inK_ofK _, by rw [rd_add]; exact hv0,
             by rw [limb_ofK0, gmul, Nat.add_zero]; exact ho⟩
-      have h3 : Seg X L fp (put (.deref q 0 0 .fp) (freshW q st))
+      have h3 : Seg X L fp P (put (.deref q 0 0 .fp) (freshW q st))
           (put (.deref q 0 o .cell) (put (.deref q 0 0 .fp) (freshW q st))) 0 :=
         seg_put hc (Sfx.of_grows hg' hfin) noJump_deref fun _ ↦
           ⟨_, _, by rw [rd_add]; exact hq, inK_ofK _, by rw [rd_add]; exact ho,
             by rw [limb_ofK0, gmul, Nat.add_zero]; exact ho⟩
       have h123 := seg_trans0 ((keeps_freshW q st).grows.trans (grows_put _ _)) (grows_put _ _)
         (seg_trans0 (keeps_freshW q st).grows (grows_put _ _) h1 h2) h3
-      intro hs
-      obtain ⟨r, s⟩ := h123 hs
+      intro hs hown
+      obtain ⟨r, s⟩ := h123 hs hown
       exact ⟨r, ⟨fun _ ↦ ho, s.av, s.addr⟩⟩
   | fa src k p =>
       simp only [plumb1] at hg ⊢
@@ -135,7 +136,7 @@ theorem seg_plumb1 (hc : CodeOk X E code) {fin : St} (hfin : Sfx E fin) (hnf : N
         have hn := need_true (((grows_put _ _).trans (keeps_setAvail _ _ _).grows).trans hg2) hnf
         have hq := need_eq (((grows_put _ _).trans (keeps_setAvail _ _ _).grows).trans hg2) hnf
         rw [hq] at hg2 ⊢
-        intro hsc
+        intro hsc hown
         obtain ⟨hpv, hbh, hbase⟩ := hsc.addr p base e w hp
         have hmul : EHolds X L st.pc (addressOfIndex fp) (.mul src k p) := by
           simp only [Bool.or_eq_true, Bool.and_eq_true] at hn
@@ -154,7 +155,7 @@ theorem seg_plumb1 (hc : CodeOk X E code) {fin : St} (hfin : Sfx E fin) (hnf : N
             · exact absurd h2 Bool.false_ne_true
         obtain ⟨r, s⟩ := seg_setAvail (c := p) (i := .mul src k p) (seg_put (L := L) (fp := fp) hc
           (Sfx.of_grows (keeps_setAvail _ _ _).grows (Sfx.of_grows hg2 hfin)) noJump_mul fun _ ↦ hmul)
-          (fun _ o k h ↦ by cases h) hsc
+          (fun _ o k h ↦ by cases h) hsc hown
         refine ⟨r, s.self, s.av, fun c b e' w' hc' ↦ ?_⟩
         rcases getF_setF_or (show getF (setF (base, e, true) indexDepth
             (setAvail p (.mul src k p) (put (.mul src k p) st)).sc.fa p) c = some (b, e', w') from hc') with
@@ -166,7 +167,7 @@ theorem seg_plumb1 (hc : CodeOk X E code) {fin : St} (hfin : Sfx E fin) (hnf : N
 theorem seg_plumbs (hc : CodeOk X E code) {fin : St} (hfin : Sfx E fin) (hnf : NoFail fin)
     {q : Q} (hS : StatOk q L fp) (hhd : ∃ v, L.read (addressOfIndex (fp + 0)) = some v) :
     ∀ {ps : List Plumb}, plumbsOk X q ps = true → ∀ {st : St}, Grows (plumbs X ps st) fin →
-      Seg X L fp st (plumbs X ps st) 0
+      Seg X L fp P st (plumbs X ps st) 0
   | [], _, st, _ => Seg.refl st
   | p :: ps, hpk, st, hg => by
       simp only [plumbsOk, Bool.and_eq_true] at hpk
@@ -178,7 +179,7 @@ theorem seg_plumbs (hc : CodeOk X E code) {fin : St} (hfin : Sfx E fin) (hnf : N
 theorem seg_plumbsS (hc : CodeOk X E code) {fin : St} (hfin : Sfx E fin) (hnf : NoFail fin)
     {q : Q} (hS : StatOk q L fp) (hhd : ∃ v, L.read (addressOfIndex (fp + 0)) = some v)
     {ps : List Plumb} (hpk : plumbsOk X q ps = true) {st : St} (hg : Grows (plumbsS X ps st) fin) :
-    Seg X L fp st (plumbsS X ps st) 0 :=
+    Seg X L fp P st (plumbsS X ps st) 0 :=
   seg_trans0 (adv_plumbs X ps st).gr (grows_need _ _ _)
     (seg_plumbs hc hfin hnf hS hhd hpk ((grows_need _ _ _).trans hg)) (seg_need hg hnf)
 

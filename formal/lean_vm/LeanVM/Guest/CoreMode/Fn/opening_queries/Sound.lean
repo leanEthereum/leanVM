@@ -171,13 +171,15 @@ theorem semFns_ok : ∀ c ∈ semFns, SemFnOk c := by
     exact oqLoop_semAt hr hI (oqM_all hr I hI) (oqQ_all hr I hI) hp hIt hfind
       (by rw [hsm]; exact (sems_main hp).2)
       (fun f hf ↦ by rw [hsm]; exact sems_rows.2 f hf) (by rw [vgK, Program.id_of_find? hfind]; exact vg_loops p hp)
-      hxpre hxpost hwo hag hvg hB
+      hxpre hxpost (hwo (FnReg.semWo_of_opening_queries _
+        (List.mem_append_left _ (List.mem_append_left _ (List.mem_map_of_mem hp))))) hag hvg hB
   · intro r hr I hI σ bufs kids hIt Cf hfind hsm hxpre hxpost _ _ hwo σ' hag _ hB
+    have hw := hwo (FnReg.semWo_of_opening_queries _ (by simp only [semWo, List.mem_append] at hf ⊢; tauto))
     rcases hf with hf | hf
     · obtain ⟨z, hz, rfl⟩ := level0RowFns_idx f hf
-      exact l0Row_semAt hz hfind (by rw [hsm]; exact sems_rows.1 _ hf) hxpre hxpost hwo
+      exact l0Row_semAt hz hfind (by rw [hsm]; exact sems_rows.1 _ hf) hxpre hxpost hw
     · obtain ⟨z, hz, rfl⟩ := level0RowsFns_idx f hf
-      exact l0Rows_semAt hz hfind (by rw [hsm]; exact sems_rows.2 _ hf) hxpre hxpost hwo
+      exact l0Rows_semAt hz hfind (by rw [hsm]; exact sems_rows.2 _ hf) hxpre hxpost hw
 
 end
 

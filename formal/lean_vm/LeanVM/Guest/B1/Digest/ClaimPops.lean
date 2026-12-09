@@ -613,7 +613,7 @@ theorem cl_valid_pops {n eP : ℕ} (hn : n < 2 ^ 23) {t : Tree} {rets : List E}
     cases ks with
     | nil => rfl
     | cons _ _ => exact hk.elim
-  · obtain ⟨h12, h13, h14⟩ := hQ.2 (by omega)
+  · obtain ⟨h12, h13, h14⟩ := hQ.2.1 (by omega)
     have h0 : σ (.n (val% «claim_list_digest» "entries_ptr")) = gen ^ eP := by
       rw [cd_params] at hp0
       exact (List.cons.inj hp0).1

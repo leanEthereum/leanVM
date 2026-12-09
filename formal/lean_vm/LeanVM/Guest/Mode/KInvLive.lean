@@ -310,19 +310,22 @@ variable {κ : ℕ} (prog : LeanIsaProgram) (C : Ctx) (img : MemoryImage κ) (τ
 /-- The number of `KECCAK` steps the reference run takes before step `k`: the index of its `KECCAK` at `k`. -/
 noncomputable def kIdx (k : ℕ) : ℕ := (keccakStepsInRun prog img k Registers.initial).length
 
-/-- The reference run's step `k` is a `KECCAK` continuing the token `w`, as `τ` names it. -/
+/-- The reference run's step `k` is a `KECCAK` continuing the token `w`, as `τ` names it at its frame below
+`maxCells`. -/
 def ContAt (k w : ℕ) : Prop :=
-  ∃ pc fp ins tok out imm flags, run prog img k Registers.initial = some ⟨g ^ pc, g ^ fp⟩ ∧
+  ∃ pc fp ins tok out imm flags, fp < maxCells ∧ run prog img k Registers.initial = some ⟨g ^ pc, g ^ fp⟩ ∧
     C.ops[pc]? = some (.keccak ins tok out imm flags) ∧ flags.linked = true ∧ τ (fp + tok) = some w
 
-/-- **The reference's token map**: on the reference run's first `n` steps, each instruction is typed by `τ`
+/-- **The reference's token map**: on the reference run's first `n` steps, at their frames below `maxCells` (an
+exponent past it names the same registers), each instruction is typed by `τ`
 (`OpTyped`), each `KECCAK` agrees with the reference (`KRef`, its hinted value `V` of its index), continues a
 token of an earlier `KECCAK` that no other step continues; the cells a hint writes, at a state agreeing with the
 reference, and the public input's cells hold no token in `τ`. -/
 structure RefTok (n : ℕ) (S : ℕ → KeccakState) (V : ℕ → Vector UInt8 18) : Prop where
-  typed : ∀ k < n, ∀ pc fp op, run prog img k Registers.initial = some ⟨g ^ pc, g ^ fp⟩ →
+  typed : ∀ k < n, ∀ pc fp op, fp < maxCells → run prog img k Registers.initial = some ⟨g ^ pc, g ^ fp⟩ →
     C.ops[pc]? = some op → OpTyped τ (refMem img) fp (kIdx prog img k) op
-  exact : ∀ k < n, ∀ pc fp ins tok out imm flags, run prog img k Registers.initial = some ⟨g ^ pc, g ^ fp⟩ →
+  exact : ∀ k < n, ∀ pc fp ins tok out imm flags, fp < maxCells →
+    run prog img k Registers.initial = some ⟨g ^ pc, g ^ fp⟩ →
     C.ops[pc]? = some (.keccak ins tok out imm flags) →
     KRef τ (refMem img) S fp (kIdx prog img k) ins tok out imm flags (V (kIdx prog img k))
   linear : ∀ k k' w, ContAt prog C img τ k w → ContAt prog C img τ k' w → k = k'
@@ -368,18 +371,18 @@ aligned, a `KECCAK` taking the reference's hinted value. -/
 theorem tokOk_ref {κ n : ℕ} {prog : LeanIsaProgram} {C : Ctx} {img : MemoryImage κ} {τ : ℕ → Option ℕ}
     {S : ℕ → KeccakState} {V : ℕ → Vector UInt8 18} {s : St} {op : Op} (hR : RefTok prog C img τ n S V)
     (h : KInvLive C τ S s) (ha : KAlign prog C img τ s) (hon : OnRef prog img n s)
-    (hag : ∀ c v, s.mem.get c = some v → refMem img c = v) (hfree : FreeAt C V s)
+    (hag : ∀ c v, s.mem.get c = some v → refMem img c = v) (hfree : FreeAt C V s) (hfp : s.fp < maxCells)
     (hop : C.ops[s.pc]? = some op) (hrd : Reads s op) : TokOk (refMem img) s op := by
-  have hty := hR.typed s.steps hon.lt s.pc s.fp op hon.fromInitial hop
+  have hty := hR.typed s.steps hon.lt s.pc s.fp op hfp hon.fromInitial hop
   rw [← ha.size] at hty
   refine tokOk_of h hag hty hrd fun ins tok out imm flags e ↦ ?_
   subst e
-  have hx := hR.exact s.steps hon.lt s.pc s.fp ins tok out imm flags hon.fromInitial hop
+  have hx := hR.exact s.steps hon.lt s.pc s.fp ins tok out imm flags hfp hon.fromInitial hop
   rw [← ha.size] at hx
   obtain ⟨hf1, hf2⟩ := hfree ins tok out imm flags hop
   refine ⟨_, hx, hf1, hf2, fun w hl hw i hi ↦ ?_⟩
   obtain ⟨k, hk, hc⟩ := ha.cont i w hi
-  have := hR.linear k s.steps w hc ⟨s.pc, s.fp, ins, tok, out, imm, flags, hon.fromInitial, hop, hl, hw⟩
+  have := hR.linear k s.steps w hc ⟨s.pc, s.fp, ins, tok, out, imm, flags, hfp, hon.fromInitial, hop, hl, hw⟩
   omega
 
 /-- **A hint's token obligations on the reference run**: the cells it writes hold no token. -/

@@ -79,7 +79,7 @@ def MainExactHyp : Prop :=
   ∀ iv s w, NodeRelation bytecode iv s w → GuestLimits s w → ChildrenOk bytecode iv w →
     B1.Main.MainGoalsRE B2C.fs B2C.cert 0 iv s w Count.wSK
       (B1.Main.mainPredsHP B2C.fs Count.wSB Count.wSK (B1.Main.childBv (vsBoundAt Count.vsWordsOs vkBound) w)
-        (deployedVsT w) s w (mainPopsD iv s w))
+        (deployedVsT w) iv s w (mainPopsD iv s w))
       (B1.Main.mainBsH B2C.fs Count.wSB Count.wSK (B1.Main.childBv (vsBoundAt Count.vsWordsOs vkBound) w) s w)
 
 end

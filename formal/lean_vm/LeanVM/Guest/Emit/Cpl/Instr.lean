@@ -9,6 +9,7 @@ module
 
 public import LeanVM.Guest.Emit.Cpl.Span
 public import LeanVM.Guest.B2C.Count
+public import LeanVM.Guest.B2C.CountT
 public import LeanVM.Guest.B2C.Defs
 import LeanVM.Guest.CheckSound
 public import LeanVM.Guest.Exec
@@ -28,7 +29,8 @@ then holds (`holds_of_instrOk`): `XOR`'s cells in any order, `MUL`'s operands in
 `OpCounts.f` reads counts by opcode; an instruction's opcode is its match's (`opOne_eq`).
 
 `lockstep_get`: the code matches the emitted list offset by offset, so with the code fetched
-(`Fetches`) an emitted instruction that holds runs one counted step (`runC_emitted`).
+(`Fetches`) an emitted instruction that holds runs one traced step (`runT_emitted`, `runT_emittedJump`): a
+non-`KECCAK` demands nothing, a `KECCAK` its state.
 -/
 
 namespace LeanVM.Guest.Emit
@@ -198,28 +200,63 @@ theorem lockstep_get : ∀ {code : List OffsetInstruction} {E : List EInstr}, lo
           simp only [List.getElem?_cons_succ] at he ⊢
           exact lockstep_get h.2 he
 
+/-- The code is as long as the emitted list it matches. -/
+theorem lockstep_length : ∀ {code : List OffsetInstruction} {E : List EInstr}, lockstep X code E = true →
+    code.length = E.length
+  | [], [], _ => rfl
+  | _ :: _, [], h => by simp [lockstep] at h
+  | [], _ :: _, h => by simp [lockstep] at h
+  | _ :: _, _ :: _, h => by
+      simp only [lockstep, Bool.and_eq_true] at h
+      simp [lockstep_length h.2]
+
 /-! ## A counted step -/
 
-/-- **An emitted non-jump that holds runs one counted step** of the code it matches. -/
-theorem runC_emitted (hP : X.pows.Ok) {prog : LeanIsaProgram} {code : List OffsetInstruction} {E : List EInstr}
+/-- An emitted instruction that is no `KECCAK`. -/
+def NotK : EInstr → Prop
+  | .keccak .. => False
+  | _ => True
+
+/-- The compiled instruction an emitted non-`KECCAK` matches is no `KECCAK`. -/
+theorem opcode_ne_keccak {ins : OffsetInstruction} {e : EInstr} (h : instrOk X ins e = true) (hk : NotK e) :
+    ins.toLeanIsaInstruction.opcode ≠ .keccak := by
+  cases ins <;> cases e <;> simp only [instrOk] at h <;> (try exact absurd h Bool.false_ne_true) <;>
+    first | exact hk.elim | (intro h'; cases h')
+
+/-- The compiled instruction an emitted `KECCAK` matches is a `KECCAK`. -/
+theorem opcode_keccak {ins : OffsetInstruction} {m0 m1 m2 m3 m4 m5 r b8 t o imm : ℕ} {f : KeccakFlags}
+    (h : instrOk X ins (.keccak m0 m1 m2 m3 m4 m5 r b8 t o imm f) = true) :
+    ins.toLeanIsaInstruction.opcode = .keccak := by
+  cases ins <;> simp only [instrOk] at h <;> first | exact absurd h Bool.false_ne_true | rfl
+
+/-- **An emitted non-jump that holds runs one traced step** of the code it matches, from a state
+satisfying `P`: a non-`KECCAK` demands nothing, a `KECCAK` a demand its state meets. -/
+theorem runT_emitted (hP : X.pows.Ok) {prog : LeanIsaProgram} {code : List OffsetInstruction} {E : List EInstr}
     (hl : lockstep X code E = true) (hf : Fetches prog X.entry code) {p : ℕ} {e : EInstr} (he : E[p]? = some e)
-    (hj : ∀ a b c, e ≠ .jump a b c) {fp : K} (hh : EHolds X L p fp e) :
-    RunC prog L ⟨addressOfIndex (X.entry + p), fp⟩ ⟨addressOfIndex (X.entry + p + 1), fp⟩ (OpCounts.one e).f := by
+    (hj : ∀ a b c, e ≠ .jump a b c) {fp : K} (hh : EHolds X L p fp e) {Ps : Registers K → Prop}
+    (hs : Ps ⟨addressOfIndex (X.entry + p), fp⟩) {D : List (Registers K → Prop)}
+    (hD : NotK e ∧ D = [] ∨ (∃ m0 m1 m2 m3 m4 m5 r b8 t o imm f, e = .keccak m0 m1 m2 m3 m4 m5 r b8 t o imm f) ∧
+      ∃ d, D = [d] ∧ d ⟨addressOfIndex (X.entry + p), fp⟩) :
+    RunT prog L Ps D ⟨addressOfIndex (X.entry + p), fp⟩ ⟨addressOfIndex (X.entry + p + 1), fp⟩ (OpCounts.one e).f := by
   obtain ⟨ins, hc, hok⟩ := lockstep_get hl he
   obtain ⟨hfe, hlt⟩ := hf p ins hc
   rw [← opOne_eq hok]
-  exact runC_fallThrough hfe hlt (isJump_eq hok hj) (holds_of_instrOk hP hok hh)
+  refine runT_fallThrough hfe hlt (isJump_eq hok hj) (holds_of_instrOk hP hok hh) hs ?_
+  rcases hD with ⟨hk, rfl⟩ | ⟨⟨m0, m1, m2, m3, m4, m5, r, b8, t, o, imm, f, rfl⟩, d, rfl, hd⟩
+  · simp only [opcode_ne_keccak hok hk, ↓reduceIte]; exact .nil
+  · simp only [opcode_keccak hok, ↓reduceIte]; exact .cons hd .nil
 
-/-- **An emitted jump goes where it goes**, counting one `JUMP`. -/
-theorem runC_emittedJump {prog : LeanIsaProgram} {code : List OffsetInstruction} {E : List EInstr}
+/-- **An emitted jump goes where it goes**, traced. -/
+theorem runT_emittedJump {prog : LeanIsaProgram} {code : List OffsetInstruction} {E : List EInstr}
     (hl : lockstep X code E = true) (hf : Fetches prog X.entry code) {p oc od of : ℕ}
-    (he : E[p]? = some (.jump oc od of)) {fp : K} {r : Registers K} (hh : JumpsTo L (X.entry + p) fp oc od of r) :
-    RunC prog L ⟨addressOfIndex (X.entry + p), fp⟩ r (OpCounts.one (.jump oc od of)).f := by
+    (he : E[p]? = some (.jump oc od of)) {fp : K} {r : Registers K} (hh : JumpsTo L (X.entry + p) fp oc od of r)
+    {Ps : Registers K → Prop} (hs : Ps ⟨addressOfIndex (X.entry + p), fp⟩) :
+    RunT prog L Ps [] ⟨addressOfIndex (X.entry + p), fp⟩ r (OpCounts.one (.jump oc od of)).f := by
   obtain ⟨ins, hc, hok⟩ := lockstep_get hl he
   rw [jump_eq hok] at hc hok
   obtain ⟨hfe, hlt⟩ := hf p _ hc
   rw [← opOne_eq hok]
-  exact runC_jump hfe hlt hh
+  exact runT_jump hfe hlt hh hs
 
 end
 

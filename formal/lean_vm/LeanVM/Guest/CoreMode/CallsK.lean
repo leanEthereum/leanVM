@@ -30,6 +30,35 @@ open LeanVM.Guest.Check (getF setF)
 
 @[expose] public section
 
+/-! ## A pass's check at its views -/
+
+/-- `sigOfL` at the views of kind `κ` (`HSig.view`): the views of `sigOfL`. -/
+theorem sigOfL_view (κ : Bool) (id : FnId) (G : HSig) (l : List (FnId × HSig)) :
+    sigOfL id (G.view κ) (l.map fun p ↦ (p.1, p.2.view κ)) = sigK κ (sigOfL id G l) := by
+  funext f
+  show (Bool.rec (sigLookup (l.map fun p ↦ (p.1, p.2.view κ)) f) (G.view κ) (Nat.beq f id) : HSig) =
+    (Bool.rec (sigLookup l f) G (Nat.beq f id) : HSig).view κ
+  cases Nat.beq f id
+  · show sigLookup (l.map fun p ↦ (p.1, p.2.view κ)) f = (sigLookup l f).view κ
+    induction l with
+    | nil => cases κ <;> rfl
+    | cons p l ih =>
+      show (Bool.rec (sigLookup _ f) (p.2.view κ) (Nat.beq p.1 f) : HSig) =
+        (Bool.rec (sigLookup l f) p.2 (Nat.beq p.1 f) : HSig).view κ
+      cases Nat.beq p.1 f
+      · exact ih
+      · rfl
+  · rfl
+
+/-- **A pass's check, decided at its views** (a function's windows over `sigOfL` at the views of kind `κ`, its
+callees' copies `l` and its certificate's view `H.atK κ`): the pass's `HeapCSpec`. -/
+theorem heapOkC_specK {pows : Exec.PowTree} {κ : Bool} {f : Fn} {H : HCert} {l : List (FnId × HSig)}
+    (hok : heapOkC pows (sigOfL f.id (H.atK κ).sig (l.map fun p ↦ (p.1, p.2.view κ))) f (H.atK κ) = true) :
+    HeapCSpec pows (sigK κ (sigOfL f.id H.sig l)) f (H.atK κ) := by
+  have h : (H.atK κ).sig = H.sig.view κ := by cases κ <;> rfl
+  rw [h, sigOfL_view] at hok
+  exact heapOkC_spec hok
+
 /-! ## The tries -/
 
 /-- A residual `e(k) < n`: its value number and bound. -/

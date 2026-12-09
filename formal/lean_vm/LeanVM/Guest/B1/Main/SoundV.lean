@@ -27,7 +27,7 @@ mentions no hash and no verifier.
 
 `main_sound_V bytecode xvals svals piOf`: under any call relation `C` that unfolds at `V`, lies
 below `coreProgram.Rel`, at which `xvals` and `svals` fit the checks' rows (`XFitsV`, `SFitsV`) and
-`sp_layer`'s calls are its relation (`LayerAt`), a run of `main`'s body gives the statement of the
+`sp_layer`'s calls are in its relation (`LayerAt`), a run of `main`'s body gives the statement of the
 public input's digest, held by `decWitV xvals svals σ rd V piOf`. `main_sound_V_of_sub`: it holds
 given the leanSPHINCS check's statement (`SphincsSoundV`), the claim lists' statements and
 `verify_sub`'s with its proof named by `piOf`: `SoundVX`'s `main_sound_VX` at the leanXMSS check's

@@ -43,6 +43,17 @@ open LeanVM.Prover.Exec
 
 variable {Ct : Cts} {Q : Cert → ℕ → St → Prop}
 
+/-- The executor's memory holds no value at a token cell. -/
+theorem tokFree_of_core {m : Mem} {M : ℕ → E} (h : Core m M) : TokFree m := fun c hc ↦ by
+  rw [Mem.tokenOf_eq] at hc
+  rw [Mem.get_eq]
+  cases hx : m.cellOf c with
+  | cls k =>
+    rw [hx] at hc
+    obtain ⟨t, ht⟩ := Option.isSome_iff_exists.mp hc
+    exact h.tagged k t ht
+  | _ => rw [hx] at hc; simp [ctok] at hc
+
 /-- `main`'s activation is at the bottom, in frame `0`. -/
 theorem Below.main_fp {Ks : List Cert} {Km : Cert} {m : Mem} {a : Act} {rest : List Act}
     (h : Below Ct Q Ks Km m a rest) (hm : a.K.F.main = true) : a.fp = 0 := by
@@ -94,7 +105,7 @@ theorem ret_stack {prog : LeanIsaProgram} {C : Ctx} {Ks : List Cert} {Km : Cert}
   obtain ⟨hpc', hfp'⟩ := ret_regs hrlt hb.fp h0' h1' hpcs hf'.fp hvd hvf
   have hle : s.mem ≤ s'.mem := Mem.le_trans hle1 hle'
   have hch := ha.chain.mono hle
-  have hP0 := hch.back hf'.agree.wf hf'.agree.used (hfpa ▸ hRA.mono hle')
+  have hP0 := hch.back hf'.agree.wf hf'.agree.used (tokFree_of_core hf'.agree.toCore) (hfpa ▸ hRA.mono hle')
   have hT0 := hch.term (ha.term.mono hle)
   have hat := hres s'.mem (Mem.le_trans hm0 hle) hf'.agree.wf hf'.agree.used (hch.fp0 ha.fp) hb.fp
     hP0 hT0

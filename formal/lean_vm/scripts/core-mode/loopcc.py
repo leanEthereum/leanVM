@@ -203,17 +203,25 @@ def with_families(k, S):
 
 
 def results(verbose=False):
-    """`_results`, computed once while its inputs are unchanged (`memo.py`)."""
+    """`_results` with the heap's token kinds (`callc.kinded`), computed once while its inputs are unchanged
+    (`memo.py`)."""
     import memo
-    return memo.cached('loopcc.results', lambda: _results(verbose))
+    return memo.cached('loopcc.results', lambda: callc.kinded(lambda keep: _results(verbose, keep), results_w(verbose)))
 
 
-def _results(verbose=False):
+def results_w(verbose=False):
+    """`_results` at the words alone (no token value or entry): what the token kinds are inferred from."""
+    import memo
+    return memo.cached('loopcc.wordResults', lambda: _results(verbose))
+
+
+def _results(verbose=False, keep=None):
+    """Each candidate's result, or why not; `keep`, results taken as they are."""
     I.F.clear()
     I.F.update({'ptr', 'pfr'})
     S = route.sigs()
-    out, why = {}, collections.Counter()
-    cs = candidates(S)
+    out, why = dict(keep or {}), collections.Counter()
+    cs = [k for k in candidates(S) if k not in out]
     # the solver's read witnesses also from the residual families (`callcres.cs_reads`: the `st` family's)
     import callcres
     EM = callc._em()

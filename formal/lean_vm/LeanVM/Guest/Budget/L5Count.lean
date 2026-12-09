@@ -190,14 +190,14 @@ theorem hEs_lt {s : NodeStatement} {w : NodeWitness}
 it (`mainPredsH`'s `T5`), each child's `verify_sub` within `vsCnt op` at its announced stack log
 and rate, at most `l5C op` per child, `ccS op` per child's claim and `vsCnt op μ r` per child of
 announced shape `(μ, r)`. -/
-theorem l5_honest_weight_le (op : Opcode) {s : NodeStatement} {w : NodeWitness}
+theorem l5_honest_weight_le (op : Opcode) {iv : Digest256} {s : NodeStatement} {w : NodeWitness}
     {Pd : Tree → Prop} {Pvs : ℕ → Tree → Prop} (hl : GuestLimits s w)
     (hPv : ∀ c (hc : c < w.children.length) (rd : Reader) (t : Tree) (args rets : List E),
       Pvs c t → t.Valid coreProgram rd args rets → t.BufsOk coreProgram →
         t.weight (B2C.ωArm B2C.xmssArmC op) ≤
           vsCnt op (childShape End.bytecode w.children[c]).1 (childShape End.bytecode w.children[c]).2)
     {rd : Reader} {t : Tree} {args rets : List E} (hv : t.Valid coreProgram rd args rets)
-    (hb : t.BufsOk coreProgram) (hT : (B1.Main.mainPredsH s w Pd Pvs).T5 t) :
+    (hb : t.BufsOk coreProgram) (hT : (B1.Main.mainPredsH iv s w Pd Pvs).T5 t) :
     t.weight (B2C.ωArm B2C.xmssArmC op) ≤ l5Lin (l5C op) (ccS op) (vsCnt op) (End.work s w) := by
   let L : List ℕ := w.children.map fun ch =>
     vsCnt op (childShape End.bytecode ch).1 (childShape End.bytecode ch).2

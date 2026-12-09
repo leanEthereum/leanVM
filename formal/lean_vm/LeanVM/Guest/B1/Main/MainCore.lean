@@ -12,6 +12,7 @@ import LeanVM.Guest.Data.ValNames.main
 public import LeanVM.Guest.B1.Main.MainCChk
 public import LeanVM.Guest.B1.Sig.InterfaceP
 public import LeanVM.Guest.B1.Digest.ClaimSpecs
+public import LeanVM.Guest.B1.Common.HashPair
 import LeanVM.Guest.Value.Bits
 
 /-!
@@ -182,6 +183,10 @@ structure MVals (rd : Reader) (σ : Val) (m : MainIn) : Prop where
   r477 : σ (.n (val% «main» "own_0~3")) = (digestHalves m.dap).2
   v480 : σ (.n (val% «main» "s64#0")) = 1
   v484 : σ (.n (val% «main» "s65#0")) = gen
+  /-- The direct DA check's pair hash writes the digest of the claim's cells and the zero. -/
+  pair : σ (.n (val% «main» "s48#1")) = 0 → HashesPair (σ (.n (val% «main» "root_0"))) (σ (.n (val% «main» "root_1")))
+    (σ (.n (val% «main» "z"))) (σ (.n (val% «main» "s48.t.s1#1[1]"))) (σ (.n (val% «main» "s48.t.s1#0")))
+    (σ (.n (val% «main» "s48.t.s1#0[1]")))
 
 /-! ## Helpers -/
 

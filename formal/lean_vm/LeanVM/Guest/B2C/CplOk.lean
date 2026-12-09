@@ -7,6 +7,7 @@
 module
 
 public import LeanVM.Guest.B2C.CplSpec
+public import LeanVM.Guest.B2C.CplSpecT
 public import LeanVM.Guest.B2C.Frame
 
 /-!
@@ -33,6 +34,8 @@ structure CplOk (j : ℕ) : Prop where
   last : lastOkC (coreOf j).body = true
   /-- The call sites of a path are apart. -/
   sites : ∀ σ es vs, walk σ (coreOf j).body = .ret es vs → SitesApart j es
+  /-- Every path's run, traced (`CplRunT`, which gives `run`). -/
+  runT : CplRunT j
 
 end
 end LeanVM.Guest.B2C

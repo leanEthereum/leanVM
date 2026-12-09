@@ -25,7 +25,7 @@ import Mathlib.Tactic.Ring
 /-!
 # `verify_lean_sphincs`, sound
 
-The link (`sphincs_fwd_layer`) gives the reference commands at the map's names. Their parts
+The link (`sphincs_fwd_le`) gives the reference commands at the map's names. Their parts
 (`sp_parts`) mean: the claim at the pointer (`spClaim_sound`); the message digest's FORS leaves and
 index (`spDigest_sound`), the range checks bounded on a small memory (`spRangeOK_of`); each FORS
 tree's root and the FORS key (`spForsTree_sound`, `spForsKey_sound`); each layer's call, at the
@@ -386,7 +386,7 @@ theorem verify_lean_sphincs_sound :
       (fun rd σ vals => SpFits rd (sphMap.rho σ) vals) (fun σ vals => spSigOf (sphMap.rho σ) vals) := by
   intro C rd hSR hC σ rest next kret hbb hb
   obtain ⟨hfree, hrows, κ, hκ, L, hrd⟩ := hSR
-  obtain ⟨hr, hs, hp⟩ := sphincs_fwd_layer hC hb
+  obtain ⟨hr, hs, hp⟩ := sphincs_fwd_le hC hb
   have hsig : sphMap.rho σ .signer = σ sphSigner := hp (sphSigner.idx, .signer) (List.mem_cons_self ..)
   have hbbe : sphMap.rho σ .bb = σ sphBb :=
     hp (sphBb.idx, .bb) (List.mem_cons_of_mem _ (List.mem_cons_self ..))

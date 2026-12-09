@@ -166,15 +166,15 @@ theorem tok_of_written {m : Mem} (hS : m.Sound) {c : ℕ} (hw : m.written c = tr
 
 theorem stepF_deref {O OT : ℕ} {S ST : Exec.Trie Unit} {i : ℕ} {A A' : FSt} {a o c : ℕ} {mode : DerefMode}
     (h : stepF O OT S ST i A (.deref a o c mode) = some A') :
-    A.hasW a = true ∧ (has S i = true → has ST i = false → A.hasW c = true ∨ ownW A a o = true) ∧
+    A.hasW a = true ∧ (has S i = true → A.hasW c = true ∨ ownW A a o = true) ∧
       (has ST i = true → A.hasT c = true) ∧ A' = derefF O OT i A a o c mode := by
-  replace h : (if (A.hasW a && (!has S i || has ST i || A.hasW c || ownW A a o) && (!has ST i || A.hasT c)) = true
+  replace h : (if (A.hasW a && (!has S i || A.hasW c || ownW A a o) && (!has ST i || A.hasT c)) = true
     then some (derefF O OT i A a o c mode) else none) = some A' := h
   split_ifs at h with hw
   simp only [Bool.and_eq_true] at hw
   obtain ⟨⟨hw1, hw2⟩, hw3⟩ := hw
-  refine ⟨hw1, fun hs hst ↦ ?_, fun hst ↦ ?_, (Option.some.inj h).symm⟩
-  · rw [hs, hst] at hw2
+  refine ⟨hw1, fun hs ↦ ?_, fun hst ↦ ?_, (Option.some.inj h).symm⟩
+  · rw [hs] at hw2
     simpa [or_assoc] using hw2
   · rw [hst] at hw3
     simpa using hw3
@@ -696,7 +696,7 @@ theorem stepF_reads (hκ : κ ≤ 28) {O OT : ℕ} {S ST : Exec.Trie Unit} {i pc
     {ins : OffsetInstruction} (hs : Fine (refMem img) s) (hA : FHolds img s A)
     (hh : Guest.Holds img pc (g ^ s.fp) ins)
     (hsm : ∀ a b c, ins = .mul a b c → a < 2 ^ 28 ∧ b < 2 ^ 28 ∧ c < 2 ^ 28)
-    (h : stepF O OT S ST i A ins = some A') : Reads s (opOfOff ins) := by
+    (h : stepF O OT S ST i A ins = some A') : Mode.Reads s (opOfOff ins) := by
   have hW : ∀ o, A.hasW o = true → s.mem.written (s.fp + o) = true := fun o ho ↦ hA.2.w o ho
   cases ins with
   | jump => simp [stepF] at h

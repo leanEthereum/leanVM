@@ -27,6 +27,7 @@ instances**: `ResTop` for `res` and `TermNode` for the termination facts. -/
 theorem ExecGaps.ofR {Ks : List Mode.Cert} {Km : Mode.Cert} {E0 : Mode.Env} {A : FnId → FnAl}
     {Y : Ref → St → Prop}
     (certs : ModeCerts Ks Km E0) (main : MainOk Km E0) (mainExact : Budget.MainExactHyp)
+    (refRun : RefRunExists)
     (hintAlloc : ∀ r, r.Ok → ∀ C, Ctx.of guestProgram r.adv = .ok C → ∀ s, OnRun (XOf Y) r s → ∀ pre h post,
       (C.hints[s.pc]?).getD [] = pre ++ h :: post → ∀ s1, pre.foldlM (runHint C) s = .ok s1 →
       Moves (refMem r.img) s s1 → isAllocHint h = true → HintIn s1 h → HintTok s1 h → HintOk C (refMem r.img) s1 h)
@@ -44,6 +45,7 @@ theorem ExecGaps.ofR {Ks : List Mode.Cert} {Km : Mode.Cert} {E0 : Mode.Env} {A :
     ExecGaps Ks Km E0 (XOf Y) (fun _ ↦ ProAt) where
   certs := certs
   mainExact := mainExact
+  refRun := refRun
   hintAlloc := hintAlloc
   hintWitness := hintWitness
   hintComputed := hintComputed

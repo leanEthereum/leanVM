@@ -384,6 +384,18 @@ def HCert.arm (H : HCert) (a : HArm) : HCert :=
 /-- A value's number, `n` for `V.n n`. -/
 def vnum (v : V) : Option ℕ := bif v.path.isEmpty && Nat.beq v.tag 0 then some v.idx else none
 
+/-- `k` among `l`, by the recursor on `Nat.beq`. -/
+noncomputable def memN (k : ℕ) (l : List ℕ) : Bool := List.rec (motive := fun _ ↦ Bool) false (fun a _ r ↦ Nat.beq a k || r) l
+
+/-- The value `d` is among the values `tv`. -/
+noncomputable def isTvL (tv : List ℕ) (d : V) : Bool :=
+  match vnum d with
+  | some k => memN k tv
+  | none => false
+
+/-- The value `d` holds a token (`HCert.tv`). -/
+noncomputable def HCert.isTv (H : HCert) (d : V) : Bool := isTvL H.tv d
+
 /-- The witness of the read `(p, off)` among a word's reads. -/
 def findRead (p off : ℕ) : List (ℕ × ℕ × Wit) → Option Wit
   | [] => none

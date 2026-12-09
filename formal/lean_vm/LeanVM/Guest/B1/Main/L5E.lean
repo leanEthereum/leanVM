@@ -100,7 +100,7 @@ theorem mainGoalsRR_l5E (hbl : bytecode.length = 2 ^ 23) (hn : NodeRelation byte
     (hq : ∀ rd, q.p5 rd = l5PopsH px ps pv s w) : (hm fs fp iv s w).nc ≠ 0 →
     CompleteAtDTBR fs cert 23 fn_idx% «main_loop4» (hLmain fs fp iv s w)
       ((hm fs fp iv s w).l5Args 1) (Returns [])
-      (mainPredsHP fs SB SK Bv Pvs s w q).withExact.P5 (mainBsH fs SB SK Bv s w).B5 := by
+      (mainPredsHP fs SB SK Bv Pvs iv s w q).withExact.P5 (mainBsH fs SB SK Bv s w).B5 := by
   intro h0
   have hnc16 := hl.children_le_sixteen
   have hV0 : VerifySubGoalsTBR fs cert fp iv s w

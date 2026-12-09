@@ -43,7 +43,8 @@ theorem cplRun_all : ∀ j, 1 ≤ j → j < nFns → CplRun j := cplRun_of_ok cp
 
 /-- **B2's hypotheses**: every function runs, and every running instance's frame holds what the
 check reads (the call sites of a path apart, by the completeness checks). -/
-theorem b2Hyps : B2Hyps := ⟨cplRun_all, frameHolds_cover (fun j σ es vs h1 h2 hw ↦ (cplOk_all j h1 h2).sites σ es vs hw)
+theorem b2Hyps : B2Hyps := ⟨fun j h1 h2 ↦ (cplOk_all j h1 h2).runT,
+  frameHolds_cover (fun j σ es vs h1 h2 hw ↦ (cplOk_all j h1 h2).sites σ es vs hw)
   fun j h1 h2 ↦ chainApart_of (cplOk_all j h1 h2).last (End.staticOk_of h1 h2) (Chained.chainOk_all j h1 h2)⟩
 
 /-- **B2**: the honest memory runs from `main`'s entry to the end. -/

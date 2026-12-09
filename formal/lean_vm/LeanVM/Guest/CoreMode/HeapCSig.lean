@@ -172,23 +172,11 @@ def derKs (ms : List CCell) : List ℕ :=
 /-- **The words at cells a call's ghost monomials name** (`derKs`). -/
 def callDers (H : HCert) (g : FnId) (args : List V) : List ℕ := derKs (gargsOf H.gargs g args)
 
-/-- `k` among `l`, by the recursor on `Nat.beq`. -/
-noncomputable def memN (k : ℕ) (l : List ℕ) : Bool := List.rec (motive := fun _ ↦ Bool) false (fun a _ r ↦ Nat.beq a k || r) l
-
-/-- The value `d` is among the values `tv`. -/
-noncomputable def isTvL (tv : List ℕ) (d : V) : Bool :=
-  match vnum d with
-  | some k => memN k tv
-  | none => false
-
 /-- An atom of the kind `tok`, the token values `tv`: a `load` of a value of that kind, a hint of a word. -/
 noncomputable def kindB (tok : Bool) (tv : List ℕ) : Atom → Bool
   | .load d _ _ => isTvL tv d == tok
   | .hint _ => !tok
   | _ => true
-
-/-- The value `d` holds a token (`HCert.tv`). -/
-noncomputable def HCert.isTv (H : HCert) (d : V) : Bool := isTvL H.tv d
 
 /-- **An atom of the certificate's kind** (`HCert.tok`): a `load` of a value of that kind, a hint in a word's pass;
 the pass tracks the writes and checks the reads of these only. -/
@@ -196,6 +184,10 @@ noncomputable def HCert.kindOk (H : HCert) (a : Atom) : Bool := kindB H.tok H.tv
 
 /-- **A word's pass with no token value**: every atom is of its kind (`kindOk_of_wordOnly`). -/
 def HCert.wordOnly (H : HCert) : Bool := H.tv.isEmpty && !H.tok
+
+theorem HCert.isTv_of_wordOnly {H : HCert} (h : H.wordOnly = true) (d : V) : H.isTv d = false := by
+  simp only [HCert.wordOnly, Bool.and_eq_true, List.isEmpty_iff] at h
+  unfold HCert.isTv isTvL; rw [h.1]; split <;> rfl
 
 theorem HCert.kindOk_of_wordOnly {H : HCert} (h : H.wordOnly = true) (a : Atom) : H.kindOk a = true := by
   simp only [HCert.wordOnly, Bool.and_eq_true, List.isEmpty_iff, Bool.not_eq_true'] at h

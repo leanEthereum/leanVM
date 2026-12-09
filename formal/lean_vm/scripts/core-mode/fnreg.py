@@ -53,6 +53,9 @@ KINDS = {
     'semReqs': ('Data', 'List (FnId × List CRun)', None,
                 'the runs a function\'s semantic obligations take as written at entry, each among its heap signature\'s '
                 '(`CoreMode.semB`, `FnReg.semReqOf`)'),
+    'semWo': ('Data', 'List FnId', None,
+              'the functions on the hand-proved list whose proofs take their certificate as a word\'s pass with no token '
+              'value (`CoreMode.semB`, `HCert.wordOnly`)'),
     'vgLoops': ('Data', 'List (FnId × List ℕ)', None,
                 'the functions whose ghost words are values of their own bodies: function, values (`CoreMode.vgK`)'),
     'fams': ('Fam', 'List (FnId × (Core.Fn → CRes → Bool))', 'EndExec.OwnOk',

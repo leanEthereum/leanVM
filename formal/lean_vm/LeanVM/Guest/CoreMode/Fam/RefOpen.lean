@@ -69,7 +69,8 @@ registers are `(g^pc, g^fp)` and the cells of its instruction at `fp` are words 
 def KeccakImgRun (r : Ref) (C : Ctx) : Prop :=
   ∀ k < r.n, ∀ rg : Registers K, run guestProgram r.img k Registers.initial = some rg →
     (∃ ins, guestProgram.fetch rg.pc = some ins ∧ ins.opcode = .keccak) →
-      ∃ pc fp op, rg = ⟨g ^ pc, g ^ fp⟩ ∧ C.ops[pc]? = some op ∧ KeccakImg r.img fp op
+      ∃ pc fp op, fp < LeanVM.Prover.Exec.maxCells ∧ rg = ⟨g ^ pc, g ^ fp⟩ ∧ C.ops[pc]? = some op ∧
+        KeccakImg r.img fp op
 
 /-- **`Ref.Ok.valid` from the token map**: on a run that halts, from the public input, its `KECCAK` steps at most
 `2^30` and reading words of the image, the image of at most `2^28` words and re-tokened, and the rows the run's

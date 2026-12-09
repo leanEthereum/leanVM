@@ -74,7 +74,7 @@ theorem mainGoalClXR (hL : GuestLimits s w) {SB SK : FnId → ℕ} {Bv : ℕ →
     (hq : ∀ rd, q.px rd = Hints.listPushes "claims" (s.claims.xmss.map digestCells)) :
     CompleteAtDTBR fs cert 23 fn_idx% «claim_list_digest» (hLmain fs fp iv s w)
       [(hm fs fp iv s w).a77, gen ^ (hm fs fp iv s w).nlx]
-      (Returns (digestCells (hm fs fp iv s w).xd)) (mainPredsHP fs SB SK Bv Pvs s w q).Px
+      (Returns (digestCells (hm fs fp iv s w).xd)) (mainPredsHP fs SB SK Bv Pvs iv s w q).Px
       (mainBsH fs SB SK Bv s w).Bx := by
   have hn : s.claims.xmss.length < 2 ^ 23 := by
     have := hL.planSlotsBelow2Pow23
@@ -97,7 +97,7 @@ theorem mainGoalClSR (hL : GuestLimits s w) {SB SK : FnId → ℕ} {Bv : ℕ →
     (hq : ∀ rd, q.ps rd = Hints.listPushes "claims" (s.claims.sphincs.map digestCells)) :
     CompleteAtDTBR fs cert 23 fn_idx% «claim_list_digest» (hLmain fs fp iv s w)
       [(hm fs fp iv s w).a80, gen ^ (hm fs fp iv s w).nls]
-      (Returns (digestCells (hm fs fp iv s w).sd)) (mainPredsHP fs SB SK Bv Pvs s w q).Ps
+      (Returns (digestCells (hm fs fp iv s w).sd)) (mainPredsHP fs SB SK Bv Pvs iv s w q).Ps
       (mainBsH fs SB SK Bv s w).Bs := by
   have hn : s.claims.sphincs.length < 2 ^ 23 := by
     have := hL.planSlotsBelow2Pow23

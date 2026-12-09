@@ -89,12 +89,24 @@ structure AggPins where
   c2 : E
   o2 : E
   we : E
+  nonce : E
+  r0 : E
+  r1 : E
+  r2 : E
+  r3 : E
+  r4 : E
+  r5 : E
+  r6 : E
+  r7 : E
+  rc : E
+  rp : E
 
 /-- The pins as `aggFnW`'s last arguments. -/
 def AggPins.vals (p : AggPins) : List E :=
   [p.msgs, p.star, p.fr, p.cr, p.az, p.ab, p.c0, p.o0, p.abd, p.lam, p.w, p.tk, p.win1, p.win2, p.win3, p.win4,
     p.win5, p.win0, p.q0, p.q1, p.q2, p.q3, p.q4, p.q5, p.lsq, p.cz, p.ch, p.c1, p.o1, p.be, p.run, p.pt, p.mp,
-    p.tf, p.fin, p.pt1, p.wz, p.ws, p.c2, p.o2, p.we]
+    p.tf, p.fin, p.pt1, p.wz, p.ws, p.c2, p.o2, p.we, p.nonce, p.r0, p.r1, p.r2, p.r3, p.r4, p.r5, p.r6, p.r7, p.rc,
+    p.rp]
 
 /-- The pinned values: the buffers (`bc_msgs`, `fresh_row`, `carried_row`, `absorb`, `bc_chain`,
 `bc_point`, `bc_point1`, `bc_wsum`) and their sizes' words, the hint `bc_star_hint`, the loops'
@@ -128,7 +140,17 @@ def aggPinVs : List V :=
     .n (val% «aggregate_claims» "bc_running@2"), .n (val% «aggregate_claims» "bc_point1"),
     .n (val% «aggregate_claims» "bc_wsum~1"), .n (val% «aggregate_claims» "bc_wsum"),
     .n (val% «aggregate_claims» "s32#1"), .n (val% «aggregate_claims» "s32#2"),
-    .n (val% «aggregate_claims» "s33#0")]
+    .n (val% «aggregate_claims» "s33#0"), .n (val% «aggregate_claims» "s17.e.s0#0"),
+    .n (val% «aggregate_claims» "s16.i0:fs_perm_pending.s1#0"),
+    .n (val% «aggregate_claims» "s16.i0:fs_perm_pending.s1#1"),
+    .n (val% «aggregate_claims» "s16.i0:fs_perm_pending.s1#2"),
+    .n (val% «aggregate_claims» "s16.i0:fs_perm_pending.s1#3"),
+    .n (val% «aggregate_claims» "s16.i0:fs_perm_pending.s1#4"),
+    .n (val% «aggregate_claims» "s16.i0:fs_perm_pending.s1#5"),
+    .n (val% «aggregate_claims» "s16.i0:fs_perm_pending.s1#6"),
+    .n (val% «aggregate_claims» "s16.i0:fs_perm_pending.s1#7"),
+    .n (val% «aggregate_claims» "s16.i0:fs_perm_pending.s0#0"),
+    .n (val% «aggregate_claims» "s16.i0:fs_perm_pending.s0#0[1]")]
 
 /-- A pinned value, by its place in `aggPinVs`. -/
 def pv (i : ℕ) : V := aggPinVs.getD i default
@@ -183,12 +205,13 @@ def AggW (rd : Reader) (ncg cpi cf cc dst tabs : E) (p : AggPins) (rets : List E
     (p.c0 ≠ 0 → coreProgram.Rel rd fn_idx% «aggregate_claims_loop0» [p.o0, ncg, p.ab, cf, p.fr, cc, p.cr, cpi] []) ∧
     p.abd = p.ab * p9 ncg ∧
   ∃ t0, LoadHolds rd.read p.abd 0 t0 ∧
-  ∃ r0, LoadHolds rd.read p.abd 1 r0 ∧ ∃ r1, LoadHolds rd.read p.abd 2 r1 ∧
-  ∃ r2, LoadHolds rd.read p.abd 3 r2 ∧ ∃ r3, LoadHolds rd.read p.abd 4 r3 ∧
-  ∃ r4, LoadHolds rd.read p.abd 5 r4 ∧ ∃ r5, LoadHolds rd.read p.abd 6 r5 ∧
-  ∃ r6, LoadHolds rd.read p.abd 7 r6 ∧ ∃ r7, LoadHolds rd.read p.abd 8 r7 ∧
-  3 ≤ 3 ∧ ∃ c0 c1 t1, PermV rd [r0, r1, r2, r3, r4, r5, r6, r7, 0] t0 c0 c1 t1 ∧
-  ∃ n, LoadHolds rd.read p.msgs 0 n ∧ 3 ≤ 3 ∧ PermV rd [n, word 0 4, 0, 0, 0, 0, 0, 0, 0] t1 p.lam p.w p.tk ∧
+  LoadHolds rd.read p.abd 1 p.r0 ∧ LoadHolds rd.read p.abd 2 p.r1 ∧
+  LoadHolds rd.read p.abd 3 p.r2 ∧ LoadHolds rd.read p.abd 4 p.r3 ∧
+  LoadHolds rd.read p.abd 5 p.r4 ∧ LoadHolds rd.read p.abd 6 p.r5 ∧
+  LoadHolds rd.read p.abd 7 p.r6 ∧ LoadHolds rd.read p.abd 8 p.r7 ∧
+  3 ≤ 3 ∧ ∃ t1, PermV rd [p.r0, p.r1, p.r2, p.r3, p.r4, p.r5, p.r6, p.r7, 0] t0 p.rc p.rp t1 ∧
+  ∃ n, LoadHolds rd.read p.msgs 0 n ∧ p.nonce = n ∧ 3 ≤ 3 ∧
+    PermV rd [p.nonce, word 0 4, 0, 0, 0, 0, 0, 0, 0] t1 p.lam p.w p.tk ∧
     GrindP rd tabs p.w p.win0 p.win5 p.win4 p.win3 p.win2 p.win1 p.q0 p.q1 p.q2 p.q3 p.q4 p.q5
       (AggTP rd ncg dst tabs p rets)
 
@@ -298,6 +321,17 @@ def aggPinsAt (m b0 : ℕ) (cs : List ChildClaims) (h : BatchingHints) (tabs : E
   c2 := 1 + gen ^ m
   o2 := 1
   we := gen ^ axW m b0 * gen ^ m
+  nonce := h.lambdaGrindNonce
+  r0 := (absRate m (cwOf cs) m).getD 0 0
+  r1 := (absRate m (cwOf cs) m).getD 1 0
+  r2 := (absRate m (cwOf cs) m).getD 2 0
+  r3 := (absRate m (cwOf cs) m).getD 3 0
+  r4 := (absRate m (cwOf cs) m).getD 4 0
+  r5 := (absRate m (cwOf cs) m).getD 5 0
+  r6 := (absRate m (cwOf cs) m).getD 6 0
+  r7 := (absRate m (cwOf cs) m).getD 7 0
+  rc := challengeOf (aggAbs cs).perm
+  rp := powCell (aggAbs cs).perm
 
 /-- **What the memory holds for `aggregate_claims`** at the buffers from `b0`: the hints, the
 pointer tables, the absorbing rows (tokens `tk`), the records, the point and the point plus one,
@@ -639,9 +673,9 @@ theorem aggW_complete {rd : Reader} (hf : rd.free = true) {m b0 : ℕ} (hm0 : 0 
 
   refine ⟨le_rfl, 0, 0, tk 0, Or.inl hf, ?_, L0 0 (by omega), L0 1 (by omega), L0 2 (by omega),
     L0 3 (by omega), L0 4 (by omega), L0 5 (by omega), L0 6 (by omega), L0 7 (by omega), L0 8 (by omega),
-    rfl, rfl, hK0, fun _ => ?_, ?_, _, Lm 0 (by omega), _, Lm 1 (by omega), _, Lm 2 (by omega), _, Lm 3 (by omega),
-    _, Lm 4 (by omega), _, Lm 5 (by omega), _, Lm 6 (by omega), _, Lm 7 (by omega), _, Lm 8 (by omega), le_rfl,
-    0, 0, 0, Or.inl hf, _, readsAt_load hmem.msgs (k := 0) (by simp), le_rfl, Or.inl hf,
+    rfl, rfl, hK0, fun _ => ?_, ?_, _, Lm 0 (by omega), Lm 1 (by omega), Lm 2 (by omega), Lm 3 (by omega),
+    Lm 4 (by omega), Lm 5 (by omega), Lm 6 (by omega), Lm 7 (by omega), Lm 8 (by omega), le_rfl,
+    0, Or.inl hf, _, readsAt_load hmem.msgs (k := 0) (by simp), rfl, le_rfl, Or.inl hf,
     grindP_complete hrc ht hlow hTP⟩
   · show gen ^ (9 * (m + 1)) = p9 (gen ^ m * gen)
     rw [p9_eq, ← pow_succ, ← pow_mul, Nat.mul_comm]

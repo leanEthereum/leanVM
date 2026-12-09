@@ -3,6 +3,7 @@ module
 public import LeanVM.Guest.ExecCore
 public import LeanVM.Guest.CoreMode.Bits
 public import LeanVM.Guest.Mode.Abs
+public import LeanVM.Guest.CoreMode.Defs
 
 /-!
 # The frame walk
@@ -183,10 +184,15 @@ end FSt
 /-! ## What the walk is told -/
 
 /-- A function's tokens: the cells passed a token at entry (`tin`) and those returning one (`tout`), apart from its
-signature's entry and return cells, which hold words. -/
+signature's entry and return cells, which hold words; the heap cells holding one at entry and at return, its heap
+signature's token view's (`h`), over its `np` parameters' and `nr` returned words' slots. -/
 structure TSig where
   tin : List ℕ := []
   tout : List ℕ := []
+  h : HSig := {}
+  np : ℕ := 0
+  nr : ℕ := 0
+  deriving DecidableEq
 
 /-- Signature `G` less the token cells `T` lists apart: its entry and return cells holding words. -/
 def sigLess (G : Mode.Sig) (T : TSig) : Mode.Sig :=
@@ -263,10 +269,12 @@ def FFun.tsigAt (Fn : FFun) (pc : ℕ) : TSig := tsigOf Fn.tsigs pc
 
 /-- **The walk reads the oracles**: each offset of `Ol` is the oracle's, each of `OTl` the token oracle's. -/
 def OracleOk (Fn : FFun) : Prop :=
-  (∀ i, Bits.has Fn.Ob i = true → has Fn.O i = true) ∧ ∀ i, Bits.has Fn.OTb i = true → has Fn.OT i = true
+  (∀ i, Bits.has Fn.Ob i = true → has Fn.O i = true ∧ has Fn.OT i = false) ∧
+    ∀ i, Bits.has Fn.OTb i = true → has Fn.OT i = true
 
 /-- Each offset of `Ol` is the oracle's, and of `OTl` the token oracle's, decided (`oracleOk_of`). -/
-noncomputable def oracleChk (Fn : FFun) : Bool := Fn.Ol.all (has Fn.O) && Fn.OTl.all (has Fn.OT)
+noncomputable def oracleChk (Fn : FFun) : Bool :=
+  Fn.Ol.all (fun i ↦ has Fn.O i && !has Fn.OT i) && Fn.OTl.all (has Fn.OT)
 
 /-! ## One instruction -/
 
@@ -406,7 +414,7 @@ noncomputable def stepF (O OT : ℕ) (S ST : Trie Unit) (i : ℕ) (A : FSt) : Of
     else none
   | .set o k0 k1 => some (if Mode.immNz k0 k1 then (A.addW o).addNz o else A.addW o)
   | .deref a o c mode =>
-    if A.hasW a && (!has S i || has ST i || A.hasW c || ownW A a o) && (!has ST i || A.hasT c) then
+    if A.hasW a && (!has S i || A.hasW c || ownW A a o) && (!has ST i || A.hasT c) then
       some (derefF O OT i A a o c mode)
     else none
   | .keccak m0 m1 m2 m3 m4 m5 run b8 tok out _ f =>

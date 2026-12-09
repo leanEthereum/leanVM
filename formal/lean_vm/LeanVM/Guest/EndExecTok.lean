@@ -8,6 +8,7 @@
 module
 
 public import LeanVM.Guest.EndExecX
+public import LeanVM.Guest.EndExecFree
 import LeanVM.Guest.Mode.KInvKeep
 import LeanVM.Guest.Mode.InvStep
 import LeanVM.Prover.ExecuteSound
@@ -16,17 +17,18 @@ import LeanVM.Semantics.Lemmas
 /-!
 # The tokens' track
 
-`YTok r s`: for every token map `τ`, outputs `S` and hinted values `V` typing the reference run
-(`Mode.RefTok`), the run taking the values `V` (`Ref.RunFree`), the executor's tokens stay below `τ`
-(`Mode.KInvLive`), its `KECCAK` steps are the reference's so far (`Mode.KAlign`) and the state is the run's. It
-holds initially (`initY_tok`) and each step keeps it (`keepY_tok`): the hints write cells holding no token in
-`τ`, an instruction is typed by `τ`, a `KECCAK` agrees with the reference.
+`YTok r s`: for every token map `τ` and outputs `S` typing the reference run with the hinted values of its pcs
+(`Mode.RefTok`, `vTrace`), the executor's tokens stay below `τ` (`Mode.KInvLive`), its `KECCAK` steps are the
+reference's so far (`Mode.KAlign`), its cursors and pending entry the machine's on the reference run's pcs
+(`FreeRef`) and the state is the run's. It holds initially (`initY_tok`) and each step keeps it (`keepY_tok`): the
+hints write cells holding no token in `τ`, an instruction is typed by `τ`, a `KECCAK` agrees with the reference and
+takes its value (`freeAt_ref`, from `Ref.Ok.tok`'s `FreeHinted`).
 
 `opFacts_ref`: a `KECCAK` on the reference run reads and writes words of the reference's image
 (`OpFacts`), its step being a row of the valid execution's `KECCAK` table (`keccakRow?`).
 
 `tokAll_of`: the tokens' part of each instruction (`TokAll`) on a hint track implying `YTok`, from the
-reference's token map (`Ref.Ok.tok`), but for the heap's token reads and stores (`TokHeap`).
+reference's token map (`Ref.Ok.tok`).
 -/
 
 namespace LeanVM.Guest.EndExec
@@ -36,21 +38,14 @@ open LeanVM.Prover.Exec
 
 @[expose] public section
 
-/-- **The run's tokens below the reference's**: for every token map typing the reference run, the run taking
-its hinted values, the executor's tokens below it, its `KECCAK` steps the reference's and the state the run's. -/
+/-- **The run's tokens below the reference's**: for every token map typing the reference run with the hinted values
+of its pcs, the executor's tokens below it, its `KECCAK` steps the reference's, its cursors and pending entry the
+machine's and the state the run's. -/
 def YTok (r : Ref) (s : St) : Prop :=
-  ∀ C, Ctx.of guestProgram r.adv = .ok C → ∀ τ S V, RefTok guestProgram C r.img τ r.n S V →
-    r.RunFree C V → KInvLive C τ S s ∧ KAlign guestProgram C r.img τ s ∧
+  ∀ C, Ctx.of guestProgram r.adv = .ok C → ∀ τ S,
+    RefTok guestProgram C r.img τ r.n S (vTrace C (refPcs guestProgram r.img r.n)) →
+    KInvLive C τ S s ∧ KAlign guestProgram C r.img τ s ∧ FreeRef guestProgram r.img C s ∧
       ∃ m, initMem r.adv r.input = .ok m ∧ Mode.Reach C (initSt C r.adv m) s
-
-/-- **The heap's part of the tokens of each instruction**: a read of the token oracle finds a token, a store the
-pairing counts as data is no token store (`CoreMode.TokAt`'s last two clauses). -/
-def TokHeap (Ks : List Mode.Cert) (X : Ref → St → Prop) : Prop :=
-  ∀ r, r.Ok → ∀ C, Ctx.of guestProgram r.adv = .ok C → ∀ K ∈ Ks, ∀ Cf, CoreMode.CfOk Cf →
-    Cf.frame.entry = K.F.entry → ∀ s i (hi : i < K.code.length), OnRun X r s → s.pc = Cf.frame.entry + i →
-      ∀ s1, ((C.hints[s.pc]?).getD []).foldlM (runHint C) s = .ok s1 → Moves (refMem r.img) s s1 →
-        (CoreMode.has Cf.frame.OT i = true → CoreMode.HeapTk s1 K.code[i]) ∧
-          (CoreMode.has Cf.frame.S i = true → CoreMode.has Cf.frame.ST i = false)
 
 theorem ctx_eq {adv : Advice} {C C' : Ctx} (hC : Ctx.of guestProgram adv = .ok C)
     (hC' : Ctx.of guestProgram adv = .ok C') : C = C' :=
@@ -73,47 +68,48 @@ theorem KInvLive.withSteps {C : Ctx} {τ : ℕ → Option ℕ} {S : ℕ → Kecc
   ⟨h.kinv.mono (Mem.le_refl _) rfl rfl, h.alive, h.tok, h.data, h.cls⟩
 
 /-- **The tokens' track holds initially**: no token, no `KECCAK` step. -/
-theorem initY_tok : InitY YTok := fun r _ C m hC hm C' hC' _ _ _ hR _ ↦ by
+theorem initY_tok : InitY YTok := fun r _ C m hC hm C' hC' _ _ hR ↦ by
   obtain rfl := ctx_eq hC hC'
-  exact ⟨KInvLive.init hR.input.1 hR.input.2 hm, KAlign.init, m, hm, Relation.ReflTransGen.refl⟩
+  exact ⟨KInvLive.init hR.input.1 hR.input.2 hm, KAlign.init, FreeRef.init, m, hm, Relation.ReflTransGen.refl⟩
 
 /-- **Each step keeps the tokens' track**: its hints, then its instruction, typed by the reference's token map. -/
 theorem keepY_tok : KeepY YTok := by
-  intro r hr C hC s op s1 s' hon hop e1 hm hmo e C' hC' τ S V hR hV
+  intro r hr C hC s op s1 s' hon hop e1 hm hmo e C' hC' τ S hR
   obtain rfl := ctx_eq hC hC'
   have hκ : r.κ ≤ 28 := logMemorySize_le_28 (e := r.exec) hr.size
   have hon1 := onRef_moves hm hon.2.2
   have hop1 : C.ops[s1.pc]? = some op := by rw [hm.pc]; exact hop
-  obtain ⟨hL0, ha0, m, hm0, hreach⟩ := hon.1.2.2 C hC τ S V hR hV
+  obtain ⟨hL0, ha0, hF0, m, hm0, hreach⟩ := hon.1.2.2 C hC τ S hR
+  have hfree := ((hr.tok.choose_spec.choose_spec) C hC).2
   obtain ⟨hL, ha⟩ := ytok_hints hR ⟨hL0, ha0⟩ hon.2.1 hon.2.2 (fun _ h ↦ h) e1 hm
   have hst : s'.steps = s1.steps := (step_ref hκ hC hm.fine hon1 hop1 hmo e).1
-  have hty := hR.typed s1.steps hon1.lt s1.pc s1.fp op hon1.fromInitial hop1
+  have hty := hR.typed s1.steps hon1.lt s1.pc s1.fp op hm.fine.fp hon1.fromInitial hop1
   rw [← ha.size] at hty
-  refine ⟨KInvLive.withSteps ?_ _, KAlign.step hC hon1 hop1 hL ha e hst, m, hm0, hreach.tail (step_of hop e1 e)⟩
+  refine ⟨KInvLive.withSteps ?_ _, KAlign.step hC hon1 hop1 hL ha e hst hm.fine.fp,
+    FreeRef.step hC hon.2.2.fromInitial hop hF0 e1 e (hst.trans hm.steps), m, hm0, hreach.tail (step_of hop e1 e)⟩
   cases op with
   | keccak ins tok out imm flags =>
-    have hx := hR.exact s1.steps hon1.lt s1.pc s1.fp ins tok out imm flags hon1.fromInitial hop1
+    have hx := hR.exact s1.steps hon1.lt s1.pc s1.fp ins tok out imm flags hm.fine.fp hon1.fromInitial hop1
     rw [← ha.size] at hx
-    exact hL.keccak hm.fine hop1 hty hx (hV m hm0 s hreach s1 e1) e
+    exact hL.keccak hm.fine hop1 hty hx (freeAt_ref hC hon.2.2.lt hon.2.2.fromInitial hF0 hfree e1) e
   | _ => exact hL.runOp_data hm.fine (Array.getElem?_eq_some_iff.mp hop1).1 hty (by intros; simp) e
 
 /-- **The tokens' part of each instruction**, on a hint track implying `YTok`: the cells a hint writes hold no
-token, nor those an instruction writes as words, from the reference's token map, the heap's part given. -/
+token, nor those an instruction writes as words, from the reference's token map. -/
 theorem tokAll_of {Ks : List Mode.Cert} {Km : Mode.Cert} {E0 : Mode.Env} (hM : ModeCerts Ks Km E0)
-    {Y : Ref → St → Prop} (hY : ∀ r s, Y r s → YTok r s) (hH : TokHeap Ks (XOf Y)) : TokAll Ks (XOf Y) := by
+    {Y : Ref → St → Prop} (hY : ∀ r s, Y r s → YTok r s) : TokAll Ks (XOf Y) := by
   intro r hr C hC K hK Cf hCf hfe s i hi hon hpc
-  obtain ⟨τ, S, V, hR⟩ := hr.tok
-  obtain ⟨hR, hV⟩ := hR C hC
-  obtain ⟨hL0, ha0, m, hm0, hreach⟩ := hY r s hon.1.2.2 C hC τ S V hR hV
+  obtain ⟨τ, S, hT⟩ := hr.tok
+  obtain ⟨hR, hfree⟩ := hT C hC
+  obtain ⟨hL0, ha0, hF0, -⟩ := hY r s hon.1.2.2 C hC τ S hR
   have hY0 : KInvLive C τ S s ∧ KAlign guestProgram C r.img τ s := ⟨hL0, ha0⟩
   have hop : C.ops[s.pc]? = some (opOfOff K.code[i]) := by
     rw [hpc, hfe]; exact ((progOk_of hM hC).ok K hK).ops i hi
-  refine ⟨fun pre h post hp s1 e hm ↦ ?_, fun s1 e hm ↦
-    ⟨fun hrd ↦ ?_, hH r hr C hC K hK Cf hCf hfe s i hi hon hpc s1 e hm⟩⟩
+  refine ⟨fun pre h post hp s1 e hm ↦ ?_, fun s1 e hm hrd ↦ ?_⟩
   · obtain ⟨hL, -⟩ := ytok_hints hR hY0 hon.2.1 hon.2.2 (fun x hx ↦ by rw [hp]; simp [hx]) e hm
     exact hintTok_ref hR hL hm.fine (onRef_moves hm hon.2.2) (by rw [hm.pc, hp]; simp)
   · obtain ⟨hL, ha⟩ := ytok_hints hR hY0 hon.2.1 hon.2.2 (fun _ h ↦ h) e hm
-    exact tokOk_ref hR hL ha (onRef_moves hm hon.2.2) hm.fine.agree.get (hV m hm0 s hreach s1 e)
+    exact tokOk_ref hR hL ha (onRef_moves hm hon.2.2) hm.fine.agree.get (freeAt_ref hC hon.2.2.lt hon.2.2.fromInitial hF0 hfree e) hm.fine.fp
       (by rw [hm.pc]; exact hop) hrd
 
 /-! ## A `KECCAK`'s cells on the reference -/

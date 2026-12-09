@@ -35,6 +35,7 @@ import genfiles
 
 # the windows' sizes (`windows.py`)
 BUDGET, WIN, ATOMS, FIXW = windows.HEAP_BUDGET, windows.HEAP_WIN, windows.HEAP_ATOMS, windows.HEAP_FIXW
+STMTS = windows.HEAP_STMTS
 CXPART, CXDEC, SPART = windows.HEAP_CXPART, windows.HEAP_CXDEC, windows.HEAP_SPART
 # the callees' signatures as `CFun.sigOf` reads them (`sigW`), by function index
 SIGW = '(CoreMode.sigOfL core.id hcert.sig csigs)'
@@ -160,10 +161,11 @@ def entries(st):
 
 def cuts(costs, na, ents, budget):
     """Cut points `0 = a0 < a1 < .. < aN = len(costs)`, each window `[a, b)` at most `budget` (its statements' cost
-    and `W_ENT` per entry of its two states) and `ATOMS` atoms, or one statement."""
+    and `W_ENT` per entry of its two states), `ATOMS` atoms and `STMTS` statements, or one statement."""
     out, acc, accn = [0], 0, 0
     for i, (n, a) in enumerate(zip(costs, na)):
-        if (acc or accn) and (acc + n + W_ENT * (ents[out[-1]] + ents[i + 1]) > budget or accn + a > ATOMS):
+        if (acc or accn) and (acc + n + W_ENT * (ents[out[-1]] + ents[i + 1]) > budget or accn + a > ATOMS
+                                or i - out[-1] >= STMTS):
             out.append(i)
             acc = accn = 0
         acc += n

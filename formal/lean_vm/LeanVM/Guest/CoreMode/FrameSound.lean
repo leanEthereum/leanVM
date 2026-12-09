@@ -748,7 +748,7 @@ theorem isNonzero_rd {fp : ℕ} {A : FSt} (hv : FVal img fp A) {c : ℕ} (h : Ex
 /-- **A store's heap cell after it**: at a data store (`S` but `ST`) written, at a token store (`ST`) holding a
 token. -/
 def StoreW (Fn : FFun) (code : List OffsetInstruction) (i : ℕ) (s : St) : Prop :=
-  (∀ a o c, code[i]? = some (.deref a o c .cell) → has Fn.S i = true → has Fn.ST i = false →
+  (∀ a o c, code[i]? = some (.deref a o c .cell) → has Fn.S i = true →
     ∃ p x, s.mem.get (s.fp + a) = some p ∧ Names (p * ofK (g ^ o)) x ∧ s.mem.written x = true) ∧
   ∀ a o c, code[i]? = some (.deref a o c .cell) → has Fn.ST i = true →
     ∃ p x, s.mem.get (s.fp + a) = some p ∧ Names (p * ofK (g ^ o)) x ∧ (s.mem.tokenOf x).isSome = true
@@ -776,7 +776,8 @@ theorem frame_step {prog : LeanIsaProgram} (hκ : κ ≤ 28) {C : Ctx} {Inv : St
       pre.foldlM (Prover.Exec.runHint C) s = .ok s1 → Moves (refMem img) s s1 → HintIn s1 h →
       HintOk C (refMem img) s1 h)
     (hnz : ∀ o ∈ (Fn.nzr.get i).getD [], ∃ v, Rd img s.fp o = some v ∧ v ≠ 0)
-    (hO : has Fn.O i = true → ∀ s1, (Mode.hintsAt Fn.hints (Fn.entry + i)).foldlM (Prover.Exec.runHint C) s = .ok s1 →
+    (hO : has Fn.O i = true → has Fn.OT i = false → ∀ s1,
+      (Mode.hintsAt Fn.hints (Fn.entry + i)).foldlM (Prover.Exec.runHint C) s = .ok s1 →
       Moves (refMem img) s s1 → HeapRd s1 code[i])
     (hOT : has Fn.OT i = true → ∀ s1,
       (Mode.hintsAt Fn.hints (Fn.entry + i)).foldlM (Prover.Exec.runHint C) s = .ok s1 →
@@ -827,14 +828,14 @@ theorem frame_step {prog : LeanIsaProgram} (hκ : κ ≤ 28) {C : Ctx} {Inv : St
     have e'' := e'
     obtain ⟨hw', hfp', hpc', hle3⟩ := stepF_wr hg1 hm.fine.agree.self hm.fine.fp
       (by rw [hpc1]; exact hszC) (htok s1 e1 hm hreads) hA2.2
-      (fun ho ↦ hO (hacc.oracle.1 i ho) s1 e1 hm) (fun ho ↦ hOT (hacc.oracle.2 i ho) s1 e1 hm) h3
+      (fun ho ↦ hO (hacc.oracle.1 i ho).1 (hacc.oracle.1 i ho).2 s1 e1 hm) (fun ho ↦ hOT (hacc.oracle.2 i ho) s1 e1 hm) h3
       (fun a o c mode e p hci he hp ↦ by
         have ha : a < 2 ^ 28 := by have := hsmall i hi; rw [hci] at this; exact this.1
         have hr := hA2.1.st.1 a _ he
         rw [rd_get hκ hm.fine ha hr hp]
         simp [Exec.Sym.val, addressOfIndex, pow_add]) e'
     have hstw : StoreW Fn code i s' := by
-      refine ⟨fun a o c' hci hS hST ↦ ?_, fun a o c' hci hST ↦ ?_⟩
+      refine ⟨fun a o c' hci hS ↦ ?_, fun a o c' hci hST ↦ ?_⟩
       swap
       · -- a token store: the heap cell takes the frame cell's token
         rw [List.getElem?_eq_getElem hi, Option.some.injEq] at hci
@@ -851,7 +852,7 @@ theorem frame_step {prog : LeanIsaProgram} (hκ : κ ≤ 28) {C : Ctx} {Inv : St
       obtain ⟨p, x, hp, -, hx, -, -, hcell⟩ := Mode.deref_vals hg1 e'
       obtain ⟨-, hst⟩ := hcell rfl
       refine ⟨p, x, by rw [hfp']; exact hle3.get _ _ hp, hx, ?_⟩
-      rcases hc hS hST with hc | hown
+      rcases hc hS with hc | hown
       · obtain ⟨v, hv⟩ := Mem.get_of_written (hA2.2.w c' hc)
         exact written_of_get (hst v hv)
       · -- the heap cell is the frame's own cell `e + o`, written or holding a token
@@ -884,7 +885,7 @@ theorem frame_step {prog : LeanIsaProgram} (hκ : κ ≤ 28) {C : Ctx} {Inv : St
     rw [hins] at hsm hf
     obtain ⟨sc, sd, sf⟩ := hsm
     have hW : ∀ o, A2.hasW o = true → s1.mem.written (s1.fp + o) = true := fun o ho ↦ hA2.2.w o ho
-    have hreads : Reads s1 (.jump c d f) := ⟨hW c hwc, hW d hwd, hW f hwf⟩
+    have hreads : Mode.Reads s1 (.jump c d f) := ⟨hW c hwc, hW d hwd, hW f hwf⟩
     rw [hop]
     have hmo : OpModed (refMem img) s1 (opOfOff code[i]) := by
       rw [hop]; exact Mode.opModed_of hm.fine.agree hreads (hop ▸ href s1 hm) trivial
@@ -904,7 +905,7 @@ theorem frame_step {prog : LeanIsaProgram} (hκ : κ ≤ 28) {C : Ctx} {Inv : St
           · exact absurd (ec ▸ hz) (isNonzero_rd hA2.1 hnz' hcv)
       exact hfall s1 s' e1 hm hmo (by rw [hop]; exact e') (by rw [hpc', hm.pc]) (by rw [hfp', hm.fp]) hf' hle'
         (hnext s' ⟨A2, hcur, hA2.mono hle' hfp'⟩)
-        ⟨fun a o c' hci _ _ ↦ (by rw [List.getElem?_eq_getElem hi, hins] at hci; cases hci),
+        ⟨fun a o c' hci _ ↦ (by rw [List.getElem?_eq_getElem hi, hins] at hci; cases hci),
           fun a o c' hci _ ↦ (by rw [List.getElem?_eq_getElem hi, hins] at hci; cases hci)⟩
         (fun c' d' f' h ↦ by
           rw [List.getElem?_eq_getElem hi, hins, Option.some.injEq, OffsetInstruction.jump.injEq] at h

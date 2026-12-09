@@ -215,7 +215,8 @@ noncomputable def jumpCallOkK (Cf : CFun) : OffsetInstruction → Bool
       | some f => !(decide (Cf.frame.entry ≤ t) && decide (t < Cf.frame.entry + Cf.frame.len)) &&
         decide (t < 2 ^ 30) && !Cf.X.selfAt of && !Cf.X.nextAt of && match Cf.frame.sigs.get t, getF Cf.X.sites of with
         | some G, some s => decide (s.r < 2 ^ 30) &&
-            Exec.natSeq s.args.length fun na ↦ Exec.natSeq s.rets.length fun nr ↦ callOkCK Cf G f na nr
+            Exec.natSeq s.args.length fun na ↦ Exec.natSeq s.rets.length fun nr ↦
+              callOkCK Cf G f na nr && callTokC Cf t f na nr
         | _, _ => false
       | none => true
     | none => true

@@ -24,6 +24,7 @@ import LeanVM.Guest.Data.ValNames.da_verify_blob
 public import LeanVM.Guest.B1.Da.DvShape
 public import LeanVM.Guest.B1.Terminal.KidsDepBP
 public import LeanVM.Guest.B1.Da.BlobDefs
+public import LeanVM.Guest.B1.Common.HashPair
 import LeanVM.Guest.B1.Da.FlatOut
 import LeanVM.Guest.B1.Da.LevelsComplete
 import LeanVM.Guest.B1.Da.VerifyChk
@@ -313,8 +314,24 @@ def dvVals (r L : ℕ) (z : E) (q : ℕ × ℕ × ℕ × ℕ) (bw bb : ℕ) (c0 
     word r 0, word 1 0, word 0 0, word 0 0, word 9223372036854775808 0,
     (dvRoot r c0 c1).1, (dvRoot r c0 c1).2, (dvRoot r c0 c1).1, (dvRoot r c0 c1).2, z]
 
-/-- **`da_verify`'s honest valuation exposing its challenge `z`.** -/
-def dvQz (r L : ℕ) (z : E) (σ : Val) : Prop := dvQ r L σ ∧ σ (.n (val% «da_verify» "z")) = z
+/-- **The honest valuation's pair hash writes the digest** of the tree's root, the count's word and the zero. -/
+theorem dvVals_pair (r L : ℕ) (z : E) (q : ℕ × ℕ × ℕ × ℕ) (bw bb : ℕ) (c0 c1 : E) (tb : ℕ) :
+    HashesPair (Val.ofArgs (dvVals r L z q bw bb c0 c1 tb) (.n (val% «da_verify» "s8#0")))
+      (Val.ofArgs (dvVals r L z q bw bb c0 c1 tb) (.n (val% «da_verify» "s8#1")))
+      (Val.ofArgs (dvVals r L z q bw bb c0 c1 tb) (.n (val% «da_verify» "s10#1")))
+      (Val.ofArgs (dvVals r L z q bw bb c0 c1 tb) (.n (val% «da_verify» "s10#2[1]")))
+      (Val.ofArgs (dvVals r L z q bw bb c0 c1 tb) (.n (val% «da_verify» "commitment[0]")))
+      (Val.ofArgs (dvVals r L z q bw bb c0 c1 tb) (.n (val% «da_verify» "commitment[1]"))) := by
+  show HashesPair c0 c1 (word r 0) (word 0 0) (dvRoot r c0 c1).1 (dvRoot r c0 c1).2
+  rfl
+
+/-- **`da_verify`'s honest valuation exposing its challenge `z`**, its pair hash writing the digest of its message
+words. -/
+def dvQz (r L : ℕ) (z : E) (σ : Val) : Prop :=
+  (dvQ r L σ ∧ σ (.n (val% «da_verify» "z")) = z) ∧
+    HashesPair (σ (.n (val% «da_verify» "s8#0"))) (σ (.n (val% «da_verify» "s8#1")))
+      (σ (.n (val% «da_verify» "s10#1"))) (σ (.n (val% «da_verify» "s10#2[1]"))) (σ (.n (val% «da_verify» "commitment[0]")))
+      (σ (.n (val% «da_verify» "commitment[1]")))
 
 /-- The predicates on `da_verify`'s callees' trees, its blob loop by a tree of `Tb`. -/
 def dvTsC (r L : ℕ) (Tb : Tree → Prop) : List (Tree → Prop) :=
@@ -326,7 +343,7 @@ def dvNHzC (r L : ℕ) (z : E) (Tb : Tree → Prop) : Tree → Prop :=
 
 theorem dvNH_of_zC {r L : ℕ} {z : E} {Tb : Tree → Prop} {t : Tree} (h : dvNHzC r L z Tb t) : dvNH r L t :=
   let ⟨σ, ks, e, hQ, hw, hl, hk⟩ := h
-  nodeHonest_mono (Ts := dvTsC r L Tb) ⟨σ, ks, e, hQ.1, hw, hl, hk⟩
+  nodeHonest_mono (Ts := dvTsC r L Tb) ⟨σ, ks, e, hQ.1.1, hw, hl, hk⟩
     (.cons (fun _ h => h) (.cons (fun _ h => h) (.cons (fun _ h => h) (.cons (fun _ _ => trivial)
       (.cons (fun _ h => h) (.cons (fun _ h => h) .nil))))))
 
@@ -607,8 +624,8 @@ theorem dv_completeAtB_z (hrf : Lift.RunsFit fs cert) {SB SK : FnId → ℕ} (hS
       subst hq
       refine ⟨tb + r, ?_, Or.inl (hbr r hr)⟩
       rw [show σ (.n (val% «da_verify» "s10#0")) = gen ^ (tb + r) by rw [hσ, pow_add]; rfl, limb0_gen_pow_mul, Nat.add_zero]
-    · exact ⟨⟨by rw [hσ]; rfl, by rw [hσ]; rfl, by rw [hσ]; show word 1 0 + _ = _; rw [word_one],
-        by rw [hσ]; exact word_one⟩, by rw [hσ]; rfl⟩
+    · exact ⟨⟨⟨by rw [hσ]; rfl, by rw [hσ]; rfl, by rw [hσ]; show word 1 0 + _ = _; rw [word_one],
+        by rw [hσ]; exact word_one⟩, by rw [hσ]; rfl⟩, by rw [hσ]; exact dvVals_pair ..⟩
   · simp only [dvB, dvKB, dvKBs, List.sum_cons, List.sum_nil]
     omega
 

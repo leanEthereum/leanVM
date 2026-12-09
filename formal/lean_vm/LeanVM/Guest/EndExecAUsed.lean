@@ -177,9 +177,9 @@ theorem hintsUsed_alignA (hS : SizesAt alignA) (hR : AllocReady alignA) (hW : Wi
     · exact allocB_of_not ha
     · -- the cell it writes holds no token
       have htk : Mode.HintTok sx h := by
-        obtain ⟨τ, S, V, hT⟩ := hr.tok
-        obtain ⟨hT, hV⟩ := hT C hC
-        obtain ⟨hL0, -, -⟩ := (hY r s hon.1.2.2).2.2 C hC τ S V hT hV
+        obtain ⟨τ, S, hT⟩ := hr.tok
+        obtain ⟨hT, -⟩ := hT C hC
+        obtain ⟨hL0, -⟩ := (hY r s hon.1.2.2).2.2 C hC τ S hT
         have hL := Mode.KInvLive.hints_ref hT hon.2.2 (fun _ hx' ↦ List.mem_of_mem_take hx') hL0 hs0 hx hmw.2
         refine Mode.hintTok_of hL (hT.hints sx hmw.2 ⟨s.steps, hon.2.2.lt, ?_⟩ h (by rw [hfx.pc]; exact hmem))
         rw [hfx.pc, hfx.fp]; exact hon.2.2.fromInitial

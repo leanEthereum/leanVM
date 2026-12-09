@@ -507,7 +507,7 @@ structure FrameAcc (Fn : FFun) (code : List OffsetInstruction) : Prop where
 theorem oracleOk_of {Fn : FFun} (h : oracleChk Fn = true) : OracleOk Fn := by
   unfold oracleChk at h
   simp only [Bool.and_eq_true] at h
-  exact ⟨fun i hi ↦ List.all_eq_true.mp h.1 i (Bits.has_ofNats hi),
+  exact ⟨fun i hi ↦ by simpa using List.all_eq_true.mp h.1 i (Bits.has_ofNats hi),
     fun i hi ↦ List.all_eq_true.mp h.2 i (Bits.has_ofNats hi)⟩
 
 theorem frameAcc_of {Fn : FFun} {code : List OffsetInstruction} (hd : Mode.pcsIncr Fn.hints = true)

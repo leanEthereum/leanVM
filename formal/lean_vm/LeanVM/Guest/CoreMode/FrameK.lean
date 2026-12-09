@@ -267,7 +267,7 @@ noncomputable def iDerefCell (Fn : FFun) (ob otb : ℕ) (run : FRun) (i : ℕ) (
 /-- `DEREF`: a store's offset reads the pointer's word (`ownWK`) only when its frame side is unwritten. -/
 noncomputable def iDeref (Fn : FFun) (sb stb ob otb : ℕ) (run : FRun) (i : ℕ) (c : HC) (pend : FPend) (A : FSt)
     (a o d : ℕ) (mode : DerefMode) : FRes :=
-  bif! bhas A.w a &&! (!bhas sb i ||! bhas stb i ||! bhas A.w d ||! ownWK A a o) &&! (!bhas stb i ||! bhas A.tk d) then
+  bif! bhas A.w a &&! (!bhas sb i ||! bhas A.w d ||! ownWK A a o) &&! (!bhas stb i ||! bhas A.tk d) then
     DerefMode.casesOn (motive := fun _ ↦ FRes) mode
       (iDerefCell Fn ob otb run i c pend A a o d)
       (derefGo Fn run i c pend A a o d .pc A.st.env
@@ -477,7 +477,8 @@ noncomputable def keysOk (l : List ℕ) : Bool :=
 /-- The walk's oracle's offsets among the pairing's `Lo` (`Fn.O` is their `offsT`), and the token oracle's keys:
 `oracleChk` (`oracleChk_of_sub`). -/
 noncomputable def oraclesK (Fn : FFun) (Lo : List ℕ) : Bool :=
-  keysOk Lo && Bits.sub (ofNatsR Fn.Ol) (ofNatsR Lo) && keysOk Fn.OTl
+  keysOk Lo && Bits.sub (ofNatsR Fn.Ol) (ofNatsR Lo) && keysOk Fn.OTl &&
+    Nat.beq (ofNatsR Fn.Ol &&& ofNatsR Fn.OTl) 0
 
 /-- **`frameOk` for the kernel**, the stores' keys `Sl` (`Fn.S` is their `offsT`), the pairing's oracle's `Lo`
 (`Fn.O` is theirs) and the token oracle's `Fn.OTl` (`Fn.OT` is theirs), which make `oracleChk` hold. -/

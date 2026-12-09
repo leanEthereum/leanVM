@@ -387,6 +387,21 @@ theorem main_core {rd : Reader} {m : MainIn} {M : ℕ} (hfree : rd.free = true)
     rw [gM (val% «main» "s61.e.s0#1") (val% «main» "g_squares") (val% «main» "s61.e.s0#0") (by norm_num) (by norm_num) (mD rfl),
       gC (val% «main» "s61.e.s0#0") (word 133823759239872512 0) (mD rfl), hO (by decide)]
     simp [mOrc]
+  have hpair : σ (.n (val% «main» "s48#1")) = 0 → HashesPair (σ (.n (val% «main» "root_0")))
+      (σ (.n (val% «main» "root_1"))) (σ (.n (val% «main» "z"))) (σ (.n (val% «main» "s48.t.s1#1[1]")))
+      (σ (.n (val% «main» "s48.t.s1#0"))) (σ (.n (val% «main» "s48.t.s1#0[1]"))) := by
+    intro h0
+    have hnd : m.nd = 1 := by
+      rcases Nat.le_one_iff_eq_zero_or_eq_one.mp hb.nd with h | h
+      · rw [v389, h, pow_zero, ← pow_one gen] at h0
+        exact absurd h0 (one_add_gen_pow_ne_zero (by norm_num) (by unfold ordG; norm_num))
+      · exact h
+    obtain ⟨a, b, c, hd⟩ : ∃ a b c, m.daR = [a, b, c] := by
+      match m.daR, hb.daR hnd with
+      | [a, b, c], _ => exact ⟨a, b, c, rfl⟩
+    rw [hO (by decide), hO (by decide), hO (by decide), gC (val% «main» "s48.t.s1#1[1]") _ (mD rfl),
+      hO (by decide), hO (by decide)]
+    simp [mOrc, hd, word_zero, HashesPair]
   exact ⟨mB1 (by intro s hs; clear * - hs; simp only [List.mem_append]; tauto),
     mB1 (by intro s hs; clear * - hs; simp only [List.mem_append]; tauto),
     mB1 (by intro s hs; clear * - hs; simp only [List.mem_append]; tauto),
@@ -398,7 +413,7 @@ theorem main_core {rd : Reader} {m : MainIn} {M : ℕ} (hfree : rd.free = true)
     gd (val% «main» "s45#1") (val% «main» "s45#0") 5 _ (mD rfl) (mD rfl) v5, one (val% «main» "s45#2") (mD rfl),
     v384, v387, v389, v415, v421, v427, v430, v432,
     gd (val% «main» "s54#1") (val% «main» "s54#0") 6 _ (mD rfl) (mD rfl) v6, one (val% «main» "s54#2") (mD rfl),
-    v436, v448, v451, v465, r476, r477, v480, v484⟩
+    v436, v448, v451, v465, r476, r477, v480, v484, hpair⟩
 
 end
 end LeanVM.Guest.B1.Main

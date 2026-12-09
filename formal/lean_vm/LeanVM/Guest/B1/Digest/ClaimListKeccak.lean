@@ -10,6 +10,7 @@ module
 public import LeanVM.Guest.B1.Digest.ChainKeccak
 public import LeanVM.Guest.B1.Digest.ClaimSpecs
 public import LeanVM.Guest.B1.Digest.ClaimDigestPlaced
+public import LeanVM.Guest.B1.Digest.ChildDigestPlaced
 import LeanVM.Guest.B1.Common.Find
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.«child_claim_list_digest»
@@ -79,6 +80,20 @@ theorem child_claim_list_digest_keccakExact {rdm rd : Reader} {σ : Val} {es : L
     (hout : σ (.n (val% «child_claim_list_digest» "n_g")) = 1 → vs.map σ = digestCells (keccak256 [])) :
     KeccakExactAt coreProgram rd fn_idx% «child_claim_list_digest» σ :=
   keccakExactAt_empty (coreProgram_find?_at (j := idx% «child_claim_list_digest») rfl) ccd_emptyOk hw hes hout
+
+/-- **A valid `child_claim_list_digest` node of honest shape is exact** on every table: `ccQH` gives the empty
+list's returned digest. -/
+theorem ccHonestH_keccakExact {n : ℕ} {mono : Bool} {h : E} {t : Tree} {rdm rd : Reader} {args rets : List E}
+    (ht : ccHonestH n mono h t) (hv : t.Valid coreProgram rdm args rets) :
+    KeccakExactAt coreProgram rd t.name t.val := by
+  obtain ⟨σ, ks, rfl, hQ, -⟩ := ht
+  obtain ⟨fn, hf, -, es, vs, hw, -, hes, -⟩ := id hv
+  rw [cc_find] at hf
+  cases hf
+  have hw' := hw
+  rw [cc_walk] at hw'
+  cases hw'
+  exact child_claim_list_digest_keccakExact hw hes fun h1 => hQ.2.2 h1
 
 /-! ## The first frame -/
 

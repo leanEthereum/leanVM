@@ -8,7 +8,6 @@
 module
 
 public import LeanVM.Guest.EndExecGaps
-import LeanVM.Guest.CoreMode.Fam.Ref
 import LeanVM.Guest.Budget.Fits
 public import Statement.LeanVmGuestCompleteness
 import LeanVM.Guest.CoreMode.Route
@@ -25,7 +24,7 @@ import LeanVM.Protocol.LeanVMRpm
 /-!
 # The executor on the guest
 
-The chain: a node within the budget has a reference run (`ref_exists`, `CoreMode/Fam/Ref.lean`); the
+The chain: a node within the budget has a reference run (`ExecGaps.refRun`, assumed until proved); the
 executor run on the guest's advice (`honestAdvice`) follows it (`execute_complete_guest`, the
 invariant `guestInv` and its rule `inv_rule_of_specs`, each function's frame interface `FnSpec`, the
 core route's), so it returns a valid execution committing no
@@ -115,7 +114,7 @@ theorem execute_guest_complete (G : ExecGaps Ks Km E0 X Pro) :
         ValidExecution guestProgram (publicInputOf (statementDigest iv s)) t ∧ t.KeccakRowsExact ∧
           t.committedSize ≤ 2 ^ 30 := by
   intro iv s w hrel hlim hok hbs
-  obtain ⟨r, rfl, rfl, rfl, hr⟩ := ref_exists G.mainExact iv s w hrel hlim hok hbs
+  obtain ⟨r, rfl, rfl, rfl, hr⟩ := G.refRun iv s w hrel hlim hok hbs
   exact execute_ref G hr
 
 /-- **A node within the deployed limits is within the budget**, its children acceptable. -/

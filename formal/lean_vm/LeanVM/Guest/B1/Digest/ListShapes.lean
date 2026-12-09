@@ -111,12 +111,15 @@ def chHonest (n : ℕ) : Tree → Prop :=
   NodeHonest coreProgram fn_idx% «claim_list_chain» (chQ n) (chCalls n) (chBufs n) chTs
 
 /-- `claim_list_digest`'s words that end its callees' loops: the count; when `n ≠ 0`,
-`list_split`'s returns. -/
+`list_split`'s returns; for the empty list, its returned words the empty string's digest. -/
 def clQ (n : ℕ) (σ : Val) : Prop :=
   σ (.n (val% «claim_list_digest» "n_g")) = gen ^ n ∧ (n ≠ 0 →
     σ (.n (val% «claim_list_digest» "bigs")) = gen ^ (bigsOf n) ∧
     σ (.n (val% «claim_list_digest» "groups")) = gen ^ (groupsOf n) ∧
-    σ (.n (val% «claim_list_digest» "rest")) = gen ^ (n % guest_const% CLAIM_GROUP))
+    σ (.n (val% «claim_list_digest» "rest")) = gen ^ (n % guest_const% CLAIM_GROUP)) ∧
+  (σ (.n (val% «claim_list_digest» "n_g")) = 1 → [σ (.n (val% «claim_list_digest» "s3#0")),
+    σ (.n (val% «claim_list_digest» "s3#0[1]"))] =
+      Protocol.KeccakHash.digestCells (Protocol.KeccakHash.keccak256 []))
 
 /-- `claim_list_digest`'s calls: none for the empty list; `list_split`, `claim_list_chain`. -/
 def clCalls (n : ℕ) (_ : Val) : List Call :=
@@ -244,13 +247,17 @@ def monoHonest (n : ℕ) : Tree → Prop :=
 /-! ## `child_claim_list_digest` -/
 
 /-- `child_claim_list_digest`'s words that end its callees' loops: the count; when `n ≠ 0`,
-`list_split`'s returns and the hint `child_mono = h`. -/
+`list_split`'s returns and the hint `child_mono = h`; for the empty list, its returned words the empty string's
+digest. -/
 def ccQH (n : ℕ) (h : E) (σ : Val) : Prop :=
   σ (.n (val% «child_claim_list_digest» "n_g")) = gen ^ n ∧ (n ≠ 0 →
     σ (.n (val% «child_claim_list_digest» "bigs")) = gen ^ (bigsOf n) ∧
     σ (.n (val% «child_claim_list_digest» "groups")) = gen ^ (groupsOf n) ∧
     σ (.n (val% «child_claim_list_digest» "rest")) = gen ^ (n % guest_const% CLAIM_GROUP) ∧
-    σ (.n (val% «child_claim_list_digest» "mono")) = h)
+    σ (.n (val% «child_claim_list_digest» "mono")) = h) ∧
+  (σ (.n (val% «child_claim_list_digest» "n_g")) = 1 → [σ (.n (val% «child_claim_list_digest» "s2#0")),
+    σ (.n (val% «child_claim_list_digest» "s2#0[1]"))] =
+      Protocol.KeccakHash.digestCells (Protocol.KeccakHash.keccak256 []))
 
 /-- The walk's call: `child_claim_list_mono` or `child_claim_list_any`. -/
 def ccWalkCall (mono : Bool) : Call :=

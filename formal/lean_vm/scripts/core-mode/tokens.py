@@ -132,9 +132,10 @@ def walk_of(D, n, rt, I, nzr, need, cls=FR.Walk, **kw):
                D['halt'], need=need, S=S_, tsig=I.tsig(entry), tsigs=I.tsigs(), OT=OT, ST=set(I.st.get(n, ())), **kw)
 
 
-def _infer(names, R):
+def _infer(names, R, seed=None):
     D = FD.load()
     inf = Inf()
+    for n, s in (seed or {}).items(): inf.ot[n] |= s
     for _ in range(ROUNDS):
         before = inf.size()
         for n in names:
@@ -152,9 +153,23 @@ def _infer(names, R):
 
 def infer(names, R):
     """The tokens of the functions `names` (on the route `R`, by name), computed once while what they read is the same
-    (`memo.py`): `{'tin': {entry: offsets}, 'tout': {entry: offsets}, 'ot': {name: offsets}}`."""
+    (`memo.py`): `{'tin': {entry: offsets}, 'tout': {entry: offsets}, 'ot': {name: offsets}}`. The token reads include
+    those whose `load` the word certificates witness by a heap entry holding a token (`infer.token_reads`), to a
+    fixpoint."""
     import memo
-    return memo.cached('tokens', lambda: _infer(names, R))
+    return memo.cached('tokens', lambda: _close(names, R))
+
+
+def _close(names, R):
+    import infer as I
+    seed = collections.defaultdict(set)
+    while True:
+        T = _infer(names, R, seed)
+        new = {n: s - seed[n] for n, s in I.token_reads(T).items() if s - seed[n]}
+        if not new:
+            return T
+        print('tokens: heap token reads', {n: sorted(s) for n, s in new.items()}, flush=True)
+        for n, s in new.items(): seed[n] |= s
 
 
 def of(T):
