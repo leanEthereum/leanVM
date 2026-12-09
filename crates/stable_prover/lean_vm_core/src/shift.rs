@@ -55,7 +55,7 @@ pub(crate) fn prove_shift(
             .into_iter()
             .map(from_scalar)
             .collect(),
-        // `O` less the input words' share.
+        // The output words' part: the first sum less the input words' share.
         value: factors[0] * (sums[0] + input_value) + factors[1] * sums[1],
         block_weights: block_weights(input_weights),
     }

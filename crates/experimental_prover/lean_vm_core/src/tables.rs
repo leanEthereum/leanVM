@@ -1,8 +1,7 @@
-//! Per-instruction tables (`doc/leanvm/body/07-instruction-tables.tex`). Each opcode is one [`Table`] impl that declares,
-//! in one place, its committed columns, how to fill them from the trace, its bus
-//! interactions (flushes), the read-count columns that feed the count channel,
-//! and its degree-2 constraint. Column indices here are *local* (`0..n_committed_columns`);
-//! `cpu`'s schema offsets them to global witness columns.
+//! Per-instruction tables (`doc/leanvm/body/07-instruction-tables.tex`). Each opcode is one [`Table`] impl that declares
+//! its committed columns, how to fill them from the trace, the read-count columns that feed the count channel, and its
+//! degree-2 constraint; its bus interactions (flushes) are the verifier's (`flushes`). Column indices here are *local*
+//! (`0..n_committed_columns`); `cpu`'s schema offsets them to global witness columns.
 //!
 //! Columns are `K`-valued (`F64`). The pc/fp, operands, counts, opcodes and
 //! separators are single `K`-columns; a **machine word** (memory value) is
