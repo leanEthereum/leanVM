@@ -1,8 +1,9 @@
 name: Stack offsets x86-64 proofs
 
 # The proofs of the x86-64 `stack_offsets` fixture over upstream Kraken (`formal/stack_offsets_x64`), and their checks,
-# in one job: the scanners, the build, the replay that checks the body's instruction encodings against GNU binutils,
-# the axiom footprint, and the kernel replay of every module of the project and of its Kraken closure. `lean.yml` calls it (job `lean-stack-offsets-x64-formalization`).
+# in one job: the scanners, the build, the replays that check the Lean stub bytes against the linked stub's digest and
+# the instruction encodings against GNU binutils, the axiom footprint, and the kernel replay of every module of the
+# project and of its Kraken closure. `lean.yml` calls it (job `lean-stack-offsets-x64-formalization`).
 on:
   workflow_call:
     inputs:
@@ -54,13 +55,15 @@ jobs:
       # Again with the packages that the build fetched (Kraken's checkout among them).
       - name: Forbid kernel-skipping options in the fetched lakefiles
         run: python3 -I formal/tools/lakefile-scan.py formal
-      # The encoding replay assembles with the runner's GNU as; the README names the version that passes it.
+      # The encoding replays assemble with the runner's GNU as; the README names the version that passes them.
       - name: Log the binutils versions
         run: |
           as --version | head -n 1
           ld --version | head -n 1
-      - name: Replay the encodings
-        run: formal/stack_offsets_x64/replay/replay-body.sh
+      - name: Replay the stub bytes and the encodings
+        run: |
+          formal/stack_offsets_x64/replay/replay-admission.sh --encoding
+          formal/stack_offsets_x64/replay/replay-body.sh
       # Every declaration of the project (`StackOffsetsX64.*`) depends on Lean's three standard axioms at most, and
       # each result that its README presents exists, as `check-all.sh` checks it.
       - name: Check the axiom footprint
@@ -68,6 +71,12 @@ jobs:
         run: |
           modules=$(find StackOffsetsX64 -name '*.lean' | sed 's/\.lean$//; s,/,.,g' | sort | paste -sd ' ' -)
           lake env bash ../tools/axiom-footprint.sh stack_offsets_x64 "StackOffsetsX64 $modules" 'StackOffsetsX64.*' \
+            StackOffsetsX64.Admission.stockStubFileEntryOutcome StackOffsetsX64.Admission.stockEntryOutcome \
+            StackOffsetsX64.Admission.stockStubFileAdmissionOutcome StackOffsetsX64.Admission.stockAdmissionRunOutcome \
+            StackOffsetsX64.Admission.stockStubFilePlacements StackOffsetsX64.Admission.stockStubTextAdmissionAvoidsFixture \
+            StackOffsetsX64.Admission.stockFixtureEntryAbi StackOffsetsX64.Admission.stockEntrySatisfiable \
+            StackOffsetsX64.Admission.stockEntryFileSatisfiable StackOffsetsX64.Admission.stockEntrySucceeds \
+            StackOffsetsX64.Admission.stockHostAtSatisfiable StackOffsetsX64.Admission.hostSetupCallSatisfiable \
             StackOffsetsX64.Body.bodyTextAt StackOffsetsX64.Body.bodyStep StackOffsetsX64.Body.bodyBranchTargets \
             StackOffsetsX64.Body.bodyCallTargets StackOffsetsX64.Body.bodyBsrNonzero StackOffsetsX64.Body.bodyBsrZero
       - name: Replay every module through the kernel
