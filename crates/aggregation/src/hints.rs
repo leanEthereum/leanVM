@@ -5,7 +5,7 @@ use super::error::AggregateError;
 use super::statement::{lean_sphincs_claim_input, lean_xmss_claim_input};
 use lean_sphincs::{LeanSphincsPublicKey, LeanSphincsSignature};
 use lean_vm_core::cpu::to_scalar;
-use lean_xmss::internals::PREFIX_LEN;
+use lean_xmss::internals::{self as lx, PREFIX_LEN};
 use lean_xmss::{LeanXmssPublicKey, LeanXmssSignature};
 use primitives::field::F128;
 
@@ -15,7 +15,7 @@ pub(super) const DIGIT_GROUP: usize = 4;
 /// The guest's `LX_WINDOW`: index bits a path dispatch covers.
 pub(super) const LX_WINDOW: usize = 8;
 const _: () = {
-    use {lean_sphincs::internals as sp, lean_xmss::internals as lx};
+    use lean_sphincs::internals as sp;
     assert!(sp::W * DIGIT_GROUP == 8 && lx::W == sp::W && sp::V == lx::V && sp::V.is_multiple_of(DIGIT_GROUP));
 };
 // The guest dispatches on a leaf index a window at a time, and its digest reads the index's bytes off the windows.
@@ -96,38 +96,35 @@ impl Hints {
 pub(super) fn digit_hints(codeword: &[u8], msb_first: bool) -> Vec<F128> {
     let index = |group: &[u8]| {
         let digit = |j: usize| usize::from(group[if msb_first { j } else { group.len() - 1 - j }]);
-        (0..group.len()).fold(0, |index, j| index * lean_xmss::internals::CHAIN_LEN + digit(j))
+        (0..group.len()).fold(0, |index, j| index * lx::CHAIN_LEN + digit(j))
     };
     codeword.chunks(DIGIT_GROUP).map(|group| count(index(group))).collect()
 }
 
 /// An 18-byte value as a `KeccakFree` entry: two cells, its first 16 bytes, then its last two and zeros.
-pub(super) fn value_cells(value: &[u8; lean_xmss::internals::N]) -> Vec<F128> {
+pub(super) fn value_cells(value: &[u8; lx::N]) -> Vec<F128> {
     let mut tail = [0; 16];
     tail[..2].copy_from_slice(&value[16..]);
     vec![pack_16_bytes(value), pack_16_bytes(&tail)]
 }
-const _: () = assert!(lean_xmss::internals::N == 18);
+const _: () = assert!(lx::N == 18);
 
 /// One leanXMSS signature's witness: the cells its claim is the hash of, the leaf index shifted by each multiple of
-/// `LX_WINDOW` and those windows in the exponent, the one-time public key's input ([`wots_stream`]), the digest's bytes in the exponent, and the
-/// `KeccakFree` values: the randomizer, the start of each chain the guest walks, the path's siblings from the leaf up.
+/// `LX_WINDOW` and those windows in the exponent, the one-time public key's input ([`wots_stream`]), the digest's
+/// bytes in the exponent, and the `KeccakFree` values: the randomizer, every chain's value, the path's siblings from
+/// the leaf up.
 pub(super) fn lean_xmss_hints(
     pk: &LeanXmssPublicKey,
     sig: &LeanXmssSignature,
     message: &lean_xmss::Message,
 ) -> Result<SubHints, AggregateError> {
-    use lean_xmss::internals::*;
+    use lx::*;
     let (pp, e) = (pk_public_param(pk), sig.leaf_index());
     let index = u64::from(e);
     let windows = (0..lean_xmss::LOG_LIFETIME).step_by(LX_WINDOW).map(|s| index >> s);
     let digest = message_digest(sig_randomizer(sig), pp, pk_root(pk), e, message);
     let x = codeword(&digest).ok_or(AggregateError::InvalidSignature)?;
     let values = sig_chain_values(sig);
-    let ends: [Digest; V] = std::array::from_fn(|i| {
-        let start = usize::from(x[i]);
-        chain(pp, e, i, start, CHAIN_LEN - 1 - start, values[i])
-    });
     let mut hints: SubHints = vec![
         ("lx_claim", lean_xmss_claim_input(&(*pk, *message)).to_vec()),
         ("lx_index", windows.clone().map(|x| F128::new(x, 0)).collect()),
@@ -135,18 +132,31 @@ pub(super) fn lean_xmss_hints(
             "lx_windows",
             windows.map(|x| count((x % (1 << LX_WINDOW)) as usize)).collect(),
         ),
-        ("lx_stream", wots_stream(&ends)),
+        ("lx_stream", wots_stream(&lean_xmss_ends(pp, e, &x, values))),
         ("lx_rand", value_cells(sig_randomizer(sig))),
         ("lx_digits", digit_hints(&x, true)),
     ];
     // Every chain's value, in order: a walked chain's start, an unwalked one's popped for no row (`free_skip`).
-    for i in 0..V {
-        hints.push(("wots_chain", value_cells(&values[i])));
+    for value in values {
+        hints.push(("wots_chain", value_cells(value)));
     }
     for sibling in sig_path(sig) {
         hints.push(("lx_sib", value_cells(sibling)));
     }
     Ok(hints)
+}
+
+/// A leanXMSS one-time key's chain ends, each chain walked from its value at its digit of `x`.
+pub(super) fn lean_xmss_ends(
+    pp: &lx::PublicParam,
+    e: lean_xmss::LeafIndex,
+    x: &[u8; lx::V],
+    values: &[lx::Digest; lx::V],
+) -> [lx::Digest; lx::V] {
+    std::array::from_fn(|i| {
+        let start = usize::from(x[i]);
+        lx::chain(pp, e, i, start, lx::CHAIN_LEN - 1 - start, values[i])
+    })
 }
 
 const _: () = assert!(PREFIX_LEN == lean_sphincs::internals::PREFIX_LEN);
@@ -158,9 +168,8 @@ const fn stream_cells(values: usize) -> usize {
 }
 
 /// Blocks of the one-time public key's input `P | ADRSc | ends`, either scheme's, and its grid cells.
-pub(super) const WOTS_BLOCKS: usize =
-    keccak256::permutations(PREFIX_LEN + lean_xmss::internals::V * lean_xmss::internals::N);
-pub(super) const WOTS_STREAM: usize = stream_cells(lean_xmss::internals::V * lean_xmss::internals::N);
+pub(super) const WOTS_BLOCKS: usize = keccak256::permutations(PREFIX_LEN + lx::V * lx::N);
+pub(super) const WOTS_STREAM: usize = stream_cells(lx::V * lx::N);
 /// The FORS key's grid cells of the roots: its last block is padding alone.
 pub(super) const SP_ROOTS: usize = stream_cells(lean_sphincs::internals::FORS_TREES * lean_sphincs::internals::N);
 
@@ -179,15 +188,15 @@ fn packed_stream(values: &[u8]) -> Vec<F128> {
 }
 
 /// A one-time public key's input `P | ADRSc | ends`, either scheme's, as the guest's [`WOTS_STREAM`] grid cells.
-pub(super) fn wots_stream(ends: &[lean_xmss::internals::Digest; lean_xmss::internals::V]) -> Vec<F128> {
+pub(super) fn wots_stream(ends: &[lx::Digest; lx::V]) -> Vec<F128> {
     packed_stream(ends.as_flattened())
 }
 
-/// One leanSPHINCS signature's witness: its claim's packed cells, the index's pieces and the bytes that spell it in the exponent; `R`, a cell and
-/// its last two bytes in the exponent; each FORS leaf index's halves in the exponent and its high half; the FORS key's
-/// stream of the roots; `H_msg`'s unused byte in the exponent and its unused lane; then per layer, bottom first, the
-/// key's stream and its codeword's bytes in the exponent; and the `KeccakFree` values: each FORS tree's secret and
-/// path, each layer's counter, the starts of the chains the guest walks and the path.
+/// One leanSPHINCS signature's witness: its claim's packed cells, the index's pieces and the bytes that spell it in the
+/// exponent; `R`, a cell and its last two bytes in the exponent; each FORS leaf index's halves in the exponent and its
+/// high half; the FORS key's stream of the roots; `H_msg`'s unused byte in the exponent and its unused lane; then per
+/// layer, bottom first, the key's stream and its codeword's bytes in the exponent; and the `KeccakFree` values: each
+/// FORS tree's secret and path, each layer's counter, every chain's value and the path.
 pub(super) fn lean_sphincs_hints(
     pk: &LeanSphincsPublicKey,
     sig: &LeanSphincsSignature,

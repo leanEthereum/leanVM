@@ -4,8 +4,8 @@ use super::deferred::{DeferredBytecodeClaim, bytecode_sums, bytecode_value, byte
 use super::error::AggregateError;
 use super::guest::{GUEST_SOURCE, compile_guest, unified_guest};
 use super::hints::{
-    FORGE, Forgery, Hints, LX_WINDOW, REFUSAL, digit_hints, lean_sphincs_hints, lean_xmss_hints, value_cells,
-    wots_stream,
+    FORGE, Forgery, Hints, LX_WINDOW, REFUSAL, digit_hints, lean_sphincs_hints, lean_xmss_ends, lean_xmss_hints,
+    value_cells, wots_stream,
 };
 use super::placeholders::placeholder_map;
 use super::proof::{AggregateProof, decode, encode};
@@ -235,42 +235,48 @@ fn protocol_version_pins_the_guest() {
     );
 }
 
+/// The entries of a signature's witness stream `name`, in order.
+fn stream_entries(hints: &[(&str, Vec<F128>)], name: &str) -> Vec<Vec<F128>> {
+    hints
+        .iter()
+        .filter(|(n, _)| *n == name)
+        .map(|(_, e)| e.clone())
+        .collect()
+}
+
+/// A cell's 16 bytes, little endian.
+fn cell_bytes(c: &F128) -> [u8; 16] {
+    u128::from(*c).to_le_bytes()
+}
+
 /// A leanXMSS claim's cells and a signature's witness are the native verification's inputs as the guest's rows read
 /// them: the claim the hash of its hinted cells, which with the hinted randomizer, FRAME's cell, the padding's last
-/// byte and the leaf index spell the digest's block, their first two `P`,
-/// the stream the one-time key's input with every end where its chain's last step writes it, and the guest's padding
-/// cells.
+/// byte and the leaf index spell the digest's block, their first two `P`, the stream the one-time key's input with
+/// every end where its chain's last step writes it, and the guest's padding cells.
 #[test]
 fn lean_xmss_witness_is_the_native_verification() {
     use lean_xmss::internals::*;
     let (pk, message, sig) = get_signers::<StableProver>(1).remove(0);
     let hints = lean_xmss_hints(&pk, &sig, &message).unwrap();
-    let stream = |name: &str| -> Vec<Vec<F128>> {
-        hints
-            .iter()
-            .filter(|(n, _)| *n == name)
-            .map(|(_, e)| e.clone())
-            .collect()
-    };
-    let bytes = |c: &F128| u128::from(*c).to_le_bytes();
+    let stream = |name: &str| stream_entries(&hints, name);
     // The claim is the hash of the hinted cells, one block of 128 bytes.
     let cells = stream("lx_claim").remove(0);
-    let input: Vec<u8> = cells.iter().flat_map(bytes).collect();
+    let input: Vec<u8> = cells.iter().flat_map(cell_bytes).collect();
     assert_eq!(input.len(), 128);
     assert_eq!(
         lean_xmss_claim_cells(&(pk, message)),
         hash_to_scalars(&keccak256::hash(&input))
     );
     // P.
-    let p = [&bytes(&cells[0])[8..], &bytes(&cells[1])[..10]].concat();
+    let p = [&cell_bytes(&cells[0])[8..], &cell_bytes(&cells[1])[..10]].concat();
     assert_eq!(p, pk_public_param(&pk));
-    assert_eq!(bytes(&cells[0])[..8], [0; 8]);
+    assert_eq!(cell_bytes(&cells[0])[..8], [0; 8]);
     // The digest's block.
     let rand = &stream("lx_rand")[0];
-    let mut block = [&bytes(&rand[0])[..], &bytes(&rand[1])[..2]].concat();
-    block.extend(&bytes(&cells[2])[2..]);
+    let mut block = [&cell_bytes(&rand[0])[..], &cell_bytes(&rand[1])[..2]].concat();
+    block.extend(&cell_bytes(&cells[2])[2..]);
     for c in [cells[3], cells[4], lean_xmss_frame_cell(), cells[5], cells[6], cells[7]] {
-        block.extend(bytes(&c));
+        block.extend(cell_bytes(&c));
     }
     // Lane 16, the guest's constant: the padding's last byte.
     block.extend((1u64 << 63).to_le_bytes());
@@ -289,7 +295,7 @@ fn lean_xmss_witness_is_the_native_verification() {
     assert_eq!(grid.len(), 83);
     let mut packed = vec![0u8; 40];
     for c in grid {
-        packed.extend(bytes(c));
+        packed.extend(cell_bytes(c));
     }
     let x = codeword(&digest).unwrap();
     for i in 0..V {
@@ -321,32 +327,25 @@ fn lean_sphincs_witness_is_the_native_verification() {
     use lean_sphincs::internals::*;
     let (pk, message, sig) = get_lean_sphincs_signers::<StableProver>(1).remove(0);
     let hints = lean_sphincs_hints(&pk, &sig, &message).unwrap();
-    let stream = |name: &str| -> Vec<Vec<F128>> {
-        hints
-            .iter()
-            .filter(|(n, _)| *n == name)
-            .map(|(_, e)| e.clone())
-            .collect()
-    };
-    let bytes = |c: &F128| u128::from(*c).to_le_bytes();
+    let stream = |name: &str| stream_entries(&hints, name);
     // The claim is the hash of the hinted cells.
     let cells = &stream("sp_claim")[0];
-    let packed: Vec<u8> = cells.iter().flat_map(bytes).collect();
+    let packed: Vec<u8> = cells.iter().flat_map(cell_bytes).collect();
     assert_eq!(
         hash_to_scalars::<F128>(&hash(&packed)),
         lean_sphincs_claim_cells(&(pk, message))
     );
     let seed = pk_seed(&pk);
-    let p = [&bytes(&cells[0])[8..], &bytes(&cells[1])[..10]].concat();
+    let p = [&cell_bytes(&cells[0])[8..], &cell_bytes(&cells[1])[..10]].concat();
     assert_eq!(p, seed);
     // H_msg's two blocks: R from its cell and its last two bytes, the second's M2 with x^40.
     let (rand, tail) = (&stream("sp_rand")[0], &stream("sp_rand_tail")[0]);
     let byte = |c: &F128| (0..256).find(|&v| count(v) == *c).unwrap() as u8;
     let [frame_0, frame_1] = frame_cells(&FRAME);
-    let mut block = [&bytes(&rand[0])[..], &[byte(&tail[0]), byte(&tail[1])]].concat();
-    block.extend(&bytes(&cells[2])[2..]);
+    let mut block = [&cell_bytes(&rand[0])[..], &[byte(&tail[0]), byte(&tail[1])]].concat();
+    block.extend(&cell_bytes(&cells[2])[2..]);
     for c in [cells[3], cells[4], frame_0, frame_1, cells[5], cells[6], cells[7]] {
-        block.extend(bytes(&c));
+        block.extend(cell_bytes(&c));
     }
     let input = digest_input(sig_randomizer(&sig), seed, pk_root(&pk), &message);
     assert_eq!(block[..DIGEST_INPUT_LEN], input);
@@ -364,7 +363,7 @@ fn lean_sphincs_witness_is_the_native_verification() {
     let key = OtsKey::of_index(0, idx);
     let mut packed = vec![0u8; 40];
     for c in &stream("sp_roots")[0] {
-        packed.extend(bytes(c));
+        packed.extend(cell_bytes(c));
     }
     let roots: [Digest; FORS_TREES] = std::array::from_fn(|c| packed[40 + N * c..][..N].try_into().unwrap());
     assert_eq!(
@@ -602,10 +601,7 @@ impl CraftedKey {
 fn forge_opening(key: &CraftedKey, opening: &LeanXmssSignature, x: [u8; lean_xmss::internals::V]) -> Forgery {
     use lean_xmss::internals::*;
     let (randomizer, values, e) = (*sig_randomizer(opening), *sig_chain_values(opening), key.e);
-    let ends: [Digest; V] = std::array::from_fn(|i| {
-        let start = usize::from(x[i]);
-        chain(&CraftedKey::PP, e, i, start, CHAIN_LEN - 1 - start, values[i])
-    });
+    let ends = lean_xmss_ends(&CraftedKey::PP, e, &x, &values);
     Box::new(move |hints: &mut Hints| {
         *hints.entry_mut("lx_rand", 0) = value_cells(&randomizer);
         *hints.entry_mut("lx_digits", 0) = digit_hints(&x, true);
