@@ -52,11 +52,13 @@ def claimGroup : Nat := 17
 /-- The guest's `CLAIM_BIG`: the claims the main list loop absorbs per frame, `8` groups. -/
 def claimBig : Nat := claimGroup * 8
 
-/-- The guest's `DIGIT_GROUP`: the codeword digits it dispatches on at a time, in both schemes. -/
-def digitGroup : Nat := 3
+/-- The guest's `DIGIT_GROUP`: the codeword digits both schemes' chain walk dispatches on at a
+time, a byte of the digest. -/
+def digitGroup : Nat := 4
 
-/-- The guest's `LX_WINDOW`: the most levels of a leanXMSS path one dispatch walks. -/
-def lxWindow : Nat := 7
+
+/-- The guest's `LX_WINDOW`: the leaf index bits a leanXMSS path dispatch covers. -/
+def lxWindow : Nat := 8
 
 /-- The guest's `STREAM_CAP`: the scalars a child's proof sends are zero-padded to it. -/
 def streamCap : Nat := 8192
@@ -76,41 +78,24 @@ def cellOfBytes (b : List UInt8) : E :=
 def cellsOfBytes (b : List UInt8) : List E :=
   (List.range (b.length / 16)).map fun i ↦ cellOfBytes (b.drop (16 * i))
 
-/-- An 18-byte hash value as the two cells that hold it (`valueCellBytes`): its first 16 bytes,
-then a cell of its last two. -/
-def valueCells (v : BitVec 144) : Entry := cellsOfBytes (valueCellBytes v)
-
 def exponentBytes (bytes : List UInt8) : Entry :=
   bytes.map fun b ↦ count b.toNat
-
-/-- A claim value's last two bytes, each in the exponent, one entry (`claim_tail`): what the guest
-rebuilds the value's tail cell from. -/
-def claimTailEntry (v : BitVec 144) : Entry :=
-  exponentBytes ((HashSig.littleEndianBytes 18 v).drop 16)
 
 /-- How a list of `n` claims splits into whole frames of `claimBig`, then whole groups of
 `claimGroup`, then the rest (`list_split`). -/
 def listSplit (n : Nat) : Entry :=
   [count (n / claimBig), count (n % claimBig / claimGroup), count (n % claimBig % claimGroup)]
 
-/-- A claim's pushes: its cells (`item`), then its two values' last bytes (`claim_tail`). -/
-def claimPushes (item : String) (claim : Entry × BitVec 144 × BitVec 144) : List (String × Entry) :=
-  [(item, claim.1), ("claim_tail", claimTailEntry claim.2.1), ("claim_tail", claimTailEntry claim.2.2)]
-
-/-- A list's split (`signers_split`), if it is not empty, then each claim's pushes. -/
-def listPushes (item : String) (claims : List (Entry × BitVec 144 × BitVec 144)) :
-    List (String × Entry) :=
-  (if claims = [] then [] else [("signers_split", listSplit claims.length)]) ++
-    claims.flatMap (claimPushes item)
+/-- A list's split (`signers_split`), if it is not empty, then one push per item. -/
+def listPushes (item : String) (entries : List Entry) : List (String × Entry) :=
+  (if entries = [] then [] else [("signers_split", listSplit entries.length)]) ++
+    entries.map (item, ·)
 
 /-- A codeword's digits as the guest dispatches on them: `size` at a time, then the rest, each
-group's index little endian in base 4, in the exponent. -/
+group's index in base 4, its first digit most significant, in the exponent. -/
 def digitHints (size : Nat) (digits : List Nat) : List Entry :=
   (List.range ((digits.length + size - 1) / size)).map fun i ↦
-    [count (((digits.drop (size * i)).take size).foldr (· + 4 * ·) 0)]
-
-def digitGroups (digits : List Nat) : List (String × Entry) :=
-  (digitHints digitGroup digits).map ("digits", ·)
+    [count (((digits.drop (size * i)).take size).foldl (fun b d ↦ 4 * b + d) 0)]
 
 /-! ## Coverage -/
 
@@ -158,93 +143,135 @@ def coveragePlan {α : Type} [BEq α] (declared raw : List α) (children : List 
 
 /-! ## A leanXMSS signature -/
 
-/-- The first level of each of the guest's leanXMSS path windows: `lxWindow` levels each, then
-the top. -/
-def lxWindowStarts : List Nat :=
-  (List.range ((LeanXmss.logLifetime - 2) / lxWindow + 1)).map (lxWindow * ·)
+/-- An 18-byte value of either scheme as the guest reads it: its 32-byte slot's two cells, its
+first 16 bytes, then its last two and zeros; a `KeccakFree` entry too. -/
+def valueCells (v : HashSig.Digest) : Entry :=
+  cellsOfBytes (HashSig.littleEndianBytes 18 v ++ List.replicate 14 0)
 
-/-- A leanXMSS signature's hints: its leaf index shifted to each path window's first level
-(`lx_index`, one push), the sibling of every node on the path (`lx_path`), the randomizer, the
-codeword's digits (`lx_digits`, `digitGroup` at a time, one push) and the chain values
-(`chain_starts`), each value as its two cells. -/
+/-- The guest's grid cells of a hash input `P ‖ ADRSc ‖ values` holding `n` bytes of values (a
+`40`-byte prefix): from cell `3`, through the cell whose lane `2m − 1` ends the block where the
+values end (`stream_cells`). -/
+def streamCells (n : Nat) : Nat := (40 + n + rate - 1) / rate * rate / 16 - 2
+
+/-- The guest's grid cells (`streamCells`) of a hash input `P ‖ ADRSc ‖ values`, its prefix zero
+here, padded: cell `m` holds lanes `2m − 1` and `2m`, zero past the input's last block. -/
+def packedStream (values : List UInt8) : Entry :=
+  let input := List.replicate 40 0 ++ values
+  let blocks := input.length / rate + 1
+  let padded := ((input ++ List.replicate (blocks * rate + 8 - input.length) 0).modify
+    input.length (· ^^^ padFirst)).modify (blocks * rate - 1) (· ^^^ padLast)
+  let lane (l : Nat) : K := K.ofLane (littleEndianLane padded l)
+  (List.range (streamCells values.length)).map fun i ↦
+    E.ofLimbs (lane (2 * (i + 3) - 1)) (lane (2 * (i + 3)))
+
+/-- A one-time public key's input `P ‖ ADRSc ‖ ends`, either scheme's, as the guest's grid cells
+(`wots_stream`). -/
+def wotsStream (ends : List HashSig.Digest) : Entry :=
+  packedStream (ends.flatMap (HashSig.littleEndianBytes 18))
+
+/-- A leanXMSS signature's hints: the cells its claim is the hash of (`lx_claim`), the leaf index
+shifted by each multiple of `lxWindow` (`lx_index`) and those windows in the exponent
+(`lx_windows`), the one-time public key's input (`lx_stream`, `wotsStream`), the randomizer
+(`lx_rand`), the codeword's digits (`lx_digits`, `digitGroup` at a time, one push), then the
+`KeccakFree` values: every chain's value (`wots_chain`), and the path's siblings from the leaf up
+(`lx_sib`), each value its slot's two cells (`valueCells`). -/
 def xmssHints (pk : LeanXmss.PublicKeyFields) (message : HashSig.Message)
     (σ : LeanXmss.SignatureFields) : List (String × Entry) :=
   let index := σ.leafIndex
-  let shifts := lxWindowStarts.map fun z ↦ index.val / 2 ^ z
-  let digest := Id.run (LeanXmss.Verification.messageDigest (m := Id) keccakF1600 pk.parameter index
-    message σ.randomizer)
-  let siblings := (List.finRange LeanXmss.logLifetime).map fun l ↦
-    ("lx_path", valueCells (σ.authenticationPath l))
-  let digits := (List.finRange LeanXmss.chainCount).map fun i ↦
-    (HashSig.digestDigits digest i).val
-  let starts := (List.finRange LeanXmss.chainCount).map fun i ↦
-    ("chain_starts", valueCells (σ.chainValues i))
-  ("lx_index", shifts.map fun x ↦ E.ofLimbs (K.ofBits x) (K.ofBits 0)) :: siblings ++
-    [("randomizer", valueCells σ.randomizer),
-      ("lx_digits", (digitHints digitGroup digits).flatten)] ++ starts
+  let shifts := (List.range (LeanXmss.logLifetime / lxWindow)).map fun v ↦
+    index.val / 2 ^ (lxWindow * v)
+  let digest := Id.run (LeanXmss.Verification.messageDigest (m := Id) keccakF1600 pk.parameter
+    pk.root index message σ.randomizer)
+  let chains := List.finRange LeanXmss.chainCount
+  let ends := chains.map fun i ↦ Id.run (LeanXmss.Verification.recoverChain (m := Id) keccakF1600
+    pk.parameter index i (HashSig.digestDigits digest i) (σ.chainValues i))
+  [("lx_claim", LeanXmssClaim.cells (pk.toPublicKey, message)),
+    ("lx_index", shifts.map fun x ↦ ofK (K.ofBits x)),
+    ("lx_windows", shifts.map fun x ↦ count (x % 2 ^ lxWindow)),
+    ("lx_stream", wotsStream ends),
+    ("lx_rand", valueCells σ.randomizer),
+    ("lx_digits", (digitHints digitGroup
+      (chains.map fun i ↦ (HashSig.digestDigits digest i : HashSig.WinternitzDigit).val)).flatten)] ++
+    chains.map (fun i ↦ ("wots_chain", valueCells (σ.chainValues i))) ++
+    (List.finRange LeanXmss.logLifetime).map fun l ↦ ("lx_sib", valueCells (σ.authenticationPath l))
 
 /-! ## A leanSPHINCS signature -/
 
-/-- The end of the low lane of `H_msg`'s second call, byte `40` of the two calls. -/
-def sphincsLaneEnd : Nat := 40
+/-- `n` as a word, its low limb `n` (mod `2^64`). -/
+def lowWord (n : Nat) : E := ofK (K.ofBits n)
 
-/-- The bytes of `H_msg`'s two calls past its `39` up to `sphincsLaneEnd`, each in the exponent,
-one entry (`sp_unused`). -/
-def sphincsUnusedEntry (outputs : Sphincs.DigestCall → HashSig.HashOutput) : Entry :=
-  (List.range (sphincsLaneEnd - Sphincs.digestByteCount)).map fun k ↦
-    count (Sphincs.digestValue outputs / 2 ^ (8 * (Sphincs.digestByteCount + k)) % 256)
-
-/-- A counter's four bytes, most significant first, each in the exponent, one entry
-(`sp_counter`). -/
-def sphincsCounterEntry (counter : Sphincs.EncodingCounter) : Entry :=
-  exponentBytes (Sphincs.bigEndianBytes 4 counter)
-
-/-- One layer's hints: the counter's bytes, the codeword's digits, the chain values
-(`chain_starts`) and the sibling of every node on the key's path (`sp_path`); and the root the
-layer reaches, which the layer above signs. -/
+/-- One layer's hints, of the key `K_l(idx)` signing `signed`: its counter, big endian, as a value
+(`sp_ctr`); its one-time public key's input (`sp_stream`, `wotsStream`); its encoding's digits
+(`sp_digits`, one push); then the `KeccakFree` values, every chain's value (`wots_chain`) and the
+path's siblings from the leaf up (`sp_sib`); and the root the layer reaches, which the layer above
+signs. -/
 def sphincsLayer (publicSeed : HashSig.PublicParameter) (index : Sphincs.Index)
     (σ : Sphincs.SignatureFields) (layer : Sphincs.Layer) (signed : HashSig.Digest) :
     List (String × Entry) × HashSig.Digest :=
   let tree := Sphincs.treeOfIndex layer index
   let leaf := Sphincs.leafOfIndex layer index
   let part := σ.layers layer
-  let encoding := Id.run (Sphincs.Verification.encode (m := Id) keccakF1600 publicSeed layer tree
-    leaf signed part.counter)
-  let digits := (List.finRange Sphincs.chainCount).map fun i ↦ (encoding.map (· i |>.val)).getD 0
-  let starts := (List.finRange Sphincs.chainCount).map fun i ↦
-    ("chain_starts", valueCells (part.chainValues i))
-  let siblings := (List.finRange (Sphincs.layerHeight layer)).map fun l ↦
-    ("sp_path", valueCells (part.authenticationPath l))
-  let value := (Id.run (Sphincs.Verification.otsLeaf (m := Id) keccakF1600 publicSeed layer tree
-    leaf signed part.counter part.chainValues)).getD 0
-  let root := Id.run (Sphincs.Verification.treeFold (m := Id) keccakF1600 publicSeed layer tree
-    leaf (Sphincs.Verification.layerPath σ layer) (Sphincs.layerHeight layer) value)
-  ([("sp_counter", sphincsCounterEntry part.counter)] ++ digitGroups digits ++ starts ++ siblings,
-    root)
+  let encoding := (Id.run (Sphincs.Verification.encode (m := Id) keccakF1600 publicSeed layer tree
+    leaf signed part.counter)).getD fun _ ↦ ⟨0, by decide⟩
+  let chains := List.finRange Sphincs.chainCount
+  let ends := chains.map fun i ↦ Id.run (Sphincs.Verification.recoverChain (m := Id) keccakF1600
+    publicSeed layer tree leaf i (encoding i) (part.chainValues i))
+  let value := Id.run (Sphincs.Verification.leafHash (m := Id) keccakF1600 publicSeed layer tree
+    leaf fun i ↦ ends.getD i.val 0)
+  ([("sp_ctr", cellsOfBytes (HashSig.bigEndianBytes 4 part.counter ++ List.replicate 28 0)),
+      ("sp_stream", wotsStream ends),
+      ("sp_digits", (digitHints digitGroup (chains.map fun i ↦ (encoding i).val)).flatten)] ++
+    chains.map (fun i ↦ ("wots_chain", valueCells (part.chainValues i))) ++
+    (List.finRange (Sphincs.layerHeight layer)).map fun z ↦
+      ("sp_sib", valueCells (part.authenticationPath z)),
+    Id.run (Sphincs.Verification.treeFold (m := Id) keccakF1600 publicSeed layer tree leaf
+      (Sphincs.Verification.layerPath σ layer) (Sphincs.layerHeight layer) value))
 
-/-- A leanSPHINCS signature's hints: the randomizer (`sp_rand`), `H_msg`'s bytes past its `39`
-(`sp_unused`), every FORS tree's secret (`sp_fors_secrets`), every tree's path from its leaf up
-(`sp_path`), then each layer's, bottom first, the bottom one-time key signing the FORS key and each
-above the root below; each value as its two cells. -/
+/-- A leanSPHINCS signature's hints: the cells its claim is the hash of (`sp_claim`); the index's
+pieces `[t₁ / 2^8, t₁, t₀, t₁ · 2^40 + t₀ mod 2^8, t₀ · 2^40 + idx mod 2^8]` (`t₀ = idx / 2^8`,
+`t₁ = idx / 2^16`, `sp_index`) and the digest's bytes `38` to `35` that spell it, in the exponent
+(`sp_index_windows`); the randomizer's first `16` bytes as a cell (`sp_rand`) and its last two in
+the exponent (`sp_rand_tail`); each FORS leaf index's low and high `5`-bit halves in the exponent
+(`sp_fors_windows`) and its high half (`sp_fors_index`); the second digest call's byte `7` in the
+exponent and its bytes `8` to `15` (`sp_junk`); each FORS tree's secret and path, a push a value
+(`sp_fors`); the FORS key's input as a stream of its roots (`sp_roots`); then each layer's
+hints (`sphincsLayer`), bottom first. -/
 def sphincsHints (pk : Sphincs.PublicKeyFields) (message : HashSig.Message)
     (σ : Sphincs.SignatureFields) : List (String × Entry) :=
   let publicSeed := pk.publicSeed
   let outputs := fun call ↦ Id.run (Sphincs.Verification.messageDigestCall (m := Id) keccakF1600
     σ.randomizer publicSeed pk.root message call)
+  let byte := fun k ↦ Sphincs.digestValue outputs / 2 ^ (8 * k) % 256
   let digest := Sphincs.truncateMessageDigest outputs
   let index := Sphincs.digestIndex digest
   let leaves := Sphincs.digestForsLeaves digest
   let trees := List.finRange Sphincs.forsTreeCount
-  let secrets := trees.map fun c ↦ ("sp_fors_secrets", valueCells (σ.forsOpening c).secret)
-  let climbs := trees.flatMap fun c ↦ (List.finRange Sphincs.forsTreeHeight).map fun z ↦
-    ("sp_path", valueCells ((σ.forsOpening c).path z))
-  let forsKey := Id.run (Sphincs.Verification.forsRecover (m := Id) keccakF1600 publicSeed index
-    leaves σ.forsOpening)
-  let (bottom, rootB) := sphincsLayer publicSeed index σ 0 forsKey
-  let (middle, rootM) := sphincsLayer publicSeed index σ 1 rootB
-  let (top, _) := sphincsLayer publicSeed index σ 2 rootM
-  [("sp_rand", valueCells σ.randomizer), ("sp_unused", sphincsUnusedEntry outputs)] ++ secrets ++
-    climbs ++ bottom ++ middle ++ top
+  let layers := List.finRange Sphincs.layerCount
+  let half := 2 ^ (Sphincs.forsTreeHeight / 2)
+  let (t₀, t₁) := (index.val / 2 ^ 8, index.val / 2 ^ 16)
+  let r := HashSig.littleEndianBytes 18 σ.randomizer
+  let roots := trees.map fun c ↦ Id.run (Sphincs.Verification.forsTreeRecover (m := Id)
+    keccakF1600 publicSeed index c (leaves c) (σ.forsOpening c))
+  let forsKey := Id.run (Sphincs.Verification.forsPublicKey (m := Id) keccakF1600 publicSeed index
+    fun c ↦ roots.getD c.val 0)
+  let walk := layers.foldl (fun (acc : List (String × Entry) × HashSig.Digest) layer ↦
+    let (pushes, root) := sphincsLayer publicSeed index σ layer acc.2
+    (acc.1 ++ pushes, root)) ([], forsKey)
+  [("sp_claim", LeanSphincsClaim.cells (pk.toPublicKey, message)),
+    ("sp_index", [t₁ / 2 ^ 8, t₁, t₀, t₁ * 2 ^ 40 + t₀ % 2 ^ 8, t₀ * 2 ^ 40 + index.val % 2 ^ 8].map
+      lowWord),
+    ("sp_index_windows", [38, 37, 36, 35].map fun b ↦ count (byte b)),
+    ("sp_rand", [cellOfBytes r]),
+    ("sp_rand_tail", [count (r.getD 16 0).toNat, count (r.getD 17 0).toNat]),
+    ("sp_fors_windows", trees.flatMap fun c ↦
+      [count ((leaves c).val % half), count ((leaves c).val / half)]),
+    ("sp_fors_index", trees.map fun c ↦ lowWord ((leaves c).val / half)),
+    ("sp_junk", [count (byte 39), lowWord (Sphincs.digestValue outputs / 2 ^ (8 * 40) % 2 ^ 64)])] ++
+    trees.flatMap (fun c ↦ ("sp_fors", valueCells (σ.forsOpening c).secret) ::
+      (List.finRange Sphincs.forsTreeHeight).map fun z ↦
+        ("sp_fors", valueCells ((σ.forsOpening c).path z))) ++
+    [("sp_roots", packedStream (roots.flatMap (HashSig.littleEndianBytes 18)))] ++
+    walk.1
 
 /-! ## LeanDA -/
 
@@ -365,41 +392,48 @@ def runGroups : Nat → Option Nat → List Nat → List Nat
       if prev = some k then (next - 1) :: runGroups next prev ks
       else next :: runGroups (next + 1) (some k) ks
 
-/-- A bus block's kappa source, as a key: the framework's three blocks `0` to `2`, a table's block
-its table. -/
-def blockKey (b : BusBlock) : Nat := 3 + b.owner
+/-- A kappa source `(source, adj)` as a key, the kappa being the source's log size plus `adj`:
+source `0` the constant zero, `1` the memory, `2 + t` table `t`. -/
+def kappaKey (source adj : Nat) : Nat := source + 64 * adj
+
+/-- A bus block's kappa source, as a key (`kappaKey`): its owner's table. -/
+def blockKey (b : BusBlock) : Nat := kappaKey (2 + b.owner) 0
 
 /-- Every side's block groups in layout order, each as `g` to its index over the three sides,
 once per group, whose blocks are consecutive (`block_group_order`): push and pull after the
-framework's three blocks, then count; a group is a maximal run of blocks of one kappa source
-within a side. -/
+framework's three blocks (the state, the memory, the bytecode), then count; a group is a maximal
+run of blocks of one kappa source within a side. -/
 def blockGroupOrder (layout : Layout) : Entry :=
   let framework := [0, layout.logMemory, layout.logBytecode]
-  let sides := [(framework ++ layout.push.map (·.logRows), [0, 1, 2] ++ layout.push.map blockKey),
-    (framework ++ layout.pull.map (·.logRows), [0, 1, 2] ++ layout.pull.map blockKey),
+  let keys := [kappaKey 0 0, kappaKey 1 0, kappaKey 0 layout.logBytecode]
+  let sides := [(framework ++ layout.push.map (·.logRows), keys ++ layout.push.map blockKey),
+    (framework ++ layout.pull.map (·.logRows), keys ++ layout.pull.map blockKey),
     (layout.count.map (·.logRows), layout.count.map blockKey)]
   (sides.foldl (fun (acc : Entry × Nat) side ↦
     let groups := runGroups acc.2 none side.2
     (acc.1 ++ (runHeads ((blockOrder side.1).map (groups.getD · 0))).map count,
       acc.2 + (runHeads groups).length)) ([], 0)).1
 
-/-- The committed columns: every global column but those with a `q_keccak` slot and the `KECCAK`
-output words. -/
+/-- The committed columns: every global column but those `q_keccak` carries and the `KECCAK`
+virtual columns. -/
 def committedColumns (layout : Layout) : List Nat :=
   (List.range layout.placements.length).filter fun c ↦
-    (keccakSlot c).isNone ∧ c ∉ keccakOutputColumns
+    (keccakSlot c).isNone ∧ c ∉ keccakVirtualColumns
 
-/-- A global column's kappa source, as a key: the memory's two limbs and its final counts `0`, the
-bytecode's final counts `1`, `q_keccak` `2`, a table's columns their table. -/
-def colKey (c : Nat) : Nat :=
-  if c < 3 then 0 else if c < 5 then c - 2 else 3 + (globalColumnBases.filter (· ≤ c)).length
+/-- A global column's kappa source, as a key: the memory's two limbs and its final counts the
+memory's, the bytecode's final counts its size, `q_keccak` the `KECCAK` table's plus its slot
+bits, a table's columns their table. -/
+def colKey (logBytecode c : Nat) : Nat :=
+  if c < 3 then kappaKey 1 0 else if c = 3 then kappaKey 0 logBytecode
+  else if c = 4 then kappaKey (2 + opKeccak) qkeccakSlotBits
+  else kappaKey (1 + (globalColumnBases.filter (· ≤ c)).length) 0
 
 /-- The committed columns' groups in stack order, each as `g` to its index, once per group,
 whose columns are consecutive (`col_group_order`): a group is a maximal run of committed columns,
 in their order, of one kappa source. -/
 def colGroupOrder (layout : Layout) : Entry :=
   let columns := committedColumns layout
-  let groups := runGroups 0 none (columns.map colKey)
+  let groups := runGroups 0 none (columns.map (colKey layout.logBytecode))
   let offset := fun i ↦ (layout.placement (columns.getD i 0)).index
   (runHeads (((List.range columns.length).mergeSort fun i j ↦ offset i ≤ offset j).map
     (groups.getD · 0))).map count
@@ -459,8 +493,7 @@ def daPick (s : NodeStatement) (w : NodeWitness) : Nat :=
 
 /-- **Every push of an honest run**, in the order an honest aggregation makes them: the node's
 sizes (`meta`) and IV (`fiat_shamir_iv`), the claim lists (`claims`) and the
-duplicates (`dup_claims`), each claim followed by its values' last bytes (`claim_tail`), each raw
-signature's slot (`raw_index`, `sp_raw_index`) and hints, each
+duplicates (`dup_claims`), each raw signature's slot (`raw_index`, `sp_raw_index`) and hints, each
 child's sizes (`child_meta`), slots, carried claim (`child_defer`), DA digest (`child_da`) and
 hints, the batching's hints or a leaf's deferred value (`leaf_defer`), the blob matrix's hints and
 the DA digest's pick. -/
@@ -468,20 +501,19 @@ def honestPushes (bytecode : List K) (iv : Digest256) (s : NodeStatement) (w : N
     List (String × Entry) :=
   let rawX := w.xmssSignatures
   let rawS := w.sphincsSignatures
-  let xr := coveragePlan s.claims.xmss (rawX.map (·.1)) (w.children.map (·.statement.claims.xmss))
-  let sr := coveragePlan s.claims.sphincs (rawS.map (·.1))
+  let xr := coveragePlan s.claims.xmss (rawX.map (·.1.toClaim))
+    (w.children.map (·.statement.claims.xmss))
+  let sr := coveragePlan s.claims.sphincs (rawS.map (·.1.toClaim))
     (w.children.map (·.statement.claims.sphincs))
-  let xCells := fun (c : LeanXmssClaim) ↦
-    (cellsOfBytes (claimBytes xmssClaimValues c), xmssClaimValues c.1)
-  let sCells := fun (c : LeanSphincsClaim) ↦
-    (cellsOfBytes (claimBytes sphincsClaimValues c), sphincsClaimValues c.1)
+  let xCells := fun (c : Claim) ↦ digestCells c
+  let sCells := fun (c : Claim) ↦ digestCells c
   [("meta", [count s.claims.xmss.length, count xr.duplicates.length, count rawX.length,
       count s.claims.sphincs.length, count sr.duplicates.length, count rawS.length,
       count w.children.length, count ((w.daMatrix.map fun _ ↦ 1).getD 0)]),
     ("fiat_shamir_iv", digestCells iv)] ++
   listPushes "claims" (s.claims.xmss.map xCells) ++
   listPushes "claims" (s.claims.sphincs.map sCells) ++
-  (xr.duplicates.map xCells ++ sr.duplicates.map sCells).flatMap (claimPushes "dup_claims") ++
+  (xr.duplicates.map xCells ++ sr.duplicates.map sCells).map ("dup_claims", ·) ++
   (rawX.zip xr.directSlots).flatMap (fun (c, slot) ↦
     ("raw_index", [count slot]) :: xmssHints c.1.1.fields c.1.2 c.2.fields) ++
   (rawS.zip sr.directSlots).flatMap (fun (c, slot) ↦

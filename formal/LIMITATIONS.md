@@ -14,6 +14,7 @@ What the end statements (`Statement/Theorems.lean`) do not prove.
 - Each signature scheme's unforgeability game has one key (`Statement/SufCma.lean`, `forgeryGame`). Several keys of one seed, as pruned leanXMSS keys allow, are not covered.
 - Correctness is not proved for leanXMSS or leanSPHINCS: no end statement says that an honest signature verifies.
 - A statement's digest binds the statement only up to a Keccak-256 collision.
+- A declared signature claim names a key and a message only up to a Keccak-256 collision: the guest hashes a signature's hinted claim cells without checking they are a claim's, so the witness may hold a claim by other cells with the same digest (`SignatureClaimsHeld`).
 - The Rust verifier and prover are tested against the Lean, not proved equal to it.
 - Guest completeness is proved only within the deployed capacities (16 children, `2^17` claims, 2048 leanXMSS and 512 leanSPHINCS signatures).
 - Completeness assumes the node's witness: not proved that an honest prover can always build the batching hints, nor that `AggregateProof::verify` accepts an honest root.

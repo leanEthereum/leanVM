@@ -22,11 +22,11 @@ sponge absorbs from the front, the openings from the back. The pruning idea is s
 /-! ## The duplex sponge
 
 The Fiat-Shamir sponge of the leanVM verifier and of LeanDA's membership challenges: a duplex
-over a permutation `π` of the Keccak state (deployed: Keccak-f[1600]) in overwrite mode, the rate
-lanes `0..16`, the capacity lanes `16..25`, and up to four absorbed scalars waiting, each with a
-tag, `1` for a scalar the prover sent (`dsObserve`) and `4` for a proof-of-work nonce
-(`dsPowNonce`). A permutation writes waiting scalar `i` over lanes `4i..4i+4` (its two limbs, a
-zero lane, then its tag), zeroes the rest of the rate, keeps the capacity, and empties the queue;
+over a permutation `π` of the Keccak state (deployed: Keccak-f[1600]), the rate lanes `0..16`, the
+capacity lanes `16..25`, and up to four absorbed scalars waiting, each with a tag, `1` for a scalar
+the prover sent (`dsObserve`) and `4` for a proof-of-work nonce (`dsPowNonce`). A permutation adds
+waiting scalar `i` to lanes `4i..4i+4` (its two limbs, a zero lane, then its tag), keeps every
+other lane, and empties the queue;
 absorbing a fifth scalar permutes the four waiting first. A challenge is the first two lanes of a
 permutation of its own, except after a grind: a nonce is absorbed and permuted at once, that
 permutation's third lane is the proof of work and its first two the next challenge, kept until it is
@@ -57,8 +57,7 @@ def pendingLanes (pending : List (E × Nat)) : List UInt64 :=
   pending.flatMap fun (x, tag) ↦ [(x.limb 0).lane, (x.limb 1).lane, 0, tag.toUInt64]
 
 def duplexInput (sponge : Sponge) : KeccakState :=
-  Vector.ofFn fun i ↦
-    if i.val < 16 then (pendingLanes sponge.pending).getD i 0 else Keccak.lane sponge.state i
+  Vector.ofFn fun i ↦ Keccak.lane sponge.state i ^^^ (pendingLanes sponge.pending).getD i 0
 
 def challengeOf (state : KeccakState) : E :=
   E.ofLimbs (K.ofLane (Keccak.lane state 0)) (K.ofLane (Keccak.lane state 1))
