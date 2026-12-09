@@ -1,6 +1,6 @@
 //! Claim-list digests and a node's public statement.
 
-use super::cells::{cell_bytes, count};
+use super::cells::{cell_bytes, count, pack_16_bytes};
 use super::deferred::DeferredBytecodeClaim;
 use super::guest::fiat_shamir_iv_scalars;
 use super::{AggregateClaims, LeanSphincsClaim, LeanXmssClaim};
@@ -31,7 +31,7 @@ pub(super) fn list_split(n: usize) -> Vec<F128> {
 
 /// One scheme's declared claims, hashed plainly: a claim's cells one after another, and an empty list hashes the
 /// empty string. The guest computes this same digest [`CLAIM_GROUP`] claims at a time (`claim_list_digest`).
-pub(super) fn claim_list_digest<const W: usize>(claims: impl IntoIterator<Item = [F128; W]>) -> [F128; 2] {
+pub(super) fn claim_list_digest(claims: impl IntoIterator<Item = [F128; CLAIM_CELLS]>) -> [F128; 2] {
     cell_hash(claims.into_iter().flatten())
 }
 
@@ -40,7 +40,7 @@ pub(super) fn claim_list_digest<const W: usize>(claims: impl IntoIterator<Item =
 /// `R | P | root | FRAME | M` padded or leanXMSS's `R | P | root | FRAME | M | BE32(leaf index)` with the index zero,
 /// `R` zero, as its lanes 2 to 7 and 12 to 16 two a cell (`M2` the last lane and zero). The guest reads FRAME's lanes 8
 /// to 11 as constants ([`frame_cells`]), hints `R` and adds the leaf index to lane 16.
-fn packed_claim_cells(p: &[u8; 18], input: &[u8]) -> [F128; LX_INPUT] {
+fn packed_claim_cells(p: &[u8; 18], input: &[u8]) -> [F128; CLAIM_INPUT] {
     let lanes = digest_lanes(input);
     let lane = |bytes: &[u8]| {
         let mut out = [0; 8];
@@ -60,9 +60,9 @@ fn packed_claim_cells(p: &[u8; 18], input: &[u8]) -> [F128; LX_INPUT] {
     ]
 }
 
-/// The cells a leanXMSS claim has, and the cells it is the hash of.
-pub(super) const LX_CLAIM: usize = 2;
-pub(super) const LX_INPUT: usize = 8;
+/// The cells a claim of either scheme has, and the cells it is the hash of.
+pub(super) const CLAIM_CELLS: usize = 2;
+pub(super) const CLAIM_INPUT: usize = 8;
 
 /// The rate lanes of the message digest's first block, its input of at most a block, padded if shorter.
 fn digest_lanes(input: &[u8]) -> [u64; 17] {
@@ -75,35 +75,23 @@ fn digest_lanes(input: &[u8]) -> [u64; 17] {
     std::array::from_fn(|l| u64::from_le_bytes(block[8 * l..][..8].try_into().unwrap()))
 }
 
-/// FRAME's lanes 8 to 11 of a message digest's block, two cells, the same for every claim of a scheme.
-fn frame_cells(input: &[u8]) -> [F128; 2] {
-    let lanes = digest_lanes(input);
-    [F128::new(lanes[8], lanes[9]), F128::new(lanes[10], lanes[11])]
+/// A scheme's FRAME as the message digest's block holds it after `R | P | root`, its lanes 8 to 11: two cells, the
+/// same for every claim of the scheme.
+pub(super) fn frame_cells(frame: &[u8; 42]) -> [F128; 2] {
+    [pack_16_bytes(&frame[10..]), pack_16_bytes(&frame[26..])]
 }
 
-/// A leanXMSS claim's two cells: the hash of its [`lean_xmss_claim_input`], which the guest hints and hashes in one
-/// row.
-pub(super) fn lean_xmss_claim_cells(claim: &LeanXmssClaim) -> [F128; LX_CLAIM] {
+/// A leanXMSS claim's cells: the hash of its [`lean_xmss_claim_input`].
+pub(super) fn lean_xmss_claim_cells(claim: &LeanXmssClaim) -> [F128; CLAIM_CELLS] {
     cell_hash(lean_xmss_claim_input(claim))
 }
 
-/// The cells a leanXMSS claim is the hash of ([`packed_claim_cells`]): a claim holds no leaf index.
-pub(super) fn lean_xmss_claim_input((pk, message): &LeanXmssClaim) -> [F128; LX_INPUT] {
+/// The cells a leanXMSS claim is the hash of ([`packed_claim_cells`]), what the guest hints and hashes: a claim holds
+/// no leaf index.
+pub(super) fn lean_xmss_claim_input((pk, message): &LeanXmssClaim) -> [F128; CLAIM_INPUT] {
     use lean_xmss::internals::{RANDOMIZER_LEN, digest_input, pk_public_param, pk_root};
     let p = pk_public_param(pk);
     packed_claim_cells(p, &digest_input(&[0; RANDOMIZER_LEN], p, pk_root(pk), 0, message))
-}
-
-/// leanXMSS's FRAME cells.
-pub(super) fn lean_xmss_frame_cells() -> [F128; 2] {
-    use lean_xmss::internals::digest_input;
-    frame_cells(&digest_input(
-        &[0; 18],
-        &[0; 18],
-        &[0; 18],
-        0,
-        &[0; lean_xmss::MESSAGE_LEN],
-    ))
 }
 const _: () = {
     use lean_xmss::internals::*;
@@ -113,31 +101,22 @@ const _: () = {
     assert!(DIGEST_INPUT_LEN == 136 && keccak256::RATE == 136);
 };
 
-/// A leanSPHINCS claim's [`packed_claim_cells`], `P` being `PK.seed`: what the guest hints and hashes.
-pub(super) fn lean_sphincs_packed_cells((pk, message): &LeanSphincsClaim) -> [F128; LX_INPUT] {
-    use lean_sphincs::internals::{digest_input, pk_root, pk_seed};
+/// A leanSPHINCS claim's cells: the hash of its [`lean_sphincs_claim_input`].
+pub(super) fn lean_sphincs_claim_cells(claim: &LeanSphincsClaim) -> [F128; CLAIM_CELLS] {
+    cell_hash(lean_sphincs_claim_input(claim))
+}
+
+/// The cells a leanSPHINCS claim is the hash of ([`packed_claim_cells`]), `P` being `PK.seed`, what the guest hints
+/// and hashes.
+pub(super) fn lean_sphincs_claim_input((pk, message): &LeanSphincsClaim) -> [F128; CLAIM_INPUT] {
+    use lean_sphincs::internals::{N, digest_input, pk_root, pk_seed};
     let p = pk_seed(pk);
-    packed_claim_cells(p, &digest_input(&[0; 18], p, pk_root(pk), message))
-}
-
-/// A leanSPHINCS claim's cells: the hash of its [`lean_sphincs_packed_cells`].
-pub(super) fn lean_sphincs_claim_cells(claim: &LeanSphincsClaim) -> [F128; 2] {
-    cell_hash(lean_sphincs_packed_cells(claim))
-}
-
-/// leanSPHINCS's FRAME cells.
-pub(super) fn lean_sphincs_frame_cells() -> [F128; 2] {
-    use lean_sphincs::internals::digest_input;
-    frame_cells(&digest_input(
-        &[0; 18],
-        &[0; 18],
-        &[0; 18],
-        &[0; lean_sphincs::MESSAGE_LEN],
-    ))
+    packed_claim_cells(p, &digest_input(&[0; N], p, pk_root(pk), message))
 }
 const _: () = {
     use lean_sphincs::internals::*;
-    assert!(N == 18 && FRAME.len() == 42 && lean_sphincs::MESSAGE_LEN == 36 && DIGEST_INPUT_LEN == 132);
+    // R, P and the root end in lane 6, FRAME fills lanes 6 to 11 and M lanes 12 to 16, the padding from its byte 4.
+    assert!(3 * N == 54 && FRAME.len() == 42 && lean_sphincs::MESSAGE_LEN == 36 && DIGEST_INPUT_LEN == 132);
 };
 
 /// The statement's fixed header, ahead of the deferred cells: the IV, the two

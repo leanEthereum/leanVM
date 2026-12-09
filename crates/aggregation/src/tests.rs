@@ -10,8 +10,8 @@ use super::hints::{
 use super::placeholders::placeholder_map;
 use super::proof::{AggregateProof, decode, encode};
 use super::statement::{
-    CLAIM_GROUP, claim_list_digest, lean_sphincs_claim_cells, lean_sphincs_frame_cells, lean_xmss_claim_cells,
-    lean_xmss_claim_input, lean_xmss_frame_cells, list_split, statement_digest,
+    BIG_GROUPS, CLAIM_GROUP, claim_list_digest, frame_cells, lean_sphincs_claim_cells, lean_xmss_claim_cells,
+    lean_xmss_claim_input, list_split, statement_digest,
 };
 use super::*;
 use fiat_shamir_prover::merkle::{hash_to_scalars, hash_words};
@@ -230,7 +230,7 @@ fn protocol_version_pins_the_guest() {
         .collect();
     assert_eq!(
         (PROTOCOL_VERSION, iv.as_str()),
-        (6, "11547e39f2e8e58dbbca7f43ffafa8450a04cd5a4a3f17159233c735f866e33c"),
+        (6, "c36e4382c2d761be96f68fe3fcdb20dcb8b6ffcf2b37dd2af1a1a014cd3d3913"),
         "the guest changed: bump PROTOCOL_VERSION"
     );
 }
@@ -267,7 +267,7 @@ fn lean_xmss_witness_is_the_native_verification() {
     assert_eq!(bytes(&cells[0])[..8], [0; 8]);
     // The digest's block.
     let rand = &stream("lx_rand")[0];
-    let [frame_0, frame_1] = lean_xmss_frame_cells();
+    let [frame_0, frame_1] = frame_cells(&FRAME);
     let mut block = [&bytes(&rand[0])[..], &bytes(&rand[1])[..2]].concat();
     block.extend(&bytes(&cells[2])[2..]);
     for c in [cells[3], cells[4], frame_0, frame_1, cells[5], cells[6]] {
@@ -304,7 +304,7 @@ fn lean_xmss_witness_is_the_native_verification() {
     }
     assert_eq!((grid[81], grid[82]), (F128::ONE, F128::new(1 << 63, 0)));
     // Every chain's value (`free_skip` pops an unwalked one's) and the siblings.
-    assert_eq!(stream("lx_chain").len(), V);
+    assert_eq!(stream("wots_chain").len(), V);
     assert_eq!(stream("lx_sib").len(), lean_xmss::LOG_LIFETIME);
     assert_eq!(stream("lx_index")[0][1], F128::new(u64::from(sig.leaf_index() >> 8), 0));
 }
@@ -339,7 +339,7 @@ fn lean_sphincs_witness_is_the_native_verification() {
     // H_msg's two blocks: R from its cell and its last two bytes, the second's M2 with x^40.
     let (rand, tail) = (&stream("sp_rand")[0], &stream("sp_rand_tail")[0]);
     let byte = |c: &F128| (0..256).find(|&v| count(v) == *c).unwrap() as u8;
-    let [frame_0, frame_1] = lean_sphincs_frame_cells();
+    let [frame_0, frame_1] = frame_cells(&FRAME);
     let mut block = [&bytes(&rand[0])[..], &[byte(&tail[0]), byte(&tail[1])]].concat();
     block.extend(&bytes(&cells[2])[2..]);
     for c in [cells[3], cells[4], frame_0, frame_1, cells[5], cells[6], cells[7]] {
@@ -460,7 +460,7 @@ fn forged_lean_sphincs_hints_are_rejected() {
         Box::new(|hints: &mut Hints| hints.entry_mut("sp_fors", 0)[0] += F128::ONE),
         Box::new(|hints: &mut Hints| hints.entry_mut("sp_fors", 13)[1] += F128::ONE),
         Box::new(|hints: &mut Hints| hints.entry_mut("sp_ctr", 1)[0] += F128::ONE),
-        Box::new(|hints: &mut Hints| hints.entry_mut("lx_chain", 0)[1] += F128::ONE),
+        Box::new(|hints: &mut Hints| hints.entry_mut("wots_chain", 0)[1] += F128::ONE),
         Box::new(|hints: &mut Hints| hints.entry_mut("sp_sib", 3)[0] += F128::new(0, 1 << 60)),
         Box::new(|hints: &mut Hints| hints.entry_mut("sp_roots", 0)[7] += F128::ONE),
         Box::new(|hints: &mut Hints| hints.entry_mut("sp_stream", 2)[10] += F128::ONE),
@@ -482,7 +482,7 @@ fn forged_lean_xmss_hints_are_rejected() {
         Box::new(|hints: &mut Hints| hints.entry_mut("lx_windows", 0)[0] *= count(1)),
         Box::new(|hints: &mut Hints| hints.entry_mut("lx_digits", 0)[0] *= count(1)),
         Box::new(|hints: &mut Hints| hints.entry_mut("lx_rand", 0)[0] += F128::ONE),
-        Box::new(|hints: &mut Hints| hints.entry_mut("lx_chain", 0)[1] += F128::ONE),
+        Box::new(|hints: &mut Hints| hints.entry_mut("wots_chain", 0)[1] += F128::ONE),
         Box::new(|hints: &mut Hints| hints.entry_mut("lx_sib", 5)[0] += F128::new(0, 1 << 60)),
         Box::new(|hints: &mut Hints| hints.entry_mut("lx_stream", 0)[0] += F128::ONE),
         Box::new(|hints: &mut Hints| hints.entry_mut("lx_stream", 0)[40] += F128::new(0, 1 << 60)),
@@ -588,7 +588,7 @@ fn forge_opening(key: &CraftedKey, opening: &LeanXmssSignature, x: [u8; lean_xms
         *hints.entry_mut("lx_rand", 0) = value_cells(&randomizer);
         *hints.entry_mut("lx_digits", 0) = digit_hints(&x, true);
         *hints.entry_mut("lx_stream", 0) = wots_stream(&ends);
-        *hints.stream_mut("lx_chain") = values.iter().map(value_cells).collect();
+        *hints.stream_mut("wots_chain") = values.iter().map(value_cells).collect();
     })
 }
 
@@ -1979,7 +1979,7 @@ fn a_child_walk_cannot_step_back() {
     table = HeapBuf(GEN ** 8)
     hint_witness(table[0:4], "claims")
     cover = HeapBuf(GEN ** 2)
-    d0, d1 = child_claim_list_digest(table, cover, GEN ** 3, GEN ** 2, n_c, 2)
+    d0, d1 = child_claim_list_digest(table, cover, GEN ** 3, GEN ** 2, n_c)
     public = GEN ** 0
     assert public[1] == d0
     assert public[GEN] == d1
@@ -2006,6 +2006,77 @@ fn a_child_walk_cannot_step_back() {
         walk(&[claim(0), claim(0)], &[count(0), back]).is_err(),
         "a walk revisited a slot"
     );
+}
+
+/// A list hashes as [`claim_list_digest`] at every shape of its split: a last group alone, whole groups, big frames,
+/// each with or without a partial last group. A node's own list, and a child's on both walks.
+#[test]
+fn claim_lists_hash_as_the_host_at_every_split() {
+    const SLOTS: usize = 320;
+    let checked = |list: &str| {
+        guest_snippet(
+            &format!(
+                r#"    n_g = hint_witness("n")
+    table = HeapBuf(GEN ** {cells})
+{list}
+    public = GEN ** 0
+    assert public[1] == d0
+    assert public[GEN] == d1
+    return
+"#,
+                cells = 2 * SLOTS
+            ),
+            20,
+        )
+    };
+    let own = checked("    d0, d1 = claim_list_digest(table, n_g)");
+    let child = checked(&format!(
+        "    hint_witness(table[0:{}], \"claims\")\n    cover = HeapBuf(GEN ** {SLOTS})\n    d0, d1 = child_claim_list_digest(table, cover, GEN ** 3, n_g, n_g)",
+        2 * SLOTS
+    ));
+    let claim = |i: usize| [1, 2].map(|k| F128::new(i as u64 * 7919 + k, k));
+    let big = CLAIM_GROUP * BIG_GROUPS;
+    for n in [
+        0,
+        1,
+        CLAIM_GROUP,
+        2 * CLAIM_GROUP + 1,
+        big,
+        big + CLAIM_GROUP + 1,
+        2 * big + 2 * CLAIM_GROUP + 5,
+    ] {
+        let digest = claim_list_digest((0..n).map(claim));
+        let mut hints = Hints::default();
+        hints.push("n", vec![count(n)]);
+        if n > 0 {
+            hints.push("signers_split", list_split(n));
+        }
+        for i in 0..n {
+            hints.push("claims", claim(i).to_vec());
+        }
+        assert!(execute(&own, &hints.0, digest).is_ok(), "own list of {n}");
+        for mono in [false, true] {
+            let mut hints = Hints::default();
+            hints.push("n", vec![count(n)]);
+            hints.push("claims", (0..SLOTS).flat_map(claim).collect());
+            if n > 0 {
+                hints.push("signers_split", list_split(n));
+                hints.push("child_mono", vec![count(usize::from(mono))]);
+            }
+            for i in 0..n {
+                let (stream, entry) = if mono {
+                    ("child_claim_gap", 0)
+                } else {
+                    ("child_claim_index", i)
+                };
+                hints.push(stream, vec![count(entry)]);
+            }
+            assert!(
+                execute(&child, &hints.0, digest).is_ok(),
+                "child list of {n}, mono {mono}"
+            );
+        }
+    }
 }
 
 /// Three levels, both schemes. Each node has a child of one scheme only, so it rebuilds a list empty on one side,

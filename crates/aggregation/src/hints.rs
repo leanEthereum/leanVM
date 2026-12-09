@@ -2,9 +2,10 @@
 
 use super::cells::{count, pack_16_bytes};
 use super::error::AggregateError;
-use super::statement::{lean_sphincs_packed_cells, lean_xmss_claim_input};
+use super::statement::{lean_sphincs_claim_input, lean_xmss_claim_input};
 use lean_sphincs::{LeanSphincsPublicKey, LeanSphincsSignature};
 use lean_vm_core::cpu::to_scalar;
+use lean_xmss::internals::PREFIX_LEN;
 use lean_xmss::{LeanXmssPublicKey, LeanXmssSignature};
 use primitives::field::F128;
 
@@ -100,8 +101,7 @@ pub(super) fn digit_hints(codeword: &[u8], msb_first: bool) -> Vec<F128> {
     codeword.chunks(DIGIT_GROUP).map(|group| count(index(group))).collect()
 }
 
-/// An 18-byte value as the guest reads it: its slot's two cells, its first 16 bytes, then its last two and zeros (a
-/// `KeccakFree` entry too).
+/// An 18-byte value as a `KeccakFree` entry: two cells, its first 16 bytes, then its last two and zeros.
 pub(super) fn value_cells(value: &[u8; lean_xmss::internals::N]) -> Vec<F128> {
     let mut tail = [0; 16];
     tail[..2].copy_from_slice(&value[16..]);
@@ -141,7 +141,7 @@ pub(super) fn lean_xmss_hints(
     ];
     // Every chain's value, in order: a walked chain's start, an unwalked one's popped for no row (`free_skip`).
     for i in 0..V {
-        hints.push(("lx_chain", value_cells(&values[i])));
+        hints.push(("wots_chain", value_cells(&values[i])));
     }
     for sibling in sig_path(sig) {
         hints.push(("lx_sib", value_cells(sibling)));
@@ -149,28 +149,38 @@ pub(super) fn lean_xmss_hints(
     Ok(hints)
 }
 
-/// Blocks of the one-time public key's input `P | ADRSc | ends`.
-pub(super) const LX_LEAF_BLOCKS: usize = 10;
-const _: () = {
-    use lean_xmss::internals::*;
-    assert!(keccak256::permutations(PREFIX_LEN + V * N) == LX_LEAF_BLOCKS && PREFIX_LEN == 40);
-};
+const _: () = assert!(PREFIX_LEN == lean_sphincs::internals::PREFIX_LEN);
 
-/// Grid cells 3 to `last` of a hash input `P | ADRSc | values` padded to `blocks` blocks: cell `m` its lanes `2m - 1`
-/// and `2m`, zero past the last. The prefix's 40 bytes are in none of them.
-fn packed_stream(values: &[u8], blocks: usize, last: usize) -> Vec<F128> {
-    let mut bytes = [&[0; 40][..], values].concat();
-    let len = bytes.len();
+/// The guest's grid cells, from cell 3 on, of a hash input `P | ADRSc | values` holding `values` bytes: cell `m` its
+/// lanes `2m - 1` and `2m`, through the cell whose lane `2m - 1` ends the block where the values end.
+const fn stream_cells(values: usize) -> usize {
+    (PREFIX_LEN + values).div_ceil(keccak256::RATE) * keccak256::RATE / 16 - 2
+}
+
+/// Blocks of the one-time public key's input `P | ADRSc | ends`, either scheme's, and its grid cells.
+pub(super) const WOTS_BLOCKS: usize =
+    keccak256::permutations(PREFIX_LEN + lean_xmss::internals::V * lean_xmss::internals::N);
+pub(super) const WOTS_STREAM: usize = stream_cells(lean_xmss::internals::V * lean_xmss::internals::N);
+/// The FORS key's grid cells of the roots: its last block is padding alone.
+pub(super) const SP_ROOTS: usize = stream_cells(lean_sphincs::internals::FORS_TREES * lean_sphincs::internals::N);
+
+/// The grid cells of a hash input `P | ADRSc | values`, padded ([`stream_cells`]). The prefix is in none of them.
+fn packed_stream(values: &[u8]) -> Vec<F128> {
+    let len = PREFIX_LEN + values.len();
+    let blocks = keccak256::permutations(len);
+    let mut bytes = [&[0; PREFIX_LEN][..], values].concat();
     bytes.resize(blocks * keccak256::RATE + 8, 0);
     bytes[len] ^= keccak256::PAD_FIRST;
     bytes[blocks * keccak256::RATE - 1] ^= keccak256::PAD_LAST;
     let lane = |l: usize| u64::from_le_bytes(bytes[8 * l..][..8].try_into().unwrap());
-    (3..=last).map(|m| F128::new(lane(2 * m - 1), lane(2 * m))).collect()
+    (3..3 + stream_cells(values.len()))
+        .map(|m| F128::new(lane(2 * m - 1), lane(2 * m)))
+        .collect()
 }
 
-/// A one-time public key's input `P | ADRSc | ends`, either scheme's, as the guest's grid cells 3 to 85.
+/// A one-time public key's input `P | ADRSc | ends`, either scheme's, as the guest's [`WOTS_STREAM`] grid cells.
 pub(super) fn wots_stream(ends: &[lean_xmss::internals::Digest; lean_xmss::internals::V]) -> Vec<F128> {
-    packed_stream(ends.as_flattened(), LX_LEAF_BLOCKS, 85)
+    packed_stream(ends.as_flattened())
 }
 
 /// One leanSPHINCS signature's witness: its claim's packed cells, the index's pieces and the bytes that spell it in the exponent; `R`, a cell and
@@ -193,11 +203,14 @@ pub(super) fn lean_sphincs_hints(
     let pieces = [t1 >> 8, t1, t0, t1 << 40 | (t0 & 0xff), t0 << 40 | (idx & 0xff)];
     let half = 1 << (FORS_HEIGHT / 2);
     let mut hints: SubHints = vec![
-        ("sp_claim", lean_sphincs_packed_cells(&(*pk, *message)).to_vec()),
+        ("sp_claim", lean_sphincs_claim_input(&(*pk, *message)).to_vec()),
         ("sp_index", pieces.map(|v| F128::new(v, 0)).to_vec()),
         (
             "sp_index_windows",
-            [38, 37, 36, 35].map(|b| count(digest[b].into())).to_vec(),
+            (MD_BYTES..DIGEST_BYTES)
+                .rev()
+                .map(|b| count(digest[b].into()))
+                .collect(),
         ),
         ("sp_rand", vec![pack_16_bytes(r)]),
         ("sp_rand_tail", vec![count(r[16].into()), count(r[17].into())]),
@@ -232,7 +245,7 @@ pub(super) fn lean_sphincs_hints(
             fors_node(seed, &key, c, z, i as u32, pair)
         });
     }
-    hints.push(("sp_roots", packed_stream(roots.as_flattened(), 5, 34)));
+    hints.push(("sp_roots", packed_stream(roots.as_flattened())));
     let mut signed = fors_pk(seed, &key, &roots);
     for (layer, layer_sig) in sig_layers(sig).iter().enumerate() {
         let key = OtsKey::of_index(layer, idx);
@@ -250,7 +263,7 @@ pub(super) fn lean_sphincs_hints(
         hints.push(("sp_digits", digit_hints(&x, true)));
         // Every chain's value, an unwalked one's popped for no row (`free_skip`).
         for value in values {
-            hints.push(("lx_chain", value_cells(value)));
+            hints.push(("wots_chain", value_cells(value)));
         }
         for sibling in sig_path(sig, layer) {
             hints.push(("sp_sib", value_cells(sibling)));

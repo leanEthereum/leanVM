@@ -6,8 +6,8 @@ use super::child::{
 };
 use super::claim_pool::{ClaimSite, claim_pool, coord_difference, coord_kind, coord_scale, push_coord_terms};
 use super::deferred::{BATCH_LAM_GRIND_BITS, RECURSION_AGG_LABEL};
-use super::hints::{DIGIT_GROUP, LX_WINDOW};
-use super::statement::{BIG_GROUPS, CLAIM_GROUP, STATEMENT_HEADER, lean_sphincs_frame_cells, lean_xmss_frame_cells};
+use super::hints::{DIGIT_GROUP, LX_WINDOW, SP_ROOTS, WOTS_BLOCKS, WOTS_STREAM};
+use super::statement::{BIG_GROUPS, CLAIM_CELLS, CLAIM_GROUP, CLAIM_INPUT, STATEMENT_HEADER, frame_cells};
 use super::{MAX_LOG_INV_RATE, MIN_LOG_INV_RATE};
 use fiat_shamir_prover::merkle::hash_to_scalars;
 use fiat_shamir_prover::{RATE_SCALARS, grinding_bits};
@@ -333,15 +333,20 @@ fn constants(ph: &mut Placeholders) {
         ("W", &lx::W),
         ("DIGIT_GROUP", &DIGIT_GROUP),
         ("V", &lx::V),
+        ("CLAIM_INPUT", &CLAIM_INPUT),
+        ("WOTS_STREAM", &WOTS_STREAM),
+        ("WOTS_BLOCKS", &WOTS_BLOCKS),
         ("LX_TARGET_SUM", &lx::TARGET_SUM),
         ("LX_HEIGHT", &lean_xmss::LOG_LIFETIME),
         ("LX_WINDOW", &LX_WINDOW),
         ("CLAIM_GROUP", &CLAIM_GROUP),
+        ("CLAIM_CELLS", &CLAIM_CELLS),
         ("BIG_GROUPS", &BIG_GROUPS),
         ("MAX_RECURSIONS", &MAX_RECURSIONS),
         ("SP_TARGET_SUM", &sp::TARGET_SUM),
         ("SP_FORS_TREES", &sp::FORS_TREES),
         ("SP_FORS_HEIGHT", &sp::FORS_HEIGHT),
+        ("SP_ROOTS", &SP_ROOTS),
     ];
     for &(name, value) in constants {
         ph.set(name, value);
@@ -995,13 +1000,16 @@ fn signature_placeholders(ph: &mut Placeholders) {
                 .sum::<usize>()
         }),
     );
-    // leanXMSS: FRAME's lanes of the message digest's block, the cells no claim carries.
-    let [frame_0, frame_1] = lean_xmss_frame_cells();
+    // leanXMSS: FRAME's lanes of the message digest's block, the cells no claim carries, a node's type at its lane
+    // 3's byte 3, and the leaf's as the big-endian lane 3 reads it, at x^32.
+    let [frame_0, frame_1] = frame_cells(&lx::FRAME);
     ph.set("LX_FRAME_0", frame_0);
     ph.set("LX_FRAME_1", frame_1);
+    ph.set("LX_NODE_TYPE", u64::from(lx::ADRS_TREE) << 24);
+    ph.set("LX_LEAF_TYPE", u64::from(lx::ADRS_WOTS_PK) << 32);
 
     // leanSPHINCS: FRAME's cells, and each type as the big-endian lane 3 reads it, at x^32.
-    let [frame_0, frame_1] = lean_sphincs_frame_cells();
+    let [frame_0, frame_1] = frame_cells(&sp::FRAME);
     ph.set("SP_FRAME_0", frame_0);
     ph.set("SP_FRAME_1", frame_1);
     for (name, t) in [

@@ -11,7 +11,7 @@ use super::guest::{fiat_shamir_iv_scalars, unified_guest};
 use super::hints::{FORGE, REFUSAL};
 use super::hints::{Hints, lean_sphincs_hints, lean_xmss_hints};
 use super::proof::{AggregateProof, is_sorted};
-use super::statement::{lean_sphincs_claim_cells, lean_xmss_claim_cells, list_split, statement_digest};
+use super::statement::{CLAIM_CELLS, lean_sphincs_claim_cells, lean_xmss_claim_cells, list_split, statement_digest};
 use super::{AggregateClaims, MAX_LOG_INV_RATE, MAX_RECURSIONS, MIN_LOG_INV_RATE, OutputClaims};
 use fiat_shamir_prover::merkle::hash_to_scalars;
 use isa::{Prover, Stats};
@@ -152,18 +152,13 @@ pub fn aggregate<P: Prover>(
     );
     hints.push("fiat_shamir_iv", fiat_shamir_iv_scalars().to_vec());
     // Both lists in the guest's order, leanXMSS first: each one's split, its declared claims, then its duplicates.
-    let lists: [Vec<Vec<F128>>; 2] = [
-        cover
-            .lean_xmss
-            .signers
-            .iter()
-            .map(|c| lean_xmss_claim_cells(c).to_vec())
-            .collect(),
+    let lists: [Vec<[F128; CLAIM_CELLS]>; 2] = [
+        cover.lean_xmss.signers.iter().map(lean_xmss_claim_cells).collect(),
         cover
             .lean_sphincs
             .signers
             .iter()
-            .map(|c| lean_sphincs_claim_cells(c).to_vec())
+            .map(lean_sphincs_claim_cells)
             .collect(),
     ];
     for cells in lists {
@@ -171,18 +166,12 @@ pub fn aggregate<P: Prover>(
             hints.push("signers_split", list_split(cells.len()));
         }
         for claim in cells {
-            hints.push("claims", claim);
+            hints.push("claims", claim.to_vec());
         }
     }
-    let dups = cover.lean_xmss.dups.iter().map(|c| lean_xmss_claim_cells(c).to_vec());
-    for claim in dups.chain(
-        cover
-            .lean_sphincs
-            .dups
-            .iter()
-            .map(|c| lean_sphincs_claim_cells(c).to_vec()),
-    ) {
-        hints.push("dup_claims", claim);
+    let dups = cover.lean_xmss.dups.iter().map(lean_xmss_claim_cells);
+    for claim in dups.chain(cover.lean_sphincs.dups.iter().map(lean_sphincs_claim_cells)) {
+        hints.push("dup_claims", claim.to_vec());
     }
     // Each slot is hinted as an offset into its scheme's region, which is how one range check keeps a scheme's
     // writers off the other's claims.
