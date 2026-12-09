@@ -104,7 +104,8 @@ pub struct Layout<'a> {
     pub push: Vec<BusBlock>,
     pub pull: Vec<BusBlock>,
     pub count: Vec<BusBlock>,
-    /// Where each column sits, `None` for a column nothing commits: the `KECCAK` output words.
+    /// Where each column sits, `None` for a column nothing commits: the `KECCAK` output words, previous words, `idx`
+    /// and input words.
     pub placements: Vec<Option<Placement>>,
     pub stack_log: usize,
     /// The level-0 lanes the commitment encodes ([`committed_lanes`]).
@@ -664,8 +665,9 @@ const _: () = {
 
 /// The slot of `q_keccak` the global column `column` IS, if it is one: an input lane (slot =
 /// lane), or one of the KECCAK table's own columns riding a slot past the committed states.
-/// The reduction weighs nothing on those spare slots, so the stack carries those columns
-/// there rather than a block of zeros and a block of its own.
+/// The layers weigh none of those spare slots, and the input-word claim weighs only the two
+/// holding `F` and `fill1` (`keccak::FLAG_SLOT`, `keccak::FILL_SLOT`), each exactly its column.
+/// So the stack carries those columns there rather than a block of zeros and a block of its own.
 pub fn qkeccak_slot(column: usize) -> Option<usize> {
     let local = column.checked_sub(GLOBAL_COLUMN_BASES[OP_KECCAK])?;
     if let Some(k) = (0..QKECCAK_SPARE).find(|&k| spare_local(k) == local) {
@@ -796,7 +798,7 @@ fn column_kappas(tables: &[Table], log_memory: usize, log_bytecode: usize, table
 
 /// The columns with a block of their own in the stack, out of `columns`. A column q_keccak carries gets none: it is
 /// one of its slots, 2^height words, whether an input lane or a KECCAK column riding a spare slot (`qkeccak_slot`). An
-/// output word, a previous lane and `idx` are not committed at all, nothing ever opening them.
+/// output word, a previous word, `idx` and an input word are not committed at all, nothing ever opening them.
 fn stacked_blocks(columns: usize) -> Vec<usize> {
     let base = GLOBAL_COLUMN_BASES[OP_KECCAK];
     let outputs = base + KECCAK_OUT..base + KECCAK_CNT;

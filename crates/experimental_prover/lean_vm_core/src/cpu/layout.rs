@@ -61,9 +61,10 @@ impl KeccakLane {
 }
 
 /// Slots of `q_keccak` no committed state occupies: the lanes of the states a step commits,
-/// `crate::keccak::SLOTS`, rounded up to the power of two the slot index needs. The reduction
-/// weighs nothing there, so they carry the KECCAK table's own first columns instead of zeros,
-/// which is `QKECCAK_SPARE` columns the stack does not have to hold twice.
+/// `crate::keccak::SLOTS`, rounded up to the power of two the slot index needs. The layers weigh
+/// nothing there and the input-word claim only `F`'s and `fill1`'s slots, so they carry the KECCAK
+/// table's own first columns instead of zeros, which is `QKECCAK_SPARE` columns the stack does not
+/// have to hold twice.
 pub const QKECCAK_SPARE: usize = (1 << crate::keccak::SLOT_LOG) - crate::keccak::SLOTS;
 
 /// The local KECCAK column riding spare slot `k`: its committed columns in local order, which
