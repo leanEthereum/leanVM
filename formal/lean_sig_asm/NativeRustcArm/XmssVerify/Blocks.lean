@@ -2,7 +2,6 @@ module
 
 public import NativeRustcArm.XmssVerify.Calls
 public import NativeRustcArm.Hasher.Bytes
-import Std.Tactic.BVDecide.Bitblast.BVExpr.Basic
 
 /-!
 # Running the function's blocks in the frame
@@ -435,7 +434,12 @@ theorem rev_extract (x : BitVec 64) :
   have hext : ∀ v : BitVec 32, NativeRustcArm.Sym.ext RegWidth.W32 v = v.zeroExtend 64 :=
     fun _ ↦ rfl
   simp only [UnOp.apply, NativeRustcArm.Sym.low, revW, hext, BitVec.take]
-  bv_decide
+  refine ⟨?_, ?_, ?_, ?_⟩ <;>
+  · apply BitVec.eq_of_getLsbD_eq
+    intro j hj
+    simp [BitVec.getLsbD_extractLsb', BitVec.getLsbD_or, BitVec.getLsbD_and,
+      BitVec.getLsbD_shiftLeft, BitVec.getLsbD_ushiftRight, BitVec.getLsbD_setWidth]
+    interval_cases j <;> simp
 
 /-- **`REV` of a word**: its four low bytes in reverse, `be32` of its low 32 bits. -/
 theorem rev_bytes (x : BitVec 64) :
