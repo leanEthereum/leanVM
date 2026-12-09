@@ -25,7 +25,7 @@ The proofs cover the layout of the linked `stack_offsets` body as Kraken directi
 
 ## Kraken
 
-`lakefile.toml` and `lake-manifest.json` pin Kraken (Lake builds the manifest's revision) at upstream `AeneasVerif/kraken` commit [`a5c26c42d5f6e08c8f99493544e09736f1017c5d`](https://github.com/AeneasVerif/kraken/tree/a5c26c42d5f6e08c8f99493544e09736f1017c5d), the merge of upstream pull request 309. The proofs use its x86-64 semantics (`Kraken.X64.OmniSemantics`) and parser (`Kraken.X64.Parser`), and the encoding replay its AT&T printer (`Kraken.X64.PrintATT`). This pin is independent of `../elf`'s.
+`lakefile.toml` and `lake-manifest.json` pin Kraken (Lake builds the manifest's revision) at upstream `AeneasVerif/kraken` commit [`a5c26c42d5f6e08c8f99493544e09736f1017c5d`](https://github.com/AeneasVerif/kraken/tree/a5c26c42d5f6e08c8f99493544e09736f1017c5d), the merge of upstream pull request 309. The proofs use its x86-64 semantics (`Kraken.X64.OmniSemantics`) and parser (`Kraken.X64.Parser`), and the encoding replay its AT&T printer (`Kraken.X64.PrintATT`). This pin is independent of `../elf`'s. The project builds Kraken `a5c26c42`, whose own `lean-toolchain` is `nightly-2026-09-21`, with leanVM's Lean `v4.36.0` (`lean-toolchain`).
 
 ## Checks
 
