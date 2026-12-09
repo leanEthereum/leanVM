@@ -5,10 +5,10 @@ public import NativeRustcX64.XmssVerify.Fold.Hash
 /-!
 # The comparison with the key's root (x86-64)
 
-`b63` to `b80` compare the node's bytes one by one with the key's root at `72`, each on to `b82`
-(`Done false`) on a difference. Before block `63 + i` the first `i` bytes are equal and the others
-in their places (`CmpAt i`, the places `cmpLocs` after `b63`, `nodeLocs` before); a block moves the
-places it keeps (`movesFrom`) and compares byte `i` (`cmpStep`). After the 18 bytes, `b81` returns
+`b60` to `b77` compare the node's bytes one by one with the key's root at `56`, each on to `b79`
+(`Done false`) on a difference. Before block `60 + i` the first `i` bytes are equal and the others
+in their places (`CmpAt i`, the places `cmpLocs` after `b60`, `nodeLocs` before); a block moves the
+places it keeps (`movesFrom`) and compares byte `i` (`cmpStep`). After the 18 bytes, `b78` returns
 `1` (`cmpLast`).
 -/
 
@@ -53,14 +53,14 @@ theorem ne_of_getD {a b : List UInt8} {i : Nat} (hi : a.getD i 0 ≠ b.getD i 0)
 variable [Host] {r : Run}
 
 /-- **The comparison of byte `i`**: the block at `j` compares the byte at its place with the
-root's (`72 + i`), on to `b82` if they differ, else on to `j'` with one more byte equal. -/
+root's (`56 + i`), on to `b79` if they differ, else on to `j'` with one more byte equal. -/
 theorem cmpStep (hp : Placed code r.k) (hpre : r.Pre) {ds : List Directive} {j j' : Nat}
     (hb : ds.IsInfixAt code j) (hj : j + ds.length = j') {i : Nat} {locs : List Loc}
     {S' : SState}
     (hx : exec ds plainS = some (S', .cond (.not (.cmp .eq .W8 (srcSym (locs.getD i (.inl 0)))
-      (.load 0 (72 + i) 1))) ".LXmssVerify_25"))
+      (.load 0 (56 + i) 1))) ".LXmssVerify_25"))
     (hi : i < 18) (hmv : movesFrom S' locs cmpLocs (i + 1) = true)
-    (hw : Run.frameWrites S' && Run.noWriteIn S' 72 36 && Run.noWriteIn S' 3400 1894 = true)
+    (hw : Run.frameWrites S' && Run.noWriteIn S' 56 36 && Run.noWriteIn S' 3248 1894 = true)
     {node : List UInt8} {m : MachineData} (h : CmpAt r node locs i m)
     (k : ∀ m', CmpAt r node cmpLocs (i + 1) m' →
       Eventually (step1 Host.exe) (r.Done (node == r.pk.merkleRoot)) ⟨m', r.pc j'⟩)
@@ -81,18 +81,18 @@ theorem cmpStep (hp : Placed code r.k) (hpre : r.Pre) {ds : List Directive} {j j
       r.bytesAt_kept hpre hm hwf (by rw [length_sigMem]; decide) hI.2
         (by rw [length_sigMem]; exact hw2)⟩
   have hx0 := byteOf_srcSym (vars := fun _ ↦ 0) (ret := 0) (hH i le_rfl hi)
-  have hy0 : byteOf ((Sym.load 0 (72 + i) 1).eval (r.env m (fun _ ↦ 0) 0)) 0 =
+  have hy0 : byteOf ((Sym.load 0 (56 + i) 1).eval (r.env m (fun _ ↦ 0) 0)) 0 =
       r.pk.merkleRoot.getD i 0 := by
-    show byteOf ((r.env m (fun _ ↦ 0) 0).load 0 (72 + i) 1) 0 = _
+    show byteOf ((r.env m (fun _ ↦ 0) 0).load 0 (56 + i) 1) 0 = _
     rw [byteOf_load (by decide) (by decide)]
     have hr := root_at hI
     have := hr i (by rw [length_root]; exact hi)
     rw [Run.off_add] at this
     simp only [Env.base_ofMachine_eq]
-    show (m.dmem.get? (r.base + BitVec.ofNat 64 (72 + i + 0))).getD 0 = _
+    show (m.dmem.get? (r.base + BitVec.ofNat 64 (56 + i + 0))).getD 0 = _
     rw [Nat.add_zero, ← Run.off.eq_def, this]
     simp [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem (show i < r.pk.merkleRoot.length by rw [length_root]; exact hi)]
-  have hcv : (SBool.cmp .eq .W8 (srcSym (locs.getD i (.inl 0))) (.load 0 (72 + i) 1)).not.eval
+  have hcv : (SBool.cmp .eq .W8 (srcSym (locs.getD i (.inl 0))) (.load 0 (56 + i) 1)).not.eval
       (r.env m (fun _ ↦ 0) 0) = !(node.getD i 0 == r.pk.merkleRoot.getD i 0) := by
     show (!CmpOp.apply .eq .W8 _ _) = _
     rw [cmp_eq_W8, hx0, hy0]
@@ -107,12 +107,12 @@ theorem cmpStep (hp : Placed code r.k) (hpre : r.Pre) {ds : List Directive} {j j
     simp only [hne, Bool.not_false, ↓reduceIte] at hpc'
     have hv : (node == r.pk.merkleRoot) = false := by simpa using ne_of_getD heq
     rw [hv]
-    exact pc_at (hpc'.trans (labelAt r hp b82_in_code rfl)) (fail_return r hp hpre st.data hF')
+    exact pc_at (hpc'.trans (labelAt r hp b79_in_code rfl)) (fail_return r hp hpre st.data hF')
 
-/-- **`b81`**: all 18 bytes equal, RAX `1`, returned. -/
+/-- **`b78`**: all 18 bytes equal, RAX `1`, returned. -/
 theorem cmpLast (hp : Placed code r.k) (hpre : r.Pre) {node : List UInt8} {m : MachineData}
     (h : CmpAt r node cmpLocs 18 m) :
-    Eventually (step1 Host.exe) (r.Done (node == r.pk.merkleRoot)) ⟨m, r.pc b81Offset⟩ := by
+    Eventually (step1 Host.exe) (r.Done (node == r.pk.merkleRoot)) ⟨m, r.pc b78Offset⟩ := by
   obtain ⟨hl, hF, -, htake, -⟩ := h
   have hv : (node == r.pk.merkleRoot) = true := by
     rw [List.take_of_length_le (by omega), List.take_of_length_le (by rw [length_root])] at htake
@@ -121,37 +121,37 @@ theorem cmpLast (hp : Placed code r.k) (hpre : r.Pre) {node : List UInt8} {m : M
   have hwf := r.frame_wf hpre hF.2.2.2 (fun _ ↦ 0) 0
   have hm0 : Match (r.env m (fun _ ↦ 0) 0) plainS m :=
     r.match_frame hpre hF trivial trivial trivial trivial
-  refine blk r hp b81_in_code (List.cons_ne_nil _ _) run_b81 hwf (fun _ h ↦ nomatch h) hm0
+  refine blk r hp b78_in_code (List.cons_ne_nil _ _) run_b78 hwf (fun _ h ↦ nomatch h) hm0
     fun st hm hpc ↦ ?_
   have hF' := Run.Frame.of_match r hpre hF hm hwf rfl (by decide)
-  exact pc_at (hpc.trans (labelAt r hp b83_in_code rfl))
+  exact pc_at (hpc.trans (labelAt r hp b80_in_code rfl))
     (done_of_epilogue r hp hpre st.data hF' (regIs_lit hm rfl))
 
-/-- **The comparison**: from `b63` with the node in its places, the machine returns whether it is
+/-- **The comparison**: from `b60` with the node in its places, the machine returns whether it is
 the key's root. -/
 theorem cmp (hp : Placed code r.k) (hpre : r.Pre) {node : List UInt8} {m : MachineData}
     (h : AtCmp r node m) :
-    Eventually (step1 Host.exe) (r.Done (node == r.pk.merkleRoot)) ⟨m, r.pc b63Offset⟩ := by
+    Eventually (step1 Host.exe) (r.Done (node == r.pk.merkleRoot)) ⟨m, r.pc b60Offset⟩ := by
   obtain ⟨hl, hF, hI, hH⟩ := h
-  exact cmpStep hp hpre b63_in_code b63_next (i := 0) (locs := nodeLocs) run_b63 (by decide) (by decide) (by decide)
+  exact cmpStep hp hpre b60_in_code b60_next (i := 0) (locs := nodeLocs) run_b60 (by decide) (by decide) (by decide)
     ⟨hl, hF, hI, rfl, hH⟩ fun _ h ↦
-    cmpStep hp hpre b64_in_code b64_next (i := 1) (locs := cmpLocs) run_b64 (by decide) (by decide) (by decide) h fun _ h ↦
-    cmpStep hp hpre b65_in_code b65_next (i := 2) (locs := cmpLocs) run_b65 (by decide) (by decide) (by decide) h fun _ h ↦
-    cmpStep hp hpre b66_in_code b66_next (i := 3) (locs := cmpLocs) run_b66 (by decide) (by decide) (by decide) h fun _ h ↦
-    cmpStep hp hpre b67_in_code b67_next (i := 4) (locs := cmpLocs) run_b67 (by decide) (by decide) (by decide) h fun _ h ↦
-    cmpStep hp hpre b68_in_code b68_next (i := 5) (locs := cmpLocs) run_b68 (by decide) (by decide) (by decide) h fun _ h ↦
-    cmpStep hp hpre b69_in_code b69_next (i := 6) (locs := cmpLocs) run_b69 (by decide) (by decide) (by decide) h fun _ h ↦
-    cmpStep hp hpre b70_in_code b70_next (i := 7) (locs := cmpLocs) run_b70 (by decide) (by decide) (by decide) h fun _ h ↦
-    cmpStep hp hpre b71_in_code b71_next (i := 8) (locs := cmpLocs) run_b71 (by decide) (by decide) (by decide) h fun _ h ↦
-    cmpStep hp hpre b72_in_code b72_next (i := 9) (locs := cmpLocs) run_b72 (by decide) (by decide) (by decide) h fun _ h ↦
-    cmpStep hp hpre b73_in_code b73_next (i := 10) (locs := cmpLocs) run_b73 (by decide) (by decide) (by decide) h fun _ h ↦
-    cmpStep hp hpre b74_in_code b74_next (i := 11) (locs := cmpLocs) run_b74 (by decide) (by decide) (by decide) h fun _ h ↦
-    cmpStep hp hpre b75_in_code b75_next (i := 12) (locs := cmpLocs) run_b75 (by decide) (by decide) (by decide) h fun _ h ↦
-    cmpStep hp hpre b76_in_code b76_next (i := 13) (locs := cmpLocs) run_b76 (by decide) (by decide) (by decide) h fun _ h ↦
-    cmpStep hp hpre b77_in_code b77_next (i := 14) (locs := cmpLocs) run_b77 (by decide) (by decide) (by decide) h fun _ h ↦
-    cmpStep hp hpre b78_in_code b78_next (i := 15) (locs := cmpLocs) run_b78 (by decide) (by decide) (by decide) h fun _ h ↦
-    cmpStep hp hpre b79_in_code b79_next (i := 16) (locs := cmpLocs) run_b79 (by decide) (by decide) (by decide) h fun _ h ↦
-    cmpStep hp hpre b80_in_code b80_next (i := 17) (locs := cmpLocs) run_b80 (by decide) (by decide) (by decide) h fun _ h ↦
+    cmpStep hp hpre b61_in_code b61_next (i := 1) (locs := cmpLocs) run_b61 (by decide) (by decide) (by decide) h fun _ h ↦
+    cmpStep hp hpre b62_in_code b62_next (i := 2) (locs := cmpLocs) run_b62 (by decide) (by decide) (by decide) h fun _ h ↦
+    cmpStep hp hpre b63_in_code b63_next (i := 3) (locs := cmpLocs) run_b63 (by decide) (by decide) (by decide) h fun _ h ↦
+    cmpStep hp hpre b64_in_code b64_next (i := 4) (locs := cmpLocs) run_b64 (by decide) (by decide) (by decide) h fun _ h ↦
+    cmpStep hp hpre b65_in_code b65_next (i := 5) (locs := cmpLocs) run_b65 (by decide) (by decide) (by decide) h fun _ h ↦
+    cmpStep hp hpre b66_in_code b66_next (i := 6) (locs := cmpLocs) run_b66 (by decide) (by decide) (by decide) h fun _ h ↦
+    cmpStep hp hpre b67_in_code b67_next (i := 7) (locs := cmpLocs) run_b67 (by decide) (by decide) (by decide) h fun _ h ↦
+    cmpStep hp hpre b68_in_code b68_next (i := 8) (locs := cmpLocs) run_b68 (by decide) (by decide) (by decide) h fun _ h ↦
+    cmpStep hp hpre b69_in_code b69_next (i := 9) (locs := cmpLocs) run_b69 (by decide) (by decide) (by decide) h fun _ h ↦
+    cmpStep hp hpre b70_in_code b70_next (i := 10) (locs := cmpLocs) run_b70 (by decide) (by decide) (by decide) h fun _ h ↦
+    cmpStep hp hpre b71_in_code b71_next (i := 11) (locs := cmpLocs) run_b71 (by decide) (by decide) (by decide) h fun _ h ↦
+    cmpStep hp hpre b72_in_code b72_next (i := 12) (locs := cmpLocs) run_b72 (by decide) (by decide) (by decide) h fun _ h ↦
+    cmpStep hp hpre b73_in_code b73_next (i := 13) (locs := cmpLocs) run_b73 (by decide) (by decide) (by decide) h fun _ h ↦
+    cmpStep hp hpre b74_in_code b74_next (i := 14) (locs := cmpLocs) run_b74 (by decide) (by decide) (by decide) h fun _ h ↦
+    cmpStep hp hpre b75_in_code b75_next (i := 15) (locs := cmpLocs) run_b75 (by decide) (by decide) (by decide) h fun _ h ↦
+    cmpStep hp hpre b76_in_code b76_next (i := 16) (locs := cmpLocs) run_b76 (by decide) (by decide) (by decide) h fun _ h ↦
+    cmpStep hp hpre b77_in_code b77_next (i := 17) (locs := cmpLocs) run_b77 (by decide) (by decide) (by decide) h fun _ h ↦
     cmpLast hp hpre h
 
 end

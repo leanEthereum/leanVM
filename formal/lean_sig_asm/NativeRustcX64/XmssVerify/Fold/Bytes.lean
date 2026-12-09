@@ -7,7 +7,7 @@ public import NativeRustcX64.XmssVerify.Fold.State
 
 A byte at a place (`HoldsByte`), the node's bytes at places (`Holds`); a block moving them
 (`moves_sound`, `movesFrom_sound`); the bytes of a frame range as places (`holds_memLocs`). What
-`b56` writes: the children (`child_bytes`: the current node assembled from its places, `nodeW`,
+`b54` writes: the children (`child_bytes`: the current node assembled from its places, `nodeW`,
 or the path's node), the node address's words (`be32_bswap`, `eval_levelWord`,
 `eval_indexWord`) after the bit test (`eval_bitC`).
 -/
@@ -111,7 +111,7 @@ theorem moves_sound (hpre : r.Pre) {m m' : MachineData} {vars : Nat → BitVec 6
     obtain ⟨ho, hmv | hmv⟩ := hmv
     · obtain ⟨rfl, hn⟩ := hmv
       exact r.bytesAt_kept hpre hm hwf (by simp; omega) h hn
-    · have := frame_write_val hm (by show o + 1 ≤ 5696; omega) hmv
+    · have := frame_write_val hm (by show o + 1 ≤ 5200; omega) hmv
       rw [show (List.range 1).map (byteOf ((Sym.un .trunc .W8 (srcSym src)).eval
         (r.env m vars ret))) = [byteOf (UnOp.apply .trunc .W8 ((srcSym src).eval
           (r.env m vars ret))) 0] from rfl, byteOf_trunc8, byteOf_srcSym h] at this
@@ -249,7 +249,7 @@ theorem two_pow_and_eq_zero (n z : Nat) : (2 ^ z &&& n = 0) ↔ n.testBit z = fa
     · subst hi; simp [h]
     · simp [hi]
 
-/-! ## What `b56` writes -/
+/-! ## What `b54` writes -/
 
 section
 variable [Labels] {r : Run} {m : MachineData} {vars : Nat → BitVec 64} {ret : BitVec 64}
@@ -263,11 +263,13 @@ theorem eval_r12 (hz : z < 32) (h : Run.RegIs m .r12 (BitVec.ofNat 64 z)) :
   simp [ext, Sym.low, Width.bits]
   omega
 
-theorem eval_e (h : r.Carry m) : (Sym.load 0 208 8).eval (r.env m vars ret) = r.eReg :=
-  load_word h.2.2
+theorem eval_e (h : r.WordAt m 336 (UInt64.ofBitVec r.eReg)) :
+    (Sym.load 0 336 8).eval (r.env m vars ret) = r.eReg :=
+  load_word h
 
 /-- **The bit test**: bit `z` of the leaf index is `0`. -/
-theorem eval_bitC (hz : z < 32) (h : Run.RegIs m .r12 (BitVec.ofNat 64 z)) (hC : r.Carry m) :
+theorem eval_bitC (hz : z < 32) (h : Run.RegIs m .r12 (BitVec.ofNat 64 z))
+    (hC : r.WordAt m 336 (UInt64.ofBitVec r.eReg)) :
     bitC.eval (r.env m vars ret) = decide (r.e.toNat >>> z &&& 1 = 0) := by
   have he := eval_e (vars := vars) (ret := ret) hC
   have h12 := eval_r12 (r := r) (vars := vars) (ret := ret) hz h
@@ -303,7 +305,7 @@ theorem levelWord_bytes (hz : z < 32) (h : Run.RegIs m .r12 (BitVec.ofNat 64 z))
 
 /-- **The address's index word**: `be32 (e >> (z + 1))`. -/
 theorem indexWord_bytes (hz : z < 32) (h : Run.RegIs m .r12 (BitVec.ofNat 64 z))
-    (hC : r.Carry m) :
+    (hC : r.WordAt m 336 (UInt64.ofBitVec r.eReg)) :
     (List.range 4).map (byteOf (indexWord.eval (r.env m vars ret))) =
       Xmss.be32 (r.e.toNat >>> (z + 1)).toUInt32 := by
   have he := eval_e (vars := vars) (ret := ret) hC
@@ -320,9 +322,9 @@ theorem indexWord_bytes (hz : z < 32) (h : Run.RegIs m .r12 (BitVec.ofNat 64 z))
   rw [Nat.mod_eq_of_lt h1, Nat.mod_eq_of_lt (by omega)]
 
 omit [Labels] in
-/-- The stores of the node's bytes at `360` `b56` reads back. -/
+/-- The stores of the node's bytes at `352` `b54` reads back. -/
 theorem findWrite_nodeW : ∀ k < 18,
-    findWrite 0 (360 + k) nodeW = some (.un .trunc .W8 (srcSym (nodeLocs.getD k (.inl 0))), 0) := by
+    findWrite 0 (352 + k) nodeW = some (.un .trunc .W8 (srcSym (nodeLocs.getD k (.inl 0))), 0) := by
   decide +kernel
 
 /-- A byte the writes give: of the newest write covering it. -/
@@ -345,25 +347,25 @@ theorem part_cur {cur : List UInt8} (hl : cur.length = 18) (hH : Holds r m nodeL
     (List.range n).map (byteOf ((partSym true o n).eval (r.env m vars ret))) =
       (cur.drop o).take n := by
   have hb : (r.env m vars ret).base 0 = r.base := rfl
-  have hbs : (List.range n).map (fun i ↦ memByteD (r.env m vars ret) nodeW 0 r.base (360 + o + i)) =
+  have hbs : (List.range n).map (fun i ↦ memByteD (r.env m vars ret) nodeW 0 r.base (352 + o + i)) =
       (cur.drop o).take n := by
     apply List.ext_getElem (by simp; omega)
     intro i h1 h2
     simp only [List.getElem_map, List.getElem_range, List.getElem_take, List.getElem_drop]
     simp only [List.length_map, List.length_range] at h1
-    rw [show 360 + o + i = 360 + (o + i) by omega, memByteD_of_findWrite hb
+    rw [show 352 + o + i = 352 + (o + i) by omega, memByteD_of_findWrite hb
       (findWrite_nodeW _ (show o + i < 18 by omega))]
     show byteOf (UnOp.apply .trunc .W8 _) 0 = _
     rw [byteOf_trunc8, byteOf_srcSym (hH (o + i) (Nat.zero_le _) (by omega)),
       List.getD_eq_getElem?_getD, List.getElem?_eq_getElem (by omega), Option.getD_some]
-  show (List.range n).map (byteOf ((assemble nodeW 0 (360 + o) n).eval _)) = _
+  show (List.range n).map (byteOf ((assemble nodeW 0 (352 + o) n).eval _)) = _
   rw [eval_assemble hb, hbs]
   have := map_byteOf_natOfBytes ((cur.drop o).take n) (by simp; omega)
   rwa [show ((cur.drop o).take n).length = n by simp; omega] at this
 
 /-- **The path's node's bytes** loaded by its index. -/
 theorem part_sib (hz : z < 32) (h : Run.RegIs m .r12 (BitVec.ofNat 64 z)) {sib : List UInt8}
-    (hl : sib.length = 18) (hs : BytesAt m.dmem (r.off (3400 + 18 * z)) sib) {o n : Nat}
+    (hl : sib.length = 18) (hs : BytesAt m.dmem (r.off (3248 + 18 * z)) sib) {o n : Nat}
     (hn : n ≤ 8) (hon : o + n ≤ 18) :
     (List.range n).map (byteOf ((partSym false o n).eval (r.env m vars ret))) =
       (sib.drop o).take n := by
@@ -376,12 +378,12 @@ theorem part_sib (hz : z < 32) (h : Run.RegIs m .r12 (BitVec.ofNat 64 z)) {sib :
   intro i h1 h2
   simp only [List.length_map, List.length_range] at h1
   simp only [List.getElem_map, List.getElem_range, List.getElem_take, List.getElem_drop]
-  show byteOf ((r.env m vars ret).load 0 (3400 + o + (idxSym.eval _).toNat) n) i = _
+  show byteOf ((r.env m vars ret).load 0 (3248 + o + (idxSym.eval _).toNat) n) i = _
   rw [hidx, byteOf_load h1 hn]
   have := hs (o + i) (by omega)
-  rw [Run.off_add, show 3400 + 18 * z + (o + i) = 3400 + o + 18 * z + i by omega] at this
+  rw [Run.off_add, show 3248 + 18 * z + (o + i) = 3248 + o + 18 * z + i by omega] at this
   simp only [Env.base_ofMachine_eq]
-  show (m.dmem.get? (r.base + BitVec.ofNat 64 (3400 + o + 18 * z + i))).getD 0 = _
+  show (m.dmem.get? (r.base + BitVec.ofNat 64 (3248 + o + 18 * z + i))).getD 0 = _
   rw [← Run.off.eq_def, this]
   rfl
 
@@ -391,13 +393,13 @@ theorem eval_childV (c first : Bool) (hc : bitC.eval (r.env m vars ret) = c) (o 
   simp only [Sym.eval, hc]
   cases c <;> cases first <;> rfl
 
-/-- **A child's bytes** as `b56` stores them: the current node's if the bit test says it comes
+/-- **A child's bytes** as `b54` stores them: the current node's if the bit test says it comes
 here, else the path's node's. -/
 theorem child_bytes (hz : z < 32) (h : Run.RegIs m .r12 (BitVec.ofNat 64 z)) {c : Bool}
     (hc : bitC.eval (r.env m vars ret) = c) {cur sib : List UInt8} (hcl : cur.length = 18)
     (hH : Holds r m nodeLocs cur 0) (hsl : sib.length = 18)
-    (hs : BytesAt m.dmem (r.off (3400 + 18 * z)) sib) {S : SState} {m' : MachineData}
-    (hm : Match (r.env m vars ret) S m') (first : Bool) {o : Nat} (ho : o + 18 ≤ 5696)
+    (hs : BytesAt m.dmem (r.off (3248 + 18 * z)) sib) {S : SState} {m' : MachineData}
+    (hm : Match (r.env m vars ret) S m') (first : Bool) {o : Nat} (ho : o + 18 ≤ 5200)
     (h0 : covers S.mem 0 o 8 (childSym first 0 8) = true)
     (h1 : covers S.mem 0 (o + 8) 8 (childSym first 8 8) = true)
     (h2 : covers S.mem 0 (o + 16) 2 (childSym first 16 2) = true) :
@@ -412,14 +414,14 @@ theorem child_bytes (hz : z < 32) (h : Run.RegIs m .r12 (BitVec.ofNat 64 z)) {c 
   have w8 : ∀ o', o' + 8 ≤ 18 → covers S.mem 0 (o + o') 8 (childSym first o' 8) = true →
       BytesAt m'.dmem (r.off (o + o')) (((if c == first then cur else sib).drop o').take 8) := by
     intro o' ho' hw
-    have := frame_write_val hm (by show o + o' + 8 ≤ 5696; omega) hw
+    have := frame_write_val hm (by show o + o' + 8 ≤ 5200; omega) hw
     rwa [show childSym first o' 8 = Sym.ite bitC (partSym first o' 8) (partSym (!first) o' 8)
       from rfl, eval_childV c first hc, hpart _ _ _ (by decide) ho',
       show (if (c == first) = true then cur else sib) = if c == first then cur else sib
         from rfl] at this
   have b0 := w8 0 (by decide) h0
   have b1 := w8 8 (by decide) h1
-  have b2 := frame_write_val hm (by show o + 16 + 2 ≤ 5696; omega) h2
+  have b2 := frame_write_val hm (by show o + 16 + 2 ≤ 5200; omega) h2
   have e2 : (List.range 2).map (byteOf ((childSym first 16 2).eval (r.env m vars ret))) =
       (List.range 2).map (byteOf ((partSym (c == first) 16 2).eval (r.env m vars ret))) := by
     apply List.map_congr_left

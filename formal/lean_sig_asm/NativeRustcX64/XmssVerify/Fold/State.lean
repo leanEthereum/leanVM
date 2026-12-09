@@ -5,18 +5,18 @@ public import NativeRustcX64.XmssVerify.Blocks
 /-!
 # The fold's places and symbolic start states (x86-64)
 
-Between the levels the fold keeps the node's 18 bytes in single bytes: six in the frame's bytes
-`8`, `40`, `32`, `24`, `16`, `56`, eleven in registers' low bytes, the last at `48`
-(`nodeLocs`); the comparison with the root keeps them in other places (`cmpLocs`). A place
-(`Loc`) is a frame byte or a register's low byte. A block moves a byte from a place to another
-(`moves`: a load into a register zero-extended, a register's low byte stored, a place kept), the
-symbolic value it reads at a place being `srcSym`.
+Between the levels the fold keeps the node's 18 bytes in single bytes: five in the frame's bytes
+`8`, `32`, `24`, `16`, `48`, twelve in registers' low bytes, the last at `40` (`nodeLocs`); the
+comparison with the root keeps them in other places (`cmpLocs`). A place (`Loc`) is a frame byte
+or a register's low byte. A block moves a byte from a place to another (`moves`: a load into a
+register zero-extended, a register's low byte stored, a place kept), the symbolic value it reads
+at a place being `srcSym`.
 
-The symbolic start states: the loop head `b56` (`levelS`: RBP the path's node `z`, `rbpSym`, R12
-the level `z` below `32`, R15 `P`'s address), the blocks between the level's calls (`hashS`,
-`hashS13`), and the others (`plainS`). The values `b56` writes: the bit test (`bitC`), the children
-(`childSym`, the current node assembled from its single bytes, `nodeW`, or the path's node), the
-node's address words (`levelWord`, `indexWord`).
+The symbolic start states: the loop head `b54` (`levelS`: R13 the path's node `z`, `r13Sym`, R12
+the level `z` below `32`), the blocks between the level's calls (`hashS`), and the others
+(`plainS`). The values `b54` writes: the bit test (`bitC`), the children (`childSym`, the current
+node assembled from its single bytes, `nodeW`, or the path's node), the node's address words
+(`levelWord`, `indexWord`).
 -/
 
 namespace NativeRustcX64.XmssVerifyProof.Fold
@@ -36,15 +36,15 @@ def srcSym : Loc → Sym
   | .inl o => .un (.zext .W8) .W32 (.load 0 o 1)
   | .inr x => .reg x
 
-/-- Where the loop keeps the node's bytes (`b55`, `b62`; `b56` reads them). -/
+/-- Where the loop keeps the node's bytes (`b53`, `b59`; `b54` reads them). -/
 def nodeLocs : List Loc :=
-  [.inl 8, .inl 40, .inl 32, .inl 24, .inl 16, .inl 56, .inr .rdi, .inr .rsi, .inr .rdx, .inr .rcx,
-    .inr .rax, .inr .r13, .inr .r10, .inr .rbx, .inr .r8, .inr .r11, .inr .r9, .inl 48]
+  [.inl 8, .inl 32, .inl 24, .inl 16, .inl 48, .inr .rsi, .inr .rdx, .inr .rcx, .inr .rax, .inr .r8,
+    .inr .rbx, .inr .r15, .inr .rbp, .inr .rdi, .inr .r11, .inr .r10, .inr .r9, .inl 40]
 
-/-- Where the comparison with the root reads the node's bytes (after `b63`). -/
+/-- Where the comparison with the root reads the node's bytes (after `b60`). -/
 def cmpLocs : List Loc :=
-  [.inr .r10, .inr .r15, .inr .r14, .inr .r12, .inl 16, .inl 56, .inr .rdi, .inr .rsi, .inr .rdx,
-    .inr .rcx, .inr .rax, .inr .r13, .inr .rbp, .inr .rbx, .inr .r8, .inr .r11, .inr .r9, .inl 48]
+  [.inr .r8, .inr .r12, .inr .r14, .inl 16, .inl 48, .inr .rsi, .inr .rdx, .inr .rcx, .inr .rax,
+    .inr .r13, .inr .rbx, .inr .r15, .inr .rbp, .inr .rdi, .inr .r11, .inr .r10, .inr .r9, .inl 40]
 
 /-- The 18 frame bytes from `o`. -/
 def memLocs (o : Nat) : List Loc := (List.range 18).map fun k ↦ .inl (o + k)
@@ -54,7 +54,7 @@ frame byte below the saved registers kept or stored from `src`, a register kept 
 `src` (possibly truncated to 32 bits). -/
 def moves (S : SState) (src dst : Loc) : Bool :=
   match dst with
-  | .inl o => decide (o < 5640) &&
+  | .inl o => decide (o < 5144) &&
       ((decide (src = .inl o) && Run.noWriteIn S o 1) ||
         covers S.mem 0 o 1 (.un .trunc .W8 (srcSym src)))
   | .inr x => S.reg x == some (srcSym src) || S.reg x == some (.un .trunc .W32 (srcSym src))
@@ -65,41 +65,38 @@ def movesFrom (S : SState) (srcs dsts : List Loc) (i : Nat) : Bool :=
 
 /-! ## Symbolic start states -/
 
-/-- RBP at level `z` (R12): the path's node `z`, at `3400 + 18 z`. -/
-def rbpSym : Sym := .bin .add .W64 (.ptr 0 3400) (.bin .mul .W64 (.reg .r12) (.lit 18))
+/-- R13 at level `z` (R12): the path's node `z`, at `3248 + 18 z`. -/
+def r13Sym : Sym := .bin .add .W64 (.ptr 0 3248) (.bin .mul .W64 (.reg .r12) (.lit 18))
 
-/-- The loop head `b56` at level `z` (R12, below `32`). -/
-def levelS : SState := Run.frameState [(.rbp, rbpSym), (.r15, .ptr 0 90)] [] [(.reg .r12, 32)]
+/-- The loop head `b54` at level `z` (R12, below `32`). -/
+def levelS : SState := Run.frameState [(.r13, r13Sym)] [] [(.reg .r12, 32)]
 
-/-- Between the level's calls: RBX the hasher, R15 `P`'s address. -/
-def hashS : SState := Run.frameState [(.rbx, .ptr 0 2104), (.r15, .ptr 0 90)]
-
-/-- Between the level's last calls: R13 the hasher's clone too. -/
-def hashS13 : SState := Run.frameState [(.rbx, .ptr 0 2104), (.r13, .ptr 0 704), (.r15, .ptr 0 90)]
+/-- Between the level's calls: RBX the hasher. -/
+def hashS : SState := Run.frameState [(.rbx, .ptr 0 1952)]
 
 /-- The other blocks. -/
 def plainS : SState := Run.frameState []
 
-/-! ## What `b56` writes -/
+/-! ## What `b54` writes -/
 
-/-- The node's single-byte stores at `360` (`b56`, newest first). -/
+/-- The node's single-byte stores at `352` (`b54`, newest first). -/
 def nodeW : List Write :=
   ((List.range 18).map fun k ↦
-    (⟨0, 360 + k, 1, .un .trunc .W8 (srcSym (nodeLocs.getD k (.inl 0)))⟩ : Write)).reverse
+    (⟨0, 352 + k, 1, .un .trunc .W8 (srcSym (nodeLocs.getD k (.inl 0)))⟩ : Write)).reverse
 
-/-- `b56`'s bit test: bit `z` (R12) of the leaf index (the word at `208`) is `0`. -/
+/-- `b54`'s bit test: bit `z` (R12) of the leaf index (the word at `336`) is `0`. -/
 def bitC : SBool :=
   .cmp .eq .W32 (.bin .and .W32 (.bin .shl .W64 (.lit 1) (.un .trunc .W32 (.reg .r12)))
-    (.load 0 208 8)) (.lit 0)
+    (.load 0 336 8)) (.lit 0)
 
 /-- The path's node's index in the path's bytes, `18 z`. -/
 def idxSym : Sym := .bin .mul .W64 (.reg .r12) (.lit 18)
 
 /-- The `n` bytes from byte `o` of the current node (`cur`) or of the path's node. -/
 def partSym (cur : Bool) (o n : Nat) : Sym :=
-  if cur then assemble nodeW 0 (360 + o) n else .loadx 0 (3400 + o) idxSym n
+  if cur then assemble nodeW 0 (352 + o) n else .loadx 0 (3248 + o) idxSym n
 
-/-- What `b56` stores at byte `o < 18` of the first child (`first`) or the second: `n` bytes of
+/-- What `b54` stores at byte `o < 18` of the first child (`first`) or the second: `n` bytes of
 the current node if bit `z` is `0` and the child is the first, else of the path's node; two bytes
 through `movzwl`. -/
 def childSym (first : Bool) (o n : Nat) : Sym :=
@@ -113,7 +110,7 @@ def levelWord : Sym :=
 /-- The node address's index word, `bswap((e >> z) >> 1)`. -/
 def indexWord : Sym :=
   .un .trunc .W32 (.un .bswap .W32
-    (.bin .shr .W32 (.bin .shr .W64 (.load 0 208 8) (.un .trunc .W32 (.reg .r12))) (.lit 1)))
+    (.bin .shr .W32 (.bin .shr .W64 (.load 0 336 8) (.un .trunc .W32 (.reg .r12))) (.lit 1)))
 
 end
 
