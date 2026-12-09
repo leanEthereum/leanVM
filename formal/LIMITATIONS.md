@@ -11,7 +11,8 @@ What the end statements (`Statement/Theorems.lean`) do not prove.
 
 - Classical adversaries only, no quantum security.
 - leanXMSS's theorem is about the specification's key, one tree over all `2^32` one-time keys. A pruned key (a range of leaf indices, the subtrees outside it replaced by random surrogate nodes) is not the statement's scheme.
-- Each signature scheme's unforgeability game has one key (`Statement/SufCma.lean`, `forgeryGame`). Several keys of one seed, as pruned leanXMSS keys allow, are not covered.
+- Each signature scheme's unforgeability game has one key (`Statement/SufCma.lean`, `forgeryGame`). Several keys of one seed, as pruned leanXMSS keys and leanSPHINCS's two profiles allow, are not covered.
+- The games charge the adversary only its own calls of `π` and `π⁻¹`, bounded on every path whatever the answers. leanSPHINCS's bound carries an additive 815, under the 829 calls of the forgery's verification: a bound of `q / 2^143` with the verification's calls charged to `q`, or with the calls bounded with probability one rather than on every path, is not stated.
 - Correctness is not proved for leanXMSS or leanSPHINCS: no end statement says that an honest signature verifies.
 - A statement's digest binds the statement only up to a Keccak-256 collision.
 - A declared signature claim names a key and a message only up to a Keccak-256 collision: the guest hashes a signature's hinted claim cells without checking they are a claim's, so the witness may hold a claim by other cells with the same digest (`SignatureClaimsHeld`).

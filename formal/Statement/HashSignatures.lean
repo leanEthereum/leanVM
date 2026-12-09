@@ -11,8 +11,8 @@ them; their byte encodings and decodings (`littleEndianBytes`, `ofLittleEndianBy
 `bigEndianBytes`); and, over a permutation `π` in any monad (namespace `HashSig.OverPermutation`),
 the hash `H` (`keccakHash`) and SHAKE256 (`shake256`). The 18-byte values below (`Digest`,
 `PublicParameter`, `digestsPayload`, `digestsOfPayload`, `digestDigits`, `hasherInput`,
-`truncateHash`, `walkChain`, `foldPath`, `buildTree`) are leanXMSS's; leanSPHINCS's hash values also
-have 18 bytes, with their own definitions in `Statement/LeanSphincs.lean`. Uniform bytes from coins
+`truncateHash`, `walkChain`, `foldPath`, `buildTree`) are leanXMSS's; leanSPHINCS is stated on
+byte strings (`Statement/LeanSphincs.lean`), with these hashes and messages. Uniform bytes from coins
 (`uniformBytes`) are both schemes' secret keys.
 -/
 

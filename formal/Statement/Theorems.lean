@@ -42,8 +42,12 @@ structure Theorems
 
   /-- leanXMSS is strongly unforgeable, for one key (`LeanXmss.lean`). -/
   leanXmssStronglyUnforgeable : LeanXmss.RandomPermutationModel.LeanXmssStronglyUnforgeable
-  /-- leanSPHINCS is strongly unforgeable, for one key (`LeanSphincs.lean`). -/
-  leanSphincsStronglyUnforgeable : Sphincs.LeanSphincsStronglyUnforgeable
+  /-- leanSPHINCS with the standard profile is strongly unforgeable up to 340,000 signatures, for
+  one key (`LeanSphincs.lean`). -/
+  leanSphincsStandardStronglyUnforgeable : Sphincs.LeanSphincsStronglyUnforgeable .standard
+  /-- leanSPHINCS with the automated profile is strongly unforgeable up to 32,610,000 signatures,
+  for one key (`LeanSphincs.lean`). -/
+  leanSphincsAutomatedStronglyUnforgeable : Sphincs.LeanSphincsStronglyUnforgeable .automated
 
   /-- LeanDA is complete, for every `π` (`LeanDa.lean`). -/
   leanDaComplete : LeanDa.LeanDaComplete

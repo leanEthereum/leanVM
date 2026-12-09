@@ -71,12 +71,14 @@ def LeanXmssClaim.cells (claim : LeanXmssClaim) : List E :=
   packedClaimCells (HashSig.littleEndianBytes 18 f.parameter)
     (LeanXmss.claimDigestInput f claim.2) 10
 
-/-- A leanSPHINCS claim's cells: from the key's `PK.seed` and the message digest's input with the
-randomizer zero (`Sphincs.Verification.messageDigestInput`), its message's lanes from `12`. -/
+/-- A leanSPHINCS claim's cells: from the key's `P` (its first 18 bytes, the root the rest) and the
+message digest's input with the randomizer zero (`Sphincs.messageDigestInput`), its message's lanes
+from `12`. -/
 def LeanSphincsClaim.cells (claim : LeanSphincsClaim) : List E :=
-  let f := claim.1.fields
-  packedClaimCells (HashSig.littleEndianBytes 18 f.publicSeed)
-    (Sphincs.Verification.messageDigestInput 0 f.publicSeed f.root claim.2) 12
+  let pk := claim.1.bytes.toList
+  packedClaimCells (pk.take 18)
+    (Sphincs.messageDigestInput (List.replicate 18 0) (pk.take 18) (pk.drop 18)
+      claim.2.bytes.toList) 12
 
 /-- The digest of cells' bytes, as the guest program hashes a claim's cells (`keccak_cells`,
 `lean_ethereum.py`). -/
