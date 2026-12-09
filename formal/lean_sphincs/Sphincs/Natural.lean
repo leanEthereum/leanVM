@@ -10,18 +10,19 @@ import Common.TwoHash.Shake
 
 leanSPHINCS's algorithms are written over a permutation `π` in any monad
 (`Statement/LeanSphincs.lean`). A monad morphism `φ` carries each over `π` to the same algorithm
-over `φ ∘ π` (`keygen_natural`, `sign_natural`, `verify_natural`), from the shared combinators'
-(`Common.SchemeNaturality`). Read in VCVio (`Rpm.toOracleComp`), the statement's scheme over the
-model's `π` is therefore VCVio's over VCVio's `π`, its secret key VCVio's uniform one and its
-winning condition the same on the transcript read as pairs: what
-`Rpm.SufCma.stronglyUnforgeable_iff_vcv` asks (`leanSphincsStronglyUnforgeable_iff_vcv`).
+over `φ ∘ π` (`keygen_natural`, `sign_natural`, `verify_natural`). Read in VCVio
+(`Rpm.toOracleComp`), the statement's scheme over the model's `π` is therefore VCVio's over VCVio's
+`π`, its secret key VCVio's uniform one and its winning condition the same on the transcript read as
+pairs: what `Rpm.SufCma.stronglyUnforgeable_iff_vcv` asks
+(`leanSphincsStronglyUnforgeable_iff_vcv`).
 -/
 
 @[expose] public section
 
 namespace Sphincs
 
-open HashSig HashSig.OverPermutation
+open HashSig (Message)
+open HashSig.OverPermutation (map_natural mapM_natural shake256_natural)
 open LeanVM.Semantics (KeccakState)
 
 section Natural
@@ -34,224 +35,201 @@ variable {m n : Type → Type} [Monad m] [LawfulMonad m] [Monad n] [LawfulMonad 
 include hpure hbind
 
 omit [LawfulMonad m] [LawfulMonad n] in
-/-- `Sphincs.walkChain` through `φ`, as `HashSig.OverPermutation.walkChain_natural`. -/
-theorem walkChain_natural {top : Nat} (step : Fin top → Digest → m Digest) :
-    ∀ (start steps : Nat) (value : Digest),
-      φ (Sphincs.walkChain step start steps value) =
-        Sphincs.walkChain (fun t v ↦ φ (step t v)) start steps value
-  | _, 0, _ => by simp only [Sphincs.walkChain, hpure]
-  | start, steps + 1, value => by
-    simp only [Sphincs.walkChain, hbind, walkChain_natural step start steps]
-    refine bind_congr fun previous ↦ ?_
-    split <;> simp only [hpure]
+theorem foldlM_natural {α β : Type} (f : β → α → m β) :
+    ∀ (l : List α) (init : β), φ (l.foldlM f init) = l.foldlM (fun b a ↦ φ (f b a)) init
+  | [], _ => by simp only [List.foldlM_nil, hpure]
+  | a :: l, init => by
+    simp only [List.foldlM_cons, hbind, foldlM_natural f l]
 
-omit [LawfulMonad m] [LawfulMonad n] in
-/-- `Sphincs.foldPath` through `φ`, as `HashSig.OverPermutation.foldPath_natural`. -/
-theorem foldPath_natural (node : Nat → Nat → HashInput → m Digest) (index : Nat)
-    (path : Nat → Digest) :
-    ∀ (levels : Nat) (value : Digest),
-      φ (Sphincs.foldPath node index path levels value) =
-        Sphincs.foldPath (fun l i x ↦ φ (node l i x)) index path levels value
-  | 0, _ => by simp only [Sphincs.foldPath, hpure]
-  | l + 1, value => by
-    simp only [Sphincs.foldPath, hbind, foldPath_natural node index path l]
+theorem keccak_natural (data : Bytes) : φ (keccak π data) = keccak (fun x ↦ φ (π x)) data := by
+  rw [keccak, map_natural φ hpure hbind,
+    LeanVM.Protocol.KeccakHash.keccak256With_natural φ hpure hbind, keccak]
 
-namespace Verification
+theorem tweakableHash_natural (P address x : Bytes) :
+    φ (tweakableHash π P address x) = tweakableHash (fun x ↦ φ (π x)) P address x := by
+  rw [tweakableHash, map_natural φ hpure hbind, keccak_natural φ hpure hbind, tweakableHash]
 
-theorem addressedHash_natural (publicSeed : PublicParameter) (address : Address)
-    (payload : HashInput) :
-    φ (addressedHash π publicSeed address payload) =
-      addressedHash (fun x ↦ φ (π x)) publicSeed address payload := by
-  simp only [addressedHash, hbind, hpure, keccakHash_natural φ hpure hbind]
+theorem secrets_natural (P S : Bytes) (count : Nat) (address : Bytes) :
+    φ (secrets π P S count address) = secrets (fun x ↦ φ (π x)) P S count address := by
+  rw [secrets, map_natural φ hpure hbind, shake, shake256_natural φ hpure hbind, secrets, shake]
 
-theorem chainWalk_natural (publicSeed : PublicParameter) (layer : Layer) (tree : TreeIndex)
-    (leaf : TreeLeafIndex) (chainIndex : ChainIndex) (start steps : Nat) (value : Digest) :
-    φ (chainWalk π publicSeed layer tree leaf chainIndex start steps value) =
-      chainWalk (fun x ↦ φ (π x)) publicSeed layer tree leaf chainIndex start steps value := by
-  simp only [chainWalk, Sphincs.walkChain_natural φ hpure hbind, tweakableHash,
-    addressedHash_natural φ hpure hbind]
+theorem merkleLevels_natural (node : Nat → Nat → Bytes → m Bytes) :
+    ∀ (height : Nat) (leaves : List Bytes),
+      φ (merkleLevels node height leaves) =
+        merkleLevels (fun z i x ↦ φ (node z i x)) height leaves
+  | 0, _ => hpure _
+  | height + 1, leaves => by
+    simp only [merkleLevels, hbind, hpure, mapM_natural φ hpure hbind,
+      merkleLevels_natural node height leaves]
 
-theorem otsLeaf_natural (publicSeed : PublicParameter) (layer : Layer) (tree : TreeIndex)
-    (leaf : TreeLeafIndex) (message : Digest) (counter : EncodingCounter)
-    (values : ChainIndex → Digest) :
-    φ (otsLeaf π publicSeed layer tree leaf message counter values) =
-      otsLeaf (fun x ↦ φ (π x)) publicSeed layer tree leaf message counter values := by
-  simp only [otsLeaf, encode, tweakableHash, hbind, addressedHash_natural φ hpure hbind,
-    bind_assoc, pure_bind]
-  refine bind_congr fun digest ↦ ?_
-  split
-  · simp only [hbind, hpure, sequenceFin_natural φ hpure hbind, recoverChain, leafHash,
-      chainWalk_natural φ hpure hbind, tweakableHash, addressedHash_natural φ hpure hbind]
-  · simp only [hpure]
+theorem climb_natural (node : Nat → Nat → Bytes → m Bytes) (value : Bytes) (index : Nat)
+    (path : List Bytes) :
+    φ (climb node value index path) = climb (fun z i x ↦ φ (node z i x)) value index path := by
+  rw [climb, foldlM_natural φ hpure hbind, climb]
 
-theorem treeFold_natural (publicSeed : PublicParameter) (layer : Layer) (tree : TreeIndex)
-    (leaf : TreeLeafIndex) (path : Nat → Digest) (levels : Nat) (value : Digest) :
-    φ (treeFold π publicSeed layer tree leaf path levels value) =
-      treeFold (fun x ↦ φ (π x)) publicSeed layer tree leaf path levels value := by
-  simp only [treeFold, Sphincs.foldPath_natural φ hpure hbind, tweakableHash,
-    addressedHash_natural φ hpure hbind]
+theorem chain_natural (P : Bytes) (layer tree leaf i : Nat) (value : Bytes) (start stop : Nat) :
+    φ (chain π P layer tree leaf i value start stop) =
+      chain (fun x ↦ φ (π x)) P layer tree leaf i value start stop := by
+  simp only [chain, foldlM_natural φ hpure hbind, tweakableHash_natural φ hpure hbind]
 
-theorem forsPublicKey_natural (publicSeed : PublicParameter) (index : Index)
-    (roots : ForsTreeIndex → Digest) :
-    φ (forsPublicKey π publicSeed index roots) =
-      forsPublicKey (fun x ↦ φ (π x)) publicSeed index roots :=
-  addressedHash_natural φ hpure hbind π _ _ _
+theorem digits_natural (P : Bytes) (layer tree leaf : Nat) (M counter : Bytes) :
+    φ (digits π P layer tree leaf M counter) =
+      digits (fun x ↦ φ (π x)) P layer tree leaf M counter := by
+  simp only [digits, hbind, hpure, map_natural φ hpure hbind, keccak_natural φ hpure hbind]
 
-theorem forsRecover_natural (publicSeed : PublicParameter) (index : Index)
-    (leaves : ForsTreeIndex → ForsLeafIndex) (opening : ForsTreeIndex → ForsTreeOpening) :
-    φ (forsRecover π publicSeed index leaves opening) =
-      forsRecover (fun x ↦ φ (π x)) publicSeed index leaves opening := by
-  simp only [forsRecover, forsTreeRecover, forsLeafHash, hbind, sequenceFin_natural φ hpure hbind,
-    Sphincs.foldPath_natural φ hpure hbind, tweakableHash, addressedHash_natural φ hpure hbind,
-    forsPublicKey_natural φ hpure hbind]
+theorem wotsPublicKey_natural (P S : Bytes) (layer tree leaf : Nat) :
+    φ (wotsPublicKey π P S layer tree leaf) =
+      wotsPublicKey (fun x ↦ φ (π x)) P S layer tree leaf := by
+  simp only [wotsPublicKey, wotsSecrets, hbind, secrets_natural φ hpure hbind,
+    mapM_natural φ hpure hbind, chain_natural φ hpure hbind, tweakableHash_natural φ hpure hbind]
 
-theorem messageDigest_natural (publicKey : PublicKeyFields) (randomizer : Randomizer)
-    (message : Message) :
-    φ (messageDigest π publicKey randomizer message) =
-      messageDigest (fun x ↦ φ (π x)) publicKey randomizer message := by
-  simp only [messageDigest, messageDigestCall, hbind, hpure, sequenceFin_natural φ hpure hbind,
-    keccakHash_natural φ hpure hbind]
-
-theorem verifyLayers_natural (publicSeed : PublicParameter) (index : Index)
-    (signature : SignatureFields) :
-    ∀ (layersLeft : Nat) (message : Digest),
-      φ (verifyLayers π publicSeed index signature layersLeft message) =
-        verifyLayers (fun x ↦ φ (π x)) publicSeed index signature layersLeft message
-  | 0, _ => by simp only [verifyLayers, hpure]
-  | layersLeft + 1, message => by
-    simp only [verifyLayers]
+theorem wotsCounter_natural (P : Bytes) (layer tree leaf : Nat) (M : Bytes) :
+    ∀ (attempts c : Nat),
+      φ (wotsCounter π P layer tree leaf M attempts c) =
+        wotsCounter (fun x ↦ φ (π x)) P layer tree leaf M attempts c
+  | 0, _ => hpure _
+  | attempts + 1, c => by
+    simp only [wotsCounter, hbind, digits_natural φ hpure hbind]
+    refine bind_congr fun x ↦ ?_
     split
-    · simp only [hbind, otsLeaf_natural φ hpure hbind]
-      refine bind_congr fun value ↦ ?_
-      split
-      · simp only [hbind, treeFold_natural φ hpure hbind]
-        refine bind_congr fun root ↦ ?_
-        split
-        · simp only [hpure]
-        · exact verifyLayers_natural publicSeed index signature layersLeft root
-      · simp only [hpure]
-    · simp only [hpure]
+    · exact hpure _
+    · exact wotsCounter_natural P layer tree leaf M attempts (c + 1)
+
+theorem wotsSign_natural (P S : Bytes) (layer tree leaf : Nat) (M : Bytes) :
+    φ (wotsSign π P S layer tree leaf M) = wotsSign (fun x ↦ φ (π x)) P S layer tree leaf M := by
+  simp only [wotsSign, hbind, wotsCounter_natural φ hpure hbind]
+  refine bind_congr fun r ↦ ?_
+  rcases r with _ | ⟨c, x⟩
+  · exact hpure _
+  · simp only [wotsSecrets, hbind, hpure, secrets_natural φ hpure hbind,
+      mapM_natural φ hpure hbind, chain_natural φ hpure hbind]
+
+theorem wotsPublicKeyFromSignature_natural (P : Bytes) (layer tree leaf : Nat) (M sig : Bytes) :
+    φ (wotsPublicKeyFromSignature π P layer tree leaf M sig) =
+      wotsPublicKeyFromSignature (fun x ↦ φ (π x)) P layer tree leaf M sig := by
+  simp only [wotsPublicKeyFromSignature, hbind, digits_natural φ hpure hbind]
+  refine bind_congr fun x ↦ ?_
+  split
+  · exact hpure _
+  · simp only [hbind, mapM_natural φ hpure hbind, chain_natural φ hpure hbind,
+      map_natural φ hpure hbind, tweakableHash_natural φ hpure hbind]
+
+theorem treeNode_natural (P : Bytes) (layer tree z i : Nat) (x : Bytes) :
+    φ (treeNode π P layer tree z i x) = treeNode (fun x ↦ φ (π x)) P layer tree z i x :=
+  tweakableHash_natural φ hpure hbind π _ _ _
+
+theorem forsNode_natural (P : Bytes) (tree leaf c z i : Nat) (x : Bytes) :
+    φ (forsNode π P tree leaf c z i x) = forsNode (fun x ↦ φ (π x)) P tree leaf c z i x :=
+  tweakableHash_natural φ hpure hbind π _ _ _
+
+theorem forsSign_natural (P S : Bytes) (tree leaf : Nat) (indices : List Nat) :
+    φ (forsSign π P S tree leaf indices) = forsSign (fun x ↦ φ (π x)) P S tree leaf indices := by
+  simp only [forsSign, hbind, hpure, foldlM_natural φ hpure hbind, secrets_natural φ hpure hbind,
+    mapM_natural φ hpure hbind, merkleLevels_natural φ hpure hbind, forsNode_natural φ hpure hbind,
+    tweakableHash_natural φ hpure hbind]
+
+theorem forsPublicKeyFromSignature_natural (P : Bytes) (tree leaf : Nat) (indices : List Nat)
+    (sig : Bytes) :
+    φ (forsPublicKeyFromSignature π P tree leaf indices sig) =
+      forsPublicKeyFromSignature (fun x ↦ φ (π x)) P tree leaf indices sig := by
+  simp only [forsPublicKeyFromSignature, hbind, mapM_natural φ hpure hbind,
+    tweakableHash_natural φ hpure hbind, climb_natural φ hpure hbind, forsNode_natural φ hpure hbind]
+
+theorem messageDigest_natural (R P root message : Bytes) :
+    φ (messageDigest π R P root message) = messageDigest (fun x ↦ φ (π x)) R P root message := by
+  simp only [messageDigest, hbind, hpure, keccak_natural φ hpure hbind]
+
+theorem keygen_natural (secretKey : SecretKey) (profile : Profile) :
+    φ (keygen π secretKey profile) = keygen (fun x ↦ φ (π x)) secretKey profile := by
+  simp only [keygen, keygenBytes, hbind, hpure, shake, shake256_natural φ hpure hbind,
+    mapM_natural φ hpure hbind, wotsPublicKey_natural φ hpure hbind,
+    merkleLevels_natural φ hpure hbind, treeNode_natural φ hpure hbind, bind_assoc]
+  refine bind_congr fun o ↦ bind_congr fun leaves ↦ bind_congr fun kept ↦ ?_
+  split
+  · simp only [hbind, hpure, secrets_natural φ hpure hbind, foldlM_natural φ hpure hbind,
+      treeNode_natural φ hpure hbind, bind_assoc]
+  · simp only [hbind, hpure, foldlM_natural φ hpure hbind, treeNode_natural φ hpure hbind,
+      bind_assoc]
+
+theorem randomizer_natural (key : SigningKey) (message : Bytes) :
+    ∀ (attempts R : Nat),
+      φ (randomizer π key message attempts R) =
+        randomizer (fun x ↦ φ (π x)) key message attempts R
+  | 0, _ => hpure _
+  | attempts + 1, R => by
+    simp only [randomizer, hbind, messageDigest_natural φ hpure hbind]
+    refine bind_congr fun d ↦ ?_
+    split
+    · exact hpure _
+    · exact randomizer_natural key message attempts _
+
+theorem signLayer_natural (key : SigningKey) (index layer : Nat) (M : Bytes) :
+    φ (signLayer π key index layer M) = signLayer (fun x ↦ φ (π x)) key index layer M := by
+  simp only [signLayer, hbind, wotsSign_natural φ hpure hbind]
+  refine bind_congr fun r ↦ ?_
+  rcases r with _ | wots
+  · exact hpure _
+  · dsimp only
+    split
+    · simp only [hbind, hpure, mapM_natural φ hpure hbind, wotsPublicKey_natural φ hpure hbind,
+        merkleLevels_natural φ hpure hbind, treeNode_natural φ hpure hbind]
+    · exact hpure _
+
+theorem sign_natural (key : SigningKey) (message : Message) :
+    φ (sign π key message) = sign (fun x ↦ φ (π x)) key message := by
+  rw [sign, map_natural φ hpure hbind, sign]
+  congr 1
+  simp only [signBytes]
+  split
+  · exact hpure _
+  · simp only [hbind, keccak_natural φ hpure hbind, randomizer_natural φ hpure hbind]
+    refine bind_congr fun o ↦ bind_congr fun r ↦ ?_
+    rcases r with _ | ⟨R, index, indices⟩
+    · exact hpure _
+    · simp only [hbind, forsSign_natural φ hpure hbind]
+      refine bind_congr fun fors ↦ ?_
+      simp only [signLayer_natural φ hpure hbind]
+      refine bind_congr fun r0 ↦ ?_
+      rcases r0 with _ | ⟨sig0, M0⟩
+      · exact hpure _
+      · simp only [hbind, signLayer_natural φ hpure hbind]
+        refine bind_congr fun r1 ↦ ?_
+        rcases r1 with _ | ⟨sig1, M1⟩
+        · exact hpure _
+        · simp only [hbind, signLayer_natural φ hpure hbind]
+          refine bind_congr fun r2 ↦ ?_
+          rcases r2 with _ | ⟨sig2, M2⟩ <;> exact hpure _
+
+theorem verifyLayer_natural (P : Bytes) (index layer : Nat) (M sig : Bytes) :
+    φ (verifyLayer π P index layer M sig) = verifyLayer (fun x ↦ φ (π x)) P index layer M sig := by
+  simp only [verifyLayer, hbind, wotsPublicKeyFromSignature_natural φ hpure hbind]
+  refine bind_congr fun r ↦ ?_
+  rcases r with _ | pk
+  · exact hpure _
+  · simp only [map_natural φ hpure hbind, climb_natural φ hpure hbind,
+      treeNode_natural φ hpure hbind]
 
 theorem verify_natural (publicKey : PublicKey) (message : Message) (signature : Signature) :
     φ (verify π publicKey message signature) =
       verify (fun x ↦ φ (π x)) publicKey message signature := by
-  simp only [verify, verifyFields, hbind, messageDigest_natural φ hpure hbind,
-    forsRecover_natural φ hpure hbind, verifyLayers_natural φ hpure hbind]
-  refine bind_congr fun digest ↦ bind_congr fun forsKey ↦ bind_congr fun root ↦ ?_
-  split <;> simp only [hpure]
-
-end Verification
-
-namespace KeyGenerationAndSigning
-
-open Verification
-
-theorem expandKey_natural (secretSeed : SecretKey) :
-    φ (expandKey π secretSeed) = expandKey (fun x ↦ φ (π x)) secretSeed := by
-  simp only [expandKey, hbind, hpure, HashSig.OverPermutation.shake256_natural φ hpure hbind]
-
-theorem secrets_natural (key : ExpandedKey) (domain : KeygenDomain) (count : Nat) :
-    φ (secrets π key domain count) = secrets (fun x ↦ φ (π x)) key domain count := by
-  simp only [secrets, map_natural φ hpure hbind, HashSig.OverPermutation.shake256_natural φ hpure hbind]
-
-theorem merkleLevelsFrom_natural (node : Nat → Nat → HashInput → m Digest) :
-    ∀ (height : Nat) (below : List Digest) (remaining : Nat),
-      φ (merkleLevelsFrom node height below remaining) =
-        merkleLevelsFrom (fun h i x ↦ φ (node h i x)) height below remaining
-  | _, _, 0 => by simp only [merkleLevelsFrom, hpure]
-  | height, below, remaining + 1 => by
-    simp only [merkleLevelsFrom, hbind, hpure, mapM_natural φ hpure hbind,
-      merkleLevelsFrom_natural node (height + 1)]
-
-theorem otsSecrets_natural (key : ExpandedKey) (layer : Layer) (tree : TreeIndex)
-    (leaf : TreeLeafIndex) :
-    φ (otsSecrets π key layer tree leaf) = otsSecrets (fun x ↦ φ (π x)) key layer tree leaf := by
-  simp only [otsSecrets, secrets_natural φ hpure hbind]
-
-theorem otsPublicLeaf_natural (key : ExpandedKey) (layer : Layer) (tree : TreeIndex)
-    (leaf : TreeLeafIndex) :
-    φ (otsPublicLeaf π key layer tree leaf) =
-      otsPublicLeaf (fun x ↦ φ (π x)) key layer tree leaf := by
-  simp only [otsPublicLeaf, hbind, otsSecrets_natural φ hpure hbind,
-    sequenceFin_natural φ hpure hbind, chainWalk_natural φ hpure hbind, leafHash, tweakableHash,
-    addressedHash_natural φ hpure hbind]
-
-theorem otsSignFrom_natural (key : ExpandedKey) (layer : Layer) (tree : TreeIndex)
-    (leaf : TreeLeafIndex) (message : Digest) :
-    ∀ attempts counter : Nat,
-      φ (otsSignFrom π key layer tree leaf message attempts counter) =
-        otsSignFrom (fun x ↦ φ (π x)) key layer tree leaf message attempts counter
-  | 0, _ => by simp only [otsSignFrom, hpure]
-  | attempts + 1, counter => by
-    simp only [otsSignFrom, encode, tweakableHash, hbind, bind_assoc, pure_bind,
-      addressedHash_natural φ hpure hbind]
-    refine bind_congr fun digest ↦ ?_
-    split
-    · simp only [hbind, hpure, otsSecrets_natural φ hpure hbind, sequenceFin_natural φ hpure hbind,
-        chainWalk_natural φ hpure hbind]
-    · exact otsSignFrom_natural key layer tree leaf message attempts _
-
-theorem treeLevels_natural (key : ExpandedKey) (layer : Layer) (tree : TreeIndex) :
-    φ (treeLevels π key layer tree) = treeLevels (fun x ↦ φ (π x)) key layer tree := by
-  simp only [treeLevels, merkleLevels, hbind, mapM_natural φ hpure hbind,
-    otsPublicLeaf_natural φ hpure hbind, merkleLevelsFrom_natural φ hpure hbind, tweakableHash,
-    addressedHash_natural φ hpure hbind]
-
-theorem forsOpen_natural (key : ExpandedKey) (index : Index)
-    (leaves : ForsTreeIndex → ForsLeafIndex) :
-    φ (forsOpen π key index leaves) = forsOpen (fun x ↦ φ (π x)) key index leaves := by
-  simp only [forsOpen, forsTreeOpen, forsSecrets, forsLeafHash, merkleLevels, hbind, hpure,
-    sequenceFin_natural φ hpure hbind, mapM_natural φ hpure hbind, secrets_natural φ hpure hbind,
-    merkleLevelsFrom_natural φ hpure hbind, tweakableHash, addressedHash_natural φ hpure hbind,
-    forsPublicKey_natural φ hpure hbind]
-
-theorem keygenInternal_natural (key : ExpandedKey) :
-    φ (keygenInternal π key) = keygenInternal (fun x ↦ φ (π x)) key := by
-  simp only [keygenInternal, hbind, hpure, treeLevels_natural φ hpure hbind]
-
-theorem keygen_natural (secretSeed : SecretKey) :
-    φ (keygen π secretSeed) = keygen (fun x ↦ φ (π x)) secretSeed := by
-  simp only [keygen, hbind, expandKey_natural φ hpure hbind,
-    keygenInternal_natural φ hpure hbind]
-  refine bind_congr fun key ↦ bind_congr fun keys ↦ ?_
-  obtain ⟨publicKey, top⟩ := keys
-  simp only [hpure]
-
-theorem signLayer_natural (key : ExpandedKey) (top : List (List Digest)) (index : Index)
-    (layer : Layer) (message : Digest) :
-    φ (signLayer π key top index layer message) =
-      signLayer (fun x ↦ φ (π x)) key top index layer message := by
-  simp only [signLayer, hbind, otsSignFrom_natural φ hpure hbind, otsSign]
-  refine bind_congr fun signature ↦ ?_
+  simp only [verify, verifyBytes]
   split
-  · split
-    · simp only [hbind, hpure]
-    · simp only [hbind, hpure, treeLevels_natural φ hpure hbind]
-  · simp only [hpure]
-
-theorem sign_natural (secretKey : SecretKey) (message : Message) :
-    φ (sign π secretKey message) = sign (fun x ↦ φ (π x)) secretKey message := by
-  simp only [sign, signFields, signWithExpandedKey, map_natural φ hpure hbind, hbind,
-    expandKey_natural φ hpure hbind, keygenInternal_natural φ hpure hbind]
-  refine congrArg _ (bind_congr fun key ↦ bind_congr fun keys ↦ ?_)
-  obtain ⟨publicKey, top⟩ := keys
-  simp only [hbind, prfMessage, hpure, bind_assoc, pure_bind, keccakHash_natural φ hpure hbind,
-    messageDigest_natural φ hpure hbind, forsOpen_natural φ hpure hbind]
-  refine bind_congr fun output ↦ bind_congr fun digest ↦ bind_congr fun fors ↦ ?_
-  obtain ⟨forsKey, forsOpening⟩ := fors
-  simp only [signLayer_natural φ hpure hbind]
-  refine bind_congr fun bottom ↦ ?_
-  split
-  · simp only [hbind, signLayer_natural φ hpure hbind]
-    refine bind_congr fun middle ↦ ?_
-    split
-    · simp only [hbind, signLayer_natural φ hpure hbind]
-      refine bind_congr fun top ↦ ?_
-      split <;> simp only [hpure]
-    · simp only [hpure]
-  · simp only [hpure]
-
-end KeyGenerationAndSigning
+  · exact hpure _
+  · simp only [hbind, messageDigest_natural φ hpure hbind]
+    refine bind_congr fun d ↦ ?_
+    simp only [forsPublicKeyFromSignature_natural φ hpure hbind]
+    refine bind_congr fun M ↦ ?_
+    simp only [verifyLayer_natural φ hpure hbind]
+    refine bind_congr fun r0 ↦ ?_
+    rcases r0 with _ | M0
+    · exact hpure _
+    · simp only [hbind, verifyLayer_natural φ hpure hbind]
+      refine bind_congr fun r1 ↦ ?_
+      rcases r1 with _ | M1
+      · exact hpure _
+      · simp only [hbind, verifyLayer_natural φ hpure hbind]
+        refine bind_congr fun r2 ↦ ?_
+        rcases r2 with _ | M2 <;> exact hpure _
 
 end Natural
 
@@ -265,33 +243,31 @@ theorem toProbComp_sampleSecretKey : sampleSecretKey.toProbComp =ᵈ sampleSecre
   rw [sampleSecretKey, Coins.toProbComp_map, sampleSecretKeyVcv]
   exact (SufCma.uniformBytes_evalDistEq 32).map _
 
-theorem toOracleComp_generateKeys (secretKey : SecretKey) :
-    toOracleComp (sufCmaScheme.generateKeys secretKey) =
-      sufCmaSchemeVcv.generateKeys secretKey := by
-  simp only [sufCmaScheme, sufCmaSchemeVcv, toOracleComp_map]
-  rw [KeyGenerationAndSigning.keygen_natural (fun x ↦ toOracleComp x) toOracleComp_pure
-    toOracleComp_bind]
-  simp only [toOracleComp_queryPermutation]
-
-theorem toOracleComp_sign (secretKey : SecretKey) (message : Message) :
-    toOracleComp (sufCmaScheme.sign secretKey message) =
-      sufCmaSchemeVcv.sign secretKey message := by
+theorem toOracleComp_generateKeys (profile : Profile) (secretKey : SecretKey) :
+    toOracleComp ((sufCmaScheme profile).generateKeys secretKey) =
+      (sufCmaSchemeVcv profile).generateKeys secretKey := by
   simp only [sufCmaScheme, sufCmaSchemeVcv]
-  rw [KeyGenerationAndSigning.sign_natural (fun x ↦ toOracleComp x) toOracleComp_pure
-    toOracleComp_bind]
+  rw [keygen_natural (fun x ↦ toOracleComp x) toOracleComp_pure toOracleComp_bind]
   simp only [toOracleComp_queryPermutation]
 
-theorem toOracleComp_verify (publicKey : PublicKey) (forgery : Forgery) :
-    toOracleComp (sufCmaScheme.verify publicKey forgery) =
-      sufCmaSchemeVcv.verify publicKey forgery := by
+theorem toOracleComp_sign (profile : Profile) (key : SigningKey) (message : Message) :
+    toOracleComp ((sufCmaScheme profile).sign key message) =
+      (sufCmaSchemeVcv profile).sign key message := by
   simp only [sufCmaScheme, sufCmaSchemeVcv]
-  rw [Verification.verify_natural (fun x ↦ toOracleComp x) toOracleComp_pure toOracleComp_bind]
+  rw [sign_natural (fun x ↦ toOracleComp x) toOracleComp_pure toOracleComp_bind]
   simp only [toOracleComp_queryPermutation]
 
-theorem sufCmaScheme_winningCondition
+theorem toOracleComp_verify (profile : Profile) (publicKey : PublicKey) (forgery : Forgery) :
+    toOracleComp ((sufCmaScheme profile).verify publicKey forgery) =
+      (sufCmaSchemeVcv profile).verify publicKey forgery := by
+  simp only [sufCmaScheme, sufCmaSchemeVcv]
+  rw [verify_natural (fun x ↦ toOracleComp x) toOracleComp_pure toOracleComp_bind]
+  simp only [toOracleComp_queryPermutation]
+
+theorem sufCmaScheme_winningCondition (profile : Profile)
     (log : OracleSpec.QueryLog (Message →ₒ Option Signature)) (forgery : Forgery) :
-    sufCmaScheme.winningCondition (log.map SufCma.logEntry) forgery =
-      sufCmaSchemeVcv.winningCondition log forgery := by
+    (sufCmaScheme profile).winningCondition (log.map SufCma.logEntry) forgery =
+      (sufCmaSchemeVcv profile).winningCondition log forgery := by
   have h : SufCma.SignerReturnedForgery id (log.map SufCma.logEntry) forgery.message
       forgery.signature ↔
         Common.SufCma.SignerReturnedForgery id log forgery.message forgery.signature := by
@@ -304,10 +280,11 @@ end RandomPermutationModel
 open RandomPermutationModel in
 /-- **The statement's leanSPHINCS security is VCVio's** (`LeanSphincsStronglyUnforgeableVcv`), the
 same statement in the two models. -/
-theorem leanSphincsStronglyUnforgeable_iff_vcv :
-    LeanSphincsStronglyUnforgeable ↔ LeanSphincsStronglyUnforgeableVcv :=
-  Rpm.SufCma.stronglyUnforgeable_iff_vcv _ _ toProbComp_sampleSecretKey toOracleComp_generateKeys
-    toOracleComp_sign toOracleComp_verify sufCmaScheme_winningCondition _ _ _
+theorem leanSphincsStronglyUnforgeable_iff_vcv (profile : Profile) :
+    LeanSphincsStronglyUnforgeable profile ↔ LeanSphincsStronglyUnforgeableVcv profile :=
+  Rpm.SufCma.stronglyUnforgeable_iff_vcv _ _ toProbComp_sampleSecretKey
+    (toOracleComp_generateKeys profile) (toOracleComp_sign profile) (toOracleComp_verify profile)
+    (sufCmaScheme_winningCondition profile) _ _ _
 
 end Sphincs
 
