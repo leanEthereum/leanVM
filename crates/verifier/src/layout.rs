@@ -114,15 +114,10 @@ pub struct Layout<'a> {
 }
 
 fn cols<const N: usize>(columns: &[&str], names: [&str; N]) -> [usize; N] {
-    names.map(|name| {
-        columns
-            .iter()
-            .position(|&column| column == name)
-            .expect("unknown column")
-    })
+    names.map(|name| col_index(columns, name))
 }
 
-/// [`cols`] of one name, in a constant.
+/// The index of the column `name`, in a constant.
 const fn col_index(columns: &[&str], name: &str) -> usize {
     let mut i = 0;
     loop {
