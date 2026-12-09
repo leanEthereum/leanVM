@@ -53,14 +53,16 @@ def many {α : Type} (item : R α) : R (List α) := do
 
 def eR : R E := do return word (← hex) (← hex)
 
+/-- The bytes of hex digits read in pairs onto `acc`, or `none` on a non-digit or an odd count. -/
+def hexBytes? (acc : Array UInt8) : List Char → Option (Array UInt8)
+  | [] => some acc
+  | a :: b :: rest => do hexBytes? (acc.push (16 * (← hexDigit? a) + (← hexDigit? b)).toUInt8) rest
+  | [_] => none
+
 def bytesR : R (List UInt8) := do
   let t ← tok
-  let cs := t.toList
-  if cs.length % 2 != 0 then throw s!"`{t}` is not bytes"
-  (List.range (cs.length / 2)).mapM fun i => do
-    let some hi := hexDigit? cs[2 * i]! | throw s!"`{t}` is not bytes"
-    let some lo := hexDigit? cs[2 * i + 1]! | throw s!"`{t}` is not bytes"
-    return (16 * hi + lo).toUInt8
+  let some bytes := hexBytes? (Array.mkEmpty (t.length / 2)) t.toList | throw s!"`{t}` is not bytes"
+  return bytes.toList
 
 def digestR : R Digest256 := do return digestOfBytes (← bytesR)
 
@@ -118,13 +120,22 @@ def sphincsSigR : R Sphincs.SignatureFields := do
     (⟨counter, fn128 values, fn128 path⟩ : Sphincs.LayerSignature l)
   return ⟨randomizer, fun c => fors.getD c ⟨0, fun _ => 0⟩, layer⟩
 
+/-- `fields.toSignature`, its bytes computed once. -/
+def signatureR {Fields Signature : Type} (toBytes : Fields → List UInt8)
+    (ofBytes? : List UInt8 → Option Signature) (fields : Fields) : R Signature := do
+  let bytes := toBytes fields
+  let some s := ofBytes? bytes | throw s!"a signature of {bytes.length} bytes is of the wrong length"
+  return s
+
 /-- A raw leanXMSS signature with its claim. -/
 def rawXmssR : R (LeanXmssClaim × LeanXmss.Signature) := do
-  return (← claimR LeanXmss.PublicKey.ofBytes?, (← xmssSigR).toSignature)
+  return (← claimR LeanXmss.PublicKey.ofBytes?,
+    ← signatureR LeanXmss.SignatureFields.toBytes LeanXmss.Signature.ofBytes? (← xmssSigR))
 
 /-- A raw leanSPHINCS signature with its claim. -/
 def rawSphincsR : R (LeanSphincsClaim × Sphincs.Signature) := do
-  return (← claimR Sphincs.PublicKey.ofBytes?, (← sphincsSigR).toSignature)
+  return (← claimR Sphincs.PublicKey.ofBytes?,
+    ← signatureR Sphincs.SignatureFields.toBytes Sphincs.Signature.ofBytes? (← sphincsSigR))
 
 def daWitnessR : R LeanVM.Da.MatrixWitness := do return ⟨← many (many eR)⟩
 
@@ -148,6 +159,11 @@ structure Case where
   witness : NodeWitness
   streams : Streams
 
+/-- The list's elements in pairs, an odd last one dropped. -/
+def pairs : List E → List (E × E)
+  | a :: b :: rest => (a, b) :: pairs rest
+  | _ => []
+
 def caseR : R Case := do
   expect "leanvm-guest-diff"; expect "5"
   expect "case"; let name ← tok
@@ -160,7 +176,6 @@ def caseR : R Case := do
   expect "raw_sphincs"; let sphincs ← many rawSphincsR
   expect "da_witness"; let da ← daR
   expect "batch"
-  let pairs := fun (xs : List E) => (List.range (xs.length / 2)).map fun i => (xs[2 * i]!, xs[2 * i + 1]!)
   let bc ← many eR
   let stars ← many eR
   -- The lambda grind's nonce, if it grinds, leads `bc_sumcheck_msgs`, then the rounds' pairs (a

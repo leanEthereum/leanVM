@@ -10,6 +10,7 @@ module
 
 import LeanVM.Semantics.Lemmas
 public import Statement.LeanIsa
+public import Mathlib.Data.Nat.Log
 
 /-!
 # Write-once images

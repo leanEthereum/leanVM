@@ -3,56 +3,194 @@
 
   python3 -I tools/escape-scan.py DIR...
 
-Fails, listing each hit as `file:line: text`, on any of these outside comments:
+Fails, listing each hit as `file:line: text`, on any of these, searched in the raw text, comments
+and strings included, so that no lexer's reading of a file can hide one (a user token such as
+`macro "go--"`, an interpolated string or `!'"'` fools any lexer written here):
 
-* `sorry`, `sorryAx`, `admit`, `admitGoal`, `native_decide`, `decide +native` (`+native`), `unsafe`,
-  `implemented_by`, `@[extern]` and `#exit`;
-* the keyword `axiom` anywhere, so an `axiom` declaration whatever comes before it (`private axiom`,
-  `meta axiom`, `@[simp] axiom`, `open Nat in axiom`, ...);
-* the ways to skip the kernel that `#print axioms` cannot see: `skipKernelTC`, `addDeclCore`,
-  `addDeclWithoutChecking`, `doCheck`, `ofReduceBool`, `trustCompiler`, and adding to the environment
-  past `addDecl`: `addConstAsync`, `commitConst`, `Kernel.Environment.add`, `setEnv` (`ALLOWED` lists
-  the benign uses), an axiom added by a metaprogram (`axiomDecl`), and `open private`, which reaches
-  private definitions such as the kernel's environment's own.
+* `native_decide`, `+native`, `native :=` (also `«native» :=`, whatever the value), `bv_decide`,
+  `bv_check`, `unsafe`, `implemented_by`, `extern` (in an attribute or `attribute [...]` however it
+  spans lines) and `#exit`;
+* the ways to skip the kernel that `#print axioms` cannot see: `skipKernelTC` and any `skipKernel`
+  option, a quoted `debug` option name, `addDeclCore`, `addDeclWithoutChecking`, `doCheck`,
+  `ofReduceBool`, `trustCompiler`, adding to the environment past `addDecl` (`addConstAsync`,
+  `commitConst`, `Kernel.Environment.add`), an axiom added by a metaprogram (`axiomDecl`), and `open
+  private`, which reaches private definitions such as the kernel's environment's own;
+* the metaprograms that add a declaration, change the options it is added under, or elaborate text or
+  syntax built at run time (`RESTRICTED`: `addDecl`, `addAndCompile`, `withOptions`, `modifyEnv`,
+  `setEnv`, `elabCommand`, `runParserCategory`, `evalTactic`): `addDecl` skips the kernel when
+  `debug.skipKernelTC` is set, and an option name spelled from pieces (`"skip" ++ "KernelTC"`) is no
+  word a search finds. Each is allowed only in the files `ALLOWED` lists, with the reason it cannot
+  skip the kernel there.
+* the ways to run code at elaboration time, which can do all of the above with none of their words
+  in the file (also `RESTRICTED`): `#eval`, `run_cmd`, `run_elab`, `run_meta`, `evalExpr`, `evalConst`,
+  and `modifyScope`, `setBool` and `setOption`, which set an option (such as `debug.skipKernelTC`)
+  from a name built from pieces. Each restricted word also counts as the start of a longer name
+  (`elabCommandTopLevel`).
 
-Comments (`--` to the end of the line, `/- ... -/` nested, docstrings included) are blanked
-before the search, keeping the lines, so a forbidden word in a comment passes and one in code
-after a comment on the same line does not. String, raw string (`r"..."`, `r#"..."#`) and character
-literals are kept as code (a `--` or `/-` inside one opens no comment). Directories named `.lake`
-(Lake's fetched packages and build outputs) are not searched, and symbolic links to directories are
-not followed, but Lake builds a module through either like any other (`import Pkg.«.lake».Hidden`):
-any file git tracks under a `.lake` directory, and any symbolic link git tracks, fails the scan. It
-therefore needs a git work tree and fails without one. `.lean` files only, so `lake-build.py`'s
-`--dev`, which names `skipKernelTC`, is exempt. The CI (`.github/workflows/lean.yml`) and
-`check-all.sh` both run it.
+A word glued after a digit (`1unsafe`) still counts: Lean reads the digit as a literal of its own.
+
+Outside comments, where `#print axioms` and the axiom footprint also catch them, fails on `sorry`,
+`sorryAx`, `admit`, `admitGoal` and the keyword `axiom` anywhere, so an `axiom` declaration whatever
+comes before it (`private axiom`, `meta axiom`, `@[simp] axiom`, ...). Comments (`--` to the end of
+the line, `/- ... -/` nested, docstrings included) are blanked for these words, keeping the lines.
+They are lexed as Lean's `whitespace` does: a `/-` that is not `/--` or `/-!` skips the character
+after it before it counts nesting (`/-/- x -/` is one comment). String, raw string and character
+literals and `«»` names are kept as code. A lexer that Lean's tokens desynchronize can hide these
+words (`s!"{"/-"}"` opens a comment it does not see the end of); `axiom-footprint.sh`, which
+`check-all.sh` and the CI run, still reports a declaration that depends on one: every declaration of
+`elf` and `lean_sig_asm` (`ROOT.*` arguments), and the other projects' end theorems.
+
+Directories named `.lake` (Lake's fetched packages and build outputs) are not searched, and symbolic
+links to directories are not followed, but Lake builds a module through either like any other
+(`import Pkg.«.lake».Hidden`): any file git tracks under a `.lake` directory, and any symbolic link
+git tracks, fails the scan. It therefore needs a git work tree and fails without one. `.lean` files
+only, so `lake-build.py`'s `--dev`, which names `skipKernelTC`, is exempt. The CI
+(`.github/workflows/lean.yml`) and `check-all.sh` both run it.
 """
 import os
 import re
 import subprocess
 import sys
 
-WORDS = ("sorry|sorryAx|admit|admitGoal|native_decide|unsafe|implemented_by|skipKernelTC|addDeclCore|"
+# Allowed only in the files `ALLOWED` lists.
+RESTRICTED = ("addDecl|addAndCompile|withOptions|modifyEnv|setEnv|elabCommand|runParserCategory|evalTactic|"
+              "run_cmd|run_elab|run_meta|evalExpr|evalConst|modifyScope|setBool|setOption")
+# Searched in the raw text, after no letter or `_` (a digit before one is a literal of its own).
+WORDS = ("native_decide|unsafe|implemented_by|extern|bv_decide|bv_check|addDeclCore|"
          "addDeclWithoutChecking|doCheck|ofReduceBool|trustCompiler|addConstAsync|commitConst|"
-         "Environment\\.add|setEnv|axiomDecl")
-PATTERN = re.compile(
-    r"\b(?:" + WORDS + r")\b"
+         "Environment\\.add|axiomDecl")
+START = r"(?<![^\W\d])"
+RAW_PATTERN = re.compile(
+    START + r"(?:" + WORDS + r")\b"
+    # A restricted word also as the start of a longer name (`elabCommandTopLevel`).
+    r"|" + START + r"(?:" + RESTRICTED + r")"
+    r"|skipKernel"
+    r"|[\"`(]debug\b"
     r"|#exit\b"
+    r"|#eval\b"
     r"|\bopen\s+private\b"
     r"|\+native\b"
-    r"|(?:@|\battribute\s*)\[[^\]]*\bextern\b"
-    r"|(?<![.«`'])\baxiom\b(?!['?!])")
+    r"|(?:\bnative\b|«native»)\s*:=")
 
-# Every hit contains one of these words, and blanking comments only removes text: a file without
-# any of them needs no scan.
-QUICK = re.compile(r"(?:" + WORDS + r"|#exit|\+native|extern|axiom|private)")
+# Searched outside comments: the axiom footprint reports them wherever they hide.
+CODE_PATTERN = re.compile(START + r"(?:sorry|sorryAx|admit|admitGoal)\b|(?<![.«`'])" + START + r"axiom\b(?!['?!])")
 
-# The benign uses, by file (its path's end) and word: `copyDecl` sets compiler attributes on a
-# declaration `addDecl` added.
-ALLOWED = {("LeanVM/Prover/Fast/Copy.lean", "setEnv")}
+# The benign uses of the restricted words, by file (its path in the repository) and word, with the reason. None of
+# these files sets an option but `Elab.async`, so every `addDecl` here runs under the options of the
+# command that called it, which the searches above see; and none elaborates text or syntax it did not
+# build from its own quotations, but `DataLit.lean`'s literals, `sym_block`'s own term and the
+# modules that `RustcIngest.Core` writes from the pinned assembly.
+ALLOWED = {
+    ("formal/lean_vm/LeanVM/KernelRfl.lean", "withOptions"):
+        "`kernel_rfl` sets `Elab.async` to false, so that `mkAuxLemma` adds its lemma, checked by the "
+        "kernel, before the tactic returns",
+    ("formal/lean_vm/LeanVM/Guest/VcTactic.lean", "withOptions"):
+        "`vc` sets `Elab.async` to false, so that the kernel checks each cut's auxiliary theorems at once "
+        "and a rejection fails the tactic",
+    ("formal/lean_vm/LeanVM/Guest/OffsetOf.lean", "addDecl"):
+        "`offset_blocks` adds a safe definition, each block's offset form, checked by the kernel",
+    ("formal/lean_vm/LeanVM/Guest/OffsetOf.lean", "modifyEnv"):
+        "marks that definition noncomputable (`addNoncomputable`)",
+    ("formal/lean_vm/LeanVM/Guest/DataLit.lean", "addDecl"):
+        "`data%` adds a safe definition of the elaborated data, checked by the kernel",
+    ("formal/lean_vm/LeanVM/Guest/DataLit.lean", "modifyEnv"):
+        "marks that definition noncomputable (`addNoncomputable`)",
+    ("formal/lean_vm/LeanVM/Guest/DataLit.lean", "runParserCategory"):
+        "parses a slice of the literal's own source text as a term, then elaborates it as usual: a term, "
+        "never a command or an option",
+    ("formal/lean_vm/LeanVM/Guest/KernelLit.lean", "addDecl"):
+        "`kernel_lit` and `kernel_rfl` add a safe definition and theorems by `Eq.refl`, checked by the "
+        "kernel",
+    ("formal/lean_vm/LeanVM/Guest/KernelCopy.lean", "addDecl"):
+        "`kernel_copy` adds safe copies of definitions and their equations, checked by the kernel",
+    ("formal/lean_vm/LeanVM/Prover/Fast/Copy.lean", "addDecl"):
+        "`copyDecl` adds a safe copy of a definition and its equation by `Eq.refl`, checked by the kernel",
+    ("formal/lean_vm/LeanVM/Prover/Fast/Copy.lean", "setEnv"):
+        "`copyDecl` sets compiler attributes (`@[inline]`, `@[specialize]`) on the copy `addDecl` added",
+    ("formal/lean_vm/LeanVM/Ram/Compiler.lean", "addDecl"):
+        "`ram_compile` adds the compiled function's theorems, checked by the kernel",
+    ("formal/lean_vm/LeanVM/Ram/Compiler.lean", "modifyEnv"):
+        "records entries in the compiler's own environment extensions",
+    ("formal/lean_vm/LeanVM/Ram/Compiler/Basic.lean", "addDecl"):
+        "adds safe definitions (prices, exposed bodies), checked by the kernel",
+    ("formal/lean_vm/LeanVM/Ram/Compiler/Basic.lean", "modifyEnv"):
+        "marks such a definition noncomputable (`addNoncomputable`)",
+    ("formal/lean_vm/LeanVM/Ram/Compiler/Basic.lean", "evalTactic"):
+        "runs a fixed tactic from its own quotation (`omega`, `simp_all`, `decreasing_tactic`)",
+    ("formal/lean_vm/LeanVM/Ram/Compiler/Price.lean", "addDecl"):
+        "adds the price equations, theorems checked by the kernel",
+    ("formal/lean_vm/LeanVM/Ram/Compiler/Translate.lean", "addDecl"):
+        "adds the translated function's cost theorems, checked by the kernel",
+    ("formal/lean_vm/LeanVM/Ram/Compiler/Translate.lean", "modifyEnv"):
+        "records the compiled function in the compiler's own environment extension",
+    ("formal/lean_vm/LeanVM/Ram/Price/Tactic.lean", "evalTactic"):
+        "runs tactics from its own quotations (`omega`, `generalize`, `have`, `cases`)",
+    ("formal/lean_vm/tests/LeanVMTests/Guest/Vc.lean", "evalTactic"):
+        "a test's tactic runs `subst_vars; exact Iff.rfl` from its own quotation",
+    ("formal/lean_vm/tests/LeanVMTests/Guest/Vc.lean", "run_meta"):
+        "a test that walks the constants a definition reaches and logs them; it adds nothing",
+    ("formal/lean_vm/tests/LeanVMTests/Guest/Vc.lean", "#eval"):
+        "prints compiled programs",
+    ("formal/lean_vm/scripts/decoder-tables-entries.lean", "#eval"):
+        "a script that prints the decoder tables' entries",
+    ("formal/lean_vm/scripts/decoder-tables-inputs.lean", "#eval"):
+        "a script that prints the decoder tables' inputs",
+    ("formal/lean_vm/LeanVM/Guest/B1/FnFirewall.lean", "#eval"):
+        "a firewall: reads the imported modules' headers and fails the build when one reaches a forbidden module",
+    ("formal/lean_vm/LeanVM/Guest/B2C/CertFirewall.lean", "#eval"):
+        "a firewall, as `FnFirewall.lean`",
+    ("formal/lean_vm/LeanVM/Guest/B2C/CertFirewallVerifier.lean", "#eval"):
+        "a firewall, as `FnFirewall.lean`",
+    ("formal/lean_vm/LeanVM/Guest/DecoderTables/Firewall.lean", "#eval"):
+        "a firewall, as `FnFirewall.lean`",
+    ("formal/lean_vm/LeanVM/Guest/Bridge/Firewall.lean", "#eval"):
+        "a firewall, as `FnFirewall.lean`",
+    ("formal/lean_vm/LeanVM/Guest/Fast/Firewall.lean", "#eval"):
+        "a firewall, as `FnFirewall.lean`",
+    ("formal/lean_vm/LeanVM/Guest/GenericFirewall.lean", "#eval"):
+        "a firewall, as `FnFirewall.lean`",
+    ("formal/lean_vm/LeanVM/Guest/Mode/Firewall.lean", "#eval"):
+        "a firewall, as `FnFirewall.lean`",
+    ("formal/lean_vm/LeanVM/Guest/ViewFirewall.lean", "#eval"):
+        "a firewall, as `FnFirewall.lean`",
+    ("formal/lean_vm/LeanVM/Parameters/PohligHellmanFirewall.lean", "#eval"):
+        "a firewall, as `FnFirewall.lean`",
+    ("formal/lean_sphincs/FORS/Axioms.lean", "run_cmd"):
+        "reads the axioms of each `FORS` declaration (`collectAxioms`) and fails on one beyond the three "
+        "standard ones; it adds nothing",
+    ("formal/elf/Elf/X64/Sym/Tactic.lean", "#eval"):
+        "`sym_block` expands to an `#eval` of `addBlockThm`, from its own quotation",
+    ("formal/elf/Elf/X64/Sym/Tactic.lean", "runParserCategory"):
+        "parses `sym_block`'s own term, reprinted, as a term: never a command or an option",
+    ("formal/elf/Elf/X64/Sym/Tactic.lean", "addDecl"):
+        "`sym_block` adds a theorem by `Eq.refl`, checked by the kernel",
+    ("formal/elf/Elf/Arm/Sym/Tactic.lean", "#eval"):
+        "as `Elf/X64/Sym/Tactic.lean`",
+    ("formal/elf/Elf/Arm/Sym/Tactic.lean", "runParserCategory"):
+        "as `Elf/X64/Sym/Tactic.lean`",
+    ("formal/elf/Elf/Arm/Sym/Tactic.lean", "addDecl"):
+        "as `Elf/X64/Sym/Tactic.lean`",
+    ("formal/elf/RustcIngest/Command.lean", "elabCommand"):
+        "elaborates the modules that `RustcIngest.Core` writes from the pinned assembly, whose only option "
+        "is `Elab.async`",
+}
 
 RAW = re.compile(r'r(#*)"')
 
 CHAR = re.compile(r"'(?:\\[^']{1,8}|[^'\\\n])'")
+
+
+def blank(segment: str) -> str:
+    return "".join("\n" if c == "\n" else " " for c in segment)
+
+
+def ident_tail(text: str, i: int) -> bool:
+    """Whether the character at `i` continues an identifier: the run of identifier characters
+    before it starts with a letter or `_` (`x'`, `f!'`), not with `!`, `?` or `'` alone (`!'"'`)."""
+    j = i
+    while j > 0 and (text[j - 1].isalnum() or text[j - 1] in "_'!?"):
+        j -= 1
+    return j < i and (text[j].isalnum() or text[j] == "_")
 
 
 def strip_comments(text: str) -> str:
@@ -74,29 +212,33 @@ def strip_comments(text: str) -> str:
                 out.append("\n" if c == "\n" else " ")
                 i += 1
         elif text.startswith("/-", i):
+            # The third character is not read: `/--` and `/-!` count nesting after it, a plain `/-` skips it.
+            out.append(blank(text[i:i + 3]))
             depth = 1
-            out.append("  ")
-            i += 2
+            i += 3
         elif text.startswith("--", i):
             j = text.find("\n", i)
             j = n if j < 0 else j
             out.append(" " * (j - i))
             i = j
-        elif c == "r" and (i == 0 or not (text[i - 1].isalnum() or text[i - 1] in "_'!?.")) \
+        elif c == "r" and not ident_tail(text, i) and (i == 0 or text[i - 1] != ".") \
                 and RAW.match(text, i):
             m = RAW.match(text, i)
             j = text.find('"' + m.group(1), m.end())
             j = n if j < 0 else j + 1 + len(m.group(1))
             out.append(text[i:j])
             i = j
+        elif c == "«" and text.find("»", i) >= 0:
+            j = text.find("»", i)
+            out.append(text[i:j + 1])
+            i = j + 1
         elif c == '"':
             j = i + 1
             while j < n and text[j] != '"':
                 j += 2 if text[j] == "\\" else 1
             out.append(text[i:j + 1])
             i = j + 1
-        elif c == "'" and (i == 0 or not (text[i - 1].isalnum() or text[i - 1] in "_'!?")) \
-                and CHAR.match(text, i):
+        elif c == "'" and not ident_tail(text, i) and CHAR.match(text, i):
             m = CHAR.match(text, i)
             out.append(m.group(0))
             i = m.end()
@@ -106,18 +248,35 @@ def strip_comments(text: str) -> str:
     return "".join(out)
 
 
-def scan(path: str) -> list[str]:
+def scan(path: str, top: str = "") -> list[str]:
+    """The escapes in `path`; `top` is the repository's root, which `ALLOWED`'s paths start from."""
     with open(path, encoding="utf-8") as f:
         text = f.read()
-    if not QUICK.search(text):
-        return []
     hits = []
     original = text.split("\n")
-    allowed = {w for f, w in ALLOWED if path.replace(os.sep, "/").endswith(f)}
-    for k, line in enumerate(strip_comments(text).split("\n")):
-        if any(m.group(0) not in allowed for m in PATTERN.finditer(line)):
-            hits.append(f"{path}:{k + 1}: {original[k].strip()}")
+    rel = os.path.relpath(os.path.realpath(path), top).replace(os.sep, "/") if top else ""
+    allowed = {w for f, w in ALLOWED if rel == f}
+    seen = set()
+    for pattern, source in ((RAW_PATTERN, text), (CODE_PATTERN, strip_comments(text))):
+        for m in pattern.finditer(source):
+            k = text.count("\n", 0, m.start())
+            if m.group(0) not in allowed and k not in seen:
+                seen.add(k)
+                hits.append(f"{path}:{k + 1}: {original[k].strip()}")
     return hits
+
+
+def git(path: str, *args: str) -> str:
+    """`git args` run in `path`'s directory, its output; fails the scan outside a git work tree."""
+    base = path if os.path.isdir(path) else os.path.dirname(path) or "."
+    try:
+        r = subprocess.run(["git", "-C", base, *args], capture_output=True, encoding="utf-8",
+                           errors="surrogateescape")
+    except OSError as e:
+        raise SystemExit(f"error: {path}: cannot run git to list its tracked files: {e}")
+    if r.returncode != 0:
+        raise SystemExit(f"error: {path}: not in a git work tree: {r.stderr.strip()}")
+    return r.stdout
 
 
 def tracked_hits(path: str) -> list[str]:
@@ -127,16 +286,7 @@ def tracked_hits(path: str) -> list[str]:
         base, spec = path, "."
     else:
         base, spec = os.path.dirname(path) or ".", os.path.basename(path)
-    outputs = []
-    for args in (["rev-parse", "--show-prefix"], ["ls-files", "-s", "-z", "--", spec]):
-        try:
-            r = subprocess.run(["git", "-C", base, *args], capture_output=True, encoding="utf-8",
-                               errors="surrogateescape")
-        except OSError as e:
-            raise SystemExit(f"error: {path}: cannot run git to list its tracked files: {e}")
-        if r.returncode != 0:
-            raise SystemExit(f"error: {path}: not in a git work tree: {r.stderr.strip()}")
-        outputs.append(r.stdout)
+    outputs = [git(path, "rev-parse", "--show-prefix"), git(path, "ls-files", "-s", "-z", "--", spec)]
     prefix = outputs[0].rstrip("\n")
     hits = []
     for entry in filter(None, outputs[1].split("\0")):
@@ -156,14 +306,16 @@ def main(dirs: list[str]) -> int:
     hits = []
     for d in dirs:
         hits += tracked_hits(d)
+        top = git(d, "rev-parse", "--show-toplevel").strip()
+        top = os.path.realpath(top)
         if os.path.isfile(d):
-            hits += scan(d)
+            hits += scan(d, top)
             continue
         for root, subdirs, files in os.walk(d):
             subdirs[:] = sorted(s for s in subdirs if s != ".lake")
             for name in sorted(files):
                 if name.endswith(".lean"):
-                    hits += scan(os.path.join(root, name))
+                    hits += scan(os.path.join(root, name), top)
     for h in hits:
         print(h)
     if hits:

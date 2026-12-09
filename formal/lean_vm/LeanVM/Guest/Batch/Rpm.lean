@@ -32,20 +32,21 @@ import VCVio.EvalDist.Monad.Basic
 
 `batch_rom` bounds the batching with Keccak-256 and Keccak-f[1600] independent random oracles.
 Here both are built from one random permutation `π`, which the adversary queries forward and
-inverse (`Rpm.runAdversaryThen`; `Rpm.detRun` for a deterministic adversary): `batch_rpm` bounds the probability that the batching program
-(`boundedBatchingProgram M bytecode`, from its seeding `batchSeedOf`) accepts a proof that begins with fewer than
-`M` children of the bytecode's shapes one of whose claims is false (`StreamChildClaimFalse`) by
-`batch_rom`'s bound at the adversary's `QA` queries, plus `rpmError (QA + QV · 2^32)`, `QV` the
-program's query bound, each query at most `2^32` permutation calls. `batch_rpm_bits`: for
-`QA + QV ≤ 2^64`, at most `(QA + QV) · max(2M - 3, 8) · 2^-128`. `batch_bound_le`: for `QA ≤ 2^128`
-and `QV ≤ 2^96`, at most `(QA + QV + 1) · max(2M - 3, 8) · 2^-130 + 5 (QA + QV)² · 2^-256`, the
-per-query `max(2M - 3, 8) · 2^-130` being `batchε M`: a round's `2/|E|`, or `λ`'s `(2M - 3)/|E|`
-through its proof of work of `2` bits (`RomSpec.lean`); `batch_stream_sound_holds` is it as
-`BatchingStreamSound`. `batch_sound_holds`, the end statement `BatchingSound`, follows: given
-children are batched as the stream's (`runBatching_node_eq_bounded`).
+inverse (`RpmVcv.runAdversaryThen`; `RpmVcv.detRun` for a deterministic adversary): `batch_rpm`
+bounds the probability that the batching program (`boundedBatchingProgram M bytecode`, from its
+seeding `batchSeedOf`) accepts a proof that begins with fewer than `M` children of the bytecode's
+shapes one of whose claims is false (`StreamChildClaimFalse`) by `batch_rom`'s bound at the
+adversary's `QA` queries, plus `rpmError (QA + QV · 2^32)`, `QV` the program's query bound, each
+query at most `2^32` permutation calls. `batch_rpm_bits`: for `QA + QV ≤ 2^64`, at most `(QA + QV) ·
+max(2M - 3, 8) · 2^-128`. `batch_bound_le`: for `QA ≤ 2^128` and `QV ≤ 2^96`, at most `(QA + QV + 1)
+· max(2M - 3, 8) · 2^-130 + 5 (QA + QV)² · 2^-256`, the per-query `max(2M - 3, 8) · 2^-130` being
+`batchε M`: a round's `2/|E|`, or `λ`'s `(2M - 3)/|E|` through its proof of work of `2` bits
+(`RomSpec.lean`); `batch_stream_sound_holds` is it as `BatchingStreamSound`.
+`batchingSound_holds_vcv`, the end statement in VCVio `BatchingSoundVcv`, follows: given children
+are batched as the stream's (`runBatching_node_eq_bounded`).
 
-The proof is `Rpm.detRun_le_rom` with `batch_rom` (and, for an adversary with coins, first
-`Rpm.rpmRun_le_det`, `Game.lean`): the program follows the duplex discipline (its
+The proof is `RpmVcv.detRun_le_rom` with `batch_rom` (and, for an adversary with coins, first
+`RpmVcv.rpmRun_le_det`, `Game.lean`): the program follows the duplex discipline (its
 seed is the permutation of `seedInput`, zero from lane `8` on, then the duplex sponge,
 `duplexVm_batch`), it hashes only its label (`31` bytes) and commits nothing, so each of its
 queries costs at most `2^32` permutation calls (`isWeightBound_batch`).
@@ -55,7 +56,7 @@ namespace LeanVM.Guest.Batch
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
 open LeanVM.Protocol.Compile LeanVM.Protocol.Compile.Rom LeanVM.Protocol.Verifier
-open LeanVM.Protocol.EndToEnd.Sound LeanVM.Node LeanVM.Rpm OracleComp OracleSpec
+open LeanVM.Protocol.EndToEnd.Sound LeanVM.Node LeanVM.RpmVcv OracleComp OracleSpec
 open scoped ENNReal
 
 /-! ## The program commits nothing -/
@@ -421,7 +422,7 @@ theorem prEvent_run'_bind_pure_le {β γ δ : Type}
   · rw [prEvent_eq_zero_of_forall_not _ _ h]
     exact zero_le
 
-/-- **`BatchingSound` for any bytecode and bound `M`**, from `BatchingStreamSound`. -/
+/-- **`BatchingSoundVcv` for any bytecode and bound `M`**, from `BatchingStreamSound`. -/
 theorem batch_node_sound {M : ℕ} {bytecode : List K}
     (hb : bytecode.length = 2 ^ Nat.log2 bytecode.length) (hM : M ≤ 2 ^ 64 - 1)
     (A : OracleComp Common.RandomPermutationOracles (List ChildClaims × BatchingHints)) {QA : ℕ}

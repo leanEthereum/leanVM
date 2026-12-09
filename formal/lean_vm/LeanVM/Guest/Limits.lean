@@ -13,6 +13,8 @@ public import Statement.LeanVmGuest
 public import Statement.LeanVmGuestCompleteness
 public import LeanVM.Guest.AcceptableChild
 public import LeanVM.Guest.Coverage
+import Mathlib.Algebra.Order.BigOperators.Group.List
+import Mathlib.Algebra.Order.Group.Nat
 
 /-!
 # The limits of the guest's completeness

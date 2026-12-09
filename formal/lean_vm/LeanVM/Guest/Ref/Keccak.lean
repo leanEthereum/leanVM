@@ -10,6 +10,7 @@ module
 public import LeanVM.Guest.Ref.Lang
 public import LeanVM.Guest.Value.KeccakSponge
 public import LeanVM.Guest.B1.Common.Basic
+import Mathlib.Order.SuccPred.Nat
 
 /-!
 # The sponge, as commands

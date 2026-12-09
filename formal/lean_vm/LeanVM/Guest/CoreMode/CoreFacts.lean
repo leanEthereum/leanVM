@@ -17,6 +17,8 @@ import LeanVM.Guest.Mode.SoundOp
 import LeanVM.Guest.Bridge.Track
 import LeanVM.Semantics.Lemmas
 import LeanVM.Parameters.Field
+import Mathlib.Tactic.NormNum
+import Mathlib.Tactic.Ring
 
 /-!
 # The heap facts and the body's values

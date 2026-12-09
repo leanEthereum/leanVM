@@ -12,6 +12,7 @@ import LeanVM.Guest.Data.ValNames.verify_sub
 public import LeanVM.Guest.B1.VerifySub.Template
 import LeanVM.Guest.B1.VerifySub.Front
 import Mathlib.Data.List.GetD
+import Mathlib.Tactic.Ring
 
 /-!
 # The batching

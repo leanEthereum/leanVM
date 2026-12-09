@@ -24,6 +24,7 @@ import LeanVM.Guest.B1.Common.Find
 import LeanVM.Guest.Value.Tower
 import Mathlib.Data.List.GetD
 import Mathlib.Logic.Equiv.PartialEquiv
+import Mathlib.Tactic.IntervalCases
 
 /-!
 # `verify_keccak`, assembled

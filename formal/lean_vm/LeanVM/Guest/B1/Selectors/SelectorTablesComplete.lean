@@ -15,6 +15,7 @@ import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.selector_tables
 public import LeanVM.Guest.Data.NameStrings
 public import LeanVM.Guest.B1.Fwd.Canon
+import Mathlib.Tactic.NormNum
 
 /-!
 # `selector_tables`, completely

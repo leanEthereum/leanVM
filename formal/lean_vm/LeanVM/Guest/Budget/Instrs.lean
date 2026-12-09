@@ -10,6 +10,7 @@ module
 public import LeanVM.Guest.Budget.MainCount
 public import LeanVM.Guest.Data.NameStrings
 public import LeanVM.Guest.Complete
+import Mathlib.Tactic.Ring
 
 /-!
 # The instruction budget

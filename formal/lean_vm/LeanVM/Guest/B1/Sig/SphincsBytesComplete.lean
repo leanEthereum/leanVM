@@ -17,6 +17,8 @@ public import LeanVM.Guest.B1.Sig.SeqComplete
 public import LeanVM.Guest.B1.Sig.InterfaceP
 import LeanVM.Guest.B1.Sig.CodewordComplete
 import LeanVM.Guest.B1.Sig.CwComplete
+import Mathlib.Tactic.Ring
+import Mathlib.Tactic.Linarith
 
 /-!
 # `sp_from_bytes`, complete

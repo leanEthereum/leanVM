@@ -1,7 +1,7 @@
 module
 
 public import LeanVM.Ram.Lang
-public import FastFields.FieldWords
+public import Common.FieldBridge
 
 /-!
 # The product in `GF(2^64)` on the machine
@@ -30,7 +30,7 @@ otherwise. The alternatives considered, priced the same way on the worst inputs:
 
 * the two folds by `0x1B` (`let p := a·b; let s := ⌊p / x^64⌋·0x1B;
   ((p ^^^ s) &&& (2^64 - 1)) ^^^ ⌊s / x^64⌋·0x1B`): `27`;
-* `FieldWords`' shift reduction (`tailLow`, `tailHigh`) on natural numbers with one final mask:
+* `K.reduce`'s shift reduction (`K.tailLow`, `K.tailHigh`) on natural numbers with one final mask:
   `60`;
 * Barrett with `q = ⌊p·P / x^128⌋` (one shift, but a two-by-two-limb carry-less product at `4`):
   `21`, no better.
@@ -251,7 +251,7 @@ def mulKNat (a b : ℕ) : ℕ :=
   let u := carryless q 0x1000000000000001B
   p ^^^ u
 
-/-- `mulKNat` is the two folds of `reduceWords` on natural numbers. -/
+/-- `mulKNat` is the two folds of `K.reduce` on natural numbers. -/
 theorem mulKNat_eq_folds (a b : ℕ) :
     mulKNat a b = carryless a b % 2 ^ 64 ^^^ timesTail (carryless a b >>> 64) % 2 ^ 64
       ^^^ timesTail (timesTail (carryless a b >>> 64) >>> 64) := by
@@ -274,18 +274,18 @@ theorem mulKNat_eq_folds (a b : ℕ) :
   cases (h <<< 64).testBit i <;> cases (g <<< 64).testBit i <;> cases l.testBit i <;>
     cases m.testBit i <;> cases tg.testBit i <;> rfl
 
-/-- `tailLow` on natural numbers. -/
-theorem toNat_tailLow (w : UInt64) : (tailLow w).toNat = timesTail w.toNat % 2 ^ 64 := by
-  simp only [tailLow, timesTail, UInt64.toNat_xor, UInt64.toNat_shiftLeft, Nat.xor_mod_two_pow,
+/-- `K.tailLow` on natural numbers. -/
+theorem toNat_tailLow (w : UInt64) : (K.tailLow w).toNat = timesTail w.toNat % 2 ^ 64 := by
+  simp only [K.tailLow, timesTail, UInt64.toNat_xor, UInt64.toNat_shiftLeft, Nat.xor_mod_two_pow,
     Nat.mod_eq_of_lt w.toNat_lt]
   rfl
 
-/-- `tailHigh` on natural numbers. -/
-theorem toNat_tailHigh (w : UInt64) : (tailHigh w).toNat = timesTail w.toNat >>> 64 := by
+/-- `K.tailHigh` on natural numbers. -/
+theorem toNat_tailHigh (w : UInt64) : (K.tailHigh w).toNat = timesTail w.toNat >>> 64 := by
   have hw := w.toNat_lt
   apply Nat.eq_of_testBit_eq
   intro i
-  simp only [tailHigh, timesTail, UInt64.toNat_xor, UInt64.toNat_shiftRight, Nat.testBit_xor,
+  simp only [K.tailHigh, timesTail, UInt64.toNat_xor, UInt64.toNat_shiftRight, Nat.testBit_xor,
     Nat.testBit_shiftRight, Nat.testBit_shiftLeft]
   rw [Nat.testBit_lt_two_pow (i := 64 + i)
     (lt_of_lt_of_le hw (Nat.pow_le_pow_right (by norm_num) (by omega)))]
@@ -300,7 +300,7 @@ theorem mulKNat_eq (a b : K) : mulKNat a.lane.toNat b.lane.toNat = (a * b).lane.
       (carryLessMul (w := 128) a.toBitVec b.toBitVec).toNat := carryless_eq a.lane b.lane
   generalize hc : carryLessMul (w := 128) a.toBitVec b.toBitVec = c at hp
   have hprod : (a * b).lane.toNat = (reduce c).toNat := by
-    rw [← hc]
+    rw [← hc, show (a * b).lane.toNat = (a * b).toBF.toBitVec.toNat from rfl, K.toBF_mul]
     rfl
   have hcLt := c.isLt
   have hhi : c.toNat >>> 64 < 2 ^ 64 := by
@@ -308,13 +308,14 @@ theorem mulKNat_eq (a b : K) : mulKNat a.lane.toNat b.lane.toNat = (a * b).lane.
     exact hcLt
   have hlo : c.toNat % 2 ^ 64 < 2 ^ 64 := Nat.mod_lt _ (by positivity)
   have hwords :
-      c = wordsToBitVec (UInt64.ofNat (c.toNat >>> 64), UInt64.ofNat (c.toNat % 2 ^ 64)) := by
+      c = LeanVM.Fast.Field.wide (UInt64.ofNat (c.toNat >>> 64))
+        (UInt64.ofNat (c.toNat % 2 ^ 64)) := by
     apply BitVec.eq_of_toNat_eq
-    rw [wordsToBitVec, BitVec.toNat_append, UInt64.toNat_toBitVec, UInt64.toNat_toBitVec,
+    rw [LeanVM.Fast.Field.wide, BitVec.toNat_append, UInt64.toNat_toBitVec, UInt64.toNat_toBitVec,
       UInt64.toNat_ofNat_of_lt' hhi, UInt64.toNat_ofNat_of_lt' hlo]
     exact eq_shiftLeft_or_mod c.toNat 64
-  rw [hprod, hwords, ← reduceWords_eq, UInt64.toNat_toBitVec, mulKNat_eq_folds, hp]
-  simp only [reduceWords, UInt64.toNat_xor, toNat_tailLow, toNat_tailHigh,
+  rw [hprod, hwords, ← reduce_wide, UInt64.toNat_toBitVec, mulKNat_eq_folds, hp]
+  simp only [K.reduce, UInt64.toNat_xor, toNat_tailLow, toNat_tailHigh,
     UInt64.toNat_ofNat_of_lt' hhi, UInt64.toNat_ofNat_of_lt' hlo]
   have hg : timesTail (c.toNat >>> 64) >>> 64 < 2 ^ 4 := by
     rw [Nat.shiftRight_eq_div_pow, Nat.div_lt_iff_lt_mul (by positivity), ← Nat.pow_add]

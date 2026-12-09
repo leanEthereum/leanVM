@@ -12,6 +12,8 @@ public import Mathlib.GroupTheory.OrderOfElement
 import Mathlib.Tactic.NormNum.Prime
 import LeanVM.Parameters.PohligHellman
 public import Statement.Field
+public import Common.FieldLaws
+import Mathlib.FieldTheory.Finite.Basic
 
 /-!
 # The generator `g` and exponent addressing
@@ -25,9 +27,10 @@ Specification §2
 The value appears exactly once, in `g` (`Statement.Field`), and is symbolic everywhere else.
 
 The order is certified, not asserted. `|K^×| = 2^64 - 1 = 3·5·17·257·641·65537·6700417`;
-`g^(2^64-1) = 1` is Lagrange (`FiniteField.pow_card_sub_one_eq_one` with `BF64.card_bf64`); and
+`g^(2^64-1) = 1` is Lagrange (`FiniteField.pow_card_sub_one_eq_one` with `K.card`); and
 `g^((2^64-1)/p) ≠ 1` for the seven primes is the literal `g^((2^64-1)/p)` of `PohligHellman.lean`,
-checked there by `decide +kernel` on CompPoly's computable arithmetic, not being `1`. Mathlib's `orderOf_eq_of_pow_and_pow_div_prime` turns these into
+checked there by `decide +kernel` on the words' products in `ℕ`, not being `1`. Mathlib's
+`orderOf_eq_of_pow_and_pow_div_prime` turns these into
 `orderOf g = 2^64 - 1`, hence `gpow_injOn`: addresses `g^i` and `g^j` with `i, j < 2^64 - 1`
 collide only when `i = j`. An element of smaller order passes six of
 the seven checks; `tests/LeanVMTests/Parameters/Isa.lean` exhibits `g^3` failing the
@@ -54,7 +57,7 @@ theorem g_ne_zero : g ≠ 0 := by decide
 theorem g_pow_card_sub_one : g ^ (2 ^ 64 - 1) = 1 := by
   have h := FiniteField.pow_card_sub_one_eq_one g g_ne_zero
   -- `simp only`, not `rw`: a goal mentioning `Fintype.card K` makes the elaborator enumerate `K`.
-  simp only [BF64.card_bf64] at h
+  simp only [K.card] at h
   exact h
 
 /-- The seven checks of the certificate: `g^((2^64-1)/p)` is the literal `phBase p`

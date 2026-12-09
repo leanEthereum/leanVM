@@ -12,6 +12,7 @@ public import LeanVM.Guest.B1.Whir.Point
 public import LeanVM.Guest.B1.Whir.CBlk
 import Mathlib.Logic.Equiv.PartialEquiv
 import Mathlib.Tactic.Bound
+import Mathlib.Tactic.Ring
 
 /-!
 # The point, honestly

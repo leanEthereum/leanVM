@@ -17,6 +17,7 @@ import LeanVM.Guest.StmtsAppend
 import LeanVM.KernelRfl
 public import LeanVM.Guest.Memory.LoopPre
 public import LeanVM.Guest.Memory.Size
+import Mathlib.Tactic.IntervalCases
 
 /-!
 # `rs_eq_run`, placed

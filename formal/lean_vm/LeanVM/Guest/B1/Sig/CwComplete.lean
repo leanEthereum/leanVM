@@ -12,6 +12,7 @@ public import LeanVM.Guest.B1.Sig.CwKeep
 public import LeanVM.Guest.B1.Sig.InterfaceP
 import LeanVM.Guest.StmtsAppend
 import LeanVM.Guest.Value.Bits
+import Mathlib.Tactic.NormNum
 
 /-!
 # A group, complete

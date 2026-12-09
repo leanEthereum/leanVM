@@ -182,7 +182,7 @@ example : ¬ Evaluations.Le [] (claimedBytecodeValue (claimAt 1)) computedByteco
 
 /-- A true claim on the bytecode: `[1]`'s value at the empty point is `1`. -/
 example : multilinearEval ([1].map ofK) (claimAt 1).bytecodePoint = (claimAt 1).bytecodeValue := by
-  simp [multilinearEval, claimAt, ofK]
+  simp [multilinearEval, claimAt, ofK, E.one_def]
 
 end LeanVMTests.Protocol.Verifier.Deferred
 
@@ -415,7 +415,7 @@ On each input the driver ran `build_layout` and recorded whether it rejected. -/
     [(e 0x1 0x0), (e 0xfe088f14baad8355 0x396e02003469a810),
      (e 0x36fb865ece8ef208 0x83f8ca436afff1ea), (e 0x0 0x0)]
 
-#guard ([0, 1, 2, 3, 5, 64, 65, 2 ^ 20].map log2Ceil) =
+#guard ([0, 1, 2, 3, 5, 64, 65, 2 ^ 20].map LeanVM.log2Ceil) =
     [0, 0, 1, 2, 3, 6, 7, 20]
 
 #guard ([16, 15, 17, 1, 0, 2 ^ 20].map log2Strict) =

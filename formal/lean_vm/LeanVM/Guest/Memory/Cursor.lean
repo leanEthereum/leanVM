@@ -8,6 +8,9 @@
 module
 
 public import LeanVM.Guest.Memory.Alloc
+import Mathlib.Algebra.Order.BigOperators.Group.List
+import Mathlib.Algebra.Order.Group.Nat
+import Mathlib.Data.List.Pairwise
 
 /-!
 # The cursor along an instance

@@ -13,6 +13,9 @@ public import LeanVM.Parameters.Field
 public import Statement.Verifier.Multilinear
 import Cslib.Tactic.Membership
 import ToCslib.Data.Fin.Cases
+import Mathlib.Tactic.Ring
+import Mathlib.Data.Fintype.BigOperators
+import Mathlib.Algebra.BigOperators.Ring.Finset
 
 /-!
 # Weighted claims and the sumcheck step

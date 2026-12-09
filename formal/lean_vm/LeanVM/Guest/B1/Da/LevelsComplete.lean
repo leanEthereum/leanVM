@@ -21,6 +21,7 @@ import LeanVM.Guest.B1.Da.LevelsChk1
 import LeanVM.Guest.B1.Da.LevelsChk0
 import LeanVM.Guest.B1.Digest.Loops
 import Mathlib.Data.List.GetD
+import Mathlib.Tactic.Ring
 
 /-!
 # `da_levels`, completely

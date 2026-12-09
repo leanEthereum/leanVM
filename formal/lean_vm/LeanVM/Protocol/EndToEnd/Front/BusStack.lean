@@ -9,6 +9,7 @@
 
 module
 
+public import Common.FieldLaws
 import LeanVM.Protocol.EndToEnd.Front.LayoutStack
 public import LeanVM.Protocol.ToCompPoly.AmbientStacking
 import LeanVM.Protocol.EndToEnd.Front.LayoutArith

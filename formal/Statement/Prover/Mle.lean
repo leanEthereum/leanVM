@@ -34,7 +34,7 @@ def mleA (t : Array E) (point : List E) : E :=
 def mleK (t : Array K) (point : List E) : E := mleA (t.map ofK) point
 
 /-- `Σ_{i < n} f i`, as a loop. -/
-def sumRange (n : ℕ) (f : ℕ → E) : E := Nat.fold n (fun i _ acc ↦ acc + f i) 0
+def sumRange (n : Nat) (f : Nat → E) : E := Nat.fold n (fun i _ acc ↦ acc + f i) 0
 
 /-! ## Coefficient lists -/
 
@@ -49,7 +49,7 @@ def scaleCoeffs (s : E) (a : List E) : List E := a.map (s * ·)
 
 /-- `Σ_{i < n} v i`, from `k` zero coefficients: exactly `k` coefficients when no `v i` has
 more. -/
-def sumCoeffs (k n : ℕ) (v : ℕ → List E) : List E :=
+def sumCoeffs (k n : Nat) (v : Nat → List E) : List E :=
   (List.range n).foldl (fun acc i ↦ addCoeffs acc (v i)) (List.replicate k 0)
 
 /-- The coefficients of `(a₀ + a₁·X)·P`. -/

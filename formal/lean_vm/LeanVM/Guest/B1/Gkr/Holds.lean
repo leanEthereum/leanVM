@@ -24,6 +24,8 @@ import LeanVM.Guest.Value.Bits
 import LeanVM.Guest.Value.FieldBits
 import Mathlib.Logic.Equiv.PartialEquiv
 import Mathlib.Tactic.Continuity
+import Mathlib.Tactic.Ring
+import Mathlib.Tactic.IntervalCases
 
 /-!
 # The walk by layers
@@ -247,14 +249,15 @@ noncomputable def vbgAts : List (ℕ × Atom) :=
 
 /-- Each atom of `vbgAts` is the body's at its position. -/
 private theorem vbgAts_ok :
-    B2C.allR (fun p ↦ stmtsEqb [.atom p.2] ((B2C.dropR vbgBody p.1).take 1)) vbgAts = true := by
+    ListK.allK vbgAts (fun p ↦ stmtsEqb [.atom p.2] ((B2C.dropR vbgBody p.1).take 1)) = true := by
   decide +kernel
 
 /-- An atom of `vbgAts` is the body's at its position. -/
 theorem vbgAts_at {n : ℕ} {a : Atom} (h : atOf vbgAts n = some a) :
     stmtsEqb [.atom a] ((vbgBody.drop n).take 1) = true := by
   rw [← B2C.dropR_eq]
-  exact List.all_eq_true.mp ((B2C.allR_eq _ _).symm.trans vbgAts_ok) _ (mem_of_atOf h)
+  have hall := ListK.allK_eq ▸ vbgAts_ok
+  exact List.all_eq_true.mp hall _ (mem_of_atOf h)
 
 /-- The blocks the soundness proofs read off the body, by their position in it. -/
 noncomputable def vbgSlices : List (ℕ × List Stmt) :=
@@ -280,14 +283,16 @@ noncomputable def vbgSlices : List (ℕ × List Stmt) :=
 
 /-- Each block of `vbgSlices` is the body's at its position. -/
 private theorem vbgSlices_ok :
-    B2C.allR (fun p ↦ stmtsEqb p.2 ((B2C.dropR vbgPre p.1).take p.2.length)) vbgSlices = true := by
+    ListK.allK vbgSlices (fun p ↦ stmtsEqb p.2 ((B2C.dropR vbgPre p.1).take p.2.length)) =
+      true := by
   decide +kernel
 
 /-- A block of `vbgSlices` is the body's at its position. -/
 theorem vbgSlices_at {n : ℕ} {blk : List Stmt} (h : atOf vbgSlices n = some blk) :
     stmtsEqb blk ((vbgPre.drop n).take blk.length) = true := by
   rw [← B2C.dropR_eq]
-  exact List.all_eq_true.mp ((B2C.allR_eq _ _).symm.trans vbgSlices_ok) _ (mem_of_atOf h)
+  have hall := ListK.allK_eq ▸ vbgSlices_ok
+  exact List.all_eq_true.mp hall _ (mem_of_atOf h)
 
 /-- An atom of `vbgAts` holds. -/
 theorem vbg_holds_at {C : CallRel} {rd : Reader} {σ : Val} {kret : List E → Prop}

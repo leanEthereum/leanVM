@@ -22,6 +22,7 @@ public import LeanVM.Guest.Memory.LowDef
 public import LeanVM.Guest.B1.Digest.Steps
 public import LeanVM.Guest.B1.Sig.Decide
 import LeanVM.Guest.Value.Bits
+import Mathlib.Tactic.Ring
 
 /-!
 # A child's block, completely

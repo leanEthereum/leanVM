@@ -13,6 +13,7 @@ public import LeanVM.Guest.Hints
 public import LeanVM.Guest.B1.Tables.GroupCert
 import LeanVM.Guest.B1.Placement.Kappas
 import Mathlib.Data.List.GetD
+import Mathlib.Algebra.Order.BigOperators.Group.Finset
 
 /-!
 # Group orders

@@ -11,6 +11,7 @@ import LeanVM.Guest.B1.Da.LevelsChk1
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.da_levels__L
 public import LeanVM.Guest.B1.Da.LevelsTab
+import Mathlib.Tactic.Ring
 
 /-!
 # `da_levels`, sound

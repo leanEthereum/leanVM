@@ -410,14 +410,75 @@ def ctx_line(f):
                    f'code.instructionCount\n')
 
 
+def trie_lit(entries, val):
+    """The literal `Exec.Trie` of `entries` (key to value): key `0` at the root, `2m + 1` at key `m`
+    of the left child, `2m + 2` at the right one's, a node on each key's path and nowhere else
+    (`Check.trieGo`'s, and `Bridge.buildT`'s of a list)."""
+    def build(es):
+        if not es:
+            return '.nil'
+        here, left, right = None, [], []
+        for k, v in es:
+            if k == 0:
+                here = v
+            elif k % 2 == 1:
+                left.append((k // 2, v))
+            else:
+                right.append((k // 2 - 1, v))
+        v = 'none' if here is None else f'(some {val(here)})'
+        return f'(.node {v} {build(left)} {build(right)})'
+    return build(sorted(entries.items()))
+
+
+def wrap(text, width=100, ind='    '):
+    """`text` broken at spaces into lines of at most `width`: writing a module's `.ilean` costs
+    each reference its line's length."""
+    out, line = [], ''
+    for w in text.split(' '):
+        if line and len(line) + 1 + len(w) > width:
+            out.append(line)
+            line = ind + w
+        else:
+            line = f'{line} {w}' if line else w
+    return '\n'.join(out + [line])
+
+
+def lit_defs(f):
+    """`alignCtx` with its tables written out (`alignLit`): the cells packed (`Bridge.packGo`) as
+    `Bridge.buildT`'s trie, the fixed cells, call sites, table jumps and callees' entries as
+    `Bridge.trieOf`'s, the rest as in `alignCtx`; one definition, built as a term (`data%`)."""
+    k, F = f['key'], f['F']
+    pk, _, last = pack_st(f['locs'])
+    hexs = lambda n: packedlit.nat_hex(n) if n >= 1 << 64 else str(n)
+    pc = lambda v: f'(.k {v[1]} {v[2]})' if v[0] == 'k' else f'(.fpg {v[1]})'
+    site = lambda s: f'⟨{nums(s[0])}, {nums(s[1])}, {s[2]}, {s[3]}, {s[4]}⟩'
+    arm = lambda a: f'({a[0]}, {a[1]})'
+    ents = {e: data.fn_id(n) for n, e in f['ents']}
+    cells = '[' + ', '.join(f'({v}, {c})' for v, c in f['extra']) + ']'
+    main = 'true' if f['main'] else 'false'
+    fields = [trie_lit(dict(enumerate(pk + [last])), hexs), 'true', cells, '(code.entryPc)', main,
+              trie_lit(F['stat'], pc), trie_lit(F['sites'], site), trie_lit(F['arms'], arm),
+              '(Data.powTree)', '(Data.jtTrie)', trie_lit(ents, str), '(CoreMode.haltPc)',
+              '(code.instructionCount)', '1048576', '(plumb.nxt)']
+    return wrap(f'noncomputable def Fn.«{k}».alignLit : Bridge.AlignCtx := data% '
+                f'⟨{", ".join(fields)}⟩') + '\n'
+
+
 def render(pack, fns):
     ctxs = [ctx_line(f) for f in fns]
-    return (HEAD(mod=f'LeanVM.Guest.Bridge.Align.«{pack}»',
-                        what=f"The alignment contexts of the compiled functions of pack {pack[1:]}; their alignment "
-                             "follows from their pairings (`CoreMode/AlignOk/`).")
-            + imports([m for f in fns for m in bases(f, pack)] + [glue_a(f['key']) for f in fns])
+    what = (f"The alignment contexts of the compiled functions of pack {pack[1:]}, with their "
+            "tables written out (`alignLit`); their alignment follows from their pairings "
+            "(`CoreMode/AlignOk/`).")
+    metas = ['LeanVM.Guest.DataLit', 'LeanVM.Guest.KernelLit', 'LeanVM.Guest.Packed.NatLit']
+    mods = [m for f in fns for m in bases(f, pack)] + [glue_a(f['key']) for f in fns]
+    # each table built once, here, where each check reading it would build it again
+    eqs = ''.join(f'kernel_rfl Fn.«{f["key"]}».alignLit_eq :\n'
+                  f'  Fn.«{f["key"]}».alignCtx = Fn.«{f["key"]}».alignLit\n' for f in fns)
+    return (HEAD(mod=f'LeanVM.Guest.Bridge.Align.«{pack}»', what=what)
+            + imports(mods).rstrip('\n') + ''.join(f'\nmeta import {m}' for m in metas) + '\n'
             + '\nnamespace LeanVM.Guest\n\n@[expose] public section\n\n'
-            + ''.join(c for _, c in ctxs) + '\nend\n\nend LeanVM.Guest\n')
+            + ''.join(c for _, c in ctxs) + ''.join(lit_defs(f) for f in fns)
+            + '\nend\n\npublic section\n\n' + eqs + '\nend\n\nend LeanVM.Guest\n')
 
 
 def cur_lit(c):
@@ -607,6 +668,7 @@ def run(check):
             fails.append((key, str(e)))
             continue
         f = dict(key=key, j=A['j'], extra=extra, main=F['name'] == 'main', ents=sorted(ents.items()),
+                 F=F, locs=B['locs'],
                  entk=[(n, key_by_name[n], bundles[key_by_name[n]]['pack']) for n in sorted(ents, key=data.fn_id)],
                  core_pack=core_pack.get(key))
         if cuts:

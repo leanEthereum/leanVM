@@ -8,6 +8,9 @@ module
 
 public import LeanVM.Guest.B1.Whir.Flat
 import LeanVM.Guest.B1.Common.Basic
+import Mathlib.Tactic.Ring
+public import Mathlib.Algebra.BigOperators.Group.Finset.Defs
+import Mathlib.Algebra.BigOperators.Group.Finset.Basic
 
 /-!
 # The out-of-domain weights

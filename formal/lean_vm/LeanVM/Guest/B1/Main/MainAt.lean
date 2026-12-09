@@ -23,6 +23,9 @@ import LeanVM.Guest.B1.Digest.Range
 import LeanVM.Guest.B1.Main.Interface
 import LeanVM.Guest.Value.Bits
 import LeanVM.Guest.Value.FieldBits
+import Mathlib.Order.SuccPred.Nat
+import Mathlib.Tactic.NormNum
+import Mathlib.Tactic.IntervalCases
 
 /-!
 # `main`, placed

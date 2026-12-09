@@ -11,6 +11,7 @@ public import Statement.LeanVmGuest
 public import Statement.LeanSphincs
 import LeanVM.Protocol.KeccakHash
 import LeanVM.Semantics.Lemmas
+import Common.FieldLaws
 
 /-!
 # The statement's digest binds
@@ -65,7 +66,7 @@ theorem length_eBytes (x : E) : (E.toBytes x).length = 16 := rfl
 
 theorem eBytes_inj {x y : E} (h : E.toBytes x = E.toBytes y) : x = y := by
   obtain ⟨h1, h2⟩ := List.append_inj h rfl
-  apply CompPoly.Extension.Ext.ext
+  apply E.ext
   rintro ⟨i, hi⟩
   match i, hi with
   | 0, _ => exact kBytes_inj h1

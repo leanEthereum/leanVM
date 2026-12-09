@@ -12,6 +12,9 @@ public import LeanVM.Guest.B1.Tables.FlatLift
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.verify_bus_gkr
 public import LeanVM.Guest.Data.NameStrings
+import Mathlib.Tactic.IntervalCases
+import Mathlib.Tactic.Ring
+import Mathlib.Algebra.BigOperators.Ring.List
 
 /-!
 # `verify_bus_gkr` flat, and its buffers

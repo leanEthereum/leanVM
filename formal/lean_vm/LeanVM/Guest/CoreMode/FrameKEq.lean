@@ -7,6 +7,7 @@ public import LeanVM.Guest.Pow
 import LeanVM.Guest.TrieExact
 import LeanVM.Guest.Bridge.JumpCellsPack
 import LeanVM.Guest.Bridge.AlignRun
+import Mathlib.Data.Nat.Bitwise
 
 /-!
 # The kernel's frame walk is the frame walk

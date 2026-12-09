@@ -13,6 +13,8 @@ import LeanVM.Guest.Data.ValNames.verify_tables
 public import LeanVM.Guest.B1.Tables.VtC.Hon
 import LeanVM.Guest.B1.Tables.VtC.ZBase
 import Mathlib.Logic.Equiv.PartialEquiv
+import Mathlib.Tactic.Ring
+import Mathlib.Tactic.NormNum
 
 /-!
 # The loads, inside buffers

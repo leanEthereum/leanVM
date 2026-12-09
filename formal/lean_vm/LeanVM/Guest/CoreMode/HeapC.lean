@@ -14,6 +14,7 @@ public import LeanVM.Guest.Memory.SelArm
 import LeanVM.Guest.TrieFacts
 public import LeanVM.Guest.Memory.Static
 public import LeanVM.Guest.Memory.Fresh
+import Mathlib.Algebra.Order.Group.Nat
 
 /-!
 # The heap check with calls and loops

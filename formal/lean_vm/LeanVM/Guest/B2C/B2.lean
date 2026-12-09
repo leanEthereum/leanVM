@@ -15,6 +15,9 @@ import all LeanVM.Guest.Data.Functions
 public import LeanVM.Guest.Data.NameStrings
 public import LeanVM.Guest.JumpTable
 import LeanVM.Guest.SoundFacts
+import Mathlib.Algebra.Order.BigOperators.Group.List
+import Mathlib.Algebra.Order.Group.Nat
+import Common.FieldLaws
 
 /-!
 # B2's completeness

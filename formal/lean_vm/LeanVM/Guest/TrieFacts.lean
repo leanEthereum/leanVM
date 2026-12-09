@@ -7,6 +7,7 @@
 module
 
 public import LeanVM.Guest.Check
+import Mathlib.Tactic.Ring
 
 /-!
 # Reading a trie after a store

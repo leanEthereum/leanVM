@@ -17,6 +17,8 @@ import LeanVM.Guest.B1.Bits.GrindData
 import LeanVM.Guest.B1.Common.Vc
 import Mathlib.Data.List.GetD
 import Mathlib.Logic.Equiv.PartialEquiv
+import Mathlib.Tactic.Ring
+import Mathlib.Tactic.Positivity
 
 /-!
 # The fold rounds at fixed values

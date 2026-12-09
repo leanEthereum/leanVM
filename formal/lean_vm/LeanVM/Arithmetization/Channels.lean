@@ -13,6 +13,7 @@ public import Clean.Circuit.Basic
 public import Clean.Utils.Tactics.ProvableStructDeriving
 public import Mathlib.Data.Nat.Log
 import LeanVM.GetElemDecide
+import Mathlib.Tactic.IntervalCases
 
 @[expose] public section
 
@@ -60,7 +61,7 @@ needs (`DEREF`'s flag pair must be a store mode's) and which `Soundness.Bytecode
 from the lookup theorem together with the strong fact, that the entry is the program's at the
 pulled counter. The state pull carries no guarantee: a pulled state need not be reachable, since a
 balanced witness may hold closed walks disjoint from the run, and what the state channel yields is
-the walk decomposition of `Soundness.Walk` (issue #10). Pushes carry no
+the walk decomposition of `Soundness.Theorem` (issue #10). Pushes carry no
 guarantee; what a push must satisfy is the emitting component's `Spec`.
 
 **Direction as data.** Clean tags every interaction with a direction: a pull of multiplicity `1`

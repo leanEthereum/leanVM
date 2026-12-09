@@ -558,8 +558,15 @@ def gen():
                          f'Bridge.allocRest alignCtx fs core.loop plumb core.body code.code Fn.«{k}».advice = true',
                          'rw [alignCtxEq]\napply Bridge.allocRest_of_K\ndecide +kernel')] + body_thm(j, k) + fr_thm(j, k)
             # the four checks with the witness and computed hints' in one command (`Bridge/ChkLit.lean`)
-            return ['bridge_chk%% «%s» [%s] (%s)%s\n' % (k, ', '.join('«%s»' % lk[c][0] for c in frd[j][0]), ctxs[k][0],
-                                                     ' fast' if pair.by_trie(k, cores, bund) else '')]
+            # a context of its pack's module has its tables written out (`alignLit`, `align.py`),
+            # its cell trie read by the witness and computed hints' checks; another's builds the
+            # trie when `fast`
+            if not os.path.isdir(os.path.join(data.ROOT, 'Bridge', 'AlignCtx', k)):
+                opt = ' lit'
+            else:
+                opt = ' fast' if pair.by_trie(k, cores, bund) else ''
+            cs = ', '.join('«%s»' % lk[c][0] for c in frd[j][0])
+            return ['bridge_chk%% «%s» [%s] (%s)%s\n' % (k, cs, ctxs[k][0], opt)]
         body = data.fn_thms([t for j, k in jks for t in thm1(j, k)])
         files[os.path.join(OUT, mod.split('AllocChk.')[1].strip('«»') + '.lean')] = (
             HEAD(mod=mod, what="The kernel's checks that compiled functions' allocation hints pass the check.")

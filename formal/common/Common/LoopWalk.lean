@@ -2,8 +2,6 @@ module
 
 public import Mathlib.GroupTheory.Perm.Basic
 public import Mathlib.Basic.ENNReal.BigOperators
-public import Mathlib.Basic.ENNReal.Operations
-public import Mathlib.Tactic.Ring
 
 @[expose] public section
 

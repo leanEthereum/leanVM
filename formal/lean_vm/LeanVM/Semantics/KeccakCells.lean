@@ -12,6 +12,7 @@ public import Statement.LeanIsa
 public import LeanVM.Facts.IsaWith
 import LeanVM.KernelRfl
 import LeanVM.Parameters.Field
+import Mathlib.Tactic.FinCases
 
 /-!
 # The cells of `KECCAK`

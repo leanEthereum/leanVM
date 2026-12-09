@@ -7,6 +7,7 @@
 module
 
 public import LeanVM.Guest.B1.Sig.WotsComplete
+import Mathlib.Tactic.IntervalCases
 
 /-!
 # A 64-byte `keccak`, in single-assignment form

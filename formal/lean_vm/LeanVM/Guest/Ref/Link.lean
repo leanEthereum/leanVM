@@ -13,6 +13,8 @@ import LeanVM.Guest.CoreLemmas
 import LeanVM.Guest.Value.KeccakSponge
 public import LeanVM.Guest.Renumber
 import LeanVM.Guest.Value.FieldBits
+import Mathlib.Data.Nat.Bitwise
+import Mathlib.Tactic.FinCases
 
 /-!
 # Linking a core function to a reference function

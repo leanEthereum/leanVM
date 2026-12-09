@@ -16,6 +16,9 @@ import LeanVM.Protocol.KeccakHash
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.verify_sub
 import Mathlib.Data.List.GetD
+import Mathlib.Tactic.FinCases
+import Mathlib.Tactic.IntervalCases
+import Mathlib.Tactic.NormNum
 
 /-!
 # The front of `verify_sub`

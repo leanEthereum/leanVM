@@ -150,20 +150,11 @@ theorem entOkK_eq (X : AlignCtx) (t : ℕ) (f : FnId) : entOkK X t f = X.entOk t
   unfold entOkK AlignCtx.entOk
   cases getF X.ents t <;> rfl
 
-theorem idxsEqK_eq : ∀ (l : List ℕ) (vs : List V), idxsEqK l vs = (l == vs.map (·.idx))
-  | [], [] => rfl
-  | [], _ :: _ => rfl
-  | _ :: _, [] => rfl
-  | x :: l, v :: vs => by
-    show (Nat.beq x v.idx && idxsEqK l vs) = _
-    rw [idxsEqK_eq l vs, List.map_cons, List.cons_beq_cons]
-    rfl
-
 theorem siteAtK_eq (X : AlignCtx) (q : ℕ) (args rets : List V) : siteAtK X q args rets = X.siteAt q args rets := by
   unfold siteAtK AlignCtx.siteAt
   cases getF X.sites q with
   | none => rfl
-  | some s => simp only [idxsEqK_eq, Trie.rec_eq_cond]
+  | some s => simp only [B2C.natsBeqOn_eq, Trie.rec_eq_cond]
 
 theorem fwdJK_eq (X : AlignCtx) (i oc od of : ℕ) : fwdJK X i oc od of = fwdJ X i oc od of := by
   unfold fwdJK fwdJ

@@ -11,6 +11,9 @@ public import LeanVM.Guest.B1.Whir.Loops
 public import LeanVM.Guest.B1.Whir.ResQuery
 public import LeanVM.Guest.QueryRecord
 import Mathlib.Data.List.GetD
+import Mathlib.Tactic.LinearCombination
+import Mathlib.Tactic.Ring
+import Mathlib.Algebra.BigOperators.Ring.Finset
 
 /-!
 # The residual loop

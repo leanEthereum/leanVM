@@ -19,6 +19,7 @@ import LeanVM.Guest.B1.KeccakGkr.FormT
 import LeanVM.Guest.B1.KeccakGkr.PackChain
 import LeanVM.Guest.Value.Bits
 import Mathlib.Data.List.GetD
+import Mathlib.Tactic.IntervalCases
 
 /-!
 `fold_shifts`' statements (`foldT`) compute `foldF`.

@@ -11,10 +11,13 @@ public import LeanVM.Guest.Value.KeccakSponge
 public import LeanVM.Guest.Batch.Def
 public import LeanDa.WithHash
 import LeanDa.Commitment
-public import LeanVM.Guest.WithHash
+public import LeanVM.Guest.KeccakBytes
 import LeanVM.Guest.Value.KeccakEval
 import LeanVM.Parameters.Field
 import Mathlib.Data.List.GetD
+import Mathlib.Tactic.IntervalCases
+import Mathlib.Tactic.FinCases
+import Mathlib.Tactic.NormNum
 
 /-!
 # Baked Keccak constants

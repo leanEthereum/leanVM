@@ -15,6 +15,8 @@ import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.shared_selector_tables
 import LeanVM.Guest.Value.FieldBits
 public import LeanVM.Guest.Data.NameStrings
+import Mathlib.Tactic.IntervalCases
+import Mathlib.Tactic.Ring
 
 /-!
 # `shared_selector_tables`, exact

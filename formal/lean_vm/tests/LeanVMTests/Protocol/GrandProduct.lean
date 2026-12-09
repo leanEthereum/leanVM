@@ -1,6 +1,6 @@
 import LeanVM.Protocol.ToArkLib.GrandProduct
 import LeanVM.Protocol.ToArkLib.Oracles
-import LeanVM.Protocol.Field
+import LeanVM.Protocol.FieldOracle
 import LeanVM.Protocol.Spine.Slots
 import LeanVMTests.Protocol.Toy
 import LeanVM.Protocol.ToArkLib.GrandProductSecurity

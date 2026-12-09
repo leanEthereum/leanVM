@@ -14,6 +14,7 @@ public import LeanVM.Guest.Budget.Bounded
 public import LeanVM.Guest.B1.Tables.FlatAt
 public import LeanVM.Guest.B1.Selectors.ColumnSelector
 import LeanVM.Guest.B1.Tables.FlatAtT
+import Mathlib.Tactic.NormNum
 
 /-!
 # The column selectors, placed

@@ -22,6 +22,7 @@ import LeanVM.Guest.CoreMode.PairHeap
 import LeanVM.Guest.Mode.SoundOp
 import LeanVM.Guest.Bridge.AlignJump
 import LeanVM.Parameters.Field
+import Mathlib.Tactic.IntervalCases
 
 /-!
 # The core route for a loop helper

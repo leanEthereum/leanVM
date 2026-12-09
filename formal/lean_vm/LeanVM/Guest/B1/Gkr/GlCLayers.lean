@@ -18,6 +18,8 @@ import LeanVM.Guest.Data.ValNames.gkr_layers__L
 import LeanVM.Guest.Data.ValNames.gkr_layers__L_loop0
 import LeanVM.Guest.StmtsAppend
 import LeanVM.Guest.Value.Bits
+import Mathlib.Tactic.Ring
+import Mathlib.Tactic.IntervalCases
 
 /-!
 # The radix-four layers' dispatch, completely

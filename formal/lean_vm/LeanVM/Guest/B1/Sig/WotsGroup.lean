@@ -8,6 +8,7 @@
 module
 
 public import LeanVM.Guest.B1.Sig.WotsArm
+import Mathlib.Tactic.IntervalCases
 
 /-!
 # A group's layout

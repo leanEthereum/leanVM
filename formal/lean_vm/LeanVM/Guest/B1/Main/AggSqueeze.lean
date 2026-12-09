@@ -19,6 +19,7 @@ import LeanVM.Guest.B1.Common.Atoms
 import LeanVM.Guest.Value.Bits
 import Mathlib.Logic.Equiv.PartialEquiv
 import Mathlib.Tactic.Continuity
+import Mathlib.Tactic.LinearCombination
 
 /-!
 # `aggregate_claims_loop1` and `aggregate_claims_loop2`

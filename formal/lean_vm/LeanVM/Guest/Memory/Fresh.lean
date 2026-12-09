@@ -10,6 +10,7 @@
 module
 
 public import LeanVM.Guest.Memory.Eval
+import Mathlib.Tactic.SplitIfs
 
 /-!
 # Range-check temporaries
@@ -164,8 +165,8 @@ theorem tmpsList_append : ∀ (ss ss' : List Stmt),
 theorem idxMask_append : ∀ (l l' : List V), idxMask (l ++ l') = idxMask l ||| idxMask l'
   | [], l' => by rw [List.nil_append, idxMask, Nat.zero_or]
   | v :: vs, l' => by
-      rw [List.cons_append, idxMask, idxMask, idxMask_append vs l', Nat.lor_assoc,
-        Nat.lor_comm (idxMask l'), ← Nat.lor_assoc]
+      rw [List.cons_append, idxMask, idxMask, idxMask_append vs l', Nat.or_assoc,
+        Nat.or_comm (idxMask l'), ← Nat.or_assoc]
 
 /-- A range of statements whose temporaries have the indices `ts`, its uses avoiding `all`. -/
 def RangeFresh (ss : List Stmt) (ts all : List ℕ) : Prop :=
@@ -309,8 +310,9 @@ theorem walk1_within : ∀ (s : Stmt), (walk1 σ s).Within (Stmt.uses s) (Stmt.t
             (List.sublist_append_left _ _) (walk_within z)
         · exact Out.within_mono (fun v hv => by simp [Stmt.uses, hv])
             (List.sublist_append_right _ _) (walk_within n)
-  | .match_ x arms => Out.within_mono (fun v hv => by simp [Stmt.uses, hv]) (by rw [Stmt.tmps])
-      (walkArms_within x arms 0)
+  | .match_ x arms =>
+    Out.within_mono (fun v hv => by simp [Stmt.uses, hv])
+      (by rw [Stmt.tmps]; exact List.Sublist.refl _) (walkArms_within x arms 0)
   | .call f args rets => ⟨fun e he v hv => by
       rw [List.mem_singleton] at he; subst he; simpa [Stmt.uses, Ev.uses] using hv, by simp [Ev.tmps]⟩
   | .callIf c f args => by

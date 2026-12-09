@@ -1,6 +1,7 @@
 module
 
 public import Statement.HashSignatures
+public import Mathlib.Algebra.BigOperators.Fin
 
 @[expose] public section
 
@@ -9,7 +10,9 @@ public import Statement.HashSignatures
 
 The statement's `sequenceFin` reads its result at an index directly, for compiled speed; the proofs
 take it, and their own copies of it, in the form `Fin.cases head tail` (`sequenceFin_succ`). The
-lazy random oracle's tables of fresh queries are in `Common.FreshTable`.
+statement sums over `Fin n` as lists (`HashSig.digitSum`, `Sphincs.digestValue`), the proofs with
+Mathlib's `∑` (`digitSum_eq_sum`, `digestValue_eq_sum`). The lazy random oracle's tables of fresh
+queries are in `Common.FreshTable`.
 -/
 
 open HashSig.OverPermutation
@@ -39,5 +42,10 @@ def finHeadTailEquiv (α : Type) (count : Nat) : (α × (Fin count → α)) ≃ 
   right_inv values := by
     funext index
     cases index using Fin.cases <;> simp
+
+/-- A word's digit sum is Mathlib's sum of its digits. -/
+theorem digitSum_eq_sum {n : ℕ} (word : Fin n → HashSig.WinternitzDigit) :
+    HashSig.digitSum word = ∑ i, (word i).val := by
+  rw [HashSig.digitSum, List.sum_ofFn]
 
 end Common

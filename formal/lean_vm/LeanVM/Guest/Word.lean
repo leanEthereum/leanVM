@@ -7,9 +7,9 @@
 
 module
 
-import FastFields.QuadExt
-import FastFields.FieldWords
 public import Statement.Field
+import Common.FieldLaws
+public import Mathlib.Algebra.Group.Monoid
 
 /-!
 # Compile-time words
@@ -51,7 +51,7 @@ def word (c0 c1 : Nat) : E := E.ofLimbs (K.ofBits c0) (K.ofBits c1)
 def litField (n : Nat) : E := word (n % u64Bound) (n / u64Bound % u64Bound)
 
 /-- `acc · b^e`, by square-and-multiply over at most `fuel` bits of `e`. -/
-def powBin {M : Type} [Monoid M] : Nat → M → M → Nat → M
+def powBin {M : Type} [Mul M] : Nat → M → M → Nat → M
   | 0, _, acc, _ => acc
   | f + 1, b, acc, e =>
       if e = 0 then acc else powBin f (b * b) (if e % 2 = 1 then acc * b else acc) (e / 2)
@@ -96,7 +96,7 @@ def gInv : K := gpowK (2 ^ 64 - 2)
 
 /-- The two limbs of a word as natural numbers. -/
 def limbsOf (x : E) : Nat × Nat :=
-  ((x.limb 0).toBitVec.toNat, (x.limb 1).toBitVec.toNat)
+  ((x.limb 0).lane.toNat, (x.limb 1).lane.toNat)
 
 /-- Bit `i < 128` of a word, limb `i / 64` first; `false` past it. -/
 def wordBit (x : E) (i : Nat) : Bool :=

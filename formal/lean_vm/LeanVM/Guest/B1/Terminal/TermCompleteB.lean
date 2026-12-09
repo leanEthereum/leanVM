@@ -17,6 +17,8 @@ public import LeanVM.Guest.B1.Eq.RsPlaced
 import LeanVM.Guest.B1.Terminal.EqPrefixIn
 import LeanVM.Guest.B1.Terminal.HoldsOf
 import LeanVM.Guest.B1.Eq.EqPrefix
+import Mathlib.Algebra.BigOperators.Intervals
+import Mathlib.Tactic.NormNum
 
 /-!
 ## What the terminal's completeness proofs read from `TermPre` on one memory holding the caller's  words.

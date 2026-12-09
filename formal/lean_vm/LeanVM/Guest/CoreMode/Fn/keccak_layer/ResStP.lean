@@ -29,6 +29,7 @@ import LeanVM.Guest.B1.KeccakGkr.LayerSecB
 import LeanVM.Guest.B1.KeccakGkr.PackChain
 import Clean.Circuit.Basic
 import Std.Tactic.BVDecide.Normalize.Prop
+import Mathlib.Tactic.IntervalCases
 
 /-!
 # The pack rounds' cursors

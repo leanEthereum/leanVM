@@ -9,9 +9,13 @@
 module
 
 public import LeanVM.Guest.B1.Sig.InterfaceP
-public import LeanVM.Guest.WithHash
+public import LeanVM.Guest.KeccakBytes
 public import LeanVM.Guest.Value.KeccakLayout
 public import LeanVM.Guest.Value.Tower
+import Mathlib.Tactic.Positivity
+import Mathlib.Tactic.NormNum
+import Mathlib.Tactic.IntervalCases
+import Mathlib.Tactic.Ring
 
 /-!
 # Cells as the schemes' values

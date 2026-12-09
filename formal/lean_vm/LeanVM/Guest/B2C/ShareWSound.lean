@@ -10,6 +10,7 @@ public import LeanVM.Guest.B2C.ShareW
 import LeanVM.Guest.B2C.ShareFacts
 import LeanVM.Guest.B2C.Static
 public import LeanVM.Guest.Memory.Fresh
+import Mathlib.Tactic.NormNum
 
 /-!
 # Facts of the sharing check's pieces

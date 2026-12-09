@@ -15,6 +15,7 @@ import LeanVM.Facts.Layout
 public import LeanVM.Protocol.LeanIsa
 public import LeanVM.Protocol.EndToEnd.Claims
 import LeanVM.Protocol.EndToEnd.Front.LayoutArith
+import Common.Log2Ceil
 
 /-!
 # The verifier's layout is the instance's

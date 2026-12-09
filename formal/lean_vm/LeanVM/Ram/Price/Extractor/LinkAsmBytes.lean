@@ -8,7 +8,7 @@ public import LeanVM.Ram.Extractor.CompiledUpTo
 # Compiled prices: the proof's bytes
 
 What the skeleton's replay pays to pass over the proof's bytes (`ram_compile`,
-`Ram/Extractor/CompiledSponge.lean`), each walk through the equal form the compiler takes
+`Ram/Extractor/CompiledDecode.lean`), each walk through the equal form the compiler takes
 (`Ram/Extractor/Rewrites.lean`, `Ram/Extractor/Lib.lean`):
 
 * a scalar, **`takeScalar_le`**: two words of eight bytes, each taken in one walk

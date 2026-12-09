@@ -2,6 +2,7 @@ module
 
 public import Statement.LeanVmGuest
 import LeanVM.Facts.Encode
+import Mathlib.Data.Nat.Notation
 
 /-!
 # The flat encoders of an execution and of a decoding
@@ -35,13 +36,13 @@ theorem finLoop_eq {β : Type} {n : ℕ} (F : Fin n → List β) (tail : List β
   intro i
   induction h : n - i generalizing i with
   | zero =>
-    rw [hG, dite_eq_right_of_eq_false (by simp only [eq_iff_iff, iff_false, not_lt]; omega),
+    rw [hG, dite_eq_right_of_eq_false (by simp only [eq_iff_iff, iff_false, Nat.not_lt]; omega),
       List.drop_of_length_le (by simp only [List.length_ofFn]; omega)]
     rfl
   | succ k ih =>
     have hi : i < n := by omega
     rw [hG, dite_eq_left_of_eq_true (eq_true hi), ih (i + 1) (by omega)]
-    conv_rhs => rw [List.drop_eq_getElem_cons (by simp only [List.length_ofFn]; exact hi)]
+    conv => rhs; rw [List.drop_eq_getElem_cons (by simp only [List.length_ofFn]; exact hi)]
     simp
 
 /-- A function of `Fin n` is its values' encodings, flattened. -/

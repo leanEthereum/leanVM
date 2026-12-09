@@ -19,6 +19,8 @@ import LeanVM.Guest.B1.Common.Run
 import LeanVM.Guest.Vc
 import Mathlib.Data.List.GetD
 import Mathlib.Logic.Equiv.PartialEquiv
+import Mathlib.Tactic.Ring
+import Mathlib.Tactic.IntervalCases
 
 /-!
 # `verify_tables_loop0`, completely

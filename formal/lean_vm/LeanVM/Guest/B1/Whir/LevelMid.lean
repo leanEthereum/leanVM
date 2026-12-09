@@ -14,6 +14,8 @@ import LeanVM.Guest.B1.Whir.SqLoop
 import LeanVM.Guest.B1.Whir.Run
 import LeanVM.Guest.B1.Fs.Templates
 import Mathlib.Data.List.GetD
+import Mathlib.Tactic.Ring
+import Mathlib.Tactic.IntervalCases
 
 /-!
 # A non-final level, soundly

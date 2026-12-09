@@ -11,6 +11,9 @@ module
 
 public import LeanVM.Protocol.Compile.SpecRules.Leaves
 import Mathlib.Tactic.Bound
+import Mathlib.Algebra.Order.BigOperators.Group.Finset
+import Mathlib.Algebra.BigOperators.Ring.Finset
+import Mathlib.Data.Fintype.BigOperators
 
 /-!
 # Expectations over a group of challenges

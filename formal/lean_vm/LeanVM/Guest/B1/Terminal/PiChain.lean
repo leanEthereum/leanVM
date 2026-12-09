@@ -14,6 +14,8 @@ import LeanVM.Guest.Data.ValNames.check_opening_terminal_loop0
 public import LeanVM.Guest.B1.Common.Basic
 import Mathlib.Data.List.GetD
 import Mathlib.Logic.Equiv.PartialEquiv
+public import Mathlib.Order.Interval.Finset.Nat
+import Mathlib.Algebra.BigOperators.Intervals
 
 /-!
 # The public input's chain

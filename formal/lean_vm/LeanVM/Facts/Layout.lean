@@ -10,6 +10,9 @@ module
 public import Statement.Verifier.Layout
 import LeanVM.ToMathlib.List
 import Mathlib.Data.List.GetD
+import Mathlib.Algebra.BigOperators.Group.List.Basic
+import Mathlib.Algebra.Group.Action.Defs
+import Mathlib.Tactic.Ring
 
 /-!
 # The stack's layout

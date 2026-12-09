@@ -379,7 +379,6 @@ LeanVM/Guest/CoreMode/Fn/column_selector/CsQ.lean check_opening_terminal
 LeanVM/Guest/CoreMode/Fn/child_claim_list_mono/MonoDefs.lean child_claim_list_mono
 LeanVM/Guest/CoreMode/Fn/child_claim_list_mono/MonoReplay.lean@loop0_facts child_claim_list_mono_loop0
 LeanVM/Guest/CoreMode/Fn/child_claim_list_mono/MonoReplay.lean@loop1_facts child_claim_list_mono_loop1
-LeanVM/Guest/CoreMode/Fn/certify_placement/ResCp.lean certify_placement
 LeanVM/Guest/CoreMode/Fn/column_selector/ResCs.lean column_selector__L
 LeanVM/Guest/CoreMode/Fn/verify_bus_gkr/ResGkrL.lean@GlLQ gkr_layer__L_loop0
 LeanVM/Guest/CoreMode/Fn/verify_bus_gkr/ResGkrL.lean@gll_next gkr_layer__L_loop0

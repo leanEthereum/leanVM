@@ -11,6 +11,7 @@ public import LeanVM.Guest.CoreMode.LoopSigP
 import LeanVM.Guest.CoreMode.CoreFacts
 import LeanVM.Guest.Mode.SoundOp
 import LeanVM.Guest.Mode.SoundStep
+import LeanVM.Parameters.Field
 
 /-!
 # A loop helper's pointer runs at a frame

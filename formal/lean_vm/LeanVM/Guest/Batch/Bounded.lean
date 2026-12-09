@@ -8,13 +8,14 @@
 module
 
 public import LeanVM.Guest.Batch.Def
+public import Common.RandomPermutation
 
 /-!
 # The batching on a stream
 
 The random-oracle proof (`Rom.lean`) runs the batching on a proof alone: the count and the
 children read off the stream (`boundedBatchingProgram`), then `batchingAfterChildren`.
-`BatchingStreamSound` is its bound; `Rpm.lean` derives `BatchingSound` from it.
+`BatchingStreamSound` is its bound; `Rpm.lean` derives `BatchingSoundVcv` from it.
 -/
 
 @[expose] public section

@@ -8,6 +8,9 @@
 module
 
 public import LeanVM.Guest.Memory.Fresh
+import Mathlib.Tactic.Conv
+import Mathlib.Tactic.SplitIfs
+import Mathlib.Tactic.Tauto
 
 /-!
 # Positions in a core body
@@ -1011,95 +1014,6 @@ theorem atA_exists : ∀ (t a : ℕ) (bs : List (List Stmt)) (q : ℕ), a ≤ q 
 termination_by structural _ _ bs => bs
 end
 
-/-! ## A run atom is an event -/
-
-theorem pre_ne_stuck {es : List Ev} {o : Out} (h : o.pre es ≠ .stuck) : o ≠ .stuck := by
-  rintro rfl; exact h rfl
-
-theorem evs_pre_right {es : List Ev} {o : Out} {e : Ev} (h : e ∈ o.evs) : e ∈ (o.pre es).evs := by
-  cases o <;> simp_all [Out.pre, Out.evs]
-
-mutual
-/-- **A run atom is an event** of a path that does not get stuck. -/
-theorem runs_atom : ∀ {c : Ctx} {p : ℕ} {ss : List Stmt} {q : ℕ} {a : Core.Atom} {c' : Ctx},
-    AtL c p ss q (.atom a) c' → RunsL σ p ss q → walk σ ss ≠ .stuck → Ev.atom a ∈ (walk σ ss).evs
-  | _, _, _ :: ss, _, _, _, .head .., _, hw => by
-      simp only [walk, walk1, Out.seq] at hw ⊢
-      cases h2 : walk σ ss <;> simp_all [Out.pre, Out.evs]
-  | _, p, s :: ss, q, a, c', .inside h, hr, hw => by
-      have hb := atS_range h
-      simp only [RunsL] at hr
-      rcases hr with hr | ⟨-, hr⟩
-      · simp only [walk] at hw ⊢
-        have h1' := runsS_atom h hr
-        cases h1 : walk1 σ s with
-        | fall es =>
-          have := h1' (by rw [h1]; exact fun h ↦ nomatch h); rw [h1] at this
-          simp only [h1, Out.seq] at hw ⊢
-          cases h2 : walk σ ss <;> simp_all [Out.pre, Out.evs]
-        | ret es vs =>
-          have := h1' (by rw [h1]; exact fun h ↦ nomatch h); rw [h1] at this
-          simpa [h1, Out.seq] using this
-        | stuck => simp [h1, Out.seq] at hw
-      · have := runsL_range hr; omega
-  | _, p, s :: ss, q, a, c', .tail h, hr, hw => by
-      have hb := atL_range h
-      simp only [RunsL] at hr
-      rcases hr with hr | ⟨⟨es, hf⟩, hr⟩
-      · have := runsS_range hr; omega
-      · simp only [walk, hf, Out.seq] at hw ⊢
-        exact evs_pre_right (runs_atom h hr (pre_ne_stuck hw))
-termination_by structural _ _ ss => ss
-
-theorem runsS_atom : ∀ {p : ℕ} {s : Stmt} {q : ℕ} {a : Core.Atom} {c' : Ctx},
-    AtS p s q (.atom a) c' → RunsS σ p s q → walk1 σ s ≠ .stuck → Ev.atom a ∈ (walk1 σ s).evs
-  | p, .ite x z n, q, a, c', .zero h, hr, hw => by
-      have hb := atL_range h
-      simp only [RunsS] at hr
-      rcases hr with rfl | ⟨h0, hr⟩ | ⟨-, hr⟩
-      · omega
-      · simp only [walk1, h0, ↓reduceIte] at hw ⊢
-        exact evs_pre_right (runs_atom h hr (pre_ne_stuck hw))
-      · have := runsL_range hr; omega
-  | p, .ite x z n, q, a, c', .nonzero h, hr, hw => by
-      have hb := atL_range h
-      simp only [RunsS] at hr
-      rcases hr with rfl | ⟨-, hr⟩ | ⟨h0, hr⟩
-      · omega
-      · have := runsL_range hr; omega
-      · simp only [walk1, h0, ↓reduceIte] at hw ⊢
-        exact evs_pre_right (runs_atom h hr (pre_ne_stuck hw))
-  | p, .match_ x arms, q, a, c', .arm h, hr, hw => by
-      have hb := atA_range h
-      simp only [RunsS] at hr
-      rcases hr with rfl | hr
-      · omega
-      · simp only [walk1] at hw ⊢
-        exact runsA_atom h hr hw
-termination_by structural _ s => s
-
-theorem runsA_atom : ∀ {t a : ℕ} {bs : List (List Stmt)} {q : ℕ} {at' : Core.Atom} {c' : Ctx} {x : V} {j : ℕ},
-    AtA t a bs q (.atom at') c' → RunsA σ x j a bs q → walkArms σ x j bs ≠ .stuck →
-      Ev.atom at' ∈ (walkArms σ x j bs).evs
-  | t, a, b :: bs, q, at', c', x, j, .here h, hr, hw => by
-      have hb := atL_range h
-      simp only [RunsA] at hr
-      rcases hr with ⟨h0, hr⟩ | ⟨-, hr⟩
-      · unfold walkArms at hw ⊢
-        simp only [h0, ↓reduceIte] at hw ⊢
-        exact runs_atom h hr hw
-      · have := runsA_range hr; omega
-  | t, a, b :: bs, q, at', c', x, j, .next h, hr, hw => by
-      have hb := atA_range h
-      simp only [RunsA] at hr
-      rcases hr with ⟨-, hr⟩ | ⟨h0, hr⟩
-      · have := runsL_range hr; omega
-      · unfold walkArms at hw ⊢
-        simp only [h0, ↓reduceIte] at hw ⊢
-        exact runsA_atom h hr hw
-termination_by structural _ _ bs => bs
-end
-
 /-! ## A body's values, by position -/
 
 mutual
@@ -1349,7 +1263,7 @@ theorem atA_a_ge {t : ℕ} : ∀ {a : ℕ} {bs : List (List Stmt)} {q : ℕ} {s 
     a ≤ c.a
   | _, _ :: _, _, _, _, .here h => by
       rcases atL_ctx h with rfl | h'
-      · exact le_rfl
+      · exact Nat.le_refl _
       · omega
   | _, _ :: _, _, _, _, .next h => by have := atA_a_ge h; omega
 

@@ -4,6 +4,8 @@ import LeanVM.Protocol.WithHash
 import Common.Linear
 import LeanVM.Protocol.EndToEnd.Complete.Rpm
 import LeanVM.Protocol.EndToEnd.Complete.Fixed
+import LeanVM.Protocol.ExperimentRpm
+import LeanVM.Facts.CommittedSize
 import Mathlib.Tactic.Basify
 import Mathlib.Tactic.ENatToNat
 import Mathlib.Tactic.ReduceModChar
@@ -119,7 +121,7 @@ theorem committedSize_le {prog : LeanIsaProgram} {t : Execution prog} {rf : Regi
   have h3 := height_le h hn .deref
   have h4 := height_le h hn .jump
   have h5 := keccakHeight_le h hn
-  simp only [Execution.committedSize]
+  simp only [Execution.committedSize_eq_clog]
   omega
 
 /-- **The former caps imply the budget**: at most `2^19` steps, `2^23` words of memory and `2^23`
@@ -260,7 +262,7 @@ theorem committedSize_le_of_jumps {prog : LeanIsaProgram} (t : Execution prog)
     (h0 : ∀ op, op ≠ .jump → t.opcodeCount op = 0) {a : ℕ} (hj : 2 ^ Nat.clog 2 (t.opcodeCount
         .jump) ≤ a) :
     t.committedSize ≤ 4 * 2 ^ t.logMemorySize + 2 ^ prog.logSize + 14 * a + 47157 := by
-  simp only [Execution.committedSize, h0 .xor (by decide), h0 .mulNative (by decide),
+  simp only [Execution.committedSize_eq_clog, h0 .xor (by decide), h0 .mulNative (by decide),
     h0 .setConstant (by decide), h0 .deref (by decide), h0 .keccak (by decide),
     Nat.clog_zero_right, pow_zero, show max 0 9 = 9 from rfl]
   omega
@@ -302,16 +304,19 @@ end LeanVMTests.Protocol.EndToEnd.Complete.Small
 
 * **An adaptive adversary**: `oneQuery q` queries `π` or `π⁻¹` once and chooses its rate from the
   answer. It meets the cost hypothesis at `Q = 1` and not at `Q = 0`, so its query is counted, and
-  `completeness_holds` applies to it at `Q = 1`.
+  `completeness_holds_vcv` applies to it at `Q = 1`.
 * **The event is satisfiable**: every choice it makes is in scope (the one-step trace of
   `Completeness.Fixture`).
 * **The bound**: its closed form, at most `2^-255` at `Q = 2^64`, below `1` at `Q = 2^252`, and at
   least `1` from `Q = 2^254`.
+* **The statement's form**: the same adversary in the statement's model (`oneQueryRpm`) meets the
+  statement's cost hypothesis at `Q = 1`, `Completeness` applies to it, and the statement's bound in
+  `Rat` is below `1` at `Q = 2^252`.
 -/
 
 namespace LeanVMTests.Protocol.EndToEnd.Complete.Rpm
 
-open LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Rpm
+open LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.RpmVcv
 open LeanVMTests.Arithmetization.Completeness.Fixture
 open LeanVMTests.Protocol.EndToEnd.Complete.Small
 open Common (PermutationQuery two_pow_mul_inv_pow inv_two_pow_le_of_le inv_two_pow_add_self)
@@ -325,7 +330,7 @@ def choiceOf (y : KeccakState) : CompletenessChoice :=
   ⟨jumpProg, badInput, badTrace, if y[0] % 2 = 0 then 1 else 2⟩
 
 /-- Query `π` or `π⁻¹` once, at `q`, then choose from the answer. -/
-def oneQuery (q : PermutationQuery KeccakState) : CompletenessAdversary :=
+def oneQuery (q : PermutationQuery KeccakState) : CompletenessAdversaryVcv :=
   choiceOf <$> liftM (Common.RandomPermutationOracles.query (.inr q))
 
 /-- **One query.** -/
@@ -352,27 +357,27 @@ theorem choiceOf_valid (y : KeccakState) : (choiceOf y).Valid := by
 
 /-- The end theorem at the adversary, for a query to `π` or to `π⁻¹`. -/
 example (q : PermutationQuery KeccakState) :
-    Pr{let outcome ← completenessExperiment (oneQuery q)}[outcome.1.Valid ∧ outcome.2 = false] ≤
-      completenessBound 1 :=
-  completeness_holds (oneQuery q) 1 (oneQuery_cost q)
+    Pr{let outcome ← completenessExperimentVcv (oneQuery q)}[outcome.1.Valid ∧ outcome.2 = false] ≤
+      completenessBoundVcv 1 :=
+  completeness_holds_vcv (oneQuery q) 1 (oneQuery_cost q)
 
 /-! ### The bound -/
 
 /-- The closed form. -/
-example (Q : ℕ) : completenessBound Q =
+example (Q : ℕ) : completenessBoundVcv Q =
     (Q + 2 ^ 52 : ℝ≥0∞) * (2 : ℝ≥0∞)⁻¹ ^ 320 + (Q + 2 ^ 82 : ℝ≥0∞) ^ 2 * (2 : ℝ≥0∞)⁻¹ ^ 508 :=
   rfl
 
 /-- **At `2^64` queries the bound is at most `2^-255`**: `2^-256 + 2^-268` from the first
 term, at most `2^-342` from the second. -/
-theorem bound_two_pow_64 : completenessBound (2 ^ 64) ≤ (2 : ℝ≥0∞)⁻¹ ^ 255 := by
+theorem bound_two_pow_64 : completenessBoundVcv (2 ^ 64) ≤ (2 : ℝ≥0∞)⁻¹ ^ 255 := by
   have h83 : ((2 ^ 64 : ℕ) + 2 ^ 82 : ℝ≥0∞) ≤ 2 ^ 83 := by exact_mod_cast (by norm_num : _ ≤ _)
   have e : ∀ a b c : ℕ, a + b = c → (2 : ℝ≥0∞) ^ a * (2 : ℝ≥0∞)⁻¹ ^ c = (2 : ℝ≥0∞)⁻¹ ^ b :=
     fun a b _ h ↦ h ▸ two_pow_mul_inv_pow a b
-  calc completenessBound (2 ^ 64)
+  calc completenessBoundVcv (2 ^ 64)
       ≤ (2 : ℝ≥0∞) ^ 64 * (2 : ℝ≥0∞)⁻¹ ^ 320 + (2 : ℝ≥0∞) ^ 52 * (2 : ℝ≥0∞)⁻¹ ^ 320 +
           ((2 : ℝ≥0∞) ^ 83) ^ 2 * (2 : ℝ≥0∞)⁻¹ ^ 508 := by
-        unfold completenessBound
+        unfold completenessBoundVcv
         rw [Nat.cast_pow, Nat.cast_ofNat, add_mul]
         gcongr
         exact_mod_cast h83
@@ -385,16 +390,41 @@ theorem bound_two_pow_64 : completenessBound (2 ^ 64) ≤ (2 : ℝ≥0∞)⁻¹ 
     _ = (2 : ℝ≥0∞)⁻¹ ^ 255 := by
         rw [add_assoc, inv_two_pow_add_self, inv_two_pow_add_self]
 
-example : completenessBound (2 ^ 252) < 1 :=
+example : completenessBoundVcv (2 ^ 252) < 1 :=
   completenessBound_lt_one le_rfl
 
 /-- **From `2^254` queries the bound is at least `1`**: the stated range is within a factor of
 `4` of where the bound stops saying anything. -/
 theorem one_le_bound_of_two_pow_254_le {Q : ℕ} (hQ : 2 ^ 254 ≤ Q) :
-    1 ≤ completenessBound Q := by
+    1 ≤ completenessBoundVcv Q := by
   refine le_add_left (Common.one_le_mul_inv_two_pow ?_)
   calc (2 : ℝ≥0∞) ^ 508 = ((2 : ℝ≥0∞) ^ 254) ^ 2 := by rw [← pow_mul]
     _ ≤ ((Q : ℝ≥0∞) + 2 ^ 82) ^ 2 :=
         pow_le_pow_left₀ bot_le (le_trans (by exact_mod_cast hQ) le_self_add) 2
+
+/-! ### The statement's form -/
+
+/-- `oneQuery` in the statement's model, at a query to `π`. -/
+def oneQueryRpm (x : KeccakState) : CompletenessAdversary :=
+  choiceOf <$> (Rpm.Free.ask (Rpm.Query.permutation (.forward x)) : Rpm.Comp KeccakState)
+
+/-- **One query**, at the statement's cost. -/
+theorem oneQueryRpm_cost (x : KeccakState) :
+    (oneQueryRpm x).QueryCostAtMost Rpm.permutationCallCost 1 := by
+  show Rpm.Free.QueryCostAtMost _
+    (.query (Rpm.Query.permutation (.forward x)) fun r ↦ .pure (choiceOf r)) 1
+  simp [Rpm.Free.QueryCostAtMost, Rpm.permutationCallCost]
+
+/-- The statement's end theorem at the adversary. -/
+example (x : KeccakState) :
+    Rpm.Pr (Rpm.run (completenessExperiment (oneQueryRpm x)))
+        (fun outcome ↦ outcome.1.Valid ∧ outcome.2 = false) ≤ completenessBound 1 :=
+  completeness_of_vcv completeness_holds_vcv (oneQueryRpm x) 1 (oneQueryRpm_cost x)
+
+set_option exponentiation.threshold 512 in
+/-- The statement's bound, below `1` at `2^252` queries. -/
+example : completenessBound (2 ^ 252) < 1 := by
+  unfold completenessBound
+  norm_num
 
 end LeanVMTests.Protocol.EndToEnd.Complete.Rpm

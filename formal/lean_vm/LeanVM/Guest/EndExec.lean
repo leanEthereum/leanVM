@@ -143,7 +143,7 @@ theorem aggregate_complete_exec (G : ExecGaps Ks Km E0 X Pro) {iv : Digest256} {
             guestProgram (publicInputOf (statementDigest iv s)) t ρ fuel}[v = false] ≤
           completenessError fuel + rpmError (completenessPermCalls fuel) := by
   obtain ⟨t, he, hv, hsz⟩ := execute_guest_complete G iv s w hrel hlim hok hbudget
-  exact ⟨t, he, hv, fun _ _ hρ hfuel ↦ Rpm.completenessRpm hv hsz hρ hfuel⟩
+  exact ⟨t, he, hv, fun _ _ hρ hfuel ↦ RpmVcv.completenessRpm hv hsz hρ hfuel⟩
 
 end
 

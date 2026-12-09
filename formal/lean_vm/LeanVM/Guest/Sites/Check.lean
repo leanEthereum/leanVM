@@ -3,6 +3,9 @@ module
 public import LeanVM.Guest.Glob
 public import LeanVM.Guest.CheckSound
 import all LeanVM.Guest.Glob
+import Mathlib.Util.CompileInductive
+import Mathlib.Tactic.Conv
+import Batteries.Tactic.Init
 
 /-!
 # The readers' frame reads, resolved to cells
