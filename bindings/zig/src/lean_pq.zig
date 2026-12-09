@@ -2,9 +2,9 @@
 //! the VRF tree of the consensus `pq` feature.
 //!
 //! leanXMSS is stateful: a key signs at `2^32` leaf indices, and must never sign two different
-//! messages at the same leaf index. leanSPHINCS is stateless: a key, under leanSPHINCS's standard
-//! profile, signs at most 340,000 messages. Building a key hashes the first `2^10` one-time keys of
-//! the top tree, which it keeps for signing.
+//! messages at the same leaf index. leanSPHINCS is stateless: a key signs at most 340,000
+//! messages. Building a key, and each signature, hashes the first `2^10` one-time keys of the top
+//! tree, about 565 thousand Keccak permutations.
 //! Public keys and messages are 36 bytes; signatures are fixed-size byte arrays. Secret keys, VRF
 //! keys and aggregates own native handles, shared by every copy of the struct: `deinit` one copy
 //! once, then use none.

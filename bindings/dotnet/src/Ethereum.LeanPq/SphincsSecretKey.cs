@@ -1,10 +1,10 @@
 namespace Ethereum.PostQuantum;
 
 /// <summary>
-/// A stateless leanSPHINCS secret key: its 32-byte seed, under leanSPHINCS's standard profile. It
-/// signs at most 340,000 messages, and signing is deterministic. Building a key hashes the first
-/// 2^10 one-time keys of the top tree, which it keeps for signing. Dispose it promptly to release
-/// its native allocation.
+/// A stateless leanSPHINCS secret key: its 32-byte seed. It signs at most 340,000 messages, and
+/// signing is deterministic. Building a key, and each signature, hashes the first 2^10 one-time
+/// keys of the top tree, about 565 thousand Keccak permutations. Dispose it promptly to release its
+/// native allocation.
 /// </summary>
 public sealed unsafe class SphincsSecretKey : IDisposable
 {

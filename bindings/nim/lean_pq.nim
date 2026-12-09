@@ -2,9 +2,9 @@
 ##
 ## - **leanXMSS** is stateful: a key signs at `2^32` leaf indices, and must never sign two
 ##   different messages at the same leaf index.
-## - **leanSPHINCS** is stateless: a key, under leanSPHINCS's standard profile, signs at most
-##   340,000 messages, and signing is deterministic. Building a key hashes the first `2^10`
-##   one-time keys of the top tree, which it keeps for signing.
+## - **leanSPHINCS** is stateless: a key signs at most 340,000 messages, and signing is
+##   deterministic. Building a key, and each signature, hashes the first `2^10` one-time keys of
+##   the top tree, about 565 thousand Keccak permutations.
 ## - **VRF** builds the full tree from the seed by default. `initPruned` takes an explicit testnet range.
 ##
 ## Public keys and messages are 36 bytes; signatures are fixed-size byte arrays. Fallible calls

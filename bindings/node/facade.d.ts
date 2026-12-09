@@ -79,9 +79,9 @@ export declare class XmssSecretKey {
 export declare function xmssVerify(publicKey: Buffer, message: Buffer, signature: Buffer): void
 
 /**
- * A stateless leanSPHINCS secret key, under leanSPHINCS's standard profile. It signs at most 340,000
- * messages, deterministically. Building a key hashes the first `2^10` one-time keys of the top tree,
- * which it keeps for signing.
+ * A stateless leanSPHINCS secret key. It signs at most 340,000 messages, deterministically. Building
+ * a key, and each signature, hashes the first `2^10` one-time keys of the top tree, about 565
+ * thousand Keccak permutations.
  */
 export declare class SphincsSecretKey {
   private constructor()
