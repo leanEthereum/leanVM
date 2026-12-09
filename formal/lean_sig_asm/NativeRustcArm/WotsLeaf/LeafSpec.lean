@@ -5,10 +5,10 @@ public import NativeRustcArm.WotsLeaf.Frame
 /-!
 # The leaf region's statement
 
-From `b37` (the 72 chain ends at `F + 1800`, the frame as the chains leave it) the machine reaches
-the shared epilogue `b35` with the output holding `1`, the 72 digits and the leaf, the hash of
-`PK.seed`, the address of type 1 and the ends (`LeafSpec`). `LeafIn`: the state at `b37`;
-`LeafOut`: the state at `b35`.
+From `b35` (the 36 chain ends at `F + 832`, the frame as the chains leave it) the machine reaches
+the shared epilogue `b33` with the output holding `1`, the 36 digits and the leaf, the hash of
+`PK.seed`, the address of type 1 and the ends (`LeafSpec`). `LeafIn`: the state at `b35`;
+`LeafOut`: the state at `b33`.
 -/
 
 namespace NativeRustcArm.WotsLeaf
@@ -20,20 +20,21 @@ open NativeRustc NativeRustcArm.Sym NativeRustcArm.Sphincs.WotsLeaf
 section
 variable [Labels]
 
-/-- At `b37`, with the chain ends `E` (the 72 ends, 18 bytes each) at `F + 1800`. -/
+/-- At `b35`, with the chain ends `E` (the 36 ends, 18 bytes each) at `F + 832`. -/
 structure LeafIn (m0 m : MachineData) (E : List UInt8) : Prop where
-  len : E.length = 1296
+  len : E.length = 648
   sp : m.regs.SP.toBitVec = frA m0
-  x20 : (m.regs.getXReg .X20).toBitVec = seedA m0
-  x26 : (m.regs.getXReg .X26).toBitVec = frA m0 + BitVec.ofNat 64 3184
-  c384 : BytesAt m.dmem (frA m0 + BitVec.ofNat 64 384) (wordB (outA m0))
+  x26 : (m.regs.getXReg .X26).toBitVec = frA m0 + BitVec.ofNat 64 832
+  x28 : (m.regs.getXReg .X28).toBitVec = frA m0 + BitVec.ofNat 64 1568
+  c80 : BytesAt m.dmem (frA m0 + BitVec.ofNat 64 80) (wordB (outA m0))
+  c136 : BytesAt m.dmem (frA m0 + BitVec.ofNat 64 136) (wordB (seedA m0))
   slots : ∀ p ∈ slotList, BytesAt m.dmem (frA m0 + BitVec.ofNat 64 p.1)
     (wordB (m0.regs.getXReg p.2).toBitVec)
-  c28 : BytesAt m.dmem (frA m0 + BitVec.ofNat 64 28) (layerW (keyOfMem m0.dmem (keyA m0)).layer)
-  c16 : BytesAt m.dmem (frA m0 + BitVec.ofNat 64 16) (Sphincs.be64 (keyOfMem m0.dmem (keyA m0)).tree)
-  c12 : BytesAt m.dmem (frA m0 + BitVec.ofNat 64 12) (Sphincs.be32 (keyOfMem m0.dmem (keyA m0)).leaf)
-  digits : BytesAt m.dmem (frA m0 + BitVec.ofNat 64 432) (digOf m0)
-  ends : BytesAt m.dmem (frA m0 + BitVec.ofNat 64 1800) E
+  c20 : BytesAt m.dmem (frA m0 + BitVec.ofNat 64 20) (layerW (keyOfMem m0.dmem (keyA m0)).layer)
+  c8 : BytesAt m.dmem (frA m0 + BitVec.ofNat 64 8) (Sphincs.be64 (keyOfMem m0.dmem (keyA m0)).tree)
+  c16 : BytesAt m.dmem (frA m0 + BitVec.ofNat 64 16) (Sphincs.be32 (keyOfMem m0.dmem (keyA m0)).leaf)
+  digits : BytesAt m.dmem (frA m0 + BitVec.ofNat 64 148) (digOf m0)
+  ends : BytesAt m.dmem (frA m0 + BitVec.ofNat 64 832) E
   rc : BytesAt m.dmem rcAddr rcBytes
   same : SameOutside m0.dmem m.dmem (ChgW m0)
   kept : Kept m0.dmem m.dmem
@@ -52,12 +53,12 @@ end
 section
 variable [Host]
 
-/-- **The leaf region**: from `b37` with the chain ends to `b35`. -/
+/-- **The leaf region**: from `b35` with the chain ends to `b33`. -/
 def LeafSpec : Prop :=
   ∀ {k : Nat}, Placed code k → Callees → ∀ {m0 m : MachineData} {E : List UInt8}, WotsLeafPre m0 →
     LeafIn m0 m E →
-    Eventually (step1 Host.exe) (fun st ↦ st.pc = Host.addrOf (k + b35Offset) ∧ LeafOut m0 st.data E)
-      ⟨m, Host.addrOf (k + b37Offset)⟩
+    Eventually (step1 Host.exe) (fun st ↦ st.pc = Host.addrOf (k + b33Offset) ∧ LeafOut m0 st.data E)
+      ⟨m, Host.addrOf (k + b35Offset)⟩
 
 end
 
