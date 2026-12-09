@@ -14,9 +14,11 @@ use isa::{CompiledProgram, DerefMode, KeccakFlags, Op, Program, Prover, RHint};
 use stable_lean_vm_core::StableProver;
 use verifier::E;
 
+// The verifier's layout tests read the flags this file does not.
+#[allow(dead_code)]
 #[path = "../../crates/verifier/tests/support/keccak_model.rs"]
 mod keccak_model;
-use keccak_model::{Rng, cell_lanes, le, value, window};
+use keccak_model::{Flags, Rng, cell_lanes, input, le, message_limb, unread, value};
 
 /// The proofs `P` gives, the three leaves', the node's and the second-level node's, then why it refuses a
 /// forged signature.
@@ -406,62 +408,12 @@ fn case(rng: &mut Rng, fl: KeccakFlags) -> Case {
     } else {
         (None, [0u64; 25])
     };
-    let pv = value(&prev);
-    let mut hinted = [0u8; 18];
-    let hinted_len = if fl.enc { 4 } else { 18 };
-    for b in &mut hinted[..hinted_len] {
-        *b = rng.next() as u8;
-    }
-    let mut a: [u64; 25] = std::array::from_fn(|l| match l {
-        0..17 => rng.next(),
-        _ if fl.cont => prev[l],
-        _ => 0,
-    });
-    let lo16 = |x: u64| x & 0xffff;
-    let lo32 = |x: u64| x & 0xffff_ffff;
-    let mid = |x: u64| x & 0x0000_ffff_ffff_0000;
-    if fl.start || fl.node_r {
-        (a[5], a[6], a[7]) = (le(&hinted[..8]), le(&hinted[8..16]), a[7] & !0xffff | le(&hinted[16..]));
-    }
-    if fl.node_l {
-        a[7] = le(&pv[16..]) | le(&hinted[..6]) << 16;
-        (a[8], a[9]) = (le(&hinted[6..14]), a[9] & !0xffff_ffff | le(&hinted[14..]));
-    }
-    if fl.enc {
-        a[7] = a[7] & !mid(u64::MAX) | le(&hinted[..4]) << 16;
-    }
-    if fl.dig {
-        (a[0], a[1], a[2]) = (le(&hinted[..8]), le(&hinted[8..16]), a[2] & !0xffff | le(&hinted[16..]));
-    }
+    let model = Flags::of(fl.word().expect("a valid flag word"));
+    let (a, hinted, _) = input(rng, model, &prev);
     let imm = rng.next();
-    // Under `sh_s`, cell 2's high limb is `x^(8 - s)` times lane 4 read big endian.
-    let shifted = fl
-        .shift
-        .map(|s| (verifier::K(1 << (8 - s)) * verifier::K(a[4].swap_bytes())).0);
-    let unread = |c: usize| (c == 0 && fl.dig) || (c == 3 && (fl.start || fl.node_r)) || (c == 4 && fl.node_l);
     let mut cells = [None; 9];
-    for (c, cell) in cells.iter_mut().enumerate().filter(|(c, _)| !unread(*c)) {
-        let mut limb = |lane: Option<usize>, high: bool| -> u64 {
-            let Some(l) = lane else {
-                // The fill limb: free, but zero under a stream write.
-                return if fl.sw.is_some() { 0 } else { rng.next() };
-            };
-            let term = match (c, high) {
-                (2, false) if fl.kp => a[3].swap_bytes(),
-                (2, true) => shifted.unwrap_or(a[l]),
-                (4, false) if fl.start => a[7] ^ lo16(a[7]),
-                (3, _) if fl.chain || fl.node_l => a[l] ^ if high { prev[1] } else { prev[0] },
-                (4, false) if fl.chain => a[7] ^ lo16(prev[2]) ^ if fl.enc { mid(a[7]) } else { 0 },
-                (5, false) if fl.node_l => a[9] ^ lo32(a[9]),
-                (4, false) if fl.node_r => a[7] ^ lo16(a[7]) ^ window(&pv, -2),
-                (4, true) if fl.node_r => a[8] ^ window(&pv, 6),
-                (5, false) if fl.node_r => a[9] ^ window(&pv, 14),
-                (1, false) if fl.dig => a[2] ^ lo16(a[2]),
-                _ => a[l],
-            };
-            let cont = if fl.cont { prev[l] } else { 0 };
-            term ^ cont ^ if c == 2 && high { imm } else { 0 }
-        };
+    for (c, cell) in cells.iter_mut().enumerate().filter(|(c, _)| !unread(model, *c)) {
+        let mut limb = |lane, high| message_limb(model, &a, &prev, imm, c, lane, high, rng.next());
         let (lo, hi) = cell_lanes(fl.in_odd, c);
         *cell = Some((limb(lo, false), limb(hi, true)));
     }
@@ -475,10 +427,13 @@ fn case(rng: &mut Rng, fl: KeccakFlags) -> Case {
         out = [0, 16].map(|at| Some((le(&bytes[at..at + 8]), le(&bytes[at + 8..at + 16]))));
     } else {
         out[0] = fl.w0.then_some((h[0], h[1]));
-        out[1] = fl.w1.then_some(if fl.trunc { (lo16(h[2]), 0) } else { (h[2], h[3]) });
+        out[1] = fl
+            .w1
+            .then_some(if fl.trunc { (h[2] & 0xffff, 0) } else { (h[2], h[3]) });
     }
-    let free = fl.start || fl.node_l || fl.node_r || fl.dig || fl.enc;
-    let hint = free.then(|| [(le(&hinted[..8]), le(&hinted[8..16])), (le(&hinted[16..]), 0)]);
+    let hint = model
+        .free()
+        .then(|| [(le(&hinted[..8]), le(&hinted[8..16])), (le(&hinted[16..]), 0)]);
     Case {
         flags: fl,
         cells,

@@ -985,61 +985,9 @@ mod tests {
     // The KECCAK table's flushes and constraints on rows built from `doc/leanvm/body/02-vm-specification.tex` read
     // independently of `flushes_keccak` and `keccak_constraints`: the expected accesses, and the input bits a row
     // leaves free.
-    use super::keccak_model::{Rng, cell_lanes, le, value, window};
-
-    /// A flag word, read by name.
-    #[derive(Clone, Copy, Debug)]
-    struct Flags {
-        odd: bool,
-        w0: bool,
-        w1: bool,
-        trunc: bool,
-        more: bool,
-        cont_even: bool,
-        cont_odd: bool,
-        kp: bool,
-        start: bool,
-        chain: bool,
-        node_l: bool,
-        node_r: bool,
-        shift: Option<usize>,
-        dig: bool,
-        sw: Option<usize>,
-        enc: bool,
-    }
+    use super::keccak_model::{Flags, Rng, cell_lanes, input, le, message_limb, unread, value};
 
     impl Flags {
-        fn of(word: u64) -> Self {
-            let f = |k: usize| word >> k & 1 == 1;
-            let one = |base: usize| (0..8).find(|&s| f(base + s));
-            Self {
-                odd: f(0),
-                w0: f(1),
-                w1: f(2),
-                trunc: f(3),
-                more: f(4),
-                cont_even: f(5),
-                cont_odd: f(6),
-                kp: f(7),
-                start: f(8),
-                chain: f(9),
-                node_l: f(10),
-                node_r: f(11),
-                shift: one(12),
-                dig: f(20),
-                sw: one(21),
-                enc: f(29),
-            }
-        }
-
-        fn cont(self) -> bool {
-            self.cont_even || self.cont_odd
-        }
-
-        fn linked(self) -> bool {
-            self.cont() || self.chain || self.node_l || self.node_r
-        }
-
         /// The specification's "Valid flags".
         fn valid(word: u64) -> bool {
             let x = Self::of(word);
@@ -1124,41 +1072,7 @@ mod tests {
     fn row(rng: &mut Rng, word: u64, columns: &[String]) -> Row {
         let fl = Flags::of(word);
         let prev: [u64; 25] = std::array::from_fn(|_| rng.next());
-        let pv = value(&prev);
-        let mut hinted = [0u8; 18];
-        let hinted_len = if fl.enc { 4 } else { 18 };
-        for b in &mut hinted[..hinted_len] {
-            *b = rng.next() as u8;
-        }
-        let mut a: [u64; 25] = std::array::from_fn(|l| match l {
-            0..17 => rng.next(),
-            _ if fl.cont() => prev[l],
-            _ => 0,
-        });
-        let lo16 = |x: u64| x & 0xffff;
-        let lo32 = |x: u64| x & 0xffff_ffff;
-        let mid = |x: u64| x & 0x0000_ffff_ffff_0000;
-        let mut free = Vec::new();
-        let mut ride = |bits: &[(usize, std::ops::Range<usize>)]| {
-            free.extend(bits.iter().flat_map(|(lane, bits)| bits.clone().map(|b| (*lane, b))))
-        };
-        if fl.start || fl.node_r {
-            (a[5], a[6], a[7]) = (le(&hinted[..8]), le(&hinted[8..16]), a[7] & !0xffff | le(&hinted[16..]));
-            ride(&[(5, 0..64), (6, 0..64), (7, 0..16)]);
-        }
-        if fl.node_l {
-            a[7] = le(&pv[16..]) | le(&hinted[..6]) << 16;
-            (a[8], a[9]) = (le(&hinted[6..14]), a[9] & !0xffff_ffff | le(&hinted[14..]));
-            ride(&[(7, 16..64), (8, 0..64), (9, 0..32)]);
-        }
-        if fl.enc {
-            a[7] = a[7] & !mid(u64::MAX) | le(&hinted[..4]) << 16;
-            ride(&[(7, 16..48)]);
-        }
-        if fl.dig {
-            (a[0], a[1], a[2]) = (le(&hinted[..8]), le(&hinted[8..16]), a[2] & !0xffff | le(&hinted[16..]));
-            ride(&[(0, 0..64), (1, 0..64), (2, 0..16)]);
-        }
+        let (a, _, free) = input(rng, fl, &prev);
         let (imm, fill0) = (rng.next(), rng.next());
         let fill1 = if fl.sw.is_some() { rng.next() } else { 0 };
         let r = 1 + rng.next() % 1000;
@@ -1200,30 +1114,8 @@ mod tests {
             6 | 7 => addr(20 + c as u64 - 6),
             _ => addr(30),
         };
-        // Under `sh_s`, cell 2's high limb is `x^(8 - s)` times lane 4 read big endian.
-        let shifted = fl.shift.map(|s| (K(1 << (8 - s)) * K(a[4].swap_bytes())).0);
-        let unread = |c: usize| (c == 0 && fl.dig) || (c == 3 && (fl.start || fl.node_r)) || (c == 4 && fl.node_l);
-        for c in (0..KECCAK_READS).filter(|&c| !unread(c)) {
-            let limb = |lane: Option<usize>, high: bool| -> u64 {
-                let Some(l) = lane else {
-                    return if fl.sw.is_some() { 0 } else { fill0 };
-                };
-                let term = match (c, high) {
-                    (2, false) if fl.kp => a[3].swap_bytes(),
-                    (2, true) => shifted.unwrap_or(a[l]),
-                    (4, false) if fl.start => a[7] ^ lo16(a[7]),
-                    (3, _) if fl.chain || fl.node_l => a[l] ^ if high { prev[1] } else { prev[0] },
-                    (4, false) if fl.chain => a[7] ^ lo16(prev[2]) ^ if fl.enc { mid(a[7]) } else { 0 },
-                    (5, false) if fl.node_l => a[9] ^ lo32(a[9]),
-                    (4, false) if fl.node_r => a[7] ^ lo16(a[7]) ^ window(&pv, -2),
-                    (4, true) if fl.node_r => a[8] ^ window(&pv, 6),
-                    (5, false) if fl.node_r => a[9] ^ window(&pv, 14),
-                    (1, false) if fl.dig => a[2] ^ lo16(a[2]),
-                    _ => a[l],
-                };
-                let cont = if fl.cont() { prev[l] } else { 0 };
-                term ^ cont ^ if c == 2 && high { imm } else { 0 }
-            };
+        for c in (0..KECCAK_READS).filter(|&c| !unread(fl, c)) {
+            let limb = |lane, high| message_limb(fl, &a, &prev, imm, c, lane, high, fill0);
             let (lo, hi) = cell_lanes(fl.odd, c);
             accesses.push((cell_addr(c), [E::from(K(limb(lo, false))), E::from(K(limb(hi, true)))]));
         }
@@ -1252,7 +1144,7 @@ mod tests {
                 accesses.push((
                     addr(51),
                     if fl.trunc {
-                        cell(lo16(h[2]), 0)
+                        cell(h[2] & 0xffff, 0)
                     } else {
                         cell(h[2], h[3])
                     },
@@ -1263,6 +1155,11 @@ mod tests {
             accesses.push((addr(52), [gpow(r + 1), E::ZERO]));
         }
         Row { cols, accesses, free }
+    }
+
+    /// Whether a row of flag word `word` takes a hinted value, by `KECCAK_FREE_FLAGS`.
+    fn takes_a_value(word: u64) -> bool {
+        KECCAK_FREE_FLAGS.iter().any(|&k| word >> k & 1 == 1)
     }
 
     /// The memory accesses a row's flushes make: the pairs whose push and pull differ, a cancelled one's being equal.
@@ -1294,6 +1191,11 @@ mod tests {
                 got.sort_by_key(key);
                 row.accesses.sort_by_key(key);
                 assert_eq!(got, row.accesses, "word {word:#x} {:?}", Flags::of(word));
+                assert_eq!(
+                    Flags::of(word).free(),
+                    takes_a_value(word),
+                    "word {word:#x}: KECCAK_FREE_FLAGS"
+                );
                 let constraints = (t.constraints)(&row.cols);
                 assert!(
                     constraints.iter().all(|c| *c == E::ZERO),
@@ -1368,6 +1270,11 @@ mod tests {
             free.dedup();
             let fl = Flags::of(word);
             assert_eq!(unseen, free, "word {word:#x} {fl:?}: the bits no read sees");
+            assert_eq!(
+                !free.is_empty(),
+                takes_a_value(word),
+                "word {word:#x}: KECCAK_FREE_FLAGS"
+            );
             assert_eq!(
                 25 * 64 - basis.len(),
                 free.len(),
