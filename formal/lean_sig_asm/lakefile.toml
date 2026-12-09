@@ -3,6 +3,8 @@ version = "0.1.0"
 defaultTargets = [
   "SphincsAsmStatement",
   "SphincsAsm",
+  "XmssAsmStatement",
+  "XmssAsm",
   "Native",
   "NativeRustc",
   "NativeRustcArm",
@@ -80,6 +82,16 @@ name = "SphincsAsm"
 roots = ["SphincsAsm.X64", "SphincsAsm.Arm"]
 
 # Shared byte, codec, and Keccak model facts (scheme-independent).
+# Statement-only definitions and end-theorem records (importing no proofs or Sym).
+[[lean_lib]]
+name = "XmssAsmStatement"
+globs = ["XmssAsm.Statement.+"]
+
+# Root theorem witnesses pinning `XmssAsm.Statement.{X64,Arm}.Theorems` to Lean's three axioms.
+[[lean_lib]]
+name = "XmssAsm"
+roots = ["XmssAsm.X64", "XmssAsm.Arm"]
+
 [[lean_lib]]
 name = "Native"
 globs = ["Native.+"]

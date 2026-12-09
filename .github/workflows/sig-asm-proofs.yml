@@ -132,6 +132,8 @@ jobs:
               NativeRustcArm.Hasher.Update.update_spec NativeRustcArm.Hasher.Finalize.finalize_spec \
               NativeRustcArm.Hasher.Hash.hash_spec \
               NativeRustcArm.XmssVerifier.verify_correct NativeRustcArm.XmssVerifier.verify_confined
+            footprint lean_sig_asm XmssAsm.X64 XmssAsm.X64.theorems_hold
+            footprint lean_sig_asm XmssAsm.Arm XmssAsm.Arm.theorems_hold
           } 2>&1 | tee "$RUNNER_TEMP/axioms.txt"
       # Again with the packages that the build fetched (Kraken's checkout among them).
       - name: Forbid kernel-skipping options in the fetched lakefiles
