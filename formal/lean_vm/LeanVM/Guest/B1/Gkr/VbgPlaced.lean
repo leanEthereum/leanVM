@@ -9,6 +9,7 @@ module
 public import LeanVM.Guest.B1.Gkr.VbgCpl
 public import LeanVM.Guest.B1.Gkr.VbgBound
 public import LeanVM.Guest.Budget.BoundedWalk
+public import LeanVM.Guest.Budget.BoundedQ
 public import LeanVM.Guest.Memory.LoopPre
 public import LeanVM.Guest.Memory.SizeTotal
 import LeanVM.Guest.B1.Fwd.PureIn
@@ -42,10 +43,13 @@ callees, the radix-four layers' dispatch (`gkr_layers__L{o}`) and the point's co
 * `vbg_memLay`: the buffers' words give `vbgLay`'s, so `vbgW_complete` and the callees' lemmas apply;
 * `vbg_shape`, `walk_vbgShape`: the body is a straight run, the root-most layer's branch, a straight run,
   the dispatch, a straight run and the `ret`, its path walked at a selector `g^i`;
-* `verify_bus_gkr_completeAtTB`: complete within `vbgBound`, by a node of honest shape
-  (`vbgHonest`), from `completeAt_walkOutDTBR` on the valuation the pinned body gives at the honest
-  pins (`vbgW_complete`, `vbgW_val`), the path's buffers, calls and loads the body's (by `decide`);
-  it returns the last slot's token, the cursor past the words and the leaves' buffer (`VbgOut`).
+* `verify_bus_gkr_completeAtTRG`: complete within `vbgBound`, by a node of honest shape whose
+  valuation holds the walk's combiner and the honest pins, its buffers their words (`VbgQ`), its radix-four
+  layers' dispatch by a tree satisfying a node predicate `Q` that the caller's `Program.RelQ` of it
+  gives; from `completeAt_walkOutDTBR` on the valuation the pinned body gives at the honest pins
+  (`vbgW_complete`, `vbgW_val`), the path's buffers, calls and loads the body's (by `decide`); it
+  returns the last slot's token, the cursor past the words and the leaves' buffer (`VbgOut`);
+* `verify_bus_gkr_completeAtTB`: with no predicate (`vbgHonest`).
 -/
 
 namespace LeanVM.Guest.B1.Tables
@@ -53,7 +57,7 @@ namespace LeanVM.Guest.B1.Tables
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 open LeanVM.Guest.B1 (CompleteAtDTB CompleteAtDTBR KidsDTB kidsBoundL Returns Kid OutsOk CallsMatch WalkAt
-  completeAt_walkOutDTBR completeAt_of_rel_pureBatF retEvs bufL LowDef)
+  completeAt_walkOutDTBR completeAt_of_rel_pureBatF completeAt_of_relQ_pureBatF retEvs bufL LowDef)
 open LeanVM.Guest.B1.Main (Layout MemL RegionL)
 open LeanVM.Guest.Budget (NodeHonest)
 
@@ -428,7 +432,36 @@ def vbgHonest (d : ℕ) : Tree → Prop :=
   NodeHonest coreProgram fn_idx% «verify_bus_gkr» (fun _ => True)
     (fun σ ↦ calls (retEvs (fn% «verify_bus_gkr») σ)) (fun _ ↦ vbgSizes d) [fun _ => True, fun _ => True]
 
-private theorem vpv_val {σ : Val} {p : VbgPins} (h : vbgPinVs.map σ = p.vals) (i : ℕ) (hi : i < 27) :
+/-- **`verify_bus_gkr`'s node facts its decoration reads**: its combiner the walk's, its words at the
+cursor, its pinned values the honest pins (`vbgPinsAt`, the buffers from `g^b`, the combiner the walk's) and
+its buffers' words. -/
+def VbgQ (depth : ℕ) (S : KeccakState) (xs : List E) (cur : E) (tl tr : ℕ → E) (rd : Reader) (σ : Val) :
+    Prop :=
+  σ (.n (val% «verify_bus_gkr» "s15.i0:fs_grind_squeeze.s0.t.s0.i0:fs_perm.s0#0")) = (gkRootS S xs).squeeze.1 ∧
+    ReadsAt rd cur xs ∧
+    ∃ b, vbgPinVs.map σ = (vbgPinsAt depth b (vbgER depth b) (vbgEP depth b) (vbgEO depth b) (vbgEB depth b)
+        (vbgEM depth b) (vbgEV depth b) (vbgES depth b) (gkRootS S xs).squeeze.1).vals ∧
+      MemLay rd (vbgLay depth S xs cur tl tr b (vbgER depth b) (vbgEP depth b) (vbgEO depth b) (vbgEB depth b)
+        (vbgEM depth b) (vbgEV depth b) (vbgES depth b))
+
+private theorem kidsT_true : ∀ (cs : List Call) (Ts : List (Tree → Prop)) (ks : List Tree),
+    (∀ T ∈ Ts, ∀ t, T t) → KidsT cs Ts ks
+  | _ :: cs, T :: Ts, k :: ks, h =>
+      ⟨fun _ => h T List.mem_cons_self k, kidsT_true cs Ts ks fun T' hT' => h T' (List.mem_cons_of_mem _ hT')⟩
+  | [], _, _, _ => trivial
+  | _ :: _, [], _, _ => trivial
+  | _ :: _, _ :: _, [], _ => trivial
+
+/-- A node of honest shape with any predicates is one with none, its callees two. -/
+private theorem nodeHonest_true {P : Core.Program} {f : FnId} {Q : Val → Prop} {cs : Val → List Call}
+    {bs : Val → List ℕ} {T : Tree → Prop} {t : Tree} (h : NodeHonest P f Q cs bs [T, fun _ => True] t) :
+    NodeHonest P f (fun _ => True) cs bs [fun _ => True, fun _ => True] t := by
+  obtain ⟨σ, ks, ht, -, hc, hl, -⟩ := h
+  refine ⟨σ, ks, ht, trivial, hc, hl, kidsT_true _ _ _ fun T' hT' _ => ?_⟩
+  simp only [List.mem_cons, List.not_mem_nil, or_false] at hT'
+  rcases hT' with rfl | rfl <;> trivial
+
+private theorem vpv_val {σ : Val} {p : VbgPins} (h : vbgPinVs.map σ = p.vals) (i : ℕ) (hi : i < 28) :
     σ (vpv i) = p.vals.getD i 0 := by
   have hl : i < vbgPinVs.length := by rw [vbgPinVs_length]; exact hi
   rw [← h, List.getD_eq_getElem _ _ (by simpa using hl), List.getElem_map, vpv, List.getD_eq_getElem _ _ hl]
@@ -491,19 +524,32 @@ end Events
 the words `xs` at `g^ec` and the run's point at `g^ez`, an accepting run of `gkrPhase depth` from
 `⟨S, []⟩` reading `xs`, given the words of the radix-four layers' trees (`KL`) and of
 `verify_bus_gkr_loop0`'s runs (`K8` an iteration, and its one phantom frame); its buffers hold any
-token words `tl`, `tr`. It returns the last slot's token, the cursor past `xs` and its buffer of the
-leaves' values (`VbgOut`). -/
-theorem verify_bus_gkr_completeAtTB {fs : FnId → ℕ} {cert : FnId → V → ℕ} {κ depth : ℕ}
+token words `tl`, `tr`. Its node's valuation holds the walk's combiner and the honest pins, its
+buffers their words (`VbgQ`); its radix-four layers' dispatch is a tree satisfying `Q` at every node, for a `Q` off
+the temporaries whose `Program.RelQ` of the dispatch the buffers' words give at the free reader
+(`hK`). It returns the last slot's token, the cursor past `xs` and its buffer of the leaves' values
+(`VbgOut`). -/
+theorem verify_bus_gkr_completeAtTRG {fs : FnId → ℕ} {cert : FnId → V → ℕ} {κ depth : ℕ}
     (hd1 : 1 ≤ depth) (hd : depth ≤ 32) (hκ : 6 ≤ κ) {S : KeccakState} {xs : List E}
     {r : E × List E × List E} {sF : Fs} (hrun : RunsTo (gkrPhase depth) ⟨S, []⟩ xs r sF)
     (fs0 tabs stream : E) (ec ez : ℕ) (tl tr : ℕ → E) {KL K8 : ℕ}
     (hL : ∀ o < 2, TotalLeOn coreProgram fs (glcLsN o)
       (fun a ↦ ∃ n ≤ 3, ∃ r < 4, a.getD 3 0 = gen ^ n ∧ a.getD 4 0 = gen ^ r) (fun _ ↦ KL))
     (h8 : TotalLeOn coreProgram fs vbgLoopName LoopPre
-      (fun a ↦ logG (a.getD 1 0) * K8 + fs vbgLoopName)) :
-    CompleteAtDTB fs cert κ fn_idx% «verify_bus_gkr» [(ec, xs), (ez, r.2.1)]
+      (fun a ↦ logG (a.getD 1 0) * K8 + fs vbgLoopName))
+    {Q : FnId → Val → Prop} (hQ : QOffTemps coreProgram Q)
+    (hK : ∀ rd : Reader, rd.free = true → ∀ b, ReadsAt rd (ofK (addressOfIndex ec)) xs →
+      MemLay rd (vbgLay depth S xs (ofK (addressOfIndex ec)) tl tr b (vbgER depth b) (vbgEP depth b)
+        (vbgEO depth b) (vbgEB depth b) (vbgEM depth b) (vbgEV depth b) (vbgES depth b)) →
+      coreProgram.RelQ rd Q (glcLsN (depth % 2)) [ofK (addressOfIndex b), ofK (addressOfIndex (vbgER depth b)),
+        ofK (addressOfIndex (vbgEP depth b)), gen ^ ((depth - 1) / 8), gen ^ ((depth - 1) / 2 % 4),
+        gen ^ (2 - depth % 2), gen ^ depth, tabs, stream] [0]) :
+    CompleteAtDTBR fs cert κ fn_idx% «verify_bus_gkr» [(ec, xs), (ez, r.2.1)]
       [fs0, ofK (addressOfIndex ec), gen ^ depth, ofK (addressOfIndex ez), tabs, stream]
-      (VbgOut (tl depth) (ofK (addressOfIndex ec) * gen ^ xs.length) r.2.2) (vbgHonest depth)
+      (VbgOut (tl depth) (ofK (addressOfIndex ec) * gen ^ xs.length) r.2.2)
+      (fun rd ↦ NodeHonest coreProgram fn_idx% «verify_bus_gkr»
+        (VbgQ depth S xs (ofK (addressOfIndex ec)) tl tr rd) (fun σ ↦ calls (retEvs (fn% «verify_bus_gkr») σ))
+        (fun _ ↦ vbgSizes depth) [fun t ↦ t.Every Q, fun _ ↦ True])
       (vbgBound fs KL K8 depth) := by
   obtain ⟨-, hx2, hodd, hsteps, -, -, hr, hplm⟩ := gk_walk hrun
   have hd' : depth < 2 ^ 64 - 1 := by omega
@@ -533,9 +579,9 @@ theorem verify_bus_gkr_completeAtTB {fs : FnId → ℕ} {cert : FnId → V → �
     (fun _ => vbgOwnW depth S xs cur tl tr) (fun _ => vbgOwnW_fit hd S xs cur tl tr) (fun fp => ?_)
     (fun fp => vbgKids depth (fp + fs fn_idx% «verify_bus_gkr») (ofK (addressOfIndex ez)) tabs stream
       (Own fp ++ Lin))
-    (fun _ _ => True) [fun _ => True, fun _ => True] [KL, depth * K8 + fs vbgLoopName]
+    (VbgQ depth S xs cur tl tr) [fun t => t.Every Q, fun _ => True] [KL, depth * K8 + fs vbgLoopName]
     (KL + (depth * K8 + fs vbgLoopName)) (fun fp => ?_) (fun fp => ?_) (fun fp => by simp [vbgKids])
-    (fun fp k hk _ i hi => ?_) (fun fp rd h1 h2 k hk => ?_) ?_).toDTB (fun _ _ h => h)
+    (fun fp k hk _ i hi => ?_) (fun fp rd h1 h2 k hk => ?_) ?_)
   · -- the returned buffer
     refine ⟨vbgEV depth (fp + fs fn_idx% «verify_bus_gkr»), rfl, ?_⟩
     rw [hr]
@@ -544,11 +590,9 @@ theorem verify_bus_gkr_completeAtTB {fs : FnId → ℕ} {cert : FnId → V → �
     refine ⟨fun _ => ?_, fun _ => ?_, trivial⟩
     · have hmem : glcLsN (depth % 2) ∈ vbgPureSet := by
         rcases Nat.mod_two_eq_zero_or_one depth with h | h <;> simp [h, vbgPureSet]
-      refine (completeAt_of_rel_pureBatF vbg_pure hmem (fun rd hfr hm => ?_) κ
-        (fun rd t hn hv hb => ?_)).toDTB
+      refine completeAt_of_relQ_pureBatF vbg_pure hmem hQ (fun rd hfr hm => ?_) κ (fun rd t hn hv hb => ?_)
       · obtain ⟨hmL, hx, -⟩ := hM fp rd hm
-        exact gls_complete (o := depth % 2) (n := (depth - 1) / 8) (r := (depth - 1) / 2 % 4) (by omega)
-          (by omega) (by omega) fun j hj => gl_complete hfr (by omega) (vbgLay_glM hrun hx hmL (by omega))
+        exact hK rd hfr _ hx hmL
       · exact hL (depth % 2) (by omega) rd t _ _ hn
           ⟨(depth - 1) / 8, by omega, (depth - 1) / 2 % 4, by omega, by simp, by simp⟩ hv hb
     · refine (completeAt_of_rel_pureBatF vbg_pure (by simp [vbgPureSet]) (fun rd _ hm => ?_) κ
@@ -581,7 +625,6 @@ theorem verify_bus_gkr_completeAtTB {fs : FnId → ℕ} {cert : FnId → V → �
   have hW := vbgW_complete (fs0 := fs0) (tabs := tabs) (stream := stream) hlow.free_eq hd1 hd hrun hx hz hmL
     hr1 hr2
   obtain ⟨σ, hp, hpins, hh⟩ := vbgW_val ((vbgW_iff rd _ _ _ _ _ _ _ _).mpr hW)
-  refine ⟨σ, _, hp, hh, fun es vs hw => ?_, trivial⟩
   have v := vpv_val hpins
   have a : ∀ i (hi : i < 6), σ (vprm i) = [fs0, cur, gen ^ depth, ofK (addressOfIndex ez), tabs, stream].getD i 0 :=
     fun i hi => vprm_val hp i (by rw [vbg_params_length]; exact hi)
@@ -615,6 +658,8 @@ theorem verify_bus_gkr_completeAtTB {fs : FnId → ℕ} {cert : FnId → V → �
   have e24 : σ (vpv 24) = 1 + gen ^ depth := v 24 (by omega)
   have e25 : σ (vpv 25) = 1 := v 25 (by omega)
   have e26 : σ (vpv 26) = ofK (addressOfIndex (vbgEV depth b)) := v 26 (by omega)
+  have e27 : σ (vpv 27) = (gkRootS S xs).squeeze.1 := v 27 (by omega)
+  refine ⟨σ, _, hp, hh, fun es vs hw => ?_, e27, hx, b, hpins, hmL⟩
   obtain ⟨hA, hZ, hN, hBs, hC⟩ := vbg_straight
   -- the root-most layer's arm, the cursor's words it reads
   obtain ⟨W, cb, hcw, hWs, hWa, hWd, hWc, hWl, hcb⟩ : ∃ (W : List Stmt) (cb : ℕ),
@@ -767,6 +812,34 @@ theorem verify_bus_gkr_completeAtTB {fs : FnId → ℕ} {cert : FnId → V → �
           Or.inr (hz (sz := 6 * (depth + 2)) (x := b) (by rw [zl]; simp) (by omega) (by omega))⟩
       · rw [e26]; exact ⟨_, Main.addr_ofK _ _,
           Or.inr (hz (sz := 3) (x := vbgEV depth b) (by rw [zl]; simp) (by omega) (by omega))⟩
+
+/-- **`verify_bus_gkr` is complete, placed, by a node of honest shape, within `vbgBound`**
+(`verify_bus_gkr_completeAtTRG`'s hypotheses, with no predicate). -/
+theorem verify_bus_gkr_completeAtTB {fs : FnId → ℕ} {cert : FnId → V → ℕ} {κ depth : ℕ}
+    (hd1 : 1 ≤ depth) (hd : depth ≤ 32) (hκ : 6 ≤ κ) {S : KeccakState} {xs : List E}
+    {r : E × List E × List E} {sF : Fs} (hrun : RunsTo (gkrPhase depth) ⟨S, []⟩ xs r sF)
+    (fs0 tabs stream : E) (ec ez : ℕ) (tl tr : ℕ → E) {KL K8 : ℕ}
+    (hL : ∀ o < 2, TotalLeOn coreProgram fs (glcLsN o)
+      (fun a ↦ ∃ n ≤ 3, ∃ r < 4, a.getD 3 0 = gen ^ n ∧ a.getD 4 0 = gen ^ r) (fun _ ↦ KL))
+    (h8 : TotalLeOn coreProgram fs vbgLoopName LoopPre
+      (fun a ↦ logG (a.getD 1 0) * K8 + fs vbgLoopName)) :
+    CompleteAtDTB fs cert κ fn_idx% «verify_bus_gkr» [(ec, xs), (ez, r.2.1)]
+      [fs0, ofK (addressOfIndex ec), gen ^ depth, ofK (addressOfIndex ez), tabs, stream]
+      (VbgOut (tl depth) (ofK (addressOfIndex ec) * gen ^ xs.length) r.2.2) (vbgHonest depth)
+      (vbgBound fs KL K8 depth) := by
+  have hK : ∀ rd : Reader, rd.free = true → ∀ b, ReadsAt rd (ofK (addressOfIndex ec)) xs →
+      MemLay rd (vbgLay depth S xs (ofK (addressOfIndex ec)) tl tr b (vbgER depth b) (vbgEP depth b)
+        (vbgEO depth b) (vbgEB depth b) (vbgEM depth b) (vbgEV depth b) (vbgES depth b)) →
+      coreProgram.RelQ rd (fun _ _ => True) (glcLsN (depth % 2)) [ofK (addressOfIndex b),
+        ofK (addressOfIndex (vbgER depth b)), ofK (addressOfIndex (vbgEP depth b)), gen ^ ((depth - 1) / 8),
+        gen ^ ((depth - 1) / 2 % 4), gen ^ (2 - depth % 2), gen ^ depth, tabs, stream] [0] := by
+    intro rd hf b hx hm
+    refine relQ_true.mpr (gls_complete (o := depth % 2) (n := (depth - 1) / 8) (r := (depth - 1) / 2 % 4)
+      (by omega) (by omega) (by omega) fun j hj => ?_)
+    exact gl_complete hf (by omega) (vbgLay_glM hrun hx hm (by omega))
+  have h := verify_bus_gkr_completeAtTRG (cert := cert) (κ := κ) hd1 hd hκ hrun fs0 tabs stream ec ez tl tr hL h8
+    (fun _ _ _ _ h => h) hK
+  exact h.toDTB fun _ _ ht => nodeHonest_true ht
 
 end
 end LeanVM.Guest.B1.Tables

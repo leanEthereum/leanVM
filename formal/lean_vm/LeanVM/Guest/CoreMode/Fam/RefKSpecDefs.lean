@@ -19,10 +19,11 @@ the state the node's proof assigns it. This file states what B1 provides for tha
 
 * `KDec`: per node, `sp v` the spec state of each token value `v` and `fe` the entries its free `KECCAK`s take, in
   event order; its callees' decorations in call order.
-* `KNode P tk f σ sp fe`: at every valuation `σ'` equal to `σ` off the token values `tk f`, whose path holds on a
-  reader of the memory, on every reader whose table names each token value of the path by `sp`, the node's
-  `KECCAK`s are exact, its free ones with the hinted values of `fe` (`KeccakExactAtF`). `KNode.of_data` builds it
-  from a node lemma generic in `σ` and a predicate on the data values that a re-choice of tokens keeps.
+* `KNode P tk f σ sp fe`: at every valuation `σ'` equal to `σ` off the token values `tk f` and the temporaries
+  (`Program.temps`), whose path holds on a reader of the memory, on every reader whose table names each token value
+  of the path by `sp`, the node's `KECCAK`s are exact, its free ones with the hinted values of `fe`
+  (`KeccakExactAtF`). `KNode.of_data` builds it from a node lemma generic in `σ` and a predicate on the data values
+  that a re-choice of tokens and temporaries keeps.
 * `Tree.KSpec P tk t d ins outs`: every node of `t` is `KNode` with its decoration; its token parameter at position
   `i` has the state `ins i`, its returned token at position `i` the state `outs i`, a copy of a token the state of
   its source, and each callee entered has its caller's states of the arguments and returned values.
@@ -65,7 +66,8 @@ def KeccakExactV (rd : Reader) (σ : Val) (v : Vector UInt8 18) : Atom → Prop
       keccakInput flags (cellsOf flags (msgs.map σ)) (K.ofBits imm) prev v.toList = some input ∧
       let O := keccakF1600 input
       (match flags.sw with
-        | some c => streamWindow c ((outs.map σ).getD 0 0) ((outs.map σ).getD 1 0) = outputValue O
+        | some c => (cellsOf flags (msgs.map σ) 0).limb 0 = 0 ∧
+          streamWindow c ((outs.map σ).getD 0 0) ((outs.map σ).getD 1 0) = outputValue O
         | none => (flags.w0 = true → (outs.map σ).getD 0 0 = firstOutputCell O) ∧
           (flags.w1 = true → (outs.map σ).getD 1 0 = secondOutputCell flags.trunc O)) ∧
       (flags.more = true → rd.TokenOf ((outs.map σ).getD 2 0) O)
@@ -121,12 +123,12 @@ def KDec.ofKids : List Tree → List KDec
 end
 
 /-- **A node's `KECCAK`s exact from its decoration**: at every valuation `σ'` equal to `σ` off the token values
-`tk f` whose path holds on a reader `rdm` of the memory, on every reader `rd` whose table names each token value of
-the path (a parameter or a value its events name) by its state `sp`, the node's `KECCAK`s are exact, the free ones
-with the entries `fe`. -/
+`tk f` and the temporaries whose path holds on a reader `rdm` of the memory, on every reader `rd` whose table names
+each token value of the path (a parameter or a value its events name) by its state `sp`, the node's `KECCAK`s are
+exact, the free ones with the entries `fe`. -/
 def KNode (P : Core.Program) (tk : FnId → V → Bool) (f : FnId) (σ : Val) (sp : V → KeccakState)
     (fe : List (List E)) : Prop :=
-  ∀ σ' : Val, (∀ v, tk f v = false → σ' v = σ v) →
+  ∀ σ' : Val, (∀ v, tk f v = false → v ∉ P.temps f → σ' v = σ v) →
     ∀ (rdm rd : Reader) (fn : Fn) (es : List Ev) (vs : List V),
     P.find? f = some fn → walk σ' fn.body = .ret es vs → (∀ e ∈ es, e.Holds rdm σ') →
     (∀ p, tk f p = true → (p ∈ fn.params ∨ ∃ e ∈ es, p ∈ e.uses) → rd.TokenOf (σ' p) (sp p)) →
@@ -224,10 +226,10 @@ variable {σ : Val}
 variable {P : Core.Program} {tk : FnId → V → Bool} {f : FnId} {sp : V → KeccakState} {fe : List (List E)}
 
 /-- **`KNode` from a node lemma and a predicate on data values**: `D` holds of `σ` and of every valuation equal to
-it off the token values `tk f` when it holds of `σ`; the node lemma, generic in the valuation, gives the node's
-`KECCAK`s exact from `D`, the path and the token values' states. -/
+it off the token values `tk f` and the temporaries when it holds of `σ`; the node lemma, generic in the valuation,
+gives the node's `KECCAK`s exact from `D`, the path and the token values' states. -/
 theorem KNode.of_data (D : Val → Prop) (hD : D σ)
-    (hc : ∀ σ', (∀ v, tk f v = false → σ' v = σ v) → D σ → D σ')
+    (hc : ∀ σ', (∀ v, tk f v = false → v ∉ P.temps f → σ' v = σ v) → D σ → D σ')
     (hn : ∀ σ' (rdm rd : Reader) (fn : Fn) (es : List Ev) (vs : List V), P.find? f = some fn →
       walk σ' fn.body = .ret es vs → (∀ e ∈ es, e.Holds rdm σ') → D σ' →
       (∀ p, tk f p = true → (p ∈ fn.params ∨ ∃ e ∈ es, p ∈ e.uses) → rd.TokenOf (σ' p) (sp p)) →

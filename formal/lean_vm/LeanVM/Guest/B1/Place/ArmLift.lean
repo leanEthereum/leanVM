@@ -26,21 +26,25 @@ first is the rate's selector `g^ri`, with the body's honest data (`OsHonestA`) a
 words holding the cursor's words, the window table and the split tables (`SplitAt`), is `CompleteAtOT` returning
 the claim, the point buffers' pointers, the glued weight and the residual's value, the buffers `pt`, `pt1`, within
 `osBos` words at a bound: from the named callees' placed statements (`hnamed`, and within a bound by trees
-satisfying `armXT`, `hnamedT`) and the helpers' (`LpAtOE`, `LqAtOP`, `LrAtO`). Its tree is its node (`FlatNodeT`)
+satisfying `armXT`, `hnamedT`, or their bounds `hnamedB` for the honest nodes) and the helpers' (`LpAtOE`, `LqAtOP`,
+`LrAtO`). Its tree is its node (`FlatNodeT`)
 at a valuation on the rate's selector with the body's window hints exact (`WinEx`), passing every callee the
-arguments `osArgsOk` asks (`arm_argsOk`), the callees' trees satisfying
-`armTs`: within each bound, every one `armXT` (`armTs_xt`) and level `l`'s `level_queries` popping `osLvPops`.
+arguments `osArgsOk` asks (`arm_argsOk`), its permutations' data words the honest data's (`PermD` at `osSites`), the
+callees' trees satisfying `armTs`: within each bound, every one `armXT` (`armTs_xt`), level `l`'s `level_queries`
+popping `osLvPops`, every node decorated on its own (`NodeK`), its `opening_message` and `squeeze_point_from` and
+the closing rounds' `opening_tail_round` their honest nodes at their sponges' states (`armPreT`, `armRestT`, from the
+body's `OsNamedA`).
 
 The proof (`os_completeAt_placeR`, the body at the rate's arm, a valuation per memory): the buffers at `osSizesL`
 after the frame; on each memory holding the callees' words its own honest valuation from `OsHonestA.body`, all of
 them agreeing on the call statements (`CallAg`, from `CV`) and loading words the caller's memory facts fix
 (`OsLoadsIn`); the callees placed once at one of them, after the buffers, the levels' by `os_levels_kidsOT`
-(`arm_lv_ok`), then the rest by `os_kids_blockOT` (`arm_rest_ok`, `arm_rest_okT`), and moved to each memory's
+(`arm_lv_ok`), then the rest by `os_kids_blockOTI` (`arm_rest_ok`, `arm_rest_okTI`), and moved to each memory's
 valuation (`kidsFromInT_congr`, `armTs_congr`); the queries' cells then hold, `qWins` past the positions, the
 windows' pointers into the decoders where each `level_positions` was placed (`qbpA`, `cellsSet`). When no memory
 holds the callees' words, every obligation on a memory is void.
 
-`kidsT_mono`, `lvTs_forall₂`: callees' trees of stronger predicates satisfy weaker ones.
+`kidsT_mono`, `lvTs_forall₂`, `forall₂_range'`: callees' trees of stronger predicates satisfy weaker ones.
 -/
 
 namespace LeanVM.Guest.B1.Arm
@@ -77,7 +81,8 @@ theorem selOk_body {c : OsCfg} {ri : ℕ} (hri : ri < 4)
     simp [SelOk, selIs, h4, hq, hri]
 
 /-- **Callees' trees by level don't depend on the valuation**, only on how many frames each level sets up. -/
-theorem lvTs_osLvKOf (TA TS : Reader → Tree → Prop) (TB : ℕ → Reader → Tree → Prop) (rd : Reader) (σ σ' : Val)
+theorem lvTs_osLvKOf (TA : ℕ → Reader → Tree → Prop) (TS : Reader → Tree → Prop) (TB : ℕ → Reader → Tree → Prop)
+    (rd : Reader) (σ σ' : Val)
     (c : OsCfg) : ∀ (l : ℕ) (lvs : List OsLv) (st : OsSt),
       lvTs TA TS TB rd l (osLvKOf σ' c l lvs st) = lvTs TA TS TB rd l (osLvKOf σ c l lvs st)
   | _, [], _ => rfl
@@ -141,23 +146,24 @@ noncomputable def armRest (σ : Val) (c : OsCfg) : List Call :=
   ((osTlA c).filterMap Main.Stmt.callS).map (Main.mkCall σ) ++ (finFrames σ c).map (Main.mkCall σ)
 
 /-- The arm's callees' predicates: within each bound, every callee's tree satisfying `armXT` (the head's two
-`assert_small_g_power` first) and of at most its name's bound of words, level `l`'s `level_queries`' popping its
-honest entries (`osLvPops`), but `is_zero`'s. -/
+`assert_small_g_power` first) and of at most its name's bound of words, level `l`'s `opening_message` and
+`squeeze_point_from` their honest nodes (`armPreT`), its `level_queries`' popping its honest entries (`osLvPops`), every
+node decorated on its own (`NodeK`), but `is_zero`'s, closing round `j`'s `opening_tail_round` its honest node
+(`armRestT`). -/
 noncomputable def armTs {Bd : Option (FnId → ℕ)} {c : OsCfg} {args : List E} {cur tabs : E} {xs : List E}
     {tgt inn res : E} {pt pt1 : List E} (H : OsHonestA c args cur tabs xs tgt inn res pt pt1) (σ : Val)
     (rd : Reader) : List (Tree → Prop) :=
-  (headFrames c).map (fun _ ↦ bdT fs Bd armXT rd) ++ (lvTs (bdT fs Bd armXT) (bdT fs Bd armXT)
-    (lvTB fs Bd fun l rd t ↦ (t.name ≠ fn_idx% «is_zero» → t.pops coreProgram rd = osLvPops H l) ∧ armXT rd t)
-    rd 0 (osLvKOf σ c 0 c.levels (osHead c).2) ++ (armRest σ c).map fun _ ↦ bdT fs Bd armXT rd)
+  (headFrames c).map (fun _ ↦ bdT fs Bd armXT rd) ++ (lvTs (lvTB fs Bd (armPreT H)) (bdT fs Bd armXT)
+    (lvTB fs Bd fun l rd t ↦ (t.name ≠ fn_idx% «is_zero» → t.pops coreProgram rd = osLvPops H l ∧
+      t.Every (NodeK coreProgram EndExec.guestTk)) ∧ armXT rd t)
+    rd 0 (osLvKOf σ c 0 c.levels (osHead c).2) ++
+    (List.range' 0 (armRest σ c).length).map fun j ↦ bdT fs Bd (armRestT H j) rd)
 
 /-- **The arm's callees' predicates don't depend on the valuation.** -/
 theorem armTs_congr {Bd : Option (FnId → ℕ)} {c : OsCfg} {args : List E} {cur tabs : E} {xs : List E}
     {tgt inn res : E} {pt pt1 : List E} (H : OsHonestA c args cur tabs xs tgt inn res pt pt1) (σ σ' : Val)
     (rd : Reader) : armTs (fs := fs) (Bd := Bd) H σ' rd = armTs (fs := fs) (Bd := Bd) H σ rd := by
-  have e : (armRest σ' c).map (fun _ ↦ bdT fs Bd armXT rd) =
-      (armRest σ c).map fun _ ↦ bdT fs Bd armXT rd := by
-    rw [List.map_const', List.map_const']
-    congr 1
+  have e : (armRest σ' c).length = (armRest σ c).length := by
     simp only [armRest, finFrames, List.length_append, List.length_map, filterMap_callSF_length σ σ']
   unfold armTs
   rw [lvTs_osLvKOf _ _ _ rd σ σ' c 0 c.levels (osHead c).2, e]
@@ -175,7 +181,8 @@ theorem kidsFromInT_congr {rd : Reader} {σ σ' : Val} {R : ℕ → Prop} :
     rw [e1, e2]
     exact hc
 
-theorem lvTs_length (TA TS : Reader → Tree → Prop) (TB : ℕ → Reader → Tree → Prop) (rd : Reader) :
+theorem lvTs_length (TA : ℕ → Reader → Tree → Prop) (TS : Reader → Tree → Prop) (TB : ℕ → Reader → Tree → Prop)
+    (rd : Reader) :
     ∀ (l : ℕ) (ks : List OsLvK), (lvTs TA TS TB rd l ks).length = (ks.flatMap OsLvK.calls).length
   | _, [] => rfl
   | l, k :: ks => by
@@ -183,14 +190,15 @@ theorem lvTs_length (TA TS : Reader → Tree → Prop) (TB : ℕ → Reader → 
       lvTs_length TA TS TB rd (l + 1) ks]
 
 /-- **Every predicate of `lvTs` implies `X`** when each of its three does. -/
-theorem lvTs_imp {TA TS : Reader → Tree → Prop} {TB : ℕ → Reader → Tree → Prop} {rd : Reader} {X : Tree → Prop}
-    (hA : ∀ t, TA rd t → X t) (hS : ∀ t, TS rd t → X t) (hB : ∀ l t, TB l rd t → X t) :
+theorem lvTs_imp {TA : ℕ → Reader → Tree → Prop} {TS : Reader → Tree → Prop} {TB : ℕ → Reader → Tree → Prop}
+    {rd : Reader} {X : Tree → Prop}
+    (hA : ∀ l t, TA l rd t → X t) (hS : ∀ t, TS rd t → X t) (hB : ∀ l t, TB l rd t → X t) :
     ∀ (l : ℕ) (ks : List OsLvK), ∀ T ∈ lvTs TA TS TB rd l ks, ∀ t, T t → X t
   | _, [] => fun _ h' => by simp [lvTs] at h'
   | l, k :: ks => fun T hT t => by
     simp only [lvTs, List.mem_append, List.mem_map, List.mem_cons] at hT
     rcases hT with (⟨_, -, rfl⟩ | rfl | ⟨_, -, rfl⟩) | hT
-    · exact hA t
+    · exact hA l t
     · exact hS t
     · exact hB l t
     · exact lvTs_imp hA hS hB (l + 1) ks T hT t
@@ -204,9 +212,10 @@ theorem armTs_xt {Bk : FnId → ℕ} {c : OsCfg} {args : List E} {cur tabs : E} 
   · obtain ⟨_, -, rfl⟩ := List.mem_map.mp hT
     exact (ht Bk rfl).1
   rcases List.mem_append.mp hT with hT | hT
-  · exact lvTs_imp (fun _ h ↦ (h Bk rfl).1) (fun _ h ↦ (h Bk rfl).1) (fun _ _ h ↦ (h Bk rfl).1.2) 0 _ T hT t ht
+  · exact lvTs_imp (fun _ _ h ↦ (h Bk rfl).1.1) (fun _ h ↦ (h Bk rfl).1) (fun _ _ h ↦ (h Bk rfl).1.2) 0 _ T hT
+      t ht
   · obtain ⟨_, -, rfl⟩ := List.mem_map.mp hT
-    exact (ht Bk rfl).1
+    exact (ht Bk rfl).1.1
 
 /-- **Within a bound, each of the arm's callees' trees has at most its name's bound of words.** -/
 theorem armTs_total {Bk : FnId → ℕ} {c : OsCfg} {args : List E} {cur tabs : E} {xs : List E} {tgt inn res : E}
@@ -217,7 +226,7 @@ theorem armTs_total {Bk : FnId → ℕ} {c : OsCfg} {args : List E} {cur tabs : 
   · obtain ⟨_, -, rfl⟩ := List.mem_map.mp hT
     exact (ht Bk rfl).2
   rcases List.mem_append.mp hT with hT | hT
-  · exact lvTs_imp (X := fun t ↦ t.total fs ≤ Bk t.name) (fun _ h ↦ (h Bk rfl).2) (fun _ h ↦ (h Bk rfl).2)
+  · exact lvTs_imp (X := fun t ↦ t.total fs ≤ Bk t.name) (fun _ _ h ↦ (h Bk rfl).2) (fun _ h ↦ (h Bk rfl).2)
       (fun _ _ h ↦ (h Bk rfl).2) 0 _ T hT t ht
   · obtain ⟨_, -, rfl⟩ := List.mem_map.mp hT
     exact (ht Bk rfl).2
@@ -236,15 +245,22 @@ theorem forall₂_map_same {α : Type} {R : (Tree → Prop) → (Tree → Prop) 
   | [], _ => .nil
   | x :: l, h => .cons (h x List.mem_cons_self) (forall₂_map_same l fun y hy ↦ h y (List.mem_cons_of_mem _ hy))
 
+theorem forall₂_range' {α : Type} {R : (Tree → Prop) → (Tree → Prop) → Prop} {f : ℕ → Tree → Prop}
+    {g : α → Tree → Prop} : ∀ (l : List α) (j0 : ℕ), (∀ j x, R (f j) (g x)) →
+      List.Forall₂ R ((List.range' j0 l.length).map f) (l.map g)
+  | [], _, _ => .nil
+  | x :: l, j0, h => .cons (h j0 x) (forall₂_range' l (j0 + 1) h)
+
 /-- **`lvTs` at stronger predicates is pointwise stronger.** -/
-theorem lvTs_forall₂ {TA TS TA' TS' : Reader → Tree → Prop} {TB TB' : ℕ → Reader → Tree → Prop} {rd : Reader}
-    (hA : ∀ t, TA rd t → TA' rd t) (hS : ∀ t, TS rd t → TS' rd t) (hB : ∀ l t, TB l rd t → TB' l rd t) :
+theorem lvTs_forall₂ {TA TA' : ℕ → Reader → Tree → Prop} {TS TS' : Reader → Tree → Prop}
+    {TB TB' : ℕ → Reader → Tree → Prop} {rd : Reader}
+    (hA : ∀ l t, TA l rd t → TA' l rd t) (hS : ∀ t, TS rd t → TS' rd t) (hB : ∀ l t, TB l rd t → TB' l rd t) :
     ∀ (l : ℕ) (ks : List OsLvK), List.Forall₂ (fun T T' : Tree → Prop ↦ ∀ t, T t → T' t)
       (lvTs TA TS TB rd l ks) (lvTs TA' TS' TB' rd l ks)
   | _, [] => .nil
   | l, k :: ks => by
     simp only [lvTs]
-    exact List.rel_append (List.rel_append (forall₂_map_same _ fun _ _ ↦ hA)
+    exact List.rel_append (List.rel_append (forall₂_map_same _ fun _ _ ↦ hA l)
       (.cons hS (forall₂_map_same _ fun _ _ ↦ hB l))) (lvTs_forall₂ hA hS hB (l + 1) ks)
 
 /-- **Arm `m`'s callees' ids**: a `level_residual` specialization is no `level_positions` one, a
@@ -431,7 +447,7 @@ theorem arm_argsOk {m ri : ℕ} (hm : m < 11) (hri : ri < 4) {σ : Val}
       by rw [← hrow j hjl, ← gen_pow_eq_ofK]; rfl, by rw [← hrow j hjl, ← gen_pow_eq_ofK]; rfl⟩
 
 /-- **An arm at a configuration and rate is complete placed**, at an optional words bound, by its node,
-within each bound its levels' `level_queries` popping their honest entries. -/
+within each bound its levels' `level_queries` popping their honest entries, every node `NodeK`. -/
 theorem arm_completeAtO {Bd : Option (FnId → ℕ)} {m ri : ℕ} (hm : m < 11) (hri : ri < 4) (hκ : 11 ≤ κ)
     (htl : ∀ Bk ∈ Bd, ∀ f, fs (tailKey f) ≤ fs f)
     {name : FnId} {fn : Fn} (hfind : coreProgram.find? name = some fn)
@@ -446,14 +462,16 @@ theorem arm_completeAtO {Bd : Option (FnId → ℕ)} {m ri : ℕ} (hm : m < 11) 
       (L' : Layout), RegPtrs K.spec args (RegionL L') →
       (∀ rd, LowDef κ rd → MemL rd L' → K.Pre rd args rets) →
       CompleteAtDTBR fs cert κ f L' args (Returns rets) armXT (Bk f))
+    (hnamedB : ∀ Bk ∈ Bd, ∀ f ∈ osCalleeNames (osCfgR m ri), (osKindOf f).isSome = true →
+      TotalLe coreProgram fs f (fun _ ↦ Bk f))
     (hlp : ∀ l < (osCfgR m ri).levels.length, osPositionsName (osLvA (osCfgR m ri) l) ∈ osCalleeNames (osCfgR m ri) →
       LpAtOE fs cert κ (osPositionsName (osLvA (osCfgR m ri) l))
       (lpLoopA (osCfgR m ri) l) (osLvA (osCfgR m ri) l).squeezes (osLvA (osCfgR m ri) l).depth
       (osLvA (osCfgR m ri) l).capDepth (Bd.map (· (osPositionsName (osLvA (osCfgR m ri) l)))))
     (hlq : ∀ e ∈ lqTable, e.1 ∈ osCalleeNames (osCfgR m ri) →
-      LqAtOP fs cert κ e.1 e.2.1 e.2.2.1 e.2.2.2.1 e.2.2.2.2.1 e.2.2.2.2.2.1
+      LqAtOPE fs cert κ e.1 e.2.1 e.2.2.1 e.2.2.2.1 e.2.2.2.2.1 e.2.2.2.2.2.1
       e.2.2.2.2.2.2.1 e.2.2.2.2.2.2.2.1 e.2.2.2.2.2.2.2.2.1 e.2.2.2.2.2.2.2.2.2.1
-      e.2.2.2.2.2.2.2.2.2.2 (Bd.map (· e.1)))
+      e.2.2.2.2.2.2.2.2.2.2 (Bd.map (· e.1)) (NodeK coreProgram EndExec.guestTk))
     (hlr : ∀ j < (osCfgR m ri).yrLevel, osResidualName (osLvA (osCfgR m ri) j) ∈ osCalleeNames (osCfgR m ri) →
       LrAtOq fs cert κ (osResidualName (osLvA (osCfgR m ri) j))
       (osLvA (osCfgR m ri) j).logCols (osLvA (osCfgR m ri) j).folds (osLvA (osCfgR m ri) j).highBits
@@ -478,8 +496,8 @@ theorem arm_completeAtO {Bd : Option (FnId → ℕ)} {m ri : ℕ} (hm : m < 11) 
       (Bd.map fun Bk ↦ osBos fs Bk name (osCfgR m ri))
       (FlatNodeT name fn (osBodyA (osCfgR m ri))
         (fun σ ↦ σ (.n osRate) = ofK (addressOfIndex ri) ∧ WinEx (osBodyA (osCfgR m ri)) σ ∧
-          ∀ c' ∈ ((osBodyA (osCfgR m ri)).filterMap (Stmt.callSF σ)).map (Main.mkCall σ),
-            osArgsOk m c'.f (c'.args.map σ))
+          (∀ c' ∈ ((osBodyA (osCfgR m ri)).filterMap (Stmt.callSF σ)).map (Main.mkCall σ),
+            osArgsOk m c'.f (c'.args.map σ)) ∧ ∀ x ∈ osSites (osCfgR m ri) H.A0 H.sp, PermD σ x)
         (armTs (fs := fs) (Bd := Bd) H)) := by
   revert H
   set c := osCfgR m ri with hc
@@ -525,15 +543,16 @@ theorem arm_completeAtO {Bd : Option (FnId → ℕ)} {m ri : ℕ} (hm : m < 11) 
       Whir.AllOk (osCR rd (fun _ _ _ ↦ True) (OsXOk κ Lk)) rd σ (osBodyA c) ∧
       OsOutA c b0 tabs tgt inn res H.own H.D H.z H.e1 H.e2 σ ∧
       ((osBodyA c).filterMap Stmt.callVarsS).map (·.map σ) = CV ∧ OsLoadsIn c b0 H.own cur tabs xs σ ∧
-      WinEx (osBodyA c) σ := by
+      WinEx (osBodyA c) σ ∧ (∀ x ∈ osSites c H.A0 H.sp, PermD σ x) ∧
+      OsNamedA c b0 H.own cur tabs xs H.A0 H.sp H.msg H.tw σ := by
     intro rd hlow hm
     obtain ⟨kEnd, f, hf⟩ := hbody rd (hlow.mono hκ)
     set σ := fill (Val.ofArgs args) 9 kEnd f with hσd
-    obtain ⟨hA, hO, hCV, hLd, hWx⟩ := hf _ rd (osHA_of_lk hl hLin hlow hm) (fun _ _ ↦ rfl) σ (agree_fill _ _ _ _)
-      (range_fill _ _ _ _)
+    obtain ⟨hA, hO, hCV, hLd, hWx, hPD, hNm⟩ := hf _ rd (osHA_of_lk hl hLin hlow hm) (fun _ _ ↦ rfl) σ
+      (agree_fill _ _ _ _) (range_fill _ _ _ _)
     have hR : σ (.n osRate) = ofK (addressOfIndex ri) := by
       rw [hσd, fill_lt (by decide), ofArgs_n]; exact hsel0
-    refine ⟨σ, hR, ?_, fun s hs ↦ ?_, hA, hO, hCV, hLd, hWx⟩
+    refine ⟨σ, hR, ?_, fun s hs ↦ ?_, hA, hO, hCV, hLd, hWx, hPD, hNm⟩
     · rw [hp]
       refine List.ext_getElem (by simp [osParams, hargs]) fun j h1 h2 ↦ ?_
       have hj : j < 9 := by simpa [osParams] using h1
@@ -614,14 +633,16 @@ theorem arm_completeAtO {Bd : Option (FnId → ℕ)} {m ri : ℕ} (hm : m < 11) 
     unfold osBos
     omega
   obtain ⟨rd0, hl0, hm0⟩ := hex
-  obtain ⟨σ, hR, hparams, hdo, -, hO0, hCV0, -, -⟩ := hσ rd0 hl0 hm0
+  obtain ⟨σ, hR, hparams, hdo, -, hO0, hCV0, -, -, -, hNm0⟩ := hσ rd0 hl0 hm0
+  have hM : ∀ rd, LowDef κ rd → MemL rd Lk → OsMemQ c b0 H.own cur tabs xs rd := fun rd hlow hm ↦
+    ⟨(hLin rd hlow (memL_lin_of_lkA hm)).1, (hLin rd hlow (memL_lin_of_lkA hm)).2, osMemA_of_lk hl hm⟩
   have hHV : OsHelperVals c b0 tabs H.own H.D H.z σ := hO0.2.2.2.1
   have hag : ∀ σ', ((osBodyA c).filterMap Stmt.callVarsS).map (·.map σ') = CV → CallAg (osBodyA c) σ' σ :=
     fun σ' h ↦ callAg_of_eq (h.trans hCV0.symm)
   have hall : ∀ rd, LowDef κ rd → MemL rd Lk → ∃ σ',
       Whir.AllOk (osCR rd (fun _ _ _ ↦ True) (OsXOk κ Lk)) rd σ' (osBodyA c) ∧ CallAg (osBodyA c) σ' σ :=
     fun rd hlow hm ↦
-      let ⟨σ', _, _, _, hA, _, hCV, _, _⟩ := hσ rd hlow hm
+      let ⟨σ', _, _, _, hA, _, hCV, _, _, _, _⟩ := hσ rd hlow hm
       ⟨σ', hA, hag σ' hCV⟩
   have hsel : ∀ l (g : OsLv → FnId), selName σ c l g = g (osLvA c l) := selName_rate hri hR
   set hd := (headFrames c).map (Main.mkCall σ) with hhd
@@ -695,12 +716,14 @@ theorem arm_completeAtO {Bd : Option (FnId → ℕ)} {m ri : ℕ} (hm : m < 11) 
     (b0 + (osSizesL c).sum)
   -- the levels
   obtain ⟨N1, L1, ps, hps, hW1, hD1, hB1, hK1⟩ := os_levels_kidsOT (fs := fs) (cert := cert)
-    (κ := κ) σ Lk (winW fs cert c b0) (runsS fs cert c H.D) Bd armXT armXT
-    (fun l rd t ↦ (t.name ≠ fn_idx% «is_zero» → t.pops coreProgram rd = osLvPops H l) ∧ armXT rd t) ks 0
+    (κ := κ) σ Lk (winW fs cert c b0) (runsS fs cert c H.D) Bd (armPreT H) armXT
+    (fun l rd t ↦ (t.name ≠ fn_idx% «is_zero» → t.pops coreProgram rd = osLvPops H l ∧
+      t.Every (NodeK coreProgram EndExec.guestTk)) ∧ armXT rd t) ks 0
     (fun i hi ↦ by
       have hi' : i < c.levels.length := hksl ▸ hi
       rw [hks_get i hi, Nat.zero_add]
-      exact arm_lv_ok H hLin hTabs hall hdo hfl hB ⟨rd0, hl0, hm0⟩ hHV hsel hyr hqw hnamed hnamedT hlp hlq hi'
+      exact arm_lv_ok H hLin hTabs hall hdo hfl hB ⟨rd0, hl0, hm0⟩ hHV hsel hyr hqw hnamed hnamedT hnamedB hM hNm0
+        hlp hlq hi'
         (hLv i hi') fun c' hc' ↦ by
           rw [hcalls]
           refine List.mem_append_right _ (List.mem_append_left _
@@ -709,12 +732,14 @@ theorem arm_completeAtO {Bd : Option (FnId → ℕ)} {m ri : ℕ} (hm : m < 11) 
           exact hc')
     (b0 + (osSizesL c).sum + N0)
   -- the closing rounds, `fold_final_msg`, the residuals
-  obtain ⟨N2, L2, hW2, hD2, hB2, hK2⟩ := os_kids_blockOT (fs := fs) (cert := cert) (κ := κ) Lk σ
-    rest Bd armXT (fun c' hc' ht ↦ arm_rest_ok H hall hdo hfl hB ⟨rd0, hl0, hm0⟩ hHV hyr hqw hLv hnamed
+  obtain ⟨N2, L2, hW2, hD2, hB2, hK2⟩ := os_kids_blockOTI (fs := fs) (cert := cert) (κ := κ) Lk σ
+    rest Bd (armRestT H) 0 (fun c' hc' ht ↦ arm_rest_ok H hall hdo hfl hB ⟨rd0, hl0, hm0⟩ hHV hyr hqw hLv hnamed
       hlr hffm hsf hls hc' (by rw [hcalls]; exact List.mem_append_right _ (List.mem_append_right _ hc')) ht)
-    (fun Bk hBk c' hc' ht ↦ arm_rest_okT H hall hdo hfl hB ⟨rd0, hl0, hm0⟩ hHV hyr hqw hLv hnamed hnamedT
-      hlr hffm hsf hls hBk hc' (by rw [hcalls]; exact List.mem_append_right _ (List.mem_append_right _ hc'))
-      ht)
+    (fun Bk hBk j hj ht ↦ by
+      rw [Nat.zero_add]
+      exact arm_rest_okTI H hall hdo hfl hB ⟨rd0, hl0, hm0⟩ hHV hyr hqw hLv hnamed hnamedT hnamedB hM hNm0
+        hlr hffm hsf hls hBk (fun c' hc' ↦ by
+          rw [hcalls]; exact List.mem_append_right _ (List.mem_append_right _ hc')) j hj ht)
     (b0 + (osSizesL c).sum + N0 + N1)
   have hfit' := hfit ps
   have hW12 : Within (L1 ++ L2) (b0 + (osSizesL c).sum + N0) (N1 + N2) := by
@@ -727,9 +752,9 @@ theorem arm_completeAtO {Bd : Option (FnId → ℕ)} {m ri : ℕ} (hm : m < 11) 
   · rw [within_append]
     exact ⟨hW0.mono le_rfl (by omega), hW12.mono (by omega) (by omega)⟩
   have hmk : MemL rd Lk := hmemLk ps rd hBm hLin'
-  obtain ⟨σ', hR', hparams', hdo', hA', hO', hCV', hLd', hWx'⟩ := hσ rd hlow hmk
+  obtain ⟨σ', hR', hparams', hdo', hA', hO', hCV', hLd', hWx', hPD', -⟩ := hσ rd hlow hmk
   have hag' := hag σ' hCV'
-  refine ⟨σ', hR', ⟨hR', hWx', arm_argsOk hm hri hR' H hO'.2.2.2.1⟩, hparams', hdo', calls_congr hag', hbodyAt rd σ' hA' hO', hO'.2.1, hO'.2.2.1,
+  refine ⟨σ', hR', ⟨hR', hWx', arm_argsOk hm hri hR' H hO'.2.2.2.1, hPD'⟩, hparams', hdo', calls_congr hag', hbodyAt rd σ' hA' hO', hO'.2.1, hO'.2.2.1,
     hloads ps rd σ' hlow hmk hLd', fun hL ↦ ?_⟩
   -- the callees, at the memory's valuation
   have hcs : ∀ c' ∈ ((osBodyA c).filterMap (Stmt.callSF σ)).map (Main.mkCall σ),

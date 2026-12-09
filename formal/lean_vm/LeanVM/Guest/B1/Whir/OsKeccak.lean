@@ -1,18 +1,18 @@
 /-
   LeanVM.Guest.B1.Whir.OsKeccak
 
-  `open_stacked`'s `KECCAK`s are exact: each permutation of its template permutes the sponge the stacked opening's
-  transcript carries there.
+  `open_stacked`'s `KECCAK`s are its template's permutations, each exact when it permutes the sponge the stacked
+  opening's transcript carries there.
 -/
 
 module
 
 public import LeanVM.Guest.B1.Whir.FinishSplit
+public import LeanVM.Guest.B1.Whir.OsSites
 public import LeanVM.Guest.B1.Whir.RoundComplete
 public import LeanVM.Guest.B1.Whir.CRounds
 public import LeanVM.Guest.B1.Fs.SqueezePointKeccak
 import LeanVM.Guest.B1.Common.PathArms
-import LeanVM.Guest.Memory.Tree
 
 /-!
 # `open_stacked`'s permutations
@@ -21,15 +21,13 @@ Every `KECCAK` of `osBody c` is a top-level `osKeccak` (`fs_perm`'s flags) of a 
 scalars, the nonce, `β`), of a non-final level's next commitment (the OOD value and the query nonce) or of its
 batching challenge (`λ`); the `match` arms of `level_rate` hold none.
 
-* `OsSite`: a permutation of the template, its message cells, token, output values and the Spec's sponge it
-  permutes. `osSites c A0 D`: the template's, in order, along `osLevels`: from the state `A0` the parameter token
-  names, a level's rounds chained by `rdS1`, `rdS3` and `roundState`, the commitment's nonce permutation continuing
-  the state `(D l).P` (after the OOD squeezes) over the OOD value and the nonce, `λ` the squeeze of `(D l).Q` (after
-  the positions' squeezes), its permutation the next level's start.
-* `os_keccakExact`: a node of the template whose permutations write their sponges' words (`PermD`), whose own tokens
-  name their sponges' permutations, whose incoming tokens from outside (the parameter, `squeeze_point_from`'s and
-  `level_positions`' returns: `OsSite.ext`) name their sponges' states, is exact. The other incoming tokens are the
-  token the permutation before wrote (`osSites_chain`, `tok_of_chain`).
+* `OsSite`, `osSites c A0 D` (`Whir/OsSites`): the template's permutations, in order, with the Spec's sponges
+  they permute.
+* `osBody_kIn`, `walk_kTop`: a `KECCAK` on a path of the template is a site's.
+* `osSites_chain`: a site whose token is not from outside (the parameter, `squeeze_point_from`'s and
+  `level_positions`' returns: `OsSite.ext`) continues the token the site before wrote.
+* `site_keccakExact`: a site is exact when it writes its sponge's words (`PermD`) and its tokens name its sponge's
+  state and permutation (`Whir/OsKNode` at every re-choice of the node's tokens).
 -/
 
 namespace LeanVM.Guest.B1.Whir
@@ -336,98 +334,6 @@ theorem osFinishA_noK (c : OsCfg) (st : OsSt) (tch : ℕ) : NoK (osFinishA c st 
       (noK_append (osHeap_noK _ _) (noK_append rfl (noK_append (osResiduals_noK _ _ _ _ _ _ _ _ _ _ _)
         (noK_append (osOodWeights_noK _ _ _ _ _ _ _) rfl)))))))))
 
-/-! ## The permutations -/
-
-/-- **A permutation of the template**: its message cells, its token, its first output value (the challenge cell,
-then the second cell and the token it writes), the Spec's sponge it permutes, and whether its token comes from
-outside the chain of the body's permutations (a parameter or a callee's return). -/
-structure OsSite where
-  ins : List ℕ
-  tok : ℕ
-  out : ℕ
-  s : Fs
-  ext : Bool
-
-/-- The site's statement. -/
-def OsSite.stmt (x : OsSite) : Stmt := osKeccak x.ins x.tok x.out
-
-/-- **The site's words are its sponge's**: its message cells the waiting scalars' (`permMsgs`), its challenge cell
-and second cell the permutation's. -/
-def PermD (σ : Val) (x : OsSite) : Prop :=
-  (x.ins.map fun j ↦ σ (.n j)) = permMsgs x.s.pend ∧ σ (.n x.out) = challengeOf x.s.perm ∧
-    σ (.n (x.out + 1)) = powCell x.s.perm
-
-/-- **A level's Spec data the permutations read**: the rounds' words, five a round; the state the commitment's
-nonce permutation continues (after the OOD point's squeezes), the OOD value and the query nonce it absorbs; the
-state `λ`'s squeeze permutes (after the positions' squeezes). -/
-structure OsLvSp where
-  rw : List E
-  P : KeccakState
-  y0 : E
-  nq : E
-  Q : KeccakState
-
-instance : Inhabited OsLvSp := ⟨⟨[], default, 0, 0, default⟩⟩
-
-/-- A round's three permutations from the value `b`, the token `tok`, the state `A` and its words `xs`. -/
-def osRoundSites (c : OsCfg) (b tok : ℕ) (ext : Bool) (A : KeccakState) (xs : List E) : List OsSite :=
-  [⟨osMsg [b + 1, b + 2, b + 4, b + 5, b + 7, b + 8, b + 10, b + 11] (osZ c), tok, b + 12,
-      ⟨A, [(xs.getD 0 0, dsObserve), (xs.getD 1 0, dsObserve), (xs.getD 2 0, dsObserve),
-        (xs.getD 3 0, dsObserve)]⟩, ext⟩,
-    ⟨osMsg [b + 16, b + 17] (osZ c), b + 14, b + 18, ⟨rdS1 A xs, [(xs.getD 4 0, dsPowNonce)]⟩, false⟩,
-    ⟨osMsg [] (osZ c), b + 20, osRoundC b, ⟨rdS3 A xs, []⟩, false⟩]
-
-/-- The rounds `i .. i + n - 1`'s permutations, from the state `A` and their words `xs`. -/
-def osRoundsSites (c : OsCfg) : ℕ → ℕ → OsSt → Bool → KeccakState → List E → List OsSite
-  | _, 0, _, _, _, _ => []
-  | i, n + 1, s, ext, A, xs =>
-    osRoundSites c s.k s.tok ext A (xs.take 5) ++
-      osRoundsSites c (i + 1) n (osRound c i s).2 false (roundState A (xs.take 5)) (xs.drop 5)
-
-/-- The state after `n` rounds from `A` over the words `xs`. -/
-def osRoundsA : ℕ → KeccakState → List E → KeccakState
-  | 0, A, _ => A
-  | n + 1, A, xs => osRoundsA n (roundState A (xs.take 5)) (xs.drop 5)
-
-/-- `squeeze_point_from`'s returned token in a non-final level's message (`osCommit`'s `q`). -/
-def osCommitQ (c : OsCfg) (lvl : ℕ) (s : OsSt) : ℕ :=
-  let cu := osCurS { s with k := s.k + 2 }
-  let r := cu.2.2.k
-  let g := r + 4 + gcLen levelOodGrind - 2
-  (osMatS c.plan (osOodz c) ((lvl + 1) * ligColsCap) { cu.2.2 with k := g + 2 }).2.2.k
-
-/-- A non-final level's next commitment's permutation: the OOD value and the query nonce on `P`. -/
-def osCommitSite (c : OsCfg) (lvl : ℕ) (s : OsSt) (d : OsLvSp) : OsSite :=
-  let q := osCommitQ c lvl s
-  ⟨osMsg [q + 1 + 1, q + 1 + 2, q + 1 + 4, q + 1 + 5] (osZ c), q, q + 1 + 6,
-    ⟨d.P, [(d.y0, dsObserve), (d.nq, dsPowNonce)]⟩, true⟩
-
-/-- A non-final level's `λ`: the squeeze of `Q`, from `level_positions`' returned token. -/
-def osLamSite (c : OsCfg) (s : OsSt) (d : OsLvSp) : OsSite := ⟨osMsg [] (osZ c), s.tok, s.k, ⟨d.Q, []⟩, true⟩
-
-/-- The state entering a level's `λ`: after its message, the query grind and the positions. -/
-def osLamSt (c : OsCfg) (lvl : ℕ) (lv : OsLv) (s : OsSt) : OsSt :=
-  (osPositions c lvl (osQGrind (osCommit c lvl lv (osRounds c lv.foldsOff lv.folds (osRates c lvl s).2).2).2).2).2
-
-/-- **A level's permutations**: its rounds', then, at a non-final level, its commitment's and `λ`'s. -/
-def osLevelSites (c : OsCfg) (lvl : ℕ) (lv : OsLv) (s : OsSt) (ext : Bool) (A : KeccakState) (d : OsLvSp) :
-    List OsSite :=
-  osRoundsSites c lv.foldsOff lv.folds (osRates c lvl s).2 ext A d.rw ++
-    if lvl = c.yrLevel then []
-    else [osCommitSite c lvl (osRounds c lv.foldsOff lv.folds (osRates c lvl s).2).2 d,
-      osLamSite c (osLamSt c lvl lv s) d]
-
-/-- The levels `lvl ..`'s permutations, from the state `A`; the next level starts at `λ`'s permutation. -/
-def osLevelsSites (c : OsCfg) (D : ℕ → OsLvSp) : ℕ → List OsLv → OsSt → Bool → KeccakState → List OsSite
-  | _, [], _, _, _ => []
-  | lvl, lv :: rest, s, ext, A =>
-    osLevelSites c lvl lv s ext A (D lvl) ++
-      osLevelsSites c D (lvl + 1) rest (osLevel c lvl lv s).2 (decide (lvl = c.yrLevel)) (⟨(D lvl).Q, []⟩ : Fs).perm
-
-/-- **The template's permutations**, from the state `A0` the parameter token names, the levels' data `D`. -/
-def osSites (c : OsCfg) (A0 : KeccakState) (D : ℕ → OsLvSp) : List OsSite :=
-  osLevelsSites c D 0 c.levels (osHead c).2 true A0
-
 /-! ## The blocks' permutations are the sites' -/
 
 theorem osRound_kIn (c : OsCfg) (i : ℕ) (s : OsSt) (ext : Bool) (A : KeccakState) (xs : List E) :
@@ -607,26 +513,6 @@ theorem osLevelsSites_chain (c : OsCfg) (D : ℕ → OsLvSp) : ∀ (lvl : ℕ) (
 theorem osSites_chain (c : OsCfg) (A0 : KeccakState) (D : ℕ → OsLvSp) : OsChain none (osSites c A0 D) :=
   osLevelsSites_chain c D 0 c.levels _ true A0 none fun h ↦ by cases h
 
-/-- **Every token a site continues names its state**, from the own tokens and the outside ones. -/
-theorem tok_of_chain {rd : Reader} : ∀ (p : Option OsSite) (l : List OsSite), OsChain p l →
-    (∀ y, p = some y → rd.TokenOf (σ (.n (y.out + 2))) y.s.perm) →
-    (∀ x ∈ l, rd.TokenOf (σ (.n (x.out + 2))) x.s.perm) →
-    (∀ x ∈ l, x.ext = true → rd.TokenOf (σ (.n x.tok)) x.s.state) →
-    ∀ x ∈ l, rd.TokenOf (σ (.n x.tok)) x.s.state
-  | _, [], _, _, _, _ => fun _ h ↦ absurd h List.not_mem_nil
-  | p, x :: xs, ⟨hx, hc⟩, hp, hown, hext => by
-    have hx' : rd.TokenOf (σ (.n x.tok)) x.s.state := by
-      cases he : x.ext
-      · obtain ⟨y, rfl, ht, hs⟩ := hx he
-        rw [ht, hs]
-        exact hp y rfl
-      · exact hext x List.mem_cons_self he
-    intro z hz
-    rcases List.mem_cons.mp hz with rfl | hz
-    · exact hx'
-    · exact tok_of_chain (some x) xs hc (fun y hy ↦ by cases hy; exact hown x List.mem_cons_self)
-        (fun z hz ↦ hown z (List.mem_cons_of_mem _ hz)) (fun z hz ↦ hext z (List.mem_cons_of_mem _ hz)) z hz
-
 /-! ## The sites' sponges take at most four scalars -/
 
 theorem osRoundsSites_pend (c : OsCfg) : ∀ (i n : ℕ) (s : OsSt) (ext : Bool) (A : KeccakState) (xs : List E),
@@ -658,7 +544,7 @@ theorem osSites_pend (c : OsCfg) (A0 : KeccakState) (D : ℕ → OsLvSp) :
           rcases hx with rfl | rfl <;> simp [osCommitSite, osLamSite]
     · exact ih _ _ _ _ x hx
 
-/-! ## The node -/
+/-! ## A site -/
 
 /-- **A site is exact** when it writes its sponge's words and its tokens name its state and permutation. -/
 theorem site_keccakExact {rd : Reader} {x : OsSite} (hp : x.s.pend.length ≤ 4) (hd : PermD σ x)
@@ -668,31 +554,6 @@ theorem site_keccakExact {rd : Reader} {x : OsSite} (hp : x.s.pend.length ≤ 4)
   have e : osRun x.out 3 = [.n x.out, .n (x.out + 1), .n (x.out + 2)] := rfl
   rw [e]
   exact keccakExact_perm hp (by rw [List.map_map]; exact hm) ht hc hd ht'
-
-/-- **`open_stacked`'s node is exact**: a node of a function whose body is the template at `c`, whose permutations
-write their sponges' words, whose own tokens name their sponges' permutations and whose tokens from outside (the
-parameter, `squeeze_point_from`'s and `level_positions`' returns) name their sponges' states. -/
-theorem os_keccakExact {c : OsCfg} {f : FnId} {fn : Fn} (hf : coreProgram.find? f = some fn)
-    (hb : fn.body = osBody c) {rd : Reader} {es : List Ev} {vs : List V} (hw : walk σ fn.body = .ret es vs)
-    {A0 : KeccakState} {D : ℕ → OsLvSp} (hd : ∀ x ∈ osSites c A0 D, PermD σ x)
-    (hown : ∀ x ∈ osSites c A0 D, rd.TokenOf (σ (.n (x.out + 2))) x.s.perm)
-    (hext : ∀ x ∈ osSites c A0 D, x.ext = true → rd.TokenOf (σ (.n x.tok)) x.s.state) :
-    KeccakExactAt coreProgram rd f σ := by
-  have hK := osBody_kIn c A0 D
-  rw [← hb] at hK
-  have htok := tok_of_chain none _ (osSites_chain c A0 D) (fun _ h ↦ by cases h) hown hext
-  refine keccakExactAt_of_find hf hw fun a ha hk ↦ ?_
-  have hm := hK.2 a (walk_kTop _ hK.1 a (by rw [hw]; exact ha) hk) hk
-  obtain ⟨x, hx, he⟩ := List.mem_map.mp hm
-  simp only [OsSite.stmt, osKeccak, Stmt.atom.injEq] at he
-  rw [← he]
-  exact site_keccakExact (osSites_pend c A0 D x hx) (hd x hx) (htok x hx) (hown x hx)
-
-/-- **The tokens a node of the template continues and writes**: its own tokens naming its sites' permutations,
-those from outside naming their sites' states. -/
-def OsTok (c : OsCfg) (A0 : KeccakState) (D : ℕ → OsLvSp) (rd : Reader) (σ : Val) : Prop :=
-  (∀ x ∈ osSites c A0 D, rd.TokenOf (σ (.n (x.out + 2))) x.s.perm) ∧
-    ∀ x ∈ osSites c A0 D, x.ext = true → rd.TokenOf (σ (.n x.tok)) x.s.state
 
 end
 end LeanVM.Guest.B1.Whir

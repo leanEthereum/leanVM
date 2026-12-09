@@ -27,8 +27,8 @@ example : coreProgram.find? fn_idx% «main» = some fn% «main» :=
 example : coreProgram.find? fn_idx% «main_loop2» = some fn% «main_loop2» :=
   (coreProgram_find_succ (j := idx% «main_loop2») (by decide +kernel)).trans rfl
 
-example : coreProgram.find? fn_idx% «sp_wots» = some fn% «sp_wots» :=
-  (coreProgram_find_succ (j := idx% «sp_wots») (by decide +kernel)).trans rfl
+example : coreProgram.find? fn_idx% «sp_layer» = some fn% «sp_layer» :=
+  (coreProgram_find_succ (j := idx% «sp_layer») (by decide +kernel)).trans rfl
 
 example : coreProgram.find? fn_idx% «main_loop3» = some fn% «main_loop3» :=
   (coreProgram_find_succ (j := idx% «main_loop3») (by decide +kernel)).trans rfl
@@ -42,8 +42,8 @@ example : coreProgram.find? fn_idx% «level_residual_sum__L8_L4_L78» = some fn%
 example : coreProgram.find? fn_idx% «residual_query_slow__L20_L4_L300» = some fn% «residual_query_slow__L20_L4_L300» :=
   (coreProgram_find_succ (j := idx% «residual_query_slow__L20_L4_L300») (by decide +kernel)).trans rfl
 
-example : (fn% «sp_wots»).id = fn_idx% «sp_wots» ∧
-    (Data.functions[fn_idx% «sp_wots»]'(by decide +kernel)).name = name% «sp_wots» := ⟨rfl, rfl⟩
+example : (fn% «sp_layer»).id = fn_idx% «sp_layer» ∧
+    (Data.functions[fn_idx% «sp_layer»]'(by decide +kernel)).name = name% «sp_layer» := ⟨rfl, rfl⟩
 
 example : (fn% «main_loop3»).id = fn_idx% «main_loop3» ∧
     (Data.functions[fn_idx% «main_loop3»]'(by decide +kernel)).name = name% «main_loop3» := ⟨rfl, rfl⟩

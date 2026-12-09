@@ -13,6 +13,8 @@ import LeanVM.Guest.B1.Whir.CHonStaticAll
 import LeanVM.Guest.B1.Whir.CHonNamesAll
 import LeanVM.Guest.B1.Whir.CHonFinRun
 public import LeanVM.Guest.B1.Whir.CHonFields5
+public import LeanVM.Guest.B1.Whir.OsKeccakRun
+public import LeanVM.Guest.B1.Whir.CHonNamed
 import LeanVM.Guest.B1.Whir.CHonRes
 import LeanVM.Guest.B1.Whir.CHonLvs
 import LeanVM.Guest.B1.Whir.CHonMemLv
@@ -31,7 +33,8 @@ import Mathlib.Data.List.GetD
 `HonRun.bodyFacts`: the run's honest data (`hdOf`) has `BodyFacts` at the arm's arguments, the
 rate's selector `rateSel r` first, the configuration's facts decided (`*_all`), every other fact
 from the run (`Whir/CHonBodyRun0`, `CHonFinRun`, `CHonRes`). `HonRun.body_run`: the body on the
-run (`body_gen`), its calls' values fixed before the memory (`Stmt.callVarsS` is `callVs`).
+run (`body_gen`), its calls' values fixed before the memory (`Stmt.callVarsS` is `callVs`), its
+permutations writing the run's sponges' words (`osSites` from `S` at `lvSp`).
 -/
 
 namespace LeanVM.Guest.B1.Whir
@@ -125,7 +128,10 @@ theorem body_run {placed : ℕ} {tok cur tabs sq : E} (h20 : minOpenLog ≤ μ) 
           (laneE' (osCfgR (μ - minOpenLog) (r - 1)) placed μ) σ' ∧
           ((osBodyA (osCfgR (μ - minOpenLog) (r - 1))).filterMap Stmt.callVarsS).map (·.map σ') = CV ∧
           OsLoadsIn (osCfgR (μ - minOpenLog) (r - 1)) b (hdOf μ r lanes Ls).own cur tabs xs σ' ∧
-          WinEx (osBodyA (osCfgR (μ - minOpenLog) (r - 1))) σ') := by
+          WinEx (osBodyA (osCfgR (μ - minOpenLog) (r - 1))) σ' ∧
+          (∀ x ∈ osSites (osCfgR (μ - minOpenLog) (r - 1)) S (lvSp μ Ls), PermD σ' x) ∧
+          OsNamedA (osCfgR (μ - minOpenLog) (r - 1)) b (hdOf μ r lanes Ls).own cur tabs xs S (lvSp μ Ls)
+            (hdOf μ r lanes Ls).msgW (hdOf μ r lanes Ls).Lf.fw.pairs σ') := by
   have hm : μ - 20 < 11 := hR.m11
   have h20' : 20 ≤ μ := h20
   have hw := hR.cand.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1
@@ -139,11 +145,20 @@ theorem body_run {placed : ℕ} {tok cur tabs sq : E} (h20 : minOpenLog ≤ μ) 
     ([rateSel r, tok, target, (digestHalves root).1, (digestHalves root).2, gen ^ placed, cur, tabs, sq])
     (laneE (osCfgR (μ - minOpenLog) (r - 1)) placed) (laneE' (osCfgR (μ - minOpenLog) (r - 1)) placed μ),
     fun rd0 hl0 ↦ ?_⟩
-  obtain ⟨kEnd, f, hf⟩ := body_gen (hR.bodyFacts tok (gen ^ placed) cur tabs sq) rfl hLn
-    (by rw [hlanes]; rfl) rfl rfl b rd0 hl0
-  refine ⟨kEnd, f, fun C rd hH hag ↦ (hf C rd hH hag).mono fun σ' ⟨o, cv, ld, wx⟩ ↦ ⟨o, ?_, osLoadsIn_of ld, wx⟩⟩
-  rw [callVarsS_eq]
-  exact cv
+  have F := hR.bodyFacts tok (gen ^ placed) cur tabs sq
+  obtain ⟨kEnd, f, hf⟩ := body_gen F rfl hLn (by rw [hlanes]; rfl) rfl rfl b rd0 hl0
+  have hS0 : (hdOf μ r lanes Ls).SAt 0 = S := by
+    rw [OsHD.SAt_of _ (Nat.zero_le _)]
+    exact hR.start.2.1
+  refine ⟨kEnd, f, fun C rd hH hag ↦ (hf C rd hH hag).mono fun σ' ⟨o, cv, ld, wx, p, lv, tl⟩ ↦
+    ⟨o, ?_, osLoadsIn_of ld, wx, ?_, ?_⟩⟩
+  · rw [callVarsS_eq]
+    exact cv
+  · rw [hS0] at p
+    exact p
+  · have hn := F.named_of lv tl
+    rw [hS0] at hn
+    exact hn
 
 end HonRun
 
@@ -233,7 +248,9 @@ the buffers' honest words `own` (`Whir/CHonBuf`), the helpers' data `D` (`OsHD.D
 positions, the hinted caps and flags (`capW`, `flW`), the levels' opened positions (`COpened`), the
 memory facts on every memory holding the buffers, and the body at values fixed before the callees
 and the memory, returning the run's claim, point buffers, glued weight and residual
-(`Whir/CHonBodyRun`). `osHonest_fields`: its caps, flags and levels' data are the run's.
+(`Whir/CHonBodyRun`), its permutations writing the run's sponges' words from `S` (`lvSp`).
+`osHonest_fields`: its caps, flags and levels' data are the run's; `osHonest_keccak`: its sponges'
+start and levels' data.
 -/
 
 namespace LeanVM.Guest.B1.Whir
@@ -286,6 +303,17 @@ theorem fld_rows0 : ∀ j < ndW Ls 0,
   rw [e, e3] at hw
   rw [← e2, ← hw, e4']
   exact hz _ (hph ▸ ho)
+
+/-- **A non-final level's commitment continues its out-of-domain point's squeezes**, on the run. -/
+theorem spP_run (tok cur tabs sq : E) : ∀ l < (osCfgR (μ - minOpenLog) (r - 1)).yrLevel, (lvSp μ Ls l).P =
+    ((⟨osMsgOutA (osCfgR (μ - minOpenLog) (r - 1)) S (lvSp μ Ls) ((hdOf μ r lanes Ls).msgW l) l, []⟩ : Fs).squeezeN
+      ((osLvA (osCfgR (μ - minOpenLog) (r - 1)) l).logCols - 1)).2.state := by
+  have hS0 : (hdOf μ r lanes Ls).SAt 0 = S := by
+    rw [OsHD.SAt_of _ (Nat.zero_le _)]
+    exact hR.start.2.1
+  have hP := (hR.bodyFacts tok 0 cur tabs sq).spP_of
+  rw [hS0] at hP
+  exact hP
 
 /-- **The honest data of a run**, on `g^placed` for a stack more than half filled, the commitment
 carrying the lanes `committedLanes placed μ`. -/
@@ -348,6 +376,11 @@ noncomputable def osHonest {placed : ℕ} {tok cur tabs sq : E} (h20 : minOpenLo
            folds := fun l hl j hj k hk hqk ↦ hR.fld_folds hl hj hk hqk
            finals := ?_
            qMem := ?_
+           A0 := S
+           sp := lvSp μ Ls
+           msg := (hdOf μ r lanes Ls).msgW
+           tw := (hdOf μ r lanes Ls).Lf.fw.pairs
+           spP := hR.spP_run tok cur tabs sq
            body := ?_ }
   · exact (hdOf μ r lanes Ls).own_len
   · exact hR.fld_own_pt
@@ -386,6 +419,16 @@ theorem osHonest_fields {placed : ℕ} {tok cur tabs sq : E} (h20 : minOpenLog �
   unfold HonRun.osHonest
   dsimp only
   exact ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩
+
+/-- **The honest data's sponges are the run's**: the state the parameter token names and the levels'
+data the permutations read. -/
+theorem osHonest_keccak {placed : ℕ} {tok cur tabs sq : E} (h20 : minOpenLog ≤ μ)
+    (hlo : 2 ^ (μ - 1) < placed) (hhi : placed ≤ 2 ^ μ) (hlanes : lanes = committedLanes placed μ) :
+    (hR.osHonest (tok := tok) (cur := cur) (tabs := tabs) (sq := sq) h20 hlo hhi hlanes).A0 = S ∧
+      (hR.osHonest (tok := tok) (cur := cur) (tabs := tabs) (sq := sq) h20 hlo hhi hlanes).sp = lvSp μ Ls := by
+  unfold HonRun.osHonest
+  dsimp only
+  exact ⟨rfl, rfl⟩
 
 end HonRun
 

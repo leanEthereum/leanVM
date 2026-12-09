@@ -472,6 +472,48 @@ theorem osHead_callSF (σ : Val) (c : OsCfg) :
 /-- The closing rounds' statements. -/
 def osTlA (c : OsCfg) : List Stmt := (osTail c (osLevels c 0 c.levels (osHead c).2).2).1
 
+theorem callS_atoms {l : List Stmt} (h : Atoms l) : l.filterMap Main.Stmt.callS = [] :=
+  (callSF_plain (fun _ ↦ 0) l (plain_of_atoms h)).symm.trans (callSF_atoms _ l h)
+
+theorem osTailRounds_callS (tch : ℕ) : ∀ (n j : ℕ) (s : OsSt),
+    ((osTailRounds tch j n s).1.filterMap Main.Stmt.callS).length = n ∧
+    ∀ x ∈ (osTailRounds tch j n s).1.filterMap Main.Stmt.callS,
+      x.1 = none ∧ x.2.1 = fn_idx% «opening_tail_round» ∧ x.2.2.1.length = 4 ∧ x.2.2.2.length = 4
+  | 0, _, _ => ⟨rfl, fun _ h ↦ by simp [osTailRounds] at h⟩
+  | n + 1, j, s => by
+    have ih := osTailRounds_callS tch n (j + 1) (osTailRound tch j s).2
+    have e : (osTailRound tch j s).1.filterMap Main.Stmt.callS =
+        [(none, fn_idx% «opening_tail_round», [.n s.tok, .n (osCurS s).2.1, .n s.claim, .n osTabs],
+          osRun (osCurS s).2.2.k 4)] := by
+      unfold osTailRound
+      dsimp only
+      simp only [List.filterMap_append, callS_atoms (osCurS_atoms _), List.nil_append]
+      rfl
+    simp only [osTailRounds, List.filterMap_append, e]
+    refine ⟨by simp [ih.1], fun x hx ↦ ?_⟩
+    rcases List.mem_cons.mp hx with rfl | hx
+    · exact ⟨rfl, rfl, rfl, by simp [osRun]⟩
+    · exact ih.2 x hx
+
+/-- **The closing rounds' frames**: one `opening_tail_round` a round. -/
+theorem osTlA_callS (c : OsCfg) :
+    ((osTlA c).filterMap Main.Stmt.callS).length = c.yrLog ∧
+    ∀ x ∈ (osTlA c).filterMap Main.Stmt.callS,
+      x.1 = none ∧ x.2.1 = fn_idx% «opening_tail_round» ∧ x.2.2.1.length = 4 ∧ x.2.2.2.length = 4 := by
+  have e : (osTlA c).filterMap Main.Stmt.callS = List.filterMap Main.Stmt.callS
+      (osTailRounds ((osLevels c 0 c.levels (osHead c).2).2.k + 1) 0 c.yrLog
+        { (osLevels c 0 c.levels (osHead c).2).2 with k := (osLevels c 0 c.levels (osHead c).2).2.k + 2 }).1 := by
+    unfold osTlA osTail
+    dsimp only
+    rw [List.filterMap_append, List.filterMap_append, callS_atoms (osHeap_atoms _ _),
+      callS_atoms (l := List.flatten _) ?_]
+    · simp only [List.nil_append, List.append_nil]
+    · simp only [Atoms, List.all_flatten, List.all_map, List.all_eq_true, List.mem_range]
+      intro i _
+      rfl
+  rw [e]
+  exact osTailRounds_callS _ _ _ _
+
 /-- The finish's frames. -/
 noncomputable def finFrames (σ : Val) (c : OsCfg) : List (Option V × FnId × List V × List V) :=
   let tl := osTail c (osLevels c 0 c.levels (osHead c).2).2

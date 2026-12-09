@@ -11,11 +11,13 @@ import LeanVM.Guest.B1.Opening.QueriesPlacedDP
 import LeanVM.Guest.B1.Opening.QueriesFns
 import LeanVM.Guest.StmtsAppend
 public import LeanVM.Guest.B1.Opening.QueriesPlacedD1
+public import LeanVM.Guest.B1.Opening.QueriesPlacedP
 
 /-!
 # `opening_queries`, `CompleteAtEP`, every specialization
 
-`opening_queries_completeAtEP`: every entry of `openingQueriesLoops` meets `OqCompleteDEP`, the
+`opening_queries_completeAtEPE`: every entry of `openingQueriesLoops` meets `OqCompleteDEPE` for a node predicate
+holding at its nodes (`OqQ`), `opening_queries_completeAtEP`: `OqCompleteDEP`, the
 certificates' frame runs fitting their frames (`Lift.RunsFit`) and holding one value a cell
 (`RunsInj`). `oqLoop_true`, `oqMain_loop`, `oqFirst_loop`: its loop helper is a loop, the function
 and `opening_first` are none.
@@ -54,10 +56,11 @@ theorem oqLoop_ne : ∀ p ∈ openingQueriesLoops, p.2.1 ≠ p.1 := by decide
 
 variable {fs : FnId → ℕ} {cert : FnId → V → ℕ}
 
-/-- **Every deployed `opening_queries` is `CompleteAtEP`.** -/
-theorem opening_queries_completeAtEP (fs : FnId → ℕ) (cert : FnId → V → ℕ)
-    (hfit : Lift.RunsFit fs cert) (hinj : RunsInj cert) :
-    ∀ p ∈ openingQueriesLoops, OqCompleteDEP fs cert p.1 p.2.1 p.2.2.1 p.2.2.2.oq := by
+/-- **Every deployed `opening_queries` is `CompleteAtEPE`** for a node predicate holding at its nodes. -/
+theorem opening_queries_completeAtEPE (fs : FnId → ℕ) (cert : FnId → V → ℕ)
+    (hfit : Lift.RunsFit fs cert) (hinj : RunsInj cert) {Qn : FnId → Val → Prop}
+    (hQn : ∀ p ∈ openingQueriesLoops, OqQ Qn p.2.2.2.oq p.1 p.2.1 p.2.2.1) :
+    ∀ p ∈ openingQueriesLoops, OqCompleteDEPE fs cert p.1 p.2.1 p.2.2.1 p.2.2.2.oq Qn := by
   intro p hp
   obtain ⟨fm, fl, hfm, hpm, hbm, hfl, hpl, htail⟩ := oqFns_all p hp
   obtain ⟨hs, hb, hpd6, -, hpd24⟩ := oqSide_all p hp
@@ -84,7 +87,7 @@ theorem opening_queries_completeAtEP (fs : FnId → ℕ) (cert : FnId → V → 
       rfl
     rw [hB, hP]
     exact oqMain0_completeAtEP fs cert hfit hs hb0' hpd hpd24 hfm hpm hbm hlm hfl hpl hbl
-      (oqLoop_true hfl hbl) hκ hn hcd hN hrl hst hreg hmem
+      (oqLoop_true hfl hbl) (hQn p hp) hκ hn hcd hN hrl hst hreg hmem
   · have hb1' : p.2.2.2.oq.base = 1 := hb1
     obtain ⟨hbl, ff, hff, hpf, hbf⟩ : fl.body = oqLoop1T p.2.2.2.oq level0RowsFns p.2.1 ∧
         ∃ ff : Fn, coreProgram.find? p.2.2.1 = some ff ∧ ff.params = oqFirstParams ∧
@@ -108,8 +111,14 @@ theorem opening_queries_completeAtEP (fs : FnId → ℕ) (cert : FnId → V → 
       omega
     rw [hB]
     exact oqMain1_completeAtEP fs cert hfit hinj hb1' hf6 hpd hpd24 hfm hpm hbm hlm hfl hpl hbl
-      (oqLoop_true hfl hbl) hff hpf hbf (oqFirst_loop hff hbf) hκ hn hcd (by omega) hN hrl hz hzr
+      (oqLoop_true hfl hbl) hff hpf hbf (oqFirst_loop hff hbf) (hQn p hp) hκ hn hcd (by omega) hN hrl hz hzr
       hst hreg hmem
+
+/-- **Every deployed `opening_queries` is `CompleteAtEP`.** -/
+theorem opening_queries_completeAtEP (fs : FnId → ℕ) (cert : FnId → V → ℕ)
+    (hfit : Lift.RunsFit fs cert) (hinj : RunsInj cert) :
+    ∀ p ∈ openingQueriesLoops, OqCompleteDEP fs cert p.1 p.2.1 p.2.2.1 p.2.2.2.oq := fun p hp ↦
+  (opening_queries_completeAtEPE fs cert hfit hinj (fun _ _ ↦ oqQ_true) p hp).toDEP
 
 end
 end LeanVM.Guest.B1

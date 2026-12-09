@@ -12,6 +12,8 @@ import LeanVM.Guest.B1.Whir.CAtoms
 import LeanVM.Guest.B1.Whir.CRoundsA
 public import LeanVM.Guest.B1.Whir.CLow
 public import LeanVM.Guest.B1.Whir.RoundComplete
+public import LeanVM.Guest.B1.Whir.OsSites
+import LeanVM.Guest.B1.Whir.RoundSound
 import Mathlib.Data.List.GetD
 import Mathlib.Logic.Equiv.PartialEquiv
 import Mathlib.Tactic.Ring
@@ -22,7 +24,8 @@ import Mathlib.Tactic.Ring
 `osCommit_complete`: `sent` allocated at a given pointer; `opening_message` reads the next root's
 two cells, the high part and the OOD nonce (`omRets`), the root stored in `sent` and
 `level_roots`; the OOD grind's check; the OOD point (`squeeze_point_from`, its state `spfState`);
-the value and the query nonce read and permuted (`commitS`). Its calls' values: `commitCV`.
+the value and the query nonce read and permuted (`commitS`), the permutation writing its sponge's
+words (`osCommitSite`). Its calls' values: `commitCV`.
 -/
 
 namespace LeanVM.Guest.B1.Whir
@@ -41,6 +44,11 @@ def spfState (S : KeccakState) (msg : List E) (n1 : E) (n : ℕ) : KeccakState :
 /-- The query nonce's permutation after the OOD value. -/
 def commitS (S : KeccakState) (msg : List E) (n1 : E) (n : ℕ) (y0 nq : E) : KeccakState :=
   ((⟨spfState S msg n1 n, []⟩ : Fs).absorbAll [y0] dsObserve).nonceState nq
+
+/-- The query nonce's permutation takes the OOD value and the nonce together. -/
+theorem commitS_eq (S : KeccakState) (msg : List E) (n1 : E) (n : ℕ) (y0 nq : E) :
+    commitS S msg n1 n y0 nq = (⟨spfState S msg n1 n, [(y0, dsObserve), (nq, dsPowNonce)]⟩ : Fs).perm := by
+  simp [commitS, Fs.absorbAll, Fs.nonceState, Fs.absorb, rateScalars]
 
 /-- The cells the OOD value and the query nonce take: the value and the nonce with their tags. -/
 def oodVals (y0 nq : E) : List E := [y0, y0, word 0 1, nq, nq, word 0 4]
@@ -81,7 +89,9 @@ theorem osCommit_complete {c : OsCfg} {lvl : ℕ} {lv : OsLv} {st : OsSt} (σ : 
       (osCommit c lvl lv st).2.claim = st.claim ∧
       cvOf (osCommit c lvl lv st).1 σ' = commitCV S (x0 :: x1 :: high) (σ (.n st.tok)) n1 (st.cur σ) pS
         (σ (.n (osOodz c)) * gen ^ ((lvl + 1) * ligColsCap)) lv.folds ∧
-      σ' (.n (osCommit c lvl lv st).2.tok) = 0) := by
+      σ' (.n (osCommit c lvl lv st).2.tok) = 0 ∧
+      ∀ d : OsLvSp, d.P = spfState S (x0 :: x1 :: high) n1 lv.logCols → d.y0 = y0 → d.nq = nq →
+        PermD σ' (osCommitSite c lvl st d)) := by
   set k := st.k with hk
   set msg := x0 :: x1 :: high with hmsg
   set cur := st.cur σ with hcur
@@ -218,7 +228,7 @@ theorem osCommit_complete {c : OsCfg} {lvl : ℕ} {lv : OsLv} {st : OsSt} (σ : 
   have hok' := hok C rd hH
   refine ⟨⟨⟨⟨⟨?_, ?_, ?_, ?_⟩, by show 2 < u128Bound; unfold u128Bound; omega, ?_⟩, hm1,
     (hok'.agree fun i hi ↦ hag i hi).pad⟩, by omega, hag⟩, ?_, ?_, rfl, ?_, eh1, eh0, ?_, rfl, ?_,
-    by show σ' (.n (b + 6 + 2)) = 0; simpa using e9 2 (by omega)⟩
+    by show σ' (.n (b + 6 + 2)) = 0; simpa using e9 2 (by omega), ?_⟩
   · show b + 8 < b + 6 + 3; omega
   · show r + 3 < b + 6 + 3; omega
   · show st.claim < b + 6 + 3; have := hsf.below.claim; omega
@@ -250,6 +260,19 @@ theorem osCommit_complete {c : OsCfg} {lvl : ℕ} {lv : OsLv} {st : OsSt} (σ : 
     rw [osRun_vals (omRets_length _ _ _ _ _) e2', osRun_vals (n := 1) (rets := [0]) rfl espf]
     rw [ecu, eh1, eo, ha _ htk, e2' 2 (by omega), show r = r + 0 from rfl, e2' 0 (by omega)]
     rfl
+  · intro d hP hy hn
+    have hz := (hok'.agree fun i hi ↦ hag i hi).pad
+    show PermD σ' ⟨osMsg [b + 1, b + 2, b + 4, b + 5] (osZ c), q, b + 6,
+      ⟨d.P, [(d.y0, dsObserve), (d.nq, dsPowNonce)]⟩, true⟩
+    have v1 := e8 1 (by omega); have v2 := e8 2 (by omega)
+    have v4 := e8 4 (by omega); have v5 := e8 5 (by omega)
+    have w0 := e9 0 (by omega); have w1 := e9 1 (by omega)
+    simp only [oodVals, List.getD_cons_zero, List.getD_cons_succ, Nat.add_zero] at v1 v2 v4 v5 w0 w1
+    unfold PermD
+    dsimp only
+    rw [hP, hy, hn, ← commitS_eq]
+    exact ⟨osMsg_tag hz.1 hz.2 (ps := [(y0, dsObserve), (nq, dsPowNonce)]) rfl (by simp)
+      (by simp only [List.map_cons, List.map_nil, v1, v2, v4, v5]; rfl), w0, w1⟩
 
 end
 end LeanVM.Guest.B1.Whir

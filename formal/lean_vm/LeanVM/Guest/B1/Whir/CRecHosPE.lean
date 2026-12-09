@@ -36,8 +36,9 @@ import LeanVM.Facts.Layout
 (`VkCompleteAtBKE`), `verify_shift` (`VshKidExact`) and `open_stacked` by trees exact on the memory, and
 `verify_tables`' own computed hints exact at its honest valuation (`VtOwnExact`; its callees are `vt_callees_ok`, the
 terminal `ChildSegs.term_kidBWE`); `vs_kids_exact_of_vk`: from `verify_keccak`'s and `verify_shift`'s alone.
-`verify_sub_completeBTPE`: `verify_sub` complete on an honest child by a node popping `childHints` and exact
-(`verify_sub_completeBTGE`, `vs_hon_child_pops`); `verify_sub_completeBTSE`: with its `hos` discharged.
+`verify_sub_completeBTPEKX`: `verify_sub_completeBTGE`'s tree, with any fact, pops `childHints`
+(`vs_hon_child_pops`). `verify_sub_completeBTPE`: `verify_sub` complete on an honest child by a node popping
+`childHints` and exact; `verify_sub_completeBTSE`: with its `hos` discharged.
 -/
 
 namespace LeanVM.Guest.B1.VerifySub
@@ -67,29 +68,29 @@ theorem vs_kids_exact_of_vk {fs : FnId → ℕ} {cert : FnId → V → ℕ} {κ 
     VsKidsExact fs cert κ W Bvk :=
   ⟨hinj, hvk, hvsh, vtOwnExact, open_stacked_completeAtBPE⟩
 
-/-- **`verify_sub` is complete on an honest child by a node popping `childHints`, exact at every node, its `KECCAK`s
-exact on a table naming its tokens** (`ChildSegs.VsTok`), and `verify_tables`' and its table sumcheck's
-(`VtHonest.VtTok`, `VtHonest.LTok`), given its callees exact. -/
-theorem verify_sub_completeBTPEK {bytecode : List K} (hbl : bytecode.length = 2 ^ 23) (W : VsWordsOs fs) {Bvk κ : ℕ}
-    (hκ : 16 ≤ κ) (hK : VsKidsExact fs cert κ W Bvk) {iv : Digest256} {c : Child}
-    (S : ChildSegs bytecode iv c) (sqE outE : ℕ) (Lin : Main.Layout)
-    (hst : (Coverage.childStream bytecode iv c).length ≤ Coverage.childStreamCap)
-    (hexp : ∀ q ∈ vsExpLin sqE, q ∈ Lin) (hout : (outE, BytecodeClaim.toWords c.freshClaim) ∈ Lin)
-    (hos : ∀ bs pv, CompleteAtDTBR fs cert κ (Whir.openName S.μs) ((S.honQ bs sqE S.tkH).os pv).Lin
-      ((S.honQ bs sqE S.tkH).os pv).args ((S.honQ bs sqE S.tkH).os pv).Out
-      (fun rd t => (vsPos bytecode iv c S.layout.stackLanes rd t ∧
-        OsWithin fs W.Bnd (S.μs - Whir.minOpenLog) t) ∧ t.Every (ExactAt coreProgram rd))
-      (osBosAt fs W.Bnd S.μs)) :
+/-- **`verify_sub`'s tree of `verify_sub_completeBTGE` at its honest callees' predicates, with a fact `X`, pops
+`childHints`**, its `KECCAK`s exact on a table naming its tokens (`ChildSegs.VsTok`), and `verify_tables`' and its
+table sumcheck's (`VtHonest.VtTok`, `VtHonest.LTok`). -/
+theorem verify_sub_completeBTPEKX {bytecode : List K} (hbl : bytecode.length = 2 ^ 23) (W : VsWordsOs fs) {Bvk κ : ℕ}
+    {iv : Digest256} {c : Child} (S : ChildSegs bytecode iv c) (sqE outE : ℕ) (Lin : Main.Layout)
+    (hst : (Coverage.childStream bytecode iv c).length ≤ Coverage.childStreamCap) {X : Reader → Tree → Prop}
+    (hG : CompleteAtDTBR fs cert κ fn_idx% «verify_sub» Lin (vsArgs iv c sqE outE) (Returns [])
+      (fun rd t ↦ ((vsTsAny fs W Bvk S.μs S.rate t ∧ ∃ σ ks, t = .node fn_idx% «verify_sub» σ (vsSizes) ks ∧
+        vsQn S sqE outE rd σ ∧ ∀ k ∈ ks, (∃ a r, k.Valid coreProgram rd a r) → VsKidQ (vsPcp S.logMem S.hs)
+          (fun rd t ↦ vsPvt S.logMem S.rowsN S.H.n rd t ∧ KeccakTokFn S.H.VtTok t fn_idx% «verify_tables» ∧
+            KeccakTokFn S.H.LTok t fn_idx% «verify_tables_loop0»)
+          (fun rd t ↦ vsPos bytecode iv c S.layout.stackLanes rd t ∧
+            OsWithin fs W.Bnd (S.μs - Whir.minOpenLog) t) rd k) ∧
+        t.Every (ExactAt coreProgram rd)) ∧ X rd t)
+      (vsBoundAt W Bvk S.μs S.rate)) :
     CompleteAtDTBR fs cert κ fn_idx% «verify_sub» Lin (vsArgs iv c sqE outE) (Returns [])
-      (fun rd t ↦ ((vsTsAny fs W Bvk S.μs S.rate t ∧
+      (fun rd t ↦ (((vsTsAny fs W Bvk S.μs S.rate t ∧
         SameStreams (t.pops coreProgram rd) (Hints.childHints bytecode iv c)) ∧
         t.Every (ExactAt coreProgram rd)) ∧ KeccakTokFn S.VsTok t fn_idx% «verify_sub» ∧
-        KeccakTokFn S.H.VtTok t fn_idx% «verify_tables» ∧ KeccakTokFn S.H.LTok t fn_idx% «verify_tables_loop0»)
+        KeccakTokFn S.H.VtTok t fn_idx% «verify_tables» ∧ KeccakTokFn S.H.LTok t fn_idx% «verify_tables_loop0») ∧
+        X rd t)
       (vsBoundAt W Bvk S.μs S.rate) := by
-  refine CompleteAtDTBR.monoV (verify_sub_completeBTGE hbl W hκ hK.vk hK.vsh S sqE outE Lin hst hexp hout
-    (fun _ _ ↦ S.cp_kidBP hbl (by omega) _ _) (fun bs pv => S.vt_kidBWPEK hbl (by omega) W hK.vt bs sqE S.tkH pv) hos (fun _ _ h ↦ h.2)
-    (fun bs pv => S.term_kidBWE hbl (by omega) W bs sqE S.tkH pv)) le_rfl
-    fun rd t rets hv ⟨⟨hT, σ, ks, e, hQn, hKq⟩, hE⟩ ↦ ?_
+  refine CompleteAtDTBR.monoV hG le_rfl fun rd t rets hv ⟨⟨⟨hT, σ, ks, e, hQn, hKq⟩, hE⟩, hX⟩ ↦ ?_
   subst e
   obtain ⟨b, outs, rfl, hB, h11⟩ := hQn
   have hK := S.vs_keccakTokFn hbl hB h11 hv
@@ -108,7 +109,7 @@ theorem verify_sub_completeBTPEK {bytecode : List K} (hbl : bytecode.length = 2 
     fun k hk hn hkv => (hKq k hk hkv).2.1 hn |>.2.1
   have hKl0 := vs_vtTokFn vs_otherAvoidL0 (by decide) (Tok := S.H.LTok) hv
     fun k hk hn hkv => (hKq k hk hkv).2.1 hn |>.2.2
-  refine ⟨⟨⟨hT, ?_⟩, hE⟩, hK, hKvt, hKl0⟩
+  refine ⟨⟨⟨⟨hT, ?_⟩, hE⟩, hK, hKvt, hKl0⟩, hX⟩
   have hlay : S.layout = Tables.layoutOf bytecode S.logMem S.rowsN := S.hlayout
   have hos' := ((hQ tos (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ List.mem_cons_self))).2.2 nos).1
   have hcp' := (hQ tcp List.mem_cons_self).1 ncp
@@ -131,6 +132,31 @@ theorem verify_sub_completeBTPEK {bytecode : List K} (hbl : bytecode.length = 2 
     (vsσ rd (vsW S.kw (bases b vsSizes) outs) (vsArgs iv c sqE outE)) vsSizes ks) = P
   intro himpl hos' h1 h2
   exact himpl h1 h2 hos'
+
+/-- **`verify_sub` is complete on an honest child by a node popping `childHints`, exact at every node, its `KECCAK`s
+exact on a table naming its tokens** (`ChildSegs.VsTok`), and `verify_tables`' and its table sumcheck's
+(`VtHonest.VtTok`, `VtHonest.LTok`), given its callees exact. -/
+theorem verify_sub_completeBTPEK {bytecode : List K} (hbl : bytecode.length = 2 ^ 23) (W : VsWordsOs fs) {Bvk κ : ℕ}
+    (hκ : 16 ≤ κ) (hK : VsKidsExact fs cert κ W Bvk) {iv : Digest256} {c : Child}
+    (S : ChildSegs bytecode iv c) (sqE outE : ℕ) (Lin : Main.Layout)
+    (hst : (Coverage.childStream bytecode iv c).length ≤ Coverage.childStreamCap)
+    (hexp : ∀ q ∈ vsExpLin sqE, q ∈ Lin) (hout : (outE, BytecodeClaim.toWords c.freshClaim) ∈ Lin)
+    (hos : ∀ bs pv, CompleteAtDTBR fs cert κ (Whir.openName S.μs) ((S.honQ bs sqE S.tkH).os pv).Lin
+      ((S.honQ bs sqE S.tkH).os pv).args ((S.honQ bs sqE S.tkH).os pv).Out
+      (fun rd t => (vsPos bytecode iv c S.layout.stackLanes rd t ∧
+        OsWithin fs W.Bnd (S.μs - Whir.minOpenLog) t) ∧ t.Every (ExactAt coreProgram rd))
+      (osBosAt fs W.Bnd S.μs)) :
+    CompleteAtDTBR fs cert κ fn_idx% «verify_sub» Lin (vsArgs iv c sqE outE) (Returns [])
+      (fun rd t ↦ ((vsTsAny fs W Bvk S.μs S.rate t ∧
+        SameStreams (t.pops coreProgram rd) (Hints.childHints bytecode iv c)) ∧
+        t.Every (ExactAt coreProgram rd)) ∧ KeccakTokFn S.VsTok t fn_idx% «verify_sub» ∧
+        KeccakTokFn S.H.VtTok t fn_idx% «verify_tables» ∧ KeccakTokFn S.H.LTok t fn_idx% «verify_tables_loop0»)
+      (vsBoundAt W Bvk S.μs S.rate) :=
+  (verify_sub_completeBTPEKX hbl W S sqE outE Lin hst (X := fun _ _ => True)
+    ((verify_sub_completeBTGE hbl W hκ hK.vk hK.vsh S sqE outE Lin hst hexp hout
+      (fun _ _ ↦ S.cp_kidBP hbl (by omega) _ _) (fun bs pv => S.vt_kidBWPEK hbl (by omega) W hK.vt bs sqE S.tkH pv)
+      hos (fun _ _ h ↦ h.2) (fun bs pv => S.term_kidBWE hbl (by omega) W bs sqE S.tkH pv)).mono le_rfl
+      fun _ _ h => ⟨h, trivial⟩)).mono le_rfl fun _ _ h => h.1
 
 /-- **`verify_sub` is complete on an honest child within its own bound by a node popping `childHints` and exact at
 every node**, given its `open_stacked` callee's trees popping the child's Merkle hints and

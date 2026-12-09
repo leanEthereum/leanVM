@@ -344,13 +344,15 @@ theorem srcs1_map {D : LayerData} {first : ℕ} {σ : Val} (hV : LayerVals D fir
   rfl
 
 /-- **On the honest valuation the layer's chains write their sponges' words**, the product's from `D.S`, the
-position rounds' and `β`'s from `D.S1`. -/
-theorem layer_kd {D : LayerData} {first : ℕ} (hf : first < 2) {iota : E} (hD : D.Ok first iota) {t' : E} {b : ℕ}
+position rounds' and `β`'s from `D.S1`, absorbing the Spec's scalars; with `first = 1`, `p1` is its tag. -/
+theorem layer_cd {D : LayerData} {first : ℕ} (hf : first < 2) {iota : E} (hD : D.Ok first iota) {t' : E} {b : ℕ}
     {p0 p1 : E} (hw0 : first = 1 → p0 = D.w0 ∧ p1 = word 0 dsObserve) {rd : Reader} {σ : Val}
     (hG : ∀ s ∈ layerT first, GoodS rd (layerSt first) (layerOrcK D first t' b) σ s) (hV : LayerVals D first σ)
-    (h1 : σ (.n 1) = p0) (h2 : σ (.n 2) = p1) : KD (layerName first) σ := by
+    (h1 : σ (.n 1) = p0) (h2 : σ (.n 2) = p1) :
+    ChainsData σ (fun k ↦ if k = 0 then D.S else D.S1 first) [chain0 first, chain1 first] ∧
+      (chain0 first).map (PermSpec.pend σ) = msgChunks (D.ps0 first) ∧
+      (chain1 first).map (PermSpec.pend σ) = D.ps1 ∧ (first = 1 → σ (.n 2) = word 0 dsObserve) := by
   obtain ⟨hin0, hin1, hc0, hc1, -, hl0, -⟩ := layerChains_facts hf
-  obtain ⟨hk, he⟩ := kChains_layer hf
   obtain ⟨ho0, -⟩ := outs_lengths hf hD.product_len hD.local_len
   have hσw : (allP first).map (fun p ↦ (σ p.c, σ p.d)) =
       (allP first).map (fun p ↦ (layerOrcK D first t' b p.c.idx, layerOrcK D first t' b p.d.idx)) :=
@@ -374,21 +376,27 @@ theorem layer_kd {D : LayerData} {first : ℕ} (hf : first < 2) {iota : E} (hD :
     rw [hpend _ (fun _ ↦ secLA_sub first), hc0, ← msgChunks_map, srcs0_map hV h1 fun h ↦ (hw0 h).1]
   have hp1 : (chain1 first).map (PermSpec.pend σ) = D.ps1 := by
     rw [hpend _ (fun _ ↦ secLB_sub first), hc1, srcs1_map hV]
-  refine ⟨⟨fun k ↦ if k = 0 then D.S else D.S1 first, ?_⟩, ?_⟩
-  · rw [hk]
-    intro k hk2
-    match k, hk2 with
-    | 0, _ => exact chainData_outs hp0 hw0'
-    | 1, _ => exact chainData_outs hp1 hw1'
-  · rw [he]
-    intro rd a ha
-    split at ha
-    · rename_i h
-      simp only [List.mem_singleton] at ha
-      subst ha
-      show σ (.n 2) = word 0 dsObserve
-      rw [h2, (hw0 h).2]
-    · simp at ha
+  refine ⟨fun k hk2 ↦ ?_, hp0, hp1, fun h ↦ by rw [h2, (hw0 h).2]⟩
+  match k, hk2 with
+  | 0, _ => exact chainData_outs hp0 hw0'
+  | 1, _ => exact chainData_outs hp1 hw1'
+
+/-- **On the honest valuation the layer's chains write their sponges' words** (`layer_cd`), as `KD`. -/
+theorem layer_kd {D : LayerData} {first : ℕ} (hf : first < 2) {iota : E} (hD : D.Ok first iota) {t' : E} {b : ℕ}
+    {p0 p1 : E} (hw0 : first = 1 → p0 = D.w0 ∧ p1 = word 0 dsObserve) {rd : Reader} {σ : Val}
+    (hG : ∀ s ∈ layerT first, GoodS rd (layerSt first) (layerOrcK D first t' b) σ s) (hV : LayerVals D first σ)
+    (h1 : σ (.n 1) = p0) (h2 : σ (.n 2) = p1) : KD (layerName first) σ := by
+  obtain ⟨hk, he⟩ := kChains_layer hf
+  obtain ⟨hcd, -, -, hx⟩ := layer_cd hf hD hw0 hG hV h1 h2
+  refine ⟨⟨_, by rw [hk]; exact hcd⟩, ?_⟩
+  rw [he]
+  intro rd a ha
+  split at ha
+  · rename_i h
+    simp only [List.mem_singleton] at ha
+    subst ha
+    exact hx h
+  · simp at ha
 
 /-! ## The layer, placed within a bound -/
 

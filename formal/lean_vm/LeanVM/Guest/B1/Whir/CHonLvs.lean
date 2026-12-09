@@ -9,12 +9,14 @@ module
 public import LeanVM.Guest.B1.Whir.Facts
 import LeanVM.Guest.B1.Whir.CHonLvP
 public import LeanVM.Guest.B1.Whir.CHonStep
+public import LeanVM.Guest.B1.Whir.OsKeccakRun
 
 /-!
 # The levels' steps on a run
 
 `lvMid_gen`: a non-final level's step from its calls and memory (`MidC`) at the honest data, every
-other hypothesis of `lvMid_step` discharged from the level's facts (`LvAt.NextStep`, `MidOk`).
+other hypothesis of `lvMid_step` discharged from the level's facts (`LvAt.NextStep`, `MidOk`), its
+permutations' words those of the run's data (`lvSp`).
 -/
 
 namespace LeanVM.Guest.B1.Whir
@@ -64,7 +66,9 @@ theorem lvMid_gen {h : OsHD} {xs : List E} {b : ℕ} {tabs cur : E} (hS : BodySt
         (h.SAt l) (h.claimAt l) (cur * gen ^ (xs.length - (h.xsAt l).length))
         ((h.Ls.getD l default).midW (digestHalves (h.root l)).1 (digestHalves (h.root l)).2
           (osPtrA h.c b (11 + l))) 0 0 (σ' (.n osRate)) (osPtrA h.c b 7) (osPtrA h.c b 3) (osPtrA h.c b 6)
-        (osPtrA h.c b osIxQposA) tabs (gen ^ h.z)) := by
+        (osPtrA h.c b osIxQposA) tabs (gen ^ h.z) ∧
+      ∀ ext, ∀ x ∈ osLevelSites h.c l (h.c.levels.getD l default) st ext (h.SAt l) (lvSp h.logN h.Ls l),
+        PermD σ' x) := by
   have hf1 := hmo.folds_pos
   obtain ⟨hnf, hfold, hcols, hcols1, hdepth, hqueries, hq0, hqu, hP1, hsq, hpwP, hpwQ, hpo, hsq1, hsqo,
     hS5, hr3, hf5, hood, hh8, hshape, hfo', hqsh, -⟩ := hmo
@@ -109,7 +113,15 @@ theorem lvMid_gen {h : OsHD} {xs : List E} {b : ℕ} {tabs cur : E} (hS : BodySt
       omega)
     (by rw [hcapl, E.S2]; exact ((lvAt_words _ h.logN hdep hqueries hsq).1).symm)
     (by rw [hcapl, E.lam]; rfl) rfl rfl
-  exact this
+  have hsp : ((h.Ls.getD l default).midW (digestHalves (h.root l)).1 (digestHalves (h.root l)).2
+      (osPtrA h.c b (11 + l))).SpOf (h.c.levels.getD l default) (h.SAt l) (h.claimAt l) (lvSp h.logN h.Ls l) := by
+    refine ⟨rfl, ?_, rfl, rfl, ?_⟩
+    · simp only [lvSp]
+      rw [hcapl, E.S1, hmu]
+      rfl
+    · simp only [lvSp]
+      rw [hcapl, E.S3]
+  exact this.mono fun σ' ⟨a1, a2, a3, a4, a5⟩ ↦ ⟨a1, a2, a3, a4, a5 _ hsp⟩
 
 end
 end LeanVM.Guest.B1.Whir

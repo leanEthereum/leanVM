@@ -185,14 +185,16 @@ theorem runT_sumcheck3_some : ∀ (n : ℕ) (claim : E) (s : Fs) (zs : List E)
     · rw [hst, hq, hab]; rfl
 
 /-- **An accepting shift sumcheck, read back**: `τ` rounds of two words then `I`, the point the
-rounds' challenges from the batched claim, the output words' claim and the input words'. -/
+rounds' challenges from the batched claim, the output words' claim and the input words', the sponge after the
+rounds with `I` waiting. -/
 theorem vsh_inv {S : KeccakState} {tau out input prev xs point : List E} {oc ic : List E × E} {s' : Fs}
     (h : RunsTo (verifyShift tau out input prev) ⟨S, []⟩ xs (point, oc, ic) s') :
     ∃ (ms : List (E × E)) (I : E), ms.length = tau.length ∧ xs = ms.flatMap (fun m ↦ [m.1, m.2]) ++ [I] ∧
       point = (plainRun ms (vshClaimOf (vshRs S) out input prev) (vshSw S)).1 ∧
       oc = (keccakOutputWeights (vshWordsOf (vshRs S) (eqEval tau point) (nextEval point tau)),
         (plainRun ms (vshClaimOf (vshRs S) out input prev) (vshSw S)).2.1 + eqEval tau point * I) ∧
-      ic = (((eqKernel (vshRs S)).drop shiftInputBase).take keccakInputWords, I) := by
+      ic = (((eqKernel (vshRs S)).drop shiftInputBase).take keccakInputWords, I) ∧
+      s' = (plainRun ms (vshClaimOf (vshRs S) out input prev) (vshSw S)).2.2.absorb I dsObserve := by
   have hsp : (⟨S, []⟩ : Fs).Carries ⟨S, [], none⟩ := ⟨rfl, rfl, rfl⟩
   have e := RunsTo.toT h hsp []
   rw [List.append_nil] at e
@@ -209,8 +211,8 @@ theorem vsh_inv {S : KeccakState} {tau out input prev xs point : List E} {oc ic 
   simp only [Prod.mk.injEq] at e1
   obtain ⟨rfl, rfl, rfl⟩ := e1
   simp only [TSt.mk.injEq] at e2
-  obtain ⟨-, -, hr, -, -⟩ := e2
-  refine ⟨ms, I, by simpa using hml, ?_, rfl, rfl, rfl⟩
+  obtain ⟨hs, -, hr, -, -⟩ := e2
+  refine ⟨ms, I, by simpa using hml, ?_, rfl, rfl, rfl, by subst hs; rfl⟩
   rw [hz, hz', ← hr]
 
 end

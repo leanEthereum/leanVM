@@ -10,6 +10,8 @@ module
 
 public import LeanVM.Guest.B1.Place.ArmLay
 public import LeanVM.Guest.B1.Place.LqAtOP
+public import LeanVM.Guest.B1.Common.KSpecLocal
+public import LeanVM.Guest.CoreMode.Fam.RefKindsDefs
 import LeanVM.Guest.B1.Place.LqProof
 public import LeanVM.Guest.B1.Place.Lq
 public import LeanVM.Guest.B1.Place.Lr
@@ -34,6 +36,7 @@ public import LeanVM.Guest.B1.Whir.HelperTables
 public import LeanVM.Guest.Lift.RegD
 public import LeanVM.Guest.B1.Place.OsKidsB
 public import LeanVM.Guest.B1.Place.ArmDataDefs
+public import LeanVM.Guest.B1.Place.ArmNamed
 import Mathlib.Data.List.GetD
 
 /-!
@@ -58,7 +61,7 @@ its trees on the arguments of that count.
 * `os_kids_blockBT`: `os_kids_blockB` by trees of `T rd` (`CompleteAtDTBR`);
 * `OsCompleteAtPBT`, `os_kidsFromIn_onePBT`: `OsCompleteAtPB`, `os_kidsFromIn_onePB` by a tree of `T rd`;
 * `OsLvKOkBT`, `lvTs`, `os_levels_kidsBT`: `OsLvKOkB`, `os_levels_kidsB` with level `l`'s calls before its positions by
-  trees of `TA rd`, its positions' by one of `TS rd`, its calls after them by trees of `TB l rd`.
+  trees of `TA l rd`, its positions' by one of `TS rd`, its calls after them by trees of `TB l rd`.
 -/
 
 namespace LeanVM.Guest.B1
@@ -190,18 +193,19 @@ structure OsLvKOkBT (fs : FnId → ℕ) (cert : FnId → V → ℕ) (κ : ℕ) (
   B : ∀ p, ∀ c ∈ k.B, c.taken = true →
     CompleteAtDTBR fs cert κ c.f (Lk ++ W p ++ S p) (c.args.map σ) (Returns (c.rets.map σ)) TB (Bk c.f)
 
-/-- The levels' calls' predicates: level `l`'s calls before its positions `TA rd`, its positions' `TS rd`, its calls
-after them `TB l rd`. -/
-def lvTs (TA TS : Reader → Tree → Prop) (TB : ℕ → Reader → Tree → Prop) (rd : Reader) :
+/-- The levels' calls' predicates: level `l`'s calls before its positions `TA l rd`, its positions' `TS rd`, its
+calls after them `TB l rd`. -/
+def lvTs (TA : ℕ → Reader → Tree → Prop) (TS : Reader → Tree → Prop) (TB : ℕ → Reader → Tree → Prop) (rd : Reader) :
     ℕ → List OsLvK → List (Tree → Prop)
   | _, [] => []
-  | l, k :: ks => (k.A.map fun _ => TA rd) ++ (TS rd :: k.B.map fun _ => TB l rd) ++ lvTs TA TS TB rd (l + 1) ks
+  | l, k :: ks => (k.A.map fun _ => TA l rd) ++ (TS rd :: k.B.map fun _ => TB l rd) ++ lvTs TA TS TB rd (l + 1) ks
 
 /-- **`os_levels_kidsB` with level `l`'s calls by trees of `lvTs TA TS TB`.** -/
 theorem os_levels_kidsBT (κ : ℕ) (σ : Val) (Lk : Layout) (W S : ℕ → ℕ → Layout) (Bk : FnId → ℕ)
-    (TA TS : Reader → Tree → Prop) (TB : ℕ → Reader → Tree → Prop) :
+    (TA : ℕ → Reader → Tree → Prop) (TS : Reader → Tree → Prop) (TB : ℕ → Reader → Tree → Prop) :
     ∀ (ks : List OsLvK) (l0 : ℕ),
-      (∀ i (h : i < ks.length), OsLvKOkBT fs cert κ σ Lk (W (l0 + i)) (S (l0 + i)) Bk TA TS (TB (l0 + i)) ks[i]) →
+      (∀ i (h : i < ks.length), OsLvKOkBT fs cert κ σ Lk (W (l0 + i)) (S (l0 + i)) Bk (TA (l0 + i)) TS (TB (l0 + i))
+        ks[i]) →
       ∀ b, ∃ (N : ℕ) (L : Layout) (ps : List ℕ), ps.length = ks.length ∧ Within L b N ∧ DisjL L ∧
         N ≤ ((ks.flatMap OsLvK.calls).map fun c => max (fs (tailKey c.f)) (Bk c.f)).sum ∧
         ∀ (rd : Reader) (R Dacc : ℕ → Prop), LowDef κ rd → MemL rd L → MemL rd Lk →
@@ -214,7 +218,7 @@ theorem os_levels_kidsBT (κ : ℕ) (σ : Val) (Lk : Layout) (W S : ℕ → ℕ 
   | k :: ks, l0, hok, b => by
     have h0 := hok 0 (by simp)
     simp only [Nat.add_zero, List.getElem_cons_zero] at h0
-    obtain ⟨NA, LA, hWA, hDA, hNA, hKA⟩ := os_kids_blockBT (fs := fs) (cert := cert) κ Lk σ k.A Bk TA h0.A b
+    obtain ⟨NA, LA, hWA, hDA, hNA, hKA⟩ := os_kids_blockBT (fs := fs) (cert := cert) κ Lk σ k.A Bk (TA l0) h0.A b
     obtain ⟨nS, LS, hWS, hDS, hNS, hKS⟩ := os_kidsFromIn_onePBT h0.sq σ k.sq rfl h0.taken rfl rfl (b + NA)
     obtain ⟨NB, LB, hWB, hDB, hNB, hKB⟩ := os_kids_blockBT (fs := fs) (cert := cert) κ
       (Lk ++ W l0 (b + NA) ++ S l0 (b + NA)) σ k.B Bk (TB l0) (h0.B (b + NA)) (b + NA + nS)
@@ -276,8 +280,9 @@ end LeanVM.Guest.B1
 * `bdT Bd T rd`: `T rd` within every bound of `Bd` (no constraint without one); `lvTB Bd TB l` so for level `l`;
 * `OsLvKOkOT`: `OsLvKOkO`, and within each bound `Bk` the calls before the positions by trees of `TA rd`, the
   positions' by one of `TS rd`, the calls after them by trees of `TB rd` (`OsLvKOkBT`);
-* `os_levels_kidsOT`: `os_levels_kidsO` by trees of `lvTs (bdT Bd TA) (bdT Bd TS) (lvTB Bd TB)`;
-* `os_kids_blockOT`: `os_kids_blockO` by trees of `bdT Bd T`.
+* `os_levels_kidsOT`: `os_levels_kidsO` by trees of `lvTs (lvTB Bd TA) (bdT Bd TS) (lvTB Bd TB)`;
+* `os_kids_blockOT`: `os_kids_blockO` by trees of `bdT Bd T`; `os_kids_blockOTI`: call `j` by trees of
+  `bdT Bd (T (j0 + j))`.
 -/
 
 /-!
@@ -420,22 +425,24 @@ theorem OsCompleteAtPBT.withTotal {κ : ℕ} {f : FnId} {Lin : ℕ → Layout} {
       let ⟨t, ht, hT⟩ := hr rd hl hm
       ⟨t, ht, hT, by rw [ht.2.2.2.2.1, ht.1]; exact hn⟩⟩
 
-theorem lvTs_all {TA TS : Reader → Tree → Prop} {TB : ℕ → Reader → Tree → Prop} {rd : Reader}
-    (hA : ∀ t, TA rd t) (hS : ∀ t, TS rd t) (h : ∀ l t, TB l rd t) :
+theorem lvTs_all {TA : ℕ → Reader → Tree → Prop} {TS : Reader → Tree → Prop} {TB : ℕ → Reader → Tree → Prop}
+    {rd : Reader} (hA : ∀ l t, TA l rd t) (hS : ∀ t, TS rd t) (h : ∀ l t, TB l rd t) :
     ∀ (l : ℕ) (ks : List OsLvK), ∀ T ∈ lvTs TA TS TB rd l ks, ∀ t, T t
   | _, [] => fun _ h' => by simp [lvTs] at h'
   | l, k :: ks => fun T hT t => by
     simp only [lvTs, List.mem_append, List.mem_map, List.mem_cons] at hT
     rcases hT with (⟨_, -, rfl⟩ | rfl | ⟨_, -, rfl⟩) | hT
-    · exact hA t
+    · exact hA l t
     · exact hS t
     · exact h l t
     · exact lvTs_all hA hS h (l + 1) ks T hT t
 
-/-- **The levels' callees at an optional bound, by trees of `lvTs (bdT fs Bd TA) (bdT fs Bd TS) (lvTB fs Bd TB)`.** -/
+/-- **The levels' callees at an optional bound, by trees of `lvTs (lvTB fs Bd TA) (bdT fs Bd TS) (lvTB fs Bd TB)`.** -/
 theorem os_levels_kidsOT (σ : Val) (Lk : Layout) (W S : ℕ → ℕ → Layout) (Bd : Option (FnId → ℕ))
-    (TA TS : Reader → Tree → Prop) (TB : ℕ → Reader → Tree → Prop) (ks : List OsLvK) (l0 : ℕ)
-    (hok : ∀ i (h : i < ks.length), OsLvKOkOT fs cert κ σ Lk (W (l0 + i)) (S (l0 + i)) Bd TA TS (TB (l0 + i)) ks[i])
+    (TA : ℕ → Reader → Tree → Prop) (TS : Reader → Tree → Prop) (TB : ℕ → Reader → Tree → Prop) (ks : List OsLvK)
+    (l0 : ℕ)
+    (hok : ∀ i (h : i < ks.length), OsLvKOkOT fs cert κ σ Lk (W (l0 + i)) (S (l0 + i)) Bd (TA (l0 + i)) TS
+      (TB (l0 + i)) ks[i])
     (b : ℕ) :
     ∃ (N : ℕ) (L : Layout) (ps : List ℕ), ps.length = ks.length ∧ Within L b N ∧ DisjL L ∧
       (∀ Bk ∈ Bd, N ≤ ((ks.flatMap OsLvK.calls).map fun c => max (fs (tailKey c.f)) (Bk c.f)).sum) ∧
@@ -443,17 +450,17 @@ theorem os_levels_kidsOT (σ : Val) (Lk : Layout) (W S : ℕ → ℕ → Layout)
         (∀ i (h : i < ps.length), MemL rd (W (l0 + i) ps[i])) → (∀ i, RegionL Lk i → R i) →
         (∀ l, l0 ≤ l → l < l0 + ks.length → ∀ p i, RegionL (W l p) i → R i) →
         KidsFromInT coreProgram fs cert rd σ R Dacc (ks.flatMap OsLvK.calls)
-          (lvTs (bdT fs Bd TA) (bdT fs Bd TS) (lvTB fs Bd TB) rd l0 ks) b N (fun _ => False) := by
+          (lvTs (lvTB fs Bd TA) (bdT fs Bd TS) (lvTB fs Bd TB) rd l0 ks) b N (fun _ => False) := by
   cases Bd with
   | none =>
     obtain ⟨N, L, ps, hps, hW, hD, hN, hK⟩ := os_levels_kidsO (fs := fs) (cert := cert) (κ := κ) σ Lk W S none ks l0
       (fun i h ↦ (hok i h).toOsLvKOkO) b
     exact ⟨N, L, ps, hps, hW, hD, hN, fun rd R Dacc hlow hL hLk hWm hR hRW ↦ kidsFromIn_toT _
-      (lvTs_all (fun _ Bk h ↦ absurd h (by simp)) (fun _ Bk h ↦ absurd h (by simp))
+      (lvTs_all (fun _ _ Bk h ↦ absurd h (by simp)) (fun _ Bk h ↦ absurd h (by simp))
         (fun _ _ Bk h ↦ absurd h (by simp)) l0 ks) (hK rd R Dacc hlow hL hLk hWm hR hRW)⟩
   | some Bk =>
     obtain ⟨N, L, ps, hps, hW, hD, hN, hK⟩ := os_levels_kidsBT (fs := fs) (cert := cert) κ σ Lk W S Bk
-      (bdT fs (some Bk) TA) (bdT fs (some Bk) TS) (lvTB fs (some Bk) TB) ks l0 (fun i h ↦ let o := hok i h
+      (lvTB fs (some Bk) TA) (bdT fs (some Bk) TS) (lvTB fs (some Bk) TB) ks l0 (fun i h ↦ let o := hok i h
         ⟨fun c hc ht ↦ (o.AT Bk rfl c hc ht).withTotal.mono le_rfl fun _ _ h' _ hB ↦ Option.some.inj hB ▸ h',
           o.taken, (o.sqT Bk rfl).withTotal.mono le_rfl fun _ _ h' _ hB ↦ Option.some.inj hB ▸ h',
           fun p c hc ht ↦ (o.BT Bk rfl p c hc ht).withTotal.mono le_rfl fun _ _ h' _ hB ↦
@@ -483,6 +490,68 @@ theorem os_kids_blockOT (Lk : Layout) (σ : Val) (cs : List Call) (Bd : Option (
   | some Bk =>
     obtain ⟨N, L, hW, hD, hN, hK⟩ := os_kids_blockBT (fs := fs) (cert := cert) κ Lk σ cs Bk (bdT fs (some Bk) T)
       (fun c hc' ht ↦ (hcT Bk rfl c hc' ht).withTotal.mono le_rfl fun _ _ h' _ hB ↦ Option.some.inj hB ▸ h') b
+    exact ⟨N, L, hW, hD, fun B h ↦ by simp only [Option.mem_def, Option.some.injEq] at h; subst h; exact hN, hK⟩
+
+theorem os_kidsDTBRI (κ : ℕ) (Lk : Layout) (σ : Val) (Bk : FnId → ℕ) (T : ℕ → Reader → Tree → Prop) :
+    ∀ (cs : List Call) (j0 : ℕ), (∀ j (h : j < cs.length), cs[j].taken = true →
+      CompleteAtDTBR fs cert κ cs[j].f Lk (cs[j].args.map σ) (Returns (cs[j].rets.map σ)) (T (j0 + j))
+        (Bk cs[j].f)) →
+    KidsDTBR fs cert κ (osKidsOf σ Lk cs) (fun rd => (List.range' j0 cs.length).map fun j => T j rd)
+      (cs.map fun c => Bk c.f)
+  | [], _, _ => trivial
+  | _ :: cs, j0, h => ⟨fun ht => h 0 (by simp) ht, os_kidsDTBRI κ Lk σ Bk T cs (j0 + 1) fun j hj ht => by
+      have := h (j + 1) (by simp; omega) ht
+      rwa [show j0 + (j + 1) = j0 + 1 + j by omega] at this⟩
+
+/-- **Calls on fixed words within their bounds, call `j` by trees of `T (j0 + j) rd`**, placed from `b`. -/
+theorem os_kids_blockBTI (κ : ℕ) (Lk : Layout) (σ : Val) (cs : List Call) (Bk : FnId → ℕ)
+    (T : ℕ → Reader → Tree → Prop) (j0 : ℕ)
+    (hc : ∀ j (h : j < cs.length), cs[j].taken = true →
+      CompleteAtDTBR fs cert κ cs[j].f Lk (cs[j].args.map σ) (Returns (cs[j].rets.map σ)) (T (j0 + j)) (Bk cs[j].f))
+    (b : ℕ) :
+    ∃ (N : ℕ) (L : Layout), Within L b N ∧ DisjL L ∧ N ≤ (cs.map fun c => max (fs (tailKey c.f)) (Bk c.f)).sum ∧
+      ∀ (rd : Reader) (R Dacc : ℕ → Prop), LowDef κ rd →
+      MemL rd L → MemL rd Lk → (∀ i, RegionL Lk i → R i ∨ Dacc i) →
+      KidsFromInT coreProgram fs cert rd σ R Dacc cs ((List.range' j0 cs.length).map fun j => T j rd) b N
+        (fun _ => False) := by
+  obtain ⟨N, L, outs, hN, ho, hW, hD, -, hK⟩ := kidsFromInT_of_kidsDTBR (fs := fs) (cert := cert) κ
+    (osKidsOf σ Lk cs) _ _ (os_kidsDTBRI κ Lk σ Bk T cs j0 hc) b
+  refine ⟨N, L, hW, hD, le_trans hN (os_kidsBoundL_le σ Lk Bk cs), fun rd R Dacc hlow hL hLk hR =>
+    kidsFromInT_dend _ _ _ _ _ (fun _ h => h.elim)
+      (hK rd σ cs R Dacc (os_callsMatch_map σ Lk cs outs ho) hlow hL ?_ ?_)⟩
+  · intro q hq
+    obtain ⟨k, hk, hq⟩ := List.mem_flatMap.mp hq
+    obtain ⟨c, -, rfl⟩ := List.mem_map.mp hk
+    exact hLk q hq
+  · refine regionsOk_of fun k hk _ i hi => ?_
+    obtain ⟨c, -, rfl⟩ := List.mem_map.mp hk
+    exact hR i hi
+
+/-- **Calls complete on fixed words at an optional bound, within each bound call `j` by trees of `T (j0 + j) rd`**,
+placed from `b`. -/
+theorem os_kids_blockOTI (Lk : Layout) (σ : Val) (cs : List Call) (Bd : Option (FnId → ℕ))
+    (T : ℕ → Reader → Tree → Prop) (j0 : ℕ)
+    (hc : ∀ c ∈ cs, c.taken = true →
+      CompleteAtO fs cert κ c.f Lk (c.args.map σ) (Returns (c.rets.map σ)) (Bd.map (· c.f)))
+    (hcT : ∀ Bk ∈ Bd, ∀ j (h : j < cs.length), cs[j].taken = true →
+      CompleteAtDTBR fs cert κ cs[j].f Lk (cs[j].args.map σ) (Returns (cs[j].rets.map σ)) (T (j0 + j)) (Bk cs[j].f))
+    (b : ℕ) :
+    ∃ (N : ℕ) (L : Layout), Within L b N ∧ DisjL L ∧
+      (∀ Bk ∈ Bd, N ≤ (cs.map fun c => max (fs (tailKey c.f)) (Bk c.f)).sum) ∧
+      ∀ (rd : Reader) (R Dacc : ℕ → Prop), LowDef κ rd →
+      MemL rd L → MemL rd Lk → (∀ i, RegionL Lk i → R i ∨ Dacc i) →
+      KidsFromInT coreProgram fs cert rd σ R Dacc cs ((List.range' j0 cs.length).map fun j => bdT fs Bd (T j) rd) b N
+        (fun _ => False) := by
+  cases Bd with
+  | none =>
+    obtain ⟨N, L, hW, hD, hN, hK⟩ := os_kids_blockO (fs := fs) (cert := cert) (κ := κ) Lk σ cs none hc b
+    exact ⟨N, L, hW, hD, hN, fun rd R Dacc hlow hL hLk hR ↦ kidsFromIn_toT _
+      (fun _ hT _ ↦ by obtain ⟨_, -, rfl⟩ := List.mem_map.mp hT; exact fun _ h ↦ absurd h (by simp))
+      (hK rd R Dacc hlow hL hLk hR)⟩
+  | some Bk =>
+    obtain ⟨N, L, hW, hD, hN, hK⟩ := os_kids_blockBTI (fs := fs) (cert := cert) κ Lk σ cs Bk
+      (fun j ↦ bdT fs (some Bk) (T j)) j0
+      (fun j hj ht ↦ (hcT Bk rfl j hj ht).withTotal.mono le_rfl fun _ _ h' _ hB ↦ Option.some.inj hB ▸ h') b
     exact ⟨N, L, hW, hD, fun B h ↦ by simp only [Option.mem_def, Option.some.injEq] at h; subst h; exact hN, hK⟩
 
 end
@@ -576,16 +645,19 @@ end LeanVM.Guest.B1.Arm
 * `SplitAt`: the split tables at the caller's word `etabs`. `osLq_static`: a level's honest data as
   `level_queries`' static facts; `osFold_fn`: its folds a function of its positions' words.
 * `osLvPops H l`: level `l`'s `level_queries` entries at the honest witness; `arm_lq_ok`: its
-  `level_queries` frame by `LqAtOP` on `Lk`, its window pointers and the decoders' runs, popping them.
+  `level_queries` frame by `LqAtOPE` on `Lk`, its window pointers and the decoders' runs, popping them, every node
+  decorated on its own (`NodeK`).
 * `arm_lp_ok`: level `l`'s `level_positions` frame by `LpAtOE` on `Lk` and its window pointers, popping nothing and
   exact at every node.
 * `arm_lv_ok`: on a body holding at the dispatch relation on every memory holding the callees'
   words `Lk` (`osLkA`, one such memory existing), with the helpers' dispatches at their honest
   values (`OsHelperVals`), level `l`'s frames satisfy `OsLvKOkOT`: the calls before its positions
   named, `level_positions` by `arm_lp_ok`, `level_queries` by `arm_lq_ok`; within a bound, the trees satisfy
-  `armXT` and `level_queries`' pop `osLvPops`.
+  `armXT`, `level_queries`' pop `osLvPops`, the named calls at their honest values (`OsNamedA`) are their honest
+  nodes (`armPreT`: `om_kidT`, `spf_kidT`).
 * `arm_rest_ok`: the frames after the levels: the closing rounds' and `fold_final_msg` named, the
-  residuals' by `LrAtO` on `Lk`; `arm_rest_okT`: within a bound by trees satisfying `armXT`.
+  residuals' by `LrAtO` on `Lk`; `arm_rest_okT`: within a bound by trees satisfying `armXT`; `arm_rest_okTI`:
+  frame `j` by trees of `armRestT H j`, the closing rounds' their honest nodes (`otr_kidT`).
 -/
 
 namespace LeanVM.Guest.B1.Arm
@@ -863,15 +935,16 @@ theorem arm_lq_ok {Bd : Option (FnId → ℕ)} {c : OsCfg} {args : List E} {cur 
     (hsel : ∀ l (f : OsLv → FnId), selName σ c l f = f (osLvA c l))
     (hyr : c.yrLevel < c.levels.length) (hqw : osPosTotal c ≤ qWins)
     (hlq : ∀ e ∈ lqTable, e.1 ∈ osCalleeNames c →
-      LqAtOP fs cert κ e.1 e.2.1 e.2.2.1 e.2.2.2.1 e.2.2.2.2.1 e.2.2.2.2.2.1
+      LqAtOPE fs cert κ e.1 e.2.1 e.2.2.1 e.2.2.2.1 e.2.2.2.2.1 e.2.2.2.2.2.1
       e.2.2.2.2.2.2.1 e.2.2.2.2.2.2.2.1 e.2.2.2.2.2.2.2.2.1 e.2.2.2.2.2.2.2.2.2.1
-      e.2.2.2.2.2.2.2.2.2.2 (Bd.map (· e.1)))
+      e.2.2.2.2.2.2.2.2.2.2 (Bd.map (· e.1)) (NodeK coreProgram EndExec.guestTk))
     {l : ℕ} (hl : l < c.levels.length) (hF : LvFacts c l)
     (hin : ∀ c' ∈ (lvK σ c l (osLvA c l) (osLvSt c l)).calls,
       c' ∈ ((osBodyA c).filterMap (Stmt.callSF σ)).map (Main.mkCall σ)) (p : ℕ) :
     ∀ c' ∈ (lvK σ c l (osLvA c l) (osLvSt c l)).B, c'.f ≠ fn_idx% «is_zero» →
-      CompleteAtOP fs cert κ c'.f (osLkA c b0 H.own Lin ++ winW fs cert c b0 l p ++ runsS fs cert c H.D l p)
-        (c'.args.map σ) (Returns (c'.rets.map σ)) (Bd.map (· c'.f)) (fun _ ↦ osLvPops H l) := by
+      CompleteAtOPE fs cert κ c'.f (osLkA c b0 H.own Lin ++ winW fs cert c b0 l p ++ runsS fs cert c H.D l p)
+        (c'.args.map σ) (Returns (c'.rets.map σ)) (Bd.map (· c'.f)) (fun _ ↦ osLvPops H l)
+        (NodeK coreProgram EndExec.guestTk) := by
   intro c' hc' hiz
   obtain ⟨rfl, hSp, hSpR⟩ := hTabs
   set Lk := osLkA c b0 H.own Lin with hLk
@@ -923,8 +996,8 @@ theorem arm_lq_ok {Bd : Option (FnId → ℕ)} {c : OsCfg} {args : List E} {cur 
   set lam' : E := if l = c.yrLevel then 0 else (H.D l).lam
   set eb : ℕ → ℕ := sqEb fs cert (lpLvP (osLvA c l).depth (osLvA c l).capDepth) (lpLoopA c l)
     (osLvA c l).squeezes (lpKidsAt fs (osPositionsName (osLvA c l)) (osLvA c l).squeezes p)
-  show CompleteAtOP fs cert κ (selName σ c l (osQueriesName c l)) _ ((osLqCallOf c l).1.map σ)
-    (Returns ((osLqCallOf c l).2.map σ)) (Bd.map (· (selName σ c l (osQueriesName c l)))) _
+  show CompleteAtOPE fs cert κ (selName σ c l (osQueriesName c l)) _ ((osLqCallOf c l).1.map σ)
+    (Returns ((osLqCallOf c l).2.map σ)) (Bd.map (· (selName σ c l (osQueriesName c l)))) _ _
   rw [hsel, ha, hr, osPtrA_mul, osPtrA_mul, hhs]
   have h2fo : ∀ j < 2 * (oqSA c l).folds, 2 * (osLvA c l).foldsOff + j < (osOwnA H.own 3).length :=
     fun j hj ↦ by rw [hlen3]; omega
@@ -1099,7 +1172,8 @@ theorem arm_lp_ok {Bd : Option (FnId → ℕ)} {c : OsCfg} {args : List E} {cur 
       exact this
 
 /-- **Level `l`'s frames are placed**, its `level_positions` at any `p`, within a bound by trees satisfying `armXT`,
-its `level_queries` popping `osLvPops`. -/
+its `opening_message` and `squeeze_point_from` their honest nodes (`armPreT`), its `level_queries` popping `osLvPops`,
+every node `NodeK`. -/
 theorem arm_lv_ok {Bd : Option (FnId → ℕ)} {c : OsCfg} {args : List E} {cur tabs : E}
     {xs : List E} {tgt inn res : E} {pt pt1 : List E}
     (H : OsHonestA c args cur tabs xs tgt inn res pt pt1) {Lin : Layout}
@@ -1123,17 +1197,22 @@ theorem arm_lv_ok {Bd : Option (FnId → ℕ)} {c : OsCfg} {args : List E} {cur 
       (L' : Layout), RegPtrs K.spec args (RegionL L') →
       (∀ rd, LowDef κ rd → MemL rd L' → K.Pre rd args rets) →
       CompleteAtDTBR fs cert κ f L' args (Returns rets) armXT (Bk f))
+    (hnamedB : ∀ Bk ∈ Bd, ∀ f ∈ osCalleeNames c, (osKindOf f).isSome = true →
+      TotalLe coreProgram fs f (fun _ ↦ Bk f))
+    (hM : ∀ rd, LowDef κ rd → MemL rd (osLkA c b0 H.own Lin) → OsMemQ c b0 H.own cur tabs xs rd)
+    (hNm : OsNamedA c b0 H.own cur tabs xs H.A0 H.sp H.msg H.tw σ)
     (hlp : ∀ l < c.levels.length, osPositionsName (osLvA c l) ∈ osCalleeNames c → LpAtOE fs cert κ (osPositionsName (osLvA c l)) (lpLoopA c l)
       (osLvA c l).squeezes (osLvA c l).depth (osLvA c l).capDepth (Bd.map (· (osPositionsName (osLvA c l)))))
     (hlq : ∀ e ∈ lqTable, e.1 ∈ osCalleeNames c →
-      LqAtOP fs cert κ e.1 e.2.1 e.2.2.1 e.2.2.2.1 e.2.2.2.2.1 e.2.2.2.2.2.1
+      LqAtOPE fs cert κ e.1 e.2.1 e.2.2.1 e.2.2.2.1 e.2.2.2.2.1 e.2.2.2.2.2.1
       e.2.2.2.2.2.2.1 e.2.2.2.2.2.2.2.1 e.2.2.2.2.2.2.2.2.1 e.2.2.2.2.2.2.2.2.2.1
-      e.2.2.2.2.2.2.2.2.2.2 (Bd.map (· e.1)))
+      e.2.2.2.2.2.2.2.2.2.2 (Bd.map (· e.1)) (NodeK coreProgram EndExec.guestTk))
     {l : ℕ} (hl : l < c.levels.length) (hF : LvFacts c l)
     (hin : ∀ c' ∈ (lvK σ c l (osLvA c l) (osLvSt c l)).calls,
       c' ∈ ((osBodyA c).filterMap (Stmt.callSF σ)).map (Main.mkCall σ)) :
-    OsLvKOkOT fs cert κ σ (osLkA c b0 H.own Lin) (winW fs cert c b0 l) (runsS fs cert c H.D l) Bd armXT armXT
-      (fun rd t ↦ (t.name ≠ fn_idx% «is_zero» → t.pops coreProgram rd = osLvPops H l) ∧ armXT rd t)
+    OsLvKOkOT fs cert κ σ (osLkA c b0 H.own Lin) (winW fs cert c b0 l) (runsS fs cert c H.D l) Bd (armPreT H l) armXT
+      (fun rd t ↦ (t.name ≠ fn_idx% «is_zero» → t.pops coreProgram rd = osLvPops H l ∧
+      t.Every (NodeK coreProgram EndExec.guestTk)) ∧ armXT rd t)
       (lvK σ c l (osLvA c l) (osLvSt c l)) := by
   have hq := arm_lq_ok (b0 := b0) H hTabs hdo hHV hsel hyr hqw hlq hl hF hin
   have hsq := arm_lp_ok (Bd := Bd) H hLin hdo hex hHV hsel hyr hqw hlp hl hF hin
@@ -1162,10 +1241,31 @@ theorem arm_lv_ok {Bd : Option (FnId → ℕ)} {c : OsCfg} {args : List E} {cur 
           (Bd.map (· c'.f))) hall hdo hfl hex hcb ht hK fun a r _ hpre ↦
         hnamed c'.f (osKids_names hdo c' hcb) .iz hK a r _ (fun _ hp ↦ by simp [OsKind.spec] at hp)
           fun rd hl hm ↦ hpre rd hl (Main.memL_append.mp (Main.memL_append.mp hm).1).1
-    · exact (hq p c' hc' hiz).toO
-  · have hcb := hin c' (List.mem_append_left _ hc')
+    · exact (hq p c' hc' hiz).toOP.toO
+  · -- before the positions: `opening_message` and `squeeze_point_from` by their honest nodes
+    have hcb := hin c' (List.mem_append_left _ hc')
     obtain ⟨K, hK⟩ := named_of_plain hB (fun s hs ↦ lvPre_sub_body hl hs) hc'
-    exact os_kid_namedX hall hdo hfl hex hcb ht hK (hnamedT Bk hBk c'.f (osKids_names hdo c' hcb) K hK · · _)
+    have hX := os_kid_namedX hall hdo hfl hex hcb ht hK (hnamedT Bk hBk c'.f (osKids_names hdo c' hcb) K hK · · _)
+    have hTl := hnamedB Bk hBk c'.f (osKids_names hdo c' hcb) (by rw [hK]; rfl)
+    obtain ⟨x, hx, rfl⟩ := List.mem_map.mp hc'
+    have hN := hNm.1 l hl x hx
+    have hf : (Main.mkCall σ x).f = x.2.1 := mkCall_f' σ x
+    have ha : (Main.mkCall σ x).args = x.2.2.1 := by obtain ⟨_ | _, _, _, _⟩ := x <;> rfl
+    have hr : (Main.mkCall σ x).rets = x.2.2.2 := by obtain ⟨_ | _, _, _, _⟩ := x <;> rfl
+    have hK' : ∀ t : Tree, t.name = (Main.mkCall σ x).f → osKindOf t.name = some K := fun t hn ↦ by rw [hn, hK]
+    rw [hf] at hK hTl
+    cases K with
+    | msg n nonce =>
+      rw [ha, hr, hf]
+      exact (om_kidT hK (hN.1 n nonce hK) hM hTl).monoN le_rfl fun rd t hn ⟨h1, h2⟩ ↦
+        ⟨h1, h2, spfNodeT_of_kind (hK' t (hn.trans hf.symm)) (fun _ h ↦ by cases h) _⟩
+    | spf n =>
+      rw [ha, hr, hf]
+      exact (spf_kidT hK (hN.2 n hK) hM hTl).monoN le_rfl fun rd t hn ⟨h1, h2⟩ ↦
+        ⟨h1, omNodeT_of_kind (hK' t (hn.trans hf.symm)) (fun _ _ h ↦ by cases h) _ _, h2⟩
+    | _ =>
+      exact hX.monoN le_rfl fun rd t hn h ↦ ⟨h, omNodeT_of_kind (hK' t hn) (fun _ _ h ↦ by cases h) _ _,
+        spfNodeT_of_kind (hK' t hn) (fun _ h ↦ by cases h) _⟩
   · obtain rfl : Bd = some Bk := hBk
     exact (poe_toPBT hsq).mono le_rfl fun _ _ h _ ↦ h.2
   · obtain rfl : Bd = some Bk := hBk
@@ -1466,6 +1566,86 @@ theorem arm_rest_okT {Bd : Option (FnId → ℕ)} {c : OsCfg} {args : List E} {c
     rw [hn]
     show armExactS (osSlowName c (osLvA c j)) = false
     exact (hsf.2 j hjy).2.1
+
+/-- **The frames after the levels are placed within a bound, frame `j` by trees of `armRestT H j`**: the closing
+rounds' `opening_tail_round` by their honest nodes. -/
+theorem arm_rest_okTI {Bd : Option (FnId → ℕ)} {c : OsCfg} {args : List E} {cur tabs : E}
+    {xs : List E} {tgt inn res : E} {pt pt1 : List E}
+    (H : OsHonestA c args cur tabs xs tgt inn res pt pt1) {Lin : Layout} {b0 : ℕ} {σ : Val}
+    (hall : ∀ rd, LowDef κ rd → MemL rd (osLkA c b0 H.own Lin) → ∃ σ',
+      Whir.AllOk (osCR rd (fun _ _ _ ↦ True) (OsXOk κ (osLkA c b0 H.own Lin))) rd σ' (osBodyA c) ∧
+        CallAg (osBodyA c) σ' σ)
+    (hdo : ∀ s ∈ osBodyA c, DispOk σ s)
+    (hfl : ∀ s ∈ osBodyA c, ∀ x fs a r, s = .dispatch x fs a r → fs.length < 2 ^ 64 - 1)
+    (hB : (osBodyPre c).all bodyOkS = true)
+    (hex : ∃ rd0, LowDef κ rd0 ∧ MemL rd0 (osLkA c b0 H.own Lin))
+    (hHV : OsHelperVals c b0 tabs H.own H.D H.z σ)
+    (hyr : c.yrLevel < c.levels.length) (hqw : osPosTotal c ≤ qWins)
+    (hLv : ∀ l < c.levels.length, LvFacts c l)
+    (hnamed : ∀ f ∈ osCalleeNames c, ∀ K, osKindOf f = some K → ∀ (args rets : List E)
+      (L' : Layout), RegPtrs K.spec args (RegionL L') →
+      (∀ rd, LowDef κ rd → MemL rd L' → K.Pre rd args rets) →
+      CompleteAtO fs cert κ f L' args (Returns rets) (Bd.map (· f)))
+    (hnamedT : ∀ Bk ∈ Bd, ∀ f ∈ osCalleeNames c, ∀ K, osKindOf f = some K → ∀ (args rets : List E)
+      (L' : Layout), RegPtrs K.spec args (RegionL L') →
+      (∀ rd, LowDef κ rd → MemL rd L' → K.Pre rd args rets) →
+      CompleteAtDTBR fs cert κ f L' args (Returns rets) armXT (Bk f))
+    (hnamedB : ∀ Bk ∈ Bd, ∀ f ∈ osCalleeNames c, (osKindOf f).isSome = true →
+      TotalLe coreProgram fs f (fun _ ↦ Bk f))
+    (hM : ∀ rd, LowDef κ rd → MemL rd (osLkA c b0 H.own Lin) → OsMemQ c b0 H.own cur tabs xs rd)
+    (hNm : OsNamedA c b0 H.own cur tabs xs H.A0 H.sp H.msg H.tw σ)
+    (hlr : ∀ j < c.yrLevel, osResidualName (osLvA c j) ∈ osCalleeNames c → LrAtOq fs cert κ (osResidualName (osLvA c j)) (osLvA c j).logCols (osLvA c j).folds
+      (osLvA c j).highBits (osLvA c j).queries (Bd.map (· (osResidualName (osLvA c j)))))
+    (hffm : (osKindOf (foldFinalMsgName c.yrLog)).isSome = true) (hsf : SlowFacts c)
+    (hls : ∀ j < c.yrLevel, osSlowName c (osLvA c j) ∈ osCalleeNames c →
+      LsAtO fs cert κ (osSlowName c (osLvA c j)) (osLvA c j).queries (osLvA c j).prefixLen c.yrLog
+        (osLvA c j).vanish (Bd.map (· (osSlowName c (osLvA c j)))))
+    {Bk : FnId → ℕ} (hBk : Bk ∈ Bd)
+    (hin : ∀ c' ∈ ((osTlA c).filterMap Main.Stmt.callS).map (Main.mkCall σ) ++ (finFrames σ c).map (Main.mkCall σ),
+      c' ∈ ((osBodyA c).filterMap (Stmt.callSF σ)).map (Main.mkCall σ))
+    (j : ℕ) (hj : j < (((osTlA c).filterMap Main.Stmt.callS).map (Main.mkCall σ) ++
+      (finFrames σ c).map (Main.mkCall σ)).length)
+    (ht : ((((osTlA c).filterMap Main.Stmt.callS).map (Main.mkCall σ) ++
+      (finFrames σ c).map (Main.mkCall σ))[j]).taken = true) :
+    CompleteAtDTBR fs cert κ ((((osTlA c).filterMap Main.Stmt.callS).map (Main.mkCall σ) ++
+        (finFrames σ c).map (Main.mkCall σ))[j]).f (osLkA c b0 H.own Lin)
+      (((((osTlA c).filterMap Main.Stmt.callS).map (Main.mkCall σ) ++
+        (finFrames σ c).map (Main.mkCall σ))[j]).args.map σ)
+      (Returns (((((osTlA c).filterMap Main.Stmt.callS).map (Main.mkCall σ) ++
+        (finFrames σ c).map (Main.mkCall σ))[j]).rets.map σ))
+      (armRestT H j) (Bk ((((osTlA c).filterMap Main.Stmt.callS).map (Main.mkCall σ) ++
+        (finFrames σ c).map (Main.mkCall σ))[j]).f) := by
+  have hmem := List.getElem_mem hj
+  have hX := arm_rest_okT H hall hdo hfl hB hex hHV hyr hqw hLv hnamed hnamedT hlr hffm hsf hls hBk hmem
+    (hin _ hmem) ht
+  obtain ⟨hlen, -⟩ := osTlA_callS c
+  by_cases hjt : j < ((osTlA c).filterMap Main.Stmt.callS).length
+  · -- a closing round
+    have e : (((osTlA c).filterMap Main.Stmt.callS).map (Main.mkCall σ) ++ (finFrames σ c).map (Main.mkCall σ))[j] =
+        Main.mkCall σ ((osTlA c).filterMap Main.Stmt.callS)[j] := by
+      rw [List.getElem_append_left (by simpa using hjt), List.getElem_map]
+    have hcb := hin _ hmem
+    rw [e] at hX hcb ⊢
+    have hmx : Main.mkCall σ ((osTlA c).filterMap Main.Stmt.callS)[j] ∈
+        ((osTlA c).filterMap Main.Stmt.callS).map (Main.mkCall σ) := List.mem_map_of_mem (List.getElem_mem hjt)
+    obtain ⟨K, hK⟩ := named_of_plain hB (fun s hs ↦ tl_sub_body hs) hmx
+    set x := ((osTlA c).filterMap Main.Stmt.callS)[j] with hxd
+    have hjy : j < c.yrLog := hlen ▸ hjt
+    have hN := hNm.2 j hjy x (by rw [hxd]; exact List.getElem?_eq_getElem hjt)
+    have hf : (Main.mkCall σ x).f = x.2.1 := mkCall_f' σ x
+    have ha : (Main.mkCall σ x).args = x.2.2.1 := by obtain ⟨_ | _, _, _, _⟩ := x <;> rfl
+    have hr : (Main.mkCall σ x).rets = x.2.2.2 := by obtain ⟨_ | _, _, _, _⟩ := x <;> rfl
+    have hK' : ∀ t : Tree, t.name = (Main.mkCall σ x).f → osKindOf t.name = some K := fun t hn ↦ by rw [hn, hK]
+    have hTl := hnamedB Bk hBk _ (osKids_names hdo _ hcb) (by rw [hK]; rfl)
+    cases K with
+    | tail =>
+      rw [hf] at hK hTl
+      rw [ha, hr, hf]
+      exact (otr_kidT hK hN hM hTl).monoN le_rfl fun rd t hn ⟨h1, h2⟩ ↦ ⟨h1, fun _ ↦ h2⟩
+    | _ =>
+      exact hX.monoN le_rfl fun rd t hn h ↦ ⟨h, fun _ ↦ otrNodeT_of_kind (hK' t hn) (fun h ↦ by cases h) _ _⟩
+  · -- `fold_final_msg`, `is_zero` and the residuals
+    exact hX.monoN le_rfl fun rd t hn h ↦ ⟨h, fun hj' ↦ absurd (hlen ▸ hj') hjt⟩
 
 end
 end LeanVM.Guest.B1.Arm

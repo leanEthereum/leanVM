@@ -10,6 +10,7 @@ module
 public import LeanVM.Guest.B1.Gkr.GlLayerS
 public import LeanVM.Guest.B1.Gkr.Walk
 public import LeanVM.Guest.B1.Gkr.GlCLayers
+public import LeanVM.Guest.B1.Gkr.GlLayerW
 import Mathlib.Data.List.GetD
 import LeanVM.Guest.B1.Tables.Basic
 import LeanVM.Guest.Value.Bits
@@ -28,7 +29,9 @@ where the guest stores it, any other output is `0`.
 * `gkRunL`, `gkSeg`, `seg_mem`: a step's rounds in pieces (the head's `2 (j % 4)`, eight an
   iteration, the tail's `2 - o`) and their words in memory;
 * `glKids_complete`: the children, the check and the next slot;
-* `gl_complete`: layer `j`'s memory (`GlM`) gives `gkr_layer__L{j % 4}_L{o}` (`GlLay`).
+* `gl_completeW`: layer `j`'s memory (`GlM`) gives its pinned condition (`GlLayerW`) at the combiner
+  `s.squeeze.1`, its loop's call under any relation `Program.Rel` gives; `gl_complete`, the relation
+  (`GlLay`).
 -/
 
 namespace LeanVM.Guest.B1.Tables
@@ -343,21 +346,22 @@ theorem tb_list3_eq {l : List E} (h : l.length = 3) : ∃ a b c, l = [a, b, c] :
 theorem tb_gkRunL_zero (s : Fs) (st : GkrState) (D : GkStepD) :
     gkRunL s st D 0 = ([], polyEval st.values s.squeeze.1, s.squeeze.2) := rfl
 
-/-- **A radix-four layer, completely**: at the free reader, layer `j`'s memory gives
-`gkr_layer__L{j % 4}_L{o}` at `x_m = g^(j / 4)`, `x_j = g^j`, `start_g = g^(2 - o)`. -/
-theorem gl_complete {rd : Reader} (hf : rd.free = true) {o j : ℕ} (ho : o < 2)
-    {layers rounds pts cur gmu tabs stream : E} {s : Fs} {st : GkrState} {D : GkStepD} {P : ℕ}
-    {tl tr : ℕ → E} (h : GlM rd o j layers rounds pts cur s st D P tl tr) :
-    GlLay rd o layers rounds pts (gen ^ (2 - o)) gmu tabs stream j := by
+/-- **A radix-four layer's pinned condition, completely**: at the free reader, layer `j`'s memory
+gives `gkr_layer__L{j % 4}_L{o}`'s condition at `x_m = g^(j / 4)`, `x_j = g^j`, `start_g = g^(2 - o)`
+and the combiner `s.squeeze.1`, its loop's call under `C`. -/
+theorem gl_completeW {rd : Reader} (hf : rd.free = true) {o j : ℕ} (ho : o < 2)
+    {layers rounds pts cur tabs : E} {s : Fs} {st : GkrState} {D : GkStepD} {P : ℕ}
+    {tl tr : ℕ → E} (h : GlM rd o j layers rounds pts cur s st D P tl tr) {C : CallRel}
+    (hC : ∀ args, coreProgram.Rel rd (glLoopName (j % 4) o) args [] → C (glLoopName (j % 4) o) args []) :
+    GlLayerW C rd (j % 4) o (glLoopName (j % 4) o) layers rounds pts (gen ^ (j / 4)) (gen ^ j) (gen ^ (2 - o))
+      tabs s.squeeze.1 := by
   obtain ⟨hok, hplen, hvlen, hslot, hrow, hnrow, hpad, hwords, hrecs, hnext⟩ := h
   obtain ⟨hcl, h4, hc0l, hc1l, hc2l, hchk⟩ := hok
   obtain ⟨v0, v1, v2, hv⟩ := tb_list3_eq hvlen
-  unfold GlLay
-  rw [glLayer_iff (j % 4) o (Nat.mod_lt _ (by norm_num)) ho]
   have hp : j % 4 < 4 := Nat.mod_lt _ (by norm_num)
   have hj : j = 4 * (j / 4) + j % 4 := (Nat.div_add_mod j 4).symm
   generalize j / 4 = m at hrecs hnext hj ⊢
-  generalize j % 4 = p at hrecs hnext hj hp ⊢
+  generalize j % 4 = p at hrecs hnext hj hp hC ⊢
   generalize hk : 2 - o = k
   have hk2 : k ≤ 2 := by omega
   have hℓ : 2 * j + 2 - o = 2 * p + 8 * m + k := by omega
@@ -375,7 +379,7 @@ theorem gl_complete {rd : Reader} (hf : rd.free = true) {o j : ℕ} (ho : o < 2)
     simp only [pow40, sqE]; ring
   have eN : pts * gen ^ (40 * (j + 2)) = pts * gen ^ (40 * (j + 1)) * gen ^ 40 := by ring
   rw [eN] at hnrow hpad
-  unfold GlLayerV
+  unfold GlLayerW
   simp only [eL, eR, mulG_eq (show 2 * p < 64 by omega), mulG_eq (show 8 * p < 64 by omega),
     B1.word_two_pow (show 42 + 2 * p < 64 by omega)]
   generalize pts * gen ^ (40 * (j + 1)) = row at hrow hnrow hpad ⊢
@@ -391,7 +395,7 @@ theorem gl_complete {rd : Reader} (hf : rd.free = true) {o j : ℕ} (ho : o < 2)
   have hc0 : v0 + s.squeeze.1 * (v1 + s.squeeze.1 * v2) = (gkRunL s st D 0).2.1 := by
     rw [tb_gkRunL_zero, hv]; simp only [polyEval, List.foldr]; ring
   refine ⟨tl (2 * p + 8 * m + k), by simpa using S 0 (by omega), cur, by simpa using S 1 (by omega),
-    le_rfl, s.squeeze.1, 0, tr P, Or.inl hf, v0, by simpa using S 2 (by omega),
+    le_rfl, 0, tr P, Or.inl hf, v0, by simpa using S 2 (by omega),
     v1, by simpa using S 3 (by omega), v2, by simpa using S 4 (by omega), gen ^ (3 * P),
     by simpa using S 5 (by omega), ?_⟩
   rw [hc0]
@@ -413,7 +417,7 @@ theorem gl_complete {rd : Reader} (hf : rd.free = true) {o j : ℕ} (ho : o < 2)
       · exact absurd (by rw [h0, pow_zero, e_add_self]) hne
       · exact h0
     rw [show (1 : E) = gen ^ 0 from (pow_zero _).symm]
-    refine glLoop_complete hp ho hf hm0 fun i _ hi => ?_
+    refine hC _ (glLoop_complete hp ho hf hm0 fun i _ hi => ?_)
     obtain ⟨il, il', i4, iw, ie, ic⟩ := seg_mem (s := s) hcl h4 (a := 2 * p + 8 * i) (n := 8)
       (by omega) hwc hrow hnrow
     have hsg := (gkSeg_facts (s := s) hcl (show 2 * p + 8 * i + 8 ≤ st.point.length by omega)).1
@@ -482,6 +486,17 @@ theorem gl_complete {rd : Reader} (hf : rd.free = true) {o j : ℕ} (ho : o < 2)
           simp only [sqE]; ring
         rw [e1, e2, e3]
         simpa using hnext
+
+/-- **A radix-four layer, completely**: at the free reader, layer `j`'s memory gives
+`gkr_layer__L{j % 4}_L{o}` at `x_m = g^(j / 4)`, `x_j = g^j`, `start_g = g^(2 - o)`. -/
+theorem gl_complete {rd : Reader} (hf : rd.free = true) {o j : ℕ} (ho : o < 2)
+    {layers rounds pts cur gmu tabs stream : E} {s : Fs} {st : GkrState} {D : GkStepD} {P : ℕ}
+    {tl tr : ℕ → E} (h : GlM rd o j layers rounds pts cur s st D P tl tr) :
+    GlLay rd o layers rounds pts (gen ^ (2 - o)) gmu tabs stream j := by
+  have hp : j % 4 < 4 := Nat.mod_lt _ (by norm_num)
+  obtain ⟨σ, hpar, -, hb⟩ := pinLam_val ((glLayerW_iff (j % 4) o hp ho (coreProgram.Rel rd) rd layers rounds pts
+    (gen ^ (j / 4)) (gen ^ j) (gen ^ (2 - o)) gmu tabs stream s.squeeze.1).mpr (gl_completeW hf ho h fun _ h => h))
+  exact (rel_iff_sem (glLayerFn_find (j % 4) o hp ho) _ _).mpr ⟨σ, hpar, hb⟩
 
 end
 end LeanVM.Guest.B1.Tables

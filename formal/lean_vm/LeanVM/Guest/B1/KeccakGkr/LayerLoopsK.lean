@@ -213,13 +213,15 @@ theorem pair2_getD_take {ms : List (E × E)} {k n q : ℕ} (hq : q < n) (hk : k 
 
 /-- **An iteration's chain writes its sponge's words** once re-chosen: at the counter `g^j`, from the Spec's sponge
 after the first `8 j` pack rounds. -/
-theorem pack8_kd {D : LayerData} {first : ℕ} (hf : first < 2) {iota : E} (hD : D.Ok first iota) {rd : Reader}
+theorem pack8_cd {D : LayerData} {first : ℕ} (hf : first < 2) {iota : E} (hD : D.Ok first iota) {rd : Reader}
     {rec cur pt : E} (hrec : ReadsAt rd rec (D.recWords first cur fun _ ↦ 0))
     (hxs : ReadsAt rd (cur * gen ^ 48) (D.packMsgs.flatMap fun m ↦ [m.1, m.2])) (hpt : ReadsAt rd pt (D.chs first))
     {j : ℕ} (hj : j < D.y / 8) {σ : Val} {es : List Memory.Ev} {vs : List V} (h0 : σ (.n 0) = gen ^ j)
     (h2 : σ (.n 2) = rec) (h4 : σ (.n 4) = pt) (hw : walk σ (pack8T (packLoopName first)) = .ret es vs)
     (hes : ∀ e ∈ es, e.Holds rd σ) :
-    KD (packLoopName first) (reoutVal (pack8U first) (pack8Nu D first) (packLoopName first) σ) := by
+    ChainsData (reoutVal (pack8U first) (pack8Nu D first) (packLoopName first) σ)
+      (fun _ ↦ D.packSt first (8 * Memory.logG (σ (.n 0)))) [(List.range 8).map pk8P] ∧
+      ((List.range 8).map pk8P).map (PermSpec.pend σ) = ((D.packMsgs.drop (8 * j)).take 8).map pair2 := by
   have hpm := hD.pack_len
   have hy := hD.y_lt
   obtain ⟨l16, F, -, -⟩ := pack8_facts hw hes
@@ -243,29 +245,39 @@ theorem pack8_kd {D : LayerData} {first : ℕ} (hf : first < 2) {iota : E} (hD :
     have c3 := LayerData.readsAt_getD hpt (k := 8 * j + q) (by rw [LayerData.chs_length hpm]; omega)
     refine ⟨loadHolds_unique f1 g1, loadHolds_unique f2 g2, ?_⟩
     rw [loadHolds_unique f3 c3, LayerData.chs_at hpm (by omega)]
-  obtain ⟨hk, he⟩ := kChains_pack8 hf
-  refine ⟨⟨fun _ ↦ D.packSt first (8 * Memory.logG (σ (.n 0))), ?_⟩, fun _ a ha ↦ by
-    rw [he] at ha; exact absurd ha List.not_mem_nil⟩
+  obtain ⟨hk, -⟩ := kChains_pack8 hf
   have hd := pack8_dataOk hf
-  rw [hk] at hd ⊢
-  refine chainsData_reoutVal hd (fun v _ ↦ by rw [pack8Nu, hk]) (pin_of_zip ?_ ?_)
+  rw [hk] at hd
+  have hpend : ((List.range 8).map pk8P).map (PermSpec.pend σ) =
+      ((D.packMsgs.drop (8 * j)).take 8).map pair2 := by
+    rw [pair2_getD_take (q := 0) (by omega) (by omega), List.map_map]
+    refine List.map_congr_left fun q hq ↦ ?_
+    have hq' := List.mem_range.mp hq
+    simp only [Function.comp, pk8P_pend, (hmsg q hq').1, (hmsg q hq').2.1]
+  refine ⟨chainsData_reoutVal hd (fun v _ ↦ by rw [pack8Nu, hk]) (pin_of_zip ?_ ?_), hpend⟩
   · intro p hp
     obtain ⟨q, hq, rfl⟩ := List.mem_map.mp hp
     simp only [pack8U, pk8P]
     exact List.mem_map.mpr ⟨q, hq, rfl⟩
-  · have hpend : ((List.range 8).map pk8P).map (PermSpec.pend σ) =
-        ((D.packMsgs.drop (8 * j)).take 8).map pair2 := by
-      rw [pair2_getD_take (q := 0) (by omega) (by omega), List.map_map]
-      refine List.map_congr_left fun q hq ↦ ?_
-      have hq' := List.mem_range.mp hq
-      simp only [Function.comp, pk8P_pend, (hmsg q hq').1, (hmsg q hq').2.1]
-    rw [hpend, h0, Memory.logG_gen_pow hlt, LayerData.packSt_outs (by omega)]
+  · rw [hpend, h0, Memory.logG_gen_pow hlt, LayerData.packSt_outs (by omega)]
     intro x hx
     obtain ⟨i, hi, rfl⟩ := List.mem_iff_getElem.mp hx
     simp only [List.length_zip, List.length_map, List.length_range, List.length_take, List.length_drop,
       lt_min_iff] at hi
     simp only [List.getElem_zip, List.getElem_map, List.getElem_range, List.getElem_take, List.getElem_drop]
     rw [show (pk8P i).c = .n (pkC i) from rfl, (hmsg i hi.1).2.2, List.getD_eq_getElem _ _ (by omega)]
+
+/-- **An iteration's chain writes its sponge's words** once re-chosen (`pack8_cd`), as `KD`. -/
+theorem pack8_kd {D : LayerData} {first : ℕ} (hf : first < 2) {iota : E} (hD : D.Ok first iota) {rd : Reader}
+    {rec cur pt : E} (hrec : ReadsAt rd rec (D.recWords first cur fun _ ↦ 0))
+    (hxs : ReadsAt rd (cur * gen ^ 48) (D.packMsgs.flatMap fun m ↦ [m.1, m.2])) (hpt : ReadsAt rd pt (D.chs first))
+    {j : ℕ} (hj : j < D.y / 8) {σ : Val} {es : List Memory.Ev} {vs : List V} (h0 : σ (.n 0) = gen ^ j)
+    (h2 : σ (.n 2) = rec) (h4 : σ (.n 4) = pt) (hw : walk σ (pack8T (packLoopName first)) = .ret es vs)
+    (hes : ∀ e ∈ es, e.Holds rd σ) :
+    KD (packLoopName first) (reoutVal (pack8U first) (pack8Nu D first) (packLoopName first) σ) := by
+  obtain ⟨hk, he⟩ := kChains_pack8 hf
+  exact ⟨⟨_, by rw [hk]; exact (pack8_cd hf hD hrec hxs hpt hj h0 h2 h4 hw hes).1⟩,
+    fun _ a ha ↦ by rw [he] at ha; exact absurd ha List.not_mem_nil⟩
 
 /-- **Every iteration's chain writes its sponge's words** once re-chosen: the eight-round loop's tree from iteration
 `j` on, `d + 1` iterations left. -/
@@ -404,13 +416,15 @@ noncomputable def remNu (D : LayerData) (first : ℕ) (g : FnId) (σ : Val) : V 
 
 /-- **An iteration's chain writes its sponge's words** once re-chosen: at the counter `g^i`, from the Spec's sponge
 after the first `8 ⌊y/8⌋ + i` pack rounds. -/
-theorem rem_kd {D : LayerData} {first : ℕ} (hf : first < 2) {iota : E} (hD : D.Ok first iota) {rd : Reader}
+theorem rem_cd {D : LayerData} {first : ℕ} (hf : first < 2) {iota : E} (hD : D.Ok first iota) {rd : Reader}
     {rec cur pt : E} (hrec : ReadsAt rd rec (D.recWords first cur fun _ ↦ 0))
     (hxs : ReadsAt rd (cur * gen ^ 48) (D.packMsgs.flatMap fun m ↦ [m.1, m.2])) (hpt : ReadsAt rd pt (D.chs first))
     {i : ℕ} (hi : i < D.y % 8) {σ : Val} {es : List Memory.Ev} {vs : List V} (h0 : σ (.n 0) = gen ^ i)
     (h2 : σ (.n 2) = rec * gen ^ (D.y / 8)) (h5 : σ (.n 5) = pt * (gen ^ (D.y / 8)) ^ 8)
     (hw : walk σ (packRemT (remLoopName first)) = .ret es vs) (hes : ∀ e ∈ es, e.Holds rd σ) :
-    KD (remLoopName first) (reoutVal (remU first) (remNu D first) (remLoopName first) σ) := by
+    ChainsData (reoutVal (remU first) (remNu D first) (remLoopName first) σ)
+      (fun _ ↦ D.packSt first (8 * (D.y / 8) + Memory.logG (σ (.n 0)))) [[remP]] ∧
+      [remP].map (PermSpec.pend σ) = ((D.packMsgs.drop (8 * (D.y / 8) + i)).take 1).map pair2 := by
   have hpm := hD.pack_len
   have hy := hD.y_lt
   obtain ⟨l10, l12, l15, l20, -, -⟩ := rem_facts hw hes
@@ -430,21 +444,19 @@ theorem rem_kd {D : LayerData} {first : ℕ} (hf : first < 2) {iota : E} (hD : D
   have v20 : σ (.n 20) = challengeOf ((D.packOuts first).getD k default) := by
     rw [loadHolds_unique l20 (by rw [show D.y / 8 * 8 + i + 0 = k by omega]; exact c20),
       LayerData.chs_at hpm (by omega)]
-  obtain ⟨hk, he⟩ := kChains_rem hf
-  refine ⟨⟨fun _ ↦ D.packSt first (8 * (D.y / 8) + Memory.logG (σ (.n 0))), ?_⟩, fun _ a ha ↦ by
-    rw [he] at ha; exact absurd ha List.not_mem_nil⟩
+  obtain ⟨hk, -⟩ := kChains_rem hf
   have hd := rem_dataOk hf
-  rw [hk] at hd ⊢
-  refine chainsData_reoutVal hd (fun v _ ↦ by rw [remNu, hk]) (pin_of_zip ?_ ?_)
+  rw [hk] at hd
+  have hpend : [remP].map (PermSpec.pend σ) = ((D.packMsgs.drop k).take 1).map pair2 := by
+    rw [pair2_getD_take (q := 0) (by omega) (by omega)]
+    simp only [List.map_cons, List.map_nil, List.range_one, Nat.add_zero, PermSpec.pend, remP, v12, v15]
+    rfl
+  refine ⟨chainsData_reoutVal hd (fun v _ ↦ by rw [remNu, hk]) (pin_of_zip ?_ ?_), hpend⟩
   · intro p hp
     simp only [List.mem_singleton] at hp
     subst hp
     simp [remU, remP]
-  · have hpend : [remP].map (PermSpec.pend σ) = ((D.packMsgs.drop k).take 1).map pair2 := by
-      rw [pair2_getD_take (q := 0) (by omega) (by omega)]
-      simp only [List.map_cons, List.map_nil, List.range_one, Nat.add_zero, PermSpec.pend, remP, v12, v15]
-      rfl
-    rw [hpend, h0, Memory.logG_gen_pow hlt, ← hkd, LayerData.packSt_outs (by omega)]
+  · rw [hpend, h0, Memory.logG_gen_pow hlt, ← hkd, LayerData.packSt_outs (by omega)]
     intro x hx
     obtain ⟨j, hj, rfl⟩ := List.mem_iff_getElem.mp hx
     simp only [List.length_zip, List.length_cons, List.length_nil, List.length_take, List.length_drop,
@@ -452,6 +464,18 @@ theorem rem_kd {D : LayerData} {first : ℕ} (hf : first < 2) {iota : E} (hD : D
     obtain rfl : j = 0 := by omega
     simp only [List.getElem_zip, List.getElem_cons_zero, List.getElem_take, List.getElem_drop, Nat.add_zero]
     rw [show remP.c = .n 20 from rfl, v20, List.getD_eq_getElem _ _ (by omega)]
+
+/-- **An iteration's chain writes its sponge's words** once re-chosen (`rem_cd`), as `KD`. -/
+theorem rem_kd {D : LayerData} {first : ℕ} (hf : first < 2) {iota : E} (hD : D.Ok first iota) {rd : Reader}
+    {rec cur pt : E} (hrec : ReadsAt rd rec (D.recWords first cur fun _ ↦ 0))
+    (hxs : ReadsAt rd (cur * gen ^ 48) (D.packMsgs.flatMap fun m ↦ [m.1, m.2])) (hpt : ReadsAt rd pt (D.chs first))
+    {i : ℕ} (hi : i < D.y % 8) {σ : Val} {es : List Memory.Ev} {vs : List V} (h0 : σ (.n 0) = gen ^ i)
+    (h2 : σ (.n 2) = rec * gen ^ (D.y / 8)) (h5 : σ (.n 5) = pt * (gen ^ (D.y / 8)) ^ 8)
+    (hw : walk σ (packRemT (remLoopName first)) = .ret es vs) (hes : ∀ e ∈ es, e.Holds rd σ) :
+    KD (remLoopName first) (reoutVal (remU first) (remNu D first) (remLoopName first) σ) := by
+  obtain ⟨hk, he⟩ := kChains_rem hf
+  exact ⟨⟨_, by rw [hk]; exact (rem_cd hf hD hrec hxs hpt hi h0 h2 h5 hw hes).1⟩,
+    fun _ a ha ↦ by rw [he] at ha; exact absurd ha List.not_mem_nil⟩
 
 /-- **Every iteration's chain writes its sponge's words** once re-chosen: the one-round loop's tree from iteration
 `i` on, `d + 1` iterations left. -/

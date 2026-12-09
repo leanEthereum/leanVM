@@ -21,6 +21,7 @@ public import LeanVM.Facts.MerkleLeaf
 public import LeanVM.Guest.B1.Place.OsBos
 public import LeanVM.Guest.B1.Opening.Interface
 public import LeanVM.Guest.B1.Whir.Calls
+public import LeanVM.Guest.B1.Whir.OsSites
 
 /-!
 # The body at honest values, as the lift takes it
@@ -57,7 +58,10 @@ configuration `c`:
   the cursor, the window table, the buffers, every named callee's meaning on loads fixed by those
   memories, `C` true on the helpers, a free reader) and agreeing with `rd0` where the inline grinds' range checks
   read (`LowAgree`), returning `[tgt, PT, PT1, inn, res]`, allocating the buffers at their bases, the
-  helpers' dispatches at their honest values (`OsHelperVals`), the inline grinds' windows exact (`WinEx`).
+  helpers' dispatches at their honest values (`OsHelperVals`), the inline grinds' windows exact (`WinEx`), the
+  permutations writing their sponges' words (`PermD`), the named callees `opening_message`, `squeeze_point_from`
+  and `opening_tail_round` at their honest values from the sponges' states (`OsNamedA`: the levels' messages `msg`,
+  the closing rounds' words `tw`), the commitments' states their out-of-domain points' (`spP`).
 -/
 
 namespace LeanVM.Guest.B1
@@ -300,6 +304,81 @@ def OsLoadsIn (c : OsCfg) (b : ℕ) (own : List (List E)) (cur tabs : E) (xs : L
   ∀ q ∈ (osBodyA c).filterMap Stmt.loadS, ∃ v : E, ∀ rd', ReadsAt rd' cur xs → WinTabs rd' tabs →
     OsMemA rd' c b own → LoadHolds rd' (σ' q.1) q.2 v
 
+/-! ## The named callees at their honest values -/
+
+/-- Level `l` before its positions: its `level_rate` values, its rounds, its message, its query grind. -/
+def osPreA (c : OsCfg) (l : ℕ) : List Stmt :=
+  let lv := osLvA c l
+  let rt := osRates c l (osLvSt c l)
+  let f := osRounds c lv.foldsOff lv.folds rt.2
+  let m := if l = c.yrLevel then osFinalMsg c lv f.2 else osCommit c l lv f.2
+  rt.1 ++ f.1 ++ m.1 ++ (osQGrind m.2).1
+
+/-- The closing rounds' frames. -/
+def osTlCallsA (c : OsCfg) : List (Option V × FnId × List V × List V) :=
+  (osTail c (osLevels c 0 c.levels (osHead c).2).2).1.filterMap Main.Stmt.callS
+
+/-- The state level `l` starts from: the parameter token's `A0`, then the previous level's `λ` permutation. -/
+def osLvStartA (A0 : KeccakState) (sp : ℕ → OsLvSp) : ℕ → KeccakState
+  | 0 => A0
+  | l + 1 => (⟨(sp l).Q, []⟩ : Fs).perm
+
+/-- The state level `l`'s `opening_message` starts from: after the level's rounds. -/
+def osMsgInA (c : OsCfg) (A0 : KeccakState) (sp : ℕ → OsLvSp) (l : ℕ) : KeccakState :=
+  osRoundsA (osLvA c l).folds (osLvStartA A0 sp l) (sp l).rw
+
+/-- The state level `l`'s `opening_message` leaves, on its words and nonce `m`. -/
+def osMsgOutA (c : OsCfg) (A0 : KeccakState) (sp : ℕ → OsLvSp) (m : List E × E) (l : ℕ) : KeccakState :=
+  omState (osMsgInA c A0 sp l) m.1 (some m.2)
+
+/-- A closing round's state: its two words absorbed, its challenge squeezed. -/
+def osTailStepA (S : KeccakState) (w : E × E) : KeccakState :=
+  ((⟨S, []⟩ : Fs).absorbAll [w.1, w.2] dsObserve).squeeze.2.state
+
+/-- The state closing round `j` starts from: the final level's after its positions, then the rounds before. -/
+def osTailStA (c : OsCfg) (sp : ℕ → OsLvSp) (tw : List (E × E)) (j : ℕ) : KeccakState :=
+  (tw.take j).foldl osTailStepA (sp c.yrLevel).Q
+
+/-- A memory holding the caller's words: the words at the cursor, the window table, the buffers at `b`. -/
+def OsMemQ (c : OsCfg) (b : ℕ) (own : List (List E)) (cur tabs : E) (xs : List E) (rd : Reader) : Prop :=
+  ReadsAt rd cur xs ∧ WinTabs rd tabs ∧ OsMemA rd c b own
+
+/-- **`opening_message`'s call at its honest values** from `S` on the words and nonce `m`: the challenge and the
+second cell of the permutation, any token, the cursor `n + 1` words on; on every memory `M` holds, the words and the
+nonce at the cursor, the words at `out`. -/
+def OmHonA (M : Reader → Prop) (S : KeccakState) (m : List E × E) (n : ℕ) (a r : List E) : Prop :=
+  m.1.length = n ∧ ∃ t cu out t', a = [t, cu, out] ∧
+    r = [challengeOf (omState S m.1 (some m.2)), powCell (omState S m.1 (some m.2)), t', cu * gen ^ (n + 1)] ∧
+    ∀ rd, M rd → ReadsAt rd cu (m.1 ++ [m.2]) ∧ ReadsAt rd out m.1
+
+/-- **`squeeze_point_from`'s call at its honest values** from `S`: on every memory `M` holds, the point holds the
+first challenge and the `n - 1` squeezes from `S`. -/
+def SpfHonA (M : Reader → Prop) (S : KeccakState) (n : ℕ) (a r : List E) : Prop :=
+  ∃ t z p t', a = [t, z, p] ∧ r = [t'] ∧ ∀ rd, M rd → ReadsAt rd p (z :: ((⟨S, []⟩ : Fs).squeezeN (n - 1)).1)
+
+/-- **`opening_tail_round`'s call at its honest values** from `S` on the words `w`: any token, the cursor two
+words on, the round's value and challenge; on every memory `M` holds, the words at the cursor. -/
+def OtrHonA (M : Reader → Prop) (S : KeccakState) (w : E × E) (a r : List E) : Prop :=
+  ∃ t p cl x t', a = [t, p, cl, x] ∧
+    r = [t', p * gen ^ 2,
+      w.1 + ((⟨S, []⟩ : Fs).absorbAll [w.1, w.2] dsObserve).squeeze.1 *
+        (cl + (1 + ((⟨S, []⟩ : Fs).absorbAll [w.1, w.2] dsObserve).squeeze.1) * w.2),
+      ((⟨S, []⟩ : Fs).absorbAll [w.1, w.2] dsObserve).squeeze.1] ∧
+    ∀ rd, M rd → ReadsAt rd p [w.1, w.2]
+
+/-- **The named calls at their honest values** under `σ`: level `l`'s `opening_message` from the state after its
+rounds on the words `msg l`, its `squeeze_point_from` from the state the message leaves; closing round `j`'s
+`opening_tail_round` from `osTailStA` on the words `tw[j]`; on every memory holding the caller's words. -/
+def OsNamedA (c : OsCfg) (b : ℕ) (own : List (List E)) (cur tabs : E) (xs : List E) (A0 : KeccakState)
+    (sp : ℕ → OsLvSp) (msg : ℕ → List E × E) (tw : List (E × E)) (σ : Val) : Prop :=
+  (∀ l < c.levels.length, ∀ x ∈ (osPreA c l).filterMap Main.Stmt.callS,
+    (∀ n nonce, osKindOf x.2.1 = some (.msg n nonce) →
+      OmHonA (OsMemQ c b own cur tabs xs) (osMsgInA c A0 sp l) (msg l) n (x.2.2.1.map σ) (x.2.2.2.map σ)) ∧
+    ∀ n, osKindOf x.2.1 = some (.spf n) →
+      SpfHonA (OsMemQ c b own cur tabs xs) (osMsgOutA c A0 sp (msg l) l) n (x.2.2.1.map σ) (x.2.2.2.map σ)) ∧
+  ∀ j < c.yrLog, ∀ x ∈ (osTlCallsA c)[j]?,
+    OtrHonA (OsMemQ c b own cur tabs xs) (osTailStA c sp tw j) (tw.getD j (0, 0)) (x.2.2.1.map σ) (x.2.2.2.map σ)
+
 /-- **The body's completeness at honest values**, as the placed lift takes it. -/
 structure OsHonestA (c : OsCfg) (args : List E) (cur tabs : E) (xs : List E) (tgt inn res : E)
     (pt pt1 : List E) where
@@ -402,11 +481,21 @@ structure OsHonestA (c : OsCfg) (args : List E) (cur tabs : E) (xs : List E) (tg
   qMem : ∀ b (rd : Reader), OsMemA rd c b own → ∀ l < c.levels.length,
     RoundsAt rd (osPtrA c b osIxCoefsA * gen ^ (2 * (osLvA c l).foldsOff)) (rounds l) ∧
     (l = c.yrLevel → WordsAt rd (osHsPtrA c b l) (hsv l))
+  /-- The sponge's state the parameter token names, and the levels' data the permutations read. -/
+  A0 : KeccakState
+  sp : ℕ → OsLvSp
+  /-- The named callees' words: level `l`'s message words and nonce, the closing rounds' words. -/
+  msg : ℕ → List E × E
+  tw : List (E × E)
+  /-- A non-final level's commitment continues its out-of-domain point's squeezes. -/
+  spP : ∀ l < c.yrLevel,
+    (sp l).P = ((⟨osMsgOutA c A0 sp (msg l) l, []⟩ : Fs).squeezeN ((osLvA c l).logCols - 1)).2.state
   body : ∀ b, ∃ CV : List (List E), ∀ (rd0 : Reader), LowDef 11 rd0 → ∃ (kEnd : ℕ) (f : ℕ → E),
     ∀ (C : CallRel) (rd : Reader), OsHA C rd c b own cur tabs xs → LowAgree rd rd0 →
       BlkF C rd (Val.ofArgs args) 9 kEnd f (osBodyA c) (fun σ' ↦ OsOutA c b tabs tgt inn res own D z e1 e2 σ' ∧
         ((osBodyA c).filterMap Stmt.callVarsS).map (·.map σ') = CV ∧ OsLoadsIn c b own cur tabs xs σ' ∧
-        WinEx (osBodyA c) σ')
+        WinEx (osBodyA c) σ' ∧ (∀ x ∈ osSites c A0 sp, PermD σ' x) ∧
+        OsNamedA c b own cur tabs xs A0 sp msg tw σ')
 
 end
 end LeanVM.Guest.B1

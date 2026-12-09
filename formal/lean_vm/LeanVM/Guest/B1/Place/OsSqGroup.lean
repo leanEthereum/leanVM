@@ -51,7 +51,8 @@ past their positions, `sqWinPtrs`).
 
 `os_sq_groupE`: on every memory holding `Lk` with the window table, the capacity chain in the
 squeeze run's rows `1 .. n - 1` and the decoded positions, the two calls are placed from any `b`
-in `fs D + sqTot` words, by trees popping nothing whose every node is exact (`os_sq_loopE`, the decoders'
+in `fs D + sqTot` words, by trees popping nothing whose every node satisfies a node predicate the exact
+iterations at their second cells and the decoders' exact trees satisfy (`os_sq_loopE`, the decoders'
 `QwDecodeAtDE`).
 -/
 
@@ -152,11 +153,12 @@ theorem sqW_region {fs : FnId → ℕ} {cert : FnId → V → ℕ} {lv : OsLv} {
 
 /-! ## The group, placed -/
 
-/-- **The loop of a level's decoders, placed at `fp` and exact**: entered when `2 ≤ n` by a tree popping nothing
-whose every node is exact on the memory, skipped (its frame) when `n = 1`. -/
+/-- **The loop of a level's decoders, placed at `fp`**: entered when `2 ≤ n` by a tree popping nothing whose every
+node satisfies `Q rd`, skipped (its frame) when `n = 1`. -/
 theorem os_sq_loopE (fs : FnId → ℕ) (cert : FnId → V → ℕ) (κ : ℕ) {lv : OsLv} {L : FnId}
     {fn : Fn} (hfind : coreProgram.find? L = some fn) (hp : fn.params = osParams 5)
-    (hb : fn.body = sqLoopBody lv L) (hlp : coreProgram.loop L = true) (hit : SqIterC lv)
+    (hb : fn.body = sqLoopBody lv L) (hlp : coreProgram.loop L = true) (hit : SqIterCD lv)
+    (Q : Reader → FnId → Val → Prop) (dv : ℕ → E)
     (hdec : QwDecodeAtDE fs cert κ lv.depth lv.capDepth (sqDecName lv))
     {n : ℕ} (hn1 : 1 ≤ n) (hn : n < ordG) {w : ℕ → E}
     {sqz queries tabs : E} {Lin : Layout} (fp : ℕ)
@@ -172,6 +174,11 @@ theorem os_sq_loopE (fs : FnId → ℕ) (cert : FnId → V → ℕ) (κ : ℕ) {
         Parameters.addressOfIndex i ∧ RegionL Lin i)
     (hreg : ∀ t < n - 1, QwRegs lv.depth [w (1 + t),
         queries * (gen ^ (1 + t)) ^ sqPer lv, tabs] (RegionL Lin))
+    (hQ : ∀ rd t (σ : Val), t < n - 1 →
+      SqIterF lv (gen ^ (1 + t)) (gen ^ n) sqz queries tabs (w (1 + t)) (dv t) σ →
+      ExactAt coreProgram rd L σ → Q rd L σ)
+    (hQd : ∀ rd (t : Tree) args rets, t.name = sqDecName lv → t.Valid coreProgram rd args rets →
+      t.Every (ExactAt coreProgram rd) → t.Every (Q rd))
     (σ : Val) (c2 : Call) (h2f : c2.f = L) (h2t : c2.taken = decide (gen + gen ^ n ≠ 0))
     (h2a : c2.args.map σ = [gen, gen ^ n, sqz, queries, tabs]) (h2r : c2.rets = []) :
     ∃ L1 : Layout,
@@ -180,7 +187,7 @@ theorem os_sq_loopE (fs : FnId → ℕ) (cert : FnId → V → ℕ) (κ : ℕ) {
       DisjL (sqRuns fs cert lv L (n - 1) fp (fun t ↦ w (1 + t)) 0 ++ L1) ∧
       ∀ rd, LowDef κ rd →
         MemL rd (sqRuns fs cert lv L (n - 1) fp (fun t ↦ w (1 + t)) 0 ++ L1 ++ Lin) →
-        if c2.taken then RelAtInPE coreProgram fs cert rd (ExactAt coreProgram rd) (RegionL Lin)
+        if c2.taken then RelAtInPE coreProgram fs cert rd (Q rd) (RegionL Lin)
           (RegionL (sqRuns fs cert lv L (n - 1) fp (fun t ↦ w (1 + t)) 0)) fp
           (sqTot fs lv L (n - 1) 0) c2.f (c2.args.map σ) (c2.rets.map σ) []
         else sqTot fs lv L (n - 1) 0 = fs (Memory.tailKey c2.f) := by
@@ -190,9 +197,9 @@ theorem os_sq_loopE (fs : FnId → ℕ) (cert : FnId → V → ℕ) (κ : ℕ) {
       have h0 := (gen_pow_add_eq_zero_iff 0).mp (by rw [pow_zero, one_mul]; exact he)
       have := gen_pow_inj (by have := hn; unfold ordG at this; omega) (by omega) h0
       omega
-    obtain ⟨L1, hW1, hD1, hrel1⟩ := sqLoop_relAtInE fs cert κ hfind hp hb hlp hit hdec
+    obtain ⟨L1, hW1, hD1, hrel1⟩ := sqLoop_relAtInE fs cert κ hfind hp hb hlp hit Q dv hdec
       (e := 1) (n := n) (by omega) hn (sqz := sqz) (queries := queries) (tabs := tabs)
-      (fun t ↦ w (1 + t)) (Lin := Lin) fp
+      (fun t ↦ w (1 + t)) (Lin := Lin) fp hQ hQd
       (fun rd hl hm j hj1 hj ↦ hmem rd hl hm j hj1 hj)
       (fun rd hl hm ↦ ⟨(hdmem rd hl hm).1, fun t ht i hi ↦ (hdmem rd hl hm).2 t ht i hi⟩)
       hrow (fun t ht ↦ hreg t ht)
@@ -209,11 +216,12 @@ theorem os_sq_loopE (fs : FnId → ℕ) (cert : FnId → V → ℕ) (κ : ℕ) {
     rw [h2t]
     simp [h0, sqTot, h2f]
 
-/-- **A level's decoders, placed at `b` and exact**, in `fs D + sqTot` words, by trees popping nothing whose every
-node is exact on the memory. -/
+/-- **A level's decoders, placed at `b`**, in `fs D + sqTot` words, by trees popping nothing whose every node
+satisfies `Q rd`. -/
 theorem os_sq_groupE (fs : FnId → ℕ) (cert : FnId → V → ℕ) (κ : ℕ) {lv : OsLv} {L : FnId}
     {fn : Fn} (hfind : coreProgram.find? L = some fn) (hp : fn.params = osParams 5)
-    (hb : fn.body = sqLoopBody lv L) (hlp : coreProgram.loop L = true) (hit : SqIterC lv)
+    (hb : fn.body = sqLoopBody lv L) (hlp : coreProgram.loop L = true) (hit : SqIterCD lv)
+    (Q : Reader → FnId → Val → Prop) (dv : ℕ → E)
     (hdec : QwDecodeAtDE fs cert κ lv.depth lv.capDepth (sqDecName lv))
     {n : ℕ} (hn1 : 1 ≤ n) (hn : n < ordG) {w : ℕ → E}
     {sqz tabs : E} {eq : ℕ} {Lk : Layout}
@@ -228,6 +236,11 @@ theorem os_sq_groupE (fs : FnId → ℕ) (cert : FnId → V → ℕ) (κ : ℕ) 
     (hrp : ∀ j < n, ∀ t < sqPer lv, RegionL Lk (eq + lv.posOff + j * sqPer lv + t))
     (hrt : ∀ t < 256, ∃ i, tabs.limb 0 * Parameters.addressOfIndex t =
       Parameters.addressOfIndex i ∧ RegionL Lk i)
+    (hQ : ∀ rd t (σ : Val), t < n - 1 → SqIterF lv (gen ^ (1 + t)) (gen ^ n) sqz
+        (ofK (Parameters.addressOfIndex eq) * gen ^ lv.posOff) tabs (w (1 + t)) (dv t) σ →
+      ExactAt coreProgram rd L σ → Q rd L σ)
+    (hQd : ∀ rd (t : Tree) args rets, t.name = sqDecName lv → t.Valid coreProgram rd args rets →
+      t.Every (ExactAt coreProgram rd) → t.Every (Q rd))
     (σ : Val) (c1 c2 : Call) (h1f : c1.f = sqDecName lv) (h1t : c1.taken = true)
     (h1a : c1.args.map σ = [w 0, ofK (Parameters.addressOfIndex eq) * gen ^ lv.posOff, tabs])
     (h1r : c1.rets = [])
@@ -242,7 +255,7 @@ theorem os_sq_groupE (fs : FnId → ℕ) (cert : FnId → V → ℕ) (κ : ℕ) 
         MemL rd (sqGroupRuns fs cert lv L n b w ++ Lown) →
         MemL rd (Lk ++ sqW fs cert lv L n eq b) →
         (∀ i, RegionL (Lk ++ sqW fs cert lv L n eq b) i → R i ∨ Dacc i) →
-        KidsFromInPE coreProgram fs cert rd σ (ExactAt coreProgram rd) R Dacc [c1, c2] [[], []] b
+        KidsFromInPE coreProgram fs cert rd σ (Q rd) R Dacc [c1, c2] [[], []] b
           (fs (sqDecName lv) + sqTot fs lv L (n - 1) 0)
           (RegionL (sqGroupRuns fs cert lv L n b w)) := by
   set D := sqDecName lv with hD
@@ -280,7 +293,7 @@ theorem os_sq_groupE (fs : FnId → ℕ) (cert : FnId → V → ℕ) (κ : ℕ) 
         simp only [pow_zero, one_pow, mul_one] at this
         simpa [sqDecPos] using this
   -- the loop
-  obtain ⟨L1, hW1, hD1, hrel1⟩ := os_sq_loopE fs cert κ hfind hp hb hlp hit hdec hn1 hn
+  obtain ⟨L1, hW1, hD1, hrel1⟩ := os_sq_loopE fs cert κ hfind hp hb hlp hit Q dv hdec hn1 hn
     (sqz := sqz) (queries := queries) (tabs := tabs) (Lin := Lin) (b + fs D)
     (fun rd hl hm j hj1 hj ↦ (hmem rd hl (hLk rd hm)).2.1 j hj1 hj)
     (fun rd hl hm ↦ ⟨(hmem rd hl (hLk rd hm)).1, fun t ht i hi ↦
@@ -290,7 +303,7 @@ theorem os_sq_groupE (fs : FnId → ℕ) (cert : FnId → V → ℕ) (κ : ℕ) 
     (fun j hj1 hj t ht ↦ by
       obtain ⟨i, hi, hR⟩ := hrow j hj1 hj t ht
       exact ⟨i, hi, hRk i hR⟩)
-    (fun t ht ↦ hreg (1 + t) (by omega)) σ c2 h2f h2t h2a h2r
+    (fun t ht ↦ hreg (1 + t) (by omega)) hQ hQd σ c2 h2f h2t h2a h2r
   set runs := sqRuns fs cert lv L (n - 1) (b + fs D) (fun t ↦ w (1 + t)) 0 with hruns
   set run0 := qwRunL cert D b lv.depth lv.capDepth (w 0) with hrun0
   have hruns0 : c2.taken = false → runs = [] := fun ht ↦ by
@@ -320,8 +333,8 @@ theorem os_sq_groupE (fs : FnId → ℕ) (cert : FnId → V → ℕ) (κ : ℕ) 
   · rw [h1t]
     simp only [↓reduceIte]
     rw [h1f, h1a, h1r, List.map_nil]
-    have := hrel0 rd hl (Main.memL_append.mpr ⟨hm0, hmin⟩)
-    exact this
+    exact RelAtInPE.qmono (hrel0 rd hl (Main.memL_append.mpr ⟨hm0, hmin⟩))
+      fun t hn hv hE => hQd rd t _ _ hn hv hE
   refine ⟨sqTot fs lv L (n - 1) 0, 0, RegionL Lin, RegionL runs, rfl,
     fun i hi ↦ (hR i hi).imp_right Or.inl, ?_, rfl, fun i hi ↦ ?_⟩
   · have h := hrel1 rd hl (Main.memL_append.mpr ⟨hm1, hmin⟩)

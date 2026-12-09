@@ -52,18 +52,26 @@ def spEncState (P : Sphincs.PublicParameter) (L : Sphincs.Layer) (T : Sphincs.Tr
     (lf : Sphincs.TreeLeafIndex) (Sin : KeccakState) (ctr : Vector UInt8 18) : KeccakState :=
   kstate (spPrefix P (Sphincs.makeAddress L.val T.val .wotsEncoding lf.val 0 0)) (outputValue Sin ++ ctr.toList.take 4)
 
-/-- **The encoding row is exact.** -/
-theorem spEnc_ok (hc : SpCells ρ P L T lf w) {Sin : KeccakState} (hin : rd.TokenOf (ρ (.dt 2)) Sin)
+/-- **The encoding row is exact with the counter `ctr`.** -/
+theorem spEnc_okV (hc : SpCells ρ P L T lf w) {Sin : KeccakState} (hin : rd.TokenOf (ρ (.dt 2)) Sin)
     (ctr : Vector UInt8 18)
     (hdig : ρ (.dig 0) = firstOutputCell (spEncState P L T lf Sin ctr) ∧
       ρ (.dig 1) = secondOutputCell true (spEncState P L T lf Sin ctr)) :
-    KOk rd ρ spEncCmd := by
+    KOkV rd ρ ctr spEncCmd := by
   obtain ⟨-, -, hch, he, -, hsw, -, -, htr, hsk⟩ := spEncFlags_facts
   have ht : OddTail (cellsOf spEncFlags (spEncWords.map (Tm.eval ρ))) (2 ^ 48) 0 := by
     refine ⟨?_, ?_, ?_, ?_, ?_, ?_⟩ <;> simp [cellsOf, hsk, cells9, spEncWords, Tm.eval] <;> rfl
   rw [spEncCmd_eq]
-  exact kw_enc hch he hc.encPrefix ht Sin hin ctr
+  exact kwv_enc hch he hc.encPrefix ht Sin hin ctr
     (kOutOk_cells hsw (fun _ => hdig.1) (fun _ => by rw [htr]; exact hdig.2) fun h => absurd h (by decide))
+
+/-- **The encoding row is exact** (`spEnc_okV`). -/
+theorem spEnc_ok (hc : SpCells ρ P L T lf w) {Sin : KeccakState} (hin : rd.TokenOf (ρ (.dt 2)) Sin)
+    (ctr : Vector UInt8 18)
+    (hdig : ρ (.dig 0) = firstOutputCell (spEncState P L T lf Sin ctr) ∧
+      ρ (.dig 1) = secondOutputCell true (spEncState P L T lf Sin ctr)) :
+    KOk rd ρ spEncCmd :=
+  (spEnc_okV hc hin ctr hdig).kOk
 
 /-! ## The window's nodes -/
 
@@ -79,12 +87,13 @@ noncomputable def spNodeState (P : Sphincs.PublicParameter) (L : Sphincs.Layer) 
 local macro "flg" : tactic =>
   `(tactic| simp [spNodeBits, KeccakFlags.ofBits, KeccakFlagBits.valid])
 
-/-- **Node `r + 1`'s row is exact**: it continues node `r`'s state and its token names its own. -/
-theorem spNode_ok (hc : SpCells ρ P L T lf w) {b r : ℕ} (hb : b < 256) (hr : r < 8) (hlf : lf.val = 256 * w + b)
+/-- **Node `r + 1`'s row is exact with the sibling `sib r`**: it continues node `r`'s state and its token names
+its own. -/
+theorem spNode_okV (hc : SpCells ρ P L T lf w) {b r : ℕ} (hb : b < 256) (hr : r < 8) (hlf : lf.val = 256 * w + b)
     {leaf : KeccakState} (sib : ℕ → Vector UInt8 18)
     (hprev : rd.TokenOf (ρ (.tk (r + 11))) (spNodeState P L T lf b leaf sib r))
     (htok : rd.TokenOf (ρ (.tk (r + 12))) (spNodeState P L T lf b leaf sib (r + 1))) :
-    KOk rd ρ (spNode b (r + 1)) := by
+    KOkV rd ρ (sib r) (spNode b (r + 1)) := by
   rw [spNode_eq b r]
   have hw4 : w < 4 := by have := leaf_lt lf; omega
   have hy : b / 2 ^ (r + 1) < 2 ^ (7 - r) := by interval_cases r <;> omega
@@ -108,12 +117,20 @@ theorem spNode_ok (hc : SpCells ρ P L T lf w) {b r : ℕ} (hb : b < 256) (hr : 
   cases hl : (b / 2 ^ r % 2 == 0)
   · obtain ⟨-, -, -, hnr, -, -, hd⟩ := spNodeBits_facts false r
     rw [hl] at hO
-    exact kw_nodeR (by rw [hnr]; rfl) (hpre false) (spNode_cells (ρ := ρ) _ hd).2.2.2 _ hprev (sib r)
+    exact kwv_nodeR (by rw [hnr]; rfl) (hpre false) (spNode_cells (ρ := ρ) _ hd).2.2.2 _ hprev (sib r)
       (kOutOk_more (by flg) (by flg) (by flg) hO)
   · obtain ⟨-, -, hnl, -, -, -, hd⟩ := spNodeBits_facts true r
     rw [hl] at hO
-    exact kw_nodeL hnl (hpre true) (spNode_cells (ρ := ρ) _ hd).2.2.2 _ hprev (sib r)
+    exact kwv_nodeL hnl (hpre true) (spNode_cells (ρ := ρ) _ hd).2.2.2 _ hprev (sib r)
       (kOutOk_more (by flg) (by flg) (by flg) hO)
+
+/-- **Node `r + 1`'s row is exact** (`spNode_okV`). -/
+theorem spNode_ok (hc : SpCells ρ P L T lf w) {b r : ℕ} (hb : b < 256) (hr : r < 8) (hlf : lf.val = 256 * w + b)
+    {leaf : KeccakState} (sib : ℕ → Vector UInt8 18)
+    (hprev : rd.TokenOf (ρ (.tk (r + 11))) (spNodeState P L T lf b leaf sib r))
+    (htok : rd.TokenOf (ρ (.tk (r + 12))) (spNodeState P L T lf b leaf sib (r + 1))) :
+    KOk rd ρ (spNode b (r + 1)) :=
+  (spNode_okV hc hb hr hlf sib hprev htok).kOk
 
 /-! ## The commands -/
 
@@ -127,13 +144,14 @@ noncomputable def spLeafState (P : Sphincs.PublicParameter) (L : Sphincs.Layer) 
     (lf : Sphincs.TreeLeafIndex) (ρ : XName → E) (b : ℕ) : KeccakState :=
   absorbChunks (b + 1) zeroState (leafMsg (spLeafPre P L T lf) ρ)
 
-/-- **What `sp_layer`'s commands need** at the names' words `ρ`: the layer's cells, the token `.dt 2`
-naming `Sin`, the encoding's cells, each chain's tokens and end from its hinted value, the key's
-tokens, the window's tokens from the hinted siblings. -/
+/-- **What `sp_layer`'s commands need** at the names' words `ρ`: the layer's cells, `c[0]` without a low limb
+(the chains' stream writes read it), the token `.dt 2` naming `Sin`, the encoding's cells, each chain's tokens and
+end from its hinted value, the key's tokens, the window's tokens from the hinted siblings. -/
 structure SpLayerK (rd : Reader) (ρ : XName → E) (P : Sphincs.PublicParameter) (L : Sphincs.Layer)
     (T : Sphincs.TreeIndex) (lf : Sphincs.TreeLeafIndex) (w : ℕ) (Sin : KeccakState) (ctr : Vector UInt8 18)
     (vals sib : ℕ → Vector UInt8 18) : Prop where
   cells : SpCells ρ P L T lf w
+  c0 : (ρ (.c 0)).limb 0 = 0
   leaf : lf.val = 256 * w + xWin ρ 0
   tokIn : rd.TokenOf (ρ (.dt 2)) Sin
   dig : ρ (.dig 0) = firstOutputCell (spEncState P L T lf Sin ctr) ∧
@@ -148,10 +166,17 @@ structure SpLayerK (rd : Reader) (ρ : XName → E) (P : Sphincs.PublicParameter
 
 variable {Sin : KeccakState} {ctr : Vector UInt8 18} {vals sib : ℕ → Vector UInt8 18}
 
+/-- Node `r`'s state, which node `r + 1` continues: the key's last row's for `r = 0`. -/
+theorem SpLayerK.prev (h : SpLayerK rd ρ P L T lf w Sin ctr vals sib) {r : ℕ} (hr : r < 8) :
+    rd.TokenOf (ρ (.tk (r + 11))) (spNodeState P L T lf (xWin ρ 0) (spLeafState P L T lf ρ 9) sib r) := by
+  rcases r with _ | r
+  · exact h.leafTok 9 (by decide)
+  · simpa [Nat.add_right_comm] using h.nodeTok r (by omega)
+
 /-- **A digit group's `match` is exact.** -/
 theorem spGroup_ok (h : SpLayerK rd ρ P L T lf w Sin ctr vals sib) {g : ℕ} (hg : g < 18) :
     COk rd ρ (.match_ (.v (.grp g)) ((List.range 256).map (lxGroup g))) :=
-  lxGroup_ok (fun _ hi => h.cells.chainPre hi) h.chainTok h.chainEnd hg
+  lxGroup_ok (fun _ hi => h.cells.chainPre hi) h.c0 h.chainTok h.chainEnd hg
 
 /-- **The window's `match` is exact.** -/
 theorem spWindow_ok (h : SpLayerK rd ρ P L T lf w Sin ctr vals sib) :
@@ -167,14 +192,7 @@ theorem spWindow_ok (h : SpLayerK rd ρ P L T lf w Sin ctr vals sib) :
   · obtain ⟨hz1, hz9⟩ : 1 ≤ z ∧ z < 9 := by simpa using List.mem_range'_1.mp hz
     obtain ⟨r, rfl⟩ : ∃ r, z = r + 1 := ⟨z - 1, by omega⟩
     have hlf : lf.val = 256 * w + j := hwin ▸ h.leaf
-    refine spNode_ok h.cells hj' (by omega) hlf sib ?_ (hwin ▸ h.nodeTok r (by omega))
-    rcases r with _ | r
-    · have t := h.leafTok 9 (by decide)
-      rw [← hwin]
-      exact t
-    · have t := h.nodeTok r (by omega)
-      rw [← hwin]
-      simpa [Nat.add_right_comm] using t
+    exact spNode_ok h.cells hj' (by omega) hlf sib (hwin ▸ h.prev (by omega)) (hwin ▸ h.nodeTok r (by omega))
   · trivial
 
 /-- **`sp_layer`'s key commands are exact.** -/

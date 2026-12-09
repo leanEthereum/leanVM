@@ -7,7 +7,7 @@
 
 module
 
-public import LeanVM.Guest.B1.Sig.LinkKeccak
+public import LeanVM.Guest.B1.Sig.LinkKeccakF
 public import LeanVM.Guest.B1.Sig.XmssWots
 public import LeanVM.Guest.B1.Sig.XmssPath
 public import LeanVM.Guest.B1.Sig.KStream
@@ -52,36 +52,48 @@ local macro "flg" : tactic =>
 
 variable {rd : Reader} {ρ : XName → E}
 
-/-- A row writing the stream's window of chain `i`: its two cells' window is the value. -/
-theorem kOutOk_end {f : KeccakFlags} {i : ℕ} (hsw : f.sw = some ⟨i % 8, Nat.mod_lt _ (by decide)⟩)
-    {O : KeccakState} (h : xEnd ρ i = outputValue O) :
-    KOutOk rd f ([Tm.v (XName.st ((48 + 18 * i) / 16 - 3)), .v (.st ((48 + 18 * i) / 16 - 3 + 1))].map (Tm.eval ρ)) O :=
-  kOutOk_stream hsw h
+/-- A row writing the stream's window of chain `i`: its cell `0` without a low limb, its two cells' window the
+value. -/
+theorem kOutOk_end {f : KeccakFlags} {i : ℕ} (hsw : f.sw = some ⟨i % 8, Nat.mod_lt _ (by decide)⟩) {c0 : E}
+    (h0 : c0.limb 0 = 0) {O : KeccakState} (h : xEnd ρ i = outputValue O) :
+    KOutOk rd f c0 ([Tm.v (XName.st ((48 + 18 * i) / 16 - 3)), .v (.st ((48 + 18 * i) / 16 - 3 + 1))].map
+      (Tm.eval ρ)) O :=
+  kOutOk_stream hsw h0 h
 
 /-- A row naming its output by its third written word. -/
 theorem kOutOk_more {X : Type} {ρ : X → E} {f : KeccakFlags} (hsw : f.sw = none) (h0 : f.w0 = false)
-    (h1 : f.w1 = false) {a b c : Tm X} {O : KeccakState} (h : rd.TokenOf (c.eval ρ) O) : KOutOk rd f ([a, b, c].map (Tm.eval ρ)) O :=
+    (h1 : f.w1 = false) {a b c : Tm X} {c0 : E} {O : KeccakState} (h : rd.TokenOf (c.eval ρ) O) :
+    KOutOk rd f c0 ([a, b, c].map (Tm.eval ρ)) O :=
   kOutOk_cells hsw (fun h' => by rw [h0] at h'; cases h') (fun h' => by rw [h1] at h'; cases h') fun _ => h
+
+/-- **A chain's `start` row is exact with its value `x`**: row `j < 3` over the prefix `pre j`. -/
+theorem lxStart_okV {i : ℕ} {pre : ℕ → List UInt8} (hpre : ChainPre ρ i pre) (x : Vector UInt8 18)
+    {f : KeccakFlags} {j : ℕ} (hs : f.start = true) (hk : f.kp = true) (hsh : f.shift = none) (hdg : f.dig = false)
+    (hl : f.nodeL = false) (hj : j < 3) (os : List E) (tk : Tm XName)
+    (hout : KOutOk rd f (ρ (.c 0)) os (kstate (pre j) x.toList)) :
+    KExactWV rd (chainMsgs.map (Tm.eval ρ)) (tk.eval ρ) os (chainImm i j) f x :=
+  kwv_start hs (hpre _ hk hsh hdg hl _ hj) (chain_cells hdg hl ρ).2.2.2 x ((chain_cells hdg hl ρ).1 ▸ hout)
 
 /-- **A chain's rows are exact**: chain `i` from digit `d` over the prefixes `pre`, its value at `d`
 the hinted `x`; while a row follows, row `d + k`'s token names its state; the last row's end is the
-stream's window. -/
+stream's window, its cell `0` (`c[0]`) without a low limb. -/
 theorem lxChain_ok {g v t i d : ℕ} (hd : d < 4) {pre : ℕ → List UInt8} (hpre : ChainPre ρ i pre)
-    (x : Vector UInt8 18)
+    (hc0 : (ρ (.c 0)).limb 0 = 0) (x : Vector UInt8 18)
     (htok : ∀ k, d + k < 2 → rd.TokenOf (ρ (.ctk g v (t + 2 + k))) (kstate (pre (d + k)) (cval pre d x.toList k)))
     (hend : d < 3 → xEnd ρ i = kWalk pre d x.toList) :
     ∀ c ∈ lxChain g v t i d, KOk rd ρ c := by
   have hst : ∀ {f : KeccakFlags} {j : ℕ}, f.start = true → f.kp = true → f.shift = none → f.dig = false →
       f.nodeL = false → j < 3 → ∀ (os : List E) (tk : Tm XName),
-      KOutOk rd f os (kstate (pre j) x.toList) → KExactW rd (chainMsgs.map (Tm.eval ρ)) (tk.eval ρ) os (chainImm i j) f :=
-    fun hs hk hsh hdg hl hj os tk hout =>
-      kw_start hs (hpre _ hk hsh hdg hl _ hj) (chain_cells hdg hl ρ).2.2.2 x hout
+      KOutOk rd f (ρ (.c 0)) os (kstate (pre j) x.toList) →
+        KExactW rd (chainMsgs.map (Tm.eval ρ)) (tk.eval ρ) os (chainImm i j) f :=
+    fun hs hk hsh hdg hl hj os tk hout => (lxStart_okV hpre x hs hk hsh hdg hl hj os tk hout).exactW
   have hch : ∀ {f : KeccakFlags} {j : ℕ}, f.chain = true → f.enc = false → f.kp = true → f.shift = none →
       f.dig = false → f.nodeL = false → j < 3 → ∀ (os : List E) (tk : Tm XName) (prev : KeccakState),
-      rd.TokenOf (tk.eval ρ) prev → KOutOk rd f os (kstate (pre j) (outputValue prev)) →
+      rd.TokenOf (tk.eval ρ) prev → KOutOk rd f (ρ (.c 0)) os (kstate (pre j) (outputValue prev)) →
       KExactW rd (chainMsgs.map (Tm.eval ρ)) (tk.eval ρ) os (chainImm i j) f :=
     fun hc he hk hsh hdg hl hj os tk prev hp hout =>
-      kw_chain hc he (hpre _ hk hsh hdg hl _ hj) (chain_cells hdg hl ρ).2.2.2 prev hp hout
+      kw_chain hc he (hpre _ hk hsh hdg hl _ hj) (chain_cells hdg hl ρ).2.2.2 prev hp
+        ((chain_cells hdg hl ρ).1 ▸ hout)
   have tk : ∀ {a b : ℕ} {S : KeccakState}, rd.TokenOf (ρ (.ctk g v a)) S → a = b →
       rd.TokenOf (Tm.eval ρ (.v (.ctk g v b))) S := fun h e => e ▸ h
   interval_cases d
@@ -97,7 +109,7 @@ theorem lxChain_ok {g v t i d : ℕ} (hd : d < 4) {pre : ℕ → List UInt8} (hp
         (kOutOk_more (by flg) (by flg) (by flg) (tk (htok 1 (by decide)) (by omega)))
     · exact hch (by flg) (by flg) (by flg) (by flg) (by flg) (by flg) (by decide) _ _
         (kstate (pre 1) (kstep (pre 0) x.toList)) (tk (htok 1 (by decide)) (by omega))
-        (kOutOk_end (by flg) (hend (by decide)))
+        (kOutOk_end (by flg) hc0 (hend (by decide)))
   · -- digit 1: a `start` row, one `chain` row
     simp only [lxChain, show (1 : ℕ) ≠ 3 by decide, show (1 : ℕ) ≠ 2 by decide, ↓reduceIte,
       show List.range' (1 + 1) (2 - 1) = [2] from rfl, List.map_cons, List.map_nil,
@@ -106,11 +118,11 @@ theorem lxChain_ok {g v t i d : ℕ} (hd : d < 4) {pre : ℕ → List UInt8} (hp
     · exact hst (by flg) (by flg) (by flg) (by flg) (by flg) (by decide) _ _
         (kOutOk_more (by flg) (by flg) (by flg) (tk (htok 0 (by decide)) rfl))
     · exact hch (by flg) (by flg) (by flg) (by flg) (by flg) (by flg) (by decide) _ _ (kstate (pre 1) x.toList)
-        (tk (htok 0 (by decide)) (by omega)) (kOutOk_end (by flg) (hend (by decide)))
+        (tk (htok 0 (by decide)) (by omega)) (kOutOk_end (by flg) hc0 (hend (by decide)))
   · -- digit 2: one `start` row writing the end
     simp only [lxChain, show (2 : ℕ) ≠ 3 by decide, ↓reduceIte, List.mem_cons, List.not_mem_nil, or_false]
     rintro c rfl
-    exact hst (by flg) (by flg) (by flg) (by flg) (by flg) (by decide) _ _ (kOutOk_end (by flg) (hend (by decide)))
+    exact hst (by flg) (by flg) (by flg) (by flg) (by flg) (by decide) _ _ (kOutOk_end (by flg) hc0 (hend (by decide)))
   · simp [lxChain]
 
 /-! ## The key's rows over the stream -/
@@ -198,8 +210,9 @@ theorem getElem_map_range {α : Type} (f : ℕ → α) {n j : ℕ} (hj : j < ((L
   simp
 
 /-- **A digit group's `match` is exact**: at the arm its byte takes, each of its four chains', over
-the prefixes `pre i`, from the hinted values `vals i`. -/
+the prefixes `pre i`, from the hinted values `vals i`, cell `c[0]` without a low limb. -/
 theorem lxGroup_ok {pre : ℕ → ℕ → List UInt8} (hpre : ∀ i < 72, ChainPre ρ i (pre i))
+    (hc0 : (ρ (.c 0)).limb 0 = 0)
     {vals : ℕ → Vector UInt8 18}
     (htok : ∀ i < 72, ∀ k, xDigit ρ i + k < 2 →
       rd.TokenOf (ρ (.ctk (i / 4) (xArm ρ (i / 4)) (tokStart (xArm ρ (i / 4)) (i % 4) + 2 + k)))
@@ -219,7 +232,7 @@ theorem lxGroup_ok {pre : ℕ → ℕ → List UInt8} (hpre : ∀ i < 72, ChainP
     have e4 : (4 * g + c') / 4 = g ∧ (4 * g + c') % 4 = c' := by omega
     have hi : 4 * g + c' < 72 := by omega
     have hd : xDigit ρ (4 * g + c') = byteDigit j c' := by rw [xDigit, e4.1, e4.2, harm]
-    refine lxChain_ok (byteDigit_lt _ _) (hpre _ hi) (vals (4 * g + c')) (fun k hk => ?_)
+    refine lxChain_ok (byteDigit_lt _ _) (hpre _ hi) hc0 (vals (4 * g + c')) (fun k hk => ?_)
       (fun hk => by rw [← hd]; exact hend _ hi (by rw [hd]; exact hk)) c hm
     have t := htok _ hi k (by rw [hd]; exact hk)
     rwa [e4.1, e4.2, harm, hd] at t

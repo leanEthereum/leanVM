@@ -16,11 +16,11 @@ public import LeanVM.Guest.B1.Digest.ChainKeccak
 
 A family proves its nodes exact given a predicate `Tok rd σ` naming its token values' states (`ChainsTok`,
 `LastTok`, …). `KeccakTokFnOff tk Tok t f` is `KeccakTokFn` at every valuation equal to the node's off its token
-values whose path holds; with `Tok` implied by the node's token values naming a decoration `sp`, it gives `KNode`
-(`KNode.of_tokOff`). For a node's chains, `ChainsSp sp σ S cs`: `sp` gives each chain's first token its start state
-`S k` and each permutation's token its output; then naming `sp` is `ChainsTok` (`chainsTok_of_named`). For a sponge
-chain (`Digest.ChainSpec`), `ChainSpec.Sp`: its first token has its start state, each block's token its state after
-it; then naming `sp` is `InitR` and `Tokens` (`ChainSpec.tokens_of_named`).
+values and temporaries whose path holds; with `Tok` implied by the node's token values naming a decoration `sp`, it
+gives `KNode` (`KNode.of_tokOff`). For a node's chains, `ChainsSp sp σ S cs`: `sp` gives each chain's first token
+its start state `S k` and each permutation's token its output; then naming `sp` is `ChainsTok`
+(`chainsTok_of_named`). For a sponge chain (`Digest.ChainSpec`), `ChainSpec.Sp`: its first token has its start
+state, each block's token its state after it; then naming `sp` is `InitR` and `Tokens` (`ChainSpec.tokens_of_named`).
 -/
 
 namespace LeanVM.Guest.EndExec
@@ -30,10 +30,10 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Gu
 @[expose] public section
 
 /-- **`f`'s `KECCAK`s exact given the tokens, at every re-choice of its token values**: each node of `f`, at every
-valuation equal to its own off the token values `tk f` whose path holds on a reader of the memory, is exact on any
-reader on whose table `Tok` holds. -/
+valuation equal to its own off the token values `tk f` and its temporaries whose path holds on a reader of the
+memory, is exact on any reader on whose table `Tok` holds. -/
 def KeccakTokFnOff (tk : FnId → V → Bool) (Tok : Reader → Val → Prop) (t : Memory.Tree) (f : FnId) : Prop :=
-  t.Every fun g σ => g = f → ∀ σ' : Val, (∀ v, tk g v = false → σ' v = σ v) →
+  t.Every fun g σ => g = f → ∀ σ' : Val, (∀ v, tk g v = false → v ∉ coreProgram.temps g → σ' v = σ v) →
     ∀ (rdm rd : Reader) (fn : Fn) (es : List Ev) (vs : List V), coreProgram.find? g = some fn →
       walk σ' fn.body = .ret es vs → (∀ e ∈ es, e.Holds rdm σ') → Tok rd σ' →
       KeccakExactAt coreProgram rd g σ'
@@ -43,11 +43,11 @@ variable {tk : FnId → V → Bool} {f : FnId} {σ : Val} {sp : V → KeccakStat
 /-- **`KNode` of a node exact given its tokens**, outside `freeFns`: at every re-choice, `Tok` follows from its path's
 token values naming the decoration `sp`. -/
 theorem KNode.of_tokOff {Tok : Reader → Val → Prop} (hf : f ∉ freeFns)
-    (h : ∀ σ' : Val, (∀ v, tk f v = false → σ' v = σ v) →
+    (h : ∀ σ' : Val, (∀ v, tk f v = false → v ∉ coreProgram.temps f → σ' v = σ v) →
       ∀ (rdm rd : Reader) (fn : Fn) (es : List Ev) (vs : List V), coreProgram.find? f = some fn →
         walk σ' fn.body = .ret es vs → (∀ e ∈ es, e.Holds rdm σ') → Tok rd σ' →
         KeccakExactAt coreProgram rd f σ')
-    (hT : ∀ σ' : Val, (∀ v, tk f v = false → σ' v = σ v) →
+    (hT : ∀ σ' : Val, (∀ v, tk f v = false → v ∉ coreProgram.temps f → σ' v = σ v) →
       ∀ (rd : Reader) (fn : Fn) (es : List Ev) (vs : List V),
       coreProgram.find? f = some fn → walk σ' fn.body = .ret es vs →
       (∀ p, tk f p = true → (p ∈ fn.params ∨ ∃ e ∈ es, p ∈ e.uses) → rd.TokenOf (σ' p) (sp p)) →

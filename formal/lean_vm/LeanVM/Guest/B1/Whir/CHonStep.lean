@@ -22,7 +22,8 @@ and the cursor at the honest data's (`OsHD.claimAt`, `xsAt`), the token zero pas
 
 `lvMid_step`, `lvFin_step`: a level's block from `QAt l` to `QAt (l + 1)` and `RAt l`, from its
 calls and memory (`MidC`, `FinC`) at the honest values from the sponge's state `OsHD.SAt l`
-and the honest data's equalities, with the level's calls' values (`cvMid`, `cvFin`).
+and the honest data's equalities, with the level's calls' values (`cvMid`, `cvFin`) and its
+permutations' words (`osLevelSites`).
 -/
 
 namespace LeanVM.Guest.B1.Whir
@@ -171,7 +172,9 @@ theorem lvMid_step {h : OsHD} {b : ℕ} {tabs cur : E} {xs : List E} {l : ℕ} (
       cvOf (osLevel h.c l (h.c.levels.getD l default) st).1 σ' = cvMid l (h.c.levels.getD l default)
         (h.SAt l) (h.claimAt l) (cur * gen ^ (xs.length - (h.xsAt l).length)) W 0 0 (σ' (.n osRate))
         (osPtrA h.c b 7) (osPtrA h.c b 3) (osPtrA h.c b 6) (osPtrA h.c b osIxQposA)
-        tabs (gen ^ h.z)) := by
+        tabs (gen ^ h.z) ∧
+      ∀ d, W.SpOf (h.c.levels.getD l default) (h.SAt l) (h.claimAt l) d →
+        ∀ ext, ∀ x ∈ osLevelSites h.c l (h.c.levels.getD l default) st ext (h.SAt l) d, PermD σ' x) := by
   set c := h.c with hc
   set lv := c.levels.getD l default with hlv
   obtain ⟨-, hLv, -, hlen0, hyr0, -, hsent0, -, -, -, -, -, -, -, -, hlt0⟩ := hS
@@ -187,7 +190,7 @@ theorem lvMid_step {h : OsHD} {b : ℕ} {tabs cur : E} {xs : List E} {l : ℕ} (
     (fun _ _ _ ↦ hq.ok) hfin (h.SAt l) W rd0 hl0 hrwl (by have := hq.co; omega) hoff hpo hsq h3 hh8 hiz hfr
     (fun _ _ _ ↦ hq.rate l (by show l < c.levels.length; omega))
     (fun C rd hH ↦ by rw [hcl, hcu]; exact hC C rd hH) hag0
-  refine hblk.mono fun σ' ⟨hstep, ecur, ecl, hrv, e1, e2, pa, pr, qa, qr, hk9, hcv, et1, et2, etL⟩ ↦ ?_
+  refine hblk.mono fun σ' ⟨hstep, ecur, ecl, hrv, e1, e2, pa, pr, qa, qr, hk9, hcv, et1, et2, etL, hps⟩ ↦ ?_
   have ht : σ (.n osTabs) = tabs := hq.tabs
   have hptr : ∀ i < 9, σ (.n (osB c + 12 + 2 * i)) = osPtrA c b i := hq.ptr
   rw [hcl, hcu] at *
@@ -198,7 +201,7 @@ theorem lvMid_step {h : OsHD} {b : ℕ} {tabs cur : E} {xs : List E} {l : ℕ} (
   have ePos : osLpCallOf c l = osPosCall (osPosStL c l lv st) := by rw [hst]; rfl
   have eQ : osLqCallOf c l = osQCallOf c l lv (osPreQ c l lv st) := by rw [hst]; rfl
   refine ⟨hstep.le, hq.next (by show l < c.levels.length; omega) hstep hk9 hpo hqu hrv ?_ ?_ etL,
-    ⟨?_, ?_, ?_, ?_, ?_⟩, ?_⟩
+    ⟨?_, ?_, ?_, ?_, ?_⟩, ?_, hps⟩
   · rw [ecl, hcl']
   · rw [ecur, ← hcur', MidW.cur1]
     simp only [mul_assoc, ← pow_add]
@@ -261,7 +264,9 @@ theorem lvFin_step {h : OsHD} {b : ℕ} {tabs cur : E} {xs : List E} (hS : BodyS
       cvOf (osLevel h.c h.c.yrLevel (h.c.levels.getD h.c.yrLevel default) st).1 σ' =
         cvFin h.c (h.c.levels.getD h.c.yrLevel default) (h.SAt h.c.yrLevel) (h.claimAt h.c.yrLevel)
           (cur * gen ^ (xs.length - (h.xsAt h.c.yrLevel).length)) W 0 0 (σ' (.n osRate)) (osPtrA h.c b 0)
-          (osPtrA h.c b 3) (osPtrA h.c b osIxQposA) tabs (gen ^ h.z)) := by
+          (osPtrA h.c b 3) (osPtrA h.c b osIxQposA) tabs (gen ^ h.z) ∧
+      ∀ d : OsLvSp, d.rw = W.rw → ∀ ext, ∀ x ∈ osLevelSites h.c h.c.yrLevel
+        (h.c.levels.getD h.c.yrLevel default) st ext (h.SAt h.c.yrLevel) d, PermD σ' x) := by
   set c := h.c with hc
   set l := c.yrLevel with hl
   set lv := c.levels.getD l default with hlv
@@ -277,7 +282,7 @@ theorem lvFin_step {h : OsHD} {b : ℕ} {tabs cur : E} {xs : List E} (hS : BodyS
     (fun _ _ _ ↦ hq.ok) rfl (h.SAt l) W rd0 hl0 hrwl (by have := hq.co; omega) hpo hsq h3 hh8 hfr
     (fun _ _ _ ↦ hq.rate l (by show l < c.levels.length; omega))
     (fun C rd hH ↦ by rw [hcl, hcu]; exact hC C rd hH) hag0
-  refine hblk.mono fun σ' ⟨hstep, ecur, ecl, hrv, e3, e4, pa, pr, qa, qr, hk9, hcv, et1, et2, etL⟩ ↦ ?_
+  refine hblk.mono fun σ' ⟨hstep, ecur, ecl, hrv, e3, e4, pa, pr, qa, qr, hk9, hcv, et1, et2, etL, hps⟩ ↦ ?_
   have ht : σ (.n osTabs) = tabs := hq.tabs
   have hptr : ∀ i < 9, σ (.n (osB c + 12 + 2 * i)) = osPtrA c b i := hq.ptr
   rw [hcl, hcu] at *
@@ -292,7 +297,7 @@ theorem lvFin_step {h : OsHD} {b : ℕ} {tabs cur : E} {xs : List E} (hS : BodyS
   have eH : (osPreQ c l lv st).hs = (osPositions c l (osPosStL c l lv st)).2.k + 1 := by
     simp only [osPreQ, osHsFinal, osPosStL, hl, ↓reduceIte]; rfl
   refine ⟨hstep.le, hq.next (by show l < c.levels.length; omega) hstep hk9 hpo hqu hrv ?_ ?_ etL,
-    ⟨?_, ?_, ?_, ?_, ?_⟩, ?_⟩
+    ⟨?_, ?_, ?_, ?_, ?_⟩, ?_, hps⟩
   · rw [ecl, hcl']
   · rw [ecur, ← hcur', MidW.cur1]
     simp only [mul_assoc, ← pow_add]

@@ -480,15 +480,17 @@ noncomputable def pathsOk (body : List Stmt) (specs : List (Guards × ChainSpec)
         (retOf body).length == 2 && gs.2.lastOuts.length == 2))
 
 /-- **A function whose `KECCAK`s are chains is exact**: on a node whose path holds on a reader `rdm` of the
-memory, when each chain of the path taken starts from a state `S0` (`InitR`), its tokens name its states, and a
-padded chain's returned words are its last state's cells. -/
-theorem keccakExactAt_of_paths {f : FnId} {fn : Fn} (hfind : coreProgram.find? f = some fn)
+memory, when each chain of the path taken (its blocks the path's `KECCAK`s, its atoms the node's events) starts
+from a state `S0` (`InitR`), its tokens name its states, and a padded chain's returned words are its last state's
+cells. -/
+theorem keccakExactAt_of_pathsE {f : FnId} {fn : Fn} (hfind : coreProgram.find? f = some fn)
     (hret : retFlat fn.body = true) {specs : List (Guards × ChainSpec)} (hok : pathsOk fn.body specs = true)
     {rdm rd : Reader} {σ : Val} {es : List Ev} {vs : List V}
     (hw : walk σ fn.body = .ret es vs) (hes : ∀ e ∈ es, e.Holds rdm σ)
     (hx : ∀ gs ∈ specs, ∀ p ∈ pathsL fn.body, GuardOk σ p.1 → (gs.1.all fun c => decide (c ∈ p.1)) = true →
-      (∀ a ∈ p.2, a.Holds rdm σ) → ∃ S0, InitR rd (gs.2.init.map σ) S0 ∧ gs.2.Tokens rd σ S0 ∧
-        (gs.2.final = true → gs.2.LastOut σ S0 (vs.map σ))) :
+      gs.2.check p.2 = true → p.2.filter Atom.isKeccak = (List.range gs.2.nb).map gs.2.blockAtom →
+      (∀ a ∈ p.2, Ev.atom a ∈ es) → (∀ a ∈ p.2, a.Holds rdm σ) → ∃ S0, InitR rd (gs.2.init.map σ) S0 ∧
+        gs.2.Tokens rd σ S0 ∧ (gs.2.final = true → gs.2.LastOut σ S0 (vs.map σ))) :
     KeccakExactAt coreProgram rd f σ := by
   intro a ha
   have hev : (Memory.Tree.node f σ [] []).events coreProgram = es := by
@@ -510,7 +512,7 @@ theorem keccakExactAt_of_paths {f : FnId} {fn : Fn} (hfind : coreProgram.find? f
   obtain ⟨⟨⟨hsub, hchk⟩, hfl⟩, hfin⟩ := hc
   rw [ChainSpec.checkK_eq] at hchk
   have hat : ∀ b ∈ p.2, b.Holds rdm σ := fun b hb => hes (.atom b) ((hi b).2 hb)
-  obtain ⟨S0, h0, htok, hlast⟩ := hx gs hgs p hp hg hsub hat
+  obtain ⟨S0, h0, htok, hlast⟩ := hx gs hgs p hp hg hsub hchk (of_decide_eq_true hfl) (fun b hb => (hi b).2 hb) hat
   rw [of_decide_eq_true hfl] at hmem
   obtain ⟨k, hk', rfl⟩ := List.mem_map.mp hmem
   refine gs.2.keccakExact hchk hat h0 htok (fun hf => ?_) (List.mem_range.mp hk')
@@ -529,6 +531,17 @@ theorem keccakExactAt_of_paths {f : FnId} {fn : Fn} (hfind : coreProgram.find? f
     simp [h0', h1']
   rw [← hv]
   exact hlast hf
+
+/-- `keccakExactAt_of_pathsE`, the path's atoms unused. -/
+theorem keccakExactAt_of_paths {f : FnId} {fn : Fn} (hfind : coreProgram.find? f = some fn)
+    (hret : retFlat fn.body = true) {specs : List (Guards × ChainSpec)} (hok : pathsOk fn.body specs = true)
+    {rdm rd : Reader} {σ : Val} {es : List Ev} {vs : List V}
+    (hw : walk σ fn.body = .ret es vs) (hes : ∀ e ∈ es, e.Holds rdm σ)
+    (hx : ∀ gs ∈ specs, ∀ p ∈ pathsL fn.body, GuardOk σ p.1 → (gs.1.all fun c => decide (c ∈ p.1)) = true →
+      (∀ a ∈ p.2, a.Holds rdm σ) → ∃ S0, InitR rd (gs.2.init.map σ) S0 ∧ gs.2.Tokens rd σ S0 ∧
+        (gs.2.final = true → gs.2.LastOut σ S0 (vs.map σ))) :
+    KeccakExactAt coreProgram rd f σ :=
+  keccakExactAt_of_pathsE hfind hret hok hw hes fun gs hgs p hp hg hsub _ _ _ hat => hx gs hgs p hp hg hsub hat
 
 /-! ## The claim lists' shapes -/
 

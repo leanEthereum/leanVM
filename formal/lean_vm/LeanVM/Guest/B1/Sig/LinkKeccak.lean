@@ -43,7 +43,7 @@ def KExactW (rd : Reader) (ms : List E) (t : E) (os : List E) (imm : ℕ) (flags
   ∃ (prev : KeccakState) (v : Vector UInt8 18) (input : KeccakState),
     (if flags.linked then rd.TokenOf t prev else prev = zeroState) ∧
     keccakInput flags (cellsOf flags ms) (K.ofBits imm) prev v.toList = some input ∧
-    KOutOk rd flags os (keccakF1600 input)
+    KOutOk rd flags (cellsOf flags ms 0) os (keccakF1600 input)
 
 theorem keccakExact_iff {rd : Reader} {σ : Val} {msgs : List V} {tok : V} {outs : List V} {imm : ℕ}
     {flags : KeccakFlags} :
@@ -81,14 +81,16 @@ variable {rd : Reader} {ms : List E} {t : E} {os : List E} {imm : ℕ} {flags : 
 /-- A fresh block with the key pair word and no value source (`keccakExact_kp`). -/
 theorem kw_kp (hkp : flags.kp = true) (hs : flags.start = false) (hch : flags.chain = false)
     (hn : flags.nodeL = false) (hr : flags.nodeR = false) (hd : flags.dig = false)
-    (hout : KOutOk rd flags os (keccakF1600 (prefixState flags (cellsOf flags ms) (K.ofBits imm)))) :
+    (hout : KOutOk rd flags (cellsOf flags ms 0) os
+      (keccakF1600 (prefixState flags (cellsOf flags ms) (K.ofBits imm)))) :
     KExactW rd ms t os imm flags :=
   kExactW_of fun _ _ _ _ hm _ ho => by subst hm ho; exact keccakExact_kp hkp hs hch hn hr hd hout
 
 /-- A `start` row (`keccakExact_start`). -/
 theorem kw_start (hs : flags.start = true) {pre : List UInt8}
     (hp : RowPrefix flags (cellsOf flags ms) (K.ofBits imm) pre) (ht : OddTail (cellsOf flags ms) (2 ^ 16) 0)
-    (v : Vector UInt8 18) (hout : KOutOk rd flags os (keccakF1600 (xorRate zeroState (padBlock (pre ++ v.toList))))) :
+    (v : Vector UInt8 18)
+    (hout : KOutOk rd flags (cellsOf flags ms 0) os (keccakF1600 (xorRate zeroState (padBlock (pre ++ v.toList))))) :
     KExactW rd ms t os imm flags :=
   kExactW_of fun _ _ _ _ hm _ ho => by subst hm ho; exact keccakExact_start hs hp ht v hout
 
@@ -96,7 +98,8 @@ theorem kw_start (hs : flags.start = true) {pre : List UInt8}
 theorem kw_chain (hs : flags.chain = true) (he : flags.enc = false) {pre : List UInt8}
     (hp : RowPrefix flags (cellsOf flags ms) (K.ofBits imm) pre) (ht : OddTail (cellsOf flags ms) (2 ^ 16) 0)
     (prev : KeccakState) (hprev : rd.TokenOf t prev)
-    (hout : KOutOk rd flags os (keccakF1600 (xorRate zeroState (padBlock (pre ++ outputValue prev))))) :
+    (hout : KOutOk rd flags (cellsOf flags ms 0) os
+      (keccakF1600 (xorRate zeroState (padBlock (pre ++ outputValue prev))))) :
     KExactW rd ms t os imm flags :=
   kExactW_of fun _ _ _ _ hm htk ho => by subst hm htk ho; exact keccakExact_chain hs he hp ht prev hprev hout
 
@@ -104,7 +107,7 @@ theorem kw_chain (hs : flags.chain = true) (he : flags.enc = false) {pre : List 
 theorem kw_enc (hs : flags.chain = true) (he : flags.enc = true) {pre : List UInt8}
     (hp : RowPrefix flags (cellsOf flags ms) (K.ofBits imm) pre) (ht : OddTail (cellsOf flags ms) (2 ^ 48) 0)
     (prev : KeccakState) (hprev : rd.TokenOf t prev) (v : Vector UInt8 18)
-    (hout : KOutOk rd flags os
+    (hout : KOutOk rd flags (cellsOf flags ms 0) os
       (keccakF1600 (xorRate zeroState (padBlock (pre ++ (outputValue prev ++ v.toList.take 4)))))) :
     KExactW rd ms t os imm flags :=
   kExactW_of fun _ _ _ _ hm htk ho => by subst hm htk ho; exact keccakExact_enc hs he hp ht prev hprev v hout
@@ -113,7 +116,7 @@ theorem kw_enc (hs : flags.chain = true) (he : flags.enc = true) {pre : List UIn
 theorem kw_nodeL (hs : flags.nodeL = true) {pre : List UInt8}
     (hp : RowPrefix flags (cellsOf flags ms) (K.ofBits imm) pre) (ht : OddTail (cellsOf flags ms) 0 (2 ^ 32))
     (prev : KeccakState) (hprev : rd.TokenOf t prev) (v : Vector UInt8 18)
-    (hout : KOutOk rd flags os
+    (hout : KOutOk rd flags (cellsOf flags ms 0) os
       (keccakF1600 (xorRate zeroState (padBlock (pre ++ (outputValue prev ++ v.toList)))))) :
     KExactW rd ms t os imm flags :=
   kExactW_of fun _ _ _ _ hm htk ho => by subst hm htk ho; exact keccakExact_nodeL hs hp ht prev hprev v hout
@@ -122,7 +125,7 @@ theorem kw_nodeL (hs : flags.nodeL = true) {pre : List UInt8}
 theorem kw_nodeR (hs : flags.nodeR = true) {pre : List UInt8}
     (hp : RowPrefix flags (cellsOf flags ms) (K.ofBits imm) pre) (ht : OddTail (cellsOf flags ms) 0 (2 ^ 32))
     (prev : KeccakState) (hprev : rd.TokenOf t prev) (v : Vector UInt8 18)
-    (hout : KOutOk rd flags os
+    (hout : KOutOk rd flags (cellsOf flags ms 0) os
       (keccakF1600 (xorRate zeroState (padBlock (pre ++ (v.toList ++ outputValue prev)))))) :
     KExactW rd ms t os imm flags :=
   kExactW_of fun _ _ _ _ hm htk ho => by subst hm htk ho; exact keccakExact_nodeR hs hp ht prev hprev v hout
@@ -130,7 +133,7 @@ theorem kw_nodeR (hs : flags.nodeR = true) {pre : List UInt8}
 /-- A fresh step from its input (`keccakExact_fresh`). -/
 theorem kw_fresh (v : Vector UInt8 18) {input : KeccakState} (hl : flags.linked = false)
     (hin : keccakInput flags (cellsOf flags ms) (K.ofBits imm) zeroState v.toList = some input)
-    (hout : KOutOk rd flags os (keccakF1600 input)) : KExactW rd ms t os imm flags :=
+    (hout : KOutOk rd flags (cellsOf flags ms 0) os (keccakF1600 input)) : KExactW rd ms t os imm flags :=
   kExactW_of fun _ _ _ _ hm _ ho => by subst hm ho; exact keccakExact_fresh v hl hin hout
 
 /-- A plain step (`keccakExact_plain`). -/

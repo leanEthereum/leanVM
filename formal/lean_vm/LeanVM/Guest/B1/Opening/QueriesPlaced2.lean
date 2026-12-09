@@ -28,7 +28,8 @@ row's (`QD.val`), its walk's (`WV.val`), its guard's (`oqGuardV`).
 
 **`oqIter0_run`**: at these values, on an opened position the memory holds (`PosOk`), the body
 runs (`Run`) along `oqLoop0Ev`, popping the position's slot, row and siblings, its loads in the
-region and the frame's own run; its events have no call and no `HeapBuf`, and one run.
+region and the frame's own run; its events have no call and no `HeapBuf`, and one run. The valuation holds the
+walk's honest values (`WV.At`) and the row's cells.
 -/
 
 namespace LeanVM.Guest.B1
@@ -180,7 +181,8 @@ theorem oqIter0F_facts {s : Oq} {args sv : List E} {rounds : List FoldRound} {w 
 
 /-- **A deeper iteration runs at its honest values**, on an opened position the memory holds: along
 `oqLoop0Ev`, popping the position's slot, row and siblings, loading from the region and the
-frame's own run. Its events have no call and no `HeapBuf`, and the walk's run. -/
+frame's own run. Its events have no call and no `HeapBuf`, and the walk's run. The valuation holds the walk's
+honest values and the row's cells. -/
 theorem oqIter0_run {s : Oq} (hs : s.RowShape) (hb0 : s.base = 0) (hpd : s.pd = 6 * oqNpw s)
     (hpd24 : s.pd ≤ 24) {κ : ℕ} (hl : LowDef κ rd) (hκ : 8 ≤ κ) {n cd : ℕ} (hn : n ≤ 2 ^ κ)
     (hcd : cd ≤ 8) {R : ℕ → Prop} {x N links queries zeros coefs tabs cap flags : E}
@@ -202,7 +204,10 @@ theorem oqIter0_run {s : Oq} (hs : s.RowShape) (hb0 : s.base = 0) (hpd : s.pd = 
       runs (oqLoop0Ev s σ) = [(.n (oqDig s oqB0), 4 * s.pd + oqNpw s + 3)] ∧
       σ (.n (oqA0 s)) = ra ∧
       σ (.n (oqEnd s (oqA0 s) true + 2)) = x * gen + N ∧
-      σ (.n (oqEnd s (oqA0 s) true + 4)) = x * gen := by
+      σ (.n (oqEnd s (oqA0 s) true + 4)) = x * gen ∧
+      (posWV rd s cd tabs cap flags tie w pw ra prev bp).At σ true (oqA0 s) (oqA0 s) (oqDig s oqB0)
+        (oqBd s (oqA0 s) + 4) (oqPv s (oqA0 s)) ∧
+      ∀ j < s.I, σ (.n (oqB0 + j)) = (oqD0 s rounds w).cell j := by
   set D := oqD0 s rounds w with hD
   set W := posWV rd s cd tabs cap flags tie w pw ra prev bp with hWdef
   obtain ⟨hpar, h10, hsl, hv, hwv, hgv⟩ := oqIter0F_facts (s := s) (W := W) rfl hσ
@@ -296,7 +301,7 @@ theorem oqIter0_run {s : Oq} (hs : s.RowShape) (hb0 : s.base = 0) (hpd : s.pd = 
     rfl
   have hrun := (Run.block hB0).append ((Run.atom (Q := InR fun i ↦ R i ∨ Own i) hfa
     (fun _ _ _ e ↦ by cases e)).append ((Run.block hRk).append (Run.block hG)))
-  refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, hat.ra, g2, g4⟩
+  refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, hat.ra, g2, g4, hat, hrowv⟩
   · simp only [oqLoopParams, List.range, List.range.loop, List.map_cons, List.map_nil]
     rw [p0, p1, p2, p3, p4, p5, p6, p7, p8, p9]
   · refine hrun.congr (oqLoop0A_eq s).symm rfl rfl ?_

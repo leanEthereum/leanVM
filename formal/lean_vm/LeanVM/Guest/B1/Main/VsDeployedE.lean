@@ -24,7 +24,8 @@ import LeanVM.Guest.Start
 
 `vs_completeRE`: `verify_sub` on a child `VsChildOk` holds of, at its announced stack log and rate, by a tree popping its
 hints and exact on the memory, given `VsKidsExact` (`child_segments_steps`, `verify_sub_completeBTSE`).
-`verifySubGoalsTBR_deployedE`: so for each child at the deployed instance (`VerifySubGoalsTBR`, `pvH`).
+`verifySubGoalsTBR_deployedX`: so for each child at the deployed instance (`VerifySubGoalsTBR`, `pvH`), with any fact
+of the trees `vs_completeRE`'s conclusion carries; `verifySubGoalsTBR_deployedE`: with none.
 -/
 
 namespace LeanVM.Guest.B1.Main
@@ -57,22 +58,30 @@ theorem vs_completeRE {bc : List K} (hbl : bc.length = 2 ^ 23) {fs : FnId → �
   exact (B1.VerifySub.verify_sub_completeBTSE hbl hrf hcons W hκ hK S hS hok.2.2.1 sqE outE Lin hok.2.1 hexp
     hout).mono le_rfl fun _ _ h ↦ ⟨⟨⟨S.hmu20, S.hmu30, h.1.1⟩, h.1.2⟩, h.2⟩
 
-/-- **Each child's `verify_sub` call at the deployed instance, exact at every node**, within
-`vsBoundAt Count.vsWordsOs vkBound` at its announced stack log and rate, by a tree of `deployedVsT` popping its hints,
-given `VsKidsExact` at `B2C.fs`. -/
-theorem verifySubGoalsTBR_deployedE {iv : Digest256} {s : NodeStatement} {w : NodeWitness}
-    (hK : VsKidsExact LeanVM.Guest.B2C.fs LeanVM.Guest.B2C.cert 16 LeanVM.Guest.Count.vsWordsOs vkBound)
-    (hr : NodeRelation bytecode iv s w) (hok : ChildrenOk bytecode iv w) :
+/-- **Each child's `verify_sub` call at the deployed instance, exact at every node, its tree with a fact `X`**,
+within `vsBoundAt Count.vsWordsOs vkBound` at its announced stack log and rate, by a tree of `deployedVsT` popping its
+hints, given `vs_completeRE`'s conclusion with `X` for every child. -/
+theorem verifySubGoalsTBR_deployedX {iv : Digest256} {s : NodeStatement} {w : NodeWitness}
+    (hr : NodeRelation bytecode iv s w) (hok : ChildrenOk bytecode iv w) {X : Reader → Tree → Prop}
+    (hV : ∀ (c : Child) (sqE outE : ℕ) (Lin : Layout), VsChildOk bytecode iv c → (∀ q ∈ vsExpLin sqE, q ∈ Lin) →
+      (outE, BytecodeClaim.toWords c.freshClaim) ∈ Lin →
+      CompleteAtDTBR LeanVM.Guest.B2C.fs LeanVM.Guest.B2C.cert 16 fn_idx% «verify_sub» Lin (vsArgs iv c sqE outE)
+        (Returns [])
+        (fun rd t ↦ (((20 ≤ (childShape bytecode c).1 ∧ (childShape bytecode c).1 ≤ 30 ∧
+          vsTsAny LeanVM.Guest.B2C.fs LeanVM.Guest.Count.vsWordsOs vkBound (childShape bytecode c).1
+            (childShape bytecode c).2 t) ∧
+          SameStreams (t.pops coreProgram rd) (Hints.childHints bytecode iv c)) ∧
+          t.Every (ExactAt coreProgram rd)) ∧ X rd t)
+        (vsBoundAt LeanVM.Guest.Count.vsWordsOs vkBound (childShape bytecode c).1 (childShape bytecode c).2)) :
     VerifySubGoalsTBR LeanVM.Guest.B2C.fs LeanVM.Guest.B2C.cert 0 iv s w
-      (fun rd c t ↦ (deployedVsT w c t ∧ SameStreams (t.pops coreProgram rd) (pvH bytecode iv w c)) ∧
-        t.Every (ExactAt coreProgram rd))
+      (fun rd c t ↦ ((deployedVsT w c t ∧ SameStreams (t.pops coreProgram rd) (pvH bytecode iv w c)) ∧
+        t.Every (ExactAt coreProgram rd)) ∧ X rd t)
       (childBv (vsBoundAt LeanVM.Guest.Count.vsWordsOs vkBound) w) := by
   intro c hc
   have hmem := List.getElem_mem hc
   set e := etB LeanVM.Guest.B2C.fs (mK0 (hData iv s w) LeanVM.Guest.B2C.fs 0) with he
   set outE := hP LeanVM.Guest.B2C.fs 0 iv s w 6 + 24 * c with hout
-  have h := vs_completeRE bytecode_length LeanVM.Guest.B2C.runsFit LeanVM.Guest.B2C.runsConsec
-    LeanVM.Guest.Count.vsWordsOs le_rfl hK iv w.children[c] e outE
+  have h := hV w.children[c] e outE
     (vsExpLin e ++ [(outE, BytecodeClaim.toWords w.children[c].freshClaim)])
     ⟨(hok _ hmem).stackLogAtLeastMinimum, (hok _ hmem).streamWithinCap,
       (hok _ hmem).verifies, (hok _ hmem).openingsAgree⟩
@@ -82,10 +91,10 @@ theorem verifySubGoalsTBR_deployedE {iv : Digest256} {s : NodeStatement} {w : No
     rw [childBv, List.getD_eq_getElem?_getD, List.getElem?_map, List.getElem?_eq_getElem hc, Option.map_some,
       Option.getD_some]
   rw [hB] at h
-  replace h := h.mono (T' := fun rd t ↦ (deployedVsT w c t ∧ SameStreams (t.pops coreProgram rd)
-      (pvH bytecode iv w c)) ∧ t.Every (ExactAt coreProgram rd)) le_rfl fun rd t ht ↦ ⟨⟨fun _ ↦ ⟨by
-        have := ht.1.1.1; have := ht.1.1.2.1; unfold B1.Whir.minOpenLog B1.Whir.openArms; omega, ht.1.1⟩, by
-      rw [pvH, List.getElem?_eq_getElem hc, Option.map_some, Option.getD_some]; exact ht.1.2⟩, ht.2⟩
+  replace h := h.mono (T' := fun rd t ↦ ((deployedVsT w c t ∧ SameStreams (t.pops coreProgram rd)
+      (pvH bytecode iv w c)) ∧ t.Every (ExactAt coreProgram rd)) ∧ X rd t) le_rfl fun rd t ht ↦ ⟨⟨⟨fun _ ↦ ⟨by
+        have := ht.1.1.1.1; have := ht.1.1.1.2.1; unfold B1.Whir.minOpenLog B1.Whir.openArms; omega, ht.1.1.1⟩, by
+      rw [pvH, List.getElem?_eq_getElem hc, Option.map_some, Option.getD_some]; exact ht.1.1.2⟩, ht.1.2⟩, ht.2⟩
   have hbc := bytecode_length
   have hlen : ∀ a ∈ w.children, (BytecodeClaim.toWords a.freshClaim).length = 24 := fun a ha => by
     simp [BytecodeClaim.toWords, (kid_shapes hbc hr a ha).1, bytecodeVars]
@@ -121,5 +130,19 @@ theorem verifySubGoalsTBR_deployedE {iv : Digest256} {s : NodeStatement} {w : No
       have := region_buf LeanVM.Guest.B2C.fs 0 iv s w (i := 6) (by omega) hk
       rwa [show hP LeanVM.Guest.B2C.fs 0 iv s w 6 + (24 * c + (i - outE)) = i by omega] at this
 
+/-- **Each child's `verify_sub` call at the deployed instance, exact at every node**, within
+`vsBoundAt Count.vsWordsOs vkBound` at its announced stack log and rate, by a tree of `deployedVsT` popping its hints,
+given `VsKidsExact` at `B2C.fs`. -/
+theorem verifySubGoalsTBR_deployedE {iv : Digest256} {s : NodeStatement} {w : NodeWitness}
+    (hK : VsKidsExact LeanVM.Guest.B2C.fs LeanVM.Guest.B2C.cert 16 LeanVM.Guest.Count.vsWordsOs vkBound)
+    (hr : NodeRelation bytecode iv s w) (hok : ChildrenOk bytecode iv w) :
+    VerifySubGoalsTBR LeanVM.Guest.B2C.fs LeanVM.Guest.B2C.cert 0 iv s w
+      (fun rd c t ↦ (deployedVsT w c t ∧ SameStreams (t.pops coreProgram rd) (pvH bytecode iv w c)) ∧
+        t.Every (ExactAt coreProgram rd))
+      (childBv (vsBoundAt LeanVM.Guest.Count.vsWordsOs vkBound) w) := fun c hc =>
+  (verifySubGoalsTBR_deployedX hr hok (X := fun _ _ => True) (fun c sqE outE Lin hok' hexp hout =>
+    (vs_completeRE bytecode_length LeanVM.Guest.B2C.runsFit LeanVM.Guest.B2C.runsConsec
+      LeanVM.Guest.Count.vsWordsOs le_rfl hK iv c sqE outE Lin hok' hexp hout).mono le_rfl fun _ _ h => ⟨h, trivial⟩)
+    c hc).mono le_rfl fun _ _ h => h.1
 end
 end LeanVM.Guest.B1.Main

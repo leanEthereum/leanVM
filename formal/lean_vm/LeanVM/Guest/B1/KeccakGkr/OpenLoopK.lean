@@ -199,12 +199,12 @@ variable {D : VkData}
 
 /-- **An iteration's chain writes its sponge's words** once re-chosen: at the counter `g^j`, from the Spec's sponge
 after the opening's first `4 + j` rounds. -/
-theorem loop0_kd (h : D.Ok) {rd : Reader} {OB curE rhoE zvE LB : ℕ}
+theorem loop0_cd (h : D.Ok) {rd : Reader} {OB curE rhoE zvE LB : ℕ}
     (hm : MemL rd [(OB, D.openW curE), (curE, D.xs), (zvE, D.point), (rhoE, D.inst ++ D.q.1),
       (LB, (D.layer 11).chs (firstOf 11))]) {j : ℕ} (hj : j < D.τ - 4) {σ : Val} {es : List Memory.Ev} {vs : List V}
     (h0 : σ (.n 0) = gen ^ j) (h2 : σ (.n 2) = ptr OB) (h4 : σ (.n 4) = ptr zvE * gen ^ 4)
     (hw : walk σ (fn% «verify_keccak_loop0»).body = .ret es vs) (hes : ∀ e ∈ es, e.Holds rd σ) :
-    KD fn_idx% «verify_keccak_loop0» (reoutVal loop0U D.loop0Nu fn_idx% «verify_keccak_loop0» σ) := by
+    ChainsData (reoutVal loop0U D.loop0Nu fn_idx% «verify_keccak_loop0» σ) (D.loop0S σ) vkLoop0Chains := by
   have hτ := h.1
   obtain ⟨l12, l14, l17, l22, -, -⟩ := loop0_facts hw hes
   obtain ⟨m1, m2, m3, m4⟩ := D.open_words_at h hm hj
@@ -217,8 +217,6 @@ theorem loop0_kd (h : D.Ok) {rd : Reader} {OB curE rhoE zvE LB : ℕ}
   have v22 := loadHolds_unique l22 m4
   have hτ2 := h.2.1
   have hlt : j < 2 ^ 64 - 1 := by omega
-  refine ⟨⟨D.loop0S σ, ?_⟩, fun _ a ha => by rw [kChains_loop0.2] at ha; exact absurd ha List.not_mem_nil⟩
-  rw [kChains_loop0.1]
   refine chainsData_reoutVal loop0_dataOk (fun _ _ => rfl) fun q hq hu => ?_
   rw [vkLoop0Chains_eq] at hq
   simp only [specWords, specWordsFrom, chainSpecWords, List.append_nil, List.mem_cons, List.not_mem_nil,
@@ -236,6 +234,16 @@ theorem loop0_kd (h : D.Ok) {rd : Reader} {OB curE rhoE zvE LB : ℕ}
       Memory.logG_gen_pow hlt, v14, v17]
     rfl
   · exact absurd (by simp [loop0U, loop0P]) hu
+
+/-- **An iteration's chain writes its sponge's words** once re-chosen (`loop0_cd`), as `KD`. -/
+theorem loop0_kd (h : D.Ok) {rd : Reader} {OB curE rhoE zvE LB : ℕ}
+    (hm : MemL rd [(OB, D.openW curE), (curE, D.xs), (zvE, D.point), (rhoE, D.inst ++ D.q.1),
+      (LB, (D.layer 11).chs (firstOf 11))]) {j : ℕ} (hj : j < D.τ - 4) {σ : Val} {es : List Memory.Ev} {vs : List V}
+    (h0 : σ (.n 0) = gen ^ j) (h2 : σ (.n 2) = ptr OB) (h4 : σ (.n 4) = ptr zvE * gen ^ 4)
+    (hw : walk σ (fn% «verify_keccak_loop0»).body = .ret es vs) (hes : ∀ e ∈ es, e.Holds rd σ) :
+    KD fn_idx% «verify_keccak_loop0» (reoutVal loop0U D.loop0Nu fn_idx% «verify_keccak_loop0» σ) :=
+  ⟨⟨D.loop0S σ, by rw [kChains_loop0.1]; exact D.loop0_cd h hm hj h0 h2 h4 hw hes⟩,
+    fun _ a ha => by rw [kChains_loop0.2] at ha; exact absurd ha List.not_mem_nil⟩
 
 /-- **Every iteration's chain writes its sponge's words** once re-chosen: the loop's tree from iteration `j` on,
 `d + 1` iterations left. -/

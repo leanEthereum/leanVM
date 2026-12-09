@@ -114,7 +114,7 @@ theorem vs_hos_ofE (hP : open_stacked_completeAtBPE_Spec) {bytecode : List K}
       simp only [log2Lin, List.mem_singleton] at hq
       subst hq
       exact subOf_region (subOf_expTableWords hexp) h1 h2)
-  refine h.mono le_rfl fun rd t ⟨⟨⟨cfg, Ls, hR, hst, hss⟩, hW⟩, hE⟩ ↦ ⟨⟨?_, hW⟩, hE⟩
+  refine h.mono le_rfl fun rd t ⟨⟨⟨⟨cfg, Ls, hR, hst, hss⟩, hW⟩, hE⟩, _⟩ ↦ ⟨⟨?_, hW⟩, hE⟩
   rw [← hlanes] at hR hst hss
   exact hss.trans (child_merkle_sameStreams S hS hvd hR rfl hst)
 

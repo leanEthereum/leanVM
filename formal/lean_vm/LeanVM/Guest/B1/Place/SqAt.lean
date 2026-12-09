@@ -25,8 +25,8 @@ A squeeze loop helper's body (`sqLoopBody lv name`) is straight-line: before its
 iterations' decoders in order, decoder `t` at `sqDecAt`; from iteration `t` on it takes
 `(m - t + 1)·fs L + (m - t)·fs D` words (`sqTot`).
 
-`SqIterC lv`: one iteration's honest values on a free reader and a memory holding its row's token
-and the next (the loop's body at them with every call unconstrained, the squeeze's challenge any
+`SqIterC lv` (`SqIterCD lv`, its second cell given): one iteration's honest values on a free reader and a memory
+holding its row's token and the next (the loop's body at them with every call unconstrained, the squeeze's challenge any
 word), what `Whir/CSqLoop` proves; `SqAtE.lean` places the loop entered at `g^e` with the bound
 `g^n`, `e < n`, from `decode_query_windows`' placed completeness (`QwDecodeAtDE`), on every memory
 holding tokens in the rows of `sqz`, the window table at `tabs` and, in the records at `queries`,
@@ -162,6 +162,22 @@ def SqIterC (lv : OsLv) : Prop :=
       (sqDecArgs lv).map σ = [ch, queries * X ^ (128 / lv.depth), tabs] ∧
       σ (.n (sqLoopE lv + 1 + 2)) = X * gen + N ∧
       (sqTailArgs lv).map σ = [X * gen, N, sqz, queries, tabs]
+
+/-- **An iteration's words**: its parameters, its row `sqz·X`, its decoder's arguments, its guard, its tail's
+arguments and its squeeze's second cell `d1`. -/
+def SqIterF (lv : OsLv) (X N sqz queries tabs ch d1 : E) (σ : Val) : Prop :=
+  (osParams 5).map σ = [X, N, sqz, queries, tabs] ∧ σ (.n 5) = sqz * X ∧
+    (sqDecArgs lv).map σ = [ch, queries * X ^ (128 / lv.depth), tabs] ∧
+    σ (.n (sqLoopE lv + 1 + 2)) = X * gen + N ∧
+    (sqTailArgs lv).map σ = [X * gen, N, sqz, queries, tabs] ∧ σ (.n 11) = d1
+
+/-- **One iteration's honest values, its squeeze's second cell given**: `SqIterC` with the second cell `11` any
+word `d1` (`SqIterF`). -/
+def SqIterCD (lv : OsLv) : Prop :=
+  ∀ (rd : Reader), rd.free = true → ∀ (X N sqz queries tabs t t' ch d1 : E),
+    LoadHolds rd (sqz * X) 0 t → LoadHolds rd (sqz * X) 1 t' →
+    ∃ σ : Val, AllOk (fun _ _ _ ↦ True) rd σ (sqLoopA lv ++ osLoopTailA (sqLoopE lv + 1)) ∧
+      SqIterF lv X N sqz queries tabs ch d1 σ
 
 /-! ## The loop -/
 

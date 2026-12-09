@@ -2,7 +2,8 @@
   LeanVM.Guest.B1.Gkr.GlCLayers
 
   `gkr_layers__L{o}`, its loop and `gkr_last_layers__L{r}_L{o}`, completely: given every layer
-  `j < 4n + r` (`gkr_layer__L{j % 4}_L{o}` at `x_m = g^(j/4)`, `x_j = g^j`), they hold.
+  `j < 4n + r` (`gkr_layer__L{j % 4}_L{o}` at `x_m = g^(j/4)`, `x_j = g^j`), they hold, with a node
+  predicate at every call that holds at every function but the layers.
 -/
 
 module
@@ -11,6 +12,7 @@ public import LeanVM.Guest.B1.Gkr.GlLayerS
 public import LeanVM.Guest.B1.Common.Basic
 public import LeanVM.Guest.Data.NameStrings
 public import LeanVM.Guest.CoreData
+public import LeanVM.Guest.Memory.RelQ
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.B1.Common.Find
 import LeanVM.Guest.Data.ValNames.gkr_last_layers__L
@@ -29,15 +31,17 @@ call of `gkr_layer__L{p}_L{o}` at `x_j = x_m^4·g^p`) and dispatches on `rem_g =
 `gkr_last_layers__L{r}_L{o}`, which calls the layers `4n .. 4n + r - 1`. Both chains of calls are
 one template (`glcChain`: `x_j` computed `g` times the previous one).
 
-* `GlLay`: layer `j`'s relation, what the caller supplies;
-* `gls_complete`: every layer `j < 4n + r` gives `gkr_layers__L{o}` at `g^n`, `g^r`.
+* `GlLay`: layer `j`'s relation, what the caller supplies; `GlLayQ`, with `Q` at every call
+  (`Program.RelQ`);
+* `gls_completeQ`: every layer `j < 4n + r` gives `gkr_layers__L{o}` at `g^n`, `g^r`, `Q` at every call,
+  for a `Q` that holds at every function but the layers (`GlcQ`); `gls_complete`, with no `Q`.
 -/
 
 namespace LeanVM.Guest.B1.Tables
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
 open LeanVM.Protocol LeanVM.Protocol.Verifier
-open LeanVM.Guest.B1
+open LeanVM.Guest.B1 LeanVM.Guest.Memory
 
 @[expose] public section
 
@@ -201,13 +205,30 @@ def GlLay (rd : Reader) (o : ℕ) (layers rounds pts start gmu tabs stream : E) 
   coreProgram.Rel rd (glLayerName (j % 4) o) [layers, rounds, pts, gen ^ (j / 4), gen ^ j, start, gmu,
     tabs, stream] []
 
+/-- **Layer `j`'s relation, `Q` at every call.** -/
+def GlLayQ (rd : Reader) (Q : FnId → Val → Prop) (o : ℕ) (layers rounds pts start gmu tabs stream : E)
+    (j : ℕ) : Prop :=
+  coreProgram.RelQ rd Q (glLayerName (j % 4) o) [layers, rounds, pts, gen ^ (j / 4), gen ^ j, start, gmu,
+    tabs, stream] []
+
+/-- **`Q` holds at every function but the radix-four layers**, of every valuation. -/
+def GlcQ (Q : FnId → Val → Prop) : Prop := ∀ g σ, (∀ p < 4, ∀ o < 2, g ≠ glLayerName p o) → Q g σ
+
+/-- The dispatch, its loop and its last layers are no radix-four layer. -/
+theorem glc_not_layer : ∀ o < 2, (∀ p < 4, ∀ o' < 2, glcLsN o ≠ glLayerName p o') ∧
+    (∀ p < 4, ∀ o' < 2, glcLsLN o ≠ glLayerName p o') ∧
+    ∀ r < 4, ∀ p < 4, ∀ o' < 2, glcLastN r o ≠ glLayerName p o' := by
+  decide
+
 theorem glc_pow4 (m : ℕ) : gen ^ m * gen ^ m * (gen ^ m * gen ^ m) = gen ^ (4 * m) := by ring
 
-/-- **`gkr_last_layers__L{r}_L{o}`, completely.** -/
-theorem glcLast_complete {rd : Reader} {o r n : ℕ} (ho : o < 2) (hr : r < 4)
+variable {Q : FnId → Val → Prop}
+
+/-- **`gkr_last_layers__L{r}_L{o}`, completely**, `Q` at every call. -/
+theorem glcLast_completeQ {rd : Reader} (hQ : GlcQ Q) {o r n : ℕ} (ho : o < 2) (hr : r < 4)
     {layers rounds pts start gmu tabs stream : E}
-    (hL : ∀ p < r, GlLay rd o layers rounds pts start gmu tabs stream (4 * n + p)) :
-    coreProgram.Rel rd (glcLastN r o) [layers, rounds, pts, gen ^ n,
+    (hL : ∀ p < r, GlLayQ rd Q o layers rounds pts start gmu tabs stream (4 * n + p)) :
+    coreProgram.RelQ rd Q (glcLastN r o) [layers, rounds, pts, gen ^ n,
       gen ^ n * gen ^ n * (gen ^ n * gen ^ n), start, gmu, tabs, stream] [0] := by
   obtain ⟨fn, hf, hp, hb⟩ := glcFnCheck_sound ((glc_layers_check o ho).2.2 r hr)
   set X := gen ^ n * gen ^ n * (gen ^ n * gen ^ n) with hXd
@@ -215,7 +236,7 @@ theorem glcLast_complete {rd : Reader} {o r n : ℕ} (ho : o < 2) (hr : r < 4)
   let σ : Val := fun v ↦ if v.idx < 9 then args.getD v.idx 0
     else if v.idx = 9 + 2 * (r - 1) then 0
     else if v.idx % 2 = 1 then gen else X * gen ^ ((v.idx - 8) / 2)
-  refine (rel_iff_sem hf _ _).mpr ⟨σ, ?_, ?_⟩
+  refine (relQ_iff_sem hf _ _).mpr ⟨σ, ?_, ?_, hQ _ σ ((glc_not_layer o ho).2.2 r hr)⟩
   · rw [hp]; simp [glcPar9, σ, List.range_succ, args]
   · rw [hb, glcLastBody, holdsList_append]
     refine holds_glcChain (X := X) (by simp [σ, args]) r (fun p hp1 hpr ↦ ?_) (fun p hp ↦ ?_) ?_
@@ -228,7 +249,7 @@ theorem glcLast_complete {rd : Reader} {o r n : ℕ} (ho : o < 2) (hr : r < 4)
       have j4 : (9 + 2 * p - 1 - 8) / 2 = p := by omega
       simp only [σ, i1, i2, i3, j1, j2, j3, j4, ↓reduceIte, and_self]
     · have h := hL p hp
-      unfold GlLay at h
+      unfold GlLayQ at h
       rw [show (4 * n + p) % 4 = p by omega, show (4 * n + p) / 4 = n by omega, pow_add, ← hXd.trans (glc_pow4 n)] at h
       simpa [σ, args] using h
     · simp only [Stmt.HoldsList, Stmt.Holds, Atom.Holds, List.map_cons, List.map_nil]
@@ -238,13 +259,13 @@ theorem glcLast_complete {rd : Reader} {o r n : ℕ} (ho : o < 2) (hr : r < 4)
 theorem glc_isInK_one : IsInK (1 : E) := by simpa using gen_pow_isInK 0
 
 /-- **An iteration of `gkr_layers__L{o}`'s loop** at `g^m`: its four layers and the next
-iteration give it. -/
-theorem glsl_iter {rd : Reader} {o m : ℕ} (ho : o < 2) {N layers rounds pts start gmu tabs stream : E}
-    (hN : IsInK N)
-    (hL : ∀ p < 4, GlLay rd o layers rounds pts start gmu tabs stream (4 * m + p))
-    (hnext : gen ^ m * gen + N ≠ 0 → coreProgram.Rel rd (glcLsLN o)
+iteration give it, `Q` at every call. -/
+theorem glsl_iterQ {rd : Reader} (hQ : GlcQ Q) {o m : ℕ} (ho : o < 2)
+    {N layers rounds pts start gmu tabs stream : E} (hN : IsInK N)
+    (hL : ∀ p < 4, GlLayQ rd Q o layers rounds pts start gmu tabs stream (4 * m + p))
+    (hnext : gen ^ m * gen + N ≠ 0 → coreProgram.RelQ rd Q (glcLsLN o)
       [gen ^ m * gen, N, layers, rounds, pts, start, gmu, tabs, stream] []) :
-    coreProgram.Rel rd (glcLsLN o) [gen ^ m, N, layers, rounds, pts, start, gmu, tabs, stream] [] := by
+    coreProgram.RelQ rd Q (glcLsLN o) [gen ^ m, N, layers, rounds, pts, start, gmu, tabs, stream] [] := by
   obtain ⟨fn, hf, hp, hb⟩ := glcFnCheck_sound (glc_layers_check o ho).2.1
   set x := gen ^ m with hx
   set X := x * x * (x * x) with hXd
@@ -253,7 +274,7 @@ theorem glsl_iter {rd : Reader} {o m : ℕ} (ho : o < 2) {N layers rounds pts st
     else if v.idx = 9 then x * x else if v.idx = 10 then X
     else if v.idx < 17 then (if v.idx % 2 = 1 then gen else X * gen ^ ((v.idx - 10) / 2))
     else [gen, x * gen, x * gen + N, gen, x * gen].getD (v.idx - 17) 0
-  refine (rel_iff_sem hf _ _).mpr ⟨σ, ?_, ?_⟩
+  refine (relQ_iff_sem hf _ _).mpr ⟨σ, ?_, ?_, hQ _ σ ((glc_not_layer o ho).2.1)⟩
   · rw [hp]; simp [glcPar9, σ, List.range_succ]
   · rw [hb, glcLsLBody, holdsList_append, holdsList_append]
     simp only [Stmt.HoldsList, Stmt.Holds, Atom.Holds]
@@ -272,7 +293,7 @@ theorem glsl_iter {rd : Reader} {o m : ℕ} (ho : o < 2) {N layers rounds pts st
       have j6 : (11 + 2 * p - 1 - 10) / 2 = p := by omega
       simp only [σ, i1, i2, i3, i4, i5, j1, j2, j3, j4, j5, j6, ↓reduceIte, and_self]
     · have h := hL p hp
-      unfold GlLay at h
+      unfold GlLayQ at h
       rw [show (4 * m + p) % 4 = p by omega, show (4 * m + p) / 4 = m by omega, pow_add,
         ← glc_pow4 m, ← hx, ← hXd] at h
       simpa [σ] using h
@@ -285,43 +306,43 @@ theorem glsl_iter {rd : Reader} {o m : ℕ} (ho : o < 2) {N layers rounds pts st
         simpa [σ] using this
 
 /-- **`gkr_layers__L{o}`'s loop, completely**: its four layers at every `m < n` give the loop from
-`1` below `g^n`. -/
-theorem glsl_complete {rd : Reader} {o n : ℕ} (ho : o < 2) (hn : 0 < n) (hnb : n < 2 ^ 30)
+`1` below `g^n`, `Q` at every call. -/
+theorem glsl_completeQ {rd : Reader} (hQ : GlcQ Q) {o n : ℕ} (ho : o < 2) (hn : 0 < n) (hnb : n < 2 ^ 30)
     {layers rounds pts start gmu tabs stream : E}
-    (hL : ∀ j < 4 * n, GlLay rd o layers rounds pts start gmu tabs stream j) :
-    coreProgram.Rel rd (glcLsLN o) [1, gen ^ n, layers, rounds, pts, start, gmu, tabs, stream] [] := by
-  have hit : ∀ m < n, ∀ p < 4, GlLay rd o layers rounds pts start gmu tabs stream (4 * m + p) :=
+    (hL : ∀ j < 4 * n, GlLayQ rd Q o layers rounds pts start gmu tabs stream j) :
+    coreProgram.RelQ rd Q (glcLsLN o) [1, gen ^ n, layers, rounds, pts, start, gmu, tabs, stream] [] := by
+  have hit : ∀ m < n, ∀ p < 4, GlLayQ rd Q o layers rounds pts start gmu tabs stream (4 * m + p) :=
     fun m hm p hp ↦ hL _ (by omega)
-  have key : ∀ t, t < n → coreProgram.Rel rd (glcLsLN o)
+  have key : ∀ t, t < n → coreProgram.RelQ rd Q (glcLsLN o)
       [gen ^ (n - 1 - t), gen ^ n, layers, rounds, pts, start, gmu, tabs, stream] [] := by
     intro t
     induction t with
     | zero =>
       intro _
-      refine glsl_iter ho (gen_pow_isInK _) (hit _ (by omega)) fun hne ↦ ?_
+      refine glsl_iterQ hQ ho (gen_pow_isInK _) (hit _ (by omega)) fun hne ↦ ?_
       rw [← pow_succ, show n - 1 - 0 + 1 = n by omega, e_add_self] at hne
       exact absurd rfl hne
     | succ t ih =>
       intro ht
-      refine glsl_iter ho (gen_pow_isInK _) (hit _ (by omega)) fun _ ↦ ?_
+      refine glsl_iterQ hQ ho (gen_pow_isInK _) (hit _ (by omega)) fun _ ↦ ?_
       rw [← pow_succ, show n - 1 - (t + 1) + 1 = n - 1 - t by omega]
       exact ih (by omega)
   have := key (n - 1) (by omega)
   rwa [show n - 1 - (n - 1) = 0 by omega, pow_zero] at this
 
 /-- **`gkr_layers__L{o}`, completely**: every layer `j < 4n + r` gives it at `n_four = g^n`,
-`rem_g = g^r`, returning `0`. -/
-theorem gls_complete {rd : Reader} {o n r : ℕ} (ho : o < 2) (hr : r < 4) (hnb : n < 2 ^ 30)
+`rem_g = g^r`, returning `0`, `Q` at every call. -/
+theorem gls_completeQ {rd : Reader} (hQ : GlcQ Q) {o n r : ℕ} (ho : o < 2) (hr : r < 4) (hnb : n < 2 ^ 30)
     {layers rounds pts start gmu tabs stream : E}
-    (hL : ∀ j < 4 * n + r, GlLay rd o layers rounds pts start gmu tabs stream j) :
-    coreProgram.Rel rd (glcLsN o) [layers, rounds, pts, gen ^ n, gen ^ r, start, gmu, tabs, stream]
+    (hL : ∀ j < 4 * n + r, GlLayQ rd Q o layers rounds pts start gmu tabs stream j) :
+    coreProgram.RelQ rd Q (glcLsN o) [layers, rounds, pts, gen ^ n, gen ^ r, start, gmu, tabs, stream]
       [0] := by
   obtain ⟨fn, hf, hp, hb⟩ := glcFnCheck_sound (glc_layers_check o ho).1
   set X := gen ^ n * gen ^ n * (gen ^ n * gen ^ n) with hXd
   let σ : Val := fun v ↦ if v.idx < 9 then
       [layers, rounds, pts, gen ^ n, gen ^ r, start, gmu, tabs, stream].getD v.idx 0
     else [1, 1 + gen ^ n, 1, gen ^ n * gen ^ n, X, 0, 0].getD (v.idx - 9) 0
-  refine (rel_iff_sem hf _ _).mpr ⟨σ, ?_, ?_⟩
+  refine (relQ_iff_sem hf _ _).mpr ⟨σ, ?_, ?_, hQ _ σ (glc_not_layer o ho).1⟩
   · rw [hp]; simp [glcPar9, σ, List.range_succ]
   · rw [hb, glcLsBody]
     simp only [Stmt.HoldsList, Stmt.Holds, Atom.Holds, List.map_cons, List.map_nil]
@@ -334,14 +355,23 @@ theorem gls_complete {rd : Reader} {o n r : ℕ} (ho : o < 2) (hr : r < 4) (hnb 
         rcases Nat.eq_zero_or_pos n with h0 | h0
         · exfalso; apply hne; simp only [σ]; norm_num; rw [h0, pow_zero, e_add_self]
         · exact h0
-      have := glsl_complete (rd := rd) ho hn0 hnb (layers := layers) (rounds := rounds) (pts := pts)
+      have := glsl_completeQ (rd := rd) hQ ho hn0 hnb (layers := layers) (rounds := rounds) (pts := pts)
         (start := start) (gmu := gmu) (tabs := tabs) (stream := stream) (fun j hj ↦ hL j (by omega))
       simpa [σ] using this
     · simp only [σ]; norm_num; exact gen_pow_eq_ofK r
-    · have := glcLast_complete (rd := rd) (n := n) ho hr (layers := layers) (rounds := rounds)
+    · have := glcLast_completeQ (rd := rd) (n := n) hQ ho hr (layers := layers) (rounds := rounds)
         (pts := pts) (start := start) (gmu := gmu) (tabs := tabs) (stream := stream)
         (fun p hp ↦ hL _ (by omega))
       interval_cases r <;> simpa [σ, hXd] using this
+
+/-- **`gkr_layers__L{o}`, completely**: every layer `j < 4n + r` gives it at `n_four = g^n`,
+`rem_g = g^r`, returning `0`. -/
+theorem gls_complete {rd : Reader} {o n r : ℕ} (ho : o < 2) (hr : r < 4) (hnb : n < 2 ^ 30)
+    {layers rounds pts start gmu tabs stream : E}
+    (hL : ∀ j < 4 * n + r, GlLay rd o layers rounds pts start gmu tabs stream j) :
+    coreProgram.Rel rd (glcLsN o) [layers, rounds, pts, gen ^ n, gen ^ r, start, gmu, tabs, stream]
+      [0] :=
+  relQ_true.mp (gls_completeQ (fun _ _ _ => trivial) ho hr hnb fun j hj => relQ_true.mpr (hL j hj))
 
 end
 end LeanVM.Guest.B1.Tables

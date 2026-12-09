@@ -141,15 +141,16 @@ theorem sl_pops {rd : Reader} {ρ : XName → E} (hsat : Cmd.SatList rd ρ spLay
     Dest.words, e1, e2]
 
 /-- **`sp_layer` is complete, popping its entries**: names satisfying its reference function's
-commands give a valuation of its body taking the parameters to their words, under which the body
-holds, returning the returned terms' words, and returns popping `slPops ρ`. -/
+commands give a valuation of its body, the map's (`slMap.sig ρ`), taking the parameters to their
+words, under which the body holds, returning the returned terms' words, and returns popping
+`slPops ρ`. -/
 theorem sp_layer_complete {C : CallRel} {rd : Reader} {ρ : XName → E} (hsat : Cmd.SatList rd ρ spLayerRef.body) :
-    ∃ σ : Val, Fn.«sp_layer».core.params.map σ = spLayerRef.params.map ρ ∧
+    ∃ σ : Val, σ = slMap.sig ρ ∧ Fn.«sp_layer».core.params.map σ = spLayerRef.params.map ρ ∧
       Stmt.HoldsList C rd σ Fn.«sp_layer».core.body False (· = spLayerRef.rets.map (Tm.eval ρ)) ∧
       ∃ es vs, walk σ Fn.«sp_layer».core.body = .ret es vs ∧ calls es = [] ∧ evPops rd σ es = slPops ρ := by
   obtain ⟨h1, -, h3⟩ := Map.pieces_bwd_at (C := C) (pos := []) (kret := (· = spLayerRef.rets.map (Tm.eval ρ)))
     (Tm.eqbs_sound sl_params.2) (flatten_cutAt _ _).symm (flatten_cutAt _ _).symm sl_pieces rfl hsat rfl sl_calls
-  exact ⟨_, h1, h3, sl_pops hsat⟩
+  exact ⟨_, rfl, h1, h3, sl_pops hsat⟩
 
 /-! ## `verify_lean_sphincs`'s pops -/
 
@@ -272,14 +273,17 @@ theorem sphincs_splicePops {rd : Reader} {σ σ'' : Val} {ρ : SphName → E}
   rfl
 
 /-- **`sp_layer` at a layer of a verifying signature, complete and popping its entries**: for any
-arguments with the layer's window byte, a valuation of its body taking the parameters to them,
-under which the body holds returning `[0, byte]`, and returns popping `spLayerPops pk m sig l`. -/
+arguments with the layer's window byte, a valuation of its body (the map's, at the layer's honest
+names `slHonest`) taking the parameters to them, under which the body holds returning `[0, byte]`,
+and returns popping `spLayerPops pk m sig l`. -/
 theorem sp_layer_honest {C : CallRel} {read : K → Option E} {pk : Sphincs.PublicKeyFields}
     {m : HashSig.Message} {sig : Sphincs.SignatureFields}
     (hm : ∀ i < 256, (read (addressOfIndex i)).isSome = true)
     (hv : Id.run (Sphincs.Verification.verifyFields (m := Id) keccakF1600 pk m sig) = true)
     {l : ℕ} (hl : l < Sphincs.layerCount) (a0 a1 kc cell tok : E) :
-    ∃ σ : Val, Fn.«sp_layer».core.params.map σ = [a0, a1, kc, cell, tok, gen ^ (shData pk m sig).byte (38 - l)] ∧
+    ∃ σ : Val, σ = slMap.sig (slHonest read ((shData pk m sig).lbyte l)
+        (fun k => ((shData pk m sig).lstream l).getD k 0) ((shData pk m sig).byte (38 - l)) a0 a1 kc cell tok) ∧
+      Fn.«sp_layer».core.params.map σ = [a0, a1, kc, cell, tok, gen ^ (shData pk m sig).byte (38 - l)] ∧
       Stmt.HoldsList C (Reader.freeOf read) σ Fn.«sp_layer».core.body False
         (· = [0, word ((shData pk m sig).byte (38 - l)) 0]) ∧
       ∃ es vs, walk σ Fn.«sp_layer».core.body = .ret es vs ∧ calls es = [] ∧
@@ -288,8 +292,8 @@ theorem sp_layer_honest {C : CallRel} {read : K → Option E} {pk : Sphincs.Publ
   have hsat := sl_honest (read := read) (bt := (shData pk m sig).lbyte l)
     (st := fun k => ((shData pk m sig).lstream l).getD k 0) (b := (shData pk m sig).byte (38 - l))
     (a0 := a0) (a1 := a1) (kc := kc) (cell := cell) (tok := tok) hm (hD.byte_lt _) (hD.lbyte_lt l) (hD.sum l hl)
-  obtain ⟨σ, h1, h2, es, vs, e1, e2, e3⟩ := sp_layer_complete (C := C) hsat
-  refine ⟨σ, h1, h2, es, vs, e1, e2, e3.trans ?_⟩
+  obtain ⟨σ, h0, h1, h2, es, vs, e1, e2, e3⟩ := sp_layer_complete (C := C) hsat
+  refine ⟨σ, h0, h1, h2, es, vs, e1, e2, e3.trans ?_⟩
   have hls : (shData pk m sig).lstream l = Prover.wotsStream (shEnds pk m sig ⟨l, hl⟩) := by
     show (if h : l < Sphincs.layerCount then _ else _) = _
     simp only [hl, ↓reduceDIte]

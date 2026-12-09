@@ -28,7 +28,8 @@ token the word the memory holds where the guest stores it, any other output `0`.
 
 * `vbgLoop_complete`: `verify_bus_gkr_loop0` from `1` below `g^m` on the point at `row` and at
   `zeta` (any reader: it only loads);
-* `vbgPinsAt`: the honest pins (`VbgPins`), the buffers' pointers and the powers the run computes;
+* `vbgPinsAt`: the honest pins (`VbgPins`), the buffers' pointers, the powers the run computes and the
+  combiner;
 * `vbgTailW_complete`: the radix-four layers, the last slot, the point's copy and the leaves;
 * `vbgFourW_complete`, `vbgTwoW_complete`: the root-most layer at an even and an odd depth;
 * `vbgW_complete`: on an accepting run of `gkrPhase depth`, its words at the cursor, its point at
@@ -97,8 +98,8 @@ theorem tb_vbgRow (depth : ℕ) (x : E) :
 
 /-- **The honest pins** at `depth`, the buffers at `g^eL` (`layers`), `g^eR` (`rounds`), `g^eP`
 (`gkr_pts`), `g^eO`, `g^eB`, `g^eM` (the tables), `g^eV` (`leaves`), `g^eS` (`gkr_sizes`): the
-pointers and powers the honest run computes, the dispatch's result `0`. -/
-def vbgPinsAt (depth eL eR eP eO eB eM eV eS : ℕ) : VbgPins where
+pointers and powers the honest run computes, the dispatch's result `0`, the combiner `lam`. -/
+def vbgPinsAt (depth eL eR eP eO eB eM eV eS : ℕ) (lam : E) : VbgPins where
   lsz := gen ^ (guest_const% LAYER_SLOTS * (depth + 2))
   layers := ofK (addressOfIndex eL)
   sizes := ofK (addressOfIndex eS)
@@ -126,6 +127,7 @@ def vbgPinsAt (depth eL eR eP eO eB eM eV eS : ℕ) : VbgPins where
   c408 := 1 + gen ^ depth
   one := 1
   leaves := ofK (addressOfIndex eV)
+  lam := lam
 
 /-! ## The rest -/
 
@@ -133,7 +135,7 @@ def vbgPinsAt (depth eL eR eP eO eB eM eV eS : ℕ) : VbgPins where
 (`GlLay`), the last slot of binary layer `depth` (its token, cursor and values), the point in the
 last row and at `zeta`, and the values at `leaves`. -/
 theorem vbgTailW_complete {rd : Reader} {depth : ℕ} (hd1 : 1 ≤ depth) (hd : depth ≤ 32)
-    {eL eR eP eO eB eM eV eS : ℕ} {zeta tabs stream tok cur' : E} {vals pt : List E}
+    {eL eR eP eO eB eM eV eS : ℕ} {lam zeta tabs stream tok cur' : E} {vals pt : List E}
     (hn : LoadHolds rd.read (ofK (addressOfIndex eB) * gen ^ depth) 0 (gen ^ ((depth - 1) / 8)))
     (hr : LoadHolds rd.read (ofK (addressOfIndex eM) * gen ^ depth) 0 (gen ^ ((depth - 1) / 2 % 4)))
     (hL : ∀ j < (depth - 1) / 2, GlLay rd (depth % 2) (ofK (addressOfIndex eL))
@@ -144,7 +146,7 @@ theorem vbgTailW_complete {rd : Reader} {depth : ℕ} (hd1 : 1 ≤ depth) (hd : 
     (hpt : pt.length = depth)
     (hrow : ReadsAt rd (ofK (addressOfIndex eP) * gen ^ (40 * ((depth - 1) / 2 + 1))) pt)
     (hz : ReadsAt rd zeta pt) (hlv : ReadsAt rd (ofK (addressOfIndex eV)) vals) :
-    VbgTailW rd (gen ^ depth) zeta tabs stream (vbgPinsAt depth eL eR eP eO eB eM eV eS)
+    VbgTailW rd (gen ^ depth) zeta tabs stream (vbgPinsAt depth eL eR eP eO eB eM eV eS lam)
       [tok, cur', ofK (addressOfIndex eV)] := by
   obtain ⟨v0, v1, v2, rfl⟩ := tb_list3_eq hv
   have T := fun k (hk : k < 5) => readsAt_get hlast (k := k) (by simpa using hk)
@@ -301,13 +303,15 @@ theorem vbgW_complete {rd : Reader} (hf : rd.free = true) {depth : ℕ} (hd1 : 1
     (hz : ReadsAt rd zeta r.2.1) (hm : MemLay rd (vbgLay depth S xs cur tl tr eL eR eP eO eB eM eV eS))
     (hr1 : ∃ w, LoadHolds rd.read (gen ^ depth) 0 w)
     (hr2 : ∃ w, LoadHolds rd.read (gen ^ (32 - depth)) 0 w) :
-    VbgW rd fs0 cur (gen ^ depth) zeta tabs stream (vbgPinsAt depth eL eR eP eO eB eM eV eS)
+    VbgW rd fs0 cur (gen ^ depth) zeta tabs stream
+      (vbgPinsAt depth eL eR eP eO eB eM eV eS (gkRootS S xs).squeeze.1)
       [tl depth, cur * gen ^ xs.length, ofK (addressOfIndex eV)] := by
   obtain ⟨hcnt, hx2, hodd, hsteps, -, -, hr, hplm⟩ := gk_walk hrun
   obtain ⟨hO, hB, hM, hV, hS⟩ := vbgLay_tab hm
   rw [hr] at hz
   -- the rest
-  have htail : VbgTailW rd (gen ^ depth) zeta tabs stream (vbgPinsAt depth eL eR eP eO eB eM eV eS)
+  have htail : VbgTailW rd (gen ^ depth) zeta tabs stream
+      (vbgPinsAt depth eL eR eP eO eB eM eV eS (gkRootS S xs).squeeze.1)
       [tl depth, cur * gen ^ xs.length, ofK (addressOfIndex eV)] := by
     have hsl := vbgLay_slot hm (k := depth / 2) (by omega) le_rfl
     unfold vbgSlotW at hsl
@@ -356,7 +360,7 @@ theorem vbgW_complete {rd : Reader} (hf : rd.free = true) {depth : ℕ} (hd1 : 1
   refine ⟨tb_lsz depth, storesV_iff.mpr ⟨hSz, gen ^ (32 - depth), w1, hw1, ?_, w2, hw2,
     rfl, ?_, rfl, ?_, xs.getD 0 0,
     readsAt_get hx (by omega), xs.getD 1 0, readsAt_get hx (by omega), (xs.getD 1 0)⁻¹,
-    by rw [add_zero, mul_inv_cancel₀ hcnt], le_rfl, (gkRootS S xs).squeeze.1, 0, 0, Or.inl hf,
+    by rw [add_zero, mul_inv_cancel₀ hcnt], le_rfl, 0, 0, Or.inl hf,
     by simpa [(hg 0).1, vbgPinsAt] using readsAt_get hO (k := 0) (by simp),
     by simpa [(hg 0).2.1, vbgPinsAt] using readsAt_get hB (k := 0) (by simp),
     by simpa [(hg 0).2.2, vbgPinsAt] using readsAt_get hM (k := 0) (by simp),
@@ -406,7 +410,8 @@ theorem vbgW_complete {rd : Reader} (hf : rd.free = true) {depth : ℕ} (hd1 : 1
           ((gkD S xs 0 0).sb (gkRootS S xs) (gkRootSt xs)).squeeze.2.squeeze.1] := rfl
     rw [hp] at hrw
     obtain ⟨-, -, h0l, h1l, h2l, hchk⟩ := hok
-    have hnxt : (vbgPinsAt depth eL eR eP eO eB eM eV eS).nxt = ofK (addressOfIndex eL) * gen ^ 12 := by
+    have hnxt : (vbgPinsAt depth eL eR eP eO eB eM eV eS (gkRootS S xs).squeeze.1).nxt =
+        ofK (addressOfIndex eL) * gen ^ 12 := by
       show ofK (addressOfIndex eL) * gen ^ (6 * (2 - depth % 2)) = _
       rw [hsh]
     refine vbgFourW_complete hf (by simpa using h0l) (by simpa using h1l) (by simpa using h2l) hk hchk
@@ -434,7 +439,8 @@ theorem vbgW_complete {rd : Reader} (hf : rd.free = true) {depth : ℕ} (hd1 : 1
         [((gkOdd xs).sb (gkRootS S xs) (gkRootSt xs)).squeeze.1, 0] := rfl
     rw [hp] at hrw
     obtain ⟨-, -, h0l, h1l, h2l, hchk⟩ := hok
-    have hnxt : (vbgPinsAt depth eL eR eP eO eB eM eV eS).nxt = ofK (addressOfIndex eL) * gen ^ 6 := by
+    have hnxt : (vbgPinsAt depth eL eR eP eO eB eM eV eS (gkRootS S xs).squeeze.1).nxt =
+        ofK (addressOfIndex eL) * gen ^ 6 := by
       show ofK (addressOfIndex eL) * gen ^ (6 * (2 - depth % 2)) = _
       rw [hsh]
     refine vbgTwoW_complete hf (by simpa using h0l) (by simpa using h1l) (by simpa using h2l) hk hchk

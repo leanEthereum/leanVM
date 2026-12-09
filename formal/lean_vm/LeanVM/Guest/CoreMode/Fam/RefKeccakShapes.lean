@@ -15,16 +15,17 @@ public import LeanVM.Guest.B1.Sig.KRow
 
 `KeccakExact rd σ a` (`RefOpen.lean`) asks a `KECCAK` atom for a previous state (`rd.TokenOf` of its token word
 when it is linked, zero else), a hinted value and an input (`keccakInput`) whose permutation `O` its outputs carry:
-the output clauses (`KOutOk`: a stream write's window, else the cells its flags write, and under `more` its token
-word naming `O`).
+the output clauses (`KOutOk`: a stream write's window and its cell `0`'s zero low limb, else the cells its flags
+write, and under `more` its token word naming `O`).
 
 * `keccakExact_of`: from the previous state, the hinted value, the input and `KOutOk`, any flags.
 * `kOutOk_cells`, `kOutOk_stream`: the output clauses of a step writing cells, and of a stream write (no `more`).
-* By input shape, `O` the permutation of the input `keccakInput` forms (`B1/Sig/KRow.lean`): `keccakExact_kp` (a fresh block with the key pair word and no value source),
-  `keccakExact_start`, `keccakExact_chain`, `keccakExact_enc`, `keccakExact_nodeL`, `keccakExact_nodeR` (an
-  addressed hash: its 40-byte prefix `pre` and its value payload), `keccakExact_fresh` and `keccakExact_linked`
-  (any input, as `KDigest.keccakInput_digest` gives the digest's). A plain block is
-  `keccakExact_plain` (`RefKeccakSteps.lean`), a sponge chain's `keccakExact_block` (`RefKeccak.lean`).
+* By input shape, `O` the permutation of the input `keccakInput` forms (`B1/Sig/KRow.lean`): `keccakExact_kp` (a
+  fresh block with the key pair word and no value source), `keccakExact_start`, `keccakExact_chain`,
+  `keccakExact_enc`, `keccakExact_nodeL`, `keccakExact_nodeR` (an addressed hash: its 40-byte prefix `pre` and its
+  value payload), `keccakExact_fresh` and `keccakExact_linked` (any input, as `KDigest.keccakInput_digest` gives the
+  digest's). A plain block is `keccakExact_plain` (`RefKeccakSteps.lean`), a sponge chain's `keccakExact_block`
+  (`RefKeccak.lean`).
 * `keccakShape_cover`: every flags combination is one of these shapes.
 
 The guest's `KECCAK` flags (the core IR's, by count of atoms): plain `{w0, w1}`, `{more}`, `{more, cont}`,
@@ -41,12 +42,12 @@ open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Guest.Value.Keccak LeanVM
 
 @[expose] public section
 
-/-- **A `KECCAK`'s output clauses** with output `O`, its output words `os`: a stream write's window `O`'s value,
-else its first word the first output cell under `w0` and its second the second under `w1`; under `more` its token
-word names `O`. -/
-def KOutOk (rd : Reader) (flags : KeccakFlags) (os : List E) (O : KeccakState) : Prop :=
+/-- **A `KECCAK`'s output clauses** with output `O`, its message cell `0` the word `c0`, its output words `os`: a
+stream write's `c0` with a zero low limb and its window `O`'s value, else its first word the first output cell
+under `w0` and its second the second under `w1`; under `more` its token word names `O`. -/
+def KOutOk (rd : Reader) (flags : KeccakFlags) (c0 : E) (os : List E) (O : KeccakState) : Prop :=
   (match flags.sw with
-    | some c => streamWindow c (os.getD 0 0) (os.getD 1 0) = outputValue O
+    | some c => c0.limb 0 = 0 ∧ streamWindow c (os.getD 0 0) (os.getD 1 0) = outputValue O
     | none => (flags.w0 = true → os.getD 0 0 = firstOutputCell O) ∧
       (flags.w1 = true → os.getD 1 0 = secondOutputCell flags.trunc O)) ∧
   (flags.more = true → rd.TokenOf (os.getD 2 0) O)
@@ -54,10 +55,10 @@ def KOutOk (rd : Reader) (flags : KeccakFlags) (os : List E) (O : KeccakState) :
 variable {rd : Reader} {σ : Val} {msgs : List V} {tok : V} {outs : List V} {imm : ℕ} {flags : KeccakFlags}
 
 /-- **The output clauses of a step writing cells.** -/
-theorem kOutOk_cells {os : List E} {O : KeccakState} (hsw : flags.sw = none)
+theorem kOutOk_cells {c0 : E} {os : List E} {O : KeccakState} (hsw : flags.sw = none)
     (h0 : flags.w0 = true → os.getD 0 0 = firstOutputCell O)
     (h1 : flags.w1 = true → os.getD 1 0 = secondOutputCell flags.trunc O)
-    (hmore : flags.more = true → rd.TokenOf (os.getD 2 0) O) : KOutOk rd flags os O := by
+    (hmore : flags.more = true → rd.TokenOf (os.getD 2 0) O) : KOutOk rd flags c0 os O := by
   unfold KOutOk
   rw [hsw]
   exact ⟨⟨h0, h1⟩, hmore⟩
@@ -70,19 +71,21 @@ theorem more_of_sw {c : Fin 8} (hsw : flags.sw = some c) : flags.more = false :=
   · rfl
   · simp [hm] at hv
 
-/-- **The output clauses of a stream write**: its two words hold `O`'s value at the window. -/
-theorem kOutOk_stream {os : List E} {O : KeccakState} {c : Fin 8} (hsw : flags.sw = some c)
-    (hwin : streamWindow c (os.getD 0 0) (os.getD 1 0) = outputValue O) : KOutOk rd flags os O := by
+/-- **The output clauses of a stream write**: its cell `0` without a low limb, its two words holding `O`'s value
+at the window. -/
+theorem kOutOk_stream {c0 : E} {os : List E} {O : KeccakState} {c : Fin 8} (hsw : flags.sw = some c)
+    (h0 : c0.limb 0 = 0) (hwin : streamWindow c (os.getD 0 0) (os.getD 1 0) = outputValue O) :
+    KOutOk rd flags c0 os O := by
   unfold KOutOk
   rw [hsw]
-  exact ⟨hwin, fun h => by rw [more_of_sw hsw] at h; cases h⟩
+  exact ⟨⟨h0, hwin⟩, fun h => by rw [more_of_sw hsw] at h; cases h⟩
 
 /-- **A `KECCAK` is exact from its input**: the state it continues (its token word's when linked, zero else), a
 hinted value `v`, the input `keccakInput` forms of them, and its output clauses on that input's permutation. -/
 theorem keccakExact_of (prev : KeccakState) (v : Vector UInt8 18) {input : KeccakState}
     (hprev : flags.linked = true → rd.TokenOf (σ tok) prev) (hzero : flags.linked = false → prev = zeroState)
     (hin : keccakInput flags (cellsOf flags (msgs.map σ)) (K.ofBits imm) prev v.toList = some input)
-    (hout : KOutOk rd flags (outs.map σ) (keccakF1600 input)) :
+    (hout : KOutOk rd flags (cellsOf flags (msgs.map σ) 0) (outs.map σ) (keccakF1600 input)) :
     KeccakExact rd σ (.keccak msgs tok outs imm flags) := by
   obtain ⟨ho, hm⟩ := hout
   unfold KeccakExact
@@ -96,7 +99,7 @@ theorem keccakExact_of (prev : KeccakState) (v : Vector UInt8 18) {input : Kecca
 /-- **A fresh step from its input**: not linked, on the zero state. -/
 theorem keccakExact_fresh (v : Vector UInt8 18) {input : KeccakState} (hl : flags.linked = false)
     (hin : keccakInput flags (cellsOf flags (msgs.map σ)) (K.ofBits imm) zeroState v.toList = some input)
-    (hout : KOutOk rd flags (outs.map σ) (keccakF1600 input)) :
+    (hout : KOutOk rd flags (cellsOf flags (msgs.map σ) 0) (outs.map σ) (keccakF1600 input)) :
     KeccakExact rd σ (.keccak msgs tok outs imm flags) :=
   keccakExact_of zeroState v (fun h => by rw [hl] at h; cases h) (fun _ => rfl) hin hout
 
@@ -104,7 +107,7 @@ theorem keccakExact_fresh (v : Vector UInt8 18) {input : KeccakState} (hl : flag
 theorem keccakExact_linked (prev : KeccakState) (v : Vector UInt8 18) {input : KeccakState}
     (hl : flags.linked = true) (hprev : rd.TokenOf (σ tok) prev)
     (hin : keccakInput flags (cellsOf flags (msgs.map σ)) (K.ofBits imm) prev v.toList = some input)
-    (hout : KOutOk rd flags (outs.map σ) (keccakF1600 input)) :
+    (hout : KOutOk rd flags (cellsOf flags (msgs.map σ) 0) (outs.map σ) (keccakF1600 input)) :
     KeccakExact rd σ (.keccak msgs tok outs imm flags) :=
   keccakExact_of prev v (fun _ => hprev) (fun h => by rw [hl] at h; cases h) hin hout
 
@@ -131,7 +134,8 @@ theorem keccakInput_kp (hkp : flags.kp = true) (hs : flags.start = false) (hch :
 /-- **A fresh block with the key pair word**, no value source: the permutation of its prefix state. -/
 theorem keccakExact_kp (hkp : flags.kp = true) (hs : flags.start = false) (hch : flags.chain = false)
     (hn : flags.nodeL = false) (hr : flags.nodeR = false) (hd : flags.dig = false)
-    (hout : KOutOk rd flags (outs.map σ) (keccakF1600 (prefixState flags (cellsOf flags (msgs.map σ)) (K.ofBits imm)))) :
+    (hout : KOutOk rd flags (cellsOf flags (msgs.map σ) 0) (outs.map σ)
+      (keccakF1600 (prefixState flags (cellsOf flags (msgs.map σ)) (K.ofBits imm)))) :
     KeccakExact rd σ (.keccak msgs tok outs imm flags) := by
   obtain ⟨-, hc, -⟩ := flags_of_kp hkp hs hn hr
   exact keccakExact_fresh default (by simp [KeccakFlagBits.linked, hc, hch, hn, hr])
@@ -141,7 +145,8 @@ theorem keccakExact_kp (hkp : flags.kp = true) (hs : flags.start = false) (hch :
 theorem keccakExact_start (hs : flags.start = true) {pre : List UInt8}
     (hp : RowPrefix flags (cellsOf flags (msgs.map σ)) (K.ofBits imm) pre)
     (ht : OddTail (cellsOf flags (msgs.map σ)) (2 ^ 16) 0) (v : Vector UInt8 18)
-    (hout : KOutOk rd flags (outs.map σ) (keccakF1600 (xorRate zeroState (padBlock (pre ++ v.toList))))) :
+    (hout : KOutOk rd flags (cellsOf flags (msgs.map σ) 0) (outs.map σ)
+      (keccakF1600 (xorRate zeroState (padBlock (pre ++ v.toList))))) :
     KeccakExact rd σ (.keccak msgs tok outs imm flags) := by
   obtain ⟨-, hc, hch, hl, hr, -⟩ := flags_of_start hs
   exact keccakExact_fresh v (by simp [KeccakFlagBits.linked, hc, hch, hl, hr])
@@ -151,7 +156,8 @@ theorem keccakExact_start (hs : flags.start = true) {pre : List UInt8}
 theorem keccakExact_chain (hs : flags.chain = true) (he : flags.enc = false) {pre : List UInt8}
     (hp : RowPrefix flags (cellsOf flags (msgs.map σ)) (K.ofBits imm) pre)
     (ht : OddTail (cellsOf flags (msgs.map σ)) (2 ^ 16) 0) (prev : KeccakState) (hprev : rd.TokenOf (σ tok) prev)
-    (hout : KOutOk rd flags (outs.map σ) (keccakF1600 (xorRate zeroState (padBlock (pre ++ outputValue prev))))) :
+    (hout : KOutOk rd flags (cellsOf flags (msgs.map σ) 0) (outs.map σ)
+      (keccakF1600 (xorRate zeroState (padBlock (pre ++ outputValue prev))))) :
     KeccakExact rd σ (.keccak msgs tok outs imm flags) :=
   keccakExact_linked prev default (by simp [KeccakFlagBits.linked, hs]) hprev
     (keccakInput_chain hs he hp ht _ _) hout
@@ -162,7 +168,7 @@ theorem keccakExact_enc (hs : flags.chain = true) (he : flags.enc = true) {pre :
     (hp : RowPrefix flags (cellsOf flags (msgs.map σ)) (K.ofBits imm) pre)
     (ht : OddTail (cellsOf flags (msgs.map σ)) (2 ^ 48) 0) (prev : KeccakState) (hprev : rd.TokenOf (σ tok) prev)
     (v : Vector UInt8 18)
-    (hout : KOutOk rd flags (outs.map σ)
+    (hout : KOutOk rd flags (cellsOf flags (msgs.map σ) 0) (outs.map σ)
       (keccakF1600 (xorRate zeroState (padBlock (pre ++ (outputValue prev ++ v.toList.take 4)))))) :
     KeccakExact rd σ (.keccak msgs tok outs imm flags) :=
   keccakExact_linked prev v (by simp [KeccakFlagBits.linked, hs]) hprev
@@ -173,7 +179,7 @@ theorem keccakExact_nodeL (hs : flags.nodeL = true) {pre : List UInt8}
     (hp : RowPrefix flags (cellsOf flags (msgs.map σ)) (K.ofBits imm) pre)
     (ht : OddTail (cellsOf flags (msgs.map σ)) 0 (2 ^ 32)) (prev : KeccakState) (hprev : rd.TokenOf (σ tok) prev)
     (v : Vector UInt8 18)
-    (hout : KOutOk rd flags (outs.map σ)
+    (hout : KOutOk rd flags (cellsOf flags (msgs.map σ) 0) (outs.map σ)
       (keccakF1600 (xorRate zeroState (padBlock (pre ++ (outputValue prev ++ v.toList)))))) :
     KeccakExact rd σ (.keccak msgs tok outs imm flags) :=
   keccakExact_linked prev v (by simp [KeccakFlagBits.linked, hs]) hprev
@@ -184,7 +190,7 @@ theorem keccakExact_nodeR (hs : flags.nodeR = true) {pre : List UInt8}
     (hp : RowPrefix flags (cellsOf flags (msgs.map σ)) (K.ofBits imm) pre)
     (ht : OddTail (cellsOf flags (msgs.map σ)) 0 (2 ^ 32)) (prev : KeccakState) (hprev : rd.TokenOf (σ tok) prev)
     (v : Vector UInt8 18)
-    (hout : KOutOk rd flags (outs.map σ)
+    (hout : KOutOk rd flags (cellsOf flags (msgs.map σ) 0) (outs.map σ)
       (keccakF1600 (xorRate zeroState (padBlock (pre ++ (v.toList ++ outputValue prev)))))) :
     KeccakExact rd σ (.keccak msgs tok outs imm flags) :=
   keccakExact_linked prev v (by simp [KeccakFlagBits.linked, hs]) hprev

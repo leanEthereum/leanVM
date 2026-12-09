@@ -20,7 +20,8 @@ import LeanVM.Guest.B1.Whir.LevelLast
 rounds' calls and zeroed entries, and the finish's block (its allocations, returns and its
 dispatches into `level_residual`), the body before its return holds at values fixed before the
 call relation and the memory, with `OsOutA`'s outcome at the helpers' data `D` and the body's
-calls' values: the levels', the closing rounds' (`tailCV`) and the finish's.
+calls' values: the levels', the closing rounds' (`tailCV`) and the finish's, each block's apart; a fact `P` the
+levels' block leaves holds at the end.
 -/
 
 namespace LeanVM.Guest.B1.Whir
@@ -104,7 +105,7 @@ def OutT (h : OsHD) (b : ℕ) (tabs cur : E) (xs : List E) (σ' : Val) : Prop :=
 /-- **The body, composed.** -/
 theorem body_of {h : OsHD} {b : ℕ} {args : List E} {cur tabs : E} {xs : List E}
     {tgt inn res : E} {own : List (List E)} {D : ℕ → OsLvData} {CVL : ℕ → E → List (List E)}
-    {CVF : List (List E)} (hS : BodyStatic h.c) {ri placed nl e e' : ℕ}
+    {CVF : List (List E)} {P : Val → Prop} (hS : BodyStatic h.c) {ri placed nl e e' : ℕ}
     (hsel : args.getD 0 0 = gen ^ ri) (hri : ri < ligNRates) (hpt : h.c.posTotal.getD ri 0 = osPosTotal h.c)
     (ha2 : args.getD 2 0 = h.claimAt 0) (hg : args.getD 5 0 = gen ^ placed)
     (ha6 : args.getD 6 0 = cur) (ha7 : args.getD 7 0 = tabs)
@@ -121,8 +122,9 @@ theorem body_of {h : OsHD} {b : ℕ} {args : List E} {cur tabs : E} {xs : List E
       BlkA M H σ st.k (osLevels h.c 0 h.c.levels st).2.k (osLevels h.c 0 h.c.levels st).1 (fun σ' ↦
         st.k ≤ (osLevels h.c 0 h.c.levels st).2.k ∧
         QAt h b tabs cur xs h.c.levels.length (osLevels h.c 0 h.c.levels st).2 σ' ∧
-        ∀ i < h.c.levels.length, RAt h b tabs i σ' ∧
-          cvOf (osLevel h.c i (h.c.levels.getD i default) (osStAt h.c i)).1 σ' = CVL i (σ' (.n osRate))))
+        (∀ i < h.c.levels.length, RAt h b tabs i σ' ∧
+          cvOf (osLevel h.c i (h.c.levels.getD i default) (osStAt h.c i)).1 σ' = CVL i (σ' (.n osRate))) ∧
+        P σ'))
     (hD : ∀ l < h.c.levels.length, (D l).w0 = h.word l 0 ∧ (l ≠ h.c.yrLevel → (D l).lam = h.lamAt l))
     (hrootA : ∀ l < h.c.levels.length, osRootA own l = digestHalves (h.root l))
     (hpl : h.Lf.fw.pairs.length = h.c.yrLog)
@@ -162,7 +164,11 @@ theorem body_of {h : OsHD} {b : ℕ} {args : List E} {cur tabs : E} {xs : List E
       cvOf (osBodyA h.c) σ' = [[gen ^ e, args.getD 8 0], [gen ^ e', args.getD 8 0]] ++
         (List.range h.c.levels.length).flatMap (fun i ↦ CVL i (Val.ofArgs args (.n osRate))) ++
         tailCV tabs h.Lf.fw.pairs (h.SAt h.c.levels.length) 0 (h.claimAt h.c.levels.length)
-          (cur * gen ^ (xs.length - (h.xsAt h.c.levels.length).length)) ++ CVF) := by
+          (cur * gen ^ (xs.length - (h.xsAt h.c.levels.length).length)) ++ CVF ∧ P σ' ∧
+      (∀ i < h.c.levels.length,
+        cvOf (osLevel h.c i (h.c.levels.getD i default) (osStAt h.c i)).1 σ' = CVL i (σ' (.n osRate))) ∧
+      cvOf (osTail h.c (osLvsEnd h.c)).1 σ' = tailCV tabs h.Lf.fw.pairs (h.SAt h.c.levels.length) 0
+        (h.claimAt h.c.levels.length) (cur * gen ^ (xs.length - (h.xsAt h.c.levels.length).length))) := by
   set c := h.c with hc
   set n := c.levels.length with hn
   have hS' := hS
@@ -207,8 +213,9 @@ theorem body_of {h : OsHD} {b : ℕ} {args : List E} {cur tabs : E} {xs : List E
         σ2 (.n (osZeros c)) = gen ^ (lanes0 - nl) ∧ σ2 (.n (osRest c)) = gen ^ e ∧
         AgreeBelow 9 σ0 σ2) ∧ ((osHead c).2.k ≤ (osLevels c 0 c.levels (osHead c).2).2.k ∧
         QAt h b tabs cur xs c.levels.length (osLevels c 0 c.levels (osHead c).2).2 σ2 ∧
-        ∀ i < c.levels.length, RAt h b tabs i σ2 ∧
-          cvOf (osLevel c i (c.levels.getD i default) (osStAt c i)).1 σ2 = CVL i (σ2 (.n osRate)))) ↦
+        (∀ i < c.levels.length, RAt h b tabs i σ2 ∧
+          cvOf (osLevel c i (c.levels.getD i default) (osStAt c i)).1 σ2 = CVL i (σ2 (.n osRate))) ∧
+        P σ2)) ↦
     show BlkA M H σ2 (osLevels c 0 c.levels (osHead c).2).2.k (osTail c (osLvsEnd c)).2.1.k
       (osTail c (osLvsEnd c)).1 (OutT h b tabs cur xs) from
     BlkA.of_ne (M := M) (H := H) fun ⟨C0, rd0, hH0⟩ ↦ by
@@ -241,14 +248,14 @@ theorem body_of {h : OsHD} {b : ℕ} {args : List E} {cur tabs : E} {xs : List E
       (osFinishA c (osFinSt c) (osFinTch c)).1 = osBodyA c := by
     simp only [osBodyA, osLvsEnd, osFinSt, osFinTch, List.append_assoc]
   rw [eB] at b3
-  refine ⟨_, BlkA.mono b3 fun σ' ⟨⟨⟨⟨_, hv, hzv, hRest, hag0⟩, _, hqn, hR⟩, hOT⟩, _, hFA, hFR, hFC, hCF⟩ ↦ ?_⟩
+  refine ⟨_, BlkA.mono b3 fun σ' ⟨⟨⟨⟨_, hv, hzv, hRest, hag0⟩, _, hqn, hR, hP⟩, hOT⟩, _, hFA, hFR, hFC, hCF⟩ ↦ ?_⟩
   have hOver : σ' (.n (osOver c)) = gen ^ e' := by
     have := hv 28 (by omega)
     simp only [headVals, ligNRates, List.range_succ, List.range_zero, List.map_cons, List.map_nil,
       List.cons_append, List.nil_append, List.getD_cons_succ, List.getD_cons_zero] at this
     rw [show osOver c = osB c + 11 + 28 by show osB c + 30 + 4 + 5 = _; omega]
     exact this
-  refine ⟨?_, ?_⟩
+  refine ⟨?_, ?_, hP, fun i hi ↦ (hR i hi).2, hOT.2.2.2.2.2.2.2.2.2.2⟩
   have hal : AllocsAt σ' (osBodyA c) = bufsAt c b 0 (osSizesL c).length := by
     rw [← eB, allocsAt_append, allocsAt_append, allocsAt_append, hFA, head_allocs hS' hpt hv,
       osLevels_split c 0 c.levels (osHead c).2, allocsAt_flatten, List.map_map]

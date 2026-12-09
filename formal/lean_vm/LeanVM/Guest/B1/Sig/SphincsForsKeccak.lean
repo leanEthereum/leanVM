@@ -48,14 +48,14 @@ theorem spNodeFlags_out (l : Bool) (s : ℕ) :
 
 variable {rd : Reader} {ρ : SphName → E} {P : Sphincs.PublicParameter} {idx : Sphincs.Index} {ch : ℕ}
 
-/-- **The leaf's `start` row is exact.** -/
-theorem spSecret_ok (hch : ch < spTrees) (hq : SpQP (ρ (.c 0)) (ρ (.c 1)) P 0)
+/-- **The leaf's `start` row is exact with its secret `sec`.** -/
+theorem spSecret_okV (hch : ch < spTrees) (hq : SpQP (ρ (.c 0)) (ρ (.c 1)) P 0)
     (hbase : spBase.eval ρ = word (2 ^ 40 * (idx.val / 2 ^ 8) +
       2 ^ 32 * Sphincs.AddressType.forsTree.word + idx.val % 2 ^ 8) 0)
     (hk : spFw ρ (2 * ch) < spArms) (hh : spFw ρ (2 * ch + 1) < spArms)
     (hfh : ρ (.fh ch) = word (spFw ρ (2 * ch + 1)) 0) (sec : Vector UInt8 18) (sib : ℕ → Vector UInt8 18)
     (htok : rd.TokenOf (ρ (.ftk ch 2)) (spForsState P idx ⟨ch, hch⟩ (spForsLeaf ρ ch) sec sib 0)) :
-    KOk rd ρ (spSecretCmd ρ ch) := by
+    KOkV rd ρ sec (spSecretCmd ρ ch) := by
   rw [spSecretCmd_eq]
   have hfb := spStartFlags_bits
   have hd : spStartFlags.dig = false := congrArg KeccakFlagBits.dig hfb
@@ -78,24 +78,35 @@ theorem spSecret_ok (hch : ch < spTrees) (hq : SpQP (ρ (.c 0)) (ρ (.c 1)) P 0)
     · simp only [fin8, spHalf, spForsLeaf]; norm_num; omega
   have hst : spStartFlags.start = true := congrArg KeccakFlagBits.start hfb
   have hnl : spStartFlags.nodeL = false := congrArg KeccakFlagBits.nodeL hfb
-  exact kw_start hst hpre (start_oddTail hnl _) sec
+  exact kwv_start hst hpre (start_oddTail hnl _) sec
     (kOutOk_cells (by decide) (fun h => absurd h (by decide)) (fun h => absurd h (by decide)) fun _ => htok)
 
-/-- A node row over the prefix `pre`, its children in the order of `b`. -/
+/-- **The leaf's `start` row is exact** (`spSecret_okV`). -/
+theorem spSecret_ok (hch : ch < spTrees) (hq : SpQP (ρ (.c 0)) (ρ (.c 1)) P 0)
+    (hbase : spBase.eval ρ = word (2 ^ 40 * (idx.val / 2 ^ 8) +
+      2 ^ 32 * Sphincs.AddressType.forsTree.word + idx.val % 2 ^ 8) 0)
+    (hk : spFw ρ (2 * ch) < spArms) (hh : spFw ρ (2 * ch + 1) < spArms)
+    (hfh : ρ (.fh ch) = word (spFw ρ (2 * ch + 1)) 0) (sec : Vector UInt8 18) (sib : ℕ → Vector UInt8 18)
+    (htok : rd.TokenOf (ρ (.ftk ch 2)) (spForsState P idx ⟨ch, hch⟩ (spForsLeaf ρ ch) sec sib 0)) :
+    KOk rd ρ (spSecretCmd ρ ch) :=
+  (spSecret_okV hch hq hbase hk hh hfh sec sib htok).kOk
+
+/-- A node row over the prefix `pre`, its children in the order of `b`, exact with the sibling `v`. -/
 theorem fors_node_row {X : Type} {ρ : X → E} {f : KeccakFlags} {ms os : List (Tm X)} {t : Tm X} {imm : ℕ} {pre : List UInt8}
     {b : Bool} (hpre : RowPrefix f (cellsOf f (ms.map (Tm.eval ρ))) (K.ofBits imm) pre)
     (ht : OddTail (cellsOf f (ms.map (Tm.eval ρ))) 0 (2 ^ 32)) (hR : f.nodeR = b) (hL : f.nodeL = !b)
     (prev : KeccakState) (hprev : rd.TokenOf (t.eval ρ) prev) (v : Vector UInt8 18)
-    (hout : KOutOk rd f (os.map (Tm.eval ρ))
+    (hout : KOutOk rd f (cellsOf f (ms.map (Tm.eval ρ)) 0) (os.map (Tm.eval ρ))
       (kstate pre (if b then v.toList ++ outputValue prev else outputValue prev ++ v.toList))) :
-    KOk rd ρ (.keccak ms t os imm f) := by
+    KOkV rd ρ v (.keccak ms t os imm f) := by
   cases b
-  · exact kw_nodeL hL hpre ht prev hprev v hout
-  · exact kw_nodeR hR hpre ht prev hprev v hout
+  · exact kwv_nodeL hL hpre ht prev hprev v hout
+  · exact kwv_nodeR hR hpre ht prev hprev v hout
 
-/-- **Node `z + 1`'s row of FORS tree `ch` is exact**: it continues node `z`'s state; its token names
-its own, the top row writing it at the root's window. -/
-theorem spForsSib_ok (hch : ch < spTrees) (hq : SpQP (ρ (.c 0)) (ρ (.c 1)) P 0)
+/-- **Node `z + 1`'s row of FORS tree `ch` is exact with the sibling `sib z`**: it continues node `z`'s state;
+its token names its own, the top row writing it at the root's window, its cell `0` (`c[0]`) without a low
+limb. -/
+theorem spForsSib_okV (hch : ch < spTrees) (hq : SpQP (ρ (.c 0)) (ρ (.c 1)) P 0) (hl0 : (ρ (.c 0)).limb 0 = 0)
     (hbase : spBase.eval ρ = word (2 ^ 40 * (idx.val / 2 ^ 8) +
       2 ^ 32 * Sphincs.AddressType.forsTree.word + idx.val % 2 ^ 8) 0)
     (hk : spFw ρ (2 * ch) < spArms) (hh : spFw ρ (2 * ch + 1) < spArms)
@@ -106,7 +117,7 @@ theorem spForsSib_ok (hch : ch < spTrees) (hq : SpQP (ρ (.c 0)) (ρ (.c 1)) P 0
       rd.TokenOf (ρ (.ftk ch (z + 3))) (spForsState P idx ⟨ch, hch⟩ (spForsLeaf ρ ch) sec sib (z + 1)))
     (hroot : z + 1 = spHeight →
       spRootWindow ρ ch = outputValue (spForsState P idx ⟨ch, hch⟩ (spForsLeaf ρ ch) sec sib (z + 1))) :
-    KOk rd ρ (spForsSibCmd ρ ch z) := by
+    KOkV rd ρ (sib z) (spForsSibCmd ρ ch z) := by
   have hO : z + 1 < spHeight → rd.TokenOf (ρ (.ftk ch (z + 3))) (kstate
       (spPrefix P (Sphincs.forsNodeAddress idx ⟨ch, hch⟩ (z + 1) (spForsLeaf ρ ch / 2 ^ (z + 1))))
       (if (spForsLeaf ρ ch).testBit z then (sib z).toList ++ outputValue (spForsState P idx ⟨ch, hch⟩ (spForsLeaf ρ ch) sec sib z)
@@ -224,7 +235,22 @@ theorem spForsSib_ok (hch : ch < spTrees) (hq : SpQP (ρ (.c 0)) (ρ (.c 1)) P 0
       dsimp only
       rw [e]
     exact fors_node_row hpre (spNode_oddTail f _ _) hb hb' _ hprev (sib 9)
-      (kOutOk_stream hsw (hR rfl))
+      (kOutOk_stream hsw (by rw [hc0]; exact hl0) (hR rfl))
+
+/-- **Node `z + 1`'s row of FORS tree `ch` is exact** (`spForsSib_okV`). -/
+theorem spForsSib_ok (hch : ch < spTrees) (hq : SpQP (ρ (.c 0)) (ρ (.c 1)) P 0) (hl0 : (ρ (.c 0)).limb 0 = 0)
+    (hbase : spBase.eval ρ = word (2 ^ 40 * (idx.val / 2 ^ 8) +
+      2 ^ 32 * Sphincs.AddressType.forsTree.word + idx.val % 2 ^ 8) 0)
+    (hk : spFw ρ (2 * ch) < spArms) (hh : spFw ρ (2 * ch + 1) < spArms)
+    (hfh : ρ (.fh ch) = word (spFw ρ (2 * ch + 1)) 0) (sec : Vector UInt8 18) (sib : ℕ → Vector UInt8 18)
+    {z : ℕ} (hz : z < spHeight)
+    (hprev : rd.TokenOf (ρ (.ftk ch (z + 2))) (spForsState P idx ⟨ch, hch⟩ (spForsLeaf ρ ch) sec sib z))
+    (htok : z + 1 < spHeight →
+      rd.TokenOf (ρ (.ftk ch (z + 3))) (spForsState P idx ⟨ch, hch⟩ (spForsLeaf ρ ch) sec sib (z + 1)))
+    (hroot : z + 1 = spHeight →
+      spRootWindow ρ ch = outputValue (spForsState P idx ⟨ch, hch⟩ (spForsLeaf ρ ch) sec sib (z + 1))) :
+    KOk rd ρ (spForsSibCmd ρ ch z) :=
+  (spForsSib_okV hch hq hl0 hbase hk hh hfh sec sib hz hprev htok hroot).kOk
 
 end
 end LeanVM.Guest.B1.Sig
