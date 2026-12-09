@@ -4,13 +4,15 @@ public import NativeRustcArm.XmssVerify.Codeword.Exec
 public import NativeRustc.Xmss.Swar
 
 /-!
-# `b11`'s test is `is_codeword`
+# `b5`'s test is `is_codeword`
 
-The executor's `ubfm x, k, 63` and `lsr #k` are `x >>> k` (`ubfm_lsr`, `shift_lsr`); the counts
-`countSym lowSym` and `countSym highSym` are `Swar.popLowLo` and `Swar.popHighLo` of the digest's
-two words summed (`eval_countSym`, `fromNibbles_lowSym`, `fromNibbles_highSym`); the 32-bit
-`a + (b << 1)` compared with 133 is that of the numbers (`cmp_sum`), so `b11`'s branch is taken
-exactly when the digest is not a codeword (`eval_testSym`, by `Swar.isCodeword_pop`).
+The executor's `ubfm x, k, 63` and `lsr #k` are `x >>> k` (`ubfm_lsr`, `shift_lsr`), its
+`ubfm x, 16, 15` is `x <<< 48` (`ubfm_lsl48`); the counts `countSym lowSym (maskedSym …)` and
+`countSym highSym (maskedSym …)` are the sums of `Swar.popLowLo`, `Swar.popHighLo` and
+`Swar.popMasked` of the three lanes (`eval_countSym`, `fromNibbles_lowSym`, `fromNibbles_highSym`,
+`fromNibbles_maskedSym`); the 32-bit `a + (b << 1)` compared with 147 is that of the numbers
+(`cmp_sum`), so `b5`'s branch is taken exactly when the lanes are not a codeword (`eval_testSym`,
+by `Swar.digitSum_pop`).
 -/
 
 namespace NativeRustcArm.XmssVerifyProof.Codeword
@@ -42,10 +44,18 @@ theorem shift_lsr (x : BitVec 64) (k : Nat) : UnOp.apply (.shift .LSR k) .W64 x 
   simp only [UnOp.apply, shiftW, ext_W64, low_W64]
   rfl
 
-/-- **The 32-bit test** `a + (b << 1) = 133` of two small counts. -/
-theorem cmp_sum (a b : BitVec 64) (ha : a.toNat ≤ 128) (hb : b.toNat ≤ 128) :
+/-- `ubfm x, 16, 15` (`lsl x, #48`). -/
+theorem ubfm_lsl48 (x : BitVec 64) : UnOp.apply (.ubfm 16 15) .W64 x = x <<< 48 := by
+  simp only [UnOp.apply, ext_W64, low_W64]
+  unfold evalUBFM BitVec.take
+  apply BitVec.eq_of_toNat_eq
+  simp [RegWidth.bits, MemWidth.bits, BitVec.toNat_shiftLeft, Nat.shiftLeft_eq]
+  omega
+
+/-- **The 32-bit test** `a + (b << 1) = 147` of two small counts. -/
+theorem cmp_sum (a b : BitVec 64) (ha : a.toNat ≤ 192) (hb : b.toNat ≤ 192) :
     CmpOp.apply .eq .W32 (BinOp.apply .add .W32 a (UnOp.apply (.shift .LSL 1) .W32 b))
-      (BitVec.ofNat 64 133) = (a.toNat + 2 * b.toNat == 133) := by
+      (BitVec.ofNat 64 147) = (a.toNat + 2 * b.toNat == 147) := by
   simp only [CmpOp.apply, BinOp.apply, UnOp.apply, shiftW, low_W32, ext_W32]
   have e : ∀ x y : BitVec 32, (x == y) = (x.toNat == y.toNat) := fun x y ↦ by
     by_cases h : x = y
@@ -74,47 +84,75 @@ theorem eval_top' (env : Env) (s : Sym) :
   rw [Sym.eval, shift_lsr, eval_sumSym]
   rfl
 
-/-- The even bits' count of a word, as `b11` computes it. -/
+/-- The even bits' count of a word, as `b5` computes it for `A` and `B`. -/
 theorem fromNibbles_lowSym (env : Env) (x : Sym) :
     fromNibbles ((lowSym x).eval env) = popLowLo (x.eval env) := by
   simp only [lowSym, Sym.eval, BinOp.apply, ubfm_lsr _ (show 2 < 64 by decide), ext_W64, low_W64]
   rfl
 
-/-- The odd bits' count of a word, as `b11` computes it. -/
+/-- The odd bits' count of a word, as `b5` computes it for `A` and `B`. -/
 theorem fromNibbles_highSym (env : Env) (x : Sym) :
     fromNibbles ((highSym x).eval env) = popHighLo (x.eval env) := by
-  simp only [highSym, Sym.eval, BinOp.apply, ubfm_lsr _ (show 2 < 64 by decide), shift_lsr,
-    ext_W64, low_W64]
+  simp only [highSym, pairsSym, Sym.eval, BinOp.apply, ubfm_lsr _ (show 2 < 64 by decide),
+    shift_lsr, ext_W64, low_W64]
   rfl
 
-/-- A count of the digest's two words: the sum of the words'. -/
-theorem eval_countSym (env : Env) (f : Sym → Sym) :
-    (countSym f).eval env =
-      fromNibbles ((f (.load 0 2704 8)).eval env) + fromNibbles ((f (.load 0 2712 8)).eval env) := by
-  rw [countSym, Sym.eval, BinOp.apply, eval_top, eval_top', low_W64, low_W64, ext_W64]
+/-- The count of a word's bits under a mask, as `b5` computes it for the third lane. -/
+theorem fromNibbles_maskedSym (env : Env) (c : Nat) (x : Sym) :
+    fromNibbles ((maskedSym c x).eval env) = popMasked (BitVec.ofNat 64 c) (x.eval env) := by
+  simp only [maskedSym, pairsSym, Sym.eval, BinOp.apply, ubfm_lsr _ (show 2 < 64 by decide),
+    ubfm_lsr _ (show 1 < 64 by decide), ext_W64, low_W64]
+  rfl
 
-/-- **`b11`'s branch**: taken exactly when the digest `2⁶⁴ hi + lo` is not a codeword. -/
+/-- A count of the three lanes: the sum of the lanes'. -/
+theorem eval_countSym (env : Env) (f g : Sym → Sym) :
+    (countSym f g).eval env =
+      fromNibbles ((f (.load 0 5088 8)).eval env) + fromNibbles ((f (.load 0 5080 8)).eval env) +
+        fromNibbles ((g laneC).eval env) := by
+  rw [countSym, Sym.eval, BinOp.apply, Sym.eval, BinOp.apply, eval_top, eval_top', eval_top',
+    low_W64, low_W64, low_W64, low_W64, ext_W64, ext_W64]
+
+/-- **`b5`'s branch**: taken exactly when the lanes `A`, `B` and the 16 bits at `5096` are not a
+codeword. -/
 theorem eval_testSym (env : Env) : testSym.eval env =
-    !isCodeword (2 ^ 64 * (env.load 0 2712 8).toNat + (env.load 0 2704 8).toNat) := by
-  have hl := eval_countSym env lowSym
-  have hh := eval_countSym env highSym
-  rw [fromNibbles_lowSym, fromNibbles_lowSym] at hl
-  rw [fromNibbles_highSym, fromNibbles_highSym] at hh
-  simp only [Sym.eval] at hl hh
-  set lo := env.load 0 2704 8
-  set hi := env.load 0 2712 8
-  have b1 := pop_le (lo.toNat &&& 0x5555555555555555) 64
-  have b2 := pop_le (hi.toNat &&& 0x5555555555555555) 64
-  have b3 := pop_le (lo.toNat &&& 0xaaaaaaaaaaaaaaaa) 64
-  have b4 := pop_le (hi.toNat &&& 0xaaaaaaaaaaaaaaaa) 64
-  have s1 : (popLowLo lo + popLowLo hi).toNat =
-      pop (lo.toNat &&& 0x5555555555555555) 64 + pop (hi.toNat &&& 0x5555555555555555) 64 := by
-    rw [BitVec.toNat_add, popLowLo_toNat, popLowLo_toNat, Nat.mod_eq_of_lt (by omega)]
-  have s2 : (popHighLo lo + popHighLo hi).toNat =
-      pop (lo.toNat &&& 0xaaaaaaaaaaaaaaaa) 64 + pop (hi.toNat &&& 0xaaaaaaaaaaaaaaaa) 64 := by
-    rw [BitVec.toNat_add, popHighLo_toNat, popHighLo_toNat, Nat.mod_eq_of_lt (by omega)]
-  rw [isCodeword_pop, testSym, SBool.eval, SBool.eval, Sym.eval, Sym.eval, Sym.eval, hl, hh,
-    cmp_sum _ _ (by omega) (by omega), s1, s2]
+    !isCodeword [.ofBitVec (env.load 0 5080 8), .ofBitVec (env.load 0 5088 8),
+      .ofBitVec (env.load 0 5096 2)] := by
+  have hl := eval_countSym env lowSym (maskedSym 0x5555555555555555)
+  have hh := eval_countSym env highSym (maskedSym 0xaaaaaaaaaaaaaaaa)
+  rw [fromNibbles_lowSym, fromNibbles_lowSym, fromNibbles_maskedSym] at hl
+  rw [fromNibbles_highSym, fromNibbles_highSym, fromNibbles_maskedSym] at hh
+  have hC : laneC.eval env = env.load 0 5096 2 <<< 48 := by
+    rw [laneC, Sym.eval, ubfm_lsl48]
+    rfl
+  simp only [Sym.eval, hC] at hl hh
+  set a := env.load 0 5080 8
+  set b := env.load 0 5088 8
+  set c := env.load 0 5096 2 <<< 48
+  have hc : ((UInt64.ofBitVec (env.load 0 5096 2)) <<< 48).toNat = c.toNat := by
+    simp [c, UInt64.toNat_shiftLeft, BitVec.toNat_shiftLeft]
+  have b1 := pop_le (a.toNat &&& 0x5555555555555555) 64
+  have b2 := pop_le (b.toNat &&& 0x5555555555555555) 64
+  have b3 := pop_le (c.toNat &&& 0x5555555555555555) 64
+  have b4 := pop_le (a.toNat &&& 0xaaaaaaaaaaaaaaaa) 64
+  have b5 := pop_le (b.toNat &&& 0xaaaaaaaaaaaaaaaa) 64
+  have b6 := pop_le (c.toNat &&& 0xaaaaaaaaaaaaaaaa) 64
+  have s1 : (popLowLo b + popLowLo a + popMasked (BitVec.ofNat 64 0x5555555555555555) c).toNat =
+      pop (b.toNat &&& 0x5555555555555555) 64 + pop (a.toNat &&& 0x5555555555555555) 64 +
+        pop (c.toNat &&& 0x5555555555555555) 64 := by
+    rw [BitVec.toNat_add, BitVec.toNat_add, popLowLo_toNat, popLowLo_toNat,
+      show BitVec.ofNat 64 0x5555555555555555 = m55 from rfl, popMasked_low,
+      Nat.mod_eq_of_lt (by omega), Nat.mod_eq_of_lt (by omega)]
+  have s2 : (popHighLo b + popHighLo a + popMasked (BitVec.ofNat 64 0xaaaaaaaaaaaaaaaa) c).toNat =
+      pop (b.toNat &&& 0xaaaaaaaaaaaaaaaa) 64 + pop (a.toNat &&& 0xaaaaaaaaaaaaaaaa) 64 +
+        pop (c.toNat &&& 0xaaaaaaaaaaaaaaaa) 64 := by
+    rw [BitVec.toNat_add, BitVec.toNat_add, popHighLo_toNat, popHighLo_toNat,
+      show BitVec.ofNat 64 0xaaaaaaaaaaaaaaaa = maa from rfl, popMasked_high,
+      Nat.mod_eq_of_lt (by omega), Nat.mod_eq_of_lt (by omega)]
+  rw [testSym, SBool.eval, SBool.eval, Sym.eval, Sym.eval, Sym.eval, hl, hh,
+    cmp_sum _ _ (by omega) (by omega), s1, s2, isCodeword, digitSum_pop, digitSum_pop,
+    digitSum_pop, hc, UInt64.toNat_ofBitVec, UInt64.toNat_ofBitVec,
+    show ∀ p q r s t u : Nat, q + p + r + 2 * (t + s + u) = p + 2 * s + (q + 2 * t) + (r + 2 * u)
+      from fun _ _ _ _ _ _ ↦ by ring]
 
 end
 

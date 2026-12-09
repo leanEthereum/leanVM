@@ -6,11 +6,12 @@ public import Mathlib.Algebra.Order.BigOperators.Group.Finset
 /-!
 # `is_codeword`'s bit counts as rustc computes them
 
-rustc computes `is_codeword`'s two `u128::count_ones` on the digest's two 64-bit halves `lo`,
-`hi` with SWAR popcounts: masks, shifts within bytes, the sum of each byte's count, and the bytes
-summed by a multiplication by `0x0101…01`. `is_codeword` is a test of the counts of each half's
-even and odd bits (`isCodeword_pop`), and this module proves rustc's popcounts those counts
-(`popLowLo_toNat`, `fromPairs_low`, `popHighLo_toNat`, `fromPairs_high`).
+rustc computes `is_codeword`'s `count_ones` of each 64-bit lane's even bits (`w & LOW`) and odd
+bits (`w & !LOW`) with SWAR popcounts: masks, shifts within bytes, the sum of each byte's count,
+and the bytes summed by a multiplication by `0x0101…01`. `digit_sum` is the count of a lane's even
+bits plus twice its odd bits' (`digitSum_pop`), and this module proves rustc's popcounts those
+counts in each form they take (`popLowLo_toNat`, `fromPairs_low`, `popHighLo_toNat`,
+`fromPairs_high`, `popMasked_low`, `popMasked_high`).
 
 The proofs read a 64-bit value as eight byte lanes (`lanes`): masks and shifts of lanes act on
 each lane (`testBit_lanes`), sums and differences without carries or borrows are lane-wise
@@ -466,6 +467,73 @@ theorem fromPairs_high (x : BitVec 64) :
   · exact fun j _ ↦ lt_of_le_of_lt (Nat.sub_le _ _) (and_lt256 _ (by decide))
   · exact fun j _ ↦ ⟨(byte_highPairs _ (hb j)).2.2.1, (byte_highPairs _ (hb j)).2.2.2.1⟩
 
+/-! ## The third lane's form -/
+
+/-- `0x5555…`. -/
+def m55 : BitVec 64 := 0x5555555555555555#64
+
+/-- The count of `x`'s bits under the mask `c` in the form `y - ((y >> 1) & 0x5555…)` of
+`y = x & c`, then `fromPairs`. -/
+def popMasked (c x : BitVec 64) : BitVec 64 := fromPairs ((x &&& c) - (((x &&& c) >>> 1) &&& m55))
+
+theorem testBit_m55 : ∀ i < 64, (0x5555555555555555 : Nat).testBit i = decide (i % 2 = 0) := by
+  decide +kernel
+
+theorem testBit_maa : ∀ i < 64, (0xaaaaaaaaaaaaaaaa : Nat).testBit i = decide (i % 2 = 1) := by
+  decide +kernel
+
+/-- The even bits moved down a place have none left on an even bit. -/
+theorem shr_and_low (x : BitVec 64) : ((x &&& m55) >>> 1) &&& m55 = 0#64 := by
+  have key : ∀ i, ((0x5555555555555555 : Nat).testBit (1 + i) &&
+      (0x5555555555555555 : Nat).testBit i) = false := fun i ↦ by
+    by_cases hi : i < 63
+    · rw [testBit_m55 _ (by omega), testBit_m55 _ (by omega)]
+      simp only [Bool.and_eq_false_iff, decide_eq_false_iff_not]
+      omega
+    · rw [Nat.testBit_lt_two_pow (lt_of_lt_of_le (by decide : (0x5555555555555555 : Nat) < 2 ^ 64)
+        (Nat.pow_le_pow_right (by omega) (by omega)))]
+      rfl
+  apply BitVec.eq_of_toNat_eq
+  apply Nat.eq_of_testBit_eq
+  intro i
+  rw [BitVec.toNat_and, BitVec.toNat_ushiftRight, BitVec.toNat_and, Nat.testBit_and,
+    Nat.testBit_shiftRight, Nat.testBit_and, show m55.toNat = 0x5555555555555555 from rfl,
+    BitVec.toNat_ofNat, Nat.zero_mod, Nat.zero_testBit, Bool.and_assoc, key, Bool.and_false]
+
+/-- The odd bits moved down a place are on even bits. -/
+theorem shr_and_high (x : BitVec 64) : ((x &&& maa) >>> 1) &&& m55 = (x &&& maa) >>> 1 := by
+  have key : ∀ i, (0xaaaaaaaaaaaaaaaa : Nat).testBit (1 + i) = true →
+      (0x5555555555555555 : Nat).testBit i = true := fun i h ↦ by
+    by_cases hi : i < 63
+    · rw [testBit_maa _ (by omega)] at h
+      rw [testBit_m55 _ (by omega)]
+      simp at h ⊢
+      omega
+    · rw [Nat.testBit_lt_two_pow (lt_of_lt_of_le (by decide : (0xaaaaaaaaaaaaaaaa : Nat) < 2 ^ 64)
+        (Nat.pow_le_pow_right (by omega) (by omega)))] at h
+      exact absurd h Bool.false_ne_true
+  apply BitVec.eq_of_toNat_eq
+  apply Nat.eq_of_testBit_eq
+  intro i
+  rw [BitVec.toNat_and, BitVec.toNat_ushiftRight, BitVec.toNat_and, Nat.testBit_and,
+    Nat.testBit_shiftRight, Nat.testBit_and, show m55.toNat = 0x5555555555555555 from rfl,
+    show maa.toNat = 0xaaaaaaaaaaaaaaaa from rfl]
+  cases h : (0xaaaaaaaaaaaaaaaa : Nat).testBit (1 + i)
+  · simp
+  · simp [key i h]
+
+/-- **`popMasked` of the even bits**: their count. -/
+theorem popMasked_low (x : BitVec 64) :
+    (popMasked m55 x).toNat = pop (x.toNat &&& 0x5555555555555555) 64 := by
+  rw [popMasked, shr_and_low, BitVec.sub_zero]
+  exact fromPairs_low x
+
+/-- **`popMasked` of the odd bits**: their count. -/
+theorem popMasked_high (x : BitVec 64) :
+    (popMasked maa x).toNat = pop (x.toNat &&& 0xaaaaaaaaaaaaaaaa) 64 := by
+  rw [popMasked, shr_and_high]
+  exact fromPairs_high x
+
 /-! ## `is_codeword` -/
 
 theorem pop_le (x n : Nat) : pop x n ≤ n := by
@@ -474,30 +542,15 @@ theorem pop_le (x n : Nat) : pop x n ≤ n := by
         Finset.sum_le_sum fun i _ ↦ Bool.toNat_le _
     _ = n := by simp
 
-theorem low_split : low = 2 ^ 64 * 0x5555555555555555 + 0x5555555555555555 := by decide +kernel
-
-theorem notLow_split : notLow = 2 ^ 64 * 0xaaaaaaaaaaaaaaaa + 0xaaaaaaaaaaaaaaaa := by
-  decide +kernel
-
 theorem popHighLo_toNat (lo : BitVec 64) :
     (popHighLo lo).toNat = pop (lo.toNat &&& 0xaaaaaaaaaaaaaaaa) 64 := fromPairs_high lo
 
-/-- **`is_codeword` of the digest whose halves are `lo` and `hi`**: the counts of the even and
-the odd bits of each half. -/
-theorem isCodeword_pop (lo hi : BitVec 64) :
-    isCodeword (2 ^ 64 * hi.toNat + lo.toNat) =
-      (pop (lo.toNat &&& 0x5555555555555555) 64 + pop (hi.toNat &&& 0x5555555555555555) 64 +
-        2 * (pop (lo.toNat &&& 0xaaaaaaaaaaaaaaaa) 64 + pop (hi.toNat &&& 0xaaaaaaaaaaaaaaaa) 64) == 133) := by
-  have hlo := lo.isLt
-  unfold isCodeword countOnes
-  rw [low_split, notLow_split, and_split hlo (by decide), and_split hlo (by decide)]
-  have h1 := pop_split (w := 64) (h := hi.toNat &&& 0x5555555555555555)
-    (Nat.and_lt_two_pow 0x5555555555555555 hlo) 64
-  have h2 := pop_split (w := 64) (h := hi.toNat &&& 0xaaaaaaaaaaaaaaaa)
-    (Nat.and_lt_two_pow 0xaaaaaaaaaaaaaaaa hlo) 64
-  rw [Nat.and_comm 0x5555555555555555, Nat.and_comm 0xaaaaaaaaaaaaaaaa] at *
-  simp only [pop, Nat.reduceAdd] at h1 h2
-  rw [h1, h2]
-  simp only [pop]
+/-- **`digit_sum`** of a lane: the count of its even bits plus twice its odd bits'. -/
+theorem digitSum_pop (w : UInt64) :
+    digitSum w = pop (w.toNat &&& 0x5555555555555555) 64 +
+      2 * pop (w.toNat &&& 0xaaaaaaaaaaaaaaaa) 64 := by
+  rw [digitSum, countOnes, countOnes, UInt64.toNat_and, UInt64.toNat_and,
+    show (~~~low).toNat = 0xaaaaaaaaaaaaaaaa from rfl]
+  rfl
 
 end NativeRustc.Xmss.Swar

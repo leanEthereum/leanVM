@@ -3,12 +3,12 @@ module
 public import NativeRustcArm.XmssVerify.Codeword.Digits
 
 /-!
-# The digits' loop `b13`
+# The digits' loop `b7`
 
-`b13` (`.LXmssVerify_4`) runs 16 turns; turn `j` writes the digits `4 j .. 4 j + 3` of the
-digest `2⁶⁴ hi + lo` at the frame's `2640 + 4 j ..` and writes nothing else (`loopOk_all`).
-`AtDigits` is the state at turn `j`; `loop_step` runs one turn, `loop_run` the remaining ones: at
-`b14` the 64 digits `digits (2⁶⁴ hi + lo)` are at `2640` (`digitsPre_64`).
+`b7` (`.LXmssVerify_4`) runs 18 turns; turn `j` writes the four digits of the digest's byte `j` at
+the frame's `3256 + 4 j ..` and writes nothing else (`loopOk_all`). `AtDigits` is the state at
+turn `j`; `loop_step` runs one turn, `loop_run` the remaining ones: at `b8` the 72 digits
+`digits r.digest` are at `3256` (`digitsPre_72`).
 -/
 
 namespace NativeRustcArm.XmssVerifyProof.Codeword
@@ -17,22 +17,17 @@ open NativeRustc NativeRustc.Xmss NativeRustcArm.Sym NativeRustcArm.Xmss.XmssVer
 
 @[expose] public section
 
-/-- Digit `i` of the number `D`, the byte `digits D` holds. -/
-def digitByte (D i : Nat) : UInt8 := UInt8.ofNat (D >>> (2 * i) &&& 3)
-
-/-- The first `n` digits of `D`. -/
-def digitsPre (D n : Nat) : List UInt8 := (List.range n).map (digitByte D)
-
-/-- **At turn `j` of the digits' loop** (`b13`) of the digest `2⁶⁴ hi + lo`: the frame, the
-inputs, the path's address and `e` at `0` and `8`, the first `4 j` digits at `2640`; X8, X9 the
-digest's words, X11 `hi << 1`, X10 `8 j`, X12 the frame's `2641 + 4 j`, X25 `base + 4528`, X26
-the key. -/
-def AtDigits (r : Run) (lo hi : BitVec 64) (j : Nat) (m : MachineData) : Prop :=
-  r.Frame m ∧ r.Inputs m ∧ r.WordAt m 0 (r.addr 1084) ∧ r.WordAt m 8 r.e.toUInt64 ∧
-    BytesAt m.dmem (r.off 2640) (digitsPre (2 ^ 64 * hi.toNat + lo.toNat) (4 * j)) ∧
-    Run.RegIs m .X8 hi ∧ Run.RegIs m .X9 lo ∧ Run.RegIs m .X11 (hi <<< 1) ∧
-    Run.RegIs m .X10 (BitVec.ofNat 64 (8 * j)) ∧ Run.RegIs m .X12 (r.off (2641 + 4 * j)) ∧
-    Run.RegIs m .X25 (r.off 4528) ∧ Run.RegIs m .X26 (r.off 16)
+/-- **At turn `j` of the digits' loop** (`b7`): the frame, the inputs, the digest at `5080`, `e` at
+`0`, the chain values' address at `8`, `e` big-endian at `20`, the first `4 j` digits at `3256`;
+X8 the frame's `3259 + 4 j`, X9 `5080 + j`, X10 `72 - 4 j`, X23 `base + 5056`, X28
+`base + 3256`. -/
+def AtDigits (r : Run) (j : Nat) (m : MachineData) : Prop :=
+  r.Frame m ∧ r.Inputs m ∧ BytesAt m.dmem (r.off 5080) r.digest ∧ r.WordAt m 0 r.e.toUInt64 ∧
+    r.WordAt m 8 (r.addr 640) ∧ BytesAt m.dmem (r.off 20) (be32 r.e) ∧
+    BytesAt m.dmem (r.off 3256) (digitsPre r.digest (4 * j)) ∧
+    Run.RegIs m .X8 (r.off (3259 + 4 * j)) ∧ Run.RegIs m .X9 (r.off (5080 + j)) ∧
+    Run.RegIs m .X10 (BitVec.ofNat 64 (72 - 4 * j)) ∧ Run.RegIs m .X23 (r.off 5056) ∧
+    Run.RegIs m .X28 (r.off 3256)
 
 end
 
@@ -41,40 +36,29 @@ public section
 -- One declaration at a time, to bound the memory of this module's kernel checks, as the generated modules do (`RustcIngest.Core.sequential`).
 set_option Elab.async false
 
-theorem length_digitsPre (D n : Nat) : (digitsPre D n).length = n := by simp [digitsPre]
-
-theorem digitsPre_succ (D j : Nat) : digitsPre D (4 * (j + 1)) =
-    digitsPre D (4 * j) ++ (List.range 4).map fun t ↦ digitByte D (4 * j + t) := by
-  rw [digitsPre, show 4 * (j + 1) = 4 * j + 4 by ring, List.range_add, List.map_append,
-    List.map_map]
-  rfl
-
-/-- All the digits. -/
-theorem digitsPre_64 (D : Nat) : digitsPre D 64 = digits D := rfl
-
 /-- Turn `j`'s write of digit `4 j + t`. -/
 theorem findWrite_loopWrites (j t : Nat) (ht : t < 4) :
-    findWrite 0 (2640 + 4 * j + t) (loopWrites j) = some (digitSym (8 * j + 2 * t), 0) := by
-  interval_cases t <;> simp [findWrite, loopWrites]
+    findWrite 0 (3256 + 4 * j + t) (loopWrites j) =
+      some (digitSym t (.load 0 (5080 + j) 1), 0) := by
+  interval_cases t <;> simp [findWrite, loopWrites, List.range_succ]
 
 section
 variable {r : Run} [Labels]
 
-/-- **The inputs are kept** by a block that writes nothing in the frame's `16 .. 1616`. -/
+/-- **The inputs are kept** by a block that writes nothing in the frame's `24 .. 1958`. -/
 theorem inputs_kept (hpre : r.Pre) {m m' : MachineData} {S : SState}
-    (hm : Match (r.env m) S m') (hwf : (r.env m).WF) (hn : Run.noWriteIn S 16 1600 = true)
+    (hm : Match (r.env m) S m') (hwf : (r.env m).WF) (hn : Run.noWriteIn S 24 1934 = true)
     (h : r.Inputs m) : r.Inputs m' := by
-  have hs : (sigMem r.sig).length = 1556 := SigMemBytes.length_sigMem r.sigB r.hsig
   refine ⟨r.bytesAt_kept hpre hm hwf (by rw [r.hpk]; omega) h.1 ?_,
-    r.bytesAt_kept hpre hm hwf (by rw [hs]; omega) h.2 ?_⟩
+    r.bytesAt_kept hpre hm hwf (by rw [length_sigMem']; omega) h.2 ?_⟩
   · rw [r.hpk]
     exact noWriteIn_mono hn le_rfl (by omega)
-  · rw [hs]
+  · rw [length_sigMem']
     exact noWriteIn_mono hn (by omega) (by omega)
 
 /-- **A word of the frame is kept** by a block that does not write it. -/
 theorem wordAt_kept (hpre : r.Pre) {m m' : MachineData} {S : SState}
-    (hm : Match (r.env m) S m') (hwf : (r.env m).WF) {o : Nat} {v : UInt64} (ho : o + 8 ≤ 4784)
+    (hm : Match (r.env m) S m') (hwf : (r.env m).WF) {o : Nat} {v : UInt64} (ho : o + 8 ≤ 5664)
     (hn : Run.noWriteIn S o 8 = true) (h : r.WordAt m o v) : r.WordAt m' o v :=
   r.bytesAt_kept hpre hm hwf (by rw [length_wordBytes]; exact ho) h
     (by rw [length_wordBytes]; exact hn)
@@ -84,86 +68,91 @@ omit [Labels] in
 theorem env_regs (m : MachineData) (y : XReg) : (r.env m).regs y = (m.regs.getXReg y).toBitVec :=
   rfl
 
-/-- **Turn `j`'s digits**: the four bytes at `2640 + 4 j` are the digits `4 j .. 4 j + 3`. -/
+/-- **Turn `j`'s digits**: the four bytes at `3256 + 4 j` are the digits `4 j .. 4 j + 3`. -/
 theorem digits_turn {m m' : MachineData} {S : SState} (hm : Match (r.env m) S m') {j : Nat}
-    (hj : j < 16) (hS : S.mem = loopWrites j) {lo hi : BitVec 64} (h8 : Run.RegIs m .X8 hi)
-    (h9 : Run.RegIs m .X9 lo) (h11 : Run.RegIs m .X11 (hi <<< 1)) :
-    BytesAt m'.dmem (r.off (2640 + 4 * j))
-      ((List.range 4).map fun t ↦ digitByte (2 ^ 64 * hi.toNat + lo.toNat) (4 * j + t)) := by
+    (hj : j < 18) (hS : S.mem = loopWrites j) (hD : BytesAt m.dmem (r.off 5080) r.digest) :
+    BytesAt m'.dmem (r.off (3256 + 4 * j))
+      ((List.range 4).map fun t ↦ digit r.digest (4 * j + t)) := by
   intro t ht
   simp only [List.length_map, List.length_range] at ht
-  have h11' : (r.env m).regs .X11 = (r.env m).regs .X8 <<< 1 := by
-    rw [env_regs, env_regs, h11, h8]
-  rw [r.off_add, show r.off (2640 + 4 * j + t) = r.base + BitVec.ofNat 64 (2640 + 4 * j + t) from rfl,
-    hm.mem 0 r.base 4784 rfl _ (by omega)]
+  rw [r.off_add, show r.off (3256 + 4 * j + t) = r.base + BitVec.ofNat 64 (3256 + 4 * j + t) from rfl,
+    hm.mem 0 r.base 5664 rfl _ (by omega)]
   simp only [memByte, hS, findWrite_loopWrites j t ht, List.getElem_map, List.getElem_range]
   apply congrArg some
-  rw [byteOf, Nat.mul_zero, Nat.pow_zero, Nat.div_one, eval_digitSym _ h11' (by omega) (by omega),
-    env_regs, env_regs, h8, h9, digitByte, show (3 : Nat) = 2 ^ 2 - 1 from rfl,
-    Nat.and_two_pow_sub_one_eq_mod, Nat.mul_comm (2 ^ 64), show 8 * j + 2 * t = 2 * (4 * j + t) by ring]
+  rw [byteOf_digitSym _ (L := .load 0 (5080 + j) 1) (b := r.digest.getD j 0)
+      (load_digest_byte r hD (by omega)) ht, digit,
+    show (4 * j + t) / 4 = j by omega, show (4 * j + t) % 4 = t by omega]
 
 end
 
 variable [NativeRustcArm.Host]
 
 /-- **A turn of the loop**: turn `j` writes the digits `4 j .. 4 j + 3`, and goes back to the
-loop's head, or on to `b14` after the last. -/
-theorem loop_step (r : Run) (hp : Placed Xmss.XmssVerify.code r.k) (hpre : r.Pre)
-    {lo hi : BitVec 64} {j : Nat} (hj : j < 16) (m : MachineData) (h : AtDigits r lo hi j m) :
+loop's head, or on to `b8` after the last. -/
+theorem loop_step (r : Run) (hp : Placed Xmss.XmssVerify.code r.k) (hpre : r.Pre) {j : Nat}
+    (hj : j < 18) (m : MachineData) (h : AtDigits r j m) :
     Eventually (step1 NativeRustcArm.Host.exe) (fun st ↦
-      st.pc = (if j + 1 = 16 then r.pc b14Offset else r.pc b13Offset) ∧
-        AtDigits r lo hi (j + 1) st.data) ⟨m, r.pc b13Offset⟩ := by
-  obtain ⟨hF, hI, hW0, hW8, hD, h8, h9, h11, h10, h12, h25, h26⟩ := h
+      st.pc = (if j + 1 = 18 then r.pc b8Offset else r.pc b7Offset) ∧
+        AtDigits r (j + 1) st.data) ⟨m, r.pc b7Offset⟩ := by
+  obtain ⟨hF, hI, hD, hW0, hW8, hE, hX, h8, h9, h10, h23, h28⟩ := h
   have hok := loopOk_all j hj
   rw [loopOk] at hok
-  rcases hx : exec b13 (loopInit j) with _ | ⟨S, x⟩
+  rcases hx : exec b7 (loopInit j) with _ | ⟨S, x⟩
   · rw [hx] at hok
     exact absurd hok Bool.false_ne_true
   rw [hx] at hok
   simp only [Bool.and_eq_true, beq_iff_eq, List.all_cons, List.all_nil, Bool.and_true,
     and_assoc] at hok
-  obtain ⟨rfl, hs10, hs12, hs8, hs9, hs11, hs25, hs26, hs29, hsp, hmem, hnw, hfw⟩ := hok
+  obtain ⟨rfl, hs8, hs9, hs10, hs23, hs28, hs29, hsp, hmem, hnlo, hnhi, hfw⟩ := hok
   have hwf := r.frame_wf hpre hF (fun _ ↦ 0)
   have hm := r.match_frame hpre hF (vars := fun _ ↦ 0)
-    (known := [(.X10, .lit (8 * j)), (.X12, .ptr 0 ((2641 + 4 * j : Nat) : Int)),
-      (.X29, .ptr 0 4688)]) (labels := []) (bounds := []) (aliases := [])
-    ⟨known_lit h10, known_ptr h12, hF.2.1, trivial⟩ trivial trivial trivial
-  refine blk r hp b13_in_code (List.cons_ne_nil _ _) hx hwf hm fun st hm' hpc ↦ .done _ ⟨?_, ?_⟩
-  · rw [pc_cond hpc, b13_next]
-    by_cases hj1 : j + 1 = 16
+    (known := [(.X8, .ptr 0 ((3259 + 4 * j : Nat) : Int)), (.X9, .ptr 0 ((5080 + j : Nat) : Int)),
+      (.X10, .lit (72 - 4 * j)), (.X29, .ptr 0 5568)]) (labels := []) (bounds := [])
+    (aliases := []) ⟨known_ptr h8, known_ptr h9, known_lit h10, hF.2.1, trivial⟩ trivial trivial
+    trivial
+  refine blk r hp b7_in_code (List.cons_ne_nil _ _) hx hwf hm fun st hm' hpc ↦ .done _ ⟨?_, ?_⟩
+  · rw [pc_cond hpc, b7_next]
+    by_cases hj1 : j + 1 = 18
     · simp [SBool.eval, hj1]
-    · simp only [SBool.eval, hj1, bne_iff_ne, ne_eq, not_false_eq_true,
-        ↓reduceIte]
-      exact labelAt r hp b13_in_code rfl
-  have hD' : BytesAt st.data.dmem (r.off 2640)
-      (digitsPre (2 ^ 64 * hi.toNat + lo.toNat) (4 * (j + 1))) := by
+    · simp only [SBool.eval, hj1, bne_iff_ne, ne_eq, not_false_eq_true, ↓reduceIte]
+      exact labelAt r hp b7_in_code rfl
+  have hlo : ∀ {o n : Nat}, o + n ≤ 3256 + 4 * j → Run.noWriteIn S o n = true :=
+    fun h ↦ noWriteIn_mono hnlo (Nat.zero_le _) (by omega)
+  have hhi : ∀ {o n : Nat}, 3260 + 4 * j ≤ o → o + n ≤ 5664 → Run.noWriteIn S o n = true :=
+    fun h1 h2 ↦ noWriteIn_mono hnhi h1 (by omega)
+  have hX' : BytesAt st.data.dmem (r.off 3256) (digitsPre r.digest (4 * (j + 1))) := by
     rw [digitsPre_succ]
-    refine BytesAt.cat (r.bytesAt_kept hpre hm' hwf (by rw [length_digitsPre]; omega) hD
-      (by rw [length_digitsPre]; exact noWriteIn_mono hnw (by omega) (by omega)))
-      (digits_turn hm' hj hmem h8 h9 h11) (by rw [length_digitsPre])
+    refine BytesAt.cat (r.bytesAt_kept hpre hm' hwf (by rw [length_digitsPre]; omega) hX
+      (by rw [length_digitsPre]; exact hlo (by omega)))
+      (digits_turn hm' hj hmem hD) (by rw [length_digitsPre])
   refine ⟨Run.Frame.of_match r hpre hF hm' hwf hsp hs29 hfw,
-    inputs_kept hpre hm' hwf (noWriteIn_mono hnw (by omega) (by omega)) hI,
-    wordAt_kept hpre hm' hwf (by omega) (noWriteIn_mono hnw le_rfl (by omega)) hW0,
-    wordAt_kept hpre hm' hwf (by omega) (noWriteIn_mono hnw (by omega) (by omega)) hW8, hD',
-    regIs_reg hm' hs8 h8, regIs_reg hm' hs9 h9, regIs_reg hm' hs11 h11, ?_, ?_,
-    regIs_reg hm' hs25 h25, regIs_reg hm' hs26 h26⟩
-  · rw [show 8 * (j + 1) = 8 * j + 8 by ring]
+    inputs_kept hpre hm' hwf (hlo (by omega)) hI,
+    r.bytesAt_kept hpre hm' hwf (by rw [length_digest]; omega) hD
+      (by rw [length_digest]; exact hhi (by omega) (by omega)),
+    wordAt_kept hpre hm' hwf (by omega) (hlo (by omega)) hW0,
+    wordAt_kept hpre hm' hwf (by omega) (hlo (by omega)) hW8,
+    r.bytesAt_kept hpre hm' hwf (by rw [length_be32]; omega) hE
+      (by rw [length_be32]; exact hlo (by omega)), hX', ?_, ?_, ?_,
+    regIs_reg hm' hs23 h23, regIs_reg hm' hs28 h28⟩
+  · rw [show 3259 + 4 * (j + 1) = 3263 + 4 * j by ring]
+    exact regIs_ptr hm' hs8
+  · rw [show 5080 + (j + 1) = 5081 + j by ring]
+    exact regIs_ptr hm' hs9
+  · rw [show 72 - 4 * (j + 1) = 68 - 4 * j by omega]
     exact regIs_lit hm' hs10
-  · rw [show 2641 + 4 * (j + 1) = 2645 + 4 * j by ring]
-    exact regIs_ptr hm' hs12
 
-/-- **The loop**: from turn `j < 16`, the machine reaches `b14` with the 64 digits at `2640`. -/
-theorem loop_run (r : Run) (hp : Placed Xmss.XmssVerify.code r.k) (hpre : r.Pre)
-    {lo hi : BitVec 64} : ∀ n j, j + n = 16 → 0 < n → ∀ m, AtDigits r lo hi j m →
+/-- **The loop**: from turn `j < 18`, the machine reaches `b8` with the 72 digits at `3256`. -/
+theorem loop_run (r : Run) (hp : Placed Xmss.XmssVerify.code r.k) (hpre : r.Pre) :
+    ∀ n j, j + n = 18 → 0 < n → ∀ m, AtDigits r j m →
       Eventually (step1 NativeRustcArm.Host.exe)
-        (fun st ↦ st.pc = r.pc b14Offset ∧ AtDigits r lo hi 16 st.data) ⟨m, r.pc b13Offset⟩ := by
+        (fun st ↦ st.pc = r.pc b8Offset ∧ AtDigits r 18 st.data) ⟨m, r.pc b7Offset⟩ := by
   intro n
   induction n with
   | zero => intro j _ h; omega
   | succ n ih =>
     intro j hjn _ m h
     refine Eventually.bind (loop_step r hp hpre (by omega) m h) fun st ⟨hpc, h'⟩ ↦ ?_
-    by_cases hj : j + 1 = 16
+    by_cases hj : j + 1 = 18
     · rw [NativeRustcArm.Sym.ite_pos hj] at hpc
       rw [hj] at h'
       exact .done _ ⟨hpc, h'⟩
