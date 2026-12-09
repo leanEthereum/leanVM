@@ -8,10 +8,10 @@ public meta import NativeRustcArm.Code.Xmss.XmssVerify.Part2
 /-!
 # `xmss_verify`'s epilogue
 
-`b75` (`.LXmssVerify_49`): SP back to the entry's, the callee-saved registers
+`b72` (`.LXmssVerify_48`): SP back to the entry's, the callee-saved registers
 and X29, X30 reloaded from the frame's top, `ret`. From any state of the frame it returns to the
 caller with the registers of the entry and X0 as it was (`epilogue`); with X0 the boolean `v`,
-that is `Done v` (`done_of_epilogue`). `b74` (`.LXmssVerify_48`, `mov x0, xzr`) falls into
+that is `Done v` (`done_of_epilogue`). `b71` (`.LXmssVerify_47`, `mov x0, xzr`) falls into
 it: `Done false` (`fail_return`).
 -/
 
@@ -52,9 +52,9 @@ namespace Run
 variable (r : Run) [Labels]
 
 omit [Labels] in
-/-- A saved register in the frame: the word at `5568 + 8 j`. -/
+/-- A saved register in the frame: the word at `5088 + 8 j`. -/
 theorem load_saved {m : MachineData} (hF : r.Frame m) (vars : Nat → BitVec 64)
-    (j o : Nat) (ho : o = 5568 + 8 * j) (hj : j < 12) (x : UInt64)
+    (j o : Nat) (ho : o = 5088 + 8 * j) (hj : j < 12) (x : UInt64)
     (hx : ((savedBytes r.m0).drop (8 * j)).take 8 = wordBytes x) :
     (r.env m vars).load 0 o 8 = x.toBitVec := by
   have h := bytesAt_slice hF.2.2.1 (8 * j) 8 (by rw [length_savedBytes]; omega)
@@ -64,36 +64,36 @@ theorem load_saved {m : MachineData} (hF : r.Frame m) (vars : Nat → BitVec 64)
 
 /-- SP at the entry: the frame's end. -/
 theorem base_add_frame (hpre : r.Pre) :
-    r.base + BitVec.ofInt 64 5664 = r.m0.regs.SP.toBitVec := by
+    r.base + BitVec.ofInt 64 5184 = r.m0.regs.SP.toBitVec := by
   have hb := r.base_toNat hpre
   have := r.m0.regs.SP.toNat_lt
   apply BitVec.eq_of_toNat_eq
-  rw [show BitVec.ofInt 64 5664 = BitVec.ofNat 64 5664 from rfl, Sym.toNat_add_ofNat _ _ (by omega),
+  rw [show BitVec.ofInt 64 5184 = BitVec.ofNat 64 5184 from rfl, Sym.toNat_add_ofNat _ _ (by omega),
     sp_toNat]
   omega
 
 end Run
 
-sym_block b75_exec := Sym.exec Xmss.XmssVerify.b75 (Sym.init [(5664, true)] (.ptr 0 0))
+sym_block b72_exec := Sym.exec Xmss.XmssVerify.b72 (Sym.init [(5184, true)] (.ptr 0 0))
 
-sym_block b74_exec := Sym.exec Xmss.XmssVerify.b74
-  (Sym.init [(5664, true)] (.ptr 0 0) [(.X29, .ptr 0 5568)])
+sym_block b71_exec := Sym.exec Xmss.XmssVerify.b71
+  (Sym.init [(5184, true)] (.ptr 0 0) [(.X29, .ptr 0 5088)])
 
 variable [NativeRustcArm.Host]
 
-/-- **The epilogue**: from a state of the frame at `b75`, the machine returns to the caller with
+/-- **The epilogue**: from a state of the frame at `b72`, the machine returns to the caller with
 X0 as it was, no byte changed outside the stack area, and the entry's callee-saved registers, SP
 and mapped bytes. -/
 theorem epilogue (r : Run) (hp : Placed Xmss.XmssVerify.code r.k) (hpre : r.Pre)
     (m : MachineData) (hF : r.Frame m) :
     Eventually (step1 NativeRustcArm.Host.exe) (fun st ↦ st.pc = retOf r.m0 ∧
       st.data.regs.X0 = m.regs.X0 ∧ SameOutside r.m0.dmem st.data.dmem r.StackArea ∧
-      Saved r.m0 st.data) ⟨m, r.pc NativeRustcArm.Xmss.XmssVerify.b75Offset⟩ := by
-  have hk := Xmss.XmssVerify.b75_in_code.trans hp.1 (List.cons_ne_nil _ _)
+      Saved r.m0 st.data) ⟨m, r.pc NativeRustcArm.Xmss.XmssVerify.b72Offset⟩ := by
+  have hk := Xmss.XmssVerify.b72_in_code.trans hp.1 (List.cons_ne_nil _ _)
   have hwf := r.frame_wf hpre hF (fun _ ↦ 0)
   have hm := r.match_frame hpre hF (vars := fun _ ↦ 0) (known := []) (labels := []) (bounds := [])
     (aliases := []) trivial trivial trivial trivial
-  refine Sym.exec_then hk b75_exec hwf hm fun st hm' hpc ↦ .done _ ?_
+  refine Sym.exec_then hk b72_exec hwf hm fun st hm' hpc ↦ .done _ ?_
   have ls := fun j o ho hj x hx ↦ r.load_saved hF (fun _ ↦ 0) j o ho hj x hx
   have hreg : ∀ x : XReg, calleeSaved x = true ∨ x = .X30 →
       st.data.regs.getXReg x = r.m0.regs.getXReg x := by
@@ -101,18 +101,18 @@ theorem epilogue (r : Run) (hp : Placed Xmss.XmssVerify.code r.k) (hpre : r.Pre)
     apply UInt64.toBitVec_inj.mp
     cases x <;> simp only [calleeSaved, reduceCtorEq, or_false, or_true, Bool.false_eq_true]
       at hx
-    · exact (hm'.regs .X19 _ rfl).trans (ls 11 5656 rfl (by decide) _ rfl)
-    · exact (hm'.regs .X20 _ rfl).trans (ls 10 5648 rfl (by decide) _ rfl)
-    · exact (hm'.regs .X21 _ rfl).trans (ls 9 5640 rfl (by decide) _ rfl)
-    · exact (hm'.regs .X22 _ rfl).trans (ls 8 5632 rfl (by decide) _ rfl)
-    · exact (hm'.regs .X23 _ rfl).trans (ls 7 5624 rfl (by decide) _ rfl)
-    · exact (hm'.regs .X24 _ rfl).trans (ls 6 5616 rfl (by decide) _ rfl)
-    · exact (hm'.regs .X25 _ rfl).trans (ls 5 5608 rfl (by decide) _ rfl)
-    · exact (hm'.regs .X26 _ rfl).trans (ls 4 5600 rfl (by decide) _ rfl)
-    · exact (hm'.regs .X27 _ rfl).trans (ls 3 5592 rfl (by decide) _ rfl)
-    · exact (hm'.regs .X28 _ rfl).trans (ls 2 5584 rfl (by decide) _ rfl)
-    · exact (hm'.regs .X29 _ rfl).trans (ls 0 5568 rfl (by decide) _ rfl)
-    · exact (hm'.regs .X30 _ rfl).trans (ls 1 5576 rfl (by decide) _ rfl)
+    · exact (hm'.regs .X19 _ rfl).trans (ls 11 5176 rfl (by decide) _ rfl)
+    · exact (hm'.regs .X20 _ rfl).trans (ls 10 5168 rfl (by decide) _ rfl)
+    · exact (hm'.regs .X21 _ rfl).trans (ls 9 5160 rfl (by decide) _ rfl)
+    · exact (hm'.regs .X22 _ rfl).trans (ls 8 5152 rfl (by decide) _ rfl)
+    · exact (hm'.regs .X23 _ rfl).trans (ls 7 5144 rfl (by decide) _ rfl)
+    · exact (hm'.regs .X24 _ rfl).trans (ls 6 5136 rfl (by decide) _ rfl)
+    · exact (hm'.regs .X25 _ rfl).trans (ls 5 5128 rfl (by decide) _ rfl)
+    · exact (hm'.regs .X26 _ rfl).trans (ls 4 5120 rfl (by decide) _ rfl)
+    · exact (hm'.regs .X27 _ rfl).trans (ls 3 5112 rfl (by decide) _ rfl)
+    · exact (hm'.regs .X28 _ rfl).trans (ls 2 5104 rfl (by decide) _ rfl)
+    · exact (hm'.regs .X29 _ rfl).trans (ls 0 5088 rfl (by decide) _ rfl)
+    · exact (hm'.regs .X30 _ rfl).trans (ls 1 5096 rfl (by decide) _ rfl)
   refine ⟨?_, ?_, ?_, fun x hx ↦ hreg x (.inl hx), ?_, ?_⟩
   · rw [hpc]
     simp only [retOf]
@@ -125,22 +125,22 @@ theorem epilogue (r : Run) (hp : Placed Xmss.XmssVerify.code r.k) (hpre : r.Pre)
     exact r.base_add_frame hpre
   · exact fun p h ↦ hm'.kept hwf p (hF.2.2.2.2 p h)
 
-/-- **Returning `v`**: from a state of the frame at `b75` with X0 the boolean `v`, `Done v`. -/
+/-- **Returning `v`**: from a state of the frame at `b72` with X0 the boolean `v`, `Done v`. -/
 theorem done_of_epilogue (r : Run) (hp : Placed Xmss.XmssVerify.code r.k) (hpre : r.Pre)
     (m : MachineData) (hF : r.Frame m) {v : Bool} (hx : m.regs.X0 = if v then 1 else 0) :
-    Eventually (step1 NativeRustcArm.Host.exe) (r.Done v) ⟨m, r.pc NativeRustcArm.Xmss.XmssVerify.b75Offset⟩ :=
+    Eventually (step1 NativeRustcArm.Host.exe) (r.Done v) ⟨m, r.pc NativeRustcArm.Xmss.XmssVerify.b72Offset⟩ :=
   NativeRustcArm.Eventually.mono (epilogue r hp hpre m hF) fun _ ⟨h1, h2, h3, h4⟩ ↦
     ⟨h1, h2.trans hx, h3, h4⟩
 
-/-- **Returning `0`** from `b74`, where the digest is not a codeword or the root is not the key's. -/
+/-- **Returning `0`** from `b71`, where the digest is not a codeword or the root is not the key's. -/
 theorem fail_return (r : Run) (hp : Placed Xmss.XmssVerify.code r.k) (hpre : r.Pre)
     (m : MachineData) (hF : r.Frame m) :
-    Eventually (step1 NativeRustcArm.Host.exe) (r.Done false) ⟨m, r.pc NativeRustcArm.Xmss.XmssVerify.b74Offset⟩ := by
-  have hk := Xmss.XmssVerify.b74_in_code.trans hp.1 (List.cons_ne_nil _ _)
+    Eventually (step1 NativeRustcArm.Host.exe) (r.Done false) ⟨m, r.pc NativeRustcArm.Xmss.XmssVerify.b71Offset⟩ := by
+  have hk := Xmss.XmssVerify.b71_in_code.trans hp.1 (List.cons_ne_nil _ _)
   have hwf := r.frame_wf hpre hF (fun _ ↦ 0)
-  have hm := r.match_frame hpre hF (vars := fun _ ↦ 0) (known := [(.X29, .ptr 0 5568)])
+  have hm := r.match_frame hpre hF (vars := fun _ ↦ 0) (known := [(.X29, .ptr 0 5088)])
     (labels := []) (bounds := []) (aliases := []) ⟨hF.2.1, trivial⟩ trivial trivial trivial
-  refine Sym.exec_then hk b74_exec hwf hm fun st hm' hpc ↦ ?_
+  refine Sym.exec_then hk b71_exec hwf hm fun st hm' hpc ↦ ?_
   obtain ⟨m', pc⟩ := st
   simp only [Sym.PcOk] at hpc
   subst hpc

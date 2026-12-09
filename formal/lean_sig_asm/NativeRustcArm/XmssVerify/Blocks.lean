@@ -251,7 +251,7 @@ theorem match_withLit {r : Run} {m : MachineData} {vars : Nat → BitVec 64} {S 
     (hm : Match (r.env m vars) S m) (hS : S.mem = []) {o n c : Nat}
     (h : BytesAt m.dmem (r.off o) ((List.range n).map (byteOf (BitVec.ofNat 64 c)))) :
     Match (r.env m vars) { S with mem := [⟨0, o, n, .lit c⟩] } m :=
-  Match.withWrite hm hS (b := r.base) (sz := 5664) rfl fun i hi ↦ by
+  Match.withWrite hm hS (b := r.base) (sz := 5184) rfl fun i hi ↦ by
     have := h i (by simp; omega)
     rw [r.off_add] at this
     show m.dmem.get? (r.off (o + i)) = _
@@ -306,24 +306,24 @@ theorem bytesAt_write_val {env : Env} {S : SState} {m : MachineData} (hm : Match
 variable {r : Run}
 
 theorem frame_write_load {m m' : MachineData} {S : SState} (hm : Match (r.env m) S m')
-    {o o' n : Nat} (ho : o + n ≤ 5664) (hw : covers S.mem 0 o n (.load 0 o' n) = true)
+    {o o' n : Nat} (ho : o + n ≤ 5184) (hw : covers S.mem 0 o n (.load 0 o' n) = true)
     {bs : List UInt8} (hlen : bs.length = n) (hn : n ≤ 8) (h : BytesAt m.dmem (r.off o') bs) :
     BytesAt m'.dmem (r.off o) bs :=
-  bytesAt_write_load hm (b := r.base) (sz := 5664) rfl ho hw hlen hn h
+  bytesAt_write_load hm (b := r.base) (sz := 5184) rfl ho hw hlen hn h
 
 theorem frame_write_val {m m' : MachineData} {S : SState} (hm : Match (r.env m) S m')
-    {o n : Nat} (ho : o + n ≤ 5664) {v : Sym} (hw : covers S.mem 0 o n v = true) :
+    {o n : Nat} (ho : o + n ≤ 5184) {v : Sym} (hw : covers S.mem 0 o n v = true) :
     BytesAt m'.dmem (r.off o) ((List.range n).map (byteOf (v.eval (r.env m)))) :=
-  bytesAt_write_val hm (b := r.base) (sz := 5664) rfl ho hw
+  bytesAt_write_val hm (b := r.base) (sz := 5184) rfl ho hw
 
 theorem frame_write_lit {m m' : MachineData} {S : SState} (hm : Match (r.env m) S m')
-    {o n : Nat} (ho : o + n ≤ 5664) {c : Nat} (hw : covers S.mem 0 o n (.lit c) = true) :
+    {o n : Nat} (ho : o + n ≤ 5184) {c : Nat} (hw : covers S.mem 0 o n (.lit c) = true) :
     BytesAt m'.dmem (r.off o) ((List.range n).map (byteOf (BitVec.ofNat 64 c))) :=
-  bytesAt_write_lit hm (b := r.base) (sz := 5664) rfl ho hw
+  bytesAt_write_lit hm (b := r.base) (sz := 5184) rfl ho hw
 
 /-- **16 bytes copied** by two 8-byte loads and stores. -/
 theorem frame_copy16 {m m' : MachineData} {S : SState} (hm : Match (r.env m) S m')
-    {o o' : Nat} (ho : o + 16 ≤ 5664) (hw1 : covers S.mem 0 o 8 (.load 0 o' 8) = true)
+    {o o' : Nat} (ho : o + 16 ≤ 5184) (hw1 : covers S.mem 0 o 8 (.load 0 o' 8) = true)
     (hw2 : covers S.mem 0 (o + 8) 8 (.load 0 (o' + 8) 8) = true) {bs : List UInt8}
     (hlen : bs.length = 16) (h : BytesAt m.dmem (r.off o') bs) : BytesAt m'.dmem (r.off o) bs := by
   rw [← List.take_append_drop 8 bs]
@@ -346,7 +346,7 @@ theorem frame_copy16 {m m' : MachineData} {S : SState} (hm : Match (r.env m) S m
 
 /-- **Zeros written** in the frame. -/
 theorem frame_write_zero {m m' : MachineData} {S : SState} (hm : Match (r.env m) S m')
-    {o n : Nat} (ho : o + n ≤ 5664) (hz : zeroAt S.mem 0 o n = true) :
+    {o n : Nat} (ho : o + n ≤ 5184) (hz : zeroAt S.mem 0 o n = true) :
     BytesAt m'.dmem (r.off o) (List.replicate n 0) := by
   intro i hi
   rw [List.length_replicate] at hi
@@ -354,7 +354,7 @@ theorem frame_write_zero {m m' : MachineData} {S : SState} (hm : Match (r.env m)
   have h := hz i hi
   rw [List.getElem_replicate]
   show m'.dmem.get? (r.base + BitVec.ofNat 64 o + BitVec.ofNat 64 i) = _
-  rw [addr_add, hm.mem 0 r.base 5664 rfl (o + i) (by omega)]
+  rw [addr_add, hm.mem 0 r.base 5184 rfl (o + i) (by omega)]
   unfold memByte
   revert h
   cases findWrite 0 (o + i) S.mem with
@@ -477,13 +477,13 @@ theorem bytes_load {m : MachineData} {vars : Nat → BitVec 64} {o n : Nat} {bs 
     rw [Run.off_add]; rfl, h t h2]
   rfl
 
-/-- The public parameter `P`, the key's bytes `18 .. 36`, at `42`. -/
-theorem pp_at {m : MachineData} (h : r.Inputs m) : BytesAt m.dmem (r.off 42) r.pp := by
+/-- The public parameter `P`, the key's bytes `18 .. 36`, at `50`. -/
+theorem pp_at {m : MachineData} (h : r.Inputs m) : BytesAt m.dmem (r.off 50) r.pp := by
   have := BytesAt.slice h.1 18 18
   rwa [r.off_add, List.take_of_length_le (by simp [length_pkB])] at this
 
-/-- `P`, read: the key's last 18 bytes, at `42`. -/
-theorem pp_bytes {m : MachineData} (h : r.Inputs m) : bytesOf m.dmem (r.off 42) 18 = r.pp := by
+/-- `P`, read: the key's last 18 bytes, at `50`. -/
+theorem pp_bytes {m : MachineData} (h : r.Inputs m) : bytesOf m.dmem (r.off 50) 18 = r.pp := by
   have := bytesOf_of_bytesAt (pp_at h)
   rwa [length_pp] at this
 

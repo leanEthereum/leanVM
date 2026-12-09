@@ -9,7 +9,8 @@ public import NativeRustcArm.XmssVerify.Frame
 and `keccak_f` on the frame's bytes. Their preconditions from the frame's offsets
 (`Run.memset_pre`, `Run.memcpy_pre`, `Run.update_pre`, `Run.finalize_pre`, `Run.hash_pre`,
 `Run.keccakF_pre`) and postconditions (`Run.memset_out`, `Run.memcpy_out`, `Run.update_out`,
-`Run.finalize_out`, `Run.hash_out`, `Run.keccakF_out`).
+`Run.finalize_out`, `Run.hash_out`, `Run.keccakF_out`). Each callee's contract from `Callees` by
+name (`Callees.memcpy`, ..., `Callees.keccakF`, `Callees.hash`).
 -/
 
 namespace NativeRustcArm.XmssVerifyProof
@@ -31,6 +32,27 @@ theorem bytesOf_of_bytesAt {d : DataMem} {a : BitVec 64} {bs : List UInt8} (h : 
 theorem SameOutside.mono {d d' : DataMem} {R R' : BitVec 64 → Prop} (h : SameOutside d d' R)
     (hR : ∀ p, R p → R' p) : SameOutside d d' R' := fun p hp ↦ h p fun h' ↦ hp (hR p h')
 
+/-! ## The callees' contracts, by name -/
+
+section
+variable [NativeRustcArm.Host] (hc : Callees)
+include hc
+
+theorem _root_.NativeRustcArm.Callees.memcpy :
+    Spec (label Common.Memcpy.entryLabel) MemcpyPre MemcpyPost := hc.1
+theorem _root_.NativeRustcArm.Callees.memset :
+    Spec (label Common.Memset.entryLabel) MemsetPre MemsetPost := hc.2.1
+theorem _root_.NativeRustcArm.Callees.update :
+    Spec (label Common.Update.entryLabel) UpdatePre UpdatePost := hc.2.2.1
+theorem _root_.NativeRustcArm.Callees.finalize :
+    Spec (label Common.Finalize.entryLabel) FinalizePre FinalizePost := hc.2.2.2.1
+theorem _root_.NativeRustcArm.Callees.keccakF :
+    Spec (label Common.KeccakF.entryLabel) KeccakFPre KeccakFPost := hc.2.2.2.2.1
+theorem _root_.NativeRustcArm.Callees.hash :
+    Spec (label Common.Hash.entryLabel) HashPre HashPost := hc.2.2.2.2.2
+
+end
+
 theorem getXReg_X0 (m : MachineData) : m.regs.getXReg .X0 = m.regs.X0 := rfl
 theorem getXReg_X1 (m : MachineData) : m.regs.getXReg .X1 = m.regs.X1 := rfl
 
@@ -44,7 +66,7 @@ theorem off_add (a i : Nat) : r.off a + BitVec.ofNat 64 i = r.off (a + i) := by
   simp only [off, BitVec.add_assoc, BitVec.ofNat_add]
 
 /-- A frame byte outside `a .. a + n` is not in it. -/
-theorem not_inRange_off (hpre : r.Pre) {a n o : Nat} (ha : a + n ≤ 5664) (ho : o < 5664)
+theorem not_inRange_off (hpre : r.Pre) {a n o : Nat} (ha : a + n ≤ 5184) (ho : o < 5184)
     (h : o < a ∨ a + n ≤ o) : ¬InRange (r.off a) n (r.off o) := by
   have hb := r.base_toNat hpre
   have := r.m0.regs.SP.toNat_lt
@@ -56,7 +78,7 @@ theorem not_inRange_off (hpre : r.Pre) {a n o : Nat} (ha : a + n ≤ 5664) (ho :
 
 /-- A frame byte is not in a callee's stack. -/
 theorem not_inRange_below (hpre : r.Pre) {m : MachineData} (hF : r.Frame m) {N : Nat}
-    (hN : N ≤ hashStack) {o : Nat} (ho : o < 5664) :
+    (hN : N ≤ hashStack) {o : Nat} (ho : o < 5184) :
     ¬InRange (stackBelow m N) N (r.off o) := by
   have hb := r.base_toNat hpre
   have := r.m0.regs.SP.toNat_lt
@@ -73,20 +95,20 @@ theorem not_inRange_below (hpre : r.Pre) {m : MachineData} (hF : r.Frame m) {N :
 
 /-- **The frame's invariant after a call** that changed `CallOut`. -/
 theorem frame_of_call (hpre : r.Pre) {m m' : MachineData} (hF : r.Frame m) (hS : Saved m m')
-    {a n N : Nat} (ha : a + n ≤ 5568) (hN : N ≤ hashStack)
+    {a n N : Nat} (ha : a + n ≤ 5088) (hN : N ≤ hashStack)
     (hout : SameOutside m.dmem m'.dmem (r.CallOut m a n N)) : r.Frame m' :=
   hF.of_post hS hout fun _ hp ↦ hp.elim (r.inRange_off hpre ha) (r.inRange_below hpre hF hN)
 
 theorem not_callOut (hpre : r.Pre) {m : MachineData} (hF : r.Frame m) {a n N : Nat}
-    (ha : a + n ≤ 5664) (hN : N ≤ hashStack) {o : Nat} (ho : o < 5664)
+    (ha : a + n ≤ 5184) (hN : N ≤ hashStack) {o : Nat} (ho : o < 5184)
     (h : o < a ∨ a + n ≤ o) : ¬r.CallOut m a n N (r.off o) :=
   fun hp ↦ hp.elim (r.not_inRange_off hpre ha ho h) (r.not_inRange_below hpre hF hN ho)
 
 /-- **The frame's bytes a call did not change** are kept. -/
 theorem bytesAt_of_call (hpre : r.Pre) {m m' : MachineData} (hF : r.Frame m) {a n N : Nat}
-    (ha : a + n ≤ 5664) (hN : N ≤ hashStack)
+    (ha : a + n ≤ 5184) (hN : N ≤ hashStack)
     (hout : SameOutside m.dmem m'.dmem (r.CallOut m a n N)) {o : Nat} {bs : List UInt8}
-    (ho : o + bs.length ≤ 5664) (hd : o + bs.length ≤ a ∨ a + n ≤ o)
+    (ho : o + bs.length ≤ 5184) (hd : o + bs.length ≤ a ∨ a + n ≤ o)
     (h : BytesAt m.dmem (r.off o) bs) : BytesAt m'.dmem (r.off o) bs :=
   bytesAt_of_sameOutside h hout fun i hi ↦ by
     rw [off_add]
@@ -94,8 +116,8 @@ theorem bytesAt_of_call (hpre : r.Pre) {m m' : MachineData} (hF : r.Frame m) {a 
 
 /-- `bytesOf` of the frame's bytes a call did not change. -/
 theorem bytesOf_of_call (hpre : r.Pre) {m m' : MachineData} (hF : r.Frame m) {a n N : Nat}
-    (ha : a + n ≤ 5664) (hN : N ≤ hashStack)
-    (hout : SameOutside m.dmem m'.dmem (r.CallOut m a n N)) {o k : Nat} (ho : o + k ≤ 5664)
+    (ha : a + n ≤ 5184) (hN : N ≤ hashStack)
+    (hout : SameOutside m.dmem m'.dmem (r.CallOut m a n N)) {o k : Nat} (ho : o + k ≤ 5184)
     (hd : o + k ≤ a ∨ a + n ≤ o) : bytesOf m'.dmem (r.off o) k = bytesOf m.dmem (r.off o) k := by
   unfold bytesOf
   apply List.map_congr_left
@@ -107,7 +129,7 @@ theorem bytesOf_of_call (hpre : r.Pre) {m m' : MachineData} (hF : r.Frame m) {a 
 
 /-- **`memset(a, _, n)`**'s precondition. -/
 theorem memset_pre (hpre : r.Pre) {m : MachineData} (hF : r.Frame m) {a n : Nat}
-    (h0 : RegIs m .X0 (r.off a)) (h2 : m.regs.X2.toNat = n) (ha : a + n ≤ 5664) :
+    (h0 : RegIs m .X0 (r.off a)) (h2 : m.regs.X2.toNat = n) (ha : a + n ≤ 5184) :
     MemsetPre m := by
   unfold MemsetPre
   rw [h2, ← getXReg_X0 m, h0]
@@ -116,7 +138,7 @@ theorem memset_pre (hpre : r.Pre) {m : MachineData} (hF : r.Frame m) {a n : Nat}
 /-- **`memcpy(a, b, n)`**'s precondition. -/
 theorem memcpy_pre (hpre : r.Pre) {m : MachineData} (hF : r.Frame m) {a b n : Nat}
     (h0 : RegIs m .X0 (r.off a)) (h1 : RegIs m .X1 (r.off b)) (h2 : m.regs.X2.toNat = n)
-    (ha : a + n ≤ 5664) (hb : b + n ≤ 5664) (hd : a + n ≤ b ∨ b + n ≤ a) : MemcpyPre m := by
+    (ha : a + n ≤ 5184) (hb : b + n ≤ 5184) (hd : a + n ≤ b ∨ b + n ≤ a) : MemcpyPre m := by
   simp only [MemcpyPre]
   rw [h2, ← getXReg_X0 m, h0, ← getXReg_X1 m, h1]
   obtain ⟨m1, w1⟩ := r.frame_mapped hpre hF ha
@@ -126,7 +148,7 @@ theorem memcpy_pre (hpre : r.Pre) {m : MachineData} (hF : r.Frame m) {a b n : Na
 /-- **`Hasher::update(a, b, n)`**'s precondition, the hasher at `a`. -/
 theorem update_pre (hpre : r.Pre) {m : MachineData} (hF : r.Frame m) {a b n : Nat}
     (h0 : RegIs m .X0 (r.off a)) (h1 : RegIs m .X1 (r.off b)) (h2 : m.regs.X2.toNat = n)
-    (ha : a + 344 ≤ 5664) (hb : b + n ≤ 5664) (hd : a + 344 ≤ b ∨ b + n ≤ a)
+    (ha : a + 344 ≤ 5184) (hb : b + n ≤ 5184) (hd : a + 344 ≤ b ∨ b + n ≤ a)
     (hh : ∃ x, Keccak.HasherHolds (bytesOf m.dmem (r.off a) 344) x) : UpdatePre m := by
   simp only [UpdatePre]
   rw [h2, ← getXReg_X0 m, h0, ← getXReg_X1 m, h1]
@@ -138,8 +160,8 @@ theorem update_pre (hpre : r.Pre) {m : MachineData} (hF : r.Frame m) {a b n : Na
 
 /-- **`Hasher::finalize(o, a)`**'s precondition, the hasher at `a`, the output at `o`. -/
 theorem finalize_pre (hpre : r.Pre) {m : MachineData} (hF : r.Frame m) {o a : Nat}
-    (h0 : RegIs m .X0 (r.off o)) (h1 : RegIs m .X1 (r.off a)) (ho : o + 32 ≤ 5664)
-    (ha : a + 344 ≤ 5664) (hd : o + 32 ≤ a ∨ a + 344 ≤ o)
+    (h0 : RegIs m .X0 (r.off o)) (h1 : RegIs m .X1 (r.off a)) (ho : o + 32 ≤ 5184)
+    (ha : a + 344 ≤ 5184) (hd : o + 32 ≤ a ∨ a + 344 ≤ o)
     (hh : ∃ x, Keccak.HasherHolds (bytesOf m.dmem (r.off a) 344) x) : FinalizePre m := by
   simp only [FinalizePre]
   rw [← getXReg_X0 m, h0, ← getXReg_X1 m, h1]
@@ -152,18 +174,18 @@ theorem finalize_pre (hpre : r.Pre) {m : MachineData} (hF : r.Frame m) {o a : Na
 /-- **`keccak256::hash(o, a, n)`**'s precondition, the output at `o`, the `n < 135` bytes at `a`. -/
 theorem hash_pre (hpre : r.Pre) {m : MachineData} (hF : r.Frame m) {o a n : Nat}
     (h0 : RegIs m .X0 (r.off o)) (h1 : RegIs m .X1 (r.off a)) (h2 : m.regs.X2.toNat = n)
-    (hn : n < 135) (ho : o + 32 ≤ 5664) (ha : a + n ≤ 5664) : HashPre m := by
+    (hn : n < 135) (ho : o + 32 ≤ 5184) (ha : a + n ≤ 5184) : HashPre m := by
   simp only [HashPre]
   rw [h2, ← getXReg_X0 m, h0, ← getXReg_X1 m, h1]
   have hN : hashStack ≤ hashStack := le_rfl
   obtain ⟨m1, w1⟩ := r.frame_mapped hpre hF ha
   obtain ⟨m2, w2⟩ := r.frame_mapped hpre hF ho
-  exact ⟨r.stackOk hpre hF hN, r.rcAt hpre hF hN, hn, m1, w1, m2, w2,
+  exact ⟨hn, r.stackOk hpre hF hN, r.rcAt hpre hF hN, m1, w1, m2, w2,
     r.apart_off_below hpre hF ha hN, r.apart_off_below hpre hF ho hN⟩
 
 /-- **`keccak_f(a)`**'s precondition. -/
 theorem keccakF_pre (hpre : r.Pre) {m : MachineData} (hF : r.Frame m) {a : Nat}
-    (h0 : RegIs m .X0 (r.off a)) (ha : a + 200 ≤ 5664) : KeccakFPre m := by
+    (h0 : RegIs m .X0 (r.off a)) (ha : a + 200 ≤ 5184) : KeccakFPre m := by
   simp only [KeccakFPre]
   rw [← getXReg_X0 m, h0]
   have hN : keccakFStack ≤ hashStack := by decide
