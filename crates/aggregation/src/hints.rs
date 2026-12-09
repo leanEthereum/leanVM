@@ -174,7 +174,7 @@ pub(super) const WOTS_STREAM: usize = stream_cells(lx::V * lx::N);
 pub(super) const SP_ROOTS: usize = stream_cells(lean_sphincs::internals::FORS_TREES * lean_sphincs::internals::N);
 
 /// The grid cells of a hash input `P | ADRSc | values`, padded ([`stream_cells`]). The prefix is in none of them.
-fn packed_stream(values: &[u8]) -> Vec<F128> {
+pub(super) fn packed_stream(values: &[u8]) -> Vec<F128> {
     let len = PREFIX_LEN + values.len();
     let blocks = keccak256::permutations(len);
     let mut bytes = [&[0; PREFIX_LEN][..], values].concat();
