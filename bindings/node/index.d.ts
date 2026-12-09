@@ -76,6 +76,12 @@ export declare function vrfKeyFromSeedPruned(seed: Buffer, start: number, end: n
 
 export declare function vrfVerify(root: Buffer, slot: number, proof: Buffer): void
 
+/**
+ * Prepares `bytes` of memory so that the next aggregation runs faster. Call `setup` first. Does
+ * nothing on Windows.
+ */
+export declare function warmMemory(bytes: number): Promise<void>
+
 export declare function xmssSecretKeyFromBytes(data: Buffer): Promise<XmssSecretKey>
 
 export declare function xmssSecretKeyFromCacheBytes(seed: Buffer, publicKey: Buffer, cache: Buffer): Promise<XmssSecretKey>

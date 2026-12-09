@@ -25,6 +25,7 @@ dependencies = [
 name = "allocator"
 version = "0.1.0"
 dependencies = [
+ "tikv-jemalloc-sys",
  "tikv-jemallocator",
 ]
 
@@ -720,6 +721,7 @@ name = "lean-pq"
 version = "0.22.0"
 dependencies = [
  "aggregation",
+ "allocator",
  "getrandom 0.3.4",
  "lean_sphincs",
  "lean_vm",
@@ -733,7 +735,6 @@ dependencies = [
 name = "lean-pq-native"
 version = "0.22.0"
 dependencies = [
- "allocator",
  "lean-pq",
 ]
 
@@ -741,7 +742,6 @@ dependencies = [
 name = "lean-pq-node"
 version = "0.22.0"
 dependencies = [
- "allocator",
  "lean-pq",
  "napi",
  "napi-build",
@@ -938,7 +938,6 @@ dependencies = [
 name = "py-lean-pq"
 version = "0.22.0"
 dependencies = [
- "allocator",
  "lean-pq",
  "pyo3",
 ]

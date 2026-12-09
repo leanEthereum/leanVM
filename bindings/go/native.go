@@ -137,6 +137,15 @@ func SetLowMemory(on bool) {
 	C.lpq_set_low_memory(v)
 }
 
+// WarmMemory prepares bytes of memory so that the next aggregation runs faster. Call Setup first.
+// It does nothing on Windows.
+func WarmMemory(bytes int) error {
+	if bytes < 0 {
+		return errors.New("leanpq: bytes must not be negative")
+	}
+	return call(func() C.int32_t { return C.lpq_warm_memory(C.size_t(bytes)) })
+}
+
 // ProtocolVersion returns the protocol version: builds are compatible only if it matches.
 func ProtocolVersion() uint32 {
 	return uint32(C.lpq_protocol_version())
