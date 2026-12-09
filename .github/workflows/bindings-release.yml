@@ -33,7 +33,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: ./.github/actions/proved-assembly
 
-  # The leanSPHINCS proofs (build, scans, axioms, kernel replay) and the pure Lean linked-ELF
+  # The leanSPHINCS proofs (build, scans, axioms) and the pure Lean linked-ELF
   # checkers they upload as `check-linked-elf-bins`, so a tag cannot publish with broken proofs.
   # These checkers are x86-64 programs: an AArch64 job reads the same checkers built on its own
   # architecture, `check-linked-elf-bins-aarch64` (elf-verifier-aarch64).

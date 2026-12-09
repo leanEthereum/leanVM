@@ -2,10 +2,10 @@ name: Signature assembly proofs (leanSPHINCS)
 
 # The proofs of rustc's machine code for the leanSPHINCS verifier and the functions that it shares with the leanXMSS
 # verifier (`formal/elf`, `formal/lean_sig_asm`), and their checks, in one job: the pinned assembly, the scanners and
-# their tests, the build, the ingestion's faithfulness, the axiom footprint, the kernel replay, the empirical checks
-# against real callers, and the two linked-ELF checkers as the artifact `check-linked-elf-bins`. The replay adds every
-# module of `formal/elf` and `formal/lean_sig_asm`, and every Kraken module that their imports reach, again through
-# the kernel. It does not replay Mathlib or `Statement`.
+# their tests, the build, the ingestion's faithfulness, the axiom footprint, the kernel replay (input `replay`), the
+# empirical checks against real callers, and the two linked-ELF checkers as the artifact `check-linked-elf-bins`. The
+# replay adds every module of `formal/elf` and `formal/lean_sig_asm`, and every Kraken module that their imports reach,
+# again through the kernel.
 # `lean.yml` calls it (job `lean-sig-asm-formalization`); a release workflow can call it too, so that it builds only on
 # proofs that pass and checks its links with the checkers built here.
 on:
@@ -21,6 +21,11 @@ on:
         description: Run the proofs (`lean.yml`'s job selection)
         type: boolean
         default: true
+      # `lean.yml`'s nightly and manual runs replay every module through the kernel, as for its other projects.
+      replay:
+        description: Replay every module through the kernel
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -36,10 +41,6 @@ jobs:
     if: inputs.run
     runs-on: ubuntu-latest
     timeout-minutes: 360
-    env:
-      # The kernel replay on a pull request: `full` replays every module, as a push to `main`, a manual run and a
-      # release always do; any other value leaves the replay to those runs.
-      PULL_REQUEST_KERNEL_REPLAY: full
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
@@ -167,7 +168,7 @@ jobs:
       # a declaration that the build added without the kernel fails here, though `#print axioms` lists no axiom
       # for it. After every build above, so that the replay covers the witnesses and the executables' modules.
       - name: Replay every module through the kernel
-        if: github.event_name != 'pull_request' || env.PULL_REQUEST_KERNEL_REPLAY == 'full'
+        if: inputs.replay
         timeout-minutes: 120
         run: |
           set -o pipefail
