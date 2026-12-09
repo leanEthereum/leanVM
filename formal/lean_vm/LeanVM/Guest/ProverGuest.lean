@@ -16,13 +16,12 @@ import LeanVM.Facts.Lanes
 /-!
 # The statement's witness generation is the proofs' hint generator
 
-`Statement/LeanVmGuestProver.lean` writes the guest's witness generation with the statement's own
-definitions; the proofs reason about `LeanVM.Guest.Hints`, the same pushes written with
-`lean_vm`'s helpers. They agree function by function (`honestPushes_eq`); `EndExecFinal.lean` takes
-the statement's advice to `honestAdvice` (`EndExec.prover_guestAdvice_eq`). The only differences
-are of form: a cell of 16 bytes read lane by lane (`littleEndianLane`) rather than by
-`laneOfBytes` (equal for 16 bytes or more, `cellOfBytes_eq`), and the coverage plan's own
-structure (`coveragePlan_eq`).
+`LeanVM.Guest.Hints` re-exports most of `Statement/LeanVmGuestProver.lean`'s definitions. What it
+writes again agrees function by function (`honestPushes_eq`); `EndExecFinal.lean` takes the
+statement's advice to `honestAdvice` (`EndExec.prover_guestAdvice_eq`). The differences are of form:
+the deferring verifier's run as `Coverage.childRead` states it (`childRead_eq`), a level's Merkle
+hints split into their parts, and the coverage plan's own structure (`coveragePlan_eq`).
+`cellOfBytes_eq` reads a cell of 16 bytes or more by `kOfBytes`.
 -/
 
 namespace LeanVM.Guest.ProverGuest
@@ -40,26 +39,11 @@ theorem lane_eq {b : List UInt8} (h : 8 ≤ b.length) : littleEndianLane b 0 = l
   conv_lhs => rw [hb]
   exact littleEndianLane_wordBytes_append _ _
 
+/-- A cell of 16 bytes or more, its limbs read by `kOfBytes`. -/
 theorem cellOfBytes_eq {b : List UInt8} (h : 16 ≤ b.length) :
-    Prover.cellOfBytes b = Hints.cellOfBytes b := by
-  rw [Prover.cellOfBytes, Hints.cellOfBytes, kOfBytes, kOfBytes, lane_eq (by omega),
+    Prover.cellOfBytes b = E.ofLimbs (kOfBytes b) (kOfBytes (b.drop 8)) := by
+  rw [Prover.cellOfBytes, kOfBytes, kOfBytes, lane_eq (by omega),
     littleEndianLane_eq_drop b 1, Nat.mul_one, lane_eq (by simp; omega)]
-
-theorem cellsOfBytes_eq : Prover.cellsOfBytes = Hints.cellsOfBytes := by
-  funext b
-  rw [Prover.cellsOfBytes, Hints.cellsOfBytes]
-  refine List.map_congr_left fun i hi ↦ cellOfBytes_eq ?_
-  rw [List.mem_range] at hi
-  rw [List.length_drop]
-  have := Nat.div_mul_le_self b.length 16
-  have : 16 * (i + 1) ≤ b.length := by
-    calc 16 * (i + 1) ≤ 16 * (b.length / 16) := Nat.mul_le_mul_left _ hi
-      _ ≤ b.length := by rw [Nat.mul_comm]; exact Nat.div_mul_le_self _ _
-  omega
-
-theorem valueCells_eq : Prover.valueCells = Hints.valueCells := by
-  funext v
-  rw [Prover.valueCells, Hints.valueCells, cellsOfBytes_eq]
 
 /-! ## Coverage -/
 
@@ -82,23 +66,6 @@ theorem coveragePlan_eq {α : Type} [BEq α] (d r : List α) (c : List (List α)
       (Coverage.coveragePlan d r c).directSlots, (Coverage.coveragePlan d r c).childSlots⟩ := by
   simp only [Prover.coveragePlan, Coverage.coveragePlan, takeSlots_eq, takeSlotsAll_eq]
 
-/-! ## Signatures -/
-
-theorem xmssHints_eq : Prover.xmssHints = Hints.xmssHints := by
-  funext pk m σ
-  simp only [Prover.xmssHints, Hints.xmssHints, valueCells_eq]
-  rfl
-
-theorem sphincsLayer_eq : Prover.sphincsLayer = Hints.sphincsLayer := by
-  funext p i σ lay d
-  simp only [Prover.sphincsLayer, Hints.sphincsLayer, valueCells_eq]
-  rfl
-
-theorem sphincsHints_eq : Prover.sphincsHints = Hints.sphincsHints := by
-  funext pk m σ
-  simp only [Prover.sphincsHints, Hints.sphincsHints, sphincsLayer_eq, valueCells_eq]
-  rfl
-
 /-! ## Children -/
 
 theorem childRead_eq : Prover.childRead = Coverage.childRead := by
@@ -113,20 +80,10 @@ theorem childRead_eq : Prover.childRead = Coverage.childRead := by
     ⟨⟨keccakF1600 (seedInput iv (statementDigest iv c.statement)), [], none⟩, c.proof, [], {}⟩) <;>
     rfl
 
-theorem climbSteps_eq : Prover.climbSteps = Hints.climbSteps := by
-  funext i n ss
-  induction ss generalizing i n with
-  | nil => rfl
-  | cons s ss ih => simp only [Prover.climbSteps, Hints.climbSteps, ih]; rfl
-
-theorem openedPositions_eq : Prover.openedPositions = Hints.openedPositions := rfl
-
-theorem pathTie_eq : Prover.pathTie = Hints.pathTie := rfl
-
 theorem levelHints_eq : Prover.levelHints = Hints.levelHints := by
   funext f z os
   simp only [Prover.levelHints, Hints.levelHints, Hints.levelHintsAt, Hints.capPushes,
-    Hints.positionPushes, climbSteps_eq, openedPositions_eq, pathTie_eq, List.map_map]
+    Hints.positionPushes, List.map_map]
   rfl
 
 theorem merkleHints_eq : Prover.merkleHints = Hints.merkleHints := by
@@ -135,65 +92,17 @@ theorem merkleHints_eq : Prover.merkleHints = Hints.merkleHints := by
   | nil => rfl
   | cons ph phs ih => simp only [Prover.merkleHints, Hints.merkleHints, levelHints_eq, ih]
 
-theorem runHeads_eq : Prover.runHeads = Hints.runHeads := by
-  funext l
-  induction l with
-  | nil => rfl
-  | cons a l ih =>
-    cases l with
-    | nil => rfl
-    | cons b l => simp only [Prover.runHeads, Hints.runHeads, ← ih]
-
-theorem runGroups_eq : Prover.runGroups = Hints.runGroups := by
-  funext n p l
-  induction l generalizing n p with
-  | nil => rfl
-  | cons k ks ih => simp only [Prover.runGroups, Hints.runGroups, ih]
-
-theorem blockGroupOrder_eq : Prover.blockGroupOrder = Hints.blockGroupOrder := by
-  funext L
-  simp only [Prover.blockGroupOrder, Hints.blockGroupOrder, runGroups_eq, runHeads_eq]
-  rfl
-
-theorem colGroupOrder_eq : Prover.colGroupOrder = Hints.colGroupOrder := by
-  funext L
-  simp only [Prover.colGroupOrder, Hints.colGroupOrder, runGroups_eq, runHeads_eq]
-  rfl
-
 theorem childHints_eq : Prover.childHints = Hints.childHints := by
   funext b iv c
-  simp only [Prover.childHints, Hints.childHints, merkleHints_eq, childRead_eq,
-    colGroupOrder_eq, blockGroupOrder_eq]
+  simp only [Prover.childHints, Hints.childHints, merkleHints_eq, childRead_eq]
   rfl
 
 /-! ## The node -/
 
-theorem increasing_eq : Prover.increasing = Hints.increasing := by
-  funext l
-  induction l with
-  | nil => rfl
-  | cons a l ih =>
-    cases l with
-    | nil => rfl
-    | cons b l => simp only [Prover.increasing, Hints.increasing, ← ih]
-
-theorem slotGaps_eq : Prover.slotGaps = Hints.slotGaps := by
-  funext n l
-  induction l generalizing n with
-  | nil => rfl
-  | cons o os ih => simp only [Prover.slotGaps, Hints.slotGaps, ih]
-
-theorem childSlotPushes_eq : Prover.childSlotPushes = Hints.childSlotPushes := by
-  funext l
-  simp only [Prover.childSlotPushes, Hints.childSlotPushes, increasing_eq, slotGaps_eq]
-  rfl
-
 /-- **The statement's honest pushes are the proofs'.** -/
 theorem honestPushes_eq (bytecode : List K) (iv : Digest256) (s : NodeStatement) (w : NodeWitness) :
     Prover.honestPushes bytecode iv s w = Hints.honestPushes bytecode iv s w := by
-  simp only [Prover.honestPushes, Hints.honestPushes, coveragePlan_eq, cellsOfBytes_eq,
-    claimBytes_xmss, claimBytes_sphincs, xmssHints_eq, sphincsHints_eq, childSlotPushes_eq,
-    childHints_eq, Prover.batchPushes, Hints.batchPushes]
+  simp only [Prover.honestPushes, Hints.honestPushes, coveragePlan_eq, childHints_eq]
   rfl
 
 end

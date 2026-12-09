@@ -86,6 +86,8 @@ def load():
 
 def render():
     packs, callees, nores, glue = load()
+    # each function's position in its pack's core data (`coreFns`), which `core_cert%` cites
+    pos = {k: i for ks in packs.values() for i, k in enumerate(ks)}
     routed = {k for ks in packs.values() for k in ks}
     pk = sorted(packs)
     # each function's callees as its environment lists them (`envC`, by entry): the trie's order, which moves with the
@@ -93,9 +95,16 @@ def render():
     sigs = {k: callees[k] for k in routed}
     off = sorted({m for k in routed for m in callees[k] if m not in routed})
     if off:
-        sys.exit('certs: callees off the core route: ' + ', '.join(off))
+        genfiles.keep_going('certs: callees off the core route: ' + ', '.join(off))
+        # left out with every caller of one left out
+        while drop := {k for k in routed if any(m not in routed for m in callees[k])}:
+            routed -= drop
+        packs = {p: [k for k in ks if k in routed] for p, ks in packs.items()}
+        packs = {p: ks for p, ks in packs.items() if ks}
+        pk = sorted(packs)
+        sigs = {k: callees[k] for k in routed}
     files = {}
-    CE = 'EndExec.CertE CoreMode.hcTab CoreMode.coreNzs'
+    CE = 'EndExec.CertE CoreMode.hcTab CoreMode.coreNzs CoreMode.tsigAll'
     # each pack's certificates
     for p in pk:
         ks = packs[p]
@@ -107,9 +116,9 @@ def render():
                  '/-! Each function\'s certificate (`modeCert`: its `envC`, `funC` and code), its callees\' signatures\n'
                  '(`modeSigs`), and the certificate with its facts (`ce`): `core_cert%`, `CoreMode/CertLit.lean`. -/\n\n'
                  'namespace LeanVM.Guest.Fn\n\nopen LeanVM.Guest LeanVM.Guest.EndExec\n\n@[expose] public section\n\n')
-        for i, k in enumerate(ks):
+        for k in ks:
             t.append('core_cert%% «%s» «%s» %d %s[%s]\n' % (
-                k, p, i, '' if k in nores else 'nz ', ', '.join('«%s»' % m for m in sigs[k])))
+                k, p, pos[k], '' if k in nores else 'nz ', ', '.join('«%s»' % m for m in sigs[k])))
         t.append('\nend\n\nend LeanVM.Guest.Fn\n\nnamespace LeanVM.Guest.CorePack.«%s»\n\n@[expose] public section\n\n'
                  '/-- The pack\'s certificates with their facts. -/\nnoncomputable def ces : List (%s) :=\n  %s\n\n'
                  'end\n\nend LeanVM.Guest.CorePack.«%s»\n' % (p, CE, wrap(['Fn.«%s».ce' % k for k in ks]), p))

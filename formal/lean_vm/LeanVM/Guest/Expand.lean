@@ -36,20 +36,21 @@ same way, from the same readings:
   `StackBuf` as a `StackBuf(n)` parameter, a capture the body binds in its own scope being the
   body's own name (`settle_loop_captures`: the helper is expanded again with it unbound);
 * `StackBuf` runs, slices, list literals and `addr`, heap addressing, and the hints;
-* the Keccak builtins (`lower/builtins.rs`): `keccak(a, b, out, tail=, len=, cap=, pad_tail=,
-  window=, pad=, padded=)`, `keccak_cells(cells, out, state=, len=, final=, window=, pad=)` and `keccak_place(cells,
-  out, window=, pad=)`, a list comprehension expanded once its bounds
-  are compile-time integers, one `KECCAK` atom per block of 136 bytes (block `k` read from cell
-  `17k/2` in the layout of its parity, its output in the next block's layout, the last in the even
-  one), the padding XORed into the message cells as constants or one `XOR` with a constant cell
-  (`xor_byte`), the lazily `SET` padding run `[0x01, 0, 0, 0, 0]` whose windows are the constant
-  `tail` and `cap` runs (`keccak_pad_run`, reverting at a branch join with the bindings), message
-  cells XORed into the previous output (`sponge_xor`), the copies into a run, and the last
-  block's output cells: the one, two or thirteen cells its destination holds (`keccak_out`; the
-  atom's `outs`, whose length is the instruction's `out_cells`), or the windows `window=` and
-  `pad=` name (one value's to two cells, six values' to thirteen), a heap destination's through a
-  stack run of its size, copied out afterwards; `keccak_place`'s one
-  `KECCAK` in place mode, its cells zero-extended to thirteen.
+* the Keccak builtins (`lower/builtins.rs`): `keccak(a, b, out, tail=, len=, state=,
+  trunc=, imm=)` and `keccak_cells(cells, out, state=, len=, final=, trunc=, imm=)`, a list
+  comprehension expanded once its bounds are compile-time integers, one `KECCAK` atom per block of
+  136 bytes (block `k` reading nine cells from cell `17k/2` in the layout of its parity, each block
+  after the first continuing the one before it through a token in a fresh run, the first the
+  state whose token `state=` names), the padding XORed into the message cells as constants or one
+  `XOR` with a constant cell (`xor_byte`), the lazily `SET` padding run `[0x01, 0, 0]` whose
+  windows are the constant `run` pairs (`keccak_pad_run`, reverting at a branch join with the
+  bindings), the copies into a run, and the last block's output cells: the one, two or three
+  cells its destination holds (`keccak_out`), a heap destination's through a stack run of its
+  size, copied out afterwards (all of it, or a continued state's token alone after
+  `keccak_cells(final=0)`, whose row writes no digest); `keccak(..., state=)`, the
+  duplex step (a continued block in the even layout); `keccak_row(cells, out, tok=, imm=, free=,
+  <flags>)`, one `KECCAK` atom with every operand and flag named (its hinted value's stream popped
+  by a `keccakFree` hint right before it), and `free_skip(free=)`, that hint alone.
 
 What the compiler shares (pure results, pooled constants, repeated loads) is not shared here: a
 second occurrence is a second atom with a fresh name, on the same relation. A value's name is its
@@ -63,11 +64,11 @@ is a value of its own (`Atom.frameAddr`), where the compiler folds the frame off
 through it, or reads it through its own cell when it has one; either way the compiler's `FOLD_MAX`
 test on such a pointer counts that offset and this one does not; a
 hint left pending at the end of a branch gets the compiler's anchor (`SET 0`) when no atom
-followed it, which may differ where the compiler's sharing emitted nothing; and four `keccak`
-message cells are used in place (`sponge_run`) only when they are one run of the expansion
-(`V.adjacent`), where the compiler also uses four cells that its allocator happened to place one
-after another (the guest's `fs_perm_pending`, four loads in a row): there the expansion copies
-them into a fresh run, and a certificate places each copy in the cell it copies.
+followed it, which may differ where the compiler's sharing emitted nothing; and a block's two
+`run` cells are used in place (`sponge_run`) only when they are one run of the expansion
+(`V.adjacent`), where the compiler also uses two cells that its allocator happened to place one
+after another: there the expansion copies them into a fresh run, and a certificate places each
+copy in the cell it copies.
 -/
 
 namespace LeanVM.Guest.Expand
@@ -760,26 +761,26 @@ def SpongeCell.isZero : SpongeCell → Bool
   | .zero => true
   | _ => false
 
-/-- Where a `keccak` writes (`KeccakOut`): the values its last `KECCAK` writes, its first one, two
-or thirteen output cells (the atom's `outs`, whose length is the instruction's `out_cells`), the
-heap run `(ptr, lo)` to copy them out to afterwards, and the window `window=` and `pad=` name,
-written to two cells (one value's) or thirteen (six values'). -/
+/-- Where a `keccak` writes (`KeccakOut`): the values of the stack run its last `KECCAK` writes
+(one or two of the digest's cells, or a continued state's three: the digest's, then the token),
+whether the digest is truncated to a slot, and the heap run `(ptr, lo)` to copy them to
+afterwards. -/
 structure KeccakOut where
   state : List V
+  trunc : Bool
   heap : Option (V × Nat)
-  window : Option Semantics.KeccakWindow := none
 
 /-- Whether values are one run of consecutive cells of the expansion. -/
 def isRun : List V → Bool
   | a :: b :: vs => a.adjacent b && isRun (b :: vs)
   | _ => true
 
-/-- The five values `[0x01, 0, 0, 0, 0]` every `keccak` of this scope shares, set at the first
-(`keccak_pad_run`): the zero `tail` and `cap` are its window from `1`, the `tail` of a message
-ending at a cell boundary its window from `0`. -/
+/-- The three values `[0x01, 0, 0]` every `keccak` of this scope shares, set at the first
+(`keccak_pad_run`): a zero `run` is its window from `1`, a padded one `[0x01, 0]` its window from
+`0`. -/
 def keccakPadRun : M (List V) := do
   if let some o := (← get).keccakPad then return o
-  let o ← freshRun 5
+  let o ← freshRun 3
   for (v, k) in o.zipIdx do
     emitAtom (.const v (if k = 0 then keccakPadValue else 0))
     poolConst (if k = 0 then keccakPadValue else 0)
@@ -798,32 +799,14 @@ def spongeCell : SpongeCell → M V
       constCell c
   | .cell o => return o
 
-/-- `state + c`, into `dst` if given (`sponge_xor`): a zero `c` is the state value itself, or a
-copy of it into `dst`. -/
-def spongeXor (state : V) (c : SpongeCell) (dst : Option V) : M V := do
-  match c with
-  | .zero =>
-      match dst with
-      | some d => do
-          copy state d
-          return d
-      | none => return state
-  | c => do
-      let other ← spongeCell c
-      let d ← match dst with
-        | some d => pure d
-        | none => fresh
-      emitAtom (.add d state other)
-      return d
-
-/-- Four consecutive values holding the message cells (`sponge_run`): where they already lie, a
+/-- Two consecutive values holding a block's `run` cells (`sponge_run`): where they already lie, a
 window of the padding run, or a fresh copy. -/
 def spongeRun (cells : List SpongeCell) : M (List V) := do
   let vals := cells.filterMap fun | .cell o => some o | _ => none
   if vals.length == cells.length && isRun vals then return vals
   if cells.all (·.isZero) then return (← keccakPadRun).drop 1
   if let .const c :: rest := cells then
-    if c == keccakPadValue && rest.all (·.isZero) then return (← keccakPadRun).take 4
+    if c == keccakPadValue && rest.all (·.isZero) then return (← keccakPadRun).take 2
   let t ← freshRun cells.length
   for (c, d) in cells.zip t do
     match c with
@@ -831,25 +814,6 @@ def spongeRun (cells : List SpongeCell) : M (List V) := do
     | .const v => emitAtom (.const d v)
     | .cell o => copy o d
   return t
-
-/-- The `m` and `tail` values of a `KECCAK` reading a block's first eight cells (`keccak_rate`):
-themselves from the zero state, or XORed into the values of the previous output `st` they line
-up with. -/
-def keccakRate (block : List SpongeCell) (st : Option (List V)) : M (List V × List V) := do
-  let cell := fun (i : Nat) => block.getD i .zero
-  match st with
-  | none => do
-      let m ← (List.range 4).mapM fun i => spongeCell (cell i)
-      let tail ← spongeRun ((List.range 4).map fun j => cell (4 + j))
-      return (m, tail)
-  | some st => do
-      let m ← (List.range 4).mapM fun i => spongeXor (st.getD i default) (cell i) none
-      if (List.range 4).all fun j => (cell (4 + j)).isZero then
-        return (m, (st.drop 4).take 4)
-      let tail ← freshRun 4
-      for j in List.range 4 do
-        discard <| spongeXor (st.getD (4 + j) default) (cell (4 + j)) (some (tail.getD j default))
-      return (m, tail)
 
 /-- XOR the byte `v` into byte `pos` of the message cells (`xor_byte`): into a constant, or by one
 `XOR` with a constant cell. -/
@@ -866,61 +830,69 @@ def xorByte (cells : List SpongeCell) (pos v : Nat) : M (List SpongeCell) := do
         pure (.cell dst)
   return cells.set i c
 
-/-- The `KECCAK` atom reading `ins` in the layout `inOdd` and writing `out`: its first one, two or
-thirteen output cells in the layout `outOdd`, or with `window = some w` the windows `w`, one
-value's to two cells or six values' to thirteen. -/
-def keccakAtom (ins out : List V) (inOdd outOdd : Bool) (window : Option Semantics.KeccakWindow) : Atom :=
-  match window with
-  | some w => .keccakMode ins out (.window inOdd (out.length == stateCells) w)
-  | none => .keccak ins out inOdd outOdd
+/-- `keccak_row`'s `imm=`, a compile-time element of `K`, as its bits; `0` if not given. -/
+def keccakRowImm : Option Expr → M Nat
+  | none => pure 0
+  | some e => do
+    let some v ← tryFieldConst e | fail "keccak_row imm= is a compile-time element of K"
+    if v.limb 1 = 0 then pure (v.limb 0).lane.toNat
+    else fail "keccak_row imm= is a compile-time element of K"
 
-/-- Refuse a message cell wholly past `len` bytes that is not a literal 0 (`zeros_past`): it would be
-absorbed (or, past the last block, dropped) as if it were part of the message. -/
-def zerosPast (cells : List SpongeCell) (len : Nat) : M Unit := do
-  let past := (len + 15) / 16
-  if let some k := (List.range' past (cells.length - past)).find? fun k =>
-      !(cells.getD k .zero).isZero then
-    fail s!"keccak len= {len} ends before message cell {k}, which is not a literal 0"
+/-- The flags `b`, failing unless they are a valid combination (`KeccakFlagBits.valid`). -/
+def keccakFlagsOf (b : LeanVM.Semantics.KeccakFlagBits) : M LeanVM.Semantics.KeccakFlags :=
+  if h : b.valid = true then pure ⟨b, h⟩
+  else fail "keccak flags are not a valid combination (`KeccakFlagBits.valid`)"
 
-/-- The `KECCAK` atoms absorbing `cells` into `state` (the zero state if `none`), the last writing
-the cells `out` (its first one, two or thirteen output cells, or the windows `window`), each
-earlier one a whole 13-cell state the next one reads (`emit_keccak_message`). With `finalLen` the
-message is the cells' first `finalLen` bytes, padded, in `finalLen / rate + 1` blocks
-(`primitives::hash::permutations`); without, the cells zero-extended to whole blocks. `padded`:
-the cells past `finalLen` already hold the padding's first byte and zeros (`padTailInPlace`). -/
-def emitKeccakMessage (cells : List SpongeCell) (finalLen : Option Nat) (state : Option (List V))
-    (out : List V) (padded : Bool) (window : Option Semantics.KeccakWindow := none) : M Unit := do
+/-- The `KECCAK` atoms absorbing `cells`, the first continuing the state whose token is `state` if
+given, each later one the block before it, through the tokens of a fresh run (block `k` writes its
+token at the run's cell `k + 2`, the next block's); the last writes its cells of `out`
+(`emit_keccak_message`). With `finalLen` the message is the cells' first `finalLen` bytes, padded,
+in `finalLen / rate + 1` blocks (`primitives::hash::permutations`), the last writing the digest;
+without, the cells zero-extended to whole blocks, the last writing the state's token. `imm` is
+added to the first block's cell `2`. -/
+def emitKeccakMessage (cells : List SpongeCell) (finalLen : Option Nat) (state : Option V)
+    (out : KeccakOut) (imm : Nat) : M Unit := do
   let blocks := match finalLen with
     | some len => len / Protocol.KeccakHash.rate + 1
     | none => (16 * cells.length + Protocol.KeccakHash.rate - 1) / Protocol.KeccakHash.rate
   let read := 17 * (blocks - 1) / 2 + blockCells
   let mut cells := cells ++ List.replicate (read - cells.length) SpongeCell.zero
   if let some len := finalLen then
-    if !padded then
-      zerosPast cells len
-      cells ← xorByte cells len Protocol.KeccakHash.padFirst.toNat
+    let past := (len + 15) / 16
+    if let some k := (List.range' past (cells.length - past)).find? fun k =>
+        !(cells.getD k .zero).isZero then
+      fail s!"keccak len= {len} ends before message cell {k}, which is not a literal 0"
+    cells ← xorByte cells len Protocol.KeccakHash.padFirst.toNat
     cells ← xorByte cells (blocks * Protocol.KeccakHash.rate - 1) Protocol.KeccakHash.padLast.toNat
-  let mut state := state
+  let tokens ← if 1 < blocks then freshRun (blocks + 1) else pure []
+  let mut tok := state
   for k in List.range blocks do
     let last := k + 1 == blocks
-    let c ← if last then pure out else freshRun stateCells
     let block := (cells.drop (17 * k / 2)).take blockCells
-    let (m, tail) ← keccakRate block state
-    let b8 ← match state with
-      | none => spongeCell (block.getD 8 .zero)
-      | some st => spongeXor (st.getD 8 default) (block.getD 8 .zero) none
-    let cap ← match state with
-      | none => pure ((← keccakPadRun).drop 1)
-      | some st => pure ((st.drop 9).take 4)
-    emitAtom (keccakAtom (m ++ tail ++ [b8] ++ cap) c (k % 2 == 1) (!last && k % 2 == 0)
-      (if last then window else none))
-    state := some c
+    let m ← (List.range 6).mapM fun i => spongeCell (block.getD i .zero)
+    let run ← spongeRun [block.getD 6 .zero, block.getD 7 .zero]
+    let b8 ← spongeCell (block.getD 8 .zero)
+    let odd := k % 2 == 1
+    let cont := tok.isSome
+    let two := out.state.length == 2
+    let digest : LeanVM.Semantics.KeccakFlagBits :=
+      { odd := odd, cont := cont, w0 := true, w1 := two, trunc := two && out.trunc }
+    let (c, bits) : List V × LeanVM.Semantics.KeccakFlagBits :=
+      if !last then ((tokens.drop k).take stateCells, { odd := odd, cont := cont, more := true })
+      else if finalLen.isNone then (out.state, { odd := odd, cont := cont, more := true })
+      else (out.state, digest)
+    emitAtom (.keccak (m ++ run ++ [b8]) (tok.getD b8) c (if k == 0 then imm else 0) (← keccakFlagsOf bits))
+    tok := some (c.getD (stateCells - 1) default)
 
 /-- Copy what `keccakOut` promised out of the cells written, to a heap destination
-(`keccak_finish`). -/
-def keccakFinish (out : KeccakOut) : M Unit := do
+(`keccak_finish`): all of them when the row wrote the `digest`, else a continued state's token
+alone (`keccak_cells(final=0)`). -/
+def keccakFinish (out : KeccakOut) (digest : Bool) : M Unit := do
   if let some (ptr, lo) := out.heap then
-    for (s, k) in out.state.zipIdx do emitAtom (.load s ptr (lo + k))
+    if digest then
+      for (s, k) in out.state.zipIdx do emitAtom (.load s ptr (lo + k))
+    else
+      emitAtom (.load (out.state.getD (out.state.length - 1) default) ptr (lo + out.state.length - 1))
 
 /-- The keyword arguments after builtin `f`'s positional ones, checked against `allowed`
 (`keccak_kwargs`). -/
@@ -942,6 +914,13 @@ def keccakKwargs (args : List Expr) (f : String) (positional allowed : List Stri
 def kwGet (kwargs : List (String × Expr)) (k : String) : Option Expr :=
   (kwargs.find? (·.1 == k)).map (·.2)
 
+/-- A `keccak_row`/`free_skip` `free=` argument: its stream's name. -/
+def freeStream (kwargs : List (String × Expr)) (f : String) : M (Option String) := do
+  match kwGet kwargs "free" with
+  | none => return none
+  | some (.str name) => return some name
+  | some _ => fail s!"{f} free= is a stream name, a string literal"
+
 /-- The message length `len=` names, at most the `n` cells' bytes and all of them by default
 (`keccak_len`). -/
 def keccakLen (kwargs : List (String × Expr)) (n : Nat) : M Nat := do
@@ -949,6 +928,13 @@ def keccakLen (kwargs : List (String × Expr)) (n : Nat) : M Nat := do
   let some len ← tryConstInt e | fail "keccak `len` must be a compile-time integer"
   if 16 * n < len then fail s!"keccak len= {len} is past the {16 * n} bytes of its {n} cells"
   return len
+
+/-- A compile-time integer keyword of at most `max`, `0` when absent (`keccak_flag`). -/
+def keccakFlag (kwargs : List (String × Expr)) (key : String) (max : Nat) : M Nat := do
+  let some e := kwGet kwargs key | return 0
+  let some v ← tryConstInt e | fail s!"keccak `{key}` must be a compile-time integer"
+  if max < v then fail s!"keccak `{key}` is at most {max}, got {v}"
+  return v
 
 /-- Whether every arm is an `@inline` call (`all_inline`). -/
 def allInline (arms : List Expr) : M Bool :=
@@ -1076,6 +1062,7 @@ def expr : Nat → Expr → M V
     | .slice .. => fail "a slice is not a scalar"
     | .list _ => fail "a list literal must be bound to a name"
     | .listComp .. => fail "a list comprehension is only a keccak_cells argument"
+    | .str s => fail s!"a string literal is a stream name, only `free=\"{s}\"`"
 termination_by structural n => n
 
 /-- `b ** x`, a non-`GEN` base (`pow_expr`). -/
@@ -1255,8 +1242,8 @@ here, a `StackBuf` return a fresh run; an inlined call binds as `tryInline` deci
 def call : Nat → String → List Expr → Nat → M (List Binding)
   | 0, _, _, _ => fail "expansion fuel exhausted"
   | n + 1, callee, args, nRet => do
-    if callee == "keccak" || callee == "keccak_cells" || callee == "keccak_place" then
-      fail s!"{callee} is a statement: it writes the state or the digest into its `out` run"
+    if callee == "keccak" || callee == "keccak_cells" then
+      fail s!"{callee} is a statement: it returns nothing"
     checkReturns callee nRet
     if let some binds ← tryInline n callee args none then return binds
     let d ← origDef callee
@@ -1281,7 +1268,7 @@ termination_by structural n => n
 def callInto : Nat → String → List Expr → List V → M Unit
   | 0, _, _, _ => fail "expansion fuel exhausted"
   | n + 1, callee, args, dsts => do
-    if callee == "keccak" || callee == "keccak_cells" || callee == "keccak_place" then
+    if callee == "keccak" || callee == "keccak_cells" then
       fail s!"{callee} is a statement, not a value-returning call"
     checkReturns callee dsts.length
     if (← tryInline n callee args (some dsts)).isNone then
@@ -1710,8 +1697,14 @@ def lowerBuiltin : Nat → String → List Expr → M Bool
     | "keccak_cells" => do
         lowerKeccakCells n args
         return true
-    | "keccak_place" => do
-        lowerKeccakPlace n args
+    | "keccak_row" => do
+        lowerKeccakRow n args
+        return true
+    | "free_skip" => do
+        let kwargs ← keccakKwargs args "free_skip" [] ["free"]
+        let some name ← freeStream kwargs "free_skip"
+          | fail "free_skip(free=\"name\") takes a stream name"
+        emitHint (.keccakFree name)
         return true
     | "assert_in_k" => do
         let [a0, a1] := args | fail "assert_in_k(a, b) takes two scalar cells"
@@ -1763,143 +1756,104 @@ def tryCellRun : Nat → Expr → M (Option CellRun)
     | _ => return none
 termination_by structural n => n
 
-/-- Where a `keccak` writes (`keccak_out`): a stack run of one or two cells, in place, or of at
-least thirteen, its first thirteen; else fresh values for a heap run of one, two or thirteen cells,
-copied there afterwards. The `KECCAK` writes exactly the cells the destination holds, or with
-`window=s` (`s` even and at most `14`) the windows at byte `s`, one value's to a 2-cell destination
-or six values' to a 13-cell one, with `pad=1` (`s` at most `12`) the padding byte after each. -/
-def keccakOut : Nat → List (String × Expr) → Expr → M KeccakOut
-  | 0, _, _ => fail "expansion fuel exhausted"
-  | n + 1, kwargs, e => do
-    let window ← match kwGet kwargs "window" with
-      | none => pure none
-      | some s => do
-          match ← tryConstInt s with
-          | some s =>
-              if s % 2 == 0 && s ≤ 14 then pure (some s)
-              else fail s!"keccak window= is an even compile-time integer below 16, got `{s}`"
-          | none => fail "keccak window= is an even compile-time integer below 16"
-    let run ← cellRun n e
-    let out ← match run with
+/-- Where a `keccak` writes (`keccak_out`): a stack run in place, else fresh values for a heap run,
+copied there afterwards; the run is a continued state's three cells (`state`), or one or two of
+the digest's, two under `trunc`. -/
+def keccakOut : Nat → Expr → Bool → Bool → M KeccakOut
+  | 0, _, _, _ => fail "expansion fuel exhausted"
+  | n + 1, e, trunc, state => do
+    let want := fun (len : Nat) => if state then len == stateCells else len == 1 || len == 2
+    let out ← match ← cellRun n e with
       | .stack cells =>
-          if stateCells ≤ cells.length then pure (some (⟨cells.take stateCells, none, none⟩ : KeccakOut))
-          else if cells.length == 1 || cells.length == 2 then pure (some ⟨cells, none, none⟩)
-          else pure none
+          if want cells.length then pure (some (KeccakOut.mk cells trunc none)) else pure none
       | .heap ptr lo len =>
-          if len == stateCells || len == 1 || len == 2 then
-            pure (some ⟨← freshRun len, some (ptr, lo), none⟩)
-          else pure none
+          if want len then pure (some ⟨← freshRun len, trunc, some (ptr, lo)⟩) else pure none
     let some out := out
-      | fail s!"a keccak destination is a {stateCells}-cell run (the state), a 2-cell run (the \
-          digest) or a 1-cell run (its first cell)"
-    let pad ← match kwGet kwargs "pad" with
-      | none => pure false
-      | some e => do
-          match (← tryConstInt e), window with
-          | some 0, _ => pure false
-          | some 1, some s => if s ≤ 12 then pure true else
-              fail "keccak pad=1 takes a window= at byte 12 at most, and pad= is 0 or 1"
-          | _, _ => fail "keccak pad=1 takes a window= at byte 12 at most, and pad= is 0 or 1"
-    if let some s := window then
-      if out.state.length != 2 && out.state.length != stateCells then
-        fail s!"a keccak window= is written to a 2-cell run (one value) or a {stateCells}-cell run \
-          (six)"
-      let w : Semantics.KeccakWindow := if pad then .padded ⟨(s / 2) % 7, Nat.mod_lt _ (by decide)⟩
-        else .plain ⟨(s / 2) % 8, Nat.mod_lt _ (by decide)⟩
-      return { out with window := some w }
+      | if state then
+          fail s!"a keccak continued later writes a {stateCells}-cell run: the digest, then the token"
+        else fail "a keccak destination is a 2-cell run (the digest) or a 1-cell run (its first cell)"
+    if trunc && out.state.length != 2 then fail "keccak trunc=1 writes a slot: a 2-cell destination"
     return out
 termination_by structural n => n
 
-/-- `pad_tail=1` (`pad_tail_in_place`): set the cells of the `tail` slice from `len` on to the
-padding (its first byte, then zeros), so the message is read in place instead of copied into a
-padded run. The slice must be a `StackBuf`'s, `len` must end one of its cells, and `a` and `b`
-must not read the cells it sets. -/
-def padTailInPlace : Nat → List (String × Expr) → List SpongeCell → Nat → M Unit
-  | 0, _, _, _ => fail "expansion fuel exhausted"
-  | n + 1, kwargs, cells, len => do
-    let tailStart := 4
-    let some e := kwGet kwargs "pad_tail" | fail "keccak pad_tail= takes 1"
-    if (← tryConstInt e) != some 1 then fail "keccak pad_tail= takes 1"
-    let some tailCells ← (match kwGet kwargs "tail" with
-        | some tail => do
-            match ← tryCellRun n tail with
-            | some (.stack cs) => pure (some cs)
-            | _ => pure none
-        | none => pure none)
-      | fail "keccak pad_tail=1 needs tail= a StackBuf slice"
-    let past := len / 16
-    if len % 16 != 0 || !(tailStart ≤ past && past < cells.length) then
-      fail s!"keccak pad_tail=1 needs len= ending a tail cell (64, 80, 96 or 112), got {len}"
-    let set := (tailCells.drop (past - tailStart)).take (cells.length - past)
-    if (cells.take tailStart).any fun | .cell o => set.contains o | _ => false then
-      fail "keccak pad_tail=1: a or b reads a cell past len, which the padding sets"
-    for (o, k) in set.zipIdx do
-      emitAtom (.const o (if k = 0 then keccakPadValue else 0))
+/-- The value holding a state's token (`token_of`): a scalar, a one-word list, or the last cell of
+a 3-cell run a `KECCAK` wrote or of the token's cell alone, a heap run's bridged through a fresh
+value. -/
+def tokenOf : Nat → Expr → M V
+  | 0, _ => fail "expansion fuel exhausted"
+  | n + 1, e => do
+    match e with
+    | .list [w] => return ← expr n w
+    | .var _ => if (← stackOf e).isNone then return ← expr n e
+    | _ => pure ()
+    let bad : M V :=
+      fail s!"a continued keccak's state is the {stateCells}-cell run a keccak wrote, or its token cell"
+    match ← tryCellRun n e with
+    | some (.stack cs) =>
+        if cs.length == 1 || cs.length == stateCells then return cs.getLastD default else bad
+    | some (.heap ptr lo len) =>
+        if len == 1 || len == stateCells then do
+          let t ← fresh
+          emitAtom (.load t ptr (lo + len - 1))
+          return t
+        else bad
+    | none => bad
 termination_by structural n => n
 
-/-- `keccak(a, b, out, tail=, len=, cap=, pad_tail=, padded=)` (`lower_keccak`): the Keccak-256 of the first `len`
-bytes of `a ‖ b ‖ tail`, one `KECCAK`; with `cap=`, the duplex step in overwrite mode, the eight
-message cells over the zero padding and the five cells a previous output ends with; with
-`pad_tail=1`, the padding set in the tail's cells (`padTailInPlace`); with `padded=1`, `len` inside
-a cell, the padding's first byte already in the message's last cell. -/
+/-- `keccak(a, b, out, tail=, len=, state=, trunc=, imm=)` (`lower_keccak`): the Keccak-256 of
+the first `len` bytes of `a ‖ b ‖ tail`, `imm` added to cell `2`'s high limb, its digest truncated
+to a slot under `trunc=1`; with `state=`, the duplex step, the eight message cells added to the
+rate of the state whose token `state` holds, writing the digest and the new token. -/
 def lowerKeccak : Nat → List Expr → M Unit
   | 0, _ => fail "expansion fuel exhausted"
   | n + 1, args => do
     let kwargs ← keccakKwargs args "keccak" ["a", "b", "out"]
-      ["tail", "len", "cap", "pad_tail", "window", "pad", "padded"]
+      ["tail", "len", "state", "trunc", "imm"]
     let a ← keccakWords n 2 (args.getD 0 default)
     let b ← keccakWords n 2 (args.getD 1 default)
     let mut cells := a ++ b
     if let some tail := kwGet kwargs "tail" then
       cells := cells ++ (← keccakWords n 4 tail)
-    if let some cap := kwGet kwargs "cap" then
-      if ["len", "pad_tail", "padded"].any fun k => (kwGet kwargs k).isSome then
-        fail "keccak cap= is an overwrite duplex step: it takes no len=, pad_tail= or padded="
-      let bad : M (List V) :=
-        fail s!"keccak cap= must be a previous {stateCells}-cell output or its last five cells"
-      let capRun ← match ← tryCellRun n cap with
-        | some (.stack cs) =>
-            if cs.length == stateCells then pure (cs.drop 8)
-            else if cs.length == 5 then pure cs
-            else bad
-        | some (.heap ptr lo len) =>
-            if len == stateCells || len == 5 then do
-              let run ← freshRun 5
-              for (d, k) in run.zipIdx do emitAtom (.load d ptr (lo + len - 5 + k))
-              pure run
-            else bad
-        | none => bad
+    let imm ← keccakFlag kwargs "imm" (2 ^ 64 - 1)
+    if let some st := kwGet kwargs "state" then
+      if (kwGet kwargs "len").isSome || (kwGet kwargs "trunc").isSome then
+        fail "keccak state= is a duplex step: it takes no len= or trunc="
+      let tok ← tokenOf n st
       cells := cells ++ List.replicate (8 - cells.length) SpongeCell.zero
-      let out ← keccakOut n kwargs (args.getD 2 default)
-      let (m, tail) ← keccakRate cells none
-      emitAtom (keccakAtom (m ++ tail ++ capRun) out.state false false out.window)
-      keccakFinish out
+      let out ← keccakOut n (args.getD 2 default) false true
+      let m ← (List.range 6).mapM fun i => spongeCell (cells.getD i .zero)
+      let run ← spongeRun [cells.getD 6 .zero, cells.getD 7 .zero]
+      let b8 ← spongeCell .zero
+      emitAtom (.keccak (m ++ run ++ [b8]) tok out.state imm
+        (← keccakFlagsOf { cont := true, w0 := true, w1 := true, more := true }))
+      keccakFinish out true
       return
     let len ← keccakLen kwargs cells.length
-    let padTail := (kwGet kwargs "pad_tail").isSome
-    if padTail then padTailInPlace n kwargs cells len
-    -- `padded=1`: the message's last cell already holds the padding's first byte at `len`, as a
-    -- `pad=1` window does, so the cells past it are literal zeros
-    let padded ← match kwGet kwargs "padded" with
-      | none => pure false
-      | some e => do
-          match ← tryConstInt e with
-          | some 0 => pure false
-          | some 1 => if !padTail && len % 16 != 0 then pure true else
-              fail "keccak padded= is 0, or 1 with len= inside a cell and no pad_tail="
-          | _ => fail "keccak padded= is 0, or 1 with len= inside a cell and no pad_tail="
-    if padded then zerosPast cells len
-    let out ← keccakOut n kwargs (args.getD 2 default)
-    emitKeccakMessage cells (some len) none out.state (padded || padTail) out.window
-    keccakFinish out
+    let trunc := (← keccakFlag kwargs "trunc" 1) == 1
+    let out ← keccakOut n (args.getD 2 default) trunc false
+    emitKeccakMessage cells (some len) none out imm
+    keccakFinish out true
 termination_by structural n => n
 
-/-- The message cells a list of words or a run holds (`sponge_cells`): a literal `0` word a zero
-cell; a heap run's cells read into fresh values. -/
-def spongeCells : Nat → Expr → M (List SpongeCell)
+/-- `keccak_cells(cells, out, state=, len=, final=, trunc=, imm=)` (`lower_keccak_cells`): the
+Keccak-256 of the first `len` bytes the cells hold, 136 bytes a `KECCAK`, continuing the state
+whose token `state` holds if given; `final=0` absorbs the cells zero-extended to whole blocks,
+unpadded, and writes the state's token. -/
+def lowerKeccakCells : Nat → List Expr → M Unit
   | 0, _ => fail "expansion fuel exhausted"
-  | n + 1, e => do
-    match e with
+  | n + 1, args => do
+    let kwargs ← keccakKwargs args "keccak_cells" ["cells", "out"]
+      ["state", "len", "final", "trunc", "imm"]
+    let list ← match args.getD 0 default with
+      | .listComp body var lo hi => do
+          let some l ← tryConstInt lo
+            | fail "a list comprehension's bounds must be compile-time integers"
+          let some h ← tryConstInt hi
+            | fail "a list comprehension's bounds must be compile-time integers"
+          if h - l > 2 ^ 20 then fail "a list comprehension expands to at most 2^20 words"
+          pure (Expr.list ((List.range' l (h - l)).map fun i => body.subst var (.lit i)))
+      | e => pure e
+    let cells : List SpongeCell ← match list with
       | .list ws => ws.mapM fun w => do
           if (← tryConstInt w) == some 0 then return SpongeCell.zero
           return .cell (← expr n w)
@@ -1910,26 +1864,6 @@ def spongeCells : Nat → Expr → M (List SpongeCell)
               let t ← freshRun len
               for (d, k) in t.zipIdx do emitAtom (.load d ptr (lo + k))
               pure (t.map .cell)
-termination_by structural n => n
-
-/-- `keccak_cells(cells, out, state=, len=, final=, window=)` (`lower_keccak_cells`): the
-Keccak-256 of the first `len` bytes the cells hold, 136 bytes a `KECCAK`, continuing the 13-cell
-`state` if given; `final=0` absorbs the cells zero-extended to whole blocks, unpadded. -/
-def lowerKeccakCells : Nat → List Expr → M Unit
-  | 0, _ => fail "expansion fuel exhausted"
-  | n + 1, args => do
-    let kwargs ← keccakKwargs args "keccak_cells" ["cells", "out"]
-      ["state", "len", "final", "window", "pad"]
-    let list ← match args.getD 0 default with
-      | .listComp body var lo hi => do
-          let some l ← tryConstInt lo
-            | fail "a list comprehension's bounds must be compile-time integers"
-          let some h ← tryConstInt hi
-            | fail "a list comprehension's bounds must be compile-time integers"
-          if h - l > 2 ^ 20 then fail "a list comprehension expands to at most 2^20 words"
-          pure (Expr.list ((List.range' l (h - l)).map fun i => body.subst var (.lit i)))
-      | e => pure e
-    let cells ← spongeCells n list
     if cells.isEmpty then fail "keccak_cells hashes at least one cell"
     let isFinal ← match kwGet kwargs "final" with
       | some e => do
@@ -1937,51 +1871,76 @@ def lowerKeccakCells : Nat → List Expr → M Unit
           pure (k != 0)
       | none => pure true
     let finalLen ← if isFinal then some <$> keccakLen kwargs cells.length else do
-      if (kwGet kwargs "len").isSome then
-        fail "keccak_cells final=0 absorbs whole cells: it takes no len="
+      if (kwGet kwargs "len").isSome || (kwGet kwargs "trunc").isSome then
+        fail "keccak_cells final=0 absorbs whole cells: it takes no len= or trunc="
       pure none
-    let bad : M (Option (List V)) :=
-      fail s!"keccak_cells state= must be the {stateCells}-cell run a previous keccak wrote"
     let state ← match kwGet kwargs "state" with
       | none => pure none
-      | some st => do
-          match ← tryCellRun n st with
-          | some (.stack cs) =>
-              if stateCells ≤ cs.length then pure (some (cs.take stateCells)) else bad
-          | some (.heap ptr lo len) =>
-              if len == stateCells then do
-                let s ← freshRun stateCells
-                for (d, k) in s.zipIdx do emitAtom (.load d ptr (lo + k))
-                pure (some s)
-              else bad
-          | none => bad
-    let out ← keccakOut n kwargs (args.getD 1 default)
-    emitKeccakMessage cells finalLen state out.state false out.window
-    keccakFinish out
+      | some st => some <$> tokenOf n st
+    let trunc := (← keccakFlag kwargs "trunc" 1) == 1
+    let imm ← keccakFlag kwargs "imm" (2 ^ 64 - 1)
+    let out ← keccakOut n (args.getD 1 default) trunc (!isFinal)
+    emitKeccakMessage cells finalLen state out imm
+    keccakFinish out isFinal
 termination_by structural n => n
 
-/-- `keccak_place(cells, out, window=s, pad=)` (`lower_keccak_place`): one `KECCAK` in place mode.
-The cells, at most thirteen (a run or a list of words, zero-extended), are a permutation's output
-in the even layout, and `out`, two cells, receives the window at byte `s` of them, or, thirteen
-cells, the windows of their six values, each to its pair. -/
-def lowerKeccakPlace : Nat → List Expr → M Unit
+/-- `keccak_row(cells, out, tok=, imm=, free=, <flags>)` (`lower_keccak_row`): one `KECCAK` atom with
+every operand named and no padding: the nine message cells (a list, a literal `0` the shared zero
+cell, or a run), the stack run `out` its flags write, `tok=` a linked row's token, `imm=` a
+compile-time element of `K`, `free=` the stream of its hinted value, popped by a `keccakFree` hint
+right before it, and the flags. -/
+def lowerKeccakRow : Nat → List Expr → M Unit
   | 0, _ => fail "expansion fuel exhausted"
   | n + 1, args => do
-    let kwargs ← keccakKwargs args "keccak_place" ["cells", "out"] ["window", "pad"]
-    if (kwGet kwargs "window").isNone then
-      fail "keccak_place takes window=, the byte its value starts at"
-    let cells ← spongeCells n (args.getD 0 default)
-    if stateCells < cells.length then
-      fail s!"keccak_place reads at most {stateCells} cells, got {cells.length}"
-    let cells := cells ++ List.replicate (stateCells - cells.length) SpongeCell.zero
-    let out ← keccakOut n kwargs (args.getD 1 default)
-    let (m, tail) ← keccakRate cells none
+    let bitKeys := ["odd", "w0", "w1", "trunc", "more", "cont", "kp", "start", "chain", "node_l",
+      "node_r", "dig", "enc"]
+    let kwargs ← keccakKwargs args "keccak_row" ["cells", "out"]
+      (["tok", "imm", "free", "shift", "sw"] ++ bitKeys)
+    let bit (key : String) : M Bool := return (← keccakFlag kwargs key 1) == 1
+    let small (key : String) : M (Option (Fin 8)) := do
+      if (kwGet kwargs key).isNone then return none
+      let v ← keccakFlag kwargs key 7
+      return some ⟨v % 8, Nat.mod_lt _ (by decide)⟩
+    let bits : LeanVM.Semantics.KeccakFlagBits := {
+      odd := ← bit "odd", w0 := ← bit "w0", w1 := ← bit "w1", trunc := ← bit "trunc",
+      more := ← bit "more", cont := ← bit "cont", kp := ← bit "kp", start := ← bit "start",
+      chain := ← bit "chain", nodeL := ← bit "node_l", nodeR := ← bit "node_r",
+      shift := ← small "shift", dig := ← bit "dig", sw := ← small "sw", enc := ← bit "enc" }
+    let imm ← keccakRowImm (kwGet kwargs "imm")
+    let free ← freeStream kwargs "keccak_row"
+    if free.isSome != bits.free then
+      fail "keccak_row takes free= exactly when a flag hints a value (start, node_l, node_r, dig, enc)"
+    if (kwGet kwargs "tok").isSome != bits.linked then
+      fail "keccak_row takes tok= exactly when the row is linked (cont, chain, node_l, node_r)"
+    let flags ← keccakFlagsOf bits
+    let cells : List SpongeCell ← match args.getD 0 default with
+      | .list ws => ws.mapM fun w => do
+          if (← tryConstInt w) == some 0 then return SpongeCell.zero
+          return .cell (← expr n w)
+      | e => do
+          match ← cellRun n e with
+          | .stack cs => pure (cs.map .cell)
+          | .heap ptr lo len => do
+              let t ← freshRun len
+              for (d, k) in t.zipIdx do emitAtom (.load d ptr (lo + k))
+              pure (t.map .cell)
+    if cells.length != blockCells then
+      fail s!"keccak_row reads {blockCells} message cells, got {cells.length}"
+    let m ← (List.range 6).mapM fun i => spongeCell (cells.getD i .zero)
+    let run ← spongeRun [cells.getD 6 .zero, cells.getD 7 .zero]
     let b8 ← spongeCell (cells.getD 8 .zero)
-    let cap ← spongeRun (cells.drop 9)
-    let w := out.window.getD (.plain 0)
-    emitAtom (.keccakMode (m ++ tail ++ [b8] ++ cap) out.state
-      (.place (out.state.length == stateCells) w))
-    keccakFinish out
+    let tok ← match kwGet kwargs "tok" with
+      | some e => some <$> tokenOf n e
+      | none => pure none
+    -- The cells the flags write: the token's under `more`, the second under `w1` (a stream write's too).
+    let written := if bits.more then stateCells else 1 + (if bits.w1 then 1 else 0)
+    let outs ← match ← cellRun n (args.getD 1 default) with
+      | .stack cs =>
+          if cs.length == written then pure cs
+          else fail s!"keccak_row's flags write a {written}-cell out, got {cs.length} cells"
+      | .heap .. => fail "keccak_row writes a stack run"
+    if let some name := free then emitHint (.keccakFree name)
+    emitAtom (.keccak (m ++ run ++ [b8]) (tok.getD b8) outs imm flags)
 termination_by structural n => n
 
 /-- `hint_witness(dest, "stream")` (`lower_hint_witness`). -/

@@ -36,7 +36,7 @@ dominating `SET` wrote, and a constant `SET` into a destination (`set_const`) is
   (`StmtKind::AssertEq` is `copy(a, b)`); `assertNe` `MUL x inv p` and `SET p 1`, the assertion, a check of the
   product (`form 1`: the other order), the `SET` filed, which the core's `const p 1` after it shares; `rangeCheck`
   `DEREF x 0 t1`, `MUL y x k`, `DEREF y 0 t2`, the `MUL` filed under `t2` for a selector's bound
-  (`selOk`); `assertInK` `JUMP zero a b`; `keccak` and `keccakMode` one `KECCAK`, in its mode;
+  (`selOk`); `assertInK` `JUMP zero a b`; `keccak` one `KECCAK`;
   `frameAddr` nothing, `p` filed as the frame address of its run (its product is the plumbing
   `fa` of the statement that first reads it, `FnLower::materialize`, written before its block
   ends and before a `ret`, every enclosing block's too, `St.fas`, `open1`); hints nothing (they write
@@ -116,27 +116,42 @@ theorem beqN_eq : ∀ (a b : List ℕ), beqN a b = (a == b)
     rw [beqN_eq a b, List.cons_beq_cons]
     rfl
 
-/-- The cells a `KECCAK` reads (`keccakIns`), listed: four message cells, the tail's run of four, the
-padding cell, the capacity's run of four. -/
-def kIns (m0 m1 m2 m3 t b8 c : ℕ) : List ℕ :=
-  [m0, m1, m2, m3, t, Nat.succ t, Nat.add t 2, Nat.add t 3, b8, c, Nat.succ c, Nat.add c 2, Nat.add c 3]
+/-- The nine message cells a `KECCAK` reads (`keccakMsgs`), listed: six addressed cells, the run's
+two, `b8`. -/
+def kMsgs (m0 m1 m2 m3 m4 m5 r b8 : ℕ) : List ℕ := [m0, m1, m2, m3, m4, m5, r, Nat.succ r, b8]
 
-theorem kIns_eq (m0 m1 m2 m3 t b8 c : ℕ) : kIns m0 m1 m2 m3 t b8 c = keccakIns m0 m1 m2 m3 t b8 c := by
-  simp [kIns, keccakIns, keccakInOff, List.range_succ]
+theorem kMsgs_eq (m0 m1 m2 m3 m4 m5 r b8 : ℕ) :
+    kMsgs m0 m1 m2 m3 m4 m5 r b8 = keccakMsgs m0 m1 m2 m3 m4 m5 r b8 := by
+  simp [kMsgs, keccakMsgs, keccakMsgOff, List.range_succ]
 
-/-- The `n` cells a `KECCAK` writes from `out` (`keccakOuts`), listed. -/
+/-- The `n` consecutive cells from `out`, listed. -/
 def kOuts (out n : ℕ) : List ℕ :=
   Nat.rec (motive := fun _ ↦ ℕ → List ℕ) (fun _ ↦ []) (fun _ r o ↦ o :: r (Nat.succ o)) n out
 
-theorem kOuts_eq (out n : ℕ) : kOuts out n = keccakOuts out n := by
+theorem kOuts_eq (out n : ℕ) : kOuts out n = (List.range n).map (out + ·) := by
   induction n generalizing out with
-  | zero => simp [kOuts, keccakOuts]
+  | zero => simp [kOuts]
   | succ n ih =>
     show out :: kOuts (Nat.succ out) n = _
-    rw [ih, keccakOuts, keccakOuts, List.range_succ_eq_map, List.map_cons, List.map_map]
+    rw [ih, List.range_succ_eq_map, List.map_cons, List.map_map]
     refine congrArg₂ _ (by omega) (List.map_congr_left fun k _ ↦ ?_)
     simp only [Function.comp_apply]
     omega
+
+/-- Message cell `c`, `m`, listed unless the flags `f` skip it. -/
+def kRead (f : LeanVM.Semantics.KeccakFlags) (c : Fin 9) (m : ℕ) : List ℕ := bif f.skips c then [] else [m]
+
+/-- The message cells a `KECCAK` with the flags `f` reads (`kMsgs` but those `f` skips). -/
+def kReads (m0 m1 m2 m3 m4 m5 r b8 : ℕ) (f : LeanVM.Semantics.KeccakFlags) : List ℕ :=
+  kRead f 0 m0 ++ kRead f 1 m1 ++ kRead f 2 m2 ++ kRead f 3 m3 ++ kRead f 4 m4 ++ kRead f 5 m5 ++
+    kRead f 6 r ++ kRead f 7 (Nat.succ r) ++ kRead f 8 b8
+
+/-- The cells a `KECCAK` with the flags `f` writes from `out`: `out` and `out + 1` under a stream
+write, else `out` under `w0` and `out + 1` under `w1`; `out + 2` under `more`. -/
+def kWrites (out : ℕ) (f : LeanVM.Semantics.KeccakFlags) : List ℕ :=
+  (bif f.sw.isSome || f.w0 then [out] else []) ++
+    (bif f.sw.isSome || f.w1 then [Nat.succ out] else []) ++
+    (bif f.more then [Nat.add out 2] else [])
 
 /-- Equality of immediates. -/
 def Imm.beq : Imm → Imm → Bool
@@ -501,6 +516,9 @@ def wDeref (o3 : ℕ) (st : St) : St :=
 the inputs, so a written output cell is a check. -/
 def wDerefL : List ℕ → St → St := List.rec (fun st ↦ st) (fun c _ r st ↦ r (wDeref c st))
 
+/-- A `KECCAK`'s token cell `t`, read when the flags `f` link it. -/
+def kTok (f : LeanVM.Semantics.KeccakFlags) (t : ℕ) (st : St) : St := bif f.linked then rdC t st else st
+
 /-- What an instruction does to the freshness bookkeeping. -/
 noncomputable def eff : EInstr → St → St
   | .xor a b c, st => wArith a b c st
@@ -511,8 +529,8 @@ noncomputable def eff : EInstr → St → St
   | .deref o1 _ _ .pc, st => rdC o1 st
   | .slot x _ d, st => freshW d (rdC x st)
   | .jump oc od of, st => rdC of (rdC od (rdC oc st))
-  | .keccak m0 m1 m2 m3 t b8 cap out mode, st =>
-      wDerefL (kOuts out mode.cellCount) (rdL (kIns m0 m1 m2 m3 t b8 cap) st)
+  | .keccak m0 m1 m2 m3 m4 m5 r b8 t out _ f, st =>
+      wDerefL (kWrites out f) (kTok f t (rdL (kReads m0 m1 m2 m3 m4 m5 r b8 f) st))
   | .fail _, st => st
 
 /-- File a `DEREF` of mode `cell` under its frame side (`FnLower::deref`, `Scope::load_cells`). -/
@@ -577,59 +595,20 @@ def cell0 (s : Site) : ℕ := s.cells.headD 0
 
 /-! ## Atoms -/
 
-/-- The `KECCAK` output cells of `n` written cells. -/
-def outCellsOf (n : ℕ) : Option KeccakOutputCells :=
-  bif Nat.beq n 1 then some .one else bif Nat.beq n 2 then some .two else
-    bif Nat.beq n 13 then some .all else none
+/-- The cells written fit in the `n` output cells (`kWrites`). -/
+def writesFit (n : ℕ) (f : LeanVM.Semantics.KeccakFlags) : Bool :=
+  (!(f.sw.isSome || f.w0) || Nat.ble 1 n) && (!(f.sw.isSome || f.w1) || Nat.ble 2 n) &&
+    (!f.more || Nat.ble 3 n)
 
-/-- The mode of a `KECCAK` writing `n` cells in the layouts `iO` and `oO`, if `n` is one, two or
-thirteen. -/
-def cellsMode (iO oO : Bool) (n : ℕ) : Option KeccakMode :=
-  match outCellsOf n with
-  | some oc => some (.cells iO oO oc)
-  | none => none
-
-/-- The mode `mode`, if it writes `n` cells. -/
-def modeAt (mode : KeccakMode) (n : ℕ) : Option KeccakMode :=
-  bif Nat.beq n mode.cellCount then some mode else none
-
-/-- `outCellsOf` gives output cells as many as asked. -/
-theorem outCellsOf_count {n : ℕ} {oc : KeccakOutputCells} (h : outCellsOf n = some oc) : oc.cellCount = n := by
-  unfold outCellsOf at h
-  cases h1 : Nat.beq n 1 <;> simp only [h1, Bool.cond_true, Bool.cond_false] at h
-  · cases h2 : Nat.beq n 2 <;> simp only [h2, Bool.cond_true, Bool.cond_false] at h
-    · cases h3 : Nat.beq n 13 <;> simp only [h3, Bool.cond_true, Bool.cond_false] at h
-      · cases h
-      · cases h; exact (Nat.eq_of_beq_eq_true h3).symm
-    · cases h; exact (Nat.eq_of_beq_eq_true h2).symm
-  · cases h; exact (Nat.eq_of_beq_eq_true h1).symm
-
-/-- `cellsMode` gives a mode writing cells in its layouts, as many as asked. -/
-theorem cellsMode_some {iO oO : Bool} {n : ℕ} {m : KeccakMode} (h : cellsMode iO oO n = some m) :
-    ∃ oc : KeccakOutputCells, m = .cells iO oO oc ∧ oc.cellCount = n := by
-  unfold cellsMode at h
-  split at h
-  · rename_i oc hoc
-    exact ⟨oc, (Option.some.inj h).symm, outCellsOf_count hoc⟩
-  · cases h
-
-/-- `modeAt` gives its mode, which writes as many cells as asked. -/
-theorem modeAt_some {mode m : KeccakMode} {n : ℕ} (h : modeAt mode n = some m) :
-    m = mode ∧ mode.cellCount = n := by
-  unfold modeAt at h
-  cases hb : Nat.beq n mode.cellCount <;> simp only [hb, Bool.cond_true, Bool.cond_false] at h
-  · cases h
-  · exact ⟨(Option.some.inj h).symm, (Nat.eq_of_beq_eq_true hb).symm⟩
-
-/-- `KECCAK` over the cells of its thirteen inputs and its outputs, in the mode `mo` gives at the
-number of outputs: the tail and capacity runs and the outputs consecutive. -/
-noncomputable def emitKeccak (ins outs : List ℕ) (mo : ℕ → Option KeccakMode) (st : St) : St :=
-  match ins, outs with
-  | [m0, m1, m2, m3, t, _, _, _, b8, c, _, _, _], o :: os =>
-      bif beqN ins (kIns m0 m1 m2 m3 t b8 c) && beqN outs (kOuts o (Nat.succ os.length)) then
-        match mo (Nat.succ os.length) with
-        | some mode => put (.keccak m0 m1 m2 m3 t b8 c o mode) st
-        | none => push (.fail 21) st
+/-- `KECCAK` over the cells of its nine message values, its token value and its outputs: the run's
+two cells and the outputs consecutive, at most three, the cells written among them. -/
+noncomputable def emitKeccak (msgs : List ℕ) (tok : ℕ) (outs : List ℕ) (imm : ℕ)
+    (f : LeanVM.Semantics.KeccakFlags) (st : St) : St :=
+  match msgs, outs with
+  | [m0, m1, m2, m3, m4, m5, r, _, b8], o :: os =>
+      bif beqN msgs (kMsgs m0 m1 m2 m3 m4 m5 r b8) && beqN outs (kOuts o (Nat.succ os.length)) &&
+          Nat.ble os.length 2 && writesFit (Nat.succ os.length) f then
+        put (.keccak m0 m1 m2 m3 m4 m5 r b8 tok o imm f) st
       else push (.fail 20) st
   | _, _ => push (.fail 20) st
 
@@ -650,6 +629,7 @@ noncomputable def hintW (loc : Trie ℕ) : Core.Hint → St → St
   | .inverse _ dst, st => freshW (cellOf loc dst) st
   | .alloc dst _, st => freshW (cellOf loc dst) st
   | .allocDyn dst _, st => freshW (cellOf loc dst) st
+  | .keccakFree _, st => st
 
 /-- `XOR` or `MUL` `i` writing `d`, filed under `d` only where it writes it fresh (a division
 back-solves an operand, `LOp::Solve`, which the compiler never interns), or where it checks `d`'s
@@ -714,8 +694,8 @@ noncomputable def emitAtom (X : Ctx) (loc : Trie ℕ) (s : Site) : Core.Atom →
               (put (.deref (cellOf loc x) 0 (cellOf loc t1) .cell) st))))
   | .assertInK a b, st =>
       put (.jump (cell0 s) (cellOf loc a) (cellOf loc b)) (need (holds st.sc (cell0 s) 0) 15 st)
-  | .keccak ins outs iO oO, st => emitKeccak (cellsOf loc ins) (cellsOf loc outs) (cellsMode iO oO) st
-  | .keccakMode ins outs mode, st => emitKeccak (cellsOf loc ins) (cellsOf loc outs) (modeAt mode) st
+  | .keccak msgs tok outs imm f, st =>
+      emitKeccak (cellsOf loc msgs) (cellOf loc tok) (cellsOf loc outs) imm f st
   | .frameAddr p run, st =>
       match cellsOf loc run with
       | r0 :: rs =>

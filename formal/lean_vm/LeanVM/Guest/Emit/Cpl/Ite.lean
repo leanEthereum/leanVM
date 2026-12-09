@@ -309,7 +309,7 @@ theorem stm_ite (S : SEnv j X cl q fin σ es vs) (cv : V) (z n : List Stmt) (rz 
         (grows_join2 _ _ _))))))
     have heffB : ∀ op, Eff qB.2 qB.1 op ≤ Eff ((H).iteEnd sA sA' c2 qA.2 qB.2) (join2 st1.sc sA' X2) op := fun op ↦ by
       have := eff_le mB.base (aBX.gr.trans (grows_join2 st1.sc sA' X2)) op
-      have hm := C6.le_max_right (spanAdd sA sA' qA.2.cnt) qB.2.cnt op
+      have hm := OpCounts.le_max_right (spanAdd sA sA' qA.2.cnt) qB.2.cnt op
       dsimp only [hooks, Eff] at this ⊢
       omega
     have hpcF : (open1 sF).pc = tB := by
@@ -331,7 +331,7 @@ theorem stm_ite (S : SEnv j X cl q fin σ es vs) (cv : V) (z n : List Stmt) (rz 
           Eff ((H).iteEnd sA sA' c2 qA.2 qB.2) (join2 st1.sc sA' X2) op := fun op ↦ by
         rw [eff_base (endW_pc eA hWA S.nofail) op]
         refine le_trans ?_ (cnt_le_eff _ _ op)
-        have hm := C6.le_max_left (spanAdd sA sA' qA.2.cnt) qB.2.cnt op
+        have hm := OpCounts.le_max_left (spanAdd sA sA' qA.2.cnt) qB.2.cnt op
         rw [spanAdd_f] at hm
         exact hm
       refine ⟨fun e he ↦ ?_, ?_, ?_⟩

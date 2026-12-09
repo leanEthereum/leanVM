@@ -51,8 +51,9 @@ noncomputable abbrev proLen : ℕ := Data.f0.instructionCount
 written and the jump table's slots below `i` holding their targets' powers. -/
 def ProAt (s : St) : Prop :=
   s.pc < proLen ∧ s.fp = 0 ∧ s.mem.written 0 = true ∧ s.mem.written 1 = true ∧
-    ∀ j < s.pc, ∃ t, Data.jtTrie.get (Data.mainCells + j) = some t ∧
-      s.mem.get (Data.mainCells + j) = some (ofK (Parameters.g ^ t))
+    (∀ j < s.pc, ∃ t, Data.jtTrie.get (Data.mainCells + j) = some t ∧
+      s.mem.get (Data.mainCells + j) = some (ofK (Parameters.g ^ t))) ∧
+    ∀ c, s.mem.tokenOf c = none
 
 /-- **What the prologue takes of `main`'s certificate** and of the program the walks share: `main`
 entered past the prologue, the table the guest's, `main`'s entry facts its header alone. -/
@@ -124,7 +125,8 @@ theorem op_pro {adv : Advice} {C : Ctx} (hC : Ctx.of guestProgram adv = .ok C) {
 /-- A `SET` writes its cell and moves to the next pc in its frame. -/
 theorem set_step {C : Ctx} {s s' : St} {o : ℕ} {k : E} (hwf : s.mem.WF)
     (e : runOp C s (.set o k) = .ok s') :
-    s'.pc = s.pc + 1 ∧ s'.fp = s.fp ∧ s.mem ≤ s'.mem ∧ s'.mem.get (s.fp + o) = some k := by
+    s'.pc = s.pc + 1 ∧ s'.fp = s.fp ∧ s.mem ≤ s'.mem ∧ s'.mem.get (s.fp + o) = some k ∧
+      ∀ d, s.mem.tokenOf d = none → s'.mem.tokenOf d = none := by
   simp only [runOp, bind_ok] at e
   obtain ⟨cc, hcc, s1, hs1, e⟩ := e
   simp only [pure_ok] at e
@@ -132,7 +134,7 @@ theorem set_step {C : Ctx} {s s' : St} {o : ℕ} {k : E} (hwf : s.mem.WF)
   obtain ⟨m, hm, rfl⟩ := St.withMem_ok hs1
   obtain ⟨rfl, -⟩ := cellAt_ok hcc
   have := Mem.put_ok hwf hm
-  exact ⟨rfl, rfl, this.1, this.2.2⟩
+  exact ⟨rfl, rfl, this.1, this.2.2, fun d hd ↦ Mem.put_tokenOf hm hd⟩
 
 /-- **An entry whose facts are its header's**: cells written, the jump table's run. -/
 theorem holds_entry_plain {En : Env} {G : Sig} {s : St} (hself : G.self = none) (hpre : G.pre = [])
@@ -167,13 +169,13 @@ theorem pro_step {Km : Mode.Cert} {E0 : Mode.Env} (hM : MainOk Km E0) (hpows : E
     {adv : Advice} {C : Ctx} (hC : Ctx.of guestProgram adv = .ok C) (ha : adv.hints = Data.adviceHints)
     {M : ℕ → E} {s : St} {op : Op} (hP : ProAt s) (hs : Fine M s) (hop : C.ops[s.pc]? = some op) :
     StepOk C M (fun s' ↦ ProAt s' ∨ StartMain Km E0 s') op ((C.hints[s.pc]?).getD []) s := by
-  obtain ⟨hpc, hfp, h0, h1, hslots⟩ := hP
+  obtain ⟨hpc, hfp, h0, h1, hslots, htok⟩ := hP
   obtain ⟨k0, t, hop', hjt, hfind⟩ := op_pro hC hpc
   rw [hop'] at hop
   obtain rfl := Option.some.inj hop
   rw [hints_pro hC ha hpc]
-  refine ⟨trivial, fun s' e _ _ ↦ ?_⟩
-  obtain ⟨hpc', hfp', hle, hget⟩ := set_step hs.agree.wf e
+  refine ⟨htok _, fun s' e _ _ ↦ ?_⟩
+  obtain ⟨hpc', hfp', hle, hget, htok'⟩ := set_step hs.agree.wf e
   have hval : OffsetInstruction.immediateWord k0 0 = ofK (Parameters.g ^ t) :=
     imm_of_ofBits' (PowTree.find_ok' (hM.pows ▸ hpows) hfind)
   rw [hfp, Nat.zero_add, hval] at hget
@@ -186,7 +188,8 @@ theorem pro_step {Km : Mode.Cert} {E0 : Mode.Env} (hM : MainOk Km E0) (hpows : E
     · exact ⟨t, hjt, hget⟩
   have hfp0 : s'.fp = 0 := hfp'.trans hfp
   by_cases hlast : s.pc + 1 < proLen
-  · exact Or.inl ⟨hpc' ▸ hlast, hfp0, written_mono hle h0, written_mono hle h1, hpc' ▸ hsl⟩
+  · exact Or.inl ⟨hpc' ▸ hlast, hfp0, written_mono hle h0, written_mono hle h1, hpc' ▸ hsl,
+      fun c ↦ htok' c (htok c)⟩
   have hend : s.pc + 1 = proLen := by omega
   have hpl := proLen_eq
   have hlt := jt_lt
@@ -216,10 +219,10 @@ theorem pro_step {Km : Mode.Cert} {E0 : Mode.Env} (hM : MainOk Km E0) (hpows : E
 /-- **The executor's initial state is the prologue's first.** -/
 theorem pro_init {adv : Advice} {input : PublicInput} {C : Ctx} {m : Mem}
     (hm : initMem adv input = .ok m) : ProAt (initSt C adv m) := by
-  have hwf0 : (⟨#[], #[], #[], #[], max adv.mainFrame 2⟩ : Mem).WF :=
+  have hwf0 : (⟨#[], #[], #[], #[], max adv.mainFrame 2, #[]⟩ : Mem).WF :=
     ⟨fun c k h ↦ by simp [Mem.cellOf] at h, fun c h ↦ by simp [Mem.cellOf] at h⟩
   unfold initMem at hm
-  cases e1 : (⟨#[], #[], #[], #[], max adv.mainFrame 2⟩ : Mem).put 0 input.word0 with
+  cases e1 : (⟨#[], #[], #[], #[], max adv.mainFrame 2, #[]⟩ : Mem).put 0 input.word0 with
   | error e => rw [e1] at hm; cases hm
   | ok m1 =>
   rw [e1] at hm
@@ -227,7 +230,8 @@ theorem pro_init {adv : Advice} {input : PublicInput} {C : Ctx} {m : Mem}
   obtain ⟨-, hwf1, hg0⟩ := Mem.put_ok hwf0 e1
   obtain ⟨hle, -, hg1⟩ := Mem.put_ok hwf1 e2
   refine ⟨proLen_pos, rfl, written_of_get (hle.get _ _ hg0),
-    written_of_get hg1, fun j hj ↦ absurd hj (Nat.not_lt_zero _)⟩
+    written_of_get hg1, fun j hj ↦ absurd hj (Nat.not_lt_zero _), fun c ↦ ?_⟩
+  exact Mem.put_tokenOf e2 (Mem.put_tokenOf e1 (by simp [Mem.tokenOf]))
 
 end
 

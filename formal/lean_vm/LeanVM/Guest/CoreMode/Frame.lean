@@ -22,9 +22,13 @@ kind and a back-solve's divisor need. A path's state (`FSt`) is, besides that:
 * `hs`, cells past the word of `q` holding that word (a loop callee's self frame pointer);
 * `cp`, frame cells holding another's word (`MUL c = x·1`, or a `DEREF` through a next frame's
   pointer: a loop's next frame's header and arguments);
-* `one`, frame cells holding `1` plus another's word (`XOR c = 1 + x`, for a quotient by `1 + x`).
+* `one`, frame cells holding `1` plus another's word (`XOR c = 1 + x`, for a quotient by `1 + x`);
+* `tk`, the frame offsets holding a `KECCAK` token: the cell a `more` `KECCAK` creates (`keccakTok`), a copy of one
+  (`MUL c = a·1`, a `DEREF` of one), a load of a cell known to hold one;
+* `hk`, cells past the word of a frame cell `q` holding a token (`hqKey q o`), as `hq` for written cells.
 
-`w` and `hq` are facts of the executor's memory, monotone in its run; the rest are facts of the
+`w`, `hq`, `tk` and `hk` are facts of the executor's memory, monotone in its run (a written cell holds no token, so a
+data read checks `w` alone, and a token cell is read only by a `KECCAK` continuing it, a copy or a `DEREF`); the rest are facts of the
 reference image at the frame, true at any time. Each instruction reads written cells: `XOR`,
 `MUL` forward or back-solved by a divisor the state knows nonzero (`divOk`), `KECCAK`, a `JUMP`'s
 three cells, a `DEREF`'s pointer. A `DEREF` of mode `cell` stores when its frame side is written,
@@ -87,13 +91,17 @@ structure FSt where
   cp : Trie ℕ
   /-- Frame cells holding `1` plus another frame cell's word. -/
   one : Trie ℕ
+  /-- Frame offsets holding a token (`Bits`). -/
+  tk : ℕ
+  /-- Cells past a frame cell's word holding a token, by `hqKey`. -/
+  hk : Trie Unit
 
 /-- `k A`, `A` and its parts evaluated first. -/
 def FSt.force {β : Type} (A : FSt) (k : FSt → β) : β :=
   match A with
-  | ⟨st, w, nz, hq, hs, cp, one⟩ =>
+  | ⟨st, w, nz, hq, hs, cp, one, tk, hk⟩ =>
     st.seq fun st ↦ natSeq w fun w ↦ natSeq nz fun nz ↦ hq.seq fun hq ↦ hs.seq fun hs ↦ cp.seq fun cp ↦
-      one.seq fun one ↦ k ⟨st, w, nz, hq, hs, cp, one⟩
+      one.seq fun one ↦ natSeq tk fun tk ↦ hk.seq fun hk ↦ k ⟨st, w, nz, hq, hs, cp, one, tk, hk⟩
 
 /-- Key `o` is in the set. -/
 def has (t : Trie Unit) (o : ℕ) : Bool := (t.get o).isSome
@@ -111,6 +119,12 @@ def hasQ (q o : ℕ) : Bool := decide (o < hqLim) && has A.hq (hqKey q o)
 /-- The cell `o` past frame cell `q`'s word holds that word. -/
 def hasS (q o : ℕ) : Bool := decide (o < hqLim) && has A.hs (hqKey q o)
 
+/-- Frame offset `o` holds a token. -/
+def hasT (o : ℕ) : Bool := Bits.has A.tk o
+
+/-- The cell `o` past frame cell `q`'s word holds a token. -/
+def hasK (q o : ℕ) : Bool := decide (o < hqLim) && has A.hk (hqKey q o)
+
 /-- Frame offset `o` written. -/
 def addW (o : ℕ) : FSt := { A with w := Bits.add A.w o }
 
@@ -124,6 +138,13 @@ noncomputable def addQ (q o : ℕ) : FSt :=
 /-- The cell `o` past frame cell `q`'s word holds that word. -/
 noncomputable def addS (q o : ℕ) : FSt :=
   if o < hqLim then { A with hs := A.hs.set () hqDepth (hqKey q o) } else A
+
+/-- Frame offset `o` holds a token. -/
+def addT (o : ℕ) : FSt := { A with tk := Bits.add A.tk o }
+
+/-- The cell `o` past frame cell `q`'s word holds a token. -/
+noncomputable def addK (q o : ℕ) : FSt :=
+  if o < hqLim then { A with hk := A.hk.set () hqDepth (hqKey q o) } else A
 
 /-- A known word that is nonzero: `g^e` or `fp·g^e`. -/
 def symNz : Option Sym → Bool
@@ -152,7 +173,7 @@ def divOk (b c : ℕ) : Bool :=
 noncomputable def meet (B : FSt) : FSt :=
   ⟨St.init (Trie.inter Sym.beq A.st.env B.st.env), Bits.inter A.w B.w, Bits.inter A.nz B.nz,
     Trie.inter (fun _ _ ↦ true) A.hq B.hq, Trie.inter (fun _ _ ↦ true) A.hs B.hs, Trie.inter Nat.beq A.cp B.cp,
-    Trie.inter Nat.beq A.one B.one⟩
+    Trie.inter Nat.beq A.one B.one, Bits.inter A.tk B.tk, Trie.inter (fun _ _ ↦ true) A.hk B.hk⟩
 
 /-- `Exec`'s state restarted at a join. -/
 def reset : FSt := { A with st := St.init A.st.env }
@@ -160,6 +181,23 @@ def reset : FSt := { A with st := St.init A.st.env }
 end FSt
 
 /-! ## What the walk is told -/
+
+/-- A function's tokens: the cells passed a token at entry (`tin`) and those returning one (`tout`), apart from its
+signature's entry and return cells, which hold words. -/
+structure TSig where
+  tin : List ℕ := []
+  tout : List ℕ := []
+
+/-- Signature `G` less the token cells `T` lists apart: its entry and return cells holding words. -/
+def sigLess (G : Mode.Sig) (T : TSig) : Mode.Sig :=
+  { G with entry := G.entry.filter (fun o ↦ !T.tin.contains o), ret := G.ret.filter (fun o ↦ !T.tout.contains o) }
+
+/-- The tokens at entry pc `pc` of a trie of them, none where it has none. -/
+def tsigOf (t : Trie TSig) (pc : ℕ) : TSig := (t.get pc).getD {}
+
+/-- **The functions' tokens by entry pc**, from `(pc, T)` pairs. -/
+noncomputable def tsigTrie (l : List (ℕ × TSig)) : Trie TSig :=
+  l.foldl (fun t p ↦ t.set p.2 32 p.1) .nil
 
 /-- What one function's frame walk is told. -/
 structure FFun where
@@ -197,6 +235,16 @@ structure FFun where
   cutW : ℕ
   /-- The live path and pending groups at the cuts, the cut at offset `k * cutW` by `k`. -/
   cuts : Trie (Option FSt × List (ℕ × List ℕ × FSt))
+  /-- Its tokens. -/
+  tsig : TSig
+  /-- The callees' tokens by entry pc, a callee absent passing and returning none. -/
+  tsigs : Trie TSig
+  /-- The token oracle: offsets whose heap reads hold a token. -/
+  OT : Trie Unit
+  /-- The token oracle's offsets the walk reads, a list. -/
+  OTl : List ℕ
+  /-- The token stores: offsets whose `DEREF` stores a frame cell holding a token into the heap. -/
+  ST : Trie Unit
 
 /-- The cut at offset `i`, if any: looked up only at a multiple of the stride, so that the pass, which
 asks at every offset, pays a division there and a trie walk only at the cuts. -/
@@ -207,11 +255,18 @@ noncomputable def FFun.cutAt (Fn : FFun) (i : ℕ) : Option (Option FSt × List 
 from its list in every check that reads it. -/
 noncomputable def FFun.Ob (Fn : FFun) : ℕ := Bits.ofNats Fn.Ol
 
-/-- **The walk reads the oracle**: each offset of `Ol` is the oracle's. -/
-def OracleOk (Fn : FFun) : Prop := ∀ i, Bits.has Fn.Ob i = true → has Fn.O i = true
+/-- The token oracle's offsets the walk reads, as bits. -/
+noncomputable def FFun.OTb (Fn : FFun) : ℕ := Bits.ofNats Fn.OTl
 
-/-- Each offset of `Ol` is the oracle's, decided (`oracleOk_of`). -/
-noncomputable def oracleChk (Fn : FFun) : Bool := Fn.Ol.all (has Fn.O)
+/-- A callee's tokens, by entry pc. -/
+def FFun.tsigAt (Fn : FFun) (pc : ℕ) : TSig := tsigOf Fn.tsigs pc
+
+/-- **The walk reads the oracles**: each offset of `Ol` is the oracle's, each of `OTl` the token oracle's. -/
+def OracleOk (Fn : FFun) : Prop :=
+  (∀ i, Bits.has Fn.Ob i = true → has Fn.O i = true) ∧ ∀ i, Bits.has Fn.OTb i = true → has Fn.OT i = true
+
+/-- Each offset of `Ol` is the oracle's, and of `OTl` the token oracle's, decided (`oracleOk_of`). -/
+noncomputable def oracleChk (Fn : FFun) : Bool := Fn.Ol.all (has Fn.O) && Fn.OTl.all (has Fn.OT)
 
 /-! ## One instruction -/
 
@@ -271,16 +326,41 @@ noncomputable def oneOf (A : FSt) (a b c : ℕ) : Trie ℕ :=
   else if isOne (A.st.env.get b) then A.one.set a envDepth c
   else A.one
 
-/-- The cells a `KECCAK` reads (`keccakIns`), as bits. -/
-def keccakMask (m0 m1 m2 m3 tail b8 cap : ℕ) : ℕ :=
-  2 ^ m0 ||| 2 ^ m1 ||| 2 ^ m2 ||| 2 ^ m3 ||| 15 <<< tail ||| 2 ^ b8 ||| 15 <<< cap
+/-- The message cells a `KECCAK` with the flags `f` reads: the nine (`LeanVM.Guest.keccakMsgs`), but those
+`f` skips. -/
+def keccakMsgs (m0 m1 m2 m3 m4 m5 run b8 : ℕ) (f : LeanVM.Semantics.KeccakFlags) : List ℕ :=
+  ((List.finRange 9).filter fun c ↦ !f.skips c).map fun c ↦ keccakMsgOff m0 m1 m2 m3 m4 m5 run b8 c.val
+
+/-- The output cells a `KECCAK`'s stream write merges its value into, which the walk asks written: the
+executor keeps their other bytes. -/
+def keccakSw (out : ℕ) (f : LeanVM.Semantics.KeccakFlags) : List ℕ :=
+  if f.sw.isSome then [out, out + 1] else []
+
+/-- The cells a `KECCAK` reads (`keccakMsgs`, `keccakSw`), as bits. -/
+def keccakMask (m0 m1 m2 m3 m4 m5 run b8 out : ℕ) (f : LeanVM.Semantics.KeccakFlags) : ℕ :=
+  Bits.ofNats (keccakMsgs m0 m1 m2 m3 m4 m5 run b8 f ++ keccakSw out f)
+
+/-- The cells a `KECCAK` writes in the executor: both value cells under a stream write, else the first
+under `w0` and the second under `w1`. Its token cell stays unwritten until the run ends (its value is
+the writer's position), so the frame rule never counts it written. -/
+def keccakWr (out : ℕ) (f : LeanVM.Semantics.KeccakFlags) : List ℕ :=
+  (if f.sw.isSome || f.w0 then [out] else []) ++ (if f.sw.isSome || f.w1 then [out + 1] else [])
+
+/-- **A `KECCAK`'s token cells**, the one place the walk reads its token layout: the cell whose token it reads
+(`tok`, under a link flag) and the cell it creates a token in (`out + 2`, under `more`). -/
+def keccakTok (tok out : ℕ) (f : LeanVM.Semantics.KeccakFlags) : Option ℕ × Option ℕ :=
+  (if f.linked then some tok else none, if f.more then some (out + 2) else none)
 
 /-- A `DEREF` of mode `cell` through frame cell `a` at offset `o`, frame side `c`: a store when `c`
-is written, a load when the heap cell is known written or the oracle says so, else a link. -/
-noncomputable def cellF (O : ℕ) (i : ℕ) (A : FSt) (a o c : ℕ) : FSt :=
+is written or holds a token, a load when the heap cell is known written or holding a token or an oracle says so,
+else a link. -/
+noncomputable def cellF (O OT : ℕ) (i : ℕ) (A : FSt) (a o c : ℕ) : FSt :=
   if A.hasW c then (A.addNz a).addQ a o
+  else if A.hasT c then (A.addNz a).addK a o
   else if A.hasQ a o then (A.addNz a).addW c
+  else if A.hasK a o then (A.addNz a).addT c
   else if Bits.has O i then ((A.addNz a).addW c).addQ a o
+  else if Bits.has OT i then ((A.addNz a).addT c).addK a o
   else A.addNz a
 
 /-- A `DEREF` through frame cell `a` at offset `o` reads a written cell of the frame itself: `a` is known to hold
@@ -291,41 +371,51 @@ noncomputable def ownW (A : FSt) (a o : ℕ) : Bool :=
   | _ => false
 
 /-- After a `DEREF` of mode `cell` (`B`, from `A`) through frame cell `a` known to hold `fp·g^e`
-at offset `o`: the frame's own cell `e + o` holds `[c]`; it is written once `c` is, and `c` is written once it
-is (a load). -/
+at offset `o`: the frame's own cell `e + o` holds `[c]`; it is written (holds a token) once `c` is (does), and
+`c` once it is (a load). -/
 noncomputable def nextF (A B : FSt) (a o c : ℕ) : FSt :=
   match A.st.env.get a with
   | some (.fpg e) =>
     if e + o < pcLim then
       if B.hasW c then { B.addW (e + o) with cp := B.cp.set c envDepth (e + o) }
+      else if B.hasT c then { B.addT (e + o) with cp := B.cp.set c envDepth (e + o) }
       else if A.hasW (e + o) then { B.addW c with cp := B.cp.set c envDepth (e + o) }
+      else if A.hasT (e + o) then { B.addT c with cp := B.cp.set c envDepth (e + o) }
       else { B with cp := B.cp.set c envDepth (e + o) }
     else B
   | _ => B
 
 /-- A `DEREF`, its pointer cell written: its pointer nonzero, and what its mode writes. -/
-noncomputable def derefF (O : ℕ) (i : ℕ) (A : FSt) (a o c : ℕ) : LeanVM.Semantics.DerefMode → FSt
-  | .cell => nextF A (if c == a then (cellF O i A a o c).addS a o else cellF O i A a o c) a o c
+noncomputable def derefF (O OT : ℕ) (i : ℕ) (A : FSt) (a o c : ℕ) : LeanVM.Semantics.DerefMode → FSt
+  | .cell => nextF A (if c == a then (cellF O OT i A a o c).addS a o else cellF O OT i A a o c) a o c
   | _ => (A.addNz a).addQ a o
 
 /-- **One non-`JUMP` instruction's frame rule** at offset `i`: the cells it reads must be known
-written, and what it surely writes and teaches joins. -/
-noncomputable def stepF (O : ℕ) (S : Trie Unit) (i : ℕ) (A : FSt) : OffsetInstruction → Option FSt
+written, and what it surely writes and teaches joins. A `MUL` by a cell known `1` copies a token into a cell
+holding nothing; a `KECCAK` continues a token its frame holds and creates one in a cell holding nothing. -/
+noncomputable def stepF (O OT : ℕ) (S ST : Trie Unit) (i : ℕ) (A : FSt) : OffsetInstruction → Option FSt
   | .xor a b c =>
     if A.hasW a && A.hasW b then some { A.addW c with one := oneOf A a b c } else none
   | .mul a b c =>
     if A.hasW a && A.hasW b then
       some (if A.nzOf a && A.nzOf b then (A.addW c).addNz c else A.addW c)
+    else if A.hasT a && A.hasW b && isOne (A.st.env.get b) && !A.hasW c && !A.hasT c then some (A.addT c)
+    else if A.hasT b && A.hasW a && isOne (A.st.env.get a) && !A.hasW c && !A.hasT c then some (A.addT c)
     else if A.hasW c && A.hasW a && A.divOk a c then some ((A.addW b).addNz a)
     else if A.hasW c && A.hasW b && A.divOk b c then some ((A.addW a).addNz b)
     else none
   | .set o k0 k1 => some (if Mode.immNz k0 k1 then (A.addW o).addNz o else A.addW o)
   | .deref a o c mode =>
-    if A.hasW a && (!has S i || A.hasW c || ownW A a o) then some (derefF O i A a o c mode) else none
-  | .keccak m0 m1 m2 m3 tail b8 cap out mode =>
-    if Bits.sub (keccakMask m0 m1 m2 m3 tail b8 cap) A.w then
-      some { A with w := Bits.addRun A.w out mode.cellCount }
+    if A.hasW a && (!has S i || has ST i || A.hasW c || ownW A a o) && (!has ST i || A.hasT c) then
+      some (derefF O OT i A a o c mode)
     else none
+  | .keccak m0 m1 m2 m3 m4 m5 run b8 tok out _ f =>
+    match keccakTok tok out f with
+    | (k, t) =>
+      if Bits.sub (keccakMask m0 m1 m2 m3 m4 m5 run b8 out f) A.w && k.all A.hasT &&
+        t.all (fun t ↦ !A.hasW t && !A.hasT t)
+      then some (t.elim id (fun t A ↦ A.addT t) ((keccakWr out f).foldl (fun A o ↦ A.addW o) A))
+      else none
   | .jump .. => none
 
 /-- The copies an instruction's facts teach. -/
@@ -353,10 +443,10 @@ def retsOf : List Mode.Sig → List ℕ
   | [] => []
   | G :: Gs => G.ret.filter fun o ↦ Gs.all fun G' ↦ G'.ret.contains o
 
-/-- The caller has written callee `G`'s entry cells past callee frame cell `q`, and its self frame
-pointer there. -/
-def calleeOk (A : FSt) (q : ℕ) (G : Mode.Sig) : Bool :=
-  G.entry.all (A.hasQ q ·) && match G.self with
+/-- The caller has written callee `G`'s entry cells past callee frame cell `q`, a token in those it passes one
+(`T.tin`), and its self frame pointer there. -/
+def calleeOk (A : FSt) (q : ℕ) (G : Mode.Sig) (T : TSig) : Bool :=
+  G.entry.all (A.hasQ q ·) && T.tin.all (A.hasK q ·) && match G.self with
     | some o => A.hasQ q o && A.hasS q o
     | none => true
 
@@ -364,6 +454,16 @@ def calleeOk (A : FSt) (q : ℕ) (G : Mode.Sig) : Bool :=
 noncomputable def addRets (A : FSt) (q : ℕ) : List ℕ → FSt
   | [] => A
   | o :: os => addRets (A.addQ q o) q os
+
+/-- The cells past callee frame cell `q` holding a token at the return point. -/
+noncomputable def addTRets (A : FSt) (q : ℕ) : List ℕ → FSt
+  | [] => A
+  | o :: os => addTRets (A.addK q o) q os
+
+/-- The cells every one of the callees returns a token in. -/
+def toutOf : List TSig → List ℕ
+  | [] => []
+  | T :: Ts => T.tout.filter fun o ↦ Ts.all fun T' ↦ T'.tout.contains o
 
 /-- The word `fp·g^e` known in frame cell `t`. -/
 def fpgAt (A : FSt) (e t : ℕ) : Bool :=
@@ -383,14 +483,14 @@ def cpIs (A : FSt) (t c : ℕ) : Bool :=
   | some c' => c' == c
   | none => false
 
-/-- A loop's tail call into frame `fp·g^e`: the next frame's entry cells written, its self frame
-pointer `fp·g^e` and its header this frame's, and nothing returned in the frame. -/
-def tailOk (G : Mode.Sig) (A : FSt) (e : ℕ) : Bool :=
-  G.entry.all (fun o ↦ A.hasW (e + o)) &&
+/-- A loop's tail call into frame `fp·g^e`: the next frame's entry cells written, its token cells holding a token,
+its self frame pointer `fp·g^e` and its header this frame's, and nothing returned in the frame, words or tokens. -/
+def tailOk (G : Mode.Sig) (T : TSig) (A : FSt) (e : ℕ) : Bool :=
+  G.entry.all (fun o ↦ A.hasW (e + o)) && T.tin.all (fun o ↦ A.hasT (e + o)) &&
     (match G.self with
       | some o => selfAt A e (e + o)
       | none => true) &&
-    cpIs A e 0 && cpIs A (e + 1) 1 && G.ret.isEmpty
+    cpIs A e 0 && cpIs A (e + 1) 1 && G.ret.isEmpty && T.tout.isEmpty
 
 /-- The callees' pcs of a call through register `pt`: a constant's, or a table's. -/
 def callPcs (Fn : FFun) (i : ℕ) : Tgt → Option (List ℕ)
@@ -399,17 +499,22 @@ def callPcs (Fn : FFun) (i : ℕ) : Tgt → Option (List ℕ)
   | .fpg _ => none
 
 /-- A call through callee frame cell `q` to `pt`'s callees, returning to `succ`: each callee's entry
-cells written, its return point getting the cells every callee guarantees. -/
+cells written and its token cells holding a token; at its return point, the return cells every callee guarantees
+written, and the cells every callee returns a token in holding one. -/
 noncomputable def callF (Fn : FFun) (i : ℕ) (A : FSt) (q : ℕ) (succ : List ℕ) (pt : Tgt) :
     Option (List ℕ × FSt) :=
-  match (callPcs Fn i pt).bind (sigsAt Fn.sigs) with
-  | some (G :: Gs) =>
-    if (G :: Gs).all (calleeOk A q) then
-      match succ with
-      | [t] => some ([t], addRets A q (retsOf (G :: Gs)))
-      | _ => none
-    else none
-  | _ => none
+  match callPcs Fn i pt with
+  | some pcs =>
+    match sigsAt Fn.sigs pcs with
+    | some (G :: Gs) =>
+      let Ts := pcs.map Fn.tsigAt
+      if ((G :: Gs).zip Ts).all (fun p ↦ calleeOk A q p.1 p.2) then
+        match succ with
+        | [t] => some ([t], addTRets (addRets A q (retsOf (G :: Gs))) q (toutOf Ts))
+        | _ => none
+      else none
+    | _ => none
+  | none => none
 
 /-- A jump to registers `(pt, ft)`: in the frame, `main`'s halt or a table jump's arms; else a
 loop's tail call. -/
@@ -424,14 +529,15 @@ noncomputable def jumpExF (Fn : FFun) (i : ℕ) (A : FSt) (pt ft : Tgt) : Option
   else
     match ft, pt with
     | .fpg e, .gp e' =>
-      if e' == Fn.entry && decide (e < pcLim) && tailOk Fn.sig A e then some ([], A) else none
+      if e' == Fn.entry && decide (e < pcLim) && tailOk Fn.sig Fn.tsig A e then some ([], A) else none
     | _, _ => none
 
 /-- **A taken jump** at offset `i`, by its exit: its successors and the state there, or `none`. -/
 noncomputable def exitF (Fn : FFun) (i : ℕ) (A : FSt) (x : Exit) : Option (List ℕ × FSt) :=
   match x.kind with
   | .next _ => some (x.succ, A)
-  | .ret => if Fn.sig.ret.all A.hasW then some ([], A) else none
+  | .ret =>
+    if Fn.sig.ret.all A.hasW && Fn.tsig.tout.all A.hasT then some ([], A) else none
   | .call pt q _ => callF Fn i A q x.succ pt
   | .jump pt ft => jumpExF Fn i A pt ft
 
@@ -516,7 +622,7 @@ noncomputable def offF (Fn : FFun) (i : ℕ) (hs : List Hint) (A : FSt) (ins : O
             (jumpF Fn i A (jumpExit Fn.F Fn.entry Fn.len i A.st d f) pend).map fun p ↦ (none, p)
           else (jumpF Fn i A (jumpExit Fn.F Fn.entry Fn.len i A.st d f) pend).map fun p ↦ (some A, p)
       else none
-    | ins => (stepF Fn.Ob Fn.S i A ins).map fun A ↦ (some (execF Fn.F (Fn.entry + i) A ins), pend)
+    | ins => (stepF Fn.Ob Fn.OTb Fn.S Fn.ST i A ins).map fun A ↦ (some (execF Fn.F (Fn.entry + i) A ins), pend)
 
 /-- At offset `i`: the live path met with the edges into it. -/
 noncomputable def joinF (i : ℕ) (cur : Option FSt) (pend : FPend) : Option FSt × FPend :=
@@ -530,7 +636,7 @@ noncomputable def joinF (i : ℕ) (cur : Option FSt) (pend : FPend) : Option FSt
 def FSt.sub (B A : FSt) : Bool :=
   B.st.env.sub Sym.beq A.st.env && Bits.sub B.w A.w && Bits.sub B.nz A.nz &&
     B.hq.sub (fun _ _ ↦ true) A.hq && B.hs.sub (fun _ _ ↦ true) A.hs && B.cp.sub Nat.beq A.cp &&
-    B.one.sub Nat.beq A.one
+    B.one.sub Nat.beq A.one && Bits.sub B.tk A.tk && B.hk.sub (fun _ _ ↦ true) A.hk
 
 /-- The live path is at least the cut's: both none, or the cut's state weaker. -/
 def curSub : Option FSt → Option FSt → Bool
@@ -601,9 +707,9 @@ def entryW (G : Mode.Sig) : ℕ :=
     | some o => o :: G.entry
     | none => G.entry)
 
-/-- The state at entry. -/
+/-- The state at entry: the entry cells passed a token hold one. -/
 noncomputable def entryF (Fn : FFun) : FSt :=
-  ⟨St.init Fn.F.entryEnv, entryW Fn.sig, 0, .nil, .nil, .nil, .nil⟩
+  ⟨St.init Fn.F.entryEnv, entryW Fn.sig, 0, .nil, .nil, .nil, .nil, Bits.ofList Fn.tsig.tin, .nil⟩
 
 /-- `Exec`'s entry environment is at most the self frame pointer cell's. -/
 def envOk (Fn : FFun) : Bool :=

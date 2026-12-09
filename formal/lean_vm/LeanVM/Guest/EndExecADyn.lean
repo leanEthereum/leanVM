@@ -658,7 +658,7 @@ theorem kvNz_sound (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts coreProgram B2
 
 /-- **The carried parameters pass down a call.** -/
 theorem carryNzQ_step (hr : r.Ok) :
-    Res.KidStep coreProgram r.img.read B2C.H (honestInsts coreProgram B2C.fs B2C.H r.hdr r.T) CarryNzQ := by
+    Res.KidStep coreProgram r.rd0 B2C.H (honestInsts coreProgram B2C.fs B2C.H r.hdr r.T) CarryNzQ := by
   intro I hI fI σI bufsI kidsI hIt fnI hfI es vs hw hh i c J hci hJS hk _ _ hname hval hph hQI
     f σ bufs kids hJt fn hfn cc hcc hcf v hv
   have hct : c.taken = true := by

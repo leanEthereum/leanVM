@@ -12,7 +12,6 @@ public import LeanVM.Guest.Mode.Frame
 public import LeanVM.Prover.ExecuteComplete
 import Clean.Utils.Field
 import LeanVM.Prover.ExecuteSound
-import LeanVM.Semantics.KeccakCells
 import LeanVM.Semantics.Lemmas
 import Clean.Circuit.Basic
 import Std.Tactic.BVDecide.Normalize.Prop
@@ -23,8 +22,8 @@ import Std.Tactic.BVDecide.Normalize.Prop
 `RefOk` asks a `MUL` to hold, and a `DEREF`'s pointer times `g^o` and a taken `JUMP`'s frame to be
 `g^b`, `b < maxCells`; the reference step checks the `MUL`.
 The reference step reads a cell at each: the `DEREF` the cell at its pointer times `g^o`, which so
-is `g^b`, `b < 2^κ ≤ 2^28`, and the step after a taken `JUMP` a cell of its new frame
-(`step_reads`), or the run halts in frame `g^0`. A read names a cell below `2^κ`, so a word `g^e`,
+is `g^b`, `b < 2^κ ≤ 2^28`, and the run after a taken `JUMP` a cell of its new frame, at its first
+step that is not a `KECCAK` (`step_reads`, `run_reads`), or it halts in frame `g^0`. A read names a cell below `2^κ`, so a word `g^e`,
 `e < 2^62` (`PowWord`), read past an offset below `2^28` has `e < 2^28` (`pow_lt_of_read`).
 `refOk_of_pow`: so `RefOk` holds wherever a taken `JUMP`'s frame is such a power (`PtrPow`), which
 is what the honest memory's frame cells hold.
@@ -57,10 +56,10 @@ theorem pow_lt_of_read {κ : ℕ} (hκ : κ ≤ 28) {img : MemoryImage κ} {w : 
   have := gpow_inj (by omega) (by omega) hi
   exact ⟨e, by unfold maxCells; omega, hwe⟩
 
-/-- **A step reads a cell of its frame**, past an offset below `2^28`. -/
+/-- **A step reads a cell of its frame**, past an offset below `2^28`, or keeps the frame (a `KECCAK`). -/
 theorem step_reads {prog : LeanIsaProgram} {adv : Advice} {C : Ctx} (hC : Ctx.of prog adv = .ok C)
     {κ : ℕ} {img : MemoryImage κ} {r r' : Registers K} (h : step prog img r = some r') :
-    ∃ o < 2 ^ 28, ∃ v, img.read (r.fp * Parameters.g ^ o) = some v := by
+    (∃ o < 2 ^ 28, ∃ v, img.read (r.fp * Parameters.g ^ o) = some v) ∨ r'.fp = r.fp := by
   obtain ⟨hsize, hdecC⟩ := ctx_of_spec hC
   cases hf : prog.fetch r.pc with
   | none => rw [step_eq_none_of_fetch_eq_none hf] at h; cases h
@@ -76,31 +75,40 @@ theorem step_reads {prog : LeanIsaProgram} {adv : Advice} {C : Ctx} (hC : Ctx.of
   · obtain ⟨rfl, -, -⟩ := hdec
     simp only [executeWith, Option.bind_eq_bind, Option.bind_eq_some_iff] at h
     obtain ⟨v, hv, -⟩ := h
-    exact ⟨_, hsm.1, v, hv⟩
+    exact .inl ⟨_, hsm.1, v, hv⟩
   · obtain ⟨rfl, -, -⟩ := hdec
     simp only [executeWith, Option.bind_eq_bind, Option.bind_eq_some_iff] at h
     obtain ⟨v, hv, -⟩ := h
-    exact ⟨_, hsm.1, v, hv⟩
+    exact .inl ⟨_, hsm.1, v, hv⟩
   · obtain ⟨rfl, -⟩ := hdec
     simp only [executeWith, Option.bind_eq_bind, Option.bind_eq_some_iff] at h
     obtain ⟨v, hv, -⟩ := h
-    exact ⟨_, hsm, v, hv⟩
+    exact .inl ⟨_, hsm, v, hv⟩
   · obtain ⟨rfl, -, -, -⟩ := hdec
     simp only [executeWith, Option.bind_eq_bind, Option.bind_eq_some_iff] at h
     obtain ⟨v, hv, -⟩ := h
-    exact ⟨_, hsm.1, v, hv⟩
+    exact .inl ⟨_, hsm.1, v, hv⟩
   · obtain ⟨rfl, -, -⟩ := hdec
     simp only [executeWith, Option.bind_eq_bind, Option.bind_eq_some_iff] at h
     obtain ⟨v, hv, -⟩ := h
-    exact ⟨_, hsm.1, v, hv⟩
-  · obtain ⟨-, -, l, rfl, hl⟩ := hdec
-    simp only [executeWith, Option.bind_eq_bind, Option.bind_eq_some_iff] at h
-    obtain ⟨input, hin, -⟩ := h
-    rw [List.finRange_succ] at hl
-    obtain ⟨k, l', hk, -, rfl⟩ := List.forall₂_cons_left_iff.mp hl
-    have hv := (readAllCells_eq_some_iff _ _ _ _).mp hin 0
-    rw [← hk] at hv
-    exact ⟨k, hsm.1 k (by simp), _, hv⟩
+    exact .inl ⟨_, hsm.1, v, hv⟩
+  · simp only [executeWith, pure, Option.some.injEq] at h
+    exact .inr (by rw [← h]; rfl)
+
+/-- **A run to the end reads a cell of its first frame**, past an offset below `2^28`, or starts in the final
+frame: the `KECCAK`s on the way keep the frame. -/
+theorem run_reads {prog : LeanIsaProgram} {adv : Advice} {C : Ctx} (hC : Ctx.of prog adv = .ok C)
+    {κ : ℕ} {img : MemoryImage κ} : ∀ (k : ℕ) (r : Registers K), run prog img k r = some (Registers.final prog) →
+      r.fp = fpFinal ∨ ∃ o < 2 ^ 28, ∃ v, img.read (r.fp * Parameters.g ^ o) = some v
+  | 0, r, h => .inl (by rw [run_zero] at h; rw [Option.some.inj h]; rfl)
+  | k + 1, r, h => by
+    by_cases hf : r = Registers.final prog
+    · exact .inl (by rw [hf]; rfl)
+    rw [run_succ_of_ne_final hf, Option.bind_eq_bind, Option.bind_eq_some_iff] at h
+    obtain ⟨r', hs, hr⟩ := h
+    rcases step_reads hC hs with hrd | hfp
+    · exact .inr hrd
+    · rw [← hfp]; exact run_reads hC k r' hr
 
 /-- **`RefOk` from the reference step**, a taken `JUMP`'s frame a power below `2^62`. -/
 theorem refOk_of_pow {prog : LeanIsaProgram} {adv : Advice} {κ n : ℕ} {img : MemoryImage κ}
@@ -158,17 +166,9 @@ theorem refOk_of_pow {prog : LeanIsaProgram} {adv : Advice} {κ n : ℕ} {img : 
     rw [hfM] at hp ⊢
     rw [ite_eq_right_of_eq_false _ _ (eq_false hnz)] at e
     obtain rfl : (⟨vd.limb 0, vf.limb 0⟩ : Registers K) = r1 := Option.some.inj e
-    cases k with
-    | zero =>
-      have h1 : vf.limb 0 = fpFinal := congrArg Registers.fp (Option.some.inj hrest)
-      exact ⟨0, by unfold maxCells; norm_num, by rw [h1, pow_zero]⟩
-    | succ k =>
-      have hne1 : (⟨vd.limb 0, vf.limb 0⟩ : Registers K) ≠ Registers.final prog :=
-        fun h ↦ by rw [run_succ, ite_eq_left h] at hrest; cases hrest
-      rw [run_succ_of_ne_final hne1, Option.bind_eq_bind, Option.bind_eq_some_iff] at hrest
-      obtain ⟨r2, hstep2, -⟩ := hrest
-      obtain ⟨o, ho, v, hv⟩ := step_reads hC hstep2
-      exact pow_lt_of_read hκ (hp hnz) ho hv
+    rcases run_reads hC k _ hrest with h1 | ⟨o, ho, v, hv⟩
+    · exact ⟨0, by unfold maxCells; norm_num, by rw [show vf.limb 0 = fpFinal from h1, pow_zero]⟩
+    · exact pow_lt_of_read hκ (hp hnz) ho hv
   | _ => trivial
 
 end

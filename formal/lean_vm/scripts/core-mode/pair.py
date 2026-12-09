@@ -69,8 +69,9 @@ class Fail(Exception):
     pass
 
 
-def pair(F, body, A, locs, extra, pows, jt, ents, reads, cuts=()):
-    """The pass: the reads' and stores' `DEREF` offsets and the pass's state at each offset of `cuts`, or `Fail`."""
+def pair(F, body, A, locs, extra, pows, jt, ents, reads, cuts=(), used=None):
+    """The pass: the reads' and stores' `DEREF` offsets and the pass's state at each offset of `cuts`, or `Fail`;
+    `used`, a dict given, gets each such offset's consumed `load` `(d, p, off)`."""
     entry, code, stat = F['entry'], F['code'], F['stat']
     main = F['name'] == 'main'
     ex = dict(extra)
@@ -167,6 +168,7 @@ def pair(F, body, A, locs, extra, pows, jt, ents, reads, cuts=()):
             if s is None or s[0] != 'load':
                 return z, None
             if (loc(s[2]), s[3], loc(s[1])) == (o1, o2, o3):
+                last[0] = (s[1], s[2], s[3])
                 return nL(AL.nxt(zz)), is_read(s)
             if not is_read(s):
                 return z, None
@@ -178,7 +180,7 @@ def pair(F, body, A, locs, extra, pows, jt, ents, reads, cuts=()):
     hints = dict(A['hints'])
     flow = AL.data_flow()
     cut_set, states = set(cuts), {}
-    O, S = [], []
+    O, S, last = [], [], [None]
     cur, pend, nd, tabs = ((), 0, body, 0), [], 0, []
     for i, (op, a) in enumerate(code):
         if i in cut_set:
@@ -214,6 +216,8 @@ def pair(F, body, A, locs, extra, pows, jt, ents, reads, cuts=()):
                 tabs.insert(0, (F['arms'][a[1]][1], zs, min(min(o for o, _ in tg), 1 << 64)))
         elif op == '.deref' and len(a) == 4 and a[3] == ('id', '.cell'):
             cur, r = deref(a[0], a[1], a[2], z)
+            if r is not None and used is not None:
+                used[i] = last[0]
             tg = []
             if r is True:
                 O.append(i)

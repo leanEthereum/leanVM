@@ -19,12 +19,20 @@ data, disasm = Path(sys.argv[1]), Path(sys.argv[2])
 
 def offset_form(line):
     """The statement's `LeanIsaInstruction.xor (a i) (a j) (a l)`, `LeanIsaInstruction.setConstant (a o) (k k0 k1)`,
-    ... in offset syntax: `.xor i j l`, `.set o k0 k1`, ..."""
-    line = re.sub(r"\b(?:LeanIsaInstruction|DerefMode|KeccakOutputCells|KeccakMode|KeccakWindow)\.", ".", line)
-    line = re.sub(r"\(quad \(a (\d+)\) \(a (\d+)\) \(a (\d+)\) \(a (\d+)\)\)", r"\1 \2 \3 \4", line)
+    ... in offset syntax: `.xor i j l`, `.set o k0 k1`, ...; a `KECCAK` as `.keccak m0 … m5 run b8 tok out imm f`,
+    `f` the flags set, comma-separated, as the exporter names them (`odd`, `shift=s`, ...; `-` for none)."""
+    m = re.fullmatch(r"LeanIsaInstruction\.keccak #v\[a (\d+), a (\d+), a (\d+), a (\d+), a (\d+), a (\d+)\] "
+                     r"\(a (\d+)\) \(a (\d+)\) \(a (\d+)\) \(a (\d+)\) \(kw (\d+)\) "
+                     r"\(KeccakFlags\.ofBits \{ ?(.*?) ?\}\)", line)
+    if m:
+        g = m.groups()
+        flags = []
+        for f in filter(None, (x.strip() for x in g[11].split(","))):
+            k, v = (x.strip() for x in f.split(":="))
+            flags.append(k if v == "true" else f"{k}={v.removeprefix('some ')}")
+        return " ".join([".keccak", *g[:11], ",".join(flags) or "-"])
+    line = re.sub(r"\b(?:LeanIsaInstruction|DerefMode)\.", ".", line)
     line = re.sub(r"\((?:a|k) ([\d ]+)\)", r"\1", line)
-    line = re.sub(r"\((\.(?:plain|padded) \d+)\)", r"\1", line)
-    line = re.sub(r"\((\.(?:cells|window|place) [^)]*)\)", r"\1", line)
     return line.replace(".mulNative ", ".mul ").replace(".setConstant ", ".set ")
 
 
@@ -92,19 +100,16 @@ def render(op):
     if k == ".jump":
         return f"JUMP   if fp[{t[1]}]≠0: pc=fp[{t[2]}], fp=fp[{t[3]}]"
     if k == ".keccak":
-        m0, m1, m2, m3, tail, b8, cap, out = t[1:9]
-        lay = lambda b: {"true": "odd", "false": "even"}[b]
-        mode = t[9:]
-        if mode[0] == ".cells":
-            cells, written, op, read = {".one": 1, ".two": 2, ".all": 13}[mode[3]], lay(mode[2]), "keccak_f", mode[1]
-        else:
-            # `.window inOdd wide w` or `.place wide w`, `w` a `.plain k` or `.padded k`
-            read, op, rest = (mode[1], "keccak_f", mode[2:]) if mode[0] == ".window" else ("false", "place", mode[1:])
-            wide, (kind, k) = rest[0] == "true", rest[1:3]
-            pad = "+pad" if kind == ".padded" else ""
-            cells, written = (13 if wide else 2), f"{'wide' if wide else 'window'}@{2 * int(k)}{pad}"
-        return (f"KECCAK fp[{out}..+{cells}] {written} = {op}(fp[{m0}],fp[{m1}],fp[{m2}],fp[{m3}], "
-                f"tail=fp[{tail}..+4], b8=fp[{b8}], cap=fp[{cap}..+4]) {lay(read)}")
+        m, run, b8, tok, out, imm = t[1:7], t[7], t[8], t[9], t[10], int(t[11])
+        set_ = {} if t[12] == "-" else dict((f.split("=") + ["true"])[:2] for f in t[12].split(","))
+        b = lambda key: "true" if key in set_ else "false"
+        o = lambda key: f"Some({set_[key]})" if key in set_ else "None"
+        flags = (f"KeccakFlags {{ in_odd: {b('odd')}, w0: {b('w0')}, w1: {b('w1')}, trunc: {b('trunc')}, "
+                 f"more: {b('more')}, cont: {b('cont')}, kp: {b('kp')}, start: {b('start')}, chain: {b('chain')}, "
+                 f"node_l: {b('nodeL')}, node_r: {b('nodeR')}, shift: {o('shift')}, dig: {b('dig')}, "
+                 f"sw: {o('sw')}, enc: {b('enc')} }}")
+        return (f"KECCAK fp[{out}..+3] = keccak_f({','.join(f'fp[{x}]' for x in m)}, run=fp[{run}..+2], "
+                f"b8=fp[{b8}], tok=fp[{tok}], imm={hex(imm)}) {flags}")
     raise ValueError(op)
 
 

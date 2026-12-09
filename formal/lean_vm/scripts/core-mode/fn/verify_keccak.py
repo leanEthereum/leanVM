@@ -1,17 +1,64 @@
-"""`verify_keccak`'s rules: its family (`CoreMode.vkQC`): its layers' returned cursors (step `s`'s, `CoreMode.vkCurs`),
-the stream parameter, and the values whose exponents its `tau_g = g^τ`, `9 <= τ <= 28`, fixes (`CoreMode.vkE`)."""
+"""`verify_keccak`'s rules: its contracts (`CONTRACTS`), its loop's included; its family (`CoreMode.vkQC`): its
+layers' returned cursors (step `s`'s, `CoreMode.vkCurs`) and its opening's last cursor (`CoreMode.vkOpen`), the stream
+parameter, and the values whose exponents its `tau_g = g^τ`, `9 <= τ <= 28`, fixes (`CoreMode.vkE`); its loop's reads of
+the stream (`ST_LOOPS`); its counts."""
 
 # its layers' runs at their records' words (`postQ`), loads naming stored words (`hv`), runs made up for its reads and
 # its callees' runs (`der`)
 FEATURES = {'verify_keccak': [{'postQ', 'hv', 'der'}]}
 
-from fnrules import val, lean_def
 from sigseed import sig, cell, num, ex, run, stream
+import fnrules
+from fnrules import val, lean_def
+
+# the output and input words' weights `verify_shift` writes, a round record's words
+WEIGHTS = fnrules.guest_const('KECCAK_OUT_WORDS') + fnrules.guest_const('KECCAK_IN_WORDS')
+SLOTS = fnrules.guest_const('OPEN_SLOTS')
+# the pack coordinates of `rho` it reads, the slot coordinates it writes past `z_vals·tau_g`, the slices
+PACK_LOG = fnrules.guest_const('KECCAK_PACK_LOG')
+SLOT_LOG = fnrules.guest_const('QKECCAK_SLOT_LOG')
+SLICES = fnrules.guest_const('BASE_FIELD_BITS')
+# the words read at its cursor before its loop: the committed outputs' value, then its first layer's (`vkRd`)
+VK_RD = lean_def('verify_keccak', 'Fam', 'vkRd')
+VK_STREAM = val('verify_keccak', 'stream')
+
+# `tau_g`'s exponent at most `28` (`Res.expFacts`, `EndExec.VkQ`), as its Lean data says
+EXP_FACTS = lean_def('verify_keccak', 'Data', 'expFacts')
+
+# its loop reads the proof stream past its record's cursor (`CoreMode.stLoops`), as its Lean data says
+ST_LOOPS = {e[0]: e[1:] for e in lean_def('verify_keccak', 'Data', 'stLoops')}
+
+# `verify_keccak(fs0, cursor, tau_g, rho, weights, in_value, out_value, z_vals, slices, tabs, stream)`, `tau_g = g^τ`:
+# the cursor's first words, `rho`'s pack coordinates and run `[0, τ)`, the weights; it writes the point `z_vals`, its
+# run `[0, τ + SLOT_LOG)`, the slot coordinates at `z_vals·tau_g`, and the slices; it returns the token and the cursor
+CONTRACTS = {
+    'verify_keccak': sig(
+        range(13), None, [13, 14],
+        pre=[cell(k, [(3, 1)]) for k in range(1 + VK_RD)] + [cell(k, [(5, 1)]) for k in range(PACK_LOG)] +
+        [cell(k, [(6, 1)]) for k in range(WEIGHTS)],
+        preR=[run(cell(0, [(5, 1)]), num(0), ex(4), 1, 0), run(cell(0, [(11, 1)]), num(0), num(64), 1, 0),
+              run(cell(0, [(11, 1)]), num(0), num(2048), 1, 0), stream(12)],
+        post=[cell(k, [(4, 1), (9, 1)]) for k in range(SLOT_LOG)] + [cell(k, [(9, 1)]) for k in range(PACK_LOG)] +
+        [cell(k, [(10, 1)]) for k in range(SLICES)],
+        postR=[run(cell(0, [(9, 1)]), num(0), ex(4, SLOT_LOG), 1, 0), run(cell(0, [(10, 1)]), num(0), num(SLICES), 1, 0)]),
+    # its loop `(x, N, rounds, tabs, z_pack, last_point, point)` over the pack coordinates past the first `PACK_LOG`: the
+    # round at `x` from the record `rounds·x^SLOTS`, up to `N = pack_g`, two words past the record's cursor (its caller's
+    # stream, `ST_LOOPS`); it writes `z_pack·x` and the next record
+    'verify_keccak_loop0': sig(
+        range(9), 9, [],
+        pre=[cell(k, [(2, SLOTS), (4, 1)]) for k in range(SLOTS)],
+        preR=[run(cell(0, [(7, 1)]), ex(2), ex(3), 1, 0), run(cell(0, [(8, 1)]), ex(2), ex(3), 1, 0),
+              '⟨⟨0, 0, [((.hp 1 %d), 1)]⟩, (.num 0), (.num 8192), 1, 0⟩' % (2 + VK_STREAM)],
+        term=['(%s, %s)' % (ex(2), ex(3))],
+        postL=[run(cell(0, [(6, 1)]), ex(2), ex(3), 1, 0)] +
+        [run(cell(0, [(4, 1)]), ex(2), ex(3), SLOTS, SLOTS + f) for f in range(SLOTS)]),
+}
 
 CAPE = 2 ** 62
-# its layers' returned cursors, as its Lean data says, and its stream
+# its layers' returned cursors and its opening's last cursor, the words read past it, as its Lean data says
 VK_CURS = lean_def('verify_keccak', 'Fam', 'vkCurs')
-VK_STREAM = val('verify_keccak', 'stream')
+VK_OPEN = lean_def('verify_keccak', 'Fam', 'vkOpen')
+VK_TAIL = lean_def('verify_keccak', 'Fam', 'vkTail')
 # the order of `g`, and the exponents at `τ` (`CoreMode.vkTab`), as its Lean data says
 VK_ORD = lean_def('verify_keccak', 'Fam', 'gOrd')
 
@@ -75,16 +122,29 @@ def vk_at(t, r):
     return False
 
 
+def sub(k, c):
+    """A read `c < VK_RD` words past a layer's returned cursor, or `c < VK_TAIL` past its opening's last cursor, one of
+    the stream's `[stream]·[0, 8192)` (`fam`'s first arm)."""
+    if k != 'verify_keccak' or len(c[0]) != 1 or c[0][0][1] != 1:
+        return None
+    x = c[0][0][0]
+    if (x in VK_CURS and c[1] < VK_RD) or (x == VK_OPEN and c[1] < VK_TAIL):
+        return ('sub', c, ((((VK_STREAM, 1),), 0), 1, ('num', 0), ('num', 8192)))
+    return None
+
+
 def fam(k, r):
-    """`CoreMode.vkQC`: a read `c < (23 - s)·96 + 97` words past step `s`'s returned cursor, one of the stream's
-    `[stream]·[0, 8192)`; else a residual true at every `τ` (`vk_at`)."""
+    """`CoreMode.vkQC`: a read `c < VK_RD` words past step `s`'s returned cursor, or `c < VK_TAIL` past its opening's
+    last cursor, one of the stream's `[stream]·[0, 8192)`; else a residual true at every `τ` (`vk_at`)."""
     if k != 'verify_keccak':
         return False
     rr = r[2] if r[0] == 'under' else r
     if rr[0] == 'sub':
         c, q = rr[1], rr[2]
-        return q == ((((VK_STREAM, 1),), 0), 1, ('num', 0), ('num', 8192)) and len(c[0]) == 1 and \
-            c[0][0][1] == 1 and c[0][0][0] in VK_CURS and c[1] < (23 - VK_CURS.index(c[0][0][0])) * 96 + 97
+        if q != ((((VK_STREAM, 1),), 0), 1, ('num', 0), ('num', 8192)) or len(c[0]) != 1 or c[0][0][1] != 1:
+            return False
+        x = c[0][0][0]
+        return (x in VK_CURS and c[1] < VK_RD) or (x == VK_OPEN and c[1] < VK_TAIL)
     return all(vk_at(t, r) for t in range(9, 29))
 
 
@@ -98,46 +158,11 @@ def arg_bound(k, x):
 
 # ---- its counts (`scripts/count`)
 
-# counted within a ratio of these words (`verify_sub`'s `vsCountT`) and its ratios checked (`Count/RatioV`): order,
-# Lean name
-RATIO_WORDS = {'verify_keccak': 56404}
+# counted within a ratio of its subtree's words (`verify_sub`'s `vsCountT`) and its ratios checked (`Count/RatioV`):
+# order, Lean name. Its words bound at `τ <= 28` (`vkBound`, the most at `τ = 26`): its frame, its buffers, its
+# callees' words certificates (`Memory/GuestWords`), its loop's `τ - 3` frames
+RATIO_WORDS = {'verify_keccak': 36490}
 RATIOV = {'verify_keccak': (1, 'Vk')}
-
-# ---- its contract (`sigc.py`), given by hand
-
-# `verify_keccak(fs0..fs4, cursor, tau_g, chi, output_words, in_point, slices, tabs, stream)`: parameter `i` is frame
-# cell `2 + i`. It reads the first layer's `48` stream words at the cursor, the table sumcheck's point `chi` (its pack
-# coordinates directly, the rest through the first claim's point, `[0, τ)`, `τ` the exponent of `tau_g`) and the
-# `34` output words; it writes the input opening's point at `in_point` (the pack coordinates, the instance coordinates
-# `[4, τ)` and the slot from `τ`) and the `64` slices.
-VK_CUR, VK_TG, VK_CHI, VK_OW, VK_IP, VK_SL, VK_TABS = 7, 8, 9, 10, 11, 12, 13
-# its `stream` parameter's cell
-VK_C_STREAM = 2 + VK_STREAM
-
-
-def _vk():
-    pre, post = [], []
-    for k in range(48):
-        pre.append(cell(k, [(VK_CUR, 1)]))
-        if k < 4:
-            pre.append(cell(k, [(VK_CHI, 1)]))
-        if k < 34:
-            pre.append(cell(k, [(VK_OW, 1)]))
-    for k in range(5):
-        post.append(cell(k, [(VK_TG, 1), (VK_IP, 1)]))
-        if k < 4:
-            post.append(cell(k, [(VK_CHI, 1)]))
-            post.append(cell(k, [(VK_IP, 1)]))
-    tabs = [run(cell(0, [(VK_TABS, 1)]), num(0), num(64), 1, 0), run(cell(0, [(VK_TABS, 1)]), num(0), num(2048), 1, 0),
-            stream(VK_C_STREAM)]
-    chi = run(cell(0, [(VK_CHI, 1)]), num(0), ex(VK_TG), 1, 0)
-    postR = [run(cell(0, [(VK_CUR, 1)]), num(0), num(48), 1, 0), chi,
-             run(cell(0, [(VK_OW, 1)]), num(0), num(34), 1, 0), run(cell(0, [(VK_SL, 1)]), num(0), num(64), 1, 0)] + \
-        tabs + [run(cell(0, [(VK_IP, 1)]), num(4), ex(VK_TG), 1, 0)]
-    return sig(range(15), None, range(15, 21), pre=pre, preR=[chi] + tabs, post=post, postR=postR)
-
-
-CONTRACTS = {'verify_keccak': _vk()}
 
 # its own Lean files beside its B1 proofs' `B1/` modules and its `CoreMode/Fn/<f>/` (`fnreg.own_files`): what a change to
 # it alone may change, by hand

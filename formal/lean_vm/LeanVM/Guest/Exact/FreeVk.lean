@@ -13,7 +13,7 @@ public import LeanVM.Guest.Data.NameStrings
 /-!
 # `verify_keccak`'s free callees
 
-Its copy loop, its two plain rounds and its layers' two loops each have no computed hint in their subtrees
+Its opening's loop, its two plain rounds and its layers' two loops each have no computed hint in their subtrees
 (`exactFree`), so every valid tree of one is exact on every reader (`every_exact_of_free`).
 -/
 
@@ -27,8 +27,8 @@ theorem vk_loop0_exactFree : ExactFreeG (fn_idx% «verify_keccak_loop0») :=
 theorem plain4_exactFree : ExactFreeG (fn_idx% «keccak_plain_rounds__L4») :=
   exactFreeG_of (j := idx% «keccak_plain_rounds__L4») (by decide +kernel)
 
-theorem plain5_exactFree : ExactFreeG (fn_idx% «keccak_plain_rounds__L5») :=
-  exactFreeG_of (j := idx% «keccak_plain_rounds__L5») (by decide +kernel)
+theorem plain6_exactFree : ExactFreeG (fn_idx% «keccak_plain_rounds__L6») :=
+  exactFreeG_of (j := idx% «keccak_plain_rounds__L6») (by decide +kernel)
 
 theorem layer0_loop0_exactFree : ExactFreeG (fn_idx% «keccak_layer__L0_loop0») :=
   exactFreeG_of (j := idx% «keccak_layer__L0_loop0») (by decide +kernel)

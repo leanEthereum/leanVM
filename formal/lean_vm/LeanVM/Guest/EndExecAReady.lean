@@ -98,7 +98,7 @@ def FrameReady (A : FnId → FnAl) : Prop :=
   ∀ r C e s sx i h, HintAt A r C e s sx i h → isFrame (A e.I.t.name).X h = true →
     rsz (refMem r.img) sx h =
         (((e.I.t.kidsC coreProgram.loop)[e.nc]?).map (Tree.block B2C.fs coreProgram.loop)).getD 0 ∧
-      (Mode.HintIn sx h → sx.nextFree = cursorAt A e (s.pc - entOf A e.I.t.name) +
+      (Mode.HintIn sx h → Mode.HintTok sx h → sx.nextFree = cursorAt A e (s.pc - entOf A e.I.t.name) +
           ((treeSizes A e (s.pc - entOf A e.I.t.name)).take i).sum →
         HintOk C (refMem r.img) sx h ∧ AllocB (2 ^ r.κ) sx h)
 
@@ -351,7 +351,7 @@ theorem loop_calls_ne {fn : Fn} {p : B2C.Plumb} (h : loopChk fn p = true) {σ : 
 /-- **Each allocation hint is ready where the tree puts the bump pointer**, on the deployed
 alignment, given the facts named. -/
 theorem allocReady_alignA (hD : DynPow) (hF : FrameReady alignA) : AllocReady alignA := by
-  intro r hr C hC done e st s htr hch hnc hfine hon i h sx hget hpre hm halloc hin hnf
+  intro r hr C hC done e st s htr hch hnc hfine hon i h sx hget hpre hm halloc hin htk hnf
   have hat : HintAt alignA r C e s sx i h :=
     ⟨hr, hC, ⟨done, st, htr, hch⟩, hnc, hfine, hon, hget, hpre, hm.2⟩
   have hκ : r.κ ≤ 28 := logMemorySize_le_28 (e := r.exec) hr.size
@@ -371,7 +371,7 @@ theorem allocReady_alignA (hD : DynPow) (hF : FrameReady alignA) : AllocReady al
   have hA2 : alignA e.I.t.name = fnAl (i0 + 1) := alignA_of hj
   by_cases hp : (allocPtr h).isSome = true
   · by_cases hfr : isFrame (alignA e.I.t.name).X h = true
-    · exact (hF r C e s sx i h hat hfr).2 hin (by rw [hoff]; exact hnf)
+    · exact (hF r C e s sx i h hat hfr).2 hin htk (by rw [hoff]; exact hnf)
     · have hb : isBuf (alignA e.I.t.name).X h = true := by
         unfold isBuf; simp only [hp, hfr, Bool.not_false, Bool.and_self]
       have hAJ : AllocJ (i0 + 1) := AllocChk.allocJ_all _ h1 (by have : nFns = fn_count% := rfl; omega)
@@ -622,7 +622,7 @@ theorem frameReady_of (hS : FrameSize alignA) (hP : FramePtr alignA) : FrameRead
   obtain ⟨hr, hC, ⟨done, st, htr, hch⟩, hnc, hfine, hon, hget, hpre, hag⟩ := hat
   have hat : HintAt alignA r C e s sx i h := ⟨hr, hC, ⟨done, st, htr, hch⟩, hnc, hfine, hon, hget, hpre, hag⟩
   have hSz := hS r C e s sx i h hat hfr
-  refine ⟨rsz_of_sizeOk hSz, fun hin hnf ↦ ?_⟩
+  refine ⟨rsz_of_sizeOk hSz, fun hin htk hnf ↦ ?_⟩
   have hκ : r.κ ≤ 28 := logMemorySize_le_28 (e := r.exec) hr.size
   obtain ⟨rd, hHon, hHX⟩ := hr.honest
   obtain ⟨hI, j, bufs, kids, vs, hj, hIt, hfn, hw, hFH⟩ := (htr.frames hr.name hHon hHX.covers) e List.mem_cons_self
@@ -722,8 +722,10 @@ theorem frameReady_of (hS : FrameSize alignA) (hP : FramePtr alignA) : FrameRead
     unfold maxCells; omega
   obtain ⟨p, hp⟩ := Option.isSome_iff_exists.mp (isFrame_ptr hfr)
   obtain ⟨hpl, hpv⟩ := hP r C e s sx i h p hat hfr hp
+  have htp : sx.mem.tokenOf (sx.fp + p) = none := by
+    cases h <;> simp only [allocPtr, Option.some.injEq, reduceCtorEq] at hp <;> subst hp <;> exact htk
   have hA : AllocOk (refMem r.img) sx p B :=
-    ⟨by rw [hsxfp]; exact hpl, hbound, by rw [hsxfp, hpv, hnfx]⟩
+    ⟨by rw [hsxfp]; exact hpl, hbound, by rw [hsxfp, hpv, hnfx], htp⟩
   cases h <;> simp only [SizeOk] at hSz <;> simp only [allocPtr, Option.some.injEq] at hp
   · subst hp
     obtain ⟨v, n, h1, h2, h3, h4⟩ := hSz

@@ -31,13 +31,13 @@ section Cov
 variable {sigOf : FnId → HSig} {H : HCert} {σ : Val} {rd : Reader}
 
 /-- An address an event of `es` writes. -/
-def EW (sigOf : FnId → HSig) (rd : Reader) (σ : Val) (es : List Ev) (x : K) : Prop := ∃ e ∈ es, EvW sigOf rd σ e x
+def EW (sigOf : FnId → HSig) (H : HCert) (rd : Reader) (σ : Val) (es : List Ev) (x : K) : Prop := ∃ e ∈ es, EvW sigOf H rd σ e x
 
 /-- **The needs of `es` are covered**: each event's in `W` or written by the events before it, once the calls
 before it have their callees' returned words (`EvM`, a property of the calls already made). -/
 def CovC (sigOf : FnId → HSig) (H : HCert) (rd : Reader) (σ : Val) (W : K → Prop) (es : List Ev) : Prop :=
   ∀ es1 e es2, es = es1 ++ e :: es2 → (∀ e' ∈ es1, EvM sigOf rd σ e') →
-    ReqOk sigOf H rd σ (fun x ↦ W x ∨ EW sigOf rd σ es1 x) e
+    ReqOk sigOf H rd σ (fun x ↦ W x ∨ EW sigOf H rd σ es1 x) e
 
 /-- The events hold, and each entered call's callee's returned words' monomials (`EvM`). -/
 def EvsOk (sigOf : FnId → HSig) (rd : Reader) (σ : Val) (es : List Ev) : Prop :=
@@ -66,7 +66,7 @@ theorem SigOk.mono {W W' : K → Prop} (hw : ∀ x, W x → W' x) {cs : List CCe
 
 theorem ReqOk.mono {W W' : K → Prop} (hw : ∀ x, W x → W' x) : ∀ {e : Ev}, ReqOk sigOf H rd σ W e →
     ReqOk sigOf H rd σ W' e
-  | .atom _, h => fun x hx ↦ hw x (h x hx)
+  | .atom _, h => fun hk x hx ↦ hw x (h hk x hx)
   | .call .., h => ⟨fun k hk c hc ↦ hw _ (h.1 k hk c hc), fun hd ↦
       ⟨(h.2 hd).1, SigOk.mono hw (h.2 hd).2.1, fun x hx ↦ hw _ ((h.2 hd).2.2 x hx)⟩⟩
   | .inK _, _ => trivial
@@ -78,16 +78,16 @@ theorem CovC.mono {W W' : K → Prop} (hw : ∀ x, W x → W' x) {es : List Ev} 
 
 theorem covC_nil (W : K → Prop) : CovC sigOf H rd σ W [] := fun es1 _ _ he ↦ by simp at he
 
-theorem ew_append_left {es1 es2 : List Ev} {x : K} (h : EW sigOf rd σ es1 x) : EW sigOf rd σ (es1 ++ es2) x :=
+theorem ew_append_left {es1 es2 : List Ev} {x : K} (h : EW sigOf H rd σ es1 x) : EW sigOf H rd σ (es1 ++ es2) x :=
   let ⟨e, he, hx⟩ := h
   ⟨e, List.mem_append_left _ he, hx⟩
 
-theorem ew_append_right {es1 es2 : List Ev} {x : K} (h : EW sigOf rd σ es2 x) : EW sigOf rd σ (es1 ++ es2) x :=
+theorem ew_append_right {es1 es2 : List Ev} {x : K} (h : EW sigOf H rd σ es2 x) : EW sigOf H rd σ (es1 ++ es2) x :=
   let ⟨e, he, hx⟩ := h
   ⟨e, List.mem_append_right _ he, hx⟩
 
 theorem covC_append {W : K → Prop} {es1 es2 : List Ev} (h1 : CovC sigOf H rd σ W es1)
-    (h2 : (∀ e ∈ es1, EvM sigOf rd σ e) → CovC sigOf H rd σ (fun x ↦ W x ∨ EW sigOf rd σ es1 x) es2) :
+    (h2 : (∀ e ∈ es1, EvM sigOf rd σ e) → CovC sigOf H rd σ (fun x ↦ W x ∨ EW sigOf H rd σ es1 x) es2) :
     CovC sigOf H rd σ W (es1 ++ es2) := by
   intro p e q he hm
   rcases List.append_eq_append_iff.mp he with ⟨a', rfl, h⟩ | ⟨c', rfl, h⟩
@@ -135,14 +135,14 @@ def OutC (sigOf : FnId → HSig) (H : HCert) (σ : Val) (rd : Reader) (ws0 : Lis
     Prop :=
   (∀ es, o = .fall es → (∀ e ∈ es, e.Holds rd σ) → CovC sigOf H rd σ W es) ∧
   (∀ es vs, o = .ret es vs → (∀ e ∈ es, e.Holds rd σ) →
-    CovC sigOf H rd σ W es ∧ (EvsOk sigOf rd σ es → PostW sigOf H rd σ ws0 (fun x ↦ W x ∨ EW sigOf rd σ es x) vs))
+    CovC sigOf H rd σ W es ∧ (EvsOk sigOf rd σ es → PostW sigOf H rd σ ws0 (fun x ↦ W x ∨ EW sigOf H rd σ es x) vs))
 
 /-- **What a block's pass gives on the path**: its outcome's, and, falling through, the state at
 its end valid. -/
 def BlockC (sigOf : FnId → HSig) (H : HCert) (σ : Val) (rd : Reader) (ws0 : List E) (W : K → Prop) (o : Out)
     (st' : CSt) : Prop :=
   OutC sigOf H σ rd ws0 W o ∧
-    ∀ es, o = .fall es → EvsOk sigOf rd σ es → StOk rd (fun x ↦ W x ∨ EW sigOf rd σ es x) σ st'
+    ∀ es, o = .fall es → EvsOk sigOf rd σ es → StOk rd (fun x ↦ W x ∨ EW sigOf H rd σ es x) σ st'
 
 theorem PostW0.mono {ws0 : List E} {W W' : K → Prop} (hw : ∀ x, W x → W' x) {vs : List V}
     (h : PostW0 sigOf H rd σ ws0 W vs) : PostW0 sigOf H rd σ ws0 W' vs :=
@@ -161,7 +161,7 @@ theorem outC_pre {ws0 : List E} {W : K → Prop} {o : Out} (h : OutC sigOf H σ 
     OutC sigOf H σ rd ws0 W (o.pre [.inK c]) := by
   have key : ∀ es', CovC sigOf H rd σ W es' → CovC sigOf H rd σ W ([Ev.inK c] ++ es') := fun es' hc ↦
     covC_append (covC_single trivial) fun _ ↦ hc.mono fun _ ↦ Or.inl
-  have hew : ∀ es' x, (W x ∨ EW sigOf rd σ es' x) → (W x ∨ EW sigOf rd σ ([Ev.inK c] ++ es') x) := fun es' x hx ↦
+  have hew : ∀ es' x, (W x ∨ EW sigOf H rd σ es' x) → (W x ∨ EW sigOf H rd σ ([Ev.inK c] ++ es') x) := fun es' x hx ↦
     hx.imp_right ew_append_right
   refine ⟨fun es hw hh ↦ ?_, fun es vs hw hh ↦ ?_⟩
   · cases o with
@@ -184,12 +184,12 @@ theorem outC_pre {ws0 : List E} {W : K → Prop} {o : Out} (h : OutC sigOf H σ 
 theorem blockC_seq {ws0 : List E} {W : K → Prop} {o1 : Out} {ss : List Stmt} {st' : CSt}
     {W1 : List Ev → K → Prop} (h1 : OutC sigOf H σ rd ws0 W o1)
     (h2 : ∀ es, o1 = .fall es → EvsOk sigOf rd σ es →
-      (∀ x, W1 es x → W x ∨ EW sigOf rd σ es x) ∧ BlockC sigOf H σ rd ws0 (W1 es) (walk σ ss) st') :
+      (∀ x, W1 es x → W x ∨ EW sigOf H rd σ es x) ∧ BlockC sigOf H σ rd ws0 (W1 es) (walk σ ss) st') :
     BlockC sigOf H σ rd ws0 W (o1.seq (walk σ ss)) st' := by
   cases o1 with
   | fall es1 =>
-    have hW : ∀ es2 x, EvsOk sigOf rd σ es1 → (W1 es1 x ∨ EW sigOf rd σ es2 x) →
-        (W x ∨ EW sigOf rd σ (es1 ++ es2) x) := fun es2 x hh hx ↦ by
+    have hW : ∀ es2 x, EvsOk sigOf rd σ es1 → (W1 es1 x ∨ EW sigOf H rd σ es2 x) →
+        (W x ∨ EW sigOf H rd σ (es1 ++ es2) x) := fun es2 x hh hx ↦ by
       rcases hx with hx | hx
       · rcases (h2 es1 rfl hh).1 x hx with hx | hx
         · exact Or.inl hx
@@ -328,6 +328,22 @@ theorem hvDef_ok {st : CSt} (hs : StOk rd W σ st) {c : CCell} {d : V} (hd : rd 
   | .wnil => hs
   | .wcons _ _ => hs
   | .drv _ _ _ _ _ => hs
+
+/-- **The runs at a word read**: the cell `c` holding `m`'s word, its runs at words into the run scope. -/
+theorem promoteQ_ok {st : CSt} (hs : StOk rd W σ st) {c m : CCell} (hm : rd (c.addr σ) = some (m.valW (vw σ))) :
+    StOk rd W σ (promoteQ c m st) := by
+  unfold promoteQ
+  refine pushRL_ok hs (fun _ h ↦ h) fun q hq x hx ↦ ?_
+  obtain ⟨p, hp, he⟩ := List.mem_filterMap.mp hq
+  cases hb : p.1.beq c with
+  | false => rw [hb] at he; cases he
+  | true =>
+    rw [hb] at he
+    simp only [Bool.cond_true, Option.some.injEq] at he
+    subst he
+    obtain ⟨ylo, yhi, j, h1, h2, h3, h4, h5⟩ := hx
+    refine hs.dq p hp _ (by rw [CCell.beq_eq hb]; exact hm) x ⟨ylo, yhi, j, h1, h2, h3, h4, ?_⟩
+    rw [h5, valW_mul]
 
 theorem gwDef_ok {G : HSig} (hG : GwOk G rd σ) {st : CSt} (hs : StOk rd W σ st) {c : CCell} {d : V}
     (hd : rd (c.addr σ) = some (σ d)) : StOk rd W σ (gwDef G st c d) := by
@@ -629,14 +645,39 @@ theorem eqAt_ok {st : CSt} (hs : StOk rd W σ st) {a : Atom} (ha : a.Holds rd σ
   | copy d s => exact eqPair_ok hs (show σ d = σ s from ha)
   | _ => exact hs
 
-/-- **An atom**: its reads written; the state after it valid with its writes. -/
-theorem atomC_ok (hX : XOk sigOf H rd f σ X) (hpre : ∀ c ∈ H.sig.pre, W (c.addr σ)) {st st' : CSt} {a : Atom}
-    (h : atomC X st a = some st') (hs : StOk rd W σ st) (ha : a.Holds rd σ) :
+/-- An atom of the pass's kind is the certificate's. -/
+theorem own_eq (hX : XOk sigOf H rd f σ X) (a : Atom) : X.own a = H.kindOk a := by
+  rw [CX.own, HCert.kindOk, hX.tok, hX.tv]
+
+/-- **An atom of the other kind**: the state after it valid. -/
+theorem atomO_ok (hX : XOk sigOf H rd f σ X) {st st' : CSt} {a : Atom} (h : atomO X st a = some st')
+    (hs : StOk rd W σ st) (ha : a.Holds rd σ) : StOk rd W σ st' := by
+  cases a with
+  | load d p off =>
+    have hrd : rd (cellAt σ p off) = some (σ d) := by simp only [Atom.Holds, LoadHolds] at ha; exact ha.2
+    simp only [atomO] at h
+    cases hm : monoOf st.env p with
+    | none => rw [hm, Option.some.injEq] at h; subst h; exact hs
+    | some m =>
+      simp only [hm, CCell.seq_eq, CSt.seq_eq, Option.some.injEq] at h
+      subst h
+      have hcell := cellAt_shift σ (monoOf_ok hs.env hm) off
+      have hrd' : rd ((m.shift off).addr σ) = some (σ d) := by rw [← hcell]; exact hrd
+      have h1 : StOk rd W σ (match readWitT X.R d p off with
+          | some w => hvDef X st (m.shift off) d w
+          | none => st) := by
+        cases readWitT X.R d p off with
+        | none => exact hs
+        | some w => exact hvDef_ok hs hrd' w
+      exact srcPut_stOk (gwDef_ok (by rw [hX.sig]; exact hX.gw) h1 hrd') hrd'
+  | _ => simp only [atomO, Option.some.injEq] at h; subst h; exact hs
+
+/-- An atom of the pass's kind: its reads written; the state after it valid with its writes. -/
+theorem atomC1_ok (hX : XOk sigOf H rd f σ X) (hpre : ∀ c ∈ H.sig.pre, W (c.addr σ)) {st0 st' : CSt} {a : Atom}
+    (h : (match longRun st0 a with
+      | some r => some (st0.pushR r)
+      | none => atomC0 X st0 a) = some st') (hs0 : StOk rd W σ st0) (ha : a.Holds rd σ) :
     (∀ x, Reads H σ a x → W x) ∧ StOk rd (fun x ↦ W x ∨ Writes σ a x) σ st' := by
-  unfold atomC at h
-  rw [CSt.seq_eq] at h
-  have hs0 := eqAt_ok (X := X) hs ha
-  generalize eqAt X st a = st0 at h hs0
   cases hl : longRun st0 a with
   | none =>
     rw [hl] at h
@@ -668,6 +709,23 @@ theorem atomC_ok (hX : XOk sigOf H rd f σ X) (hpre : ∀ c ∈ H.sig.pre, W (c.
           rw [valW_shift, one_mul, mul_assoc, ← ofK_mul, addressOfIndex, addressOfIndex, ← pow_add, ← val_eq,
             ← monoOf_ok hs0.env hm, cellAt, limb0_mul_ofK, addressOfIndex]
     | _ => simp [longRun] at hl
+
+/-- **An atom**: its reads written, if of the pass's kind; the state after it valid with its writes. -/
+theorem atomC_ok (hX : XOk sigOf H rd f σ X) (hpre : ∀ c ∈ H.sig.pre, W (c.addr σ)) {st st' : CSt} {a : Atom}
+    (h : atomC X st a = some st') (hs : StOk rd W σ st) (ha : a.Holds rd σ) :
+    (H.kindOk a = true → ∀ x, Reads H σ a x → W x) ∧ StOk rd (fun x ↦ W x ∨ EvW sigOf H rd σ (.atom a) x) σ st' := by
+  unfold atomC at h
+  rw [CSt.seq_eq] at h
+  have hs0 := eqAt_ok (X := X) hs ha
+  generalize eqAt X st a = st0 at h hs0
+  cases hk : H.kindOk a with
+  | true =>
+    rw [own_eq hX, hk, Bool.cond_true] at h
+    obtain ⟨h1, h2⟩ := atomC1_ok hX hpre h hs0 ha
+    exact ⟨fun _ ↦ h1, h2.mono fun x hx ↦ hx.imp_right fun hw ↦ ⟨hk, hw⟩⟩
+  | false =>
+    rw [own_eq hX, hk, Bool.cond_false] at h
+    exact ⟨fun h' ↦ absurd h' Bool.false_ne_true, (atomO_ok hX h hs0 ha).mono fun _ ↦ Or.inl⟩
 
 theorem instPP_ok {ms : List CCell} : ∀ {ps l : List (CCell × List ℕ)}, instPP ms ps = some l →
     ∀ p ∈ l, ∃ p0 ∈ ps, instC ms p0.1 = some p.1 ∧ p.2 = p0.2
@@ -906,7 +964,7 @@ theorem callC_ok (hX : XOk sigOf H rd f σ X) (hpre : ∀ c ∈ H.sig.pre, W (c.
     {args rets : List V} (hs : StOk rd W σ st) (h : callC X st g args rets = some st') :
     CallReq sigOf H rd σ W g args ∧
       (EvM sigOf rd σ (.call g args rets) →
-        StOk rd (fun x ↦ W x ∨ EvW sigOf rd σ (.call g args rets) x) σ st') := by
+        StOk rd (fun x ↦ W x ∨ EvW sigOf H rd σ (.call g args rets) x) σ st') := by
   unfold callC at h
   cases ha : monos st.env args with
   | none => simp [ha] at h
@@ -1037,7 +1095,7 @@ with its events' writes (`e`, entered or not). -/
 theorem callIfC_ok (hX : XOk sigOf H rd f σ X) (hpre : ∀ c ∈ H.sig.pre, W (c.addr σ)) {st st' : CSt} {c : V}
     {g : FnId} {args : List V} (hs : StOk rd W σ st) (h : callIfC X st c g args = some st') :
     (σ c ≠ 0 → CallReq sigOf H rd σ W g args) ∧
-      StOk rd (fun x ↦ W x ∨ EW sigOf rd σ [.inK c, if σ c = 0 then .skip g args else .call g args []] x) σ st' := by
+      StOk rd (fun x ↦ W x ∨ EW sigOf H rd σ [.inK c, if σ c = 0 then .skip g args else .call g args []] x) σ st' := by
   unfold callIfC at h
   cases ha : monos st.env args with
   | none => simp [ha] at h
@@ -1068,7 +1126,7 @@ theorem callIfC_ok (hX : XOk sigOf H rd f σ X) (hpre : ∀ c ∈ H.sig.pre, W (
             · rw [CCell.beq_eq h1, CCell.beq_eq h2]
             · rw [CCell.beq_eq h1, CCell.beq_eq h2, add_comm]
         have hcall : σ c ≠ 0 → ∀ x, PostSet rd (sigOf g) (args.map σ) x →
-            EW sigOf rd σ [.inK c, if σ c = 0 then .skip g args else .call g args []] x := fun h0 x hx ↦ by
+            EW sigOf H rd σ [.inK c, if σ c = 0 then .skip g args else .call g args []] x := fun h0 x hx ↦ by
           refine ⟨_, List.mem_cons_of_mem _ List.mem_cons_self, ?_⟩
           rw [ite_eq_right h0]
           simp only [EvW, List.append_nil]
@@ -1224,7 +1282,7 @@ theorem vpArm_ok (hX : XOk sigOf H rd f σ X) (hpre : ∀ c ∈ H.sig.pre, W (c.
     {ma : List CCell} {args : List V} (hma : MsOk (vw σ) ma (slotW (args.map σ))) (hla : ma.length = args.length)
     {g : FnId} {rets : List V} {vps : List (ℕ × List ℕ)} {wl wl' : List Wit}
     (h : vpArm X st ma g rets vps wl = some wl') (hM : RetMOk (sigOf g) (args.map σ) (rets.map σ)) :
-    VpOk (fun y ↦ W y ∨ EvW sigOf rd σ (.call g args rets) y) σ rets vps := by
+    VpOk (fun y ↦ W y ∨ EvW sigOf H rd σ (.call g args rets) y) σ rets vps := by
   cases vps with
   | nil => intro j offs h; simp at h
   | cons p vps =>
@@ -1292,7 +1350,7 @@ theorem abArm_ok (hX : XOk sigOf H rd f σ X) (hpre : ∀ c ∈ H.sig.pre, W (c.
     {ma : List CCell} {args : List V} (hma : MsOk (vw σ) ma (slotW (args.map σ))) (hla : ma.length = args.length)
     {g : FnId} {rets : List V} {j : ℕ} {abs : List AbE} {wl wl' : List Wit}
     (h : abArm X st ma g rets j abs wl = some wl') (hM : RetMOk (sigOf g) (args.map σ) (rets.map σ)) :
-    AbOk (fun y ↦ W y ∨ EvW sigOf rd σ (.call g args rets) y) σ j abs := by
+    AbOk (fun y ↦ W y ∨ EvW sigOf H rd σ (.call g args rets) y) σ j abs := by
   cases abs with
   | nil => intro p hp; simp at hp
   | cons p abs =>
@@ -1329,9 +1387,9 @@ theorem reqArmsX_ok (hX : XOk sigOf H rd f σ X) (hpre : ∀ c ∈ H.sig.pre, W 
         σ x = ofK (addressOfIndex (j + i)) →
         gs[i] ∈ kept ∧ CallReq sigOf H rd σ W gs[i] args ∧
           (RetMOk (sigOf gs[i]) (args.map σ) (rets.map σ) →
-            VpOk (fun y ↦ W y ∨ EvW sigOf rd σ (.call gs[i] args rets) y) σ rets vps) ∧
+            VpOk (fun y ↦ W y ∨ EvW sigOf H rd σ (.call gs[i] args rets) y) σ rets vps) ∧
           (RetMOk (sigOf gs[i]) (args.map σ) (rets.map σ) →
-            AbOk (fun y ↦ W y ∨ EvW sigOf rd σ (.call gs[i] args rets) y) σ (j + i) abs)
+            AbOk (fun y ↦ W y ∨ EvW sigOf H rd σ (.call gs[i] args rets) y) σ (j + i) abs)
   | _, [], _, _, _, _, i, hi, _ => by simp at hi
   | j, g :: gs, wl, wl', kept, h, i, hi, hy => by
     simp only [reqArmsX] at h
@@ -1452,7 +1510,7 @@ theorem dispC_ok (hX : XOk sigOf H rd f σ X) (hpre : ∀ c ∈ H.sig.pre, W (c.
     ∀ i (hi : i < fs.length), σ x = ofK (addressOfIndex i) →
       CallReq sigOf H rd σ W fs[i] args ∧
       (EvM sigOf rd σ (.call fs[i] args rets) →
-        StOk rd (fun x' ↦ W x' ∨ EvW sigOf rd σ (.call fs[i] args rets) x') σ st') := by
+        StOk rd (fun x' ↦ W x' ∨ EvW sigOf H rd σ (.call fs[i] args rets) x') σ st') := by
   intro i hi hxi
   unfold dispC at h
   cases ha : monos st.env args with

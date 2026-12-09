@@ -18,12 +18,13 @@ public import LeanVM.Guest.Mode.Hints
 import LeanVM.Guest.Mode.HintsCtx
 import Clean.Circuit.Basic
 import LeanVM.Prover.ExecuteHint
+import LeanVM.Prover.ExecuteKeccak
 public import LeanVM.Guest.Executor
 
 /-!
 # The stream cursor
 
-`popsOn S h`: hint `h` pops an entry of stream `S` (a witness hint on `S`).
+`popsOn S h`: hint `h` pops an entry of stream `S` (a witness hint on `S`, or a `KECCAK`'s hinted value).
 `hints_cursor`: the hints at a pc move each stream's cursor by the entries they pop of it;
 `runOp_cursor`: an instruction keeps the cursor. `streams_guest`: on the guest's advice, the
 executor's stream `S` is the honest pushes on `S`, in order, wherever there is one.
@@ -35,9 +36,9 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Prover.Exec
 
 @[expose] public section
 
-/-- **Hint `h` pops an entry of stream `S`.** -/
+/-- **Hint `h` pops an entry of stream `S`**: a witness hint's or a `KECCAK`'s hinted value's. -/
 def popsOn (S : String) : Hint → Bool
-  | .witnessStack n .. | .witnessHeap n .. => n == S
+  | .witnessStack n .. | .witnessHeap n .. | .keccakFree n => n == S
   | _ => false
 
 /-! ## The primitives keep the cursor -/
@@ -163,6 +164,12 @@ theorem runHint_cursor {C : Ctx} {s s' : St} {hint : Hint} (h : runHint C s hint
     simp only [runHint, bind_ok] at h
     obtain ⟨⟨b, s1⟩, h1, d, -, h⟩ := h
     exact keep ((cur_withMem h).trans (cur_bitsBase h1))
+  | keccakFree name =>
+    simp only [runHint, bind_ok, pure_ok] at h
+    obtain ⟨⟨v, s1⟩, h1, rfl⟩ := h
+    rw [show ({ s1 with free := some (v.getD 0 0, v.getD 1 0) } : St).cursor = s1.cursor from rfl, cur_pop h1,
+      getD_insert_succ]
+    rfl
   | bitDecompose value bits nbits =>
     simp only [runHint, bind_ok] at h
     obtain ⟨c, -, ⟨b, s1⟩, h1, h⟩ := h
@@ -213,7 +220,7 @@ theorem runOp_cursor {C : Ctx} {s s' : St} {op : Op} (e : runOp C s op = .ok s')
   cases op with
   | xor a b c =>
     simp only [runOp, bind_ok, pure_ok] at e
-    obtain ⟨_, -, _, -, _, -, _, -, _, -, s1, h1, rfl⟩ := e
+    obtain ⟨_, -, _, -, _, -, s1, h1, rfl⟩ := e
     have := cur_withMem h1
     exact this
   | mul a b c =>
@@ -249,11 +256,9 @@ theorem runOp_cursor {C : Ctx} {s s' : St} {op : Op} (e : runOp C s op = .ok s')
       simp only [pure_ok] at e
       subst e
       exact (cur_logOr h3).trans ((cur_logOr h2).trans (cur_withMem h1))
-  | keccak ins out mode =>
-    simp only [runOp, bind_ok, pure_ok] at e
-    obtain ⟨_, -, _, -, _, -, s1, h1, rfl⟩ := e
-    have := cur_withMem h1
-    exact this
+  | keccak ins tok out imm flags =>
+    obtain ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, rfl⟩ := keccak_ok e
+    rfl
 
 /-! ## The guest's streams -/
 
@@ -447,6 +452,11 @@ theorem count_pair {loc : ℕ → ℕ} {hc : Core.Hint} {h : Hint} (hcp : compil
     · obtain ⟨⟨⟨rfl, -⟩, -⟩, -⟩ := hcp
       simp only [Core.Hint.pops, popsOn, List.filter_cons, List.filter_nil]
       split <;> simp_all
+  | keccakFree s =>
+    cases h <;> simp only [compiles, beq_iff_eq, Bool.false_eq_true] at hcp
+    subst hcp
+    simp only [Core.Hint.pops, popsOn, List.filter_cons, List.filter_nil]
+    split <;> simp_all
   | _ => cases h <;> simp_all [compiles, popsOn, Core.Hint.pops]
 
 /-- **Atoms paired with hints pop what the hints pop**, of each stream. -/

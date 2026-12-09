@@ -31,11 +31,26 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
 @[expose] public section
 
 /-- The memory is defined at the addresses below `2^k`, where range checks `log x < K ≤ 2^k`
-read (any memory image of at least `2^k` words). -/
-def LowDef (k : ℕ) (rd : Reader) : Prop := ∀ i < 2 ^ k, (rd (addressOfIndex i)).isSome
+read (any memory image of at least `2^k` words), and the reader is the free one of its memory
+(`Reader.freeOf`), whose `KECCAK` atoms hold of any words: what the honest runs' trees are valid on.
+Applied, it is `low`. -/
+structure LowDef (k : ℕ) (rd : Reader) : Prop where
+  free : rd = Reader.freeOf rd.read
+  low : ∀ i < 2 ^ k, (rd (addressOfIndex i)).isSome
+
+instance {k : ℕ} {rd : Reader} :
+    CoeFun (LowDef k rd) (fun _ ↦ ∀ i < 2 ^ k, (rd (addressOfIndex i)).isSome) := ⟨LowDef.low⟩
+
+theorem LowDef.free_eq {k : ℕ} {rd : Reader} (h : LowDef k rd) : rd.free = true := by
+  rw [h.free]; rfl
+
+/-- Two readers of `LowDef` read one table: the free reader's. -/
+theorem LowDef.table_eq {k k' : ℕ} {rd rd' : Reader} (h : LowDef k rd) (h' : LowDef k' rd') :
+    rd.rows = rd'.rows ∧ rd.out = rd'.out ∧ rd.free = rd'.free := by
+  rw [h.free, h'.free]; exact ⟨rfl, rfl, rfl⟩
 
 theorem LowDef.mono {k k' : ℕ} {rd : Reader} (h : LowDef k rd) (hk : k' ≤ k) : LowDef k' rd :=
-  fun i hi => h i (lt_of_lt_of_le hi (Nat.pow_le_pow_right (by decide) hk))
+  ⟨h.free, fun i hi => h i (lt_of_lt_of_le hi (Nat.pow_le_pow_right (by decide) hk))⟩
 
 open LeanVM.Protocol.Verifier (gen) in
 /-- A pointer `g^b` moved by `g^k`. -/

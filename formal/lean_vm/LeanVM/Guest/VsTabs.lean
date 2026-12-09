@@ -37,7 +37,7 @@ theorem vs_noRetTabs : Stmt.noRetList ((coreOf (fn_idx% «verify_sub»)).body.ta
 
 /-- **`verify_sub`'s window table at its dispatch to `open_stacked`.** -/
 theorem vsTabsKnown_proved : VsTabsKnown := by
-  intro κ L _ _ σ hw hl
+  intro κ L R _ _ σ hw hl
   rw [vs_takeTabs, holdsList_append, holdsList_noRet _ vs_noRetTabs] at hl
   obtain ⟨he, -⟩ := VerifySub.vsTabsT_holds hl.2
   rw [he]

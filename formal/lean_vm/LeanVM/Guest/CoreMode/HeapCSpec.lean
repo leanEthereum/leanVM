@@ -6,7 +6,7 @@
 
 module
 
-public import LeanVM.Guest.CoreMode.HeapCSig
+public import LeanVM.Guest.CoreMode.HeapTok
 
 /-!
 # The heap check's interface
@@ -61,6 +61,31 @@ theorem soundW (h : HeapCSpec pows sigOf f H) (hp : pows.Ok) (hself : sigOf f.id
   ((h.sound hp hself hw hh hE hR hD hG).2 hM).1.2 hn
 
 end HeapCSpec
+
+/-- **The token pass, as the route takes it**: on every returning path whose events hold, given its entry facts,
+residuals and parameter words, every event's token needs hold a token before it (`TokC`'s reads and calls), and,
+every call having its callee's returned words, its token guarantees at return. -/
+structure HeapTokSpec (pows : Exec.PowTree) (sigOf : FnId → HSig) (f : Fn) (H : HCert) : Prop where
+  sound : pows.Ok → sigOf f.id = H.sig → ∀ {σ : Val} {rd : Reader} {es : List Ev} {vs : List V},
+    walk σ f.body = .ret es vs → (∀ e ∈ es, e.Holds rd σ) → EntryF H (f.params.map σ) → ResF H σ → GwOk H.sig rd σ →
+    ReadsOkP (sigK true sigOf) (H.atK true) rd σ (f.params.map σ) es ∧ ((∀ e ∈ es, EvM (sigK false sigOf) rd σ e) →
+      PostOkW (sigK true sigOf) (H.atK true) rd σ (f.params.map σ) es vs)
+
+/-- The token pass's check meets `HeapTokSpec`. -/
+theorem HeapTokSpec.of_spec {pows : Exec.PowTree} {sigOf : FnId → HSig} {f : Fn} {H : HCert}
+    (h : HeapCSpec pows (sigK true sigOf) f (H.atK true)) : HeapTokSpec pows sigOf f H := by
+  refine ⟨fun hp hself σ rd es vs hw hh hE hR hG ↦ ?_⟩
+  have hE' : EntryF (H.atK true) (f.params.map σ) := fun p hp ↦ hE p (by
+    simpa [HCert.atK, HSig.view_term] using hp)
+  have hG' : GwOk (H.atK true).sig rd σ := fun c j hc ↦ hG c j (by simpa [HCert.atK, HSig.view_gw] using hc)
+  have h1 := h.sound hp (sigK_self hself true) hw hh hE' hR (derOk_nil (by simp [HCert.atK]) rd σ) hG'
+  exact ⟨h1.1, fun hM ↦ ((h1.2 fun e he ↦ evM_tok (hM e he)).1.2 (by simp [HCert.atK]))⟩
+
+/-- **A function's heap check, per kind**: the word pass (`HeapCSpec` at `HCert.atK false` and the callees' word
+views) and the token pass (`HeapTokSpec`). -/
+structure HeapCSpecK (pows : Exec.PowTree) (sigOf : FnId → HSig) (f : Fn) (H : HCert) : Prop where
+  word : HeapCSpec pows (sigK false sigOf) f (H.atK false)
+  tok : HeapTokSpec pows sigOf f H
 
 end
 

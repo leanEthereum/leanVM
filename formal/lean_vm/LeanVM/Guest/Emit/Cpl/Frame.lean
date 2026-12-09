@@ -65,7 +65,7 @@ structure MEnv (j : ℕ) {κ : ℕ} (L : MemoryImage κ) (fp : ℕ) (σ : Val) (
   jt : JTHolds glob L
   tab : ∀ q ∈ tableCells, L.read (addressOfIndex q.1) = some q.2
   main : j = 1 → fp = 0
-  ev : ∀ e ∈ es, e.Holds L.read σ
+  ev : ∀ e ∈ es, e.Holds (Reader.freeOf L.read) σ
   frame : FrameHolds L j fp σ es vs kfps hdr
   kids : KidsRun L σ es kfps ck
 

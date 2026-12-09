@@ -68,8 +68,11 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest
 @[expose] public section
 
 -- The statement derives no `Repr`; the guest's derived ones need these.
-deriving instance Repr for LeanVM.Semantics.DerefMode, LeanVM.Semantics.KeccakOutputCells,
-  LeanVM.Semantics.KeccakWindow, LeanVM.Semantics.KeccakMode, LeanVM.Guest.OffsetInstruction
+deriving instance Repr for LeanVM.Semantics.DerefMode
+
+instance : Repr LeanVM.Semantics.KeccakFlags := ⟨fun f _ ↦ .text (keccakFlagsTerm f)⟩
+
+deriving instance Repr for LeanVM.Guest.OffsetInstruction
 
 /-! ## Evaluation order
 

@@ -30,6 +30,7 @@ public import LeanVM.Guest.EndExec
 import LeanVM.Guest.EndExecYWit
 import LeanVM.Guest.EndExecYAl
 import LeanVM.Guest.EndExecYKeep
+import LeanVM.Guest.EndExecTok
 import LeanVM.Guest.EndExecJumpCells
 import LeanVM.Guest.Bridge.ProgAl
 import LeanVM.Guest.Bridge.WitSound
@@ -113,7 +114,7 @@ theorem witCells_alignA (hR : WitPtrRes) : WitCells alignA := by
   | stack ws => exact fun v hv ↦ hcell' v hv
   | heap p off len =>
     obtain ⟨b, hb, hσ⟩ : ∃ b < maxCells, e.σ p = ofK (Parameters.g ^ b) := by
-      by_cases hpk : Bridge.ptrOk (Bridge.spine e.fn.body) p = true
+      by_cases hpk : Bridge.ptrOk (Bridge.spine e.fn.body) (Bridge.armSpines e.fn.body) p = true
       · obtain ⟨hin, hwd⟩ := Bridge.ptrOk_sound hpk hw
         rw [← hevs] at hin hwd
         exact ptr_pow hr hI hIt hin hwd
@@ -139,16 +140,17 @@ theorem hintWitness_alignA (hW : WitCells alignA) (hSh : PushShape) {Y : Ref →
     (hY : ∀ r s, Y r s → YCur alignA r s) :
     ∀ r, r.Ok → ∀ C, Ctx.of guestProgram r.adv = .ok C → ∀ s, OnRun (XOf Y) r s → ∀ pre h post,
       (C.hints[s.pc]?).getD [] = pre ++ h :: post → ∀ s1, pre.foldlM (runHint C) s = .ok s1 →
-      Moves (refMem r.img) s s1 → isWitnessHint h = true → Mode.HintIn s1 h → HintOk C (refMem r.img) s1 h :=
+      Moves (refMem r.img) s s1 → isWitnessHint h = true → Mode.HintIn s1 h → Mode.HintTok s1 h →
+        HintOk C (refMem r.img) s1 h :=
   hintWitness_cur progAl advAl_alignA hW hSh hY
 
 /-- **Each step keeps the witness streams' track**, on the deployed alignment. -/
-theorem keepY_alignA {Y : Ref → St → Prop} (hD : DerefPow Y)
-    (hY : ∀ r s, Y r s → YCur alignA r s) :
+theorem keepY_alignA {Y : Ref → St → Prop} (hY : ∀ r s, Y r s → YCur alignA r s) :
     ∀ r, r.Ok → ∀ C, Ctx.of guestProgram r.adv = .ok C → ∀ s op s1 s', OnRun (XOf Y) r s →
       C.ops[s.pc]? = some op → ((C.hints[s.pc]?).getD []).foldlM (runHint C) s = .ok s1 →
-      Moves (refMem r.img) s s1 → runOp C s1 op = .ok s' → YCur alignA r { s' with steps := s'.steps + 1 } :=
-  keepY_cur progAl alignA_main jumpCells_at alLayout_alignA advAl_alignA hD hY
+      Moves (refMem r.img) s s1 → OpModed (refMem r.img) s1 op → runOp C s1 op = .ok s' →
+        YCur alignA r { s' with steps := s'.steps + 1 } :=
+  keepY_cur progAl alignA_main jumpCells_at alLayout_alignA advAl_alignA hY
 
 end
 
@@ -165,10 +167,12 @@ with their residuals and termination facts), `main`'s exactness (`Budget.mainExa
 and its jumps (`Bridge.alignA`, `Bridge.progAl`, `Bridge.alignA_main`, `alLayout_alignA`, `jumpCells_at`), the
 `DEREF` pointers (`derefPow_all`), the computed, witness and allocation hints (`hintComputed_alignA`,
 `extraRef_alignA`, `hintWitness_alignA`, `witCells_alignA`, `pushShape`, `hintAlloc_alignA` on `allocGaps_guest`),
-the cells the hints use (`hintsUsed_alignA`), the hint tracks' invariant `YFin` (the witness streams' cursor
-`YCur` and the bump pointer `YAlloc`, kept, `keepY_alignA`, `keepY_allocA_guest`, and started, `initY_cur`,
-`initY_alloc`, each given the other's premises by `KeepY.and`, `InitY.and`), and each frame an honest instance
-(`coreHonAll_X`). From it `honestAdvice_complete`, and `guestExecution_complete_holds` is `Statement/`'s
+the cells the hints use (`hintsUsed_alignA`), a `KECCAK`'s cells in the reference (`opFacts_ref`), the hint
+tracks' invariant `YFin` (the witness streams' cursor `YCur`, the bump pointer `YAlloc` and the tokens `YTok`,
+kept, `keepY_alignA`, `keepY_allocA_guest`, `keepY_tok`, and started, `initY_cur`, `initY_alloc`, `initY_tok`,
+each given the others' premises by `KeepY.and`, `InitY.and`), each frame an honest instance (`coreHonAll_X`),
+and the tokens' part of each instruction from `YTok` (`tokAll_of`), but for the heap's (`TokHeap`).
+From it `honestAdvice_complete`, and `guestExecution_complete_holds` is `Statement/`'s
 `GuestExecutionComplete`, the statement's witness generation (`guestExecution`) being `guestRun honestAdvice`
 (`prover_guestExecution_eq`).
 -/
@@ -193,17 +197,17 @@ theorem OnRun.mono {Y Y' : Ref → St → Prop} (h : ∀ r s, Y r s → Y' r s) 
 
 /-- **Two hint invariants kept are kept together.** -/
 theorem KeepY.and {Y₁ Y₂ : Ref → St → Prop} (h₁ : KeepY Y₁) (h₂ : KeepY Y₂) :
-    KeepY fun r s ↦ Y₁ r s ∧ Y₂ r s := fun r hr C hC s op s1 s' hon hop e1 hm e ↦
-  ⟨h₁ r hr C hC s op s1 s' (hon.mono fun _ _ h ↦ h.1) hop e1 hm e,
-    h₂ r hr C hC s op s1 s' (hon.mono fun _ _ h ↦ h.2) hop e1 hm e⟩
+    KeepY fun r s ↦ Y₁ r s ∧ Y₂ r s := fun r hr C hC s op s1 s' hon hop e1 hm hmo e ↦
+  ⟨h₁ r hr C hC s op s1 s' (hon.mono fun _ _ h ↦ h.1) hop e1 hm hmo e,
+    h₂ r hr C hC s op s1 s' (hon.mono fun _ _ h ↦ h.2) hop e1 hm hmo e⟩
 
 /-- **Two hint invariants holding initially hold together.** -/
 theorem InitY.and {Y₁ Y₂ : Ref → St → Prop} (h₁ : InitY Y₁) (h₂ : InitY Y₂) :
     InitY fun r s ↦ Y₁ r s ∧ Y₂ r s := fun r hr C m hC hm ↦ ⟨h₁ r hr C m hC hm, h₂ r hr C m hC hm⟩
 
-/-- **The hint tracks' invariant on the deployed alignment**: the witness streams' cursor and the
-bump pointer. -/
-abbrev YFin (r : Ref) (s : St) : Prop := YCur alignA r s ∧ YAlloc alignA r s
+/-- **The hint tracks' invariant on the deployed alignment**: the witness streams' cursor, the
+bump pointer and the tokens below the reference's. -/
+abbrev YFin (r : Ref) (s : St) : Prop := YCur alignA r s ∧ YAlloc alignA r s ∧ YTok r s
 
 /-! ## The assembly -/
 
@@ -216,25 +220,28 @@ theorem assembled :
       ResTop allCerts alignA ∧ TermNode allCerts :=
   assemble (A := alignA) CoreMode.coreFacts
 
-/-- **`ExecGaps`**, every proved part wired in. -/
-theorem execGaps :
+/-- **`ExecGaps`**, every proved part wired in, the heap's part of the tokens (`TokHeap`) given. -/
+theorem execGaps (hH : TokHeap allCerts (XOf YFin)) :
     ExecGaps allCerts Fn.«main».modeCert Mode.guestE0 (XOf YFin) (fun _ ↦ ProAt) :=
   have h := assembled
   ExecGaps.ofR (A := alignA) h.1 CoreMode.mainOk_core Budget.mainExactHyp
-    (hintAlloc_alignA sizesAt_guest allocReady_guest fun _ _ h ↦ h.2)
+    (hintAlloc_alignA sizesAt_guest allocReady_guest fun _ _ h ↦ h.2.1)
     (hintWitness_alignA (witCells_alignA witPtrRes_guest) pushShape fun _ _ h ↦ h.1)
     (hintComputed_alignA extraRef_alignA)
     h.2.2.1 h.2.2.2 Bridge.progAl Bridge.alignA_main alLayout_alignA jumpCells_at h.2.1
     (derefPow_all _)
-    (hintsUsed_alignA sizesAt_guest allocReady_guest (witCells_alignA witPtrRes_guest) fun _ _ h ↦ h)
-    (KeepY.and (keepY_alignA (derefPow_all _) fun _ _ h ↦ h) keepY_allocA_guest)
-    (InitY.and (initY_cur alignA) (initY_alloc alignA))
+    (hintsUsed_alignA sizesAt_guest allocReady_guest (witCells_alignA witPtrRes_guest) fun _ _ h ↦ ⟨h.1, h.2.1⟩)
+    opFacts_ref
+    (KeepY.and (keepY_alignA fun _ _ h ↦ h) (KeepY.and keepY_allocA_guest keepY_tok))
+    (InitY.and (initY_cur alignA) (InitY.and (initY_alloc alignA) initY_tok))
     (coreHonAll_X h.1 h.2.1 Bridge.progAl Bridge.alignA_main
       jumpCells_at alLayout_alignA (fun _ _ h ↦ by rw [Bridge.alignA_of h]; rfl) anyLink_ok)
+    (tokAll_of h.1 (fun _ _ h ↦ h.2.2) hH)
 
 /-- **The executor runs the guest program to completion on the guest's advice.** -/
-theorem honestAdvice_complete : AdviceComplete honestAdvice :=
-  honestExecution_complete_on_accepted_children execGaps
+theorem honestAdvice_complete (hH : TokHeap allCerts (XOf YFin)) :
+    AdviceComplete honestAdvice :=
+  honestExecution_complete_on_accepted_children (execGaps hH)
 
 /-! ## The statement's witness generation -/
 
@@ -255,10 +262,11 @@ theorem prover_guestExecution_eq (s : NodeStatement) (w : NodeWitness) :
 
 /-- **The executor runs the guest program to completion on the statement's advice**: `Statement/`'s
 `GuestExecutionComplete`, the field `guestExecutionComplete` of `Statement.Theorems`. -/
-theorem guestExecution_complete_holds : Completeness.GuestExecutionComplete :=
+theorem guestExecution_complete_holds (hH : TokHeap allCerts (XOf YFin)) :
+    Completeness.GuestExecutionComplete :=
   fun s w hrel hlim ↦
-    let ⟨t, he, hv, hsz⟩ := honestAdvice_complete s w hrel hlim
-    ⟨t, (prover_guestExecution_eq s w).trans he, hv, hsz⟩
+    let ⟨t, he, hv, hkx, hsz⟩ := honestAdvice_complete hH s w hrel hlim
+    ⟨t, (prover_guestExecution_eq s w).trans he, hv, hkx, hsz⟩
 
 end LeanVM.Guest.EndExec
 

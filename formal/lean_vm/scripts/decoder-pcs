@@ -1,0 +1,291 @@
+#!/usr/bin/env python3
+"""Write lean_vm/LeanVM/Guest/Data/DecoderPcs.lean: the bytecode positions of the signature checks' `KECCAK`
+instructions that take a hinted value, where the decoder reads those values among the rows (`End.DecoderPcs`).
+
+A check's hinted values are its streams' (`Hint.keccakFree s`, each right before the `KECCAK` atom that pops it, or
+alone where no row runs): value `n` of stream `s` in a function is the `n`-th `keccakFree s` of its body in order, a
+`match` counting one arm's (every arm pops the same). Its position in arm `k` (the innermost enclosing `match`'s arm, `0`
+outside one) is where the verified emitter's transcription (`scripts/emit/emit.py`), replayed at the function's choices
+(`scripts/emit/gen.py`), puts the atom's instruction; the compiled instruction there is checked to be the emitted one
+(`emit.instr_ok`) and a `KECCAK` taking a hinted value. Each scheme's table lists them in the layout its decoder indexes,
+`0` where no row runs:
+* leanXMSS (`main_loop2`; `Fast.xPcIdx`): `lx_rand` at `0`, `lx_sib` value `z` arm `k` at `xmssSibBase + xmssArms z + k`,
+  `wots_chain` value `i` at `xmssChainBase + xmssArms i + k`;
+* leanSPHINCS (`Fast.spPcIdx`): `main_loop3`'s `sp_fors` values, a tree from each `start` row (its secret, then its
+  siblings), then the top siblings (`sp_sib`); `sp_layer`'s counter (`sp_ctr`), siblings (`sp_sib`) and chains
+  (`wots_chain`).
+The layout's constants are written too; `Fast/DecoderPcs.lean` proves the decoders' index functions are this layout.
+
+`python3 -I scripts/decoder-pcs [--check]`, from any directory; `--check` fails when the file differs.
+"""
+import os
+import sys
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE))
+sys.path.insert(0, str(HERE / 'emit'))
+import genfiles  # noqa: E402
+import emit as E  # noqa: E402
+import gen as G  # noqa: E402
+
+OUT = 'LeanVM/Guest/Data/DecoderPcs.lean'
+PART = 512  # entries per part of a long list literal: a longer one exceeds the elaborator's recursion depth
+
+
+def blocks(body, path=()):
+    """Each block of `body` by identity: its path, `(statement index, arm)` per enclosing branch."""
+    out = {id(body): path}
+    for i, s in enumerate(body):
+        if s[0] == 'match':
+            for j, a in enumerate(s[2]):
+                out.update(blocks(a, path + ((i, j),)))
+        elif s[0] == 'ite':
+            out.update(blocks(s[2], path + ((i, 0),)))
+            out.update(blocks(s[3], path + ((i, 1),)))
+    return out
+
+
+class Rec(E.Emitter):
+    """The emitter, recording the offset of each `KECCAK` atom's instruction by its statement's path."""
+
+    def __init__(self, paths, *a):
+        super().__init__(*a)
+        self.paths, self.at, self.cur, self.pcs = paths, [], None, {}
+
+    def emit_l(self, stmts, st):
+        self.at.append([self.paths[id(stmts)], -1])
+        outer = (st.fas, st.fas_out)
+        st.fas, st.fas_out = [], st.fas + st.fas_out
+        for j, s in enumerate(stmts):
+            self.at[-1][1] = j
+            self.last = j + 1 == len(stmts)
+            self.emit_s(s, st)
+        self.need(st.chain is None and not st.tail, 45, st)
+        self.need(self.fas_ok(st), 48, st)
+        st.fas, st.fas_out = outer
+        self.at.pop()
+
+    def emit_keccak(self, msgs, tok, outs, imm, f, st):
+        pc, n = st.pc, len(st.out)
+        super().emit_keccak(msgs, tok, outs, imm, f, st)
+        path, j = self.at[-1]
+        assert len(st.out) == n + 1 and st.out[-1][0] == 'keccak', ('no KECCAK emitted', path, j)
+        self.pcs[path + ((j, None),)] = (pc, st.out[-1])
+
+
+def emitted(prog, key):
+    """Function `key`'s `KECCAK` atoms' offsets and emitted instructions, by path, checked against its code."""
+    D = prog.D
+    params, body = D['core'][key]
+    c = D['comp'][key]
+    X = prog.ctx(key)
+    sites, fp0 = G.choices(prog, key)
+    em = Rec(blocks(body), X, c['locs'], D['fs'][key], len(params))
+    em.soft = True
+    st = em.init(list(sites), fp0)
+    em.emit_l(body, st)
+    out = {}
+    for p, (pc, e) in em.pcs.items():
+        assert pc < len(c['code']) and E.instr_ok(X, c['code'][pc], e), (key, 'the code differs at', pc)
+        out[p] = c['entry'] + pc
+    return out, {p for p, (_, e) in em.pcs.items() if e[12].free}
+
+
+def values(body, path=()):
+    """The hinted values of a block: `(stream, n, arm, keccak path or None)` with `n` counting each stream from `0`, and
+    the counts. A `match` or `ite` counts one arm's values, each arm's the same."""
+    out, count = [], {}
+    arm = path[-1][1] if path else 0
+    for i, s in enumerate(body):
+        if s[0] == 'a' and s[1][0] == 'hint' and s[1][1][0] == 'keccakFree':
+            stream = s[1][1][1]
+            k = None
+            for j in range(i + 1, len(body)):
+                t = body[j]
+                if t[0] == 'a' and t[1][0] == 'hint' and t[1][1][0] == 'keccakFree':
+                    break
+                if t[0] == 'a' and t[1][0] == 'keccak':
+                    if t[1][5].free:
+                        k = (path + ((j, None),), t[1][5])
+                    break
+                if t[0] != 'a':
+                    break
+            out.append((stream, count.get(stream, 0), arm, k))
+            count[stream] = count.get(stream, 0) + 1
+        elif s[0] in ('match', 'ite'):
+            arms = s[2] if s[0] == 'match' else [s[2], s[3]]
+            subs = [values(a, path + ((i, j),)) for j, a in enumerate(arms)]
+            assert all(c == subs[0][1] for _, c in subs), ('arms pop different values', path, i)
+            for vs, _ in subs:
+                out += [(st, count.get(st, 0) + n, a, k) for st, n, a, k in vs]
+            for st, n in subs[0][1].items():
+                count[st] = count.get(st, 0) + n
+    return out, count
+
+
+def positions(prog, key):
+    """Function `key`'s hinted values `(stream, n, arm, flags or None, position or 0)`, and the arms' counts by
+    stream; every free `KECCAK` atom pops exactly one."""
+    pcs, free = emitted(prog, key)
+    vs, count = values(prog.D['core'][key][1])
+    used = [k[0] for _, _, _, k in vs if k]
+    assert len(used) == len(set(used)) and set(used) == free, (key, 'a free KECCAK pops no value, or two')
+    out, arms = [], {}
+    for st, n, a, k in vs:
+        out.append((st, n, a, k[1] if k else None, pcs[k[0]] if k else 0))
+        arms[st] = max(arms.get(st, 0), a + 1)
+    return out, count, arms
+
+
+class Table:
+    """A table of positions, each entry set once."""
+
+    def __init__(self, name):
+        self.name, self.ent = name, {}
+
+    def put(self, i, pc):
+        assert i not in self.ent, (self.name, 'entry set twice', i)
+        self.ent[i] = pc
+
+    def array(self, size):
+        assert all(i < size for i in self.ent), (self.name, 'entry past the layout', max(self.ent))
+        return [self.ent.get(i, 0) for i in range(size)]
+
+
+def only(arms, stream):
+    """The arm count of a stream's values (`1` outside a branch)."""
+    return arms.get(stream, 1)
+
+
+def xmss(prog):
+    vs, count, arms = positions(prog, 'main_loop2')
+    assert count.get('lx_rand') == 1 and only(arms, 'lx_rand') == 1, 'leanXMSS: one randomizer row'
+    a = only(arms, 'lx_sib')
+    assert only(arms, 'wots_chain') == a, 'leanXMSS: the windows and the groups have as many arms'
+    sib, chain = 1, 1 + a * count['lx_sib']
+    T = Table('leanXMSS')
+    for st, n, k, f, pc in vs:
+        if st == 'lx_rand':
+            assert f is not None and f.dig, 'leanXMSS: the randomizer is the digest row'
+            T.put(0, pc)
+        elif st == 'lx_sib':
+            T.put(sib + a * n + k, pc)
+        elif st == 'wots_chain':
+            assert f is None or f.start, 'leanXMSS: a chain value starts its chain'
+            T.put(chain + a * n + k, pc)
+        else:
+            raise SystemExit(f'decoder-pcs: leanXMSS: unknown stream {st}')
+    size = chain + a * count['wots_chain']
+    consts = [('xmssArms', a, 'The arms of a window and of a digit group.'),
+              ('xmssSibBase', sib, 'The first sibling\'s entry.'),
+              ('xmssChainBase', chain, 'The first chain\'s entry.')]
+    return T.array(size), consts
+
+
+def sphincs(prog):
+    vm, cm, am = positions(prog, 'main_loop3')
+    vl, cl, al = positions(prog, 'sp_layer')
+    fors = [v for v in vm if v[0] == 'sp_fors']
+    nf = cm.get('sp_fors', 0)
+    # a tree's values: its secret, the `start` row's, then its siblings'
+    starts = sorted({v[1] for v in fors if v[3] is not None and v[3].start})
+    assert starts and all(v[3] is not None and v[3].start == (v[1] in starts) for v in fors), \
+        'leanSPHINCS: a FORS value runs a row in every arm, a start row exactly where a tree starts'
+    per = starts[1] - starts[0] if len(starts) > 1 else nf
+    assert starts == list(range(0, nf, per)), 'leanSPHINCS: the trees pop as many values'
+    trees, height, fa = len(starts), per - 1, only(am, 'sp_fors')
+    ta, tn = only(am, 'sp_sib'), cm.get('sp_sib', 0)
+    assert cl.get('sp_ctr') == 1 and only(al, 'sp_ctr') == 1, 'leanSPHINCS: one counter row a layer'
+    na, ca = only(al, 'sp_sib'), only(al, 'wots_chain')
+    base = fa * trees * (height + 1)
+    ctr, node = base + ta * tn, base + ta * tn + 1
+    chain = node + na * cl['sp_sib']
+    T = Table('leanSPHINCS')
+    for st, n, k, f, pc in fors:
+        ch, r = divmod(n, per)
+        T.put(fa * ch + k if r == 0 else fa * (trees + height * ch + r - 1) + k, pc)
+    for st, n, k, f, pc in vm:
+        if st == 'sp_sib':
+            T.put(base + ta * n + k, pc)
+        elif st != 'sp_fors':
+            raise SystemExit(f'decoder-pcs: leanSPHINCS: unknown stream {st} in main_loop3')
+    for st, n, k, f, pc in vl:
+        if st == 'sp_ctr':
+            T.put(ctr, pc)
+        elif st == 'sp_sib':
+            T.put(node + na * n + k, pc)
+        elif st == 'wots_chain':
+            T.put(chain + ca * n + k, pc)
+        else:
+            raise SystemExit(f'decoder-pcs: leanSPHINCS: unknown stream {st} in sp_layer')
+    size = chain + ca * cl['wots_chain']
+    consts = [('spForsArms', fa, 'The arms of a FORS window.'),
+              ('spForsTrees', trees, 'The FORS trees.'),
+              ('spForsHeight', height, 'A FORS tree\'s height.'),
+              ('spTopArms', ta, 'The arms of the top layer\'s last window.'),
+              ('spBase', base, 'The first entry past the FORS trees\': the top siblings\'.'),
+              ('spCtrIdx', ctr, 'The counter\'s entry.'),
+              ('spNodeArms', na, 'The arms of a layer\'s window.'),
+              ('spNodeBase', node, 'A layer\'s first sibling\'s entry.'),
+              ('spChainArms', ca, 'The arms of a layer\'s digit group.'),
+              ('spChainBase', chain, 'A layer\'s first chain\'s entry.')]
+    return T.array(size), consts
+
+
+def chunks(xs, n):
+    return [xs[i:i + n] for i in range(0, len(xs), n)]
+
+
+def nat_array(name, doc, xs):
+    def lit(ys):
+        return '[\n    ' + ',\n    '.join(', '.join(str(x) for x in c) for c in chunks(ys, 16)) + ']'
+    parts = chunks(xs, PART)
+    head = ''.join(f'/-- Entries {i * PART} to {i * PART + len(p) - 1} of `{name}List`. -/\n'
+                   f'def {name}List{i} : List Nat := {lit(p)}\n\n' for i, p in enumerate(parts))
+    head += f'/-- {doc} -/\ndef {name}List : List Nat :=\n    ' + \
+        ' ++\n    '.join(f'{name}List{i}' for i in range(len(parts))) + '\n\n'
+    return head + f'/-- {doc} -/\nabbrev {name} : Array Nat := {name}List.toArray\n'
+
+
+def main():
+    check = '--check' in sys.argv[1:]
+    os.chdir(HERE.parent)
+    prog = G.Prog(G.load())
+    xs, xc = xmss(prog)
+    ss, sc = sphincs(prog)
+    consts = '\n'.join(f'/-- {d} -/\nabbrev {n} : Nat := {v}\n' for n, v, d in xc + sc)
+    text = f'''/-
+  LeanVM.Guest.Data.DecoderPcs
+
+  Generated by `scripts/decoder-pcs` from the core IR and the compiled code; do not edit.
+-/
+
+module
+
+/-!
+# The positions of the signature checks' hinted `KECCAK`s
+
+Each entry is the bytecode position of the `KECCAK` instruction taking a slot's hinted value in an arm, in the layout
+the decoders index (`Fast.xPcIdx`, `Fast.spPcIdx`), `0` where no row runs. The layout's constants are below;
+`Fast/DecoderPcs.lean` proves the index functions follow them.
+-/
+
+namespace LeanVM.Guest.Data
+
+@[expose] public section
+
+{consts}
+{nat_array('xmssPcs', 'leanXMSS check\'s positions, by `Fast.xPcIdx`.', xs)}
+{nat_array('sphincsPcs', 'leanSPHINCS check\'s positions, by `Fast.spPcIdx`.', ss)}
+end
+end LeanVM.Guest.Data
+'''
+    stale = genfiles.sync({OUT: text}, (), check)
+    print(f'decoder-pcs: leanXMSS {len(xs)} entries ({sum(1 for x in xs if x)} set), '
+          f'leanSPHINCS {len(ss)} ({sum(1 for x in ss if x)} set)')
+    genfiles.fail_if_stale(stale, check)
+
+
+if __name__ == '__main__':
+    main()

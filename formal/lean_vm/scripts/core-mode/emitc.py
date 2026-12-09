@@ -619,28 +619,90 @@ class Solver:
             self._in_der = False
         return None
 
+    def back_run(self, st, Q):
+        """`Q`'s cells (constant bounds) the last ones of a run `R = ⟨B, S, g^0, J⟩` its witnesses make up, `B` a base of
+        stride `S > 1` in scope, `c·g^(S·k) = B·J^S` for `Q`'s first cell `c` (`ptsIn`, `ptBack`), the fact
+        `(g^(k - 1), J)` from the facts or stated (under the site's path): `(R, res, ws)`."""
+        if not C.constR(Q) or Q[3][1] - Q[2][1] > 64 or Q[3][1] <= Q[2][1] or getattr(self, '_in_der', False):
+            return None
+        c = C.cshift(Q[0], Q[1] * Q[2][1])
+        self._in_der = True
+        try:
+            seen = set()
+            # the bases with the fewest factors first: the longest run, its bound's fact the weakest
+            for r in sorted(st.rs, key=lambda r: (len(st.rs[r][0][0]), -r)):
+                B, Sr = st.rs[r][0], st.rs[r][1]
+                if Sr < 2 or (B, Sr) in seen:
+                    continue
+                seen.add((B, Sr))
+                if any(C.expOf(c[0], b) < e for b, e in B[0]) or B[1] <= c[1] or (B[1] - c[1]) % Sr:
+                    continue
+                rest = [(b, e - C.expOf(B[0], b)) for b, e in c[0] if e > C.expOf(B[0], b)]
+                if not rest or any(e % Sr for _, e in rest):
+                    continue
+                J = (tuple((b, e // Sr) for b, e in rest), 0)
+                k = (B[1] - c[1]) // Sr
+                R = (B, Sr, ((), 0), J)
+                if not C.ptsIn(self.X.facts(st.env, []) + [(((), k - 1), J)], Q, R):
+                    continue
+                ws = self.run(st, R)
+                if ws is None:
+                    continue
+                # the fact itself, not a stronger one (which may hold on fewer paths)
+                f = self.fact(st, ((), k - 1), J)
+                if f is None:
+                    f = self.derive(st, ((), k - 1), J, None)
+                self.stats['back-run'] += 1
+                return R, f, ws
+        finally:
+            self._in_der = False
+        return None
+
+    def drv_back(self, st, Q):
+        """`drv R res` (`back_run`)."""
+        x = self.back_run(st, Q)
+        return None if x is None else [('drv', x[0], x[1])] + x[2]
+
+    def der_back(self, st, c):
+        """`der R res ws` (`back_run` of the cell)."""
+        x = self.back_run(st, (c, 1, ((), 0), ((), 1)))
+        return None if x is None else ('der', x[0], x[1], tuple(x[2]))
+
+    def snap(self):
+        return list(self.H.res), dict(self.lean_res)
+
+    def restore(self, s):
+        self.H.res[:] = s[0]
+        self.lean_res.clear()
+        self.lean_res.update(s[1])
+
     def drv(self, st, Q):
         """`drv R res`: a needed run `Q` inside a run `R` its witnesses make up (`runOkD`), `R = ⟨B, 1, g^0, H⟩` from
         `Q`'s base's runs in scope."""
         if getattr(self, '_in_der', False):
             return None
+        w = self.drv_back(st, Q)
+        if w is not None:
+            return w
         self._in_der = True
         try:
             base, S, lo, hi = Q
-            cands, cands2, cands3 = [], [], []
+            cands, cands2 = [], []
             for r in sorted(st.rs, reverse=True):
                 B = st.rs[r][0]
                 if any(C.expOf(base[0], b) < e for b, e in B[0]) or base[1] < B[1]:
                     continue
-                # the run in scope itself, from `g^0` at stride one (last)
-                if st.rs[r][1] == 1 and st.rs[r][2] == ((), 0) and st.rs[r] not in cands3:
-                    cands3.append(st.rs[r])
                 for a, b in st.eqs:
                     for H in (a, b):
                         R = (B, 1, ((), 0), H)
                         if R not in cands:
                             cands.append(R)
                 cands.append((B, 1, ((), 0), C.cshift(hi, 1)))
+                if 'der' in I.F and st.rs[r][1:3] == (1, ((), 0)) and st.rs[r][3][0]:
+                    # the run with the points past it written at its bound times `v·g^k` (`negfold`), first
+                    for K, m in self.negfold_pts(st, B, st.rs[r][3]):
+                        if (B, 1, ((), 0), C.cshift(K, m)) not in cands:
+                            cands.insert(0, (B, 1, ((), 0), C.cshift(K, m)))
                 if 'chain' in I.F and B == base and S == 1:
                     # the run its pieces in scope make up (`infer.reach`)
                     k = I.reach(B, 1, list(st.rs.values()), st.c2s, C.cmul, C.cpow, C.cshift)
@@ -655,7 +717,7 @@ class Solver:
                             R = (B, Sr, ((), 0), H)
                             if R not in cands2:
                                 cands2.append(R)
-            for R in cands + [R for R in cands2 if R not in cands] + [R for R in cands3 if R not in cands + cands2]:
+            for R in cands + [R for R in cands2 if R not in cands]:
                 ws = self.run(st, R)
                 if ws is None:
                     continue
@@ -864,6 +926,9 @@ class Solver:
         w = self.negshiftR(st, Q) if 'der' in I.F else None
         if w is not None:
             return w
+        w = self.negfold(st, Q) if 'der' in I.F else None
+        if w is not None:
+            return w
         w = self.coarse(st, Q)
         if w is not None:
             return w
@@ -930,6 +995,45 @@ class Solver:
             res = ('subR', q, Rr)
             self.stats['negshiftR'] += 1
             return [('run', r, [self.use(('negshiftR', q, Rr, g), ('under', g, res) if g else res)])]
+        return None
+
+    def negfold_pts(self, st, B, H):
+        """The points past the run `⟨B, 1, g^0, H⟩` written at `B·H·v·g^k`, `v` a constant `g^-k`: each `(H·v·g^k, m)`,
+        `m` the points from there."""
+        out = []
+        for v, k in sorted(I.neg_pows(self.P).items()):
+            K = C.cmul(H, (((v, 1),), k))
+            P = C.cmul(B, K)
+            m = 0
+            while m < 64 and C.cshift(P, m) in st.c2s:
+                m += 1
+            if m:
+                out.append((K, m))
+        return out
+
+    def negfold(self, st, Q):
+        """`Q = ⟨B, 1, g^0, H·v·g^k⟩`, `v` a constant `g^-k`, and a run `⟨B, 1, g^0, H⟩` in scope: the same cells, the
+        residual `subR Q R` stated (under the site's path)."""
+        base, S, lo, hi = Q
+        if S != 1 or lo != ((), 0) or not hi[0]:
+            return None
+        neg = I.neg_pows(self.P)
+        for v, e in hi[0]:
+            k = neg.get(v)
+            if e != 1 or k is None or hi[1] < k:
+                continue
+            H = (tuple(x for x in hi[0] if x != (v, e)), hi[1] - k)
+            for r in sorted(st.rs, reverse=True):
+                R = st.rs[r]
+                if R != (base, 1, ((), 0), H):
+                    continue
+                g = tuple(dict.fromkeys(self.X.path))
+                q, Rr = (base, 1, ('num', 0), self.idx(st, hi)), (base, 1, ('num', 0), self.idx(st, H))
+                if C.runF(st.env, q) != Q or C.runF(st.env, Rr) != R:
+                    continue
+                res = ('subR', q, Rr)
+                self.stats['negfold'] += 1
+                return [('run', r, [self.use(('negfold', q, Rr, g), ('under', g, res) if g else res)])]
         return None
 
     def divides(self, st, h, H):
@@ -1052,6 +1156,15 @@ class Solver:
                 vs = [(b, e) for b, e in R[3][0] if neg.get(b) == R[0][1] - base[1] and e == 1]
                 if len(vs) == 1:
                     ks.append((tuple(x for x in R[3][0] if x != vs[0]), R[3][1]))
+            if neg and 'der' in I.F and R[0] == base and R[1] == S0 == 1 and R[2] == ((), 0) and R[3][0]:
+                # a run whose points past it are written at its bound times `v·g^k` (`negfold`): split there
+                ks += [K for K, _ in self.negfold_pts(st, base, R[3])]
+        # a factor of the upper bound (or of its word by a kept equation) that is `g^0` by a kept equation: the part
+        # below it has no cell
+        for hb in [hi] + [N for a_, b_ in st.eqs for M, N in ((a_, b_), (b_, a_)) if M == hi]:
+            for b, e in hb[0]:
+                if C.eqV(st.eqs, (((b, 1),), 0), ((), 0)):
+                    ks.append((((b, e),), 0))
         for k in dict.fromkeys(ks):
             if k == hi or not k[0] and not k[1]:
                 continue
@@ -1084,6 +1197,13 @@ class Solver:
 
     def run0(self, st, Q):
         """A run needed, one level (`runOk0`): one part, `cat k`, `mrg S`, `mrgE S r`."""
+        ws = self.runC(st, Q)
+        if ws is not None:
+            return ws
+        return self.mrg(st, Q)
+
+    def runC(self, st, Q):
+        """One part, or `cat k` and its two parts (`runOkC`)."""
         ws = self.run1(st, Q)
         if ws is not None:
             return ws
@@ -1103,6 +1223,11 @@ class Solver:
             if b is not None:
                 self.stats['cat'] += 1
                 return [('cat', k)] + a + b
+        return None
+
+    def mrg(self, st, Q):
+        """`mrg S`, `mrgE S r`: the residue runs of a stride in scope, each one part or `cat k` (`runOkC`)."""
+        base, S0, lo, hi = Q
         # `mrg S`: the residue runs of a stride in scope
         Ss = sorted({R[1] // S0 for R in st.rs.values() if R[0][0] == base[0] and S0 and R[1] % S0 == 0
                      and R[1] > S0})
@@ -1135,7 +1260,7 @@ class Solver:
                     continue
                 ws = [('mrg', S, f)]
             for r in range(S):
-                w = self.run1(st, C.mrgPart(Q, S, r, ((), lo[1] // S), rt))
+                w = self.runC(st, C.mrgPart(Q, S, r, ((), lo[1] // S), rt))
                 if w is None:
                     break
                 ws += w
@@ -1201,7 +1326,18 @@ class Solver:
         ws = []
         for c in G.pre:
             t = C.instC(ms, c)
+            s0 = self.snap()
             w = self.pt(st, t) if t is not None else None
+            if t is not None and (w is None or w[0] == 'run' and w[2]) and ('der' in I.F or 'chain' in I.F):
+                # a cell some indices below a run's bound by a residual: the run from `g^0` made up instead, if its
+                # pieces are in scope (`der_back`)
+                s1 = self.snap()
+                self.restore(s0)
+                w2 = self.der_back(st, t)
+                if w2 is not None:
+                    w = w2
+                else:
+                    self.restore(s1)
             if w is None:
                 self.miss.append((where, 'pre', t))
                 return None
@@ -1297,26 +1433,10 @@ class Solver:
             return
         self.H.gargs.append((g, list(args), ms))
 
-    def ders(self, st, ga, where):
-        """The cells of the words at cells the ghost monomials `ga` name, witnessed (`derWs`), and the state
-        with those words loaded from their cells (`derSt`); `None` where a cell is not witnessed."""
-        ks = C.derKs(ga)
-        ws = []
-        for k in ks:
-            c = C.derCell(st.env, C.nth(self.H.ders, k))
-            w = self.pt(st, c)
-            if w is None:
-                self.miss.append((where, 'der', c))
-                return None, st
-            ws.append(w)
-        return ws, C.derSt(self.X, ks, st)
-
     def call(self, pas, st, site, g, args, ma):
         self.ghosts(g, args, st)
         ga = C.gargsOf(self.H.gargs, g, args)
-        wd, sd = self.ders(st, ga, site)
-        ws = self.reqs(sd, ma + ga, self.X.sigOf(g), site) if wd is not None else None
-        ws = wd + ws if ws is not None else None
+        ws = self.reqs(st, ma + ga, self.X.sigOf(g), site)
         assert len(self.H.calls) == st.nc, (len(self.H.calls), st.nc)
         self.H.calls.append(ws if ws is not None else [('fail',)])
         return ws
@@ -1384,11 +1504,7 @@ class Solver:
             ga = C.gargsOf(self.H.gargs, g, args)
             sj = C.condSt(mx, j, st.cd, st)
             nm = len(self.miss)
-            def arm_ws(sj=sj, ga=ga, g=g, j=j):
-                wd, sd = self.ders(sj, ga, ('dispatch', g, j))
-                w = self.reqs(sd, ma + ga, self.X.sigOf(g), ('dispatch', g, j)) if wd is not None else None
-                return wd + w if w is not None else None
-            w = pas.under(('arm', x, j), arm_ws)
+            w = pas.under(('arm', x, j), lambda: self.reqs(sj, ma + ga, self.X.sigOf(g), ('dispatch', g, j)))
             if w is None and 'lastres' in I.F and j > 0:
                 # none: the selector's bound below `j` stated (for a family to prove), this arm and the rest skipped
                 del self.miss[nm:]
@@ -1678,20 +1794,53 @@ class Solver:
 
 # ---- one function
 
+# the values holding a token (`HCert.tv`), by function (`tokens.py`'s token loads and stores, `tokvals.py`)
+TV = {}
+
+
+def kinded(k, sigs):
+    """Whether `k`'s certificate has a token pass to solve: a token value, or a token entry in its own or a callee's
+    signature (`HSig.tk`)."""
+    return bool(TV.get(k)) or any(getattr(G, 'tk', None) for G in sigs.values())
+
+
 def solve(k, P, sigs, sigOf, fa_extra=()):
     """`k`'s certificate at the signatures, its frame runs' cells those of its body and `fa_extra`; at its arm
-    (`infer.ARM`), the pass over the body at the arm, the frame runs' cells the body's."""
+    (`infer.ARM`), the pass over the body at the arm, the frame runs' cells the body's. With tokens in sight
+    (`kinded`), the word pass at the signatures' word views, then the token pass at their token views
+    (`HCert.atK`), the reads, residuals and loaded words shared."""
     params, body = I.CORE[k][0], I.arm_body(k)
     H = C.HCert(sigs[k])
     H.fas = C.fa_pairs(I.CORE[k][1]) + list(fa_extra)
     H.dups = sorted(getattr(P, 'dups', ()))
-    H.ders = list(getattr(P, 'ders', ()))
-    S = Solver(k, P, H, sigs)
+    if not kinded(k, sigs):
+        S = Solver(k, P, H, sigs)
+        S.miss = []
+        X_ = C.X(dict(I.POWS), H, sigOf, params, S)
+        S.X = X_
+        # `heapc.heapOkC` builds its own `X`: run the pass on ours
+        pas = run_pass(X_, params, body)
+        compact(H)
+        return H, S, pas
+    H.tv = sorted(TV.get(k, ()))
+    S = Solver(k, P, None, sigs)
     S.miss = []
-    X_ = C.X(dict(I.POWS), H, sigOf, params, S)
-    S.X = X_
-    # `heapc.heapOkC` builds its own `X`: run the pass on ours
-    pas = run_pass(X_, params, body)
+    pas = None
+    for kappa in (False, True):
+        Hk = C.atK(H, kappa)
+        if kappa:
+            # the token pass's witnesses into `H.callsT`, `H.retsT`
+            Hk.calls, Hk.rets = H.callsT, H.retsT
+        S.H = Hk
+        S.__dict__.pop('_on', None)
+        X_ = C.X(dict(I.POWS), Hk, C.sigK(kappa, sigOf), params, S)
+        S.X = X_
+        p = run_pass(X_, params, body)
+        if pas is None:
+            pas = p
+        else:
+            pas.fails += [('tok',) + f for f in p.fails]
+    S.H = H
     compact(H)
     return H, S, pas
 
@@ -1731,13 +1880,13 @@ def compact(H):
     def see(i):
         used.add(i)
         return i
-    for w in list(H.reads.values()) + [w for ws in H.calls + H.rets for w in ws]:
+    for w in list(H.reads.values()) + [w for ws in H.calls + H.rets + H.callsT + H.retsT for w in ws]:
         wit_res(w, see)
     new = {i: n for n, i in enumerate(sorted(used))}
     H.res = [H.res[i] for i in sorted(used)]
     H.reads = {k: wit_res(w, new.__getitem__) for k, w in H.reads.items()}
-    H.calls = [[wit_res(w, new.__getitem__) for w in ws] for ws in H.calls]
-    H.rets = [[wit_res(w, new.__getitem__) for w in ws] for ws in H.rets]
+    for f in ('calls', 'rets', 'callsT', 'retsT'):
+        setattr(H, f, [[wit_res(w, new.__getitem__) for w in ws] for ws in getattr(H, f)])
 
 
 def run_pass(X_, params, body):
@@ -1784,12 +1933,18 @@ def run_pass(X_, params, body):
 
 
 def check(k, H, sigOf):
+    """`heapOkC` of the certificate; with tokens in sight, of its word and token passes (`HCert.atK`)."""
     params, body = I.CORE[k][0], I.arm_body(k)
-    try:
-        C.heapOkC(dict(I.POWS), sigOf, k, params, body, H)
-        return None
-    except C.Fail as e:
-        return e.args[0]
+    kinds = (False, True) if (H.tv or H.callsT or H.retsT or H.sig.tk) else (None,)
+    for kappa in kinds:
+        try:
+            if kappa is None:
+                C.heapOkC(dict(I.POWS), sigOf, k, params, body, H)
+            else:
+                C.heapOkC(dict(I.POWS), C.sigK(kappa, sigOf), k, params, body, C.atK(H, kappa))
+        except C.Fail as e:
+            return e.args[0] if kappa is None else ('tok' if kappa else 'word',) + tuple(e.args[0])
+    return None
 
 
 # ---- Lean text
@@ -1961,6 +2116,8 @@ def lsig(G, ax):
         fs.append('postN := ' + ax.lst('sig_postN', 'CoreMode.CCell', map(lcell, G.postN), '        '))
     if getattr(G, 'postRN', None):
         fs.append('postRN := ' + ax.lst('sig_postRN', 'CoreMode.CRun', map(lrun, G.postRN), '        '))
+    if getattr(G, 'tk', None):
+        fs.append('tk := [' + ', '.join(f'({f}, {i})' for f, i in sorted(G.tk)) + ']')
     if not fs:
         return '{}'
     return '\n    { ' + ',\n      '.join(fs) + ' }'
@@ -2045,6 +2202,13 @@ def larm(ax, H, pre):
         out += '  dups := [' + ', '.join(map(str, H.dups)) + ']\n'
     if H.hvs:
         out += '  hvs := ' + ax.lst(pre + 'hvs', 'ℕ', map(str, sorted(H.hvs))) + '\n'
+    # the token pass's witnesses (`HCert.atK true`)
+    if getattr(H, 'callsT', None):
+        out += '  callsT := ' + ax.lst(pre + 'callsT', '(List CoreMode.Wit)',
+                                       [lwits(ax, f'{pre}callT{i}_', ws) for i, ws in enumerate(H.callsT)]) + '\n'
+    if getattr(H, 'retsT', None):
+        out += '  retsT := ' + ax.lst(pre + 'retsT', '(List CoreMode.Wit)',
+                                      [lwits(ax, f'{pre}retT{i}_', ws) for i, ws in enumerate(H.retsT)]) + '\n'
     return out
 
 
@@ -2069,6 +2233,8 @@ def lcert(H, sig_only=False, data=False):
         out += '  fas := [' + wrap(f'({a}, {b})' for a, b in H.fas) + ']\n'
     if H.ders:
         out += '  ders := [' + wrap(map(lcell, H.ders)) + ']\n'
+    if getattr(H, 'tv', None):
+        out += f'  tv := {lnums(sorted(H.tv))}\n'
     if H.gargs:
         # each callee by its index (`FnId`)
         out += '  gargs := [' + wrap((f'({BD.fn_id(g)}, {lnums(a)}, [{", ".join(map(lcell, ms))}])' for g, a, ms in H.gargs)) + ']\n'

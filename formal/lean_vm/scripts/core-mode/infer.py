@@ -93,9 +93,11 @@ FEATURES = {
     'nohs': 'no read of a run\'s bound shifted by one (`fact` at `hi + 1`)',
     'rcpts': 'an index a top-level range check bounds among the points it can be (`CoreMode.rcPts`)',
     'vthi': 'a run up to a bound over bases before one up to a constant',
+    'fam': 'facts from top-level range checks and the function\'s own families, and runs its own families place '
+           '(`callcres.fam_facts`, `fam_runs`), after every other source',
 }
 # the features the core route turns on per function (`callc.py`, `callcres.py`): off by default
-PER_FN = {'der', 'jt', 'lastres', 'nohs', 'rcpts', 'vthi'}
+PER_FN = {'der', 'fam', 'jt', 'lastres', 'nohs', 'rcpts', 'vthi'}
 F = set(FEATURES) - PER_FN
 WRAP = [True]
 # `arm_blocks` reads the arms' runs too (set by `callc.py` only, so `emitc.py`'s certificates do not move)
@@ -297,7 +299,6 @@ SIGS = {}
 PFR = ('__pfr__',)   # the key of a selector arm's pointer runs among its kept heap words (`cond`)
 PF = ('__pf__',)     # and of its pointer facts
 GB = 1 << 20   # ghost slot j is the value `GB + j`
-DB = 1 << 19   # value `DB + k` is the word at the cell `ders[k]` (`HCert.ders`)
 
 
 # ---- the pass
@@ -448,7 +449,6 @@ class Pass:
         self.path = []                   # the branch conditions in scope: ('ite', c, zero?) or ('arm', x, j)
         self.rpath = collections.defaultdict(list)   # residual -> the paths it was asked under
         self.sites = []                  # (callee, args, ghost instantiation, path), every call met (`emitc.py`)
-        self.ders = []                   # words at cells never loaded: value `DB + k` is the word at `ders[k]` (`HCert.ders`)
         for s in stmts(self.body):
             if s[0] == 'a' and s[1][0] in ('add', 'mul', 'const', 'copy'):
                 self.defs.setdefault(s[1][1], s[1])
@@ -1003,7 +1003,7 @@ class Pass:
             ci = (('val', x), ('num', mk_[1] + 1)) if mk_ is not None and not mk_[0] and 0 <= mk_[1] < 2 ** 40 else None
             self.fact(st, self.mono(st, x), shift(mk_, 1), 'rangeCheck', cidx=ci)
         elif k == 'keccak':
-            for v in a[2]:
+            for v in coreir.BD.keccak_written(a[3], a[5]):
                 self.define(st, v, None, 'keccak')
         elif k == 'frameAddr':
             p, run = a[1], a[2]
@@ -1213,22 +1213,10 @@ class Pass:
 
     def argword(self, st, args, a):
         """The word at cell `d` past argument `q - 2`'s word: the value a top-level `load` names there
-        (`CoreMode.hpValS`), as its monomial; else the word at that cell, the value `DB + k` of the cell `ders[k] =
-        [arg]·g^d` (`CoreMode.ghostW`), its runs at words (a callee's `postQ`) in scope at their word
-        (`CoreMode.derSt`)."""
+        (`CoreMode.hpValS`), as its monomial."""
         import callc
         n = callc.hp_val_s(self.body, args[a[1] - 2], a[2])
-        if n is not None:
-            return self.mono(st, n)
-        c = mk(((args[a[1] - 2], 1),), a[2])
-        if c not in self.ders:
-            self.ders.append(c)
-        m = mk(((DB + self.ders.index(c), 1),), 0)
-        cn = mmul(self.mono(st, args[a[1] - 2]), mk((), a[2]))
-        for c2, r in st.dq:
-            if c2 == cn:
-                self.pushR(st, (mmul(m, r[0]), r[1], r[2], r[3]))
-        return m
+        return self.mono(st, n) if n is not None else None
 
     def call(self, st, f, args, rets, cond=None, conditional=False, conds=None, record=True):
         G = SIGS.get(f)
@@ -1760,36 +1748,43 @@ DUPCALL = [False]
 
 
 def dup_guards(key):
-    """The guards of the top-level `ite`s whose continuation goes into each branch (`HCert.dups`): a function (not a
-    loop) whose `ite c` on `c = p + k` (`p` a parameter, `k` a constant) is followed only by atoms and its `ret`."""
+    """The guards of the `ite`s whose continuation goes into each branch (`HCert.dups`): a function (not a loop) whose
+    `ite c` on `c = p + k` (`p` a parameter, `k` a constant) is followed only by atoms and its `ret`; again in each
+    branch with that continuation (`dupN`)."""
     params, body = CORE[key][0], arm_body(key)
     if key in IS_LOOP:
         return []
-    adds, consts = {}, set()
-    for i, s in enumerate(body):
-        if s[0] == 'a' and s[1][0] == 'add':
-            adds[s[1][1]] = (s[1][2], s[1][3])
-        elif s[0] == 'a' and s[1][0] == 'const':
-            consts.add(s[1][1])
-        elif s[0] == 'ite':
-            rest = body[i + 1:]
-            a = adds.get(s[1])
-            if rest and rest[-1][0] == 'ret' and all(t[0] == 'a' for t in rest[:-1]) and a is not None and \
-                    any(x < len(params) for x in a) and any(x in consts for x in a):
-                return [s[1]]
-            # (`callc`'s bodies with calls in branches: the last `ite`, its continuation atoms, calls and its `ret`)
-            if DUPCALL[0] and rest and rest[-1][0] == 'ret' and all(t[0] in ('a', 'call', 'callIf') for t in rest[:-1]):
-                return [s[1]]
-    return []
+    out = []
+
+    def go(body, adds, consts):
+        adds, consts = dict(adds), set(consts)
+        for i, s in enumerate(body):
+            if s[0] == 'a' and s[1][0] == 'add':
+                adds[s[1][1]] = (s[1][2], s[1][3])
+            elif s[0] == 'a' and s[1][0] == 'const':
+                consts.add(s[1][1])
+            elif s[0] == 'ite':
+                rest = body[i + 1:]
+                a = adds.get(s[1])
+                if rest and rest[-1][0] == 'ret' and all(t[0] == 'a' for t in rest[:-1]) and a is not None and \
+                        any(x < len(params) for x in a) and any(x in consts for x in a):
+                    out.append(s[1])
+                    go(list(s[2]) + list(rest), adds, consts)
+                    go(list(s[3]) + list(rest), adds, consts)
+                    return
+                # (`callc`'s bodies with calls in branches: the last `ite`, its continuation atoms, calls and its `ret`)
+                if DUPCALL[0] and not out and rest and rest[-1][0] == 'ret' and \
+                        all(t[0] in ('a', 'call', 'callIf') for t in rest[:-1]):
+                    out.append(s[1])
+                    return
+    go(list(body), {}, set())
+    return list(dict.fromkeys(out))
 
 
 def dup_body(ds, ss):
-    """`dupB` (`heapc.dupB`)."""
-    for i, s in enumerate(ss):
-        if s[0] == 'ite' and s[1] in ds:
-            rest = list(ss[i + 1:])
-            return list(ss[:i]) + [('ite', s[1], list(s[2]) + rest, list(s[3]) + rest)]
-    return ss
+    """`dupN` (`heapc.dupB`)."""
+    import heapc
+    return heapc.dupB(ds, ss)
 
 
 # ---- inference of one function

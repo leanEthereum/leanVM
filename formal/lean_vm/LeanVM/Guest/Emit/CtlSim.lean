@@ -114,7 +114,7 @@ theorem run_setPc {E : Env} (hE : EnvOk E) {w k o t : ℕ} {ins : OffsetInstruct
     ∃ k', k = k' + 1 ∧ CellIs E.L E.fp o (.gp (E.X.entry + t)) ∧
       SafeReached guestProgram E.L k' ⟨addressOfIndex (E.X.entry + w + 1), E.fp⟩ := by
   obtain ⟨k0, rfl, hk0⟩ := instrOk_setPc hE.pows hok
-  obtain ⟨k', rfl, hO, hs'⟩ := step_plain hE.fetch hw rfl hs
+  obtain ⟨k', rfl, hO, hs'⟩ := step_plainG hE.tbl hE.fetch hw rfl hs
   refine ⟨k', rfl, ?_, hs'⟩
   have := hO _ hw
   show E.L.read _ = _
@@ -129,7 +129,7 @@ theorem run_jumpOne {E : Env} (hE : EnvOk E) {w k o d f t : ℕ} {ins : OffsetIn
     (hs : SafeReached guestProgram E.L k ⟨addressOfIndex (E.X.entry + w), E.fp⟩) :
     ∃ k', k = k' + 1 ∧ SafeReached guestProgram E.L k' ⟨addressOfIndex (E.X.entry + t), E.fp⟩ := by
   obtain rfl := instrOk_jump hok
-  obtain ⟨k', rfl, -, hs'⟩ := jump_next hE.fetch hw ho hd hf hs
+  obtain ⟨k', rfl, -, hs'⟩ := jump_next (R := E.R) hE.fetch hw ho hd hf hs
   exact ⟨k', rfl, hs'⟩
 
 /-- **A branch's `JUMP`**: its condition in `K`; the run falls through on `0`, else goes to the
@@ -142,7 +142,7 @@ theorem run_branch {E : Env} (hE : EnvOk E) {w k c d f t : ℕ} {ins : OffsetIns
       (wd E.L E.fp c = 0 → SafeReached guestProgram E.L k' ⟨addressOfIndex (E.X.entry + w + 1), E.fp⟩) ∧
       (wd E.L E.fp c ≠ 0 → SafeReached guestProgram E.L k' ⟨addressOfIndex (E.X.entry + t), E.fp⟩) := by
   obtain rfl := instrOk_jump hok
-  obtain ⟨k', c0, d0, f0, rfl, -, hc, hd', hf', hcK, -, -, hs'⟩ := step_jump hE.fetch hw hs
+  obtain ⟨k', c0, d0, f0, rfl, -, hc, hd', hf', hcK, -, -, hs'⟩ := step_jump (rd := E.rd) hE.fetch hw hs
   rw [wd_of hc]
   refine ⟨k', rfl, hcK, fun h0 ↦ by simpa [h0] using hs', fun h0 ↦ ?_⟩
   simp only [h0, ↓reduceIte] at hs'
@@ -277,7 +277,7 @@ theorem stmtSim_ite {E : Env} {Kn : Prop} (hE : EnvOk E)
   -- the zero block's claim, the run at its end giving `M`
   have zero : Agrees E sA → ∀ (M : Prop) k2, Sim E (open1 (put (.jump (cellOf E.loc c) bd fp)
       (put (.set bd (.pc tB)) (need (fpOk E.X st1.sc fp) 30 st1)))) k2 → (∀ k', Sim E sZ k' → M) →
-      HoldsListQ E.Q E.CR E.L.read E.σ z M E.kret := fun hAA M k2 hS2 hM ↦
+      HoldsListQ E.Q E.CR E.rd E.σ z M E.kret := fun hAA M k2 hS2 hM ↦
     hz _ k2 hKn hS2 (by simp only [Env.B]; rw [hAe]; exact hAA.of_grows kZA.grows) M fun k' hk' ↦ by
       simp only [Env.B] at hk'; rw [hAe] at hk'; exact hM k' hk'
   cases hne : n.isEmpty with
@@ -563,7 +563,7 @@ theorem arms_join {E : Env} (hE : EnvOk E) {Kn : Prop} (hKn : Kn) {arms : List (
     (hAE : Agrees E (emitArms E.X E.loc E.fs E.np first jn one fpc [] sc0 st2 0 arms st2))
     (htJ : (emitArms E.X E.loc E.fs E.np first jn one fpc [] sc0 st2 0 arms st2).pc = tJ) {N : Prop}
     (hN : ∀ k', Sim E { emitArms E.X E.loc E.fs E.np first jn one fpc [] sc0 st2 0 arms st2 with sc := sc0 } k' → N) :
-    HoldsListQ E.Q E.CR E.L.read E.σ arms[e] N E.kret := by
+    HoldsListQ E.Q E.CR E.rd E.σ arms[e] N E.kret := by
   have hgE := grows_emitArms E.X E.loc E.fs E.np first jn one fpc [] sc0 st2 0 arms st2
   generalize hEe : emitArms E.X E.loc E.fs E.np first jn one fpc [] sc0 st2 0 arms st2 = sE at hAE htJ hN hgE
   have hat := fun e' (he' : e' < arms.length) ↦ arm_at E first jn one fpc sc0 st2 arms 0 st2 e' he' hI.chain
@@ -606,7 +606,7 @@ theorem arms_chain {E : Env} {Kn : Prop} (hKn : Kn) {arms : List (List Core.Stmt
     (hAE : Agrees E (emitArms E.X E.loc E.fs E.np first jn one fpc (en2 :: xn :: nf :: r) sc0 st2 0 arms st2))
     {N : Prop} (hN : ∀ k', Sim E { emitArms E.X E.loc E.fs E.np first jn one fpc (en2 :: xn :: nf :: r) sc0 st2 0 arms st2
       with sc := sc0, chain := [jn, fpc, one, tJ, xn, nf] } k' → N) :
-    HoldsListQ E.Q E.CR E.L.read E.σ arms[e] N E.kret := by
+    HoldsListQ E.Q E.CR E.rd E.σ arms[e] N E.kret := by
   have hgE := grows_emitArms E.X E.loc E.fs E.np first jn one fpc (en2 :: xn :: nf :: r) sc0 st2 0 arms st2
   generalize hEe : emitArms E.X E.loc E.fs E.np first jn one fpc (en2 :: xn :: nf :: r) sc0 st2 0 arms st2 = sE
     at hAE hN hgE
@@ -687,7 +687,7 @@ theorem stmtSim_match {E : Env} {Kn : Prop} (hE : EnvOk E) (hpre : Kn → BndHol
         obtain ⟨ka, rfl, hjn, hsa⟩ := run_setPc hE hw1 hok1 (hS1.safe hc1')
         rw [Nat.add_assoc] at hsa
         obtain rfl := instrOk_slot hok2
-        obtain ⟨kb, rfl, hO, hsb⟩ := step_plain hE.fetch hw2 rfl hsa
+        obtain ⟨kb, rfl, hO, hsb⟩ := step_plainG hE.tbl hE.fetch hw2 rfl hsa
         have hslot := hO _ hw2
         rw [show E.X.entry + (st1.pc + 1) + 1 = E.X.entry + (st1.pc + 1 + 1) by omega] at hsb
         refine ⟨e, he, wd_cellIs hx, hS1.scope, hjn, hoc, hfc, ?_, pc_inv_put (pc_inv_put (pc_inv_put hpc1)), ?_⟩
@@ -724,7 +724,7 @@ theorem stmtSim_match {E : Env} {Kn : Prop} (hE : EnvOk E) (hpre : Kn → BndHol
         have hpp := hag.pred_lt_code g1f hS0.pc (List.getElem?_eq_some_iff.mp hw1).1
         obtain ⟨e, he, hx⟩ := hS0.scope.selChain hE (hpre hKn) (hmem hKn _ hpp) h46
         obtain rfl := instrOk_slot hok1
-        obtain ⟨kb, rfl, hO, hsb⟩ := step_plain hE.fetch hw1 rfl hs
+        obtain ⟨kb, rfl, hO, hsb⟩ := step_plainG hE.tbl hE.fetch hw1 rfl hs
         have hslot := hO _ hw1
         rw [Nat.add_assoc] at hsb
         refine ⟨e, he, by show wd _ _ (cellOf E.loc x) = _; rw [hxc]; exact wd_cellIs hx, hS0.scope, hjn, hoc, hfc,

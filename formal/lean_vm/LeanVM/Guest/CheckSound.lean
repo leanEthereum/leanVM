@@ -36,7 +36,7 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Exec
 
 section Words
 
-variable {κ : ℕ} (L : MemoryImage κ) (fp : K)
+variable {κ : ℕ} (L : MemoryImage κ) (R : KeccakRows) (fp : K)
 
 /-- The word in frame cell `o`, `0` if none. -/
 noncomputable def wd (o : ℕ) : E := (L.read (fp * addressOfIndex o)).getD 0
@@ -50,8 +50,11 @@ noncomputable def valG (C : Cert) : Core.Val := fun v ↦ wd L fp (C.locs.getD v
 /-- The `n` words of the frame from cell `o`. -/
 noncomputable def frameWords (o n : ℕ) : List E := (List.range n).map fun i ↦ wd L fp (o + i)
 
+/-- The guest's reader of the memory and the `KECCAK` table `R` (`tableReader`). -/
+noncomputable abbrev rdG : Core.Reader := KeccakTable.tableReader guestProgram L R
+
 /-- The atoms filed in a book hold. -/
-def BookHolds (B : Book) : Prop := ∀ o, ∀ a ∈ look B o, a.Holds L fp
+def BookHolds (B : Book) : Prop := ∀ o, ∀ a ∈ look B o, a.Holds L (rdG L R) fp
 
 /-- The bounds hold: `fp[c] = g^e` with `e < n` for each `(c, n)`. -/
 def BndHolds (bnd : List (ℕ × ℕ)) : Prop :=
@@ -61,7 +64,7 @@ end Words
 
 section Basic
 
-variable {κ : ℕ} {L : MemoryImage κ} {fp : K}
+variable {κ : ℕ} {L : MemoryImage κ} {R : KeccakRows} {fp : K}
 
 theorem wd_of {o : ℕ} {v : E} (h : L.read (fp * addressOfIndex o) = some v) : wd L fp o = v := by
   simp [wd, h]
@@ -82,10 +85,10 @@ theorem look_addKey {a b : Exec.Atom} {B : Book} {o o' : ℕ} (h : b ∈ look (a
     · right
       simpa [look, getF_eq, h''] using h'
 
-theorem BookHolds.nil : BookHolds L fp .nil := fun _ _ h ↦ by simp [look, getF_eq] at h
+theorem BookHolds.nil : BookHolds L R fp .nil := fun _ _ h ↦ by simp [look, getF_eq] at h
 
-theorem BookHolds.addFact {B : Book} (hB : BookHolds L fp B) {a : Exec.Atom} (ha : a.Holds L fp) :
-    BookHolds L fp (Check.addFact B a) := by
+theorem BookHolds.addFact {B : Book} (hB : BookHolds L R fp B) {a : Exec.Atom} (ha : a.Holds L (rdG L R) fp) :
+    BookHolds L R fp (Check.addFact B a) := by
   unfold Check.addFact
   generalize keys a = ks
   induction ks generalizing B with
@@ -123,9 +126,9 @@ end Basic
 
 section Atoms
 
-variable {κ : ℕ} {L : MemoryImage κ} {fp : K} {B : Book}
+variable {κ : ℕ} {L : MemoryImage κ} {R : KeccakRows} {fp : K} {B : Book}
 
-theorem setImm_sound (hB : BookHolds L fp B) {c l0 l1 : ℕ} (h : setImm B c l0 l1 = true) :
+theorem setImm_sound (hB : BookHolds L R fp B) {c l0 l1 : ℕ} (h : setImm B c l0 l1 = true) :
     L.read (fp * addressOfIndex c) = some (OffsetInstruction.immediateWord l0 l1) := by
   obtain ⟨a, ha, hp⟩ := List.any_eq_true.mp h
   have hh := hB c a ha
@@ -136,7 +139,7 @@ theorem setImm_sound (hB : BookHolds L fp B) {c l0 l1 : ℕ} (h : setImm B c l0 
     exact hh
   · simp at hp
 
-theorem setIs_sound (hB : BookHolds L fp B) {c : ℕ} {x : E} (h : setIs B c x = true) :
+theorem setIs_sound (hB : BookHolds L R fp B) {c : ℕ} {x : E} (h : setIs B c x = true) :
     L.read (fp * addressOfIndex c) = some x := by
   rw [eq_imm_of_limbs rfl rfl (x := x)]
   exact setImm_sound hB h
@@ -154,7 +157,7 @@ theorem perm3_sound {x y z p q r : ℕ} (h : perm3 x y z p q r = true) {vX vY : 
   · rw [wd_of hx, wd_of hy, wd_of hz, add_comm, char2]
   · rw [wd_of hx, wd_of hy, wd_of hz, add_comm (vX + vY), add_comm vX, char2]
 
-theorem xorIn_sound (hB : BookHolds L fp B) {o p q r : ℕ} (h : xorIn B o p q r = true) :
+theorem xorIn_sound (hB : BookHolds L R fp B) {o p q r : ℕ} (h : xorIn B o p q r = true) :
     wd L fp r = wd L fp p + wd L fp q := by
   obtain ⟨a, ha, hp⟩ := List.any_eq_true.mp h
   have hh := hB o a ha
@@ -163,12 +166,12 @@ theorem xorIn_sound (hB : BookHolds L fp B) {o p q r : ℕ} (h : xorIn B o p q r
     exact perm3_sound hp hx hy hz
   · simp at hp
 
-theorem addOk_sound (hB : BookHolds L fp B) {d a b : ℕ} (h : addOk B d a b = true) :
+theorem addOk_sound (hB : BookHolds L R fp B) {d a b : ℕ} (h : addOk B d a b = true) :
     wd L fp d = wd L fp a + wd L fp b := by
   simp only [addOk, Bool.or_eq_true] at h
   rcases h with (h | h) | h <;> exact xorIn_sound hB h
 
-theorem mulOk_sound (hB : BookHolds L fp B) {d a b : ℕ} (h : mulOk B d a b = true) :
+theorem mulOk_sound (hB : BookHolds L R fp B) {d a b : ℕ} (h : mulOk B d a b = true) :
     ∃ vA vB, L.read (fp * addressOfIndex a) = some vA ∧ L.read (fp * addressOfIndex b) = some vB ∧
       L.read (fp * addressOfIndex d) = some (vA * vB) := by
   obtain ⟨x, hx, hp⟩ := List.any_eq_true.mp h
@@ -182,12 +185,12 @@ theorem mulOk_sound (hB : BookHolds L fp B) {d a b : ℕ} (h : mulOk B d a b = t
     · exact ⟨vY, vX, h2, h1, by rw [mul_comm vY vX]; exact h3⟩
   · simp at hp
 
-theorem mulOk_wd (hB : BookHolds L fp B) {d a b : ℕ} (h : mulOk B d a b = true) :
+theorem mulOk_wd (hB : BookHolds L R fp B) {d a b : ℕ} (h : mulOk B d a b = true) :
     wd L fp d = wd L fp a * wd L fp b := by
   obtain ⟨vA, vB, h1, h2, h3⟩ := mulOk_sound hB h
   rw [wd_of h1, wd_of h2, wd_of h3]
 
-theorem sameOk_sound (hB : BookHolds L fp B) {a b : ℕ} (h : sameOk B a b = true) :
+theorem sameOk_sound (hB : BookHolds L R fp B) {a b : ℕ} (h : sameOk B a b = true) :
     wd L fp a = wd L fp b := by
   simp only [sameOk, Bool.or_eq_true, beq_iff_eq] at h
   rcases h with rfl | h
@@ -207,7 +210,7 @@ theorem sameOk_sound (hB : BookHolds L fp B) {a b : ℕ} (h : sameOk B a b = tru
     · rw [wd_of h1, wd_of h2]
   · simp at hp
 
-theorem loadOk_sound (hB : BookHolds L fp B) {d p off : ℕ} (h : loadOk B d p off = true) :
+theorem loadOk_sound (hB : BookHolds L R fp B) {d p off : ℕ} (h : loadOk B d p off = true) :
     ∃ pv, L.read (fp * addressOfIndex p) = some pv ∧ IsInK pv ∧
       ∃ v, L.read (fp * addressOfIndex d) = some v ∧ L.read (pv.limb 0 * addressOfIndex off) = some
           v := by
@@ -220,13 +223,13 @@ theorem loadOk_sound (hB : BookHolds L fp B) {d p off : ℕ} (h : loadOk B d p o
     exact ⟨pv, h1, hK, v3, h3, h2⟩
   · simp at hp
 
-theorem loadOk_holds (hB : BookHolds L fp B) {d p off : ℕ} (h : loadOk B d p off = true) :
+theorem loadOk_holds (hB : BookHolds L R fp B) {d p off : ℕ} (h : loadOk B d p off = true) :
     Core.LoadHolds L.read (wd L fp p) off (wd L fp d) := by
   obtain ⟨pv, h1, hK, v, h3, h2⟩ := loadOk_sound hB h
   rw [wd_of h1, wd_of h3]
   exact ⟨hK, h2⟩
 
-theorem inKOk_sound (hB : BookHolds L fp B) {a b : ℕ} (h : inKOk B a b = true) :
+theorem inKOk_sound (hB : BookHolds L R fp B) {a b : ℕ} (h : inKOk B a b = true) :
     IsInK (wd L fp a) ∧ IsInK (wd L fp b) := by
   obtain ⟨x, hx, hp⟩ := List.any_eq_true.mp h
   have hh := hB a x hx
@@ -238,63 +241,67 @@ theorem inKOk_sound (hB : BookHolds L fp B) {a b : ℕ} (h : inKOk B a b = true)
     exact ⟨hd, hf⟩
   · simp at hp
 
-theorem keccakOkM_sound (hB : BookHolds L fp B) {ins outs : List ℕ} {ok : KeccakMode → Bool}
-    (h : keccakOkM B ins outs ok = true) :
-    ∃ mode, ok mode = true ∧ ins.length = 13 ∧ outs.length = mode.cellCount ∧
-      KeccakCellsRelation (Core.cells13 (ins.map (wd L fp))) (Core.cells13 (outs.map (wd L fp)))
-        mode := by
-  unfold keccakOkM at h
+/-- What `keccakFits` says of the `n` output cells: at most three, and each cell written among
+them. -/
+theorem keccakFits_spec {n : ℕ} {f : LeanVM.Semantics.KeccakFlags} (h : keccakFits n f = true) :
+    n ≤ 3 ∧ ((f.sw.isSome || f.w0) = true → 1 ≤ n) ∧ ((f.sw.isSome || f.w1) = true → 2 ≤ n) ∧
+      (f.more = true → 3 ≤ n) := by
+  unfold keccakFits at h
+  revert h
+  cases f.sw.isSome || f.w0 <;> cases f.sw.isSome || f.w1 <;> cases f.more <;> simp <;> omega
+
+/-- **A `KECCAK`'s relation** on the words of its cells, from its row (`KeccakRowHolds`): its
+message cells' (`keccakMsgs` of its offsets), its token cell `tokc`'s (the instruction's when it
+is linked) and its consecutive output cells' from `out`, which hold what it writes
+(`keccakFits`). -/
+theorem keccak_at {rd : Core.Reader} {m0 m1 m2 m3 m4 m5 run b8 tk out imm : ℕ}
+    {flags : LeanVM.Semantics.KeccakFlags} {outs : List ℕ} {tokc : ℕ}
+    (h : KeccakRowHolds L rd fp m0 m1 m2 m3 m4 m5 run b8 tk out imm flags)
+    (ho : outs = (List.range outs.length).map (out + ·)) (hfit : keccakFits outs.length flags = true)
+    (htok : flags.linked = true → tokc = tk) :
+    ∃ p, p < rd.rows ∧ Core.KeccakAt rd p ((keccakMsgs m0 m1 m2 m3 m4 m5 run b8).map (wd L fp))
+      (wd L fp tokc) (outs.map (wd L fp)) imm flags := by
+  obtain ⟨-, h0, h1, h2⟩ := keccakFits_spec hfit
+  obtain ⟨p, hp, hK⟩ := h
+  have hout : ∀ i, i < outs.length → (outs.map (wd L fp)).getD i 0 = wd L fp (out + i) := by
+    intro i hi
+    rw [ho, List.getD_eq_getElem?_getD, List.getElem?_map, List.getElem?_map,
+      List.getElem?_range (by simpa using hi)]
+    rfl
+  refine ⟨p, hp, keccakAt_of_holds hK (fun c _ w hw ↦ ?_) (fun hlk w hw ↦ ?_) (fun hw w hr ↦ ?_)
+    (fun hw w hr ↦ ?_) (fun hm w hr ↦ ?_)⟩
+  · rw [Core.cells9, keccakMsgs, List.map_map, List.getD_eq_getElem?_getD, List.getElem?_map,
+      List.getElem?_range c.isLt]
+    exact (wd_of hw).symm
+  · rw [htok hlk]; exact (wd_of hw).symm
+  · rw [hout 0 (by have := h0 hw; omega), Nat.add_zero]; exact (wd_of hr).symm
+  · rw [hout 1 (by have := h1 hw; omega)]; exact (wd_of hr).symm
+  · rw [hout 2 (by have := h2 hm; omega)]; exact (wd_of hr).symm
+
+theorem keccakOk_sound (hB : BookHolds L R fp B) {msgs : List ℕ} {tok : ℕ} {outs : List ℕ}
+    {imm : ℕ} {flags : LeanVM.Semantics.KeccakFlags} (h : keccakOk B msgs tok outs imm flags = true) :
+    msgs.length = 9 ∧ outs.length ≤ 3 ∧ ∃ p, p < (rdG L R).rows ∧
+      Core.KeccakAt (rdG L R) p (msgs.map (wd L fp)) (wd L fp tok) (outs.map (wd L fp)) imm flags := by
+  unfold keccakOk at h
   split at h
   · exact absurd h Bool.false_ne_true
   rename_i o rest
+  simp only [Bool.and_eq_true] at h
+  obtain ⟨hfit, h⟩ := h
   obtain ⟨x, hx, hp⟩ := List.any_eq_true.mp h
   have hh := hB o x hx
   split at hp
-  · rename_i pc m0 m1 m2 m3 tail b8 cap out mode
-    simp only [Bool.and_eq_true, beq_iff_eq] at hp
-    obtain ⟨⟨⟨-, hok⟩, hins⟩, hout⟩ := hp
-    obtain ⟨input, output, hin, hout', hk⟩ := hh
-    have hlen : (o :: rest).length = mode.cellCount := by rw [hout, keccakOuts_length]
-    have ei : Core.cells13 (ins.map (wd L fp)) = input := by
-      funext c
-      rw [Core.cells13, hins, List.getD_eq_getElem?_getD, List.getElem?_map,
-        List.getElem?_eq_getElem (by simp [keccakIns]), Option.map_some, Option.getD_some,
-        List.getElem_eq_getD 0, keccakIns_getD _ _ _ _ _ _ _ c.isLt]
-      exact wd_of (hin c)
-    have eo : ∀ c : Fin 13, c.val < mode.cellCount →
-        Core.cells13 ((o :: rest).map (wd L fp)) c = output c := by
-      intro c hc
-      rw [Core.cells13, hout, List.getD_eq_getElem?_getD, List.getElem?_map,
-        List.getElem?_eq_getElem (by simp [keccakOuts]; exact hc), Option.map_some,
-        Option.getD_some, List.getElem_eq_getD 0, keccakOuts_getD _ _ hc]
-      exact wd_of (hout' c hc)
-    refine ⟨mode, hok, by rw [hins, keccakIns_eq]; rfl, hlen, ?_⟩
-    rw [ei]
-    exact fun c hc ↦ (eo c hc).trans (hk c hc)
-  · simp at hp
+  · rename_i pc m0 m1 m2 m3 m4 m5 run b8 tk out im fl
+    simp only [Bool.and_eq_true, beq_iff_eq, Bool.or_eq_true, Bool.not_eq_true'] at hp
+    obtain ⟨⟨⟨⟨⟨hoo, rfl⟩, rfl⟩, rfl⟩, htk⟩, houts⟩ := hp
+    subst hoo
+    refine ⟨by simp [keccakMsgs], (keccakFits_spec hfit).1, keccak_at hh houts hfit fun hlk ↦ ?_⟩
+    rcases htk with hlk' | rfl
+    · simp [hlk] at hlk'
+    · rfl
+  · exact absurd hp Bool.false_ne_true
 
-theorem keccakOk_sound (hB : BookHolds L fp B) {ins outs : List ℕ} {inOdd outOdd : Bool}
-    (h : keccakOk B ins outs inOdd outOdd = true) :
-    ins.length = 13 ∧ ∃ oc : KeccakOutputCells, outs.length = oc.cellCount ∧
-      KeccakCellsRelation (Core.cells13 (ins.map (wd L fp))) (Core.cells13 (outs.map (wd L fp)))
-        (.cells inOdd outOdd oc) := by
-  obtain ⟨mode, hok, hi, ho, hk⟩ := keccakOkM_sound hB h
-  match mode, hok with
-  | .cells iO oO oc, hok =>
-    simp only [cellsModeOk, Bool.and_eq_true, beq_iff_eq] at hok
-    obtain ⟨rfl, rfl⟩ := hok
-    exact ⟨hi, oc, ho, hk⟩
-
-theorem keccakModeOk_sound (hB : BookHolds L fp B) {ins outs : List ℕ} {mode : KeccakMode}
-    (h : keccakModeOk B ins outs mode = true) :
-    ins.length = 13 ∧ outs.length = mode.cellCount ∧
-      KeccakCellsRelation (Core.cells13 (ins.map (wd L fp))) (Core.cells13 (outs.map (wd L fp)))
-        mode := by
-  obtain ⟨mode', hok, hi, ho, hk⟩ := keccakOkM_sound hB h
-  obtain rfl := beq_iff_eq.mp hok
-  exact ⟨hi, ho, hk⟩
-
-theorem neOk_sound (hB : BookHolds L fp B) {x i p : ℕ} (h : neOk B x i p = true) :
+theorem neOk_sound (hB : BookHolds L R fp B) {x i p : ℕ} (h : neOk B x i p = true) :
     wd L fp p = wd L fp x * wd L fp i ∧ wd L fp p = 1 := by
   simp only [neOk, Bool.and_eq_true] at h
   refine ⟨mulOk_wd hB h.1, wd_of ?_⟩
@@ -302,14 +309,14 @@ theorem neOk_sound (hB : BookHolds L fp B) {x i p : ℕ} (h : neOk B x i p = tru
       |>.symm]
   exact setImm_sound hB h.2
 
-theorem rangeOk_sound (hB : BookHolds L fp B) {x y t1 t2 k : ℕ}
+theorem rangeOk_sound (hB : BookHolds L R fp B) {x y t1 t2 k : ℕ}
     (h : rangeOk B x y t1 t2 k = true) :
     Core.LoadHolds L.read (wd L fp x) 0 (wd L fp t1) ∧ wd L fp k = wd L fp x * wd L fp y ∧
       Core.LoadHolds L.read (wd L fp y) 0 (wd L fp t2) := by
   simp only [rangeOk, Bool.and_eq_true] at h
   exact ⟨loadOk_holds hB h.1.1, mulOk_wd hB h.1.2, loadOk_holds hB h.2⟩
 
-theorem bounceOk_sound (hB : BookHolds L fp B) {x : ℕ} (h : bounceOk B x = true) :
+theorem bounceOk_sound (hB : BookHolds L R fp B) {x : ℕ} (h : bounceOk B x = true) :
     L.read (fp * addressOfIndex x) = some (ofK fp) := by
   obtain ⟨a, ha, hp⟩ := List.any_eq_true.mp h
   have hh := hB x a ha
@@ -332,7 +339,7 @@ theorem bounceOk_sound (hB : BookHolds L fp B) {x : ℕ} (h : bounceOk B x = tru
     · simp at hq
   · simp at hp
 
-theorem fpgAt_sound (hB : BookHolds L fp B) {ψ : Trie Sym} (hψ : EnvHolds L fp ψ) {x e : ℕ}
+theorem fpgAt_sound (hB : BookHolds L R fp B) {ψ : Trie Sym} (hψ : EnvHolds L fp ψ) {x e : ℕ}
     (h : fpgAt B ψ x = some e) : L.read (fp * addressOfIndex x) = some (ofK (fp * addressOfIndex
         e)) := by
   unfold fpgAt at h
@@ -345,7 +352,7 @@ theorem fpgAt_sound (hB : BookHolds L fp B) {ψ : Trie Sym} (hψ : EnvHolds L fp
     obtain rfl := Option.some.inj h
     rw [bounceOk_sound hB hb, gpow_zero', mul_one]
 
-theorem gpAt_sound {F : Exec.Facts} (hF : F.pows.Ok) (hB : BookHolds L fp B) {ψ : Trie Sym}
+theorem gpAt_sound {F : Exec.Facts} (hF : F.pows.Ok) (hB : BookHolds L R fp B) {ψ : Trie Sym}
     (hψ : EnvHolds L fp ψ) {y e : ℕ} (h : gpAt F B ψ y = some e) :
     L.read (fp * addressOfIndex y) = some (ofK (addressOfIndex e)) := by
   unfold gpAt at h
@@ -364,7 +371,7 @@ theorem gpAt_sound {F : Exec.Facts} (hF : F.pows.Ok) (hB : BookHolds L fp B) {ψ
       rw [hh, imm_of_ofBits this]
     · simp at hp
 
-theorem fpgChain_sound {F : Exec.Facts} (hF : F.pows.Ok) (hB : BookHolds L fp B) {ψ : Trie Sym}
+theorem fpgChain_sound {F : Exec.Facts} (hF : F.pows.Ok) (hB : BookHolds L R fp B) {ψ : Trie Sym}
     (hψ : EnvHolds L fp ψ) : ∀ {n x e : ℕ}, fpgChain F B ψ n x = some e →
       L.read (fp * addressOfIndex x) = some (ofK (fp * addressOfIndex e))
   | 0, x, e, h => fpgAt_sound hB hψ h
@@ -406,7 +413,7 @@ theorem runAt_sound {loc : Trie ℕ} : ∀ {base : ℕ} {vs : List Core.V}, runA
       rw [this]
       omega
 
-theorem addrOk_sound {F : Exec.Facts} (hF : F.pows.Ok) (hB : BookHolds L fp B) {ψ : Trie Sym}
+theorem addrOk_sound {F : Exec.Facts} (hF : F.pows.Ok) (hB : BookHolds L R fp B) {ψ : Trie Sym}
     (hψ : EnvHolds L fp ψ) {loc : Trie ℕ} {p : ℕ} {run : List Core.V}
     (h : addrOk F B ψ loc p run = true) :
     IsInK (wd L fp p) ∧ ∀ (k : ℕ) (hk : k < run.length) (w : E),
@@ -442,9 +449,9 @@ theorem addrOk_sound {F : Exec.Facts} (hF : F.pows.Ok) (hB : BookHolds L fp B) {
   · simp at hq
 
 /-- **A core atom the book implies holds** under the valuation of the check. -/
-theorem atomOk_sound {F : Exec.Facts} (hF : F.pows.Ok) (hB : BookHolds L fp B) {ψ : Trie Sym}
+theorem atomOk_sound {F : Exec.Facts} (hF : F.pows.Ok) (hB : BookHolds L R fp B) {ψ : Trie Sym}
     (hψ : EnvHolds L fp ψ) {loc : Trie ℕ} {a : Core.Atom} (h : atomOk F B ψ loc a = true) :
-    a.Holds L.read (val L fp loc) := by
+    a.Holds (rdG L R) (val L fp loc) := by
   cases a with
   | const d x => exact wd_of (setIs_sound hB h)
   | add d a b => exact addOk_sound hB h
@@ -457,14 +464,9 @@ theorem atomOk_sound {F : Exec.Facts} (hF : F.pows.Ok) (hB : BookHolds L fp B) {
   | assertNe x i p => exact neOk_sound hB h
   | rangeCheck x y t1 t2 k => exact rangeOk_sound hB h
   | assertInK a b => exact inKOk_sound hB h
-  | keccak ins outs inOdd outOdd =>
-    obtain ⟨h1, oc, h2, h3⟩ := keccakOk_sound hB h
-    refine ⟨by simpa [cellsOf] using h1, oc, by simpa [cellsOf] using h2, ?_⟩
-    simp only [cellsOf, List.map_map] at h3
-    exact h3
-  | keccakMode ins outs mode =>
-    obtain ⟨h1, h2, h3⟩ := keccakModeOk_sound hB h
-    refine ⟨by simpa [cellsOf] using h1, by simpa [cellsOf] using h2, ?_⟩
+  | keccak msgs tok outs imm flags =>
+    obtain ⟨h1, h2, p, hp, h3⟩ := keccakOk_sound hB h
+    refine ⟨by simpa [cellsOf] using h1, by simpa [cellsOf] using h2, Or.inr ⟨p, hp, ?_⟩⟩
     simp only [cellsOf, List.map_map] at h3
     exact h3
   | frameAddr p run => exact addrOk_sound hF hB hψ h
@@ -477,7 +479,7 @@ end Atoms
 
 section Contracts
 
-variable {κ : ℕ} (P : Core.Program) (G : Glob) (L : MemoryImage κ)
+variable {κ : ℕ} (P : Core.Program) (G : Glob) (L : MemoryImage κ) (R : KeccakRows)
 
 /-- The valuation of function `f` at frame `fp`: its certificate's cells (`cert f`). -/
 noncomputable def frameVal (cert : FnId → Cert) (f : FnId) (fp : K) : Core.Val :=
@@ -489,7 +491,7 @@ def InMem (n : ℕ) (fp : K) : Prop := ∃ a < 2 ^ n, fp = addressOfIndex a
 /-- **The guest's located call relation**: a callee runs at a frame `fp` with `A f fp args rets`,
 its values its certificate's cells there (`Core.Program.RelL`). -/
 noncomputable abbrev RL (cert : FnId → Cert) (A : FnId → K → List E → List E → Prop) : Core.CallRel :=
-  P.RelL L.read (frameVal L cert) A
+  P.RelL (rdG L R) (frameVal L cert) A
 
 /-- The jump table holds: slot `s` of the frame of `main` (`fp = 1`) holds `g^t`. -/
 def JTHolds : Prop := ∀ s t, G.jt.get s = some t → L.read (addressOfIndex s) = some (ofK
@@ -519,21 +521,21 @@ def SemRel (t : ℕ) (rd : Core.Reader) (ws : List E) : Prop :=
 
 /-- The words of each tagged tuple of cells are in the relation of its tag. -/
 def SemHolds (fp : K) (sems : List (ℕ × List ℕ)) : Prop :=
-  ∀ s ∈ sems, SemRel G s.1 L.read (s.2.map (wd L fp))
+  ∀ s ∈ sems, SemRel G s.1 (rdG L R) (s.2.map (wd L fp))
 
 /-- **A function's precondition** at frame `fp`: it is one the program checks, the jump table
 holds, its self frame pointer cells hold `fp`, its bounded frame cells and memory are bounded,
 and its tagged tuples of cells are in their relations. -/
 def Pre (j : ℕ) (fp : K) : Prop :=
   G.good j = true ∧ JTHolds G L ∧ EnvHolds L fp (envOf (G.sig j).env) ∧
-    BndHolds L fp (G.sig j).pre ∧ MemPre L fp (G.sig j).mem ∧ SemHolds G L fp (G.sig j).sem
+    BndHolds L fp (G.sig j).pre ∧ MemPre L fp (G.sig j).mem ∧ SemHolds G L R fp (G.sig j).sem
 
 /-- **Function `j` was entered at frame `fp` on the run from `(g^0, 1)`**, on the argument words
 `args` and the return words `rets` of the frame: the frame is in the memory, `j`'s precondition
 holds there, and the run from `(g^0, 1)` reaches `j`'s entry at `fp`. The guest's located calls
-run at such frames (`Post`, `RL P L cert (EnteredAt G L)`). -/
+run at such frames (`Post`, `RL P L R cert (EnteredAt G L R)`). -/
 def EnteredAt (f : FnId) (fp : K) (args rets : List E) : Prop :=
-  InMem κ fp ∧ ∃ j, (G.sig j).id = f ∧ Pre G L j fp ∧
+  InMem κ fp ∧ ∃ j, (G.sig j).id = f ∧ Pre G L R j fp ∧
     Reach guestProgram L ⟨addressOfIndex 0, 1⟩ ⟨addressOfIndex (G.sig j).entry, fp⟩ ∧
     frameWords L fp 2 (G.sig j).nargs = args ∧ frameWords L fp (2 + (G.sig j).nargs) (G.sig j).nret = rets
 
@@ -542,37 +544,37 @@ def EnteredAt (f : FnId) (fp : K) (args rets : List E) : Prop :=
 def BodyHoldsAt (cert : FnId → Cert) (A : FnId → K → List E → List E → Prop) (f : FnId) (fp : K)
     (args rets : List E) : Prop :=
   ∃ fn, P.find? f = some fn ∧ fn.params.map (frameVal L cert f fp) = args ∧
-    Core.Stmt.HoldsList (RL P L cert A) L.read (frameVal L cert f fp) fn.body False
+    Core.Stmt.HoldsList (RL P L R cert A) (rdG L R) (frameVal L cert f fp) fn.body False
       (fun rs ↦ rs = rets)
 
 /-- **A function's postcondition** at frame `fp`: its body holds at `fp` of the argument and return
 words of the frame, its calls located at frames with `A`; `A` holds of `fp` and those words; and
 its bounded frame cells are bounded. -/
 def Post (cert : FnId → Cert) (A : FnId → K → List E → List E → Prop) (j : ℕ) (fp : K) : Prop :=
-  BodyHoldsAt P L cert A (G.sig j).id fp (frameWords L fp 2 (G.sig j).nargs)
+  BodyHoldsAt P L R cert A (G.sig j).id fp (frameWords L fp 2 (G.sig j).nargs)
       (frameWords L fp (2 + (G.sig j).nargs) (G.sig j).nret) ∧
     A (G.sig j).id fp (frameWords L fp 2 (G.sig j).nargs)
       (frameWords L fp (2 + (G.sig j).nargs) (G.sig j).nret) ∧ BndHolds L fp (G.sig j).post
 
-variable {P G L}
+variable {P G L R}
 
 /-- A body holding at a frame with `A` is a located call. -/
 theorem BodyHoldsAt.rl {cert : FnId → Cert} {A : FnId → K → List E → List E → Prop} {f : FnId} {fp : K}
-    {args rets : List E} (h : BodyHoldsAt P L cert A f fp args rets) (hA : A f fp args rets) :
-    RL P L cert A f args rets := by
+    {args rets : List E} (h : BodyHoldsAt P L R cert A f fp args rets) (hA : A f fp args rets) :
+    RL P L R cert A f args rets := by
   obtain ⟨fn, hf, hp, hb⟩ := h
   exact (Core.relL_iff P f args rets).mpr ⟨fn, fp, hf, hA, hp, hb⟩
 
 /-- A postcondition gives the located call on the frame's words. -/
 theorem Post.rl {cert : FnId → Cert} {A : FnId → K → List E → List E → Prop} {j : ℕ} {fp : K}
-    (h : Post P G L cert A j fp) :
-    RL P L cert A (G.sig j).id (frameWords L fp 2 (G.sig j).nargs)
+    (h : Post P G L R cert A j fp) :
+    RL P L R cert A (G.sig j).id (frameWords L fp 2 (G.sig j).nargs)
       (frameWords L fp (2 + (G.sig j).nargs) (G.sig j).nret) :=
   h.1.rl h.2.1
 
 /-- A postcondition's bounds. -/
 theorem Post.bnd {cert : FnId → Cert} {A : FnId → K → List E → List E → Prop} {j : ℕ} {fp : K}
-    (h : Post P G L cert A j fp) : BndHolds L fp (G.sig j).post :=
+    (h : Post P G L R cert A j fp) : BndHolds L fp (G.sig j).post :=
   h.2.2
 
 end Contracts
@@ -581,7 +583,7 @@ end Contracts
 
 section Pos
 
-variable {κ : ℕ} (L : MemoryImage κ) (fp : K) (f : CompiledFunction) (X : Fx)
+variable {κ : ℕ} (L : MemoryImage κ) (R : KeccakRows) (fp : K) (f : CompiledFunction) (X : Fx)
 
 /-- **The run is at a position** with `k` steps left, its segment entered with at most `K`: the
 segment is the executor's, the book, environment and bounds hold, the rest of the segment's
@@ -589,11 +591,11 @@ items is run (`RunK`), its exits are the segment's, and a fresh position is the 
 segment the index names. -/
 structure PosOk (K : ℕ) (st : CS) (k : ℕ) : Prop where
   seg : st.seg ∈ X.segs
-  book : BookHolds L fp st.book
+  book : BookHolds L R fp st.book
   psi : EnvHolds L fp st.psi
   bnd : BndHolds L fp st.bnd
   run : ∃ k₀, k₀ ≤ K ∧ k ≤ k₀ ∧
-    RunK L fp guestProgram f.entryPc k₀ (st.seg.exit.Reached L fp guestProgram f.entryPc k₀)
+    RunK L (rdG L R) fp guestProgram f.entryPc k₀ (st.seg.exit.Reached L fp guestProgram f.entryPc k₀)
         st.its k
   exits : ∀ x, x = st.seg.exit ∨ x ∈ branchExits st.its → x ∈ st.seg.exits
   fresh : ∀ t, st.fresh = some t →
@@ -606,29 +608,29 @@ def SegRun (K t k : ℕ) : Prop :=
   SafeReached guestProgram L k ⟨addressOfIndex (f.entryPc + t), fp⟩ ∧
   (∀ s, X.idx.get t = some s → s.start = t → s ∈ X.segs ∧ EnvHolds L fp s.env ∧
     ∃ k₀, k₀ ≤ K ∧ k ≤ k₀ ∧
-      RunK L fp guestProgram f.entryPc k₀ (s.exit.Reached L fp guestProgram f.entryPc k₀)
+      RunK L (rdG L R) fp guestProgram f.entryPc k₀ (s.exit.Reached L fp guestProgram f.entryPc k₀)
           s.items k) ∧
   (t = X.wJ → X.idx.get t = none → EnvHolds L fp X.wenv)
 
 /-- At a window's end `J`, what it hands on holds. -/
 def HandHolds (J : ℕ) : Prop :=
   ∀ J' fs bs, X.win = some (J', fs, bs) → J = J' →
-    (∀ p ∈ fs, p.2.Holds L fp) ∧ BndHolds L fp bs
+    (∀ p ∈ fs, p.2.Holds L (rdG L R) fp) ∧ BndHolds L fp bs
 
 /-- **The run arrives at `t`**: at the start of the segment there, a window's hand-over in
 place. -/
-def Arrive (K t k : ℕ) : Prop := SegRun L fp f X K t k ∧ HandHolds L fp X t
+def Arrive (K t k : ℕ) : Prop := SegRun L R fp f X K t k ∧ HandHolds L R fp X t
 
 end Pos
 
 section PosLemmas
 
-variable {κ : ℕ} {L : MemoryImage κ} {fp : K} {f : CompiledFunction} {X : Fx}
+variable {κ : ℕ} {L : MemoryImage κ} {R : KeccakRows} {fp : K} {f : CompiledFunction} {X : Fx}
 
 theorem fwdL_ok {test : Book → Bool} {e k₀ : ℕ} {Q : ℕ → Prop} :
-    ∀ (its : List Exec.Item) (B : Book) (k : ℕ), BookHolds L fp B →
-      RunK L fp guestProgram e k₀ Q its k →
-      ∃ k' ≤ k, BookHolds L fp (fwdL test its B).2.1 ∧ RunK L fp guestProgram e k₀ Q (fwdL test its B).1 k' ∧
+    ∀ (its : List Exec.Item) (B : Book) (k : ℕ), BookHolds L R fp B →
+      RunK L (rdG L R) fp guestProgram e k₀ Q its k →
+      ∃ k' ≤ k, BookHolds L R fp (fwdL test its B).2.1 ∧ RunK L (rdG L R) fp guestProgram e k₀ Q (fwdL test its B).1 k' ∧
         ((fwdL test its B).2.2 = true → test (fwdL test its B).2.1 = true) ∧
         ∃ pre, pre ++ (fwdL test its B).1 = its
   | [], B, k, hB, h => ⟨k, le_rfl, hB, h, fun h ↦ h, [], rfl⟩
@@ -673,8 +675,8 @@ theorem toEnd_eq (st : CS) : toEnd st =
   cases st
   rfl
 
-theorem fwd_ok {K : ℕ} {test : Book → Bool} {st : CS} {k : ℕ} (h : PosOk L fp f X K st k) :
-    ∃ k' ≤ k, PosOk L fp f X K (fwd test st).1 k' ∧
+theorem fwd_ok {K : ℕ} {test : Book → Bool} {st : CS} {k : ℕ} (h : PosOk L R fp f X K st k) :
+    ∃ k' ≤ k, PosOk L R fp f X K (fwd test st).1 k' ∧
       ((fwd test st).2 = true → test (fwd test st).1.book = true) ∧
       (fwd test st).1.seg = st.seg ∧ (fwd test st).1.psi = st.psi ∧
       (fwd test st).1.bnd = st.bnd := by
@@ -688,8 +690,8 @@ theorem fwd_ok {K : ℕ} {test : Book → Bool} {st : CS} {k : ℕ} (h : PosOk L
   · simp only [Bool.cond_true]
     exact ⟨k, le_rfl, h, fun _ ↦ ht, trivial, trivial, trivial⟩
 
-theorem toEnd_ok {K : ℕ} {st : CS} {k : ℕ} (h : PosOk L fp f X K st k) :
-    ∃ k' ≤ k, PosOk L fp f X K (toEnd st) k' ∧ (toEnd st).seg = st.seg ∧
+theorem toEnd_ok {K : ℕ} {st : CS} {k : ℕ} (h : PosOk L R fp f X K st k) :
+    ∃ k' ≤ k, PosOk L R fp f X K (toEnd st) k' ∧ (toEnd st).seg = st.seg ∧
       (toEnd st).psi = st.psi ∧ (toEnd st).bnd = st.bnd := by
   obtain ⟨k₀, hk₀, hk, hr⟩ := h.run
   obtain ⟨k', hk', hB, hr', -, pre, hpre⟩ :=
@@ -699,9 +701,9 @@ theorem toEnd_ok {K : ℕ} {st : CS} {k : ℕ} (h : PosOk L fp f X K st k) :
     by simp [toEnd_eq], by simp [toEnd_eq]⟩
 
 /-- At the end of its segment, the run has reached the segment's exit. -/
-theorem endAt_ok {K : ℕ} {st se : CS} {k : ℕ} (h : PosOk L fp f X K st k)
+theorem endAt_ok {K : ℕ} {st se : CS} {k : ℕ} (h : PosOk L R fp f X K st k)
     (he : endAt st = some se) :
-    ∃ k' ≤ k, PosOk L fp f X K se k' ∧ se.seg = st.seg ∧ se.psi = st.psi ∧ se.bnd = st.bnd ∧
+    ∃ k' ≤ k, PosOk L R fp f X K se k' ∧ se.seg = st.seg ∧ se.psi = st.psi ∧ se.bnd = st.bnd ∧
       ∃ k₀ ≤ K, se.seg.exit.Reached L fp guestProgram f.entryPc k₀ k' := by
   obtain ⟨k', hk', hp, hs, hψ, hb⟩ := toEnd_ok h
   unfold endAt at he
@@ -716,10 +718,10 @@ theorem endAt_ok {K : ℕ} {st se : CS} {k : ℕ} (h : PosOk L fp f X K st k)
 /-- At a branch, the run falls through when the condition cell is `0` and leaves by the
 branch's exit otherwise. -/
 theorem branchAt_ok {K : ℕ} {st st' : CS} {oc : ℕ} {x : Exec.Exit} {k : ℕ}
-    (h : PosOk L fp f X K st k) (hb : branchAt st = some (st', oc, x)) :
+    (h : PosOk L R fp f X K st k) (hb : branchAt st = some (st', oc, x)) :
     ∃ k' < k, ∃ c, L.read (fp * addressOfIndex oc) = some c ∧ IsInK c ∧ x ∈ st.seg.exits ∧
-      st'.seg = st.seg ∧ st'.psi = st.psi ∧ st'.bnd = st.bnd ∧ BookHolds L fp st'.book ∧
-      ((c = 0 ∧ PosOk L fp f X K st' k') ∨
+      st'.seg = st.seg ∧ st'.psi = st.psi ∧ st'.bnd = st.bnd ∧ BookHolds L R fp st'.book ∧
+      ((c = 0 ∧ PosOk L R fp f X K st' k') ∨
         (c ≠ 0 ∧ ∃ k₀ ≤ K, x.Reached L fp guestProgram f.entryPc k₀ k')) := by
   obtain ⟨k₁, hk₁, hp, hs, hψ, hbd⟩ := toEnd_ok h
   unfold branchAt at hb
@@ -750,16 +752,16 @@ end PosLemmas
 
 section Segs
 
-variable {κ : ℕ} {L : MemoryImage κ} {fp : K} {f : CompiledFunction} {X : Fx}
+variable {κ : ℕ} {L : MemoryImage κ} {R : KeccakRows} {fp : K} {f : CompiledFunction} {X : Fx}
 
 /-- What a walk assumes of its context: the executor's facts hold of the frame, the code is the
 program's, the segments are good (an executor's, `exec_good`), and the index and
 links are theirs. -/
-structure WalkHyp (L : MemoryImage κ) (fp : K) (f : CompiledFunction) (X : Fx) : Prop where
+structure WalkHyp (L : MemoryImage κ) (R : KeccakRows) (fp : K) (f : CompiledFunction) (X : Fx) : Prop where
   ctx : Exec.Ctx X.F κ fp
   fetch : Fetches guestProgram f.entryPc f.code
   entry : X.entry = f.entryPc
-  good : ∀ s ∈ X.segs, SegGood L fp guestProgram f.entryPc s
+  good : ∀ s ∈ X.segs, SegGood L (rdG L R) fp guestProgram f.entryPc s
   idx : X.idx = index X.segs
   linked : linkedWeak X.idx X.segs X.wJ X.wenv = true
 
@@ -783,10 +785,10 @@ theorem linkedWeak_none {idx : Trie Exec.Seg} {segs : List Exec.Seg} {wJ : ℕ} 
 
 /-- A run entering offset `t`, a successor of an exit whose environment holds, is at the start
 of the segment there. -/
-theorem segRun_of_safe (H : WalkHyp L fp f X) {s : Exec.Seg} (hs : s ∈ X.segs)
+theorem segRun_of_safe (H : WalkHyp L R fp f X) {s : Exec.Seg} (hs : s ∈ X.segs)
     {x : Exec.Exit} (hx : x ∈ s.exits) {t : ℕ} (ht : t ∈ x.succ) (he : EnvHolds L fp x.env)
     {K k : ℕ} (hk : k ≤ K) (h : SafeReached guestProgram L k ⟨addressOfIndex (f.entryPc + t), fp⟩) :
-    SegRun L fp f X K t k := by
+    SegRun L R fp f X K t k := by
   refine ⟨h, fun s' hs' hst ↦ ?_, fun htJ hn ↦ ?_⟩
   swap
   · subst htJ
@@ -800,19 +802,19 @@ theorem segRun_of_safe (H : WalkHyp L fp f X) {s : Exec.Seg} (hs : s ∈ X.segs)
   exact (H.good s' hmem).1 k he' (by rw [hst]; exact h)
 
 /-- A local jump to `t` leaves into the segment at `t`. -/
-theorem segRun_of_next (H : WalkHyp L fp f X) {s : Exec.Seg} (hs : s ∈ X.segs)
+theorem segRun_of_next (H : WalkHyp L R fp f X) {s : Exec.Seg} (hs : s ∈ X.segs)
     {x : Exec.Exit} (hx : x ∈ s.exits) {t : ℕ} (hk : x.kind = .next t) (ht : x.succ = [t])
     {K k₀ k : ℕ} (hk₀ : k₀ ≤ K) (h : x.Reached L fp guestProgram f.entryPc k₀ k) :
-    SegRun L fp f X K t k := by
+    SegRun L R fp f X K t k := by
   obtain ⟨hlt, he, -, r, hr, hsafe⟩ := h
   rw [hk] at hr
   simp only [Kind.Regs] at hr
   subst hr
   exact segRun_of_safe H hs hx (by simp [ht]) he (by omega) hsafe
 
-theorem segAt_ok (H : WalkHyp L fp f X) {t : ℕ} {B : Book} {bnd : List (ℕ × ℕ)} {st : CS}
-    (h : segAt X t B bnd = some st) {K k : ℕ} (hr : SegRun L fp f X K t k)
-    (hB : BookHolds L fp B) (hb : BndHolds L fp bnd) : PosOk L fp f X K st k := by
+theorem segAt_ok (H : WalkHyp L R fp f X) {t : ℕ} {B : Book} {bnd : List (ℕ × ℕ)} {st : CS}
+    (h : segAt X t B bnd = some st) {K k : ℕ} (hr : SegRun L R fp f X K t k)
+    (hB : BookHolds L R fp B) (hb : BndHolds L fp bnd) : PosOk L R fp f X K st k := by
   unfold segAt at h
   split at h
   · rename_i s hs
@@ -914,9 +916,9 @@ end Inv
 
 section Calls
 
-variable {κ : ℕ} {L : MemoryImage κ} {fp : K} {B : Book}
+variable {κ : ℕ} {L : MemoryImage κ} {R : KeccakRows} {fp : K} {B : Book}
 
-theorem storesOk_sound (hB : BookHolds L fp B) {q : ℕ} :
+theorem storesOk_sound (hB : BookHolds L R fp B) {q : ℕ} :
     ∀ {o : ℕ} {cs : List ℕ}, storesOk B q o cs = true → ∀ i (hi : i < cs.length),
       ∃ pv, L.read (fp * addressOfIndex q) = some pv ∧ IsInK pv ∧
         ∃ v, L.read (fp * addressOfIndex cs[i]) = some v ∧ L.read (pv.limb 0 * addressOfIndex (o +
@@ -931,7 +933,7 @@ theorem storesOk_sound (hB : BookHolds L fp B) {q : ℕ} :
       exact ⟨pv, h1, hK, v, by simpa using h2, by rw [show o + (i + 1) = o + 1 + i by omega]; exact h3⟩
 
 /-- Stored cells are the callee frame's words. -/
-theorem storesOk_words (hB : BookHolds L fp B) {q o : ℕ} {cs : List ℕ} (h : storesOk B q o cs = true)
+theorem storesOk_words (hB : BookHolds L R fp B) {q o : ℕ} {cs : List ℕ} (h : storesOk B q o cs = true)
     {pv : E} (hq : L.read (fp * addressOfIndex q) = some pv) :
     cs.map (wd L fp) = frameWords L (pv.limb 0) o cs.length := by
   apply List.ext_getElem (by simp [frameWords])
@@ -958,7 +960,7 @@ theorem envOf_holds {env : List (ℕ × Sym)}
     intro t ht hl
     exact ih _ (ht.set (hl p List.mem_cons_self)) fun p' hp' ↦ hl p' (List.mem_cons_of_mem _ hp')
 
-theorem envStoresOk_sound (hB : BookHolds L fp B) {q : ℕ} {env : List (ℕ × Sym)}
+theorem envStoresOk_sound (hB : BookHolds L R fp B) {q : ℕ} {env : List (ℕ × Sym)}
     (h : envStoresOk B q env = true) {pv : E} (hq : L.read (fp * addressOfIndex q) = some pv)
     (hK : IsInK pv) : EnvHolds L (pv.limb 0) (envOf env) := by
   apply envOf_holds
@@ -1003,7 +1005,7 @@ theorem optIf_eq_some {α : Type} {p : Bool} {o : Option α} {x : α} (h : optIf
   | true => exact ⟨rfl, h⟩
   | false => exact absurd h (by simp [optIf])
 
-theorem selConst_sound (hB : BookHolds L fp B) {q k : ℕ} (h : selConst B q = some k) :
+theorem selConst_sound (hB : BookHolds L R fp B) {q k : ℕ} (h : selConst B q = some k) :
     L.read (fp * addressOfIndex q) = some (ofK (1 + addressOfIndex k)) := by
   obtain ⟨a, ha, hp⟩ := List.exists_of_findSome?_eq_some h
   have hh := hB q a ha
@@ -1016,14 +1018,14 @@ theorem selConst_sound (hB : BookHolds L fp B) {q k : ℕ} (h : selConst B q = s
   · simp at hp
 
 /-- A cell of a `MUL b = b·b` holds `0` or `1`. -/
-theorem boolCell_sound (hB : BookHolds L fp B) {b : ℕ} (h : mulOk B b b b = true) :
+theorem boolCell_sound (hB : BookHolds L R fp B) {b : ℕ} (h : mulOk B b b b = true) :
     ∃ v, L.read (fp * addressOfIndex b) = some v ∧ (v = 0 ∨ v = 1) := by
   obtain ⟨vA, vB, h1, h2, h3⟩ := mulOk_sound hB h
   obtain rfl := Option.some.inj (h1.symm.trans h2)
   have hv : vA * vA = vA := (Option.some.inj (h1.symm.trans h3)).symm
   exact ⟨vA, h1, IsIdempotentElem.iff_eq_zero_or_one.mp hv⟩
 
-theorem boolScaled_sound (hB : BookHolds L fp B) {u k : ℕ} (h : boolScaled B u = some k) :
+theorem boolScaled_sound (hB : BookHolds L R fp B) {u k : ℕ} (h : boolScaled B u = some k) :
     ∃ v, L.read (fp * addressOfIndex u) = some v ∧ (v = 0 ∨ v = ofK (1 + addressOfIndex k)) := by
   obtain ⟨a, ha, hp⟩ := List.exists_of_findSome?_eq_some h
   have hh := hB u a ha
@@ -1051,7 +1053,7 @@ theorem boolScaled_sound (hB : BookHolds L fp B) {u k : ℕ} (h : boolScaled B u
       exact key hy hx hb hc
   · simp at hp
 
-theorem boolSel_sound (hB : BookHolds L fp B) {c n : ℕ} (h : boolSel B c = some n) :
+theorem boolSel_sound (hB : BookHolds L R fp B) {c n : ℕ} (h : boolSel B c = some n) :
     ∃ e < n, L.read (fp * addressOfIndex c) = some (ofK (addressOfIndex e)) := by
   obtain ⟨a, ha, hp⟩ := List.exists_of_findSome?_eq_some h
   have hh := hB c a ha
@@ -1084,7 +1086,7 @@ theorem boolSel_sound (hB : BookHolds L fp B) {c n : ℕ} (h : boolSel B c = som
   · simp at hp
 
 /-- **A selector bounded by booleanity** is `g^e` with `e` below the bound `selBound` finds. -/
-theorem selBound_sound (hB : BookHolds L fp B) :
+theorem selBound_sound (hB : BookHolds L R fp B) :
     ∀ (fuel : ℕ) {c n : ℕ}, selBound B fuel c = some n →
       ∃ e < n, L.read (fp * addressOfIndex c) = some (ofK (addressOfIndex e))
   | 0, _, _, h => boolSel_sound hB h
@@ -1170,7 +1172,7 @@ theorem memIf_of_pre {mem : List (ℕ × ℕ × ℕ)} (h : MemPre L fp mem) : Me
   rw [wd_of hp] at hv
   exact ⟨e, he, Option.some.inj (hv.2.symm.trans hr)⟩
 
-theorem boundBase_sound {mem : List (ℕ × ℕ × ℕ)} (hm : MemIf L fp mem) (hB : BookHolds L fp B)
+theorem boundBase_sound {mem : List (ℕ × ℕ × ℕ)} (hm : MemIf L fp mem) (hB : BookHolds L R fp B)
     {bnd : List (ℕ × ℕ)} (hb : BndHolds L fp bnd) {c n : ℕ} (h : boundBase mem B bnd c n = true) :
     ∃ e < n, L.read (fp * addressOfIndex c) = some (ofK (addressOfIndex e)) := by
   simp only [boundBase, Bool.or_eq_true] at h
@@ -1227,7 +1229,7 @@ theorem boundBase_sound {mem : List (ℕ × ℕ × ℕ)} (hm : MemIf L fp mem) (
       exact ⟨e, by simp only [Nat.ble_eq] at h; omega, hr⟩
 
 theorem boundScaled_sound {F : Exec.Facts} (hF : F.pows.Ok) {ψ : Trie Sym} (hψ : EnvHolds L fp ψ)
-    {mem : List (ℕ × ℕ × ℕ)} (hm : MemIf L fp mem) (hB : BookHolds L fp B)
+    {mem : List (ℕ × ℕ × ℕ)} (hm : MemIf L fp mem) (hB : BookHolds L R fp B)
     {bnd : List (ℕ × ℕ)} (hb : BndHolds L fp bnd) {x y n : ℕ}
     (h : boundScaled F ψ mem B bnd x y n = true) {vx vy : E}
     (hx : L.read (fp * addressOfIndex x) = some vx) (hy : L.read (fp * addressOfIndex y) = some vy) :
@@ -1280,7 +1282,7 @@ theorem bookAny_sound {p : Exec.Atom → Bool} :
       refine ⟨2 * o + 2, a, ?_, hp⟩
       simpa only [look, getF_node_right] using ha
 
-theorem slotOk_sound {F : Exec.Facts} (hF : F.pows.Ok) (hB : BookHolds L fp B) {ψ : Trie Sym}
+theorem slotOk_sound {F : Exec.Facts} (hF : F.pows.Ok) (hB : BookHolds L R fp B) {ψ : Trie Sym}
     (hψ : EnvHolds L fp ψ) {w n i : ℕ} (h : slotOk F ψ B w n i = true) :
     ∃ pw, L.read (fp * addressOfIndex w) = some pw ∧ IsInK pw ∧
       ∃ e < n, L.read (pw.limb 0 * addressOfIndex i) = some (ofK (addressOfIndex e)) := by
@@ -1301,7 +1303,7 @@ theorem slotOk_sound {F : Exec.Facts} (hF : F.pows.Ok) (hB : BookHolds L fp B) {
       rw [h2, Option.some.inj (h3.symm.trans (gpAt_sound hF hB hψ hg))]
   · simp at hp
 
-theorem tabAt_sound {F : Exec.Facts} (hF : F.pows.Ok) (hB : BookHolds L fp B) {ψ : Trie Sym}
+theorem tabAt_sound {F : Exec.Facts} (hF : F.pows.Ok) (hB : BookHolds L R fp B) {ψ : Trie Sym}
     (hψ : EnvHolds L fp ψ) {w x o n : ℕ} (h : tabAt F ψ B w x o n = true) :
     ∃ d pw, L.read (fp * addressOfIndex x) = some (ofK (addressOfIndex d)) ∧
       L.read (fp * addressOfIndex w) = some pw ∧ IsInK pw ∧
@@ -1318,7 +1320,7 @@ theorem tabAt_sound {F : Exec.Facts} (hF : F.pows.Ok) (hB : BookHolds L fp B) {�
   · simp at hp
 
 /-- **A word read from a table of constants** is one of them. -/
-theorem tabRead_sound {F : Exec.Facts} (hF : F.pows.Ok) (hB : BookHolds L fp B) {ψ : Trie Sym}
+theorem tabRead_sound {F : Exec.Facts} (hF : F.pows.Ok) (hB : BookHolds L R fp B) {ψ : Trie Sym}
     (hψ : EnvHolds L fp ψ) {c n : ℕ} (h : tabRead F ψ B c n = true) :
     ∃ e < n, L.read (fp * addressOfIndex c) = some (ofK (addressOfIndex e)) := by
   obtain ⟨a, ha, hp⟩ := List.any_eq_true.mp h
@@ -1357,7 +1359,7 @@ theorem tabRead_sound {F : Exec.Facts} (hF : F.pows.Ok) (hB : BookHolds L fp B) 
   · simp at hp
 
 theorem boundOk0_sound {F : Exec.Facts} (hF : F.pows.Ok) {ψ : Trie Sym} (hψ : EnvHolds L fp ψ)
-    {mem : List (ℕ × ℕ × ℕ)} (hm : MemIf L fp mem) (hB : BookHolds L fp B)
+    {mem : List (ℕ × ℕ × ℕ)} (hm : MemIf L fp mem) (hB : BookHolds L R fp B)
     {bnd : List (ℕ × ℕ)} (hb : BndHolds L fp bnd) {c n : ℕ}
     (h : boundOk0 F ψ mem B bnd c n = true) :
     ∃ e < n, L.read (fp * addressOfIndex c) = some (ofK (addressOfIndex e)) := by
@@ -1386,7 +1388,7 @@ theorem boundOk0_sound {F : Exec.Facts} (hF : F.pows.Ok) {ψ : Trie Sym} (hψ : 
   · exact tabRead_sound hF hB hψ h
 
 theorem boundOk_sound {F : Exec.Facts} (hF : F.pows.Ok) {ψ : Trie Sym} (hψ : EnvHolds L fp ψ)
-    {mem : List (ℕ × ℕ × ℕ)} (hm : MemIf L fp mem) (hB : BookHolds L fp B)
+    {mem : List (ℕ × ℕ × ℕ)} (hm : MemIf L fp mem) (hB : BookHolds L R fp B)
     {bnd : List (ℕ × ℕ)} (hb : BndHolds L fp bnd) {c n : ℕ}
     (h : boundOk F ψ mem B bnd c n = true) :
     ∃ e < n, L.read (fp * addressOfIndex c) = some (ofK (addressOfIndex e)) := by
@@ -1417,7 +1419,7 @@ theorem memIf_of_known {known : List (ℕ × ℕ × ℕ)} (h : MemKnown L fp kno
     obtain ⟨e, he, hl⟩ := h m hm
     exact ⟨e, he, Option.some.inj (hv.2.symm.trans hl.2)⟩
 
-theorem memOk_sound (hB : BookHolds L fp B) {known : List (ℕ × ℕ × ℕ)} (hk : MemKnown L fp known)
+theorem memOk_sound (hB : BookHolds L R fp B) {known : List (ℕ × ℕ × ℕ)} (hk : MemKnown L fp known)
     {args : List ℕ} {mem : List (ℕ × ℕ × ℕ)} (h : memOk known args mem = true) {q : ℕ}
     (hs : storesOk B q 2 args = true) {pv : E} (hq : L.read (fp * addressOfIndex q) = some pv) :
     MemPre L (pv.limb 0) mem := by
@@ -1440,12 +1442,12 @@ theorem selTag_decode {t e : ℕ} (ht : t < 2 ^ 26) (he : e < 32) :
   unfold selTag selBase selArm
   refine ⟨by omega, by omega, by omega, by omega⟩
 
-theorem semOk_sound {G : Glob} {fp' : K} {sems : List (ℕ × List ℕ)} (hs : SemHolds G L fp sems)
-    {B : Book} (hB : BookHolds L fp B)
+theorem semOk_sound {G : Glob} {fp' : K} {sems : List (ℕ × List ℕ)} (hs : SemHolds G L R fp sems)
+    {B : Book} (hB : BookHolds L R fp B)
     {ne : ℕ → ℕ → Bool} (hne : ∀ a b, ne a b = true → wd L fp a ≠ wd L fp b)
     {sel : Option (ℕ × ℕ)} (hsel : ∀ c e, sel = some (c, e) → wd L fp c = ofK (addressOfIndex e))
     {args : List ℕ} {sem : List (ℕ × List ℕ)} (h : semOk B ne sel sems args sem = true)
-    (hw : ∀ i (hi : i < args.length), wd L fp' (2 + i) = wd L fp args[i]) : SemHolds G L fp' sem := by
+    (hw : ∀ i (hi : i < args.length), wd L fp' (2 + i) = wd L fp args[i]) : SemHolds G L R fp' sem := by
   have hc : ∀ o, 2 ≤ o → o - 2 < args.length → wd L fp' o = wd L fp (frameCell args o) := by
     intro o h2 hl
     have e := hw _ hl
@@ -1510,7 +1512,7 @@ theorem semOk_sound {G : Glob} {fp' : K} {sems : List (ℕ × List ℕ)} (hs : S
       exact hq (by rw [hsel c e rfl])
 
 theorem preOk_sound {F : Exec.Facts} (hF : F.pows.Ok) {ψ : Trie Sym} (hψ : EnvHolds L fp ψ)
-    {mem : List (ℕ × ℕ × ℕ)} (hm : MemIf L fp mem) (hB : BookHolds L fp B)
+    {mem : List (ℕ × ℕ × ℕ)} (hm : MemIf L fp mem) (hB : BookHolds L R fp B)
     {bnd : List (ℕ × ℕ)} (hb : BndHolds L fp bnd)
     {args : List ℕ} {pre : List (ℕ × ℕ)} (h : preOk F ψ mem B bnd args pre = true) {q : ℕ}
     (hs : storesOk B q 2 args = true) {pv : E} (hq : L.read (fp * addressOfIndex q) = some pv) :
@@ -1567,7 +1569,7 @@ theorem armsOk_get {G : Glob} {entry base : ℕ} :
       rw [show i + (e + 1) = i + 1 + e by omega]
       simpa using armsOk_get h.2 e (by simpa using he)
 
-theorem tableBase_sound (hB : BookHolds L fp B) {t c base : ℕ} (h : tableBase B t c = some base) :
+theorem tableBase_sound (hB : BookHolds L R fp B) {t c base : ℕ} (h : tableBase B t c = some base) :
     ∃ pv, L.read (fp * addressOfIndex c) = some pv ∧ IsInK pv ∧
       ∃ v, L.read (fp * addressOfIndex t) = some v ∧ L.read (pv.limb 0 * addressOfIndex base) = some
           v := by
@@ -1605,7 +1607,7 @@ end Calls
 
 section Walk
 
-variable {κ : ℕ} {L : MemoryImage κ} {fp : K} {f : CompiledFunction} {X : Fx} {Prog : Core.Program}
+variable {κ : ℕ} {L : MemoryImage κ} {R : KeccakRows} {fp : K} {f : CompiledFunction} {X : Fx} {Prog : Core.Program}
   {cert : FnId → Cert} {A : FnId → K → List E → List E → Prop}
   {Kb : ℕ}
 
@@ -1618,76 +1620,76 @@ def RetWords (L : MemoryImage κ) (fp : K) (X : Fx) (Kb : ℕ) (rs : List E) : P
 
 /-- What a walk of runs with at most `K` steps assumes: its context, the jump table, and every
 function's contract for runs shorter than `K`. -/
-structure WalkEnv (Prog : Core.Program) (cert : FnId → Cert) (A : FnId → K → List E → List E → Prop) (L : MemoryImage κ) (fp : K) (f : CompiledFunction) (X : Fx)
+structure WalkEnv (Prog : Core.Program) (cert : FnId → Cert) (A : FnId → K → List E → List E → Prop) (L : MemoryImage κ) (R : KeccakRows) (fp : K) (f : CompiledFunction) (X : Fx)
     (Kb : ℕ) : Prop where
-  hyp : WalkHyp L fp f X
+  hyp : WalkHyp L R fp f X
   jt : JTHolds X.G L
   mem : MemIf L fp X.mem
   known : MemKnown L fp X.known
-  sems : SemHolds X.G L fp X.sems
-  callees : ∀ j, FunSpecLtReached guestProgram L Kb (X.G.sig j).entry (Pre X.G L j) (Post Prog X.G L cert A j)
+  sems : SemHolds X.G L R fp X.sems
+  callees : ∀ j, FunSpecLtReached guestProgram L Kb (X.G.sig j).entry (Pre X.G L R j) (Post Prog X.G L R cert A j)
 
 /-- What a walk's continuation may assume where the walk ends in a chained `match`'s table jump
 through `fp[x]` into the arms `succ`: the run at arm `e`'s offset, `fp[x] = g^e`. -/
-def ChainK (L : MemoryImage κ) (fp : K) (f : CompiledFunction) (X : Fx) (Kb x : ℕ) (succ : List ℕ)
+def ChainK (L : MemoryImage κ) (R : KeccakRows) (fp : K) (f : CompiledFunction) (X : Fx) (Kb x : ℕ) (succ : List ℕ)
     (k : ℕ) (N : Prop) : Prop :=
   ∀ e (he : e < succ.length) k', wd L fp x = ofK (addressOfIndex e) → k' ≤ k →
-    SegRun L fp f X Kb succ[e] k' → N
+    SegRun L R fp f X Kb succ[e] k' → N
 
 /-- **The run takes a chained `match`'s table jump**: it is at arm `e`'s offset, `fp[x] = g^e`,
 with a window's hand-over at the arms' first offset in place, and its environment if that is the
 window's end. -/
-def ChainArr (L : MemoryImage κ) (fp : K) (f : CompiledFunction) (X : Fx) (Kb x : ℕ) (succ : List ℕ)
+def ChainArr (L : MemoryImage κ) (R : KeccakRows) (fp : K) (f : CompiledFunction) (X : Fx) (Kb x : ℕ) (succ : List ℕ)
     (k : ℕ) : Prop :=
   ∃ e, ∃ _ : e < succ.length, wd L fp x = ofK (addressOfIndex e) ∧ ∃ k' ≤ k,
-    SegRun L fp f X Kb succ[e] k' ∧ HandHolds L fp X (succ.headD 0) ∧
+    SegRun L R fp f X Kb succ[e] k' ∧ HandHolds L R fp X (succ.headD 0) ∧
       (succ.headD 0 = X.wJ → EnvHolds L fp X.wenv)
 
 theorem ChainK.mono {x : ℕ} {succ : List ℕ} {k k' : ℕ} {N : Prop}
-    (h : ChainK L fp f X Kb x succ k N) (hk : k' ≤ k) : ChainK L fp f X Kb x succ k' N :=
+    (h : ChainK L R fp f X Kb x succ k N) (hk : k' ≤ k) : ChainK L R fp f X Kb x succ k' N :=
   fun e he k'' hx hk'' hr ↦ h e he k'' hx (le_trans hk'' hk) hr
 
-theorem ChainArr.mono {x : ℕ} {succ : List ℕ} {k k' : ℕ} (h : ChainArr L fp f X Kb x succ k')
-    (hk : k' ≤ k) : ChainArr L fp f X Kb x succ k := by
+theorem ChainArr.mono {x : ℕ} {succ : List ℕ} {k k' : ℕ} (h : ChainArr L R fp f X Kb x succ k')
+    (hk : k' ≤ k) : ChainArr L R fp f X Kb x succ k := by
   obtain ⟨e, he, hx, k'', hk'', hr⟩ := h
   exact ⟨e, he, hx, k'', le_trans hk'' hk, hr⟩
 
 /-- **What the walk of a block from a position gives**: the block's core semantics under the
 check's valuation, with any continuation the run's arrival at the join, or at a chained `match`'s
 arm, gives; the pending atoms; and that the run arrives at the join, or at the arm. -/
-def WalkGood (Prog : Core.Program) (cert : FnId → Cert) (A : FnId → K → List E → List E → Prop) (L : MemoryImage κ) (fp : K) (f : CompiledFunction) (X : Fx) (Kb : ℕ)
+def WalkGood (Prog : Core.Program) (cert : FnId → Cert) (A : FnId → K → List E → List E → Prop) (L : MemoryImage κ) (R : KeccakRows) (fp : K) (f : CompiledFunction) (X : Fx) (Kb : ℕ)
     (ss : List Core.Stmt) (st : CS) (P : List Core.Atom) : Prop :=
-  ∀ k (N : Prop), PosOk L fp f X Kb st k → chkL X ss st P ≠ .fail →
-    (∀ J, chkL X ss st P = .join J → ∀ k', k' ≤ k → SegRun L fp f X Kb J k' → N) →
-    (∀ x succ, chkL X ss st P = .chain x succ → ChainK L fp f X Kb x succ k N) →
-    Core.Stmt.HoldsList (RL Prog L cert A) L.read (val L fp X.loc) ss N (RetWords L fp X Kb) ∧
-      (∀ a ∈ P, a.Holds L.read (val L fp X.loc)) ∧
-      (∀ J, chkL X ss st P = .join J → ∃ k' ≤ k, Arrive L fp f X Kb J k') ∧
-      (∀ x succ, chkL X ss st P = .chain x succ → ChainArr L fp f X Kb x succ k)
+  ∀ k (N : Prop), PosOk L R fp f X Kb st k → chkL X ss st P ≠ .fail →
+    (∀ J, chkL X ss st P = .join J → ∀ k', k' ≤ k → SegRun L R fp f X Kb J k' → N) →
+    (∀ x succ, chkL X ss st P = .chain x succ → ChainK L R fp f X Kb x succ k N) →
+    Core.Stmt.HoldsList (RL Prog L R cert A) (rdG L R) (val L fp X.loc) ss N (RetWords L fp X Kb) ∧
+      (∀ a ∈ P, a.Holds (rdG L R) (val L fp X.loc)) ∧
+      (∀ J, chkL X ss st P = .join J → ∃ k' ≤ k, Arrive L R fp f X Kb J k') ∧
+      (∀ x succ, chkL X ss st P = .chain x succ → ChainArr L R fp f X Kb x succ k)
 
-theorem pendOk_sound (W : WalkEnv Prog cert A L fp f X Kb) {st : CS} {k : ℕ} (hp : PosOk L fp f X Kb st k)
-    {P : List Core.Atom} (h : pendOk X st P = true) : ∀ a ∈ P, a.Holds L.read (val L fp X.loc) :=
+theorem pendOk_sound (W : WalkEnv Prog cert A L R fp f X Kb) {st : CS} {k : ℕ} (hp : PosOk L R fp f X Kb st k)
+    {P : List Core.Atom} (h : pendOk X st P = true) : ∀ a ∈ P, a.Holds (rdG L R) (val L fp X.loc) :=
   fun a ha ↦ atomOk_sound W.hyp.ctx.pows hp.book hp.psi (List.all_eq_true.mp h a ha)
 
 /-- What the rest of a walk gives from the join `J`, at `k2 ≤ k` steps. -/
-def RestGood (Prog : Core.Program) (cert : FnId → Cert) (A : FnId → K → List E → List E → Prop) (L : MemoryImage κ) (fp : K) (f : CompiledFunction) (X : Fx) (Kb : ℕ)
+def RestGood (Prog : Core.Program) (cert : FnId → Cert) (A : FnId → K → List E → List E → Prop) (L : MemoryImage κ) (R : KeccakRows) (fp : K) (f : CompiledFunction) (X : Fx) (Kb : ℕ)
     (r : Res) (ss : List Core.Stmt) (N : Prop) (P : List Core.Atom) (k : ℕ) : Prop :=
-  Core.Stmt.HoldsList (RL Prog L cert A) L.read (val L fp X.loc) ss N (RetWords L fp X Kb) ∧
-    (∀ a ∈ P, a.Holds L.read (val L fp X.loc)) ∧
-    (∀ J, r = .join J → ∃ k' ≤ k, Arrive L fp f X Kb J k') ∧
-    (∀ x succ, r = .chain x succ → ChainArr L fp f X Kb x succ k)
+  Core.Stmt.HoldsList (RL Prog L R cert A) (rdG L R) (val L fp X.loc) ss N (RetWords L fp X Kb) ∧
+    (∀ a ∈ P, a.Holds (rdG L R) (val L fp X.loc)) ∧
+    (∀ J, r = .join J → ∃ k' ≤ k, Arrive L R fp f X Kb J k') ∧
+    (∀ x succ, r = .chain x succ → ChainArr L R fp f X Kb x succ k)
 
-theorem walk_ite (W : WalkEnv Prog cert A L fp f X Kb) (c : Core.V) (z n ss : List Core.Stmt) (st : CS)
-    (P : List Core.Atom) (ihz : ∀ st P, WalkGood Prog cert A L fp f X Kb z st P)
-    (ihn : ∀ st P, WalkGood Prog cert A L fp f X Kb n st P)
-    (ih : ∀ st P, WalkGood Prog cert A L fp f X Kb ss st P) :
-    WalkGood Prog cert A L fp f X Kb (.ite c z n :: ss) st P := by
+theorem walk_ite (W : WalkEnv Prog cert A L R fp f X Kb) (c : Core.V) (z n ss : List Core.Stmt) (st : CS)
+    (P : List Core.Atom) (ihz : ∀ st P, WalkGood Prog cert A L R fp f X Kb z st P)
+    (ihn : ∀ st P, WalkGood Prog cert A L R fp f X Kb n st P)
+    (ih : ∀ st P, WalkGood Prog cert A L R fp f X Kb ss st P) :
+    WalkGood Prog cert A L R fp f X Kb (.ite c z n :: ss) st P := by
   intro k N hp hne hj hcn
   obtain ⟨st', x, t, sn, J, sj, hb, hk, hsucc, hsn, hz, hn, hsj, heq⟩ := chkL_ite hne
   rw [heq] at hne hj hcn ⊢
   obtain ⟨k1, hk1, cv, hc, hcK, hx, hseg, -, hbnd, hB', hcase⟩ := branchAt_ok hp hb
-  have rest : ∀ k2, k2 ≤ k → SegRun L fp f X Kb J k2 →
-      RestGood Prog cert A L fp f X Kb (chkL X ss sj P) ss N P k := by
+  have rest : ∀ k2, k2 ≤ k → SegRun L R fp f X Kb J k2 →
+      RestGood Prog cert A L R fp f X Kb (chkL X ss sj P) ss N P k := by
     intro k2 hk2 hr
     obtain ⟨h1, h2, h3, h4⟩ := ih sj P k2 N (segAt_ok W.hyp hsj hr hB' (hbnd ▸ hp.bnd)) hne
       (fun J' hJ' k3 hk3 hr3 ↦ hj J' hJ' k3 (by omega) hr3)
@@ -1695,12 +1697,12 @@ theorem walk_ite (W : WalkEnv Prog cert A L fp f X Kb) (c : Core.V) (z n ss : Li
     exact ⟨h1, h2, fun J' hJ' ↦ (h3 J' hJ').imp fun k' h ↦ ⟨by omega, h.2⟩,
       fun x s h ↦ (h4 x s h).mono hk2⟩
   have hσ : val L fp X.loc c = cv := wd_of hc
-  have hblk : ∀ (b : List Core.Stmt) (sb : CS), (∀ st P, WalkGood Prog cert A L fp f X Kb b st P) →
-      PosOk L fp f X Kb sb k1 → chkL X b sb [] = .join J →
-      Core.Stmt.HoldsList (RL Prog L cert A) L.read (val L fp X.loc) b
-          (Core.Stmt.HoldsList (RL Prog L cert A) L.read (val L fp X.loc) ss N
+  have hblk : ∀ (b : List Core.Stmt) (sb : CS), (∀ st P, WalkGood Prog cert A L R fp f X Kb b st P) →
+      PosOk L R fp f X Kb sb k1 → chkL X b sb [] = .join J →
+      Core.Stmt.HoldsList (RL Prog L R cert A) (rdG L R) (val L fp X.loc) b
+          (Core.Stmt.HoldsList (RL Prog L R cert A) (rdG L R) (val L fp X.loc) ss N
             (RetWords L fp X Kb)) (RetWords L fp X Kb) ∧
-        RestGood Prog cert A L fp f X Kb (chkL X ss sj P) [] True P k := by
+        RestGood Prog cert A L R fp f X Kb (chkL X ss sj P) [] True P k := by
     intro b sb ihb hpb hjb
     obtain ⟨hl, -, hr, -⟩ := ihb sb [] k1 _ hpb (by rw [hjb]; simp)
       (fun J' hJ' k2 hk2 hr2 ↦ by
@@ -1720,20 +1722,20 @@ theorem walk_ite (W : WalkEnv Prog cert A L fp f X Kb) (c : Core.V) (z n ss : Li
     exact ⟨⟨hσ ▸ hcK, fun h0 ↦ absurd (hσ.symm.trans h0) hc0, fun _ ↦ hl⟩, hP, hreach, hrc⟩
 
 /-- A block walked from `sb` to the join `J`, the rest walked from the join's segment `sj`. -/
-theorem walk_block (W : WalkEnv Prog cert A L fp f X Kb) {b ss : List Core.Stmt} {sb sj : CS}
+theorem walk_block (W : WalkEnv Prog cert A L R fp f X Kb) {b ss : List Core.Stmt} {sb sj : CS}
     {P : List Core.Atom} {J k k1 : ℕ} {N : Prop} {B : Book} {bnd : List (ℕ × ℕ)}
-    (hk1 : k1 ≤ k) (ihb : ∀ st P, WalkGood Prog cert A L fp f X Kb b st P)
-    (ih : ∀ st P, WalkGood Prog cert A L fp f X Kb ss st P) (hpb : PosOk L fp f X Kb sb k1)
+    (hk1 : k1 ≤ k) (ihb : ∀ st P, WalkGood Prog cert A L R fp f X Kb b st P)
+    (ih : ∀ st P, WalkGood Prog cert A L R fp f X Kb ss st P) (hpb : PosOk L R fp f X Kb sb k1)
     (hjb : chkL X b sb [] = .join J) (hsj : segAt X J B bnd = some sj)
-    (hB : BookHolds L fp B) (hbnd : BndHolds L fp bnd) (hne : chkL X ss sj P ≠ .fail)
-    (hj : ∀ J', chkL X ss sj P = .join J' → ∀ k', k' ≤ k → SegRun L fp f X Kb J' k' → N)
-    (hcn : ∀ x succ, chkL X ss sj P = .chain x succ → ChainK L fp f X Kb x succ k N) :
-    Core.Stmt.HoldsList (RL Prog L cert A) L.read (val L fp X.loc) b
-        (Core.Stmt.HoldsList (RL Prog L cert A) L.read (val L fp X.loc) ss N
+    (hB : BookHolds L R fp B) (hbnd : BndHolds L fp bnd) (hne : chkL X ss sj P ≠ .fail)
+    (hj : ∀ J', chkL X ss sj P = .join J' → ∀ k', k' ≤ k → SegRun L R fp f X Kb J' k' → N)
+    (hcn : ∀ x succ, chkL X ss sj P = .chain x succ → ChainK L R fp f X Kb x succ k N) :
+    Core.Stmt.HoldsList (RL Prog L R cert A) (rdG L R) (val L fp X.loc) b
+        (Core.Stmt.HoldsList (RL Prog L R cert A) (rdG L R) (val L fp X.loc) ss N
           (RetWords L fp X Kb)) (RetWords L fp X Kb) ∧
-      RestGood Prog cert A L fp f X Kb (chkL X ss sj P) [] True P k := by
-  have rest : ∀ k2, k2 ≤ k1 → SegRun L fp f X Kb J k2 →
-      RestGood Prog cert A L fp f X Kb (chkL X ss sj P) ss N P k := by
+      RestGood Prog cert A L R fp f X Kb (chkL X ss sj P) [] True P k := by
+  have rest : ∀ k2, k2 ≤ k1 → SegRun L R fp f X Kb J k2 →
+      RestGood Prog cert A L R fp f X Kb (chkL X ss sj P) ss N P k := by
     intro k2 hk2 hr
     obtain ⟨h1, h2, h3, h4⟩ := ih sj P k2 N (segAt_ok W.hyp hsj hr hB hbnd) hne
       (fun J' hJ' k3 hk3 hr3 ↦ hj J' hJ' k3 (by omega) hr3)
@@ -1752,8 +1754,8 @@ theorem walk_block (W : WalkEnv Prog cert A L fp f X Kb) {b ss : List Core.Stmt}
 
 /-- What a call into frame `fp[q] = pv` gives the caller: the callee ran from its entry and came
 back to the return point, its contract holding of its frame. -/
-theorem call_ok (W : WalkEnv Prog cert A L fp f X Kb) {B : Book} {ψ : Trie Sym} {bnd : List (ℕ × ℕ)}
-    (hB : BookHolds L fp B) (hψ : EnvHolds L fp ψ) (hbnd : BndHolds L fp bnd) {j q r k1 : ℕ}
+theorem call_ok (W : WalkEnv Prog cert A L R fp f X Kb) {B : Book} {ψ : Trie Sym} {bnd : List (ℕ × ℕ)}
+    (hB : BookHolds L R fp B) (hψ : EnvHolds L fp ψ) (hbnd : BndHolds L fp bnd) {j q r k1 : ℕ}
     {f' : FnId} {ca : List ℕ} {nr : ℕ} (hj : calleeAt X (X.G.sig j).entry = some j)
     {ne : ℕ → ℕ → Bool} (hne : ∀ a b, ne a b = true → wd L fp a ≠ wd L fp b)
     {sel : Option (ℕ × ℕ)} (hsel : ∀ c e, sel = some (c, e) → wd L fp c = ofK (addressOfIndex e))
@@ -1761,7 +1763,7 @@ theorem call_ok (W : WalkEnv Prog cert A L fp f X Kb) {B : Book} {ψ : Trie Sym}
     (hq : L.read (fp * addressOfIndex q) = some pv) (hpK : IsInK pv)
     (hret : retRegs L (pv.limb 0) = some ⟨addressOfIndex r, fp⟩) (hk1 : k1 < Kb)
     (hsafe : SafeReached guestProgram L k1 ⟨addressOfIndex (X.G.sig j).entry, pv.limb 0⟩) :
-    ∃ k2 < k1, Post Prog X.G L cert A j (pv.limb 0) ∧ SafeReached guestProgram L k2 ⟨addressOfIndex
+    ∃ k2 < k1, Post Prog X.G L R cert A j (pv.limb 0) ∧ SafeReached guestProgram L k2 ⟨addressOfIndex
         r, fp⟩ ∧
       f' = (X.G.sig j).id ∧ ca.length = (X.G.sig j).nargs ∧ nr = (X.G.sig j).nret ∧
       ca.map (wd L fp) = frameWords L (pv.limb 0) 2 (X.G.sig j).nargs ∧
@@ -1770,7 +1772,7 @@ theorem call_ok (W : WalkEnv Prog cert A L fp f X Kb) {B : Book} {ψ : Trie Sym}
   simp only [callOk, Bool.and_eq_true, beq_iff_eq] at hco
   obtain ⟨⟨⟨⟨⟨⟨⟨⟨hname, hna⟩, hnr⟩, hst⟩, henvst⟩, hpre⟩, hmem⟩, hsem⟩, hpost⟩ := hco
   obtain ⟨hgood, -⟩ := calleeAt_some hj
-  have hPre : Pre X.G L j (pv.limb 0) :=
+  have hPre : Pre X.G L R j (pv.limb 0) :=
     ⟨hgood, W.jt, envStoresOk_sound hB henvst hq hpK, preOk_sound W.hyp.ctx.pows hψ W.mem hB hbnd hpre hst hq,
       memOk_sound hB W.known hmem hst hq, semOk_sound W.sems hB hne hsel hsem fun i hi ↦ by
         obtain ⟨pv', hq', -, v, h1, h2⟩ := storesOk_sound hB hst i hi
@@ -1783,10 +1785,10 @@ theorem call_ok (W : WalkEnv Prog cert A L fp f X Kb) {B : Book} {ψ : Trie Sym}
     simp only [Bool.and_eq_true, Nat.ble_eq, Nat.blt_eq] at this
     exact this
 
-theorem walk_dispatch (W : WalkEnv Prog cert A L fp f X Kb) (v : Core.V) (fs : List FnId)
+theorem walk_dispatch (W : WalkEnv Prog cert A L R fp f X Kb) (v : Core.V) (fs : List FnId)
     (args rets : List Core.V) (ss : List Core.Stmt) (st : CS) (P : List Core.Atom)
-    (ih : ∀ st P, WalkGood Prog cert A L fp f X Kb ss st P) :
-    WalkGood Prog cert A L fp f X Kb (.dispatch v fs args rets :: ss) st P := by
+    (ih : ∀ st P, WalkGood Prog cert A L R fp f X Kb ss st P) :
+    WalkGood Prog cert A L R fp f X Kb (.dispatch v fs args rets :: ss) st P := by
   intro k N hp hne hjn hcn
   obtain ⟨se, t, q, r, base, st', hse, hk, htb, hbd, hle, hsucc, htc, hac, heq⟩ :=
     chkL_dispatch hne
@@ -1817,7 +1819,7 @@ theorem walk_dispatch (W : WalkEnv Prog cert A L fp f X Kb) (v : Core.V) (fs : L
       (fun c e' h ↦ by
         obtain ⟨rfl, rfl⟩ := Prod.mk.inj (Option.some.inj h).symm
         exact wd_of hce) hco hq hpK hret (by omega) hsafe
-  have hr2 : SegRun L fp f X Kb (r - X.entry) k2 := by
+  have hr2 : SegRun L R fp f X Kb (r - X.entry) k2 := by
     refine segRun_of_safe W.hyp hpse.seg (hpse.exits _ (Or.inl rfl)) (by rw [hsucc]; simp) henv
       (by omega) ?_
     rw [← W.hyp.entry, Nat.add_sub_cancel' hle]
@@ -1831,7 +1833,7 @@ theorem walk_dispatch (W : WalkEnv Prog cert A L fp f X Kb) (v : Core.V) (fs : L
   have hca := cellsOf_length X.loc args
   have hcr := cellsOf_length X.loc rets
   have hna' : args.length = (X.G.sig j).nargs := hca ▸ hna
-  have hcall : RL Prog L cert A fs[e] (args.map (val L fp X.loc)) (rets.map (val L fp X.loc)) := by
+  have hcall : RL Prog L R cert A fs[e] (args.map (val L fp X.loc)) (rets.map (val L fp X.loc)) := by
     rw [hname, map_val, map_val, hargs, storesOk_words hp3.book hloads hq, hcr, hnr, hna']
     exact hPost.rl
   obtain ⟨hl, hP, hreach, hrc⟩ := ih st' P k3 N hp3 hne
@@ -1849,8 +1851,8 @@ theorem runAt_words {loc : Trie ℕ} {base : ℕ} {vs : List Core.V} (h : runAt 
   simp only [List.getElem_map, frameWords, List.getElem_range, val]
   rw [runAt_sound h i (by simpa using h1)]
 
-theorem walk_ret (W : WalkEnv Prog cert A L fp f X Kb) (vs : List Core.V) (ss : List Core.Stmt) (st : CS)
-    (P : List Core.Atom) : WalkGood Prog cert A L fp f X Kb (.ret vs :: ss) st P := by
+theorem walk_ret (W : WalkEnv Prog cert A L R fp f X Kb) (vs : List Core.V) (ss : List Core.Stmt) (st : CS)
+    (P : List Core.Atom) : WalkGood Prog cert A L R fp f X Kb (.ret vs :: ss) st P := by
   intro k N hp hne hjn hcn
   obtain ⟨hr, heq⟩ := chkL_ret hne
   rw [heq]
@@ -1908,7 +1910,7 @@ end Reach
 
 section Fn
 
-variable {κ : ℕ} {L : MemoryImage κ} {G : Glob} {f : CompiledFunction} {cf : Core.Fn} {C : Cert}
+variable {κ : ℕ} {L : MemoryImage κ} {R : KeccakRows} {G : Glob} {f : CompiledFunction} {cf : Core.Fn} {C : Cert}
   {cert : FnId → Cert} {A : FnId → K → List E → List E → Prop}
   {Prog : Core.Program}
 
@@ -2034,16 +2036,12 @@ theorem atom_congr {a : Core.Atom} (h : ∀ v ∈ atomVals a, σ v = σ' v) :
     refine and_congr_right fun _ ↦ forall_congr' fun k ↦ forall_congr' fun hk ↦ ?_
     rw [h.2 _ (List.getElem_mem hk)]
   | hint => simp [Core.Atom.Holds]
-  | keccak ins outs inOdd outOdd =>
-    simp only [atomVals, List.mem_append] at h
-    have hi : ins.map σ = ins.map σ' := List.map_congr_left fun v hv ↦ h v (.inl hv)
-    have ho : outs.map σ = outs.map σ' := List.map_congr_left fun v hv ↦ h v (.inr hv)
-    simp only [Core.Atom.Holds, hi, ho]
-  | keccakMode ins outs mode =>
-    simp only [atomVals, List.mem_append] at h
-    have hi : ins.map σ = ins.map σ' := List.map_congr_left fun v hv ↦ h v (.inl hv)
-    have ho : outs.map σ = outs.map σ' := List.map_congr_left fun v hv ↦ h v (.inr hv)
-    simp only [Core.Atom.Holds, hi, ho]
+  | keccak msgs tok outs imm flags =>
+    simp only [atomVals, List.mem_append, List.mem_cons] at h
+    have hi : msgs.map σ = msgs.map σ' := List.map_congr_left fun v hv ↦ h v (.inl hv)
+    have ht : σ tok = σ' tok := h tok (.inr (.inl rfl))
+    have ho : outs.map σ = outs.map σ' := List.map_congr_left fun v hv ↦ h v (.inr (.inr hv))
+    simp only [Core.Atom.Holds, hi, ht, ho]
   | _ => simp_all [atomVals, Core.Atom.Holds]
 
 mutual

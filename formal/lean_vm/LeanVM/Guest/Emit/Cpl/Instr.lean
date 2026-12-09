@@ -25,7 +25,7 @@ The context `X` gives every symbolic immediate a word (`immVal`); a `SET` immedi
 the memory at frame `fp`, on the cells it names (a `XOR` or `MUL` as emitted, a `SET` its
 immediate's word, a slot read through the tables' base). The compiled instruction it matches
 then holds (`holds_of_instrOk`): `XOR`'s cells in any order, `MUL`'s operands in either order.
-`C6.f` reads counts by opcode; an instruction's opcode is its match's (`opOne_eq`).
+`OpCounts.f` reads counts by opcode; an instruction's opcode is its match's (`opOne_eq`).
 
 `lockstep_get`: the code matches the emitted list offset by offset, so with the code fetched
 (`Fetches`) an emitted instruction that holds runs one counted step (`runC_emitted`).
@@ -110,7 +110,7 @@ def EHolds (p : ℕ) (fp : K) : EInstr → Prop
   | .deref o1 o2 o3 m => Holds L (X.entry + p) fp (.deref o1 o2 o3 m)
   | .slot x first d => Holds L (X.entry + p) fp (.deref x (X.tblBase + first) d .cell)
   | .jump .. => False
-  | .keccak m0 m1 m2 m3 t b8 cap out mode => Holds L (X.entry + p) fp (.keccak m0 m1 m2 m3 t b8 cap out mode)
+  | .keccak .. => True
   | .fail _ => False
 
 variable {X L}
@@ -157,15 +157,11 @@ theorem holds_of_instrOk (hP : X.pows.Ok) {ins : OffsetInstruction} {e : EInstr}
     rw [Nat.eq_of_beq_eq_true h1, Nat.eq_of_beq_eq_true h2, Nat.eq_of_beq_eq_true h3, modeEq_eq hm]
     exact he
   · exact he.elim
-  · obtain ⟨⟨⟨⟨⟨⟨⟨⟨h1, h2⟩, h3⟩, h4⟩, h5⟩, h6⟩, h7⟩, h8⟩, h9⟩ := h
-    rw [Nat.eq_of_beq_eq_true h1, Nat.eq_of_beq_eq_true h2, Nat.eq_of_beq_eq_true h3, Nat.eq_of_beq_eq_true h4,
-      Nat.eq_of_beq_eq_true h5, Nat.eq_of_beq_eq_true h6, Nat.eq_of_beq_eq_true h7, Nat.eq_of_beq_eq_true h8,
-      kmodeEq_eq h9]
-    exact he
+  · exact trivial
 
 /-- A matching pair's opcode. -/
 theorem opOne_eq {ins : OffsetInstruction} {e : EInstr} (h : instrOk X ins e = true) :
-    (fun op ↦ if op = ins.toLeanIsaInstruction.opcode then 1 else 0) = (C6.one e).f := by
+    (fun op ↦ if op = ins.toLeanIsaInstruction.opcode then 1 else 0) = (OpCounts.one e).f := by
   funext op
   cases ins <;> cases e <;> simp only [instrOk] at h <;> (try exact absurd h Bool.false_ne_true) <;>
     cases op <;> rfl
@@ -208,7 +204,7 @@ theorem lockstep_get : ∀ {code : List OffsetInstruction} {E : List EInstr}, lo
 theorem runC_emitted (hP : X.pows.Ok) {prog : LeanIsaProgram} {code : List OffsetInstruction} {E : List EInstr}
     (hl : lockstep X code E = true) (hf : Fetches prog X.entry code) {p : ℕ} {e : EInstr} (he : E[p]? = some e)
     (hj : ∀ a b c, e ≠ .jump a b c) {fp : K} (hh : EHolds X L p fp e) :
-    RunC prog L ⟨addressOfIndex (X.entry + p), fp⟩ ⟨addressOfIndex (X.entry + p + 1), fp⟩ (C6.one e).f := by
+    RunC prog L ⟨addressOfIndex (X.entry + p), fp⟩ ⟨addressOfIndex (X.entry + p + 1), fp⟩ (OpCounts.one e).f := by
   obtain ⟨ins, hc, hok⟩ := lockstep_get hl he
   obtain ⟨hfe, hlt⟩ := hf p ins hc
   rw [← opOne_eq hok]
@@ -218,7 +214,7 @@ theorem runC_emitted (hP : X.pows.Ok) {prog : LeanIsaProgram} {code : List Offse
 theorem runC_emittedJump {prog : LeanIsaProgram} {code : List OffsetInstruction} {E : List EInstr}
     (hl : lockstep X code E = true) (hf : Fetches prog X.entry code) {p oc od of : ℕ}
     (he : E[p]? = some (.jump oc od of)) {fp : K} {r : Registers K} (hh : JumpsTo L (X.entry + p) fp oc od of r) :
-    RunC prog L ⟨addressOfIndex (X.entry + p), fp⟩ r (C6.one (.jump oc od of)).f := by
+    RunC prog L ⟨addressOfIndex (X.entry + p), fp⟩ r (OpCounts.one (.jump oc od of)).f := by
   obtain ⟨ins, hc, hok⟩ := lockstep_get hl he
   rw [jump_eq hok] at hc hok
   obtain ⟨hfe, hlt⟩ := hf p _ hc

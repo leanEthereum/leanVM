@@ -107,7 +107,15 @@ theorem heapK_params {Cf : CFun} (hk : HeapK Cf) : Cf.fn.params = (List.range Cf
   | m1 hok _ _ _ _ _ =>
     unfold heapOk at hok; simp only [Bool.and_eq_true] at hok
     rw [List.range_eq_range']; exact paramsN_eq _ 0 hok.1.1.1
-  | c hok _ _ _ => exact hok.params
+  | c hok _ _ _ _ _ => exact hok.params
+
+/-- Every atom of a core function's body is of its heap check's kind. -/
+theorem heapK_kind {Cf : CFun} (hk : HeapK Cf) (a : Atom) : Cf.H.kindOk a = true := by
+  cases hk with
+  | m1 _ _ hstr0 _ _ _ =>
+    simp only [Bool.and_eq_true] at hstr0
+    exact HCert.kindOk_of_wordOnly hstr0.1.2 a
+  | c _ _ _ _ _ hwo => exact HCert.kindOk_of_wordOnly hwo a
 
 theorem fwdOff_spec {X : AlignCtx} {i t o : ℕ} (h : X.fwdOff i t = some o) : X.entry + i < t ∧ o = t - X.entry := by
   unfold AlignCtx.fwdOff at h
@@ -533,7 +541,7 @@ theorem core_jfall {img : MemoryImage κ} (hκ : κ ≤ 28) {Cf : CFun} {code : 
           (b := cs.map Ev.atom) (by simpa [List.append_assoc] using hy) with h | ⟨e, he, hwe⟩
       · exact h
       · obtain ⟨b, hb', rfl⟩ := List.mem_map.mp he
-        exact absurd hwe (no_writes_of_stopL (hcs b hb'))
+        exact absurd hwe.2 (no_writes_of_stopL (hcs b hb'))
     exact hev y (writtenC_noAtom (e := Ev.inK c) (fun a h ↦ by cases h) (fun f a r h ↦ by cases h)
       (writtenC_noAtom (e := Ev.skip f args) (fun a h ↦ by cases h) (fun f a r h ↦ by cases h) h2))
   | ite c zb nb =>
@@ -1433,7 +1441,7 @@ theorem nzr_hnz {img : MemoryImage κ} (hκ : κ ≤ 28) {K : Mode.Cert} {Cf : C
     simp only [Bool.and_eq_true, List.contains_iff_mem] at ho'
     obtain ⟨hu, hr⟩ := ho'
     have hw := hH.2.w o hu
-    obtain ⟨v, hv, hv0⟩ := hres s ⟨hs, Mem.le_refl _, rfl, rfl, rfl⟩ (.nz o) hr hw
+    obtain ⟨v, hv, hv0⟩ := hres s ⟨hs, Mem.le_refl _, rfl, rfl, rfl, rfl, rfl⟩ (.nz o) hr hw
     exact ⟨v, rdE_of_get hκ hs.agree hv hv0, hv0⟩
 
 /-- `main`'s own precondition at the constant cell `g^o`, `o` an entry cell of its frame `0`, written. -/
@@ -1476,11 +1484,12 @@ theorem heapRd_pair {img : MemoryImage κ} (hκ : κ ≤ 28) {Cf : CFun} {code :
     (hW : ∀ x, WrittenC Cf.sigOf Cf.H rd σ (Cf.fn.params.map σ) pre x → WrK s.mem x)
     (hhd : (Cf.d.2.2.lookup (Cf.X.entry + i)).getD [] = Mode.hintsAt Cf.frame.hints (Cf.frame.entry + i))
     (hs : Fine (refMem img) s) (hm : Moves (refMem img) s s1)
-    (e1 : (Mode.hintsAt Cf.frame.hints (Cf.frame.entry + i)).foldlM (Prover.Exec.runHint C) s = .ok s1) :
+    (e1 : (Mode.hintsAt Cf.frame.hints (Cf.frame.entry + i)).foldlM (Prover.Exec.runHint C) s = .ok s1)
+    (hkd : ∀ a, Cf.H.kindOk a = true) :
     HeapRd s1 (.deref a o c .cell) := by
   obtain ⟨as, dv, pv, off, hpairs, hcell, -, hmem, hwr⟩ := pair_readC hpair hpos hci hO hj hwp hrw
   have hwk : WrK s1.mem (cellAt σ pv off) := by
-    rcases hwr with h | ⟨a', ha', hfa', hma, hwa⟩
+    rcases hwr (hkd _) with h | ⟨a', ha', hfa', hma, hwa⟩
     · exact (hW _ h).mono hm.le
     · rw [hhd] at hpairs
       exact flow_wrk hκ e1 hs hm hpairs ha' hfa'
@@ -1500,7 +1509,7 @@ theorem heapRd_pair {img : MemoryImage κ} (hκ : κ ≤ 28) {Cf : CFun} {code :
 
 /-- **A fall-through's writes**: a cell the pairing says the path has written by the next position
 (`pair_fallC`) is written after the step: by the path before it (`hW`), by a hint's flow (`flow_wrk`), or as a
-store's heap cell (`StoreW`). -/
+data store's heap cell (`StoreW`). -/
 theorem fall_wrk {img : MemoryImage κ} (hκ : κ ≤ 28) {Cf : CFun} {code : List OffsetInstruction} {C : Ctx}
     {s s1 s' : St} {i : ℕ} {σ : Val} {rd : Reader} {pre evs es : List Ev} {vs : List V} {as : List Atom} {y : K}
     (hi : i < code.length) (hsmall : SmallOps code[i]) (hσ : HonF img Cf s.fp σ)
@@ -1512,7 +1521,7 @@ theorem fall_wrk {img : MemoryImage κ} (hκ : κ ≤ 28) {Cf : CFun} {code : Li
     (hs : Fine (refMem img) s) (hm : Moves (refMem img) s s1) (hle' : s1.mem ≤ s'.mem) (hfp' : s'.fp = s.fp)
     (hf' : Fine (refMem img) s')
     (e1 : (Mode.hintsAt Cf.frame.hints (Cf.frame.entry + i)).foldlM (Prover.Exec.runHint C) s = .ok s1)
-    (hstw : StoreW Cf.frame code i s')
+    (hstw : StoreW Cf.frame code i s') (hSST : has Cf.frame.S i = true → has Cf.frame.ST i = false)
     (hy : WrittenC Cf.sigOf Cf.H rd σ (Cf.fn.params.map σ) pre y ∨
       (∃ a ∈ as, flowAtom a = true ∧ Ev.atom a ∈ evs ∧ Writes σ a y) ∨
       ∃ (o1 o2 o3 : ℕ) (dv pv : V) (off : ℕ), code[i]? = some (.deref o1 o2 o3 .cell) ∧ hasP Cf.frame.S i = true ∧
@@ -1523,7 +1532,8 @@ theorem fall_wrk {img : MemoryImage κ} (hκ : κ ≤ 28) {Cf : CFun} {code : Li
   · rw [hhd] at hpairs
     exact (flow_wrk hκ e1 hs hm hpairs ha' hfa' (fun q hq ↦ hσ.ptr _ _ hb a q
       (List.mem_append_right _ (List.mem_append_left _ hma)) hq) hwa).mono hle'
-  · obtain ⟨p, x, hp, hx, hw⟩ := hstw o1 o2 o3 hci (by rw [has_hasP]; exact hS)
+  · have hS' : has Cf.frame.S i = true := by rw [has_hasP]; exact hS
+    obtain ⟨p, x, hp, hx, hw⟩ := hstw.1 o1 o2 o3 hci hS' (hSST hS')
     simp only [cellsAt, Bool.and_eq_true, Nat.beq_eq] at hcell
     obtain ⟨⟨hloc, hoff⟩, -⟩ := hcell
     rw [List.getElem?_eq_getElem hi, Option.some.injEq] at hci
@@ -1671,10 +1681,10 @@ theorem post_wrk {img : MemoryImage κ} (hκ : κ ≤ 28) {G : Mode.Sig} {h : HS
     split at hrq
     · rename_i q hq
       obtain rfl := of_decide_eq_true hrq
-      rw [hrd, ← hos] at hpa
+      rw [← hos] at hpa
       exact pw_slotX (s := Mode.stOf m' fp) hκ ham' hq (hSE hmS)
         (Mode.PW.mono (s := Mode.stOf m fp) (s' := Mode.stOf m' fp) hm' rfl (hPL r' hr'))
-        y ⟨a, ha', hpa⟩
+        y ⟨a, ha', PtrSet.of_read hrd hpa⟩
     · cases hrq
   · -- a run at a cell's word, one of the guaranteed runs over one pointer base (`rngQIn`)
     obtain ⟨r', hr', hrq⟩ := List.any_eq_true.mp (hpostQ p hp)
@@ -1685,36 +1695,12 @@ theorem post_wrk {img : MemoryImage κ} (hκ : κ ≤ 28) {G : Mode.Sig} {h : HS
       (Mode.RW.mono (s := Mode.stOf m fp) (s' := Mode.stOf m' fp) hm' rfl (hR.2.2.1 r' hr'))
       y ⟨w', hw', hrs⟩
 
-/-- **The cell `derIdx` finds** is the one asked for, at the index it returns. -/
-theorem derIdx_some : ∀ {l : List CCell} {x : CCell} {k : ℕ}, derIdx l x 0 = some k → ∃ c, l[k]? = some c ∧ c.beq x = true := by
-  suffices h : ∀ {l : List CCell} {x : CCell} {i k : ℕ}, derIdx l x i = some k → i ≤ k ∧
-      ∃ c, l[k - i]? = some c ∧ c.beq x = true by
-    intro l x k hk
-    simpa using (h hk).2
-  intro l
-  induction l with
-  | nil => intro x i k h; cases h
-  | cons c l ih =>
-    intro x i k h
-    simp only [derIdx] at h
-    cases hb : c.beq x with
-    | true =>
-      rw [hb, Bool.cond_true, Option.some.injEq] at h
-      subst h
-      exact ⟨le_rfl, c, by simp, hb⟩
-    | false =>
-      rw [hb, Bool.cond_false] at h
-      obtain ⟨hle, c', hc', hb'⟩ := ih h
-      refine ⟨by omega, c', ?_, hb'⟩
-      rw [show k - i = (k - (i + 1)) + 1 by omega, List.getElem?_cons_succ]
-      exact hc'
-
 /-- **A callee's entry facts at a call through `fitB`**, its ghost slots the caller's pointer bases (`hpArgOk`): the
 callee frame's entry cells written, its preconditions at the call's words and its ghosts' (`gargsW`) from the
 caller's writes `hW` and the words in the reference, its termination facts and the jump table's run. -/
 theorem entry_fitB {img : MemoryImage κ} (hκ : κ ≤ 28) {Cf : CFun} {G : Mode.Sig} {E0 : Mode.Env} {f : FnId}
     {args rets : List V} {σ : Val} {rd : Reader} {pre es evs : List Ev} {vs : List V} {s s' : St}
-    (hf' : Fine (refMem img) s') (hle : s.mem ≤ s'.mem) (hu : s'.mem.used ≤ 2 ^ κ) (hentry : EntryFr img G s')
+    (hf' : Fine (refMem img) s') (hle : s.mem ≤ s'.mem) (hu : s'.mem.used ≤ 2 ^ κ) {T : TSig} (hentry : EntryFr img G T s')
     (hwsE : ∀ b < args.length + rets.length, Rd img s'.fp (2 + b) = some (slotW ((args ++ rets).map σ) b))
     (hk1 : Rd img s'.fp 1 = some (ofK (g ^ s.fp))) (hG1 : 1 ∈ G.entry)
     (hentw : ∀ o ∈ Cf.frame.sig.entry, s.mem.written (s.fp + o) = true) (hσ : HonF img Cf s.fp σ)
@@ -1769,8 +1755,8 @@ theorem entry_fitB {img : MemoryImage κ} (hκ : κ ≤ 28) {Cf : CFun} {G : Mod
     intro q d hqd hq1 h2 hqn
     obtain ⟨ks, c, hks, hc, hget⟩ := hGL.2 _ _ (List.getElem?_idxOf hqd)
     have hqb : Nat.beq q 1 = false := Bool.eq_false_iff.mpr fun h ↦ hq1 (Nat.eq_of_beq_eq_true h)
-    simp only [ghostW, hqb, Bool.cond_false, Option.bind_eq_some_iff] at hc
-    obtain ⟨a, ha, hm⟩ := hc
+    simp only [ghostW, hqb, Bool.cond_false, Option.bind_eq_some_iff, Option.map_eq_some_iff] at hc
+    obtain ⟨a, ha, n, hn, rfl⟩ := hc
     have harg := keyOk_get hks ha
     -- the argument's cell, a precondition of the callee
     have hpc := hGpb (q, d) hqd
@@ -1787,29 +1773,15 @@ theorem entry_fitB {img : MemoryImage κ} (hκ : κ ≤ 28) {Cf : CFun} {G : Mod
     rw [CCell.addrW, hval] at hWc
     obtain ⟨x, hxn, hxw⟩ := names_wrk hWc
     refine ⟨x, by rw [hsa]; exact hxn, hxw, ?_⟩
+    -- the word there, the caller's value the `load` names
+    have hL2 := hpValS_rd hp htop hb hh hn
+    rw [hrd] at hL2
     have hx := hxn.1
     rw [Mode.limb_mul_ofK] at hx
-    cases hn : hpValS Cf.pows Cf.fn.body a d with
-    | some n =>
-      -- the word there, the caller's value the `load` names
-      rw [hn, Option.some.injEq] at hm
-      subst hm
-      have hL2 := hpValS_rd hp htop hb hh hn
-      rw [hrd] at hL2
-      simp only [addressOfIndex] at hL2
-      rw [slotW_app_get (List.length_map _) (by simpa using hget), wordNf_val hp htop hb hh,
-        ← readD_ref hκ hxn.2, ← hx, hL2]
-      rfl
-    | none =>
-      -- the word there, the value `DB + k` of the cell `ders[k]` (`DerR`)
-      rw [hn, Option.map_eq_some_iff] at hm
-      obtain ⟨k, hk, rfl⟩ := hm
-      obtain ⟨c0, hc0, hbeq⟩ := derIdx_some hk
-      rw [CCell.beq_eq hbeq] at hc0
-      rw [slotW_app_get (List.length_map _) (by simpa using hget), valW_baseC, hσ.derw k _ hc0,
-        ← readD_ref hκ hxn.2, ← hx]
-      congr 2
-      simp [CCell.addrW, CCell.valW, prodW, vw, addressOfIndex, Mode.limb_mul_ofK]
+    simp only [addressOfIndex] at hL2
+    rw [slotW_app_get (List.length_map _) (by simpa using hget), wordNf_val hp htop hb hh,
+      ← readD_ref hκ hxn.2, ← hx, hL2]
+    rfl
   refine ⟨fun o ho ↦ hentry.w o (foldlT_nil_get ho), fun o x hx ↦ (by rw [trieNil_get rfl] at hx; cases hx),
     fun o hx ↦ (by rw [trieNil_get rfl] at hx; cases hx), fun p hp ↦ (by cases hp), fun m hm' ↦ ?_,
     fun r hr ↦ ?_, fun p hp ↦ ?_, fun p hp ↦ (by cases hp), fun c a b hx ↦ (by rw [trieNil_get rfl] at hx; cases hx),
@@ -1926,8 +1898,8 @@ theorem entry_fitB {img : MemoryImage κ} (hκ : κ ≤ 28) {Cf : CFun} {G : Mod
         (fun x hx ↦ hW x (hrpreR q' hq2 x hx)) fun x hx ↦ ?_
       obtain ⟨a, ha, hpa⟩ := hx
       refine hW x (hrptr x (Or.inr ⟨p', hp', a, ?_⟩))
-      rw [← hpq, ← hos, hrd]
-      exact ⟨ha, hpa⟩
+      rw [← hpq, ← hos]
+      exact ⟨ha, PtrSet.of_read hrd.symm hpa⟩
     · cases hrq
 
 /-- **A call's split, and the callee frame**: the path's events at a call's position are the events up to the
@@ -1984,7 +1956,7 @@ theorem resume_wrk {img : MemoryImage κ} (hκ : κ ≤ 28) {Cf : CFun} {C : Ctx
     (hW : ∀ x, WrittenC Cf.sigOf Cf.H rd σ (Cf.fn.params.map σ) pre x → WrK s.mem x)
     (hW' : ∀ x, WrittenC Cf.sigOf Cf.H rd σ (Cf.fn.params.map σ) (pre ++ evs) x →
       WrittenC Cf.sigOf Cf.H rd σ (Cf.fn.params.map σ) pre x ∨ ∃ a ∈ as, flowAtom a = true ∧ Ev.atom a ∈ evs ∧ Writes σ a x)
-    (hcs : ∀ a ∈ cs, stopL a = false) (hcall : EvW Cf.sigOf rd σ (.call f args rets) y → WrK m' y)
+    (hcs : ∀ a ∈ cs, stopL a = false) (hcall : EvW Cf.sigOf Cf.H rd σ (.call f args rets) y → WrK m' y)
     (hy : WrittenC Cf.sigOf Cf.H rd σ (Cf.fn.params.map σ) (pre ++ evs ++ Ev.call f args rets :: cs.map Ev.atom) y) :
     WrK m' y := by
   rcases writtenC_append hy with h | ⟨e, he, hwe⟩
@@ -1995,7 +1967,7 @@ theorem resume_wrk {img : MemoryImage κ} (hκ : κ ≤ 28) {Cf : CFun} {C : Ctx
   rcases List.mem_cons.mp he with rfl | he
   · exact hcall hwe
   · obtain ⟨a, ha, rfl⟩ := List.mem_map.mp he
-    exact absurd hwe (no_writes_of_stopL (hcs a ha))
+    exact absurd hwe.2 (no_writes_of_stopL (hcs a ha))
 
 end
 

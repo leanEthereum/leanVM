@@ -53,6 +53,8 @@ HEAPC = {
     'shared_selector_tables': "a bound between monomials from its dispatch on a product, which no arm's root gives",
     'verify_keccak': "a table of runs at words, for the runs a callee's `postQ` promotes at a load",
     'verify_bus_gkr': 'kind 18 `lv = 1` with `Q` inside `R` by coverage bounds (as kind 6), not only by a `subR`',
+    'claim_list_chain': "a run needed among the last cells of a run made up below a strided run's bound (`ptsIn`), "
+                        'residues split at a constant (`runOkC`), a cell of a made-up run at a call (`der`)',
 }
 
 import fnrules  # noqa: E402
@@ -504,6 +506,21 @@ class Gen:
             m = self.member(st, c, R, r, w[2], q, ctx, 0, False)
             if m is None:
                 m = self.sub(st, c, R, r, w[2], q)
+            out.append(m)
+        elif k == 'evs':
+            # the points `Q·g^t`, `t < k`, of events `n..n+k-1`: a heap hint's, whose run row is `(Q, 1, 0, k)`
+            n, kk, res = w[1], w[2], w[3]
+            refs = {st.rw.get(n + t) for t in range(kk)}
+            ref = refs.pop() if len(refs) == 1 else None
+            Q = st.sc.get(n)
+            if ref is None or ref[0] != 'R' or Q is None:
+                raise Unsup('evs')
+            R, r = C.evsR(Q, kk), ref[1]
+            if self.rows['R'][r][:4] != (self.cell(Q), 1, 0, kk):
+                raise Unsup('evs-row')
+            m = self.member(st, c, R, r, res, q, ctx, 0, False)
+            if m is None:
+                m = self.sub(st, c, R, r, res, q)
             out.append(m)
         else:
             raise Unsup('wit:' + k)
@@ -1297,9 +1314,11 @@ class Gen:
                 sel_rows[j] = self.row('E', (x, self.cell(((), j)), scope(q, q + 1, q)))
                 self.emit(q, kind=K.CONST, lv=1, r1=sel_rows[j], J=x, c=j, X=scope(q, q + 1, q))
             sj = C.condSt(mx, j, st.cd, st)
-            if (sj.n, sj.nr) != (st.n, st.nr):
-                # an earlier dispatch's arm's guarantees on this selector (`condSt`): no row holds them
-                raise Unsup('disp-cond')
+            # the arm's witnesses number the callee's guarantees after an earlier dispatch's arm's on this selector
+            # (`condSt`): no row holds the latter, so the arm is walked without them (a witness naming one fails)
+            cn, cnr = sj.n, sj.nr
+            if (cn, cnr) != (st.n, st.nr):
+                sj = st.copy()
             ga, gsl = self.ghosts(G, g, args)
             its = []
             wsj = Wits(ws)
@@ -1313,9 +1332,9 @@ class Gen:
                 d = bhi[1]
                 Qj = C.abArmR(j, blk)
                 w0 = ws[i] if i < len(ws) else None
-                if w0 is not None and w0[0] == 'run' and w0[1] >= st.nr and not w0[2]:
+                if w0 is not None and w0[0] == 'run' and w0[1] >= cnr and not w0[2]:
                     # the callee's guarantee run `z`, covering the arm's run by constant bounds
-                    z = w0[1] - st.nr
+                    z = w0[1] - cnr
                     gR = C.instR(ma + C.monos(st.env, rets), G.postR[z]) if z < len(G.postR) else None
                     if gR is None or gR[0] != Qj[0] or gR[1] != Qj[1] or gR[2][0] or gR[3][0] or \
                             gR[2][1] > 0 or gR[3][1] < Qj[3][1]:
@@ -1326,15 +1345,15 @@ class Gen:
                 serials = [w[1] if w[0] == 'ev' else None for w in ws[i + 1:i + 1 + Qj[3][1]]] \
                     if C.constR(Qj) else []
                 if w0 is not None and w0[0] == 'pts' and C.constR(Qj) and Qj[2][1] == 0 and serials and \
-                        all(u is not None and u >= st.n for u in serials):
+                        all(u is not None and u >= cn for u in serials):
                     npts = Qj[3][1]
                     msj0 = ma + C.monos(st.env, rets)
                     zs = []
                     for u in range(npts):
                         c = C.cshift(bq, bS * u)
                         z = next((z for z, cc in enumerate(G.post) if C.instC(msj0, cc) == c), None)
-                        if z is None or serials[u] is None or serials[u] < st.n:
-                            raise Unsup('disp-ab-pts', j, t, u, c, z, serials, st.n, ws[i:i + 1 + n])
+                        if z is None or serials[u] is None or serials[u] < cn:
+                            raise Unsup('disp-ab-pts', j, t, u, c, z, serials, cn, ws[i:i + 1 + n])
                         zs.append(z)
                     arm_pts.append((t, zs))
                     i += 1 + npts

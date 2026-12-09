@@ -191,7 +191,7 @@ noncomputable def codeStepK (Cf : CFun) (E : Mode.Env) (ml : List (ℕ × ℕ)) 
     (fun _ _ _ ↦ FK.andK (pNone p) (FK.natF (Nat.succ i) fun j ↦ k j none))
     (fun o1 o2 o3 m ↦ FK.andK (pNone p) (FK.natF (Nat.succ i) fun j ↦ derefK J o1 o2 o3 m (k j)))
     (fun oc od of ↦ FK.andK (jumpK Cf E ml dl jc i p oc od of) (FK.natF (Nat.succ i) fun j ↦ k j none))
-    (fun _ _ _ _ _ _ _ _ _ ↦ FK.andK (pNone p) (FK.natF (Nat.succ i) fun j ↦ k j none))
+    (fun _ _ _ _ _ _ _ _ _ _ _ _ ↦ FK.andK (pNone p) (FK.natF (Nat.succ i) fun j ↦ k j none))
 
 /-- The walk over the instructions `l`, then `k`. -/
 noncomputable def codeC (Cf : CFun) (E : Mode.Env) (ml : List (ℕ × ℕ)) (dl : List (V × ℕ × List ℕ × List ℕ))
@@ -260,7 +260,7 @@ theorem dspLens_eqK (body : List Stmt) : stmtsFold dspLenS body [] = dspLens bod
 /-- `callJ` of an instruction the walk has passed, one dispatch on it. -/
 noncomputable def callJK (Cf : CFun) (ins : OffsetInstruction) : Bool :=
   OffsetInstruction.casesOn (motive := fun _ ↦ Bool) ins (fun _ _ _ ↦ true) (fun _ _ _ ↦ true) (fun _ _ _ ↦ true)
-    (fun _ _ _ _ ↦ true) (fun a b c ↦ callJ Cf (.jump a b c)) (fun _ _ _ _ _ _ _ _ _ ↦ true)
+    (fun _ _ _ _ ↦ true) (fun a b c ↦ callJ Cf (.jump a b c)) (fun _ _ _ _ _ _ _ _ _ _ _ _ ↦ true)
 
 theorem callJK_eq (Cf : CFun) (ins : OffsetInstruction) : callJK Cf ins = callJ Cf ins := by
   cases ins <;> rfl
@@ -297,9 +297,11 @@ theorem walkJ_spec (Cf : CFun) : ∀ (l : List OffsetInstruction) (a b : Option 
         (∀ ins ∈ pre, callJ Cf ins = true) ∧ tailJ2 Cf oc od of oc' od' of' = true
   | [], a, b, _, h => by
     change finJ Cf a b = true at h
-    match a, b, h with
-    | some (.jump oc od of), some (.jump oc' od' of'), h =>
-      exact ⟨[], oc, od, of, oc', od', of', rfl, fun _ h ↦ absurd h List.not_mem_nil, h⟩
+    -- `cases`, not a term `match`: the latter's missing-case analysis splits the `KECCAK` flags.
+    rcases a with _ | ⟨_ | _ | _ | _ | ⟨oc, od, of⟩ | _⟩ <;> rcases b with _ | ⟨_ | _ | _ | _ | ⟨oc', od', of'⟩ | _⟩ <;>
+      first
+      | exact ⟨[], oc, od, of, oc', od', of', rfl, fun _ h ↦ absurd h List.not_mem_nil, h⟩
+      | exact absurd h Bool.false_ne_true
   | x :: l, a, b, hab, h => by
     change FK.andK (Option.rec (motive := fun _ ↦ Bool) true (callJK Cf) a) (walkJ Cf l (finJ Cf) b (some x)) = true
       at h

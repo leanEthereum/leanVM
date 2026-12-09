@@ -70,7 +70,19 @@ def signatures(fresh=()):
         else:
             need.append(k)
     if need:
-        raise SystemExit('sigc: no contract written or in its rule file (fn/<f>.py CONTRACTS) for: ' + ', '.join(sorted(need)))
+        genfiles.keep_going('sigc: no contract written or in its rule file (fn/<f>.py CONTRACTS) for: '
+                            + ', '.join(sorted(need)))
+        # left as written, or with the frame layout's cells alone: its proofs fail until its contract is given
+        nf = len(C.split_top(next(iter(old.values()))))
+        for n, f in D['fns'].items():
+            if f['ns'] in need:
+                if f['ns'] in old:
+                    out[n] = old[f['ns']]
+                else:
+                    e, sf, r = D['fsig'][f['entry']]
+                    lst = lambda xs: '[' + ', '.join(str(x) for x in xs) + ']'
+                    out[n] = ', '.join([lst(e), 'none' if sf is None else '(some %d)' % sf, '[]', '[]', '[]', lst(r)]
+                                       + ['[]'] * (nf - 6))
     return out, kept
 
 

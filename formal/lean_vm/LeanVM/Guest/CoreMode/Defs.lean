@@ -279,6 +279,9 @@ structure HSig where
   nv : List ℕ := []
   postN : List CCell := []
   postRN : List CRun := []
+  /-- The entries holding a `KECCAK` token rather than a word: `(f, i)`, entry `i` of the field coded `f` (`0` `pre`,
+  `1` `preR`, `2` `preP`, `3` `post`, `4` `postR`, `5` `postP`; `HSig.view`). -/
+  tk : List (ℕ × ℕ) := []
   deriving DecidableEq, Repr, Inhabited
 
 /-- `(l.lookup f).getD {}`, by the recursor on `Nat.beq` (`sigLookup_eq`). -/
@@ -319,6 +322,9 @@ structure HArm where
   hvs : List ℕ := []
   eqs : List ℕ := []
   dups : List ℕ := []
+  /-- The token pass's witnesses (`HCert.callsT`, `HCert.retsT`). -/
+  callsT : List (List Wit) := []
+  retsT : List (List Wit) := []
   deriving Repr, Inhabited
 
 /-- **A function's heap certificate**: its signature; its reads, by the word's value number `d`,
@@ -357,12 +363,23 @@ structure HCert where
   read of every arm. -/
   sel : ℕ := 0
   arms : List HArm := []
+  /-- The values holding a `KECCAK` token, by value number: a `load` of one is a token's read or store
+  (`CoreMode.TokC`). -/
+  tv : List ℕ := []
+  /-- The kind of the facts the pass tracks: words (`false`) or tokens (`true`); a generated certificate is a
+  word's, its token pass `HCert.atK true` (`HeapTok.lean`). -/
+  tok : Bool := false
+  /-- The token pass's witnesses of the calls' callee preconditions and of the returns' guarantees, as `calls` and
+  `rets`. -/
+  callsT : List (List Wit) := []
+  retsT : List (List Wit) := []
   deriving Repr, Inhabited
 
 /-- **The certificate of arm `a`** of a split: its per-arm parts, the shared ones `H`'s, no split. -/
 def HCert.arm (H : HCert) (a : HArm) : HCert :=
   { sig := H.sig, reads := a.reads, res := H.res, calls := a.calls, rets := a.rets, divs := a.divs, hvs := a.hvs,
-    gargs := H.gargs, eqs := a.eqs, fas := H.fas, ders := H.ders, dups := a.dups }
+    gargs := H.gargs, eqs := a.eqs, fas := H.fas, ders := H.ders, dups := a.dups, tv := H.tv, tok := H.tok,
+    callsT := a.callsT, retsT := a.retsT }
 
 /-- A value's number, `n` for `V.n n`. -/
 def vnum (v : V) : Option ℕ := bif v.path.isEmpty && Nat.beq v.tag 0 then some v.idx else none

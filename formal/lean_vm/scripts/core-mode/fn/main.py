@@ -1,26 +1,53 @@
-"""`main`'s rules: its long loop `main_loop2`'s contract, and its checks in windows of its own sizes (`windows.py`)."""
+"""`main`'s rules: its loops' contracts (`main_loop0` to `main_loop4`), and its checks in windows of its own sizes (`windows.py`)."""
 from sigseed import sig, cell, num, ex, run
-
-# its read of `da_digests` at the hinted `da_pick`, range checked below `n_children + 1` (`rcpts`)
-FEATURES = {'main': [{'rcpts'}]}
+from fnrules import guest_const, lean_def_at
 
 # instructions per code window (`core.py`), per pairing window (`pair.py`), per frame walk window (`frame_gen.py`)
 CORE_WIN = {'main_loop2': 6144}
 PAIR_WIN = {'main_loop2': 16384}
 FRAME_WIN = {'main_loop2': 4000}
 
-# `main_loop0(xd, bound, table, n_g, byte_bits)` and `main_loop1`, over the duplicate slots of the leanXMSS and the
-# leanSPHINCS table: from `xd` to `bound`, the claims `table * (n_g * xd)^6`, `CLAIM_CELLS = 6` cells each, written,
-# and the byte table `byte_bits[g^v]`, `v < 256`, read (`claim_tails`)
-DUP = sig(range(7), 7, [], preR=[run(cell(0, [(6, 1)]), num(0), num(256), 1, 0)],
-          term=['(%s, %s)' % (ex(2), ex(3))],
-          postL=[run(cell(0, [(4, 1), (5, 6)]), ex(2), ex(3), 6, d) for d in range(6)])
+_CC = guest_const('CLAIM_CELLS')
+
+
+def _dup(o_tab, o_cov):
+    """`main_loop0`, `main_loop1` `(x, n, table, cover)`: from `x` to `n`, the claims `table·(cover·x)^CLAIM_CELLS`
+    hinted, `CLAIM_CELLS` cells each."""
+    return sig(range(6), 6, [], term=['(%s, %s)' % (ex(2), ex(3))],
+               postL=[run(cell(0, [(o_tab, 1), (o_cov, _CC)]), ex(2), ex(3), _CC, d) for d in range(_CC)])
 
 # `main_loop2(xi, bound, lx_slots_g, cover, lx_table)`: from `xi` to `bound`, the claims below `lx_slots_g` in
-# `lx_table`, `CLAIM_CELLS = 6` cells each
-CONTRACTS = {'main_loop0': DUP, 'main_loop1': DUP,
-             'main_loop2': sig(range(7), 7, [], preR=[run(cell(0, [(6, 1)]), num(0), ex(4), 6, d) for d in range(6)],
+# `lx_table`, `CLAIM_CELLS` cells each
+CONTRACTS = {'main_loop0': _dup(4, 5), 'main_loop1': _dup(4, 5),
+             'main_loop2': sig(range(7), 7, [], preR=[run(cell(0, [(6, 1)]), num(0), ex(4), _CC, d) for d in range(_CC)],
+                               term=['(%s, %s)' % (ex(2), ex(3))]),
+             # `main_loop3(xj, bound, lean_sphincs_slots_g, sp_cover, n_raw_x, lean_sphincs_table, byte_bits)`: the
+             # same over the leanSPHINCS table
+             # and `byte_bits[g^v] = v` for each byte `v`, read at hinted bytes' exponents
+             'main_loop3': sig(range(9), 9, [], preR=[run(cell(0, [(7, 1)]), num(0), ex(4), _CC, d) for d in range(_CC)]
+                               + [run(cell(0, [(8, 1)]), num(0), num(guest_const('SP_BYTE_VALUES')), 1, 0)],
                                term=['(%s, %s)' % (ex(2), ex(3))])}
+
+
+def _kids():
+    """`main_loop4(xc, n, written, lx_table, cover, lx_slots_g, lean_sphincs_table, sp_cover, lean_sphincs_slots_g,
+    child_carried, da_digests, iv_0, iv_1, child_pi, g_squares, child_fresh)`: from `xc` to `n`, with `written[xc]`
+    and both tables' claims below their slots, `CLAIM_CELLS` cells each, and `verify_sub`'s exponent table at
+    `g_squares`; it writes each child's count `written[xc·g]`, its `DEFER_STMT_CELLS` carried cells, its two DA
+    digest cells, its two statement digest cells and its `DEFER_SIZE` fresh cells."""
+    cc, ds, dz = guest_const('CLAIM_CELLS'), guest_const('DEFER_STMT_CELLS'), guest_const('DEFER_SIZE')
+    g = cell(0, [(16, 1)])
+    tab = lambda o, hi: [run(cell(0, [(o, 1)]), num(0), ex(hi), cc, d) for d in range(cc)]
+    out = lambda o, s: [run(cell(0, [(o, 1)]), ex(2), ex(3), s, d) for d in range(s)]
+    return sig(range(18), 18, [], pre=[cell(0, [(2, 1), (4, 1)]), g],
+               preR=tab(5, 7) + tab(8, 10)
+               + [run(g, num(0), num(lean_def_at('B1/Bits/Tables.lean', 'expTabN')), 1, 0),
+                  run(g, num(1), num(34), 1, 2 ** 64 - 2)],
+               term=['(%s, %s)' % (ex(2), ex(3))],
+               postR=[run(cell(0, [(4, 1)]), ex(2), ex(3), 1, 1)] + out(11, ds) + out(12, 2) + out(15, 2) + out(17, dz))
+
+
+CONTRACTS['main_loop4'] = _kids()
 
 
 # ---- its counts (`scripts/count`)
@@ -71,8 +98,7 @@ def count_parts(g, OPS):
                     '    (B2C.plumbOf (omJ.getD i 0 + 1)).pmax.getD (B2C.opIdx op) 0 == (omT op).getD i 0)' % len(vsJ)]),
         dict(mod='MvCountData', key=2, out=out,
              head=(1, 'The instruction counts of `main`\'s `da_verify`\'s and `claim_list_digest`\'s callees, per opcode.',
-                   'public import LeanVM.Guest.Count.StaticV\npublic import LeanVM.Guest.B1.Da.VerifyDefs\n'
-                   'public import LeanVM.Guest.B1.Digest.ClaimList\n'),
+                   'public import LeanVM.Guest.Count.StaticV\npublic import LeanVM.Guest.B1.Da.VerifyDefs\n'),
              names=['/-- The functions whose frames the counts weigh. -/\ndef mvOmNames : List FnId := %s\n'
                     % fnrules.fn_ids(mvJ),
                     '/-- Their core indices. -/\ndef mvOmJ : List ℕ := %s\n' % lst(g.by[n] for n in mvJ)],
@@ -140,10 +166,8 @@ def _deployed(W):
         om5, ccA, ccS, vst = l5_parts(W.C, k)
         # `Budget.l5C`: `main_loop4`'s frame, two claim lists' constants, the statement's digest.
         l5C = om5 + 2 * ccA + st('statement_digest')
-        # `Budget.mainInstrs`: no charge per declared claim, a coverage slot's the largest of the claim lists'
-        # slope and the duplicate slots' loops (a slot holds a declared claim or a duplicate)
-        instrs[lop] = ([W.g.pm[1][k] + st('exponent_tables') + st('statement_digest') + jt + 2 * clA, 0,
-                        max(clS, lpc(lp[0]), lpc(lp[1])), lpc(lp[2]), lpc(lp[3]), dvA, dvR, dvP, l5C + aggC + aggD, ccS], vst)
+        instrs[lop] = ([W.g.pm[1][k] + st('exponent_tables') + st('statement_digest') + jt + 2 * clA, clS,
+                        lpc(lp[0]) + lpc(lp[1]), lpc(lp[2]), lpc(lp[3]), dvA, dvR, dvP, l5C + aggC + aggD, ccS], vst)
     return words, instrs
 
 
@@ -208,7 +232,6 @@ OWN = [
     'LeanVM/Guest/Budget/MainCount.lean',
     'LeanVM/Guest/Budget/MainExact.lean',
     'LeanVM/Guest/Budget/Instrs.lean',
-    'LeanVM/Guest/Budget/Closed.lean',
     'LeanVM/Guest/Budget/ClosedN.lean',
     'LeanVM/Guest/Budget/ClosedDefs.lean',
     'LeanVM/Guest/Budget/ClosedP.lean',

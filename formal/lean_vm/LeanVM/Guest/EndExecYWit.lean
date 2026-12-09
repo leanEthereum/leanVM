@@ -10,6 +10,7 @@ public import LeanVM.Guest.EndExecY
 public import LeanVM.Guest.EndExecCUsed
 public import LeanVM.Guest.EndExecX
 import LeanVM.Guest.Bridge.Cells
+import LeanVM.Guest.HonestFree
 import LeanVM.Guest.Mode.HintsCtx
 import Clean.Circuit.Explicit
 
@@ -140,7 +141,7 @@ theorem witness_core {A : FnId → FnAl} (hP : ProgAl guestProgram coreProgram A
     ∀ r, r.Ok → ∀ C, Ctx.of guestProgram r.adv = .ok C → ∀ s, OnRun (XOf Y) r s → ∀ pre h post,
       (C.hints[s.pc]?).getD [] = pre ++ h :: post → ∀ s1, pre.foldlM (runHint C) s = .ok s1 →
       MovesW (refMem r.img) s s1 → isWitnessHint h = true →
-        HeapB (2 ^ r.κ) s1 h ∧ (Mode.HintIn s1 h → HintOk C (refMem r.img) s1 h) := by
+        HeapB (2 ^ r.κ) s1 h ∧ (Mode.HintIn s1 h → Mode.HintTok s1 h → HintOk C (refMem r.img) s1 h) := by
   intro r hr C hC s hon pre h post hL s1 ef hm hw
   have hκ : r.κ ≤ 28 := logMemorySize_le_28 (e := r.exec) hr.size
   have hne : (C.hints[s.pc]?).getD [] ≠ [] := by rw [hL]; simp
@@ -177,13 +178,18 @@ theorem witness_core {A : FnId → FnAl} (hP : ProgAl guestProgram coreProgram A
   cases h with
   | witnessStack S base len =>
     obtain ⟨vs, rfl⟩ := compiles_wStack hcomp
-    have hn := htr1.witness_next hp1' hr.pops
+    obtain ⟨-, rfl, hloc⟩ := compiles_stack hcomp
+    have hne : Dest.words r.rd0 e1.σ (.stack vs) ≠ [] := fun h0 ↦ by
+      have hl : 0 < vs.length := by simpa [posHintOk] using hhpos
+      have := congrArg List.length h0
+      simp only [Dest.words, List.length_map, List.length_nil] at this
+      omega
+    have hn := htr1.witness_next hp1' hr.pops hne
     rw [← cursor_past ef hcur hpops hb2 (by rw [has1]; exact hp1)] at hn
     have hnext := streamNext_of hC hSh hn
-    obtain ⟨-, rfl, hloc⟩ := compiles_stack hcomp
     have hcells := hW r hr s.pc s.fp done e st' htr _ _ hwalk S (.stack vs) hon1
-    refine ⟨trivial, fun _ ↦ ⟨_, hnext, by simp [Dest.words], by simpa [posHintOk] using hhpos,
-      fun k hk ↦ ?_⟩⟩
+    refine ⟨trivial, fun _ htk ↦ ⟨_, hnext, by simp [Dest.words], by simpa [posHintOk] using hhpos,
+      fun k hk ↦ ?_, fun k hk ↦ by simpa using htk _ rfl k (by simpa [Dest.words] using hk)⟩⟩
     simp only [Dest.words, List.length_map] at hk
     obtain ⟨h1, h2⟩ := hcells vs[k] (List.getElem_mem hk)
     rw [hloc k hk] at h1 h2
@@ -193,7 +199,12 @@ theorem witness_core {A : FnId → FnAl} (hP : ProgAl guestProgram coreProgram A
     exact h2
   | witnessHeap S ptr lo len =>
     obtain ⟨pv, rfl, rfl⟩ := compiles_wHeap hcomp
-    have hn := htr1.witness_next hp1' hr.pops
+    have hne : Dest.words r.rd0 e1.σ (.heap pv lo len) ≠ [] := fun h0 ↦ by
+      have hl : 0 < len := by simpa [posHintOk] using hhpos
+      have := congrArg List.length h0
+      simp only [Dest.words, List.length_map, List.length_range, List.length_nil] at this
+      omega
+    have hn := htr1.witness_next hp1' hr.pops hne
     rw [← cursor_past ef hcur hpops hb2 (by rw [has1]; exact hp1)] at hn
     have hnext := streamNext_of hC hSh hn
     obtain ⟨b, hb, hσp, -, hc2⟩ := hW r hr s.pc s.fp done e st' htr _ _ hwalk S (.heap pv lo len) hon1
@@ -217,8 +228,9 @@ theorem witness_core {A : FnId → FnAl} (hP : ProgAl guestProgram coreProgram A
       obtain ⟨hc, hM⟩ := refRd_imgK hκ r.img (by omega) hv2
       exact ⟨hc, by rw [hM, hv1]; rfl⟩
     have h2k : 2 ^ r.κ ≤ maxCells := Nat.pow_le_pow_right (by norm_num) hκ
-    refine ⟨fun b' hpt k hk ↦ ?_, fun hin ↦ ⟨b, (Dest.heap pv lo len).words r.rd0 e1.σ, ⟨?_, hb⟩, hnext,
-      by rw [hwords]; simp, by simpa [posHintOk] using hhpos, ?_⟩⟩
+    refine ⟨fun b' hpt k hk ↦ ?_, fun hin htk ↦ ⟨b, (Dest.heap pv lo len).words r.rd0 e1.σ, ⟨?hp, hb⟩, hnext,
+      by rw [hwords]; simp, by simpa [posHintOk] using hhpos, ?run,
+      fun k hk ↦ htk b ⟨b, ⟨?hp, hb⟩, rfl⟩ k (by simpa [hwords] using hk)⟩⟩
     · obtain ⟨v, hv, rfl⟩ := get_of_ptrAt hpt
       have hMv := hm.2 _ _ hv
       rw [hfp1, hc2, hσp] at hMv
@@ -235,6 +247,16 @@ theorem witness_core {A : FnId → FnAl} (hP : ProgAl guestProgram coreProgram A
       simp only [List.getElem_map, List.getElem_range]
       obtain ⟨h1, h2⟩ := hcell k hk
       exact ⟨by omega, h2⟩
+  | keccakFree S =>
+    have hc' : hc = .keccakFree S := by
+      cases hc <;> simp only [compiles, Bool.false_eq_true, beq_iff_eq] at hcomp
+      rw [hcomp]
+    subst hc'
+    obtain ⟨w, hn, -⟩ := htr1.free_next hp1' hr.pops
+    rw [← cursor_past ef hcur hpops hb2 (by rw [has1]; exact hp1)] at hn
+    have hmem := (List.mem_filter.mp (List.mem_of_getElem? hn)).1
+    have hS : freeStreams.contains S = true := by simpa [advHintOk] using hhadv
+    exact ⟨trivial, fun _ _ ↦ ⟨w, streamNext_of hC hSh hn, honestPushes_free _ _ _ _ _ hmem hS⟩⟩
   | _ => simp [isWitnessHint] at hw
 
 /-- **Each witness hint pops the next entry of its stream, the reference's words at its
@@ -243,9 +265,10 @@ theorem hintWitness_cur {A : FnId → FnAl} (hP : ProgAl guestProgram coreProgra
     (hW : WitCells A) (hSh : PushShape) {Y : Ref → St → Prop} (hY : ∀ r s, Y r s → YCur A r s) :
     ∀ r, r.Ok → ∀ C, Ctx.of guestProgram r.adv = .ok C → ∀ s, OnRun (XOf Y) r s → ∀ pre h post,
       (C.hints[s.pc]?).getD [] = pre ++ h :: post → ∀ s1, pre.foldlM (runHint C) s = .ok s1 →
-      Moves (refMem r.img) s s1 → isWitnessHint h = true → Mode.HintIn s1 h → HintOk C (refMem r.img) s1 h :=
-  fun r hr C hC s hon pre h post hL s1 ef hm hw hin ↦
-    (witness_core hP hAd hW hSh hY r hr C hC s hon pre h post hL s1 ef hm.w hw).2 hin
+      Moves (refMem r.img) s s1 → isWitnessHint h = true → Mode.HintIn s1 h → Mode.HintTok s1 h →
+        HintOk C (refMem r.img) s1 h :=
+  fun r hr C hC s hon pre h post hL s1 ef hm hw hin htk ↦
+    (witness_core hP hAd hW hSh hY r hr C hC s hon pre h post hL s1 ef hm.w hw).2 hin htk
 
 end
 

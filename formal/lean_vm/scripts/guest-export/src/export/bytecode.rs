@@ -11,7 +11,7 @@
 //! functions' names, entry pcs and lengths (`headers`) and the statement's blocks.
 
 use super::*;
-use isa::{DerefMode, Op, OutCells};
+use isa::{DerefMode, Op};
 use std::fmt::Write as _;
 
 /// Where the data modules go, relative to `lean_vm/`: the statement's generated data.
@@ -69,42 +69,41 @@ pub fn lean_op(op: &Op) -> String {
         }
         Op::Jump { oc, od, of } => format!("LeanIsaInstruction.jump (a {oc}) (a {od}) (a {of})"),
         Op::Keccak {
-            m: [m0, m1, m2, m3],
-            tail,
+            m: [m0, m1, m2, m3, m4, m5],
+            run,
             b8,
-            cap,
+            tok,
             out,
-            in_odd,
-            out_odd,
-            out_cells,
-            read_out,
+            imm,
+            flags,
         } => {
-            // The Lean mode: the layouts and the cells written, windows at byte `2 k` (six with `wide`, the padding
-            // byte after each with `pad`), or place mode.
-            let window = |s: u8, pad: bool| match pad {
-                false => format!("(KeccakWindow.plain {})", s / 2),
-                true => format!("(KeccakWindow.padded {})", s / 2),
-            };
-            let mode = match (out_cells, read_out) {
-                (OutCells::Window(s, pad) | OutCells::Wide(s, pad), false) => {
-                    let wide = matches!(out_cells, OutCells::Wide(..));
-                    format!("KeccakMode.window {in_odd} {wide} {}", window(s, pad))
-                }
-                (OutCells::Window(s, pad) | OutCells::Wide(s, pad), true) => {
-                    let wide = matches!(out_cells, OutCells::Wide(..));
-                    format!("KeccakMode.place {wide} {}", window(s, pad))
-                }
-                (cells, _) => {
-                    let cells = match cells {
-                        OutCells::One => "one",
-                        OutCells::Two => "two",
-                        _ => "all",
-                    };
-                    format!("KeccakMode.cells {in_odd} {out_odd} KeccakOutputCells.{cells}")
-                }
-            };
+            // The flags set, by their `KeccakFlagBits` names.
+            let bits = [
+                (flags.in_odd, "odd"),
+                (flags.w0, "w0"),
+                (flags.w1, "w1"),
+                (flags.trunc, "trunc"),
+                (flags.more, "more"),
+                (flags.cont, "cont"),
+                (flags.kp, "kp"),
+                (flags.start, "start"),
+                (flags.chain, "chain"),
+                (flags.node_l, "nodeL"),
+                (flags.node_r, "nodeR"),
+                (flags.dig, "dig"),
+                (flags.enc, "enc"),
+            ];
+            let mut fields: Vec<String> =
+                bits.iter().filter(|(b, _)| *b).map(|(_, n)| format!("{n} := true")).collect();
+            if let Some(s) = flags.shift {
+                fields.push(format!("shift := some {s}"));
+            }
+            if let Some(c) = flags.sw {
+                fields.push(format!("sw := some {c}"));
+            }
             format!(
-                "LeanIsaInstruction.keccak (quad (a {m0}) (a {m1}) (a {m2}) (a {m3})) (a {tail}) (a {b8}) (a {cap}) (a {out}) ({mode})"
+                "LeanIsaInstruction.keccak #v[a {m0}, a {m1}, a {m2}, a {m3}, a {m4}, a {m5}] (a {run}) (a {b8}) (a {tok}) (a {out}) (kw {imm}) (KeccakFlags.ofBits {{ {} }})",
+                fields.join(", ")
             )
         }
     }

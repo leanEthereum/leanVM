@@ -7,7 +7,7 @@
 
 module
 
-import LeanVM.Guest.EndExecXOp
+public import LeanVM.Guest.EndExecXOp
 public import LeanVM.Guest.EndExecXTrace
 import all LeanVM.Guest.Data.Functions
 import all Statement.Data.AdviceHints
@@ -30,9 +30,9 @@ import Std.Tactic.BVDecide.Normalize.Prop
 reaches in `steps - proLen` steps), the cells it touched are within the reference's `2^κ`, and the
 hint tracks' invariant `Y` (the witness streams' cursor, the bump pointer) holds.
 
-Discharged from it: `init`'s part (`init_X`), `used`, `keepOp` (`keep_X`: the executor's step goes
-to the reference step's registers, `runOp_complete` on its reads, `reads_of_runOp`, and the
-reference's part of its modedness; it touches only cells the reference reads, `runOp_used`), the
+Discharged from it: `init`'s part (`init_X`), `used`, `usedOp` (`used_X`: the reference step
+executes the instruction and reads every cell it touches, `runOp_used`), `keepOp` (`keep_X`: the
+executor's moded step goes to the reference step's registers, `runOp_complete`), the
 taken `JUMP`'s part of `ref` (`ptrPow_X`: the next state's frame is a frame of the tree track,
 an honest instance, below `maxCells`), and a frame of the track at a function's entry is an
 instance of it (`trackAt_X`: the track's state at a state's own pc and frame).
@@ -40,8 +40,8 @@ instance of it (`trackAt_X`: the track's state at a state's own pc and frame).
 What is left, besides the fields left to other tracks: the program's
 alignments (`ProgAl`, `AlLayout`), the jumps' cells on the track (`JumpCellsAt`), no certificate at
 pc `0`, a `DEREF`'s address (`DerefPow`, what the reference step reads: `derefPow_all`), the
-hints' cells within the reference
-(`HintsUsed`), and `Y` initially and kept (`InitY`, `KeepY`; trivial for `Y` true).
+hints' cells within the reference (`HintsUsed`), a `KECCAK`'s cells within the reference
+(`OpFacts`), and `Y` initially and kept (`InitY`, `KeepY`; trivial for `Y` true).
 -/
 
 namespace LeanVM.Guest.EndExec
@@ -88,11 +88,19 @@ def HintsUsed (Y : Ref → St → Prop) : Prop :=
     ((C.hints[s.pc]?).getD []).foldlM (runHint C) s = .ok s1 → Moves (refMem r.img) s s1 →
       s1.mem.used ≤ 2 ^ r.κ
 
-/-- **Each step keeps the hint tracks' invariant.** -/
+/-- **A `KECCAK`'s cells are words of the reference's image**, as its row reads them (`KeccakImg`),
+from each state of the tracks, after its hints. -/
+def OpFacts (Y : Ref → St → Prop) : Prop :=
+  ∀ r, r.Ok → ∀ C, Ctx.of guestProgram r.adv = .ok C → ∀ s op s1, OnRun (XOf Y) r s →
+    C.ops[s.pc]? = some op → ((C.hints[s.pc]?).getD []).foldlM (runHint C) s = .ok s1 →
+    Moves (refMem r.img) s s1 → KeccakImg r.img s1.fp op
+
+/-- **Each step keeps the hint tracks' invariant**, its instruction moded. -/
 def KeepY (Y : Ref → St → Prop) : Prop :=
   ∀ r, r.Ok → ∀ C, Ctx.of guestProgram r.adv = .ok C → ∀ s op s1 s', OnRun (XOf Y) r s →
     C.ops[s.pc]? = some op → ((C.hints[s.pc]?).getD []).foldlM (runHint C) s = .ok s1 →
-    Moves (refMem r.img) s s1 → runOp C s1 op = .ok s' → Y r { s' with steps := s'.steps + 1 }
+    Moves (refMem r.img) s s1 → OpModed (refMem r.img) s1 op → runOp C s1 op = .ok s' →
+      Y r { s' with steps := s'.steps + 1 }
 
 /-- **The hint tracks' invariant at the executor's initial state.** -/
 def InitY (Y : Ref → St → Prop) : Prop :=
@@ -153,14 +161,13 @@ theorem run_main {Y : Ref → St → Prop} {r : Ref} {s : St} (hon : OnRun (XOf 
   exact hon.2.2.2
 
 /-- **An instruction along the reference**: moded, from a state on the reference run, it goes to
-the reference step's registers, and keeps the cells used within the reference's image. -/
+the reference step's registers. -/
 theorem step_ref {prog : LeanIsaProgram} {adv : Advice} {κ n : ℕ} {img : MemoryImage κ} {C : Ctx}
     (hκ : κ ≤ 28) (hC : Ctx.of prog adv = .ok C) {s s' : St} {op : Op} (hs : Fine (refMem img) s)
     (hon : OnRef prog img n s) (hop : C.ops[s.pc]? = some op) (hmo : OpModed (refMem img) s op)
-    (e : runOp C s op = .ok s') (hu : s.mem.used ≤ 2 ^ κ) :
+    (e : runOp C s op = .ok s') :
     s'.steps = s.steps ∧ (⟨Parameters.g ^ s.pc, Parameters.g ^ s.fp⟩ : Registers K) ≠ Registers.final prog ∧
-      step prog img ⟨Parameters.g ^ s.pc, Parameters.g ^ s.fp⟩ = some ⟨Parameters.g ^ s'.pc, Parameters.g ^ s'.fp⟩ ∧
-      s'.mem.used ≤ 2 ^ κ := by
+      step prog img ⟨Parameters.g ^ s.pc, Parameters.g ^ s.fp⟩ = some ⟨Parameters.g ^ s'.pc, Parameters.g ^ s'.fp⟩ := by
   obtain ⟨hsize, hdecC⟩ := ctx_of_spec hC
   have hsz : C.ops.size ≤ 2 ^ 30 := hsize ▸ Nat.pow_le_pow_right (by norm_num) prog.logSize_le
   obtain ⟨hpc, hop'⟩ := Array.getElem?_eq_some_iff.mp hop
@@ -175,7 +182,22 @@ theorem step_ref {prog : LeanIsaProgram} {adv : Advice} {κ n : ℕ} {img : Memo
   obtain ⟨s2, e2, d2⟩ := runOp_complete hs (refRd_img hκ img) hdec hsm hpc hsz (nextOk_of_run hsize hrun1) hex hmo
   rw [e] at e2
   cases e2
-  exact ⟨d2.steps, hne, by rw [hstep, d2.regs], runOp_used hκ hs hdec e hex hu⟩
+  exact ⟨d2.steps, hne, by rw [hstep, d2.regs]⟩
+
+/-- **An instruction along the reference keeps the cells used within its image**: from a state on
+the reference run, the reference step executes it, which reads every cell it touches. -/
+theorem used_ref {prog : LeanIsaProgram} {adv : Advice} {κ n : ℕ} {img : MemoryImage κ} {C : Ctx}
+    (hκ : κ ≤ 28) (hC : Ctx.of prog adv = .ok C) {s s' : St} {op : Op} (hs : Fine (refMem img) s)
+    (hon : OnRef prog img n s) (hop : C.ops[s.pc]? = some op) (e : runOp C s op = .ok s')
+    (hk : KeccakImg img s.fp op) (hu : s.mem.used ≤ 2 ^ κ) : s'.mem.used ≤ 2 ^ κ := by
+  obtain ⟨hsize, hdecC⟩ := ctx_of_spec hC
+  obtain ⟨hpc, hop'⟩ := Array.getElem?_eq_some_iff.mp hop
+  have hpc2 : s.pc < 2 ^ prog.logSize := hsize ▸ hpc
+  have hdec := hdecC s.pc hpc2 hpc
+  rw [hop'] at hdec
+  obtain ⟨r1, -, -, -, hstep, -⟩ := onRef_step hon
+  rw [step_of_fetch_eq_some (prog.fetch_gpow ⟨s.pc, hpc2⟩), LeanVM.Semantics.execute] at hstep
+  exact runOp_used hκ hs hdec e hstep hk hu
 
 /-! ## The pointers -/
 
@@ -220,31 +242,32 @@ theorem refOk_X {Y : Ref → St → Prop} {A : FnId → FnAl} (hP : ProgAl guest
     exact refOk_of_pow (logMemorySize_le_28 (e := r.exec) hr.size) hC hon.2.1 hon.2.2 hop
       (ptrPow_X hP hmain hJ hr hC hon hop)
 
+/-- **Each step keeps the cells used within the reference's `2^κ`**, at each state of the tracks. -/
+theorem used_X {Y : Ref → St → Prop} (hO : OpFacts Y) (hU : HintsUsed Y) {r : Ref} (hr : r.Ok) {C : Ctx}
+    (hC : Ctx.of guestProgram r.adv = .ok C) {s : St} {op : Op} {s1 s' : St} (hon : OnRun (XOf Y) r s)
+    (hop : C.ops[s.pc]? = some op) (e1 : ((C.hints[s.pc]?).getD []).foldlM (runHint C) s = .ok s1)
+    (hm : Moves (refMem r.img) s s1) (e : runOp C s1 op = .ok s') : s'.mem.used ≤ 2 ^ r.κ :=
+  used_ref (logMemorySize_le_28 (e := r.exec) hr.size) hC hm.fine (onRef_moves hm hon.2.2)
+    (by rw [hm.pc]; exact hop) e (hO r hr C hC s op s1 hon hop e1 hm) (hU r hr C hC s s1 hon e1 hm)
+
 /-! ## The step -/
 
-/-- **Each step keeps the tracks' invariant**: the executor's instruction goes to the reference
-step's registers and touches only cells it reads. -/
-theorem keep_X {Y : Ref → St → Prop} {A : FnId → FnAl} (hP : ProgAl guestProgram coreProgram A)
-    (hmain : entOf A fn_idx% «main» = mainEntry) (hJ : JumpCellsAt A) (hD : DerefPow Y) (hU : HintsUsed Y)
-    (hY : KeepY Y) {r : Ref} (hr : r.Ok) {C : Ctx} (hC : Ctx.of guestProgram r.adv = .ok C) {s : St} {op : Op}
+/-- **Each step keeps the tracks' invariant**, its instruction moded: the executor's instruction
+goes to the reference step's registers and touches only cells it reads. -/
+theorem keep_X {Y : Ref → St → Prop} (hO : OpFacts Y) (hU : HintsUsed Y) (hY : KeepY Y) {r : Ref} (hr : r.Ok)
+    {C : Ctx} (hC : Ctx.of guestProgram r.adv = .ok C) {s : St} {op : Op}
     {s1 s' : St} (hon : OnRun (XOf Y) r s) (hop : C.ops[s.pc]? = some op)
     (e1 : ((C.hints[s.pc]?).getD []).foldlM (runHint C) s = .ok s1) (hm : Moves (refMem r.img) s s1)
-    (e : runOp C s1 op = .ok s') : XOf Y r { s' with steps := s'.steps + 1 } := by
+    (hmo : OpModed (refMem r.img) s1 op) (e : runOp C s1 op = .ok s') : XOf Y r { s' with steps := s'.steps + 1 } := by
   have hκ : r.κ ≤ 28 := logMemorySize_le_28 (e := r.exec) hr.size
-  have hmo : OpModed (refMem r.img) s1 op :=
-    opModed_of hm.fine.agree (reads_of_runOp e) ((refOk_X hP hmain hJ hD hr hC hon hop).congr hm.fp)
-  obtain ⟨hst1, hne, hstep, hu⟩ := step_ref hκ hC hm.fine (onRef_moves hm hon.2.2) (by rw [hm.pc]; exact hop) hmo e
-    (hU r hr C hC s s1 hon e1 hm)
-  refine ⟨?_, hu, hY r hr C hC s op s1 s' hon hop e1 hm e⟩
+  obtain ⟨hst1, hne, hstep⟩ := step_ref hκ hC hm.fine (onRef_moves hm hon.2.2) (by rw [hm.pc]; exact hop) hmo e
+  refine ⟨?_, used_X (s' := s') hO hU hr hC hon hop e1 hm e, hY r hr C hC s op s1 s' hon hop e1 hm hmo e⟩
   have hst : s'.steps = s.steps := hst1.trans hm.steps
-  have hpc1 : s1.pc < C.ops.size := (Array.getElem?_eq_some_iff.mp (show C.ops[s1.pc]? = some op by
-    rw [hm.pc]; exact hop)).1
   rcases hon.1.1 with ⟨hlt, hpc, hfp⟩ | ⟨hge, hrun⟩
   · obtain ⟨k0, t, hset, -⟩ := op_pro hC (show s.pc < proLen by omega)
     rw [hop] at hset
     cases hset
-    obtain ⟨hpc', hfp', -⟩ := runOp_next (⟨hm.fine.agree.wf, hm.fine.dl⟩ : s1.Good) hm.fine.fp hpc1 e
-      (fun _ _ _ ↦ nofun) (fun _ _ _ ↦ nofun)
+    obtain ⟨hpc', hfp'⟩ := runOp_set e
     rw [hm.pc] at hpc'
     rw [hm.fp] at hfp'
     by_cases hlast : s.steps + 1 < proLen

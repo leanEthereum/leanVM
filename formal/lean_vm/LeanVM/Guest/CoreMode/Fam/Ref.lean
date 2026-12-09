@@ -59,14 +59,15 @@ theorem ref_exists (hE : Budget.MainExactHyp) :
   set hdr := hdrOf (statementDigest iv s) with hhdr
   have h64 : logMem N < 64 := by have := logMem_le_maxLogMem hN; unfold maxLogMem at this; omega
   set M := B1.Main.imageOf (logMem N) L hdr with hM
-  have hlow : LowDef (logMem N) M.read := fun i hi => by
-    rw [MemoryImage.read_gpow h64 M ⟨i, hi⟩]; rfl
+  have hlow : LowDef (logMem N) (Reader.freeOf M.read) := ⟨rfl, fun i hi => by
+    rw [show (Reader.freeOf M.read) (addressOfIndex i) = M.read (addressOfIndex i) from rfl,
+      MemoryImage.read_gpow h64 M ⟨i, hi⟩]; rfl⟩
   have hL := B1.Main.memL_imageOf h64 hcons (fun q hq => ⟨(hin q hq).1,
     le_trans (hin q hq).2 (le_two_pow_logMem N)⟩) hdr
   obtain ⟨hh0, hh1⟩ := B1.Main.imageOf_hdr h64 (le_trans (by decide) (twentyThree_le_logMem N)) L hdr
   have e0 : (1 : K) = Parameters.addressOfIndex 0 := by simp [Parameters.addressOfIndex]
   have e1 : Parameters.g = Parameters.addressOfIndex 1 := by simp [Parameters.addressOfIndex]
-  obtain ⟨t, hn, hv, hb, hp, ht, hl, hcntT, hss, hex⟩ := hrelL M.read hlow hL (by rw [e0]; exact hh0)
+  obtain ⟨t, hn, hv, hb, hp, ht, hl, hcntT, hss, hex⟩ := hrelL (Reader.freeOf M.read) hlow hL (by rw [e0]; exact hh0)
     (by rw [e1]; exact hh1)
   have hhint := B1.Main.main_hintsIn (logMem_le_maxLogMem hN) hn hv hb hp hl
   subst ht
@@ -106,7 +107,7 @@ theorem ref_exists (hE : Budget.MainExactHyp) :
   have hreach := (reach_jumpTables (jumpTables_cover hν.toHonest hX.covers hname)).trans
     (b2_completeL b2Hyps _ _ _ hname hν _ hX.covers)
   obtain ⟨n, hvx⟩ := validExecution_of_reach hb' hreach
-  refine ⟨⟨iv, s, w, M.read, t.retemp coreProgram B2C.fs ν (0, t.block B2C.fs coreProgram.loop),
+  refine ⟨⟨iv, s, w, t.retemp coreProgram B2C.fs ν (0, t.block B2C.fs coreProgram.loop),
     readerWrites M.read (hintWords coreProgram B2C.fs B2C.H hdr t) ++ extraWrites coreProgram B2C.fs B2C.H hdr t refExtra,
     n⟩, rfl, rfl, rfl,
     { rel := hrel

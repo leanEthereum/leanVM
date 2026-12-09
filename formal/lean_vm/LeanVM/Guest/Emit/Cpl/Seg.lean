@@ -182,6 +182,12 @@ theorem wDerefL_sc : ∀ (cs : List ℕ) (st : St), (wDerefL cs st).sc = st.sc
   | [], _ => rfl
   | c :: cs, st => (wDerefL_sc cs (wDeref c st)).trans (wDeref_sc c st)
 
+theorem kTok_sc (f : LeanVM.Semantics.KeccakFlags) (t : ℕ) (st : St) : (kTok f t st).sc = st.sc := by
+  unfold kTok
+  cases f.linked
+  · rfl
+  · exact rdC_sc _ _
+
 theorem eff_sc (e : EInstr) (st : St) : (eff e st).sc = st.sc := by
   cases e with
   | xor a b c | mul a b c =>
@@ -195,7 +201,8 @@ theorem eff_sc (e : EInstr) (st : St) : (eff e st).sc = st.sc := by
       · exact rdC_sc _ _
   | slot x f d => exact (freshW_sc _ _).trans (rdC_sc _ _)
   | jump oc od of => exact ((rdC_sc _ _).trans (rdC_sc _ _)).trans (rdC_sc _ _)
-  | keccak m0 m1 m2 m3 t b8 cap out mode => exact (wDerefL_sc _ _).trans (rdL_sc _ _)
+  | keccak m0 m1 m2 m3 m4 m5 r b8 t out imm f =>
+      exact ((wDerefL_sc _ _).trans (kTok_sc _ _ _)).trans (rdL_sc _ _)
   | fail _ => rfl
 
 theorem put_sc (e : EInstr) (st : St) :

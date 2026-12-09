@@ -9,7 +9,6 @@
 module
 
 public import LeanVM.Guest.Code
-import LeanVM.Semantics.KeccakCells
 import LeanVM.Semantics.Lemmas
 import LeanVM.Parameters.Generator
 import LeanVM.Parameters.Field
@@ -61,7 +60,9 @@ variable {κ : ℕ} (prog : LeanIsaProgram) (L : MemoryImage κ)
 /-- The run from `r` halts after exactly `k` steps. -/
 def Safe (k : ℕ) (r : Registers K) : Prop := run prog L k r = some (Registers.final prog)
 
-/-- What a non-`JUMP` instruction at `(g^pc, fp)` checks of the memory. -/
+/-- What a non-`JUMP` instruction at `(g^pc, fp)` checks of the memory. A `KECCAK` checks nothing
+in the run: its reads and writes depend on its position, and hold at its row of the `KECCAK`
+table (`LeanVM.Guest.KeccakTable`, `LogicKeccak.lean`). -/
 def Holds (pc : ℕ) (fp : K) : OffsetInstruction → Prop
   | .xor a b c => ∃ vA vB, L.read (fp * addressOfIndex a) = some vA ∧ L.read (fp * addressOfIndex b) = some vB ∧
       L.read (fp * addressOfIndex c) = some (vA + vB)
@@ -72,12 +73,7 @@ def Holds (pc : ℕ) (fp : K) : OffsetInstruction → Prop
       L.read (fp * addressOfIndex o3) = some v3 ∧
       L.read (p.limb 0 * addressOfIndex o2) = some (derefSource mode ⟨addressOfIndex pc, fp⟩ v3)
   | .jump .. => False
-  | .keccak m0 m1 m2 m3 tail b8 cap out mode => ∃ input output : Fin 13 → E,
-      (∀ c : Fin 13, L.read (fp * addressOfIndex (keccakInOff m0 m1 m2 m3 tail b8 cap c.val)) =
-        some (input c)) ∧
-      (∀ c : Fin 13, c.val < mode.cellCount →
-        L.read (fp * addressOfIndex (out + c.val)) = some (output c)) ∧
-      KeccakCellsRelation input output mode
+  | .keccak .. => True
 
 /-- What a `JUMP fp[oc], fp[od], fp[of]` at `(g^pc, fp)` checks, and where it goes. -/
 def JumpsTo (pc : ℕ) (fp : K) (oc od of : ℕ) (r : Registers K) : Prop :=
@@ -168,14 +164,9 @@ theorem execute_iff_holds {pc : ℕ} {fp : K} {ins : OffsetInstruction} (hj : in
       exact ⟨⟨p, v3, hp, hpK, h3, h2⟩, rfl⟩
     · rintro ⟨⟨p, v3, hp, hpK, h3, h2⟩, rfl⟩
       exact ⟨p, hp, hpK, v3, h3, _, h2, rfl, rfl⟩
-  | keccak m0 m1 m2 m3 tail b8 cap out mode =>
-    rw [OffsetInstruction.toLeanIsaInstruction, execute_keccak_eq_some_iff, hnext]
-    simp only [Holds, keccakInOffset_gpow, keccakOutOffset_gpow]
-    constructor
-    · rintro ⟨input, output, hin, hout, hk, rfl⟩
-      exact ⟨⟨input, output, hin, hout, hk⟩, rfl⟩
-    · rintro ⟨⟨input, output, hin, hout, hk⟩, rfl⟩
-      exact ⟨input, output, hin, hout, hk, rfl⟩
+  | keccak =>
+    simp only [execute, executeWith, OffsetInstruction.toLeanIsaInstruction, Holds, true_and,
+      Option.pure_def, Option.some.injEq, hnext, eq_comm]
 
 /-- A `JUMP` executes exactly when its reads are in `K`, to where `JumpsTo` says. -/
 theorem execute_jump_iff {pc : ℕ} {fp : K} {oc od of : ℕ} {r : Registers K} :
@@ -316,7 +307,7 @@ theorem safe_of_validExecution {input : PublicInput} {t : Execution prog}
   have : (⟨addressOfIndex 0, 1⟩ : Registers K) = Registers.initial :=
       by rw [addressOfIndex, pow_zero]; rfl
   rw [this]
-  exact h.2
+  exact h.2.1
 
 end
 
@@ -435,16 +426,20 @@ theorem Returns.reach {entry : ℕ} {fp' : K} {r : Registers K} (h : Returns pro
   exact hreach
 
 /-- A run from `(g^0, 1)` to the final registers, on a memory holding the public input, is a
-valid execution. -/
-theorem validExecution_of_reach {input : PublicInput}
-    (hb : HoldsPublicInput input (⟨κ, L, 0⟩ : Execution prog))
-    (h : Reach prog L ⟨addressOfIndex 0, 1⟩ (Registers.final prog)) :
-    ∃ n, ValidExecution prog input ⟨κ, L, n⟩ := by
+valid execution with a `KECCAK` table `rows` that holds, has the run's `KECCAK` steps and at most
+`2^30` rows. -/
+theorem validExecution_of_reach {input : PublicInput} {rows : List (Registers K × Vector UInt8 18)}
+    (hb : HoldsPublicInput input (⟨κ, L, 0, rows⟩ : Execution prog))
+    (h : Reach prog L ⟨addressOfIndex 0, 1⟩ (Registers.final prog))
+    (hrows : ∀ n, run prog L n Registers.initial = some (Registers.final prog) →
+      (∃ others, (keccakStepsInRun prog L n Registers.initial ++ others).Perm (rows.map (·.1))))
+    (hlen : rows.length ≤ 2 ^ 30) (hold : KeccakRowsHold prog L.read 0 zeroState rows) :
+    ∃ n, ValidExecution prog input ⟨κ, L, n, rows⟩ := by
   obtain ⟨n, hn⟩ := h
   have : (⟨addressOfIndex 0, 1⟩ : Registers K) = Registers.initial :=
       by rw [addressOfIndex, pow_zero]; rfl
   rw [this] at hn
-  exact ⟨n, hb, hn⟩
+  exact ⟨n, hb, hn, hrows n hn, hlen, hold⟩
 
 end
 

@@ -729,19 +729,15 @@ def word_nf(body, k, n):
     return heapc.cmul(word_nf(body, k - 1, a[2]), word_nf(body, k - 1, a[3]))
 
 
-def ghost_w(body, ks, p, ders=()):
-    """`CoreMode.ghostW`: a callee's ghost word at a call on the argument values `ks`, of its pointer base `p`: the
-    value a top-level `load` names (`hp_val_s`), else the word at the cell `[arg]·g^d`, `DB + k` for `ders[k]`."""
+def ghost_w(body, ks, p):
+    """`CoreMode.ghostW`: a callee's ghost word at a call on the argument values `ks`, of its pointer base `p`."""
     q, d = p
     if q == 1:
         return (((d - 2, 1),), 0)
     if q - 2 >= len(ks):
         return None
     n = hp_val_s(body, ks[q - 2], d)
-    if n is not None:
-        return word_nf(body, WORD_FUEL, n)
-    c = I.mk(((ks[q - 2], 1),), d)
-    return (((I.DB + list(ders).index(c), 1),), 0) if c in ders else None
+    return word_nf(body, WORD_FUEL, n) if n is not None else None
 
 
 def top_sels(body):
@@ -847,10 +843,12 @@ def infer_one(k, S, allow=None, hcsig=None, sel=None):
             else:
                 h = callee_sig(Gf, len(args), nr, postq=True)
             for a in h.ghosts:
-                # the caller's cells, its own parameters' entry cells (`CoreMode.hpArgOk`); the words at an argument's
-                # cells are a top-level `load`'s values or words at cells (`ghostW`)
+                # the caller's cells, its own parameters' entry cells; the words at an argument's cells, values a
+                # top-level `load` names (`CoreMode.hpArgOk`)
                 if a[0] == 'hp1' and not (2 <= a[1] and a[1] - 2 < np and a[1] < 2 ** 28 and a[1] in G['entry']):
                     raise No('callee caller cell')
+                if a[0] == 'hpw' and hp_val_s(body, args[a[1] - 2], a[2]) is None:
+                    raise No('callee argument word')
             exp_bounds(h, args, body, np, exp_cells(G), k, arg_res)
             if f in cs and cs[f].key() != h.key():
                 raise No('callee arity')
@@ -897,7 +895,7 @@ def infer_one(k, S, allow=None, hcsig=None, sel=None):
     for g, ks, ms in H.gargs:
         Gf = S.get(STABLE.get(g, g)) or S.get(g)
         if Gf is not None and not any(f == g for f, _, _ in hcs) and \
-                [tuple(m) if m is not None else None for m in ms] != [ghost_w(body, ks, p, H.ders) for p in hp_bs(Gf)]:
+                [tuple(m) if m is not None else None for m in ms] != [ghost_w(body, ks, p) for p in hp_bs(Gf)]:
             raise No('callee ghost words')
     # the selectors' `sel` residuals giving the own guarantees' bounds exponents (`CoreMode.expI`'s `expRes`)
     for x, m in sorted(own.expRes):
@@ -939,6 +937,7 @@ def arm_cert(H, r):
     out.reads, out.calls, out.rets, out.divs, out.hvs, out.eqs, out.dups = \
         A.reads, A.calls, A.rets, A.divs, A.hvs, A.eqs, A.dups
     out.res, out.gargs, out.fas, out.ders = H.res, H.gargs, H.fas, H.ders
+    out.tv, out.callsT, out.retsT = H.tv, A.callsT, A.retsT
     return out
 
 
@@ -961,6 +960,8 @@ def split_merge(k, certs, x):
         A.reads = {key: EM.wit_res(w, f) for key, w in Hr.reads.items()}
         A.calls = [[EM.wit_res(w, f) for w in ws] for ws in Hr.calls]
         A.rets = [[EM.wit_res(w, f) for w in ws] for ws in Hr.rets]
+        A.callsT = [[EM.wit_res(w, f) for w in ws] for ws in Hr.callsT]
+        A.retsT = [[EM.wit_res(w, f) for w in ws] for ws in Hr.retsT]
         A.divs, A.hvs, A.eqs, A.dups = Hr.divs, Hr.hvs, Hr.eqs, Hr.dups
         arms.append(A)
         for key, w in A.reads.items():
@@ -973,7 +974,7 @@ def split_merge(k, certs, x):
                 raise No('split: ghost words differ')
         if Hr.fas != certs[0].fas or Hr.ders != certs[0].ders:
             raise No('split: frame run cells or words at cells differ')
-    H.fas, H.ders = certs[0].fas, certs[0].ders
+    H.fas, H.ders, H.tv = certs[0].fas, certs[0].ders, certs[0].tv
     H.sel, H.arms = x, arms
     # `CoreMode.readsArms`: each arm's reads name every read of the certificate its body loads
     for r, A in enumerate(arms):

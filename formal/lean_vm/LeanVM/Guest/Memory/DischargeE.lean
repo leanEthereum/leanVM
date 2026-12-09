@@ -53,7 +53,8 @@ structure ExtraFresh : Prop where
     2 ≤ p.2 ∧ p.2 < fs f ∧ (∀ q ∈ C I, q.1 ≠ p.2) ∧ ∀ t ∈ P.temps f, cert f t ≠ p.2
   inj : ∀ f, ∀ p ∈ ex f, ∀ p' ∈ ex f, p.2 = p'.2 → p = p'
 
-variable {P fs cert H C hdr T ex} {R : ℕ → Prop} {M : MemoryImage (logMem (T.total fs))} {args rets : List E}
+variable {P fs cert H C hdr T ex} {R : ℕ → Prop} {M : MemoryImage (logMem (T.total fs))} {rd : Reader}
+  {args rets : List E}
 
 theorem mem_extraWrites {q : Write} (hq : q ∈ extraWrites P fs H hdr T ex) :
     ∃ I ∈ honestInsts P fs H hdr T, ∃ f σ bufs kids, I.t = .node f σ bufs kids ∧ ∃ p ∈ ex f,
@@ -68,7 +69,7 @@ theorem mem_extraWrites {q : Write} (hq : q ∈ extraWrites P fs H hdr T ex) :
 
 section Proof
 
-variable (h : DischargeHyps P fs cert H C hdr T R M args rets) (hE : ExtraFresh P fs cert H C hdr T ex)
+variable (h : DischargeHyps P fs cert H C hdr T R M rd args rets) (hE : ExtraFresh P fs cert H C hdr T ex)
 include h hE
 
 variable {I : Inst} (hI : I ∈ honestInsts P fs H hdr T) {f : FnId} {σ : Val} {bufs : List ℕ}
@@ -183,9 +184,9 @@ temporaries re-chosen, the tree is `HonestAt` and `HonestX` with the hints' word
 the hint-only cells' words, each hint word a word of `M`, and its heap hint words the tree's. -/
 theorem honestX_retempE (hhint : T.HintsIn P fs cert (fun i => i < 2) (0, T.block fs P.loop)) :
     ∃ ν, HonestAt P fs H C hdr (T.retemp P fs ν (0, T.block fs P.loop)) cert
-        (honest P fs H C hdr (T.retemp P fs ν (0, T.block fs P.loop))).read args rets ∧
+        { rd with read := (honest P fs H C hdr (T.retemp P fs ν (0, T.block fs P.loop))).read } args rets ∧
       HonestX P fs H C hdr (T.retemp P fs ν (0, T.block fs P.loop))
-        (honest P fs H C hdr (T.retemp P fs ν (0, T.block fs P.loop))).read args rets
+        { rd with read := (honest P fs H C hdr (T.retemp P fs ν (0, T.block fs P.loop))).read } args rets
         (readerWrites M.read (hintWords P fs H hdr T) ++ extraWrites P fs H hdr T ex) ∧
       hintWords P fs H hdr (T.retemp P fs ν (0, T.block fs P.loop)) ⊆ hintWords P fs H hdr T ∧
       ∀ a ∈ hintWords P fs H hdr T, ∃ w, M.read a = some w := by

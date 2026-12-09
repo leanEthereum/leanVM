@@ -31,7 +31,7 @@ CHUNK = 2048
 # a module checks its windows one after another, so its memory is its largest window's
 PER_MODULE = 12000
 # the functions longer than `packs.MAX_FN` that are checked by windows
-WINDOWED = ('sp_wots', 'main_loop2', 'verify_sig_lean_sphincs')
+WINDOWED = ('sp_layer', 'main_loop2', 'main_loop3')
 
 
 def windowed(prog, k, max_fn):
@@ -55,7 +55,6 @@ def imm(m):
     raise ValueError(m)
 
 
-OUTS = {1: '.one', 2: '.two', 13: '.all'}
 
 
 def instr(i):
@@ -69,20 +68,10 @@ def instr(i):
     if k == 'slot':
         return '(.slot %d %d %d)' % i[1:]
     if k == 'keccak':
-        return '(.keccak %s %s)' % (' '.join(str(x) for x in i[1:9]), kmode(i[9]))
+        return '(.keccak %s %s)' % (' '.join(str(x) for x in i[1:12]), G.BD.keccak_flags_text(i[12]))
     if k == 'fail':
         return '(.fail %d)' % i[1]
     raise ValueError(i)
-
-
-def kmode(m):
-    """A `KECCAK` mode (`emit.py`'s tuple) as a term."""
-    if m[0] == 'cells':
-        return '(.cells %s %s %s)' % (bool_(m[1]), bool_(m[2]), OUTS[m[3]])
-    win = lambda k, pad: '(.%s %d)' % ('padded' if pad else 'plain', k)
-    if m[0] == 'window':
-        return '(.window %s %s %s)' % (bool_(m[1]), bool_(m[2]), win(m[3], m[4]))
-    return '(.place %s %s)' % (bool_(m[1]), win(m[2], m[3]))
 
 
 def bool_(b):
@@ -175,7 +164,7 @@ def snapshots(prog, k):
 
 
 def counts(prog, k, at, acs=None):
-    """The completeness companion's counts (`CplK.C6`, in `Opcode`'s order) and `pend` past the top-level statements
+    """The completeness companion's counts (`CplK.OpCounts`, in `Opcode`'s order) and `pend` past the top-level statements
     before each statement offset in `at`: the sum of each statement's paths' most counts (`cplk.Chk.cnt_s`), the arms
     counted separately (`acs`) apart, and the `pend` the last of them leaves (`cplk.Chk.pend`)."""
     D = prog.D
@@ -303,7 +292,7 @@ def texts(P, k, header, guest, sig_imports, site):
           '    sels := nat_hex%% "%x", nx := %s }\n\n'
           % (P.j[k], sels(P.prog.D['core'][k][1]), lst(map(str, next_cells(P.prog, k)))))
     d += ''.join('/-- `%s`: the completeness counts at window %d. -/\n' % (k, i) +
-                 'def emitK%d : Emit.CplK.C6 := ⟨%s⟩\n\n' % (i, ', '.join(map(str, ks[i][0]))) for i in range(len(ws)))
+                 'def emitK%d : Emit.CplK.OpCounts := ⟨%s⟩\n\n' % (i, ', '.join(map(str, ks[i][0]))) for i in range(len(ws)))
     d += ('/-- `%s`: the named values at the entry. -/\n' % k +
           'noncomputable def emitN0 : ℕ := Emit.CplK.addN emitQ 0 core.params\n\n')
     # the named values as literals: a window's walk leaves them unevaluated (`CplK.hooks` forces

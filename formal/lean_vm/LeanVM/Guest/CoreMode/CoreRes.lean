@@ -14,6 +14,7 @@ public import LeanVM.Guest.CoreMode.LoopLink
 public import LeanVM.Guest.CoreMode.Fam.SelDefs
 public import LeanVM.Guest.CoreMode.Fam.TermDefs
 public import LeanVM.Guest.CoreMode.Gen.FnData
+import LeanVM.Guest.GuestConst
 import LeanVM.Guest.Data.Consts
 import LeanVM.Guest.CoreMode.HeapCRun
 
@@ -49,12 +50,13 @@ function's own code whose soundness at its honest instances is proved once, in `
   `k = y + g^off`, `y = x·g^off` (so `x ≠ 1`), `x` and `y` range checked, `y` below `g^(n + 1)`; and
   `e(Π xᵢ^aᵢ·g^off) < n` from the arm `k ≠ 0` takes (`nzAtoms`, `armM`): each `xᵢ = g^eᵢ`, `eᵢ ≤ Mᵢ`, `xᵢ` range
   checked there against a constant `g^Mᵢ` (`Res.rcBound`) or `Mᵢ` a bound `expM` reads off that arm's atoms (a `DEREF`
-  through `xᵢ`, `assert_gpow`), `Σ aᵢ·Mᵢ + off < n`.
+  through `xᵢ`, `assert_gpow`), `Σ aᵢ·Mᵢ + off < n`; and `g^j` below `Π xᵢ^aᵢ·g^off`, `j ≤ off`, `k = x + 1` among the
+  atoms the conditions give (`condAtoms`, so `x ≠ 1`), `x` one of the `xᵢ`, the product bounded by `topProd` (`nzLo`).
 
 These name no ghost value (`CRes.vals`, below `GB`), so they hold at an honest valuation whatever its
 ghost words (`CRes.holds_congr`). One family names a ghost:
-* `ml` (`mlSub`): a ghost family specialization's read of claim `jj`'s entry `[ent]·Π[gap_i]^6·g^(6jj+d)` lies in
-  its caller's table, the run `[ghost₀]·g^(6j+d)` below the exponent of its parameter `limit` (its ghost the caller's
+* `ml` (`mlSub`): a ghost family specialization's read of claim `jj`'s entry `[ent]·Π[gap_i]^4·g^(4jj+d)` lies in
+  its caller's table, the run `[ghost₀]·g^(4j+d)` below the exponent of its parameter `limit` (its ghost the caller's
   cell `2`, `glOk`), its shape and its soundness its function's own (`FnReg.mlLoops`, `EndExec.MlLoopOk`).
 * `st` (`stSub`): a loop's read `[cur]·g^c` past its cursor `cur` lies in its caller's proof stream, the run
   `[ghost₀]·[0, 8192)` (its ghosts the caller's stream and frame, `stGl`)
@@ -74,6 +76,9 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core
 
 /-- **The semantic contracts of the guest's functions**, by index (`FnReg.sems`). -/
 def FnReg.semOf (f : FnId) : Option SemC := FnReg.sems.lookup f
+
+/-- The runs function `f`'s semantic obligations take as written at entry (`FnReg.semReqs`), none by default. -/
+def FnReg.semReqOf (f : FnId) : List CRun := (FnReg.semReqs.lookup f).getD []
 
 /-- **The body values a function's ghost words are** (`FnReg.vgLoops`), if it is listed: ghost `j` the value `vs[j]`. -/
 def vgK (fn : Fn) : Option (List ℕ) := FnReg.vgLoops.lookup fn.id
@@ -166,6 +171,30 @@ noncomputable def nzAtoms (c : V) : List Stmt → List Atom
       | .ite c' _ n => if c' = c ∧ Memory.noRetR s = true then Res.topAtoms n else []
       | _ => []) ++ (if Memory.noRetR s = true then nzAtoms c ss else [])
 
+/-- `nzAtoms`' of the arm taken when `c` is zero (an `ite`'s first). -/
+noncomputable def zAtoms (c : V) : List Stmt → List Atom
+  | [] => []
+  | s :: ss => (match s with
+      | .ite c' z _ => if c' = c ∧ Memory.noRetR s = true then Res.topAtoms z else []
+      | _ => []) ++ (if Memory.noRetR s = true then zAtoms c ss else [])
+
+/-- The top-level atoms and those of the arms the branch conditions `cs` take (`zAtoms`, `nzAtoms`). -/
+noncomputable def condAtoms (fn : Fn) (cs : List CCond) : List Atom :=
+  Res.topAtoms fn.body ++ cs.flatMap fun
+    | .zero c => zAtoms (V.n c) fn.body
+    | .nonzero c => nzAtoms (V.n c) fn.body
+    | _ => []
+
+/-- **`g^j` below `Π xᵢ^aᵢ·g^off`** (`negFam`), `k` a branch condition: `k = x + o` among the atoms the conditions give
+(`condAtoms`), `o` the constant `1` (so `x ≠ 1` where `k ≠ 0`), `x` among the bases, `j ≤ off`, the product's bound
+`topProd` with `off` below `2^62`. -/
+noncomputable def nzLo (fn : Fn) (k j : ℕ) (cs : List CCond) (c : CCell) : Bool :=
+  decide (j ≤ c.off) && (topProd fn c.bases).any (fun M ↦ decide (M + c.off < capE)) &&
+  (condAtoms fn cs).any fun
+    | .add d x o => decide (d = V.n k) && decide (Res.constOf (condAtoms fn cs) o = some 1) &&
+        c.bases.any fun p ↦ decide (V.n p.1 = x) && decide (0 < p.2)
+    | _ => false
+
 /-- `g⁻¹`: `w·g = 1`. -/
 noncomputable def invG (w : E) : Bool := decide (w * ofK (addressOfIndex 1) = 1)
 
@@ -211,6 +240,12 @@ noncomputable def negFam (fn : Fn) (cs : List CCond) : CRes → Bool
       | _ => false
   | .lt (.val x) (.num n) => decide (n < capE) && cs.any fun
       | .nonzero k => (armM fn k x).any (· < n)
+      | _ => false
+  | .lt (.num j) (.mono c) => cs.any fun
+      | .nonzero k => nzLo fn k j cs c
+      | _ => false
+  | .lt (.num j) (.val x) => cs.any fun
+      | .nonzero k => nzLo fn k j cs ⟨[(x, 1)], 0⟩
       | _ => false
   | _ => false
 
@@ -327,16 +362,20 @@ theorem CRes.holds_congr {σ σ' : Val} : ∀ {r : CRes}, (∀ k ∈ r.vals, σ'
 
 /-! ## The ghost family -/
 
+/-- `CLAIM_CELLS`: a claim's cells in a table, the stride of a gap walk's reads. -/
+abbrev claimStride : ℕ := guest_const% CLAIM_CELLS
+
 /-- A ghost family specialization's `(k, ent, gap, stride, limit, links)` (`FnReg.mlLoops`). -/
 def mlK (fn : Fn) : Option (ℕ × ℕ × ℕ × ℕ × ℕ × List (ℕ × ℕ × ℕ)) := FnReg.mlLoops.lookup fn.id
 
 /-- **A ghost family specialization's read of claim `jj`'s entry in its caller's table** (`ml`): the cell
-`[ent]·Π_{i ≤ jj}[gap + stride·i]^6·g^(6jj+d)`, `jj < k`, a cell of the run `[ghost₀]·g^(6j+d)`, `j` below the
-exponent of the parameter `limit`. -/
+`[ent]·Π_{i ≤ jj}[gap + stride·i]^C·g^(C jj+d)`, `jj < k`, `C = claimStride`, a cell of the run `[ghost₀]·g^(C j+d)`,
+`j` below the exponent of the parameter `limit`. -/
 def mlSub (fn : Fn) : CRes → Bool
-  | .sub c q => (mlK fn).any fun p ↦ Nat.blt (c.off / 6) p.1 &&
-      decide (q = ⟨⟨[(GB, 1)], c.off % 6⟩, 6, .num 0, .val p.2.2.2.2.1⟩) &&
-      decide (c.bases = (p.2.1, 1) :: (List.range (c.off / 6 + 1)).map fun i ↦ (p.2.2.1 + p.2.2.2.1 * i, 6))
+  | .sub c q => (mlK fn).any fun p ↦ Nat.blt (c.off / claimStride) p.1 &&
+      decide (q = ⟨⟨[(GB, 1)], c.off % claimStride⟩, claimStride, .num 0, .val p.2.2.2.2.1⟩) &&
+      decide (c.bases = (p.2.1, 1) ::
+        (List.range (c.off / claimStride + 1)).map fun i ↦ (p.2.2.1 + p.2.2.2.1 * i, claimStride))
   | _ => false
 
 /-! ## The proof stream's cursor loops -/
@@ -369,12 +408,13 @@ caller's cells linked (`FnReg.cmLoops`). -/
 def cmK (fn : Fn) : Option (ℕ × ℕ × ℕ × ℕ × List ℕ) := FnReg.cmLoops.lookup fn.id
 
 /-- **A frame loop's read of claim `jj`'s entry in its caller's table** (`cm`): the cell
-`[ent]·Π_{i ≤ jj}[gap + stride·i]^6·g^(6jj+d)`, `jj < m`, a cell of the run `[ghost₀]·g^(6j+d)`, `j` below the
-exponent of `ghost₁` (its caller's `limit`); and that exponent's existence. -/
+`[ent]·Π_{i ≤ jj}[gap + stride·i]^C·g^(C jj+d)`, `jj < m`, `C = claimStride`, a cell of the run `[ghost₀]·g^(C j+d)`,
+`j` below the exponent of `ghost₁` (its caller's `limit`); and that exponent's existence. -/
 def cmSub (fn : Fn) : CRes → Bool
-  | .sub c q => (cmK fn).any fun p ↦ Nat.blt (c.off / 6) p.1 &&
-      decide (q = ⟨⟨[(GB, 1)], c.off % 6⟩, 6, .num 0, .val (GB + 1)⟩) &&
-      decide (c.bases = (p.2.1, 1) :: (List.range (c.off / 6 + 1)).map fun i ↦ (p.2.2.1 + p.2.2.2.1 * i, 6))
+  | .sub c q => (cmK fn).any fun p ↦ Nat.blt (c.off / claimStride) p.1 &&
+      decide (q = ⟨⟨[(GB, 1)], c.off % claimStride⟩, claimStride, .num 0, .val (GB + 1)⟩) &&
+      decide (c.bases = (p.2.1, 1) ::
+        (List.range (c.off / claimStride + 1)).map fun i ↦ (p.2.2.1 + p.2.2.2.1 * i, claimStride))
   | .lt a b => (cmK fn).isSome && decide (a = .num 0) && decide (b = .val (GB + 1))
   | _ => false
 

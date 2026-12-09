@@ -297,7 +297,7 @@ theorem inRange_verifyExecutionClaims {ev : List K → List E → E → Verifier
   refine InRange.nc_bind (noCommit_verifyBusBalance _) fun _ _ ↦ ?_
   refine InRange.nc_bind (noCommit_tablePhase _ _) fun _ _ ↦ ?_
   refine InRange.nc_bind (noCommit_publicInputPhase _ _) fun _ _ ↦ ?_
-  refine InRange.nc_bind (noCommit_keccakPhaseClaims _) fun kc _ ↦ ?_
+  refine InRange.nc_bind (noCommit_keccakPhaseClaims _ _) fun kc _ ↦ ?_
   obtain ⟨cl, kp, ks⟩ := kc
   dsimp only
   -- Elaborating `InRange` at `ringSwitch kp ks` itself is slow: name it first.

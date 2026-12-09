@@ -70,10 +70,10 @@ theorem coreOf_find {j : ℕ} (h1 : 1 ≤ j) (h2 : j < nFns) :
 
 /-- A function's cuts hand nothing on (`Checked.Plain`): every cut's memory bounds, conditional
 memory bounds and semantic tuples hold, vacuously. -/
-theorem known_of_plain {j : ℕ} (hp : Checked.Plain j) {κ : ℕ} {L : MemoryImage κ} {fp : K} {i : ℕ}
+theorem known_of_plain {j : ℕ} (hp : Checked.Plain j) {κ : ℕ} {L : MemoryImage κ} {R : KeccakRows} {fp : K} {i : ℕ}
     (hi : i ≤ (certOf j).cuts.length) (h0 : 0 < i) :
     MemKnown L fp ((certOf j).cutAt i).known ∧ MemIf L fp ((certOf j).cutAt i).knownIf ∧
-      SemHolds glob L fp ((certOf j).cutAt i).sems := by
+      SemHolds glob L R fp ((certOf j).cutAt i).sems := by
   obtain ⟨i, rfl⟩ : ∃ i', i = i' + 1 := ⟨i - 1, by omega⟩
   have hall := List.all_eq_true.mp hp ((certOf j).cuts[i]'(by omega)) (List.getElem_mem _)
   simp only [Bool.and_eq_true, List.isEmpty_iff] at hall
@@ -142,9 +142,9 @@ theorem sigSem_args {j : ℕ} (hj : j < nFns) :
 theorem vs_cuts : (certOf (fn_idx% «verify_sub»)).cuts.length = 3 := by decide +kernel
 
 /-- The bound of entry `c` of `kappa_base` (`lean_ethereum.py`): `kb[0] = g^0`, the
-memory's log and the six tables' heights `kb[1..6]` below `g^31`, and `kb[7]`, keccak's `τ`,
-below `g^26` (`τ + 5` is a column's log, at most `30`). -/
-def vsKbBound (c : ℕ) : ℕ := [1, 31, 31, 31, 31, 31, 31, 26].getD c 0
+memory's log and the tables' heights `kb[1..6]` below `g^31`, and `kb[7]`, keccak's `τ`, below
+`g^25` (`τ + 6` is a column's log, at most `30`). -/
+def vsKbBound (c : ℕ) : ℕ := [1, 31, 31, 31, 31, 31, 31, 25].getD c 0
 
 /-- `verify_sub`'s bound of the memory's log: entry `0` of `dims_g` (the value `vsDims`) among `g^e`,
 `e < 34`, which `verify_tables` dispatches on (the tables' logs, entries `1` to `6`, are range

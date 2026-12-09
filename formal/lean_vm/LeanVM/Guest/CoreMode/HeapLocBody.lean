@@ -71,8 +71,8 @@ theorem wk_of {g : G} {ss : List Stmt} {n m : ℕ} {ends I : List ℕ} {st : WS}
   refine ⟨rfl, ⟨F, I, st, hn, by rw [hF0]; rfl, by rw [hF0]; rfl, hs, hx, fun x hx ↦ items_mem hit x hx, hc,
     fun i hi r hr ↦ ?_⟩, hF0⟩
   rw [hF0] at hr
-  exact (entry_rows h0 hpr hpp hpq (rd := fun _ ↦ none) (σ := fun _ ↦ 0) (W := fun _ ↦ True) (fun _ _ ↦ trivial)
-    i hi r hr).2
+  exact (entry_rows h0 hpr hpp hpq (rd := Reader.freeOf fun _ ↦ none) (σ := fun _ ↦ 0) (W := fun _ ↦ True)
+    (fun _ _ ↦ trivial) i hi r hr).2
 
 /-- **The walk of a body `okBody` accepts.** -/
 theorem okBody_wk (h : okBody T pows sigOf f H n ends I = true) :

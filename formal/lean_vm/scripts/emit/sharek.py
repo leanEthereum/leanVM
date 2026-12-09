@@ -38,6 +38,8 @@ def hint_vals(h):
         return [h[1]]
     if k == 'allocDyn':
         return [h[1], h[2]]
+    if k == 'keccakFree':
+        return []
     raise ValueError(k)
 
 
@@ -52,8 +54,8 @@ def atom_vals(a):
         return [a[1], a[2]]
     if k == 'rangeCheck':
         return [a[1], a[2], a[5]]
-    if k in ('keccak', 'keccakMode'):
-        return list(a[1]) + list(a[2])
+    if k == 'keccak':
+        return list(a[1]) + [a[2]] + list(a[3])
     if k == 'frameAddr':
         return [a[1]] + list(a[2])
     if k == 'hint':

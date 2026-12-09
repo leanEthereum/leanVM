@@ -25,15 +25,16 @@ open LeanVM.Prover.Exec
 
 @[expose] public section
 
-/-- An instruction's operands, a `KECCAK`'s thirteen cells among them, are below `2^28`. -/
+/-- An instruction's operands, a `KECCAK`'s nine message cells among them, are below `2^28`. -/
 def offSmall : OffsetInstruction → Bool
   | .xor a b c => decide (a < 2 ^ 28) && decide (b < 2 ^ 28) && decide (c < 2 ^ 28)
   | .mul a b c => decide (a < 2 ^ 28) && decide (b < 2 ^ 28) && decide (c < 2 ^ 28)
   | .set o _ _ => decide (o < 2 ^ 28)
   | .deref a b c _ => decide (a < 2 ^ 28) && decide (b < 2 ^ 28) && decide (c < 2 ^ 28)
   | .jump a b c => decide (a < 2 ^ 28) && decide (b < 2 ^ 28) && decide (c < 2 ^ 28)
-  | .keccak m0 m1 m2 m3 tail b8 cap out _ =>
-    (keccakIns m0 m1 m2 m3 tail b8 cap).all (fun x ↦ decide (x < 2 ^ 28)) && decide (out < 2 ^ 28)
+  | .keccak m0 m1 m2 m3 m4 m5 run b8 tok out _ _ =>
+    (keccakMsgs m0 m1 m2 m3 m4 m5 run b8).all (fun x ↦ decide (x < 2 ^ 28)) &&
+      decide (tok < 2 ^ 28) && decide (out < 2 ^ 28)
 
 theorem gpow_eq {a b : ℕ} (ha : a < 2 ^ 28) (hb : b < 2 ^ 28) (h : g ^ a = g ^ b) : a = b :=
   gpow_inj (by omega) (by omega) h
@@ -76,27 +77,28 @@ theorem opOf_eq {ins : OffsetInstruction} {op : Op} (hs : offSmall ins = true)
     obtain ⟨s1, s2, s3⟩ := hsm
     rw [gpow_eq s1 hs.1.1 h1, gpow_eq s2 hs.1.2 h2, gpow_eq s3 hs.2 h3]
     rfl
-  | keccak m0 m1 m2 m3 tail b8 cap out mode =>
+  | keccak m0 m1 m2 m3 m4 m5 run b8 tok out imm flags =>
     cases op <;> simp only [OffsetInstruction.toLeanIsaInstruction, OpOf] at hop
     simp only [offSmall, Bool.and_eq_true, decide_eq_true_eq, List.all_eq_true] at hs
-    obtain ⟨rfl, h1, l, rfl, hl⟩ := hop
-    obtain ⟨s1, s2⟩ := hsm
-    have hl' : l = keccakIns m0 m1 m2 m3 tail b8 cap := by
-      have hlen : l.length = 13 := by rw [← hl.length_eq, List.length_finRange]
-      refine List.ext_getElem (by rw [hlen]; simp [keccakIns]) fun c h1 h2 ↦ ?_
-      have hc : c < 13 := by omega
-      have hR := hl.get (show c < (List.finRange 13).length by simp; omega) h1
+    obtain ⟨rfl, rfl, h0, h1, l, rfl, hl⟩ := hop
+    obtain ⟨s1, s2, s3⟩ := hsm
+    have hl' : l = keccakMsgs m0 m1 m2 m3 m4 m5 run b8 := by
+      have hlen : l.length = 9 := by rw [← hl.length_eq, List.length_finRange]
+      refine List.ext_getElem (by rw [hlen]; simp [keccakMsgs]) fun c h1 h2 ↦ ?_
+      have hc : c < 9 := by omega
+      have hR := hl.get (show c < (List.finRange 9).length by simp; omega) h1
       simp only [List.get_eq_getElem, List.getElem_finRange] at hR
-      have hk := keccakInOffset_gpow m0 m1 m2 m3 tail b8 cap ⟨c, hc⟩
-      have he : (keccakIns m0 m1 m2 m3 tail b8 cap)[c]'h2 = keccakInOff m0 m1 m2 m3 tail b8 cap c := by
-        simp [keccakIns]
-      have hm := hs.1 _ (List.getElem_mem h2)
+      have hk := keccakMessageOffset_gpow m0 m1 m2 m3 m4 m5 run b8 ⟨c, hc⟩
+      have he : (keccakMsgs m0 m1 m2 m3 m4 m5 run b8)[c]'h2 =
+          keccakMsgOff m0 m1 m2 m3 m4 m5 run b8 c := by
+        simp [keccakMsgs]
+      have hm := hs.1.1 _ (List.getElem_mem h2)
       rw [he] at hm ⊢
       refine gpow_eq (s1 _ (by simp)) hm ?_
       simp only [Fin.cast_mk] at hR
       rw [hR]
       exact hk
-    rw [gpow_eq s2 hs.2 h1, hl']
+    rw [gpow_eq s2 hs.1.2 h0, gpow_eq s3 hs.2 h1, hl']
     rfl
 
 /-- **The executor's instruction at a pc** is the code's there, its operands small. -/
@@ -157,7 +159,8 @@ def FnSpecC (K : Cert) (Cf : CoreMode.CFun) : Prop :=
   ∀ adv C, Ctx.of guestProgram adv = .ok C → adv.hints = Data.adviceHints → CodeOk C K →
     ∀ {κ : ℕ} (img : MemoryImage κ) (Y : St → Prop) (Ct : Cts), κ ≤ 28 →
       (∀ s, Y s → ∃ n, OnRef guestProgram img n s) → CoreMode.CoreHon img Y K Cf → CoreMode.UsedNext C img Y →
-        CoreMode.CtOk img Ct K Cf → FrameSpec C (refMem img) Y Ct K (CoreMode.CoreAt img Cf K.code)
+        CoreMode.CtOk img Ct K Cf → CoreMode.TokAt C img Y K Cf →
+        FrameSpec C (refMem img) Y Ct K (CoreMode.CoreAt img Cf K.code)
 
 /-- **A guest function's frame interface**, at the heap contracts' table `tab`: the core route's, with core data
 among `T` at its entry agreeing with the table (`ctB`) and tied to the program's core data (`CtLink`, in the
@@ -195,12 +198,14 @@ theorem frameSpec_guest {tab : List CoreMode.HcEnt} {E0 : Env} {T : List CoreMod
     {adv : Advice} {C : Ctx} (hC : Ctx.of guestProgram adv = .ok C) (ha : adv.hints = Data.adviceHints)
     (hK : CodeOk C K) {κ : ℕ} (img : MemoryImage κ) (Y : St → Prop) (hκ : κ ≤ 28)
     (hY : ∀ s, Y s → ∃ n, OnRef guestProgram img n s)
-    (hH : ∀ Cf ∈ T, Cf.frame.entry = K.F.entry → CoreMode.CoreHon img Y K Cf) (hU : CoreMode.UsedNext C img Y) :
+    (hH : ∀ Cf ∈ T, Cf.frame.entry = K.F.entry → CoreMode.CoreHon img Y K Cf) (hU : CoreMode.UsedNext C img Y)
+    (hTk : ∀ Cf ∈ T, Cf.frame.entry = K.F.entry → CoreMode.TokAt C img Y K Cf) :
     FrameSpec C (refMem img) Y (CoreMode.ctOfS img tab E0 T) K (guestQ tab E0 T img K) := by
   have hS : ∀ Cf ∈ T, Cf.frame.entry = K.F.entry → FnSpecC K Cf → CoreMode.ctB tab K Cf = true →
       CoreMode.CtLink E0 T K Cf →
       FrameSpec C (refMem img) Y (CoreMode.ctOfS img tab E0 T) K (CoreMode.CoreAt img Cf K.code) :=
     fun Cf hCf he hs hb hl ↦ hs adv C hC ha hK img Y _ hκ hY (hH Cf hCf he) hU (CoreMode.ctOk_of hb hl)
+      (hTk Cf hCf he)
   obtain ⟨Cf0, hCf0, he0, hs0, hb0, hl0⟩ := h
   refine ⟨fun hle hfp ⟨Cf, hCf, he, hs, hb, hl, hq⟩ ↦ ⟨Cf, hCf, he, hs, hb, hl, (hS Cf hCf he hs hb hl).mono hle hfp hq⟩,
     fun hA hf ↦ ⟨Cf0, hCf0, he0, hs0, hb0, hl0, (hS Cf0 hCf0 he0 hs0 hb0 hl0).entry hA hf⟩, ?_⟩
@@ -209,14 +214,15 @@ theorem frameSpec_guest {tab : List CoreMode.HcEnt} {E0 : Env} {T : List CoreMod
     fun s1 s' e1 hm hmo e hf' hle hout ↦ k s1 s' e1 hm hmo e hf' hle
       (hout.imp fun j s hq' ↦ ⟨Cf, hCf, he, hs, hb, hl, hq'⟩)
 
-/-- **The program's contract at an entry with no heap contract and no semantic contract** is the mode signature's. -/
+/-- **The program's contract at an entry with no heap contract, no semantic contract and no tokens** is the mode
+signature's. -/
 theorem ctOfS_none {tab : List CoreMode.HcEnt} {E0 : Env} {T : List CoreMode.CFun} {K : Cert}
     (h : FnSpec tab E0 T K) (hc : CoreMode.hcNone tab K.F.entry = true)
-    (hs : ∀ Cf ∈ T, Cf.frame.entry = K.F.entry → Cf.sm Cf.fn.id = none) {κ : ℕ} (img : MemoryImage κ) :
-    CoreMode.ctOfS img tab E0 T K.F.entry = none := by
+    (hs : ∀ Cf ∈ T, Cf.frame.entry = K.F.entry → Cf.sm Cf.fn.id = none ∧ Cf.frame.tsig.none = true) {κ : ℕ}
+    (img : MemoryImage κ) : CoreMode.ctOfS img tab E0 T K.F.entry = none := by
   obtain ⟨Cf, hCf, he, -, -, hl⟩ := h
-  simp only [CoreMode.ctOfS, hl.own, hs Cf hCf he, CoreMode.ctOf_none (CoreMode.hcFind_none hc)]
-  rfl
+  simp only [CoreMode.ctOfS, hl.own, (hs Cf hCf he).1, CoreMode.ctOf_none (CoreMode.hcFind_none hc), CoreMode.semCt,
+    (hs Cf hCf he).2, Option.isNone_none, Bool.true_and, Bool.cond_true]
 
 /-- An instruction's operands below `2^28` are small. -/
 theorem smallOps_of {code : List OffsetInstruction} (h : code.all offSmall = true) :
@@ -236,7 +242,8 @@ theorem hintsEq_of_fn {K : Cert} {Fh : List (ℕ × List Hint)} {j : ℕ} {d : �
 
 /-- **A function on the core route meets its frame interface**, from the kernel's checks. -/
 theorem fnSpecC_of {K : Cert} {Cf : CoreMode.CFun} (hok : CoreMode.CoreOk K Cf) : FnSpecC K Cf :=
-  fun _ _ hC ha hK _ _ _ _ hκ hY hH hU hCt ↦ CoreMode.frameSpec_core hok hC ha hK hκ hY hH hU hCt
+  fun _ _ hC ha hK _ _ _ _ hκ hY hH hU hCt hTk ↦
+    CoreMode.frameSpec_core hok hC ha hK hκ hY hH hU hCt hTk
 
 end
 

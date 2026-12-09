@@ -1,5 +1,38 @@
-"""`child_claim_list_any`'s rules: the callees reading its entries table are linked to it (`anylink.py`,
-`Res.anyLink`)."""
+"""`child_claim_list_any`'s rules: its contract and its loops', the helper of `child_claim_list_last`'s; the callees
+reading its entries table are linked to it (`anylink.py`, `Res.anyLink`)."""
+
+from sigseed import cell, num, ex, run, sig
+from fnrules import guest_const
+
+_CC, _ST, _TOK = guest_const('CLAIM_CELLS'), guest_const('KECCAK_STATE'), guest_const('FS_TOKEN')
+_GROUP = guest_const('CLAIM_GROUP')
+# the caller's table (its cell `2`), read below its `limit` (its cell `5`), `CLAIM_CELLS` cells a claim
+_HT, _HL = '⟨0, 0, [((.hp 1 2), 1)]⟩', '(.ex (.hp 1 5) 0)'
+_TABLE = [run(_HT, num(0), _HL, _CC, d) for d in range(_CC)]
+
+
+def _own(o, hi):
+    """The table at parameter cell `o`, `[0, hi)`."""
+    return [run(cell(0, [(o, 1)]), num(0), hi, _CC, d) for d in range(_CC)]
+
+
+def _loop():
+    """A frame loop `(x, n, chain, entries, region, base, last)`: record `x`'s token at entry, the caller's table
+    read, the next record's token written."""
+    return sig(range(9), 9, [], pre=[cell(_TOK, [(2, _ST), (4, 1)])], preR=_TABLE, term=['(%s, %s)' % (ex(2), ex(3))],
+               postL=[run(cell(0, [(4, 1)]), ex(2), ex(3), _ST, _ST + _TOK)])
+
+
+def _last(k, f):
+    """`child_claim_list_last__L{k}_L{f}(state, entries, region, marks, last)`: the record's token unless fresh, the
+    caller's table read for `k` claims."""
+    return sig(range(7), None, [7, 8], pre=[] if f else [cell(_TOK, [(2, 1)])], preR=_TABLE if k else [],
+               postR=[] if f else [run(cell(0, [(2, 1)]), num(0), num(1), 1, _TOK)])
+
+
+# its walk and its loops (by their numbers, `claim_list_digest.LOOPS`)
+CONTRACTS = {'child_claim_list_any': sig(range(9), None, [9, 10], preR=_own(2, ex(5)), postR=_own(2, ex(5)))}
+CONTRACTS.update({'child_claim_list_any_loop%d' % i: _loop() for i in range(3)})
 
 ANY_ORIGIN = {'child_claim_list_any'}
 # its entries parameter and its bound parameter, `limit = w·g` (`Res.Link`'s `uE`, `uL`)

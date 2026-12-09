@@ -23,6 +23,9 @@ sys.path.insert(0, str(HERE.parent))
 import genfiles  # noqa: E402
 NOTE = '  Do not edit: `scripts/b1c-vt/all.py` writes it (`regen-guest.sh`, step `vt`).\n'
 
+_CONSTS = (ROOT / 'LeanVM/Guest/Data/Consts.lean').read_text()
+# the tables, and KECCAK's, whose forms are written in three modules (`mk.gen_t5`)
+NT, TK = (int(re.search(rf'^def const_{n} : Nat := (\d+)$', _CONSTS, re.M).group(1)) for n in ('N_TABLES', 'TABLE_KECCAK'))
 # (generator and its arguments, the modules it writes whole, the module its stdout is)
 JOBS = [
     (['gendiff.py'], ['Vt/FormsDiff'], None),
@@ -34,7 +37,7 @@ JOBS = [
     (['gensort.py'], ['Vt/SortT'], None),
     (['gentotal.py'], ['Vt/PushPad', 'Vt/PushFw', 'Vt/PullTotal', 'Vt/CountTotal'], None),
     (['genpull.py'], ['Vt/PullSels', 'VtC/APull'], None),
-] + [(['mk.py', str(t)], [f'Vt/FormsT{t}'], None) for t in range(5)] + [
+] + [(['mk.py', str(t)], [f'Vt/FormsT{t}'], None) for t in range(NT) if t != TK] + [
     (['-c', 'import mk; mk.gen_t5()'], ['Vt/FormsT5a', 'Vt/FormsT5b', 'Vt/FormsT5'], None),
     (['genair.py'], ['Vt/Air'], None),
     (['gencsort.py'], ['VtC/SGrpT'], None),

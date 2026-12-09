@@ -98,20 +98,7 @@ def pHint : Hint → String
   | .inverse x d => s!"(.inverse {pV x} {pV d})"
   | .alloc d n => s!"(.alloc {pV d} {n})"
   | .allocDyn d s => s!"(.allocDyn {pV d} {pV s})"
-
-def pOutCells : LeanVM.Semantics.KeccakOutputCells → String
-  | .one => ".one"
-  | .two => ".two"
-  | .all => ".all"
-
-def pWindow : LeanVM.Semantics.KeccakWindow → String
-  | .plain k => s!"(.plain {k.val})"
-  | .padded k => s!"(.padded {k.val})"
-
-def pMode : LeanVM.Semantics.KeccakMode → String
-  | .cells i o n => s!"(.cells {i} {o} {pOutCells n})"
-  | .window i d w => s!"(.window {i} {d} {pWindow w})"
-  | .place d w => s!"(.place {d} {pWindow w})"
+  | .keccakFree n => s!"(.keccakFree \"{n}\")"
 
 def pAtom : Atom → String
   | .const d k => s!".const {pV d} {pE k}"
@@ -123,8 +110,7 @@ def pAtom : Atom → String
   | .assertNe x inv p => s!".assertNe {pV x} {pV inv} {pV p}"
   | .rangeCheck x y t1 t2 k => s!".rangeCheck {pV x} {pV y} {pV t1} {pV t2} {pV k}"
   | .assertInK a b => s!".assertInK {pV a} {pV b}"
-  | .keccak ins outs inOdd outOdd => s!".keccak {pVs ins} {pVs outs} {inOdd} {outOdd}"
-  | .keccakMode ins outs mode => s!".keccakMode {pVs ins} {pVs outs} {pMode mode}"
+  | .keccak msgs tok outs imm f => s!".keccak {pVs msgs} {pV tok} {pVs outs} {imm} {keccakFlagsTerm f}"
   | .frameAddr p run => s!".frameAddr {pV p} {pVs run}"
   | .hint h => s!".hint {pHint h}"
   | .touch t p => s!".touch {pV t} {pV p}"
@@ -238,7 +224,9 @@ partial def pBlock (n : String) (b : List Stmt) : M Lines := do
     define s!"statements {st} to {st + c.size - 1} of {if n.isEmpty then "the body" else n}"
       name (listLit (c.toList.map (·.1)))
     names := names.push name
-  return ["Core.flatR [" ++ ", ".intercalate names.toList ++ "]"]
+  let t := "Core.flatR [" ++ ", ".intercalate names.toList ++ "]"
+  -- a nested block is an argument of its `ite` or `match`
+  return [if n.isEmpty then t else "(" ++ t ++ ")"]
 
 /-- Nested blocks, defined apart when they are long together. -/
 partial def pNested (bs : List (String × List Stmt)) : M (List Lines) := do

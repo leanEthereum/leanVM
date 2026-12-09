@@ -89,7 +89,7 @@ noncomputable def cellPRK (c : V → ℕ) (D : FnV) (s : Stmt) : Bool :=
   Stmt.casesOn (motive_1 := fun _ ↦ Bool) s
     (fun a ↦ Atom.casesOn (motive := fun _ ↦ Bool) a (fun _ _ ↦ true) (fun _ _ _ ↦ true) (fun _ _ _ ↦ true)
       (fun _ _ ↦ true) (fun _ p _ ↦ valCellK c D p) (fun _ _ ↦ true) (fun _ _ _ ↦ true) (fun _ _ _ _ _ ↦ true)
-      (fun _ _ ↦ true) (fun _ _ _ _ ↦ true) (fun _ _ _ ↦ true) (fun _ _ ↦ true)
+      (fun _ _ ↦ true) (fun _ _ _ _ _ ↦ true) (fun _ _ ↦ true)
       (fun h ↦ Option.rec (motive := fun _ ↦ Bool) true (fun q ↦ valCellK c D q.1) (hintHeap h)) (fun _ _ ↦ true))
     (fun _ _ _ ↦ true) (fun _ _ ↦ true) (fun _ _ _ ↦ true) (fun _ _ _ ↦ true) (fun _ _ _ _ ↦ true)
     (fun vs ↦ vs.all (valCellK c D))
@@ -179,14 +179,14 @@ def selBrK (ok : V → Bool) (B : List Stmt) (up : Atom → List Atom → List A
   | seen, .dispatch .. :: ss => selBrK ok B up seen ss
 
 /-- **Each `match` and `dispatch` of a body at its top level, or a `match` at the top level of a top-level
-`ite`'s branch** (`selBrK`), `B` the body: its selector used by a top-level atom before it (`seen`, each atom
-remembered by `up`; a dispatch's, or a parameter of `ps`) and at its cell (`ok`); no other `match` nested, none
-past a `ret`. -/
+`ite`'s branch** (`selBrK`), `B` the body: its selector a parameter of `ps` or used by a top-level atom before it
+(`seen`, each atom remembered by `up`; a branch's `match`, the latter) and at its cell (`ok`); no other `match`
+nested, none past a `ret`. -/
 def selGoK (ok : V → Bool) (ps : List V) (B : List Stmt) (up : Atom → List Atom → List Atom) :
     List Atom → List Stmt → Bool
   | _, [] => true
   | seen, .atom a :: ss => selGoK ok ps B up (up a seen) ss
-  | seen, .match_ x arms :: ss => ok x && seen.any (fun a ↦ decide (x ∈ Memory.atomUses a)) &&
+  | seen, .match_ x arms :: ss => ok x && (ps.contains x || seen.any fun a ↦ decide (x ∈ Memory.atomUses a)) &&
       noMatch (Bridge.stmtsArms arms) && selGoK ok ps B up seen ss
   | seen, .ite _ z n :: ss => selBrK ok B up seen z && selBrK ok B up seen n && selGoK ok ps B up seen ss
   | _, .ret _ :: ss => noMatch (Bridge.stmtsOf ss) && noDsp (Bridge.stmtsOf ss)
@@ -226,7 +226,8 @@ noncomputable def selGoF (ok : V → Bool) (ps : List V) (B : List Stmt) (up : A
   List.rec (motive := fun _ ↦ List Atom → Bool) (fun _ ↦ true) (fun s ss r seen ↦
     Stmt.casesOn (motive_1 := fun _ ↦ Bool) s (fun a ↦ r (up a seen))
       (fun _ z n ↦ selBrF ok B up seen z && selBrF ok B up seen n && r seen)
-      (fun x arms ↦ ok x && seen.any (fun a ↦ decide (x ∈ Memory.atomUses a)) && armsAll notMatchK arms && r seen)
+      (fun x arms ↦ ok x && (ps.contains x || seen.any fun a ↦ decide (x ∈ Memory.atomUses a)) &&
+        armsAll notMatchK arms && r seen)
       (fun _ _ _ ↦ r seen) (fun _ _ _ ↦ r seen)
       (fun x _ _ _ ↦ ok x && (ps.contains x || seen.any fun a ↦ decide (x ∈ Memory.atomUses a)) && r seen)
       (fun _ ↦ stmtsAll notMatchK ss && stmtsAll notDspK ss)) l seen
@@ -244,8 +245,8 @@ theorem selGoF_cons (ok : V → Bool) (ps : List V) (B : List Stmt) (up : Atom �
     (seen : List Atom) (s : Stmt) (ss : List Stmt) : selGoF ok ps B up seen (s :: ss) =
       Stmt.casesOn (motive_1 := fun _ ↦ Bool) s (fun a ↦ selGoF ok ps B up (up a seen) ss)
       (fun _ z n ↦ selBrF ok B up seen z && selBrF ok B up seen n && selGoF ok ps B up seen ss)
-      (fun x arms ↦ ok x && seen.any (fun a ↦ decide (x ∈ Memory.atomUses a)) && armsAll notMatchK arms &&
-        selGoF ok ps B up seen ss)
+      (fun x arms ↦ ok x && (ps.contains x || seen.any fun a ↦ decide (x ∈ Memory.atomUses a)) &&
+        armsAll notMatchK arms && selGoF ok ps B up seen ss)
       (fun _ _ _ ↦ selGoF ok ps B up seen ss) (fun _ _ _ ↦ selGoF ok ps B up seen ss)
       (fun x _ _ _ ↦ ok x && (ps.contains x || seen.any fun a ↦ decide (x ∈ Memory.atomUses a)) &&
         selGoF ok ps B up seen ss)
@@ -370,8 +371,8 @@ theorem selGo_of_up {ok : V → Bool} {ps : List V} {B : List Stmt} {up : Atom �
     cases st with
     | atom a => simp only [selGoK] at h ⊢; exact selGo_of_up hu ss _ _ (up_mono hu hs) h
     | match_ x arms =>
-      simp only [selGoK, Bool.and_eq_true] at h ⊢
-      exact ⟨⟨⟨h.1.1.1, any_mono hs h.1.1.2⟩, h.1.2⟩, selGo_of_up hu ss _ _ hs h.2⟩
+      simp only [selGoK, Bool.and_eq_true, Bool.or_eq_true] at h ⊢
+      exact ⟨⟨⟨h.1.1.1, h.1.1.2.imp id (any_mono hs)⟩, h.1.2⟩, selGo_of_up hu ss _ _ hs h.2⟩
     | ite c z n =>
       simp only [selGoK, Bool.and_eq_true] at h ⊢
       exact ⟨⟨selBr_of_up hu z _ _ hs h.1.1, selBr_of_up hu n _ _ hs h.1.2⟩, selGo_of_up hu ss _ _ hs h.2⟩
@@ -433,13 +434,15 @@ theorem selGo_cell {j : ℕ} {c : V → ℕ} {D : FnV} (h : valCell (B2C.cellJ j
   unfold selGo cellB
   rw [h]
 
-/-- **A function's part in the semantic contracts**, its callees `en`: `main` has none; and it is one whose
+/-- **A function's part in the semantic contracts**, its callees `en`: `main` has none, nor tokens; and it is one whose
 obligations are proved by hand (`FnReg.semFns`), its runs exempt from the static checks among those its entry allows,
+the runs those proofs take as written at entry (`FnReg.semReqOf`) among its heap signature's,
 the frame run cells a contract may name guaranteed at return but in a loop (`faNeedK`), or neither it nor a callee has one and no run of it is exempt. -/
 noncomputable def semB (en : List (FnId × ℕ)) (Cf : CFun) : Bool :=
-  (!Cf.X.main || (FnReg.semOf Cf.fn.id).isNone) &&
+  (!Cf.X.main || ((FnReg.semOf Cf.fn.id).isNone && Cf.frame.tsig.none)) &&
     match FnReg.semFns.lookup Cf.fn.id with
-    | some x => Cf.xpre.all x.1 && Cf.xpost.all x.2 && (Cf.fn.loop || !faTail Cf || faNeedK Cf)
+    | some x => Cf.xpre.all x.1 && Cf.xpost.all x.2 && (Cf.fn.loop || !faTail Cf || faNeedK Cf) &&
+        ((FnReg.semReqOf Cf.fn.id).all fun q ↦ Cf.H.sig.preR.any q.eqK) && Cf.H.wordOnly
     | none => Cf.xpre.isEmpty && Cf.xpost.isEmpty && (FnReg.semOf Cf.fn.id).isNone &&
         en.all fun p ↦ (FnReg.semOf p.1).isNone
 
@@ -476,8 +479,9 @@ kernel_lit semFnsBits : ℕ := keyBits (FnReg.semFns.map (·.1))
 /-- `semB` reading the registries' keys from their bits: a function off the hand-proved list without a search of the
 lists (`semBK_eq`). -/
 noncomputable def semBK (en : List (FnId × ℕ)) (Cf : CFun) : Bool :=
-  Bool.rec ((!Cf.X.main || !semsBits.testBit Cf.fn.id) && (Cf.xpre.isEmpty && Cf.xpost.isEmpty &&
-      !semsBits.testBit Cf.fn.id && en.all fun p ↦ !semsBits.testBit p.1))
+  Bool.rec ((!Cf.X.main || (!semsBits.testBit Cf.fn.id && Cf.frame.tsig.none)) &&
+      (Cf.xpre.isEmpty && Cf.xpost.isEmpty &&
+        !semsBits.testBit Cf.fn.id && en.all fun p ↦ !semsBits.testBit p.1))
     (semB en Cf) (semFnsBits.testBit Cf.fn.id)
 
 theorem semOf_isNone (f : FnId) : (FnReg.semOf f).isNone = !semsBits.testBit f := by
@@ -542,18 +546,23 @@ theorem CfOk.semNone {Cf : CFun} (h : CfOk Cf) (hn : FnReg.semFns.lookup Cf.fn.i
   rw [hsm]
   exact h4 _ (ctxOf_callee hg).1
 
-/-- **The exempt runs of a function on the hand-proved list** are among those its entry allows, and, but in a loop,
-frame run cells its semantic contract may name are guaranteed at return (`faNeed`). -/
+/-- **The exempt runs of a function on the hand-proved list** are among those its entry allows, but in a loop
+frame run cells its semantic contract may name are guaranteed at return (`faNeed`), the runs its proofs take as
+written at entry are its heap signature's, and its certificate is a word's pass with no token value. -/
 theorem CfOk.semX {Cf : CFun} (h : CfOk Cf) {x : (CRun → Bool) × (CRun → Bool)}
     (hx : FnReg.semFns.lookup Cf.fn.id = some x) :
     (∀ q ∈ Cf.xpre, x.1 q = true) ∧ (∀ q ∈ Cf.xpost, x.2 q = true) ∧
-      (Cf.fn.loop || !faTail Cf || faNeed Cf) = true := by
+      (Cf.fn.loop || !faTail Cf || faNeed Cf) = true ∧ (∀ q ∈ FnReg.semReqOf Cf.fn.id, q ∈ Cf.H.sig.preR) ∧
+      Cf.H.wordOnly = true := by
   obtain ⟨j, -, -, -, -, -, -, hsb⟩ := h
   simp only [semB, hx, Bool.and_eq_true, List.all_eq_true, faNeedK_eq] at hsb
-  exact ⟨hsb.2.1.1, hsb.2.1.2, hsb.2.2⟩
+  refine ⟨hsb.2.1.1.1.1, hsb.2.1.1.1.2, hsb.2.1.1.2, fun q hq ↦ ?_, hsb.2.2⟩
+  obtain ⟨q', hq', he⟩ := List.any_eq_true.mp (hsb.2.1.2 q hq)
+  rwa [CRun.eqK_iff.mp he]
 
-/-- `main` has no semantic contract. -/
-theorem CfOk.semMain {Cf : CFun} (h : CfOk Cf) (hm : Cf.X.main = true) : Cf.sm Cf.fn.id = none := by
+/-- `main` has no semantic contract and no tokens. -/
+theorem CfOk.semMain {Cf : CFun} (h : CfOk Cf) (hm : Cf.X.main = true) :
+    Cf.sm Cf.fn.id = none ∧ Cf.frame.tsig.none = true := by
   obtain ⟨j, -, -, -, -, -, hsm, hsb⟩ := h
   simp only [semB, Bool.and_eq_true, Bool.or_eq_true, Bool.not_eq_true', Option.isNone_iff_eq_none] at hsb
   rw [hsm]

@@ -65,8 +65,13 @@ theorem entryOk_parts {n m : ℕ} {H : HCert} (h : entryOk T n m H = true) :
       preQOk T m H.sig.ghosts H.sig.prePR = true ∧ preQROk T H.sig.prePR = true ∧ T.nK = H.reads.length ∧
       keysGo T H.reads 0 0 = true := by
   simp only [entryOk, Bool.and_eq_true] at h
-  obtain ⟨⟨⟨⟨⟨⟨⟨⟨ht, hp⟩, hpre⟩, hr⟩, hpp⟩, hq⟩, hqr⟩, hk⟩, hkg⟩ := h
+  obtain ⟨⟨⟨⟨⟨⟨⟨⟨⟨ht, hp⟩, hpre⟩, hr⟩, hpp⟩, hq⟩, hqr⟩, hk⟩, hkg⟩, -⟩ := h
   exact ⟨ht, hp, hpre, hr, hpp, hq, hqr, beq_t hk, hkg⟩
+
+/-- `entryOk`'s certificate is a word's pass with no token value: every atom is of its kind. -/
+theorem entryOk_kind {n m : ℕ} {H : HCert} (h : entryOk T n m H = true) (a : Atom) : H.kindOk a = true := by
+  simp only [entryOk, Bool.and_eq_true] at h
+  exact HCert.kindOk_of_wordOnly h.2 a
 
 /-- **What `tabsOk` checks.** -/
 theorem tabsOk_parts {n : ℕ} (h : tabsOk T n = true) : B0 T ∧ n < 1048575 ∧ T.nW ≤ 1048575 := by

@@ -101,6 +101,8 @@ def _hint_uses(h):
         return [h[1]]
     if k == 'allocDyn':
         return [h[1], h[2]]
+    if k == 'keccakFree':
+        return []
     raise ValueError(k)
 
 
@@ -114,8 +116,8 @@ def _atom_uses(a):
         return [a[1], a[2]]
     if k == 'rangeCheck':
         return [a[1], a[2], a[5]]
-    if k in ('keccak', 'keccakMode'):
-        return list(a[1]) + list(a[2])
+    if k == 'keccak':
+        return list(a[1]) + [a[2]] + list(a[3])
     if k == 'frameAddr':
         return [a[1]] + list(a[2])
     if k == 'hint':
@@ -223,8 +225,8 @@ class Chk(E.Emitter):
             return self.vsok([a[1], a[2], a[3]])
         if k == 'rangeCheck':
             return self.vsok([a[1], a[2], a[5]]) and self.inF(self.c(a[3])) and self.inF(self.c(a[4]))
-        if k in ('keccak', 'keccakMode'):
-            return self.vsok(a[1]) and self.vsok(a[2])
+        if k == 'keccak':
+            return self.vsok(a[1]) and self.vok(a[2]) and self.vsok(a[3])
         if k == 'frameAddr':
             return self.vok(a[1])
         if k == 'hint':

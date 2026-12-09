@@ -8,7 +8,6 @@ public import LeanVM.Guest.Batch.Transcript
 public import LeanVM.Guest.Batch.End
 public import LeanVM.Protocol.ExperimentRpm
 public import LeanVM.Guest.EndRpm
-public import LeanVM.Guest.Budget.Closed
 public import LeanVM.Prover.EndChild
 public import LeanVM.Protocol.Verifier.Defers
 public import LeanVM.Prover.ExecuteSound
@@ -17,6 +16,7 @@ public import LeanVM.Prover.ExecuteCompleteX
 public import LeanVM.Guest.HonestChildren
 public import LeanVM.Guest.EndExecHonest
 public import LeanVM.Guest.EndExecFinal
+public import LeanVM.Guest.CoreMode.Fam.RefOpen
 public import XmssSecurity.EndRpm
 public import Sphincs.Security
 public import LeanDa.End

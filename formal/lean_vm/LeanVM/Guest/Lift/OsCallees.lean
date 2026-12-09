@@ -47,15 +47,15 @@ variable {fs : FnId → ℕ} {cert : FnId → V → ℕ}
 
 /-! ## The callees' loads -/
 
-/-- `opening_message__L{n}_L{nonce}`'s loads: `n + nonce` words at the cursor (argument 5), `n` at
-`out` (6). -/
-def msgSpec (n nonce : ℕ) : List (ℕ × ℕ) := [(5, n + nonce), (6, n)]
+/-- `opening_message__L{n}_L{nonce}`'s loads: `n + nonce` words at the cursor (argument 1), `n` at
+`out` (2). -/
+def msgSpec (n nonce : ℕ) : List (ℕ × ℕ) := [(1, n + nonce), (2, n)]
 
-/-- `squeeze_point_from__L{n}`'s: the `n` coordinates at `point` (argument 6). -/
-def spfSpec (n : ℕ) : List (ℕ × ℕ) := [(6, n)]
+/-- `squeeze_point_from__L{n}`'s: the `n` coordinates at `point` (argument 2). -/
+def spfSpec (n : ℕ) : List (ℕ × ℕ) := [(2, n)]
 
-/-- `opening_tail_round`'s: the two words at the cursor (argument 5). -/
-def tailSpec : List (ℕ × ℕ) := [(5, 2)]
+/-- `opening_tail_round`'s: the two words at the cursor (argument 1). -/
+def tailSpec : List (ℕ × ℕ) := [(1, 2)]
 
 /-- `verify_merkle_cap__L{D}`'s: the cap's `2^(D+2)` cells (0), the `2^(D+1)` flags (1), the
 cap leaves' among them. -/
@@ -117,8 +117,9 @@ theorem osCalleesRegD_holds (k : ℕ) : OsCalleesRegD fs cert k where
   spf n hn := completeRelRegD_of_iff (leafSpecOk_allP spf_leafSpec n hn)
     (squeeze_point_from_holds n hn) k
   tail := completeRelRegD_of_iff (leafSpecOk_of tail_leafSpec) opening_tail_round_holds k
-  merkleCap p hp := completeRelRegD_of_iff (leafSpecOk_all merkleCap_leafSpec p hp)
-    (verify_merkle_cap_holds p hp) k
+  merkleCap p hp args rets Lin hreg hpre :=
+    completeRelRegD_of_iff (leafSpecOk_all merkleCap_leafSpec p hp) (verify_merkle_cap_holds p hp) k
+      args rets Lin hreg fun rd hl hL ↦ (hpre rd hl hL).toR hl.free_eq
   foldFinal p hp := completeRelRegD_of_iff (leafSpecOk_all foldFinal_leafSpec p hp)
     (fold_final_msg_holds p hp) k
   iz := completeRelRegD_of_iff iz_leafSpec (fun rd a r ↦ is_zero_iff rd a r) k

@@ -7,7 +7,8 @@ import LeanVMTests.Runs
 
 The instructions of each opcode in the padded bytecode, counted over the function table
 (`LeanVM.Cli.guestFunctions`, the statement's blocks in offset form), are the ones the Rust
-reports (`Manifest.opcodeCounts`), compiled (`lake exe test-runs`).
+reports (`Manifest.opcodeCounts`, whose entries past the six opcodes are zero), compiled
+(`lake exe test-runs`).
 -/
 
 namespace LeanVMTests.Guest.OpcodeCounts
@@ -30,6 +31,7 @@ def opcodeCounts : List Nat :=
   (List.range 6).map fun i ↦ (code.filter (opIdx · == i)).length + if i == 2 then pad else 0
 
 test_runs runs := [
-  ("the instructions of each opcode are the manifest's", fun _ ↦ opcodeCounts == Manifest.opcodeCounts)]
+  ("the instructions of each opcode are the manifest's", fun _ ↦
+    opcodeCounts == Manifest.opcodeCounts.take 6 && (Manifest.opcodeCounts.drop 6).all (· == 0))]
 
 end LeanVMTests.Guest.OpcodeCounts

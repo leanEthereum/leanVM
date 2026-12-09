@@ -17,7 +17,8 @@ public import LeanVM.Guest.CoreMode.ListLit
 `core_cert% «k» «p» i [«m₀», …]` (`nz` before the list when its residuals are its walk's) is
 
 * `noncomputable def «k».modeCert : Mode.Cert := ⟨envC, funC, code.chunks.flatten⟩`;
-* `kernel_rfl «k».modeSigs : «k».modeCert.E.sigs = CoreMode.sigTrie [«m₀».csig, …]`;
+* `kernel_rfl «k».modeSigs : «k».modeCert.E.sigs = CoreMode.sigTrie [«m₀».csigT, …]` (the callees' data-only
+  signatures);
 * `noncomputable def «k».ce`, the certificate with its facts (`EndExec.CertE`), its core data the
   `i`-th of pack `p`'s.
 
@@ -38,15 +39,15 @@ open LeanVM.Guest.CertLit in
 set_option hygiene false in
 /-- `core_cert% «k» «p» i [nz] [«m₀», …]`: `k`'s certificate, its callees' signatures and its facts. -/
 macro "core_cert% " k:ident p:ident i:num nz:("nz")? "[" ms:ident,* "]" : command => do
-  let sigs := ms.getElems.map (dot · `csig)
+  let sigs := ms.getElems.map (dot · `csigT)
   let ok := Lean.mkIdent (`ModePack ++ p.getId ++ `coreFns_ok)
   let nzT ← if nz.isSome then `(nzOnly_of (j := idx) (by decide +kernel)) else `(nzOnly_nil rfl)
   `(noncomputable def $(dot k `modeCert) : Mode.Cert := ⟨envC, funC, code.chunks.flatten⟩
     kernel_rfl $(dot k `modeSigs) : $(dot k `modeCert).E.sigs = CoreMode.sigTrie [$sigs,*]
-    noncomputable def $(dot k `ce) : EndExec.CertE CoreMode.hcTab CoreMode.coreNzs :=
+    noncomputable def $(dot k `ce) : EndExec.CertE CoreMode.hcTab CoreMode.coreNzs CoreMode.tsigAll :=
       ⟨modeCert, cfun, $ok _ (list_mem% $i), ⟨Mode.staticB_of_flat (by decide +kernel), rfl, rfl⟩, rfl, rfl, rfl, fnSpecC,
         by decide +kernel,
-        Mode.fnLink_of code_mem rfl rfl rfl, termOk_of_J tie.1 (by decide +kernel), $nzT⟩)
+        Mode.fnLink_of code_mem rfl rfl rfl, termOk_of_J tie.1 (by decide +kernel), $nzT, rfl, rfl⟩)
 
 open LeanVM.Guest.CertLit in
 set_option hygiene false in

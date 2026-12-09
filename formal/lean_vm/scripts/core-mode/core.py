@@ -11,6 +11,8 @@ of long functions (`SPLIT_N`) has its core data in `Gen/<pack>/Defs.lean` and it
 Usage: python3 -I scripts/core-mode/core.py [--check]  (with `CORE_MODE_CACHE` as for `heap.py`)"""
 import os, re, sys, glob, collections
 HERE = os.path.dirname(os.path.abspath(__file__))
+# `CoreMode.constTS`' bitset of the cheap residuals' range-check bounds passes the default digit limit
+sys.set_int_max_str_digits(0)
 sys.path.insert(0, HERE)
 sys.path.append(os.path.join(HERE, '..'))
 import genfiles  # noqa: E402
@@ -44,8 +46,8 @@ def quote(mod):
 
 # a function's frame walk checked whole, the function with frame runs: decided here with the route's checks of its
 # states, one walk (`CoreMode.frameCoreK`, `core_frame`), its facts read back (`frameCore_spec`)
-FRAME_K = 'CoreMode.frameCoreK cfun frameSl funC.res code.chunks'
-FRAME_S = '(CoreMode.frameCore_spec frameSO.1 frameSO.2 core_frame)'
+FRAME_K = 'CoreMode.frameCoreK cfun frameSl frameSTl frameLo funC.res code.chunks'
+FRAME_S = '(CoreMode.frameCore_spec frameSO.1 frameSO.2.1 frameSO.2.2.1 frameSO.2.2.2 core_frame)'
 
 
 def frame_term(mod, k):
@@ -671,7 +673,7 @@ def cfun_c(k, j, frame):
     kernel's checks."""
     return (cfun_def(k, j, f'[], csigs, {dsp_arg(k)}, hcFlag, hcCallees, {callc.gl_lean(k)}'),
             thm(k, 'heap_okC', HSPEC, heap_spec(k, heap_proof(k))) +
-            checks(k, j, frame, '.c heap_okC rfl core_callsB rfl', True,
+            checks(k, j, frame, f'.c heap_okC rfl core_callsB rfl rfl {DK}', True,
                    [('core_callsB', 'CoreMode.callsB cfun', 'CoreMode.callsBK cfun', 'CoreMode.callsB_of_K %s')]))
 
 
@@ -715,7 +717,7 @@ def heap_win_arms(k):
 
 
 def loop_tail(k, frame):
-    return (f'pair := pair_ok, frame := {frame}, sig := loop_sig, shape := loop_shape, sigE := rfl, fsig := rfl, fentry := rfl, '
+    return (f'pair := pair_ok, frame := {frame}, sig := loop_sig, shape := loop_shape, sigE := rfl, tsigE := rfl, tout0 := rfl, fsig := rfl, fentry := rfl, '
             f'flen := {LEN}, xentry := {DK}, xlen := {LEN}, dhints := rfl, {common(k)}, hc := rfl, hcs := rfl')
 
 
@@ -769,7 +771,7 @@ def cfun_lc(k, j, frame):
     return (cfun_def(k, j, f'[], csigs, {dsp_arg(k)}, false, [], {callc.gl_lean(k)}'),
             thm(k, 'heap_okC', HSPEC, heap_spec(k, DK)) + m + codek +
             (thm(k, 'fnSpecC', f'Mode.FnSpecC {K} cfun', inline(
-                 f'CoreMode.fnSpecC_of_loopC\n  {{ heap := heap_okC, body := {fld["body"]}, tgt := {fld["tgt"]}, '
+                 f'CoreMode.fnSpecC_of_loopC\n  {{ heap := heap_okC, word := {DK}, body := {fld["body"]}, tgt := {fld["tgt"]}, '
                  f'jtd := {fld["jtd"]}, calls := {fld["calls"]}, top := {fld["top"]}, rdFree := {fld["rdFree"]}, '
                  f'cptr := {fld["cptr"]}, ders := rfl, gw := rfl, fas := rfl, fat := {fld["fat"]}, code := loop_code, fsigs := rfl, '
                  f'gtail := {fld["gtail"]}, nzrc := {fld["nzrc"]}, {loop_tail(k, frame)} }}', refs))))
@@ -1005,12 +1007,12 @@ def loop_long(k, j, frame):
         out += thm(k, 'loop_fat', 'CoreMode.faTailOk cfun code.chunks.flatten = true',
                    f"CoreMode.faTailOk_of_K {LEN} {dk('CoreMode.faTailK')}")
     return out + thm(k, 'fnSpecC', f'Mode.FnSpecC {K} cfun',
-                     'CoreMode.fnSpecC_of_loopC\n  { heap := heap_okC, '
+                     'CoreMode.fnSpecC_of_loopC\n  { heap := heap_okC, word := ' + DK + ', '
                      f'body := {f}.1, calls := {f}.2.1, top := {f}.2.2.1, rdFree := {f}.2.2.2.1, cptr := {f}.2.2.2.2.1, '
                      f'tgt := {f}.2.2.2.2.2.2.1, jtd := {f}.2.2.2.2.2.2.2.1, shape := {f}.2.2.2.2.2.2.2.2, '
                      'ders := rfl, gw := rfl, fas := rfl, fat := loop_fat, code := loop_code, fsigs := rfl, gtail := loop_gtail, nzrc := CoreMode.nzr_of_wins loop_wins, '
                      f'pair := {"pair_okP" if align_ctx(k)[1] == "alignCtxP" else "pair_ok"}, '
-                     f'frame := {"⟨loop_env, loop_arms, frameAcc⟩" if frame.startswith("⟨") else frame}, sig := loop_sig, sigE := rfl, fsig := rfl, '
+                     f'frame := {"⟨loop_env, loop_arms, frameAcc⟩" if frame.startswith("⟨") else frame}, sig := loop_sig, sigE := rfl, tsigE := rfl, tout0 := rfl, fsig := rfl, '
                      'fentry := rfl, flen := loop_flen, xentry := loop_xentry, xlen := loop_xlen, dhints := rfl, '
                      'hints := loop_hints, fetch := loop_fetch, small := loop_small, '
                      f'pows := Exec.PowTree.ok_of_okW Fn.«{k}».pows_ok, fpows := Exec.PowTree.ok_of_okW Fn.«{k}».fpows_ok, '
@@ -1162,6 +1164,13 @@ def main(check=False):
     frames = index(r'^(?:namespace LeanVM\.Guest\.Fn\.|noncomputable def Fn\.|frame_fn% )«([^»]+)»(?:$|\.frameFun\b| )', glob.glob(os.path.join(GUEST, 'CoreMode', 'Pack', '*', 'Frame*.lean')))
     # a long function's frame walk: its windows chained (`FrameL<k>`), not one of its windows (`FrameD<k>W<m>`)
     frames.update(index(r'^namespace LeanVM\.Guest\.Fn\.«([^»]+)»$', glob.glob(os.path.join(GUEST, 'CoreMode', 'Pack', '*', 'FrameL*.lean'))))
+    for k in [k for k in R if k not in frames]:
+        genfiles.keep_going('core: no frame walk for %s' % k)
+        R.pop(k)
+        ROUTE.pop(k, None)
+    packs = {}
+    for k in sorted(R):
+        packs.setdefault(R[k]['bpack'], []).append(k)
     codes = index(r'^kernel_rfl code(\d+) :', glob.glob(os.path.join(GUEST, 'Checked', 'Link*.lean')))
     tabs = index(r'^theorem tab(\d+) :', glob.glob(os.path.join(GUEST, 'Bridge', 'ProgAl', 'Tab*.lean')))
     files = {}
@@ -1395,6 +1404,4 @@ def main(check=False):
 
 
 if __name__ == '__main__':
-    # `constTS`'s bitset has a bit at each range check's bound, up to 2^16.
-    sys.set_int_max_str_digits(0)
     main('--check' in sys.argv)

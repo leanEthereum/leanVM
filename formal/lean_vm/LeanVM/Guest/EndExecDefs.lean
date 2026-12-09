@@ -83,7 +83,8 @@ theorem committedSize_ge {prog : LeanIsaProgram} (e : Execution prog) :
 theorem stepCount_le_maxSteps {prog : LeanIsaProgram} {input : PublicInput} {e : Execution prog}
     (hv : ValidExecution prog input e) (hs : e.committedSize ≤ 2 ^ 30) : e.stepCount ≤ maxSteps := by
   have h : e.stepCount ≤ e.opcodeCount .xor + e.opcodeCount .mulNative + e.opcodeCount .setConstant +
-      e.opcodeCount .deref + e.opcodeCount .jump + e.opcodeCount .keccak := steps_le_counts _ _ _ hv.2
+      e.opcodeCount .deref + e.opcodeCount .jump + e.opcodeCount .keccak :=
+    steps_le_counts _ _ _ hv.2.1
   have := committedSize_ge e
   unfold maxSteps
   omega
@@ -106,7 +107,7 @@ structure ModeCerts (Ks : List Mode.Cert) (Km : Mode.Cert) (E0 : Mode.Env) : Pro
     K.code.all offSmall = true
   spec : ∃ (tab : List CoreMode.HcEnt) (T : List CoreMode.CFun), (∀ Cf ∈ T, CoreMode.CfOk Cf) ∧
     (∀ K ∈ Ks, FnSpec tab E0 T K) ∧ CoreMode.hcNone tab Km.F.entry = true ∧
-    ∀ Cf ∈ T, Cf.frame.entry = Km.F.entry → Cf.sm Cf.fn.id = none
+    ∀ Cf ∈ T, Cf.frame.entry = Km.F.entry → Cf.sm Cf.fn.id = none ∧ Cf.frame.tsig.none = true
   ne : ∀ K ∈ Ks, 0 < K.code.length
   uniq : ∀ K ∈ Ks, ∀ K' ∈ Ks, K.F.entry = K'.F.entry → K = K'
   sigs : ∀ K ∈ Ks, ∀ t G, K.E.sigs.get t = some G →
@@ -147,9 +148,9 @@ def isAllocHint : Prover.Exec.Hint → Bool
   | .frameAddress .. | .allocFrames .. | .alloc .. | .allocDyn .. | .allocArm .. | .cellAddress .. => true
   | _ => false
 
-/-- A witness hint: an entry popped from a stream. -/
+/-- A witness hint: an entry popped from a stream, a `KECCAK`'s hinted value's included. -/
 def isWitnessHint : Prover.Exec.Hint → Bool
-  | .witnessStack .. | .witnessHeap .. => true
+  | .witnessStack .. | .witnessHeap .. | .keccakFree .. => true
   | _ => false
 
 /-- **A step's premises on the reference**: at a state of the node's run on its reference with `X`,
@@ -189,6 +190,12 @@ deployed guest at a function's entry, at each state of its run on a reference ru
 def CoreHonAll (Ks : List Mode.Cert) (X : Ref → St → Prop) : Prop :=
   ∀ r, r.Ok → ∀ K ∈ Ks, ∀ Cf, CoreMode.CfOk Cf → Cf.frame.entry = K.F.entry →
     CoreMode.CoreHon r.img (OnRun X r) K Cf
+
+/-- **The tokens' part of each instruction of each function on the core route** (`CoreMode.TokAt`), at each
+state of its run on the executor's tables. -/
+def TokAll (Ks : List Mode.Cert) (X : Ref → St → Prop) : Prop :=
+  ∀ r, r.Ok → ∀ C, Ctx.of guestProgram r.adv = .ok C → ∀ K ∈ Ks, ∀ Cf, CoreMode.CfOk Cf →
+    Cf.frame.entry = K.F.entry → CoreMode.TokAt C r.img (OnRun X r) K Cf
 
 end
 

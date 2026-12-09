@@ -33,7 +33,7 @@ public section
 variable {sigOf : FnId → HSig} {H : HCert} {rd : Reader} {σ : Val} {ws0 : List E}
 
 theorem writtenC_append {a b : List Ev} {x : K} (h : WrittenC sigOf H rd σ ws0 (a ++ b) x) :
-    WrittenC sigOf H rd σ ws0 a x ∨ ∃ e ∈ b, EvW sigOf rd σ e x := by
+    WrittenC sigOf H rd σ ws0 a x ∨ ∃ e ∈ b, EvW sigOf H rd σ e x := by
   rcases h with h | ⟨e, he, hw⟩
   · exact Or.inl (Or.inl h)
   · rcases List.mem_append.mp he with he | he
@@ -58,9 +58,9 @@ theorem written_extendC {fs : List Atom} : ∀ {as : List Atom} {pre rest : List
       · rw [List.mem_singleton] at he
         subst he
         by_cases hf : a ∈ fs
-        · exact Or.inr ⟨a, hf, hw⟩
-        · exact Or.inl (ReadsAt.head (es := as.map Ev.atom ++ rest) hrw
-            x (reads_of_writes (hq a List.mem_cons_self hf) hw))
+        · exact Or.inr ⟨a, hf, hw.2⟩
+        · exact Or.inl (ReadsAt.head (es := as.map Ev.atom ++ rest) hrw hw.1
+            x (reads_of_writes (hq a List.mem_cons_self hf) hw.2))
     · exact Or.inr h
 
 /-- The atoms `as ++ bs` before a position stop no read but `as`' flow atoms. -/
@@ -105,7 +105,7 @@ theorem pair_readC {X : AlignCtx} {O S : Exec.Trie Unit} {body : List Stmt}
     ∃ (as : List Atom) (dv pv : V) (off : ℕ),
       List.Forall₂ (Pairs X) (as.filter flowAtom) (((d.2.2.lookup (X.entry + i)).getD []).filter isaFlowHint) ∧
       cellsAt X o1 o2 o3 dv pv off = true ∧ (H.readWit dv pv off).isSome ∧ Ev.atom (.load dv pv off) ∈ es ∧
-      (WrittenC sigOf H rd σ ws0 pre (cellAt σ pv off) ∨
+      (H.kindOk (.load dv pv off) = true → WrittenC sigOf H rd σ ws0 pre (cellAt σ pv off) ∨
         ∃ a ∈ as, flowAtom a = true ∧ Ev.atom a ∈ es ∧ Writes σ a (cellAt σ pv off)) := by
   obtain ⟨ins, as, p, hins', hpos, hq, hpairs, hcase⟩ := hok.step hat
   rw [hins] at hins'
@@ -119,9 +119,9 @@ theorem pair_readC {X : AlignCtx} {O S : Exec.Trie Unit} {body : List Stmt}
     obtain ⟨es1, hes1, rfl⟩ := walk_atoms_ret hp
     rw [walk_atom_cons] at hes1
     obtain ⟨es2, -, rfl⟩ := pre_eq_ret hes1
-    refine ⟨as, dv, pv, off, hpairs, hcell, hrd, by simp, ?_⟩
+    refine ⟨as, dv, pv, off, hpairs, hcell, hrd, by simp, fun hk ↦ ?_⟩
     have hR : Reads H σ (.load dv pv off) (cellAt σ pv off) := ⟨hrd, rfl⟩
-    have hw := hrw ((as ++ bs).map Ev.atom) (.atom (.load dv pv off)) es2 (by simp) (evM_atoms _) _ hR
+    have hw := hrw ((as ++ bs).map Ev.atom) (.atom (.load dv pv off)) es2 (by simp) (evM_atoms _) hk _ hR
     exact (written_flowC (rest := Ev.atom (.load dv pv off) :: es2) (by simpa [List.append_assoc] using hrw) hq hb
       hw).imp_right fun ⟨a, ha, hf, hm, hwa⟩ ↦ ⟨a, ha, hf, List.mem_append_left _ hm, hwa⟩
   · rcases hO' with hO' | ⟨o1', o2', o3', heq, hj⟩

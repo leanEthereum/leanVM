@@ -43,7 +43,7 @@ def hintCellsOk (fs : ℕ) : Prover.Exec.Hint → Bool
   | .digitDecomposeExp _ d _ ndigits _ _ _ => dstCellsOk fs d ndigits
   | .fieldLimbs _ base len => decide (base + len ≤ fs)
   | .inverse _ dst => decide (dst < fs)
-  | .frameAddress _ | .witnessHeap .. => true
+  | .frameAddress _ | .witnessHeap .. | .keccakFree _ => true
 
 /-- Every hint of a function's advice writes its frame cells within `fs`. -/
 noncomputable def cellsChk (F : FnAl) (fs : ℕ) : Bool := F.d.2.2.all fun p ↦ p.2.all (hintCellsOk fs)
@@ -59,7 +59,7 @@ noncomputable def hintCellsK (fs : ℕ) (h : Prover.Exec.Hint) : Bool :=
     (fun p _ ↦ Nat.blt p fs) (fun _ base len ↦ Nat.ble (Nat.add base len) fs) (fun _ _ _ _ ↦ true)
     (fun _ dst _ _ ↦ Nat.blt dst fs) (fun _ d n ↦ dstCellsK fs d n) (fun _ d n ↦ dstCellsK fs d n)
     (fun _ d _ ndigits _ _ _ ↦ dstCellsK fs d ndigits) (fun _ d pos _ _ count ↦ dstCellsK fs d (Nat.add pos count))
-    (fun _ base len ↦ Nat.ble (Nat.add base len) fs) (fun _ dst ↦ Nat.blt dst fs) h
+    (fun _ base len ↦ Nat.ble (Nat.add base len) fs) (fun _ dst ↦ Nat.blt dst fs) (fun _ ↦ true) h
 
 /-- **`cellsChk` of the `n` functions from index `j`**, by the recursors, for the kernel (`cellsFrom_spec`). -/
 noncomputable def cellsFrom (n : ℕ) : ℕ → Bool :=

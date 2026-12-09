@@ -429,6 +429,8 @@ certificate `K`, as `CoreOk`'s: its calls' callees' heap signatures (`callsBL`),
 signatures the environment's. -/
 structure LoopOkC (K : Mode.Cert) (Cf : CFun) : Prop where
   heap : HeapCSpec Cf.pows Cf.sigOf Cf.fn Cf.H
+  /-- A word's pass with no token value. -/
+  word : Cf.H.wordOnly = true
   body : loopBB Cf.fn = true
   /-- The frame walk's tables the `match`es' arms. -/
   tgt : tgtOk Cf K.code = true
@@ -453,6 +455,9 @@ structure LoopOkC (K : Mode.Cert) (Cf : CFun) : Prop where
   gtail : tailG Cf = true
   shape : loopShapeOkC Cf = true
   sigE : K.E.sigs.get K.F.entry = some K.F.sig
+  /-- Its tokens as its environment's, a self call told them: passed, never returned. -/
+  tsigE : Cf.frame.tsigAt K.F.entry = Cf.frame.tsig
+  tout0 : Cf.frame.tsig.tout = []
   fsig : Cf.frame.sig = K.F.sig
   fsigs : Cf.frame.sigs = K.E.sigs
   fentry : Cf.frame.entry = K.F.entry
@@ -611,11 +616,19 @@ theorem loopC_heap {K : Mode.Cert} {Cf : CFun} (hok : LoopOkC K Cf) {σ : Val} {
 
 /-! ## The tail call -/
 
-/-- **An atom's relation at another reader**: one agreeing at its `load`'s cell, no other read. -/
+/-- **An atom's relation at another reader**: one agreeing at its `load`'s cell, no other read, and
+with the same `KECCAK` table. -/
 theorem atom_holds_swap {rd rd' : Reader} {σ : Val} {a : Atom} (hf : rdFree (.atom a) = true)
-    (hl : ∀ d p off, a = .load d p off → rd' (cellAt σ p off) = rd (cellAt σ p off)) (h : a.Holds rd σ) :
-    a.Holds rd' σ := by
+    (hl : ∀ d p off, a = .load d p off → rd' (cellAt σ p off) = rd (cellAt σ p off))
+    (hT : rd'.rows = rd.rows ∧ rd'.out = rd.out ∧ rd'.free = rd.free) (h : a.Holds rd σ) : a.Holds rd' σ := by
   cases a with
+  | keccak msgs tok outs imm flags =>
+    obtain ⟨r, rows, out, free⟩ := rd
+    obtain ⟨r', rows', out', free'⟩ := rd'
+    obtain ⟨h1, h2, h3⟩ := hT
+    dsimp only at h1 h2 h3
+    subst h1 h2 h3
+    exact h
   | load d p off => exact ⟨h.1, (hl d p off rfl).trans h.2⟩
   | rangeCheck => simp [rdFree] at hf
   | touch => simp [rdFree] at hf
@@ -624,13 +637,14 @@ theorem atom_holds_swap {rd rd' : Reader} {σ : Val} {a : Atom} (hf : rdFree (.a
 
 /-- **The path's events hold at a reader agreeing with the reference at the cells written at the tail
 call.** -/
-theorem holds_memRd {K : Mode.Cert} {Cf : CFun} (_hok : LoopOkC K Cf) (hrf : stmtsAll rdFree Cf.fn.body = true)
+theorem holds_memRd {K : Mode.Cert} {Cf : CFun} (hok : LoopOkC K Cf) (hrf : stmtsAll rdFree Cf.fn.body = true)
     {img : MemoryImage κ} {m : Mem} {rd : Reader}
     {σ0 : Val} {pre es evs : List Ev} {cs : List Atom} {c : V} {args : List V}
-    (hb : walk σ0 Cf.fn.body = .ret (pre ++ es) []) (hh0 : ∀ e ∈ pre ++ es, e.Holds img.read σ0)
+    (hb : walk σ0 Cf.fn.body = .ret (pre ++ es) []) (hh0 : ∀ e ∈ pre ++ es, e.Holds (rdOf img) σ0)
     (heq : es = evs ++ Ev.inK c :: Ev.call Cf.fn.id args [] :: cs.map Ev.atom)
-    (hWc : ∀ x, WrittenC Cf.sigOf Cf.H img.read σ0 (Cf.fn.params.map σ0) (pre ++ evs) x → WrK m x)
-    (hcs : ∀ a ∈ cs, stopL a = false) (hsame : ∀ y, WrK m y → rd y = img.read y) :
+    (hWc : ∀ x, WrittenC Cf.sigOf Cf.H (rdOf img) σ0 (Cf.fn.params.map σ0) (pre ++ evs) x → WrK m x)
+    (hcs : ∀ a ∈ cs, stopL a = false) (hsame : ∀ y, WrK m y → rd y = img.read y)
+    (hT : rd.rows = (rdOf img).rows ∧ rd.out = (rdOf img).out ∧ rd.free = (rdOf img).free) :
     ∀ e ∈ pre ++ es, e.Holds rd σ0 := by
   have hatoms : ∀ a, Ev.atom a ∈ pre ++ es → Stmt.atom a ∈ stmtsOf Cf.fn.body := fun a ha ↦
     Bridge.walk_atomS Cf.fn.body (by rw [hb]; exact ha)
@@ -638,7 +652,7 @@ theorem holds_memRd {K : Mode.Cert} {Cf : CFun} (_hok : LoopOkC K Cf) (hrf : stm
   have h := hh0 e he
   cases e with
   | atom a =>
-    refine atom_holds_swap (List.all_eq_true.mp (stmtsAll_eq _ _ ▸ hrf) _ (hatoms a he)) (fun d p off ha ↦ ?_) h
+    refine atom_holds_swap (List.all_eq_true.mp (stmtsAll_eq _ _ ▸ hrf) _ (hatoms a he)) (fun d p off ha ↦ ?_) hT h
     subst ha
     have hin : Ev.atom (.load d p off) ∈ pre ++ evs := by
       rw [heq, ← List.append_assoc] at he
@@ -653,7 +667,7 @@ theorem holds_memRd {K : Mode.Cert} {Cf : CFun} (_hok : LoopOkC K Cf) (hrf : stm
       subst he
       have := hcs _ ha'
       simp [stopL, isLoad] at this
-    exact hsame _ (hWc _ (Or.inr ⟨_, hin, rfl⟩))
+    exact hsame _ (hWc _ (Or.inr ⟨_, hin, HCert.kindOk_of_wordOnly hok.word _, rfl⟩))
   | inK c' => simpa only [Ev.Holds] using h
   | call => trivial
   | skip => trivial
@@ -713,15 +727,15 @@ theorem expM_next {img : MemoryImage κ} (hκ : κ ≤ 28) {m : Mem} (ha : Agree
 
 /-- **This iteration returns what the next one does** (`Back`), the tail call's guarantees the next iteration's.
 With no reader on the body but its `load`s' (`rdFree`): the heap facts of its path taken again at the reader of the
-later memory (`memRd m' img.read`), its path's events holding there (each `load`'s cell written at the tail call),
+later memory (`memRd m' (rdOf img)`), its path's events holding there (each `load`'s cell written at the tail call),
 the pointer cells its writes before the tail call name written at the tail call (so both readers agree on them).
 With no pointer run guaranteed: its guarantees are cells and runs, written by its events whatever the reader. -/
 theorem back_nextC {K : Mode.Cert} {Cf : CFun} (hok : LoopOkC K Cf) {img : MemoryImage κ} (hκ : κ ≤ 28)
     {s s1 s' : St} (hfp1 : s1.fp = s.fp) (hle : s.mem ≤ s'.mem) (hf' : Fine (refMem img) s')
     (hu' : s'.mem.used ≤ 2 ^ κ) {σ0 : Val} {pre es evs : List Ev} {cs : List Atom} {c : V} {args : List V}
-    (hb : walk σ0 Cf.fn.body = .ret (pre ++ es) []) (hh0 : ∀ e ∈ pre ++ es, e.Holds img.read σ0)
+    (hb : walk σ0 Cf.fn.body = .ret (pre ++ es) []) (hh0 : ∀ e ∈ pre ++ es, e.Holds (rdOf img) σ0)
     (hR0 : ResF Cf.H σ0) (heq : es = evs ++ Ev.inK c :: Ev.call Cf.fn.id args [] :: cs.map Ev.atom)
-    (hWc : ∀ x, WrittenC Cf.sigOf Cf.H img.read σ0 (Cf.fn.params.map σ0) (pre ++ evs) x → WrK s'.mem x)
+    (hWc : ∀ x, WrittenC Cf.sigOf Cf.H (rdOf img) σ0 (Cf.fn.params.map σ0) (pre ++ evs) x → WrK s'.mem x)
     (hPN : ParAt K.F.sig Cf.fn.params.length (stOf s'.mem s'.fp) (args.map σ0))
     (hP0 : ParAt K.F.sig Cf.fn.params.length (stOf s.mem s.fp) (Cf.fn.params.map σ0))
     (hT : TermAt s.mem s.fp K.F.sig) (hX : ExpM K.F.sig (expCells K.F.sig) (stOf s'.mem s.fp))
@@ -730,12 +744,13 @@ theorem back_nextC {K : Mode.Cert} {Cf : CFun} (hok : LoopOkC K Cf) {img : Memor
   intro m' hm' _ _ hR
   have hs := sigLP_of hok.sig
   have hsigf : Cf.sigOf Cf.fn.id = Cf.H.sig := CFun.sigOf_self _
-  have hRdB := rdM_memRd m' img.read
-  have hRimg : RdM img.read s'.mem := rdM_img hκ hf'.agree hu'
-  have hWimg : RdW img.read s'.mem := rdW_img hκ hf'.agree
-  have hsame : ∀ y, WrK s'.mem y → memRd m' img.read y = img.read y := by
+  have hRdB := rdM_memRd m' (rdOf img)
+  have hRimg : RdM (rdOf img) s'.mem := rdM_img hκ rfl hf'.agree hu'
+  have hWimg : RdW (rdOf img) s'.mem := rdW_img hκ rfl hf'.agree
+  have hsame : ∀ y, WrK s'.mem y → memRd m' (rdOf img) y = img.read y := by
     rintro y ⟨x, rfl, hx, hw⟩
-    rw [memRd_le hm' _ hx hw, hRimg x hx hw]
+    rw [memRd_le hm' _ hx hw]
+    exact (hRimg x hx hw).symm
   have hPN' : ParAt K.F.sig Cf.fn.params.length (stOf m' s'.fp) (args.map σ0) :=
     hPN.mono (s := stOf s'.mem s'.fp) (s' := stOf m' s'.fp) hm' rfl
   have hnext := postSet_of_retAllP hs hPN' hR hRdB.rdW
@@ -761,11 +776,11 @@ theorem back_nextC {K : Mode.Cert} {Cf : CFun} (hok : LoopOkC K Cf) {img : Memor
     rw [hfp1]; exact hX.mono (s := stOf s'.mem s.fp) (s' := stOf m' s.fp) hm' rfl
   rcases Bool.or_eq_true_iff.mp (Bool.or_comm _ _ ▸ hok.rdFree) with hrf | hnp
   · -- no reader on the path but its `load`s': its heap facts at the later memory's reader
-    have hposts := (loopC_heap hok hb (holds_memRd hok hrf hb hh0 heq hWc hcs hsame) hR0 hP0 hT).2
+    have hposts := (loopC_heap hok hb (holds_memRd hok hrf hb hh0 heq hWc hcs hsame ⟨rfl, rfl, rfl⟩) hR0 hP0 hT).2
     simp only [PostOkW, List.map_nil, List.append_nil] at hposts
     have hWB := writtenC_swap (es := pre ++ evs) hWc hsame hs.hpreP hs.inPre fun f a r he ↦
       hcalls f a r (by rw [heq, ← List.append_assoc]; exact List.mem_append_left _ he)
-    have hWall : ∀ x, WrittenC Cf.sigOf Cf.H (memRd m' img.read) σ0 (Cf.fn.params.map σ0) (pre ++ es) x →
+    have hWall : ∀ x, WrittenC Cf.sigOf Cf.H (memRd m' (rdOf img)) σ0 (Cf.fn.params.map σ0) (pre ++ es) x →
         WrK m' x := by
       intro x hx
       rw [heq, ← List.append_assoc] at hx
@@ -778,15 +793,15 @@ theorem back_nextC {K : Mode.Cert} {Cf : CFun} (hok : LoopOkC K Cf) {img : Memor
           rw [hsigf] at hwe
           exact hnext x hwe
         · obtain ⟨a, ha, rfl⟩ := List.mem_map.mp he
-          exact absurd hwe (no_writes_of_stopL (hcs a ha))
+          exact absurd hwe.2 (no_writes_of_stopL (hcs a ha))
     exact retAll_of_wrkP hs hP1 hT1 hX1 (fun c hc ↦ hWall _ (hposts.1.1 c hc))
-      (fun r hr x hx ↦ hWall x (hposts.1.2 r hr x hx)) (rdM_memRd m' img.read) fun x hx ↦ hWall x (hposts.2.1 x hx)
+      (fun r hr x hx ↦ hWall x (hposts.1.2 r hr x hx)) (rdM_memRd m' (rdOf img)) fun x hx ↦ hWall x (hposts.2.1 x hx)
   · -- no pointer run guaranteed: the guarantees are the events' writes whatever the reader, the tail call's
     -- the next iteration's cells and runs
     have hqPR : Cf.H.sig.postPR = [] := List.isEmpty_iff.mp hnp
     have hposts := (loopC_heap hok hb hh0 hR0 hP0 hT).2
     simp only [PostOkW, List.map_nil, List.append_nil] at hposts
-    have hWall : ∀ x, WrittenC Cf.sigOf Cf.H img.read σ0 (Cf.fn.params.map σ0) (pre ++ es) x → WrK m' x := by
+    have hWall : ∀ x, WrittenC Cf.sigOf Cf.H (rdOf img) σ0 (Cf.fn.params.map σ0) (pre ++ es) x → WrK m' x := by
       intro x hx
       rw [heq, ← List.append_assoc] at hx
       rcases writtenC_append hx with h | ⟨e, he, hwe⟩
@@ -802,9 +817,9 @@ theorem back_nextC {K : Mode.Cert} {Cf : CFun} (hok : LoopOkC K Cf) {img : Memor
           · rw [hqPR] at hp; cases hp
           · rw [hpQ] at hp; cases hp
         · obtain ⟨a, ha, rfl⟩ := List.mem_map.mp he
-          exact absurd hwe (no_writes_of_stopL (hcs a ha))
+          exact absurd hwe.2 (no_writes_of_stopL (hcs a ha))
     exact retAll_of_wrkP hs hP1 hT1 hX1 (fun c hc ↦ hWall _ (hposts.1.1 c hc))
-      (fun r hr x hx ↦ hWall x (hposts.1.2 r hr x hx)) (rdM_memRd m' img.read) fun x hx ↦ by
+      (fun r hr x hx ↦ hWall x (hposts.1.2 r hr x hx)) (rdM_memRd m' (rdOf img)) fun x hx ↦ by
         rcases hx with ⟨p, hp, -⟩ | ⟨p, hp, -⟩
         · rw [hs.hpostP] at hp; cases hp
         · rw [hqPR] at hp; cases hp
@@ -859,17 +874,17 @@ theorem tail_nextC {K : Mode.Cert} {Cf : CFun} (hok : LoopOkC K Cf) {img : Memor
     {s s1 s' : St} (hfp0 : s.fp < maxCells) (hfp1 : s1.fp = s.fp) (hle1 : s.mem ≤ s1.mem)
     (hf' : Fine (refMem img) s') (hle' : s1.mem ≤ s'.mem) (hu' : s'.mem.used ≤ 2 ^ κ) {S : ℕ}
     (hfpS : s'.fp = s.fp + S) (hS : S < 2 ^ 30)
-    (hpc' : s'.pc = K.F.entry) (hentry : EntryFr img Cf.frame.sig s') (hr0 : Rd img s'.fp 0 = Rd img s1.fp 0)
+    (hpc' : s'.pc = K.F.entry) (hentry : EntryFr img Cf.frame.sig Cf.frame.tsig s') (hr0 : Rd img s'.fp 0 = Rd img s1.fp 0)
     (hr1 : Rd img s'.fp 1 = Rd img s1.fp 1) (hTE : TermEntry K s') (hjt : RW s' (Mode.jtRng K.E))
     (hwE : ∀ o ∈ K.F.sig.entry, s.mem.written (s.fp + o) = true)
     (hso : ∀ o, K.F.sig.self = some o → o < 2 ^ 28)
     (hent0 : 0 ∈ Cf.frame.sig.entry) (hent1 : 1 ∈ Cf.frame.sig.entry)
     {σ0 : Val} {pre es evs : List Ev} {cs : List Atom} {c : V} {args : List V}
-    (hb : walk σ0 Cf.fn.body = .ret (pre ++ es) []) (hh0 : ∀ e ∈ pre ++ es, e.Holds img.read σ0)
+    (hb : walk σ0 Cf.fn.body = .ret (pre ++ es) []) (hh0 : ∀ e ∈ pre ++ es, e.Holds (rdOf img) σ0)
     (hR0 : ResF Cf.H σ0) (hgl0 : GlF img Cf.gl s.fp (Cf.fn.params.map σ0 ++ ownG Cf.H.sig σ0))
     (heq : es = evs ++ Ev.inK c :: Ev.call Cf.fn.id args [] :: cs.map Ev.atom)
-    (hrw0 : ReadsOkC Cf.sigOf Cf.H img.read σ0 (Cf.fn.params.map σ0) (pre ++ es))
-    (hWc : ∀ x, WrittenC Cf.sigOf Cf.H img.read σ0 (Cf.fn.params.map σ0) (pre ++ evs) x → WrK s'.mem x)
+    (hrw0 : ReadsOkC Cf.sigOf Cf.H (rdOf img) σ0 (Cf.fn.params.map σ0) (pre ++ es))
+    (hWc : ∀ x, WrittenC Cf.sigOf Cf.H (rdOf img) σ0 (Cf.fn.params.map σ0) (pre ++ evs) x → WrK s'.mem x)
     (hnargs : ∀ k (hk : k < args.length), Rd img (s.fp + S) (2 + k) = some (σ0 args[k]))
     (hargs : args.length = Cf.fn.params.length)
     (hP0 : ParAt K.F.sig Cf.fn.params.length (stOf s.mem s.fp) (Cf.fn.params.map σ0))
@@ -903,7 +918,7 @@ theorem tail_nextC {K : Mode.Cert} {Cf : CFun} (hok : LoopOkC K Cf) {img : Memor
   · -- the next iteration's entry facts: the tail call's preconditions
     have hreq := hrw0 (pre ++ evs ++ [Ev.inK c]) (.call Cf.fn.id args []) (cs.map Ev.atom)
       (by rw [heq]; simp)
-    have hreq := callReq_pre_nil hok.ders hreq
+    have hreq := callReq_pre hok.ders hreq
     have hreqS := hreq.2.1
     have hreqP := hreq.2.2
     have hga : gargsW Cf.H σ0 Cf.fn.id args = ownG Cf.H.sig σ0 :=
@@ -980,9 +995,9 @@ theorem tail_nextC {K : Mode.Cert} {Cf : CFun} (hok : LoopOkC K Cf) {img : Memor
           slotW_lt (by simpa using hnp), slotW_params' hpN hnp]
         exact hσa
     obtain ⟨hpreN, hpreRN, hprePN⟩ := entry_of_preP hs (parAt_app hPN (by simp [hargs])) hLN hTN hXN
-      (W := WrittenC Cf.sigOf Cf.H img.read σ0 (Cf.fn.params.map σ0) (pre ++ evs ++ [Ev.inK c]))
+      (W := WrittenC Cf.sigOf Cf.H (rdOf img) σ0 (Cf.fn.params.map σ0) (pre ++ evs ++ [Ev.inK c]))
       (fun x hx ↦ hWc x (writtenC_noAtom (fun a h ↦ by cases h) (fun f a r h ↦ by cases h) hx)) hreqS hreqP
-      (rdM_img hκ hf'.agree hu') hE hO
+      (rdM_img hκ rfl hf'.agree hu') hE hO
     refine holds_entryP hwN
       (fun m hm' ↦ Mode.HW.mono (s := stOf s'.mem s'.fp) (s' := s') (Mem.le_refl _) rfl (hpreN m hm'))
       hjt (fun r hr ↦ Mode.RW.mono (s := stOf s'.mem s'.fp) (s' := s') (Mem.le_refl _) rfl (hpreRN r hr))
@@ -1274,7 +1289,7 @@ theorem call_stepC {K : Mode.Cert} {Cf : CFun} (hok : LoopOkC K Cf) {C : Ctx} (h
     rw [hok.xentry, ht'r, show K.F.entry + t' - K.F.entry = t' by omega] at hoo
     subst hoo
     have hsigK : K.E.sigs.get s'.pc = some G := by rw [← hok.fsigs, hpe]; exact hG
-    have hCn : Ct s'.pc = semCt img K.E G (Cf.sm f) none := by
+    have hCn : Ct s'.pc = semCt img K.E G (Cf.sm f) (Cf.frame.tsigAt s'.pc) none := by
       rw [ct_callee hCt hsigK (by rw [hpe]; exact entOk_spec hentF)]
       simp [hcAt, hok.hcs]
     -- the callee's semantic contract's entry set, written before the call
@@ -1295,7 +1310,7 @@ theorem call_stepC {K : Mode.Cert} {Cf : CFun} (hok : LoopOkC K Cf) {C : Ctx} (h
     · obtain ⟨u, hu⟩ := Mem.get_of_written (hentry.w 1 hG1)
       rw [hu, rd_get hκ hf' (by norm_num) hk1 hu, hm.fp]
     · -- the callee's entry facts
-      refine (preAt_semN hCn).mpr ⟨?_, hSemCall⟩
+      refine (preAt_semN hCn).mpr ⟨?_, hSemCall, hentry.tk⟩
       refine holds_entryAbs ?_ fun o ho ↦ ?_
       swap
       · -- its self cell (a loop's)
@@ -1316,7 +1331,7 @@ theorem call_stepC {K : Mode.Cert} {Cf : CFun} (hok : LoopOkC K Cf) {C : Ctx} (h
             rw [hwsE b (by omega), List.map_append, slotW_lt (by simpa using hb')]) hentry.w hm'
         have hW1 : ∀ x, WrittenC Cf.sigOf Cf.H rd σ0 (Cf.fn.params.map σ0) (pre ++ evs) x → WrK s'.mem x :=
           fun x hx ↦ (hWs1 x hx).mono hle'
-        obtain ⟨hgl, ⟨hrpre, hrpreR⟩, hrptr⟩ := callReq_pre_nil hok.ders hreq
+        obtain ⟨hgl, ⟨hrpre, hrpreR⟩, hrptr⟩ := callReq_pre hok.ders hreq
         have hga : gargsW Cf.H σ0 f args = [] := by
           rw [← List.length_eq_zero_iff]
           simp only [gargsW, List.length_map, hgl]
@@ -1410,7 +1425,7 @@ theorem call_stepC {K : Mode.Cert} {Cf : CFun} (hok : LoopOkC K Cf) {C : Ctx} (h
           · cases hrq
       -- a callee naming ghosts: the caller's cells at its pointer bases (`hpBs`), as the function route's
       exact entry_fitB hκ hf' (Mem.le_trans hm.le hle') (hU s _ s1 s' hYs (by rw [hpc]; exact hK.ops i hi) he1 hm e')
-        hentry hwsE hk1 hG1 hentw hσ0 hok.pows hok.top hb hh0 hrd (FitB.of_ok hfit) hpa (callReq_pre_nil hok.ders hreq)
+        hentry hwsE hk1 hG1 hentw hσ0 hok.pows hok.top hb hh0 (congrArg Reader.read hrd) (FitB.of_ok hfit) hpa (callReq_pre hok.ders hreq)
         (fun x hx ↦ (hWs1 x hx).mono hle')
         (fun q hq ↦ ⟨idxPowC_rep hok.pows hok.top hb hh0 hσ0.par hxw (hσ0.res hxw) (Bool.and_eq_true_iff.mp (hpwR q hq)).1,
           idxPowC_rep hok.pows hok.top hb hh0 hσ0.par hxw (hσ0.res hxw) (Bool.and_eq_true_iff.mp (hpwR q hq)).2⟩)
@@ -1419,13 +1434,14 @@ theorem call_stepC {K : Mode.Cert} {Cf : CFun} (hok : LoopOkC K Cf) {C : Ctx} (h
         (hjtR s' (Mem.le_trans hm.le hle')) (fun p hp ↦ hTE G hsigK hentry.w p hp)
     · -- resumed once the callee guarantees its signature
       intro m hm0 hwf hu hfpE hfpC hP hT
-      obtain ⟨⟨hR, hL, hLP⟩, hSemR⟩ := (postAt_semN (En := K.E) hCn).mp hP
+      obtain ⟨⟨hR, hL, hLP⟩, hSemR, hTout⟩ := (postAt_semN (En := K.E) hCn).mp hP
       refine ⟨by rw [Mode.stOf, hm.fp]; exact hxw, fun m' hm' ham' ↦ ?_⟩
       have hle0 : s.mem ≤ m' := Mem.le_trans hm.le (Mem.le_trans hle' (Mem.le_trans hm0 hm'))
       refine ⟨?_, fun o' ho' ↦ ?_, fun σ hσ ↦ ?_⟩
       · have := hcont { Mode.stOf m' s1.fp with pc := Cf.frame.entry + o }
           ⟨ham', Prover.Exec.Dlog.ok_empty, Prover.Exec.Dlog.small_empty, hfpC⟩ rfl rfl
-          (Mem.le_trans hle' (Mem.le_trans hm0 hm')) (fun o' ho' ↦ written_mono hm' (hR.1 o' ho'))
+          (Mem.le_trans hle' (Mem.le_trans hm0 hm')) ⟨fun o' ho' ↦ written_mono hm' (hR.1 o' ho'),
+            fun o' ho' ↦ tok_mono hm' (hTout o' ho')⟩
         exact atF_mono (s := { Mode.stOf m' s1.fp with pc := Cf.frame.entry + o }) (Mem.le_refl _) rfl this
       · show m'.written (s1.fp + o') = true
         rw [hm.fp]; exact written_mono hle0 (hentw o' ho')
@@ -1454,7 +1470,7 @@ theorem call_stepC {K : Mode.Cert} {Cf : CFun} (hok : LoopOkC K Cf) {C : Ctx} (h
         rcases hpostE with hpostC | hfb
         · simp only [fitBLpost, Bool.and_eq_true, List.isEmpty_iff, List.all_eq_true] at hpostC
           obtain ⟨⟨⟨⟨hhpostP, hhpostPR⟩, ⟨-, hhpostQ⟩⟩, hhpost⟩, hhpostR⟩ := hpostC
-          refine post_wrk hκ ham' hm' hf'.fp hwsE2 hrd2 hR hL hLP hhpost (fun q hq ↦ ?_)
+          refine post_wrk hκ ham' hm' hf'.fp hwsE2 (congrArg Reader.read hrd2) hR hL hLP hhpost (fun q hq ↦ ?_)
             (fun p hp ↦ Bool.or_eq_true_iff.mpr (.inl (hhpostP p hp))) hhpostPR
             (fun p hp ↦ by rw [hhpostQ] at hp; cases hp) hwe
           rcases Bool.or_eq_true_iff.mp (hhpostR q hq) with h | h
@@ -1467,7 +1483,7 @@ theorem call_stepC {K : Mode.Cert} {Cf : CFun} (hok : LoopOkC K Cf) {C : Ctx} (h
           have hhpostQ := hfb.postQ
           have hhpost := hfb.post
           simp only [List.all_eq_true] at hhpostP hhpostPR hhpostQ hhpost
-          exact post_wrk hκ ham' hm' hf'.fp hwsE2 hrd2 hR hL hLP hhpost
+          exact post_wrk hκ ham' hm' hf'.fp hwsE2 (congrArg Reader.read hrd2) hR hL hLP hhpost
             (fun q hq ↦ Bool.or_eq_true_iff.mpr (.inl (allAnyPos_all hfb.postR q hq))) hhpostP hhpostPR hhpostQ hwe
 
 /-! ## The frame interface -/
@@ -1476,7 +1492,8 @@ theorem call_stepC {K : Mode.Cert} {Cf : CFun} (hok : LoopOkC K Cf) {C : Ctx} (h
 theorem frameSpec_loopC {K : Mode.Cert} {Cf : CFun} (hok : LoopOkC K Cf) {adv : Prover.Exec.Advice} {C : Ctx}
     (hC : Prover.Exec.Ctx.of guestProgram adv = .ok C) (ha : adv.hints = Data.adviceHints) (hK : CodeOk C K)
     {img : MemoryImage κ} {Y : St → Prop} (hκ : κ ≤ 28) (hY : ∀ s, Y s → ∃ n, OnRef guestProgram img n s)
-    (hH : CoreHon img Y K Cf) (hU : UsedNext C img Y) {Ct : Mode.Cts} (hCt : CtOk img Ct K Cf) :
+    (hH : CoreHon img Y K Cf) (hU : UsedNext C img Y) {Ct : Mode.Cts} (hCt : CtOk img Ct K Cf)
+    (hTk : TokAt C img Y K Cf) :
     FrameSpec C (refMem img) Y Ct K (CoreAt img Cf K.code) := by
   obtain ⟨pre0, c0, args0, hbody, hargs, hpre0⟩ := loopBB_spec hok.body
   have hdspB := dspB_of_callsBL hok.calls
@@ -1515,17 +1532,17 @@ theorem frameSpec_loopC {K : Mode.Cert} {Cf : CFun} (hok : LoopOkC K Cf) {adv : 
   refine ⟨fun hle hfp h ↦ h.mono hle hfp, ?_, ?_⟩
   · -- the entry
     intro s hH0 hs0
-    obtain ⟨hH0, hSem0⟩ := (preAt_own hCt hok.hc).mp hH0
+    obtain ⟨hH0, hSem0, hTin⟩ := (preAt_own hCt hok.hc).mp hH0
     obtain ⟨hw, hpre, hpreR, hself⟩ := entry_facts hent' (fun o ho ↦ (hso o ho).1) hH0
     refine coreAt_of (by rw [CFun.xc_of hok.hc, hok.fsig]; exact expW_entry hκ hs0.agree hH0)
-      ⟨atF_mono (s := s) (Mem.le_refl _) rfl (atF_entry henv ⟨fun o ho ↦ hw o (hok.fsig ▸ ho),
+      ⟨atF_mono (s := s) (Mem.le_refl _) rfl (atF_entry henv ⟨fun o ho ↦ hw o (hok.fsig ▸ ho), hTin,
       fun o hso' ↦ ?_⟩), fun o ho ↦ hw o (hok.fsig ▸ ho), fun σ hσ ↦ ?_⟩
     · rw [hok.fsig] at hso'
       obtain ⟨hwo, hgo⟩ := hself o hso'
       exact ⟨hwo, rdE_of_get hκ hs0.agree hgo (Mode.ofK_gpow_ne_zero _)⟩
     obtain ⟨es, vs, -, hwk, -⟩ := hσ.path
     have hSemE := semPre_own rfl hσ.sem (wsAt_eq (by simp) (hws0 hσ)) hSem0
-    refine ⟨Cf.fn.body, [], es, vs, img.read, rfl, hok.spec.zero, by simpa using hwk, hwk,
+    refine ⟨Cf.fn.body, [], es, vs, rdOf img, rfl, hok.spec.zero, by simpa using hwk, hwk,
       by simpa using hσ.holds _ _ hwk, by simp,
       fun y hy ↦ ?_, hSemE⟩
     have hP := parAt_of (G := K.F.sig) hκ hs0.agree hs0.fp hw (hws0 hσ)
@@ -1534,7 +1551,7 @@ theorem frameSpec_loopC {K : Mode.Cert} {Cf : CFun} (hok : LoopOkC K Cf) {adv : 
       exact preSet_of_entryP hs (parAt_app hP (by simp [hnp])) (linkM_of hκ hs0.agree hs0.fp hw1 hσ.gl) (fun m hm ↦ Mode.HW.mono (s := s) (s' := stOf s.mem s.fp) (Mem.le_refl _) rfl
         (hpre m hm)) (fun r hr ↦ Mode.RW.mono (s := s) (s' := stOf s.mem s.fp) (Mem.le_refl _) rfl (hpreR r hr))
         (fun q hq ↦ Mode.PW.mono (s := s) (s' := stOf s.mem s.fp) (Mem.le_refl _) rfl (entry_preP hH0 q hq))
-        (rdW_img hκ hs0.agree) (fun r hr x hx ↦ hSemE x (hσ.sem.xpre r hr x hx)) y hy
+        (rdW_img hκ rfl hs0.agree) (fun r hr x hx ↦ hSemE x (hσ.sem.xpre r hr x hx)) y hy
     · cases he
   · -- a step
     intro s i hi hpc hat hs0 hYs hsz _ henvK _ hjtR hT _ _ hh hres href Inv k
@@ -1576,9 +1593,11 @@ theorem frameSpec_loopC {K : Mode.Cert} {Cf : CFun} (hok : LoopOkC K Cf) {adv : 
     refine frame_step (prog := guestProgram) (k := n - s.steps) hκ harm hacc hok.fpows hsh.len hsz
       (fun j hj ↦ by rw [hok.fentry]; exact hK.ops j hj) hhintsF (hok.fentry ▸ hok.fetch) hok.small hi hpcF hAtF hs0
       hon.2 (fun h ↦ absurd h (by simp [hsh.fp1]))
-      (fun pre h post hp s1 e hm hin ↦ hh pre h post (by rw [hpcF, hhintsF i hi]; exact hp) s1 e hm hin)
-      (nzr_hnz hκ hok.nzrc harm hacc hi hAtF hs0 hres) ?_ ?_
-      (fun s1 hm ↦ refOk_fp hm.fp href) ?_ ?_
+      (fun pre h post hp s1 e hm hin ↦ hh pre h post (by rw [hpcF, hhintsF i hi]; exact hp) s1 e hm hin
+        ((hTk s i hi hYs hpcF).1 pre h post (by rw [hpcF, hhintsF i hi]; exact hp) s1 e hm))
+      (nzr_hnz hκ hok.nzrc harm hacc hi hAtF hs0 hres) ?_
+      (fun hOT s1 e1 hm ↦ ((hTk s i hi hYs hpcF).2 s1 (he1 s1 e1) hm).2.1 hOT) ?_
+      (fun s1 hm ↦ refOk_fp hm.fp href) (fun s1 e1 hm hr ↦ ((hTk s i hi hYs hpcF).2 s1 (he1 s1 e1) hm).1 hr) ?_ ?_
     · -- the oracle's heap cell, written
       intro hOi s1 e1 hm
       have main : ∀ a o c, K.code[i] = .deref a o c .cell → HeapRd s1 (.deref a o c .cell) := by
@@ -1594,6 +1613,7 @@ theorem frameSpec_loopC {K : Mode.Cert} {Cf : CFun} (hok : LoopOkC K Cf) {adv : 
         rw [hci] at hsm
         exact heapRd_pair hκ hok.spec hpos (by rw [List.getElem?_eq_getElem hi, hci]) (by rw [← has_hasP]; exact hOi)
           hj hsm.1 hσ0 hb hwp (hrwOf σ0 pre es vs rd hσ0 hb hh0) hW (hhd i) hs0 hm e1
+          (HCert.kindOk_of_wordOnly hok.word)
       generalize hci : K.code[i] = ins
       cases ins with
       | deref a o c mode =>
@@ -1636,7 +1656,7 @@ theorem frameSpec_loopC {K : Mode.Cert} {Cf : CFun} (hok : LoopOkC K Cf) {adv : 
       refine ⟨pos', pre ++ evs, es', vs, rd, hrd, hpos', by rw [List.append_assoc]; exact hb, hwp',
         by rw [List.append_assoc]; exact hh0, loopC_evM_pre hok _ (by rw [List.append_assoc]; exact hb),
         fun y hy ↦ ?_, fun y hy ↦ (hSm y (semW_quiet hevs hy)).mono hle⟩
-      exact fall_wrk hκ hi (hok.small i hi) hσ hb hW hpairs (hhd i) hs0 hm hle' hfp' hf' e1 hstw (hWr y hy)
+      exact fall_wrk hκ hi (hok.small i hi) hσ hb hW hpairs (hhd i) hs0 hm hle' hfp' hf' e1 hstw (((hTk s i hi hYs hpcF).2 s1 (he1 s1 e1) hm).2.2) (hWr y hy)
     · -- a jump taken
       intro s1 s' e1 hm hmo e' hf' hle' hjo hjt hcn
       obtain ⟨oc, od, of, hci, h0, h1, hpcs⟩ := hjt
@@ -1715,13 +1735,14 @@ theorem frameSpec_loopC {K : Mode.Cert} {Cf : CFun} (hok : LoopOkC K Cf) {adv : 
         | halt hnr => exact absurd hrj hnr
         | tail e hnr => exact absurd hrj hnr
         | call G' t hnr => exact absurd hrj hnr
-        | ret hregs hretw _ =>
+        | ret hregs hrf _ =>
+          obtain ⟨hretw, hrtk⟩ := hrf
           refine k s1 s' (he1 s1 e1) hm hmo e' hf' hle' (.ret _ hci (by omega) h0 h1 ?_)
           obtain ⟨pos, pre, es, vs, rd, rfl, hpos, hb, hwp, hh0, -, hW, hSm⟩ := hheap σ0 hσ0
           obtain ⟨hreads, hposts⟩ := loopC_heap hok hb hh0 (hσ0.res hxw) (hPs hσ0) hT
           obtain ⟨as, hpairs, hevR, hpr⟩ := pair_retL hok.spec hpos hci hrz hsh.self1 hsh.pc0 hwp (readsAt_of_C hreads)
           rw [hhd i] at hpairs
-          have W1 : ∀ x, WrittenC Cf.sigOf Cf.H img.read σ0 (Cf.fn.params.map σ0) (pre ++ es) x → WrK s1.mem x := by
+          have W1 : ∀ x, WrittenC Cf.sigOf Cf.H (rdOf img) σ0 (Cf.fn.params.map σ0) (pre ++ es) x → WrK s1.mem x := by
             intro x hx
             rcases hpr x hx with h | ⟨a, ha, hfa, hma, hwa⟩
             · exact (hW _ h).mono hm.le
@@ -1729,7 +1750,7 @@ theorem frameSpec_loopC {K : Mode.Cert} {Cf : CFun} (hok : LoopOkC K Cf) {adv : 
                 (fun q hq ↦ hσ0.ptr _ _ hb a q (List.mem_append_right _ hma) hq) hwa
           obtain ⟨-, -, hvs⟩ := hselfs hσ0 hb
           subst hvs
-          refine (postAt_own hCt hok.hc).mpr ⟨?_, fun S hS y hy ↦ ?_⟩
+          refine (postAt_own hCt hok.hc).mpr ⟨?_, fun S hS y hy ↦ ?_, hrtk⟩
           swap
           · -- the semantic contract's return set, by this last iteration
             rw [(hσ0.sem.own S hS).1, (hσ0.sem.own S hS).2 _ _ hb, List.length_nil, Nat.add_zero,
@@ -1746,13 +1767,13 @@ theorem frameSpec_loopC {K : Mode.Cert} {Cf : CFun} (hok : LoopOkC K Cf) {adv : 
             exact expM_of hκ hm.fine.agree hs0.fp (hok.fsig ▸ hxwE)
               (fun o ho ↦ written_mono hm.le (hwE o ho)) _
           exact retAll_of_wrkP hs (hP1 hσ0) hT1 hX1 (fun c hc ↦ W1 _ (hposts.1.1 c hc))
-            (fun r hr x hx ↦ W1 x (hposts.1.2 r hr x hx)) (rdM_img hκ hm.fine.agree hu1)
+            (fun r hr x hx ↦ W1 x (hposts.1.2 r hr x hx)) (rdM_img hκ rfl hm.fine.agree hu1)
             fun x hx ↦ W1 x (hposts.2.1 x hx)
       · -- the tail call
         obtain ⟨pos, pre, es, vs, rd, rfl, hpos, hb, hwp, hh0, -, hW, hSm⟩ := hheap σ0 hσ0
         obtain ⟨c, f, args, pos', hcm, hloc, ⟨t0, ht0, hentT⟩, -, hrn, as, hpairs, hsplit⟩ :=
           pair_tailL hok.spec hpos hci htz htnz htsf htnx htod
-        have hrw0 := hrwOf σ0 pre es vs img.read hσ0 hb hh0
+        have hrw0 := hrwOf σ0 pre es vs (rdOf img) hσ0 hb hh0
         have hrw0C := (loopC_heap hok hb hh0 (hσ0.res hxw) (hPs hσ0) hT).1
         obtain ⟨evs, cs, es', heq, hwp', hcs, -, hevQ, hW'⟩ := hsplit hwp hrw0
         -- the tail `JUMP` enters the loop's own entry, which names it
@@ -1800,7 +1821,7 @@ theorem frameSpec_loopC {K : Mode.Cert} {Cf : CFun} (hok : LoopOkC K Cf) {adv : 
           have hb' := hok.xentry ▸ hok.fentry ▸ hsh.len
           rw [← hok.xentry]
           exact gpow_inj (by omega) (by rw [hok.xentry, ← hok.fentry]; omega) (pow_of_ofK this)
-        have hWc : ∀ x, WrittenC Cf.sigOf Cf.H img.read σ0 (Cf.fn.params.map σ0) (pre ++ evs) x → WrK s'.mem x := by
+        have hWc : ∀ x, WrittenC Cf.sigOf Cf.H (rdOf img) σ0 (Cf.fn.params.map σ0) (pre ++ evs) x → WrK s'.mem x := by
           intro x hx
           rcases hW' x hx with h | ⟨a, ha, hfa, hma, hwa⟩
           · exact (hW _ h).mono hle
@@ -1820,7 +1841,7 @@ theorem frameSpec_loopC {K : Mode.Cert} {Cf : CFun} (hok : LoopOkC K Cf) {adv : 
           rw [hnp', wsAt_eq (by simp) hwsN] at hy
           rcases hpre y hy with h | h | h
           · exact hWc y (writtenC_noAtom (e := Ev.inK c) (pre := pre ++ evs) (fun a h ↦ by cases h)
-              (fun f a r h ↦ by cases h) (by simpa [List.append_assoc] using h.writtenC (rd := img.read)))
+              (fun f a r h ↦ by cases h) (by simpa [List.append_assoc] using h.writtenC (rd := rdOf img)))
           · exact (hSm y (semW_quiet (quiet_app hevQ (quiet_inK_cons quiet_nil)) h)).mono hle
           · -- a cell of the frame's runs, written in the walk's state at the tail call
             exact fas_wrk hok.fat harm hacc hi (by rw [hi', hcode]; simp) hAtF hle hf' hσ0.toHonB hb hS
@@ -1831,13 +1852,14 @@ theorem frameSpec_loopC {K : Mode.Cert} {Cf : CFun} (hok : LoopOkC K Cf) {adv : 
                 · exact .inl h
                 · exact .inr (.inl h)
                 · exact .inr (.inr (.inl h))) h
-        have tailS : EntryFr img Cf.frame.sig s' → ∀ {A B D : Prop},
+        have tailS : EntryFr img Cf.frame.sig Cf.frame.tsig s' → ∀ {A B D : Prop},
             A ∧ B ∧ D ∧ Mode.BackM s'.mem K.F.sig s1.fp s'.fp ∧ Mode.Holds s' (entryAbs K.E K.F.sig) →
             A ∧ B ∧ D ∧ Mode.Back Ct K.F.entry K.F.sig s'.mem s1.fp s'.fp ∧
               Mode.PreAt Ct K.E K.F.entry K.F.sig s' := fun hentry _ _ _ h ↦ by
-          refine ⟨h.1, h.2.1, h.2.2.1, fun m' h1' h2' h3' hP ↦ ?_, (preAt_own hCt hok.hc).mpr ⟨h.2.2.2.2, hSemT⟩⟩
-          obtain ⟨hR, hSN⟩ := (postAt_own hCt hok.hc).mp hP
-          refine (postAt_own hCt hok.hc).mpr ⟨h.2.2.2.1 m' h1' h2' h3' hR, fun S hS y hy ↦ ?_⟩
+          refine ⟨h.1, h.2.1, h.2.2.1, fun m' h1' h2' h3' hP ↦ ?_, (preAt_own hCt hok.hc).mpr ⟨h.2.2.2.2, hSemT, hentry.tk⟩⟩
+          obtain ⟨hR, hSN, -⟩ := (postAt_own hCt hok.hc).mp hP
+          refine (postAt_own hCt hok.hc).mpr ⟨h.2.2.2.1 m' h1' h2' h3' hR, fun S hS y hy ↦ ?_,
+            fun o ho ↦ by rw [hok.tout0] at ho; cases ho⟩
           obtain ⟨hnp', hnr', -⟩ := hσ0.sem.tail _ _ _ _ S hbT hS
           rw [(hσ0.sem.own S hS).1, (hσ0.sem.own S hS).2 _ _ hb, List.length_nil, Nat.add_zero,
             wsAt_eq (List.length_map _) (fun b hb' ↦ by rw [hm.fp]; exact hws0 hσ0 b hb')] at hy
@@ -1859,9 +1881,9 @@ theorem frameSpec_loopC {K : Mode.Cert} {Cf : CFun} (hok : LoopOkC K Cf) {adv : 
             · have hsigf : Cf.sigOf Cf.fn.id = Cf.H.sig := CFun.sigOf_self _
               simp only [EvWS, List.append_nil] at hw
               rw [hsigf] at hw
-              exact postSet_of_retAllP hs hPN hR (rdM_memRd m' img.read).rdW y (.inl hw)
+              exact postSet_of_retAllP hs hPN hR (rdM_memRd m' (rdOf img)).rdW y (.inl hw)
             · obtain ⟨a, ha, rfl⟩ := List.mem_map.mp he
-              exact absurd hw (no_writes_of_stopL (hcs a ha))
+              exact absurd hw.2 (no_writes_of_stopL (hcs a ha))
           · -- given by a contract: before the tail call, or the next iteration's return set
             rw [heq', show pre ++ (evs ++ Ev.inK c :: Ev.call Cf.fn.id args [] :: cs.map Ev.atom) =
               pre ++ (evs ++ [Ev.inK c]) ++ Ev.call Cf.fn.id args [] :: cs.map Ev.atom by simp] at h
@@ -1872,7 +1894,7 @@ theorem frameSpec_loopC {K : Mode.Cert} {Cf : CFun} (hok : LoopOkC K Cf) {adv : 
               refine hSN S hS y ?_
               rw [hnp', hnr', Nat.add_zero, wsAt_eq (by simp) hwsN]
               simpa using hy'
-        have hout : EntryFr img Cf.frame.sig s' → Out Ct K (CoreAt img Cf K.code) i s1 s' := fun hentry ↦
+        have hout : EntryFr img Cf.frame.sig Cf.frame.tsig s' → Out Ct K (CoreAt img Cf K.code) i s1 s' := fun hentry ↦
           .tail hok.sigE fun hTE ↦ tailS hentry <| tail_nextC (c := c) (args := args) hok hκ hs0.fp hm.fp hm.le hf' hle'
             (hU s _ s1 s' hYs (by rw [hpc]; exact hK.ops i hi) (he1 s1 e1) hm e') hfpS hS30
             hpe' hentry (by rw [hfpS, hm.fp]; exact hn0) (by rw [hfpS, hm.fp]; exact hn1) hTE (hjtR s' hle) hwE
@@ -1901,15 +1923,17 @@ theorem frameSpec_loopC {K : Mode.Cert} {Cf : CFun} (hok : LoopOkC K Cf) {adv : 
           omega
         | halt _ h1' _ => simp [hsh.fp1] at h1'
         | call G' t _ _ hsig hentry _ _ =>
+          have hT : Cf.frame.tsigAt s'.pc = Cf.frame.tsig := by rw [hpe']; exact hok.tsigE
           rw [hpe', hok.fsigs, hok.sigE, Option.some.injEq] at hsig
           subst hsig
+          rw [hT] at hentry
           exact k s1 s' (he1 s1 e1) hm hmo e' hf' hle' (hout (hok.fsig ▸ hentry))
         | tail e _ _ _ hentry _ _ _ =>
           exact k s1 s' (he1 s1 e1) hm hmo e' hf' hle' (hout hentry)
 
 /-- **A loop helper with calls on the core route meets its frame interface**, from the kernel's checks. -/
 theorem fnSpecC_of_loopC {K : Mode.Cert} {Cf : CFun} (hok : LoopOkC K Cf) : Mode.FnSpecC K Cf :=
-  fun _ _ hC ha hK _ _ _ _ hκ hY hH hU hCt ↦ frameSpec_loopC hok hC ha hK hκ hY hH hU hCt
+  fun _ _ hC ha hK _ _ _ _ hκ hY hH hU hCt hTk ↦ frameSpec_loopC hok hC ha hK hκ hY hH hU hCt hTk
 
 end
 

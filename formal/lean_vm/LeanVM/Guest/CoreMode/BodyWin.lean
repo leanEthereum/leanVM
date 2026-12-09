@@ -42,8 +42,8 @@ public section
     | none => true
   | .atom (.frameAddr ..) => false
   | .atom (.const ..) | .atom (.add ..) | .atom (.mul ..) | .atom (.copy ..) | .atom (.assertEq ..)
-  | .atom (.assertNe ..) | .atom (.rangeCheck ..) | .atom (.assertInK ..) | .atom (.keccak ..) | .atom (.keccakMode ..) | .atom (.touch ..)
-  | .ite .. | .match_ .. => true
+  | .atom (.assertNe ..) | .atom (.rangeCheck ..) | .atom (.assertInK ..) | .atom (.keccak ..)
+  | .atom (.touch ..) | .ite .. | .match_ .. => true
   | .call g args _ => callChk Cf g args && ptrOkG Cf g
   | .callIf .. | .dispatch .. | .ret _ => false
 
@@ -64,7 +64,7 @@ theorem cellWinK_eq (c : V → ℕ) (D : FnV) (Cf : CFun) (s : Stmt) :
   Stmt.casesOn (motive_1 := fun _ ↦ Bool) s
     (fun a ↦ Atom.casesOn (motive := fun _ ↦ Bool) a (fun _ _ ↦ true) (fun _ _ _ ↦ true) (fun _ _ _ ↦ true)
       (fun _ _ ↦ true) (fun _ p _ ↦ valCellK c D p) (fun _ _ ↦ true) (fun _ _ _ ↦ true) (fun _ _ _ _ _ ↦ true)
-      (fun _ _ ↦ true) (fun _ _ _ _ ↦ true) (fun _ _ _ ↦ true) (fun _ _ ↦ false)
+      (fun _ _ ↦ true) (fun _ _ _ _ _ ↦ true) (fun _ _ ↦ false)
       (fun h ↦ Option.rec (motive := fun _ ↦ Bool) true (fun q ↦ valCellK c D q.1) (hintHeap h)) (fun _ _ ↦ true))
     (fun _ _ _ ↦ true) (fun _ _ ↦ true)
     (fun g args _ ↦ callChk Cf g args && ptrOkG Cf g)

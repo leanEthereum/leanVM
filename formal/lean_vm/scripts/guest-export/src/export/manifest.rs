@@ -9,9 +9,9 @@ use super::*;
 use crate::compiler_overlay::parse_with_constants;
 use isa::Op;
 
-/// The counts of `XOR`, `MUL`, `SET`, `DEREF`, `JUMP`, `KECCAK` in the whole padded bytecode.
-pub fn opcode_counts(prog: &[Op]) -> [usize; 6] {
-    let mut n = [0; 6];
+/// The counts of `XOR`, `MUL`, `SET`, `DEREF`, `JUMP`, `KECCAK`, `RANGE` in the whole padded bytecode.
+pub fn opcode_counts(prog: &[Op]) -> [usize; 7] {
+    let mut n = [0; 7];
     for op in prog {
         n[match op {
             Op::Xor { .. } => 0,

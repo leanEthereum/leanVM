@@ -140,11 +140,11 @@ theorem curOk_adv {d c : List (ℕ × List Hint)} {P : ℕ} (h : CurOk d P c) :
 theorem optFSeq_eq {β : Type} (o : Option FSt) (k : Option FSt → β) : optFSeq o k = k o := by
   cases o with
   | none => rfl
-  | some A => obtain ⟨st, w, nz, hq, hs, cp, one⟩ := A; simp only [optFSeq, FSt.force,
+  | some A => obtain ⟨st, w, nz, hq, hs, cp, one, tk, hk⟩ := A; simp only [optFSeq, FSt.force,
       Exec.St.seq_eq, Exec.natSeq_eq, Exec.Trie.seq_eq]
 
 theorem FSt.force_eq {β : Type} (A : FSt) (k : FSt → β) : A.force k = k A := by
-  obtain ⟨st, w, nz, hq, hs, cp, one⟩ := A
+  obtain ⟨st, w, nz, hq, hs, cp, one, tk, hk⟩ := A
   simp only [FSt.force, Exec.St.seq_eq, Exec.natSeq_eq, Exec.Trie.seq_eq]
 
 /-- **The pass reads the hints by pc** through its cursor. -/
@@ -499,13 +499,16 @@ variable {img}
 def FramePassOk (Fn : FFun) (code : List OffsetInstruction) : Prop :=
   frameRunH Fn code 0 (some (entryF Fn)) [] = some (none, [])
 
-/-- **The frame walk accepts a function's code**: it reads the oracle, and its pass goes through. -/
+/-- **The frame walk accepts a function's code**: it reads the oracles, and its pass goes through. -/
 structure FrameAcc (Fn : FFun) (code : List OffsetInstruction) : Prop where
   oracle : OracleOk Fn
   pass : FramePassOk Fn code
 
-theorem oracleOk_of {Fn : FFun} (h : oracleChk Fn = true) : OracleOk Fn := fun i hi ↦
-  List.all_eq_true.mp h i (Bits.has_ofNats hi)
+theorem oracleOk_of {Fn : FFun} (h : oracleChk Fn = true) : OracleOk Fn := by
+  unfold oracleChk at h
+  simp only [Bool.and_eq_true] at h
+  exact ⟨fun i hi ↦ List.all_eq_true.mp h.1 i (Bits.has_ofNats hi),
+    fun i hi ↦ List.all_eq_true.mp h.2 i (Bits.has_ofNats hi)⟩
 
 theorem frameAcc_of {Fn : FFun} {code : List OffsetInstruction} (hd : Mode.pcsIncr Fn.hints = true)
     (h : frameOk Fn code = true) : envOk Fn = true ∧ armsOk Fn = true ∧ FrameAcc Fn code := by

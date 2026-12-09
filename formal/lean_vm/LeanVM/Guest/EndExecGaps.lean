@@ -39,19 +39,19 @@ structure ExecGaps (Ks : List Mode.Cert) (Km : Mode.Cert) (E0 : Mode.Env) (X Pro
   allocation track: `YAlloc` in `X`, the compiler's reservation order). -/
   hintAlloc : ∀ r, r.Ok → ∀ C, Ctx.of guestProgram r.adv = .ok C → ∀ s, OnRun X r s → ∀ pre h post,
     (C.hints[s.pc]?).getD [] = pre ++ h :: post → ∀ s1, pre.foldlM (runHint C) s = .ok s1 →
-    Moves (refMem r.img) s s1 → isAllocHint h = true → HintIn s1 h → HintOk C (refMem r.img) s1 h
+    Moves (refMem r.img) s s1 → isAllocHint h = true → HintIn s1 h → HintTok s1 h → HintOk C (refMem r.img) s1 h
   /-- Each witness hint pops the next entry of its stream, the reference's words at its
   destination, after the pc's hints before it (the hint bridge: the alignment's soundness pairing
   each ISA hint with its core atom on the instance's path, and the tree track's cursor,
   `TrackOk.witness_next`, in `X`). -/
   hintWitness : ∀ r, r.Ok → ∀ C, Ctx.of guestProgram r.adv = .ok C → ∀ s, OnRun X r s → ∀ pre h post,
     (C.hints[s.pc]?).getD [] = pre ++ h :: post → ∀ s1, pre.foldlM (runHint C) s = .ok s1 →
-    Moves (refMem r.img) s s1 → isWitnessHint h = true → HintIn s1 h → HintOk C (refMem r.img) s1 h
+    Moves (refMem r.img) s s1 → isWitnessHint h = true → HintIn s1 h → HintTok s1 h → HintOk C (refMem r.img) s1 h
   /-- Each computed hint's destination holds, on the reference, its formula of its inputs, at any
   state the pc's hints reach (the hint bridge with the tree's exactness, `Ref.Ok.tree`'s `ExactAt`). -/
   hintComputed : ∀ r, r.Ok → ∀ C, Ctx.of guestProgram r.adv = .ok C → ∀ s h, OnRun X r s →
     h ∈ (C.hints[s.pc]?).getD [] → isAllocHint h = false → isWitnessHint h = false → ∀ s1,
-    Moves (refMem r.img) s s1 → HintIn s1 h → HintOk C (refMem r.img) s1 h
+    Moves (refMem r.img) s s1 → HintIn s1 h → HintTok s1 h → HintOk C (refMem r.img) s1 h
   /-- Each certificate's residuals hold of the reference at the state's frame (the residuals by
   family: `ResFam`'s obligations from the honest-child hypotheses, `WalkKnown`, `LoadsIn` and
   `BufsOk`). -/
@@ -63,11 +63,17 @@ structure ExecGaps (Ks : List Mode.Cert) (Km : Mode.Cert) (E0 : Mode.Env) (X Pro
   (`RefOk`, from the reference step, as `ref_mul` reads a `MUL`). -/
   ref : ∀ r, r.Ok → ∀ C, Ctx.of guestProgram r.adv = .ok C → ∀ s op, OnRun X r s →
     C.ops[s.pc]? = some op → RefOk (refMem r.img) s op
-  /-- Each step, its hints and its instruction, keeps `X` (the tree track along the reference run,
-  `RefTrace`, and the allocation track). -/
+  /-- Each step, its hints and its instruction, the instruction moded, keeps `X` (the tree track
+  along the reference run, `RefTrace`, and the allocation track). -/
   keepOp : ∀ r, r.Ok → ∀ C, Ctx.of guestProgram r.adv = .ok C → ∀ s op s1 s', OnRun X r s →
     C.ops[s.pc]? = some op → ((C.hints[s.pc]?).getD []).foldlM (runHint C) s = .ok s1 →
-    Moves (refMem r.img) s s1 → runOp C s1 op = .ok s' → X r { s' with steps := s'.steps + 1 }
+    Moves (refMem r.img) s s1 → OpModed (refMem r.img) s1 op → runOp C s1 op = .ok s' →
+      X r { s' with steps := s'.steps + 1 }
+  /-- Each step, its hints and its instruction, keeps the cells the run touches within the
+  reference's `2^κ` (the reference step reads every cell the instruction touches). -/
+  usedOp : ∀ r, r.Ok → ∀ C, Ctx.of guestProgram r.adv = .ok C → ∀ s op s1 s', OnRun X r s →
+    C.ops[s.pc]? = some op → ((C.hints[s.pc]?).getD []).foldlM (runHint C) s = .ok s1 →
+    Moves (refMem r.img) s s1 → runOp C s1 op = .ok s' → s'.mem.used ≤ 2 ^ r.κ
   /-- `__jump_tables`' straight-line `SET`s write the jump table and fall into `main`'s entry
   (the prologue). -/
   pro : ∀ r, r.Ok → ∀ C, Ctx.of guestProgram r.adv = .ok C → ∀ s op, OnRun X r s → Pro r s →
@@ -78,6 +84,10 @@ structure ExecGaps (Ks : List Mode.Cert) (Km : Mode.Cert) (E0 : Mode.Env) (X Pro
     X r (initSt C r.adv m) ∧ Pro r (initSt C r.adv m)
   /-- `X` keeps the cells the run touches within the reference's `2^κ`. -/
   used : ∀ r, r.Ok → ∀ s, X r s → s.mem.used ≤ 2 ^ r.κ
+  /-- The tokens' part of each instruction of a function on the core route, at each state of its run
+  (`CoreMode.TokAt`: the cells its hints and its instruction write, its token reads and stores; the token
+  invariant of the run). -/
+  tok : TokAll Ks X
   /-- Each frame of a function on the core route has an honest valuation, at each state of its
   run (the tree track's frame-to-instance map, `X`, and what the completeness check reads of the
   frame, `FrameHolds`). -/

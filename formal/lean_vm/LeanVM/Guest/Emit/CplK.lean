@@ -47,7 +47,7 @@ namespace CplK
 /-! ## Counts -/
 
 /-- Counts by opcode, in `Opcode`'s order. -/
-structure C6 where
+structure OpCounts where
   xor : ℕ := 0
   mul : ℕ := 0
   set : ℕ := 0
@@ -55,35 +55,35 @@ structure C6 where
   jump : ℕ := 0
   keccak : ℕ := 0
 
-def C6.add (a b : C6) : C6 :=
+def OpCounts.add (a b : OpCounts) : OpCounts :=
   ⟨Nat.add a.xor b.xor, Nat.add a.mul b.mul, Nat.add a.set b.set, Nat.add a.deref b.deref,
     Nat.add a.jump b.jump, Nat.add a.keccak b.keccak⟩
 
-def C6.max (a b : C6) : C6 :=
+def OpCounts.max (a b : OpCounts) : OpCounts :=
   ⟨Nat.max a.xor b.xor, Nat.max a.mul b.mul, Nat.max a.set b.set, Nat.max a.deref b.deref,
     Nat.max a.jump b.jump, Nat.max a.keccak b.keccak⟩
 
 /-- At most the list `l`, in `Opcode`'s order, `0` past its end. -/
-def C6.le (a : C6) (l : List ℕ) : Bool :=
+def OpCounts.le (a : OpCounts) (l : List ℕ) : Bool :=
   Nat.ble a.xor (l.getD 0 0) && Nat.ble a.mul (l.getD 1 0) && Nat.ble a.set (l.getD 2 0) &&
     Nat.ble a.deref (l.getD 3 0) && Nat.ble a.jump (l.getD 4 0) && Nat.ble a.keccak (l.getD 5 0)
 
 /-- `c` with one more instruction like `i`. -/
-def C6.inc (i : EInstr) (c : C6) : C6 :=
-  C6.casesOn (motive := fun _ ↦ C6) c fun a b d e f g ↦
-  EInstr.casesOn (motive := fun _ ↦ C6) i
+def OpCounts.inc (i : EInstr) (c : OpCounts) : OpCounts :=
+  OpCounts.casesOn (motive := fun _ ↦ OpCounts) c fun a b d e f g ↦
+  EInstr.casesOn (motive := fun _ ↦ OpCounts) i
     (fun _ _ _ ↦ ⟨Nat.succ a, b, d, e, f, g⟩) (fun _ _ _ ↦ ⟨a, Nat.succ b, d, e, f, g⟩)
     (fun _ _ ↦ ⟨a, b, Nat.succ d, e, f, g⟩) (fun _ _ _ _ ↦ ⟨a, b, d, Nat.succ e, f, g⟩)
     (fun _ _ _ ↦ ⟨a, b, d, Nat.succ e, f, g⟩) (fun _ _ _ ↦ ⟨a, b, d, e, Nat.succ f, g⟩)
-    (fun _ _ _ _ _ _ _ _ _ ↦ ⟨a, b, d, e, f, Nat.succ g⟩) (fun _ ↦ ⟨a, b, d, e, f, g⟩)
+    (fun _ _ _ _ _ _ _ _ _ _ _ _ ↦ ⟨a, b, d, e, f, Nat.succ g⟩) (fun _ ↦ ⟨a, b, d, e, f, g⟩)
 
 /-- `c` plus the counts of the first `n` instructions of `out`. -/
-def outCnt (out : List EInstr) : ℕ → C6 → C6 :=
-  List.rec (motive := fun _ ↦ ℕ → C6 → C6) (fun _ c ↦ c)
-    (fun i _ r n c ↦ Nat.rec (motive := fun _ ↦ C6) c (fun m _ ↦ r m (C6.inc i c)) n) out
+def outCnt (out : List EInstr) : ℕ → OpCounts → OpCounts :=
+  List.rec (motive := fun _ ↦ ℕ → OpCounts → OpCounts) (fun _ c ↦ c)
+    (fun i _ r n c ↦ Nat.rec (motive := fun _ ↦ OpCounts) c (fun m _ ↦ r m (OpCounts.inc i c)) n) out
 
 /-- `c` plus what was emitted from `st` to `st'`. -/
-def spanAdd (st st' : St) (c : C6) : C6 := outCnt st'.out (Nat.sub st'.pc st.pc) c
+def spanAdd (st st' : St) (c : OpCounts) : OpCounts := outCnt st'.out (Nat.sub st'.pc st.pc) c
 
 /-! ## The completeness data -/
 
@@ -111,7 +111,7 @@ far, and two fields running between a `match`'s arms: the counts of the arms to 
 separately (`ac`), and `pend`: `0`, or the path stands past a `match` chained into the next one's arms
 (between its arms: one more than the chain's target cells the arms to come may still use). -/
 structure CS where
-  cnt : C6
+  cnt : OpCounts
   /-- The state the counts reach. -/
   base : St
   nm : ℕ
@@ -168,7 +168,7 @@ def atomOk (s : Site) : Core.Atom → Bool
   | .assertNe x i p => vsOk cl q [x, i, p]
   | .rangeCheck x y t1 t2 k => vsOk cl q [x, y, k] && inF q (cl t1) && inF q (cl t2)
   | .assertInK a b => vsOk cl q [a, b]
-  | .keccak ins outs _ _ | .keccakMode ins outs _ => vsOk cl q ins && vsOk cl q outs
+  | .keccak msgs tok outs _ _ => vsOk cl q msgs && vOk cl q tok && vsOk cl q outs
   | .frameAddr p _ => vOk cl q p
   | .hint _ => true
   | .touch t p => vOk cl q p && inF q (cl t)
@@ -222,8 +222,8 @@ def atomStep (s : Site) (nm : ℕ) (a : Core.Atom) : Bool × ℕ :=
     (fun x i y ↦ (vsOk cl q [x, i, y], addN q nm [x, i, y]))
     (fun x y t1 t2 k ↦ (vsOk cl q [x, y, k] && inF q (cl t1) && inF q (cl t2), addN q nm [x, y, k]))
     (fun x y ↦ (vsOk cl q [x, y], addN q nm [x, y]))
-    (fun ins outs _ _ ↦ (vsOk cl q ins && vsOk cl q outs, addN q (addN q nm ins) outs))
-    (fun ins outs _ ↦ (vsOk cl q ins && vsOk cl q outs, addN q (addN q nm ins) outs))
+    (fun msgs tok outs _ _ ↦ (vsOk cl q msgs && vOk cl q tok && vsOk cl q outs,
+      addN q nm (msgs ++ tok :: outs)))
     (fun x run ↦ (vOk cl q x, addN q nm (x :: run)))
     (fun h ↦ (true, addN q nm (hintUses h)))
     (fun t x ↦ (vOk cl q x && inF q (cl t), addN q nm [x]))
@@ -321,15 +321,15 @@ noncomputable def hooks : Hooks CS where
     ⟨spanAdd c.base st2 c.cnt, st2, addN q c.nm [cv], c.ok && iteOk X cl q (pop st).1 cv, c.ac, 0⟩
   iteElse _ sA' c2 cA := ⟨c2.cnt, sA', c2.nm, cA.ok, c2.ac, 0⟩
   iteEnd1 _ c2 cA := ⟨cA.cnt, cA.base, c2.nm, cA.ok, c2.ac, 0⟩
-  iteEnd sA sA' c2 cA cB := ⟨C6.max (spanAdd sA sA' cA.cnt) cB.cnt, cB.base, c2.nm, cB.ok, c2.ac, 0⟩
+  iteEnd sA sA' c2 cA cB := ⟨OpCounts.max (spanAdd sA sA' cA.cnt) cB.cnt, cB.base, c2.nm, cB.ok, c2.ac, 0⟩
   matchIn x st st2 c := ⟨spanAdd c.base st2 c.cnt, st2, c.nm,
     c.ok && matchOk X cl q (pop st).1 c.pend c.nm x && (chainStep X cl q (pop st).1 c.nm x).1, armList q x,
     (chainStep X cl q (pop st).1 c.nm x).2⟩
   armIn c0 r := ⟨bif r.ac.isEmpty then c0.cnt else {}, r.base, c0.nm, r.ok, [], 0⟩
   armOut sA sJ c0 r a :=
     match r.ac with
-    | [] => ⟨C6.max r.cnt (spanAdd sA sJ a.cnt), sJ, c0.nm, a.ok && pendOk r.pend, [], Nat.pred r.pend⟩
-    | b :: bs => ⟨r.cnt, sJ, c0.nm, a.ok && pendOk r.pend && C6.le (spanAdd sA sJ a.cnt) b, bs, Nat.pred r.pend⟩
+    | [] => ⟨OpCounts.max r.cnt (spanAdd sA sJ a.cnt), sJ, c0.nm, a.ok && pendOk r.pend, [], Nat.pred r.pend⟩
+    | b :: bs => ⟨r.cnt, sJ, c0.nm, a.ok && pendOk r.pend && OpCounts.le (spanAdd sA sJ a.cnt) b, bs, Nat.pred r.pend⟩
   matchOut c r := ⟨r.cnt, r.base, c.nm, r.ok, c.ac, r.pend⟩
   nil st c := ⟨spanAdd c.base st c.cnt, st, c.nm, c.ok, c.ac, 0⟩
 
@@ -364,7 +364,7 @@ def c0Of (cf : Core.Fn) (A : Choices) (X : Ctx) (q : Q) : CS :=
   ⟨{}, init cf.params.length X.main A.fp0 A.sites, addN q 0 cf.params, true, [], 0⟩
 
 /-- The companion's verdict. -/
-def finalC (P : B2C.Plumb) (c : CS) : Bool := c.ok && C6.le c.cnt P.pmax
+def finalC (P : B2C.Plumb) (c : CS) : Bool := c.ok && OpCounts.le c.cnt P.pmax
 
 end CplK
 

@@ -228,7 +228,7 @@ include h hname hH hL
 /-- **Every instance that runs runs**, by induction on the words its subtree allocates. -/
 theorem inst_runs : ∀ n, ∀ I ∈ honestInsts coreProgram fs H hdr T, I.t.total fs < n →
     (I.t.name = fn_idx% «main» → I.fp = 0) → ∀ args rets,
-      I.t.Valid coreProgram L.read args rets → InstRuns L I args rets
+      I.t.Valid coreProgram { rd with read := L.read } args rets → InstRuns L I args rets
   | 0, _, _, hn, _, _, _, _ => absurd hn (Nat.not_lt_zero _)
   | n + 1, I, hI, hn, hm, args, rets, hv => by
     rcases hti : I.t with ⟨f, σ, bufs, kids⟩ | ⟨f, σ⟩
@@ -290,7 +290,7 @@ theorem inst_runs : ∀ n, ∀ I ∈ honestInsts coreProgram fs H hdr T, I.t.tot
       have hmain : i + 1 = 1 → I.fp = 0 := fun h1' =>
         hm (by rw [hti]; exact (idx_one_iff hj).mp h1')
       obtain ⟨r, c, hr, hrun, hle, hrets'⟩ := h.run (i + 1) (by omega) hlt L hκ (End.jtHolds_of hjt) hjt
-        I.fp hmain σ es vs hw' hev I.kidFps I.hdr hF ck hK
+        I.fp hmain σ es vs hw' (fun e he ↦ (hev e he).toFree) I.kidFps I.hdr hF ck hK
       have hname' : (coreOf (i + 1)).id = f := by rw [hcore]; exact hn'
       refine ⟨r, c, ?_, ?_, fun op => ?_, fun k hk' => ?_⟩
       · have key := idx_one_iff hj
@@ -332,7 +332,7 @@ theorem main_runC (h : B2Hyps) {hdr : E × E} {rd : Reader} {T : Memory.Tree} (h
     ∃ c : Opcode → ℕ, RunC guestProgram L ⟨addressOfIndex mainEntry, 1⟩ (Registers.final guestProgram) c ∧
       ∀ op, c op ≤ weightV (fun f σ ↦ pathCountN f σ op) T := by
   obtain ⟨I, hI, hIt, hfp, -⟩ := root_inst (P := coreProgram) (fs := fs) (H := H) (hdr := hdr) (T := T)
-  have hv : I.t.Valid coreProgram L.read [] [] := by
+  have hv : I.t.Valid coreProgram { rd with read := L.read } [] [] := by
     rw [hIt]; exact hL.valid hH.toHonest
   obtain ⟨r, c, hr, hrun, hle, -⟩ := inst_runs h hname hH hL _ I hI (Nat.lt_succ_self _) (fun _ => hfp) [] [] hv
   rw [hIt] at hr hrun hle
@@ -356,10 +356,10 @@ theorem b2_completeL (h : B2Hyps) : ∀ hdr (rd : Reader) (T : Memory.Tree), T.n
 of each opcode. -/
 theorem b2_countL (h : B2Hyps) : ∀ hdr (rd : Reader) (T : Memory.Tree), T.name = fn_idx% «main» →
     HonestAt coreProgram fs H C hdr T cert rd [] [] → ∀ L : MemoryImage (logMem (T.total fs)),
-      Covers coreProgram fs H C hdr T L → ∀ n,
+      Covers coreProgram fs H C hdr T L → ∀ n {rows : List (Registers K × Vector UInt8 18)},
         run guestProgram L n Registers.initial = some (Registers.final guestProgram) →
-          ∀ op, (⟨_, L, n⟩ : Execution guestProgram).opcodeCount op ≤ cnt T op := by
-  intro hdr rd T hname hH L hL n hn op
+          ∀ op, (⟨_, L, n, rows⟩ : Execution guestProgram).opcodeCount op ≤ cnt T op := by
+  intro hdr rd T hname hH L hL n rows hn op
   obtain ⟨c, hc, hle⟩ := main_runC h hname hH hL
   have hpro := runC_jumpTables (jumpTables_cover hH.toHonest hL hname)
   rw [show (⟨addressOfIndex 0, 1⟩ : Registers K) = Registers.initial
@@ -379,9 +379,9 @@ theorem b2_complete (h : B2Hyps) : ∀ hdr (rd : Reader) (T : Memory.Tree), T.na
 /-- **B2, counted**: a halting run on the honest memory executes at most `cnt T op` instructions
 of each opcode (`End`'s `count`). -/
 theorem b2_count (h : B2Hyps) : ∀ hdr (rd : Reader) (T : Memory.Tree), T.name = fn_idx% «main» →
-    HonestAt coreProgram fs H C hdr T cert rd [] [] → ∀ n,
+    HonestAt coreProgram fs H C hdr T cert rd [] [] → ∀ n {rows : List (Registers K × Vector UInt8 18)},
       run guestProgram (honest coreProgram fs H C hdr T) n Registers.initial = some (Registers.final guestProgram) →
-        ∀ op, (⟨_, honest coreProgram fs H C hdr T, n⟩ : Execution guestProgram).opcodeCount op ≤ cnt T op :=
+        ∀ op, (⟨_, honest coreProgram fs H C hdr T, n, rows⟩ : Execution guestProgram).opcodeCount op ≤ cnt T op :=
   fun hdr rd T hname hH => b2_countL h hdr rd T hname hH _ hH.toHonest.covers
 
 end

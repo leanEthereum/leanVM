@@ -140,9 +140,9 @@ theorem cplOk_of_emitOkK2C {j : ℕ} (hj1 : 1 ≤ j) (hj2 : j < nFns) {X : Ctx} 
   · have h1 := hbd op
     have h2 : Eff c0 st0 op = 0 := by
       show c0.cnt.f op + spanC st0 st0 op = 0
-      rw [spanC_refl]; simp only [hc0, c0Of, C6.zero_f]
+      rw [spanC_refl]; simp only [hc0, c0Of, OpCounts.zero_f]
     have h3 : Eff R.2 R.1 op = R.2.cnt.f op := eff_base (endW_pc (walkLH_end q.fs _ _ st0 c0) hWf SE.nofail) op
-    have h4 := C6.le_sound hle op
+    have h4 := OpCounts.le_sound hle op
     have h5 := kS_le_sum ck (calls ([] ++ (Out.ret es vs).evs)).length op
     have h6 : (plumbOf j).pmax.getD (opIdx op) 0 + costW q.acs σ (coreOf j).body op = pathCount j σ op := by
       unfold pathCount; rfl

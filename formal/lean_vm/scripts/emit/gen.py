@@ -320,7 +320,7 @@ class Gen(E.Emitter):
                 return 0, lambda i: self.at(i)[0] == 'deref' and self.at(i)[1][0] == x
             if t == 'assertInK':
                 return 0, lambda i: self.at(i)[0] == 'jump'
-            if t in ('keccak', 'keccakMode'):
+            if t == 'keccak':
                 return 0, lambda i: self.at(i)[0] == 'keccak'
             if t == 'frameAddr':
                 return 0, 'frameAddr'

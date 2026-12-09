@@ -62,9 +62,12 @@ inductive EInstr where
   (`LOp::Slot`). -/
   | slot (x first dst : ℕ)
   | jump (oc od of : ℕ)
-  | keccak (m0 m1 m2 m3 tail b8 cap out : ℕ) (mode : KeccakMode)
+  | keccak (m0 m1 m2 m3 m4 m5 run b8 tok out imm : ℕ) (flags : LeanVM.Semantics.KeccakFlags)
   /-- Matches no instruction: an inconsistent choice, the test numbered `why` (`Emit.lean`). -/
   | fail (why : ℕ)
+
+/-- Equality of `KECCAK` flags. -/
+def flagsEq (f g : LeanVM.Semantics.KeccakFlags) : Bool := f == g
 
 /-- Plumbing a statement materializes before its own instructions, each dominating the rest of
 its scope (`Scope`; the compiler's lazily set cells, `FnLower::const_cell`, `self_fp`). -/

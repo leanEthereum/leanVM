@@ -12,7 +12,7 @@ public import LeanVM.Guest.CoreMode.HeapLocRows
 /-!
 # Rows defined by atoms
 
-On a path that does not get stuck and whose events hold (`Sem.Ok`), the row an atom's item defines holds from the next
+On a path that does not get stuck and whose events hold, its atoms all of the certificate's kind (`Sem.Ok`), the row an atom's item defines holds from the next
 position (`atom_def`, `rows_ok`'s `hdef` at an atom), from the rows live at the atom (`GoodAt`): a `load`'s cell
 written (`W`, `load_row`), the monomial of a `mul`'s product or quotient, of a `copy`'s or `assertEq`'s value, of a
 `const`, of a read naming a ghost or taking the word stored at its cell (`E`, `ghost_row`, `stored_row`), an `add`'s
@@ -30,6 +30,8 @@ open LeanVM.Guest.Local
 structure Sem.Ok (S : Sem) : Prop where
   ns : Memory.walk S.σ S.ss ≠ .stuck
   hold : ∀ e ∈ (Memory.walk S.σ S.ss).evs, e.Holds S.rd S.σ
+  /-- Every atom is of the certificate's kind (`entryOk_kind`). -/
+  kd : ∀ a, S.H.kindOk a = true
 
 /-- An event a run statement makes holds. -/
 theorem Sem.Ok.ev {S : Sem} (hS : S.Ok) {q : ℕ} {s : Stmt} {c : Ctx} (hat : S.At q s c) (hr : S.Runs q) {e : Ev}
@@ -171,7 +173,7 @@ theorem load_row {q : ℕ} (hS : S.Ok) (hG : GoodAt g.T S q) {d ptr : V} {off : 
   rw [hc, hv]
   refine ⟨?_, fun k hk ↦ ?_⟩
   · rw [hl.1, ← vIs_eq hptr, hoff]
-    exact .inl (wAt_after hat hr hS.ns (e := .atom (.load d ptr off)) rfl rfl)
+    exact .inl (wAt_after hat hr hS.ns (e := .atom (.load d ptr off)) rfl ⟨hS.kd _, rfl⟩)
   · rcases hY with hY | hY
     · omega
     · rw [hk, Nat.add_sub_cancel] at hY
@@ -325,7 +327,8 @@ theorem atom_def (W : Wk g S.ss) (hS : S.Ok) (hgw : GwOk g.own S.rd S.σ) (hp : 
       obtain rfl : fld x 89 1048576 = r := h25.trans e1
       refine (defR_hint h0 hG (item_k hIx hk (by omega))).2.2 _ fun k hk' ↦ ?_
       rw [← vIs_eq hptr, hoff]
-      exact .inl (wAt_after hat hr hS.ns (e := .atom (.hint h)) rfl ⟨ptr, off, len, hh, k, hlen ▸ hk', rfl⟩)
+      exact .inl (wAt_after hat hr hS.ns (e := .atom (.hint h)) rfl
+        ⟨hS.kd _, ptr, off, len, hh, k, hlen ▸ hk', rfl⟩)
     | call hs => cases hs
     | callIf hs => cases hs
     | ret hs => cases hs
