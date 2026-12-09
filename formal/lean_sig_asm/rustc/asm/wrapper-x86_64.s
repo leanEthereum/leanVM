@@ -43,7 +43,7 @@ sphincs_verify_checked:
 	je	.LBB1_3
 	testq	%r8, %r8
 	je	.LBB1_11
-	cmpq	$9930, %r9
+	cmpq	$5646, %r9
 	jne	.LBB1_3
 	pushq	%rax
 	.cfi_def_cfa_offset 16
