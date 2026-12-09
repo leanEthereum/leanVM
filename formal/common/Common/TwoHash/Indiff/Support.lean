@@ -1,11 +1,10 @@
 module
 
-public import Common.Indiff.Games
+public import Common.TwoHash.Indiff.Games
 
 @[expose] public section
 
-/-!
-# Indifferentiability: what the combined game's steps can reach
+/-! # Indifferentiability: what the combined game's steps can reach
 
 The reachable outcomes of each step of the combined game, run in the random oracle model for
 `H` and `T`, described without probabilities: every path value a step queries ends up cached,
@@ -17,7 +16,8 @@ set_option linter.unusedSectionVars false
 
 open OracleComp OracleSpec
 
-namespace Common
+namespace Common.TwoHash
+
 
 section Setting
 
@@ -53,7 +53,7 @@ theorem valC_mono {c c' : ACache Msg Dg E C} (h : c ≤ c') {β : List (Dg × E)
   · exact h hv
 
 /-- A random-oracle step at a point keeps the rest of the cache. -/
-theorem roStep_support {ι : Type} [DecidableEq ι] {hs : OracleSpec.{0, 0} ι}
+theorem _root_.Common.roStep_support {ι : Type} [DecidableEq ι] {hs : OracleSpec.{0, 0} ι}
     [∀ t : hs.Domain, SampleableType (hs.Range t)] (t : ι) (c : hs.QueryCache)
     {z : hs.Range t × hs.QueryCache} (hz : z ∈ support (roStep t c)) :
     c ≤ z.2 ∧ z.2 t = some z.1 ∧ ∀ t', t' ≠ t → z.2 t' = c t' := by
@@ -110,6 +110,39 @@ theorem val_run_of_valC (β : List (Dg × E)) (c : ACache Msg Dg E C) {v : SpSta
   · next hm =>
     simp only [hm, run_hq, roStep_of_some hv]
 
+omit [XorOp Dg] [XorOp E] [XorCancel Dg] [XorCancel E] [DecidableEq C] [Fintype Dg] [Fintype E]
+  [Fintype C] in
+theorem hAll_nil : hAll (E := E) (C := C) ([] : List Msg) = pure ([] : List Dg) := by
+  simp [hAll]
+
+omit [XorOp Dg] [XorOp E] [XorCancel Dg] [XorCancel E] [DecidableEq C] [Fintype Dg] [Fintype E]
+  [Fintype C] in
+theorem hAll_cons (m : Msg) (ms : List Msg) :
+    hAll (E := E) (C := C) (m :: ms) = (hq (hs := aSpec Msg Dg E C) (.inl m) >>= fun d ↦
+      hAll (E := E) (C := C) ms >>= fun ds ↦ pure (d :: ds)) := by
+  simp [hAll]
+
+omit [XorOp Dg] [XorOp E] [XorCancel Dg] [XorCancel E] [DecidableEq C] [Fintype Dg] [Fintype E]
+  [Fintype C] in
+theorem hAll_support (ms : List Msg) (c : ACache Msg Dg E C) {z : List Dg × ACache Msg Dg E C}
+    (hz : z ∈ support ((simulateQ (aSpec Msg Dg E C).romImpl (hAll (E := E) (C := C) ms)).run c)) :
+    c ≤ z.2 ∧ List.Forall₂ (fun m' d ↦ z.2 (.inl m') = some d) ms z.1 ∧
+      ∀ t, (∀ m' ∈ ms, t ≠ .inl m') → z.2 t = c t := by
+  induction ms generalizing c z with
+  | nil =>
+    simp only [hAll_nil, simulateQ_pure, StateT.run_pure, support_pure,
+      Set.mem_singleton_iff] at hz
+    subst hz
+    exact ⟨le_rfl, List.Forall₂.nil, fun _ _ ↦ rfl⟩
+  | cons m ms ih =>
+    simp only [hAll_cons, simulateQ_bind, StateT.run_bind, run_hq, simulateQ_pure,
+      StateT.run_pure, mem_support_bind_iff, support_pure, Set.mem_singleton_iff] at hz
+    obtain ⟨⟨d, c₁⟩, h₁, ⟨ds, c₂⟩, h₂, rfl⟩ := hz
+    obtain ⟨hc₁, hd, hc₁'⟩ := roStep_support _ c h₁
+    obtain ⟨hc₂, hds, hc₂'⟩ := ih c₁ h₂
+    refine ⟨le_trans hc₁ hc₂, List.Forall₂.cons (hc₂ hd) hds, fun t ht ↦ ?_⟩
+    rw [hc₂' t fun m' hm' ↦ ht m' (List.mem_cons_of_mem _ hm'), hc₁' t (ht m List.mem_cons_self)]
+
 /-- A uniform draw leaves the cache alone. -/
 theorem drawSt_run (c : ACache Msg Dg E C) :
     (simulateQ (aSpec Msg Dg E C).romImpl
@@ -129,8 +162,7 @@ def detWalk (used : List (Dg × E) → Bool) (vf : List (Dg × E) → SpState Dg
       let y := if used (pre ++ [B]) then us.headD s else vf (pre ++ [B])
       detWalk used vf (pre ++ [B]) y ((absorb s B, y) :: A) bs us.tail
 
-/-- **The walk step.** The walk caches the values of all paths it goes through, keeps the cache
-elsewhere, and its outcome is `detWalk` over any function agreeing with the cached values. -/
+/-- The walk's outcome is `detWalk` over any function agreeing with the cached path values. -/
 theorem allWalk_support (used : List (Dg × E) → Bool) (pre : List (Dg × E))
     (s : SpState Dg E C) (A : PermutationEdges (SpState Dg E C)) (bs : List (Dg × E))
     (c : ACache Msg Dg E C)
@@ -254,19 +286,20 @@ theorem combInv_support (y : SpState Dg E C) (cs : CState Dg E C Msg) (c : ACach
 
 /-- The combined hash step's reachable outcomes. -/
 theorem combHash_support (m : Msg) (cs : CState Dg E C Msg) (c : ACache Msg Dg E C)
-    {z : ((Dg × Dg) × CState Dg E C Msg) × ACache Msg Dg E C}
+    {z : ((List Dg × List Dg) × CState Dg E C Msg) × ACache Msg Dg E C}
     (hz : z ∈ support ((simulateQ (aSpec Msg Dg E C).romImpl
       ((combHash P iv m).run cs)).run c)) :
-    ∃ w c₁ d, (w, c₁) ∈ support ((simulateQ (aSpec Msg Dg E C).romImpl
+    ∃ w c₁ ds, (w, c₁) ∈ support ((simulateQ (aSpec Msg Dg E C).romImpl
       (allWalk P (usedPath P cs.sim.chains cs.hashed) [] iv cs.all (P.pad m))).run c) ∧
-      (d, z.2) ∈ support (roStep (hs := aSpec Msg Dg E C) (.inl m) c₁) ∧
-      z.1 = hashOut cs m w d := by
-  simp only [combHash, StateT.run_mk, simulateQ_bind, StateT.run_bind, run_hq,
+      (ds, z.2) ∈ support ((simulateQ (aSpec Msg Dg E C).romImpl
+        (hOuts (C := C) P m)).run c₁) ∧
+      z.1 = hashOut P iv cs m w ds := by
+  simp only [combHash, StateT.run_mk, simulateQ_bind, StateT.run_bind,
     simulateQ_pure, StateT.run_pure, mem_support_bind_iff, support_pure,
     Set.mem_singleton_iff] at hz
-  obtain ⟨⟨w, c₁⟩, hw, ⟨d, c₂⟩, hd, rfl⟩ := hz
-  exact ⟨w, c₁, d, hw, hd, rfl⟩
+  obtain ⟨⟨w, c₁⟩, hw, ⟨ds, c₂⟩, hd, rfl⟩ := hz
+  exact ⟨w, c₁, ds, hw, hd, rfl⟩
 
 end Setting
 
-end Common
+end Common.TwoHash

@@ -6,9 +6,8 @@ public import Common.WithHash
 /-!
 # The hash inputs by name
 
-`Statement/LeanXmss.lean` states leanXMSS's tweakable hash (`thInput`, `th`, `schemeSeedOf`). The proofs name the inputs of leanXMSS's calls:
-`P || A || payload` at a hash domain's address, the seed derivations' and the randomizer's, the
-scheme seed's; and the derivations themselves.
+`Statement/LeanXmss.lean` states leanXMSS's tweakable hash (`thInput`, `th`). The proofs name the
+input `P || A || payload` of a tweakable hash at a hash domain's address.
 -/
 
 @[expose] public section
@@ -17,7 +16,7 @@ namespace LeanXmss
 
 open HashSig
 
-/-- The exact 16 address bytes of a hash domain. -/
+/-- The exact 22 address bytes of a hash domain. -/
 def tweakBytes (domain : HashDomain) : HashInput :=
   addressBytes (hashDomainFields domain)
 
@@ -25,35 +24,6 @@ def tweakBytes (domain : HashDomain) : HashInput :=
 def tweakableHashInput (parameter : PublicParameter) (domain : HashDomain)
     (payload : HashInput) : HashInput :=
   littleEndianBytes 18 parameter ++ tweakBytes domain ++ payload
-
-/-- `"leanXMSS" || S_0`, the 40-byte input of the scheme's seed `S`. -/
-def seedHashInput (secretKey : SecretKey) : HashInput :=
-  seedTag ++ secretKey.bytes.toList
-
-/-- `P || A || S`. -/
-def keygenHashInput (parameter : PublicParameter) (domain : KeygenDomain)
-    (seed : HashOutput) : HashInput :=
-  littleEndianBytes 18 parameter ++ addressBytes (keygenDomainFields domain) ++ littleEndianBytes
-      32 seed
-
-/-- `P || A_rnd(e) || S || M` (`TWEAK_RANDOMIZER = 7`): the randomizer base of a message. -/
-def randomizerHashInput (parameter : PublicParameter) (key : LeafIndex) (seed : HashOutput)
-    (message : Message) : HashInput :=
-  thInput parameter (tweakFields 7 0 0 key)
-    (littleEndianBytes 32 seed ++ message.bytes.toList)
-
-variable {m : Type → Type} [Monad m] [HasQuery HashSpec m]
-
-/-- One seed derivation, first 18 bytes. -/
-abbrev deriveKey (parameter : PublicParameter) (domain : KeygenDomain) (seed : HashOutput) :
-    m Digest :=
-  Verification.thWithHash parameter (keygenDomainFields domain) (littleEndianBytes 32 seed)
-
-/-- `R0`, the randomizer base of a message, first 18 bytes. -/
-abbrev deriveRandomizer (parameter : PublicParameter) (key : LeafIndex) (seed : HashOutput)
-    (message : Message) : m Randomizer :=
-  Verification.thWithHash parameter (tweakFields 7 0 0 key)
-    (littleEndianBytes 32 seed ++ message.bytes.toList)
 
 theorem thInput_hashDomainFields (parameter : PublicParameter) (domain : HashDomain)
     (payload : HashInput) :

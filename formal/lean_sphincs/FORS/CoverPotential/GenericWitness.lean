@@ -561,15 +561,16 @@ theorem message_not_row (parameterOutput : HashOutput) (highs : CoordinateHighs)
   rw [sampleModel_parse] at hparse
   obtain ⟨heq, -⟩ := (parse_some_iff _ _ _ query).mp hparse
   have hrow : messageDigestInput parameter root message randomness call =
-      tweakableHashInput (truncateHash parameterOutput) query.1.position.domain (bytesLE 18 query.2) := heq
+      tweakableHashInput (truncateHash parameterOutput) query.1.position.domain (valueBytes query.2) := heq
   exact absurd hrow (messageDigestInput_ne_tweakableHashInput _ _ _ _ _ _ _
-    (by rw [bytesLE_length]; omega))
+    (by rw [valueBytes_length]; omega))
 
 theorem tweakable_not_seedHit (parameter : PublicParameter) (domain : HashDomain) (payload : HashInput)
-    (seed : MasterSeed) : ¬SeedGuess.SeedHit (tweakableHashInput parameter domain payload) seed := by
+    (hpayload : payload.length ≠ 25) (seed : MasterSeed) :
+    ¬SeedGuess.SeedHit (tweakableHashInput parameter domain payload) seed := by
   rintro (⟨parameter', derive, heq⟩ | ⟨d, heq⟩)
   · exact keygenInput_ne_hashInput parameter' parameter derive domain seed payload heq
-  · exact keySeedInput_ne_tweakableHashInput seed d parameter domain payload heq
+  · exact keySeedInput_ne_tweakableHashInput seed d parameter domain hpayload heq
 
 /-- The consistent preparation's targets are the sample's fixed targets. -/
 theorem fullTable_eq (parameterOutput : HashOutput) (fixed : HiddenGraph.Table) (highs : CoordinateHighs)
@@ -655,11 +656,11 @@ theorem queried_fleaf_revealed (parameterOutput : HashOutput) (highs : Coordinat
       (knownOf (truncateHash parameterOutput) fixed) reveals entries)
     (index : Index) (κ : FTree) (leaf : FLeaf)
     (hmem : Sum.inl (tweakableHashInput (truncateHash parameterOutput) (.forsLeaf index κ leaf)
-      (bytesLE 18 (table (.fors index κ leaf 0)))) ∈ entries) :
+      (valueBytes (table (.fors index κ leaf 0)))) ∈ entries) :
     Coordinate.fors index κ leaf 0 ∈ reveals := by
   have hparse : (sampleModel parameterOutput highs).parse
       (tweakableHashInput (truncateHash parameterOutput) (.forsLeaf index κ leaf)
-        (bytesLE 18 (table (.fors index κ leaf 0)))) =
+        (valueBytes (table (.fors index κ leaf 0)))) =
       some (.fleaf index κ leaf, table (.fors index κ leaf 0)) := by
     rw [sampleModel_parse]
     exact parse_input _ _ (.fleaf index κ leaf, _) trivial
@@ -677,12 +678,12 @@ theorem queried_chain_reach (parameterOutput : HashOutput) (highs : CoordinateHi
       Coordinate.chain lay tree leaf chain position ∈ reveals → (word chain).val ≤ position.val)
     (chain : ChainIndex) (step : ChainStep)
     (hmem : Sum.inl (tweakableHashInput (truncateHash parameterOutput) (.chain lay tree leaf chain step)
-      (bytesLE 18 (table (.chain lay tree leaf chain ⟨step.val, by have := step.isLt; omega⟩)))) ∈
+      (valueBytes (table (.chain lay tree leaf chain ⟨step.val, by have := step.isLt; omega⟩)))) ∈
         entries) :
     (word chain).val ≤ step.val := by
   have hparse : (sampleModel parameterOutput highs).parse
       (tweakableHashInput (truncateHash parameterOutput) (.chain lay tree leaf chain step)
-        (bytesLE 18 (table (.chain lay tree leaf chain ⟨step.val, by have := step.isLt; omega⟩)))) =
+        (valueBytes (table (.chain lay tree leaf chain ⟨step.val, by have := step.isLt; omega⟩)))) =
       some (.chain lay tree leaf chain step,
         table (.chain lay tree leaf chain ⟨step.val, by have := step.isLt; omega⟩)) := by
     rw [sampleModel_parse]
@@ -1013,7 +1014,9 @@ theorem encoding_preferCache (parameterOutput : HashOutput) (highs : CoordinateH
   | none => exact (Option.getD_none).symm
   | some answer =>
       rw [Option.getD_some, hagreeAll _ (encodingInput_short _ _ _ _ _ hmessage _)
-          (tweakable_not_seedHit _ _ _ seed),
+          (tweakable_not_seedHit _ _ _ (by
+            unfold Short.ShortMessage at hmessage
+            simp [List.length_append, bytesBE_length, hmessage]) seed),
         finalFn_unparsed parameterOutput highs table cacheF _
           (encoding_not_row parameterOutput highs table lay tree leaf _ counter),
         hgrow _ _ hp]
@@ -1069,11 +1072,11 @@ theorem address_fields_injective {left right : Address}
     (hashFields_injective (Position.domain_inRange _) (Position.domain_inRange _) h))
 
 /-- The row address hashed at these tweak fields, if any. -/
-noncomputable def rowAt (fields : TweakFields) : Option Address :=
+noncomputable def rowAt (fields : Adrs) : Option Address :=
   if h : ∃ address : Address, hashDomainFields address.position.domain = fields then some h.choose
   else none
 
-theorem rowAt_some_iff (fields : TweakFields) (address : Address) :
+theorem rowAt_some_iff (fields : Adrs) (address : Address) :
     rowAt fields = some address ↔ hashDomainFields address.position.domain = fields := by
   unfold rowAt
   split
@@ -1091,7 +1094,7 @@ theorem rowAt_address (address : Address) :
     rowAt (hashDomainFields address.position.domain) = some address :=
   (rowAt_some_iff _ _).2 rfl
 
-theorem not_row_of_rowAt_none (fields : TweakFields) (position : Position)
+theorem not_row_of_rowAt_none (fields : Adrs) (position : Position)
     (hp : positionAt fields = some position) (hnone : rowAt fields = none) : ¬IsRowPosition position := by
   intro hrow
   have hfields := (positionAt_some_iff fields position).1 hp
@@ -1126,9 +1129,9 @@ theorem parse_msg_none (parameter : PublicParameter) (active : Address → Prop)
   | some query =>
       obtain ⟨heq, -⟩ := (parse_some_iff parameter active _ query).mp hparse
       have hrow : messageDigestInput parameter' root message randomness call =
-          tweakableHashInput parameter query.1.position.domain (bytesLE 18 query.2) := heq
+          tweakableHashInput parameter query.1.position.domain (valueBytes query.2) := heq
       exact absurd hrow (messageDigestInput_ne_tweakableHashInput _ _ _ _ _ _ _
-        (by rw [bytesLE_length]; omega))
+        (by rw [valueBytes_length]; omega))
 
 /-! ### Non-row targets do not depend on the hidden table -/
 
@@ -1181,7 +1184,7 @@ theorem mix_agree_mix (table table' : HiddenGraph.Table) :
 
 /-- Away from row addresses, the sample's targets are the same for every hidden table. -/
 theorem compTable_nonrow (table table' : HiddenGraph.Table) (results : OtsKey → Option (Counter × Encoding))
-    (fields : TweakFields) (hrow : rowAt fields = none) :
+    (fields : Adrs) (hrow : rowAt fields = none) :
     compTable parameterOutput fixed highs remaining table results fields =
       compTable parameterOutput fixed highs remaining table' results fields := by
   have hagree := mix_agree_mix parameterOutput fixed table table'
@@ -1199,7 +1202,7 @@ theorem compTable_nonrow (table table' : HiddenGraph.Table) (results : OtsKey �
 
 /-- The kind of a target at given tweak fields: the output coordinate of a row address, or the
 table-independent target of every other address. -/
-noncomputable def kindAt (results : OtsKey → Option (Counter × Encoding)) (fields : TweakFields) :
+noncomputable def kindAt (results : OtsKey → Option (Counter × Encoding)) (fields : Adrs) :
     HiddenDebt.TargetKind Coordinate :=
   (rowAt fields).elim
     ((compTable parameterOutput fixed highs remaining fixed results fields).elim .none
@@ -1225,7 +1228,7 @@ theorem sampleTargeting_kind_eq (results : OtsKey → Option (Counter × Encodin
       sampleKind parameterOutput fixed highs remaining results := rfl
 
 theorem sampleTargeting_kind (results : OtsKey → Option (Counter × Encoding)) (input : HashInput)
-    (fields : TweakFields) (hmsg : ¬ForsSigner.IsMsgInput input)
+    (fields : Adrs) (hmsg : ¬ForsSigner.IsMsgInput input)
     (hf : parseFields (truncateHash parameterOutput) input = some fields) :
     (sampleTargeting parameterOutput fixed highs remaining results).kind input =
       kindAt parameterOutput fixed highs remaining results fields := by
@@ -1234,14 +1237,14 @@ theorem sampleTargeting_kind (results : OtsKey → Option (Counter × Encoding))
   rw [ite_eq_right hmsg, hf]
   exact Option.elim_some _ _ _
 
-theorem kindAt_row (results : OtsKey → Option (Counter × Encoding)) (fields : TweakFields) (address : Address)
+theorem kindAt_row (results : OtsKey → Option (Counter × Encoding)) (fields : Adrs) (address : Address)
     (hr : rowAt fields = some address) :
     kindAt parameterOutput fixed highs remaining results fields = .hidden address.outputCoordinate := by
   unfold kindAt
   rw [hr]
   exact Option.elim_some _ _ _
 
-theorem kindAt_nonrow (results : OtsKey → Option (Counter × Encoding)) (fields : TweakFields)
+theorem kindAt_nonrow (results : OtsKey → Option (Counter × Encoding)) (fields : Adrs)
     (hr : rowAt fields = none) :
     kindAt parameterOutput fixed highs remaining results fields =
       (compTable parameterOutput fixed highs remaining fixed results fields).elim .none

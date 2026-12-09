@@ -9,12 +9,13 @@ public import Sphincs.Codec
 (`Statement/LeanSphincs.lean`): in the random-permutation model, an adversary that itself makes at
 most `q` calls of `π` and `π⁻¹` and at most `1,182,000,000` signing requests forges with probability
 at most `(q + 2^19) / 2^143`; the honest parties' hashing is not charged to `q`. Its proof passes
-through the random-oracle model at the adversary's own count (FORS's
-`FORS.Lifetimes.h26_layered_adversary`, a step) and FORS's model of the scheme (`FORS.Scheme.RandomOracle`,
-this repository's crate), then the crate's key generation and signer in the model's hash monad
-(`FORS.Scheme.RandomOracle`, by `Common.SufCma.StaticSwap`), VCVio's game of the statement's scheme
-through the maps of `Sphincs/Model.lean` (`Sphincs/Security.lean`), and the statement's game, VCVio's
-once read in VCVio (`Sphincs/Natural.lean`).
+through the random-oracle model with two independent oracles, Keccak-256 and SHAKE256, at the
+adversary's own count (`Sphincs.CrateRomBound` for the crate's two-hash copy `FORS.Crate2.scheme`,
+proved in `FORS` by removing the SHAKE256 oracle inside the seed elimination), the two hashes one
+sponge over `π` (`Common.TwoHash.stronglyUnforgeable_of_romBoundAdv`), VCVio's game of the
+statement's scheme through the maps of `Sphincs/Model.lean` (`Sphincs/CrateSim.lean`,
+`Sphincs/Security.lean`), and the statement's game, VCVio's once read in VCVio
+(`Sphincs/Natural.lean`).
 The axioms below pin the end theorem's footprint to Lean's three; `FORS/Axioms.lean` checks every
 declaration of the model. -/
 

@@ -1706,17 +1706,17 @@ variable (parameter : PublicParameter) (results : OtsKey → Option (Counter × 
 
 /-- A chain input of a key. -/
 def chainInput (key : OtsKey) (chain : ChainIndex) (step : ChainStep) (payload : Digest) : HashInput :=
-  tweakableHashInput parameter (.chain key.1 key.2.1 key.2.2 chain step) (bytesLE 18 payload)
+  tweakableHashInput parameter (.chain key.1 key.2.1 key.2.2 chain step) (valueBytes payload)
 
 /-- A FORS leaf input: the hash of a selected secret. -/
 def fleafInput (index : Index) (κ : FTree) (leaf : FLeaf) (payload : Digest) : HashInput :=
-  tweakableHashInput parameter (.forsLeaf index κ leaf) (bytesLE 18 payload)
+  tweakableHashInput parameter (.forsLeaf index κ leaf) (valueBytes payload)
 
 /-- Inputs whose single hit is not a forgery event by itself: a chain step other than a step of a
 retained key at or above its prepared word, and a FORS leaf. -/
 def SecondOrderInput (input : HashInput) : Prop :=
   (∃ (lay : Layer) (tree : TreeIndex) (leaf : LeafIndex) (chain : ChainIndex) (step : ChainStep) (payload : Digest),
-    input = tweakableHashInput parameter (.chain lay tree leaf chain step) (bytesLE 18 payload) ∧
+    input = tweakableHashInput parameter (.chain lay tree leaf chain step) (valueBytes payload) ∧
     ¬(PrunedGraph.KeyActive parameter lay tree leaf ∧
       (preparedWord results (lay, tree, leaf) chain).val ≤ step.val)) ∨
   ∃ index κ leaf payload, input = fleafInput parameter index κ leaf payload
@@ -1944,7 +1944,7 @@ theorem chainInput_inj {p : PublicParameter} {l l' : OtsKey} {i i' : ChainIndex}
   obtain ⟨hd, hm⟩ := domain_eq_of_input h trivial trivial
   simp only [HashDomain.chain.injEq] at hd
   obtain ⟨h1, h2, h3, rfl, rfl⟩ := hd
-  exact ⟨Prod.ext h1 (Prod.ext h2 h3), rfl, rfl, bytesLE_injective hm⟩
+  exact ⟨Prod.ext h1 (Prod.ext h2 h3), rfl, rfl, valueBytes_injective hm⟩
 
 theorem chainInput_ne_enc {p p' : PublicParameter} {l : OtsKey} {i : ChainIndex} {st : ChainStep} {v : Digest}
     {lay : Layer} {tree : TreeIndex} {l' : LeafIndex} {m : HashInput} {c : Counter} :
@@ -2021,7 +2021,7 @@ theorem fleaf_inj {p : PublicParameter} {f g : FIn} (h : f.input p = g.input p) 
   obtain ⟨hd, hm⟩ := domain_eq_of_input h trivial trivial
   simp only [HashDomain.forsLeaf.injEq] at hd
   obtain ⟨h1, h2, h3⟩ := hd
-  have hv := bytesLE_injective hm
+  have hv := valueBytes_injective hm
   cases f; cases g
   simp_all
 
@@ -4191,20 +4191,20 @@ set_option backward.isDefEq.respectTransparency false
 attribute [local instance] Classical.propDecidable
 
 /-! The message-digest input has no address: it is told apart from a tweakable hash input by its
-length, 90 bytes against `50 + payload` (`messageDigestInput_ne_tweakableHashInput`). -/
+length, `132` to `135` bytes against `40 + payload` (`messageDigestInput_ne_tweakableHashInput`). -/
 
 theorem msg_ne_chain {x : HashInput} (hx : ForsSigner.IsMsgInput x) {p : PublicParameter} {l : OtsKey}
     {i : ChainIndex} {st : ChainStep} {v : Digest} : x ≠ chainInput p l i st v := by
   obtain ⟨p', root, message, randomness, call, rfl⟩ := hx
   exact messageDigestInput_ne_tweakableHashInput p' p root message randomness call _
-    (by rw [bytesLE_length]; omega)
+    (by rw [valueBytes_length]; omega)
 
-/-- An encoding input of any message but a 36-byte one. A 90-byte message-digest input
-`R ‖ PK.seed' ‖ root' ‖ M ‖ BE_32(call)` can spell the encoding input `p ‖ ADRS ‖ M' ‖ BE_32(c)` of a
-36-byte message `M'` (with `R = p`), so the length is needed; the potential's encoding class has
-18-byte messages only. -/
+/-- An encoding input of a message of other than `88` to `91` bytes. A message-digest input of
+`132` to `135` bytes can spell the encoding input `p ‖ ADRS ‖ M' ‖ BE_32(c)` of such a message `M'`,
+so the length is needed; the potential's encoding class has 18-byte messages only. -/
 theorem msg_ne_enc {x : HashInput} (hx : ForsSigner.IsMsgInput x) {p : PublicParameter} {l : OtsKey}
-    {m : HashInput} {c : Counter} (hm : m.length ≠ 36) : x ≠ Wots.encodingInput p l.1 l.2.1 l.2.2 m c := by
+    {m : HashInput} {c : Counter} (hm : m.length < 88 ∨ 92 ≤ m.length) :
+    x ≠ Wots.encodingInput p l.1 l.2.1 l.2.2 m c := by
   obtain ⟨p', root, message, randomness, call, rfl⟩ := hx
   exact messageDigestInput_ne_tweakableHashInput p' p root message randomness call _
     (by simp only [List.length_append, bytesBE_length]; omega)
@@ -4213,7 +4213,7 @@ theorem msg_ne_fleaf {x : HashInput} (hx : ForsSigner.IsMsgInput x) {p : PublicP
     x ≠ f.input p := by
   obtain ⟨p', root, message, randomness, call, rfl⟩ := hx
   exact messageDigestInput_ne_tweakableHashInput p' p root message randomness call _
-    (by rw [bytesLE_length]; omega)
+    (by rw [valueBytes_length]; omega)
 
 theorem input_chain (p : PublicParameter) (l : OtsKey) (i : ChainIndex) (st : ChainStep) (v : Digest) :
     HiddenGraph.input p (Address.chain l.1 l.2.1 l.2.2 i st, v) = chainInput p l i st v := rfl

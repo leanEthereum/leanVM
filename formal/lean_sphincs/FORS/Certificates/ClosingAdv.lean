@@ -8,10 +8,12 @@ public import FORS.LargeBudget.RouteH
 @[expose] public section
 
 /-! **143 bits at the adversary's own count.** The certificates, read at the budget
-`q = keygenHashCost + qA + V` of an adversary making at most `qA` hash calls against a verifier making
-at most `V`: the honest signer's small route (`det_smallF`, its program bridge `smallBridgeH_holds`)
-and the large route (`forgeAdvantage_le_largeWH`, over a chain of covers `H0.checkCovers`) close as
-the charged ones do, and the forging chance is at most `(qA + keygenHashCost + V) / 2^143`. -/
+`q = keygenHashCost + qA + V`, for a probability `p` reduced to the seed-free game at `q`
+(`AdvCount.SeedFreeReduction`): the honest signer's small route (`det_smallF`, its program bridge
+`smallBridgeH_holds`) and the large route (`forgeAdvantage_le_largeWH`, over a chain of covers
+`H0.checkCovers`) close as the charged ones do, and `p` is at most `(qA + keygenHashCost + V) / 2^143`.
+The forgery advantage of an adversary making at most `qA` hash calls, against a verifier making at
+most `V`, is such a `p` (`AdvCount.seedFreeReduction_forgeAdvantage`). -/
 
 open OracleComp OracleSpec ENNReal NNReal
 
@@ -23,8 +25,8 @@ open Concrete HiddenGraph HiddenCost HiddenDebt GraphView Domination ForsPrice F
   FORS.Base.Domination
 open HiddenBridge PotentialA
 
-/-- **143 bits at the adversary's own count**, from the certificates and a verifier making
-at most `V` hash calls on every path. -/
+/-- **143 bits at the adversary's own count**, from the certificates, for a probability reduced
+to the seed-free game at `keygenHashCost + qA + V`. -/
 theorem det_bitsF (hb0 : 0 < keptHeight topLayer) (H b k a K N : ℕ) (hH : totalHeight = H)
     (hb : subtreeHeight = b) (hk : forsTrees = k) (ha : forsHeight = a)
     (hK : Prefix.keygenHashCost = K) (hN : signatureLimit = N)
@@ -33,10 +35,9 @@ theorem det_bitsF (hb0 : 0 < keptHeight topLayer) (H b k a K N : ℕ) (hH : tota
     (hon : H0.checkOptN H k a t on = true)
     (hsmall : checkSmallF H b a N qh ρ o.cthr o.B ((2 ^ b * on.En : ℚ) / 2) = true)
     (covers : List H0.CoverW) (hcov : H0.checkCovers H b k a K N (qh + 1) covers = true)
-    (V : ℕ) (hV : ∀ pk message signature,
-      (Concrete.verify pk message signature : OracleComp HashSpec Bool).IsQueryBoundP (fun _ => True) V)
-    (adversary : Adversary) (qA : ℕ) (hqA : ∀ pk, (adversary.main pk).IsQueryBoundP AdvCount.AdvHash qA) :
-    forgeAdvantage adversary ≤ ((qA : ℝ≥0∞) + ((K + V : ℕ) : ℝ≥0∞)) / ((2 ^ 143 : ℕ) : ℝ≥0∞) := by
+    (V : ℕ) (p : ℝ≥0∞) (qA : ℕ) (hp1 : p ≤ 1)
+    (hred : AdvCount.SeedFreeReduction p (Prefix.keygenHashCost + qA + V)) :
+    p ≤ ((qA : ℝ≥0∞) + ((K + V : ℕ) : ℝ≥0∞)) / ((2 ^ 143 : ℕ) : ℝ≥0∞) := by
   obtain ⟨hnum, hqh, hN70, hcthr, hB, hc, hpayR, hcheck⟩ := checkSmallF_sound hsmall
   have hN70' : signatureLimit ≤ 2 ^ 70 := hN ▸ hN70
   set c : ℚ := (2 ^ b * on.En : ℚ) / 2
@@ -75,7 +76,7 @@ theorem det_bitsF (hb0 : 0 < keptHeight topLayer) (H b k a K N : ℕ) (hH : tota
     have := one_le_keygenCostF
     omega
   by_cases hbig : 2 ^ 143 ≤ q
-  · refine le_trans (prEvent_le_one _) ?_
+  · refine le_trans hp1 ?_
     rw [ENNReal.le_div_iff_mul_le (Or.inl (by positivity)) (Or.inl (ENNReal.natCast_ne_top _)), one_mul]
     exact_mod_cast hbig
   have hq143 : q < 2 ^ 143 := Nat.lt_of_not_le hbig
@@ -92,8 +93,8 @@ theorem det_bitsF (hb0 : 0 < keptHeight topLayer) (H b k a K N : ℕ) (hH : tota
         field_simp
       rw [hκR, he]
       linarith
-    refine le_trans (det_smallF adversary qA V hqA hV
-      (fun steps => smallBridgeH_holds hb0 _ q (by omega) steps) (ρ : ℝ) hnum' κ hκ0 hκ1 hκq
+    refine le_trans (det_smallF p q hred
+      (fun _ steps => smallBridgeH_holds hb0 _ q (by omega) steps) (ρ : ℝ) hnum' κ hκ0 hκ1 hκq
       H b k a N hH hb hk ha hN t o on hpt qh hrt hs ho hon hcthr) ?_
     exact small_closeFF q qh hq1 hs hqh hN70' (ρ : ℝ) (by linarith [hnum.low]) o.B (κ * c) hB hc2 hcheck'
   · have hKq : keygenCost ≤ q := by omega
@@ -103,7 +104,7 @@ theorem det_bitsF (hb0 : 0 < keptHeight topLayer) (H b k a K N : ℕ) (hH : tota
       (q - keygenCost) (by omega) (by rw [← hkg]; omega)
     have hcovb := H0.h0W_bound_of_cover H b k a K N qs cover hcv hH hb hk ha hK hN (q - keygenCost) hqs hqt
     have hfairq := H0.fair_of_cover H b k a K N qs cover hcv hH hb (q - keygenCost) hqt
-    have h := forgeAdvantage_le_largeWH hb0 adversary qA V hqA hV q hqdef hq143 hfairq (by
+    have h := forgeAdvantage_le_largeWH hb0 p q hred hKq hq143 hfairq (by
       rw [e1] at hcovb
       exact hcovb)
     refine le_trans h (le_of_eq ?_)

@@ -142,13 +142,19 @@ theorem Concrete.treeNode_queryBound_leafAddress
 
 /-! ### Queries outside the tree's domains
 
-The tree queries only chain, leaf and Merkle domains, so key generation's honest computation makes
-no query a predicate rejecting those domains accepts. -/
+The tree queries only chain, leaf and Merkle inputs, whose payloads have `18`, `1296` or `36` bytes,
+so key generation's honest computation makes no query a predicate rejecting those inputs accepts. -/
 
-/-- A predicate rejecting every input of the chain, leaf and Merkle domains. -/
+/-- A predicate rejecting every addressed input whose payload does not have `96` bytes. -/
 def RejectsTree (parameter : PublicParameter) (p : HashInput → Prop) : Prop :=
-  ∀ domain payload, (∀ leafIndex, domain ≠ .encoding leafIndex) →
-    ¬ p (tweakableHashInput parameter domain payload)
+  ∀ domain payload, payload.length ≠ 96 → ¬ p (tweakableHashInput parameter domain payload)
+
+theorem rejectsTree_encodingLength (parameter : PublicParameter) :
+    RejectsTree parameter EncodingLength := by
+  intro domain payload hpayload hlength
+  rw [EncodingLength, length_tweakableHashInput] at hlength
+  omega
+
 
 theorem Concrete.tweakableHash_queryBound_zero_of_not
     (parameter : PublicParameter) (domain : HashDomain) (payload : HashInput)
@@ -827,7 +833,7 @@ theorem Concrete.keygen_support_rootTree
     ∃ (parameter : PublicParameter) (secret : LeafIndex → ChainIndex → Digest)
       (result : Digest),
       keyResult.1 = (⟨result, parameter⟩,
-        SecretKey.withoutPrecomputation parameter secret) ∧
+        SecretKey.withoutPrecomputation parameter result secret) ∧
       (result, keyResult.2) ∈ support
         ((simulateQ randomOracle
           (Concrete.honestKeygen parameter secret :
@@ -849,16 +855,12 @@ theorem Concrete.keygen_support_rootTree
   rw [simulate_lift_hash, h2, h1] at hresult
   exact ⟨parameter, secret, result, rfl, hresult⟩
 
-/-- Key generation's honest computation queries no encoding input. -/
-theorem Concrete.honestKeygen_queryBound_zero_encodingAddress
-    (parameter : PublicParameter) (secret : LeafIndex → ChainIndex → Digest)
-    (targetLeafIndex : LeafIndex) :
+/-- Key generation's honest computation queries no input of the digest's length. -/
+theorem Concrete.honestKeygen_queryBound_zero_encodingLength
+    (parameter : PublicParameter) (secret : LeafIndex → ChainIndex → Digest) :
     (Concrete.honestKeygen parameter secret :
-      OracleComp HashSpec _).IsQueryBoundP
-        (AtHashAddress parameter (.encoding targetLeafIndex)) 0 :=
-  Concrete.honestKeygen_queryBound_zero parameter _
-    (fun domain payload hne hat => hne targetLeafIndex
-      ((atHashAddress_tweakableHashInput_iff parameter _ domain payload).1 hat)) secret
+      OracleComp HashSpec _).IsQueryBoundP EncodingLength 0 :=
+  Concrete.honestKeygen_queryBound_zero parameter _ (rejectsTree_encodingLength parameter) secret
 
 theorem Concrete.keygen_cache_unique_leafAddress
     (keyResult : (PublicKey × SecretKey) × QueryCache HashSpec)
@@ -925,7 +927,7 @@ theorem Concrete.keygen_cache_none_encodingInput
       ((simulateQ romImpl Concrete.keygen).run ∅))
     (targetLeafIndex : LeafIndex) (targetInput : Message × Randomness) :
     keyResult.2
-      (Concrete.CacheView.encodingInput keyResult.1.2.parameter targetLeafIndex targetInput) =
+      (Concrete.CacheView.encodingInput keyResult.1.2.parameter keyResult.1.2.root targetLeafIndex targetInput) =
         none := by
   obtain ⟨parameter, secret, root, hkey, hroot⟩ :=
     Concrete.keygen_support_rootTree keyResult hmem
@@ -933,15 +935,12 @@ theorem Concrete.keygen_cache_none_encodingInput
   apply Concrete.CacheReplay.cache_none_of_zero_query_bound
     (Concrete.honestKeygen parameter secret :
       OracleComp HashSpec _)
-    (Concrete.CacheView.encodingInput parameter targetLeafIndex targetInput)
+    (Concrete.CacheView.encodingInput parameter root targetLeafIndex targetInput)
     ∅ keyResult.2 root
-  · exact (Concrete.honestKeygen_queryBound_zero_encodingAddress parameter secret
-      targetLeafIndex).of_imp (by
+  · exact (Concrete.honestKeygen_queryBound_zero_encodingLength parameter secret).of_imp (by
         intro input hinput
         subst input
-        rw [Concrete.CacheView.encodingInput]
-        exact atHashAddress_tweakableHashInput_iff parameter
-          (.encoding targetLeafIndex) (.encoding targetLeafIndex) _ |>.2 rfl)
+        exact encodingLength_encodingInput _ _ _ _)
   · simp
   · exact hroot
 
@@ -1287,7 +1286,7 @@ theorem verify_true_leaf_query_cached_in_largerCache
     (hle : resultCache ≤ largerCache) :
     ∃ encoding output,
       TargetSum.decodeDigest
-        (Concrete.CacheView.encodingHash largerCache publicKey.parameter leafIndex
+        (Concrete.CacheView.encodingHash largerCache publicKey.parameter publicKey.root leafIndex
           (message, signature.randomness)) = some encoding ∧
       largerCache (Concrete.CacheView.leafInput publicKey.parameter leafIndex
         (XmssSecurity.recoveredEndpoints
@@ -1334,7 +1333,7 @@ theorem verify_true_leaf_query_cached_in_largerCache
             digestCache (endpoints, endpointsCache) hendpoints
         exact hrecoverLe.trans hendpointsLe
       have hdigestEval := eval_answerFn_largerCache_eq_of_mem_support
-        (Concrete.encodingHash publicKey.parameter leafIndex message signature.randomness :
+        (Concrete.encodingHash publicKey.parameter publicKey.root leafIndex message signature.randomness :
           OracleComp HashSpec Digest) initialCache digestCache largerCache digest hdigest
           hdigestCacheLe
       rw [eval_encodingHash] at hdigestEval
@@ -1370,7 +1369,7 @@ theorem capped_detailed_execution_verified_leaf_cached
     (hverified : execution.1.verified = true) :
     ∃ encoding output,
       TargetSum.decodeDigest
-        (Concrete.CacheView.encodingHash execution.2 execution.1.secretKey.parameter
+        (Concrete.CacheView.encodingHash execution.2 execution.1.secretKey.parameter execution.1.secretKey.root
           execution.1.forgery.leafIndex
           (execution.1.forgery.message, execution.1.forgery.signature.randomness)) =
           some encoding ∧
@@ -1385,7 +1384,7 @@ theorem capped_detailed_execution_verified_leaf_cached
     (capped_detailed_execution_key_components_consistent adversary execution hmem).1
   obtain ⟨adversaryCache, hverify⟩ := capped_detailed_execution_verify_mem adversary execution hmem
   rw [hverified] at hverify
-  rw [← hparameter]
+  rw [← hparameter, capped_detailed_execution_root_eq adversary execution hmem]
   exact Concrete.CacheReplay.verify_true_leaf_query_cached_in_largerCache execution.1.publicKey
     execution.1.forgery.leafIndex execution.1.forgery.message execution.1.forgery.signature
     adversaryCache execution.2 execution.2 hverify le_rfl
@@ -1397,7 +1396,7 @@ theorem capped_detailed_execution_verified_leaf_cached_as
       (detailedGameWithCache Concrete.scheme adversary))
     (encoding : Encoding) (hverified : execution.1.verified = true)
     (hdecode : TargetSum.decodeDigest
-      (Concrete.CacheView.encodingHash execution.2 execution.1.secretKey.parameter
+      (Concrete.CacheView.encodingHash execution.2 execution.1.secretKey.parameter execution.1.secretKey.root
         execution.1.forgery.leafIndex
         (execution.1.forgery.message, execution.1.forgery.signature.randomness)) =
         some encoding) :
@@ -1744,7 +1743,7 @@ inductive VerifiedDigestRun
   | intro (actualEncoding : Encoding) (digestCache : QueryCache HashSpec) (digest : Digest)
       (digest_mem : (digest, digestCache) ∈ support
         ((simulateQ randomOracle
-          (Concrete.encodingHash publicKey.parameter leafIndex message signature.randomness :
+          (Concrete.encodingHash publicKey.parameter publicKey.root leafIndex message signature.randomness :
             OracleComp HashSpec Digest)).run initialCache))
       (decode_eq : TargetSum.decodeDigest digest = some actualEncoding)
       (rest_mem : (true, resultCache) ∈ support
@@ -1786,7 +1785,7 @@ inductive VerifiedEndpointsRun
       (digest : Digest) (endpoints : ChainIndex → Digest)
       (digest_mem : (digest, digestCache) ∈ support
         ((simulateQ randomOracle
-          (Concrete.encodingHash publicKey.parameter leafIndex message signature.randomness :
+          (Concrete.encodingHash publicKey.parameter publicKey.root leafIndex message signature.randomness :
             OracleComp HashSpec Digest)).run initialCache))
       (decode_eq : TargetSum.decodeDigest digest = some actualEncoding)
       (endpoints_mem : (endpoints, endpointsCache) ∈ support
@@ -1825,7 +1824,7 @@ inductive VerifiedLeafRun
       (digest : Digest) (endpoints : ChainIndex → Digest) (leaf : Digest)
       (digest_mem : (digest, digestCache) ∈ support
         ((simulateQ randomOracle
-          (Concrete.encodingHash publicKey.parameter leafIndex message signature.randomness :
+          (Concrete.encodingHash publicKey.parameter publicKey.root leafIndex message signature.randomness :
             OracleComp HashSpec Digest)).run initialCache))
       (decode_eq : TargetSum.decodeDigest digest = some actualEncoding)
       (endpoints_mem : (endpoints, endpointsCache) ∈ support
@@ -1910,7 +1909,7 @@ theorem verify_true_authenticationRoot_support_in_largerCache
         (Concrete.verify publicKey leafIndex message signature :
           OracleComp HashSpec Bool)).run initialCache))
     (hdecode : TargetSum.decodeDigest
-      (Concrete.CacheView.encodingHash largerCache publicKey.parameter leafIndex
+      (Concrete.CacheView.encodingHash largerCache publicKey.parameter publicKey.root leafIndex
         (message, signature.randomness)) = some encoding)
     (hle : resultCache ≤ largerCache) :
     VerifiedAuthenticationRootRun publicKey leafIndex signature encoding resultCache largerCache := by
@@ -1923,7 +1922,7 @@ theorem verify_true_authenticationRoot_support_in_largerCache
     authenticationRootRun_of_verifyAfterLeaf publicKey leafIndex signature leafCache leaf
       resultCache hafterLeaf
   have hdigestEval := eval_answerFn_largerCache_eq_of_mem_support
-    (Concrete.encodingHash publicKey.parameter leafIndex message signature.randomness :
+    (Concrete.encodingHash publicKey.parameter publicKey.root leafIndex message signature.randomness :
       OracleComp HashSpec Digest)
     initialCache digestCache largerCache digest hdigest (hdigestLe.trans hle)
   rw [eval_encodingHash] at hdigestEval
@@ -2033,7 +2032,7 @@ theorem verify_true_merkle_query_cached_as_in_largerCache
         (Concrete.verify publicKey leafIndex message signature :
           OracleComp HashSpec Bool)).run initialCache))
     (hdecode : TargetSum.decodeDigest
-      (Concrete.CacheView.encodingHash largerCache publicKey.parameter leafIndex
+      (Concrete.CacheView.encodingHash largerCache publicKey.parameter publicKey.root leafIndex
         (message, signature.randomness)) = some encoding)
     (hle : resultCache ≤ largerCache) :
     ∃ output, resultCache
@@ -2188,7 +2187,7 @@ theorem WinningOutcomeBadEventOccurs.forgery_decode
     {cache : QueryCache HashSpec} {outcome : GameOutcome} {event : BadEvent}
     (hevent : WinningOutcomeBadEventOccurs cache outcome event) :
     ∃ encoding, TargetSum.decodeDigest
-      (Concrete.CacheView.encodingHash cache outcome.secretKey.parameter
+      (Concrete.CacheView.encodingHash cache outcome.secretKey.parameter outcome.secretKey.root
         outcome.forgery.leafIndex
         (outcome.forgery.message, outcome.forgery.signature.randomness)) = some encoding := by
   rcases hevent.2.2 with hsame | hfresh
@@ -2237,14 +2236,14 @@ theorem WinningOutcomeBadEventOccurs.chain_coordinate_lt_returned
     (hevent : WinningOutcomeBadEventOccurs cache outcome (.chain chain))
     (forgedEncoding : Encoding)
     (hforgedDecode : TargetSum.decodeDigest
-      (Concrete.CacheView.encodingHash cache outcome.secretKey.parameter
+      (Concrete.CacheView.encodingHash cache outcome.secretKey.parameter outcome.secretKey.root
         outcome.forgery.leafIndex
         (outcome.forgery.message, outcome.forgery.signature.randomness)) =
       some forgedEncoding)
     (request : SignRequest) (signature : Signature) (signedEncoding : Encoding)
     (hreturned : SigningTranscript.Returned outcome.signingLog request signature)
     (hsignedDecode : TargetSum.decodeDigest
-      (Concrete.CacheView.encodingHash cache outcome.secretKey.parameter request.leafIndex
+      (Concrete.CacheView.encodingHash cache outcome.secretKey.parameter outcome.secretKey.root request.leafIndex
         (request.message, signature.randomness)) = some signedEncoding)
     (hleafIndex : request.leafIndex = outcome.forgery.leafIndex) :
     forgedEncoding chain < signedEncoding chain := by
@@ -2283,7 +2282,7 @@ def ReturnedChainValueIndex
   ∃ request signature encoding,
     SigningTranscript.Returned log request signature ∧
       TargetSum.decodeDigest
-        (Concrete.CacheView.encodingHash cache secretKey.parameter request.leafIndex
+        (Concrete.CacheView.encodingHash cache secretKey.parameter secretKey.root request.leafIndex
           (request.message, signature.randomness)) = some encoding ∧
       index.1 = request.leafIndex ∧ encoding chain ≤ index.2
 
@@ -2309,7 +2308,7 @@ theorem WinningOutcomeBadEventOccurs.forged_chain_coordinate_not_mem_returned
     (hevent : WinningOutcomeBadEventOccurs cache outcome (.chain chain))
     (forgedEncoding : Encoding)
     (hforgedDecode : TargetSum.decodeDigest
-      (Concrete.CacheView.encodingHash cache outcome.secretKey.parameter
+      (Concrete.CacheView.encodingHash cache outcome.secretKey.parameter outcome.secretKey.root
         outcome.forgery.leafIndex
         (outcome.forgery.message, outcome.forgery.signature.randomness)) =
       some forgedEncoding) :
@@ -2391,7 +2390,7 @@ theorem keyChainWalk_query_cached_in_largerCache
         simp only [hposition, ↓reduceDIte] at hrest
         obtain ⟨output, hcached, _⟩ := tweakableHash_query_cached parameter
           (key.chainDomain chain ⟨position + steps, hposition⟩)
-          (Concrete.digestBytes previous) middleCache resultCache digest hrest
+          (Concrete.valueBytes previous) middleCache resultCache digest hrest
         have hprevious := eval_answerFn_largerCache_eq_of_mem_support
           (Concrete.keyChainWalk parameter key chain position steps value :
             OracleComp HashSpec Digest)
@@ -2960,16 +2959,17 @@ theorem Concrete.simulateQ_keyChainHash_run (parameter : PublicParameter) (key :
     HasQuery.instOfMonadLift_query, bind_pure_comp, simulateQ_map, StateT.run_map, simulateQ_spec_query]
   rfl
 
-theorem Concrete.simulateQ_encodingHash_run (parameter : PublicParameter) (leafIndex : LeafIndex)
+theorem Concrete.simulateQ_encodingHash_run (parameter : PublicParameter) (root : Digest)
+    (leafIndex : LeafIndex)
     (message : Message) (randomness : Randomness) (cache : QueryCache HashSpec) :
     (simulateQ randomOracle
-      (Concrete.encodingHash parameter leafIndex message randomness :
+      (Concrete.encodingHash parameter root leafIndex message randomness :
         OracleComp HashSpec Digest)).run cache =
       (fun result : HashOutput × QueryCache HashSpec => (truncateHash result.1, result.2)) <$>
-        (randomOracle (Concrete.CacheView.encodingInput parameter leafIndex
+        (randomOracle (Concrete.CacheView.encodingInput parameter root leafIndex
           (message, randomness))).run cache := by
-  simp only [Concrete.encodingHash, Concrete.tweakableHash, Concrete.oracleHash,
-    HasQuery.instOfMonadLift_query, bind_pure_comp, simulateQ_map, StateT.run_map, simulateQ_spec_query]
+  simp only [Concrete.encodingHash, Concrete.oracleHash, HasQuery.instOfMonadLift_query,
+    bind_pure_comp, simulateQ_map, StateT.run_map, simulateQ_spec_query]
   rfl
 
 end XmssSecurity
@@ -3499,7 +3499,8 @@ theorem relTriple_tweakableHash_retained
     {leftCache rightCache : QueryCache HashSpec}
     (hrel : KeygenRunRelation parameter leftStart rightStart leftWarm rightWarm
       leftCache rightCache)
-    (domain : HashDomain) (hdomain : domain.Retained) (payload : HashInput) :
+    (domain : HashDomain) (hdomain : domain.Retained) (payload : HashInput)
+    (hpayload : payload.length ≠ 96) :
     RelTriple
       ((simulateQ randomOracle (Concrete.tweakableHash parameter domain payload :
         OracleComp HashSpec Digest)).run leftCache)
@@ -3514,7 +3515,9 @@ theorem relTriple_tweakableHash_retained
       (randomOracle (tweakableHashInput parameter domain payload)).run rightCache) _
   apply relTriple_map
   apply relTriple_post_mono (relTriple_randomOracle_retained hrel _
-    ⟨domain, hdomain, (atHashAddress_tweakableHashInput_iff parameter _ _ _).2 rfl⟩)
+    ⟨domain, hdomain, (atHashAddress_tweakableHashInput_iff parameter _ _ _).2 rfl, by
+      rw [EncodingLength, length_tweakableHashInput]
+      omega⟩)
   intro left right hresult
   exact ⟨congrArg truncateHash hresult.1, hresult.2⟩
 
@@ -3581,6 +3584,7 @@ theorem relTriple_treeNode_run :
       rw [hotherEq]
       split
       · exact relTriple_tweakableHash_retained hotherRel (.merkle _ node) trivial _
+          (by simp)
       · exact relTriple_pure_pure ⟨rfl, hotherRel⟩
 
 /-- Key generation from two warm chain caches couples with equal outputs. -/

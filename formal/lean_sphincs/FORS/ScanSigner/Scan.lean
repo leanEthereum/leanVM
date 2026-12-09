@@ -2884,30 +2884,29 @@ theorem honestUnmarked_signCostSourceH (marked : HashInput → Prop)
 theorem keyMessage_length (data : PublicData) (lay : Layer) (tree : TreeIndex) (leaf : LeafIndex) :
     (data.keyMessage lay tree leaf).length = 18 := by
   unfold PublicData.keyMessage
-  split <;> exact bytesLE_length _ _
+  split <;> exact valueBytes_length _
 
-/-- A counter-search trial of a key's message: 72 bytes. -/
+/-- A counter-search trial of a key's message: 62 bytes. -/
 theorem trialInput_keyMessage_length (parameter : PublicParameter) (data : PublicData) (lay : Layer)
     (tree : TreeIndex) (leaf : LeafIndex) (start : ℕ) :
-    (trialInput parameter lay tree leaf (data.keyMessage lay tree leaf) start).length = 72 := by
+    (trialInput parameter lay tree leaf (data.keyMessage lay tree leaf) start).length = 62 := by
   rw [trialInput, tweakableHashInput_length, List.length_append, keyMessage_length, bytesBE_length]
 
-/-- An input naming the seed: 82 bytes (`PK.seed || ADRS || SK.seed`) or 44 (`leanSPHINCS || SK.seed || d`). -/
+/-- An input naming the seed: 72 bytes (`PK.seed || ADRS || SK.seed`) or 65
+(`leanSPHINCS || ADRS_keys(d) || SK.seed`). -/
 theorem seedHit_length {input : HashInput} {seed : MasterSeed} (h : SeedGuess.SeedHit input seed) :
-    input.length = 82 ∨ input.length = 44 := by
+    input.length = 72 ∨ input.length = 65 := by
   rcases h with ⟨parameter, domain, rfl⟩ | ⟨domain, rfl⟩
   · left
-    simp only [keygenHashInput, fieldBytes, List.length_append, bytesLE_length, bytesBE_length,
-      Vector.length_toList]
+    exact keygenHashInput_length _ _ _
   · right
-    simp only [keySeedInput, seedTag, List.length_append, Vector.length_toList, List.length_cons,
-      List.length_nil]
+    exact keySeedInput_length _ _
 
-/-- **The honest signer reads no input of a marked length**: a marker that holds only at 44, 82 or
-95 bytes (the seed's inputs, `SeedGuess.SeedHit`, and the randomizer's, `randomizerHashInput`)
+/-- **The honest signer reads no input of a marked length**: a marker that holds only at 65, 72 or
+128 bytes (the seed's inputs, `SeedGuess.SeedHit`, and the randomizer's, `randomizerHashInput`)
 marks no honest read of the signer. -/
 theorem honestUnmarked_signCostSourceH_of_length (marked : HashInput → Prop)
-    (hlength : ∀ input, marked input → input.length = 44 ∨ input.length = 82 ∨ input.length = 95)
+    (hlength : ∀ input, marked input → input.length = 65 ∨ input.length = 72 ∨ input.length = 128)
     (parameter : PublicParameter) (data : PublicData) (message : Message) :
     HonestUnmarked marked (signCostSourceH parameter data message) :=
   honestUnmarked_signCostSourceH marked
@@ -3582,9 +3581,9 @@ theorem honestUnmarked_map (marked : HashInput → Prop) {α β : Type} (g : α 
   rw [map_eq_bind_pure_comp]
   exact honestUnmarked_bind marked h fun _ => honestUnmarked_pure marked _
 
-/-- The marked inputs: a seed's (44 or 82 bytes) or a randomizer derivation's (95 bytes). -/
+/-- The marked inputs: a seed's (65 or 72 bytes) or a randomizer derivation's (128 bytes). -/
 theorem marked_length (seed : MasterSeed) (prf : HashOutput) (input : HashInput)
-    (h : Marked seed prf input) : input.length = 44 ∨ input.length = 82 ∨ input.length = 95 := by
+    (h : Marked seed prf input) : input.length = 65 ∨ input.length = 72 ∨ input.length = 128 := by
   rcases h with hseed | ⟨parameter, message, rfl⟩
   · rcases seedHit_length hseed with h | h <;> omega
   · rw [randomizerHashInput_length]
@@ -3592,7 +3591,7 @@ theorem marked_length (seed : MasterSeed) (prf : HashOutput) (input : HashInput)
 
 /-- The honest scan from any start reads no input of a marked length. -/
 theorem honestUnmarked_signCostSourceLoopH_of_length (marked : HashInput → Prop)
-    (hlength : ∀ input, marked input → input.length = 44 ∨ input.length = 82 ∨ input.length = 95)
+    (hlength : ∀ input, marked input → input.length = 65 ∨ input.length = 72 ∨ input.length = 128)
     (parameter : PublicParameter) (data : PublicData) (message : Message) (step : Randomness) :
     ∀ attempts randomness,
       HonestUnmarked marked (signCostSourceLoopH parameter data message step attempts randomness) := by
@@ -3609,7 +3608,7 @@ theorem honestUnmarked_signCostSourceLoopH_of_length (marked : HashInput → Pro
   exact honestUnmarked_signCostSourceLoopH_of_unmarked marked hmsg parameter data htrial message step
 
 theorem honestUnmarked_interactionDetH (marked : HashInput → Prop)
-    (hlength : ∀ input, marked input → input.length = 44 ∨ input.length = 82 ∨ input.length = 95)
+    (hlength : ∀ input, marked input → input.length = 65 ∨ input.length = 72 ∨ input.length = 128)
     (parameter : PublicParameter) (data : PublicData) (rnd : RTable) {β : Type} (M : OracleComp AdvSpec β) :
     HonestUnmarked marked (simulateQ (costInteractionDet parameter data rnd) M).run := by
   induction M using OracleComp.inductionOn with
@@ -3632,7 +3631,7 @@ theorem honestUnmarked_interactionDetH (marked : HashInput → Prop)
 
 /-- The honest deterministic game reads no input of a marked length honestly. -/
 theorem honestUnmarked_costGameDetH (marked : HashInput → Prop)
-    (hlength : ∀ input, marked input → input.length = 44 ∨ input.length = 82 ∨ input.length = 95)
+    (hlength : ∀ input, marked input → input.length = 65 ∨ input.length = 72 ∨ input.length = 128)
     (parameter : PublicParameter) (data : PublicData) (rnd : RTable) (adversary : Adversary) :
     HonestUnmarked marked (costGameDet parameter data rnd adversary) := by
   rw [costGameDet]
@@ -3722,39 +3721,26 @@ theorem per_sampleDet (adversary : Adversary) (q : Nat) (material : Material) (s
 
 attribute [local irreducible] experiment sampleMasterSeed
 
-/-- **Seed elimination from a uniform `SK.seed`.** If the seed-free capped win of the internalized
-memoizing adversary in the fresh-randomizer graph-view game is at most `B` for every table of walk
-steps, the capped win of the internalized game is at most `B` plus `2 q / 2^256` for naming
-`SK.seed` or `SK.prf`. The step halves are fixed and the base randomizers averaged. -/
-theorem budgetedWinAdv_le_seedFreeH (adversary : Adversary) (q : Nat) (B : ℝ≥0∞)
+/-- **Summing the samples.** If the seed-free capped win of the internalized memoizing adversary is
+at most `B` for every table of walk steps, a family of sample games each winning at most as often as
+the seed-free capped run plus naming the seed or `SK.prf` in it wins at most `B` plus
+`2 q / 2^256` over a uniform sample. -/
+theorem seedFree_of_samples {γ : Type} (adversary : Adversary) (q : Nat) (B : ℝ≥0∞)
     (hB : ∀ steps,
-      Pr{let z ← seedFreeExperiment (internalize (Memo.memoAdv adversary)) q steps}[Win z] ≤ B) :
-    Pr{let result ← experimentAdv (internalize adversary)}[result.1 = true ∧ result.2 ≤ q] ≤
-      B + 2 * (q / (2 : ℝ≥0∞) ^ 256) := by
+      Pr{let z ← seedFreeExperiment (internalize (Memo.memoAdv adversary)) q steps}[Win z] ≤ B)
+    (G : Material → MasterSeed → CanonicalGraphLabels → Eager.Table → RTable → ProbComp γ) (E : γ → Prop)
+    (hG : ∀ material seed answers table rnd, Pr{let r ← G material seed answers table rnd}[E r] ≤
+      Pr{let x ← detRun (internalize adversary) q material answers table rnd}[Win x] +
+        Pr{let result ← detRun (internalize adversary) q material answers table rnd}[
+          Hits (Marked seed (prf material)) result.2]) :
+    Pr{let r ← (do
+        let material ← sampleMaterial
+        let seed ← sampleMasterSeed
+        let answers ← $ᵗ CanonicalGraphLabels
+        let table ← $ᵗ Eager.Table
+        let rnd ← $ᵗ RTable
+        G material seed answers table rnd)}[E r] ≤ B + 2 * (q / (2 : ℝ≥0∞) ^ 256) := by
   calc
-    _ = Pr{let result ← (do
-          let material ← sampleMaterial
-          let seed ← sampleMasterSeed
-          let answers ← $ᵗ CanonicalGraphLabels
-          let table ← $ᵗ Eager.Table
-          simulateQ (fixedRom (extend (preparedCache material seed answers) table))
-            (gameAfterSeedAdv (internalize adversary) seed))}[
-              result.1 = true ∧ result.2 ≤ q] :=
-      (evalDist_experimentAdv_fixed adversary).prEvent_eq _
-    _ = Pr{let result ← (do
-          let material ← sampleMaterial
-          let seed ← sampleMasterSeed
-          let answers ← $ᵗ CanonicalGraphLabels
-          let table ← $ᵗ Eager.Table
-          let rnd ← $ᵗ RTable
-          simulateQ (fixedRom (extend (preparedCache material seed answers)
-              (plant (prf material) (SeedModel.parameter material) table rnd)))
-            (gameAfterSeedAdv (internalize adversary) seed))}[
-              result.1 = true ∧ result.2 ≤ q] := by
-      refine EvalDistEq.prEvent_eq ?_ _
-      refine EvalDistEq.bind_right _ fun material => EvalDistEq.bind_right _ fun seed =>
-        EvalDistEq.bind_right _ fun answers => ?_
-      exact evalDist_table_split (prf material) (SeedModel.parameter material) _
     _ ≤ Pr{let x ← (do
           let material ← sampleMaterial
           let _seed ← sampleMasterSeed
@@ -3778,7 +3764,7 @@ theorem budgetedWinAdv_le_seedFreeH (adversary : Adversary) (q : Nat) (B : ℝ�
       refine probEvent_bind_le_add _ _ _ _ _ _ _ fun table => ?_
       refine probEvent_bind_le_add _ _ _ _ _ _ _ fun rnd => ?_
       rw [prEvent_map]
-      exact per_sampleDet (internalize adversary) q material seed answers table rnd
+      exact hG material seed answers table rnd
     _ ≤ B + (q / (2 : ℝ≥0∞) ^ 256 + q / (2 : ℝ≥0∞) ^ 256) := by
       refine add_le_add ?_ ?_
       · have hsteps : ∀ steps : LTable, Pr{let z ← (do
@@ -3904,6 +3890,45 @@ theorem budgetedWinAdv_le_seedFreeH (adversary : Adversary) (q : Nat) (B : ℝ�
             (1 / (2 : ℝ≥0∞) ^ 256) randHit_probability_le _ (fun pair => pair.2.2) q hcost
             (fun key pair => ((pair.1, key), pair.2)) _ (fun _ _ h => h)) (le_of_eq (mul_one_div _ _))
     _ = B + 2 * (q / (2 : ℝ≥0∞) ^ 256) := by rw [two_mul]
+
+/-- **Seed elimination from a uniform `SK.seed`.** If the seed-free capped win of the internalized
+memoizing adversary in the fresh-randomizer graph-view game is at most `B` for every table of walk
+steps, the capped win of the internalized game is at most `B` plus `2 q / 2^256` for naming
+`SK.seed` or `SK.prf`. The step halves are fixed and the base randomizers averaged. -/
+theorem budgetedWinAdv_le_seedFreeH (adversary : Adversary) (q : Nat) (B : ℝ≥0∞)
+    (hB : ∀ steps,
+      Pr{let z ← seedFreeExperiment (internalize (Memo.memoAdv adversary)) q steps}[Win z] ≤ B) :
+    Pr{let result ← experimentAdv (internalize adversary)}[result.1 = true ∧ result.2 ≤ q] ≤
+      B + 2 * (q / (2 : ℝ≥0∞) ^ 256) := by
+  calc
+    _ = Pr{let result ← (do
+          let material ← sampleMaterial
+          let seed ← sampleMasterSeed
+          let answers ← $ᵗ CanonicalGraphLabels
+          let table ← $ᵗ Eager.Table
+          simulateQ (fixedRom (extend (preparedCache material seed answers) table))
+            (gameAfterSeedAdv (internalize adversary) seed))}[
+              result.1 = true ∧ result.2 ≤ q] :=
+      (evalDist_experimentAdv_fixed adversary).prEvent_eq _
+    _ = Pr{let result ← (do
+          let material ← sampleMaterial
+          let seed ← sampleMasterSeed
+          let answers ← $ᵗ CanonicalGraphLabels
+          let table ← $ᵗ Eager.Table
+          let rnd ← $ᵗ RTable
+          simulateQ (fixedRom (extend (preparedCache material seed answers)
+              (plant (prf material) (SeedModel.parameter material) table rnd)))
+            (gameAfterSeedAdv (internalize adversary) seed))}[
+              result.1 = true ∧ result.2 ≤ q] := by
+      refine EvalDistEq.prEvent_eq ?_ _
+      refine EvalDistEq.bind_right _ fun material => EvalDistEq.bind_right _ fun seed =>
+        EvalDistEq.bind_right _ fun answers => ?_
+      exact evalDist_table_split (prf material) (SeedModel.parameter material) _
+    _ ≤ _ := seedFree_of_samples adversary q B hB
+      (fun material seed answers table rnd => simulateQ (fixedRom (extend (preparedCache material seed answers)
+        (plant (prf material) (SeedModel.parameter material) table rnd))) (gameAfterSeedAdv (internalize adversary) seed))
+      (fun result => result.1 = true ∧ result.2 ≤ q)
+      fun material seed answers table rnd => per_sampleDet (internalize adversary) q material seed answers table rnd
 
 /-- **The adversary-count bound.** If the adversary makes at most `q` hash calls of its own on
 every path and the verification at most `V`, and the seed-free capped win of the internalized

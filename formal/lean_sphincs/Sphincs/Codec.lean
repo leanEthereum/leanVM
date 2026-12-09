@@ -13,7 +13,7 @@ signature's fields.
 
 namespace Sphincs
 
-open HashSig (littleEndianBytes ofLittleEndianBytes length_littleEndianBytes
+open HashSig (littleEndianBytes ofLittleEndianBytes bigEndianBytes length_littleEndianBytes
   ofLittleEndianBytes_littleEndianBytes littleEndianBytes_ofLittleEndianBytes chunk_flatten_ofFn
   flatten_ofFn_chunk toList_ofFn_getD length_flatten_ofFn length_flatten_ofFn_const
   chunk_flatten_ofFn_const flatten_ofFn_chunk_const Message)

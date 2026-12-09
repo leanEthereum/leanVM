@@ -1,7 +1,7 @@
 module
 
 public import Common.Sponge
-public import Common.Indiff.Main
+public import Common.Indiff
 public import Common.Transfer
 public import Common.Keccak
 public import Common.Signature
@@ -34,6 +34,7 @@ public import Common.SufCma
 public import Common.SufCmaRpm
 public import Common.MonadMorphism
 public import Common.SchemeNaturality
+public import Common.TwoHash.KeptKey
 
 /-! The random-permutation model and the indifferentiability of the sponge (Keccak-256) from a
 random oracle, with one oracle (`H`) or two (`H` and direct permutation calls `F`), the transfer of
@@ -43,9 +44,31 @@ expanded into permutation calls (`Common.PiOnly`), the duplex lemma: challenges 
 over the random function `F` are a random oracle of the roots, up to capacity collisions
 (`Common.SeedDuplex.duplex_le`), the laws of the statement's byte codecs (`Common.Codec`), the
 number of target-sum codewords (`Common.Codeword`) and the lazy random oracle's fresh tables
-(`Common.FreshTable`), the statement's fields' laws (`Common.FieldLaws`), and the statement's fields
+(`Common.FreshTable`), Keccak-256 and SHAKE256 as one sponge over the one permutation, with one
+indifferentiability bound for both and the transfer of SUF-CMA games of schemes that hash with both
+(`Common.TwoHash`), the statement's fields' laws (`Common.FieldLaws`), and the statement's fields
 and probabilities as CompPoly's and VCVio's (`Common.FieldBridge`, `Common.Probability`). The build
 fails if the axiom footprint of the main theorems ever grows beyond Lean's three standard axioms. -/
+
+/-- info: 'Common.TwoHash.xof_transfer' depends on axioms:
+[propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms Common.TwoHash.xof_transfer
+
+/-- info: 'Common.TwoHash.mixed_wide_evalDistEq_narrow' depends on axioms:
+[propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms Common.TwoHash.mixed_wide_evalDistEq_narrow
+
+/-- info: 'Common.TwoHash.stronglyUnforgeable_of_romBoundAdv' depends on axioms:
+[propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms Common.TwoHash.stronglyUnforgeable_of_romBoundAdv
+
+/-- info: 'Common.TwoHash.KeptKey.romBoundAdv' depends on axioms:
+[propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms Common.TwoHash.KeptKey.romBoundAdv
 
 /-- info: 'Common.indifferentiability' depends on axioms:
 [propext, Classical.choice, Quot.sound] -/

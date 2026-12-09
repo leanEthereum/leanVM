@@ -289,22 +289,22 @@ theorem Concrete.evalDist_sampleChainStarts_eq_uniform :
     Concrete.sampleChainStarts =ᵈ ($ᵗ (ChainKey → ChainIndex → Digest)) :=
   (EvalDistEq.of_eq Concrete.sampleSecret_eq).trans (uniformSample_evalDistEq_inst _ _)
 
-/-- The secret key of key generation with chain starts `start`. -/
-def startSecretKey (parameter : PublicParameter) (start : ChainKey → ChainIndex → Digest) :
-    SecretKey :=
-  SecretKey.withoutPrecomputation parameter start
+/-- The secret key of key generation with root `root` and chain starts `start`. -/
+def startSecretKey (parameter : PublicParameter) (root : Digest)
+    (start : ChainKey → ChainIndex → Digest) : SecretKey :=
+  SecretKey.withoutPrecomputation parameter root start
 
-@[simp] theorem startSecretKey_keyChainStart (parameter : PublicParameter)
+@[simp] theorem startSecretKey_keyChainStart (parameter : PublicParameter) (root : Digest)
     (start : ChainKey → ChainIndex → Digest) :
-    (startSecretKey parameter start).keyChainStart = start := rfl
+    (startSecretKey parameter root start).keyChainStart = start := rfl
 
-@[simp] theorem startSecretKey_keyChainStart_apply (parameter : PublicParameter)
+@[simp] theorem startSecretKey_keyChainStart_apply (parameter : PublicParameter) (root : Digest)
     (start : ChainKey → ChainIndex → Digest) (key : ChainKey) (chain : ChainIndex) :
-    (startSecretKey parameter start).keyChainStart key chain = start key chain := rfl
+    (startSecretKey parameter root start).keyChainStart key chain = start key chain := rfl
 
-@[simp] theorem startSecretKey_parameter (parameter : PublicParameter)
+@[simp] theorem startSecretKey_parameter (parameter : PublicParameter) (root : Digest)
     (start : ChainKey → ChainIndex → Digest) :
-    (startSecretKey parameter start).parameter = parameter := rfl
+    (startSecretKey parameter root start).parameter = parameter := rfl
 
 noncomputable def actualGlobalChainKeygen :
     ProbComp ProgrammedGlobalChainKeygenView := do
@@ -333,9 +333,9 @@ noncomputable def keygenViewOfRun (parameter : PublicParameter)
     (run : (Digest) × QueryCache HashSpec) :
     ProgrammedGlobalChainKeygenView where
   publicKey := ⟨run.1, parameter⟩
-  secretKey := startSecretKey parameter start
+  secretKey := startSecretKey parameter run.1 start
   cache := run.2
-  table := globalKeygenChainValueTable run.2 (startSecretKey parameter start)
+  table := globalKeygenChainValueTable run.2 (startSecretKey parameter run.1 start)
 
 noncomputable def explicitGlobalChainKeygen :
     ProbComp ProgrammedGlobalChainKeygenView := do
@@ -2269,7 +2269,7 @@ theorem programmedGlobalChainTrajectoryMaterial_initialRelation
     KeygenRunRelation parameter left.1 right.1 left.2.2 right.2.2 left.2.2 right.2.2 := by
   refine ⟨le_rfl, le_rfl, ?_, ?_⟩
   · intro input hinput
-    obtain ⟨domain, hretained, haddress⟩ := hinput
+    obtain ⟨domain, hretained, haddress, -⟩ := hinput
     have hdomain : ∀ (key : ChainKey) chain step, key.chainDomain chain step ≠ domain := by
       intro key chain step heq
       subst domain
@@ -2302,7 +2302,7 @@ def CoupledGlobalChainKeygenView.toProgrammedView
     (parameter : PublicParameter) (view : CoupledGlobalChainKeygenView) :
     ProgrammedGlobalChainKeygenView where
   publicKey := ⟨view.run.1, parameter⟩
-  secretKey := startSecretKey parameter view.start
+  secretKey := startSecretKey parameter view.run.1 view.start
   cache := view.run.2
   table := view.table
 
@@ -2314,15 +2314,15 @@ noncomputable def coupledGlobalChainKeygenExperiment
   pure { start := material.1, table := globalChainTrajectoryMaterialTable material, run }
 
 theorem programmedGlobalChainTrajectoryMaterial_table_eq_keygenTable
-    (parameter : PublicParameter) (material : GlobalChainTrajectoryMaterial)
+    (parameter : PublicParameter) (root : Digest) (material : GlobalChainTrajectoryMaterial)
     (hmaterial : material ∈ support
       (programmedGlobalChainTrajectoryMaterial parameter))
     (cache : QueryCache HashSpec) (hle : material.2.2 ≤ cache) :
     globalChainTrajectoryMaterialTable material =
-      globalKeygenChainValueTable cache (startSecretKey parameter material.1) :=
+      globalKeygenChainValueTable cache (startSecretKey parameter root material.1) :=
   Concrete.allChainTrajectoriesFromCache_globalTable_eq parameter material.1 material.2 cache
     (programmedGlobalChainTrajectoryMaterial_support_as_actual parameter material hmaterial)
-    hle _ rfl (startSecretKey_keyChainStart parameter material.1)
+    hle _ rfl (startSecretKey_keyChainStart parameter root material.1)
 
 noncomputable def coupledGlobalChainKeygen :
     ProbComp ProgrammedGlobalChainKeygenView := do
@@ -2346,7 +2346,7 @@ theorem evalDist_coupledGlobalChainKeygen_eq_programmedTrajectories :
         keygenViewOfRun parameter material.1 run := by
     intro material hmaterial run hrun
     unfold CoupledGlobalChainKeygenView.toProgrammedView keygenViewOfRun
-    rw [programmedGlobalChainTrajectoryMaterial_table_eq_keygenTable parameter material
+    rw [programmedGlobalChainTrajectoryMaterial_table_eq_keygenTable parameter run.1 material
       hmaterial run.2 (Concrete.CacheReplay.randomOracle_cache_le _ _ _ hrun)]
   calc
     _ =ᵈ (programmedGlobalChainTrajectoryMaterial parameter >>= fun material =>
@@ -2469,14 +2469,14 @@ theorem KeygenRunRelation.treeNode_eq
         rw [hrel.2.2.merkle _ (merkleHashInput_merkleInput _ _ _ _ _)]
       · rfl
 
-theorem KeygenRunRelation.authenticationPath_eq
+theorem KeygenRunRelation.authenticationPath_eq {leftRoot rightRoot : Digest}
     (hleftWarm : ChainsWarm parameter leftStart leftWarm)
     (hrightWarm : ChainsWarm parameter rightStart rightWarm)
     (hrel : KeygenRunRelation parameter leftStart rightStart leftWarm rightWarm
       leftCache rightCache)
     (leafIndex : LeafIndex) :
-    authenticationPath leftCache (startSecretKey parameter leftStart) leafIndex =
-      authenticationPath rightCache (startSecretKey parameter rightStart) leafIndex := by
+    authenticationPath leftCache (startSecretKey parameter leftRoot leftStart) leafIndex =
+      authenticationPath rightCache (startSecretKey parameter rightRoot rightStart) leafIndex := by
   funext level
   exact KeygenRunRelation.treeNode_eq hleftWarm hrightWarm hrel level.val _
 
@@ -2742,17 +2742,17 @@ theorem outputGlobalChainTrajectoryMaterial_support_as_actual
     hprogrammedTrajectories
 
 theorem outputGlobalChainTrajectoryMaterial_seedsMatch
-    (parameter : PublicParameter) (material : GlobalChainTrajectoryMaterial)
+    (parameter : PublicParameter) (root : Digest) (material : GlobalChainTrajectoryMaterial)
     (hmaterial : material ∈ support
       (outputGlobalChainTrajectoryMaterial parameter)) :
     GlobalChainTableSeedsMatch
-      (startSecretKey parameter material.1)
+      (startSecretKey parameter root material.1)
       (globalChainTrajectoryMaterialTable material) := by
   have hactual := outputGlobalChainTrajectoryMaterial_support_as_actual
     parameter material hmaterial
   have htable := Concrete.allChainTrajectoriesFromCache_globalTable_eq
     parameter material.1 material.2 material.2.2 hactual le_rfl
-    (startSecretKey parameter material.1) rfl (startSecretKey_keyChainStart _ _)
+    (startSecretKey parameter root material.1) rfl (startSecretKey_keyChainStart _ _ _)
   intro key chain
   rw [globalChainTrajectoryMaterialTable, htable]
   simp [globalKeygenChainValueTable, keygenChainValueTable]
@@ -2766,7 +2766,7 @@ theorem Concrete.allChainTrajectoriesFromCache_edgesMatch
       (globalChainValueTableOfTrajectories result.1) := by
   have htable := Concrete.allChainTrajectoriesFromCache_globalTable_eq
     parameter start result result.2 hresult le_rfl
-    (startSecretKey parameter start) rfl (startSecretKey_keyChainStart _ _)
+    (startSecretKey parameter 0 start) rfl (startSecretKey_keyChainStart _ _ _)
   rw [htable]
   rintro ⟨chain, key, step⟩
   have hwarm := Concrete.allChainTrajectoriesFromCache_chainsWarm parameter start ∅ result hresult
@@ -2790,7 +2790,7 @@ theorem Concrete.allChainTrajectoriesFromCache_edgesMatch
           step.val _ step.isLt
       _ = globalChainTableEdgeTarget
           (globalKeygenChainValueTable result.2
-            (startSecretKey parameter start))
+            (startSecretKey parameter 0 start))
           (chain, key, step) := by
         simp only [globalChainTableEdgeTarget, globalKeygenChainValueTable, keygenChainValueTable,
           startSecretKey_keyChainStart, startSecretKey_parameter, chainStepNextDigit, Wots.walk,
@@ -3806,7 +3806,7 @@ theorem globalChainRandomnessOfMaterial_secret
     (hmaterial : material ∈ support
       (outputGlobalChainTrajectoryMaterial parameter)) :
     (globalChainRandomnessOfMaterial parameter material).1 = material.1 := by
-  have hseeds := outputGlobalChainTrajectoryMaterial_seedsMatch parameter
+  have hseeds := outputGlobalChainTrajectoryMaterial_seedsMatch parameter 0
     material hmaterial
   change (globalChainTableMaterialEquiv
     (globalChainTrajectoryMaterialTable material)).1 = material.1
@@ -3988,13 +3988,13 @@ theorem winning_encoding_event_has_signed_collision
     ∃ request signature signedOutput forgedOutput,
       SigningTranscript.Returned outcome.signingLog request signature ∧
       request.leafIndex = outcome.forgery.leafIndex ∧
-      Concrete.CacheView.encodingInput outcome.secretKey.parameter request.leafIndex
+      Concrete.CacheView.encodingInput outcome.secretKey.parameter outcome.secretKey.root request.leafIndex
           (request.message, signature.randomness) ≠
-        Concrete.CacheView.encodingInput outcome.secretKey.parameter request.leafIndex
+        Concrete.CacheView.encodingInput outcome.secretKey.parameter outcome.secretKey.root request.leafIndex
           (outcome.forgery.message, outcome.forgery.signature.randomness) ∧
-      cache (Concrete.CacheView.encodingInput outcome.secretKey.parameter request.leafIndex
+      cache (Concrete.CacheView.encodingInput outcome.secretKey.parameter outcome.secretKey.root request.leafIndex
           (request.message, signature.randomness)) = some signedOutput ∧
-      cache (Concrete.CacheView.encodingInput outcome.secretKey.parameter request.leafIndex
+      cache (Concrete.CacheView.encodingInput outcome.secretKey.parameter outcome.secretKey.root request.leafIndex
           (outcome.forgery.message, outcome.forgery.signature.randomness)) =
         some forgedOutput ∧
       truncateHash signedOutput = truncateHash forgedOutput := by
@@ -4005,23 +4005,23 @@ theorem winning_encoding_event_has_signed_collision
       hforgedDecode, hreturned, hleafIndex, hencoding⟩ := hsame
     change (request.message, signature.randomness) ≠
         (outcome.forgery.message, outcome.forgery.signature.randomness) ∧
-      Concrete.CacheView.encodingHash cache outcome.secretKey.parameter request.leafIndex
+      Concrete.CacheView.encodingHash cache outcome.secretKey.parameter outcome.secretKey.root request.leafIndex
           (request.message, signature.randomness) =
-        Concrete.CacheView.encodingHash cache outcome.secretKey.parameter request.leafIndex
+        Concrete.CacheView.encodingHash cache outcome.secretKey.parameter outcome.secretKey.root request.leafIndex
           (outcome.forgery.message, outcome.forgery.signature.randomness) at hencoding
     obtain ⟨signedOutput, hsignedCached⟩ :=
       Concrete.CacheView.encodingInput_cached_of_decode_some cache
-        outcome.secretKey.parameter request.leafIndex request.message signature.randomness
+        outcome.secretKey.parameter outcome.secretKey.root request.leafIndex request.message signature.randomness
         signedEncoding hsignedDecode
     obtain ⟨forgedOutput, hforgedCached⟩ :=
       Concrete.CacheView.encodingInput_cached_of_decode_some cache
-        outcome.secretKey.parameter request.leafIndex outcome.forgery.message
+        outcome.secretKey.parameter outcome.secretKey.root request.leafIndex outcome.forgery.message
         outcome.forgery.signature.randomness forgedEncoding hforgedDecode
     refine ⟨request, signature, signedOutput, forgedOutput, hreturned, hleafIndex, ?_,
       hsignedCached, hforgedCached, ?_⟩
     · intro hinput
       exact hencoding.1
-        (Concrete.CacheView.encodingInput_injective outcome.secretKey.parameter request.leafIndex
+        (Concrete.CacheView.encodingInput_injective outcome.secretKey.parameter outcome.secretKey.root request.leafIndex
           hinput)
     · rw [Concrete.CacheView.encodingHash,
         Concrete.CacheView.digestAt_eq_of_cache_eq_some hsignedCached,
@@ -4059,7 +4059,7 @@ theorem winning_encoding_event_trace_temporal_decomposition
   have houtput : localSignedOutput = signedOutput :=
     Option.some.inj (hlocalFinal.symm.trans hsigned)
   subst localSignedOutput
-  let forgedInput := Concrete.CacheView.encodingInput outcome.secretKey.parameter
+  let forgedInput := Concrete.CacheView.encodingInput outcome.secretKey.parameter outcome.secretKey.root
     outcome.forgery.leafIndex
       (outcome.forgery.message, outcome.forgery.signature.randomness)
   have hforgedFinal : cache forgedInput = some forgedOutput := by
@@ -4067,7 +4067,7 @@ theorem winning_encoding_event_trace_temporal_decomposition
     rw [← hleafIndex]
     exact hforged
   have hdistinct :
-      Concrete.CacheView.encodingInput outcome.secretKey.parameter entry.request.leafIndex
+      Concrete.CacheView.encodingInput outcome.secretKey.parameter outcome.secretKey.root entry.request.leafIndex
           (entry.request.message, signature.randomness) ≠ forgedInput := by
     dsimp [forgedInput]
     rw [← hleafIndex]
@@ -4093,7 +4093,7 @@ theorem winning_encoding_event_trace_temporal_decomposition
         dsimp [forgedInput]
         rw [← hleafIndex]
         exact congrArg
-          (Concrete.CacheView.encodingInput outcome.secretKey.parameter
+          (Concrete.CacheView.encodingInput outcome.secretKey.parameter outcome.secretKey.root
             entry.request.leafIndex) heq.symm
 
 /-- A winning encoding event is a cached selection with a colliding input, a fresh selection landing on an older digest, or a fresh selection hit by a later digest. -/
@@ -4110,7 +4110,7 @@ theorem winning_encoding_event_trace_monitor_decomposition
           (entry.FreshForgedEncodingCollision outcome.secretKey outcome.forgery cache ∧
             ∃ signature, entry.signature = some signature ∧
               entry.initialCache
-                (Concrete.CacheView.encodingInput outcome.secretKey.parameter
+                (Concrete.CacheView.encodingInput outcome.secretKey.parameter outcome.secretKey.root
                   entry.request.leafIndex (entry.request.message, signature.randomness)) = none) := by
   obtain ⟨entry, hentry, hpreexisting | hfresh⟩ :=
     winning_encoding_event_trace_temporal_decomposition cache outcome trace
@@ -4118,7 +4118,7 @@ theorem winning_encoding_event_trace_monitor_decomposition
   · obtain ⟨signature, signedOutput, oldInput, oldOutput, hsignature,
       hsigned, hold, hne, hdigest⟩ := hpreexisting
     cases hinitial : entry.initialCache
-        (Concrete.CacheView.encodingInput outcome.secretKey.parameter entry.request.leafIndex
+        (Concrete.CacheView.encodingInput outcome.secretKey.parameter outcome.secretKey.root entry.request.leafIndex
           (entry.request.message, signature.randomness)) with
     | none =>
         exact ⟨entry, hentry, Or.inr (Or.inl ⟨signature, signedOutput, oldInput, oldOutput,
@@ -4132,7 +4132,7 @@ theorem winning_encoding_event_trace_monitor_decomposition
   · obtain ⟨signature, signedOutput, forgedOutput, hsignature, hleafIndex, hforgedInitial,
       hsigned, hforged, hdistinct, hdigest⟩ := hfresh
     cases hinitial : entry.initialCache
-        (Concrete.CacheView.encodingInput outcome.secretKey.parameter entry.request.leafIndex
+        (Concrete.CacheView.encodingInput outcome.secretKey.parameter outcome.secretKey.root entry.request.leafIndex
           (entry.request.message, signature.randomness)) with
     | none =>
         exact ⟨entry, hentry, Or.inr (Or.inr ⟨⟨signature, signedOutput, forgedOutput, hsignature,
@@ -4178,7 +4178,7 @@ theorem verify_true_chain_query_cached_as_in_largerCache
         (Concrete.verify publicKey leafIndex message signature :
           OracleComp HashSpec Bool)).run initialCache))
     (hdecode : TargetSum.decodeDigest
-      (Concrete.CacheView.encodingHash largerCache publicKey.parameter leafIndex
+      (Concrete.CacheView.encodingHash largerCache publicKey.parameter publicKey.root leafIndex
         (message, signature.randomness)) = some encoding)
     (hle : resultCache ≤ largerCache) :
     ∃ output, largerCache
@@ -4206,7 +4206,7 @@ theorem verify_true_chain_query_cached_as_in_largerCache
           digestCache (true, resultCache) (by
             simpa only [hactualDecode] using hafterDigest)
       have hdigestEval := eval_answerFn_largerCache_eq_of_mem_support
-        (Concrete.encodingHash publicKey.parameter leafIndex message signature.randomness :
+        (Concrete.encodingHash publicKey.parameter publicKey.root leafIndex message signature.randomness :
           OracleComp HashSpec Digest)
         initialCache digestCache largerCache digest hdigest (hdigestResultLe.trans hle)
       rw [eval_encodingHash] at hdigestEval

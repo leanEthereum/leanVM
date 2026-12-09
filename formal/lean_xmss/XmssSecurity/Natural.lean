@@ -4,6 +4,7 @@ public import Common.SchemeNaturality
 public import Common.SufCmaRpm
 public import LeanXmss.Vcv
 import Common.WithHash
+import Common.TwoHash.Shake
 
 /-!
 # leanXMSS through a monad morphism, and its game read in VCVio
@@ -33,13 +34,14 @@ variable {m n : Type → Type} [Monad m] [LawfulMonad m] [Monad n] [LawfulMonad 
 
 include hpure hbind
 
-theorem th_natural (parameter : PublicParameter) (fields : TweakFields) (payload : HashInput) :
+theorem th_natural (parameter : PublicParameter) (fields : AddressFields) (payload : HashInput) :
     φ (th π parameter fields payload) = th (fun x ↦ φ (π x)) parameter fields payload := by
   simp only [th, hbind, hpure, keccakHash_natural φ hpure hbind]
 
-theorem schemeSeedOf_natural (secretKey : SecretKey) :
-    φ (schemeSeedOf π secretKey) = schemeSeedOf (fun x ↦ φ (π x)) secretKey :=
-  keccakHash_natural φ hpure hbind π _
+omit [LawfulMonad m] [LawfulMonad n] in
+theorem deriveKeys_natural (secretKey : SecretKey) :
+    φ (deriveKeys π secretKey) = deriveKeys (fun x ↦ φ (π x)) secretKey := by
+  simp only [deriveKeys, hbind, hpure, shake256_natural φ hpure hbind]
 
 namespace Verification
 
@@ -54,16 +56,16 @@ theorem leafHash_natural (parameter : PublicParameter) (key : LeafIndex)
     φ (leafHash π parameter key endpoints) = leafHash (fun x ↦ φ (π x)) parameter key endpoints :=
   th_natural φ hpure hbind π _ _ _
 
-theorem messageDigest_natural (parameter : PublicParameter) (key : LeafIndex) (message : Message)
-    (randomizer : Randomizer) :
-    φ (messageDigest π parameter key message randomizer) =
-      messageDigest (fun x ↦ φ (π x)) parameter key message randomizer :=
-  th_natural φ hpure hbind π _ _ _
+theorem messageDigest_natural (parameter : PublicParameter) (root : Digest) (key : LeafIndex)
+    (message : Message) (randomizer : Randomizer) :
+    φ (messageDigest π parameter root key message randomizer) =
+      messageDigest (fun x ↦ φ (π x)) parameter root key message randomizer := by
+  simp only [messageDigest, hbind, hpure, keccakHash_natural φ hpure hbind]
 
-theorem otsLeaf_natural (parameter : PublicParameter) (key : LeafIndex) (message : Message)
-    (randomizer : Randomizer) (values : ChainIndex → Digest) :
-    φ (otsLeaf π parameter key message randomizer values) =
-      otsLeaf (fun x ↦ φ (π x)) parameter key message randomizer values := by
+theorem otsLeaf_natural (parameter : PublicParameter) (root : Digest) (key : LeafIndex)
+    (message : Message) (randomizer : Randomizer) (values : ChainIndex → Digest) :
+    φ (otsLeaf π parameter root key message randomizer values) =
+      otsLeaf (fun x ↦ φ (π x)) parameter root key message randomizer values := by
   simp only [otsLeaf, hbind, messageDigest_natural φ hpure hbind]
   refine bind_congr fun digest ↦ ?_
   split
@@ -92,22 +94,26 @@ namespace KeyGenerationAndSigning
 
 open Verification
 
-theorem otsSecrets_natural (parameter : PublicParameter) (key : LeafIndex) (seed : HashOutput) :
-    φ (otsSecrets π parameter key seed) = otsSecrets (fun x ↦ φ (π x)) parameter key seed := by
-  simp only [otsSecrets, sequenceFin_natural φ hpure hbind, th_natural φ hpure hbind]
+omit [LawfulMonad m] [LawfulMonad n] in
+theorem otsSecrets_natural (parameter : PublicParameter) (key : LeafIndex)
+    (secretKey : SecretKey) :
+    φ (otsSecrets π parameter key secretKey) =
+      otsSecrets (fun x ↦ φ (π x)) parameter key secretKey := by
+  simp only [otsSecrets, hbind, hpure, shake256_natural φ hpure hbind]
 
 theorem oneTimePublicKey_natural (parameter : PublicParameter) (key : LeafIndex)
-    (seed : HashOutput) :
-    φ (oneTimePublicKey π parameter key seed) =
-      oneTimePublicKey (fun x ↦ φ (π x)) parameter key seed := by
+    (secretKey : SecretKey) :
+    φ (oneTimePublicKey π parameter key secretKey) =
+      oneTimePublicKey (fun x ↦ φ (π x)) parameter key secretKey := by
   simp only [oneTimePublicKey, hbind, otsSecrets_natural φ hpure hbind,
     sequenceFin_natural φ hpure hbind, chainWalk_natural φ hpure hbind]
 
-theorem otsSignFrom_natural (parameter : PublicParameter) (key : LeafIndex) (seed : HashOutput)
-    (message : Message) (randomizerBase : Randomizer) :
+theorem otsSignFrom_natural (parameter : PublicParameter) (root : Digest) (key : LeafIndex)
+    (secretKey : SecretKey) (message : Message) (randomizerBase : Randomizer) :
     ∀ attempts trial : Nat,
-      φ (otsSignFrom π parameter key seed message randomizerBase attempts trial) =
-        otsSignFrom (fun x ↦ φ (π x)) parameter key seed message randomizerBase attempts trial
+      φ (otsSignFrom π parameter root key secretKey message randomizerBase attempts trial) =
+        otsSignFrom (fun x ↦ φ (π x)) parameter root key secretKey message randomizerBase
+          attempts trial
   | 0, _ => by simp only [otsSignFrom_zero, hpure]
   | attempts + 1, trial => by
     simp only [otsSignFrom_succ, hbind, messageDigest_natural φ hpure hbind]
@@ -115,41 +121,46 @@ theorem otsSignFrom_natural (parameter : PublicParameter) (key : LeafIndex) (see
     split
     · simp only [hbind, hpure, otsSecrets_natural φ hpure hbind, sequenceFin_natural φ hpure hbind,
         chainWalk_natural φ hpure hbind]
-    · exact otsSignFrom_natural parameter key seed message randomizerBase attempts _
+    · exact otsSignFrom_natural parameter root key secretKey message randomizerBase attempts _
 
-theorem otsSign_natural (parameter : PublicParameter) (key : LeafIndex) (seed : HashOutput)
-    (message : Message) :
-    φ (otsSign π parameter key seed message) =
-      otsSign (fun x ↦ φ (π x)) parameter key seed message := by
-  simp only [otsSign, hbind, th_natural φ hpure hbind, otsSignFrom_natural φ hpure hbind]
+theorem randomizerBaseOf_natural (prfKey : List UInt8) (parameter : PublicParameter)
+    (message : Message) (key : LeafIndex) :
+    φ (randomizerBaseOf π prfKey parameter message key) =
+      randomizerBaseOf (fun x ↦ φ (π x)) prfKey parameter message key := by
+  simp only [randomizerBaseOf, hbind, hpure, keccakHash_natural φ hpure hbind]
 
-theorem treeNode_natural (parameter : PublicParameter) (seed : HashOutput) (level index : Nat) :
-    φ (treeNode π parameter seed level index) =
-      treeNode (fun x ↦ φ (π x)) parameter seed level index := by
+theorem otsSign_natural (parameter : PublicParameter) (prfKey : List UInt8) (root : Digest)
+    (key : LeafIndex) (secretKey : SecretKey) (message : Message) :
+    φ (otsSign π parameter prfKey root key secretKey message) =
+      otsSign (fun x ↦ φ (π x)) parameter prfKey root key secretKey message := by
+  simp only [otsSign, hbind, randomizerBaseOf_natural φ hpure hbind,
+    otsSignFrom_natural φ hpure hbind]
+
+theorem treeNode_natural (parameter : PublicParameter) (secretKey : SecretKey)
+    (level index : Nat) :
+    φ (treeNode π parameter secretKey level index) =
+      treeNode (fun x ↦ φ (π x)) parameter secretKey level index := by
   simp only [treeNode, buildTree_natural φ hbind, hbind, oneTimePublicKey_natural φ hpure hbind,
     leafHash_natural φ hpure hbind, tweakableHash, th_natural φ hpure hbind]
 
-theorem treePath_natural (parameter : PublicParameter) (seed : HashOutput) (key : LeafIndex) :
-    φ (treePath π parameter seed key) = treePath (fun x ↦ φ (π x)) parameter seed key := by
+theorem treePath_natural (parameter : PublicParameter) (secretKey : SecretKey)
+    (key : LeafIndex) :
+    φ (treePath π parameter secretKey key) =
+      treePath (fun x ↦ φ (π x)) parameter secretKey key := by
   simp only [treePath, sequenceFin_natural φ hpure hbind, treeNode_natural φ hpure hbind]
-
-theorem publicParameterOf_natural (seed : HashOutput) :
-    φ (publicParameterOf π seed) = publicParameterOf (fun x ↦ φ (π x)) seed :=
-  th_natural φ hpure hbind π _ _ _
 
 theorem keygen_natural (secretKey : SecretKey) :
     φ (keygen π secretKey) = keygen (fun x ↦ φ (π x)) secretKey := by
   simp only [keygen, keygenFields, map_natural φ hpure hbind, hbind, hpure,
-    schemeSeedOf_natural φ hpure hbind, publicParameterOf_natural φ hpure hbind,
-    treeNode_natural φ hpure hbind]
+    deriveKeys_natural φ hpure hbind, treeNode_natural φ hpure hbind]
 
 theorem sign_natural (secretKey : SecretKey) (leafIndex : LeafIndex) (message : Message) :
     φ (sign π secretKey leafIndex message) =
       sign (fun x ↦ φ (π x)) secretKey leafIndex message := by
-  simp only [sign, signFields, signWithSchemeSeed, map_natural φ hpure hbind, hbind,
-    schemeSeedOf_natural φ hpure hbind, publicParameterOf_natural φ hpure hbind,
+  simp only [sign, signFields, signWithKeys, map_natural φ hpure hbind, hbind,
+    deriveKeys_natural φ hpure hbind, treeNode_natural φ hpure hbind,
     otsSign_natural φ hpure hbind]
-  refine congrArg _ (bind_congr fun seed ↦ bind_congr fun parameter ↦ bind_congr fun ots ↦ ?_)
+  refine congrArg _ (bind_congr fun keys ↦ bind_congr fun root ↦ bind_congr fun ots ↦ ?_)
   split
   · simp only [hbind, hpure, treePath_natural φ hpure hbind]
   · simp only [hpure]

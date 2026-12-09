@@ -273,19 +273,19 @@ def rndInput (parameter : PublicParameter) (seed : SchemeSeed) (request : SignRe
 
 theorem paramInput_eq (seed : SchemeSeed) :
     paramInput seed =
-      bytesLE 18 0 ++ fieldBytes (tweakFields 5 0 0 0) ++ (bytesLE 32 seed ++ paramSuffix) := by
+      bytesLE 18 0 ++ fieldBytes (tweakFields 9 0 0 0) ++ (bytesLE 32 seed ++ paramSuffix) := by
   simp only [paramInput, LeanXmss.thInput, LeanXmss.KeyGenerationAndSigning.parameterPayload, paramSuffix,
     List.append_assoc]
   rfl
 
 theorem otsInput_eq (parameter : PublicParameter) (seed : SchemeSeed) (pos : OtsPos) :
     otsInput parameter seed pos =
-      bytesLE 18 parameter ++ fieldBytes (tweakFields 0 0 pos.2.val pos.1.val) ++ bytesLE 32 seed :=
+      bytesLE 18 parameter ++ fieldBytes (tweakFields 5 pos.1.val pos.2.val 0) ++ bytesLE 32 seed :=
   rfl
 
 theorem rndInput_eq (parameter : PublicParameter) (seed : SchemeSeed) (request : SignRequest) :
     rndInput parameter seed request =
-      bytesLE 18 parameter ++ fieldBytes (tweakFields 7 0 0 request.leafIndex.val) ++
+      bytesLE 18 parameter ++ fieldBytes (tweakFields 9 request.leafIndex.val 1 0) ++
         (bytesLE 32 seed ++ request.message.bytes.toList) := by
   simp only [rndInput, LeanXmss.randomizerHashInput, List.append_assoc]
   rfl
@@ -310,11 +310,13 @@ theorem ofNat_inj {w a b : Nat} (ha : a < 2 ^ w) (hb : b < 2 ^ w)
   have := congrArg BitVec.toNat h
   rwa [BitVec.toNat_ofNat, BitVec.toNat_ofNat, Nat.mod_eq_of_lt ha, Nat.mod_eq_of_lt hb] at this
 
-theorem hi_of_fields {a b c d a' b' c' d' : Nat} (h : tweakFields a b c d = tweakFields a' b' c' d')
-    (hc : c < 2 ^ 24) (hc' : c' < 2 ^ 24) : c = c' := ofNat_inj hc hc' (congrArg TweakFields.hi h)
+theorem keyPair_of_fields {a b c d a' b' c' d' : Nat}
+    (h : tweakFields a b c d = tweakFields a' b' c' d') (hb : b < 2 ^ 32) (hb' : b' < 2 ^ 32) :
+    b = b' := ofNat_inj hb hb' (congrArg TweakFields.keyPair h)
 
-theorem lo_of_fields {a b c d a' b' c' d' : Nat} (h : tweakFields a b c d = tweakFields a' b' c' d')
-    (hd : d < 2 ^ 32) (hd' : d' < 2 ^ 32) : d = d' := ofNat_inj hd hd' (congrArg TweakFields.lo h)
+theorem word2_of_fields {a b c d a' b' c' d' : Nat}
+    (h : tweakFields a b c d = tweakFields a' b' c' d') (hc : c < 2 ^ 32) (hc' : c' < 2 ^ 32) :
+    c = c' := ofNat_inj hc hc' (congrArg TweakFields.word2 h)
 
 theorem leaf_lt (index : LeafIndex) : index.val < 2 ^ 32 := index.isLt
 
@@ -322,75 +324,68 @@ theorem chain_lt (chain : ChainIndex) : chain.val < 72 := chain.isLt
 
 /-! ## Distinct inputs -/
 
-/-- An input of the model's verification hashes. -/
+/-- An input of the model's addressed verification hashes. -/
 def Tweakable (input : HashInput) : Prop :=
   ∃ parameter domain payload, input = tweakableHashInput parameter domain payload
 
-theorem tweakable_tag {input : HashInput} (h : Tweakable input) {parameter : PublicParameter}
+theorem tweakable_type {input : HashInput} (h : Tweakable input) {parameter : PublicParameter}
     {fields : TweakFields} {payload : HashInput}
     (hinput : input = bytesLE 18 parameter ++ fieldBytes fields ++ payload) :
-    fields.tag = 1 ∨ fields.tag = 2 ∨ fields.tag = 3 ∨ fields.tag = 12 := by
+    fields.type = 0 ∨ fields.type = 1 ∨ fields.type = 2 := by
   obtain ⟨parameter', domain, payload', rfl⟩ := h
   rw [tweakableHashInput_eq] at hinput
   have hfields := (prefix_inj hinput).2.1
-  rw [← hfields, hashDomainFields_tag]
+  rw [← hfields, hashDomainFields_type]
   cases domain <;> simp [hashDomainTag]
 
-theorem not_tweakable_of_tag {input : HashInput} {parameter : PublicParameter} {fields : TweakFields}
-    {payload : HashInput} (hinput : input = bytesLE 18 parameter ++ fieldBytes fields ++ payload)
-    (htag : fields.tag = 0 ∨ fields.tag = 5 ∨ fields.tag = 7) : ¬Tweakable input := by
+theorem not_tweakable_of_type {input : HashInput} {parameter : PublicParameter}
+    {fields : TweakFields} {payload : HashInput}
+    (hinput : input = bytesLE 18 parameter ++ fieldBytes fields ++ payload)
+    (htype : fields.type = 5 ∨ fields.type = 9) : ¬Tweakable input := by
   intro h
-  have := tweakable_tag h hinput
-  rcases htag with htag | htag | htag <;> rw [htag] at this <;> revert this <;> decide
+  have := tweakable_type h hinput
+  rcases htype with htype | htype <;> rw [htype] at this <;> revert this <;> decide
 
 theorem paramInput_not_tweakable (seed : SchemeSeed) : ¬Tweakable (paramInput seed) :=
-  not_tweakable_of_tag (paramInput_eq seed) (by decide)
+  not_tweakable_of_type (paramInput_eq seed) (Or.inr rfl)
 
 theorem otsInput_not_tweakable (parameter : PublicParameter) (seed : SchemeSeed) (pos : OtsPos) :
     ¬Tweakable (otsInput parameter seed pos) :=
-  not_tweakable_of_tag (otsInput_eq parameter seed pos) (Or.inl rfl)
+  not_tweakable_of_type (otsInput_eq parameter seed pos) (Or.inl rfl)
 
 theorem rndInput_not_tweakable (parameter : PublicParameter) (seed : SchemeSeed)
     (request : SignRequest) :
     ¬Tweakable (rndInput parameter seed request) :=
-  not_tweakable_of_tag (rndInput_eq parameter seed request) (Or.inr (Or.inr rfl))
+  not_tweakable_of_type (rndInput_eq parameter seed request) (Or.inr rfl)
 
 theorem otsInput_injective (parameter : PublicParameter) (seed : SchemeSeed) :
     Function.Injective (otsInput parameter seed) := by
   intro left right h
   rw [otsInput_eq, otsInput_eq] at h
   have hf := (prefix_inj h).2.1
-  have hhi := hi_of_fields hf (by have := chain_lt left.2; omega) (by have := chain_lt right.2; omega)
-  have hlo := lo_of_fields hf (leaf_lt left.1) (leaf_lt right.1)
-  exact Prod.ext (Fin.ext hlo) (Fin.ext hhi)
+  have hkey := keyPair_of_fields hf (leaf_lt left.1) (leaf_lt right.1)
+  have hchain := word2_of_fields hf (by have := chain_lt left.2; omega)
+    (by have := chain_lt right.2; omega)
+  exact Prod.ext (Fin.ext hkey) (Fin.ext hchain)
 
 theorem rndInput_injective (parameter : PublicParameter) (seed : SchemeSeed) :
     Function.Injective (rndInput parameter seed) := by
   intro left right h
   rw [rndInput_eq, rndInput_eq] at h
   obtain ⟨-, hf, hpayload⟩ := prefix_inj h
-  have hlo := lo_of_fields hf (leaf_lt left.leafIndex) (leaf_lt right.leafIndex)
+  have hkey := keyPair_of_fields hf (leaf_lt left.leafIndex) (leaf_lt right.leafIndex)
   have hm := Concrete.messageBytes_injective (List.append_inj hpayload (by simp)).2
   cases left
   cases right
   simp only [SignRequest.mk.injEq]
-  exact ⟨Fin.ext hlo, hm⟩
+  exact ⟨Fin.ext hkey, hm⟩
 
 theorem otsInput_ne_param (parameter : PublicParameter) (seed seed' : SchemeSeed) (pos : OtsPos) :
     otsInput parameter seed pos ≠ paramInput seed' := by
   intro h
   rw [otsInput_eq, paramInput_eq] at h
-  have h' : BitVec.ofNat 5 0 = BitVec.ofNat 5 5 := congrArg TweakFields.tag (prefix_inj h).2.1
+  have h' : BitVec.ofNat 8 5 = BitVec.ofNat 8 9 := congrArg TweakFields.type (prefix_inj h).2.1
   exact absurd h' (by decide)
-
-theorem rndInput_ne_keygen (parameter parameter' : PublicParameter) (seed : SchemeSeed)
-    (request : SignRequest) (fields : TweakFields) (payload : HashInput)
-    (hfields : fields.tag = 0 ∨ fields.tag = 5) :
-    rndInput parameter seed request ≠ bytesLE 18 parameter' ++ fieldBytes fields ++ payload := by
-  intro h
-  rw [rndInput_eq] at h
-  have h' : BitVec.ofNat 5 7 = fields.tag := congrArg TweakFields.tag (prefix_inj h).2.1
-  rcases hfields with hf | hf <;> rw [hf] at h' <;> exact absurd h' (by decide)
 
 /-! ## Seed hits -/
 
@@ -1665,14 +1660,18 @@ theorem progCache_of_not {seed : SchemeSeed} {d : Derivations} {x : HashInput}
 
 theorem rnd_ne_ots (parameter : PublicParameter) (seed : SchemeSeed) (request : SignRequest)
     (pos' : OtsPos) : rndInput parameter seed request ≠ otsInput parameter seed pos' := by
-  rw [otsInput_eq]
-  exact rndInput_ne_keygen _ _ _ _ _ _ (Or.inl rfl)
+  intro h
+  rw [rndInput_eq, otsInput_eq] at h
+  have h' : BitVec.ofNat 8 9 = BitVec.ofNat 8 5 := congrArg TweakFields.type (prefix_inj h).2.1
+  exact absurd h' (by decide)
 
 theorem rnd_ne_param (parameter : PublicParameter) (seed seed' : SchemeSeed)
     (request : SignRequest) :
     rndInput parameter seed request ≠ paramInput seed' := by
-  rw [paramInput_eq]
-  exact rndInput_ne_keygen _ _ _ _ _ _ (Or.inr rfl)
+  intro h
+  rw [rndInput_eq, paramInput_eq] at h
+  have h' := word2_of_fields (prefix_inj h).2.1 (by decide) (by decide)
+  exact absurd h' (by decide)
 
 theorem progCache_param (seed : SchemeSeed) (d : Derivations) :
     progCache seed d (paramInput seed) = some d.param := by
@@ -1839,7 +1838,7 @@ def honestRun (d : Derivations) : OracleComp HashSpec Digest :=
 /-- The model key a logged run of `honestRun` gives. -/
 noncomputable def modelSecretKey (d : Derivations) (result : Digest × QueryLog HashSpec) :
     XmssSecurity.SecretKey :=
-  Concrete.precomputedSecretKey d.parameter d.secret (hashCacheOfLog result.2)
+  Concrete.precomputedSecretKey d.parameter result.1 d.secret (hashCacheOfLog result.2)
 
 def modelPublicKey (d : Derivations) (result : Digest × QueryLog HashSpec) : PublicKey :=
   ⟨result.1, d.parameter⟩
@@ -2197,7 +2196,7 @@ theorem run_lift_hash_bind {α β : Type} (c : OracleComp HashSpec α) (next : �
 noncomputable def keyCont {β : Type} (H : PublicKey → XmssSecurity.SecretKey → QueryCache HashSpec → ProbComp β)
     (parameter : PublicParameter) (secret : LeafIndex → ChainIndex → Digest)
     (p : Digest × QueryCache HashSpec) : ProbComp β :=
-  H ⟨p.1, parameter⟩ (Concrete.precomputedSecretKey parameter secret p.2) p.2
+  H ⟨p.1, parameter⟩ (Concrete.precomputedSecretKey parameter p.1 secret p.2) p.2
 
 /-- The prepared model key over a uniform table has the model's key distribution. -/
 theorem evalDist_keygen {β : Type} (H : PublicKey → XmssSecurity.SecretKey → QueryCache HashSpec → ProbComp β) :
@@ -2207,13 +2206,13 @@ theorem evalDist_keygen {β : Type} (H : PublicKey → XmssSecurity.SecretKey �
   have hlogged : ∀ (parameter : PublicParameter) (secret : LeafIndex → ChainIndex → Digest),
       ((simulateQ randomOracle (Concrete.honestKeygen parameter secret :
           OracleComp HashSpec Digest).withQueryLog).run ∅ >>= fun r =>
-        H ⟨r.1.1, parameter⟩ (Concrete.precomputedSecretKey parameter secret
+        H ⟨r.1.1, parameter⟩ (Concrete.precomputedSecretKey parameter r.1.1 secret
           (hashCacheOfLog r.1.2)) r.2) =ᵈ
       ((simulateQ randomOracle (Concrete.honestKeygen parameter secret :
           OracleComp HashSpec Digest)).run ∅ >>= keyCont H parameter secret) :=
     fun parameter secret => evalDist_logged _
       fun (res : Digest) cacheOfLog cache =>
-      H ⟨res, parameter⟩ (Concrete.precomputedSecretKey parameter secret cacheOfLog) cache
+      H ⟨res, parameter⟩ (Concrete.precomputedSecretKey parameter res secret cacheOfLog) cache
   have hleft : ∀ d : Derivations, ((simulateQ randomOracle (honestRun d).withQueryLog).run ∅ >>= fun p =>
       H (modelPublicKey d p.1) (modelSecretKey d p.1) p.2) =ᵈ
         ((simulateQ randomOracle (honestRun d)).run ∅ >>= keyCont H d.parameter d.secret) :=
@@ -2841,7 +2840,7 @@ def realKeygen (seed : SchemeSeed) :
     let parameter ← LeanXmss.Verification.thWithHash 0 (LeanXmss.keygenDomainFields .parameter)
       (LeanXmss.KeyGenerationAndSigning.parameterPayload seed)
     let root ← LeanXmss.KeyGenerationAndSigning.treeNodeWithHash parameter seed LeanXmss.logLifetime 0
-    return (⟨root, parameter⟩, ⟨seed, parameter⟩) : OracleComp LeanXmss.HashSpec _)
+    return (⟨root, parameter⟩, ⟨seed, parameter, root⟩) : OracleComp LeanXmss.HashSpec _)
 
 theorem keygen_eq (secretKey : LeanXmss.SecretKey) :
     LeanXmss.KeyGenerationAndSigning.keygenWithHash secretKey =
@@ -2865,6 +2864,15 @@ theorem queryCount_realHash (parameter : PublicParameter) (domain : LeanXmss.Has
     (f := fun output => (pure (HashSig.truncateHash output) : OracleComp HashSpec HashSig.Digest))
     fun _ => QueryCount.pure _
   exact h
+
+theorem queryCount_messageDigest (parameter : HashSig.PublicParameter) (root : HashSig.Digest)
+    (key : LeanXmss.LeafIndex) (message : HashSig.Message) (randomness : HashSig.Randomizer) :
+    QueryCount (LeanXmss.Verification.messageDigestWithHash parameter root key message randomness :
+      OracleComp LeanXmss.HashSpec HashSig.Digest) 1 := by
+  unfold LeanXmss.Verification.messageDigestWithHash
+  exact (queryCount_oracleHash (LeanXmss.digestInput randomness parameter root message key)).bind
+    (f := fun output => (pure (HashSig.truncateHash output) : OracleComp HashSpec HashSig.Digest))
+    fun _ => QueryCount.pure _
 
 theorem queryCount_realChainWalk (parameter : PublicParameter)
     (key : LeanXmss.LeafIndex) (chain : ChainIndex) (start steps : Nat)
@@ -3005,7 +3013,7 @@ theorem realNode (h : Prepared seed d result cache) (level : Nat) (hlevel : leve
 theorem realKeygen (h : Prepared seed d result cache) :
     Resolves cache (Bridge.realKeygen seed)
       ((⟨result.1, d.parameter⟩ : LeanXmss.PublicKeyFields),
-        (⟨seed, d.parameter⟩ : LeanXmss.SchemeSeedKey)) := by
+        (⟨seed, d.parameter, result.1⟩ : LeanXmss.SchemeSeedKey)) := by
   unfold Bridge.realKeygen LeanXmss.Verification.thWithHash
   rw [bind_assoc]
   have hparam : cache (paramInput seed) = some d.param := h.prog_le (progCache_param seed d)
@@ -3132,7 +3140,7 @@ theorem erases_otsSignFrom (h : Prepared seed d result cache) (index : LeafIndex
         (some (toRealSig index
           (Concrete.precomputedSignWithEncoding (modelSecretKey d result) index randomness encoding))))
     (attempts trial : Nat) :
-    Erases cache ((LeanXmss.KeyGenerationAndSigning.otsSignFromWithHash d.parameter index seed
+    Erases cache ((LeanXmss.KeyGenerationAndSigning.otsSignFromWithHash d.parameter result.1 index seed
         message base attempts trial : OracleComp LeanXmss.HashSpec _) >>= K)
       (Option.map (toRealSig index) <$> (tableSignFrom base (modelSecretKey d result) index message
         attempts trial : OracleComp HashSpec (Option Signature))) := by
@@ -3165,7 +3173,8 @@ theorem erases_otsSignFrom (h : Prepared seed d result cache) (index : LeafIndex
 
 /-- The real signer erases to the table signer, its signatures translated. -/
 theorem erases_sign (h : Prepared seed d result cache) (index : LeafIndex) (message : Message) :
-    Erases cache (LeanXmss.KeyGenerationAndSigning.signWithHash ⟨seed, d.parameter⟩ index message :
+    Erases cache (LeanXmss.KeyGenerationAndSigning.signWithHash ⟨seed, d.parameter, result.1⟩ index
+        message :
         OracleComp LeanXmss.HashSpec (Option LeanXmss.SignatureFields))
       (Option.map (toRealSig index) <$> (tableSign d.rnd (modelSecretKey d result) index message :
         OracleComp HashSpec (Option Signature))) := by
@@ -3347,7 +3356,7 @@ theorem erases_oracles (h : Prepared seed d result cache)
     Erases (worldKnown cache)
       ((QueryImpl.ofLift LeanXmss.OracleWorld
         (WriterT (QueryLog LeanXmss.SigningOracleSpecFields) (OracleComp LeanXmss.OracleWorld)) +
-          LeanXmss.Security.signingOracle ⟨seed, d.parameter⟩) input).run
+          LeanXmss.Security.signingOracle ⟨seed, d.parameter, result.1⟩) input).run
       ((fun p => (p.1, p.2.map toRealEntry)) <$>
         (((forwardOracles + signingOracle (tableScheme d.rnd) (modelSecretKey d result)) ∘ₛ adversaryImpl)
           input).run) := by
@@ -3380,7 +3389,7 @@ theorem erases_oracles (h : Prepared seed d result cache)
 
 theorem erases_rest (h : Prepared seed d result cache) (adversary : LeanXmss.Security.Adversary) :
     Erases (worldKnown cache)
-      (realRest adversary ⟨result.1, d.parameter⟩ ⟨seed, d.parameter⟩)
+      (realRest adversary ⟨result.1, d.parameter⟩ ⟨seed, d.parameter, result.1⟩)
       (Seeded.gameRest (tableScheme d.rnd) (toModelAdversary adversary) (modelPublicKey d result)
         (modelSecretKey d result)) := by
   unfold realRest Seeded.gameRest toModelAdversary
@@ -3536,7 +3545,7 @@ theorem afterKeygen_budget (adversary : LeanXmss.Security.Adversary) (q : Nat)
   have hrun := run_countHashQueries_lift_of_resolves (c := realKeygen seed) (queryCount_realKeygen seed)
     h.realKeygen
   have hfirst := hashQueryBound_bind (realKeygen seed) (fun keys => realRest adversary keys.1 keys.2) cache
-    (q - 1) hprep (((⟨r.1, d.parameter⟩, ⟨seed, d.parameter⟩), keygenQueries - 1), cache)
+    (q - 1) hprep (((⟨r.1, d.parameter⟩, ⟨seed, d.parameter, r.1⟩), keygenQueries - 1), cache)
     (by rw [hrun]; simp)
   have hK : keygenQueries - 1 ≤ q - 1 := hfirst.1
   have hK' := keygenQueries_eq

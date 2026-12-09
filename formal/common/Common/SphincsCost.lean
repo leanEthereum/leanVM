@@ -1,6 +1,7 @@
 module
 
 public import Common.CostCombinators
+public import Common.TwoHash.CostCombinators
 public import Statement.LeanSphincs
 import Common.Codec
 import VCVio.EvalDist.List
@@ -13,14 +14,15 @@ import VCVio.EvalDist.List
 Bounds on every path (`QueryCostAtMost`, in calls of `π`) of the statement's leanSPHINCS over `π`:
 key generation (`keygen_cost`), the signer of one message, its WOTS+C counter search at the
 cap of `2^32` trials per layer included (`signFields_cost`), and the verifier
-(`verifyFields_cost`). Every addressed hash hashes at most `18 + 32 + 1296` bytes, so makes at most
-`10` calls (`addressedHash_cost`); the bounds are crude, and only serve to keep the whole game's
+(`verifyFields_cost`). Every addressed hash hashes at most `40 + 2304` bytes, so makes at most
+`18` calls (`addressedHash_cost`); a SHAKE256 call of `secrets` absorbs `72` bytes and squeezes
+`⌊(18 count - 1) / 136⌋` more blocks (`secrets_cost`); the bounds are crude, and only serve to keep the whole game's
 calls below `2^128` (`Common.SufCma.stronglyUnforgeable_of_romBoundAdv`).
 -/
 
 open OracleComp OracleSpec
-open HashSig (HashInput HashOutput Message littleEndianBytes chainLength winternitzBits
-  WinternitzDigit)
+open HashSig (HashInput HashOutput Message littleEndianBytes bigEndianBytes chainLength
+  winternitzBits WinternitzDigit)
 open HashSig.OverPermutation (sequenceFin keccakHash)
 
 namespace Common.SphincsCost
@@ -33,6 +35,7 @@ attribute [local irreducible] sequenceFin Sphincs.walkChain Sphincs.foldPath Lis
   KeyGenerationAndSigning.forsTreeOpen KeyGenerationAndSigning.keygenInternal
   KeyGenerationAndSigning.expandKey KeyGenerationAndSigning.signLayer
   KeyGenerationAndSigning.otsSignFrom KeyGenerationAndSigning.forsOpen
+  KeyGenerationAndSigning.secrets
 
 section Combinators
 
@@ -71,21 +74,25 @@ theorem sphincsFoldPath_cost (node : ℕ → ℕ → HashInput → OracleComp sp
 
 end Combinators
 
+/-- A value has `18` bytes. -/
+private theorem value_length (value : Digest) : (littleEndianBytes 18 value).length = 18 :=
+  HashSig.length_littleEndianBytes (n := 18) value
+
 /-- The payload of `n` hash values has `18 n` bytes. -/
 private theorem digestsPayload_length {n : ℕ} (digests : Fin n → Digest) :
     (digestsPayload digests).length = 18 * n := by
   have h : digestsPayload digests = (List.ofFn fun i ↦ littleEndianBytes 18 (digests i)).flatten :=
     congrArg List.flatten List.map_ofFn
   rw [h]
-  exact HashSig.length_flatten_ofFn_const _ fun _ ↦ HashSig.length_littleEndianBytes _ _
+  exact HashSig.length_flatten_ofFn_const _ fun _ ↦ value_length _
 
 /-- The permutation calls of an addressed hash. -/
-def thCost : ℕ := 10
+def thCost : ℕ := 18
 
 theorem addressedHashInput_length (publicSeed : PublicParameter) (address : Address)
     (payload : HashInput) :
-    (addressedHashInput publicSeed address payload).length = 50 + payload.length := by
-  simp [addressedHashInput, Address.toBytes, bigEndianBytes, littleEndianBytes]
+    (addressedHashInput publicSeed address payload).length = 40 + payload.length := by
+  simp [addressedHashInput, Address.toBytes, littleEndianBytes, bigEndianBytes]
   omega
 
 namespace Verification
@@ -93,18 +100,18 @@ namespace Verification
 open Sphincs.Verification
 
 theorem addressedHash_cost (publicSeed : PublicParameter) (address : Address) (payload : HashInput)
-    (h : payload.length ≤ 1296) :
+    (h : payload.length ≤ 2304) :
     QueryCostAtMost (addressedHash queryPermutation publicSeed address payload) permutationCallCost
       thCost := by
   unfold addressedHash
-  exact ((keccakHash_cost_le _ (k := 9) (by rw [addressedHashInput_length]; omega)).bind fun _ ↦
+  exact ((keccakHash_cost_le _ (k := 17) (by rw [addressedHashInput_length]; omega)).bind fun _ ↦
     isWeightBound_pure _ _ 0).mono (by simp [thCost])
 
 theorem chainWalk_cost (publicSeed : PublicParameter) (layer : Layer) (tree : TreeIndex)
     (leaf : TreeLeafIndex) (chainIndex : ChainIndex) (start steps : ℕ) (v : Digest) :
     QueryCostAtMost (chainWalk queryPermutation publicSeed layer tree leaf chainIndex start steps v)
       permutationCallCost (steps * thCost) :=
-  sphincsWalkChain_cost _ thCost (fun _ _ ↦ addressedHash_cost _ _ _ (by simp [littleEndianBytes]))
+  sphincsWalkChain_cost _ thCost (fun _ _ ↦ addressedHash_cost _ _ _ (by simp [value_length]))
     start steps v
 
 theorem recoverChain_cost (publicSeed : PublicParameter) (layer : Layer) (tree : TreeIndex)
@@ -125,7 +132,7 @@ theorem encode_cost (publicSeed : PublicParameter) (layer : Layer) (tree : TreeI
     QueryCostAtMost (encode queryPermutation publicSeed layer tree leaf message counter)
       permutationCallCost thCost := by
   unfold encode
-  exact ((addressedHash_cost _ _ _ (by simp [littleEndianBytes, bigEndianBytes])).bind fun _ ↦
+  exact ((addressedHash_cost _ _ _ (by simp [value_length, bigEndianBytes])).bind fun _ ↦
     isWeightBound_pure _ _ 0).mono (by simp)
 
 /-- The calls of a one-time leaf's recovery. -/
@@ -150,7 +157,7 @@ theorem treeFold_cost (publicSeed : PublicParameter) (layer : Layer) (tree : Tre
     QueryCostAtMost (treeFold queryPermutation publicSeed layer tree leaf path levels v)
       permutationCallCost (levels * thCost) :=
   sphincsFoldPath_cost _ thCost (fun _ _ _ _ ↦ addressedHash_cost _ _ _ (by
-    simp [nodePayload, littleEndianBytes])) _ _ levels v
+    simp [nodePayload, value_length])) _ _ levels v
 
 theorem layerHeight_le (layer : Layer) : layerHeight layer ≤ 10 := by
   unfold layerHeight
@@ -164,9 +171,9 @@ theorem forsTreeRecover_cost (publicSeed : PublicParameter) (index : Index)
     QueryCostAtMost (forsTreeRecover queryPermutation publicSeed index forsTree leaf opening)
       permutationCallCost forsTreeRecoverCost := by
   unfold forsTreeRecover forsLeafHash
-  exact (addressedHash_cost _ _ _ (by simp [littleEndianBytes])).bind fun _ ↦
+  exact (addressedHash_cost _ _ _ (by simp [value_length])).bind fun _ ↦
     sphincsFoldPath_cost _ thCost (fun _ _ _ _ ↦ addressedHash_cost _ _ _ (by
-      simp [nodePayload, littleEndianBytes])) _ _ _ _
+      simp [nodePayload, value_length])) _ _ _ _
 
 /-- The calls of the FORS key's recovery. -/
 def forsRecoverCost : ℕ := forsTreeCount * forsTreeRecoverCost + thCost
@@ -185,8 +192,8 @@ theorem messageDigest_cost (publicKey : Sphincs.PublicKeyFields) (randomizer : R
       permutationCallCost 2 := by
   unfold messageDigest messageDigestCall
   exact (QueryCostAtMost.bind (sequenceFin_cost 1 _ fun _ ↦ keccakHash_cost_le _ (k := 0)
-    (by simp [littleEndianBytes, bigEndianBytes])) fun _ ↦ isWeightBound_pure _ _ 0).mono
-      (by simp [digestCallCount])
+    (by simp [messageDigestInput, framedMessage, contextString, value_length, digestCallCount]; omega)) fun _ ↦
+      isWeightBound_pure _ _ 0).mono (by simp [digestCallCount])
 
 /-- The calls of one layer of the walk up the hypertree. -/
 def layerCost : ℕ := otsLeafCost + 10 * thCost
@@ -234,24 +241,33 @@ namespace KeyGenerationAndSigning
 open Sphincs.Verification Sphincs.KeyGenerationAndSigning Verification
 
 theorem expandKey_cost (secretSeed : SecretKey) :
-    QueryCostAtMost (expandKey queryPermutation secretSeed) permutationCallCost 2 := by
+    QueryCostAtMost (expandKey queryPermutation secretSeed) permutationCallCost 1 := by
   unfold expandKey
-  exact (QueryCostAtMost.bind (keccakHash_cost_le _ (k := 0) (by
-    simp [keyDerivationInput, seedTag])) fun _ ↦
-    QueryCostAtMost.bind (keccakHash_cost_le _ (k := 0) (by
-      simp [keyDerivationInput, seedTag])) fun _ ↦ isWeightBound_pure _ _ 0).mono
-    (by simp)
+  have hlen : (keyDerivationInput secretSeed).length = 72 := by
+    simp [keyDerivationInput, keyDerivationPrefix, seedTag, keysAddress, makeAddress,
+      Address.toBytes, bigEndianBytes]
+  exact ((Common.TwoHash.shake256_cost _ _).bind fun _ ↦ isWeightBound_pure _ _ 0).mono
+    (by rw [hlen])
 
-theorem prf_cost (key : ExpandedKey) (domain : KeygenDomain) :
-    QueryCostAtMost (prf queryPermutation key domain) permutationCallCost thCost :=
-  addressedHash_cost _ _ _ (by simp)
+/-- The calls of `count` secrets: one SHAKE256 call, its `72` bytes one block, then
+`⌊(18 count - 1) / 136⌋` more blocks. -/
+def secretsCost (count : ℕ) : ℕ := 1 + (18 * count - 1) / 136
+
+theorem secrets_cost (key : ExpandedKey) (domain : KeygenDomain) (count : ℕ) :
+    QueryCostAtMost (secrets queryPermutation key domain count) permutationCallCost
+      (secretsCost count) := by
+  unfold secrets
+  have h := Common.TwoHash.shake256_cost (addressedHashInput key.publicSeed
+    (keygenDomainFields domain) key.secretSeed.bytes.toList) (18 * count)
+  rw [addressedHashInput_length, Vector.length_toList] at h
+  exact (isWeightBound_map _ h).mono (by simp [secretsCost])
 
 theorem prfMessage_cost (secretPrfKey : HashOutput) (optionalRandomness : Digest) (message : Message) :
     QueryCostAtMost (prfMessage queryPermutation secretPrfKey optionalRandomness message)
       permutationCallCost 1 := by
   unfold prfMessage
   exact ((keccakHash_cost_le _ (k := 0) (by
-    simp [framedMessage, contextString, seedTag, littleEndianBytes])).bind fun _ ↦
+    simp [framedMessage, contextString, littleEndianBytes])).bind fun _ ↦
     isWeightBound_pure _ _ 0).mono le_rfl
 
 /-- Merkle levels over at most `L` nodes make at most `L` node hashes per level. -/
@@ -277,13 +293,13 @@ theorem merkleLevelsFrom_cost (node : ℕ → ℕ → HashInput → OracleComp R
       isWeightBound_pure _ _ 0).mono (by simp)
 
 /-- The calls of a one-time key's secrets. -/
-def otsSecretsCost : ℕ := chainCount * thCost
+def otsSecretsCost : ℕ := secretsCost chainCount
 
 theorem otsSecrets_cost (key : ExpandedKey) (layer : Layer) (tree : TreeIndex)
     (leaf : TreeLeafIndex) :
     QueryCostAtMost (otsSecrets queryPermutation key layer tree leaf) permutationCallCost
       otsSecretsCost :=
-  sequenceFin_cost _ _ fun _ ↦ prf_cost _ _
+  secrets_cost _ _ _
 
 /-- The calls of a one-time key's leaf. -/
 def otsPublicLeafCost : ℕ := otsSecretsCost + (chainCount * (3 * thCost) + thCost)
@@ -348,11 +364,11 @@ theorem treeLevels_cost (key : ExpandedKey) (layer : Layer) (tree : TreeIndex) :
   have hl' : leaves.length ≤ 2 ^ 10 :=
     (List.length_of_mem_support_mapM _ _ leaves hl).trans_le (by rw [List.length_range]; exact hp)
   exact (merkleLevelsFrom_cost _ thCost (fun _ _ _ _ ↦ addressedHash_cost _ _ _ (by
-    simp [nodePayload, littleEndianBytes])) _ _ 0 leaves hl').mono
+    simp [nodePayload, value_length])) _ _ 0 leaves hl').mono
     (Nat.mul_le_mul_right _ hh)
 
 /-- The calls of one FORS tree, built once. -/
-def forsTreeOpenCost : ℕ := 2 ^ forsTreeHeight * thCost +
+def forsTreeOpenCost : ℕ := secretsCost (2 ^ forsTreeHeight) +
   (2 ^ forsTreeHeight * thCost + forsTreeHeight * (2 ^ forsTreeHeight * thCost))
 
 theorem forsTreeOpen_cost (key : ExpandedKey) (index : Index) (forsTree : ForsTreeIndex)
@@ -360,14 +376,14 @@ theorem forsTreeOpen_cost (key : ExpandedKey) (index : Index) (forsTree : ForsTr
     QueryCostAtMost (forsTreeOpen queryPermutation key index forsTree leaf) permutationCallCost
       forsTreeOpenCost := by
   unfold forsTreeOpen merkleLevels
-  refine ((mapM_cost _ _ (fun _ ↦ prf_cost _ _) _).bind fun secrets ↦ ?_).mono
-    (by simp only [List.length_range, forsTreeOpenCost]; exact le_rfl)
+  refine ((secrets_cost _ _ _).bind fun secrets ↦ ?_).mono
+    (by simp only [forsTreeOpenCost]; exact le_rfl)
   refine (QueryCostAtMost.bind_of_support (mapM_cost _ thCost (fun _ ↦ addressedHash_cost _ _ _
-    (by simp [littleEndianBytes])) _) fun leaves hl ↦ ?_).mono (by rw [List.length_range])
+    (by simp [value_length])) _) fun leaves hl ↦ ?_).mono (by rw [List.length_range])
   have hl' : leaves.length ≤ 2 ^ forsTreeHeight :=
     (List.length_of_mem_support_mapM _ _ leaves hl).trans_le (by rw [List.length_range])
   exact ((merkleLevelsFrom_cost _ thCost (fun _ _ _ _ ↦ addressedHash_cost _ _ _ (by
-    simp [nodePayload, littleEndianBytes])) _ _ 0 leaves hl').bind fun _ ↦
+    simp [nodePayload, value_length])) _ _ 0 leaves hl').bind fun _ ↦
     isWeightBound_pure _ _ 0).mono (by simp)
 
 /-- The calls of the FORS instance. -/
@@ -383,7 +399,7 @@ theorem forsOpen_cost (key : ExpandedKey) (index : Index) (leaves : ForsTreeInde
     (by simp [forsOpenCost])
 
 /-- Key generation's calls. -/
-def keygenCost : ℕ := 2 + treeLevelsCost
+def keygenCost : ℕ := 1 + treeLevelsCost
 
 theorem keygenInternal_cost (key : ExpandedKey) :
     QueryCostAtMost (keygenInternal queryPermutation key) permutationCallCost treeLevelsCost := by
@@ -417,7 +433,7 @@ theorem signLayer_cost (key : ExpandedKey) (top : List (List Digest)) (index : I
     · exact QueryCostAtMost.bind (treeLevels_cost _ _ _) fun _ ↦ isWeightBound_pure _ _ 0
 
 /-- A signing request's calls. -/
-def signCost : ℕ := 2 + (treeLevelsCost + (1 + (2 + (forsOpenCost + 3 * signLayerCost))))
+def signCost : ℕ := 1 + (treeLevelsCost + (1 + (2 + (forsOpenCost + 3 * signLayerCost))))
 
 theorem signFields_cost (secretKey : SecretKey) (message : Message) :
     QueryCostAtMost (signFields queryPermutation secretKey message) permutationCallCost
@@ -446,7 +462,7 @@ open KeyGenerationAndSigning Verification
 stay below `2^128` permutation calls. -/
 theorem total_le : keygenCost + signatureLimit * signCost + verifyCost ≤ 2 ^ 128 := by
   simp only [keygenCost, signCost, signLayerCost, otsSignCost, treeLevelsCost, otsPublicLeafCost,
-    otsSecretsCost, openCost, forsOpenCost, forsTreeOpenCost, verifyCost, forsRecoverCost,
+    otsSecretsCost, secretsCost, openCost, forsOpenCost, forsTreeOpenCost, verifyCost, forsRecoverCost,
     forsTreeRecoverCost, layerCost, otsLeafCost, thCost, signatureLimit, chainCount,
     encodingAttemptLimit, forsTreeCount, forsTreeHeight, layerCount]
   norm_num

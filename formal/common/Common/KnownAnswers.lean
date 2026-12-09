@@ -13,7 +13,7 @@ For the known-answer tools; each gives `none` on bytes of the wrong length.
 private def vector? (n : Nat) (bytes : List UInt8) : Option (Vector UInt8 n) :=
   if h : bytes.length = n then some ⟨bytes.toArray, by simpa using h⟩ else none
 
-/-- A message of 32 bytes. -/
+/-- A message of 36 bytes. -/
 public def HashSig.Message.ofBytes? (bytes : List UInt8) : Option HashSig.Message :=
   (vector? _ bytes).map .mk
 

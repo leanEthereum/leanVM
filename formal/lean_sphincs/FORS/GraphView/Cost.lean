@@ -285,20 +285,20 @@ open Concrete Completeness
 
 attribute [local instance] Classical.propDecidable
 
-def atFields (parameter : PublicParameter) (input : HashInput) (fields : TweakFields) : Prop :=
-  ∃ payload, input = bytesLE 18 parameter ++ fieldBytes fields ++ payload
+def atFields (parameter : PublicParameter) (input : HashInput) (fields : Adrs) : Prop :=
+  ∃ payload, input = bytesLE 18 parameter ++ adrsBytes fields ++ payload
 
 theorem atFields_unique (parameter : PublicParameter) (input : HashInput)
-    {left right : TweakFields} (hl : atFields parameter input left)
+    {left right : Adrs} (hl : atFields parameter input left)
     (hr : atFields parameter input right) : left = right := by
   obtain ⟨l, hl⟩ := hl
   obtain ⟨r, hr⟩ := hr
   exact (fieldInput_injective (hl.symm.trans hr)).1
 
-noncomputable def parseFields (parameter : PublicParameter) (input : HashInput) : Option TweakFields :=
+noncomputable def parseFields (parameter : PublicParameter) (input : HashInput) : Option Adrs :=
   if h : ∃ fields, atFields parameter input fields then some h.choose else none
 
-theorem parseFields_some_iff (parameter : PublicParameter) (input : HashInput) (fields : TweakFields) :
+theorem parseFields_some_iff (parameter : PublicParameter) (input : HashInput) (fields : Adrs) :
     parseFields parameter input = some fields ↔ atFields parameter input fields := by
   rw [parseFields]
   split
@@ -321,7 +321,7 @@ structure Entry where
   canonicalInput : Option HashInput
   value : Digest
 
-abbrev Table := TweakFields → Option Entry
+abbrev Table := Adrs → Option Entry
 
 noncomputable def targets (parameter : PublicParameter) (table : Table) (input : HashInput) : Finset Digest :=
   match parseFields parameter input with
@@ -337,7 +337,7 @@ theorem targets_at_entry (parameter : PublicParameter) (table : Table) (domain :
   simp only [targets, parseFields_tweakable, hentry]
 
 theorem canonical_input_excluded (parameter : PublicParameter) (table : Table) (input : HashInput)
-    (fields : TweakFields) (entry : Entry) (hfields : atFields parameter input fields)
+    (fields : Adrs) (entry : Entry) (hfields : atFields parameter input fields)
     (hentry : table fields = some entry) (hcanonical : entry.canonicalInput = some input) :
     targets parameter table input = ∅ := by
   simp only [targets, (parseFields_some_iff parameter input fields).2 hfields, hentry,
@@ -380,7 +380,7 @@ def canonicalGraphInput (parameter : PublicParameter)
     (ftsSecret : ForsSecrets)
     (position : Position) (labels : CanonicalGraphLabels) : HashInput :=
   tweakableHashInput parameter position.domain
-    ((canonicalGraphSlots otsSecret ftsSecret labels position).flatMap (bytesLE 18))
+    ((canonicalGraphSlots otsSecret ftsSecret labels position).flatMap valueBytes)
 
 variable (parameter : PublicParameter)
   (otsSecret : Layer → TreeIndex → LeafIndex → ChainIndex → Digest)
@@ -399,7 +399,7 @@ theorem canonicalGraphInput_congr (position : Position) (left right : CanonicalG
       canonicalGraphInput parameter otsSecret ftsSecret position right := by
   have hmap := List.map_congr_left hchildren
   apply congrArg (fun values : List Digest =>
-    tweakableHashInput parameter position.domain (values.flatMap (bytesLE 18)))
+    tweakableHashInput parameter position.domain (values.flatMap valueBytes))
   cases position <;> simp only [canonicalGraphSlots] <;>
     first | exact hmap | (split_ifs <;> first | rfl | exact hmap)
 
@@ -949,8 +949,8 @@ end
 
 set_option backward.isDefEq.respectTransparency false
 
-/-! Every hash input of the honest algorithms and of the verifier has at most 2086 bytes (the largest,
-a one-time leaf of 72 chain ends, has 1346). Longer adversarial inputs never meet honest work, which
+/-! Every hash input of the honest algorithms and of the verifier has at most 1336 bytes (the largest,
+a one-time leaf of 72 chain ends, has 1336). Longer adversarial inputs never meet honest work, which
 lets them be simulated privately. -/
 
 open OracleComp OracleSpec
@@ -963,9 +963,9 @@ open Concrete
 
 attribute [local irreducible] digestAttemptLimit encodingAttemptLimit
 
-/-- A bound on the honest inputs: 18 parameter bytes, 32 address bytes and a payload of at most 2036
+/-- A bound on the honest inputs: 18 parameter bytes, 22 address bytes and a payload of at most 1296
 bytes. -/
-def bound : Nat := 2086
+def bound : Nat := 1336
 
 def IsShort (input : HashInput) : Prop := input.length ≤ bound
 
@@ -997,7 +997,7 @@ theorem Only.query {input : HashInput} (h : IsShort input) :
   exact absurd h hlong
 
 theorem Only.tweakableHash (parameter : PublicParameter) (domain : HashDomain)
-    (payload : HashInput) (h : payload.length ≤ 2036) :
+    (payload : HashInput) (h : payload.length ≤ 1296) :
     Only (Concrete.tweakableHash parameter domain payload : OracleComp HashSpec Digest) := by
   unfold Concrete.tweakableHash
   refine Only.bind (Only.query ?_) (fun _ => Only.pure' _)
@@ -1039,19 +1039,19 @@ theorem Only.chainWalk (parameter : PublicParameter) (lay : Layer) (tree : TreeI
       refine Only.bind (Only.chainWalk parameter lay tree leaf chainIdx start steps value) ?_
       intro previous
       split
-      · exact Only.tweakableHash _ _ _ (by rw [bytesLE_length]; omega)
+      · exact Only.tweakableHash _ _ _ (by rw [valueBytes_length]; omega)
       · exact Only.pure' _
 
 theorem Only.leafHash (parameter : PublicParameter) (lay : Layer) (tree : TreeIndex)
     (leaf : LeafIndex) (endpoints : ChainIndex → Digest) :
     Only (Concrete.leafHash parameter lay tree leaf endpoints : OracleComp HashSpec Digest) :=
-  Only.tweakableHash _ _ _ (by rw [leafPayload_length]; omega)
+  Only.tweakableHash _ _ _ (leafPayload_length _).le
 
-/-- A layer's message is at most 1024 bytes (it is an 18-byte root). -/
-def ShortMessage (message : HashInput) : Prop := message.length ≤ 1024
+/-- A layer's message is 18 bytes: a root. -/
+def ShortMessage (message : HashInput) : Prop := message.length = 18
 
 theorem shortMessage_root (root : Digest) : ShortMessage (rootPayload root) := by
-  unfold ShortMessage rootPayload; rw [bytesLE_length]; omega
+  unfold ShortMessage rootPayload; rw [valueBytes_length]
 
 theorem Only.encode (parameter : PublicParameter) (lay : Layer) (tree : TreeIndex)
     (leaf : LeafIndex) (message : HashInput) (hmsg : ShortMessage message) (counter : Counter) :
@@ -1090,7 +1090,7 @@ theorem Only.treeFold (parameter : PublicParameter) (lay : Layer) (tree : TreeIn
 theorem Only.forsLeafHash (parameter : PublicParameter) (index : Index) (κ : FTree) (leaf : FLeaf)
     (secret : Digest) :
     Only (Concrete.forsLeafHash parameter index κ leaf secret : OracleComp HashSpec Digest) :=
-  Only.tweakableHash _ _ _ (by rw [bytesLE_length]; omega)
+  Only.tweakableHash _ _ _ (by rw [valueBytes_length]; omega)
 
 theorem Only.forsFold (parameter : PublicParameter) (index : Index) (κ : FTree) (leaf : FLeaf)
     (path : Fin forsHeight → Digest) :
@@ -1124,6 +1124,7 @@ theorem Only.messageDigestCall (parameter : PublicParameter) (root : Digest) (me
       OracleComp HashSpec HashOutput) := by
   unfold Concrete.messageDigestCall
   apply Only.query
+  have := digestCall_lt call
   simp only [IsShort, bound, messageDigestInput_length]
   omega
 
@@ -1393,7 +1394,7 @@ theorem seedHit_unique {input : HashInput} {seed seed' : MasterSeed}
   · exact (keygenInput_injective heq.symm).2.2
   · exact absurd heq (keySeedInput_ne_keygenHashInput _ _ _ _ _)
   · exact absurd heq.symm (keySeedInput_ne_keygenHashInput _ _ _ _ _)
-  · exact (Vector.toList_inj.mp (List.append_cancel_left (List.append_inj' heq rfl).1)).symm
+  · exact (Vector.toList_inj.mp (List.append_inj' heq (by simp)).2).symm
 
 /-- Exact logical parser for seed inputs. Invalid inputs produce `none`; valid inputs produce the
 unique seed whose 32-byte little-endian serialization they carry. -/
@@ -1594,13 +1595,13 @@ theorem programCache_agreeOutside (base : QueryCache HashSpec) (seed : MasterSee
 
 /-- The concrete verifier never touches a programmed entry. -/
 theorem programCache_verifier (base : QueryCache HashSpec) (seed : MasterSeed) (material : Material)
-    (p : PublicParameter) (domain : HashDomain) (payload : HashInput) :
+    (p : PublicParameter) (domain : HashDomain) (payload : HashInput) (hpayload : payload.length ≠ 25) :
     programCache base seed material (tweakableHashInput p domain payload) =
       base (tweakableHashInput p domain payload) := by
   apply programCache_agreeOutside
   rintro (⟨p', domain', heq⟩ | ⟨index, heq⟩)
   · exact keygenInput_ne_hashInput p' p domain' domain seed payload heq
-  · exact keySeedInput_ne_tweakableHashInput seed index p domain payload heq
+  · exact keySeedInput_ne_tweakableHashInput seed index p domain hpayload heq
 
 /-- An answer function extends the complete prepared table. -/
 def PreparedAgreement (f : QueryImpl HashSpec Id) (seed : MasterSeed) (material : Material) : Prop :=
@@ -1855,11 +1856,11 @@ open Concrete Completeness TargetAssignment
 attribute [local instance] Classical.propDecidable
 attribute [local irreducible] canonicalGraphInput canonicalGraphSlots
 
-noncomputable def positionAt (fields : TweakFields) : Option Position :=
+noncomputable def positionAt (fields : Adrs) : Option Position :=
   @dite (Option Position) (∃ position : Position, hashDomainFields position.domain = fields)
     (Classical.propDecidable _) (fun h => some h.choose) (fun _ => none)
 
-theorem positionAt_some_iff (fields : TweakFields) (position : Position) :
+theorem positionAt_some_iff (fields : Adrs) (position : Position) :
     positionAt fields = some position ↔ hashDomainFields position.domain = fields := by
   rw [positionAt]
   split
@@ -1912,8 +1913,8 @@ theorem referenceTable_boundary (active : Position → Prop) (boundary : Positio
 /-- Preparation starts with no structural addresses populated; seed material satisfies this
 because its serialized domain tags are disjoint. -/
 def FreshStructural (cache : QueryCache HashSpec) : Prop :=
-  ∀ (position : Position) (payload : HashInput),
-    cache (tweakableHashInput parameter position.domain payload) = none
+  ∀ (position : Position) (values : List Digest),
+    cache (tweakableHashInput parameter position.domain (values.flatMap valueBytes)) = none
 
 omit parameter otsSecret ftsSecret in
 theorem query_cache_origin (queried input : HashInput) (cache : QueryCache HashSpec)
@@ -1965,8 +1966,9 @@ theorem hash_cache_origin {α : Type} (oa : OracleComp HashSpec α)
 /-- All programmed seed material is disjoint from structural graph addresses. -/
 theorem material_freshStructural (seed : MasterSeed) (material : SeedModel.Material) :
     FreshStructural parameter (SeedModel.programCache ∅ seed material) := by
-  intro position payload
-  exact SeedModel.programCache_verifier ∅ seed material parameter position.domain payload
+  intro position values
+  exact SeedModel.programCache_verifier ∅ seed material parameter position.domain _
+    (by rw [flatMap_valueBytes_length]; omega)
 
 end FORS.Security.Graph
 end
@@ -2789,7 +2791,7 @@ theorem leaf_input (lay : Layer) (tree : TreeIndex) (leaf : LeafIndex)
   unfold canonicalGraphInput canonicalGraphSlots
   simp only [Position.children, Position.domain, List.map_ofFn]
   congr 1
-  apply congrArg (fun values : List Digest => values.flatMap (bytesLE 18))
+  apply congrArg (fun values : List Digest => values.flatMap valueBytes)
   apply congrArg List.ofFn
   funext chain
   simp only [Function.comp_apply]
@@ -3097,7 +3099,7 @@ theorem chain_input (lay : Layer) (tree : TreeIndex) (leaf : LeafIndex)
     canonicalGraphInput parameter (otsSecrets f parameter seed) (ftsSecrets f parameter seed)
       (.chain lay tree leaf chain step) labels =
     tweakableHashInput parameter (.chain lay tree leaf chain step)
-      (bytesLE 18 (Chain.honestChain f parameter lay tree leaf chain
+      (valueBytes (Chain.honestChain f parameter lay tree leaf chain
         (otsSecrets f parameter seed lay tree leaf chain) step.val)) := by
   obtain ⟨step, hstep⟩ := step
   cases step with
@@ -3350,7 +3352,7 @@ theorem fleaf_input (leaf : FLeaf) :
     canonicalGraphInput parameter (otsSecrets f parameter seed) (ftsSecrets f parameter seed)
       (.fleaf index κ leaf) labels =
     tweakableHashInput parameter (.forsLeaf index κ leaf)
-      (bytesLE 18 (Completeness.forsSecretValue f parameter index κ seed leaf)) := by
+      (valueBytes (Completeness.forsSecretValue f parameter index κ seed leaf)) := by
   simp only [canonicalGraphInput, canonicalGraphSlots, Position.domain, ftsSecrets,
     List.flatMap_cons, List.flatMap_nil, List.append_nil]
 
@@ -3415,7 +3417,7 @@ theorem fors_key_value :
   unfold canonicalGraphInput canonicalGraphSlots
   simp only [Position.children, Position.domain, List.map_ofFn, rootsPayload]
   congr 1
-  apply congrArg (fun values : List Digest => values.flatMap (bytesLE 18))
+  apply congrArg (fun values : List Digest => values.flatMap valueBytes)
   apply congrArg List.ofFn
   funext κ'
   simp only [Function.comp_apply, Completeness.rootValue]
@@ -3868,7 +3870,7 @@ def candidateActive (parameter : PublicParameter) (address : Address) : Prop :=
   PrunedGraph.active parameter address.position
 
 def input (parameter : PublicParameter) (query : Address × Digest) : HashInput :=
-  tweakableHashInput parameter query.1.position.domain (bytesLE 18 query.2)
+  tweakableHashInput parameter query.1.position.domain (valueBytes query.2)
 
 theorem input_injective (parameter : PublicParameter) : Function.Injective (input parameter) := by
   intro left right heq
@@ -3880,7 +3882,7 @@ theorem input_injective (parameter : PublicParameter) : Function.Injective (inpu
     cases hleft : left.1 <;> cases hright : right.1 <;>
       simp only [hleft, hright, Address.position, Position.chain.injEq,
         Position.fleaf.injEq, reduceCtorEq] at hposition <;> simp_all
-  exact Prod.ext haddress (bytesLE_injective hpayload)
+  exact Prod.ext haddress (valueBytes_injective hpayload)
 
 noncomputable def parse (parameter : PublicParameter) (active : Address → Prop) (bytes : HashInput) :
     Option (Address × Digest) :=

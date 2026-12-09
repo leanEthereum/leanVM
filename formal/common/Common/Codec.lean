@@ -230,17 +230,17 @@ public theorem digestsPayload_digestsOfPayload {n : Nat} {bytes : List UInt8}
 /-! ## A message as a number -/
 
 /-- The bytes of a value's message are the value's little-endian bytes. -/
-public theorem Message.ofValue_bytes (value : BitVec 256) :
-    (Message.ofValue value).bytes.toList = littleEndianBytes 32 value :=
-  toList_ofFn_getD _ _ (length_littleEndianBytes 32 value)
+public theorem Message.ofValue_bytes (value : BitVec 288) :
+    (Message.ofValue value).bytes.toList = littleEndianBytes 36 value :=
+  toList_ofFn_getD _ _ (length_littleEndianBytes 36 value)
 
 /-- A message's value's little-endian bytes are the message's bytes. -/
 public theorem Message.littleEndianBytes_value (message : Message) :
-    littleEndianBytes 32 message.value = message.bytes.toList :=
+    littleEndianBytes 36 message.value = message.bytes.toList :=
   littleEndianBytes_ofLittleEndianBytes Vector.length_toList
 
 /-- The value of a value's message is the value. -/
-@[simp] public theorem Message.value_ofValue (value : BitVec 256) :
+@[simp] public theorem Message.value_ofValue (value : BitVec 288) :
     (Message.ofValue value).value = value := by
   rw [Message.value, Message.ofValue_bytes, ofLittleEndianBytes_littleEndianBytes]
 

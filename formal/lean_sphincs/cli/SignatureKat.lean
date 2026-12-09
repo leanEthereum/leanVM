@@ -74,14 +74,16 @@ def verify (publicKey : PublicKey) (message : Message) (signature : LeanXmss.Sig
   (Verification.verify (m := StateM Unit) keccak publicKey message signature).run' ()
 
 /-- The public parameter of the secret key, and its one-time signature of `message` at
-`leafIndex`: the randomizer and the chain values. -/
-def oneTime (secretKey : LeanXmss.SecretKey) (leafIndex : LeafIndex) (message : Message) :
+`leafIndex` under the root `root`: the randomizer and the chain values. -/
+def oneTime (secretKey : LeanXmss.SecretKey) (root : Digest) (leafIndex : LeafIndex)
+    (message : Message) :
     PublicParameter × Option (Randomizer × List Digest) :=
   (do
     let seed ← schemeSeedOf (m := StateM Unit) keccak secretKey
     let parameter ← KeyGenerationAndSigning.publicParameterOf (m := StateM Unit) keccak seed
     let signed ←
-      KeyGenerationAndSigning.otsSign (m := StateM Unit) keccak parameter leafIndex seed message
+      KeyGenerationAndSigning.otsSign (m := StateM Unit) keccak parameter root leafIndex seed
+        message
     return (parameter, signed.map fun signed => (signed.1, List.ofFn signed.2)) :
       StateM Unit (PublicParameter × Option (Randomizer × List Digest))).run' ()
 
@@ -132,7 +134,8 @@ def xmssKnownAnswer (path : System.FilePath) : IO Bool := do
     | IO.println "xmss known_answer: no signature"; return false
   let verifyOk := Xmss.verify publicKey message signature
   let fields := signature.fields
-  let (parameter, signed) := Xmss.oneTime secretKey fields.leafIndex message
+  let (parameter, signed) :=
+    Xmss.oneTime secretKey publicKey.fields.root fields.leafIndex message
   let parameterOk := parameter == publicKey.fields.parameter
   let oneTimeOk :=
     signed == some (fields.randomizer, List.ofFn fields.chainValues)
