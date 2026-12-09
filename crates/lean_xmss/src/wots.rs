@@ -185,7 +185,7 @@ pub fn wots_leaf(
 
 /// Each chain's end, from the value at its digit's position.
 #[cfg(not(feature = "std"))]
-fn chain_ends(pp: &PublicParam, e: LeafIndex, x: &[u8; V], values: &[Digest; V]) -> [Digest; V] {
+pub(crate) fn chain_ends(pp: &PublicParam, e: LeafIndex, x: &[u8; V], values: &[Digest; V]) -> [Digest; V] {
     core::array::from_fn(|i| {
         let start = x[i] as usize;
         chain(pp, e, i, start, CHAIN_LEN - 1 - start, values[i])
@@ -195,7 +195,7 @@ fn chain_ends(pp: &PublicParam, e: LeafIndex, x: &[u8; V], values: &[Digest; V])
 /// Each chain's end, from the value at its digit's position: as [`chain`] computes it, each step one batch over the
 /// chains still running.
 #[cfg(feature = "std")]
-fn chain_ends(pp: &PublicParam, e: LeafIndex, x: &[u8; V], values: &[Digest; V]) -> [Digest; V] {
+pub(crate) fn chain_ends(pp: &PublicParam, e: LeafIndex, x: &[u8; V], values: &[Digest; V]) -> [Digest; V] {
     let mut ends = *values;
     for from in 0..CHAIN_LEN - 1 {
         let running: Vec<usize> = (0..V).filter(|&i| usize::from(x[i]) <= from).collect();
@@ -251,22 +251,6 @@ pub(crate) mod tests {
             .unwrap()
     }
 
-    /// The trials of `message`'s digest under key `e` of [`least_trial_key`] that are codewords, from the least one to
-    /// the end of its batch.
-    fn admissible_in_first_batch(message: &Message) -> (u64, Vec<u64>) {
-        let (sk_prf, pp, root, e) = least_trial_key();
-        let base = first_randomizer(&sk_prf, &pp, e, message);
-        let admissible =
-            |c: &u64| codeword(&message_digest(&randomizer_plus(&base, *c), &pp, &root, e, message)).is_some();
-        let (least, x) = least_trial(&digest_input(&[0; RANDOMIZER_LEN], &pp, &root, e, message), &base).unwrap();
-        assert_eq!(
-            codeword(&message_digest(&randomizer_plus(&base, least), &pp, &root, e, message)),
-            Some(x)
-        );
-        let batch_end = (least / GRIND_BATCH as u64 + 1) * GRIND_BATCH as u64;
-        (least, (least..batch_end).filter(admissible).collect())
-    }
-
     fn least_trial_key() -> (SkPrf, PublicParam, Digest, LeafIndex) {
         let (pp, sk_prf) = key_values(&[7; 32], &(0..=u32::MAX));
         (sk_prf, pp, [0x5a; N], 5)
@@ -281,27 +265,23 @@ pub(crate) mod tests {
     /// The signer takes the least admissible trial, for a message whose next admissible trial is in the same batch.
     #[test]
     fn sign_takes_the_least_trial() {
-        const MESSAGE: u32 = LEAST_TRIAL_MESSAGE;
-        let message = least_trial_message(MESSAGE);
-        let (least, admissible) = admissible_in_first_batch(&message);
+        let (sk_prf, pp, root, e) = least_trial_key();
+        let message = least_trial_message(2571);
+        let base = first_randomizer(&sk_prf, &pp, e, &message);
+        let trial = |c: u64| codeword(&message_digest(&randomizer_plus(&base, c), &pp, &root, e, &message));
+        let (least, x) = least_trial(&digest_input(&[0; RANDOMIZER_LEN], &pp, &root, e, &message), &base).unwrap();
+        assert_eq!(trial(least), Some(x));
+        assert!((0..least).all(|c| trial(c).is_none()));
+        let batch_end = (least / GRIND_BATCH as u64 + 1) * GRIND_BATCH as u64;
         assert!(
-            admissible.len() >= 2 && admissible[0] == least,
+            (least + 1..batch_end).any(|c| trial(c).is_some()),
             "two codewords in one batch"
         );
-        let (sk_prf, pp, root, e) = least_trial_key();
-        let base = first_randomizer(&sk_prf, &pp, e, &message);
         assert_eq!(
             wots_sign(&pp, &root, &[7; 32], &sk_prf, e, &message).unwrap().0,
             randomizer_plus(&base, least)
         );
-        // No trial below the least is admissible.
-        let admissible =
-            |c: u64| codeword(&message_digest(&randomizer_plus(&base, c), &pp, &root, e, &message)).is_some();
-        assert!(!(0..least).any(admissible));
     }
-
-    /// The fixture of [`sign_takes_the_least_trial`].
-    const LEAST_TRIAL_MESSAGE: u32 = 2571;
 
     /// The first randomizer binds the leaf index: one key's first randomizers of one message at two leaf indices
     /// differ.
