@@ -16,8 +16,8 @@
 
 use crate::cpu::{Jrow, Memory, Op, Rows, Trace};
 use crate::leaf::BusForm;
-use crate::leaf::Coord::{self, Col, Const, GCol, Prod};
-use primitives::field::{F64, F128, mul_by_g};
+use crate::leaf::Coord::{self, Col, Const, Prod, Scaled};
+use primitives::field::{F64, F128};
 use primitives::hash::STATE_LANES;
 use std::mem::MaybeUninit;
 use std::sync::atomic::{AtomicUsize, Ordering::Relaxed};
@@ -33,158 +33,46 @@ const fn consecutive<const N: usize>(first: usize) -> [usize; N] {
     c
 }
 
-// ---- the identities ----------------------------------------------------------
-//
-// EVERY identity is `K`-valued, like the columns it reads and like the bus
-// coordinates (§sec:air). A relation between machine WORDS is therefore written out
-// lane by lane, with the tower multiplication unrolled by hand ([`TOWER_LANES`]),
-// rather than assembled into one `E` equation.
-
-/// The tower product `x·y` in `E = K[y]/(y²+x·y+1)` as two lane sums: lane `i` is
-/// `Σ g^e·x_j·y_k` over `(j, k, e)` in `TOWER_LANES[i]`, so `c0 = x0y0 + x1y1` and
-/// `c1 = x0y1 + x1y0 + g·x1y1`; written once here for `MUL`'s result coordinate
-/// ([`arith_result`]) and the test that pins it against the field.
-const TOWER_LANES: [&[(usize, usize, u32)]; 2] = [&[(0, 0, 0), (1, 1, 0)], &[(0, 1, 0), (1, 0, 0), (1, 1, 1)]];
-
-/// One lane of the tower product, in the columns' own field. Only the test that
-/// checks [`TOWER_LANES`] against the field needs it: `MUL`'s result rides the bus
-/// as a coordinate ([`arith_result`]), and `JUMP`'s condition is `K`-valued, so no
-/// identity assembles a tower product any more.
-#[cfg(test)]
-fn tower_lane(lane: usize, x: [F64; 2], y: [F64; 2]) -> F64 {
-    TOWER_LANES[lane]
-        .iter()
-        .map(|&(j, k, e)| g_pow(e as usize) * x[j] * y[k])
-        .sum()
-}
-
 // ---- shared bus vocabulary ---------------------------------------------------
 
-/// `g^k` at compile time (`g = x`, so repeated `mul_by_g` from `g^0 = 1`).
-const fn g_pow(k: usize) -> F64 {
-    let mut acc = F64::ONE;
-    let mut i = 0;
-    while i < k {
-        acc = mul_by_g(acc);
-        i += 1;
-    }
-    acc
+// Domain separators (coordinate 0 of every bus tuple), the verifier's.
+pub(crate) const SEP_STATE: F64 = F64(verifier::layout::SEP_STATE.c0);
+pub(crate) const SEP_MEM: F64 = F64(verifier::layout::SEP_MEM.c0);
+pub(crate) const SEP_BYTECODE: F64 = F64(verifier::layout::SEP_BYTECODE.c0);
+
+// ---- flushes ----------------------------------------------------------------
+
+/// Each table's push and pull tuples in local columns: the verifier's (`verifier::layout::tables`), each coordinate the
+/// form it is.
+pub(crate) fn flushes() -> Vec<[Vec<Vec<Coord>>; 2]> {
+    let coords = |tuples: &[Vec<verifier::layout::Form>]| -> Vec<Vec<Coord>> {
+        tuples.iter().map(|tuple| tuple.iter().map(coord).collect()).collect()
+    };
+    (verifier::layout::tables().iter())
+        .map(|t| [coords(t.flushes.push()), coords(t.flushes.pull())])
+        .collect()
 }
 
-// Domain separators (coordinate 0 of every bus tuple): the g-powers g^0, g^1, g^2.
-pub(crate) const SEP_STATE: F64 = g_pow(0);
-pub(crate) const SEP_MEM: F64 = g_pow(1);
-pub(crate) const SEP_BYTECODE: F64 = g_pow(2);
-
-// Opcodes (coordinate 3 of a bytecode tuple).
-pub(crate) const OP_XOR: F64 = g_pow(0);
-pub(crate) const OP_MUL: F64 = g_pow(1);
-pub(crate) const OP_SET: F64 = g_pow(2);
-pub(crate) const OP_DEREF: F64 = g_pow(3);
-pub(crate) const OP_JUMP: F64 = g_pow(4);
-pub(crate) const OP_KECCAK: F64 = g_pow(5);
-
-// ---- flush builder -----------------------------------------------------------
-
-/// Collects a table's push/pull bus interactions in *local* column indices. The
-/// push/pull of a memory-checked entry differ only by one coordinate carrying the
-/// post-increment `g·count` (`GCol`) instead of the pre-increment (`Col`); these
-/// helpers encode that pairing so each table reads declaratively.
-pub struct FlushBuilder {
-    pub(crate) push: Vec<Vec<Coord>>,
-    pub(crate) pull: Vec<Vec<Coord>>,
-}
-
-impl FlushBuilder {
-    pub(crate) fn new() -> Self {
-        Self {
-            push: Vec::new(),
-            pull: Vec::new(),
-        }
-    }
-
-    fn pair(&mut self, push: Vec<Coord>, pull: Vec<Coord>) {
-        self.push.push(push);
-        self.pull.push(pull);
-    }
-
-    /// Fall-through state step: the next pc is `g·pc`, fp unchanged.
-    pub(crate) fn state_step(&mut self, pc: usize, fp: usize) {
-        self.pair(
-            vec![Const(SEP_STATE), GCol(pc, 1), Col(fp)],
-            vec![Const(SEP_STATE), Col(pc), Col(fp)],
-        );
-    }
-
-    /// Explicit state transition (JUMP): push the next state, which the row
-    /// DERIVES from its columns rather than committing, and pull `(pc, fp)`.
-    pub(crate) fn state_derived(&mut self, pc: usize, fp: usize, npc: Coord, nfp: Coord) {
-        self.pair(
-            vec![Const(SEP_STATE), npc, nfp],
-            vec![Const(SEP_STATE), Col(pc), Col(fp)],
-        );
-    }
-
-    /// Bytecode read at `pc`: the program tuple (opcode + twelve operand slots),
-    /// with the per-pc execution count advanced by ×g on the push side.
-    pub(crate) fn bytecode(&mut self, pc: usize, count: usize, opcode: F64, operands: &[Coord]) {
-        let mut push = vec![Const(SEP_BYTECODE), Col(pc), GCol(count, 1), Const(opcode)];
-        let mut pull = vec![Const(SEP_BYTECODE), Col(pc), Col(count), Const(opcode)];
-        push.extend_from_slice(operands);
-        pull.extend_from_slice(operands);
-        self.pair(push, pull);
-    }
-
-    /// The shape every memory interaction shares: the word at `addr` carried as
-    /// two value coordinates, with the cell's access count advanced by ×g on the
-    /// push side. A value the row DERIVES rather than commits (an `XOR`/`MUL`
-    /// result, a `DEREF` store) is passed here as its form: the cell then holds
-    /// whatever the form says, which removes both the value columns and the
-    /// identity that used to tie them (§sec:m3).
-    pub(crate) fn memory_coords(&mut self, addr: Coord, count: usize, vals: [Coord; 2]) {
-        self.memory_pushing(GCol(count, 1), addr, count, vals);
-    }
-
-    /// [`Self::memory_coords`] when one of the columns `flags`, at most one of which is 1, is. The push's counter
-    /// is `count·(1 + flag·(g + 1))`: `g·count` at 1, and the pull's `count` at 0, so the pair cancels and touches
-    /// no cell.
-    pub(crate) fn memory_coords_if_any(&mut self, flags: &[usize], addr: Coord, count: usize, vals: [Coord; 2]) {
-        self.memory_toggled(Col(count), flags, addr, count, vals);
-    }
-
-    /// [`Self::memory_coords`] unless one of the columns `gates`, at most one of which is 1, is: then the push's
-    /// counter is the pull's and the pair cancels.
-    pub(crate) fn memory_coords_unless(&mut self, gates: &[usize], addr: Coord, count: usize, vals: [Coord; 2]) {
-        self.memory_toggled(GCol(count, 1), gates, addr, count, vals);
-    }
-
-    /// A memory pair whose push counter is `counter`, swapped between `count` and `g·count` by each of `flags` at 1.
-    fn memory_toggled(&mut self, counter: Coord, flags: &[usize], addr: Coord, count: usize, vals: [Coord; 2]) {
-        let mut counter = vec![counter];
-        for &flag in flags {
-            counter.extend([Prod(flag, count, 1), Prod(flag, count, 0)]);
-        }
-        self.memory_pushing(Coord::Sum(counter), addr, count, vals);
-    }
-
-    fn memory_pushing(&mut self, counter: Coord, addr: Coord, count: usize, vals: [Coord; 2]) {
-        let mut push = vec![Const(SEP_MEM), addr.clone(), counter];
-        let mut pull = vec![Const(SEP_MEM), addr, Col(count)];
-        push.extend_from_slice(&vals);
-        pull.extend(vals);
-        self.pair(push, pull);
-    }
-
-    /// Memory access: read the two-limb word at `addr`.
-    pub(crate) fn memory(&mut self, addr: Coord, count: usize, val0: usize, val1: usize) {
-        self.memory_coords(addr, count, [Col(val0), Col(val1)]);
-    }
-
-    /// Memory read of a K-valued word: the high limb is literal zero. Used where
-    /// the word is carried by a single K column (e.g. the DEREF pointer). Sound
-    /// because the bus balances only if the stored value's HI lane is likewise 0.
-    pub(crate) fn memory_k(&mut self, addr: Coord, count: usize, val: usize) {
-        self.memory_coords(addr, count, [Col(val), Const(F64::ZERO)]);
+/// A form of degree at most two with coefficients in `K` as a coordinate.
+fn coord(form: &verifier::layout::Form) -> Coord {
+    let mut terms: Vec<Coord> = (form.terms())
+        .filter(|&(_, c)| c != verifier::E::ZERO)
+        .map(|(monomial, c)| {
+            assert_eq!(c.c1, 0, "a flush's coefficients lie in K");
+            let c = F64(c.c0);
+            match *monomial {
+                [] => Const(c),
+                [i] if c == F64::ONE => Col(i),
+                [i] => Scaled(i, c),
+                [i, j] => Prod(i, j, c),
+                _ => unreachable!("a flush's coordinate has degree at most 2"),
+            }
+        })
+        .collect();
+    if terms.len() == 1 {
+        terms.pop().unwrap()
+    } else {
+        Coord::Sum(terms)
     }
 }
 
@@ -324,7 +212,7 @@ pub(crate) fn fill_table(table: &dyn Table, ctx: &FillCtx, out: &mut [ColumnOut]
 
 // ---- the trait ---------------------------------------------------------------
 
-/// One instruction table. Indices in [`flushes`](Table::flushes) and
+/// One instruction table, its bus interactions the verifier's ([`flushes`]). Indices in
 /// [`count_columns`](Table::count_columns) are local to this table.
 pub trait Table: Sync {
     /// Number of committed columns (local indices `0..n_committed_columns`).
@@ -359,8 +247,6 @@ pub trait Table: Sync {
         assert!(pows.is_empty(), "a table with constraints must state them");
         BusForm::new(self.n_committed_columns())
     }
-    /// Declare the table's bus interactions.
-    fn flushes(&self, f: &mut FlushBuilder);
     /// Fill this table's columns from the trace: `out[i]` is local column `i`'s
     /// window, already at its padded length. Every window must be written in full, by
     /// one `FillCtx::runs` or `FillCtx::cols` over all the columns.
@@ -446,40 +332,14 @@ struct Arith {
     is_xor: bool,
 }
 
+/// The read counts' columns, the rest being the verifier's `ARITH_COLUMNS` in order: `pc`, `fp`, the three
+/// offsets, then the two read words, two K-limbs each. The third word, the result, is derived (§sec:m3).
 mod arith {
-    pub const PC: usize = 0;
-    pub const FP: usize = 1;
-    pub const OA: usize = 2;
-    pub const OB: usize = 3;
-    pub const OC: usize = 4;
-    // No absolute-address columns: the memory bus carries `fp·o` as a product
-    // coordinate (§sec:m3), which is why there is no address binding below.
-    // The two read words, two K-limbs each. The third word (the result) is DERIVED.
-    pub const VA_LO: usize = 5;
-    pub const VA_HI: usize = 6;
-    pub const VB_LO: usize = 7;
-    pub const VB_HI: usize = 8;
     pub const RA: usize = 9;
     pub const RB: usize = 10;
     pub const RC: usize = 11;
     pub const RBC: usize = 12;
     pub const N: usize = 13;
-}
-
-/// The result word's two K-lanes as forms over the operand lanes. For `XOR`
-/// that is the lane-wise sum; for `MUL` it is the tower product, unrolled through
-/// [`TOWER_LANES`].
-fn arith_result(is_xor: bool) -> [Coord; 2] {
-    use arith::*;
-    if is_xor {
-        return [
-            Coord::Sum(vec![Col(VA_LO), Col(VB_LO)]),
-            Coord::Sum(vec![Col(VA_HI), Col(VB_HI)]),
-        ];
-    }
-    let (a, b) = ([VA_LO, VA_HI], [VB_LO, VB_HI]);
-    let lane = |i: usize| Coord::Sum(TOWER_LANES[i].iter().map(|&(j, k, e)| Prod(a[j], b[k], e)).collect());
-    [lane(0), lane(1)]
 }
 
 impl Table for Arith {
@@ -489,19 +349,6 @@ impl Table for Arith {
     fn count_columns(&self) -> &'static [usize] {
         use arith::*;
         &[RA, RB, RC, RBC]
-    }
-    fn flushes(&self, f: &mut FlushBuilder) {
-        use arith::*;
-        f.state_step(PC, FP);
-        f.bytecode(
-            PC,
-            RBC,
-            if self.is_xor { OP_XOR } else { OP_MUL },
-            &[Col(OA), Col(OB), Col(OC), Const(F64::ZERO), Const(F64::ZERO)],
-        );
-        f.memory(Prod(FP, OA, 0), RA, VA_LO, VA_HI);
-        f.memory(Prod(FP, OB, 0), RB, VB_LO, VB_HI);
-        f.memory_coords(Prod(FP, OC, 0), RC, arith_result(self.is_xor));
     }
     fn fill(&self, ctx: &FillCtx, out: &mut [ColumnOut]) {
         let rows = if self.is_xor { &ctx.trace.xor } else { &ctx.trace.mul };
@@ -531,13 +378,9 @@ impl Table for Arith {
 
 struct SetTable;
 
+/// The read counts' columns, after `pc`, `fp`, the offset and the stored immediate's two K-limbs, which ride the
+/// bytecode's spare slots.
 mod set {
-    pub const PC: usize = 0;
-    pub const FP: usize = 1;
-    pub const O: usize = 2;
-    // The stored immediate's two K-limbs ride the bytecode's spare slots.
-    pub const K_LO: usize = 3;
-    pub const K_HI: usize = 4;
     pub const R: usize = 5;
     pub const RBC: usize = 6;
     pub const N: usize = 7;
@@ -550,20 +393,6 @@ impl Table for SetTable {
     fn count_columns(&self) -> &'static [usize] {
         use set::*;
         &[R, RBC]
-    }
-    fn flushes(&self, f: &mut FlushBuilder) {
-        use set::*;
-        f.state_step(PC, FP);
-        // The immediate's two limbs occupy bytecode operand slots o2, o3
-        // (matching layout::operands for SET).
-        f.bytecode(
-            PC,
-            RBC,
-            OP_SET,
-            &[Col(O), Col(K_LO), Col(K_HI), Const(F64::ZERO), Const(F64::ZERO)],
-        );
-        // The stored constant K is the cell's value.
-        f.memory(Prod(FP, O, 0), R, K_LO, K_HI);
     }
     fn fill(&self, ctx: &FillCtx, out: &mut [ColumnOut]) {
         let rows = &ctx.trace.set;
@@ -591,42 +420,15 @@ impl Table for SetTable {
 
 struct DerefTable;
 
+/// The read counts' columns, after `pc`, `fp`, the three offsets, the two flags, the pointer and the local cell. The
+/// pointer word is a single K-lane, so its extension limbs are not committed and its read carries literal zeros there;
+/// the store target is derived from the local cell, the flags, `pc` and `fp`.
 mod deref {
-    pub const PC: usize = 0;
-    pub const FP: usize = 1;
-    pub const O1: usize = 2;
-    pub const O2: usize = 3;
-    pub const O3: usize = 4;
-    pub const FPC: usize = 5;
-    pub const FFP: usize = 6;
-    // The pointer word is a SINGLE K-lane, so its extension limbs are provably
-    // zero: they are NOT committed, and the memory read carries literal zeros
-    // there. Being a column is what puts it in K, and the pointer-relative
-    // address it forms on the bus, `p·obe`, is a K product for the same reason.
-    pub const P: usize = 7;
-    // The local cell, a full 128-bit word. The store target is DERIVED from it,
-    // the two flags, `pc` and `fp`, so it is no column.
-    pub const V3_LO: usize = 8;
-    pub const V3_HI: usize = 9;
     pub const R1: usize = 10;
     pub const R2: usize = 11;
     pub const R3: usize = 12;
     pub const RBC: usize = 13;
     pub const N: usize = 14;
-}
-
-/// The stored word's two K-lanes as forms:
-/// `v_2 = (1+f_pc+f_fp)·v_3 + f_pc·(g²·pc) + f_fp·fp`, the flag-selected source
-/// of §sec:tab-deref. The `pc` source is the virtual return target `g²·pc`, a
-/// free `×g²` on the product coordinate. Only the low lane takes the two K-valued
-/// sources; the high one is the gated local lane alone.
-fn deref_store() -> [Coord; 2] {
-    use deref::*;
-    let gated = |v: usize| vec![Col(v), Prod(FPC, v, 0), Prod(FFP, v, 0)];
-    let mut lo = gated(V3_LO);
-    lo.push(Prod(FPC, PC, 2));
-    lo.push(Prod(FFP, FP, 0));
-    [Coord::Sum(lo), Coord::Sum(gated(V3_HI))]
 }
 
 impl Table for DerefTable {
@@ -636,17 +438,6 @@ impl Table for DerefTable {
     fn count_columns(&self) -> &'static [usize] {
         use deref::*;
         &[R1, R2, R3, RBC]
-    }
-    fn flushes(&self, f: &mut FlushBuilder) {
-        use deref::*;
-        f.state_step(PC, FP);
-        f.bytecode(PC, RBC, OP_DEREF, &[Col(O1), Col(O2), Col(O3), Col(FPC), Col(FFP)]);
-        // The pointer cell and the local cell are frame-relative; the store target
-        // is pointer-relative, so its address is `p·obe`, and its value is the
-        // flag-selected source rather than a column.
-        f.memory_k(Prod(FP, O1, 0), R1, P);
-        f.memory_coords(Prod(P, O2, 0), R2, deref_store());
-        f.memory(Prod(FP, O3, 0), R3, V3_LO, V3_HI);
     }
     fn fill(&self, ctx: &FillCtx, out: &mut [ColumnOut]) {
         let rows = &ctx.trace.deref;
@@ -685,19 +476,11 @@ impl Table for DerefTable {
 struct JumpTable;
 
 mod jump {
-    pub const PC: usize = 0;
-    pub const FP: usize = 1;
-    pub const OC: usize = 2;
-    pub const OD: usize = 3;
-    pub const OF: usize = 4;
-    // The condition, destination and frame words are all K-valued, so each is a
-    // SINGLE lane read through `memory_k`: bus balance forces the stored words
-    // into K, exactly as for the DEREF pointer. A guest branches on g-powers,
-    // never on an arbitrary word: `assert a != b` takes an inverse hint instead
-    // of a branch (§sec:prog-div-ne).
+    // After `pc`, `fp` and the three offsets: the condition, destination and frame words, all K-valued, so each a
+    // single lane: bus balance forces the stored words into K, exactly as for the DEREF pointer. A guest branches on
+    // g-powers, never on an arbitrary word: `assert a != b` takes an inverse hint instead of a branch
+    // (§sec:prog-div-ne).
     pub const V_COND: usize = 5;
-    pub const V_PC: usize = 6;
-    pub const V_FP: usize = 7;
     pub const RC: usize = 8;
     pub const RD: usize = 9;
     pub const RF: usize = 10;
@@ -738,27 +521,6 @@ impl Table for JumpTable {
         form.coeffs[V_COND] = pows[1];
         form.prods = vec![(V_COND, W, pows[0]), (V_COND, B, pows[1])];
         form
-    }
-    fn flushes(&self, f: &mut FlushBuilder) {
-        use jump::*;
-        // The successor state is DERIVED: `b·d + (b+1)·g·pc` and `b·f + (b+1)·fp`,
-        // each degree 2 in K columns, so neither successor is committed. Written
-        // out in characteristic 2 as `b·d + b·(g·pc) + g·pc`.
-        f.state_derived(
-            PC,
-            FP,
-            Coord::Sum(vec![Prod(B, V_PC, 0), Prod(B, PC, 1), GCol(PC, 1)]),
-            Coord::Sum(vec![Prod(B, V_FP, 0), Prod(B, FP, 0), Col(FP)]),
-        );
-        f.bytecode(
-            PC,
-            RBC,
-            OP_JUMP,
-            &[Col(OC), Col(OD), Col(OF), Const(F64::ZERO), Const(F64::ZERO)],
-        );
-        f.memory_k(Prod(FP, OC, 0), RC, V_COND);
-        f.memory_k(Prod(FP, OD, 0), RD, V_PC);
-        f.memory_k(Prod(FP, OF, 0), RF, V_FP);
     }
     fn fill(&self, ctx: &FillCtx, out: &mut [ColumnOut]) {
         use jump::*;
@@ -857,49 +619,6 @@ const _: () = {
     assert!(keccakt::V_INW == KECCAK_INW && keccakt::R0 == KECCAK_CNT);
 };
 
-fn layout_limb(even: Option<usize>, odd: Option<usize>, values: usize, flag: usize, missing: Option<usize>) -> Coord {
-    let col = |lane: Option<usize>| lane.map(|l| values + l).or(missing);
-    let (a, b) = (col(even), col(odd));
-    if a == b {
-        return a.map_or(Const(F64::ZERO), Col);
-    }
-    Coord::Sum(
-        [a.map(Col), a.map(|a| Prod(flag, a, 0)), b.map(|b| Prod(flag, b, 0))]
-            .into_iter()
-            .flatten()
-            .collect(),
-    )
-}
-
-/// A stream write's limb `k` under case `c`, as columns: the output windows and fill words it sums.
-fn stream_limb(c: usize, k: usize) -> Vec<usize> {
-    use keccakt::*;
-    use verifier::keccak::{IW_FILL_LO, window_word};
-    let lo = |b: usize| {
-        if b == 0 {
-            vec![]
-        } else {
-            vec![V_INW + IW_FILL_LO + b / 2 - 1]
-        }
-    };
-    let hi = |b: usize| if b == 8 { vec![] } else { [vec![FILL1], lo(b)].concat() };
-    let w = |s: isize| V_OUT + window_word(s);
-    let o = 2 * (c % 4);
-    let limbs = [
-        [vec![w(-(o as isize))], lo(o)].concat(),
-        vec![w(8 - o as isize)],
-        [vec![w(16 - o as isize)], hi(o + 2)].concat(),
-        vec![FILL0],
-    ];
-    if c < 4 {
-        limbs[k].clone()
-    } else if k == 0 {
-        vec![FILL0]
-    } else {
-        limbs[k - 1].clone()
-    }
-}
-
 impl Table for KeccakTable {
     fn n_committed_columns(&self) -> usize {
         keccakt::N
@@ -938,121 +657,6 @@ impl Table for KeccakTable {
         form.prods
             .push((node_l, V_PREV + verifier::keccak::prev_word(STATE_LANES), pow));
         form
-    }
-    fn flushes(&self, f: &mut FlushBuilder) {
-        use keccakt::*;
-        use verifier::keccak::*;
-        use verifier::layout::{
-            KECCAK_FLAG_CHAIN, KECCAK_FLAG_CONT_EVEN, KECCAK_FLAG_CONT_ODD, KECCAK_FLAG_DIG, KECCAK_FLAG_ENC,
-            KECCAK_FLAG_IN_ODD, KECCAK_FLAG_KP, KECCAK_FLAG_MORE, KECCAK_FLAG_NODE_L, KECCAK_FLAG_NODE_R,
-            KECCAK_FLAG_SH, KECCAK_FLAG_START, KECCAK_FLAG_SW, KECCAK_FLAG_TRUNC, KECCAK_FLAG_W0, KECCAK_FLAG_W1,
-            keccak_cell_lanes,
-        };
-        let flag = |k: usize| V_INW + k;
-        let (in_odd, cont_e, cont_o) = (
-            flag(KECCAK_FLAG_IN_ODD),
-            flag(KECCAK_FLAG_CONT_EVEN),
-            flag(KECCAK_FLAG_CONT_ODD),
-        );
-        let [kp, start, chain, node_l, node_r, dig, enc] = [
-            KECCAK_FLAG_KP,
-            KECCAK_FLAG_START,
-            KECCAK_FLAG_CHAIN,
-            KECCAK_FLAG_NODE_L,
-            KECCAK_FLAG_NODE_R,
-            KECCAK_FLAG_DIG,
-            KECCAK_FLAG_ENC,
-        ]
-        .map(flag);
-        let sw: [usize; 8] = std::array::from_fn(|c| flag(KECCAK_FLAG_SW + c));
-        let iw = |v: usize| V_INW + v;
-        let prev = |p: usize| V_PREV + p;
-        let [prev_piece, prev_wm2, prev_w6, prev_w14] =
-            [STATE_LANES, window_word(-2), window_word(6), window_word(14)].map(|w| prev(prev_word(w)));
-        f.state_step(PC, FP);
-        let mut operands: Vec<Coord> = (O_M0..IMM).map(Col).collect();
-        operands.push(Col(FLAG_WORD));
-        operands.push(Col(IMM));
-        f.bytecode(PC, RBC, OP_KECCAK, &operands);
-        let (even, odd) = (keccak_cell_lanes(false), keccak_cell_lanes(true));
-        for (c, &(operand, step)) in KECCAK_CELLS.iter().enumerate() {
-            let limb = |e: Option<usize>, o: Option<usize>, high: bool| {
-                let mut terms = vec![layout_limb(e, o, V_IN, in_odd, Some(FILL0))];
-                if let Some(e) = e {
-                    terms.push(Prod(cont_e, prev(e), 0));
-                }
-                if let Some(o) = o {
-                    terms.push(Prod(cont_o, prev(o), 0));
-                }
-                match (c, high) {
-                    (0, false) => terms.extend(sw.map(|f| Prod(f, FILL0, 0))),
-                    (1, false) => terms.push(Prod(dig, iw(IW_LO16_2), 0)),
-                    (2, false) => terms.extend([Prod(kp, V_IN + 3, 0), Prod(kp, iw(IW_USW_3), 0)]),
-                    (2, true) => {
-                        terms.push(Col(IMM));
-                        for s in 0..8 {
-                            let sh = flag(KECCAK_FLAG_SH + s);
-                            terms.extend([Prod(sh, V_IN + 4, 0), Prod(sh, iw(IW_VSW_4), 8 - s as u32)]);
-                        }
-                    }
-                    (3, false) => terms.extend([Prod(chain, prev(0), 0), Prod(node_l, prev(0), 0)]),
-                    (3, true) => terms.extend([Prod(chain, prev(1), 0), Prod(node_l, prev(1), 0)]),
-                    (4, false) => terms.extend([
-                        Prod(start, iw(IW_LO16_7), 0),
-                        Prod(chain, prev_piece, 0),
-                        Prod(node_r, iw(IW_LO16_7), 0),
-                        Prod(node_r, prev_wm2, 0),
-                        Prod(enc, iw(IW_MID_7), 0),
-                    ]),
-                    (4, true) => terms.push(Prod(node_r, prev_w6, 0)),
-                    (5, false) => terms.extend([Prod(node_l, iw(IW_LO32_9), 0), Prod(node_r, prev_w14, 0)]),
-                    _ => {}
-                }
-                Coord::Sum(terms)
-            };
-            let vals = [limb(even[c].0, odd[c].0, false), limb(even[c].1, odd[c].1, true)];
-            let gates: &[usize] = match c {
-                0 => &[dig],
-                3 => &[start, node_r],
-                4 => &[node_l],
-                _ => &[],
-            };
-            f.memory_coords_unless(gates, Prod(FP, O_M0 + operand, step), R0 + c, vals);
-        }
-        let link = [cont_e, cont_o, chain, node_l, node_r];
-        let token = Coord::Sum(link.iter().map(|&flag| Prod(flag, IDX, 0)).collect());
-        let tok = R0 + isa::RATE_CELLS;
-        f.memory_coords_if_any(&link, Prod(FP, O_M0 + OPERAND_TOK, 0), tok, [token, Const(F64::ZERO)]);
-        let out = O_M0 + OPERAND_OUT;
-        let (trunc, w0, w1, more) = (
-            flag(KECCAK_FLAG_TRUNC),
-            flag(KECCAK_FLAG_W0),
-            flag(KECCAK_FLAG_W1),
-            flag(KECCAK_FLAG_MORE),
-        );
-        let low = V_OUT + PIECE_LANE;
-        let piece = V_OUT + STATE_LANES;
-        // Under a stream write, each limb leaves its default for the window's.
-        let gated = |mut terms: Vec<Coord>, k: usize| {
-            for (c, &f) in sw.iter().enumerate() {
-                terms.push(Prod(f, V_OUT + k, 0));
-                terms.extend(stream_limb(c, k).into_iter().map(|col| Prod(f, col, 0)));
-            }
-            Coord::Sum(terms)
-        };
-        let first = [gated(vec![Col(V_OUT)], 0), gated(vec![Col(V_OUT + 1)], 1)];
-        f.memory_coords_if_any(&[w0], Prod(FP, out, 0), tok + 1, first);
-        let second = [
-            gated(vec![Col(low), Prod(trunc, low, 0), Prod(trunc, piece, 0)], 2),
-            gated(vec![Col(low + 1), Prod(trunc, low + 1, 0)], 3),
-        ];
-        f.memory_coords_if_any(&[w1], Prod(FP, out, 1), tok + 2, second);
-        f.memory_coords_if_any(
-            &[more],
-            Prod(FP, out, 2),
-            tok + 3,
-            [Prod(more, IDX, 1), Const(F64::ZERO)],
-        );
     }
     fn fill(&self, ctx: &FillCtx, out: &mut [ColumnOut]) {
         use keccakt::*;
@@ -1109,8 +713,6 @@ mod tests {
     use verifier::layout::{BusBlock, build_layout};
     use verifier::{Bytecode, E};
 
-    const C: F128 = F128::new(0x0123_4567_89ab_cdef, 0xfeed_face_dead_beef);
-
     /// Random rows each bus block is evaluated on, on top of the table's padding row.
     const ROWS: usize = 4;
 
@@ -1125,8 +727,8 @@ mod tests {
         match c {
             Coord::Const(v) => *v,
             Coord::Col(i) => row[*i],
-            Coord::GCol(i, k) => g_pow(*k as usize) * row[*i],
-            Coord::Prod(i, j, k) => g_pow(*k as usize) * row[*i] * row[*j],
+            Coord::Scaled(i, k) => *k * row[*i],
+            Coord::Prod(i, j, k) => *k * row[*i] * row[*j],
             Coord::Sum(cs) => cs.iter().map(|c| coord_at(c, row)).sum(),
             Coord::Index | Coord::Public(_) => unreachable!("a table's bus block carries no virtual coordinate"),
         }
@@ -1138,21 +740,10 @@ mod tests {
         // One `XOR` in the sixteen words of the least stacked bytecode: its opcode slot holds `g^OP_XOR`, every
         // other slot zero.
         let mut stacked = [0u64; 1 << verifier::layout::BUS_BITS];
-        stacked[3] = OP_XOR.0;
+        stacked[3] = verifier::layout::gpow(verifier::layout::OP_XOR as u64).c0;
         let bytecode = Bytecode::new(&stacked).expect("a one-instruction program");
         let layout = build_layout(&bytecode, 1, &[1; N_TABLES]).expect("the least sizes are valid");
         [layout.push, layout.pull, layout.count]
-    }
-
-    /// The hand-unrolled tower product IS `E`'s multiplication, lane by lane. `MUL`'s
-    /// result coordinate is written out from [`TOWER_LANES`] and rides the bus, where
-    /// nothing checks it against the field at run time, so pin the unrolling here.
-    #[test]
-    fn unrolled_tower_product_matches_field_product() {
-        let lanes = |v: F128| v.to_limbs().map(F64);
-        let (x, y) = (C, C * C + F128::ONE);
-        let got = [0, 1].map(|i| tower_lane(i, lanes(x), lanes(y)).0);
-        assert_eq!(F128::from_limbs(got), x * y);
     }
 
     /// `JUMP`'s two identities vanish on an honest row, taken or not.
@@ -1178,17 +769,17 @@ mod tests {
 
     #[test]
     fn flushes_match_the_verifier_layout() {
-        // Invariant: every table's push, pull and count blocks are the verifier's (`verifier::layout`), block by
-        // block and coordinate by coordinate, as polynomials in the table's local columns.
+        // Invariant: every table's push, pull and count blocks, as the layout builds them from the verifier's tables,
+        // are the verifier's bus blocks, block by block and coordinate by coordinate, as polynomials in the table's
+        // local columns.
         //
         // Both sides are of degree at most two with coefficients in K: agreeing on a random K row pins them up to
         // a `2/2^64` chance per coordinate.
-        // Values are compared rather than terms, since the verifier merges `g*x + x` into one monomial `(g + 1)*x`.
         let blocks = verifier_blocks();
         let mut rng = StdRng::seed_from_u64(0x51ab_1e5e_7ab1_e5e5);
+        let flushes = flushes();
         for (t, table) in tables().iter().enumerate() {
-            let mut flushes = FlushBuilder::new();
-            table.flushes(&mut flushes);
+            let [push, pull] = &flushes[t];
             let counts: Vec<Vec<Coord>> = table.count_columns().iter().map(|&c| vec![Col(c)]).collect();
             let width = table.n_committed_columns();
             // Fixture state: the padding row, then `ROWS` rows of uniform K values.
@@ -1197,7 +788,7 @@ mod tests {
                 .collect();
             for ((side, ours), theirs) in ["push", "pull", "count"]
                 .into_iter()
-                .zip([&flushes.push, &flushes.pull, &counts])
+                .zip([push, pull, &counts])
                 .zip(&blocks)
             {
                 let theirs: Vec<&Vec<_>> = theirs.iter().filter(|b| b.owner == t).map(|b| &b.coordinates).collect();
