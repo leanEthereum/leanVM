@@ -229,7 +229,7 @@ theorem completenessErrors_le (Q : ℕ) :
     mul_comm _ (_ ^ 2)]
   have hm : 4 * ((2 ^ 35 : ℕ) : ℝ≥0∞) * missK 27 ^ (2 ^ 35) ≤ (2 : ℝ≥0∞)⁻¹ ^ 320 :=
     (mul_le_mul' le_self_add le_rfl).trans (fuelFactor_missK_le.trans
-      (pow_le_pow_right_of_le_one₀ bot_le (ENNReal.inv_le_one.mpr one_le_two) (by norm_num)))
+      (pow_le_pow_of_le_one bot_le (ENNReal.inv_le_one.mpr one_le_two) (by norm_num)))
   exact add_le_add (mul_le_mul' hq' hm)
     (mul_le_mul' (pow_le_pow_left₀ bot_le hp' 2) le_rfl)
 

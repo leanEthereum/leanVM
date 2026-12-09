@@ -11,8 +11,8 @@ import LeanVM.Cli.Common
 (`Statement/LeanSphincs.lean`, `Statement/LeanXmss.lean`, over Keccak-f[1600]) on each scheme's
 known answer (`lean_sphincs/tests/lean_sphincs/known_answer.hex`,
 `lean_xmss/tests/lean_xmss/known_answer.hex`, under this repository's `crates`, `../../crates`;
-the first argument overrides it) and on leanXMSS's rejected signatures
-(`lean_xmss/tests/lean_xmss/known_answer_rejects.hex`):
+the first argument overrides it) and on each scheme's rejected signatures
+(`known_answer_rejects.hex` beside each known answer):
 
 * the verification of each known answer, which must accept, and of the same signature with one
   byte flipped, which must reject; leanXMSS's signature carries the known answer's leaf index;
@@ -20,9 +20,9 @@ the first argument overrides it) and on leanXMSS's rejected signatures
   the one-time signature is the signature's randomizer and chain values, and the tree's node beside
   the path at each of the levels `0` to `9` is the signature's (`xmssTreeLevels`: level `l` hashes
   `2^l` one-time keys, so the levels above are not rebuilt);
-* leanXMSS's verification of each rejected signature, which must reject: the known answer with one
-  byte changed in each field of the signature, of the public key and of the message, and two
-  signatures whose digest's digits sum to one less and one more than the target.
+* each scheme's verification of each rejected signature, which must reject: the known answer with
+  one byte changed in a field of the signature, of the public key or of the message, and leanXMSS's
+  two signatures whose digest's digits sum to one less and one more than the target.
 
 leanSPHINCS's key generation and signing (its known answer) are `lean_sphincs`'s `signature-kat`,
 which compiles the statement's signer with the `@[csimp]` restatements it needs; no gate runs it.
@@ -90,18 +90,17 @@ the node at level `l` hashes `2^l` one-time keys. -/
 def xmssTreeLevels : Nat := 10
 
 /-- **The signer's side of leanXMSS's known answer**, from the secret key: the public parameter,
-the one-time signature of `message` at `leafIndex` (the randomizer and the chain values), and the
-tree's nodes beside the path of `leafIndex` at the levels below `xmssTreeLevels`. -/
-def xmssSignerSide (secretKey : LeanXmss.SecretKey) (leafIndex : LeanXmss.LeafIndex)
+the one-time signature of `message` at `leafIndex` under the key's root `root` (the randomizer and
+the chain values), and the tree's nodes beside the path of `leafIndex` at the levels below
+`xmssTreeLevels`. -/
+def xmssSignerSide (secretKey : LeanXmss.SecretKey) (root : Digest) (leafIndex : LeanXmss.LeafIndex)
     (message : Message) : PublicParameter × Option (Randomizer × List Digest) × List Digest :=
   (do
-    let seed ← LeanXmss.schemeSeedOf (m := StateM Unit) keccak secretKey
-    let parameter ←
-      LeanXmss.KeyGenerationAndSigning.publicParameterOf (m := StateM Unit) keccak seed
+    let (parameter, prfKey) ← LeanXmss.deriveKeys (m := StateM Unit) keccak secretKey
     let signed ← LeanXmss.KeyGenerationAndSigning.otsSign (m := StateM Unit) keccak parameter
-      leafIndex seed message
+      prfKey root leafIndex secretKey message
     let nodes ← (List.range xmssTreeLevels).mapM fun level =>
-      LeanXmss.KeyGenerationAndSigning.treeNode (m := StateM Unit) keccak parameter seed level
+      LeanXmss.KeyGenerationAndSigning.treeNode (m := StateM Unit) keccak parameter secretKey level
         (Nat.xor (leafIndex.val / 2 ^ level) 1)
     return (parameter, signed.map fun signed => (signed.1, List.ofFn signed.2), nodes) :
       StateM Unit (PublicParameter × Option (Randomizer × List Digest) × List Digest)).run' ()
@@ -122,7 +121,7 @@ def xmssKnownAnswerCases (lines : List String) : List (String × Verdict) :=
   | some publicKey, some signature, some flipped =>
     let fields := signature.fields
     let (parameter, signed, nodes) :=
-      xmssSignerSide (knownAnswerSecretKey lines.length) fields.leafIndex message
+      xmssSignerSide (knownAnswerSecretKey lines.length) publicKey.fields.root fields.leafIndex message
     [("verify", verdict (fields.leafIndex.val == 0xA5C37E19 &&
         LeanXmss.verifyWithKeccak publicKey message signature)),
       ("verify, a byte flipped", verdict !(LeanXmss.verifyWithKeccak publicKey message flipped)),
@@ -133,19 +132,18 @@ def xmssKnownAnswerCases (lines : List String) : List (String × Verdict) :=
         verdict (nodes == (List.ofFn fields.authenticationPath).take xmssTreeLevels))]
   | _, _, _ => [("decode", .fail)]
 
-/-- One of leanXMSS's rejected signatures, a line `name hex(public key) hex(message)
-hex(signature)`: its name, and whether the line is well formed and the verifier rejects it. -/
-def xmssRejectCase (line : String) : String × Verdict :=
+/-- One of a scheme's rejected signatures, a line `name hex(public key) hex(message)
+hex(signature)`, read by the scheme's decoders and judged by its verifier: its name, and whether
+the line is well formed and the verifier rejects it. -/
+def rejectCase {PublicKey Signature : Type} (publicKeyOf? : List UInt8 → Option PublicKey)
+    (signatureOf? : List UInt8 → Option Signature) (verify : PublicKey → Message → Signature → Bool)
+    (line : String) : String × Verdict :=
   match line.splitOn " " with
   | [name, publicKey, message, signature] =>
-    let publicKeyBytes := hexBytes ("0x" ++ publicKey)
-    let messageBytes := hexBytes ("0x" ++ message)
-    let signatureBytes := hexBytes ("0x" ++ signature)
-    let rejected := match LeanXmss.PublicKey.ofBytes? (byteList publicKeyBytes),
-        Message.ofBytes? (byteList messageBytes),
-        LeanXmss.Signature.ofBytes? (byteList signatureBytes) with
-      | some publicKey, some message, some signature =>
-        !(LeanXmss.verifyWithKeccak publicKey message signature)
+    let rejected := match publicKeyOf? (byteList (hexBytes ("0x" ++ publicKey))),
+        Message.ofBytes? (byteList (hexBytes ("0x" ++ message))),
+        signatureOf? (byteList (hexBytes ("0x" ++ signature))) with
+      | some publicKey, some message, some signature => !(verify publicKey message signature)
       | _, _, _ => false
     (name, if rejected then .pass else .fail)
   | _ => ((line.take 32).toString, .fail)
@@ -172,14 +170,23 @@ def main (args : List String) : IO UInt32 := do
     | .pass => passed := passed + 1; IO.println s!"xmss/known_answer {name}: ok"
     | .fail => failed := failed + 1; IO.println s!"xmss/known_answer {name}: FAILED"
     (← IO.getStdout).flush
-  let xmssRejects := crates / "lean_xmss" / "tests" / "lean_xmss" / "known_answer_rejects.hex"
-  let rejectLines := (← IO.FS.readFile xmssRejects).splitOn "\n" |>.filter (· ≠ "")
-  if rejectLines.isEmpty then
-    failed := failed + 1; IO.println "xmss/known_answer_rejects: FAILED (no case)"
-  for line in rejectLines do
-    match xmssRejectCase line with
-    | (name, .pass) => passed := passed + 1; IO.println s!"xmss/known_answer_rejects {name}: ok"
-    | (name, _) => failed := failed + 1; IO.println s!"xmss/known_answer_rejects {name}: FAILED"
-    (← IO.getStdout).flush
+  let schemes : List (String × (String → String × Verdict)) :=
+    [("lean_sphincs", rejectCase Sphincs.PublicKey.ofBytes? Sphincs.Signature.ofBytes?
+        Sphincs.verifyWithKeccak),
+      ("lean_xmss", rejectCase LeanXmss.PublicKey.ofBytes? LeanXmss.Signature.ofBytes?
+        LeanXmss.verifyWithKeccak)]
+  for (crate, case) in schemes do
+    let scheme := crate.drop 5
+    let rejects := crates / crate / "tests" / crate / "known_answer_rejects.hex"
+    let rejectLines := (← IO.FS.readFile rejects).splitOn "\n" |>.filter (· ≠ "")
+    if rejectLines.isEmpty then
+      failed := failed + 1; IO.println s!"{scheme}/known_answer_rejects: FAILED (no case)"
+    for line in rejectLines do
+      match case line with
+      | (name, .pass) =>
+        passed := passed + 1; IO.println s!"{scheme}/known_answer_rejects {name}: ok"
+      | (name, _) =>
+        failed := failed + 1; IO.println s!"{scheme}/known_answer_rejects {name}: FAILED"
+      (← IO.getStdout).flush
   IO.println s!"{passed} passed, {failed} failed"
   return if failed == 0 && passed > 0 then 0 else 1

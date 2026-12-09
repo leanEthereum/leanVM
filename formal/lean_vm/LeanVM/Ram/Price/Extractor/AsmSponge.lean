@@ -35,8 +35,8 @@ open LeanVM.Ram.Price
 def pendingLanesM : ℕ :=
   call 1 + loop 4 (2 * field + 3 * word + 4 * ctor 2 + loop 4 0) + loop 4 0 + body
 
-/-- `duplexInputD sp`: the waiting scalars' lanes once, as an array, then per lane the test, an
-entry or the state's lane. -/
+/-- `duplexInputD sp`: the waiting scalars' lanes once, as an array, then per lane the state's
+lane plus an entry, within a word, a case, a read and a lane. -/
 def duplexInputM : ℕ :=
   call 1 + 2 * field + call 1 + pendingLanesM + arrOfList 16 + letIn +
     ofFn 25 (word + case + get + laneM) + body
@@ -205,7 +205,7 @@ theorem bytecodeWordsM_le (ℓ : ℕ) : bytecodeWordsM ℓ ≤ 2 ^ ℓ * bcPerM 
 /-- The models at `A = 3`: a duplex about `2^16`, a block `2^17.5`, the seed `2^19` per
 instruction, a replay operation `2^17.3`, a commitment `2^17.7` more. -/
 theorem sponge_eq : duplexM = 64729 ∧ absorbBlockM = 188679 ∧ seedPerM = 516416 ∧
-    seedBaseM = 670787 ∧ bcPerM = 25485 ∧ bcBaseM = 30152 ∧ skelOpM = 154969 ∧
+    seedBaseM = 670787 ∧ bcPerM = 33677 ∧ bcBaseM = 30152 ∧ skelOpM = 154969 ∧
     commitOpM 64 = 207142 := by
   refine ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩
 

@@ -2,15 +2,11 @@ module
 
 public import LeanVM.Prover.ExecuteOp
 import Mathlib.Data.List.Forall2
-import LeanVM.Semantics.KeccakCells
 
 /-!
-# The executor's `KECCAK` is a step
+# The executor's `KECCAK`
 
-`keccak_spec`: the thirteen cells the executor reads are the instruction's input cells
-(`readFirstCells`, all thirteen), the cells it writes its first output cells (`readFirstCells`), and what it writes
-there is what its mode writes of what it read (`keccakWrittenCells`), so `KeccakCellsRelation` holds. The permutation's value is
-generalized away at once, never evaluated.
+`keccak_ok` takes a successful `KECCAK` step apart.
 -/
 
 namespace LeanVM.Prover.Exec
@@ -34,84 +30,263 @@ theorem forall₂_getElem {α β : Type} {R : α → β → Prop} {l₁ : List �
   simp only [List.get_eq_getElem] at this
   exact this
 
+/-- A relation over `finRange n` holds at each index's entry. -/
+theorem forall₂_finRange {n : ℕ} {β : Type} {R : Fin n → β → Prop} {l : List β}
+    (h : List.Forall₂ R (List.finRange n) l) (d : β) (c : Fin n) : R c (l.getD c.val d) := by
+  have hl : l.length = n := by rw [← h.length_eq, List.length_finRange]
+  have := forall₂_getElem h (i := c.val) (by simp) (by omega)
+  simp only [List.getElem_finRange, Fin.cast_mk] at this
+  rw [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem (by omega), Option.getD_some]
+  exact this
+
 theorem guard_some {p : Prop} [Decidable p] (hp : p) : guard p = some () := by
   simp [guard, hp]
 
-theorem keccak_spec {C : Ctx} {s s' : St} {om : Fin 4 → K} {otail ob8 ocap : K}
-    {mode : KeccakMode} {L : List ℕ} {out : ℕ} (hs : s.Good)
-    (hfp : s.fp < maxCells) (hpc : s.pc < C.ops.size)
-    (hL : List.Forall₂ (fun c k ↦ g ^ k = keccakInputCellOffset om otail ob8 ocap c)
-      (List.finRange 13) L)
-    (e : runOp C s (.keccak L.toArray out mode) = .ok s') :
-    OpSpec (.keccak om otail ob8 ocap (g ^ out) mode) C.ops.size s s' := by
-  simp only [runOp, bind_ok] at e
-  obtain ⟨cells, hcells, input, hinput, outs, houts, s1, hs1, e⟩ := e
-  simp only [pure_ok] at e; subst e
-  generalize hO : keccakWrittenCells mode (fun c : Fin 13 ↦ input.getD c.val 0) = O at hs1
-  obtain ⟨m, hm, rfl⟩ := St.withMem_ok hs1
-  rw [bind_ok] at hm
-  obtain ⟨m1, hm1, hm⟩ := hm
-  simp only [pure_ok] at hm; subst hm
-  obtain ⟨hle1, hwf1, hputs⟩ := Mem.foldlM_ok _
-    (fun (x : ℕ × ℕ) (m : Mem) ↦ m.get x.1 = some (O ⟨x.2 % 13, Nat.mod_lt x.2 (by decide)⟩))
-    (fun _ _ _ h hle ↦ hle.get _ _ h) (fun _ _ _ hm h ↦ Mem.put_ok hm h) outs.zipIdx s.mem m1
-    hs.wf hm1
-  obtain ⟨hle2, hwf2⟩ := Mem.foldl_ensure (cells ++ outs) m1 hwf1
-  refine ⟨⟨hwf2, hs.dl⟩, Mem.le_trans hle1 hle2, rfl, hpc, hfp, ?_⟩
-  intro M rd hM hF
-  have hc := exMapM_ok _ _ _ hcells
-  have hi := exMapM_ok _ _ _ hinput
-  have ho := exMapM_ok _ _ _ houts
-  have hlL : L.length = 13 := by rw [← hL.length_eq, List.length_finRange]
-  have hlc : cells.length = 13 := by rw [← hc.length_eq, hlL]
-  have hli : input.length = 13 := by rw [← hi.length_eq, hlc]
-  have hlo : outs.length = mode.cellCount := by rw [← ho.length_eq, List.length_range]
-  have hrin : ∀ c : Fin 13,
-      rd (g ^ s.fp * keccakInputCellOffset om otail ob8 ocap c) = some (input.getD c.val 0) := by
-    intro c
-    have h1 := forall₂_getElem hL (i := c.val) (by simp) (by rw [hlL]; exact c.isLt)
-    have h2 := forall₂_getElem hc (i := c.val) (by rw [hlL]; exact c.isLt)
-      (by rw [hlc]; exact c.isLt)
-    have h3 := forall₂_getElem hi (i := c.val) (by rw [hlc]; exact c.isLt)
-      (by rw [hli]; exact c.isLt)
-    simp only [List.getElem_finRange, Fin.cast_mk] at h1
-    rw [← h1, ← pow_add, List.getD_eq_getElem?_getD,
-      List.getElem?_eq_getElem (by rw [hli]; exact c.isLt), Option.getD_some]
-    obtain ⟨h4, -⟩ := cellAt_ok h2
-    rw [h4] at h3
-    exact hF.get (Mem.le_trans hle1 (Mem.le_trans hle2 hM)) (Mem.read_ok h3)
-  have hrout : ∀ c : Fin 13, c.val < mode.cellCount →
-      rd (g ^ s.fp * (g ^ c.val * g ^ out)) = some (O c) := by
-    intro c hcc
-    have h2 := forall₂_getElem ho (i := c.val) (by rw [List.length_range]; exact hcc)
-      (by rw [hlo]; exact hcc)
-    simp only [List.getElem_range] at h2
-    obtain ⟨h4, -⟩ := cellAt_ok h2
-    have hmem : (outs[c.val]'(by rw [hlo]; exact hcc), c.val) ∈ outs.zipIdx :=
-      List.mem_zipIdx_iff_getElem?.mpr (List.getElem?_eq_getElem _)
-    have h5 := hputs _ hmem
-    have hfin : (⟨c.val % 13, Nat.mod_lt _ (by decide)⟩ : Fin 13) = c :=
-      Fin.ext (Nat.mod_eq_of_lt c.isLt)
-    dsimp only at h5
-    rw [hfin, h4] at h5
-    rw [← pow_add, ← pow_add, Nat.add_comm c.val out]
-    exact hF.get (Mem.le_trans hle2 hM) h5
-  obtain ⟨inp, hrc, hinp⟩ : ∃ inp,
-      readFirstCells rd (g ^ s.fp) (keccakInputCellOffset om otail ob8 ocap) 13 = some inp ∧
-        inp = fun c : Fin 13 ↦ input.getD c.val 0 :=
-    ⟨_, (readAllCells_eq_some_iff _ _ _ _).mpr hrin, rfl⟩
-  obtain ⟨f, hrf, hf⟩ : ∃ f, readFirstCells rd (g ^ s.fp) (fun c ↦ g ^ c.val * g ^ out)
-      mode.cellCount = some f ∧ ∀ c : Fin 13, c.val < mode.cellCount → f c = O c := by
-    refine ⟨fun c ↦ if c.val < mode.cellCount then O c else 0,
-      (readFirstCells_eq_some_iff _ _ _ _ _).mpr ⟨fun c hcc ↦ ?_, fun c hcc ↦ ?_⟩,
-      fun c hcc ↦ ite_eq_left hcc⟩
-    · rw [ite_eq_left hcc]; exact hrout c hcc
-    · exact ite_eq_right (by omega)
-  have hrel : KeccakCellsRelation inp f mode := by
-    intro c hcc
-    rw [hf c hcc, hinp, hO]
-  simp only [executeWith, hrc, hrf, guard_some hrel, Option.pure_def, next_gpow,
-    Option.bind_eq_bind, Option.bind_some]
+/-- A `KECCAK`'s message cell `c`, at `fp`. -/
+def kCell (fp : ℕ) (ins : Array ℕ) (c : Fin 9) : ℕ := fp + ins.getD c.val 0
+
+/-- The message cells a `KECCAK` at `fp` reads: those its flags do not skip. -/
+def kReads (fp : ℕ) (ins : Array ℕ) (f : KeccakFlags) : List ℕ :=
+  ((List.finRange 9).filter fun c ↦ !f.skips c).map (kCell fp ins)
+
+/-- The message cells' words on `M`, a skipped cell `0`. -/
+def kCells (M : ℕ → E) (fp : ℕ) (ins : Array ℕ) (f : KeccakFlags) (c : Fin 9) : E :=
+  if f.skips c then 0 else M (kCell fp ins c)
+
+/-- The hinted value a `KECCAK` with the flags `f` reads from the entry `free`, the last one
+hinted: none if there is none or it sets a bit past the value (`hintedValue`). -/
+def kHint (f : KeccakFlags) (free : Option (E × E)) : Option (Vector UInt8 18) :=
+  free.bind fun e ↦ hintedValue e.1 e.2 (if f.enc then 4 else 18)
+
+/-- The hinted value a `KECCAK` with the flags `f` takes, `free` the last entry hinted: zeros for a
+step that takes none. -/
+def kFree (f : KeccakFlags) (free : Option (E × E)) : Vector UInt8 18 :=
+  if f.free then (kHint f free).getD (Vector.replicate 18 0) else Vector.replicate 18 0
+
+/-- An entry gives a hinted value of `n` bytes exactly when its bytes past the first `n` are zero. -/
+theorem hintedValue_isSome {a b : E} {n : ℕ} :
+    (hintedValue a b n).isSome = true ↔ ∀ x ∈ (a.toBytes ++ b.toBytes).drop n, x = 0 := by
+  simp only [hintedValue]
+  split <;> rename_i h <;> simpa using h
+
+/-- A `KECCAK`'s output, from its message cells' words, its immediate and flags, the state `prev`
+it continues and its hinted value `v`; `none` where `keccakInput`'s guards fail. -/
+def kOutput (cells : Fin 9 → E) (imm : K) (f : KeccakFlags) (prev : KeccakState)
+    (v : Vector UInt8 18) : Option KeccakState :=
+  (keccakInput f cells imm prev v.toList).map keccakF1600
+
+/-- The two cells a stream write at byte `2c` leaves of the cells `a` and `b`: `value` at bytes
+`2c` to `2c + 17`, the others as they were. -/
+def streamCells (c : Fin 8) (a b : E) (value : List UInt8) : E × E :=
+  let bytes := a.toBytes ++ b.toBytes
+  let bytes := bytes.take (2 * c.val) ++ value ++ bytes.drop (2 * c.val + 18)
+  let word (i : Nat) : K := K.ofLane (Protocol.KeccakHash.littleEndianLane bytes i)
+  (E.ofLimbs (word 0) (word 1), E.ofLimbs (word 2) (word 3))
+
+/-- The cells a `KECCAK` at `fp` writes its output to, with their words, `m` the memory it runs
+on: a stream write's two cells, or the first and second output cells its flags ask. -/
+def kWrites (m : Mem) (fp out : ℕ) (f : KeccakFlags) (output : KeccakState) : List (ℕ × E) :=
+  match f.sw with
+  | some c =>
+    let w := streamCells c (m.peek (fp + out)) (m.peek (fp + (out + 1))) (outputValue output)
+    [(fp + out, w.1), (fp + (out + 1), w.2)]
+  | none =>
+    (if f.w0 then [(fp + out, firstOutputCell output)] else []) ++
+      (if f.w1 then [(fp + (out + 1), secondOutputCell f.trunc output)] else [])
+
+/-- The token cells a `KECCAK` at `fp` writes. -/
+def kMore (fp out : ℕ) (flags : KeccakFlags) : List ℕ :=
+  if flags.more then [fp + (out + 2)] else []
+
+/-- What a `KECCAK`'s previous state is, as the executor finds it: through the token cell's class
+for a linked one. -/
+def KPrev (s : St) (tok : ℕ) (linked : Bool) (prev : KeccakState) (continues : Option ℕ)
+    (tokCells : List ℕ) : Prop :=
+  (linked = true ∧ s.fp + tok < maxCells ∧ ∃ w, s.mem.tokenOf (s.fp + tok) = some w ∧
+      s.live[w]? = some prev ∧ continues = some w ∧ tokCells = [s.fp + tok]) ∨
+    (linked = false ∧ prev = zeroState ∧ continues = none ∧ tokCells = [])
+
+theorem kWrites_fst {m : Mem} {fp out : ℕ} {f : KeccakFlags} {O : KeccakState} {x : ℕ × E}
+    (hx : x ∈ kWrites m fp out f O) : x.1 = fp + out ∨ x.1 = fp + (out + 1) := by
+  unfold kWrites at hx
+  split at hx
+  · simp only [List.mem_cons, List.not_mem_nil, or_false] at hx
+    rcases hx with rfl | rfl
+    · exact Or.inl rfl
+    · exact Or.inr rfl
+  · rcases List.mem_append.mp hx with hx | hx <;> split_ifs at hx <;>
+      simp only [List.mem_singleton, List.not_mem_nil] at hx
+    · exact Or.inl (by rw [hx])
+    · exact Or.inr (by rw [hx])
+
+/-- An unlinked step's input does not read the previous state. -/
+theorem keccakInput_fresh {f : KeccakFlags} (hl : f.linked = false) {cells : Fin 9 → E} {imm : K}
+    {prev : KeccakState} {v : List UInt8} :
+    keccakInput f cells imm prev v = keccakInput f cells imm zeroState v := by
+  simp only [KeccakFlagBits.linked, Bool.or_eq_false_iff] at hl
+  obtain ⟨⟨⟨h1, h2⟩, h3⟩, h4⟩ := hl
+  simp [keccakInput, h1, h2, h3, h4]
+
+/-! ## The pieces of a step -/
+
+theorem kReads_eq {fp : ℕ} {ins : Array ℕ} {f : KeccakFlags} {input : List (ℕ × E)}
+    (h : ∀ c : Fin 9, f.skips c = false → (input.getD c.val (0, 0)).1 = kCell fp ins c) :
+    ((List.finRange 9).filter fun c ↦ !f.skips c).map (fun c ↦ (input.getD c.val (0, 0)).1) =
+      kReads fp ins f :=
+  List.map_congr_left fun c hc ↦ h c (by simpa using (List.mem_filter.mp hc).2)
+
+/-- **A successful `KECCAK` step**, taken apart: its cells, its message cells' words `cells` (a
+skipped one `0`), its hinted value, the state it continues, its input and its writes. -/
+theorem keccak_ok {C : Ctx} {s s' : St} {ins : Array ℕ} {tok out : ℕ} {imm : K}
+    {f : KeccakFlags} (e : runOp C s (.keccak ins tok out imm f) = .ok s') :
+    ∃ (cells : Fin 9 → E) (prev : KeccakState) (continues : Option ℕ) (tokCells : List ℕ)
+      (output : KeccakState) (m1 m2 : Mem),
+      (∀ c, f.skips c = false → kCell s.fp ins c < maxCells) ∧
+      (∀ c, f.skips c = false → s.mem.get (kCell s.fp ins c) = some (cells c)) ∧
+      (∀ c, f.skips c = true → cells c = 0) ∧
+      (f.free = true → (kHint f s.free).isSome = true) ∧
+      KPrev s tok f.linked prev continues tokCells ∧
+      kOutput cells imm f prev (kFree f s.free) = some output ∧
+      (f.sw.isSome = true → (cells 0).limb 0 = 0) ∧
+      (∀ c ∈ (kWrites s.mem s.fp out f output).map (·.1) ++ kMore s.fp out f, c < maxCells) ∧
+      s.fp + out < maxCells ∧
+      (kWrites s.mem s.fp out f output).foldlM (fun m x ↦ m.put x.1 x.2) s.mem = .ok m1 ∧
+      (kMore s.fp out f).foldlM (fun m c ↦ m.putToken c s.keccak.size) m1 = .ok m2 ∧
+      s' = { s with
+        mem := (kReads s.fp ins f ++ tokCells ++ (kWrites s.mem s.fp out f output).map (·.1) ++
+          kMore s.fp out f).foldl Mem.ensure m2
+        pc := s.pc + 1
+        keccak := s.keccak.push ⟨s.pc, s.fp, continues, f.more, kFree f s.free⟩
+        live := let live := match continues with
+            | some w => s.live.erase w
+            | none => s.live
+          if f.more then live.insert s.keccak.size output else live
+        free := if f.free then none else s.free } := by
+  cases hf : f.free <;> cases hl : f.linked <;> cases hm : f.more <;> cases hsw : f.sw <;>
+    cases h1 : f.w1 <;>
+    simp only [runOp, hf, hl, hm, hsw, h1, Bool.false_eq_true, ↓reduceIte, bind_ok, pure_ok] at e
+  all_goals obtain ⟨input, hinput, e⟩ := e
+  -- the hinted value
+  all_goals first
+    | (have _ : f.free = true := hf
+       split at e
+       on_goal 2 => cases e
+       rename_i a b hab
+       split at e
+       on_goal 2 => cases e
+       rename_i v0 hv
+       simp only [bind_ok, pure_ok] at e
+       obtain ⟨⟨v, s1⟩, hx, e⟩ := e
+       simp only [Prod.mk.injEq] at hx
+       obtain ⟨rfl, rfl⟩ := hx
+       have hfv : (f.free = true → (kHint f s.free).isSome = true) ∧ v0 = kFree f s.free := by
+         simp [kFree, kHint, hf, hab, hv])
+    | (obtain ⟨⟨v, s1⟩, hx, e⟩ := e
+       simp only [Prod.mk.injEq] at hx
+       obtain ⟨rfl, rfl⟩ := hx
+       have hfv : (f.free = true → (kHint f s.free).isSome = true) ∧
+           Vector.replicate 18 (0 : UInt8) = kFree f s.free := by
+         simp [kFree, hf])
+  -- the state continued
+  all_goals first
+    | (have _ : f.linked = true := hl
+       obtain ⟨c, hc, e⟩ := e
+       obtain ⟨rfl, hc'⟩ := cellAt_ok hc
+       split at e
+       on_goal 2 => cases e
+       rename_i w hw
+       split at e
+       on_goal 2 => cases e
+       rename_i st hst
+       simp only [bind_ok, pure_ok] at e
+       obtain ⟨⟨prev, continues, tokCells⟩, hx, e⟩ := e
+       simp only [Prod.mk.injEq] at hx
+       have hprev : KPrev s tok f.linked prev continues tokCells := by
+         obtain ⟨rfl, rfl, rfl⟩ := hx
+         exact Or.inl ⟨hl, hc', w, hw, hst, rfl, rfl⟩
+       clear hx)
+    | (obtain ⟨⟨prev, continues, tokCells⟩, hx, e⟩ := e
+       simp only [Prod.mk.injEq] at hx
+       have hprev : KPrev s tok f.linked prev continues tokCells := by
+         obtain ⟨rfl, rfl, rfl⟩ := hx
+         exact Or.inr ⟨hl, rfl, rfl, rfl⟩
+       clear hx)
+  all_goals
+    split at e
+    on_goal 2 => cases e
+    rename_i inp hinp
+    simp only [bind_ok, pure_ok] at e
+    obtain ⟨base, hbase, e⟩ := e
+    obtain ⟨rfl, hbase'⟩ := cellAt_ok hbase
+  -- the writes
+  all_goals first
+    | (have _ : f.sw.isSome = true := by simp [hsw]
+       split at e
+       on_goal 1 => cases e
+       rename_i h0
+       simp only [bind_ok, pure_ok] at e
+       obtain ⟨next, hnext, writes, hx, e⟩ := e
+       obtain ⟨rfl, hnext'⟩ := cellAt_ok hnext
+       have hw : writes = kWrites s.mem s.fp out f (keccakF1600 inp) ∧
+           (∀ x ∈ writes, x.1 < maxCells) ∧ (f.sw.isSome = true → (input.getD 0 (0, 0)).2.limb 0 = 0) := by
+         subst hx
+         refine ⟨by simp only [kWrites, hsw]; rfl, by simp [hbase', hnext'], fun _ ↦ by simpa using h0⟩)
+    | (have _ : f.w1 = true := h1
+       obtain ⟨next, hnext, w1, rfl, writes, hx, e⟩ := e
+       obtain ⟨rfl, hnext'⟩ := cellAt_ok hnext
+       have hw : writes = kWrites s.mem s.fp out f (keccakF1600 inp) ∧
+           (∀ x ∈ writes, x.1 < maxCells) ∧ (f.sw.isSome = true → (input.getD 0 (0, 0)).2.limb 0 = 0) := by
+         subst hx
+         refine ⟨by simp only [kWrites, hsw, h1]; rfl, ?_, by simp [hsw]⟩
+         split_ifs <;> simp [hbase', hnext'])
+    | (obtain ⟨w1, rfl, writes, hx, e⟩ := e
+       have hw : writes = kWrites s.mem s.fp out f (keccakF1600 inp) ∧
+           (∀ x ∈ writes, x.1 < maxCells) ∧ (f.sw.isSome = true → (input.getD 0 (0, 0)).2.limb 0 = 0) := by
+         subst hx
+         refine ⟨by simp only [kWrites, hsw, h1]; rfl, ?_, by simp [hsw]⟩
+         split_ifs <;> simp [hbase'])
+  -- the token
+  all_goals first
+    | (have _ : f.more = true := hm
+       obtain ⟨d, hd, more, hx, e⟩ := e
+       obtain ⟨rfl, hd'⟩ := cellAt_ok hd
+       have hmo : more = kMore s.fp out f ∧ ∀ c ∈ more, c < maxCells := by
+         subst hx; exact ⟨by simp [kMore, hm], by simpa using hd'⟩)
+    | (obtain ⟨more, hx, e⟩ := e
+       have hmo : more = kMore s.fp out f ∧ ∀ c ∈ more, c < maxCells := by
+         subst hx; exact ⟨by simp [kMore, hm], by simp⟩)
+  all_goals
+    obtain ⟨s2, hs2, rfl⟩ := e
+    obtain ⟨m, hm', rfl⟩ := St.withMem_ok hs2
+    simp only [bind_ok, pure_ok] at hm'
+    obtain ⟨m1, hm1, m2, hm2, rfl⟩ := hm'
+    obtain ⟨rfl, hwl, hsw0⟩ := hw
+    obtain ⟨rfl, hml⟩ := hmo
+    obtain ⟨hfs, hfv⟩ := hfv
+    have hin := exMapM_ok _ _ _ hinput
+    have hcells : ∀ c : Fin 9, (f.skips c = true → (input.getD c.val (0, 0)).2 = 0) ∧
+        (f.skips c = false → kCell s.fp ins c < maxCells ∧
+          (input.getD c.val (0, 0)).1 = kCell s.fp ins c ∧
+          s.mem.get (kCell s.fp ins c) = some (input.getD c.val (0, 0)).2) := by
+      intro c
+      have h := forall₂_finRange hin (0, 0) c
+      cases hs : f.skips c <;> simp only [hs, Bool.false_eq_true, ↓reduceIte, pure_ok, bind_ok] at h
+      · obtain ⟨cell, hc, w, hw, hx⟩ := h
+        obtain ⟨rfl, hlt⟩ := cellAt_ok hc
+        rw [← hx]
+        exact ⟨fun h' ↦ absurd h' (by simp), fun _ ↦ ⟨hlt, rfl, Mem.read_ok hw⟩⟩
+      · exact ⟨fun _ ↦ by rw [← h], fun h' ↦ absurd h' (by simp)⟩
+    rw [← hfv]
+    refine ⟨fun c ↦ (input.getD c.val (0, 0)).2, prev, continues, tokCells, keccakF1600 inp, m1, m2,
+      fun c hc ↦ ((hcells c).2 hc).1, fun c hc ↦ ((hcells c).2 hc).2.2, fun c ↦ (hcells c).1,
+      fun h ↦ hfs (hf.trans h), hl ▸ hprev, ?_, hsw ▸ hsw0, fun c hc ↦ ?_, hbase', hm1, hm2, ?_⟩
+    · unfold kOutput; dsimp only at hinp; rw [hinp]; rfl
+    · rcases List.mem_append.mp hc with hc | hc
+      · obtain ⟨x, hx, rfl⟩ := List.mem_map.mp hc; exact hwl x hx
+      · exact hml c hc
+    · first
+        | (simp only [kReads_eq fun c hc ↦ ((hcells c).2 hc).2.1, Bool.false_eq_true, ↓reduceIte]; done)
+        | (simp only [kReads_eq fun c hc ↦ ((hcells c).2 hc).2.1, Bool.false_eq_true, ↓reduceIte]; rfl)
 
 end
 

@@ -66,8 +66,8 @@ def bytesR : R (List UInt8) := do
 
 def digestR : R Digest256 := do return digestOfBytes (← bytesR)
 
-/-- An 18-byte hash value. -/
-def dValue : R (BitVec 144) := do return bitsLE 144 ((← bytesR).map (·.toNat))
+/-- A scheme's `18`-byte value, little endian. -/
+def digR : R HashSig.Digest := do return bitsLE HashSig.digestBits ((← bytesR).map (·.toNat))
 
 /-- Bytes read by `decode`, which gives `none` on bytes of the wrong length. -/
 def decodedR {α : Type} (decode : List UInt8 → Option α) : R α := do
@@ -75,7 +75,7 @@ def decodedR {α : Type} (decode : List UInt8 → Option α) : R α := do
   let some a := decode bytes | throw s!"{bytes.length} bytes are of the wrong length"
   return a
 
-/-- A claim: its key's 36 bytes (`to_bytes`), read by `key`, then its message's 32. -/
+/-- A claim: its key's 32 bytes (`to_bytes`), read by `key`, then its message's 32. -/
 def claimR {PublicKey : Type} (key : List UInt8 → Option PublicKey) :
     R (PublicKey × HashSig.Message) := do
   return (← decodedR key, ← decodedR HashSig.Message.ofBytes?)
@@ -91,7 +91,7 @@ def statementR : R NodeStatement := do
   let sphincs ← many (claimR Sphincs.PublicKey.ofBytes?)
   expect "da"
   let da ← digestR
-  return ⟨⟨xmss, sphincs, da⟩, ← deferR⟩
+  return ⟨⟨xmss.map LeanXmssClaim.toClaim, sphincs.map LeanSphincsClaim.toClaim, da⟩, ← deferR⟩
 
 def childR : R Child := do
   expect "child"
@@ -101,24 +101,24 @@ def childR : R Child := do
   expect "proof"
   return ⟨statement, fresh, ← bytesR⟩
 
-def fnValue {n : Nat} (xs : List (BitVec 144)) : Fin n → BitVec 144 := fun i => xs.getD i 0
+def fnDig {n : Nat} (xs : List HashSig.Digest) : Fin n → HashSig.Digest := fun i => xs.getD i 0
 
 /-- A leanXMSS signature's fields. -/
 def xmssSigR : R LeanXmss.SignatureFields := do
   let index ← nat
-  return ⟨⟨index % 2 ^ 32, Nat.mod_lt _ (by decide)⟩, ← dValue, fnValue (← many dValue),
-    fnValue (← many dValue)⟩
+  return ⟨⟨index % 2 ^ 32, Nat.mod_lt _ (by decide)⟩, ← digR, fnDig (← many digR),
+    fnDig (← many digR)⟩
 
 /-- A leanSPHINCS signature's fields. -/
 def sphincsSigR : R Sphincs.SignatureFields := do
-  let randomizer ← dValue
+  let randomizer ← digR
   let fors ← (List.range Sphincs.forsTreeCount).mapM fun _ => do
-    return (⟨← dValue, fnValue (← many dValue)⟩ : Sphincs.ForsTreeOpening)
+    return (⟨← digR, fnDig (← many digR)⟩ : Sphincs.ForsTreeOpening)
   let layers ← (List.range Sphincs.layerCount).mapM fun _ => do
-    return (BitVec.ofNat 32 (← nat), (← many dValue), (← many dValue))
+    return (BitVec.ofNat 32 (← nat), (← many digR), (← many digR))
   let layer := fun (l : Sphincs.Layer) =>
     let (counter, values, path) := layers.getD l.val (0, [], [])
-    (⟨counter, fnValue values, fnValue path⟩ : Sphincs.LayerSignature l)
+    (⟨counter, fnDig values, fnDig path⟩ : Sphincs.LayerSignature l)
   return ⟨randomizer, fun c => fors.getD c ⟨0, fun _ => 0⟩, layer⟩
 
 /-- `fields.toSignature`, its bytes computed once. -/
@@ -192,7 +192,7 @@ def caseR : R Case := do
     let n ← tok
     return (n, ← many (many eR))
   expect "end"
-  return ⟨name, iv, logMemory, publicInput, statement, ⟨children, xmss, sphincs, da, hints⟩, streams⟩
+  return ⟨name, iv, logMemory, publicInput, statement, ⟨children, xmss, sphincs, da, hints, [], []⟩, streams⟩
 
 def readCase (path : System.FilePath) : IO Case := do
   let text ← IO.FS.readFile path

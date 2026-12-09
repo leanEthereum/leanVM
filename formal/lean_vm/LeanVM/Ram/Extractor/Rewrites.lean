@@ -1,6 +1,8 @@
 module
 
 public import LeanVM.Ram.Lang.Encoding
+import LeanVM.Facts.Layout
+public import LeanVM.Arithmetization.Bytecode
 import all LeanVM.Protocol.Extraction.Fast.SortedMap
 import all LeanVM.Protocol.Extraction.Fast.Lookup
 import all LeanVM.Protocol.Extraction.Fast.Replay
@@ -43,73 +45,178 @@ theorem decideIsInK (x : E) {inst : Decidable (IsInK x)} :
     @decide (IsInK x) inst = decide (x.limb 1 = 0) :=
   decide_eq_decide.2 Iff.rfl
 
-open LeanVM.Semantics in
-/-- The Keccak relation: each cell past those written, or the written cells'. -/
-theorem decideKeccakCells (input output : Fin 13 → E) (mode : KeccakMode)
-    {inst : Decidable (KeccakCellsRelation input output mode)} :
-    @decide (KeccakCellsRelation input output mode) inst =
-      decide (∀ c : Fin 13, mode.cellCount ≤ c.val ∨ output c = keccakWrittenCells mode input c) :=
-  decide_eq_decide.2 (forall_congr' fun _ ↦ by rw [imp_iff_not_or, Nat.not_lt])
+/-- The number of a `KECCAK` flag word (`keccakFlagWord`), one term per flag. -/
+def flagBitsNat (f : LeanVM.Semantics.KeccakFlagBits) : ℕ :=
+  (if f.odd then 1 else 0) + (if f.w0 then 2 else 0) + (if f.w1 then 4 else 0) +
+    (if f.trunc then 8 else 0) + (if f.more then 16 else 0) +
+    (if f.cont then (if f.odd then 64 else 32) else 0) + (if f.kp then 128 else 0) +
+    (if f.start then 256 else 0) + (if f.chain then 512 else 0) + (if f.nodeL then 1024 else 0) +
+    (if f.nodeR then 2048 else 0) + (match f.shift with | some s => 4096 <<< s.val | none => 0) +
+    (if f.dig then 1048576 else 0) +
+    (match f.sw with | some s => 2097152 <<< s.val | none => 0) + (if f.enc then 536870912 else 0)
 
-open LeanVM.Semantics LeanVM.Arithmetization in
-/-- `KECCAK`'s flag word by cases on the mode, its bits' sum (the derived equality of
-`KeccakOutputCells` has no machine encoding). -/
-theorem keccakFlagWordCases (mode : KeccakMode) :
-    keccakFlagWord mode = K.ofBits (match mode with
-      | .cells i o n => (if i then 1 else 0) + (if o then 2 else 0) +
-          (match n with | .one => 0 | .two => 4 | .all => 12)
-      | .window i wd w => (if i then 1 else 0) + 4 + (if wd then 8 else 0) + 2 ^ (5 + w.k.val) +
-          (if w.pad then 8192 else 0)
-      | .place wd w => 20 + (if wd then 8 else 0) + 2 ^ (5 + w.k.val) +
-          (if w.pad then 8192 else 0)) := by
-  cases mode with
-  | cells i o n => cases i <;> cases o <;> cases n <;> rfl
-  | window i wd w => rcases w with k | k <;> cases i <;> cases wd <;> fin_cases k <;> rfl
-  | place wd w => rcases w with k | k <;> cases wd <;> fin_cases k <;> rfl
+open LeanVM.Semantics in
+/-- `KECCAK`'s flag word, its terms as literals. -/
+theorem keccakFlagWordBits (flags : KeccakFlags) :
+    LeanVM.Arithmetization.keccakFlagWord flags = K.ofBits (flagBitsNat flags.toKeccakFlagBits) := by
+  obtain ⟨⟨odd, w0, w1, trunc, more, cont, kp, start, chain, nodeL, nodeR, shift, dig, sw, enc⟩, -⟩ :=
+    flags
+  simp only [LeanVM.Arithmetization.keccakFlagWord, flagBitsNat]
+  congr 1
+  cases odd <;> cases cont <;> rcases shift with _ | s <;> rcases sw with _ | s' <;>
+    simp [Nat.shiftLeft_eq, pow_add]
+
+/-- Bit `k` of a number. -/
+theorem wordBitShift (n k : ℕ) :
+    LeanVM.Arithmetization.wordBit n k = decide ((n >>> k) % 2 = 1) := by
+  simp only [LeanVM.Arithmetization.wordBit, Nat.shiftRight_eq_div_pow]
+
+/-- The one of eight bits from bit `k` of `n` set alone, written out. -/
+def oneOfC (n k : ℕ) : Option (Option (Fin 8)) :=
+  let b := (n >>> k) % 256
+  if b = 0 then some none else if b = 1 then some (some 0) else if b = 2 then some (some 1)
+  else if b = 4 then some (some 2) else if b = 8 then some (some 3)
+  else if b = 16 then some (some 4) else if b = 32 then some (some 5)
+  else if b = 64 then some (some 6) else if b = 128 then some (some 7) else none
+
+theorem findPow2 (b : ℕ) : ((List.finRange 8).find? fun s : Fin 8 ↦ decide (b = 2 ^ s.val)) =
+    if b = 1 then some 0 else if b = 2 then some 1 else if b = 4 then some 2 else if b = 8 then some 3
+    else if b = 16 then some 4 else if b = 32 then some 5 else if b = 64 then some 6
+    else if b = 128 then some 7 else none := by
+  rw [show List.finRange 8 = [0, 1, 2, 3, 4, 5, 6, 7] from rfl]
+  simp only [List.find?_cons, List.find?_nil, Fin.val_zero, Fin.isValue]
+  norm_num
+  split_ifs <;> simp_all
+
+theorem oneOfWritten (n k : ℕ) : LeanVM.Arithmetization.oneOf? n k = oneOfC n k := by
+  simp only [LeanVM.Arithmetization.oneOf?, oneOfC, ← Nat.shiftRight_eq_div_pow, findPow2]
+  split_ifs <;> rfl
+
+open LeanVM.Semantics in
+/-- A combination's validity (`KeccakFlagBits.valid`), its source count a sum. -/
+def validC (f : KeccakFlagBits) : Bool :=
+  let source := (if f.start then 1 else 0) + (if f.chain then 1 else 0) +
+    (if f.nodeL then 1 else 0) + (if f.nodeR then 1 else 0)
+  (!f.trunc || f.w1) && decide (source ≤ 1) && (source == 0 || (f.odd && !f.cont)) &&
+    (f.shift.isNone || (f.nodeL || f.nodeR) || f.start) &&
+    (f.sw.isNone || (f.w0 && f.w1 && !f.trunc && !f.more && f.odd && !f.cont)) &&
+    (!f.kp || (f.odd && !f.cont)) && (!f.enc || f.chain) &&
+    (!f.dig || (!f.odd && !f.cont && source == 0))
+
+open LeanVM.Semantics in
+theorem keccakFlagsValidSum (f : KeccakFlagBits) : f.valid = validC f := by
+  have h : [f.start, f.chain, f.nodeL, f.nodeR].count true = (if f.start then 1 else 0) +
+      (if f.chain then 1 else 0) + (if f.nodeL then 1 else 0) + (if f.nodeR then 1 else 0) := by
+    cases f.start <;> cases f.chain <;> cases f.nodeL <;> cases f.nodeR <;> rfl
+  simp only [KeccakFlagBits.valid, validC, h]
+
+/-- Bit `k` of `n`. -/
+def natBitC (n k : ℕ) : Bool := decide ((n >>> k) % 2 = 1)
+
+open LeanVM.Semantics in
+/-- `flagBitsOf?` written out: the bits of the number `n`, both one-of-eight fields. -/
+def flagBitsOfC (n : ℕ) : Option KeccakFlagBits :=
+  let bit (k : ℕ) : Bool := natBitC n k
+  match oneOfC n 12, oneOfC n 21 with
+  | some shift, some sw =>
+    some ⟨bit 0, bit 1, bit 2, bit 3, bit 4, bit 5 || bit 6, bit 7, bit 8, bit 9, bit 10, bit 11,
+      shift, bit 20, sw, bit 29⟩
+  | _, _ => none
+
+open LeanVM.Semantics in
+/-- `keccakFlags?` written out: the bits, the validity, the word. -/
+def keccakFlagsC (w : K) : Option KeccakFlags :=
+  match flagBitsOfC w.lane.toNat with
+  | some bits =>
+    if h : bits.valid = true then
+      if flagBitsNat bits = w.lane.toNat then some ⟨bits, h⟩ else none
+    else none
+  | none => none
+
+theorem flagBitsNat_lt (f : LeanVM.Semantics.KeccakFlagBits) : flagBitsNat f < 2 ^ 64 := by
+  have hs : ∀ (o : Option (Fin 8)) (c : ℕ), c ≤ 2 ^ 21 →
+      (match o with | some s => c <<< s.val | none => 0) ≤ 2 ^ 28 := by
+    intro o c hc
+    rcases o with _ | s
+    · exact Nat.zero_le _
+    · show c <<< s.val ≤ _
+      rw [Nat.shiftLeft_eq]
+      calc c * 2 ^ s.val ≤ 2 ^ 21 * 2 ^ 7 :=
+            Nat.mul_le_mul hc (Nat.pow_le_pow_right (by norm_num) (by omega))
+        _ = 2 ^ 28 := by norm_num
+  have hb : ∀ (b : Bool) (c : ℕ), (if b then c else 0) ≤ c := fun b c ↦ by cases b <;> simp
+  have hc : (if f.cont then (if f.odd then 64 else 32) else 0) ≤ 64 := by
+    cases f.cont <;> cases f.odd <;> simp
+  have := hs f.shift 4096 (by norm_num); have := hs f.sw 2097152 (by norm_num)
+  have := hb f.odd 1; have := hb f.w0 2; have := hb f.w1 4; have := hb f.trunc 8
+  have := hb f.more 16; have := hb f.kp 128; have := hb f.start 256; have := hb f.chain 512
+  have := hb f.nodeL 1024; have := hb f.nodeR 2048; have := hb f.dig 1048576
+  have := hb f.enc 536870912
+  unfold flagBitsNat
+  omega
+
+open LeanVM.Semantics in
+theorem keccakFlagsWritten (w : K) : LeanVM.Arithmetization.keccakFlags? w = keccakFlagsC w := by
+  have hw : ∀ bits h, (LeanVM.Arithmetization.keccakFlagWord ⟨bits, h⟩ = w) =
+      (flagBitsNat bits = w.lane.toNat) := fun bits h ↦ by
+    rw [keccakFlagWordBits]
+    refine propext ⟨fun e ↦ ?_, fun e ↦ ?_⟩
+    · rw [← e]
+      exact (UInt64.toNat_ofNat_of_lt' (flagBitsNat_lt bits)).symm
+    · show K.ofLane (UInt64.ofNat _) = w
+      rw [e, UInt64.ofNat_toNat]
+  simp only [LeanVM.Arithmetization.keccakFlags?, LeanVM.Arithmetization.flagBitsOf?, keccakFlagsC,
+    flagBitsOfC, natBitC, oneOfWritten, wordBitShift, hw]
+  cases oneOfC w.lane.toNat 12 <;> cases oneOfC w.lane.toNat 21 <;> rfl
 
 /-- `kToNat`: the word's number. -/
 theorem kToNatLane (a : K) : LeanVM.Protocol.Verifier.kToNat a = (K.lane a).toNat := rfl
 
 /-- The number of tables (their descriptors hold functions: not data). -/
-theorem tablesLength : LeanVM.Protocol.Verifier.tables.length = 6 := rfl
+theorem tablesLength : LeanVM.Protocol.Verifier.tables.length = 6 := by decide +kernel
 
 /-! The constants the layout derives from the tables' descriptors (which hold functions), as
 literals. -/
 
 open LeanVM.Protocol.Verifier in
-theorem tableWidthsLit : tableWidths = [13, 13, 7, 14, 14, 156] := by decide +kernel
+theorem tableWidthsLit : tableWidths = [13, 13, 7, 14, 14, 159] := by decide +kernel
 
 open LeanVM.Protocol.Verifier in
-theorem globalColumnBasesLit : globalColumnBases = [5, 18, 31, 38, 52, 66] := by decide +kernel
+theorem globalColumnBasesLit : globalColumnBases = [5, 18, 31, 38, 52, 66] := by
+  decide +kernel
 
 open LeanVM.Protocol.Verifier in
-theorem keccakOutputColumnsLit : keccakOutputColumns = (List.range 79).map (116 + ·) := by
+theorem keccakVirtualColumnsLit : keccakVirtualColumns = (List.range 104).map (107 + ·) := by
   decide +kernel
 
 open LeanVM.Protocol.Verifier in
 theorem columnKappasLit (logMemory logBytecode : ℕ) (tableLogHeights : List ℕ) :
     columnKappas logMemory logBytecode tableLogHeights =
       [logMemory, logMemory, logMemory, logBytecode,
-          tableLogHeights.getD opKeccak 0 + 5] ++
-        [(13, 0), (13, 1), (7, 2), (14, 3), (14, 4), (156, 5)].flatMap fun p ↦
+          tableLogHeights.getD opKeccak 0 + qkeccakSlotBits] ++
+        [(13, 0), (13, 1), (7, 2), (14, 3), (14, 4), (159, 5)].flatMap fun p ↦
           List.replicate p.1 (tableLogHeights.getD p.2 0) := by
   have e : tables.flatMap (fun t ↦ List.replicate t.width (tableLogHeights.getD t.opcode 0)) =
       (tables.map fun t ↦ (t.width, t.opcode)).flatMap
         fun p ↦ List.replicate p.1 (tableLogHeights.getD p.2 0) := by
     rw [List.flatMap_map]
   unfold columnKappas
-  rw [e, show tables.map (fun t ↦ (t.width, t.opcode)) =
-      [(13, 0), (13, 1), (7, 2), (14, 3), (14, 4), (156, 5)] by decide +kernel]
-  rfl
+  rw [e, tables_shape]
+
+open LeanVM.Protocol.Verifier in
+theorem keccakInLit : keccakIn = 16 := by decide +kernel
+
+open LeanVM.Protocol.Verifier in
+theorem keccakFlagColumnLit : keccakFlagColumn = 2 := by decide +kernel
 
 open LeanVM.Protocol.Verifier in
 theorem keccakSlotOfLit (l : ℕ) : keccakSlotOf l =
-    if 25 ≤ l ∧ l < 25 + 25 then some (l - 25)
-    else ([0, 1, 2, 3, 4, 5, 6].idxOf? l).map (25 + ·) := by
+    if 16 ≤ l ∧ l < 16 + 25 then some (l - 16)
+    else ([0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13].idxOf? l).map (50 + ·) := by
   unfold keccakSlotOf
-  rw [show keccakIn = 25 by decide +kernel,
-    show keccakCommitted.take qkeccakSpare = [0, 1, 2, 3, 4, 5, 6] by decide +kernel]
-  rfl
+  rw [show keccakIn = 16 by decide +kernel, show qkeccakSlots = 50 by decide +kernel,
+    show keccakCommitted.take qkeccakSpare = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13] by
+      decide +kernel]
 
 open LeanVM.Semantics in
 /-- The opcodes' bus codes `g^0, …, g^5` as words. -/

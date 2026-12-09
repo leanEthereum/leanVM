@@ -71,7 +71,7 @@ repeat being a cycle that never reaches `Registers.final`, and there are `2^128`
 theorem LeanVM.Semantics.ValidExecution.stepCount_lt {program : LeanIsaProgram}
     {input : PublicInput} {t : Execution program} (h : ValidExecution program input t) :
     t.stepCount < 2 ^ 128 := by
-  have hrun := h.2
+  have hrun := h.2.1
   have hsplit (i : ℕ) (hi : i ≤ t.stepCount) :
       run program t.memory i Registers.initial >>= run program t.memory (t.stepCount - i) =
         some (Registers.final program) := by

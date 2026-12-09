@@ -41,14 +41,56 @@ theorem flatMemoryFrom_le {n : ℕ} (f : Fin n → E) (pf : Fin n → ℕ) {c : 
     rw [Nat.succ_mul]
     price_omega
 
-/-- **The execution flattened**: `flatExecution t` on a memory of `2^κ` words. -/
+/-- A list's length, walked. -/
+theorem length_price_le {α : Type} : ∀ (l : List α), l.length < 2 ^ 64 →
+    Auto.List.length.c0.price l ≤ 133 * l.length + 54
+  | [], _ => by rw [Auto.List.length.c0.price_eq]; price_omega
+  | x :: l, h => by
+    have := length_price_le l (by simp at h; omega)
+    have := op_le_word (o := .add) (a := l.length) (b := 1) (by simp at h; omega) (by omega)
+    rw [Auto.List.length.c0.price_eq]
+    simp only [List.length_cons, Nat.lt_add_one, ↓reduceIte]
+    price_omega
+
+/-- Bytes flattened. -/
+theorem flatBytes_price_le (tail : List ℕ) :
+    ∀ l : List UInt8, flatBytes.c0.price l tail ≤ l.length * 300 + 100
+  | [] => by
+    rw [flatBytes.c0.price_eq]
+    price_omega
+  | b :: bs => by
+    have := flatBytes_price_le tail bs
+    rw [flatBytes.c0.price_eq]
+    simp only [List.length_cons, Nat.lt_add_one, ↓reduceIte, Nat.succ_mul]
+    price_omega
+
+/-- The `KECCAK` table's rows flattened, twenty numbers a row. -/
+theorem flatKeccakRows_price_le (tail : List ℕ) :
+    ∀ l : List (Registers K × Vector UInt8 18), flatKeccakRows.c0.price l tail ≤
+      l.length * 7000 + 100
+  | [] => by
+    rw [flatKeccakRows.c0.price_eq]
+    price_omega
+  | r :: rs => by
+    have := flatKeccakRows_price_le tail rs
+    have := flatBytes_price_le (LeanVM.Ram.Lang.Flat.flatKeccakRows rs tail) r.2.toList
+    rw [flatKeccakRows.c0.price_eq]
+    simp only [List.length_cons, Nat.lt_add_one, ↓reduceIte, Nat.succ_mul, Vector.length_toList]
+      at *
+    price_omega
+
+/-- **The execution flattened**: `flatExecution t` on a memory of `2^κ` words and `R` `KECCAK`
+rows. -/
 theorem flatExecution_price_le {prog : LeanIsaProgram} (t : Execution prog)
-    (hκ : t.logMemorySize < 64) :
-    flatExecutionC.price t ≤ 2 ^ t.logMemorySize * 1200 + 600 := by
+    (hκ : t.logMemorySize < 64) (hR : t.keccakRows.length < 2 ^ 64) :
+    flatExecutionC.price t ≤ 2 ^ t.logMemorySize * 1200 + t.keccakRows.length * 7200 + 1000 := by
   have hp : 2 ^ t.logMemorySize < 2 ^ 64 := Nat.pow_lt_pow_right (by omega) hκ
   have hl := flatMemoryFrom_le t.memory (fun a ↦ flatExecutionC.lam0.price t a + capture 2)
-    (c := 0) [t.stepCount] hp (fun j ↦ by
+    (c := 0) (t.stepCount :: t.keccakRows.length :: LeanVM.Ram.Lang.Flat.flatKeccakRows t.keccakRows []) hp
+    (fun j ↦ by
       rw [flatExecutionC.lam0.price_eq]; price_omega) _ 0 rfl
+  have := flatKeccakRows_price_le [] t.keccakRows
+  have := length_price_le t.keccakRows hR
   have := op_shl_one_le_word hκ
   rw [flatExecutionC.price_eq]
   rw [Nat.sub_zero] at hl
@@ -64,12 +106,12 @@ theorem extractorFlatD_price_le_of (prog : LeanIsaProgram) (input : PublicInput)
     (hA : (CostMachine.encodeLeanVmKnowledgeExtractorInputVcv prog input T π).length < 2 ^ 190)
     {X μ : ℕ} (hX : extractFDLC.price Ram.Dict.empty prog input (permutationQueriesVcv T) π ≤ X)
     (hκ : ∀ t, (extractFDL Ram.Dict.empty prog input (permutationQueriesVcv T) π).2 = some t →
-      t.logMemorySize ≤ μ ∧ t.logMemorySize < 64) :
+      t.logMemorySize ≤ μ ∧ t.logMemorySize < 64 ∧ t.keccakRows.length ≤ 2 ^ μ ∧ μ ≤ 30) :
     extractorFlatDC.price Ram.Dict.empty
         (CostMachine.encodeLeanVmKnowledgeExtractorInputVcv prog input T π).toArray ≤
-      1100 * (CostMachine.encode prog).length +
+      3000 * (CostMachine.encode prog).length +
         1000 * ((permutationQueriesVcv T).flatMap CostMachine.encode).length +
-        600 * (CostMachine.encode π).length + X + 2 ^ μ * 1200 + 9000 := by
+        600 * (CostMachine.encode π).length + X + 2 ^ μ * 8400 + 9400 := by
   have hr := readExtractorInput_price_le prog input T π hA
   rw [extractorFlatDC.price_eq, LeanVM.Ram.Lang.Flat.readExtractorInput_encode]
   dsimp only
@@ -77,9 +119,11 @@ theorem extractorFlatD_price_le_of (prog : LeanIsaProgram) (input : PublicInput)
   · dsimp only
     price_omega
   · have h := hκ t (by rw [he])
-    have hf := flatExecution_price_le t h.2
+    have h30 := Nat.pow_le_pow_right (show 0 < 2 by omega) h.2.2.2
+    have hf := flatExecution_price_le t h.2.1 (by omega)
     have hp := Nat.pow_le_pow_right (show 0 < 2 by omega) h.1
     have := Nat.mul_le_mul_right 1200 hp
+    have := Nat.mul_le_mul_right 7200 h.2.2.1
     dsimp only
     price_omega
 
