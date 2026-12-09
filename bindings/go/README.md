@@ -14,6 +14,29 @@ Prebuilt for linux/amd64 and linux/arm64 (glibc), darwin/amd64 and darwin/arm64,
 
 Needs Go 1.24+ with cgo (`CGO_ENABLED=1`) and a C compiler: gcc or clang on Linux, the Xcode command line tools on macOS, [MinGW-w64](https://www.mingw-w64.org/) gcc on Windows (not MSVC).
 
+## Linking on Linux
+
+On Linux `amd64` and `arm64`, leanSPHINCS verification runs machine code whose instructions are proved in Lean (see [Verified leanSPHINCS notes](https://github.com/leanEthereum/leanVM/tree/main/bindings#verified-leansphincs-notes-linux)). The final link must keep those instructions as they are: GNU `ld` otherwise rewrites the `amd64` GOT loads to `lea`. cgo does not allow `-Wl,--no-relax` in `#cgo LDFLAGS`, so this module cannot set the flag. Set it for every `go build`, `go test` and `go install` that links this module:
+
+```sh
+CGO_LDFLAGS=-Wl,--no-relax go build ./...
+```
+
+or pass it to the external linker:
+
+```sh
+go build -ldflags='-linkmode=external -extldflags=-Wl,--no-relax' ./...
+```
+
+Without the flag, a plain `go build` on `amd64` with GNU `ld` gives a binary that works but does not hold the proved code. On `arm64`, GNU `ld` keeps the instructions; Zig as the C compiler (`CC="zig cc"`) rejects the flag and rewrites them, so link with gcc.
+
+Check a linked binary with the Lean checker, which fails on rewritten instructions (`check-linked-elf-arm` on `arm64`):
+
+```sh
+(cd formal/lean_sig_asm && lake build check-linked-elf-x64)
+formal/lean_sig_asm/.lake/build/bin/check-linked-elf-x64 --wrappers checked ./your-binary
+```
+
 ## Example
 
 ```go
@@ -149,7 +172,7 @@ rustup target add x86_64-unknown-linux-gnu
 rustup component add llvm-tools
 cargo install cargo-zigbuild --locked
 sh bindings/native/scripts/stage-static.sh x86_64-unknown-linux-gnu bindings/go/internal/native/linux_amd64
-cd bindings/go && go test ./...
+cd bindings/go && go test -ldflags='-linkmode=external -extldflags=-Wl,--no-relax' ./...
 ```
 
 Other platforms stage `aarch64-unknown-linux-gnu` into `linux_arm64`, `universal2-apple-darwin` into `darwin_universal` (on macOS, with both Apple Rust targets), and `x86_64-pc-windows-gnu` into `windows_amd64`.

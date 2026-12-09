@@ -25,6 +25,18 @@ public final class LeanPq {
         Native.setLowMemory(on);
     }
 
+    /**
+     * Prepares {@code bytes} of memory so that the next aggregation runs faster. The memory stays in
+     * use until that aggregation ends. Call {@link #setup} first to choose the thread count. Does
+     * nothing on Windows.
+     */
+    public static void warmMemory(long bytes) {
+        if (bytes < 0) {
+            throw new IllegalArgumentException("bytes must not be negative");
+        }
+        Native.warmMemory(bytes);
+    }
+
     /** Proofs and signatures are compatible only between builds with the same protocol version. */
     public static int protocolVersion() {
         return Native.protocolVersion();

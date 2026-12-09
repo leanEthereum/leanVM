@@ -1,0 +1,191 @@
+module
+
+public import Elf.X64.BinaryBridge
+
+/-!
+# Kernel-checked ELF64 binary bridge tests for x86-64
+
+Constructs a minimal synthetic x86-64 `ET_EXEC` ELF64 binary (`ByteArray`) containing one scalar
+function (`leaq ro_tbl(%rip), %rax; retq`) and one 8-byte `.rodata` table, proves
+`verifyX64Elf = .ok ()` in the Lean kernel (`decide +kernel`, with no extra axioms), instantiates
+`verifyX64Elf_layout`, and verifies kernel rejection of code mutation, `.rodata` mutation, VEX/AVX
+opcode injection, writable `.rodata`, and executable `PT_GNU_STACK`.
+-/
+
+namespace NativeRustcX64.BinaryTest
+
+open NativeRustc.Binary.Elf64
+open NativeRustcX64.BinaryBridge
+open NativeRustcX64
+
+private def u16le (n : Nat) : List UInt8 :=
+  [UInt8.ofNat (n &&& 0xFF), UInt8.ofNat ((n >>> 8) &&& 0xFF)]
+
+private def u32le (n : Nat) : List UInt8 :=
+  u16le (n &&& 0xFFFF) ++ u16le ((n >>> 16) &&& 0xFFFF)
+
+private def u64le (n : Nat) : List UInt8 :=
+  u32le (n &&& 0xFFFFFFFF) ++ u32le ((n >>> 32) &&& 0xFFFFFFFF)
+
+private def mkMiniX64Elf (codeBytes roBytes : List UInt8)
+    (roFlags : Nat := 4) (stackFlags : Nat := 6) (stackType : Nat := 0x6474e551) : ByteArray :=
+  let ehdr : List UInt8 :=
+    [0x7F, 0x45, 0x4C, 0x46, 2, 1, 1, 0] ++ List.replicate 8 0 ++
+    u16le 2 ++           -- e_type = ET_EXEC
+    u16le 0x3E ++        -- e_machine = EM_X86_64
+    u32le 1 ++           -- e_version
+    u64le 0x10100 ++     -- e_entry
+    u64le 64 ++          -- e_phoff
+    u64le 0 ++           -- e_shoff
+    u32le 0 ++           -- e_flags
+    u16le 64 ++          -- e_ehsize
+    u16le 56 ++          -- e_phentsize
+    u16le 3 ++           -- e_phnum
+    u16le 64 ++          -- e_shentsize
+    u16le 0 ++           -- e_shnum
+    u16le 0              -- e_shstrndx
+  let phdr (pType pFlags pOff pVaddr pSz : Nat) : List UInt8 :=
+    u32le pType ++ u32le pFlags ++ u64le pOff ++ u64le pVaddr ++ u64le pVaddr ++
+    u64le pSz ++ u64le pSz ++ u64le 0x1000
+  let phCode  := phdr 1 5 0x100 0x10100 codeBytes.length
+  let phRo    := phdr 1 roFlags 0x200 0x20200 roBytes.length
+  let phStack := phdr stackType stackFlags 0 0 0
+  let pad1 := List.replicate (0x100 - 232) (0 : UInt8)
+  let pad2 := List.replicate (0x100 - codeBytes.length) (0 : UInt8)
+  ⟨(ehdr ++ phCode ++ phRo ++ phStack ++ pad1 ++ codeBytes ++ pad2 ++ roBytes).toArray⟩
+
+/-- Tiny x86-64 program:
+  `0x10100: 48 8d 05 f9 00 01 00` = `leaq 0x100f9(%rip), %rax` (`nextPc = 0x10107`, `0x10107 + 0x100f9 = 0x20200`)
+  `0x10107: c3`                   = `retq` -/
+private def miniProg : Program :=
+  [ .label "mini_fn",
+    .instr (.regular .W64 .W64 (.lea .rax
+      { base := some .rip, idx := none, disp := .sub (.label "ro_tbl") .after_current_instruction })),
+    .instr (.regular .W64 .W64 .ret) ]
+
+private def miniRoBytes : List UInt8 := [1, 2, 3, 4, 5, 6, 7, 8]
+
+private def miniSpec : X64ElfSpec where
+  codeFns    := [("mini_fn", miniProg)]
+  rodataSecs := [("ro_tbl", miniRoBytes)]
+  gotSyms    := []
+  hiddenSyms := ["mini_fn"]
+
+private def miniLay : X64ElfLayout where
+  codeAddrs   := [0x10100]
+  instrSizes  := [[7, 1]]
+  rodataAddrs := [0x20200]
+  gotAddrs    := []
+
+private def miniCodeBytes : List UInt8 := [0x48, 0x8d, 0x05, 0xf9, 0x00, 0x01, 0x00, 0xc3]
+
+private def miniElf : ByteArray := mkMiniX64Elf miniCodeBytes miniRoBytes
+
+private theorem eq_ok_unit_of_isOk {e : Except String Unit} (h : e.isOk = true) : e = .ok () := by
+  cases e with
+  | error _ => simp [Except.isOk, Except.toBool] at h
+  | ok u => cases u; rfl
+
+/-- Positive kernel-checked certification of `miniElf`. -/
+theorem miniElf_verified : verifyX64Elf miniSpec miniElf miniLay = .ok () :=
+  eq_ok_unit_of_isOk (by decide +kernel)
+
+/-- Instantiation of the layout theorem `verifyX64Elf_layout` on the kernel-checked ELF bytes. -/
+theorem miniElf_layout :
+    let hst := verifyX64Elf_structuralOk miniElf_verified
+    let host := mkX64Host miniSpec miniLay hst
+    (∃ k, @Placed host miniProg k) ∧
+    @Labels.label (@instLabelsOfHost host) "ro_tbl" = Int64.ofNat 0x20200 := by
+  have ⟨hP, hR, _⟩ := verifyX64Elf_layout miniSpec miniElf miniLay miniElf_verified
+  exact ⟨hP 0 (by decide), hR 0 (by decide)⟩
+
+/-- Negative kernel test: flipping 1 displacement byte in `leaq` is rejected. -/
+theorem miniElf_rejects_code_flip :
+    (verifyX64Elf miniSpec
+      (mkMiniX64Elf [0x48, 0x8d, 0x05, 0xfa, 0x00, 0x01, 0x00, 0xc3] miniRoBytes) miniLay).isOk = false := by
+  decide +kernel
+
+/-- Negative kernel test: VEX prefix (`0xC5`) injection is rejected. -/
+theorem miniElf_rejects_vex :
+    (verifyX64Elf miniSpec
+      (mkMiniX64Elf [0xc5, 0xf8, 0x77, 0x90, 0x90, 0x90, 0x90, 0xc3] miniRoBytes) miniLay).isOk = false := by
+  decide +kernel
+
+/-- Negative kernel test: mutating a `.rodata` byte is rejected. -/
+theorem miniElf_rejects_rodata_flip :
+    (verifyX64Elf miniSpec (mkMiniX64Elf miniCodeBytes [1, 2, 3, 99, 5, 6, 7, 8]) miniLay).isOk = false := by
+  decide +kernel
+
+/-- Negative kernel test: writable `.rodata` (`PF_R | PF_W = 6`) is rejected. -/
+theorem miniElf_rejects_writable_rodata :
+    (verifyX64Elf miniSpec (mkMiniX64Elf miniCodeBytes miniRoBytes (roFlags := 6)) miniLay).isOk = false := by
+  decide +kernel
+
+/-- Negative kernel test: executable `PT_GNU_STACK` (`PF_R | PF_W | PF_X = 7`) is rejected. -/
+theorem miniElf_rejects_exec_stack :
+    (verifyX64Elf miniSpec (mkMiniX64Elf miniCodeBytes miniRoBytes (stackFlags := 7)) miniLay).isOk = false := by
+  decide +kernel
+
+/-- Negative kernel test: absent `PT_GNU_STACK` (`PT_NULL = 0`) is rejected. -/
+theorem miniElf_rejects_missing_gnu_stack :
+    (verifyX64Elf miniSpec (mkMiniX64Elf miniCodeBytes miniRoBytes (stackType := 0)) miniLay).isOk = false := by
+  decide +kernel
+
+/-- Negative kernel regression: undocumented `0xF6 /1` (`TEST r/m8, imm8` alias) is rejected. -/
+theorem decodeX64_rejects_f6_slash1 :
+    (NativeRustc.Binary.X64.decodeX64Instr (ByteArray.mk #[0xF6, 0xC8, 0x01]) 0 0x1000).isOk = false := by
+  decide +kernel
+
+/-- Negative kernel regression (Attack B): two `PT_LOAD` segments sharing a 4 KiB virtual page
+(non-overlapping byte ranges `[0x10100, 0x10108)` and `[0x10200, 0x10208)` on page `0x10000`) are
+rejected by `loadSegmentsDisjoint`. -/
+theorem loadSegmentsDisjoint_rejects_same_page :
+    let phCode : Phdr :=
+      { pType := PT_LOAD, pFlags := 5, pOffset := 0x100, pVaddr := 0x10100, pFilesz := 8, pMemsz := 8 }
+    let phOverlap : Phdr :=
+      { pType := PT_LOAD, pFlags := 6, pOffset := 0x200, pVaddr := 0x10200, pFilesz := 8, pMemsz := 8 }
+    let f : File :=
+      { bytes := ByteArray.mk (Array.replicate 0x300 0)
+        ehdr := { eType := ET_EXEC, eMachine := EM_X86_64, eEntry := 0, ePhoff := 0, eShoff := 0, ePhentsize := 56, ePhnum := 2, eShentsize := 64, eShnum := 0, eShstrndx := 0 }
+        phdrs := [phCode, phOverlap], shdrs := [], symtab := [], dynsym := [], relas := [] }
+    f.loadSegmentsDisjoint = false := by
+  decide +kernel
+
+/-- Negative kernel regression (Attack C): duplicate `PT_GNU_RELRO` headers are rejected by `inRelro`. -/
+theorem inRelro_rejects_duplicate_relro :
+    let r1 : Phdr :=
+      { pType := PT_GNU_RELRO, pFlags := 4, pOffset := 0, pVaddr := 0x30000, pFilesz := 0x1000, pMemsz := 0x1000 }
+    let r2 : Phdr :=
+      { pType := PT_GNU_RELRO, pFlags := 4, pOffset := 0, pVaddr := 0x40000, pFilesz := 0x1000, pMemsz := 0x1000 }
+    let f : File :=
+      { bytes := ByteArray.empty
+        ehdr := { eType := ET_DYN, eMachine := EM_X86_64, eEntry := 0, ePhoff := 0, eShoff := 0, ePhentsize := 56, ePhnum := 2, eShentsize := 64, eShnum := 0, eShstrndx := 0 }
+        phdrs := [r1, r2], shdrs := [], symtab := [], dynsym := [], relas := [] }
+    f.inRelro 0x30100 8 = false := by
+  decide +kernel
+
+/-- Negative kernel regression (Attack C2): a GOT slot on a partial tail page of `PT_GNU_RELRO`
+(`p_vaddr + p_memsz = 0x30800`, rounded down by `glibc`/`musl` to `0x30000`) is rejected by `inRelro`. -/
+theorem inRelro_rejects_partial_tail_page :
+    let r : Phdr :=
+      { pType := PT_GNU_RELRO, pFlags := 4, pOffset := 0, pVaddr := 0x30000, pFilesz := 0x800, pMemsz := 0x800 }
+    let f : File :=
+      { bytes := ByteArray.empty
+        ehdr := { eType := ET_DYN, eMachine := EM_X86_64, eEntry := 0, ePhoff := 0, eShoff := 0, ePhentsize := 56, ePhnum := 1, eShentsize := 64, eShnum := 0, eShstrndx := 0 }
+        phdrs := [r], shdrs := [], symtab := [], dynsym := [], relas := [] }
+    f.inRelro 0x30100 8 = false := by
+  decide +kernel
+
+/-- Negative kernel regression (Attack A): `PT_DYNAMIC` whose `p_offset` disagrees with the
+`PT_LOAD` mapping of `p_vaddr` is rejected by `parseDynamic`. -/
+theorem parseDynamic_rejects_vaddr_offset_desync :
+    let ehdr : Ehdr :=
+      { eType := ET_DYN, eMachine := EM_X86_64, eEntry := 0, ePhoff := 0, eShoff := 0, ePhentsize := 56, ePhnum := 2, eShentsize := 64, eShnum := 0, eShstrndx := 0 }
+    let phLoad : Phdr :=
+      { pType := PT_LOAD, pFlags := 6, pOffset := 0x100, pVaddr := 0x20100, pFilesz := 0x100, pMemsz := 0x100 }
+    let phDyn : Phdr :=
+      { pType := PT_DYNAMIC, pFlags := 6, pOffset := 0x200, pVaddr := 0x20100, pFilesz := 16, pMemsz := 16 }
+    (parseDynamic (ByteArray.mk (Array.replicate 0x300 0)) ehdr [phLoad, phDyn] []).isOk = false := by
+  decide +kernel
+
+end NativeRustcX64.BinaryTest

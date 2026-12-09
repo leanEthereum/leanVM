@@ -71,7 +71,8 @@ def NatTree.ofList (xs : List Nat) : NatTree :=
 /-- Aligns per-instruction byte sizes to directive indices. A directive other than `.instr` gets a
 filler `1`, which `Layout.size` does not read. An `.instr` past the end of `szs`, or of size `0`,
 also gets `1`, which misplaces every later directive: use it only where `instrSizesFit prog szs`.
-The `max 1` keeps `Layout.instrSize_pos`. -/
+`verifyX64ElfBytes` ensures it: `matchX64Program` accepts a function's sizes only when they are
+its instructions' decoded sizes. The `max 1` keeps `Layout.instrSize_pos`. -/
 def instrSizeList {Instr Const : Type} : Program Instr Const → List Nat → List Nat
   | [], _ => []
   | .instr _ :: ds, s :: ss => max 1 s :: instrSizeList ds ss

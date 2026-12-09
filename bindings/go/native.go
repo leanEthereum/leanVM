@@ -2,6 +2,22 @@
 
 // Package leanpq provides Go bindings for leanXMSS and leanSPHINCS signatures, their recursive
 // aggregation, and the consensus VRF.
+//
+// On Linux amd64 and arm64, leanSPHINCS verification runs machine code whose instructions are
+// proved in Lean, and the final link must keep them as they are. cgo does not allow
+// -Wl,--no-relax in #cgo LDFLAGS, so set it for every go build, go test and go install that links
+// this package:
+//
+//	CGO_LDFLAGS=-Wl,--no-relax go build ./...
+//
+// or pass it to the external linker:
+//
+//	go build -ldflags='-linkmode=external -extldflags=-Wl,--no-relax' ./...
+//
+// Without the flag, a plain go build on amd64 with GNU ld gives a binary that works but does not
+// hold the proved code. Check a binary with check-linked-elf-x64 --wrappers checked
+// (check-linked-elf-arm on arm64), built in formal/lean_sig_asm:
+// https://github.com/leanEthereum/leanVM/tree/main/bindings#verified-leansphincs-notes-linux
 package leanpq
 
 // #cgo CFLAGS: -I${SRCDIR}/internal/native/include
@@ -135,6 +151,16 @@ func SetLowMemory(on bool) {
 		v = 1
 	}
 	C.lpq_set_low_memory(v)
+}
+
+// WarmMemory prepares bytes of memory so that the next aggregation runs faster. The memory stays in
+// use until that aggregation ends. Call Setup first to choose the thread count. It does nothing on
+// Windows.
+func WarmMemory(bytes int) error {
+	if bytes < 0 {
+		return errors.New("leanpq: bytes must not be negative")
+	}
+	return call(func() C.int32_t { return C.lpq_warm_memory(C.size_t(bytes)) })
 }
 
 // ProtocolVersion returns the protocol version: builds are compatible only if it matches.

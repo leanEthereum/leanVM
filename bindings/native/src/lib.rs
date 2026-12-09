@@ -2,10 +2,6 @@
 //! handles and owned buffers, not a public API.
 #![allow(clippy::missing_safety_doc)] // Safety contract is documented in include/lean_pq_native.h.
 
-#[cfg(unix)]
-#[global_allocator]
-static ALLOCATOR: allocator::Jemalloc = allocator::Jemalloc;
-
 use lean_pq::{sphincs, vrf, xmss, Aggregate, Message, MESSAGE_LEN, PUBLIC_KEY_LEN};
 use std::cell::RefCell;
 use std::ffi::c_int;
@@ -154,6 +150,11 @@ pub extern "C" fn lpq_setup(threads: usize) -> c_int {
 #[no_mangle]
 pub extern "C" fn lpq_set_low_memory(on: i32) {
     lean_pq::set_low_memory(on != 0);
+}
+
+#[no_mangle]
+pub extern "C" fn lpq_warm_memory(bytes: usize) -> c_int {
+    ffi(|| lean_pq::warm_memory(bytes).map_err(|e| e.to_string()))
 }
 
 #[no_mangle]
@@ -425,16 +426,43 @@ pub unsafe extern "C" fn lpq_sphincs_verify(
     signature_len: usize,
 ) -> c_int {
     ffi(|| {
-        let public_key =
-            sphincs::PublicKey::from_bytes(bytes(public_key, public_key_len, "public key")?)
-                .map_err(|e| e.to_string())?;
-        let message = array(message, message_len, "message")?;
-        let signature =
-            sphincs::Signature::from_bytes(bytes(signature, signature_len, "signature")?)
-                .map_err(|e| e.to_string())?;
-        public_key
-            .verify(&message, &signature)
-            .map_err(|e| e.to_string())
+        match proved_sphincs::verify_raw(
+            public_key,
+            public_key_len,
+            message,
+            message_len,
+            signature,
+            signature_len,
+        ) {
+            proved_sphincs::RawVerifyResult::Valid => Ok(()),
+            proved_sphincs::RawVerifyResult::InvalidSignature => {
+                Err(lean_pq::Error::SphincsVerify.to_string())
+            }
+            proved_sphincs::RawVerifyResult::PkNull => {
+                Err("public key must not be null when its length is non-zero".to_owned())
+            }
+            proved_sphincs::RawVerifyResult::PkLen => Err(lean_pq::Error::InvalidLength {
+                encoding: lean_pq::Encoding::SphincsPublicKey,
+                expected: PUBLIC_KEY_LEN,
+                actual: public_key_len,
+            }
+            .to_string()),
+            proved_sphincs::RawVerifyResult::MsgNull => {
+                Err("message must not be null when its length is non-zero".to_owned())
+            }
+            proved_sphincs::RawVerifyResult::MsgLen => Err(format!(
+                "message must be exactly {MESSAGE_LEN} bytes, got {message_len}"
+            )),
+            proved_sphincs::RawVerifyResult::SigNull => {
+                Err("signature must not be null when its length is non-zero".to_owned())
+            }
+            proved_sphincs::RawVerifyResult::SigLen => Err(lean_pq::Error::InvalidLength {
+                encoding: lean_pq::Encoding::SphincsSignature,
+                expected: sphincs::SIGNATURE_LEN,
+                actual: signature_len,
+            }
+            .to_string()),
+        }
     })
 }
 

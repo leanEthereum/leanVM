@@ -1,30 +1,31 @@
-# Formal verification statement and trusted-boundary ownership.
-# Enforced in CI by `formal/tools/statement-scan.py --codeowners .github/CODEOWNERS formal`:
-# every file in the transitive local import closure of `formal/Statement/` and any
-# `formal/<pkg>/<Root>/Statement/` directory must match a rule with owners below.
+# Owners of the machine-code proofs of the signature verifiers (`formal/elf`, `formal/lean_sig_asm`) and their CI.
+# `formal/tools/statement-scan.py --codeowners .github/CODEOWNERS formal` checks that every file of those two
+# projects in the import closure of their statements, every root witness and every pinned assembly hash matches a
+# rule with owners below.
 
-# Guard infrastructure and CI workflows
-/.github/CODEOWNERS @codygunton @dhsorens
-/.github/workflows/lean.yml @codygunton @dhsorens
+# CI
 /.github/workflows/sig-asm-proofs.yml @codygunton @dhsorens
-/.github/workflows/bindings-ci.yml @codygunton @dhsorens
-/.github/workflows/bindings-release.yml @codygunton @dhsorens
+/.github/workflows/linked-elf-checkers-aarch64.yml @codygunton @dhsorens
 /.github/actions/proved-assembly/ @codygunton @dhsorens
-/formal/tools/ @codygunton @dhsorens
-
-# Core protocol statements and root witness
-/formal/Statement/ @codygunton @dhsorens
-/formal/lean_vm/LeanVM.lean @codygunton @dhsorens
 
 # Assembly-route statements, root witnesses, and transitive pure statement dependencies
+/formal/lean_sig_asm/SphincsAsm/ @codygunton @dhsorens
+/formal/lean_sig_asm/XmssAsm/ @codygunton @dhsorens
 /formal/lean_sig_asm/Native/Bytes.lean @codygunton @dhsorens
 /formal/lean_sig_asm/Native/Codec.lean @codygunton @dhsorens
 /formal/lean_sig_asm/Native/Keccak/ @codygunton @dhsorens
+/formal/lean_sig_asm/Native/Sphincs/Layout.lean @codygunton @dhsorens
 /formal/lean_sig_asm/NativeRustcArm/Code/ @codygunton @dhsorens
 /formal/lean_sig_asm/NativeRustcArm/Rodata/Names.lean @codygunton @dhsorens
+/formal/lean_sig_asm/NativeRustcArm/Wrapper/Code/ @codygunton @dhsorens
 /formal/lean_sig_asm/NativeRustcX64/Code/ @codygunton @dhsorens
 /formal/lean_sig_asm/NativeRustcX64/Rodata/Names.lean @codygunton @dhsorens
+/formal/lean_sig_asm/NativeRustcX64/Wrapper/Code/ @codygunton @dhsorens
 /formal/lean_sig_asm/rustc/ @codygunton @dhsorens
+
+# The linked-ELF checkers, whose defaults are the release gate, and the empirical checks
+/formal/lean_sig_asm/cli/ @codygunton @dhsorens
+/formal/lean_sig_asm/run/ @codygunton @dhsorens
 
 # Build configuration of the assembly-route proofs: the dependencies they are checked against
 /formal/elf/lakefile.toml @codygunton @dhsorens
@@ -34,16 +35,22 @@
 /formal/lean_sig_asm/lake-manifest.json @codygunton @dhsorens
 /formal/lean_sig_asm/lean-toolchain @codygunton @dhsorens
 
+# The bindings' crate that links the proved machine code
+/bindings/proved_sphincs/ @codygunton @dhsorens
+
 # Reusable ELF host, binary decoder, bridge, and assembly ingestion dependencies of statements
 /formal/elf/Elf/ElfWitness.lean @codygunton @dhsorens
 /formal/elf/Elf/ReadRegions.lean @codygunton @dhsorens
 /formal/elf/Elf/Infix.lean @codygunton @dhsorens
+/formal/elf/Elf/Binary/ @codygunton @dhsorens
 /formal/elf/Elf/Arm/Basic.lean @codygunton @dhsorens
+/formal/elf/Elf/Arm/BinaryBridge.lean @codygunton @dhsorens
 /formal/elf/Elf/Arm/Data.lean @codygunton @dhsorens
 /formal/elf/Elf/Arm/Host.lean @codygunton @dhsorens
 /formal/elf/Elf/Arm/Restrict.lean @codygunton @dhsorens
 /formal/elf/Elf/Arm/Spec/ @codygunton @dhsorens
 /formal/elf/Elf/X64/Basic.lean @codygunton @dhsorens
+/formal/elf/Elf/X64/BinaryBridge.lean @codygunton @dhsorens
 /formal/elf/Elf/X64/Data.lean @codygunton @dhsorens
 /formal/elf/Elf/X64/Restrict.lean @codygunton @dhsorens
 /formal/elf/Elf/X64/Spec/ @codygunton @dhsorens

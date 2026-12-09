@@ -35,6 +35,11 @@ void lpq_buffer_free(uint8_t *data, size_t len);
 int32_t lpq_setup(size_t threads);
 /* Nonzero on: lower peak memory, slower proving. Off by default. */
 void lpq_set_low_memory(int32_t on);
+/*
+ * Prepares bytes of memory so that the next aggregation runs faster. The memory stays in use until that aggregation
+ * ends. Call lpq_setup first to choose the thread count. Does nothing on Windows.
+ */
+int32_t lpq_warm_memory(size_t bytes);
 /* Proofs and signatures are compatible only between builds with the same protocol version. */
 uint32_t lpq_protocol_version(void);
 
@@ -69,7 +74,20 @@ int32_t lpq_sphincs_secret_key_to_bytes(lpq_sphincs_secret_key *key, lpq_buffer 
 int32_t lpq_sphincs_secret_key_public_key(lpq_sphincs_secret_key *key, lpq_buffer *out);
 int32_t lpq_sphincs_secret_key_sign(lpq_sphincs_secret_key *key, const uint8_t *message, size_t message_len, lpq_buffer *out);
 void lpq_sphincs_secret_key_destroy(lpq_sphincs_secret_key *key);
-/* Returns 0 when the signature verifies and 1, with lpq_last_error set, when it does not. */
+/*
+ * Returns 0 when the signature verifies; 1, with lpq_last_error set, when it does not or when an
+ * input is null or of the wrong length; and 2 when Rust caught a panic.
+ *
+ * On Linux x86-64 and AArch64 the call runs the proved leanSPHINCS verifier, whose proof assumes
+ * three premises that the caller must uphold. Each of the three input buffers stays unchanged until
+ * the call returns (no other thread writes it), does not wrap around the end of the address space,
+ * and does not overlap the stack that the call uses below the caller's stack pointer.
+ *
+ * There the proved wrapper uses wrapperStackSize bytes of stack below its entry stack pointer:
+ * 22320 on x86-64 and 22208 on AArch64 (formal/lean_sig_asm/SphincsAsm/Statement/{X64,Arm}.lean).
+ * A caller on a custom stack reserves that, plus on x86-64 the 8-byte return address slot, plus
+ * headroom for its own frames and this library's Rust frames between the call and the wrapper.
+ */
 int32_t lpq_sphincs_verify(const uint8_t *public_key, size_t public_key_len, const uint8_t *message, size_t message_len, const uint8_t *signature, size_t signature_len);
 
 /*

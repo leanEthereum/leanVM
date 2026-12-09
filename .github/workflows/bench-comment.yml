@@ -45,7 +45,9 @@ jobs:
           persist-credentials: false
       - name: Test comment renderer
         if: steps.results.outputs.found == 'true'
-        run: python3 -m unittest discover -s .github/scripts -p 'test_*.py'
+        # The renderer's test only: the sparse checkout holds no `formal/`, which `test_affected.py` reads. Named by its
+        # path, so that `affected.py` finds the workflow that runs it.
+        run: python3 .github/scripts/test_pr_comment.py
       - uses: actions/download-artifact@v4
         if: steps.results.outputs.found == 'true'
         with:
