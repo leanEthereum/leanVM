@@ -630,6 +630,15 @@ theorem vt_own_mem {j : ℕ} (hj : j < 95) :
   rw [VtHonest.ownL, List.getD_eq_getElem _ _ (by omega), List.getD_eq_getElem _ _ (by omega)]
   exact List.mem_iff_getElem.mpr ⟨j, by simp [hb, ho]; omega, by simp⟩
 
+theorem vt_own_memX {j : ℕ} (hj : j < 95) (h91 : j ≠ 91) :
+    ((H.ownB B).getD j 0, (H.ownW B).getD j []) ∈ (H.ownL B).eraseIdx 91 := by
+  have hb := ownB_length H B
+  have ho := ownW_length H B
+  rw [VtHonest.ownL, List.getD_eq_getElem _ _ (by omega), List.getD_eq_getElem _ _ (by omega)]
+  exact List.mem_eraseIdx_iff_getElem?.mpr ⟨j, h91, by
+    rw [List.getElem?_zip_eq_some, List.getElem?_eq_getElem (by omega), List.getElem?_eq_getElem (by omega)]
+    exact ⟨rfl, rfl⟩⟩
+
 theorem vt_own_reads (hm : MemLay rd (H.linL B ++ H.ownL B)) {j : ℕ} (hj : j < 95) :
     ReadsAt rd (vtW H B (vtAllocVars.getD j 0)) ((H.ownW B).getD j []) := by
   rw [vtW_alloc H B hj]
@@ -644,6 +653,19 @@ end
 /-- The buffers the loads read: the layout's, and the exponent table's window section. -/
 noncomputable def VtHonest.bufs (H : VtHonest) (B : VtBases) : List (E × ℕ) :=
   (H.linL B ++ H.ownL B).map fun q ↦ (ofK (addressOfIndex q.1), q.2.length)
+
+/-- The buffers the loads not through the round records' pointers read: the layout's but the round records'
+(`91`). -/
+noncomputable def VtHonest.bufsX (H : VtHonest) (B : VtBases) : List (E × ℕ) :=
+  (H.linL B ++ (H.ownL B).eraseIdx 91).map fun q ↦ (ofK (addressOfIndex q.1), q.2.length)
+
+/-- **`verify_tables`' loads**: in the caller's or its own buffers but the round records', or a record's first three
+words through `zc_rounds` or `zc_last`. -/
+def VtLoadsX (H : VtHonest) (B : VtBases) (σ : Val) : Prop :=
+  σ (.n (val% «verify_tables» "zc_rounds")) = vtW H B (val% «verify_tables» "zc_rounds") ∧
+    σ (.n (val% «verify_tables» "zc_last")) = vtW H B (val% «verify_tables» "zc_rounds") * gen ^ (3 * H.n) ∧
+    ∀ d p off, Stmt.atom (.load d p off) ∈ vtPre → InBuf σ (H.bufsX B) p off ∨
+      ((p = .n (val% «verify_tables» "zc_rounds") ∨ p = .n (val% «verify_tables» "zc_last")) ∧ off ≤ 2)
 
 /-- The honest returns: the token (free, `0`), the cursor past the stream, `g^n`, the bytecode value, the
 public input's challenge and the evaluations' cursor (`col_eval_words`). -/
@@ -830,7 +852,7 @@ reader of a memory defined below `2^14` holding the caller's and the own buffers
 theorem vt_rel_completeF {H : VtHonest} (h : H.Ok) (hs : VtShape H) (B : VtBases) {rd : Reader}
     (hlow : LowDef 14 rd) (hm : MemLay rd (H.linL B ++ H.ownL B)) :
     ((∀ s ∈ vtPre, VSH (coreProgram.Rel rd) rd (vtσ rd (vtW H B) (H.args B)) s) ∧
-      LoadsInBuf (vtσ rd (vtW H B) (H.args B)) (H.bufs B) vtPre ∧
+      VtLoadsX H B (vtσ rd (vtW H B) (H.args B)) ∧
       (vtPre.filterMap LeanVM.Guest.Memory.Stmt.allocSz).map
         (fun x ↦ x.2.elim id fun s ↦ LeanVM.Guest.Memory.logG (vtσ rd (vtW H B) (H.args B) s)) = H.sizes ∧
       ((vtPre.filterMap LeanVM.Guest.Memory.Stmt.allocSz).map Prod.fst).map (vtσ rd (vtW H B) (H.args B)) =
@@ -1067,8 +1089,109 @@ theorem vt_rel_completeF {H : VtHonest} (h : H.Ok) (hs : VtShape H) (B : VtBases
     (by rw [p 11 (by norm_num), p 2 (by norm_num), p 3 (by norm_num), wrm]; exact hpc 0 (by norm_num))
     (by rw [p 11 (by norm_num), p 2 (by norm_num), p 3 (by norm_num), wrm]; exact hpc 1 (by norm_num))
   obtain ⟨-, t0, t1, t2, t3, t4, t5⟩ := tOut
-  refine ⟨⟨forall_vtPre sV bV zV fV tV, ?_, ?_, ?_, ?_⟩, skb, sSh⟩
-  rotate_left
+  have LX : VtLoadsX H B (vtσ rd w (H.args B)) := by
+    have mem : ∀ q ∈ H.linL B ++ (H.ownL B).eraseIdx 91, (ofK (addressOfIndex q.1), q.2.length) ∈ H.bufsX B :=
+      fun q hq ↦ List.mem_map.mpr ⟨q, hq, rfl⟩
+    have lin : ∀ q ∈ H.linL B, (ofK (addressOfIndex q.1), q.2.length) ∈ H.bufsX B :=
+      fun q hq ↦ mem q (List.mem_append_left _ hq)
+    have ownb : ∀ j < 95, j ≠ 91 → ∀ v, vtAllocVars.getD j 0 = v → ∀ ws, (H.ownW B).getD j [] = ws →
+        (w v, ws.length) ∈ H.bufsX B := by
+      intro j hj h91 v e ws e'
+      rw [← e, ← e', ← hw, vtW_alloc H B hj]
+      exact mem _ (List.mem_append_right _ (vt_own_memX hj h91))
+    have conv : ∀ {blk : List Stmt}, LoadsInBuf (vtσ rd w (H.args B)) (H.bufsX B) blk →
+        ∀ s ∈ blk, ∀ d p' off, s = .atom (.load d p' off) → InBuf (vtσ rd w (H.args B)) (H.bufsX B) p' off ∨
+          ((p' = .n (val% «verify_tables» "zc_rounds") ∨ p' = .n (val% «verify_tables» "zc_last")) ∧
+            off ≤ 2) :=
+      fun h s hs d p' off e ↦ Or.inl (h d p' off (e ▸ hs))
+    have lCu : H.curW.length = 15 + 3 * H.n + vtNEv := by
+      simp only [VtHonest.curW, VtHonest.words, List.length_append, hx4, hbcW, h.hxR, hsentL,
+        List.length_cons, List.length_nil]
+    have mD := lin (B.dims, H.dimsW) (by simp [VtHonest.linL])
+    have mR := lin (B.rows, H.rows.map eOfNat) (by simp [VtHonest.linL])
+    have mS := lin (B.sq, expTableWordsW) (by simp [VtHonest.linL])
+    have mF := lin (B.fpw, H.weights) (by simp [VtHonest.linL])
+    have mP := lin (B.pool, H.poolW) (by simp [VtHonest.linL])
+    have mCu := lin (B.cur, H.curW) (by simp [VtHonest.linL])
+    have mL := lin (B.leaves, H.values) (by simp [VtHonest.linL])
+    have mB := lin (B.bcp, H.slots) (by simp [VtHonest.linL])
+    have lP : H.poolW.length = 225 := by simp [VtHonest.poolW, VtHonest.pcW, hx4, hnce]
+    have lS : expTableWordsW.length = winTabAt + 2 ^ winTabBits := length_expTableWordsW
+    simp only [lP, lS, lCu, hwl, hll] at mP mS mCu mF mL
+    have lD : H.dimsW.length = 7 := by simp [VtHonest.dimsW, vtTauList]
+    have lR : (H.rows.map eOfNat).length = 6 := by simp [hr]
+    have lB : H.slots.length = 4 := by simp [VtHonest.slots, bcSlots, busBits]
+    rw [lD] at mD; rw [lR] at mR; rw [lB] at mB
+    have gb : ∀ i < 4,
+        ((vtσ rd w (H.args B)) (.n ((val% «verify_tables» "group_key") + i)), 24) ∈ H.bufsX B := by
+      intro i hi
+      have e : vtAllocVars.getD i 0 = val% «verify_tables» "group_key" + i := by interval_cases i <;> rfl
+      have hlen : ((H.ownW B).getD i []).length = 24 := by
+        rw [hd i hi]; interval_cases i <;> simp [vtGKeyW, vtGSizeW, vtGBaseW, vtGOrdW]
+      rw [sGrp i hi, ← hlen]; exact ownb i (by omega) (by omega) _ e _ rfl
+    have hdimsS : ReadsAt rd ((vtσ rd w (H.args B)) (.n (val% «verify_tables» "dims_g"))) (gen ^ H.lm :: (vtTauList H.τ).map (gen ^ ·)) := by
+      rw [p 6 (by norm_num)]; exact mDims
+    have hordS : ReadsAt rd ((vtσ rd w (H.args B)) (.n (val% «verify_tables» "group_order"))) (vtGOrdW H.lm H.τ) := by
+      have e := sGrp 3 (by norm_num)
+      rw [show val% «verify_tables» "group_key" + 3 = val% «verify_tables» "group_order" from rfl] at e
+      rw [e]; exact o3
+    have LS0 : LoadsInBuf (vtσ rd w (H.args B))
+        (vtBufsSIdx.map fun q ↦ ((vtσ rd w (H.args B)) (.n q.1), q.2)) ((vtPre.drop 0).take (pos% «verify_tables» "block_index_mle")) :=
+      vtS_loads sV (fun q hq ↦ List.mem_map_of_mem hq) hlm hτ33 hdimsS hordS
+    have LS : LoadsInBuf (vtσ rd w (H.args B)) (H.bufsX B)
+        ((vtPre.drop 0).take (pos% «verify_tables» "block_index_mle")) := by
+      refine loadsInBuf_mono (fun q hq ↦ ?_) LS0
+      simp only [vtBufsSIdx, List.map_cons, List.map_nil, List.mem_cons, List.not_mem_nil,
+        or_false] at hq
+      rcases hq with rfl | rfl | rfl | rfl | rfl | rfl | rfl
+      · exact ⟨_, mD, by simp only [p 6 (by norm_num)]; rfl, le_rfl⟩
+      · exact ⟨_, mR, by simp only [p 7 (by norm_num)]; rfl, le_rfl⟩
+      · exact ⟨_, mS, by simp only [p 8 (by norm_num)]; rfl, by simp only; decide⟩
+      · exact ⟨_, gb 0 (by norm_num), rfl, le_rfl⟩
+      · exact ⟨_, gb 1 (by norm_num), rfl, le_rfl⟩
+      · exact ⟨_, gb 2 (by norm_num), rfl, le_rfl⟩
+      · exact ⟨_, gb 3 (by norm_num), rfl, le_rfl⟩
+    have LB : LoadsInBuf (vtσ rd w (H.args B)) (H.bufsX B)
+        ((vtPre.drop (pos% «verify_tables» "block_index_mle")).take
+          (span% «verify_tables» "block_index_mle" "g_zc_n")) := by
+      refine loadsInBuf_mono (fun q hq ↦ ?_) bLd
+      simp only [vtBufsB, vtBufsBIdx, List.map_cons, List.map_nil, List.mem_cons, List.not_mem_nil,
+        or_false] at hq
+      rcases hq with rfl | rfl | rfl | rfl | rfl | rfl
+      · exact ⟨_, mCu, by simp only [p 1 (by norm_num)]; rfl, by simp only; omega⟩
+      · exact ⟨_, mF, by simp only [p 9 (by norm_num)]; rfl, le_rfl⟩
+      · exact ⟨_, mP, by simp only [p 11 (by norm_num)]; rfl, by simp only; omega⟩
+      · refine ⟨_, ownb 17 (by norm_num) (by norm_num) _ a17 _ (hdm 1 (by norm_num)), ?_, by simp [vtIdxBufW]⟩
+        simp only [vt_alloc_var hl (v := val% «verify_tables» "block_index_mle") (by unfold vtAllocVars; simp)]
+      · exact ⟨_, mL, by simp only [p 14 (by norm_num)]; rfl, le_rfl⟩
+      · exact ⟨_, mB, by simp only [p 16 (by norm_num)]; rfl, le_rfl⟩
+    have mR92 : (w (val% «verify_tables» "zc_cprod"), 35) ∈ H.bufsX B := by
+      have := ownb 92 (by norm_num) (by norm_num) _ z92 _ (ownW_getD_Z H B (k := 1) (by norm_num))
+      have e : min 35 (H.n + 1) + (34 - H.n) = 35 := by omega
+      simpa [zcCprodW, List.length_take, e] using this
+    have mR94 : (w (val% «verify_tables» "zc_peq"), 35) ∈ H.bufsX B := by
+      have := ownb 94 (by norm_num) (by norm_num) _ z94 _ (ownW_getD_Z H B (k := 3) (by norm_num))
+      have e : min 35 (H.n + 1) + (34 - H.n) = 35 := by omega
+      simpa [List.length_take, e] using this
+    obtain ⟨vR, vL, LZ⟩ := vtZ_inBufX (rd := rd) hl wgn (bufs := H.bufsX B) mR92
+      ⟨_, mCu, 13, by rw [h4], by omega⟩
+      ⟨_, mS, winTabAt, by rw [p 15 (by norm_num)]; rfl, by simp only; decide⟩
+      (gcRc_of_lowDef (by norm_num) hlow) (by rw [p 15 (by norm_num)]; exact (vt_expTablesAt mSq).2.2.2) (by rw [wcell]; exact wwin)
+    have LF := vtF_loadsInBuf (rd := rd) (w := w) hl (bufs := H.bufsX B)
+      ⟨_, mF, 0, by rw [p 9 (by norm_num), pow_zero, mul_one]; rfl, by omega⟩
+      ⟨_, mCu, 15 + 3 * H.n, by
+        rw [zc5, h4, mul_assoc, mul_assoc, ← pow_add, ← pow_add, show 13 + (2 + 3 * H.n) = 15 + 3 * H.n by omega],
+        by omega⟩
+      hkbt zgn (fun t ht ↦ vt_n_ge hr ht)
+      ⟨_, mR92, 0, by rw [zCp]; simp, by omega⟩ ⟨_, mR94, 0, by rw [zPe]; simp, by omega⟩
+    have LT := vtZt_inBuf (rd := rd) (w := w) (args := H.args B) (bufs := H.bufsX B)
+      (by rw [p 11 (by norm_num)]; exact mP)
+    refine ⟨by rw [hw]; exact vR, by rw [hw]; exact vL, fun d p' off hs ↦ ?_⟩
+    exact forall_vtPre (P := fun s ↦ ∀ d p' off, s = .atom (.load d p' off) →
+      InBuf (vtσ rd w (H.args B)) (H.bufsX B) p' off ∨
+        ((p' = .n (val% «verify_tables» "zc_rounds") ∨ p' = .n (val% «verify_tables» "zc_last")) ∧ off ≤ 2))
+      (conv LS) (conv LB) LZ (conv LF) (conv LT) _ hs d p' off rfl
+  refine ⟨⟨forall_vtPre sV bV zV fV tV, LX, ?_, ?_, ?_⟩, skb, sSh⟩
   · -- the sizes
     have hm1 : (vtPre.filterMap LeanVM.Guest.Memory.Stmt.allocSz).map
         (fun x ↦ x.2.elim id fun s ↦ LeanVM.Guest.Memory.logG ((vtσ rd w (H.args B)) s)) =
@@ -1115,107 +1238,35 @@ theorem vt_rel_completeF {H : VtHonest} (h : H.Ok) (hs : VtShape H) (B : VtBases
     simp only [vtRets, List.map_cons, List.map_nil]
     rw [t0, wtok58, t1, zc5, h4, t2, zgn, t3, bX8, t4, wrm, t5, zc5, h4]
     rfl
-  · -- the loads
-    have mem : ∀ q ∈ H.linL B ++ H.ownL B, (ofK (addressOfIndex q.1), q.2.length) ∈ H.bufs B :=
-      fun q hq ↦ List.mem_map.mpr ⟨q, hq, rfl⟩
-    have lin : ∀ q ∈ H.linL B, (ofK (addressOfIndex q.1), q.2.length) ∈ H.bufs B :=
-      fun q hq ↦ mem q (List.mem_append_left _ hq)
-    have ownb : ∀ j < 95, ∀ v, vtAllocVars.getD j 0 = v → ∀ ws, (H.ownW B).getD j [] = ws →
-        (w v, ws.length) ∈ H.bufs B := by
-      intro j hj v e ws e'
-      rw [← e, ← e', ← hw, vtW_alloc H B hj]
-      exact mem _ (List.mem_append_right _ (vt_own_mem hj))
-    have conv : ∀ {blk : List Stmt}, LoadsInBuf (vtσ rd w (H.args B)) (H.bufs B) blk →
-        ∀ s ∈ blk, ∀ d p' off, s = .atom (.load d p' off) → InBuf (vtσ rd w (H.args B)) (H.bufs B) p' off :=
-      fun h s hs d p' off e ↦ h d p' off (e ▸ hs)
-    have lCu : H.curW.length = 15 + 3 * H.n + vtNEv := by
-      simp only [VtHonest.curW, VtHonest.words, List.length_append, hx4, hbcW, h.hxR, hsentL,
-        List.length_cons, List.length_nil]
-    have mD := lin (B.dims, H.dimsW) (by simp [VtHonest.linL])
-    have mR := lin (B.rows, H.rows.map eOfNat) (by simp [VtHonest.linL])
-    have mS := lin (B.sq, expTableWordsW) (by simp [VtHonest.linL])
-    have mF := lin (B.fpw, H.weights) (by simp [VtHonest.linL])
-    have mP := lin (B.pool, H.poolW) (by simp [VtHonest.linL])
-    have mCu := lin (B.cur, H.curW) (by simp [VtHonest.linL])
-    have mL := lin (B.leaves, H.values) (by simp [VtHonest.linL])
-    have mB := lin (B.bcp, H.slots) (by simp [VtHonest.linL])
-    have lP : H.poolW.length = 225 := by simp [VtHonest.poolW, VtHonest.pcW, hx4, hnce]
-    have lS : expTableWordsW.length = winTabAt + 2 ^ winTabBits := length_expTableWordsW
-    simp only [lP, lS, lCu, hwl, hll] at mP mS mCu mF mL
-    have lD : H.dimsW.length = 7 := by simp [VtHonest.dimsW, vtTauList]
-    have lR : (H.rows.map eOfNat).length = 6 := by simp [hr]
-    have lB : H.slots.length = 4 := by simp [VtHonest.slots, bcSlots, busBits]
-    rw [lD] at mD; rw [lR] at mR; rw [lB] at mB
-    have gb : ∀ i < 4, ((vtσ rd w (H.args B)) (.n ((val% «verify_tables» "group_key") + i)), 24) ∈ H.bufs B := by
-      intro i hi
-      have e : vtAllocVars.getD i 0 = val% «verify_tables» "group_key" + i := by interval_cases i <;> rfl
-      have hlen : ((H.ownW B).getD i []).length = 24 := by
-        rw [hd i hi]; interval_cases i <;> simp [vtGKeyW, vtGSizeW, vtGBaseW, vtGOrdW]
-      rw [sGrp i hi, ← hlen]; exact ownb i (by omega) _ e _ rfl
-    have hdimsS : ReadsAt rd ((vtσ rd w (H.args B)) (.n (val% «verify_tables» "dims_g"))) (gen ^ H.lm :: (vtTauList H.τ).map (gen ^ ·)) := by
-      rw [p 6 (by norm_num)]; exact mDims
-    have hordS : ReadsAt rd ((vtσ rd w (H.args B)) (.n (val% «verify_tables» "group_order"))) (vtGOrdW H.lm H.τ) := by
-      have e := sGrp 3 (by norm_num)
-      rw [show val% «verify_tables» "group_key" + 3 = val% «verify_tables» "group_order" from rfl] at e
-      rw [e]; exact o3
-    have LS0 : LoadsInBuf (vtσ rd w (H.args B))
-        (vtBufsSIdx.map fun q ↦ ((vtσ rd w (H.args B)) (.n q.1), q.2)) ((vtPre.drop 0).take (pos% «verify_tables» "block_index_mle")) :=
-      vtS_loads sV (fun q hq ↦ List.mem_map_of_mem hq) hlm hτ33 hdimsS hordS
-    have LS : LoadsInBuf (vtσ rd w (H.args B)) (H.bufs B) ((vtPre.drop 0).take (pos% «verify_tables» "block_index_mle")) := by
-      refine loadsInBuf_mono (fun q hq ↦ ?_) LS0
-      simp only [vtBufsSIdx, List.map_cons, List.map_nil, List.mem_cons, List.not_mem_nil,
-        or_false] at hq
-      rcases hq with rfl | rfl | rfl | rfl | rfl | rfl | rfl
-      · exact ⟨_, mD, by simp only [p 6 (by norm_num)]; rfl, le_rfl⟩
-      · exact ⟨_, mR, by simp only [p 7 (by norm_num)]; rfl, le_rfl⟩
-      · exact ⟨_, mS, by simp only [p 8 (by norm_num)]; rfl, by simp only; decide⟩
-      · exact ⟨_, gb 0 (by norm_num), rfl, le_rfl⟩
-      · exact ⟨_, gb 1 (by norm_num), rfl, le_rfl⟩
-      · exact ⟨_, gb 2 (by norm_num), rfl, le_rfl⟩
-      · exact ⟨_, gb 3 (by norm_num), rfl, le_rfl⟩
-    have LB : LoadsInBuf (vtσ rd w (H.args B)) (H.bufs B) ((vtPre.drop (pos% «verify_tables» "block_index_mle")).take
-        (span% «verify_tables» "block_index_mle" "g_zc_n")) := by
-      refine loadsInBuf_mono (fun q hq ↦ ?_) bLd
-      simp only [vtBufsB, vtBufsBIdx, List.map_cons, List.map_nil, List.mem_cons, List.not_mem_nil,
-        or_false] at hq
-      rcases hq with rfl | rfl | rfl | rfl | rfl | rfl
-      · exact ⟨_, mCu, by simp only [p 1 (by norm_num)]; rfl, by simp only; omega⟩
-      · exact ⟨_, mF, by simp only [p 9 (by norm_num)]; rfl, le_rfl⟩
-      · exact ⟨_, mP, by simp only [p 11 (by norm_num)]; rfl, by simp only; omega⟩
-      · refine ⟨_, ownb 17 (by norm_num) _ a17 _ (hdm 1 (by norm_num)), ?_, by simp [vtIdxBufW]⟩
-        simp only [vt_alloc_var hl (v := val% «verify_tables» "block_index_mle") (by unfold vtAllocVars; simp)]
-      · exact ⟨_, mL, by simp only [p 14 (by norm_num)]; rfl, le_rfl⟩
-      · exact ⟨_, mB, by simp only [p 16 (by norm_num)]; rfl, le_rfl⟩
-    have mR91 : (w (val% «verify_tables» "zc_rounds"), 105) ∈ H.bufs B := by
-      have := ownb 91 (by norm_num) _ z91 _ (ownW_getD_Z H B (k := 0) (by norm_num))
-      have e : min 105 (3 * (H.n + 1)) + (105 - 3 * (H.n + 1)) = 105 := by omega
-      simpa [zcRoundsW_len, List.length_take, e] using this
-    have mR92 : (w (val% «verify_tables» "zc_cprod"), 35) ∈ H.bufs B := by
-      have := ownb 92 (by norm_num) _ z92 _ (ownW_getD_Z H B (k := 1) (by norm_num))
-      have e : min 35 (H.n + 1) + (34 - H.n) = 35 := by omega
-      simpa [zcCprodW, List.length_take, e] using this
-    have mR94 : (w (val% «verify_tables» "zc_peq"), 35) ∈ H.bufs B := by
-      have := ownb 94 (by norm_num) _ z94 _ (ownW_getD_Z H B (k := 3) (by norm_num))
-      have e : min 35 (H.n + 1) + (34 - H.n) = 35 := by omega
-      simpa [List.length_take, e] using this
-    have LZ := vtZ_inBuf (rd := rd) hl wgn hn34 (bufs := H.bufs B) mR91 mR92
-      ⟨_, mCu, 13, by rw [h4], by omega⟩
-      ⟨_, mS, winTabAt, by rw [p 15 (by norm_num)]; rfl, by simp only; decide⟩
-      (gcRc_of_lowDef (by norm_num) hlow) (by rw [p 15 (by norm_num)]; exact (vt_expTablesAt mSq).2.2.2) (by rw [wcell]; exact wwin)
-    have LF := vtF_loadsInBuf (rd := rd) (w := w) hl (bufs := H.bufs B)
-      ⟨_, mF, 0, by rw [p 9 (by norm_num), pow_zero, mul_one]; rfl, by omega⟩
-      ⟨_, mCu, 15 + 3 * H.n, by
-        rw [zc5, h4, mul_assoc, mul_assoc, ← pow_add, ← pow_add, show 13 + (2 + 3 * H.n) = 15 + 3 * H.n by omega],
-        by omega⟩
-      hkbt zgn (fun t ht ↦ vt_n_ge hr ht)
-      ⟨_, mR92, 0, by rw [zCp]; simp, by omega⟩ ⟨_, mR94, 0, by rw [zPe]; simp, by omega⟩
-    have LT := vtZt_inBuf (rd := rd) (w := w) (args := H.args B) (bufs := H.bufs B)
-      (by rw [p 11 (by norm_num)]; exact mP)
-    intro d p' off hs
-    exact forall_vtPre (P := fun s ↦ ∀ d p' off, s = .atom (.load d p' off) →
-      InBuf (vtσ rd w (H.args B)) (H.bufs B) p' off) (conv LS) (conv LB) (conv LZ) (conv LF)
-      (conv LT) _ hs d p' off rfl
 
+
+/-- **`verify_tables`' loads read its buffers**: those but the records', or the records' first words. -/
+theorem vt_loadsInBuf {H : VtHonest} {B : VtBases} {σ : Val} (hX : VtLoadsX H B σ) (hn : H.n ≤ 34) :
+    LoadsInBuf σ (H.bufs B) vtPre := by
+  obtain ⟨vR, vL, hX⟩ := hX
+  have mR91 : (vtW H B (val% «verify_tables» "zc_rounds"), 105) ∈ H.bufs B := by
+    obtain ⟨z91, -, -, -⟩ := vtAllocVars_Z
+    have e1 : vtW H B (val% «verify_tables» "zc_rounds") = ofK (addressOfIndex ((H.ownB B).getD 91 0)) := by
+      rw [← z91]; exact vtW_alloc H B (by norm_num)
+    have e2 : ((H.ownW B).getD 91 []).length = 105 := by
+      rw [ownW_getD_Z H B (k := 0) (by norm_num)]
+      have e : min 105 (3 * (H.n + 1)) + (105 - 3 * (H.n + 1)) = 105 := by omega
+      simpa [zcRoundsW_len, List.length_take] using e
+    have hm := List.mem_map_of_mem (f := fun q : ℕ × List E ↦ (ofK (addressOfIndex q.1), q.2.length))
+      (List.mem_append_right (H.linL B) (vt_own_mem (H := H) (B := B) (j := 91) (by norm_num)))
+    rw [e1, ← e2]
+    exact hm
+  intro d p off hs
+  rcases hX d p off hs with ⟨q, hq, j, hj, hjq⟩ | ⟨hp, hoff⟩
+  · refine ⟨q, ?_, j, hj, hjq⟩
+    obtain ⟨q', hq', rfl⟩ := List.mem_map.mp hq
+    refine List.mem_map.mpr ⟨q', ?_, rfl⟩
+    rcases List.mem_append.mp hq' with h | h
+    · exact List.mem_append_left _ h
+    · exact List.mem_append_right _ (List.mem_of_mem_eraseIdx h)
+  · rcases hp with rfl | rfl
+    · exact ⟨_, mR91, 0, by rw [vR]; simp, by omega⟩
+    · exact ⟨_, mR91, 3 * H.n, by rw [vL], by omega⟩
 end
 
 end LeanVM.Guest.B1.Tables

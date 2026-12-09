@@ -108,6 +108,7 @@ public import LeanVM.Guest.CoreMode.Fam.RefOpenTok
 public import LeanVM.Guest.CoreMode.Fam.RefHintHeap
 public import LeanVM.Guest.CoreMode.Fam.RefExists
 public import LeanVM.Guest.CoreMode.Fam.RefHints
+public import LeanVM.Guest.CoreMode.Fam.RefRun
 public import LeanVM.Guest.CoreMode.Fam.RefCursor
 public import LeanVM.Guest.CoreMode.Fam.RefPlain
 public import LeanVM.Guest.Memory.RetokShape

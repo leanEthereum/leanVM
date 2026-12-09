@@ -8,6 +8,7 @@ module
 
 public import LeanVM.Guest.B1.Tables.VtKSpec
 public import LeanVM.Guest.B1.Tables.VtLoopKeccakT
+public import LeanVM.Guest.B1.Tables.VtPlain
 public import LeanVM.Guest.B1.Tables.VtAccs
 public import LeanVM.Guest.B1.Common.KSpecBridge
 import LeanVM.Guest.B1.Tables.VtC.AOracle
@@ -33,7 +34,7 @@ namespace LeanVM.Guest.B1.Tables
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory LeanVM.Guest.Value
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 open LeanVM.Guest.EndExec
-open LeanVM.Guest.B1.Main (Layout MemL)
+open LeanVM.Guest.B1.Main (Layout MemL RegionL)
 
 @[expose] public section
 
@@ -71,7 +72,8 @@ theorem zcHp_ext {R : E} (hR : R.limb 0 ≠ 0) (hn : 3 * H.n < 2 ^ 64 - 1) {Hx :
 variable {fs : FnId → ℕ} {cert : FnId → V → ℕ}
 
 /-- **`verify_tables_completeAtWWRK` by trees re-chosen at the tail rounds too, decorated on their round
-records**, the records' cells its token accesses, owning them. -/
+records**, the records' cells its token accesses, owning them, reading but by its token loads only in its
+caller's buffers or its data off its token cells. -/
 theorem verify_tables_completeAtWWRKS {κ : ℕ} (hκ : 14 ≤ κ) {H : VtHonest} (h : H.Ok) (hs : VtShape H)
     (hμ : H.μ < 32) (hn : H.n < 31) (B : VtBases) (W : VtWords fs) {ω : Opcode → FnId → ℕ}
     (Ww : VtWeights ω) :
@@ -80,10 +82,12 @@ theorem verify_tables_completeAtWWRKS {κ : ℕ} (hκ : 14 ≤ κ) {H : VtHonest
         ∃ σ ks, t = .node fn_idx% «verify_tables» σ H.sizes ks ∧ vtQn H B rd σ) ∧
         KeccakTokFn H.VtTok t fn_idx% «verify_tables» ∧ KeccakTokFn H.LTok t fn_idx% «verify_tables_loop0») ∧
         t.KSpecOnIO coreProgram guestTk (fun A ↦ ∃ b, (b, A) ∈ t.accs coreProgram guestTk)
-          (fun ins outs ↦ ins 0 = H.S ∧ outs 0 = H.S') ∧ t.TokOwn coreProgram guestTk)
+          (fun ins outs ↦ ins 0 = H.S ∧ outs 0 = H.S') ∧ t.TokOwn coreProgram guestTk ∧
+        t.PlainIn coreProgram guestTk (RegionL (H.linL B)))
       (vtMax fs W) :=
-  (verify_tables_completeAtWWR hκ h hs hμ hn B W Ww).reout (U := vtU) (ν := H.vtNu (ofK (addressOfIndex B.cur)))
-    vtU_outOnly fun rd t _ hlow hL _ hv ⟨hw, σ, ks, e, hq⟩ => by
+  (verify_tables_completeAtWWRP hκ h hs hμ hn B W Ww).reout (U := vtU) (ν := H.vtNu (ofK (addressOfIndex B.cur)))
+    vtU_outOnly fun rd t _ hlow hL _ hv ⟨⟨hw, σ, ks, e, hq⟩, hK⟩ => by
+      have hPI := vt_tree_plainIn (ν := H.vtNu (ofK (addressOfIndex B.cur))) h hs hμ hn (hlow.mono hκ) hL hv hK
       subst e
       have hq' := hq
       obtain ⟨o, rfl, hB, -⟩ := hq
@@ -125,8 +129,8 @@ theorem verify_tables_completeAtWWRKS {κ : ℕ} (hκ : 14 ≤ κ) {H : VtHonest
         · exact vt_kspec h hs hlow.free_eq (hlow.mono hκ) hB hL hv (zcHp_ext hR0 (by omega) hx)
       have hTO :=
         vt_tokOwn (ν := H.vtNu (ofK (addressOfIndex B.cur))) h hs hlow.free_eq (hlow.mono hκ) hB hL hv hR0
-      rw [reout_node', hroot] at hv' hT hW hKS hTO ⊢
-      exact ⟨⟨⟨hW, _, _, rfl, hq'⟩, vt_keccakTokFn h hs hB hL hv', hT⟩, hKS, hTO⟩
+      rw [reout_node', hroot] at hv' hT hW hKS hTO hPI ⊢
+      exact ⟨⟨⟨hW, _, _, rfl, hq'⟩, vt_keccakTokFn h hs hB hL hv', hT⟩, hKS, hTO, hPI⟩
 
 end
 end LeanVM.Guest.B1.Tables

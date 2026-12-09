@@ -26,7 +26,7 @@ first is the rate's selector `g^ri`, with the body's honest data (`OsHonestA`) a
 words holding the cursor's words, the window table and the split tables (`SplitAt`), is `CompleteAtOT` returning
 the claim, the point buffers' pointers, the glued weight and the residual's value, the buffers `pt`, `pt1`, within
 `osBos` words at a bound: from the named callees' placed statements (`hnamed`, and within a bound by trees
-satisfying `armXT`, `hnamedT`, or their bounds `hnamedB` for the honest nodes) and the helpers' (`LpAtOE`, `LqAtOP`,
+satisfying `armXT`, `hnamedT`, or their bounds `hnamedB` for the honest nodes) and the helpers' (`LpAtOK`, `LqAtOP`,
 `LrAtO`). Its tree is its node (`FlatNodeT`)
 at a valuation on the rate's selector with the body's window hints exact (`WinEx`), passing every callee the
 arguments `osArgsOk` asks (`arm_argsOk`), its permutations' data words the honest data's (`PermD` at `osSites`), the
@@ -81,7 +81,7 @@ theorem selOk_body {c : OsCfg} {ri : ℕ} (hri : ri < 4)
     simp [SelOk, selIs, h4, hq, hri]
 
 /-- **Callees' trees by level don't depend on the valuation**, only on how many frames each level sets up. -/
-theorem lvTs_osLvKOf (TA : ℕ → Reader → Tree → Prop) (TS : Reader → Tree → Prop) (TB : ℕ → Reader → Tree → Prop)
+theorem lvTs_osLvKOf (TA TS TB : ℕ → Reader → Tree → Prop)
     (rd : Reader) (σ σ' : Val)
     (c : OsCfg) : ∀ (l : ℕ) (lvs : List OsLv) (st : OsSt),
       lvTs TA TS TB rd l (osLvKOf σ' c l lvs st) = lvTs TA TS TB rd l (osLvKOf σ c l lvs st)
@@ -153,7 +153,7 @@ node decorated on its own (`NodeK`), but `is_zero`'s, closing round `j`'s `openi
 noncomputable def armTs {Bd : Option (FnId → ℕ)} {c : OsCfg} {args : List E} {cur tabs : E} {xs : List E}
     {tgt inn res : E} {pt pt1 : List E} (H : OsHonestA c args cur tabs xs tgt inn res pt pt1) (σ : Val)
     (rd : Reader) : List (Tree → Prop) :=
-  (headFrames c).map (fun _ ↦ bdT fs Bd armXT rd) ++ (lvTs (lvTB fs Bd (armPreT H)) (bdT fs Bd armXT)
+  (headFrames c).map (fun _ ↦ bdT fs Bd armXT rd) ++ (lvTs (lvTB fs Bd (armPreT H)) (lvTB fs Bd (armLpT H))
     (lvTB fs Bd fun l rd t ↦ (t.name ≠ fn_idx% «is_zero» → t.pops coreProgram rd = osLvPops H l ∧
       t.Every (NodeK coreProgram EndExec.guestTk)) ∧ armXT rd t)
     rd 0 (osLvKOf σ c 0 c.levels (osHead c).2) ++
@@ -181,7 +181,7 @@ theorem kidsFromInT_congr {rd : Reader} {σ σ' : Val} {R : ℕ → Prop} :
     rw [e1, e2]
     exact hc
 
-theorem lvTs_length (TA : ℕ → Reader → Tree → Prop) (TS : Reader → Tree → Prop) (TB : ℕ → Reader → Tree → Prop)
+theorem lvTs_length (TA TS TB : ℕ → Reader → Tree → Prop)
     (rd : Reader) :
     ∀ (l : ℕ) (ks : List OsLvK), (lvTs TA TS TB rd l ks).length = (ks.flatMap OsLvK.calls).length
   | _, [] => rfl
@@ -190,16 +190,16 @@ theorem lvTs_length (TA : ℕ → Reader → Tree → Prop) (TS : Reader → Tre
       lvTs_length TA TS TB rd (l + 1) ks]
 
 /-- **Every predicate of `lvTs` implies `X`** when each of its three does. -/
-theorem lvTs_imp {TA : ℕ → Reader → Tree → Prop} {TS : Reader → Tree → Prop} {TB : ℕ → Reader → Tree → Prop}
+theorem lvTs_imp {TA TS TB : ℕ → Reader → Tree → Prop}
     {rd : Reader} {X : Tree → Prop}
-    (hA : ∀ l t, TA l rd t → X t) (hS : ∀ t, TS rd t → X t) (hB : ∀ l t, TB l rd t → X t) :
+    (hA : ∀ l t, TA l rd t → X t) (hS : ∀ l t, TS l rd t → X t) (hB : ∀ l t, TB l rd t → X t) :
     ∀ (l : ℕ) (ks : List OsLvK), ∀ T ∈ lvTs TA TS TB rd l ks, ∀ t, T t → X t
   | _, [] => fun _ h' => by simp [lvTs] at h'
   | l, k :: ks => fun T hT t => by
     simp only [lvTs, List.mem_append, List.mem_map, List.mem_cons] at hT
     rcases hT with (⟨_, -, rfl⟩ | rfl | ⟨_, -, rfl⟩) | hT
     · exact hA l t
-    · exact hS t
+    · exact hS l t
     · exact hB l t
     · exact lvTs_imp hA hS hB (l + 1) ks T hT t
 
@@ -212,7 +212,7 @@ theorem armTs_xt {Bk : FnId → ℕ} {c : OsCfg} {args : List E} {cur tabs : E} 
   · obtain ⟨_, -, rfl⟩ := List.mem_map.mp hT
     exact (ht Bk rfl).1
   rcases List.mem_append.mp hT with hT | hT
-  · exact lvTs_imp (fun _ _ h ↦ (h Bk rfl).1.1) (fun _ h ↦ (h Bk rfl).1) (fun _ _ h ↦ (h Bk rfl).1.2) 0 _ T hT
+  · exact lvTs_imp (fun _ _ h ↦ (h Bk rfl).1.1) (fun _ _ h ↦ (h Bk rfl).1.1) (fun _ _ h ↦ (h Bk rfl).1.2) 0 _ T hT
       t ht
   · obtain ⟨_, -, rfl⟩ := List.mem_map.mp hT
     exact (ht Bk rfl).1.1
@@ -226,7 +226,7 @@ theorem armTs_total {Bk : FnId → ℕ} {c : OsCfg} {args : List E} {cur tabs : 
   · obtain ⟨_, -, rfl⟩ := List.mem_map.mp hT
     exact (ht Bk rfl).2
   rcases List.mem_append.mp hT with hT | hT
-  · exact lvTs_imp (X := fun t ↦ t.total fs ≤ Bk t.name) (fun _ _ h ↦ (h Bk rfl).2) (fun _ h ↦ (h Bk rfl).2)
+  · exact lvTs_imp (X := fun t ↦ t.total fs ≤ Bk t.name) (fun _ _ h ↦ (h Bk rfl).2) (fun _ _ h ↦ (h Bk rfl).2)
       (fun _ _ h ↦ (h Bk rfl).2) 0 _ T hT t ht
   · obtain ⟨_, -, rfl⟩ := List.mem_map.mp hT
     exact (ht Bk rfl).2
@@ -252,16 +252,15 @@ theorem forall₂_range' {α : Type} {R : (Tree → Prop) → (Tree → Prop) �
   | x :: l, j0, h => .cons (h j0 x) (forall₂_range' l (j0 + 1) h)
 
 /-- **`lvTs` at stronger predicates is pointwise stronger.** -/
-theorem lvTs_forall₂ {TA TA' : ℕ → Reader → Tree → Prop} {TS TS' : Reader → Tree → Prop}
-    {TB TB' : ℕ → Reader → Tree → Prop} {rd : Reader}
-    (hA : ∀ l t, TA l rd t → TA' l rd t) (hS : ∀ t, TS rd t → TS' rd t) (hB : ∀ l t, TB l rd t → TB' l rd t) :
+theorem lvTs_forall₂ {TA TA' TS TS' TB TB' : ℕ → Reader → Tree → Prop} {rd : Reader}
+    (hA : ∀ l t, TA l rd t → TA' l rd t) (hS : ∀ l t, TS l rd t → TS' l rd t) (hB : ∀ l t, TB l rd t → TB' l rd t) :
     ∀ (l : ℕ) (ks : List OsLvK), List.Forall₂ (fun T T' : Tree → Prop ↦ ∀ t, T t → T' t)
       (lvTs TA TS TB rd l ks) (lvTs TA' TS' TB' rd l ks)
   | _, [] => .nil
   | l, k :: ks => by
     simp only [lvTs]
     exact List.rel_append (List.rel_append (forall₂_map_same _ fun _ _ ↦ hA l)
-      (.cons hS (forall₂_map_same _ fun _ _ ↦ hB l))) (lvTs_forall₂ hA hS hB (l + 1) ks)
+      (.cons (hS l) (forall₂_map_same _ fun _ _ ↦ hB l))) (lvTs_forall₂ hA hS hB (l + 1) ks)
 
 /-- **Arm `m`'s callees' ids**: a `level_residual` specialization is no `level_positions` one, a
 `level_residual_slow` specialization neither, and none of them is a named callee or a `level_queries` specialization. -/
@@ -465,7 +464,7 @@ theorem arm_completeAtO {Bd : Option (FnId → ℕ)} {m ri : ℕ} (hm : m < 11) 
     (hnamedB : ∀ Bk ∈ Bd, ∀ f ∈ osCalleeNames (osCfgR m ri), (osKindOf f).isSome = true →
       TotalLe coreProgram fs f (fun _ ↦ Bk f))
     (hlp : ∀ l < (osCfgR m ri).levels.length, osPositionsName (osLvA (osCfgR m ri) l) ∈ osCalleeNames (osCfgR m ri) →
-      LpAtOE fs cert κ (osPositionsName (osLvA (osCfgR m ri) l))
+      LpAtOK fs cert κ (osPositionsName (osLvA (osCfgR m ri) l))
       (lpLoopA (osCfgR m ri) l) (osLvA (osCfgR m ri) l).squeezes (osLvA (osCfgR m ri) l).depth
       (osLvA (osCfgR m ri) l).capDepth (Bd.map (· (osPositionsName (osLvA (osCfgR m ri) l)))))
     (hlq : ∀ e ∈ lqTable, e.1 ∈ osCalleeNames (osCfgR m ri) →
@@ -716,7 +715,7 @@ theorem arm_completeAtO {Bd : Option (FnId → ℕ)} {m ri : ℕ} (hm : m < 11) 
     (b0 + (osSizesL c).sum)
   -- the levels
   obtain ⟨N1, L1, ps, hps, hW1, hD1, hB1, hK1⟩ := os_levels_kidsOT (fs := fs) (cert := cert)
-    (κ := κ) σ Lk (winW fs cert c b0) (runsS fs cert c H.D) Bd (armPreT H) armXT
+    (κ := κ) σ Lk (winW fs cert c b0) (runsS fs cert c H.D) Bd (armPreT H) (armLpT H)
     (fun l rd t ↦ (t.name ≠ fn_idx% «is_zero» → t.pops coreProgram rd = osLvPops H l ∧
       t.Every (NodeK coreProgram EndExec.guestTk)) ∧ armXT rd t) ks 0
     (fun i hi ↦ by

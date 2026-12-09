@@ -376,7 +376,7 @@ theorem vt_tokOwn (h : H.Ok) (hs : VtShape H) (hfree : rd.free = true) (hlow : L
   have hn31 : H.n < 31 := by
     obtain ⟨t, ht', e⟩ := vt_n_ex hs.hr
     rw [← e]; exact hs.hτ31 t ht'
-  have hinj : ∀ i ≤ H.n, ∀ i' ≤ H.n, recCell R (3 * i) = recCell R (3 * i') → i = i' := 
+  have hinj : ∀ i ≤ H.n, ∀ i' ≤ H.n, recCell R (3 * i) = recCell R (3 * i') → i = i' :=
       fun i hi i' hi' e => by
     have e' := mul_left_cancel₀ hR0 e
     have := gpow_injOn (by simp only [Set.mem_Iio]; omega) (by simp only [Set.mem_Iio]; omega) e'

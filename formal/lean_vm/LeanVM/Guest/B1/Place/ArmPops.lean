@@ -172,7 +172,7 @@ theorem popsBy_after {rd : Reader} {T : Tree → Prop} {p : List Pop} : ∀ (cs 
 /-- **The levels' callees pop their `level_queries`' entries**, level by level. -/
 theorem popsBy_lvs {rd : Reader} (TB : ℕ → Reader → Tree → Prop) (P : ℕ → List Pop) :
     ∀ (ks : List OsLvK) (l : ℕ), (∀ i (h : i < ks.length), LvPopsOk rd (TB (l + i) rd) (P (l + i)) ks[i]) →
-      PopsBy rd (ks.flatMap OsLvK.calls) (lvTs (fun _ _ _ ↦ True) (fun _ _ ↦ True) TB rd l ks) (lvPss P l ks)
+      PopsBy rd (ks.flatMap OsLvK.calls) (lvTs (fun _ _ _ ↦ True) (fun _ _ _ ↦ True) TB rd l ks) (lvPss P l ks)
   | [], _, _ => trivial
   | k :: ks, l, h => by
     obtain ⟨hA, hsq, hB⟩ := h 0 (by simp)
@@ -248,7 +248,7 @@ theorem armPss_flatten {m ri : ℕ} (hm : m < 11) (hri : ri < 4) {σ : Val}
 noncomputable def armTsP {c : OsCfg} {args : List E} {cur tabs : E} {xs : List E}
     {tgt inn res : E} {pt pt1 : List E} (H : OsHonestA c args cur tabs xs tgt inn res pt pt1) (σ : Val)
     (rd : Reader) : List (Tree → Prop) :=
-  (headFrames c).map (fun _ _ ↦ True) ++ (lvTs (fun _ _ _ ↦ True) (fun _ _ ↦ True)
+  (headFrames c).map (fun _ _ ↦ True) ++ (lvTs (fun _ _ _ ↦ True) (fun _ _ _ ↦ True)
     (fun l rd t ↦ lqNameB t.name = true → t.pops coreProgram rd = osLvPops H l) rd 0
     (osLvKOf σ c 0 c.levels (osHead c).2) ++ (armRest σ c).map fun _ _ ↦ True)
 
@@ -258,7 +258,7 @@ theorem armTs_armTsP {fs : FnId → ℕ} {Bk : FnId → ℕ} {c : OsCfg} {args :
     List.Forall₂ (fun T T' : Tree → Prop ↦ ∀ t, T t → T' t) (armTs (fs := fs) (Bd := some Bk) H σ rd)
       (armTsP H σ rd) :=
   List.rel_append (forall₂_map_same _ fun _ _ _ _ ↦ trivial)
-    (List.rel_append (lvTs_forall₂ (fun _ _ _ ↦ trivial) (fun _ _ ↦ trivial) (fun _ _ h hq ↦ ((h Bk rfl).1.1
+    (List.rel_append (lvTs_forall₂ (fun _ _ _ ↦ trivial) (fun _ _ _ ↦ trivial) (fun _ _ h hq ↦ ((h Bk rfl).1.1
       fun he ↦ by rw [he, lqNameB_of_kind osKindOf_isZero] at hq; cases hq).1) 0 _)
       (forall₂_range' _ 0 fun _ _ _ _ ↦ trivial))
 

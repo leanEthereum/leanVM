@@ -39,10 +39,10 @@ import LeanVM.Guest.B1.Fs.MessageComplete
 # `open_stacked`, placed, every arm
 
 `HelperBounds`: each helper of the tables is complete placed within any bound of its valid trees (`TotalLe`),
-`level_queries` within any bound of its words `lqNB`, `level_positions` exact (`LpAtOE`).
+`level_queries` within any bound of its words `lqNB`, `level_positions` exact and decorated (`LpAtOK`).
 `open_stacked_completeAtOT_of`: the arm of `μ`, called on the rate's selector, is complete placed at an optional words bound (`osBosAt`) by its node, from `arm_completeAtO`, the body's honest data `H`,
 the named callees (`kindD_holds`, or `kindDB` and `kindDBE` within `OsLeafBounds`), the split tables (`SplitAt`),
-and the helpers (`level_positions_completeAtE`, `level_queries_completeAtOP`, `level_residual`'s statement, or `HelperBounds`;
+and the helpers (`level_positions_completeAtK`, `level_queries_completeAtOP`, `level_residual`'s statement, or `HelperBounds`;
 `level_residual_slow`'s statement).
 -/
 
@@ -357,7 +357,7 @@ placed within any `B` bounding its valid trees, each of `lqTable` within any `B`
 def HelperBounds (fs : FnId → ℕ) (cert : FnId → V → ℕ) (κ : ℕ) : Prop :=
   (∀ e ∈ lpTable, ∀ S, 1 ≤ S → S ≤ 64 → S * (128 / e.2.2.1) ≤ qWins → ∀ B,
     TotalLeOn coreProgram fs e.1 (fun a ↦ a.getD 4 0 = ofK (addressOfIndex S)) (fun _ ↦ B) →
-    LpAtOE fs cert κ e.1 e.2.1 S e.2.2.1 e.2.2.2 (some B)) ∧
+    LpAtOK fs cert κ e.1 e.2.1 S e.2.2.1 e.2.2.2 (some B)) ∧
   (∀ e ∈ lqTable, ∀ B,
     lqNB fs e.1 e.2.1 e.2.2.1 e.2.2.2.1 e.2.2.2.2.1 e.2.2.2.2.2.1 e.2.2.2.2.2.2.1 e.2.2.2.2.2.2.2.1
       e.2.2.2.2.2.2.2.2.1 e.2.2.2.2.2.2.2.2.2.1 e.2.2.2.2.2.2.2.2.2.2 ≤ B →
@@ -475,7 +475,7 @@ theorem open_stacked_completeAtOT_of (hLR : level_residual_completeAt_Spec)
     fun Bk hBk f hf K hK args rets L' hreg hpre ↦
       kindDBE (hTot Bk hBk f hf (by rw [hK]; rfl)) hK args rets L' hreg hpre
   have hlp : ∀ l < (osCfgR m ri).levels.length, osPositionsName (osLvA (osCfgR m ri) l) ∈ osCalleeNames (osCfgR m ri) →
-      LpAtOE fs cert κ (osPositionsName (osLvA (osCfgR m ri) l))
+      LpAtOK fs cert κ (osPositionsName (osLvA (osCfgR m ri) l))
       (lpLoopA (osCfgR m ri) l) (osLvA (osCfgR m ri) l).squeezes (osLvA (osCfgR m ri) l).depth
       (osLvA (osCfgR m ri) l).capDepth (Bd.map (· (osPositionsName (osLvA (osCfgR m ri) l)))) := by
     intro l hl hn
@@ -487,7 +487,7 @@ theorem open_stacked_completeAtOT_of (hLR : level_residual_completeAt_Spec)
     have hSQ : (osLvA (osCfgR m ri) l).squeezes * (128 / (osLvA (osCfgR m ri) l).depth) ≤ qWins :=
       le_trans (le_trans (Nat.le_add_left _ _) (osPos_take_add_le hl)) (armPos_ok m hm ri hri)
     cases Bd with
-    | none => exact level_positions_completeAtE fs cert κ hrf hcons (by omega) _ he _ hS1 hS64
+    | none => exact level_positions_completeAtK fs cert κ hrf hcons (by omega) _ he _ hS1 hS64
     | some Bk =>
       refine (hHB Bk rfl).1 _ he _ hS1 hS64 hSQ _ (totalLeOn_mono (hTotOn Bk rfl _ ?_ ?_) fun a ha ↦ ?_)
       · exact hn

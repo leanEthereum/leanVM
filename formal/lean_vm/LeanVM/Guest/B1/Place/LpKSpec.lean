@@ -49,6 +49,27 @@ def lpR (S0 : KeccakState) : ℕ → KeccakState
   | 0 => S0
   | i + 1 => (⟨lpR S0 i, []⟩ : Fs).perm
 
+theorem lpR_succ' (S0 : KeccakState) : ∀ t, lpR S0 (t + 1) = lpR (⟨S0, []⟩ : Fs).perm t
+  | 0 => by rw [lpR.eq_2, lpR.eq_1, lpR.eq_1]
+  | t + 1 =>
+    calc lpR S0 (t + 1 + 1) = (⟨lpR S0 (t + 1), []⟩ : Fs).perm := lpR.eq_2 S0 (t + 1)
+      _ = (⟨lpR (⟨S0, []⟩ : Fs).perm t, []⟩ : Fs).perm := by rw [lpR_succ' S0 t]
+      _ = lpR (⟨S0, []⟩ : Fs).perm (t + 1) := (lpR.eq_2 _ t).symm
+
+/-- **Row `1 + t`'s state is the sponge's after `t` squeezes from `S0`.** -/
+theorem squeezeN_lpR : ∀ (t : ℕ) (S0 : KeccakState), ((⟨S0, []⟩ : Fs).squeezeN t).2 = ⟨lpR S0 t, []⟩
+  | 0, _ => rfl
+  | t + 1, S0 => by
+    rw [lpR_succ', ← squeezeN_lpR t]
+    rfl
+
+/-- **A level's sample `1 + t` is row `1 + t`'s squeeze's challenge.** -/
+theorem sqSample_lpR (w0 : E) (S0 : KeccakState) (t : ℕ) :
+    sqSample w0 S0 (1 + t) = challengeOf (⟨lpR S0 t, []⟩ : Fs).perm := by
+  have h : 1 + t ≠ 0 := by omega
+  simp only [sqSample, h, ↓reduceIte, Nat.add_sub_cancel_left, squeezeN_lpR]
+  rfl
+
 /-- **`level_positions`' node predicate** on the entry `e`, its squeeze run at `g^sqzE` of `S` rows from `S0`, the
 loop's records at `qp`: exact; an iteration `t < S - 1` at its words, its squeeze's challenge and second cell row
 `1 + t`'s permutation's; the owner at its words. -/

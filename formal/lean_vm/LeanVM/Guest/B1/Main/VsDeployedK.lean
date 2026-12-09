@@ -86,7 +86,7 @@ theorem verify_sub_completeBTSEKK {bytecode : List K} (hbl : bytecode.length = 2
     (verify_sub_completeBTGK hbl W hκ hKK.vbg hKK.vsh hKK.vk S sqE outE Lin hst hexp hout
       (fun _ _ ↦ S.cp_kidBP hbl (by omega) _ _)
       (fun bs pv => (S.vt_kidBWPEKS hbl (by omega) W vtOwnExact bs sqE S.tkH pv).mono le_rfl fun _ _ h =>
-        ⟨h.1, h.2.1, tokCover_of_tokOwn h.2.2⟩)
+        ⟨h.1, h.2.1, tokCover_of_tokOwn h.2.2.1⟩)
       (fun bs pv => hKK.os hbl S hS hvd bs sqE pv) (fun _ _ h ↦ h.2)
       (fun bs pv => S.term_kidBWE hbl (by omega) W bs sqE S.tkH pv) hB)).mono le_rfl
     fun _ _ h => ⟨h.1.1, h.2⟩
