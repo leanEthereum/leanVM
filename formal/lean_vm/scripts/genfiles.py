@@ -13,6 +13,7 @@ part of a family written by groups of packs, and `group_packs` writes them. `wri
 the generated Lean modules not marked (`--unmarked`, which `regen-guest.sh --check` runs). `orphans()` lists the marked
 modules git neither tracks nor ignores (`--orphans`, which `regen-guest.sh` removes, or reports under `--check`).
 `keep_going(msg)` stops a generator with `msg`, or under `regen-guest.sh --keep-going` reports it and goes on.
+`nat_array(name, doc, xs)` writes an array of numbers as Lean.
 """
 import os
 import re
@@ -38,6 +39,29 @@ def keep_going(msg):
     print('keep-going: ' + msg, file=sys.stderr)
     with open(path, 'a', encoding='utf-8') as f:
         f.write(msg + '\n')
+
+
+PART = 512  # entries per part of a long list literal: a longer one exceeds the elaborator's recursion depth
+
+
+def chunks(xs, n):
+    return [xs[i:i + n] for i in range(0, len(xs), n)]
+
+
+def nat_array(name, doc, xs, nat='ℕ'):
+    """`abbrev name : Array nat` holding `xs`, from its list `{name}List`, which past `PART` entries is the parts
+    `{name}List0`, `{name}List1`, ... joined."""
+    def lit(ys):
+        return '[\n    ' + ',\n    '.join(', '.join(str(x) for x in c) for c in chunks(ys, 16)) + ']'
+    parts = chunks(xs, PART)
+    if len(parts) <= 1:
+        head = f'/-- {doc} -/\ndef {name}List : List {nat} := {lit(xs)}\n\n'
+    else:
+        head = ''.join(f'/-- Entries {i * PART} to {i * PART + len(p) - 1} of `{name}List`. -/\n'
+                       f'def {name}List{i} : List {nat} := {lit(p)}\n\n' for i, p in enumerate(parts))
+        head += f'/-- {doc} -/\ndef {name}List : List {nat} :=\n    ' + \
+            ' ++\n    '.join(f'{name}List{i}' for i in range(len(parts))) + '\n\n'
+    return head + f'/-- {doc} -/\nabbrev {name} : Array {nat} := {name}List.toArray\n'
 
 
 GROUPS = 2  # and `cli/GuestCert.lean`'s `packGroup`
