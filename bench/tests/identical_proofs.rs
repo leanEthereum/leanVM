@@ -301,6 +301,6 @@ fn keccak_rows_run_identically() {
         kp: true,
         ..Default::default()
     };
-    assert_eq!(kp_cont.word(), 0xC1);
+    assert_eq!(kp_cont.word(), None);
     assert!(keccak_program([3, 4, 5, 6, 7, 8], kp_cont, E::new(0, 0), vec![]).is_err());
 }
