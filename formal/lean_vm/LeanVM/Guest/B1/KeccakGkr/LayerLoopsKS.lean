@@ -685,6 +685,57 @@ theorem val2_reout {U : FnId → List V} {ν : FnId → Val → V → E} {g : Fn
     rw [reout_node']
     exact (reoutVal_eq hU).trans hpm.2.2.1
 
+/-- **The eight-round loop's tree, re-chosen, is of `LoopsKS`**: entered at `1` for `⌊y/8⌋ > 0` iterations over
+the records from `rec`, on a memory holding them, the stream's pack messages and the challenges at `pt`. -/
+theorem pack8_loopsKS {first : ℕ} (hf : first < 2) {D : LayerData} {iota : E} (hD : D.Ok first iota) {rd : Reader}
+    (hfree : rd.free = true) {rec cur pp pt tb : E} (hrec : ReadsAt rd rec (D.recWords first cur fun _ ↦ 0))
+    (hxs : ReadsAt rd (cur * gen ^ 48) (D.packMsgs.flatMap fun m ↦ [m.1, m.2])) (hpt : ReadsAt rd pt (D.chs first))
+    (hm0 : 0 < D.y / 8) {t : Tree} {rets : List E} (hn : t.name = packLoopName first)
+    (hv : t.Valid coreProgram rd [1, gen ^ (D.y / 8), rec, pp, pt, tb] rets) (hT : exT rd t) :
+    LoopsKS D first rd (t.reout (pack8U first) (pack8Nu D first)) := by
+  have hne := loopNames_ne hf
+  obtain ⟨-, -, -, -, -, -, -, -, -, -, -, -, h2P⟩ := pack8_kernel hf
+  obtain ⟨fnP, hfP, -, hpP⟩ := find_pack8 hf
+  replace hv : t.Valid coreProgram rd [gen ^ 0, gen ^ (D.y / 8), rec, pp, pt, tb] rets := by rw [pow_zero]; exact hv
+  refine ⟨⟨exT_reout (pack8U_outOnly hf) hT, ?_⟩, fun _ ↦ ?_, fun h ↦ ?_⟩
+  · exact pack8_every hf hD hrec hxs hpt (D.y / 8 - 1) 0 t (by omega) hn hv
+  · have hE := pack8_everyKS hf hD hfree hrec hxs hpt (D.y / 8 - 1) 0 t (by omega) hn hv
+    rw [val2_reout h2P hn hfP hpP hv]
+    refine ⟨fun H hH ↦ ?_, fun k hk ↦ hE.2 k (by omega) (by omega), ?_⟩
+    · obtain ⟨d, hd⟩ := Tree.KSpec.of_localH _ (valid_reout (pack8U_outOnly hf) hfree t hv) (hE.1 H hH)
+      exact ⟨d, fun ins outs _ ↦ hd ins outs⟩
+    · have e := pack8_accsE (D := D) hf (n := D.y / 8) (by have := hD.y_lt; omega) (D.y / 8 - 1) 0 t (by omega)
+        hn hv
+      rwa [show D.y / 8 - 1 + 1 = D.y / 8 by omega] at e
+  · rw [name_reout, hn] at h
+    exact absurd h hne
+
+/-- **The one-round loop's tree, re-chosen, is of `LoopsKS`**: entered at `1` for `y % 8 > 0` iterations over
+the records from `rec·g^⌊y/8⌋`. -/
+theorem rem_loopsKS {first : ℕ} (hf : first < 2) {D : LayerData} {iota : E} (hD : D.Ok first iota) {rd : Reader}
+    (hfree : rd.free = true) {rec cur pp pt tb : E} (hrec : ReadsAt rd rec (D.recWords first cur fun _ ↦ 0))
+    (hxs : ReadsAt rd (cur * gen ^ 48) (D.packMsgs.flatMap fun m ↦ [m.1, m.2])) (hpt : ReadsAt rd pt (D.chs first))
+    (hm0 : 0 < D.y % 8) {t : Tree} {rets : List E} (hn : t.name = remLoopName first)
+    (hv : t.Valid coreProgram rd [1, gen ^ (D.y % 8), rec * gen ^ (D.y / 8), pp, tb,
+      pt * (gen ^ (D.y / 8)) ^ 8] rets) (hT : exT rd t) :
+    LoopsKS D first rd (t.reout (remU first) (remNu D first)) := by
+  have hne := loopNames_ne hf
+  obtain ⟨-, -, -, -, -, -, -, -, -, -, -, -, h2R⟩ := rem_kernel hf
+  obtain ⟨fnR, hfR, -, hpR⟩ := find_packRem hf
+  replace hv : t.Valid coreProgram rd [gen ^ 0, gen ^ (D.y % 8), rec * gen ^ (D.y / 8), pp, tb,
+      pt * (gen ^ (D.y / 8)) ^ 8] rets := by rw [pow_zero]; exact hv
+  refine ⟨⟨exT_reout (remU_outOnly hf) hT, ?_⟩, fun h ↦ ?_, fun _ ↦ ?_⟩
+  · exact rem_every hf hD hrec hxs hpt (D.y % 8 - 1) 0 t (by omega) hn hv
+  · rw [name_reout, hn] at h
+    exact absurd h.symm hne
+  · have hE := rem_everyKS hf hD hfree hrec hxs hpt (D.y % 8 - 1) 0 t (by omega) hn hv
+    rw [val2_reout h2R hn hfR hpR hv]
+    refine ⟨fun H hH ↦ ?_, fun k hk ↦ hE.2 k (by omega) (by omega), ?_⟩
+    · obtain ⟨d, hd⟩ := Tree.KSpec.of_localH _ (valid_reout (remU_outOnly hf) hfree t hv) (hE.1 H hH)
+      exact ⟨d, fun ins outs _ ↦ hd ins outs⟩
+    · have e := rem_accsE (D := D) hf (n := D.y % 8) (by omega) (D.y % 8 - 1) 0 t (by omega) hn hv
+      rwa [show D.y % 8 - 1 + 1 = D.y % 8 by omega] at e
+
 variable {fs : FnId → ℕ} {cert : FnId → V → ℕ}
 
 /-- **The layer's loops, complete where it places them** (`layerKids_completeK`), by trees of `LoopsKS`. -/
@@ -709,49 +760,18 @@ theorem layerKids_completeKS {first : ℕ} (hf : first < 2) {κ : ℕ} (D : Laye
     ⟨memL_entry hm (by simp [layerBufs_eq]),
       (LayerData.xs_split hpl hpm (memL_entry hm (by simp [layerLin]))).2.2.1,
       memL_entry hm (by simp [layerBufs_eq])⟩
-  have hne := loopNames_ne hf
-  obtain ⟨-, -, -, -, -, -, -, -, -, -, -, -, h2P⟩ := pack8_kernel hf
-  obtain ⟨-, -, -, -, -, -, -, -, -, -, -, -, h2R⟩ := rem_kernel hf
-  obtain ⟨fnP, hfP, -, hpP⟩ := find_pack8 hf
-  obtain ⟨fnR, hfR, -, hpR⟩ := find_packRem hf
   intro k hk ht
   have H := layerKids_complete (cert := cert) (κ := κ) hf D hD CL hCL bcur bout tbE b hP hR k hk ht
   simp only [layerKids, List.mem_cons, List.not_mem_nil, or_false] at hk
   rcases hk with rfl | rfl
-  · have hm0 := pos_of_taken ht
-    refine H.reout (U := pack8U first) (ν := pack8Nu D first) (pack8U_outOnly hf)
-      fun rd t rets hl hm hn hv hT ↦ ⟨⟨exT_reout (pack8U_outOnly hf) hT, ?_⟩, fun _ ↦ ?_, fun h ↦ ?_⟩
-    · obtain ⟨r1, r2, r3⟩ := hrd rd hm
-      exact pack8_every hf hD r1 r2 r3 (D.y / 8 - 1) 0 t (by omega) hn (by rw [pow_zero]; exact hv)
-    · obtain ⟨r1, r2, r3⟩ := hrd rd hm
-      have hE := pack8_everyKS hf hD hl.free_eq r1 r2 r3 (D.y / 8 - 1) 0 t (by omega) hn
-        (by rw [pow_zero]; exact hv)
-      rw [val2_reout h2P hn hfP hpP hv]
-      refine ⟨fun H hH ↦ ?_, fun k hk ↦ hE.2 k (by omega) (by omega), ?_⟩
-      · obtain ⟨d, hd⟩ := Tree.KSpec.of_localH _ (valid_reout (pack8U_outOnly hf) hl.free_eq t hv) (hE.1 H hH)
-        exact ⟨d, fun ins outs _ ↦ hd ins outs⟩
-      · have e := pack8_accsE (D := D) hf (n := D.y / 8) (by have := hD.y_lt; omega) (D.y / 8 - 1) 0 t (by omega)
-          hn (by rw [pow_zero]; exact hv)
-        rwa [show D.y / 8 - 1 + 1 = D.y / 8 by omega] at e
-    · rw [name_reout, hn] at h
-      exact absurd h hne
-  · have hm0 := pos_of_taken ht
-    refine H.reout (U := remU first) (ν := remNu D first) (remU_outOnly hf)
-      fun rd t rets hl hm hn hv hT ↦ ⟨⟨exT_reout (remU_outOnly hf) hT, ?_⟩, fun h ↦ ?_, fun _ ↦ ?_⟩
-    · obtain ⟨r1, r2, r3⟩ := hrd rd hm
-      exact rem_every hf hD r1 r2 r3 (D.y % 8 - 1) 0 t (by omega) hn (by rw [pow_zero]; exact hv)
-    · rw [name_reout, hn] at h
-      exact absurd h.symm hne
-    · obtain ⟨r1, r2, r3⟩ := hrd rd hm
-      have hE := rem_everyKS hf hD hl.free_eq r1 r2 r3 (D.y % 8 - 1) 0 t (by omega) hn
-        (by rw [pow_zero]; exact hv)
-      rw [val2_reout h2R hn hfR hpR hv]
-      refine ⟨fun H hH ↦ ?_, fun k hk ↦ hE.2 k (by omega) (by omega), ?_⟩
-      · obtain ⟨d, hd⟩ := Tree.KSpec.of_localH _ (valid_reout (remU_outOnly hf) hl.free_eq t hv) (hE.1 H hH)
-        exact ⟨d, fun ins outs _ ↦ hd ins outs⟩
-      · have e := rem_accsE (D := D) hf (n := D.y % 8) (by omega) (D.y % 8 - 1) 0 t (by omega)
-          hn (by rw [pow_zero]; exact hv)
-        rwa [show D.y % 8 - 1 + 1 = D.y % 8 by omega] at e
+  · refine H.reout (U := pack8U first) (ν := pack8Nu D first) (pack8U_outOnly hf)
+      fun rd t rets hl hm hn hv hT ↦ ?_
+    obtain ⟨r1, r2, r3⟩ := hrd rd hm
+    exact pack8_loopsKS hf hD hl.free_eq r1 r2 r3 (pos_of_taken ht) hn hv hT
+  · refine H.reout (U := remU first) (ν := remNu D first) (remU_outOnly hf)
+      fun rd t rets hl hm hn hv hT ↦ ?_
+    obtain ⟨r1, r2, r3⟩ := hrd rd hm
+    exact rem_loopsKS hf hD hl.free_eq r1 r2 r3 (pos_of_taken ht) hn hv hT
 
 end
 end LeanVM.Guest.B1.VerifySub

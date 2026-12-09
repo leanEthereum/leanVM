@@ -18,6 +18,10 @@ stores is a callee's or a cell `Own i` of its `HeapBuf`s. Its own reads, its cal
 back lie in `R`, in a callee's data off that callee's token stores, or in its own data off `Own`; then no read of the
 subtree but in `R` meets a token store of the subtree: the callees' regions are apart from each other and from the
 node's frame and `HeapBuf`s, in a window shorter than the order of `g`.
+
+`plainIn_owner_winA`: the same where a token store of the node may be a callee's only if that callee is covered (a
+callee storing into the node's `HeapBuf`s has its stores among `Own`), and a read of the node's own data is located
+by its address (`OwnerLocA`).
 -/
 
 namespace LeanVM.Guest.Memory
@@ -35,10 +39,23 @@ def OwnerLoc (P : Core.Program) (tk : FnId → V → Bool) (cert : FnId → V �
   R i ∨ (∃ k ∈ kids, k.DataAddrs P (addressOfIndex i) ∧ (true, addressOfIndex i) ∉ k.accs P tk) ∨
     (ownData cert p.1 p.2 f bufs es i ∧ ¬ Own i)
 
-/-- **Reads at an owner, at any frame pointer**: its token stores its callees' or cells `Own` of its `HeapBuf`s; its
-own reads and its callees' regions where `OwnerLoc` puts them, each callee `PlainIn` on its region, every callee
-covered, the node's region in a window `[a, a + 2^64 - 1)` and its words past its block at most the order of `g`. -/
-theorem plainIn_owner_win {rd : Reader} {f : FnId} {σ : Val} {bufs : List ℕ} {kids : List Tree} {p : ℕ × ℕ}
+/-- **`OwnerLoc` with the node's own data by address**: in `R`, in a callee's data off its token stores, or at the
+address of a word of the node's own data off `Own`. -/
+def OwnerLocA (P : Core.Program) (tk : FnId → V → Bool) (cert : FnId → V → ℕ) (f : FnId) (bufs : List ℕ)
+    (kids : List Tree) (es : List Ev) (p : ℕ × ℕ) (R Own : ℕ → Prop) (i : ℕ) : Prop :=
+  R i ∨ (∃ k ∈ kids, k.DataAddrs P (addressOfIndex i) ∧ (true, addressOfIndex i) ∉ k.accs P tk) ∨
+    ∃ j, addressOfIndex i = addressOfIndex j ∧ ownData cert p.1 p.2 f bufs es j ∧ ¬ Own j
+
+theorem OwnerLoc.toA {f : FnId} {bufs : List ℕ} {kids : List Tree} {es : List Ev} {p : ℕ × ℕ} {R Own : ℕ → Prop}
+    {i : ℕ} (h : OwnerLoc P tk cert f bufs kids es p R Own i) : OwnerLocA P tk cert f bufs kids es p R Own i := by
+  rcases h with h | h | ⟨h1, h2⟩
+  exacts [Or.inl h, Or.inr (Or.inl h), Or.inr (Or.inr ⟨i, rfl, h1, h2⟩)]
+
+/-- **Reads at an owner, at any frame pointer, its own data by address**: its token stores a covered callee's or
+cells `Own` of its `HeapBuf`s; its own reads and its callees' regions where `OwnerLocA` puts them, each callee
+`PlainIn` on its region, the node's region in a window `[a, a + 2^64 - 1)` and its words past its block at most the
+order of `g`. -/
+theorem plainIn_owner_winA {rd : Reader} {f : FnId} {σ : Val} {bufs : List ℕ} {kids : List Tree} {p : ℕ × ℕ}
     {args rets : List E} {R : ℕ → Prop} {a : ℕ} (Own : ℕ → Prop)
     (hv : (Tree.node f σ bufs kids).Valid P rd args rets) (hb : (Tree.node f σ bufs kids).BufsOk P)
     (hp : (Tree.node f σ bufs kids).Placed P fs cert p)
@@ -46,17 +63,16 @@ theorem plainIn_owner_win {rd : Reader} {f : FnId} {σ : Val} {bufs : List ℕ} 
     (htot : (Tree.node f σ bufs kids).total fs ≤ 2 ^ 64 - 1 + (Tree.node f σ bufs kids).block fs P.loop)
     (hW : ∀ i, InReg ((Tree.node f σ bufs kids).sz fs P.loop) p i → a ≤ i ∧ i < a + (2 ^ 64 - 1))
     (hfit : (Tree.node f σ bufs kids).Every (RunsFitAt P fs cert))
-    (hkc : ∀ k ∈ kids, k.TokCover P tk)
     (hacc : ∀ A, (true, A) ∈ (Tree.node f σ bufs kids).accs P tk →
-      (∃ k ∈ kids, (true, A) ∈ k.accs P tk) ∨ ∃ i, A = addressOfIndex i ∧ Own i)
+      (∃ k ∈ kids, k.TokCover P tk ∧ (true, A) ∈ k.accs P tk) ∨ ∃ i, A = addressOfIndex i ∧ Own i)
     (hOwn : ∀ i, Own i → p.2 ≤ i ∧ i < p.2 + bufs.sum)
     (hown : ∀ e ∈ (Tree.node f σ bufs kids).events P, ∀ A ∈ e.plainAddrs (tk f) σ, ∃ i, A = addressOfIndex i ∧
-      OwnerLoc P tk cert f bufs kids ((Tree.node f σ bufs kids).events P) p R Own i)
+      OwnerLocA P tk cert f bufs kids ((Tree.node f σ bufs kids).events P) p R Own i)
     (hkids : ∀ k q, (k, q) ∈ kids.zip (kidPos fs P.loop p f bufs (kids.map (Tree.sz fs P.loop))) →
       k.Placed P fs cert q → k.BufsOk P → q.1 + k.block fs P.loop ≤ q.2 →
       k.total fs ≤ 2 ^ 64 - 1 + k.block fs P.loop → (∀ i, InReg (k.sz fs P.loop) q i → a ≤ i ∧ i < a + (2 ^ 64 - 1)) →
       ∃ Q : ℕ → Prop, k.PlainIn P tk Q ∧
-        ∀ i, Q i → OwnerLoc P tk cert f bufs kids ((Tree.node f σ bufs kids).events P) p R Own i) :
+        ∀ i, Q i → OwnerLocA P tk cert f bufs kids ((Tree.node f σ bufs kids).events P) p R Own i) :
     (Tree.node f σ bufs kids).PlainIn P tk R := by
   have hkv : Tree.KidsValid P rd σ (calls ((Tree.node f σ bufs kids).events P)) kids := by
     obtain ⟨fn, hf, -, es, vs, hw, -, -, hk⟩ := hv
@@ -113,11 +129,11 @@ theorem plainIn_owner_win {rd : Reader} {f : FnId} {σ : Val} {bufs : List ℕ} 
   have htok : ∀ A, (true, A) ∈ (Tree.node f σ bufs kids).accs P tk →
       (∃ x ∈ kids.zip ps, (true, A) ∈ x.1.accs P tk ∧ S x A) ∨ ∃ i, A = addressOfIndex i ∧ Own i := by
     intro A hA
-    rcases hacc A hA with ⟨k, hk, hAl⟩ | h
+    rcases hacc A hA with ⟨k, hk, hkc, hAl⟩ | h
     · obtain ⟨q, hx⟩ := hpos k hk
       obtain ⟨hkp, hkb, hkpb, hktot, -⟩ := hplace _ hx
       rcases kidsValid_mem hkv hk with ⟨a', r, hkv'⟩ | ⟨g, σ', rfl⟩
-      · have hown' := (tokOwn_of_cover_win k q hkv' hkb hkp hkpb hktot (hkc _ hk)).1 _ hAl
+      · have hown' := (tokOwn_of_cover_win k q hkv' hkb hkp hkpb hktot hkc).1 _ hAl
         obtain ⟨i, hi, h1, h2⟩ := bufAddrs_reg k q hkp hkb _ hown'
         exact Or.inl ⟨(k, q), hx, hAl, i, hi, Or.inr ⟨h1, by simpa only [Tree.sz] using h2⟩⟩
       · rw [accs_phantom] at hAl; exact (List.not_mem_nil hAl).elim
@@ -158,14 +174,14 @@ theorem plainIn_owner_win {rd : Reader} {f : FnId} {σ : Val} {bufs : List ℕ} 
       · have : i = j := gpow_eq_win hj (hW i (hregN i hown')) (hW j (hregN j (Or.inr (hOwn j hOj))))
         subst this
         exact hno hOj
-  have hloc : ∀ i, OwnerLoc P tk cert f bufs kids ((Tree.node f σ bufs kids).events P) p R Own i →
+  have hloc : ∀ i, OwnerLocA P tk cert f bufs kids ((Tree.node f σ bufs kids).events P) p R Own i →
       (∃ j, addressOfIndex i = addressOfIndex j ∧ R j) ∨
         ((Tree.node f σ bufs kids).DataAddrs P (addressOfIndex i) ∧
           (true, addressOfIndex i) ∉ (Tree.node f σ bufs kids).accs P tk) := by
-    rintro i (hi | ⟨k, hk, hd, hnt⟩ | ⟨hi, hno⟩)
+    rintro i (hi | ⟨k, hk, hd, hnt⟩ | ⟨j, hij, hj, hno⟩)
     · exact Or.inl ⟨i, rfl, hi⟩
     · exact Or.inr (hkd k hk _ hd hnt)
-    · exact Or.inr (hownD i hi hno)
+    · rw [hij]; exact Or.inr (hownD j hj hno)
   intro A hA
   rcases mem_plainAddrs_node.mp hA with ⟨e, he, hAe⟩ | ⟨k, hk, hAk⟩
   · obtain ⟨i, rfl, hi⟩ := hown e he A hAe
@@ -176,6 +192,35 @@ theorem plainIn_owner_win {rd : Reader} {f : FnId} {σ : Val} {bufs : List ℕ} 
     rcases hQ A hAk with ⟨i, rfl, hi⟩ | ⟨hd, hnt⟩
     · exact hloc i (hQR i hi)
     · exact Or.inr (hkd k hk A hd hnt)
+
+/-- **Reads at an owner, at any frame pointer**: its token stores its callees' or cells `Own` of its `HeapBuf`s; its
+own reads and its callees' regions where `OwnerLoc` puts them, each callee `PlainIn` on its region, every callee
+covered, the node's region in a window `[a, a + 2^64 - 1)` and its words past its block at most the order of `g`. -/
+theorem plainIn_owner_win {rd : Reader} {f : FnId} {σ : Val} {bufs : List ℕ} {kids : List Tree} {p : ℕ × ℕ}
+    {args rets : List E} {R : ℕ → Prop} {a : ℕ} (Own : ℕ → Prop)
+    (hv : (Tree.node f σ bufs kids).Valid P rd args rets) (hb : (Tree.node f σ bufs kids).BufsOk P)
+    (hp : (Tree.node f σ bufs kids).Placed P fs cert p)
+    (hpb : p.1 + (Tree.node f σ bufs kids).block fs P.loop ≤ p.2)
+    (htot : (Tree.node f σ bufs kids).total fs ≤ 2 ^ 64 - 1 + (Tree.node f σ bufs kids).block fs P.loop)
+    (hW : ∀ i, InReg ((Tree.node f σ bufs kids).sz fs P.loop) p i → a ≤ i ∧ i < a + (2 ^ 64 - 1))
+    (hfit : (Tree.node f σ bufs kids).Every (RunsFitAt P fs cert))
+    (hkc : ∀ k ∈ kids, k.TokCover P tk)
+    (hacc : ∀ A, (true, A) ∈ (Tree.node f σ bufs kids).accs P tk →
+      (∃ k ∈ kids, (true, A) ∈ k.accs P tk) ∨ ∃ i, A = addressOfIndex i ∧ Own i)
+    (hOwn : ∀ i, Own i → p.2 ≤ i ∧ i < p.2 + bufs.sum)
+    (hown : ∀ e ∈ (Tree.node f σ bufs kids).events P, ∀ A ∈ e.plainAddrs (tk f) σ, ∃ i, A = addressOfIndex i ∧
+      OwnerLoc P tk cert f bufs kids ((Tree.node f σ bufs kids).events P) p R Own i)
+    (hkids : ∀ k q, (k, q) ∈ kids.zip (kidPos fs P.loop p f bufs (kids.map (Tree.sz fs P.loop))) →
+      k.Placed P fs cert q → k.BufsOk P → q.1 + k.block fs P.loop ≤ q.2 →
+      k.total fs ≤ 2 ^ 64 - 1 + k.block fs P.loop → (∀ i, InReg (k.sz fs P.loop) q i → a ≤ i ∧ i < a + (2 ^ 64 - 1)) →
+      ∃ Q : ℕ → Prop, k.PlainIn P tk Q ∧
+        ∀ i, Q i → OwnerLoc P tk cert f bufs kids ((Tree.node f σ bufs kids).events P) p R Own i) :
+    (Tree.node f σ bufs kids).PlainIn P tk R :=
+  plainIn_owner_winA Own hv hb hp hpb htot hW hfit
+    (fun A hA => (hacc A hA).imp (fun ⟨k, hk, h⟩ => ⟨k, hk, hkc k hk, h⟩) id) hOwn
+    (fun e he A hA => (hown e he A hA).imp fun _ h => ⟨h.1, h.2.toA⟩)
+    (fun k q hx hkp hkb hkpb hktot hw => (hkids k q hx hkp hkb hkpb hktot hw).imp fun _ h =>
+      ⟨h.1, fun i hi => (h.2 i hi).toA⟩)
 
 end
 end LeanVM.Guest.Memory

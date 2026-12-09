@@ -121,6 +121,7 @@ public import LeanVM.Guest.B1.Gkr.VbgKDefs
 public import LeanVM.Guest.B1.Main.VsDeployedK
 public import LeanVM.Guest.B1.Main.VsDeployedP
 public import LeanVM.Guest.B1.VerifySub.SubKPVbg
+public import LeanVM.Guest.B1.VerifySub.SubKPVk
 public import LeanVM.Guest.B1.Gkr.VbgKSC
 public import LeanVM.Guest.B1.Place.ArmNamed
 public import LeanVM.Guest.B1.Whir.CHonNamed
@@ -129,6 +130,7 @@ public import LeanVM.Guest.B1.Whir.OsKSpec
 public import LeanVM.Guest.B1.Whir.OsSpOf
 public import LeanVM.Guest.B1.Common.KSpecBridge
 public import LeanVM.Guest.B1.KeccakGkr.VkKS
+public import LeanVM.Guest.B1.KeccakGkr.LayerPlainK
 public import LeanVM.Guest.B1.Shift.ShiftKSpecC
 public import LeanVM.Guest.B1.Whir.WhKinds
 public import LeanVM.Guest.B1.Fs.MessageKNodeC

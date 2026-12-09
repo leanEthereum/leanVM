@@ -8,6 +8,7 @@
 module
 
 public import LeanVM.Guest.B1.KeccakGkr.LayerKS
+import LeanVM.Guest.B1.KeccakGkr.LayerPlainK
 public import LeanVM.Guest.B1.KeccakGkr.OpenLoopKS
 public import LeanVM.Guest.B1.KeccakGkr.VkCWK
 public import LeanVM.Guest.B1.KeccakGkr.PlainK
@@ -338,7 +339,7 @@ theorem kids_completeKS (h : D.Ok) {κ : ℕ} (hκ : 11 ≤ κ) {KP KR KC K4 K6 
     simp only [vkTk, hs, ↓reduceIte]
     have hy := D.layer_y h (k := i) (by omega)
     have hf2 : firstOf i < 2 := by unfold firstOf; split <;> omega
-    have H := layer_completeAtFBKS (cert := cert) hf2 hκ (D.layer i)
+    have H := layer_completeAtFBKP (cert := cert) hf2 hκ (D.layer i)
       (D.CLk fs (OB + 5 * (D.τ - 3)) rhoE wtsE i (ps.getLast?.getD 0)) (curE + D.lcur i)
       (OB + 5 * (D.τ - 3) + 22 * (i + 1)) tbE (fs0 := 0)
       (p0 := if i = 0 then D.committed else 0) (p1 := if i = 0 then word 0 dsObserve else 0)
@@ -353,7 +354,7 @@ theorem kids_completeKS (h : D.Ok) {κ : ℕ} (hκ : 11 ≤ κ) {KP KR KC K4 K6 
       cases i <;> rfl
     rw [hb, hy] at H
     simp only [layKid, List.dropLast_concat, List.getLast?_concat, Option.getD_some, lb]
-    exact H
+    exact H.monoP fun _ _ _ _ _ _ _ _ _ _ _ hT ↦ ⟨hT.1, hT.2.1, hT.2.2.1⟩
   · obtain rfl | rfl | rfl : i = 12 ∨ i = 13 ∨ i = 14 := by omega
     · have hkk : k = D.plain4K curE rhoE wtsE zvE slE tbE := by simpa [kids] using hk.symm
       subst hkk

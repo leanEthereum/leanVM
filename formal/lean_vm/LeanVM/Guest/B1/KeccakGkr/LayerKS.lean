@@ -1,8 +1,8 @@
 /-
   LeanVM.Guest.B1.KeccakGkr.LayerKS
 
-  `keccak_layer` complete by trees decorated over every heap holding the Spec's states at its records' token cells,
-  from the state its token parameter names to the one its returned token names.
+  `keccak_layer`'s node decorated over every heap holding the Spec's states at its records' token cells, from the
+  state its token parameter names to the one its returned token names, owning its records.
 -/
 
 module
@@ -555,121 +555,6 @@ theorem layer_tokOwn {D : LayerData} {first : ℕ} (hf : first < 2) (hy : D.y < 
   rw [Memory.events_node hfL hw] at hb
   rw [Memory.events_node hfL hw, hb, hwf.1, hal1, hal2, hsz]
   simp
-
-variable {fs : FnId → ℕ} {cert : FnId → V → ℕ}
-
-/-- `CompleteAtFBT.monoTB` with the trees' validity. -/
-theorem CompleteAtFBT.monoTV {k : ℕ} {f : FnId} {Lin : ℕ → Main.Layout} {args : List E}
-    {Out : ℕ → List E → Main.Layout → Prop} {T T' : Reader → Tree → Prop} {B : ℕ}
-    (h : CompleteAtFBT fs cert k f Lin args Out T B)
-    (hT : ∀ rd t rets, t.Valid coreProgram rd args rets → T rd t → T' rd t) :
-    CompleteAtFBT fs cert k f Lin args Out T' B :=
-  fun fp ↦ let ⟨n, Lown, rets, Lout, hn, ho, hw, hd, hr⟩ := h fp
-    ⟨n, Lown, rets, Lout, hn, ho, hw, hd, fun rd hl hm ↦
-      let ⟨t, ht, hTt⟩ := hr rd hl hm
-      ⟨t, ht, hT rd t rets ht.2.1 hTt⟩⟩
-
-/-- **The layer complete and placed within `layerWords`** (`layer_completeAtFBK`), by a tree of `exKT` decorated
-over every heap holding the Spec's states at its records' token cells, from `D.S` at its token parameter to
-`layerOut` at its returned token. -/
-theorem layer_completeAtFBKS {first : ℕ} (hf : first < 2) {κ : ℕ} (hκ : 11 ≤ κ) (D : LayerData)
-    (CL : ClaimLay) (bcur bout tbE : ℕ) {fs0 p0 p1 iota st t' : E} {KP KR : ℕ}
-    (hP : TotalLeOn coreProgram fs (packLoopName first) LoopPre
-      fun a ↦ logG (a.getD 1 0) * KP + fs (packLoopName first))
-    (hR : TotalLeOn coreProgram fs (remLoopName first) LoopPre
-      fun a ↦ logG (a.getD 1 0) * KR + fs (remLoopName first))
-    (hD : D.Ok first iota) (hCL : CL.Ok first D.c D.y) (htk : ∀ f, fs (tailKey f) ≤ fs f)
-    (hg : ((D.s0 first).absorbAll D.product dsObserve).GrindOk sGrindBits D.nonce)
-    (hw0 : first = 1 → p0 = D.w0 ∧ p1 = word 0 dsObserve) :
-    CompleteAtFBT fs cert κ (layerName first)
-      (fun fp ↦ layerLin D first CL bcur bout tbE (fp + fs (layerName first)))
-      [fs0, p0, p1, ptr bcur, gen ^ D.y, gen ^ (D.y / 8), gen ^ (D.y % 8), ptr CL.bclaim,
-        ptr bout, iota, ptr tbE, st]
-      (fun fp rets Lout ↦ rets = [t', ptr bcur * gen ^ D.xs.length] ∧
-        Lout = layerBufs D first (ptr bcur) (fp + fs (layerName first)))
-      (fun rd t ↦ exKT rd t ∧ KSpecOwnC (fun ins outs ↦ ins 0 = D.S ∧ outs 0 = D.layerOut first) t ∧
-        t.TokOwn coreProgram guestTk)
-      (layerWords fs first D.y KP KR) := by
-  obtain ⟨fn, hfind, hbody, hparams⟩ := layer_fn hf
-  obtain ⟨hflat, haddrs, -, -, -, -⟩ := layerPre_kernel hf
-  have hgl : ((powCell (D.nonceSt first)).limb 0).lane.toNat % 2 ^ 3 = 0 := by
-    have := (grindOk_iff (by rw [sGrindBits_eq]; decide) _).mp hg
-    rwa [sGrindBits_eq] at this
-  set Q : Reader → Val → Prop := fun _ σ ↦ KD (layerName first) σ ∧
-    (ChainsData σ (fun k ↦ if k = 0 then D.S else D.S1 first) [chain0 first, chain1 first] ∧
-      (chain0 first).map (PermSpec.pend σ) = msgChunks (D.ps0 first) ∧
-      (chain1 first).map (PermSpec.pend σ) = D.ps1 ∧ (first = 1 → σ (.n 2) = word 0 dsObserve)) with hQ
-  refine CompleteAtFBT.monoP (CompleteAtFBT.monoTB (completeAt_flatOutFBEQk (fs := fs) (cert := cert) hfind
-    (layer_loop hf) κ _ _ (fun _ ↦ [t', ptr bcur * gen ^ D.xs.length]) _ (hbody.trans (layerT_pre first)) hflat
-    haddrs (layerPre_noLoadIte hf) (layerSizes D) (fun _ ↦ layerOwn D first (ptr bcur))
-    (fun _ ↦ layerOwn_fit hD.pack_len hD.local_len _) (fun _ ↦ ⟨rfl, rfl⟩)
-    (fun fp ↦ layerKids D first CL bcur bout tbE (fp + fs (layerName first)))
-    (layerKidBd fs first D.y KP KR)
-    (fs (packLoopName first) + D.y / 8 * KP + (fs (remLoopName first) + D.y % 8 * KR))
-    (Tk := LoopsKS D first) (fun _ _ h ↦ h.1.1) Q
-    (fun fp ↦ layerKids_completeKS hf D hD CL hCL bcur bout tbE _ hP hR)
-    (fun fp ↦ layerKids_bound fs D first CL bcur bout tbE _ KP KR htk) ?_ ?_ ?_) ?_ (fun _ _ h ↦ h)) ?_
-  · intro fp k hk _ i hi
-    rw [layerKids_lin k hk] at hi
-    obtain ⟨q, hq, h1, h2⟩ := hi
-    rcases List.mem_append.mp hq with hq | hq
-    · exact Or.inl ⟨q, hq, h1, h2⟩
-    · exact Or.inr ⟨q, hq, h1, h2⟩
-  · intro fp rd hB hLin k hk
-    rw [layerKids_lin k hk]
-    exact Main.memL_append.mpr ⟨hLin, hB⟩
-  · intro fp outs hout rd hlow hB hLin
-    rw [hparams, hbody]
-    obtain ⟨σ, h1, h2, h3, h4, h5, h6, h7, h8, hG, hV⟩ := layer_oblW hf hκ D CL bcur bout tbE (fs0 := fs0)
-      (p0 := p0) (p1 := p1) (st := st) hD hCL _ outs hout rd hlow hB hLin
-      (layerOrcK D first t' (fp + fs (layerName first))) (layerOrcK_ok hf hD t' _) hgl
-    have e1 : σ (.n 1) = p0 := by
-      have := congrArg (fun l ↦ l.getD 1 0) h1
-      simpa using this
-    have e2 : σ (.n 2) = p1 := by
-      have := congrArg (fun l ↦ l.getD 2 0) h1
-      simpa using this
-    exact ⟨σ, by rw [List.map_map] at h1 ⊢; exact h1, h2, h3, h4, h5, h6, h7, h8,
-      layer_kd hf hD hw0 hG hV e1 e2, layer_cd hf hD hw0 hG hV e1 e2⟩
-  · simp only [layerSizes, layerWords, List.sum_cons, List.sum_nil]; omega
-  · intro rd fp t rets _ _ hv hbo hpl _ _ ⟨hex, σ, bufs, ks, es, vs, ht, hw, ⟨hkd, hcd, hp0, hp1, hx⟩, Ts, hTs, hl, hK⟩
-    subst ht
-    have hpm := hD.pack_len
-    have hy := hD.y_lt
-    have hpv := hv
-    obtain ⟨fn', hf', hpar, -⟩ := hpv
-    rw [hfind, Option.some.injEq] at hf'
-    subst hf'
-    rw [hparams] at hpar
-    have h5 : σ (.n 5) = gen ^ (D.y / 8) := by
-      have := congrArg (fun l ↦ l.getD 5 0) hpar
-      simpa using this
-    have h6 : σ (.n 6) = gen ^ (D.y % 8) := by
-      have := congrArg (fun l ↦ l.getD 6 0) hpar
-      simpa using this
-    rw [hbody] at hw
-    have hrec0 : (σ (.n (layOff first + 658))).limb 0 ≠ 0 := by
-      have hwf := walk_flat σ (layerVs first) (layerPre first) hflat (layerPre_disp hf σ)
-      rw [← layerT_pre, hw, Out.ret.injEq] at hwf
-      obtain ⟨hal1, -⟩ := flat_parts σ _ hflat
-      obtain ⟨-, -, hsz, -, -, -⟩ := layerPre_kernel hf
-      rw [placed_node] at hpl
-      obtain ⟨b, hb⟩ := ptr_of_nodeAt hpl.1 (d := .n (layOff first + 658)) (by
-        rw [Memory.events_node hfind (by rw [hbody]; exact hw), hwf.1, hal1, hsz]
-        simp)
-      rw [hb, limb_ofK]
-      exact gpow_ne_zero b
-    refine ⟨⟨hex, Tree.every_node.mpr ⟨hkd, ?_⟩⟩,
-      layer_kspec hf hpm (by omega) hv h5 h6 hrec0 hcd hp0 hp1 hx hw hTs hl hK,
-      layer_tokOwn hf hy hv (by rw [Tree.BufsOk] at hbo; exact hbo.1) hrec0 (layer_accs hf hy hv h5 h6 hw hTs hl hK)⟩
-    obtain ⟨fn2, hf2, -, es2, vs2, hw2, -, -, hkv⟩ := hv
-    rw [hfind, Option.some.injEq] at hf2
-    subst hf2
-    rw [hbody, hw, Out.ret.injEq] at hw2
-    obtain ⟨rfl, rfl⟩ := hw2
-    exact everyKids_of_kidsT_ex _ Ts ks hl hkv hK fun T hT k _ _ hTk _ ↦ by
-      rw [hTs T hT] at hTk
-      exact hTk.1.2
 
 end
 end LeanVM.Guest.B1.VerifySub

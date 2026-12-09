@@ -457,7 +457,7 @@ theorem layer_completeAtFBK {first : ℕ} (hf : first < 2) {κ : ℕ} (hκ : 11 
   · -- the honest valuation, its oracle the Spec's words
     intro fp outs hout rd hlow hB hLin
     rw [hparams, hbody]
-    obtain ⟨σ, h1, h2, h3, h4, h5, h6, h7, h8, hG, hV⟩ := layer_oblW hf hκ D CL bcur bout tbE (fs0 := fs0)
+    obtain ⟨σ, h1, h2, h3, h4, h5, h6, h7, h8, hG, hV, -⟩ := layer_oblW hf hκ D CL bcur bout tbE (fs0 := fs0)
       (p0 := p0) (p1 := p1) (st := st) hD hCL _ outs hout rd hlow hB hLin
       (layerOrcK D first t' (fp + fs (layerName first))) (layerOrcK_ok hf hD t' _) hgl
     have e1 : σ (.n 1) = p0 := by
