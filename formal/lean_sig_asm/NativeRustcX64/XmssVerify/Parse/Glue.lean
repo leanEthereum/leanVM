@@ -202,7 +202,7 @@ variable (r : Run) [Labels]
 /-- **Frame bytes kept** by a change in another range of the frame. -/
 theorem fact_keep (hpre : r.Pre) {d d' : DataMem} {o a n : Nat} {bs : List UInt8}
     (h : BytesAt d (r.off o) bs) (hs : SameOutside d d' (InRange (r.off a) n))
-    (hd : o + bs.length ≤ a ∨ a + n ≤ o) (ho : o + bs.length ≤ 5688) (ha : a + n ≤ 5688) :
+    (hd : o + bs.length ≤ a ∨ a + n ≤ o) (ho : o + bs.length ≤ 5192) (ha : a + n ≤ 5192) :
     BytesAt d' (r.off o) bs :=
   bytesAt_of_sameOutside h hs fun i hi ↦ by
     rw [Run.off_add]
@@ -213,7 +213,7 @@ theorem fact_keep (hpre : r.Pre) {d d' : DataMem} {o a n : Nat} {bs : List UInt8
 theorem frame_of_hull (hpre : r.Pre) {m m' : MachineData} (hF : r.Frame m)
     {regions : List (BitVec 64 × Nat)} {vars : Nat → BitVec 64} {ret : BitVec 64}
     {ri d n lo hi : Nat} (hb : regions[ri]? = some (r.off d, n)) (hn : hi ≤ n) (hlo : lo ≤ hi)
-    (hhi : d + hi ≤ 5640) {S' : SState} (hm' : Match (Env.ofMachine m regions vars ret) S' m')
+    (hhi : d + hi ≤ 5144) {S' : SState} (hm' : Match (Env.ofMachine m regions vars ret) S' m')
     (hwf : (Env.ofMachine m regions vars ret).WF) (hw : writesIn S' ri lo hi = true)
     (hsp : rspOf m' = r.base) :
     r.Frame m' ∧ SameOutside m.dmem m'.dmem (InRange (r.off (d + lo)) (hi - lo)) := by
@@ -228,12 +228,12 @@ theorem written_frame (hpre : r.Pre) {env : Env}
     (h0 : env.regions[0]? = some (r.base, frameRegion))
     (h1 : env.regions[1]? = some (r.base - 16#64, 16)) {S : SState}
     (hw : Run.frameWrites S = true) :
-    ∀ p, Sym.Written env S p → r.StackArea p ∧ ¬InRange (r.off 5640) 48 p := by
+    ∀ p, Sym.Written env S p → r.StackArea p ∧ ¬InRange (r.off 5144) 48 p := by
   have hb := r.base_toNat hpre
   rintro p ⟨w, hwm, b, sz, hr, h1', h2⟩
   simp only [Run.frameWrites, List.all_eq_true, Bool.or_eq_true, Bool.and_eq_true, beq_iff_eq,
     decide_eq_true_eq] at hw
-  have hs := r.off_toNat hpre (a := 5640) (by decide)
+  have hs := r.off_toNat hpre (a := 5144) (by decide)
   rw [r.stackArea_iff hpre, Sym.inRange_iff (by rw [hs]; omega), hs]
   rcases hw w hwm with ⟨hw0, hwn⟩ | ⟨hw1, hwn⟩
   · rw [hw0, h0] at hr
@@ -275,7 +275,7 @@ regions 0 and 1 are the frame's. -/
 theorem bytesAt_of_block (hpre : r.Pre) {m m' : MachineData} {env : Env}
     (h0 : env.regions[0]? = some (r.base, frameRegion))
     (h1 : env.regions[1]? = some (r.base - 16#64, 16)) {S : SState} (hm : Match env S m')
-    (hwf : env.WFRo) {o : Nat} {bs : List UInt8} (ho : o + bs.length ≤ 5688)
+    (hwf : env.WFRo) {o : Nat} {bs : List UInt8} (ho : o + bs.length ≤ 5192)
     (h : BytesAt m.dmem (r.off o) bs) (hn : Run.noWriteIn S o bs.length = true)
     (hmem : env.mem0 = m.dmem := by rfl) : BytesAt m'.dmem (r.off o) bs := by
   have hb := r.base_toNat hpre

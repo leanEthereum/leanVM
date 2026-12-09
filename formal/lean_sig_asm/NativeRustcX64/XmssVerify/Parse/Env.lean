@@ -10,7 +10,7 @@ public import NativeRustcX64.XmssVerify.Parse.State
   region 5 the raw signature, read-only with the GOT slots (`wfIn`); `entryS` at the entry
   (`match_entry`), `sigS` in a state of the frame (`match_sig`).
 - `envTurn j`: turn `j` of the chain values' copy loop, region 0 the signature's 72 bytes at
-  `22 + 72 j`, region 1 the frame's at `2104 + 72 j` (`wfTurn`, `match_turn`).
+  `22 + 72 j`, region 1 the frame's at `1952 + 72 j` (`wfTurn`, `match_turn`).
 -/
 
 namespace NativeRustcX64.XmssVerifyProof.Parse
@@ -30,7 +30,7 @@ abbrev envIn (r : Run) [Labels] (m : MachineData) (vars : Nat → BitVec 64 := f
 
 /-- The environment of turn `j` of the copy loop. -/
 abbrev envTurn (r : Run) (m : MachineData) (j : Nat) : Env :=
-  Env.ofMachine m [(r.sigPtr + BitVec.ofNat 64 (22 + 72 * j), 72), (r.off (2104 + 72 * j), 72)]
+  Env.ofMachine m [(r.sigPtr + BitVec.ofNat 64 (22 + 72 * j), 72), (r.off (1952 + 72 * j), 72)]
 
 end
 
@@ -116,7 +116,7 @@ theorem match_entry (hpre : r.Pre) {vars : Nat → BitVec 64} {ret : BitVec 64} 
   apply Match.withKnownBytes _ (got_known r hpre hS0 (by simp) rfl)
   refine match_ofMachine_ro ⟨rfl, rfl, rfl, rfl, rfl, rfl, trivial⟩ ⟨?_, ?_, ?_, trivial⟩ trivial
     trivial (aliases_in r)
-  · show rspOf r.m0 = r.base + BitVec.ofInt 64 ((5688 : Nat) : Int)
+  · show rspOf r.m0 = r.base + BitVec.ofInt 64 ((5192 : Nat) : Int)
     rw [BitVec.ofInt_natCast]
     exact (r.base_add_frame hpre).symm
   · show reg r.m0 .rdi = r.pkPtr + BitVec.ofInt 64 0
@@ -144,7 +144,7 @@ theorem wfTurn (hpre : r.Pre) {m : MachineData} (hF : r.Frame m) {j : Nat} (hj :
   obtain ⟨_, hnw, hA⟩ := r.sig_pre hpre
   have hbl := r.below_toNat hpre
   have hb := r.base_toNat hpre
-  have ho := r.off_toNat hpre (a := 2104 + 72 * j) (by omega)
+  have ho := r.off_toNat hpre (a := 1952 + 72 * j) (by omega)
   have hs : (r.sigPtr + BitVec.ofNat 64 (22 + 72 * j)).toNat = r.sigPtr.toNat + (22 + 72 * j) :=
     Sym.toNat_add_ofNat _ _ (by unfold NoWrap at hnw; omega)
   have hmap : Mapped m.dmem (r.sigPtr + BitVec.ofNat 64 (22 + 72 * j)) 72 := fun i hi ↦ by
@@ -168,9 +168,9 @@ theorem match_turn (hpre : r.Pre) {m : MachineData} (hF : r.Frame m) {j : Nat}
       rw [show reg m .rdx = _ from hdx]
       simp, trivial⟩ trivial trivial
     ⟨by
-      show reg m .rsp + reg m .rcx = r.off (2104 + 72 * j) + BitVec.ofInt 64 (-((2028 : Nat) : Int))
+      show reg m .rsp + reg m .rcx = r.off (1952 + 72 * j) + BitVec.ofInt 64 (-((1876 : Nat) : Int))
       rw [show reg m .rsp = r.base from hF.1, show reg m .rcx = _ from hcx]
-      refine alias_neg 2028 ?_
+      refine alias_neg 1876 ?_
       have := r.base_toNat hpre
       bv_lin, trivial⟩
 
