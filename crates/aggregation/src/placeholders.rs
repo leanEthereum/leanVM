@@ -6,7 +6,7 @@ use super::child::{
 };
 use super::claim_pool::{ClaimSite, claim_pool, coord_difference, coord_kind, coord_scale, push_coord_terms};
 use super::deferred::{BATCH_LAM_GRIND_BITS, RECURSION_AGG_LABEL};
-use super::hints::{DIGIT_GROUP, LX_WINDOW, SP_ROOTS, WOTS_BLOCKS, WOTS_STREAM};
+use super::hints::{DIGIT_GROUP, LX_WINDOW, SP_ROOTS, SP_WOTS_BLOCKS, SP_WOTS_STREAM, WOTS_BLOCKS, WOTS_STREAM};
 use super::statement::{
     BIG_GROUPS, CLAIM_CELLS, CLAIM_GROUP, CLAIM_INPUT, STATEMENT_HEADER, frame_cells, lean_xmss_frame_cell,
 };
@@ -325,7 +325,7 @@ fn constants(ph: &mut Placeholders) {
         ("LOG_CELL_SYMBOLS", &LOG_CELL_SYMBOLS),
         ("DA_MAX_ROWS", &DA_MAX_ROWS),
         ("DA_LOG_MAX_ROWS", &DA_MAX_ROWS.ilog2()),
-        // Both signature schemes (WOTS+C's chain length is both's) and the coverage caps.
+        // Both signature schemes and the coverage caps.
         ("W", &lx::W),
         ("DIGIT_GROUP", &DIGIT_GROUP),
         ("V", &lx::V),
@@ -340,6 +340,10 @@ fn constants(ph: &mut Placeholders) {
         ("BIG_GROUPS", &BIG_GROUPS),
         ("MAX_RECURSIONS", &MAX_RECURSIONS),
         ("SP_TARGET_SUM", &sp::TARGET_SUM),
+        ("SP_V", &sp::V),
+        ("SP_CHAIN_STEPS", &(sp::CHAIN_LEN - 1)),
+        ("SP_WOTS_STREAM", &SP_WOTS_STREAM),
+        ("SP_WOTS_BLOCKS", &SP_WOTS_BLOCKS),
         ("SP_FORS_TREES", &sp::FORS_TREES),
         ("SP_FORS_HEIGHT", &sp::FORS_HEIGHT),
         ("SP_ROOTS", &SP_ROOTS),
@@ -984,7 +988,7 @@ fn da_placeholders(ph: &mut Placeholders) {
 fn signature_placeholders(ph: &mut Placeholders) {
     use lean_sphincs::internals as sp;
     use lean_xmss::internals as lx;
-    // Both schemes' WOTS+C: the digit sums of a dispatched group.
+    // leanXMSS's WOTS+C: the digit sums of a dispatched group.
     ph.list(
         "DIGIT_SUMS",
         (0..lx::CHAIN_LEN.pow(DIGIT_GROUP as u32)).map(|k| {

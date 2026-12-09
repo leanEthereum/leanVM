@@ -31,7 +31,10 @@ fn public_api_end_to_end() {
         let profile = lean_sphincs::Profile::Standard;
         let (secret_key, pub_key): (lean_sphincs::LeanSphincsExpandedSecretKey, _) =
             lean_sphincs::key_gen(&[signer; lean_sphincs::SECRET_KEY_LEN], profile);
-        assert_eq!((secret_key.public_key(), secret_key.profile().limit()), (pub_key, 340_000));
+        assert_eq!(
+            (secret_key.public_key(), secret_key.profile().limit()),
+            (pub_key, 340_000)
+        );
         let message = [signer; lean_sphincs::MESSAGE_LEN];
         let signature = lean_sphincs::sign(&secret_key, &message);
         lean_sphincs_input.push((pub_key, message, signature));
