@@ -12,10 +12,35 @@ public import Statement.LeanXmss
 bytes, sum the 72 digits of the digest (`isCodeword_valueLanes`): in whatever order, the
 statement's (`digitSum_digestDigits`). On a digest whose first 18 bytes are those of `D`, `codeword`
 is `LeanXmss.Codeword.decode`'s test (`isCodeword_iff`, `codeword_eq`), and its digits are
-`digestDigits D` (`getD_digits`).
+`digestDigits D` (`getD_digits`). The lanes read a little-endian number's leading and trailing
+bytes (`NativeRustc.leNat_take`, `NativeRustc.leNat_drop`).
 -/
 
 @[expose] public section
+
+namespace NativeRustc
+
+/-- The number of the first `m` bytes: the number modulo `256^m`. -/
+theorem leNat_take (b : List UInt8) (m : Nat) : leNat (b.take m) = leNat b % 256 ^ m := by
+  by_cases hm : m ≤ b.length
+  · have hl : (b.take m).length = m := by simp [hm]
+    conv_rhs => rw [← List.take_append_drop m b, leNat_append, hl]
+    have := leNat_lt (b.take m)
+    rw [hl] at this
+    rw [Nat.add_mul_mod_self_left, Nat.mod_eq_of_lt this]
+  · rw [List.take_of_length_le (by omega), Nat.mod_eq_of_lt
+      (lt_of_lt_of_le (leNat_lt b) (Nat.pow_le_pow_right (by decide) (by omega)))]
+
+/-- The number of the bytes from `k`: the number divided by `256^k`. -/
+theorem leNat_drop (b : List UInt8) {k : Nat} (hk : k ≤ b.length) :
+    leNat (b.drop k) = leNat b / 256 ^ k := by
+  have hl : (b.take k).length = k := by simp [hk]
+  conv_rhs => rw [← List.take_append_drop k b, leNat_append, hl]
+  have := leNat_lt (b.take k)
+  rw [hl] at this
+  rw [Nat.add_mul_div_left _ _ (by positivity), Nat.div_eq_of_lt this, Nat.zero_add]
+
+end NativeRustc
 
 namespace NativeRustc.Xmss
 
@@ -131,7 +156,7 @@ theorem isCodeword_valueLanes {bytes : List UInt8} {D : Digest} (h : bytes.take 
 theorem digestDigits_val {n : Nat} (D : Digest) (i : Fin n) :
     (digestDigits D i).val = D.toNat / 4 ^ (4 * (i.val / 4) + (3 - i.val % 4)) % 4 := by
   rw [digestDigits, BitVec.val_toFin, BitVec.extractLsb'_toNat, Nat.shiftRight_eq_div_pow,
-    show 8 * (i.val / 4) + (6 - 2 * (i.val % 4)) = 2 * (4 * (i.val / 4) + (3 - i.val % 4)) by
+    show 8 * (i.val / 4) + 6 - 2 * (i.val % 4) = 2 * (4 * (i.val / 4) + (3 - i.val % 4)) by
       omega, pow_mul]
   rfl
 

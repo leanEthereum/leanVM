@@ -11,10 +11,51 @@ Each function of `NativeRustc.Xmss.Model` on the bytes of the statement's values
 `LeanXmss.Verification` over Keccak-f[1600]: the address (`address_eq`), `th` (`th_eq`,
 `th_adrs`, and its streaming form through the `Hasher`, `th_hasher`), a chain (`chain_eq`), the
 message digest's first 18 bytes (`messageDigest_eq`), the one-time leaf (`wotsLeaf_eq`), the fold
-up the path (`root_eq`, by the generic `pathFold_eq`) and verification (`verify_spec`).
+up the path (`root_eq`, by the generic `pathFold_eq`) and verification (`verify_spec`). A hash
+output's first 18 bytes are its truncation (`NativeRustc.le18_truncateHash`), and the bytes of a
+little-endian number are the bytes it was read from (`NativeRustc.littleEndianBytes_ofLeNat`,
+`NativeRustc.le18_ofLeNat`).
 -/
 
 @[expose] public section
+
+namespace NativeRustc
+
+open HashSig Native
+
+/-- The `n` little-endian bytes of the number of `n` bytes are the bytes. -/
+theorem littleEndianBytes_ofLeNat (n : Nat) (b : List UInt8) (hb : b.length = n) :
+    littleEndianBytes n (BitVec.ofNat (8 * n) (leNat b)) = b := by
+  rw [littleEndianBytes_eq_leBytes]
+  apply List.ext_getElem (by simp [leBytes, hb])
+  intro k h1 h2
+  have hk : k < b.length := h2
+  have hlt : leNat b < 2 ^ (8 * n) := by
+    have := leNat_lt b
+    rw [hb, show 256 ^ n = 2 ^ (8 * n) by rw [pow_mul]; rfl] at this
+    exact this
+  apply UInt8.toNat_inj.mp
+  simp only [leBytes, List.getElem_map, List.getElem_range, UInt8.toNat_ofNat',
+    BitVec.toNat_ofNat, Nat.mod_eq_of_lt hlt]
+  exact leNat_div_mod b hk
+
+theorem le18_ofLeNat (b : List UInt8) (hb : b.length = 18) :
+    le18 (BitVec.ofNat 144 (leNat b)) = b :=
+  littleEndianBytes_ofLeNat 18 b hb
+
+/-- **`Truncate_18` of a hash output is its first 18 bytes.** -/
+theorem le18_truncateHash (b : List UInt8) (hb : 18 ≤ b.length) :
+    le18 (truncateHash (BitVec.ofNat 256 (leNat b))) = b.take 18 := by
+  have h : truncateHash (BitVec.ofNat 256 (leNat b)) =
+      BitVec.ofNat digestBits (leNat (b.take 18)) := by
+    apply BitVec.eq_of_toNat_eq
+    simp only [truncateHash, BitVec.extractLsb'_toNat, BitVec.toNat_ofNat, Nat.shiftRight_zero,
+      leNat_take, digestBits]
+    rw [Nat.mod_mod_of_dvd _ (by decide), Nat.mod_mod_of_dvd _ (by decide)]
+  rw [h]
+  exact le18_ofLeNat _ (by simp [hb])
+
+end NativeRustc
 
 namespace NativeRustc.Xmss
 
@@ -30,27 +71,38 @@ theorem le18_truncate_keccakHash (input : HashInput) :
   rw [keccakHash, Id.run_map]
   exact le18_truncateHash (digestBytes (keccak256 input)) (by simp [digestBytes, wordBytes])
 
-/-- `u32::to_be_bytes` is the reversed little-endian bytes. -/
+/-- `BE` is the reversed `LE`. -/
+theorem bigEndianBytes_eq_reverse (n : Nat) (v : BitVec (8 * n)) :
+    bigEndianBytes n v = (littleEndianBytes n v).reverse := by
+  apply List.ext_getElem (by simp [bigEndianBytes, littleEndianBytes])
+  intro i h1 h2
+  simp only [bigEndianBytes, littleEndianBytes, List.getElem_reverse, List.getElem_ofFn,
+    List.length_ofFn]
+
+/-- **`u32::to_be_bytes` is `BE_32`.** -/
 theorem be32_eq (x : UInt32) {n : Nat} (hx : x.toNat = n) :
-    be32 x = (littleEndianBytes 4 (BitVec.ofNat 32 n)).reverse := by
+    be32 x = bigEndianBytes 4 (BitVec.ofNat 32 n) := by
   subst hx
-  rw [be32, u32Bytes, littleEndianBytes_eq_leBytes, BitVec.toNat_ofNat,
+  rw [bigEndianBytes_eq_reverse, be32, u32Bytes, littleEndianBytes_eq_leBytes, BitVec.toNat_ofNat,
     Nat.mod_eq_of_lt x.toNat_lt]
 
 /-- **`adrs` is `addressBytes`** of the fields as numbers. -/
 theorem address_eq (typ : UInt8) (k w2 w3 : UInt32) {t kn n2 n3 : Nat} (ht : typ.toNat = t)
     (hk : k.toNat = kn) (h2 : w2.toNat = n2) (h3 : w3.toNat = n3) :
-    adrs typ k w2 w3 = addressBytes (address t kn n2 n3) := by
-  have hty : UInt8.ofBitVec (BitVec.ofNat 8 t) = typ := by
+    adrs typ k w2 w3 = addressBytes (addressFields t kn n2 n3) := by
+  have hty : bigEndianBytes 1 (BitVec.ofNat 8 t) = [typ] := by
     subst ht
+    rw [bigEndianBytes, List.ofFn_succ, List.ofFn_zero]
+    congr 1
     apply UInt8.toNat_inj.mp
-    rw [UInt8.toNat_ofBitVec, BitVec.toNat_ofNat, Nat.mod_eq_of_lt typ.toNat_lt]
-  rw [adrs, addressBytes, address, be32_eq k hk, be32_eq w2 h2, be32_eq w3 h3]
+    simp
+  rw [adrs, addressBytes, addressFields, be32_eq k hk, be32_eq w2 h2, be32_eq w3 h3]
   dsimp only
   rw [hty]
+  rfl
 
 /-- **`th` is the statement's `Th`** on the parameter's bytes, at the address `a` holds. -/
-theorem th_eq (P : PublicParameter) (a : List UInt8) (A : Address) (payload : HashInput)
+theorem th_eq (P : PublicParameter) (a : List UInt8) (A : AddressFields) (payload : HashInput)
     (ha : a = addressBytes A) :
     th (littleEndianBytes 18 P) a payload =
       le18 (Id.run (LeanXmss.th (m := Id) keccakF1600 P A payload)) := by
@@ -62,7 +114,7 @@ theorem th_adrs (P : PublicParameter) (typ : UInt8) (k w2 w3 : UInt32) (payload 
     {t kn n2 n3 : Nat} (ht : typ.toNat = t) (hk : k.toNat = kn) (h2 : w2.toNat = n2)
     (h3 : w3.toNat = n3) :
     th (littleEndianBytes 18 P) (adrs typ k w2 w3) payload =
-      le18 (Id.run (LeanXmss.th (m := Id) keccakF1600 P (address t kn n2 n3) payload)) :=
+      le18 (Id.run (LeanXmss.th (m := Id) keccakF1600 P (addressFields t kn n2 n3) payload)) :=
   th_eq P _ _ payload (address_eq typ k w2 w3 ht hk h2 h3)
 
 /-- **`th` through the `Hasher`**: new, updated with `P`, the address and the payload,
@@ -100,7 +152,9 @@ theorem messageDigest_eq (P : PublicParameter) (root : Digest) (key : LeafIndex)
     (messageDigest (le18 R) (littleEndianBytes 18 P) (le18 root) e message.bytes.toList).take 18 =
       le18 (Id.run (Verification.messageDigest (m := Id) keccakF1600 P root key message R)) := by
   rw [Verification.messageDigest, Id.run_bind, Id.run_pure, le18_truncate_keccakHash,
-    messageDigest, digestInput, be32_eq e he]
+    NativeRustc.Xmss.messageDigest, NativeRustc.Xmss.digestInput, LeanXmss.digestInput,
+    framedMessage, be32_eq e he]
+  simp only [List.append_assoc]
   rfl
 
 /-- `sequenceFin` in `Id` runs each computation. -/
