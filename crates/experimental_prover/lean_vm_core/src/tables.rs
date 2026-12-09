@@ -1066,7 +1066,7 @@ impl Table for KeccakTable {
                 let row = start + j;
                 let r = ctx.trace.keccak_row(row);
                 let k = KeccakOp::of(&ctx.prog[r.pc as usize]);
-                let word = k.flags.word();
+                let word = k.flags.word().expect("a program's flags encode");
                 let mut lanes: [u64; STATE_LANES] = std::array::from_fn(|l| ctx.keccak_inputs[l * height + row].0);
                 let mut v = [F64::ZERO; N];
                 v[PC] = ctx.g_at(r.pc);

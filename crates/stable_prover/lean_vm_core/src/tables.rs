@@ -1003,7 +1003,7 @@ impl Table for KeccakTable {
         ctx.cols(out, rows, FLAG_WORD, |r| {
             let k = op(r);
             let mut v = [F64::ZERO; V_IN - FLAG_WORD];
-            v[0] = F64(k.flags.word());
+            v[0] = F64(k.flags.word().expect("a program's flags encode"));
             v[FILL1 - FLAG_WORD] = F64(r.fill[1]);
             v[O_M0 - FLAG_WORD..IMM - FLAG_WORD].copy_from_slice(&k.offsets.map(|o| ctx.g_at(o)));
             v[IMM - FLAG_WORD] = F64(k.imm);
@@ -1012,8 +1012,11 @@ impl Table for KeccakTable {
         });
         let inputs = &ctx.trace.keccak_inputs;
         ctx.cols_at(out, rows.len(), V_INW, |i| {
-            let words: [u64; INPUT_WORDS] =
-                verifier::keccak::input_words(&inputs[i], op(&rows[i]).flags.word(), rows[i].fill[1]);
+            let words: [u64; INPUT_WORDS] = verifier::keccak::input_words(
+                &inputs[i],
+                op(&rows[i]).flags.word().expect("a program's flags encode"),
+                rows[i].fill[1],
+            );
             words.map(F64)
         });
         // The permutations eight at a time, with the batched one.

@@ -148,8 +148,12 @@ pub struct KeccakFlags {
 }
 
 impl KeccakFlags {
-    /// The bytecode word: `cont` is the even layout's or the odd one's continuation, as `in_odd` says.
-    pub fn word(&self) -> u64 {
+    /// The bytecode word, `cont` the even layout's or the odd one's continuation as `in_odd` says, or `None` if
+    /// `shift` or `sw` is 8 or more or the flags combine as no word may ([`verifier::keccak_flags_are_valid`]).
+    pub fn word(&self) -> Option<u64> {
+        if self.shift.is_some_and(|s| s >= 8) || self.sw.is_some_and(|c| c >= 8) {
+            return None;
+        }
         use verifier::layout::*;
         let bits = [
             (self.in_odd, KECCAK_FLAG_IN_ODD),
@@ -170,7 +174,8 @@ impl KeccakFlags {
         let word = bits.iter().fold(0, |w, &(f, k)| w | u64::from(f) << k);
         let shift = self.shift.map_or(0, |s| 1 << (KECCAK_FLAG_SH + s as usize));
         let sw = self.sw.map_or(0, |c| 1 << (KECCAK_FLAG_SW + c as usize));
-        word | shift | sw
+        let word = word | shift | sw;
+        verifier::keccak_flags_are_valid(word).then_some(word)
     }
 
     /// Whether the row reads the previous row's output through a token.

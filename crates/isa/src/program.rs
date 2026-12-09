@@ -47,7 +47,8 @@ impl Program {
         let n = compiled.prog.len();
         let mut stacked = vec![0; n << BUS_BITS];
         for (pc, op) in compiled.prog.iter().enumerate() {
-            for (i, word) in encode(op).into_iter().enumerate() {
+            let tuple = encode(op).ok_or(verifier::VerifierError::BytecodeShape)?;
+            for (i, word) in tuple.into_iter().enumerate() {
                 stacked[(OPCODE_SLOT + i) * n + pc] = word;
             }
         }
@@ -71,8 +72,8 @@ impl Program {
 
 /// An instruction's bytecode tuple after its pc: the opcode `g^op`, then the operand slots, offsets as g-powers, a
 /// `SET` immediate as its two limbs, a `DEREF`'s flags as 0 or 1 and a `KECCAK`'s as the bits of one word
-/// (`verifier::layout::KECCAK_FLAG_*`), then its immediate. Unused slots are zero.
-fn encode(op: &Op) -> [u64; 1 + BYTECODE_OPERANDS] {
+/// (`verifier::layout::KECCAK_FLAG_*`), then its immediate. Unused slots are zero. `None` for flags no word encodes.
+fn encode(op: &Op) -> Option<[u64; 1 + BYTECODE_OPERANDS]> {
     let flag = u64::from;
     let mut tuple = [0; 1 + BYTECODE_OPERANDS];
     let mut put = |opcode: usize, offsets: &[u32], words: &[u64]| {
@@ -98,10 +99,10 @@ fn encode(op: &Op) -> [u64; 1 + BYTECODE_OPERANDS] {
         } => put(
             OP_KECCAK,
             &[m0, m1, m2, m3, m4, m5, run, b8, tok, out],
-            &[flags.word(), imm],
+            &[flags.word()?, imm],
         ),
     }
-    tuple
+    Some(tuple)
 }
 
 /// `g^e`, the word of `K`, from two tables of `2^16` powers built once, `e = hi 2^16 + lo`: one load, or two and a
@@ -136,5 +137,28 @@ mod tests {
         for e in [0, 1, 63, 64, (1 << 16) - 1, 1 << 16, (1 << 16) + 1, 1 << 28, u32::MAX] {
             assert_eq!(E::from(K(g_pow(e))), gpow(u64::from(e)), "g^{e}");
         }
+    }
+
+    /// A shift or a stream write past 7, and `kp` on a continued row, encode no word.
+    #[test]
+    fn invalid_keccak_flags_have_no_word() {
+        use crate::KeccakFlags;
+        let odd = KeccakFlags {
+            in_odd: true,
+            ..KeccakFlags::default()
+        };
+        let kp = KeccakFlags { kp: true, ..odd };
+        assert_eq!(kp.word(), Some(0x81));
+        assert_eq!(KeccakFlags { cont: true, ..kp }.word(), None);
+        let node = KeccakFlags { node_l: true, ..odd };
+        assert!(KeccakFlags { shift: Some(7), ..node }.word().is_some());
+        assert_eq!(KeccakFlags { shift: Some(9), ..node }.word(), None);
+        let write = KeccakFlags {
+            w0: true,
+            w1: true,
+            ..odd
+        };
+        assert!(KeccakFlags { sw: Some(7), ..write }.word().is_some());
+        assert_eq!(KeccakFlags { sw: Some(8), ..write }.word(), None);
     }
 }

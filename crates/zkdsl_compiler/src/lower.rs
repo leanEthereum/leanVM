@@ -1140,6 +1140,7 @@ impl FnLower<'_> {
                 arr
             }
             Expr::StackBuf(_) => self.fail("StackBuf(n) must be bound to a name: `x = StackBuf(n)`"),
+            Expr::Str(s) => self.fail(format!("a string literal is a stream name, only `free=\"{s}\"`")),
             // A frame cell IS the answer; a heap cell needs a `DEREF` to read.
             Expr::Index(arr, idx) => {
                 if let Some(c) = self.frame_cell(arr, idx) {
@@ -1736,7 +1737,7 @@ fn calls_or_allocates(e: &Expr) -> bool {
         | Expr::Pow(a, b) => calls_or_allocates(a) || calls_or_allocates(b),
         Expr::Slice(a, lo, hi) => calls_or_allocates(a) || calls_or_allocates(lo) || calls_or_allocates(hi),
         Expr::GenPow(x) => calls_or_allocates(x),
-        Expr::Lit(_) | Expr::Gen | Expr::GPow(_) | Expr::Var(_) => false,
+        Expr::Lit(_) | Expr::Gen | Expr::GPow(_) | Expr::Var(_) | Expr::Str(_) => false,
     }
 }
 

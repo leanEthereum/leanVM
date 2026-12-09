@@ -78,11 +78,12 @@ impl FnLower<'_> {
 
     /// `keccak_row(cells, out, tok=, imm=, free=, <flags>)`: one `KECCAK` with every operand named, no padding added.
     /// `cells` is a list of the nine message cells (a literal `0` the shared zero cell), the 7th and 8th read as a run;
-    /// `out` the stack run whose cells the flags write (`out`, `out + 1`, the token at `out + 2`); `tok` the token of a
-    /// linked row (a 3-cell run a row wrote, or its token cell); `imm` a compile-time element of K, in the field's
-    /// arithmetic; `free="name"` the stream of the hinted value
+    /// `out` the stack run the flags write, through its last cell: 3 cells under `more` (the token at `out + 2`), 2
+    /// under `w1`, else 1; `tok` the token of a linked row (a 3-cell run a row wrote, or its token cell); `imm` a
+    /// compile-time element of K, in the field's arithmetic; `free="name"` the stream of the hinted value
     /// (`RHint::KeccakFree`). The flags are `isa::KeccakFlags`'s, compile-time keywords: `odd`, `w0`, `w1`, `trunc`,
-    /// `more`, `cont`, `kp`, `start`, `chain`, `node_l`, `node_r`, `dig`, `enc` (0 or 1), `shift=s` and `sw=c` (0 to 7).
+    /// `more`, `cont`, `kp`, `start`, `chain`, `node_l`, `node_r`, `dig`, `enc` (0 or 1), `shift=s` and `sw=c` (0 to 7),
+    /// and they must form a bytecode word the verifier accepts.
     fn lower_keccak_row(&mut self, args: &[Expr]) {
         const BITS: [&str; 13] = [
             "odd", "w0", "w1", "trunc", "more", "cont", "kp", "start", "chain", "node_l", "node_r", "dig", "enc",
@@ -113,10 +114,12 @@ impl FnLower<'_> {
             Some(v) if v.c1 == 0 => v.c0,
             _ => self.fail(format!("keccak_row imm= is a compile-time element of K, got `{e:?}`")),
         });
-        let free = kwargs.get("free").map(|e| match e {
-            Expr::Call(name, _) if name.starts_with("__stream:") => name["__stream:".len()..].to_string(),
-            _ => self.fail("keccak_row free= is a stream name, a string literal"),
-        });
+        if flags.word().is_none() {
+            self.fail(format!(
+                "keccak_row's flags {flags:?} combine as no bytecode word may (`verifier::keccak_flags_are_valid`)"
+            ))
+        }
+        let free = self.free_stream(&kwargs, "keccak_row");
         if free.is_some() != flags.free() {
             self.fail("keccak_row takes free= exactly when a flag hints a value (start, node_l, node_r, dig, enc)")
         }
@@ -134,8 +137,17 @@ impl FnLower<'_> {
         let run = self.sponge_run(&cells[6..8]);
         let b8 = self.sponge_cell(cells[8]);
         let tok = kwargs.get("tok").map(|e| self.token_of(e));
+        // The cells the flags write: the token's under `more`, the second under `w1` (a stream write's too).
+        let written = if flags.more {
+            STATE_CELLS
+        } else {
+            1 + u32::from(flags.w1)
+        };
         let c = match self.cell_run(&args[1]) {
-            CellRun::Stack { base, .. } => base,
+            CellRun::Stack { base, len } if len == written => base,
+            CellRun::Stack { len, .. } => self.fail(format!(
+                "keccak_row's flags write a {written}-cell out, got {len} cells"
+            )),
             CellRun::Heap { .. } => self.fail("keccak_row writes a stack run"),
         };
         // The hint fires right before the instruction, after any cell the operands needed.
@@ -151,6 +163,14 @@ impl FnLower<'_> {
             imm,
             flags,
         });
+    }
+
+    /// The `free="name"` keyword's stream name, if given.
+    fn free_stream(&self, kwargs: &HashMap<&str, &Expr>, f: &str) -> Option<String> {
+        kwargs.get("free").map(|e| match e {
+            Expr::Str(name) => name.clone(),
+            _ => self.fail(format!("{f} free= is a stream name, a string literal")),
+        })
     }
 
     /// The compile-time integer keyword `key`, at most `max`, if given.
@@ -351,7 +371,7 @@ impl FnLower<'_> {
     /// Emit the `KECCAK` blocks absorbing `cells`, the first continuing the state whose token is `state` if given,
     /// each later one the block before it; the last writes its cells of `out`. With `final_len` the message is the
     /// cells' first `final_len` bytes, padded; without, the cells zero-extended to whole blocks, and the last block
-    /// writes the state's token. `imm` is added to the first block's cell 1.
+    /// writes the state's token. `imm` is added to the high limb of the first block's cell 2.
     fn emit_keccak_message(
         &mut self,
         mut cells: Vec<SpongeCell>,
@@ -565,10 +585,9 @@ impl FnLower<'_> {
                 // Pop the stream's next entry for no row: an iteration whose hinted values are not all used keeps its
                 // stream's pops per iteration constant.
                 let kwargs = self.keccak_kwargs(args, "free_skip", &[], &["free"]);
-                let name = match kwargs.get("free") {
-                    Some(Expr::Call(name, _)) if name.starts_with("__stream:") => name["__stream:".len()..].to_string(),
-                    _ => self.fail("free_skip(free=\"name\") takes a stream name"),
-                };
+                let name = self
+                    .free_stream(&kwargs, "free_skip")
+                    .unwrap_or_else(|| self.fail("free_skip(free=\"name\") takes a stream name"));
                 self.pending.push(Hint::Resolved(RHint::KeccakFree { name }));
             }
             "assert_in_k" => {

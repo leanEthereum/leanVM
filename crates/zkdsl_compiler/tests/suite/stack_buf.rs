@@ -299,6 +299,21 @@ fn keccak_short_state_is_rejected() {
     let _ = compile(&parse(src).expect("parse"));
 }
 
+/// The key pair word on a continued row, which no bytecode word allows.
+#[test]
+#[should_panic(expected = "line 5: keccak_row's flags")]
+fn keccak_row_kp_with_continuation_is_rejected() {
+    let src = "def main():\n    t = StackBuf(3)\n    keccak_row([0, 0, 0, 0, 0, 0, 0, 0, 0], t, more=1)\n    out = StackBuf(2)\n    keccak_row([0, 0, 0, 0, 0, 0, 0, 0, 0], out, odd=1, cont=1, kp=1, tok=t, w0=1, w1=1)\n    return\n";
+    let _ = compile(&parse(src).expect("parse"));
+}
+
+#[test]
+#[should_panic(expected = "keccak_row's flags write a 2-cell out, got 3 cells")]
+fn keccak_row_out_longer_than_written_is_rejected() {
+    let src = "def main():\n    out = StackBuf(3)\n    keccak_row([0, 0, 0, 0, 0, 0, 0, 0, 0], out, w0=1, w1=1)\n    return\n";
+    let _ = compile(&parse(src).expect("parse"));
+}
+
 /// A general (non-keccak) `StackBuf(3)`: indexed writes, an indexed read feeding
 /// an arithmetic write into another slot, then two slots published. Confirms the
 /// stack cells are plain consecutive frame cells addressable by index.
