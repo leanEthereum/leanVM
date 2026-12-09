@@ -76,7 +76,9 @@ pub const SIG_SIZE: usize = N
 pub mod internals {
     pub use crate::fors::*;
     pub use crate::hash::*;
-    pub use crate::scheme::{LayerSignature, digest_fields, tree_fold, tree_node};
+    #[cfg(feature = "std")]
+    pub use crate::scheme::tree_levels;
+    pub use crate::scheme::{ExpandedKey, LayerSignature, digest_fields, tree_fold, tree_node};
     pub use crate::wots::*;
     use crate::{LeanSphincsPublicKey, LeanSphincsSignature};
 
@@ -156,6 +158,20 @@ pub mod internals {
     /// Layer `layer`'s path in its tree, from the leaf up.
     pub fn sig_path(sig: &LeanSphincsSignature, layer: usize) -> &[Digest] {
         sig.path(layer)
+    }
+
+    // Wrappers, with std only: making the crate-private items themselves public moves the labels of the pinned
+    // verifier assembly.
+    /// The secret key with what it derives.
+    #[cfg(feature = "std")]
+    pub fn expand_key(sk_seed: &crate::SecretKey) -> ExpandedKey {
+        ExpandedKey::new(sk_seed)
+    }
+
+    /// Each chain's end, from the value at its digit's position.
+    #[cfg(feature = "std")]
+    pub fn chain_ends(pk_seed: &PkSeed, key: &OtsKey, x: &[u8; V], values: &[Digest; V]) -> [Digest; V] {
+        crate::wots::chain_ends(pk_seed, key, x, values)
     }
 }
 

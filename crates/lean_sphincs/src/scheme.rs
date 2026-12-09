@@ -34,7 +34,7 @@ impl LeanSphincsPublicKey {
 
 /// A [`SecretKey`] with what `slh_keygen_internal` derives from it, re-derived by each call: `PK.seed | SK.prf =
 /// SHAKE256(KEYS_PREFIX | ADRSc(KEYS) | SK.seed)`, read to `n + 32` bytes, the address otherwise zero.
-pub(crate) struct ExpandedKey {
+pub struct ExpandedKey {
     pub(crate) sk_seed: SecretKey,
     pub(crate) sk_prf: [u8; 32],
     pub(crate) pk_seed: PkSeed,
@@ -194,7 +194,7 @@ pub fn tree_node(pk_seed: &PkSeed, key: &OtsKey, z: usize, i: u32, children: &[D
 
 /// The levels of the tree holding `key`, its leaves first and its root last.
 #[cfg(feature = "std")]
-fn tree_levels(sk: &ExpandedKey, key: &OtsKey) -> Vec<Vec<Digest>> {
+pub fn tree_levels(sk: &ExpandedKey, key: &OtsKey) -> Vec<Vec<Digest>> {
     let height = LAYER_HEIGHTS[key.layer];
     let leaves = (0..1 << height)
         .map(|leaf| wots_public_leaf(sk, &OtsKey { leaf, ..*key }))
@@ -324,7 +324,7 @@ mod tests {
         let layers = core::array::from_fn(|layer| {
             let (key, layer_sig) = (OtsKey::of_index(layer, idx), &signature.layers[layer]);
             let x = digits(&encoding(pk_seed, &key, &signed, layer_sig.counter));
-            let leaf = wots_pk(pk_seed, &key, &chain_ends(pk_seed, &key, &x, &layer_sig.wots));
+            let leaf = wots_pk(pk_seed, &key, &wots::chain_ends(pk_seed, &key, &x, &layer_sig.wots));
             let this = (signed, x.iter().map(|&digit| usize::from(digit)).sum());
             signed = tree_fold(pk_seed, &key, leaf, signature.path(layer));
             this

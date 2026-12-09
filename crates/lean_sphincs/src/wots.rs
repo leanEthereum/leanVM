@@ -98,6 +98,7 @@ pub fn codeword(encoding: &keccak256::Hash) -> Option<[u8; V]> {
 /// opens. Deterministic in its inputs, which is what keeps one key to one
 /// codeword per message: a resumed or randomized search would leak two
 /// incomparable codewords.
+#[cfg(feature = "std")]
 pub(crate) fn wots_sign(sk: &ExpandedKey, key: &OtsKey, message: &Digest) -> Option<(u32, [Digest; V])> {
     let pk_seed = &sk.pk_seed;
     let mut input = encoding_input(pk_seed, key, message, 0);
@@ -132,12 +133,14 @@ pub(crate) fn chain_ends(pk_seed: &PkSeed, key: &OtsKey, x: &[u8; V], values: &[
 
 /// `wots_pkGen`: the leaf of a one-time key, from the secret key, what building a
 /// tree spends its hashes on.
+#[cfg(feature = "std")]
 pub(crate) fn wots_public_leaf(sk: &ExpandedKey, key: &OtsKey) -> Digest {
     wots_pk(&sk.pk_seed, key, &wots_open(sk, key, &[CHAIN_LEN as u8 - 1; V]))
 }
 
 /// The value of each chain at its digit's position.
-pub(crate) fn wots_open(sk: &ExpandedKey, key: &OtsKey, x: &[u8; V]) -> [Digest; V] {
+#[cfg(feature = "std")]
+pub fn wots_open(sk: &ExpandedKey, key: &OtsKey, x: &[u8; V]) -> [Digest; V] {
     let secrets = wots_secrets(sk, key);
     core::array::from_fn(|i| chain(&sk.pk_seed, key, i, 0, x[i] as usize, secrets[i]))
 }

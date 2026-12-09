@@ -195,7 +195,7 @@ pub(crate) fn chain_ends(pp: &PublicParam, e: LeafIndex, x: &[u8; V], values: &[
 /// Each chain's end, from the value at its digit's position: as [`chain`] computes it, each step one batch over the
 /// chains still running.
 #[cfg(feature = "std")]
-pub(crate) fn chain_ends(pp: &PublicParam, e: LeafIndex, x: &[u8; V], values: &[Digest; V]) -> [Digest; V] {
+pub fn chain_ends(pp: &PublicParam, e: LeafIndex, x: &[u8; V], values: &[Digest; V]) -> [Digest; V] {
     let mut ends = *values;
     for from in 0..CHAIN_LEN - 1 {
         let running: Vec<usize> = (0..V).filter(|&i| usize::from(x[i]) <= from).collect();

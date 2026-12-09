@@ -94,3 +94,12 @@ pub fn message_digest(r: &Digest, pk_seed: &PkSeed, root: &Digest, m: &Message) 
     out[32..].copy_from_slice(&second[..DIGEST_BYTES - 32]);
     out
 }
+
+/// `H_msg`'s two calls whole, `Keccak-256(X)` and `Keccak-256(X | 0x01)`: [`message_digest`] is their first
+/// [`DIGEST_BYTES`].
+#[cfg(feature = "std")]
+pub fn message_digest_calls(r: &Digest, pk_seed: &PkSeed, root: &Digest, m: &Message) -> [keccak256::Hash; 2] {
+    let mut hasher = Hasher::new();
+    hasher.update(&digest_input(r, pk_seed, root, m));
+    [hasher.finalize(), hasher.update(&[1]).finalize()]
+}
