@@ -358,8 +358,7 @@ theorem ffTable_ok : ∀ e ∈ ffTable, FnIs e.1 (osParams 3) (ffBody e.2.2.2.2)
 
 
 def main():
-    arms = int(re.search(r"def const_LIG_N_LOG_SIZES : Nat := (\d+)",
-                         Path("LeanVM/Guest/Data/Consts.lean").read_text()).group(1))
+    arms = coredata.const("LIG_N_LOG_SIZES")
     global IDX, KEY
     idx = core_indices()
     IDX = idx

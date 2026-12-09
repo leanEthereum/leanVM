@@ -6,25 +6,21 @@
 import re, sys, os
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import vtflat
-from vtconst import P
+from vtconst import P, const
 top, flat, ctr, cend, nparams = vtflat.load()
 tctr = {}
 for (k, s), c in zip(flat, ctr): tctr.setdefault(k, c)
 # `block_index_mle`'s buffer: the value allocated with `N_BLOCKS` cells
 BIM = [int(m.group(1)) for _, s in flat for m in [re.match(r'\.atom \(\.hint \(\.alloc \(\.n (\d+)\) (\d+)\)\)$', s)]
-       if m and int(m.group(2)) == int(re.search(r'^def const_N_BLOCKS : Nat := (\d+)$', open(os.path.join(
-           os.path.dirname(os.path.abspath(__file__)), '..', '..', 'LeanVM', 'Guest', 'Data', 'Consts.lean')).read(),
-           re.M).group(1))]
+       if m and int(m.group(2)) == const('N_BLOCKS')]
 assert len(BIM) == 1, BIM
 BIM = BIM[0]
 # the reads by kind: fp_w's slots, the pooled claims, the push blocks' index MLEs, the cursor's words (the
 # framework values and the bytecode share's first three), bc_point, the GKR leaves
-_C = lambda n: int(re.search(r'^def const_%s : Nat := (\d+)$' % n, open(os.path.join(
-    os.path.dirname(os.path.abspath(__file__)), '..', '..', 'LeanVM', 'Guest', 'Data', 'Consts.lean')).read(), re.M).group(1))
 _NIDX = 1 + max(int(m.group(1)) for _, s in flat for m in [re.match(r'\.atom \(\.load \(\.n \d+\) \(\.n %d\) (\d+)\)$' % BIM, s)] if m)
-LIMS = {'hw': (P['fp_w'], _C('N_TUPLE_SLOTS')), 'hpool': (P['claim_pool'], _C('N_BUS_CLAIMS')), 'hidx': (BIM, _NIDX),
-        'hcur': (P['cursor'], _C('N_FRESH') + 3), 'hpt': (P['bc_point'], _C('N_TUPLE_BITS')),
-        'hleaves': (P['gkr_leaves'], _C('N_GKR_SIDES'))}
+LIMS = {'hw': (P['fp_w'], const('N_TUPLE_SLOTS')), 'hpool': (P['claim_pool'], const('N_BUS_CLAIMS')), 'hidx': (BIM, _NIDX),
+        'hcur': (P['cursor'], const('N_FRESH') + 3), 'hpt': (P['bc_point'], const('N_TUPLE_BITS')),
+        'hleaves': (P['gkr_leaves'], const('N_GKR_SIDES'))}
 READ = {p: (nm, n) for nm, (p, n) in LIMS.items()}
 HYP = {nm: (f, LIMS[nm][0], LIMS[nm][1]) for nm, f in
        (('hw', 'W'), ('hpool', 'P'), ('hidx', 'Q'), ('hcur', 'C'), ('hpt', 'T'), ('hleaves', 'G'))}
