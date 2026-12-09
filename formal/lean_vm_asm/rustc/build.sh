@@ -4,6 +4,7 @@
 #
 # Usage, from anywhere:
 #   rustc/build.sh                  # full vm/asm/*.s and SHA256SUMS
+#   rustc/build.sh --pin            # the same, under the name `formal/lean_sig_asm/rustc/build.sh` gives it
 #   rustc/build.sh --check          # rebuilds twice and checks hashes and committed assembly
 #   rustc/build.sh --hw-clmul DIR   # with the crate's feature `hw-clmul` (the carry-less product by `pclmulqdq` or
 #                                   # `pmull`, `vm/Cargo.toml`), into DIR/vm/asm/*.s and DIR/SHA256SUMS
@@ -67,7 +68,7 @@ build() {
 }
 
 case ${1:-} in
-  "")
+  "" | --pin)
     build "$root" "$here"
     cat "$here/SHA256SUMS"
     ;;
@@ -101,7 +102,7 @@ case ${1:-} in
     exit $status
     ;;
   *)
-    echo "usage: $0 [--check | --hw-clmul DIR]" >&2
+    echo "usage: $0 [--check | --pin | --hw-clmul DIR]" >&2
     exit 2
     ;;
 esac
