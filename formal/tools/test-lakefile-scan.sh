@@ -391,20 +391,47 @@ git = "https://example.com/c"
 rev = "v4.36.0"'
 requires entry_rev "$B_REQ" "$(git_entry b https://example.com/b $C $B)"
 expect_status 1 entry_rev
-grep -F "\`require\` 'b' has \`rev\` '$B' in lakefile.toml, the entry \`inputRev\` '$B' and \`rev\` '$C', which Lake builds" "$work/entry_rev.out"
+grep -F "\`require\` 'b' has \`rev\` '$B' in lakefile.toml, but the manifest entry has \`inputRev\` '$B' and \`rev\` '$C', which Lake builds" "$work/entry_rev.out"
 requires entry_input_rev "$B_REQ" "$(git_entry b https://example.com/b $B main)"
 expect_status 1 entry_input_rev
+grep -F "\`require\` 'b' has \`rev\` '$B' in lakefile.toml, but the manifest entry has \`inputRev\` 'main' and \`rev\` '$B'" "$work/entry_input_rev.out"
 requires entry_missing "$B_REQ"
 expect_status 1 entry_missing
-grep -F "\`require\` 'b' (\`rev\` '$B' in lakefile.toml) has no \`git\` entry" "$work/entry_missing.out"
+grep -F "\`require\` 'b' (\`rev\` '$B' in lakefile.toml) has no \`git\` entry in the manifest" "$work/entry_missing.out"
 requires entry_url "$B_REQ" "$(git_entry b https://example.com/other $B $B)"
 expect_status 1 entry_url
+grep -F "\`require\` 'b' has \`url\` 'https://example.com/b' in lakefile.toml, but the manifest entry has 'https://example.com/other'" "$work/entry_url.out"
 requires entry_scope "$C_REQ
 scope = \"someone\"" "$C_ENTRY"
 expect_status 1 entry_scope
+grep -F "\`require\` 'c' has \`scope\` 'someone' in lakefile.toml, but the manifest entry has ''" "$work/entry_scope.out"
+# Lake builds from the entry's `subDir`, whatever the lakefile's.
+B_SUB=$(git_entry b https://example.com/b $B $B)
+requires entry_subdir "$B_REQ" "${B_SUB/\"subDir\": null/\"subDir\": \"sub\"}"
+expect_status 1 entry_subdir
+grep -F "\`require\` 'b' has \`subDir\` None in lakefile.toml, but the manifest entry has 'sub'" "$work/entry_subdir.out"
+requires subdir_ok "$B_REQ
+subDir = \"sub\"" "${B_SUB/\"subDir\": null/\"subDir\": \"sub\"}"
+expect_status 0 subdir_ok
+# Lake reads `git = { url, subDir }` too, with `rev` beside `git`, not in its table.
+TABLE_REQ="[[require]]
+name = \"b\"
+git = { url = \"https://example.com/b\", subDir = \"sub\" }
+rev = \"$B\""
+requires git_table "$TABLE_REQ" "${B_SUB/\"subDir\": null/\"subDir\": \"sub\"}"
+expect_status 0 git_table
+requires git_table_subdir "$TABLE_REQ" "$B_SUB"
+expect_status 1 git_table_subdir
+grep -F "\`require\` 'b' has \`subDir\` 'sub' in lakefile.toml, but the manifest entry has None" "$work/git_table_subdir.out"
+requires git_table_rev "[[require]]
+name = \"b\"
+git = { url = \"https://example.com/b\", rev = \"$C\" }
+rev = \"$B\"" "$B_SUB"
+expect_status 1 git_table_rev
+grep -F "\`require\` 'b' has a \`rev\` in its \`git\` table, which Lake does not read" "$work/git_table_rev.out"
 requires tag_other "$C_REQ" "$(git_entry c https://example.com/c $C v4.35.0)"
 expect_status 1 tag_other
-grep -F "\`require\` 'c' has \`rev\` 'v4.36.0' in lakefile.toml, the entry \`inputRev\` 'v4.35.0'" "$work/tag_other.out"
+grep -F "\`require\` 'c' has \`rev\` 'v4.36.0' in lakefile.toml, but the manifest entry has \`inputRev\` 'v4.35.0'" "$work/tag_other.out"
 
 # Copies of the real projects' lakefiles, manifests and toolchains: `real` copies the projects $2...
 real() {
@@ -428,7 +455,7 @@ pin=$(sed -n 's/^rev = "\([0-9a-f]\{40\}\)"$/\1/p' "$here/../elf/lakefile.toml")
 real elf_kraken elf
 sed -i.bak "s/^rev = \"$pin\"$/rev = \"$OTHER\"/" "$work/elf_kraken/elf/lakefile.toml"
 expect_status 1 elf_kraken
-grep -F "/elf_kraken/elf/lake-manifest.json: \`require\` 'Kraken' has \`rev\` '$OTHER' in lakefile.toml, the entry \`inputRev\` '$pin' and \`rev\` '$pin', which Lake builds" "$work/elf_kraken.out"
+grep -F "/elf_kraken/elf/lake-manifest.json: \`require\` 'Kraken' has \`rev\` '$OTHER' in lakefile.toml, but the manifest entry has \`inputRev\` '$pin' and \`rev\` '$pin', which Lake builds" "$work/elf_kraken.out"
 real sig_kraken Statement elf lean_sig_asm
 expect_status 0 sig_kraken
 sed -i.bak "s/^rev = \"$pin\"$/rev = \"$OTHER\"/" "$work/sig_kraken/lean_sig_asm/lakefile.toml"
@@ -438,7 +465,7 @@ grep -F "/sig_kraken/lean_sig_asm/lake-manifest.json: \`require\` 'Kraken' has \
 real sig_tag Statement elf lean_sig_asm
 sed -i.bak 's/^rev = "v4.36.0"$/rev = "v4.35.0"/' "$work/sig_tag/lean_sig_asm/lakefile.toml"
 expect_status 1 sig_tag
-grep -F "\`require\` 'mathlib' has \`rev\` 'v4.35.0' in lakefile.toml, the entry \`inputRev\` 'v4.36.0'" "$work/sig_tag.out"
+grep -F "\`require\` 'mathlib' has \`rev\` 'v4.35.0' in lakefile.toml, but the manifest entry has \`inputRev\` 'v4.36.0'" "$work/sig_tag.out"
 
 # The fetched checkout of a package in `SCANNED_PACKAGES` is read by a project lakefile's rules.
 KRAKEN='[[require]]
