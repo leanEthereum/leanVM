@@ -1,6 +1,7 @@
 #!/bin/sh
 # Prove a packaged tarball works as a dependency: a fresh project fetches it with
-# `zig fetch --save`, imports the `lean_pq` module, and runs the README example.
+# `zig fetch --save`, imports the `lean_pq` module, and runs the README example. With
+# LEAN_PQ_CONSUMER_OUT set, it also copies the consumer it runs to that path.
 set -eu
 
 if [ "$#" -ne 1 ]; then
@@ -35,6 +36,9 @@ pub fn build(b: *std.Build) void {
             .imports = &.{.{ .name = "lean_pq", .module = lean_pq.module("lean_pq") }},
         }),
     });
+    // On Linux aarch64, `lld` rewrites the proved leanSPHINCS `adrp` and `add` pairs to `nop` and
+    // `adr`, and Zig rejects `-Wl,--no-relax`. Zig's own linker keeps them.
+    if (target.result.os.tag == .linux and target.result.cpu.arch == .aarch64) exe.use_lld = false;
     b.installArtifact(exe);
 }
 EOF
@@ -44,5 +48,6 @@ sed -n '/^## Example$/,/^## /p' "$readme" | sed -n '/^```zig$/,/^```$/p' | sed '
 test -s src/main.zig
 
 zig build -Doptimize=ReleaseSafe
+if [ -n "${LEAN_PQ_CONSUMER_OUT:-}" ]; then cp zig-out/bin/consumer "$LEAN_PQ_CONSUMER_OUT"; fi
 ./zig-out/bin/consumer
 echo "consumer built and ran against $(basename -- "$tarball")"

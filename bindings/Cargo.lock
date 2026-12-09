@@ -728,6 +728,7 @@ dependencies = [
  "lean_vrf",
  "lean_xmss",
  "proptest",
+ "proved-sphincs",
  "thiserror",
 ]
 
@@ -736,6 +737,7 @@ name = "lean-pq-native"
 version = "0.22.0"
 dependencies = [
  "lean-pq",
+ "proved-sphincs",
 ]
 
 [[package]]
@@ -932,6 +934,13 @@ dependencies = [
  "rand_xorshift",
  "regex-syntax",
  "unarray",
+]
+
+[[package]]
+name = "proved-sphincs"
+version = "0.0.0"
+dependencies = [
+ "lean_sphincs",
 ]
 
 [[package]]

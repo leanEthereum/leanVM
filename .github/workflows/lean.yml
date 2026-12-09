@@ -34,6 +34,10 @@ env:
   # A cold run reuses no build: no Lake build from GitHub's cache or the runner's `/cache`, no cargo build, and it
   # saves none. Mathlib's prebuilt cache (`lake exe cache get`) and the package downloads are still used.
   COLD: ${{ github.event_name == 'schedule' || inputs.cold }}
+  # Nightly and manual runs replay every module of each project through the kernel (`formal/tools/kernel-replay.sh`), in
+  # the project's own job: a declaration that the build added without the kernel fails there, though `#print axioms`
+  # lists no axiom for it. Pull requests and pushes to `main` skip it.
+  KERNEL_REPLAY: ${{ github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' }}
 
 jobs:
   # The jobs that a pull request can affect (`.github/scripts/affected.py`). Each job below runs unless its output is
@@ -132,6 +136,10 @@ jobs:
       - name: Build
         working-directory: formal/Statement
         run: python3 -I ../lake-build.py .
+      - name: Replay every module through the kernel
+        if: env.KERNEL_REPLAY == 'true'
+        working-directory: formal
+        run: tools/kernel-replay.sh Statement
       - name: Save the Lake build
         if: github.ref == 'refs/heads/main' && steps.lake-cache.outputs.cache-hit != 'true' && env.COLD != 'true'
         uses: actions/cache/save@v4
@@ -192,6 +200,10 @@ jobs:
             Common.SeedDuplex.duplex_le Rpm.Pr_run Rpm.SufCma.stronglyUnforgeable_iff_vcv \
             LeanVM.Parameters.K.ringEquivBF LeanVM.Parameters.E.ringEquivExt \
             LeanVM.Parameters.instFieldK LeanVM.Parameters.instFieldE 2>&1 | tee "$RUNNER_TEMP/axioms.txt"
+      - name: Replay every module through the kernel
+        if: env.KERNEL_REPLAY == 'true'
+        working-directory: formal
+        run: tools/kernel-replay.sh common
 
   lean-xmss-formalization:
     needs: changes
@@ -252,6 +264,10 @@ jobs:
             XmssSecurity.leanXmss_rom_adversary_bound XmssSecurity.leanXmss_rpm_security \
             XmssSecurity.leanXmssStronglyUnforgeable_iff_vcv \
             2>&1 | tee "$RUNNER_TEMP/axioms.txt"
+      - name: Replay every module through the kernel
+        if: env.KERNEL_REPLAY == 'true'
+        working-directory: formal
+        run: tools/kernel-replay.sh lean_xmss
       - uses: actions/upload-artifact@v4
         with:
           name: lean-xmss-axioms
@@ -307,6 +323,10 @@ jobs:
             Sphincs.leanSphincsStronglyUnforgeable Sphincs.leanSphincsStronglyUnforgeable_iff_vcv \
             FORS.Lifetimes.h26_layered_adversary \
             FORS.h26_layered 2>&1 | tee "$RUNNER_TEMP/axioms.txt"
+      - name: Replay every module through the kernel
+        if: env.KERNEL_REPLAY == 'true'
+        working-directory: formal
+        run: tools/kernel-replay.sh lean_sphincs
       - name: Save the Lake build
         if: github.ref == 'refs/heads/main' && steps.lake-cache.outputs.cache-hit != 'true' && env.COLD != 'true'
         uses: actions/cache/save@v4
@@ -367,6 +387,10 @@ jobs:
             LeanDa.leanDa_complete LeanDa.leanDa_positionBinding_rpm LeanDa.leanDa_membershipSound_rpm \
             LeanDa.commitCodewords_eq_commitCells LeanDa.leanDaPositionBinding_iff_vcv \
             LeanDa.leanDaMembershipSound_iff_vcv 2>&1 | tee "$RUNNER_TEMP/axioms.txt"
+      - name: Replay every module through the kernel
+        if: env.KERNEL_REPLAY == 'true'
+        working-directory: formal
+        run: tools/kernel-replay.sh lean_da
       - name: Save the Lake build
         if: github.ref == 'refs/heads/main' && steps.lake-cache.outputs.cache-hit != 'true' && env.COLD != 'true'
         uses: actions/cache/save@v4
@@ -484,6 +508,10 @@ jobs:
       - name: The regeneration changed nothing committed
         run: |
           ! git status --porcelain --untracked-files=all | grep .
+      - name: Replay every module through the kernel
+        if: env.KERNEL_REPLAY == 'true'
+        working-directory: formal
+        run: tools/kernel-replay.sh lean_vm
       # A manual run also proves the node case end to end with the statement's guest prover, on the Rust's
       # aggregations (`guest-export --guest-diff`).
       - name: The guest prover's proof of a node is accepted (manual runs)
@@ -511,6 +539,7 @@ jobs:
     with:
       cold: ${{ inputs.cold == true }}
       run: ${{ needs.changes.outputs.sig_asm != 'false' }}
+      replay: ${{ github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' }}
 
   # A failed nightly run opens an issue, or comments on the open one.
   nightly-failure:

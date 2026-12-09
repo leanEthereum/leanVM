@@ -78,6 +78,7 @@ public static unsafe class LeanPq
 
     /// <summary>Returns whether the 7740-byte leanSPHINCS signature is valid for the public key and message.</summary>
     /// <exception cref="ArgumentException">The public key or message is not 32 bytes.</exception>
+    /// <remarks>The native verifier reads the three spans in place: keep them readable and unchanged, by every thread, until the call returns, or pass copies the call alone owns.</remarks>
     public static bool SphincsVerify(ReadOnlySpan<byte> publicKey, ReadOnlySpan<byte> message, ReadOnlySpan<byte> signature)
     {
         Native.RequireLength(publicKey, PublicKeyLength, nameof(publicKey));

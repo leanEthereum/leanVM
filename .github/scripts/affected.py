@@ -56,6 +56,8 @@ RULES = [
     # Read by `crates/verifier`'s test `whir_table`.
     (r"formal/(?P<project>Statement)/LeanVmVerifier\.lean", RUST, "project"),
     (r"formal/(?P<project>lean_vm)/LeanVM/Protocol/ToArkLib/Whir/AffineCombinerDeployedTable\.lean", RUST, "project"),
+    # `sig_asm` checks the stack budget's copy in it (`formal/lean_sig_asm/run/check-stack-budget.py`).
+    (r"formal/lean_sig_asm/TCB\.md", {"sig_asm"}, None),
     (r"formal/.*\.md", NONE, None),
     (r"formal/(tools/.*|check-all\.sh|lake-build\.py|lakefile\.lean|lake-manifest\.json|lean-toolchain|\.gitignore)",
      LEAN, None),
@@ -71,6 +73,11 @@ RULES = [
     (r"bench/.*|scripts/.*|rustfmt\.toml", RUST, None),
     # `rust.yml` and `lean_vm` check that their generators wrote only ignored files.
     (r"\.gitignore", RUST | {"lean_vm"}, None),
+    # `sig_asm` builds `lean-pq-native` and the Go bindings, runs them on the proved code and checks the stack budget's
+    # copies (`formal/lean_sig_asm/run/empirical-check.sh`).
+    (r"bindings/(Cargo\.(toml|lock)|\.cargo/config\.toml|README\.md|(native|proved_sphincs|rust|go)/.*"
+     r"|(nim|zig)/include/.*)",
+     {"sig_asm"}, None),
     (r"bindings/.*|docs?/.*|\.agents/.*|\.claude/.*|.*\.md|LICENSE-[A-Z]+|\.release-please-manifest\.json"
      r"|release-please-config\.json|pyrightconfig\.json", NONE, None),
 ]

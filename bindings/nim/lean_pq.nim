@@ -363,6 +363,9 @@ proc sphincsVerify*(
     publicKey: SphincsPublicKey, message: LeanPqMessage, signature: SphincsSignature
 ): bool =
   ## Whether `signature` is `publicKey`'s leanSPHINCS signature of `message`.
+  ## The native verifier reads all three arrays in place: keep them readable and
+  ## unchanged, by every thread, until the call returns, or pass copies the call
+  ## alone owns.
   lpqSphincsVerify(
     addr publicKey[0], csize_t(publicKey.len),
     addr message[0], csize_t(message.len),
