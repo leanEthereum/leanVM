@@ -9,16 +9,16 @@ public meta import NativeRustcArm.Code.Xmss.XmssVerify
 
 `b4` reads the raw signature (X21), the key (X20, X24), `FRAME` in rustc's data (its label) and
 the message (X19). These may overlap one another, so `b4` runs in five pieces, each with the frame
-as region 0 (SP its base, X29 the saved registers, X22 `1960`, X28 `3256`) and at most one of them
+as region 0 (SP its base, X29 the saved registers, X22 `1968`, X28 `3264`) and at most one of them
 as region 1:
 
-- `p1`: the randomizer's first 16 bytes to `1960`, X10 its last 2; X0, X1, X2 the call's
+- `p1`: the randomizer's first 16 bytes to `1968`, X10 its last 2; X0, X1, X2 the call's
   arguments;
-- `p2`: those 2 bytes to `1976`, `P` to `1978`, the root to `1996`, X8 `FRAME`'s address;
-- `p3`: `FRAME`'s first 16 bytes to `2014`, `T147` to `2038`, X10 its bytes `16 .. 24`;
-- `p4`: those 8 bytes to `2030`, the message to `2042`, the input's bytes `16 .. 24` to `3344`,
+- `p2`: those 2 bytes to `1984`, `P` to `1986`, the root to `2004`, X8 `FRAME`'s address;
+- `p3`: `FRAME`'s first 16 bytes to `2022`, `T147` to `2046`, X10 its bytes `16 .. 24`;
+- `p4`: those 8 bytes to `2038`, the message to `2050`, the input's bytes `16 .. 24` to `3352`,
   X9 and X10 its bytes `24 .. 32` and `48 .. 56`;
-- `p5`: the input's other bytes to `3328`, `BE32(e)` to `3446` and `20`, the call.
+- `p5`: the input's other bytes to `3336`, `BE32(e)` to `3454` and `28`, the call.
 -/
 
 namespace NativeRustcArm.XmssVerifyProof.Digest
@@ -27,12 +27,12 @@ open NativeRustcArm.Sym NativeRustcArm.Xmss.XmssVerify
 
 @[expose] public section
 
-/-- The frame's registers every piece knows: X22 `1960`, X28 `3256`, X29 the saved registers. -/
-def frameRegs : List (XReg × Sym) := [(.X22, .ptr 0 1960), (.X28, .ptr 0 3256), (.X29, .ptr 0 5568)]
+/-- The frame's registers every piece knows: X22 `1968`, X28 `3264`, X29 the saved registers. -/
+def frameRegs : List (XReg × Sym) := [(.X22, .ptr 0 1968), (.X28, .ptr 0 3264), (.X29, .ptr 0 5088)]
 
 /-- A piece's state: region 0 the frame (SP its base), region 1 `n` bytes, the registers `k`. -/
 def pieceS (n : Nat) (k : List (XReg × Sym)) (labels : List (Label × Nat) := []) : SState :=
-  init [(5664, true), (n, false)] (.ptr 0 0) (k ++ frameRegs) labels
+  init [(5184, true), (n, false)] (.ptr 0 0) (k ++ frameRegs) labels
 
 def p1 : List Directive := b4.take 9
 def p2 : List Directive := (b4.drop 9).take 13
@@ -49,9 +49,9 @@ def s3 : SState := pieceS 28 [(.X8, .label NativeRustcArm.XmssVerifyProof.framed
   [(NativeRustcArm.XmssVerifyProof.framedContextLabel, 1)]
 /-- `p4`: region 1 the message (X19). -/
 def s4 : SState := pieceS 36 [(.X19, .ptr 1 0)]
-/-- `p5`: the frame alone; X9, X10 the frame's bytes `1984` and `2008`. -/
-def s5 : SState := init [(5664, true)] (.ptr 0 0)
-  ([(.X9, .load 0 1984 8), (.X10, .load 0 2008 8)] ++ frameRegs)
+/-- `p5`: the frame alone; X9, X10 the frame's bytes `1992` and `2016`. -/
+def s5 : SState := init [(5184, true)] (.ptr 0 0)
+  ([(.X9, .load 0 1992 8), (.X10, .load 0 2016 8)] ++ frameRegs)
 
 end
 

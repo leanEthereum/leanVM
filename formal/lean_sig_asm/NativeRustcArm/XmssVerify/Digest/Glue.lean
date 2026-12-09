@@ -33,7 +33,7 @@ theorem infix_drop {α : Type} {l m : List α} {k n : Nat} (h : l.IsInfixAt m k)
 
 /-- The environment of a piece: region 0 the frame, then `rs`. -/
 @[expose] def penv (r : Run) (m : MachineData) (rs : List (BitVec 64 × Nat)) : Env :=
-  Env.ofMachine m ((r.base, 5664) :: rs)
+  Env.ofMachine m ((r.base, 5184) :: rs)
 
 /-- Byte `i` of region `r` holds the byte at `o' + i` of region `r'` that a load read. -/
 @[expose] def copies (ws : List Write) (r o r' o' n : Nat) : Bool :=
@@ -103,7 +103,7 @@ theorem penv_base0 (m : MachineData) (rs : List (BitVec 64 × Nat)) :
 
 omit [Labels] in
 theorem penv_regions0 (m : MachineData) (rs : List (BitVec 64 × Nat)) :
-    (penv r m rs).regions[0]? = some (r.base, 5664) := rfl
+    (penv r m rs).regions[0]? = some (r.base, 5184) := rfl
 
 theorem eval_ptr0' (m : MachineData) (rs : List (BitVec 64 × Nat)) (o : Nat) :
     (Sym.ptr 0 o).eval (penv r m rs) = r.off o := by
@@ -123,14 +123,14 @@ theorem regIs_ptr0 {m : MachineData} {rs : List (BitVec 64 × Nat)} {y : XReg} {
 
 /-- A frame byte written by a piece, as a frame offset. -/
 theorem write_val {m m' : MachineData} {rs : List (BitVec 64 × Nat)} {S : SState}
-    (hm : Match (penv r m rs) S m') {o n : Nat} (ho : o + n ≤ 5664) {v : Sym}
+    (hm : Match (penv r m rs) S m') {o n : Nat} (ho : o + n ≤ 5184) {v : Sym}
     (hw : covers S.mem 0 o n v = true) :
     BytesAt m'.dmem (r.off o) ((List.range n).map (byteOf (v.eval (penv r m rs)))) :=
   bytesAt_write_val hm (penv_regions0 m rs) ho hw
 
 /-- **Frame bytes copied** by a piece from region `r'`. -/
 theorem copy0 {m m' : MachineData} {rs : List (BitVec 64 × Nat)} {S : SState}
-    (hm : Match (penv r m rs) S m') {o r' o' n : Nat} (ho : o + n ≤ 5664)
+    (hm : Match (penv r m rs) S m') {o r' o' n : Nat} (ho : o + n ≤ 5184)
     (hc : copies S.mem 0 o r' o' n = true) {bs : List UInt8} (hl : bs.length = n)
     (h : BytesAt m.dmem ((penv r m rs).base r' + BitVec.ofNat 64 o') bs) :
     BytesAt m'.dmem (r.off o) bs :=
@@ -139,7 +139,7 @@ theorem copy0 {m m' : MachineData} {rs : List (BitVec 64 × Nat)} {S : SState}
 /-- **The frame's bytes a piece does not write** are kept. -/
 theorem kept (hpre : r.Pre) {m m' : MachineData} {rs : List (BitVec 64 × Nat)} {S : SState}
     (hm : Match (penv r m rs) S m') (hwf : (penv r m rs).WF) (hfw : Run.frameWrites S = true)
-    {o n : Nat} {bs : List UInt8} (hl : bs.length = n) (ho : o + n ≤ 5664)
+    {o n : Nat} {bs : List UInt8} (hl : bs.length = n) (ho : o + n ≤ 5184)
     (h : BytesAt m.dmem (r.off o) bs) (hn : Run.noWriteIn S o n = true) :
     BytesAt m'.dmem (r.off o) bs := by
   subst hl
@@ -163,7 +163,7 @@ theorem kept (hpre : r.Pre) {m m' : MachineData} {rs : List (BitVec 64 × Nat)} 
 /-- **The inputs in the frame** through a piece that does not write them. -/
 theorem Inputs.of_piece (hpre : r.Pre) {m m' : MachineData} {rs : List (BitVec 64 × Nat)}
     {S : SState} (hm : Match (penv r m rs) S m') (hwf : (penv r m rs).WF)
-    (hfw : Run.frameWrites S = true) (hn : Run.noWriteIn S 24 1934 = true) (h : r.Inputs m) :
+    (hfw : Run.frameWrites S = true) (hn : Run.noWriteIn S 32 1934 = true) (h : r.Inputs m) :
     r.Inputs m' := by
   refine ⟨kept hpre hm hwf hfw (length_pkB r) (by omega) h.1
       (noWriteIn_mono hn (by omega) (by omega)),
@@ -175,8 +175,8 @@ well-formed environment. -/
 theorem wf_piece (hpre : r.Pre) {m : MachineData} (hF : r.Frame m) {a : BitVec 64} {n : Nat}
     {bs : List UInt8} (hb : BytesAt m.dmem a bs) (hl : bs.length = n) (hw : NoWrap a n)
     (hA : Apart a n (stackBelow r.m0 xmssStack) xmssStack) : (penv r m [(a, n)]).WF := by
-  have h0 := r.frame_mapped hpre hF (a := 0) (n := 5664) le_rfl
-  have hA0 := r.apart_off_ext hpre (a := 0) (n := 5664) le_rfl hA
+  have h0 := r.frame_mapped hpre hF (a := 0) (n := 5184) le_rfl
+  have hA0 := r.apart_off_ext hpre (a := 0) (n := 5184) le_rfl hA
   rw [Run.off_zero] at h0 hA0
   refine Env.wf_of ⟨h0, ⟨fun i hi ↦ ?_, hw⟩, trivial⟩ (List.pairwise_pair.mpr hA0)
   have hi : i < n := hi
@@ -185,17 +185,17 @@ theorem wf_piece (hpre : r.Pre) {m : MachineData} (hF : r.Frame m) {a : BitVec 6
   rfl
 
 /-- **A piece's state** for a state of the frame: the region-1 pointers `k`, the labels at its
-base, X22 `1960`, X28 `3256`. -/
+base, X22 `1968`, X28 `3264`. -/
 theorem match_piece (hpre : r.Pre) {m : MachineData} (hF : r.Frame m) {a : BitVec 64} {n : Nat}
     {k : List (XReg × Sym)} {labels : List (Label × Nat)}
     (hk : AllOf (fun p ↦ (m.regs.getXReg p.1).toBitVec = p.2.eval (penv r m [(a, n)])) k)
     (hlabels : AllOf (fun p ↦ (penv r m [(a, n)]).base p.2 = (Labels.label p.1).toBitVec) labels)
-    (h22 : Run.RegIs m .X22 (r.off 1960)) (h28 : Run.RegIs m .X28 (r.off 3256)) :
+    (h22 : Run.RegIs m .X22 (r.off 1968)) (h28 : Run.RegIs m .X28 (r.off 3264)) :
     Match (penv r m [(a, n)]) (pieceS n k labels) m := by
   refine Sym.match_ofMachine
     ⟨rfl, fun _ ↦ r.base_aligned hpre, rfl, fun h ↦ absurd h Bool.false_ne_true, trivial⟩
-    ?_ (allOf_append hk ⟨regIs_ptr0 (o := 1960) h22, regIs_ptr0 (o := 3256) h28,
-      regIs_ptr0 (o := 5568) hF.2.1, trivial⟩) hlabels trivial trivial
+    ?_ (allOf_append hk ⟨regIs_ptr0 (o := 1968) h22, regIs_ptr0 (o := 3264) h28,
+      regIs_ptr0 (o := 5088) hF.2.1, trivial⟩) hlabels trivial trivial
   show m.regs.SP.toBitVec = r.base + BitVec.ofInt 64 0
   simp only [BitVec.ofInt_ofNat, BitVec.add_zero]
   exact hF.1
@@ -216,7 +216,7 @@ theorem Frame.of_piece (hpre : r.Pre) {m m' : MachineData} {rs : List (BitVec 64
   cases hr
   have hb := r.base_toNat hpre
   have := r.m0.regs.SP.toNat_lt
-  exact r.inRange_off hpre (a := 0) (n := 5568) (by decide) (by
+  exact r.inRange_off hpre (a := 0) (n := 5088) (by decide) (by
     rw [Run.off_zero, Sym.inRange_iff (by omega)]
     omega)
 
