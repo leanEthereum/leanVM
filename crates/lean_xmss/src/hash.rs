@@ -1,9 +1,11 @@
-//! The tweakable hash `Th(P, A, x) = Truncate_n(H(P | A | x))`, `H` Keccak-256 ([`keccak256::hash`]), `A` FIPS 205's
-//! 22-byte compressed address and `x` the values concatenated, no padding: value `k` of `x` starts at byte `40 + n k`.
+//! The tweakable hash [`th`], `Th(P, A, x) = Truncate_n(H(P | A | x))`, `H` Keccak-256 ([`keccak256::hash`]), `A`
+//! FIPS 205's 22-byte compressed address at layer 0 and tree 0 ([`adrs`]) and `x` the values concatenated, no padding:
+//! value `k` of `x` starts at byte `40 + n k`.
 
 use core::ops::RangeInclusive;
 
 use keccak256::Hasher;
+pub use keccak256::{ADRS_CHAIN, ADRS_LEN, ADRS_TREE, ADRS_WOTS_PK, ADRS_WOTS_PRF, Adrs, th, th_digests};
 
 use crate::*;
 
@@ -14,51 +16,22 @@ pub type Digest = [u8; N];
 pub const PUBLIC_PARAM_LEN: usize = N;
 pub type PublicParam = [u8; PUBLIC_PARAM_LEN];
 
-/// Bytes of a compressed address `ADRSc`.
-pub const ADRS_LEN: usize = 22;
-pub type Adrs = [u8; ADRS_LEN];
 /// Bytes of `P | A`, where the values start.
 pub const PREFIX_LEN: usize = PUBLIC_PARAM_LEN + ADRS_LEN;
 
-// Address types, FIPS 205's numbering.
-pub const ADRS_CHAIN: u8 = 0;
-pub const ADRS_WOTS_PK: u8 = 1;
-pub const ADRS_TREE: u8 = 2;
-/// A chain's secret start.
-pub const ADRS_WOTS_PRF: u8 = 5;
 /// A pruned key's surrogate nodes: the specification's key, over every leaf, has none.
 pub const ADRS_SURROGATE: u8 = 8;
 /// The public parameter (`word2 = 0`) and a signature's first randomizer (`word2 = 1`).
-pub const ADRS_KEYS: u8 = 9;
+pub use keccak256::ADRS_KEYS;
 
-/// `ADRSc = layer (1) | tree (8) | type (1) | keypair (4) | word2 (4) | word3 (4)`, big endian, at layer 0 and tree 0.
+/// [`keccak256::adrs`] at layer 0 and tree 0.
 pub fn adrs(typ: u8, keypair: u32, word2: u32, word3: u32) -> Adrs {
-    let mut out = [0; ADRS_LEN];
-    out[9] = typ;
-    out[10..14].copy_from_slice(&keypair.to_be_bytes());
-    out[14..18].copy_from_slice(&word2.to_be_bytes());
-    out[18..22].copy_from_slice(&word3.to_be_bytes());
-    out
+    keccak256::adrs(0, 0, typ, keypair, word2, word3)
 }
 
 /// Permutations Keccak-256 spends on `Th` of a `payload`-byte `x`.
 pub const fn blocks(payload: usize) -> usize {
     keccak256::permutations(PREFIX_LEN + payload)
-}
-
-/// A hasher that has absorbed `P | A`.
-pub fn hasher(pp: &PublicParam, a: &Adrs) -> Hasher {
-    keccak256::prefixed_hasher(pp, a)
-}
-
-/// `Th` over a byte payload.
-pub fn th(pp: &PublicParam, a: &Adrs, payload: &[u8]) -> Digest {
-    keccak256::truncate(hasher(pp, a).update(payload).finalize())
-}
-
-/// `Th` over `K` values, concatenated.
-pub fn th_digests<const K: usize>(pp: &PublicParam, a: &Adrs, values: &[Digest; K]) -> Digest {
-    th(pp, a, values.as_flattened())
 }
 
 /// [`th`] of many inputs at once, through the batched hash, each payload `K` fields of `L` bytes: in order.
@@ -100,7 +73,7 @@ pub fn scheme_seed(seed: &SecretKey) -> SchemeSeed {
 /// LE_32(last))`: keys of one seed over different ranges share no input of `Th`, unless their public parameters collide.
 pub fn public_param(seed: &SchemeSeed, leaves: &RangeInclusive<LeafIndex>) -> PublicParam {
     keccak256::truncate(
-        hasher(&[0; PUBLIC_PARAM_LEN], &adrs(ADRS_KEYS, 0, 0, 0))
+        keccak256::th_hasher(&[0; PUBLIC_PARAM_LEN], &adrs(ADRS_KEYS, 0, 0, 0))
             .update(seed.as_bytes())
             .update(&leaves.start().to_le_bytes())
             .update(&leaves.end().to_le_bytes())

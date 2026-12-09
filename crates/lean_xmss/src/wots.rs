@@ -21,16 +21,7 @@ pub const CONTEXT: [u8; 40] = {
     out
 };
 /// FIPS 205's pure framing, `0 | len(CONTEXT) | CONTEXT`.
-pub const FRAME: [u8; 42] = {
-    let mut out = [0; 42];
-    out[1] = CONTEXT.len() as u8;
-    let mut k = 0;
-    while k < CONTEXT.len() {
-        out[2 + k] = CONTEXT[k];
-        k += 1;
-    }
-    out
-};
+pub const FRAME: [u8; CONTEXT.len() + 2] = keccak256::frame(&CONTEXT);
 /// Bytes of the message digest's input `R | P | root | FRAME | M | BE32(e)`: one block, the padding a second.
 pub const DIGEST_INPUT_LEN: usize = RANDOMIZER_LEN + PUBLIC_PARAM_LEN + N + FRAME.len() + MESSAGE_LEN + LEAF_INDEX_SIZE;
 const _: () = assert!(DIGEST_INPUT_LEN == 136 && DIGEST_INPUT_LEN == RATE);
@@ -115,16 +106,16 @@ const _: () = assert!(RANDOMIZER_LEN == 16 + 2);
 
 /// The digest's `v` digits, if it is a codeword.
 pub fn codeword(digest: &keccak256::Hash) -> Option<[u8; V]> {
-    is_codeword(&lanes_at(0, &digest[..N])).then(|| digits(digest))
+    is_codeword(&value_lanes(digest)).then(|| digits(digest))
 }
 
 /// Lanes that hold a digest's first `n` bytes.
 const VALUE_LANES: usize = 3;
 
-/// The [`VALUE_LANES`] little-endian lanes that hold `bytes` from byte `shift` on, and zeros elsewhere.
-fn lanes_at(shift: usize, bytes: &[u8]) -> [u64; VALUE_LANES] {
+/// The [`VALUE_LANES`] little-endian lanes that hold the digest's first `n` bytes, and zeros past them.
+fn value_lanes(digest: &keccak256::Hash) -> [u64; VALUE_LANES] {
     let mut out = [0; 8 * VALUE_LANES];
-    out[shift..shift + bytes.len()].copy_from_slice(bytes);
+    out[..N].copy_from_slice(&digest[..N]);
     core::array::from_fn(|j| u64::from_le_bytes(*out[8 * j..].first_chunk().unwrap()))
 }
 
@@ -171,7 +162,7 @@ fn least_trial(input: &[u8; DIGEST_INPUT_LEN], base: &Randomizer) -> Option<u64>
 /// `R_0`, the first randomizer key `e` tries for `message`: `Th(P, ADRSc(KEYS, e, 1, 0), S | M)`.
 #[cfg(feature = "std")]
 fn first_randomizer(pp: &PublicParam, seed: &SchemeSeed, e: LeafIndex, message: &Message) -> Randomizer {
-    let mut hasher = hasher(pp, &adrs(ADRS_KEYS, e, 1, 0));
+    let mut hasher = keccak256::th_hasher(pp, &adrs(ADRS_KEYS, e, 1, 0));
     keccak256::truncate(hasher.update(seed.as_bytes()).update(message).finalize())
 }
 
@@ -330,16 +321,6 @@ pub(crate) mod tests {
 
     /// The fixture of [`sign_takes_the_least_trial`].
     const LEAST_TRIAL_MESSAGE: u32 = 1363;
-
-    /// Finds [`LEAST_TRIAL_MESSAGE`]. Run once with `--ignored --nocapture`.
-    #[test]
-    #[ignore]
-    fn find_least_trial_message() {
-        let k = (0..)
-            .find(|&k| admissible_in_first_batch(&least_trial_message(k)).1.len() >= 2)
-            .unwrap();
-        println!("LEAST_TRIAL_MESSAGE = {k}");
-    }
 
     /// A trial's randomizer carries across its 128-bit word and wraps at `2^144`.
     #[test]
