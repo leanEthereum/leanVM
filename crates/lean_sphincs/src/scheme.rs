@@ -1,10 +1,13 @@
 //! The hypertree, the message digest, and the three algorithms.
 //!
-//! The message digest picks a bottom leaf `idx`, and so a FORS instance and the
-//! one-time key on every layer above it. Nothing is reserved and nothing is
-//! spent, which is what makes the scheme stateless. The bottom key signs the
-//! FORS public key, the middle key the bottom tree's root, the top key the middle
-//! tree's root, and the top tree's root is `PK.root`.
+//! The message digest picks a bottom leaf `idx`, and so a FORS instance and the one-time key on every layer above it.
+//! Nothing is reserved and nothing is spent, which is what makes the scheme stateless. The bottom key signs the FORS
+//! public key, the middle key the bottom tree's root, the top key the middle tree's root, and the top tree's root is
+//! `PK.root`.
+//!
+//! A key keeps the first `2^b` leaves of the top tree, `b` its [`Profile`]'s. The top tree's nodes above that subtree
+//! are replaced by surrogates: the sibling of the subtree's ancestor at height `b + j + 1` is surrogate `j`, a secret of
+//! the key. The signer only signs at indices whose top leaf is kept, and searches the randomizer for one.
 
 use crate::*;
 
@@ -32,8 +35,8 @@ impl LeanSphincsPublicKey {
     }
 }
 
-/// A [`SecretKey`] with what `slh_keygen_internal` derives from it, re-derived by each call: `PK.seed | SK.prf =
-/// SHAKE256(KEYS_PREFIX | ADRSc(KEYS) | SK.seed)`, read to `n + 32` bytes, the address otherwise zero.
+/// A [`SecretKey`] with what the key derivation gives under a top subtree of height `b`: `PK.seed | SK.prf =
+/// SHAKE256(keys_prefix(b) | ADRSc(KEYS) | SK.seed)`, read to `n + 32` bytes, the address otherwise zero.
 pub struct ExpandedKey {
     pub(crate) sk_seed: SecretKey,
     pub(crate) sk_prf: [u8; 32],
@@ -41,9 +44,9 @@ pub struct ExpandedKey {
 }
 
 impl ExpandedKey {
-    pub(crate) fn new(sk_seed: &SecretKey) -> Self {
+    pub(crate) fn new(sk_seed: &SecretKey, b: usize) -> Self {
         let mut out = [0; N + 32];
-        keccak256::shake256(&[&KEYS_PREFIX, &adrs(0, 0, ADRS_KEYS, 0, 0, 0), sk_seed], &mut out);
+        keccak256::shake256(&[&keys_prefix(b), &adrs(0, 0, ADRS_KEYS, 0, 0, 0), sk_seed], &mut out);
         let (pk_seed, sk_prf) = out.split_first_chunk().unwrap();
         Self {
             sk_seed: *sk_seed,
@@ -78,7 +81,7 @@ pub struct LeanSphincsSignature {
     pub(crate) fors: ForsOpening,
     /// Bottom first.
     pub(crate) layers: [LayerSignature; LAYERS],
-    /// The layers' paths one after the other, bottom first ([`Self::__path`]).
+    /// The layers' paths one after the other, bottom first ([`Self::path`]).
     pub(crate) paths: [Digest; H],
 }
 
@@ -150,107 +153,226 @@ impl LeanSphincsSignature {
     }
 }
 
-/// The index and the FORS leaves a digest spells (FIPS 205 Algorithm 19): the
-/// first [`MD_BYTES`] give each tree's leaf, `a` bits a tree most significant
-/// first (`base_2b`), the next [`TREE_INDEX_BYTES`] the tree, and the last
-/// [`LEAF_INDEX_BYTES`] its leaf, each a big-endian integer cut to its bits.
-/// The index is the tree then the leaf.
-pub fn digest_fields(digest: &[u8; DIGEST_BYTES]) -> (u64, [usize; FORS_TREES]) {
+/// The index and the FORS leaves a digest spells (FIPS 205 Algorithm 19): its first [`MD_BYTES`] give each tree's leaf,
+/// `a` bits a tree most significant first (`base_2b`); its next three bytes, a big-endian integer cut to its low
+/// `h - h_0` bits, the bottom layer's tree, and the low `h_0` bits of the byte after them its leaf, `h_0` the bottom
+/// layer's height. The index is the tree then the leaf.
+pub fn digest_fields(digest: &keccak256::Hash) -> (u64, [usize; FORS_TREES]) {
+    const _: () = assert!(MD_BYTES == 20 && H - LAYER_HEIGHTS[0] <= 24 && LAYER_HEIGHTS[0] <= 8);
     let bit = |p: usize| usize::from(digest[p / 8] >> (7 - p % 8) & 1);
     let leaves = core::array::from_fn(|c| (0..FORS_HEIGHT).fold(0, |v, j| v << 1 | bit(FORS_HEIGHT * c + j)));
-    let int = |bytes: &[u8], bits: usize| bytes.iter().fold(0u64, |v, &b| v << 8 | u64::from(b)) & ((1 << bits) - 1);
-    let tree = int(&digest[MD_BYTES..MD_BYTES + TREE_INDEX_BYTES], H - LAYER_HEIGHTS[0]);
-    let leaf = int(&digest[MD_BYTES + TREE_INDEX_BYTES..DIGEST_BYTES], LAYER_HEIGHTS[0]);
+    let mut tree_bytes = [0; 8];
+    tree_bytes[5..].copy_from_slice(&digest[MD_BYTES..MD_BYTES + 3]);
+    let tree = u64::from_be_bytes(tree_bytes) & ((1 << (H - LAYER_HEIGHTS[0])) - 1);
+    let leaf = u64::from(digest[MD_BYTES + 3]) & ((1 << LAYER_HEIGHTS[0]) - 1);
     (tree << LAYER_HEIGHTS[0] | leaf, leaves)
 }
 
 /// The message digest read as the index and the FORS leaves.
-fn index_and_leaves(pk: &LeanSphincsPublicKey, r: &Digest, m: &Message) -> (u64, [usize; FORS_TREES]) {
-    digest_fields(&message_digest(r, &pk.pk_seed, &pk.root, m))
+fn index_and_leaves(pk_seed: &PkSeed, root: &Digest, r: &Digest, m: &Message) -> (u64, [usize; FORS_TREES]) {
+    digest_fields(&message_digest(r, pk_seed, root, m))
 }
 
-/// The levels of a tree `height` levels over `leaves`, the leaves first,
-/// `node(level, j, children)` hashing node `j` on `level`.
+/// The levels of a tree `height` levels over `leaves`, the leaves first, node `j` on `level` hashed under the address
+/// `adrs(level, j)`. The nodes of a level are hashed together, through the batched hash: they do not depend on each
+/// other.
 #[cfg(feature = "std")]
 pub(crate) fn merkle_levels(
+    pk_seed: &PkSeed,
     leaves: Vec<Digest>,
     height: usize,
-    node: impl Fn(usize, usize, &[Digest; 2]) -> Digest,
+    adrs: impl Fn(usize, u32) -> Adrs,
 ) -> Vec<Vec<Digest>> {
     let mut levels = vec![leaves];
     for level in 1..=height {
         let (pairs, _) = levels[level - 1].as_chunks::<2>();
-        let up = pairs.iter().enumerate().map(|(j, pair)| node(level, j, pair)).collect();
+        let nodes = pairs.iter().enumerate();
+        let up = th_many(
+            pk_seed,
+            2 * N,
+            nodes.map(|(j, pair)| (adrs(level, j as u32), pair.as_flattened())),
+        );
         levels.push(up);
     }
     levels
 }
 
+/// The address of node `i` at height `z` of the tree holding `key`: `ADRSc(layer, tree, TREE, 0, z, i)`.
+fn tree_adrs(key: &OtsKey, z: usize, i: u32) -> Adrs {
+    adrs(key.layer, key.tree, ADRS_TREE, 0, z as u32, i)
+}
+
 /// Node `i` at height `z` of the tree holding `key`, from its two children: `Th(P, ADRSc(layer, tree, TREE, 0, z, i),
 /// left | right)`, `i` its index in its tree.
 pub fn tree_node(pk_seed: &PkSeed, key: &OtsKey, z: usize, i: u32, children: &[Digest; 2]) -> Digest {
-    th_digests(pk_seed, &adrs(key.layer, key.tree, ADRS_TREE, 0, z as u32, i), children)
+    th_digests(pk_seed, &tree_adrs(key, z, i), children)
+}
+
+/// The levels of the subtree of `height` over the first `2^height` leaves of the tree holding `key`, its leaves first
+/// and its root last: every leaf's one-time key, in order, then the levels.
+#[cfg(feature = "std")]
+fn subtree_levels(sk: &ExpandedKey, key: &OtsKey, height: usize) -> Vec<Vec<Digest>> {
+    /// One-time keys built at once, which bounds the memory the batched chains take.
+    const KEYS_AT_ONCE: u32 = 1 << 10;
+    let n = 1u32 << height;
+    let leaves = (0..n)
+        .step_by(KEYS_AT_ONCE as usize)
+        .flat_map(|first| wots_public_leaves(sk, key, first..n.min(first + KEYS_AT_ONCE)))
+        .collect();
+    merkle_levels(&sk.pk_seed, leaves, height, |z, i| tree_adrs(key, z, i))
 }
 
 /// The levels of the tree holding `key`, its leaves first and its root last.
 #[cfg(feature = "std")]
 pub fn tree_levels(sk: &ExpandedKey, key: &OtsKey) -> Vec<Vec<Digest>> {
-    let height = LAYER_HEIGHTS[key.layer];
-    let leaves = (0..1 << height)
-        .map(|leaf| wots_public_leaf(sk, &OtsKey { leaf, ..*key }))
-        .collect();
-    merkle_levels(leaves, height, |z, i, pair| {
-        tree_node(&sk.pk_seed, key, z, i as u32, pair)
-    })
+    subtree_levels(sk, key, LAYER_HEIGHTS[key.layer])
 }
 
-/// Compute the public key, given the secret key.
+/// A [`SecretKey`] with what signing reads: the specification's secret key, `SK.seed`, `PK.seed`, `SK.prf`, `PK.root`,
+/// the profile, the levels of the top tree's kept subtree and the surrogates above it. Built once by [`key_gen`].
 #[cfg(feature = "std")]
-pub fn key_gen(secret_key: &SecretKey) -> LeanSphincsPublicKey {
-    keygen(&ExpandedKey::new(secret_key)).0
+pub struct LeanSphincsExpandedSecretKey {
+    pub(crate) key: ExpandedKey,
+    profile: Profile,
+    root: Digest,
+    /// The kept subtree's levels, its `2^b` leaves first.
+    kept: Vec<Vec<Digest>>,
+    /// The surrogates from height `b + 1` up, `18 - b` of them.
+    surrogates: Vec<Digest>,
 }
 
-/// `slh_keygen_internal`: the public key, `PK.seed` and the top tree's root, with
-/// the top tree's levels, which signing reuses.
 #[cfg(feature = "std")]
-fn keygen(sk: &ExpandedKey) -> (LeanSphincsPublicKey, Vec<Vec<Digest>>) {
-    let top = tree_levels(sk, &OtsKey::of_index(LAYERS - 1, 0));
-    let pk = LeanSphincsPublicKey {
-        pk_seed: sk.pk_seed,
-        root: top[LAYER_HEIGHTS[LAYERS - 1]][0],
+impl core::fmt::Debug for LeanSphincsExpandedSecretKey {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        f.debug_struct("LeanSphincsExpandedSecretKey")
+            .field("public_key", &self.public_key())
+            .field("profile", &self.profile)
+            .finish_non_exhaustive()
+    }
+}
+
+#[cfg(feature = "std")]
+impl LeanSphincsExpandedSecretKey {
+    pub fn public_key(&self) -> LeanSphincsPublicKey {
+        LeanSphincsPublicKey {
+            pk_seed: self.key.pk_seed,
+            root: self.root,
+        }
+    }
+
+    pub fn profile(&self) -> Profile {
+        self.profile
+    }
+
+    /// The top tree's path from kept leaf `leaf` up: the kept levels' siblings, then the surrogates.
+    pub(crate) fn top_path(&self, leaf: u32) -> [Digest; LAYER_HEIGHTS[LAYERS - 1]] {
+        let b = self.profile.b();
+        assert!(leaf >> b == 0, "a kept top leaf");
+        let mut path = [[0; N]; LAYER_HEIGHTS[LAYERS - 1]];
+        let (kept, surrogates) = path.split_at_mut(b);
+        for (z, node) in kept.iter_mut().enumerate() {
+            *node = self.kept[z][(leaf as usize >> z) ^ 1];
+        }
+        surrogates.copy_from_slice(&self.surrogates);
+        path
+    }
+}
+
+/// `keygen`: the key of `secret_key` under `profile`, and its public key. It hashes the `2^b` one-time keys the top
+/// tree keeps, `b` the profile's: about 565 thousand permutations for [`Profile::Standard`], 145 million for
+/// [`Profile::Automated`]. It runs on one thread.
+///
+/// The calls, in order: the key derivation's SHAKE256, each kept leaf's one-time key (its secrets, its chains, its
+/// public key), the kept subtree's levels, then the surrogates' SHAKE256 and the nodes that fold them into `PK.root`.
+/// The one-time keys' chains are walked in lockstep, and the nodes of a level hashed together.
+#[cfg(feature = "std")]
+pub fn key_gen(secret_key: &SecretKey, profile: Profile) -> (LeanSphincsExpandedSecretKey, LeanSphincsPublicKey) {
+    let b = profile.b();
+    let key = ExpandedKey::new(secret_key, b);
+    let top = OtsKey::of_index(LAYERS - 1, 0);
+    let kept = subtree_levels(&key, &top, b);
+    let mut surrogates = vec![[0; N]; LAYER_HEIGHTS[LAYERS - 1] - b];
+    if !surrogates.is_empty() {
+        secrets(
+            &key.pk_seed,
+            &key.sk_seed,
+            &top.adrs(ADRS_SURROGATE, 0, 0),
+            &mut surrogates,
+        );
+    }
+    let root = (b + 1..).zip(&surrogates).fold(kept[b][0], |root, (z, surrogate)| {
+        tree_node(&key.pk_seed, &top, z, 0, &[root, *surrogate])
+    });
+    let sk = LeanSphincsExpandedSecretKey {
+        key,
+        profile,
+        root,
+        kept,
+        surrogates,
     };
-    (pk, top)
+    let pk = sk.public_key();
+    (sk, pk)
 }
 
-/// `Sign`. Deterministic and stateless. A key signs at most `2^LOG_LIFETIME` messages.
+/// `R + 1` modulo `2^(8n)`, `R` read big endian.
+#[cfg(feature = "std")]
+fn next_randomizer(mut r: Digest) -> Digest {
+    for byte in r.iter_mut().rev() {
+        let (sum, carry) = byte.overflowing_add(1);
+        *byte = sum;
+        if !carry {
+            break;
+        }
+    }
+    r
+}
+
+/// `sign`. Deterministic and stateless. A key signs at most its profile's [`Profile::limit`] messages.
 ///
 /// # Panics
 ///
-/// Where the specification's `Sign` fails: when all `C_max` encoding counters of a layer miss a
-/// codeword, which happens with probability below `2^-378193`: impossible in practice.
+/// Where the specification's `sign` fails: when none of `2^32` randomizers gives an index whose top leaf is kept, or
+/// none of `2^32` encoding counters of a layer gives a codeword, each with probability below `2^-1000`: impossible in
+/// practice.
 ///
-/// `slh_sign_internal`, deterministic (`opt_rand = PK.seed`): it builds the top tree for `PK.root`
-/// and the top path, then the FORS instance and the two trees below.
+/// The calls, in order: `PRF_msg`; the randomizer search, one `H_msg` per attempt from `PRF_msg`'s output on, until
+/// the index's top leaf is kept; each FORS tree in turn, its secrets' SHAKE256, its leaves and its levels, then the
+/// FORS key; then per layer, bottom first, the encoding counter search, the chain starts' SHAKE256 and each chain to its
+/// digit, then for the two lower layers the whole tree again (each one-time key's secrets, chains and public key, then
+/// the levels). The top layer's path reads the kept levels and the surrogates. The FORS leaves, the nodes of a level,
+/// and the one-time keys' chains of a rebuilt tree are hashed together: they do not depend on each other.
 #[cfg(feature = "std")]
-pub fn sign(secret_key: &SecretKey, message: &Message) -> LeanSphincsSignature {
-    let sk = &ExpandedKey::new(secret_key);
-    let (pk, mut top) = keygen(sk);
-    let r = prf_msg(&sk.sk_prf, &sk.pk_seed, message);
-    let (idx, leaves) = index_and_leaves(&pk, &r, message);
-    let (mut signed, fors) = fors_open(sk, &OtsKey::of_index(0, idx), &leaves);
+pub fn sign(sk: &LeanSphincsExpandedSecretKey, message: &Message) -> LeanSphincsSignature {
+    let (key, b) = (&sk.key, sk.profile.b());
+    let mut r = prf_msg(&key.sk_prf, &key.pk_seed, message);
+    let mut attempts = 1;
+    let (idx, leaves) = loop {
+        let (idx, leaves) = index_and_leaves(&key.pk_seed, &sk.root, &r, message);
+        if OtsKey::of_index(LAYERS - 1, idx).leaf >> b == 0 {
+            break (idx, leaves);
+        }
+        assert!(
+            attempts < MAX_ATTEMPTS,
+            "a kept top leaf within 2^32 randomizers (see `sign`)"
+        );
+        attempts += 1;
+        r = next_randomizer(r);
+    };
+    let (mut signed, fors) = fors_open(key, &OtsKey::of_index(0, idx), &leaves);
     let mut paths = [[0; N]; H];
     let layers = core::array::from_fn(|layer| {
-        let key = OtsKey::of_index(layer, idx);
-        let (counter, wots) = wots_sign(sk, &key, &signed).expect("a codeword within C_max counters (see `sign`)");
-        let levels = if layer == LAYERS - 1 {
-            core::mem::take(&mut top)
+        let ots = OtsKey::of_index(layer, idx);
+        let (counter, wots) = wots_sign(key, &ots, &signed).expect("a codeword within 2^32 counters (see `sign`)");
+        let path = &mut paths[path_range(layer)];
+        if layer + 1 < LAYERS {
+            let levels = tree_levels(key, &ots);
+            for (z, node) in path.iter_mut().enumerate() {
+                *node = levels[z][(ots.leaf as usize >> z) ^ 1];
+            }
+            signed = levels[LAYER_HEIGHTS[layer]][0];
         } else {
-            tree_levels(sk, &key)
-        };
-        for (z, node) in paths[path_range(layer)].iter_mut().enumerate() {
-            *node = levels[z][(key.leaf as usize >> z) ^ 1];
+            path.copy_from_slice(&sk.top_path(ots.leaf));
         }
-        signed = levels[LAYER_HEIGHTS[layer]][0];
         LayerSignature { counter, wots }
     });
     LeanSphincsSignature {
@@ -271,7 +393,7 @@ pub fn tree_fold(pk_seed: &PkSeed, key: &OtsKey, leaf: Digest, path: &[Digest]) 
 /// verifies a signature for a given message and public key
 pub fn verify(pk: &LeanSphincsPublicKey, message: &Message, signature: &LeanSphincsSignature) -> bool {
     let pk_seed = &pk.pk_seed;
-    let (idx, leaves) = index_and_leaves(pk, &signature.randomizer, message);
+    let (idx, leaves) = index_and_leaves(pk_seed, &pk.root, &signature.randomizer, message);
     let mut signed = fors_recover(pk_seed, &OtsKey::of_index(0, idx), &leaves, &signature.fors);
     for (layer, layer_sig) in signature.layers.iter().enumerate() {
         let key = OtsKey::of_index(layer, idx);
@@ -301,7 +423,7 @@ mod tests {
     }
 
     /// The known answer (`tests/lean_sphincs/known_answer.hex`): the message `m[i] = 7 i + 3`, then the public key of
-    /// the seed `S[i] = 37 i + 11` and its signature of that message.
+    /// the seed `S[i] = 37 i + 11` under the standard profile and its signature of that message.
     fn known_answer() -> (Message, LeanSphincsPublicKey, LeanSphincsSignature) {
         let mut lines = include_str!("../tests/lean_sphincs/known_answer.hex")
             .lines()
@@ -319,7 +441,7 @@ mod tests {
         signature: &LeanSphincsSignature,
     ) -> ([(Digest, usize); LAYERS], Digest) {
         let pk_seed = &pk.pk_seed;
-        let (idx, leaves) = index_and_leaves(pk, &signature.randomizer, message);
+        let (idx, leaves) = index_and_leaves(pk_seed, &pk.root, &signature.randomizer, message);
         let mut signed = fors_recover(pk_seed, &OtsKey::of_index(0, idx), &leaves, &signature.fors);
         let layers = core::array::from_fn(|layer| {
             let (key, layer_sig) = (OtsKey::of_index(layer, idx), &signature.layers[layer]);
@@ -386,15 +508,13 @@ mod tests {
         assert_eq!(off_sums, want);
     }
 
-    /// Writes the known-answer files from the known seed and message. Run once with `--ignored`.
+    /// Writes the known-answer files from the known seed and message, `known_answer_automated.hex` the automated
+    /// profile's key and signature. Run once with `--ignored`.
     #[test]
     #[ignore]
     fn write_known_answers() {
         use std::fmt::Write;
         let (seed, message) = (known_seed(), known_message());
-        let pk = key_gen(&seed);
-        let signature = sign(&seed, &message);
-        assert!(verify(&pk, &message, &signature));
         let hex = |bytes: &[u8]| {
             bytes.iter().fold(String::new(), |mut s, b| {
                 write!(s, "{b:02x}").unwrap();
@@ -402,6 +522,17 @@ mod tests {
             })
         };
         let dir = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/lean_sphincs/");
+        let (automated, pk) = key_gen(&seed, Profile::Automated);
+        let signature = sign(&automated, &message);
+        assert!(verify(&pk, &message, &signature));
+        std::fs::write(
+            format!("{dir}known_answer_automated.hex"),
+            format!("{}\n{}\n", hex(&pk.to_bytes()), hex(&signature.to_bytes())),
+        )
+        .unwrap();
+        let (sk, pk) = key_gen(&seed, Profile::Standard);
+        let signature = sign(&sk, &message);
+        assert!(verify(&pk, &message, &signature));
         let (pkb, sigb) = (pk.to_bytes(), signature.to_bytes());
         std::fs::write(
             format!("{dir}known_answer.hex"),
@@ -448,9 +579,9 @@ mod tests {
                 &flip(&sigb, end - 1),
             );
         }
-        let sk = ExpandedKey::new(&seed);
+        let sk = ExpandedKey::new(&seed, Profile::Standard.b());
         let (layers, _) = root_of_any_sum(&pk, &message, &signature);
-        let (idx, _) = index_and_leaves(&pk, &signature.randomizer, &message);
+        let (idx, _) = index_and_leaves(&pk.pk_seed, &pk.root, &signature.randomizer, &message);
         for (layer, (signed, _)) in layers.iter().enumerate() {
             let key = OtsKey::of_index(layer, idx);
             for target in [TARGET_SUM - 1, TARGET_SUM + 1] {

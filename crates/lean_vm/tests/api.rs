@@ -25,11 +25,13 @@ fn public_api_end_to_end() {
         }
     }
 
-    // 2. Three leanSPHINCS signatures, each on its own message
+    // 2. Three leanSPHINCS signatures, each on its own message, under the standard profile
     let mut lean_sphincs_input = Vec::new();
     for signer in 0..3u8 {
-        let secret_key = [signer; lean_sphincs::SECRET_KEY_LEN];
-        let pub_key = lean_sphincs::key_gen(&secret_key);
+        let profile = lean_sphincs::Profile::Standard;
+        let (secret_key, pub_key): (lean_sphincs::LeanSphincsExpandedSecretKey, _) =
+            lean_sphincs::key_gen(&[signer; lean_sphincs::SECRET_KEY_LEN], profile);
+        assert_eq!((secret_key.public_key(), secret_key.profile().limit()), (pub_key, 340_000));
         let message = [signer; lean_sphincs::MESSAGE_LEN];
         let signature = lean_sphincs::sign(&secret_key, &message);
         lean_sphincs_input.push((pub_key, message, signature));
