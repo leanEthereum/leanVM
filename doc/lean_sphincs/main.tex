@@ -50,10 +50,11 @@ leanSPHINCS is SLH-DSA~\cite{fips205} on Keccak-256, with WOTS$^+$C~\cite{sphinc
 \begin{tabular}{@{}ll@{}}
 \toprule
 Hash value $n$ & \hashBytes{} bytes\\
-Security & \securityBits{} bits SUF-CMA in the classical random-permutation model, for the profile's signature limit (Section~\ref{sec:security})\\
+Security & target of \securityBits{} bits SUF-CMA in the classical random-permutation model (Section~\ref{sec:security})\\
 Public key & \publicKeyBytes{} bytes, $P\cat\rt$\\
 Secret key & 32 bytes, $S$, and a profile\\
-Profiles & standard: $b=10$, at most $340\,000$ signatures; automated: $b=18$, at most $32\,610\,000$ signatures\\
+Standard profile & $b=10$, at most $340\,000$ signatures\\
+Automated profile & $b=18$, at most $32\,610\,000$ signatures\\
 Message & \messageBytes{} bytes\\
 Signature & \signatureBytes{} bytes\\
 Hypertree & 3 layers of heights \layerHeights{} from the bottom, $h=28$\\
@@ -204,21 +205,19 @@ about $7.67\cdot10^4$ for the standard profile and $7.65\cdot10^4$ for the autom
 
 \section{Security}
 \label{sec:security}
-Model Keccak-f[1600] as a random permutation that the adversary queries forward and inverse: Keccak-256 and SHAKE256 are two sponges over it, separated by their padding. In the strong-unforgeability game, a classical adversary gets the public key, queries the permutation and adaptively requests signatures on at most $q_s$ messages of its choice, then returns $(M^*,\sigma^*)$. It wins exactly when $\sigma^*$ verifies on $M^*$ and no request for $M^*$ returned $\sigma^*$. A budget $q$ bounds the adversary's own calls of the permutation and its inverse on every path of the game. Key generation, the signer and the final verification are not charged to it. The target is a winning probability of at most $(q+q_0)/2^{143}$ for $q_s=2^{30}$, with $q_0$ independent of the adversary.
+Model Keccak-f[1600] as a random permutation that the adversary queries forward and inverse: Keccak-256 and SHAKE256 are two sponges over it, separated by their padding. In the strong-unforgeability game, a classical adversary gets the public key, queries the permutation and adaptively requests signatures on at most $q_s$ messages of its choice, then returns $(M^*,\sigma^*)$. It wins exactly when $\sigma^*$ verifies on $M^*$ and no request for $M^*$ returned $\sigma^*$. A budget $q$ bounds the adversary's own calls of the permutation and its inverse on every path of the game. Key generation, the signer and the final verification are not charged to it, so the signer's searches (steps~3 and~7) cost the adversary nothing. The target is a winning probability of at most $(q+q_0)/2^{143}$ for $q_s$ the profile's limit, $340\,000$ signatures for the standard profile and $32\,610\,000$ for the automated one, with $q_0$ independent of the adversary. This document proves no such bound: it states the target and computes the FORS term below. The game has one key, and two keys share $P$ with probability $2^{-144}$. About 72 bits in the quantum random-oracle model is a target only: no quantum bound is proved.
 
-\paragraph{The FORS term.} A digest selects an instance, uniform among the $2^{26}$, and a leaf in each of its 28 trees. The $q_s$ signatures select theirs the same way and reveal one secret per tree, so a query selects only revealed leaves with probability at most
+\paragraph{The FORS term.} A digest selects an index, uniform among the $2^{28}$, and a leaf in each of the 16 trees of its FORS instance. Each of the $q_s$ signatures selects an index uniform among the $2^{10+b}$ whose top leaf is kept (step~3), selects its leaves the same way, and reveals one secret per tree. A query's index is kept with probability $2^{b-18}$, and an instance that no signature selected has no revealed secret, so a query selects only revealed leaves with probability at most
 \[
-  \sum_{\gamma\ge0}\binom{q_s}{\gamma}2^{-26\gamma}\left(1-2^{-26}\right)^{q_s-\gamma}\left(1-\left(1-2^{-10}\right)^{\gamma}\right)^{28},
+  2^{b-18}\sum_{\gamma\ge0}\binom{q_s}{\gamma}2^{-(10+b)\gamma}\left(1-2^{-(10+b)}\right)^{q_s-\gamma}\left(1-\left(1-2^{-10}\right)^{\gamma}\right)^{16},
 \]
-about $2^{-146.9}$ for $q_s=1\,182\,000\,000\approx2^{30.14}$.
+about $2^{-144.69}$ for the standard profile with $q_s=340\,000$ and $2^{-143.58}$ for the automated one with $q_s=32\,610\,000$.
 
-\paragraph{The Lean proof.} The proof's end statement, \texttt{LeanSphincsStronglyUnforgeable} in \texttt{formal/\allowbreak Statement/\allowbreak LeanSphincs.lean}, covers this document's scheme, its bytes and its SHAKE256 secrets, in the random-permutation model above. Lean~4 proves it, with only Lean's three standard axioms: for $q_s=1\,182\,000\,000$, it bounds the winning probability by $(q+2^{19})\cdot2^{-143}$ for an adversary making $q$ calls of the permutation and its inverse itself. A step of the proof is the theorem \texttt{FORS.Crate2.romBoundAdv} of \texttt{formal/lean\_sphincs/}, in the random-oracle model with Keccak-256 and SHAKE256 two independent oracles: the bound $(q+q_0)/2^{143}$ with $q_0=297\,956$, the $296\,961$ calls of key generation plus at most $995$ of the verification, for an adversary making $q$ calls of either oracle itself. The signer's search, up to $2^{32}$ encoding attempts per layer, costs the adversary nothing, so the bound holds for any number of signatures up to $q_s$. The game has one key, and two keys share $P$ with probability $2^{-144}$. About 72 bits in the quantum random-oracle model is a target only: no quantum bound is proved.
-
-\paragraph{Completeness.} Signing fails only if all $2^{32}$ counters of a layer fail, and verification accepts every signature it returns. A uniform 144-bit string is a codeword with probability
+\paragraph{Completeness.} Signing fails only if a search exhausts its $2^{32}$ attempts, and verification accepts every signature it returns. With $b=10$, a randomizer attempt selects a kept leaf with probability $2^{-8}$, so the randomizer's search fails with probability $(1-2^{-8})^{2^{32}}\le\exp(-2^{24})$. With $b=18$, it never fails. A uniform 144-bit string is a codeword with probability
 \[
-  p=\frac{[y^{142}](1+y+y^2+y^3)^{72}}{2^{144}}=\frac{1414316979144659975933350803559794983064}{2^{144}}\ge2^{-13.95},
+  p=\frac{[y^{340}](1+y+\cdots+y^{15})^{36}}{2^{144}}=\frac{12971737023669964696945882972726250491320}{2^{144}}\ge2^{-10.75},
 \]
-where $[y^r]$ is the coefficient of $y^r$, so all counters of a layer fail with probability $(1-p)^{2^{32}}\le\exp(-2^{18})$.
+where $[y^r]$ is the coefficient of $y^r$, so all counters of a layer fail with probability $(1-p)^{2^{32}}\le\exp(-2^{21})$.
 
 \begin{thebibliography}{9}
 \bibitem{fips205} National Institute of Standards and Technology. \emph{Stateless Hash-Based Digital Signature Standard}. FIPS~205, 2024. \url{https://nvlpubs.nist.gov/nistpubs/FIPS/NIST.FIPS.205.pdf}
