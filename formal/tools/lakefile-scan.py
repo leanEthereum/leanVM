@@ -45,6 +45,12 @@ Fails, listing each hit, on:
   `manifestFile = "lake-manifest.json"` and no `copy`; a `git` entry under a sibling's name; in the
   projects of `PROOF_PROJECTS`, no `statement` entry. And a `.lake/package-overrides.json` in a
   project, whose entries Lake prefers to the manifest's.
+* for each `git` requirement of a project's `lakefile.toml`, no `git` entry of its name in the manifest,
+  or one with another `url` or `scope`, or a revision that differs from the lakefile's `rev`. Lake checks
+  out the entry's `rev` and only warns when the lakefile's `rev` differs from the entry's `inputRev`, so
+  a lakefile can name one commit while Lake builds another. A commit hash must be both the entry's `rev`
+  and its `inputRev`, as `lake update` writes them. A release tag must be its `inputRev` (its `rev` is
+  the commit the tag named when `lake update` ran).
 * a `lean-toolchain` (`FORMAL_DIR` and each project's) that is not an official `leanprover/lean4:vX`
   release, or differs from the first one, or a project without one.
 
@@ -296,6 +302,28 @@ def manifest_hits(formal: str, project: str, doc: dict, siblings: dict[str, str]
         e = by_name.get("statement")
         if e is None or e.get("type") != "path" or e.get("dir") != "../Statement":
             hits.append(f"{path}: no entry `statement` at \"../Statement\"")
+    return hits + [f"{path}: {h}" for h in git_entry_hits(doc, by_name)]
+
+
+def git_entry_hits(doc: dict, by_name: dict) -> list[str]:
+    """Each `git` requirement of the lakefile has the manifest entry that Lake checks out, with the
+    lakefile's `url`, `scope` and revision."""
+    hits = []
+    for r in as_list(doc.get("require", [])):
+        if not isinstance(r, dict) or "git" not in r or {"path", "source", "copy"} & set(r):
+            continue
+        name, rev = bare(r.get("name")), r.get("rev")
+        e = by_name.get(name) if isinstance(name, str) else None
+        if e is None or e.get("type") != "git":
+            hits.append(f"`require` {name!r} (`rev` {rev!r} in {CONFIG_FILE}) has no `git` entry")
+            continue
+        for key, want in (("url", r["git"]), ("scope", r.get("scope", ""))):
+            if e.get(key, "") != want:
+                hits.append(f"`require` {name!r} has `{key}` {want!r} in {CONFIG_FILE}, the entry {e.get(key)!r}")
+        keys = ("rev", "inputRev") if isinstance(rev, str) and COMMIT.fullmatch(rev) else ("inputRev",)
+        if any(e.get(key) != rev for key in keys):
+            hits.append(f"`require` {name!r} has `rev` {rev!r} in {CONFIG_FILE}, the entry `inputRev` "
+                        f"{e.get('inputRev')!r} and `rev` {e.get('rev')!r}, which Lake builds")
     return hits
 
 

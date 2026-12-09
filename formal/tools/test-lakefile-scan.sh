@@ -331,13 +331,23 @@ expect_status 1 arg_package_level
 grep -F 'key `plugins`' "$work/arg_package_level.out"
 
 # Dependencies: a git commit hash or release tag pins the source; a branch does not. `requires` writes
-# the requirements ($2) after the library, with a manifest of no package.
+# the requirements ($2) after the library, with a manifest of the entries $3.
 requires() {
   toml "$1" "
 $2"
-  printf '{"version": "1.3.0", "packagesDir": ".lake/packages", "packages": [], "name": "fast_fields", "lakeDir": ".lake", "fixedToolchain": false}\n' \
-    > "$work/$1/fast_fields/lake-manifest.json"
+  printf '{"version": "1.3.0", "packagesDir": ".lake/packages", "packages": [%s], "name": "fast_fields", "lakeDir": ".lake", "fixedToolchain": false}\n' \
+    "${3:-}" > "$work/$1/fast_fields/lake-manifest.json"
 }
+# A manifest's `git` entry: name $1, url $2, `rev` $3, `inputRev` $4.
+git_entry() {
+  printf '{"url": "%s", "type": "git", "subDir": null, "scope": "", "rev": "%s", "name": "%s", "manifestFile": "lake-manifest.json", "inputRev": "%s", "inherited": false, "configFile": "lakefile.toml"}' \
+    "$2" "$3" "$1" "$4"
+}
+B=6930e39c710ac5e5307612e985f97520858023ab
+C=fc4f59e577feb1a4956671bc04ac18aaaf8cd842
+B_ENTRY=$(git_entry b https://example.com/b $B $B)
+# A tag's entry keeps the tag as `inputRev` and the commit it named as `rev`.
+C_ENTRY=$(git_entry c https://example.com/c $C v4.36.0)
 requires pinned '[[require]]
 name = "b"
 git = "https://example.com/b"
@@ -346,7 +356,7 @@ rev = "6930e39c710ac5e5307612e985f97520858023ab"
 [[require]]
 name = "c"
 git = "https://example.com/c"
-rev = "v4.36.0"'
+rev = "v4.36.0"' "$B_ENTRY, $C_ENTRY"
 expect_status 0 pinned
 requires branch_rev '[[require]]
 name = "b"
@@ -369,13 +379,74 @@ scope = "someone"'
 expect_status 1 reservoir
 grep -F 'by neither a `path` nor a `git` repository' "$work/reservoir.out"
 
+# Lake checks out the manifest entry's `rev`, and only warns when the lakefile's `rev` differs from the
+# entry's `inputRev`: a commit hash must be the entry's `rev` and `inputRev`, a tag its `inputRev`.
+B_REQ="[[require]]
+name = \"b\"
+git = \"https://example.com/b\"
+rev = \"$B\""
+C_REQ='[[require]]
+name = "c"
+git = "https://example.com/c"
+rev = "v4.36.0"'
+requires entry_rev "$B_REQ" "$(git_entry b https://example.com/b $C $B)"
+expect_status 1 entry_rev
+grep -F "\`require\` 'b' has \`rev\` '$B' in lakefile.toml, the entry \`inputRev\` '$B' and \`rev\` '$C', which Lake builds" "$work/entry_rev.out"
+requires entry_input_rev "$B_REQ" "$(git_entry b https://example.com/b $B main)"
+expect_status 1 entry_input_rev
+requires entry_missing "$B_REQ"
+expect_status 1 entry_missing
+grep -F "\`require\` 'b' (\`rev\` '$B' in lakefile.toml) has no \`git\` entry" "$work/entry_missing.out"
+requires entry_url "$B_REQ" "$(git_entry b https://example.com/other $B $B)"
+expect_status 1 entry_url
+requires entry_scope "$C_REQ
+scope = \"someone\"" "$C_ENTRY"
+expect_status 1 entry_scope
+requires tag_other "$C_REQ" "$(git_entry c https://example.com/c $C v4.35.0)"
+expect_status 1 tag_other
+grep -F "\`require\` 'c' has \`rev\` 'v4.36.0' in lakefile.toml, the entry \`inputRev\` 'v4.35.0'" "$work/tag_other.out"
+
+# Copies of the real projects' lakefiles, manifests and toolchains: `real` copies the projects $2...
+real() {
+  local name=$1 p
+  shift
+  mkdir -p "$work/$name"
+  cp "$here/../lean-toolchain" "$work/$name/"
+  for p in "$@"; do
+    mkdir -p "$work/$name/$p"
+    cp "$here/../$p/lakefile.toml" "$here/../$p/lake-manifest.json" "$here/../$p/lean-toolchain" "$work/$name/$p/"
+  done
+}
+all=()
+for f in "$here"/../*/lakefile.toml; do all+=("$(basename "$(dirname "$f")")"); done
+real real_all "${all[@]}"
+expect_status 0 real_all
+# Another commit of Kraken's repository in `elf`'s lakefile, its manifest untouched: Lake builds the
+# manifest's commit with a warning.
+OTHER=019a72cb0f494d26cdceefb2fd40aad19f704ed9
+pin=$(sed -n 's/^rev = "\([0-9a-f]\{40\}\)"$/\1/p' "$here/../elf/lakefile.toml")
+real elf_kraken elf
+sed -i.bak "s/^rev = \"$pin\"$/rev = \"$OTHER\"/" "$work/elf_kraken/elf/lakefile.toml"
+expect_status 1 elf_kraken
+grep -F "/elf_kraken/elf/lake-manifest.json: \`require\` 'Kraken' has \`rev\` '$OTHER' in lakefile.toml, the entry \`inputRev\` '$pin' and \`rev\` '$pin', which Lake builds" "$work/elf_kraken.out"
+real sig_kraken Statement elf lean_sig_asm
+expect_status 0 sig_kraken
+sed -i.bak "s/^rev = \"$pin\"$/rev = \"$OTHER\"/" "$work/sig_kraken/lean_sig_asm/lakefile.toml"
+expect_status 1 sig_kraken
+grep -F "/sig_kraken/lean_sig_asm/lake-manifest.json: \`require\` 'Kraken' has \`rev\` '$OTHER'" "$work/sig_kraken.out"
+# A release tag other than the manifest's `inputRev`, the entry's `rev` the commit of the old tag.
+real sig_tag Statement elf lean_sig_asm
+sed -i.bak 's/^rev = "v4.36.0"$/rev = "v4.35.0"/' "$work/sig_tag/lean_sig_asm/lakefile.toml"
+expect_status 1 sig_tag
+grep -F "\`require\` 'mathlib' has \`rev\` 'v4.35.0' in lakefile.toml, the entry \`inputRev\` 'v4.36.0'" "$work/sig_tag.out"
+
 # The fetched checkout of a package in `SCANNED_PACKAGES` is read by a project lakefile's rules.
 KRAKEN='[[require]]
 name = "Kraken"
 git = "https://example.com/kraken"
 rev = "6930e39c710ac5e5307612e985f97520858023ab"'
 kraken() {
-  requires "$1" "$KRAKEN"
+  requires "$1" "$KRAKEN" "$(git_entry Kraken https://example.com/kraken $B $B)"
   mkdir -p "$work/$1/fast_fields/.lake/packages/Kraken"
 }
 kraken kraken_clean
