@@ -48,8 +48,9 @@ pub type Proof = [Value; TREE_DEPTH + 1];
 // The proof is `lean_vrf`'s.
 const _: fn(VrfProof) -> Proof = |proof| proof;
 
-/// A seed, its range of slots (every slot unless [`pruned`](Self::pruned)), and one cached layer of its
-/// tree, about `sqrt(R)` nodes for `R` slots. Memory is not zeroized on drop.
+/// A seed, its range of slots (every slot unless [`pruned`](Self::pruned)), and its tree from one
+/// cached layer, about `sqrt(R)` nodes for `R` slots, up to the root. Memory is not zeroized on
+/// drop.
 #[derive(Clone, Debug)]
 pub struct Key(VrfKey);
 
@@ -99,8 +100,8 @@ impl Key {
         self.0.root()
     }
 
-    /// The proof of `slot`, in about `3 sqrt(R)` permutations plus at most 272 for each secret batch
-    /// it rebuilds.
+    /// The proof of `slot`, in about `2 sqrt(R)` permutations, rebuilding the slot's cached
+    /// subtree, plus at most 272 for each secret batch of that subtree.
     ///
     /// # Errors
     ///
