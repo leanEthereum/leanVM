@@ -23,7 +23,7 @@
 \begin{center}{\LARGE leanVRF}\end{center}
 
 \section{Overview}
-leanVRF is a Merkle tree of depth 31 with one leaf per slot $i<2^{31}$, each leaf committing to a secret of its slot. A validator registers the root. To open slot $i$ it reveals secret $i$ and the leaf's 31 siblings, which reveal no other secret. Every value is 36 bytes and every hash is SHAKE256.
+leanVRF is a Merkle tree of depth 31 with one leaf per slot $i<2^{31}$, each leaf committing to a secret of its slot. To open slot $i$, the key's holder reveals secret $i$ and the leaf's 31 siblings, which reveal no other secret. Every value is 36 bytes and every hash is SHAKE256.
 
 \begin{table}[H]
 \centering\small
@@ -36,6 +36,7 @@ Tree & depth 31: $2^{31}$ slots\\
 Proof & 1152 bytes: the secret, then 31 siblings\\
 Hash & SHAKE256\\
 Verification & 32 permutations\\
+Key generation, full tree & $272\cdot2^{21}+2^{32}-1=4\,865\,392\,639\approx2^{32.2}$ permutations\\
 \bottomrule
 \end{tabular}
 \end{table}
