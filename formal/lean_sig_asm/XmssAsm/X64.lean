@@ -3,13 +3,15 @@ module
 public import XmssAsm.Statement.X64
 public import XmssAsm.Statement.BinaryX64
 public import NativeRustcX64.Xmss
+public import NativeRustcX64.Wrapper.Xmss.Proof
+public import Elf.X64.Frame
 
 /-!
 # Root theorem witness for the x86-64 leanXMSS verifier
 
 Proves `XmssAsm.Statement.X64.Theorems` (`XmssAsm.X64.theorems_hold`) from
-`NativeRustcX64.XmssVerifier.verify_correct` and `verify_confined`, and pins its axiom footprint to
-Lean's three standard axioms.
+`NativeRustcX64.XmssVerifier.verify_correct` and `verify_confined` and the wrappers' theorems of
+`NativeRustcX64.Wrapper.Xmss`, and pins its axiom footprint to Lean's three standard axioms.
 -/
 
 public section
@@ -18,6 +20,47 @@ namespace XmssAsm.X64
 
 open XmssAsm.Statement XmssAsm.Statement.X64 XmssAsm.Statement.BinaryX64
 open NativeRustcX64 NativeRustcX64.BinaryBridge
+
+private theorem frame_sameOutside {initDmem d₁' d₂ : Mem 64} {regs : List (BitVec 64 × Nat)} {P : BitVec 64 → Prop}
+    (hframe : NativeRustc.MemFrame (NativeRustc.restrictMemory initDmem regs) initDmem d₁' d₂)
+    (hsame : NativeRustcX64.SameOutside (NativeRustc.restrictMemory initDmem regs) d₁' P) :
+    NativeRustcX64.SameOutside initDmem d₂ P := by
+  intro p hp
+  cases hd0 : (NativeRustc.restrictMemory initDmem regs).get? p with
+  | none => exact hframe.out p hd0
+  | some b =>
+    have hsub := NativeRustc.restrictMemory_sub initDmem regs p b hd0
+    have hs := hsame p hp
+    rw [hd0] at hs
+    rw [hframe.sub p b hs, hsub]
+
+private theorem frame_memKept {initDmem d₁' d₂ : Mem 64} {regs : List (BitVec 64 × Nat)}
+    (hframe : NativeRustc.MemFrame (NativeRustc.restrictMemory initDmem regs) initDmem d₁' d₂) :
+    NativeRustcX64.Kept initDmem d₂ := by
+  intro p hp
+  cases hd0 : (NativeRustc.restrictMemory initDmem regs).get? p with
+  | none =>
+    rw [hframe.out p hd0]
+    exact hp
+  | some b =>
+    cases hd1 : d₁'.get? p with
+    | none =>
+      have hnone := (hframe.dom p).mp hd1
+      rw [hd0] at hnone
+      cases hnone
+    | some b' =>
+      rw [hframe.sub p b' hd1]
+      rfl
+
+private theorem frame_dmemUnchanged {initDmem d₂ : Mem 64} {regs : List (BitVec 64 × Nat)}
+    (hframe : NativeRustc.MemFrame (NativeRustc.restrictMemory initDmem regs) initDmem
+      (NativeRustc.restrictMemory initDmem regs) d₂) :
+    NativeRustcX64.SameOutside initDmem d₂ (fun _ => False) := by
+  intro p _
+  cases hd0 : (NativeRustc.restrictMemory initDmem regs).get? p with
+  | none => exact hframe.out p hd0
+  | some b =>
+    rw [hframe.sub p b hd0, NativeRustc.restrictMemory_sub initDmem regs p b hd0]
 
 /-- **The x86-64 leanXMSS machine-code end theorems hold.** -/
 theorem theorems_hold : Theorems where
@@ -33,6 +76,56 @@ theorem theorems_hold : Theorems where
     exact XmssVerifier.verify_confined hVerify hMemcpy hMemset hKeccakF hUpdate hFinalize hHash
       pkBytes msgBytes sigBytes initState retAddr hStackOk hRetAddr hRoundConsts hPkBuf hMsgBuf
       hSigBuf hGotSlots
+  wrapperBoolConfined := by
+    intro _ _ _ _ _ _ _ _ _ hBool hVerify hMemcpy hMemset hKeccakF hUpdate hFinalize hHash pkBytes
+      msgBytes sigBytes initState retAddr hStackOk hRetAddr hRoundConsts hPkBuf hMsgBuf hSigBuf
+      hGotSlots
+    exact Wrapper.Xmss.verify_bool_confined hBool hVerify hMemcpy hMemset hKeccakF hUpdate hFinalize
+      hHash pkBytes msgBytes sigBytes initState retAddr hStackOk hRetAddr hRoundConsts hPkBuf
+      hMsgBuf hSigBuf hGotSlots
+  wrapperBoolCorrect := by
+    intro _ _ _ _ _ _ _ _ _ hBool hVerify hMemcpy hMemset hKeccakF hUpdate hFinalize hHash pkBytes
+      msgBytes sigBytes initState retAddr hStackOk hRetAddr hRoundConsts hPkBuf hMsgBuf hSigBuf
+      hGotSlots
+    have ⟨_, hev⟩ := Wrapper.Xmss.verify_bool_confined hBool hVerify hMemcpy hMemset hKeccakF
+      hUpdate hFinalize hHash pkBytes msgBytes sigBytes initState retAddr hStackOk hRetAddr
+      hRoundConsts hPkBuf hMsgBuf hSigBuf hGotSlots
+    refine Eventually.mono (Eventually.frame_restrict hev) ?_
+    intro st₂ ⟨d₁', hframe, hpc, hrsp, hrax, hsame, ⟨hsavedRegs, _⟩, hzmms, hdf⟩
+    exact ⟨hpc, hrsp, hrax, frame_sameOutside hframe hsame,
+      ⟨hsavedRegs, frame_memKept hframe⟩, hzmms, hdf⟩
+  wrapperCheckedInvalid := by
+    intro _ _ hChk initState retAddr errCode hsp8 hRetAddr hErr
+    exact Wrapper.Xmss.verify_checked_invalid hChk initState retAddr errCode hsp8 hRetAddr hErr
+  wrapperCheckedInvalidCorrect := by
+    intro _ _ hChk initState retAddr errCode hsp8 hRetAddr hErr
+    have ⟨_, hev⟩ :=
+      Wrapper.Xmss.verify_checked_invalid hChk initState retAddr errCode hsp8 hRetAddr hErr
+    refine Eventually.mono (Eventually.frame_restrict hev) ?_
+    intro st₂ ⟨d₁', hframe, hpc, hrsp, hrax, hdmem, ⟨hsavedRegs, _⟩, hzmms, hdf⟩
+    have hd1 : d₁' = NativeRustc.restrictMemory initState.dmem
+        [(rspOf initState, XmssVerifier.retAddrSize)] := hdmem
+    subst hd1
+    exact ⟨hpc, hrsp, hrax, frame_dmemUnchanged hframe,
+      ⟨hsavedRegs, frame_memKept hframe⟩, hzmms, hdf⟩
+  wrapperCheckedValidConfined := by
+    intro _ _ _ _ _ _ _ _ _ hChk hVerify hMemcpy hMemset hKeccakF hUpdate hFinalize hHash pkBytes
+      msgBytes sigBytes initState retAddr hValid hStackOk hRetAddr hRoundConsts hPkBuf hMsgBuf
+      hSigBuf hGotSlots
+    exact Wrapper.Xmss.verify_checked_valid_confined hChk hVerify hMemcpy hMemset hKeccakF hUpdate
+      hFinalize hHash pkBytes msgBytes sigBytes initState retAddr hValid hStackOk hRetAddr
+      hRoundConsts hPkBuf hMsgBuf hSigBuf hGotSlots
+  wrapperCheckedValidCorrect := by
+    intro _ _ _ _ _ _ _ _ _ hChk hVerify hMemcpy hMemset hKeccakF hUpdate hFinalize hHash pkBytes
+      msgBytes sigBytes initState retAddr hValid hStackOk hRetAddr hRoundConsts hPkBuf hMsgBuf
+      hSigBuf hGotSlots
+    have ⟨_, hev⟩ := Wrapper.Xmss.verify_checked_valid_confined hChk hVerify hMemcpy hMemset
+      hKeccakF hUpdate hFinalize hHash pkBytes msgBytes sigBytes initState retAddr hValid hStackOk
+      hRetAddr hRoundConsts hPkBuf hMsgBuf hSigBuf hGotSlots
+    refine Eventually.mono (Eventually.frame_restrict hev) ?_
+    intro st₂ ⟨d₁', hframe, hpc, hrsp, hrax, hsame, ⟨hsavedRegs, _⟩, hzmms, hdf⟩
+    exact ⟨hpc, hrsp, hrax, frame_sameOutside hframe hsame,
+      ⟨hsavedRegs, frame_memKept hframe⟩, hzmms, hdf⟩
 
 /-- **Linked-ELF binary end theorem (x86-64)**: any raw ELF64 byte array that `verifyX64Elf`
 accepts against `xmssX64ElfSpec` satisfies, on `mkX64Host`, the conclusion of `VerifyConfined`. -/

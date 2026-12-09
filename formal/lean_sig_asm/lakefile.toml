@@ -126,6 +126,7 @@ globs = [
   "NativeRustcArm.Rodata.+",
   "NativeRustcArm.Spec.+",
   "NativeRustcArm.Sym.Test.Keccak",
+  "NativeRustcArm.Wrapper.Xmss.+",
   "NativeRustcArm.Xmss",
   "NativeRustcArm.XmssVerify.+",
 ]
@@ -153,6 +154,7 @@ globs = [
   "NativeRustcX64.Rodata.+",
   "NativeRustcX64.Spec.+",
   "NativeRustcX64.Sym.Test.Keccak",
+  "NativeRustcX64.Wrapper.Xmss.+",
   "NativeRustcX64.Xmss",
   "NativeRustcX64.XmssVerify.+",
 ]

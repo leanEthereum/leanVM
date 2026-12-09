@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # The deployed leanSPHINCS and leanXMSS verifiers and the bindings wrappers compiled by rustc to x86-64 and AArch64
 # assembly: `signatures.rs` exports `sphincs_verify` and `xmss_verify` in one fat-LTO module, and `wrapper.rs` exports
-# `sphincs_verify_bool` and `sphincs_verify_checked`. The output is byte for byte the same in every checkout, and
+# `sphincs_verify_bool`, `sphincs_verify_checked`, `xmss_verify_bool` and `xmss_verify_checked`. The output is byte for byte the same in every checkout, and
 # `SHA256SUMS` pins it.
 #
 # Usage, from anywhere:

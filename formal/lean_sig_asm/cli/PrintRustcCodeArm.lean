@@ -7,6 +7,8 @@ import NativeRustcArm.Code.Xmss
 import NativeRustcArm.Code.XmssAlign
 import NativeRustcArm.Wrapper.Code.Bool
 import NativeRustcArm.Wrapper.Code.Checked
+import NativeRustcArm.Wrapper.Code.XmssBool
+import NativeRustcArm.Wrapper.Code.XmssChecked
 import NativeRustcArm.Code.Common.Program
 
 /-!
@@ -57,6 +59,8 @@ public def main (args : List String) : IO UInt32 := do
     | ["sphincs", _] => some (NativeRustcArm.Sphincs.code, NativeRustcArm.Sphincs.rodata, NativeRustcArm.Sphincs.dataAlign)
     | ["wrapper_bool", _] => some (NativeRustcArm.Wrapper.Bool.code, [], fun _ => 0)
     | ["wrapper_checked", _] => some (NativeRustcArm.Wrapper.Checked.code, [], fun _ => 0)
+    | ["xmss_wrapper_bool", _] => some (NativeRustcArm.Wrapper.XmssBool.code, [], fun _ => 0)
+    | ["xmss_wrapper_checked", _] => some (NativeRustcArm.Wrapper.XmssChecked.code, [], fun _ => 0)
     | ["common", _] => some (NativeRustcArm.Common.code, NativeRustcArm.Common.rodata, fun _ => 0)
     | _ => none
   match prog?, args with
@@ -65,5 +69,5 @@ public def main (args : List String) : IO UInt32 := do
     | .ok s => IO.FS.writeFile path s; return 0
     | .error e => IO.eprintln e; return 1
   | _, _ =>
-    IO.eprintln "usage: print-rustc-code-arm ((xmss|sphincs|wrapper_bool|wrapper_checked|common) FILE.s | common-entries)"
+    IO.eprintln "usage: print-rustc-code-arm ((xmss|sphincs|wrapper_bool|wrapper_checked|xmss_wrapper_bool|xmss_wrapper_checked|common) FILE.s | common-entries)"
     return 2
