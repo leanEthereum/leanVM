@@ -54,7 +54,6 @@ pub(crate) fn prove_shift(
         weights: bit_weights(&words, output_word_windows, BITS),
         value,
         block_weights: bit_weights(input_weights, input_word_windows, 64 << SLOT_LOG),
-        block_value: input_value,
     }
 }
 

@@ -1,7 +1,6 @@
 use pcs::Committed;
 use primitives::field::{F64, F128};
 use primitives::hash::STATE_LANES;
-use primitives::multilinear::eq_table;
 use primitives::transcript::ProverState;
 use rand::{Rng, SeedableRng, rngs::StdRng};
 use verifier::MIN_LOG_INV_RATE;
@@ -35,28 +34,7 @@ fn batch_transcript(shape: Shape) -> ProverState {
 fn output_claim(ps: &mut ProverState, shape: Shape, inputs: &[[u64; STATE_LANES]]) -> OutputClaim {
     ps.grind(fiat_shamir::grinding_bits((shape.n_log() + LANE_BITS) as u128));
     let instance = ps.sample_vec(shape.n_log());
-    let lanes = eq_table(&ps.sample_vec(LANE_BITS));
-    let permute = |mut state: [u64; STATE_LANES]| {
-        primitives::hash::keccak_f(&mut state);
-        state
-    };
-    let padding = permute([0; STATE_LANES]);
-    let mut value = F128::ZERO;
-    for (i, eq) in eq_table(&instance).into_iter().enumerate() {
-        let output = inputs.get(i).map_or(padding, |&x| permute(x));
-        for (lane, &word) in lanes.iter().zip(&output) {
-            value += eq * lane.mul_base(F64(word));
-        }
-    }
-    OutputClaim {
-        instance,
-        weights: (0..verifier::keccak::BITS)
-            .map(|j| lanes[j / 64] * F128::new(1 << (j % 64), 0))
-            .collect(),
-        value,
-        block_weights: vec![F128::ZERO; 64 << shape.slot_log()],
-        block_value: F128::ZERO,
-    }
+    OutputClaim::of_inputs(shape, inputs, instance, &ps.sample_vec(LANE_BITS))
 }
 
 /// Discharge the reduction's opening and the OOD sample's claim, after it, against the commitment to `stack`, the
