@@ -64,14 +64,14 @@ impl FnLower<'_> {
                 imm,
                 flags,
             });
-            self.keccak_finish(out);
+            self.keccak_finish(out, true);
             return;
         }
         let len = self.keccak_len(&kwargs, cells.len());
         let trunc = self.keccak_int(&kwargs, "trunc", 1) == Some(1);
         let out = self.keccak_out(&args[2], trunc, false);
         self.emit_keccak_message(cells, Some(len), None, &out, imm);
-        self.keccak_finish(out);
+        self.keccak_finish(out, true);
     }
 
     /// `keccak_row(cells, out, tok=, imm=, free=, <flags>)`: one `KECCAK` with every operand named, no padding added.
@@ -241,7 +241,7 @@ impl FnLower<'_> {
         let imm = self.keccak_int(&kwargs, "imm", u128::from(u64::MAX)).unwrap_or(0) as u64;
         let out = self.keccak_out(&args[1], trunc, !is_final);
         self.emit_keccak_message(cells, final_len, state, &out, imm);
-        self.keccak_finish(out);
+        self.keccak_finish(out, is_final);
     }
 
     /// The message length `len=` names, at most the `n` cells' bytes and all of them by default, and below `2^32`.
@@ -333,13 +333,14 @@ impl FnLower<'_> {
         out
     }
 
-    /// Copy what [`Self::keccak_out`] promised out of the cells it wrote: a continued state's token alone.
-    fn keccak_finish(&mut self, out: KeccakOut) {
+    /// Copy what [`Self::keccak_out`] promised out of the cells it wrote: all of them when the row wrote the
+    /// `digest`, else a continued state's token alone (`keccak_cells(final=0)`).
+    fn keccak_finish(&mut self, out: KeccakOut, digest: bool) {
         if let Some((ptr, lo)) = out.heap {
-            if out.cells == STATE_CELLS {
-                self.deref(ptr, lo + STATE_CELLS - 1, out.run + STATE_CELLS - 1, DerefMode::Cell);
-            } else {
+            if digest {
                 self.deref_run(ptr, lo, out.cells, out.run);
+            } else {
+                self.deref(ptr, lo + out.cells - 1, out.run + out.cells - 1, DerefMode::Cell);
             }
         }
     }

@@ -71,3 +71,29 @@ fn guest_transcript_step_matches_the_native_duplex() {
     let wrong = second + F128::ONE;
     assert!(execute(&program, &[], [first, wrong]).is_err());
 }
+
+/// The duplex step into a heap run: the digest and the token are both copied back, so the challenge read off the heap
+/// is the native one and no read is left unconstrained.
+#[test]
+fn duplex_step_into_the_heap_writes_the_digest() {
+    let seed: [u64; 4] = std::array::from_fn(|i| 0x9e37_79b9_7f4a_7c15u64.wrapping_mul(i as u64 + 1));
+    let mut state = [0u64; STATE_LANES];
+    state[..4].copy_from_slice(&seed);
+    keccak_f(&mut state);
+    let src = SRC
+        .replace("    sp = StackBuf(3)\n", "    sp = HeapBuf(3)\n")
+        .replace("[0, 0], sp, state=seed)", "[0, 0], sp[0:3], state=seed)")
+        .replace("challenge_from_state(sp)", "sp[1]")
+        .replace("state=sp)", "state=sp[0:3])")
+        .replace("X_LIT", &f128_literal(F128::new(5, 6)))
+        .replace("SEED_0", &f128_literal(F128::new(seed[0], seed[1])))
+        .replace("SEED_1", &f128_literal(F128::new(seed[2], seed[3])));
+    assert!(src.contains("HeapBuf") && src.contains("sp[1]\n"));
+    let first = duplex(&mut state, &[5, 6, 0, 1]);
+    let second = duplex(&mut state, &[]);
+
+    let program = compile(&parse(&src).expect("parse"));
+    let run = execute(&program, &[], [first, second]).expect("the heap step is the native duplex");
+    assert!(run.unconstrained_reads.is_empty(), "{:?}", run.unconstrained_reads);
+    assert!(execute(&program, &[], [first + F128::ONE, second]).is_err());
+}
