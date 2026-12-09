@@ -409,12 +409,13 @@ KECCAK_RC_HEAD = struct.pack("<QQ", 0x1, 0x8082)
 
 
 def rodata_tables(buf: bytes, rodata: dict[str, int]) -> tuple[int, int]:
-    """The addresses of the round constants and of `LAYER_HEIGHTS`, the two `.rodata` tables of a
-    checker summary (`parse_summary_addrs`), told apart by their bytes in the linked file `buf`."""
+    """The addresses of the round constants and of another `.rodata` table (the lowest) of a checker
+    summary (`parse_summary_addrs`: the one-byte constant, and on AArch64 the framed context), told
+    apart by their bytes in the linked file `buf`."""
     phdrs, _ = parse_elf_phdrs(buf)
     (rc,) = [va for va in rodata.values() if buf.startswith(KECCAK_RC_HEAD, vaddr_to_file_off(phdrs, va))]
-    (lh,) = [va for va in rodata.values() if va != rc]
-    return rc, lh
+    other = min(va for va in rodata.values() if va != rc)
+    return rc, other
 
 
 def symbol_values(buf: bytes, names: tuple[str, ...]) -> dict[str, int]:
@@ -497,8 +498,8 @@ def main() -> int:
         x64_so = build_shared(clang, lld, "x86_64", d, hide_all=True)
         arm_so = build_shared(clang, lld, "aarch64", d, hide_all=True)
 
-        x64_out = expect_ok("x86-64 cross-linked .so (all 8 fns + 2 rodata + 3 GOT)", BIN_X64, [str(x64_so)])
-        arm_out = expect_ok("AArch64 cross-linked .so (all 8 fns + 2 rodata)", BIN_ARM, [str(arm_so)])
+        x64_out = expect_ok("x86-64 cross-linked .so (all 11 fns + 2 rodata + 3 GOT)", BIN_X64, [str(x64_so)])
+        arm_out = expect_ok("AArch64 cross-linked .so (all 11 fns + 3 rodata)", BIN_ARM, [str(arm_so)])
 
         x64_code, x64_ro, x64_got = parse_summary_addrs(x64_out)
         arm_code, arm_ro, _ = parse_summary_addrs(arm_out)
@@ -618,7 +619,7 @@ def main() -> int:
         # 2. Negative mutation tests (x86-64)
         x64_bytes = x64_so.read_bytes()
         x64_phdrs, x64_shdrs = parse_elf_phdrs(x64_bytes)
-        x64_rc, x64_lh = rodata_tables(x64_bytes, x64_ro)
+        x64_rc, x64_other = rodata_tables(x64_bytes, x64_ro)
 
         # Mut 1: 1-byte code flip inside `sphincs_verify`
         b = bytearray(x64_bytes)
@@ -644,13 +645,13 @@ def main() -> int:
         p.write_bytes(b)
         expect_fail("x86-64 mut 3: 1-byte .rodata flip in keccakRC", BIN_X64, [str(p)], "rodata byte mismatch")
 
-        # Mut 4: 1-byte `.rodata` flip inside `LAYER_HEIGHTS`
+        # Mut 4: 1-byte `.rodata` flip in the one-byte constant
         b = bytearray(x64_bytes)
-        off = vaddr_to_file_off(x64_phdrs, x64_lh + 0)
+        off = vaddr_to_file_off(x64_phdrs, x64_other + 0)
         b[off] ^= 0x01
-        p = d / "mut4_rodata_lh.so"
+        p = d / "mut4_rodata_one.so"
         p.write_bytes(b)
-        expect_fail("x86-64 mut 4: 1-byte .rodata flip in LAYER_HEIGHTS", BIN_X64, [str(p)], "rodata byte mismatch")
+        expect_fail("x86-64 mut 4: 1-byte .rodata flip in the one-byte constant", BIN_X64, [str(p)], "rodata byte mismatch")
 
         # Mut 5: simulated relaxed GOTPCRELX (`ff 15` indirect GOT call -> `67 e8` addr32 direct call)
         b = bytearray(x64_bytes)
@@ -843,7 +844,7 @@ def main() -> int:
         neg_extra = 0
         if ld_bfd:
             bfd_so = build_shared(clang, ld_bfd, "x86_64", d, hide_all=True, no_relax=True, tag="bfd")
-            bfd_out = expect_ok("x86-64 GNU ld.bfd ET_DYN .so (all 8 fns + 2 rodata + 3 GOT)", BIN_X64, [str(bfd_so)])
+            bfd_out = expect_ok("x86-64 GNU ld.bfd ET_DYN .so (all 11 fns + 2 rodata + 3 GOT)", BIN_X64, [str(bfd_so)])
             bfd_code, _, _ = parse_summary_addrs(bfd_out)
             bfd_so_s = d / "bfd-stripped.so"
             strip_shdrs(bfd_so, bfd_so_s)

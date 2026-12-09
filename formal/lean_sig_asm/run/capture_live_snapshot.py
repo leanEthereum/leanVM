@@ -159,10 +159,11 @@ FUNCS = CFG["funcs"]
 RODATA = CFG["rodata"]
 GOT_SLOTS = CFG["got_slots"]
 EXPECTED_RC = bytes.fromhex(CFG["expected_rc_hex"])
-EXPECTED_LH = bytes.fromhex(CFG["expected_lh_hex"])
+EXPECTED_ONE = bytes.fromhex(CFG["expected_one_hex"])
 EXPECTED_RAX = CFG["expected_rax"]
 ALLOW_GROWABLE = CFG["allow_growable"]
-STACK_SIZE = 22304
+STACK_SIZE = CFG["stack_size"]
+PK_LEN, MSG_LEN, SIG_LEN = CFG["pk_len"], CFG["msg_len"], CFG["sig_len"]
 
 live_entry = bias + ENTRY_VADDR
 bp = gdb.Breakpoint(f"*{{live_entry:#x}}", internal=True)
@@ -184,18 +185,18 @@ rdx = regs_entry["rdx"]
 ret_addr = struct.unpack("<Q", read_mem(rsp, 8))[0]
 stack_vma = check_stack_mapped(pid, rsp)
 
-pk_bytes = read_mem(rdi, 32)
-msg_bytes = read_mem(rsi, 32)
-sig_bytes = read_mem(rdx, 7740)
+pk_bytes = read_mem(rdi, PK_LEN)
+msg_bytes = read_mem(rsi, MSG_LEN)
+sig_bytes = read_mem(rdx, SIG_LEN)
 
 live_rc_addr = bias + RODATA["rc"]
-live_lh_addr = bias + RODATA["lh"]
+live_one_addr = bias + RODATA["one"]
 live_rc = read_mem(live_rc_addr, 192)
-live_lh = read_mem(live_lh_addr, 24)
+live_one = read_mem(live_one_addr, len(EXPECTED_ONE))
 if live_rc != EXPECTED_RC:
     raise RuntimeError(f"live roundConstants at {{live_rc_addr:#x}} mismatch")
-if live_lh != EXPECTED_LH:
-    raise RuntimeError(f"live layerHeights at {{live_lh_addr:#x}} mismatch")
+if live_one != EXPECTED_ONE:
+    raise RuntimeError(f"live one-byte constant at {{live_one_addr:#x}} mismatch")
 
 live_got_addrs = {{}}
 live_got_vals = {{}}
@@ -227,11 +228,11 @@ for cs in ("rbx", "rbp", "r12", "r13", "r14", "r15"):
 if EXPECTED_RAX is not None and regs_exit["rax"] != EXPECTED_RAX:
     raise RuntimeError(f"live rax={{regs_exit['rax']}}, expected {{EXPECTED_RAX}}")
 
-if read_mem(rdi, 32) != pk_bytes:
+if read_mem(rdi, PK_LEN) != pk_bytes:
     raise RuntimeError("pk buffer modified by sphincs_verify")
-if read_mem(rsi, 32) != msg_bytes:
+if read_mem(rsi, MSG_LEN) != msg_bytes:
     raise RuntimeError("msg buffer modified by sphincs_verify")
-if read_mem(rdx, 7740) != sig_bytes:
+if read_mem(rdx, SIG_LEN) != sig_bytes:
     raise RuntimeError("sig buffer modified by sphincs_verify")
 if struct.unpack("<Q", read_mem(rsp, 8))[0] != ret_addr:
     raise RuntimeError("return address slot modified by sphincs_verify")
@@ -250,7 +251,7 @@ snapshot = {{
     "regs_exit": regs_exit,
     "ret_addr": ret_addr,
     "stack_vma": stack_vma,
-    "live_rodata": {{"rc": live_rc_addr, "lh": live_lh_addr}},
+    "live_rodata": {{"rc": live_rc_addr, "one": live_one_addr}},
     "live_got_addrs": live_got_addrs,
     "live_got_vals": live_got_vals,
     "pk_hex": pk_bytes.hex(),
@@ -355,6 +356,7 @@ def main():
         "x86_64", elf_path, args.clang, args.objdump, args.checker_arg, args.asm
     )
     etype, _, first_load_diff = linked_layout.elf_type(elf_path)
+    sizes = linked_layout.statement_sizes("x86_64")
     out_path = pathlib.Path(args.out).resolve()
     out_path.parent.mkdir(parents=True, exist_ok=True)
     cfg = {
@@ -368,7 +370,11 @@ def main():
         "rodata": rodata,
         "got_slots": got_slots,
         "expected_rc_hex": tables["rc"].hex(),
-        "expected_lh_hex": tables["lh"].hex(),
+        "expected_one_hex": tables["one"].hex(),
+        "stack_size": sizes["stack"],
+        "pk_len": sizes["pk"],
+        "msg_len": sizes["msg"],
+        "sig_len": sizes["sig"],
         "expected_rax": args.expected,
         "allow_growable": args.allow_growable,
     }

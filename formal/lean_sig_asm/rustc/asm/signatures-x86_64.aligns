@@ -1,0 +1,11 @@
+# Written by rustc/ingest/wrappers.sh from zero_aligns.py; `wrappers.sh --check` fails when it is stale.
+# SYMBOL COUNT ZERO-PAD-INDICES: a function's body alignment directives, and those that pad zero bytes.
+bcmp 1 -
+memcpy 2 -
+memset 2 -
+sphincs_verify 10 -
+xmss_verify 10 7
+_RNvCsndc0WgnAaH_9keccak2568keccak_f 1 -
+_RNvMCsndc0WgnAaH_9keccak256NtB2_6Hasher6update 1 -
+_RNvNtCs7AsXKTrMLuF_12lean_sphincs4wots9wots_leaf 7 2,5
+_RNvNtCs7AsXKTrMLuF_12lean_sphincs6scheme9tree_fold 1 -

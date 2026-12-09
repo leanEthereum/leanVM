@@ -15,7 +15,8 @@ FORS, the layers and the comparison (`verifyFieldsWithKeccak_eq`).
 
 namespace Native.SphincsVerifier
 
-open LeanVM.Protocol.KeccakHash HashSig HashSig.OverPermutation _root_.Sphincs Keccak
+open LeanVM.Protocol.KeccakHash HashSig.OverPermutation _root_.Sphincs Keccak
+open HashSig (Message littleEndianBytes bigEndianBytes digitSum)
 
 /-! ## A one-time leaf, in `Id` -/
 
@@ -24,7 +25,7 @@ def encDigest (seed : PublicParameter) (L : Layer) (tree : TreeIndex) (leaf : Tr
     (msg : Digest) (c : EncodingCounter) : Digest :=
   Id.run (Verification.addressedHash (m := Id) LeanVM.Semantics.keccakF1600 seed
     (makeAddress L.val tree.val .wotsEncoding leaf.val 0 0)
-    (littleEndianBytes 16 msg ++ bigEndianBytes 4 c))
+    (littleEndianBytes 18 msg ++ bigEndianBytes 4 c))
 
 /-- **The one-time leaf**: if the encoding is a codeword, the leaf hash of the chains walked from
 its digits to their ends. -/
@@ -32,7 +33,7 @@ theorem otsLeaf_id (seed : PublicParameter) (L : Layer) (tree : TreeIndex) (leaf
     (msg : Digest) (c : EncodingCounter) (vals : ChainIndex → Digest) :
     Id.run (Verification.otsLeaf (m := Id) LeanVM.Semantics.keccakF1600 seed L tree leaf msg c
       vals) =
-      if digitSum (TargetSum.base2bDigits (encDigest seed L tree leaf msg c)) = 128 then
+      if digitSum (TargetSum.base2bDigits (encDigest seed L tree leaf msg c)) = 142 then
         some (Id.run (Verification.addressedHash (m := Id) LeanVM.Semantics.keccakF1600 seed
           (makeAddress L.val tree.val .wotsPublicKey leaf.val 0 0)
           (digestsPayload fun i ↦ Id.run (Verification.chainWalk (m := Id)
@@ -41,11 +42,11 @@ theorem otsLeaf_id (seed : PublicParameter) (L : Layer) (tree : TreeIndex) (leaf
             (3 - (TargetSum.base2bDigits (encDigest seed L tree leaf msg c) i).val) (vals i)))))
       else none := by
   have he : Id.run (Verification.tweakableHash (m := Id) LeanVM.Semantics.keccakF1600 seed
-      (.encoding L tree leaf) (littleEndianBytes 16 msg ++ bigEndianBytes 4 c)) =
+      (.encoding L tree leaf) (littleEndianBytes 18 msg ++ bigEndianBytes 4 c)) =
       encDigest seed L tree leaf msg c := rfl
   simp only [Verification.otsLeaf, Verification.encode, Id.run_bind, Id.run_pure, he,
     TargetSum.decodeDigest, TargetSum.Valid, targetSum]
-  by_cases h : digitSum (TargetSum.base2bDigits (encDigest seed L tree leaf msg c)) = 128
+  by_cases h : digitSum (TargetSum.base2bDigits (encDigest seed L tree leaf msg c)) = 142
   · simp only [h, ite_true, Id.run_bind, Id.run_pure, sequenceFin_id]
     rfl
   · simp only [h, ite_false]

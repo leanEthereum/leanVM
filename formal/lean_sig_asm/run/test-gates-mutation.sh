@@ -61,14 +61,12 @@ echo "PASS [reject] build.sh: 1-byte Rust edit in sphincs.rs rejected against SH
 #    - an inserted instruction in `sphincs_verify`;
 #    - same-length edits that only the instruction bytes show: a register, an immediate, a
 #      branch condition;
-#    - same-length edits that only the relocations show: a call target, a relocation addend, one
-#      byte of the layer-height table in `.rodata`.
+#    - same-length edits that only the relocations show: a call target, a relocation addend, the
+#      one-byte constant in `.rodata`.
 #    Each rejection must name the expected kind of difference, so the test fails if `compare.py`
 #    stops comparing instruction bytes or relocations.
 # ------------------------------------------------------------------------------
 (cd "$pkg" && lake build -q print-rustc-code-x64 print-rustc-code-arm >&2)
-
-lh=.Lanon.bee145f0cb2eac5728ff95be1b200579.2
 
 # mutate SRC DST OLD NEW: DST is SRC with the first line equal to OLD replaced by NEW.
 mutate() {
@@ -105,29 +103,32 @@ reloc_diff='^MISMATCH [^ ]+\+0x[0-9a-f]+: relocation '
 
 for arch in x64 arm; do
   case $arch in
-    x64)
-      target=x86_64-unknown-linux-musl rustc_s="$pkg/rustc/asm/signatures-x86_64.s"
-      reg=($'\tmovq %rdx, %rbx' $'\tmovq %rdx, %rcx')
-      imm=($'\tmovl $176, %r12d' $'\tmovl $177, %r12d')
-      cond=($'\tjne .LSphincsVerify_1' $'\tje .LSphincsVerify_1')
-      call=($'\tcall _RNvMCsndc0WgnAaH_9keccak256NtB2_6Hasher6update'
-        $'\tcall _RNvMCsndc0WgnAaH_9keccak256NtB2_6Hasher8finalize')
-      addend=($'\tlea .Lanon.d9de0f74e5092ce4fc2069d197adfd4c.5(%rip), %r15'
-        $'\tlea .Lanon.d9de0f74e5092ce4fc2069d197adfd4c.5+8(%rip), %r15')
-      ;;
-    arm)
-      target=aarch64-unknown-linux-musl rustc_s="$pkg/rustc/asm/signatures-aarch64.s"
-      reg=($'\torr x19, xzr, x2' $'\torr x19, xzr, x3')
-      imm=($'\tadd x22, sp, #484' $'\tadd x22, sp, #488')
-      cond=($'\tb.ne .LSphincsVerify_1' $'\tb.eq .LSphincsVerify_1')
-      call=($'\tbl memcpy' $'\tbl memset')
-      addend=($'\tadd x8, x8, :lo12:'"$lh" $'\tadd x8, x8, :lo12:'"$lh+8")
-      ;;
+    x64) target=x86_64-unknown-linux-musl rustc_s="$pkg/rustc/asm/signatures-x86_64.s" ;;
+    arm) target=aarch64-unknown-linux-musl rustc_s="$pkg/rustc/asm/signatures-aarch64.s" ;;
   esac
   ing="$tmp/ing-$arch.s"
   "$pkg/.lake/build/bin/print-rustc-code-$arch" sphincs "$ing"
   clang --target="$target" -c "$rustc_s" -o "$tmp/rustc-$arch.o"
   clang --target="$target" -c "$ing" -o "$tmp/ing-$arch.o"
+  # The label of the one-byte constant: the data label whose contents are `.byte 1`.
+  one=$(awk '/^\.Lanon[^ ]*:$/ { l = substr($0, 1, length($0) - 1) } $0 == "\t.byte 1" { print l; exit }' "$ing")
+  [[ -n $one ]] || { echo "FAIL: no one-byte constant in $ing" >&2; exit 1; }
+  case $arch in
+    x64)
+      reg=($'\tmovq %rdx, %r15' $'\tmovq %rdx, %r14')
+      imm=($'\tsubq $1160, %rsp' $'\tsubq $1168, %rsp')
+      cond=($'\tjne .LSphincsVerify_1' $'\tje .LSphincsVerify_1')
+      call=($'\tcall *memset@GOTPCREL(%rip)' $'\tcall *memcpy@GOTPCREL(%rip)')
+      addend=($'\tlea '"$one"$'(%rip), %rsi' $'\tlea '"$one"$'+8(%rip), %rsi')
+      ;;
+    arm)
+      reg=($'\torr x20, xzr, x2' $'\torr x20, xzr, x3')
+      imm=($'\tadd x23, sp, #92' $'\tadd x23, sp, #96')
+      cond=($'\tb.ne .LSphincsVerify_1' $'\tb.eq .LSphincsVerify_1')
+      call=($'\tbl memcpy' $'\tbl memset')
+      addend=($'\tadd x1, x1, :lo12:'"$one" $'\tadd x1, x1, :lo12:'"$one+8")
+      ;;
+  esac
 
   # Control: the unmodified ingested object passes.
   python3 "$pkg/rustc/ingest/compare.py" --entry sphincs_verify "$tmp/rustc-$arch.o" "$tmp/ing-$arch.o" >/dev/null
@@ -144,9 +145,8 @@ for arch in x64 arm; do
   expect_reject $arch "call target (${call[0]#$'\t'} -> ${call[1]#$'\t'})" "$tmp/m-$arch-call.s" "$reloc_diff"
   mutate "$ing" "$tmp/m-$arch-addend.s" "${addend[@]}"
   expect_reject $arch "relocation addend (+8)" "$tmp/m-$arch-addend.s" "$reloc_diff"
-  mutate "$ing" "$tmp/m-$arch-rodata.s" $'\t.byte 8, 0, 0, 0, 0, 0, 0, 0, 8, 0, 0, 0, 0, 0, 0, 0, 10, 0, 0, 0, 0, 0, 0, 0' \
-    $'\t.byte 9, 0, 0, 0, 0, 0, 0, 0, 8, 0, 0, 0, 0, 0, 0, 0, 10, 0, 0, 0, 0, 0, 0, 0'
-  expect_reject $arch "layer-height .rodata byte (8 -> 9)" "$tmp/m-$arch-rodata.s" "$reloc_diff"
+  mutate "$ing" "$tmp/m-$arch-rodata.s" $'\t.byte 1' $'\t.byte 2'
+  expect_reject $arch "one-byte .rodata constant (1 -> 2)" "$tmp/m-$arch-rodata.s" "$reloc_diff"
 done
 
 echo "ALL GATE MUTATION TESTS PASSED"

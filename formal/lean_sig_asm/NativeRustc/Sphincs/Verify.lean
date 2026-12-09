@@ -9,14 +9,14 @@ public import Native.Sphincs.Layout
 The Rust model of `sphincs_verify` on raw byte buffers (`sphincsVerifyBytes`) parses the key and
 the signature (`PublicKey.fromBytes`, `Signature.fromBytes`) into the bytes of the statement's
 decoded values (`decodePk`, `decodeMsg`, `decodeSig`), so it is `verifyFieldsWithKeccak` of them
-for every 32-byte key, 32-byte message and 7740-byte signature (`verify_decode_bytes`), which is
+for every 36-byte key, 36-byte message and 9930-byte signature (`verify_decode_bytes`), which is
 `Sphincs.verifyWithKeccak` of the bytes (`Native.SphincsVerifier.verifyWithKeccak_mk`).
 -/
 @[expose] public section
 
 namespace NativeRustc.Sphincs
 
-open _root_.Sphincs HashSig LeanVM.Protocol.KeccakHash Native Native.Keccak
+open _root_.Sphincs LeanVM.Protocol.KeccakHash Native Native.Keccak
 
 /-! ## The layers' heights and paths -/
 
@@ -44,25 +44,6 @@ theorem path_flatMap {α : Type} (f : Nat → List α)
     exact List.take_of_length_le (by rw [h2]; exact le_refl 10)
 
 /-! ## Direct raw-byte verification -/
-
-theorem littleEndianBytes_ofLeNat (n : Nat) (b : List UInt8) (hb : b.length = n) :
-    HashSig.littleEndianBytes n (BitVec.ofNat (8 * n) (leNat b)) = b := by
-  rw [NativeRustc.littleEndianBytes_eq_leBytes]
-  apply List.ext_getElem (by simp [NativeRustc.leBytes, hb])
-  intro k h1 h2
-  have hk : k < b.length := h2
-  have hlt : leNat b < 2 ^ (8 * n) := by
-    have := leNat_lt b
-    rw [hb, show 256 ^ n = 2 ^ (8 * n) by rw [pow_mul]; rfl] at this
-    exact this
-  apply UInt8.toNat_inj.mp
-  simp only [NativeRustc.leBytes, List.getElem_map, List.getElem_range, UInt8.toNat_ofNat',
-    BitVec.toNat_ofNat, Nat.mod_eq_of_lt hlt]
-  exact leNat_div_mod b hk
-
-theorem le16_ofLeNat (b : List UInt8) (hb : b.length = 16) :
-    le16 (BitVec.ofNat 128 (leNat b)) = b :=
-  littleEndianBytes_ofLeNat 16 b hb
 
 theorem be32Of_toNat_eq (b : List UInt8) (hb : b.length = 4) :
     (be32Of b).toNat = (BitVec.ofNat 32 (leNat b.reverse)).toNat := by
@@ -106,64 +87,64 @@ private theorem length_slice_le {b : List UInt8} {off len : Nat} (h : off + len 
   simp only [slice, List.length_take, List.length_drop]
   omega
 
-private theorem pk_fromBytes_raw (pk : List UInt8) (hpk : pk.length = 32) :
+private theorem pk_fromBytes_raw (pk : List UInt8) (hpk : pk.length = 36) :
     PublicKey.fromBytes pk =
-      ⟨littleEndianBytes 16 (SphincsVerifier.decodePk pk).publicSeed,
-        le16 (SphincsVerifier.decodePk pk).root⟩ := by
-  have hp1 : (pk.take 16).length = 16 := by simp [hpk]
-  have hp2 : (pk.drop 16).length = 16 := by simp [hpk]
+      ⟨le18s (SphincsVerifier.decodePk pk).publicSeed,
+        le18s (SphincsVerifier.decodePk pk).root⟩ := by
+  have hp1 : (pk.take 18).length = 18 := by simp [hpk]
+  have hp2 : (pk.drop 18).length = 18 := by simp [hpk]
   rw [PublicKey.fromBytes, SphincsVerifier.decodePk]
   dsimp only
   rw [sliceBytes_eq, sliceBytes_eq, leNatBytes_eq, leNatBytes_eq]
-  have hs1 : slice pk 0 16 = pk.take 16 := by simp [slice]
-  have hs2 : slice pk 16 16 = pk.drop 16 := by
-    rw [slice, List.take_of_length_le (by omega : (pk.drop 16).length ≤ 16)]
-  rw [hs1, hs2, littleEndianBytes_ofLeNat 16 (pk.take 16) hp1, le16_ofLeNat (pk.drop 16) hp2]
+  have hs1 : slice pk 0 18 = pk.take 18 := by simp [slice]
+  have hs2 : slice pk 18 18 = pk.drop 18 := by
+    rw [slice, List.take_of_length_le (by omega : (pk.drop 18).length ≤ 18)]
+  rw [hs1, hs2, le18_ofLeNat (pk.take 18) hp1, le18_ofLeNat (pk.drop 18) hp2]
 
-private theorem msg_fromBytes_raw (msg : List UInt8) (hmsg : msg.length = 32) :
+private theorem msg_fromBytes_raw (msg : List UInt8) (hmsg : msg.length = 36) :
     msg = (SphincsVerifier.decodeMsg msg).bytes.toList := by
   apply List.ext_getElem (by simp [hmsg])
   intro i h1 h2
   simp [SphincsVerifier.decodeMsg, h1]
 
-private theorem randomizer_fromBytes_raw (sig : List UInt8) (hsig : sig.length = 7740) :
-    (Signature.fromBytes sig).randomizer = le16 (SphincsVerifier.decodeSig sig).randomizer := by
+private theorem randomizer_fromBytes_raw (sig : List UInt8) (hsig : sig.length = 9930) :
+    (Signature.fromBytes sig).randomizer = le18s (SphincsVerifier.decodeSig sig).randomizer := by
   rw [Signature.fromBytes, SphincsVerifier.decodeSig]
   dsimp only
   rw [sliceBytes_eq, leNatBytes_eq]
-  exact (le16_ofLeNat (slice sig 0 16) (length_slice_le (by omega))).symm
+  exact (le18_ofLeNat (slice sig 0 18) (length_slice_le (by omega))).symm
 
-private theorem fors_fromBytes_raw (sig : List UInt8) (hsig : sig.length = 7740) :
+private theorem fors_fromBytes_raw (sig : List UInt8) (hsig : sig.length = 9930) :
     (Signature.fromBytes sig).fors = List.ofFn fun c ↦
-      ⟨le16 ((SphincsVerifier.decodeSig sig).forsOpening c).secret,
-        List.ofFn fun z ↦ le16 (((SphincsVerifier.decodeSig sig).forsOpening c).path z)⟩ := by
+      ⟨le18s ((SphincsVerifier.decodeSig sig).forsOpening c).secret,
+        List.ofFn fun z ↦ le18s (((SphincsVerifier.decodeSig sig).forsOpening c).path z)⟩ := by
   apply List.ext_getElem (by simp [Signature.fromBytes, forsTreeCount])
   intro c h1 _
-  have hc : c < 24 := by simpa [Signature.fromBytes] using h1
+  have hc : c < 28 := by simpa [Signature.fromBytes] using h1
   rw [List.getElem_ofFn]
   simp only [Signature.fromBytes, SphincsVerifier.decodeSig, List.getElem_map, List.getElem_range]
   rw [ForsTreeOpening.mk.injEq]
   refine ⟨?_, ?_⟩
   · simp only [sliceBytes_eq, leNatBytes_eq]
-    exact (le16_ofLeNat (slice sig (16 + 176 * c) 16) (length_slice_le (by omega))).symm
+    exact (le18_ofLeNat (slice sig (18 + 198 * c) 18) (length_slice_le (by omega))).symm
   · apply List.ext_getElem (by simp [forsTreeHeight])
     intro z hz1 _
     have hz : z < 10 := by simpa using hz1
     simp only [List.getElem_map, List.getElem_range, List.getElem_ofFn, sliceBytes_eq, leNatBytes_eq]
-    exact (le16_ofLeNat (slice sig (32 + 176 * c + 16 * z) 16) (length_slice_le (by omega))).symm
+    exact (le18_ofLeNat (slice sig (36 + 198 * c + 18 * z) 18) (length_slice_le (by omega))).symm
 
-private theorem layerHolds_fromBytes_raw (sig : List UInt8) (hsig : sig.length = 7740) (l : Layer) :
+private theorem layerHolds_fromBytes_raw (sig : List UInt8) (hsig : sig.length = 9930) (l : Layer) :
     LayerHolds (SphincsVerifier.decodeSig sig) (Signature.fromBytes sig) l := by
   obtain ⟨l, hl⟩ := l
   have hl3 : l < 3 := hl
   have hh : layerHeights.getD l 0 = layerHeight ⟨l, hl⟩ := layerHeights_eq ⟨l, hl⟩
-  have hoff : sigLayerOff l + 1028 + 16 * layerHeights.getD l 0 ≤ 7740 := by
+  have hoff : sigLayerOff l + 1300 + 18 * layerHeights.getD l 0 ≤ 9930 := by
     interval_cases l <;> decide
   have hget : ((List.range 3).map fun l ↦ (⟨be32Of (slice sig (sigLayerOff l) 4),
-      (List.range 64).map fun i ↦ slice sig (sigLayerOff l + 4 + 16 * i) 16⟩ :
+      (List.range 72).map fun i ↦ slice sig (sigLayerOff l + 4 + 18 * i) 18⟩ :
         LayerSignature)).getD l ⟨0, []⟩ =
       ⟨be32Of (slice sig (sigLayerOff l) 4),
-        (List.range 64).map fun i ↦ slice sig (sigLayerOff l + 4 + 16 * i) 16⟩ := by
+        (List.range 72).map fun i ↦ slice sig (sigLayerOff l + 4 + 18 * i) 18⟩ := by
     rw [List.getD_eq_getElem?_getD, List.getElem?_map, List.getElem?_range hl3]
     rfl
   refine ⟨?_, ?_, ?_⟩
@@ -173,10 +154,10 @@ private theorem layerHolds_fromBytes_raw (sig : List UInt8) (hsig : sig.length =
   · rw [Signature.fromBytes, SphincsVerifier.decodeSig]; dsimp only; rw [hget]; dsimp only
     apply List.ext_getElem (by simp [chainCount])
     intro i hi1 _
-    have hi : i < 64 := by simpa using hi1
+    have hi : i < 72 := by simpa using hi1
     simp only [List.getElem_map, List.getElem_range, List.getElem_ofFn, sigByteLayerOff_eq,
       sliceBytes_eq, leNatBytes_eq]
-    exact (le16_ofLeNat (slice sig (sigLayerOff l + 4 + 16 * i) 16) (length_slice_le (by omega))).symm
+    exact (le18_ofLeNat (slice sig (sigLayerOff l + 4 + 18 * i) 18) (length_slice_le (by omega))).symm
   · rw [Signature.path, Signature.fromBytes, SphincsVerifier.decodeSig]; dsimp only
     rw [path_flatMap _ (fun k _ ↦ by simp) hl3]
     apply List.ext_getElem (by rw [List.length_map, List.length_range, List.length_ofFn, hh])
@@ -185,11 +166,11 @@ private theorem layerHolds_fromBytes_raw (sig : List UInt8) (hsig : sig.length =
       rw [List.length_map, List.length_range, hh] at hz1; exact hz1
     simp only [List.getElem_map, List.getElem_range, List.getElem_ofFn, sigByteLayerOff_eq,
       sliceBytes_eq, leNatBytes_eq]
-    exact (le16_ofLeNat (slice sig (sigLayerOff l + 1028 + 16 * z) 16) (length_slice_le (by omega))).symm
+    exact (le18_ofLeNat (slice sig (sigLayerOff l + 1300 + 18 * z) 18) (length_slice_le (by omega))).symm
 
 /-- **Raw-byte `sphincs_verify` is leanSPHINCS verification** against `decodePk`/`decodeMsg`/`decodeSig`. -/
 theorem verify_decode_bytes (pk msg sig : List UInt8)
-    (hpk : pk.length = 32) (hmsg : msg.length = 32) (hsig : sig.length = 7740) :
+    (hpk : pk.length = 36) (hmsg : msg.length = 36) (hsig : sig.length = 9930) :
     sphincsVerifyBytes pk msg sig =
       SphincsVerifier.verifyFieldsWithKeccak (SphincsVerifier.decodePk pk)
         (SphincsVerifier.decodeMsg msg) (SphincsVerifier.decodeSig sig) := by

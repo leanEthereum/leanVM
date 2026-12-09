@@ -31,10 +31,10 @@ theorem noW0_mono {S : SState} {o n o' n' : Nat} (h : noW0 S o n = true) (h1 : o
 /-- **Frame bytes kept by a block** of an environment whose region 0 is the frame, which does not
 write them. -/
 theorem bytesAt_of_block (r : Run) [Labels] {m m' : MachineData} {env : Env}
-    (hb : env.regions[0]? = some (r.base, 21632))
+    (hb : env.regions[0]? = some (r.base, 25792))
     {S' : SState} (hm' : Match env S' m') {o N : Nat}
     {bs : List UInt8} (h : BytesAt m.dmem (r.off o) bs) (hn : noW0 S' o N = true)
-    (hl : bs.length ≤ N) (ho : o + N ≤ 21624) (hmem : env.mem0 = m.dmem := by rfl) :
+    (hl : bs.length ≤ N) (ho : o + N ≤ 25784) (hmem : env.mem0 = m.dmem := by rfl) :
     BytesAt m'.dmem (r.off o) bs := by
   have := Facts.of_block r (L := [(o, bs.length, bs)]) hb hm' ⟨⟨rfl, h⟩, trivial⟩ (by
     simp only [factsOK, List.all_cons, List.all_nil, Bool.and_true, Bool.and_eq_true,
@@ -52,7 +52,7 @@ theorem memcpy_block (hp : Placed code r.k) (hpre : r.Pre) (hc : Callees) {ds : 
     (hrsp : S'.reg .rsp = some (.ptr 0 (-8))) {m : MachineData} (hF : r.Frame m)
     (hk : AllOf (fun p ↦ m.regs.get64 p.1 = p.2.eval (r.env m (fun _ ↦ 0) (r.pc jn).toBitVec)) k)
     (hbd : AllOf (fun p ↦ (p.1.eval (r.env m (fun _ ↦ 0) (r.pc jn).toBitVec)).toNat < p.2) bd)
-    {a s n : Nat} (ha : a + n ≤ 21576) (hs : s + n ≤ 21624) (hd : a + n ≤ s ∨ s + n ≤ a)
+    {a s n : Nat} (ha : a + n ≤ 25736) (hs : s + n ≤ 25784) (hd : a + n ≤ s ∨ s + n ≤ a)
     {R : MachineState → Prop}
     (h : ∀ m₁, Match (r.env m (fun _ ↦ 0) (r.pc jn).toBitVec) S' m₁ →
       Run.RegIs m₁ .rdi (r.off a) ∧ Run.RegIs m₁ .rsi (r.off s) ∧ (reg m₁ .rdx).toNat = n ∧
@@ -75,15 +75,15 @@ theorem memcpy_block (hp : Placed code r.k) (hpre : r.Pre) (hc : Callees) {ds : 
   rw [Nat.add_assoc, hjn]
   exact hcont m₂ (r.frame_of_call hpre hc₁ hS hsp₂ ha (Nat.zero_le _) hout) hS hB hout hc₁
 
-/-- **A block reading `sigPtr` (`fSig`), then `memcpy(a, s, n)`**. -/
+/-- **A block reading `sigPtr` (`fSig`, R15), then `memcpy(a, s, n)`**. -/
 theorem memcpy_block_sig (hp : Placed code r.k) (hpre : r.Pre) (hc : Callees) {ds : List Directive}
     {jd jn : Nat} (hb : ds.IsInfixAt code jd) (hjn : jd + ds.length = jn)
     {k : List (Reg64 × Sym)} {S' : SState}
     (hx : exec ds (fSig k) = some (S', .call NativeRustcX64.Common.Memcpy.entryLabel))
     (hfw : Run.frameWrites S' = true) (hrsp : S'.reg .rsp = some (.ptr 0 (-8)))
-    {m : MachineData} (hF : r.Frame m) (hrbx : Run.RegIs m .rbx r.sigPtr)
+    {m : MachineData} (hF : r.Frame m) (hrbx : Run.RegIs m .r15 r.sigPtr)
     (hk : AllOf (fun p ↦ m.regs.get64 p.1 = p.2.eval (envExt m (regsSig r) (fun _ ↦ 0) (r.pc jn).toBitVec)) k)
-    {a s n : Nat} (ha : a + n ≤ 21576) (hs : s + n ≤ 21624) (hd : a + n ≤ s ∨ s + n ≤ a)
+    {a s n : Nat} (ha : a + n ≤ 25736) (hs : s + n ≤ 25784) (hd : a + n ≤ s ∨ s + n ≤ a)
     {R : MachineState → Prop}
     (h : ∀ m₁, Match (envExt m (regsSig r) (fun _ ↦ 0) (r.pc jn).toBitVec) S' m₁ →
       Run.RegIs m₁ .rdi (r.off a) ∧ Run.RegIs m₁ .rsi (r.off s) ∧ (reg m₁ .rdx).toNat = n ∧
@@ -113,7 +113,7 @@ theorem memset_block (hp : Placed code r.k) (hpre : r.Pre) (hc : Callees) {ds : 
     (hx : exec ds (fS k) = some (S', .call NativeRustcX64.Common.Memset.entryLabel)) (hfw : Run.frameWrites S' = true)
     (hrsp : S'.reg .rsp = some (.ptr 0 (-8))) {m : MachineData} (hF : r.Frame m)
     (hk : AllOf (fun p ↦ m.regs.get64 p.1 = p.2.eval (r.env m (fun _ ↦ 0) (r.pc jn).toBitVec)) k)
-    {a n : Nat} (ha : a + n ≤ 21576) {R : MachineState → Prop}
+    {a n : Nat} (ha : a + n ≤ 25736) {R : MachineState → Prop}
     (h : ∀ m₁, Match (r.env m (fun _ ↦ 0) (r.pc jn).toBitVec) S' m₁ →
       Run.RegIs m₁ .rdi (r.off a) ∧ (reg m₁ .rdx).toNat = n ∧
       ∀ m₂, r.Frame m₂ → Saved m₁ m₂ → SameOutside m₁.dmem m₂.dmem (r.CallOut m₁ a n 0) →

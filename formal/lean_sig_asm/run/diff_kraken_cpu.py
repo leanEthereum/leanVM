@@ -9,13 +9,13 @@ Runs the real linked Linux x86-64 ELF (`liblean_pq_native.so` by default) loaded
 live ASLR inside a guarded `mmap` stack and `PROT_READ` input buffers flanked by `PROT_NONE` guard
 pages under a native C `ptrace(PTRACE_SINGLESTEP)` tracer, recording `rip`, all 16 GPRs, and
 `eflags` at EVERY executed hardware instruction from `sphincs_verify` entry through `ret`, plus
-the 22,304-byte stack at entry and exit. Then runs `run-elf-x64 --trace-bin --stack-init-bin
+the `sphincsStackSize`-byte stack at entry and exit. Then runs `run-elf-x64 --trace-bin --stack-init-bin
 --stack-exit-bin` on the same live ASLR layout and initial state to check bit-for-bit PC, GPR, and
 defined status-flag agreement at every step, and the stack bytes at exit (not per-step memory
 snapshots). The read-only inputs, tables and GOT slots are compared, on each side, with their
 entry image.
 
-The instruction sites of the six proved functions that the run does not execute must be exactly
+The instruction sites of the nine proved functions that the run does not execute must be exactly
 the committed list `--unexecuted` (`symbol+0xoffset` per line); `--update-sites` rewrites it.
 """
 
@@ -47,7 +47,11 @@ PTRACE_TRACER_C = r"""
 #include <sys/wait.h>
 #include <unistd.h>
 
-#define SPHINCS_STACK_SIZE 22304
+#define SPHINCS_STACK_SIZE @STACK@
+#define PK_SIZE @PK@
+#define MSG_SIZE @MSG@
+#define SIG_SIZE @SIG@
+#define STACK_PAGES @PAGES@
 #define GUARD_PAGE_SIZE 4096
 
 static uint8_t *alloc_guarded_ro(const uint8_t *src, size_t len) {
@@ -75,11 +79,11 @@ static int32_t call_on_stack(
 ) {
     int32_t ret;
     register const uint8_t *r_rdi __asm__("rdi") = pk;
-    register size_t r_rsi __asm__("rsi") = 32;
+    register size_t r_rsi __asm__("rsi") = PK_SIZE;
     register const uint8_t *r_rdx __asm__("rdx") = msg;
-    register size_t r_rcx __asm__("rcx") = 32;
+    register size_t r_rcx __asm__("rcx") = MSG_SIZE;
     register const uint8_t *r_r8  __asm__("r8")  = sig;
-    register size_t r_r9  __asm__("r9")  = 7740;
+    register size_t r_r9  __asm__("r9")  = SIG_SIZE;
     __asm__ volatile (
         "movq %%rsp, %%r11\n\t"
         "movq %[stk], %%rsp\n\t"
@@ -183,7 +187,7 @@ static void write_bin_file(const char *path, const uint8_t *buf, size_t len) {
 
 int main(int argc, char **argv) {
     if (argc < 16) {
-        fprintf(stderr, "usage: tracer ELF_SO KAT_HEX TAMPER_OFF FIRST_LOAD_DIFF ENTRY_VADDR MEMCPY_VADDR MEMSET_VADDR RC_VADDR LH_VADDR GOT_MEMCPY GOT_MEMSET SNAP_JSON TRACE_BIN STACK_INIT_BIN STACK_EXIT_BIN\n");
+        fprintf(stderr, "usage: tracer ELF_SO KAT_HEX TAMPER_OFF FIRST_LOAD_DIFF ENTRY_VADDR MEMCPY_VADDR MEMSET_VADDR RC_VADDR ONE_VADDR GOT_MEMCPY GOT_MEMSET SNAP_JSON TRACE_BIN STACK_INIT_BIN STACK_EXIT_BIN\n");
         return 2;
     }
     const char *elf_so = argv[1];
@@ -194,7 +198,7 @@ int main(int argc, char **argv) {
     uint64_t memcpy_vaddr = strtoull(argv[6], NULL, 0);
     uint64_t memset_vaddr = strtoull(argv[7], NULL, 0);
     uint64_t rc_vaddr = strtoull(argv[8], NULL, 0);
-    uint64_t lh_vaddr = strtoull(argv[9], NULL, 0);
+    uint64_t one_vaddr = strtoull(argv[9], NULL, 0);
     uint64_t got_memcpy_vaddr = strtoull(argv[10], NULL, 0);
     uint64_t got_memset_vaddr = strtoull(argv[11], NULL, 0);
     const char *snap_path = argv[12];
@@ -216,20 +220,20 @@ int main(int argc, char **argv) {
 
         FILE *kf = fopen(kat_hex, "r");
         if (!kf) { perror("fopen kat"); _exit(13); }
-        uint8_t pk_tmp[32], msg_tmp[32], sig_tmp[7740];
-        read_hex_line(kf, pk_tmp, 32);
-        read_hex_line(kf, sig_tmp, 7740);
+        uint8_t pk_tmp[PK_SIZE], msg_tmp[MSG_SIZE], sig_tmp[SIG_SIZE];
+        read_hex_line(kf, pk_tmp, PK_SIZE);
+        read_hex_line(kf, sig_tmp, SIG_SIZE);
         fclose(kf);
-        for (int i = 0; i < 32; i++) msg_tmp[i] = (uint8_t)((7 * i + 3) & 0xff);
-        if (tamper_off >= 0 && tamper_off < 7740) sig_tmp[tamper_off] ^= 0x01;
+        for (int i = 0; i < MSG_SIZE; i++) msg_tmp[i] = (uint8_t)((7 * i + 3) & 0xff);
+        if (tamper_off >= 0 && tamper_off < SIG_SIZE) sig_tmp[tamper_off] ^= 0x01;
 
-        uint8_t *pk_ro = alloc_guarded_ro(pk_tmp, 32);
-        uint8_t *msg_ro = alloc_guarded_ro(msg_tmp, 32);
-        uint8_t *sig_ro = alloc_guarded_ro(sig_tmp, 7740);
+        uint8_t *pk_ro = alloc_guarded_ro(pk_tmp, PK_SIZE);
+        uint8_t *msg_ro = alloc_guarded_ro(msg_tmp, MSG_SIZE);
+        uint8_t *sig_ro = alloc_guarded_ro(sig_tmp, SIG_SIZE);
 
-        // 6 writable pages (24,576 B) between PROT_NONE guards: the tightest 4 KiB page-aligned
-        // envelope covering SPHINCS_STACK_SIZE (22,304 B) plus lpq_sphincs_verify's wrapper frame.
-        size_t stk_pages = 8;
+        // STACK_PAGES writable pages between PROT_NONE guards: the tightest 4 KiB page-aligned
+        // envelope covering SPHINCS_STACK_SIZE plus lpq_sphincs_verify's wrapper frame (1 KiB slack).
+        size_t stk_pages = STACK_PAGES;
         uint8_t *stk_base = mmap(NULL, stk_pages * GUARD_PAGE_SIZE, PROT_READ | PROT_WRITE,
                                  MAP_PRIVATE | MAP_ANONYMOUS, -1, 0);
         if (stk_base == MAP_FAILED) { perror("mmap guarded stack"); _exit(15); }
@@ -278,12 +282,12 @@ int main(int argc, char **argv) {
 
     uint64_t ret_addr = 0;
     read_child_mem(pid, regs_entry.rsp, (uint8_t*)&ret_addr, 8);
-    uint8_t pk[32], msg[32], sig[7740], rc_init[192], lh_init[24], stk_init[SPHINCS_STACK_SIZE];
-    read_child_mem(pid, regs_entry.rdi, pk, 32);
-    read_child_mem(pid, regs_entry.rsi, msg, 32);
-    read_child_mem(pid, regs_entry.rdx, sig, 7740);
+    uint8_t pk[PK_SIZE], msg[MSG_SIZE], sig[SIG_SIZE], rc_init[192], one_init[1], stk_init[SPHINCS_STACK_SIZE];
+    read_child_mem(pid, regs_entry.rdi, pk, PK_SIZE);
+    read_child_mem(pid, regs_entry.rsi, msg, MSG_SIZE);
+    read_child_mem(pid, regs_entry.rdx, sig, SIG_SIZE);
     read_child_mem(pid, load_bias + rc_vaddr, rc_init, 192);
-    read_child_mem(pid, load_bias + lh_vaddr, lh_init, 24);
+    read_child_mem(pid, load_bias + one_vaddr, one_init, 1);
     read_child_mem(pid, regs_entry.rsp - SPHINCS_STACK_SIZE, stk_init, SPHINCS_STACK_SIZE);
     write_bin_file(stack_init_path, stk_init, SPHINCS_STACK_SIZE);
 
@@ -320,24 +324,24 @@ int main(int argc, char **argv) {
 
     uint8_t stk_exit[SPHINCS_STACK_SIZE];
     uint64_t ret_addr_exit = 0, got_memcpy_exit = 0, got_memset_exit = 0;
-    uint8_t pk_exit[32], msg_exit[32], sig_exit[7740], rc_exit[192], lh_exit[24];
+    uint8_t pk_exit[PK_SIZE], msg_exit[MSG_SIZE], sig_exit[SIG_SIZE], rc_exit[192], one_exit[1];
     read_child_mem(pid, regs_entry.rsp - SPHINCS_STACK_SIZE, stk_exit, SPHINCS_STACK_SIZE);
     read_child_mem(pid, regs_entry.rsp, (uint8_t*)&ret_addr_exit, 8);
-    read_child_mem(pid, regs_entry.rdi, pk_exit, 32);
-    read_child_mem(pid, regs_entry.rsi, msg_exit, 32);
-    read_child_mem(pid, regs_entry.rdx, sig_exit, 7740);
+    read_child_mem(pid, regs_entry.rdi, pk_exit, PK_SIZE);
+    read_child_mem(pid, regs_entry.rsi, msg_exit, MSG_SIZE);
+    read_child_mem(pid, regs_entry.rdx, sig_exit, SIG_SIZE);
     read_child_mem(pid, load_bias + rc_vaddr, rc_exit, 192);
-    read_child_mem(pid, load_bias + lh_vaddr, lh_exit, 24);
+    read_child_mem(pid, load_bias + one_vaddr, one_exit, 1);
     read_child_mem(pid, load_bias + got_memcpy_vaddr, (uint8_t*)&got_memcpy_exit, 8);
     read_child_mem(pid, load_bias + got_memset_vaddr, (uint8_t*)&got_memset_exit, 8);
     write_bin_file(stack_exit_path, stk_exit, SPHINCS_STACK_SIZE);
 
     if (ret_addr_exit != ret_addr ||
-        memcmp(pk_exit, pk, 32) != 0 ||
-        memcmp(msg_exit, msg, 32) != 0 ||
-        memcmp(sig_exit, sig, 7740) != 0 ||
+        memcmp(pk_exit, pk, PK_SIZE) != 0 ||
+        memcmp(msg_exit, msg, MSG_SIZE) != 0 ||
+        memcmp(sig_exit, sig, SIG_SIZE) != 0 ||
         memcmp(rc_exit, rc_init, 192) != 0 ||
-        memcmp(lh_exit, lh_init, 24) != 0 ||
+        memcmp(one_exit, one_init, 1) != 0 ||
         got_memcpy_exit != got_memcpy_val ||
         got_memset_exit != got_memset_val) {
         fprintf(stderr, "hardware read-only region modified during sphincs_verify!\n");
@@ -357,8 +361,8 @@ int main(int argc, char **argv) {
     fprintf(sf, "  \"ret_addr\": %llu,\n", (unsigned long long)ret_addr);
     fprintf(sf, "  \"rax_exit\": %llu,\n", (unsigned long long)cur.rax);
     fprintf(sf, "  \"hw_steps\": %llu,\n", (unsigned long long)hw_steps);
-    fprintf(sf, "  \"live_rodata\": {\"rc\": %llu, \"lh\": %llu},\n",
-            (unsigned long long)(load_bias + rc_vaddr), (unsigned long long)(load_bias + lh_vaddr));
+    fprintf(sf, "  \"live_rodata\": {\"rc\": %llu, \"one\": %llu},\n",
+            (unsigned long long)(load_bias + rc_vaddr), (unsigned long long)(load_bias + one_vaddr));
     fprintf(sf, "  \"live_got_addrs\": {\"memcpy\": %llu, \"memset\": %llu},\n",
             (unsigned long long)(load_bias + got_memcpy_vaddr), (unsigned long long)(load_bias + got_memset_vaddr));
     fprintf(sf, "  \"live_got_vals\": {\"memcpy\": %llu, \"memset\": %llu},\n",
@@ -378,9 +382,9 @@ int main(int argc, char **argv) {
             (unsigned long long)regs_entry.r14, (unsigned long long)regs_entry.r15,
             (unsigned long long)regs_entry.rip, (unsigned long long)regs_entry.eflags);
     fprintf(sf, "  },\n");
-    fprintf(sf, "  \"pk_hex\": "); write_hex_json(sf, pk, 32); fprintf(sf, ",\n");
-    fprintf(sf, "  \"msg_hex\": "); write_hex_json(sf, msg, 32); fprintf(sf, ",\n");
-    fprintf(sf, "  \"sig_hex\": "); write_hex_json(sf, sig, 7740); fprintf(sf, "\n");
+    fprintf(sf, "  \"pk_hex\": "); write_hex_json(sf, pk, PK_SIZE); fprintf(sf, ",\n");
+    fprintf(sf, "  \"msg_hex\": "); write_hex_json(sf, msg, MSG_SIZE); fprintf(sf, ",\n");
+    fprintf(sf, "  \"sig_hex\": "); write_hex_json(sf, sig, SIG_SIZE); fprintf(sf, "\n");
     fprintf(sf, "}\n");
     fclose(sf);
 
@@ -423,7 +427,12 @@ def main():
         tmp_p = pathlib.Path(tmp)
         tracer_c = tmp_p / "ptrace_tracer.c"
         tracer_bin = tmp_p / "ptrace_tracer"
-        tracer_c.write_text(PTRACE_TRACER_C)
+        sizes = linked_layout.statement_sizes("x86_64")
+        pages = -(-(sizes["stack"] + 1024) // 4096) + 2
+        tracer_c.write_text(
+            PTRACE_TRACER_C.replace("@STACK@", str(sizes["stack"])).replace("@PK@", str(sizes["pk"]))
+            .replace("@MSG@", str(sizes["msg"])).replace("@SIG@", str(sizes["sig"])).replace("@PAGES@", str(pages))
+        )
         subprocess.run([args.clang, "-O2", str(tracer_c), "-ldl", "-o", str(tracer_bin)], check=True)
 
         snap_json = tmp_p / "snap.json"
@@ -443,7 +452,7 @@ def main():
                 hex(funcs["memcpy"][0]),
                 hex(funcs["memset"][0]),
                 hex(rodata["rc"]),
-                hex(rodata["lh"]),
+                hex(rodata["one"]),
                 hex(got_slots["memcpy"]),
                 hex(got_slots["memset"]),
                 str(snap_json),

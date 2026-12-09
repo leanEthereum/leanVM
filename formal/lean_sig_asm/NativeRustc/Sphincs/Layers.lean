@@ -15,15 +15,14 @@ statement's `layerRoot` (`layersFrom_cons`), the loop is the statement's three l
 
 namespace NativeRustc.Sphincs
 
-open _root_.Sphincs HashSig HashSig.OverPermutation LeanVM.Protocol.KeccakHash NativeRustc.Keccak
-  Native.Keccak
+open _root_.Sphincs LeanVM.Protocol.KeccakHash NativeRustc.Keccak Native.Keccak
 
 /-- What a parsed signature holds for layer `l`: the statement's counter, chain values and path, as
 bytes. -/
 def LayerHolds (sig : _root_.Sphincs.SignatureFields) (sigB : Signature) (l : Layer) : Prop :=
   (sigB.layers.getD l.val ⟨0, []⟩).counter.toNat = (sig.layers l).counter.toNat ∧
-    (sigB.layers.getD l.val ⟨0, []⟩).wots = List.ofFn (fun i ↦ le16 ((sig.layers l).chainValues i)) ∧
-    sigB.path l.val = List.ofFn (fun j ↦ le16 ((sig.layers l).authenticationPath j))
+    (sigB.layers.getD l.val ⟨0, []⟩).wots = List.ofFn (fun i ↦ le18s ((sig.layers l).chainValues i)) ∧
+    sigB.path l.val = List.ofFn (fun j ↦ le18s ((sig.layers l).authenticationPath j))
 
 theorem layerHeight_le (l : Layer) : layerHeight l ≤ 10 := by
   unfold layerHeight; split <;> omega
@@ -32,17 +31,20 @@ theorem layerHeight_le (l : Layer) : layerHeight l ≤ 10 := by
 theorem layersFrom_cons (seed : PublicParameter) (sig : _root_.Sphincs.SignatureFields) (sigB : Signature)
     {idx : UInt64} {index : Index} (h : idx.toNat = index.val) (l : Layer)
     (hl : LayerHolds sig sigB l) (rest : List Nat) (d : Digest) :
-    layersFrom (littleEndianBytes 16 seed) idx sigB (l.val :: rest) (le16 d) =
+    layersFrom (le18s seed) idx sigB (l.val :: rest) (le18s d) =
       (Native.SphincsVerifier.layerRoot seed index sig l d).bind fun r ↦
-        layersFrom (littleEndianBytes 16 seed) idx sigB rest (le16 r) := by
+        layersFrom (le18s seed) idx sigB rest (le18s r) := by
   obtain ⟨hc, hw, hp⟩ := hl
-  have hwl := wotsLeaf_eq seed l (treeOfIndex l index) (leafOfIndex l index) (ofIndex_layer _ _)
-    (ofIndex_tree l h) (ofIndex_leaf l h) d hc (sig.layers l).chainValues
+  have hl0 : (OtsKey.ofIndex l.val idx).layer = l.val := ofIndex_layer _ _
+  have ht0 := ofIndex_tree l h
+  have hf0 := ofIndex_leaf l h
+  have hwl := wotsLeaf_eq seed l (treeOfIndex l index) (leafOfIndex l index)
+    (key := OtsKey.ofIndex l.val idx) hl0 ht0 hf0 d hc (sig.layers l).chainValues
   rw [← hw] at hwl
   rw [layersFrom]
   unfold Native.SphincsVerifier.layerRoot
   revert hwl
-  generalize wotsLeaf (littleEndianBytes 16 seed) (OtsKey.ofIndex l.val idx) (le16 d)
+  generalize wotsLeaf (le18s seed) (OtsKey.ofIndex l.val idx) (le18s d)
     (sigB.layers.getD l.val ⟨0, []⟩).counter (sigB.layers.getD l.val ⟨0, []⟩).wots = r
   generalize Id.run (Verification.otsLeaf (m := Id) LeanVM.Semantics.keccakF1600 seed l
     (treeOfIndex l index) (leafOfIndex l index) d (sig.layers l).counter
@@ -60,22 +62,21 @@ theorem layersFrom_cons (seed : PublicParameter) (sig : _root_.Sphincs.Signature
     | some leafS =>
       simp only [Option.map_some, Option.some.injEq] at hwl
       subst hwl
-      rw [Option.map_some, Option.bind_some, hp]
-      dsimp only
-      rw [treeFold_eq seed l (treeOfIndex l index) (leafOfIndex l index) (ofIndex_layer _ _)
-          (ofIndex_tree l h) (ofIndex_leaf l h) (layerHeight_le l)]
+      simp only [Option.bind_some, Option.map_some]
+      rw [hp, treeFold_eq seed l (treeOfIndex l index) (leafOfIndex l index) (key := OtsKey.ofIndex l.val idx)
+        hl0 ht0 hf0 (layerHeight_le l)]
       rfl
 
 /-- **`verify`'s loop is the statement's three layers.** -/
 theorem layersFrom_three (seed : PublicParameter) (sig : _root_.Sphincs.SignatureFields)
     (sigB : Signature) {idx : UInt64} {index : Index} (h : idx.toNat = index.val)
     (hL : ∀ l, LayerHolds sig sigB l) (d : Digest) :
-    layersFrom (littleEndianBytes 16 seed) idx sigB [0, 1, 2] (le16 d) =
+    layersFrom (le18s seed) idx sigB [0, 1, 2] (le18s d) =
       (((Native.SphincsVerifier.layerRoot seed index sig 0 d).bind
         (Native.SphincsVerifier.layerRoot seed index sig 1)).bind
-        (Native.SphincsVerifier.layerRoot seed index sig 2)).map le16 := by
-  show layersFrom (littleEndianBytes 16 seed) idx sigB
-    [(0 : Layer).val, (1 : Layer).val, (2 : Layer).val] (le16 d) = _
+        (Native.SphincsVerifier.layerRoot seed index sig 2)).map le18s := by
+  show layersFrom (le18s seed) idx sigB
+    [(0 : Layer).val, (1 : Layer).val, (2 : Layer).val] (le18s d) = _
   rw [layersFrom_cons seed sig sigB h 0 (hL 0)]
   cases Native.SphincsVerifier.layerRoot seed index sig 0 d with
   | none => rfl
@@ -91,12 +92,12 @@ theorem layersFrom_three (seed : PublicParameter) (sig : _root_.Sphincs.Signatur
 
 /-- **`verify` is `verifyFieldsWithKeccak`** on the bytes of the key and the message and a
 signature whose bytes are the statement signature's. -/
-theorem verify_spec (pk : _root_.Sphincs.PublicKeyFields) (msg : Message) (sig : _root_.Sphincs.SignatureFields)
-    (sigB : Signature) (hR : sigB.randomizer = le16 sig.randomizer)
+theorem verify_spec (pk : _root_.Sphincs.PublicKeyFields) (msg : HashSig.Message) (sig : _root_.Sphincs.SignatureFields)
+    (sigB : Signature) (hR : sigB.randomizer = le18s sig.randomizer)
     (hF : sigB.fors = List.ofFn fun c ↦
-      ⟨le16 (sig.forsOpening c).secret, List.ofFn fun z ↦ le16 ((sig.forsOpening c).path z)⟩)
+      ⟨le18s (sig.forsOpening c).secret, List.ofFn fun z ↦ le18s ((sig.forsOpening c).path z)⟩)
     (hL : ∀ l, LayerHolds sig sigB l) :
-    verify ⟨littleEndianBytes 16 pk.publicSeed, le16 pk.root⟩ msg.bytes.toList sigB =
+    verify ⟨le18s pk.publicSeed, le18s pk.root⟩ msg.bytes.toList sigB =
       Native.SphincsVerifier.verifyFieldsWithKeccak pk msg sig := by
   rw [Native.SphincsVerifier.verifyFieldsWithKeccak_eq]
   have hi := digestFields_index pk sig.randomizer msg
@@ -111,6 +112,8 @@ theorem verify_spec (pk : _root_.Sphincs.PublicKeyFields) (msg : Message) (sig :
   | none => rfl
   | some r =>
     rw [Option.map_some]
-    exact Bool.eq_iff_iff.mpr (by rw [beq_iff_eq, decide_eq_true_iff, le16_inj])
+    exact Bool.eq_iff_iff.mpr (by
+      show (le18s r == le18s pk.root) = true ↔ decide (r = pk.root) = true
+      rw [beq_iff_eq, decide_eq_true_iff, le18s_inj])
 
 end NativeRustc.Sphincs
