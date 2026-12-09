@@ -115,7 +115,7 @@ theorem prologue_spec (hp : Placed code r.k) (hpre : r.Pre) :
   have hmp : BytesAt st.data.dmem (r.off 8) (wordBytes (UInt64.ofBitVec r.msgPtr)) :=
     bytesAt_reg hm' h0 (o := 8) (x := .rsi) (by decide) (by decide) rfl
   have hpk : BytesAt st.data.dmem (r.off 72) r.pkB :=
-    copy hm' (r := 0) (o := 72) (r' := 4) (o' := 0) (n := 36) h0 (by decide) (by decide) r.hpk
+    bytesAt_copiesLoads hm' (r := 0) (o := 72) (r' := 4) (o' := 0) (n := 36) h0 (by decide) (by decide) r.hpk
       (bytesAt_add_zero (r.pk_pre hpre).1)
   have he := load_eReg r hpre hS0 (vars := fun _ ↦ 0) (ret := 0)
   refine ⟨pc_next r hpc rfl, hF, ⟨hmp, hpk⟩, fun i hi ↦ by simp [slice] at hi, ?_,

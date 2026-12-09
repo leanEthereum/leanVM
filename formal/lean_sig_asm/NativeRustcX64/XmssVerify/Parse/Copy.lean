@@ -76,10 +76,10 @@ theorem assemble_chains (hp : Placed code r.k) (hpre : r.Pre) (hc : Callees) {m 
   have hch₁ := bytesAt_of_block r hpre rfl rfl hm₁ hwf (by rw [hl (by omega)]; omega) hch
     (by rw [hl (by omega)]; decide)
   have hpath₁ : BytesAt st.data.dmem (r.off 704) (slice r.sigB 1318 576) :=
-    copy hm₁ (r := 0) (o := 704) (r' := 5) (o' := 1318) (n := 576) rfl (by decide)
+    bytesAt_copiesLoads hm₁ (r := 0) (o := 704) (r' := 5) (o' := 1318) (n := 576) rfl (by decide)
       (by decide +kernel) (hl (by omega)) (hsig 1318 576 (by omega))
   have hrand₁ : BytesAt st.data.dmem (r.off 5276) (slice r.sigB 4 18) :=
-    copy hm₁ (r := 0) (o := 5276) (r' := 5) (o' := 4) (n := 18) rfl (by decide)
+    bytesAt_copiesLoads hm₁ (r := 0) (o := 5276) (r' := 5) (o' := 4) (n := 18) rfl (by decide)
       (by decide) (hl (by omega)) (hsig 4 18 (by omega))
   have he₁ : BytesAt st.data.dmem (r.off 5272) (u32Bytes r.e) := by
     have := bytesAt_write_val hm₁ (r := 0) (b := r.base) (sz := frameRegion) (o := 5272) (n := 4)

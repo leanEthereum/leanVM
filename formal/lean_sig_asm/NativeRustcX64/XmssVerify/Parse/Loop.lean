@@ -58,7 +58,7 @@ theorem copy_turn (hp : Placed code r.k) (hpre : r.Pre) {j : Nat} (hj : j < 18)
     (by rw [length_wordBytes]; omega) (by omega)
   have h72' := fact_keep r hpre h72 hout (by rw [r.hpk]; omega) (by rw [r.hpk]; omega) (by omega)
   have hnew : BytesAt st.data.dmem (r.off (2104 + 72 * j)) (slice r.sigB (22 + 72 * j) 72) := by
-    have := copy hm' (r := 1) (o := 0) (r' := 0) (o' := 0) (n := 72) rfl (by decide) (by decide)
+    have := bytesAt_copiesLoads hm' (r := 1) (o := 0) (r' := 0) (o' := 0) (n := 72) rfl (by decide) (by decide)
       (hl (by omega)) (bytesAt_add_zero (bytesAt_slice (r.sig_at hpre hF.2.2.1) (22 + 72 * j) 72
         (by rw [r.hsig]; omega)))
     rwa [Run.off_add, Nat.add_zero] at this

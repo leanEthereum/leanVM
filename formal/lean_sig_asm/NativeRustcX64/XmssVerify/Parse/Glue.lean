@@ -5,8 +5,7 @@ public import NativeRustcX64.XmssVerify.Blocks
 /-!
 # What the parse's proof shares (x86-64)
 
-- The bytes a block stored: loaded whole or by `movzwl`/`movw` (`loadOf`, `copies`, `copy`), a
-  register stored whole (`holdsReg`, `bytesAt_reg`, `bytesAt_words`).
+- The bytes a block stored: a register stored whole (`holdsReg`, `bytesAt_reg`, `bytesAt_words`).
 - A block's writes inside an interval of one region (`writesIn`, `sameOutside_hull`); the frame's
   invariant after it (`frame_of_hull`); frame bytes kept by a change elsewhere (`fact_keep`).
 - In an environment whose regions 0 and 1 are the frame's (the input buffers added): the frame's
@@ -31,22 +30,6 @@ def writesIn (S : SState) (ri lo hi : Nat) : Bool :=
 /-- `S` keeps `S₀`'s registers `rs`, which `S₀` knows. -/
 def keepsRegs (rs : List Reg64) (S₀ S : SState) : Bool :=
   rs.all fun x => (S₀.reg x).isSome && S.reg x == S₀.reg x
-
-/-- The load a stored value is: a load, or a 2-byte load through `movzwl` and `movw`. -/
-def loadOf : Sym → Option (Nat × Nat × Nat)
-  | .load r o k => some (r, o, k)
-  | .un .trunc .W16 (.un (.zext .W16) .W32 (.load r o 2)) => some (r, o, 2)
-  | _ => none
-
-/-- Byte `i` of region `r` holds the byte at `o' + i` of region `r'` that a load read. -/
-def copies (ws : List Write) (r o r' o' n : Nat) : Bool :=
-  (List.range n).all fun i =>
-    match findWrite r (o + i) ws with
-    | some (v, u) =>
-      match loadOf v with
-      | some (r'', off, k) => r'' == r' && off + u == o' + i && decide (u < k) && decide (k ≤ 8)
-      | none => false
-    | none => false
 
 /-- The 8 bytes at `o` of region `r` are register `x`'s, stored whole. -/
 def holdsReg (ws : List Write) (r o : Nat) (x : Reg64) : Bool :=
@@ -83,52 +66,6 @@ theorem sameOutside_hull (hm : Match env S m) (hwf : env.WF) {ri : Nat} {B : Bit
   rw [Sym.inRange_iff (by rw [Sym.toNat_add_ofNat _ _ (by omega)]; omega),
     Sym.toNat_add_ofNat _ _ (by omega)]
   omega
-
-omit [Labels] in
-/-- `movzwl` then `movw` store a 2-byte load's bytes. -/
-theorem byteOf_trunc_zext16 (x : BitVec 64) {u : Nat} (hu : u < 2) :
-    byteOf (UnOp.apply .trunc .W16 (UnOp.apply (.zext .W16) .W32 x)) u = byteOf x u := by
-  have hv : (UnOp.apply .trunc .W16 (UnOp.apply (.zext .W16) .W32 x)).toNat = x.toNat % 2 ^ 16 := by
-    simp only [UnOp.apply, ext, Sym.low, BitVec.toNat_setWidth]
-    show x.toNat % 2 ^ 16 % 2 ^ 32 % 2 ^ 64 % 2 ^ 16 % 2 ^ 64 = _
-    omega
-  rw [byteOf_mod, byteOf_mod, hv]
-  congr 1
-  interval_cases u <;> simp only [Nat.reduceMul, Nat.reducePow, Nat.div_one] <;> omega
-
-/-- **A stored load's bytes** (`loadOf`). -/
-theorem byteOf_loadOf {v : Sym} {r o k : Nat} (h : loadOf v = some (r, o, k)) {u : Nat}
-    (hu : u < k) : byteOf (v.eval env) u = byteOf (env.load r o k) u := by
-  unfold loadOf at h
-  split at h
-  · cases h
-    rfl
-  · cases h
-    exact byteOf_trunc_zext16 _ hu
-  · cases h
-
-/-- **Bytes stored from loads**. -/
-theorem copy (hm : Match env S m) {r o r' o' n : Nat} {B : BitVec 64} {sz : Nat}
-    (hb : env.regions[r]? = some (B, sz)) (hle : o + n ≤ sz) (hc : copies S.mem r o r' o' n = true)
-    {bs : List UInt8} (hl : bs.length = n)
-    (h : BytesAt env.mem0 (env.base r' + BitVec.ofNat 64 o') bs) :
-    BytesAt m.dmem (B + BitVec.ofNat 64 o) bs := by
-  intro i hi
-  have hc := List.all_eq_true.mp hc i (List.mem_range.mpr (hl ▸ hi))
-  rw [addr_add, hm.mem r B sz hb (o + i) (by omega)]
-  unfold memByte
-  split at hc
-  · rename_i v u hf
-    rw [hf]
-    simp only [Option.some.injEq]
-    split at hc
-    · rename_i r'' off k hv
-      simp only [Bool.and_eq_true, beq_iff_eq, decide_eq_true_eq] at hc
-      obtain ⟨⟨⟨rfl, hoff⟩, hu⟩, hk⟩ := hc
-      rw [byteOf_loadOf hv hu, byteOf_load hu hk, hoff, ← addr_add, h i hi]
-      rfl
-    · cases hc
-  · cases hc
 
 omit [Labels] in
 theorem getElem_wordBytes (v : BitVec 64) {i : Nat}
