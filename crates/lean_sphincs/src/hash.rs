@@ -43,7 +43,7 @@ pub const KEYS_PREFIX: [u8; N] = {
     out
 };
 
-/// `n` secrets from one SHAKE256 call on `P | A | SK.seed`, in order.
+/// One SHAKE256 call on `P | A | SK.seed`, read to `out`.
 pub(crate) fn secrets(pk_seed: &PkSeed, sk_seed: &SecretKey, a: &Adrs, out: &mut [Digest]) {
     keccak256::shake256(&[pk_seed, a, sk_seed], out.as_flattened_mut());
 }

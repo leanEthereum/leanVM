@@ -133,9 +133,7 @@ pub(crate) fn chain_ends(pk_seed: &PkSeed, key: &OtsKey, x: &[u8; V], values: &[
 /// `wots_pkGen`: the leaf of a one-time key, from the secret key, what building a
 /// tree spends its hashes on.
 pub(crate) fn wots_public_leaf(sk: &ExpandedKey, key: &OtsKey) -> Digest {
-    let secrets = wots_secrets(sk, key);
-    let ends = core::array::from_fn(|i| chain(&sk.pk_seed, key, i, 0, CHAIN_LEN - 1, secrets[i]));
-    wots_pk(&sk.pk_seed, key, &ends)
+    wots_pk(&sk.pk_seed, key, &wots_open(sk, key, &[CHAIN_LEN as u8 - 1; V]))
 }
 
 /// The value of each chain at its digit's position.
