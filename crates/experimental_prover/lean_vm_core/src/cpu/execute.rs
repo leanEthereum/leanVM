@@ -1551,9 +1551,10 @@ pub(super) fn walk<M: Machine>(
                 let mut r = [0; ROW_CELLS];
                 let mut input = [F128::ZERO; isa::RATE_CELLS];
                 let mut cells = [0u32; isa::RATE_CELLS];
+                let unread = fl.unread();
                 for (c, input) in input.iter_mut().enumerate() {
                     // A port a flag leaves unaccessed is not read.
-                    if fl.unread(c) {
+                    if unread[c] {
                         continue;
                     }
                     let (offset, step) = k.cell_parts(c);

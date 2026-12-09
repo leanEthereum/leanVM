@@ -182,25 +182,25 @@ impl KeccakFlags {
         word | one_of(KECCAK_FLAG_SH, self.shift) | one_of(KECCAK_FLAG_SW, self.sw)
     }
 
-    /// Whether one of the flags `flags` (bits of the word) is set.
-    fn any(&self, flags: &[usize]) -> bool {
-        let bits = self.bits();
+    /// Whether one of the flags `flags` (bits of the word) is set in `bits`.
+    fn any(bits: u64, flags: &[usize]) -> bool {
         flags.iter().any(|&k| bits >> k & 1 == 1)
     }
 
     /// Whether the row reads the previous row's output through a token (`verifier::layout::KECCAK_LINK_FLAGS`).
     pub fn linked(&self) -> bool {
-        self.any(&verifier::layout::KECCAK_LINK_FLAGS)
+        Self::any(self.bits(), &verifier::layout::KECCAK_LINK_FLAGS)
     }
 
     /// Whether the row takes a hinted value, `RHint::KeccakFree` (`verifier::layout::KECCAK_FREE_FLAGS`).
     pub fn free(&self) -> bool {
-        self.any(&verifier::layout::KECCAK_FREE_FLAGS)
+        Self::any(self.bits(), &verifier::layout::KECCAK_FREE_FLAGS)
     }
 
-    /// Whether the row leaves message cell `cell` unread (`verifier::layout::KECCAK_PORT_GATES`).
-    pub fn unread(&self, cell: usize) -> bool {
-        self.any(verifier::layout::KECCAK_PORT_GATES[cell])
+    /// Per message cell, whether the row leaves it unread (`verifier::layout::KECCAK_PORT_GATES`).
+    pub fn unread(&self) -> [bool; RATE_CELLS] {
+        let bits = self.bits();
+        verifier::layout::KECCAK_PORT_GATES.map(|gates| Self::any(bits, gates))
     }
 }
 
